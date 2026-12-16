@@ -65,6 +65,32 @@ static func parse(text: String) -> Dictionary:
 	return {"ok": true, "armies": out, "troopers": troopers.size()}
 
 
+## Flat list of troopers from a tracker export, each tagged with its tracker id
+## so the game knows which ones it has already shipped to your docks.
+static func load_troopers(path: String) -> Dictionary:
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		return {"ok": false, "error": "Couldn't read %s" % path.get_file()}
+	var data = JSON.parse_string(text)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "That file isn't a tracker export."}
+	var troopers := _collection(data, "troopers")
+	var units := _collection(data, "units")
+	if troopers.is_empty():
+		return {"ok": false, "error": "No troopers found in that file."}
+	var out := []
+	for tid in troopers:
+		var t: Dictionary = troopers[tid]
+		var u: Dictionary = units.get(str(t.get("unit", "")), {})
+		var row := _trooper(t, u)
+		row.tracker_id = str(tid)
+		row.unit_name = str(u.get("name", ""))
+		out.append(row)
+	# Officers first, then by name, so arrivals come in a sensible order.
+	out.sort_custom(func(x, y): return Ranks.order(x.rank) < Ranks.order(y.rank) if x.rank != y.rank else x.name < y.name)
+	return {"ok": true, "troopers": out}
+
+
 static func _trooper(t: Dictionary, unit: Dictionary) -> Dictionary:
 	var name := str(t.get("name", "")).strip_edges()
 	var num := str(t.get("num", "")).strip_edges()

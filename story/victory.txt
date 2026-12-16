@@ -1,7 +1,7 @@
-[bg command_deck]
-[show captain happy left]
-Captain: That's the last of them, sir! The sector is ours.
-[show admiral neutral right]
-Admiral: Well fought, Commander. The Senate will hear of this.
-Captain: The men did good today. Real good.
+[bg venator_bridge]
+[show kaela happy right]
+Kaela: That's the last Separatist world in the sector. We did it, Commander.
+[show admiral neutral left]
+Admiral: Commander Hale sends his congratulations. And says you can keep the job.
+Kaela: Maybe the memories will come back. Maybe they won't. Either way, you're one of us.
 [end]

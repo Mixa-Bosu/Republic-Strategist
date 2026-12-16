@@ -13,18 +13,25 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 
 ## How to play
 
-- **Holotable:** you walk up to the table and the map flickers on. Each army is a little holo-trooper standing on its planet. Click a planet to see who's there. Pick one of your armies, then click a planet linked by a gold line to jump there. Each army moves once per turn.
-- **Red** is the Republic, **blue** is the Separatists, **grey** is up for grabs. Planets give credits every turn, spend them on new squads.
-- **End turn:** if your army lands on the same planet as droids, a battle starts. Fight it yourself or auto-resolve.
-- **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Your troopers run, aim and shoot. Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover and block shots. Medics can heal. Officers aim better.
-- Capture every Separatist world to win.
-- Controls: right-drag or Q/E to turn around the table, mouse wheel to zoom. In battle: WASD to pan, Q/E or middle-drag to turn, wheel to zoom, Tab for the next trooper.
+- **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight. After it you're sent to **Anaxes** to take temporary command.
+- **Holotable:** the galaxy map with sectors tinted by who holds them: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space. Zoom out for the whole galaxy, **◎ Focus** jumps back to you. Your ships orbit their planet, click one to see who's aboard. Pick a ship, then click a planet linked by a gold line to jump there (once per turn).
+- **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:
+  - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers.
+  - **Infirmary:** put a wounded trooper in a bed, they're back in 20 real minutes.
+- **End turn:** if your ship lands on a planet with droids, a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
+- **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
+- The game saves on its own. **Continue** on the title screen picks up where you left off.
+- Controls: WASD or middle-drag to pan, right-drag or Q/E to turn, mouse wheel to zoom. In battle: Tab for the next trooper.
 
 ## Use your own army
 
-On the title screen pick **Load my army**, or drag your tracker's `.json` file onto the game window. Every unit that has troopers becomes a squad, and squads are grouped under their top unit. Ranks, roles (Medic, Sniper, Recon...) and Phase I/II carry over. `data/sample_army.json` shows the format.
+Buy figures → add them to the tracker → they join your army in the game.
 
-Troopers lost in battle are only gone from that campaign, your tracker is never changed.
+1. In the [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army-tracker) press **Export for game** and save the `.json` file somewhere.
+2. In the game press **Link my tracker export** (title screen) or **Sync tracker** (holotable), or just drag the file onto the game window.
+3. New troopers queue up and ship in through your Republic Docks. Export again any time you add figures; the game re-reads the linked file every launch and only queues troopers it hasn't seen.
+
+Ranks, roles (Medic, Sniper, Recon...), units and Phase I/II carry over. `data/sample_army.json` shows the format. Your tracker is never changed.
 
 ## Swap in your own art
 
@@ -32,10 +39,11 @@ Drop files into these folders with the right names and the game picks them up. A
 
 | What | Where | Format |
 |---|---|---|
-| Story backgrounds | `assets/vn/backgrounds/<name>.png` (e.g. `command_deck.png`) | 1920×1080 PNG or JPG |
-| Character sprites | `assets/vn/characters/<character>_<expression>.png` (e.g. `captain_neutral.png`) | Transparent PNG, ~1080 px tall, all on the same canvas size |
+| Story backgrounds | `assets/vn/backgrounds/<name>.png` (e.g. `mixoo_corridor.png`) | 1920×1080 PNG or JPG |
+| Character sprites | `assets/vn/characters/<character>_<expression>.png` (e.g. `kaela_neutral.png`) | Transparent PNG, ~1080 px tall, all on the same canvas size |
 | Holotable model | `assets/models/holotable.glb` | glTF binary, metres, Y-up, top of the table at ~1 m |
 | Trooper model | `assets/models/clone_trooper.glb` or `clone_trooper.fbx` | Any size, it's scaled to 1.8 m. Put FBX textures (`.jpg`/`.png`) in the same folder. If it faces the wrong way, change `TROOPER_TURN` in `scripts/command_room.gd` |
+| Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
 | Music | `assets/audio/<name>.ogg` | OGG |
 
 Character names and colours live in `data/characters.json`.
@@ -46,7 +54,7 @@ Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the m
 
 ## Write story scenes
 
-Stories are plain text files in `story/`. `intro.txt` plays when a campaign starts, `victory.txt` and `defeat.txt` at the end.
+Stories are plain text files in `story/`. `intro.txt` plays when a campaign starts, `tutorial_end.txt` after the first fight, `arrival.txt` at Anaxes, `victory.txt` and `defeat.txt` at the end.
 
 ```
 [bg command_deck]
@@ -68,12 +76,13 @@ All commands are listed at the top of `scripts/vn/story.gd`.
 
 ```
 scenes/main.tscn          starts the game
-scripts/main.gd           title → story → holotable → battles
-scripts/game_state.gd     campaign rules, planets, turns, enemy AI ("Game" autoload)
-scripts/command_room.gd   3D room, holotable map and side panel
+scripts/main.gd           title → story → tutorial → holotable → battles
+scripts/game_state.gd     campaign rules, planets, buildings, saves, enemy AI ("Game" autoload)
+scripts/command_room.gd   3D room, holotable galaxy map, ships and side panel
+scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models
-scripts/army_import.gd    reads clone army tracker saves
+scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               visual novel player and story reader
 story/                    story scripts
 data/                     sample army, character list

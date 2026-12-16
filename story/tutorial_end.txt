@@ -1,0 +1,15 @@
+[bg mixoo_medbay]
+[music calm]
+The last droid sparks and falls still. The corridor goes quiet except for the hum of the engines.
+[show kaela neutral right]
+Kaela: Not bad for someone who doesn't remember the job.
+[show pike neutral left]
+Pike: Commander Hale's stable, sir. Concussion, a few broken ribs. He'll pull through, but he won't be giving orders for a while.
+[hide pike]
+[show hale hurt left]
+Hale: ...heard you handled it. Good.
+Hale: Listen. Anaxes is the closest Republic world. Shipyards, a garrison, and a Venator that's missing a commander.
+Hale: Take temporary command there until I'm back on my feet. That's an order... or a strong suggestion, since you outrank me.
+Kaela: I'll go with you. Someone has to remind you which end of the blaster goes forward.
+Hale: Set course for Anaxes, Commander. The holotable's yours.
+[end]

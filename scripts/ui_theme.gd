@@ -10,6 +10,7 @@ const TEXT := Color("dde6f2")
 const MUTED := Color("8796ab")
 const ACCENT := Color("d64545")
 const GOLD := Color("e9b824")
+const ORANGE := Color("f08a24")
 
 
 static func build() -> Theme:

@@ -1,20 +1,24 @@
 extends Node
-## Runs the show: title screen -> story -> command room -> battles -> story.
+## Runs the show: title -> opening story -> tutorial fight -> journey to Anaxes
+## -> the campaign at the holotable, with battles and story scenes along the way.
 
 const INTRO := "res://story/intro.txt"
+const TUTORIAL_END := "res://story/tutorial_end.txt"
+const ARRIVAL := "res://story/arrival.txt"
 const VICTORY := "res://story/victory.txt"
 const DEFEAT := "res://story/defeat.txt"
 
 var room: Node3D
 var vn: Control
 var battle: Control
+var planet_view: Control
 var _ui: Control
 var _title: Control
 var _title_note: Label
+var _continue_btn: Button
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _file_dialog: FileDialog
-var _player_armies: Array = []   # last imported army ([] = sample army)
 var _battle_queue: Array = []
 var _after_vn := Callable()
 
@@ -25,6 +29,7 @@ func _ready() -> void:
 	add_child(room)
 	room.end_turn_requested.connect(_on_end_turn)
 	room.import_requested.connect(_open_import)
+	room.planet_requested.connect(_open_planet)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -44,6 +49,12 @@ func _ready() -> void:
 	battle.finished.connect(_on_battle_finished)
 	_ui.add_child(battle)
 
+	planet_view = preload("res://scripts/planet_view.gd").new()
+	planet_view.hide()
+	planet_view.closed.connect(_close_planet)
+	planet_view.import_requested.connect(_open_import)
+	_ui.add_child(planet_view)
+
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
 	vn.finished.connect(_on_vn_finished)
@@ -54,33 +65,65 @@ func _ready() -> void:
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
-	_file_dialog.filters = PackedStringArray(["*.json ; Clone army tracker save"])
+	_file_dialog.filters = PackedStringArray(["*.json ; Clone army tracker export"])
 	_file_dialog.title = "Pick your clone army tracker export"
 	_file_dialog.use_native_dialog = true
-	_file_dialog.file_selected.connect(_import_file)
+	_file_dialog.file_selected.connect(_link_tracker)
 	add_child(_file_dialog)
 	get_window().files_dropped.connect(func(files: PackedStringArray):
 		if files.size() > 0:
-			_import_file(files[0]))
+			_link_tracker(files[0]))
 
 
 # ================================================================ flow
 
-func start_campaign(play_intro: bool = true) -> void:
+func new_game() -> void:
 	_title.hide()
-	Game.new_campaign(_player_armies.duplicate(true))
-	if play_intro:
-		_play_story(INTRO, _enter_room)
-	else:
-		_enter_room()
+	var keep_path := Game.tracker_path
+	Game.new_campaign()
+	Game.tracker_path = keep_path
+	Game.phase = "tutorial"
+	Game.queue_save()
+	_play_story(INTRO, start_tutorial)
 
 
-func _enter_room() -> void:
-	room.selected_planet = ""
+func continue_game() -> void:
+	if not Game.load_game():
+		_title_note.text = "Couldn't read the save. Start a new campaign?"
+		return
+	_title.hide()
+	_resync_tracker()
+	match Game.phase:
+		"tutorial":
+			start_tutorial()
+		"travel":
+			_travel()
+		_:
+			_enter_room(true)
+
+
+func start_tutorial() -> void:
+	room.visible = false
+	battle.start_tutorial()
+
+
+func _travel() -> void:
+	Game.start_travel()
+	_enter_room(false)
+	room.play_travel(func():
+		Game.arrive_home()
+		_resync_tracker()
+		_play_story(ARRIVAL, func(): _enter_room(false)))
+
+
+func _enter_room(intro: bool) -> void:
+	room.selected_planet = Game.HOME if Game.phase == "campaign" else ""
 	room.selected_army = {}
 	room.visible = true
+	room.make_camera_current()
 	room.refresh()
-	room.play_intro()
+	if intro:
+		room.play_intro()
 
 
 func _play_story(path: String, then: Callable) -> void:
@@ -97,7 +140,7 @@ func _on_vn_finished() -> void:
 
 
 func _on_end_turn() -> void:
-	if Game.game_over != "" or _prompt.visible or battle.visible:
+	if Game.game_over != "" or _prompt.visible or battle.visible or Game.phase != "campaign":
 		return
 	_battle_queue = Game.end_player_turn()
 	room.refresh()
@@ -115,10 +158,10 @@ func _next_battle() -> void:
 	var rep := 0
 	var cis := 0
 	for a in Game.armies_at(pid, Game.REPUBLIC):
-		rep += Game.army_size(a)
+		rep += Game.fit_count(a)
 	for a in Game.armies_at(pid, Game.CIS):
 		cis += Game.army_size(a)
-	_prompt_text.text = "Contact at %s!\n%d clones vs %d droids." % [Game.planets[pid].name, rep, cis]
+	_prompt_text.text = "Contact at %s!\n%d troopers ready vs %d droids." % [Game.planets[pid].name, rep, cis]
 	_prompt.set_meta("planet", pid)
 	_prompt.show()
 
@@ -136,6 +179,13 @@ func _fight(auto: bool) -> void:
 
 
 func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> void:
+	if pid == "tutorial":
+		if winner == Game.REPUBLIC:
+			_play_story(TUTORIAL_END, _travel)
+		else:
+			# Nobody stays down in the tutorial: try again.
+			start_tutorial()
+		return
 	Game.apply_battle(pid, survivors, winner)
 	room.visible = true
 	room.make_camera_current()
@@ -145,7 +195,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 
 func _report(pid: String, winner: String) -> void:
 	var name: String = Game.planets[pid].name
-	room.toast("Victory at %s! 🎉" % name if winner == Game.REPUBLIC else "We lost the fight at %s…" % name)
+	room.toast("Victory at %s! 🎉" % name if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % name)
 
 
 func _show_title() -> void:
@@ -154,38 +204,52 @@ func _show_title() -> void:
 	_update_title_note()
 
 
-# ================================================================ import
+func _open_planet(pid: String) -> void:
+	room.visible = false
+	planet_view.open(pid)
+
+
+func _close_planet() -> void:
+	_enter_room(false)
+
+
+# ================================================================ tracker link
 
 func _open_import() -> void:
 	_file_dialog.popup_centered_ratio(0.6)
 
 
-func _import_file(path: String) -> void:
-	var result := ArmyImport.load_file(path)
+func _link_tracker(path: String) -> void:
+	var result := Game.sync_tracker(path)
+	var text: String
 	if not result.ok:
-		_toast_any(result.error)
-		return
-	_player_armies = result.armies
-	_update_title_note()
-	var was_playing := room.visible
-	start_campaign(not was_playing)
-	Game.army_source = path.get_file()
-	room.refresh()
-	_toast_any("Loaded %d troopers from %s. New campaign started!" % [result.troopers, path.get_file()])
-
-
-func _toast_any(text: String) -> void:
+		text = result.error
+	elif Game.phase != "campaign":
+		text = "Tracker linked: %d troopers. They'll ship to your docks once you take command." % result.total
+	else:
+		text = "Tracker synced: %d new troopers heading for your docks." % result.added
+		if Game.dock_count() == 0:
+			text += " Build a Republic Dock to receive them!"
 	if room.visible:
 		room.toast(text)
-	elif _title_note:
+	if planet_view.visible:
+		planet_view.refresh()
+	if _title_note:
 		_title_note.text = text
+
+
+## Re-read the linked tracker export on every launch so new figures queue up.
+func _resync_tracker() -> void:
+	if Game.tracker_path != "" and FileAccess.file_exists(Game.tracker_path):
+		var r := Game.sync_tracker(Game.tracker_path)
+		if r.ok and r.added > 0:
+			Game.message.emit("%d new troopers from your tracker are heading for the docks." % r.added)
 
 
 # ================================================================ screens
 
 func _build_title() -> void:
-	_title = ColorRect.new()
-	_title.color = Color("05070c")
+	_title = StarField.new()
 	UITheme.fill(_title)
 	_ui.add_child(_title)
 	var box := VBoxContainer.new()
@@ -195,22 +259,25 @@ func _build_title() -> void:
 	box.anchor_bottom = 0.5
 	box.offset_left = -260
 	box.offset_right = 260
-	box.offset_top = -210
-	box.offset_bottom = 210
+	box.offset_top = -230
+	box.offset_bottom = 230
 	box.add_theme_constant_override("separation", 14)
 	_title.add_child(box)
-	var t := UITheme.label("REPUBLIC STRATEGIST", 44, UITheme.ACCENT)
+	var t := UITheme.label("REPUBLIC STRATEGIST", 46, UITheme.ORANGE)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var sub := UITheme.label("Lead your own clone army across the galaxy.", 17, UITheme.MUTED, true)
+	var sub := UITheme.label("You remember nothing. The Republic still needs you.", 17, UITheme.MUTED, true)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	box.add_child(Control.new())
-	for b in [
-		UITheme.button("New campaign", func(): start_campaign()),
-		UITheme.button("Load my army (tracker JSON)", _open_import),
+	_continue_btn = UITheme.button("Continue", continue_game)
+	var buttons := [
+		_continue_btn,
+		UITheme.button("New campaign", new_game),
+		UITheme.button("Link my tracker export", _open_import),
 		UITheme.button("Quit", func(): get_tree().quit()),
-	]:
+	]
+	for b in buttons:
 		b.custom_minimum_size = Vector2(0, 50)
 		b.add_theme_font_size_override("font_size", 19)
 		box.add_child(b)
@@ -221,9 +288,11 @@ func _build_title() -> void:
 
 
 func _update_title_note() -> void:
+	if _continue_btn:
+		_continue_btn.visible = Game.has_save()
 	if _title_note:
-		_title_note.text = "Using the sample army. Drop a tracker export on this window to use yours." \
-			if _player_armies.is_empty() else "Your army is loaded: %d armies ready." % _player_armies.size()
+		_title_note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if Game.tracker_path != "" \
+			else "Tip: export your army from the clone army tracker and drop the file on this window."
 
 
 func _build_prompt() -> void:
@@ -236,7 +305,7 @@ func _build_prompt() -> void:
 	_prompt.offset_right = 220
 	_prompt.offset_top = -90
 	_prompt.offset_bottom = 90
-	_prompt.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.ACCENT, 12, 20))
+	_prompt.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.ORANGE, 12, 20))
 	_prompt.hide()
 	_ui.add_child(_prompt)
 	var col := VBoxContainer.new()

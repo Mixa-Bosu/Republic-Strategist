@@ -50,6 +50,7 @@ func _ready() -> void:
 # ================================================================ building
 
 func build(planet_id: String, grid: Array, units: Array) -> void:
+	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
 	if _scenery:
 		_scenery.queue_free()
 	for k in _units:
@@ -68,6 +69,8 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	_noise.seed = rng.randi()
 	_noise.frequency = 0.035
 	_noise.fractal_octaves = 4
+	if indoor:
+		_noise.set_meta("indoor", true)
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -90,7 +93,28 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 				w.position = cell_pos(c)
 				_scenery.add_child(w)
 
-	# Scenery around the edges.
+	if indoor:
+		_build_corridor(rock_col, rng)
+	else:
+		_build_scenery(b, rock_col, rng)
+
+	for u in units:
+		_add_unit(u)
+
+	_cam_target = Vector3(3.0, 0, 1.0)
+	_cam_yaw = 0.0
+	_cam_pitch = 58.0
+	_cam_dist = 28.0
+	_update_camera()
+	camera.make_current()
+	# Swoop down onto the field.
+	var start_d := _cam_dist + 14.0
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
+
+
+## Scenery around the edges.
+func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) -> void:
 	for i in 70:
 		var ang := rng.randf() * TAU
 		var dist := rng.randf_range(1.45, 3.4)
@@ -108,19 +132,36 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 		n.position = p
 		_scenery.add_child(n)
 
-	for u in units:
-		_add_unit(u)
 
-	_cam_target = Vector3(3.0, 0, 1.0)
-	_cam_yaw = 0.0
-	_cam_pitch = 58.0
-	_cam_dist = 28.0
-	_update_camera()
-	camera.make_current()
-	# Swoop down onto the field.
-	var start_d := _cam_dist + 14.0
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
+## Ship interior: bulkhead walls and lights around the deck.
+func _build_corridor(col: Color, rng: RandomNumberGenerator) -> void:
+	var half := Vector2((cols + 1) * CELL / 2.0, (rows + 1) * CELL / 2.0)
+	var wall_mat := Models.mat(Color("4a515c"), 0.5, 0.5)
+	var trim := Models.glow(Color("ff5a3a"), 1.0)
+	for side in [-1, 1]:
+		for axis in [0, 1]:
+			var w := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(half.x * 2 + 2, 3.0, 0.6) if axis == 0 else Vector3(0.6, 3.0, half.y * 2 + 2)
+			w.mesh = box
+			w.material_override = wall_mat
+			w.position = Vector3(0, 1.5, side * half.y) if axis == 0 else Vector3(side * half.x, 1.5, 0)
+			_scenery.add_child(w)
+			# Red alarm strip along the wall.
+			var strip := MeshInstance3D.new()
+			var sb := BoxMesh.new()
+			sb.size = Vector3(box.size.x, 0.08, box.size.z + 0.05) if axis == 0 else Vector3(box.size.x + 0.05, 0.08, box.size.z)
+			strip.mesh = sb
+			strip.material_override = trim
+			strip.position = w.position + Vector3(0, 0.9, 0)
+			_scenery.add_child(strip)
+	for i in 4:
+		var light := OmniLight3D.new()
+		light.light_color = Color("ff6a4a") if i % 2 == 0 else Color("c8d4ff")
+		light.omni_range = 9.0
+		light.light_energy = 1.2
+		light.position = Vector3((i - 1.5) * half.x * 0.6, 3.5, 0)
+		_scenery.add_child(light)
 
 
 func _add_unit(u: Dictionary) -> void:
@@ -128,7 +169,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private") if droid else TrooperRig.create(UNIT_HEIGHT, team)
+	var rig: Node3D = DroidRig.create(u.t.rank != "private") if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
 	node.add_child(rig)
 	# Team ring on the ground.
 	var ring := MeshInstance3D.new()
@@ -254,6 +295,27 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool)
 	tw.tween_interval(0.35)
 	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
 	return 1.3
+
+
+## Lightsaber attack: dash in, swing, step back.
+func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool) -> float:
+	var v: Dictionary = _units[u.t.uid]
+	var tv: Dictionary = _units[target.t.uid]
+	face(u, target.cell)
+	var home: Vector3 = v.node.position
+	var lunge: Vector3 = home.lerp(tv.node.position, 0.45)
+	var tw := create_tween()
+	tw.tween_callback(func(): v.rig.state = TrooperRig.AIM)
+	tw.tween_property(v.node, "position", lunge, 0.18)
+	tw.tween_callback(func():
+		v.rig.recoil()
+		_float_text(tv.node.position + Vector3(0, 2.0, 0), "-%d" % dmg if hit else "Blocked", Color("ff8080") if hit else Color("dde6f2"))
+		if killed:
+			die(target))
+	tw.tween_interval(0.25)
+	tw.tween_property(v.node, "position", home, 0.25)
+	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
+	return 0.9
 
 
 func heal(target: Dictionary) -> float:

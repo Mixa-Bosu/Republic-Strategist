@@ -1,37 +1,55 @@
-# Opening scene. See scripts/vn/story.gd for how this format works.
-[bg command_deck]
-[music briefing]
-The bridge of the Venator hums. Through the viewport, a fleet waits on your word.
-[show captain neutral left]
-Captain: Commander on deck!
-Captain: Good to have you back, sir. The men are ready.
-[show admiral neutral right]
-Admiral: Commander. The Separatists have dug in along the Outer Rim.
-Admiral: Geonosis is their stronghold. Take it, and the rest will fold.
-[show tech neutral center]
-Tech: Holotable's warmed up, sir. Every world we know of is on the map.
-Tech: Red is ours, blue is theirs, grey is still up for grabs.
-[hide tech]
-Captain: How do you want to play this, Commander?
-? Your first order:
-- Request more troops from Kamino -> reinforce
-- Spend the budget on intel instead -> intel
+# Opening: you wake up aboard Mixoo-1. See scripts/vn/story.gd for the format.
+# Art: backgrounds go in assets/vn/backgrounds/, sprites in assets/vn/characters/<id>_<mood>.png
+[bg stasis_pod]
+[music stasis]
+Darkness. Then cold. Then a hiss of air as the stasis pod cracks open.
+Computer: Stasis cycle complete. Occupant vitals... stable.
+You try to remember your name. Nothing comes.
+Your right arm whirs as you lift it. Metal plating where skin should be. Wires under the sleeve.
+[show pike neutral right]
+Pike: Easy, sir. Easy. You've been under a long time.
+Pike: I'm Pike, medic. You're aboard the Mixoo-1. We pulled you out of a Separatist lab three days ago.
+You: A lab...?
+Pike: The clankers had you for months, sir. They did... a lot of work on you. Your arm, your eyes, parts of your spine.
+Pike: Scans say your memory took the worst of it. Retrograde amnesia. Most of what came before is just... gone.
+[show hale neutral left]
+Hale: Good. You're awake.
+Hale: Commander Hale. I led the team that got you out. Command wants you home, and frankly, so do I.
+Hale: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
+[bg mixoo_corridor]
+[music alarm]
+The deck lurches. Red lights flood the corridor.
+Computer: Warning. Hull breach, aft section. Boarding craft attached.
+Hale: Droids! They tracked us! Brask, get the men to the aft hatch!
+A blast tears through the bulkhead. Hale is thrown against the wall and doesn't get up.
+[hide hale]
+Pike: Commander Hale's down! He's breathing, but he's out cold. I need to get him to the med bay!
+[hide pike]
+[show kaela neutral right]
+Kaela: Pike, take him. Go.
+You don't know her, but she clearly knows you. A Twi'lek in Jedi robes, lightsaber already in hand.
+Kaela: Kaela Venn. Jedi Knight. We were briefed on you before the rescue.
+[show brask neutral left]
+Brask: Sergeant Brask, sir. Three droid squads coming up the aft corridor. Orders?
+Kaela: ...
+Kaela: I could lead this. I want to lead this.
+Kaela: But Hale is down and you're the most senior officer aboard. Regulations are clear. It's your call, Commander.
+? What do you say?
+- "I don't remember how to do this." -> honest
+- "Then follow my lead." -> confident
 
-[label reinforce]
-[set opening reinforce]
-[credits 150]
-Admiral: I'll see what Kamino can spare. You'll have extra credits for recruits.
-[jump briefing_end]
+[label honest]
+[set opening honest]
+Kaela: Your hands remember even if your head doesn't. I'll be right beside you.
+Brask: We've got your back, sir. Just point us at the clankers.
+[jump to_battle]
 
-[label intel]
-[set opening intel]
-[credits 50]
-Captain: Smart. Better to know where the clankers are before we jump in.
-Admiral: Fewer credits, but our scouts will keep their eyes open.
-[jump briefing_end]
+[label confident]
+[set opening confident]
+Kaela: ...Good. That sounded like the commander in your file.
+Brask: That's what I like to hear, sir!
+[jump to_battle]
 
-[label briefing_end]
-[show captain determined left]
-Captain: Squads are geared up. Just point us at a planet.
-Admiral: To the holotable, Commander. The galaxy won't wait.
+[label to_battle]
+Kaela: Stay behind cover. Let them come to us.
 [end]

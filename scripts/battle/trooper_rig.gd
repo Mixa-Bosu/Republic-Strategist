@@ -35,11 +35,13 @@ var _run_blend := 0.0
 var _ready_done := false
 
 
-static func create(height: float, team: Color) -> TrooperRig:
+## look: "" for a clone (your model), "jedi" or "officer" for story characters.
+static func create(height: float, team: Color, look: String = "") -> TrooperRig:
 	var rig := TrooperRig.new()
-	rig._model = Models.make_trooper(height)
+	if look == "":
+		rig._model = Models.make_trooper(height)
 	if rig._model == null:
-		rig._model = _stand_in(height, team)
+		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)
 	return rig
 
@@ -157,33 +159,5 @@ func _add_blaster() -> void:
 
 # ---------------------------------------------------------------- no model
 
-static func _stand_in(height: float, team: Color) -> Node3D:
-	var root := Node3D.new()
-	var armour := Models.mat(Color("e6e6e2"), 0.0, 0.6)
-	var parts := {
-		"body": [CapsuleMesh, Vector3(0, height * 0.6, 0), Vector3(0.36, height * 0.42, 0.25)],
-		"head": [SphereMesh, Vector3(0, height * 0.9, 0), Vector3(0.24, 0.26, 0.26)],
-		"l_leg": [BoxMesh, Vector3(0.1, height * 0.22, 0), Vector3(0.13, height * 0.44, 0.15)],
-		"r_leg": [BoxMesh, Vector3(-0.1, height * 0.22, 0), Vector3(0.13, height * 0.44, 0.15)],
-	}
-	for key in parts:
-		var p: Array = parts[key]
-		var m := MeshInstance3D.new()
-		var mesh: PrimitiveMesh = p[0].new()
-		m.mesh = mesh
-		m.scale = p[2]
-		m.name = key
-		m.position = p[1]
-		m.material_override = armour if key != "head" else Models.mat(team.lerp(Color.WHITE, 0.5), 0.0, 0.5)
-		root.add_child(m)
-	return root
-
-
 func _animate_stand_in() -> void:
-	var run := _t * 11.0
-	_model.position.y = absf(sin(run)) * 0.06 * _run_blend
-	_model.rotation.x = -0.15 * _run_blend
-	for key in ["l_leg", "r_leg"]:
-		var leg := _model.get_node_or_null(key) as Node3D
-		if leg:
-			leg.rotation.x = sin(run) * 0.6 * _run_blend * (1 if key == "l_leg" else -1)
+	Figure.animate(_model, _t, _run_blend, _aim_blend, _recoil)

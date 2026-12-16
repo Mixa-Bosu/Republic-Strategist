@@ -15,6 +15,7 @@ const BIOMES := {
 	"umbara": {"ground": ["2a2536", "3a3350", "1c1926"], "rock": "4a4066", "sky": "0c0a14", "horizon": "2c2440", "sun": "9a8cff", "tall": "crystal"},
 	"utapau": {"ground": ["9c8c74", "b5a68c", "7a6c58"], "rock": "8a7a62", "sky": "b8a688", "horizon": "dccaa8", "sun": "fff0d8", "tall": "spire"},
 	"kamino": {"ground": ["3c4650", "56626c", "2c343c"], "rock": "6d7780", "sky": "3a444e", "horizon": "7a8692", "sun": "c8d6e4", "tall": "block"},
+	"ship": {"ground": ["3a3f47", "454b55", "2c3036"], "rock": "6b7480", "sky": "05070c", "horizon": "141a24", "sun": "c8d4ff", "tall": "block", "indoor": true},
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
 }
 
@@ -29,6 +30,8 @@ static func biome(planet_id: String) -> Dictionary:
 ## Height of the ground at a point. The battle area (inside flat_radius) stays
 ## gentle so troopers stand level; it gets hilly further out.
 static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
+	if noise.has_meta("indoor"):
+		return 0.0
 	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
 	var hills := smoothstep(1.0, 2.2, d)
 	return noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
@@ -47,6 +50,9 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary) -> 
 			var x := -SIZE / 2 + ix * step
 			var z := -SIZE / 2 + iz * step
 			var t := tint.get_noise_2d(x, z) * 0.5 + 0.5
+			if noise.has_meta("indoor"):
+				# Deck plating: a grid of panels.
+				t = 0.25 if (int(floor(x / 1.7)) + int(floor(z / 1.7))) % 2 == 0 else 0.6
 			var col: Color = cols[0].lerp(cols[1], t)
 			var h := height(noise, x, z, flat)
 			col = col.lerp(cols[2], clampf(h / 8.0, 0.0, 0.6))
@@ -160,6 +166,17 @@ static func make_tall(kind: String, rng: RandomNumberGenerator, col: Color, h: f
 
 
 static func make_environment(b: Dictionary) -> Environment:
+	if b.get("indoor", false):
+		var e := Environment.new()
+		e.background_mode = Environment.BG_COLOR
+		e.background_color = Color(b.sky)
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color("8090b0")
+		e.ambient_light_energy = 0.6
+		e.tonemap_mode = Environment.TONE_MAPPER_ACES
+		e.glow_enabled = true
+		e.glow_intensity = 0.8
+		return e
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(b.sky)
 	sky_mat.sky_horizon_color = Color(b.horizon)

@@ -1,7 +1,10 @@
 {
-	"captain": {"name": "Captain Hollow", "color": "#d64545"},
+	"you": {"name": "You", "color": "#f08a24"},
+	"kaela": {"name": "Kaela Venn", "color": "#3fb8a8"},
+	"hale": {"name": "Commander Hale", "color": "#d64545"},
+	"brask": {"name": "Sergeant Brask", "color": "#e9b824"},
+	"pike": {"name": "Pike", "color": "#43b05c"},
 	"admiral": {"name": "Admiral Teral", "color": "#3d82dc"},
-	"tech": {"name": "Holo-tech Sparks", "color": "#e9b824"},
-	"commander": {"name": "You", "color": "#43b05c"},
-	"droid": {"name": "Tactical Droid", "color": "#b98a4b"}
+	"droid": {"name": "Tactical Droid", "color": "#b98a4b"},
+	"computer": {"name": "Ship Computer", "color": "#8796ab"}
 }

@@ -27,6 +27,10 @@ var round_no := 1
 var view: BattleView          # the 3D battlefield (set by main.gd)
 var animate := true           # false while auto-resolving
 var _ending := false
+var tutorial := false
+var _tutorial_step := 0
+var _hint: PanelContainer
+var _hint_label: Label
 var _log_lines: Array = []
 
 var _title: Label
@@ -46,25 +50,64 @@ func _ready() -> void:
 # ================================================================ setup
 
 func start(pid: String) -> void:
+	tutorial = false
+	reserves.clear()
+	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _pool(pid, Game.REPUBLIC), _pool(pid, Game.CIS))
+	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
+
+
+## The first fight: droids board Mixoo-1. Shows hints step by step.
+func start_tutorial() -> void:
+	tutorial = true
+	reserves.clear()
+	var mixoo := Game.mixoo_ship()
+	var rep := []
+	for s in mixoo.squads:
+		for t in s.troopers:
+			t.wounded = false
+			rep.append({"t": t, "army": mixoo.id})
+	var cis := []
+	for i in 5:
+		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
+	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
+	_tutorial_step = 0
+	_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
+	_hint_next()
+
+
+func _pool(pid: String, faction: String) -> Array:
+	var pool := []
+	for a in Game.armies_at(pid, faction):
+		reserves[a.id] = []
+		for s in a.squads:
+			for t in s.troopers:
+				if not t.get("wounded", false):
+					pool.append({"t": t, "army": a.id})
+	return pool
+
+
+func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -> void:
 	planet_id = pid
 	units.clear()
-	reserves.clear()
 	selected = {}
 	_log_lines.clear()
 	round_no = 1
 	player_turn = true
 	busy = false
 	_make_map()
-	_deploy(Game.REPUBLIC)
-	_deploy(Game.CIS)
+	_deploy(Game.REPUBLIC, rep)
+	_deploy(Game.CIS, cis)
 	animate = true
 	_ending = false
-	view.build(pid, grid, units)
+	view.build(biome, grid, units)
 	view.show()
-	_title.text = "Battle of %s" % Game.planets[pid].name
-	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
+	_title.text = title
+	_hint.visible = tutorial
 	show()
 	_refresh_ui()
+	# Nobody fit to fight? Then it's over before it starts.
+	if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
+		_check_end(true)
 
 
 func _make_map() -> void:
@@ -87,13 +130,10 @@ func _make_map() -> void:
 				grid[w.x][w.y] = WALL
 
 
-func _deploy(faction: String) -> void:
-	var pool := []
-	for a in Game.armies_at(planet_id, faction):
-		reserves[a.id] = []
-		for s in a.squads:
-			for t in s.troopers:
-				pool.append({"t": t, "army": a.id})
+func _deploy(faction: String, pool: Array) -> void:
+	for p in pool:
+		if p.army != -1 and not reserves.has(p.army):
+			reserves[p.army] = []
 	# Officers first, the rest stay in reserve (and survive the battle).
 	pool.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
 	var cells := []
@@ -134,8 +174,18 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 			u.aim += 5
 		"Ordnance Specialist":
 			u.dmg += 1
-	if t.rank.begins_with("jedi"):
-		u.move += 1
+	match t.get("look", ""):
+		"jedi":
+			# Lightsaber: has to get close, but hits hard and rarely misses.
+			u.melee = true
+			u.range = 1.6
+			u.dmg = 4
+			u.aim += 20
+			u.move += 2
+			u.hp += 3
+		"officer":
+			u.aim += 10
+			u.hp += 2
 	u.max_hp = u.hp
 	return u
 
@@ -249,7 +299,11 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 			_log_msg("%s hits %s for %d. (%d%%)" % [who, target.t.name, dmg, chance])
 	else:
 		_log_msg("%s misses %s. (%d%%)" % [who, target.t.name, chance])
-	return view.shoot(u, target, hit, dmg, target.hp <= 0) if animate else 0.0
+	if not animate:
+		return 0.0
+	if u.get("melee", false):
+		return view.slash(u, target, hit, dmg, target.hp <= 0)
+	return view.shoot(u, target, hit, dmg, target.hp <= 0)
 
 
 func heal(u: Dictionary, target: Dictionary) -> float:
@@ -314,6 +368,7 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 
 
 func _enemy_turn() -> void:
+	_hint_event("end")
 	player_turn = false
 	busy = true
 	selected = {}
@@ -367,7 +422,7 @@ func _check_end(force: bool = false) -> bool:
 	var winner := Game.REPUBLIC if cis.is_empty() else Game.CIS
 	# A stalemate counts as the defender holding.
 	if both:
-		winner = Game.REPUBLIC if Game.planets[planet_id].owner == Game.REPUBLIC else Game.CIS
+		winner = Game.REPUBLIC if Game.planets.has(planet_id) and Game.planets[planet_id].owner == Game.REPUBLIC else Game.CIS
 	if _ending:
 		return true
 	_ending = true
@@ -391,7 +446,43 @@ func _finish(winner: String) -> void:
 			survivors[u.army].append(u.t)
 	hide()
 	view.hide()
+	if tutorial:
+		# Everyone walks away from the tutorial.
+		for u in units:
+			u.t.erase("wounded")
 	finished.emit(planet_id, survivors, winner)
+
+
+# ================================================================ tutorial hints
+
+const HINTS := [
+	["select", "Click one of your people to take command of them. The gold ring shows who's selected."],
+	["move", "Blue tiles show where they can go. Click one to move. Rocks and crates next to you are cover, so stop beside them."],
+	["shoot", "Point at a droid to see your hit chance, then click to fire. Kaela's lightsaber only reaches droids right next to her."],
+	["end", "Each soldier has 2 actions: moving uses 1, attacking ends their turn. Press End turn when you're done and the droids will move."],
+	["", "That's the basics, Commander. Clear the corridor! Tab jumps to the next soldier. WASD and Q/E move the camera."],
+]
+
+
+func _hint_next() -> void:
+	if not tutorial or _tutorial_step >= HINTS.size():
+		_hint.visible = false
+		return
+	_hint.visible = true
+	_hint_label.text = HINTS[_tutorial_step][1]
+
+
+func _hint_event(kind: String) -> void:
+	if not tutorial or _tutorial_step >= HINTS.size():
+		return
+	if HINTS[_tutorial_step][0] == kind:
+		_tutorial_step += 1
+		_hint_next()
+		if _tutorial_step == HINTS.size() - 1:
+			get_tree().create_timer(9.0).timeout.connect(func():
+				if _tutorial_step == HINTS.size() - 1:
+					_tutorial_step += 1
+					_hint_next())
 
 
 # ================================================================ input
@@ -419,6 +510,7 @@ func _click(c: Vector2i) -> void:
 	var u := unit_at(c)
 	if not u.is_empty() and u.side == Game.REPUBLIC:
 		selected = u
+		_hint_event("select")
 		_refresh_ui()
 		return
 	if selected.is_empty() or selected.ap <= 0:
@@ -427,8 +519,10 @@ func _click(c: Vector2i) -> void:
 	if not u.is_empty() and u.side == Game.CIS:
 		if hit_chance(selected, u) > 0:
 			t = shoot(selected, u)
+			_hint_event("shoot")
 	elif reachable(selected).has(c):
 		t = move_unit(selected, c)
+		_hint_event("move")
 	if t >= 0:
 		_play_then_continue(t)
 
@@ -501,6 +595,20 @@ func _draw() -> void:
 # ================================================================ UI
 
 func _build_ui() -> void:
+	_hint = PanelContainer.new()
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
+	_hint.offset_left = -390
+	_hint.offset_right = 180
+	_hint.offset_top = 70
+	_hint.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.94), UITheme.ORANGE, 10, 14))
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.visible = false
+	add_child(_hint)
+	_hint_label = UITheme.label("", 16, UITheme.TEXT, true)
+	_hint_label.custom_minimum_size = Vector2(540, 0)
+	_hint.add_child(_hint_label)
+
 	_title = UITheme.label("", 24, UITheme.GOLD)
 	_title.position = Vector2(30, 24)
 	_title.size = Vector2(800, 36)
