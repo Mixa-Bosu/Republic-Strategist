@@ -123,7 +123,7 @@ func refresh() -> void:
 		return
 	var p: Dictionary = Game.planets[planet_id]
 	_title.text = p.name.to_upper()
-	_sub.text = "%s  ·  +%d credits per turn  ·  💰 %d credits" % [Game.SECTORS.get(p.sector, ""), p.income, Game.credits[Game.REPUBLIC]]
+	_sub.text = "%s  ·  +%d credits per turn  ·  💰 %d credits" % [p.get("region", ""), p.income, Game.credits[Game.REPUBLIC]]
 	var slots: Array = p.get("slots", [])
 	for i in _slots.size():
 		var b: Button = _slots[i]

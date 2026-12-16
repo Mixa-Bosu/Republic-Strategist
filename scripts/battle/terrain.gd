@@ -24,7 +24,9 @@ const RES := 90           # grid steps across
 
 
 static func biome(planet_id: String) -> Dictionary:
-	return BIOMES.get(planet_id, BIOMES["geonosis"])
+	if BIOMES.has(planet_id):
+		return BIOMES[planet_id]
+	return BIOMES.get(Galaxy.biome_of(planet_id), BIOMES["geonosis"])
 
 
 ## Height of the ground at a point. The battle area (inside flat_radius) stays

@@ -14,7 +14,11 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 ## How to play
 
 - **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight. After it you're sent to **Anaxes** to take temporary command.
-- **Holotable:** the galaxy map with sectors tinted by who holds them: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space. Zoom out for the whole galaxy, **◎ Focus** jumps back to you. Your ships orbit their planet, click one to see who's aboard. Pick a ship, then click a planet linked by a gold line to jump there (once per turn).
+- **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
+- **Fleets take time:** click your ship, then any world. It plots the fastest route (gold dashes) and flies lane by lane, 1-3 turns per lane, quicker on the trade routes. Droids in the way stop you.
+- **Worlds take time too:** hold a world alone for 2 turns (unclaimed) or 3 turns (Separatist) to take it.
+- **The Separatists plan:** they don't grab everything at once. Every so often they mass droids next to a target. You get an intel report (blue ring = where they're massing, red ring = the target) and a few turns to react before the fleet launches.
+- **Win** by taking the 5 Separatist strongholds: Raxus, Geonosis, Muunilinst, Serenno and Mustafar.
 - **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:
   - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers.
   - **Infirmary:** put a wounded trooper in a bed, they're back in 20 real minutes.
@@ -78,7 +82,9 @@ All commands are listed at the top of `scripts/vn/story.gd`.
 scenes/main.tscn          starts the game
 scripts/main.gd           title → story → tutorial → holotable → battles
 scripts/game_state.gd     campaign rules, planets, buildings, saves, enemy AI ("Game" autoload)
-scripts/command_room.gd   3D room, holotable galaxy map, ships and side panel
+scripts/command_room.gd   3D room, camera and side panel around the holotable
+scripts/holo_map.gd       the holographic galaxy: regions, territory, routes, fleets
+scripts/galaxy.gd         the galaxy data: worlds, regions, hyperspace routes
 scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models

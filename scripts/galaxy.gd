@@ -1,0 +1,153 @@
+class_name Galaxy
+extends RefCounted
+## The galaxy during the Clone Wars, loosely after the canon map: Deep Core in
+## the middle, rings of Core Worlds, Colonies, Inner Rim, Expansion Region,
+## Mid Rim and Outer Rim around it, plus Wild Space, the Unknown Regions,
+## Hutt Space, Bothan Space and the Corporate Sector.
+##
+## Map units: about -1000..1000 each way, (0, 0) is the galactic centre,
+## +y is "south" (down on the map).
+
+const CENTER := Vector2.ZERO
+
+## Rings, inside out. r = outer radius in map units.
+const RINGS := [
+	{"id": "deep", "name": "Deep Core", "r": 95.0, "col": Color("ff9a4a")},
+	{"id": "core", "name": "Core Worlds", "r": 190.0, "col": Color("f2b45c")},
+	{"id": "colonies", "name": "Colonies", "r": 280.0, "col": Color("d9b26a")},
+	{"id": "inner", "name": "Inner Rim", "r": 380.0, "col": Color("9fb4c9")},
+	{"id": "expansion", "name": "Expansion Region", "r": 480.0, "col": Color("7f9cc0")},
+	{"id": "mid", "name": "Mid Rim", "r": 640.0, "col": Color("6c88b8")},
+	{"id": "outer", "name": "Outer Rim", "r": 900.0, "col": Color("8a6fb0")},
+]
+
+## Blob regions drawn on top of the rings. Ellipses: center, radii, rotation.
+const ZONES := [
+	{"id": "unknown", "name": "Unknown Regions", "c": Vector2(-760, -80), "rx": 230.0, "ry": 560.0, "rot": 0.15, "col": Color("3a5a7a")},
+	{"id": "wild", "name": "Wild Space", "c": Vector2(-560, 600), "rx": 260.0, "ry": 160.0, "rot": -0.5, "col": Color("3d7a6a")},
+	{"id": "hutt", "name": "Hutt Space", "c": Vector2(560, 160), "rx": 170.0, "ry": 150.0, "rot": 0.0, "col": Color("6a4fa8")},
+	{"id": "bothan", "name": "Bothan Space", "c": Vector2(400, 400), "rx": 120.0, "ry": 80.0, "rot": 0.3, "col": Color("a85a6a")},
+	{"id": "corporate", "name": "Corporate Sector", "c": Vector2(620, -700), "rx": 220.0, "ry": 110.0, "rot": -0.25, "col": Color("a8503a")},
+]
+
+## Hyperspace routes: each one links its planets in order and is drawn brighter.
+const ROUTES := [
+	{"name": "Corellian Run", "stops": ["coruscant", "corellia", "anaxes", "christophsis", "ryloth", "geonosis"]},
+	{"name": "Perlemian Trade Route", "stops": ["coruscant", "chandrila", "carida", "cato_neimoidia", "felucia", "mygeeto"]},
+	{"name": "Hydian Way", "stops": ["kamino", "lothal", "onderon", "brentaal", "chandrila", "kashyyyk", "muunilinst", "corporate_hub"]},
+	{"name": "Rimma Trade Route", "stops": ["alderaan", "naboo", "rodia", "utapau"]},
+	{"name": "Corellian Trade Spine", "stops": ["corellia", "bothawui", "saleucami", "mustafar"]},
+]
+
+## owner: "ally" (Republic), "" (unclaimed) or "cis". income per turn.
+## biome picks the battle terrain (see Terrain.BIOMES).
+const PLANETS := [
+	# Core Worlds and Colonies: the Republic's heart.
+	{"id": "coruscant", "name": "Coruscant", "pos": Vector2(-30, 60), "owner": "ally", "income": 60, "biome": "coruscant"},
+	{"id": "corellia", "name": "Corellia", "pos": Vector2(90, 120), "owner": "ally", "income": 40, "biome": "coruscant"},
+	{"id": "alderaan", "name": "Alderaan", "pos": Vector2(-130, 150), "owner": "ally", "income": 35, "biome": "kashyyyk"},
+	{"id": "chandrila", "name": "Chandrila", "pos": Vector2(-70, -90), "owner": "ally", "income": 30, "biome": "kashyyyk"},
+	{"id": "kuat", "name": "Kuat", "pos": Vector2(80, -70), "owner": "ally", "income": 45, "biome": "coruscant"},
+	{"id": "brentaal", "name": "Brentaal", "pos": Vector2(-220, -60), "owner": "ally", "income": 30, "biome": "utapau"},
+	{"id": "carida", "name": "Carida", "pos": Vector2(170, -200), "owner": "ally", "income": 30, "biome": "kamino"},
+	{"id": "anaxes", "name": "Anaxes", "pos": Vector2(230, 230), "owner": "ally", "income": 35, "biome": "geonosis"},
+	{"id": "kamino", "name": "Kamino", "pos": Vector2(-640, 560), "owner": "ally", "income": 40, "biome": "kamino"},
+	# Inner Rim, Expansion Region, Mid Rim: up for grabs.
+	{"id": "onderon", "name": "Onderon", "pos": Vector2(-340, 120), "owner": "", "income": 20, "biome": "felucia"},
+	{"id": "ord_mantell", "name": "Ord Mantell", "pos": Vector2(-300, -300), "owner": "", "income": 20, "biome": "utapau"},
+	{"id": "mandalore", "name": "Mandalore", "pos": Vector2(-520, -120), "owner": "", "income": 25, "biome": "utapau"},
+	{"id": "dantooine", "name": "Dantooine", "pos": Vector2(-560, -420), "owner": "", "income": 15, "biome": "kashyyyk"},
+	{"id": "ilum", "name": "Ilum", "pos": Vector2(-640, -700), "owner": "", "income": 10, "biome": "mygeeto"},
+	{"id": "lothal", "name": "Lothal", "pos": Vector2(-480, 330), "owner": "", "income": 15, "biome": "ryloth"},
+	{"id": "naboo", "name": "Naboo", "pos": Vector2(-80, 440), "owner": "", "income": 25, "biome": "felucia"},
+	{"id": "rodia", "name": "Rodia", "pos": Vector2(-20, 660), "owner": "", "income": 15, "biome": "felucia"},
+	{"id": "kashyyyk", "name": "Kashyyyk", "pos": Vector2(-60, -420), "owner": "", "income": 25, "biome": "kashyyyk"},
+	{"id": "dathomir", "name": "Dathomir", "pos": Vector2(140, -560), "owner": "", "income": 10, "biome": "umbara"},
+	{"id": "bothawui", "name": "Bothawui", "pos": Vector2(410, 390), "owner": "", "income": 25, "biome": "utapau"},
+	{"id": "nal_hutta", "name": "Nal Hutta", "pos": Vector2(560, 150), "owner": "", "income": 20, "biome": "felucia"},
+	{"id": "tatooine", "name": "Tatooine", "pos": Vector2(340, 700), "owner": "", "income": 15, "biome": "geonosis"},
+	{"id": "florrum", "name": "Florrum", "pos": Vector2(620, 420), "owner": "", "income": 10, "biome": "geonosis"},
+	# Separatist space: the outer arc from the north-east round to the south.
+	{"id": "cato_neimoidia", "name": "Cato Neimoidia", "pos": Vector2(300, -300), "owner": "cis", "income": 35, "biome": "coruscant"},
+	{"id": "christophsis", "name": "Christophsis", "pos": Vector2(380, 270), "owner": "cis", "income": 25, "biome": "christophsis"},
+	{"id": "felucia", "name": "Felucia", "pos": Vector2(420, -480), "owner": "cis", "income": 25, "biome": "felucia"},
+	{"id": "umbara", "name": "Umbara", "pos": Vector2(520, -200), "owner": "cis", "income": 30, "biome": "umbara"},
+	{"id": "ryloth", "name": "Ryloth", "pos": Vector2(500, 560), "owner": "cis", "income": 25, "biome": "ryloth"},
+	{"id": "saleucami", "name": "Saleucami", "pos": Vector2(700, 280), "owner": "cis", "income": 25, "biome": "ryloth"},
+	{"id": "mygeeto", "name": "Mygeeto", "pos": Vector2(620, -560), "owner": "cis", "income": 40, "biome": "mygeeto"},
+	{"id": "muunilinst", "name": "Muunilinst", "pos": Vector2(740, -380), "owner": "cis", "income": 45, "biome": "mygeeto"},
+	{"id": "corporate_hub", "name": "Etti IV", "pos": Vector2(560, -760), "owner": "cis", "income": 35, "biome": "coruscant"},
+	{"id": "utapau", "name": "Utapau", "pos": Vector2(140, 820), "owner": "cis", "income": 25, "biome": "utapau"},
+	{"id": "geonosis", "name": "Geonosis", "pos": Vector2(560, 760), "owner": "cis", "income": 45, "biome": "geonosis"},
+	{"id": "mustafar", "name": "Mustafar", "pos": Vector2(780, 600), "owner": "cis", "income": 30, "biome": "geonosis"},
+	{"id": "serenno", "name": "Serenno", "pos": Vector2(820, -60), "owner": "cis", "income": 40, "biome": "kashyyyk"},
+	{"id": "raxus", "name": "Raxus", "pos": Vector2(880, 140), "owner": "cis", "income": 60, "biome": "umbara"},
+]
+
+## Extra links so every world can be reached (on top of the routes).
+const EXTRA_LINKS := [
+	["coruscant", "kuat"], ["coruscant", "alderaan"], ["coruscant", "brentaal"],
+	["kuat", "carida"], ["kuat", "chandrila"], ["alderaan", "onderon"], ["alderaan", "naboo"],
+	["brentaal", "ord_mantell"], ["brentaal", "mandalore"], ["ord_mantell", "dantooine"],
+	["ord_mantell", "kashyyyk"], ["dantooine", "ilum"], ["mandalore", "dantooine"], ["mandalore", "onderon"],
+	["lothal", "naboo"], ["kashyyyk", "dathomir"], ["dathomir", "cato_neimoidia"], ["dathomir", "felucia"],
+	["carida", "cato_neimoidia"], ["cato_neimoidia", "umbara"], ["umbara", "serenno"], ["umbara", "muunilinst"],
+	["felucia", "corporate_hub"], ["mygeeto", "muunilinst"], ["serenno", "raxus"], ["raxus", "saleucami"],
+	["anaxes", "bothawui"], ["anaxes", "corellia"], ["nal_hutta", "christophsis"], ["nal_hutta", "saleucami"],
+	["nal_hutta", "umbara"], ["bothawui", "florrum"], ["florrum", "ryloth"], ["florrum", "saleucami"],
+	["ryloth", "tatooine"], ["tatooine", "rodia"], ["tatooine", "geonosis"], ["utapau", "geonosis"],
+	["mustafar", "geonosis"], ["mustafar", "ryloth"], ["naboo", "anaxes"], ["kamino", "rodia"],
+]
+
+## Separatist strongholds: take all of these to win the war.
+const CAPITALS := ["raxus", "geonosis", "muunilinst", "serenno", "mustafar"]
+
+
+static func region_of(pos: Vector2) -> String:
+	for z in ZONES:
+		if _in_zone(pos, z):
+			return z.name
+	var d := pos.distance_to(CENTER)
+	for r in RINGS:
+		if d <= r.r:
+			return r.name
+	return "Outer Rim"
+
+
+static func _in_zone(pos: Vector2, z: Dictionary) -> bool:
+	var p: Vector2 = (pos - z.c).rotated(-z.rot)
+	return pow(p.x / z.rx, 2) + pow(p.y / z.ry, 2) <= 1.0
+
+
+static func biome_of(planet_id: String) -> String:
+	for p in PLANETS:
+		if p.id == planet_id:
+			return p.get("biome", "")
+	return ""
+
+
+## All lanes as [a, b] pairs (no duplicates).
+static func lanes() -> Array:
+	var seen := {}
+	var out := []
+	var add := func(a: String, b: String):
+		var key := a + "|" + b if a < b else b + "|" + a
+		if not seen.has(key):
+			seen[key] = true
+			out.append([a, b])
+	for r in ROUTES:
+		for i in r.stops.size() - 1:
+			add.call(r.stops[i], r.stops[i + 1])
+	for l in EXTRA_LINKS:
+		add.call(l[0], l[1])
+	return out
+
+
+## Which named route a lane belongs to, or "".
+static func route_of(a: String, b: String) -> String:
+	for r in ROUTES:
+		var i: int = r.stops.find(a)
+		var j: int = r.stops.find(b)
+		if i != -1 and j != -1 and abs(i - j) == 1:
+			return r.name
+	return ""

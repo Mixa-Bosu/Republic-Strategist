@@ -1,8 +1,8 @@
 extends Node3D
-## The command room: you stand at a holotable that projects the galaxy.
-## Sectors are tinted by who holds them (orange = your command, red = other
-## Republic worlds, blue = Separatists). Ships orbit their planet; click one
-## to see who's aboard. Click one of your worlds to open its build slots.
+## The command room: you stand at a holotable that projects the galaxy
+## (see holo_map.gd). Click one of your ships, then any world to set a course;
+## fleets take a few turns to get there. Click one of your worlds to open its
+## build slots.
 ##
 ## Your own models go in assets/models/ (see README). If a file is missing a
 ## simple placeholder is built instead.
@@ -12,43 +12,32 @@ signal import_requested
 signal planet_requested(pid: String)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
-const SHIP_MODELS := {
-	"venator": ["res://assets/models/venator.glb", "res://assets/models/venator.gltf"],
-	"mixoo": ["res://assets/models/mixoo.glb", "res://assets/models/mixoo.gltf"],
-}
-const SHIP_LENGTH := {"venator": 0.075, "mixoo": 0.04}
-const SHIP_ORBIT := {"venator": 0.075, "mixoo": 0.05}
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
-const MINI_HEIGHT := 0.07     # holo-troopers (droid garrisons) on the map
 const HOLO_Y := 1.30          # height of the projected map
-const MAP_CENTER := Vector2(815, 500)
-const MAP_SCALE := 1.0 / 700.0
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
-const TERRITORY_RADIUS := 0.18
-const ZOOM_MIN := 0.6
+const ZOOM_MIN := 0.35
 const ZOOM_MAX := 4.5
 
-var selected_planet := ""
-var selected_army := {}
+var holo: HoloMap
+var selected_planet := "":
+	set(v):
+		selected_planet = v
+		if holo:
+			holo.selected_planet = v
+var selected_army := {}:
+	set(v):
+		selected_army = v
+		if holo:
+			holo.selected_army = v
 
 var _camera: Camera3D
 var _yaw := 0.0
 var _pitch := 52.0
 var _distance := 3.0
-var _focus := Vector3.ZERO    # point on the map the camera looks at
+var _focus := Vector3.ZERO    # point on the map (holo-local) the camera looks at
 var _intro_playing := false
-var _travel_pos = null        # Vector3 while Mixoo-1 flies to Anaxes
-var _marker_nodes := {}       # army id -> {"node", "label", "col"}
-var _ship_nodes := {}         # army id -> Node3D
 var _dragging := false
 var _panning := false
-var _holo: Node3D
-var _planet_nodes := {}       # id -> MeshInstance3D
-var _lanes: MeshInstance3D
-var _markers: Node3D
-var _ships: Node3D
-var _territory: MeshInstance3D
-var _select_ring: MeshInstance3D
 var _time := 0.0
 
 # HUD
@@ -60,6 +49,7 @@ var _panel_body: RichTextLabel
 var _army_list: VBoxContainer
 var _open_btn: Button
 var _recruit_btn: Button
+var _cancel_btn: Button
 var _hint: Label
 var _toast: Label
 var _toast_time := 0.0
@@ -69,13 +59,16 @@ var _layer: CanvasLayer
 
 func _ready() -> void:
 	_build_room()
-	_build_holomap()
+	holo = HoloMap.new()
+	holo.position = Vector3(0, HOLO_Y, 0)
+	add_child(holo)
 	_build_hud()
 	Game.changed.connect(refresh)
 	Game.message.connect(toast)
 	visibility_changed.connect(func(): _layer.visible = visible)
 	_layer.visible = visible
 	refresh()
+
 
 # ================================================================ room
 
@@ -117,25 +110,24 @@ func _build_room() -> void:
 	floor_mesh.material_override = _mat(Color("161c26"), 0.0, 0.6)
 	add_child(floor_mesh)
 
-	# Holotable: your model, or a placeholder table.
-	pass
 	var table := Models.load_model(HOLOTABLE_MODELS)
 	if table == null:
 		table = _placeholder_table()
 	add_child(table)
 
 	# Troopers standing around the table, leaving your side (front) open.
-	var spots := [Vector3(-2.0, 0, -0.9), Vector3(2.0, 0, -0.9), Vector3(-0.9, 0, -2.1), Vector3(0.9, 0, -2.1)]
+	var spots := [Vector3(-2.0, 0, -0.9), Vector3(2.0, 0, -0.9)]
 	for i in spots.size():
 		var t := Models.make_trooper(TROOPER_HEIGHT)
 		if t == null:
-			t = _placeholder_trooper(Game.FACTION_COLOR[Game.REPUBLIC] if i == 0 else Color("e8ecf2"))
+			t = _placeholder_trooper(Color("e8ecf2"))
 		t.position = spots[i]
 		add_child(t)
 		t.look_at(Vector3(0, t.position.y, 0), Vector3.UP, true)
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
+	_camera.near = 0.02
 	add_child(_camera)
 	_update_camera()
 
@@ -213,411 +205,29 @@ func _placeholder_trooper(col: Color) -> Node3D:
 	return root
 
 
-func _make_mini(col: Color) -> Node3D:
-	var t := Models.make_trooper(MINI_HEIGHT)
-	if t == null:
-		# No model: a little holo-pawn instead.
-		t = Node3D.new()
-		var body := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.018
-		cap.height = MINI_HEIGHT * 0.8
-		body.mesh = cap
-		body.position.y = MINI_HEIGHT * 0.4
-		t.add_child(body)
-		var head := MeshInstance3D.new()
-		var sph := SphereMesh.new()
-		sph.radius = 0.016
-		sph.height = 0.032
-		head.mesh = sph
-		head.position.y = MINI_HEIGHT * 0.9
-		t.add_child(head)
-	_tint(t, _glow(col, 0.8))
-	return t
 
-
-## Skinny battle-droid hologram.
-func _make_droid_mini(col: Color) -> Node3D:
-	var t := Node3D.new()
-	var parts := [
-		[Vector3(0.012, 0.06, 0.01), Vector3(0, 0.03, 0)],
-		[Vector3(0.03, 0.035, 0.015), Vector3(0, 0.075, 0)],
-		[Vector3(0.012, 0.03, 0.025), Vector3(0, 0.105, 0.008)],
-	]
-	for p in parts:
-		var m := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = p[0]
-		m.mesh = b
-		m.position = p[1]
-		t.add_child(m)
-	_tint(t, _glow(col, 0.8))
-	return t
-
-
-func _tint(n: Node, mat: Material) -> void:
-	if n is GeometryInstance3D:
-		n.material_override = mat
-	for c in n.get_children():
-		_tint(c, mat)
-
-
-
-# ================================================================ holo map
-
-const TERRITORY_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
-
-uniform vec2 pts[24];
-uniform vec4 cols[24];
-uniform int count = 0;
-uniform float radius = 0.2;
-uniform float time = 0.0;
-
-varying vec2 map_pos;
-
-void vertex() {
-	map_pos = VERTEX.xz;
-}
-
-void fragment() {
-	float d1 = 1e9;
-	int i1 = 0;
-	for (int i = 0; i < count; i++) {
-		float d = distance(map_pos, pts[i]);
-		if (d < d1) { d1 = d; i1 = i; }
-	}
-	vec4 c = cols[i1];
-	// Nearest world that belongs to someone else.
-	float d2 = 1e9;
-	for (int i = 0; i < count; i++) {
-		if (distance(cols[i], c) > 0.01) {
-			d2 = min(d2, distance(map_pos, pts[i]));
-		}
-	}
-	float a = 0.0;
-	if (d1 < radius && c.a > 0.0) {
-		float edge = min((d2 - d1) * 0.5, radius - d1);
-		a = 0.10 + 0.04 * sin(time * 1.5 + d1 * 40.0);
-		a = max(a, smoothstep(0.012, 0.0, edge) * 0.75);
-		a *= c.a;
-	}
-	ALBEDO = c.rgb;
-	ALPHA = a;
-}
-"""
-
-
-func map_to_holo(p: Vector2) -> Vector3:
-	var v := (p - MAP_CENTER) * MAP_SCALE
-	return Vector3(v.x, HOLO_Y, v.y)
-
-
-func _build_holomap() -> void:
-	_holo = Node3D.new()
-	add_child(_holo)
-
-	# Territory: each world tints the space around it in its owner's colour.
-	_territory = MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(2.7, 1.7)
-	_territory.mesh = plane
-	_territory.position.y = HOLO_Y - 0.004
-	var sm := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = TERRITORY_SHADER
-	sm.shader = sh
-	sm.set_shader_parameter("radius", TERRITORY_RADIUS)
-	sm.render_priority = 10
-	_territory.material_override = sm
-	_holo.add_child(_territory)
-
-	for pid in Game.planets:
-		var p: Dictionary = Game.planets[pid]
-		var m := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = 0.012 + p.income / 6000.0
-		s.height = s.radius * 2
-		m.mesh = s
-		m.position = map_to_holo(p.pos)
-		_holo.add_child(m)
-		_planet_nodes[pid] = m
-		var label := Label3D.new()
-		label.text = p.name
-		label.font_size = 36
-		label.pixel_size = 0.0011
-		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
-		label.modulate = Color(0.85, 0.95, 1.0, 0.9)
-		label.outline_size = 8
-		label.render_priority = 13
-		label.outline_render_priority = 12
-		label.position = Vector3(0, -0.045, 0)
-		m.add_child(label)
-
-	# Sector names lie flat on the map, Stellaris style.
-	var sums := {}
-	for pid in Game.planets:
-		var p: Dictionary = Game.planets[pid]
-		var sec: String = p.get("sector", "")
-		if sec == "":
-			continue
-		if not sums.has(sec):
-			sums[sec] = [Vector2.ZERO, 0]
-		sums[sec][0] += p.pos
-		sums[sec][1] += 1
-	for sec in sums:
-		var l := Label3D.new()
-		l.text = Game.SECTORS.get(sec, sec).to_upper()
-		l.font_size = 64
-		l.pixel_size = 0.0008
-		l.outline_size = 0
-		l.modulate = Color(0.75, 0.85, 1.0, 0.16)
-		l.render_priority = 11
-		l.no_depth_test = true
-		l.rotation_degrees.x = -90
-		l.position = map_to_holo(sums[sec][0] / sums[sec][1]) + Vector3(0, 0.002, 0.06)
-		_holo.add_child(l)
-
-	_lanes = MeshInstance3D.new()
-	_lanes.mesh = ImmediateMesh.new()
-	_lanes.material_override = _glow(Color.WHITE, 1.0, true)
-	_holo.add_child(_lanes)
-
-	_markers = Node3D.new()
-	_holo.add_child(_markers)
-	_ships = Node3D.new()
-	_holo.add_child(_ships)
-
-	_select_ring = MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.045
-	t.outer_radius = 0.052
-	_select_ring.mesh = t
-	_select_ring.material_override = _glow(UITheme.GOLD, 1.0)
-	_select_ring.visible = false
-	_holo.add_child(_select_ring)
-
-
-func _holo_color(owner: String) -> Color:
-	return Game.FACTION_COLOR[owner]
-
+# ================================================================ map
 
 func refresh() -> void:
-	if _holo == null:
+	if holo == null:
 		return
 	if not selected_army.is_empty() and not selected_army in Game.armies:
 		selected_army = {}
-	for pid in _planet_nodes:
-		var col: Color = _holo_color(Game.planets[pid].owner).lerp(HOLO_BLUE, 0.2)
-		_planet_nodes[pid].material_override = _glow(col, 0.9)
-
-	var pts := PackedVector2Array()
-	var cols := PackedVector4Array()
-	for pid in Game.planets:
-		var p: Dictionary = Game.planets[pid]
-		var v := map_to_holo(p.pos)
-		pts.append(Vector2(v.x, v.z))
-		var c: Color = _holo_color(p.owner)
-		cols.append(Vector4(c.r, c.g, c.b, 0.0 if p.owner == Game.NEUTRAL else 1.0))
-	var sm: ShaderMaterial = _territory.material_override
-	sm.set_shader_parameter("pts", pts)
-	sm.set_shader_parameter("cols", cols)
-	sm.set_shader_parameter("count", pts.size())
-
-	# Hyperlanes, gold where the selected ship can go.
-	var im: ImmediateMesh = _lanes.mesh
-	im.clear_surfaces()
-	im.surface_begin(Mesh.PRIMITIVE_LINES)
-	var movable := _can_move()
-	for pid in Game.planets:
-		for l in Game.planets[pid].links:
-			if pid < l:
-				var hot: bool = movable and selected_army.planet in [pid, l]
-				var c := Color(UITheme.GOLD, 0.9) if hot else Color(HOLO_BLUE, 0.3)
-				im.surface_set_color(c)
-				im.surface_add_vertex(map_to_holo(Game.planets[pid].pos))
-				im.surface_set_color(c)
-				im.surface_add_vertex(map_to_holo(Game.planets[l].pos))
-	im.surface_end()
-
-	_refresh_markers()
-	_refresh_ships()
-
-	_select_ring.visible = selected_planet != ""
-	if selected_planet != "":
-		_select_ring.position = map_to_holo(Game.planets[selected_planet].pos)
+	holo.refresh()
 	_refresh_hud()
-
-
-## Ground armies (droid garrisons) are little holo-figures standing on their
-## planet. Ships are drawn separately and orbit.
-func _refresh_markers() -> void:
-	var seen := {}
-	for pid in Game.planets:
-		var base := map_to_holo(Game.planets[pid].pos)
-		var sides := [[Game.REPUBLIC, -1.0], [Game.CIS, 1.0]]
-		for side in sides:
-			var list := []
-			for a in Game.armies_at(pid, side[0]):
-				if a.get("ship", "") == "":
-					list.append(a)
-			for i in list.size():
-				var a: Dictionary = list[i]
-				seen[a.id] = true
-				var col: Color = Game.FACTION_COLOR[side[0]].lerp(Color.WHITE, 0.15)
-				if a.get("moved", false):
-					col = col.darkened(0.45)
-				if a == selected_army:
-					col = UITheme.GOLD
-				var target := base + Vector3(side[1] * (0.04 + i * 0.025), 0.0, 0.02)
-				var m: Dictionary = _marker_nodes.get(a.id, {})
-				if m.is_empty():
-					var made := _make_mini(col) if a.faction == Game.REPUBLIC else _make_droid_mini(col)
-					made.position = target
-					_markers.add_child(made)
-					var n := Label3D.new()
-					n.font_size = 26
-					n.pixel_size = 0.0011
-					n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-					n.no_depth_test = true
-					n.outline_size = 6
-					n.position = Vector3(0, MINI_HEIGHT + 0.015, 0)
-					made.add_child(n)
-					m = {"node": made, "label": n, "col": col}
-					_marker_nodes[a.id] = m
-				var node: Node3D = m.node
-				m.label.text = str(Game.army_size(a))
-				if m.col != col:
-					_tint(node, _glow(col, 0.8))
-					m.col = col
-				var dir := target - node.position
-				if dir.length() > 0.001:
-					if dir.length() > 0.05:
-						node.rotation.y = atan2(dir.x, dir.z)
-					var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-					tw.tween_property(node, "position", target, 0.8 if dir.length() > 0.05 else 0.2)
-	for id in _marker_nodes.keys():
-		if not seen.has(id):
-			_marker_nodes[id].node.queue_free()
-			_marker_nodes.erase(id)
-
-
-func _refresh_ships() -> void:
-	var seen := {}
-	for a in Game.armies:
-		var kind: String = a.get("ship", "")
-		if kind == "":
-			continue
-		seen[a.id] = true
-		var col: Color = UITheme.GOLD if a == selected_army else Color(1.0, 0.85, 0.65)
-		if not _ship_nodes.has(a.id):
-			var n := _make_ship(kind)
-			n.position = _ship_target(a)
-			_ships.add_child(n)
-			_ship_nodes[a.id] = n
-			n.set_meta("col", Color.BLACK)
-		var node: Node3D = _ship_nodes[a.id]
-		if node.get_meta("col") != col:
-			_tint(node, _glow(col, 0.9))
-			node.set_meta("col", col)
-	for id in _ship_nodes.keys():
-		if not seen.has(id):
-			_ship_nodes[id].queue_free()
-			_ship_nodes.erase(id)
-
-
-## A ship from assets/models (venator.glb / mixoo.glb), or a simple holo-shape.
-func _make_ship(kind: String) -> Node3D:
-	var length: float = SHIP_LENGTH.get(kind, 0.05)
-	var model := Models.load_model(SHIP_MODELS.get(kind, []))
-	var root := Node3D.new()
-	if model != null:
-		var b := Models.bounds(model, Transform3D.IDENTITY)
-		var longest: float = max(b.size.x, b.size.z)
-		if longest > 0.0:
-			model.scale = Vector3.ONE * (length / longest)
-		root.add_child(model)
-		return root
-	if kind == "venator":
-		# Arrowhead hull with a bridge tower.
-		var hull := MeshInstance3D.new()
-		var pm := PrismMesh.new()
-		pm.size = Vector3(length * 0.55, length, length * 0.12)
-		hull.mesh = pm
-		hull.rotation_degrees.x = 90
-		root.add_child(hull)
-		var tower := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(length * 0.12, length * 0.1, length * 0.08)
-		tower.mesh = bx
-		tower.position = Vector3(0, length * 0.08, -length * 0.3)
-		root.add_child(tower)
-	else:
-		var body := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = length * 0.16
-		cap.height = length
-		body.mesh = cap
-		body.rotation_degrees.x = 90
-		root.add_child(body)
-		var wings := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(length * 0.9, length * 0.05, length * 0.3)
-		wings.mesh = bx
-		wings.position.z = -length * 0.15
-		root.add_child(wings)
-	return root
-
-
-## Where a ship should be right now: orbiting its planet, out in deep space,
-## or on its way to Anaxes.
-func _ship_target(a: Dictionary) -> Vector3:
-	var kind: String = a.get("ship", "")
-	if kind == "mixoo" and _travel_pos != null:
-		return _travel_pos
-	if a.planet == "":
-		var sp: Vector2 = a.get("space_pos", Game.MIXOO_START)
-		return map_to_holo(sp) + Vector3(0, 0.03, 0)
-	var r: float = SHIP_ORBIT.get(kind, 0.06)
-	var ang: float = _time * (0.35 if kind == "mixoo" else 0.22) + a.id * 1.7
-	return map_to_holo(Game.planets[a.planet].pos) + Vector3(cos(ang) * r, 0.03, sin(ang) * r)
-
-
-func _update_ships(delta: float) -> void:
-	for id in _ship_nodes:
-		var a := Game.army_by_id(id)
-		if a.is_empty():
-			continue
-		var node: Node3D = _ship_nodes[id]
-		var target := _ship_target(a)
-		var step := target - node.position
-		var new_pos := node.position.lerp(target, clamp(delta * 3.0, 0.0, 1.0))
-		if step.length() > 0.0005:
-			var heading := new_pos - node.position
-			if heading.length() > 0.00001:
-				node.rotation.y = lerp_angle(node.rotation.y, atan2(heading.x, heading.z), clamp(delta * 6.0, 0.0, 1.0))
-		node.position = new_pos
-		node.position.y = target.y + sin(_time * 2.0 + id) * 0.004
 
 
 func _can_move() -> bool:
 	return Game.phase == "campaign" and not selected_army.is_empty() \
 		and selected_army.faction == Game.REPUBLIC and selected_army.planet != "" \
-		and not selected_army.get("moved", false) and selected_army in Game.armies
+		and selected_army in Game.armies
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	if not visible:
 		return
-	_holo.position.y = sin(_time * 1.3) * 0.006
-	for pid in _planet_nodes:
-		_planet_nodes[pid].rotation.y += delta * 0.4
-	_select_ring.rotation = Vector3(sin(_time * 2.0) * 0.4, _time, 0)
-	(_territory.material_override as ShaderMaterial).set_shader_parameter("time", _time)
-	_update_ships(delta)
+	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
@@ -634,7 +244,7 @@ func _process(delta: float) -> void:
 	if orbit != 0:
 		_yaw += orbit * delta * 1.2
 	if pan != Vector2.ZERO:
-		_pan(pan * delta * (0.4 + _distance * 0.35))
+		_pan(pan * delta * (0.3 + _distance * 0.35))
 	if orbit != 0 or pan != Vector2.ZERO:
 		_update_camera()
 
@@ -643,8 +253,9 @@ func _pan(v: Vector2) -> void:
 	var right := Vector3(cos(_yaw), 0, -sin(_yaw))
 	var fwd := Vector3(sin(_yaw), 0, cos(_yaw))
 	_focus += right * v.x + fwd * v.y
-	_focus.x = clamp(_focus.x, -1.3, 1.3)
-	_focus.z = clamp(_focus.z, -0.8, 0.8)
+	var lim := HoloMap.RADIUS
+	_focus.x = clamp(_focus.x, -lim, lim)
+	_focus.z = clamp(_focus.z, -lim, lim)
 
 
 func make_camera_current() -> void:
@@ -652,10 +263,10 @@ func make_camera_current() -> void:
 
 
 func _update_camera() -> void:
-	if _camera == null:
+	if _camera == null or holo == null:
 		return
 	var pitch := deg_to_rad(_pitch)
-	var target := Vector3(_focus.x, HOLO_Y - 0.05, _focus.z)
+	var target := holo.global_transform * Vector3(_focus.x, -0.03, _focus.z)
 	var dir := Vector3(sin(_yaw) * cos(pitch), sin(pitch), cos(_yaw) * cos(pitch))
 	_camera.position = target + dir * _distance
 	_camera.look_at(target)
@@ -663,45 +274,53 @@ func _update_camera() -> void:
 
 ## Where you are: Mixoo-1 in deep space, or your home world once you have one.
 func home_focus() -> Vector3:
-	var m := Game.mixoo_ship()
 	if Game.phase == "campaign" and Game.planets.has(Game.HOME):
-		return map_to_holo(Game.planets[Game.HOME].pos)
+		return holo.planet_pos(Game.HOME)
+	var m := Game.mixoo_ship()
 	if not m.is_empty():
-		return _ship_target(m)
-	return Vector3(0, HOLO_Y, 0)
+		return holo.ship_target(m)
+	return Vector3.ZERO
 
 
-func focus_home() -> void:
-	var to := home_focus()
+func focus_on(to: Vector3, dist: float = 0.9) -> void:
 	var from := _focus
 	var d0 := _distance
 	var tw := create_tween()
 	tw.tween_method(func(t: float):
 		_focus = from.lerp(Vector3(to.x, 0, to.z), t)
-		_distance = lerpf(d0, 1.3, t)
+		_distance = lerpf(d0, dist, t)
 		_update_camera(), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 
 
-# ================================================================ input
+func focus_home() -> void:
+	focus_on(home_focus())
+
+
+## Zoom right out to see the whole galaxy.
+func show_galaxy() -> void:
+	focus_on(Vector3.ZERO, 3.2)
+
+
+# ================================================================ story moments
 
 ## Walk up to the table: the camera starts back in the room, swoops in,
 ## the holo-map flickers on, then it zooms to where you are.
 func play_intro() -> void:
 	_intro_playing = true
 	_layer.visible = false
-	_holo.scale = Vector3(1, 0.02, 1)
+	holo.scale = Vector3(1, 0.02, 1)
 	_focus = Vector3.ZERO
 	_set_view(-0.9, 16.0, 7.0)
 	var home := home_focus()
 	var tw := create_tween().set_parallel(true)
-	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 55.0, t), lerpf(7.0, 2.6, t)), 0.0, 1.0, 2.4) \
+	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 58.0, t), lerpf(7.0, 3.2, t)), 0.0, 1.0, 2.4) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_holo, "scale", Vector3.ONE, 0.7).set_delay(1.6) \
+	tw.tween_property(holo, "scale", Vector3.ONE, 0.7).set_delay(1.6) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_method(func(t: float):
 		_focus = Vector3(home.x, 0, home.z) * t
-		_distance = lerpf(2.6, 1.3, t)
-		_update_camera(), 0.0, 1.0, 1.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_distance = lerpf(3.2, 0.9, t)
+		_update_camera(), 0.0, 1.0, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.chain().tween_callback(func():
 		_intro_playing = false
 		_layer.visible = visible)
@@ -716,21 +335,21 @@ func play_travel(done: Callable) -> void:
 	_intro_playing = true
 	_layer.visible = false
 	var m := Game.mixoo_ship()
-	var start := _ship_target(m)
-	var goal := map_to_holo(Game.planets[Game.HOME].pos) + Vector3(SHIP_ORBIT.mixoo, 0.03, 0)
-	_travel_pos = start
+	var start := holo.ship_target(m)
+	var goal := holo.planet_pos(Game.HOME) + Vector3(HoloMap.SHIP_ORBIT.mixoo, 0.02, 0)
+	holo.travel_pos = start
 	_focus = Vector3(start.x, 0, start.z)
-	_set_view(0.3, 40.0, 1.6)
+	_set_view(0.3, 40.0, 1.0)
 	toast("Setting course for %s…" % Game.planets[Game.HOME].name)
 	var tw := create_tween()
 	tw.tween_method(func(t: float):
-		_travel_pos = start.lerp(goal, t)
-		_focus = Vector3(_travel_pos.x, 0, _travel_pos.z)
-		_set_view(lerpf(0.3, 0.0, t), lerpf(40.0, 55.0, t), lerpf(1.6, 1.2, t)), 0.0, 1.0, 4.0) \
+		holo.travel_pos = start.lerp(goal, t)
+		_focus = Vector3(holo.travel_pos.x, 0, holo.travel_pos.z)
+		_set_view(lerpf(0.3, 0.0, t), lerpf(40.0, 55.0, t), lerpf(1.0, 0.8, t)), 0.0, 1.0, 4.0) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_interval(0.4)
 	tw.tween_callback(func():
-		_travel_pos = null
+		holo.travel_pos = null
 		_intro_playing = false
 		_layer.visible = visible
 		done.call())
@@ -742,6 +361,8 @@ func _set_view(yaw: float, pitch: float, distance: float) -> void:
 	_distance = distance
 	_update_camera()
 
+
+# ================================================================ input
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _intro_playing:
@@ -758,12 +379,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_distance = min(ZOOM_MAX, _distance / 0.9)
 			_update_camera()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var army_id := army_at(event.position)
+			var army_id := holo.army_at(_camera, event.position)
 			if army_id != -1:
 				click_army(army_id)
 				get_viewport().set_input_as_handled()
 				return
-			var pid := planet_at(event.position)
+			var pid := holo.planet_at(_camera, event.position)
 			if pid != "":
 				if event.double_click and _can_open(pid):
 					planet_requested.emit(pid)
@@ -772,69 +393,27 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _dragging:
 		_yaw -= event.relative.x * 0.006
-		_pitch = clamp(_pitch + event.relative.y * 0.15, 20.0, 85.0)
+		_pitch = clamp(_pitch + event.relative.y * 0.15, 20.0, 88.0)
 		_update_camera()
 	elif event is InputEventMouseMotion and _panning:
-		_pan(-event.relative * 0.0015 * _distance)
+		_pan(-event.relative * 0.0012 * _distance)
 		_update_camera()
-
-
-func planet_at(screen: Vector2) -> String:
-	var best := ""
-	var best_d := 30.0
-	for pid in _planet_nodes:
-		var wp: Vector3 = _planet_nodes[pid].global_position
-		if _camera.is_position_behind(wp):
-			continue
-		var d := _camera.unproject_position(wp).distance_to(screen)
-		if d < best_d:
-			best_d = d
-			best = pid
-	return best
-
-
-## Your ships, then your holo-troopers, under the mouse.
-func army_at(screen: Vector2) -> int:
-	var best := -1
-	var best_d := 22.0
-	var spots := {}
-	for id in _ship_nodes:
-		spots[id] = _ship_nodes[id].global_position
-	for id in _marker_nodes:
-		spots[id] = _marker_nodes[id].node.global_position + Vector3(0, MINI_HEIGHT * 0.5, 0)
-	for id in spots:
-		var a := Game.army_by_id(id)
-		if a.is_empty() or a.faction != Game.REPUBLIC:
-			continue
-		var wp: Vector3 = spots[id]
-		if _camera.is_position_behind(wp):
-			continue
-		var d := _camera.unproject_position(wp).distance_to(screen)
-		if d < best_d:
-			best_d = d
-			best = id
-	return best
 
 
 ## Clicking one of your ships shows who's aboard.
 func click_army(id: int) -> void:
-	var a := Game.army_by_id(id)
-	if _can_move() and a.planet != selected_army.planet and Game.is_linked(selected_army.planet, a.planet):
-		click_planet(a.planet)
-		return
-	selected_army = a
-	selected_planet = a.planet
+	selected_army = Game.army_by_id(id)
+	selected_planet = selected_army.planet if not Game.in_transit(selected_army) else ""
 	refresh()
 
 
+## With a ship selected, clicking a world sets its course.
 func click_planet(pid: String) -> void:
-	if _can_move() and Game.is_linked(selected_army.planet, pid):
-		var from: String = Game.planets[selected_army.planet].name
+	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
-			toast("%s jumps from %s to %s." % [selected_army.name, from, Game.planets[pid].name])
-		selected_planet = pid
-		refresh()
-		return
+			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game._turns(Game.eta(selected_army))])
+			refresh()
+			return
 	selected_planet = pid
 	selected_army = {}
 	refresh()
@@ -877,6 +456,7 @@ func _build_hud() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	row.add_child(UITheme.button("🌌 Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync tracker", func(): import_requested.emit()))
 	_end_btn = UITheme.button("End turn ▶", func(): end_turn_requested.emit())
@@ -917,6 +497,10 @@ func _build_hud() -> void:
 		if Game.recruit(selected_planet):
 			toast("Fresh squad boards at %s." % Game.planets[selected_planet].name))
 	col.add_child(_recruit_btn)
+	_cancel_btn = UITheme.button("Stop here", func():
+		Game.cancel_move(selected_army)
+		refresh())
+	col.add_child(_cancel_btn)
 	_hint = UITheme.label("", 13, UITheme.MUTED, true)
 	col.add_child(_hint)
 
@@ -933,7 +517,7 @@ func _build_hud() -> void:
 	_toast.modulate.a = 0
 	root.add_child(_toast)
 
-	var help := UITheme.label("Click planets and ships · WASD or middle-drag to pan · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
+	var help := UITheme.label("Click your ship, then any world to set a course · WASD or middle-drag to pan · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
 	help.anchor_top = 1
 	help.anchor_bottom = 1
 	help.offset_left = 16
@@ -968,37 +552,53 @@ func _refresh_hud() -> void:
 		c.queue_free()
 	_open_btn.visible = false
 	_recruit_btn.visible = false
+	_cancel_btn.visible = not selected_army.is_empty() and Game.in_transit(selected_army)
 	_hint.text = ""
 
 	if selected_planet == "" and not selected_army.is_empty():
-		# A ship out in deep space.
+		# A ship between worlds, or out in deep space.
 		_panel_title.text = selected_army.name
-		_panel_body.text = "[color=#8796ab]Drifting in deep space.[/color]"
+		if Game.in_transit(selected_army):
+			var path: Array = selected_army.path
+			_panel_body.text = "In hyperspace to [b]%s[/b]\n[color=#e9b824]%d turns[/color] to go" % [Game.planets[path[-1]].name, Game.eta(selected_army)]
+		else:
+			_panel_body.text = "[color=#8796ab]Drifting in deep space.[/color]"
 		_add_ship_info(selected_army)
+		if _can_move():
+			_hint.text = "Click another world to change course."
 		return
 	if selected_planet == "":
 		_panel_title.text = "Holotable"
-		_panel_body.text = "Click a planet or a ship.\n\n[color=#8796ab][color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] is the rest of the Republic, [color=#3d82dc]blue[/color] is Separatist space.[/color]"
+		_panel_body.text = "[color=#8796ab][color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the Republic, [color=#3d82dc]blue[/color] the Separatists.[/color]\n\nSeparatist strongholds left: [b]%d[/b]" % Game.capitals_left()
+		_add_intel()
 		return
 
 	var p: Dictionary = Game.planets[selected_planet]
 	_panel_title.text = p.name
 	var owner_col: Color = Game.FACTION_COLOR[p.owner]
-	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits per turn" % [
-		owner_col.to_html(false), Game.FACTION_NAME[p.owner], Game.SECTORS.get(p.get("sector", ""), ""), p.income]
+	var extra := ""
+	if selected_planet in Galaxy.CAPITALS and p.owner == Game.CIS:
+		extra += "\n[color=#ff7070]Separatist stronghold[/color]"
+	var sg: Dictionary = p.get("siege", {})
+	if not sg.is_empty():
+		extra += "\n[color=#e9b824]⚔ Being secured: %d/%d turns[/color]" % [sg.turns, Game.CAPTURE_TURNS.get(p.owner, 3)]
+	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits per turn%s" % [
+		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), p.income, extra]
 
 	var mine := Game.armies_at(selected_planet, Game.REPUBLIC)
 	var theirs := Game.armies_at(selected_planet, Game.CIS)
 	for a in mine:
 		var b := Button.new()
 		var icon := "🚀 " if a.get("ship", "") != "" else ""
-		b.text = "%s%s%s  ·  %d%s" % ["▶ " if a == selected_army else "", icon, a.name, Game.army_size(a), "  (moved)" if a.get("moved", false) else ""]
+		b.text = "%s%s%s  ·  %d" % ["▶ " if a == selected_army else "", icon, a.name, Game.army_size(a)]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func():
 			selected_army = {} if a == selected_army else a
 			refresh())
 		_army_list.add_child(b)
 		if a == selected_army:
+			if Game.in_transit(a):
+				_army_list.add_child(UITheme.label("Heading for %s, %d turns" % [Game.planets[a.path[-1]].name, Game.eta(a)], 14, UITheme.GOLD))
 			_add_ship_info(a)
 	for a in theirs:
 		var l := UITheme.label("◆ %s  ·  %d droids" % [a.name, Game.army_size(a)], 15, Game.FACTION_COLOR[Game.CIS].lightened(0.3))
@@ -1011,7 +611,16 @@ func _refresh_hud() -> void:
 	_recruit_btn.text = "Recruit a squad (%d)" % Game.SQUAD_COST
 	_recruit_btn.disabled = Game.credits[Game.REPUBLIC] < Game.SQUAD_COST
 	if _can_move():
-		_hint.text = "Click a gold-linked planet to send %s there." % selected_army.name
+		_hint.text = "Click any world to send %s there. Gold dashes show the route." % selected_army.name
+
+
+func _add_intel() -> void:
+	if Game.intel.is_empty():
+		return
+	_army_list.add_child(UITheme.label("Intel", 16, UITheme.ORANGE))
+	for e in Game.intel.slice(0, 6):
+		var l := UITheme.label("T%d  %s" % [e.turn, e.text], 13, UITheme.MUTED, true)
+		_army_list.add_child(l)
 
 
 func _add_ship_info(a: Dictionary) -> void:

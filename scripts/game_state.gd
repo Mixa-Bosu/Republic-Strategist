@@ -12,7 +12,7 @@ const CIS := "cis"
 const NEUTRAL := ""
 
 const SQUAD_COST := 150
-const AI_INCOME_RATE := 0.6
+const AI_INCOME_RATE := 0.45
 const DOCK_MINUTES := 30.0       # real minutes for one tracker trooper to arrive
 const INFIRMARY_MINUTES := 20.0  # real minutes to patch up one wounded trooper
 const BUILDINGS := {
@@ -33,41 +33,23 @@ const FACTION_COLOR := {
 
 const RANKS := Ranks.LIST
 
-const SECTORS := {
-	"core": "Core Worlds",
-	"wild": "Wild Space",
-	"colonies": "Anaxes Sector",
-	"mid": "Mid Rim",
-	"front": "Outer Rim Front",
-	"sep": "Separatist Space",
-}
+## Pacing: the war is meant to take a few hours, so things take turns.
+const CAPTURE_TURNS := {NEUTRAL: 2, CIS: 3, ALLY: 3, REPUBLIC: 3}   # turns to secure a world
+const LANE_SPEED := 200.0        # map units a fleet covers per turn
+const ROUTE_SPEED := 320.0       # faster along the big hyperspace routes
+const AI_FIRST_OP := 6           # turn the Separatists start their first offensive
+const AI_OP_GAP := [7, 11]       # turns between offensives (shrinks as the war goes on)
+const AI_STAGING_TURNS := 3      # turns they mass troops before launching
 
-## The galaxy. pos is in map units (about 1600 x 1000), links are hyperlanes.
-const GALAXY := [
-	{"id": "coruscant", "name": "Coruscant", "pos": Vector2(400, 450), "owner": ALLY, "income": 120, "sector": "core", "links": ["corellia", "alderaan", "anaxes", "kashyyyk"]},
-	{"id": "corellia", "name": "Corellia", "pos": Vector2(320, 300), "owner": ALLY, "income": 80, "sector": "core", "links": ["kashyyyk"]},
-	{"id": "alderaan", "name": "Alderaan", "pos": Vector2(290, 580), "owner": ALLY, "income": 80, "sector": "core", "links": ["kamino", "anaxes"]},
-	{"id": "kamino", "name": "Kamino", "pos": Vector2(130, 840), "owner": ALLY, "income": 80, "sector": "wild", "links": ["ryloth"]},
-	{"id": "anaxes", "name": "Anaxes", "pos": Vector2(620, 530), "owner": ALLY, "income": 90, "sector": "colonies", "links": ["christophsis", "ord_mantell"]},
-	{"id": "christophsis", "name": "Christophsis", "pos": Vector2(790, 400), "owner": NEUTRAL, "income": 60, "sector": "colonies", "links": ["kashyyyk", "felucia", "umbara", "ord_mantell"]},
-	{"id": "ord_mantell", "name": "Ord Mantell", "pos": Vector2(770, 660), "owner": NEUTRAL, "income": 50, "sector": "colonies", "links": ["ryloth", "saleucami"]},
-	{"id": "kashyyyk", "name": "Kashyyyk", "pos": Vector2(620, 210), "owner": NEUTRAL, "income": 60, "sector": "mid", "links": ["felucia", "mygeeto"]},
-	{"id": "felucia", "name": "Felucia", "pos": Vector2(900, 250), "owner": NEUTRAL, "income": 50, "sector": "mid", "links": ["mygeeto", "umbara"]},
-	{"id": "ryloth", "name": "Ryloth", "pos": Vector2(860, 840), "owner": NEUTRAL, "income": 50, "sector": "mid", "links": ["saleucami", "utapau"]},
-	{"id": "saleucami", "name": "Saleucami", "pos": Vector2(1050, 660), "owner": CIS, "income": 50, "sector": "front", "links": ["umbara", "geonosis", "utapau"]},
-	{"id": "umbara", "name": "Umbara", "pos": Vector2(1080, 430), "owner": CIS, "income": 60, "sector": "front", "links": ["geonosis", "muunilinst"]},
-	{"id": "mygeeto", "name": "Mygeeto", "pos": Vector2(1060, 140), "owner": CIS, "income": 70, "sector": "front", "links": ["muunilinst"]},
-	{"id": "muunilinst", "name": "Muunilinst", "pos": Vector2(1270, 260), "owner": CIS, "income": 80, "sector": "sep", "links": ["raxus"]},
-	{"id": "utapau", "name": "Utapau", "pos": Vector2(1220, 860), "owner": CIS, "income": 60, "sector": "sep", "links": ["geonosis"]},
-	{"id": "geonosis", "name": "Geonosis", "pos": Vector2(1360, 570), "owner": CIS, "income": 100, "sector": "sep", "links": ["raxus"]},
-	{"id": "raxus", "name": "Raxus", "pos": Vector2(1500, 380), "owner": CIS, "income": 100, "sector": "sep", "links": []},
-]
-const MIXOO_START := Vector2(560, 760)   # deep space, where the story begins
+const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the story begins
 
 var phase := "new"           # new -> tutorial -> travel -> campaign
 var turn := 1
 var credits := {}
-var planets := {}            # id -> Dictionary (copy of GALAXY + slots)
+var planets := {}            # id -> Dictionary (copy of Galaxy.PLANETS + links, slots, siege)
+var ai_op := {}              # the Separatist offensive being planned, see _run_ai
+var ai_next_op := AI_FIRST_OP
+var intel: Array = []        # recent intel reports, newest first
 var armies: Array = []       # ships and garrisons, each a Dictionary
 var game_over := ""          # "", REPUBLIC or CIS (the winner)
 var flags := {}              # set by story scripts
@@ -95,20 +77,24 @@ func new_campaign() -> void:
 	flags.clear()
 	arrivals.clear()
 	tracker_seen.clear()
-	credits = {REPUBLIC: 400, CIS: 300}
+	credits = {REPUBLIC: 400, CIS: 200}
 	planets.clear()
-	for p in GALAXY:
-		planets[p.id] = p.duplicate(true)
-	# Hyperlanes go both ways.
-	for pid in planets:
-		for l in planets[pid].links:
-			if not pid in planets[l].links:
-				planets[l].links.append(pid)
+	for p in Galaxy.PLANETS:
+		var d: Dictionary = p.duplicate(true)
+		d.links = []
+		d.region = Galaxy.region_of(p.pos)
+		planets[p.id] = d
+	for l in Galaxy.lanes():
+		planets[l[0]].links.append(l[1])
+		planets[l[1]].links.append(l[0])
+	ai_op = {}
+	ai_next_op = AI_FIRST_OP
+	intel.clear()
 	armies.clear()
 	add_army(make_rescue_team(), REPUBLIC, "")
 	for pid in planets:
 		if planets[pid].owner == CIS:
-			add_army(make_droid_army(2 if pid in ["geonosis", "raxus"] else 1 + randi() % 2), CIS, pid)
+			add_army(make_droid_army(3 if pid in Galaxy.CAPITALS else 1 + randi() % 2), CIS, pid)
 	changed.emit()
 
 
@@ -219,9 +205,68 @@ func armies_at(planet_id: String, faction: String = "") -> Array:
 	if planet_id == "":
 		return out
 	for a in armies:
-		if a.planet == planet_id and (faction == "" or a.faction == faction):
+		if a.planet == planet_id and not in_transit(a) and (faction == "" or a.faction == faction):
 			out.append(a)
 	return out
+
+
+func in_transit(a: Dictionary) -> bool:
+	return not a.get("path", []).is_empty()
+
+
+## Turns to fly one hyperlane.
+func lane_turns(from_id: String, to_id: String) -> int:
+	var d: float = planets[from_id].pos.distance_to(planets[to_id].pos)
+	var speed := ROUTE_SPEED if Galaxy.route_of(from_id, to_id) != "" else LANE_SPEED
+	return maxi(1, ceili(d / speed))
+
+
+## Fastest way between two worlds: {"path": [next, ..., to], "turns": n}.
+func find_route(from_id: String, to_id: String) -> Dictionary:
+	if from_id == to_id or not planets.has(from_id) or not planets.has(to_id):
+		return {"path": [], "turns": 0}
+	var dist := {from_id: 0}
+	var prev := {}
+	var open := [from_id]
+	while not open.is_empty():
+		open.sort_custom(func(x, y): return dist[x] < dist[y])
+		var cur: String = open.pop_front()
+		if cur == to_id:
+			break
+		for l in planets[cur].links:
+			var nd: int = dist[cur] + lane_turns(cur, l)
+			if not dist.has(l) or nd < dist[l]:
+				dist[l] = nd
+				prev[l] = cur
+				if not l in open:
+					open.append(l)
+	if not dist.has(to_id):
+		return {"path": [], "turns": 0}
+	var path := [to_id]
+	while prev[path[0]] != from_id:
+		path.push_front(prev[path[0]])
+	return {"path": path, "turns": dist[to_id]}
+
+
+## Total turns left until a moving army arrives.
+func eta(a: Dictionary) -> int:
+	var path: Array = a.get("path", [])
+	if path.is_empty():
+		return 0
+	var n: int = a.get("hop", 1)
+	for i in path.size() - 1:
+		n += lane_turns(path[i], path[i + 1])
+	return n
+
+
+## Where a moving army is between two worlds: {"from", "to", "t"} (t = 0..1).
+func transit_pos(a: Dictionary) -> Dictionary:
+	var path: Array = a.get("path", [])
+	if path.is_empty():
+		return {}
+	var total := lane_turns(a.planet, path[0])
+	var done: float = total - a.get("hop", total)
+	return {"from": a.planet, "to": path[0], "t": clampf(done / float(total), 0.0, 1.0)}
 
 
 func army_size(a: Dictionary) -> int:
@@ -289,13 +334,65 @@ func contested_planets() -> Array:
 
 # ================================================================ player actions
 
+## Send an army towards any world. It flies lane by lane, a few turns each.
+## Mid-lane it finishes the lane it's on first.
 func move_army(a: Dictionary, to_id: String) -> bool:
-	if a.moved or a.planet == "" or not is_linked(a.planet, to_id) or game_over != "" or phase != "campaign":
+	if a.planet == "" or game_over != "" or phase != "campaign":
 		return false
-	a.planet = to_id
-	a.moved = true
+	var path: Array = a.get("path", [])
+	if not path.is_empty() and path[0] == to_id:
+		a.path = [to_id]
+		changed.emit()
+		return true
+	var start: String = path[0] if not path.is_empty() else a.planet
+	var r := find_route(start, to_id)
+	if start == to_id:
+		r = {"path": []}
+	elif r.path.is_empty():
+		return false
+	if path.is_empty():
+		if r.path.is_empty():
+			return false
+		a.path = r.path
+		a.hop = lane_turns(a.planet, r.path[0])
+	else:
+		a.path = [path[0]] + r.path
 	changed.emit()
 	return true
+
+
+func cancel_move(a: Dictionary) -> void:
+	var path: Array = a.get("path", [])
+	if path.is_empty():
+		return
+	# Still in orbit (hasn't started the lane yet): just stay.
+	if a.get("hop", 0) == lane_turns(a.planet, path[0]):
+		a.path = []
+	else:
+		a.path = [path[0]]
+	changed.emit()
+
+
+## Fleets move one turn along their lanes. Hitting an enemy stops them.
+func _advance_fleets() -> void:
+	for a in armies:
+		var path: Array = a.get("path", [])
+		if path.is_empty():
+			continue
+		a.hop = a.get("hop", 1) - 1
+		if a.hop > 0:
+			continue
+		a.planet = path.pop_front()
+		var foe := CIS if a.faction == REPUBLIC else REPUBLIC
+		var blocked := not armies_at(a.planet, foe).is_empty()
+		if blocked and not path.is_empty():
+			path.clear()
+			if a.faction == REPUBLIC:
+				message.emit("%s was stopped by droids at %s!" % [a.name, planets[a.planet].name])
+		if not path.is_empty():
+			a.hop = lane_turns(a.planet, path[0])
+		elif a.faction == REPUBLIC:
+			message.emit("%s arrived at %s." % [a.name, planets[a.planet].name])
 
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
@@ -449,54 +546,174 @@ func seconds_left(s: Dictionary) -> int:
 ## Called when the player presses End turn. Returns planets that need a battle.
 func end_player_turn() -> Array:
 	_run_ai()
+	_advance_fleets()
 	return contested_planets()
 
 
 ## Called once all battles of the turn are fought.
 func finish_turn() -> void:
-	_capture_planets()
+	_update_sieges()
 	credits[REPUBLIC] += income_of(REPUBLIC)
-	# The droid factories run a bit slower, so the player can keep up.
+	# The droid factories run slower, so the player can keep up.
 	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
-	while credits[CIS] >= SQUAD_COST:
-		var pid := _ai_weakest_world()
-		if pid == "" or not recruit(pid, CIS):
-			break
-	for a in armies:
-		a.moved = false
+	_ai_recruit()
 	turn += 1
 	_check_victory()
 	changed.emit()
 
 
-func _capture_planets() -> void:
+## A world changes hands after an army holds it alone for a few turns.
+func _update_sieges() -> void:
 	for pid in planets:
+		var p: Dictionary = planets[pid]
 		var rep := armies_at(pid, REPUBLIC)
 		var cis := armies_at(pid, CIS)
-		var p: Dictionary = planets[pid]
+		var holder := ""
 		if not rep.is_empty() and cis.is_empty() and p.owner != REPUBLIC and p.owner != ALLY:
-			p.owner = REPUBLIC
+			holder = REPUBLIC
+		elif not cis.is_empty() and rep.is_empty() and p.owner != CIS:
+			# The Separatists leave the Core alone: your sector is the front line.
+			if p.owner != ALLY:
+				holder = CIS
+		if holder == "":
+			p.erase("siege")
+			continue
+		var sg: Dictionary = p.get("siege", {})
+		if sg.get("by", "") != holder:
+			sg = {"by": holder, "turns": 0}
+		sg.turns += 1
+		var need: int = CAPTURE_TURNS.get(p.owner, 3)
+		if sg.turns < need:
+			p.siege = sg
+			if holder == REPUBLIC:
+				message.emit("Securing %s: %d/%d turns." % [p.name, sg.turns, need])
+			continue
+		p.erase("siege")
+		p.owner = holder
+		if holder == REPUBLIC:
 			if not p.has("slots"):
 				p.slots = []
 				for i in SLOT_COUNT:
 					p.slots.append({"unlocked": i == 0, "kind": ""})
 			message.emit("%s is now under your command!" % p.name)
-		elif not cis.is_empty() and rep.is_empty() and p.owner != CIS:
-			p.owner = CIS
-			message.emit("The Separatists took %s." % p.name)
+		else:
+			_report("The Separatists took %s." % p.name)
 
 
 func _check_victory() -> void:
-	var owned := {REPUBLIC: 0, CIS: 0}
+	var caps_left := 0
+	for c in Galaxy.CAPITALS:
+		if planets[c].owner == CIS:
+			caps_left += 1
+	var mine := 0
 	for p in planets.values():
-		if owned.has(p.owner):
-			owned[p.owner] += 1
-	var rep_armies := armies.filter(func(a): return a.faction == REPUBLIC)
-	var cis_armies := armies.filter(func(a): return a.faction == CIS)
-	if owned[CIS] == 0 and cis_armies.is_empty():
+		if p.owner == REPUBLIC:
+			mine += 1
+	if caps_left == 0:
 		game_over = REPUBLIC
-	elif owned[REPUBLIC] == 0 and rep_armies.is_empty():
+	elif mine == 0 and phase == "campaign":
 		game_over = CIS
+
+
+func capitals_left() -> int:
+	var n := 0
+	for c in Galaxy.CAPITALS:
+		if planets[c].owner == CIS:
+			n += 1
+	return n
+
+
+func _report(text: String) -> void:
+	intel.push_front({"turn": turn, "text": text})
+	if intel.size() > 12:
+		intel.resize(12)
+	message.emit(text)
+
+
+# ================================================================ Separatist AI
+
+## The Separatists don't grab everything at once. Every so often they plan an
+## offensive: pick a target next to their space, mass droids on a world next to
+## it for a few turns (you get intel on this), then launch. Otherwise their
+## garrisons sit tight and reinforce worlds you threaten.
+func _run_ai() -> void:
+	if phase != "campaign":
+		return
+	if ai_op.is_empty():
+		if turn >= ai_next_op:
+			_plan_offensive()
+		return
+	var target: Dictionary = planets[ai_op.target]
+	if target.owner == CIS:
+		_end_op()
+		return
+	if turn < ai_op.launch:
+		return
+	# Launch: everything at the staging world flies, except one squad that
+	# stays behind as garrison.
+	var stage: String = ai_op.staging
+	var squads := []
+	for a in armies_at(stage, CIS):
+		squads.append_array(a.squads)
+		armies.erase(a)
+	if squads.size() > 1:
+		add_army({"name": "Droid Garrison", "squads": [squads.pop_back()]}, CIS, stage)
+	if not squads.is_empty():
+		var fleet := add_army({"name": "Separatist Fleet", "squads": squads}, CIS, stage)
+		fleet.path = [ai_op.target]
+		fleet.hop = lane_turns(stage, ai_op.target)
+		_report("Separatist fleet launched from %s towards %s! ETA %s." % [
+			planets[stage].name, target.name, _turns(fleet.hop)])
+	_end_op()
+
+
+func _plan_offensive() -> void:
+	var options := []
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner == CIS or p.owner == ALLY:
+			continue
+		for l in p.links:
+			if planets[l].owner != CIS:
+				continue
+			var value: float = p.income / 10.0 + randf() * 3.0
+			if p.owner == REPUBLIC:
+				# Early on they pick on the unclaimed worlds; later they come for you.
+				value += 4.0 if turn > 20 else -2.0
+			var defenders := 0
+			for a in armies_at(pid, REPUBLIC):
+				defenders += fit_count(a)
+			value -= defenders * 0.5
+			options.append({"target": pid, "staging": l, "value": value})
+	if options.is_empty():
+		ai_next_op = turn + 5
+		return
+	options.sort_custom(func(x, y): return x.value > y.value)
+	var pick: Dictionary = options[0]
+	ai_op = {"target": pick.target, "staging": pick.staging, "launch": turn + AI_STAGING_TURNS}
+	_report("Intel: droids are massing at %s. They look to be eyeing %s." % [
+		planets[pick.staging].name, planets[pick.target].name])
+
+
+func _end_op() -> void:
+	ai_op = {}
+	var gap_min: int = maxi(4, AI_OP_GAP[0] - turn / 15)
+	var gap_max: int = maxi(gap_min + 1, AI_OP_GAP[1] - turn / 15)
+	ai_next_op = turn + randi_range(gap_min, gap_max)
+
+
+## Droid factories: reinforce the staging world, then worlds you threaten.
+func _ai_recruit() -> void:
+	var guard := 0
+	while credits[CIS] >= SQUAD_COST and guard < 6:
+		guard += 1
+		var pid := ""
+		if not ai_op.is_empty() and planets[ai_op.staging].owner == CIS:
+			pid = ai_op.staging
+		else:
+			pid = _ai_weakest_world()
+		if pid == "" or not recruit(pid, CIS):
+			break
 
 
 func _ai_weakest_world() -> String:
@@ -511,48 +728,16 @@ func _ai_weakest_world() -> String:
 		for l in planets[pid].links:
 			if planets[l].owner == REPUBLIC:
 				score -= 4
+		# Fleets heading here count as a threat too.
+		for a in armies:
+			if a.faction == REPUBLIC and a.get("path", []).has(pid):
+				score -= 6
+		if pid in Galaxy.CAPITALS:
+			score -= 1
 		if score < best_score:
 			best_score = score
 			best = pid
 	return best
-
-
-## Simple Separatist brain: attack weak neighbours, grab empty worlds.
-## It leaves allied Republic worlds alone; your sector is the front line.
-func _run_ai() -> void:
-	if phase != "campaign":
-		return
-	for a in armies.duplicate():
-		if a.faction != CIS:
-			continue
-		var strength := army_size(a)
-		var home_threat := 0
-		for l in planets[a.planet].links:
-			for e in armies_at(l, REPUBLIC):
-				home_threat += fit_count(e)
-		var options := []
-		for l in planets[a.planet].links:
-			var p: Dictionary = planets[l]
-			if p.owner == ALLY:
-				continue
-			var enemy := 0
-			for e in armies_at(l, REPUBLIC):
-				enemy += fit_count(e)
-			var value := 0.0
-			if p.owner == CIS and enemy == 0:
-				continue
-			if enemy > 0:
-				value = 10.0 + p.income / 10.0 if strength > enemy * 1.2 else -1.0
-			else:
-				value = 5.0 + p.income / 20.0
-			options.append({"to": l, "value": value})
-		var left_behind := armies_at(a.planet, CIS).size() > 1
-		if home_threat > 0 and not left_behind:
-			continue
-		options.sort_custom(func(x, y): return x.value > y.value)
-		if not options.is_empty() and options[0].value > 0 and randf() < 0.5:
-			a.planet = options[0].to
-			a.moved = true
 
 
 # ================================================================ battles
@@ -585,6 +770,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 
 ## Losers fall back to a friendly neighbour, or are lost if there's none.
 func _retreat(a: Dictionary) -> void:
+	a.path = []
 	for l in planets[a.planet].links:
 		if planets[l].owner == a.faction or (a.faction == REPUBLIC and planets[l].owner == ALLY):
 			a.planet = l
@@ -643,6 +829,7 @@ func save_game() -> void:
 		"phase": phase, "turn": turn, "credits": credits, "planets": planets, "armies": armies,
 		"game_over": game_over, "flags": flags, "arrivals": arrivals, "tracker_seen": tracker_seen,
 		"tracker_path": tracker_path, "next_id": _next_id, "next_uid": _next_uid,
+		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 2,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -657,8 +844,8 @@ func load_game() -> bool:
 	if not has_save():
 		return false
 	var data = str_to_var(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(data) != TYPE_DICTIONARY:
-		return false
+	if typeof(data) != TYPE_DICTIONARY or data.get("version", 1) < 2:
+		return false   # saves from before the big galaxy don't fit the new map
 	phase = data.phase
 	turn = data.turn
 	credits = data.credits
@@ -671,6 +858,13 @@ func load_game() -> bool:
 	tracker_path = data.tracker_path
 	_next_id = data.next_id
 	_next_uid = data.next_uid
+	ai_op = data.get("ai_op", {})
+	ai_next_op = data.get("ai_next_op", AI_FIRST_OP)
+	intel = data.get("intel", [])
 	_run_buildings()
 	changed.emit()
 	return true
+
+
+static func _turns(n: int) -> String:
+	return "1 turn" if n == 1 else "%d turns" % n
