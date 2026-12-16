@@ -61,6 +61,8 @@ var _end_btn: Button
 var _progress: Control
 var _pause_panel: PanelContainer
 var _drag_moved := 0.0
+var _capture_lbl: Label
+var _sec_tick := 0.0
 var _pause_box: VBoxContainer
 var _layer: CanvasLayer
 
@@ -598,7 +600,27 @@ func _build_hud() -> void:
 
 
 ## The clock in the top bar: next credits, or how long the pause has left.
+func _update_capture() -> void:
+	if _capture_lbl == null or not is_instance_valid(_capture_lbl) or selected_planet == "":
+		return
+	var left := Game.capture_seconds_left(selected_planet)
+	if left < 0.0:
+		_capture_lbl.text = ""
+	elif not Game.enemies_at(selected_planet).is_empty():
+		_capture_lbl.text = "⚔ Fighting on the ground. The capture clock waits until it's clear."
+	else:
+		_capture_lbl.text = "⚑ Yours in %s" % Game.clock_text(left)
+		if Game.is_paused():
+			_capture_lbl.text += " (paused)"
+
+
 func _update_clock() -> void:
+	_sec_tick += get_process_delta_time()
+	if _sec_tick >= 1.0:
+		_sec_tick = 0.0
+		_update_capture()
+		if holo != null and Game.phase == "campaign":
+			holo.update_sieges()
 	if _turn_label == null:
 		return
 	if Game.phase != "campaign":
@@ -697,15 +719,18 @@ func _refresh_hud() -> void:
 	var extra := ""
 	if selected_planet in Galaxy.CAPITALS and p.owner == Game.CIS:
 		extra += "\n[color=#ff7070]Separatist stronghold[/color]"
-	var sg: Dictionary = p.get("siege", {})
-	if not sg.is_empty():
-		var need: int = 6 if p.owner == Game.HUTT else Game.CAPTURE_TURNS.get(p.owner, 3)
-		extra += "\n[color=#e9b824]⚔ Being secured: %s left[/color]" % Game.duration_text((need - sg.turns) * Game.TICK_SECONDS)
+	if Game.enemy_siege_seconds_left(selected_planet) >= 0.0:
+		extra += "\n[color=#ff7070]⚔ Under siege: falls in %s[/color]" % Game.clock_text(Game.enemy_siege_seconds_left(selected_planet))
 	if int(p.get("defence", 0)) > 0:
 		extra += "\n[color=#7fd4ff]Defence %d[/color]" % p.defence
 	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits every 30 min%s" % [
 		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), p.income, extra]
 
+	_capture_lbl = null
+	if Game.capture_seconds_left(selected_planet) >= 0.0:
+		_capture_lbl = UITheme.label("", 18, UITheme.GOLD, true)
+		_army_list.add_child(_capture_lbl)
+		_update_capture()
 	var mine := Game.armies_at(selected_planet, Game.REPUBLIC)
 	var theirs := Game.enemies_at(selected_planet)
 	for a in mine:

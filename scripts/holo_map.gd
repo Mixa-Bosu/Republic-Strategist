@@ -337,13 +337,7 @@ func refresh() -> void:
 		if p.get("kind", "") == "station":
 			col = Color(0.45, 0.9, 1.0)
 		_planet_nodes[pid].material_override = glow(col, 0.95)
-		var sg: Dictionary = p.get("siege", {})
-		if sg.is_empty():
-			_siege_labels[pid].text = ""
-		else:
-			var need: int = 6 if p.owner == Game.HUTT else Game.CAPTURE_TURNS.get(p.owner, 3)
-			_siege_labels[pid].text = "⚔ %s" % Game.duration_text((need - sg.turns) * Game.TICK_SECONDS)
-			_siege_labels[pid].modulate = UITheme.GOLD if sg.by == Game.REPUBLIC else Color("ff6a6a")
+	update_sieges()
 
 	var pts := PackedVector2Array()
 	var cols := PackedVector4Array()
@@ -713,3 +707,22 @@ static func glow(col: Color, alpha: float, vertex_colors: bool = false) -> Stand
 	m.render_priority = 12
 	m.no_depth_test = true
 	return m
+
+
+## Capture countdowns over worlds: gold = yours in mm:ss, red = an enemy siege.
+## Called every second by the command room so the clocks tick live.
+func update_sieges() -> void:
+	for pid in _siege_labels:
+		var lbl: Label3D = _siege_labels[pid]
+		var mine := Game.capture_seconds_left(pid)
+		if mine >= 0.0:
+			var fighting := not Game.enemies_at(pid).is_empty()
+			lbl.text = "⚔ fighting" if fighting else "⚑ %s" % Game.clock_text(mine)
+			lbl.modulate = UITheme.GOLD
+			continue
+		var theirs := Game.enemy_siege_seconds_left(pid)
+		if theirs >= 0.0:
+			lbl.text = "⚔ %s" % Game.clock_text(theirs)
+			lbl.modulate = Color("ff6a6a")
+		else:
+			lbl.text = ""

@@ -889,6 +889,7 @@ func catch_up(offline: bool) -> void:
 ## fleets move. Returns worlds where your troops meet the enemy.
 func _war_step() -> Array:
 	_update_sieges()
+	_siege_trouble()
 	_run_ai()
 	_run_hutts()
 	_advance_fleets()
@@ -1103,6 +1104,81 @@ func fighters_total() -> int:
 
 
 ## A world changes hands after an army holds it alone for a few turns.
+## War steps a side must hold a world alone to take it.
+func siege_need(pid: String) -> int:
+	var p: Dictionary = planets[pid]
+	if pid == HOME and p.owner == REPUBLIC:
+		return HOME_SIEGE_STEPS
+	if p.owner == HUTT:
+		return 6
+	return CAPTURE_TURNS.get(p.owner, 3)
+
+
+## Real seconds until your troops take this world, or -1 if they aren't on it.
+## Counts from the next war step, so it ticks down live.
+func capture_seconds_left(pid: String) -> float:
+	var p: Dictionary = planets.get(pid, {})
+	if p.is_empty() or p.get("kind", "") == "station" or p.owner == REPUBLIC or p.owner == ALLY:
+		return -1.0
+	if armies_at(pid, REPUBLIC).is_empty():
+		return -1.0
+	var sg: Dictionary = p.get("siege", {})
+	var done: int = sg.turns if sg.get("by", "") == REPUBLIC else 0
+	var to_next := maxf(0.0, next_tick_at - _now())
+	if is_paused():
+		to_next = maxf(0.0, next_tick_at - pause_from)
+	return to_next + maxf(0.0, siege_need(pid) - done - 1) * TICK_SECONDS
+
+
+## Seconds until an enemy siege takes this world (-1 if none).
+func enemy_siege_seconds_left(pid: String) -> float:
+	var sg: Dictionary = planets[pid].get("siege", {})
+	if sg.is_empty() or sg.by == REPUBLIC:
+		return -1.0
+	return maxf(0.0, next_tick_at - _now()) + maxf(0.0, siege_need(pid) - sg.turns - 1) * TICK_SECONDS
+
+
+static func clock_text(sec: float) -> String:
+	if sec < 3600.0:
+		return "%d:%02d" % [int(sec) / 60, int(sec) % 60]
+	return duration_text(sec)
+
+
+## While you're taking a world it can still bite back: droid holdouts crawl
+## out of hiding, or the neighbours send a counter-attack.
+func _siege_trouble() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.get("kind", "") == "station" or p.owner == REPUBLIC or p.owner == ALLY:
+			continue
+		var sg: Dictionary = p.get("siege", {})
+		if sg.get("by", "") != REPUBLIC or not enemies_at(pid).is_empty():
+			continue
+		if p.owner == HUTT:
+			if randf() < 0.18:
+				add_army(make_hutt_army(1), HUTT, pid)
+				_report("Hutt cartel thugs hit your troops on %s!" % p.name)
+			continue
+		if p.owner == CIS and randf() < 0.15:
+			var a := add_army(make_droid_army(1), CIS, pid)
+			a.name = "Droid Holdouts"
+			_report("Droid holdouts ambush your troops on %s!" % p.name)
+			continue
+		if randf() < 0.10:
+			for l in p.links:
+				if is_station(l) or planets[l].owner != CIS:
+					continue
+				var here := armies_at(l, CIS)
+				if here.is_empty() or here[0].squads.size() < 2:
+					continue
+				var squad: Dictionary = here[0].squads.pop_back()
+				var c := add_army({"name": "Counter-attack", "squads": [squad]}, CIS, l)
+				c.path = [pid]
+				c.hop = lane_turns(l, pid)
+				_report("Droids from %s are counter-attacking %s!" % [planets[l].name, p.name])
+				break
+
+
 func _update_sieges() -> void:
 	for pid in planets:
 		var p: Dictionary = planets[pid]
@@ -1124,25 +1200,25 @@ func _update_sieges() -> void:
 			if p.owner != ALLY and not guarded:
 				holder = f
 		if holder == "":
-			p.erase("siege")
+			# Fighting on the ground pauses a siege; it only ends when the
+			# besiegers are gone.
+			if rep.is_empty() or foes.is_empty() or p.get("siege", {}).get("by", "") == "":
+				p.erase("siege")
 			continue
 		var sg: Dictionary = p.get("siege", {})
 		if sg.get("by", "") != holder:
 			sg = {"by": holder, "turns": 0}
 		sg.turns += 1
-		var need: int = CAPTURE_TURNS.get(p.owner, 3)
-		if p.owner == HUTT:
-			need = 6
+		var need := siege_need(pid)
 		if pid == HOME and p.owner == REPUBLIC:
 			# Anaxes is a fortress: 3 hours of siege, and it never falls while
 			# you're away. The garrison holds out until you log back in.
-			need = HOME_SIEGE_STEPS
 			if _quiet:
 				sg.turns = mini(sg.turns, need - 1)
 		if sg.turns < need:
 			p.siege = sg
 			if holder == REPUBLIC:
-				message.emit("Securing %s: %s to go." % [p.name, duration_text((need - sg.turns) * TICK_SECONDS)])
+				message.emit("Securing %s: %s to go." % [p.name, duration_text(capture_seconds_left(pid))])
 			continue
 		p.erase("siege")
 		p.owner = holder
