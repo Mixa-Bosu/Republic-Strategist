@@ -1,0 +1,7 @@
+{
+	"captain": {"name": "Captain Hollow", "color": "#d64545"},
+	"admiral": {"name": "Admiral Teral", "color": "#3d82dc"},
+	"tech": {"name": "Holo-tech Sparks", "color": "#e9b824"},
+	"commander": {"name": "You", "color": "#43b05c"},
+	"droid": {"name": "Tactical Droid", "color": "#b98a4b"}
+}

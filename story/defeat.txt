@@ -1,0 +1,6 @@
+[bg command_deck_damaged]
+[show captain hurt left]
+Captain: Sir... we've lost the sector. We have to fall back.
+[show admiral neutral right]
+Admiral: Regroup at Kamino. This war isn't over, Commander.
+[end]

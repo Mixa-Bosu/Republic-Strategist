@@ -1,0 +1,37 @@
+# Opening scene. See scripts/vn/story.gd for how this format works.
+[bg command_deck]
+[music briefing]
+The bridge of the Venator hums. Through the viewport, a fleet waits on your word.
+[show captain neutral left]
+Captain: Commander on deck!
+Captain: Good to have you back, sir. The men are ready.
+[show admiral neutral right]
+Admiral: Commander. The Separatists have dug in along the Outer Rim.
+Admiral: Geonosis is their stronghold. Take it, and the rest will fold.
+[show tech neutral center]
+Tech: Holotable's warmed up, sir. Every world we know of is on the map.
+Tech: Red is ours, blue is theirs, grey is still up for grabs.
+[hide tech]
+Captain: How do you want to play this, Commander?
+? Your first order:
+- Request more troops from Kamino -> reinforce
+- Spend the budget on intel instead -> intel
+
+[label reinforce]
+[set opening reinforce]
+[credits 150]
+Admiral: I'll see what Kamino can spare. You'll have extra credits for recruits.
+[jump briefing_end]
+
+[label intel]
+[set opening intel]
+[credits 50]
+Captain: Smart. Better to know where the clankers are before we jump in.
+Admiral: Fewer credits, but our scouts will keep their eyes open.
+[jump briefing_end]
+
+[label briefing_end]
+[show captain determined left]
+Captain: Squads are geared up. Just point us at a planet.
+Admiral: To the holotable, Commander. The galaxy won't wait.
+[end]

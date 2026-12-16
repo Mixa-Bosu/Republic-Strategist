@@ -1,0 +1,7 @@
+[bg command_deck]
+[show captain happy left]
+Captain: That's the last of them, sir! The sector is ours.
+[show admiral neutral right]
+Admiral: Well fought, Commander. The Senate will hear of this.
+Captain: The men did good today. Real good.
+[end]

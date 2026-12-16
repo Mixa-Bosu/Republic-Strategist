@@ -1,0 +1,193 @@
+{
+ "troopers": {
+  "t1": {
+   "name": "Hollow",
+   "num": "CC-4410",
+   "rank": "captain",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u1",
+   "link": "",
+   "notes": ""
+  },
+  "t2": {
+   "name": "Brick",
+   "num": "CT-2231",
+   "rank": "sergeant",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u2",
+   "link": "",
+   "notes": ""
+  },
+  "t3": {
+   "name": "Tally",
+   "num": "CT-5520",
+   "rank": "corporal",
+   "src": "Custom or other",
+   "role": "Signaller",
+   "phase": "",
+   "unit": "u2",
+   "link": "",
+   "notes": ""
+  },
+  "t4": {
+   "name": "Patch",
+   "num": "CT-7781",
+   "rank": "private",
+   "src": "Custom or other",
+   "role": "Medic",
+   "phase": "",
+   "unit": "u2",
+   "link": "",
+   "notes": ""
+  },
+  "t5": {
+   "name": "Keel",
+   "num": "CT-3392",
+   "rank": "private",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u2",
+   "link": "",
+   "notes": ""
+  },
+  "t6": {
+   "name": "Dagger",
+   "num": "CT-6610",
+   "rank": "lance",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u3",
+   "link": "",
+   "notes": ""
+  },
+  "t7": {
+   "name": "Moss",
+   "num": "CT-1185",
+   "rank": "private",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u3",
+   "link": "",
+   "notes": ""
+  },
+  "t8": {
+   "name": "Sparks",
+   "num": "CT-9054",
+   "rank": "private",
+   "src": "Custom or other",
+   "role": "Ordnance Specialist",
+   "phase": "",
+   "unit": "u3",
+   "link": "",
+   "notes": ""
+  },
+  "t9": {
+   "name": "Vane",
+   "num": "CT-8873",
+   "rank": "lieutenant",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u4",
+   "link": "",
+   "notes": ""
+  },
+  "t10": {
+   "name": "Longshot",
+   "num": "CT-4420",
+   "rank": "sergeant",
+   "src": "Custom or other",
+   "role": "Sniper",
+   "phase": "",
+   "unit": "u5",
+   "link": "",
+   "notes": ""
+  },
+  "t11": {
+   "name": "Fern",
+   "num": "CT-2297",
+   "rank": "private",
+   "src": "Custom or other",
+   "role": "Recon",
+   "phase": "",
+   "unit": "u5",
+   "link": "",
+   "notes": ""
+  },
+  "t12": {
+   "name": "Echo-Two",
+   "num": "CT-6002",
+   "rank": "cadet",
+   "src": "Custom or other",
+   "role": "",
+   "phase": "",
+   "unit": "u5",
+   "link": "",
+   "notes": ""
+  }
+ },
+ "units": {
+  "u1": {
+   "name": "Red Company",
+   "level": "company",
+   "utype": "Infantry",
+   "phase": "p2",
+   "parent": "",
+   "color": "#d64545",
+   "vehicle": "v1"
+  },
+  "u2": {
+   "name": "Hammer Detachment",
+   "level": "detachment",
+   "utype": "",
+   "phase": "p2",
+   "parent": "u1",
+   "color": "#43b05c",
+   "vehicle": ""
+  },
+  "u3": {
+   "name": "Anvil Detachment",
+   "level": "detachment",
+   "utype": "",
+   "phase": "p2",
+   "parent": "u1",
+   "color": "#43b05c",
+   "vehicle": ""
+  },
+  "u4": {
+   "name": "Gold Platoon",
+   "level": "platoon",
+   "utype": "Recon",
+   "phase": "p1",
+   "parent": "",
+   "color": "#3d82dc",
+   "vehicle": ""
+  },
+  "u5": {
+   "name": "Scout Detachment",
+   "level": "detachment",
+   "utype": "Recon",
+   "phase": "p1",
+   "parent": "u4",
+   "color": "#43b05c",
+   "vehicle": ""
+  }
+ },
+ "vehicles": {
+  "v1": {
+   "name": "LAAT/i Gunship",
+   "kind": "Rebrickable MOC",
+   "num": "MOC-248488",
+   "cap": "",
+   "link": "",
+   "notes": ""
+  }
+ }
+}
