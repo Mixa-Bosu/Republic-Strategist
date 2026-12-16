@@ -86,6 +86,7 @@ static func load_troopers(path: String) -> Dictionary:
 		row.tracker_id = str(tid)
 		row.unit_name = str(u.get("name", ""))
 		row.unit_id = str(t.get("unit", ""))
+		row.unit_level = str(u.get("level", "")).to_lower()
 		var pic := str(t.get("pic", ""))
 		if pic.begins_with("data:image/"):
 			row.pic = pic

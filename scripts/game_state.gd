@@ -706,7 +706,7 @@ func _run_buildings() -> bool:
 					s.erase("current")
 					did = true
 				if not s.has("current") and not arrivals.is_empty():
-					s.current = arrivals.pop_front()
+					s.current = _pick_arrival()
 					s.ready_at = now + DOCK_MINUTES * 60.0
 					did = true
 			elif s.kind == "infirmary" and s.has("patient") and now >= s.ready_at:
@@ -718,6 +718,36 @@ func _run_buildings() -> bool:
 				s.erase("patient")
 				did = true
 	return did
+
+
+## Who ships in next: random, but detachment troopers are favoured, most of
+## all ones whose detachment already has clones in the field (fill it up).
+func _pick_arrival() -> Dictionary:
+	var in_field := {}
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for sq in a.squads:
+			if not sq.troopers.is_empty():
+				in_field[sq.name] = true
+	var weights := []
+	var total := 0.0
+	for t in arrivals:
+		var w := 1.0
+		var level: String = t.get("unit_level", "")
+		var det: bool = level.contains("detachment") or level.contains("squad")
+		if det:
+			w = 3.0
+		if t.get("unit_name", "") != "" and in_field.has(t.unit_name):
+			w = 10.0 if det else 4.0
+		weights.append(w)
+		total += w
+	var roll := randf() * total
+	for i in arrivals.size():
+		roll -= weights[i]
+		if roll <= 0.0:
+			return arrivals.pop_at(i)
+	return arrivals.pop_back()
 
 
 func _deliver(planet_id: String, t: Dictionary) -> void:

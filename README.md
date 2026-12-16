@@ -30,7 +30,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **Ships defend:** a ship left in orbit guards that world. Only **one detachment** fights at a time (the fittest one there); the rest wait aboard. Venators and bought defences fire on attackers before the battle starts.
 - **Win** by taking the 5 Separatist strongholds: Raxus, Geonosis, Muunilinst, Serenno and Mustafar.
 - **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:
-  - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers.
+  - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers. Who comes next is random, but troopers in detachments are favoured, most of all ones whose detachment already has clones in the field.
   - **Infirmary:** put a wounded trooper in a bed, they're back in 20 real minutes.
   - **Ship Factory:** builds an ARC-170 every 2 hours.
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.

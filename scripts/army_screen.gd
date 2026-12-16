@@ -235,19 +235,16 @@ func _inbound_block() -> Control:
 	head.add_child(UITheme.label("INBOUND", 20, UITheme.TEXT))
 	var docks := Game.dock_count()
 	var any := false
-	var soonest := INF
 	for pid in Game.planets:
 		for s in Game.planets[pid].get("slots", []):
 			if s.kind == "dock" and s.has("current"):
 				any = true
-				soonest = minf(soonest, Game.seconds_left(s))
 				col.add_child(_inbound_row(s.current, "Docking at %s · %s" % [Game.planets[pid].name, Game.duration_text(Game.seconds_left(s))]))
 	for i in Game.arrivals.size():
 		var t: Dictionary = Game.arrivals[i]
 		var wait := ""
 		if docks > 0:
-			var first := 0.0 if soonest == INF else soonest
-			wait = "In the queue · about %s" % Game.duration_text(first + (floori(i / float(docks)) + 1) * Game.DOCK_MINUTES * 60.0)
+			wait = "In the queue · next up is random"
 		else:
 			wait = "Waiting for a Republic Dock"
 		col.add_child(_inbound_row(t, wait))
