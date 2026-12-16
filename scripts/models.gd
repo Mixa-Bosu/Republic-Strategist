@@ -178,3 +178,104 @@ static func play_loop(model: Node) -> void:
 		var anim: Animation = ap.get_animation(list[0])
 		anim.loop_mode = Animation.LOOP_LINEAR
 		ap.play(list[0])
+
+
+## A Venator-class Star Destroyer built from simple shapes: the dagger hull
+## with its raised spine, twin command towers at the back, red bow stripes
+## and three big engines. Nose along +Z, length in metres. Stands in until a
+## real model is dropped in as assets/models/venator.glb.
+static func make_venator(length: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Venator"
+	var L := length
+	var W := L * 0.56
+	var H := L * 0.11
+	var hull_col := Color("b9bdc4")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nose := Vector3(0, 0, L * 0.5)
+	var rl := Vector3(-W * 0.5, 0, -L * 0.5)
+	var rr := Vector3(W * 0.5, 0, -L * 0.5)
+	var top := Vector3(0, H, -L * 0.42)
+	var spine := Vector3(0, H * 0.75, L * 0.05)
+	var bottom := Vector3(0, -H * 0.7, -L * 0.45)
+	var tris := [
+		[nose, spine, rl], [nose, rr, spine],         # bow deck
+		[spine, top, rl], [spine, rr, top],           # rear deck
+		[rl, top, Vector3(-W * 0.5, H * 0.35, -L * 0.5)], [rr, Vector3(W * 0.5, H * 0.35, -L * 0.5), top],
+		[Vector3(-W * 0.5, H * 0.35, -L * 0.5), top, Vector3(0, H, -L * 0.5)],
+		[top, Vector3(W * 0.5, H * 0.35, -L * 0.5), Vector3(0, H, -L * 0.5)],
+		[nose, rl, bottom], [nose, bottom, rr],       # belly
+		[rl, Vector3(-W * 0.5, H * 0.35, -L * 0.5), Vector3(0, H, -L * 0.5)],   # stern plate
+		[rl, Vector3(0, H, -L * 0.5), bottom], [bottom, Vector3(0, H, -L * 0.5), rr],
+		[rr, Vector3(0, H, -L * 0.5), Vector3(W * 0.5, H * 0.35, -L * 0.5)],
+	]
+	for t in tris:
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var n := (c - a).cross(b - a).normalized()
+		for v in [a, b, c]:
+			st.set_normal(n)
+			st.add_vertex(v)
+	var hull := MeshInstance3D.new()
+	hull.mesh = st.commit()
+	var hm := mat(hull_col, 0.35, 0.55)
+	hm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hull.material_override = hm
+	root.add_child(hull)
+	# Red stripes down both sides of the bow.
+	for side in [-1.0, 1.0]:
+		var a: Vector3 = nose
+		var b: Vector3 = Vector3(side * W * 0.5, 0, -L * 0.5)
+		for k in 2:
+			var s0 := a.lerp(b, 0.06 + k * 0.08)
+			var s1 := a.lerp(b, 0.12 + k * 0.08)
+			var stripe := MeshInstance3D.new()
+			var bx := BoxMesh.new()
+			bx.size = Vector3(L * 0.006, L * 0.004, s0.distance_to(s1))
+			stripe.mesh = bx
+			stripe.material_override = mat(Color("b3262b"), 0.2, 0.6)
+			stripe.position = (s0 + s1) * 0.5 + Vector3(0, H * 0.1, 0)
+			root.add_child(stripe)
+			stripe.look_at_from_position(stripe.position, s1 + Vector3(0, H * 0.1, 0), Vector3.UP)
+	# Twin command towers with wide flat bridges.
+	for side in [-1.0, 1.0]:
+		var tower := MeshInstance3D.new()
+		var tb := BoxMesh.new()
+		tb.size = Vector3(L * 0.035, H * 1.3, L * 0.07)
+		tower.mesh = tb
+		tower.material_override = mat(hull_col.darkened(0.1), 0.35, 0.55)
+		tower.position = Vector3(side * L * 0.05, H * 1.4, -L * 0.36)
+		root.add_child(tower)
+		var bridge := MeshInstance3D.new()
+		var bb := BoxMesh.new()
+		bb.size = Vector3(L * 0.09, H * 0.28, L * 0.045)
+		bridge.mesh = bb
+		bridge.material_override = mat(hull_col, 0.35, 0.5)
+		bridge.position = tower.position + Vector3(0, H * 0.75, -L * 0.005)
+		root.add_child(bridge)
+	# Three main engines glowing blue at the stern.
+	for k in 3:
+		var eng := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		var r := L * (0.045 if k == 1 else 0.035)
+		cy.top_radius = r
+		cy.bottom_radius = r
+		cy.height = L * 0.06
+		eng.mesh = cy
+		eng.material_override = mat(Color("5d6168"), 0.5, 0.5)
+		eng.rotation_degrees.x = 90
+		eng.position = Vector3((k - 1) * L * 0.09, H * 0.35, -L * 0.52)
+		root.add_child(eng)
+		var fire := MeshInstance3D.new()
+		var fc := CylinderMesh.new()
+		fc.top_radius = r * 0.8
+		fc.bottom_radius = r * 0.8
+		fc.height = L * 0.005
+		fire.mesh = fc
+		fire.material_override = glow(Color(0.5, 0.8, 1.0), 1.0)
+		fire.rotation_degrees.x = 90
+		fire.position = eng.position + Vector3(0, 0, -L * 0.031)
+		root.add_child(fire)
+	return root

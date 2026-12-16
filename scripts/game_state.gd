@@ -18,7 +18,10 @@ const INFIRMARY_MINUTES := 20.0  # real minutes to patch up one wounded trooper
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Slot in one wounded trooper. They're back on their feet in %d minutes." % INFIRMARY_MINUTES},
+	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every %d turns, up to %d per factory. They fly cover in battles." % [FACTORY_TURNS, FACTORY_MAX]},
 }
+const FACTORY_TURNS := 4
+const FACTORY_MAX := 6
 const SLOT_COUNT := 5
 const HOME := "anaxes"           # where you take command after the tutorial
 const SAVE_PATH := "user://campaign.save"
@@ -553,6 +556,7 @@ func end_player_turn() -> Array:
 ## Called once all battles of the turn are fought.
 func finish_turn() -> void:
 	_update_sieges()
+	_run_factories()
 	credits[REPUBLIC] += income_of(REPUBLIC)
 	# The droid factories run slower, so the player can keep up.
 	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
@@ -560,6 +564,41 @@ func finish_turn() -> void:
 	turn += 1
 	_check_victory()
 	changed.emit()
+
+
+## Ship factories turn out ARC-170s every few turns. (More ship types later.)
+func _run_factories() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != REPUBLIC:
+			continue
+		for s in p.get("slots", []):
+			if s.kind != "factory":
+				continue
+			s.progress = int(s.get("progress", 0)) + 1
+			if s.progress >= FACTORY_TURNS and int(s.get("built", 0)) < FACTORY_MAX:
+				s.progress = 0
+				s.built = int(s.get("built", 0)) + 1
+				message.emit("A new ARC-170 squadron rolled out at %s." % p.name)
+
+
+## ARC-170s parked at a world (built by its factories).
+func fighters_at(pid: String) -> int:
+	var n := 0
+	if not planets.has(pid):
+		return 0
+	for s in planets[pid].get("slots", []):
+		if s.kind == "factory":
+			n += int(s.get("built", 0))
+	return n
+
+
+func fighters_total() -> int:
+	var n := 0
+	for pid in planets:
+		if planets[pid].owner == REPUBLIC:
+			n += fighters_at(pid)
+	return n
 
 
 ## A world changes hands after an army holds it alone for a few turns.
@@ -625,6 +664,7 @@ func capitals_left() -> int:
 
 func _report(text: String) -> void:
 	intel.push_front({"turn": turn, "text": text})
+	Sfx.play("alert", -6.0)
 	if intel.size() > 12:
 		intel.resize(12)
 	message.emit(text)

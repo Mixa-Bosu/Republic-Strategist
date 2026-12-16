@@ -58,7 +58,11 @@ Character names and colours live in `data/characters.json`.
 
 Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones, Garry's Mod style: a smooth walk cycle with knee bend and hip sway, rifle held in both hands at port arms, shouldered when aiming, recoil and falling. Units follow smooth curved paths between tiles. Around the holotable one trooper leans on the table and the 327th officer stands back with his arms crossed. It works with the 327th's Source (ValveBiped) skeleton out of the box.
 
-Battles open with a LAAT/i dropping your squad off, and V-19 Torrents fly over every so often. B1 droids march with their E-5s.
+Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your ARC-170s, once you have a Ship Factory) fly over every so often. While they wait for orders, troopers look around, check their rifles and shift their weight. B1 droids march with their E-5s. A third trooper works one of the wall consoles in the command room.
+
+## Buildings
+
+Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (heals one trooper) and **Ship Factory** (builds an ARC-170 every few turns; more ship types later).
 
 ## Write story scenes
 
@@ -108,4 +112,9 @@ assets/                   your art, models and music
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Planets: ["Theia Prime D - Habitable Earth-like World"](https://skfb.ly/pPMMW), ["Theia Prime A - Molten lava planet"](https://skfb.ly/pPMrp) and ["Theia Prime C: Custom Sci-Fi Planet system"](https://skfb.ly/pPADJ) by ADITYA 3D, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
-- The droid, gunship, fighter and planet models were simplified and their textures shrunk to keep the download small.
+- Venator: ["Venator Class Star Destroyer"](https://skfb.ly/6VUKX) by ForkyForklift, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Republic frigate (Mixoo-1): ["Star Wars Republic Frigate"](https://skfb.ly/6RNL6) by iedalton, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- ARC-170: ["Star wars ship"](https://skfb.ly/6yxIo) by Mark Bai, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
+- Sound effects in `assets/audio/sfx/` were synthesised from scratch for this game.
+- The droid, gunship, fighter, Venator and planet models were simplified and their textures shrunk to keep the download small.

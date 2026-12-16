@@ -38,6 +38,7 @@ func _ready() -> void:
 	UITheme.fill(_ui)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.theme = UITheme.build()
+	Sfx.wire_buttons(_ui)
 	layer.add_child(_ui)
 
 	var battle_view := BattleView.new()
@@ -252,38 +253,48 @@ func _build_title() -> void:
 	_title = StarField.new()
 	UITheme.fill(_title)
 	_ui.add_child(_title)
-	var box := VBoxContainer.new()
-	box.anchor_left = 0.5
-	box.anchor_right = 0.5
-	box.anchor_top = 0.5
-	box.anchor_bottom = 0.5
-	box.offset_left = -260
-	box.offset_right = 260
-	box.offset_top = -230
-	box.offset_bottom = 230
-	box.add_theme_constant_override("separation", 14)
-	_title.add_child(box)
-	var t := UITheme.label("REPUBLIC STRATEGIST", 46, UITheme.ORANGE)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(t)
-	var sub := UITheme.label("You remember nothing. The Republic still needs you.", 17, UITheme.MUTED, true)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	box.add_child(Control.new())
-	_continue_btn = UITheme.button("Continue", continue_game)
-	var buttons := [
+	# Battlefront-style front page: title top-left, a row of big tiles,
+	# a key hint along the bottom.
+	var t := UITheme.label("REPUBLIC STRATEGIST", 54, UITheme.ORANGE)
+	t.add_theme_font_override("font", UITheme.font(500))
+	t.position = Vector2(96, 56)
+	_title.add_child(t)
+	var sub := UITheme.label("YOU REMEMBER NOTHING. THE REPUBLIC STILL NEEDS YOU.", 16, UITheme.MUTED)
+	sub.add_theme_font_override("font", UITheme.font(300))
+	sub.position = Vector2(100, 132)
+	_title.add_child(sub)
+	var row := HBoxContainer.new()
+	row.anchor_top = 0.5
+	row.anchor_bottom = 0.5
+	row.offset_left = 96
+	row.offset_top = -120
+	row.offset_right = 96 + 4 * 250
+	row.offset_bottom = 150
+	row.add_theme_constant_override("separation", 0)
+	_title.add_child(row)
+	_continue_btn = MenuTile.make("Continue", "continue", continue_game)
+	for b in [
 		_continue_btn,
-		UITheme.button("New campaign", new_game),
-		UITheme.button("Link my tracker export", _open_import),
-		UITheme.button("Quit", func(): get_tree().quit()),
-	]
-	for b in buttons:
-		b.custom_minimum_size = Vector2(0, 50)
-		b.add_theme_font_size_override("font_size", 19)
-		box.add_child(b)
+		MenuTile.make("New campaign", "new", new_game),
+		MenuTile.make("Link tracker", "link", _open_import),
+		MenuTile.make("Quit", "quit", func(): get_tree().quit()),
+	]:
+		b.custom_minimum_size = Vector2(250, 270)
+		row.add_child(b)
 	_title_note = UITheme.label("", 14, UITheme.MUTED, true)
-	_title_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_title_note)
+	_title_note.anchor_top = 1.0
+	_title_note.anchor_bottom = 1.0
+	_title_note.offset_left = 96
+	_title_note.offset_top = -120
+	_title_note.offset_right = 1000
+	_title_note.offset_bottom = -90
+	_title.add_child(_title_note)
+	var hint := UITheme.label("|   ◉  SELECT   |", 15, UITheme.TEXT)
+	hint.anchor_top = 1.0
+	hint.anchor_bottom = 1.0
+	hint.offset_left = 96
+	hint.offset_top = -70
+	_title.add_child(hint)
 	_update_title_note()
 
 

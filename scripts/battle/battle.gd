@@ -586,7 +586,7 @@ func _draw() -> void:
 		return
 	var ch := hit_chance(selected, target)
 	var text := "%d%%" % ch if ch > 0 else "No shot"
-	var font := ThemeDB.fallback_font
+	var font := UITheme.font(400)
 	var p := view.unit_screen_pos(target) + Vector2(-24, -10)
 	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color.BLACK)
 	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UITheme.GOLD)

@@ -38,12 +38,14 @@ const POSES := {
 	"relaxed": {"g": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)], "o": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)]},
 	"hold": {"g": [Vector3(0.28, -1, 0.15), Vector3(-0.55, -0.15, 1)], "o": [Vector3(0.22, -1, 0.6), Vector3(-0.8, -0.05, 0.8)]},
 	"aim": {"g": [Vector3(0.55, -0.35, 1), Vector3(-0.45, 0.05, 1)], "o": [Vector3(0.1, -0.5, 1), Vector3(-0.55, 0.2, 1)]},
-	"crossed": {"g": [Vector3(0.32, -1, 0.3), Vector3(-1, 0.22, 0.55)], "o": [Vector3(0.32, -1, 0.25), Vector3(-1, 0.32, 0.42)]},
-	"lean": {"g": [Vector3(0.3, -0.6, 1), Vector3(0.1, -1, 0.25)], "o": [Vector3(0.3, -0.6, 1), Vector3(0.1, -1, 0.25)]},
+	"crossed": {"g": [Vector3(0.22, -1, 0.5), Vector3(-1, 0.34, 0.3)], "o": [Vector3(0.22, -1, 0.4), Vector3(-1, 0.5, 0.15)]},
+	"check": {"g": [Vector3(0.3, -1, 0.35), Vector3(-0.5, 0.25, 1)], "o": [Vector3(0.15, -0.8, 0.7), Vector3(-0.6, 0.35, 0.6)]},
+	"console": {"g": [Vector3(0.1, -0.8, 0.5), Vector3(-0.15, -0.5, 1)], "o": [Vector3(0.12, -1, 0.05), Vector3(0.06, -1, 0.2)]},
+	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
 }
 
 var state := IDLE
-var pose := ""                ## story pose: "", "crossed" or "lean" (overrides state)
+var pose := ""                ## story pose: "", "crossed", "lean" or "console" (overrides state)
 var armed := true             ## carries a blaster
 var _model: Node3D
 var _sk: Skeleton3D
@@ -56,7 +58,13 @@ var _to_model := Transform3D.IDENTITY
 var _gun_side := "r"
 var _t := randf() * 10.0
 var _recoil := 0.0
-var _w := {"run": 0.0, "walk": 0.0, "aim": 0.0, "pose": 0.0}
+var _w := {"run": 0.0, "walk": 0.0, "aim": 0.0, "pose": 0.0, "look": 0.0, "check": 0.0, "shift": 0.0}
+## Idle fidgets while waiting in battle: glance around, check the rifle,
+## shift weight. One at a time, every few seconds.
+var _fidget := ""
+var _fidget_left := 0.0
+var _fidget_wait := randf_range(1.0, 5.0)
+var _look_dir := 1.0
 var _phase := 0.0     # walk cycle
 var _ready_done := false
 var _gun: Node3D
@@ -158,6 +166,23 @@ func _process(delta: float) -> void:
 	var walk := _blend("walk", 1.0 if state == WALK else 0.0, 8.0, delta)
 	var aim := _blend("aim", 1.0 if state == AIM else 0.0, 9.0, delta)
 	var posed := _blend("pose", 1.0 if pose != "" else 0.0, 4.0, delta)
+	if state == IDLE and pose == "":
+		if _fidget == "":
+			_fidget_wait -= delta
+			if _fidget_wait <= 0.0:
+				_fidget = ["look", "look", "check", "shift"][randi() % 4] if armed else ["look", "shift"][randi() % 2]
+				_fidget_left = randf_range(1.6, 3.2)
+				_look_dir = -1.0 if randf() < 0.5 else 1.0
+		else:
+			_fidget_left -= delta
+			if _fidget_left <= 0.0:
+				_fidget = ""
+				_fidget_wait = randf_range(2.5, 7.0)
+	else:
+		_fidget = ""
+	var look := _blend("look", 1.0 if _fidget == "look" else 0.0, 3.0, delta)
+	var check := _blend("check", 1.0 if _fidget == "check" else 0.0, 3.5, delta)
+	var shift := _blend("shift", 1.0 if _fidget == "shift" else 0.0, 2.0, delta)
 	if _sk == null:
 		_animate_stand_in()
 		return
@@ -170,7 +195,7 @@ func _process(delta: float) -> void:
 	var stride := run * 36.0 + walk * 24.0
 	var sw := sin(c)
 	var breathe := sin(_t * 1.8)
-	var sway := sin(_t * 0.6) * (1.0 - moving)   # slow weight shift when standing
+	var sway := sin(_t * 0.6) * (1.0 - moving) * (1.0 + shift * 2.5)   # slow weight shift when standing
 
 	# Legs: thigh swings, knee bends most while the leg comes forward.
 	var lk := maxf(0.0, sin(c - 1.2)) * (run * 70.0 + walk * 45.0) + moving * 6.0
@@ -185,12 +210,13 @@ func _process(delta: float) -> void:
 
 	# Hips bob twice per stride; the body leans into a run and twists a little.
 	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
-	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (40.0 if pose == "lean" else 0.0)
-	_model.rotation.x = deg_to_rad(10.0) * posed * (1.0 if pose == "lean" else 0.0)
-	_swing("pelvis", 0.0, sin(c) * (run * 6.0 + walk * 4.0))
+	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (34.0 if pose == "lean" else 0.0)
+	_model.rotation.x = deg_to_rad(6.0) * posed * (1.0 if pose == "lean" else 0.0)
+	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0)
 	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
-	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0)
-	_swing("head", -lean_fwd * 0.5 + (32.0 if pose == "lean" else 0.0) * posed, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0)
+	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0 + look * _look_dir * 10.0)
+	var look_down := {"lean": -6.0, "console": 8.0}.get(pose, 0.0) as float
+	_swing("head", -lean_fwd * 0.5 + look_down * posed + check * 22.0, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0 + look * _look_dir * 38.0)
 
 	# Arms: blend between poses by direction.
 	var base := "hold" if armed else "relaxed"
@@ -208,11 +234,21 @@ func _process(delta: float) -> void:
 		elif armed and moving > 0.0:
 			# Rifle bounces gently at the chest.
 			up_dir += Vector3(0, 0, 0.15 * run) + Vector3(0, absf(sin(c)) * 0.08 * moving, 0)
+		up_dir = up_dir.lerp(_pose_dir("check", g, 0), check)
+		fo_dir = fo_dir.lerp(_pose_dir("check", g, 1), check)
 		up_dir = up_dir.lerp(_pose_dir("aim", g, 0), aim)
 		fo_dir = fo_dir.lerp(_pose_dir("aim", g, 1), aim)
 		if pose != "":
-			up_dir = up_dir.lerp(_pose_dir(pose, g, 0), posed)
-			fo_dir = fo_dir.lerp(_pose_dir(pose, g, 1), posed)
+			var pu := _pose_dir(pose, g, 0)
+			var pf := _pose_dir(pose, g, 1)
+			if pose == "console" and g == "g":
+				# Idly sliding across the screen and tapping now and then.
+				var slide := sin(_t * 0.9) * 0.35 + sin(_t * 2.3) * 0.08
+				var tap := maxf(0.0, sin(_t * 7.0)) * 0.12 * (1.0 if sin(_t * 0.55) > 0.3 else 0.0)
+				pu += Vector3(slide * 0.25, 0, 0)
+				pf += Vector3(slide, -tap, tap * 0.5)
+			up_dir = up_dir.lerp(pu.normalized(), posed)
+			fo_dir = fo_dir.lerp(pf.normalized(), posed)
 		var kick := _recoil * aim * 0.25
 		up_dir += Vector3(0, kick, -kick)
 		_point(s + "_upper", s + "_fore", _outward(up_dir, s))

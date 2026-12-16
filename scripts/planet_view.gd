@@ -42,6 +42,9 @@ var _popup_box: VBoxContainer
 var _globe_vp: SubViewport
 var _globe_kind := ""
 var _globe_spin: Node3D
+var _ship_vps := {}           # ship id -> {vp, pivot}: 3D Venators drawn as sprites
+const SHIP_VP := Vector2i(260, 170)
+const SHIP_PITCH := 28.0
 
 
 func _ready() -> void:
@@ -150,8 +153,8 @@ func refresh() -> void:
 		b.disabled = not s.unlocked
 		b.text = _slot_text(s)
 		var col := UITheme.ORANGE if s.kind != "" else (UITheme.LINE if s.unlocked else UITheme.PANEL_LIGHT)
-		b.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL, 0.92), col, 10, 10))
-		b.add_theme_stylebox_override("hover", UITheme.box(Color("1b2536"), UITheme.ORANGE, 10, 10))
+		b.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL, 0.92), col, 0, 10))
+		b.add_theme_stylebox_override("hover", UITheme.hot_box())
 		b.add_theme_stylebox_override("disabled", UITheme.box(Color(UITheme.BG, 0.85), UITheme.PANEL_LIGHT, 10, 10))
 	_refresh_side()
 
@@ -164,6 +167,11 @@ func _slot_text(s: Dictionary) -> String:
 			if s.has("current"):
 				return "REPUBLIC DOCK\n%s arriving in %s\n%d more in the queue" % [s.current.name, _clock(Game.seconds_left(s)), Game.arrivals.size()]
 			return "REPUBLIC DOCK\nWaiting for troopers.\nAdd figures in your tracker!"
+		"factory":
+			var built := int(s.get("built", 0))
+			if built >= Game.FACTORY_MAX:
+				return "SHIP FACTORY\n%d ARC-170s built\nHangar full" % built
+			return "SHIP FACTORY\n%d ARC-170s built\nnext in %d turns" % [built, Game.FACTORY_TURNS - int(s.get("progress", 0))]
 		"infirmary":
 			if s.has("patient"):
 				var t := Game.trooper_by_uid(s.patient)
@@ -278,6 +286,7 @@ func _draw_planet(c: Control) -> void:
 		var p := _ship_pos(i, ships.size())
 		if p.z < 0:
 			_draw_ship(c, ships[i], Vector2(p.x, p.y), 0.8)
+	_draw_fighters(c, false)
 	# Planet: glow, body, bands, terminator shade.
 	var b := Terrain.biome(planet_id)
 	var base := Color(b.ground[0])
@@ -303,7 +312,27 @@ func _draw_planet(c: Control) -> void:
 	_draw_front_ships(c, ships)
 
 
+## ARC-170s from this world's factories fly a tighter, quicker loop.
+func _draw_fighters(c: Control, front: bool) -> void:
+	var n := Game.fighters_at(planet_id)
+	if n == 0:
+		return
+	var shown := mini(n, 3)
+	for i in shown:
+		var ang := _t * 0.45 + i * 0.22
+		var z := sin(ang)
+		if (z >= 0) != front:
+			continue
+		var pos := CENTER + Vector2(cos(ang) * 168.0, sin(ang) * 44.0 + 18.0)
+		var heading := Vector2(-sin(ang) * 168.0, cos(ang) * 44.0)
+		_draw_ship3d(c, "arc%d" % i, "arc170", pos, heading, 1.0 if front else 0.75, 0.3)
+	if front:
+		var font := UITheme.font(400)
+		c.draw_string(font, CENTER + Vector2(-60, PLANET_R + 48), "ARC-170 × %d" % n, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(UITheme.TEXT, 0.7))
+
+
 func _draw_front_ships(c: Control, ships: Array) -> void:
+	_draw_fighters(c, true)
 	for i in ships.size():
 		var p := _ship_pos(i, ships.size())
 		if p.z >= 0:
@@ -379,10 +408,76 @@ func _set_globe(kind: String) -> void:
 	Models.play_loop(model)
 
 
+## Draws a ship as a little 3D render (Venator, the frigate Mixoo-1, ARC-170s),
+## turned to face the way it's flying. Returns false if there's no model.
+func _draw_ship3d(c: Control, key: String, kind: String, pos: Vector2, heading: Vector2, shade: float, scale: float = 1.0) -> bool:
+	var e: Dictionary = _ship_vps.get(key, {})
+	if e.is_empty():
+		var model := Models.load_model(HoloMap.SHIP_MODELS.get(kind, []))
+		if model == null and kind == "venator":
+			model = Models.make_venator(1.6)
+		elif model != null:
+			var bb := Models.bounds(model, Transform3D.IDENTITY)
+			var k := 1.6 / maxf(0.001, maxf(bb.size.x, bb.size.z))
+			model.scale = Vector3.ONE * k
+			model.position = -bb.get_center() * k
+		if model == null:
+			_ship_vps[key] = {"none": true}
+			return false
+		var vp := SubViewport.new()
+		vp.size = SHIP_VP
+		vp.transparent_bg = true
+		vp.own_world_3d = true
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(vp)
+		var env := Environment.new()
+		env.background_mode = Environment.BG_CLEAR_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color("8090a8")
+		env.ambient_light_energy = 0.7
+		var we := WorldEnvironment.new()
+		we.environment = env
+		vp.add_child(we)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-35, -55, 0)
+		sun.light_energy = 1.3
+		vp.add_child(sun)
+		var cam := Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 1.35
+		cam.rotation_degrees.x = -SHIP_PITCH
+		cam.position = Vector3(0, sin(deg_to_rad(SHIP_PITCH)), cos(deg_to_rad(SHIP_PITCH))) * 5.0
+		vp.add_child(cam)
+		var pivot := Node3D.new()
+		vp.add_child(pivot)
+		pivot.add_child(model)
+		e = {"vp": vp, "pivot": pivot}
+		_ship_vps[key] = e
+	if e.has("none"):
+		return false
+	(e.pivot as Node3D).rotation.y = atan2(heading.x, heading.y / sin(deg_to_rad(SHIP_PITCH)))
+	var tex: Texture2D = (e.vp as SubViewport).get_texture()
+	var size := Vector2(SHIP_VP) * (0.75 + 0.25 * shade) * scale
+	c.draw_texture_rect(tex, Rect2(pos - size / 2.0, size), false, Color(shade, shade, shade))
+	return true
+
+
+## Which way ship number i is moving along its on-screen orbit.
+func _ship_heading(i: int, count: int) -> Vector2:
+	var ang := _t * 0.18 + i * TAU / maxi(1, count)
+	return Vector2(-sin(ang) * 205.0, cos(ang) * 62.0)
+
+
 func _draw_ship(c: Control, a: Dictionary, pos: Vector2, shade: float) -> void:
 	var col := Color("c8ccd4").darkened(1.0 - shade)
 	var sel: bool = a.id == _selected_ship
-	if a.get("ship", "") == "venator":
+	var ships := Game.armies_at(planet_id, Game.REPUBLIC)
+	var kind: String = a.get("ship", "")
+	var k3 := kind if kind == "venator" else "mixoo"
+	var sc := 1.0 if kind == "venator" else 0.55
+	if _draw_ship3d(c, "army%d" % a.id, k3, pos, _ship_heading(maxi(0, ships.find(a)), ships.size()), shade, sc):
+		pass
+	elif kind == "venator":
 		# Wedge-shaped Star Destroyer, pointing right.
 		var pts := PackedVector2Array([pos + Vector2(46, 0), pos + Vector2(-30, -18), pos + Vector2(-38, 0), pos + Vector2(-30, 18)])
 		c.draw_colored_polygon(pts, col)
@@ -394,7 +489,7 @@ func _draw_ship(c: Control, a: Dictionary, pos: Vector2, shade: float) -> void:
 		c.draw_circle(pos + Vector2(-11, 0), 3, Color("7fd4ff"))
 	if sel:
 		c.draw_arc(pos, 52 if a.get("ship", "") == "venator" else 22, 0, TAU, 32, UITheme.GOLD, 2.0)
-	var font := ThemeDB.fallback_font
+	var font := UITheme.font(400)
 	c.draw_string(font, pos + Vector2(-30, 34), a.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(UITheme.TEXT, 0.8 * shade))
 	_ship_hits.append({"id": a.id, "pos": pos, "r": 44.0 if a.get("ship", "") == "venator" else 20.0})
 

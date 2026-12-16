@@ -224,7 +224,10 @@ func _process(delta: float) -> void:
 		if total == 0:
 			_typing = false
 			return
+		var before := _text.visible_characters
 		_text.visible_characters += max(1, int(CHARS_PER_SEC * delta + 0.5))
+		if before / 3 != _text.visible_characters / 3:
+			Sfx.play("text_blip", 0.0, 0.1)
 		if _text.visible_characters >= total:
 			_text.visible_ratio = 1.0
 			_typing = false

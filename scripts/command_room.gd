@@ -39,6 +39,8 @@ var _intro_playing := false
 var _dragging := false
 var _panning := false
 var _time := 0.0
+var _hum: AudioStreamPlayer
+var _beep_timer := 5.0
 var _dressing := {}
 
 # HUD
@@ -105,6 +107,7 @@ func _build_room() -> void:
 	add_child(top)
 
 	_dressing = RoomDressing.build(self)
+	_hum = Sfx.loop("room_hum", self)
 
 	var table := Models.load_model(HOLOTABLE_MODELS)
 	if table == null:
@@ -115,7 +118,7 @@ func _build_room() -> void:
 	# with his arms crossed. Your side (front) stays open.
 	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "", false)
 	leaner.pose = "lean"
-	leaner.position = Vector3(-1.0, 0.08, -1.0)
+	leaner.position = Vector3(-1.24, 0.08, -1.24)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
 	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
@@ -123,6 +126,14 @@ func _build_room() -> void:
 	watcher.position = Vector3(2.6, 0.08, -1.3)
 	add_child(watcher)
 	watcher.look_at(Vector3(0, watcher.position.y, 0), Vector3.UP, true)
+	# A third one in the back, idly working one of the wall consoles.
+	var a := TAU / RoomDressing.SIDES
+	var to_wall := Vector3(-sin(a), 0, -cos(a))
+	var tech := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "", false)
+	tech.pose = "console"
+	tech.position = to_wall * (RoomDressing.RADIUS - 1.15)
+	add_child(tech)
+	tech.look_at(tech.position + to_wall, Vector3.UP, true)
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -224,8 +235,15 @@ func _can_move() -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _hum:
+		_hum.stream_paused = not visible
 	if not visible:
 		return
+	# Now and then the console trooper's station chirps.
+	_beep_timer -= delta
+	if _beep_timer <= 0.0:
+		_beep_timer = randf_range(7.0, 16.0)
+		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
 	RoomDressing.animate(_dressing, _time)
 	if _toast_time > 0:
@@ -435,6 +453,7 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UITheme.build()
 	layer.add_child(root)
+	Sfx.wire_buttons(root)
 
 	# Top bar
 	var bar := PanelContainer.new()
@@ -459,7 +478,9 @@ func _build_hud() -> void:
 	row.add_child(UITheme.button("🌌 Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync tracker", func(): import_requested.emit()))
-	_end_btn = UITheme.button("End turn ▶", func(): end_turn_requested.emit())
+	_end_btn = UITheme.button("End turn ▶", func():
+		Sfx.play("turn_end")
+		end_turn_requested.emit())
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)
 

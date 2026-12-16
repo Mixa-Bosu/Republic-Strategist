@@ -8,11 +8,12 @@ extends Node3D
 const RADIUS := 1.25                      # metres from centre to the Outer Rim edge
 const SCALE := RADIUS / 900.0             # metres per map unit
 const MINI_HEIGHT := 0.045
-const SHIP_LENGTH := {"venator": 0.05, "mixoo": 0.028, "droid": 0.04, "transport": 0.03}
+const SHIP_LENGTH := {"venator": 0.075, "mixoo": 0.028, "droid": 0.04, "transport": 0.03}
 const SHIP_ORBIT := {"venator": 0.05, "mixoo": 0.035, "transport": 0.04}
 const SHIP_MODELS := {
 	"venator": ["res://assets/models/venator.glb", "res://assets/models/venator.gltf"],
-	"mixoo": ["res://assets/models/mixoo.glb", "res://assets/models/mixoo.gltf"],
+	"mixoo": ["res://assets/models/mixoo.glb", "res://assets/models/republic_frigate.glb"],
+	"arc170": ["res://assets/models/arc170.glb"],
 }
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const TERRITORY_RADIUS := 150.0           # map units each world tints around it
@@ -251,6 +252,7 @@ func _build() -> void:
 		add_child(m)
 		_planet_nodes[pid] = m
 		var label := Label3D.new()
+		label.font = UITheme.font(400)
 		label.text = p.name
 		label.font_size = 30
 		label.pixel_size = 0.0008
@@ -302,6 +304,7 @@ func _ring(inner: float, outer: float, col: Color) -> MeshInstance3D:
 
 func _flat_label(text: String, pos: Vector2, px: float, col: Color) -> void:
 	var l := Label3D.new()
+	l.font = UITheme.font(400)
 	l.text = text
 	l.font_size = 64
 	l.pixel_size = px
@@ -423,6 +426,7 @@ func _refresh_markers() -> void:
 					made.position = target
 					_markers.add_child(made)
 					var n := Label3D.new()
+					n.font = UITheme.font(400)
 					n.font_size = 24
 					n.pixel_size = 0.0008
 					n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -476,6 +480,7 @@ func _refresh_ships() -> void:
 			n.position = ship_target(a)
 			_ships.add_child(n)
 			var eta := Label3D.new()
+			eta.font = UITheme.font(400)
 			eta.font_size = 24
 			eta.pixel_size = 0.0008
 			eta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -509,6 +514,9 @@ static func make_ship(kind: String) -> Node3D:
 		if longest > 0.0:
 			model.scale = Vector3.ONE * (length / longest)
 		root.add_child(model)
+		return root
+	if kind == "venator":
+		root.add_child(Models.make_venator(length))
 		return root
 	match kind:
 		"venator", "droid":

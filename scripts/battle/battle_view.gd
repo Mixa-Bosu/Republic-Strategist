@@ -26,6 +26,8 @@ const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
 const V19_MODELS := ["res://assets/models/v19_torrent.glb"]
+const ARC170_MODELS := ["res://assets/models/arc170.glb"]
+const ARC170_TURN := 0.0
 
 
 func _ready() -> void:
@@ -193,6 +195,7 @@ func _add_unit(u: Dictionary) -> void:
 	node.add_child(ring)
 	# Rank tag and health above the head.
 	var label := Label3D.new()
+	label.font = UITheme.font(400)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 36
@@ -307,11 +310,14 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool)
 	for i in 2:
 		tw.tween_callback(func():
 			v.rig.recoil()
+			Sfx.play_at("blaster_droid" if u.side == Game.CIS else "blaster_clone", v.node)
 			_bolt(from, to, bolt_col))
 		tw.tween_interval(0.12)
 	tw.tween_interval(0.15)
 	tw.tween_callback(func():
 		_float_text(to + Vector3(0, 0.6, 0), "-%d" % dmg if hit else "Miss", Color("ff8080") if hit else Color("dde6f2"))
+		if hit:
+			Sfx.play_at("hit", tv.node, -4.0)
 		if killed:
 			die(target))
 	tw.tween_interval(0.35)
@@ -351,6 +357,7 @@ func die(u: Dictionary) -> void:
 	v.label.visible = false
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
+	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(v.rig, "rotation:x", -PI / 2, 0.55)
 	tw.parallel().tween_property(v.rig, "position:y", 0.15, 0.55)
@@ -383,6 +390,7 @@ func _bolt(from: Vector3, to: Vector3, col: Color) -> void:
 
 func _float_text(p: Vector3, text: String, col: Color) -> void:
 	var l := Label3D.new()
+	l.font = UITheme.font(400)
 	l.text = text
 	l.modulate = col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -526,6 +534,7 @@ func _fly_in(units: Array) -> void:
 	if laat == null:
 		return
 	_fx.add_child(laat)
+	Sfx.play("laat_pass", -3.0)
 	var hover := centre + Vector3(-1.5, 7.0, -6.0)
 	var start := hover + Vector3(-55, 14, -25)
 	var leave := hover + Vector3(-40, 35, 50)
@@ -548,8 +557,11 @@ func _flyby() -> void:
 	if dir.length() < 0.1:
 		dir = Vector3.RIGHT
 	var side := Vector3(-dir.z, 0, dir.x)
+	Sfx.play("v19_pass", -4.0, 0.1)
+	# With ARC-170s from your factories, they take some of the passes.
+	var arc := Game.fighters_total() > 0 and randf() < 0.5
 	for i in 2:
-		var f := _air_model(V19_MODELS, 6.0, V19_TURN)
+		var f := _air_model(ARC170_MODELS, 7.0, ARC170_TURN) if arc else _air_model(V19_MODELS, 6.0, V19_TURN)
 		if f == null:
 			return
 		_fx.add_child(f)
