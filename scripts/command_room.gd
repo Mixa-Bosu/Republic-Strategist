@@ -60,6 +60,7 @@ var _toast_time := 0.0
 var _end_btn: Button
 var _progress: Control
 var _pause_panel: PanelContainer
+var _drag_moved := 0.0
 var _pause_box: VBoxContainer
 var _layer: CanvasLayer
 
@@ -393,6 +394,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			_dragging = event.pressed
+			if event.pressed:
+				_drag_moved = 0.0
+			elif _drag_moved < 6.0:
+				deselect()   # a right click (not a drag) lets go of the ship
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = event.pressed
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -414,7 +419,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					click_planet(pid)
 				get_viewport().set_input_as_handled()
+			else:
+				deselect()   # clicked empty space
 	elif event is InputEventMouseMotion and _dragging:
+		_drag_moved += event.relative.length()
 		_yaw -= event.relative.x * 0.006
 		_pitch = clamp(_pitch + event.relative.y * 0.15, 20.0, 88.0)
 		_update_camera()
@@ -435,10 +443,22 @@ func click_planet(pid: String) -> void:
 	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
 			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game.duration_text(Game.eta_seconds(selected_army))])
+			# Done with this ship: the next click on a world just selects it.
+			selected_army = {}
+			selected_planet = pid
 			refresh()
 			return
 	selected_planet = pid
 	selected_army = {}
+	refresh()
+
+
+## Let go of the selected ship (and world).
+func deselect() -> void:
+	if selected_army.is_empty() and selected_planet == "":
+		return
+	selected_army = {}
+	selected_planet = ""
 	refresh()
 
 
@@ -568,7 +588,7 @@ func _build_hud() -> void:
 	_toast.modulate.a = 0
 	root.add_child(_toast)
 
-	var help := UITheme.label("Click your ship, then any world to set a course · WASD or middle-drag to pan · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
+	var help := UITheme.label("Click your ship, then any world to set a course · click empty space or right-click to deselect · WASD or middle-drag to pan · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
 	help.anchor_top = 1
 	help.anchor_bottom = 1
 	help.offset_left = 16
