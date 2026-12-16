@@ -78,3 +78,4 @@ assets/                   your art, models and music
 ## Credits
 
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
+- 327th clone trooper model: from the 327th Star Corps Garry's Mod addon by OzzieWozzie and Jajon, used with their permission.

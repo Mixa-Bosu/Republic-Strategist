@@ -7,9 +7,5 @@ export_credentials.cfg
 .import/
 .DS_Store
 
-# The 327th trooper stays local until its creators OK a public release
-assets/models/clone_trooper.*
-assets/models/*.jpg
-assets/models/*.png
 # Textures Godot pulls out of the holotable on import
 assets/models/holotable_*
