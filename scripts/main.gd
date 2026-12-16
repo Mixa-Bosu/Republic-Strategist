@@ -76,6 +76,7 @@ func _enter_room() -> void:
 	room.selected_army = {}
 	room.visible = true
 	room.refresh()
+	room.play_intro()
 
 
 func _play_story(path: String, then: Callable) -> void:

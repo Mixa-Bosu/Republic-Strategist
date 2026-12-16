@@ -13,7 +13,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 
 ## How to play
 
-- **Holotable:** click a planet to see who's there. Pick one of your armies, then click a planet linked by a gold line to jump there. Each army moves once per turn.
+- **Holotable:** you walk up to the table and the map flickers on. Each army is a little holo-trooper standing on its planet. Click a planet to see who's there. Pick one of your armies, then click a planet linked by a gold line to jump there. Each army moves once per turn.
 - **Red** is the Republic, **blue** is the Separatists, **grey** is up for grabs. Planets give credits every turn, spend them on new squads.
 - **End turn:** if your army lands on the same planet as droids, a battle starts. Fight it yourself or auto-resolve.
 - **Battles:** each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover and block shots. Medics can heal. Officers aim better.
@@ -35,7 +35,7 @@ Drop files into these folders with the right names and the game picks them up. A
 | Story backgrounds | `assets/vn/backgrounds/<name>.png` (e.g. `command_deck.png`) | 1920×1080 PNG or JPG |
 | Character sprites | `assets/vn/characters/<character>_<expression>.png` (e.g. `captain_neutral.png`) | Transparent PNG, ~1080 px tall, all on the same canvas size |
 | Holotable model | `assets/models/holotable.glb` | glTF binary, metres, Y-up, top of the table at ~1 m |
-| Trooper model | `assets/models/clone_trooper.glb` | glTF binary, metres, Y-up, facing +Z |
+| Trooper model | `assets/models/clone_trooper.glb` or `clone_trooper.fbx` | Any size, it's scaled to 1.8 m. Put FBX textures (`.jpg`/`.png`) in the same folder. If it faces the wrong way, change `TROOPER_TURN` in `scripts/command_room.gd` |
 | Music | `assets/audio/<name>.ogg` | OGG |
 
 Character names and colours live in `data/characters.json`.
@@ -74,3 +74,7 @@ story/                    story scripts
 data/                     sample army, character list
 assets/                   your art, models and music
 ```
+
+## Credits
+
+- Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.

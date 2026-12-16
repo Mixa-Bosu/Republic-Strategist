@@ -9,11 +9,14 @@ extends Node3D
 signal end_turn_requested
 signal import_requested
 
-const HOLOTABLE_MODEL := "res://assets/models/holotable.glb"
-const TROOPER_MODEL := "res://assets/models/clone_trooper.glb"
-const HOLO_Y := 1.32          # height of the projected map
+const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
+const TROOPER_MODELS := ["res://assets/models/clone_trooper.glb", "res://assets/models/clone_trooper.fbx"]
+const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
+const MINI_HEIGHT := 0.11     # holo-troopers on the map
+const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
+const HOLO_Y := 1.30          # height of the projected map
 const MAP_CENTER := Vector2(530, 365)
-const MAP_SCALE := 1.0 / 400.0
+const MAP_SCALE := 1.0 / 480.0
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 
 var selected_planet := ""
@@ -21,7 +24,11 @@ var selected_army := {}
 
 var _camera: Camera3D
 var _yaw := 0.0
-var _distance := 3.4
+var _pitch := 48.0
+var _distance := 3.0
+var _intro_playing := false
+var _trooper_scene: PackedScene
+var _marker_nodes := {}       # army id -> {"node", "label", "faction", "col"}
 var _dragging := false
 var _holo: Node3D
 var _planet_nodes := {}       # id -> MeshInstance3D
@@ -97,7 +104,8 @@ func _build_room() -> void:
 	add_child(floor_mesh)
 
 	# Holotable: your model, or a placeholder table.
-	var table := _load_model(HOLOTABLE_MODEL)
+	_trooper_scene = _find_scene(TROOPER_MODELS)
+	var table := _load_model(HOLOTABLE_MODELS)
 	if table == null:
 		table = _placeholder_table()
 	add_child(table)
@@ -105,7 +113,7 @@ func _build_room() -> void:
 	# Troopers standing around the table, leaving your side (front) open.
 	var spots := [Vector3(-2.0, 0, -0.9), Vector3(2.0, 0, -0.9), Vector3(-0.9, 0, -2.1), Vector3(0.9, 0, -2.1)]
 	for i in spots.size():
-		var t := _load_model(TROOPER_MODEL)
+		var t := _make_trooper(TROOPER_HEIGHT)
 		if t == null:
 			t = _placeholder_trooper(Game.FACTION_COLOR[Game.REPUBLIC] if i == 0 else Color("e8ecf2"))
 		t.position = spots[i]
@@ -191,13 +199,164 @@ func _placeholder_trooper(col: Color) -> Node3D:
 	return root
 
 
-func _load_model(path: String) -> Node3D:
-	if not ResourceLoader.exists(path):
-		return null
-	var scene = load(path)
-	if scene is PackedScene:
-		return scene.instantiate()
+func _find_scene(paths: Array) -> PackedScene:
+	for path in paths:
+		if ResourceLoader.exists(path):
+			var scene = load(path)
+			if scene is PackedScene:
+				return scene
 	return null
+
+
+func _load_model(paths: Array) -> Node3D:
+	var scene := _find_scene(paths)
+	return scene.instantiate() if scene else null
+
+
+## Your trooper model scaled to a height, feet on y = 0, facing +Z.
+## Returns null when there's no model file.
+func _make_trooper(height: float) -> Node3D:
+	if _trooper_scene == null:
+		return null
+	var model: Node3D = _trooper_scene.instantiate()
+	var holder := Node3D.new()
+	holder.add_child(model)
+	var box := _bounds(model, Transform3D.IDENTITY)
+	if box.size.y > 0.001:
+		var k := height / box.size.y
+		model.scale = Vector3.ONE * k
+		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
+	model.rotation_degrees.y = TROOPER_TURN
+	_fix_materials(model)
+	# Bone poses only stick once the skeleton is in the scene.
+	model.ready.connect(_relax_arms.bind(model), CONNECT_ONE_SHOT)
+	return holder
+
+
+## Models often come in a T- or A-pose. Swing the upper arms down to the sides.
+func _relax_arms(model: Node) -> void:
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		return
+	var sk: Skeleton3D = found[0]
+	# Skeleton space -> model space, to know which way is up and out.
+	var to_model := Transform3D.IDENTITY
+	var n: Node = sk
+	while n != model and n is Node3D:
+		to_model = n.transform * to_model
+		n = n.get_parent()
+	var up := (to_model.basis.inverse() * Vector3.UP).normalized()
+	var out_axis := (to_model.basis.inverse() * Vector3.RIGHT).normalized()
+	# Upper arm first, then forearm, so the whole arm ends up hanging straight.
+	for pair in [["upperarm", "forearm"], ["forearm", "hand"]]:
+		for i in sk.get_bone_count():
+			if not pair[0] in sk.get_bone_name(i).to_lower():
+				continue
+			var child := -1
+			for j in sk.get_bone_children(i):
+				if pair[1] in sk.get_bone_name(j).to_lower():
+					child = j
+			if child == -1:
+				continue
+			var from := sk.get_bone_global_pose(i)
+			var arm := sk.get_bone_global_pose(child).origin - from.origin
+			var mx := (to_model * from.origin).x
+			var side := signf(mx) if absf(mx) > 0.0001 else 1.0
+			# Mostly straight down, slightly out from the body.
+			var want := -up + out_axis * side * 0.15
+			var q := Quaternion(arm.normalized(), want.normalized())
+			var new_global := Basis(q) * from.basis
+			var parent := sk.get_bone_parent(i)
+			var parent_basis := sk.get_bone_global_pose(parent).basis if parent != -1 else Basis.IDENTITY
+			sk.set_bone_pose_rotation(i, (parent_basis.inverse() * new_global).get_rotation_quaternion())
+
+
+## Combined bounds of every mesh under a node, in the node's parent space.
+func _bounds(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var first := true
+	if n is Node3D:
+		xf = xf * n.transform
+	if n is MeshInstance3D and n.mesh:
+		out = xf * n.mesh.get_aabb()
+		first = false
+	for c in n.get_children():
+		var b := _bounds(c, xf)
+		if b.size == Vector3.ZERO:
+			continue
+		out = b if first else out.merge(b)
+		first = false
+	return out
+
+
+## If the model's textures weren't found, give it clean armour colours instead of grey.
+func _fix_materials(n: Node) -> void:
+	if n is MeshInstance3D and n.mesh:
+		for i in n.mesh.get_surface_count():
+			var m: Material = n.mesh.surface_get_material(i)
+			if m is BaseMaterial3D and m.albedo_texture == null:
+				var mname: String = m.resource_name.to_lower()
+				var col := Color("e6e6e2")
+				var rough := 0.6
+				if "visor" in mname:
+					col = Color("0d0f14")
+					rough = 0.2
+				elif "body" in mname:
+					col = Color("2b2b2b")
+				n.set_surface_override_material(i, _mat(col, 0.0, rough))
+	for c in n.get_children():
+		_fix_materials(c)
+
+
+## Small see-through hologram of a trooper for the map.
+func _make_mini(col: Color) -> Node3D:
+	var t := _make_trooper(MINI_HEIGHT)
+	if t == null:
+		# No model: a little holo-pawn instead.
+		t = Node3D.new()
+		var body := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.018
+		cap.height = MINI_HEIGHT * 0.8
+		body.mesh = cap
+		body.position.y = MINI_HEIGHT * 0.4
+		t.add_child(body)
+		var head := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.016
+		sph.height = 0.032
+		head.mesh = sph
+		head.position.y = MINI_HEIGHT * 0.9
+		t.add_child(head)
+	_tint(t, _glow(col, 0.8))
+	return t
+
+
+## Skinny battle-droid hologram.
+func _make_droid_mini(col: Color) -> Node3D:
+	var t := Node3D.new()
+	var parts := [
+		[Vector3(0.012, 0.06, 0.01), Vector3(0, 0.03, 0)],
+		[Vector3(0.03, 0.035, 0.015), Vector3(0, 0.075, 0)],
+		[Vector3(0.012, 0.03, 0.025), Vector3(0, 0.105, 0.008)],
+	]
+	for p in parts:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = p[0]
+		m.mesh = b
+		m.position = p[1]
+		t.add_child(m)
+	_tint(t, _glow(col, 0.8))
+	return t
+
+
+func _tint(n: Node, mat: Material) -> void:
+	if n is GeometryInstance3D:
+		n.material_override = mat
+	for c in n.get_children():
+		_tint(c, mat)
+
 
 
 # ================================================================ holo map
@@ -214,7 +373,7 @@ func _build_holomap() -> void:
 		var p: Dictionary = Game.planets[pid]
 		var m := MeshInstance3D.new()
 		var s := SphereMesh.new()
-		s.radius = 0.045 + p.income / 2500.0
+		s.radius = 0.028 + p.income / 4000.0
 		s.height = s.radius * 2
 		m.mesh = s
 		m.position = map_to_holo(p.pos)
@@ -271,9 +430,18 @@ func refresh() -> void:
 				im.surface_add_vertex(map_to_holo(Game.planets[l].pos))
 	im.surface_end()
 
-	# Army markers: little diamonds floating above each planet.
-	for c in _markers.get_children():
-		c.queue_free()
+	_refresh_markers()
+
+	_select_ring.visible = selected_planet != ""
+	if selected_planet != "":
+		_select_ring.position = map_to_holo(Game.planets[selected_planet].pos)
+	_refresh_hud()
+
+
+## Each army is a little holo-figure standing on its planet. When an army
+## moves, its figure slides along the hyperlane.
+func _refresh_markers() -> void:
+	var seen := {}
 	for pid in Game.planets:
 		var base := map_to_holo(Game.planets[pid].pos)
 		var sides := [[Game.REPUBLIC, -1.0], [Game.CIS, 1.0]]
@@ -281,32 +449,45 @@ func refresh() -> void:
 			var list := Game.armies_at(pid, side[0])
 			for i in list.size():
 				var a: Dictionary = list[i]
-				var m := MeshInstance3D.new()
-				var bx := BoxMesh.new()
-				bx.size = Vector3(0.035, 0.035, 0.035)
-				m.mesh = bx
-				m.rotation_degrees = Vector3(45, 0, 45)
-				var col: Color = Game.FACTION_COLOR[side[0]]
+				seen[a.id] = true
+				var col: Color = Game.FACTION_COLOR[side[0]].lerp(Color.WHITE, 0.15)
 				if a.get("moved", false):
-					col = col.darkened(0.5)
+					col = col.darkened(0.45)
 				if a == selected_army:
 					col = UITheme.GOLD
-				m.material_override = _glow(col, 1.0)
-				m.position = base + Vector3(side[1] * 0.11, 0.1 + i * 0.06, 0)
-				_markers.add_child(m)
-				var n := Label3D.new()
-				n.text = str(Game.army_size(a))
-				n.font_size = 32
-				n.pixel_size = 0.0016
-				n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-				n.no_depth_test = true
-				n.position = m.position + Vector3(side[1] * 0.045, 0, 0)
-				_markers.add_child(n)
-
-	_select_ring.visible = selected_planet != ""
-	if selected_planet != "":
-		_select_ring.position = map_to_holo(Game.planets[selected_planet].pos)
-	_refresh_hud()
+				var target := base + Vector3(side[1] * (0.075 + i * 0.045), 0.0, 0.03)
+				var m: Dictionary = _marker_nodes.get(a.id, {})
+				if m.is_empty():
+					var made := _make_mini(col) if a.faction == Game.REPUBLIC else _make_droid_mini(col)
+					made.position = target
+					_markers.add_child(made)
+					var n := Label3D.new()
+					n.font_size = 30
+					n.pixel_size = 0.0015
+					n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+					n.no_depth_test = true
+					n.outline_size = 6
+					n.position = Vector3(0, MINI_HEIGHT + 0.025, 0)
+					made.add_child(n)
+					m = {"node": made, "label": n, "col": col}
+					_marker_nodes[a.id] = m
+				var node: Node3D = m.node
+				m.label.text = str(Game.army_size(a))
+				if m.col != col:
+					_tint(node, _glow(col, 0.8))
+					m.col = col
+				m.label.material_override = null
+				var dir := target - node.position
+				if dir.length() > 0.001:
+					if dir.length() > 0.08:
+						# Turn to face the way it's walking.
+						node.rotation.y = atan2(dir.x, dir.z)
+					var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+					tw.tween_property(node, "position", target, 0.8 if dir.length() > 0.08 else 0.2)
+	for id in _marker_nodes.keys():
+		if not seen.has(id):
+			_marker_nodes[id].node.queue_free()
+			_marker_nodes.erase(id)
 
 
 func _can_move() -> bool:
@@ -330,13 +511,13 @@ func _process(delta: float) -> void:
 		orbit -= 1
 	if Input.is_key_pressed(KEY_E):
 		orbit += 1
-	if orbit != 0:
+	if orbit != 0 and not _intro_playing:
 		_yaw += orbit * delta * 1.2
 		_update_camera()
 
 
 func _update_camera() -> void:
-	var pitch := deg_to_rad(48.0)
+	var pitch := deg_to_rad(_pitch)
 	var target := Vector3(0, HOLO_Y - 0.15, 0)
 	var dir := Vector3(sin(_yaw) * cos(pitch), sin(pitch), cos(_yaw) * cos(pitch))
 	_camera.position = target + dir * _distance
@@ -345,8 +526,32 @@ func _update_camera() -> void:
 
 # ================================================================ input
 
+## Walk up to the table: the camera starts back in the room, swoops in,
+## and the holo-map flickers on.
+func play_intro() -> void:
+	_intro_playing = true
+	_layer.visible = false
+	_holo.scale = Vector3(1, 0.02, 1)
+	_set_view(-0.9, 16.0, 7.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 48.0, t), lerpf(7.0, 3.0, t)), 0.0, 1.0, 2.4) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(_holo, "scale", Vector3.ONE, 0.7).set_delay(1.6) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(func():
+		_intro_playing = false
+		_layer.visible = visible)
+
+
+func _set_view(yaw: float, pitch: float, distance: float) -> void:
+	_yaw = yaw
+	_pitch = pitch
+	_distance = distance
+	_update_camera()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _intro_playing:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -358,6 +563,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_distance = min(5.5, _distance + 0.15)
 			_update_camera()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			var army_id := army_at(event.position)
+			if army_id != -1:
+				click_army(army_id)
+				get_viewport().set_input_as_handled()
+				return
 			var pid := planet_at(event.position)
 			if pid != "":
 				click_planet(pid)
@@ -379,6 +589,35 @@ func planet_at(screen: Vector2) -> String:
 			best_d = d
 			best = pid
 	return best
+
+
+func army_at(screen: Vector2) -> int:
+	var best := -1
+	var best_d := 18.0
+	for id in _marker_nodes:
+		var a := Game.army_by_id(id)
+		if a.is_empty() or a.faction != Game.REPUBLIC:
+			continue
+		var wp: Vector3 = _marker_nodes[id].node.global_position + Vector3(0, MINI_HEIGHT * 0.5, 0)
+		if _camera.is_position_behind(wp):
+			continue
+		var d := _camera.unproject_position(wp).distance_to(screen)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+## Clicking one of your holo-troopers picks that army.
+func click_army(id: int) -> void:
+	var a := Game.army_by_id(id)
+	# Clicking a trooper on a planet you can jump to still means "move there".
+	if _can_move() and a.planet != selected_army.planet and Game.is_linked(selected_army.planet, a.planet):
+		click_planet(a.planet)
+		return
+	selected_army = a
+	selected_planet = a.planet
+	refresh()
 
 
 func click_planet(pid: String) -> void:
@@ -486,7 +725,7 @@ func _build_hud() -> void:
 	_toast.modulate.a = 0
 	root.add_child(_toast)
 
-	var help := UITheme.label("Click a planet · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
+	var help := UITheme.label("Click a planet or your holo-troopers · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
 	help.anchor_top = 1
 	help.anchor_bottom = 1
 	help.offset_left = 16
