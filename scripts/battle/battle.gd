@@ -52,8 +52,9 @@ func _ready() -> void:
 func start(pid: String) -> void:
 	tutorial = false
 	reserves.clear()
-	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _pool(pid, Game.REPUBLIC), _pool(pid, Game.CIS))
+	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
+	_defence_volley(pid)
 
 
 ## The first fight: droids board Mixoo-1. Shows hints step by step.
@@ -75,15 +76,53 @@ func start_tutorial() -> void:
 	_hint_next()
 
 
-func _pool(pid: String, faction: String) -> Array:
+## Your side: one detachment on the field, everyone else waits aboard (and
+## comes through the battle untouched).
+func _field_pool(pid: String) -> Array:
 	var pool := []
-	for a in Game.armies_at(pid, faction):
+	var field := Game.field_squad(pid)
+	for a in Game.armies_at(pid, Game.REPUBLIC):
 		reserves[a.id] = []
 		for s in a.squads:
 			for t in s.troopers:
-				if not t.get("wounded", false):
+				if t.get("wounded", false):
+					continue
+				if not field.is_empty() and s == field.squad:
 					pool.append({"t": t, "army": a.id})
+				else:
+					reserves[a.id].append(t)
 	return pool
+
+
+## Everyone hostile on the ground: droids, and Hutt enforcers if you hit Hutt Space.
+func _enemy_pool(pid: String) -> Array:
+	var pool := []
+	for a in Game.enemies_at(pid):
+		reserves[a.id] = []
+		for s in a.squads:
+			for t in s.troopers:
+				pool.append({"t": t, "army": a.id})
+	return pool
+
+
+## Planet guns and Venators in orbit fire on the attackers before you move.
+func _defence_volley(pid: String) -> void:
+	var shots := Game.defence_of(pid) * 2
+	var hits := 0
+	for k in shots:
+		var foes := alive(Game.CIS)
+		if foes.is_empty():
+			break
+		var u: Dictionary = foes[randi() % foes.size()]
+		u.hp -= 2
+		hits += 1
+		if u.hp <= 0 and view != null:
+			view.die(u)
+	if hits > 0:
+		_log_msg("Orbital guns open up: %d hits on the attackers." % hits)
+		_refresh_ui()
+		if alive(Game.CIS).is_empty():
+			_check_end(true)
 
 
 func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -> void:
@@ -665,7 +704,7 @@ func _refresh_ui() -> void:
 	if _info == null:
 		return
 	var lines := ["[b]Round %d[/b] · %s" % [round_no, "Your turn" if player_turn else "[color=#ff6060]Droids moving…[/color]"]]
-	lines.append("Clones %d  ·  Droids %d" % [alive(Game.REPUBLIC).size(), alive(Game.CIS).size()])
+	lines.append("Clones %d  ·  Enemies %d" % [alive(Game.REPUBLIC).size(), alive(Game.CIS).size()])
 	var show_u := selected
 	var h := unit_at(hover_cell)
 	if not h.is_empty():

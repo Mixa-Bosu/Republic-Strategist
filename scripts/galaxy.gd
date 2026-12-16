@@ -64,7 +64,11 @@ const PLANETS := [
 	{"id": "kashyyyk", "name": "Kashyyyk", "pos": Vector2(-60, -420), "owner": "", "income": 25, "biome": "kashyyyk"},
 	{"id": "dathomir", "name": "Dathomir", "pos": Vector2(140, -560), "owner": "", "income": 10, "biome": "umbara"},
 	{"id": "bothawui", "name": "Bothawui", "pos": Vector2(410, 390), "owner": "", "income": 25, "biome": "utapau"},
-	{"id": "nal_hutta", "name": "Nal Hutta", "pos": Vector2(560, 150), "owner": "", "income": 20, "biome": "felucia"},
+	# Hutt Space: the Hutt cartels' own worlds. Rich and very well guarded.
+	{"id": "nal_hutta", "name": "Nal Hutta", "pos": Vector2(560, 150), "owner": "hutt", "income": 35, "biome": "felucia"},
+	{"id": "nar_shaddaa", "name": "Nar Shaddaa", "pos": Vector2(610, 200), "owner": "hutt", "income": 40, "biome": "coruscant"},
+	{"id": "ylesia", "name": "Ylesia", "pos": Vector2(640, 95), "owner": "hutt", "income": 20, "biome": "kashyyyk"},
+	{"id": "toydaria", "name": "Toydaria", "pos": Vector2(500, 215), "owner": "hutt", "income": 20, "biome": "ryloth"},
 	{"id": "tatooine", "name": "Tatooine", "pos": Vector2(340, 700), "owner": "", "income": 15, "biome": "geonosis"},
 	{"id": "florrum", "name": "Florrum", "pos": Vector2(620, 420), "owner": "", "income": 10, "biome": "geonosis"},
 	# Separatist space: the outer arc from the north-east round to the south.
@@ -97,6 +101,28 @@ const EXTRA_LINKS := [
 	["nal_hutta", "umbara"], ["bothawui", "florrum"], ["florrum", "ryloth"], ["florrum", "saleucami"],
 	["ryloth", "tatooine"], ["tatooine", "rodia"], ["tatooine", "geonosis"], ["utapau", "geonosis"],
 	["mustafar", "geonosis"], ["mustafar", "ryloth"], ["naboo", "anaxes"], ["kamino", "rodia"],
+	["nal_hutta", "nar_shaddaa"], ["nal_hutta", "ylesia"], ["nal_hutta", "toydaria"], ["toydaria", "christophsis"],
+	["ylesia", "saleucami"], ["nar_shaddaa", "saleucami"],
+]
+
+## Space stations along some lanes. Only small ships (like Mixoo-1) can dock;
+## they're shops. "a"/"b" = the lane they sit on.
+const STATIONS := [
+	{"id": "st_bothan", "name": "Bothan Relay", "a": "anaxes", "b": "bothawui"},
+	{"id": "st_naboo", "name": "Theed Waystation", "a": "naboo", "b": "anaxes"},
+	{"id": "st_mantell", "name": "Mantell Exchange", "a": "ord_mantell", "b": "kashyyyk"},
+	{"id": "st_rodia", "name": "Rodian Trade Post", "a": "tatooine", "b": "rodia"},
+	{"id": "st_florrum", "name": "Florrum Market", "a": "bothawui", "b": "florrum"},
+	{"id": "st_alderaan", "name": "Core Supply Depot", "a": "coruscant", "b": "alderaan"},
+]
+
+## What the stations sell. kind: what happens when you buy it.
+const SHOP := [
+	{"id": "bacta", "name": "Bacta crate", "cost": 80, "about": "Heals every wounded trooper aboard your ship."},
+	{"id": "slicer", "name": "Slicer intel", "cost": 100, "about": "A slicer digs up the Separatists' next target."},
+	{"id": "hyperdrive", "name": "Hyperdrive tune-up", "cost": 220, "about": "All your ships fly 25% faster. One-off."},
+	{"id": "turbolaser", "name": "Turbolaser battery", "cost": 260, "about": "+1 defence at your closest world: it fires on attackers before the fight."},
+	{"id": "shield", "name": "Shield generator", "cost": 420, "about": "+2 defence at your closest world."},
 ]
 
 ## Separatist strongholds: take all of these to win the war.

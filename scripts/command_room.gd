@@ -7,7 +7,8 @@ extends Node3D
 ## Your own models go in assets/models/ (see README). If a file is missing a
 ## simple placeholder is built instead.
 
-signal end_turn_requested
+signal end_turn_requested   # (unused since the war runs in real time)
+signal army_requested
 signal import_requested
 signal planet_requested(pid: String)
 
@@ -57,6 +58,9 @@ var _hint: Label
 var _toast: Label
 var _toast_time := 0.0
 var _end_btn: Button
+var _progress: Control
+var _pause_panel: PanelContainer
+var _pause_box: VBoxContainer
 var _layer: CanvasLayer
 
 
@@ -122,7 +126,7 @@ func _build_room() -> void:
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
 	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
-	watcher.pose = "crossed"
+	watcher.pose = "behind"
 	watcher.position = Vector3(2.6, 0.08, -1.3)
 	add_child(watcher)
 	watcher.look_at(Vector3(0, watcher.position.y, 0), Vector3.UP, true)
@@ -245,6 +249,7 @@ func _process(delta: float) -> void:
 		_beep_timer = randf_range(7.0, 16.0)
 		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	_update_clock()
 	RoomDressing.animate(_dressing, _time)
 	if _toast_time > 0:
 		_toast_time -= delta
@@ -429,7 +434,7 @@ func click_army(id: int) -> void:
 func click_planet(pid: String) -> void:
 	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
-			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game._turns(Game.eta(selected_army))])
+			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game.duration_text(Game.eta_seconds(selected_army))])
 			refresh()
 			return
 	selected_planet = pid
@@ -475,14 +480,39 @@ func _build_hud() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
+	row.add_child(UITheme.button("☰ Army", func(): army_requested.emit()))
 	row.add_child(UITheme.button("🌌 Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync tracker", func(): import_requested.emit()))
-	_end_btn = UITheme.button("End turn ▶", func():
-		Sfx.play("turn_end")
-		end_turn_requested.emit())
+	_end_btn = UITheme.button("⏸ Pause", _open_pause)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)
+
+	# Who's winning: a Battlefront-style bar under the top bar.
+	_progress = ProgressStrip.new()
+	_progress.anchor_right = 1
+	_progress.offset_left = 12
+	_progress.offset_right = -350
+	_progress.offset_top = 64
+	_progress.offset_bottom = 92
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_progress)
+
+	_pause_panel = PanelContainer.new()
+	_pause_panel.anchor_left = 0.5
+	_pause_panel.anchor_right = 0.5
+	_pause_panel.anchor_top = 0.5
+	_pause_panel.anchor_bottom = 0.5
+	_pause_panel.offset_left = -220
+	_pause_panel.offset_right = 220
+	_pause_panel.offset_top = -170
+	_pause_panel.offset_bottom = 170
+	_pause_panel.visible = false
+	_pause_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.96), UITheme.ORANGE, 0, 14))
+	root.add_child(_pause_panel)
+	_pause_box = VBoxContainer.new()
+	_pause_box.add_theme_constant_override("separation", 8)
+	_pause_panel.add_child(_pause_box)
 
 	# Side panel
 	var side := PanelContainer.new()
@@ -547,6 +577,48 @@ func _build_hud() -> void:
 	root.add_child(help)
 
 
+## The clock in the top bar: next credits, or how long the pause has left.
+func _update_clock() -> void:
+	if _turn_label == null:
+		return
+	if Game.phase != "campaign":
+		_turn_label.text = "DEEP SPACE"
+		return
+	if Game.is_paused():
+		_turn_label.text = "⏸ PAUSED · %s" % Game.duration_text(Game.pause_until - Game._now())
+	else:
+		var left := int(Game.seconds_to_income())
+		_turn_label.text = "⏱ +%d IN %02d:%02d" % [Game.income_of(Game.REPUBLIC), left / 60, left % 60]
+
+
+func _open_pause() -> void:
+	for c in _pause_box.get_children():
+		c.queue_free()
+	_pause_box.add_child(UITheme.label("PAUSE THE WAR", 26, UITheme.ORANGE))
+	if Game.is_paused():
+		_pause_box.add_child(UITheme.label("Paused for another %s. Your next pause unlocks a week after this one ends." % Game.duration_text(Game.pause_until - Game._now()), 15, UITheme.TEXT, true))
+		_pause_box.add_child(UITheme.button("Resume now", func():
+			Game.end_pause()
+			_pause_panel.visible = false
+			refresh()))
+	elif not Game.can_pause():
+		_pause_box.add_child(UITheme.label("You've used this week's pause. Next one in %s." % Game.duration_text(Game.pause_ready_at - Game._now()), 15, UITheme.TEXT, true))
+	else:
+		_pause_box.add_child(UITheme.label("Once a week you can freeze the war for as long as you need. The Separatists stop too.", 15, UITheme.TEXT, true))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		_pause_box.add_child(grid)
+		for h in [1, 4, 8, 24, 72, 168]:
+			var b := UITheme.button(Game.duration_text(h * 3600.0), func():
+				Game.pause(float(h))
+				_pause_panel.visible = false
+				refresh())
+			b.custom_minimum_size = Vector2(130, 44)
+			grid.add_child(b)
+	_pause_box.add_child(UITheme.button("Close", func(): _pause_panel.visible = false))
+	_pause_panel.visible = true
+
+
 func toast(text: String) -> void:
 	if _toast == null:
 		return
@@ -558,8 +630,9 @@ func _refresh_hud() -> void:
 	if _turn_label == null:
 		return
 	var campaign := Game.phase == "campaign"
-	_turn_label.text = "Turn %d" % Game.turn if campaign else "Deep space"
-	_credits_label.text = "💰 %d  (+%d/turn)" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
+	_update_clock()
+	_progress.queue_redraw()
+	_credits_label.text = "💰 %d  (+%d / 30 min)" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
 	var docks := Game.dock_count()
 	if Game.tracker_path == "":
 		_dock_label.text = "Tracker not linked"
@@ -568,6 +641,7 @@ func _refresh_hud() -> void:
 	else:
 		_dock_label.text = "%d troopers inbound · %d dock%s" % [Game.arrivals.size(), docks, "" if docks == 1 else "s"]
 	_end_btn.disabled = Game.game_over != "" or not campaign
+	_end_btn.text = "▶ Resume" if Game.is_paused() else "⏸ Pause"
 
 	for c in _army_list.get_children():
 		c.queue_free()
@@ -581,7 +655,7 @@ func _refresh_hud() -> void:
 		_panel_title.text = selected_army.name
 		if Game.in_transit(selected_army):
 			var path: Array = selected_army.path
-			_panel_body.text = "In hyperspace to [b]%s[/b]\n[color=#e9b824]%d turns[/color] to go" % [Game.planets[path[-1]].name, Game.eta(selected_army)]
+			_panel_body.text = "In hyperspace to [b]%s[/b]\n[color=#e9b824]%s[/color] to go" % [Game.planets[path[-1]].name, Game.duration_text(Game.eta_seconds(selected_army))]
 		else:
 			_panel_body.text = "[color=#8796ab]Drifting in deep space.[/color]"
 		_add_ship_info(selected_army)
@@ -590,24 +664,30 @@ func _refresh_hud() -> void:
 		return
 	if selected_planet == "":
 		_panel_title.text = "Holotable"
-		_panel_body.text = "[color=#8796ab][color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the Republic, [color=#3d82dc]blue[/color] the Separatists.[/color]\n\nSeparatist strongholds left: [b]%d[/b]" % Game.capitals_left()
+		_panel_body.text = "[color=#8796ab][color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the Republic, [color=#3d82dc]blue[/color] the Separatists, [color=#a36cd6]purple[/color] the Hutts. Diamonds are space stations.[/color]\n\nSeparatist strongholds left: [b]%d[/b]" % Game.capitals_left()
 		_add_intel()
 		return
 
 	var p: Dictionary = Game.planets[selected_planet]
 	_panel_title.text = p.name
+	if Game.is_station(selected_planet):
+		_station_panel(selected_planet)
+		return
 	var owner_col: Color = Game.FACTION_COLOR[p.owner]
 	var extra := ""
 	if selected_planet in Galaxy.CAPITALS and p.owner == Game.CIS:
 		extra += "\n[color=#ff7070]Separatist stronghold[/color]"
 	var sg: Dictionary = p.get("siege", {})
 	if not sg.is_empty():
-		extra += "\n[color=#e9b824]⚔ Being secured: %d/%d turns[/color]" % [sg.turns, Game.CAPTURE_TURNS.get(p.owner, 3)]
-	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits per turn%s" % [
+		var need: int = 6 if p.owner == Game.HUTT else Game.CAPTURE_TURNS.get(p.owner, 3)
+		extra += "\n[color=#e9b824]⚔ Being secured: %s left[/color]" % Game.duration_text((need - sg.turns) * Game.TICK_SECONDS)
+	if int(p.get("defence", 0)) > 0:
+		extra += "\n[color=#7fd4ff]Defence %d[/color]" % p.defence
+	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits every 30 min%s" % [
 		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), p.income, extra]
 
 	var mine := Game.armies_at(selected_planet, Game.REPUBLIC)
-	var theirs := Game.armies_at(selected_planet, Game.CIS)
+	var theirs := Game.enemies_at(selected_planet)
 	for a in mine:
 		var b := Button.new()
 		var icon := "🚀 " if a.get("ship", "") != "" else ""
@@ -619,16 +699,17 @@ func _refresh_hud() -> void:
 		_army_list.add_child(b)
 		if a == selected_army:
 			if Game.in_transit(a):
-				_army_list.add_child(UITheme.label("Heading for %s, %d turns" % [Game.planets[a.path[-1]].name, Game.eta(a)], 14, UITheme.GOLD))
+				_army_list.add_child(UITheme.label("Heading for %s, %s" % [Game.planets[a.path[-1]].name, Game.duration_text(Game.eta_seconds(a))], 14, UITheme.GOLD))
 			_add_ship_info(a)
 	for a in theirs:
-		var l := UITheme.label("◆ %s  ·  %d droids" % [a.name, Game.army_size(a)], 15, Game.FACTION_COLOR[Game.CIS].lightened(0.3))
+		var what := "guards" if a.faction == Game.HUTT else "droids"
+		var l := UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3))
 		_army_list.add_child(l)
 	if mine.is_empty() and theirs.is_empty():
 		_army_list.add_child(UITheme.label("No forces here.", 14, UITheme.MUTED))
 
 	_open_btn.visible = _can_open(selected_planet)
-	_recruit_btn.visible = campaign and p.owner == Game.REPUBLIC
+	_recruit_btn.visible = campaign and p.owner == Game.REPUBLIC and not Game.json_led
 	_recruit_btn.text = "Recruit a squad (%d)" % Game.SQUAD_COST
 	_recruit_btn.disabled = Game.credits[Game.REPUBLIC] < Game.SQUAD_COST
 	if _can_move():
@@ -640,8 +721,27 @@ func _add_intel() -> void:
 		return
 	_army_list.add_child(UITheme.label("Intel", 16, UITheme.ORANGE))
 	for e in Game.intel.slice(0, 6):
-		var l := UITheme.label("T%d  %s" % [e.turn, e.text], 13, UITheme.MUTED, true)
+		var ago := Game.duration_text(Game._now() - float(e.get("at", Game._now())))
+		var l := UITheme.label("%s ago  %s" % [ago, e.text], 13, UITheme.MUTED, true)
 		_army_list.add_child(l)
+
+
+## A space station: who's docked and what's for sale.
+func _station_panel(pid: String) -> void:
+	_panel_body.text = "[color=#7fd4ff]Space station[/color]  ·  %s\n[color=#8796ab]Small ships only. A shop for gear and upgrades.[/color]" % Game.planets[pid].get("region", "")
+	var ship := Game.docked_ship(pid)
+	if ship.is_empty():
+		_army_list.add_child(UITheme.label("Send a small ship like Mixoo-1 here to trade.", 14, UITheme.MUTED, true))
+		return
+	_army_list.add_child(UITheme.label("%s is docked." % ship.name, 15, UITheme.GOLD))
+	for it in Galaxy.SHOP:
+		var b := UITheme.button("%s  ·  %d" % [it.name, it.cost], func():
+			toast(Game.buy(pid, it.id))
+			refresh())
+		b.disabled = Game.credits[Game.REPUBLIC] < it.cost
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_army_list.add_child(b)
+		_army_list.add_child(UITheme.label(it.about, 12, UITheme.MUTED, true))
 
 
 func _add_ship_info(a: Dictionary) -> void:

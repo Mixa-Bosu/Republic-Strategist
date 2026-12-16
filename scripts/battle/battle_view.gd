@@ -182,7 +182,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private") if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
+	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
 	node.add_child(rig)
 	# Team ring on the ground.
 	var ring := MeshInstance3D.new()

@@ -9,7 +9,11 @@ extends RefCounted
 const DIR := "res://assets/audio/sfx/"
 const VOLUME := {"ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0}
 
+const MUSIC_DIR := "res://assets/audio/music/"
+
 static var _cache := {}
+static var _music: AudioStreamPlayer
+static var _music_name := ""
 static var muted := false
 
 
@@ -94,3 +98,35 @@ static func _wire(b: BaseButton) -> void:
 		if not b.disabled:
 			play("ui_hover"))
 	b.pressed.connect(func(): play("ui_click"))
+
+
+## Background music: one track at a time, looped, with a short crossfade.
+## Tracks in assets/audio/music/ were composed for this game (synthesised).
+static func music(name: String, volume_db: float = -10.0) -> void:
+	if name == _music_name:
+		return
+	var root := _root()
+	if root == null:
+		return
+	_music_name = name
+	var path := MUSIC_DIR + name + ".ogg"
+	var old := _music
+	_music = null
+	if old and is_instance_valid(old):
+		var tw := old.create_tween()
+		tw.tween_property(old, "volume_db", -60.0, 1.2)
+		tw.tween_callback(old.queue_free)
+	if name == "" or not ResourceLoader.exists(path):
+		return
+	var s: AudioStream = load(path)
+	if s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.volume_db = -60.0
+	root.add_child.call_deferred(p)
+	p.ready.connect(func():
+		p.play()
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", volume_db, 2.0), CONNECT_ONE_SHOT)
+	_music = p

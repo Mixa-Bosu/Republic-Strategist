@@ -242,12 +242,20 @@ func _build() -> void:
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		var m := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = 0.009 + p.income / 6000.0
-		s.height = s.radius * 2
-		s.radial_segments = 16
-		s.rings = 8
-		m.mesh = s
+		var station: bool = p.get("kind", "") == "station"
+		if station:
+			# Space stations: a small spinning diamond.
+			var bx := BoxMesh.new()
+			bx.size = Vector3(0.011, 0.011, 0.011)
+			m.mesh = bx
+			m.rotation = Vector3(PI / 4, 0, PI / 4)
+		else:
+			var s := SphereMesh.new()
+			s.radius = 0.009 + p.income / 6000.0
+			s.height = s.radius * 2
+			s.radial_segments = 16
+			s.rings = 8
+			m.mesh = s
 		m.position = to_local_pos(p.pos)
 		add_child(m)
 		_planet_nodes[pid] = m
@@ -258,7 +266,9 @@ func _build() -> void:
 		label.pixel_size = 0.0008
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
-		label.modulate = Color(0.9, 0.96, 1.0, 0.95)
+		label.modulate = Color(0.5, 0.85, 1.0, 0.8) if station else Color(0.9, 0.96, 1.0, 0.95)
+		if station:
+			label.font_size = 22
 		label.outline_size = 8
 		label.render_priority = 13
 		label.outline_render_priority = 12
@@ -324,18 +334,23 @@ func refresh() -> void:
 	for pid in _planet_nodes:
 		var p: Dictionary = Game.planets[pid]
 		var col: Color = Game.FACTION_COLOR[p.owner].lerp(HOLO_BLUE, 0.2)
+		if p.get("kind", "") == "station":
+			col = Color(0.45, 0.9, 1.0)
 		_planet_nodes[pid].material_override = glow(col, 0.95)
 		var sg: Dictionary = p.get("siege", {})
 		if sg.is_empty():
 			_siege_labels[pid].text = ""
 		else:
-			_siege_labels[pid].text = "⚔ %d/%d" % [sg.turns, Game.CAPTURE_TURNS.get(p.owner, 3)]
+			var need: int = 6 if p.owner == Game.HUTT else Game.CAPTURE_TURNS.get(p.owner, 3)
+			_siege_labels[pid].text = "⚔ %s" % Game.duration_text((need - sg.turns) * Game.TICK_SECONDS)
 			_siege_labels[pid].modulate = UITheme.GOLD if sg.by == Game.REPUBLIC else Color("ff6a6a")
 
 	var pts := PackedVector2Array()
 	var cols := PackedVector4Array()
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
+		if p.get("kind", "") == "station":
+			continue
 		pts.append(p.pos)
 		var c: Color = Game.FACTION_COLOR[p.owner]
 		cols.append(Vector4(c.r, c.g, c.b, 0.0 if p.owner == Game.NEUTRAL else 1.0))
@@ -354,6 +369,14 @@ func refresh() -> void:
 		im.surface_add_vertex(planet_pos(l[0]))
 		im.surface_set_color(c)
 		im.surface_add_vertex(planet_pos(l[1]))
+	for st in Galaxy.STATIONS:
+		if not Game.planets.has(st.id):
+			continue
+		for end in [st.a, st.b]:
+			im.surface_set_color(Color(0.45, 0.9, 1.0, 0.3))
+			im.surface_add_vertex(planet_pos(st.id))
+			im.surface_set_color(Color(0.45, 0.9, 1.0, 0.3))
+			im.surface_add_vertex(planet_pos(end))
 	im.surface_end()
 
 	_refresh_plans()
@@ -407,7 +430,7 @@ func _refresh_markers() -> void:
 	var seen := {}
 	for pid in Game.planets:
 		var base := planet_pos(pid)
-		var sides := [[Game.REPUBLIC, -1.0], [Game.CIS, 1.0]]
+		var sides := [[Game.REPUBLIC, -1.0], [Game.CIS, 1.0], [Game.HUTT, 1.0]]
 		for side in sides:
 			var list := []
 			for a in Game.armies_at(pid, side[0]):
@@ -453,7 +476,7 @@ func _ship_kind(a: Dictionary) -> String:
 	var kind: String = a.get("ship", "")
 	if kind != "":
 		return kind
-	return "droid" if a.faction == Game.CIS else "transport"
+	return "droid" if Game.hostile(a.faction) else "transport"
 
 
 func _refresh_ships() -> void:
@@ -467,8 +490,8 @@ func _refresh_ships() -> void:
 		var col: Color
 		if a == selected_army:
 			col = UITheme.GOLD
-		elif a.faction == Game.CIS:
-			col = Game.FACTION_COLOR[Game.CIS].lerp(Color.WHITE, 0.25)
+		elif Game.hostile(a.faction):
+			col = Game.FACTION_COLOR[a.faction].lerp(Color.WHITE, 0.25)
 		else:
 			col = Color(1.0, 0.85, 0.65)
 		var e: Dictionary = _ship_nodes.get(a.id, {})
@@ -495,7 +518,7 @@ func _refresh_ships() -> void:
 			tint(e.node, glow(col, 0.95))
 			e.col = col
 			e.eta.material_override = null
-		e.eta.text = "%d ▸" % Game.eta(a) if Game.in_transit(a) else ""
+		e.eta.text = "%s ▸" % Game.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
 		e.eta.modulate = col
 	for id in _ship_nodes.keys():
 		if not seen.has(id):

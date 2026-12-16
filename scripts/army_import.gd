@@ -85,10 +85,14 @@ static func load_troopers(path: String) -> Dictionary:
 		var row := _trooper(t, u)
 		row.tracker_id = str(tid)
 		row.unit_name = str(u.get("name", ""))
+		row.unit_id = str(t.get("unit", ""))
+		var pic := str(t.get("pic", ""))
+		if pic.begins_with("data:image/"):
+			row.pic = pic
 		out.append(row)
 	# Officers first, then by name, so arrivals come in a sensible order.
 	out.sort_custom(func(x, y): return Ranks.order(x.rank) < Ranks.order(y.rank) if x.rank != y.rank else x.name < y.name)
-	return {"ok": true, "troopers": out}
+	return {"ok": true, "troopers": out, "units": units}
 
 
 static func _trooper(t: Dictionary, unit: Dictionary) -> Dictionary:

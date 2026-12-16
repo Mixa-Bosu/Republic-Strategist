@@ -39,13 +39,14 @@ const POSES := {
 	"hold": {"g": [Vector3(0.28, -1, 0.15), Vector3(-0.55, -0.15, 1)], "o": [Vector3(0.22, -1, 0.6), Vector3(-0.8, -0.05, 0.8)]},
 	"aim": {"g": [Vector3(0.55, -0.35, 1), Vector3(-0.45, 0.05, 1)], "o": [Vector3(0.1, -0.5, 1), Vector3(-0.55, 0.2, 1)]},
 	"crossed": {"g": [Vector3(0.22, -1, 0.5), Vector3(-1, 0.34, 0.3)], "o": [Vector3(0.22, -1, 0.4), Vector3(-1, 0.5, 0.15)]},
+	"behind": {"g": [Vector3(0.08, -1, -0.5), Vector3(-0.5, 0.2, -0.75)], "o": [Vector3(0.08, -1, -0.48), Vector3(-0.5, 0.3, -0.75)]},
 	"check": {"g": [Vector3(0.3, -1, 0.35), Vector3(-0.5, 0.25, 1)], "o": [Vector3(0.15, -0.8, 0.7), Vector3(-0.6, 0.35, 0.6)]},
 	"console": {"g": [Vector3(0.1, -0.8, 0.5), Vector3(-0.15, -0.5, 1)], "o": [Vector3(0.12, -1, 0.05), Vector3(0.06, -1, 0.2)]},
 	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
 }
 
 var state := IDLE
-var pose := ""                ## story pose: "", "crossed", "lean" or "console" (overrides state)
+var pose := ""                ## story pose: "", "crossed", "behind", "lean" or "console" (overrides state)
 var armed := true             ## carries a blaster
 var _model: Node3D
 var _sk: Skeleton3D

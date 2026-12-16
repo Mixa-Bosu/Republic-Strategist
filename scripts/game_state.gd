@@ -9,6 +9,7 @@ signal message(text: String)
 const REPUBLIC := "republic"   # you
 const ALLY := "ally"           # Republic worlds that aren't under your command
 const CIS := "cis"
+const HUTT := "hutt"             # the Hutt cartels: rich, heavily guarded, rarely expand
 const NEUTRAL := ""
 
 const SQUAD_COST := 150
@@ -18,7 +19,7 @@ const INFIRMARY_MINUTES := 20.0  # real minutes to patch up one wounded trooper
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Slot in one wounded trooper. They're back on their feet in %d minutes." % INFIRMARY_MINUTES},
-	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every %d turns, up to %d per factory. They fly cover in battles." % [FACTORY_TURNS, FACTORY_MAX]},
+	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
 }
 const FACTORY_TURNS := 4
 const FACTORY_MAX := 6
@@ -26,11 +27,12 @@ const SLOT_COUNT := 5
 const HOME := "anaxes"           # where you take command after the tutorial
 const SAVE_PATH := "user://campaign.save"
 
-const FACTION_NAME := {REPUBLIC: "Your command", ALLY: "Republic", CIS: "Separatists", NEUTRAL: "Unclaimed"}
+const FACTION_NAME := {REPUBLIC: "Your command", ALLY: "Republic", CIS: "Separatists", HUTT: "Hutt Cartels", NEUTRAL: "Unclaimed"}
 const FACTION_COLOR := {
 	REPUBLIC: Color("f08a24"),
 	ALLY: Color("d64545"),
 	CIS: Color("3d82dc"),
+	HUTT: Color("a36cd6"),
 	NEUTRAL: Color("6b7686"),
 }
 
@@ -40,11 +42,22 @@ const RANKS := Ranks.LIST
 const CAPTURE_TURNS := {NEUTRAL: 2, CIS: 3, ALLY: 3, REPUBLIC: 3}   # turns to secure a world
 const LANE_SPEED := 200.0        # map units a fleet covers per turn
 const ROUTE_SPEED := 320.0       # faster along the big hyperspace routes
-const AI_FIRST_OP := 6           # turn the Separatists start their first offensive
-const AI_OP_GAP := [7, 11]       # turns between offensives (shrinks as the war goes on)
-const AI_STAGING_TURNS := 3      # turns they mass troops before launching
+const AI_FIRST_OP := 9           # war steps (10 min each) before the first offensive
+const AI_OP_GAP := [18, 30]      # steps between offensives: 3-5 hours (shrinks as the war goes on)
+const AI_STAGING_TURNS := 6      # steps they mass troops before launching (1 hour of warning)
 
 const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the story begins
+
+# Real time, Clash of Clans style: the war runs on the clock, also while the
+# game is closed. One "tick" moves fleets one step and lets the Separatists
+# plan; credits come in every 30 minutes.
+const TICK_SECONDS := 600.0          # 10 real minutes per war step
+const INCOME_SECONDS := 1800.0       # credits every 30 minutes
+const MAX_CATCHUP_DAYS := 30.0       # longest absence that is simulated
+const PAUSE_COOLDOWN := 7.0 * 86400.0  # one pause a week
+const HUTT_GARRISON := 6             # squads guarding each Hutt world
+const HUTT_EXPAND_CHANCE := 0.004    # per tick: they almost never expand
+const HOME_SIEGE_STEPS := 18         # steps to take your home world (3 hours, online only)
 
 var phase := "new"           # new -> tutorial -> travel -> campaign
 var turn := 1
@@ -63,6 +76,18 @@ var _next_id := 1
 var _next_uid := 1
 var _save_queued := false
 var _tick := 0.0
+var json_led := false        # campaign started from a tracker export: your LEGO army only
+var next_tick_at := 0.0      # real (unix) time of the next war step
+var next_income_at := 0.0    # real time of the next credit drop
+var pause_from := 0.0        # pause started (0 = not paused)
+var pause_until := 0.0       # pause ends
+var pause_ready_at := 0.0    # when the next pause can be used
+var hyperdrive := 1.0        # fleet speed multiplier (station upgrade)
+var hold := false            # main.gd holds the clock while a battle is being fought
+var away := {}               # what happened while you were away (filled by catch_up)
+var _quiet := false          # no alert sounds while catching up
+
+signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
 
 func _ready() -> void:
@@ -73,8 +98,14 @@ func _ready() -> void:
 
 # ================================================================ setup
 
-func new_campaign() -> void:
+func new_campaign(from_tracker: bool = false) -> void:
 	phase = "new"
+	json_led = from_tracker
+	hyperdrive = 1.0
+	pause_from = 0.0
+	pause_until = 0.0
+	pause_ready_at = 0.0
+	away = {}
 	turn = 1
 	game_over = ""
 	flags.clear()
@@ -90,6 +121,14 @@ func new_campaign() -> void:
 	for l in Galaxy.lanes():
 		planets[l[0]].links.append(l[1])
 		planets[l[1]].links.append(l[0])
+	for st in Galaxy.STATIONS:
+		var a: Vector2 = planets[st.a].pos
+		var b: Vector2 = planets[st.b].pos
+		var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * 18.0
+		planets[st.id] = {"id": st.id, "name": st.name, "pos": mid, "owner": NEUTRAL, "income": 0,
+			"kind": "station", "links": [st.a, st.b], "region": Galaxy.region_of(mid)}
+		planets[st.a].links.append(st.id)
+		planets[st.b].links.append(st.id)
 	ai_op = {}
 	ai_next_op = AI_FIRST_OP
 	intel.clear()
@@ -98,7 +137,35 @@ func new_campaign() -> void:
 	for pid in planets:
 		if planets[pid].owner == CIS:
 			add_army(make_droid_army(3 if pid in Galaxy.CAPITALS else 1 + randi() % 2), CIS, pid)
+		elif planets[pid].owner == HUTT:
+			add_army(make_hutt_army(HUTT_GARRISON), HUTT, pid)
 	changed.emit()
+
+
+## Hutt cartel guards: lots of them, and tougher than droids.
+func make_hutt_army(squad_count: int) -> Dictionary:
+	var squads := []
+	for s in squad_count:
+		var troopers := []
+		for t in 4:
+			troopers.append({"name": ["Weequay Enforcer", "Gamorrean Guard", "Nikto Gunner", "Cartel Droid"][t], "rank": "corporal" if t == 0 else "private", "role": "", "droid": true, "hutt": true})
+		squads.append({"name": "Cartel Guard %d" % (s + 1), "troopers": troopers})
+	return {"name": "Hutt Cartel Guard", "squads": squads}
+
+
+## Is this world a space station (a shop for small ships)?
+func is_station(pid: String) -> bool:
+	return planets.has(pid) and planets[pid].get("kind", "") == "station"
+
+
+## Small ships can dock at stations; Venators can't.
+static func is_small_ship(a: Dictionary) -> bool:
+	return a.get("ship", "") in ["mixoo", "frigate"]
+
+
+## Factions you fight: everyone who isn't the Republic.
+static func hostile(faction: String) -> bool:
+	return faction == CIS or faction == HUTT
 
 
 ## You, the Jedi who rescued you, and the clones aboard Mixoo-1.
@@ -178,12 +245,58 @@ func arrive_home() -> void:
 	mixoo.erase("space_pos")
 	var p: Dictionary = planets[HOME]
 	p.owner = REPUBLIC
+	p.defence = 2       # Anaxes' shipyard guns: your home doesn't fall to the first raid
 	p.slots = []
 	for i in SLOT_COUNT:
 		p.slots.append({"unlocked": i == 0, "kind": ""})
-	add_army(make_venator(), REPUBLIC, HOME)
+	var ven := make_venator()
+	if json_led:
+		var det := _starting_detachment()
+		if not det.is_empty():
+			ven.squads = [det]
+	add_army(ven, REPUBLIC, HOME)
 	phase = "campaign"
+	var now := _now()
+	next_tick_at = now + TICK_SECONDS
+	next_income_at = now + INCOME_SECONDS
 	changed.emit()
+
+
+## JSON-led start: one random Detachment from your tracker with at least 4
+## troopers boards the Venator. (Biggest unit if none has 4.) They count as
+## delivered, so they don't queue at the docks again.
+func _starting_detachment() -> Dictionary:
+	if tracker_path == "":
+		return {}
+	var r := ArmyImport.load_troopers(tracker_path)
+	if not r.ok:
+		return {}
+	var by_unit := {}
+	for t in r.troopers:
+		var uid: String = t.get("unit_id", "")
+		if uid == "":
+			continue
+		if not by_unit.has(uid):
+			by_unit[uid] = []
+		by_unit[uid].append(t)
+	var picks := []
+	var biggest := ""
+	for uid in by_unit:
+		var level: String = str(r.units.get(uid, {}).get("level", "")).to_lower()
+		if by_unit[uid].size() >= 4 and (level.contains("detachment") or level.contains("squad")):
+			picks.append(uid)
+		if biggest == "" or by_unit[uid].size() > by_unit[biggest].size():
+			biggest = uid
+	var pick: String = picks[randi() % picks.size()] if not picks.is_empty() else biggest
+	if pick == "":
+		return {}
+	var troopers := []
+	for t in by_unit[pick]:
+		tracker_seen[t.tracker_id] = true
+		arrivals = arrivals.filter(func(x): return x.tracker_id != t.tracker_id)
+		troopers.append(t.duplicate())
+	troopers.sort_custom(func(x, y): return Ranks.order(x.rank) < Ranks.order(y.rank))
+	return {"name": str(r.units.get(pick, {}).get("name", "Detachment")), "troopers": troopers}
 
 
 func mixoo_ship() -> Dictionary:
@@ -224,8 +337,16 @@ func lane_turns(from_id: String, to_id: String) -> int:
 	return maxi(1, ceili(d / speed))
 
 
+## Lane steps for one of your ships (the hyperdrive tune-up speeds them up).
+func ship_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
+	var n := lane_turns(from_id, to_id)
+	if a.get("faction", "") == REPUBLIC and hyperdrive > 1.0:
+		n = maxi(1, ceili(n / hyperdrive))
+	return n
+
+
 ## Fastest way between two worlds: {"path": [next, ..., to], "turns": n}.
-func find_route(from_id: String, to_id: String) -> Dictionary:
+func find_route(from_id: String, to_id: String, small: bool = true) -> Dictionary:
 	if from_id == to_id or not planets.has(from_id) or not planets.has(to_id):
 		return {"path": [], "turns": 0}
 	var dist := {from_id: 0}
@@ -237,6 +358,8 @@ func find_route(from_id: String, to_id: String) -> Dictionary:
 		if cur == to_id:
 			break
 		for l in planets[cur].links:
+			if is_station(l) and not small:
+				continue
 			var nd: int = dist[cur] + lane_turns(cur, l)
 			if not dist.has(l) or nd < dist[l]:
 				dist[l] = nd
@@ -258,8 +381,30 @@ func eta(a: Dictionary) -> int:
 		return 0
 	var n: int = a.get("hop", 1)
 	for i in path.size() - 1:
-		n += lane_turns(path[i], path[i + 1])
+		n += ship_lane_turns(a, path[i], path[i + 1])
 	return n
+
+
+## Real seconds until a moving army arrives.
+func eta_seconds(a: Dictionary) -> float:
+	var n := eta(a)
+	if n <= 0:
+		return 0.0
+	return maxf(0.0, next_tick_at - _now()) + (n - 1) * TICK_SECONDS
+
+
+## "12 min", "2 h 10 min", "3 days".
+static func duration_text(sec: float) -> String:
+	sec = maxf(0.0, sec)
+	if sec < 60.0:
+		return "<1 min"
+	var m := int(sec / 60.0)
+	if m < 60:
+		return "%d min" % m
+	var h := m / 60
+	if h < 48:
+		return "%d h %d min" % [h, m % 60] if m % 60 != 0 else "%d h" % h
+	return "%d days" % (h / 24)
 
 
 ## Where a moving army is between two worlds: {"from", "to", "t"} (t = 0..1).
@@ -267,7 +412,7 @@ func transit_pos(a: Dictionary) -> Dictionary:
 	var path: Array = a.get("path", [])
 	if path.is_empty():
 		return {}
-	var total := lane_turns(a.planet, path[0])
+	var total := ship_lane_turns(a, a.planet, path[0])
 	var done: float = total - a.get("hop", total)
 	return {"from": a.planet, "to": path[0], "t": clampf(done / float(total), 0.0, 1.0)}
 
@@ -330,9 +475,14 @@ func income_of(faction: String) -> int:
 func contested_planets() -> Array:
 	var out := []
 	for pid in planets:
-		if not armies_at(pid, REPUBLIC).is_empty() and not armies_at(pid, CIS).is_empty():
+		if not armies_at(pid, REPUBLIC).is_empty() and not enemies_at(pid).is_empty():
 			out.append(pid)
 	return out
+
+
+## Separatist and Hutt forces at a world.
+func enemies_at(pid: String) -> Array:
+	return armies_at(pid).filter(func(a): return hostile(a.faction))
 
 
 # ================================================================ player actions
@@ -347,8 +497,11 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		a.path = [to_id]
 		changed.emit()
 		return true
+	if is_station(to_id) and not is_small_ship(a):
+		message.emit("Only small ships can dock at %s." % planets[to_id].name)
+		return false
 	var start: String = path[0] if not path.is_empty() else a.planet
-	var r := find_route(start, to_id)
+	var r := find_route(start, to_id, is_small_ship(a))
 	if start == to_id:
 		r = {"path": []}
 	elif r.path.is_empty():
@@ -357,7 +510,7 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		if r.path.is_empty():
 			return false
 		a.path = r.path
-		a.hop = lane_turns(a.planet, r.path[0])
+		a.hop = ship_lane_turns(a, a.planet, r.path[0])
 	else:
 		a.path = [path[0]] + r.path
 	changed.emit()
@@ -369,7 +522,7 @@ func cancel_move(a: Dictionary) -> void:
 	if path.is_empty():
 		return
 	# Still in orbit (hasn't started the lane yet): just stay.
-	if a.get("hop", 0) == lane_turns(a.planet, path[0]):
+	if a.get("hop", 0) == ship_lane_turns(a, a.planet, path[0]):
 		a.path = []
 	else:
 		a.path = [path[0]]
@@ -386,19 +539,20 @@ func _advance_fleets() -> void:
 		if a.hop > 0:
 			continue
 		a.planet = path.pop_front()
-		var foe := CIS if a.faction == REPUBLIC else REPUBLIC
-		var blocked := not armies_at(a.planet, foe).is_empty()
+		var blocked := not enemies_at(a.planet).is_empty() if a.faction == REPUBLIC else not armies_at(a.planet, REPUBLIC).is_empty()
 		if blocked and not path.is_empty():
 			path.clear()
 			if a.faction == REPUBLIC:
 				message.emit("%s was stopped by droids at %s!" % [a.name, planets[a.planet].name])
 		if not path.is_empty():
-			a.hop = lane_turns(a.planet, path[0])
+			a.hop = ship_lane_turns(a, a.planet, path[0])
 		elif a.faction == REPUBLIC:
 			message.emit("%s arrived at %s." % [a.name, planets[a.planet].name])
 
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
+	if faction == REPUBLIC and json_led:
+		return false   # JSON-led: your army is your real LEGO clones
 	if credits[faction] < SQUAD_COST or planets[planet_id].owner != faction:
 		return false
 	credits[faction] -= SQUAD_COST
@@ -453,6 +607,15 @@ func sync_tracker(path: String) -> Dictionary:
 		return result
 	tracker_path = path
 	var added := 0
+	# Refresh pictures (and names) of troopers you already have.
+	var by_id := {}
+	for t in result.troopers:
+		by_id[t.tracker_id] = t
+	for ar in armies:
+		for sq in ar.squads:
+			for t in sq.troopers:
+				if t.has("tracker_id") and by_id.has(t.tracker_id) and by_id[t.tracker_id].has("pic"):
+					t.pic = by_id[t.tracker_id].pic
 	for t in result.troopers:
 		if tracker_seen.has(t.tracker_id):
 			continue
@@ -481,6 +644,7 @@ func _process(delta: float) -> void:
 		_tick = 0.0
 		if _run_buildings():
 			changed.emit()
+		catch_up(false)
 	if _save_queued:
 		_save_queued = false
 		save_game()
@@ -544,26 +708,275 @@ func seconds_left(s: Dictionary) -> int:
 	return maxi(0, int(s.get("ready_at", 0.0) - _now()))
 
 
-# ================================================================ turns
+# ================================================================ the clock
 
-## Called when the player presses End turn. Returns planets that need a battle.
-func end_player_turn() -> Array:
+func is_paused() -> bool:
+	return pause_from > 0.0
+
+
+func can_pause() -> bool:
+	return not is_paused() and _now() >= pause_ready_at and phase == "campaign" and game_over == ""
+
+
+## Freeze the war for hours. Usable once a week; the week starts when the
+## pause ends, so no new pause builds up while you're paused.
+func pause(hours: float) -> bool:
+	if not can_pause() or hours <= 0.0:
+		return false
+	pause_from = _now()
+	pause_until = pause_from + hours * 3600.0
+	message.emit("War paused for %s." % duration_text(hours * 3600.0))
+	changed.emit()
+	return true
+
+
+func end_pause() -> void:
+	if is_paused():
+		pause_until = minf(pause_until, _now())
+		_settle_pause(_now())
+		changed.emit()
+
+
+## Once a pause is over, push the clock on by however long it lasted.
+func _settle_pause(now: float) -> void:
+	if not is_paused() or now < pause_until:
+		return
+	var length := pause_until - pause_from
+	next_tick_at += length
+	next_income_at += length
+	for p in planets.values():
+		for sl in p.get("slots", []):
+			if sl.has("ready_at"):
+				sl.ready_at += length
+	pause_ready_at = pause_until + PAUSE_COOLDOWN
+	pause_from = 0.0
+	pause_until = 0.0
+	message.emit("The war is back on.")
+
+
+func seconds_to_income() -> float:
+	return maxf(0.0, next_income_at - _now())
+
+
+## Runs every war step and credit drop that is due. offline = the game was
+## closed (or you're catching up): every fight is auto-resolved and a summary
+## lands in `away`. Live: when your troops meet the enemy the clock holds and
+## `contact` fires so you can fight it yourself.
+func catch_up(offline: bool) -> void:
+	if phase != "campaign" or game_over != "" or hold:
+		return
+	var now := _now()
+	_settle_pause(now)
+	if is_paused():
+		return
+	var oldest := now - MAX_CATCHUP_DAYS * 86400.0
+	if next_tick_at < oldest:
+		next_tick_at = oldest
+	if next_income_at < oldest:
+		next_income_at = oldest
+	var steps := 0
+	_quiet = offline
+	if offline:
+		away = {"since": now - maxf(0.0, now - minf(next_tick_at, next_income_at)), "taken": [], "lost": [],
+			"won": 0, "fought": 0, "credits": 0}
+	while game_over == "" and (next_tick_at <= now or next_income_at <= now):
+		if next_income_at <= next_tick_at:
+			_income_step(offline)
+			next_income_at += INCOME_SECONDS
+			continue
+		next_tick_at += TICK_SECONDS
+		steps += 1
+		var fights := _war_step()
+		if fights.is_empty():
+			continue
+		if offline:
+			for pid in fights:
+				var w := auto_resolve(pid)
+				away.fought += 1
+				if w == REPUBLIC:
+					away.won += 1
+		else:
+			hold = true
+			contact.emit(fights)
+			break
+	_quiet = false
+	if offline and planets.has(HOME):
+		# Back online: you get at least an hour to save your home world.
+		var hs: Dictionary = planets[HOME].get("siege", {})
+		if not hs.is_empty():
+			hs.turns = mini(hs.turns, HOME_SIEGE_STEPS - 6)
+			away["home_siege"] = true
+	if steps > 0 or offline:
+		changed.emit()
+
+
+## One war step: sieges settle, the Separatists (and rarely the Hutts) act,
+## fleets move. Returns worlds where your troops meet the enemy.
+func _war_step() -> Array:
+	_update_sieges()
 	_run_ai()
+	_run_hutts()
 	_advance_fleets()
+	turn += 1
+	_check_victory()
 	return contested_planets()
 
 
-## Called once all battles of the turn are fought.
-func finish_turn() -> void:
-	_update_sieges()
-	_run_factories()
-	credits[REPUBLIC] += income_of(REPUBLIC)
-	# The droid factories run slower, so the player can keep up.
+func _income_step(offline: bool) -> void:
+	var gain := income_of(REPUBLIC)
+	credits[REPUBLIC] += gain
+	# The droid factories run slower, so you can keep up.
 	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
+	_run_factories()
 	_ai_recruit()
-	turn += 1
-	_check_victory()
+	if offline and away.has("credits"):
+		away.credits += gain
+	elif not offline:
+		message.emit("+%d credits from your worlds." % gain)
+
+
+## Let a live battle finish, then the clock runs on (catching up anything due).
+func release_hold() -> void:
+	hold = false
+	catch_up(false)
+
+
+## The Hutts sit tight. Very rarely they lean on an unclaimed neighbour.
+func _run_hutts() -> void:
+	if randf() > HUTT_EXPAND_CHANCE:
+		return
+	var options := []
+	for pid in planets:
+		if planets[pid].owner != HUTT:
+			continue
+		for l in planets[pid].links:
+			if planets[l].owner == NEUTRAL and not is_station(l) and armies_at(l).is_empty():
+				options.append([pid, l])
+	if options.is_empty():
+		return
+	var pick: Array = options[randi() % options.size()]
+	var here := armies_at(pick[0], HUTT)
+	if here.is_empty() or here[0].squads.size() < 3:
+		return
+	var squad: Dictionary = here[0].squads.pop_back()
+	var a := add_army({"name": "Hutt Enforcers", "squads": [squad]}, HUTT, pick[0])
+	a.path = [pick[1]]
+	a.hop = lane_turns(pick[0], pick[1])
+	_report("The Hutts are moving on %s." % planets[pick[1]].name)
+
+
+## Who's winning: share of the galaxy's income each side holds.
+func progress() -> Dictionary:
+	var out := {REPUBLIC: 0.0, CIS: 0.0, HUTT: 0.0, NEUTRAL: 0.0}
+	var total := 0.0
+	for p in planets.values():
+		if p.get("kind", "") == "station":
+			continue
+		var f: String = p.owner
+		if f == ALLY:
+			f = REPUBLIC
+		out[f] = out.get(f, 0.0) + p.income
+		total += p.income
+	for k in out:
+		out[k] = out[k] / maxf(1.0, total)
+	return out
+
+
+# ================================================================ stations
+
+## Your small ship docked at this station, or {}.
+func docked_ship(station_id: String) -> Dictionary:
+	for a in armies_at(station_id, REPUBLIC):
+		if is_small_ship(a):
+			return a
+	return {}
+
+
+func buy(station_id: String, item_id: String) -> String:
+	var ship := docked_ship(station_id)
+	if ship.is_empty():
+		return "Dock a small ship here first."
+	var item: Dictionary = {}
+	for it in Galaxy.SHOP:
+		if it.id == item_id:
+			item = it
+	if item.is_empty() or credits[REPUBLIC] < item.cost:
+		return "Not enough credits."
+	var text := ""
+	match item_id:
+		"bacta":
+			var n := 0
+			for sq in ship.squads:
+				for t in sq.troopers:
+					if t.get("wounded", false):
+						t.wounded = false
+						n += 1
+			if n == 0:
+				return "Nobody aboard needs bacta."
+			text = "%d troopers patched up with bacta." % n
+		"slicer":
+			if ai_op.is_empty():
+				_plan_offensive()
+				if ai_op.is_empty():
+					return "The slicer found nothing worth paying for."
+				text = "Slicer intel: they're going for %s." % planets[ai_op.target].name
+			else:
+				text = "Slicer intel: droids massing at %s, target %s, launch in %s." % [
+					planets[ai_op.staging].name, planets[ai_op.target].name,
+					duration_text(maxi(0, ai_op.launch - turn) * TICK_SECONDS)]
+		"hyperdrive":
+			if hyperdrive > 1.0:
+				return "Your hyperdrives are already tuned."
+			hyperdrive = 1.25
+			text = "Hyperdrives tuned: your ships fly 25% faster."
+		"turbolaser", "shield":
+			var pid := _closest_owned(station_id)
+			if pid == "":
+				return "You don't hold any worlds to defend."
+			planets[pid].defence = int(planets[pid].get("defence", 0)) + (1 if item_id == "turbolaser" else 2)
+			text = "%s installed on %s (defence %d)." % [item.name, planets[pid].name, planets[pid].defence]
+	credits[REPUBLIC] -= item.cost
+	message.emit(text)
 	changed.emit()
+	return text
+
+
+func _closest_owned(from_id: String) -> String:
+	var best := ""
+	var best_d := INF
+	for pid in planets:
+		if planets[pid].owner != REPUBLIC:
+			continue
+		var d: float = planets[pid].pos.distance_to(planets[from_id].pos)
+		if d < best_d:
+			best_d = d
+			best = pid
+	return best
+
+
+## How hard a world hits back: bought defences plus Venators in orbit.
+func defence_of(pid: String) -> int:
+	var n := int(planets[pid].get("defence", 0))
+	for a in armies_at(pid, REPUBLIC):
+		if a.get("ship", "") == "venator":
+			n += 1
+	return n
+
+
+## Only one detachment fights at a time: the one with the most fit troopers.
+func field_squad(pid: String) -> Dictionary:
+	var best := {}
+	var best_n := 0
+	for a in armies_at(pid, REPUBLIC):
+		for sq in a.squads:
+			var n := 0
+			for t in sq.troopers:
+				if not t.get("wounded", false):
+					n += 1
+			if n > best_n:
+				best_n = n
+				best = {"army": a, "squad": sq}
+	return best
 
 
 ## Ship factories turn out ARC-170s every few turns. (More ship types later.)
@@ -605,15 +1018,23 @@ func fighters_total() -> int:
 func _update_sieges() -> void:
 	for pid in planets:
 		var p: Dictionary = planets[pid]
+		if p.get("kind", "") == "station":
+			continue
 		var rep := armies_at(pid, REPUBLIC)
-		var cis := armies_at(pid, CIS)
+		var foes := enemies_at(pid)
 		var holder := ""
-		if not rep.is_empty() and cis.is_empty() and p.owner != REPUBLIC and p.owner != ALLY:
+		if not rep.is_empty() and foes.is_empty() and p.owner != REPUBLIC and p.owner != ALLY:
 			holder = REPUBLIC
-		elif not cis.is_empty() and rep.is_empty() and p.owner != CIS:
+		elif not foes.is_empty() and rep.is_empty() and p.owner != foes[0].faction:
 			# The Separatists leave the Core alone: your sector is the front line.
-			if p.owner != ALLY:
-				holder = CIS
+			# A world one side holds can't be taken while the other side guards it.
+			var f: String = foes[0].faction
+			var guarded := false
+			for a in foes:
+				if a.faction != f:
+					guarded = true
+			if p.owner != ALLY and not guarded:
+				holder = f
 		if holder == "":
 			p.erase("siege")
 			continue
@@ -622,10 +1043,18 @@ func _update_sieges() -> void:
 			sg = {"by": holder, "turns": 0}
 		sg.turns += 1
 		var need: int = CAPTURE_TURNS.get(p.owner, 3)
+		if p.owner == HUTT:
+			need = 6
+		if pid == HOME and p.owner == REPUBLIC:
+			# Anaxes is a fortress: 3 hours of siege, and it never falls while
+			# you're away. The garrison holds out until you log back in.
+			need = HOME_SIEGE_STEPS
+			if _quiet:
+				sg.turns = mini(sg.turns, need - 1)
 		if sg.turns < need:
 			p.siege = sg
 			if holder == REPUBLIC:
-				message.emit("Securing %s: %d/%d turns." % [p.name, sg.turns, need])
+				message.emit("Securing %s: %s to go." % [p.name, duration_text((need - sg.turns) * TICK_SECONDS)])
 			continue
 		p.erase("siege")
 		p.owner = holder
@@ -636,7 +1065,9 @@ func _update_sieges() -> void:
 					p.slots.append({"unlocked": i == 0, "kind": ""})
 			message.emit("%s is now under your command!" % p.name)
 		else:
-			_report("The Separatists took %s." % p.name)
+			_report("The %s took %s." % [FACTION_NAME[holder], p.name])
+			if away.has("taken") and holder == CIS:
+				away.taken.append(p.name)
 
 
 func _check_victory() -> void:
@@ -663,8 +1094,9 @@ func capitals_left() -> int:
 
 
 func _report(text: String) -> void:
-	intel.push_front({"turn": turn, "text": text})
-	Sfx.play("alert", -6.0)
+	intel.push_front({"turn": turn, "at": _now(), "text": text})
+	if not _quiet:
+		Sfx.play("alert", -6.0)
 	if intel.size() > 12:
 		intel.resize(12)
 	message.emit(text)
@@ -711,7 +1143,7 @@ func _plan_offensive() -> void:
 	var options := []
 	for pid in planets:
 		var p: Dictionary = planets[pid]
-		if p.owner == CIS or p.owner == ALLY:
+		if p.owner == CIS or p.owner == ALLY or p.owner == HUTT or p.get("kind", "") == "station":
 			continue
 		for l in p.links:
 			if planets[l].owner != CIS:
@@ -719,14 +1151,14 @@ func _plan_offensive() -> void:
 			var value: float = p.income / 10.0 + randf() * 3.0
 			if p.owner == REPUBLIC:
 				# Early on they pick on the unclaimed worlds; later they come for you.
-				value += 4.0 if turn > 20 else -2.0
+				value += 4.0 if turn > 72 else -2.0
 			var defenders := 0
 			for a in armies_at(pid, REPUBLIC):
 				defenders += fit_count(a)
 			value -= defenders * 0.5
 			options.append({"target": pid, "staging": l, "value": value})
 	if options.is_empty():
-		ai_next_op = turn + 5
+		ai_next_op = turn + 12
 		return
 	options.sort_custom(func(x, y): return x.value > y.value)
 	var pick: Dictionary = options[0]
@@ -737,8 +1169,9 @@ func _plan_offensive() -> void:
 
 func _end_op() -> void:
 	ai_op = {}
-	var gap_min: int = maxi(4, AI_OP_GAP[0] - turn / 15)
-	var gap_max: int = maxi(gap_min + 1, AI_OP_GAP[1] - turn / 15)
+	# One step shorter per day of war, never under 2 hours.
+	var gap_min: int = maxi(12, AI_OP_GAP[0] - turn / 144)
+	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - turn / 144)
 	ai_next_op = turn + randi_range(gap_min, gap_max)
 
 
@@ -803,8 +1236,11 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			if a.squads.is_empty():
 				armies.erase(a)
 				continue
-		if a.faction != winner:
+		var won: bool = a.faction == winner or (winner != REPUBLIC and hostile(a.faction))
+		if not won:
 			_retreat(a)
+	if winner != REPUBLIC and away.has("lost"):
+		away.lost.append(planets[planet_id].name)
 	changed.emit()
 
 
@@ -812,6 +1248,8 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 func _retreat(a: Dictionary) -> void:
 	a.path = []
 	for l in planets[a.planet].links:
+		if is_station(l):
+			continue
 		if planets[l].owner == a.faction or (a.faction == REPUBLIC and planets[l].owner == ALLY):
 			a.planet = l
 			message.emit("%s fell back to %s." % [a.name, planets[l].name])
@@ -825,14 +1263,28 @@ func _retreat(a: Dictionary) -> void:
 	message.emit("%s was wiped out." % a.name)
 
 
-## Quick dice-roll battle for players who just want to move on.
+## Quick dice-roll battle (also used for every fight while you're away).
+## Your side fields one detachment; the world's defences and Venators in
+## orbit fire on the attackers first.
 func auto_resolve(planet_id: String) -> String:
 	var sides := {REPUBLIC: [], CIS: []}
-	for a in armies_at(planet_id):
-		for s in a.squads:
-			for t in s.troopers:
-				if not t.get("wounded", false):
-					sides[a.faction].append({"t": t, "army": a.id, "hp": 3 + rank_info(t.rank).hp})
+	var field := field_squad(planet_id)
+	if not field.is_empty():
+		for t in field.squad.troopers:
+			if not t.get("wounded", false):
+				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp})
+	for a in enemies_at(planet_id):
+		for sq in a.squads:
+			for t in sq.troopers:
+				var tough := 2 if t.get("hutt", false) else 0
+				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp})
+	for k in defence_of(planet_id) * 2:
+		if sides[CIS].is_empty():
+			break
+		var target: Dictionary = sides[CIS][randi() % sides[CIS].size()]
+		target.hp -= 2
+		if target.hp <= 0:
+			sides[CIS].erase(target)
 	while not sides[REPUBLIC].is_empty() and not sides[CIS].is_empty():
 		for f in [REPUBLIC, CIS]:
 			var foes: Array = sides[CIS if f == REPUBLIC else REPUBLIC]
@@ -845,13 +1297,26 @@ func auto_resolve(planet_id: String) -> String:
 					target.hp -= 2
 					if target.hp <= 0:
 						foes.erase(target)
-	var winner := REPUBLIC if sides[CIS].is_empty() else CIS
+	var winner := REPUBLIC
+	if not sides[CIS].is_empty():
+		var foes := enemies_at(planet_id)
+		winner = foes[0].faction if not foes.is_empty() else CIS
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
+	# Squads that stayed off the field come through untouched.
+	for a in armies_at(planet_id, REPUBLIC):
+		for sq in a.squads:
+			if not field.is_empty() and sq == field.squad:
+				continue
+			for t in sq.troopers:
+				if not t.get("wounded", false):
+					if not survivors.has(a.id):
+						survivors[a.id] = []
+					survivors[a.id].append(t)
 	apply_battle(planet_id, survivors, winner)
 	return winner
 
@@ -869,7 +1334,10 @@ func save_game() -> void:
 		"phase": phase, "turn": turn, "credits": credits, "planets": planets, "armies": armies,
 		"game_over": game_over, "flags": flags, "arrivals": arrivals, "tracker_seen": tracker_seen,
 		"tracker_path": tracker_path, "next_id": _next_id, "next_uid": _next_uid,
-		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 2,
+		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 3,
+		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
+		"pause_from": pause_from, "pause_until": pause_until, "pause_ready_at": pause_ready_at,
+		"hyperdrive": hyperdrive,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -884,8 +1352,8 @@ func load_game() -> bool:
 	if not has_save():
 		return false
 	var data = str_to_var(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(data) != TYPE_DICTIONARY or data.get("version", 1) < 2:
-		return false   # saves from before the big galaxy don't fit the new map
+	if typeof(data) != TYPE_DICTIONARY or data.get("version", 1) < 3:
+		return false   # saves from before the real-time war don't fit
 	phase = data.phase
 	turn = data.turn
 	credits = data.credits
@@ -901,10 +1369,18 @@ func load_game() -> bool:
 	ai_op = data.get("ai_op", {})
 	ai_next_op = data.get("ai_next_op", AI_FIRST_OP)
 	intel = data.get("intel", [])
+	json_led = data.get("json_led", false)
+	next_tick_at = data.get("next_tick_at", _now())
+	next_income_at = data.get("next_income_at", _now())
+	pause_from = data.get("pause_from", 0.0)
+	pause_until = data.get("pause_until", 0.0)
+	pause_ready_at = data.get("pause_ready_at", 0.0)
+	hyperdrive = data.get("hyperdrive", 1.0)
+	hold = false
 	_run_buildings()
 	changed.emit()
 	return true
 
 
 static func _turns(n: int) -> String:
-	return "1 turn" if n == 1 else "%d turns" % n
+	return duration_text(n * TICK_SECONDS)

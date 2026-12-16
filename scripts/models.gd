@@ -170,13 +170,14 @@ static func glow(col: Color, alpha: float, vertex_colors: bool = false) -> Stand
 
 
 ## Start a model's own animation (spinning clouds, orbiting moons...) on loop.
-static func play_loop(model: Node) -> void:
+static func play_loop(model: Node, speed: float = 1.0) -> void:
 	for ap in model.find_children("*", "AnimationPlayer", true, false):
 		var list: PackedStringArray = ap.get_animation_list()
 		if list.is_empty():
 			continue
 		var anim: Animation = ap.get_animation(list[0])
 		anim.loop_mode = Animation.LOOP_LINEAR
+		ap.speed_scale = speed
 		ap.play(list[0])
 
 

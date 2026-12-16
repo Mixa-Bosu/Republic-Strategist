@@ -145,7 +145,7 @@ func refresh() -> void:
 		return
 	var p: Dictionary = Game.planets[planet_id]
 	_title.text = p.name.to_upper()
-	_sub.text = "%s  ·  +%d credits per turn  ·  💰 %d credits" % [p.get("region", ""), p.income, Game.credits[Game.REPUBLIC]]
+	_sub.text = "%s  ·  +%d credits every 30 min  ·  💰 %d credits" % [p.get("region", ""), p.income, Game.credits[Game.REPUBLIC]]
 	var slots: Array = p.get("slots", [])
 	for i in _slots.size():
 		var b: Button = _slots[i]
@@ -171,7 +171,7 @@ func _slot_text(s: Dictionary) -> String:
 			var built := int(s.get("built", 0))
 			if built >= Game.FACTORY_MAX:
 				return "SHIP FACTORY\n%d ARC-170s built\nHangar full" % built
-			return "SHIP FACTORY\n%d ARC-170s built\nnext in %d turns" % [built, Game.FACTORY_TURNS - int(s.get("progress", 0))]
+			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s" % [built, Game.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
 		"infirmary":
 			if s.has("patient"):
 				var t := Game.trooper_by_uid(s.patient)
@@ -266,7 +266,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_tick += delta
 	if _globe_spin:
-		_globe_spin.rotation.y += delta * 0.05
+		_globe_spin.rotation.y += delta * 0.02
 	if _tick >= 1.0:
 		_tick = 0.0
 		refresh()
@@ -405,7 +405,7 @@ func _set_globe(kind: String) -> void:
 	var k := 2.0 / maxf(0.001, minf(box.size.y, box.size.x))
 	model.scale = Vector3.ONE * k
 	model.position = -box.get_center() * k
-	Models.play_loop(model)
+	Models.play_loop(model, 0.1)
 
 
 ## Draws a ship as a little 3D render (Venator, the frigate Mixoo-1, ARC-170s),

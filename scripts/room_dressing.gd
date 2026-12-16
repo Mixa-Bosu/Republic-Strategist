@@ -256,7 +256,7 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float) -> void:
 		var holder := Node3D.new()
 		planet.scale = Vector3.ONE * k
 		holder.add_child(planet)
-		Models.play_loop(planet)
+		Models.play_loop(planet, 0.05)
 		planet = holder
 	planet.position = Vector3(1.6, 1.2, dist + 5.0)
 	pivot.add_child(planet)

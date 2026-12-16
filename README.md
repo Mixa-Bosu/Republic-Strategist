@@ -1,6 +1,6 @@
 # Republic Strategist
 
-A clone army commander game made in **Godot 4**. Story scenes play like a visual novel, then you step up to the **holotable** to run a galactic campaign, and fights play out as **turn-based grid battles**.
+A clone army commander game made in **Godot 4**. Story scenes play like a visual novel, then you step up to the **holotable** to run a galactic campaign, and fights play out as **turn-based grid battles**. The war itself runs in **real time**, Clash of Clans style: it keeps going while the game is closed.
 
 Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army-tracker): load your tracker save and your own troopers, ranks and detachments show up in the game.
 
@@ -14,15 +14,22 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 ## How to play
 
 - **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight. After it you're sent to **Anaxes** to take temporary command.
-- **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
-- **Fleets take time:** click your ship, then any world. It plots the fastest route (gold dashes) and flies lane by lane, 1-3 turns per lane, quicker on the trade routes. Droids in the way stop you.
-- **Worlds take time too:** hold a world alone for 2 turns (unclaimed) or 3 turns (Separatist) to take it.
-- **The Separatists plan:** they don't grab everything at once. Every so often they mass droids next to a target. You get an intel report (blue ring = where they're massing, red ring = the target) and a few turns to react before the fleet launches.
+- **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space, **purple** is the Hutt Cartels. A bar along the top shows how much of the galaxy each side holds. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
+- **Real time:** the war moves one step every 10 real minutes, and your worlds pay out credits every 30 minutes. Close the game and the Separatists carry on: when you come back, fights you missed were auto-resolved and a **While you were away** report shows what happened. Your home world, Anaxes, never falls while you're offline: you always get at least an hour to save it.
+- **Pause:** once a week you can freeze the war for as long as you like (1 hour up to 7 days). While paused you don't earn a new pause.
+- **Fleets take time:** click your ship, then any world. It plots the fastest route (gold dashes) and flies lane by lane, 10-30 minutes per lane, quicker on the trade routes. Droids in the way stop you.
+- **Worlds take time too:** hold a world alone for 20 minutes (unclaimed) or 30 minutes (Separatist) to take it.
+- **The Separatists plan:** every 3-5 hours (sooner as the war goes on) they mass droids next to a target. You get an intel report (blue ring = where they're massing, red ring = the target) and about an hour to react before the fleet launches.
+- **The Hutts** hold Hutt Space (Nal Hutta, Nar Shaddaa, Ylesia, Toydaria). They almost never expand, and their worlds are very heavily guarded.
+- **Space stations** (cyan diamonds) sit between worlds. Only small ships like Mixoo-1 can dock. Each one is a shop: bacta, slicer intel, a hyperdrive tune-up, turbolaser batteries and shield generators.
+- **Ships defend:** a ship left in orbit guards that world. Only **one detachment** fights at a time (the fittest one there); the rest wait aboard. Venators and bought defences fire on attackers before the battle starts.
 - **Win** by taking the 5 Separatist strongholds: Raxus, Geonosis, Muunilinst, Serenno and Mustafar.
 - **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:
   - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers.
   - **Infirmary:** put a wounded trooper in a bed, they're back in 20 real minutes.
-- **End turn:** if your ship lands on a planet with droids, a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
+  - **Ship Factory:** builds an ARC-170 every 2 hours.
+- **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.
+- **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own. **Continue** on the title screen picks up where you left off.
 - Controls: WASD or middle-drag to pan, right-drag or Q/E to turn, mouse wheel to zoom. In battle: Tab for the next trooper.
@@ -35,7 +42,9 @@ Buy figures → add them to the tracker → they join your army in the game.
 2. In the game press **Link my tracker export** (title screen) or **Sync tracker** (holotable), or just drag the file onto the game window.
 3. New troopers queue up and ship in through your Republic Docks. Export again any time you add figures; the game re-reads the linked file every launch and only queues troopers it hasn't seen.
 
-Ranks, roles (Medic, Sniper, Recon...), units and Phase I/II carry over. `data/sample_army.json` shows the format. Your tracker is never changed.
+Ranks, roles (Medic, Sniper, Recon...), units, Phase I/II and trooper pictures (tracker Update 2.3 and later) carry over.
+
+**JSON-led campaign:** start a new campaign while your tracker export is linked and your army is *only* your real clones. Your first soldiers are a random detachment of 4 or more from your file, every other clone ships in through the docks, and there is no Recruit button. (You, Kaela and the Mixoo-1 rescue crew are still there for the story.) `data/sample_army.json` shows the format. Your tracker is never changed.
 
 ## Swap in your own art
 
@@ -62,7 +71,7 @@ Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your 
 
 ## Buildings
 
-Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (heals one trooper) and **Ship Factory** (builds an ARC-170 every few turns; more ship types later).
+Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (heals one trooper) and **Ship Factory** (builds an ARC-170 every 2 hours; more ship types later).
 
 ## Write story scenes
 
@@ -116,5 +125,5 @@ assets/                   your art, models and music
 - Republic frigate (Mixoo-1): ["Star Wars Republic Frigate"](https://skfb.ly/6RNL6) by iedalton, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - ARC-170: ["Star wars ship"](https://skfb.ly/6yxIo) by Mark Bai, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
-- Sound effects in `assets/audio/sfx/` were synthesised from scratch for this game.
+- Sound effects in `assets/audio/sfx/` and the background music in `assets/audio/music/` were synthesised from scratch for this game.
 - The droid, gunship, fighter, Venator and planet models were simplified and their textures shrunk to keep the download small.

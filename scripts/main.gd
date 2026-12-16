@@ -12,6 +12,8 @@ var room: Node3D
 var vn: Control
 var battle: Control
 var planet_view: Control
+var army_screen: Control
+var _away_panel: PanelContainer
 var _ui: Control
 var _title: Control
 var _title_note: Label
@@ -27,7 +29,8 @@ func _ready() -> void:
 	room = preload("res://scripts/command_room.gd").new()
 	room.visible = false
 	add_child(room)
-	room.end_turn_requested.connect(_on_end_turn)
+	room.army_requested.connect(_open_army)
+	Game.contact.connect(_on_contact)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
 
@@ -56,6 +59,10 @@ func _ready() -> void:
 	planet_view.import_requested.connect(_open_import)
 	_ui.add_child(planet_view)
 
+	army_screen = preload("res://scripts/army_screen.gd").new()
+	army_screen.hide()
+	_ui.add_child(army_screen)
+
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
 	vn.finished.connect(_on_vn_finished)
@@ -81,7 +88,9 @@ func _ready() -> void:
 func new_game() -> void:
 	_title.hide()
 	var keep_path := Game.tracker_path
-	Game.new_campaign()
+	# Linked to a readable tracker export = a JSON-led campaign: your army is your real clones.
+	var json_led := keep_path != "" and FileAccess.file_exists(keep_path)
+	Game.new_campaign(json_led)
 	Game.tracker_path = keep_path
 	Game.phase = "tutorial"
 	Game.queue_save()
@@ -94,6 +103,7 @@ func continue_game() -> void:
 		return
 	_title.hide()
 	_resync_tracker()
+	Game.catch_up(true)
 	match Game.phase:
 		"tutorial":
 			start_tutorial()
@@ -101,10 +111,12 @@ func continue_game() -> void:
 			_travel()
 		_:
 			_enter_room(true)
+			_show_away()
 
 
 func start_tutorial() -> void:
 	room.visible = false
+	Sfx.music("music_battle")
 	battle.start_tutorial()
 
 
@@ -118,6 +130,7 @@ func _travel() -> void:
 
 
 func _enter_room(intro: bool) -> void:
+	Sfx.music("music_command")
 	room.selected_planet = Game.HOME if Game.phase == "campaign" else ""
 	room.selected_army = {}
 	room.visible = true
@@ -140,31 +153,46 @@ func _on_vn_finished() -> void:
 		next.call()
 
 
-func _on_end_turn() -> void:
-	if Game.game_over != "" or _prompt.visible or battle.visible or Game.phase != "campaign":
-		return
-	_battle_queue = Game.end_player_turn()
-	room.refresh()
-	_next_battle()
+## The clock found your troops face to face with the enemy.
+func _on_contact(pids: Array) -> void:
+	for pid in pids:
+		if not _battle_queue.has(pid):
+			_battle_queue.append(pid)
+	if not _prompt.visible and not battle.visible:
+		_next_battle()
 
 
 func _next_battle() -> void:
+	if Game.game_over != "":
+		_battle_queue.clear()
+		Game.hold = false
+		_play_story(VICTORY if Game.game_over == Game.REPUBLIC else DEFEAT, _show_title)
+		return
+	# Skip fights that already sorted themselves out.
+	while not _battle_queue.is_empty() and not Game.contested_planets().has(_battle_queue[0]):
+		_battle_queue.pop_front()
 	if _battle_queue.is_empty():
-		Game.finish_turn()
-		room.toast("Turn %d. Credits in: +%d" % [Game.turn, Game.income_of(Game.REPUBLIC)])
-		if Game.game_over != "":
-			_play_story(VICTORY if Game.game_over == Game.REPUBLIC else DEFEAT, _show_title)
+		room.refresh()
+		Game.release_hold()
 		return
 	var pid: String = _battle_queue.pop_front()
+	var field := Game.field_squad(pid)
 	var rep := 0
-	var cis := 0
-	for a in Game.armies_at(pid, Game.REPUBLIC):
-		rep += Game.fit_count(a)
-	for a in Game.armies_at(pid, Game.CIS):
-		cis += Game.army_size(a)
-	_prompt_text.text = "Contact at %s!\n%d troopers ready vs %d droids." % [Game.planets[pid].name, rep, cis]
+	if not field.is_empty():
+		for t in field.squad.troopers:
+			if not t.get("wounded", false):
+				rep += 1
+	var foes := 0
+	var hutts := false
+	for a in Game.enemies_at(pid):
+		foes += Game.army_size(a)
+		hutts = hutts or a.faction == Game.HUTT
+	var guns := Game.defence_of(pid)
+	_prompt_text.text = "Contact at %s!\n%d troopers on the field vs %d %s.%s" % [Game.planets[pid].name, rep,
+		foes, "Hutt enforcers" if hutts else "droids", "\nDefences in orbit: %d" % guns if guns > 0 else ""]
 	_prompt.set_meta("planet", pid)
 	_prompt.show()
+	Sfx.play("alert")
 
 
 func _fight(auto: bool) -> void:
@@ -176,6 +204,7 @@ func _fight(auto: bool) -> void:
 		_next_battle()
 	else:
 		room.visible = false
+		Sfx.music("music_battle")
 		battle.start(pid)
 
 
@@ -188,6 +217,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			start_tutorial()
 		return
 	Game.apply_battle(pid, survivors, winner)
+	Sfx.music("music_command")
 	room.visible = true
 	room.make_camera_current()
 	_report(pid, winner)
@@ -199,7 +229,52 @@ func _report(pid: String, winner: String) -> void:
 	room.toast("Victory at %s! 🎉" % name if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % name)
 
 
+func _open_army() -> void:
+	army_screen.open()
+
+
+## Back after a while: what happened while the game was closed.
+func _show_away() -> void:
+	var a := Game.away
+	Game.away = {}
+	if a.is_empty() or Time.get_unix_time_from_system() - float(a.get("since", 0.0)) < 600.0:
+		return
+	if _away_panel == null:
+		_away_panel = PanelContainer.new()
+		_away_panel.anchor_left = 0.5
+		_away_panel.anchor_right = 0.5
+		_away_panel.anchor_top = 0.5
+		_away_panel.anchor_bottom = 0.5
+		_away_panel.offset_left = -260
+		_away_panel.offset_right = 260
+		_away_panel.offset_top = -150
+		_away_panel.offset_bottom = 150
+		_away_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.97), UITheme.ORANGE, 0, 18))
+		_ui.add_child(_away_panel)
+	for c in _away_panel.get_children():
+		c.queue_free()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_away_panel.add_child(col)
+	var gone := Time.get_unix_time_from_system() - float(a.since)
+	col.add_child(UITheme.label("WHILE YOU WERE AWAY", 24, UITheme.ORANGE))
+	col.add_child(UITheme.label("You were gone %s." % Game.duration_text(gone), 15, UITheme.MUTED))
+	var lines := ["+%d credits from your worlds" % a.get("credits", 0),
+		"%d battles fought, %d won" % [a.get("fought", 0), a.get("won", 0)]]
+	if not a.get("lost", []).is_empty():
+		lines.append("Battles lost at: %s" % ", ".join(a.lost))
+	if a.get("home_siege", false):
+		lines.append("⚠ Droids are besieging %s! You have about an hour." % Game.planets[Game.HOME].name)
+	if not a.get("taken", []).is_empty():
+		lines.append("Separatists took: %s" % ", ".join(a.taken))
+	for l in lines:
+		col.add_child(UITheme.label(l, 17, UITheme.TEXT, true))
+	col.add_child(UITheme.button("Back to work", func(): _away_panel.hide()))
+	_away_panel.show()
+
+
 func _show_title() -> void:
+	Sfx.music("music_command")
 	room.visible = false
 	_title.show()
 	_update_title_note()
