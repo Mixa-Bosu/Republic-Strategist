@@ -1,0 +1,211 @@
+class_name Terrain
+extends RefCounted
+## Builds a 3D battlefield for a planet: rolling ground, rocks for cover,
+## tall spires for walls and scenery around the edges. All procedural, so
+## every battle looks a little different.
+
+## Colours and scenery per planet. "tall" is the shape used for walls and scenery.
+const BIOMES := {
+	"geonosis": {"ground": ["a8552e", "c7743f", "8a3f22"], "rock": "9b4a2a", "sky": "c98a5a", "horizon": "e8a872", "sun": "ffd2a0", "tall": "spire"},
+	"christophsis": {"ground": ["5d6b7a", "7c8b99", "4a5561"], "rock": "7fd4ff", "sky": "1b2a44", "horizon": "6c87a8", "sun": "d8ecff", "tall": "crystal"},
+	"felucia": {"ground": ["3f6b2a", "5d8a35", "2c4f22"], "rock": "b5557a", "sky": "6aa36a", "horizon": "c9e29b", "sun": "fff2c0", "tall": "tree"},
+	"kashyyyk": {"ground": ["4e5a2c", "6b7438", "3a4220"], "rock": "6b5640", "sky": "8fb3c4", "horizon": "c7d9c0", "sun": "fff0d0", "tall": "tree"},
+	"mygeeto": {"ground": ["cfe3ef", "e9f3f8", "aac6d6"], "rock": "7fa8c4", "sky": "9fb7c9", "horizon": "e6eef4", "sun": "ffffff", "tall": "crystal"},
+	"ryloth": {"ground": ["b8a06a", "d1bb85", "8f7a4c"], "rock": "8a7550", "sky": "d9b47a", "horizon": "f0dcaa", "sun": "fff0c8", "tall": "spire"},
+	"umbara": {"ground": ["2a2536", "3a3350", "1c1926"], "rock": "4a4066", "sky": "0c0a14", "horizon": "2c2440", "sun": "9a8cff", "tall": "crystal"},
+	"utapau": {"ground": ["9c8c74", "b5a68c", "7a6c58"], "rock": "8a7a62", "sky": "b8a688", "horizon": "dccaa8", "sun": "fff0d8", "tall": "spire"},
+	"kamino": {"ground": ["3c4650", "56626c", "2c343c"], "rock": "6d7780", "sky": "3a444e", "horizon": "7a8692", "sun": "c8d6e4", "tall": "block"},
+	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
+}
+
+const SIZE := 90.0        # metres across
+const RES := 90           # grid steps across
+
+
+static func biome(planet_id: String) -> Dictionary:
+	return BIOMES.get(planet_id, BIOMES["geonosis"])
+
+
+## Height of the ground at a point. The battle area (inside flat_radius) stays
+## gentle so troopers stand level; it gets hilly further out.
+static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> float:
+	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
+	var hills := smoothstep(1.0, 2.2, d)
+	return noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
+
+
+static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step := SIZE / RES
+	var cols: Array = b.ground.map(func(c): return Color(c))
+	var tint := FastNoiseLite.new()
+	tint.seed = noise.seed + 7
+	tint.frequency = 0.08
+	for iz in RES + 1:
+		for ix in RES + 1:
+			var x := -SIZE / 2 + ix * step
+			var z := -SIZE / 2 + iz * step
+			var t := tint.get_noise_2d(x, z) * 0.5 + 0.5
+			var col: Color = cols[0].lerp(cols[1], t)
+			var h := height(noise, x, z, flat)
+			col = col.lerp(cols[2], clampf(h / 8.0, 0.0, 0.6))
+			st.set_color(col)
+			st.set_uv(Vector2(x, z) * 0.1)
+			st.add_vertex(Vector3(x, h, z))
+	for iz in RES:
+		for ix in RES:
+			var i := iz * (RES + 1) + ix
+			st.add_index(i)
+			st.add_index(i + 1)
+			st.add_index(i + RES + 1)
+			st.add_index(i + 1)
+			st.add_index(i + RES + 2)
+			st.add_index(i + RES + 1)
+	st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	m.material_override = mat
+	return m
+
+
+## A lumpy boulder about knee-to-waist high: half cover.
+static func make_rock(rng: RandomNumberGenerator, col: Color, size: float = 1.0) -> MeshInstance3D:
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.6
+	sphere.height = 1.2
+	sphere.radial_segments = 12
+	sphere.rings = 8
+	var mesh := _lumpy(sphere, rng, 0.25, Vector3(1.0, 0.75, 1.0) * size)
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = _rock_mat(col)
+	m.rotation.y = rng.randf() * TAU
+	return m
+
+
+## Something tall: full cover that also blocks shots.
+static func make_tall(kind: String, rng: RandomNumberGenerator, col: Color, h: float) -> Node3D:
+	var root := Node3D.new()
+	match kind:
+		"crystal":
+			for i in 3:
+				var c := CylinderMesh.new()
+				c.top_radius = 0.02
+				c.bottom_radius = 0.35 * (1.0 - i * 0.2)
+				c.height = h * (1.0 - i * 0.25)
+				c.radial_segments = 6
+				var m := MeshInstance3D.new()
+				m.mesh = c
+				m.position = Vector3(rng.randf_range(-0.4, 0.4), c.height * 0.45, rng.randf_range(-0.4, 0.4))
+				m.rotation = Vector3(rng.randf_range(-0.25, 0.25), rng.randf() * TAU, rng.randf_range(-0.25, 0.25))
+				var mat := _rock_mat(col)
+				mat.emission_enabled = true
+				mat.emission = col
+				mat.emission_energy_multiplier = 0.6
+				mat.metallic = 0.3
+				mat.roughness = 0.2
+				m.material_override = mat
+				root.add_child(m)
+		"tree":
+			var trunk := CylinderMesh.new()
+			trunk.top_radius = 0.35
+			trunk.bottom_radius = 0.6
+			trunk.height = h
+			var t := MeshInstance3D.new()
+			t.mesh = _lumpy(trunk, rng, 0.12, Vector3.ONE)
+			t.position.y = h / 2
+			t.material_override = _rock_mat(col.darkened(0.2))
+			root.add_child(t)
+			var cap := SphereMesh.new()
+			cap.radius = h * 0.35
+			cap.height = h * 0.4
+			var c := MeshInstance3D.new()
+			c.mesh = _lumpy(cap, rng, 0.3, Vector3.ONE)
+			c.position.y = h
+			c.material_override = _rock_mat(col.lightened(0.15))
+			root.add_child(c)
+		"block":
+			var b := BoxMesh.new()
+			b.size = Vector3(1.3, h, 1.3)
+			var m := MeshInstance3D.new()
+			m.mesh = b
+			m.position.y = h / 2
+			m.material_override = _rock_mat(col)
+			root.add_child(m)
+			var top := BoxMesh.new()
+			top.size = Vector3(1.5, 0.15, 1.5)
+			var tm := MeshInstance3D.new()
+			tm.mesh = top
+			tm.position.y = h
+			tm.material_override = _rock_mat(col.lightened(0.2))
+			root.add_child(tm)
+		_:  # Geonosis-style rock spire
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.15
+			cyl.bottom_radius = 0.8
+			cyl.height = h
+			cyl.radial_segments = 10
+			cyl.rings = 6
+			var m := MeshInstance3D.new()
+			m.mesh = _lumpy(cyl, rng, 0.3, Vector3.ONE)
+			m.position.y = h / 2
+			m.rotation.y = rng.randf() * TAU
+			m.material_override = _rock_mat(col)
+			root.add_child(m)
+	return root
+
+
+static func make_environment(b: Dictionary) -> Environment:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(b.sky)
+	sky_mat.sky_horizon_color = Color(b.horizon)
+	sky_mat.ground_horizon_color = Color(b.horizon)
+	sky_mat.ground_bottom_color = Color(b.ground[2])
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(b.sky).lerp(Color("8090a0"), 0.5)
+	env.ambient_light_energy = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.85
+	env.fog_enabled = true
+	env.fog_light_color = Color(b.horizon).darkened(0.1)
+	env.fog_density = 0.006
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	return env
+
+
+## Pushes every vertex of a mesh in or out a little so it looks natural.
+static func _lumpy(prim: PrimitiveMesh, rng: RandomNumberGenerator, amount: float, squash: Vector3) -> ArrayMesh:
+	var arr := ArrayMesh.new()
+	arr.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, prim.get_mesh_arrays())
+	var mdt := MeshDataTool.new()
+	mdt.create_from_surface(arr, 0)
+	var n := FastNoiseLite.new()
+	n.seed = rng.randi()
+	n.frequency = 1.4
+	for i in mdt.get_vertex_count():
+		var v := mdt.get_vertex(i)
+		var push := 1.0 + n.get_noise_3dv(v) * amount
+		mdt.set_vertex(i, Vector3(v.x * push, v.y, v.z * push) * squash)
+	var out := ArrayMesh.new()
+	mdt.commit_to_surface(out)
+	var st := SurfaceTool.new()
+	st.create_from(out, 0)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _rock_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.95
+	return m

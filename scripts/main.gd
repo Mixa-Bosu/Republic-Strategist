@@ -35,7 +35,11 @@ func _ready() -> void:
 	_ui.theme = UITheme.build()
 	layer.add_child(_ui)
 
-	battle = preload("res://scripts/battle.gd").new()
+	var battle_view := BattleView.new()
+	battle_view.hide()
+	add_child(battle_view)
+	battle = preload("res://scripts/battle/battle.gd").new()
+	battle.view = battle_view
 	battle.hide()
 	battle.finished.connect(_on_battle_finished)
 	_ui.add_child(battle)
@@ -134,6 +138,7 @@ func _fight(auto: bool) -> void:
 func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> void:
 	Game.apply_battle(pid, survivors, winner)
 	room.visible = true
+	room.make_camera_current()
 	_report(pid, winner)
 	_next_battle()
 

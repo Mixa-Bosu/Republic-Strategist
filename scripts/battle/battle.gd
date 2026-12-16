@@ -4,13 +4,12 @@ extends Control
 ## Each soldier has 2 action points: moving costs 1, shooting ends the turn.
 ## Crates give half cover, walls give full cover and block line of sight.
 ## Click your trooper, then click a blue tile to move or a droid to shoot.
+## The rules live here; battle_view.gd draws it all in 3D.
 
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
 
 const COLS := 14
 const ROWS := 9
-const TILE := 60
-const ORIGIN := Vector2(30, 80)
 const MAX_DEPLOY := 8
 const FLOOR := 0
 const CRATE := 1
@@ -25,7 +24,9 @@ var hover_cell := Vector2i(-1, -1)
 var player_turn := true
 var busy := false
 var round_no := 1
-var _fx: Array = []           # shot lines and floating text
+var view: BattleView          # the 3D battlefield (set by main.gd)
+var animate := true           # false while auto-resolving
+var _ending := false
 var _log_lines: Array = []
 
 var _title: Label
@@ -49,7 +50,6 @@ func start(pid: String) -> void:
 	units.clear()
 	reserves.clear()
 	selected = {}
-	_fx.clear()
 	_log_lines.clear()
 	round_no = 1
 	player_turn = true
@@ -57,6 +57,10 @@ func start(pid: String) -> void:
 	_make_map()
 	_deploy(Game.REPUBLIC)
 	_deploy(Game.CIS)
+	animate = true
+	_ending = false
+	view.build(pid, grid, units)
+	view.show()
 	_title.text = "Battle of %s" % Game.planets[pid].name
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
 	show()
@@ -206,51 +210,66 @@ func hit_chance(u: Dictionary, target: Dictionary) -> int:
 	return clampi(c, 5, 95)
 
 
-func move_unit(u: Dictionary, c: Vector2i) -> void:
-	_fx.append({"kind": "trail", "a": _center(u.cell), "b": _center(c), "t": 0.4})
+## Shortest path to a cell, for walking animations.
+func path_to(u: Dictionary, goal: Vector2i) -> Array:
+	var dist := reachable(u)
+	if not dist.has(goal):
+		return []
+	var path := [goal]
+	var c := goal
+	while dist.get(c, 0) > 1:
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if dist.get(n, -1) == dist[c] - 1:
+				c = n
+				break
+		path.push_front(c)
+	return path
+
+
+## Each action returns how long its animation takes (0 when not animating).
+func move_unit(u: Dictionary, c: Vector2i) -> float:
+	var path := path_to(u, c)
 	u.cell = c
 	u.ap -= 1
+	return view.move_unit(u, path) if animate else 0.0
 
 
-func shoot(u: Dictionary, target: Dictionary) -> void:
+func shoot(u: Dictionary, target: Dictionary) -> float:
 	var chance := hit_chance(u, target)
 	u.ap = 0
 	var who: String = u.t.name
-	var col := Color("ff6060") if u.side == Game.CIS else Color("6fd3ff")
-	if randi() % 100 < chance:
-		var dmg: int = u.dmg + randi() % 2
+	var hit := randi() % 100 < chance
+	var dmg: int = u.dmg + randi() % 2
+	if hit:
 		target.hp -= dmg
-		_fx.append({"kind": "shot", "a": _center(u.cell), "b": _center(target.cell), "t": 0.35, "c": col})
-		_fx.append({"kind": "text", "p": _center(target.cell), "text": "-%d" % dmg, "t": 1.0, "c": Color("ff8080")})
 		if target.hp <= 0:
 			_log_msg("%s drops %s! (%d%%)" % [who, target.t.name, chance])
 		else:
 			_log_msg("%s hits %s for %d. (%d%%)" % [who, target.t.name, dmg, chance])
 	else:
-		var miss := _center(target.cell) + Vector2(randf_range(-30, 30), randf_range(-30, 30))
-		_fx.append({"kind": "shot", "a": _center(u.cell), "b": miss, "t": 0.35, "c": col})
-		_fx.append({"kind": "text", "p": _center(target.cell), "text": "Miss", "t": 1.0, "c": Color("c8d2e0")})
 		_log_msg("%s misses %s. (%d%%)" % [who, target.t.name, chance])
+	return view.shoot(u, target, hit, dmg, target.hp <= 0) if animate else 0.0
 
 
-func heal(u: Dictionary, target: Dictionary) -> void:
+func heal(u: Dictionary, target: Dictionary) -> float:
 	target.hp = min(target.max_hp, target.hp + 3)
 	u.ap = 0
-	_fx.append({"kind": "text", "p": _center(target.cell), "text": "+3", "t": 1.0, "c": Color("6fd36f")})
 	_log_msg("%s patches up %s." % [u.t.name, target.t.name])
+	return view.heal(target) if animate else 0.0
 
 
 # ================================================================ AI (droids, and auto-resolve)
 
 ## One unit's whole turn: shoot if the odds are fair, otherwise advance to cover.
-func ai_act(u: Dictionary) -> void:
+## Returns how long the animations take.
+func ai_act(u: Dictionary) -> float:
 	var foes := alive(Game.REPUBLIC if u.side == Game.CIS else Game.CIS)
 	if foes.is_empty():
-		return
+		return 0.0
 	var best := _best_target(u, foes)
 	if best.chance >= 45:
-		shoot(u, best.target)
-		return
+		return shoot(u, best.target)
 	# Move to the reachable tile that gives the best shot, with cover, closer in.
 	var options := reachable(u)
 	var best_cell: Vector2i = u.cell
@@ -270,13 +289,18 @@ func ai_act(u: Dictionary) -> void:
 		if score > best_score:
 			best_score = score
 			best_cell = c
+	var time := 0.0
 	if best_cell != u.cell:
-		move_unit(u, best_cell)
+		time += move_unit(u, best_cell)
 	var after := _best_target(u, foes)
 	if after.chance > 0:
-		shoot(u, after.target)
+		if animate and time > 0:
+			# Let the walk finish before the shot starts.
+			await get_tree().create_timer(time).timeout
+		time = shoot(u, after.target)
 	else:
 		u.ap = 0
+	return time
 
 
 func _best_target(u: Dictionary, foes: Array) -> Dictionary:
@@ -297,40 +321,43 @@ func _enemy_turn() -> void:
 	for u in alive(Game.CIS):
 		u.ap = 2
 	for u in alive(Game.CIS):
-		if _check_end():
+		if not visible or _check_end():
 			return
 		if u.hp <= 0:
 			continue
-		ai_act(u)
-		queue_redraw()
-		await get_tree().create_timer(0.45).timeout
-		if not is_inside_tree() or not visible:
+		var t: float = await ai_act(u)
+		_refresh_ui()
+		await get_tree().create_timer(t + 0.2).timeout
+		if not visible:
 			return
+	if _check_end():
+		return
 	round_no += 1
 	for u in alive(Game.REPUBLIC):
 		u.ap = 2
 	player_turn = true
 	busy = false
-	if not _check_end():
-		_log_msg("Round %d. Your move." % round_no)
+	_log_msg("Round %d. Your move." % round_no)
 	_refresh_ui()
 
 
 ## Let the troopers fight it out on their own, instantly.
 func auto_resolve() -> void:
 	busy = true
+	animate = false
 	for i in 60:
 		for side in [Game.REPUBLIC, Game.CIS]:
 			for u in alive(side):
 				u.ap = 2
 			for u in alive(side):
 				if u.hp > 0:
-					ai_act(u)
+					await ai_act(u)
 		if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
 			break
 	_check_end(true)
 
 
+## True if the battle is over (it then wraps up on its own).
 func _check_end(force: bool = false) -> bool:
 	var rep := alive(Game.REPUBLIC)
 	var cis := alive(Game.CIS)
@@ -341,6 +368,19 @@ func _check_end(force: bool = false) -> bool:
 	# A stalemate counts as the defender holding.
 	if both:
 		winner = Game.REPUBLIC if Game.planets[planet_id].owner == Game.REPUBLIC else Game.CIS
+	if _ending:
+		return true
+	_ending = true
+	busy = true
+	_finish(winner)
+	return true
+
+
+func _finish(winner: String) -> void:
+	_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
+	_refresh_ui()
+	if animate:
+		await get_tree().create_timer(2.2).timeout
 	var survivors := {}
 	for k in reserves:
 		survivors[k] = reserves[k].duplicate()
@@ -349,17 +389,19 @@ func _check_end(force: bool = false) -> bool:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
-	busy = true
 	hide()
+	view.hide()
 	finished.emit(planet_id, survivors, winner)
-	return true
 
 
 # ================================================================ input
 
 func _gui_input(event: InputEvent) -> void:
+	if view.camera_input(event):
+		accept_event()
+		return
 	if event is InputEventMouseMotion:
-		var c := _cell_at(event.position)
+		var c := view.screen_to_cell(event.position)
 		if c != hover_cell:
 			hover_cell = c
 			_refresh_ui()
@@ -368,7 +410,7 @@ func _gui_input(event: InputEvent) -> void:
 			selected = {}
 			_refresh_ui()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_click(_cell_at(event.position))
+			_click(view.screen_to_cell(event.position))
 
 
 func _click(c: Vector2i) -> void:
@@ -377,13 +419,26 @@ func _click(c: Vector2i) -> void:
 	var u := unit_at(c)
 	if not u.is_empty() and u.side == Game.REPUBLIC:
 		selected = u
-	elif not selected.is_empty() and selected.ap > 0:
-		if not u.is_empty() and u.side == Game.CIS:
-			if hit_chance(selected, u) > 0:
-				shoot(selected, u)
-		elif reachable(selected).has(c):
-			move_unit(selected, c)
-		_after_action()
+		_refresh_ui()
+		return
+	if selected.is_empty() or selected.ap <= 0:
+		return
+	var t := -1.0
+	if not u.is_empty() and u.side == Game.CIS:
+		if hit_chance(selected, u) > 0:
+			t = shoot(selected, u)
+	elif reachable(selected).has(c):
+		t = move_unit(selected, c)
+	if t >= 0:
+		_play_then_continue(t)
+
+
+func _play_then_continue(t: float) -> void:
+	busy = true
+	_refresh_ui()
+	await get_tree().create_timer(t).timeout
+	busy = false
+	_after_action()
 	_refresh_ui()
 
 
@@ -402,7 +457,7 @@ func _after_action() -> void:
 
 
 func _on_heal() -> void:
-	if selected.is_empty() or selected.ap <= 0:
+	if busy or selected.is_empty() or selected.ap <= 0:
 		return
 	var best := {}
 	for u in alive(Game.REPUBLIC):
@@ -412,9 +467,7 @@ func _on_heal() -> void:
 	if best.is_empty():
 		_log_msg("Nobody nearby needs patching up.")
 		return
-	heal(selected, best)
-	_after_action()
-	_refresh_ui()
+	_play_then_continue(heal(selected, best))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -429,112 +482,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _cell_at(p: Vector2) -> Vector2i:
-	var c := (p - ORIGIN) / TILE
-	return Vector2i(floori(c.x), floori(c.y))
-
-
-func _center(c: Vector2i) -> Vector2:
-	return ORIGIN + Vector2(c) * TILE + Vector2(TILE, TILE) / 2
-
-
-# ================================================================ drawing
-
-func _process(delta: float) -> void:
-	if not visible:
-		return
-	for f in _fx:
-		f.t -= delta
-	_fx = _fx.filter(func(f): return f.t > 0)
-	queue_redraw()
-
+# ================================================================ hit chance label
 
 func _draw() -> void:
+	if not player_turn or busy or selected.is_empty() or selected.ap <= 0:
+		return
+	var target := unit_at(hover_cell)
+	if target.is_empty() or target.side != Game.CIS:
+		return
+	var ch := hit_chance(selected, target)
+	var text := "%d%%" % ch if ch > 0 else "No shot"
 	var font := ThemeDB.fallback_font
-	var holo := Color(0.35, 0.75, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color("05080e"))
-	var board := Rect2(ORIGIN, Vector2(COLS, ROWS) * TILE)
-	draw_rect(board.grow(6), Color(holo, 0.05))
-	draw_rect(board.grow(6), Color(holo, 0.5), false, 1.5)
-
-	var moves := {}
-	if player_turn and not selected.is_empty() and selected.ap > 0:
-		moves = reachable(selected)
-
-	for x in COLS:
-		for y in ROWS:
-			var c := Vector2i(x, y)
-			var r := Rect2(ORIGIN + Vector2(c) * TILE, Vector2(TILE, TILE)).grow(-1)
-			var t: int = grid[x][y]
-			if t == WALL:
-				draw_rect(r, Color(holo, 0.45))
-				draw_rect(r, holo, false, 2.0)
-			elif t == CRATE:
-				draw_rect(r.grow(-10), Color(holo, 0.22))
-				draw_rect(r.grow(-10), Color(holo, 0.8), false, 1.5)
-			else:
-				draw_rect(r, Color(holo, 0.035))
-				if moves.has(c):
-					draw_rect(r, Color(holo, 0.20))
-			if c == hover_cell:
-				draw_rect(r, Color(1, 1, 1, 0.6), false, 1.5)
-
-	for u in units:
-		if u.hp > 0:
-			_draw_unit(u, font)
-
-	# Hit chance preview
-	if player_turn and not selected.is_empty() and selected.ap > 0:
-		var target := unit_at(hover_cell)
-		if not target.is_empty() and target.side == Game.CIS:
-			var ch := hit_chance(selected, target)
-			var text := "%d%%" % ch if ch > 0 else "No shot"
-			var p := _center(hover_cell) + Vector2(-20, -TILE * 0.62)
-			draw_line(_center(selected.cell), _center(hover_cell), Color(1, 0.4, 0.4, 0.5), 1.5)
-			draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UITheme.GOLD)
-
-	for f in _fx:
-		match f.kind:
-			"shot":
-				draw_line(f.a, f.b, Color(f.c, f.t * 3.0), 3.0)
-			"trail":
-				draw_line(f.a, f.b, Color(holo, f.t), 2.0)
-			"text":
-				var p: Vector2 = f.p + Vector2(-14, -20 - (1.0 - f.t) * 26)
-				draw_string(font, p, f.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(f.c, f.t))
-
-
-func _draw_unit(u: Dictionary, font: Font) -> void:
-	var c := _center(u.cell)
-	var side_col: Color = Game.FACTION_COLOR[u.side]
-	var droid: bool = u.t.get("droid", false)
-	if is_same(u, selected):
-		draw_arc(c, TILE * 0.44, 0, TAU, 32, UITheme.GOLD, 3.0)
-	if droid:
-		var pts := PackedVector2Array([c + Vector2(0, -20), c + Vector2(17, 14), c + Vector2(-17, 14)])
-		draw_colored_polygon(pts, Color("b98a4b"))
-		draw_polyline(pts + PackedVector2Array([pts[0]]), side_col, 2.0)
-	else:
-		draw_circle(c, 18, Color("e8ecf2"))
-		draw_arc(c, 18, 0, TAU, 24, side_col, 3.0)
-		draw_rect(Rect2(c + Vector2(-9, -4), Vector2(18, 4)), Color("0b0f17"))
-		draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 10)), Color("0b0f17"))
-	# Rank tag (Privates get none, like in the tracker)
-	if u.label != "":
-		var w := font.get_string_size(u.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8
-		var tag := Rect2(c + Vector2(-w / 2, -TILE / 2 + 1), Vector2(w, 14))
-		draw_rect(tag, Color("0b0f17"))
-		draw_rect(tag, u.color, false, 1.0)
-		draw_string(font, tag.position + Vector2(4, 11), u.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, u.color)
-	# Health pips
-	var pip_w := 5.0
-	var total_w: float = u.max_hp * (pip_w + 1)
-	for i in u.max_hp:
-		var p := c + Vector2(-total_w / 2 + i * (pip_w + 1), TILE / 2 - 9)
-		draw_rect(Rect2(p, Vector2(pip_w, 4)), Color("43b05c") if i < u.hp else Color("2a3850"))
-	# Faded when out of actions
-	if u.side == Game.REPUBLIC and u.ap <= 0 and player_turn:
-		draw_circle(c, 20, Color(0, 0, 0, 0.45))
+	var p := view.unit_screen_pos(target) + Vector2(-24, -10)
+	draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 8, Color.BLACK)
+	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UITheme.GOLD)
 
 
 # ================================================================ UI
@@ -549,7 +510,7 @@ func _build_ui() -> void:
 	side.anchor_left = 1
 	side.anchor_right = 1
 	side.anchor_bottom = 1
-	side.offset_left = -400
+	side.offset_left = -330
 	side.offset_right = -14
 	side.offset_top = 70
 	side.offset_bottom = -14
@@ -614,4 +575,15 @@ func _refresh_ui() -> void:
 	_auto_btn.disabled = busy
 	_heal_btn.visible = not selected.is_empty() and selected.t.get("role", "") == "Medic"
 	_heal_btn.disabled = not can_act or selected.is_empty() or selected.ap <= 0
+	if view and visible:
+		var moves := {}
+		var aim_from := Vector2i(-1, -1)
+		if can_act and not selected.is_empty() and selected.ap > 0:
+			moves = reachable(selected)
+			if not h.is_empty() and h.side == Game.CIS:
+				aim_from = selected.cell
+		view.draw_overlay(moves, hover_cell if can_act else Vector2i(-1, -1), aim_from, hover_cell)
+		for u in units:
+			if u.hp > 0:
+				view.update_unit(u, is_same(u, selected))
 	queue_redraw()

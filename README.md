@@ -16,9 +16,9 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **Holotable:** you walk up to the table and the map flickers on. Each army is a little holo-trooper standing on its planet. Click a planet to see who's there. Pick one of your armies, then click a planet linked by a gold line to jump there. Each army moves once per turn.
 - **Red** is the Republic, **blue** is the Separatists, **grey** is up for grabs. Planets give credits every turn, spend them on new squads.
 - **End turn:** if your army lands on the same planet as droids, a battle starts. Fight it yourself or auto-resolve.
-- **Battles:** each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover and block shots. Medics can heal. Officers aim better.
+- **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Your troopers run, aim and shoot. Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover and block shots. Medics can heal. Officers aim better.
 - Capture every Separatist world to win.
-- Controls: right-drag or Q/E to turn around the table, mouse wheel to zoom. In battle, Tab picks the next trooper.
+- Controls: right-drag or Q/E to turn around the table, mouse wheel to zoom. In battle: WASD to pan, Q/E or middle-drag to turn, wheel to zoom, Tab for the next trooper.
 
 ## Use your own army
 
@@ -39,6 +39,10 @@ Drop files into these folders with the right names and the game picks them up. A
 | Music | `assets/audio/<name>.ogg` | OGG |
 
 Character names and colours live in `data/characters.json`.
+
+## Animations
+
+Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones: idle, run, aim, recoil and falling. It works with the 327th's Source (ValveBiped) skeleton out of the box. Proper animation clips (e.g. from Mixamo) can be added later with Godot's animation retargeting.
 
 ## Write story scenes
 
@@ -67,7 +71,8 @@ scenes/main.tscn          starts the game
 scripts/main.gd           title → story → holotable → battles
 scripts/game_state.gd     campaign rules, planets, turns, enemy AI ("Game" autoload)
 scripts/command_room.gd   3D room, holotable map and side panel
-scripts/battle.gd         grid battles
+scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
+scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker saves
 scripts/vn/               visual novel player and story reader
 story/                    story scripts
