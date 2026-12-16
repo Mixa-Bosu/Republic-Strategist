@@ -57,6 +57,21 @@ const MAX_CATCHUP_DAYS := 30.0       # longest absence that is simulated
 const PAUSE_COOLDOWN := 7.0 * 86400.0  # one pause a week
 const HUTT_GARRISON := 6             # squads guarding each Hutt world
 const HUTT_EXPAND_CHANCE := 0.004    # per tick: they almost never expand
+const PROMO_LADDER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
+const GENERALS := [
+	{"id": "dorn", "name": "General Kalvex Dorn", "home": "geonosis"},
+	{"id": "tx94", "name": "Tactical Droid TX-94", "home": "muunilinst"},
+	{"id": "vell", "name": "Admiral Rhazz Vell", "home": "serenno"},
+	{"id": "sabrax", "name": "Overseer Sabrax", "home": "mustafar"},
+]
+const GENERAL_BOUNTY := 400
+const LOAN_JEDI := [
+	{"name": "Jedi Master Oren Talvi", "rank": "jedi-general"},
+	{"name": "Jedi Knight Sela Marr", "rank": "jedi-commander"},
+	{"name": "Jedi Knight Dov Kesh", "rank": "jedi-commander"},
+]
+const JEDI_LOAN_SECONDS := 2.0 * 86400.0   # the Council wants them back after 2 days
+const STANDING_NAMES := ["Stranger", "Known face", "Trusted", "Partner"]
 const HOME_SIEGE_STEPS := 18         # steps to take your home world (3 hours, online only)
 
 var phase := "new"           # new -> tutorial -> travel -> campaign
@@ -86,6 +101,12 @@ var hyperdrive := 1.0        # fleet speed multiplier (station upgrade)
 var hold := false            # main.gd holds the clock while a battle is being fought
 var away := {}               # what happened while you were away (filled by catch_up)
 var _quiet := false          # no alert sounds while catching up
+var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
+var last_drop_day := ""      # local date of the last daily supply drop
+var drop_streak := 0
+var generals_down := {}      # general id -> true once beaten
+var standing := 0            # reputation with the station traders
+var bounties := {}           # station id -> {target, reward, taken}
 
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
@@ -139,6 +160,22 @@ func new_campaign(from_tracker: bool = false) -> void:
 			add_army(make_droid_army(3 if pid in Galaxy.CAPITALS else 1 + randi() % 2), CIS, pid)
 		elif planets[pid].owner == HUTT:
 			add_army(make_hutt_army(HUTT_GARRISON), HUTT, pid)
+	promotions.clear()
+	generals_down.clear()
+	bounties.clear()
+	standing = 0
+	last_drop_day = ""
+	drop_streak = 0
+	for g in GENERALS:
+		var here := armies_at(g.home, CIS)
+		if here.is_empty():
+			continue
+		var staff := {"name": "%s's staff" % g.name, "troopers": [
+			{"name": g.name, "rank": "commander", "role": "", "droid": true, "boss": true, "general": g.id},
+			{"name": "Super Battle Droid", "rank": "corporal", "role": "", "droid": true},
+			{"name": "Super Battle Droid", "rank": "corporal", "role": "", "droid": true}]}
+		here[0].squads.append(staff)
+		_tag(staff)
 	changed.emit()
 
 
@@ -778,7 +815,13 @@ func catch_up(offline: bool) -> void:
 	_quiet = offline
 	if offline:
 		away = {"since": now - maxf(0.0, now - minf(next_tick_at, next_income_at)), "taken": [], "lost": [],
-			"won": 0, "fought": 0, "credits": 0}
+			"won": 0, "fought": 0, "credits": 0, "promoted": promotions.size()}
+	var drop := daily_drop()
+	if not drop.is_empty():
+		if offline:
+			away.drop = drop
+		else:
+			message.emit("📦 Daily supply drop: +%d credits (day %d streak)." % [drop.gain, drop.streak])
 	while game_over == "" and (next_tick_at <= now or next_income_at <= now):
 		if next_income_at <= next_tick_at:
 			_income_step(offline)
@@ -806,6 +849,8 @@ func catch_up(offline: bool) -> void:
 		if not hs.is_empty():
 			hs.turns = mini(hs.turns, HOME_SIEGE_STEPS - 6)
 			away["home_siege"] = true
+	if offline:
+		away.promoted = promotions.size() - int(away.get("promoted", 0))
 	if steps > 0 or offline:
 		changed.emit()
 
@@ -829,6 +874,7 @@ func _income_step(offline: bool) -> void:
 	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
 	_run_factories()
 	_ai_recruit()
+	_end_jedi_loans()
 	if offline and away.has("credits"):
 		away.credits += gain
 	elif not offline:
@@ -902,6 +948,8 @@ func buy(station_id: String, item_id: String) -> String:
 			item = it
 	if item.is_empty() or credits[REPUBLIC] < item.cost:
 		return "Not enough credits."
+	if standing < int(item.get("standing", 0)):
+		return "The traders don't know you well enough yet. Run their bounties."
 	var text := ""
 	match item_id:
 		"bacta":
@@ -924,6 +972,16 @@ func buy(station_id: String, item_id: String) -> String:
 				text = "Slicer intel: droids massing at %s, target %s, launch in %s." % [
 					planets[ai_op.staging].name, planets[ai_op.target].name,
 					duration_text(maxi(0, ai_op.launch - turn) * TICK_SECONDS)]
+		"armour":
+			var n := 0
+			for sq in ship.squads:
+				for t in sq.troopers:
+					if not t.get("hero", false) and int(t.get("armour", 0)) == 0:
+						t.armour = 1
+						n += 1
+			if n == 0:
+				return "Everyone aboard already wears it."
+			text = "%d troopers fitted with prototype armour (+1 health)." % n
 		"hyperdrive":
 			if hyperdrive > 1.0:
 				return "Your hyperdrives are already tuned."
@@ -1132,6 +1190,7 @@ func _run_ai() -> void:
 		add_army({"name": "Droid Garrison", "squads": [squads.pop_back()]}, CIS, stage)
 	if not squads.is_empty():
 		var fleet := add_army({"name": "Separatist Fleet", "squads": squads}, CIS, stage)
+		_maybe_general_leads(fleet)
 		fleet.path = [ai_op.target]
 		fleet.hop = lane_turns(stage, ai_op.target)
 		_report("Separatist fleet launched from %s towards %s! ETA %s." % [
@@ -1231,6 +1290,9 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 						t.wounded = true
 		else:
 			for s in a.squads:
+				for t in s.troopers:
+					if t.get("boss", false) and not keep.has(t.uid):
+						_general_down(t)
 				s.troopers = s.troopers.filter(func(t): return keep.has(t.uid))
 			a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
 			if a.squads.is_empty():
@@ -1241,6 +1303,8 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			_retreat(a)
 	if winner != REPUBLIC and away.has("lost"):
 		away.lost.append(planets[planet_id].name)
+	if winner == REPUBLIC:
+		_pay_bounties(planet_id)
 	changed.emit()
 
 
@@ -1272,11 +1336,13 @@ func auto_resolve(planet_id: String) -> String:
 	if not field.is_empty():
 		for t in field.squad.troopers:
 			if not t.get("wounded", false):
-				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp})
+				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0)) + (3 if t.get("look", "") == "jedi" else 0)})
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
 			for t in sq.troopers:
 				var tough := 2 if t.get("hutt", false) else 0
+				if t.get("boss", false):
+					tough = 10
 				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp})
 	for k in defence_of(planet_id) * 2:
 		if sides[CIS].is_empty():
@@ -1301,6 +1367,10 @@ func auto_resolve(planet_id: String) -> String:
 	if not sides[CIS].is_empty():
 		var foes := enemies_at(planet_id)
 		winner = foes[0].faction if not foes.is_empty() else CIS
+	# Everyone who stood on the field and made it learned something.
+	if not field.is_empty():
+		for u in sides[REPUBLIC]:
+			award_xp(u.t, 2 if sides[CIS].is_empty() else 1)
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
@@ -1337,7 +1407,8 @@ func save_game() -> void:
 		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 3,
 		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
 		"pause_from": pause_from, "pause_until": pause_until, "pause_ready_at": pause_ready_at,
-		"hyperdrive": hyperdrive,
+		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
+		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1376,6 +1447,12 @@ func load_game() -> bool:
 	pause_until = data.get("pause_until", 0.0)
 	pause_ready_at = data.get("pause_ready_at", 0.0)
 	hyperdrive = data.get("hyperdrive", 1.0)
+	promotions = data.get("promotions", [])
+	last_drop_day = data.get("last_drop_day", "")
+	drop_streak = data.get("drop_streak", 0)
+	generals_down = data.get("generals_down", {})
+	standing = data.get("standing", 0)
+	bounties = data.get("bounties", {})
 	hold = false
 	_run_buildings()
 	changed.emit()
@@ -1384,3 +1461,184 @@ func load_game() -> bool:
 
 static func _turns(n: int) -> String:
 	return duration_text(n * TICK_SECONDS)
+
+
+# ================================================================ veterans, supply drops, generals, bounties
+
+func _promo_need(rank: String) -> int:
+	return 3 + 2 * maxi(0, PROMO_LADDER.find(rank))
+
+
+## Battle experience. Enough of it and a trooper goes up a rank (up to Captain).
+func award_xp(t: Dictionary, n: int) -> void:
+	if t.get("droid", false) or t.get("hero", false) or n <= 0:
+		return
+	t.xp = int(t.get("xp", 0)) + n
+	var i := PROMO_LADDER.find(t.rank)
+	if i == -1 or i >= PROMO_LADDER.size() - 1:
+		return
+	if t.xp < _promo_need(t.rank):
+		return
+	t.xp -= _promo_need(t.rank)
+	var old: String = t.rank
+	t.rank = PROMO_LADDER[i + 1]
+	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
+		"tracker_id": t.get("tracker_id", ""), "at": _now()})
+	if not _quiet:
+		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
+
+
+func xp_progress(t: Dictionary) -> String:
+	var i := PROMO_LADDER.find(t.rank)
+	if i == -1 or i >= PROMO_LADDER.size() - 1:
+		return ""
+	return "XP %d/%d" % [int(t.get("xp", 0)), _promo_need(t.rank)]
+
+
+## Promotions as text you can paste next to your tracker.
+func promotions_text() -> String:
+	var lines := []
+	for p in promotions:
+		var who: String = p.name if p.num == "" else "%s %s" % [p.num, p.name]
+		lines.append("%s: %s -> %s" % [who, rank_info(p.from).n, rank_info(p.to).n])
+	return "\n".join(lines)
+
+
+static func _local_day(unix: float) -> String:
+	var bias: int = Time.get_time_zone_from_system().get("bias", 0)
+	return Time.get_date_string_from_unix_time(int(unix) + bias * 60)
+
+
+## Once per (local) day: a supply drop. Log in on days in a row for more.
+func daily_drop() -> Dictionary:
+	if phase != "campaign" or game_over != "":
+		return {}
+	var now := _now()
+	var today := _local_day(now)
+	if today == last_drop_day:
+		return {}
+	drop_streak = mini(drop_streak + 1, 7) if last_drop_day == _local_day(now - 86400.0) else 1
+	last_drop_day = today
+	var gain := 100 + 50 * drop_streak
+	credits[REPUBLIC] += gain
+	queue_save()
+	return {"gain": gain, "streak": drop_streak}
+
+
+func general_alive(id: String) -> bool:
+	return not generals_down.has(id)
+
+
+## Now and then a Separatist general takes the field with an offensive.
+func _maybe_general_leads(fleet: Dictionary) -> void:
+	if turn < 144 or randf() > 0.25:
+		return
+	for a in armies:
+		if a.faction != CIS or a == fleet:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if t.get("boss", false):
+					a.squads.erase(sq)
+					fleet.squads.append(sq)
+					if a.squads.is_empty():
+						armies.erase(a)
+					_report("⚠ %s is leading this attack personally." % t.name)
+					return
+
+
+func _general_down(t: Dictionary) -> void:
+	generals_down[t.get("general", t.name)] = true
+	credits[REPUBLIC] += GENERAL_BOUNTY
+	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, GENERAL_BOUNTY])
+	_lend_jedi()
+
+
+## The Republic can't spare many Jedi. After a general falls the Council may
+## lend you one for two days, and only ever one at a time.
+func _lend_jedi() -> void:
+	for a in armies:
+		for sq in a.squads:
+			for t in sq.troopers:
+				if t.has("loan_until"):
+					return
+	if randf() > 0.5:
+		return
+	var pick: Dictionary = LOAN_JEDI[randi() % LOAN_JEDI.size()]
+	var ven := {}
+	for a in armies:
+		if a.faction == REPUBLIC and a.get("ship", "") == "venator" and not a.squads.is_empty():
+			ven = a
+			break
+	if ven.is_empty():
+		return
+	var squad: Dictionary = ven.squads[0]
+	squad.troopers.append({"name": pick.name, "rank": pick.rank, "role": "Jedi", "look": "jedi", "hero": true,
+		"loan_until": _now() + JEDI_LOAN_SECONDS})
+	_tag(squad)
+	_report("The Jedi Council sends %s to join %s for two days." % [pick.name, squad.name])
+
+
+func _end_jedi_loans() -> void:
+	var now := _now()
+	for a in armies:
+		for sq in a.squads:
+			for t in sq.troopers.duplicate():
+				if t.has("loan_until") and now >= float(t.loan_until):
+					sq.troopers.erase(t)
+					_report("%s has been recalled to Coruscant." % t.name)
+
+
+func standing_name() -> String:
+	return STANDING_NAMES[clampi(standing, 0, STANDING_NAMES.size() - 1)]
+
+
+## The job on a station's bounty board: clear the enemy off a nearby world.
+func bounty_at(station_id: String) -> Dictionary:
+	var b: Dictionary = bounties.get(station_id, {})
+	if not b.is_empty() and not enemies_at(b.target).is_empty():
+		return b
+	# Find enemy troops within 3 jumps (not the Hutts: the traders work for them).
+	var seen := {station_id: 0}
+	var queue := [station_id]
+	var options := []
+	while not queue.is_empty():
+		var pid: String = queue.pop_front()
+		if seen[pid] >= 3:
+			continue
+		for l in planets[pid].links:
+			if seen.has(l):
+				continue
+			seen[l] = seen[pid] + 1
+			queue.append(l)
+			if not armies_at(l, CIS).is_empty() and planets[l].owner != HUTT:
+				options.append(l)
+	if options.is_empty():
+		bounties.erase(station_id)
+		return {}
+	var target: String = options[randi() % options.size()]
+	b = {"target": target, "reward": 150 + 60 * int(seen[target]), "taken": false}
+	bounties[station_id] = b
+	return b
+
+
+func take_bounty(station_id: String) -> String:
+	if docked_ship(station_id).is_empty():
+		return "Dock a small ship here first."
+	var b := bounty_at(station_id)
+	if b.is_empty():
+		return "No work on the board right now."
+	b.taken = true
+	changed.emit()
+	return "Bounty taken: clear the droids off %s for %d credits." % [planets[b.target].name, b.reward]
+
+
+func _pay_bounties(planet_id: String) -> void:
+	for st in bounties.keys():
+		var b: Dictionary = bounties[st]
+		if b.taken and b.target == planet_id and armies_at(planet_id, CIS).is_empty():
+			credits[REPUBLIC] += b.reward
+			standing = mini(standing + 1, STANDING_NAMES.size() - 1)
+			bounties.erase(st)
+			_report("Bounty paid at %s: +%d credits. The traders now see you as: %s." % [
+				planets[st].name, b.reward, standing_name()])

@@ -120,9 +120,10 @@ const STATIONS := [
 const SHOP := [
 	{"id": "bacta", "name": "Bacta crate", "cost": 80, "about": "Heals every wounded trooper aboard your ship."},
 	{"id": "slicer", "name": "Slicer intel", "cost": 100, "about": "A slicer digs up the Separatists' next target."},
-	{"id": "hyperdrive", "name": "Hyperdrive tune-up", "cost": 220, "about": "All your ships fly 25% faster. One-off."},
-	{"id": "turbolaser", "name": "Turbolaser battery", "cost": 260, "about": "+1 defence at your closest world: it fires on attackers before the fight."},
-	{"id": "shield", "name": "Shield generator", "cost": 420, "about": "+2 defence at your closest world."},
+	{"id": "hyperdrive", "name": "Hyperdrive tune-up", "cost": 220, "standing": 1, "about": "All your ships fly 25% faster. One-off."},
+	{"id": "turbolaser", "name": "Turbolaser battery", "cost": 260, "standing": 1, "about": "+1 defence at your closest world: it fires on attackers before the fight."},
+	{"id": "shield", "name": "Shield generator", "cost": 420, "standing": 2, "about": "+2 defence at your closest world."},
+	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "Every clone aboard gets +1 health for good."},
 ]
 
 ## Separatist strongholds: take all of these to win the war.

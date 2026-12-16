@@ -187,9 +187,17 @@ func _next_battle() -> void:
 	for a in Game.enemies_at(pid):
 		foes += Game.army_size(a)
 		hutts = hutts or a.faction == Game.HUTT
+	var boss := ""
+	for a in Game.enemies_at(pid):
+		for sq in a.squads:
+			for t in sq.troopers:
+				if t.get("boss", false):
+					boss = t.name
 	var guns := Game.defence_of(pid)
 	_prompt_text.text = "Contact at %s!\n%d troopers on the field vs %d %s.%s" % [Game.planets[pid].name, rep,
 		foes, "Hutt enforcers" if hutts else "droids", "\nDefences in orbit: %d" % guns if guns > 0 else ""]
+	if boss != "":
+		_prompt_text.text += "\n★ %s is here!" % boss
 	_prompt.set_meta("planet", pid)
 	_prompt.show()
 	Sfx.play("alert")
@@ -237,7 +245,7 @@ func _open_army() -> void:
 func _show_away() -> void:
 	var a := Game.away
 	Game.away = {}
-	if a.is_empty() or Time.get_unix_time_from_system() - float(a.get("since", 0.0)) < 600.0:
+	if a.is_empty() or (Time.get_unix_time_from_system() - float(a.get("since", 0.0)) < 600.0 and not a.has("drop")):
 		return
 	if _away_panel == null:
 		_away_panel = PanelContainer.new()
@@ -247,8 +255,8 @@ func _show_away() -> void:
 		_away_panel.anchor_bottom = 0.5
 		_away_panel.offset_left = -260
 		_away_panel.offset_right = 260
-		_away_panel.offset_top = -150
-		_away_panel.offset_bottom = 150
+		_away_panel.offset_top = -190
+		_away_panel.offset_bottom = 190
 		_away_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.97), UITheme.ORANGE, 0, 18))
 		_ui.add_child(_away_panel)
 	for c in _away_panel.get_children():
@@ -263,6 +271,10 @@ func _show_away() -> void:
 		"%d battles fought, %d won" % [a.get("fought", 0), a.get("won", 0)]]
 	if not a.get("lost", []).is_empty():
 		lines.append("Battles lost at: %s" % ", ".join(a.lost))
+	if a.has("drop"):
+		lines.append("📦 Daily supply drop: +%d credits (day %d streak)" % [a.drop.gain, a.drop.streak])
+	if int(a.get("promoted", 0)) > 0:
+		lines.append("⭐ %d promotions. See Army > Promotions." % a.promoted)
 	if a.get("home_siege", false):
 		lines.append("⚠ Droids are besieging %s! You have about an hour." % Game.planets[Game.HOME].name)
 	if not a.get("taken", []).is_empty():

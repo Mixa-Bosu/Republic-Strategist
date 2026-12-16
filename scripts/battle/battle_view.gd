@@ -184,6 +184,8 @@ func _add_unit(u: Dictionary) -> void:
 	var team: Color = Game.FACTION_COLOR[u.side]
 	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
 	node.add_child(rig)
+	if u.t.get("boss", false):
+		rig.scale *= 1.35   # generals stand out on the field
 	# Team ring on the ground.
 	var ring := MeshInstance3D.new()
 	var tor := TorusMesh.new()

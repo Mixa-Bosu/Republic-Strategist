@@ -22,6 +22,11 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **The Separatists plan:** every 3-5 hours (sooner as the war goes on) they mass droids next to a target. You get an intel report (blue ring = where they're massing, red ring = the target) and about an hour to react before the fleet launches.
 - **The Hutts** hold Hutt Space (Nal Hutta, Nar Shaddaa, Ylesia, Toydaria). They almost never expand, and their worlds are very heavily guarded.
 - **Space stations** (cyan diamonds) sit between worlds. Only small ships like Mixoo-1 can dock. Each one is a shop: bacta, slicer intel, a hyperdrive tune-up, turbolaser batteries and shield generators.
+- **Veterans:** clones earn XP in battle (1 for fighting, 1 for winning, 1 per kill) and get promoted, up to Captain. **Army > Promotions** lists them with a **Copy for tracker** button so you can update your real ranks.
+- **Daily supply drop:** the first time you play each day you get free credits. Come back on days in a row for more (up to a 7-day streak).
+- **Separatist generals:** General Kalvex Dorn, Tactical Droid TX-94, Admiral Rhazz Vell and Overseer Sabrax guard the strongholds. After the first day they sometimes lead an attack in person. They're big, tough and accurate. Beat one for a 400 credit bounty.
+- **Jedi are rare:** the Republic can't spare many. When a general falls, the Jedi Council *may* lend you a Jedi for two days, and only one at a time.
+- **Station bounties:** each station's board offers a job clearing droids off a nearby world. Finishing jobs raises your standing with the traders (Stranger, Known face, Trusted, Partner), which unlocks better gear: hyperdrive tune-up and turbolasers, then shields, then prototype armour (+1 health for every clone aboard).
 - **Ships defend:** a ship left in orbit guards that world. Only **one detachment** fights at a time (the fittest one there); the rest wait aboard. Venators and bought defences fire on attackers before the battle starts.
 - **Win** by taking the 5 Separatist strongholds: Raxus, Geonosis, Muunilinst, Serenno and Mustafar.
 - **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:

@@ -5,7 +5,7 @@ extends Control
 ##                   and who's still on the way in through the docks.
 ##  ARMOURY:         a headshot card for every clone you have in the game.
 
-const CARD := Vector2(150, 206)
+const CARD := Vector2(150, 222)
 
 var _tab := "oob"
 var _tabs := {}
@@ -34,7 +34,7 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 26)
 	root.add_child(head)
 	head.add_child(UITheme.label("ARMY", 34, UITheme.ORANGE))
-	for k in [["oob", "Order of battle"], ["armoury", "Armoury"]]:
+	for k in [["oob", "Order of battle"], ["armoury", "Armoury"], ["promos", "Promotions"]]:
 		var b := UITheme.button(k[1], _select.bind(k[0]))
 		b.flat = true
 		head.add_child(b)
@@ -94,6 +94,8 @@ func _rebuild() -> void:
 	_count.text = "%d clones in the field · %d inbound" % [troopers.size(), _inbound_count()]
 	if _tab == "oob":
 		_body.add_child(_order_of_battle())
+	elif _tab == "promos":
+		_body.add_child(_promotions())
 	else:
 		_body.add_child(_armoury(troopers))
 
@@ -331,6 +333,9 @@ func _card(e: Dictionary) -> Control:
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.custom_minimum_size.x = CARD.x - 12
 	col.add_child(sub)
+	var xp := Game.xp_progress(t)
+	if xp != "":
+		col.add_child(UITheme.label(xp, 11, UITheme.ORANGE))
 	return panel
 
 
@@ -340,3 +345,46 @@ func _badge(text: String, col: Color) -> PanelContainer:
 	var l := UITheme.label(text, 11, col.lerp(Color.WHITE, 0.3))
 	p.add_child(l)
 	return p
+
+
+# ================================================================ promotions
+
+## Who got promoted in the field, newest first, with a button that copies the
+## list so you can update the clone army tracker.
+func _promotions() -> Control:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 8)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var info := UITheme.label("Clones earn XP in battle: 1 for fighting, 1 for winning, 1 per kill. Enough XP and they go up a rank (up to Captain).", 14, UITheme.MUTED, true)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	if Game.promotions.is_empty():
+		col.add_child(UITheme.label("No promotions yet. Get your troops into a fight!", 16, UITheme.TEXT))
+		return col
+	row.add_child(UITheme.button("Copy for tracker", func():
+		DisplayServer.clipboard_set(Game.promotions_text())
+		_count.text = "Copied %d promotions" % Game.promotions.size()))
+	row.add_child(UITheme.button("Clear list", func():
+		Game.promotions.clear()
+		Game.queue_save()
+		_rebuild()))
+	for p in Game.promotions:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		var who := UITheme.label(p.name if p.num == "" else "%s  %s" % [p.num, p.name], 17, UITheme.TEXT)
+		who.custom_minimum_size.x = 320
+		line.add_child(who)
+		var a := Ranks.info(p.from)
+		var b := Ranks.info(p.to)
+		line.add_child(UITheme.label(a.n, 15, Color(a.c)))
+		line.add_child(UITheme.label("▸", 15, UITheme.MUTED))
+		line.add_child(UITheme.label(b.n, 15, Color(b.c)))
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(gap)
+		line.add_child(UITheme.label(Game.duration_text(Time.get_unix_time_from_system() - float(p.at)) + " ago", 13, UITheme.MUTED))
+		col.add_child(line)
+	return col

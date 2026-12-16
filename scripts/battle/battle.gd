@@ -225,6 +225,13 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		"officer":
 			u.aim += 10
 			u.hp += 2
+	u.hp += int(t.get("armour", 0))
+	if t.get("boss", false):
+		# A Separatist general: tough, sharp-eyed and hits hard.
+		u.hp += 10
+		u.aim += 15
+		u.dmg += 1
+		u.label = "★"
 	u.max_hp = u.hp
 	return u
 
@@ -333,6 +340,7 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 	if hit:
 		target.hp -= dmg
 		if target.hp <= 0:
+			u.kills = int(u.get("kills", 0)) + 1
 			_log_msg("%s drops %s! (%d%%)" % [who, target.t.name, chance])
 		else:
 			_log_msg("%s hits %s for %d. (%d%%)" % [who, target.t.name, dmg, chance])
@@ -475,6 +483,11 @@ func _finish(winner: String) -> void:
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2).timeout
+	if not tutorial:
+		# Experience: 1 for fighting, +1 for a win, +1 per kill.
+		for u in units:
+			if u.side == Game.REPUBLIC:
+				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)))
 	var survivors := {}
 	for k in reserves:
 		survivors[k] = reserves[k].duplicate()

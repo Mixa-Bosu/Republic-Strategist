@@ -733,12 +733,27 @@ func _station_panel(pid: String) -> void:
 	if ship.is_empty():
 		_army_list.add_child(UITheme.label("Send a small ship like Mixoo-1 here to trade.", 14, UITheme.MUTED, true))
 		return
-	_army_list.add_child(UITheme.label("%s is docked." % ship.name, 15, UITheme.GOLD))
+	_army_list.add_child(UITheme.label("%s is docked.  Standing: %s" % [ship.name, Game.standing_name()], 15, UITheme.GOLD))
+	# Bounty board: clear a nearby world, earn credits and the traders' trust.
+	var bounty := Game.bounty_at(pid)
+	if not bounty.is_empty():
+		var tgt: String = Game.planets[bounty.target].name
+		if bounty.taken:
+			_army_list.add_child(UITheme.label("BOUNTY TAKEN: clear the droids off %s · %d credits" % [tgt, bounty.reward], 14, UITheme.ORANGE, true))
+		else:
+			var bb := UITheme.button("Take bounty: %s · %d" % [tgt, bounty.reward], func():
+				toast(Game.take_bounty(pid))
+				refresh())
+			bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_army_list.add_child(bb)
+			_army_list.add_child(UITheme.label("Clear the droids off %s. Pays credits and raises your standing." % tgt, 12, UITheme.MUTED, true))
 	for it in Galaxy.SHOP:
-		var b := UITheme.button("%s  ·  %d" % [it.name, it.cost], func():
+		var need := int(it.get("standing", 0))
+		var locked := Game.standing < need
+		var b := UITheme.button(("🔒 %s  ·  %s" % [it.name, Game.STANDING_NAMES[need]]) if locked else "%s  ·  %d" % [it.name, it.cost], func():
 			toast(Game.buy(pid, it.id))
 			refresh())
-		b.disabled = Game.credits[Game.REPUBLIC] < it.cost
+		b.disabled = locked or Game.credits[Game.REPUBLIC] < it.cost
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_army_list.add_child(b)
 		_army_list.add_child(UITheme.label(it.about, 12, UITheme.MUTED, true))
