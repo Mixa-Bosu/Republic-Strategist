@@ -47,6 +47,8 @@ Drop files into these folders with the right names and the game picks them up. A
 | Character sprites | `assets/vn/characters/<character>_<expression>.png` (e.g. `kaela_neutral.png`) | Transparent PNG, ~1080 px tall, all on the same canvas size |
 | Holotable model | `assets/models/holotable.glb` | glTF binary, metres, Y-up, top of the table at ~1 m |
 | Trooper model | `assets/models/clone_trooper.glb` or `clone_trooper.fbx` | Any size, it's scaled to 1.8 m. Put FBX textures (`.jpg`/`.png`) in the same folder. If it faces the wrong way, change `TROOPER_TURN` in `scripts/command_room.gd` |
+| Officer model (Commander Rook) | `assets/models/clone_officer.fbx` | Same rig and textures as the trooper |
+| Battle and planet models | `assets/models/b1_droid.glb`, `laat.glb`, `v19_torrent.glb`, `planet_*.glb` | Any size, scaled to fit |
 | Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
 | Music | `assets/audio/<name>.ogg` | OGG |
 
@@ -54,7 +56,9 @@ Character names and colours live in `data/characters.json`.
 
 ## Animations
 
-Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones: idle, run, aim, recoil and falling. It works with the 327th's Source (ValveBiped) skeleton out of the box. Proper animation clips (e.g. from Mixamo) can be added later with Godot's animation retargeting.
+Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones, Garry's Mod style: a smooth walk cycle with knee bend and hip sway, rifle held in both hands at port arms, shouldered when aiming, recoil and falling. Units follow smooth curved paths between tiles. Around the holotable one trooper leans on the table and the 327th officer stands back with his arms crossed. It works with the 327th's Source (ValveBiped) skeleton out of the box.
+
+Battles open with a LAAT/i dropping your squad off, and V-19 Torrents fly over every so often. B1 droids march with their E-5s.
 
 ## Write story scenes
 
@@ -83,6 +87,7 @@ scenes/main.tscn          starts the game
 scripts/main.gd           title → story → tutorial → holotable → battles
 scripts/game_state.gd     campaign rules, planets, buildings, saves, enemy AI ("Game" autoload)
 scripts/command_room.gd   3D room, camera and side panel around the holotable
+scripts/room_dressing.gd  the dark command room: walls, consoles, screens, window
 scripts/holo_map.gd       the holographic galaxy: regions, territory, routes, fleets
 scripts/galaxy.gd         the galaxy data: worlds, regions, hyperspace routes
 scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
@@ -98,4 +103,9 @@ assets/                   your art, models and music
 ## Credits
 
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
-- 327th clone trooper model: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- 327th clone trooper and officer models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Planets: ["Theia Prime D - Habitable Earth-like World"](https://skfb.ly/pPMMW), ["Theia Prime A - Molten lava planet"](https://skfb.ly/pPMrp) and ["Theia Prime C: Custom Sci-Fi Planet system"](https://skfb.ly/pPADJ) by ADITYA 3D, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- The droid, gunship, fighter and planet models were simplified and their textures shrunk to keep the download small.

@@ -16,7 +16,7 @@ const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many met
 const HOLO_Y := 1.30          # height of the projected map
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const ZOOM_MIN := 0.35
-const ZOOM_MAX := 4.5
+const ZOOM_MAX := 3.6
 
 var holo: HoloMap
 var selected_planet := "":
@@ -39,6 +39,7 @@ var _intro_playing := false
 var _dragging := false
 var _panning := false
 var _time := 0.0
+var _dressing := {}
 
 # HUD
 var _turn_label: Label
@@ -103,27 +104,25 @@ func _build_room() -> void:
 	top.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(top)
 
-	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(16, 16)
-	floor_mesh.mesh = plane
-	floor_mesh.material_override = _mat(Color("161c26"), 0.0, 0.6)
-	add_child(floor_mesh)
+	_dressing = RoomDressing.build(self)
 
 	var table := Models.load_model(HOLOTABLE_MODELS)
 	if table == null:
 		table = _placeholder_table()
 	add_child(table)
 
-	# Troopers standing around the table, leaving your side (front) open.
-	var spots := [Vector3(-2.0, 0, -0.9), Vector3(2.0, 0, -0.9)]
-	for i in spots.size():
-		var t := Models.make_trooper(TROOPER_HEIGHT)
-		if t == null:
-			t = _placeholder_trooper(Color("e8ecf2"))
-		t.position = spots[i]
-		add_child(t)
-		t.look_at(Vector3(0, t.position.y, 0), Vector3.UP, true)
+	# Two troopers at the table: one leaning over the map, one standing back
+	# with his arms crossed. Your side (front) stays open.
+	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "", false)
+	leaner.pose = "lean"
+	leaner.position = Vector3(-1.0, 0.08, -1.0)
+	add_child(leaner)
+	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
+	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
+	watcher.pose = "crossed"
+	watcher.position = Vector3(2.6, 0.08, -1.3)
+	add_child(watcher)
+	watcher.look_at(Vector3(0, watcher.position.y, 0), Vector3.UP, true)
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -228,6 +227,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	RoomDressing.animate(_dressing, _time)
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
@@ -310,10 +310,10 @@ func play_intro() -> void:
 	_layer.visible = false
 	holo.scale = Vector3(1, 0.02, 1)
 	_focus = Vector3.ZERO
-	_set_view(-0.9, 16.0, 7.0)
+	_set_view(-0.9, 16.0, 5.0)
 	var home := home_focus()
 	var tw := create_tween().set_parallel(true)
-	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 58.0, t), lerpf(7.0, 3.2, t)), 0.0, 1.0, 2.4) \
+	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 58.0, t), lerpf(5.0, 3.2, t)), 0.0, 1.0, 2.4) \
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(holo, "scale", Vector3.ONE, 0.7).set_delay(1.6) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

@@ -21,6 +21,11 @@ var _cam_pitch := 58.0
 var _cam_dist := 24.0
 var _dragging := false
 var _sun: DirectionalLight3D
+var _flyby_timer := -1.0
+const LAAT_TURN := 0.0   # spin if the gunship flies sideways
+const V19_TURN := 0.0
+const LAAT_MODELS := ["res://assets/models/laat.glb"]
+const V19_MODELS := ["res://assets/models/v19_torrent.glb"]
 
 
 func _ready() -> void:
@@ -100,6 +105,9 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 
 	for u in units:
 		_add_unit(u)
+	if not indoor:
+		_fly_in(units)
+		_flyby_timer = randf_range(6.0, 12.0)
 
 	_cam_target = Vector3(3.0, 0, 1.0)
 	_cam_yaw = 0.0
@@ -123,6 +131,9 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 			continue
 		p.y = ground_height(p.x, p.z) - 0.3
 		var big := rng.randf_range(4.0, 16.0) if rng.randf() < 0.6 else rng.randf_range(1.0, 2.0)
+		# Keep the camera side low so giant spires don't block the view.
+		if p.z > 0.0:
+			big = minf(big, rng.randf_range(1.0, 3.6))
 		var n: Node3D
 		if big > 3.0:
 			n = Terrain.make_tall(b.tall, rng, rock_col.darkened(rng.randf() * 0.2), big)
@@ -249,16 +260,27 @@ func move_unit(u: Dictionary, path: Array) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	var node: Node3D = v.node
 	v.rig.state = TrooperRig.RUN
-	var tw := create_tween()
-	var step := 0.26
-	var prev := node.position
+	# A smooth curve through the cells, so troopers round corners instead of
+	# snapping, and turn to face where they're heading.
+	var curve := Curve3D.new()
+	curve.add_point(node.position)
 	for c in path:
-		var p := cell_pos(c)
-		var dir := p - prev
-		var yaw := atan2(dir.x, dir.z)
-		tw.tween_callback(func(): node.rotation.y = yaw)
-		tw.tween_property(node, "position", p, step)
-		prev = p
+		curve.add_point(cell_pos(c))
+	for i in range(1, curve.point_count - 1):
+		var d := (curve.get_point_position(i + 1) - curve.get_point_position(i - 1)) * 0.22
+		curve.set_point_in(i, -d)
+		curve.set_point_out(i, d)
+	var length := curve.get_baked_length()
+	var step := 0.3
+	var time := step * path.size()
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		var at := curve.sample_baked(t * length, true)
+		var ahead := curve.sample_baked(minf(t * length + 0.4, length), true)
+		var dir := ahead - at
+		if dir.length() > 0.01:
+			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), 0.35)
+		node.position = at, 0.0, 1.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
 	return step * path.size() + 0.1
 
@@ -446,6 +468,11 @@ func camera_input(event: InputEvent) -> bool:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _flyby_timer > 0.0:
+		_flyby_timer -= delta
+		if _flyby_timer <= 0.0:
+			_flyby()
+			_flyby_timer = randf_range(14.0, 25.0)
 	var pan := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Input.is_key_pressed(KEY_A): pan.x -= 1
 	if Input.is_key_pressed(KEY_D): pan.x += 1
@@ -462,3 +489,77 @@ func _process(delta: float) -> void:
 		_cam_target.z = clampf(_cam_target.z, -15, 15)
 		_cam_yaw += turn * delta * 1.5
 		_update_camera()
+
+
+# ================================================================ air support
+
+## A model scaled so its longest side is length metres, nose along +Z.
+func _air_model(paths: Array, length: float, turn_deg: float) -> Node3D:
+	var m := Models.load_model(paths)
+	if m == null:
+		return null
+	var b := Models.bounds(m, Transform3D.IDENTITY)
+	var big: float = max(b.size.x, max(b.size.y, b.size.z))
+	var holder := Node3D.new()
+	var spin := Node3D.new()
+	spin.rotation_degrees.y = turn_deg
+	holder.add_child(spin)
+	m.scale = Vector3.ONE * (length / big)
+	m.position = -b.get_center() * (length / big)
+	spin.add_child(m)
+	return holder
+
+
+## The battle opens with a LAAT/i gunship dropping your squad off: it swoops
+## in, hovers over them, then climbs away.
+func _fly_in(units: Array) -> void:
+	var centre := Vector3.ZERO
+	var n := 0
+	for u in units:
+		if u.side == Game.REPUBLIC:
+			centre += cell_pos(u.cell)
+			n += 1
+	if n == 0:
+		return
+	centre /= n
+	var laat := _air_model(LAAT_MODELS, 12.0, LAAT_TURN)
+	if laat == null:
+		return
+	_fx.add_child(laat)
+	var hover := centre + Vector3(-1.5, 7.0, -6.0)
+	var start := hover + Vector3(-55, 14, -25)
+	var leave := hover + Vector3(-40, 35, 50)
+	laat.position = start
+	laat.look_at(hover, Vector3.UP, true)
+	var tw := create_tween()
+	tw.tween_property(laat, "position", hover, 1.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(laat, "rotation:x", deg_to_rad(-8), 1.8)
+	tw.tween_interval(0.8)
+	tw.tween_callback(func():
+		if is_instance_valid(laat):
+			laat.look_at(leave, Vector3.UP, true))
+	tw.tween_property(laat, "position", leave, 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(laat.queue_free)
+
+
+## Every so often a pair of V-19 Torrents streak over the battlefield.
+func _flyby() -> void:
+	var dir := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+	if dir.length() < 0.1:
+		dir = Vector3.RIGHT
+	var side := Vector3(-dir.z, 0, dir.x)
+	for i in 2:
+		var f := _air_model(V19_MODELS, 6.0, V19_TURN)
+		if f == null:
+			return
+		_fx.add_child(f)
+		var off := side * (i * 5.0 - 2.5) - dir * i * 4.0 + Vector3(0, 16 + i * 1.5, 0)
+		var a := -dir * 90.0 + off
+		var b := dir * 90.0 + off
+		f.position = a
+		f.look_at(b, Vector3.UP, true)
+		f.rotation.z = deg_to_rad(randf_range(-20, 20))
+		var tw := create_tween()
+		tw.tween_interval(i * 0.25)
+		tw.tween_property(f, "position", b, 3.2)
+		tw.tween_callback(f.queue_free)

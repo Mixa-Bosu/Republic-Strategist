@@ -4,7 +4,7 @@
 	"hale": {"name": "Commander Hale", "color": "#d64545"},
 	"brask": {"name": "Sergeant Brask", "color": "#e9b824"},
 	"pike": {"name": "Pike", "color": "#43b05c"},
-	"admiral": {"name": "Admiral Teral", "color": "#3d82dc"},
+	"rook": {"name": "Commander Rook", "color": "#3d82dc"},
 	"droid": {"name": "Tactical Droid", "color": "#b98a4b"},
 	"computer": {"name": "Ship Computer", "color": "#8796ab"}
 }

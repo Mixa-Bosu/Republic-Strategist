@@ -4,6 +4,7 @@ extends RefCounted
 ## scaled, textured, arms down. Used by the holotable room and battles.
 
 const TROOPER_MODELS := ["res://assets/models/clone_trooper.glb", "res://assets/models/clone_trooper.fbx"]
+const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/models/clone_officer.fbx"]
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 static var _trooper_cache: PackedScene
@@ -33,8 +34,9 @@ static func load_model(paths: Array) -> Node3D:
 
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
-static func make_trooper(height: float) -> Node3D:
-	var scene := trooper_scene()
+## officer = the 327th officer model (kama, pauldron) used for Commander Rook.
+static func make_trooper(height: float, officer := false) -> Node3D:
+	var scene := find_scene(OFFICER_MODELS) if officer else trooper_scene()
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -165,3 +167,14 @@ static func glow(col: Color, alpha: float, vertex_colors: bool = false) -> Stand
 	m.emission = col
 	m.emission_energy_multiplier = 1.5
 	return m
+
+
+## Start a model's own animation (spinning clouds, orbiting moons...) on loop.
+static func play_loop(model: Node) -> void:
+	for ap in model.find_children("*", "AnimationPlayer", true, false):
+		var list: PackedStringArray = ap.get_animation_list()
+		if list.is_empty():
+			continue
+		var anim: Animation = ap.get_animation(list[0])
+		anim.loop_mode = Animation.LOOP_LINEAR
+		ap.play(list[0])

@@ -1,45 +1,74 @@
 class_name TrooperRig
 extends Node3D
-## Animates a trooper in code by bending its bones: idle breathing, running,
-## aiming, recoil. Works with the Source-style (ValveBiped) skeleton of the
-## 327th model and any skeleton with similar bone names. If there's no model,
-## it builds a simple stand-in and animates that instead.
+## Animates a trooper in code by posing its bones, Garry's Mod style: the
+## blaster is held in both hands (port arms), raised to the shoulder to aim,
+## legs walk with bent knees and the body bobs and sways. Story poses too:
+## arms crossed, or leaning on a table.
 ##
-## Real animations (e.g. from Mixamo) can replace this later; see README.
+## Arms are posed by pointing each bone in a direction (in the model's own
+## space: +X to its left, +Y up, +Z forward), which works for any skeleton
+## with Source (ValveBiped) or Mixamo-like bone names.
+## If there's no model, it builds a simple stand-in and animates that instead.
 
-enum { IDLE, RUN, AIM }
+enum { IDLE, RUN, AIM, WALK }
 
 const BONES := {
+	"pelvis": ["pelvis", "hips"],
 	"spine": ["spine1", "spine_01", "spine"],
+	"chest": ["spine2", "spine_02", "spine4"],
+	"head": ["head1", "head"],
 	"l_thigh": ["l_thigh", "leftupleg", "thigh_l"],
 	"r_thigh": ["r_thigh", "rightupleg", "thigh_r"],
 	"l_calf": ["l_calf", "leftleg", "calf_l"],
 	"r_calf": ["r_calf", "rightleg", "calf_r"],
+	"l_foot": ["l_foot", "leftfoot", "foot_l"],
+	"r_foot": ["r_foot", "rightfoot", "foot_r"],
 	"l_upper": ["l_upperarm", "leftarm", "upperarm_l"],
 	"r_upper": ["r_upperarm", "rightarm", "upperarm_r"],
 	"l_fore": ["l_forearm", "leftforearm", "lowerarm_l"],
 	"r_fore": ["r_forearm", "rightforearm", "lowerarm_r"],
+	"l_hand": ["l_hand", "lefthand", "hand_l"],
 	"r_hand": ["r_hand", "righthand", "hand_r"],
 }
 
+## Arm poses: [upper arm direction, forearm direction] for the gun arm ("g")
+## and the other arm ("o"). x is "outward" (away from the body's middle on
+## that arm's side), y up, z forward.
+const POSES := {
+	"relaxed": {"g": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)], "o": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)]},
+	"hold": {"g": [Vector3(0.28, -1, 0.15), Vector3(-0.55, -0.15, 1)], "o": [Vector3(0.22, -1, 0.6), Vector3(-0.8, -0.05, 0.8)]},
+	"aim": {"g": [Vector3(0.55, -0.35, 1), Vector3(-0.45, 0.05, 1)], "o": [Vector3(0.1, -0.5, 1), Vector3(-0.55, 0.2, 1)]},
+	"crossed": {"g": [Vector3(0.32, -1, 0.3), Vector3(-1, 0.22, 0.55)], "o": [Vector3(0.32, -1, 0.25), Vector3(-1, 0.32, 0.42)]},
+	"lean": {"g": [Vector3(0.3, -0.6, 1), Vector3(0.1, -1, 0.25)], "o": [Vector3(0.3, -0.6, 1), Vector3(0.1, -1, 0.25)]},
+}
+
 var state := IDLE
+var pose := ""                ## story pose: "", "crossed" or "lean" (overrides state)
+var armed := true             ## carries a blaster
 var _model: Node3D
 var _sk: Skeleton3D
 var _bone := {}       # key -> bone index
-var _axis := {}       # key -> swing axis in the bone's parent space
+var _axis := {}       # key -> side axis (pitch) in the bone's parent space
+var _twist := {}      # key -> up axis (yaw) in the bone's parent space
 var _rest := {}       # key -> rest rotation (after arms were relaxed)
+var _side := {}       # arm key prefix "l"/"r" -> +1/-1 (which way is outward, model x)
+var _to_model := Transform3D.IDENTITY
+var _gun_side := "r"
 var _t := randf() * 10.0
 var _recoil := 0.0
-var _aim_blend := 0.0
-var _run_blend := 0.0
+var _w := {"run": 0.0, "walk": 0.0, "aim": 0.0, "pose": 0.0}
+var _phase := 0.0     # walk cycle
 var _ready_done := false
+var _gun: Node3D
 
 
-## look: "" for a clone (your model), "jedi" or "officer" for story characters.
-static func create(height: float, team: Color, look: String = "") -> TrooperRig:
+## look: "" for a clone (your model), "clone_officer" for the 327th officer
+## model, "jedi" or "officer" for story characters.
+static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
-	if look == "":
-		rig._model = Models.make_trooper(height)
+	rig.armed = with_gun
+	if look == "" or look == "clone_officer":
+		rig._model = Models.make_trooper(height, look == "clone_officer")
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)
@@ -60,78 +89,158 @@ func _ready() -> void:
 				if _sk.get_bone_name(i).to_lower().ends_with(want):
 					_bone[key] = i
 					break
-	# Swing axis = the model's left-right axis, written in each bone's parent space.
-	var to_model := Transform3D.IDENTITY
+	_to_model = Transform3D.IDENTITY
 	var node: Node = _sk
 	while node != self and node is Node3D:
-		to_model = node.transform * to_model
+		_to_model = node.transform * _to_model
 		node = node.get_parent()
-	var side_axis := (to_model.basis.inverse() * Vector3.RIGHT).normalized()
+	var inv := _to_model.basis.inverse()
+	var side_axis := (inv * Vector3.RIGHT).normalized()
+	var up_axis := (inv * Vector3.UP).normalized()
 	for key in _bone:
 		var i: int = _bone[key]
 		var parent := _sk.get_bone_parent(i)
 		var pb := _sk.get_bone_global_pose(parent).basis.orthonormalized() if parent != -1 else Basis.IDENTITY
 		_axis[key] = (pb.inverse() * side_axis).normalized()
+		_twist[key] = (pb.inverse() * up_axis).normalized()
 		_rest[key] = _sk.get_bone_pose_rotation(i)
-	_add_blaster()
+	for s in ["l", "r"]:
+		if _bone.has(s + "_upper"):
+			var x := (_to_model * _sk.get_bone_global_pose(_bone[s + "_upper"]).origin).x
+			_side[s] = signf(x) if absf(x) > 0.0001 else (1.0 if s == "l" else -1.0)
+	if armed:
+		_add_blaster()
 	_ready_done = true
 
 
-## Swing a bone forward (negative) or back (positive), in degrees.
-func _swing(key: String, degrees: float) -> void:
+## Swing a bone forward (negative) or back (positive), plus an optional turn.
+func _swing(key: String, degrees: float, turn: float = 0.0) -> void:
 	if not _bone.has(key):
 		return
 	var q := Quaternion(_axis[key], deg_to_rad(degrees))
+	if turn != 0.0:
+		q = Quaternion(_twist[key], deg_to_rad(turn)) * q
 	_sk.set_bone_pose_rotation(_bone[key], q * _rest[key])
+
+
+## Point a bone (towards its child) along a direction given in model space.
+func _point(key: String, child_key: String, dir_model: Vector3) -> void:
+	if not _bone.has(key) or not _bone.has(child_key):
+		return
+	var i: int = _bone[key]
+	_sk.set_bone_pose_rotation(i, _rest[key])
+	var from := _sk.get_bone_global_pose(i)
+	var to := _sk.get_bone_global_pose(_bone[child_key]).origin
+	var cur := (to - from.origin).normalized()
+	var want := (_to_model.basis.inverse() * dir_model).normalized()
+	if cur.cross(want).length() < 0.0001 and cur.dot(want) > 0:
+		return
+	var q := Quaternion(cur, want)
+	var new_global := Basis(q) * from.basis
+	var parent := _sk.get_bone_parent(i)
+	var parent_basis := _sk.get_bone_global_pose(parent).basis if parent != -1 else Basis.IDENTITY
+	_sk.set_bone_pose_rotation(i, (parent_basis.inverse() * new_global).get_rotation_quaternion())
 
 
 func recoil() -> void:
 	_recoil = 1.0
 
 
+func _blend(key: String, target: float, speed: float, delta: float) -> float:
+	_w[key] = lerpf(_w[key], target, 1.0 - exp(-speed * delta))
+	return _w[key]
+
+
 func _process(delta: float) -> void:
 	_t += delta
-	_recoil = move_toward(_recoil, 0.0, delta * 6.0)
-	_aim_blend = move_toward(_aim_blend, 1.0 if state == AIM else 0.0, delta * 5.0)
-	_run_blend = move_toward(_run_blend, 1.0 if state == RUN else 0.0, delta * 6.0)
+	_recoil = move_toward(_recoil, 0.0, delta * 5.0)
+	var run := _blend("run", 1.0 if state == RUN else 0.0, 8.0, delta)
+	var walk := _blend("walk", 1.0 if state == WALK else 0.0, 8.0, delta)
+	var aim := _blend("aim", 1.0 if state == AIM else 0.0, 9.0, delta)
+	var posed := _blend("pose", 1.0 if pose != "" else 0.0, 4.0, delta)
 	if _sk == null:
 		_animate_stand_in()
 		return
 	if not _ready_done:
 		return
-	var run := _t * 11.0
-	var sw := sin(run) * _run_blend
-	var breathe := sin(_t * 2.0) * 1.5
-	# Legs
-	_swing("l_thigh", -sw * 38.0)
-	_swing("r_thigh", sw * 38.0)
-	_swing("l_calf", maxf(0.0, -cos(run)) * 55.0 * _run_blend + 4.0 * _run_blend)
-	_swing("r_calf", maxf(0.0, cos(run)) * 55.0 * _run_blend + 4.0 * _run_blend)
-	# Body lean + bob
-	_swing("spine", -10.0 * _run_blend + breathe * (1.0 - _run_blend) - 6.0 * _aim_blend)
-	_model.position.y = absf(sin(run)) * 0.06 * _run_blend
-	# Arms: swing when running, raise the blaster when aiming.
-	var kick := _recoil * 12.0
-	_swing("l_upper", lerpf(sw * 30.0, -55.0, _aim_blend) + kick * 0.5)
-	_swing("r_upper", lerpf(-sw * 30.0 - 10.0 * _run_blend, -80.0, _aim_blend) + kick)
-	_swing("l_fore", lerpf(-25.0 * _run_blend, -55.0, _aim_blend))
-	_swing("r_fore", lerpf(-35.0 * _run_blend, -10.0, _aim_blend) - kick * 0.5)
+	var moving := clampf(run + walk, 0.0, 1.0)
+	# Faster cadence when running.
+	_phase += delta * lerpf(7.0, 11.5, run / maxf(moving, 0.001)) * (1.0 if moving > 0.01 else 0.0)
+	var c := _phase
+	var stride := run * 36.0 + walk * 24.0
+	var sw := sin(c)
+	var breathe := sin(_t * 1.8)
+	var sway := sin(_t * 0.6) * (1.0 - moving)   # slow weight shift when standing
+
+	# Legs: thigh swings, knee bends most while the leg comes forward.
+	var lk := maxf(0.0, sin(c - 1.2)) * (run * 70.0 + walk * 45.0) + moving * 6.0
+	var rk := maxf(0.0, sin(c + PI - 1.2)) * (run * 70.0 + walk * 45.0) + moving * 6.0
+	var lean_legs := posed * (12.0 if pose == "lean" else 0.0)
+	_swing("l_thigh", -sw * stride - lean_legs * 0.3 + sway * 2.0)
+	_swing("r_thigh", sw * stride - lean_legs * 0.3 - sway * 2.0)
+	_swing("l_calf", lk + lean_legs * 0.4)
+	_swing("r_calf", rk + lean_legs * 0.4)
+	_swing("l_foot", -lk * 0.35 + sw * stride * 0.25)
+	_swing("r_foot", -rk * 0.35 - sw * stride * 0.25)
+
+	# Hips bob twice per stride; the body leans into a run and twists a little.
+	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
+	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (40.0 if pose == "lean" else 0.0)
+	_model.rotation.x = deg_to_rad(10.0) * posed * (1.0 if pose == "lean" else 0.0)
+	_swing("pelvis", 0.0, sin(c) * (run * 6.0 + walk * 4.0))
+	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
+	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0)
+	_swing("head", -lean_fwd * 0.5 + (32.0 if pose == "lean" else 0.0) * posed, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0)
+
+	# Arms: blend between poses by direction.
+	var base := "hold" if armed else "relaxed"
+	for s in ["l", "r"]:
+		if not _side.has(s):
+			continue
+		var g := "g" if s == _gun_side else "o"
+		var up_dir := _pose_dir(base, g, 0)
+		var fo_dir := _pose_dir(base, g, 1)
+		if not armed and moving > 0.0:
+			# Unarmed arms swing opposite the legs.
+			var a := sin(c) * (1.0 if s == "l" else -1.0) * moving
+			up_dir += Vector3(0, 0, a * 0.5)
+			fo_dir += Vector3(0, 0.1, a * 0.6 + 0.3 * moving)
+		elif armed and moving > 0.0:
+			# Rifle bounces gently at the chest.
+			up_dir += Vector3(0, 0, 0.15 * run) + Vector3(0, absf(sin(c)) * 0.08 * moving, 0)
+		up_dir = up_dir.lerp(_pose_dir("aim", g, 0), aim)
+		fo_dir = fo_dir.lerp(_pose_dir("aim", g, 1), aim)
+		if pose != "":
+			up_dir = up_dir.lerp(_pose_dir(pose, g, 0), posed)
+			fo_dir = fo_dir.lerp(_pose_dir(pose, g, 1), posed)
+		var kick := _recoil * aim * 0.25
+		up_dir += Vector3(0, kick, -kick)
+		_point(s + "_upper", s + "_fore", _outward(up_dir, s))
+		_point(s + "_fore", s + "_hand", _outward(fo_dir, s))
+	_place_gun()
 
 
-## A simple DC-15 style blaster in the right hand.
+func _pose_dir(name: String, arm: String, part: int) -> Vector3:
+	return (POSES[name][arm][part] as Vector3).normalized()
+
+
+## Pose x means "away from the body's middle": flip it for the arm's side.
+func _outward(v: Vector3, s: String) -> Vector3:
+	return Vector3(v.x * _side[s], v.y, v.z)
+
+
+## A DC-15 style blaster. It isn't glued to one bone: every frame it sits in
+## the gun hand and points at the other hand, so the rifle is always held in
+## both hands like in Garry's Mod.
 func _add_blaster() -> void:
-	if not _bone.has("r_hand"):
-		return
-	var att := BoneAttachment3D.new()
-	att.bone_idx = _bone["r_hand"]
-	_sk.add_child(att)
-	var gun := Node3D.new()
-	att.add_child(gun)
+	_gun = Node3D.new()
+	add_child(_gun)
 	var parts := [
-		[Vector3(0.05, 0.07, 0.42), Vector3(0, 0.0, -0.12), "2b2e33"],
-		[Vector3(0.035, 0.035, 0.25), Vector3(0, 0.02, -0.42), "1c1e22"],
-		[Vector3(0.04, 0.12, 0.05), Vector3(0, -0.07, 0.0), "1c1e22"],
-		[Vector3(0.03, 0.04, 0.12), Vector3(0, 0.06, -0.1), "44474d"],
+		[Vector3(0.05, 0.07, 0.42), Vector3(0, 0.03, -0.16), "2b2e33"],     # body
+		[Vector3(0.035, 0.035, 0.25), Vector3(0, 0.05, -0.48), "1c1e22"],   # barrel
+		[Vector3(0.04, 0.12, 0.05), Vector3(0, -0.04, 0.0), "1c1e22"],      # grip
+		[Vector3(0.03, 0.04, 0.12), Vector3(0, 0.09, -0.14), "44474d"],     # scope
+		[Vector3(0.045, 0.06, 0.16), Vector3(0, 0.02, 0.13), "2b2e33"],     # stock
 	]
 	for p in parts:
 		var m := MeshInstance3D.new()
@@ -140,24 +249,29 @@ func _add_blaster() -> void:
 		m.mesh = b
 		m.position = p[1]
 		m.material_override = Models.mat(Color(p[2]), 0.6, 0.4)
-		gun.add_child(m)
-	# Undo the skeleton's own scale, and point the barrel the way the hand points.
-	await get_tree().process_frame
-	if not is_instance_valid(gun):
+		_gun.add_child(m)
+
+
+func _place_gun() -> void:
+	if _gun == null:
 		return
-	var hand_g := _sk.get_bone_global_pose(_bone["r_hand"])
-	var fore_g := _sk.get_bone_global_pose(_bone["r_fore"]) if _bone.has("r_fore") else hand_g
-	var dir_sk := (hand_g.origin - fore_g.origin).normalized()
-	var to_world := _sk.global_basis
-	var dir_world := (to_world * dir_sk).normalized()
-	var up_world := (global_basis * Vector3.FORWARD).normalized()
-	var want := Basis.looking_at(dir_world, up_world if absf(dir_world.dot(up_world)) < 0.95 else Vector3.UP)
-	# Setting the world basis directly also drops the skeleton's scale.
-	gun.global_basis = want
-	gun.global_position = att.global_position + dir_world * 0.05
+	var g := _gun_side + "_hand"
+	var o := ("l" if _gun_side == "r" else "r") + "_hand"
+	if not _bone.has(g) or not _bone.has(o):
+		return
+	_gun.visible = _w.pose < 0.5
+	var to_rig := _to_model
+	var gp := to_rig * _sk.get_bone_global_pose(_bone[g]).origin
+	var op := to_rig * _sk.get_bone_global_pose(_bone[o]).origin
+	var dir := op - gp
+	if dir.length() < 0.05:
+		dir = Vector3(0, 0, 1)
+	# Mostly along the support hand, kept level-ish and pointing forward.
+	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.5 - 0.3 * _w.aim).normalized()
+	_gun.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), gp + Vector3(0, 0.02, 0))
 
 
 # ---------------------------------------------------------------- no model
 
 func _animate_stand_in() -> void:
-	Figure.animate(_model, _t, _run_blend, _aim_blend, _recoil)
+	Figure.animate(_model, _t, _w.run + _w.walk * 0.6, _w.aim, _recoil)

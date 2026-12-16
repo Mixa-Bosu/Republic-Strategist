@@ -9,3 +9,12 @@ export_credentials.cfg
 
 # Textures Godot pulls out of the holotable on import
 assets/models/holotable_*
+# Textures Godot pulls out of the .glb files on import
+assets/models/*_[0-9].jpg
+assets/models/*_[0-9][0-9].jpg
+assets/models/*_[0-9].png
+assets/models/*_[0-9][0-9].png
+assets/models/*_[0-9].jpg.import
+assets/models/*_[0-9][0-9].jpg.import
+assets/models/*_[0-9].png.import
+assets/models/*_[0-9][0-9].png.import

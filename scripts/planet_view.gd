@@ -10,6 +10,21 @@ const CENTER := Vector2(470, 395)
 const PLANET_R := 120.0
 const SLOT_ORBIT := Vector2(310, 245)
 const SLOT_SIZE := Vector2(210, 100)
+## 3D planet models (Theia Prime set by ADITYA 3D) picked by world. Worlds not
+## listed here keep the drawn planet in their own colours.
+const GLOBE_MODELS := {
+	"lava": "res://assets/models/planet_lava.glb",
+	"ocean": "res://assets/models/planet_scifi.glb",
+	"green": "res://assets/models/planet_habitable.glb",
+}
+const GLOBE_OF := {
+	"mustafar": "lava",
+	"kamino": "ocean", "rodia": "ocean", "chandrila": "ocean", "christophsis": "ocean",
+	"naboo": "green", "alderaan": "green", "corellia": "green",
+	"onderon": "green", "kashyyyk": "green", "felucia": "green", "dantooine": "green",
+	"lothal": "green", "anaxes": "green", "carida": "green", "raxus": "green",
+	"ord_mantell": "green", "bothawui": "green", "saleucami": "green",
+}
 
 var planet_id := ""
 var _t := 0.0
@@ -24,6 +39,9 @@ var _side_title: Label
 var _side_body: RichTextLabel
 var _popup: PanelContainer
 var _popup_box: VBoxContainer
+var _globe_vp: SubViewport
+var _globe_kind := ""
+var _globe_spin: Node3D
 
 
 func _ready() -> void:
@@ -112,6 +130,7 @@ static func _pin(c: Control, anchor: Vector2, r: Rect2) -> void:
 
 func open(pid: String) -> void:
 	planet_id = pid
+	_set_globe(GLOBE_OF.get(pid, ""))
 	_selected_ship = -1
 	_popup.visible = false
 	show()
@@ -238,6 +257,8 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_tick += delta
+	if _globe_spin:
+		_globe_spin.rotation.y += delta * 0.05
 	if _tick >= 1.0:
 		_tick = 0.0
 		refresh()
@@ -262,6 +283,11 @@ func _draw_planet(c: Control) -> void:
 	var base := Color(b.ground[0])
 	c.draw_circle(CENTER, PLANET_R + 22, Color(Color(b.horizon), 0.06))
 	c.draw_circle(CENTER, PLANET_R + 10, Color(Color(b.horizon), 0.12))
+	if _globe_vp and _globe_kind != "":
+		var half := PLANET_R * GLOBE_VIEW
+		c.draw_texture_rect(_globe_vp.get_texture(), Rect2(CENTER - Vector2(half, half), Vector2(half, half) * 2), false)
+		_draw_front_ships(c, ships)
+		return
 	c.draw_circle(CENTER, PLANET_R, base)
 	for k in 7:
 		var y := -PLANET_R + (k + 0.5) * PLANET_R * 2 / 7.0
@@ -274,10 +300,83 @@ func _draw_planet(c: Control) -> void:
 	for k in 14:
 		c.draw_circle(CENTER + Vector2(28 + k * 3, 0), PLANET_R - k * 2, Color(0, 0, 0, 0.045))
 	c.draw_arc(CENTER, PLANET_R, 0, TAU, 96, Color(Color(b.horizon), 0.6), 2.5, true)
+	_draw_front_ships(c, ships)
+
+
+func _draw_front_ships(c: Control, ships: Array) -> void:
 	for i in ships.size():
 		var p := _ship_pos(i, ships.size())
 		if p.z >= 0:
 			_draw_ship(c, ships[i], Vector2(p.x, p.y), 1.0)
+
+
+const GLOBE_VIEW := 1.6   # the globe texture covers this many planet radii each way
+
+
+## Renders the planet model into a small transparent viewport that the
+## drawing code paints in the middle of the screen.
+func _set_globe(kind: String) -> void:
+	if kind == _globe_kind:
+		return
+	if _globe_vp:
+		_globe_vp.queue_free()
+		_globe_vp = null
+	_globe_kind = ""
+	if kind == "" or not ResourceLoader.exists(GLOBE_MODELS[kind]):
+		return
+	var model := Models.load_model([GLOBE_MODELS[kind]])
+	if model == null:
+		return
+	_globe_kind = kind
+	_globe_vp = SubViewport.new()
+	var px := int(PLANET_R * GLOBE_VIEW * 2)
+	_globe_vp.size = Vector2i(px, px)
+	_globe_vp.transparent_bg = true
+	_globe_vp.own_world_3d = true
+	_globe_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_globe_vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("26324a")
+	env.ambient_light_energy = 0.6
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_globe_vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-15, -55, 0)
+	sun.light_energy = 1.4
+	_globe_vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = GLOBE_VIEW * 2.0
+	cam.position = Vector3(0, 0, 10)
+	_globe_vp.add_child(cam)
+	_globe_spin = Node3D.new()
+	_globe_vp.add_child(_globe_spin)
+	_globe_spin.add_child(model)
+	# Fit the planet itself to radius 1: the mesh closest to the centre
+	# (moons off to the side don't count; clouds around it are fine).
+	var box := AABB()
+	var best := INF
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		var xf := mi.transform
+		var node := mi.get_parent()
+		while node != null and node != _globe_spin and node is Node3D:
+			xf = (node as Node3D).transform * xf
+			node = node.get_parent()
+		var b: AABB = xf * mi.mesh.get_aabb()
+		var d := b.get_center().length() / maxf(0.001, b.size.y)
+		if d < best - 0.01 or (absf(d - best) <= 0.01 and b.size.y < box.size.y):
+			best = d
+			box = b
+	if box.size == Vector3.ZERO:
+		box = Models.bounds(model, Transform3D.IDENTITY)
+	var k := 2.0 / maxf(0.001, minf(box.size.y, box.size.x))
+	model.scale = Vector3.ONE * k
+	model.position = -box.get_center() * k
+	Models.play_loop(model)
 
 
 func _draw_ship(c: Control, a: Dictionary, pos: Vector2, shade: float) -> void:
