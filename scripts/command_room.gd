@@ -296,6 +296,13 @@ func _fix_materials(n: Node) -> void:
 			var m: Material = n.mesh.surface_get_material(i)
 			if m is BaseMaterial3D and m.albedo_texture == null:
 				var mname: String = m.resource_name.to_lower()
+				# A texture named after the material (e.g. body.jpg) wins.
+				var tex := _model_texture(mname)
+				if tex:
+					var tm := _mat(Color.WHITE, 0.0, 0.6)
+					tm.albedo_texture = tex
+					n.set_surface_override_material(i, tm)
+					continue
 				var col := Color("e6e6e2")
 				var rough := 0.6
 				if "visor" in mname:
@@ -306,6 +313,14 @@ func _fix_materials(n: Node) -> void:
 				n.set_surface_override_material(i, _mat(col, 0.0, rough))
 	for c in n.get_children():
 		_fix_materials(c)
+
+
+func _model_texture(mat_name: String) -> Texture2D:
+	for ext in [".jpg", ".png"]:
+		var path: String = "res://assets/models/" + mat_name + ext
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
 
 
 ## Small see-through hologram of a trooper for the map.
