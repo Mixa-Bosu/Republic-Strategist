@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.17 (Dec 17): Test battles
+- **Test battle** in the developer menu: choose how many Infantry, Military Police, Medics, Spotters and Snipers (up to 8), their rank (which sets their perks), 1 to 4 droid squads, and defence or siege. Then fight it yourself or auto-resolve it.
+- Test battles use throwaway clones: no XP, wounds, deaths or service records reach your campaign.
+- Casper approved the perks as they are (v0.15).
+
 ## v0.16 (Dec 17): Developer menu
 - **Developer menu** (F10, or **DEV MENU** in the command room's top bar). Its buttons fire events right away so you can test them:
   - Time: speed 1x/2x/5x/10x, skip 1 hour, 6 hours or a day.

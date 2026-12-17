@@ -29,4 +29,4 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.
 - [ ] Hutt loans: 25% interest over 3 days.
 - [ ] Death odds: 15% if you win, 35% if you lose, halved with a medic standing (only after a first wound). Casper OK'd these.
-- [ ] Perk numbers (Steadfast +50% HP, Close Quarters +25% damage, Deadeye 25% double damage, and the rest).
+- [ ] Perk numbers (Steadfast +50% HP, Close Quarters +25% damage, Deadeye 25% double damage, and the rest). Casper approved the perks; tune the numbers with the dev menu's test battle.

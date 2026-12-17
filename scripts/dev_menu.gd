@@ -6,7 +6,17 @@ extends PanelContainer
 ## Everything here really happens in your campaign (it's saved), so test
 ## on a spare save if you care about the one you're on.
 
+signal test_requested(pid: String, rep: Array, cis: Array)
+
 const GS := preload("res://scripts/game_state.gd")
+const TEST_RANKS := ["private", "lance", "corporal", "sergeant"]
+
+# Test battle setup (Casper, round 17).
+var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1}
+var _rank_i := 3
+var _droids := 2
+var _defend := true
+var _test_box: VBoxContainer
 
 var _status: Label
 var _speed_btn: Button
@@ -53,6 +63,10 @@ func _ready() -> void:
 		["Skip 1 day", func(): return _skip(86400.0), "A whole day forward."],
 	])
 	_speed_btn = body.get_child(0).get_child(1).get_child(0)
+	_test_box = VBoxContainer.new()
+	_test_box.add_theme_constant_override("separation", 6)
+	body.add_child(_test_box)
+	_build_test()
 	_section(body, "SEPARATISTS", [
 		["Droid raid", _droid_raid, "Droids land on one of your garrisoned worlds: ground battle."],
 		["Offensive now", _offensive, "The droids pick a target and launch their next offensive straight away."],
@@ -85,6 +99,108 @@ func _ready() -> void:
 		["Minks check-in", _checkin, "Commander Minks checks in on you right away (hub)."],
 	])
 	Sfx.wire_buttons(self)
+
+
+## The test battle panel: how many of each class, their rank (which
+## decides their perks), how many droid squads, and defence or siege.
+func _build_test() -> void:
+	for c in _test_box.get_children():
+		c.queue_free()
+	_test_box.add_child(UITheme.label("TEST BATTLE  ·  throwaway clones, nothing is kept", 14, UITheme.BLUE))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 6)
+	_test_box.add_child(row)
+	for id in Classes.READY:
+		var box := HBoxContainer.new()
+		box.add_theme_constant_override("separation", 4)
+		row.add_child(box)
+		var l := UITheme.label(String(Classes.info(id).name), 14, Color(Classes.info(id).col))
+		box.add_child(l)
+		box.add_child(_step(func(): _set_mix(id, -1), "−"))
+		box.add_child(UITheme.label(str(_mix[id]), 16, UITheme.TEXT))
+		box.add_child(_step(func(): _set_mix(id, 1), "+"))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 10)
+	_test_box.add_child(row2)
+	var rk := UITheme.button("Rank: %s" % Ranks.info(TEST_RANKS[_rank_i]).n, func():
+		_rank_i = (_rank_i + 1) % TEST_RANKS.size()
+		_build_test())
+	rk.tooltip_text = "Their rank decides their perks: Lance Cpl 1, Corporal 2, Sergeant all 3."
+	rk.set_meta("help", rk.tooltip_text)
+	row2.add_child(rk)
+	row2.add_child(UITheme.label("Droid squads", 14, UITheme.TEXT))
+	row2.add_child(_step(func():
+		_droids = maxi(1, _droids - 1)
+		_build_test(), "−"))
+	row2.add_child(UITheme.label(str(_droids), 16, UITheme.TEXT))
+	row2.add_child(_step(func():
+		_droids = mini(4, _droids + 1)
+		_build_test(), "+"))
+	var side := UITheme.button("Defending a world" if _defend else "Siege landing", func():
+		_defend = not _defend
+		_build_test())
+	side.tooltip_text = "Defence turns on Steadfast and Home Territory. Siege turns on Forward Observer."
+	side.set_meta("help", side.tooltip_text)
+	row2.add_child(side)
+	var n := 0
+	for id in _mix:
+		n += int(_mix[id])
+	var go := UITheme.button("▶ START (%d clones)" % n, _start_test)
+	go.add_theme_color_override("font_color", UITheme.ORANGE)
+	go.disabled = n == 0
+	row2.add_child(go)
+	Sfx.wire_buttons(_test_box)
+
+
+func _step(fn: Callable, text: String) -> Button:
+	var b := UITheme.button(text, fn)
+	b.custom_minimum_size = Vector2(34, 32)
+	return b
+
+
+func _set_mix(id: String, d: int) -> void:
+	var n := 0
+	for k in _mix:
+		n += int(_mix[k])
+	if d > 0 and n >= 8:
+		_status.text = "8 clones max on the field."
+		return
+	_mix[id] = clampi(int(_mix[id]) + d, 0, 8)
+	_build_test()
+
+
+func _start_test() -> void:
+	if Game.phase != "campaign":
+		_status.text = "Needs a running campaign (for the map)."
+		return
+	var worlds: Array = _my_worlds() if _defend else Game.planets.keys().filter(func(pid):
+		return Game.planets[pid].owner == Game.CIS)
+	if worlds.is_empty():
+		_status.text = "No world to fight on."
+		return
+	var pid: String = worlds[randi() % worlds.size()]
+	var rank: String = TEST_RANKS[_rank_i]
+	var rep := []
+	var k := 0
+	for id in _mix:
+		for i in int(_mix[id]):
+			k += 1
+			var t := {"name": "%s %d" % [Classes.info(id).name, i + 1], "num": "TEST-%02d" % k, "rank": rank,
+				"role": String(Classes.info(id).role), "uid": -1000 - k, "test": true}
+			if id == "infantry":
+				t.role = ""
+			for j in Classes.points(t):
+				Classes.unlock(t, j)
+			rep.append({"t": t, "army": -1})
+	var cis := []
+	for sq in Game.make_droid_army(_droids).squads:
+		for t in sq.troopers:
+			k += 1
+			t.uid = -1000 - k
+			cis.append({"t": t, "army": -1})
+	hide()
+	test_requested.emit(pid, rep, cis)
 
 
 func toggle() -> void:

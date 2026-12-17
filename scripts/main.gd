@@ -76,6 +76,7 @@ func _ready() -> void:
 	battle.view = battle_view
 	battle.hide()
 	battle.finished.connect(_on_battle_finished)
+	battle.test_finished.connect(_on_test_finished)
 	_ui.add_child(battle)
 
 	planet_view = preload("res://scripts/planet_view.gd").new()
@@ -488,7 +489,22 @@ func toggle_dev_menu() -> void:
 		dev_menu = DevMenu.new()
 		dev_menu.hide()
 		_ui.add_child(dev_menu)
+		dev_menu.test_requested.connect(_start_test_battle)
 	dev_menu.toggle()
+
+
+func _start_test_battle(pid: String, rep: Array, cis: Array) -> void:
+	room.visible = false
+	Sfx.music("music_battle")
+	battle.start_test(pid, rep, cis)
+
+
+func _on_test_finished(winner: String) -> void:
+	room.visible = true
+	Sfx.music("music_hub")
+	Game.message.emit("Test battle over: %s. Nothing was kept." % ("victory" if winner == Game.REPUBLIC else "defeat"))
+	if dev_menu:
+		dev_menu.toggle()
 
 
 func _input(event: InputEvent) -> void:

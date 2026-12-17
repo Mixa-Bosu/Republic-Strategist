@@ -7,6 +7,7 @@ extends Control
 ## The rules live here; battle_view.gd draws it all in 3D.
 
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
+signal test_finished(winner: String)   # dev menu test battles: nothing is applied to the campaign
 
 const COLS := 14
 const ROWS := 9
@@ -28,6 +29,7 @@ var view: BattleView          # the 3D battlefield (set by main.gd)
 var animate := true           # false while auto-resolving
 var _ending := false
 var tutorial := false
+var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
 var _hint: PanelContainer
 var _hint_label: Label
@@ -51,6 +53,7 @@ func _ready() -> void:
 
 func start(pid: String) -> void:
 	tutorial = false
+	test = false
 	boarding = {}
 	reserves.clear()
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
@@ -59,9 +62,24 @@ func start(pid: String) -> void:
 	_opening_barrage(pid)
 
 
+## Dev menu test battle (Casper, round 17): made-up clones of the classes
+## you pick against droids, on a world of yours (defence) or theirs (siege).
+## Nothing from it is kept: no XP, no wounds, no deaths, no records.
+func start_test(pid: String, rep: Array, cis: Array) -> void:
+	tutorial = false
+	test = true
+	boarding = {}
+	reserves.clear()
+	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
+	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
+	_log_msg("Test battle. Nothing that happens here is kept.")
+	_opening_barrage(pid)
+
+
 ## The first fight: droids board Mixoo-1. Shows hints step by step.
 func start_tutorial() -> void:
 	tutorial = true
+	test = false
 	reserves.clear()
 	var mixoo := Game.mixoo_ship()
 	var rep := []
@@ -85,6 +103,7 @@ var boarding := {}
 
 func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	tutorial = false
+	test = false
 	reserves.clear()
 	boarding = e
 	var rep := []
@@ -605,6 +624,12 @@ func _finish(winner: String) -> void:
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2).timeout
+	if test:
+		test = false
+		hide()
+		view.hide()
+		test_finished.emit(winner)
+		return
 	if not tutorial:
 		# Experience: 1 for fighting, +1 for a win, +1 per kill.
 		for u in units:
