@@ -75,6 +75,9 @@ var _minimap: Control
 var _auto_btn: IconButton
 var _popup: PanelContainer
 var _hint: Label
+var _wheel: CommandWheel
+var _wheel_uid := -1
+var _pick_move := false     # the wheel's MOVE: next left click sets the destination
 var _def_panel: PanelContainer
 var _def_box: VBoxContainer
 var _log_panel: PanelContainer
@@ -511,6 +514,13 @@ func _process(delta: float) -> void:
 				_bolt(v.node.position, to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), fighter)
 				if hot:
 					_bolt(v.node.position + Vector3(0.3, 0, 0), to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), false)
+	if _wheel.visible:
+		var wu: Dictionary = Game.space.unit_by_id(b, _wheel_uid)
+		if wu.is_empty() or wu.hull <= 0.0 or wu.gone:
+			_wheel.close()
+		else:
+			_wheel.center = _screen(wu)
+			_wheel.items = _wheel_items(b, wu)
 	_sync_pods(b)
 	_update_bolts(delta)
 	_update_hud(b)
@@ -663,8 +673,16 @@ func _unhandled_input(event: InputEvent) -> void:
 					if _drag_units:
 						_drag_units = false
 						_save_layout()
+					elif _pick_move:
+						_pick_move = false
+						if _drag_from.distance_to(event.position) < 8.0:
+							_move_to(event.position)
 					else:
-						_select(_drag_from, event.position, event.shift_pressed)
+						var clicked := _unit_at(event.position, true) if _drag_from.distance_to(event.position) < 8.0 else -1
+						if mode == "battle" and clicked != -1 and _sel.has(clicked) and _sel.size() == 1 and not event.shift_pressed:
+							_open_wheel(clicked)
+						else:
+							_select(_drag_from, event.position, event.shift_pressed)
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_close_popup()
@@ -686,7 +704,9 @@ func _unhandled_input(event: InputEvent) -> void:
 						u.pos = (u.pos + d).clamp(Vector2(60, 60), SC.MAP - Vector2(60, 60))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			if _popup and _popup.visible:
+			if _pick_move:
+				_pick_move = false
+			elif _popup and _popup.visible:
 				_close_popup()
 			else:
 				close()
@@ -899,6 +919,83 @@ func _set_doctrine(d: String) -> void:
 	_last_sig = ""
 
 
+# ---- command wheel (Zero Company style): orders + abilities around a ship
+
+func _open_wheel(id: int) -> void:
+	var b := _data()
+	var u: Dictionary = Game.space.unit_by_id(b, id)
+	if u.is_empty() or mode != "battle":
+		return
+	_close_popup()
+	_sel.clear()
+	_sel[id] = true
+	_wheel_uid = id
+	_wheel.open_at(_screen(u), String(u.name), _wheel_items(b, u))
+	Sfx.play("ui_click")
+
+
+func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
+	var out := []
+	var o: String = u.order.get("type", "attack")
+	if u.speed > 0.0:
+		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The ship flies there and holds, firing at anything in range.", "active": o == "move"})
+		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Fight on its own, picking targets by its doctrine.", "active": o == "attack"})
+		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Stop and hold here. Still shoots whatever comes into range.", "active": o == "hold"})
+		if u.get("rescue", false):
+			out.append({"id": "pods", "icon": "pods", "title": "Collect pods", "kind": "Order", "about": "Scoop up drifting escape pods before the enemy takes them prisoner.", "active": o == "rescue"})
+		out.append({"id": "retreat", "icon": "retreat", "title": "Retreat", "kind": "Order", "about": "Jump out of the battle. The ship survives but leaves the fight for good.", "active": o == "retreat"})
+	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
+	out.append({"id": "doctrine", "icon": doc.icon, "title": "Doctrine: %s" % doc.name, "kind": "Tactics", "about": "How this ship picks targets on its own. Click to change. Now: %s" % doc.about})
+	out.append({"id": "focus", "icon": "select", "title": "Focus camera", "kind": "View", "about": "Centre the camera on this ship."})
+	var lvl: int = int(u.get("rep_level", 0))
+	for e in Galaxy.SHIP_ABILITIES.get(u.kind, []):
+		var ab: Dictionary = Galaxy.AB[e[0]]
+		var locked: bool = int(e[1]) > lvl
+		var it := {"id": "ab:" + String(e[0]), "icon": ab.icon, "title": ab.name, "kind": "Ability", "about": ab.about, "ring": 1, "locked": locked}
+		if locked:
+			it.about += "\nUnlocks when the ship is %s." % Game.REP_NAMES[int(e[1])]
+		else:
+			var abd := {"id": e[0]}
+			abd.merge(ab)
+			var wait: float = Game.space.ability_wait(b, u, abd)
+			it.ready = wait <= 0.0
+			it.wait = wait / float(ab.cd) if wait > 0.0 else 0.0
+			it.wait_text = _short_time(wait) if wait > 0.0 else ""
+			it.active = float(u.get("fx", {}).get(e[0], 0.0)) > b.last
+		out.append(it)
+	return out
+
+
+func _wheel_picked(it: Dictionary) -> void:
+	var id := String(it.id)
+	if id.begins_with("ab:"):
+		_fire_ability(id.substr(3))
+		return
+	match id:
+		"move":
+			_pick_move = true
+		"attack":
+			_order_selected({"type": "attack"})
+		"hold":
+			_order_selected({"type": "hold"})
+		"pods":
+			_order_selected({"type": "rescue"})
+		"retreat":
+			_order_selected({"type": "retreat"})
+		"doctrine":
+			_open_doctrines(_card)
+		"focus":
+			var u: Dictionary = Game.space.unit_by_id(_data(), _wheel_uid)
+			if not u.is_empty():
+				_focus = to_world(u.pos) + Vector3(0, 0, 3)
+				_clamp_focus()
+				_update_cam()
+
+
+func _move_to(at: Vector2) -> void:
+	_command(at)   # same as a right-click: ground = move there, enemy = attack it
+
+
 func _fire_ability(id: String) -> void:
 	var b := _data()
 	if b.is_empty() or mode != "battle":
@@ -916,9 +1013,7 @@ func _fire_ability(id: String) -> void:
 # ================================================================ HUD
 
 func _panel_style(border := Color(UITheme.LINE, 0.55), pad := 10) -> StyleBoxFlat:
-	var s := UITheme.box(Color(0.015, 0.02, 0.028, 0.86), border, 0, pad)
-	s.border_width_top = 2
-	s.border_color = border
+	var s := UITheme.frame(Color(0.012, 0.03, 0.06, 0.88), border, pad)
 	return s
 
 
@@ -1180,6 +1275,10 @@ func _build_ui() -> void:
 	_popup.visible = false
 	root.add_child(_popup)
 
+	_wheel = CommandWheel.new()
+	_wheel.picked.connect(_wheel_picked)
+	root.add_child(_wheel)
+
 	_result = PanelContainer.new()
 	_result.anchor_left = 0.5
 	_result.anchor_right = 0.5
@@ -1212,7 +1311,7 @@ func _update_hud(b: Dictionary) -> void:
 		for l in b.log.slice(0, 7):
 			lines.append(l.text)
 		_log.text = "\n".join(lines)
-		_hint.text = "Left-click / drag: select   ·   Right-click: move or attack   ·   1-5: abilities   ·   Tab: next ship"
+		_hint.text = "MOVE: left-click where the ship should go   ·   Esc: cancel" if _pick_move else "Click a ship or its picture: command wheel   ·   Right-click: move / attack   ·   Tab: next"
 	else:
 		var p: Dictionary = Game.planets[key]
 		_clock.text = "Your ships here wait in this layout. When the enemy comes, the battle starts like this."
@@ -1274,7 +1373,10 @@ func _update_card(b: Dictionary, u: Dictionary) -> void:
 	_card_name.text = (String(u.name) + ("  +%d" % (n - 1) if n > 1 else "")).to_upper()
 	var cls: String = SC.stats(u.kind).name
 	var rep := ""
-	if u.has("army_id"):
+	if u.side != Game.REPUBLIC:
+		var el: int = int(u.get("rep_level", 0))
+		rep = "  ·  %s %s crew" % ["★".repeat(el) + "☆".repeat(4 - el), Galaxy.ENEMY_RANKS[el]]
+	elif u.has("army_id"):
 		var a: Dictionary = Game.army_by_id(u.army_id)
 		if not a.is_empty():
 			rep = "  ·  %s %s" % ["★".repeat(Game.ship_rep_level(a)) + "☆".repeat(4 - Game.ship_rep_level(a)), Game.ship_rep_name(a)]
@@ -1416,6 +1518,8 @@ func _update_strip(b: Dictionary) -> void:
 						_focus = to_world(uu.pos) + Vector3(0, 0, 3)
 						_clamp_focus()
 						_update_cam()
+				elif not Input.is_key_pressed(KEY_SHIFT) and mode == "battle":
+					_open_wheel(id)
 				bt.set_meta("last_click", _time))
 			bt.set_meta("uid", u.id)
 			_strip.add_child(bt)

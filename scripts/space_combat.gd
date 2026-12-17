@@ -60,6 +60,23 @@ func _unit(side: String, kind: String, pos: Vector2, extra := {}) -> Dictionary:
 	return u
 
 
+## An enemy ship with its crew's experience: veterans hit harder, last longer
+## and unlock more abilities (Galaxy.SHIP_ABILITIES). Hutt crews start blooded.
+func _enemy_unit(side: String, kind: String, pos: Vector2, xp: int, extra := {}) -> Dictionary:
+	var u := _unit(side, kind, pos, extra)
+	var lvl := Galaxy.enemy_level(xp)
+	if side == g.HUTT:
+		lvl = mini(4, lvl + 1)
+	u.xp = xp
+	u.rep_level = lvl
+	u.dph *= 1.0 + 0.12 * lvl
+	u.max_hull *= 1.0 + 0.10 * lvl
+	u.hull = u.max_hull
+	if lvl > 0:
+		u.name = "%s %s" % [Galaxy.ENEMY_RANKS[lvl], u.name]
+	return u
+
+
 ## Your ships at a world (or one ship, for a pirate jump) become battle units.
 func _republic_units(armies: Array, top: bool, formation := "line", layout := {}) -> Array:
 	var out := []
@@ -119,15 +136,15 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	var fleet: Array = p.get("fleet", [])
 	for i in fleet.size():
 		var e: Dictionary = fleet[i]
-		var u := _unit(p.owner, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), {"planet_slot": i})
-		u.hull = float(e.get("hull", u.max_hull))
+		var u := _enemy_unit(p.owner, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), int(e.get("xp", 0)), {"planet_slot": i})
+		u.hull = minf(float(e.get("hull", u.max_hull)), u.max_hull)
 		b.units.append(u)
 		n += 1
 	for a in g.enemies_at(pid):
 		for i in a.get("ships", []).size():
 			var e: Dictionary = a.ships[i]
-			var u := _unit(a.faction, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), {"army_id": a.id, "ship_slot": i})
-			u.hull = float(e.get("hull", u.max_hull))
+			var u := _enemy_unit(a.faction, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), int(e.get("xp", 0)), {"army_id": a.id, "ship_slot": i})
+			u.hull = minf(float(e.get("hull", u.max_hull)), u.max_hull)
 			b.units.append(u)
 			n += 1
 	# Bring a bigger fleet and they call in more ships: bigger battles last longer.
@@ -142,9 +159,25 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 		for u in b.units:
 			if u.side == g.REPUBLIC:
 				u.dph *= 1.15   # full scouting intel: you know their weak spots
+	b.rep_top = not defending
 	_log(b, "Battle begins over %s." % p.name)
 	g.battles[pid] = b
 	return b
+
+
+## Reinforcements: one of your ships drops out of hyperspace into a battle
+## that is already running. It arrives at your edge of the map.
+func join(b: Dictionary, a: Dictionary) -> void:
+	for u in b.units:
+		if u.get("army_id", -1) == a.id and u.side == g.REPUBLIC and not u.gone and u.hull > 0.0:
+			return   # already fighting here
+	var top: bool = b.get("rep_top", b.kind != "defence")
+	var fresh := _republic_units([a], top)
+	for u in fresh:
+		u.pos = Vector2(randf_range(700, 2300), 70.0 if top else 1930.0)
+		b.units.append(u)
+	if not fresh.is_empty():
+		_log(b, "Reinforcements! %s drops out of hyperspace and joins the fight." % a.name)
 
 
 func _venators(list: Array) -> int:
@@ -163,7 +196,7 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 		"planet": false, "army_id": a.id, "pod_dest": g.nearest_world(a), "sfx": {}}
 	b.units.append_array(_republic_units([a], true))
 	for i in enc.ships.size():
-		b.units.append(_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), {"name": "%s" % stats(enc.ships[i]).name}))
+		b.units.append(_enemy_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), int(enc.get("xp", 0))))
 	_log(b, "%s's raiders close in." % enc.captain)
 	g.battles[key] = b
 	return b
@@ -474,12 +507,18 @@ func _finish(b: Dictionary) -> void:
 		g.pods_landed(b, pod)
 	b.pods.clear()
 	# The enemy: write back the guard ships and fleets that survived.
+	# Surviving enemy crews learn: more if they killed your capital ships.
+	var kills := 0
+	for u in b.units:
+		if u.side == g.REPUBLIC and u.hull <= 0.0 and not stats(u.kind).get("fighter", false):
+			kills += 1
+	var xp_gain := 3 + 4 * kills + (3 if not won else 0)
 	if b.pid != "":
 		var p: Dictionary = g.planets[b.pid]
 		var keep := []
 		for u in b.units:
 			if u.has("planet_slot") and u.hull > 0.0:
-				keep.append({"kind": u.kind, "hull": u.hull})
+				keep.append({"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain})
 		if p.has("fleet"):
 			p.fleet = keep
 		for a in g.enemies_at(b.pid):
@@ -488,7 +527,7 @@ func _finish(b: Dictionary) -> void:
 			var left := []
 			for u in b.units:
 				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0:
-					left.append({"kind": u.kind, "hull": u.hull})
+					left.append({"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain})
 			a.ships = left
 			if left.is_empty() and won:
 				# Their transports are gone: the droids aboard go down with them.
@@ -505,7 +544,7 @@ func _active(b: Dictionary, u: Dictionary, id: String) -> bool:
 
 ## The abilities this unit can use right now (unlocked by its reputation).
 func abilities(u: Dictionary) -> Array:
-	var lvl: int = u.get("rep_level", 0) if u.side == g.REPUBLIC else 9
+	var lvl: int = int(u.get("rep_level", 0))
 	return Galaxy.abilities_of(u.kind).filter(func(ab): return ab.lvl <= lvl)
 
 

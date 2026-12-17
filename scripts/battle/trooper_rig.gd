@@ -80,11 +80,10 @@ static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
 	if look != "":
 		return look
+	# Casper (Dec 17): every clone uses the standard 327th trooper for now; later
+	# each regiment gets its own model. Only medics keep their red crosses.
+	# The ARC and pilot models live in the Armoury as helpers.
 	var role := String(t.get("role", "")).to_lower()
-	if "arc" in role or "commando" in role:
-		return "clone_arc"
-	if "pilot" in role:
-		return "clone_pilot"
 	if "medic" in role:
 		return "clone_medic"
 	return ""

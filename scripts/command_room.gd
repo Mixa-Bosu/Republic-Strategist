@@ -10,6 +10,9 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## simple placeholder is built instead.
 
 signal army_requested
+signal armoury_requested
+signal logistics_requested
+signal talk_requested(pid: String)
 signal space_requested(key: String)
 signal defence_requested(pid: String)
 signal ship_requested(id: int)
@@ -51,6 +54,7 @@ var _dressing := {}
 # HUD
 var _turn_label: Label
 var _credits_label: Label
+var _supplies_btn: Button
 var _dock_label: Label
 var _panel_title: Label
 var _panel_body: RichTextLabel
@@ -262,17 +266,51 @@ func refresh() -> void:
 	_wrap_buttons(_army_list)
 
 
+## What the pilot says when you right-click these buttons (by label start).
+const HELP := {
+	"PASS THROUGH": "Keep flying through this system. Slow in hostile space, and patrols may stop and search an upgraded ship.",
+	"SCOUT": "Small ships only. Fly low and gather intel: the longer you stay, the more you learn, and the likelier you get spotted.",
+	"SIEGE": "Attack the world. Stage 1 is a space battle, stage 2 landing your troops, then you hold it against their counter-attack.",
+	"⚙ SHIP": "Open the ship manager: modules, paint, crew, tactics and reputation.",
+	"FORM FLEET": "Group every ship here into one fleet so they fly and fight together.",
+	"LEAVE FLEET": "Take this ship out of its fleet.",
+	"⚔ BATTLE": "Land a detachment and fight the ground battle for this world.",
+	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
+	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
+	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
+	"☰ ARMY": "Your order of battle, ships and promotions.",
+	"GALAXY": "Zoom the holotable out to the whole galaxy.",
+	"◎ FOCUS": "Zoom back to your home world.",
+	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
+	"⏸ PAUSE": "Freeze the war. One pause a week, as long as you like.",
+	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
+	"STOP SCOUTING": "Pull your scout out before it gets spotted.",
+	"TAKE BOUNTY": "Hunt a target for this station. Pays credits and raises your standing with the traders.",
+	"DEV": "Developer only: speeds up the war clock (1x, 2x, 5x, 10x).",
+}
+
+
 ## Long button labels wrap instead of pushing the side panel off screen.
 ## Buttons in a row share the row's width (without this they shrink to nothing).
 func _wrap_buttons(n: Node) -> void:
 	for c in n.get_children():
 		if c is Button:
+			_add_help(c)
 			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.custom_minimum_size.x = 0
 			if n is HBoxContainer:
 				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				c.custom_minimum_size.x = 64
 		_wrap_buttons(c)
+
+
+func _add_help(c: Button) -> void:
+	if c.has_meta("help"):
+		return
+	for k in HELP:
+		if c.text.begins_with(k):
+			c.set_meta("help", HELP[k])
+			return
 
 
 ## Developer fast-forward (temporary): cycles 1x, 2x, 5x, 10x.
@@ -540,21 +578,31 @@ func _build_hud() -> void:
 	bar.offset_top = 10
 	root.add_child(bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 12)
 	bar.add_child(row)
 	_turn_label = UITheme.label("", 17, UITheme.ORANGE)
 	row.add_child(_turn_label)
 	_credits_label = UITheme.label("", 16)
 	row.add_child(_credits_label)
+	_supplies_btn = Button.new()
+	_supplies_btn.flat = true
+	_supplies_btn.focus_mode = Control.FOCUS_NONE
+	_supplies_btn.add_theme_font_size_override("font_size", 16)
+	_supplies_btn.pressed.connect(func(): logistics_requested.emit())
+	_supplies_btn.set_meta("help", "Supplies: your second currency. Click for Logistics: upkeep, branded parts, loans and how your worlds feel about you.")
+	row.add_child(_supplies_btn)
 	_dock_label = UITheme.label("", 14, UITheme.MUTED)
 	row.add_child(_dock_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	row.add_child(UITheme.button("☰ Army", func(): army_requested.emit()))
-	row.add_child(UITheme.button("🌌 Galaxy", show_galaxy))
+	var arm := UITheme.button("Armoury", func(): armoury_requested.emit())
+	arm.set_meta("help", "Your clones, sorted by company, platoon and detachment, with the pilot and ARC trooper to help.")
+	row.add_child(arm)
+	row.add_child(UITheme.button("Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
-	row.add_child(UITheme.button("Sync tracker", func(): import_requested.emit()))
+	row.add_child(UITheme.button("Sync", func(): import_requested.emit()))
 	# Developer fast-forward (temporary).
 	var dev := Button.new()
 	dev.text = "DEV 1X"
@@ -564,6 +612,9 @@ func _build_hud() -> void:
 	_end_btn = UITheme.button("⏸ Pause", _open_pause)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)
+	for c in row.get_children():
+		if c is Button:
+			_add_help(c)
 
 	# Who's winning: a Battlefront-style bar under the top bar.
 	_progress = ProgressStrip.new()
@@ -729,14 +780,20 @@ func _refresh_hud() -> void:
 	var campaign := Game.phase == "campaign"
 	_update_clock()
 	_progress.queue_redraw()
-	_credits_label.text = "💰 %d  (+%d / 30 min)" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
+	_credits_label.text = "💰 %d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
+	_credits_label.set_meta("help", "Credits, and what your worlds pay every 30 minutes.")
+	_credits_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if _supplies_btn:
+		var debt: int = Game.econ.debt()
+		_supplies_btn.text = "📦 %d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
+		_supplies_btn.add_theme_color_override("font_color", UITheme.ACCENT if int(Game.eco.get("arrears", 0)) > 0 or debt > 0 else UITheme.TEXT)
 	var docks := Game.dock_count()
 	if Game.tracker_path == "":
-		_dock_label.text = "Tracker not linked"
+		_dock_label.text = ""
 	elif docks == 0:
-		_dock_label.text = "%d troopers waiting · build a Dock" % Game.arrivals.size()
+		_dock_label.text = "%d waiting · build a Dock" % Game.arrivals.size()
 	else:
-		_dock_label.text = "%d troopers inbound · %d dock%s" % [Game.arrivals.size(), docks, "" if docks == 1 else "s"]
+		_dock_label.text = "%d inbound" % Game.arrivals.size()
 	_end_btn.disabled = Game.game_over != "" or not campaign
 	_end_btn.text = "▶ Resume" if Game.is_paused() else "⏸ Pause"
 
@@ -778,8 +835,11 @@ func _refresh_hud() -> void:
 		extra += "\n[color=#ff7070]⚔ Under siege: falls in %s[/color]" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet))
 	if int(p.get("defence", 0)) > 0:
 		extra += "\n[color=#7fd4ff]Defence %d[/color]" % p.defence
+	if p.owner == Game.REPUBLIC:
+		var rv: int = Game.econ.rep(p)
+		extra += "\nPeople: [color=#%s]%s (%+d)[/color]  ·  [color=#8d9bb0]📦 +%d · upkeep %d/day[/color]" % [LogisticsView._rep_col(rv).to_html(false), Game.econ.rep_name(p), rv, Game.econ.supply_of(p), Game.econ.upkeep_of(p)]
 	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits every 30 min%s" % [
-		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), p.income, extra]
+		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), Game.income_of_world(p), extra]
 
 	if Game.battles.has(selected_planet):
 		var bt: Dictionary = Game.battles[selected_planet]
@@ -791,6 +851,11 @@ func _refresh_hud() -> void:
 		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
 		_army_list.add_child(db)
+	if p.owner == Game.REPUBLIC and Game.phase == "campaign":
+		var tb := UITheme.button("◇ Talk with Cmdr. Rook", func(): talk_requested.emit(selected_planet))
+		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		tb.set_meta("help", "Win this world's people over: propaganda, walking the markets yourself, or meeting the officials.")
+		_army_list.add_child(tb)
 	var known := Game.intel_level(selected_planet)
 	if known > 0 and GS.hostile(p.owner):
 		_army_list.add_child(UITheme.label(_intel_text(selected_planet, known), 13, Color("7fd4ff"), true))

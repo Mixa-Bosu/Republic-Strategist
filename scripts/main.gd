@@ -17,6 +17,11 @@ var planet_view: Control
 var army_screen: Control
 var space_view: Node
 var ship_view: Control
+var armoury: Control
+var logistics: Control
+var rook: Control
+var _help: PanelContainer
+var _help_text: RichTextLabel
 var hail: Control
 var _alert: PanelContainer
 var _landing_pick: OptionButton
@@ -90,6 +95,21 @@ func _ready() -> void:
 	army_screen.hide()
 	_ui.add_child(army_screen)
 	army_screen.ship_requested.connect(_open_ship)
+
+	armoury = preload("res://scripts/armoury_view.gd").new()
+	armoury.hide()
+	_ui.add_child(armoury)
+	army_screen.armoury_requested.connect(_open_armoury)
+	room.armoury_requested.connect(_open_armoury)
+
+	logistics = preload("res://scripts/logistics_view.gd").new()
+	logistics.hide()
+	_ui.add_child(logistics)
+	room.logistics_requested.connect(func(): logistics.open())
+	rook = preload("res://scripts/rook_panel.gd").new()
+	rook.hide()
+	_ui.add_child(rook)
+	room.talk_requested.connect(func(pid): rook.open(pid))
 
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
@@ -402,6 +422,70 @@ func _show_alert(title: String, text: String, buttons: Array) -> void:
 
 func _open_army() -> void:
 	army_screen.open()
+
+
+func _open_armoury() -> void:
+	army_screen.hide()
+	armoury.open()
+
+
+# ================================================================ right-click help
+
+## Right-click any button or panel that has something to say: the Armoury's
+## pilot explains it (in his dialogue box when the Armoury is open, otherwise
+## in a small box by the mouse). Uses the control's "help" meta, else its tooltip.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if _help and _help.visible and event.button_index != MOUSE_BUTTON_RIGHT:
+			_help.hide()
+		if event.button_index != MOUSE_BUTTON_RIGHT:
+			return
+		var c := get_viewport().gui_get_hovered_control()
+		var text := ""
+		while c != null:
+			if c.has_meta("help"):
+				text = str(c.get_meta("help"))
+				break
+			if c is BaseButton and c.tooltip_text != "":
+				text = c.tooltip_text
+				break
+			c = c.get_parent() as Control
+		if text == "":
+			return
+		get_viewport().set_input_as_handled()
+		if armoury.visible:
+			armoury.say(text)
+		else:
+			_show_help(text, event.position)
+
+
+func _show_help(text: String, at: Vector2) -> void:
+	if _help == null:
+		_help = PanelContainer.new()
+		_help.add_theme_stylebox_override("panel", UITheme.frame(Color(0.015, 0.035, 0.07, 0.97), UITheme.BLUE, 12))
+		_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_help.z_index = 100
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_help.add_child(col)
+		var who := UITheme.label("LT. HARROW · PILOT", 13, UITheme.ORANGE)
+		col.add_child(who)
+		_help_text = RichTextLabel.new()
+		_help_text.bbcode_enabled = true
+		_help_text.fit_content = true
+		_help_text.scroll_active = false
+		_help_text.custom_minimum_size.x = 300
+		_help_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(_help_text)
+		_ui.add_child(_help)
+	_help_text.text = text
+	_help.size = Vector2.ZERO
+	_help.show()
+	_help.move_to_front()
+	await get_tree().process_frame
+	var vp := get_viewport().get_visible_rect().size
+	_help.position = Vector2(clampf(at.x + 14, 8, vp.x - _help.size.x - 8), clampf(at.y + 14, 8, vp.y - _help.size.y - 8))
+	Sfx.play("text_blip")
 
 
 ## Back after a while: what happened while the game was closed.

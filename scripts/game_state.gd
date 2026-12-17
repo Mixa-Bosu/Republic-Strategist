@@ -120,6 +120,8 @@ var drop_streak := 0
 var generals_down := {}      # general id -> true once beaten
 var standing := 0            # reputation with the station traders
 var bounties := {}           # station id -> {target, reward, taken}
+var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
+var econ                     # the Economy helper (scripts/economy.gd)
 
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
@@ -131,6 +133,7 @@ func next_space_id() -> int:
 
 func _ready() -> void:
 	space = preload("res://scripts/space_combat.gd").new(self)
+	econ = preload("res://scripts/economy.gd").new(self)
 	randomize()
 	new_campaign()
 	changed.connect(queue_save)
@@ -153,6 +156,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	arrivals.clear()
 	tracker_seen.clear()
 	credits = {REPUBLIC: 400, CIS: 200}
+	eco = preload("res://scripts/economy.gd").fresh()
 	planets.clear()
 	for p in Galaxy.PLANETS:
 		var d: Dictionary = p.duplicate(true)
@@ -416,7 +420,7 @@ func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
 	var n := float(lane_turns(from_id, to_id))
 	if a.get("faction", "") != REPUBLIC:
 		return int(n)
-	n /= hyperdrive * SHIP_SPEED.get(a.get("ship", ""), 1.0)
+	n /= hyperdrive * SHIP_SPEED.get(a.get("ship", ""), 1.0) * (1.25 if ship_has(a, "hyperdrive") else 1.0)
 	# Hostile space: you creep through it.
 	if hostile(planets[from_id].owner) or hostile(planets[to_id].owner):
 		n *= 1.6
@@ -549,8 +553,14 @@ func income_of(faction: String) -> int:
 	var total := 0
 	for p in planets.values():
 		if p.owner == faction:
-			total += p.income
+			# Your worlds pay more when they like you (world reputation).
+			total += int(round(p.income * econ.income_mult(p))) if faction == REPUBLIC and econ else int(p.income)
 	return total
+
+
+## One world's credits every 30 minutes, with its reputation applied.
+func income_of_world(p: Dictionary) -> int:
+	return int(round(p.income * econ.income_mult(p))) if p.owner == REPUBLIC else int(p.income)
 
 
 ## Planets where both sides have troops: these need a battle.
@@ -664,6 +674,15 @@ func _advance_fleets() -> void:
 ## Your ship drops out of hyperspace at a world.
 func _republic_arrives(a: Dictionary, from: String, path: Array) -> void:
 	var p: Dictionary = planets[a.planet]
+	# A space battle is already raging here: warships drop in and join it.
+	if battles.has(a.planet) and str(battles[a.planet].get("over", "")) == "" and a.has("ship") \
+			and (path.is_empty() or a.get("stance", "") != "pass"):
+		path.clear()
+		a.erase("pending_path")
+		a.stance = "siege" if hostile(p.owner) else ""
+		space.join(battles[a.planet], a)
+		_report("%s jumped into the battle over %s!" % [a.name, p.name])
+		return
 	var hostile_here := hostile(p.owner) or not enemy_ships_at(a.planet).is_empty()
 	if a.get("stance", "") == "pass" and hostile_here and not path.is_empty():
 		_search_check(a)
@@ -729,14 +748,33 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	if p.owner != REPUBLIC or not p.has("slots") or slot >= p.slots.size():
 		return false
 	var s: Dictionary = p.slots[slot]
-	if not s.unlocked or s.kind != "" or credits[REPUBLIC] < BUILDINGS[kind].cost:
+	if not s.unlocked or s.kind != "" or build_problem(planet_id, kind) != "":
 		return false
-	credits[REPUBLIC] -= BUILDINGS[kind].cost
-	p.slots[slot] = {"unlocked": true, "kind": kind}
+	econ.use_part(econ.BUILDING_PARTS.get(kind, ""))
+	econ.spend(build_cost(planet_id, kind), econ.BUILD_SUPPLIES.get(kind, 0))
+	p.slots[slot] = {"unlocked": true, "kind": kind, "cond": 100.0}
 	message.emit("%s built on %s." % [BUILDINGS[kind].name, p.name])
 	_run_buildings()
 	changed.emit()
 	return true
+
+
+## Credits a building costs on this world (cheaper where they like you).
+func build_cost(planet_id: String, kind: String) -> int:
+	return econ.price(BUILDINGS[kind].cost, planets[planet_id])
+
+
+## Why you can't build this right now ("" = you can).
+func build_problem(planet_id: String, kind: String) -> String:
+	var need_s: int = econ.BUILD_SUPPLIES.get(kind, 0)
+	if credits[REPUBLIC] < build_cost(planet_id, kind):
+		return "Not enough credits."
+	if econ.supplies() < need_s:
+		return "Needs %d supplies." % need_s
+	var part: String = econ.BUILDING_PARTS.get(kind, "")
+	if part != "" and econ.parts_of(part) <= 0:
+		return "Needs a %s (%s)." % [econ.PARTS[part].name, econ.PARTS[part].brand]
+	return ""
 
 
 ## Put a wounded trooper in an infirmary bed.
@@ -769,6 +807,9 @@ func admit(planet_id: String, slot: int, uid: int) -> bool:
 func upgrade_infirmary(planet_id: String, slot: int) -> bool:
 	var s: Dictionary = planets[planet_id].slots[slot]
 	if s.kind != "infirmary" or int(s.get("level", 1)) >= 2 or credits[REPUBLIC] < INFIRMARY_UPGRADE:
+		return false
+	if not econ.use_part("medical_suite"):
+		message.emit("Upgrading needs a %s." % econ.PARTS.medical_suite.name)
 		return false
 	credits[REPUBLIC] -= INFIRMARY_UPGRADE
 	s.level = 2
@@ -877,6 +918,8 @@ func _run_buildings() -> bool:
 		if p.owner != REPUBLIC:
 			continue
 		for s in p.get("slots", []):
+			if s.get("broken", false):
+				continue   # no upkeep paid: it stopped working
 			if s.kind == "dock":
 				if s.has("current") and now >= s.ready_at:
 					_deliver(pid, s.current)
@@ -1101,6 +1144,7 @@ func _income_step(offline: bool) -> void:
 	_ai_recruit()
 	_repair_ships()
 	_end_jedi_loans()
+	econ.income_step(offline)
 	if offline and away.has("credits"):
 		away.credits += gain
 	elif not offline:
@@ -1278,7 +1322,7 @@ func _run_factories() -> void:
 		if p.owner != REPUBLIC:
 			continue
 		for s in p.get("slots", []):
-			if s.kind != "factory":
+			if s.kind != "factory" or s.get("broken", false):
 				continue
 			var job: Dictionary = s.get("job", {})
 			if not job.is_empty() and _now() >= float(job.ready_at):
@@ -1734,7 +1778,7 @@ func save_game() -> void:
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
 		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
-		"next_space_id": _next_space_id, "next_fleet": _next_fleet,
+		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1786,6 +1830,7 @@ func load_game() -> bool:
 	scouting = data.get("scouting", {})
 	_next_space_id = data.get("next_space_id", 1)
 	_next_fleet = data.get("next_fleet", 1)
+	eco = data.get("eco", preload("res://scripts/economy.gd").fresh())
 	for pid in planets:
 		if not planets[pid].has("fleet"):
 			planets[pid].fleet = guard_fleet(pid)
@@ -1857,6 +1902,7 @@ func daily_drop() -> Dictionary:
 	last_drop_day = today
 	var gain := 100 + 50 * drop_streak
 	credits[REPUBLIC] += gain
+	econ.add_supplies(10 + 5 * drop_streak)
 	queue_save()
 	return {"gain": gain, "streak": drop_streak}
 
@@ -2411,7 +2457,8 @@ func _new_encounter(a: Dictionary, kind: String) -> void:
 		ships.append("pirate_frigate" if i % 2 == 0 else "corsair")
 	var e := {"id": next_space_id(), "army_id": a.id, "kind": kind,
 		"captain": PIRATE_CAPTAINS[randi() % PIRATE_CAPTAINS.size()], "ships": ships,
-		"boarders": 4 + lvl * 2, "toll": 150 + 60 * lvl + randi() % 80, "mood": 0, "talks": 0, "at": _now()}
+		"boarders": 4 + lvl * 2, "toll": 150 + 60 * lvl + randi() % 80, "mood": 0, "talks": 0, "at": _now(),
+		"xp": [0, 4, 10, 20, 34][mini(lvl, 4)] + randi() % 5}   # famous ships draw seasoned crews
 	encounters.append(e)
 	_report("%s: %s is hailing you on an open frequency." % [a.name, e.captain])
 	if not _quiet:
@@ -2577,12 +2624,19 @@ func install_module(a: Dictionary, id: String) -> String:
 		return "Already fitted."
 	if credits[REPUBLIC] < m.cost:
 		return "Not enough credits."
+	var need := module_needs(id)
+	if econ.supplies() < need.supplies:
+		return "Needs %d supplies." % need.supplies
+	if need.part != "" and econ.parts_of(need.part) <= 0:
+		return "Needs a %s from %s. Buy one in Logistics." % [econ.PARTS[need.part].name, econ.PARTS[need.part].brand]
 	if m.get("dark", false):
 		if not a.planet in Galaxy.DARK_MARKETS or in_transit(a):
 			return "Only the dark market at Florrum or the Rodian Trade Post sells that."
 	elif not at_shipyard(a):
 		return "Fit modules at a shipyard (Anaxes, a world with a Ship Factory, or a station), or order the part."
 	credits[REPUBLIC] -= m.cost
+	econ.add_supplies(-need.supplies)
+	econ.use_part(need.part)
 	if not a.has("modules"):
 		a.modules = []
 	a.modules.append(id)
@@ -2601,12 +2655,24 @@ func order_module(a: Dictionary, id: String) -> String:
 	var cost := int(m.cost * ORDER_MARKUP)
 	if credits[REPUBLIC] < cost:
 		return "Not enough credits (%d with delivery)." % cost
+	var need := module_needs(id)
+	if econ.supplies() < need.supplies:
+		return "Needs %d supplies." % need.supplies
+	if need.part != "" and not econ.use_part(need.part):
+		return "Needs a %s from %s. Buy one in Logistics." % [econ.PARTS[need.part].name, econ.PARTS[need.part].brand]
+	econ.add_supplies(-need.supplies)
 	credits[REPUBLIC] -= cost
 	if not a.has("orders"):
 		a.orders = []
 	a.orders.append({"id": id, "ready_at": _now() + ORDER_SECONDS})
 	changed.emit()
 	return "%s ordered for %d credits. A courier brings it in %s." % [m.name, cost, duration_text(ORDER_SECONDS)]
+
+
+## Supplies and branded part a ship module needs on top of its credits.
+func module_needs(id: String) -> Dictionary:
+	var m: Dictionary = Galaxy.MODULES.get(id, {})
+	return {"supplies": maxi(5, int(m.get("cost", 0)) / 15), "part": econ.MODULE_PARTS.get(id, "")}
 
 
 func remove_module(a: Dictionary, id: String) -> void:

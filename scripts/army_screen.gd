@@ -11,6 +11,7 @@ const CARD := Vector2(150, 222)
 const SHIP_CARD := Vector2(300, 330)
 
 signal ship_requested(id: int)
+signal armoury_requested
 
 var _tab := "oob"
 var _tabs := {}
@@ -84,6 +85,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _select(tab: String) -> void:
+	if tab == "armoury":
+		armoury_requested.emit()   # the Armoury is its own big menu now
+		return
 	_tab = tab
 	_rebuild()
 

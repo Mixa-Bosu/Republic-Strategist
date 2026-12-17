@@ -1,16 +1,18 @@
 class_name UITheme
 extends RefCounted
 ## Dark theme for every menu, built in code so it's easy to tweak.
-## Styled after the Battlefront II menus: see-through black panels, thin
-## light outlines, square corners, tall condensed capitals, and an orange
-## glow on whatever is under the mouse.
+## Battlefront II menus crossed with Empire at War (Casper, Dec 17): chunky
+## see-through navy panels, thick steel-blue frames with cut (chamfered)
+## corners, tall condensed capitals, and an orange glow under the mouse.
 
-const BG := Color("050608")
-const PANEL := Color(0.02, 0.025, 0.03, 0.82)
-const PANEL_LIGHT := Color(0.08, 0.09, 0.1, 0.85)
-const LINE := Color(0.78, 0.8, 0.84, 0.42)
-const TEXT := Color("e4e7eb")
-const MUTED := Color("9097a0")
+const BG := Color("04070c")
+const PANEL := Color(0.012, 0.03, 0.06, 0.86)
+const PANEL_LIGHT := Color(0.05, 0.09, 0.15, 0.88)
+const LINE := Color(0.46, 0.66, 0.92, 0.55)
+const BLUE := Color("4f9ae8")
+const BLUE_DEEP := Color(0.04, 0.09, 0.17, 0.9)
+const TEXT := Color("e4e9f0")
+const MUTED := Color("8d9bb0")
 const FONT_PATH := "res://assets/fonts/Oswald.ttf"
 const ACCENT := Color("d64545")
 const GOLD := Color("e9b824")
@@ -38,13 +40,17 @@ static func build() -> Theme:
 	t.default_font = font(400)
 	t.default_font_size = 16
 
-	t.set_stylebox("panel", "PanelContainer", box(PANEL, LINE, 0))
-	t.set_stylebox("panel", "Panel", box(PANEL, LINE, 0))
+	t.set_stylebox("panel", "PanelContainer", frame())
+	t.set_stylebox("panel", "Panel", frame())
 
-	t.set_stylebox("normal", "Button", box(Color(0, 0, 0, 0.6), LINE, 0, 10))
+	t.set_stylebox("normal", "Button", btn_box())
 	t.set_stylebox("hover", "Button", hot_box())
 	t.set_stylebox("pressed", "Button", hot_box(Color(ORANGE, 0.22)))
-	t.set_stylebox("disabled", "Button", box(Color(0, 0, 0, 0.45), Color(LINE, 0.18), 0, 10))
+	var off := btn_box()
+	off.bg_color = Color(0.02, 0.03, 0.05, 0.6)
+	off.border_color = Color(LINE, 0.22)
+	off.border_width_bottom = 2
+	t.set_stylebox("disabled", "Button", off)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", ORANGE)
@@ -59,28 +65,53 @@ static func build() -> Theme:
 	t.set_stylebox("embedded_border", "Window", box(PANEL, ORANGE, 0, 14))
 	t.set_color("title_color", "Window", TEXT)
 
-	t.set_stylebox("scroll", "VScrollBar", box(BG, BG, 4))
-	t.set_stylebox("grabber", "VScrollBar", box(LINE, LINE, 4))
+	t.set_stylebox("scroll", "VScrollBar", box(BG, Color(BLUE, 0.2), 3, 2))
+	t.set_stylebox("grabber", "VScrollBar", box(Color(BLUE, 0.6), BLUE, 3, 2))
+	t.set_stylebox("grabber_highlight", "VScrollBar", box(ORANGE, ORANGE, 3, 2))
+	t.set_stylebox("panel", "TooltipPanel", frame(Color(0.02, 0.04, 0.08, 0.96), Color(BLUE, 0.8), 8))
+	t.set_color("font_color", "TooltipLabel", TEXT)
 	return t
 
 
-## A panel: corners stay square for the Battlefront look (radius is ignored,
-## kept so older calls still work).
+## A panel with cut corners (corner_detail 1 turns rounded corners into
+## straight 45-degree chamfers, the Empire at War look). radius 0 = 5 px cut.
 static func box(bg: Color, border: Color, radius: int = 0, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(bg, minf(bg.a, 0.88))
+	s.bg_color = Color(bg, minf(bg.a, 0.9))
 	s.border_color = border
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(0)
+	s.set_corner_radius_all(radius if radius > 0 else 5)
+	s.corner_detail = 1
+	s.anti_aliasing = false
 	s.set_content_margin_all(pad)
 	return s
 
 
-## The highlighted state: orange outline with a soft glow and a bar on top.
-static func hot_box(bg: Color = Color(ORANGE, 0.08), pad: int = 10) -> StyleBoxFlat:
-	var s := box(bg, ORANGE, 0, pad)
+## A big chunky frame: thick steel-blue border, heavier along the top, a
+## faint blue glow around it.
+static func frame(bg: Color = PANEL, border: Color = LINE, pad: int = 12) -> StyleBoxFlat:
+	var s := box(bg, border, 9, pad)
 	s.set_border_width_all(2)
-	s.border_width_top = 3
+	s.border_width_top = 4
+	s.shadow_color = Color(BLUE, 0.12)
+	s.shadow_size = 6
+	return s
+
+
+## A normal button: dark navy plate, blue frame, thicker bottom lip.
+static func btn_box(pad: int = 10) -> StyleBoxFlat:
+	var s := box(BLUE_DEEP, Color(BLUE, 0.65), 6, pad)
+	s.set_border_width_all(2)
+	s.border_width_bottom = 3
+	s.border_color = Color(BLUE, 0.6)
+	return s
+
+
+## The highlighted state: orange outline with a soft glow and a bar on top.
+static func hot_box(bg: Color = Color(ORANGE, 0.1), pad: int = 10) -> StyleBoxFlat:
+	var s := box(bg, ORANGE, 6, pad)
+	s.set_border_width_all(2)
+	s.border_width_top = 4
 	s.shadow_color = Color(ORANGE, 0.35)
 	s.shadow_size = 10
 	return s

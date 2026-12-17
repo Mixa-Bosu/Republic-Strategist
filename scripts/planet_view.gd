@@ -147,7 +147,7 @@ func refresh() -> void:
 		return
 	var p: Dictionary = Game.planets[planet_id]
 	_title.text = p.name.to_upper()
-	_sub.text = "%s  ·  +%d credits every 30 min  ·  💰 %d credits" % [p.get("region", ""), p.income, Game.credits[Game.REPUBLIC]]
+	_sub.text = "%s  ·  +%d credits every 30 min  ·  💰 %d  ·  📦 %d supplies  ·  People: %s (%+d)" % [p.get("region", ""), Game.income_of_world(p), Game.credits[Game.REPUBLIC], Game.econ.supplies(), Game.econ.rep_name(p), Game.econ.rep(p)]
 	var slots: Array = p.get("slots", [])
 	for i in _slots.size():
 		var b: Button = _slots[i]
@@ -238,18 +238,42 @@ func _on_slot(i: int) -> void:
 	var s: Dictionary = Game.planets[planet_id].slots[i]
 	for c in _popup_box.get_children():
 		c.queue_free()
+	if s.kind != "" and Game.econ.UPKEEP.has(s.kind):
+		# Condition: buildings wear down when their upkeep isn't paid.
+		var cond := float(s.get("cond", 100.0))
+		if s.get("broken", false):
+			_popup_box.add_child(UITheme.label("⚠ BROKEN: no supplies for its upkeep. It does nothing until rebuilt.", 15, UITheme.ACCENT, true))
+			var rc: Array = Game.econ.repair_cost(s.kind, Game.planets[planet_id])
+			_popup_box.add_child(UITheme.button("Rebuild  ·  %d cr · %d supplies" % rc, func():
+				Game.message.emit(Game.econ.repair(planet_id, i))
+				refresh()
+				_on_slot(i)))
+			_popup_box.add_child(UITheme.button("Close", func(): _popup.visible = false))
+			_popup.visible = true
+			return
+		elif cond < 100.0:
+			_popup_box.add_child(UITheme.label("Condition %d%%: upkeep was missed." % int(cond), 14, UITheme.GOLD))
+			_popup_box.add_child(UITheme.button("Patch it up  ·  %d supplies" % int(ceil((100.0 - cond) / 10.0)), func():
+				Game.message.emit(Game.econ.repair(planet_id, i))
+				refresh()
+				_on_slot(i)))
 	match s.kind:
 		"":
 			_popup_box.add_child(UITheme.label("BUILD", 22, UITheme.ORANGE))
 			for kind in Game.BUILDINGS:
 				var info: Dictionary = Game.BUILDINGS[kind]
-				var b := UITheme.button("%s  ·  %d credits" % [info.name, info.cost], func():
+				var need := "%d cr · %d supplies" % [Game.build_cost(planet_id, kind), Game.econ.BUILD_SUPPLIES.get(kind, 0)]
+				var part: String = Game.econ.BUILDING_PARTS.get(kind, "")
+				if part != "":
+					need += " · 1 %s" % Game.econ.PARTS[part].name
+				var b := UITheme.button("%s  ·  %s" % [info.name, need], func():
 					if Game.build(planet_id, i, kind):
 						_popup.visible = false
 					refresh())
-				b.disabled = Game.credits[Game.REPUBLIC] < info.cost
+				var why := Game.build_problem(planet_id, kind)
+				b.disabled = why != ""
 				_popup_box.add_child(b)
-				_popup_box.add_child(UITheme.label(info.about, 13, UITheme.MUTED, true))
+				_popup_box.add_child(UITheme.label(info.about + ("  Upkeep: %d supplies a day." % Game.econ.UPKEEP.get(kind, 0)) + (("  [%s]" % why) if why != "" else ""), 13, UITheme.MUTED, true))
 		"infirmary":
 			var beds := Game.infirmary_beds(s)
 			var used := Game.infirmary_patients(s).size()
@@ -265,11 +289,11 @@ func _on_slot(i: int) -> void:
 				wb.disabled = used >= beds
 				_popup_box.add_child(wb)
 			if beds < 5:
-				var ub := UITheme.button("Upgrade to 5 beds  ·  %d" % Game.INFIRMARY_UPGRADE, func():
+				var ub := UITheme.button("Upgrade to 5 beds  ·  %d cr · 1 %s" % [Game.INFIRMARY_UPGRADE, Game.econ.PARTS.medical_suite.name], func():
 					Game.upgrade_infirmary(planet_id, i)
 					refresh()
 					_on_slot(i))
-				ub.disabled = Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE
+				ub.disabled = Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE or Game.econ.parts_of("medical_suite") <= 0
 				_popup_box.add_child(ub)
 		"factory":
 			_popup_box.add_child(UITheme.label("SHIP FACTORY · SLIPWAY", 20, UITheme.ORANGE))

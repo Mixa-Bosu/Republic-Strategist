@@ -134,6 +134,7 @@ const MODULES := {
 	"guns": {"name": "Extra turbolasers", "cost": 350, "about": "+25% damage in space battles."},
 	"plating": {"name": "Hull plating", "cost": 300, "about": "+30% hull in space battles."},
 	"sensors": {"name": "Long-range sensors", "cost": 220, "about": "Pirates find you half as often."},
+	"hyperdrive": {"name": "Hyperdrive upgrade", "cost": 250, "about": "25% faster in hyperspace. Needs a Hyperdrive module MK1 (Kessar Drive Yards)."},
 	"recovery": {"name": "Recovery bay", "cost": 260, "about": "Lets this ship scoop up escape pods in battle."},
 	"baffles": {"name": "Sensor baffles", "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
 	"ghost": {"name": "Ghost cloak", "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
@@ -164,6 +165,19 @@ const AB := {
 	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Pulls in every escape pod within long range."},
 	"vultures": {"name": "Launch vultures", "icon": "launch", "cd": 7200.0, "about": "Two vulture droid swarms."},
 }
+## Enemy veterancy names, by level (same xp steps as your ship reputation).
+const ENEMY_RANKS := ["Green", "Blooded", "Veteran", "Elite", "Ace"]
+const ENEMY_XP_LEVELS := [0, 6, 15, 30, 50]
+
+
+static func enemy_level(xp: int) -> int:
+	var lvl := 0
+	for i in ENEMY_XP_LEVELS.size():
+		if xp >= ENEMY_XP_LEVELS[i]:
+			lvl = i
+	return lvl
+
+
 const SHIP_ABILITIES := {
 	"venator": [["launch", 0], ["shields", 0], ["broadside", 2], ["ion", 3], ["rally", 4]],
 	"command": [["coordinate", 0], ["shields", 0], ["jam", 1], ["scan", 2], ["repairs", 4]],
@@ -171,11 +185,12 @@ const SHIP_ABILITIES := {
 	"frigate": [["evade", 0], ["flak", 1], ["repair", 2], ["broadside", 3]],
 	"shuttle": [["evade", 0], ["ghost", 1], ["spot", 2], ["jam", 3]],
 	"dropship": [["evade", 0], ["tractor", 1], ["repair", 2], ["ghost", 3]],
-	"providence": [["vultures", 0], ["shields", 0]],
-	"lucrehulk": [["vultures", 0], ["shields", 0], ["jam", 0]],
-	"munificent": [["ion", 0]],
-	"hutt_cruiser": [["shields", 0]],
-	"pirate_frigate": [["evade", 0]],
+	# Enemy hulls: veteran crews unlock more (enemy ships level up too).
+	"providence": [["vultures", 0], ["shields", 0], ["jam", 2], ["broadside", 3], ["repairs", 4]],
+	"lucrehulk": [["vultures", 0], ["shields", 0], ["jam", 0], ["scan", 2], ["rally", 3], ["broadside", 4]],
+	"munificent": [["ion", 0], ["shields", 1], ["repair", 2], ["broadside", 3], ["jam", 4]],
+	"hutt_cruiser": [["shields", 0], ["flak", 1], ["broadside", 2], ["repair", 3]],
+	"pirate_frigate": [["evade", 0], ["flak", 1], ["ghost", 2], ["repair", 3]],
 }
 
 

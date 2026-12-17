@@ -667,6 +667,12 @@ func _slot_menu(i: int, bt: Control) -> void:
 			row.add_child(txt)
 			txt.add_child(UITheme.label(("☠ " if dark else "") + m.name, 14, Color("e08a5c") if dark else UITheme.TEXT))
 			txt.add_child(UITheme.label(m.about, 11, UITheme.MUTED, true))
+			var need: Dictionary = Game.module_needs(id)
+			var need_txt := "📦 %d supplies" % need.supplies
+			if need.part != "":
+				var have: int = Game.econ.parts_of(need.part)
+				need_txt += "  ·  1 %s (%s)" % [Game.econ.PARTS[need.part].name, "have %d" % have if have > 0 else "buy in Logistics"]
+			txt.add_child(UITheme.label(need_txt, 11, UITheme.GOLD if need.part == "" or Game.econ.parts_of(need.part) > 0 else UITheme.ACCENT, true))
 			var credits: int = Game.credits[Game.REPUBLIC]
 			if yard or dark:
 				var fb := UITheme.button("Fit · %d" % m.cost, func():

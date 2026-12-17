@@ -166,6 +166,16 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_rect(Rect2(P.call(-0.6, -0.4), Vector2(1.2, 0.95) * s), col, false, w * 1.3)
 			ci.draw_line(P.call(-0.6, -0.4), P.call(0.6, 0.55), col, w)
 			ci.draw_line(P.call(0.6, -0.4), P.call(-0.6, 0.55), col, w)
+		"hyperdrive":
+			for k in 3:
+				ci.draw_line(P.call(-0.75, -0.45 + k * 0.45), P.call(0.25, -0.45 + k * 0.45), Color(col, 0.5 + k * 0.2), w)
+			ci.draw_polyline(PackedVector2Array([P.call(0.2, -0.7), P.call(0.75, 0), P.call(0.2, 0.7)]), col, w * 1.4, true)
+		"supplies":
+			ci.draw_rect(Rect2(P.call(-0.7, -0.35), Vector2(1.4, 1.0) * s), col, false, w * 1.3)
+			ci.draw_line(P.call(-0.7, -0.35), P.call(-0.45, -0.7), col, w)
+			ci.draw_line(P.call(0.7, -0.35), P.call(0.45, -0.7), col, w)
+			ci.draw_line(P.call(-0.45, -0.7), P.call(0.45, -0.7), col, w)
+			ci.draw_line(P.call(0, -0.35), P.call(0, 0.65), Color(col, 0.7), w)
 		"empty":
 			ci.draw_line(P.call(0, -0.5), P.call(0, 0.5), Color(col, 0.6), w)
 			ci.draw_line(P.call(-0.5, 0), P.call(0.5, 0), Color(col, 0.6), w)

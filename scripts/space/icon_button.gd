@@ -26,7 +26,7 @@ func _init(id := "", tip := "", size_px := 56.0) -> void:
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	var hot := is_hovered() and not disabled
-	var bg := Color(0.03, 0.04, 0.05, 0.92)
+	var bg := Color(0.03, 0.06, 0.11, 0.92)
 	if active:
 		bg = Color(accent, 0.22)
 	draw_rect(r, bg)

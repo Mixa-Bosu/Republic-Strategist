@@ -57,6 +57,8 @@ func open(e: Dictionary) -> void:
 	_e = e
 	var a := Game.army_by_id(e.army_id)
 	var where := "dragged %s out of hyperspace" % a.get("name", "your ship") if e.kind == "interdict" else "is closing on %s to board" % a.get("name", "your ship")
+	if e.kind == "collect":
+		where = "(hired by the Hutts to collect your debt) is closing on %s" % a.get("name", "your ship")
 	_who.text = "%s %s" % [e.captain, where]
 	_line.text = TAUNTS[randi() % TAUNTS.size()] + "\n\"%d credits and you fly away in one piece.\"" % e.toll
 	_reply.text = ""

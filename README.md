@@ -36,7 +36,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
-- **Specialists:** troopers whose tracker role is ARC Trooper or Commando wear the 327th ARC armour in battle, pilots wear the pilot kit and medics the medic kit.
+- **Look in battle:** for now every clone fights in the standard 327th trooper armour (medics keep their red crosses). Later each regiment gets its own model. The ARC and pilot models work in the Armoury.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 
@@ -51,6 +51,9 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
     3. **Defence:** after you take the world, the Separatists hit back: a space fight and then a ground fight. Lose both and you're pushed back off the world.
 - **The battle map:** select ships by clicking, dragging a box or using the fleet strip at the bottom. Right-click space to move (a marker shows where; groups keep their shape) or an enemy to focus fire. The card at the bottom left shows the selected ship in 3D with its hull, shields and orders; the ability bar above it fires abilities (keys 1-9), with cooldown sweeps and locks. Minimap bottom right, battle log top right, Tab cycles your ships.
 - **Abilities:** every hull has its own set of five, and more unlock as the ship's reputation grows. Venator: launch ARC-170s, double front shields, then full broadside (Respected), ion volley (Feared), rally the fleet (Legendary). Command ship: coordinate fire, shields, jam their targeting, tactical scan, fleet repair teams. Frigates, shuttles and dropships get evasive manoeuvres, damage control, point defence, run silent, spotting and tractor sweeps. Lucrehulks and Providences launch vulture swarms; Munificents fire ion volleys. Turn **Auto** off to fire everything by hand.
+- **Command wheel:** click one of your ships (or its picture in the fleet strip) and a wheel opens around it: orders on the inner ring (move, engage, hold, collect pods, retreat, doctrine, focus camera), abilities on the outer ring with their cooldowns. Hover a slice to read what it does.
+- **Reinforcements:** a ship that arrives at a world where a space battle is already running drops out of hyperspace and joins it.
+- **Enemy veterans:** Separatist, Hutt and pirate crews that survive a battle learn from it: Green, Blooded, Veteran, Elite, Ace. Each level hits harder, has more hull and unlocks more of their abilities. Killing your capital ships teaches them fastest. Famous Republic ships draw seasoned pirate crews.
 - **Doctrines:** each ship has a doctrine for picking targets on its own: engage nearest, biggest threat first, finish the wounded, capital ships first, screen fighters, or guard position.
 - **Formations:** battle line, wedge, column, shield wall or defensive ring, for a whole fleet (it opens every battle in it) or for the ships you've selected mid-battle.
 - **Defence plan:** on any world you hold, **Defence plan** opens the battle map in planning mode. Drag your ships where you want them, pick a formation, and set each ship's (and the orbital batteries') doctrine. When the enemy comes, the fight starts from your plan.
@@ -110,6 +113,28 @@ Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your 
 
 Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded) and **Ship Factory** (ARC-170s and new hulls).
 
+## Supplies, parts and debt
+
+- **Supplies (📦)** are the second currency, next to credits. Your worlds send a few every 30 minutes (more from worlds that like you), plus some with the daily drop. **Requisition** buys more with credits.
+- They pay for buildings, ship modules, repairs and meetings with officials, and every building has a small **daily upkeep** (Dock 4, Infirmary 3, Factory 6, plus 1 per world with buildings).
+- **Branded parts** are bought with credits in **Logistics** (click the 📦 counter): Hyperdrive module MK1 (Kessar Drive Yards), Novaline reactor core (Tessaro Dynamics), turbolaser coils (Orrin-Vey Armaments), durasteel plates (Hallik Foundries), LR-7 sensor array (Sienar-Pell Optics), bacta suite (Celdra Medical). A Ship Factory needs a reactor core; extra turbolasers, plating, sensors, a med bay, the new **Hyperdrive upgrade** (25% faster) and an infirmary upgrade each need their part. All brands are made up.
+- **Unpaid upkeep:** buildings wear down day by day and finally **break** (they stop working until rebuilt for 60% of their price), and the world's people like you less.
+- **Loans:** the Hutt Cartels lend you credits and supplies (25% interest, 3 days). Pay late and the interest climbs and they send collectors: mercenaries who hail one of your ships, or thugs who raid a world's depots.
+
+## World reputation
+
+Every world you hold has a reputation for you, from Rebellious to Loyal (shown on the planet panel). **Talk with Cmdr. Rook** on the planet panel: run a propaganda campaign (credits), go down and talk to the citizens yourself (free, needs a ship in orbit, might go well or badly) or meet the local officials (supplies). Each has a cooldown.
+
+- Friendly and Loyal worlds: cheaper building, more credits and supplies, and now and then a merchant's gift.
+- Uneasy and Hostile worlds: higher prices, less income, sabotage, missing convoys and protests.
+- Rebellious worlds: rebels secretly hire droid mercenaries who attack your garrison.
+
+## The Armoury
+
+**Armoury** (top bar, or the Armoury tab of ☰ Army) is its own screen: every clone you have, sorted the way your tracker sorts them (company, platoon, detachment). A 327th pilot and an ARC trooper stand in the room: the pilot explains the game, the ARC gives you the short version on any trooper you click.
+
+**Right-click anything** (buttons, panels, cards, anywhere in the game) and the pilot tells you what it does.
+
 ## Write story scenes
 
 Stories are plain text files in `story/`. `intro.txt` plays when a campaign starts, `tutorial_end.txt` after the first fight, `arrival.txt` at Anaxes, `victory.txt` and `defeat.txt` at the end.
@@ -141,6 +166,11 @@ scripts/room_dressing.gd  the dark command room: walls, consoles, screens, windo
 scripts/holo_map.gd       the holographic galaxy: regions, territory, routes, fleets
 scripts/galaxy.gd         the galaxy data: worlds, regions, hyperspace routes
 scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
+scripts/economy.gd        supplies, upkeep, branded parts, Hutt loans, world reputation
+scripts/logistics_view.gd the Logistics screen (supplies, parts market, debt, worlds)
+scripts/rook_panel.gd     talking with Commander Rook to win a world over
+scripts/armoury_view.gd   the Armoury with the pilot and ARC helpers
+scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
