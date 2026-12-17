@@ -1,29 +1,32 @@
 extends Control
 ## The Armoury: its own big menu. Your clones sorted like the tracker
-## (Company > Platoon > Detachment), and two helpers standing in the room: a
-## 327th pilot who explains the game and an ARC trooper who knows every
-## soldier. Right-click anything (here or anywhere in the game) and the pilot
-## tells you what it does.
+## (Company > Platoon > Detachment), and two story clones standing in the
+## room: Sgt Hunker (pilot) explains the game, Lt. Rook (ARC) knows every
+## soldier. Hover either for their name tag and click to talk to them.
+## Right-click anything (here or anywhere in the game) and Hunker tells you
+## what it does.
+
+signal talk_requested(id: String)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 const CARD := Vector2(128, 188)
-const PILOT_NAME := "Lt. Harrow · 327th pilot"
-const ARC_NAME := "Sgt. Flint · ARC trooper"
+const PILOT_NAME := "Sgt Hunker · pilot"
+const ARC_NAME := "Lt. Rook · ARC trooper"
 
 const PILOT_TIPS := [
-	"Welcome to the Armoury, Commander. Right-click anything you're unsure about and I'll tell you what it does. Works everywhere, not just in here.",
-	"Every clone in here is one of your real figures. Add a trooper in your tracker, export, then hit Sync tracker: they ship in through your Docks.",
-	"Ships level up their reputation by winning fights. Each level unlocks a new ability. Separatist crews learn too, so don't let their veterans get away.",
-	"In a space battle, click a ship or its picture at the bottom: the command wheel opens. Hover a slice to see what it does.",
-	"Supplies keep your worlds running. Every building eats a little each day. Run out and things start breaking, and debts get collected the hard way.",
-	"Talk to a world's people from the planet panel. A world that likes you pays more and charges less. One that hates you will hire droids against you.",
+	"Commander! Hunker, best pilot in the sector. Right-click anything you're unsure about and I'll tell you what it does. Anywhere. I know everything. Mostly ships.",
+	"Every clone in here is one of your real figures. Add one in your tracker, export, hit Sync: they ship in through your Docks. Like magic, but with paperwork.",
+	"Ships level up by winning fights, and every level unlocks an ability. The clankers' crews level up too. Don't let their veterans get away, sir.",
+	"Space battle tip: click a ship or its picture at the bottom and the command wheel pops open. Hover a slice and it tells you what it does. Saves so much shouting.",
+	"Supplies keep the lights on. Every building eats a little each day. Skip it and things break, and if you borrowed from the Hutts... they send friends.",
+	"Want a world to like you? Talk to Minks on the planet panel. Liked worlds pay more. Hated ones hire droids. Ask me how I know. Don't ask me how I know.",
 ]
 const ARC_TIPS := [
-	"Flint. ARC. I keep track of who's who. Pick a trooper and I'll give you the short version.",
-	"They're sorted the way you sort them in your tracker: company, platoon, detachment. Change it there, sync, and it changes here.",
-	"Troopers earn XP in ground fights. Enough of it and they're up for promotion. Copy the list from Promotions into your tracker.",
-	"Wounded go to an Infirmary on a planet, or a med bay aboard ship. Slow, but they come back.",
+	"Rook. I know every man in here. Pick a trooper, you get the short version.",
+	"Sorted the way your tracker sorts them. Company, platoon, detachment. Change it there, sync, it changes here.",
+	"Ground fights earn XP. Enough XP, promotion. Copy the list from Promotions into your tracker.",
+	"Wounded go to an Infirmary, or a med bay on a ship. Slow. They come back. Most of them.",
 ]
 
 var _speaker := "pilot"
@@ -39,6 +42,7 @@ var _pilot: Node3D
 var _arc: Node3D
 var _spot: SpotLight3D
 var _talk_t := 0.0
+var _stage_tag: TalkTag
 
 
 func _ready() -> void:
@@ -84,9 +88,14 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Your helpers. Click the pilot or the ARC trooper to hear from them.")
+	vpc.set_meta("help", "Sgt Hunker and Lt. Rook. Hover one for their name, click to talk.")
 	vpc.gui_input.connect(_stage_input)
+	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
+	_stage_tag = TalkTag.new()
+	_stage_tag.hide()
+	_stage_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vpc.add_child(_stage_tag)
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.transparent_bg = false
@@ -265,9 +274,15 @@ func _next_tip() -> void:
 
 
 func _stage_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		# Left half of the stage is the pilot, right half the ARC.
-		_set_speaker("pilot" if event.position.x < _view.size.x * 0.5 else "arc")
+	# Left half of the stage is Hunker, right half Rook.
+	var who := "hunker" if event.position.x < _view.size.x * 0.5 else "rook"
+	if event is InputEventMouseMotion:
+		_stage_tag.show_for(who, Game.has_new_talk(who))
+		_stage_tag.reset_size()
+		var x: float = _view.size.x * (0.27 if who == "hunker" else 0.73)
+		_stage_tag.position = Vector2(x - _stage_tag.size.x * 0.5, 14)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		talk_requested.emit(who)
 
 
 # ================================================================ roster
@@ -389,7 +404,15 @@ func _card(e: Dictionary) -> Control:
 	b.set_meta("help", _about(e))
 	b.pressed.connect(func():
 		_selected = t
-		say(_about(e), "arc"))
+		if String(t.get("cast", "")) != "":
+			talk_requested.emit(String(t.cast))   # a story clone: talk to him
+		else:
+			say(_about(e), "arc"))
+	if String(t.get("cast", "")) != "":
+		var tag := UITheme.label("💬 TALK", 11, UITheme.ORANGE)
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.position = Vector2(10, 8)
+		b.add_child(tag)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 2)

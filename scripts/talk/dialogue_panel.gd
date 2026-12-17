@@ -1,0 +1,304 @@
+class_name DialoguePanel
+extends Control
+## Talking to a story character: a chunky box along the bottom of the screen
+## (kept clear of the command room's side panel), their live portrait on the
+## left, their name plate, the line, and your replies under it.
+## Keys: Up/Down (or W/S) pick a reply, Enter/Space confirms, 1-4 pick
+## directly, Esc leaves. Clicking works too.
+
+signal closed
+
+const WIDTH := 900.0
+const TYPE_SPEED := 70.0     # characters a second
+
+var _id := ""
+var _talk := {}              # the conversation being played ({id, nodes})
+var _node := ""
+var _lines: Array = []
+var _line_i := 0
+var _opts: Array = []        # current replies: [text, next, rel]
+var _pick := 0
+var _typing := 0.0
+
+var _box: PanelContainer
+var _pic_holder: Control
+var _name: Label
+var _sub: Label
+var _rel_bar: TextureProgressBar
+var _text: RichTextLabel
+var _list: VBoxContainer
+var _gain: Label
+var _gain_t := 0.0
+
+
+func _ready() -> void:
+	UITheme.fill(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0.01, 0.03, 0.35)
+	UITheme.fill(dim)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+
+	_box = PanelContainer.new()
+	_box.anchor_top = 1.0
+	_box.anchor_bottom = 1.0
+	_box.offset_left = 24
+	_box.offset_right = 24 + WIDTH
+	_box.offset_top = -330
+	_box.offset_bottom = -34
+	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.96), UITheme.BLUE, 16))
+	add_child(_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	_box.add_child(row)
+
+	# Left: the portrait in a notched Kenney frame.
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UITheme.kpanel(Color(0.16, 0.3, 0.5), 8))
+	frame.custom_minimum_size = Vector2(236, 236)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(frame)
+	_pic_holder = Control.new()
+	_pic_holder.custom_minimum_size = Vector2(220, 220)
+	frame.add_child(_pic_holder)
+
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 6)
+	row.add_child(col)
+	var plate := HBoxContainer.new()
+	plate.add_theme_constant_override("separation", 12)
+	col.add_child(plate)
+	_name = UITheme.label("", 24, UITheme.ORANGE)
+	_name.add_theme_font_override("font", UITheme.kfont())
+	plate.add_child(_name)
+	_gain = UITheme.label("", 14, Color("6fd07a"))
+	plate.add_child(_gain)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	plate.add_child(gap)
+	_rel_bar = UITheme.bar("gold", 14)
+	_rel_bar.custom_minimum_size.x = 120
+	_rel_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rel_bar.set_meta("help", "How much they like you. Goes up (or down) with what you say.")
+	plate.add_child(_rel_bar)
+	_sub = UITheme.label("", 13, UITheme.MUTED)
+	col.add_child(_sub)
+	var rule := ColorRect.new()
+	rule.color = Color(UITheme.BLUE, 0.45)
+	rule.custom_minimum_size.y = 2
+	col.add_child(rule)
+	_text = RichTextLabel.new()
+	_text.bbcode_enabled = true
+	_text.fit_content = true
+	_text.scroll_active = false
+	_text.custom_minimum_size.y = 74
+	_text.add_theme_font_size_override("normal_font_size", 17)
+	_text.add_theme_font_size_override("italics_font_size", 16)
+	_text.mouse_filter = Control.MOUSE_FILTER_PASS
+	_text.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_advance())
+	col.add_child(_text)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 4)
+	col.add_child(_list)
+	var keys := UITheme.label("↑ ↓  choose   ·   ENTER  answer   ·   ESC  leave", 11, Color(UITheme.MUTED, 0.8))
+	col.add_child(keys)
+
+
+## Starts the right conversation with someone: their next story chapter if
+## one is open, Minks's check-in if it's due, otherwise small talk.
+func open(char_id: String) -> void:
+	_id = char_id
+	var info := Cast.info(char_id)
+	if info.is_empty():
+		return
+	for c in _pic_holder.get_children():
+		c.queue_free()
+	var pic := CastPortrait.make(char_id, 220, true)
+	_pic_holder.add_child(pic)
+	_name.text = String(info.name).to_upper()
+	_name.add_theme_color_override("font_color", Color(info.col))
+	var plot: Dictionary = Game.next_plot(char_id)
+	if not plot.is_empty():
+		_talk = plot
+	elif char_id == "minks" and Game.has_new_talk("minks"):
+		_talk = {"id": "checkin", "title": "Checking in", "nodes": Talks.CHECKIN.nodes}
+	else:
+		_talk = _small_talk()
+	_refresh_plate()
+	visible = true
+	move_to_front()
+	_go("start")
+
+
+func close() -> void:
+	visible = false
+	for c in _pic_holder.get_children():
+		c.queue_free()
+	closed.emit()
+
+
+func _small_talk() -> Dictionary:
+	var chat: Array = Talks.CHAT.get(_id, ["..."])
+	var opts := []
+	var i := 0
+	for q in Talks.ASK.get(_id, []):
+		opts.append([q[0], "ask%d" % i, 0])
+		i += 1
+	opts.append(["\"That's all.\"", "", 0])
+	var nodes := {"start": {"say": [chat[randi() % chat.size()]], "opts": opts}}
+	i = 0
+	for q in Talks.ASK.get(_id, []):
+		nodes["ask%d" % i] = {"say": q[1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]], "ask": "%s_%d" % [_id, i]}
+		i += 1
+	return {"id": "chat", "title": "Small talk", "nodes": nodes}
+
+
+func _refresh_plate() -> void:
+	var info := Cast.info(_id)
+	var r := Game.rel(_id)
+	_rel_bar.value = r
+	var what := String(_talk.get("title", ""))
+	_sub.text = "%s  ·  %s (%d)%s" % [info.role, Cast.rel_name(r), r, ("  ·  " + what) if what != "" and _talk.get("id", "") != "chat" else ""]
+
+
+func _go(node: String) -> void:
+	if node == "":
+		if _talk.get("id", "") != "chat":
+			Game.finish_talk(String(_talk.id))
+		Game.queue_save()
+		close()
+		return
+	var n: Dictionary = _talk.nodes.get(node, {})
+	if n.is_empty():
+		close()
+		return
+	_node = node
+	# Asking a lore question the first time: they warm to you a little.
+	if n.has("ask"):
+		if not Game.story.has("asked"):
+			Game.story.asked = {}
+		if not Game.story.asked.has(n.ask):
+			Game.story.asked[n.ask] = true
+			_gain_rel(1)
+	_lines = n.get("say", [])
+	_line_i = 0
+	_show_line()
+
+
+func _show_line() -> void:
+	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
+	if line.begins_with("*"):
+		_text.text = "[i][color=#9fb4d0]%s[/color][/i]" % line.substr(1)
+	elif line.contains("|"):
+		var who := line.get_slice("|", 0)
+		var ci := Cast.info(who)
+		_text.text = "[color=#%s]%s:[/color] %s" % [ci.get("col", "ffffff"), ci.get("short", who.capitalize()), line.get_slice("|", 1)]
+	else:
+		_text.text = line
+	_text.visible_ratio = 0.0
+	_typing = 0.0
+	Sfx.play("text_blip", -8.0)
+	var last := _line_i >= _lines.size() - 1
+	_opts = _talk.nodes[_node].get("opts", []) if last else [["▸ Continue", "__next", 0]]
+	if last and _opts.is_empty():
+		_opts = [["▸ Leave", "", 0]]
+	_pick = 0
+	_build_opts()
+
+
+func _build_opts() -> void:
+	for c in _list.get_children():
+		c.queue_free()
+	for i in _opts.size():
+		var o: Array = _opts[i]
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var txt := String(o[0])
+		b.text = ("%d   %s" % [i + 1, txt.substr(1) if txt.begins_with("*") else txt])
+		b.add_theme_font_size_override("font_size", 15)
+		b.mouse_entered.connect(func():
+			_pick = i
+			_mark())
+		b.pressed.connect(func(): _choose(i))
+		_list.add_child(b)
+	_mark()
+
+
+func _mark() -> void:
+	for i in _list.get_child_count():
+		var b: Button = _list.get_child(i)
+		var on := i == _pick
+		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8))
+		b.add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+
+
+func _choose(i: int) -> void:
+	if _text.visible_ratio < 1.0:
+		_text.visible_ratio = 1.0   # first press finishes the line
+		return
+	if i < 0 or i >= _opts.size():
+		return
+	var o: Array = _opts[i]
+	Sfx.play("ui_click")
+	if String(o[1]) == "__next":
+		_line_i += 1
+		_show_line()
+		return
+	if int(o[2]) != 0:
+		_gain_rel(int(o[2]))
+	_go(String(o[1]))
+
+
+func _advance() -> void:
+	_choose(_pick)
+
+
+func _gain_rel(n: int) -> void:
+	Game.add_rel(_id, n)
+	_gain.text = ("+%d" % n if n > 0 else "%d" % n) + " " + String(Cast.info(_id).short)
+	_gain.add_theme_color_override("font_color", Color("6fd07a") if n > 0 else UITheme.ACCENT)
+	_gain_t = 2.0
+	_refresh_plate()
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if _text.visible_ratio < 1.0:
+		_typing += delta * TYPE_SPEED
+		_text.visible_ratio = minf(1.0, _typing / maxf(1.0, _text.get_total_character_count()))
+	if _gain_t > 0.0:
+		_gain_t -= delta
+		if _gain_t <= 0.0:
+			_gain.text = ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey) or not event.pressed:
+		return
+	match event.keycode:
+		KEY_UP, KEY_W:
+			_pick = (_pick - 1 + _opts.size()) % _opts.size()
+			_mark()
+		KEY_DOWN, KEY_S:
+			_pick = (_pick + 1) % _opts.size()
+			_mark()
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			_advance()
+		KEY_ESCAPE:
+			close()
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			var i: int = event.keycode - KEY_1
+			if i < _opts.size():
+				_pick = i
+				_mark()
+				_choose(i)
+		_:
+			return
+	get_viewport().set_input_as_handled()

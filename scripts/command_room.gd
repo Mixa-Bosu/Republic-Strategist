@@ -13,6 +13,8 @@ signal army_requested
 signal armoury_requested
 signal logistics_requested
 signal talk_requested(pid: String)
+signal cast_talk_requested(id: String)   # talk to a story clone in the hub
+signal story_requested
 signal space_requested(key: String)
 signal defence_requested(pid: String)
 signal ship_requested(id: int)
@@ -73,6 +75,9 @@ var _capture_lbl: Label
 var _sec_tick := 0.0
 var _pause_box: VBoxContainer
 var _layer: CanvasLayer
+var _crew := {}            # story clone id -> their TrooperRig in the hub
+var _tag: TalkTag
+var _hover_crew := ""
 
 
 func _ready() -> void:
@@ -136,11 +141,13 @@ func _build_room() -> void:
 	leaner.position = Vector3(-1.24, 0.08, -1.24)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
+	_crew["winks"] = leaner     # Winks leans over the map, dreaming of the front
 	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
 	watcher.pose = "behind"
 	watcher.position = Vector3(2.6, 0.08, -1.3)
 	add_child(watcher)
 	watcher.look_at(Vector3(0, watcher.position.y, 0), Vector3.UP, true)
+	_crew["minks"] = watcher
 	# A third one in the back, idly working one of the wall consoles.
 	var a := TAU / RoomDressing.SIDES
 	var to_wall := Vector3(-sin(a), 0, -cos(a))
@@ -149,6 +156,7 @@ func _build_room() -> void:
 	tech.position = to_wall * (RoomDressing.RADIUS - 1.15)
 	add_child(tech)
 	tech.look_at(tech.position + to_wall, Vector3.UP, true)
+	_crew["vale"] = tech
 	# The medic (327th medic model) checks his datapad by the far wall.
 	var a2 := TAU / RoomDressing.SIDES * 3.0
 	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
@@ -157,6 +165,7 @@ func _build_room() -> void:
 	medic.position = to_wall2 * (RoomDressing.RADIUS - 1.4)
 	add_child(medic)
 	medic.look_at(Vector3(0, medic.position.y, 0), Vector3.UP, true)
+	_crew["pike"] = medic
 	# A pilot waiting for orders, and an ARC trooper keeping watch.
 	var a3 := -TAU / RoomDressing.SIDES * 3.0
 	var to_wall3 := Vector3(-sin(a3), 0, -cos(a3))
@@ -165,6 +174,7 @@ func _build_room() -> void:
 	pilot.position = to_wall3 * (RoomDressing.RADIUS - 1.4)
 	add_child(pilot)
 	pilot.look_at(Vector3(0, pilot.position.y, 0), Vector3.UP, true)
+	_crew["hunker"] = pilot
 	var a4 := -TAU / RoomDressing.SIDES * 1.5
 	var to_wall4 := Vector3(-sin(a4), 0, -cos(a4))
 	var arc := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_arc", false)
@@ -172,6 +182,7 @@ func _build_room() -> void:
 	arc.position = to_wall4 * (RoomDressing.RADIUS - 1.2)
 	add_child(arc)
 	arc.look_at(Vector3(0, arc.position.y, 0), Vector3.UP, true)
+	_crew["rook"] = arc
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -339,6 +350,7 @@ func _process(delta: float) -> void:
 		_beep_timer = randf_range(7.0, 16.0)
 		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	_hover_hub()
 	_update_clock()
 	RoomDressing.animate(_dressing, _time)
 	if _toast_time > 0:
@@ -495,6 +507,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_distance = min(ZOOM_MAX, _distance / 0.9)
 			_update_camera()
+		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _hover_crew != "":
+			cast_talk_requested.emit(_hover_crew)
+			get_viewport().set_input_as_handled()
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			var army_id := holo.army_at(_camera, event.position)
 			if army_id != -1:
@@ -518,6 +533,40 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _panning:
 		_pan(-event.relative * 0.0012 * _distance)
 		_update_camera()
+
+
+## Hovering a story clone in the hub: their name tag and message icon.
+func _hover_hub() -> void:
+	if _tag == null or _camera == null:
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var best := ""
+	var bd := 40.0
+	var head := Vector2.ZERO
+	var over := get_viewport().gui_get_hovered_control()
+	if Game.phase in ["campaign", "travel"] and (over == null or over == _tag):
+		for id in _crew:
+			var rig: Node3D = _crew[id]
+			var top := rig.global_position + Vector3(0, 1.85, 0)
+			var mid := rig.global_position + Vector3(0, 1.0, 0)
+			if _camera.is_position_behind(top):
+				continue
+			var a := _camera.unproject_position(top)
+			var b := _camera.unproject_position(mid)
+			var d := Geometry2D.get_closest_point_to_segment(mouse, a, b).distance_to(mouse)
+			if d < bd:
+				bd = d
+				best = id
+				head = a
+	if best == "" and _tag.visible and _tag.get_global_rect().grow(6).has_point(mouse):
+		return   # keep the tag while the mouse is on it
+	_hover_crew = best
+	if best == "":
+		_tag.hide()
+		return
+	_tag.show_for(best, Game.has_new_talk(best))
+	_tag.reset_size()
+	_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
 
 
 ## Clicking one of your ships shows who's aboard.
@@ -568,6 +617,10 @@ func _build_hud() -> void:
 	root.theme = UITheme.build()
 	layer.add_child(root)
 	Sfx.wire_buttons(root)
+	_tag = TalkTag.new()
+	_tag.hide()
+	_tag.talk.connect(func(id): cast_talk_requested.emit(id))
+	root.add_child(_tag)
 
 	# Top bar
 	var bar := PanelContainer.new()
@@ -597,6 +650,9 @@ func _build_hud() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
 	row.add_child(UITheme.button("☰ Army", func(): army_requested.emit()))
+	var st := UITheme.button("Story", func(): story_requested.emit())
+	st.set_meta("help", "Your story clones: how much they like you, how far along their stories are, and how the war is going.")
+	row.add_child(st)
 	var arm := UITheme.button("Armoury", func(): armoury_requested.emit())
 	arm.set_meta("help", "Your clones, sorted by company, platoon and detachment, with the pilot and ARC trooper to help.")
 	row.add_child(arm)
@@ -852,7 +908,7 @@ func _refresh_hud() -> void:
 		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
 		_army_list.add_child(db)
 	if p.owner == Game.REPUBLIC and Game.phase == "campaign":
-		var tb := UITheme.button("◇ Talk with Cmdr. Rook", func(): talk_requested.emit(selected_planet))
+		var tb := UITheme.button("◇ Talk with Cmdr. Minks", func(): talk_requested.emit(selected_planet))
 		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tb.set_meta("help", "Win this world's people over: propaganda, walking the markets yourself, or meeting the officials.")
 		_army_list.add_child(tb)

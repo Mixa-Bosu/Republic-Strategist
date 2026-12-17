@@ -134,6 +134,48 @@ static func button(text: String, on_press: Callable) -> Button:
 	return b
 
 
+# ---- Kenney "UI Pack: Sci-fi" (CC0, kenney.nl) pieces, tinted to fit.
+
+const KENNEY := "res://assets/ui/kenney/"
+static var _kfont: Font
+
+
+## Kenney Future Narrow: for name plates and big numbers.
+static func kfont() -> Font:
+	if _kfont == null:
+		_kfont = load(KENNEY + "KenneyFutureNarrow.ttf") if ResourceLoader.exists(KENNEY + "KenneyFutureNarrow.ttf") else font(500)
+	return _kfont
+
+
+## A glossy progress bar (Kenney): colour "blue", "gold" or "green".
+static func bar(colour: String = "blue", h: float = 18.0) -> TextureProgressBar:
+	var b := TextureProgressBar.new()
+	b.texture_under = load(KENNEY + "bar_track.png")
+	b.texture_progress = load(KENNEY + "bar_%s.png" % colour)
+	b.nine_patch_stretch = true
+	b.stretch_margin_left = 8
+	b.stretch_margin_right = 8
+	b.stretch_margin_top = 6
+	b.stretch_margin_bottom = 6
+	b.custom_minimum_size = Vector2(80, h)
+	b.max_value = 100
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	return b
+
+
+## A notched Kenney panel, tinted (their art is light grey: a tint darkens it).
+static func kpanel(tint: Color, pad: int = 12) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load(KENNEY + "panel_notches.png")
+	s.modulate_color = tint
+	s.texture_margin_left = 14
+	s.texture_margin_right = 14
+	s.texture_margin_top = 14
+	s.texture_margin_bottom = 14
+	s.set_content_margin_all(pad)
+	return s
+
+
 ## Stretch a control over its whole parent.
 static func fill(c: Control) -> void:
 	c.anchor_left = 0

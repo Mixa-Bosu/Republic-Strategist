@@ -1,10 +1,13 @@
 {
 	"you": {"name": "You", "color": "#f08a24"},
 	"kaela": {"name": "Kaela Venn", "color": "#3fb8a8"},
-	"hale": {"name": "Commander Hale", "color": "#d64545"},
-	"brask": {"name": "Sergeant Brask", "color": "#e9b824"},
-	"pike": {"name": "Pike", "color": "#43b05c"},
-	"rook": {"name": "Commander Rook", "color": "#3d82dc"},
+	"minks": {"name": "Commander Minks", "color": "#e9b824"},
+	"rook": {"name": "Lt. Rook", "color": "#d64545"},
+	"hunker": {"name": "Sgt Hunker", "color": "#4f9ae8"},
+	"tessek": {"name": "Cpl Tessek", "color": "#6fd07a"},
+	"vale": {"name": "Pte Vale", "color": "#9fb4d0"},
+	"winks": {"name": "Pte Winks", "color": "#f08a24"},
+	"pike": {"name": "Pte Pike", "color": "#ff7070"},
 	"droid": {"name": "Tactical Droid", "color": "#b98a4b"},
 	"computer": {"name": "Ship Computer", "color": "#8796ab"}
 }

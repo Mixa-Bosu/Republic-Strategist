@@ -1,6 +1,6 @@
 [bg venator_bridge_damaged]
 [show kaela hurt right]
 Kaela: We've lost the sector... we have to fall back.
-[show rook neutral left]
-Rook: Regroup at Kamino, Commander. This war isn't over.
+[show minks neutral left]
+Minks: Regroup at Kamino, Commander. We're still here. This war isn't over.
 [end]

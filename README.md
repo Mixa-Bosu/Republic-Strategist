@@ -13,7 +13,11 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 
 ## How to play
 
-- **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight. After it you're sent to **Anaxes** to take temporary command.
+- **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship, Commander Minks of the 327th is knocked out, and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight, with Cpl Tessek, Pte Pike (medic), Vale, Winks, Sully and Torque. After it you're sent to **Anaxes** to take command.
+- **Difficulty:** pick it when you start a new campaign: **Acolyte** (easy), **Warrior** (medium), **Master** (hard) or **Lord** (extra hard). Hover a card to see exactly what it changes: starting credits, droid garrison sizes, how many worlds the Separatists start with, their income, how often they attack, enemy crew veterancy and pirate raids.
+- **Your clones:** the command room (hub) is home to Commander Minks (327th commander), Lt. Rook (ARC trooper), Sgt Hunker (pilot), Pte Pike (medic), and Vale and Winks on the consoles. Hover anyone for their name tag; a message icon (with "!" when they have something new) means click to talk. Hunker and Rook also stand in the Armoury.
+- **Dialogue:** their portrait on the left, your replies underneath. ↑ ↓ (or W/S) and Enter, 1-4, or just click. What you say changes how much they like you. Each of them has their own storyline told in chapters that open as the war goes on and as they warm to you; between chapters you can ask them about the war and the galaxy. Minks checks in on you every few hours.
+- **Story menu:** **Story** in the top bar: the war effort %, the story %, and a card for every character with your relationship, their storyline progress and what's next. Click a card to talk.
 - **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space, **purple** is the Hutt Cartels. A bar along the top shows how much of the galaxy each side holds. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
 - **Real time:** the war moves one step every 10 real minutes, and your worlds pay out credits every 30 minutes. Close the game and the Separatists carry on: when you come back, fights you missed were auto-resolved and a **While you were away** report shows what happened. Your home world, Anaxes, never falls while you're offline: you always get at least an hour to save it.
 - **Pause:** once a week you can freeze the war for as long as you like (1 hour up to 7 days). While paused you don't earn a new pause.
@@ -96,7 +100,7 @@ Drop files into these folders with the right names and the game picks them up. A
 | Character sprites | `assets/vn/characters/<character>_<expression>.png` (e.g. `kaela_neutral.png`) | Transparent PNG, ~1080 px tall, all on the same canvas size |
 | Holotable model | `assets/models/holotable.glb` | glTF binary, metres, Y-up, top of the table at ~1 m |
 | Trooper model | `assets/models/clone_trooper.glb` or `clone_trooper.fbx` | Any size, it's scaled to 1.8 m. Put FBX textures (`.jpg`/`.png`) in the same folder. If it faces the wrong way, change `TROOPER_TURN` in `scripts/command_room.gd` |
-| Officer model (Commander Rook) | `assets/models/clone_officer.fbx` | Same rig and textures as the trooper |
+| Officer model (Commander Minks) | `assets/models/clone_officer.fbx` | Same rig and textures as the trooper |
 | Battle and planet models | `assets/models/b1_droid.glb`, `laat.glb`, `v19_torrent.glb`, `planet_*.glb` | Any size, scaled to fit |
 | Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
 | Music | `assets/audio/<name>.ogg` | OGG |
@@ -123,7 +127,7 @@ Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive
 
 ## World reputation
 
-Every world you hold has a reputation for you, from Rebellious to Loyal (shown on the planet panel). **Talk with Cmdr. Rook** on the planet panel: run a propaganda campaign (credits), go down and talk to the citizens yourself (free, needs a ship in orbit, might go well or badly) or meet the local officials (supplies). Each has a cooldown.
+Every world you hold has a reputation for you, from Rebellious to Loyal (shown on the planet panel). **Talk with Cmdr. Minks** on the planet panel: run a propaganda campaign (credits), go down and talk to the citizens yourself (free, needs a ship in orbit, might go well or badly) or meet the local officials (supplies). Each has a cooldown.
 
 - Friendly and Loyal worlds: cheaper building, more credits and supplies, and now and then a merchant's gift.
 - Uneasy and Hostile worlds: higher prices, less income, sabotage, missing convoys and protests.
@@ -168,7 +172,8 @@ scripts/galaxy.gd         the galaxy data: worlds, regions, hyperspace routes
 scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
 scripts/economy.gd        supplies, upkeep, branded parts, Hutt loans, world reputation
 scripts/logistics_view.gd the Logistics screen (supplies, parts market, debt, worlds)
-scripts/rook_panel.gd     talking with Commander Rook to win a world over
+scripts/minks_panel.gd    talking with Commander Minks to win a world over
+scripts/talk/             story clones (cast.gd), their conversations (talks.gd), dialogue box, Story menu, difficulty screen
 scripts/armoury_view.gd   the Armoury with the pilot and ARC helpers
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
@@ -182,6 +187,7 @@ assets/                   your art, models and music
 
 ## Credits
 
+- UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
 - 327th clone trooper, officer, medic, pilot and ARC trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
 - B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).

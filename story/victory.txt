@@ -1,7 +1,7 @@
 [bg venator_bridge]
 [show kaela happy right]
 Kaela: That's the last Separatist world in the sector. We did it, Commander.
-[show rook neutral left]
-Rook: Commander Hale sends his congratulations. And says you can keep the job.
+[show minks neutral left]
+Minks: That's the sector, sir. The lads are proud of you. So am I.
 Kaela: Maybe the memories will come back. Maybe they won't. Either way, you're one of us.
 [end]

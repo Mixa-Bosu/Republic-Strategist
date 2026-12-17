@@ -1,13 +1,13 @@
 [bg anaxes_orbit]
 [music briefing]
 Mixoo-1 drops out of hyperspace above Anaxes. A Venator-class Star Destroyer hangs in orbit, waiting.
-[show rook neutral right]
-Rook: Commander, welcome to Anaxes. CC-3120, they call me Rook. I keep the Steadfast running. Hale sent word ahead.
-Rook: Anaxes is yours to command for now, sir. I'll be supervising until Commander Hale is back on his feet. The Steadfast and her garrison are at your disposal.
-Rook: The planet has room to build. Start with a Republic Dock: new troopers ship in through it.
-Rook: If any of the men get hurt out there, an Infirmary will get them back in the fight.
+[show minks neutral right]
+Minks: Welcome to Anaxes, Commander. The Steadfast and her garrison are yours.
+Minks: The planet has room to build. Start with a Republic Dock: new troopers ship in through it.
+Minks: If any of the lads get hurt out there, an Infirmary will get them back in the fight.
+Minks: Vale and Winks will run the command hub. Rook, Hunker and I will be around if you need us. Look for us and say hello.
 [show kaela neutral left]
 Kaela: The Separatists are pushing in from the Outer Rim. Every world we take back is one they can't use.
-Rook: Click Anaxes on the holotable to manage the planet. Click a ship to see who's aboard.
+Minks: Click Anaxes on the holotable to manage the planet. Click a ship to see who's aboard.
 Kaela: Let's get to work, Commander.
 [end]

@@ -12,7 +12,7 @@ extends RefCounted
 ##  * Loans from the Hutt Cartels: quick supplies and credits, paid back with
 ##    interest. Miss the deadline and their collectors come for you.
 ##  * World reputation (-100..100) on each world you hold: talk to the people
-##    with Commander Rook. High = cheaper and sometimes bonus income; low =
+##    with Commander Minks. High = cheaper and sometimes bonus income; low =
 ##    higher prices, random trouble and, at worst, rebels hiring droids.
 ##
 ## State is saved in Game.eco (a plain Dictionary). Planets carry `rep`,
@@ -53,18 +53,18 @@ const LENDER := "the Hutt Cartels"
 
 const REP_NAMES := [[-100, "Rebellious"], [-50, "Hostile"], [-20, "Uneasy"], [10, "Calm"], [40, "Friendly"], [70, "Loyal"]]
 
-## Things to do with Commander Rook to win a world over.
+## Things to do with Commander Minks to win a world over.
 const TALKS := {
 	"propaganda": {"name": "Run a propaganda campaign", "credits": 60, "supplies": 0, "rep": 8, "cd": 12.0,
-		"rook": "Holo-posters, a broadcast on every channel, the usual. Costs a bit, works on most people.",
+		"minks": "Holo-posters and a broadcast on every channel. Costs a bit, but it reaches everyone. We tell them what the lads are doing for them.",
 		"you": "Do it. Keep it honest, though: what we've done, not what we promise.",
 		"done": "Posters go up across %s. People stop to read them."},
 	"citizens": {"name": "Talk to the citizens yourself", "credits": 0, "supplies": 0, "rep": 5, "cd": 6.0, "risky": true,
-		"rook": "You could go down and walk the markets. It means something when a commander shows his face. Might get heckled.",
+		"minks": "Go down and walk the markets, sir. People like seeing who's in charge. Might get heckled, mind. I'll send Tessek along.",
 		"you": "Get me a shuttle. I'll hear them out.",
 		"done": "You spend the afternoon in the markets of %s, listening."},
 	"officials": {"name": "Meet the local officials", "credits": 0, "supplies": 15, "rep": 12, "cd": 24.0,
-		"rook": "The governor's office wants a meeting. They'll want supplies for the hospitals, I'd bet.",
+		"minks": "The governor's office wants a meeting. Bring a crate of supplies for their hospitals and they'll remember it.",
 		"you": "Set it up. Bring a crate of supplies as a goodwill gift.",
 		"done": "The governor of %s shakes your hand for the holonews."},
 }
@@ -424,7 +424,7 @@ func talk_wait(p: Dictionary, id: String) -> float:
 	return maxf(0.0, float(p.get("talk_cd", {}).get(id, 0.0)) - g._now())
 
 
-## One of Commander Rook's options. Returns the result line.
+## One of Commander Minks's options. Returns the result line.
 func talk(pid: String, id: String) -> String:
 	var p: Dictionary = g.planets[pid]
 	var t: Dictionary = TALKS[id]

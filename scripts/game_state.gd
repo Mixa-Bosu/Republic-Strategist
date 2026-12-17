@@ -120,6 +120,8 @@ var drop_streak := 0
 var generals_down := {}      # general id -> true once beaten
 var standing := 0            # reputation with the station traders
 var bounties := {}           # station id -> {target, reward, taken}
+var story := {}              # story clones: rel{id}, done{talk id}, checkin_at, asked{}
+var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
 
@@ -157,6 +159,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	tracker_seen.clear()
 	credits = {REPUBLIC: 400, CIS: 200}
 	eco = preload("res://scripts/economy.gd").fresh()
+	story = {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}}
+	credits[REPUBLIC] = int(diff().credits)
 	planets.clear()
 	for p in Galaxy.PLANETS:
 		var d: Dictionary = p.duplicate(true)
@@ -179,9 +183,10 @@ func new_campaign(from_tracker: bool = false) -> void:
 	intel.clear()
 	armies.clear()
 	add_army(make_rescue_team(), REPUBLIC, "")
+	_difficulty_worlds()
 	for pid in planets:
 		if planets[pid].owner == CIS:
-			add_army(make_droid_army(3 if pid in Galaxy.CAPITALS else 1 + randi() % 2), CIS, pid)
+			add_army(make_droid_army(maxi(1, (3 if pid in Galaxy.CAPITALS else 1 + randi() % 2) + int(diff().squads))), CIS, pid)
 		elif planets[pid].owner == HUTT:
 			add_army(make_hutt_army(HUTT_GARRISON), HUTT, pid)
 	battles.clear()
@@ -190,6 +195,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	scouting.clear()
 	for pid in planets:
 		planets[pid].fleet = guard_fleet(pid)
+		for e in planets[pid].fleet:
+			e.xp = int(diff().enemy_xp)
 	promotions.clear()
 	generals_down.clear()
 	bounties.clear()
@@ -240,10 +247,12 @@ func make_rescue_team() -> Dictionary:
 	var crew := [
 		{"name": "Commander (You)", "rank": "commander", "role": "Augmented", "look": "officer", "hero": true},
 		{"name": "Kaela Venn", "rank": "jedi-commander", "role": "Jedi", "look": "jedi", "hero": true},
-		{"name": "Brask", "num": "CT-4471", "rank": "sergeant", "role": ""},
-		{"name": "Lug", "num": "CT-2219", "rank": "private", "role": ""},
-		{"name": "Pike", "num": "CT-8830", "rank": "private", "role": "Medic"},
 	]
+	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial with you.
+	for c in Cast.TUTORIAL:
+		var ci := Cast.info(c.id)
+		crew.append({"name": String(ci.name).get_slice(" ", 1), "num": c.num, "rank": c.rank, "role": c.role,
+			"cast": c.id, "look": "clone_medic" if c.id == "pike" else ""})
 	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "squads": [{"name": "Rescue team", "troopers": crew}]}
 
 
@@ -316,6 +325,9 @@ func arrive_home() -> void:
 	p.slots = []
 	for i in SLOT_COUNT:
 		p.slots.append({"unlocked": i == 0, "kind": ""})
+	# Vale and Winks stay in the command hub from now on.
+	for sq in mixoo.squads:
+		sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.HUB_ONLY)
 	var ven := make_venator()
 	if json_led:
 		var det := _starting_detachment()
@@ -1139,7 +1151,7 @@ func _income_step(offline: bool) -> void:
 	var gain := income_of(REPUBLIC)
 	credits[REPUBLIC] += gain
 	# The droid factories run slower, so you can keep up.
-	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
+	credits[CIS] += int(income_of(CIS) * float(diff().ai_income))
 	_run_factories()
 	_ai_recruit()
 	_repair_ships()
@@ -1598,7 +1610,7 @@ func _end_op() -> void:
 	# One step shorter per day of war, never under 2 hours.
 	var gap_min: int = maxi(12, AI_OP_GAP[0] - turn / 144)
 	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - turn / 144)
-	ai_next_op = turn + randi_range(gap_min, gap_max)
+	ai_next_op = turn + int(randi_range(gap_min, gap_max) * float(diff().op_gap))
 
 
 ## Droid factories: reinforce the staging world, then worlds you threaten.
@@ -1758,6 +1770,135 @@ func auto_resolve(planet_id: String) -> String:
 	return winner
 
 
+# ================================================================ difficulty
+
+## Casper's four difficulties. Shown on the difficulty screen; every number
+## here is listed there too.
+const DIFFICULTY := {
+	"acolyte": {"name": "Acolyte", "tag": "Easy", "credits": 600, "squads": -1, "extra_worlds": 0, "ai_income": 0.3,
+		"op_gap": 1.4, "enemy_xp": 0, "pirates": 0.6,
+		"about": "For learning the ropes. The Separatists are slow and thin on the ground."},
+	"warrior": {"name": "Warrior", "tag": "Medium", "credits": 400, "squads": 0, "extra_worlds": 0, "ai_income": 0.45,
+		"op_gap": 1.0, "enemy_xp": 0, "pirates": 1.0,
+		"about": "The war as intended. A fair fight, if war is ever fair."},
+	"master": {"name": "Master", "tag": "Hard", "credits": 300, "squads": 1, "extra_worlds": 3, "ai_income": 0.6,
+		"op_gap": 0.8, "enemy_xp": 6, "pirates": 1.2,
+		"about": "The Separatists hold more of the galaxy and their crews have seen combat."},
+	"lord": {"name": "Lord", "tag": "Extra hard", "credits": 200, "squads": 2, "extra_worlds": 6, "ai_income": 0.8,
+		"op_gap": 0.6, "enemy_xp": 15, "pirates": 1.5,
+		"about": "Everything is against you. Every world is a fortress, every fleet a veteran one."},
+}
+
+
+func diff() -> Dictionary:
+	return DIFFICULTY.get(difficulty, DIFFICULTY.warrior)
+
+
+## Plain-language list of what a difficulty changes (for the select screen).
+static func difficulty_details(id: String) -> Array:
+	var d: Dictionary = DIFFICULTY[id]
+	var out := []
+	out.append("Starting credits: %d" % d.credits)
+	out.append("Droid garrisons: %s" % ("1 squad smaller" if d.squads < 0 else ("normal" if d.squads == 0 else "+%d squad%s each" % [d.squads, "" if d.squads == 1 else "s"])))
+	out.append("Separatist worlds at the start: %s" % ("normal" if d.extra_worlds == 0 else "+%d" % d.extra_worlds))
+	out.append("Separatist income: %d%% of their worlds" % int(d.ai_income * 100))
+	out.append("Time between their offensives: %s" % ("normal" if d.op_gap == 1.0 else ("%d%% longer" % roundi((d.op_gap - 1.0) * 100) if d.op_gap > 1.0 else "%d%% shorter" % roundi((1.0 - d.op_gap) * 100))))
+	out.append("Enemy ship crews: %s" % ["Green", "Green", "Green", "Green", "Green", "Green", "Blooded", "Blooded", "Blooded", "Blooded", "Blooded", "Blooded", "Blooded", "Blooded", "Blooded", "Veteran"][mini(d.enemy_xp, 15)])
+	out.append("Pirate raids: %s" % ("normal" if d.pirates == 1.0 else ("%d%% rarer" % roundi((1.0 - d.pirates) * 100) if d.pirates < 1.0 else "%d%% more often" % roundi((d.pirates - 1.0) * 100))))
+	return out
+
+
+## Harder wars start with the Separatists holding more neutral worlds next to theirs.
+func _difficulty_worlds() -> void:
+	var n := int(diff().extra_worlds)
+	var tries := 0
+	while n > 0 and tries < 200:
+		tries += 1
+		var cands := []
+		for pid in planets:
+			var p: Dictionary = planets[pid]
+			if p.owner != NEUTRAL or p.get("kind", "") == "station" or pid == HOME or HOME in p.links:
+				continue
+			for l in p.links:
+				if planets.has(l) and planets[l].owner == CIS:
+					cands.append(pid)
+					break
+		if cands.is_empty():
+			return
+		planets[cands[randi() % cands.size()]].owner = CIS
+		n -= 1
+
+
+# ================================================================ story clones
+
+func rel(id: String) -> int:
+	return int(story.get("rel", {}).get(id, Cast.info(id).get("start_rel", 0)))
+
+
+func add_rel(id: String, n: int) -> void:
+	if not story.has("rel"):
+		story.rel = {}
+	story.rel[id] = clampi(rel(id) + n, 0, 100)
+
+
+## The next chapter of someone's storyline that is open now, or {}.
+func next_plot(id: String) -> Dictionary:
+	for c in Talks.PLOT.get(id, []):
+		if story.get("done", {}).has(c.id):
+			continue
+		if turn >= int(c.turn) and rel(id) >= int(c.rel):
+			return c
+		return {}
+	return {}
+
+
+## Something new to talk about? (shows the "!" on their message icon)
+func has_new_talk(id: String) -> bool:
+	if not next_plot(id).is_empty():
+		return true
+	return id == "minks" and phase == "campaign" and _now() >= float(story.get("checkin_at", 0.0))
+
+
+func finish_talk(talk_id: String) -> void:
+	if not story.has("done"):
+		story.done = {}
+	if talk_id == "checkin":
+		story.checkin_at = _now() + float(Talks.CHECKIN.every)
+	else:
+		story.done[talk_id] = true
+	queue_save()
+
+
+func plot_pct(id: String) -> float:
+	var list: Array = Talks.PLOT.get(id, [])
+	if list.is_empty():
+		return 1.0
+	var n := 0
+	for c in list:
+		if story.get("done", {}).has(c.id):
+			n += 1
+	return float(n) / list.size()
+
+
+func story_pct() -> float:
+	var total := 0
+	var n := 0
+	for id in Talks.PLOT:
+		for c in Talks.PLOT[id]:
+			total += 1
+			if story.get("done", {}).has(c.id):
+				n += 1
+	return float(n) / maxf(1.0, total)
+
+
+## How the war is going: half the share of the galaxy you hold, half the
+## Separatist strongholds fallen.
+func war_pct() -> float:
+	var share: float = progress().get(REPUBLIC, 0.0)
+	var fallen := float(Galaxy.CAPITALS.size() - capitals_left()) / Galaxy.CAPITALS.size()
+	return clampf(0.5 * share + 0.5 * fallen, 0.0, 1.0)
+
+
 # ================================================================ save / load
 
 func queue_save() -> void:
@@ -1779,6 +1920,7 @@ func save_game() -> void:
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
 		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
+		"story": story, "difficulty": difficulty,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1831,6 +1973,8 @@ func load_game() -> bool:
 	_next_space_id = data.get("next_space_id", 1)
 	_next_fleet = data.get("next_fleet", 1)
 	eco = data.get("eco", preload("res://scripts/economy.gd").fresh())
+	story = data.get("story", {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}})
+	difficulty = data.get("difficulty", "warrior")
 	for pid in planets:
 		if not planets[pid].has("fleet"):
 			planets[pid].fleet = guard_fleet(pid)
@@ -2434,7 +2578,7 @@ func _run_counter_attacks() -> void:
 
 func _pirate_odds(a: Dictionary, base: float) -> float:
 	# A famous ship scares off the small fry: raids get rarer (but nastier).
-	return base * maxf(0.2, 1.0 - 0.2 * ship_rep_level(a)) * (0.5 if ship_has(a, "sensors") else 1.0)
+	return base * maxf(0.2, 1.0 - 0.2 * ship_rep_level(a)) * (0.5 if ship_has(a, "sensors") else 1.0) * float(diff().pirates)
 
 
 func _maybe_interdict(a: Dictionary) -> void:

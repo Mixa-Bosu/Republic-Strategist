@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjetlrju31d0t"
-path="res://.godot/imported/rook_neutral.png-6bd7487f91a1b1e49f63126af09baf4b.ctex"
+uid="uid://cr0md21tphca1"
+path="res://.godot/imported/bar_blue.png-d78097d1b97956ea1b0bc24a23190cb4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/vn/characters/rook_neutral.png"
-dest_files=["res://.godot/imported/rook_neutral.png-6bd7487f91a1b1e49f63126af09baf4b.ctex"]
+source_file="res://assets/ui/kenney/bar_blue.png"
+dest_files=["res://.godot/imported/bar_blue.png-d78097d1b97956ea1b0bc24a23190cb4.ctex"]
 
 [params]
 

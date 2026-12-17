@@ -12,28 +12,28 @@ Pike: I'm Pike, medic. You're aboard the Mixoo-1. We pulled you out of a Separat
 You: A lab...?
 Pike: The clankers had you for months, sir. They did... a lot of work on you. Your arm, your eyes, parts of your spine.
 Pike: Scans say your memory took the worst of it. Retrograde amnesia. Most of what came before is just... gone.
-[show hale neutral left]
-Hale: Good. You're awake.
-Hale: Commander Hale. I led the team that got you out. Command wants you home, and frankly, so do I.
-Hale: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
+[show minks neutral left]
+Minks: Good. You're awake. How are you feeling, sir? Honestly.
+Minks: Commander Minks, 327th Star Corps. My lads and I got you out. Command wants you home, and frankly, so do I.
+Minks: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
 [bg mixoo_corridor]
 [music alarm]
 The deck lurches. Red lights flood the corridor.
 Computer: Warning. Hull breach, aft section. Boarding craft attached.
-Hale: Droids! They tracked us! Brask, get the men to the aft hatch!
-A blast tears through the bulkhead. Hale is thrown against the wall and doesn't get up.
-[hide hale]
-Pike: Commander Hale's down! He's breathing, but he's out cold. I need to get him to the med bay!
+Minks: Droids! They tracked us! Tessek, get the men to the aft hatch! Rook, with me!
+A blast tears through the bulkhead. Minks is thrown against the wall and doesn't get up.
+[hide minks]
+Pike: Commander Minks is down! He's breathing, but he's out cold. I need to get him to the med bay!
 [hide pike]
 [show kaela neutral right]
 Kaela: Pike, take him. Go.
 You don't know her, but she clearly knows you. A Twi'lek in Jedi robes, lightsaber already in hand.
 Kaela: Kaela Venn. Jedi Knight. We were briefed on you before the rescue.
-[show brask neutral left]
-Brask: Sergeant Brask, sir. Three droid squads coming up the aft corridor. Orders?
+[show tessek neutral left]
+Tessek: Corporal Tessek, sir. I've got eyes on three droid squads coming up the aft corridor. Lieutenant Rook's holding the med bay. Orders?
 Kaela: ...
 Kaela: I could lead this. I want to lead this.
-Kaela: But Hale is down and you're the most senior officer aboard. Regulations are clear. It's your call, Commander.
+Kaela: But Minks is down and you're the most senior officer aboard. Regulations are clear. It's your call, Commander.
 ? What do you say?
 - "I don't remember how to do this." -> honest
 - "Then follow my lead." -> confident
@@ -41,13 +41,13 @@ Kaela: But Hale is down and you're the most senior officer aboard. Regulations a
 [label honest]
 [set opening honest]
 Kaela: Your hands remember even if your head doesn't. I'll be right beside you.
-Brask: We've got your back, sir. Just point us at the clankers.
+Tessek: We've got your back, sir. Vale, Winks, Sully, Torque: on me. Just point us at the clankers.
 [jump to_battle]
 
 [label confident]
 [set opening confident]
 Kaela: ...Good. That sounded like the commander in your file.
-Brask: That's what I like to hear, sir!
+Tessek: That's what I like to hear, sir!
 [jump to_battle]
 
 [label to_battle]

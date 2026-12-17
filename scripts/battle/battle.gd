@@ -69,7 +69,7 @@ func start_tutorial() -> void:
 			t.wounded = false
 			rep.append({"t": t, "army": mixoo.id})
 	var cis := []
-	for i in 5:
+	for i in 7:
 		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0

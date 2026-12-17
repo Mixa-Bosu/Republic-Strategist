@@ -20,6 +20,9 @@ var ship_view: Control
 var armoury: Control
 var logistics: Control
 var rook: Control
+var dialogue: DialoguePanel
+var story_view: Control
+var difficulty_view: Control
 var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
@@ -38,6 +41,9 @@ var _after_vn := Callable()
 
 
 func _ready() -> void:
+	# Kenney sci-fi pointer (CC0, kenney.nl).
+	if ResourceLoader.exists(UITheme.KENNEY + "cursor.png"):
+		Input.set_custom_mouse_cursor(load(UITheme.KENNEY + "cursor.png"))
 	room = preload("res://scripts/command_room.gd").new()
 	room.visible = false
 	add_child(room)
@@ -106,10 +112,24 @@ func _ready() -> void:
 	logistics.hide()
 	_ui.add_child(logistics)
 	room.logistics_requested.connect(func(): logistics.open())
-	rook = preload("res://scripts/rook_panel.gd").new()
+	rook = preload("res://scripts/minks_panel.gd").new()
 	rook.hide()
 	_ui.add_child(rook)
 	room.talk_requested.connect(func(pid): rook.open(pid))
+
+	story_view = preload("res://scripts/talk/story_view.gd").new()
+	story_view.hide()
+	_ui.add_child(story_view)
+	room.story_requested.connect(func(): story_view.open())
+	dialogue = DialoguePanel.new()
+	_ui.add_child(dialogue)
+	room.cast_talk_requested.connect(talk_to)
+	story_view.talk_requested.connect(talk_to)
+	armoury.talk_requested.connect(talk_to)
+	dialogue.closed.connect(func():
+		if story_view.visible:
+			story_view.open()   # refresh bars after a talk
+		room.refresh())
 
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
@@ -133,7 +153,28 @@ func _ready() -> void:
 
 # ================================================================ flow
 
+## Talk to one of the story clones (hub, Armoury, Story menu).
+func talk_to(id: String) -> void:
+	if _help:
+		_help.hide()
+	dialogue.open(id)
+
+
+## New campaign: pick a difficulty first.
 func new_game() -> void:
+	if difficulty_view == null:
+		difficulty_view = preload("res://scripts/talk/difficulty_view.gd").new()
+		difficulty_view.hide()
+		_ui.add_child(difficulty_view)
+		difficulty_view.chosen.connect(func(id):
+			Game.difficulty = id
+			_start_new_game())
+		difficulty_view.cancelled.connect(func(): _title.show())
+	_title.hide()
+	difficulty_view.open()
+
+
+func _start_new_game() -> void:
 	_title.hide()
 	var keep_path := Game.tracker_path
 	# Linked to a readable tracker export = a JSON-led campaign: your army is your real clones.
@@ -468,7 +509,7 @@ func _show_help(text: String, at: Vector2) -> void:
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_help.add_child(col)
-		var who := UITheme.label("LT. HARROW · PILOT", 13, UITheme.ORANGE)
+		var who := UITheme.label("SGT HUNKER · PILOT", 13, UITheme.ORANGE)
 		col.add_child(who)
 		_help_text = RichTextLabel.new()
 		_help_text.bbcode_enabled = true
