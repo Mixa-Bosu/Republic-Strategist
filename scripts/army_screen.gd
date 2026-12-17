@@ -397,9 +397,9 @@ func _promotions() -> Control:
 		var srow := HBoxContainer.new()
 		srow.add_theme_constant_override("separation", 12)
 		col.add_child(srow)
-		var note := UITheme.label("⟳ Tracker sync on: promotions go to %s" % Game.promo_file_path(), 14, UITheme.GOLD, true)
+		var note := UITheme.label("⟳ Tracker sync on: promotions and the fallen go to %s" % Game.promo_file_path(), 14, UITheme.GOLD, true)
 		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		note.set_meta("help", "In the tracker: Barracks > Backup and restore > Import promotions, then pick this file. Already-imported promotions are skipped, so import as often as you like.")
+		note.set_meta("help", "In the tracker: Barracks > Backup and restore > Import from game, then pick this file. Already-imported promotions are skipped, so import as often as you like.")
 		srow.add_child(note)
 		srow.add_child(UITheme.button("Show file", func():
 			Game.write_promo_file()

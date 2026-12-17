@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.15 (Dec 17): Classes and perk trees, KIA sync
+- **Classes:** every clone has a class from his tracker role (no role = Infantry). Clones the tracker doesn't know can pick one in their panel.
+- **Perk trees:** three perks per class, one per rank (Lance Corporal, Corporal, Sergeant), unlocked in order from the trooper panel. Cards show a gold ★ PERK tag when one is waiting.
+  - Infantry: Drilled, Shoulder to Shoulder, Hold the Line.
+  - Military Police: Steadfast, Close Quarters, Home Territory.
+  - Medic: Field Stim, Not on My Watch, Pre-Battle Check-Up.
+  - Spotter: Target Marked, Range Finder, Forward Observer.
+  - Sniper: Steady Aim, Deadeye, Ghost.
+- **Armoury > Classes:** all 14 classes with their perk-tree diagrams and the clones in each. Nine are marked "soon".
+- **KIA sync:** with tracker sync on, the fallen go into the same file as promotions. The tracker (Update 2.5) marks them KIA with a red card. KIA clones don't rejoin from the tracker.
+- Tracker Update 2.5: the button is now **Import from game**, KIA can be cleared in the edit form, and Military Police is a role.
+
 ## v0.14 (Dec 17): Title cast and tracker sync
 - **Main menu:** an XCOM-style character shot on the right. The story clones take turns, one every 8 seconds, half in shadow under a warm side light with a cold rim. Fallen clones drop out of the rotation.
 - **Sync promotions to tracker?** A tick box on the difficulty screen (needs a linked tracker). With it on, every promotion of a tracker clone is written to `clone-army-promotions.json` next to your tracker export. Army > Promotions shows where the file is.

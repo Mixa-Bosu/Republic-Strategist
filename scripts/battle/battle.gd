@@ -56,6 +56,7 @@ func start(pid: String) -> void:
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
 	_defence_volley(pid)
+	_opening_barrage(pid)
 
 
 ## The first fight: droids board Mixoo-1. Shows hints step by step.
@@ -159,6 +160,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -
 	_make_map()
 	_deploy(Game.REPUBLIC, rep)
 	_deploy(Game.CIS, cis)
+	_squad_perks()
 	animate = true
 	_ending = false
 	view.build(biome, grid, units)
@@ -169,6 +171,52 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -
 	_refresh_ui()
 	# Nobody fit to fight? Then it's over before it starts.
 	if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
+		_check_end(true)
+
+
+## Perks that help the whole deployment.
+func _squad_perks() -> void:
+	for m in alive(Game.REPUBLIC):
+		if _perk(m, "medic_prep"):
+			for u in alive(Game.REPUBLIC):
+				u.hp += 1
+				u.max_hp += 1
+			_log_msg("%s checked everyone over before the drop: +1 HP each." % m.t.name)
+			break
+
+
+func _perk(u: Dictionary, id: String) -> bool:
+	return u.get("perks", []).has(id)
+
+
+## A standing friendly with this perk (spotters help the whole squad).
+func _ally_perk(side: String, id: String) -> Dictionary:
+	for a in alive(side):
+		if _perk(a, id):
+			return a
+	return {}
+
+
+## Forward Observer: on a siege landing, ships hit the droids before you move.
+func _opening_barrage(pid: String) -> void:
+	if Game.planets.has(pid) and Game.planets[pid].owner == Game.REPUBLIC:
+		return
+	var s := _ally_perk(Game.REPUBLIC, "spot_barrage")
+	if s.is_empty():
+		return
+	var hits := 0
+	for k in 3:
+		var foes := alive(Game.CIS)
+		if foes.is_empty():
+			break
+		var u: Dictionary = foes[randi() % foes.size()]
+		u.hp -= 2
+		hits += 1
+		if u.hp <= 0 and view != null:
+			view.die(u)
+	_log_msg("%s calls in the fleet: %d orbital hits on the droids." % [s.t.name, hits])
+	_refresh_ui()
+	if alive(Game.CIS).is_empty():
 		_check_end(true)
 
 
@@ -249,6 +297,18 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 			u.aim += 10
 			u.hp += 2
 	u.hp += int(t.get("armour", 0))
+	# Class perks (Casper, round 15). Droids have none.
+	if faction == Game.REPUBLIC and not droid:
+		u.perks = Classes.owned(t)
+		var defending: bool = Game.planets.has(planet_id) and Game.planets[planet_id].owner == Game.REPUBLIC
+		if u.perks.has("inf_drilled"):
+			u.hp += 1
+		if defending and u.perks.has("mp_steadfast"):
+			u.hp = ceili(u.hp * 1.5)
+		if defending and u.perks.has("mp_home"):
+			u.range += 3
+		if u.perks.has("medic_stim"):
+			u.stims = 1
 	if t.get("boss", false):
 		# A Separatist general: tough, sharp-eyed and hits hard.
 		u.hp += 10
@@ -323,10 +383,34 @@ func hit_chance(u: Dictionary, target: Dictionary) -> int:
 	var dist := Vector2(u.cell).distance_to(Vector2(target.cell))
 	if dist > u.range or not line_of_sight(u.cell, target.cell):
 		return 0
-	var c: int = u.aim - int(dist * 2.0) - cover(target.cell, u.cell)
+	var range_pen := int(dist * 2.0)
+	if u.side == Game.REPUBLIC and not _ally_perk(Game.REPUBLIC, "spot_range").is_empty():
+		range_pen = 0
+	var c: int = u.aim - range_pen - cover(target.cell, u.cell)
 	if dist <= 1.5:
 		c += 15  # point blank
+	c += _perk_aim(u, target, dist)
 	return clampi(c, 5, 95)
+
+
+## Aim bonuses and penalties from perks.
+func _perk_aim(u: Dictionary, target: Dictionary, dist: float) -> int:
+	var c := 0
+	if u.side == Game.REPUBLIC:
+		var spot := _ally_perk(Game.REPUBLIC, "spot_mark")
+		if not spot.is_empty() and line_of_sight(spot.cell, target.cell) \
+				and Vector2(spot.cell).distance_to(Vector2(target.cell)) <= spot.range:
+			c += 10
+		if _perk(u, "snip_steady") and u.ap >= 2:
+			c += 15
+		if _perk(u, "inf_shoulder"):
+			for a in alive(Game.REPUBLIC):
+				if a != u and Vector2(a.cell).distance_to(Vector2(u.cell)) <= 1.5:
+					c += 10
+					break
+	if _perk(target, "snip_ghost") and dist >= 8.0:
+		c -= 20
+	return c
 
 
 ## Shortest path to a cell, for walking animations.
@@ -360,8 +444,17 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 	var who: String = u.t.name
 	var hit := randi() % 100 < chance
 	var dmg: int = u.dmg + randi() % 2
+	if _perk(u, "mp_cq") and Vector2(u.cell).distance_to(Vector2(target.cell)) <= 4.0:
+		dmg = ceili(dmg * 1.25)
+	if hit and _perk(u, "snip_deadeye") and randf() < 0.25:
+		dmg *= 2
+		_log_msg("Deadeye! %s lines up the perfect shot." % who)
 	if hit:
 		target.hp -= dmg
+		if target.hp <= 0 and _perk(target, "inf_hold") and not target.get("held", false):
+			target.held = true
+			target.hp = 1
+			_log_msg("%s takes the hit and holds the line!" % target.t.name)
 		if target.hp <= 0:
 			u.kills = int(u.get("kills", 0)) + 1
 			_log_msg("%s drops %s! (%d%%)" % [who, target.t.name, chance])
@@ -378,8 +471,14 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 
 func heal(u: Dictionary, target: Dictionary) -> float:
 	target.hp = min(target.max_hp, target.hp + 3)
+	if int(u.get("stims", 0)) > 0:
+		# Field Stim: 3 more, even past full health. Once a battle.
+		u.stims = 0
+		target.hp += 3
+		_log_msg("%s jabs a stim into %s: +6 HP." % [u.t.name, target.t.name])
+	else:
+		_log_msg("%s patches up %s." % [u.t.name, target.t.name])
 	u.ap = 0
-	_log_msg("%s patches up %s." % [u.t.name, target.t.name])
 	return view.heal(target) if animate else 0.0
 
 
@@ -523,6 +622,13 @@ func _finish(winner: String) -> void:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
+	# Medic perk "Not on My Watch": tell the campaign which armies it covers.
+	var guard := {}
+	for u in units:
+		if u.side == Game.REPUBLIC and _perk(u, "medic_guardian"):
+			guard[u.army] = true
+	if not guard.is_empty():
+		survivors["_guard"] = guard
 	hide()
 	view.hide()
 	if tutorial:
@@ -634,7 +740,8 @@ func _on_heal() -> void:
 		return
 	var best := {}
 	for u in alive(Game.REPUBLIC):
-		if u.hp < u.max_hp and Vector2(u.cell).distance_to(Vector2(selected.cell)) <= 1.5:
+		var stim := int(selected.get("stims", 0)) > 0
+		if (u.hp < u.max_hp or stim) and Vector2(u.cell).distance_to(Vector2(selected.cell)) <= 1.5:
 			if best.is_empty() or u.hp < best.hp:
 				best = u
 	if best.is_empty():

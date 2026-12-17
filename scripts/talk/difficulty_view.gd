@@ -77,7 +77,7 @@ func _ready() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
 	# XCOM-style option checkbox at the bottom of the panel.
-	_sync = _option("Sync promotions to tracker?")
+	_sync = _option("Sync ranks & KIA to tracker?")
 	col.add_child(_sync)
 	var rule2 := ColorRect.new()
 	rule2.color = Color(UITheme.BLUE, 0.3)
@@ -143,7 +143,7 @@ func _option(text: String) -> Button:
 func _sync_help() -> String:
 	if Game.tracker_path == "":
 		return "Link your clone army tracker first (Link tracker on the title screen)."
-	return "Every time one of your tracker clones is promoted, the game writes it to %s.\nIn the tracker: Barracks > Backup and restore > Import promotions, and pick that file." % Game.promo_file_path()
+	return "Every time one of your tracker clones is promoted or killed in action, the game writes it to %s.\nIn the tracker: Barracks > Backup and restore > Import from game, and pick that file." % Game.promo_file_path()
 
 
 func _card(i: int) -> Button:

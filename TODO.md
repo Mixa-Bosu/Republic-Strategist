@@ -8,21 +8,26 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). For now non-story clones wear the unassigned trooper.
 
 ## Planned
-- [ ] **Field benefits per role:** perks for each role from the tracker (medic, sniper, ARF, ...). It shows as "coming soon" in the trooper panel.
-- [ ] **Fallen list for the tracker:** a list of KIA clones you can copy, like the Promotions list.
+- [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
 - [ ] **More ship types** from the Ship Factory (only ARC-170s so far).
+- [ ] **Ship Management Rework:** I want the management of your ships crew, boarding, etc to be much more user friendly and well designed.
 - [ ] **Pirate ships:** all CR120 for now. More hulls later.
-
-## Ideas (not approved yet)
-- [ ] Title shot extras: a short voice line or quote under each clone's name, and his relationship level once you have a save.
-- [ ] Sync the fallen to the tracker the same way (a KIA mark on his card).
-- [ ] A memorial wall in the hub with the names of the fallen.
-- [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus).
+- [ ] **Improved Animations:** I want to improve all of the animations we currently have in the menus and hub world, fix their poses, make it look more better.
+- [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
+- [ ] **Space Battles Improvements:** Small improvements to the space battles, adding a few more options and cleaning the UI up.
+- [ ] **Developer Buttons:** I want some buttons to toggle events to test them out, such as smuggler raids, escape pods going out, etc.
+- [ ] **Story Script Write-Out:** I want to write out the entire story, start to finish for the characters and cast.
+- [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus, you can assign him to a ship to "pay more attention to" or something).
+- [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)
 - [ ] A loyalty mission at the end of each story clone's storyline.
 - [ ] Supply convoys between worlds that pirates can raid.
-- [ ] Bodygroups for story clones too (their own 327th attachment models).
+- [ ] Bodygroups for story clones too (their own 327th attachment models), some story characters may even promote and put on some macrobinoculars or something, and talk about it too!
+- [ ] Actual blaster models (Casper can source these).
+
+## Ideas (not approved yet)
 
 ## Balance to check
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.
 - [ ] Hutt loans: 25% interest over 3 days.
 - [ ] Death odds: 15% if you win, 35% if you lose, halved with a medic standing (only after a first wound). Casper OK'd these.
+- [ ] Perk numbers (Steadfast +50% HP, Close Quarters +25% damage, Deadeye 25% double damage, and the rest).

@@ -83,7 +83,7 @@ func _ready() -> void:
 	_title = UITheme.label("ARMOURY", 34, UITheme.ORANGE)
 	_title.custom_minimum_size.x = 190
 	head.add_child(_title)
-	for k in [["troops", "Troopers", "Your clones, with Lt. Rook."], ["ships", "Ships", "Your ships, with Sgt Hunker."], ["memorial", "Memorial", "The clones who didn't come back."]]:
+	for k in [["troops", "Troopers", "Your clones, with Lt. Rook."], ["ships", "Ships", "Your ships, with Sgt Hunker."], ["classes", "Classes", "Every class and its perk tree."], ["memorial", "Memorial", "The clones who didn't come back."]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.flat = true
 		tb.set_meta("help", k[2])
@@ -264,7 +264,7 @@ func open(which := "") -> void:
 		if r.ok:
 			_units = r.units
 	var ships := mode == "ships"
-	_title.text = "HANGAR" if ships else ("MEMORIAL" if mode == "memorial" else "ARMOURY")
+	_title.text = "HANGAR" if ships else ("MEMORIAL" if mode == "memorial" else ("CLASSES" if mode == "classes" else "ARMOURY"))
 	for k in _tabs:
 		var on: bool = k == mode
 		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.MUTED)
@@ -386,6 +386,9 @@ func _rebuild() -> void:
 	if mode == "memorial":
 		_rebuild_memorial()
 		return
+	if mode == "classes":
+		_rebuild_classes()
+		return
 	var all := _troopers()
 	_count.text = "%d clones" % all.size()
 	var tree := {}
@@ -435,6 +438,67 @@ func _rebuild() -> void:
 		for t in Game.fallen:
 			flow.add_child(_card({"t": t, "squad": "", "army": {}}))
 		_list.add_child(flow)
+
+
+## Classes (Casper, round 15): what each class does, its perk tree, and
+## the clones in it. Five classes have trees so far; the rest come later.
+var _cls_pick := "infantry"
+
+func _rebuild_classes() -> void:
+	_count.text = "%d classes" % Classes.ORDER.size()
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 8)
+	chips.add_theme_constant_override("v_separation", 8)
+	_list.add_child(chips)
+	for id in Classes.ORDER:
+		var ci := Classes.info(id)
+		var has_tree := Classes.is_ready(id)
+		var b := UITheme.button(String(ci.name) + ("" if has_tree else "  ·  soon"), func():
+			_cls_pick = id
+			say(_class_line(id), "arc")
+			_rebuild())
+		b.custom_minimum_size = Vector2(0, 40)
+		if id == _cls_pick:
+			b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 8))
+			b.add_theme_color_override("font_color", UITheme.ORANGE)
+		elif not has_tree:
+			b.add_theme_color_override("font_color", UITheme.MUTED)
+		b.set_meta("help", String(ci.about) + ("" if has_tree else "\nPerk tree coming in a later update."))
+		chips.add_child(b)
+	var ci := Classes.info(_cls_pick)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UITheme.frame(Color(0.015, 0.035, 0.07, 0.95), Color(ci.col), 16))
+	_list.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	card.add_child(col)
+	var nm := UITheme.label(String(ci.name).to_upper(), 30, Color(ci.col))
+	nm.add_theme_font_override("font", UITheme.kfont())
+	col.add_child(nm)
+	col.add_child(UITheme.label(String(ci.about), 15, UITheme.TEXT, true))
+	if Classes.is_ready(_cls_pick):
+		col.add_child(UITheme.label("ONE PERK PER RANK: LANCE CORPORAL ▸ CORPORAL ▸ SERGEANT. UNLOCK THEM IN ORDER FROM A CLONE'S PANEL.", 12, UITheme.MUTED, true))
+	col.add_child(PerkTree.make(_cls_pick, {}, true))
+	# Who's in it.
+	var mine := _troopers().filter(func(e): return Classes.of(e.t) == _cls_pick)
+	_list.add_child(_header("YOUR %s" % String(ci.name).to_upper(), "%d" % mine.size(), 0,
+		"Clones in this class. A gold PERK tag means he has a perk to unlock."))
+	if mine.is_empty():
+		_list.add_child(UITheme.label("None yet. Give clones this role in your tracker%s." % (", or pick it in a clone's panel" if Classes.is_ready(_cls_pick) else ""), 14, UITheme.MUTED, true))
+		return
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 10)
+	flow.add_theme_constant_override("v_separation", 10)
+	for e in mine:
+		flow.add_child(_card(e))
+	_list.add_child(flow)
+
+
+func _class_line(id: String) -> String:
+	if not Classes.is_ready(id):
+		return "%s. No perk tree for them yet, sir. It's on the list." % Classes.info(id).name
+	var p: Array = Classes.info(id).perks
+	return "%s. Their tree: [b]%s[/b], then [b]%s[/b], then [b]%s[/b]. One per rank, earned in the field." % [Classes.info(id).name, p[0].name, p[1].name, p[2].name]
 
 
 ## The Memorial (Casper): every clone killed in action, newest first.
@@ -585,6 +649,11 @@ func _card(e: Dictionary) -> Control:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.position = Vector2(6, 4)
 		pic.add_child(tag)
+	if Classes.unspent(t) > 0:
+		var perk := UITheme.label("★ PERK", 11, UITheme.GOLD)
+		perk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		perk.position = Vector2(CARD.x - 12 - 56, 4)
+		pic.add_child(perk)
 	var nm_lbl := UITheme.label(String(t.name), 14, UITheme.TEXT)
 	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm_lbl.custom_minimum_size.x = CARD.x - 12

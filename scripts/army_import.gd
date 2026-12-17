@@ -81,6 +81,8 @@ static func load_troopers(path: String) -> Dictionary:
 	var out := []
 	for tid in troopers:
 		var t: Dictionary = troopers[tid]
+		if typeof(t.get("kia")) == TYPE_DICTIONARY:
+			continue   # marked KIA in the tracker: he doesn't come back
 		var u: Dictionary = units.get(str(t.get("unit", "")), {})
 		var row := _trooper(t, u)
 		row.tracker_id = str(tid)

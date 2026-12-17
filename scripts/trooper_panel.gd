@@ -215,10 +215,17 @@ func _fill(e: Dictionary) -> void:
 	ranks.add_child(nbox)
 	# Role.
 	var role := String(t.get("role", ""))
-	var rbox := _stat("ROLE", role if role != "" else "Rifleman", UITheme.TEXT,
-		"His job in the squad, from your tracker.")
-	rbox.get_child(0).add_child(UITheme.label("Field benefits: coming soon", 11, UITheme.MUTED))
+	var ci := Classes.info(Classes.of(t))
+	var rbox := _stat("CLASS", String(ci.name), Color(ci.col),
+		"His class, from his role in your tracker (no role = Infantry). See Armoury > Classes for every perk tree.")
+	if role != "" and role.to_lower() != String(ci.name).to_lower():
+		rbox.get_child(0).add_child(UITheme.label(role, 11, UITheme.MUTED))
 	ranks.add_child(rbox)
+
+	# Class and perk tree (Casper, round 15): one perk per rank.
+	if not t.get("hero", false) and not t.get("droid", false):
+		_info.add_child(_heading("CLASS & PERKS"))
+		_info.add_child(_class_section(e))
 
 	# Bodygroups, like inspecting a clone in Garry's Mod (Casper).
 	if TrooperRig.look_for(t).begins_with("clone_unassigned") and not t.has("fell"):
@@ -387,6 +394,47 @@ func _ago(at: float) -> String:
 	if d < 86400.0:
 		return "%d h ago" % int(d / 3600.0)
 	return "%d days ago" % int(d / 86400.0)
+
+
+func _class_section(e: Dictionary) -> Control:
+	var t: Dictionary = e.t
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	var cls := Classes.of(t)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	if Classes.can_pick(t):
+		# Clones without a tracker role: choose their class here.
+		var pick := func(step: int):
+			var i := Classes.READY.find(Classes.of(t))
+			t.cls = Classes.READY[wrapi(i + step, 0, Classes.READY.size())]
+			Sfx.play("ui_click")
+			Game.queue_save()
+			_fill(e)
+		var l := UITheme.button("◀", func(): pick.call(-1))
+		l.set_meta("help", "Change his class. Perks belong to a class: switching keeps them for if he switches back.")
+		row.add_child(l)
+		var nm := UITheme.label(String(Classes.info(cls).name).to_upper(), 17, Color(Classes.info(cls).col))
+		nm.custom_minimum_size.x = 170
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(nm)
+		var r := UITheme.button("▶", func(): pick.call(1))
+		r.set_meta("help", l.get_meta("help"))
+		row.add_child(r)
+	else:
+		row.add_child(UITheme.label(String(Classes.info(cls).name).to_upper(), 17, Color(Classes.info(cls).col)))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	var n := Classes.unspent(t)
+	var note := "%d perk%s ready to unlock" % [n, "" if n == 1 else "s"] if n > 0 \
+		else ("Next perk at %s" % Ranks.info(Classes.PERK_RANKS[Classes.owned(t).size()]).n if Classes.is_ready(cls) and Classes.owned(t).size() < 3 and not t.has("fell") else "")
+	row.add_child(UITheme.label(note, 13, UITheme.GOLD if n > 0 else UITheme.MUTED))
+	var tree := PerkTree.make(cls, t, false)
+	tree.unlocked.connect(func(_i): _fill(e))
+	col.add_child(tree)
+	return col
 
 
 func _heading(text: String) -> Control:

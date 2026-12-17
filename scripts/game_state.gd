@@ -1711,6 +1711,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
 			var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0)
 			var dead := []
+			var guard: bool = survivors.get("_guard", {}).has(a.id)
 			for s in a.squads:
 				for t in s.troopers:
 					if keep.has(t.uid) or t.get("wounded", false):
@@ -1718,6 +1719,12 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 					# Casper: the first time a clone goes down he's always just
 					# wounded. Only a clone who's been wounded before can die.
 					if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+						if guard:
+							# Medic perk "Not on My Watch": the first one is saved.
+							guard = false
+							t.wounded = true
+							message.emit("%s nearly didn't make it. The medic got to him in time." % t.name)
+							continue
 						dead.append([s, t])
 					else:
 						t.wounded = true
@@ -1767,6 +1774,8 @@ func _killed(t: Dictionary, planet_id: String) -> void:
 			story.dead = {}
 		story.dead[cid] = Time.get_unix_time_from_system()
 	message.emit("KIA: %s fell on %s." % [t.name, place_name(planet_id)])
+	if sync_promotions and String(t.get("tracker_id", "")) != "":
+		write_promo_file()
 
 
 func place_name(planet_id: String) -> String:
@@ -2211,7 +2220,13 @@ func write_promo_file() -> bool:
 	var f := FileAccess.open(promo_file_path(), FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify({"v": 1, "app": "republic-strategist", "promotions": list}, " "))
+	# The fallen too (Casper, round 15): the tracker marks them KIA.
+	var kia := []
+	for t in fallen:
+		if String(t.get("tracker_id", "")) != "":
+			kia.append({"tracker_id": t.tracker_id, "name": t.name, "num": t.get("num", ""),
+				"at": int(t.get("fell", {}).get("at", 0)), "place": String(t.get("fell", {}).get("p", ""))})
+	f.store_string(JSON.stringify({"v": 2, "app": "republic-strategist", "promotions": list, "fallen": kia}, " "))
 	return true
 
 
