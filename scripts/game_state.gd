@@ -139,6 +139,7 @@ func _ready() -> void:
 # ================================================================ setup
 
 func new_campaign(from_tracker: bool = false) -> void:
+	set_time_scale(1.0, 0.0)
 	phase = "new"
 	json_led = from_tracker
 	hyperdrive = 1.0
@@ -836,8 +837,35 @@ func _process(delta: float) -> void:
 		save_game()
 
 
+## Developer fast-forward: the war's clock can run 2x, 5x or 10x faster than
+## real time. The clock keeps any time it gained (saved as clock_offset), so
+## timers never jump backwards when you drop back to 1x.
+static var time_scale := 1.0
+static var _anchor_real := 0.0
+static var _anchor_game := 0.0
+const DEV_SPEEDS := [1.0, 2.0, 5.0, 10.0]
+
+
 static func _now() -> float:
-	return Time.get_unix_time_from_system()
+	var real := Time.get_unix_time_from_system()
+	if _anchor_real == 0.0:
+		return real
+	return _anchor_game + (real - _anchor_real) * time_scale
+
+
+static func set_time_scale(k: float, offset := NAN) -> void:
+	var real := Time.get_unix_time_from_system()
+	_anchor_game = _now() if is_nan(offset) else real + offset
+	_anchor_real = real
+	time_scale = k
+
+
+## 1x -> 2x -> 5x -> 10x -> 1x. Returns the new speed.
+func cycle_dev_speed() -> float:
+	var i := DEV_SPEEDS.find(time_scale)
+	set_time_scale(DEV_SPEEDS[(i + 1) % DEV_SPEEDS.size()])
+	queue_save()
+	return time_scale
 
 
 ## Docks hand out arrivals, infirmaries discharge patients. True if anything changed.
@@ -1702,6 +1730,7 @@ func save_game() -> void:
 		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 3,
 		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
 		"pause_from": pause_from, "pause_until": pause_until, "pause_ready_at": pause_ready_at,
+		"clock_offset": _now() - Time.get_unix_time_from_system(),
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
 		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
@@ -1722,6 +1751,7 @@ func load_game() -> bool:
 	var data = str_to_var(FileAccess.get_file_as_string(SAVE_PATH))
 	if typeof(data) != TYPE_DICTIONARY or data.get("version", 1) < 3:
 		return false   # saves from before the real-time war don't fit
+	set_time_scale(1.0, float(data.get("clock_offset", 0.0)))
 	phase = data.phase
 	turn = data.turn
 	credits = data.credits
@@ -2255,6 +2285,42 @@ func fleet_members(a: Dictionary) -> Array:
 
 
 ## Group every ship of yours at this world into one fleet.
+## The formation a group of ships starts a battle in (their fleet's, if any).
+func fleet_formation(list: Array) -> String:
+	for a in list:
+		var fid: int = a.get("fleet", -1)
+		if fid != -1 and fleets.has(str(fid)):
+			return fleets[str(fid)].get("formation", "line")
+	return "line"
+
+
+func set_fleet_formation(a: Dictionary, f: String) -> void:
+	var fid: int = a.get("fleet", -1)
+	if fid != -1 and fleets.has(str(fid)):
+		fleets[str(fid)].formation = f
+		queue_save()
+
+
+## How a ship picks targets on its own in space battles (Galaxy.DOCTRINES).
+func set_doctrine(a: Dictionary, d: String) -> void:
+	a.doctrine = d
+	for b in battles.values():
+		for u in b.units:
+			if u.get("army_id", -1) == a.id:
+				u.doctrine = d
+	queue_save()
+	changed.emit()
+
+
+## The defence plan for one of your worlds: formation, hand-placed ship
+## positions (map units, by army id) and what the orbital batteries shoot.
+func defence_plan(pid: String) -> Dictionary:
+	var p: Dictionary = planets[pid]
+	if not p.has("defence_plan"):
+		p.defence_plan = {"formation": "line", "layout": {}, "battery_doctrine": "nearest"}
+	return p.defence_plan
+
+
 func form_fleet(a: Dictionary) -> String:
 	if in_transit(a):
 		return "Ships can only form a fleet in orbit."
@@ -2642,4 +2708,4 @@ func _launch_hull(pid: String, hull: String) -> void:
 
 ## The fastest small ships can't defend themselves much: but Venators carry fighters.
 func can_ability(a_kind: String) -> Array:
-	return Galaxy.ABILITIES.get(a_kind, [])
+	return Galaxy.abilities_of(a_kind)

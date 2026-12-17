@@ -19,6 +19,11 @@ const SHIP_MODELS := {
 	"dropship": ["res://assets/models/republic_dropship.glb"],
 	"command": ["res://assets/models/inexpugnable.glb"],
 	"lucrehulk": ["res://assets/models/lucrehulk.glb"],
+	"munificent": ["res://assets/models/munificent.glb"],
+	"providence": ["res://assets/models/providence.glb"],
+	"vulture": ["res://assets/models/vulture.glb"],
+	"pirate_frigate": ["res://assets/models/cr120.glb"],
+	"corsair": ["res://assets/models/cr120.glb"],
 }
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const TERRITORY_RADIUS := 150.0           # map units each world tints around it

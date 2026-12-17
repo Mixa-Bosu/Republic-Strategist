@@ -6,6 +6,8 @@ extends RefCounted
 const TROOPER_MODELS := ["res://assets/models/clone_trooper.glb", "res://assets/models/clone_trooper.fbx"]
 const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/models/clone_officer.fbx"]
 const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/models/clone_medic.fbx"]
+const ARC_MODELS := ["res://assets/models/clone_arc.glb", "res://assets/models/clone_arc.fbx"]
+const PILOT_MODELS := ["res://assets/models/clone_pilot.glb", "res://assets/models/clone_pilot.fbx"]
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 static var _trooper_cache: PackedScene
@@ -36,8 +38,12 @@ static func load_model(paths: Array) -> Node3D:
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
 ## officer = the 327th officer model (kama, pauldron) used for Commander Rook.
-static func make_trooper(height: float, officer := false, medic := false) -> Node3D:
+static func make_trooper(height: float, officer := false, medic := false, variant := "") -> Node3D:
 	var scene := find_scene(OFFICER_MODELS) if officer else find_scene(MEDIC_MODELS) if medic else trooper_scene()
+	if variant == "arc":
+		scene = find_scene(ARC_MODELS)
+	elif variant == "pilot":
+		scene = find_scene(PILOT_MODELS)
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -50,6 +56,8 @@ static func make_trooper(height: float, officer := false, medic := false) -> Nod
 		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
 	model.rotation_degrees.y = TROOPER_TURN
 	fix_materials(model)
+	if medic:
+		_medic_markings(model)
 	# Bone poses only stick once the skeleton is in the scene.
 	model.ready.connect(relax_arms.bind(model), CONNECT_ONE_SHOT)
 	return holder
@@ -135,6 +143,25 @@ static func fix_materials(n: Node) -> void:
 				n.set_surface_override_material(i, mat(col, 0.0, rough))
 	for c in n.get_children():
 		fix_materials(c)
+
+
+## The medic shares the 327th textures, except his attachments sheet has the red crosses.
+static func _medic_markings(n: Node) -> void:
+	var tex := model_texture("clone_medic_attachments")
+	if tex == null:
+		return
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.get_surface_override_material(i)
+			if m == null:
+				m = mi.mesh.surface_get_material(i)
+			var mname := m.resource_name.to_lower() if m else ""
+			var cur: Texture2D = m.albedo_texture if m is BaseMaterial3D else null
+			var cur_path := cur.resource_path.get_file() if cur else ""
+			if "attachments" in mname or "clone_attachments" in cur_path:
+				var tm := mat(Color.WHITE, 0.0, 0.6)
+				tm.albedo_texture = tex
+				mi.set_surface_override_material(i, tm)
 
 
 static func model_texture(mat_name: String) -> Texture2D:

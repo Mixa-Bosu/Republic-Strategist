@@ -61,16 +61,24 @@ func _unit(side: String, kind: String, pos: Vector2, extra := {}) -> Dictionary:
 
 
 ## Your ships at a world (or one ship, for a pirate jump) become battle units.
-func _republic_units(armies: Array, top: bool) -> Array:
+func _republic_units(armies: Array, top: bool, formation := "line", layout := {}) -> Array:
 	var out := []
+	var ships := armies.filter(func(a): return a.get("ship", "") != "")
+	# Biggest ships take the front slots of the formation.
+	ships.sort_custom(func(x, y): return stats(x.ship).size > stats(y.ship).size)
+	var slots := Galaxy.formation_slots(formation, ships.size())
+	var anchor := Vector2(MAP.x * 0.5, 300.0) if top else Vector2(MAP.x * 0.5, 1450.0)
 	var i := 0
-	for a in armies:
+	for a in ships:
 		var kind: String = a.get("ship", "")
-		if kind == "":
-			continue
-		var x := MAP.x * 0.5 + (i - armies.size() * 0.5 + 0.5) * 260.0
-		var y := 260.0 if top else 1500.0
-		var u := _unit(g.REPUBLIC, kind, Vector2(x, y), {"army_id": a.id, "name": a.name})
+		var off: Vector2 = slots[i]
+		# Slot offsets point "back" with -y; the attacker faces down the map (+y).
+		var pos := anchor + (Vector2(off.x, -off.y) if not top else off)
+		if layout.has(str(a.id)):
+			pos = layout[str(a.id)]
+		pos = pos.clamp(Vector2(60, 60), MAP - Vector2(60, 60))
+		var u := _unit(g.REPUBLIC, kind, pos, {"army_id": a.id, "name": a.name,
+			"rep_level": g.ship_rep_level(a), "doctrine": a.get("doctrine", "nearest")})
 		u.hull = float(a.get("hull", u.max_hull))
 		u.shield = float(a.get("shield", u.max_shield))
 		u.dph *= 1.0 + 0.15 * g.ship_rep_level(a)
@@ -95,13 +103,16 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	var mine: Array = [only_army] if not only_army.is_empty() else g.armies_at(pid, g.REPUBLIC)
 	var defending: bool = p.owner == g.REPUBLIC or p.owner == g.ALLY
 	var b := {"key": pid, "pid": pid, "kind": kind, "label": p.name, "started": g._now(), "last": g._now(),
-		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true}
-	b.units.append_array(_republic_units(mine, not defending))
+		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true, "sfx": {}}
 	if defending:
+		var plan: Dictionary = p.get("defence_plan", {})
+		b.units.append_array(_republic_units(mine, false, plan.get("formation", "line"), plan.get("layout", {})))
 		for k in g.defence_of(pid) - _venators(mine):
-			b.units.append(_unit(g.REPUBLIC, "battery", Vector2(700 + k * 400, 1750)))
+			b.units.append(_unit(g.REPUBLIC, "battery", Vector2(700 + k * 400, 1750), {"doctrine": plan.get("battery_doctrine", "nearest")}))
 		for k in mini(g.fighters_at(pid), 6):
-			b.units.append(_unit(g.REPUBLIC, "arc170", Vector2(1200 + k * 120, 1550)))
+			b.units.append(_unit(g.REPUBLIC, "arc170", Vector2(1200 + k * 120, 1550), {"doctrine": "fighters"}))
+	else:
+		b.units.append_array(_republic_units(mine, true, g.fleet_formation(mine)))
 	# The enemy: the world's guard ships, plus any fleets in orbit.
 	var y_enemy := 300.0 if defending else 1450.0
 	var n := 0
@@ -149,7 +160,7 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 	var key := "deep_%d" % a.id
 	var b := {"key": key, "pid": "", "kind": "pirate", "label": "Deep space near %s" % g.planets[a.planet].name,
 		"started": g._now(), "last": g._now(), "units": [], "pods": [], "reinforce": [], "log": [], "over": "",
-		"planet": false, "army_id": a.id, "pod_dest": g.nearest_world(a)}
+		"planet": false, "army_id": a.id, "pod_dest": g.nearest_world(a), "sfx": {}}
 	b.units.append_array(_republic_units([a], true))
 	for i in enc.ships.size():
 		b.units.append(_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), {"name": "%s" % stats(enc.ships[i]).name}))
@@ -183,7 +194,55 @@ func _same(a: String, b: String) -> bool:
 
 
 func _foes_of(b: Dictionary, u: Dictionary) -> Array:
-	return alive(b, "enemy") if u.side == g.REPUBLIC else alive(b, g.REPUBLIC)
+	var list := alive(b, "enemy") if u.side == g.REPUBLIC else alive(b, g.REPUBLIC)
+	return list.filter(func(f): return not _active(b, f, "ghost"))
+
+
+## Side-wide effects (coordinate fire, spotting, jamming) live on the battle.
+func _side_fx(b: Dictionary, side: String, id: String) -> bool:
+	var grp := "rep" if side == g.REPUBLIC else "foe"
+	return float(b.get("sfx", {}).get(grp + "_" + id, 0.0)) > b.last
+
+
+func _set_side_fx(b: Dictionary, side: String, id: String, until: float) -> void:
+	if not b.has("sfx"):
+		b.sfx = {}
+	b.sfx[("rep" if side == g.REPUBLIC else "foe") + "_" + id] = until
+
+
+## Picks a target the way the ship's doctrine says.
+func pick_target(u: Dictionary, foes: Array) -> Dictionary:
+	if foes.is_empty():
+		return {}
+	var doctrine: String = u.get("doctrine", "nearest")
+	var pool := foes
+	match doctrine:
+		"capitals":
+			var caps := foes.filter(func(f): return not stats(f.kind).get("fighter", false))
+			if not caps.is_empty():
+				pool = caps
+		"fighters":
+			var fs := foes.filter(func(f): return stats(f.kind).get("fighter", false) or stats(f.kind).size < 0.5)
+			if not fs.is_empty():
+				pool = fs
+	# Don't chase across the whole map: prefer what's within twice our range.
+	var near := pool.filter(func(f): return u.pos.distance_to(f.pos) < u.range * 2.0)
+	if not near.is_empty() and doctrine != "nearest" and doctrine != "guard":
+		pool = near
+	match doctrine:
+		"strongest":
+			var best: Dictionary = pool[0]
+			for f in pool:
+				if f.hull + f.shield > best.hull + best.shield:
+					best = f
+			return best
+		"weakest":
+			var best: Dictionary = pool[0]
+			for f in pool:
+				if f.hull / f.max_hull < best.hull / best.max_hull:
+					best = f
+			return best
+	return _nearest(u.pos, pool)
 
 
 func unit_by_id(b: Dictionary, id: int) -> Dictionary:
@@ -243,19 +302,24 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 			u.order = {"type": "attack"}
 			target = {}
 	if target.is_empty():
-		target = _nearest(u.pos, foes)
+		var cur := unit_by_id(b, u.target)
+		# Stick with a target while it lives (no flip-flopping every step).
+		if not cur.is_empty() and cur.hull > 0.0 and not cur.gone and foes.has(cur) and u.get("doctrine", "nearest") != "nearest":
+			target = cur
+		else:
+			target = pick_target(u, foes)
 	if target.is_empty():
 		return
 	u.target = target.id
 	var d: float = u.pos.distance_to(target.pos)
-	if order.type != "hold" and d > u.range * 0.85:
+	if order.type != "hold" and u.get("doctrine", "") != "guard" and d > u.range * 0.85:
 		_move_toward(u, target.pos, dt)
 	_fire(b, u, foes, dt)
 
 
 func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	var target := unit_by_id(b, u.target)
-	if target.is_empty() or target.hull <= 0.0 or target.gone or u.pos.distance_to(target.pos) > u.range:
+	if target.is_empty() or target.hull <= 0.0 or target.gone or u.pos.distance_to(target.pos) > u.range or not foes.has(target):
 		target = _nearest(u.pos, foes)
 		if target.is_empty() or u.pos.distance_to(target.pos) > u.range:
 			u.firing = false
@@ -265,14 +329,22 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	var dmg: float = u.dph / 3600.0 * dt * randf_range(0.85, 1.15)
 	if _active(b, u, "shields"):
 		dmg *= 0.7
-	if u.side == g.REPUBLIC and b.get("coordinated_until", 0.0) > b.last:
+	if _side_fx(b, u.side, "coordinate"):
 		dmg *= 1.25
+	if _side_fx(b, u.side, "spot"):
+		dmg *= 1.15
+	if _side_fx(b, u.side, "jammed"):
+		dmg *= 0.7
+	if _active(b, u, "broadside"):
+		dmg *= 1.6
 	if _active(b, target, "evade"):
 		dmg *= 0.5
+	if _active(b, target, "scan"):
+		dmg *= 1.4
 	# Fighters chew up fighters, capital guns struggle to track them.
 	var small: bool = stats(target.kind).get("fighter", false)
 	if small and not stats(u.kind).get("fighter", false):
-		dmg *= 0.5
+		dmg *= 2.0 if _active(b, u, "flak") else 0.5
 	var soak := minf(target.shield, dmg)
 	target.shield -= soak
 	target.hull -= dmg - soak
@@ -431,6 +503,12 @@ func _active(b: Dictionary, u: Dictionary, id: String) -> bool:
 	return float(u.get("fx", {}).get(id, 0.0)) > b.last
 
 
+## The abilities this unit can use right now (unlocked by its reputation).
+func abilities(u: Dictionary) -> Array:
+	var lvl: int = u.get("rep_level", 0) if u.side == g.REPUBLIC else 9
+	return Galaxy.abilities_of(u.kind).filter(func(ab): return ab.lvl <= lvl)
+
+
 func ability_ready(b: Dictionary, u: Dictionary, ab: Dictionary) -> bool:
 	return float(u.get("cd", {}).get(ab.id, 0.0)) <= b.last
 
@@ -439,58 +517,122 @@ func ability_wait(b: Dictionary, u: Dictionary, ab: Dictionary) -> float:
 	return maxf(0.0, float(u.get("cd", {}).get(ab.id, 0.0)) - b.last)
 
 
-## Fire an ability. Returns false if it's still cooling down.
+## Fire an ability. Returns false if it's locked or still cooling down.
 func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 	var ab := {}
-	for x in Galaxy.ABILITIES.get(u.kind, []):
+	for x in abilities(u):
 		if x.id == id:
 			ab = x
-	if ab.is_empty() or not ability_ready(b, u, ab) or u.hull <= 0.0:
+	if ab.is_empty() or not ability_ready(b, u, ab) or u.hull <= 0.0 or u.gone:
 		return false
+	var target := unit_by_id(b, u.get("target", -1))
+	if id in ["ion", "scan"] and (target.is_empty() or target.hull <= 0.0):
+		var foes := _foes_of(b, u)
+		target = pick_target(u, foes)
+		if target.is_empty():
+			return false
 	if not u.has("cd"):
 		u.cd = {}
 	if not u.has("fx"):
 		u.fx = {}
 	u.cd[id] = b.last + ab.cd
-	if ab.has("dur"):
+	if ab.has("dur") and not id in ["coordinate", "spot", "jam", "scan"]:
 		u.fx[id] = b.last + ab.dur
+	var friends := alive(b, u.side) if u.side == g.REPUBLIC else alive(b, "enemy")
 	match id:
 		"launch":
 			for k in 2:
-				b.units.append(_unit(u.side, "arc170", u.pos + Vector2(randf_range(-80, 80), 60), {"name": "ARC-170 squadron", "carrier": u.id}))
+				b.units.append(_unit(u.side, "arc170", u.pos + Vector2(randf_range(-80, 80), 60), {"name": "ARC-170 squadron", "carrier": u.id, "doctrine": "fighters"}))
 			_log(b, "%s launches ARC-170 squadrons!" % u.name)
 		"vultures":
 			for k in 2:
 				b.units.append(_unit(u.side, "vulture", u.pos + Vector2(randf_range(-80, 80), -60)))
 			_log(b, "%s launches vulture droids!" % u.name)
 		"coordinate":
-			b.coordinated_until = b.last + ab.dur
+			_set_side_fx(b, u.side, "coordinate", b.last + ab.dur)
 			_log(b, "%s coordinates the fleet's fire: +25%% damage." % u.name)
+		"spot":
+			_set_side_fx(b, u.side, "spot", b.last + ab.dur)
+			_log(b, "%s is spotting for the fleet." % u.name)
+		"jam":
+			_set_side_fx(b, "enemy" if u.side == g.REPUBLIC else g.REPUBLIC, "jammed", b.last + ab.dur)
+			_set_side_fx(b, g.CIS if u.side == g.REPUBLIC else g.REPUBLIC, "jammed", b.last + ab.dur)
+			_log(b, "%s jams the enemy's targeting." % u.name)
+		"scan":
+			if not target.has("fx"):
+				target.fx = {}
+			target.fx.scan = b.last + ab.dur
+			_log(b, "%s marks %s: weak points found." % [u.name, target.name])
+		"ion":
+			target.shield *= 0.4
+			_log(b, "%s hits %s with an ion volley: shields failing!" % [u.name, target.name])
+		"rally":
+			for f in friends:
+				f.shield = minf(f.max_shield, f.shield + f.max_shield * 0.3)
+			_log(b, "%s rallies the fleet: shields back up." % u.name)
+		"repairs":
+			for f in friends:
+				f.hull = minf(f.max_hull, f.hull + f.max_hull * 0.12)
+			_log(b, "%s sends repair teams across the fleet." % u.name)
+		"repair":
+			u.hull = minf(u.max_hull, u.hull + u.max_hull * 0.2)
+			_log(b, "%s's damage control teams patch the hull." % u.name)
+		"tractor":
+			var got := 0
+			var a: Dictionary = g.army_by_id(u.get("army_id", -1))
+			for pod in b.pods.duplicate():
+				if pod.pos.distance_to(u.pos) < 900.0 and not a.is_empty():
+					a.squads.append({"name": pod.squad, "phase": pod.phase, "troopers": pod.troopers})
+					b.pods.erase(pod)
+					got += 1
+			_log(b, "%s's tractor beam pulls in %d escape pod%s." % [u.name, got, "" if got == 1 else "s"])
 		"shields":
 			_log(b, "%s diverts power to the shields." % u.name)
+		"broadside":
+			_log(b, "%s opens up with a full broadside!" % u.name)
 		"evade":
 			_log(b, "%s breaks into evasive manoeuvres." % u.name)
+		"flak":
+			_log(b, "%s fills the sky with point-defence fire." % u.name)
+		"ghost":
+			_log(b, "%s goes dark." % u.name)
 	return true
 
 
 ## Captains (and the droid brains) use abilities when they make sense.
-## Your ships only do this on their own while you're not watching (auto).
+## Your ships only do this on their own while auto is on.
 func _auto_abilities(b: Dictionary, u: Dictionary, now: float) -> void:
 	if u.side == g.REPUBLIC and not b.get("auto", true):
 		return
-	for ab in Galaxy.ABILITIES.get(u.kind, []):
+	var foes := _foes_of(b, u)
+	if foes.is_empty():
+		return
+	var near := _nearest(u.pos, foes)
+	var close: bool = not near.is_empty() and u.pos.distance_to(near.pos) < u.range * 1.5
+	var friends := alive(b, u.side) if u.side == g.REPUBLIC else alive(b, "enemy")
+	for ab in abilities(u):
 		if not ability_ready(b, u, ab):
 			continue
-		var foes := _foes_of(b, u)
-		if foes.is_empty():
-			return
+		var go := false
 		match ab.id:
-			"launch", "vultures", "coordinate":
-				if not _nearest(u.pos, foes).is_empty() and u.pos.distance_to(_nearest(u.pos, foes).pos) < u.range * 1.5:
-					use_ability(b, u, ab.id)
+			"launch", "vultures", "coordinate", "jam", "spot", "broadside", "scan":
+				go = close
+			"ion":
+				var t := unit_by_id(b, u.get("target", -1))
+				go = close and not t.is_empty() and t.shield > t.max_shield * 0.5
 			"shields":
-				if u.shield < u.max_shield * 0.25:
-					use_ability(b, u, ab.id)
-			"evade":
-				if u.hull < u.max_hull * 0.6:
-					use_ability(b, u, ab.id)
+				go = u.shield < u.max_shield * 0.25
+			"evade", "ghost":
+				go = u.hull < u.max_hull * 0.6
+			"repair":
+				go = u.hull < u.max_hull * 0.55
+			"repairs":
+				go = friends.filter(func(f): return f.hull < f.max_hull * 0.6).size() >= 2
+			"rally":
+				go = friends.filter(func(f): return f.max_shield > 0.0 and f.shield < f.max_shield * 0.3).size() >= 2
+			"flak":
+				go = foes.filter(func(f): return stats(f.kind).get("fighter", false)).size() >= 2
+			"tractor":
+				go = b.pods.filter(func(p): return p.pos.distance_to(u.pos) < 900.0).size() >= 1
+		if go:
+			use_ability(b, u, ab.id)

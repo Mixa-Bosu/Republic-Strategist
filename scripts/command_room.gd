@@ -10,6 +10,7 @@ extends Node3D
 signal end_turn_requested   # (unused since the war runs in real time)
 signal army_requested
 signal space_requested(key: String)
+signal defence_requested(pid: String)
 signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
@@ -151,6 +152,21 @@ func _build_room() -> void:
 	medic.position = to_wall2 * (RoomDressing.RADIUS - 1.4)
 	add_child(medic)
 	medic.look_at(Vector3(0, medic.position.y, 0), Vector3.UP, true)
+	# A pilot waiting for orders, and an ARC trooper keeping watch.
+	var a3 := -TAU / RoomDressing.SIDES * 3.0
+	var to_wall3 := Vector3(-sin(a3), 0, -cos(a3))
+	var pilot := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_pilot", false)
+	pilot.pose = "check"
+	pilot.position = to_wall3 * (RoomDressing.RADIUS - 1.4)
+	add_child(pilot)
+	pilot.look_at(Vector3(0, pilot.position.y, 0), Vector3.UP, true)
+	var a4 := -TAU / RoomDressing.SIDES * 1.5
+	var to_wall4 := Vector3(-sin(a4), 0, -cos(a4))
+	var arc := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_arc", false)
+	arc.pose = "behind"
+	arc.position = to_wall4 * (RoomDressing.RADIUS - 1.2)
+	add_child(arc)
+	arc.look_at(Vector3(0, arc.position.y, 0), Vector3.UP, true)
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -242,6 +258,16 @@ func refresh() -> void:
 		selected_army = {}
 	holo.refresh()
 	_refresh_hud()
+	_wrap_buttons(_army_list)
+
+
+## Long button labels wrap instead of pushing the side panel off screen.
+func _wrap_buttons(n: Node) -> void:
+	for c in n.get_children():
+		if c is Button:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			c.custom_minimum_size.x = 0
+		_wrap_buttons(c)
 
 
 func _can_move() -> bool:
@@ -516,6 +542,15 @@ func _build_hud() -> void:
 	row.add_child(UITheme.button("🌌 Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync tracker", func(): import_requested.emit()))
+	# Developer fast-forward (temporary).
+	var dev: Button
+	dev = UITheme.button("DEV 1x", func():
+		var k: float = Game.cycle_dev_speed()
+		dev.text = "DEV %dx" % int(k)
+		dev.add_theme_color_override("font_color", UITheme.TEXT if k == 1.0 else Color("ff6b5b"))
+		toast("Developer speed: the war clock now runs %dx." % int(k) if k > 1.0 else "Developer speed off: back to real time."))
+	dev.tooltip_text = "Developer only: speed the war clock up (1x, 2x, 5x, 10x)."
+	row.add_child(dev)
 	_end_btn = UITheme.button("⏸ Pause", _open_pause)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)
@@ -738,9 +773,14 @@ func _refresh_hud() -> void:
 
 	if Game.battles.has(selected_planet):
 		var bt: Dictionary = Game.battles[selected_planet]
-		var bb := UITheme.button("⚔ Space battle: take command (about %s left)" % Game.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
+		var bb := UITheme.button("⚔ Space battle · %s left" % Game.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
 		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_army_list.add_child(bb)
+	elif p.owner == Game.REPUBLIC and Game.phase == "campaign":
+		var db := UITheme.button("◈ Defence plan", func(): defence_requested.emit(selected_planet))
+		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
+		_army_list.add_child(db)
 	var known := Game.intel_level(selected_planet)
 	if known > 0 and Game.hostile(p.owner):
 		_army_list.add_child(UITheme.label(_intel_text(selected_planet, known), 13, Color("7fd4ff"), true))

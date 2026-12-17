@@ -1,0 +1,188 @@
+class_name SpaceIcons
+extends RefCounted
+## Little line-art pictures for ability, order, module and ship buttons.
+## Drawn in code (no image files), so they stay crisp at any size and take
+## the colour of the button they sit on.
+
+
+static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.0) -> void:
+	var c := r.get_center()
+	var s := minf(r.size.x, r.size.y) * 0.5
+	var P := func(x: float, y: float) -> Vector2: return c + Vector2(x, y) * s
+	match id:
+		"launch", "fighter":
+			for k in ([[-0.35, 0.2], [0.35, -0.2]] if id == "launch" else [[0.0, 0.0]]):
+				var o := Vector2(k[0], k[1])
+				var pts := PackedVector2Array([P.call(o.x, o.y - 0.45), P.call(o.x + 0.3, o.y + 0.3), P.call(o.x, o.y + 0.12), P.call(o.x - 0.3, o.y + 0.3)])
+				ci.draw_colored_polygon(pts, col)
+			if id == "launch":
+				for k in 3:
+					ci.draw_line(P.call(-0.8 + k * 0.2, 0.75), P.call(-0.8 + k * 0.2, 0.5), Color(col, 0.6), w * 0.7)
+		"shields":
+			var pts := PackedVector2Array([P.call(0, -0.8), P.call(0.65, -0.5), P.call(0.55, 0.2), P.call(0, 0.8), P.call(-0.55, 0.2), P.call(-0.65, -0.5), P.call(0, -0.8)])
+			ci.draw_polyline(pts, col, w, true)
+			ci.draw_polyline(PackedVector2Array([P.call(-0.3, -0.05), P.call(0, 0.25), P.call(0.3, -0.05)]), col, w, true)
+		"broadside":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.75, 0.1), P.call(0.35, -0.15), P.call(0.75, 0.1), P.call(0.35, 0.35)]), Color(col, 0.85))
+			for k in 3:
+				var x := -0.45 + k * 0.35
+				ci.draw_line(P.call(x, -0.1), P.call(x + 0.15, -0.8), col, w)
+		"ion":
+			ci.draw_arc(c, s * 0.8, 0, TAU, 28, Color(col, 0.5), w * 0.8)
+			ci.draw_polyline(PackedVector2Array([P.call(0.15, -0.65), P.call(-0.25, 0.05), P.call(0.15, 0.0), P.call(-0.15, 0.65)]), col, w * 1.3, true)
+		"rally":
+			for k in 3:
+				var y := 0.45 - k * 0.38
+				ci.draw_polyline(PackedVector2Array([P.call(-0.5, y + 0.25), P.call(0, y - 0.1), P.call(0.5, y + 0.25)]), Color(col, 1.0 - k * 0.2), w * 1.2, true)
+		"coordinate":
+			var pts := [P.call(0, -0.6), P.call(0.6, 0.45), P.call(-0.6, 0.45)]
+			ci.draw_polyline(PackedVector2Array(pts + [pts[0]]), Color(col, 0.55), w * 0.8, true)
+			for p in pts:
+				ci.draw_circle(p, s * 0.16, col)
+			ci.draw_circle(c, s * 0.12, col)
+		"jam":
+			for k in 3:
+				ci.draw_arc(P.call(-0.5, 0.5), s * (0.4 + k * 0.35), -PI * 0.5, 0, 12, Color(col, 0.9 - k * 0.2), w)
+			ci.draw_line(P.call(0.15, -0.75), P.call(0.75, -0.15), col, w * 1.2)
+			ci.draw_line(P.call(0.75, -0.75), P.call(0.15, -0.15), col, w * 1.2)
+		"scan", "spot", "attack":
+			ci.draw_arc(c, s * 0.62, 0, TAU, 28, col, w)
+			ci.draw_circle(c, s * 0.12, col)
+			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				ci.draw_line(c + d * s * 0.4, c + d * s * 0.9, col, w)
+			if id == "scan":
+				ci.draw_line(c, P.call(0.45, -0.45), Color(col, 0.7), w)
+			if id == "spot":
+				ci.draw_arc(c, s * 0.3, 0, TAU, 16, Color(col, 0.6), w * 0.7)
+		"repairs", "repair":
+			# A wrench.
+			ci.draw_line(P.call(-0.55, 0.55), P.call(0.25, -0.25), col, w * 2.2)
+			ci.draw_arc(P.call(0.38, -0.38), s * 0.28, PI * 0.9, PI * 2.6, 14, col, w * 1.6)
+			if id == "repairs":
+				ci.draw_line(P.call(0.35, 0.35), P.call(0.35, 0.85), col, w * 1.3)
+				ci.draw_line(P.call(0.1, 0.6), P.call(0.6, 0.6), col, w * 1.3)
+		"evade":
+			ci.draw_polyline(PackedVector2Array([P.call(-0.7, 0.6), P.call(-0.25, 0.1), P.call(0.05, 0.4), P.call(0.55, -0.45)]), col, w * 1.3, true)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.7, -0.7), P.call(0.65, -0.2), P.call(0.25, -0.6)]), col)
+		"flak":
+			for k in 8:
+				var a := TAU * k / 8.0
+				var d := Vector2(cos(a), sin(a))
+				ci.draw_line(c + d * s * 0.25, c + d * s * (0.55 + 0.25 * (k % 2)), col, w)
+			ci.draw_circle(c, s * 0.15, col)
+		"ghost":
+			ci.draw_arc(c, s * 0.6, PI * 1.1, PI * 1.9, 14, col, w)
+			ci.draw_arc(c + Vector2(0, -s * 0.15), s * 0.6, PI * 0.1, PI * 0.9, 14, col, w)
+			ci.draw_circle(c + Vector2(0, -s * 0.05), s * 0.15, col)
+			ci.draw_line(P.call(-0.75, 0.6), P.call(0.75, -0.6), col, w * 1.2)
+		"tractor":
+			ci.draw_arc(P.call(0, -0.1), s * 0.5, 0, PI, 16, col, w * 1.8)
+			ci.draw_line(P.call(-0.5, -0.1), P.call(-0.5, -0.6), col, w * 1.8)
+			ci.draw_line(P.call(0.5, -0.1), P.call(0.5, -0.6), col, w * 1.8)
+			ci.draw_circle(P.call(0, 0.0), s * 0.13, col)
+		"hold", "guard":
+			ci.draw_rect(Rect2(P.call(-0.45, -0.55), Vector2(0.3, 1.1) * s), col)
+			ci.draw_rect(Rect2(P.call(0.15, -0.55), Vector2(0.3, 1.1) * s), col)
+		"move":
+			ci.draw_line(P.call(-0.6, 0.6), P.call(0.35, -0.35), col, w * 1.4)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.65, -0.65), P.call(0.55, 0.0), P.call(0.0, -0.55)]), col)
+		"pods":
+			ci.draw_arc(c + Vector2(0, s * 0.1), s * 0.38, 0, TAU, 20, col, w * 1.3)
+			ci.draw_circle(c + Vector2(0, s * 0.1), s * 0.14, col)
+			ci.draw_line(P.call(0, -0.3), P.call(0, -0.85), col, w)
+			ci.draw_line(P.call(-0.2, -0.65), P.call(0, -0.85), col, w)
+			ci.draw_line(P.call(0.2, -0.65), P.call(0, -0.85), col, w)
+		"retreat":
+			for k in 4:
+				var y := -0.6 + k * 0.4
+				ci.draw_line(P.call(-0.2 + (k % 2) * 0.2, y), P.call(0.8, y), Color(col, 0.5 + 0.12 * k), w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.8, 0), P.call(-0.3, -0.35), P.call(-0.3, 0.35)]), col)
+		"threat":
+			ci.draw_polyline(PackedVector2Array([P.call(0, -0.75), P.call(0.75, 0.6), P.call(-0.75, 0.6), P.call(0, -0.75)]), col, w, true)
+			ci.draw_line(P.call(0, -0.25), P.call(0, 0.2), col, w * 1.4)
+			ci.draw_circle(P.call(0, 0.4), s * 0.07, col)
+		"weak":
+			ci.draw_arc(c, s * 0.6, 0, TAU, 24, col, w)
+			ci.draw_polyline(PackedVector2Array([P.call(0.05, -0.6), P.call(-0.15, -0.15), P.call(0.15, 0.1), P.call(-0.05, 0.6)]), col, w, true)
+		"capital":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.8), P.call(0.5, 0.7), P.call(0, 0.5), P.call(-0.5, 0.7)]), col)
+		"frigate":
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.6), P.call(0.32, 0.55), P.call(-0.32, 0.55)]), col)
+			ci.draw_line(P.call(-0.55, 0.15), P.call(0.55, 0.15), col, w)
+		"carrier":
+			ci.draw_rect(Rect2(P.call(-0.3, -0.75), Vector2(0.6, 1.5) * s), col)
+			ci.draw_rect(Rect2(P.call(-0.12, -0.3), Vector2(0.24, 0.6) * s), Color(0, 0, 0, 0.6))
+		"station", "battery":
+			ci.draw_arc(c, s * 0.55, 0, TAU, 20, col, w * 1.4)
+			ci.draw_circle(c, s * 0.2, col)
+			ci.draw_line(P.call(-0.85, 0), P.call(0.85, 0), col, w)
+		"formation":
+			for k in [[0, -0.5], [-0.5, 0.35], [0.5, 0.35]]:
+				var o := Vector2(k[0], k[1])
+				ci.draw_colored_polygon(PackedVector2Array([P.call(o.x, o.y - 0.25), P.call(o.x + 0.2, o.y + 0.2), P.call(o.x - 0.2, o.y + 0.2)]), col)
+		"auto":
+			ci.draw_arc(c, s * 0.42, 0, TAU, 20, col, w * 1.6)
+			for k in 8:
+				var a := TAU * k / 8.0
+				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * 0.5, c + Vector2(cos(a), sin(a)) * s * 0.8, col, w * 1.8)
+			ci.draw_circle(c, s * 0.15, col)
+		"select":
+			ci.draw_rect(Rect2(P.call(-0.7, -0.7), Vector2(1.4, 1.4) * s), col, false, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.2, -0.3), P.call(0.45, 0.15), P.call(0.1, 0.2), P.call(0.25, 0.55), P.call(0.1, 0.6), P.call(-0.05, 0.25), P.call(-0.25, 0.4)]), col)
+		# ---- modules
+		"medbay":
+			ci.draw_rect(Rect2(P.call(-0.2, -0.65), Vector2(0.4, 1.3) * s), col)
+			ci.draw_rect(Rect2(P.call(-0.65, -0.2), Vector2(1.3, 0.4) * s), col)
+		"troop_bay":
+			for k in 3:
+				var x := -0.55 + k * 0.55
+				ci.draw_arc(P.call(x, -0.1), s * 0.22, PI, TAU, 10, col, w * 1.3)
+				ci.draw_line(P.call(x - 0.22, -0.1), P.call(x - 0.22, 0.25), col, w)
+				ci.draw_line(P.call(x + 0.22, -0.1), P.call(x + 0.22, 0.25), col, w)
+				ci.draw_line(P.call(x - 0.12, 0.05), P.call(x + 0.12, 0.05), col, w)
+		"guns":
+			ci.draw_rect(Rect2(P.call(-0.45, 0.05), Vector2(0.9, 0.5) * s), col)
+			ci.draw_line(P.call(-0.15, 0.05), P.call(-0.15, -0.75), col, w * 1.5)
+			ci.draw_line(P.call(0.15, 0.05), P.call(0.15, -0.75), col, w * 1.5)
+		"plating":
+			for k in 3:
+				var y := -0.55 + k * 0.4
+				ci.draw_rect(Rect2(P.call(-0.65 + k * 0.1, y), Vector2(1.1, 0.28) * s), Color(col, 1.0 - k * 0.2))
+		"sensors":
+			ci.draw_arc(P.call(0, -0.1), s * 0.55, PI * 0.15, PI * 0.85, 14, col, w * 1.4)
+			ci.draw_line(P.call(0, -0.1), P.call(0, 0.7), col, w)
+			ci.draw_line(P.call(-0.3, 0.7), P.call(0.3, 0.7), col, w * 1.4)
+			ci.draw_arc(P.call(0, -0.1), s * 0.8, -PI * 0.75, -PI * 0.25, 12, Color(col, 0.6), w)
+		"recovery":
+			ci.draw_arc(c + Vector2(0, s * 0.25), s * 0.32, 0, TAU, 18, col, w * 1.3)
+			ci.draw_line(P.call(0, -0.85), P.call(0, -0.1), col, w)
+			ci.draw_arc(P.call(0, -0.25), s * 0.18, 0, PI, 8, col, w)
+		"baffles":
+			for k in 3:
+				var y := -0.45 + k * 0.45
+				ci.draw_polyline(PackedVector2Array([P.call(-0.7, y), P.call(-0.35, y - 0.15), P.call(0, y), P.call(0.35, y - 0.15), P.call(0.7, y)]), Color(col, 0.85), w, true)
+			ci.draw_line(P.call(-0.75, 0.75), P.call(0.75, -0.75), col, w * 1.2)
+		"smuggler_hold":
+			ci.draw_rect(Rect2(P.call(-0.6, -0.4), Vector2(1.2, 0.95) * s), col, false, w * 1.3)
+			ci.draw_line(P.call(-0.6, -0.4), P.call(0.6, 0.55), col, w)
+			ci.draw_line(P.call(0.6, -0.4), P.call(-0.6, 0.55), col, w)
+		"empty":
+			ci.draw_line(P.call(0, -0.5), P.call(0, 0.5), Color(col, 0.6), w)
+			ci.draw_line(P.call(-0.5, 0), P.call(0.5, 0), Color(col, 0.6), w)
+		"lock":
+			ci.draw_arc(P.call(0, -0.2), s * 0.3, PI, TAU, 10, col, w * 1.4)
+			ci.draw_rect(Rect2(P.call(-0.42, -0.2), Vector2(0.84, 0.7) * s), col)
+		_:
+			ci.draw_arc(c, s * 0.5, 0, TAU, 20, col, w)
+
+
+## Which glyph a ship class gets on its badge.
+static func ship_glyph(kind: String) -> String:
+	match kind:
+		"venator", "command", "lucrehulk", "providence", "hutt_cruiser":
+			return "capital" if kind != "providence" and kind != "lucrehulk" else "carrier"
+		"arc170", "vulture":
+			return "fighter"
+		"battery":
+			return "battery"
+	return "frigate"

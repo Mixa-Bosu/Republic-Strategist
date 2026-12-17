@@ -17,6 +17,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space, **purple** is the Hutt Cartels. A bar along the top shows how much of the galaxy each side holds. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
 - **Real time:** the war moves one step every 10 real minutes, and your worlds pay out credits every 30 minutes. Close the game and the Separatists carry on: when you come back, fights you missed were auto-resolved and a **While you were away** report shows what happened. Your home world, Anaxes, never falls while you're offline: you always get at least an hour to save it.
 - **Pause:** once a week you can freeze the war for as long as you like (1 hour up to 7 days). While paused you don't earn a new pause.
+- **DEV button (testing only, for now):** runs the war clock at 2x, 5x or 10x speed. Click again to cycle back to 1x.
 - **Fleets take time:** click your ship, then any world. It plots the fastest route (gold dashes) and flies lane by lane, 10-30 minutes per lane, quicker on the trade routes. Droids in the way stop you.
 - **Worlds take time too:** hold a world alone for 20 minutes (unclaimed) or 30 minutes (Separatist) to take it. A gold ⚑ countdown over the world (and in the side panel) shows when it's yours. It can still bite back: droid holdouts may ambush you or the neighbours may counter-attack, and while there's fighting on the ground the clock waits.
 - **The Separatists plan:** every 3-5 hours (sooner as the war goes on) they mass droids next to a target. You get an intel report (blue ring = where they're massing, red ring = the target) and about an hour to react before the fleet launches.
@@ -35,6 +36,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
+- **Specialists:** troopers whose tracker role is ARC Trooper or Commando wear the 327th ARC armour in battle, pilots wear the pilot kit and medics the medic kit.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 
@@ -47,13 +49,17 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
     1. **Space battle**, live and slow: 6+ hours, longer with bigger fleets. Watch it in real time on a full-screen battle map (**Take command**), give orders (attack, focus fire, move, hold, collect pods, retreat) and fire ship abilities, or let your captains handle it. Lost ships eject escape pods: a recovery ship (dropship, or any ship with a recovery bay) can scoop them up, otherwise they drift to the nearest world. A Separatist world takes them prisoner until you liberate it.
     2. **Landing:** win in orbit and your troops go down one detachment at a time (you pick who lands next). These are the normal 3D ground battles.
     3. **Defence:** after you take the world, the Separatists hit back: a space fight and then a ground fight. Lose both and you're pushed back off the world.
-- **Abilities:** Venators launch ARC-170 squadrons and double front shields; the command ship coordinates the fleet's fire (+25%); small ships can make evasive manoeuvres. Lucrehulks and Providences launch vulture droid swarms. Turn **Auto abilities** off to fire everything by hand.
+- **The battle map:** select ships by clicking, dragging a box or using the fleet strip at the bottom. Right-click space to move (a marker shows where; groups keep their shape) or an enemy to focus fire. The card at the bottom left shows the selected ship in 3D with its hull, shields and orders; the ability bar above it fires abilities (keys 1-9), with cooldown sweeps and locks. Minimap bottom right, battle log top right, Tab cycles your ships.
+- **Abilities:** every hull has its own set of five, and more unlock as the ship's reputation grows. Venator: launch ARC-170s, double front shields, then full broadside (Respected), ion volley (Feared), rally the fleet (Legendary). Command ship: coordinate fire, shields, jam their targeting, tactical scan, fleet repair teams. Frigates, shuttles and dropships get evasive manoeuvres, damage control, point defence, run silent, spotting and tractor sweeps. Lucrehulks and Providences launch vulture swarms; Munificents fire ion volleys. Turn **Auto** off to fire everything by hand.
+- **Doctrines:** each ship has a doctrine for picking targets on its own: engage nearest, biggest threat first, finish the wounded, capital ships first, screen fighters, or guard position.
+- **Formations:** battle line, wedge, column, shield wall or defensive ring, for a whole fleet (it opens every battle in it) or for the ships you've selected mid-battle.
+- **Defence plan:** on any world you hold, **Defence plan** opens the battle map in planning mode. Drag your ships where you want them, pick a formation, and set each ship's (and the orbital batteries') doctrine. When the enemy comes, the fight starts from your plan.
 - **Fleets:** select a ship and press **Form fleet** to group it with every ship in orbit. A fleet moves together at the speed of its slowest ship.
 - **Pirates and smugglers:** big ships can be yanked out of hyperspace mid-trip; small ships are faster but may get jumped and boarded when they drop out. Either way the pirate captain hails you on an open frequency: pay the toll, **haggle**, **bluff** or **threaten**, or fight. Boarders are fought aboard your ship as a ground battle; interdictions become a space battle.
 
 ## Ships
 
-Click **⚙ Ship** on any ship for its own screen:
+**☰ Army > Ships** lists every ship you own with a picture, reputation, hull and fitted modules. Click one (or **⚙ Ship** on the holotable) for the ship manager: the hull turns in the middle with its module hardpoints around it, like the build slots around a planet. Click a hardpoint to fit, order or strip a module. On the right: **Crew** (every detachment aboard as dog tags with tracker photos, and transfers to other ships in orbit), **Tactics** (abilities, what unlocks next, doctrine and fleet formation) and **Service record** (reputation and its perks). ◀ ▶ or Q / E flip between ships.
 
 - **Name and paint:** rename it and pick a colour scheme (Republic grey, 501st blue, 212th orange, 327th gold, 41st green and more). The paint shows on the holotable too.
 - **Crew:** see who's aboard (each hull has a troop capacity), move detachments between ships in the same orbit, or take on a garrison.
@@ -147,7 +153,7 @@ assets/                   your art, models and music
 ## Credits
 
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
-- 327th clone trooper, officer and medic models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- 327th clone trooper, officer, medic, pilot and ARC trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
 - B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
@@ -159,7 +165,11 @@ assets/                   your art, models and music
 - Dropship: ["Star Wars: Republic Dropship"](https://skfb.ly/o7WrW) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Shuttle: ["Star Wars: Ministry-class Shuttle"](https://skfb.ly/o7VNs) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Lucrehulk: ["Lucrehulk-class Battleship (Unfinished/WIP)"](https://skfb.ly/oHM8t) by [DrEgguin](https://sketchfab.com/DrEgguin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Munificent frigate: ["Munificent-Class Star Frigate"](https://skfb.ly/oFuBJ) by [A308 Digital](https://sketchfab.com/A308), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Providence carrier: ["CW- Providence \"Invisible Hand\" (not available)"](https://skfb.ly/oLAZH) by [lolqeeeeeeeeee](https://sketchfab.com/lolqeeeeeeeeee), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Vulture droid: ["Vulture Droid"](https://skfb.ly/oEWHB) by [A308 Digital](https://sketchfab.com/A308), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Pirate ships: ["CR120 Assault Corvette"](https://skfb.ly/oytIG) by [nestor_d](https://sketchfab.com/nestor_d), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Snowy cliffs (Mygeeto battles): ["Rock terrain with melting snow"](https://skfb.ly/oEBFn) by Lassi Kaukonen, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
 - Sound effects in `assets/audio/sfx/` and the background music in `assets/audio/music/` were synthesised from scratch for this game.
-- The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, rock and planet models were simplified and their textures shrunk to keep the download small.
+- The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, Munificent, pirate corvette, rock and planet models were simplified and their textures shrunk to keep the download small.

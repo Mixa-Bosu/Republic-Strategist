@@ -71,13 +71,28 @@ var _ready_done := false
 var _gun: Node3D
 
 
-## look: "" for a clone (your model), "clone_officer" for the 327th officer
-## model, "jedi" or "officer" for story characters.
+## look: "" for a clone (your model), "clone_officer" / "clone_medic" /
+## "clone_arc" / "clone_pilot" for the 327th specialists, "jedi" or "officer"
+## for story characters.
+
+## The 327th model that fits a trooper's role from the tracker.
+static func look_for(t: Dictionary) -> String:
+	var look: String = t.get("look", "")
+	if look != "":
+		return look
+	var role := String(t.get("role", "")).to_lower()
+	if "arc" in role or "commando" in role:
+		return "clone_arc"
+	if "pilot" in role:
+		return "clone_pilot"
+	if "medic" in role:
+		return "clone_medic"
+	return ""
 static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
-	if look == "" or look == "clone_officer" or look == "clone_medic":
-		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic")
+	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot"]:
+		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot"] else "")
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)

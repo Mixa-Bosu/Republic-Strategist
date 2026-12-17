@@ -143,19 +143,101 @@ const MODULE_SLOTS := {"mixoo": 2, "frigate": 3, "venator": 4, "shuttle": 2, "dr
 
 ## Ship abilities in space battles. Your captains use them on their own when
 ## you're away (if it makes sense); you can fire them by hand from the map.
-## cd = cooldown, dur = how long the effect lasts (seconds).
-const ABILITIES := {
-	"venator": [{"id": "launch", "name": "Launch ARC-170s", "cd": 7200.0, "about": "Two ARC-170 squadrons join the fight."},
-		{"id": "shields", "name": "Double front shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4× as fast for 30 min, guns at 70%."}],
-	"command": [{"id": "coordinate", "name": "Coordinate fire", "cd": 7200.0, "dur": 1800.0, "about": "Every ship of yours deals +25% for 30 min."},
-		{"id": "shields", "name": "Double front shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4× as fast for 30 min, guns at 70%."}],
-	"mixoo": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
-	"frigate": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
-	"shuttle": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 3600.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
-	"dropship": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
-	"providence": [{"id": "vultures", "name": "Launch vultures", "cd": 7200.0}],
-	"lucrehulk": [{"id": "vultures", "name": "Launch vultures", "cd": 2700.0}],
+## cd = cooldown, dur = how long the effect lasts (seconds), lvl = the ship
+## reputation level that unlocks it (0 Unknown, 1 Known, 2 Respected,
+## 3 Feared, 4 Legendary), icon = the picture on its button.
+const AB := {
+	"launch": {"name": "Launch ARC-170s", "icon": "launch", "cd": 7200.0, "about": "Two ARC-170 squadrons join the fight."},
+	"shields": {"name": "Double front shields", "icon": "shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4x as fast for 30 min, guns at 70%."},
+	"broadside": {"name": "Full broadside", "icon": "broadside", "cd": 5400.0, "dur": 1200.0, "about": "Every turbolaser on one target: +60% damage for 20 min."},
+	"ion": {"name": "Ion volley", "icon": "ion", "cd": 7200.0, "about": "Knocks out 60% of the current target's shields at once."},
+	"rally": {"name": "Rally the fleet", "icon": "rally", "cd": 14400.0, "about": "Every ship of yours gets 30% of its shields back."},
+	"coordinate": {"name": "Coordinate fire", "icon": "coordinate", "cd": 7200.0, "dur": 1800.0, "about": "Every ship of yours deals +25% for 30 min."},
+	"jam": {"name": "Jam their targeting", "icon": "jam", "cd": 7200.0, "dur": 1800.0, "about": "Enemy ships deal 30% less damage for 30 min."},
+	"scan": {"name": "Tactical scan", "icon": "scan", "cd": 5400.0, "dur": 2400.0, "about": "Marks the current target: it takes +40% damage from everyone for 40 min."},
+	"repairs": {"name": "Fleet repair teams", "icon": "repairs", "cd": 14400.0, "about": "Every ship of yours patches up 12% of its hull."},
+	"evade": {"name": "Evasive manoeuvres", "icon": "evade", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."},
+	"repair": {"name": "Damage control", "icon": "repair", "cd": 7200.0, "about": "Repairs 20% of this ship's hull."},
+	"flak": {"name": "Point defence", "icon": "flak", "cd": 5400.0, "dur": 1800.0, "about": "Shreds fighters: double damage against them for 30 min."},
+	"ghost": {"name": "Run silent", "icon": "ghost", "cd": 7200.0, "dur": 900.0, "about": "Goes dark: the enemy can't target this ship for 15 min."},
+	"spot": {"name": "Spot for the fleet", "icon": "spot", "cd": 5400.0, "dur": 1800.0, "about": "Feeds targeting data: your fleet deals +15% for 30 min."},
+	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Pulls in every escape pod within long range."},
+	"vultures": {"name": "Launch vultures", "icon": "launch", "cd": 7200.0, "about": "Two vulture droid swarms."},
 }
+const SHIP_ABILITIES := {
+	"venator": [["launch", 0], ["shields", 0], ["broadside", 2], ["ion", 3], ["rally", 4]],
+	"command": [["coordinate", 0], ["shields", 0], ["jam", 1], ["scan", 2], ["repairs", 4]],
+	"mixoo": [["evade", 0], ["repair", 1], ["flak", 2], ["spot", 3]],
+	"frigate": [["evade", 0], ["flak", 1], ["repair", 2], ["broadside", 3]],
+	"shuttle": [["evade", 0], ["ghost", 1], ["spot", 2], ["jam", 3]],
+	"dropship": [["evade", 0], ["tractor", 1], ["repair", 2], ["ghost", 3]],
+	"providence": [["vultures", 0], ["shields", 0]],
+	"lucrehulk": [["vultures", 0], ["shields", 0], ["jam", 0]],
+	"munificent": [["ion", 0]],
+	"hutt_cruiser": [["shields", 0]],
+	"pirate_frigate": [["evade", 0]],
+}
+
+
+## Every ability a ship class has: [{id, name, icon, cd, dur?, about, lvl}].
+static func abilities_of(kind: String) -> Array:
+	var out := []
+	for e in SHIP_ABILITIES.get(kind, []):
+		var ab: Dictionary = AB[e[0]].duplicate()
+		ab.id = e[0]
+		ab.lvl = e[1]
+		out.append(ab)
+	return out
+
+
+## Space battle doctrines: how a ship picks its targets on its own.
+const DOCTRINES := {
+	"nearest": {"name": "Engage nearest", "icon": "attack", "about": "Fight whatever is closest. Solid all-round choice."},
+	"strongest": {"name": "Biggest threat first", "icon": "threat", "about": "Go after the enemy with the most hull left."},
+	"weakest": {"name": "Finish the wounded", "icon": "weak", "about": "Pick off the most damaged enemy to thin their numbers fast."},
+	"capitals": {"name": "Capital ships first", "icon": "capital", "about": "Ignore fighters, hunt their cruisers and carriers."},
+	"fighters": {"name": "Screen fighters", "icon": "flak", "about": "Clear vulture swarms and gunboats before anything else."},
+	"guard": {"name": "Guard position", "icon": "hold", "about": "Hold the line and only shoot what comes into range."},
+}
+
+## Formation layouts: offsets (map units) for ship N in a group. The first
+## ship sits at the anchor, facing the enemy (+y is towards their side).
+const FORMATIONS := {
+	"line": {"name": "Battle line", "about": "Side by side. Every gun can fire."},
+	"wedge": {"name": "Wedge", "about": "Spearhead: the lead ship takes the heat, the wings flank."},
+	"column": {"name": "Column", "about": "Nose to tail. A narrow target that punches through."},
+	"wall": {"name": "Shield wall", "about": "Two staggered rows: big ships in front, small ones behind."},
+	"ring": {"name": "Defensive ring", "about": "Circle around the middle, covering every side."},
+}
+
+
+static func formation_slots(kind: String, n: int, spacing: float = 330.0) -> Array:
+	var out := []
+	for i in n:
+		match kind:
+			"wedge":
+				var row := (i + 1) / 2
+				var side := -1.0 if i % 2 == 1 else 1.0
+				out.append(Vector2(side * row * spacing * 0.8 if i > 0 else 0.0, -row * spacing * 0.7))
+			"column":
+				out.append(Vector2(0, -i * spacing * 0.8))
+			"wall":
+				var r := i % 2
+				var k := i / 2
+				var w := (n + 1) / 2
+				out.append(Vector2((k - (w - 1) * 0.5) * spacing + r * spacing * 0.5, -r * spacing * 0.7))
+			"ring":
+				if n == 1:
+					out.append(Vector2.ZERO)
+				else:
+					var a := TAU * i / n
+					var rad := spacing * maxf(0.8, n / 5.0)
+					out.append(Vector2(sin(a), -cos(a)) * rad)
+			_:
+				out.append(Vector2((i - (n - 1) * 0.5) * spacing, 0))
+	return out
+
+
 const DARK_MARKETS := ["st_florrum", "st_rodia"]
 
 

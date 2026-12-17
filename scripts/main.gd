@@ -40,6 +40,7 @@ func _ready() -> void:
 	Game.encounter.connect(_on_encounter)
 	Game.arrived_hostile.connect(_on_arrived_hostile)
 	room.space_requested.connect(_open_space)
+	room.defence_requested.connect(_open_defence)
 	room.ship_requested.connect(_open_ship)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
@@ -86,6 +87,7 @@ func _ready() -> void:
 	army_screen = preload("res://scripts/army_screen.gd").new()
 	army_screen.hide()
 	_ui.add_child(army_screen)
+	army_screen.ship_requested.connect(_open_ship)
 
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
@@ -345,6 +347,13 @@ func _open_space(key: String) -> void:
 		_alert.hide()
 	Sfx.music("music_battle")
 	space_view.open(key)
+
+
+func _open_defence(pid: String) -> void:
+	room.visible = false
+	if _alert:
+		_alert.hide()
+	space_view.open_defence(pid)
 
 
 func _close_space() -> void:

@@ -205,7 +205,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
+	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
 	node.add_child(rig)
 	if u.t.get("boss", false):
 		rig.scale *= 1.35   # generals stand out on the field
