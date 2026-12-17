@@ -21,14 +21,14 @@ const MODEL_TURN := 0.0   # degrees to spin the model if it faces the wrong way
 var _body: Node3D        # the model, when there is one
 
 
-static func create(commander: bool, hutt: bool = false) -> DroidRig:
+static func create(commander: bool, hutt: bool = false, pirate: bool = false) -> DroidRig:
 	var d := DroidRig.new()
 	if not d._build_model(commander):
 		d._build(commander)
-	if hutt:
-		# Hutt cartel muscle: same chassis, purple paint.
+	if hutt or pirate:
+		# Hutt cartel muscle wears purple, pirates rust orange.
 		var tint := StandardMaterial3D.new()
-		tint.albedo_color = Color(0.64, 0.42, 0.84, 0.45)
+		tint.albedo_color = Color(0.64, 0.42, 0.84, 0.45) if hutt else Color(0.8, 0.4, 0.2, 0.5)
 		tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		for m in d.find_children("*", "MeshInstance3D", true, false):

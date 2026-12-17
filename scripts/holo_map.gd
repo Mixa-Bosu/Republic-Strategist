@@ -8,12 +8,17 @@ extends Node3D
 const RADIUS := 1.25                      # metres from centre to the Outer Rim edge
 const SCALE := RADIUS / 900.0             # metres per map unit
 const MINI_HEIGHT := 0.045
-const SHIP_LENGTH := {"venator": 0.075, "mixoo": 0.028, "droid": 0.04, "transport": 0.03}
-const SHIP_ORBIT := {"venator": 0.05, "mixoo": 0.035, "transport": 0.04}
+const SHIP_LENGTH := {"venator": 0.075, "mixoo": 0.028, "frigate": 0.03, "shuttle": 0.02, "dropship": 0.03, "command": 0.085, "droid": 0.04, "transport": 0.03}
+const SHIP_ORBIT := {"venator": 0.05, "mixoo": 0.035, "transport": 0.04, "frigate": 0.04, "shuttle": 0.03, "dropship": 0.035, "command": 0.055}
 const SHIP_MODELS := {
 	"venator": ["res://assets/models/venator.glb", "res://assets/models/venator.gltf"],
 	"mixoo": ["res://assets/models/mixoo.glb", "res://assets/models/republic_frigate.glb"],
 	"arc170": ["res://assets/models/arc170.glb"],
+	"frigate": ["res://assets/models/republic_frigate.glb"],
+	"shuttle": ["res://assets/models/ministry_shuttle.glb"],
+	"dropship": ["res://assets/models/republic_dropship.glb"],
+	"command": ["res://assets/models/inexpugnable.glb"],
+	"lucrehulk": ["res://assets/models/lucrehulk.glb"],
 }
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const TERRITORY_RADIUS := 150.0           # map units each world tints around it
@@ -486,6 +491,8 @@ func _refresh_ships() -> void:
 			col = UITheme.GOLD
 		elif Game.hostile(a.faction):
 			col = Game.FACTION_COLOR[a.faction].lerp(Color.WHITE, 0.25)
+		elif a.get("paint", "") != "":
+			col = Color(Game.PAINTS[a.paint].col, 1.0).lightened(0.35)
 		else:
 			col = Color(1.0, 0.85, 0.65)
 		var e: Dictionary = _ship_nodes.get(a.id, {})
@@ -513,6 +520,13 @@ func _refresh_ships() -> void:
 			e.col = col
 			e.eta.material_override = null
 		e.eta.text = "%s ▸" % Game.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
+		if a.faction == Game.REPUBLIC:
+			if a.get("interdicted", false):
+				e.eta.text = "☠ pirates"
+			elif Game.awaiting_orders(a):
+				e.eta.text = "? orders"
+			elif a.get("stance", "") == "scout":
+				e.eta.text = "🔭 %d%%" % Game.intel_level(a.planet)
 		e.eta.modulate = col
 	for id in _ship_nodes.keys():
 		if not seen.has(id):
@@ -718,6 +732,8 @@ func update_sieges() -> void:
 		if mine >= 0.0:
 			var fighting := not Game.enemies_at(pid).is_empty()
 			lbl.text = "⚔ fighting" if fighting else "⚑ %s" % Game.clock_text(mine)
+			if Game.battles.has(pid):
+				lbl.text = "⚔ space battle"
 			lbl.modulate = UITheme.GOLD
 			continue
 		var theirs := Game.enemy_siege_seconds_left(pid)

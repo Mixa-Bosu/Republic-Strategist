@@ -10,7 +10,7 @@ const BIOMES := {
 	"christophsis": {"ground": ["5d6b7a", "7c8b99", "4a5561"], "rock": "7fd4ff", "sky": "1b2a44", "horizon": "6c87a8", "sun": "d8ecff", "tall": "crystal"},
 	"felucia": {"ground": ["3f6b2a", "5d8a35", "2c4f22"], "rock": "b5557a", "sky": "6aa36a", "horizon": "c9e29b", "sun": "fff2c0", "tall": "tree"},
 	"kashyyyk": {"ground": ["4e5a2c", "6b7438", "3a4220"], "rock": "6b5640", "sky": "8fb3c4", "horizon": "c7d9c0", "sun": "fff0d0", "tall": "tree"},
-	"mygeeto": {"ground": ["cfe3ef", "e9f3f8", "aac6d6"], "rock": "7fa8c4", "sky": "9fb7c9", "horizon": "e6eef4", "sun": "ffffff", "tall": "crystal"},
+	"mygeeto": {"ground": ["cfe3ef", "e9f3f8", "aac6d6"], "rock": "7fa8c4", "sky": "9fb7c9", "horizon": "e6eef4", "sun": "ffffff", "tall": "crystal", "cold": true},
 	"ryloth": {"ground": ["b8a06a", "d1bb85", "8f7a4c"], "rock": "8a7550", "sky": "d9b47a", "horizon": "f0dcaa", "sun": "fff0c8", "tall": "spire"},
 	"umbara": {"ground": ["2a2536", "3a3350", "1c1926"], "rock": "4a4066", "sky": "0c0a14", "horizon": "2c2440", "sun": "9a8cff", "tall": "crystal"},
 	"utapau": {"ground": ["9c8c74", "b5a68c", "7a6c58"], "rock": "8a7a62", "sky": "b8a688", "horizon": "dccaa8", "sun": "fff0d8", "tall": "spire"},

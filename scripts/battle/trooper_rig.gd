@@ -76,8 +76,8 @@ var _gun: Node3D
 static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
-	if look == "" or look == "clone_officer":
-		rig._model = Models.make_trooper(height, look == "clone_officer")
+	if look == "" or look == "clone_officer" or look == "clone_medic":
+		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic")
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)

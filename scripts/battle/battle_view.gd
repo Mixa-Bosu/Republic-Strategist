@@ -104,6 +104,8 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 		_build_corridor(rock_col, rng)
 	else:
 		_build_scenery(b, rock_col, rng)
+		if planet_id_biome_cold(b):
+			_snow_cliffs(rng)
 
 	for u in units:
 		_add_unit(u)
@@ -146,6 +148,27 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 		_scenery.add_child(n)
 
 
+func planet_id_biome_cold(b: Dictionary) -> bool:
+	return b.get("cold", false)
+
+
+## Icy worlds get real rock-and-snow cliffs around the battlefield.
+func _snow_cliffs(rng: RandomNumberGenerator) -> void:
+	for i in 5:
+		var m := Models.load_model(["res://assets/models/snow_rocks.glb"])
+		if m == null:
+			return
+		var bx := Models.bounds(m, Transform3D.IDENTITY)
+		var big: float = maxf(bx.size.x, bx.size.z)
+		var k := 26.0 / maxf(big, 0.01)
+		m.scale = Vector3.ONE * k
+		var ang := PI * 1.1 + i * 0.32 + rng.randf_range(-0.08, 0.08)   # the far side, away from the camera
+		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
+		m.position = p - Vector3(bx.get_center().x, bx.position.y, bx.get_center().z) * k + Vector3(0, ground_height(p.x, p.z) - 1.5, 0)
+		m.rotation.y = rng.randf() * TAU
+		_scenery.add_child(m)
+
+
 ## Ship interior: bulkhead walls and lights around the deck.
 func _build_corridor(col: Color, rng: RandomNumberGenerator) -> void:
 	var half := Vector2((cols + 1) * CELL / 2.0, (rows + 1) * CELL / 2.0)
@@ -182,7 +205,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
+	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, u.t.get("look", ""))
 	node.add_child(rig)
 	if u.t.get("boss", false):
 		rig.scale *= 1.35   # generals stand out on the field

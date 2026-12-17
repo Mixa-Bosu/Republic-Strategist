@@ -5,11 +5,15 @@ extends Node
 
 signal changed
 signal message(text: String)
+signal space_battle(key: String)       # a space battle started (live)
+signal encounter(e: Dictionary)        # pirates are hailing one of your ships (live)
+signal arrived_hostile(army_id: int)   # your ship reached a hostile world and waits for orders
 
 const REPUBLIC := "republic"   # you
 const ALLY := "ally"           # Republic worlds that aren't under your command
 const CIS := "cis"
 const HUTT := "hutt"             # the Hutt cartels: rich, heavily guarded, rarely expand
+const PIRATE := "pirate"         # raiders and smugglers: only ever met in space or boarding your ship
 const NEUTRAL := ""
 
 const SQUAD_COST := 150
@@ -18,7 +22,7 @@ const DOCK_MINUTES := 30.0       # real minutes for one tracker trooper to arriv
 const INFIRMARY_MINUTES := 20.0  # real minutes to patch up one wounded trooper
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
-	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Slot in one wounded trooper. They're back on their feet in %d minutes." % INFIRMARY_MINUTES},
+	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
 }
 const FACTORY_TURNS := 4
@@ -27,12 +31,13 @@ const SLOT_COUNT := 5
 const HOME := "anaxes"           # where you take command after the tutorial
 const SAVE_PATH := "user://campaign.save"
 
-const FACTION_NAME := {REPUBLIC: "Your command", ALLY: "Republic", CIS: "Separatists", HUTT: "Hutt Cartels", NEUTRAL: "Unclaimed"}
+const FACTION_NAME := {REPUBLIC: "Your command", ALLY: "Republic", CIS: "Separatists", HUTT: "Hutt Cartels", PIRATE: "Pirates", NEUTRAL: "Unclaimed"}
 const FACTION_COLOR := {
 	REPUBLIC: Color("f08a24"),
 	ALLY: Color("d64545"),
 	CIS: Color("3d82dc"),
 	HUTT: Color("a36cd6"),
+	PIRATE: Color("c8643c"),
 	NEUTRAL: Color("6b7686"),
 }
 
@@ -98,6 +103,14 @@ var pause_from := 0.0        # pause started (0 = not paused)
 var pause_until := 0.0       # pause ends
 var pause_ready_at := 0.0    # when the next pause can be used
 var hyperdrive := 1.0        # fleet speed multiplier (station upgrade)
+var battles := {}            # live space battles, key -> battle (see space_combat.gd)
+var encounters: Array = []   # pirates hailing your ships, waiting for an answer
+var fleets := {}             # fleet id -> {"name"}: ships that move together
+var scouting := {}           # planet id -> intel 0..100 from scouting runs
+var space: RefCounted        # the space battle simulator
+var _next_space_id := 1
+var _next_fleet := 1
+var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
 var away := {}               # what happened while you were away (filled by catch_up)
 var _quiet := false          # no alert sounds while catching up
@@ -111,7 +124,13 @@ var bounties := {}           # station id -> {target, reward, taken}
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
 
+func next_space_id() -> int:
+	_next_space_id += 1
+	return _next_space_id
+
+
 func _ready() -> void:
+	space = preload("res://scripts/space_combat.gd").new(self)
 	randomize()
 	new_campaign()
 	changed.connect(queue_save)
@@ -160,6 +179,12 @@ func new_campaign(from_tracker: bool = false) -> void:
 			add_army(make_droid_army(3 if pid in Galaxy.CAPITALS else 1 + randi() % 2), CIS, pid)
 		elif planets[pid].owner == HUTT:
 			add_army(make_hutt_army(HUTT_GARRISON), HUTT, pid)
+	battles.clear()
+	encounters.clear()
+	fleets.clear()
+	scouting.clear()
+	for pid in planets:
+		planets[pid].fleet = guard_fleet(pid)
 	promotions.clear()
 	generals_down.clear()
 	bounties.clear()
@@ -197,12 +222,12 @@ func is_station(pid: String) -> bool:
 
 ## Small ships can dock at stations; Venators can't.
 static func is_small_ship(a: Dictionary) -> bool:
-	return a.get("ship", "") in ["mixoo", "frigate"]
+	return a.get("ship", "") in ["mixoo", "frigate", "shuttle", "dropship"]
 
 
 ## Factions you fight: everyone who isn't the Republic.
 static func hostile(faction: String) -> bool:
-	return faction == CIS or faction == HUTT
+	return faction == CIS or faction == HUTT or faction == PIRATE
 
 
 ## You, the Jedi who rescued you, and the clones aboard Mixoo-1.
@@ -376,10 +401,25 @@ func lane_turns(from_id: String, to_id: String) -> int:
 
 ## Lane steps for one of your ships (the hyperdrive tune-up speeds them up).
 func ship_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
-	var n := lane_turns(from_id, to_id)
-	if a.get("faction", "") == REPUBLIC and hyperdrive > 1.0:
-		n = maxi(1, ceili(n / hyperdrive))
-	return n
+	if a.get("faction", "") == REPUBLIC and a.has("fleet"):
+		var slowest := 1
+		for m in fleet_members(a):
+			slowest = maxi(slowest, _own_lane_turns(m, from_id, to_id))
+		return slowest
+	return _own_lane_turns(a, from_id, to_id)
+
+
+const SHIP_SPEED := {"mixoo": 1.6, "frigate": 1.3, "venator": 1.0, "shuttle": 2.0, "dropship": 1.4, "command": 0.9}
+
+func _own_lane_turns(a: Dictionary, from_id: String, to_id: String) -> int:
+	var n := float(lane_turns(from_id, to_id))
+	if a.get("faction", "") != REPUBLIC:
+		return int(n)
+	n /= hyperdrive * SHIP_SPEED.get(a.get("ship", ""), 1.0)
+	# Hostile space: you creep through it.
+	if hostile(planets[from_id].owner) or hostile(planets[to_id].owner):
+		n *= 1.6
+	return maxi(1, ceili(n))
 
 
 ## Fastest way between two worlds: {"path": [next, ..., to], "turns": n}.
@@ -451,6 +491,10 @@ func transit_pos(a: Dictionary) -> Dictionary:
 		return {}
 	var total := ship_lane_turns(a, a.planet, path[0])
 	var done: float = total - a.get("hop", total)
+	# Part of the war step that's running now, so ships glide instead of hopping.
+	if not a.get("interdicted", false) and phase == "campaign":
+		var now := pause_from if is_paused() else _now()
+		done += clampf(1.0 - (next_tick_at - now) / TICK_SECONDS, 0.0, 1.0)
 	return {"from": a.planet, "to": path[0], "t": clampf(done / float(total), 0.0, 1.0)}
 
 
@@ -512,9 +556,30 @@ func income_of(faction: String) -> int:
 func contested_planets() -> Array:
 	var out := []
 	for pid in planets:
-		if not armies_at(pid, REPUBLIC).is_empty() and not enemies_at(pid).is_empty():
+		if ground_contest(pid):
 			out.append(pid)
 	return out
+
+
+## Troops can only meet on the ground once space above is settled, and at a
+## hostile world only once you've ordered a siege.
+func ground_contest(pid: String) -> bool:
+	if battles.has(pid) or is_station(pid):
+		return false
+	var mine := armies_at(pid, REPUBLIC).filter(func(a): return not a.get("interdicted", false))
+	var foes := enemies_at(pid).filter(func(a): return a.faction != PIRATE)
+	if mine.is_empty() or foes.is_empty():
+		return false
+	var troops := 0
+	for a in mine:
+		troops += fit_count(a)
+	if troops == 0:
+		return false
+	if not enemy_ships_at(pid).is_empty() and not republic_ships_at(pid).is_empty():
+		return false   # a space battle has to settle it first
+	if hostile(planets[pid].owner):
+		return mine.any(func(a): return a.get("stance", "") == "siege")
+	return true
 
 
 ## Separatist and Hutt forces at a world.
@@ -543,13 +608,22 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		r = {"path": []}
 	elif r.path.is_empty():
 		return false
-	if path.is_empty():
-		if r.path.is_empty():
-			return false
-		a.path = r.path
-		a.hop = ship_lane_turns(a, a.planet, r.path[0])
-	else:
-		a.path = [path[0]] + r.path
+	var group := fleet_members(a) if a.has("fleet") else [a]
+	for m in group:
+		if m.planet != a.planet:
+			continue
+		if battles.has(m.planet):
+			continue   # stuck in a fight: use Retreat in the battle first
+		var mp: Array = m.get("path", [])
+		if mp.is_empty():
+			if r.path.is_empty():
+				continue
+			m.path = r.path.duplicate()
+			m.hop = ship_lane_turns(m, m.planet, r.path[0])
+		else:
+			m.path = [mp[0]] + r.path
+		m.stance = ""
+		m.erase("pending_path")
 	changed.emit()
 	return true
 
@@ -568,23 +642,65 @@ func cancel_move(a: Dictionary) -> void:
 
 ## Fleets move one turn along their lanes. Hitting an enemy stops them.
 func _advance_fleets() -> void:
-	for a in armies:
+	for a in armies.duplicate():
 		var path: Array = a.get("path", [])
-		if path.is_empty():
+		if path.is_empty() or a.get("interdicted", false):
 			continue
 		a.hop = a.get("hop", 1) - 1
 		if a.hop > 0:
+			# Pirates may drag a big ship out of hyperspace.
+			if a.faction == REPUBLIC and a.has("ship") and not is_small_ship(a):
+				_maybe_interdict(a)
 			continue
+		var from: String = a.planet
 		a.planet = path.pop_front()
-		var blocked := not enemies_at(a.planet).is_empty() if a.faction == REPUBLIC else not armies_at(a.planet, REPUBLIC).is_empty()
-		if blocked and not path.is_empty():
-			path.clear()
-			if a.faction == REPUBLIC:
-				message.emit("%s was stopped by droids at %s!" % [a.name, planets[a.planet].name])
-		if not path.is_empty():
-			a.hop = ship_lane_turns(a, a.planet, path[0])
-		elif a.faction == REPUBLIC:
-			message.emit("%s arrived at %s." % [a.name, planets[a.planet].name])
+		if a.faction == REPUBLIC:
+			_republic_arrives(a, from, path)
+		else:
+			_enemy_arrives(a, path)
+
+
+## Your ship drops out of hyperspace at a world.
+func _republic_arrives(a: Dictionary, from: String, path: Array) -> void:
+	var p: Dictionary = planets[a.planet]
+	var hostile_here := hostile(p.owner) or not enemy_ships_at(a.planet).is_empty()
+	if a.get("stance", "") == "pass" and hostile_here and not path.is_empty():
+		_search_check(a)
+		a.hop = ship_lane_turns(a, a.planet, path[0])
+		return
+	if hostile_here and not is_station(a.planet):
+		# Hostile world: stop at the edge of the system and wait for orders.
+		a.pending_path = path.duplicate()
+		path.clear()
+		a.stance = ""
+		_report("%s is holding at the edge of %s. Pass through, scout or siege?" % [a.name, p.name])
+		if not _quiet:
+			arrived_hostile.emit(a.id)
+		return
+	if not path.is_empty():
+		a.hop = ship_lane_turns(a, a.planet, path[0])
+		return
+	a.stance = ""
+	message.emit("%s arrived at %s." % [a.name, p.name])
+	if is_small_ship(a):
+		_maybe_board(a)
+
+
+## An enemy fleet arrives. If it brings warships and you have ships there, it's a space battle.
+func _enemy_arrives(a: Dictionary, path: Array) -> void:
+	if not armies_at(a.planet, REPUBLIC).is_empty():
+		path.clear()
+		var rep_ships := republic_ships_at(a.planet)
+		if not a.get("ships", []).is_empty() and not rep_ships.is_empty():
+			# A lone ship may think twice about taking on famous ones.
+			if a.squads.size() <= 1 and a.ships.size() <= 1 and fear_at(a.planet) >= 3:
+				_report("A lone %s ship took one look at your fleet at %s and fled." % [FACTION_NAME[a.faction], planets[a.planet].name])
+				_retreat(a)
+				return
+			_begin_space(a.planet, "defence")
+		return
+	if not path.is_empty():
+		a.hop = lane_turns(a.planet, path[0])
 
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
@@ -623,14 +739,39 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 
 
 ## Put a wounded trooper in an infirmary bed.
+const INFIRMARY_UPGRADE := 200
+
+func infirmary_beds(s: Dictionary) -> int:
+	return 5 if int(s.get("level", 1)) >= 2 else 3
+
+
+func infirmary_patients(s: Dictionary) -> Array:
+	if s.has("patient"):   # older saves had one bed
+		s.patients = [{"uid": s.patient, "ready_at": s.get("ready_at", _now())}]
+		s.erase("patient")
+	if not s.has("patients"):
+		s.patients = []
+	return s.patients
+
+
 func admit(planet_id: String, slot: int, uid: int) -> bool:
 	var s: Dictionary = planets[planet_id].slots[slot]
 	var t := trooper_by_uid(uid)
-	if s.kind != "infirmary" or s.has("patient") or t.is_empty():
+	if s.kind != "infirmary" or t.is_empty() or infirmary_patients(s).size() >= infirmary_beds(s):
 		return false
 	t.in_infirmary = true
-	s.patient = uid
-	s.ready_at = _now() + INFIRMARY_MINUTES * 60.0
+	s.patients.append({"uid": uid, "ready_at": _now() + INFIRMARY_MINUTES * 60.0})
+	changed.emit()
+	return true
+
+
+func upgrade_infirmary(planet_id: String, slot: int) -> bool:
+	var s: Dictionary = planets[planet_id].slots[slot]
+	if s.kind != "infirmary" or int(s.get("level", 1)) >= 2 or credits[REPUBLIC] < INFIRMARY_UPGRADE:
+		return false
+	credits[REPUBLIC] -= INFIRMARY_UPGRADE
+	s.level = 2
+	message.emit("Infirmary on %s upgraded: 5 beds." % planets[planet_id].name)
 	changed.emit()
 	return true
 
@@ -676,6 +817,14 @@ func dock_count() -> int:
 # ================================================================ real-time buildings
 
 func _process(delta: float) -> void:
+	_space_tick += delta
+	if _space_tick >= 0.25 and not battles.is_empty() and phase == "campaign":
+		_space_tick = 0.0
+		if is_paused():
+			for b in battles.values():
+				b.last = _now()
+		else:
+			space.advance_all(_now())
 	_tick += delta
 	if _tick >= 1.0:
 		_tick = 0.0
@@ -709,14 +858,19 @@ func _run_buildings() -> bool:
 					s.current = _pick_arrival()
 					s.ready_at = now + DOCK_MINUTES * 60.0
 					did = true
-			elif s.kind == "infirmary" and s.has("patient") and now >= s.ready_at:
-				var t := trooper_by_uid(s.patient)
-				if not t.is_empty():
-					t.wounded = false
-					t.in_infirmary = false
-					message.emit("%s is back on their feet." % t.name)
-				s.erase("patient")
-				did = true
+			elif s.kind == "infirmary":
+				for pt in infirmary_patients(s).duplicate():
+					if now < float(pt.ready_at):
+						continue
+					var t := trooper_by_uid(pt.uid)
+					if not t.is_empty():
+						t.wounded = false
+						t.in_infirmary = false
+						message.emit("%s is back on their feet." % t.name)
+					s.patients.erase(pt)
+					did = true
+	if _run_ships(now):
+		did = true
 	return did
 
 
@@ -815,6 +969,10 @@ func _settle_pause(now: float) -> void:
 		for sl in p.get("slots", []):
 			if sl.has("ready_at"):
 				sl.ready_at += length
+			for pt in sl.get("patients", []):
+				pt.ready_at += length
+	for b in battles.values():
+		b.last = maxf(b.last, now)
 	pause_ready_at = pause_until + PAUSE_COOLDOWN
 	pause_from = 0.0
 	pause_until = 0.0
@@ -857,9 +1015,12 @@ func catch_up(offline: bool) -> void:
 			_income_step(offline)
 			next_income_at += INCOME_SECONDS
 			continue
+		space.advance_all(next_tick_at)
 		next_tick_at += TICK_SECONDS
 		steps += 1
 		var fights := _war_step()
+		if offline:
+			_settle_encounters_offline()
 		if fights.is_empty():
 			continue
 		if offline:
@@ -872,6 +1033,8 @@ func catch_up(offline: bool) -> void:
 			hold = true
 			contact.emit(fights)
 			break
+	if offline:
+		space.advance_all(now)
 	_quiet = false
 	if offline and planets.has(HOME):
 		# Back online: you get at least an hour to save your home world.
@@ -890,6 +1053,9 @@ func catch_up(offline: bool) -> void:
 func _war_step() -> Array:
 	_update_sieges()
 	_siege_trouble()
+	_run_scouting()
+	_run_holding()
+	_run_counter_attacks()
 	_run_ai()
 	_run_hutts()
 	_advance_fleets()
@@ -905,6 +1071,7 @@ func _income_step(offline: bool) -> void:
 	credits[CIS] += int(income_of(CIS) * AI_INCOME_RATE)
 	_run_factories()
 	_ai_recruit()
+	_repair_ships()
 	_end_jedi_loans()
 	if offline and away.has("credits"):
 		away.credits += gain
@@ -1054,6 +1221,14 @@ func defence_of(pid: String) -> int:
 
 ## Only one detachment fights at a time: the one with the most fit troopers.
 func field_squad(pid: String) -> Dictionary:
+	# The detachment you picked to land goes first.
+	var pick: Dictionary = landing_choice.get(pid, {})
+	if not pick.is_empty():
+		var a := army_by_id(pick.army)
+		if not a.is_empty() and a.planet == pid:
+			for sq in a.squads:
+				if sq.name == pick.squad and sq.troopers.any(func(t): return not t.get("wounded", false)):
+					return {"army": a, "squad": sq}
 	var best := {}
 	var best_n := 0
 	for a in armies_at(pid, REPUBLIC):
@@ -1077,6 +1252,10 @@ func _run_factories() -> void:
 		for s in p.get("slots", []):
 			if s.kind != "factory":
 				continue
+			var job: Dictionary = s.get("job", {})
+			if not job.is_empty() and _now() >= float(job.ready_at):
+				s.erase("job")
+				_launch_hull(pid, job.hull)
 			s.progress = int(s.get("progress", 0)) + 1
 			if s.progress >= FACTORY_TURNS and int(s.get("built", 0)) < FACTORY_MAX:
 				s.progress = 0
@@ -1120,7 +1299,10 @@ func capture_seconds_left(pid: String) -> float:
 	var p: Dictionary = planets.get(pid, {})
 	if p.is_empty() or p.get("kind", "") == "station" or p.owner == REPUBLIC or p.owner == ALLY:
 		return -1.0
-	if armies_at(pid, REPUBLIC).is_empty():
+	var rep := armies_at(pid, REPUBLIC)
+	if rep.is_empty():
+		return -1.0
+	if hostile(p.owner) and not rep.any(func(a): return a.get("stance", "") == "siege"):
 		return -1.0
 	var sg: Dictionary = p.get("siege", {})
 	var done: int = sg.turns if sg.get("by", "") == REPUBLIC else 0
@@ -1185,9 +1367,11 @@ func _update_sieges() -> void:
 		if p.get("kind", "") == "station":
 			continue
 		var rep := armies_at(pid, REPUBLIC)
-		var foes := enemies_at(pid)
+		var foes := enemies_at(pid).filter(func(a): return a.faction != PIRATE)
 		var holder := ""
-		if not rep.is_empty() and foes.is_empty() and p.owner != REPUBLIC and p.owner != ALLY:
+		var can_take := not hostile(p.owner) or rep.any(func(a): return a.get("stance", "") == "siege")
+		if not rep.is_empty() and foes.is_empty() and p.owner != REPUBLIC and p.owner != ALLY and can_take \
+				and enemy_ships_at(pid).is_empty() and not battles.has(pid):
 			holder = REPUBLIC
 		elif not foes.is_empty() and rep.is_empty() and p.owner != foes[0].faction:
 			# The Separatists leave the Core alone: your sector is the front line.
@@ -1228,6 +1412,10 @@ func _update_sieges() -> void:
 				for i in SLOT_COUNT:
 					p.slots.append({"unlocked": i == 0, "kind": ""})
 			message.emit("%s is now under your command!" % p.name)
+			_liberated(pid)
+			for a in rep:
+				a.stance = ""
+			_plan_counter_attack(pid)
 		else:
 			_report("The %s took %s." % [FACTION_NAME[holder], p.name])
 			if away.has("taken") and holder == CIS:
@@ -1295,7 +1483,8 @@ func _run_ai() -> void:
 	if squads.size() > 1:
 		add_army({"name": "Droid Garrison", "squads": [squads.pop_back()]}, CIS, stage)
 	if not squads.is_empty():
-		var fleet := add_army({"name": "Separatist Fleet", "squads": squads}, CIS, stage)
+		var fleet := add_army({"name": "Separatist Fleet", "squads": squads,
+			"ships": [{"kind": "munificent"}, {"kind": "vulture"}]}, CIS, stage)
 		_maybe_general_leads(fleet)
 		fleet.path = [ai_op.target]
 		fleet.hop = lane_turns(stage, ai_op.target)
@@ -1515,6 +1704,8 @@ func save_game() -> void:
 		"pause_from": pause_from, "pause_until": pause_until, "pause_ready_at": pause_ready_at,
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
+		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
+		"next_space_id": _next_space_id, "next_fleet": _next_fleet,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1559,6 +1750,15 @@ func load_game() -> bool:
 	generals_down = data.get("generals_down", {})
 	standing = data.get("standing", 0)
 	bounties = data.get("bounties", {})
+	battles = data.get("battles", {})
+	encounters = data.get("encounters", [])
+	fleets = data.get("fleets", {})
+	scouting = data.get("scouting", {})
+	_next_space_id = data.get("next_space_id", 1)
+	_next_fleet = data.get("next_fleet", 1)
+	for pid in planets:
+		if not planets[pid].has("fleet"):
+			planets[pid].fleet = guard_fleet(pid)
 	hold = false
 	_run_buildings()
 	changed.emit()
@@ -1748,3 +1948,698 @@ func _pay_bounties(planet_id: String) -> void:
 			bounties.erase(st)
 			_report("Bounty paid at %s: +%d credits. The traders now see you as: %s." % [
 				planets[st].name, b.reward, standing_name()])
+
+
+# ================================================================ space: ships, stances, fleets
+
+const DETECT := {"mixoo": 0.6, "frigate": 1.0, "venator": 2.0, "shuttle": 0.4, "dropship": 0.9, "command": 2.4}
+const REP_LEVELS := [0, 6, 15, 30, 50]
+const REP_NAMES := ["Unknown", "Known", "Respected", "Feared", "Legendary"]
+const PIRATE_CAPTAINS := ["Captain Vrask Toll", "Mirra 'Knife' Dace", "Old Gorran", "Zev Kallow", "Tessa Brine", "Hask the Weequay"]
+var landing_choice := {}     # planet id -> {"army": id, "squad": name}: who lands next
+
+
+func republic_ships_at(pid: String) -> Array:
+	return armies_at(pid, REPUBLIC).filter(func(a): return a.has("ship") and not a.get("interdicted", false))
+
+
+## Warships the enemy has at a world: the world's own guard ships, plus fleets in orbit.
+func enemy_ships_at(pid: String) -> Array:
+	var out := []
+	if hostile(planets[pid].owner):
+		out.append_array(planets[pid].get("fleet", []))
+	for a in enemies_at(pid):
+		out.append_array(a.get("ships", []))
+	return out
+
+
+## The guard ships a world starts with. The Hutts are very well defended.
+func guard_fleet(pid: String) -> Array:
+	var p: Dictionary = planets[pid]
+	if p.get("kind", "") == "station":
+		return []
+	match p.owner:
+		CIS:
+			if pid in ["geonosis", "raxus"]:
+				# The Separatist heartworlds: a Lucrehulk battleship holds orbit.
+				return [{"kind": "lucrehulk"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
+			if pid in Galaxy.CAPITALS:
+				return [{"kind": "providence"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
+			return [{"kind": "munificent"}, {"kind": "vulture"}]
+		HUTT:
+			return [{"kind": "hutt_cruiser"}, {"kind": "hutt_cruiser"}, {"kind": "hutt_cruiser"}, {"kind": "gunship"}, {"kind": "gunship"}]
+	return []
+
+
+func _begin_space(pid: String, kind: String, only_army: Dictionary = {}) -> void:
+	if battles.has(pid):
+		return
+	var b: Dictionary = space.start_at(pid, kind, only_army)
+	_report("⚔ Space battle over %s!" % planets[pid].name)
+	if not _quiet:
+		space_battle.emit(b.key)
+	changed.emit()
+
+
+func space_battle_over(b: Dictionary, won: bool) -> void:
+	if b.kind == "pirate":
+		var a := army_by_id(b.get("army_id", -1))
+		if not a.is_empty():
+			a.erase("interdicted")
+		if won:
+			var loot := 120 + randi() % 120
+			credits[REPUBLIC] += loot
+			_report("Pirates driven off! Their wrecks held %d credits." % loot)
+		else:
+			_report("The pirates won the fight in deep space.")
+		changed.emit()
+		return
+	var name: String = planets[b.pid].name
+	if won:
+		if hostile(planets[b.pid].owner):
+			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % name)
+		else:
+			_report("We held the skies over %s!" % name)
+	else:
+		if planets[b.pid].owner == REPUBLIC:
+			_report("We lost the space battle over %s. Their troops are landing!" % name)
+		else:
+			_report("Our fleet was beaten over %s." % name)
+	changed.emit()
+
+
+## Escape pods come down somewhere: friendly worlds take them in, the enemy
+## captures them (until you liberate the world), neutral locals send them home.
+func pods_landed(b: Dictionary, pod: Dictionary) -> void:
+	var pid: String = b.pid if b.pid != "" else b.get("pod_dest", HOME)
+	var p: Dictionary = planets[pid]
+	var sq := {"name": pod.squad, "phase": pod.get("phase", ""), "troopers": pod.troopers}
+	if p.owner == REPUBLIC or p.owner == ALLY:
+		var g := _garrison(pid)
+		g.squads.append(sq)
+		_report("Escape pods from %s landed safely on %s." % [pod.squad, p.name])
+	elif hostile(p.owner):
+		if not p.has("captives"):
+			p.captives = []
+		p.captives.append(sq)
+		_report("Escape pods (%s, %d troopers) came down on %s and were captured. Liberate it to get them back." % [pod.squad, pod.troopers.size(), p.name])
+	else:
+		for t in pod.troopers:
+			arrivals.append(t)
+		_report("Locals on %s picked up escape pods from %s. They're on their way home through the docks." % [p.name, pod.squad])
+
+
+func _garrison(pid: String) -> Dictionary:
+	for a in armies_at(pid, REPUBLIC):
+		if not a.has("ship"):
+			return a
+	return add_army({"name": "%s Garrison" % planets[pid].name, "squads": []}, REPUBLIC, pid)
+
+
+func _liberated(pid: String) -> void:
+	var p: Dictionary = planets[pid]
+	if p.get("captives", []).is_empty():
+		return
+	var g := _garrison(pid)
+	var n := 0
+	for sq in p.captives:
+		g.squads.append(sq)
+		n += sq.troopers.size()
+	p.captives = []
+	_report("%d captured troopers freed on %s!" % [n, p.name])
+
+
+func nearest_world(a: Dictionary) -> String:
+	var tp := transit_pos(a)
+	if tp.is_empty():
+		return a.planet
+	return tp.to if tp.t > 0.5 else tp.from
+
+
+## A beaten ship falls back to your closest world.
+func ship_retreat(a: Dictionary) -> void:
+	a.stance = ""
+	a.erase("pending_path")
+	a.erase("interdicted")
+	var home := _closest_owned(a.planet)
+	if home == "" or home == a.planet:
+		a.path = []
+		return
+	var r := find_route(a.planet, home, is_small_ship(a))
+	a.path = r.path
+	if not r.path.is_empty():
+		a.hop = ship_lane_turns(a, a.planet, r.path[0])
+	_report("%s is falling back to %s." % [a.name, planets[home].name])
+
+
+func _repair_ships() -> void:
+	for a in armies:
+		if a.faction != REPUBLIC or not a.has("ship") or not a.has("hull") or in_transit(a):
+			continue
+		if battles.has(a.planet) or planets[a.planet].owner != REPUBLIC:
+			continue
+		var mx: float = space.stats(a.ship).hull
+		a.hull = minf(mx, a.hull + mx * 0.15)
+	# Separatist yards slowly rebuild their worlds' guard ships.
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner == CIS and not battles.has(pid) and p.get("fleet", []).size() < guard_fleet(pid).size() and randf() < 0.1:
+			p.fleet.append(guard_fleet(pid)[p.fleet.size()])
+
+
+# ---------------------------------------------------------------- reputation
+
+func ship_rep_level(a: Dictionary) -> int:
+	var lvl := 0
+	for i in REP_LEVELS.size():
+		if int(a.get("rep", 0)) >= REP_LEVELS[i]:
+			lvl = i
+	return lvl
+
+
+func ship_rep_name(a: Dictionary) -> String:
+	return REP_NAMES[ship_rep_level(a)]
+
+
+func ship_rep_gain(a: Dictionary, n: int) -> void:
+	var before := ship_rep_level(a)
+	a.rep = int(a.get("rep", 0)) + n
+	if ship_rep_level(a) > before:
+		_report("%s is now %s across the sector." % [a.name, ship_rep_name(a)])
+
+
+## How scary your ships at a world are, summed.
+func fear_at(pid: String) -> int:
+	var n := 0
+	for a in republic_ships_at(pid):
+		n += ship_rep_level(a)
+	return n
+
+
+func ship_has(a: Dictionary, module: String) -> bool:
+	return module in a.get("modules", [])
+
+
+# ---------------------------------------------------------------- stances
+
+## What your ship does at a hostile world: "pass", "scout" or "siege".
+func set_stance(a: Dictionary, stance: String) -> String:
+	var pid: String = a.planet
+	var group := fleet_members(a).filter(func(m): return m.planet == pid and not in_transit(m)) if a.has("fleet") else [a]
+	match stance:
+		"pass":
+			var onward: Array = a.get("pending_path", [])
+			if onward.is_empty():
+				return "Pick where to go next first: click a world, then choose Pass through."
+			for m in group:
+				m.stance = "pass"
+				m.path = onward.duplicate()
+				m.hop = ship_lane_turns(m, pid, onward[0])
+				m.erase("pending_path")
+				_search_check(m)
+			changed.emit()
+			return "Slipping through %s. Hostile space is slow going." % planets[pid].name
+		"scout":
+			if not is_small_ship(a) or group.size() > 1:
+				return "Only a single small ship can fly low enough to scout."
+			a.stance = "scout"
+			a.scout_since = _now()
+			changed.emit()
+			return "%s is flying low over %s. The longer it stays, the more it learns, and the likelier it gets spotted." % [a.name, planets[pid].name]
+		"siege":
+			for m in group:
+				m.stance = "siege"
+				m.erase("pending_path")
+			if not enemy_ships_at(pid).is_empty():
+				_begin_space(pid, "siege")
+				return "Stage 1: engaging their fleet over %s." % planets[pid].name
+			changed.emit()
+			return "No warships guard %s. Stage 2: land your troops!" % planets[pid].name
+	return ""
+
+
+func awaiting_orders(a: Dictionary) -> bool:
+	return a.faction == REPUBLIC and a.has("ship") and not in_transit(a) and a.get("stance", "") == "" \
+		and planets.has(a.planet) and (hostile(planets[a.planet].owner) or not enemy_ships_at(a.planet).is_empty()) \
+		and not is_station(a.planet) and not battles.has(a.planet)
+
+
+func detectability(a: Dictionary) -> float:
+	var d: float = DETECT.get(a.get("ship", ""), 1.0)
+	if ship_has(a, "baffles"):
+		d *= 0.55
+	return d
+
+
+func cloaked(a: Dictionary) -> bool:
+	return float(a.get("cloak_until", 0.0)) > _now()
+
+
+## Passing through: a ship with lots of upgrades draws a customs patrol.
+func _search_check(a: Dictionary) -> void:
+	var mods: Array = a.get("modules", [])
+	if mods.size() < 2 or cloaked(a):
+		return
+	if randf() > 0.3 * detectability(a):
+		return
+	a.hop = int(a.get("hop", 1)) + 6
+	var text := "%s was stopped and searched at %s! An hour lost." % [a.name, planets[a.planet].name]
+	if not ship_has(a, "smuggler_hold") and randf() < 0.5:
+		var gone: String = mods[randi() % mods.size()]
+		mods.erase(gone)
+		text += " They confiscated the %s." % Galaxy.module_name(gone)
+	_report(text)
+
+
+func intel_level(pid: String) -> int:
+	return int(scouting.get(pid, 0))
+
+
+func _run_scouting() -> void:
+	for a in armies.duplicate():
+		if a.get("stance", "") != "scout" or in_transit(a):
+			continue
+		var pid: String = a.planet
+		var before := intel_level(pid)
+		scouting[pid] = mini(100, before + 10)
+		if before < 100 and intel_level(pid) >= 100:
+			_report("Scouting of %s complete: we know their weak spots (+15%% damage in the space battle)." % planets[pid].name)
+		if cloaked(a):
+			continue
+		var risk := 0.02 * detectability(a) * (1.0 + intel_level(pid) / 50.0)
+		if randf() < risk:
+			a.stance = ""
+			_report("%s was spotted scouting %s!" % [a.name, planets[pid].name])
+			if not enemy_ships_at(pid).is_empty():
+				_begin_space(pid, "scout", a)
+			else:
+				ship_retreat(a)
+
+
+## Ships waiting at the edge of a hostile system can be found.
+func _run_holding() -> void:
+	for a in armies:
+		if not awaiting_orders(a) or cloaked(a):
+			continue
+		if randf() < 0.015 * detectability(a) and not enemy_ships_at(a.planet).is_empty():
+			_report("The enemy found %s waiting at %s!" % [a.name, planets[a.planet].name])
+			_begin_space(a.planet, "clash")
+
+
+# ---------------------------------------------------------------- fleets
+
+func fleet_members(a: Dictionary) -> Array:
+	if not a.has("fleet"):
+		return [a]
+	return armies.filter(func(m): return m.get("fleet", -1) == a.fleet)
+
+
+## Group every ship of yours at this world into one fleet.
+func form_fleet(a: Dictionary) -> String:
+	if in_transit(a):
+		return "Ships can only form a fleet in orbit."
+	var here := republic_ships_at(a.planet).filter(func(m): return not in_transit(m))
+	if here.size() < 2:
+		return "You need two ships at the same world to form a fleet."
+	var fid: int = a.get("fleet", -1)
+	if fid == -1:
+		fid = _next_fleet
+		_next_fleet += 1
+		fleets[str(fid)] = {"name": "Fleet %d" % fid}
+	for m in here:
+		m.fleet = fid
+	changed.emit()
+	return "%s formed with %d ships." % [fleet_name(a), here.size()]
+
+
+func leave_fleet(a: Dictionary) -> void:
+	var fid = a.get("fleet", -1)
+	a.erase("fleet")
+	var left := armies.filter(func(m): return m.get("fleet", -2) == fid)
+	if left.size() < 2:
+		for m in left:
+			m.erase("fleet")
+		fleets.erase(str(fid))
+	changed.emit()
+
+
+func fleet_name(a: Dictionary) -> String:
+	if not a.has("fleet"):
+		return ""
+	return fleets.get(str(a.fleet), {}).get("name", "Fleet")
+
+
+# ---------------------------------------------------------------- stage 3: counter-attacks
+
+func _plan_counter_attack(pid: String) -> void:
+	planets[pid].counter_at = _now() + randf_range(3600.0, 3.0 * 3600.0)
+
+
+func _run_counter_attacks() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if not p.has("counter_at") or _now() < float(p.counter_at):
+			continue
+		p.erase("counter_at")
+		if p.owner != REPUBLIC:
+			continue
+		var from := ""
+		for l in p.links:
+			if planets[l].owner == CIS:
+				from = l
+				break
+		if from == "":
+			continue
+		var droids := make_droid_army(2)
+		var f := add_army({"name": "Counter-attack Fleet", "squads": droids.squads,
+			"ships": [{"kind": "munificent"}, {"kind": "vulture"}]}, CIS, from)
+		f.path = [pid]
+		f.hop = lane_turns(from, pid)
+		_report("Stage 3: the Separatists are counter-attacking %s from %s! ETA %s." % [p.name, planets[from].name, _turns(f.hop)])
+
+
+# ---------------------------------------------------------------- pirates
+
+func _pirate_odds(a: Dictionary, base: float) -> float:
+	# A famous ship scares off the small fry: raids get rarer (but nastier).
+	return base * maxf(0.2, 1.0 - 0.2 * ship_rep_level(a)) * (0.5 if ship_has(a, "sensors") else 1.0)
+
+
+func _maybe_interdict(a: Dictionary) -> void:
+	if randf() > _pirate_odds(a, 0.012):
+		return
+	a.interdicted = true
+	_new_encounter(a, "interdict")
+
+
+func _maybe_board(a: Dictionary) -> void:
+	if randf() > _pirate_odds(a, 0.07):
+		return
+	_new_encounter(a, "board")
+
+
+func _new_encounter(a: Dictionary, kind: String) -> void:
+	var lvl := ship_rep_level(a)
+	var ships := ["corsair"]
+	for i in lvl:
+		ships.append("pirate_frigate" if i % 2 == 0 else "corsair")
+	var e := {"id": next_space_id(), "army_id": a.id, "kind": kind,
+		"captain": PIRATE_CAPTAINS[randi() % PIRATE_CAPTAINS.size()], "ships": ships,
+		"boarders": 4 + lvl * 2, "toll": 150 + 60 * lvl + randi() % 80, "mood": 0, "talks": 0, "at": _now()}
+	encounters.append(e)
+	_report("%s: %s is hailing you on an open frequency." % [a.name, e.captain])
+	if not _quiet:
+		encounter.emit(e)
+
+
+func encounter_by_id(id: int) -> Dictionary:
+	for e in encounters:
+		if e.id == id:
+			return e
+	return {}
+
+
+func _end_encounter(e: Dictionary) -> void:
+	encounters.erase(e)
+	var a := army_by_id(e.army_id)
+	if not a.is_empty():
+		a.erase("interdicted")
+	changed.emit()
+
+
+func pay_toll(e: Dictionary) -> String:
+	if credits[REPUBLIC] < e.toll:
+		return "You can't cover %d credits." % e.toll
+	credits[REPUBLIC] -= e.toll
+	_end_encounter(e)
+	return "%s takes the %d credits. \"Pleasure doing business, Republic.\"" % [e.captain, e.toll]
+
+
+## Talking: bluff, haggle or threaten. Returns {"text", "done", "fight"}.
+func talk(e: Dictionary, how: String) -> Dictionary:
+	e.talks += 1
+	var a := army_by_id(e.army_id)
+	var rep := ship_rep_level(a) if not a.is_empty() else 0
+	var roll := randf()
+	match how:
+		"haggle":
+			if roll < 0.55:
+				e.toll = int(e.toll * 0.6)
+				return {"text": "\"Fine, fine. %d and we never saw each other.\"" % e.toll, "done": false}
+			e.toll = int(e.toll * 1.2)
+			return {"text": "\"Haggling with a gun to your head? Price just went up: %d.\"" % e.toll, "done": false}
+		"threaten":
+			if roll < 0.2 + 0.15 * rep:
+				_end_encounter(e)
+				return {"text": "There's a long pause. \"...Not worth it. Move along.\" The raiders peel away.", "done": true}
+			return {"text": "\"Big words from a little ship. Let's see them.\"", "done": true, "fight": true}
+		"bluff":
+			if roll < 0.35:
+				_end_encounter(e)
+				return {"text": "\"A Republic battle group right behind you? ...We're leaving.\" It worked!", "done": true}
+			e.toll = int(e.toll * 1.3)
+			return {"text": "\"Nice try. Your sensor ghost isn't fooling anyone. %d credits.\"" % e.toll, "done": e.talks >= 3, "fight": e.talks >= 3}
+	return {"text": "", "done": false}
+
+
+## Fight it out: interdictions become a space battle; boardings a fight aboard.
+func fight_pirates(e: Dictionary) -> String:
+	var a := army_by_id(e.army_id)
+	encounters.erase(e)
+	if a.is_empty():
+		return ""
+	if e.kind == "interdict":
+		var b: Dictionary = space.start_pirates(a, e)
+		if not _quiet:
+			space_battle.emit(b.key)
+		changed.emit()
+		return b.key
+	return "board"
+
+
+## The crew fought off (or lost to) boarders.
+func finish_boarding(e: Dictionary, won: bool) -> void:
+	var a := army_by_id(e.army_id)
+	if a.is_empty():
+		return
+	if won:
+		var loot := 80 + randi() % 120
+		credits[REPUBLIC] += loot
+		ship_rep_gain(a, 2)
+		_report("Boarders repelled aboard %s! They left %d credits behind." % [a.name, loot])
+	else:
+		var take := mini(credits[REPUBLIC], e.toll * 2)
+		credits[REPUBLIC] -= take
+		_report("The pirates overran %s and took %d credits before leaving." % [a.name, take])
+	a.erase("interdicted")
+	changed.emit()
+
+
+## Away from the game: your captains deal with pirates themselves.
+func _settle_encounters_offline() -> void:
+	for e in encounters.duplicate():
+		if talk(e, "bluff").get("done", false) and not encounters.has(e):
+			continue
+		if encounters.has(e) and credits[REPUBLIC] >= e.toll * 3:
+			pay_toll(e)
+			continue
+		if not encounters.has(e):
+			continue
+		if e.kind == "interdict":
+			fight_pirates(e)
+		else:
+			encounters.erase(e)
+			finish_boarding(e, randf() < 0.6)
+
+
+
+# ================================================================ ship screen: modules, crew, paint, med bay
+
+const SHIP_CAPACITY := {"mixoo": 8, "frigate": 12, "venator": 40, "shuttle": 6, "dropship": 16, "command": 30}
+
+## Hulls your Ship Factories can lay down (ARC-170s keep coming on their own).
+const HULLS := {
+	"shuttle": {"name": "Ministry-class shuttle", "cost": 300, "hours": 2.0, "about": "Small and very fast, hardest ship to spot. Docks at stations; ideal for scouting."},
+	"dropship": {"name": "Republic dropship", "cost": 450, "hours": 3.0, "about": "Small troop carrier (16). Built-in recovery bay: it hunts down escape pods in battle."},
+	"venator": {"name": "Venator Star Destroyer", "cost": 1400, "hours": 12.0, "about": "The backbone of the fleet: 40 troopers, heavy guns, launches ARC-170s in battle."},
+	"command": {"name": "Inexpugnable command ship", "cost": 2200, "hours": 20.0, "about": "Tactical command ship: toughest hull you can build, and it coordinates the whole fleet's fire."},
+}
+const MEDBAY_SECONDS := 3600.0
+const ORDER_SECONDS := 7200.0
+const ORDER_MARKUP := 1.3
+const PAINTS := {
+	"": {"name": "Republic grey", "col": Color(0, 0, 0, 0)},
+	"red": {"name": "Republic red", "col": Color(0.75, 0.15, 0.12, 0.35)},
+	"blue": {"name": "501st blue", "col": Color(0.15, 0.35, 0.85, 0.35)},
+	"gold": {"name": "327th gold", "col": Color(0.85, 0.65, 0.15, 0.35)},
+	"orange": {"name": "212th orange", "col": Color(0.9, 0.45, 0.1, 0.35)},
+	"green": {"name": "41st green", "col": Color(0.25, 0.55, 0.25, 0.35)},
+	"black": {"name": "Black ops", "col": Color(0.05, 0.05, 0.07, 0.55)},
+}
+
+
+func ship_capacity(a: Dictionary) -> int:
+	return SHIP_CAPACITY.get(a.get("ship", ""), 999) + (8 if ship_has(a, "troop_bay") else 0)
+
+
+func module_slots(a: Dictionary) -> int:
+	return Galaxy.MODULE_SLOTS.get(a.get("ship", ""), 0)
+
+
+## Shipyards: Anaxes, any of your worlds with a Ship Factory, and (for small
+## ships) any space station.
+func at_shipyard(a: Dictionary) -> bool:
+	if in_transit(a) or not planets.has(a.planet):
+		return false
+	if is_station(a.planet):
+		return true
+	var p: Dictionary = planets[a.planet]
+	if p.owner != REPUBLIC:
+		return false
+	if a.planet == HOME:
+		return true
+	return p.get("slots", []).any(func(sl): return sl.kind == "factory")
+
+
+func install_module(a: Dictionary, id: String) -> String:
+	var m: Dictionary = Galaxy.MODULES.get(id, {})
+	if m.is_empty():
+		return ""
+	if a.get("modules", []).size() >= module_slots(a):
+		return "No free module slots."
+	if ship_has(a, id):
+		return "Already fitted."
+	if credits[REPUBLIC] < m.cost:
+		return "Not enough credits."
+	if m.get("dark", false):
+		if not a.planet in Galaxy.DARK_MARKETS or in_transit(a):
+			return "Only the dark market at Florrum or the Rodian Trade Post sells that."
+	elif not at_shipyard(a):
+		return "Fit modules at a shipyard (Anaxes, a world with a Ship Factory, or a station), or order the part."
+	credits[REPUBLIC] -= m.cost
+	if not a.has("modules"):
+		a.modules = []
+	a.modules.append(id)
+	changed.emit()
+	return "%s fitted to %s." % [m.name, a.name]
+
+
+## Order a part: costs more, a courier brings it in 2 hours and the crew fits it wherever the ship is.
+func order_module(a: Dictionary, id: String) -> String:
+	var m: Dictionary = Galaxy.MODULES.get(id, {})
+	if m.is_empty() or m.get("dark", false):
+		return "Dark market gear can't be ordered."
+	var pending: int = a.get("orders", []).size()
+	if a.get("modules", []).size() + pending >= module_slots(a):
+		return "No free module slots."
+	var cost := int(m.cost * ORDER_MARKUP)
+	if credits[REPUBLIC] < cost:
+		return "Not enough credits (%d with delivery)." % cost
+	credits[REPUBLIC] -= cost
+	if not a.has("orders"):
+		a.orders = []
+	a.orders.append({"id": id, "ready_at": _now() + ORDER_SECONDS})
+	changed.emit()
+	return "%s ordered for %d credits. A courier brings it in %s." % [m.name, cost, duration_text(ORDER_SECONDS)]
+
+
+func remove_module(a: Dictionary, id: String) -> void:
+	a.get("modules", []).erase(id)
+	changed.emit()
+
+
+func paint_ship(a: Dictionary, key: String) -> void:
+	a.paint = key
+	changed.emit()
+
+
+func rename_ship(a: Dictionary, name: String) -> void:
+	name = name.strip_edges()
+	if name != "":
+		a.name = name
+		changed.emit()
+
+
+## Move a detachment between ships (or the garrison) at the same world.
+func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
+	if from.planet != to.planet or in_transit(from) or in_transit(to):
+		return "Both have to be at the same world."
+	if army_size(to) + sq.troopers.size() > ship_capacity(to):
+		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
+	from.squads.erase(sq)
+	to.squads.append(sq)
+	changed.emit()
+	return "%s moved to %s." % [sq.name, to.name]
+
+
+## Parts arriving, and med bays patching people up. True if anything changed.
+func _run_ships(now: float) -> bool:
+	var did := false
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for o in a.get("orders", []).duplicate():
+			if now >= float(o.ready_at):
+				a.orders.erase(o)
+				if not a.has("modules"):
+					a.modules = []
+				a.modules.append(o.id)
+				message.emit("A courier delivered the %s to %s." % [Galaxy.module_name(o.id), a.name])
+				did = true
+		if not ship_has(a, "medbay"):
+			continue
+		var bay: Dictionary = a.get("medbay", {})
+		if not bay.is_empty() and now >= float(bay.ready_at):
+			var t := trooper_by_uid(bay.uid)
+			if not t.is_empty():
+				t.wounded = false
+				message.emit("%s's med bay patched up %s." % [a.name, t.name])
+			a.medbay = {}
+			did = true
+			bay = {}
+		if bay.is_empty():
+			for sq in a.squads:
+				for t in sq.troopers:
+					if bay.is_empty() and t.get("wounded", false) and not t.get("in_infirmary", false):
+						bay = {"uid": t.uid, "ready_at": now + MEDBAY_SECONDS}
+			if not bay.is_empty():
+				a.medbay = bay
+				did = true
+	return did
+
+
+
+## Lay down a new hull at a Ship Factory. One at a time per factory.
+func order_hull(pid: String, slot: int, hull: String) -> String:
+	var s: Dictionary = planets[pid].slots[slot]
+	var h: Dictionary = HULLS.get(hull, {})
+	if s.kind != "factory" or h.is_empty():
+		return ""
+	if s.has("job"):
+		return "This factory is already building."
+	if credits[REPUBLIC] < h.cost:
+		return "Not enough credits."
+	credits[REPUBLIC] -= h.cost
+	s.job = {"hull": hull, "ready_at": _now() + h.hours * 3600.0}
+	changed.emit()
+	return "%s laid down at %s. Ready in %s." % [h.name, planets[pid].name, duration_text(h.hours * 3600.0)]
+
+
+const HULL_NAMES := {
+	"shuttle": ["Swift Courier", "Quiet Lark", "Grey Wisp", "Long Shadow"],
+	"dropship": ["Lifeline", "Second Chance", "Ironside", "Homeward"],
+	"venator": ["Resolute", "Steadfast II", "Valiant", "Defiance", "Triumphant"],
+	"command": ["Vigilance", "Aegis", "Iron Resolve"],
+}
+
+func _launch_hull(pid: String, hull: String) -> void:
+	var names: Array = HULL_NAMES.get(hull, ["New Ship"])
+	var a := add_army({"name": names[randi() % names.size()], "ship": hull, "squads": []}, REPUBLIC, pid)
+	if hull == "dropship":
+		a.modules = ["recovery"]
+	_report("%s has left the slipway at %s: a new %s!" % [a.name, planets[pid].name, HULLS[hull].name])
+
+
+## The fastest small ships can't defend themselves much: but Venators carry fighters.
+func can_ability(a_kind: String) -> Array:
+	return Galaxy.ABILITIES.get(a_kind, [])

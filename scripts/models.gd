@@ -5,6 +5,7 @@ extends RefCounted
 
 const TROOPER_MODELS := ["res://assets/models/clone_trooper.glb", "res://assets/models/clone_trooper.fbx"]
 const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/models/clone_officer.fbx"]
+const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/models/clone_medic.fbx"]
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 static var _trooper_cache: PackedScene
@@ -35,8 +36,8 @@ static func load_model(paths: Array) -> Node3D:
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
 ## officer = the 327th officer model (kama, pauldron) used for Commander Rook.
-static func make_trooper(height: float, officer := false) -> Node3D:
-	var scene := find_scene(OFFICER_MODELS) if officer else trooper_scene()
+static func make_trooper(height: float, officer := false, medic := false) -> Node3D:
+	var scene := find_scene(OFFICER_MODELS) if officer else find_scene(MEDIC_MODELS) if medic else trooper_scene()
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()

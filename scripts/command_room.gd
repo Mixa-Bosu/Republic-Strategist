@@ -9,6 +9,8 @@ extends Node3D
 
 signal end_turn_requested   # (unused since the war runs in real time)
 signal army_requested
+signal space_requested(key: String)
+signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 
@@ -141,6 +143,14 @@ func _build_room() -> void:
 	tech.position = to_wall * (RoomDressing.RADIUS - 1.15)
 	add_child(tech)
 	tech.look_at(tech.position + to_wall, Vector3.UP, true)
+	# The medic (327th medic model) checks his datapad by the far wall.
+	var a2 := TAU / RoomDressing.SIDES * 3.0
+	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
+	var medic := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_medic", false)
+	medic.pose = "check"
+	medic.position = to_wall2 * (RoomDressing.RADIUS - 1.4)
+	add_child(medic)
+	medic.look_at(Vector3(0, medic.position.y, 0), Vector3.UP, true)
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -726,6 +736,19 @@ func _refresh_hud() -> void:
 	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits every 30 min%s" % [
 		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), p.income, extra]
 
+	if Game.battles.has(selected_planet):
+		var bt: Dictionary = Game.battles[selected_planet]
+		var bb := UITheme.button("⚔ Space battle: take command (about %s left)" % Game.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
+		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_army_list.add_child(bb)
+	var known := Game.intel_level(selected_planet)
+	if known > 0 and Game.hostile(p.owner):
+		_army_list.add_child(UITheme.label(_intel_text(selected_planet, known), 13, Color("7fd4ff"), true))
+	if not p.get("captives", []).is_empty():
+		var n := 0
+		for sq in p.captives:
+			n += sq.troopers.size()
+		_army_list.add_child(UITheme.label("⛓ %d of your troopers are held captive here." % n, 14, UITheme.ACCENT, true))
 	_capture_lbl = null
 	if Game.capture_seconds_left(selected_planet) >= 0.0:
 		_capture_lbl = UITheme.label("", 18, UITheme.GOLD, true)
@@ -759,6 +782,36 @@ func _refresh_hud() -> void:
 	_recruit_btn.disabled = Game.credits[Game.REPUBLIC] < Game.SQUAD_COST
 	if _can_move():
 		_hint.text = "Click any world to send %s there. Gold dashes show the route." % selected_army.name
+
+
+## What scouting has found out about a world, a bit more at each level.
+func _intel_text(pid: String, known: int) -> String:
+	var lines := ["🔭 Intel %d%%" % known]
+	if known >= 25:
+		var n := 0
+		for a in Game.enemies_at(pid):
+			n += Game.army_size(a)
+		lines.append("Ground troops: %d" % n)
+	if known >= 50:
+		var ships := {}
+		for e in Game.enemy_ships_at(pid):
+			var nm: String = Game.space.stats(e.kind).name
+			ships[nm] = ships.get(nm, 0) + 1
+		var parts := []
+		for k in ships:
+			parts.append("%d× %s" % [ships[k], k])
+		lines.append("Warships: %s" % (", ".join(parts) if not parts.is_empty() else "none"))
+	if known >= 75:
+		var boss := ""
+		for a in Game.enemies_at(pid):
+			for sq in a.squads:
+				for t in sq.troopers:
+					if t.get("boss", false):
+						boss = t.name
+		lines.append("Commander: %s" % (boss if boss != "" else "no general"))
+	if known >= 100:
+		lines.append("Weak spots found: +15% damage in space")
+	return "\n".join(lines)
 
 
 func _add_intel() -> void:
@@ -805,11 +858,71 @@ func _station_panel(pid: String) -> void:
 
 
 func _add_ship_info(a: Dictionary) -> void:
+	if a.has("ship") and a.faction == Game.REPUBLIC:
+		_ship_controls(a)
 	var info := RichTextLabel.new()
 	info.bbcode_enabled = true
 	info.fit_content = true
 	info.text = _army_text(a)
 	_army_list.add_child(info)
+
+
+## Orders for one of your ships: what to do at a hostile world, fleets, cloak.
+func _ship_controls(a: Dictionary) -> void:
+	var hull := ""
+	if a.has("hull"):
+		hull = "  ·  Hull %d%%" % int(100.0 * a.hull / SpaceStats.max_hull(a))
+	_army_list.add_child(UITheme.label("Reputation: %s%s" % [Game.ship_rep_name(a), hull], 13, UITheme.MUTED))
+	if a.has("fleet"):
+		_army_list.add_child(UITheme.label("In %s (%d ships)" % [Game.fleet_name(a), Game.fleet_members(a).size()], 13, UITheme.GOLD))
+	if a.get("interdicted", false):
+		_army_list.add_child(UITheme.label("⚠ Pulled out of hyperspace by pirates!", 14, UITheme.ACCENT, true))
+	if Game.awaiting_orders(a):
+		_army_list.add_child(UITheme.label("Holding at the system edge. Your call, Commander:", 14, UITheme.ORANGE, true))
+		var onward: Array = a.get("pending_path", [])
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_army_list.add_child(row)
+		for k in [["pass", "Pass through"], ["scout", "Scout"], ["siege", "Siege ⚔"]]:
+			var b := UITheme.button(k[1], func():
+				toast(Game.set_stance(a, k[0]))
+				refresh())
+			b.disabled = (k[0] == "pass" and onward.is_empty()) or (k[0] == "scout" and not Game.is_small_ship(a))
+			row.add_child(b)
+		_army_list.add_child(UITheme.label("Pass: keep going (slow in hostile space, may be searched). Scout: small ships only, gathers intel. Siege: space battle, then landings.", 11, UITheme.MUTED, true))
+	match a.get("stance", ""):
+		"scout":
+			_army_list.add_child(UITheme.label("🔭 Scouting %s: intel %d%%" % [Game.planets[a.planet].name, Game.intel_level(a.planet)], 14, UITheme.GOLD, true))
+			_army_list.add_child(UITheme.button("Stop scouting", func():
+				a.stance = ""
+				refresh()))
+		"siege":
+			if not Game.battles.has(a.planet):
+				_army_list.add_child(UITheme.label("⚔ Besieging %s" % Game.planets[a.planet].name, 14, UITheme.GOLD))
+	if Game.ship_has(a, "ghost"):
+		var ready := float(a.get("cloak_ready", 0.0)) <= Game._now()
+		var cb := UITheme.button("Ghost cloak (1 hour)" if not Game.cloaked(a) else "Cloaked: %s left" % Game.duration_text(float(a.cloak_until) - Game._now()), func():
+			a.cloak_until = Game._now() + 3600.0
+			a.cloak_ready = Game._now() + 86400.0
+			toast("%s vanishes from every scope for an hour." % a.name)
+			refresh())
+		cb.disabled = not ready or Game.cloaked(a)
+		_army_list.add_child(cb)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 6)
+	_army_list.add_child(row2)
+	row2.add_child(UITheme.button("⚙ Ship", func(): ship_requested.emit(a.id)))
+	if a.has("fleet"):
+		row2.add_child(UITheme.button("Leave fleet", func():
+			Game.leave_fleet(a)
+			refresh()))
+	elif not Game.in_transit(a) and Game.republic_ships_at(a.planet).size() > 1:
+		row2.add_child(UITheme.button("Form fleet", func():
+			toast(Game.form_fleet(a))
+			refresh()))
+	if Game.battles.has(a.planet) or Game.battles.has("deep_%d" % a.id):
+		var key: String = a.planet if Game.battles.has(a.planet) else "deep_%d" % a.id
+		row2.add_child(UITheme.button("⚔ Battle", func(): space_requested.emit(key)))
 
 
 func _army_text(a: Dictionary) -> String:

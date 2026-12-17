@@ -13,6 +13,11 @@ var vn: Control
 var battle: Control
 var planet_view: Control
 var army_screen: Control
+var space_view: Node
+var ship_view: Control
+var hail: Control
+var _alert: PanelContainer
+var _landing_pick: OptionButton
 var _away_panel: PanelContainer
 var _ui: Control
 var _title: Control
@@ -31,6 +36,11 @@ func _ready() -> void:
 	add_child(room)
 	room.army_requested.connect(_open_army)
 	Game.contact.connect(_on_contact)
+	Game.space_battle.connect(_on_space_battle)
+	Game.encounter.connect(_on_encounter)
+	Game.arrived_hostile.connect(_on_arrived_hostile)
+	room.space_requested.connect(_open_space)
+	room.ship_requested.connect(_open_ship)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
 
@@ -58,6 +68,20 @@ func _ready() -> void:
 	planet_view.closed.connect(_close_planet)
 	planet_view.import_requested.connect(_open_import)
 	_ui.add_child(planet_view)
+
+	space_view = preload("res://scripts/space/space_view.gd").new()
+	space_view.closed.connect(_close_space)
+	add_child(space_view)
+
+	ship_view = preload("res://scripts/ship_view.gd").new()
+	ship_view.hide()
+	_ui.add_child(ship_view)
+
+	hail = preload("res://scripts/hail_panel.gd").new()
+	hail.hide()
+	hail.fight_aboard.connect(_board_fight)
+	hail.fight_space.connect(_open_space)
+	_ui.add_child(hail)
 
 	army_screen = preload("res://scripts/army_screen.gd").new()
 	army_screen.hide()
@@ -176,6 +200,13 @@ func _next_battle() -> void:
 		Game.release_hold()
 		return
 	var pid: String = _battle_queue.pop_front()
+	_prompt.set_meta("planet", pid)
+	_next_battle_text(pid)
+	_prompt.show()
+	Sfx.play("alert")
+
+
+func _next_battle_text(pid: String) -> void:
 	var field := Game.field_squad(pid)
 	var rep := 0
 	if not field.is_empty():
@@ -194,13 +225,30 @@ func _next_battle() -> void:
 				if t.get("boss", false):
 					boss = t.name
 	var guns := Game.defence_of(pid)
-	_prompt_text.text = "Contact at %s!\n%d troopers on the field vs %d %s.%s" % [Game.planets[pid].name, rep,
+	_fill_landing(pid)
+	_prompt_text.text = "%s at %s!\n%d troopers on the field vs %d %s.%s" % ["Landing" if Game.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name, rep,
 		foes, "Hutt enforcers" if hutts else "droids", "\nDefences in orbit: %d" % guns if guns > 0 else ""]
 	if boss != "":
 		_prompt_text.text += "\n★ %s is here!" % boss
-	_prompt.set_meta("planet", pid)
-	_prompt.show()
-	Sfx.play("alert")
+
+
+## Which detachment goes down in the LAAT: one at a time.
+func _fill_landing(pid: String) -> void:
+	_landing_pick.clear()
+	var field := Game.field_squad(pid)
+	for a in Game.armies_at(pid, Game.REPUBLIC):
+		for sq in a.squads:
+			var fit := 0
+			for t in sq.troopers:
+				if not t.get("wounded", false):
+					fit += 1
+			if fit == 0:
+				continue
+			_landing_pick.add_item("Send %s (%d fit) from %s" % [sq.name, fit, a.name])
+			_landing_pick.set_item_metadata(_landing_pick.item_count - 1, {"army": a.id, "squad": sq.name})
+			if not field.is_empty() and field.squad == sq:
+				_landing_pick.select(_landing_pick.item_count - 1)
+	_landing_pick.visible = _landing_pick.item_count > 1
 
 
 func _fight(auto: bool) -> void:
@@ -217,6 +265,23 @@ func _fight(auto: bool) -> void:
 
 
 func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> void:
+	if pid == "boarding":
+		var e: Dictionary = battle.boarding
+		var a := Game.army_by_id(e.get("army_id", -1))
+		if not a.is_empty():
+			var keep := {}
+			for t in survivors.get(a.id, []):
+				keep[t.uid] = true
+			for sq in a.squads:
+				for t in sq.troopers:
+					if not keep.has(t.uid):
+						t.wounded = true
+		Game.finish_boarding(e, winner == Game.REPUBLIC)
+		Sfx.music("music_command")
+		room.visible = true
+		room.make_camera_current()
+		room.refresh()
+		return
 	if pid == "tutorial":
 		if winner == Game.REPUBLIC:
 			_play_story(TUTORIAL_END, _travel)
@@ -235,6 +300,93 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 func _report(pid: String, winner: String) -> void:
 	var name: String = Game.planets[pid].name
 	room.toast("Victory at %s! 🎉" % name if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % name)
+
+
+# ================================================================ space, ships, pirates
+
+func _on_space_battle(key: String) -> void:
+	var b: Dictionary = Game.battles.get(key, {})
+	if b.is_empty():
+		return
+	_show_alert("SPACE BATTLE", "Our ships are engaging over %s. It'll take hours: command it now or let your captains fight." % b.label,
+		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
+
+
+func _on_arrived_hostile(id: int) -> void:
+	var a := Game.army_by_id(id)
+	if a.is_empty() or not room.visible:
+		return
+	room.selected_army = a
+	room.selected_planet = a.planet
+	room.refresh()
+	room.toast("%s is at the edge of %s. Pass through, scout or siege?" % [a.name, Game.planets[a.planet].name])
+	Sfx.play("alert")
+
+
+func _on_encounter(e: Dictionary) -> void:
+	hail.open(e)
+
+
+func _board_fight(e: Dictionary) -> void:
+	var a := Game.army_by_id(e.army_id)
+	if a.is_empty():
+		return
+	room.visible = false
+	Sfx.music("music_battle")
+	battle.start_boarding(a, e)
+
+
+func _open_space(key: String) -> void:
+	if not Game.battles.has(key):
+		room.toast("That battle is already over.")
+		return
+	room.visible = false
+	if _alert:
+		_alert.hide()
+	Sfx.music("music_battle")
+	space_view.open(key)
+
+
+func _close_space() -> void:
+	Sfx.music("music_command")
+	room.visible = true
+	room.make_camera_current()
+	room.refresh()
+
+
+func _open_ship(id: int) -> void:
+	if _alert:
+		_alert.hide()
+	ship_view.open(id)
+
+
+func _show_alert(title: String, text: String, buttons: Array) -> void:
+	if _alert == null:
+		_alert = PanelContainer.new()
+		_alert.anchor_left = 0.5
+		_alert.anchor_right = 0.5
+		_alert.offset_left = -260
+		_alert.offset_right = 260
+		_alert.offset_top = 110
+		_alert.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.96), UITheme.ORANGE, 0, 16))
+		_ui.add_child(_alert)
+	for c in _alert.get_children():
+		c.queue_free()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_alert.add_child(col)
+	col.add_child(UITheme.label(title, 22, UITheme.ORANGE))
+	col.add_child(UITheme.label(text, 15, UITheme.TEXT, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	for bt in buttons:
+		var cb: Callable = bt[1]
+		row.add_child(UITheme.button(bt[0], func():
+			_alert.hide()
+			cb.call()))
+	_alert.show()
+	Sfx.play("alert")
 
 
 func _open_army() -> void:
@@ -416,5 +568,12 @@ func _build_prompt() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
+	_landing_pick = OptionButton.new()
+	_landing_pick.item_selected.connect(func(i: int):
+		var pid: String = _prompt.get_meta("planet", "")
+		var m: Dictionary = _landing_pick.get_item_metadata(i)
+		Game.landing_choice[pid] = m
+		_next_battle_text(pid))
+	col.add_child(_landing_pick)
 	row.add_child(UITheme.button("Fight it ⚔", func(): _fight(false)))
 	row.add_child(UITheme.button("Auto-resolve", func(): _fight(true)))

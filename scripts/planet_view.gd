@@ -169,15 +169,23 @@ func _slot_text(s: Dictionary) -> String:
 			return "REPUBLIC DOCK\nWaiting for troopers.\nAdd figures in your tracker!"
 		"factory":
 			var built := int(s.get("built", 0))
-			if built >= Game.FACTORY_MAX:
-				return "SHIP FACTORY\n%d ARC-170s built\nHangar full" % built
-			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s" % [built, Game.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
+			if built >= Game.FACTORY_MAX and not s.has("job"):
+				return "SHIP FACTORY\n%d ARC-170s built\nHangar full · click for hulls" % built
+			var jb: Dictionary = s.get("job", {})
+			if not jb.is_empty():
+				return "SHIP FACTORY\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, Game.duration_text(float(jb.ready_at) - Game._now())]
+			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s · click for hulls" % [built, Game.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
 		"infirmary":
-			if s.has("patient"):
-				var t := Game.trooper_by_uid(s.patient)
-				return "INFIRMARY\n%s\nback in %s" % [t.get("name", "?"), _clock(Game.seconds_left(s))]
+			var pts := Game.infirmary_patients(s)
+			var beds := Game.infirmary_beds(s)
+			var lines := ["INFIRMARY  %d/%d beds" % [pts.size(), beds]]
+			for pt in pts.slice(0, 3):
+				var t := Game.trooper_by_uid(pt.uid)
+				lines.append("%s · %s" % [t.get("name", "?"), _clock(maxi(0, int(float(pt.ready_at) - Game._now())))])
 			var n := Game.wounded_at(planet_id).size()
-			return "INFIRMARY\nBed free\n%s" % ("%d wounded waiting, click to admit" % n if n > 0 else "No wounded here")
+			if pts.size() < beds:
+				lines.append("%d wounded waiting, click" % n if n > 0 else "No wounded here")
+			return "\n".join(lines)
 	return "+ Build"
 
 
@@ -241,17 +249,41 @@ func _on_slot(i: int) -> void:
 				_popup_box.add_child(b)
 				_popup_box.add_child(UITheme.label(info.about, 13, UITheme.MUTED, true))
 		"infirmary":
-			if s.has("patient"):
-				return
-			_popup_box.add_child(UITheme.label("ADMIT A WOUNDED TROOPER", 20, UITheme.ORANGE))
+			var beds := Game.infirmary_beds(s)
+			var used := Game.infirmary_patients(s).size()
+			_popup_box.add_child(UITheme.label("INFIRMARY  ·  %d/%d BEDS" % [used, beds], 20, UITheme.ORANGE))
 			var wounded := Game.wounded_at(planet_id)
 			if wounded.is_empty():
 				_popup_box.add_child(UITheme.label("Nobody here is hurt right now. 👍", 15, UITheme.TEXT))
 			for t in wounded:
-				_popup_box.add_child(UITheme.button(t.name, func():
+				var wb := UITheme.button("Admit %s" % t.name, func():
 					Game.admit(planet_id, i, t.uid)
-					_popup.visible = false
-					refresh()))
+					refresh()
+					_on_slot(i))
+				wb.disabled = used >= beds
+				_popup_box.add_child(wb)
+			if beds < 5:
+				var ub := UITheme.button("Upgrade to 5 beds  ·  %d" % Game.INFIRMARY_UPGRADE, func():
+					Game.upgrade_infirmary(planet_id, i)
+					refresh()
+					_on_slot(i))
+				ub.disabled = Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE
+				_popup_box.add_child(ub)
+		"factory":
+			_popup_box.add_child(UITheme.label("SHIP FACTORY · SLIPWAY", 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("ARC-170s roll out on their own. Lay down one bigger hull at a time here.", 13, UITheme.MUTED, true))
+			var job: Dictionary = s.get("job", {})
+			if not job.is_empty():
+				_popup_box.add_child(UITheme.label("Building %s · ready in %s" % [Game.HULLS[job.hull].name, Game.duration_text(float(job.ready_at) - Game._now())], 15, UITheme.GOLD, true))
+			for h in Game.HULLS:
+				var info: Dictionary = Game.HULLS[h]
+				var hb := UITheme.button("%s  ·  %d credits  ·  %s" % [info.name, info.cost, Game.duration_text(info.hours * 3600.0)], func():
+					Game.message.emit(Game.order_hull(planet_id, i, h))
+					refresh()
+					_on_slot(i))
+				hb.disabled = not job.is_empty() or Game.credits[Game.REPUBLIC] < info.cost
+				_popup_box.add_child(hb)
+				_popup_box.add_child(UITheme.label(info.about, 12, UITheme.MUTED, true))
 		_:
 			return
 	_popup_box.add_child(UITheme.button("Close", func(): _popup.visible = false))

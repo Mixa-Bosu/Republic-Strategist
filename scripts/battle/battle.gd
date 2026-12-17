@@ -51,6 +51,7 @@ func _ready() -> void:
 
 func start(pid: String) -> void:
 	tutorial = false
+	boarding = {}
 	reserves.clear()
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
@@ -78,6 +79,28 @@ func start_tutorial() -> void:
 
 ## Your side: one detachment on the field, everyone else waits aboard (and
 ## comes through the battle untouched).
+## Pirates storm one of your ships: the crew fights in the corridors.
+var boarding := {}
+
+func start_boarding(a: Dictionary, e: Dictionary) -> void:
+	tutorial = false
+	reserves.clear()
+	boarding = e
+	var rep := []
+	reserves[a.id] = []
+	for sq in a.squads:
+		for t in sq.troopers:
+			if not t.get("wounded", false):
+				rep.append({"t": t, "army": a.id})
+	var foes := []
+	var names := ["Weequay Raider", "Trandoshan Brute", "Nikto Cutthroat", "Klatooinian Gunner", "Rodian Slicer", "Pirate Droid"]
+	for i in e.boarders:
+		foes.append({"t": {"name": names[i % names.size()], "rank": "corporal" if i == 0 else "private", "role": "",
+			"droid": true, "pirate": true, "uid": -100 - i}, "army": -1})
+	_begin("boarding", "ship", "Boarders aboard %s!" % a.name, rep, foes)
+	_log_msg("%s's crew is cutting through the hull. Hold the corridors!" % e.captain)
+
+
 func _field_pool(pid: String) -> Array:
 	var pool := []
 	var field := Game.field_squad(pid)

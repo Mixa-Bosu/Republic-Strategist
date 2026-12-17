@@ -126,6 +126,43 @@ const SHOP := [
 	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "Every clone aboard gets +1 health for good."},
 ]
 
+## Ship modules. Ordinary ones go on at shipyards; dark-market ones (dark)
+## only at the shady stations, and only on small ships.
+const MODULES := {
+	"medbay": {"name": "Med bay", "cost": 250, "about": "Heals the wounded aboard, one at a time (1 hour each)."},
+	"troop_bay": {"name": "Troop bay", "cost": 200, "about": "Room for 8 more troopers aboard."},
+	"guns": {"name": "Extra turbolasers", "cost": 350, "about": "+25% damage in space battles."},
+	"plating": {"name": "Hull plating", "cost": 300, "about": "+30% hull in space battles."},
+	"sensors": {"name": "Long-range sensors", "cost": 220, "about": "Pirates find you half as often."},
+	"recovery": {"name": "Recovery bay", "cost": 260, "about": "Lets this ship scoop up escape pods in battle."},
+	"baffles": {"name": "Sensor baffles", "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
+	"ghost": {"name": "Ghost cloak", "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
+	"smuggler_hold": {"name": "Smuggler's hold", "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
+}
+const MODULE_SLOTS := {"mixoo": 2, "frigate": 3, "venator": 4, "shuttle": 2, "dropship": 2, "command": 5}
+
+## Ship abilities in space battles. Your captains use them on their own when
+## you're away (if it makes sense); you can fire them by hand from the map.
+## cd = cooldown, dur = how long the effect lasts (seconds).
+const ABILITIES := {
+	"venator": [{"id": "launch", "name": "Launch ARC-170s", "cd": 7200.0, "about": "Two ARC-170 squadrons join the fight."},
+		{"id": "shields", "name": "Double front shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4× as fast for 30 min, guns at 70%."}],
+	"command": [{"id": "coordinate", "name": "Coordinate fire", "cd": 7200.0, "dur": 1800.0, "about": "Every ship of yours deals +25% for 30 min."},
+		{"id": "shields", "name": "Double front shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4× as fast for 30 min, guns at 70%."}],
+	"mixoo": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
+	"frigate": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
+	"shuttle": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 3600.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
+	"dropship": [{"id": "evade", "name": "Evasive manoeuvres", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."}],
+	"providence": [{"id": "vultures", "name": "Launch vultures", "cd": 7200.0}],
+	"lucrehulk": [{"id": "vultures", "name": "Launch vultures", "cd": 2700.0}],
+}
+const DARK_MARKETS := ["st_florrum", "st_rodia"]
+
+
+static func module_name(id: String) -> String:
+	return MODULES.get(id, {}).get("name", id)
+
+
 ## Separatist strongholds: take all of these to win the war.
 const CAPITALS := ["raxus", "geonosis", "muunilinst", "serenno", "mustafar"]
 

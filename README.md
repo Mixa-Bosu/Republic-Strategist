@@ -31,12 +31,38 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **Win** by taking the 5 Separatist strongholds: Raxus, Geonosis, Muunilinst, Serenno and Mustafar.
 - **Your planets:** click **Open planet** (or double-click it). 5 build slots, 1 open at the start:
   - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers. Who comes next is random, but troopers in detachments are favoured, most of all ones whose detachment already has clones in the field.
-  - **Infirmary:** put a wounded trooper in a bed, they're back in 20 real minutes.
-  - **Ship Factory:** builds an ARC-170 every 2 hours.
+  - **Infirmary:** 3 beds, each wounded trooper is back in 20 real minutes. Upgrade it (200 credits) for 5 beds.
+  - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
-- The game saves on its own. **Continue** on the title screen picks up where you left off.
+- The game saves on its own.
+
+## War in space
+
+- **Arriving at an enemy world:** your ship stops at the system edge and waits for your call (a "? orders" tag on the holotable):
+  - **Pass through:** keep flying. Hostile space is slower (×1.6 travel time), and a ship with lots of upgrades can be stopped and searched by customs: you lose time and maybe a module.
+  - **Scout:** small ships only (Mixoo-1, shuttles, dropships). Sit quietly in orbit and gather intel. Intel climbs over time (25% = garrison size, 50% = their ships, 75% = reinforcement timing, 100% = +15% damage in the siege), but so does the chance they spot you. Each hull has its own stealth.
+  - **Siege:** a 3-stage assault.
+    1. **Space battle**, live and slow: 6+ hours, longer with bigger fleets. Watch it in real time on a full-screen battle map (**Take command**), give orders (attack, focus fire, move, hold, collect pods, retreat) and fire ship abilities, or let your captains handle it. Lost ships eject escape pods: a recovery ship (dropship, or any ship with a recovery bay) can scoop them up, otherwise they drift to the nearest world. A Separatist world takes them prisoner until you liberate it.
+    2. **Landing:** win in orbit and your troops go down one detachment at a time (you pick who lands next). These are the normal 3D ground battles.
+    3. **Defence:** after you take the world, the Separatists hit back: a space fight and then a ground fight. Lose both and you're pushed back off the world.
+- **Abilities:** Venators launch ARC-170 squadrons and double front shields; the command ship coordinates the fleet's fire (+25%); small ships can make evasive manoeuvres. Lucrehulks and Providences launch vulture droid swarms. Turn **Auto abilities** off to fire everything by hand.
+- **Fleets:** select a ship and press **Form fleet** to group it with every ship in orbit. A fleet moves together at the speed of its slowest ship.
+- **Pirates and smugglers:** big ships can be yanked out of hyperspace mid-trip; small ships are faster but may get jumped and boarded when they drop out. Either way the pirate captain hails you on an open frequency: pay the toll, **haggle**, **bluff** or **threaten**, or fight. Boarders are fought aboard your ship as a ground battle; interdictions become a space battle.
+
+## Ships
+
+Click **⚙ Ship** on any ship for its own screen:
+
+- **Name and paint:** rename it and pick a colour scheme (Republic grey, 501st blue, 212th orange, 327th gold, 41st green and more). The paint shows on the holotable too.
+- **Crew:** see who's aboard (each hull has a troop capacity), move detachments between ships in the same orbit, or take on a garrison.
+- **Modules:** each hull has slots (Mixoo-1 2, frigate 3, Venator 4, command ship 5). Fit them at a world with a Ship Factory, or **order** the part (30% dearer) and a courier brings it in 2 hours wherever you are.
+  - Med bay (heals the wounded aboard, one at a time, an hour each), troop bay, extra turbolasers, hull plating, long-range sensors, recovery bay.
+  - **Dark market** (only at Florrum Market and the Rodian Trade Post): sensor baffles, a **ghost cloak** (once a day, completely invisible for 1 hour) and a smuggler's hold (customs never find your upgrades).
+- **Reputation:** ships earn it by winning battles: Unknown, Known, Respected, Feared, Legendary. Each level is +15% firepower. A lone enemy ship will flee from a Feared fleet, and pirates come less often (but the ones who still try are bigger).
+- **New hulls** from a Ship Factory: Ministry-class shuttle (300, 2 h, fastest and stealthiest), Republic dropship (450, 3 h, troop carrier with a recovery bay), Venator (1400, 12 h) and the Inexpugnable command ship (2200, 20 h).
+- Damaged ships repair slowly in orbit over your own worlds. **Continue** on the title screen picks up where you left off.
 - Controls: WASD or middle-drag to pan, right-drag or Q/E to turn, mouse wheel to zoom. In battle: Tab for the next trooper.
 
 ## Use your own army
@@ -76,7 +102,7 @@ Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your 
 
 ## Buildings
 
-Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (heals one trooper) and **Ship Factory** (builds an ARC-170 every 2 hours; more ship types later).
+Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded) and **Ship Factory** (ARC-170s and new hulls).
 
 ## Write story scenes
 
@@ -121,7 +147,7 @@ assets/                   your art, models and music
 ## Credits
 
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
-- 327th clone trooper and officer models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- 327th clone trooper, officer and medic models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
 - B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
@@ -129,6 +155,11 @@ assets/                   your art, models and music
 - Venator: ["Venator Class Star Destroyer"](https://skfb.ly/6VUKX) by ForkyForklift, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Republic frigate (Mixoo-1): ["Star Wars Republic Frigate"](https://skfb.ly/6RNL6) by iedalton, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - ARC-170: ["Star wars ship"](https://skfb.ly/6yxIo) by Mark Bai, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Command ship: ["Star Wars: Inexpugnable Tactical Command Ship"](https://skfb.ly/or9GH) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Dropship: ["Star Wars: Republic Dropship"](https://skfb.ly/o7WrW) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Shuttle: ["Star Wars: Ministry-class Shuttle"](https://skfb.ly/o7VNs) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Lucrehulk: ["Lucrehulk-class Battleship (Unfinished/WIP)"](https://skfb.ly/oHM8t) by [DrEgguin](https://sketchfab.com/DrEgguin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Snowy cliffs (Mygeeto battles): ["Rock terrain with melting snow"](https://skfb.ly/oEBFn) by Lassi Kaukonen, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
 - Sound effects in `assets/audio/sfx/` and the background music in `assets/audio/music/` were synthesised from scratch for this game.
-- The droid, gunship, fighter, Venator and planet models were simplified and their textures shrunk to keep the download small.
+- The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, rock and planet models were simplified (the command ship's shading was also recalculated) and their textures shrunk to keep the download small.
