@@ -115,6 +115,12 @@ var hold := false            # main.gd holds the clock while a battle is being f
 var away := {}               # what happened while you were away (filled by catch_up)
 var _quiet := false          # no alert sounds while catching up
 var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
+## Pre-game option (difficulty screen): write every promotion of a tracker
+## clone to clone-army-promotions.json next to the tracker export, for the
+## tracker's "Import promotions" button. promo_feed is that file's list.
+var sync_promotions := false
+var promo_feed: Array = []
+const PROMO_FILE := "clone-army-promotions.json"
 var last_drop_day := ""      # local date of the last daily supply drop
 var drop_streak := 0
 var generals_down := {}      # general id -> true once beaten
@@ -200,6 +206,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 		for e in planets[pid].fleet:
 			e.xp = int(diff().enemy_xp)
 	promotions.clear()
+	promo_feed.clear()
 	generals_down.clear()
 	bounties.clear()
 	standing = 0
@@ -2063,6 +2070,7 @@ func save_game() -> void:
 		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2126,6 +2134,8 @@ func load_game() -> bool:
 		if String(k).begins_with("winks_"):
 			story.done[String(k).replace("winks_", "chime_")] = true
 	difficulty = data.get("difficulty", "warrior")
+	sync_promotions = bool(data.get("sync_promotions", false))
+	promo_feed = data.get("promo_feed", [])
 	for pid in planets:
 		if not planets[pid].has("fleet"):
 			planets[pid].fleet = guard_fleet(pid)
@@ -2160,6 +2170,11 @@ func award_xp(t: Dictionary, n: int) -> void:
 	t.rank = PROMO_LADDER[i + 1]
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
+	if sync_promotions and String(t.get("tracker_id", "")) != "":
+		promo_feed.append(promotions[0].duplicate())
+		if promo_feed.size() > 500:
+			promo_feed.pop_front()
+		write_promo_file()
 	if not _quiet:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
 
@@ -2177,6 +2192,27 @@ func xp_progress(t: Dictionary) -> String:
 	if i == -1 or i >= PROMO_LADDER.size() - 1:
 		return ""
 	return "XP %d/%d" % [int(t.get("xp", 0)), _promo_need(t.rank)]
+
+
+## Where the promotions file goes: beside the tracker export (so it's in the
+## same folder you just downloaded it to), else the game's own data folder.
+func promo_file_path() -> String:
+	if tracker_path != "" and DirAccess.dir_exists_absolute(tracker_path.get_base_dir()):
+		return tracker_path.get_base_dir().path_join(PROMO_FILE)
+	return ProjectSettings.globalize_path("user://" + PROMO_FILE)
+
+
+## Rewrites the whole file (the tracker skips promotions it already has).
+func write_promo_file() -> bool:
+	var list := []
+	for p in promo_feed:
+		list.append({"tracker_id": p.tracker_id, "name": p.name, "num": p.num,
+			"from": p.from, "to": p.to, "at": int(p.at)})
+	var f := FileAccess.open(promo_file_path(), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify({"v": 1, "app": "republic-strategist", "promotions": list}, " "))
+	return true
 
 
 ## Promotions as text you can paste next to your tracker.

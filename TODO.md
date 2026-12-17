@@ -14,6 +14,8 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Pirate ships:** all CR120 for now. More hulls later.
 
 ## Ideas (not approved yet)
+- [ ] Title shot extras: a short voice line or quote under each clone's name, and his relationship level once you have a save.
+- [ ] Sync the fallen to the tracker the same way (a KIA mark on his card).
 - [ ] A memorial wall in the hub with the names of the fallen.
 - [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus).
 - [ ] A loyalty mission at the end of each story clone's storyline.

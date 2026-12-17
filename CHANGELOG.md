@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.14 (Dec 17): Title cast and tracker sync
+- **Main menu:** an XCOM-style character shot on the right. The story clones take turns, one every 8 seconds, half in shadow under a warm side light with a cold rim. Fallen clones drop out of the rotation.
+- **Sync promotions to tracker?** A tick box on the difficulty screen (needs a linked tracker). With it on, every promotion of a tracker clone is written to `clone-army-promotions.json` next to your tracker export. Army > Promotions shows where the file is.
+- **Clone army tracker Update 2.4:** Barracks > Backup and restore > **Import promotions** reads that file and updates the ranks. Promotions it already has are skipped, so you can import as often as you like.
+
 ## v0.13 (Dec 17): One-model bodygroups
 - Unassigned clones now use a single model with every attachment as its own part (Casper's AllAttachments FBX). Parts are shown and hidden in code instead of switching between combo models.
 - The trooper panel's bodygroups: Helmet, Binoculars (none/down/up), Backpack, plus **Hair** (16 cuts) and **Facial hair** (7 styles) when the helmet is off.

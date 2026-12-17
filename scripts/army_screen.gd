@@ -393,6 +393,17 @@ func _promotions() -> Control:
 	var info := UITheme.label("Clones earn XP in battle: 1 for fighting, 1 for winning, 1 per kill. Enough XP and they go up a rank (up to Captain).", 14, UITheme.MUTED, true)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(info)
+	if Game.sync_promotions:
+		var srow := HBoxContainer.new()
+		srow.add_theme_constant_override("separation", 12)
+		col.add_child(srow)
+		var note := UITheme.label("⟳ Tracker sync on: promotions go to %s" % Game.promo_file_path(), 14, UITheme.GOLD, true)
+		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		note.set_meta("help", "In the tracker: Barracks > Backup and restore > Import promotions, then pick this file. Already-imported promotions are skipped, so import as often as you like.")
+		srow.add_child(note)
+		srow.add_child(UITheme.button("Show file", func():
+			Game.write_promo_file()
+			OS.shell_show_in_file_manager(Game.promo_file_path())))
 	if Game.promotions.is_empty():
 		col.add_child(UITheme.label("No promotions yet. Get your troops into a fight!", 16, UITheme.TEXT))
 		return col

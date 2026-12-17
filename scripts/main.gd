@@ -643,12 +643,19 @@ func _build_title() -> void:
 	sub.add_theme_font_override("font", UITheme.font(300))
 	sub.position = Vector2(100, 132)
 	_title.add_child(sub)
+	# XCOM-style: a story clone on the right, half in shadow, rotating.
+	var cast := TitleCast.new()
+	cast.anchor_left = 1.0
+	cast.anchor_right = 1.0
+	cast.anchor_bottom = 1.0
+	cast.offset_left = -620
+	_title.add_child(cast)
 	var row := HBoxContainer.new()
 	row.anchor_top = 0.5
 	row.anchor_bottom = 0.5
 	row.offset_left = 96
 	row.offset_top = -120
-	row.offset_right = 96 + 4 * 250
+	row.offset_right = 96 + 4 * 205
 	row.offset_bottom = 150
 	row.add_theme_constant_override("separation", 0)
 	_title.add_child(row)
@@ -659,7 +666,7 @@ func _build_title() -> void:
 		MenuTile.make("Link tracker", "link", _open_import),
 		MenuTile.make("Quit", "quit", func(): get_tree().quit()),
 	]:
-		b.custom_minimum_size = Vector2(250, 270)
+		b.custom_minimum_size = Vector2(205, 270)
 		row.add_child(b)
 	_title_note = UITheme.label("", 14, UITheme.MUTED, true)
 	_title_note.anchor_top = 1.0

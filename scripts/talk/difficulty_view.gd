@@ -14,6 +14,8 @@ var _tag: Label
 var _about: Label
 var _details: VBoxContainer
 var _go: Button
+var _sync: Button
+var _sync_on := false
 
 
 func _ready() -> void:
@@ -51,7 +53,7 @@ func _ready() -> void:
 	panel.offset_left = -400
 	panel.offset_right = -40
 	panel.offset_top = 150
-	panel.offset_bottom = 560
+	panel.offset_bottom = 600
 	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.95), UITheme.BLUE, 18))
 	add_child(panel)
 	var col := VBoxContainer.new()
@@ -74,6 +76,13 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
+	# XCOM-style option checkbox at the bottom of the panel.
+	_sync = _option("Sync promotions to tracker?")
+	col.add_child(_sync)
+	var rule2 := ColorRect.new()
+	rule2.color = Color(UITheme.BLUE, 0.3)
+	rule2.custom_minimum_size.y = 1
+	col.add_child(rule2)
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 10)
 	col.add_child(brow)
@@ -84,7 +93,7 @@ func _ready() -> void:
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brow.add_child(_go)
 
-	var hint := UITheme.label("◀ ▶  CHOOSE   ·   ENTER  BEGIN   ·   ESC  BACK", 14, UITheme.MUTED)
+	var hint := UITheme.label("◀ ▶  CHOOSE   ·   ENTER  BEGIN   ·   S  SYNC   ·   ESC  BACK", 14, UITheme.MUTED)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 64
@@ -97,7 +106,44 @@ func _ready() -> void:
 func open() -> void:
 	show()
 	move_to_front()
+	_sync_on = Game.sync_promotions and Game.tracker_path != ""
+	_sync.disabled = Game.tracker_path == ""
+	_sync.set_meta("help", _sync_help())
+	_sync.queue_redraw()
 	_select(ORDER.find(Game.difficulty) if ORDER.has(Game.difficulty) else 1)
+
+
+## One option row: text on the left, a square tick box on the right.
+func _option(text: String) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.custom_minimum_size = Vector2(0, 40)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(func():
+		_sync_on = not _sync_on
+		b.queue_redraw())
+	b.draw.connect(func():
+		var off := b.disabled
+		var hot := b.is_hovered() and not off
+		var col := UITheme.MUTED if off else (UITheme.ORANGE if hot else UITheme.TEXT)
+		b.draw_string(UITheme.font(), Vector2(4, 26), text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
+		if off:
+			b.draw_string(UITheme.font(), Vector2(4, 40), "Link your tracker on the title screen first", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
+		var r := Rect2(b.size.x - 34, 8, 24, 24)
+		b.draw_rect(r, Color(0, 0.02, 0.05, 0.9))
+		b.draw_rect(r, col, false, 2.0)
+		if _sync_on:
+			b.draw_rect(r.grow(-6), UITheme.ORANGE))
+	b.mouse_entered.connect(b.queue_redraw)
+	b.mouse_exited.connect(b.queue_redraw)
+	return b
+
+
+func _sync_help() -> String:
+	if Game.tracker_path == "":
+		return "Link your clone army tracker first (Link tracker on the title screen)."
+	return "Every time one of your tracker clones is promoted, the game writes it to %s.\nIn the tracker: Barracks > Backup and restore > Import promotions, and pick that file." % Game.promo_file_path()
 
 
 func _card(i: int) -> Button:
@@ -155,6 +201,7 @@ func _select(i: int) -> void:
 
 func _confirm() -> void:
 	Sfx.play("ui_confirm")
+	Game.sync_promotions = _sync_on and Game.tracker_path != ""
 	hide()
 	chosen.emit(ORDER[_pick])
 
@@ -163,6 +210,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey) or not event.pressed:
 		return
 	match event.keycode:
+		KEY_S:
+			if not _sync.disabled:
+				_sync.pressed.emit()
 		KEY_LEFT, KEY_A:
 			_select(_pick - 1)
 		KEY_RIGHT, KEY_D:
