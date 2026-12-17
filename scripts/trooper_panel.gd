@@ -320,5 +320,8 @@ func _stat(title: String, value: String, col: Color, help: String) -> PanelConta
 	c.add_child(UITheme.label(title, 11, UITheme.MUTED))
 	var v := UITheme.label(value, 19, col)
 	v.add_theme_font_override("font", UITheme.kfont())
+	v.clip_text = true
+	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.tooltip_text = value
 	c.add_child(v)
 	return p

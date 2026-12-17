@@ -38,7 +38,7 @@ Tessek: Regulations are clear. It's your call, Commander. Orders?
 [label honest]
 [set opening honest]
 Tessek: Your hands remember even if your head doesn't, sir. We'll be right beside you.
-Tessek: Vale, Winks, Sully, Torque: on me. Pike, back with us as soon as Minks is safe.
+Tessek: Vale, Chime, Sully, Torque: on me. Pike, back with us as soon as Minks is safe.
 [jump to_battle]
 
 [label confident]

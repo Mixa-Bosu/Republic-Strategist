@@ -141,7 +141,7 @@ func _build_room() -> void:
 	leaner.position = Vector3(-1.24, 0.08, -1.24)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
-	_crew["winks"] = leaner     # Winks leans over the map, dreaming of the front
+	_crew["chime"] = leaner     # Chime leans over the map, dreaming of the front
 	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
 	watcher.pose = "behind"
 	watcher.position = Vector3(2.6, 0.08, -1.3)

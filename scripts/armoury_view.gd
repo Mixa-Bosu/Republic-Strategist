@@ -83,7 +83,7 @@ func _ready() -> void:
 	_title = UITheme.label("ARMOURY", 34, UITheme.ORANGE)
 	_title.custom_minimum_size.x = 190
 	head.add_child(_title)
-	for k in [["troops", "Troopers", "Your clones, with Lt. Rook."], ["ships", "Ships", "Your ships, with Sgt Hunker."]]:
+	for k in [["troops", "Troopers", "Your clones, with Lt. Rook."], ["ships", "Ships", "Your ships, with Sgt Hunker."], ["memorial", "Memorial", "The clones who didn't come back."]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.flat = true
 		tb.set_meta("help", k[2])
@@ -247,7 +247,7 @@ func _build_stage() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40
 	_view.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.45, 4.4), Vector3(0, 1.0, 0), Vector3.UP)
+	cam.look_at_from_position(Vector3(0, 1.45, 2.25), Vector3(0, 1.25, 0), Vector3.UP)   # upper body, a little zoomed out (Casper)
 
 
 func open(which := "") -> void:
@@ -262,7 +262,7 @@ func open(which := "") -> void:
 		if r.ok:
 			_units = r.units
 	var ships := mode == "ships"
-	_title.text = "HANGAR" if ships else "ARMOURY"
+	_title.text = "HANGAR" if ships else ("MEMORIAL" if mode == "memorial" else "ARMOURY")
 	for k in _tabs:
 		var on: bool = k == mode
 		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.MUTED)
@@ -381,6 +381,9 @@ func _rebuild() -> void:
 	if mode == "ships":
 		_rebuild_ships()
 		return
+	if mode == "memorial":
+		_rebuild_memorial()
+		return
 	var all := _troopers()
 	_count.text = "%d clones" % all.size()
 	var tree := {}
@@ -430,6 +433,63 @@ func _rebuild() -> void:
 		for t in Game.fallen:
 			flow.add_child(_card({"t": t, "squad": "", "army": {}}))
 		_list.add_child(flow)
+
+
+## The Memorial (Casper): every clone killed in action, newest first.
+func _rebuild_memorial() -> void:
+	_count.text = "%d fallen" % Game.fallen.size()
+	if Game.fallen.is_empty():
+		_list.add_child(UITheme.label("Nobody on the wall yet. Keep it that way, sir.", 15, UITheme.MUTED))
+		return
+	_list.add_child(UITheme.label("THEY DIDN'T COME BACK. REMEMBER THEM.", 15, UITheme.ACCENT))
+	for t in Game.fallen:
+		var e := {"t": t, "squad": "", "army": {}}
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 84)
+		b.add_theme_stylebox_override("normal", UITheme.box(Color(0.16, 0.03, 0.04, 0.85), Color(UITheme.ACCENT, 0.8), 4, 8))
+		b.add_theme_stylebox_override("hover", UITheme.box(Color(0.24, 0.05, 0.06, 0.95), UITheme.ACCENT, 4, 8))
+		b.set_meta("help", "Click for his full service record.")
+		b.pressed.connect(func():
+			_panel.show_trooper(e, _scroll.get_global_rect())
+			say(_about(e), "arc"))
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 14)
+		UITheme.fill(row)
+		row.offset_left = 8
+		row.offset_top = 6
+		row.offset_bottom = -6
+		b.add_child(row)
+		var pic := TextureRect.new()
+		pic.texture = _head_tex(TrooperRig.look_for(t))
+		pic.custom_minimum_size = Vector2(72, 72)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.modulate = Color(0.55, 0.5, 0.5)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pic)
+		var col := VBoxContainer.new()
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var nm := UITheme.label("%s  %s" % [String(Ranks.info(t.rank).short), String(t.name).to_upper()], 20, UITheme.TEXT)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(nm)
+		var fell: Dictionary = t.get("fell", {})
+		var hist: Array = t.get("battles", [])
+		var kills := 0
+		for h in hist:
+			kills += int(h.get("kills", 0))
+		var sub := UITheme.label("KIA at %s  ·  %s  ·  %d battle%s, %d droid%s down" % [fell.get("p", "?"),
+			Time.get_date_string_from_unix_time(int(fell.get("at", 0))), hist.size(), "" if hist.size() == 1 else "s", kills, "" if kills == 1 else "s"], 13, Color("ff8a8a"))
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(sub)
+		if String(t.get("num", "")) != "":
+			var num := UITheme.label(String(t.num), 12, UITheme.MUTED)
+			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(num)
+		_list.add_child(b)
 
 
 func _rebuild_ships() -> void:
@@ -500,6 +560,11 @@ func _card(e: Dictionary) -> Control:
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fb := UITheme.box(Color(0.05, 0.1, 0.18).lerp(Color(r.c), 0.12), Color(Color(r.c) if t.rank != "private" else UITheme.LINE, 0.6), 3, 0)
+	if t.has("fell"):
+		# Killed in action: red highlight (Casper).
+		fb = UITheme.box(Color(0.25, 0.03, 0.04, 0.9), UITheme.ACCENT, 3, 0)
+		fb.set_border_width_all(2)
+		b.add_theme_stylebox_override("normal", UITheme.box(Color(0.14, 0.02, 0.03, 0.9), UITheme.ACCENT, 4, 6))
 	frame.add_theme_stylebox_override("panel", fb)
 	col.add_child(frame)
 	var pic := TextureRect.new()
@@ -518,11 +583,11 @@ func _card(e: Dictionary) -> Control:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.position = Vector2(6, 4)
 		pic.add_child(tag)
-	var name := UITheme.label(String(t.name), 14, UITheme.TEXT)
-	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name.custom_minimum_size.x = CARD.x - 12
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(name)
+	var nm_lbl := UITheme.label(String(t.name), 14, UITheme.TEXT)
+	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm_lbl.custom_minimum_size.x = CARD.x - 12
+	nm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(nm_lbl)
 	var sub := UITheme.label(r.n if String(t.get("role", "")) == "" else (String(t.role) if String(r.short) == "" else "%s · %s" % [r.short, t.role]), 11, Color(r.c) if t.rank != "private" else UITheme.MUTED)
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.custom_minimum_size.x = CARD.x - 12

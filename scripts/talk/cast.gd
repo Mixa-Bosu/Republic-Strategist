@@ -18,8 +18,8 @@ const CAST := {
 		"bio": "Never without his macrobinoculars. Sees the droids before they see us."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
-		"bio": "By the book, every page of it. Runs the hub consoles and keeps Winks on task."},
-	"winks": {"name": "Private Winks", "short": "Pte Winks", "rank": "private", "role": "Command hub",
+		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
+	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Command hub",
 		"look": "", "col": "f08a24", "start_rel": 10,
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it."},
 	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
@@ -33,20 +33,20 @@ const CAST := {
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
-## Where they stand in the command room (hub). Vale and Winks only live here
+## Where they stand in the command room (hub). Vale and Chime only live here
 ## after the tutorial. Anyone killed in battle is gone from the hub for good.
-const HUB := ["minks", "rook", "hunker", "pike", "vale", "winks", "tessek", "sully", "torque"]
+const HUB := ["minks", "rook", "hunker", "pike", "vale", "chime", "tessek", "sully", "torque"]
 
 ## The tutorial squad aboard Mixoo-1 (besides you).
 const TUTORIAL := [
 	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "Spotter"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
-	{"id": "winks", "num": "CT-3341", "rank": "private", "role": ""},
+	{"id": "chime", "num": "CT-3341", "rank": "private", "role": ""},
 	{"id": "pike", "num": "CT-8830", "rank": "private", "role": "Medic"},
 	{"id": "sully", "num": "CT-6604", "rank": "private", "role": ""},
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
 ]
-const HUB_ONLY := ["vale", "winks"]   # leave the army after the tutorial
+const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 
 ## The company they all belong to (Casper: a company of the 327th, we named it).
 const COMPANY := "Dawnbreaker Company"

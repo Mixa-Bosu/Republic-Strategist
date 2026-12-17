@@ -112,13 +112,13 @@ const PLOT := {
 	"vale": [
 		{"id": "vale_1", "title": "By the book", "turn": 0, "rel": 0, "nodes": {
 			"start": {"say": ["Private Vale, sir. Hub operations. All consoles nominal, all logs filed, all regulations observed.",
-				"winks|He's also alphabetised the caf.", "Regulation 7-12 recommends orderly supply storage, Winks."],
+				"chime|He's also alphabetised the caf.", "Regulation 7-12 recommends orderly supply storage, Chime."],
 				"opts": [["\"Good work, Vale.\"", "good", 6], ["\"Alphabetised the caf?\"", "caf", 3]]},
 			"good": {"say": ["Thank you, sir. If you need anything filed, cross-referenced or colour-coded, I'm here."], "opts": [["\"I'll keep that in mind.\"", "", 1]]},
-			"caf": {"say": ["By roast, sir. Then by origin. Then alphabetically.", "winks|Kill me."], "opts": [["*Laugh.", "", 2]]},
+			"caf": {"say": ["By roast, sir. Then by origin. Then alphabetically.", "chime|Kill me."], "opts": [["*Laugh.", "", 2]]},
 		}},
-		{"id": "vale_2", "title": "Keeping Winks grounded", "turn": 40, "rel": 20, "nodes": {
-			"start": {"say": ["Sir, can I ask a favour? Winks keeps putting in transfer requests to the front.",
+		{"id": "vale_2", "title": "Keeping Chime grounded", "turn": 40, "rel": 20, "nodes": {
+			"start": {"say": ["Sir, can I ask a favour? Chime keeps putting in transfer requests to the front.",
 				"He's the best signals man I've ever seen. Out there he's one more rifle. In here he saves whole squads.",
 				"Could you tell him? He listens to you."],
 				"opts": [["\"I'll talk to him.\"", "yes", 6], ["\"Shouldn't that be his choice?\"", "choice", 2]]},
@@ -126,16 +126,16 @@ const PLOT := {
 			"choice": {"say": ["...By regulation, sir, yes.", "I'd just rather he came home."], "opts": [["\"That's fair.\"", "", 3]]},
 		}},
 	],
-	"winks": [
-		{"id": "winks_1", "title": "Stuck inside", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Sir. Winks. Signals. Professional console-watcher. Sometimes I watch two consoles at once.",
+	"chime": [
+		{"id": "chime_1", "title": "Stuck inside", "turn": 0, "rel": 0, "nodes": {
+			"start": {"say": ["Sir. Chime. Signals. Professional console-watcher. Sometimes I watch two consoles at once.",
 				"You've been out there. Proper fighting. What's it like?"],
 				"opts": [["\"Loud. Scary. You're better off here.\"", "here", 2], ["\"You'd do well out there.\"", "field", 3], ["\"Your work here matters.\"", "matters", 5]]},
 			"here": {"say": ["Everyone says that.", "vale|Because it's true.", "...Yeah, yeah."], "opts": [["*Shrug.", "", 1]]},
 			"field": {"say": ["Right? RIGHT? Vale, did you hear that?", "vale|I heard a commander being polite."], "opts": [["*Laugh.", "", 2]]},
 			"matters": {"say": ["...Huh. Nobody puts it like that.", "Okay. One more shift."], "opts": [["\"One more shift.\"", "", 2]]},
 		}},
-		{"id": "winks_2", "title": "The transfer request", "turn": 60, "rel": 20, "nodes": {
+		{"id": "chime_2", "title": "The transfer request", "turn": 60, "rel": 20, "nodes": {
 			"start": {"say": ["Sir, I put in another transfer. Front-line signals. I want to be where it counts.",
 				"Vale's got his face on. He thinks I'm going to get myself killed."],
 				"opts": [["\"You count most right here.\"", "stay", 6], ["\"I'll approve it.\"", "go", -3], ["\"Why do you want to go so badly?\"", "why", 4]]},
@@ -205,8 +205,8 @@ const ASK := {
 			"Command made it official a month later. They never sent the other two hundred and sixty-nine anything.", "*Rook clears his throat.", "We done, sir?"]]],
 	"hunker": [["\"Best ship you've flown?\"", ["Venator, obviously. Turns like a moon, hits like ten.", "Second best: a stolen Hutt yacht. Long story. Different moustache era."]],
 		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]]],
-	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Winks has been told twice to stop drawing on the holotable."]]],
-	"winks": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]]],
+	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]]],
+	"chime": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
 		["\"What's the company badge mean?\"", ["The gold sun on the pauldron? Sunrise over Kerrow Reach, sir. Dawnbreaker Company.", "I joined after. The old hands don't talk about that night much. Rook never does."]]],
 	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]]],
@@ -232,8 +232,8 @@ const MOURN := {
 	"pike": ["I couldn't get to {name} in time, sir. I keep running it back.", "Don't ask me if I'm alright. Ask me tomorrow."],
 	"sully": ["...{name}.", "*Sully just shakes his head."],
 	"torque": ["Fixed {name}'s kit this morning before I remembered. Didn't know what to do with it after."],
-	"vale": ["I've filed the report on {name}, sir. Every page. It didn't help.", "Winks hasn't drawn on the holotable since {name}. I almost miss it."],
-	"winks": ["Wanted the field so bad. Then {name}... Maybe the console's not so bad.", "vale|He means he misses {name}, sir. We all do."],
+	"vale": ["I've filed the report on {name}, sir. Every page. It didn't help.", "Chime hasn't drawn on the holotable since {name}. I almost miss it."],
+	"chime": ["Wanted the field so bad. Then {name}... Maybe the console's not so bad.", "vale|He means he misses {name}, sir. We all do."],
 }
 const MOURN_ANY := ["We lost {name}, sir. Feels wrong, carrying on like normal."]
 
@@ -256,7 +256,7 @@ const CHAT := {
 	"rook": ["Sir.", "Droids don't sleep. Neither do I.", "If this is small talk, I'm busy."],
 	"hunker": ["Is it me or does the Venator smell like a moustache shop today?", "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump."],
 	"vale": ["All logs current, sir.", "Regulation 3-4 suggests a ten-minute break every four hours. I've scheduled yours."],
-	"winks": ["Another day, another console.", "Vale caught me drawing a tooka on the holotable again."],
+	"chime": ["Another day, another console.", "Vale caught me drawing a tooka on the holotable again."],
 	"tessek": ["Eyes up, sir.", "Clear skies so far."],
 	"pike": ["Drink some water, sir. Augments run hot.", "Stop scratching the arm."],
 	"sully": ["Sir.", "*Sully nods."],

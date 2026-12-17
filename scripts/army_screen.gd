@@ -357,10 +357,10 @@ func _card(e: Dictionary) -> Control:
 		badge.offset_right = -4
 		badge.offset_bottom = -4
 		frame.add_child(badge)
-	var name := UITheme.label(t.name, 16, UITheme.TEXT)
-	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name.custom_minimum_size.x = CARD.x - 12
-	col.add_child(name)
+	var nm_lbl := UITheme.label(t.name, 16, UITheme.TEXT)
+	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nm_lbl.custom_minimum_size.x = CARD.x - 12
+	col.add_child(nm_lbl)
 	var sub := UITheme.label(r.n if t.get("role", "") == "" else "%s · %s" % [r.n, t.role], 12, UITheme.MUTED)
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.custom_minimum_size.x = CARD.x - 12

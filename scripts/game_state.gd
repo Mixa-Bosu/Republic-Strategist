@@ -326,7 +326,7 @@ func arrive_home() -> void:
 	p.slots = []
 	for i in SLOT_COUNT:
 		p.slots.append({"unlocked": i == 0, "kind": ""})
-	# Vale and Winks stay in the command hub from now on.
+	# Vale and Chime stay in the command hub from now on.
 	for sq in mixoo.squads:
 		sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.HUB_ONLY)
 	var ven := make_venator()
@@ -496,10 +496,10 @@ static func duration_text(sec: float) -> String:
 	var m := int(sec / 60.0)
 	if m < 60:
 		return "%d min" % m
-	var h := m / 60
+	var h := floori(m / 60.0)
 	if h < 48:
 		return "%d h %d min" % [h, m % 60] if m % 60 != 0 else "%d h" % h
-	return "%d days" % (h / 24)
+	return "%d days" % floori(h / 24.0)
 
 
 ## Where a moving army is between two worlds: {"from", "to", "t"} (t = 0..1).
@@ -715,7 +715,7 @@ func _advance_fleets() -> void:
 
 
 ## Your ship drops out of hyperspace at a world.
-func _republic_arrives(a: Dictionary, from: String, path: Array) -> void:
+func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 	var p: Dictionary = planets[a.planet]
 	# A space battle is already raging here: warships drop in and join it.
 	if battles.has(a.planet) and str(battles[a.planet].get("over", "")) == "" and a.has("ship") \
@@ -1439,7 +1439,7 @@ func enemy_siege_seconds_left(pid: String) -> float:
 
 static func clock_text(sec: float) -> String:
 	if sec < 3600.0:
-		return "%d:%02d" % [int(sec) / 60, int(sec) % 60]
+		return "%d:%02d" % [floori(sec / 60.0), int(sec) % 60]
 	return duration_text(sec)
 
 
@@ -1643,8 +1643,8 @@ func _plan_offensive() -> void:
 func _end_op() -> void:
 	ai_op = {}
 	# One step shorter per day of war, never under 2 hours.
-	var gap_min: int = maxi(12, AI_OP_GAP[0] - turn / 144)
-	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - turn / 144)
+	var gap_min: int = maxi(12, AI_OP_GAP[0] - floori(turn / 144.0))
+	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - floori(turn / 144.0))
 	ai_next_op = turn + int(randi_range(gap_min, gap_max) * float(diff().op_gap))
 
 
@@ -1708,10 +1708,13 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 				for t in s.troopers:
 					if keep.has(t.uid) or t.get("wounded", false):
 						continue   # stood, or was already hurt and sat it out
-					if not t.get("hero", false) and randf() < odds:
+					# Casper: the first time a clone goes down he's always just
+					# wounded. Only a clone who's been wounded before can die.
+					if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
 						dead.append([s, t])
 					else:
 						t.wounded = true
+						t.scarred = true
 			for d in dead:
 				d[0].troopers.erase(d[1])
 				_killed(d[1], planet_id)
@@ -1736,7 +1739,8 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 	changed.emit()
 
 
-## How likely a downed clone is killed rather than wounded.
+## How likely a downed clone is killed rather than wounded (only once he's
+## been wounded before: the first time is always just a wound).
 const KIA_WON := 0.15
 const KIA_LOST := 0.35
 
@@ -1883,9 +1887,9 @@ func auto_resolve(planet_id: String) -> String:
 	if not field.is_empty():
 		for u in sides[REPUBLIC]:
 			award_xp(u.t, 2 if sides[CIS].is_empty() else 1)
-		var standing: Array = sides[REPUBLIC].map(func(u): return u.t)
+		var still_up: Array = sides[REPUBLIC].map(func(u): return u.t)
 		for t in fought:
-			log_fight(t, planet_id, sides[CIS].is_empty(), 0, not standing.has(t))
+			log_fight(t, planet_id, sides[CIS].is_empty(), 0, not still_up.has(t))
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
@@ -2033,8 +2037,8 @@ func story_pct() -> float:
 ## Separatist strongholds fallen.
 func war_pct() -> float:
 	var share: float = progress().get(REPUBLIC, 0.0)
-	var fallen := float(Galaxy.CAPITALS.size() - capitals_left()) / Galaxy.CAPITALS.size()
-	return clampf(0.5 * share + 0.5 * fallen, 0.0, 1.0)
+	var taken := float(Galaxy.CAPITALS.size() - capitals_left()) / Galaxy.CAPITALS.size()
+	return clampf(0.5 * share + 0.5 * taken, 0.0, 1.0)
 
 
 # ================================================================ save / load
@@ -2113,6 +2117,14 @@ func load_game() -> bool:
 	eco = data.get("eco", preload("res://scripts/economy.gd").fresh())
 	story = data.get("story", {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}})
 	fallen = data.get("fallen", [])
+	# Casper renamed Pte Winks to Pte Chime (Dec 17): carry old saves over.
+	for k in ["rel", "dead"]:
+		if story.get(k, {}).has("winks"):
+			story[k]["chime"] = story[k]["winks"]
+			story[k].erase("winks")
+	for k in story.get("done", {}).keys():
+		if String(k).begins_with("winks_"):
+			story.done[String(k).replace("winks_", "chime_")] = true
 	difficulty = data.get("difficulty", "warrior")
 	for pid in planets:
 		if not planets[pid].has("fleet"):
@@ -2381,17 +2393,17 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 			_report("The pirates won the fight in deep space.")
 		changed.emit()
 		return
-	var name: String = planets[b.pid].name
+	var pname: String = planets[b.pid].name
 	if won:
 		if hostile(planets[b.pid].owner):
-			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % name)
+			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % pname)
 		else:
-			_report("We held the skies over %s!" % name)
+			_report("We held the skies over %s!" % pname)
 	else:
 		if planets[b.pid].owner == REPUBLIC:
-			_report("We lost the space battle over %s. Their troops are landing!" % name)
+			_report("We lost the space battle over %s. Their troops are landing!" % pname)
 		else:
-			_report("Our fleet was beaten over %s." % name)
+			_report("Our fleet was beaten over %s." % pname)
 	changed.emit()
 
 
@@ -2963,7 +2975,7 @@ func order_module(a: Dictionary, id: String) -> String:
 ## Supplies and branded part a ship module needs on top of its credits.
 func module_needs(id: String) -> Dictionary:
 	var m: Dictionary = Galaxy.MODULES.get(id, {})
-	return {"supplies": maxi(5, int(m.get("cost", 0)) / 15), "part": econ.MODULE_PARTS.get(id, "")}
+	return {"supplies": maxi(5, floori(int(m.get("cost", 0)) / 15.0)), "part": econ.MODULE_PARTS.get(id, "")}
 
 
 func remove_module(a: Dictionary, id: String) -> void:
@@ -2976,10 +2988,10 @@ func paint_ship(a: Dictionary, key: String) -> void:
 	changed.emit()
 
 
-func rename_ship(a: Dictionary, name: String) -> void:
-	name = name.strip_edges()
-	if name != "":
-		a.name = name
+func rename_ship(a: Dictionary, new_name: String) -> void:
+	new_name = new_name.strip_edges()
+	if new_name != "":
+		a.name = new_name
 		changed.emit()
 
 

@@ -8,7 +8,7 @@ extends Control
 signal talk_requested(id: String)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
-const ORDER := ["minks", "rook", "hunker", "tessek", "pike", "sully", "torque", "vale", "winks"]
+const ORDER := ["minks", "rook", "hunker", "tessek", "pike", "sully", "torque", "vale", "chime"]
 const CARD_W := 190.0
 const PANEL_W := 400.0
 const SLIDE := 0.3

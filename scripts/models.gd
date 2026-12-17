@@ -8,6 +8,7 @@ const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/
 const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/models/clone_medic.fbx"]
 const ARC_MODELS := ["res://assets/models/clone_arc.glb", "res://assets/models/clone_arc.fbx"]
 const PILOT_MODELS := ["res://assets/models/clone_pilot.glb", "res://assets/models/clone_pilot.fbx"]
+const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://assets/models/clone_unassigned.fbx"]   # plain trooper, no legion (Casper)
 const ARF_MODELS := ["res://assets/models/clone_arf.glb", "res://assets/models/clone_arf.fbx"]   # 327th ARF trooper (AussiWozzi)
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
@@ -47,6 +48,8 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		scene = find_scene(PILOT_MODELS)
 	elif variant == "arf":
 		scene = find_scene(ARF_MODELS)
+	elif variant == "unassigned":
+		scene = find_scene(UNASSIGNED_MODELS)
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -58,7 +61,7 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		model.scale = Vector3.ONE * k
 		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
 	model.rotation_degrees.y = TROOPER_TURN
-	fix_materials(model)
+	fix_materials(model, "unassigned_" if variant == "unassigned" else "")
 	if medic:
 		_medic_markings(model)
 	# Bone poses only stick once the skeleton is in the scene.
@@ -123,14 +126,18 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 
 
 ## If the model's textures weren't found, give it clean armour colours instead of grey.
-static func fix_materials(n: Node) -> void:
+## prefix: look for "<prefix><material>.jpg" first (the unassigned trooper's
+## plain textures), then "<material>.jpg".
+static func fix_materials(n: Node, prefix := "") -> void:
 	if n is MeshInstance3D and n.mesh:
 		for i in n.mesh.get_surface_count():
 			var m: Material = n.mesh.surface_get_material(i)
 			if m is BaseMaterial3D and m.albedo_texture == null:
 				var mname: String = m.resource_name.to_lower()
 				# A texture named after the material (e.g. body.jpg) wins.
-				var tex := model_texture(mname)
+				var tex: Texture2D = model_texture(prefix + mname) if prefix != "" else null
+				if tex == null:
+					tex = model_texture(mname)
 				if tex:
 					var tm := mat(Color.WHITE, 0.0, 0.6)
 					tm.albedo_texture = tex
@@ -145,7 +152,7 @@ static func fix_materials(n: Node) -> void:
 					col = Color("2b2b2b")
 				n.set_surface_override_material(i, mat(col, 0.0, rough))
 	for c in n.get_children():
-		fix_materials(c)
+		fix_materials(c, prefix)
 
 
 ## The medic shares the 327th textures, except his attachments sheet has the red crosses.

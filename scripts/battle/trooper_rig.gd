@@ -80,21 +80,22 @@ static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
 	if look != "":
 		return look
-	# Casper (Dec 17): every clone uses the standard 327th trooper for now; later
-	# each regiment gets its own model. Only medics keep their red crosses.
-	# The ARC and pilot models live in the Armoury as helpers.
+	# Casper (Dec 17): every clone outside the story cast wears the plain
+	# unassigned trooper for now; later each regiment gets its own model.
+	# Story clones (Dawnbreaker Company) keep the 327th armour.
+	if String(t.get("cast", "")) == "" and not t.get("hero", false):
+		return "clone_unassigned"
 	var role := String(t.get("role", "")).to_lower()
 	if "medic" in role:
 		return "clone_medic"
-	# Casper sent the 327th ARF trooper model (Dec 17): ARF troopers wear it.
 	if "arf" in role:
 		return "clone_arf"
 	return ""
 static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
-	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf"]:
-		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf"] else "")
+	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf", "clone_unassigned"]:
+		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf", "clone_unassigned"] else "")
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)

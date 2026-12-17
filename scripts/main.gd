@@ -223,7 +223,7 @@ func _travel() -> void:
 
 
 func _enter_room(intro: bool) -> void:
-	Sfx.music("music_command")
+	Sfx.music("music_hub")
 	room.selected_planet = Game.HOME if Game.phase == "campaign" else ""
 	room.selected_army = {}
 	room.visible = true
@@ -346,7 +346,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 					if not keep.has(t.uid):
 						t.wounded = true
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
-		Sfx.music("music_command")
+		Sfx.music("music_hub")
 		room.visible = true
 		room.make_camera_current()
 		room.refresh()
@@ -359,7 +359,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			start_tutorial()
 		return
 	Game.apply_battle(pid, survivors, winner)
-	Sfx.music("music_command")
+	Sfx.music("music_hub")
 	room.visible = true
 	room.make_camera_current()
 	_report(pid, winner)
@@ -367,8 +367,8 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 
 
 func _report(pid: String, winner: String) -> void:
-	var name: String = Game.planets[pid].name
-	room.toast("Victory at %s! 🎉" % name if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % name)
+	var nm_lbl: String = Game.planets[pid].name
+	room.toast("Victory at %s! 🎉" % nm_lbl if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % nm_lbl)
 
 
 # ================================================================ space, ships, pirates
@@ -424,7 +424,7 @@ func _open_defence(pid: String) -> void:
 
 
 func _close_space() -> void:
-	Sfx.music("music_command")
+	Sfx.music("music_hub")
 	room.visible = true
 	room.make_camera_current()
 	room.refresh()
@@ -579,7 +579,7 @@ func _show_away() -> void:
 
 
 func _show_title() -> void:
-	Sfx.music("music_command")
+	Sfx.music("music_menu")
 	room.visible = false
 	_title.show()
 	_update_title_note()
