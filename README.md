@@ -40,7 +40,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** and **Ships** tabs open the Armoury and Hunker's Hangar.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
-- **Look in battle:** for now every clone outside the story cast wears the plain unassigned trooper armour; the story clones (Dawnbreaker Company) wear the 327th's. Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
+- **Look in battle:** for now every clone outside the story cast wears the plain unassigned trooper armour (change his bodygroups, helmet, binoculars and backpack, in his Armoury panel); the story clones (Dawnbreaker Company) wear the 327th's. Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 

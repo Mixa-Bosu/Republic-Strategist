@@ -168,7 +168,9 @@ func _ready() -> void:
 	_panel = TrooperPanel.new()
 	_panel.visible = false
 	add_child(_panel)
-	_panel.closed.connect(func(): say("Next.", "arc"))
+	_panel.closed.connect(func():
+		say("Next.", "arc")
+		_rebuild())   # his card picks up any bodygroup change
 	# The 3D headshots render off-screen, once per model.
 	_heads_root = Node.new()
 	add_child(_heads_root)

@@ -220,6 +220,11 @@ func _fill(e: Dictionary) -> void:
 	rbox.get_child(0).add_child(UITheme.label("Field benefits: coming soon", 11, UITheme.MUTED))
 	ranks.add_child(rbox)
 
+	# Bodygroups, like inspecting a clone in Garry's Mod (Casper).
+	if TrooperRig.look_for(t).begins_with("clone_unassigned") and not t.has("fell"):
+		_info.add_child(_heading("BODYGROUPS"))
+		_info.add_child(_bodygroups(t))
+
 	# His story: the battles he's fought, then your notes.
 	_info.add_child(_heading("SERVICE RECORD"))
 	var hist: Array = t.get("battles", [])
@@ -253,6 +258,83 @@ func _fill(e: Dictionary) -> void:
 		t.notes = notes.text
 		Game.queue_save())
 	_info.add_child(notes)
+
+
+## His kit choice -> [helmet on, binoculars "none"/"down"/"up", backpack].
+static func kit_parts(kit: String) -> Array:
+	if kit == "helmetless":
+		return [false, "none", false]
+	var binos := "down" if kit.contains("binos_down") else ("up" if kit.contains("binos_up") else "none")
+	return [true, binos, kit.contains("pack")]
+
+
+## The model file for a set of choices (only combinations that exist).
+static func kit_name(helmet: bool, binos: String, pack: bool) -> String:
+	if not helmet:
+		return "helmetless"
+	var parts := []
+	if binos != "none":
+		parts.append("binos_" + binos)
+	if pack:
+		parts.append("pack")
+	return "_".join(parts)
+
+
+func _bodygroups(t: Dictionary) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	col.set_meta("help", "Change his kit, like the bodygroups in Garry's Mod. Saved with your campaign; he wears it in battle too.")
+	var rows := [["Helmet", [["On", true], ["Off", false]], 0],
+		["Binoculars", [["None", "none"], ["Down", "down"], ["Up", "up"]], 1],
+		["Backpack", [["No", false], ["Yes", true]], 2]]
+	for r in rows:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		col.add_child(row)
+		var l := UITheme.label(String(r[0]), 13, UITheme.MUTED)
+		l.custom_minimum_size.x = 92
+		row.add_child(l)
+		for opt in r[1]:
+			var b := UITheme.button(String(opt[0]), func():
+				var c := kit_parts(String(t.get("kit", "")))
+				c[r[2]] = opt[1]
+				if r[2] != 0 and not c[0]:
+					c[0] = true   # binoculars and backpacks need the helmet on
+				var kit := kit_name(c[0], c[1], c[2])
+				if kit == "":
+					t.erase("kit")
+				else:
+					t.kit = kit
+				Game.queue_save()
+				_swap_model()
+				_refresh_bodygroups(col, t))
+			b.toggle_mode = true
+			b.set_meta("opt", [r[2], opt[1]])
+			row.add_child(b)
+	_refresh_bodygroups(col, t)
+	return col
+
+
+func _refresh_bodygroups(col: Control, t: Dictionary) -> void:
+	var cur := kit_parts(String(t.get("kit", "")))
+	for b in col.find_children("*", "Button", true, false):
+		if not b.has_meta("opt"):
+			continue
+		var o: Array = b.get_meta("opt")
+		var on: bool = cur[o[0]] == o[1]
+		b.set_pressed_no_signal(on)
+		b.add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 8) if on else UITheme.btn_box(8))
+
+
+## Rebuild the 3D model after a bodygroup change, keeping how he's turned.
+func _swap_model() -> void:
+	if _rig:
+		_rig.queue_free()
+	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
+	_rig.rotation.y = _spin
+	_view.add_child(_rig)
+	Sfx.play("text_blip")
 
 
 ## The story his record tells, in a sentence or two.

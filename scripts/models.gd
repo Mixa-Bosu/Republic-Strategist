@@ -48,8 +48,12 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		scene = find_scene(PILOT_MODELS)
 	elif variant == "arf":
 		scene = find_scene(ARF_MODELS)
-	elif variant == "unassigned":
-		scene = find_scene(UNASSIGNED_MODELS)
+	elif variant.begins_with("unassigned"):
+		# Bodygroups (Casper): "unassigned:binos_down_pack" -> clone_unassigned_binos_down_pack.fbx
+		var kit := variant.get_slice(":", 1) if variant.contains(":") else ""
+		scene = find_scene(UNASSIGNED_MODELS) if kit == "" else find_scene(["res://assets/models/clone_unassigned_%s.fbx" % kit])
+		if scene == null:
+			scene = find_scene(UNASSIGNED_MODELS)
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -61,7 +65,7 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		model.scale = Vector3.ONE * k
 		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
 	model.rotation_degrees.y = TROOPER_TURN
-	fix_materials(model, "unassigned_" if variant == "unassigned" else "")
+	fix_materials(model, "unassigned_" if variant.begins_with("unassigned") else "")
 	if medic:
 		_medic_markings(model)
 	# Bone poses only stick once the skeleton is in the scene.
@@ -145,7 +149,14 @@ static func fix_materials(n: Node, prefix := "") -> void:
 					continue
 				var col := Color("e6e6e2")
 				var rough := 0.6
-				if "visor" in mname:
+				# Helmetless clone without his face textures yet: flat skin and hair.
+				if "face" in mname or "skin" in mname:
+					col = Color("a8775a")
+				elif "hair" in mname:
+					col = Color("1e1713")
+				elif "eye" in mname:
+					col = Color("231a14")
+				elif "visor" in mname:
 					col = Color("0d0f14")
 					rough = 0.2
 				elif "body" in mname:
