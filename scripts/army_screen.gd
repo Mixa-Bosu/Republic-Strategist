@@ -1,4 +1,6 @@
 extends Control
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## The Army screen, opened from the command room. Two tabs, like the clone
 ## army tracker:
 ##  ORDER OF BATTLE: every ship and garrison, its detachments, who leads them,
@@ -149,7 +151,7 @@ static func commanding_officer(sq: Dictionary) -> Dictionary:
 func _where(a: Dictionary) -> String:
 	if Game.in_transit(a):
 		var dest: String = a.path[a.path.size() - 1]
-		return "En route to %s · %s" % [Game.planets[dest].name, Game.duration_text(Game.eta_seconds(a))]
+		return "En route to %s · %s" % [Game.planets[dest].name, GS.duration_text(Game.eta_seconds(a))]
 	if Game.planets.has(a.get("planet", "")):
 		return "At %s" % Game.planets[a.planet].name
 	return "Deep space"
@@ -244,7 +246,7 @@ func _inbound_block() -> Control:
 		for s in Game.planets[pid].get("slots", []):
 			if s.kind == "dock" and s.has("current"):
 				any = true
-				col.add_child(_inbound_row(s.current, "Docking at %s · %s" % [Game.planets[pid].name, Game.duration_text(Game.seconds_left(s))]))
+				col.add_child(_inbound_row(s.current, "Docking at %s · %s" % [Game.planets[pid].name, GS.duration_text(Game.seconds_left(s))]))
 	for i in Game.arrivals.size():
 		var t: Dictionary = Game.arrivals[i]
 		var wait := ""
@@ -484,6 +486,6 @@ func _promotions() -> Control:
 		var gap := Control.new()
 		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(gap)
-		line.add_child(UITheme.label(Game.duration_text(Time.get_unix_time_from_system() - float(p.at)) + " ago", 13, UITheme.MUTED))
+		line.add_child(UITheme.label(GS.duration_text(Time.get_unix_time_from_system() - float(p.at)) + " ago", 13, UITheme.MUTED))
 		col.add_child(line)
 	return col

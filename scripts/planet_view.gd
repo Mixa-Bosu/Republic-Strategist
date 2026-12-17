@@ -1,4 +1,6 @@
 extends Control
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## One of your planets up close: the world in the middle, 5 build slots around
 ## it (only the first is open for now) and your ships slowly orbiting.
 ## Click a ship to see who's aboard.
@@ -173,15 +175,15 @@ func _slot_text(s: Dictionary) -> String:
 				return "SHIP FACTORY\n%d ARC-170s built\nHangar full · click for hulls" % built
 			var jb: Dictionary = s.get("job", {})
 			if not jb.is_empty():
-				return "SHIP FACTORY\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, Game.duration_text(float(jb.ready_at) - Game._now())]
-			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s · click for hulls" % [built, Game.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
+				return "SHIP FACTORY\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, GS.duration_text(float(jb.ready_at) - GS._now())]
+			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s · click for hulls" % [built, GS.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
 		"infirmary":
 			var pts := Game.infirmary_patients(s)
 			var beds := Game.infirmary_beds(s)
 			var lines := ["INFIRMARY  %d/%d beds" % [pts.size(), beds]]
 			for pt in pts.slice(0, 3):
 				var t := Game.trooper_by_uid(pt.uid)
-				lines.append("%s · %s" % [t.get("name", "?"), _clock(maxi(0, int(float(pt.ready_at) - Game._now())))])
+				lines.append("%s · %s" % [t.get("name", "?"), _clock(maxi(0, int(float(pt.ready_at) - GS._now())))])
 			var n := Game.wounded_at(planet_id).size()
 			if pts.size() < beds:
 				lines.append("%d wounded waiting, click" % n if n > 0 else "No wounded here")
@@ -274,10 +276,10 @@ func _on_slot(i: int) -> void:
 			_popup_box.add_child(UITheme.label("ARC-170s roll out on their own. Lay down one bigger hull at a time here.", 13, UITheme.MUTED, true))
 			var job: Dictionary = s.get("job", {})
 			if not job.is_empty():
-				_popup_box.add_child(UITheme.label("Building %s · ready in %s" % [Game.HULLS[job.hull].name, Game.duration_text(float(job.ready_at) - Game._now())], 15, UITheme.GOLD, true))
+				_popup_box.add_child(UITheme.label("Building %s · ready in %s" % [Game.HULLS[job.hull].name, GS.duration_text(float(job.ready_at) - GS._now())], 15, UITheme.GOLD, true))
 			for h in Game.HULLS:
 				var info: Dictionary = Game.HULLS[h]
-				var hb := UITheme.button("%s  ·  %d credits  ·  %s" % [info.name, info.cost, Game.duration_text(info.hours * 3600.0)], func():
+				var hb := UITheme.button("%s  ·  %d credits  ·  %s" % [info.name, info.cost, GS.duration_text(info.hours * 3600.0)], func():
 					Game.message.emit(Game.order_hull(planet_id, i, h))
 					refresh()
 					_on_slot(i))

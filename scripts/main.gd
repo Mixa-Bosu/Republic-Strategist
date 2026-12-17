@@ -1,4 +1,6 @@
 extends Node
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## Runs the show: title -> opening story -> tutorial fight -> journey to Anaxes
 ## -> the campaign at the holotable, with battles and story scenes along the way.
 
@@ -228,7 +230,7 @@ func _next_battle_text(pid: String) -> void:
 					boss = t.name
 	var guns := Game.defence_of(pid)
 	_fill_landing(pid)
-	_prompt_text.text = "%s at %s!\n%d troopers on the field vs %d %s.%s" % ["Landing" if Game.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name, rep,
+	_prompt_text.text = "%s at %s!\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name, rep,
 		foes, "Hutt enforcers" if hutts else "droids", "\nDefences in orbit: %d" % guns if guns > 0 else ""]
 	if boss != "":
 		_prompt_text.text += "\n★ %s is here!" % boss
@@ -427,7 +429,7 @@ func _show_away() -> void:
 	_away_panel.add_child(col)
 	var gone := Time.get_unix_time_from_system() - float(a.since)
 	col.add_child(UITheme.label("WHILE YOU WERE AWAY", 24, UITheme.ORANGE))
-	col.add_child(UITheme.label("You were gone %s." % Game.duration_text(gone), 15, UITheme.MUTED))
+	col.add_child(UITheme.label("You were gone %s." % GS.duration_text(gone), 15, UITheme.MUTED))
 	var lines := ["+%d credits from your worlds" % a.get("credits", 0),
 		"%d battles fought, %d won" % [a.get("fought", 0), a.get("won", 0)]]
 	if not a.get("lost", []).is_empty():

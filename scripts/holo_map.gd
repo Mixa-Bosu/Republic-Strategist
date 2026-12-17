@@ -1,5 +1,7 @@
 class_name HoloMap
 extends Node3D
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## The holographic galaxy that floats over a holotable. Its origin is the
 ## middle of the map, at the height of the projection. Regions (Core Worlds,
 ## Mid Rim, Hutt Space...) are drawn like the Clone Wars star maps, with each
@@ -480,7 +482,7 @@ func _ship_kind(a: Dictionary) -> String:
 	var kind: String = a.get("ship", "")
 	if kind != "":
 		return kind
-	return "droid" if Game.hostile(a.faction) else "transport"
+	return "droid" if GS.hostile(a.faction) else "transport"
 
 
 func _refresh_ships() -> void:
@@ -494,7 +496,7 @@ func _refresh_ships() -> void:
 		var col: Color
 		if a == selected_army:
 			col = UITheme.GOLD
-		elif Game.hostile(a.faction):
+		elif GS.hostile(a.faction):
 			col = Game.FACTION_COLOR[a.faction].lerp(Color.WHITE, 0.25)
 		elif a.get("paint", "") != "":
 			col = Color(Game.PAINTS[a.paint].col, 1.0).lightened(0.35)
@@ -524,7 +526,7 @@ func _refresh_ships() -> void:
 			tint(e.node, glow(col, 0.95))
 			e.col = col
 			e.eta.material_override = null
-		e.eta.text = "%s ▸" % Game.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
+		e.eta.text = "%s ▸" % GS.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
 		if a.faction == Game.REPUBLIC:
 			if a.get("interdicted", false):
 				e.eta.text = "☠ pirates"
@@ -736,14 +738,14 @@ func update_sieges() -> void:
 		var mine := Game.capture_seconds_left(pid)
 		if mine >= 0.0:
 			var fighting := not Game.enemies_at(pid).is_empty()
-			lbl.text = "⚔ fighting" if fighting else "⚑ %s" % Game.clock_text(mine)
+			lbl.text = "⚔ fighting" if fighting else "⚑ %s" % GS.clock_text(mine)
 			if Game.battles.has(pid):
 				lbl.text = "⚔ space battle"
 			lbl.modulate = UITheme.GOLD
 			continue
 		var theirs := Game.enemy_siege_seconds_left(pid)
 		if theirs >= 0.0:
-			lbl.text = "⚔ %s" % Game.clock_text(theirs)
+			lbl.text = "⚔ %s" % GS.clock_text(theirs)
 			lbl.modulate = Color("ff6a6a")
 		else:
 			lbl.text = ""

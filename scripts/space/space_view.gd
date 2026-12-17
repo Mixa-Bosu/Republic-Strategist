@@ -1,4 +1,6 @@
 extends Node3D
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## The fullscreen space battle map: slow, real time, like a classic space RTS.
 ## The fight itself runs in Game.space (space_combat.gd) whether this is open
 ## or not; this only draws it and passes on your orders.
@@ -426,7 +428,7 @@ func _build_preview() -> void:
 	for k in maxi(0, nb):
 		units.append(Game.space._unit(Game.REPUBLIC, "battery", Vector2(700 + k * 400, 1750), {"doctrine": plan.get("battery_doctrine", "nearest"), "name": "Orbital battery"}))
 	_preview = {"key": "defence_" + key, "pid": key, "kind": "plan", "label": p.name, "units": units, "pods": [],
-		"log": [], "last": Game._now(), "started": Game._now(), "planet": true}
+		"log": [], "last": GS._now(), "started": GS._now(), "planet": true}
 
 
 func close() -> void:
@@ -1205,7 +1207,7 @@ func _primary(b: Dictionary) -> Dictionary:
 func _update_hud(b: Dictionary) -> void:
 	if mode == "battle":
 		var stage := "STAGE 1 OF 3 · SPACE" if b.kind == "siege" else "DEFENDING" if b.kind == "defence" else "PIRATE RAID" if b.kind == "pirate" else "ENGAGEMENT"
-		_clock.text = "%s  ·  fighting for %s  ·  about %s left" % [stage, Game.duration_text(Game._now() - float(b.started)), Game.duration_text(Game.space.time_left(b))]
+		_clock.text = "%s  ·  fighting for %s  ·  about %s left" % [stage, GS.duration_text(GS._now() - float(b.started)), GS.duration_text(Game.space.time_left(b))]
 		var lines := []
 		for l in b.log.slice(0, 7):
 			lines.append(l.text)
@@ -1378,7 +1380,7 @@ func _update_abilities(b: Dictionary) -> void:
 		if bt.locked:
 			tip += "\nUnlocks when the ship is %s." % Game.REP_NAMES[ab.lvl]
 		else:
-			tip += "\nCooldown %s." % Game.duration_text(cd)
+			tip += "\nCooldown %s." % GS.duration_text(cd)
 		bt.tooltip_text = tip
 
 

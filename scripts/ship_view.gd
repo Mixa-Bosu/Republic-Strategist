@@ -1,4 +1,6 @@
 extends Control
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## The ship manager: one of your ships up close. The hull turns slowly in the
 ## middle with its module hardpoints laid out around it (like the build slots
 ## around a planet); click a hardpoint to fit, order or strip a module. The
@@ -349,7 +351,7 @@ func _crew_page(a: Dictionary) -> void:
 	if Game.ship_has(a, "medbay"):
 		_section("MED BAY")
 		var t: Dictionary = Game.trooper_by_uid(bay.get("uid", -1)) if not bay.is_empty() else {}
-		_right.add_child(UITheme.label("Treating %s · back on their feet in %s" % [t.get("name", "?"), Game.duration_text(float(bay.ready_at) - Game._now())] if not t.is_empty() else "No wounded aboard. The med bay patches people up one at a time, an hour each.", 13, UITheme.TEXT, true))
+		_right.add_child(UITheme.label("Treating %s · back on their feet in %s" % [t.get("name", "?"), GS.duration_text(float(bay.ready_at) - GS._now())] if not t.is_empty() else "No wounded aboard. The med bay patches people up one at a time, an hour each.", 13, UITheme.TEXT, true))
 
 
 func _squad_card(owner: Dictionary, sq: Dictionary, targets: Array, aboard: bool) -> Control:
@@ -431,7 +433,7 @@ func _tactics_page(a: Dictionary) -> void:
 		row.add_child(txt)
 		txt.add_child(UITheme.label(ab.name, 15, UITheme.TEXT if ab.lvl <= lvl else UITheme.MUTED))
 		txt.add_child(UITheme.label(ab.about, 12, UITheme.MUTED, true))
-		var cd := "Cooldown %s" % Game.duration_text(ab.cd)
+		var cd := "Cooldown %s" % GS.duration_text(ab.cd)
 		txt.add_child(UITheme.label(cd if ab.lvl <= lvl else "Unlocks at %s (%d reputation)" % [Game.REP_NAMES[ab.lvl], Game.REP_LEVELS[ab.lvl]], 11, UITheme.GOLD if ab.lvl > lvl else Color("6fd36f")))
 	if Galaxy.abilities_of(a.ship).is_empty():
 		_right.add_child(UITheme.label("This hull has no special abilities.", 13, UITheme.MUTED))
@@ -563,7 +565,7 @@ func _build_slots(a: Dictionary) -> void:
 			var o: Dictionary = orders[i - mods.size()]
 			bt = IconButton.new(o.id, "On its way", SLOT)
 			bt.cooldown = 0.6
-			bt.cooldown_text = _short(float(o.ready_at) - Game._now())
+			bt.cooldown_text = _short(float(o.ready_at) - GS._now())
 			cap = "Courier: " + Galaxy.module_name(o.id)
 		else:
 			bt = IconButton.new("empty", "Empty hardpoint: click to fit a module", SLOT)
@@ -639,7 +641,7 @@ func _slot_menu(i: int, bt: Control) -> void:
 		if i < mods.size() + orders.size():
 			var o: Dictionary = orders[i - mods.size()]
 			col.add_child(UITheme.label("COURIER INBOUND", 16, UITheme.ORANGE))
-			col.add_child(UITheme.label("%s arrives in %s." % [Galaxy.module_name(o.id), Game.duration_text(float(o.ready_at) - Game._now())], 13, UITheme.TEXT, true))
+			col.add_child(UITheme.label("%s arrives in %s." % [Galaxy.module_name(o.id), GS.duration_text(float(o.ready_at) - GS._now())], 13, UITheme.TEXT, true))
 			return
 		col.add_child(UITheme.label("FIT A MODULE", 16, UITheme.ORANGE))
 		var yard: bool = Game.at_shipyard(a)
