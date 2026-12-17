@@ -69,7 +69,7 @@ func start_tutorial() -> void:
 			t.wounded = false
 			rep.append({"t": t, "army": mixoo.id})
 	var cis := []
-	for i in 7:
+	for i in 6:   # no Jedi in the tutorial any more (Casper removed Kaela)
 		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0
@@ -511,6 +511,10 @@ func _finish(winner: String) -> void:
 		for u in units:
 			if u.side == Game.REPUBLIC:
 				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)))
+	# Service records: every clone who fought gets this battle on his record.
+	for u in units:
+		if u.side == Game.REPUBLIC:
+			Game.log_fight(u.t, planet_id, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial)
 	var survivors := {}
 	for k in reserves:
 		survivors[k] = reserves[k].duplicate()
@@ -533,7 +537,7 @@ func _finish(winner: String) -> void:
 const HINTS := [
 	["select", "Click one of your people to take command of them. The gold ring shows who's selected."],
 	["move", "Blue tiles show where they can go. Click one to move. Rocks and crates next to you are cover, so stop beside them."],
-	["shoot", "Point at a droid to see your hit chance, then click to fire. Kaela's lightsaber only reaches droids right next to her."],
+	["shoot", "Point at a droid to see your hit chance, then click to fire."],
 	["end", "Each soldier has 2 actions: moving uses 1, attacking ends their turn. Press End turn when you're done and the droids will move."],
 	["", "That's the basics, Commander. Clear the corridor! Tab jumps to the next soldier. WASD and Q/E move the camera."],
 ]

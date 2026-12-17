@@ -1,12 +1,12 @@
 class_name Cast
 extends RefCounted
-## The story clones (Casper, Dec 17) and Kaela. Who they are, how they look,
+## The story clones (Casper, Dec 17): all of them Dawnbreaker Company, a company of the 327th Star Corps. Who they are, how they look,
 ## and where you find them. Their conversations live in talks.gd.
 
 const CAST := {
-	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "327th commander",
+	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "Dawnbreaker Company CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
-		"bio": "Commands the 327th. Cares about every one of his men and keeps an eye on you too. A good bloke."},
+		"bio": "Commands Dawnbreaker Company, 327th Star Corps. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
@@ -14,7 +14,7 @@ const CAST := {
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
 	"tessek": {"name": "Corporal Tessek", "short": "Cpl Tessek", "rank": "corporal", "role": "Spotter",
-		"look": "", "col": "6fd07a", "start_rel": 10,
+		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
 		"bio": "Never without his macrobinoculars. Sees the droids before they see us."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
@@ -31,16 +31,13 @@ const CAST := {
 	"torque": {"name": "Private Torque", "short": "Pte Torque", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
-	"kaela": {"name": "Kaela Venn", "short": "Kaela", "rank": "jedi-commander", "role": "Jedi Knight",
-		"look": "jedi", "col": "3fb8a8", "start_rel": 15,
-		"bio": "Twi'lek Jedi Knight. Wanted to lead; follows you anyway."},
 }
 
 ## Where they stand in the command room (hub). Vale and Winks only live here
-## after the tutorial.
-const HUB := ["minks", "rook", "hunker", "pike", "vale", "winks"]
+## after the tutorial. Anyone killed in battle is gone from the hub for good.
+const HUB := ["minks", "rook", "hunker", "pike", "vale", "winks", "tessek", "sully", "torque"]
 
-## The tutorial squad aboard Mixoo-1 (besides you and Kaela).
+## The tutorial squad aboard Mixoo-1 (besides you).
 const TUTORIAL := [
 	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "Spotter"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
@@ -50,6 +47,9 @@ const TUTORIAL := [
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
 ]
 const HUB_ONLY := ["vale", "winks"]   # leave the army after the tutorial
+
+## The company they all belong to (Casper: a company of the 327th, we named it).
+const COMPANY := "Dawnbreaker Company"
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
 

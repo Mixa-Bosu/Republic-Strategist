@@ -1,0 +1,324 @@
+class_name TrooperPanel
+extends PanelContainer
+## One clone, up close (Casper, Dec 17). Slides in from the right of the
+## Armoury and stops short of Lt. Rook, who keeps talking you through it.
+## Shows: his 3D model (with his LEGO picture in the corner), name, rank and
+## the next one, his role, and his story: the battles he's fought, plus
+## notes you can write yourself.
+
+signal closed
+
+const GS := preload("res://scripts/game_state.gd")   # for its static helpers
+
+const SLIDE := 0.28
+
+var _t := {}
+var _view: SubViewport
+var _rig: TrooperRig
+var _spin := 0.0
+var _drag := false
+var _info: VBoxContainer
+var _lego: TextureRect
+var _lego_box: PanelContainer
+var _model_box: SubViewportContainer
+var _tween: Tween
+var _rest_x := 0.0
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.985), UITheme.BLUE, 14))
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	add_child(row)
+
+	# ---- left: the 3D model, with his LEGO photo in the corner
+	_model_box = SubViewportContainer.new()
+	_model_box.stretch = true
+	_model_box.custom_minimum_size = Vector2(300, 0)
+	_model_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_model_box.set_meta("help", "His 3D model. Drag to turn him around. The small picture is the LEGO figure from your tracker.")
+	_model_box.gui_input.connect(_model_input)
+	row.add_child(_model_box)
+	_view = SubViewport.new()
+	_view.own_world_3d = true
+	_view.msaa_3d = Viewport.MSAA_2X
+	_model_box.add_child(_view)
+	_build_stage()
+	_lego_box = PanelContainer.new()
+	_lego_box.add_theme_stylebox_override("panel", UITheme.kpanel(Color(0.14, 0.26, 0.44), 4))
+	_lego_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lego_box.position = Vector2(8, 8)
+	_model_box.add_child(_lego_box)
+	var lcol := VBoxContainer.new()
+	lcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lcol.add_theme_constant_override("separation", 0)
+	_lego_box.add_child(lcol)
+	_lego = TextureRect.new()
+	_lego.custom_minimum_size = Vector2(92, 92)
+	_lego.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_lego.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_lego.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lcol.add_child(_lego)
+	var cap := UITheme.label("LEGO FIG", 10, UITheme.MUTED)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lcol.add_child(cap)
+
+	# ---- right: who he is and what he's done
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(scroll)
+	_info = VBoxContainer.new()
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info.add_theme_constant_override("separation", 8)
+	scroll.add_child(_info)
+
+
+func _build_stage() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.012, 0.025, 0.05)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.4, 0.5, 0.7)
+	e.ambient_light_energy = 0.65
+	env.environment = e
+	_view.add_child(env)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-30, 25, 0)
+	key.light_energy = 1.1
+	_view.add_child(key)
+	var rim := OmniLight3D.new()
+	rim.position = Vector3(-0.8, 2.4, -1.2)
+	rim.light_color = Color(0.4, 0.65, 1.0)
+	rim.light_energy = 3.0
+	rim.omni_range = 5.0
+	_view.add_child(rim)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.9
+	cm.bottom_radius = 0.9
+	cm.height = 0.04
+	disc.mesh = cm
+	disc.material_override = Models.mat(Color(0.05, 0.07, 0.1), 0.2, 0.6)
+	disc.position.y = -0.02
+	_view.add_child(disc)
+	var ring := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.88
+	tor.outer_radius = 0.93
+	ring.mesh = tor
+	ring.material_override = Models.glow(Color(0.3, 0.6, 1.0), 0.8)
+	_view.add_child(ring)
+	var cam := Camera3D.new()
+	cam.fov = 32
+	_view.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 1.15, 3.7), Vector3(0, 0.92, 0), Vector3.UP)
+
+
+## Show a clone. e = {"t": trooper, "squad": name, "army": army or {}}.
+func show_trooper(e: Dictionary, rect: Rect2) -> void:
+	_t = e.t
+	if _rig:
+		_rig.queue_free()
+	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
+	_spin = deg_to_rad(15)
+	_rig.rotation.y = _spin
+	_view.add_child(_rig)
+	var pic := String(_t.get("pic", ""))
+	_lego_box.visible = pic != ""
+	_lego.texture = Portraits.of(_t) if pic != "" else null
+	_fill(e)
+	# Slide in from the right edge of the screen.
+	position = Vector2(get_viewport_rect().size.x + 20, rect.position.y)
+	size = rect.size
+	_rest_x = rect.position.x
+	visible = true
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "position:x", _rest_x, SLIDE)
+	Sfx.play("text_blip")
+
+
+func close() -> void:
+	if not visible:
+		return
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(self, "position:x", get_viewport_rect().size.x + 20, SLIDE * 0.8)
+	_tween.tween_callback(func():
+		visible = false
+		if _rig:
+			_rig.queue_free()
+			_rig = null)
+	closed.emit()
+
+
+func _model_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_drag = event.pressed
+	elif event is InputEventMouseMotion and _drag and _rig:
+		_spin += event.relative.x * 0.012
+		_rig.rotation.y = _spin
+
+
+func _fill(e: Dictionary) -> void:
+	for c in _info.get_children():
+		c.queue_free()
+	var t: Dictionary = e.t
+	var r := Ranks.info(t.rank)
+	var top := HBoxContainer.new()
+	_info.add_child(top)
+	var nm := UITheme.label(String(t.name).to_upper(), 34, UITheme.ORANGE)
+	nm.add_theme_font_override("font", UITheme.kfont())
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nm.clip_text = true
+	top.add_child(nm)
+	var x := UITheme.button("✕", close)
+	x.set_meta("help", "Back to the roster. Esc does the same.")
+	top.add_child(x)
+	var sub := []
+	if String(t.get("num", "")) != "":
+		sub.append(String(t.num))
+	if e.get("squad", "") != "":
+		sub.append(String(e.squad))
+	if not e.get("army", {}).is_empty():
+		sub.append(String(e.army.name))
+	if not sub.is_empty():
+		_info.add_child(UITheme.label("  ·  ".join(sub), 13, UITheme.MUTED))
+	if t.has("fell"):
+		_info.add_child(UITheme.label("KILLED IN ACTION  ·  %s" % t.fell.p, 16, UITheme.ACCENT))
+	elif t.get("in_infirmary", false):
+		_info.add_child(UITheme.label("In the infirmary, mending", 14, Color("6fd18b")))
+	elif t.get("wounded", false):
+		_info.add_child(UITheme.label("Wounded: get him to an Infirmary or a med bay", 14, UITheme.ACCENT))
+
+	# Rank now and next.
+	var ranks := HBoxContainer.new()
+	ranks.add_theme_constant_override("separation", 12)
+	_info.add_child(ranks)
+	ranks.add_child(_stat("RANK", String(r.n), Color(r.c) if t.rank != "private" else UITheme.TEXT,
+		"His rank now. Promotions come from battle experience."))
+	var nx: Array = Game.next_rank(t) if not t.has("fell") else []
+	var nbox := _stat("NEXT RANK", String(Ranks.info(nx[0]).n) if not nx.is_empty() else "Top of the ladder", UITheme.GOLD,
+		"Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid. Copy promotions into your tracker from the Promotions tab.")
+	if not nx.is_empty():
+		var b := UITheme.bar("gold", 12)
+		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		nbox.get_child(0).add_child(b)
+		nbox.get_child(0).add_child(UITheme.label("XP %d / %d" % [nx[1], nx[2]], 11, UITheme.MUTED))
+	ranks.add_child(nbox)
+	# Role.
+	var role := String(t.get("role", ""))
+	var rbox := _stat("ROLE", role if role != "" else "Rifleman", UITheme.TEXT,
+		"His job in the squad, from your tracker.")
+	rbox.get_child(0).add_child(UITheme.label("Field benefits: coming soon", 11, UITheme.MUTED))
+	ranks.add_child(rbox)
+
+	# His story: the battles he's fought, then your notes.
+	_info.add_child(_heading("SERVICE RECORD"))
+	var hist: Array = t.get("battles", [])
+	_info.add_child(UITheme.label(_summary(t, hist), 15, UITheme.TEXT, true))
+	for i in range(hist.size() - 1, maxi(-1, hist.size() - 13), -1):
+		var h: Dictionary = hist[i]
+		var bits := ["Victory" if h.won else "Defeat"]
+		if int(h.get("kills", 0)) > 0:
+			bits.append("%d droid%s down" % [h.kills, "" if int(h.kills) == 1 else "s"])
+		if h.get("kia", false):
+			bits.append("[color=#e05a5a]killed in action[/color]")
+		elif h.get("hurt", false):
+			bits.append("[color=#e9b824]wounded[/color]")
+		var line := RichTextLabel.new()
+		line.bbcode_enabled = true
+		line.fit_content = true
+		line.scroll_active = false
+		line.add_theme_font_size_override("normal_font_size", 14)
+		line.add_theme_font_size_override("bold_font_size", 14)
+		line.text = "[color=#4f9ae8]▸[/color] [b]%s[/b]  ·  %s  [color=#8d9bb0]%s[/color]" % [h.p, ", ".join(bits), _ago(float(h.get("at", 0.0)))]
+		_info.add_child(line)
+	_info.add_child(_heading("YOUR NOTES"))
+	var notes := TextEdit.new()
+	notes.custom_minimum_size = Vector2(0, 110)
+	notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	notes.placeholder_text = "Write his backstory here: where he came from, what he's like, the nickname the squad gave him..."
+	notes.text = String(t.get("notes", ""))
+	notes.add_theme_font_size_override("font_size", 14)
+	notes.set_meta("help", "Your own backstory for this clone. Saved with your campaign.")
+	notes.text_changed.connect(func():
+		t.notes = notes.text
+		Game.queue_save())
+	_info.add_child(notes)
+
+
+## The story his record tells, in a sentence or two.
+func _summary(t: Dictionary, hist: Array) -> String:
+	if hist.is_empty():
+		return "No battles yet. His story starts with his first fight."
+	var wins := 0
+	var kills := 0
+	var hurt := 0
+	for h in hist:
+		wins += 1 if h.won else 0
+		kills += int(h.get("kills", 0))
+		hurt += 1 if h.get("hurt", false) else 0
+	var first: Dictionary = hist[0]
+	var out := "First saw action at %s. " % first.p
+	if hist.size() == 1:
+		out += "One battle so far"
+	else:
+		var since := hist.size() - 1
+		out += "%d battle%s since, %d of them won" % [since, "" if since == 1 else "s", wins - (1 if first.won else 0)]
+	out += ", %d droid%s down." % [kills, "" if kills == 1 else "s"]
+	if hurt == 1:
+		out += " Wounded once and came back."
+	elif hurt > 1:
+		out += " Wounded %d times and came back every time." % hurt
+	if t.has("fell"):
+		out += " Fell at %s. Remembered." % t.fell.p
+	elif kills >= 15:
+		out += " The droids know his name by now."
+	return out
+
+
+func _ago(at: float) -> String:
+	if at <= 0.0:
+		return ""
+	var d := GS._now() - at
+	if d < 3600.0:
+		return "just now" if d < 120.0 else "%d min ago" % int(d / 60.0)
+	if d < 86400.0:
+		return "%d h ago" % int(d / 3600.0)
+	return "%d days ago" % int(d / 86400.0)
+
+
+func _heading(text: String) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	var l := UITheme.label(text, 15, UITheme.BLUE)
+	l.add_theme_font_override("font", UITheme.kfont())
+	col.add_child(l)
+	var rule := ColorRect.new()
+	rule.color = Color(UITheme.LINE, 0.5)
+	rule.custom_minimum_size = Vector2(0, 1)
+	col.add_child(rule)
+	return col
+
+
+func _stat(title: String, value: String, col: Color, help: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.07, 0.13, 0.9), Color(UITheme.LINE, 0.5), 5, 10))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.set_meta("help", help)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 2)
+	p.add_child(c)
+	c.add_child(UITheme.label(title, 11, UITheme.MUTED))
+	var v := UITheme.label(value, 19, col)
+	v.add_theme_font_override("font", UITheme.kfont())
+	c.add_child(v)
+	return p

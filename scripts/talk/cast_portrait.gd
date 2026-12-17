@@ -1,25 +1,49 @@
 class_name CastPortrait
 extends SubViewportContainer
-## A head-and-shoulders view of a story character's 3D model, rendered into a
-## little viewport. live = keeps animating (dialogue); otherwise it renders
-## once (cards in the Story menu).
+## A view of a story character's 3D model, rendered into a little viewport.
+## live = keeps animating (dialogue, Story menu: breathing, glancing around);
+## otherwise it renders once and freezes.
+## framing "head" = head and shoulders, "body" = waist up (taller cards).
 
 var id := ""
+var rig: TrooperRig
 
 
 static func make(char_id: String, px: int, live: bool) -> CastPortrait:
+	return make_sized(char_id, Vector2i(px, px), live, "head")
+
+
+static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "head") -> CastPortrait:
 	var c := CastPortrait.new()
 	c.id = char_id
 	c.stretch = true
-	c.custom_minimum_size = Vector2(px, px)
+	c.custom_minimum_size = Vector2(px)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
-	vp.size = Vector2i(px, px)
+	vp.size = px
+	c.add_child(vp)
+	var info := Cast.info(char_id)
+	c.rig = stage(vp, String(info.get("look", "")), framing)
+	if char_id == "rook":
+		c.rig.pose = "crossed"
+	elif char_id == "minks":
+		c.rig.pose = "behind"
+	if not live:
+		# Render a few frames (the rig settles its pose), then freeze.
+		c.ready.connect(func():
+			await c.get_tree().create_timer(0.35).timeout
+			if is_instance_valid(vp):
+				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	return c
+
+
+## Lights, a model and a camera in a viewport. Used for portraits and the
+## Armoury's 3D headshots (one viewport per model, shared by every card).
+static func stage(vp: SubViewport, look: String, framing := "head") -> TrooperRig:
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	c.add_child(vp)
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_CLEAR_COLOR
@@ -38,18 +62,15 @@ static func make(char_id: String, px: int, live: bool) -> CastPortrait:
 	rim.light_energy = 2.5
 	rim.omni_range = 3.0
 	vp.add_child(rim)
-	var info := Cast.info(char_id)
-	var rig := TrooperRig.create(1.8, Color("3fb8a8") if info.get("look", "") == "jedi" else Color.WHITE, String(info.get("look", "")), false)
+	var rig := TrooperRig.create(1.8, Color("3fb8a8") if look == "jedi" else Color.WHITE, look, false)
 	rig.rotation_degrees.y = 12
 	vp.add_child(rig)
 	var cam := Camera3D.new()
-	cam.fov = 26
 	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0.12, 1.58, 1.25), Vector3(0, 1.5, 0), Vector3.UP)
-	if not live:
-		# Render a few frames (the rig settles its pose), then freeze.
-		c.ready.connect(func():
-			await c.get_tree().create_timer(0.35).timeout
-			if is_instance_valid(vp):
-				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
-	return c
+	if framing == "body":
+		cam.fov = 30
+		cam.look_at_from_position(Vector3(0.2, 1.3, 3.1), Vector3(0, 1.1, 0), Vector3.UP)
+	else:
+		cam.fov = 26
+		cam.look_at_from_position(Vector3(0.12, 1.58, 1.25), Vector3(0, 1.5, 0), Vector3.UP)
+	return rig

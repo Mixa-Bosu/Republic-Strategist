@@ -8,6 +8,7 @@ const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/
 const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/models/clone_medic.fbx"]
 const ARC_MODELS := ["res://assets/models/clone_arc.glb", "res://assets/models/clone_arc.fbx"]
 const PILOT_MODELS := ["res://assets/models/clone_pilot.glb", "res://assets/models/clone_pilot.fbx"]
+const ARF_MODELS := ["res://assets/models/clone_arf.glb", "res://assets/models/clone_arf.fbx"]   # 327th ARF trooper (AussiWozzi)
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 static var _trooper_cache: PackedScene
@@ -44,6 +45,8 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		scene = find_scene(ARC_MODELS)
 	elif variant == "pilot":
 		scene = find_scene(PILOT_MODELS)
+	elif variant == "arf":
+		scene = find_scene(ARF_MODELS)
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()

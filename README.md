@@ -13,11 +13,11 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 
 ## How to play
 
-- **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship, Commander Minks of the 327th is knocked out, and Jedi Knight Kaela Venn asks you to take command. That's the tutorial fight, with Cpl Tessek, Pte Pike (medic), Vale, Winks, Sully and Torque. After it you're sent to **Anaxes** to take command.
+- **The story:** you wake up from stasis on the small ship *Mixoo-1*. You were a Republic commander, captured by the Separatists and rebuilt part-droid, and you remember almost nothing. Droids board the ship, Commander Minks of Dawnbreaker Company (a company of the 327th Star Corps) is knocked out, and with nobody more senior standing, Cpl Tessek asks you to take command. That's the tutorial fight, with Cpl Tessek, Pte Pike (medic), Vale, Winks, Sully and Torque. After it you're sent to **Anaxes** to take command.
 - **Difficulty:** pick it when you start a new campaign: **Acolyte** (easy), **Warrior** (medium), **Master** (hard) or **Lord** (extra hard). Hover a card to see exactly what it changes: starting credits, droid garrison sizes, how many worlds the Separatists start with, their income, how often they attack, enemy crew veterancy and pirate raids.
-- **Your clones:** the command room (hub) is home to Commander Minks (327th commander), Lt. Rook (ARC trooper), Sgt Hunker (pilot), Pte Pike (medic), and Vale and Winks on the consoles. Hover anyone for their name tag; a message icon (with "!" when they have something new) means click to talk. Hunker and Rook also stand in the Armoury.
+- **Your clones:** the command room (hub) is home to Dawnbreaker Company: Commander Minks (company CO), Lt. Rook (ARC trooper), Sgt Hunker (pilot), Cpl Tessek (spotter, ARF armour), Pte Pike (medic), Sully, Torque, and Vale and Winks on the consoles. Hover anyone for their name tag; a message icon (with "!" when they have something new) means click to talk. Rook stands in the Armoury, Hunker in the Hangar. Wounded clones still hang around and tell you how much it hurts. **Clones can die:** a clone downed in a ground battle is usually just wounded, but 15% don't make it (35% if you lose; half that with a medic still standing). The fallen leave the hub for good, the others mourn them for two days, and Minks wants a word.
 - **Dialogue:** their portrait on the left, your replies underneath. ↑ ↓ (or W/S) and Enter, 1-4, or just click. What you say changes how much they like you. Each of them has their own storyline told in chapters that open as the war goes on and as they warm to you; between chapters you can ask them about the war and the galaxy. Minks checks in on you every few hours.
-- **Story menu:** **Story** in the top bar: the war effort %, the story %, and a card for every character with your relationship, their storyline progress and what's next. Click a card to talk.
+- **Story menu:** **Story** in the top bar: the war effort %, the story %, and every character, alive on screen, with your relationship and storyline progress. Click one and their story panel slides open beside them: chapters done, the one you're on and how to get it going, and a Talk button. On the right: what each relationship level means and how it grows.
 - **Holotable:** the whole galaxy as it was in the Clone Wars: Deep Core, Core Worlds, Colonies, Inner Rim, Expansion Region, Mid Rim, Outer Rim, Hutt Space, Bothan Space, Wild Space and more, with the big hyperspace routes (Corellian Run, Perlemian, Hydian Way...). Worlds tint their space by owner: **orange** is your command, **red** is the rest of the Republic, **blue** is Separatist space, **purple** is the Hutt Cartels. A bar along the top shows how much of the galaxy each side holds. **🌌 Galaxy** zooms out, **◎ Focus** jumps back to you.
 - **Real time:** the war moves one step every 10 real minutes, and your worlds pay out credits every 30 minutes. Close the game and the Separatists carry on: when you come back, fights you missed were auto-resolved and a **While you were away** report shows what happened. Your home world, Anaxes, never falls while you're offline: you always get at least an hour to save it.
 - **Pause:** once a week you can freeze the war for as long as you like (1 hour up to 7 days). While paused you don't earn a new pause.
@@ -38,9 +38,9 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Republic Dock:** troopers from your tracker ship in here, one every 30 real minutes per dock. More docks, more troopers. Who comes next is random, but troopers in detachments are favoured, most of all ones whose detachment already has clones in the field.
   - **Infirmary:** 3 beds, each wounded trooper is back in 20 real minutes. Upgrade it (200 credits) for 5 beds.
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
-- **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** shows a headshot card for every clone you have.
+- **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** and **Ships** tabs open the Armoury and Hunker's Hangar.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
-- **Look in battle:** for now every clone fights in the standard 327th trooper armour (medics keep their red crosses). Later each regiment gets its own model. The ARC and pilot models work in the Armoury.
+- **Look in battle:** for now every clone fights in the standard 327th trooper armour (medics keep their red crosses). Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 
@@ -88,7 +88,7 @@ Buy figures → add them to the tracker → they join your army in the game.
 
 Ranks, roles (Medic, Sniper, Recon...), units, Phase I/II and trooper pictures (tracker Update 2.3 and later) carry over.
 
-**JSON-led campaign:** start a new campaign while your tracker export is linked and your army is *only* your real clones. Your first soldiers are a random detachment of 4 or more from your file, every other clone ships in through the docks, and there is no Recruit button. (You, Kaela and the Mixoo-1 rescue crew are still there for the story.) `data/sample_army.json` shows the format. Your tracker is never changed.
+**JSON-led campaign:** start a new campaign while your tracker export is linked and your army is *only* your real clones. Your first soldiers are a random detachment of 4 or more from your file, every other clone ships in through the docks, and there is no Recruit button. (You and the Mixoo-1 rescue crew are still there for the story.) `data/sample_army.json` shows the format. Your tracker is never changed.
 
 ## Swap in your own art
 
@@ -135,7 +135,11 @@ Every world you hold has a reputation for you, from Rebellious to Loyal (shown o
 
 ## The Armoury
 
-**Armoury** (top bar, or the Armoury tab of ☰ Army) is its own screen: every clone you have, sorted the way your tracker sorts them (company, platoon, detachment). A 327th pilot and an ARC trooper stand in the room: the pilot explains the game, the ARC gives you the short version on any trooper you click.
+**Armoury** (top bar, or the Armoury tab of ☰ Army) is its own screen: every clone you have as a 3D headshot card, sorted the way your tracker sorts them (company, platoon, detachment), with the fallen at the bottom. Lt. Rook stands on the left and talks you through it. Click a clone and his panel slides in from the right (stopping short of Rook): his 3D model (drag to turn him, his LEGO photo in the corner), rank and next rank with XP, role (field benefits coming later), his service record (every battle he fought, written up as his backstory) and your own notes about him.
+
+The **Ships** tab is Sgt Hunker's **Hangar**: every ship you have, with Hunker as the guide. Click a ship for its full sheet.
+
+Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minutes to regroup first and keep fighting until they jump. A siege clock only runs once the space battle is won.
 
 **Right-click anything** (buttons, panels, cards, anywhere in the game) and the pilot tells you what it does.
 
@@ -174,7 +178,9 @@ scripts/economy.gd        supplies, upkeep, branded parts, Hutt loans, world rep
 scripts/logistics_view.gd the Logistics screen (supplies, parts market, debt, worlds)
 scripts/minks_panel.gd    talking with Commander Minks to win a world over
 scripts/talk/             story clones (cast.gd), their conversations (talks.gd), dialogue box, Story menu, difficulty screen
-scripts/armoury_view.gd   the Armoury with the pilot and ARC helpers
+scripts/armoury_view.gd   the Armoury (Rook) and Hangar (Hunker)
+scripts/trooper_panel.gd  one clone up close (slides in from the right)
+scripts/ship_card.gd      a ship card (Army screen, Hangar)
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models
@@ -189,7 +195,7 @@ assets/                   your art, models and music
 
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
-- 327th clone trooper, officer, medic, pilot and ARC trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- 327th clone trooper, officer, medic, pilot, ARC trooper and ARF trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
 - B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).

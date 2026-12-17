@@ -48,7 +48,7 @@ func show_for(char_id: String, has_new: bool) -> void:
 	_new = has_new
 	var info := Cast.info(char_id)
 	_name.text = String(info.get("short", char_id)).to_upper()
-	_role.text = "%s  ·  click to talk" % info.get("role", "")
+	_role.text = "%s  ·  click to talk" % ("WOUNDED" if Game.cast_wounded(char_id) else info.get("role", ""))
 	_icon.queue_redraw()
 	show()
 

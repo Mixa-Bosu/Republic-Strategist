@@ -106,6 +106,10 @@ func _ready() -> void:
 	armoury.hide()
 	_ui.add_child(armoury)
 	army_screen.armoury_requested.connect(_open_armoury)
+	army_screen.ships_requested.connect(func():
+		army_screen.hide()
+		armoury.open("ships"))
+	armoury.ship_requested.connect(_open_ship)
 	room.armoury_requested.connect(_open_armoury)
 
 	logistics = preload("res://scripts/logistics_view.gd").new()
@@ -430,6 +434,7 @@ func _open_ship(id: int) -> void:
 	if _alert:
 		_alert.hide()
 	ship_view.open(id)
+	ship_view.move_to_front()
 
 
 func _show_alert(title: String, text: String, buttons: Array) -> void:
@@ -467,7 +472,7 @@ func _open_army() -> void:
 
 func _open_armoury() -> void:
 	army_screen.hide()
-	armoury.open()
+	armoury.open("troops")
 
 
 # ================================================================ right-click help

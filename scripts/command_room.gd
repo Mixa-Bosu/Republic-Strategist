@@ -183,6 +183,21 @@ func _build_room() -> void:
 	add_child(arc)
 	arc.look_at(Vector3(0, arc.position.y, 0), Vector3.UP, true)
 	_crew["rook"] = arc
+	# The rest of the tutorial squad (Casper: they disappear if they die).
+	for e in [["tessek", -2.15, "check", "clone_arf", 1.3], ["sully", 2.1, "behind", "", 1.25], ["torque", 0.55, "console", "", 1.15]]:
+		var ang: float = TAU / RoomDressing.SIDES * float(e[1])
+		var wall := Vector3(-sin(ang), 0, -cos(ang))
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, String(e[3]), false)
+		rig.pose = e[2]
+		rig.position = wall * (RoomDressing.RADIUS - float(e[4]))
+		add_child(rig)
+		if e[2] == "console":
+			rig.look_at(rig.position + wall, Vector3.UP, true)
+		else:
+			rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
+		_crew[e[0]] = rig
+	Game.changed.connect(_refresh_crew)
+	_refresh_crew()
 
 	_camera = Camera3D.new()
 	_camera.fov = 50
@@ -535,6 +550,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_camera()
 
 
+## Story clones killed in battle are gone from the hub.
+func _refresh_crew() -> void:
+	for id in _crew:
+		(_crew[id] as Node3D).visible = not Game.cast_dead(id)
+
+
 ## Hovering a story clone in the hub: their name tag and message icon.
 func _hover_hub() -> void:
 	if _tag == null or _camera == null:
@@ -547,6 +568,8 @@ func _hover_hub() -> void:
 	if Game.phase in ["campaign", "travel"] and (over == null or over == _tag):
 		for id in _crew:
 			var rig: Node3D = _crew[id]
+			if not rig.visible:
+				continue
 			var top := rig.global_position + Vector3(0, 1.85, 0)
 			var mid := rig.global_position + Vector3(0, 1.0, 0)
 			if _camera.is_position_behind(top):
@@ -888,7 +911,10 @@ func _refresh_hud() -> void:
 	if selected_planet in Galaxy.CAPITALS and p.owner == Game.CIS:
 		extra += "\n[color=#ff7070]Separatist stronghold[/color]"
 	if Game.enemy_siege_seconds_left(selected_planet) >= 0.0:
-		extra += "\n[color=#ff7070]⚔ Under siege: falls in %s[/color]" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet))
+		if Game.battles.has(selected_planet):
+			extra += "\n[color=#e9b824]⚔ Siege on hold: the space battle comes first[/color]"
+		else:
+			extra += "\n[color=#ff7070]⚔ Under siege: falls in %s[/color]" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet))
 	if int(p.get("defence", 0)) > 0:
 		extra += "\n[color=#7fd4ff]Defence %d[/color]" % p.defence
 	if p.owner == Game.REPUBLIC:
@@ -1048,6 +1074,14 @@ func _ship_controls(a: Dictionary) -> void:
 		_army_list.add_child(UITheme.label("In %s (%d ships)" % [Game.fleet_name(a), Game.fleet_members(a).size()], 13, UITheme.GOLD))
 	if a.get("interdicted", false):
 		_army_list.add_child(UITheme.label("⚠ Pulled out of hyperspace by pirates!", 14, UITheme.ACCENT, true))
+	if a.has("recall"):
+		var left := maxf(0.0, float(a.recall.at) - GS._now())
+		_army_list.add_child(UITheme.label("Regrouping: jumps out for %s in %s. Still fighting until then." % [Game.planets[a.recall.to].name, GS.duration_text(left)], 14, UITheme.GOLD, true))
+		var stay := UITheme.button("Stay and fight", func():
+			Game.cancel_move(a)
+			refresh())
+		stay.set_meta("help", "Cancel the jump: the ship stays in the battle.")
+		_army_list.add_child(stay)
 	if Game.awaiting_orders(a):
 		_army_list.add_child(UITheme.label("Holding at the system edge. Your call, Commander:", 14, UITheme.ORANGE, true))
 		var onward: Array = a.get("pending_path", [])

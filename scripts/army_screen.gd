@@ -12,6 +12,7 @@ const SHIP_CARD := Vector2(300, 330)
 
 signal ship_requested(id: int)
 signal armoury_requested
+signal ships_requested
 
 var _tab := "oob"
 var _tabs := {}
@@ -87,6 +88,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _select(tab: String) -> void:
 	if tab == "armoury":
 		armoury_requested.emit()   # the Armoury is its own big menu now
+		return
+	if tab == "ships":
+		ships_requested.emit()     # Hunker's hangar (the Armoury's Ships tab)
 		return
 	_tab = tab
 	_rebuild()
@@ -301,84 +305,7 @@ func _ships() -> Control:
 
 
 func _ship_card(a: Dictionary) -> Control:
-	var panel := Button.new()
-	panel.custom_minimum_size = SHIP_CARD
-	panel.add_theme_stylebox_override("normal", UITheme.box(UITheme.PANEL, Color(UITheme.LINE, 0.5), 0, 0))
-	panel.add_theme_stylebox_override("hover", UITheme.hot_box(Color(UITheme.ORANGE, 0.06), 0))
-	panel.add_theme_stylebox_override("pressed", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 0))
-	panel.pressed.connect(func(): ship_requested.emit(a.id))
-	var col := VBoxContainer.new()
-	UITheme.fill(col)
-	col.offset_left = 10
-	col.offset_right = -10
-	col.offset_top = 8
-	col.offset_bottom = -8
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 3)
-	panel.add_child(col)
-	# A still of the ship, rendered once.
-	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(SHIP_CARD.x - 20, 170)
-	svc.stretch = false
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(svc)
-	var vp := SubViewport.new()
-	vp.size = Vector2i(int(SHIP_CARD.x - 20), 170)
-	vp.own_world_3d = true
-	vp.transparent_bg = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	svc.add_child(vp)
-	# Render a few frames, then freeze: it's only a still.
-	get_tree().create_timer(0.4).timeout.connect(func():
-		if is_instance_valid(vp):
-			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
-	var cam := Camera3D.new()
-	cam.fov = 36
-	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(1.6, 1.1, 2.4), Vector3.ZERO)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-40, 30, 0)
-	sun.light_energy = 1.5
-	vp.add_child(sun)
-	var m := Models.load_model(HoloMap.SHIP_MODELS.get(a.ship if a.ship != "frigate" else "mixoo", []))
-	if m:
-		var bx := Models.bounds(m, Transform3D.IDENTITY)
-		var longest: float = maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
-		if longest > 0.0:
-			m.scale = Vector3.ONE * (2.4 / longest)
-			m.position = -bx.get_center() * m.scale.x
-		if a.get("paint", "") != "":
-			var over := StandardMaterial3D.new()
-			over.albedo_color = Game.PAINTS[a.paint].col
-			over.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			for mi in m.find_children("*", "MeshInstance3D", true, false):
-				mi.material_overlay = over
-		vp.add_child(m)
-	var name := UITheme.label(String(a.name).to_upper(), 18, UITheme.ORANGE)
-	name.clip_text = true
-	col.add_child(name)
-	var lvl: int = Game.ship_rep_level(a)
-	col.add_child(UITheme.label("%s  ·  %s %s" % [Game.HULLS[a.ship].name if Game.HULLS.has(a.ship) else {"mixoo": "Republic frigate", "frigate": "Republic frigate"}.get(a.ship, a.ship), "★".repeat(lvl) + "☆".repeat(4 - lvl), Game.ship_rep_name(a)], 12, UITheme.GOLD))
-	col.add_child(UITheme.label("%s  ·  %d / %d aboard" % [_where(a), Game.army_size(a), Game.ship_capacity(a)], 12, UITheme.MUTED))
-	var hf: float = float(a.get("hull", SpaceStats.max_hull(a))) / SpaceStats.max_hull(a)
-	var bar := Control.new()
-	bar.custom_minimum_size = Vector2(0, 6)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.draw.connect(func():
-		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(0, 0, 0, 0.6))
-		bar.draw_rect(Rect2(Vector2.ZERO, Vector2(bar.size.x * hf, bar.size.y)), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a")))
-	col.add_child(bar)
-	var mods := HBoxContainer.new()
-	mods.add_theme_constant_override("separation", 4)
-	mods.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(mods)
-	var have: Array = a.get("modules", [])
-	for i in Game.module_slots(a):
-		var ib := IconButton.new(have[i] if i < have.size() else "empty", Galaxy.module_name(have[i]) if i < have.size() else "Empty hardpoint", 30)
-		ib.active = i < have.size()
-		ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mods.add_child(ib)
-	return panel
+	return ShipCard.make(a, func(): ship_requested.emit(a.id))
 
 
 # ================================================================ armoury

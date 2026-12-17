@@ -14,7 +14,7 @@ Pike: The clankers had you for months, sir. They did... a lot of work on you. Yo
 Pike: Scans say your memory took the worst of it. Retrograde amnesia. Most of what came before is just... gone.
 [show minks neutral left]
 Minks: Good. You're awake. How are you feeling, sir? Honestly.
-Minks: Commander Minks, 327th Star Corps. My lads and I got you out. Command wants you home, and frankly, so do I.
+Minks: Commander Minks, Dawnbreaker Company, 327th Star Corps. My lads and I got you out. Command wants you home, and frankly, so do I.
 Minks: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
 [bg mixoo_corridor]
 [music alarm]
@@ -25,31 +25,27 @@ A blast tears through the bulkhead. Minks is thrown against the wall and doesn't
 [hide minks]
 Pike: Commander Minks is down! He's breathing, but he's out cold. I need to get him to the med bay!
 [hide pike]
-[show kaela neutral right]
-Kaela: Pike, take him. Go.
-You don't know her, but she clearly knows you. A Twi'lek in Jedi robes, lightsaber already in hand.
-Kaela: Kaela Venn. Jedi Knight. We were briefed on you before the rescue.
 [show tessek neutral left]
-Tessek: Corporal Tessek, sir. I've got eyes on three droid squads coming up the aft corridor. Lieutenant Rook's holding the med bay. Orders?
-Kaela: ...
-Kaela: I could lead this. I want to lead this.
-Kaela: But Minks is down and you're the most senior officer aboard. Regulations are clear. It's your call, Commander.
+Tessek: Corporal Tessek, sir. I've got eyes on three droid squads coming up the aft corridor.
+Tessek: Lieutenant Rook's holding the med bay. Hunker's keeping the engines alive. Commander Minks is down.
+Tessek: Which makes you the most senior officer standing, sir.
+You don't know him. He clearly knows you. Six troopers are looking at you, waiting.
+Tessek: Regulations are clear. It's your call, Commander. Orders?
 ? What do you say?
 - "I don't remember how to do this." -> honest
 - "Then follow my lead." -> confident
 
 [label honest]
 [set opening honest]
-Kaela: Your hands remember even if your head doesn't. I'll be right beside you.
-Tessek: We've got your back, sir. Vale, Winks, Sully, Torque: on me. Just point us at the clankers.
+Tessek: Your hands remember even if your head doesn't, sir. We'll be right beside you.
+Tessek: Vale, Winks, Sully, Torque: on me. Pike, back with us as soon as Minks is safe.
 [jump to_battle]
 
 [label confident]
 [set opening confident]
-Kaela: ...Good. That sounded like the commander in your file.
-Tessek: That's what I like to hear, sir!
+Tessek: ...That sounded like the commander in your file. That's what I like to hear, sir!
 [jump to_battle]
 
 [label to_battle]
-Kaela: Stay behind cover. Let them come to us.
+Tessek: Stay behind cover. Let them come to us.
 [end]

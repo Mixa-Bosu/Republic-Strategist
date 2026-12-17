@@ -111,19 +111,28 @@ func _ready() -> void:
 
 ## Starts the right conversation with someone: their next story chapter if
 ## one is open, Minks's check-in if it's due, otherwise small talk.
+var _speaking := ""
+
+
 func open(char_id: String) -> void:
 	_id = char_id
 	var info := Cast.info(char_id)
 	if info.is_empty():
 		return
-	for c in _pic_holder.get_children():
-		c.queue_free()
-	var pic := CastPortrait.make(char_id, 220, true)
-	_pic_holder.add_child(pic)
-	_name.text = String(info.name).to_upper()
-	_name.add_theme_color_override("font_color", Color(info.col))
+	_speaking = ""
+	_set_speaker(char_id)
 	var plot: Dictionary = Game.next_plot(char_id)
-	if not plot.is_empty():
+	if Game.cast_dead(char_id):
+		return
+	if Game.cast_wounded(char_id):
+		# Wounded: still around, and he'll tell you all about it.
+		var lines: Array = Talks.HURT.get(char_id, Talks.HURT_ANY)
+		_talk = {"id": "chat", "title": "Wounded", "nodes": {"start": {"say": lines,
+			"opts": [["\"Get some rest. That's an order.\"", "", 1], ["\"Pike will patch you up.\"" if char_id != "pike" else "\"Physician, heal thyself.\"", "", 0]]}}}
+	elif char_id == "minks" and Game.unmourned() != "":
+		var gone := Cast.info(Game.unmourned())
+		_talk = {"id": "mourn_" + Game.unmourned(), "title": "One of ours", "nodes": Talks.memorial(String(gone.name), String(gone.short))}
+	elif not plot.is_empty():
 		_talk = plot
 	elif char_id == "minks" and Game.has_new_talk("minks"):
 		_talk = {"id": "checkin", "title": "Checking in", "nodes": Talks.CHECKIN.nodes}
@@ -150,12 +159,35 @@ func _small_talk() -> Dictionary:
 		opts.append([q[0], "ask%d" % i, 0])
 		i += 1
 	opts.append(["\"That's all.\"", "", 0])
-	var nodes := {"start": {"say": [chat[randi() % chat.size()]], "opts": opts}}
+	var first: String = chat[randi() % chat.size()]
+	var lost := Game.mourning()
+	if lost != "" and lost != _id:
+		# Someone fell recently: it's all anyone talks about for a while.
+		var m: Array = Talks.MOURN.get(_id, Talks.MOURN_ANY)
+		first = String(m[randi() % m.size()]).replace("{name}", String(Cast.info(lost).short))
+	var nodes := {"start": {"say": [first], "opts": opts}}
 	i = 0
 	for q in Talks.ASK.get(_id, []):
 		nodes["ask%d" % i] = {"say": q[1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]], "ask": "%s_%d" % [_id, i]}
 		i += 1
 	return {"id": "chat", "title": "Small talk", "nodes": nodes}
+
+
+## Who's on the name plate and in the portrait right now.
+func _set_speaker(who: String) -> void:
+	if who == _speaking:
+		return
+	_speaking = who
+	var info := Cast.info(who)
+	_name.text = String(info.name).to_upper()
+	_name.add_theme_color_override("font_color", Color(info.col))
+	for c in _pic_holder.get_children():
+		c.queue_free()
+	_pic_holder.add_child(CastPortrait.make(who, 220, true))
+	if who == _id:
+		_refresh_plate()
+	else:
+		_sub.text = "%s  ·  chiming in" % info.role
 
 
 func _refresh_plate() -> void:
@@ -194,11 +226,12 @@ func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
 	if line.begins_with("*"):
 		_text.text = "[i][color=#9fb4d0]%s[/color][/i]" % line.substr(1)
-	elif line.contains("|"):
-		var who := line.get_slice("|", 0)
-		var ci := Cast.info(who)
-		_text.text = "[color=#%s]%s:[/color] %s" % [ci.get("col", "ffffff"), ci.get("short", who.capitalize()), line.get_slice("|", 1)]
+	elif line.contains("|") and not Cast.info(line.get_slice("|", 0)).is_empty():
+		# Someone else chimes in: their name and face take the plate (Casper).
+		_set_speaker(line.get_slice("|", 0))
+		_text.text = line.get_slice("|", 1)
 	else:
+		_set_speaker(_id)
 		_text.text = line
 	_text.visible_ratio = 0.0
 	_typing = 0.0

@@ -660,10 +660,12 @@ func _slot_menu(i: int, bt: Control) -> void:
 			var ib := IconButton.new(id, m.about, 40)
 			ib.accent = Color("c8643c") if dark else UITheme.ORANGE
 			ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			row.add_child(ib)
 			var txt := VBoxContainer.new()
 			txt.add_theme_constant_override("separation", 0)
-			txt.custom_minimum_size.x = 210
+			txt.custom_minimum_size.x = 250
+			txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(txt)
 			txt.add_child(UITheme.label(("☠ " if dark else "") + m.name, 14, Color("e08a5c") if dark else UITheme.TEXT))
 			txt.add_child(UITheme.label(m.about, 11, UITheme.MUTED, true))
@@ -679,6 +681,7 @@ func _slot_menu(i: int, bt: Control) -> void:
 					_toast(Game.install_module(a, id))
 					_popup.visible = false)
 				fb.disabled = credits < m.cost
+				fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row.add_child(fb)
 			else:
 				var cost := int(m.cost * Game.ORDER_MARKUP)
@@ -686,6 +689,7 @@ func _slot_menu(i: int, bt: Control) -> void:
 					_toast(Game.order_module(a, id))
 					_popup.visible = false)
 				ob.disabled = credits < cost
+				ob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row.add_child(ob)
 		if not dark_here:
 			col.add_child(UITheme.label("☠ Dark-market gear (stealth, cloaks) is only sold at Florrum Market and the Rodian Trade Post.", 11, Color("c8643c"), true)))
@@ -694,15 +698,23 @@ func _slot_menu(i: int, bt: Control) -> void:
 func _popup_at(at: Vector2, fill: Callable) -> void:
 	for c in _popup.get_children():
 		c.queue_free()
+	# A scroll box so a long list (the module list) never runs off screen.
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_popup.add_child(sc)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
-	_popup.add_child(col)
+	col.custom_minimum_size.x = 420
+	sc.add_child(col)
 	fill.call(col)
 	_popup.visible = true
+	await get_tree().process_frame
+	var max_h := size.y - 60.0
+	sc.custom_minimum_size = Vector2(440, minf(col.get_combined_minimum_size().y, max_h))
 	_popup.reset_size()
 	await get_tree().process_frame
 	_popup.reset_size()
-	_popup.position = at.clamp(Vector2(8, 8), size - _popup.size - Vector2(8, 8))
+	_popup.position = at.clamp(Vector2(8, 8), (size - _popup.size - Vector2(8, 8)).max(Vector2(8, 8)))
 	_popup.move_to_front()
 
 

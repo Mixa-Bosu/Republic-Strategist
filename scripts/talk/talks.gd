@@ -182,15 +182,6 @@ const PLOT := {
 			"noise": {"say": ["A sort of 'whum'. Happy whum. Unhappy whum means a reactor core's going. Buy Tessaro, not the cheap stuff."], "opts": [["\"Happy whum. Got it.\"", "", 1]]},
 		}},
 	],
-	"kaela": [
-		{"id": "kaela_1", "title": "Following orders", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["You're wondering why a Jedi takes orders from someone who can't remember his own name.",
-				"Because the Code asks for humility. And because you were right about the aft corridor. I would have charged it."],
-				"opts": [["\"You still could lead.\"", "lead", 4], ["\"I'm glad you're here.\"", "glad", 6]]},
-			"lead": {"say": ["Maybe one day. For now, I'll learn something from watching you."], "opts": [["*Nod.", "", 1]]},
-			"glad": {"say": ["So am I, Commander."], "opts": [["*Smile.", "", 2]]},
-		}},
-	],
 }
 
 ## Minks checks in on you every so often (Casper: "checks in on you to see if you're doing okay").
@@ -203,20 +194,62 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 }}
 
 const ASK := {
-	"minks": [["\"What's the 327th like?\"", ["The 327th Star Corps. Gold markings, good men, bad luck with weather.", "We've fought on more worlds than I can name. We're still here. That's the whole story."]],
+	"minks": [["\"What's the 327th like?\"", ["The 327th Star Corps. Gold markings, good men, bad luck with weather.", "We're one company of it: Dawnbreaker Company. Small, stubborn, and still here. That's the whole story."]],
+		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
 		["\"Who was I, before?\"", ["Your file's mostly redacted. What's left says you held a line at Kothlis for nine days with a company and a half.", "Whoever you were, you were stubborn."]]],
 	"rook": [["\"What does an ARC do?\"", ["The jobs regular troopers can't. Infiltration. Demolition. Making clankers regret existing."]],
-		["\"Why hate them so much?\"", ["They're machines that kill my brothers and don't even know why.", "I know exactly why I kill them back."]]],
+		["\"Why hate them so much?\"", ["They're machines that kill my brothers and don't even know why.", "I know exactly why I kill them back."]],
+		["\"How did Dawnbreaker Company start?\"", ["...Minks put you up to this.", "Kerrow Reach. Three companies of the 327th went down on that rock. Droids dug in on the ridges, artillery all night.",
+			"By morning there were thirty-one of us left out of three hundred. Mixed up, no officers, half of us didn't know each other's names.",
+			"Minks was a captain then. He walked the line at first light and said we were one company now. Dawnbreaker, because we'd lived to see one.",
+			"Command made it official a month later. They never sent the other two hundred and sixty-nine anything.", "*Rook clears his throat.", "We done, sir?"]]],
 	"hunker": [["\"Best ship you've flown?\"", ["Venator, obviously. Turns like a moon, hits like ten.", "Second best: a stolen Hutt yacht. Long story. Different moustache era."]],
 		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]]],
 	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Winks has been told twice to stop drawing on the holotable."]]],
 	"winks": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]]],
-	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]]],
+	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
+		["\"What's the company badge mean?\"", ["The gold sun on the pauldron? Sunrise over Kerrow Reach, sir. Dawnbreaker Company.", "I joined after. The old hands don't talk about that night much. Rook never does."]]],
 	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]]],
 	"sully": [["\"Anything on your mind?\"", ["...No, sir.", "*He thinks about it.", "The food. The food's on my mind."]]],
 	"torque": [["\"What needs fixing?\"", ["Everything, sir. Always. Start with whatever's on fire."]]],
-	"kaela": [["\"What does the Council want?\"", ["The Outer Rim held. And fewer of us dying for it. They can't spare many Jedi, Commander. I'm what they could spare."]]],
 }
+
+## What they say while wounded (Casper: "they will tell you how it hurts").
+const HURT := {
+	"tessek": ["*Tessek's arm is strapped across his chest.", "Took a bolt through the shoulder, sir. Spotted the droid. Just... a second too late.", "Can't hold the macrobinoculars steady. That's the part that stings."],
+	"pike": ["*Pike is stitching his own leg, wincing.", "Don't look at me like that, sir. I've had worse. I've stitched worse. On me.", "Ow. Ow. Okay, that one hurt."],
+	"sully": ["...Sir.", "*Sully lifts his bandaged hand an inch and lets it drop.", "Hurts. Food's still bad. Same as always."],
+	"torque": ["Blast singed half my kit and most of my eyebrows, sir.", "Ribs feel like someone used them as a hydrospanner. Don't make me laugh. Seriously. It hurts."],
+}
+const HURT_ANY := ["*He shifts in the bunk and grimaces.", "Got clipped out there, sir. It hurts like nothing else.", "Give me a few days. I'll be back on the line."]
+
+## For a while after a story clone dies, the others mourn him. {name} = who.
+const MOURN := {
+	"minks": ["I've written {name}'s line in the book, sir. Name, number, what he was good at.", "The lads are quiet today. {name}'s bunk is still made."],
+	"rook": ["...{name}. Yeah.", "*Rook is cleaning a rifle that's already clean.", "Don't. Not about {name}. Give me a target instead."],
+	"hunker": ["No jokes today, sir. Not even me. {name} laughed at all of them.", "Flew past {name}'s old post on the way in. Habit. Stupid habit."],
+	"tessek": ["I keep scanning for {name}, sir. Through the lenses. Old habit."],
+	"pike": ["I couldn't get to {name} in time, sir. I keep running it back.", "Don't ask me if I'm alright. Ask me tomorrow."],
+	"sully": ["...{name}.", "*Sully just shakes his head."],
+	"torque": ["Fixed {name}'s kit this morning before I remembered. Didn't know what to do with it after."],
+	"vale": ["I've filed the report on {name}, sir. Every page. It didn't help.", "Winks hasn't drawn on the holotable since {name}. I almost miss it."],
+	"winks": ["Wanted the field so bad. Then {name}... Maybe the console's not so bad.", "vale|He means he misses {name}, sir. We all do."],
+}
+const MOURN_ANY := ["We lost {name}, sir. Feels wrong, carrying on like normal."]
+
+
+## Minks's talk after a death.
+static func memorial(name: String, short: String) -> Dictionary:
+	return {
+		"start": {"say": ["Sir. A moment, if you have one.", "It's %s. He didn't make it back." % name,
+			"I've told the lads. Wrote his line in the book. Name, number, what he was good at."],
+			"opts": [["\"What was he good at?\"", "good", 4], ["\"It was my call. It's on me.\"", "me", 3], ["\"We keep going.\"", "go", 0]]},
+		"good": {"say": ["Being there. Every fight, every watch. You never had to look for %s." % short, "The company will feel the gap for a while. Let them, sir. Don't rush it."],
+			"opts": [["\"Give them the time they need.\"", "", 3]]},
+		"me": {"say": ["It's war, sir. The droids did this, not you.", "Carry him if you have to. Just don't carry him alone."], "opts": [["\"Thank you, Minks.\"", "", 2]]},
+		"go": {"say": ["We do. We always do.", "*He doesn't say anything else for a while."], "opts": [["*Nod.", "", 0]]},
+	}
+
 
 const CHAT := {
 	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today."],
@@ -228,5 +261,4 @@ const CHAT := {
 	"pike": ["Drink some water, sir. Augments run hot.", "Stop scratching the arm."],
 	"sully": ["Sir.", "*Sully nods."],
 	"torque": ["Happy whum today, sir.", "If you hear a bang, it wasn't me."],
-	"kaela": ["May the Force be with you, Commander.", "Meditation helps. Even for people who don't remember how."],
 }

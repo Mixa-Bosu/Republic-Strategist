@@ -293,6 +293,17 @@ func step(b: Dictionary, dt: float) -> void:
 			b.units.append(_unit(r.side, r.kind, Vector2(randf_range(600, 2400), 1500.0)))
 			_log(b, "Enemy reinforcements: a %s drops out of hyperspace." % stats(r.kind).name)
 	for u in alive(b):
+		# Ships you ordered away jump out once they've regrouped.
+		if u.side == g.REPUBLIC and u.has("army_id"):
+			var a: Dictionary = g.army_by_id(u.army_id)
+			if a.has("recall") and now >= float(a.recall.at):
+				u.gone = true
+				u.recalled = true
+				a.hull = maxf(1.0, u.hull)
+				a.shield = u.shield
+				_log(b, "%s regrouped and jumped out." % u.name)
+				g.recall_now(a)
+				continue
 		_auto_abilities(b, u, now)
 		_act(b, u, dt)
 	_move_pods(b, dt)
@@ -496,8 +507,13 @@ func _finish(b: Dictionary) -> void:
 		if a.get("lost_in_battle", false):
 			g.armies.erase(a)
 			continue
+		if u.get("recalled", false):
+			continue   # already left on your orders
 		a.hull = maxf(1.0, u.hull)
 		a.shield = u.max_shield
+		if a.has("recall"):
+			g.recall_now(a)   # was regrouping when the fight ended: off it goes
+			continue
 		if won and u.hull > 0.0:
 			g.ship_rep_gain(a, 3 if b.kind != "pirate" else 2)
 		if u.get("disabled", false) or (u.gone and not won):

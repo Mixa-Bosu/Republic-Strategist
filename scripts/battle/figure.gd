@@ -1,7 +1,7 @@
 class_name Figure
 extends RefCounted
 ## Simple jointed figures for characters without a 3D model yet:
-## clones (if your model is missing), the Jedi Kaela Venn and you, the officer.
+## clones (if your model is missing), a Jedi (rare loans) and you, the officer.
 ## Swap in real models later; these just keep the game playable.
 
 const LOOKS := {

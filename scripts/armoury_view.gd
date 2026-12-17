@@ -1,12 +1,15 @@
 extends Control
-## The Armoury: its own big menu. Your clones sorted like the tracker
-## (Company > Platoon > Detachment), and two story clones standing in the
-## room: Sgt Hunker (pilot) explains the game, Lt. Rook (ARC) knows every
-## soldier. Hover either for their name tag and click to talk to them.
-## Right-click anything (here or anywhere in the game) and Hunker tells you
-## what it does.
+## The Armoury and the Hangar: one big menu, two tabs (Casper, Dec 17).
+##  ARMOURY: your clones sorted like the tracker (Company > Platoon >
+##           Detachment) as 3D headshot cards. Lt. Rook (ARC) stands on the
+##           left and talks you through them. Click a clone: his own panel
+##           slides in from the right, stopping short of Rook.
+##  HANGAR:  your ships, with Sgt Hunker (pilot) doing the same job.
+## Hover the helper for his name tag and click to talk to him. Right-click
+## anything and whoever is on duty explains it.
 
 signal talk_requested(id: String)
+signal ship_requested(id: int)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
@@ -15,22 +18,34 @@ const PILOT_NAME := "Sgt Hunker · pilot"
 const ARC_NAME := "Lt. Rook · ARC trooper"
 
 const PILOT_TIPS := [
-	"Commander! Hunker, best pilot in the sector. Right-click anything you're unsure about and I'll tell you what it does. Anywhere. I know everything. Mostly ships.",
-	"Every clone in here is one of your real figures. Add one in your tracker, export, hit Sync: they ship in through your Docks. Like magic, but with paperwork.",
+	"Commander! Welcome to my hangar. Hunker, best pilot in the sector. Right-click anything you're unsure about and I'll tell you what it does. Mostly ships.",
+	"Click a ship for its full sheet: paint, crew, hardpoints, med bay. Hover the little icons for what's bolted on.",
+	"Pulling a ship out of a siege? She needs about fifteen minutes to regroup before she jumps. She keeps shooting till then.",
 	"Ships level up by winning fights, and every level unlocks an ability. The clankers' crews level up too. Don't let their veterans get away, sir.",
 	"Space battle tip: click a ship or its picture at the bottom and the command wheel pops open. Hover a slice and it tells you what it does. Saves so much shouting.",
 	"Supplies keep the lights on. Every building eats a little each day. Skip it and things break, and if you borrowed from the Hutts... they send friends.",
 	"Want a world to like you? Talk to Minks on the planet panel. Liked worlds pay more. Hated ones hire droids. Ask me how I know. Don't ask me how I know.",
 ]
 const ARC_TIPS := [
-	"Rook. I know every man in here. Pick a trooper, you get the short version.",
+	"Rook. I know every man in here. Pick a trooper, you get his whole record.",
+	"Every clone in here is one of your real figures. Add one in your tracker, export, hit Sync: they ship in through your Docks.",
+	"Right-click anything you don't get. I'll explain it. Once.",
 	"Sorted the way your tracker sorts them. Company, platoon, detachment. Change it there, sync, it changes here.",
 	"Ground fights earn XP. Enough XP, promotion. Copy the list from Promotions into your tracker.",
 	"Wounded go to an Infirmary, or a med bay on a ship. Slow. They come back. Most of them.",
+	"Some don't come back. They're at the bottom of the list. Fallen. Don't scroll past them too fast.",
 ]
 
-var _speaker := "pilot"
+var mode := "troops"          # "troops" (Armoury, Rook) or "ships" (Hangar, Hunker)
+var _speaker := "arc"
 var _tip := {"pilot": 0, "arc": 0}
+var _title: Label
+var _tabs := {}
+var _scroll: ScrollContainer
+var _panel: TrooperPanel
+var _heads := {}             # model look -> SubViewport (one 3D headshot per model)
+var _talk_btn: Button
+var _heads_root: Node
 var _who: Label
 var _line: RichTextLabel
 var _list: VBoxContainer
@@ -65,7 +80,15 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
-	head.add_child(UITheme.label("ARMOURY", 34, UITheme.ORANGE))
+	_title = UITheme.label("ARMOURY", 34, UITheme.ORANGE)
+	_title.custom_minimum_size.x = 190
+	head.add_child(_title)
+	for k in [["troops", "Troopers", "Your clones, with Lt. Rook."], ["ships", "Ships", "Your ships, with Sgt Hunker."]]:
+		var tb := UITheme.button(k[1], func(): open(k[0]))
+		tb.flat = true
+		tb.set_meta("help", k[2])
+		head.add_child(tb)
+		_tabs[k[0]] = tb
 	_count = UITheme.label("", 15, UITheme.MUTED)
 	head.add_child(_count)
 	var gap := Control.new()
@@ -88,7 +111,7 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Sgt Hunker and Lt. Rook. Hover one for their name, click to talk.")
+	vpc.set_meta("help", "Your guide in here. Hover him for his name, click to talk.")
 	vpc.gui_input.connect(_stage_input)
 	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
@@ -124,25 +147,33 @@ func _ready() -> void:
 	brow.add_theme_constant_override("separation", 8)
 	bcol.add_child(brow)
 	var nb := UITheme.button("Next tip ▸", _next_tip)
-	nb.set_meta("help", "Hear the next tip from whoever is talking.")
+	nb.set_meta("help", "Hear the next tip.")
 	brow.add_child(nb)
-	var sw := UITheme.button("Talk to the other one", func(): _set_speaker("arc" if _speaker == "pilot" else "pilot"))
-	sw.set_meta("help", "Switch between the pilot (how the game works) and the ARC trooper (your soldiers).")
-	brow.add_child(sw)
+	_talk_btn = UITheme.button("Talk", func(): talk_requested.emit("hunker" if mode == "ships" else "rook"))
+	_talk_btn.set_meta("help", "A proper conversation: his story, and whatever you want to ask.")
+	brow.add_child(_talk_btn)
 
 	# ---- right: the roster, by company / platoon / detachment
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 8)
-	scroll.add_child(_list)
+	_scroll.add_child(_list)
 
-	root.add_child(UITheme.label("RIGHT-CLICK ANYTHING: HELP   ·   ESC  BACK", 13, UITheme.MUTED))
+	root.add_child(UITheme.label("CLICK A CARD FOR DETAILS   ·   RIGHT-CLICK ANYTHING: HELP   ·   ESC  BACK", 13, UITheme.MUTED))
+	# One clone's panel, sliding in over the roster.
+	_panel = TrooperPanel.new()
+	_panel.visible = false
+	add_child(_panel)
+	_panel.closed.connect(func(): say("Next.", "arc"))
+	# The 3D headshots render off-screen, once per model.
+	_heads_root = Node.new()
+	add_child(_heads_root)
 	Game.changed.connect(func():
-		if visible:
+		if visible and not _panel.visible:
 			_rebuild())
 
 
@@ -205,14 +236,13 @@ func _build_stage() -> void:
 		lamp.material_override = Models.glow(Color(0.35, 0.65, 1.0), 0.9)
 		lamp.position = Vector3(-2.0 + k * 1.0, 2.0, -1.83)
 		_view.add_child(lamp)
+	# One guide at a time: Rook in the Armoury, Hunker in the Hangar.
 	_pilot = TrooperRig.create(1.8, Color.WHITE, "clone_pilot", false)
-	_pilot.position = Vector3(-0.75, 0, 0)
-	_pilot.rotation_degrees.y = 18
+	_pilot.rotation_degrees.y = 8
 	_view.add_child(_pilot)
 	_arc = TrooperRig.create(1.8, Color.WHITE, "clone_arc", false)
 	_arc.pose = "crossed"
-	_arc.position = Vector3(0.8, 0, -0.2)
-	_arc.rotation_degrees.y = -20
+	_arc.rotation_degrees.y = -8
 	_view.add_child(_arc)
 	var cam := Camera3D.new()
 	cam.fov = 40
@@ -220,25 +250,41 @@ func _build_stage() -> void:
 	cam.look_at_from_position(Vector3(0, 1.45, 4.4), Vector3(0, 1.0, 0), Vector3.UP)
 
 
-func open() -> void:
+func open(which := "") -> void:
+	if which != "":
+		mode = which
 	show()
 	move_to_front()
+	_panel.visible = false
 	_units = {}
 	if Game.tracker_path != "":
 		var r := ArmyImport.load_troopers(Game.tracker_path)
 		if r.ok:
 			_units = r.units
+	var ships := mode == "ships"
+	_title.text = "HANGAR" if ships else "ARMOURY"
+	for k in _tabs:
+		var on: bool = k == mode
+		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.MUTED)
+		_tabs[k].add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.1), 8) if on else StyleBoxEmpty.new())
+	_pilot.visible = ships
+	_arc.visible = not ships
+	_talk_btn.text = "Talk to Hunker" if ships else "Talk to Rook"
 	_rebuild()
-	_set_speaker(_speaker)
+	_set_speaker("pilot" if ships else "arc")
 
 
 func close() -> void:
 	hide()
+	_panel.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
-		close()
+		if _panel.visible:
+			_panel.close()
+		else:
+			close()
 		get_viewport().set_input_as_handled()
 
 
@@ -254,8 +300,10 @@ func _process(delta: float) -> void:
 
 # ================================================================ talking
 
-## The pilot (or the ARC) says something in the dialogue box.
-func say(text: String, who := "pilot") -> void:
+## The guide on duty says something in the dialogue box.
+func say(text: String, who := "") -> void:
+	if who == "":
+		who = "pilot" if mode == "ships" else "arc"
 	_speaker = who
 	_who.text = PILOT_NAME if who == "pilot" else ARC_NAME
 	_line.text = text
@@ -274,13 +322,11 @@ func _next_tip() -> void:
 
 
 func _stage_input(event: InputEvent) -> void:
-	# Left half of the stage is Hunker, right half Rook.
-	var who := "hunker" if event.position.x < _view.size.x * 0.5 else "rook"
+	var who := "hunker" if mode == "ships" else "rook"
 	if event is InputEventMouseMotion:
 		_stage_tag.show_for(who, Game.has_new_talk(who))
 		_stage_tag.reset_size()
-		var x: float = _view.size.x * (0.27 if who == "hunker" else 0.73)
-		_stage_tag.position = Vector2(x - _stage_tag.size.x * 0.5, 14)
+		_stage_tag.position = Vector2(_view.size.x * 0.5 - _stage_tag.size.x * 0.5, 14)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		talk_requested.emit(who)
 
@@ -332,6 +378,9 @@ func _place(e: Dictionary) -> Array:
 func _rebuild() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	if mode == "ships":
+		_rebuild_ships()
+		return
 	var all := _troopers()
 	_count.text = "%d clones" % all.size()
 	var tree := {}
@@ -372,6 +421,39 @@ func _rebuild() -> void:
 				for e in list:
 					flow.add_child(_card(e))
 				_list.add_child(flow)
+	# The fallen: they stay on the list, at the bottom.
+	if not Game.fallen.is_empty():
+		_list.add_child(_header("FALLEN", "%d" % Game.fallen.size(), 0, "Clones killed in action. Their records stay here."))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 10)
+		flow.add_theme_constant_override("v_separation", 10)
+		for t in Game.fallen:
+			flow.add_child(_card({"t": t, "squad": "", "army": {}}))
+		_list.add_child(flow)
+
+
+func _rebuild_ships() -> void:
+	var grid := HFlowContainer.new()
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	var n := 0
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and a.get("ship", "") != "":
+			grid.add_child(ShipCard.make(a, func():
+				say(_ship_line(a), "pilot")
+				ship_requested.emit(a.id)))
+			n += 1
+	_count.text = "%d ships" % n
+	if n == 0:
+		_list.add_child(UITheme.label("No ships yet. Build a Shipyard and I'll have something to fly.", 15, UITheme.MUTED))
+	_list.add_child(grid)
+
+
+func _ship_line(a: Dictionary) -> String:
+	var hf: float = float(a.get("hull", SpaceStats.max_hull(a))) / SpaceStats.max_hull(a)
+	if hf < 0.4:
+		return "%s's in a bad way, sir. Get her over a friendly world and the yard crews will patch her." % a.name
+	return "%s. Lovely ship. Let's have a look under the hood." % a.name
 
 
 func _header(title: String, right: String, depth: int, help: String) -> Control:
@@ -404,15 +486,8 @@ func _card(e: Dictionary) -> Control:
 	b.set_meta("help", _about(e))
 	b.pressed.connect(func():
 		_selected = t
-		if String(t.get("cast", "")) != "":
-			talk_requested.emit(String(t.cast))   # a story clone: talk to him
-		else:
-			say(_about(e), "arc"))
-	if String(t.get("cast", "")) != "":
-		var tag := UITheme.label("💬 TALK", 11, UITheme.ORANGE)
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.position = Vector2(10, 8)
-		b.add_child(tag)
+		_panel.show_trooper(e, _scroll.get_global_rect())
+		say(_about(e), "arc"))
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 2)
@@ -421,15 +496,28 @@ func _card(e: Dictionary) -> Control:
 	col.offset_top = 6
 	col.offset_right = -6
 	b.add_child(col)
+	# A 3D headshot of the model he wears (Casper: no photos on the cards).
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fb := UITheme.box(Color(0.05, 0.1, 0.18).lerp(Color(r.c), 0.12), Color(Color(r.c) if t.rank != "private" else UITheme.LINE, 0.6), 3, 0)
+	frame.add_theme_stylebox_override("panel", fb)
+	col.add_child(frame)
 	var pic := TextureRect.new()
-	pic.texture = Portraits.of(t)
+	pic.texture = _head_tex(TrooperRig.look_for(t))
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.custom_minimum_size = Vector2(CARD.x - 12, CARD.x - 12)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if t.get("wounded", false):
-		pic.modulate = Color(1, 0.6, 0.6)
-	col.add_child(pic)
+	if t.has("fell"):
+		pic.modulate = Color(0.45, 0.45, 0.5)
+	elif t.get("wounded", false):
+		pic.modulate = Color(1, 0.72, 0.72)
+	frame.add_child(pic)
+	if String(t.get("cast", "")) != "" or t.has("fell"):
+		var tag := UITheme.label("KIA" if t.has("fell") else "STORY", 11, UITheme.ACCENT if t.has("fell") else UITheme.ORANGE)
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.position = Vector2(6, 4)
+		pic.add_child(tag)
 	var name := UITheme.label(String(t.name), 14, UITheme.TEXT)
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.custom_minimum_size.x = CARD.x - 12
@@ -443,15 +531,34 @@ func _card(e: Dictionary) -> Control:
 	return b
 
 
-## What the ARC says about a trooper.
+## A 3D headshot for a model, rendered once off-screen and shared by every
+## card that uses that model.
+func _head_tex(look: String) -> Texture2D:
+	if not _heads.has(look):
+		var vp := SubViewport.new()
+		vp.size = Vector2i(200, 200)
+		_heads_root.add_child(vp)
+		CastPortrait.stage(vp, look, "head")
+		_heads[look] = vp
+		get_tree().create_timer(0.6).timeout.connect(func():
+			if is_instance_valid(vp):
+				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	return (_heads[look] as SubViewport).get_texture()
+
+
+## What Rook says about a trooper.
 func _about(e: Dictionary) -> String:
 	var t: Dictionary = e.t
 	var r := Ranks.info(t.rank)
+	if t.has("fell"):
+		return "[b]%s[/b]. %s. Fell at %s. ...Good soldier." % [t.name, r.n, t.fell.p]
+	if String(t.get("cast", "")) != "":
+		return "[b]%s[/b]. One of ours from Mixoo-1. Want his story, talk to him in the command room." % t.name
 	var bits := ["[b]%s[/b], %s." % [t.name, r.n]]
 	if String(t.get("role", "")) != "":
 		bits.append("%s." % t.role)
-	var where := String(e.army.name)
-	if Game.planets.has(e.army.planet):
+	var where := String(e.army.get("name", ""))
+	if Game.planets.has(e.army.get("planet", "")):
 		where += " at %s" % Game.planets[e.army.planet].name
 	bits.append("With %s, aboard %s." % [e.squad, where])
 	var xp := Game.xp_progress(t)

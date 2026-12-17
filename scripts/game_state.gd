@@ -120,7 +120,8 @@ var drop_streak := 0
 var generals_down := {}      # general id -> true once beaten
 var standing := 0            # reputation with the station traders
 var bounties := {}           # station id -> {target, reward, taken}
-var story := {}              # story clones: rel{id}, done{talk id}, checkin_at, asked{}
+var story := {}              # story clones: rel{id}, done{talk id}, checkin_at, asked{}, dead{id}
+var fallen: Array = []       # clones killed in action (their trooper dicts, with "fell")
 var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
@@ -160,6 +161,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	credits = {REPUBLIC: 400, CIS: 200}
 	eco = preload("res://scripts/economy.gd").fresh()
 	story = {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}}
+	fallen = []
 	credits[REPUBLIC] = int(diff().credits)
 	planets.clear()
 	for p in Galaxy.PLANETS:
@@ -242,17 +244,16 @@ static func hostile(faction: String) -> bool:
 	return faction == CIS or faction == HUTT or faction == PIRATE
 
 
-## You, the Jedi who rescued you, and the clones aboard Mixoo-1.
+## You and the Dawnbreaker clones aboard Mixoo-1.
 func make_rescue_team() -> Dictionary:
 	var crew := [
 		{"name": "Commander (You)", "rank": "commander", "role": "Augmented", "look": "officer", "hero": true},
-		{"name": "Kaela Venn", "rank": "jedi-commander", "role": "Jedi", "look": "jedi", "hero": true},
 	]
 	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial with you.
 	for c in Cast.TUTORIAL:
 		var ci := Cast.info(c.id)
 		crew.append({"name": String(ci.name).get_slice(" ", 1), "num": c.num, "rank": c.rank, "role": c.role,
-			"cast": c.id, "look": "clone_medic" if c.id == "pike" else ""})
+			"cast": c.id, "look": String(ci.get("look", ""))})
 	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "squads": [{"name": "Rescue team", "troopers": crew}]}
 
 
@@ -635,8 +636,15 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 	for m in group:
 		if m.planet != a.planet:
 			continue
-		if battles.has(m.planet):
-			continue   # stuck in a fight: use Retreat in the battle first
+		if battles.has(m.planet) and str(battles[m.planet].get("over", "")) == "":
+			# In a fight (a siege, say): they can leave, but need time to
+			# regroup and prepare first (Casper, Dec 17). They keep fighting
+			# until the jump.
+			if r.path.is_empty():
+				continue
+			m.recall = {"at": _now() + REGROUP_SECS, "path": r.path.duplicate(), "to": to_id}
+			message.emit("%s is regrouping: jumps out for %s in %s." % [m.name, planets[to_id].name, duration_text(REGROUP_SECS)])
+			continue
 		var mp: Array = m.get("path", [])
 		if mp.is_empty():
 			if r.path.is_empty():
@@ -651,7 +659,30 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 	return true
 
 
+## Ships pulled out of a battle wait this long before they jump.
+const REGROUP_SECS := 15.0 * 60.0
+
+
+## A ship that finished regrouping leaves the battle and heads off.
+func recall_now(a: Dictionary) -> void:
+	var rc: Dictionary = a.get("recall", {})
+	a.erase("recall")
+	if rc.is_empty():
+		return
+	var path: Array = rc.path.duplicate()
+	a.stance = ""
+	a.erase("pending_path")
+	a.path = path
+	if not path.is_empty():
+		a.hop = ship_lane_turns(a, a.planet, path[0])
+	_report("%s regrouped and jumped out for %s." % [a.name, planets[rc.to].name])
+
+
 func cancel_move(a: Dictionary) -> void:
+	if a.has("recall"):
+		a.erase("recall")
+		changed.emit()
+		return
 	var path: Array = a.get("path", [])
 	if path.is_empty():
 		return
@@ -1388,6 +1419,8 @@ func capture_seconds_left(pid: String) -> float:
 		return -1.0
 	if hostile(p.owner) and not rep.any(func(a): return a.get("stance", "") == "siege"):
 		return -1.0
+	if battles.has(pid) or not enemies_at(pid).is_empty():
+		return -1.0   # win the space battle (and the ground) first
 	var sg: Dictionary = p.get("siege", {})
 	var done: int = sg.turns if sg.get("by", "") == REPUBLIC else 0
 	var to_next := maxf(0.0, next_tick_at - _now())
@@ -1457,7 +1490,8 @@ func _update_sieges() -> void:
 		if not rep.is_empty() and foes.is_empty() and p.owner != REPUBLIC and p.owner != ALLY and can_take \
 				and enemy_ships_at(pid).is_empty() and not battles.has(pid):
 			holder = REPUBLIC
-		elif not foes.is_empty() and rep.is_empty() and p.owner != foes[0].faction:
+		elif not foes.is_empty() and rep.is_empty() and p.owner != foes[0].faction and not battles.has(pid):
+			# (Casper: no siege clock while the space battle is still being fought.)
 			# The Separatists leave the Core alone: your sector is the front line.
 			# A world one side holds can't be taken while the other side guards it.
 			var f: String = foes[0].faction
@@ -1470,7 +1504,8 @@ func _update_sieges() -> void:
 		if holder == "":
 			# Fighting on the ground pauses a siege; it only ends when the
 			# besiegers are gone.
-			if rep.is_empty() or foes.is_empty() or p.get("siege", {}).get("by", "") == "":
+			# A space battle overhead puts it on hold too.
+			if (rep.is_empty() or foes.is_empty() or p.get("siege", {}).get("by", "") == "") and not battles.has(pid):
 				p.erase("siege")
 			continue
 		var sg: Dictionary = p.get("siege", {})
@@ -1663,10 +1698,24 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 		for t in alive:
 			keep[t.uid] = true
 		if a.faction == REPUBLIC:
+			# Downed clones are mostly just wounded. Some don't make it
+			# (Casper, Dec 17). A medic still standing halves the odds.
+			var won_here: bool = winner == REPUBLIC
+			var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
+			var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0)
+			var dead := []
 			for s in a.squads:
 				for t in s.troopers:
-					if not keep.has(t.uid):
+					if keep.has(t.uid) or t.get("wounded", false):
+						continue   # stood, or was already hurt and sat it out
+					if not t.get("hero", false) and randf() < odds:
+						dead.append([s, t])
+					else:
 						t.wounded = true
+			for d in dead:
+				d[0].troopers.erase(d[1])
+				_killed(d[1], planet_id)
+			a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
 		else:
 			for s in a.squads:
 				for t in s.troopers:
@@ -1685,6 +1734,88 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 	if winner == REPUBLIC:
 		_pay_bounties(planet_id)
 	changed.emit()
+
+
+## How likely a downed clone is killed rather than wounded.
+const KIA_WON := 0.15
+const KIA_LOST := 0.35
+
+
+## A clone fell in battle: off the roster, onto the memorial. Story clones
+## leave the hub for good.
+func _killed(t: Dictionary, planet_id: String) -> void:
+	t.erase("wounded")
+	t.fell = {"at": _now(), "p": place_name(planet_id)}
+	var hist: Array = t.get("battles", [])
+	if not hist.is_empty():
+		hist[-1].kia = true
+	fallen.push_front(t)
+	var cid := String(t.get("cast", ""))
+	if cid != "":
+		if not story.has("dead"):
+			story.dead = {}
+		story.dead[cid] = Time.get_unix_time_from_system()
+	message.emit("KIA: %s fell on %s." % [t.name, place_name(planet_id)])
+
+
+func place_name(planet_id: String) -> String:
+	return String(planets[planet_id].name) if planets.has(planet_id) else "Mixoo-1"
+
+
+## One line in a clone's service record: the battles he's been part of.
+## (Casper: his backstory is made by showing the battles he fought.)
+func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: bool) -> void:
+	if t.get("droid", false) or t.get("hero", false):
+		return
+	if not t.has("battles"):
+		t.battles = []
+	t.battles.append({"p": place_name(planet_id), "won": won, "kills": kills, "hurt": downed, "at": _now()})
+	if t.battles.size() > 40:
+		t.battles.pop_front()
+
+
+## Is a story clone dead / wounded? (hub, dialogue, Story menu)
+func cast_dead(id: String) -> bool:
+	return story.get("dead", {}).has(id)
+
+
+## The others mourn a fallen story clone for two days (Casper, Dec 17).
+const MOURN_SECS := 48.0 * 3600.0
+
+
+## The story clone the company is mourning right now, or "".
+func mourning() -> String:
+	var best := ""
+	var at := 0.0
+	for id in story.get("dead", {}):
+		var t := float(story.dead[id])
+		if t > at and _now() - t < MOURN_SECS:
+			best = id
+			at = t
+	return best
+
+
+## Minks wants a word after a death (once per fallen clone).
+func unmourned() -> String:
+	var id := mourning()
+	if id != "" and not story.get("done", {}).has("mourn_" + id):
+		return id
+	return ""
+
+
+func cast_trooper(id: String) -> Dictionary:
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if String(t.get("cast", "")) == id:
+					return t
+	return {}
+
+
+func cast_wounded(id: String) -> bool:
+	return cast_trooper(id).get("wounded", false)
 
 
 ## Losers fall back to a friendly neighbour, or are lost if there's none.
@@ -1712,9 +1843,11 @@ func _retreat(a: Dictionary) -> void:
 func auto_resolve(planet_id: String) -> String:
 	var sides := {REPUBLIC: [], CIS: []}
 	var field := field_squad(planet_id)
+	var fought := []
 	if not field.is_empty():
 		for t in field.squad.troopers:
 			if not t.get("wounded", false):
+				fought.append(t)
 				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0)) + (3 if t.get("look", "") == "jedi" else 0)})
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
@@ -1750,6 +1883,9 @@ func auto_resolve(planet_id: String) -> String:
 	if not field.is_empty():
 		for u in sides[REPUBLIC]:
 			award_xp(u.t, 2 if sides[CIS].is_empty() else 1)
+		var standing: Array = sides[REPUBLIC].map(func(u): return u.t)
+		for t in fought:
+			log_fight(t, planet_id, sides[CIS].is_empty(), 0, not standing.has(t))
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
@@ -1856,6 +1992,8 @@ func next_plot(id: String) -> Dictionary:
 func has_new_talk(id: String) -> bool:
 	if not next_plot(id).is_empty():
 		return true
+	if id == "minks" and unmourned() != "":
+		return true
 	return id == "minks" and phase == "campaign" and _now() >= float(story.get("checkin_at", 0.0))
 
 
@@ -1920,7 +2058,7 @@ func save_game() -> void:
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
 		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
-		"story": story, "difficulty": difficulty,
+		"story": story, "difficulty": difficulty, "fallen": fallen,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -1974,6 +2112,7 @@ func load_game() -> bool:
 	_next_fleet = data.get("next_fleet", 1)
 	eco = data.get("eco", preload("res://scripts/economy.gd").fresh())
 	story = data.get("story", {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}})
+	fallen = data.get("fallen", [])
 	difficulty = data.get("difficulty", "warrior")
 	for pid in planets:
 		if not planets[pid].has("fleet"):
@@ -2011,6 +2150,14 @@ func award_xp(t: Dictionary, n: int) -> void:
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
 	if not _quiet:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
+
+
+## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.
+func next_rank(t: Dictionary) -> Array:
+	var i := PROMO_LADDER.find(String(t.rank))
+	if i == -1 or i >= PROMO_LADDER.size() - 1:
+		return []
+	return [PROMO_LADDER[i + 1], int(t.get("xp", 0)), _promo_need(t.rank)]
 
 
 func xp_progress(t: Dictionary) -> String:
