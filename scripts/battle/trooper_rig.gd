@@ -84,8 +84,8 @@ static func look_for(t: Dictionary) -> String:
 	# unassigned trooper for now; later each regiment gets its own model.
 	# Story clones (Dawnbreaker Company) keep the 327th armour.
 	if String(t.get("cast", "")) == "" and not t.get("hero", false):
-		var kit := String(t.get("kit", ""))   # bodygroups picked in the Armoury
-		return "clone_unassigned" + (":" + kit if kit != "" else "")
+		# Bodygroups picked in the Armoury (one model, parts shown/hidden).
+		return "clone_unassigned:" + Bodygroups.encode(Bodygroups.of(t))
 	var role := String(t.get("role", "")).to_lower()
 	if "medic" in role:
 		return "clone_medic"

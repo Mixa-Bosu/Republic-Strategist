@@ -9,6 +9,9 @@ const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/mode
 const ARC_MODELS := ["res://assets/models/clone_arc.glb", "res://assets/models/clone_arc.fbx"]
 const PILOT_MODELS := ["res://assets/models/clone_pilot.glb", "res://assets/models/clone_pilot.fbx"]
 const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://assets/models/clone_unassigned.fbx"]   # plain trooper, no legion (Casper)
+## Casper's one-file trooper with every attachment as its own mesh: bodygroups
+## are shown and hidden in code (see Bodygroups).
+const UNASSIGNED_ALL := ["res://assets/models/clone_unassigned_all.glb", "res://assets/models/clone_unassigned_all.fbx"]
 const ARF_MODELS := ["res://assets/models/clone_arf.glb", "res://assets/models/clone_arf.fbx"]   # 327th ARF trooper (AussiWozzi)
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
@@ -49,11 +52,11 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 	elif variant == "arf":
 		scene = find_scene(ARF_MODELS)
 	elif variant.begins_with("unassigned"):
-		# Bodygroups (Casper): "unassigned:binos_down_pack" -> clone_unassigned_binos_down_pack.fbx
-		var kit := variant.get_slice(":", 1) if variant.contains(":") else ""
-		scene = find_scene(UNASSIGNED_MODELS) if kit == "" else find_scene(["res://assets/models/clone_unassigned_%s.fbx" % kit])
-		if scene == null:
-			scene = find_scene(UNASSIGNED_MODELS)
+		scene = find_scene(UNASSIGNED_MODELS)
+		if variant.contains(":"):
+			var all := find_scene(UNASSIGNED_ALL)
+			if all:
+				scene = all
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -66,6 +69,8 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
 	model.rotation_degrees.y = TROOPER_TURN
 	fix_materials(model, "unassigned_" if variant.begins_with("unassigned") else "")
+	if variant.begins_with("unassigned:"):
+		Bodygroups.apply(model, Bodygroups.decode(variant.get_slice(":", 1)))
 	if medic:
 		_medic_markings(model)
 	# Bone poses only stick once the skeleton is in the scene.

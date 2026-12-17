@@ -260,33 +260,13 @@ func _fill(e: Dictionary) -> void:
 	_info.add_child(notes)
 
 
-## His kit choice -> [helmet on, binoculars "none"/"down"/"up", backpack].
-static func kit_parts(kit: String) -> Array:
-	if kit == "helmetless":
-		return [false, "none", false]
-	var binos := "down" if kit.contains("binos_down") else ("up" if kit.contains("binos_up") else "none")
-	return [true, binos, kit.contains("pack")]
-
-
-## The model file for a set of choices (only combinations that exist).
-static func kit_name(helmet: bool, binos: String, pack: bool) -> String:
-	if not helmet:
-		return "helmetless"
-	var parts := []
-	if binos != "none":
-		parts.append("binos_" + binos)
-	if pack:
-		parts.append("pack")
-	return "_".join(parts)
-
-
 func _bodygroups(t: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	col.set_meta("help", "Change his kit, like the bodygroups in Garry's Mod. Saved with your campaign; he wears it in battle too.")
-	var rows := [["Helmet", [["On", true], ["Off", false]], 0],
-		["Binoculars", [["None", "none"], ["Down", "down"], ["Up", "up"]], 1],
-		["Backpack", [["No", false], ["Yes", true]], 2]]
+	var rows := [["Helmet", "helmet", [["On", true], ["Off", false]]],
+		["Binoculars", "binos", [["None", "none"], ["Down", "down"], ["Up", "up"]]],
+		["Backpack", "pack", [["No", false], ["Yes", true]]]]
 	for r in rows:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
@@ -294,37 +274,68 @@ func _bodygroups(t: Dictionary) -> Control:
 		var l := UITheme.label(String(r[0]), 13, UITheme.MUTED)
 		l.custom_minimum_size.x = 92
 		row.add_child(l)
-		for opt in r[1]:
-			var b := UITheme.button(String(opt[0]), func():
-				var c := kit_parts(String(t.get("kit", "")))
-				c[r[2]] = opt[1]
-				if r[2] != 0 and not c[0]:
-					c[0] = true   # binoculars and backpacks need the helmet on
-				var kit := kit_name(c[0], c[1], c[2])
-				if kit == "":
-					t.erase("kit")
-				else:
-					t.kit = kit
-				Game.queue_save()
-				_swap_model()
-				_refresh_bodygroups(col, t))
-			b.toggle_mode = true
-			b.set_meta("opt", [r[2], opt[1]])
+		for opt in r[2]:
+			var b := UITheme.button(String(opt[0]), func(): _set_body(t, String(r[1]), opt[1], col))
+			b.set_meta("opt", [r[1], opt[1]])
 			row.add_child(b)
+	# Haircut and facial hair: arrows through the list (helmet off to see them).
+	for r in [["Hair", "hair", Bodygroups.HAIR], ["Facial hair", "face", Bodygroups.FACE]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		col.add_child(row)
+		var l := UITheme.label(String(r[0]), 13, UITheme.MUTED)
+		l.custom_minimum_size.x = 92
+		row.add_child(l)
+		var list: Array = r[2]
+		var key: String = r[1]
+		var cyc := func(step: int):
+			var cur: String = Bodygroups.of(t)[key]
+			var i := 0
+			for k in list.size():
+				if list[k][0] == cur:
+					i = k
+			_set_body(t, key, list[(i + step + list.size()) % list.size()][0], col)
+		row.add_child(UITheme.button("◀", cyc.bind(-1)))
+		var v := UITheme.label("", 14, UITheme.TEXT)
+		v.custom_minimum_size.x = 110
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.set_meta("list", [key, list])
+		row.add_child(v)
+		row.add_child(UITheme.button("▶", cyc.bind(1)))
 	_refresh_bodygroups(col, t)
 	return col
 
 
+func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
+	var b := Bodygroups.of(t)
+	b[key] = value
+	if key in ["binos", "pack"] and not value in ["none", false]:
+		b.helmet = true      # binoculars sit on the helmet
+	if key in ["hair", "face"]:
+		b.helmet = false     # take it off so you can see the haircut
+	t.body = b
+	t.erase("kit")
+	Game.queue_save()
+	_swap_model()
+	_refresh_bodygroups(col, t)
+
+
 func _refresh_bodygroups(col: Control, t: Dictionary) -> void:
-	var cur := kit_parts(String(t.get("kit", "")))
+	var cur := Bodygroups.of(t)
 	for b in col.find_children("*", "Button", true, false):
 		if not b.has_meta("opt"):
 			continue
 		var o: Array = b.get_meta("opt")
 		var on: bool = cur[o[0]] == o[1]
-		b.set_pressed_no_signal(on)
 		b.add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
 		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 8) if on else UITheme.btn_box(8))
+	for l in col.find_children("*", "Label", true, false):
+		if not l.has_meta("list"):
+			continue
+		var m: Array = l.get_meta("list")
+		for e in m[1]:
+			if e[0] == cur[m[0]]:
+				l.text = String(e[1])
 
 
 ## Rebuild the 3D model after a bodygroup change, keeping how he's turned.

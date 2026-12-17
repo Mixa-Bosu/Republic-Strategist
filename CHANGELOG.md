@@ -1,0 +1,78 @@
+# Changelog
+
+Everything added to Republic Strategist so far, newest first. Each version is
+one round of changes. The open items are in [TODO.md](TODO.md).
+
+## v0.13 (Dec 17): One-model bodygroups
+- Unassigned clones now use a single model with every attachment as its own part (Casper's AllAttachments FBX). Parts are shown and hidden in code instead of switching between combo models.
+- The trooper panel's bodygroups: Helmet, Binoculars (none/down/up), Backpack, plus **Hair** (16 cuts) and **Facial hair** (7 styles) when the helmet is off.
+- New files: CHANGELOG.md and TODO.md.
+
+## v0.12 (Dec 17): Bodygroups
+- Garry's Mod-style bodygroups for unassigned clones in the Armoury trooper panel. Each clone's choice is saved, and he wears the same kit in battle.
+
+## v0.11 (Dec 17): Unassigned troopers, the Memorial, music
+- Every clone outside the story cast wears the plain **unassigned trooper** model. Story clones keep the 327th armour.
+- **Wounded first:** the first time a clone goes down he's always only wounded. Only a clone who has been wounded before can die.
+- **Memorial** tab in the Armoury. Fallen clones get a red KIA highlight in the roster.
+- Pte Winks is renamed **Pte Chime** (old saves carry over).
+- New music: hub ambience (`music_hub`) and a lo-fi title track (`music_menu`), both synthesised for the game.
+- The guide camera in the Armoury and Hangar is closer (upper body).
+- Fixed the editor warnings. One of them hid a bug in the war effort %.
+
+## v0.10 (Dec 17): Armoury, Hangar, deaths
+- **Armoury rework:** Lt. Rook is the only guide, and the cards are 3D headshots. Clicking a clone slides in his panel: 3D model with his LEGO photo, rank and next rank, role, service record as a backstory, and your own notes.
+- **Hangar:** the Ships tab, with Sgt Hunker as the guide.
+- **Clones can die** in ground battles. Dead story clones leave the hub, the others mourn for 2 days, and Minks has a memorial talk. Wounded clones tell you how it hurts.
+- **Story tab:** live idle-animated models. A story panel slides open beside the clone you click, with chapters, a tip for the next one and a Talk button. A relationship guide on the right.
+- **Ship recall:** ships in a battle can be sent away after a 15-minute regroup. Siege clocks wait until the space battle is won.
+- Kaela removed. The cast is now **Dawnbreaker Company**, a company of the 327th, with its own lore.
+- The 327th ARF trooper model (Tessek and ARF-role clones). Tessek, Sully and Torque are in the hub.
+- When someone chimes in during a dialogue, their name and face appear on the plate. The module list scrolls.
+
+## v0.9 (Dec 17): Story clones
+- Cast: Commander Minks, Lt. Rook (ARC), Sgt Hunker (pilot), Cpl Tessek, Pte Vale, Pte Winks, Pike (medic), Sully, Torque.
+- Hover them in the hub for a name tag, click to talk. The chunky dialogue box shows a live 3D portrait and replies with arrows/Enter/click.
+- Storyline chapters, lore questions, small talk, relationships, and Minks checking in every 6 hours.
+- **Story menu:** war effort %, story %, and relationship and plot progress per clone.
+- **Difficulty:** Acolyte, Warrior, Master, Lord.
+- Kenney UI pieces (bars, panels, cursor, font).
+
+## v0.8 (Dec 17): Command wheel and economy
+- Zero Company-style **command wheel** in space battles.
+- **Reinforcements** join running battles. Enemy crews gain veterancy.
+- Armoury as its own screen, with the pilot and ARC helpers, sorted by company/platoon/detachment.
+- **Supplies** as a second currency: building upkeep, broken buildings, branded parts, Hutt loans and debt collectors.
+- **World reputation**, with talks to win worlds over.
+- Chunky blue Empire-at-War style UI. Fixed the DEV speed crash and the empty ship-order boxes.
+
+## v0.7 (Dec 17): Ship manager
+- Ship screen: paint, crew, hardpoints, modules, med bay and service record.
+- RTS-style space battle HUD, defence plans, and unique ship abilities.
+
+## v0.6 (Dec 17): Space war
+- Live real-time space battles. **3-stage sieges:** space battle, landings, then the counter-attack.
+- Fleets, escape pods, pirates hailing and interdicting, and new ship models.
+
+## v0.5 (Dec 16): Veterans and real time
+- Trooper XP and promotions, daily supply drops, Separatist generals, station bounties, and Jedi on loan.
+- Real-time war: credits every 30 minutes, offline catch-up, and a weekly pause.
+- Hutts, space stations and shops, the Army screen, and a faction progress bar.
+- Live capture countdowns, droid holdouts and counter-attacks. Docks pick arrivals at random.
+
+## v0.4 (Dec 16): Battlefront-style menus
+- Battlefront II-style menus and title tiles, synthesised sounds, and music.
+- The Venator and new ships, and the Ship Factory.
+- Fixed the editor crash on first import (textures compressed on the CPU).
+
+## v0.3 (Dec 16): The galaxy
+- A big Clone Wars galaxy on the holotable, with slower planned Separatist offensives.
+- A detailed command room and smoother animations.
+
+## v0.2 (Dec 16): 3D and the campaign story
+- Holotable model, 327th trooper models and textures, holo-trooper map markers.
+- 3D top-down battles with planet terrain and code-animated troopers and droids.
+- Story: the Mixoo-1 rescue, the tutorial fight, Anaxes as home world, autosave.
+
+## v0.1 (Dec 16): Starter project
+- Visual novel scenes, the holotable campaign, grid battles, and the clone army tracker import.

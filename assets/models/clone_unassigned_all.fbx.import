@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cl0xnudiwiuq5"
-path="res://.godot/imported/clone_unassigned_pack.fbx-a8dbad9b9ba1f43c8d784918f5996158.scn"
+uid="uid://0rc1usd80jkj"
+path="res://.godot/imported/clone_unassigned_all.fbx-2e227203cbb1fdf67e044492a5e39040.scn"
 
 [deps]
 
-source_file="res://assets/models/clone_unassigned_pack.fbx"
-dest_files=["res://.godot/imported/clone_unassigned_pack.fbx-a8dbad9b9ba1f43c8d784918f5996158.scn"]
+source_file="res://assets/models/clone_unassigned_all.fbx"
+dest_files=["res://.godot/imported/clone_unassigned_all.fbx-2e227203cbb1fdf67e044492a5e39040.scn"]
 
 [params]
 

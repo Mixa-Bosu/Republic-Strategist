@@ -1,5 +1,7 @@
 # Republic Strategist
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md). What's still open: [TODO.md](TODO.md).
+
 A clone army commander game made in **Godot 4**. Story scenes play like a visual novel, then you step up to the **holotable** to run a galactic campaign, and fights play out as **turn-based grid battles**. The war itself runs in **real time**, Clash of Clans style: it keeps going while the game is closed.
 
 Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army-tracker): load your tracker save and your own troopers, ranks and detachments show up in the game.
@@ -40,7 +42,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** and **Ships** tabs open the Armoury and Hunker's Hangar.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
-- **Look in battle:** for now every clone outside the story cast wears the plain unassigned trooper armour (change his bodygroups, helmet, binoculars and backpack, in his Armoury panel); the story clones (Dawnbreaker Company) wear the 327th's. Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
+- **Look in battle:** for now every clone outside the story cast wears the plain unassigned trooper armour (change his bodygroups in his Armoury panel: helmet, binoculars, backpack, haircut and facial hair); the story clones (Dawnbreaker Company) wear the 327th's. Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 
@@ -181,6 +183,7 @@ scripts/talk/             story clones (cast.gd), their conversations (talks.gd)
 scripts/armoury_view.gd   the Armoury (Rook) and Hangar (Hunker)
 scripts/trooper_panel.gd  one clone up close (slides in from the right)
 scripts/ship_card.gd      a ship card (Army screen, Hangar)
+scripts/bodygroups.gd     Garry's Mod style bodygroups on the one-file unassigned trooper
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models
