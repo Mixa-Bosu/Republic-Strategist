@@ -162,4 +162,4 @@ assets/                   your art, models and music
 - Snowy cliffs (Mygeeto battles): ["Rock terrain with melting snow"](https://skfb.ly/oEBFn) by Lassi Kaukonen, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
 - Sound effects in `assets/audio/sfx/` and the background music in `assets/audio/music/` were synthesised from scratch for this game.
-- The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, rock and planet models were simplified (the command ship's shading was also recalculated) and their textures shrunk to keep the download small.
+- The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, rock and planet models were simplified and their textures shrunk to keep the download small.
