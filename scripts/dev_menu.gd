@@ -1,0 +1,352 @@
+class_name DevMenu
+extends PanelContainer
+## Developer menu (Casper, round 16): buttons that fire the game's events
+## right away so you can test them, instead of waiting for the dice.
+## Open it with F10 or the DEV MENU button in the command room's top bar.
+## Everything here really happens in your campaign (it's saved), so test
+## on a spare save if you care about the one you're on.
+
+const GS := preload("res://scripts/game_state.gd")
+
+var _status: Label
+var _speed_btn: Button
+
+
+func _ready() -> void:
+	add_theme_stylebox_override("panel", UITheme.frame(Color(0.02, 0.025, 0.04, 0.97), Color("ff6b5b"), 16))
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	anchor_left = 0.5
+	anchor_right = 0.5
+	anchor_top = 0.5
+	anchor_bottom = 0.5
+	offset_left = -470
+	offset_right = 470
+	offset_top = -300
+	offset_bottom = 300
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var t := UITheme.label("DEVELOPER MENU", 26, Color("ff6b5b"))
+	t.add_theme_font_override("font", UITheme.kfont())
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(UITheme.button("✕", func(): hide()))
+	col.add_child(UITheme.label("Fires events right now, in this campaign (it's saved). F10 opens and closes this menu.", 13, UITheme.MUTED, true))
+	_status = UITheme.label("", 14, UITheme.GOLD, true)
+	col.add_child(_status)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	scroll.add_child(body)
+
+	_section(body, "TIME", [
+		["Speed 1x", _speed, "Cycle the war clock: 1x, 2x, 5x, 10x."],
+		["Skip 1 hour", func(): return _skip(3600.0), "Jump the war clock forward an hour."],
+		["Skip 6 hours", func(): return _skip(6 * 3600.0), "Six hours forward: sieges, docks and upkeep all move on."],
+		["Skip 1 day", func(): return _skip(86400.0), "A whole day forward."],
+	])
+	_speed_btn = body.get_child(0).get_child(1).get_child(0)
+	_section(body, "SEPARATISTS", [
+		["Droid raid", _droid_raid, "Droids land on one of your garrisoned worlds: ground battle."],
+		["Offensive now", _offensive, "The droids pick a target and launch their next offensive straight away."],
+		["Rebel trouble", _trouble, "Sabotage, a missing convoy or protests on one of your worlds."],
+		["Break a building", _break, "One of your buildings breaks down (needs repairs)."],
+	])
+	_section(body, "SPACE", [
+		["Space battle", _space_battle, "A Separatist fleet jumps in where your first ship is."],
+		["Pods: live battle", _pods_live, "In a running space battle, one of your crewed ships is lost and her crew bails out."],
+		["Pods: friendly", func(): return _pods(false), "A squad's escape pods land on one of your worlds."],
+		["Pods: captured", func(): return _pods(true), "A squad's escape pods come down on a droid world and get captured."],
+	])
+	_section(body, "PIRATES & HUTTS", [
+		["Pirate hail", func(): return _pirates("interdict"), "Pirates pull your first ship out of hyperspace and hail it."],
+		["Boarding party", func(): return _pirates("board"), "Pirates try to board your first ship."],
+		["Debt collectors", func(): return _pirates("collect"), "The Hutts send collectors after your first ship."],
+		["Stopped & searched", _searched, "Your first ship gets stopped and searched."],
+	])
+	_section(body, "TROOPS", [
+		["+5 XP to all", _xp, "Every clone gets 5 XP (promotions, perk points)."],
+		["Wound one", _wound, "A random healthy clone gets wounded (first wound)."],
+		["KIA one", _kia, "A random clone is killed in action (memorial, mourning, tracker KIA sync)."],
+		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
+		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
+	])
+	_section(body, "CREDITS & STORY", [
+		["+1000 credits", _cash, "Free money."],
+		["+100 supplies", _supplies, "Free supplies."],
+		["Supply drop again", _drop, "Reset today's daily supply drop."],
+		["Minks check-in", _checkin, "Commander Minks checks in on you right away (hub)."],
+	])
+	Sfx.wire_buttons(self)
+
+
+func toggle() -> void:
+	visible = not visible
+	if visible:
+		move_to_front()
+		_status.text = "" if Game.phase == "campaign" else "Start or continue a campaign first: most of these need one."
+		_speed_btn.text = "SPEED %dX" % int(GS.time_scale)
+
+
+func _section(parent: Control, title: String, items: Array) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	parent.add_child(box)
+	box.add_child(UITheme.label(title, 14, UITheme.BLUE))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	box.add_child(flow)
+	for it in items:
+		var fn: Callable = it[1]
+		var b := UITheme.button(it[0], func(): _run(fn))
+		b.custom_minimum_size = Vector2(205, 40)
+		b.set_meta("help", it[2])
+		b.tooltip_text = it[2]
+		flow.add_child(b)
+
+
+func _run(fn: Callable) -> void:
+	if Game.phase != "campaign":
+		_status.text = "Needs a running campaign."
+		return
+	var res = fn.call()
+	_status.text = String(res) if res != null else "Done."
+	Game.queue_save()
+	Game.changed.emit()
+
+
+# ---------------------------------------------------------------- helpers
+
+func _ships() -> Array:
+	return Game.armies.filter(func(a): return a.faction == Game.REPUBLIC and String(a.get("ship", "")) != "")
+
+
+func _clones() -> Array:
+	var out := []
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if not t.get("hero", false) and not t.get("droid", false):
+					out.append({"t": t, "sq": sq, "a": a})
+	return out
+
+
+func _my_worlds() -> Array:
+	return Game.planets.keys().filter(func(pid): return Game.planets[pid].owner == Game.REPUBLIC \
+		and Game.planets[pid].get("kind", "") != "station")
+
+
+# ---------------------------------------------------------------- events
+
+func _speed() -> String:
+	var k: float = Game.cycle_dev_speed()
+	_speed_btn.text = "SPEED %dX" % int(k)
+	return "War clock at %dx." % int(k)
+
+
+func _skip(secs: float) -> String:
+	GS.set_time_scale(GS.time_scale, GS._now() - Time.get_unix_time_from_system() + secs)
+	Game.catch_up(false)
+	return "Skipped %s." % GS.duration_text(secs)
+
+
+func _droid_raid() -> String:
+	var worlds := _my_worlds().filter(func(pid):
+		return Game.enemies_at(pid).is_empty() and Game.armies_at(pid, Game.REPUBLIC).any(func(a): return Game.fit_count(a) > 0))
+	if worlds.is_empty():
+		return "No world of yours has fit troops on the ground to defend it."
+	var pid: String = worlds[randi() % worlds.size()]
+	var d: Dictionary = Game.add_army(Game.make_droid_army(2), Game.CIS, pid)
+	d.name = "Droid raiders"
+	Game.hold = true
+	Game.contact.emit([pid])
+	return "Droids are landing on %s!" % Game.planets[pid].name
+
+
+func _offensive() -> String:
+	Game._plan_offensive()
+	if Game.ai_op.is_empty():
+		return "The droids found nothing to attack."
+	Game.ai_op.launch = Game.turn
+	Game.catch_up(false)
+	return "Offensive launched from %s towards %s." % [Game.planets[Game.ai_op.get("staging", "")].name if Game.ai_op.has("staging") else "their worlds",
+		Game.planets[Game.ai_op.get("target", "")].name if Game.ai_op.has("target") else "you"]
+
+
+func _trouble() -> String:
+	var w := _my_worlds()
+	if w.is_empty():
+		return "You don't hold any worlds."
+	Game.econ._trouble(Game.planets[w[randi() % w.size()]])
+	return "Trouble stirred up (see the message)."
+
+
+func _break() -> String:
+	for pid in _my_worlds():
+		var s: Dictionary = Game.econ._random_building(Game.planets[pid])
+		if not s.is_empty():
+			s.broken = true
+			s.cond = 0.0
+			return "The %s on %s broke down." % [Game.BUILDINGS[s.kind].name, Game.planets[pid].name]
+	return "No building with upkeep to break."
+
+
+func _space_battle() -> String:
+	var ships := _ships().filter(func(a): return not Game.in_transit(a))
+	if ships.is_empty():
+		return "You need a ship that isn't travelling."
+	var pid: String = ships[0].planet
+	if Game.battles.has(pid):
+		return "There's already a battle over %s." % Game.planets[pid].name
+	var p: Dictionary = Game.planets[pid]
+	if Game.enemy_ships_at(pid).is_empty():
+		# A raiding fleet (warships only, no troops) jumps in.
+		Game.add_army({"name": "Separatist Raiders", "squads": [],
+			"ships": [{"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]}, Game.CIS, pid)
+	Game._begin_space(pid, "siege" if p.owner != Game.REPUBLIC else "defence")
+	return "Separatist ships over %s!" % p.name
+
+
+func _pods_live() -> String:
+	for key in Game.battles:
+		var b: Dictionary = Game.battles[key]
+		for u in b.units:
+			if u.side != Game.REPUBLIC or not u.has("army_id") or u.hull <= 0.0 or u.get("gone", false):
+				continue
+			var a := Game.army_by_id(u.army_id)
+			if a.is_empty() or a.get("ship", "") == "mixoo" or a.squads.is_empty():
+				continue
+			u.hull = 0.0
+			Game.space._destroyed(b, u)
+			return "%s is lost over %s. Escape pods away!" % [a.name, b.label]
+	return "Needs a running space battle with one of your crewed ships (not Mixoo-1). Try Space battle first."
+
+
+func _pods(captured: bool) -> String:
+	var src := _ships().filter(func(a): return not a.squads.is_empty())
+	if src.is_empty():
+		return "None of your ships has a squad aboard."
+	var a: Dictionary = src[0]
+	var sq: Dictionary = a.squads.pop_front()
+	var worlds: Array = Game.planets.keys().filter(func(pid): return Game.planets[pid].owner == Game.CIS) if captured else _my_worlds()
+	if worlds.is_empty():
+		a.squads.push_front(sq)
+		return "No world to land on."
+	var pid: String = worlds[randi() % worlds.size()]
+	Game.pods_landed({"pid": pid}, {"squad": sq.name, "troopers": sq.troopers, "phase": sq.get("phase", "")})
+	return "%s's escape pods came down on %s." % [sq.name, Game.planets[pid].name]
+
+
+func _pirates(kind: String) -> String:
+	var ships := _ships()
+	if ships.is_empty():
+		return "You need a ship."
+	var a: Dictionary = ships[0]
+	if Game.encounters.any(func(e): return e.army_id == a.id):
+		return "%s is already dealing with someone." % a.name
+	if kind == "interdict":
+		a.interdicted = true
+	Game._new_encounter(a, kind)
+	return "%s is being hailed." % a.name
+
+
+func _searched() -> String:
+	var ships := _ships().filter(func(a): return not Game.in_transit(a))
+	if ships.is_empty():
+		return "You need a ship that isn't travelling."
+	var a: Dictionary = ships[0]
+	a.hop = int(a.get("hop", 1)) + 6
+	var text := "%s was stopped and searched at %s! An hour lost." % [a.name, Game.planets[a.planet].name]
+	var mods: Array = a.get("modules", [])
+	if not mods.is_empty() and not Game.ship_has(a, "smuggler_hold"):
+		var gone: String = mods[randi() % mods.size()]
+		mods.erase(gone)
+		text += " They confiscated the %s." % Galaxy.module_name(gone)
+	Game._report(text)
+	return text
+
+
+func _xp() -> String:
+	var n := 0
+	for c in _clones():
+		Game.award_xp(c.t, 5)
+		n += 1
+	return "%d clones got 5 XP." % n
+
+
+func _wound() -> String:
+	var ok := _clones().filter(func(c): return not c.t.get("wounded", false))
+	if ok.is_empty():
+		return "Nobody healthy to wound."
+	var c: Dictionary = ok[randi() % ok.size()]
+	c.t.wounded = true
+	c.t.scarred = true
+	return "%s is wounded." % c.t.name
+
+
+func _kia() -> String:
+	var all := _clones()
+	if all.is_empty():
+		return "No clones."
+	var c: Dictionary = all[randi() % all.size()]
+	c.sq.troopers.erase(c.t)
+	c.a.squads = c.a.squads.filter(func(s): return not s.troopers.is_empty())
+	var pid: String = c.a.get("planet", Game.HOME)
+	Game._killed(c.t, pid)
+	return "%s was killed in action." % c.t.name
+
+
+func _heal() -> String:
+	var n := 0
+	for c in _clones():
+		if c.t.get("wounded", false):
+			c.t.erase("wounded")
+			c.t.erase("in_infirmary")
+			n += 1
+	return "%d clone%s patched up." % [n, "" if n == 1 else "s"]
+
+
+func _docks() -> String:
+	var before := Game.arrivals.size()
+	for k in 60:
+		for pid in Game.planets:
+			for s in Game.planets[pid].get("slots", []):
+				if s.has("ready_at"):
+					s.ready_at = 0.0
+				for pt in s.get("patients", []):
+					if typeof(pt) == TYPE_DICTIONARY and pt.has("ready_at"):
+						pt.ready_at = 0.0
+		if not Game._run_buildings():
+			break
+	return "Docks and infirmaries finished. %d arrivals delivered." % (before - Game.arrivals.size())
+
+
+func _cash() -> String:
+	Game.credits[Game.REPUBLIC] += 1000
+	return "+1000 credits."
+
+
+func _supplies() -> String:
+	Game.econ.add_supplies(100)
+	return "+100 supplies."
+
+
+func _drop() -> String:
+	Game.last_drop_day = ""
+	Game.catch_up(false)
+	return "The daily supply drop is ready again."
+
+
+func _checkin() -> String:
+	Game.story.checkin_at = 0.0
+	return "Commander Minks wants a word. He's in the hub."

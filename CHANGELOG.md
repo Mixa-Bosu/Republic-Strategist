@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.16 (Dec 17): Developer menu
+- **Developer menu** (F10, or **DEV MENU** in the command room's top bar). Its buttons fire events right away so you can test them:
+  - Time: speed 1x/2x/5x/10x, skip 1 hour, 6 hours or a day.
+  - Separatists: droid raid on a garrisoned world, their next offensive now, rebel trouble, a broken building.
+  - Space: a space battle where your first ship is, escape pods from a ship lost in a live battle, pods landing on a friendly world or captured on a droid world.
+  - Pirates and Hutts: pirate hail, boarding party, debt collectors, stopped and searched.
+  - Troops: +5 XP to everyone, wound one, KIA one, heal everyone, finish the docks and infirmaries.
+  - Credits and story: +1000 credits, +100 supplies, the supply drop again, Minks's check-in.
+
 ## v0.15 (Dec 17): Classes and perk trees, KIA sync
 - **Classes:** every clone has a class from his tracker role (no role = Infantry). Clones the tracker doesn't know can pick one in their panel.
 - **Perk trees:** three perks per class, one per rank (Lance Corporal, Corporal, Sergeant), unlocked in order from the trooper panel. Cards show a gold ★ PERK tag when one is waiting.

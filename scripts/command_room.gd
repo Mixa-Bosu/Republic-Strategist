@@ -11,6 +11,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 signal army_requested
 signal armoury_requested
+signal dev_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
@@ -688,6 +689,12 @@ func _build_hud() -> void:
 	dev.pressed.connect(_dev_speed.bind(dev))
 	dev.tooltip_text = "Developer only: speed the war clock up (1x, 2x, 5x, 10x)."
 	row.add_child(dev)
+	var devm := Button.new()
+	devm.text = "DEV MENU"
+	devm.add_theme_color_override("font_color", Color("ff6b5b"))
+	devm.pressed.connect(func(): dev_requested.emit())
+	devm.tooltip_text = "Developer menu: fire events right now to test them (F10)."
+	row.add_child(devm)
 	_end_btn = UITheme.button("⏸ Pause", _open_pause)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)

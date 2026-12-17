@@ -23,6 +23,7 @@ var rook: Control
 var dialogue: DialoguePanel
 var story_view: Control
 var difficulty_view: Control
+var dev_menu: DevMenu
 var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
@@ -111,6 +112,7 @@ func _ready() -> void:
 		armoury.open("ships"))
 	armoury.ship_requested.connect(_open_ship)
 	room.armoury_requested.connect(_open_armoury)
+	room.dev_requested.connect(toggle_dev_menu)
 
 	logistics = preload("res://scripts/logistics_view.gd").new()
 	logistics.hide()
@@ -480,7 +482,20 @@ func _open_armoury() -> void:
 ## Right-click any button or panel that has something to say: the Armoury's
 ## pilot explains it (in his dialogue box when the Armoury is open, otherwise
 ## in a small box by the mouse). Uses the control's "help" meta, else its tooltip.
+## Developer menu (Casper, round 16): F10 or the DEV MENU button.
+func toggle_dev_menu() -> void:
+	if dev_menu == null:
+		dev_menu = DevMenu.new()
+		dev_menu.hide()
+		_ui.add_child(dev_menu)
+	dev_menu.toggle()
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10:
+		toggle_dev_menu()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if _help and _help.visible and event.button_index != MOUSE_BUTTON_RIGHT:
 			_help.hide()
