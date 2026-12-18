@@ -255,6 +255,8 @@ static func formation_slots(kind: String, n: int, spacing: float = 330.0) -> Arr
 
 
 const DARK_MARKETS := ["st_florrum", "st_rodia"]
+## Outposts whose docks take any ship, capitals too: they repair hulls for credits.
+const BIG_DOCKS := ["st_mantell", "st_alderaan", "st_rodia"]
 
 
 static func module_name(id: String) -> String:

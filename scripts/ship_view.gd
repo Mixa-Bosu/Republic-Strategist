@@ -519,7 +519,8 @@ func _wing_section(a: Dictionary, car: Dictionary) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	_right.add_child(head)
-	var nm := UITheme.label(String(w.name).to_upper(), 20, UITheme.GOLD)
+	var nm := UITheme.label(SC.wing_title(w).to_upper(), 20, UITheme.GOLD)
+	nm.clip_text = true
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(nm)
 	head.add_child(UITheme.label("%s %s" % ["★".repeat(lvl) + "☆".repeat(SC.WING_RANKS.size() - 1 - lvl), SC.WING_RANKS[lvl][1]], 15, UITheme.GOLD))
@@ -587,10 +588,19 @@ func _rename_wing(a: Dictionary) -> void:
 		e.text = w.name
 		e.custom_minimum_size.x = 300
 		col.add_child(e)
+		var ce := LineEdit.new()
+		if w.has("callsign"):
+			col.add_child(UITheme.label("CALLSIGN", 14, UITheme.ORANGE))
+			ce.text = w.callsign
+			ce.custom_minimum_size.x = 300
+			col.add_child(ce)
+		else:
+			col.add_child(UITheme.label("A squadron that makes Ace earns a callsign.", 12, UITheme.MUTED))
 		var ok := func(_t = ""):
-			Game.rename_wing(a, e.text)
+			Game.rename_wing(a, e.text, ce.text)
 			_popup.visible = false
 		e.text_submitted.connect(ok)
+		ce.text_submitted.connect(ok)
 		col.add_child(UITheme.button("Save name", ok))
 		e.grab_focus.call_deferred())
 
@@ -637,7 +647,18 @@ func _service_page(a: Dictionary) -> void:
 	_right.add_child(UITheme.label("Hull %d / %d  ·  %d module slots  ·  %d berths" % [int(a.get("hull", SpaceStats.max_hull(a))), int(SpaceStats.max_hull(a)), Game.module_slots(a), Game.ship_capacity(a)], 13, UITheme.TEXT, true))
 	if a.get("fleet", -1) != -1:
 		_right.add_child(UITheme.label("Sails with %s." % Game.fleet_name(a), 13, UITheme.TEXT))
-	_right.add_child(UITheme.label("Damaged ships repair slowly in orbit over your own worlds.", 12, UITheme.MUTED, true))
+	_section("REPAIRS")
+	var fix: String = Game.repair_line(a)
+	_right.add_child(UITheme.label("⚒ " + fix if fix != "" else "Hull whole. Nothing to repair.", 13, UITheme.GOLD if fix != "" else UITheme.TEXT, true))
+	if Game.big_docks(a.planet) and not Game.in_transit(a) and not a.has("repair") and Game.hull_missing(a) >= 0.005:
+		var q: Dictionary = Game.repair_quote(a)
+		var rb := UITheme.button("Repair here  ·  %d credits  ·  %s" % [int(q.cost), GS.duration_text(float(q.seconds))], func():
+			_toast(Game.buy_repair(a))
+			_rebuild())
+		rb.disabled = Game.credits[Game.REPUBLIC] < int(q.cost)
+		rb.set_meta("help", "The outpost's yard makes the hull whole again. She has to stay docked until it's done.")
+		_right.add_child(rb)
+	_right.add_child(UITheme.label("Your own Republic Docks and Ship Factories repair ships for free. Large trade outposts (%s) repair any ship for credits. Over a world of yours without a dock the crew can only patch things up slowly." % Game.big_dock_names(), 12, UITheme.MUTED, true))
 
 
 func _build_paints(a: Dictionary) -> void:

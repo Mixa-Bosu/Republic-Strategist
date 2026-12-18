@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.26 (Dec 18): Callsigns, the brig as a transmission, ship repairs
+Three things Casper asked for on top of the space overhaul's part 2.
+- **Ace callsigns:** a dedicated squadron that reaches Ace is given a callsign by the fleet (Stormcrows, Nightjars, Last Word, Lucky Sevens and eight more, all made up, no two squadrons share one). It shows in gold under the squadron in battle, on its card and on the ship's Tactics page, and Sgt Hunker radios it in. You can change it when you rename the squadron. No nose art.
+- **The brig is a proper transmission now:** the same chunky box as the story dialogue. Lt. Rook's live portrait on the left, his report typed out, and the three choices in numbered boxes with the orange highlight (arrows or W / S, Enter, 1 to 3, or click; Esc decides later). Rook answers once you choose and shows what you got; with more prisoners waiting it moves on to the next. Cmdr. Minks makes the report if Rook has fallen.
+- **Ship repairs** (Casper: free at your own docks, paid at big trade outposts):
+  - **Your own docks, free:** a ship at a world of yours with a working Republic Dock or Ship Factory (your home world always counts) is in dry dock: a fifth of the hull every 10 minutes, no cost.
+  - **Large trade outposts, for credits:** Mantell Exchange, Core Supply Depot and the Rodian Trade Post have docks big enough for any ship, so capital ships can now fly there. Click the outpost (or the ship's Service record page) and pay the yard: you pay for what's missing (a Venator's whole hull is 480 credits and 45 minutes, Mixoo-1's is 140 and 20), up to 30% off for your standing with the traders. The ship has to stay docked; if she leaves early she keeps what was done but the fee is gone.
+  - **Field repairs:** over a world of yours without a dock the crew still patches the hull for free, but at a fifth of a dock's pace (it used to be fast everywhere).
+  - The other three stations are too small for repair work and say so. No repairs in hyperspace, over enemy worlds or during a battle.
+  - Every ship shows where she stands ("In dry dock at Anaxes: free repairs, about 40 min to go"), the comms log says when she's whole again, and Hunker radios it in.
+- **Top bar:** the buttons sit a little closer together so the Brig button no longer pushes Pause off the edge.
+- **Help:** a new "Ship repairs" topic. **Developer menu:** "Damage my ships" drops every ship to 35% hull to try it.
+
 ## v0.24 (Dec 18): The unassigned regiment: 9 armour kits, rank markings, officer gear
 Casper sent the whole unassigned regiment (19 models) and its textures. Every clone outside the story cast now wears it.
 - **Nine kits, picked by class:** Standard, ARC, ARF, BARC, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Pilot and Spec Ops (Commando). Infantry, medics, MPs, spotters, snipers and signallers wear the Standard kit. Each kit is one model with every part as its own piece, like the bodygroups from v0.12.

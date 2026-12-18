@@ -102,7 +102,8 @@ func _ready() -> void:
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
 		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
 		["Admiral grudge", _grudge, "Every living admiral remembers being beaten by your fighters and brings the counter next time."],
-		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP."],
+		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP. At 30 it makes Ace and earns a callsign."],
+		["Damage my ships", _damage_ships, "Every ship of yours drops to 35% hull, to try repairs: free at your docks, paid at the large trade outposts."],
 	])
 	_section(body, "PIRATES & HUTTS", [
 		["Pirate hail", func(): return _pirates("interdict"), "Pirates pull your first ship out of hyperspace and hail it."],
@@ -510,8 +511,20 @@ func _wing_xp() -> String:
 		return "You need a Venator or a command ship."
 	var w: Dictionary = Game.wing_of(a)
 	w.xp = int(w.get("xp", 0)) + 5
+	Game.wing_callsign_check(a)
 	Game.changed.emit()
-	return "%s: %d XP (%s)." % [w.name, int(w.xp), Game.space.wing_rank(int(w.xp))]
+	return "%s: %d XP (%s)." % [Game.space.wing_title(w), int(w.xp), Game.space.wing_rank(int(w.xp))]
+
+
+func _damage_ships() -> String:
+	var n := 0
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and a.has("ship"):
+			a.hull = SpaceStats.max_hull(a) * 0.35
+			a.erase("repair")
+			n += 1
+	Game.changed.emit()
+	return "%d ships are down to 35%% hull." % n
 
 
 func _wound() -> String:

@@ -473,7 +473,8 @@ func find_route(from_id: String, to_id: String, small: bool = true) -> Dictionar
 		if cur == to_id:
 			break
 		for l in planets[cur].links:
-			if is_station(l) and not small:
+			# Big ships keep to the lanes, but can put in at a large outpost.
+			if is_station(l) and not small and not (l == to_id and big_docks(l)):
 				continue
 			var nd: int = dist[cur] + lane_turns(cur, l)
 			if not dist.has(l) or nd < dist[l]:
@@ -643,8 +644,8 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 		a.path = [to_id]
 		changed.emit()
 		return true
-	if is_station(to_id) and not is_small_ship(a):
-		message.emit("Only small ships can dock at %s." % planets[to_id].name)
+	if is_station(to_id) and not is_small_ship(a) and not big_docks(to_id):
+		message.emit("Only small ships can dock at %s. Capital ships need a large outpost: %s." % [planets[to_id].name, big_dock_names()])
 		return false
 	var start: String = path[0] if not path.is_empty() else a.planet
 	var r := find_route(start, to_id, is_small_ship(a))
@@ -2871,13 +2872,35 @@ func set_wing_kind(a: Dictionary, kind: String) -> String:
 	return "%s now flies %ss." % [w.name, sq.short]
 
 
-func rename_wing(a: Dictionary, new_name: String) -> void:
+func rename_wing(a: Dictionary, new_name: String, callsign := "") -> void:
 	var w := wing_of(a)
 	new_name = new_name.strip_edges()
 	if w.is_empty() or new_name == "":
 		return
 	w.name = new_name
+	callsign = callsign.strip_edges().replace("\"", "")
+	if w.has("callsign") and callsign != "":
+		w.callsign = callsign
 	changed.emit()
+
+
+## A dedicated squadron that has made Ace earns a callsign (once). Returns
+## the new callsign, or "" if nothing changed.
+func wing_callsign_check(a: Dictionary) -> String:
+	var w: Dictionary = a.get("wing", {})
+	if w.is_empty() or w.has("callsign") or space.wing_level(int(w.get("xp", 0))) < space.WING_RANKS.size() - 1:
+		return ""
+	var used := {}
+	for o in armies:
+		if o.has("wing") and o.wing.has("callsign"):
+			used[o.wing.callsign] = true
+	var free: Array = space.WING_CALLSIGNS.filter(func(c): return not used.has(c))
+	if free.is_empty():
+		free = space.WING_CALLSIGNS
+	w.callsign = free[randi() % free.size()]
+	_report("%s have made Ace, and the fleet has given them a callsign: \"%s\"." % [w.name, w.callsign], "wing_callsign",
+		{"squadron": w.name, "callsign": w.callsign, "ship": a.name})
+	return w.callsign
 
 
 ## After a battle: the pilots who flew earn XP, and the ground rule applies
@@ -3064,12 +3087,19 @@ func ship_retreat(a: Dictionary) -> void:
 
 func _repair_ships() -> void:
 	for a in armies:
-		if a.faction != REPUBLIC or not a.has("ship") or not a.has("hull") or in_transit(a):
+		if a.faction != REPUBLIC or not a.has("ship") or not a.has("hull") or in_transit(a) or a.has("repair"):
 			continue
-		if battles.has(a.planet) or planets[a.planet].owner != REPUBLIC:
+		if not planets.has(a.planet) or battles.has(a.planet) or planets[a.planet].owner != REPUBLIC:
 			continue
-		var mx: float = space.stats(a.ship).hull
-		a.hull = minf(mx, a.hull + mx * 0.15)
+		var mx: float = SpaceStats.max_hull(a)
+		if float(a.hull) >= mx:
+			continue
+		if has_dry_dock(a.planet):
+			a.hull = minf(mx, a.hull + mx * REPAIR_DOCK)
+			if float(a.hull) >= mx:
+				_log("%s is out of dry dock at %s: hull fully repaired." % [a.name, planets[a.planet].name], "ship_repaired", {"ship": a.name, "planet": planets[a.planet].name})
+		else:
+			a.hull = minf(mx, a.hull + mx * REPAIR_FIELD)
 	# Separatist yards slowly rebuild their worlds' guard ships, towards what
 	# the world's tier calls for (the flagship first).
 	for pid in planets:
@@ -3087,6 +3117,138 @@ func _repair_ships() -> void:
 				have.append(e)
 				break
 		p.fleet = have
+
+
+# ---------------------------------------------------------------- repairs
+# Casper (Dec 18, v0.26): ships get repaired at your own docks, for free, or
+# at the docks of a large enough trade outpost, for credits. Anywhere else over
+# your worlds the crew can only patch things up slowly.
+
+const REPAIR_FIELD := 0.04     # hull per war step over a world of yours with no dock
+const REPAIR_DOCK := 0.2       # hull per war step in your own dry dock
+## Credits and minutes for a whole hull at an outpost (you pay for what's missing).
+const REPAIR_PRICE := {"shuttle": 90, "dropship": 120, "mixoo": 140, "frigate": 260, "venator": 480, "command": 700}
+const REPAIR_MINUTES := {"shuttle": 15, "dropship": 15, "mixoo": 20, "frigate": 30, "venator": 45, "command": 60}
+const REPAIR_STANDING := 0.1   # off the price per level of standing with the traders
+
+
+## A world of yours with a working Republic Dock or Ship Factory (your home
+## yards always count).
+func has_dry_dock(pid: String) -> bool:
+	if not planets.has(pid) or is_station(pid) or planets[pid].owner != REPUBLIC:
+		return false
+	if pid == HOME:
+		return true
+	return planets[pid].get("slots", []).any(func(sl): return sl.kind in ["dock", "factory"] and not sl.get("broken", false))
+
+
+## A trade outpost big enough to take any ship, capitals too.
+func big_docks(pid: String) -> bool:
+	return is_station(pid) and pid in Galaxy.BIG_DOCKS
+
+
+func big_dock_names() -> String:
+	var out := []
+	for id in Galaxy.BIG_DOCKS:
+		if planets.has(id):
+			out.append(String(planets[id].name))
+	return ", ".join(out)
+
+
+## 0..1: how much of the hull is gone.
+func hull_missing(a: Dictionary) -> float:
+	var mx: float = SpaceStats.max_hull(a)
+	return clampf(1.0 - float(a.get("hull", mx)) / mx, 0.0, 1.0)
+
+
+## What an outpost would charge to make this ship whole, and how long it takes.
+func repair_quote(a: Dictionary) -> Dictionary:
+	var miss := hull_missing(a)
+	var off := 1.0 - REPAIR_STANDING * float(standing)
+	return {
+		"cost": maxi(10, int(ceil(miss * float(REPAIR_PRICE.get(a.get("ship", ""), 300)) * off / 5.0)) * 5),
+		"seconds": maxf(120.0, miss * float(REPAIR_MINUTES.get(a.get("ship", ""), 30)) * 60.0),
+	}
+
+
+## Why this ship can't buy repairs right now ("" if it can).
+func repair_problem(a: Dictionary) -> String:
+	if a.has("repair"):
+		return "Already in the yard."
+	if hull_missing(a) < 0.005:
+		return "Her hull is whole."
+	if in_transit(a) or not planets.has(a.planet):
+		return "Dock her first."
+	if has_dry_dock(a.planet):
+		return "Your own dock is already repairing her, free of charge."
+	if not is_station(a.planet):
+		return "No docks here. Fly to one of your docks, or to a large outpost: %s." % big_dock_names()
+	if not big_docks(a.planet):
+		return "The docks here are too small for repair work. Large outposts: %s." % big_dock_names()
+	if credits[REPUBLIC] < int(repair_quote(a).cost):
+		return "Not enough credits (%d)." % int(repair_quote(a).cost)
+	return ""
+
+
+## Pay a large outpost's yard to repair the ship. She has to stay docked; if
+## she leaves early she keeps what was done, but the fee is gone.
+func buy_repair(a: Dictionary) -> String:
+	var why := repair_problem(a)
+	if why != "":
+		return why
+	var q := repair_quote(a)
+	credits[REPUBLIC] -= int(q.cost)
+	a.repair = {"at": a.planet, "from": float(a.hull), "start": _now(), "until": _now() + float(q.seconds), "cost": int(q.cost)}
+	_log("%s went into the yard at %s: %d credits, ready in %s." % [a.name, planets[a.planet].name, int(q.cost), duration_text(float(q.seconds))], "repair_bought", {"ship": a.name, "planet": planets[a.planet].name})
+	changed.emit()
+	return "%s is in the yard. Ready in %s." % [a.name, duration_text(float(q.seconds))]
+
+
+## One line for the ship screens: where she stands on repairs ("" if whole).
+func repair_line(a: Dictionary) -> String:
+	if not a.has("ship"):
+		return ""
+	if a.has("repair"):
+		return "In the yard at %s: ready in %s." % [planets[a.repair.at].name, duration_text(maxf(0.0, float(a.repair.until) - _now()))]
+	var miss := hull_missing(a)
+	if miss < 0.005:
+		return ""
+	if in_transit(a) or not planets.has(a.planet):
+		return "Damaged. Repairs start once she docks at one of your docks or a large outpost."
+	if battles.has(a.planet):
+		return "Damaged. No repairs while the battle here lasts."
+	var steps := 0
+	if has_dry_dock(a.planet):
+		steps = int(ceil(miss / REPAIR_DOCK))
+		return "In dry dock at %s: free repairs, about %s to go." % [planets[a.planet].name, duration_text(steps * TICK_SECONDS)]
+	if planets[a.planet].owner == REPUBLIC:
+		steps = int(ceil(miss / REPAIR_FIELD))
+		return "Field repairs over %s: about %s. A Republic Dock or Ship Factory here would be five times faster." % [planets[a.planet].name, duration_text(steps * TICK_SECONDS)]
+	if big_docks(a.planet):
+		var q := repair_quote(a)
+		return "%s's yard can repair her: %d credits, %s." % [planets[a.planet].name, int(q.cost), duration_text(float(q.seconds))]
+	if is_station(a.planet):
+		return "Damaged. The docks here are too small. Large outposts: %s." % big_dock_names()
+	return "Damaged. No repairs here: fly to one of your docks, or to a large outpost (%s)." % big_dock_names()
+
+
+## Yard jobs at outposts run on the real clock (also while you're away).
+func _run_repair(a: Dictionary, now: float) -> bool:
+	if not a.has("repair"):
+		return false
+	var job: Dictionary = a.repair
+	var mx: float = SpaceStats.max_hull(a)
+	var f := clampf((now - float(job.start)) / maxf(1.0, float(job.until) - float(job.start)), 0.0, 1.0)
+	if a.planet != String(job.at) or in_transit(a):
+		a.erase("repair")
+		return true
+	a.hull = maxf(float(a.get("hull", mx)), lerpf(float(job.from), mx, f))
+	if f < 1.0:
+		return false
+	a.hull = mx
+	a.erase("repair")
+	_log("%s is out of the yard at %s: hull fully repaired." % [a.name, planets[job.at].name], "ship_repaired", {"ship": a.name, "planet": planets[job.at].name})
+	return true
 
 
 # ---------------------------------------------------------------- reputation
@@ -3637,6 +3799,8 @@ func _run_ships(now: float) -> bool:
 	for a in armies:
 		if a.faction != REPUBLIC:
 			continue
+		if _run_repair(a, now):
+			did = true
 		for o in a.get("orders", []).duplicate():
 			if now >= float(o.ready_at):
 				a.orders.erase(o)

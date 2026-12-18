@@ -161,6 +161,9 @@ const WING_RANKS := [[0, "Green"], [6, "Blooded"], [15, "Veteran"], [30, "Ace"]]
 const WING_RANK_BONUS := 0.12
 const WING_PILOTS := 0.25
 const WING_NAMES := ["Dawn", "Ember", "Lantern", "Kestrel", "Vanguard", "Tempest", "Halo", "Corsair", "Anvil", "Wraith"]
+## A squadron that makes Ace earns a callsign (Casper, v0.26). Made up.
+const WING_CALLSIGNS := ["Stormcrows", "Nightjars", "Sunhawks", "Last Word", "Longshots", "Gravediggers", "Lucky Sevens",
+	"Hellions", "Wolfpack", "Lamplighters", "Ironsides", "Firebrands"]
 
 ## The most squadrons the Separatists keep in the air at once.
 const SQ_CAP := 12
@@ -490,6 +493,12 @@ static func wing_rank(xp: int) -> String:
 	return WING_RANKS[wing_level(xp)][1]
 
 
+## A dedicated squadron's name with its callsign: Dawn Squadron "Stormcrows".
+static func wing_title(w: Dictionary) -> String:
+	var cs := String(w.get("callsign", ""))
+	return "%s \"%s\"" % [w.name, cs] if cs != "" else String(w.get("name", ""))
+
+
 static func is_carrier(kind: String) -> bool:
 	return CARRIERS.has(kind)
 
@@ -671,6 +680,8 @@ func _wing_up(b: Dictionary, u: Dictionary, sq: Dictionary) -> void:
 	sq.max_hull *= boost
 	sq.hull = sq.max_hull
 	sq.wing_lvl = lvl
+	if String(w.get("callsign", "")) != "":
+		sq.callsign = String(w.callsign)
 	if not b.has("wings"):
 		b.wings = {}
 	var key := str(int(u.army_id))
@@ -1930,6 +1941,9 @@ func _wings_home(b: Dictionary, won: bool, result: Dictionary) -> void:
 		if now > before:
 			result.lines.append("%s is now %s." % [w.name, WING_RANKS[now][1]])
 			g._report("%s, flying from %s, has earned the rank of %s." % [w.name, a.name, WING_RANKS[now][1]], "wing_rank", {"squadron": w.name, "ship": a.name, "rank": WING_RANKS[now][1]})
+		var cs: String = g.wing_callsign_check(a)
+		if cs != "":
+			result.lines.append("%s has earned a callsign: \"%s\"." % [w.name, cs])
 		# How likely each of your pilots was among those shot down: everyone
 		# if the squadron was wiped out, otherwise a share of its worst sortie
 		# (your clones are its best pilots, so they go down less than the rest).

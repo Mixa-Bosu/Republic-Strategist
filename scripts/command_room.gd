@@ -329,9 +329,9 @@ const HELP := {
 	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
 	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
 	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
-	"☰ ARMY": "Your order of battle, ships and promotions.",
+	"ARMY": "Your order of battle, ships and promotions.",
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
-	"◎ FOCUS": "Zoom back to your home world.",
+	"FOCUS": "Zoom back to your home world.",
 	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
 	"PAUSE": "Freeze the war. One pause a week, as long as you like.",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
@@ -778,37 +778,41 @@ func _build_hud() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	row.add_child(UITheme.button("☰ Army", func(): army_requested.emit()))
+	# The buttons sit a little closer together so the Brig (and later tabs) fit.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	row.add_child(tabs)
+	tabs.add_child(UITheme.button("Army", func(): army_requested.emit()))
 	var st := UITheme.button("Story", func(): story_requested.emit())
 	st.set_meta("help", "Your story clones: how much they like you, how far along their stories are, and how the war is going.")
-	row.add_child(st)
+	tabs.add_child(st)
 	# Casper (round 18): the Armoury is reachable from Army, so this slot is Logistics now.
 	var logi := UITheme.button("Logistics", func(): logistics_requested.emit())
 	logi.set_meta("help", "Supplies, building upkeep, branded parts, Hutt loans and how your worlds feel about you.")
-	row.add_child(logi)
+	tabs.add_child(logi)
 	# Only there while an admiral sits in your brig (v0.23.1).
 	_brig_btn = UITheme.button("Brig", func(): brig_requested.emit())
 	_brig_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	_brig_btn.set_meta("help", "A captured Separatist admiral is waiting in your brig. Hand them to Republic Intelligence, or ransom them through the Hutts.")
 	_brig_btn.visible = false
-	row.add_child(_brig_btn)
-	row.add_child(UITheme.button("Galaxy", show_galaxy))
-	row.add_child(UITheme.button("◎ Focus", focus_home))
-	row.add_child(UITheme.button("Sync", func(): import_requested.emit()))
+	tabs.add_child(_brig_btn)
+	tabs.add_child(UITheme.button("Galaxy", show_galaxy))
+	tabs.add_child(UITheme.button("Focus", focus_home))
+	tabs.add_child(UITheme.button("Sync", func(): import_requested.emit()))
 	# (The war-clock speed button moved into the developer menu.)
 	var devm := Button.new()
 	devm.text = "DEV"
 	devm.add_theme_color_override("font_color", Color("ff6b5b"))
 	devm.pressed.connect(func(): dev_requested.emit())
 	devm.tooltip_text = "Developer menu: fire events right now to test them (F10)."
-	row.add_child(devm)
+	tabs.add_child(devm)
 	_end_btn = UITheme.button("Pause", _open_pause)
 	_end_btn.icon = UITheme.icon_tex("pause")
 	_end_btn.expand_icon = false
 	_end_btn.add_theme_constant_override("icon_max_width", 22)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
-	row.add_child(_end_btn)
-	for c in row.get_children():
+	tabs.add_child(_end_btn)
+	for c in row.get_children() + tabs.get_children():
 		if c is Button:
 			_add_help(c)
 
@@ -1042,7 +1046,7 @@ func _refresh_hud() -> void:
 	if _brig_btn:
 		var held: int = Game.prisoners().size()
 		_brig_btn.visible = held > 0
-		_brig_btn.text = "Brig (%d)" % held
+		_brig_btn.text = "BRIG (%d)" % held
 	if _supplies_btn:
 		var debt: int = Game.econ.debt()
 		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
@@ -1640,7 +1644,11 @@ func _unknown_line(what: String, at: int) -> Label:
 
 ## A space station: who's docked and what's for sale.
 func _station_panel(pid: String) -> void:
-	_panel_body.text = "[color=#7fd4ff]Space station[/color]  ·  %s\n[color=#8796ab]Small ships only. A shop for gear and upgrades.[/color]" % Game.planets[pid].get("region", "")
+	var big: bool = Game.big_docks(pid)
+	_panel_body.text = "[color=#7fd4ff]%s[/color]  ·  %s\n[color=#8796ab]%s[/color]" % [
+		"Large trade outpost" if big else "Space station", Game.planets[pid].get("region", ""),
+		"Its docks take any ship, capitals too, and repair hulls for credits. Small ships can trade." if big else "Small ships only. A shop for gear and upgrades."]
+	_station_repairs(pid, big)
 	var ship := Game.docked_ship(pid)
 	if ship.is_empty():
 		_army_list.add_child(UITheme.label("Send a small ship like Mixoo-1 here to trade.", 14, UITheme.MUTED, true))
@@ -1671,12 +1679,46 @@ func _station_panel(pid: String) -> void:
 		_army_list.add_child(UITheme.label(it.about, 12, UITheme.MUTED, true))
 
 
+## The yard at a large outpost: paid repairs for any ship of yours docked here
+## (Casper, v0.26). Small stations just say where to go.
+func _station_repairs(pid: String, big: bool) -> void:
+	var here: Array = Game.armies_at(pid, Game.REPUBLIC).filter(func(a): return a.has("ship"))
+	if big:
+		_army_list.add_child(UITheme.label("⚒ THE YARD", 13, UITheme.BLUE))
+	var any := false
+	for a in here:
+		if a.has("repair"):
+			any = true
+			_army_list.add_child(UITheme.label("%s is in the yard: ready in %s." % [a.name, GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
+		elif Game.hull_missing(a) >= 0.005:
+			any = true
+			if not big:
+				_army_list.add_child(UITheme.label("%s is damaged, but the docks here are too small for repair work. Large outposts: %s." % [a.name, Game.big_dock_names()], 12, UITheme.MUTED, true))
+				continue
+			var q: Dictionary = Game.repair_quote(a)
+			var b := UITheme.button("Repair %s  ·  %d credits" % [a.name, int(q.cost)], func():
+				toast(Game.buy_repair(a))
+				refresh())
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.disabled = Game.credits[Game.REPUBLIC] < int(q.cost)
+			b.set_meta("help", "The outpost's yard makes the hull whole again. She has to stay docked until it's done. Your own Republic Docks and Ship Factories do this for free.")
+			_army_list.add_child(b)
+			_army_list.add_child(UITheme.label("Hull %d%%  ·  takes %s  ·  she must stay docked%s" % [int(round(100.0 * (1.0 - Game.hull_missing(a)))), GS.duration_text(float(q.seconds)),
+				"  ·  %d%% off for your standing" % int(Game.standing * Game.REPAIR_STANDING * 100.0) if Game.standing > 0 else ""], 12, UITheme.MUTED, true))
+	if big and not any:
+		_army_list.add_child(UITheme.label("No damaged ship of yours is docked. Bring one here, a capital ship too, and the yard will repair it for credits." if here.is_empty()
+			else "Your ships here are in good shape. Nothing for the yard to do.", 12, UITheme.MUTED, true))
+
+
 ## Orders for one of your ships: what to do at a hostile world, fleets, cloak.
 func _ship_controls(a: Dictionary, into: Container) -> void:
 	var hull := ""
 	if a.has("hull"):
 		hull = "  ·  Hull %d%%" % int(100.0 * a.hull / SpaceStats.max_hull(a))
 	into.add_child(UITheme.label("Reputation: %s%s" % [Game.ship_rep_name(a), hull], 13, UITheme.MUTED))
+	var fix: String = Game.repair_line(a)
+	if fix != "":
+		into.add_child(UITheme.label("⚒ " + fix, 12, UITheme.GOLD if a.has("repair") or Game.has_dry_dock(a.planet) else UITheme.MUTED, true))
 	if a.has("fleet"):
 		into.add_child(UITheme.label("In %s (%d ships)" % [Game.fleet_name(a), Game.fleet_members(a).size()], 13, UITheme.GOLD))
 	if a.get("interdicted", false):

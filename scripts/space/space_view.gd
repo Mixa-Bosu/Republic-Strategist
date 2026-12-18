@@ -1690,6 +1690,8 @@ func _update_card(b: Dictionary, u: Dictionary) -> void:
 			# The carrier's own squadron: its rank, and your clones in the cockpits.
 			var np: int = int(u.get("wing_pilots", 0))
 			rep += "  ·  %s%s" % [SC.WING_RANKS[int(u.get("wing_lvl", 0))][1], ("  ·  %d of your pilots" % np) if np > 0 else ""]
+			if u.has("callsign"):
+				rep = "  ·  \"%s\"%s" % [u.callsign, rep]
 	elif u.has("admiral"):
 		rep += "\n%s" % Admirals.by_id(u.admiral).name
 	_card_class.text = cls + rep
@@ -2203,6 +2205,9 @@ func _draw_overlay() -> void:
 				_overlay.draw_rect(Rect2(top + Vector2(i * pw, 0), Vector2(pw - 1, 4)), Color(col, 0.95) if i < left else Color(0, 0, 0, 0.7))
 			if _sel.has(u.id) or _hover_uid == u.id:
 				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 11), "%s  %d/%d" % [u.name if mine else SC.stats(u.kind).name, left, full], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.9))
+			if u.has("callsign"):
+				# An Ace squadron flies under its callsign, always shown.
+				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 23 if (_sel.has(u.id) or _hover_uid == u.id) else 11), "\"%s\"" % u.callsign, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(UITheme.GOLD, 0.95))
 			continue
 		_overlay.draw_rect(Rect2(top, Vector2(bw, 4)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(top, Vector2(bw * hf, 4)), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a"))

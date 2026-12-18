@@ -51,6 +51,8 @@ const SPEAKERS := {
 	"admiral_taken": ["rook", "minks", "hunker"],
 	"admiral_fled": ["rook", "hunker", "minks"],
 	"wing_rank": ["hunker", "minks"],
+	"wing_callsign": ["hunker", "minks"],
+	"ship_repaired": ["hunker", "minks"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
 }
@@ -292,6 +294,22 @@ const LINES := {
 		],
 		"minks": ["{squadron}, flying from {ship}, has earned the rank of {rank}, sir. Good pilots, all of them."],
 		"*": ["{squadron} has earned the rank of {rank}."],
+	},
+	"wing_callsign": {
+		"hunker": [
+			"It's official, sir: {squadron} are aces, and the whole fleet's calling them the {callsign}. I didn't pick it. I wanted 'Hunker's Heroes'.",
+			"{squadron} just made Ace! They've got a callsign now: {callsign}. Paint's still wet on the helmets.",
+		],
+		"minks": ["{squadron} have made Ace, sir. The fleet has started calling them the {callsign}. They've earned it."],
+		"*": ["{squadron} have earned the callsign {callsign}."],
+	},
+	"ship_repaired": {
+		"hunker": [
+			"{ship} is out of the yard at {planet}, sir. Hull's whole again. They even buffed out the scorch marks. I liked the scorch marks.",
+			"Good news from {planet}: {ship} is fixed up and ready to fly. Try to bring this one back in one piece, eh?",
+		],
+		"minks": ["{ship} has finished repairs at {planet}, sir. She's ready when you are."],
+		"*": ["{ship} has finished repairs at {planet}."],
 	},
 	"prisoner_intel": {
 		"rook": [

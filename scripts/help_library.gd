@@ -114,6 +114,14 @@ const TOPICS := [
 		"Group ships at the same world into a fleet so they move and fight together.",
 		"Ships earn reputation by winning. Famous ships scare off small pirates, but the ones that still come are nastier.",
 	]],
+	["Ship repairs", "Your docks, the big outposts, and patching up", [
+		"A ship keeps its battle damage until someone repairs it. There are three ways.",
+		"[b]Your own docks (free)[/b]: park the ship at a world of yours with a working Republic Dock or Ship Factory (your home world always counts). The dock repairs about a fifth of the hull every 10 minutes and it costs nothing.",
+		"[b]Large trade outposts (credits)[/b]: Mantell Exchange, Core Supply Depot and the Rodian Trade Post have docks big enough for any ship, capital ships included. Click the outpost with a damaged ship docked and pay the yard: a Venator's whole hull costs about 480 credits and takes 45 minutes, and you only pay for what's missing. Traders who know you give up to 30% off. The ship has to stay docked; if she leaves early she keeps what was done but the fee is gone.",
+		"[b]Field repairs (free, slow)[/b]: over any other world of yours the crew patches the hull at a fifth of a dock's pace. Build a Republic Dock there to speed it up.",
+		"No repairs in hyperspace, over enemy worlds or while a battle is on. A ship's Record page and the outpost's panel always say where she stands.",
+		"[b]Squadrons[/b] with a callsign: a dedicated squadron that reaches Ace earns a callsign from the fleet. You can change it when you rename the squadron.",
+	]],
 	["Pirates and Hutts", "Hails, boarding and debt", [
 		"Pirates can pull a big ship out of hyperspace or board a small one when it arrives. They hail you on an open frequency: pay, talk, or fight.",
 		"The Hutts lend credits at 25% interest. Pay late and they send collectors.",
