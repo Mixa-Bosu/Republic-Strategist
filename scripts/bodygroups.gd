@@ -162,14 +162,23 @@ const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["med
 	["2ndac", "2nd Airborne"], ["2ndacmedic", "2nd Airborne medic"], ["arc", "ARC helmet"],
 	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
 ## The 5th Fleet's (v0.37): prefix "5_<value>_", then the 5th's own blue ("5_").
+const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"]]
 ## Personal markings (v0.39.2, Casper: "slight variants ... like how Fives,
-## Jesse, Echo, Rex all had different 501st helmets", and he picked these three):
-## "5_mark<name>_helmet.jpg", navy paint on the trooper/ARC/commander helmet.
-## The dome stripe and visor frame drop the 5th's forehead lines (Casper).
-const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"],
-	["markstripe", "Dome stripe"], ["markfive", "Roman V"], ["markvisor", "Visor frame"]]
+## Jesse, Echo, Rex all had different 501st helmets"). He picked three and
+## they belong to their owners only (v0.39.3: "these are unique to these guys
+## only"): the Roman V is Pte Vale's (helmet, and his right shoulder), the dome
+## stripe Pte Chime's, the visor frame the medic's (Pte Pike, over his medic
+## paint). Set in Cast "body"; the Armoury offers one only to the clone who
+## wears it. "5_mark<name>_helmet.jpg" (and _armor.jpg), navy paint; the stripe
+## and the visor frame drop the 5th's forehead lines (Casper).
+## Casper (v0.39.3): nobody wears them until after the first mission, when
+## the crew paint their armour with the resupply to commemorate the 5th Fleet
+## (the story sets the flag, see painted()).
+const MARKINGS_5 := {"markfive": "Roman V", "markstripe": "Dome stripe", "markvisor": "Visor frame",
+	"medicvisor": "Medic, visor frame"}
 ## A paint that only repaints part of the armour borrows the rest from these.
 const PAINT_212_BASE := {"medic": ["212_ghost_"], "2ndacmedic": ["212_2ndac_"]}
+const PAINT_5_BASE := {"medicvisor": ["5_markvisor_", "5_medic_"]}
 ## The story cast's kits (from the model each one wore before v0.25).
 ## Since v0.37 (Casper: Dawnbreaker Company is the 5th Fleet's) they wear the
 ## 5th Fleet: Minks the commander, Rook the ARC, Hunker the pilot.
@@ -326,8 +335,21 @@ static func has_paints(kit: String) -> bool:
 	return REGS.has(reg_of(kit))
 
 
+## Have the story cast painted their personal markings yet? The campaign sets
+## the flag when the resupply reaches Anaxes after the first mission (and for
+## saves already past the opening). Both names are set there; either counts.
+static func painted() -> bool:
+	return Game.flags.get("fifth_repaint", false) == true or String(Game.flags.get("memorial_paint", "")) == "yes"
+
+
 ## The markings list for a kit (rank colours, or a regiment's paint jobs).
-static func marks_list(kit: String) -> Array:
+## A story clone with a personal marking (MARKINGS_5) also gets his own, once
+## the crew has painted them.
+static func marks_list(kit: String, t: Dictionary = {}) -> Array:
+	var cast := String(t.get("cast", ""))
+	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
+	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
+		return PAINTS_5 + [[own, MARKINGS_5[own]]]
 	match reg_of(kit):
 		"327":
 			return PAINTS_327
@@ -367,6 +389,8 @@ static func tex_prefixes(b: Dictionary) -> Array:
 			out.append("%s_%s_" % [reg, marks])
 			if reg == "212":
 				out.append_array(PAINT_212_BASE.get(marks, []))
+			elif reg == "5":
+				out.append_array(PAINT_5_BASE.get(marks, []))
 		out.append_array(REGS[reg].tex)
 		# The paratrooper's helmet and straps only come in the 2nd Airborne's paint.
 		if String(b.get("armour", "")) == "212_para" and not "212_2ndac_" in out:
@@ -472,6 +496,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	if String(t.get("cast", "")) != "":
 		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
 		for k in own:
+			if k == "marks" and MARKINGS_5.has(String(own[k])) and not painted():
+				continue   # not painted yet (Casper: after the first mission)
 			b[k] = own[k]
 	return comms_rule(b)
 

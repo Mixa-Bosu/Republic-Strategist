@@ -25,14 +25,15 @@ const CAST := {
 		"bio": "Never without his macrobinoculars. Sees the droids before they see us."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
-		"body": {"marks": "markfive"},   # Casper (Dec 18, v0.39.2): the Roman V helmet
+		"body": {"marks": "markfive"},   # Casper (Dec 18, v0.39.2-3): the Roman V helmet
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
 	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
-		"body": {"marks": "markvisor"},   # Casper (Dec 18, v0.39.2): the visor frame helmet
+		"body": {"marks": "markstripe"},   # Casper (Dec 18, v0.39.3): the dome stripe helmet
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job."},
 	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
+		"body": {"marks": "medicvisor"},   # Casper (Dec 18, v0.39.3): the visor frame, over his medic paint
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
 	"sully": {"name": "Private Sully", "short": "Pte Sully", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,

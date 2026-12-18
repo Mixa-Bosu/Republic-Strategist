@@ -321,7 +321,7 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			kits.append([k, String(all[k].label)])
 	_body_cycler(col, t, "Armour", "armour", kits)
 	if not kit.begins_with("hc_"):
-		_body_cycler(col, t, "Markings" if not Bodygroups.has_paints(kit) else "Paint", "marks", Bodygroups.marks_list(kit))
+		_body_cycler(col, t, "Markings" if not Bodygroups.has_paints(kit) else "Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Choice rows: buttons for each value.
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
 	var locked: bool = Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)

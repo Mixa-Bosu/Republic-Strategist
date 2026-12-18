@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.39.3 (Dec 18): Whose marking is whose
+- **Casper reassigned the 5th Fleet markings:** Pte Vale keeps the Roman V on his helmet and gets a **V on his right shoulder** too, Pte Chime wears the **dome stripe**, and the **visor frame** goes to the medic, Pte Pike, over his medic paint.
+- **They're theirs alone** (Casper: "these are unique to these guys only"). The markings left the 5th Fleet's shared paint list; the Armoury offers each one only to the clone who wears it.
+- **Painted after the first mission** (Casper): the three wear the plain 5th Fleet kit through the opening. When the resupply reaches Anaxes they paint their armour to commemorate the 5th Fleet, and talking to them in the hub tells the story (the campaign rework writes those lines and sets the flag; saves already past the opening keep their paint).
+
 ## v0.39.2 (Dec 18): Droid paints, 5th Fleet helmet markings
 - **Droids in their own paint.** Casper sent the materials for his Separatist models, so the droids lose their flat stand-in colours. Every B1 and B2 paint in the pack is in (13 for the B1, 5 for the B2), and battles pick one for the world: rust and point-rain droids on Geonosis (other desert worlds like Anaxes keep mostly plain tan, with a few rust ones), snow droids on Mygeeto, Ilum and Muunilinst, marine droids on Kamino and Carida, dark droids on Umbara, Dathomir and Raxus, some AAT-crew green on Felucia and Kashyyyk, and security and pilot droids aboard ships (boarding decks too). B2s get snow on Mygeeto and camo in the jungles, and a quarter of the rest are the rocket kind. Droid sergeants and leaders keep the OOM commander's yellow, now from Casper's sheet. The heavy, OOM-10 and training paints are in for later (a unit can set `droid_look`); the heavy's jetpack has no mesh in the pack, so it isn't used.
 - **Personal markings for the 5th Fleet** (Casper: "slight variants to the 5th fleet helmet to give them personality, like how Fives, Jesse, Echo, Rex all had different 501st helmets"). I drew eight; he kept three: a **dome stripe**, a **Roman V** and a **visor frame**. The stripe and the visor frame drop the 5th's forehead lines (his call). They're in the Armoury's paint list for 5th Fleet troopers.

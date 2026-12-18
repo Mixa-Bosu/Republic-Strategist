@@ -4,7 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
-- [ ] **More 5th Fleet markings?** (v0.39.2): Casper kept the dome stripe, the Roman V (Pte Vale) and the visor frame (Pte Chime). The dome stripe has no owner yet. More designs, or the same marks on the ARF helmet (Cpl Tessek), take a few minutes each with the marks tool.
+- [ ] **More 5th Fleet markings?** (v0.39.3): Vale (Roman V on helmet and right shoulder), Chime (dome stripe) and Pike (visor frame) have theirs; Casper says they're unique to those three (not Tessek). Any new personal marking takes a few minutes with the marks tool.
 - [ ] **Unused droid paints** (v0.39.2): the B1 heavy, OOM-10 and training paints and the B2 training paint are in, but no battle picks them yet. Ideas: training droids for a Kamino or Mixoo-1 training scene, OOM-10 on a boarding deck's bridge.
 - [ ] **Pike's rifle model** (Casper: "coming soon"): Pte Pike plays the rifle idle in the hub with empty hands until it arrives.
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins. Since v0.29.1 Casper plays "Across the Stars" in the hub from his own `local_music` folder (copyrighted, never committed); a licence-free replacement in its spirit is still to come.
