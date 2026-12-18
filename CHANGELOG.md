@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.35 (Dec 18): The 212th Attack Battalion
+Casper sent the 212th's models and materials as a new regiment.
+- **A third regiment.** The Armoury's Regiment button now goes Auto, Unassigned, 327th, **212th**. On Auto, any clone whose tracker unit has "212" in its name wears the 212th's orange.
+- **Six kits:** 212th trooper, ARC, ARF, BARC, pilot and the **2nd Airborne** paratrooper (para helmet, chest straps, shoulder clip, ammo pouch). The 212th has no engineer, heavy or spec ops kit, so those classes wear the 212th trooper (like the 327th).
+- **Companies and jobs show in the paint**, the 327th way, not in rank colours:
+  - **Ghost Company** (from "Ghost" in the unit name) and the **Ghost Company medic**.
+  - The **2nd Airborne Company** (from "Airborne" in the unit name) wears the paratrooper kit; its medics get the **2nd Airborne medic** paint.
+  - 212th ARC troopers wear the **ARC helmet**.
+  - **Boil**, **Waxer** and **Cody** paint can be picked in the Armoury for anyone who wants to look the part. Cody's paint gives him Cody's face with the helmet off.
+- **Small download:** the 212th's trooper, ARC, ARF and pilot models have the same meshes as the 327th's, so they reuse those files with the 212th textures. Only the 2nd Airborne model is new (5 MB, plus 28 textures).
+- **The 212th BARC file was a copy of the ARF** (an ARF helmet), so the 212th BARC wears the 327th BARC body with the 212th's own BARC helmet paint, which was in the materials. See TODO.
+
 ## v0.34 (Dec 18): Real battlefields, painted space skies, clips everywhere
 Casper sent a sci-fi kit, photo-scanned rocks and plants and four skyboxes, and asked for ground battles that look semi-realistic rather than cartoony, the skyboxes in space, and the named authors credited.
 - **Scanned rocks and plants in ground battles.** Thirteen Poly Haven scans (boulders, coastal rocks and outcrops, a pebble field, pine roots, a fir tree, a shrub and a succulent) were cut down to game size in Blender and dressed per world:

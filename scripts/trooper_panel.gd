@@ -320,7 +320,7 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			kits.append([k, String(Bodygroups.KITS[k].label)])
 	_body_cycler(col, t, "Armour", "armour", kits)
 	if not kit.begins_with("hc_"):
-		_body_cycler(col, t, "Markings" if not Bodygroups.is_327(kit) else "Paint", "marks", Bodygroups.marks_list(kit))
+		_body_cycler(col, t, "Markings" if not Bodygroups.has_paints(kit) else "Paint", "marks", Bodygroups.marks_list(kit))
 	# Choice rows: buttons for each value.
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
 	var locked: bool = Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
@@ -362,7 +362,7 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			grid.add_child(b)
 	# Haircut and facial hair: arrows through the list (helmet off to see them).
 	# The ARC kit only has the regulation cut and no facial hair.
-	var arc := kit.trim_prefix("327_") == "arc"
+	var arc := kit.trim_prefix("327_").trim_prefix("212_") == "arc"
 	var hair: Array = Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]]
 	if not locked:
 		_body_cycler(col, t, "Hair", "hair", hair)

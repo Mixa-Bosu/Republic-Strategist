@@ -29,6 +29,17 @@ const KITS := {
 	"327_pilot": {"label": "327th Pilot", "file": "clone_327_pilot", "reg": "327"},
 	"327_kco": {"label": "327th K Company", "file": "clone_327_kco", "std": true, "reg": "327"},
 	"327_bly": {"label": "327th Commander", "file": "clone_327_bly", "std": true, "reg": "327"},
+	# The 212th Attack Battalion (Casper, Dec 18, v0.35). Its trooper, ARC, ARF
+	# and pilot models are the 327th's meshes, so those kits reuse the 327th
+	# files with the 212th's textures ("212_" names). The 212th's BARC file was
+	# a copy of its ARF, so the BARC kit uses the 327th BARC body too. The 2nd
+	# Airborne Company's paratrooper model is the 212th's own.
+	"212_trooper": {"label": "212th", "file": "clone_327_trooper", "std": true, "reg": "212"},
+	"212_arc": {"label": "212th ARC", "file": "clone_327_arc", "std": true, "reg": "212"},
+	"212_arf": {"label": "212th ARF", "file": "clone_327_arf", "reg": "212"},
+	"212_barc": {"label": "212th BARC", "file": "clone_327_barc", "reg": "212"},
+	"212_pilot": {"label": "212th Pilot", "file": "clone_327_pilot", "reg": "212"},
+	"212_para": {"label": "212th 2nd Airborne", "file": "clone_212_para", "reg": "212"},
 	# Republic High Command (two colours of one model). Not for the regiment.
 	"hc_blue": {"label": "High Command (blue)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_blue_"},
 	"hc_red": {"label": "High Command (red)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_red_"},
@@ -42,6 +53,9 @@ const CLASS_KIT := {
 
 ## The 327th kit each class wears (the 327th has no engineer, heavy, para or spec ops kit).
 const CLASS_KIT_327 := {"arc": "327_arc", "arf": "327_arf", "recon": "327_arf", "barc": "327_barc", "pilot": "327_pilot"}
+## The 212th's (no engineer, heavy or spec ops kit either; the 2nd Airborne
+## Company's paratroopers come from the company name, see auto_kit).
+const CLASS_KIT_212 := {"arc": "212_arc", "arf": "212_arf", "recon": "212_arf", "barc": "212_barc", "pilot": "212_pilot"}
 
 ## Which parts each kit's model has. Bool parts are on/off; the rest list their choices.
 const KIT_PARTS := {
@@ -76,6 +90,8 @@ const KIT_PARTS := {
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "straps": 1},
 	"327_bly": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "sash": 1},
+	"212_para": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"visor": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "pouch": 1, "clip": 1},
 	"hc_blue": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
 }
@@ -104,6 +120,14 @@ const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt)"], ["lt", "Blue (Lt)"], 
 ## The 327th's paint jobs (Casper's 327th textures): prefix "327_<value>_".
 const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bacta (orange)"], ["kco", "K Company (red)"],
 	["tyto", "Tyto (orange)"], ["bly", "Bly"], ["arc", "ARC helmet"]]
+## The 212th's paint jobs (Casper's 212th textures, v0.35): prefix "212_<value>_",
+## then the 212th's own orange ("212_"). Boil, Waxer and Cody are the named
+## clones' own paint, for anyone who wants to look the part.
+const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["medic", "Ghost Company medic"],
+	["2ndac", "2nd Airborne"], ["2ndacmedic", "2nd Airborne medic"], ["arc", "ARC helmet"],
+	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
+## A paint that only repaints part of the armour borrows the rest from these.
+const PAINT_212_BASE := {"medic": ["212_ghost_"], "2ndacmedic": ["212_2ndac_"]}
 ## The story cast's kits (from the model each one wore before v0.25).
 const CAST_KIT := {"clone_arc": "327_arc", "clone_pilot": "327_pilot", "clone_arf": "327_arf", "hc_red": "hc_red", "hc_blue": "hc_blue"}
 
@@ -143,12 +167,14 @@ const MESHES := {
 
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg") and textures, plus a line here.
-const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"]]
+const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"]]
+## Auto: a unit name with one of these in it puts its clones in that regiment.
+const REGIMENT_TAGS := {"327": "327", "212": "212"}
 
 
 ## His regiment: "327" for the story cast (Dawnbreaker Company is part of the
-## 327th). Otherwise his company's Armoury setting, else "327" when a unit
-## above him has "327" in its name, else "unassigned".
+## 327th). Otherwise his company's Armoury setting, else "327" or "212" when a
+## unit above him has that number in its name, else "unassigned".
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return "327"
@@ -156,9 +182,21 @@ static func regiment_of(t: Dictionary) -> String:
 	if set_to != "":
 		return set_to
 	for k in ["unit_path", "unit_name"]:
-		if String(t.get(k, "")).contains("327"):
-			return "327"
+		for tag in REGIMENT_TAGS:
+			if String(t.get(k, "")).contains(tag):
+				return String(REGIMENT_TAGS[tag])
 	return "unassigned"
+
+
+## The 212th company he's in, from the unit names: "2ndac" for the 2nd
+## Airborne Company, "ghost" for Ghost Company, else "".
+static func company_212(t: Dictionary) -> String:
+	var path := (String(t.get("unit_path", "")) + " / " + String(t.get("unit_name", ""))).to_lower()
+	if path.contains("airborne"):
+		return "2ndac"
+	if path.contains("ghost"):
+		return "ghost"
+	return ""
 
 
 ## The regiment his company was set to in the Armoury ("" = Auto).
@@ -186,23 +224,47 @@ static func kit_of(t: Dictionary) -> String:
 static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "327_trooper")
-	if regiment_of(t) == "327":
-		return CLASS_KIT_327.get(Classes.of(t), "327_trooper")
+	match regiment_of(t):
+		"327":
+			return CLASS_KIT_327.get(Classes.of(t), "327_trooper")
+		"212":
+			if company_212(t) == "2ndac" and not CLASS_KIT_212.has(Classes.of(t)):
+				return "212_para"
+			return CLASS_KIT_212.get(Classes.of(t), "212_trooper")
 	return CLASS_KIT.get(Classes.of(t), "trooper")
 
 
 static func is_327(kit: String) -> bool:
-	return String(KITS.get(kit, {}).get("reg", "")) == "327"
+	return reg_of(kit) == "327"
 
 
-## The markings list for a kit (rank colours, or the 327th's paint jobs).
+## "327", "212" or "" (unassigned and High Command).
+static func reg_of(kit: String) -> String:
+	return String(KITS.get(kit, {}).get("reg", ""))
+
+
+## Regiments that show jobs in paint rather than rank colours.
+static func has_paints(kit: String) -> bool:
+	return reg_of(kit) in ["327", "212"]
+
+
+## The markings list for a kit (rank colours, or a regiment's paint jobs).
 static func marks_list(kit: String) -> Array:
-	return PAINTS_327 if is_327(kit) else MARKS
+	match reg_of(kit):
+		"327":
+			return PAINTS_327
+		"212":
+			return PAINTS_212
+	return MARKS
 
 
 ## What the kit's model has (High Command colours share one list).
 static func parts(kit: String) -> Dictionary:
-	return KIT_PARTS.get("hc_blue" if kit.begins_with("hc_") else kit, KIT_PARTS.trooper)
+	if kit.begins_with("hc_"):
+		kit = "hc_blue"
+	elif reg_of(kit) == "212" and not KIT_PARTS.has(kit):
+		kit = "327_" + kit.trim_prefix("212_")   # the same meshes as the 327th's
+	return KIT_PARTS.get(kit, KIT_PARTS.trooper)
 
 
 static func file_of(kit: String) -> String:
@@ -217,6 +279,16 @@ static func tex_prefixes(b: Dictionary) -> Array:
 	var marks := String(b.get("marks", "none"))
 	if String(info.get("reg", "")) == "327":
 		return ["327_%s_" % marks] if marks != "none" else []
+	if String(info.get("reg", "")) == "212":
+		var out := []
+		if marks != "none":
+			out.append("212_%s_" % marks)
+			out.append_array(PAINT_212_BASE.get(marks, []))
+		out.append("212_")
+		# The paratrooper's helmet and straps only come in the 2nd Airborne's paint.
+		if String(b.get("armour", "")) == "212_para" and not "212_2ndac_" in out:
+			out.append("212_2ndac_")
+		return out
 	return ["unassigned_%s_" % marks, "unassigned_"] if marks != "none" else ["unassigned_"]
 
 
@@ -251,7 +323,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"mp":
 			b.holster = true
 	# Each kit brings its signature gear, whatever his class (327th kits too).
-	match kit.trim_prefix("327_"):
+	match kit.trim_prefix("327_").trim_prefix("212_"):
 		"arc":
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
 		"arf":
@@ -265,6 +337,14 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.marks = {"327_kco": "kco", "327_bly": "bly"}.get(kit, "none")
 		if Classes.of(t) == "medic":
 			b.marks = "bacta" if kit == "327_barc" else "medic"
+	elif reg_of(kit) == "212":
+		# Nor has the 212th: its companies and jobs show in the paint.
+		var coy := company_212(t)
+		b.marks = coy if coy != "" else ("arc" if kit == "212_arc" else "none")
+		if kit == "212_para":
+			b.marks = "2ndac"
+		if Classes.of(t) == "medic":
+			b.marks = "2ndacmedic" if b.marks == "2ndac" else "medic"
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
 	if r <= Ranks.order("sergeant"):
@@ -326,7 +406,7 @@ static func gained(before: Dictionary, after: Dictionary) -> Array:
 		out.append("a rangefinder")
 	if after.back != before.back and after.back == "cody":
 		out.append("a jump pack")
-	if after.marks != before.marks and after.marks != "none" and not is_327(String(after.armour)):
+	if after.marks != before.marks and after.marks != "none" and not has_paints(String(after.armour)):
 		var colour: String = {"sgt": "green", "lt": "blue", "cpt": "red", "com": "yellow"}.get(after.marks, "")
 		if colour != "":
 			out.append("%s markings" % colour)
