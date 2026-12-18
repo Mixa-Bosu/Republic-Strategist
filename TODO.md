@@ -4,7 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
-- [ ] **A rigged B1 droid** (v0.34): Casper's Lite Rifle Pack is for the droids, but our B1 is a single static mesh with no skeleton, so the clips have nothing to play on. A Garry's Mod B1 playermodel on the ValveBiped skeleton (or any rigged B1 FBX) would take the pack as it is. Casper offered to find one. The pack is kept outside the repo.
+- [ ] **Droid textures** (v0.39): Casper's B1 and B2 models came without their materials, so every droid is flat tan (B1) or gunmetal (B2). The 12 B1 and 5 B2 variants differ only in paint. With the material files (b1_body, b1_head, B1_backpack, b2_battledroid for each variant, like the 212th's VTFEDIT folder) they drop straight in, and battles can give Geonosis droids, snow droids, pilots and ship security their own look.
 - [ ] **Pike's rifle model** (Casper: "coming soon"): Pte Pike plays the rifle idle in the hub with empty hands until it arrives.
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins. Since v0.29.1 Casper plays "Across the Stars" in the hub from his own `local_music` folder (copyrighted, never committed); a licence-free replacement in its spirit is still to come.
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
@@ -17,7 +17,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Paint jobs on the fill-in helmets** (v0.36): the borrowed spec ops, engineer, heavy and para helmets carry each regiment's base paint. Company paints (Ghost Company, K Company, Bly...) still show their base colours on those helmets; the bake tool can make those too if Casper wants them.
 - [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
-- [ ] **Models for boarding** (v0.37): the Separatist **leader** on the bridge is a B1 with a gold star (a tactical droid) or a simple officer figure built in code (a captain or admiral). A tactical droid, a Neimoidian or human Separatist officer, a **B2 super battle droid** for the barracks and a **commando droid** for the bridge guards would make the deck read at a glance. The escape pods and the security console are built in code.
+- [ ] **Models for boarding** (v0.37): the Separatist **leader** on the bridge is a B1 with a gold star (a tactical droid) or a simple officer figure built in code (a captain or admiral). A tactical droid, a Neimoidian or human Separatist officer and a **commando droid** for the bridge guards (the B2 arrived in v0.39: `DroidRig.create(..., "b2")`) would make the deck read at a glance. The escape pods and the security console are built in code.
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -30,7 +30,7 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] The Armoury, title screen, Chime's office and the trooper panel use the clips too (v0.34). Rook keeps his arms crossed and Minks his hands behind his back on top of the idle clip. The small cast portraits are still posed in code.
   - [ ] Pike's rifle (Casper: coming soon), and actual blaster models.
   - [ ] The rest of the rifle pack (strafes, backpedal, crouch walks, jumps) is ready to bake for the ground combat rework (cover, crouching, flanking).
-  - [ ] Droid animations (B1s still march in code). Waiting on a rigged B1 for the Lite Rifle Pack (see Waiting on Casper).
+  - [x] Droid animations (v0.39): B1s and B2s play the Lite Rifle Pack (idle, aim, run, death). Its strafes, backpedal, crouch and turns are baked too but not used yet.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
   - [x] Maps look the part (v0.34): scanned rocks and plants per world, rocks as cover, a gritty ground, Geonosis's storm sky, sci-fi kit ship interiors and Kamino/Coruscant cover.
   - [ ] Ground textures per world (sand, mud, snow, moss) instead of one tinted grit, and the scanned cliffs further out.

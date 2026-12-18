@@ -628,7 +628,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
+	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 	node.add_child(rig)
@@ -809,7 +809,7 @@ func die(u: Dictionary) -> void:
 	v.rig.state = TrooperRig.IDLE
 	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	if v.rig is TrooperRig and (v.rig as TrooperRig).play_death():
+	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death()) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
 		tw.tween_interval(3.6)    # a death from the locomotion pack, then he sinks away
 	else:
 		tw.tween_property(v.rig, "rotation:x", -PI / 2, 0.55)

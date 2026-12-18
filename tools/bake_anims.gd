@@ -5,6 +5,15 @@ extends SceneTree
 ## Tracks are re-rooted to the Skeleton3D itself (".:Bone"), so they play on
 ## any of the clone models. Locomotion is made in-place (the battle moves the
 ## unit). Run: godot --headless --path . -s res://tools/bake_anims.gd
+##
+## The droids (v0.37) play Casper's Lite Rifle Pack (anim_src/lite/), made on
+## the same clone skeleton and retargeted here onto each droid's own skeleton
+## (assets/models/droid_b1.fbx, droid_b2.fbx): both are ValveBiped, but a
+## droid's bones can point another way at rest (the B2's upper arms do), so
+## every frame keeps each bone's world turn away from its rest, not its raw
+## local rotation. The rest that counts is the clone MODEL's (the clip files
+## carry another one, arms 50 degrees off). Writes assets/anims/droid_b1.res
+## and droid_b2.res.
 
 const HUB := {
 	"unarmed_idle": ["hub/unarmed_idle", true], "rifle_idle": ["hub/rifle_idle", true], "bored": ["hub/bored", true],
@@ -22,11 +31,130 @@ const LOCO := {
 	"death_back_head": ["loco/death_from_back_headshot", false], "death_crouching": ["loco/death_crouching_headshot_front", false],
 }
 
+const DROID := {
+	"idle": ["lite/idle", true], "idle_aiming": ["lite/idle_aiming", true], "idle_crouching": ["lite/idle_crouching", true],
+	"run_forward": ["lite/run_forward", true], "run_backward": ["lite/run_backward", true],
+	"run_left": ["lite/run_left", true], "run_right": ["lite/run_right", true],
+	"turn_90_left": ["lite/turn_90_left", false], "turn_90_right": ["lite/turn_90_right", false],
+	"death_front_head": ["lite/death_from_front_headshot", false],
+}
+const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
+const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
+const FPS := 30.0
+
 
 func _init() -> void:
-	_bake(HUB, "res://assets/anims/hub.res", false)
-	_bake(LOCO, "res://assets/anims/loco.res", true)
+	var only := OS.get_cmdline_user_args()
+	if only.is_empty() or only.has("clones"):
+		_bake(HUB, "res://assets/anims/hub.res", false)
+		_bake(LOCO, "res://assets/anims/loco.res", true)
+	if only.is_empty() or only.has("droids"):
+		for key in DROID_MODELS:
+			_bake_droid(DROID_MODELS[key], "res://assets/anims/%s.res" % key)
 	quit()
+
+
+static func _skeleton(n: Node) -> Skeleton3D:
+	var found := n.find_children("*", "Skeleton3D", true, false)
+	return found[0] if not found.is_empty() else null
+
+
+## Each bone's rest turn in skeleton space.
+static func _global_rests(sk: Skeleton3D) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for i in sk.get_bone_count():
+		out.append(sk.get_bone_global_rest(i).basis.get_rotation_quaternion())
+	return out
+
+
+func _bake_droid(model_path: String, out: String) -> void:
+	var model: Node = (load(model_path) as PackedScene).instantiate()
+	var tsk := _skeleton(model)
+	var t_rest := _global_rests(tsk)
+	var clone: Node = (load(CLONE_MODEL) as PackedScene).instantiate()
+	var ssk := _skeleton(clone)
+	var s_rest := _global_rests(ssk)
+	var lib := AnimationLibrary.new()
+	for key in DROID:
+		var src: String = "res://anim_src/%s.fbx" % DROID[key][0]
+		var ps: PackedScene = load(src)
+		if ps == null:
+			push_error("missing " + src)
+			continue
+		var n: Node = ps.instantiate()
+		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+		var a: Animation = ap.get_animation(ap.get_animation_list()[0])
+		var rot_track := {}
+		var pelvis_pos := -1
+		for t in a.get_track_count():
+			var bone := String(a.track_get_path(t)).get_slice(":", 1)
+			var bi := ssk.find_bone(bone)
+			if bi == -1:
+				continue
+			if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				rot_track[bi] = t
+			elif a.track_get_type(t) == Animation.TYPE_POSITION_3D and bone.ends_with("Pelvis"):
+				pelvis_pos = t
+		var b := Animation.new()
+		b.length = a.length
+		b.loop_mode = Animation.LOOP_LINEAR if DROID[key][1] else Animation.LOOP_NONE
+		# Target bone -> source bone (same ValveBiped names).
+		var map := {}
+		for i in tsk.get_bone_count():
+			var si := ssk.find_bone(tsk.get_bone_name(i))
+			if si != -1:
+				map[i] = si
+		var tracks := {}
+		for i in map:
+			if rot_track.has(map[i]):
+				var tr := b.add_track(Animation.TYPE_ROTATION_3D)
+				b.track_set_path(tr, NodePath(".:" + tsk.get_bone_name(i)))
+				tracks[i] = tr
+		var frames := maxi(1, int(round(a.length * FPS)))
+		var s_glob: Array[Quaternion] = []
+		var t_glob: Array[Quaternion] = []
+		s_glob.resize(ssk.get_bone_count())
+		t_glob.resize(tsk.get_bone_count())
+		for f in frames + 1:
+			var time := minf(a.length, f / FPS)
+			# The source pose, in skeleton space (bones come parent first).
+			for si in ssk.get_bone_count():
+				var local: Quaternion = a.rotation_track_interpolate(rot_track[si], time) if rot_track.has(si) else ssk.get_bone_rest(si).basis.get_rotation_quaternion()
+				var sp := ssk.get_bone_parent(si)
+				s_glob[si] = (s_glob[sp] * local) if sp != -1 else local
+			for ti in tsk.get_bone_count():
+				var tp := tsk.get_bone_parent(ti)
+				var g: Quaternion
+				if map.has(ti):
+					var si: int = map[ti]
+					g = s_glob[si] * s_rest[si].inverse() * t_rest[ti]
+				else:
+					g = (t_glob[tp] if tp != -1 else Quaternion.IDENTITY) * tsk.get_bone_rest(ti).basis.get_rotation_quaternion()
+				t_glob[ti] = g.normalized()
+				if tracks.has(ti):
+					var local_t := ((t_glob[tp].inverse() if tp != -1 else Quaternion.IDENTITY) * t_glob[ti]).normalized()
+					b.rotation_track_insert_key(tracks[ti], time, local_t)
+		if pelvis_pos != -1:
+			var sp_i := ssk.find_bone("ValveBiped.Bip01_Pelvis")
+			var tp_i := tsk.find_bone("ValveBiped.Bip01_Pelvis")
+			var s0 := ssk.get_bone_rest(sp_i).origin
+			var t0 := tsk.get_bone_rest(tp_i).origin
+			var k := t0.z / s0.z if absf(s0.z) > 0.000001 else 1.0
+			var tr := b.add_track(Animation.TYPE_POSITION_3D)
+			b.track_set_path(tr, NodePath(".:" + tsk.get_bone_name(tp_i)))
+			var first: Vector3 = a.position_track_interpolate(pelvis_pos, 0.0)
+			for f in frames + 1:
+				var time := minf(a.length, f / FPS)
+				var v: Vector3 = a.position_track_interpolate(pelvis_pos, time)
+				if not key.begins_with("death"):
+					v = Vector3(first.x, first.y, v.z)   # in place (skeleton z is up): keep the bob
+				b.position_track_insert_key(tr, time, t0 + (v - s0) * k)
+		lib.add_animation(key, b)
+		n.free()
+	model.free()
+	clone.free()
+	var err := ResourceSaver.save(lib, out, ResourceSaver.FLAG_COMPRESS)
+	print("saved ", out, " err=", err, " anims=", lib.get_animation_list().size())
 
 
 func _bake(list: Dictionary, out: String, in_place: bool) -> void:

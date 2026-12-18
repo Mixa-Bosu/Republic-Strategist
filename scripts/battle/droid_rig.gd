@@ -1,7 +1,10 @@
 class_name DroidRig
 extends Node3D
-## A B1 battle droid: Casper's model (assets/models/b1_droid.glb) when it's
-## there, else one built from simple shapes. Animated in code.
+## A battle droid. Since v0.39 it's Casper's rigged GMod droids
+## (assets/models/droid_b1.fbx, droid_b2.fbx, on the clone's ValveBiped
+## skeleton) playing his Lite Rifle Pack, retargeted onto each droid by
+## tools/bake_anims.gd. Without those files: the older one-piece B1
+## (b1_droid.glb) rocked about in code, else one built from simple shapes.
 ## Same states as TrooperRig so the battle can treat both alike.
 
 enum { IDLE, RUN, AIM }
@@ -18,13 +21,48 @@ const MODELS := ["res://assets/models/b1_droid.glb", "res://assets/models/b1_dro
 const HEIGHT := 1.91
 const MODEL_TURN := 0.0   # degrees to spin the model if it faces the wrong way
 
-var _body: Node3D        # the model, when there is one
+var _body: Node3D        # the one-piece model, when there is one
+
+## Casper's rigged droids: model, clips, height (B1s 1.91 m, B2s a head taller and broader).
+const RIGGED := {
+	"b1": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91},
+	"b2": {"model": "res://assets/models/droid_b2.fbx", "anims": "res://assets/anims/droid_b2.res", "height": 2.05},
+}
+const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
+## Until Casper's droid materials come: flat paint per material [colour, metal, rough].
+## A texture droid_<variant>_<material>.jpg or droid_<material>.jpg in assets/models wins.
+const PAINT := {
+	"b1_body": ["c7ae84", 0.25, 0.55], "b1_head": ["c7ae84", 0.25, 0.55], "b1_backpack": ["a8916a", 0.25, 0.6],
+	"b2_battledroid": ["6d7682", 0.45, 0.45],
+}
+## B2 bodygroups: the plain hand (the cannon arm is a variant).
+const HIDE := {"b2": ["cgi_b2_cannon"]}
+
+static var _anim_libs := {}
+var kind := ""                 ## "b1" or "b2" when rigged
+var _sk: Skeleton3D
+var _player: AnimationPlayer
+var _clip_state := -1
+var _dying := false
+var _gun: Node3D
+var _hand_r := -1
+var _hand_l := -1
+var _model: Node3D
+var _model_z := 0.0
 
 
-static func create(commander: bool, hutt: bool = false, pirate: bool = false) -> DroidRig:
+## What a droid unit is: "b2" for super battle droids, else "b1".
+static func kind_for(t: Dictionary) -> String:
+	if String(t.get("model", "")) != "":
+		return String(t.model)
+	return "b2" if "super battle" in String(t.get("name", "")).to_lower() else "b1"
+
+
+static func create(commander: bool, hutt: bool = false, pirate: bool = false, droid_kind: String = "b1", variant: String = "") -> DroidRig:
 	var d := DroidRig.new()
-	if not d._build_model(commander):
-		d._build(commander)
+	if not d._build_rigged(droid_kind, commander, variant):
+		if not d._build_model(commander):
+			d._build(commander)
 	if hutt or pirate:
 		# Hutt cartel muscle wears purple, pirates rust orange.
 		var tint := StandardMaterial3D.new()
@@ -34,6 +72,152 @@ static func create(commander: bool, hutt: bool = false, pirate: bool = false) ->
 		for m in d.find_children("*", "MeshInstance3D", true, false):
 			m.material_overlay = tint
 	return d
+
+
+static func _lib(path: String) -> AnimationLibrary:
+	if not _anim_libs.has(path):
+		_anim_libs[path] = load(path) if ResourceLoader.exists(path) else null
+	return _anim_libs[path]
+
+
+## Casper's rigged droid, scaled to its height, painted, with its clips.
+func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool:
+	if not RIGGED.has(droid_kind):
+		return false
+	var info: Dictionary = RIGGED[droid_kind]
+	if not ResourceLoader.exists(info.model):
+		return false
+	var lib := _lib(info.anims)
+	var ps: PackedScene = load(info.model)
+	if ps == null or lib == null:
+		return false
+	var model: Node3D = ps.instantiate()
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty():
+		model.free()
+		return false
+	kind = droid_kind
+	_sk = found[0]
+	add_child(model)
+	# Height from the meshes, in model space (the armature is scaled 100x).
+	var box := AABB()
+	var first := true
+	var hide: Array = HIDE.get(droid_kind, [])
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var hidden := false
+		for h in hide:
+			if String(mi.name).begins_with(h):
+				hidden = true
+		if hidden:
+			mi.visible = false
+			continue
+		_paint(mi, droid_kind, commander, variant)
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != model:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var b: AABB = xf * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var k: float = float(info.height) / maxf(box.size.y, 0.001)
+	model.scale = Vector3.ONE * k
+	model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
+	_model = model
+	_model_z = model.position.z
+	_hand_r = _sk.find_bone("ValveBiped.Bip01_R_Hand")
+	_hand_l = _sk.find_bone("ValveBiped.Bip01_L_Hand")
+	if droid_kind == "b1":
+		_gun = _e5()
+		add_child(_gun)
+	_player = AnimationPlayer.new()
+	_sk.add_child(_player)
+	_player.root_node = NodePath("..")
+	_player.add_animation_library("", lib)
+	_play_state(0.0)
+	if _player.current_animation_length > 0.1:
+		_player.seek(randf() * _player.current_animation_length, true)
+	return true
+
+
+func _paint(mi: MeshInstance3D, droid_kind: String, commander: bool, variant: String) -> void:
+	var prefixes: Array[String] = []
+	if variant != "":
+		prefixes.append("droid_%s_" % variant)
+	if commander and droid_kind == "b1":
+		prefixes.append("droid_commander_")
+	prefixes.append("droid_")
+	for i in mi.mesh.get_surface_count():
+		var src: Material = mi.mesh.surface_get_material(i)
+		var mname := src.resource_name.to_lower() if src != null else ""
+		var tex: Texture2D = null
+		for p in prefixes:
+			if tex == null:
+				tex = Models.model_texture(p + mname)
+		var m: StandardMaterial3D
+		if tex != null:
+			m = Models.mat(Color.WHITE, 0.2, 0.55)
+			m.albedo_texture = tex
+		else:
+			var pt: Array = PAINT.get(mname, ["b9a27a", 0.25, 0.55])
+			m = Models.mat(Color(String(pt[0])), float(pt[1]), float(pt[2]))
+			if commander and droid_kind == "b1" and mname != "b1_backpack":
+				m.albedo_color = Color("d9b23c")   # OOM command droids wear yellow
+		mi.set_surface_override_material(i, m)
+
+
+## An E-5 blaster, from boxes, held in the right hand.
+func _e5() -> Node3D:
+	var gun := Node3D.new()
+	for part in [[Vector3(0.05, 0.07, 0.46), Vector3(0, 0, -0.12), "2a2621"], [Vector3(0.03, 0.03, 0.22), Vector3(0, 0.01, -0.44), "1d1b18"],
+			[Vector3(0.03, 0.1, 0.05), Vector3(0, -0.06, 0.02), "2a2621"], [Vector3(0.035, 0.05, 0.14), Vector3(0, -0.01, 0.17), "3a352d"]]:
+		var gm := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = part[0]
+		gm.mesh = bm
+		gm.position = part[1]
+		gm.material_override = Models.mat(Color(String(part[2])), 0.5, 0.5)
+		gun.add_child(gm)
+	return gun
+
+
+func _play_state(blend: float) -> void:
+	if _player == null or _dying:
+		return
+	_clip_state = state
+	var clip: String = CLIP_FOR.get(state, "idle")
+	if _player.has_animation(clip):
+		_player.play(clip, blend)
+
+
+## A death from the pack. Returns false for droids without clips.
+func play_death() -> bool:
+	if _player == null or not _player.has_animation("death_front_head"):
+		return false
+	_dying = true
+	_player.play("death_front_head", 0.1)
+	if _gun:
+		_gun.visible = false
+	return true
+
+
+func is_animated() -> bool:
+	return _player != null
+
+
+## The E-5 sits in the right hand, pointing past the left one.
+func _place_gun() -> void:
+	if _gun == null or _hand_r == -1 or _hand_l == -1 or not _gun.visible:
+		return
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var gp := to_rig * _sk.get_bone_global_pose(_hand_r).origin
+	var op := to_rig * _sk.get_bone_global_pose(_hand_l).origin
+	var dir := op - gp
+	if dir.length() < 0.05:
+		dir = Vector3(0, 0, 1)
+	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.35).normalized()
+	_gun.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), gp + Vector3(0, 0.02, 0))
 
 
 ## The model file holds two droids side by side: keep the first one.
@@ -144,6 +328,12 @@ func recoil() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 6.0)
+	if _player != null:
+		if state != _clip_state and not _dying:
+			_play_state(0.22)
+		_model.position.z = _model_z - _recoil * 0.05     # the shot kicks it back a touch
+		_place_gun()
+		return
 	_aim_blend = move_toward(_aim_blend, 1.0 if state == AIM else 0.0, delta * 5.0)
 	_run_blend = move_toward(_run_blend, 1.0 if state == RUN else 0.0, delta * 6.0)
 	if _body != null:

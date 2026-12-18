@@ -162,7 +162,13 @@ const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["med
 	["2ndac", "2nd Airborne"], ["2ndacmedic", "2nd Airborne medic"], ["arc", "ARC helmet"],
 	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
 ## The 5th Fleet's (v0.37): prefix "5_<value>_", then the 5th's own blue ("5_").
-const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"]]
+## Helmet camo (v0.39, Casper asked for variety): painted across the helmet in
+## 3D so it runs over the seams, on the trooper/ARC/commander helmet and the
+## ARF helmet; "5_camo<name>_helmet.jpg" and "_arfhelmet.jpg". The rest of the
+## armour stays 5th Fleet blue.
+const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"],
+	["camowoodland", "Woodland camo"], ["camodesert", "Desert camo"], ["camourban", "Urban splinter"],
+	["camosnow", "Snow camo"], ["camotiger", "Navy tiger stripes"], ["camodigital", "Jungle digital"], ["camored", "Red splinter"]]
 ## A paint that only repaints part of the armour borrows the rest from these.
 const PAINT_212_BASE := {"medic": ["212_ghost_"], "2ndacmedic": ["212_2ndac_"]}
 ## The story cast's kits (from the model each one wore before v0.25).

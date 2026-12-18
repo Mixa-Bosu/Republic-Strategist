@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.39 (Dec 18): Rigged droids, company paints on every helmet, 5th Fleet camo
+- **Droids that move like soldiers.** Casper's Separatist models are in: the B1 and the B2 super battle droid, both on the clone skeleton, so they now play his Lite Rifle Pack (idle, aiming, running, and a death where they crumple). B1s carry an E-5 in both hands, the OOM commander is yellow, and the generals' staff are proper B2s. The clips are made for the clone, and a droid's bones can sit differently at rest (the B2's arms do), so tools/bake_anims.gd fits every frame onto each droid's own skeleton. His 12 B1 and 5 B2 variants (commander, Geonosis, snow, marine, pilot, security, AAT crew, heavy, OOM-10, Point Rain, Republic Commando; B2 camo, snow, cannon, rocket) are the same models with different paint. That paint wasn't in the files, so the droids wear a flat tan or gunmetal for now. Drop the textures in as droid_<variant>_<material>.jpg and they show up.
+- **Company paints on the borrowed helmets** (Casper): Ghost Company, Boil, Waxer, Cody, ARC and 2nd Airborne for the 212th, and K Company, Tyto, Bly and ARC for the 327th now reach the spec ops, engineer, heavy and paratrooper helmets too. Before, those kept the regiment's base paint. A Ghost Company medic gets the Ghost helmet.
+- **The 5th Fleet gets every class:** engineers, heavies, paratroopers and spec ops in 5th Fleet blue, with commander and ARC paint on their helmets too.
+- **Faster helmet repaints:** the bake now records once which spot on the standard helmet lands on each spot of the other helmet. After that, any paint carries across in seconds, so a new regiment's helmets take seconds instead of a bake per paint.
+- **Helmet camo for the 5th Fleet** (Casper asked for variety for the story cast): woodland, desert, urban splinter, snow, navy tiger stripes, jungle digital and red splinter. Each is painted across the helmet in 3D, so the pattern runs over the seams, and only on the white armour, so the 5th's blue stripes, the black trim and the scuffs stay. They work on the trooper, ARC and commander helmet and on the ARF helmet. Pick one in the Armoury under the 5th Fleet's paint. Nobody in the story cast wears one yet: that's Casper's pick.
+
 ## v0.38.2 (Dec 18): No floating ammo pouch
 - Casper: Cpl Tessek's ammo pouch floated on his bare shoulder. The pouch hangs off the pauldron, so now nobody wears one without a pauldron (like comms without the sun visor). Switching the pouch on in the Armoury puts the pauldron on too.
 ## v0.38.1 (Dec 18): Hunker without a pauldron
