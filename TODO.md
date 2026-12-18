@@ -10,7 +10,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits). Another regiment only needs its textures: the kits pick textures by name prefix.
 - [ ] **Regiment textures still missing:** `ammopouch` (the ARF's ammo pouch is flat white, so it starts off) and `right_eye` (eyes are a flat dark colour). Major has no marking set of his own (wears the Captain's red; the tracker's Major colour is orange).
 - [ ] **Republic High Command models:** both are in the game files (v0.24). Casper picks what they're for.
-- [ ] **327th texture pack** (Casper, Dec 18): base, ARC, Bly, K Company, medic/bacta and Tyto sets. Not used yet: what should they go on?
+- [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game), and the K Company Officer file holds every part twice (the K Company trooper is used instead). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -30,7 +30,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)
 - [ ] A loyalty mission at the end of each story clone's storyline.
 - [ ] Supply convoys between worlds that pirates can raid.
-- [ ] Bodygroups for story clones too (their own 327th attachment models), some story characters may even promote and put on some macrobinoculars or something, and talk about it too!
+- [ ] Story clones talking about their new kit when they're promoted (the kit itself changes with rank as of v0.25), and Tessek's macrobinoculars (the ARF model has none).
 - [ ] Actual blaster models (Casper can source these).
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 

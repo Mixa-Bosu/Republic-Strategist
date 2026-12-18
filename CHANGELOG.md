@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.25 (Dec 18): The 327th kits: the story cast gets bodygroups
+Casper sent all of the 327th Star Corps models and textures.
+- **Seven 327th kits:** 327th (trooper and officer), ARC, ARF, BARC (with its shoulder clip), Pilot, K Company (chest straps) and Commander (Bly's bandolier). They work like the unassigned kits: one model each, every part shown or hidden.
+  - Trooper, officer, medic and Tyto share one model, and so do the two BARC bacta medics, so 7 files cover all 15.
+- **Paint jobs instead of rank colours:** 327th gold, Medic (red crosses), Bacta (orange BARC medics), K Company (red), Tyto (orange), Bly and the ARC helmet. Medics get the medic paint automatically, a BARC medic the bacta one.
+- **The story cast now wears these kits:** Rook the 327th ARC, Hunker the Pilot, Tessek the ARF, Pike the medic paint, everyone else the 327th trooper. They get officer gear from their rank like everyone else (Hunker gains a Sergeant's pauldron), and each keeps the look he's known by: Minks still wears his sun visor, kama and rank plate.
+  - The hub, the Armoury and Hangar guides, the title screen and the portraits all show the live look, so a promotion or an Armoury change shows everywhere.
+  - Story clones in your army get the "Armour & bodygroups" section too, with a **Paint** row. **Hunker never takes his helmet off**, so he has no helmet or hair rows.
+- **327th clones from the tracker:** a clone with "327" anywhere in his unit chain (for example "327th Star Corps / Dawnbreaker / 1st Squad") wears the 327th's kits instead of the unassigned ones. The unit chain is read when the tracker syncs.
+- Any clone can be put in any kit from the Armoury's Armour row.
+
 ## v0.24 (Dec 18): The unassigned regiment: 9 armour kits, rank markings, officer gear
 Casper sent the whole unassigned regiment (19 models) and its textures. Every clone outside the story cast now wears it.
 - **Nine kits, picked by class:** Standard, ARC, ARF, BARC, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Pilot and Spec Ops (Commando). Infantry, medics, MPs, spotters, snipers and signallers wear the Standard kit. Each kit is one model with every part as its own piece, like the bodygroups from v0.12.

@@ -893,7 +893,8 @@ func sync_tracker(path: String) -> Dictionary:
 		return result
 	tracker_path = path
 	var added := 0
-	# Refresh pictures (and names) of troopers you already have.
+	# Refresh pictures (and names) of troopers you already have, and their
+	# unit chain (v0.25: a "327" anywhere in it puts him in the 327th's armour).
 	var by_id := {}
 	for t in result.troopers:
 		by_id[t.tracker_id] = t
@@ -902,6 +903,8 @@ func sync_tracker(path: String) -> Dictionary:
 			for t in sq.troopers:
 				if t.has("tracker_id") and by_id.has(t.tracker_id) and by_id[t.tracker_id].has("pic"):
 					t.pic = by_id[t.tracker_id].pic
+				if t.has("tracker_id") and by_id.has(t.tracker_id):
+					t.unit_path = String(by_id[t.tracker_id].get("unit_path", ""))
 	for t in result.troopers:
 		if tracker_seen.has(t.tracker_id):
 			continue

@@ -55,7 +55,7 @@ const TOPICS := [
 		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF, BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Spec Ops (Commando), or the Standard kit for everyone else.",
 		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters, comms and a rangefinder, a kama from Captain, and a jump pack at the top.",
 		"In the Armoury, click a clone and scroll to [b]Armour & bodygroups[/b]: pick another kit or marking, and switch any part on or off, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
-		"The story clones of Dawnbreaker Company wear the 327th's gold.",
+		"The story clones of Dawnbreaker Company, and any clone whose tracker unit has \"327\" in its name, wear the [b]327th Star Corps[/b] kits instead. The 327th shows its jobs in paint rather than rank colours: medic red crosses, orange bacta medics, K Company red, Tyto orange.",
 	]],
 	["Classes and perks", "One perk per rank", [
 		"A clone's class comes from his tracker role (no role means Infantry). Five classes have perk trees so far: Infantry, Military Police, Medic, Spotter and Sniper.",

@@ -6,12 +6,15 @@ extends RefCounted
 const CAST := {
 	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "Dawnbreaker Company CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
+		# His known look: sun visor, kama, rank plate (no jump pack or antenna).
+		"body": {"range": "none", "comms": false, "antenna": false, "back": "none"},
 		"bio": "Commands Dawnbreaker Company, 327th Star Corps. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
 	"hunker": {"name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
+		"helmet_locked": true,   # never takes it off (the burn)
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
 	"tessek": {"name": "Corporal Tessek", "short": "Cpl Tessek", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
@@ -32,6 +35,17 @@ const CAST := {
 		"look": "", "col": "c8643c", "start_rel": 10,
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
+
+## How a story clone looks right now (v0.25): his 327th kit, his rank's gear and
+## anything you changed in the Armoury. Before he's in your army (or after he
+## falls) it's the look from his cast sheet.
+static func look_of(id: String) -> String:
+	var t: Dictionary = Game.cast_trooper(id)
+	if t.is_empty():
+		var ci := info(id)
+		t = {"cast": id, "rank": String(ci.get("rank", "private")), "role": String(ci.get("role", ""))}
+	return TrooperRig.look_for(t)
+
 
 ## Where they stand in the command room (hub). Vale and Chime only live here
 ## after the tutorial. Anyone killed in battle is gone from the hub for good.

@@ -161,13 +161,13 @@ func _build_room() -> void:
 
 	# Two troopers at the table: one leaning over the map, one standing back
 	# with his arms crossed. Your side (front) stays open.
-	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "", false)
+	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("chime"), false)
 	leaner.pose = "lean"
 	leaner.position = Vector3(-1.24, 0.08, -1.24)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
 	_crew["chime"] = leaner     # Chime leans over the map, dreaming of the front
-	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_officer", false)
+	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("minks"), false)
 	watcher.pose = "behind"
 	watcher.position = Vector3(2.6, 0.08, -1.3)
 	add_child(watcher)
@@ -176,7 +176,7 @@ func _build_room() -> void:
 	# A third one in the back, idly working one of the wall consoles.
 	var a := TAU / RoomDressing.SIDES
 	var to_wall := Vector3(-sin(a), 0, -cos(a))
-	var tech := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "", false)
+	var tech := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("vale"), false)
 	tech.pose = "console"
 	tech.position = to_wall * (RoomDressing.RADIUS - 1.15)
 	add_child(tech)
@@ -185,7 +185,7 @@ func _build_room() -> void:
 	# The medic (327th medic model) checks his datapad by the far wall.
 	var a2 := TAU / RoomDressing.SIDES * 3.0
 	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
-	var medic := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_medic", false)
+	var medic := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("pike"), false)
 	medic.pose = "check"
 	medic.position = to_wall2 * (RoomDressing.RADIUS - 1.4)
 	add_child(medic)
@@ -194,7 +194,7 @@ func _build_room() -> void:
 	# A pilot waiting for orders, and an ARC trooper keeping watch.
 	var a3 := -TAU / RoomDressing.SIDES * 3.0
 	var to_wall3 := Vector3(-sin(a3), 0, -cos(a3))
-	var pilot := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_pilot", false)
+	var pilot := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("hunker"), false)
 	pilot.pose = "check"
 	pilot.position = to_wall3 * (RoomDressing.RADIUS - 1.4)
 	add_child(pilot)
@@ -202,7 +202,7 @@ func _build_room() -> void:
 	_crew["hunker"] = pilot
 	var a4 := -TAU / RoomDressing.SIDES * 1.5
 	var to_wall4 := Vector3(-sin(a4), 0, -cos(a4))
-	var arc := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, "clone_arc", false)
+	var arc := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("rook"), false)
 	arc.pose = "behind"
 	arc.position = to_wall4 * (RoomDressing.RADIUS - 1.2)
 	add_child(arc)
@@ -212,7 +212,7 @@ func _build_room() -> void:
 	for e in [["tessek", -2.15, "check", "clone_arf", 1.3], ["sully", 2.1, "behind", "", 1.25], ["torque", 0.55, "console", "", 1.15]]:
 		var ang: float = TAU / RoomDressing.SIDES * float(e[1])
 		var wall := Vector3(-sin(ang), 0, -cos(ang))
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, String(e[3]), false)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(String(e[0])), false)
 		rig.pose = e[2]
 		rig.position = wall * (RoomDressing.RADIUS - float(e[4]))
 		add_child(rig)

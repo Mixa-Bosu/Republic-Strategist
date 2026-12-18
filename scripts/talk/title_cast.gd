@@ -121,8 +121,7 @@ func _next() -> void:
 	var info := Cast.info(id)
 	if _rig:
 		_rig.queue_free()
-	var look := String(info.get("look", ""))
-	_rig = TrooperRig.create(1.8, Color.WHITE, look, false)
+	_rig = TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), false)
 	_rig.rotation_degrees.y = 28
 	if id == "rook":
 		_rig.pose = "crossed"

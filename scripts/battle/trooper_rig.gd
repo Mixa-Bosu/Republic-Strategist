@@ -78,14 +78,15 @@ var _gun: Node3D
 ## The 327th model that fits a trooper's role from the tracker.
 static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
+	# Regiment kits (v0.24-v0.25): every clone outside the heroes wears a kit
+	# from his regiment (unassigned, or the 327th for the story cast and 327th
+	# units), with his rank's gear and his Armoury choices. One model per kit,
+	# parts shown and hidden (see Bodygroups). The "clone_unassigned:" prefix
+	# is kept for any kit.
+	if String(t.get("cast", "")) != "" or (look == "" and not t.get("hero", false)):
+		return "clone_unassigned:" + Bodygroups.encode(Bodygroups.of(t))
 	if look != "":
 		return look
-	# Casper (Dec 17): every clone outside the story cast wears the plain
-	# unassigned trooper for now; later each regiment gets its own model.
-	# Story clones (Dawnbreaker Company) keep the 327th armour.
-	if String(t.get("cast", "")) == "" and not t.get("hero", false):
-		# Bodygroups picked in the Armoury (one model, parts shown/hidden).
-		return "clone_unassigned:" + Bodygroups.encode(Bodygroups.of(t))
 	var role := String(t.get("role", "")).to_lower()
 	if "medic" in role:
 		return "clone_medic"

@@ -20,6 +20,15 @@ const KITS := {
 	"para": {"label": "Paratrooper", "file": "clone_unassigned_para"},
 	"pilot": {"label": "Pilot", "file": "clone_unassigned_pilot"},
 	"specops": {"label": "Spec Ops", "file": "clone_unassigned_specops"},
+	# The 327th Star Corps (Casper, Dec 18): the story cast's company and any
+	# 327th clones from the tracker. Textures are the plain names (the 327th's gold).
+	"327_trooper": {"label": "327th", "file": "clone_327_trooper", "std": true, "reg": "327"},
+	"327_arc": {"label": "327th ARC", "file": "clone_327_arc", "std": true, "reg": "327"},
+	"327_arf": {"label": "327th ARF", "file": "clone_327_arf", "reg": "327"},
+	"327_barc": {"label": "327th BARC", "file": "clone_327_barc", "reg": "327"},
+	"327_pilot": {"label": "327th Pilot", "file": "clone_327_pilot", "reg": "327"},
+	"327_kco": {"label": "327th K Company", "file": "clone_327_kco", "std": true, "reg": "327"},
+	"327_bly": {"label": "327th Commander", "file": "clone_327_bly", "std": true, "reg": "327"},
 	# Republic High Command (two colours of one model). Not for the regiment.
 	"hc_blue": {"label": "High Command (blue)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_blue_"},
 	"hc_red": {"label": "High Command (red)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_red_"},
@@ -30,6 +39,9 @@ const CLASS_KIT := {
 	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "specops",
 	"ordnance": "engineer", "riot": "heavy", "recon": "para",
 }
+
+## The 327th kit each class wears (the 327th has no engineer, heavy, para or spec ops kit).
+const CLASS_KIT_327 := {"arc": "327_arc", "arf": "327_arf", "barc": "327_barc", "pilot": "327_pilot"}
 
 ## Which parts each kit's model has. Bool parts are on/off; the rest list their choices.
 const KIT_PARTS := {
@@ -50,6 +62,20 @@ const KIT_PARTS := {
 	"pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
 		"antenna": 1, "holster": 1},
 	"specops": {"binos": 1, "back": ["none", "pack"]},
+	"327_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1},
+	"327_arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
+	"327_arf": {"back": ["none", "pack", "jet"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
+		"holster": 1, "kilt": 1, "pouch": 1},
+	"327_barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "clip": 1},
+	"327_pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "antenna": 1,
+		"holster": 1, "pouch": 1},
+	"327_kco": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "straps": 1},
+	"327_bly": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "sash": 1},
 	"hc_blue": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
 }
@@ -59,6 +85,7 @@ const LABELS := {
 	"binos": "Binoculars", "back": "Back", "shoulder": "Pauldron", "kama": "Kama", "range": "Rangefinder",
 	"comms": "Comms", "visor": "Sun visor", "pads": "Helmet pads", "plate": "Rank plate", "antenna": "Arm antenna",
 	"holster": "Holsters", "straps": "Chest straps", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
+	"clip": "Shoulder clip", "sash": "Bandolier",
 }
 const VALUE_LABELS := {
 	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC",
@@ -69,11 +96,16 @@ const VALUE_LABELS := {
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "chest": false, "kilt": false, "pouch": false,
-	"marks": "none", "hair": "hair", "face": ""}
+	"clip": false, "sash": false, "marks": "none", "hair": "hair", "face": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
 const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt)"], ["lt", "Blue (Lt)"], ["cpt", "Red (Capt)"], ["com", "Yellow (Cmdr)"]]
+## The 327th's paint jobs (Casper's 327th textures): prefix "327_<value>_".
+const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bacta (orange)"], ["kco", "K Company (red)"],
+	["tyto", "Tyto (orange)"], ["bly", "Bly"], ["arc", "ARC helmet"]]
+## The story cast's kits (from the model each one wore before v0.25).
+const CAST_KIT := {"clone_arc": "327_arc", "clone_pilot": "327_pilot", "clone_arf": "327_arf"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
 const HAIR := [
@@ -105,15 +137,45 @@ const MESHES := {
 	"holsters": ["holster", true], "single_holster": ["holster", true],
 	"chest_strap": ["straps", true], "chest_pad_strap": ["straps", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
+	"shoulderclip": ["clip", true], "bly_strap": ["sash", true],
 }
 
 
-## His kit: the one picked in the Armoury, else from his class.
+## His regiment: "327" for the story cast (Dawnbreaker Company is part of the
+## 327th) and tracker clones in a unit with "327" in its name, else "unassigned".
+static func regiment_of(t: Dictionary) -> String:
+	if String(t.get("cast", "")) != "":
+		return "327"
+	for k in ["unit_path", "unit_name"]:
+		if String(t.get(k, "")).contains("327"):
+			return "327"
+	return "unassigned"
+
+
+## His kit: the one picked in the Armoury, else from his class and regiment.
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
 	if KITS.has(picked):
 		return picked
+	return auto_kit(t)
+
+
+## The kit he wears when nobody has picked one.
+static func auto_kit(t: Dictionary) -> String:
+	if String(t.get("cast", "")) != "":
+		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "327_trooper")
+	if regiment_of(t) == "327":
+		return CLASS_KIT_327.get(Classes.of(t), "327_trooper")
 	return CLASS_KIT.get(Classes.of(t), "trooper")
+
+
+static func is_327(kit: String) -> bool:
+	return String(KITS.get(kit, {}).get("reg", "")) == "327"
+
+
+## The markings list for a kit (rank colours, or the 327th's paint jobs).
+static func marks_list(kit: String) -> Array:
+	return PAINTS_327 if is_327(kit) else MARKS
 
 
 ## What the kit's model has (High Command colours share one list).
@@ -131,6 +193,8 @@ static func tex_prefixes(b: Dictionary) -> Array:
 	if info.has("tex"):
 		return [String(info.tex), "unassigned_"]
 	var marks := String(b.get("marks", "none"))
+	if String(info.get("reg", "")) == "327":
+		return ["327_%s_" % marks] if marks != "none" else []
 	return ["unassigned_%s_" % marks, "unassigned_"] if marks != "none" else ["unassigned_"]
 
 
@@ -164,8 +228,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.back = "pack"
 		"mp":
 			b.holster = true
-	# Each kit brings its signature gear, whatever his class.
-	match kit:
+	# Each kit brings its signature gear, whatever his class (327th kits too).
+	match kit.trim_prefix("327_"):
 		"arc":
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
 		"arf":
@@ -174,7 +238,13 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.straps = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
 	var r := Ranks.order(String(t.get("rank", "private")))
-	b.marks = marks_for(String(t.get("rank", "private")))
+	if is_327(kit):
+		# The 327th has no rank colours: paint by job instead.
+		b.marks = {"327_kco": "kco", "327_bly": "bly"}.get(kit, "none")
+		if Classes.of(t) == "medic":
+			b.marks = "bacta" if kit == "327_barc" else "medic"
+	else:
+		b.marks = marks_for(String(t.get("rank", "private")))
 	if r <= Ranks.order("sergeant"):
 		if b.shoulder == "none":
 			b.shoulder = "pauldron"
@@ -204,7 +274,17 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.shoulder = have.shoulder[1] if b.shoulder != "none" else "none"
 	if have.has("back") and not b.back in have.back:
 		b.back = "pack" if "pack" in have.back and b.back != "none" else "none"
+	# Story clones keep the look they're known by (Cast "body"), on top of rank.
+	if String(t.get("cast", "")) != "":
+		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
+		for k in own:
+			b[k] = own[k]
 	return b
+
+
+## Can this clone take his helmet off? (Hunker never does.)
+static func helmet_locked(t: Dictionary) -> bool:
+	return Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
 
 
 static func of(t: Dictionary) -> Dictionary:
@@ -214,6 +294,9 @@ static func of(t: Dictionary) -> Dictionary:
 	var old := String(t.get("kit", ""))   # v0.12 saves: one model per combo
 	if have.is_empty() and old != "":
 		have = {"helmet": old != "helmetless", "binos": "down" if old.contains("binos_down") else ("up" if old.contains("binos_up") else "none"), "pack": old.contains("pack")}
+	if helmet_locked(t):
+		have = have.duplicate()
+		have.erase("helmet")
 	for k in have:
 		if k == "pack":   # older saves: backpack yes/no
 			if not have.has("back"):
