@@ -273,6 +273,9 @@ func _deploy(faction: String, pool: Array) -> void:
 	cells.shuffle()
 	for i in pool.size():
 		if i >= MAX_DEPLOY or i >= cells.size():
+			# (Test battles' made-up units have army -1: give them a reserve too.)
+			if not reserves.has(pool[i].army):
+				reserves[pool[i].army] = []
 			reserves[pool[i].army].append(pool[i].t)
 			continue
 		units.append(_make_unit(pool[i].t, pool[i].army, faction, cells[i]))

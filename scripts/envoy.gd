@@ -44,6 +44,9 @@ const OFFERS := {
 			"about": "A troop carrier for 16, with a recovery bay that hunts down escape pods."},
 	],
 }
+## A Venator this badly hurt (30% hull or less, where she breaks off an
+## attack) calls the council too (Casper, Dec 18).
+const WEAK := 0.3
 ## The ship you lost, replaced: the first Venator after the council.
 const REPLACEMENT := {"credits": 400, "supplies": 30, "need": 0, "cost": 0, "hours": 6.0}
 
@@ -59,6 +62,8 @@ const SHIP_NAMES := {
 const LINES := {
 	"council": {"minks": ["We've lost the {ship}, sir. Come back to the hub when you can: we need to talk about what comes next.",
 		"The {ship} is gone, Commander. I've called the lads together in the hub. We need you there."]},
+	"council_hurt": {"minks": ["The {ship} barely made it out, sir. One more fight like that and we lose her. Come back to the hub: we need to talk.",
+		"Commander, the {ship} is held together with tape and prayers. I've called the lads to the hub. We need you there."]},
 	"envoy_off": {"chime": ["Lance Corporal Chime, on my way to {world}. Still getting used to saying that, sir.",
 		"Chime here. Leaving for {world}. I've practised my speech six times. Hunker says it's worse every time."]},
 	"envoy_there": {"chime": ["Made it to {world}, sir. The requisition office is open: tell me what we need and I'll make them say yes.",
@@ -164,6 +169,13 @@ static func _watch_venators(s: Dictionary) -> void:
 		if now_ids.is_empty() and String(s.council) == "":
 			_venator_lost(s, "Steadfast")
 	s.venators = now_ids
+	# Or one so badly hurt that we nearly lost her.
+	if String(s.council) == "":
+		for a in Game.armies:
+			if a.faction == Game.REPUBLIC and a.get("ship", "") == "venator" and a.has("hull") \
+					and float(a.hull) <= SpaceStats.max_hull(a) * WEAK:
+				_venator_hurt(s, String(a.name))
+				break
 
 
 static func _venator_lost(s: Dictionary, ship: String) -> void:
@@ -171,8 +183,19 @@ static func _venator_lost(s: Dictionary, ship: String) -> void:
 	if String(s.council) == "":
 		s.council = "due"
 		s.lost_ship = ship
+		s.hurt = false
 		Game._log("We lost the %s. Commander Minks wants everyone in the hub." % ship, "council", {"who": "minks", "ship": ship})
 		Game.changed.emit()
+
+
+## Not lost, but nearly: same council, and the Admiralty's cheap Venator is
+## a second ship while she's in the dock.
+static func _venator_hurt(s: Dictionary, ship: String) -> void:
+	s.council = "due"
+	s.lost_ship = ship
+	s.hurt = true
+	Game._log("The %s is badly hurt. Commander Minks wants everyone in the hub." % ship, "council_hurt", {"who": "minks", "ship": ship})
+	Game.changed.emit()
 
 
 ## The war was paused: freighters and orders wait too.
@@ -299,7 +322,10 @@ static func offers(world: String) -> Array:
 		if e.get("hull", "") == "venator" and bool(state().get("replacement", true)):
 			e.merge(REPLACEMENT, true)
 			e.replacement = true
-			e.about = "The Admiralty replaces the %s you lost. Just this once, at a fraction of the price." % String(state().get("lost_ship", "Venator"))
+			if bool(state().get("hurt", false)):
+				e.about = "A second Venator while the %s is in the dock. The Admiralty does this just once, at a fraction of the price." % String(state().get("lost_ship", "Venator"))
+			else:
+				e.about = "The Admiralty replaces the %s you lost. Just this once, at a fraction of the price." % String(state().get("lost_ship", "Venator"))
 		# Senate standing: Trusted and up pay fewer credits.
 		e.full = int(e.credits)
 		e.credits = int(round(float(e.credits) * (1.0 - Senate.discount())))
@@ -477,7 +503,10 @@ static func _how_node() -> Dictionary:
 static func _council() -> Dictionary:
 	var ship := String(state().get("lost_ship", "Steadfast"))
 	var n := {}
-	n.start = {"say": ["Sir. We lost the %s. I won't pretty it up: without a capital ship we can't hold the line, let alone push it." % ship,
+	var opener := "Sir. We lost the %s. I won't pretty it up: without a capital ship we can't hold the line, let alone push it." % ship
+	if bool(state().get("hurt", false)):
+		opener = "Sir. The %s nearly didn't come back. She'll be in the dock for days, and one Venator is one bad day from none. We can't hold the line like that." % ship
+	n.start = {"say": [opener,
 		"rook|And the droids know it. They'll come at us while we're blind.",
 		"hunker|Mixoo-1's a good little ship, but she's not stopping a Munificent. Trust me, I've asked her.",
 		"High Command won't hand us another Venator because we asked nicely. Someone has to go to Coruscant or Kamino and make our case in person."],

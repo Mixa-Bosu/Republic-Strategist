@@ -175,20 +175,30 @@ func _build_room() -> void:
 		table = _placeholder_table()
 	add_child(table)
 
-	# Two troopers at the table: one leaning over the map, one standing back
-	# with his arms crossed. Your side (front) stays open.
+	# The hub crew (Casper, Dec 18: v0.32 animations). Most of them are busy:
+	# Chime leans on the table, Vale and Torque work the wall consoles, Rook
+	# leans on a wall, Sully sits on a crate chatting to Pike. Tessek is the
+	# one standing about doing nothing.
 	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("chime"), false)
 	leaner.pose = "lean"
-	leaner.position = Vector3(-1.24, 0.08, -1.24)
+	leaner.position = Vector3(-1.15, 0.08, -1.15)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
+	# His palms flat on the table's rim, a shoulder's width apart: wrists
+	# just over the outer lip, fingers on the raised step (table profile:
+	# step y 0.95 at r 0.94-0.98, lip y 0.91 at r 1.0, edge at r 1.05).
+	var out := Vector3(leaner.position.x, 0, leaner.position.z).normalized()
+	var across := leaner.transform.basis.x.normalized()
+	leaner.hand_targets = []
+	leaner.hand_dirs = []
+	for sgn in [1.0, -1.0]:
+		var ray: Vector3 = (out + across * 0.27 * sgn).normalized()
+		leaner.hand_targets.append(ray * 1.03 + Vector3(0, 0.975, 0))
+		leaner.hand_dirs.append((-ray + Vector3(0, -0.16, 0)).normalized())
 	_crew["chime"] = leaner     # Chime leans over the map, dreaming of the front
-	var watcher := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("minks"), false)
-	watcher.pose = "behind"
-	watcher.position = Vector3(2.6, 0.08, -1.3)
-	add_child(watcher)
-	watcher.look_at(Vector3(0, watcher.position.y, 0), Vector3.UP, true)
-	_crew["minks"] = watcher
+	var watcher := _hub_rig("minks", Vector3(2.6, 0.0, -1.3), Vector3.ZERO)
+	watcher.anim_set = "hub"
+	watcher.anim = "standing"
 	# A third one in the back, idly working one of the wall consoles.
 	var a := TAU / RoomDressing.SIDES
 	var to_wall := Vector3(-sin(a), 0, -cos(a))
@@ -198,45 +208,53 @@ func _build_room() -> void:
 	add_child(tech)
 	tech.look_at(tech.position + to_wall, Vector3.UP, true)
 	_crew["vale"] = tech
-	# The medic (327th medic model) checks his datapad by the far wall.
+	# Pike by the far wall with his rifle idle (the rifle itself comes later),
+	# and Sully on a crate beside him: sitting, and now and then turning to
+	# talk to him.
 	var a2 := TAU / RoomDressing.SIDES * 3.0
 	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
-	var medic := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("pike"), false)
-	medic.pose = "check"
-	medic.position = to_wall2 * (RoomDressing.RADIUS - 1.4)
-	add_child(medic)
-	medic.look_at(Vector3(0, medic.position.y, 0), Vector3.UP, true)
-	_crew["pike"] = medic
-	# A pilot waiting for orders, and an ARC trooper keeping watch.
+	var a5 := TAU / RoomDressing.SIDES * 2.6
+	var sully_at := Vector3(-sin(a5), 0, -cos(a5)) * (RoomDressing.RADIUS - 1.55)
+	var pike_at := to_wall2 * (RoomDressing.RADIUS - 1.4)
+	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3))
+	medic.anim_set = "hub"
+	medic.anim = "rifle_idle"
+	var sully := _hub_rig("sully", sully_at, Vector3.ZERO.lerp(pike_at, 0.45))
+	sully.anim_set = "hub"
+	sully.anim_cycle = [["sitting_idle", 14.0, 26.0], ["sitting_talking", 9.0, 15.0]]
+	var to_pike := sully.global_transform.basis.inverse() * (pike_at - sully_at) if sully.is_inside_tree() else sully.transform.basis.inverse() * (pike_at - sully_at)
+	sully.talk_turn = rad_to_deg(atan2(to_pike.x, to_pike.z)) * 0.75
+	_crate(sully.transform)
+	# Hunker at the back: bored, then just standing, and round again.
 	var a3 := -TAU / RoomDressing.SIDES * 3.0
 	var to_wall3 := Vector3(-sin(a3), 0, -cos(a3))
-	var pilot := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("hunker"), false)
-	pilot.pose = "check"
-	pilot.position = to_wall3 * (RoomDressing.RADIUS - 1.4)
-	add_child(pilot)
-	pilot.look_at(Vector3(0, pilot.position.y, 0), Vector3.UP, true)
-	_crew["hunker"] = pilot
-	var a4 := -TAU / RoomDressing.SIDES * 1.5
-	var to_wall4 := Vector3(-sin(a4), 0, -cos(a4))
-	var arc := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("rook"), false)
-	arc.pose = "behind"
-	arc.position = to_wall4 * (RoomDressing.RADIUS - 1.2)
-	add_child(arc)
-	arc.look_at(Vector3(0, arc.position.y, 0), Vector3.UP, true)
-	_crew["rook"] = arc
-	# The rest of the tutorial squad (Casper: they disappear if they die).
-	for e in [["tessek", -2.15, "check", "clone_arf", 1.3], ["sully", 2.1, "behind", "", 1.25], ["torque", 0.55, "console", "", 1.15]]:
-		var ang: float = TAU / RoomDressing.SIDES * float(e[1])
-		var wall := Vector3(-sin(ang), 0, -cos(ang))
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(String(e[0])), false)
-		rig.pose = e[2]
-		rig.position = wall * (RoomDressing.RADIUS - float(e[4]))
-		add_child(rig)
-		if e[2] == "console":
-			rig.look_at(rig.position + wall, Vector3.UP, true)
-		else:
-			rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
-		_crew[e[0]] = rig
+	var pilot := _hub_rig("hunker", to_wall3 * (RoomDressing.RADIUS - 1.4), Vector3.ZERO)
+	pilot.anim_set = "hub"
+	pilot.anim_cycle = [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]
+	# Rook leans with his back to the right-hand wall, one boot up on it, in
+	# the gap beside the console (the clip puts his back just in front of
+	# where he stands).
+	var wall6 := TAU / RoomDressing.SIDES * 6.0
+	var out6 := Vector3(-sin(wall6), 0, -cos(wall6))
+	var along6 := Vector3(-cos(wall6), 0, sin(wall6))
+	var rook_at := out6 * (RoomDressing.RADIUS - 0.17) + along6 * 1.94
+	var arc := _hub_rig("rook", rook_at, rook_at - out6)
+	arc.anim_set = "hub"
+	arc.anim = "leaning"
+	# Tessek: the one with nothing to do.
+	var a6 := -TAU / RoomDressing.SIDES * 2.15
+	var tessek := _hub_rig("tessek", Vector3(-sin(a6), 0, -cos(a6)) * (RoomDressing.RADIUS - 1.3), Vector3.ZERO)
+	tessek.anim_set = "hub"
+	tessek.anim = "unarmed_idle"
+	# Torque works a wall console.
+	var a7 := TAU / RoomDressing.SIDES * 0.55
+	var wall7 := Vector3(-sin(a7), 0, -cos(a7))
+	var torque := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("torque"), false)
+	torque.pose = "console"
+	torque.position = wall7 * (RoomDressing.RADIUS - 1.15)
+	add_child(torque)
+	torque.look_at(torque.position + wall7, Vector3.UP, true)
+	_crew["torque"] = torque
 	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
 	# call in by holo-call, and the High Command button opens the channel.
 	for id in _crew:
@@ -618,6 +636,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_camera()
 
 
+## A hub clone standing at a spot, facing a point (on the floor plane).
+## Set anim_set / anim on it before the first frame.
+func _hub_rig(id: String, at: Vector3, face: Vector3) -> TrooperRig:
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+	rig.position = at
+	add_child(rig)
+	rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
+	_crew[id] = rig
+	return rig
+
+
+## Sully's crate: a supply crate sized for the sitting clip (seat at 0.42 m).
+func _crate(at: Transform3D) -> void:
+	var crate := Node3D.new()
+	crate.transform = at
+	add_child(crate)
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.58, 0.42, 0.5)
+	body.mesh = bm
+	body.position = Vector3(0, 0.21, -0.04)
+	body.material_override = Models.mat(Color("3a4250"), 0.55, 0.5)
+	crate.add_child(body)
+	for k in 2:
+		var band := MeshInstance3D.new()
+		var b2 := BoxMesh.new()
+		b2.size = Vector3(0.6, 0.05, 0.52)
+		band.mesh = b2
+		band.position = Vector3(0, 0.08 + 0.26 * k, -0.04)
+		band.material_override = Models.mat(Color("c8791e"), 0.4, 0.5)
+		crate.add_child(band)
+
+
 ## Story clones killed in battle are gone from the hub.
 func _refresh_crew() -> void:
 	_refresh_looks()
@@ -679,7 +730,7 @@ func _refresh_looks() -> void:
 		if String(old.get_meta("look", "")) == look:
 			continue
 		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, false)
-		rig.pose = old.pose
+		rig.copy_setup(old)
 		rig.transform = old.transform
 		rig.visible = old.visible
 		rig.set_meta("look", look)

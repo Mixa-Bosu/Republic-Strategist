@@ -29,6 +29,10 @@ const BONES := {
 	"r_fore": ["r_forearm", "rightforearm", "lowerarm_r"],
 	"l_hand": ["l_hand", "lefthand", "hand_l"],
 	"r_hand": ["r_hand", "righthand", "hand_r"],
+	"l_finger": ["l_finger2", "lefthandmiddle1"],
+	"r_finger": ["r_finger2", "righthandmiddle1"],
+	"l_toe": ["l_toe0", "lefttoebase", "ball_l"],
+	"r_toe": ["r_toe0", "righttoebase", "ball_r"],
 }
 
 ## Arm poses: [upper arm direction, forearm direction] for the gun arm ("g")
@@ -45,7 +49,31 @@ const POSES := {
 	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
 }
 
+## Casper's animations (v0.32): Mixamo clips he retargeted onto the clone
+## skeleton, baked by tools/bake_anims.gd into two libraries. "hub" holds the
+## story clones' idles, "loco" the rifle locomotion pack for ground battles.
+## With an anim_set the rig plays those instead of posing bones in code.
+const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/anims/loco.res"}
+const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming"}
+const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
+static var _libs := {}
+
 var state := IDLE
+var anim_set := ""            ## "" = posed in code; "hub" or "loco" = Casper's animations
+var anim := ""                ## hub: the clip to loop
+var anim_cycle: Array = []    ## hub: [[clip, min secs, max secs], ...] played in turn, crossfaded
+var talk_turn := 0.0          ## hub: degrees he swivels round while a "...talking" clip plays
+var _player: AnimationPlayer
+var _cycle_i := 0
+var _cycle_left := 0.0
+var _loco_state := -1
+var _turn := 0.0
+var _dying := false
+## "lean" pose: where his hands rest (world space, [left, right]); the arms
+## reach for them with bent elbows (Casper: Chime's hands should touch the table).
+var hand_targets: Array = []
+var hand_dirs: Array = []       ## world directions the fingers lie along (optional)
+var _toe_rest := 0.0
 var pose := ""                ## story pose: "", "crossed", "behind", "lean" or "console" (overrides state)
 var armed := true             ## carries a blaster
 var _model: Node3D
@@ -137,9 +165,104 @@ func _ready() -> void:
 		if _bone.has(s + "_upper"):
 			var x := (_to_model * _sk.get_bone_global_pose(_bone[s + "_upper"]).origin).x
 			_side[s] = signf(x) if absf(x) > 0.0001 else (1.0 if s == "l" else -1.0)
+	if _bone.has("l_toe"):
+		_toe_rest = (_to_model * _sk.get_bone_global_pose(_bone["l_toe"]).origin).y
 	if armed:
 		_add_blaster()
+	if anim_set != "":
+		_setup_player()
 	_ready_done = true
+
+
+static func anim_lib(set_name: String) -> AnimationLibrary:
+	if not _libs.has(set_name):
+		var path: String = ANIM_LIBS.get(set_name, "")
+		_libs[set_name] = load(path) if path != "" and ResourceLoader.exists(path) else null
+	return _libs[set_name]
+
+
+## An AnimationPlayer on the skeleton itself: the baked tracks are ".:Bone".
+func _setup_player() -> void:
+	var lib := anim_lib(anim_set)
+	if lib == null or _sk == null:
+		anim_set = ""
+		return
+	_player = AnimationPlayer.new()
+	_sk.add_child(_player)
+	_player.root_node = NodePath("..")
+	_player.add_animation_library("", lib)
+	if anim_set == "loco":
+		_loco_state = -1
+		_run_player(0.0)
+	elif not anim_cycle.is_empty():
+		_cycle_i = randi() % anim_cycle.size()
+		_next_cycle(0.0)
+	elif anim != "" and _player.has_animation(anim):
+		_player.play(anim)
+	# Start somewhere in the clip, so two rigs never move in step.
+	if _player.current_animation != "" and _player.current_animation_length > 0.1:
+		_player.seek(randf() * _player.current_animation_length, true)
+
+
+## Take over another rig's setup (the hub rebuilds a rig when its look changes).
+func copy_setup(from: TrooperRig) -> void:
+	pose = from.pose
+	anim_set = from.anim_set
+	anim = from.anim
+	anim_cycle = from.anim_cycle.duplicate(true)
+	talk_turn = from.talk_turn
+	hand_targets = from.hand_targets.duplicate()
+	hand_dirs = from.hand_dirs.duplicate()
+
+
+## Switch the hub clip (crossfaded).
+func play_anim(clip: String, blend := 0.5) -> void:
+	anim = clip
+	anim_cycle = []
+	if _player != null and _player.has_animation(clip):
+		_player.play(clip, blend)
+
+
+func _next_cycle(blend: float) -> void:
+	var e: Array = anim_cycle[_cycle_i % anim_cycle.size()]
+	_cycle_i += 1
+	_cycle_left = randf_range(float(e[1]), float(e[2]))
+	if _player.has_animation(String(e[0])):
+		_player.play(String(e[0]), blend)
+
+
+func _run_player(delta: float) -> void:
+	if anim_set == "loco":
+		if _dying:
+			return
+		if state != _loco_state:
+			_loco_state = state
+			_player.play(String(LOCO_FOR.get(state, "idle")), 0.0 if delta == 0.0 else 0.22)
+		_model.position.z = -_recoil * 0.05     # the shot kicks him back a touch
+		return
+	if not anim_cycle.is_empty():
+		_cycle_left -= delta
+		if _cycle_left <= 0.0:
+			_next_cycle(0.8)
+	var talking := String(_player.current_animation).ends_with("talking")
+	_turn = lerpf(_turn, talk_turn if talking else 0.0, 1.0 - exp(-1.2 * delta))
+	_model.rotation.y = deg_to_rad(_turn)
+
+
+## Ground battles: a death from the pack instead of a stiff topple.
+## Returns false if this rig has no locomotion clips.
+func play_death() -> bool:
+	if _player == null or anim_set != "loco":
+		return false
+	_dying = true
+	_player.play(DEATHS[randi() % DEATHS.size()], 0.1)
+	if _gun:
+		_gun.visible = false
+	return true
+
+
+func is_animated() -> bool:
+	return _player != null
 
 
 ## Swing a bone forward (negative) or back (positive), plus an optional turn.
@@ -181,6 +304,9 @@ func _blend(key: String, target: float, speed: float, delta: float) -> float:
 
 
 func _process(delta: float) -> void:
+	# anim_set may be set after add_child (after _ready): start the player late.
+	if _player == null and anim_set != "" and _ready_done:
+		_setup_player()
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 5.0)
 	var run := _blend("run", 1.0 if state == RUN else 0.0, 8.0, delta)
@@ -209,6 +335,11 @@ func _process(delta: float) -> void:
 		return
 	if not _ready_done:
 		return
+	if _player != null:
+		_run_player(delta)
+		if _gun and not _dying:
+			_place_gun()
+		return
 	var moving := clampf(run + walk, 0.0, 1.0)
 	# Faster cadence when running.
 	_phase += delta * lerpf(7.0, 11.5, run / maxf(moving, 0.001)) * (1.0 if moving > 0.01 else 0.0)
@@ -232,7 +363,7 @@ func _process(delta: float) -> void:
 	# Hips bob twice per stride; the body leans into a run and twists a little.
 	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
 	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (34.0 if pose == "lean" else 0.0)
-	_model.rotation.x = deg_to_rad(6.0) * posed * (1.0 if pose == "lean" else 0.0)
+	_model.rotation.x = deg_to_rad(9.0) * posed * (1.0 if pose == "lean" else 0.0)
 	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0)
 	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
 	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0 + look * _look_dir * 10.0)
@@ -274,7 +405,52 @@ func _process(delta: float) -> void:
 		up_dir += Vector3(0, kick, -kick)
 		_point(s + "_upper", s + "_fore", _outward(up_dir, s))
 		_point(s + "_fore", s + "_hand", _outward(fo_dir, s))
+	if pose == "lean":
+		_plant_feet()
+		if hand_targets.size() == 2 and posed > 0.5:
+			_reach("l", hand_targets[0], hand_dirs[0] if hand_dirs.size() == 2 else Vector3.ZERO)
+			_reach("r", hand_targets[1], hand_dirs[1] if hand_dirs.size() == 2 else Vector3.ZERO)
 	_place_gun()
+
+
+## Leaning on something: keep the toes on the floor (the body tips forward
+## from the feet, which used to push them through the deck).
+func _plant_feet() -> void:
+	if not _bone.has("l_toe") or not _bone.has("r_toe"):
+		return
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var low := minf((to_rig * _sk.get_bone_global_pose(_bone["l_toe"]).origin).y, (to_rig * _sk.get_bone_global_pose(_bone["r_toe"]).origin).y)
+	_model.position.y += _toe_rest - low
+
+
+## Two-bone reach: the hand goes to a point (world space), the elbow bends
+## outward and back, the fingers lie forward onto the surface.
+func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO) -> void:
+	if not _bone.has(s + "_upper") or not _bone.has(s + "_fore") or not _bone.has(s + "_hand"):
+		return
+	# Work in the model's own frame (_point takes its directions there; the
+	# lean pitches the model, so the rig's frame would aim 9 degrees off).
+	var sh := _to_model * _sk.get_bone_global_pose(_bone[s + "_upper"]).origin
+	var el := _to_model * _sk.get_bone_global_pose(_bone[s + "_fore"]).origin
+	var ha := _to_model * _sk.get_bone_global_pose(_bone[s + "_hand"]).origin
+	var a := sh.distance_to(el)
+	var b := el.distance_to(ha)
+	var t := _model.global_transform.affine_inverse() * target_world
+	var d := t - sh
+	var dist := clampf(d.length(), absf(a - b) + 0.01, a + b - 0.002)
+	var dir := d.normalized()
+	var ang := acos(clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0))
+	var pole_hint := Vector3(float(_side.get(s, 1.0)) * 0.9, 0.1, -0.55)
+	var pole := (pole_hint - dir * pole_hint.dot(dir)).normalized()
+	var elbow := sh + (dir * cos(ang) + pole * sin(ang)) * a
+	var hand := sh + dir * dist
+	_point(s + "_upper", s + "_fore", (elbow - sh).normalized())
+	_point(s + "_fore", s + "_hand", (hand - elbow).normalized())
+	if _bone.has(s + "_finger"):
+		var fd := Vector3(-float(_side.get(s, 1.0)) * 0.15, -0.55, 1.0).normalized()
+		if fingers_world != Vector3.ZERO:
+			fd = (_model.global_transform.basis.orthonormalized().inverse() * fingers_world).normalized()
+		_point(s + "_hand", s + "_finger", fd)
 
 
 func _pose_dir(name: String, arm: String, part: int) -> Vector3:
@@ -317,7 +493,8 @@ func _place_gun() -> void:
 	if not _bone.has(g) or not _bone.has(o):
 		return
 	_gun.visible = _w.pose < 0.5
-	var to_rig := _to_model
+	# (Animated rigs move their model about, so measure it live.)
+	var to_rig := _to_model if _player == null else global_transform.affine_inverse() * _sk.global_transform
 	var gp := to_rig * _sk.get_bone_global_pose(_bone[g]).origin
 	var op := to_rig * _sk.get_bone_global_pose(_bone[o]).origin
 	var dir := op - gp

@@ -145,7 +145,12 @@ Character names and colours live in `data/characters.json`.
 
 ## Animations
 
-Troopers are animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones, Garry's Mod style: a smooth walk cycle with knee bend and hip sway, rifle held in both hands at port arms, shouldered when aiming, recoil and falling. Units follow smooth curved paths between tiles. Around the holotable one trooper leans on the table and the 327th officer stands back with his arms crossed. It works with the 327th's Source (ValveBiped) skeleton out of the box.
+The hub crew and the clones in ground battles play **Casper's own animations** (`assets/anims/`), already fitted to the clones' Source (ValveBiped) skeleton:
+- **In the hub:** Tessek stands idle, Pike has a rifle idle, Hunker switches between bored and idle, Rook leans on the right-hand wall, Commander Minks stands at ease, and Sully sits on a crate next to Pike and turns to chat with him now and then. Chime leans on the holotable with his palms on the rim (his arms are solved each frame so the hands land there). Vale and Torque work the wall consoles.
+- **In ground battles:** rifle idle, walk, run and aim from an 8-way rifle locomotion pack, crossfading as orders change, and six different deaths (the rifle drops).
+- `tools/bake_anims.gd` bakes the FBX files into the two libraries: `godot --headless -s res://tools/bake_anims.gd` with the FBX files in `anim_src/hub` and `anim_src/loco` (not in the repo).
+
+Everywhere else (Armoury, title screen, offices) troopers are still animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones, Garry's Mod style: a walk cycle with knee bend and hip sway, rifle held in both hands at port arms, shouldered when aiming, recoil and falling. Units follow smooth curved paths between tiles.
 
 Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your ARC-170s, once you have a Ship Factory) fly over every so often. While they wait for orders, troopers look around, check their rifles and shift their weight. B1 droids march with their E-5s. A third trooper works one of the wall consoles in the command room.
 
@@ -169,7 +174,7 @@ Every world you hold has a reputation for you, from Rebellious to Loyal (shown o
 
 - **Worlds:** every world you hold with what its mood does. **Visits** (walk the markets, meet the officials, a relief convoy that keeps a world quiet for a day), day-long **holonet campaigns** (Hearts and minds, Volunteer drive, Stay vigilant; two at once, three once Chime is promoted) and a **local voice** who keeps the world at Friendly instead of Calm.
 - **Unclaimed:** beam the word at a world nobody holds yet. At 30 or more it's sympathetic: claimed in half the time, and it stays friendly.
-- **Senate support** (from the council on): when your first Venator is lost, Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to **Coruscant** (warships) or **Kamino** (troops, transports, bacta) and requisition more. Support comes from claiming and taking worlds, building, happy worlds and High Command; your standing (Unknown to Hero of the Republic) takes up to 25% off requisitions. After his first trip Chime also runs **holonet broadcasts** for the whole sector.
+- **Senate support** (from the council on): when your first Venator is lost or badly hurt (30% hull or less), Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to **Coruscant** (warships) or **Kamino** (troops, transports, bacta) and requisition more. Support comes from claiming and taking worlds, building, happy worlds and High Command; your standing (Unknown to Hero of the Republic) takes up to 25% off requisitions. After his first trip Chime also runs **holonet broadcasts** for the whole sector.
 - Friendly and Loyal worlds: cheaper building, more credits and supplies, and now and then a merchant's gift.
 - Uneasy and Hostile worlds: higher prices, less income, sabotage, missing convoys and protests.
 - Rebellious worlds: rebels secretly hire droid mercenaries who attack your garrison.
@@ -245,6 +250,7 @@ assets/                   your art, models and music
 
 - Top bar icons (credits, supplies, timer, pause) and the perk-tree nodes: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons`.
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
+- Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.

@@ -3,6 +3,28 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.32 (Dec 18): the hub crew comes alive, rifle locomotion in ground battles
+Casper sent nine of his own animations (already fitted to the clone skeleton) and said who gets what.
+- **The hub crew now play real animations** instead of poses bent in code:
+  - **Cpl Tessek** stands about doing nothing (Unarmed Idle 01). He's the only one idle on purpose: everyone else has a job.
+  - **Pike** (the medic) has the rifle idle. His rifle comes later.
+  - **Sgt Hunker**, at the back, mixes bored with unarmed idle: 16 to 28 seconds of one, then 10 to 18 of the other, round again.
+  - **Rook** leans with his back on the right-hand wall beside the console, one boot up on the panel.
+  - **Commander Minks** has the standing pose.
+  - **Pte Vale** keeps his console work.
+  - **Sully** sits on a supply crate next to Pike (sitting idle), and every so often turns and leans over to talk to him (sitting talking).
+  - Every rig starts at a random point in its clip, so nobody moves in step with anyone else.
+- **Chime at the holotable**, fixed (Casper's reference picture):
+  - His boots stay on the deck. They used to sink through it when he leaned.
+  - His palms lie flat on the table's rim, a shoulder's width apart, with real bends at the elbows. The arms are worked out each frame (two-bone IK), so they stay on the rim whatever he's wearing.
+- **Rifle locomotion in ground battles** (Casper's 8-way pack): clones stand in the rifle idle, walk, run and aim with the real clips, and crossfade between them. When one falls he plays one of six deaths (front, back, right, the two headshots, or crouching) and drops his rifle, then sinks away as before.
+  - The pack's root motion is taken out: the battle still moves troopers along their curved paths.
+  - The droids, and the troopers in the Armoury, title screen and offices, keep their code poses for now.
+- **The council also meets when a Venator is badly hurt** (Casper's answer to last round's question). Once a Venator of yours is down to 30% hull or less (the point where she breaks off an attack), Commander Minks calls everyone to the hub. The radio and his opening line say she nearly didn't come back. The Admiralty's cheap Venator is then a second ship while she's in the dock, not a replacement. A Venator that's lost still calls the council as before.
+- Dev menu: **Wreck a Venator (council)** drops your first Venator to a quarter of her hull, for real.
+- Fixed: a dev-menu test battle with more droids than fit on the field stopped with an error.
+- Under the hood: `tools/bake_anims.gd` turns Casper's FBX files into two compact animation libraries (`assets/anims/hub.res`, 7 clips, and `loco.res`, 16 clips). The raw FBX files stay out of the repo.
+
 ## v0.31 (Dec 18): Chime's holonet office, Senate support and requisitions
 Casper's plan for getting new ships, plus two follow-ups: everything about how worlds feel about you moves from Commander Minks to Pte Chime, with proper menus, and the side panel's tab glows when something needs you.
 - **The council.** When your first Venator is destroyed, Commander Minks calls the hub together (he has a "!" and radios in). The company needs another capital ship and High Command won't send one unasked. You're needed at the front, and Minks, Rook and Hunker have their own jobs, so Pte Chime volunteers. A private can't speak for an officer of your rank, so Minks field-promotes him to **Lance Corporal** on the spot. You pick Coruscant or Kamino, and whether he goes on Mixoo-1 (quick, but she leaves the front) or a supply freighter (slower). Old saves that already lost their only Venator get the council once.

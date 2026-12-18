@@ -157,6 +157,7 @@ func _ready() -> void:
 	])
 	_section(body, "CHIME, SENATE & ENVOY (v0.30)", [
 		["Lose a Venator (council)", _dev_lose_venator, "Your first Venator is destroyed for real: Commander Minks calls the council in the hub (click him), and Chime gets promoted and sent off."],
+		["Wreck a Venator (council)", _dev_hurt_venator, "Your first Venator drops to a quarter of her hull for real: badly hurt is enough for Commander Minks to call the council (v0.32)."],
 		["Senate support +20", _dev_support, "Adds 20 Senate support."],
 		["Chime arrives now", _dev_envoy_arrive, "Chime reaches Coruscant or Kamino right away and the requisition office opens."],
 		["Orders ready now", _dev_orders_now, "Everything Chime has on order is delivered now."],
@@ -467,6 +468,18 @@ func _dev_lose_venator() -> String:
 	Envoy.state().lost_ship = "Steadfast"
 	Game.changed.emit()
 	return "No Venator left to lose, so the council is just called. Click Commander Minks."
+
+
+func _dev_hurt_venator() -> String:
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and a.get("ship", "") == "venator":
+			a.hull = SpaceStats.max_hull(a) * 0.25
+			Envoy.tick(Game._now(), false)
+			Game.changed.emit()
+			if String(Envoy.state().council) == "due":
+				return "%s is down to a quarter of her hull. Commander Minks wants everyone in the hub: click him." % a.name
+			return "%s is down to a quarter of her hull (the council has already happened)." % a.name
+	return "You have no Venator to wreck."
 
 
 func _dev_support() -> String:

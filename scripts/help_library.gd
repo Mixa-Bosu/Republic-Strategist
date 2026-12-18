@@ -57,7 +57,7 @@ const TOPICS := [
 		"[b]Unclaimed[/b]: worlds nobody holds yet. Beam the word at one before you go. At 30 or more it's sympathetic: claiming it takes half the time, and it keeps the goodwill once it's yours.",
 	]],
 	["Senate support", "Requisitions, standing and broadcasts", [
-		"After your first Venator is lost, Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to Coruscant or Kamino and ask for more. From then on Senate support shows on the top bar (the dome).",
+		"After your first Venator is lost (or comes back with 30% of her hull or less), Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to Coruscant or Kamino and ask for more. From then on Senate support shows on the top bar (the dome).",
 		"You earn it by claiming and taking worlds, building, freeing prisoners, beating generals and admirals, finishing High Command's directives and keeping your worlds happy. Losing worlds and ships costs it, and above 60 it slowly cools off.",
 		"[b]Standing[/b]: Unknown, Noticed, Trusted (requisitions 10% cheaper), Favoured (15%, and the command ship), Hero of the Republic (25%).",
 		"[b]Requisitions[/b]: send Chime on Mixoo-1 (quick, but she leaves the front) or a supply freighter (slower). While he's there, the office sells ships at Coruscant and troops, transports and bacta at Kamino. Each needs a level of support and some use a little up. The first Venator after the one you lost is a cheap replacement.",
