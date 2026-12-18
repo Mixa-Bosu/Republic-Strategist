@@ -1,7 +1,8 @@
 class_name ShipDeck
 extends RefCounted
 ## Part 6 (boarding): the inside of a crippled Separatist ship, laid out on
-## the battle grid and built from ThisisBranden's hallway kit (itch.io).
+## the battle grid and built from ThisisBranden's spaceship modules pack
+## (https://thisisbranden.itch.io/spaceship-modules).
 ##
 ## The kit is made of 8 m modules. At scale 0.85 one module is exactly four
 ## battle tiles: three tiles of floor, then one tile that is wall or a door

@@ -18,7 +18,6 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
 - [ ] **Models for boarding** (v0.37): the Separatist **leader** on the bridge is a B1 with a gold star (a tactical droid) or a simple officer figure built in code (a captain or admiral). A tactical droid, a Neimoidian or human Separatist officer, a **B2 super battle droid** for the barracks and a **commando droid** for the bridge guards would make the deck read at a glance. The escape pods and the security console are built in code.
-- [ ] **The hallway kit's page** (v0.37): the README credits ThisisBranden by name. With the link to his pack on itch.io the credit can point straight at it.
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
