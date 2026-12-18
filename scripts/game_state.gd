@@ -290,12 +290,13 @@ static func hostile(faction: String) -> bool:
 	return faction == CIS or faction == HUTT or faction == PIRATE
 
 
-## You and the Dawnbreaker clones aboard Mixoo-1.
+## The Dawnbreaker clones aboard Mixoo-1. You command them from the
+## holotable: Casper (Dec 18, v0.40.1), "the commander should not be
+## participating in the battles", so there is no "Commander (You)" trooper
+## any more (Prologue.sync_roster takes him out of older saves).
 func make_rescue_team() -> Dictionary:
-	var crew := [
-		{"name": "Commander (You)", "rank": "commander", "role": "Augmented", "look": "officer", "hero": true},
-	]
-	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial with you.
+	var crew := []
+	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial for you.
 	for c in Cast.TUTORIAL:
 		var ci := Cast.info(c.id)
 		crew.append({"name": String(ci.name).get_slice(" ", 1), "num": c.num, "rank": c.rank, "role": c.role,
@@ -2610,6 +2611,7 @@ func load_game() -> bool:
 	prologue = data.get("prologue", {})
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
+	Prologue.sync_roster()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_migrate_modules()

@@ -6,10 +6,11 @@ What's still open for Republic Strategist. Ticked items move to
 ## Waiting on Casper
 - [ ] **Backgrounds for the 5th Fleet story scenes** (v0.40): the new scenes name twelve backgrounds that don't exist yet, so they show a tinted placeholder with the name on it. Drop a 1920x1080 picture into `assets/vn/backgrounds/` under the same name and it appears: `corvette_raid` (your ship being boarded), `separatist_lab` and `lab_breach` (where they held you, and the rescue), `bastion_hangar`, `space_debris` (the Bastion gone), `mixoo_medbay`, `mixoo_cockpit`, `anaxes_canyon`, `anaxes_outpost`, `outpost_comms`, `anaxes_orbit`, and `black`.
 - [ ] **Faces for the new story** (v0.40): Admiral Jorgensen, Major Krell and the droids in the opening have no sprite (they show as a silhouette). A naval officer model for Jorgensen and Commodore Tallis (Tallis wears the dark High Command armour for now) and a Separatist interrogator or tactical droid would do it.
-- [ ] **Names and numbers in the opening** (v0.40), all mine until Casper says otherwise: Commodore Tallis and the Venator *Steadfast* from Corellia; the squad name "Corellia Garrison"; Husk is a sniper and Vulpes plain infantry; the blockade is a Munificent, two vulture wings and a gun platform; the resupply is 60 supplies and 150 credits.
+- [ ] **Names and numbers in the opening** (v0.40), all mine until Casper says otherwise: Commodore Tallis and the Venator *Steadfast* from Corellia; the squad name "Corellia Garrison"; Vulpes and Husk are both plain infantry (Casper, v0.40.1: Husk is "just a regular trooper"); the blockade is a Munificent, two vulture wings and a gun platform; the resupply is 60 supplies and 150 credits.
 - [ ] **More 5th Fleet markings?** (v0.39.3): Vale (Roman V on helmet and right shoulder), Chime (dome stripe) and Pike (visor frame) have theirs; Casper says they're unique to those three (not Tessek). Any new personal marking takes a few minutes with the marks tool.
 - [ ] **Unused droid paints** (v0.39.2): the B1 heavy, OOM-10 and training paints and the B2 training paint are in, but no battle picks them yet. Ideas: training droids for a Kamino or Mixoo-1 training scene, OOM-10 on a boarding deck's bridge.
-- [ ] **Pike's rifle model** (Casper: "coming soon"): Pte Pike plays the rifle idle in the hub with empty hands until it arrives.
+- [ ] **Who made the weapons pack?** (v0.40.1): Pike's DC-15S comes from the Republic weapons files Casper sent (models plus the "CGI weapons" textures). The README credits them as Casper's until we know the author's name. The same pack has a DC-15A rifle, DC-17 pistols and a Z-6 rotary cannon that are not in the game yet.
+- [ ] **How long should the first space battle run?** (v0.40.1): it is 10x speed and about four minutes with AUTO on, with a push at the four minute mark. Casper's line said 300x; at 300x it lasts ten seconds.
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins. Since v0.29.1 Casper plays "Across the Stars" in the hub from his own `local_music` folder (copyrighted, never committed); a licence-free replacement in its spirit is still to come.
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
@@ -31,7 +32,8 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] Hub crew on Casper's animations, Chime's hands and feet fixed, Sully on his crate (v0.32).
   - [x] Ground battles use Casper's rifle locomotion pack: idle, walk, run, aim and six deaths (v0.32). The turn-on-the-spot clips are baked too but not used yet.
   - [x] The Armoury, title screen, Chime's office and the trooper panel use the clips too (v0.34). Rook keeps his arms crossed and Minks his hands behind his back on top of the idle clip. The small cast portraits are still posed in code.
-  - [ ] Pike's rifle (Casper: coming soon), and actual blaster models.
+  - [x] Pike's rifle: he holds Casper's DC-15S in the hub, and battle clones carry it too (v0.40.1).
+  - [ ] The rest of the weapons pack: DC-15A for the heavier classes, DC-17 pistols for officers and ARC troopers, the Z-6 for heavies, and blasters for the droids (E-5).
   - [ ] The rest of the rifle pack (strafes, backpedal, crouch walks, jumps) is ready to bake for the ground combat rework (cover, crouching, flanking).
   - [x] Droid animations (v0.39): B1s and B2s play the Lite Rifle Pack (idle, aim, run, death). Its strafes, backpedal, crouch and turns are baked too but not used yet.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
@@ -47,7 +49,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] A loyalty mission at the end of each story clone's storyline.
 - [ ] Supply convoys between worlds that pirates can raid.
 - [ ] Tessek's macrobinoculars (the ARF model has none). Story clones radio about their new kit as of v0.27.
-- [ ] Actual blaster models (Casper can source these).
+- [ ] More blaster models: the clones have the DC-15S since v0.40.1; the droids still fire stand-in shapes (an E-5 would fix it), and the DC-15A, DC-17 and Z-6 from Casper's pack are waiting for a class to carry them.
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 
 ## Ideas (not approved yet)

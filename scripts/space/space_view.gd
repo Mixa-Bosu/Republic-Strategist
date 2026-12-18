@@ -1454,8 +1454,16 @@ func _build_ui() -> void:
 		var b: Dictionary = Game.battles.get(key, {})
 		if b.is_empty():
 			return
-		var i := TEST_SPEEDS.find(float(b.get("speed", 1.0)))
-		b.speed = TEST_SPEEDS[(i + 1) % TEST_SPEEDS.size()]
+		# The next step up from where it is (the tutorial's own speed can
+		# sit between two steps), round to the slowest after the fastest.
+		var cur := float(b.get("speed", 1.0))
+		var nxt: float = TEST_SPEEDS[0]
+		for sp in TEST_SPEEDS:
+			if sp > cur + 0.5:
+				nxt = sp
+				break
+		b.speed = nxt
+		b.speed_set = true   # yours now: the tutorial stops adjusting it
 		_speed_btn.text = "SPEED %dX" % int(b.speed))
 	_speed_btn.custom_minimum_size.y = 46
 	_speed_btn.tooltip_text = "Test battles and the space tutorial only: run this fight faster than the war clock (1x, 10x, 60x, 300x)."
@@ -1761,6 +1769,12 @@ func _update_hud(b: Dictionary) -> void:
 	if mode == "battle":
 		var stage := "STAGE 1 OF 3 · SPACE" if b.kind == "siege" else "DEFENDING" if b.kind == "defence" else "PIRATE RAID" if b.kind == "pirate" else "TEST · NOTHING IS KEPT" if b.get("test", false) else "ENGAGEMENT"
 		_clock.text = "%s  ·  fighting for %s  ·  about %s left" % [stage, GS.duration_text(float(b.last) - float(b.started)), GS.duration_text(Game.space.time_left(b))]
+		if b.get("tutorial", false):
+			# Hunker's sped-up clock: show what it means on yours.
+			var left := Prologue.SPACE_TARGET - float(b.get("tut_real", 0.0))
+			_clock.text = "FIRST SPACE BATTLE  ·  %dx speed  ·  %s" % [int(round(float(b.speed))),
+				"about %d min left" % int(ceil(left / 60.0)) if left > 45.0 else "nearly done"]
+			_speed_btn.text = "SPEED %dX" % int(round(float(b.speed)))
 		var lines := []
 		for l in b.log.slice(0, 7):
 			lines.append(l.text)

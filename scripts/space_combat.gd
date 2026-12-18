@@ -1188,7 +1188,18 @@ func advance_all(until: float) -> void:
 			# faster than the war clock (the SPEED button on the battle map).
 			# So does the space tutorial over Anaxes (Prologue).
 			var seen: float = float(b.get("seen", until))
-			goal = float(b.last) + maxf(0.0, until - seen) * float(b.get("speed", 1.0))
+			var real := maxf(0.0, until - seen)
+			if b.get("tutorial", false):
+				# About five minutes on screen, however you play it: Hunker
+				# winds the clock up once it runs long (Prologue.space_speed),
+				# unless you have set the SPEED button yourself.
+				var was: float = float(b.get("tut_real", 0.0))
+				b.tut_real = was + real
+				if not b.get("speed_set", false):
+					b.speed = Prologue.space_speed(float(b.tut_real))
+					if was <= Prologue.SPACE_HURRY and float(b.tut_real) > Prologue.SPACE_HURRY:
+						_log(b, "Sgt Hunker: \"Bit more time manipulation, sir. Let's wrap this one up.\"")
+			goal = float(b.last) + real * float(b.get("speed", 1.0))
 			b.seen = maxf(seen, until)
 		while b.over == "" and b.last < goal:
 			var dt := minf(STEP, goal - b.last)

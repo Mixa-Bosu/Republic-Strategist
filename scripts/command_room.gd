@@ -217,15 +217,15 @@ func _build_room() -> void:
 	add_child(tech)
 	tech.look_at(tech.position + to_wall, Vector3.UP, true)
 	_crew["vale"] = tech
-	# Pike by the far wall with his rifle idle (the rifle itself comes later),
-	# and Sully on a crate beside him: sitting, and now and then turning to
-	# talk to him.
+	# Pike by the far wall with his rifle idle and, since v0.40.1, the DC-15S
+	# to go with it (Casper: "hes holding air right now"), and Sully on a
+	# crate beside him: sitting, and now and then turning to talk to him.
 	var a2 := TAU / RoomDressing.SIDES * 3.0
 	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
 	var a5 := TAU / RoomDressing.SIDES * 2.6
 	var sully_at := Vector3(-sin(a5), 0, -cos(a5)) * (RoomDressing.RADIUS - 1.55)
 	var pike_at := to_wall2 * (RoomDressing.RADIUS - 1.4)
-	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3))
+	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3), true)
 	medic.anim_set = "hub"
 	medic.anim = "rifle_idle"
 	var sully := _hub_rig("sully", sully_at, Vector3.ZERO.lerp(pike_at, 0.45))
@@ -653,8 +653,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## A hub clone standing at a spot, facing a point (on the floor plane).
 ## Set anim_set / anim on it before the first frame.
-func _hub_rig(id: String, at: Vector3, face: Vector3) -> TrooperRig:
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+func _hub_rig(id: String, at: Vector3, face: Vector3, with_gun := false) -> TrooperRig:
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), with_gun)
 	rig.position = at
 	add_child(rig)
 	rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
@@ -744,7 +744,7 @@ func _refresh_looks() -> void:
 		var look := Cast.look_of(String(id))
 		if String(old.get_meta("look", "")) == look:
 			continue
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, false)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, old.armed)
 		rig.copy_setup(old)
 		rig.transform = old.transform
 		rig.visible = old.visible

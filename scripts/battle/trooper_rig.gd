@@ -76,6 +76,7 @@ var hand_dirs: Array = []       ## world directions the fingers lie along (optio
 var _toe_rest := 0.0
 var pose := ""                ## story pose: "", "crossed", "behind", "lean" or "console" (overrides state)
 var armed := true             ## carries a blaster
+var _height := 1.8            ## how tall create() made him (sizes his blaster)
 var _model: Node3D
 var _sk: Skeleton3D
 var _bone := {}       # key -> bone index
@@ -124,6 +125,7 @@ static func look_for(t: Dictionary) -> String:
 static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
+	rig._height = height
 	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned"):
 		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned") else "")
 	if rig._model == null:
@@ -480,10 +482,55 @@ func _outward(v: Vector3, s: String) -> Vector3:
 	return Vector3(v.x * _side[s], v.y, v.z)
 
 
-## A DC-15 style blaster. It isn't glued to one bone: every frame it sits in
+## Casper's DC-15S blaster carbine (Dec 18, v0.40.1; from his Republic
+## weapons pack). In the file the barrel runs along +Z with the trigger at the
+## origin, at the clone models' own scale (a clone is CLONE_NATIVE tall there).
+const BLASTER := "res://assets/models/dc15s.fbx"
+const BLASTER_TEX := "res://assets/models/dc15s.jpg"
+const CLONE_NATIVE := 1.42
+static var _blaster_scene: PackedScene
+static var _blaster_mat: StandardMaterial3D
+static var _blaster_checked := false
+
+
+## The DC-15S, turned so its barrel runs along -Z with the grip at the origin
+## (how _place_gun holds it). Null when the model file isn't there.
+static func blaster_model(height: float) -> Node3D:
+	if not _blaster_checked:
+		_blaster_checked = true
+		if ResourceLoader.exists(BLASTER):
+			_blaster_scene = load(BLASTER) as PackedScene
+		_blaster_mat = StandardMaterial3D.new()
+		_blaster_mat.albedo_color = Color(0.2, 0.21, 0.23)
+		if ResourceLoader.exists(BLASTER_TEX):
+			_blaster_mat.albedo_color = Color.WHITE
+			_blaster_mat.albedo_texture = load(BLASTER_TEX)
+		_blaster_mat.roughness = 0.55
+		_blaster_mat.metallic = 0.3
+	if _blaster_scene == null:
+		return null
+	var m: Node3D = _blaster_scene.instantiate()
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = _blaster_mat
+	var k := height / CLONE_NATIVE
+	m.scale = Vector3.ONE * k
+	m.rotation.y = PI
+	# The grip sits a little behind and below the file's origin.
+	m.position = Vector3(0, 0.035, -0.04) * k
+	var holder := Node3D.new()
+	holder.add_child(m)
+	return holder
+
+
+## A DC-15S blaster. It isn't glued to one bone: every frame it sits in
 ## the gun hand and points at the other hand, so the rifle is always held in
-## both hands like in Garry's Mod.
+## both hands like in Garry's Mod. Built from boxes if the model is missing.
 func _add_blaster() -> void:
+	var real := blaster_model(_height)
+	if real != null:
+		_gun = real
+		add_child(_gun)
+		return
 	_gun = Node3D.new()
 	add_child(_gun)
 	var parts := [
@@ -518,8 +565,13 @@ func _place_gun() -> void:
 	var dir := op - gp
 	if dir.length() < 0.05:
 		dir = Vector3(0, 0, 1)
-	# Mostly along the support hand, kept level-ish and pointing forward.
-	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.5 - 0.3 * _w.aim).normalized()
+	if anim_set == "hub":
+		# Standing about with it (Pike in the hub): the fore-end rests in
+		# his other hand, wherever the clip puts it.
+		dir = dir.normalized()
+	else:
+		# Mostly along the support hand, kept level-ish and pointing forward.
+		dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.5 - 0.3 * _w.aim).normalized()
 	_gun.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), gp + Vector3(0, 0.02, 0))
 
 

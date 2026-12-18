@@ -6,8 +6,9 @@ extends RefCounted
 const CAST := {
 	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "Dawnbreaker Company CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
-		# His known look: sun visor, kama, rank plate (no jump pack or antenna).
-		"body": {"range": "none", "comms": false, "antenna": false, "back": "none"},
+		# His known look: sun visor and kama (no jump pack or antenna). Casper
+		# (Dec 18, v0.40.1): no pauldron and no commander's chest plate either.
+		"body": {"range": "none", "comms": false, "antenna": false, "back": "none", "shoulder": "none", "plate": false},
 		"bio": "Commands Dawnbreaker Company, 5th Fleet Regiment: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
@@ -22,6 +23,8 @@ const CAST := {
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
 	"tessek": {"name": "Corporal Tessek", "short": "Cpl Tessek", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
+		# Casper (Dec 18, v0.40.1): no pistol holsters on Tessek.
+		"body": {"holster": false},
 		"bio": "Never without his macrobinoculars. Sees the droids before they see us."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
@@ -29,7 +32,9 @@ const CAST := {
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
 	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
-		"body": {"marks": "markstripe"},   # Casper (Dec 18, v0.39.3): the dome stripe helmet
+		# Casper (Dec 18): the dome stripe helmet (v0.39.3), and Commander Gree's
+		# back gear with its aerial, "since hes a signaller" (v0.40.1).
+		"body": {"marks": "markstripe", "gear": true},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job."},
 	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,

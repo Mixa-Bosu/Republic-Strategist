@@ -108,7 +108,10 @@ func start_tutorial() -> void:
 			t.wounded = false
 			rep.append({"t": t, "army": mixoo.id})
 	var cis := []
-	for i in 6:   # no Jedi in the tutorial any more (Casper removed Kaela)
+	# Six clones (the commander stays at the holotable since v0.40.1), so the
+	# outpost's guard is five B1s and their commander. The old ship tutorial
+	# keeps its six.
+	for i in (5 if Prologue.step() == "outpost" else 6):
 		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0

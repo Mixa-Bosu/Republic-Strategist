@@ -28,10 +28,17 @@ const BLOCKADE := ["munificent", "vulture", "vulture", "platform"]
 ## The Steadfast's resupply.
 const RESUPPLY_SUPPLIES := 60
 const RESUPPLY_CREDITS := 150
-## The space tutorial runs this much faster than the war's clock: a fight
-## that would take most of an hour is over in about five minutes on screen.
-## (The SPEED button on the battle map can push it further.)
+## The space tutorial runs this much faster than the war's clock (Casper,
+## Dec 18: "lets let the space battle take only about 5 minutes"). With AUTO
+## on, the fight is about 45 minutes of game time, so 10x is four and a half
+## minutes on screen. With AUTO off it is nearly twice that, so after
+## SPACE_HURRY seconds on screen the clock runs faster and faster
+## (space_speed) and it still ends at about five and a half. The SPEED
+## button on the battle map takes over from this the moment you press it.
 const SPACE_SPEED := 10.0
+const SPACE_HURRY := 240.0
+const SPACE_TOP_SPEED := 60.0
+const SPACE_TARGET := 300.0   # what the battle map's clock counts down from
 ## The crippled frigate's droids, as a share of a full garrison: an easy
 ## first boarding.
 const PRIZE_GARRISON := 0.4
@@ -39,9 +46,11 @@ const PRIZE_GARRISON := 0.4
 ## tutorial (above the 15% where a captain pulls out of the line).
 const SPACE_FLOOR := 0.35
 ## Casper's two troopers from the Corellia garrison: plain unassigned armour.
+## Both are regular troopers (Casper, Dec 18, v0.40.1: "lets get rid of Husk's
+## bodygroups, hes just a regular trooper"; he was a sniper in v0.40).
 const NEWCOMERS := [
 	{"name": "Vulpes", "num": "CT-4417", "rank": "private", "role": "", "reg": "unassigned"},
-	{"name": "Husk", "num": "CT-6250", "rank": "private", "role": "", "reg": "unassigned", "cls": "sniper"},
+	{"name": "Husk", "num": "CT-6250", "rank": "private", "role": "", "reg": "unassigned"},
 ]
 
 
@@ -115,6 +124,31 @@ static func arrivals() -> void:
 static func repaint() -> void:
 	Game.flags["fifth_repaint"] = true
 	Game.flags["memorial_paint"] = "yes"
+
+
+## The tutorial battle's speed after this many seconds on screen.
+static func space_speed(real: float) -> float:
+	if real <= SPACE_HURRY:
+		return SPACE_SPEED
+	return minf(SPACE_SPEED + (real - SPACE_HURRY) / 3.0, SPACE_TOP_SPEED)
+
+
+## After a load, saves from v0.40 and before: the player's own "Commander
+## (You)" trooper leaves the army (Casper: the commander doesn't take part in
+## battles), and Husk goes back to a regular trooper if he was the sniper he
+## arrived as in v0.40 and hasn't been trained since.
+static func sync_roster() -> void:
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			sq.troopers = sq.troopers.filter(func(t): return not (t.get("hero", false) and String(t.get("look", "")) == "officer"))
+			for t in sq.troopers:
+				if String(t.get("num", "")) == "CT-6250" and String(t.get("name", "")) == "Husk" \
+						and String(t.get("cls", "")) == "sniper" and t.get("perks", []).is_empty():
+					t.erase("cls")
+					t.erase("body")
+		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
 
 
 ## After a load: a campaign that is already past the resupply (every save from

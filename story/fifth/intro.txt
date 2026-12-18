@@ -117,11 +117,13 @@ Tessek: That's what I like to hear, sir! Vale, Chime, Sully, Torque: on me. Pike
 
 [label honest]
 [set outpost honest]
-Minks: Your hands will remember, even if your head doesn't. We'll be right beside you.
+Minks: Your head will remember, sir, even if it doesn't feel like it yet. We'll be your hands out there.
 Tessek: Vale, Chime, Sully, Torque: on me. Pike, keep up.
 [jump go]
 
 [label go]
+Minks: You run it from the Mixoo-1's holotable, sir. Pike's orders: nobody with a fresh implant in his head goes near a firefight.
+Minks: You give the word. We do the rest.
 [show rook neutral left]
 Rook: I'll cut their alarm relay before you start. Don't wait for me.
 Tessek: Stay behind cover. Let the droids come to us.
