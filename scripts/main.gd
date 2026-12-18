@@ -31,6 +31,8 @@ var _help_text: RichTextLabel
 var hail: Control
 var brig: Control
 var calls: Control           # Hunker's call (space overhaul part 5)
+var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
+var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
 var _away_panel: PanelContainer
@@ -64,7 +66,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig, calls]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig, calls, prizes]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -175,6 +177,19 @@ func _ready() -> void:
 	_ui.add_child(calls)
 	room.call_requested.connect(func(): calls.open())
 	space_view.call_requested.connect(func(k: String): calls.open(k))
+	# Prizes (part 6): crippled ships adrift, as a transmission from Hunker.
+	prizes = preload("res://scripts/space/prize_panel.gd").new()
+	prizes.hide()
+	_ui.add_child(prizes)
+	room.prize_requested.connect(func(): prizes.open())
+	prizes.board_requested.connect(_board_prize)
+	Game.prize_adrift.connect(func(_pid: String):
+		# Pops up over the command room, or as soon as you leave the space
+		# battle you were watching; otherwise the Prizes button waits.
+		if room.visible and not room.covered.call() and not space_view.is_open():
+			prizes.open()
+		elif space_view.is_open():
+			_prize_fresh = true)
 	# The orbit over a landing is lost: a ground fight on screen is broken off.
 	Game.relief_lost.connect(func(pid: String):
 		if battle != null and battle.visible and battle.planet_id == pid:
@@ -405,7 +420,51 @@ func _fight(auto: bool) -> void:
 		battle.start(pid)
 
 
+## A detachment goes aboard a crippled ship (part 6): the fight on her deck.
+func _board_prize(id: int, army_id: int, squad_name: String) -> void:
+	var d: Dictionary = Game.derelict_by_id(id)
+	var a := Game.army_by_id(army_id)
+	if d.is_empty() or a.is_empty() or Game.prize_problem(d) != "":
+		return
+	for sq in a.get("squads", []):
+		if String(sq.name) == squad_name:
+			room.visible = false
+			Sfx.music("music_battle")
+			battle.start_prize(d, a, sq)
+			return
+
+
+## The boarding is over: the ground rule for the men who went down, then
+## the rewards, read out by Hunker.
+func _prize_finished(survivors: Dictionary) -> void:
+	var d: Dictionary = battle.prize
+	var res: Dictionary = battle.prize_result()
+	var a := Game.army_by_id(int(battle.prize_party.get("army", -1)))
+	var lines := []
+	if not a.is_empty() and not Game.derelict_by_id(int(d.get("id", -1))).is_empty():
+		var standing := {}
+		for t in survivors.get(a.id, []):
+			standing[t.uid] = true
+		for sq in a.get("squads", []):
+			if String(sq.name) == String(battle.prize_party.get("squad", "")):
+				var note := "%s boarded the %s." % [String(sq.name), Game.prize_title(d)]
+				lines = Game.finish_prize(d, a, sq, standing, res)
+				Sfx.music("music_hub")
+				room.visible = true
+				room.make_camera_current()
+				room.refresh()
+				prizes.show_result(lines, note)
+				return
+	Sfx.music("music_hub")
+	room.visible = true
+	room.make_camera_current()
+	room.refresh()
+
+
 func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> void:
+	if pid == "prize":
+		_prize_finished(survivors)
+		return
 	if pid == "boarding":
 		var e: Dictionary = battle.boarding
 		var a := Game.army_by_id(e.get("army_id", -1))
@@ -501,6 +560,9 @@ func _close_space() -> void:
 	room.visible = true
 	room.make_camera_current()
 	room.refresh()
+	if _prize_fresh:
+		_prize_fresh = false
+		prizes.open()
 
 
 func _open_ship(id: int) -> void:
@@ -560,6 +622,7 @@ func toggle_dev_menu() -> void:
 		dev_menu.hide()
 		_ui.add_child(dev_menu)
 		dev_menu.test_requested.connect(_start_test_battle)
+		dev_menu.prize_test_requested.connect(_start_prize_test)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()
@@ -569,6 +632,12 @@ func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -
 	room.visible = false
 	Sfx.music("music_battle")
 	battle.start_test(pid, rep, cis, sky)
+
+
+func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
+	room.visible = false
+	Sfx.music("music_battle")
+	battle.start_prize_test(size, rep, organic)
 
 
 func _on_test_finished(winner: String) -> void:

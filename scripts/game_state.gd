@@ -1442,6 +1442,7 @@ func _war_step() -> Array:
 	_run_counter_attacks()
 	_run_reliefs()
 	_run_shield_cuts()
+	_run_prizes()
 	_run_ai()
 	_run_hutts()
 	_advance_fleets()
@@ -2199,6 +2200,8 @@ func _killed(t: Dictionary, planet_id: String) -> void:
 
 
 func place_name(planet_id: String) -> String:
+	if planet_id.begins_with("ship:"):
+		return planet_id.substr(5)   # a fight aboard a ship that was boarded (part 6)
 	return String(planets[planet_id].name) if planets.has(planet_id) else "Mixoo-1"
 
 
@@ -4189,6 +4192,7 @@ func _relief_over(b: Dictionary, won: bool) -> void:
 	p.erase("siege")
 	p.erase("shield_cut_at")
 	landing_choice.erase(b.pid)
+	_prizes_retaken(b.pid)
 	_report("The orbit over %s is lost. The landing force was pulled out under fire: %d wounded." % [p.name, hurt], "relief_lost", {"planet": p.name, "n": hurt})
 	relief_lost.emit(b.pid)
 
@@ -4352,6 +4356,415 @@ func _settle_encounters_offline() -> void:
 			encounters.erase(e)
 			finish_boarding(e, randf() < 0.6)
 
+
+
+# ================================================================ prizes: boarding crippled ships (part 6)
+
+## A big Separatist ship that is crippled in a battle you win stays adrift
+## over the world instead of being stripped on the spot (Casper, space
+## overhaul part 6). For a few hours you can send a detachment aboard to take
+## her and whoever commands her (a fight on her deck, see battle.gd), let
+## Hunker run the boarding by the dice, or strip her from outside as before.
+## A ship you take is towed home and sold to the Republic (Casper, Dec 18):
+## triple salvage, a schematic, intel on the nearest Separatist world, and
+## Senate support. No ship joins your fleet from it.
+signal prize_adrift(pid: String)          # a ship was left adrift (the hub shows its PRIZES button)
+
+const PRIZE_SECS := 4.0 * 3600.0          # how long she drifts before her droids get her under way
+const PRIZE_DECK := {"munificent": "frigate", "recusant": "frigate", "providence": "capital", "subjugator": "super", "lucrehulk": "super"}
+const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # how many of a detachment go in
+const PRIZE_CREW := {"frigate": 15.0, "capital": 18.0, "super": 23.0}   # droids aboard at full strength
+const PRIZE_SENATE := {"frigate": 4, "capital": 7, "super": 10}      # Senate support for the hull
+const PRIZE_INTEL := {"frigate": 25, "capital": 35, "super": 50}     # intel on the nearest Separatist world
+const PRIZE_CATCH := {"frigate": 0.5, "capital": 0.4, "super": 0.2}   # the dice: catching the leader once she's taken
+const PRIZE_CREDITS := 240                # per point of ship size (stripping her gives 80)
+const PRIZE_SUPPLIES := 36                # (stripping gives 12)
+const PRIZE_LOOT := 150                   # credits per strongbox found aboard
+const PRIZE_BOUNTY := 200                 # for a captain or tactical droid who isn't a named admiral
+const PRIZE_AUTO_ODDS := 0.6              # Hunker only boards on his own with odds this good
+## Made-up names (not canon): the Separatists name ships like ledgers.
+const PRIZE_NAMES := ["Iron Tithe", "Ledger of Ruin", "Quiet Dividend", "Ninth Collateral", "Lawful Seizure", "Compound Interest",
+	"Foreclosure", "Guild's Patience", "Cold Arithmetic", "Writ of Passage", "Margin Call", "Unpaid Debt", "Silent Partner",
+	"Hostile Tender", "Final Audit", "Bonded Cargo", "Open Account", "Sum of Parts", "Dead Reckoner", "Price of Peace"]
+const PRIZE_CAPTAINS := ["Captain Vel Sarrow", "Captain Dorn Kesh", "Overseer Lott Ruune", "Captain Brask Ulem",
+	"Commander Sev Tarkuul", "Captain Ini Vosk", "Overseer Gal Durr", "Captain Tamsin Okk"]
+
+
+## Can this kind of ship be boarded at all? Frigates and capital ships of the
+## droid navy only (Casper: capital or large ships).
+func prize_kind(kind: String) -> bool:
+	return PRIZE_DECK.has(kind)
+
+
+## Leave a crippled ship adrift over the world of battle b. admiral: the id
+## of the named admiral aboard, if she was their flagship. how: how the space
+## battle was won (an admiral who escapes remembers).
+func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dictionary:
+	var p: Dictionary = planets[b.pid]
+	var deck := String(PRIZE_DECK.get(u.kind, "frigate"))
+	flags.prize_n = int(flags.get("prize_n", 0)) + 1
+	var used := []
+	for o in derelicts():
+		used.append(o.name)
+	var names: Array = PRIZE_NAMES.filter(func(n): return not used.has(n))
+	if names.is_empty():
+		names = PRIZE_NAMES
+	var d := {"id": int(flags.prize_n), "pid": b.pid, "kind": u.kind, "class": String(space.stats(u.kind).name),
+		"name": String(names[randi() % names.size()]), "deck": deck, "size": float(space.stats(u.kind).size),
+		"flag": u.get("flag", false), "admiral": admiral, "how": how, "garrison": randf_range(0.75, 1.0),
+		"until": _now() + PRIZE_SECS, "tried": 0}
+	var adm: Dictionary = Admirals.by_id(admiral)
+	if not adm.is_empty():
+		d.leader = {"name": String(adm.name), "droid": bool(adm.droid)}
+	elif randf() < 0.35:
+		d.leader = {"name": String(PRIZE_CAPTAINS[randi() % PRIZE_CAPTAINS.size()]), "droid": false}
+	else:
+		d.leader = {"name": "Tactical droid T%s-%02d" % [["X", "A", "J"][randi() % 3], randi_range(10, 99)], "droid": true}
+	if not p.has("derelicts"):
+		p.derelicts = []
+	p.derelicts.append(d)
+	return d
+
+
+## Ships adrift: over one world, or everywhere (soonest gone first).
+func derelicts(pid := "") -> Array:
+	var out := []
+	for k in planets:
+		if pid == "" or k == pid:
+			out.append_array(planets[k].get("derelicts", []))
+	out.sort_custom(func(x, y): return float(x.until) < float(y.until))
+	return out
+
+
+func derelict_by_id(id: int) -> Dictionary:
+	for d in derelicts():
+		if int(d.id) == id:
+			return d
+	return {}
+
+
+## "the Munificent frigate Iron Tithe"
+func prize_title(d: Dictionary) -> String:
+	return "%s %s" % [String(d.get("class", "ship")), String(d.get("name", ""))]
+
+
+func prize_left(d: Dictionary) -> float:
+	return maxf(0.0, float(d.get("until", 0.0)) - _now())
+
+
+func _prize_gone(d: Dictionary) -> void:
+	var p: Dictionary = planets.get(String(d.get("pid", "")), {})
+	if p.has("derelicts"):
+		p.derelicts.erase(d)
+		if p.derelicts.is_empty():
+			p.erase("derelicts")
+	changed.emit()
+
+
+## Detachments that could go aboard a ship adrift over pid, best first:
+## [{army, squad, fit, power}].
+func prize_parties(pid: String) -> Array:
+	var out := []
+	for a in armies_at(pid, REPUBLIC):
+		for sq in a.get("squads", []):
+			var fit := 0
+			var power := 0.0
+			for t in sq.troopers:
+				if t.get("wounded", false):
+					continue
+				fit += 1
+				power += _prize_man(t)
+			if fit > 0:
+				out.append({"army": a, "squad": sq, "fit": fit, "power": power})
+	out.sort_custom(func(x, y): return float(x.power) > float(y.power))
+	return out
+
+
+## What one man is worth in a corridor fight, for the dice (a corporal = 1).
+func _prize_man(t: Dictionary) -> float:
+	var r: Dictionary = rank_info(String(t.rank))
+	var v := (5.0 + float(r.hp)) / 5.0 * (65.0 + float(r.bonus)) / 68.0
+	var role := String(t.get("role", "")).to_lower()
+	if "arc" in role or "commando" in role:
+		v *= 1.4
+	elif "ordnance" in role:
+		v *= 1.25
+	elif "sniper" in role:
+		v *= 1.1
+	if String(t.get("look", "")) == "jedi":
+		v *= 2.0
+	return v
+
+
+## Why nobody can go aboard right now ("" if someone can).
+func prize_problem(d: Dictionary) -> String:
+	var pid := String(d.pid)
+	if battles.has(pid):
+		return "There's a space battle over %s: no gunship can get across." % planets[pid].name
+	if prize_parties(pid).is_empty():
+		return "No detachment with fit troopers is in orbit of %s." % planets[pid].name
+	return ""
+
+
+## Hunker's read of a boarding by this detachment: {take, catch, down, word, text}.
+## take: odds of taking the ship. catch: odds of also getting her leader.
+## down: share of the party likely to be hit doing it.
+func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
+	var deck := String(d.get("deck", "frigate"))
+	var men := []
+	for t in sq.troopers:
+		if not t.get("wounded", false):
+			men.append(t)
+	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
+	men = men.slice(0, int(PRIZE_PARTY[deck]))
+	var power := 0.0
+	var fast := false
+	var tech := false
+	for t in men:
+		power += _prize_man(t)
+		var role := String(t.get("role", "")).to_lower()
+		fast = fast or "recon" in role or "barc" in role or "arf" in role
+		tech = tech or "engineer" in role or "slicer" in role or "tech" in role or "comms" in role
+	var need: float = float(PRIZE_CREW[deck]) * float(d.get("garrison", 1.0))
+	# Fitted to the real fight (AI on both sides, 14 to 24 boardings a point):
+	# about 1 man to 2 droids is nearly safe, 2 to 5 is a coin toss, 1 to 3 is 1 in 4.
+	var ratio: float = power / maxf(1.0, need)
+	var take := clampf(0.05 + (ratio - 0.25) * 3.2, 0.05, 0.95)
+	var catch := 0.0
+	if d.has("leader") and not d.get("leader_gone", false):
+		catch = clampf(float(PRIZE_CATCH[deck]) + (0.1 if fast else 0.0) + (0.1 if tech else 0.0), 0.0, 0.8)
+	var down := clampf(0.35 + (0.53 - ratio) * 2.7, 0.2, 0.95)
+	var word := "good" if take >= 0.75 else ("fair" if take >= 0.5 else ("poor" if take >= 0.3 else "bad"))
+	return {"take": take, "catch": catch, "down": down, "word": word, "men": men.size(),
+		"text": "%d men against about %d droids: %d%% to take her" % [men.size(), int(round(need)), int(round(take * 100.0))]}
+
+
+## The nearest Separatist world you don't know everything about yet ("" if
+## there is none): where a captured nav computer or a prisoner helps.
+func _prize_intel_world(from_pid: String) -> String:
+	var best := ""
+	var bd := INF
+	var at: Vector2 = planets[from_pid].pos
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != CIS or pid == from_pid or p.get("kind", "") == "station" or intel_level(pid) >= 100:
+			continue
+		var dist: float = at.distance_to(p.pos)
+		if dist < bd:
+			bd = dist
+			best = pid
+	return best
+
+
+## What stripping her from outside is worth (the old salvage).
+func strip_value(d: Dictionary) -> Dictionary:
+	return {"credits": int(80 * float(d.size)), "supplies": int(12 * float(d.size))}
+
+
+## Salvage crews strip her from outside. Quick and safe, and whoever was
+## aboard is long gone by the time they cut their way in.
+func strip_prize(d: Dictionary, by_hunker := false) -> String:
+	if derelict_by_id(int(d.id)).is_empty():
+		return ""
+	var v := strip_value(d)
+	credits[REPUBLIC] += int(v.credits)
+	econ.add_supplies(int(v.supplies))
+	var pname: String = planets[d.pid].name
+	var text := "%s the %s over %s: +%d credits, +%d supplies." % ["Hunker had salvage crews strip" if by_hunker else "Salvage crews stripped",
+		prize_title(d), pname, int(v.credits), int(v.supplies)]
+	if lab.has_perk("salvage") and randf() < 0.3:
+		var found: String = lab.salvage_schematic()
+		if found != "":
+			text += " Pte Vale's team pulled a schematic out of her: the %s." % Galaxy.module_name(found)
+	# Hunker only radios it in when he did it himself; your own order is just logged.
+	if by_hunker:
+		_report(text, "prize_stripped", {"ship": prize_title(d), "planet": pname, "credits": int(v.credits)})
+	else:
+		_log(text)
+	_leader_slips(d, "by the time the cutters were through her hull")
+	_prize_gone(d)
+	return text
+
+
+## Her leader is gone: an admiral lives to fight again (with a grudge).
+func _leader_slips(d: Dictionary, when: String) -> void:
+	if not d.has("leader") or d.get("leader_gone", false):
+		return
+	d.leader_gone = true
+	var id := String(d.get("admiral", ""))
+	if id != "" and admirals.get(id, "") != "dead" and admirals.get(id, "") != "captured":
+		admiral_fate(id, "fled", {"label": planets[d.pid].name}, String(d.get("how", "")))
+	elif id == "":
+		_log("%s was gone %s." % [String(d.leader.name), when])
+
+
+## The Separatists have her back, or she got under way on her own.
+func _prize_lost(d: Dictionary, why: String) -> void:
+	var pname: String = planets[d.pid].name
+	_report(why % [prize_title(d), pname], "prize_lost", {"ship": prize_title(d), "planet": pname})
+	_leader_slips(d, "with her")
+	_prize_gone(d)
+
+
+## Every war step: ships nobody is watching are lost, and when a ship's time
+## is up Hunker deals with her so she isn't wasted (strip, or board by the
+## dice if you gave that standing order and the odds are good).
+func _run_prizes() -> void:
+	for d in derelicts():
+		var pid := String(d.pid)
+		if battles.has(pid):
+			continue   # fleets fighting around her: nobody goes near
+		var p: Dictionary = planets[pid]
+		var watched: bool = not republic_ships_at(pid).is_empty()
+		if not watched and p.owner != REPUBLIC:
+			_prize_lost(d, "Nobody was left to watch the %s over %s. Her droids got her under way and she jumped.")
+			continue
+		if eco.get("prize_board", false) and not d.get("auto_tried", false):
+			d.auto_tried = true
+			var parties := prize_parties(pid)
+			if not parties.is_empty() and float(prize_odds(d, parties[0].squad).take) >= PRIZE_AUTO_ODDS:
+				board_prize_dice(d, parties[0].army, parties[0].squad, true)
+				continue
+		if _now() >= float(d.until):
+			strip_prize(d, true)
+
+
+## A relief fleet took the orbit back: everything adrift there is theirs again.
+func _prizes_retaken(pid: String) -> void:
+	for d in derelicts(pid):
+		_prize_lost(d, "The Separatists have the %s under tow again over %s.")
+
+
+## The dice version of a boarding (AUTO-BOARD, or Hunker on your standing
+## order). Returns what happened, as lines.
+func board_prize_dice(d: Dictionary, a: Dictionary, sq: Dictionary, by_hunker := false) -> Array:
+	var odds := prize_odds(d, sq)
+	var men := []
+	for t in sq.troopers:
+		if not t.get("wounded", false):
+			men.append(t)
+	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
+	men = men.slice(0, int(PRIZE_PARTY[String(d.get("deck", "frigate"))]))
+	var taken: bool = randf() < float(odds.take)
+	var who := "aboard"
+	if d.has("leader") and not d.get("leader_gone", false):
+		if taken:
+			who = "caught" if randf() < float(odds.catch) else "escaped"
+		elif randf() < 0.5:
+			who = "escaped"
+	var standing := {}
+	var p_down: float = float(odds.down) if taken else maxf(0.75, float(odds.down))
+	for t in men:
+		if t.get("hero", false) or randf() >= p_down:
+			standing[t.uid] = true
+	if taken and standing.is_empty() and not men.is_empty():
+		standing[men[0].uid] = true   # somebody had to be standing to take her
+	# Everyone who didn't go in is untouched.
+	for t in sq.troopers:
+		if not men.has(t):
+			standing[t.uid] = true
+	for t in men:
+		award_xp(t, (1 if standing.has(t.uid) else 0) + (1 if taken and standing.has(t.uid) else 0))
+		log_fight(t, "ship:the " + String(d.name), taken, 0, not standing.has(t.uid))
+	return finish_prize(d, a, sq, standing, {"taken": taken, "leader": who, "loot": 0, "left": 0.5, "dice": true, "by_hunker": by_hunker})
+
+
+## A boarding is over (fought on her deck or rolled). standing: uid -> true
+## for everyone of the detachment still on his feet. res: battle.prize_result().
+## Applies the ground rule to the men who went down, then the rewards.
+## Returns the lines for the result screen.
+func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictionary, res: Dictionary) -> Array:
+	var lines := []
+	var pid := String(d.pid)
+	var pname: String = planets[pid].name
+	var title := prize_title(d)
+	var taken: bool = res.get("taken", false)
+	# ---- the men (same rule as on the ground: wounded first, then the odds)
+	var medic := false
+	for t in sq.troopers:
+		medic = medic or (standing.has(t.uid) and "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
+	var odds := (KIA_WON if taken else KIA_LOST) * (0.5 if medic else 1.0)
+	var hurt := 0
+	var dead := []
+	for t in sq.troopers:
+		if standing.has(t.uid) or t.get("wounded", false):
+			continue
+		if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+			dead.append(t)
+		else:
+			t.wounded = true
+			t.scarred = true
+			hurt += 1
+	for t in dead:
+		sq.troopers.erase(t)
+		_killed(t, "ship:the " + String(d.name))
+	if a.has("squads"):
+		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
+	if hurt > 0 or not dead.is_empty():
+		lines.append("%d wounded%s." % [hurt, ", %d killed" % dead.size() if not dead.is_empty() else ""])
+	# ---- their leader
+	var who := String(res.get("leader", "aboard"))
+	var has_leader: bool = d.has("leader") and not d.get("leader_gone", false)
+	var adm_id := String(d.get("admiral", ""))
+	if has_leader and who == "caught":
+		d.leader_gone = true
+		if adm_id != "":
+			admiral_fate(adm_id, "captured", {"label": pname})
+			lines.append("%s is in your brig. +%d credits." % [String(d.leader.name), Admirals.CAPTURE_BOUNTY])
+		else:
+			credits[REPUBLIC] += PRIZE_BOUNTY
+			var near := _prize_intel_world(pid)
+			var extra := ""
+			if near != "":
+				var before := intel_level(near)
+				scouting[near] = mini(100, before + 15)
+				_intel_reveals(near, before)
+				extra = " What %s knew about %s is ours too (intel %d%%)." % ["it" if d.leader.droid else "they", planets[near].name, intel_level(near)]
+			lines.append("%s %s. Republic Intelligence pays %d credits.%s" % [String(d.leader.name),
+				"is in pieces on a workbench, memory core intact" if d.leader.droid else "is in binders", PRIZE_BOUNTY, extra])
+	elif has_leader and who == "escaped":
+		lines.append("%s got away in an escape pod." % String(d.leader.name))
+		_leader_slips(d, "in an escape pod")
+	# ---- the ship
+	if taken:
+		var cr := int(PRIZE_CREDITS * float(d.size)) + PRIZE_LOOT * int(res.get("loot", 0))
+		var sup := int(PRIZE_SUPPLIES * float(d.size))
+		credits[REPUBLIC] += cr
+		econ.add_supplies(sup)
+		lines.append("The %s is ours: +%d credits, +%d supplies from her holds." % [title, cr, sup])
+		var found: String = lab.salvage_schematic()
+		if found != "":
+			lines.append("Pte Vale's team took a schematic out of her intact: the %s." % Galaxy.module_name(found))
+		var near2 := _prize_intel_world(pid)
+		if near2 != "":
+			var before2 := intel_level(near2)
+			scouting[near2] = mini(100, before2 + int(PRIZE_INTEL[String(d.deck)]))
+			_intel_reveals(near2, before2)
+			lines.append("Her nav computer gives up %s: intel %d%%." % [planets[near2].name, intel_level(near2)])
+		var sen: int = int(PRIZE_SENATE[String(d.deck)])
+		Senate.add(sen, "Towed the %s home for the Republic" % String(d.name))
+		lines.append("A prize crew is towing her home. The Admiralty buys the hull: +%d Senate support." % sen)
+		ship_rep_gain(a, 2)
+		if has_leader and who == "aboard":
+			_leader_slips(d, "before the prize crew found the last pod bay")
+		var told := "%s boarded and took the %s over %s. +%d credits, +%d Senate support." % [String(sq.name), title, pname, cr, sen]
+		if res.get("by_hunker", false):
+			_report(told, "prize_taken", {"ship": title, "planet": pname, "squad": String(sq.name), "credits": cr})
+		else:
+			_log(told)
+		_prize_gone(d)
+	else:
+		d.tried = int(d.get("tried", 0)) + 1
+		# What the party shot up stays shot up for the next try.
+		d.garrison = maxf(0.4, float(d.get("garrison", 1.0)) * (0.5 + 0.5 * clampf(float(res.get("left", 1.0)), 0.0, 1.0)))
+		lines.append("The %s is still theirs. She drifts for another %s." % [title, duration_text(prize_left(d))])
+		var told2 := "The boarding of the %s over %s failed.%s" % [title, pname, " The party fell back to the gunship." if res.get("withdrew", false) else ""]
+		if res.get("by_hunker", false):
+			_report(told2, "prize_failed", {"ship": title, "planet": pname, "squad": String(sq.name)})
+		else:
+			_log(told2)
+	changed.emit()
+	return lines
 
 
 # ================================================================ ship screen: modules, crew, paint, med bay

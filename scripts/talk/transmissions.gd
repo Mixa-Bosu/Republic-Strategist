@@ -67,6 +67,12 @@ const SPEAKERS := {
 	"relief": ["rook", "hunker", "minks"],
 	"relief_lost": ["minks", "rook", "hunker"],
 	"shield_cut": ["hunker", "minks"],
+	# part 6: boarding crippled ships
+	"prize_adrift": ["hunker", "minks"],
+	"prize_taken": ["hunker", "rook", "minks"],
+	"prize_failed": ["rook", "hunker", "minks"],
+	"prize_lost": ["hunker", "minks"],
+	"prize_stripped": ["hunker", "minks"],
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
@@ -416,6 +422,49 @@ const LINES := {
 		"minks": ["Sir, the fleet has cut through the planetary shield over {planet}. We have fire support for the landing."],
 		"*": ["The planetary shield over {planet} is down. Fire support is available."],
 	},
+	"prize_adrift": {
+		"hunker": [
+			"The {ship} is dead in space over {planet}, sir, droids still aboard. Four hours before they get her moving. The Prizes button's lit: board her, or I strip her.",
+			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send the lads across before they find a pod.",
+			"Prize for the taking over {planet}, sir: the {ship}. Say the word and there's a gunship in her hangar.",
+		],
+		"minks": ["Sir, the {ship} is adrift over {planet} with her crew still aboard. She can be boarded for the next four hours."],
+		"*": ["The {ship} is adrift over {planet}. She can be boarded for the next four hours."],
+	},
+	"prize_taken": {
+		"hunker": [
+			"She's ours, sir! The {ship}, over {planet}. {squad} walked her deck end to end. Prize crew's towing her home and the Admiralty's already asking the price.",
+			"{squad} took the {ship} over {planet}. I have always wanted to say this, sir: we have a prize.",
+		],
+		"rook": ["{squad} took the {ship} over {planet}. Deck by deck. That's how it's done."],
+		"minks": ["Sir, {squad} have taken the {ship} over {planet}. She's under tow for the Republic."],
+		"*": ["{squad} boarded and took the {ship} over {planet}."],
+	},
+	"prize_failed": {
+		"rook": [
+			"The boarding of the {ship} over {planet} went wrong, sir. {squad} are back on the gunship. She's still theirs.",
+			"We didn't take the {ship}. {squad} got chewed up in her corridors. We can go again while she drifts, with more men.",
+		],
+		"hunker": ["No joy on the {ship} over {planet}, sir. {squad} are off her. She's still drifting if you want another go."],
+		"minks": ["Sir, the boarding of the {ship} over {planet} failed. {squad} have been recovered."],
+		"*": ["The boarding of the {ship} over {planet} failed."],
+	},
+	"prize_lost": {
+		"hunker": [
+			"We've lost the {ship} over {planet}, sir. The clankers have her back. Whoever was aboard went with her.",
+			"The {ship} is gone from {planet}. Nobody left watching her. That one stings.",
+		],
+		"minks": ["Sir, the {ship} adrift over {planet} is back in Separatist hands."],
+		"*": ["The {ship} adrift over {planet} is back in Separatist hands."],
+	},
+	"prize_stripped": {
+		"hunker": [
+			"Time was up on the {ship} over {planet}, sir, so the salvage crews stripped her. {credits} credits. Her bridge was empty when they cut in.",
+			"Stripped the {ship} over {planet}: {credits} credits. Safe and boring. Whoever was aboard is long gone.",
+		],
+		"minks": ["Sir, salvage crews have stripped the {ship} over {planet}: {credits} credits."],
+		"*": ["Salvage crews stripped the {ship} over {planet}: {credits} credits."],
+	},
 	"prisoner_ransom": {
 		"rook": [
 			"The Hutts paid {credits} for {admiral}. I'd have kept the prisoner. We'll be shooting at that one again.",
@@ -467,11 +516,14 @@ const KIT_LINES := {
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
+	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
 	"hunker_auto": "I made {n} calls for you in the space battles while you were away, sir. Safe ones. They're all in the log.",
+	"prize_adrift": "{n} crippled ships were left adrift while you were away, sir. Check the Prizes button for any still waiting.",
+	"prize_stripped": "The salvage crews stripped {n} drifting ships while you were away, sir. It's in the log.",
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
 	"arrived": "{n} of our ships reached their destinations while you were away, sir.",
 	"healed": "{n} of the lads got patched up while you were gone. Back on their feet.",

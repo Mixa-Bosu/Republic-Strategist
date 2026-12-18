@@ -7,6 +7,7 @@ extends PanelContainer
 ## on a spare save if you care about the one you're on.
 
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
+signal prize_test_requested(size: String, rep: Array, organic: bool)   # v0.34: a boarding action on a ship's deck
 signal catch_up_requested
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
@@ -21,6 +22,9 @@ var _defend := true
 var _sky := 0
 const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["theirs", "Sky: theirs (2 salvos)"], ["contested", "Sky: contested"]]
 var _test_box: VBoxContainer
+const DECKS := [["frigate", "Deck: frigate (short)"], ["capital", "Deck: capital ship"], ["super", "Deck: battleship (long)"]]
+var _deck_i := 0
+var _organic := false
 
 var _status: Label
 var _speed_btn: Button
@@ -118,6 +122,12 @@ func _ready() -> void:
 		["Hunker call now", _dev_call, "In a running space battle, Sgt Hunker radios in with the next situation that fits. You get the usual ten minutes."],
 		["Relief fleet now", _dev_relief, "Where your ships hold the orbit of a Separatist world, a relief fleet drops out of hyperspace right away: a space battle overhead while the ground fight carries on."],
 		["Cut their shield", _dev_shield, "Where your ships hold the orbit of a shielded Separatist world, the fleet finishes cutting through now and fire support opens up."],
+	])
+	_section(body, "BOARDING (v0.36)", [
+		["Ship adrift", func(): return _dev_derelict("providence", false), "A crippled Providence destroyer is left adrift over the world your first ship with troops is at (your home world otherwise). The Prizes button lights up: board her, roll it, or strip her."],
+		["Frigate adrift", func(): return _dev_derelict("munificent", false), "The same with a Munificent frigate: the short deck."],
+		["Flagship adrift", func(): return _dev_derelict("lucrehulk", true), "A crippled battleship with a named Separatist admiral still on her bridge: catch the admiral for your brig."],
+		["Clock runs out", _dev_prize_expire, "Every ship adrift is out of time now: Hunker deals with them (strips them, or boards by the dice if the standing order is on)."],
 	])
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
@@ -242,6 +252,27 @@ func _build_test() -> void:
 	go.add_theme_color_override("font_color", UITheme.ORANGE)
 	go.disabled = n == 0
 	row2.add_child(go)
+	# Boarding test (v0.34): the same clones storm a drifting Separatist ship.
+	var row3 := HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 10)
+	_test_box.add_child(row3)
+	row3.add_child(UITheme.label("BOARDING TEST", 14, UITheme.BLUE))
+	var dk := UITheme.button(String(DECKS[_deck_i][1]), func():
+		_deck_i = (_deck_i + 1) % DECKS.size()
+		_build_test())
+	dk.tooltip_text = "How big the ship is: a frigate's deck is 39 tiles long, a capital ship's 47, a battleship's 55."
+	dk.set_meta("help", dk.tooltip_text)
+	row3.add_child(dk)
+	var ld := UITheme.button("Leader: officer" if _organic else "Leader: tactical droid", func():
+		_organic = not _organic
+		_build_test())
+	ld.tooltip_text = "Who runs for the escape pods. The rules are the same; only who you put in binders changes."
+	ld.set_meta("help", ld.tooltip_text)
+	row3.add_child(ld)
+	var board := UITheme.button("▶ BOARD (%d clones)" % n, _start_prize_test)
+	board.add_theme_color_override("font_color", UITheme.ORANGE)
+	board.disabled = n == 0
+	row3.add_child(board)
 	Sfx.wire_buttons(_test_box)
 
 
@@ -272,6 +303,20 @@ func _start_test() -> void:
 		_status.text = "No world to fight on."
 		return
 	var pid: String = worlds[randi() % worlds.size()]
+	var rep := _test_clones()
+	var k := rep.size()
+	var cis := []
+	for sq in Game.make_droid_army(_droids).squads:
+		for t in sq.troopers:
+			k += 1
+			t.uid = -1000 - k
+			cis.append({"t": t, "army": -1})
+	hide()
+	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
+
+
+## The made-up clones of a test fight, by the class mix and rank picked above.
+func _test_clones() -> Array:
 	var rank: String = TEST_RANKS[_rank_i]
 	var rep := []
 	var k := 0
@@ -285,14 +330,15 @@ func _start_test() -> void:
 			for j in Classes.points(t):
 				Classes.unlock(t, j)
 			rep.append({"t": t, "army": -1})
-	var cis := []
-	for sq in Game.make_droid_army(_droids).squads:
-		for t in sq.troopers:
-			k += 1
-			t.uid = -1000 - k
-			cis.append({"t": t, "army": -1})
+	return rep
+
+
+func _start_prize_test() -> void:
+	if Game.phase != "campaign":
+		_status.text = "Needs a running campaign."
+		return
 	hide()
-	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
+	prize_test_requested.emit(String(DECKS[_deck_i][0]), _test_clones(), _organic)
 
 
 func toggle() -> void:
@@ -512,6 +558,37 @@ func _dev_relief() -> String:
 			return "A relief fleet is over %s! The battle is on, and the ground fight carries on underneath." % Game.planets[pid].name
 		return "A relief fleet reinforced %s." % Game.planets[pid].name
 	return "Needs a ship of yours in orbit over a Separatist world with no space battle running (win the space stage of a siege first)."
+
+
+## Part 6: leaves a crippled ship adrift where a detachment of yours can reach her.
+func _dev_derelict(kind: String, with_admiral: bool) -> String:
+	var pid: String = Game.HOME
+	for a in _ships():
+		if not Game.in_transit(a) and Game.planets.has(a.planet) and not a.get("squads", []).is_empty():
+			pid = a.planet
+			break
+	var admiral := ""
+	if with_admiral:
+		for adm in Admirals.LIST:
+			if not Game.admirals.has(adm.id):
+				admiral = adm.id
+				break
+	var d: Dictionary = Game.add_derelict({"pid": pid}, {"kind": kind, "flag": with_admiral}, admiral, "guns")
+	Game.changed.emit()
+	Game.prize_adrift.emit(pid)
+	return "The %s is adrift over %s%s. Close this menu: Hunker is on the line (or press Prizes in the top bar)." % [
+		Game.prize_title(d), Game.planets[pid].name, ", %s aboard" % String(d.leader.name) if d.has("leader") else ""]
+
+
+func _dev_prize_expire() -> String:
+	var all: Array = Game.derelicts()
+	if all.is_empty():
+		return "Nothing is adrift. Use Ship adrift first."
+	for d in all:
+		d.until = Game._now()
+	Game._run_prizes()
+	Game.changed.emit()
+	return "Time ran out on %d ship%s. Check the radio log for what Hunker did with them." % [all.size(), "" if all.size() == 1 else "s"]
 
 
 func _dev_shield() -> String:

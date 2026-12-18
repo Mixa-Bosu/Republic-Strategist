@@ -3,6 +3,28 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.37 (Dec 18): Space overhaul, part 6: boarding
+The last part of Casper's space overhaul: "your real clones capture crippled ships... only for capital or large ships... a long map where you can send a detachment... the map is the ship... grab the leader before he gets to an escape pod."
+- **Crippled ships stay adrift.** A Separatist frigate or capital ship (Munificent, Recusant, Providence, Subjugator, Lucrehulk) that is crippled in a space battle you win is no longer stripped on the spot. She drifts over that world for **4 hours** with her droids still aboard, under a made-up name ("Iron Tithe", "Margin Call"...). Fighters, gunboats and stations are salvaged as before.
+- **PRIZES switch in space battles** (top right, next to AUTO): order your gunners to disable instead of destroy. Big ships under 30% hull take 30% less damage from you, and nine in ten end up adrift instead of four in ten. It is a standing order, so it also applies while you are away.
+- **Sgt Hunker's prize transmission.** A gold **PRIZES (n) h:mm** button in the top bar shows how many ships are adrift and the soonest clock, and Hunker calls as soon as one is (or as soon as you leave the space battle). For each ship, in boxed choices like his calls and the brig:
+  - **Board her** with a detachment in orbit: you fight it on her deck.
+  - **Let Hunker run the boarding**: the same thing by the dice, with the odds and likely casualties shown first.
+  - **Strip her from outside**: the old salvage, safe and small, and whoever is aboard gets away.
+  - A **standing order** lets Hunker board on his own when the odds are 60% or better, also while the game is closed. If the clock runs out he strips her, so nothing is wasted.
+- **The deck is the map.** Three long decks built from ThisisBranden's hallway kit, cut open from above: frigate (39 tiles long), capital ship (47) and battleship (55), each running from the hangar where your gunship sets down, along a corridor with side rooms (security station, droid barracks, stores, escape pods) and bulkhead doors, to the round bridge. 8, 10 or 12 of the detachment go in.
+- **Doors and posts.** Doors block sight and slide open for whoever stands next to them, so you clear her room by room. The droids stand at their posts and only wake when they see or hear you. Droids you can't see are not drawn.
+- **Their leader runs.** A ★ leader is on the bridge: a tactical droid, a captain, or, on a flagship, **the named admiral**, who is no longer captured automatically when the flagship is crippled. The leader wipes the computers for a few rounds (3, 4 or 6 by deck; fewer once you are in sight) and then makes for the escape pods with the bridge guards covering. The side panel counts the rounds and **F** finds the leader.
+  - **Security station:** a trooper on its console locks the pods. Overriding that at the hatch costs the leader 3 rounds, 5 if an engineer, slicer or comms trooper did it.
+  - **The helm:** a trooper on it cuts the droid control signal. Every droid aboard drops and the ship is yours.
+  - **Strongboxes** in the store rooms: 150 credits each.
+  - **Fall back to the gunship** at any time: the ship stays theirs, but the droids you shot stay shot for the next try.
+- **What a prize is worth** (Casper's call: the hull is sold to the Republic, no new ships): three times the salvage of stripping her, a module schematic, intel on the nearest Separatist world you don't know yet, and **Senate support** (+4 frigate, +7 capital ship, +10 battleship) as a prize crew tows her home. A captured admiral goes to your brig; a captain or tactical droid is worth 200 credits and some intel. An admiral who reaches a pod comes back with a grudge.
+- **Casualties follow the ground rule:** wounded the first time, at risk only if already scarred, halved with a medic standing.
+- **Don't leave her unwatched.** Over a world that isn't yours she is lost if your warships leave, and a relief fleet that retakes the orbit takes her back. Nobody boards during a space battle overhead.
+- **Auto does all of it:** AUTO-RESOLVE inside the boarding plays it with the same rules (your men go for the console, the helm and the pod bay), and Hunker's dice were fitted to about 200 simulated boardings, so the odds he quotes are the odds you get.
+- Battle maps can now be any size (the field is still 14 x 9), which the deck uses. Radio lines for ships adrift, taken, lost and stripped, a **Boarding** help page, and a **BOARDING** section in the dev menu (test fight on any deck, leave a ship or a flagship adrift, run out the clock).
+
 ## v0.36 (Dec 18): Every regiment gets every class; idle clips in the Armoury
 Casper's rule, for the 212th, the 327th and every regiment to come: when a regiment has no model for a class, borrow another body and put the regiment's paint on it.
 - **Fill-in kits.** The 327th now has an engineer, heavy, paratrooper and spec ops kit, and the 212th an engineer, heavy and spec ops kit. Each one is the unassigned model wearing the regiment's armour (every class shares the trooper's armour sheet, so it fits as is). Ordnance Specialists, Riot Control and Commandos in a 327th or 212th unit wear them automatically.

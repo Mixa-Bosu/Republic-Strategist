@@ -127,6 +127,7 @@ var _hangar_btns := []       # [{btn, kind}]
 var _deck: Control           # the bays, custom drawn and clickable
 var _deck_slots := []        # [{rect, type, i / uid}]
 var _budget_btn: Button
+var _prize_btn: Button       # part 6: "take prizes" standing order
 const HANGAR_H := 168.0
 const ION_COL := Color(0.62, 0.85, 1.0)
 var _terrain := []           # scenery for the battle's terrain zones: [{node, kind}]
@@ -565,6 +566,8 @@ func open(k: String) -> void:
 	_speed_btn.text = "SPEED %dX" % int(b.get("speed", 1.0))
 	_auto_btn.active = b.get("auto", true)
 	_auto_btn.visible = true
+	_prize_btn.visible = true
+	_show_prize_btn()
 	_def_panel.visible = false
 	_log_panel.visible = true
 	_log_head.text = "BATTLE LOG"
@@ -590,6 +593,7 @@ func open_defence(pid: String) -> void:
 	_goals.visible = false
 	_speed_btn.visible = false
 	_auto_btn.visible = false
+	_prize_btn.visible = false
 	_def_panel.visible = true
 	_log_panel.visible = false
 	_log_head.text = "DEFENCE PLAN"
@@ -1411,6 +1415,13 @@ func _build_ui() -> void:
 	_speed_btn.tooltip_text = "Test battles only: run this fight faster than the war clock (1x, 10x, 60x, 300x)."
 	_speed_btn.visible = false
 	tr.add_child(_speed_btn)
+	_prize_btn = UITheme.button("PRIZES: OFF", func():
+		Game.eco.prize_fire = not Game.eco.get("prize_fire", false)
+		_show_prize_btn()
+		_toast("Take prizes: gunners will cripple their frigates and capital ships so you can board them. Finishing each one takes longer." if Game.eco.prize_fire else "Shoot to kill: about 4 in 10 of their big ships still end up adrift."))
+	_prize_btn.custom_minimum_size.y = 46
+	_prize_btn.tooltip_text = "Standing order for every battle, also while you're away.\nON: your ships shoot to cripple the droid navy's frigates and capital ships. Nine in ten are left adrift to be boarded after a win, but below 30% hull your guns do 30% less damage to them.\nOFF: shoot to kill. About four in ten still end up adrift."
+	tr.add_child(_prize_btn)
 	_auto_btn = IconButton.new("auto", "AUTO on: a commander moves your ships, picks targets and hardpoints and fires abilities. Your own orders still stand.\nAUTO off: hands-on. You move them and pick targets; ships still shoot whatever is in range.\n(Offline, the commander always takes over.)", 46)
 	_auto_btn.caption = "AUTO"
 	_auto_btn.pressed.connect(func():
@@ -1677,6 +1688,12 @@ func _build_ui() -> void:
 	_result.hide()
 	root.add_child(_result)
 	Sfx.wire_buttons(root)
+
+
+func _show_prize_btn() -> void:
+	var on: bool = Game.eco.get("prize_fire", false)
+	_prize_btn.text = "PRIZES: ON" if on else "PRIZES: OFF"
+	_prize_btn.add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
 func _toast(text: String) -> void:

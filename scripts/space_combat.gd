@@ -52,6 +52,12 @@ const RESCUE_RANGE := 90.0
 const CMD_EVERY := 30.0            # seconds between a commander's decisions
 const PRECISION := 0.85            # aimed fire at a hardpoint: a bit less damage overall
 const WRECK_ODDS := 0.4            # a downed Separatist frigate/capital drifts instead of blowing up
+## "Take prizes" (part 6): your gunners aim to cripple big droid ships instead
+## of destroying them, so they can be boarded. Nearly every one of them then
+## ends up adrift, but finishing a ship carefully takes longer.
+const PRIZE_FIRE_ODDS := 0.9       # ... with the order on
+const PRIZE_FIRE_BELOW := 0.3      # careful shooting starts at this much hull left
+const PRIZE_FIRE_COST := 0.7       # damage your ships do to her from there
 const DMG_SCALE := 1.7            # every ship's firepower (the other knob)
 const HEAVY_TOUGH := 1.3           # ships guarding a heavy world: reinforced hulls
 const HP_SCALE := 1.0              # every hull and shield (one knob for battle length)
@@ -1749,6 +1755,9 @@ func screen(b: Dictionary, flag: Dictionary) -> float:
 func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: int, bypass := 0.0) -> void:
 	if target.get("no_shield", false):
 		target.shield = 0.0
+	if src.get("side", "") == g.REPUBLIC and prize_fire(target) and not target.get("crippled", false) \
+			and target.hull < float(target.max_hull) * PRIZE_FIRE_BELOW:
+		dmg *= PRIZE_FIRE_COST   # shooting to cripple, not to kill
 	# Ion cannons strip shields faster: each point of their damage takes off
 	# more shield, so less of the volley is wasted on it.
 	var ion: float = maxf(1.0, float(src.get("fx", {}).get("vs_shield", 1.0)))
@@ -1823,6 +1832,17 @@ func _hardpoint_down(b: Dictionary, u: Dictionary, h: Dictionary) -> void:
 				_cripple(b, u, "Direct hit on %s's bridge! She's crippled and adrift." % who)
 
 
+## Is the "take prizes" order on, and is this a ship it applies to?
+func prize_fire(u: Dictionary) -> bool:
+	return g.eco.get("prize_fire", false) and u.get("side", "") == g.CIS and g.prize_kind(String(u.get("kind", "")))
+
+
+## A crippled ship that will be left adrift to be boarded once the battle is
+## won: the droid navy's frigates and capital ships, over a world.
+func _prize_ok(b: Dictionary, u: Dictionary) -> bool:
+	return not b.get("test", false) and String(b.get("pid", "")) != "" and u.side == g.CIS and g.prize_kind(String(u.kind))
+
+
 ## Out of the fight but not destroyed: she drifts slowly with fires burning.
 ## Separatist wrecks are salvaged after a win (and boardable in a later round).
 func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
@@ -1842,7 +1862,8 @@ func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
 
 ## Hull at zero. Big Separatist ships sometimes stay in one piece, adrift.
 func _downed(b: Dictionary, u: Dictionary) -> void:
-	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < WRECK_ODDS:
+	var odds: float = PRIZE_FIRE_ODDS if prize_fire(u) else WRECK_ODDS
+	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04
 		_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
 		return
@@ -2699,13 +2720,20 @@ func _finish(b: Dictionary) -> void:
 	for pod in b.pods:
 		g.pods_landed(b, pod)
 	b.pods.clear()
-	# Separatist wrecks: salvage crews strip them (boarding comes later).
+	# Separatist wrecks. Frigates and capital ships of the droid navy stay
+	# adrift over the world to be boarded (part 6); anything else is stripped
+	# by salvage crews on the spot, as before.
 	if won:
 		var cr := 0
 		var sup := 0
 		var n := 0
+		var adrift := []
 		for u in wrecks(b):
 			if u.side == g.REPUBLIC:
+				continue
+			if _prize_ok(b, u):
+				var aboard: String = String(b.get("admiral", "")) if u.get("admiral_aboard", false) else ""
+				adrift.append(g.add_derelict(b, u, aboard, _won_how(b)))
 				continue
 			var big: float = stats(u.kind).size
 			cr += int(80 * big)
@@ -2720,6 +2748,16 @@ func _finish(b: Dictionary) -> void:
 				var found: String = g.lab.salvage_schematic()
 				if found != "":
 					g._report("Pte Vale's team pulled a schematic out of the wreckage: the %s. The workshop can build it now." % Galaxy.module_name(found), "schematic_found", {"module": Galaxy.module_name(found), "planet": b.label})
+		if not adrift.is_empty():
+			var names := []
+			for d in adrift:
+				names.append(g.prize_title(d))
+			result.lines.append("Adrift and boardable for %s: %s." % [g.duration_text(g.PRIZE_SECS), ", ".join(names)])
+			result.adrift = adrift.size()
+			g._report("%s %s dead in space over %s with %s droids still aboard. Send a detachment across, or have her stripped." % [
+				", ".join(names), "is" if names.size() == 1 else "are", b.label, "her" if names.size() == 1 else "their"],
+				"prize_adrift", {"ship": names[0], "n": names.size(), "planet": b.label})
+			g.prize_adrift.emit(b.pid)
 	# The enemy: write back the guard ships and fleets that survived.
 	# Surviving enemy crews learn: more if they killed your capital ships.
 	var kills := 0
@@ -2854,6 +2892,11 @@ func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 		else:
 			result.lines.append("%s went down with the flagship. Bounty: +%d credits." % [adm.name, Admirals.BOUNTY])
 			g.admiral_fate(adm.id, "dead", b)
+	elif f.get("crippled", false) and won and _prize_ok(b, f):
+		# Still aboard the drifting flagship: yours if a boarding party gets to
+		# the bridge before the escape pods are away (part 6).
+		f.admiral_aboard = true
+		result.lines.append("%s is still aboard the crippled flagship. Board her before the escape pods are away." % adm.name)
 	elif f.get("crippled", false) and won:
 		var what := "Her memory core is ours" if adm.droid else "Taken alive"
 		result.lines.append("%s: %s was aboard the crippled flagship. +%d credits." % [what, adm.name, Admirals.CAPTURE_BOUNTY])

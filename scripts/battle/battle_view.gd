@@ -24,6 +24,9 @@ var _dragging := false
 var _sun: DirectionalLight3D
 var _flyby_timer := -1.0
 var _dress := {}               # Terrain.DRESS for this battle's world
+var _pan := Vector2(20, 15)   # how far the camera may slide from the middle
+var _deck := {}               # part 6: door leaves, marks and pod lamps of a ship's deck
+var _door_open := []
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -58,8 +61,7 @@ func _ready() -> void:
 
 # ================================================================ building
 
-func build(planet_id: String, grid: Array, units: Array) -> void:
-	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
+func _clear() -> void:
 	if _scenery:
 		_scenery.queue_free()
 	for k in _units:
@@ -68,6 +70,15 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	for c in _fx.get_children():
 		c.queue_free()
 	_cover.clear()
+	_deck = {}
+	_door_open = []
+	_pan = Vector2(20, 15)
+	_sun.light_energy = 0.9
+
+
+func build(planet_id: String, grid: Array, units: Array) -> void:
+	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
+	_clear()
 	cols = grid.size()
 	rows = grid[0].size()
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
@@ -139,6 +150,112 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	var start_d := _cam_dist + 14.0
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
+
+
+## Part 6: the fight is aboard their ship. The deck comes from ShipDeck (the
+## hallway kit, opened from above); cover is cargo and consoles, not rocks.
+func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
+	_clear()
+	cols = grid.size()
+	rows = grid[0].size()
+	_noise = null
+	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
+	_scenery = Node3D.new()
+	add_child(_scenery)
+	camera.environment = ShipDeck.environment()
+	_sun.light_color = Color("aab8e0")
+	_sun.light_energy = 0.5
+	_deck = ShipDeck.build(d, _scenery)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for x in cols:
+		for y in rows:
+			if grid[x][y] == 1:
+				var c := Vector2i(x, y)
+				var n := ShipDeck.make_cover(String(d.get("cover", {}).get(c, "")), rng)
+				n.position = cell_pos(c)
+				_scenery.add_child(n)
+				_cover[c] = n
+	var laat := _air_model(LAAT_MODELS, 8.6, LAAT_TURN)
+	_deck.merge(ShipDeck.dress(d, _scenery, laat))
+	for i in d.doors.size():
+		_door_open.append(false)
+	for u in units:
+		_add_unit(u)
+	_flyby_timer = -1.0
+	_pan = Vector2(cols * CELL / 2.0 + 2.0, rows * CELL / 2.0 + 3.0)
+	_cam_target = cell_pos(Vector2i(7, 5))
+	_cam_yaw = 0.0
+	_cam_pitch = 58.0
+	_cam_dist = 27.0
+	_update_camera()
+	camera.make_current()
+	var start_d := _cam_dist + 12.0
+	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(dd: float): _cam_dist = dd; _update_camera(), start_d, _cam_dist, 1.4)
+
+
+## Doors slide apart for whoever stands next to them (battle.gd decides).
+func set_doors(open: Array) -> void:
+	var leaves: Array = _deck.get("doors", [])
+	for i in mini(open.size(), leaves.size()):
+		if i < _door_open.size() and _door_open[i] == open[i]:
+			continue
+		if i < _door_open.size():
+			_door_open[i] = open[i]
+		var top: Node3D = leaves[i].top
+		var bottom: Node3D = leaves[i].bottom
+		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(top, "position:y", 1.3 if open[i] else 0.0, 0.3)
+		tw.tween_property(bottom, "position:y", -0.9 if open[i] else 0.0, 0.3)
+		if visible and open[i]:
+			Sfx.play_at("ui_click", top, -10.0)
+
+
+## Droids your men can't see aren't drawn.
+func set_seen(u: Dictionary, seen: bool) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if not v.is_empty():
+		v.node.visible = seen
+
+
+## A mark that has been used goes dark.
+func poi_used(id: String) -> void:
+	var m: Node3D = _deck.get("marks", {}).get(id)
+	if m != null and is_instance_valid(m):
+		m.get_node("Ring").visible = false
+		(m.get_node("Label") as Label3D).modulate = Color("5a6475")
+
+
+## The escape pods' lamps: blue while the security console holds them shut.
+func set_pods_locked(locked: bool) -> void:
+	for h in _deck.get("pods", []):
+		if is_instance_valid(h):
+			var m: StandardMaterial3D = (h as MeshInstance3D).material_override
+			var col := Color("4aa8ff") if locked else Color("ff9a3a")
+			m.albedo_color = col
+			m.emission = col
+
+
+## Their leader is away: a thump, a flash, and he's gone from the deck.
+func escape(u: Dictionary) -> float:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty():
+		return 0.0
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "POD AWAY", Color("ff6060"))
+	_blast(v.node.position + Vector3(0, 0.6, 0), Color("ffb347"))
+	v.node.visible = false
+	return 1.0
+
+
+## Slide the camera over to a tile (the deck is far wider than the screen).
+func focus(c: Vector2i, force := false) -> void:
+	var to := cell_pos(c)
+	to.y = 0.0
+	if not force and absf(to.x - _cam_target.x) < 9.0 and absf(to.z - _cam_target.z) < 5.0:
+		return
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(p: Vector3): _cam_target = p; _update_camera(), _cam_target, to, 0.45)
 
 
 ## Scenery around the edges.
@@ -926,8 +1043,8 @@ func _process(delta: float) -> void:
 		var right := Vector3(cos(_cam_yaw), 0, -sin(_cam_yaw))
 		var fwd := Vector3(sin(_cam_yaw), 0, cos(_cam_yaw))
 		_cam_target += (right * pan.x + fwd * pan.y) * delta * 14.0
-		_cam_target.x = clampf(_cam_target.x, -20, 20)
-		_cam_target.z = clampf(_cam_target.z, -15, 15)
+		_cam_target.x = clampf(_cam_target.x, -_pan.x, _pan.x)
+		_cam_target.z = clampf(_cam_target.z, -_pan.y, _pan.y)
 		_cam_yaw += turn * delta * 1.5
 		_update_camera()
 

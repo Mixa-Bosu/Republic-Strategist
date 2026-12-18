@@ -9,14 +9,16 @@ extends Control
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
 signal test_finished(winner: String)   # dev menu test battles: nothing is applied to the campaign
 
-const COLS := 14
-const ROWS := 9
+const FIELD_COLS := 14
+const FIELD_ROWS := 9
 const MAX_DEPLOY := 8
 const FLOOR := 0
 const CRATE := 1
 const WALL := 2
 
 var planet_id := ""
+var cols := FIELD_COLS         # the field is 14x9; a ship's deck is much longer (part 6)
+var rows := FIELD_ROWS
 var grid: Array = []          # grid[x][y] -> FLOOR/CRATE/WALL
 var units: Array = []         # Array of Dictionary
 var reserves := {}            # army id -> troopers that didn't deploy
@@ -185,8 +187,11 @@ func _defence_volley(pid: String) -> void:
 			_check_end(true)
 
 
-func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -> void:
+func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, on_deck := {}, for_prize := {}) -> void:
 	planet_id = pid
+	deck = on_deck
+	prize = for_prize
+	_deck_reset()
 	units.clear()
 	selected = {}
 	_log_lines.clear()
@@ -199,13 +204,19 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -
 	strike_used = false
 	aiming = false
 	incoming = Vector2i(-1, -1)
-	_make_map()
-	_deploy(Game.REPUBLIC, rep)
-	_deploy(Game.CIS, cis)
+	if deck.is_empty():
+		_make_map()
+		_deploy(Game.REPUBLIC, rep)
+		_deploy(Game.CIS, cis)
+	else:
+		_deck_setup(rep, cis)
 	_squad_perks()
 	animate = true
 	_ending = false
-	view.build(biome, grid, units)
+	if deck.is_empty():
+		view.build(biome, grid, units)
+	else:
+		view.build_deck(deck, grid, units)
 	view.show()
 	_title.text = title
 	_hint.visible = tutorial
@@ -324,8 +335,8 @@ func strike_cells(c: Vector2i) -> Array:
 ## zone (the centre counts double), with their own troops counting against.
 func _best_zone(side: String) -> Dictionary:
 	var best := {"cell": Vector2i(-1, -1), "score": -99}
-	for x in COLS:
-		for y in ROWS:
+	for x in cols:
+		for y in rows:
 			var c := Vector2i(x, y)
 			var score := 0
 			for t in strike_cells(c):
@@ -428,22 +439,24 @@ func _mark_incoming() -> void:
 
 
 func _make_map() -> void:
+	cols = FIELD_COLS
+	rows = FIELD_ROWS
 	grid = []
-	for x in COLS:
+	for x in cols:
 		var col := []
-		col.resize(ROWS)
+		col.resize(rows)
 		col.fill(FLOOR)
 		grid.append(col)
 	# Keep the two deploy zones (2 columns each side) clear.
 	for i in 16:
-		var c := Vector2i(2 + randi() % (COLS - 4), randi() % ROWS)
+		var c := Vector2i(2 + randi() % (cols - 4), randi() % rows)
 		grid[c.x][c.y] = CRATE
 	for i in 3:
-		var c := Vector2i(3 + randi() % (COLS - 6), randi() % (ROWS - 2))
+		var c := Vector2i(3 + randi() % (cols - 6), randi() % (rows - 2))
 		var vertical := randi() % 2 == 0
 		for k in 2 + randi() % 2:
 			var w := c + (Vector2i(0, k) if vertical else Vector2i(k, 0))
-			if w.x < COLS - 2 and w.y < ROWS:
+			if w.x < cols - 2 and w.y < rows:
 				grid[w.x][w.y] = WALL
 
 
@@ -454,9 +467,9 @@ func _deploy(faction: String, pool: Array) -> void:
 	# Officers first, the rest stay in reserve (and survive the battle).
 	pool.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
 	var cells := []
-	var xs := [0, 1] if faction == Game.REPUBLIC else [COLS - 1, COLS - 2]
+	var xs := [0, 1] if faction == Game.REPUBLIC else [cols - 1, cols - 2]
 	for x in xs:
-		for y in ROWS:
+		for y in rows:
 			cells.append(Vector2i(x, y))
 	cells.shuffle()
 	for i in pool.size():
@@ -543,7 +556,7 @@ func alive(side: String) -> Array:
 
 
 func in_bounds(c: Vector2i) -> bool:
-	return c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS
+	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows
 
 
 func walkable(c: Vector2i) -> bool:
@@ -571,7 +584,7 @@ func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
 	for i in range(1, steps):
 		var p := Vector2(a).lerp(Vector2(b), float(i) / steps)
 		var c := Vector2i(roundi(p.x), roundi(p.y))
-		if c != a and c != b and grid[c.x][c.y] == WALL:
+		if c != a and c != b and (grid[c.x][c.y] == WALL or (_doors.has(c) and not door_open(_doors[c]))):
 			return false
 	return true
 
@@ -645,7 +658,10 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	var path := path_to(u, c)
 	u.cell = c
 	u.ap -= 1
-	return view.move_unit(u, path) if animate else 0.0
+	var t: float = view.move_unit(u, path) if animate else 0.0
+	if not deck.is_empty():
+		t += _stepped_on(u)
+	return t
 
 
 func shoot(u: Dictionary, target: Dictionary) -> float:
@@ -665,7 +681,12 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 			target.held = true
 			target.hp = 1
 			_log_msg("%s takes the hit and holds the line!" % target.t.name)
-		if target.hp <= 0:
+		if not deck.is_empty():
+			_wake_post(target)
+		if target.hp <= 0 and is_same(target, leader):
+			u.kills = int(u.get("kills", 0)) + 1
+			_leader_caught("%s puts %s down! (%d%%)" % [who, target.t.name, chance])
+		elif target.hp <= 0:
 			u.kills = int(u.get("kills", 0)) + 1
 			_log_msg("%s drops %s! (%d%%)" % [who, target.t.name, chance])
 		else:
@@ -674,6 +695,8 @@ func shoot(u: Dictionary, target: Dictionary) -> float:
 		_log_msg("%s misses %s. (%d%%)" % [who, target.t.name, chance])
 	if not animate:
 		return 0.0
+	if not deck.is_empty() and u.side == Game.CIS:
+		view.focus(target.cell)
 	if u.get("melee", false):
 		return view.slash(u, target, hit, dmg, target.hp <= 0)
 	return view.shoot(u, target, hit, dmg, target.hp <= 0)
@@ -703,6 +726,21 @@ func ai_act(u: Dictionary) -> float:
 	var best := _best_target(u, foes)
 	if best.chance >= 45:
 		return shoot(u, best.target)
+	# Aboard a ship "closer" means by the corridors, not through the walls.
+	var field := {}
+	if not deck.is_empty():
+		var from := []
+		if u.side == Game.REPUBLIC:
+			# Your men on their own: go for what they can see or hear, and
+			# otherwise for the console and the helm.
+			for f in foes:
+				if f.get("awake", false) or in_sight(f):
+					from.append(f.cell)
+			from.append_array(_objectives())
+		else:
+			for f in foes:
+				from.append(f.cell)
+		field = _walk_field(from)
 	# Move to the reachable tile that gives the best shot, with cover, closer in.
 	var options := reachable(u)
 	var best_cell: Vector2i = u.cell
@@ -713,11 +751,16 @@ func ai_act(u: Dictionary) -> float:
 		var shot := _best_target(u, foes)
 		u.cell = old
 		var near := INF
-		for f in foes:
-			near = min(near, Vector2(c).distance_to(Vector2(f.cell)))
+		if not deck.is_empty():
+			near = float(field.get(c, 999))
+		else:
+			for f in foes:
+				near = min(near, Vector2(c).distance_to(Vector2(f.cell)))
 		var cov := 0
 		for f in foes:
-			cov = max(cov, cover(c, f.cell))
+			# Aboard, cover only counts against someone who could shoot at you there.
+			if deck.is_empty() or (Vector2(c).distance_to(Vector2(f.cell)) <= SIGHT and line_of_sight(c, f.cell)):
+				cov = max(cov, cover(c, f.cell))
 		var score: float = shot.chance + cov * 0.6 - near * 2.0
 		if score > best_score:
 			best_score = score
@@ -725,6 +768,9 @@ func ai_act(u: Dictionary) -> float:
 	var time := 0.0
 	if best_cell != u.cell:
 		time += move_unit(u, best_cell)
+	if _ending or u.hp <= 0:
+		return time
+	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
 	if after.chance > 0:
 		if animate and time > 0:
@@ -763,12 +809,25 @@ func _enemy_turn() -> void:
 			return
 	for u in alive(Game.CIS):
 		u.ap = 2
+	if not deck.is_empty():
+		var lt: float = await _leader_turn()
+		_refresh_ui()
+		if lt > 0.0:
+			await get_tree().create_timer(lt + 0.2).timeout
+		if not visible or _check_end():
+			return
 	for u in alive(Game.CIS):
 		if not visible or _check_end():
 			return
-		if u.hp <= 0:
+		if u.hp <= 0 or u.ap <= 0:
 			continue
-		var t: float = await ai_act(u)
+		if not deck.is_empty() and not _awake(u):
+			continue
+		var t := 0.0
+		if u.get("guard", false) and leader_state in ["run", "pod"]:
+			t = await _guard_act(u)
+		else:
+			t = await ai_act(u)
 		_refresh_ui()
 		await get_tree().create_timer(t + 0.2).timeout
 		if not visible:
@@ -813,11 +872,22 @@ func auto_resolve() -> void:
 		for side in [Game.REPUBLIC, Game.CIS]:
 			for u in alive(side):
 				u.ap = 2
+			if side == Game.CIS and not deck.is_empty():
+				await _leader_turn()
 			for u in alive(side):
-				if u.hp > 0:
+				if _ending:
+					return
+				if u.hp <= 0 or u.ap <= 0 or (side == Game.CIS and not deck.is_empty() and not _awake(u)):
+					continue
+				if u.get("guard", false) and leader_state in ["run", "pod"]:
+					await _guard_act(u)
+				else:
 					await ai_act(u)
+		if _ending:
+			return
 		if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
 			break
+		round_no += 1
 	_check_end(true)
 
 
@@ -858,7 +928,10 @@ func _check_end(force: bool = false) -> bool:
 
 
 func _finish(winner: String) -> void:
-	_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
+	if not deck.is_empty():
+		_log_msg("[b]%s[/b]" % ("She's ours, Commander. Prize crew coming aboard." if winner == Game.REPUBLIC else ("We're clear of her. She's still theirs." if withdrew else "The boarding party is down. We've lost this one.")))
+	else:
+		_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2).timeout
@@ -874,9 +947,10 @@ func _finish(winner: String) -> void:
 			if u.side == Game.REPUBLIC:
 				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)))
 	# Service records: every clone who fought gets this battle on his record.
+	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))
 	for u in units:
 		if u.side == Game.REPUBLIC:
-			Game.log_fight(u.t, planet_id, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial)
+			Game.log_fight(u.t, where, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial)
 	var survivors := {}
 	for k in reserves:
 		survivors[k] = reserves[k].duplicate()
@@ -899,6 +973,560 @@ func _finish(winner: String) -> void:
 		for u in units:
 			u.t.erase("wounded")
 	finished.emit(planet_id, survivors, winner)
+
+
+# ================================================================ boarding their ship (part 6)
+
+## A boarding action is fought on a ShipDeck instead of the open field: one
+## long map with doors, a garrison that wakes up room by room, and their
+## leader, who wipes the computers and then makes for the escape pods.
+## Take the helm on the bridge and every droid aboard shuts down.
+const POD_LOCK := 3           # rounds their leader needs at the hatch to override the security lock
+const POD_LOCK_TECH := 5      # ... when an engineer or slicer set it
+const WAKE_HEAR := 5          # droids hear your men this many tiles off (walking distance)
+const WAKE_SEE := 10.0        # ... or see them this far
+const SIGHT := 14.0           # how far your men make out droids aboard
+const LEADER_HP := {"frigate": 7, "capital": 9, "super": 11}
+const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "BX-%02d"]
+
+var deck := {}                # ShipDeck.plan(), or {} on an ordinary field
+var prize := {}               # the drifting ship being boarded (a Game derelict)
+var prize_party := {}         # who went aboard: {army, squad} (for the campaign)
+var _droids_start := 0        # droids aboard when the fight began
+var leader := {}              # their leader's unit
+var leader_state := ""        # wipe / run / pod / cornered / caught / escaped
+var leader_wait := 0          # rounds of wiping left
+var leader_round := 0         # the round he was caught or got away
+var pods_locked := 0
+var console_used := false
+var loot_found := 0
+var helm_taken := false
+var withdrew := false
+var _doors := {}              # tile -> index in deck.doors
+var _poi_done := {}
+var _withdraw_btn: Button
+var _help: Label
+const HELP_FIELD := "Click a trooper, then a blue tile to move or a droid to shoot. Tab = next trooper, right-click = deselect."
+const HELP_DECK := "Tab = next trooper (the camera follows). F = find their leader. WASD slides along the deck. Doors open for whoever stands next to them."
+
+
+func _deck_reset() -> void:
+	leader = {}
+	_droids_start = 0
+	leader_state = ""
+	leader_wait = 0
+	leader_round = 0
+	pods_locked = 0
+	console_used = false
+	loot_found = 0
+	helm_taken = false
+	withdrew = false
+	_doors = {}
+	_poi_done = {}
+
+
+## Storm a crippled ship. d: the drifting ship (see Game's "prizes"), a: the
+## fleet the detachment comes from, squad: the detachment that goes.
+func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
+	tutorial = false
+	test = false
+	boarding = {}
+	reserves.clear()
+	reserves[a.id] = []
+	var rep := []
+	for t in squad.troopers:
+		if not t.get("wounded", false):
+			rep.append({"t": t, "army": a.id})
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var plan := ShipDeck.plan(String(d.get("deck", "frigate")), rng)
+	_begin("prize", "ship", "Boarding the %s" % d.name, rep, garrison(plan, d, rng), plan, d)
+	prize_party = {"army": int(a.id), "squad": String(squad.name)}
+	_prize_brief()
+
+
+## Dev menu: a boarding action with made-up clones. Nothing is kept.
+func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0) -> void:
+	tutorial = false
+	test = true
+	boarding = {}
+	reserves.clear()
+	var d := {"name": "Test Prize", "deck": size, "garrison": strength, "test": true,
+		"leader": {"name": "Captain Vel Sarrow" if organic else "Tactical droid TX-88", "droid": not organic}}
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var plan := ShipDeck.plan(size, rng)
+	_begin("prize", "ship", "Test boarding: %s deck" % size, rep, garrison(plan, d, rng), plan, d)
+	_log_msg("Test boarding. Nothing that happens here is kept.")
+	_prize_brief()
+
+
+func _prize_brief() -> void:
+	if leader.is_empty():
+		return
+	_log_msg("The gunship is down in her hangar. %s is on the bridge, wiping the computers: when that's done %s for the escape pods." % [
+		leader.t.name, "it will make" if leader.t.get("droid", false) else "they'll run"])
+	_log_msg("[color=#8796ab]Catch %s, or take the helm on the bridge to shut the droids down. The security station can lock the pods for a while.[/color]" % (
+		"it" if leader.t.get("droid", false) else "them"))
+	_refresh_ui()
+
+
+## The droids still aboard, post by post, and their leader on the bridge.
+## Each entry is a pool entry with the tile it starts on.
+func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var out := []
+	var strength: float = clampf(float(d.get("garrison", 1.0)), 0.3, 1.5) * float(plan.get("crew", 1.0))
+	var n := 0
+	for i in plan.posts.size():
+		var post: Dictionary = plan.posts[i]
+		var cells: Array = post.cells.duplicate()
+		for k in range(cells.size() - 1, 0, -1):
+			var j := rng.randi_range(0, k)
+			var tmp: Vector2i = cells[k]
+			cells[k] = cells[j]
+			cells[j] = tmp
+		var guard: bool = post.get("guard", false)
+		var want := float(post.n) * (1.0 if guard else strength)
+		var count := int(want) + (1 if rng.randf() < want - int(want) else 0)
+		for k in mini(count, cells.size()):
+			n += 1
+			var officer: bool = guard or (k == 0 and String(post.room) == "barracks")
+			var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
+			out.append({"t": {"name": nm, "rank": "sergeant" if officer else "private", "role": "", "droid": true, "uid": -1 - n},
+				"army": -1, "cell": cells[k], "post": i, "guard": guard})
+	# Nobody in command any more: he got away on an earlier try.
+	if not d.has("leader") or d.get("leader_gone", false):
+		return out
+	var who: Dictionary = d.get("leader", {})
+	var is_droid: bool = who.get("droid", true)
+	var lt := {"name": String(who.get("name", "Tactical droid")), "rank": "sergeant", "role": "", "droid": is_droid, "uid": -900, "leader": true}
+	if not is_droid:
+		lt.look = "officer"
+	out.append({"t": lt, "army": -1, "cell": plan.leader, "post": -1, "leader": true})
+	return out
+
+
+## Puts both sides on the deck: your men by the gunship, theirs at their posts.
+func _deck_setup(rep: Array, cis: Array) -> void:
+	cols = int(deck.cols)
+	rows = int(deck.rows)
+	grid = deck.grid
+	_doors = ShipDeck.door_map(deck)
+	leader_wait = int(deck.get("wait", 2))
+	for p in rep:
+		if p.army != -1 and not reserves.has(p.army):
+			reserves[p.army] = []
+	rep.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	var cells: Array = deck.deploy.duplicate()
+	cells.shuffle()
+	# Nearest the hangar door first: nobody wants to start behind the gunship.
+	var gate := Vector2(deck.rooms[0].door)
+	cells.sort_custom(func(x, y): return Vector2(x).distance_to(gate) < Vector2(y).distance_to(gate))
+	var party: int = maxi(MAX_DEPLOY, int(deck.get("party", MAX_DEPLOY)))
+	for i in rep.size():
+		if i >= party or i >= cells.size():
+			if not reserves.has(rep[i].army):
+				reserves[rep[i].army] = []
+			reserves[rep[i].army].append(rep[i].t)
+			continue
+		units.append(_make_unit(rep[i].t, rep[i].army, Game.REPUBLIC, cells[i]))
+	for e in cis:
+		var u := _make_unit(e.t, -1, Game.CIS, e.cell)
+		u.post = int(e.get("post", -1))
+		u.awake = false
+		if e.get("guard", false):
+			u.guard = true
+			u.hp += 2
+			u.max_hp = u.hp
+			u.aim += 5
+		if not e.get("leader", false):
+			_droids_start += 1
+		if e.get("leader", false):
+			u.hp = int(LEADER_HP.get(String(deck.size), 7))
+			u.max_hp = u.hp
+			u.move = 3
+			u.aim = 60
+			u.label = "★"
+			u.color = Color("ffd166")
+			leader = u
+			leader_state = "wipe"
+		units.append(u)
+
+
+## Is this door standing open? Doors open for anyone next to them.
+func door_open(i: int) -> bool:
+	var c: Vector2i = deck.doors[i].cell
+	for u in units:
+		if u.hp > 0 and maxi(absi(u.cell.x - c.x), absi(u.cell.y - c.y)) <= 1:
+			return true
+	return false
+
+
+## Walking distance from the nearest of `from` to every tile it can reach
+## (other units don't block: this is for finding the way, not for moving).
+func _walk_field(from: Array) -> Dictionary:
+	var dist := {}
+	var queue := []
+	for c in from:
+		dist[c] = 0
+		queue.append(c)
+	var head := 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if dist.has(n) or not in_bounds(n) or grid[n.x][n.y] != FLOOR:
+				continue
+			dist[n] = int(dist[c]) + 1
+			queue.append(n)
+	return dist
+
+
+## A droid stands at its post until your men come close, are seen, or it is
+## shot at. Then its whole post wakes with it.
+func _awake(u: Dictionary) -> bool:
+	if u.get("awake", false) or u.side != Game.CIS:
+		return true
+	var mine := alive(Game.REPUBLIC)
+	if mine.is_empty():
+		return false
+	var from := []
+	for m in mine:
+		from.append(m.cell)
+	if int(_walk_field(from).get(u.cell, 999)) <= WAKE_HEAR:
+		_wake_post(u)
+		return true
+	for m in mine:
+		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= WAKE_SEE and line_of_sight(m.cell, u.cell):
+			_wake_post(u)
+			return true
+	return false
+
+
+func _wake_post(u: Dictionary) -> void:
+	if u.side != Game.CIS or u.get("awake", false):
+		return
+	u.awake = true
+	var post: int = int(u.get("post", -1))
+	if post < 0:
+		return
+	for o in alive(Game.CIS):
+		if int(o.get("post", -2)) == post:
+			o.awake = true
+
+
+## Can your men see this unit right now? (Droids behind shut doors and round
+## corners are not drawn; their leader is tracked by the gunship's scanner.)
+func in_sight(u: Dictionary) -> bool:
+	if deck.is_empty() or u.side == Game.REPUBLIC or is_same(u, leader):
+		return true
+	for m in alive(Game.REPUBLIC):
+		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= SIGHT and line_of_sight(m.cell, u.cell):
+			return true
+	return false
+
+
+## The quickest way from a to any of goals, as a list of tiles (without a).
+## Your men block the way; their own don't.
+func _route(a: Vector2i, goals: Array) -> Array:
+	var prev := {a: a}
+	var queue := [a]
+	var head := 0
+	var found := Vector2i(-1, -1)
+	while head < queue.size() and found.x < 0:
+		var c: Vector2i = queue[head]
+		head += 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if prev.has(n) or not in_bounds(n) or grid[n.x][n.y] != FLOOR:
+				continue
+			var o := unit_at(n)
+			if not o.is_empty() and o.side == Game.REPUBLIC:
+				continue
+			prev[n] = c
+			if goals.has(n) and o.is_empty():
+				found = n
+				break
+			queue.append(n)
+	if found.x < 0:
+		return []
+	var path := [found]
+	while prev[path[0]] != a:
+		path.push_front(prev[path[0]])
+	return path
+
+
+## Rounds until the leader is away, if nobody stops him (0 = no way out).
+func leader_eta() -> int:
+	if leader.is_empty() or leader.hp <= 0 or not leader_state in ["wipe", "run", "pod", "cornered"]:
+		return 0
+	var pods: Array = deck.poi.get("pods", [])
+	var steps := 0
+	if not pods.has(leader.cell):
+		var path := _route(leader.cell, pods)
+		if path.is_empty():
+			return 0
+		steps = ceili(float(path.size()) / float(leader.move))
+	return leader_wait + steps + 1 + pods_locked
+
+
+## Their leader's move. Wipes the computers, then walks to the pods with his
+## guards; one more round at the hatch and he's gone.
+func _leader_turn() -> float:
+	if leader.is_empty() or leader.hp <= 0 or leader_state in ["caught", "escaped"]:
+		return 0.0
+	var u := leader
+	var name_: String = u.t.name
+	var pods: Array = deck.poi.get("pods", [])
+	if leader_state == "wipe":
+		# A clone on the bridge ends the wiping early: time to go.
+		leader_wait -= 1
+		var seen := false
+		for m in alive(Game.REPUBLIC):
+			if Vector2(m.cell).distance_to(Vector2(u.cell)) <= WAKE_SEE and line_of_sight(m.cell, u.cell):
+				seen = true
+		if leader_wait > 0 and not seen:
+			u.ap = 0
+			return 0.0
+		leader_wait = 0
+		leader_state = "run"
+		_log_msg("[color=#ff6060]%s has left the bridge and is making for the escape pods![/color]" % name_)
+		if animate:
+			Sfx.play("alert", -6.0)
+			view.focus(u.cell, true)
+		for g in alive(Game.CIS):
+			if g.get("guard", false):
+				g.awake = true
+	if pods.has(u.cell):
+		if pods_locked > 0:
+			# The security lock: he has to override it at the hatch, round by round.
+			leader_state = "pod"
+			u.ap = 0
+			pods_locked -= 1
+			if pods_locked > 0:
+				_log_msg("%s is overriding the lock on the pods: %d more round%s." % [name_, pods_locked, "" if pods_locked == 1 else "s"])
+			else:
+				_log_msg("[color=#ff6060]%s has the pod hatch open. One round and it launches![/color]" % name_)
+				if animate:
+					Sfx.play("alert", -6.0)
+			return 0.0
+		if leader_state == "pod":
+			return _leader_escapes()
+		leader_state = "pod"
+		u.ap = 0
+		_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
+		if animate:
+			Sfx.play("alert", -6.0)
+		return 0.0
+	var path := _route(u.cell, pods)
+	if path.is_empty():
+		# No way through your men: fight it out where he stands.
+		if leader_state != "cornered":
+			_log_msg("[color=#ffd166]%s is cut off from the pods.[/color]" % name_)
+		leader_state = "cornered"
+		var t0: float = await ai_act(u)
+		u.ap = 0
+		return t0
+	leader_state = "run"
+	# As far as his legs carry him, stopping short of a tile someone is on.
+	var stop := -1
+	for i in mini(int(u.move), path.size()):
+		if unit_at(path[i]).is_empty():
+			stop = i
+	var time := 0.0
+	if stop >= 0:
+		var walked: Array = path.slice(0, stop + 1)
+		u.cell = walked[-1]
+		if animate:
+			time = view.move_unit(u, walked)
+	u.ap = 0
+	if pods.has(u.cell):
+		leader_state = "pod"
+		if pods_locked > 0:
+			_log_msg("[color=#ffd166]%s has reached the pods, but they're locked. Overriding it will take %d round%s.[/color]" % [name_, pods_locked, "" if pods_locked == 1 else "s"])
+		else:
+			_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
+			if animate:
+				Sfx.play("alert", -6.0)
+	return time
+
+
+func _leader_escapes() -> float:
+	var u := leader
+	leader_state = "escaped"
+	leader_round = round_no
+	u.hp = 0
+	u.escaped = true
+	_log_msg("[color=#ff6060]An escape pod blasts clear of the hull. %s got away.[/color]" % u.t.name)
+	if animate:
+		Sfx.play("alert", -4.0)
+		return view.escape(u)
+	return 0.0
+
+
+func _leader_caught(text: String) -> void:
+	leader_state = "caught"
+	leader_round = round_no
+	var droid: bool = leader.t.get("droid", false)
+	_log_msg("[color=#7dff9a]%s %s[/color]" % [text, "Pull the memory core: it's ours." if droid else "Stunned and in binders. Ours."])
+	if animate:
+		Sfx.play("ui_click")
+
+
+## A guard keeps close to the leader on the way to the pods, and shoots
+## whatever it can from there.
+func _guard_act(u: Dictionary) -> float:
+	var foes := alive(Game.REPUBLIC)
+	if foes.is_empty() or leader.is_empty() or leader.hp <= 0:
+		return await ai_act(u)
+	var best := _best_target(u, foes)
+	if best.chance >= 55:
+		return shoot(u, best.target)
+	var options := reachable(u)
+	var best_cell: Vector2i = u.cell
+	var best_score := -Vector2(u.cell).distance_to(Vector2(leader.cell)) * 3.0
+	for c in options:
+		var old: Vector2i = u.cell
+		u.cell = c
+		var shot := _best_target(u, foes)
+		u.cell = old
+		var score: float = -Vector2(c).distance_to(Vector2(leader.cell)) * 3.0 + float(shot.chance) * 0.3
+		if (deck.poi.get("pods", []) as Array).has(c):
+			score -= 20.0   # leave the hatches for the boss
+		if score > best_score:
+			best_score = score
+			best_cell = c
+	var time := 0.0
+	if best_cell != u.cell:
+		time += move_unit(u, best_cell)
+	var after := _best_target(u, foes)
+	if after.chance > 0:
+		if animate and time > 0:
+			await get_tree().create_timer(time).timeout
+		time = shoot(u, after.target)
+	else:
+		u.ap = 0
+	return time
+
+
+## One of your men ends a move on something worth standing on.
+func _stepped_on(u: Dictionary) -> float:
+	if u.side != Game.REPUBLIC or u.hp <= 0:
+		return 0.0
+	for id in deck.poi:
+		var at = deck.poi[id]
+		if not (at is Vector2i) or at != u.cell or _poi_done.has(id):
+			continue
+		_poi_done[id] = true
+		if animate and view:
+			view.poi_used(id)
+		if id == "console":
+			var role := String(u.t.get("role", "")).to_lower()
+			var tech: bool = "engineer" in role or "slicer" in role or "tech" in role or "comms" in role
+			pods_locked = POD_LOCK_TECH if tech else POD_LOCK
+			console_used = true
+			_log_msg("[color=#7dff9a]%s is into the security console: escape pods locked. Overriding that at the hatch will cost their leader %d rounds.[/color]%s" % [u.t.name, pods_locked, " A specialist's touch." if tech else ""])
+			if animate:
+				Sfx.play("ui_click")
+		elif id == "helm":
+			return _take_helm(u)
+		elif String(id).begins_with("loot"):
+			loot_found += 1
+			_log_msg("[color=#7dff9a]%s cracks a strongbox in the stores. That comes home with us.[/color]" % u.t.name)
+	return 0.0
+
+
+## A clone at the helm: the droid control signal is cut, every droid aboard
+## drops, and whoever was leading them has nowhere left to go.
+func _take_helm(u: Dictionary) -> float:
+	helm_taken = true
+	_log_msg("[color=#7dff9a]%s has the helm. Droid control signal cut: every droid aboard shuts down.[/color]" % u.t.name)
+	var time := 0.0
+	for o in alive(Game.CIS):
+		if is_same(o, leader):
+			continue
+		o.hp = 0
+		if animate and view:
+			view.die(o)
+			time = 1.2
+	if not leader.is_empty() and leader.hp > 0 and leader_state != "escaped":
+		leader.hp = 0
+		_leader_caught("%s has nowhere left to run." % leader.t.name)
+		if animate and view:
+			view.die(leader)
+	return time
+
+
+## Give it up and get back to the gunship. Whoever is standing gets out; a
+## leader already in binders comes along.
+func _on_withdraw() -> void:
+	if busy or not player_turn or deck.is_empty() or _ending:
+		return
+	withdrew = true
+	_ending = true
+	busy = true
+	_log_msg("[color=#ffd166]Fall back to the gunship! We're leaving her to drift.[/color]")
+	_finish(Game.CIS)
+
+
+## Where your men head when nobody is shooting at them (auto-resolve).
+func _objectives() -> Array:
+	var out := []
+	if not console_used and deck.poi.has("console") and leader_state in ["wipe", "run", "pod", "cornered"]:
+		out.append(deck.poi.console)
+	if not helm_taken and deck.poi.has("helm"):
+		out.append(deck.poi.helm)
+	# He's running: somebody get to the pod bay door.
+	if leader_state in ["run", "pod"] and deck.has("pod_door"):
+		out.append(deck.pod_door)
+	return out
+
+
+## The side panel during a boarding: where their leader is and what's left to do.
+func _prize_lines() -> Array:
+	var out := []
+	if not leader.is_empty():
+		var nm: String = leader.t.name
+		var eta := leader_eta()
+		match leader_state:
+			"wipe":
+				out.append("[color=#ffd166]★ %s[/color] is wiping the computers: runs in %d round%s" % [nm, leader_wait, "" if leader_wait == 1 else "s"])
+			"run":
+				out.append("[color=#ff6060]★ %s is making for the pods[/color]%s" % [nm, ": away in about %d rounds" % eta if eta > 0 else ""])
+			"pod":
+				out.append("[color=#ff6060]★ %s is at the pods%s[/color]" % [nm, ": overriding the lock, %d round%s" % [pods_locked, "" if pods_locked == 1 else "s"] if pods_locked > 0 else ": launches next round!"])
+			"cornered":
+				out.append("[color=#ffd166]★ %s is cut off from the pods[/color]" % nm)
+			"caught":
+				out.append("[color=#7dff9a]★ %s: caught[/color]" % nm)
+			"escaped":
+				out.append("[color=#8796ab]★ %s got away in a pod[/color]" % nm)
+	if pods_locked > 0 and leader_state != "pod":
+		out.append("[color=#6fd0ff]Escape pods locked: %d rounds to override[/color]" % pods_locked)
+	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
+		out.append("[color=#8796ab]Security station: stand on the console to lock the pods[/color]")
+	if not helm_taken:
+		out.append("[color=#8796ab]Bridge: stand at the helm to shut the droids down[/color]")
+	return out
+
+
+## How the boarding ended, for the campaign: was the ship taken, what became
+## of their leader, and what was picked up on the way.
+func prize_result() -> Dictionary:
+	var standing := not alive(Game.REPUBLIC).is_empty()
+	var taken: bool = standing and not withdrew and alive(Game.CIS).is_empty()
+	var who := "aboard"
+	if leader_state == "escaped":
+		who = "escaped"
+	elif leader_state == "caught" and standing:
+		who = "caught"
+	var droids := 0
+	for u in alive(Game.CIS):
+		if not is_same(u, leader):
+			droids += 1
+	return {"taken": taken, "leader": who, "loot": loot_found if standing else 0, "helm": helm_taken, "console": console_used,
+		"withdrew": withdrew, "rounds": round_no, "left": float(droids) / float(maxi(1, _droids_start))}
 
 
 # ================================================================ tutorial hints
@@ -1027,7 +1655,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if not mine.is_empty():
 			var i := mine.find(selected)
 			selected = mine[(i + 1) % mine.size()]
+			if not deck.is_empty():
+				view.focus(selected.cell)
 			_refresh_ui()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.keycode == KEY_F and not deck.is_empty() and not leader.is_empty() and leader.hp > 0:
+		# F: find their leader (the gunship's scanner keeps track of him).
+		view.focus(leader.cell, true)
 		get_viewport().set_input_as_handled()
 
 
@@ -1037,7 +1671,7 @@ func _draw() -> void:
 	if not player_turn or busy or aiming or selected.is_empty() or selected.ap <= 0:
 		return
 	var target := unit_at(hover_cell)
-	if target.is_empty() or target.side != Game.CIS:
+	if target.is_empty() or target.side != Game.CIS or not in_sight(target):
 		return
 	var ch := hit_chance(selected, target)
 	var text := "%d%%" % ch if ch > 0 else "No shot"
@@ -1102,14 +1736,18 @@ func _build_ui() -> void:
 	_strike_btn.tooltip_text = "The fleet in orbit shells a 3x3 zone you pick. Centre %d damage, edges %d, your own men included. It flattens crates. One call a round." % [STRIKE_CENTRE, STRIKE_EDGE]
 	_strike_btn.visible = false
 	col.add_child(_strike_btn)
+	_withdraw_btn = UITheme.button("Fall back to the gunship", _on_withdraw)
+	_withdraw_btn.tooltip_text = "Give up the boarding. Everyone still standing gets out, and a leader you already caught comes with you. The ship stays theirs."
+	_withdraw_btn.visible = false
+	col.add_child(_withdraw_btn)
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_log.add_theme_font_size_override("normal_font_size", 13)
 	col.add_child(_log)
-	var help := UITheme.label("Click a trooper, then a blue tile to move or a droid to shoot. Tab = next trooper, right-click = deselect.", 12, UITheme.MUTED, true)
-	col.add_child(help)
+	_help = UITheme.label("", 12, UITheme.MUTED, true)
+	col.add_child(_help)
 
 
 func _log_msg(text: String) -> void:
@@ -1138,12 +1776,16 @@ func _refresh_ui() -> void:
 		_:
 			if strikes > 0:
 				lines.append("[color=#6fd0ff]Fire support %d[/color]" % strikes)
+	if not deck.is_empty():
+		lines.append_array(_prize_lines())
 	if aiming:
 		lines.append("[color=#ffb347]Pick the centre of the strike: 3x3 tiles, your own men too. Right-click to cancel.[/color]")
 	elif incoming.x >= 0 and player_turn:
 		lines.append("[color=#ff6060]INCOMING on the red zone when your turn ends.[/color]")
 	var show_u := selected
 	var h := unit_at(hover_cell)
+	if not h.is_empty() and not in_sight(h):
+		h = {}
 	if not h.is_empty():
 		show_u = h
 	if not show_u.is_empty():
@@ -1164,6 +1806,9 @@ func _refresh_ui() -> void:
 	_strike_btn.text = "Cancel fire support" if aiming else ("Fire support (%d)" % strikes if strikes > 0 else "Fire support: shield in the way")
 	if strikes > 0 and strike_used and not aiming:
 		_strike_btn.text = "Fire support (%d) · next round" % strikes
+	_withdraw_btn.visible = not deck.is_empty()
+	_help.text = HELP_DECK if not deck.is_empty() else HELP_FIELD
+	_withdraw_btn.disabled = not can_act
 	if view and visible:
 		var moves := {}
 		var aim_from := Vector2i(-1, -1)
@@ -1177,4 +1822,13 @@ func _refresh_ui() -> void:
 		for u in units:
 			if u.hp > 0:
 				view.update_unit(u, is_same(u, selected))
+		if not deck.is_empty():
+			var open := []
+			for i in deck.doors.size():
+				open.append(door_open(i))
+			view.set_doors(open)
+			view.set_pods_locked(pods_locked > 0)
+			for u in units:
+				if u.hp > 0 and u.side == Game.CIS:
+					view.set_seen(u, in_sight(u))
 	queue_redraw()

@@ -2,6 +2,7 @@ extends Node3D
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const CallPanel := preload("res://scripts/space/call_panel.gd")
+const PrizePanel := preload("res://scripts/space/prize_panel.gd")
 ## The command room: you stand at a holotable that projects the galaxy
 ## (see holo_map.gd). Click one of your ships, then any world to set a course;
 ## fleets take a few turns to get there. Click one of your worlds to open its
@@ -25,6 +26,7 @@ signal import_requested
 signal planet_requested(pid: String)
 signal brig_requested
 signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
+signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
 signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 
@@ -74,6 +76,7 @@ var _supplies_btn: Button
 var _senate_chip: _SenateChip   # Senate support, after the council (v0.30)
 var _brig_btn: Button
 var _call_btn: Button        # Hunker's call: only there while he waits for an answer
+var _prize_btn: Button       # ships adrift: only there while one is waiting
 var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
 var _hc_menu: PopupMenu
 var _look_t := 0.0
@@ -433,7 +436,9 @@ func _process(delta: float) -> void:
 		_refresh_crew()
 	# Hunker's call counts down in the top bar.
 	if _call_btn and (_call_btn.visible or int(_time * 2.0) != int((_time - delta) * 2.0)):
-		if _update_call_btn():
+		var refit := _update_call_btn()
+		refit = _update_prize_btn() or refit
+		if refit:
 			_fit_top_bar()
 	# Now and then the console trooper's station chirps.
 	_beep_timer -= delta
@@ -966,6 +971,12 @@ func _build_hud() -> void:
 	_call_btn.set_meta("help", "Sgt Hunker needs a decision in a space battle. You have until the clock runs out; after that he takes the safe choice himself.")
 	_call_btn.visible = false
 	tabs.add_child(_call_btn)
+	# Prizes (part 6): crippled ships waiting to be boarded, with the soonest clock.
+	_prize_btn = UITheme.button("Prizes", func(): prize_requested.emit())
+	_prize_btn.add_theme_color_override("font_color", UITheme.GOLD)
+	_prize_btn.set_meta("help", "A crippled Separatist ship is adrift over a world you won the orbit of. Send a detachment aboard to take her and whoever commands her, let Hunker roll it, or strip her. When the clock runs out the salvage crews strip her.")
+	_prize_btn.visible = false
+	tabs.add_child(_prize_btn)
 	# High Command calls in by holo-call (Casper: they're not in the hub).
 	_hc_btn = UITheme.button("High Command", _open_hc)
 	_hc_btn.set_meta("help", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Gold when a new directive is waiting.")
@@ -1250,6 +1261,7 @@ func _refresh_hud() -> void:
 		_brig_btn.visible = held > 0
 		_brig_btn.text = "BRIG (%d)" % held
 	_update_call_btn()
+	_update_prize_btn()
 	if _supplies_btn:
 		var debt: int = Game.econ.debt()
 		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
@@ -2240,6 +2252,19 @@ func _update_call_btn() -> bool:
 	if key != "":
 		_call_btn.text = "HUNKER  %s" % CallPanel.clock(CallPanel.seconds_left(key))
 	return was != _call_btn.visible
+
+
+## The Prizes button: gold, with how many ships are adrift and the soonest
+## clock. True if it just appeared or went away.
+func _update_prize_btn() -> bool:
+	if _prize_btn == null:
+		return false
+	var adrift: Array = Game.derelicts() if Game.phase == "campaign" else []
+	var was := _prize_btn.visible
+	_prize_btn.visible = not adrift.is_empty()
+	if not adrift.is_empty():
+		_prize_btn.text = "PRIZES (%d)  %s" % [adrift.size(), PrizePanel.clock(Game.prize_left(adrift[0]))]
+	return was != _prize_btn.visible
 
 
 func _fit_top_bar() -> void:
