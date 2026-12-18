@@ -17,6 +17,8 @@ const CAST := {
 	"hunker": {"name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
 		"helmet_locked": true,   # never takes it off (the burn)
+		# Casper (Dec 18): no pauldron on Hunker, whatever his rank.
+		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
 	"tessek": {"name": "Corporal Tessek", "short": "Cpl Tessek", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,

@@ -3,6 +3,8 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.38.1 (Dec 18): Hunker without a pauldron
+- Casper: Sgt Hunker no longer wears a pauldron, whatever his rank. (You can still give him one in the Armoury.)
 ## v0.38 (Dec 18): The 5th Fleet Regiment
 Casper rebranded the story cast's company: Dawnbreaker Company now belongs to the **5th Fleet Regiment**, not the 327th, and sent the 5th Fleet's models and materials.
 - **The cast in navy blue.** Commander Minks wears the 5th Fleet commander, Lt. Rook the ARC (with the 5th's ARC helmet paint), Sgt Hunker the pilot, Cpl Tessek the ARF, Pte Pike the medic paint, and Vale, Chime, Sully and Torque the 5th Fleet trooper. It shows everywhere they appear: hub, Armoury, title screen, portraits and battles.
