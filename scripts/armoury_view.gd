@@ -225,8 +225,8 @@ func _build_stage() -> void:
 	sill.position = Vector3(0, 0.35, -1.7)
 	_view.add_child(sill)
 	# One guide at a time: Rook in the Armoury, Hunker in the Hangar.
-	# Casper's clips (v0.34): Hunker bored/idle like in the hub, Rook idles
-	# with his arms still crossed.
+	# Casper's clips: Hunker bored/idle like in the hub, Rook on the idle clip
+	# (v0.36: no code poses in the Armoury).
 	_pilot = TrooperRig.create(1.8, Color.WHITE, Cast.look_of("hunker"), false)
 	_pilot.stage("hunker")
 	_pilot.rotation_degrees.y = 8

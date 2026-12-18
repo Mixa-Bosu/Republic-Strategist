@@ -314,10 +314,11 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 	var parts := Bodygroups.parts(kit)
 	# Armour: the kit's model (Auto = the one his class wears).
 	var auto_kit := Bodygroups.auto_kit(t)
-	var kits := [["", "Auto: " + String(Bodygroups.KITS[auto_kit].label)]]
-	for k in Bodygroups.KITS:
-		if Bodygroups.KITS[k].get("pick", true):
-			kits.append([k, String(Bodygroups.KITS[k].label)])
+	var all := Bodygroups.kits()
+	var kits := [["", "Auto: " + String(all[auto_kit].label)]]
+	for k in all:
+		if all[k].get("pick", true):
+			kits.append([k, String(all[k].label)])
 	_body_cycler(col, t, "Armour", "armour", kits)
 	if not kit.begins_with("hc_"):
 		_body_cycler(col, t, "Markings" if not Bodygroups.has_paints(kit) else "Paint", "marks", Bodygroups.marks_list(kit))
@@ -362,7 +363,7 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			grid.add_child(b)
 	# Haircut and facial hair: arrows through the list (helmet off to see them).
 	# The ARC kit only has the regulation cut and no facial hair.
-	var arc := kit.trim_prefix("327_").trim_prefix("212_") == "arc"
+	var arc := Bodygroups.base_kit(kit) == "arc"
 	var hair: Array = Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]]
 	if not locked:
 		_body_cycler(col, t, "Hair", "hair", hair)

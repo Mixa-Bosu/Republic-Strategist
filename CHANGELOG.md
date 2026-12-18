@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.36 (Dec 18): Every regiment gets every class; idle clips in the Armoury
+Casper's rule, for the 212th, the 327th and every regiment to come: when a regiment has no model for a class, borrow another body and put the regiment's paint on it.
+- **Fill-in kits.** The 327th now has an engineer, heavy, paratrooper and spec ops kit, and the 212th an engineer, heavy and spec ops kit. Each one is the unassigned model wearing the regiment's armour (every class shares the trooper's armour sheet, so it fits as is). Ordnance Specialists, Riot Control and Commandos in a 327th or 212th unit wear them automatically.
+- **Repainted helmets.** The spec ops, engineer, heavy and paratrooper helmets had no regiment textures. A Blender bake carries each regiment's standard-helmet paint across onto them: the 212th's orange V and stripes, the 327th's gold. The helmet keeps its own detail and only takes the regiment's colours. Eight new helmet sheets.
+- **Future regiments get this for free:** a new regiment only needs one line in the regiments table (its name and texture prefix), and any class it lacks fills in by itself. The bake tools are kept with the project files for new helmet paint.
+- **The real 212th BARC** arrived. It is the same body as the 327th BARC the 212th was already wearing, so nothing changes on screen.
+- **Idle clips instead of code poses** (Casper): in the Armoury, on the title screen and in the cast portraits, Rook and Minks now play the same unarmed idle as everyone else, instead of the crossed arms and hands-behind-the-back poses drawn in code. Hunker keeps his bored-and-idle cycle.
+
 ## v0.35 (Dec 18): The 212th Attack Battalion
 Casper sent the 212th's models and materials as a new regiment.
 - **A third regiment.** The Armoury's Regiment button now goes Auto, Unassigned, 327th, **212th**. On Auto, any clone whose tracker unit has "212" in its name wears the 212th's orange.

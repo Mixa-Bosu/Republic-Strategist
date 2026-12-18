@@ -24,10 +24,8 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	c.add_child(vp)
 	var info := Cast.info(char_id)
 	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") else String(info.get("look", "")), framing)
-	if char_id == "rook":
-		c.rig.pose = "crossed"
-	elif char_id == "minks":
-		c.rig.pose = "behind"
+	if c.rig != null and Cast.CAST.has(char_id):
+		c.rig.stage(char_id)   # Casper's idle clip, not a code pose (v0.36)
 	if not live:
 		# Render a few frames (the rig settles its pose), then freeze.
 		c.ready.connect(func():

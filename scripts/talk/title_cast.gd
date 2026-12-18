@@ -123,7 +123,7 @@ func _next() -> void:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), false)
 	_rig.rotation_degrees.y = 28
-	_rig.stage(id)   # Casper's clips (v0.34); Rook and Minks keep their arms
+	_rig.stage(id)   # Casper's idle clips (v0.34; no code poses since v0.36)
 	_vp.add_child(_rig)
 	_name.text = String(info.name).to_upper()
 	_role.text = String(info.role).to_upper() if String(info.role).contains("Company") \

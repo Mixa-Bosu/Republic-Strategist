@@ -51,11 +51,22 @@ const CLASS_KIT := {
 	"ordnance": "engineer", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
 }
 
-## The 327th kit each class wears (the 327th has no engineer, heavy, para or spec ops kit).
-const CLASS_KIT_327 := {"arc": "327_arc", "arf": "327_arf", "recon": "327_arf", "barc": "327_barc", "pilot": "327_pilot"}
-## The 212th's (no engineer, heavy or spec ops kit either; the 2nd Airborne
-## Company's paratroopers come from the company name, see auto_kit).
-const CLASS_KIT_212 := {"arc": "212_arc", "arf": "212_arf", "recon": "212_arf", "barc": "212_barc", "pilot": "212_pilot"}
+## Regiments with their own kits (v0.36). "short" names the kits, "tex" is
+## the regiment's own texture prefixes after its paint ("" = plain names).
+## Casper's standing rule (Dec 18): every regiment gets every class. Where a
+## regiment has no model for a class, kits() makes one from the unassigned
+## model with the regiment's textures on it: its armour sheet always (every
+## class shares the trooper's armour UVs), and its helmet paint baked across
+## onto that helmet where we've made one ("<prefix><helmet material>.jpg",
+## e.g. 212_spec_helmet.jpg); otherwise the unassigned helmet. A new
+## regiment only needs a line here and its kits/textures.
+const REGS := {
+	"327": {"short": "327th", "tex": ["327_", ""]},
+	"212": {"short": "212th", "tex": ["212_"]},
+}
+## Unassigned kits every regiment gets, borrowed when it has no model of its own.
+const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
+static var _kits := {}
 
 ## Which parts each kit's model has. Bool parts are on/off; the rest list their choices.
 const KIT_PARTS := {
@@ -166,7 +177,8 @@ const MESHES := {
 
 
 ## The regiments a company can be set to in the Armoury (v0.27). Another
-## legion only needs its kits (KITS "reg") and textures, plus a line here.
+## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
+## a line here.
 const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 const REGIMENT_TAGS := {"327": "327", "212": "212"}
@@ -215,23 +227,49 @@ static func company_setting(t: Dictionary) -> String:
 ## His kit: the one picked in the Armoury, else from his class and regiment.
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
-	if KITS.has(picked):
+	if kits().has(picked):
 		return picked
 	return auto_kit(t)
+
+
+## Every kit: KITS plus each regiment's fill-ins (see REGS). Use this, not KITS.
+static func kits() -> Dictionary:
+	if _kits.is_empty():
+		_kits = KITS.duplicate(true)
+		for reg in REGS:
+			for base in FILL_KITS:
+				var id := "%s_%s" % [reg, base]
+				if _kits.has(id):
+					continue
+				var donor: Dictionary = KITS[base]
+				_kits[id] = {"label": "%s %s" % [REGS[reg].short, donor.label], "file": donor.file,
+					"std": donor.get("std", false), "reg": reg, "fill": base}
+	return _kits
 
 
 ## The kit he wears when nobody has picked one.
 static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "327_trooper")
-	match regiment_of(t):
-		"327":
-			return CLASS_KIT_327.get(Classes.of(t), "327_trooper")
-		"212":
-			if company_212(t) == "2ndac" and not CLASS_KIT_212.has(Classes.of(t)):
-				return "212_para"
-			return CLASS_KIT_212.get(Classes.of(t), "212_trooper")
-	return CLASS_KIT.get(Classes.of(t), "trooper")
+	var reg := regiment_of(t)
+	var base: String = CLASS_KIT.get(Classes.of(t), "trooper")
+	if not REGS.has(reg):
+		return base
+	# The 212th's 2nd Airborne Company: paratroopers unless he's a specialist.
+	if reg == "212" and base == "trooper" and company_212(t) == "2ndac":
+		base = "para"
+	var id := "%s_%s" % [reg, base]
+	return id if kits().has(id) else "%s_trooper" % reg
+
+
+## What kind of kit it is under the paint: "arc" for 212_arc, "specops" for
+## a regiment's borrowed spec ops model, "trooper" for unassigned "trooper".
+static func base_kit(kit: String) -> String:
+	var info: Dictionary = kits().get(kit, {})
+	if info.has("fill"):
+		return String(info.fill)
+	var reg := String(info.get("reg", ""))
+	return kit.trim_prefix(reg + "_") if reg != "" else kit
 
 
 static func is_327(kit: String) -> bool:
@@ -240,12 +278,12 @@ static func is_327(kit: String) -> bool:
 
 ## "327", "212" or "" (unassigned and High Command).
 static func reg_of(kit: String) -> String:
-	return String(KITS.get(kit, {}).get("reg", ""))
+	return String(kits().get(kit, {}).get("reg", ""))
 
 
 ## Regiments that show jobs in paint rather than rank colours.
 static func has_paints(kit: String) -> bool:
-	return reg_of(kit) in ["327", "212"]
+	return REGS.has(reg_of(kit))
 
 
 ## The markings list for a kit (rank colours, or a regiment's paint jobs).
@@ -260,34 +298,40 @@ static func marks_list(kit: String) -> Array:
 
 ## What the kit's model has (High Command colours share one list).
 static func parts(kit: String) -> Dictionary:
+	var info: Dictionary = kits().get(kit, {})
 	if kit.begins_with("hc_"):
 		kit = "hc_blue"
+	elif info.has("fill"):
+		kit = String(info.fill)   # the unassigned model it borrows
 	elif reg_of(kit) == "212" and not KIT_PARTS.has(kit):
 		kit = "327_" + kit.trim_prefix("212_")   # the same meshes as the 327th's
 	return KIT_PARTS.get(kit, KIT_PARTS.trooper)
 
 
 static func file_of(kit: String) -> String:
-	return "res://assets/models/%s.fbx" % String(KITS.get(kit, KITS.trooper).file)
+	return "res://assets/models/%s.fbx" % String(kits().get(kit, KITS.trooper).file)
 
 
 ## Texture prefixes to try for a look, most specific first.
 static func tex_prefixes(b: Dictionary) -> Array:
-	var info: Dictionary = KITS.get(String(b.get("armour", "trooper")), KITS.trooper)
+	var info: Dictionary = kits().get(String(b.get("armour", "trooper")), KITS.trooper)
 	if info.has("tex"):
 		return [String(info.tex), "unassigned_"]
 	var marks := String(b.get("marks", "none"))
-	if String(info.get("reg", "")) == "327":
-		return ["327_%s_" % marks] if marks != "none" else []
-	if String(info.get("reg", "")) == "212":
+	var reg := String(info.get("reg", ""))
+	if REGS.has(reg):
 		var out := []
 		if marks != "none":
-			out.append("212_%s_" % marks)
-			out.append_array(PAINT_212_BASE.get(marks, []))
-		out.append("212_")
+			out.append("%s_%s_" % [reg, marks])
+			if reg == "212":
+				out.append_array(PAINT_212_BASE.get(marks, []))
+		out.append_array(REGS[reg].tex)
 		# The paratrooper's helmet and straps only come in the 2nd Airborne's paint.
 		if String(b.get("armour", "")) == "212_para" and not "212_2ndac_" in out:
 			out.append("212_2ndac_")
+		# A borrowed model: what the regiment has no sheet for stays unassigned.
+		if info.has("fill"):
+			out.append("unassigned_")
 		return out
 	return ["unassigned_%s_" % marks, "unassigned_"] if marks != "none" else ["unassigned_"]
 
@@ -310,7 +354,7 @@ static func marks_for(rank: String) -> String:
 static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	var b := DEFAULT.duplicate()
 	b.armour = kit
-	var std: bool = KITS.get(kit, {}).get("std", false)
+	var std: bool = kits().get(kit, {}).get("std", false)
 	match Classes.of(t):
 		"signaller":
 			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
@@ -323,7 +367,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"mp":
 			b.holster = true
 	# Each kit brings its signature gear, whatever his class (327th kits too).
-	match kit.trim_prefix("327_").trim_prefix("212_"):
+	match base_kit(kit):
 		"arc":
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
 		"arf":
