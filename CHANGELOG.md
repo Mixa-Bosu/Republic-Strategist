@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.20.1 (Dec 18): Radio sound
+- Casper picked **radio B** (walkie-talkie). It's now slower and longer (about a second: a soft hiss, the key-up click, a squelch that swells in and settles), and faint **open-channel static** plays under every transmission, fading in and out with it. The other three options are gone.
+- Developer menu: "Radio sound" plays it.
+- To do: an **intel overhaul** later (intel going stale, a Bothan contact in the hub).
+
 ## v0.20 (Dec 18): Orders menu, hidden intel, catch-up radio
 - **Ship rows fit their text:** the side-panel rows now grow with what's in them, so the yellow status line ("Orbiting Corellia", "? AWAITING ORDERS") no longer runs out of the frame. Long names get "…".
 - **Orders menu:** click a ship that's flashing at the edge of a hostile world and a big menu opens in the middle of the screen: **Pass through**, **Scout**, **Siege** or **Wait**, each with its own drawn icon (ship slipping past, macrobinoculars, landing arrows on a planet, hourglass), what it does and why it's greyed out if you can't pick it. The ship doesn't move on until you choose. Keys 1 to 4 pick, Esc is Wait. The old buttons in the side panel are gone; a **Give orders** button reopens the menu.

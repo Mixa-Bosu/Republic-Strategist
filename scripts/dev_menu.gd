@@ -102,7 +102,7 @@ func _ready() -> void:
 	_section(body, "ORDERS & RADIO (v0.20)", [
 		["Ship awaiting orders", _to_edge, "Puts your first ship at the edge of the nearest Separatist world, waiting for orders. Close this menu and click it."],
 		["Catch-up radio", _catch_up, "Pretends you were away: a few things 'happened' and the team catches you up over the radio once you close this menu."],
-		["Radio sound: next", _next_chirp, "Switches the radio click before each transmission (4 options) and plays it. Tell Claude which one you like."],
+		["Radio sound", _play_radio, "Plays the radio key-up (B, slower, with static) that starts every transmission."],
 		["Dock delivery call", func(): return _radio("delivered"), "Pte Vale radios in a new clone at the dock (just the transmission)."],
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
@@ -493,15 +493,9 @@ func _radio(kind: String) -> String:
 	return "Transmission sent. Close this menu and zoom in on the map to see it."
 
 
-const CHIRP_NAMES := {"radio_a": "A: two-tone squelch", "radio_b": "B: walkie-talkie click and hiss",
-	"radio_c": "C: holo-comm warble", "radio_d": "D: digital data chirp"}
-
-
-func _next_chirp() -> String:
-	var list := TransmissionPanel.CHIRPS
-	TransmissionPanel.chirp = list[(list.find(TransmissionPanel.chirp) + 1) % list.size()]
-	Sfx.play(TransmissionPanel.chirp)
-	return "Radio sound %s" % CHIRP_NAMES.get(TransmissionPanel.chirp, TransmissionPanel.chirp)
+func _play_radio() -> String:
+	Sfx.play(TransmissionPanel.CHIRP, -8.0)
+	return "Radio key-up (B) played. Fire a transmission above to hear the static under it."
 
 
 ## Your first ship jumps to the edge of the nearest Separatist world.

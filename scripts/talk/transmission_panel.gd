@@ -9,9 +9,11 @@ extends Control
 
 signal clicked(pid: String)
 
-## The radio "click" before someone talks (Casper picks one: dev menu).
-const CHIRPS := ["radio_a", "radio_b", "radio_c", "radio_d"]
-static var chirp := "radio_a"
+## The radio key-up before someone talks (Casper picked B, then asked for
+## it slower and longer, with static under the whole transmission).
+const CHIRP := "radio_b"
+const STATIC := "radio_static"
+const STATIC_DB := -27.0
 
 const MAX_WAIT_MS := 120000     # older than this when its turn comes: dropped
 const MAX_QUEUE := 6
@@ -34,6 +36,8 @@ var _name: Label
 var _tw: Tween
 var _blip := 0
 var _view: Label
+var _static: AudioStreamPlayer
+var _stw: Tween
 
 
 func _ready() -> void:
@@ -111,6 +115,31 @@ func _ready() -> void:
 	plate.add_child(_name)
 	modulate.a = 0.0
 	visible = false
+	# Faint open-channel static while someone's on the radio (loops).
+	_static = AudioStreamPlayer.new()
+	_static.stream = Sfx.stream(STATIC)
+	_static.volume_db = -60.0
+	add_child(_static)
+
+
+## Static fades in under a transmission and out after it.
+func _static_to(db: float, t: float) -> void:
+	if _static == null or _static.stream == null:
+		return
+	if _stw:
+		_stw.kill()
+	if db > -50.0:
+		if Sfx.muted:
+			return
+		if not _static.playing:
+			_static.volume_db = -60.0
+			_static.play(randf() * 3.0)
+	elif not _static.playing:
+		return
+	_stw = create_tween()
+	_stw.tween_property(_static, "volume_db", db, t)
+	if db <= -50.0:
+		_stw.tween_callback(_static.stop)
 
 
 ## Queue a line. who = a story clone id, or "" for plain fleet comms.
@@ -229,7 +258,8 @@ func _show(e: Dictionary) -> void:
 	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
 	_place(36.0)
-	Sfx.play(chirp, -6.0, 0.03)
+	Sfx.play(CHIRP, -8.0, 0.02)
+	_static_to(STATIC_DB, 0.6)
 	if _tw:
 		_tw.kill()
 	var typing := clampf(e.text.length() * 0.028, 0.5, 2.6)
@@ -259,6 +289,7 @@ func _type_blips() -> void:
 
 func _out(t: float) -> void:
 	_state = "out"
+	_static_to(-60.0, maxf(t, 0.5))
 	if _tw:
 		_tw.kill()
 	_tw = create_tween()
