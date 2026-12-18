@@ -46,8 +46,9 @@ static func model_paths(kind: String) -> Array:
 
 
 ## Lights, camera and the ship's model in a viewport. spin = turns slowly.
-## paint = a ship's paint job id ("" for none).
-static func stage(vp: SubViewport, kind: String, paint: String, spin := false) -> void:
+## paint = a ship's paint job id ("" for none). Returns the node holding the
+## ship, so callers can turn it themselves.
+static func stage(vp: SubViewport, kind: String, paint: String, spin := false) -> Node3D:
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_2X
@@ -80,7 +81,7 @@ static func stage(vp: SubViewport, kind: String, paint: String, spin := false) -
 		var glyph := HoloMap.make_ship(kind)   # holo placeholder shape
 		glyph.scale = Vector3.ONE * (2.4 / maxf(0.01, HoloMap.SHIP_LENGTH.get(kind, 0.035)))
 		holder.add_child(glyph)
-		return
+		return holder
 	var bx := Models.bounds(m, Transform3D.IDENTITY)
 	var longest: float = maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
 	if longest > 0.0:
@@ -93,6 +94,7 @@ static func stage(vp: SubViewport, kind: String, paint: String, spin := false) -
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			mi.material_overlay = over
 	holder.add_child(m)
+	return holder
 
 
 ## A live, slowly turning view of one of your ships.

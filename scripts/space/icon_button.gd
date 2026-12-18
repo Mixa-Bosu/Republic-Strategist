@@ -43,7 +43,8 @@ func _draw() -> void:
 	if disabled:
 		col = Color(UITheme.MUTED, 0.55)
 	var icon_r := Rect2(Vector2(size.x * 0.18, size.y * (0.12 if caption == "" else 0.08)), Vector2(size.x * 0.64, size.y * (0.64 if caption == "" else 0.56)))
-	SpaceIcons.draw(self, icon_id, icon_r, col, maxf(1.5, size.x / 30.0))
+	if icon_id != "":
+		SpaceIcons.draw(self, icon_id, icon_r, col, maxf(1.5, size.x / 30.0))
 	if caption != "":
 		var f := UITheme.font()
 		var fs := int(clampf(size.x / 6.0, 9, 13))

@@ -13,7 +13,7 @@ signal clicked(pid: String)
 ## it slower and longer, with static under the whole transmission).
 const CHIRP := "radio_b"
 const STATIC := "radio_static"
-const STATIC_DB := -27.0
+const STATIC_DB := -38.0
 
 const MAX_WAIT_MS := 120000     # older than this when its turn comes: dropped
 const MAX_QUEUE := 6
@@ -258,7 +258,7 @@ func _show(e: Dictionary) -> void:
 	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
 	_place(36.0)
-	Sfx.play(CHIRP, -8.0, 0.02)
+	Sfx.play(CHIRP, -20.0, 0.02)
 	_static_to(STATIC_DB, 0.6)
 	if _tw:
 		_tw.kill()

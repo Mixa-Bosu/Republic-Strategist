@@ -128,7 +128,9 @@ func _ready() -> void:
 
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.015, 0.035, 0.07, 0.95), Color(UITheme.BLUE, 0.8), 14))
-	box.custom_minimum_size.y = 170
+	# A fixed size (Casper, v0.21): a long line used to grow the box and
+	# squash the 3D view above it, so Rook seemed to jump.
+	box.custom_minimum_size.y = 236
 	left.add_child(box)
 	var bcol := VBoxContainer.new()
 	bcol.add_theme_constant_override("separation", 6)
@@ -137,8 +139,8 @@ func _ready() -> void:
 	bcol.add_child(_who)
 	_line = RichTextLabel.new()
 	_line.bbcode_enabled = true
-	_line.fit_content = true
-	_line.scroll_active = false
+	_line.fit_content = false
+	_line.scroll_active = true
 	_line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_line.add_theme_font_size_override("normal_font_size", 15)
 	_line.add_theme_font_size_override("bold_font_size", 15)
@@ -632,6 +634,12 @@ func _card(e: Dictionary) -> Control:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.position = Vector2(6, 4)
 		pic.add_child(tag)
+	# The tracker's rank insignia on the picture's corner, like the tracker.
+	if Ranks.icon(String(t.rank)) != null:
+		var ins := Ranks.badge(String(t.rank), 24)
+		ins.position = Vector2(CARD.x - 12 - 28, CARD.x - 12 - 28)
+		ins.size = Vector2(24, 24)
+		pic.add_child(ins)
 	if Classes.unspent(t) > 0:
 		var perk := UITheme.label("★ PERK", 11, UITheme.GOLD)
 		perk.mouse_filter = Control.MOUSE_FILTER_IGNORE

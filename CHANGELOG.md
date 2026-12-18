@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.21 (Dec 18): Quieter radio, rank insignia, 3D ships in space battles
+- **Radio** is much quieter: the key-up click is about 12 dB down (it was blaring) and the static under transmissions about 11 dB down.
+- **Armoury guide stays put:** the dialogue box under Rook (and Hunker) now has a fixed size, so a long line no longer squashes the 3D view and makes him jump when you click a class or a clone.
+- **Rank insignia from the tracker:** the same badges as the clone army tracker (chevrons, bars, squares, diamond, star, sabers; Privates have none) now sit beside the RANK and NEXT RANK names in a clone's panel, on the corner of each Armoury card, and next to the highest rank aboard in a ship's drop-down. Long rank names shrink to fit, or go onto two lines (Warrant Officer).
+- **Space battles:** the ship pictures in the fleet strip at the bottom are now small 3D models of each ship. The selected (or hovered) one turns slowly; the rest hold still so big fleets stay smooth.
+
 ## v0.20.1 (Dec 18): Radio sound
 - Casper picked **radio B** (walkie-talkie). It's now slower and longer (about a second: a soft hiss, the key-up click, a squelch that swells in and settles), and faint **open-channel static** plays under every transmission, fading in and out with it. The other three options are gone.
 - Developer menu: "Radio sound" plays it.

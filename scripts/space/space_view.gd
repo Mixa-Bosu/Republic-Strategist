@@ -1504,7 +1504,8 @@ func _update_strip(b: Dictionary) -> void:
 		for c in _strip.get_children():
 			c.queue_free()
 		for u in mine:
-			var bt := IconButton.new(SpaceIcons.ship_glyph(u.kind), String(u.name), 76)
+			# A small 3D model of the ship, not a line icon (Casper, v0.21).
+			var bt := ShipButton.new(String(u.kind), String(u.name), 76)
 			bt.caption = String(u.name).get_slice(" ", u.name.get_slice_count(" ") - 1).left(9)
 			bt.accent = FRIEND
 			var id: int = u.id

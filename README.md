@@ -206,6 +206,7 @@ assets/                   your art, models and music
 
 - Top bar icons (credits, supplies, timer, pause) and the perk-tree nodes: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons`.
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
+- Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
 - 327th clone trooper, officer, medic, pilot, ARC trooper, ARF trooper and unassigned trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.

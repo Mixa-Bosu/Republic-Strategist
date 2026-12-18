@@ -14,7 +14,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Pirate ships:** all CR120 for now. More hulls later.
 - [ ] **Improved Animations:** I want to improve all of the animations we currently have in the menus and hub world, fix their poses, make it look more better.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
-- [ ] **Space Battles Improvements:** Small improvements to the space battles, adding a few more options and cleaning the UI up.
+- [ ] **Space Battles Improvements:** Small improvements to the space battles, adding a few more options and cleaning the UI up. Next up (Casper, Dec 18): a full space battle rework; ideas sent, waiting for his picks. (3D ships in the fleet strip done in v0.21.)
 - [ ] **Story Script Write-Out:** I want to write out the entire story, start to finish for the characters and cast.
 - [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus, you can assign him to a ship to "pay more attention to" or something).
 - [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)

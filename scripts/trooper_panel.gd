@@ -202,10 +202,11 @@ func _fill(e: Dictionary) -> void:
 	ranks.add_theme_constant_override("separation", 12)
 	_info.add_child(ranks)
 	ranks.add_child(_stat("RANK", String(r.n), Color(r.c) if t.rank != "private" else UITheme.TEXT,
-		"His rank now. Promotions come from battle experience."))
+		"His rank now. Promotions come from battle experience.", String(t.rank)))
 	var nx: Array = Game.next_rank(t) if not t.has("fell") else []
 	var nbox := _stat("NEXT RANK", String(Ranks.info(nx[0]).n) if not nx.is_empty() else "Top of the ladder", UITheme.GOLD,
-		"Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid. Copy promotions into your tracker from the Promotions tab.")
+		"Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid. Copy promotions into your tracker from the Promotions tab.",
+		String(nx[0]) if not nx.is_empty() else "")
 	if not nx.is_empty():
 		var b := UITheme.bar("gold", 12)
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
@@ -450,7 +451,42 @@ func _heading(text: String) -> Control:
 	return col
 
 
-func _stat(title: String, value: String, col: Color, help: String) -> PanelContainer:
+## The biggest font size (max..min) at which the label's text fits its
+## width. Still too long at min (Warrant Officer on a small screen): split
+## onto two lines. Only the text and font size change, never the width
+## (clip_text), so this can't feed back into another resize.
+static func _fit_font(l: Label, max_px: int, min_px: int) -> void:
+	if l.size.x <= 0.0:
+		return
+	var full := String(l.get_meta("full", l.text))
+	l.set_meta("full", full)
+	var f := l.get_theme_font("font")
+	var widest := func(text: String, px: int) -> float:
+		var w := 0.0
+		for line in text.split("\n"):
+			w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		return w
+	var text := full
+	var fs := max_px
+	while fs > min_px and widest.call(text, fs) > l.size.x:
+		fs -= 1
+	if widest.call(text, fs) > l.size.x and full.contains(" "):
+		# Two lines, split at the space nearest the middle.
+		var best := -1
+		for i in full.length():
+			if full[i] == " " and (best < 0 or absi(i - full.length() / 2) < absi(best - full.length() / 2)):
+				best = i
+		text = full.substr(0, best) + "\n" + full.substr(best + 1)
+		fs = max_px
+		while fs > min_px and widest.call(text, fs) > l.size.x:
+			fs -= 1
+	if l.text != text:
+		l.text = text
+	if l.get_theme_font_size("font_size") != fs:
+		l.add_theme_font_size_override("font_size", fs)
+
+
+func _stat(title: String, value: String, col: Color, help: String, rank := "") -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.07, 0.13, 0.9), Color(UITheme.LINE, 0.5), 5, 10))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -464,5 +500,17 @@ func _stat(title: String, value: String, col: Color, help: String) -> PanelConta
 	v.clip_text = true
 	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.tooltip_text = value
-	c.add_child(v)
+	# Long names shrink to fit their card instead of getting cut off (v0.21).
+	v.resized.connect(func(): _fit_font(v, 19, 13))
+	# Rank cards get the tracker's insignia beside the name (Casper, v0.21).
+	if rank != "" and Ranks.icon(rank) != null:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		c.add_child(row)
+		row.add_child(Ranks.badge(rank, 26))
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(v)
+	else:
+		c.add_child(v)
 	return p

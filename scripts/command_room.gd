@@ -1338,6 +1338,8 @@ func _force_dropdown(a: Dictionary) -> void:
 		hr.add_child(UITheme.label("No one aboard", 14, UITheme.MUTED))
 	else:
 		var r := Game.rank_info(String(top.get("rank", "private")))
+		if Ranks.icon(String(top.get("rank", "private"))) != null:
+			hr.add_child(Ranks.badge(String(top.get("rank", "private")), 20))
 		hr.add_child(UITheme.label(String(r.n), 14, Color(r.c)))
 		var nm := String(top.get("name", "?"))
 		if top.get("hero", false):
