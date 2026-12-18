@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.19 (Dec 18): Transmissions, core worlds, tidier side panel
+- **Transmissions** (XCOM 2 style): while you're zoomed in on the holotable, your team radios in at the top of the screen with their portrait and name plate. The lines change each time:
+  - Commander Minks: ships arriving ("Sir, we've arrived at Corellia", "Sir, Steadfast has made it to Corellia" and more), ships holding at a hostile system, worlds taken, lost or freed.
+  - Lt. Rook: droids massing, fleets launching, counter-attacks, ambushes, generals down.
+  - Sgt Hunker: space battles starting, joined, won or lost, new ships, ship reputation.
+  - Cpl Tessek: scouting finished or spotted.
+  - If a speaker has fallen, the next of the team takes over. Zoomed out or in another screen, messages wait (up to 2 minutes) and you get the short note at the bottom instead.
+- **Ships waiting for orders** slowly flash gold and blue on the map (with "? orders") and in the side panel.
+- **Selection rings:** clicking a ship highlights it and puts a small, thin, steady ring around its world. Clicking the world gives the big gold ring as before.
+- **Intel console:** the intel list is now a small terminal at the bottom of the side panel (mono font, timestamps, new lines type themselves out, blinking cursor). Ship arrivals and every radio message are logged there too.
+- **Map colour key** moved out of the side panel into the help library (new topics: Reading the map, Core worlds, Transmissions and intel).
+- **Separatist core worlds** replace the 5 "strongholds": **Geonosis** (droid foundries), **Raxus** (Separatist Parliament), **Muunilinst** (Banking Clan vaults). Take all three to win. Each one taken weakens them: droid squads cost 50% more without Geonosis, offensives come a third less often without Raxus, their income drops 25% without Muunilinst. Kamino (clone production) and Coruscant (the Senate) are marked as the Republic's core worlds. Serenno and Mustafar stay heavily fortified.
+- **Core worlds counter:** a hexagon and a number at the right of the war bar. Hover it for the list (held or taken, what each does); click one to find it on the map. Core worlds also have a small tag under their name on the holotable.
+- **Planet side panel:** "REPUBLIC CONTROLLED" (or Separatist, Hutt, Unclaimed; "· YOUR COMMAND" on yours) at the top, then Region, Income ("+40 credits every 30 min"), Supplies, People, Defences and Core world in neat rows. Forces are grouped: In orbit, On the ground, Enemy forces.
+- **Ship rows:** each ship shows a picture of its model, its class and how many are aboard. Click it for the drop-down: the ship spinning in 3D, the highest rank aboard, an **Open ship** button (a drawn ship icon instead of the old cog), its orders and a folding crew list. With nothing selected, the side panel lists all your ships; click one to fly the camera to it.
+- **Developer menu:** a Comms section to fire test transmissions (arrival, droids massing, space battle, scout report).
+
 ## v0.18 (Dec 18): UI polish pass
 - **Title:** a random story clone each time you start the game (no more rotation).
 - **Story menu:** the story panel now really slides out beside the clone instead of popping in.

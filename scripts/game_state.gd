@@ -8,6 +8,10 @@ signal message(text: String)
 signal space_battle(key: String)       # a space battle started (live)
 signal encounter(e: Dictionary)        # pirates are hailing one of your ships (live)
 signal arrived_hostile(army_id: int)   # your ship reached a hostile world and waits for orders
+## Your team radios in (v0.19, Casper): kind picks who talks and their lines
+## (see talk/transmissions.gd), info fills them in, info.text is the plain
+## version for the toast and the intel console. Live only, never while catching up.
+signal radio(kind: String, info: Dictionary)
 
 const REPUBLIC := "republic"   # you
 const ALLY := "ally"           # Republic worlds that aren't under your command
@@ -194,7 +198,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	_difficulty_worlds()
 	for pid in planets:
 		if planets[pid].owner == CIS:
-			add_army(make_droid_army(maxi(1, (3 if pid in Galaxy.CAPITALS else 1 + randi() % 2) + int(diff().squads))), CIS, pid)
+			add_army(make_droid_army(maxi(1, (3 if pid in Galaxy.STRONGHOLDS else 1 + randi() % 2) + int(diff().squads))), CIS, pid)
 		elif planets[pid].owner == HUTT:
 			add_army(make_hutt_army(HUTT_GARRISON), HUTT, pid)
 	battles.clear()
@@ -731,7 +735,7 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 		a.erase("pending_path")
 		a.stance = "siege" if hostile(p.owner) else ""
 		space.join(battles[a.planet], a)
-		_report("%s jumped into the battle over %s!" % [a.name, p.name])
+		_report("%s jumped into the battle over %s!" % [a.name, p.name], "joined", {"ship": a.name, "planet": p.name})
 		return
 	var hostile_here := hostile(p.owner) or not enemy_ships_at(a.planet).is_empty()
 	if a.get("stance", "") == "pass" and hostile_here and not path.is_empty():
@@ -743,7 +747,7 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 		a.pending_path = path.duplicate()
 		path.clear()
 		a.stance = ""
-		_report("%s is holding at the edge of %s. Pass through, scout or siege?" % [a.name, p.name])
+		_report("%s is holding at the edge of %s. Pass through, scout or siege?" % [a.name, p.name], "hostile", {"ship": a.name, "planet": p.name})
 		if not _quiet:
 			arrived_hostile.emit(a.id)
 		return
@@ -751,7 +755,7 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 		a.hop = ship_lane_turns(a, a.planet, path[0])
 		return
 	a.stance = ""
-	message.emit("%s arrived at %s." % [a.name, p.name])
+	_log("%s arrived at %s." % [a.name, p.name], "arrived", {"ship": a.name, "planet": p.name})
 	if is_small_ship(a):
 		_maybe_board(a)
 
@@ -776,9 +780,10 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
 	if faction == REPUBLIC and json_led:
 		return false   # JSON-led: your army is your real LEGO clones
-	if credits[faction] < SQUAD_COST or planets[planet_id].owner != faction:
+	var cost := squad_cost(faction)
+	if credits[faction] < cost or planets[planet_id].owner != faction:
 		return false
-	credits[faction] -= SQUAD_COST
+	credits[faction] -= cost
 	var here := armies_at(planet_id, faction)
 	# Fresh clones board the biggest ship in orbit.
 	here.sort_custom(func(x, y): return x.get("ship", "") == "venator" and y.get("ship", "") != "venator")
@@ -1188,8 +1193,9 @@ func _war_step() -> Array:
 func _income_step(offline: bool) -> void:
 	var gain := income_of(REPUBLIC)
 	credits[REPUBLIC] += gain
-	# The droid factories run slower, so you can keep up.
-	credits[CIS] += int(income_of(CIS) * float(diff().ai_income))
+	# The droid factories run slower, so you can keep up. Without the Banking
+	# Clan on Muunilinst they get a quarter less.
+	credits[CIS] += int(income_of(CIS) * float(diff().ai_income) * (1.0 if core_held("muunilinst") else 0.75))
 	_run_factories()
 	_ai_recruit()
 	_repair_ships()
@@ -1468,7 +1474,7 @@ func _siege_trouble() -> void:
 		if p.owner == CIS and randf() < 0.15:
 			var a := add_army(make_droid_army(1), CIS, pid)
 			a.name = "Droid Holdouts"
-			_report("Droid holdouts ambush your troops on %s!" % p.name)
+			_report("Droid holdouts ambush your troops on %s!" % p.name, "ambush", {"planet": p.name})
 			continue
 		if randf() < 0.10:
 			for l in p.links:
@@ -1481,7 +1487,7 @@ func _siege_trouble() -> void:
 				var c := add_army({"name": "Counter-attack", "squads": [squad]}, CIS, l)
 				c.path = [pid]
 				c.hop = lane_turns(l, pid)
-				_report("Droids from %s are counter-attacking %s!" % [planets[l].name, p.name])
+				_report("Droids from %s are counter-attacking %s!" % [planets[l].name, p.name], "counter", {"staging": planets[l].name, "planet": p.name})
 				break
 
 
@@ -1531,53 +1537,86 @@ func _update_sieges() -> void:
 				message.emit("Securing %s: %s to go." % [p.name, duration_text(capture_seconds_left(pid))])
 			continue
 		p.erase("siege")
+		var was: String = p.owner
 		p.owner = holder
 		if holder == REPUBLIC:
 			if not p.has("slots"):
 				p.slots = []
 				for i in SLOT_COUNT:
 					p.slots.append({"unlocked": i == 0, "kind": ""})
-			message.emit("%s is now under your command!" % p.name)
+			if pid in Galaxy.cis_core_ids():
+				var role := String(Galaxy.core_info(pid).short)
+				_report("%s is now under your command! That's their %s gone. Separatist core worlds left: %d." % [p.name, role, core_left()],
+					"captured_core", {"planet": p.name, "role": role, "left": core_left()})
+			else:
+				_log("%s is now under your command!" % p.name, "captured", {"planet": p.name})
 			_liberated(pid)
 			for a in rep:
 				a.stance = ""
 			_plan_counter_attack(pid)
 		else:
-			_report("The %s took %s." % [FACTION_NAME[holder], p.name])
+			if was == REPUBLIC:
+				_report("The %s took %s." % [FACTION_NAME[holder], p.name], "lost", {"planet": p.name})
+			else:
+				_report("The %s took %s." % [FACTION_NAME[holder], p.name])
 			if away.has("taken") and holder == CIS:
 				away.taken.append(p.name)
 
 
 func _check_victory() -> void:
-	var caps_left := 0
-	for c in Galaxy.CAPITALS:
-		if planets[c].owner == CIS:
-			caps_left += 1
 	var mine := 0
 	for p in planets.values():
 		if p.owner == REPUBLIC:
 			mine += 1
-	if caps_left == 0:
+	if core_left() == 0:
 		game_over = REPUBLIC
 	elif mine == 0 and phase == "campaign":
 		game_over = CIS
 
 
-func capitals_left() -> int:
+## Separatist core worlds they still hold (take them all to win).
+func core_left() -> int:
 	var n := 0
-	for c in Galaxy.CAPITALS:
-		if planets[c].owner == CIS:
+	for id in Galaxy.cis_core_ids():
+		if core_held(id):
 			n += 1
 	return n
 
 
-func _report(text: String) -> void:
-	intel.push_front({"turn": turn, "at": _now(), "text": text})
+## Do the Separatists still hold this core world?
+func core_held(id: String) -> bool:
+	return planets.has(id) and planets[id].owner == CIS
+
+
+## Droid squads cost more once Geonosis's foundries are gone.
+func squad_cost(faction: String) -> int:
+	if faction == CIS and not core_held("geonosis"):
+		return int(SQUAD_COST * 1.5)
+	return SQUAD_COST
+
+
+const INTEL_KEEP := 30            # lines kept in the intel console
+
+
+## Something worth knowing: into the intel console, with an alert beep.
+## kind (optional) lets one of your team radio it in (see the radio signal).
+func _report(text: String, kind := "", info := {}) -> void:
 	if not _quiet:
 		Sfx.play("alert", -6.0)
-	if intel.size() > 12:
-		intel.resize(12)
-	message.emit(text)
+	_log(text, kind, info)
+
+
+## A line in the intel console without the alert beep (arrivals and the like).
+func _log(text: String, kind := "", info := {}) -> void:
+	intel.push_front({"turn": turn, "at": _now(), "text": text, "kind": kind})
+	if intel.size() > INTEL_KEEP:
+		intel.resize(INTEL_KEEP)
+	if kind != "" and not _quiet and not radio.get_connections().is_empty():
+		var d: Dictionary = info.duplicate()
+		d.text = text
+		radio.emit(kind, d)
+	else:
+		message.emit(text)
 
 
 # ================================================================ Separatist AI
@@ -1615,7 +1654,8 @@ func _run_ai() -> void:
 		fleet.path = [ai_op.target]
 		fleet.hop = lane_turns(stage, ai_op.target)
 		_report("Separatist fleet launched from %s towards %s! ETA %s." % [
-			planets[stage].name, target.name, _turns(fleet.hop)])
+			planets[stage].name, target.name, _turns(fleet.hop)], "launch",
+			{"staging": planets[stage].name, "target": target.name, "eta": _turns(fleet.hop)})
 	_end_op()
 
 
@@ -1644,7 +1684,8 @@ func _plan_offensive() -> void:
 	var pick: Dictionary = options[0]
 	ai_op = {"target": pick.target, "staging": pick.staging, "launch": turn + AI_STAGING_TURNS}
 	_report("Intel: droids are massing at %s. They look to be eyeing %s." % [
-		planets[pick.staging].name, planets[pick.target].name])
+		planets[pick.staging].name, planets[pick.target].name], "massing",
+		{"staging": planets[pick.staging].name, "target": planets[pick.target].name})
 
 
 func _end_op() -> void:
@@ -1652,13 +1693,15 @@ func _end_op() -> void:
 	# One step shorter per day of war, never under 2 hours.
 	var gap_min: int = maxi(12, AI_OP_GAP[0] - floori(turn / 144.0))
 	var gap_max: int = maxi(gap_min + 4, AI_OP_GAP[1] - floori(turn / 144.0))
-	ai_next_op = turn + int(randi_range(gap_min, gap_max) * float(diff().op_gap))
+	# Without their Parliament on Raxus, offensives take longer to plan.
+	var slow := 1.0 if core_held("raxus") else 1.5
+	ai_next_op = turn + int(randi_range(gap_min, gap_max) * float(diff().op_gap) * slow)
 
 
 ## Droid factories: reinforce the staging world, then worlds you threaten.
 func _ai_recruit() -> void:
 	var guard := 0
-	while credits[CIS] >= SQUAD_COST and guard < 6:
+	while credits[CIS] >= squad_cost(CIS) and guard < 6:
 		guard += 1
 		var pid := ""
 		if not ai_op.is_empty() and planets[ai_op.staging].owner == CIS:
@@ -1685,7 +1728,7 @@ func _ai_weakest_world() -> String:
 		for a in armies:
 			if a.faction == REPUBLIC and a.get("path", []).has(pid):
 				score -= 6
-		if pid in Galaxy.CAPITALS:
+		if pid in Galaxy.STRONGHOLDS:
 			score -= 1
 		if score < best_score:
 			best_score = score
@@ -2050,10 +2093,10 @@ func story_pct() -> float:
 
 
 ## How the war is going: half the share of the galaxy you hold, half the
-## Separatist strongholds fallen.
+## Separatist core worlds taken.
 func war_pct() -> float:
 	var share: float = progress().get(REPUBLIC, 0.0)
-	var taken := float(Galaxy.CAPITALS.size() - capitals_left()) / Galaxy.CAPITALS.size()
+	var taken := float(Galaxy.CIS_CORE.size() - core_left()) / Galaxy.CIS_CORE.size()
 	return clampf(0.5 * share + 0.5 * taken, 0.0, 1.0)
 
 
@@ -2286,7 +2329,7 @@ func _maybe_general_leads(fleet: Dictionary) -> void:
 func _general_down(t: Dictionary) -> void:
 	generals_down[t.get("general", t.name)] = true
 	credits[REPUBLIC] += GENERAL_BOUNTY
-	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, GENERAL_BOUNTY])
+	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, GENERAL_BOUNTY], "general", {"general": t.name})
 	_lend_jedi()
 
 
@@ -2410,10 +2453,10 @@ func guard_fleet(pid: String) -> Array:
 		return []
 	match p.owner:
 		CIS:
-			if pid in ["geonosis", "raxus"]:
-				# The Separatist heartworlds: a Lucrehulk battleship holds orbit.
+			if pid in Galaxy.cis_core_ids():
+				# The Separatist core worlds: a Lucrehulk battleship holds orbit.
 				return [{"kind": "lucrehulk"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
-			if pid in Galaxy.CAPITALS:
+			if pid in Galaxy.STRONGHOLDS:
 				return [{"kind": "providence"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
 			return [{"kind": "munificent"}, {"kind": "vulture"}]
 		HUTT:
@@ -2425,7 +2468,9 @@ func _begin_space(pid: String, kind: String, only_army: Dictionary = {}) -> void
 	if battles.has(pid):
 		return
 	var b: Dictionary = space.start_at(pid, kind, only_army)
-	_report("⚔ Space battle over %s!" % planets[pid].name)
+	var ours := republic_ships_at(pid)
+	_report("⚔ Space battle over %s!" % planets[pid].name, "battle",
+		{"planet": planets[pid].name, "ship": ours[0].name if not ours.is_empty() else "the fleet"})
 	if not _quiet:
 		space_battle.emit(b.key)
 	changed.emit()
@@ -2447,14 +2492,14 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 	var pname: String = planets[b.pid].name
 	if won:
 		if hostile(planets[b.pid].owner):
-			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % pname)
+			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % pname, "space_won", {"planet": pname})
 		else:
-			_report("We held the skies over %s!" % pname)
+			_report("We held the skies over %s!" % pname, "space_held", {"planet": pname})
 	else:
 		if planets[b.pid].owner == REPUBLIC:
-			_report("We lost the space battle over %s. Their troops are landing!" % pname)
+			_report("We lost the space battle over %s. Their troops are landing!" % pname, "space_lost", {"planet": pname})
 		else:
-			_report("Our fleet was beaten over %s." % pname)
+			_report("Our fleet was beaten over %s." % pname, "space_lost", {"planet": pname})
 	changed.emit()
 
 
@@ -2496,7 +2541,7 @@ func _liberated(pid: String) -> void:
 		g.squads.append(sq)
 		n += sq.troopers.size()
 	p.captives = []
-	_report("%d captured troopers freed on %s!" % [n, p.name])
+	_report("%d captured troopers freed on %s!" % [n, p.name], "freed", {"planet": p.name, "n": n})
 
 
 func nearest_world(a: Dictionary) -> String:
@@ -2555,7 +2600,7 @@ func ship_rep_gain(a: Dictionary, n: int) -> void:
 	var before := ship_rep_level(a)
 	a.rep = int(a.get("rep", 0)) + n
 	if ship_rep_level(a) > before:
-		_report("%s is now %s across the sector." % [a.name, ship_rep_name(a)])
+		_report("%s is now %s across the sector." % [a.name, ship_rep_name(a)], "ship_rep", {"ship": a.name, "rep": ship_rep_name(a)})
 
 
 ## How scary your ships at a world are, summed.
@@ -2653,13 +2698,13 @@ func _run_scouting() -> void:
 		var before := intel_level(pid)
 		scouting[pid] = mini(100, before + 10)
 		if before < 100 and intel_level(pid) >= 100:
-			_report("Scouting of %s complete: we know their weak spots (+15%% damage in the space battle)." % planets[pid].name)
+			_report("Scouting of %s complete: we know their weak spots (+15%% damage in the space battle)." % planets[pid].name, "scouted", {"planet": planets[pid].name, "ship": a.name})
 		if cloaked(a):
 			continue
 		var risk := 0.02 * detectability(a) * (1.0 + intel_level(pid) / 50.0)
 		if randf() < risk:
 			a.stance = ""
-			_report("%s was spotted scouting %s!" % [a.name, planets[pid].name])
+			_report("%s was spotted scouting %s!" % [a.name, planets[pid].name], "spotted", {"ship": a.name, "planet": planets[pid].name})
 			if not enemy_ships_at(pid).is_empty():
 				_begin_space(pid, "scout", a)
 			else:
@@ -2781,7 +2826,7 @@ func _run_counter_attacks() -> void:
 			"ships": [{"kind": "munificent"}, {"kind": "vulture"}]}, CIS, from)
 		f.path = [pid]
 		f.hop = lane_turns(from, pid)
-		_report("Stage 3: the Separatists are counter-attacking %s from %s! ETA %s." % [p.name, planets[from].name, _turns(f.hop)])
+		_report("Stage 3: the Separatists are counter-attacking %s from %s! ETA %s." % [p.name, planets[from].name, _turns(f.hop)], "counter", {"planet": p.name, "staging": planets[from].name})
 
 
 # ---------------------------------------------------------------- pirates
@@ -3123,7 +3168,7 @@ func _launch_hull(pid: String, hull: String) -> void:
 	var a := add_army({"name": names[randi() % names.size()], "ship": hull, "squads": []}, REPUBLIC, pid)
 	if hull == "dropship":
 		a.modules = ["recovery"]
-	_report("%s has left the slipway at %s: a new %s!" % [a.name, planets[pid].name, HULLS[hull].name])
+	_report("%s has left the slipway at %s: a new %s!" % [a.name, planets[pid].name, HULLS[hull].name], "new_ship", {"ship": a.name, "planet": planets[pid].name, "hull": HULLS[hull].name})
 
 
 ## The fastest small ships can't defend themselves much: but Venators carry fighters.

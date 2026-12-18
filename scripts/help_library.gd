@@ -9,6 +9,23 @@ const TOPICS := [
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",
 		"Ships fly in real time. Hostile space is slower, and a ship loaded with modules may get stopped and searched on the way.",
 	]],
+	["Reading the map", "Colours, rings and symbols", [
+		"[color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the rest of the Republic, [color=#3d82dc]blue[/color] the Separatists, [color=#a36cd6]purple[/color] the Hutts. Grey worlds are unclaimed. Diamonds are space stations.",
+		"[b]Rings[/b]: a big gold ring marks the world you clicked. A small, thin ring means you clicked one of your ships (or troops) there instead. A pulsing blue ring is where droids are massing, a red one is the world they're after.",
+		"[b]Dashed lines[/b]: gold for your ships' routes, red for Separatist fleets. Brighter lanes are the big hyperspace routes, which are faster.",
+		"[b]A ship flashing gold and blue[/b] is waiting for your orders at the edge of a hostile system: click it and choose pass through, scout or siege.",
+	]],
+	["Core worlds", "What wins the war", [
+		"Every side has worlds its war depends on. For the Republic that's [b]Kamino[/b] (clone production) and [b]Coruscant[/b] (the Senate).",
+		"The Separatists have three: [b]Geonosis[/b] (droid foundries), [b]Raxus[/b] (their Parliament) and [b]Muunilinst[/b] (the Banking Clan's vaults). Take all three to win the war.",
+		"Each one you take hurts them: without Geonosis droid squads cost them half as much again, without Raxus their offensives come a third less often, and without Muunilinst their income drops by a quarter.",
+		"The hexagon and number in the war strip is how many they still hold. Hover it for the list, and click a world there to find it on the map.",
+	]],
+	["Transmissions and intel", "Your team on the radio", [
+		"While you're zoomed in on the holotable, your team radios in at the top of the screen: Commander Minks when a ship arrives, Lt. Rook when droids move, Sgt Hunker when there's a space battle, Cpl Tessek when scouting.",
+		"Zoomed out (or in another screen), the messages wait a little and play when you zoom back in. You still get a short note at the bottom of the screen.",
+		"Everything also lands in the [b]intel console[/b] at the bottom of the side panel, with the time it happened.",
+	]],
 	["Help everywhere", "Right-click anything", [
 		"Right-click any button, label or picture and it tells you what it does. Most panels also explain themselves when you hover them.",
 	]],

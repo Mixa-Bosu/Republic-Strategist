@@ -166,7 +166,10 @@ var _ships: Node3D
 var _territory: MeshInstance3D
 var _galaxy: MeshInstance3D
 var _select_ring: MeshInstance3D
+var _ship_ring: MeshInstance3D       # small flat ring: the world your selected ship is at
 var _threat_rings: Array = []
+const ORDERS_A := Color("e9b824")     # ships waiting for orders flash gold...
+const ORDERS_B := Color("4f9ae8")     # ...and blue (Casper, v0.19)
 
 
 func _ready() -> void:
@@ -292,6 +295,15 @@ func _build() -> void:
 		sl.text = ""
 		m.add_child(sl)
 		_siege_labels[pid] = sl
+		# Core worlds (v0.19): a small tag under the name.
+		if not Galaxy.core_info(pid).is_empty():
+			var cl := label.duplicate()
+			cl.font_size = 18
+			var cis: bool = pid in Galaxy.cis_core_ids()
+			cl.text = "SEPARATIST CORE" if cis else "REPUBLIC CORE"
+			cl.modulate = Color(0.55, 0.78, 1.0, 0.9) if cis else Color(1.0, 0.55, 0.5, 0.9)
+			cl.position = Vector3(0, -0.058, 0)
+			m.add_child(cl)
 
 	_lanes = MeshInstance3D.new()
 	_lanes.mesh = ImmediateMesh.new()
@@ -308,8 +320,14 @@ func _build() -> void:
 	add_child(_ships)
 
 	_select_ring = _ring(0.028, 0.033, UITheme.GOLD)
+	_ship_ring = _ring(0.02, 0.022, UITheme.GOLD)
 	for i in 2:
 		_threat_rings.append(_ring(0.034, 0.039, Game.FACTION_COLOR[Game.CIS] if i == 0 else Color("ff5050")))
+
+
+func _planet_radius(pid: String) -> float:
+	var m: MeshInstance3D = _planet_nodes[pid]
+	return (m.mesh as SphereMesh).radius if m.mesh is SphereMesh else 0.008
 
 
 func _ring(inner: float, outer: float, col: Color) -> MeshInstance3D:
@@ -389,9 +407,19 @@ func refresh() -> void:
 	_refresh_markers()
 	_refresh_ships()
 
-	_select_ring.visible = selected_planet != ""
+	# Casper (v0.19): a selected ship gets the gold highlight and its world
+	# only a small, thin, steady ring, so you can tell the two apart.
+	var ship_sel: bool = not selected_army.is_empty() and selected_army.get("planet", "") == selected_planet
+	_select_ring.visible = selected_planet != "" and not ship_sel
+	_ship_ring.visible = selected_planet != "" and ship_sel
 	if selected_planet != "":
 		_select_ring.position = planet_pos(selected_planet)
+		_ship_ring.position = planet_pos(selected_planet)
+		if ship_sel:
+			var pr := _planet_radius(selected_planet)
+			var t: TorusMesh = _ship_ring.mesh
+			t.inner_radius = pr + 0.004
+			t.outer_radius = pr + 0.0058
 	var op: Dictionary = Game.ai_op
 	_threat_rings[0].visible = not op.is_empty()
 	_threat_rings[1].visible = not op.is_empty()
@@ -520,20 +548,26 @@ func _refresh_ships() -> void:
 			eta.render_priority = 13
 			eta.position = Vector3(0, 0.025, 0)
 			n.add_child(eta)
-			e = {"node": n, "eta": eta, "kind": kind, "col": Color.BLACK}
+			e = {"node": n, "eta": eta, "kind": kind, "col": Color.BLACK, "mat": null, "flash": false}
 			_ship_nodes[a.id] = e
 		if e.col != col:
-			tint(e.node, glow(col, 0.95))
+			e.mat = glow(col, 0.95)
+			tint(e.node, e.mat)
 			e.col = col
 			e.eta.material_override = null
 		e.eta.text = "%s ▸" % GS.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
+		e.flash = false
 		if a.faction == Game.REPUBLIC:
 			if a.get("interdicted", false):
 				e.eta.text = "☠ pirates"
 			elif Game.awaiting_orders(a):
 				e.eta.text = "? orders"
+				e.flash = true   # slowly flashes gold and blue (_process), selected or not
 			elif a.get("stance", "") == "scout":
 				e.eta.text = "🔭 %d%%" % Game.intel_level(a.planet)
+		if not e.flash:
+			e.mat.albedo_color = Color(col, 0.95)
+			e.mat.emission = col
 		e.eta.modulate = col
 	for id in _ship_nodes.keys():
 		if not seen.has(id):
@@ -625,10 +659,17 @@ func _process(delta: float) -> void:
 		r.scale = Vector3.ONE * pulse
 	(_territory.material_override as ShaderMaterial).set_shader_parameter("time", _time)
 	(_galaxy.material_override as ShaderMaterial).set_shader_parameter("time", _time)
+	var wave := 0.5 + 0.5 * sin(_time * 2.6)
+	var flash_col := ORDERS_A.lerp(ORDERS_B, wave)
 	for id in _ship_nodes:
 		var a := Game.army_by_id(id)
 		if a.is_empty():
 			continue
+		var se: Dictionary = _ship_nodes[id]
+		if se.flash and se.mat != null:
+			se.mat.albedo_color = Color(flash_col, 0.95)
+			se.mat.emission = flash_col
+			se.eta.modulate = flash_col.lightened(0.2)
 		var node: Node3D = _ship_nodes[id].node
 		var target := ship_target(a)
 		var new_pos := node.position.lerp(target, clamp(delta * 3.0, 0.0, 1.0))

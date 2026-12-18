@@ -104,6 +104,24 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 		"weak":
 			ci.draw_arc(c, s * 0.6, 0, TAU, 24, col, w)
 			ci.draw_polyline(PackedVector2Array([P.call(0.05, -0.6), P.call(-0.15, -0.15), P.call(0.15, 0.1), P.call(-0.05, 0.6)]), col, w, true)
+		"core":
+			# A core world (v0.19): hexagon with a hexagonal heart and six spokes.
+			var outer := PackedVector2Array()
+			var inner := PackedVector2Array()
+			for k in 7:
+				var a := TAU * k / 6.0 + PI / 6.0
+				outer.append(c + Vector2(cos(a), sin(a)) * s * 0.85)
+				inner.append(c + Vector2(cos(a), sin(a)) * s * 0.36)
+			ci.draw_polyline(outer, col, w, true)
+			ci.draw_colored_polygon(inner.slice(0, 6), col)
+			for k in 6:
+				var a := TAU * k / 6.0 + PI / 6.0
+				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * 0.46, c + Vector2(cos(a), sin(a)) * s * 0.72, Color(col, 0.7), w * 0.7)
+		"ship_open":
+			# The "open ship" button (replaces the cog): a hull in a frame.
+			ci.draw_rect(Rect2(P.call(-0.85, -0.6), Vector2(1.7, 1.2) * s), Color(col, 0.6), false, w * 0.7)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.6, 0.0), P.call(0.45, -0.32), P.call(0.65, 0.0), P.call(0.45, 0.32)]), col)
+			ci.draw_line(P.call(-0.2, -0.12), P.call(-0.05, -0.34), col, w)
 		"capital":
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.8), P.call(0.5, 0.7), P.call(0, 0.5), P.call(-0.5, 0.7)]), col)
 		"frigate":

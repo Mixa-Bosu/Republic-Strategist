@@ -59,6 +59,12 @@ func _ready() -> void:
 	room.ship_requested.connect(_open_ship)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
+	# Transmissions wait while a full-screen panel covers the map (v0.19).
+	room.covered = func() -> bool:
+		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu]:
+			if c != null and is_instance_valid(c) and c.visible:
+				return true
+		return false
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -397,8 +403,7 @@ func _on_arrived_hostile(id: int) -> void:
 	room.selected_army = a
 	room.selected_planet = a.planet
 	room.refresh()
-	room.toast("%s is at the edge of %s. Pass through, scout or siege?" % [a.name, Game.planets[a.planet].name])
-	Sfx.play("alert")
+	# (The heads-up itself comes over the radio now: see Transmissions.)
 
 
 func _on_encounter(e: Dictionary) -> void:

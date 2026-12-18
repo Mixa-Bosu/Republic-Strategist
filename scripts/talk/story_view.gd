@@ -54,7 +54,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	root.add_child(top)
-	var w := _meter("WAR EFFORT", "Half how much of the galaxy the Republic holds, half the Separatist strongholds you've taken. 100% = the sector is won.", "blue")
+	var w := _meter("WAR EFFORT", "Half how much of the galaxy the Republic holds, half the Separatist core worlds you've taken (Geonosis, Raxus, Muunilinst). 100% = the sector is won.", "blue")
 	_war = w[0]
 	_war_lbl = w[1]
 	top.add_child(w[2])

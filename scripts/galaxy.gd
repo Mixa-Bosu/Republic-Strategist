@@ -260,8 +260,39 @@ static func module_name(id: String) -> String:
 	return MODULES.get(id, {}).get("name", id)
 
 
-## Separatist strongholds: take all of these to win the war.
-const CAPITALS := ["raxus", "geonosis", "muunilinst", "serenno", "mustafar"]
+## Separatist core worlds (Casper, v0.19): the worlds that keep the droid war
+## machine running, the way Kamino (clones) and Coruscant (the Senate) keep the
+## Republic's. Take all of them to win the war. Each one you take hurts them.
+const CIS_CORE := [
+	{"id": "geonosis", "role": "Droid foundries", "short": "droid foundries", "about": "Where the droid armies are built.",
+		"effect": "Droid squads cost them half as much again."},
+	{"id": "raxus", "role": "Separatist Parliament", "short": "Parliament", "about": "The Confederacy's capital. It rallies their worlds and plans their offensives.",
+		"effect": "Their offensives come a third less often."},
+	{"id": "muunilinst", "role": "Banking Clan vaults", "short": "Banking Clan vaults", "about": "The InterGalactic Banking Clan bankrolls the war.",
+		"effect": "Their income drops by a quarter."},
+]
+
+## The Republic's own core worlds (shown on the planet panel).
+const REPUBLIC_CORE := [
+	{"id": "kamino", "role": "Clone production", "about": "Every clone in your army started out here."},
+	{"id": "coruscant", "role": "The Senate", "about": "Diplomacy, and the Republic's capital."},
+]
+
+## Worlds the Separatists guard hardest: bigger garrisons and a flagship in
+## orbit. The core worlds plus Dooku's Serenno and Mustafar.
+const STRONGHOLDS := ["raxus", "geonosis", "muunilinst", "serenno", "mustafar"]
+
+
+static func cis_core_ids() -> Array:
+	return CIS_CORE.map(func(c): return c.id)
+
+
+## The core-world entry for a planet (Separatist or Republic), or {}.
+static func core_info(pid: String) -> Dictionary:
+	for c in CIS_CORE + REPUBLIC_CORE:
+		if c.id == pid:
+			return c
+	return {}
 
 
 static func region_of(pos: Vector2) -> String:

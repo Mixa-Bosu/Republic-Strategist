@@ -66,7 +66,7 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 	name.clip_text = true
 	col.add_child(name)
 	var lvl: int = Game.ship_rep_level(a)
-	col.add_child(UITheme.label("%s  ·  %s %s" % [Game.HULLS[a.ship].name if Game.HULLS.has(a.ship) else {"mixoo": "Republic frigate", "frigate": "Republic frigate"}.get(a.ship, a.ship), "★".repeat(lvl) + "☆".repeat(4 - lvl), Game.ship_rep_name(a)], 12, UITheme.GOLD))
+	col.add_child(UITheme.label("%s  ·  %s %s" % [hull_name(a), "★".repeat(lvl) + "☆".repeat(4 - lvl), Game.ship_rep_name(a)], 12, UITheme.GOLD))
 	col.add_child(UITheme.label("%s  ·  %d / %d aboard" % [where(a), Game.army_size(a), Game.ship_capacity(a)], 12, UITheme.MUTED))
 	var hf: float = float(a.get("hull", SpaceStats.max_hull(a))) / SpaceStats.max_hull(a)
 	var bar := Control.new()
@@ -87,6 +87,14 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 		ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mods.add_child(ib)
 	return panel
+
+
+## The ship's class name (Venator, Republic frigate...).
+static func hull_name(a: Dictionary) -> String:
+	var k: String = a.get("ship", "")
+	if Game.HULLS.has(k):
+		return Game.HULLS[k].name
+	return {"mixoo": "Republic frigate", "frigate": "Republic frigate"}.get(k, k.capitalize())
 
 
 static func where(a: Dictionary) -> String:

@@ -92,6 +92,12 @@ func _ready() -> void:
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 	])
+	_section(body, "COMMS (v0.19)", [
+		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
+		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
+		["Space battle chatter", func(): return _radio("battle"), "Sgt Hunker calls in a space battle (just the transmission)."],
+		["Scout report", func(): return _radio("scouted"), "Cpl Tessek reports a finished scouting run (just the transmission)."],
+	])
 	_section(body, "CREDITS & STORY", [
 		["+1000 credits", _cash, "Free money."],
 		["+100 supplies", _supplies, "Free supplies."],
@@ -461,6 +467,22 @@ func _drop() -> String:
 	Game.last_drop_day = ""
 	Game.catch_up(false)
 	return "The daily supply drop is ready again."
+
+
+## Fire a transmission with made-up but plausible details. Only the radio:
+## nothing in the campaign changes.
+func _radio(kind: String) -> String:
+	var ships := _ships()
+	var ship: String = ships[0].name if not ships.is_empty() else "Mixoo-1"
+	var here: String = Game.planets[Game.HOME].name
+	var cis := Game.planets.keys().filter(func(id): return Game.planets[id].owner == Game.CIS)
+	var foe: String = Game.planets[cis[randi() % cis.size()]].name if not cis.is_empty() else "Geonosis"
+	var info := {"ship": ship, "planet": here, "staging": foe, "target": here}
+	if kind in ["battle", "scouted"]:
+		info.planet = foe
+	info.text = "%s: test transmission." % kind
+	Game.radio.emit(kind, info)
+	return "Transmission sent. Close this menu and zoom in on the map to see it."
 
 
 func _checkin() -> String:
