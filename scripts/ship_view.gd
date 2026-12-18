@@ -1,6 +1,7 @@
 extends Control
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
+const SC := preload("res://scripts/space_combat.gd")
 ## The ship manager: one of your ships up close. The hull turns slowly in the
 ## middle with its module hardpoints laid out around it (like the build slots
 ## around a planet); click a hardpoint to fit, order or strip a module. The
@@ -437,6 +438,8 @@ func _tactics_page(a: Dictionary) -> void:
 		txt.add_child(UITheme.label(cd if ab.lvl <= lvl else "Unlocks at %s (%d reputation)" % [Game.REP_NAMES[ab.lvl], Game.REP_LEVELS[ab.lvl]], 11, UITheme.GOLD if ab.lvl > lvl else Color("6fd36f")))
 	if Galaxy.abilities_of(a.ship).is_empty():
 		_right.add_child(UITheme.label("This hull has no special abilities.", 13, UITheme.MUTED))
+	if SC.is_carrier(a.ship):
+		_flight_deck(a)
 	_section("DOCTRINE", "how the captain picks targets")
 	var drow := HFlowContainer.new()
 	drow.add_theme_constant_override("h_separation", 6)
@@ -467,6 +470,43 @@ func _tactics_page(a: Dictionary) -> void:
 				_rebuild())
 			frow.add_child(ib)
 		_right.add_child(UITheme.label("The fleet opens every space battle in this formation.", 12, UITheme.MUTED, true))
+
+
+## What this carrier can put in the air (v0.23).
+func _flight_deck(a: Dictionary) -> void:
+	var car: Dictionary = SC.CARRIERS[a.ship]
+	var bays: int = int(car.bays) + (1 if Game.ship_has(a, "flight_deck") else 0)
+	_section("FLIGHT DECK", "%d bays · readied in battle for supplies" % bays)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
+	_right.add_child(row)
+	for k in car.types:
+		var sq: Dictionary = SC.SQUADRONS[k]
+		var st: Dictionary = SC.SHIPS[k]
+		var locked: bool = sq.has("needs") and not Game.ship_has(a, sq.needs)
+		var bt := ShipButton.new(String(k), "", 84)
+		bt.caption = "LOCKED" if locked else "%d SUP" % int(sq.supplies)
+		bt.locked = locked
+		bt.accent = UITheme.GOLD
+		bt.tooltip_text = "%s  ·  %s\n%s\n%d craft  ·  %d supplies  ·  on the deck for %s%s" % [st.name, sq.role, sq.about, int(st.craft), int(sq.supplies),
+			GS.duration_text(float(sq.prep)), ("\nNeeds the %s module." % Galaxy.module_name(sq.needs)) if locked else ""]
+		row.add_child(bt)
+	var extras := []
+	if car.has("ready"):
+		extras.append("One %s flight waits on deck at the start of every battle, free." % SC.SQUADRONS[car.ready].short)
+	extras.append("Pick a squadron in battle: the deck crews ready it, then it launches as one group you command. Lost craft are gone for good; a squadron that docks is repaired and topped up for supplies.")
+	_right.add_child(UITheme.label(" ".join(extras), 12, UITheme.MUTED, true))
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 10)
+	_right.add_child(brow)
+	var bb := UITheme.button("AUTO budget: %d supplies a battle" % Game.space.auto_budget(), func():
+		var i := SC.AUTO_BUDGETS.find(Game.space.auto_budget())
+		Game.eco.sq_budget = SC.AUTO_BUDGETS[(i + 1) % SC.AUTO_BUDGETS.size()]
+		Game.queue_save()
+		_rebuild())
+	bb.tooltip_text = "How many supplies AUTO (and your captains while you're away) may spend on squadrons in one battle. Click to change: 0, 30, 60 or 120."
+	brow.add_child(bb)
 
 
 # ---- service page
@@ -505,6 +545,9 @@ func _service_page(a: Dictionary) -> void:
 		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(pl)
 	_section("RECORD")
+	var awards := int(a.get("awards", 0))
+	if awards > 0:
+		_right.add_child(UITheme.label("★ Ship of the battle x%d" % awards, 14, UITheme.GOLD))
 	_right.add_child(UITheme.label("Hull %d / %d  ·  %d module slots  ·  %d berths" % [int(a.get("hull", SpaceStats.max_hull(a))), int(SpaceStats.max_hull(a)), Game.module_slots(a), Game.ship_capacity(a)], 13, UITheme.TEXT, true))
 	if a.get("fleet", -1) != -1:
 		_right.add_child(UITheme.label("Sails with %s." % Game.fleet_name(a), 13, UITheme.TEXT))
@@ -650,6 +693,8 @@ func _slot_menu(i: int, bt: Control) -> void:
 		for id in Galaxy.MODULES:
 			var m: Dictionary = Galaxy.MODULES[id]
 			if Game.ship_has(a, id) or orders.any(func(o): return o.id == id):
+				continue
+			if m.get("carrier", false) and not SC.is_carrier(a.ship):
 				continue
 			var dark: bool = m.get("dark", false)
 			if dark and not dark_here:

@@ -85,6 +85,20 @@ const TOPICS := [
 		"A destroyed ship's crew bails out in escape pods. A recovery bay (or a dropship) can pick them up; otherwise they land on the nearest world, and droid worlds capture them.",
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],
+	["Fighter squadrons", "Flight decks, supplies, bombers", [
+		"Venators (and command ships) carry fighters. Select the carrier in a space battle and the [b]flight deck[/b] opens above the fleet strip. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
+		"[b]V-19 Torrents[/b] are cheap and quick to ready. [b]V-wings[/b] are the best dogfighters. [b]ARC-170s[/b] do a bit of everything. [b]Y-wing bombers[/b] wreck big ships and hardpoints, but need the Ordnance bay module and an escort.",
+		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
+		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",
+		"A squadron that never launched is refunded in full. Squadrons that survive a won battle give half their supplies back. If the carrier's hangar hardpoint is destroyed, nothing more launches from her.",
+		"With AUTO on (or while you're away) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle. Each Venator also keeps one ARC-170 flight on deck, free, at the start of every battle.",
+	]],
+	["Enemy admirals", "Named flagships and what they do", [
+		"Heavily defended worlds have a named admiral on the flagship. Some are droids, some aren't. At 75% intel their name and habit show on the world's panel before you attack.",
+		"Each one fights differently: one makes every ship a veteran, one shields the flagship behind escorts, one runs when the hull gets low, one has a tougher flagship, one comes out to hunt, one floods the sky with fighters.",
+		"Break the flagship and the admiral may go down with it, get away in a pod, or be taken alive if the flagship is only crippled when you win. There's a bounty either way.",
+		"After a win with two or more of your ships, the one that did the most gets [b]ship of the battle[/b]: extra reputation and a mark on her record.",
+	]],
 	["Ships", "Modules, fleets and reputation", [
 		"Open a ship to change modules, paint, crew and tactics. At a shipyard modules fit instantly; elsewhere you order parts by courier.",
 		"Group ships at the same world into a fleet so they move and fight together.",

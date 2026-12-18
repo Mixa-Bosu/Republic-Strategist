@@ -90,10 +90,10 @@ func _ready() -> void:
 		["Pods: friendly", func(): return _pods(false), "A squad's escape pods land on one of your worlds."],
 		["Pods: captured", func(): return _pods(true), "A squad's escape pods come down on a droid world and get captured."],
 	])
-	_section(body, "SPACE TEST (v0.22)", [
-		["Test: loose world", func(): return _space_test("loose"), "A throwaway space battle against a loosely held Separatist world (1-2 h). Nothing is kept. Use SPEED on the battle map to run it faster."],
+	_section(body, "SPACE TEST (v0.23)", [
+		["Test: loose world", func(): return _space_test("loose"), "A throwaway space battle against a loosely held Separatist world (1-2 h). Nothing is kept, and squadrons are free. Use SPEED on the battle map to run it faster."],
 		["Test: medium world", func(): return _space_test("medium"), "A throwaway space battle against medium defences (2-3 h): at least one capital ship."],
-		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a planetary shield and reinforcements."],
+		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a named admiral, a planetary shield and reinforcements."],
 		["Fleet: Standard", _cycle_fleet, "Which test fleet you bring: Small (Venator + Mixoo-1), Standard (2 Venators, a frigate, Mixoo-1) or Big (5 Venators, a command ship, 2 frigates, Mixoo-1)."],
 	])
 	var tsec: Node = body.get_child(body.get_child_count() - 1)

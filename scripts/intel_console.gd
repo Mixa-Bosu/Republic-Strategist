@@ -9,8 +9,9 @@ const MONO_PATH := "res://assets/fonts/ShareTechMono.ttf"
 const HEIGHT := 150.0
 
 ## Colours by what the line is about.
-const BAD := ["massing", "launch", "counter", "ambush", "lost", "space_lost", "spotted", "battle", "hostile", "broke"]
-const GOOD := ["captured", "captured_core", "space_won", "space_held", "freed", "general", "scouted", "new_ship", "ship_rep", "delivered", "built", "healed", "fighters", "courier", "intel_bought"]
+const BAD := ["massing", "launch", "counter", "ambush", "lost", "space_lost", "spotted", "battle", "hostile", "broke", "admiral_fled"]
+const GOOD := ["captured", "captured_core", "space_won", "space_held", "freed", "general", "scouted", "new_ship", "ship_rep", "delivered", "built", "healed", "fighters", "courier", "intel_bought",
+	"ship_award", "admiral_down", "admiral_taken"]
 const C_TIME := "4f6a8a"
 const C_BAD := "ff9a5a"
 const C_GOOD := "9be38a"

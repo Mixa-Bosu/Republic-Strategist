@@ -45,6 +45,11 @@ const SPEAKERS := {
 	"flagship_down": ["hunker", "rook", "minks"],
 	"orbit_held": ["hunker", "minks", "rook"],
 	"shield_down": ["hunker", "rook", "minks"],
+	# v0.23 squadrons and admirals
+	"ship_award": ["hunker", "minks", "rook"],
+	"admiral_down": ["rook", "hunker", "minks"],
+	"admiral_taken": ["rook", "minks", "hunker"],
+	"admiral_fled": ["rook", "hunker", "minks"],
 }
 
 ## Typing-blip pitch per speaker, so each one sounds a bit different.
@@ -244,6 +249,39 @@ const LINES := {
 		"rook": ["Shield's down on {planet}. Get the gunships ready."],
 		"*": ["The planetary shield over {planet} is down."],
 	},
+	"ship_award": {
+		"hunker": [
+			"Ship of the battle over {planet}: {ship}! Told you she had it in her, sir.",
+			"{ship} did the heavy lifting over {planet}, sir. I'm painting a kill mark on her myself.",
+			"The crews voted, sir. {ship} takes ship of the battle. Drinks are on her captain.",
+		],
+		"minks": ["{ship} carried the day over {planet}, sir. I've put her crew in for a commendation."],
+		"*": ["Ship of the battle over {planet}: {ship}."],
+	},
+	"admiral_down": {
+		"rook": [
+			"{admiral} went down with the flagship over {planet}. One less of them. Good.",
+			"Confirmed: {admiral} is gone. No pod, no signal. That's how it should be.",
+		],
+		"hunker": ["{admiral}'s flagship just came apart over {planet}, sir! Nobody walks away from that. Well. Maybe me."],
+		"*": ["{admiral} went down with the flagship over {planet}."],
+	},
+	"admiral_taken": {
+		"rook": [
+			"We pulled {admiral} off the wreck over {planet}. Alive. Intelligence can have what's left when I'm done asking questions.",
+			"{admiral} is in our brig, sir. Didn't even make it to a pod.",
+		],
+		"minks": ["Sir, {admiral} was taken alive from the flagship over {planet}. That's a real prize."],
+		"*": ["{admiral} was captured over {planet}."],
+	},
+	"admiral_fled": {
+		"rook": [
+			"{admiral} got out of {planet}. Ran while the droids covered it. We'll meet again.",
+			"{admiral} slipped away from {planet}, sir. I don't forget names.",
+		],
+		"hunker": ["{admiral} jumped out of {planet} before we could pin the flagship, sir. Slippery one."],
+		"*": ["{admiral} escaped from {planet}."],
+	},
 	"intel_bought": {
 		"vale": ["The Bothans came through, sir. {planet}'s file is updated: {pct}% now.", "Intel on {planet} just came in, sir. {pct}%. Worth every credit."],
 		"tessek": ["Got the Bothans' report on {planet}. {pct}%. I'd still rather see it myself."],
@@ -257,7 +295,7 @@ const LINES := {
 
 ## Catch-up after you've been away (v0.20): the order things are told in,
 ## and what's said when the same thing happened more than once.
-const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "general",
+const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
 	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined"]
 const CATCHUP_MAX := 6

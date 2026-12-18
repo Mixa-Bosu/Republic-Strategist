@@ -30,6 +30,7 @@ const SHIP_MODELS := {
 	"gunboat": ["res://assets/models/gunboat.glb"],
 	"ywing": ["res://assets/models/ywing.glb"],
 	"vwing": ["res://assets/models/vwing.glb"],
+	"v19": ["res://assets/models/v19_torrent.glb"],
 	"pirate_frigate": ["res://assets/models/cr120.glb"],
 	"corsair": ["res://assets/models/cr120.glb"],
 }

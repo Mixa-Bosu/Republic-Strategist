@@ -18,6 +18,12 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## orbit zone, planetary shield), hardpoint markers on big ships (right-click
 ## one to aim at it), fires and hull breaches as ships take damage, crippled
 ## ships tumbling adrift, and a follow camera (F).
+##
+## v0.23 (part 2): squadrons are clusters of small craft that lose one each
+## time a craft is shot down. Select a carrier for its FLIGHT DECK panel:
+## pick a squadron to ready (supplies), watch the deck crews work, and it
+## launches. Squadrons take orders like ships, plus Escort and Return to
+## hangar. Heavy flagships carry a named admiral.
 
 signal closed
 
@@ -110,6 +116,18 @@ var _hover_uid := -1         # the enemy ship under the mouse
 var _bubble: MeshInstance3D  # the planetary shield around the planet
 var _bubble_on := false
 var _speed_btn: Button       # test battles only: run the fight faster
+# Flight deck (v0.23)
+var _hangar: PanelContainer
+var _hangar_title: Label
+var _hangar_types: HBoxContainer
+var _hangar_sig := ""
+var _hangar_btns := []       # [{btn, kind}]
+var _deck: Control           # the bays, custom drawn and clickable
+var _deck_slots := []        # [{rect, type, i / uid}]
+var _budget_btn: Button
+const HANGAR_H := 168.0
+## Where each craft sits in its squadron's formation (across, back), in craft lengths.
+const SLOTS := [Vector2(0, 0), Vector2(-1, -1), Vector2(1, -1), Vector2(0, -2), Vector2(-2, -2), Vector2(2, -2), Vector2(-1, -3), Vector2(1, -3)]
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
 
 
@@ -463,6 +481,7 @@ func _clear() -> void:
 	_markers.clear()
 	_strip_sig = ""
 	_last_sig = ""
+	_hangar_sig = ""
 	_close_popup()
 	_follow = -1
 	_hover_hp = {}
@@ -559,6 +578,8 @@ func close() -> void:
 # ================================================================ ship models
 
 func _make_unit(u: Dictionary) -> Dictionary:
+	if SC.is_squadron(u):
+		return _make_cluster(u)
 	var node := Node3D.new()
 	add_child(node)
 	var size: float = SC.stats(u.kind).size * 3.0
@@ -607,7 +628,14 @@ func _process(delta: float) -> void:
 		var v: Dictionary = _units[u.id]
 		if not alive:
 			if v.node.visible:
-				_explode(v.node.position, u.get("gone", false), v.size)
+				if v.has("craft"):
+					# A squadron: landed (no bang), jumped out, or its last craft went.
+					for c in v.craft:
+						if u.get("docked", false):
+							continue
+						_craft_boom(c.node.global_position, v.csize, u.get("gone", false))
+				else:
+					_explode(v.node.position, u.get("gone", false), v.size)
 				v.node.visible = false
 				_sel.erase(u.id)
 			continue
@@ -632,7 +660,9 @@ func _process(delta: float) -> void:
 		if mode == "defence":
 			look = Vector3(0, 0, -1)   # face out, towards where they'll come from
 		if look.length() > 0.01 and SC.stats(u.kind).speed > 0.0:
-			v.node.rotation.y = lerp_angle(v.node.rotation.y, atan2(look.x, look.z), clampf(delta * 1.5, 0.0, 1.0))
+			v.node.rotation.y = lerp_angle(v.node.rotation.y, atan2(look.x, look.z), clampf(delta * (2.6 if v.has("craft") else 1.5), 0.0, 1.0))
+		if v.has("craft"):
+			_update_cluster(u, v, delta, u.get("firing", false) and not tgt.is_empty())
 		# Visible shots: a bolt every so often while the ship is firing.
 		if u.get("firing", false) and not tgt.is_empty():
 			_fire_cd[u.id] = _fire_cd.get(u.id, randf()) - delta
@@ -640,7 +670,10 @@ func _process(delta: float) -> void:
 				var fighter: bool = SC.stats(u.kind).get("fighter", false)
 				_fire_cd[u.id] = randf_range(0.4, 1.3) if not fighter else randf_range(0.15, 0.4)
 				var hot: bool = float(u.get("fx", {}).get("broadside", 0.0)) > b.last
-				_bolt(v.node.position, to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), fighter)
+				var from: Vector3 = v.node.position
+				if v.has("craft") and not v.craft.is_empty():
+					from = v.craft.pick_random().node.global_position
+				_bolt(from, to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), fighter)
 				if hot:
 					_bolt(v.node.position + Vector3(0.3, 0, 0), to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), false)
 	if _wheel.visible:
@@ -963,6 +996,21 @@ func _command(at: Vector2) -> void:
 			_order_selected({"type": "focus", "target": hu.id, "hp": hp.i})
 			_toast("Aiming at %s's %s." % [hu.name, String(SC.HP[h.k].name).to_lower()])
 			return
+	# Squadrons: right-click one of your ships to escort it.
+	var friend := _unit_at(at, true)
+	if friend != -1 and not _sel.has(friend):
+		var ward: Dictionary = Game.space.unit_by_id(b, friend)
+		var n := 0
+		for id in _sel:
+			var su: Dictionary = Game.space.unit_by_id(b, id)
+			if not su.is_empty() and SC.is_squadron(su):
+				su.order = {"type": "escort", "target": friend, "player": true}
+				n += 1
+		if n > 0:
+			_markers.append({"pos": _units[friend].node.position, "t": 0.0, "col": FRIEND, "kind": "attack", "unit": friend})
+			_toast("%s escorting %s." % ["Squadron" if n == 1 else "%d squadrons" % n, ward.name])
+			Sfx.play("ui_confirm")
+			return
 	var foe := _unit_at(at, false)
 	if foe != -1:
 		var fu: Dictionary = Game.space.unit_by_id(b, foe)
@@ -1090,7 +1138,14 @@ func _open_wheel(id: int) -> void:
 func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
 	var out := []
 	var o: String = u.order.get("type", "attack")
-	if u.speed > 0.0:
+	if SC.is_squadron(u):
+		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The squadron flies there and holds, firing at anything in range.", "active": o == "move"})
+		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Hunt on their own, picking targets by their doctrine.", "active": o == "attack"})
+		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Circle here. Still shoots whatever comes into range.", "active": o == "hold"})
+		if u.has("carrier"):
+			out.append({"id": "escort", "icon": "escort", "title": "Escort the carrier", "kind": "Order", "about": "Stay with their carrier and jump anything that comes near her. Right-click any of your ships to escort that one instead.", "active": o == "escort"})
+		out.append({"id": "dock", "icon": "dock", "title": "Return to hangar", "kind": "Order", "about": "Land to repair and rearm. Lost craft are replaced from the carrier's spares for supplies, then the squadron launches again.", "active": o == "dock"})
+	elif u.speed > 0.0:
 		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The ship flies there and holds, firing at anything in range.", "active": o == "move"})
 		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Fight on its own, picking targets by its doctrine.", "active": o == "attack"})
 		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Stop and hold here. Still shoots whatever comes into range.", "active": o == "hold"})
@@ -1136,6 +1191,10 @@ func _wheel_picked(it: Dictionary) -> void:
 			_order_selected({"type": "rescue"})
 		"retreat":
 			_order_selected({"type": "retreat"})
+		"dock":
+			_dock_selected()
+		"escort":
+			_order_selected({"type": "escort"})
 		"doctrine":
 			_open_doctrines(_card)
 		"follow":
@@ -1329,6 +1388,54 @@ func _build_ui() -> void:
 	_ab_row.add_theme_constant_override("separation", 6)
 	abcol.add_child(_ab_row)
 
+	# ---- flight deck (v0.23): right of the unit card, above the fleet strip.
+	# Shown when one of your carriers is selected.
+	_hangar = PanelContainer.new()
+	_hangar.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.GOLD, 0.6), 8))
+	_hangar.anchor_top = 1
+	_hangar.anchor_bottom = 1
+	_hangar.offset_left = 12 + 470 + 10
+	_hangar.offset_right = 12 + 470 + 10 + 448
+	_hangar.offset_top = -12 - 92 - 28 - HANGAR_H
+	_hangar.offset_bottom = -12 - 92 - 28
+	_hangar.visible = false
+	root.add_child(_hangar)
+	var hcol := VBoxContainer.new()
+	hcol.add_theme_constant_override("separation", 4)
+	_hangar.add_child(hcol)
+	var hhead := HBoxContainer.new()
+	hcol.add_child(hhead)
+	_hangar_title = UITheme.label("FLIGHT DECK", 13, UITheme.GOLD)
+	_hangar_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hangar_title.clip_text = true
+	hhead.add_child(_hangar_title)
+	_budget_btn = UITheme.button("AUTO: 30 SUP", func():
+		var i := SC.AUTO_BUDGETS.find(Game.space.auto_budget())
+		Game.eco.sq_budget = SC.AUTO_BUDGETS[(i + 1) % SC.AUTO_BUDGETS.size()]
+		Game.queue_save()
+		_toast("AUTO may spend up to %d supplies on squadrons in a battle." % Game.space.auto_budget()))
+	_budget_btn.add_theme_font_size_override("font_size", 11)
+	_budget_btn.custom_minimum_size = Vector2(112, 22)
+	_budget_btn.tooltip_text = "How many supplies AUTO (and your captains while you're away) may spend on squadrons and replacement craft in one battle. Click to change: 0, 30, 60 or 120. What you order by hand is up to you."
+	hhead.add_child(_budget_btn)
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 6)
+	hcol.add_child(hrow)
+	_hangar_types = HBoxContainer.new()
+	_hangar_types.add_theme_constant_override("separation", 6)
+	hrow.add_child(_hangar_types)
+	var hhelp := UITheme.label("Pick a squadron to ready. It costs supplies, takes the deck crews a while, then launches as one group you command.", 10, UITheme.MUTED, true)
+	hhelp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hhelp.custom_minimum_size.x = 120
+	hrow.add_child(hhelp)
+	_deck = Control.new()
+	_deck.custom_minimum_size = Vector2(430, 46)
+	_deck.mouse_filter = Control.MOUSE_FILTER_STOP
+	_deck.draw.connect(_draw_deck)
+	_deck.gui_input.connect(_deck_input)
+	hcol.add_child(_deck)
+	hcol.add_child(UITheme.label("Bays · click: select it, or launch the one on deck · right-click: call it back / stand it down", 10, Color(UITheme.MUTED, 0.8)))
+
 	# ---- bottom left: the unit card (3D model, name, bars, orders)
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.65), 8))
@@ -1510,6 +1617,7 @@ func _update_hud(b: Dictionary) -> void:
 	_update_card(b, u)
 	_update_abilities(b)
 	_update_strip(b)
+	_update_hangar(b, u)
 
 
 # ---- unit card
@@ -1530,7 +1638,13 @@ func _rebuild_card(b: Dictionary, u: Dictionary) -> void:
 		_card_class.text = "Click one of your ships, or drag a box around several."
 		_card_status.text = ""
 		return
-	if mode == "battle" and u.speed > 0.0:
+	if mode == "battle" and SC.is_squadron(u):
+		_cmd(_cmd_row, "attack", "Engage (hunt by doctrine)", func(): _order_selected({"type": "attack"}))
+		_cmd(_cmd_row, "hold", "Hold position", func(): _order_selected({"type": "hold"}))
+		if u.has("carrier"):
+			_cmd(_cmd_row, "escort", "Escort the carrier (or right-click any of your ships)", func(): _order_selected({"type": "escort"}))
+		_cmd(_cmd_row, "dock", "Return to hangar: repair, rearm, replace lost craft (supplies)", _dock_selected)
+	elif mode == "battle" and u.speed > 0.0:
 		_cmd(_cmd_row, "attack", "Attack (engage by doctrine)", func(): _order_selected({"type": "attack"}))
 		_cmd(_cmd_row, "hold", "Hold position", func(): _order_selected({"type": "hold"}))
 		if u.get("rescue", false):
@@ -1569,8 +1683,14 @@ func _update_card(b: Dictionary, u: Dictionary) -> void:
 		var a: Dictionary = Game.army_by_id(u.army_id)
 		if not a.is_empty():
 			rep = "  ·  %s %s" % ["★".repeat(Game.ship_rep_level(a)) + "☆".repeat(4 - Game.ship_rep_level(a)), Game.ship_rep_name(a)]
+	if SC.is_squadron(u):
+		var home: Dictionary = Game.space.unit_by_id(b, int(u.get("carrier", -1)))
+		rep = "  ·  %s%s" % [SC.SQUADRONS.get(u.kind, {}).get("role", "Squadron"), ("\nFlying from %s" % home.name) if not home.is_empty() else ""]
+	elif u.has("admiral"):
+		rep += "\n%s" % Admirals.by_id(u.admiral).name
 	_card_class.text = cls + rep
-	var o: String = {"attack": "Engaging", "hold": "Holding position", "focus": "Focus fire", "move": "Moving", "retreat": "Retreating", "rescue": "Collecting pods"}.get(u.order.type, "")
+	var o: String = {"attack": "Engaging", "hold": "Holding position", "focus": "Focus fire", "move": "Moving", "retreat": "Retreating", "rescue": "Collecting pods",
+		"dock": "Returning to the hangar", "escort": "Escorting"}.get(u.order.type, "")
 	if mode == "defence":
 		o = "On station"
 	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
@@ -1589,6 +1709,26 @@ func _draw_card_bars() -> void:
 	var w := _card_bars.size.x
 	var f := UITheme.font()
 	var hf: float = u.hull / u.max_hull
+	if SC.is_squadron(u):
+		# A squadron: one pip per craft, and what it's good at.
+		var left: int = SC.craft_left(u)
+		var full: int = int(u.craft_max)
+		_card_bars.draw_string(f, Vector2(0, 11), "CRAFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
+		for i in full:
+			var pr := Rect2(46 + i * 16, 2, 12, 11)
+			_card_bars.draw_rect(pr, Color("6fd36f") if i < left else Color(0, 0, 0, 0.6))
+			_card_bars.draw_rect(pr, Color(UITheme.LINE, 0.6), false, 1.0)
+		_card_bars.draw_string(f, Vector2(w - 40, 12), "%d/%d" % [left, full], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.TEXT)
+		var st: Dictionary = SC.stats(u.kind)
+		var notes := []
+		if st.get("bomber", false):
+			notes.append("Torpedoes: 2.5x on big ships, half through shields")
+		notes.append("vs fighters x%.1f" % float(st.get("dogfight", 1.0)))
+		if not st.get("bomber", false):
+			notes.append("vs ships x%.1f" % float(st.get("strike", 1.0)))
+		_card_bars.draw_string(f, Vector2(0, 30), "  ·  ".join(notes), HORIZONTAL_ALIGNMENT_LEFT, w, 10, UITheme.GOLD)
+		_card_bars.draw_string(f, Vector2(0, 46), "Big guns can hardly track them. Flak and gunboats can.", HORIZONTAL_ALIGNMENT_LEFT, w, 10, UITheme.MUTED)
+		return
 	_card_bars.draw_string(f, Vector2(0, 11), "HULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
 	_card_bars.draw_rect(Rect2(46, 3, w - 92, 9), Color(0, 0, 0, 0.6))
 	_card_bars.draw_rect(Rect2(46, 3, (w - 92) * hf, 9), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a"))
@@ -1692,7 +1832,9 @@ func _short_time(sec: float) -> String:
 # ---- fleet strip
 
 func _update_strip(b: Dictionary) -> void:
+	# Ships first, then the squadrons that are out.
 	var mine: Array = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not SC.stats(u.kind).get("fighter", false))
+	mine.append_array(Game.space.alive(b, Game.REPUBLIC).filter(func(u): return SC.is_squadron(u)))
 	var sig := ""
 	for u in mine:
 		sig += "%d," % u.id
@@ -1704,6 +1846,8 @@ func _update_strip(b: Dictionary) -> void:
 			# A small 3D model of the ship, not a line icon (Casper, v0.21).
 			var bt := ShipButton.new(String(u.kind), String(u.name), 76)
 			bt.caption = String(u.name).get_slice(" ", u.name.get_slice_count(" ") - 1).left(9)
+			if SC.is_squadron(u):
+				bt.caption = String(u.name).get_slice(" ", 0).left(6)
 			bt.accent = FRIEND
 			var id: int = u.id
 			bt.pressed.connect(func():
@@ -1727,7 +1871,11 @@ func _update_strip(b: Dictionary) -> void:
 			continue
 		bt.active = _sel.has(u.id)
 		bt.cooldown = 0.0
-		bt.tooltip_text = "%s · hull %d%%" % [u.name, int(100 * u.hull / u.max_hull)]
+		if SC.is_squadron(u):
+			bt.count = SC.craft_left(u)
+			bt.tooltip_text = "%s (%s) · %d of %d craft" % [u.name, SC.SQUADRONS.get(u.kind, {}).get("short", ""), SC.craft_left(u), int(u.craft_max)]
+		else:
+			bt.tooltip_text = "%s · hull %d%%" % [u.name, int(100 * u.hull / u.max_hull)]
 
 
 # ---- popups (doctrine, formation)
@@ -1943,8 +2091,10 @@ func _draw_strength() -> void:
 	_strength.draw_rect(Rect2(w - half, 18, half * c, 12), FOE)
 	_strength.draw_rect(Rect2(0, 18, half, 12), Color(UITheme.LINE, 0.5), false, 1.0)
 	_strength.draw_rect(Rect2(w - half, 18, half, 12), Color(UITheme.LINE, 0.5), false, 1.0)
-	_strength.draw_string(f, Vector2(0, 12), "REPUBLIC · %d SHIPS" % mine.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8cc8ff"))
-	var t := "%d SHIPS · ENEMY" % theirs.size()
+	var my_sq: int = mine.filter(func(u): return SC.is_squadron(u)).size()
+	var their_sq: int = theirs.filter(func(u): return SC.is_squadron(u)).size()
+	_strength.draw_string(f, Vector2(0, 12), "REPUBLIC · %d SHIPS%s" % [mine.size() - my_sq, (" +%d SQ" % my_sq) if my_sq > 0 else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8cc8ff"))
+	var t := "%d SHIPS%s · ENEMY" % [theirs.size() - their_sq, (" +%d SQ" % their_sq) if their_sq > 0 else ""]
 	_strength.draw_string(f, Vector2(w - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ff9a8a"))
 	_strength.draw_string(f, Vector2(w * 0.5 - 8, 29), "VS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.MUTED)
 	_strength.draw_string(f, Vector2(0, 45), "%d%%" % int(a * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.TEXT)
@@ -2039,6 +2189,17 @@ func _draw_overlay() -> void:
 		var bw := 36.0 if not fighter else 20.0
 		var hf: float = u.hull / u.max_hull
 		var top := p + Vector2(-bw * 0.5, -lift + 4)
+		if SC.is_squadron(u):
+			# One pip per craft: they go dark as the squadron loses them.
+			var full: int = int(u.craft_max)
+			var left: int = SC.craft_left(u)
+			var pw := 5.0
+			top = p + Vector2(-(full * pw) * 0.5, -lift + 4)
+			for i in full:
+				_overlay.draw_rect(Rect2(top + Vector2(i * pw, 0), Vector2(pw - 1, 4)), Color(col, 0.95) if i < left else Color(0, 0, 0, 0.7))
+			if _sel.has(u.id) or _hover_uid == u.id:
+				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 11), "%s  %d/%d" % [u.name if mine else SC.stats(u.kind).name, left, full], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.9))
+			continue
 		_overlay.draw_rect(Rect2(top, Vector2(bw, 4)), Color(0, 0, 0, 0.7))
 		_overlay.draw_rect(Rect2(top, Vector2(bw * hf, 4)), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a"))
 		if u.max_shield > 0.0:
@@ -2047,9 +2208,20 @@ func _draw_overlay() -> void:
 		if (_sel.has(u.id) or flag or u.get("objective", false) or (not mine and _dist < 16.0)) and not fighter:
 			_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 13), u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(UITheme.GOLD, 0.95) if flag else Color(1, 1, 1, 0.9))
 		if flag and not mine:
+			var line_y := 26.0
+			if u.has("admiral"):
+				var adm: Dictionary = Admirals.by_id(u.admiral)
+				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, line_y), "%s · %s" % [String(adm.name).to_upper(), Admirals.TRAITS[adm.trait].name], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(UITheme.GOLD, 0.9))
+				line_y += 12.0
 			var scr: float = Game.space.screen(b, u)
 			if scr > 0.0:
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 26), "ESCORTED · %d%% OF HITS SOAKED" % int(scr * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffcf7a"))
+				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, line_y), "ESCORTED · %d%% OF HITS SOAKED" % int(scr * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffcf7a"))
+		# A carrier readying a squadron: a little progress tick under its bars.
+		var q: Array = u.get("hangar", {}).get("queue", [])
+		if mine and not q.is_empty() and float(q[0].left) > 0.0:
+			var fr: float = 1.0 - float(q[0].left) / maxf(1.0, float(q[0].prep))
+			_overlay.draw_rect(Rect2(top + Vector2(0, 10), Vector2(bw, 2)), Color(0, 0, 0, 0.7))
+			_overlay.draw_rect(Rect2(top + Vector2(0, 10), Vector2(bw * fr, 2)), UITheme.GOLD)
 		# Running effects get little pips under the bars.
 		var pip := 0
 		for k in u.get("fx", {}):
@@ -2087,7 +2259,14 @@ func _show_result() -> void:
 	for u in _units.values():
 		if u.side == Game.REPUBLIC and u.node.visible:
 			won = true
+	var res: Dictionary = Game.space_results.get(key, {})
+	if not res.is_empty():
+		won = res.won
 	col.add_child(UITheme.label("SPACE BATTLE WON" if won else "SPACE BATTLE LOST", 26, UITheme.ORANGE))
+	for line in res.get("lines", []):
+		var ll := UITheme.label(String(line), 14, UITheme.GOLD, true)
+		ll.custom_minimum_size.x = 440
+		col.add_child(ll)
 	col.add_child(UITheme.label("Check the holotable for what's next." if won else "Survivors are falling back.", 15, UITheme.TEXT, true))
 	col.add_child(UITheme.button("Back to the holotable", close))
 	_result.show()
@@ -2531,6 +2710,8 @@ func _goal_list(b: Dictionary) -> Array:
 				if h.k == "bridge":
 					left = h.hp / maxf(1.0, h.max)
 			row.sub = "%s: bridge %d%% left" % [SC.stats(fl.kind).name, int(left * 100)]
+			if fl.has("admiral"):
+				row.title = "BREAK %s'S FLAGSHIP" % String(Admirals.by_id(fl.admiral).short).to_upper()
 			if fl.shield > 1.0:
 				row.sub += ", shields up"
 			var scr: float = Game.space.screen(b, fl)
@@ -2662,4 +2843,292 @@ func _goals_input(event: InputEvent) -> void:
 			_clamp_focus()
 			_update_cam()
 			Sfx.play("ui_click")
+		return
+
+
+# ================================================================ v0.23: squadrons and the flight deck
+
+## A squadron: one small model per craft, flying in formation. They fan out
+## of the hangar one after another when the squadron has just launched.
+func _make_cluster(u: Dictionary) -> Dictionary:
+	var node := Node3D.new()
+	add_child(node)
+	node.position = to_world(u.pos)
+	var holder := Node3D.new()
+	node.add_child(holder)
+	var csize: float = float(SC.stats(u.kind).size) * 2.3
+	var from := Vector3.ZERO
+	var launching := false
+	var b := _data()
+	if u.has("carrier") and _units.has(int(u.carrier)) and float(b.get("last", 0.0)) - float(u.get("launched", -9999.0)) < 90.0:
+		from = _units[int(u.carrier)].node.position - node.position
+		launching = true
+	var craft := []
+	for i in SC.craft_left(u):
+		var c := Node3D.new()
+		c.add_child(_ship_model(u.kind, csize))
+		holder.add_child(c)
+		var sl: Vector2 = SLOTS[i % SLOTS.size()]
+		var slot := Vector3(sl.x * csize * 1.05, (i % 3 - 1) * csize * 0.18, sl.y * csize * 0.9 + csize)
+		c.position = from if launching else slot
+		c.visible = not launching
+		craft.append({"node": c, "slot": slot, "ph": randf() * TAU, "sp": randf_range(0.75, 1.25), "wait": i * 0.45 if launching else 0.0})
+	var spread: float = csize * 3.2
+	return {"node": node, "model": holder, "side": u.side, "kind": u.kind, "size": spread, "csize": csize,
+		"box": AABB(-Vector3.ONE * spread * 0.5, Vector3.ONE * spread), "fires": [], "breaches": 0, "hp_fx": {},
+		"fresh": true, "roll": 1.0, "engine": null, "craft": craft}
+
+
+## Each frame: lost craft blow up and leave the formation; in a fight the
+## rest break and weave around the target, otherwise they hold their slots.
+func _update_cluster(u: Dictionary, v: Dictionary, delta: float, fighting: bool) -> void:
+	var craft: Array = v.craft
+	var left: int = SC.craft_left(u)
+	while craft.size() > left and not craft.is_empty():
+		var gone: Dictionary = craft.pop_at(randi() % craft.size())
+		if gone.node.visible:
+			_craft_boom(gone.node.global_position, v.csize, false)
+		gone.node.queue_free()
+	var k: float = v.csize
+	for c in craft:
+		var n: Node3D = c.node
+		if float(c.wait) > 0.0:
+			c.wait = float(c.wait) - delta
+			if float(c.wait) > 0.0:
+				continue
+			n.visible = true
+		var goal: Vector3 = c.slot
+		if fighting:
+			var t: float = _time * 0.85 * float(c.sp) + float(c.ph)
+			goal = Vector3(sin(t) * 2.6, sin(t * 1.7) * 0.6, sin(t * 2.0 + float(c.ph)) * 2.4 + 1.2) * k
+		var old: Vector3 = n.position
+		n.position = old.lerp(goal, clampf(delta * (1.6 if fighting else 2.4), 0.0, 1.0))
+		var vel: Vector3 = (n.position - old) / maxf(delta, 0.001)
+		if vel.length() > k * 0.5:
+			# Nose along its path, banking into the turn.
+			var yaw := atan2(vel.x, vel.z)
+			var turn := angle_difference(n.rotation.y, yaw)
+			n.rotation.y = lerp_angle(n.rotation.y, yaw, clampf(delta * 5.0, 0.0, 1.0))
+			n.rotation.z = lerpf(n.rotation.z, clampf(-turn * 1.4, -1.0, 1.0), clampf(delta * 4.0, 0.0, 1.0))
+		else:
+			n.rotation.y = lerp_angle(n.rotation.y, 0.0, clampf(delta * 3.0, 0.0, 1.0))
+			n.rotation.z = lerpf(n.rotation.z, sin(_time * 0.8 + float(c.ph)) * 0.08, clampf(delta * 3.0, 0.0, 1.0))
+
+
+## One fighter goes up (or winks out, when the squadron jumps).
+func _craft_boom(at: Vector3, csize: float, jumped: bool) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = csize * 0.45
+	sm.height = sm.radius * 2.0
+	mi.mesh = sm
+	mi.material_override = Models.glow(Color(0.6, 0.85, 1.0) if jumped else Color(1.0, 0.72, 0.3), 0.95)
+	mi.position = at
+	add_child(mi)
+	var tw := create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE * (0.3 if jumped else 3.0), 0.55)
+	tw.parallel().tween_property(mi, "transparency", 1.0, 0.55)
+	tw.tween_callback(mi.queue_free)
+	if not jumped:
+		_spark(at + Vector3(randf_range(-0.1, 0.1), 0.0, randf_range(-0.1, 0.1)))
+		Sfx.play("explosion", -14.0)
+
+
+## Send the selected squadrons home to repair and rearm.
+func _dock_selected() -> void:
+	var b := _data()
+	if b.is_empty() or mode != "battle":
+		return
+	var n := 0
+	var nowhere := false
+	for id in _sel:
+		var u: Dictionary = Game.space.unit_by_id(b, id)
+		if u.is_empty() or not SC.is_squadron(u):
+			continue
+		if Game.space._home_carrier(b, u).is_empty():
+			nowhere = true
+			continue
+		u.order = {"type": "dock", "player": true}
+		n += 1
+	if n > 0:
+		Sfx.play("ui_confirm")
+		_toast("%s heading back to the hangar to repair and rearm." % ("Squadron" if n == 1 else "%d squadrons" % n))
+	elif nowhere:
+		_toast("No flight deck left to land on.")
+
+
+func _update_hangar(b: Dictionary, u: Dictionary) -> void:
+	var show: bool = mode == "battle" and not u.is_empty() and u.side == Game.REPUBLIC and u.has("hangar") and u.hull > 0.0 and not u.gone
+	_hangar.visible = show
+	_hint.visible = not show
+	if not show:
+		_hangar_sig = ""
+		return
+	var h: Dictionary = u.hangar
+	var types: Array = SC.CARRIERS.get(u.kind, {}).get("types", [])
+	var free: bool = b.get("test", false)
+	var sig := "%d|%s|%s" % [u.id, str(h.get("bomber", false)), str(free)]
+	if sig != _hangar_sig:
+		_hangar_sig = sig
+		for c in _hangar_types.get_children():
+			c.queue_free()
+		_hangar_btns.clear()
+		for k in types:
+			var bt := ShipButton.new(String(k), "", 62)
+			bt.accent = UITheme.GOLD
+			bt.pressed.connect(_ready_squadron.bind(String(k)))
+			_hangar_types.add_child(bt)
+			_hangar_btns.append({"btn": bt, "kind": k})
+	var out: int = Game.space.squadrons_out(b, u).size()
+	_hangar_title.text = "FLIGHT DECK · %s · %d OF %d BAYS IN USE" % [String(u.name).to_upper(), out + h.queue.size(), int(h.bays)]
+	if not Game.space.can_launch(u):
+		_hangar_title.text = "FLIGHT DECK · %s · HANGAR WRECKED" % String(u.name).to_upper()
+	for e in _hangar_btns:
+		var kind: String = e.kind
+		var sq: Dictionary = SC.SQUADRONS[kind]
+		var st: Dictionary = SC.stats(kind)
+		var why: String = Game.space.squadron_problem(b, u, kind)
+		var locked: bool = sq.has("needs") and not h.get("bomber", false)
+		var bt: ShipButton = e.btn
+		bt.disabled = why != ""
+		bt.modulate = Color(1, 1, 1, 0.4) if why != "" else Color.WHITE
+		bt.caption = "LOCKED" if locked else "FREE" if free else "%d SUP" % int(sq.supplies)
+		var tip := "%s  ·  %s\n%s\n%d craft  ·  %s  ·  on the deck for %s" % [st.name, sq.role, sq.about, int(st.craft),
+			"free in test battles" if free else "%d supplies" % int(sq.supplies), GS.duration_text(float(sq.prep) / float(h.get("rate", 1.0)))]
+		if why != "":
+			tip += "\n" + why
+		bt.tooltip_text = tip
+	_budget_btn.text = "AUTO: %d SUP" % Game.space.auto_budget()
+	_deck.queue_redraw()
+
+
+func _ready_squadron(kind: String) -> void:
+	var b := _data()
+	var u := _primary(b) if not b.is_empty() else {}
+	if u.is_empty() or not u.has("hangar"):
+		return
+	var why: String = Game.space.order_squadron(b, u, kind)
+	if why != "":
+		_toast(why)
+		Sfx.play("ui_back")
+		return
+	Sfx.play("ui_confirm")
+	var prep: float = float(u.hangar.queue[-1].prep)
+	_toast("%s: readying %s. On the deck for %s." % [u.name, SC._a(SC.stats(kind).name), GS.duration_text(prep)])
+
+
+## The carrier's bays, one box each: a squadron that's out (with its craft),
+## one being readied (with a progress bar), one waiting on the deck, or empty.
+func _deck_list(b: Dictionary, u: Dictionary) -> Array:
+	var out := []
+	for sq in Game.space.squadrons_out(b, u):
+		out.append({"type": "out", "uid": sq.id, "u": sq})
+	var q: Array = u.hangar.queue
+	for i in q.size():
+		out.append({"type": "deck", "i": i, "e": q[i]})
+	while out.size() < int(u.hangar.bays):
+		out.append({"type": "empty"})
+	return out
+
+
+func _draw_deck() -> void:
+	_deck_slots.clear()
+	var b := _data()
+	var u := _primary(b) if not b.is_empty() else {}
+	if u.is_empty() or not u.has("hangar"):
+		return
+	var list := _deck_list(b, u)
+	var f := UITheme.font()
+	var gap := 6.0
+	var w: float = (_deck.size.x - gap * (list.size() - 1)) / maxf(1.0, list.size())
+	var mouse := _deck.get_local_mouse_position()
+	var tip := ""
+	for i in list.size():
+		var it: Dictionary = list[i]
+		var r := Rect2(i * (w + gap), 0, w, _deck.size.y)
+		var hot := r.has_point(mouse)
+		var col := Color(UITheme.LINE, 0.35)
+		var head := "EMPTY BAY"
+		var sub := "Pick a squadron above"
+		var frac := -1.0
+		var pips := [0, 0]
+		match it.type:
+			"out":
+				var sq: Dictionary = it.u
+				col = FRIEND
+				head = "%s · %s" % [String(sq.name).get_slice(" ", 0), SC.SQUADRONS.get(sq.kind, {}).get("short", "")]
+				sub = {"dock": "COMING HOME", "escort": "ESCORTING", "move": "MOVING", "hold": "HOLDING", "focus": "ATTACK RUN"}.get(sq.order.get("type", ""), "ENGAGING")
+				pips = [SC.craft_left(sq), int(sq.craft_max)]
+				tip = "%s: %d of %d craft. Click to select it. Right-click to call it back to the hangar." % [sq.name, pips[0], pips[1]]
+			"deck":
+				var e: Dictionary = it.e
+				var nm := String(e.get("name", "")).get_slice(" ", 0)
+				head = (nm + " · " if nm != "" else "") + String(SC.SQUADRONS[e.kind].short)
+				if float(e.left) <= 0.0:
+					col = UITheme.ORANGE
+					sub = "ON DECK · CLICK TO LAUNCH"
+					tip = "Ready on the deck. It launches when the enemy closes in, or click to launch it now."
+				elif int(it.i) == 0:
+					col = UITheme.GOLD
+					frac = 1.0 - float(e.left) / maxf(1.0, float(e.prep))
+					sub = "%s %s" % ["REARMING" if e.get("rearm", false) else "READY IN", _short_time(float(e.left))]
+					tip = "The deck crews are working on it. Right-click to stand it down (supplies back)."
+				else:
+					col = Color(UITheme.GOLD, 0.6)
+					sub = "WAITING FOR THE DECK"
+					tip = "Next in line. Right-click to stand it down (supplies back)."
+		if hot and it.type != "empty":
+			_deck.tooltip_text = tip
+		_deck.draw_rect(r, Color(0.02, 0.05, 0.09, 0.9))
+		if hot and it.type != "empty":
+			_deck.draw_rect(r, Color(1, 1, 1, 0.06))
+		_deck.draw_rect(r, Color(col, 0.9 if it.type != "empty" else 0.5), false, 1.5 if it.type != "empty" else 1.0)
+		_deck.draw_string(f, r.position + Vector2(6, 14), head, HORIZONTAL_ALIGNMENT_LEFT, w - 10, 12, UITheme.TEXT if it.type != "empty" else Color(UITheme.MUTED, 0.6))
+		_deck.draw_string(f, r.position + Vector2(6, 27), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 10, 10, col if it.type != "empty" else Color(UITheme.MUTED, 0.5))
+		if frac >= 0.0:
+			_deck.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 11), Vector2(w - 12, 5)), Color(0, 0, 0, 0.6))
+			_deck.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 11), Vector2((w - 12) * frac, 5)), UITheme.GOLD)
+		for k in int(pips[1]):
+			_deck.draw_rect(Rect2(r.position + Vector2(6 + k * 9, r.size.y - 12), Vector2(7, 6)), Color(FRIEND, 0.95) if k < int(pips[0]) else Color(0, 0, 0, 0.7))
+		_deck_slots.append({"rect": r, "it": it})
+	if not list.any(func(it): return it.type != "empty") or not Rect2(Vector2.ZERO, _deck.size).has_point(mouse):
+		_deck.tooltip_text = ""
+
+
+func _deck_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_deck.queue_redraw()
+		return
+	if not (event is InputEventMouseButton and event.pressed):
+		return
+	var b := _data()
+	var u := _primary(b) if not b.is_empty() else {}
+	if u.is_empty() or not u.has("hangar"):
+		return
+	for sl in _deck_slots:
+		if not sl.rect.has_point(event.position):
+			continue
+		var it: Dictionary = sl.it
+		if it.type == "out":
+			var sq: Dictionary = it.u
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				_sel.clear()
+				_sel[sq.id] = true
+				_focus = to_world(sq.pos) + Vector3(0, 0, 2)
+				_clamp_focus()
+				_update_cam()
+				Sfx.play("ui_click")
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				sq.order = {"type": "dock", "player": true}
+				_toast("%s called back to the hangar." % sq.name)
+				Sfx.play("ui_confirm")
+		elif it.type == "deck":
+			var e: Dictionary = it.e
+			if event.button_index == MOUSE_BUTTON_LEFT and float(e.left) <= 0.0:
+				e.erase("free")
+				Sfx.play("ui_confirm")
+			elif event.button_index == MOUSE_BUTTON_RIGHT:
+				var back: int = Game.space.cancel_squadron(b, u, int(it.i))
+				_toast("Stood down.%s" % ((" +%d supplies back." % back) if back > 0 else ""))
+				Sfx.play("ui_back")
 		return

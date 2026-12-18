@@ -3,6 +3,31 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.23 (Dec 18): Space overhaul, part 2: fighter squadrons, admirals, ship of the battle
+The second of six parts of Casper's space battle overhaul.
+- **Flight decks:** select a Venator (or a command ship) in a space battle and the **flight deck** opens above the fleet strip. Pick a squadron, pay for it in **supplies**, and the deck crews ready it ("pilots to their ships!") for a few minutes. Then it launches out of the hangar as one group that you command like any other ship.
+  - **V-19 Torrents** (6 craft, 5 supplies, 6 min): cheap, fast to ready, good against fighters.
+  - **V-wings** (8 craft, 7 supplies, 8 min): the best dogfighters, weak against ships.
+  - **ARC-170s** (4 craft, 8 supplies, 10 min): heavy fighters that do a bit of everything.
+  - **Y-wing bombers** (4 craft, 12 supplies, 15 min): torpedoes that wreck big ships and hardpoints (2.5x, half of it straight through shields), but slow and poor in a dogfight. They need the new **Ordnance bay** module.
+  - A Venator has **3 bays**, a command ship 1 (V-19s and V-wings only). Each Venator also keeps one **ARC-170 ready flight** on deck at the start of every battle, free, and launches it when the enemy closes.
+- **Squadrons are clusters:** every craft is drawn. They fly in formation, break and weave in a fight, and each one that is shot down blows up and is gone from the group, from its row of pips and from its firepower.
+- **Orders for squadrons:** move, engage, hold, **escort** (right-click one of your ships with a squadron selected, or the card button) and **return to hangar**. A docked squadron is repaired and rearmed; replacement craft cost supplies. Squadrons down to a third of their craft head home on their own while Auto is on.
+- **Refunds:** stand a squadron down before it launches and you get all the supplies back. Squadrons still flying when you win give half back, by craft left. If a carrier leaves the battle her squadrons go with her. Lose the hangar hardpoint and nothing more launches.
+- **Fighters and big guns:** turbolasers can hardly track fighters (capital ships 15%, frigates 30%), so squadrons are killed by other fighters, gunboats and flak. Point defence is four times as effective against them as before.
+- **Auto and offline:** with Auto on, or while you're away, your flight officers pick squadrons for what the enemy has (V-wings against swarms, Y-wings against big ships, ARC-170s otherwise) inside a **supply budget** you set on the flight deck: 0, 30, 60 or 120 per battle.
+- **Droid carriers** work the same way: Providences (3 bays) and Lucrehulks (5) ready Vulture swarms, Tri-fighter wings and Hyena bombers from a limited reserve, with at most 12 swarms in the air at once.
+- **Two new carrier modules:** **Ordnance bay** (320 credits, unlocks Y-wings) and **Expanded flight deck** (380 credits, one more bay and 25% faster deck crews). They only fit ships with a flight deck. The Ships tab's Tactics page now has a **Flight deck** section showing what the ship can launch.
+- **Scramble!** replaces the old "launch ARC-170s" and "vulture swarm" abilities: it finishes the squadron being readied at once.
+- **Named admirals on heavy worlds:** every Separatist core world and fortress has an admiral on its flagship, and three more wait in reserve. Five of the eight are not droids. Each one changes the fight:
+  - *Veteran* (all crews one rank better), *Calculating* (escorts soak more of the hits meant for the flagship), *Coward* (the flagship runs under 35% hull, and the fleet breaks when it does), *Iron wall* (tougher flagship that repairs faster), *Butcher* (more firepower, and the flagship comes out to hunt), *Swarm* (faster hangars and a bigger fighter reserve).
+  - With 75% intel the world's panel shows who commands the fleet and how they fight. In battle the name is under the flagship and in the objectives.
+  - Destroy the flagship and the admiral goes down with it (350 credits), unless they make it to a pod. Win with the flagship only crippled and they're **taken alive** (600 credits). Lt. Rook has something to say either way. Dead and captured admirals don't come back; a spare takes over the world.
+- **Ship of the battle:** after a won battle with two or more of your ships, the one that did the most damage (her squadrons count for her) is named ship of the battle: +2 reputation, a line in the result panel, a radio call from Sgt Hunker and a tally on her Service page.
+- **Result panel:** now lists what the battle gave back: supplies from recovered squadrons, the admiral's fate and the award.
+- **Help library:** two new topics, *Fighter squadrons* and *Enemy admirals*.
+- **Old saves:** battles already running pick up flight decks when the game loads.
+
 ## v0.22 (Dec 18): Space overhaul, part 1: defence tiers, hardpoints, win goals
 The first of six parts of Casper's space battle overhaul (Empire at War feel, our own ideas on top).
 - **Loose, Medium and Heavy worlds:** every Separatist world now has a defence tier, and its guard fleet is rolled from it.

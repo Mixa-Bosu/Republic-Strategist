@@ -136,6 +136,8 @@ const MODULES := {
 	"sensors": {"name": "Long-range sensors", "cost": 220, "about": "Pirates find you half as often."},
 	"hyperdrive": {"name": "Hyperdrive upgrade", "cost": 250, "about": "25% faster in hyperspace. Needs a Hyperdrive module MK1 (Kessar Drive Yards)."},
 	"recovery": {"name": "Recovery bay", "cost": 260, "about": "Lets this ship scoop up escape pods in battle."},
+	"bomber_bay": {"name": "Ordnance bay", "cost": 320, "carrier": true, "about": "Torpedo magazines and loading crews: this carrier can ready Y-wing bomber squadrons."},
+	"flight_deck": {"name": "Expanded flight deck", "cost": 380, "carrier": true, "about": "One more squadron in space at a time, and squadrons are readied 25% faster."},
 	"baffles": {"name": "Sensor baffles", "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
 	"ghost": {"name": "Ghost cloak", "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
 	"smuggler_hold": {"name": "Smuggler's hold", "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
@@ -148,7 +150,7 @@ const MODULE_SLOTS := {"mixoo": 2, "frigate": 3, "venator": 4, "shuttle": 2, "dr
 ## reputation level that unlocks it (0 Unknown, 1 Known, 2 Respected,
 ## 3 Feared, 4 Legendary), icon = the picture on its button.
 const AB := {
-	"launch": {"name": "Launch ARC-170s", "icon": "launch", "cd": 7200.0, "about": "Two ARC-170 squadrons join the fight."},
+	"scramble": {"name": "Scramble!", "icon": "launch", "cd": 5400.0, "about": "Every pilot to the deck: the squadron being readied launches at once."},
 	"shields": {"name": "Double front shields", "icon": "shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4x as fast for 30 min, guns at 70%."},
 	"broadside": {"name": "Full broadside", "icon": "broadside", "cd": 5400.0, "dur": 1200.0, "about": "Every turbolaser on one target: +60% damage for 20 min."},
 	"ion": {"name": "Ion volley", "icon": "ion", "cd": 7200.0, "about": "Knocks out 60% of the current target's shields at once."},
@@ -163,7 +165,6 @@ const AB := {
 	"ghost": {"name": "Run silent", "icon": "ghost", "cd": 7200.0, "dur": 900.0, "about": "Goes dark: the enemy can't target this ship for 15 min."},
 	"spot": {"name": "Spot for the fleet", "icon": "spot", "cd": 5400.0, "dur": 1800.0, "about": "Feeds targeting data: your fleet deals +15% for 30 min."},
 	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Pulls in every escape pod within long range."},
-	"vultures": {"name": "Launch vultures", "icon": "launch", "cd": 7200.0, "about": "Two vulture droid swarms."},
 }
 ## Enemy veterancy names, by level (same xp steps as your ship reputation).
 const ENEMY_RANKS := ["Green", "Blooded", "Veteran", "Elite", "Ace"]
@@ -179,15 +180,15 @@ static func enemy_level(xp: int) -> int:
 
 
 const SHIP_ABILITIES := {
-	"venator": [["launch", 0], ["shields", 0], ["broadside", 2], ["ion", 3], ["rally", 4]],
+	"venator": [["scramble", 0], ["shields", 0], ["broadside", 2], ["ion", 3], ["rally", 4]],
 	"command": [["coordinate", 0], ["shields", 0], ["jam", 1], ["scan", 2], ["repairs", 4]],
 	"mixoo": [["evade", 0], ["repair", 1], ["flak", 2], ["spot", 3]],
 	"frigate": [["evade", 0], ["flak", 1], ["repair", 2], ["broadside", 3]],
 	"shuttle": [["evade", 0], ["ghost", 1], ["spot", 2], ["jam", 3]],
 	"dropship": [["evade", 0], ["tractor", 1], ["repair", 2], ["ghost", 3]],
 	# Enemy hulls: veteran crews unlock more (enemy ships level up too).
-	"providence": [["vultures", 0], ["shields", 0], ["jam", 2], ["broadside", 3], ["repairs", 4]],
-	"lucrehulk": [["vultures", 0], ["shields", 0], ["jam", 0], ["scan", 2], ["rally", 3], ["broadside", 4]],
+	"providence": [["scramble", 1], ["shields", 0], ["jam", 2], ["broadside", 3], ["repairs", 4]],
+	"lucrehulk": [["scramble", 1], ["shields", 0], ["jam", 0], ["scan", 2], ["rally", 3], ["broadside", 4]],
 	"munificent": [["ion", 0], ["shields", 1], ["repair", 2], ["broadside", 3], ["jam", 4]],
 	"hutt_cruiser": [["shields", 0], ["flak", 1], ["broadside", 2], ["repair", 3]],
 	"pirate_frigate": [["evade", 0], ["flak", 1], ["ghost", 2], ["repair", 3]],

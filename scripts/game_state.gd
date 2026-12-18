@@ -133,6 +133,8 @@ var bounties := {}           # station id -> {target, reward, taken}
 var story := {}              # story clones: rel{id}, done{talk id}, checkin_at, asked{}, dead{id}
 var fallen: Array = []       # clones killed in action (their trooper dicts, with "fell")
 var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
+var admirals := {}           # admiral id -> "dead" / "captured" (see space/admirals.gd)
+var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
 
@@ -214,6 +216,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	promotions.clear()
 	promo_feed.clear()
 	generals_down.clear()
+	admirals.clear()
+	space_results.clear()
 	bounties.clear()
 	standing = 0
 	last_drop_day = ""
@@ -2240,7 +2244,7 @@ func save_game() -> void:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "admirals": admirals,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2306,6 +2310,8 @@ func load_game() -> bool:
 	difficulty = data.get("difficulty", "warrior")
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
+	admirals = data.get("admirals", {})
+	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
 		# fleet for it (unless a battle is being fought there).
@@ -2647,6 +2653,49 @@ func _roll_guard(pid: String) -> Array:
 		d.xp = int(diff().enemy_xp)
 		out.append(d)
 	return out
+
+
+## The admiral leading a heavy Separatist world's fleet (v0.23): the world's
+## own if still about, otherwise one sent out from the reserve. {} if there
+## is nobody left to send.
+func admiral_at(pid: String) -> Dictionary:
+	var p: Dictionary = planets.get(pid, {})
+	if p.get("owner", "") != CIS or defence_tier(pid) != "heavy":
+		return {}
+	var id := String(p.get("admiral", ""))
+	if id != "" and not admirals.has(id):
+		return Admirals.by_id(id)
+	var taken := {}
+	for q in planets.values():
+		if q.owner == CIS and String(q.get("admiral", "")) != "":
+			taken[q.admiral] = true
+	var pick: Dictionary = Admirals.home_of(pid)
+	if pick.is_empty() or admirals.has(pick.id) or taken.has(pick.id):
+		pick = {}
+		for a in Admirals.LIST:
+			if not admirals.has(a.id) and not taken.has(a.id) and (a.home == "" or planets.get(a.home, {}).get("owner", "") != CIS):
+				pick = a
+				break
+	p.admiral = pick.get("id", "")
+	return pick
+
+
+## What happened to an admiral after a space battle: dead, captured or fled.
+func admiral_fate(id: String, fate: String, b: Dictionary) -> void:
+	var adm: Dictionary = Admirals.by_id(id)
+	if adm.is_empty() or b.get("test", false):
+		return
+	match fate:
+		"dead":
+			admirals[id] = "dead"
+			credits[REPUBLIC] += Admirals.BOUNTY
+			_report("%s went down with the flagship over %s. Bounty: +%d credits." % [adm.name, b.label, Admirals.BOUNTY], "admiral_down", {"admiral": adm.name, "planet": b.label})
+		"captured":
+			admirals[id] = "captured"
+			credits[REPUBLIC] += Admirals.CAPTURE_BOUNTY
+			_report("%s was taken from the crippled flagship over %s. +%d credits." % [adm.name, b.label, Admirals.CAPTURE_BOUNTY], "admiral_taken", {"admiral": adm.name, "planet": b.label})
+		"fled":
+			_report("%s got away from %s. We'll see them again." % [adm.name, b.label], "admiral_fled", {"admiral": adm.name, "planet": b.label})
 
 
 ## Loose worlds firm up once their time is up; their new ships trickle in.
@@ -3229,7 +3278,7 @@ const SHIP_CAPACITY := {"mixoo": 8, "frigate": 12, "venator": 40, "shuttle": 6, 
 const HULLS := {
 	"shuttle": {"name": "Ministry-class shuttle", "cost": 300, "hours": 2.0, "about": "Small and very fast, hardest ship to spot. Docks at stations; ideal for scouting."},
 	"dropship": {"name": "Republic dropship", "cost": 450, "hours": 3.0, "about": "Small troop carrier (16). Built-in recovery bay: it hunts down escape pods in battle."},
-	"venator": {"name": "Venator Star Destroyer", "cost": 1400, "hours": 12.0, "about": "The backbone of the fleet: 40 troopers, heavy guns, launches ARC-170s in battle."},
+	"venator": {"name": "Venator Star Destroyer", "cost": 1400, "hours": 12.0, "about": "The backbone of the fleet: 40 troopers, heavy guns, and a flight deck for three fighter squadrons."},
 	"command": {"name": "Inexpugnable command ship", "cost": 2200, "hours": 20.0, "about": "Tactical command ship: toughest hull you can build, and it coordinates the whole fleet's fire."},
 }
 const MEDBAY_SECONDS := 3600.0
@@ -3277,6 +3326,8 @@ func install_module(a: Dictionary, id: String) -> String:
 		return "No free module slots."
 	if ship_has(a, id):
 		return "Already fitted."
+	if m.get("carrier", false) and not space.is_carrier(a.get("ship", "")):
+		return "Only ships with a flight deck (a Venator or a command ship) can fit that."
 	if credits[REPUBLIC] < m.cost:
 		return "Not enough credits."
 	var need := module_needs(id)
@@ -3307,6 +3358,8 @@ func order_module(a: Dictionary, id: String) -> String:
 	var pending: int = a.get("orders", []).size()
 	if a.get("modules", []).size() + pending >= module_slots(a):
 		return "No free module slots."
+	if m.get("carrier", false) and not space.is_carrier(a.get("ship", "")):
+		return "Only ships with a flight deck (a Venator or a command ship) can fit that."
 	var cost := int(m.cost * ORDER_MARKUP)
 	if credits[REPUBLIC] < cost:
 		return "Not enough credits (%d with delivery)." % cost

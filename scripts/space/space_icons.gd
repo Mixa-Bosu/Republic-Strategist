@@ -291,6 +291,31 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_line(P.call(-0.9, 0.85), P.call(0.9, 0.85), Color(col, 0.6), w)
 			ci.draw_arc(P.call(0, 0.85), s * 1.05, PI * 1.08, PI * 1.92, 20, Color(col, 0.75), w)
 			ci.draw_arc(P.call(0, 0.85), s * 1.4, PI * 1.18, PI * 1.82, 20, Color(col, 0.4), w * 0.8)
+		"dock":
+			# Return to hangar: a fighter heading down into an open bay.
+			ci.draw_polyline(PackedVector2Array([P.call(-0.8, 0.15), P.call(-0.8, 0.8), P.call(0.8, 0.8), P.call(0.8, 0.15)]), col, w * 1.2, true)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, 0.45), P.call(0.28, -0.2), P.call(0, -0.05), P.call(-0.28, -0.2)]), col)
+			ci.draw_line(P.call(0, -0.85), P.call(0, -0.3), Color(col, 0.6), w)
+		"escort":
+			# Escort: a big ship with two fighters on its shoulders.
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.55), P.call(0.3, 0.6), P.call(0, 0.45), P.call(-0.3, 0.6)]), col)
+			for x in [-0.65, 0.65]:
+				ci.draw_colored_polygon(PackedVector2Array([P.call(x, -0.35), P.call(x + 0.16, 0.1), P.call(x - 0.16, 0.1)]), Color(col, 0.8))
+		"bomber_bay":
+			# Ordnance bay: a torpedo on its rack.
+			ci.draw_line(P.call(-0.7, -0.55), P.call(0.7, -0.55), col, w * 1.3)
+			ci.draw_line(P.call(-0.35, -0.55), P.call(-0.35, -0.2), col, w)
+			ci.draw_line(P.call(0.35, -0.55), P.call(0.35, -0.2), col, w)
+			ci.draw_rect(Rect2(P.call(-0.55, -0.2), Vector2(0.9, 0.45) * s), col)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.35, -0.2), P.call(0.8, 0.02), P.call(0.35, 0.25)]), col)
+			ci.draw_line(P.call(-0.55, 0.5), P.call(-0.2, 0.5), Color(col, 0.6), w)
+			ci.draw_line(P.call(-0.75, 0.72), P.call(-0.1, 0.72), Color(col, 0.4), w)
+		"flight_deck":
+			# Expanded flight deck: a runway with centre marks and a fighter.
+			ci.draw_polyline(PackedVector2Array([P.call(-0.45, 0.85), P.call(-0.25, -0.85), P.call(0.25, -0.85), P.call(0.45, 0.85)]), col, w * 1.2, true)
+			for k in 3:
+				ci.draw_line(P.call(0, 0.7 - k * 0.45), P.call(0, 0.45 - k * 0.45), Color(col, 0.6), w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.72, -0.35), P.call(0.9, 0.2), P.call(0.72, 0.08), P.call(0.54, 0.2)]), col)
 		"wipe":
 			# Destroy everything: a burst.
 			for k in 8:
@@ -308,7 +333,7 @@ static func ship_glyph(kind: String) -> String:
 	match kind:
 		"venator", "command", "lucrehulk", "providence", "hutt_cruiser", "subjugator":
 			return "carrier" if kind == "providence" or kind == "lucrehulk" else "capital"
-		"arc170", "vulture", "trifighter", "hyena", "ywing", "vwing":
+		"arc170", "vulture", "trifighter", "hyena", "ywing", "vwing", "v19":
 			return "fighter"
 		"battery":
 			return "battery"

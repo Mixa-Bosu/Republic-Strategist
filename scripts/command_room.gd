@@ -1591,6 +1591,15 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 					if t.get("boss", false):
 						boss = t.name
 		_army_list.add_child(UITheme.label("★ Commander: %s" % (boss if boss != "" else "no general"), 14, UITheme.GOLD))
+		# The admiral on a heavy world's flagship, and what they're known for (v0.23).
+		var adm: Dictionary = Game.admiral_at(pid)
+		if not adm.is_empty():
+			var tr: Dictionary = Admirals.TRAITS[adm.trait]
+			var al := UITheme.label("★ Fleet: %s" % adm.name, 14, UITheme.GOLD)
+			al.set_meta("help", "%s (%s). %s: %s" % [adm.name, adm.who, tr.name, tr.about])
+			al.mouse_filter = Control.MOUSE_FILTER_PASS
+			_army_list.add_child(al)
+			_army_list.add_child(UITheme.label("%s  ·  %s: %s" % [adm.who, tr.name, tr.about], 11, UITheme.MUTED, true))
 	else:
 		_army_list.add_child(_unknown_line("Commander", 75))
 	if known >= 100:
