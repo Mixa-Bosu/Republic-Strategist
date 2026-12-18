@@ -8,8 +8,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits). Another regiment only needs its textures: the kits pick textures by name prefix.
-- [ ] **Ammo pouch texture:** the pouch (ARF, 327th kits, Bly's bandolier) uses the plain kilt sheet as a stand-in. Its own `ammopouch` texture would fix it.
-- [ ] **High Command officer names:** Marshal Commander Cross (Army) and Commodore Tallis (Navy) are placeholder names (v0.28). Casper may want to rename them, or give them a story.
+- [ ] **Ammo pouch texture:** as of v0.28.1 the pouch uses the regular clone attachments sheet (Casper's pick), and Bly's bandolier the plain kilt cloth. Casper is looking for the real `ammopouch` sheet, which would fix both.
 - [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
 ## Planned

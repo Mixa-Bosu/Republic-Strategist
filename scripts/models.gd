@@ -142,10 +142,14 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 ## If the model's textures weren't found, give it clean armour colours instead of grey.
 ## prefix: look for "<prefix><material>.jpg" first (the unassigned trooper's
 ## plain textures), then "<material>.jpg".
-## Materials that share another one's texture (Casper, Dec 18): the eye sits
-## on the face sheet. The ammo pouch has no sheet of its own yet: attachments B
-## (Casper's guess) drew black zigzags on it, the plain kilt sheet looks clean.
-const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "arfkilt"}
+## Materials with no texture of their own borrow another sheet. Casper: the
+## right eye uses the clone face, the ammo pouch the regular attachments sheet
+## (v0.28; it gives the dark ARF chest pouch).
+const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "clone_attachments"}
+## Per mesh, ahead of MAT_ALIAS: Bly's bandolier shares the pouch material, but
+## the attachments sheet turns it into black and white patches, so it keeps the
+## plain kilt cloth until the real ammopouch sheet turns up.
+const MESH_MAT_ALIAS := {"bly_strap": {"ammopouch": "arfkilt"}}
 
 
 ## prefix: a texture prefix ("unassigned_") or a list of them, most specific first.
@@ -158,7 +162,11 @@ static func fix_materials(n: Node, prefix: Variant = "") -> void:
 				var mname: String = m.resource_name.to_lower()
 				# A texture named after the material (e.g. body.jpg) wins.
 				var tex: Texture2D = null
-				for want in [mname, MAT_ALIAS.get(mname, "")]:
+				var alias: String = MAT_ALIAS.get(mname, "")
+				for mesh_key in MESH_MAT_ALIAS:
+					if String(n.name).to_lower().begins_with(mesh_key) and MESH_MAT_ALIAS[mesh_key].has(mname):
+						alias = MESH_MAT_ALIAS[mesh_key][mname]
+				for want in [mname, alias]:
 					if want == "":
 						continue
 					for p in prefixes:

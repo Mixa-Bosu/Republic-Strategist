@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.28.1 (Dec 18): The ARF pouch, and the officers keep their names
+- **Ammo pouch:** Casper's guess was right. The regular clone attachments sheet gives the pouch a dark grey chest pouch with a black flap, like the ARF's in the show (ARF, BARC, pilot, K Company and the 327th trooper kits, in both regiments). The old stand-in was white kilt cloth that vanished into the armour.
+- **Bly's bandolier** shares the pouch's material, but the attachments sheet broke it into black and white patches, so his strap keeps the plain cloth until the real `ammopouch` sheet turns up.
+- Casper is keeping the names **Marshal Commander Cross** and **Commodore Tallis**.
+
 ## v0.28 (Dec 18): High Command directives
 Casper picked "Directives from the hub" for the two Republic High Command models.
 - **Two liaison officers in the hub:** Marshal Commander Cross (Army, the black and red High Command armour) and Commodore Tallis (Navy, grey and blue) stand at the big window at the back of the command room, each under a soft downlight. Hover for their name tag; the message icon means a directive is waiting. Their names are placeholders.
