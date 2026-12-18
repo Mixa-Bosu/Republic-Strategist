@@ -53,6 +53,9 @@ static var _dot_tex: GradientTexture2D
 
 var key := ""
 var _call_banner: Button     # Hunker's call waiting (part 5)
+var _tips: HunkerTips        # Hunker's tips in the space tutorial (Prologue)
+var _tutorial_key := ""      # the tutorial battle this view is showing
+var _top_panel: PanelContainer   # title and goals, top left (the tips sit beside it)
 var mode := "battle"
 var _preview := {}     # defence mode: a fake battle dict holding your ships
 var _cam: Camera3D
@@ -562,8 +565,15 @@ func open(k: String) -> void:
 		_tier_lbl.add_theme_color_override("font_color", ti.col)
 		_tier_lbl.tooltip_text = String(ti.about)
 	_goals.visible = true
-	_speed_btn.visible = b.get("test", false)
+	_speed_btn.visible = b.get("test", false) or b.get("tutorial", false)
 	_speed_btn.text = "SPEED %dX" % int(b.get("speed", 1.0))
+	if b.get("tutorial", false):
+		if _tutorial_key != key:
+			_tips.reset()
+		_tutorial_key = key
+	else:
+		_tutorial_key = ""
+		_tips.reset()
 	_auto_btn.active = b.get("auto", true)
 	_auto_btn.visible = true
 	_prize_btn.visible = true
@@ -675,6 +685,41 @@ func is_open() -> bool:
 
 ## Hunker's call (part 5): a gold banner under the strength bars while he
 ## waits for an answer, with the time left. Click it to open the call.
+## Hunker talks you through the space tutorial (Prologue).
+func _update_tips(b: Dictionary) -> void:
+	if _tutorial_key == "" or _tutorial_key != key or mode != "battle":
+		_tips.visible = false
+		return
+	if b.is_empty():
+		var res: Dictionary = Game.space_results.get(key, {})
+		if res.get("won", true):
+			_tips.step({"over": true})
+			_place_tips()
+		else:
+			_tips.visible = false
+		return
+	var crippled := false
+	for u in b.units:
+		if u.side != Game.REPUBLIC and u.get("crippled", false):
+			crippled = true
+	_tips.step({"sel": not _sel.is_empty() or _wheel.visible, "deck": _hangar != null and _hangar.visible,
+		"prize": Game.eco.get("prize_fire", false), "crippled": crippled})
+	_place_tips()
+
+
+## Between the goals and the battle log when the window is wide enough, under
+## the goals when it isn't (so he never covers either).
+func _place_tips() -> void:
+	if not _tips.visible:
+		return
+	var left := _top_panel.position.x + _top_panel.size.x + 10.0
+	var right := _log_panel.position.x - 10.0 if _log_panel.visible else get_viewport().get_visible_rect().size.x - 12.0
+	if right - left >= 420.0:
+		_tips.place(Vector2(left, 92), minf(right - left, 640.0))
+	else:
+		_tips.place(Vector2(_top_panel.position.x, _top_panel.position.y + _top_panel.size.y + 8.0), maxf(_top_panel.size.x, 440.0))
+
+
 func _update_call_banner(b: Dictionary) -> void:
 	if _call_banner == null:
 		return
@@ -692,6 +737,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	var b := _data()
 	_update_call_banner(b)
+	_update_tips(b)
 	if b.is_empty():
 		_show_result()
 		_update_bolts(delta)
@@ -1354,9 +1400,9 @@ func _build_ui() -> void:
 	_call_banner.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.16), 8))
 	_call_banner.visible = false
 	root.add_child(_call_banner)
-
 	# ---- top left: where and how long
 	var top := PanelContainer.new()
+	_top_panel = top
 	top.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.7), 12))
 	top.position = Vector2(12, 10)
 	top.custom_minimum_size = Vector2(440, 0)
@@ -1412,7 +1458,7 @@ func _build_ui() -> void:
 		b.speed = TEST_SPEEDS[(i + 1) % TEST_SPEEDS.size()]
 		_speed_btn.text = "SPEED %dX" % int(b.speed))
 	_speed_btn.custom_minimum_size.y = 46
-	_speed_btn.tooltip_text = "Test battles only: run this fight faster than the war clock (1x, 10x, 60x, 300x)."
+	_speed_btn.tooltip_text = "Test battles and the space tutorial only: run this fight faster than the war clock (1x, 10x, 60x, 300x)."
 	_speed_btn.visible = false
 	tr.add_child(_speed_btn)
 	_prize_btn = UITheme.button("PRIZES: OFF", func():
@@ -1449,6 +1495,9 @@ func _build_ui() -> void:
 	logp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	logbg.add_child(logp)
 	_log_panel = logbg
+	# Hunker's tips go in last so they draw over the panels around them.
+	_tips = HunkerTips.new()
+	root.add_child(_tips)
 	_log_head = UITheme.label("BATTLE LOG", 15, UITheme.ORANGE)
 	logp.add_child(_log_head)
 	var rule := ColorRect.new()

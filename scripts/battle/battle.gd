@@ -31,6 +31,8 @@ var view: BattleView          # the 3D battlefield (set by main.gd)
 var animate := true           # false while auto-resolving
 var _ending := false
 var tutorial := false
+var layout := ""              # a hand-made map for the next battle ("outpost"); used once
+var _goal_word := "Clear the corridor!"
 var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
 var _hint: PanelContainer
@@ -110,7 +112,15 @@ func start_tutorial() -> void:
 		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0
-	_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
+	if Prologue.step() == "outpost":
+		# The 5th Fleet opening (Casper, Dec 18): a droid outpost in the
+		# canyons of Anaxes, the survivors of the Bastion against its guard.
+		layout = "outpost"
+		_goal_word = "Take that outpost!"
+		_begin("tutorial", "outpost", "Take the droid outpost!", rep, cis)
+	else:
+		_goal_word = "Clear the corridor!"
+		_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
 	_hint_next()
 
 
@@ -438,6 +448,13 @@ func _mark_incoming() -> void:
 		Sfx.play("alert", -6.0)
 
 
+## The droid outpost on Anaxes: a wall with a gate on their side, crates
+## and stores to move up through on yours. (Deploy columns stay clear.)
+const OUTPOST_CRATES := [Vector2i(2, 4), Vector2i(3, 1), Vector2i(3, 7), Vector2i(5, 3), Vector2i(5, 5), Vector2i(6, 1),
+	Vector2i(6, 7), Vector2i(7, 4), Vector2i(8, 2), Vector2i(8, 6), Vector2i(11, 3), Vector2i(11, 5)]
+const OUTPOST_WALLS := [Vector2i(10, 0), Vector2i(10, 1), Vector2i(10, 2), Vector2i(10, 6), Vector2i(10, 7), Vector2i(10, 8)]
+
+
 func _make_map() -> void:
 	cols = FIELD_COLS
 	rows = FIELD_ROWS
@@ -447,6 +464,14 @@ func _make_map() -> void:
 		col.resize(rows)
 		col.fill(FLOOR)
 		grid.append(col)
+	var lay := layout
+	layout = ""
+	if lay == "outpost":
+		for c in OUTPOST_CRATES:
+			grid[c.x][c.y] = CRATE
+		for c in OUTPOST_WALLS:
+			grid[c.x][c.y] = WALL
+		return
 	# Keep the two deploy zones (2 columns each side) clear.
 	for i in 16:
 		var c := Vector2i(2 + randi() % (cols - 4), randi() % rows)
@@ -1538,7 +1563,7 @@ const HINTS := [
 	["move", "Blue tiles show where they can go. Click one to move. Rocks and crates next to you are cover, so stop beside them."],
 	["shoot", "Point at a droid to see your hit chance, then click to fire."],
 	["end", "Each soldier has 2 actions: moving uses 1, attacking ends their turn. Press End turn when you're done and the droids will move."],
-	["", "That's the basics, Commander. Clear the corridor! Tab jumps to the next soldier. WASD and Q/E move the camera."],
+	["", "That's the basics, Commander. {goal} Tab jumps to the next soldier. WASD and Q/E move the camera."],
 ]
 
 
@@ -1547,7 +1572,7 @@ func _hint_next() -> void:
 		_hint.visible = false
 		return
 	_hint.visible = true
-	_hint_label.text = HINTS[_tutorial_step][1]
+	_hint_label.text = String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word)
 
 
 func _hint_event(kind: String) -> void:

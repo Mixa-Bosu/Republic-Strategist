@@ -10,6 +10,7 @@ extends RefCounted
 ##   [music briefing]                  play assets/audio/briefing.ogg  ([music stop] stops it)
 ##   [label name]                      a place to jump to
 ##   [jump name]                       go to a label
+##   [jump_if flag value name]         go to a label only if Game.flags[flag] == value
 ##   [set flag value]                  store a flag the game can read (Game.flags)
 ##   [credits 100]                     give the player credits
 ##   [end]                             leave the story

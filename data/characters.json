@@ -10,5 +10,9 @@
 	"sully": {"name": "Pte Sully", "color": "#b8d36a"},
 	"torque": {"name": "Pte Torque", "color": "#c8643c"},
 	"droid": {"name": "Tactical Droid", "color": "#b98a4b"},
+	"jorgensen": {"name": "Admiral Jorgensen", "color": "#7fa6d8"},
+	"tallis": {"name": "Commodore Tallis", "color": "#4f9ae8"},
+	"vulpes": {"name": "Trooper Vulpes", "color": "#d8d8d8"},
+	"husk": {"name": "Trooper Husk", "color": "#b0b0b0"},
 	"computer": {"name": "Ship Computer", "color": "#8796ab"}
 }

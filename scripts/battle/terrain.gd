@@ -17,6 +17,8 @@ const BIOMES := {
 	"kamino": {"ground": ["3c4650", "56626c", "2c343c"], "rock": "6d7780", "sky": "3a444e", "horizon": "7a8692", "sun": "c8d6e4", "tall": "block"},
 	"ship": {"ground": ["3a3f47", "454b55", "2c3036"], "rock": "6b7480", "sky": "05070c", "horizon": "141a24", "sun": "c8d4ff", "tall": "block", "indoor": true},
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
+	# The droid outpost in the canyons of Anaxes (the 5th Fleet opening).
+	"outpost": {"ground": ["7d6c5a", "93816b", "5f5245"], "rock": "857462", "sky": "a9b4bc", "horizon": "e0d6c4", "sun": "fff0d8", "tall": "block"},
 }
 
 ## How each world is dressed with Casper's environment packs (v0.33, see
@@ -36,6 +38,7 @@ const DRESS := {
 	"kamino": {"cover": "kit"},
 	"coruscant": {"cover": "kit"},
 	"ship": {"cover": "kit"},
+	"outpost": {"tint": "d8c8b0", "cover": "kit", "plants": ["shrub", "succulent"]},
 }
 
 const SIZE := 90.0        # metres across

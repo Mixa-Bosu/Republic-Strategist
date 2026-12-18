@@ -88,7 +88,6 @@ var _panel_title: Label
 var _panel_body: RichTextLabel
 var _army_list: VBoxContainer
 var _open_btn: Button
-var _recruit_btn: Button
 var _cancel_btn: Button
 var _hint: Label
 var _toast: Label
@@ -121,6 +120,10 @@ var _core_panel: CoreWorldsPanel
 var _core_hover := false
 var _core_out := 0.0
 var _flashers: Array = []       # side-panel labels that flash gold/blue (awaiting orders)
+var _mission: PanelContainer   # the first mission on Anaxes (Prologue), top left
+var _mission_box: VBoxContainer
+var _mission_sig := ""
+var _sync_btn: Button
 var _crew_open := {}            # army id -> true: crew list unfolded in the ship drop-down
 ## main.gd sets this: true while a full-screen panel covers the room.
 var covered := Callable()
@@ -987,7 +990,9 @@ func _build_hud() -> void:
 	add_child(_hc_menu)
 	tabs.add_child(UITheme.button("Galaxy", show_galaxy))
 	tabs.add_child(UITheme.button("Focus", focus_home))
-	tabs.add_child(UITheme.button("Sync", func(): import_requested.emit()))
+	# Only tracker campaigns sync: the others get their clones from Kamino.
+	_sync_btn = UITheme.button("Sync", func(): import_requested.emit())
+	tabs.add_child(_sync_btn)
 	# (The war-clock speed button moved into the developer menu.)
 	var devm := Button.new()
 	devm.text = "DEV"
@@ -1043,6 +1048,18 @@ func _build_hud() -> void:
 	_core_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cb.add_child(_core_count)
 	_core_badge = cb
+
+	# The first mission on Anaxes (Prologue): a checklist, top left.
+	_mission = PanelContainer.new()
+	_mission.offset_left = 12
+	_mission.offset_top = 92
+	_mission.offset_right = 392
+	_mission.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.9), Color(UITheme.ORANGE, 0.7), 6, 12))
+	_mission.visible = false
+	root.add_child(_mission)
+	_mission_box = VBoxContainer.new()
+	_mission_box.add_theme_constant_override("separation", 6)
+	_mission.add_child(_mission_box)
 
 	_pause_panel = PanelContainer.new()
 	_pause_panel.anchor_left = 0.5
@@ -1104,10 +1121,6 @@ func _build_hud() -> void:
 	_open_btn = UITheme.button("Open planet ▸", func(): planet_requested.emit(selected_planet))
 	_open_btn.add_theme_color_override("font_color", UITheme.ORANGE)
 	col.add_child(_open_btn)
-	_recruit_btn = UITheme.button("", func():
-		if Game.recruit(selected_planet):
-			toast("Fresh squad boards at %s." % Game.planets[selected_planet].name))
-	col.add_child(_recruit_btn)
 	_cancel_btn = UITheme.button("Stop here", func():
 		Game.cancel_move(selected_army)
 		refresh())
@@ -1198,7 +1211,9 @@ func _update_clock() -> void:
 	if Game.phase != "campaign":
 		_turn_label.text = "DEEP SPACE"
 		return
-	if Game.is_paused():
+	if Prologue.active():
+		_turn_label.text = "FIRST MISSION · THE WAR WAITS"   # no credit drops or war steps yet
+	elif Game.is_paused():
 		_turn_label.text = "PAUSED · %s" % GS.duration_text(Game.pause_until - GS._now())
 	else:
 		var left := int(Game.seconds_to_income())
@@ -1271,13 +1286,15 @@ func _refresh_hud() -> void:
 		_senate_chip.text = "%d" % Senate.support()
 		_senate_chip.set_meta("help", Senate.summary())
 	var docks := Game.dock_count()
-	if Game.tracker_path == "":
+	_sync_btn.visible = Game.json_led
+	if Game.tracker_path == "" or not Game.json_led:
 		_dock_label.text = ""
 	elif docks == 0:
 		_dock_label.text = "%d waiting · build a Dock" % Game.arrivals.size()
 	else:
 		_dock_label.text = "%d inbound" % Game.arrivals.size()
-	_end_btn.disabled = Game.game_over != "" or not campaign
+	_end_btn.disabled = Game.game_over != "" or not campaign or Prologue.active()
+	_refresh_mission()
 	_end_btn.text = "RESUME" if Game.is_paused() else "PAUSE"
 	_fit_top_bar()
 
@@ -1289,7 +1306,6 @@ func _refresh_hud() -> void:
 		c.queue_free()
 	_flashers.clear()
 	_open_btn.visible = false
-	_recruit_btn.visible = false
 	_cancel_btn.visible = not selected_army.is_empty() and Game.in_transit(selected_army)
 	_hint.text = ""
 	_panel_body.visible = true
@@ -1322,6 +1338,11 @@ func _refresh_hud() -> void:
 	var status := "[color=#%s][b]%s[/b][/color]" % [(owner_col if p.owner != Game.REPUBLIC else Game.FACTION_COLOR[Game.ALLY]).lightened(0.15).to_html(false), String(STATUS.get(p.owner, "Unclaimed")).to_upper()]
 	if p.owner == Game.REPUBLIC:
 		status += "  [color=#f08a24]·  YOUR COMMAND[/color]"
+	var opening: bool = Prologue.active()
+	if opening and selected_planet == Game.HOME:
+		# The first mission: an outpost behind their lines, not a world yet.
+		var sky := "THE SKY IS OURS" if Prologue.step() in ["board", "free"] else "THE DROIDS HOLD THE SKY"
+		status = "[color=#f08a24][b]A FOOTHOLD[/b][/color]  [color=#8796ab]·  %s[/color]" % sky
 	_panel_body.text = status
 	_planet_facts(selected_planet)
 	if Game.enemy_siege_seconds_left(selected_planet) >= 0.0:
@@ -1335,13 +1356,15 @@ func _refresh_hud() -> void:
 		var bb := UITheme.button("⚔ Space battle · %s left" % GS.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
 		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_army_list.add_child(bb)
-	elif p.owner == Game.REPUBLIC and Game.phase == "campaign":
+	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and not opening:
 		var db := UITheme.button("◈ Defence plan", func(): defence_requested.emit(selected_planet))
 		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
 		_army_list.add_child(db)
 	# Winning worlds over is Chime's job (Casper, Dec 18): his holonet office.
-	if p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
+	if opening:
+		pass   # Chime's holonet work starts once Anaxes is free
+	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
 		var tb := UITheme.button("◇ Chime: win this world over", func(): talk_requested.emit(selected_planet))
 		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tb.set_meta("help", "Chime's holonet office: visits, holonet campaigns and a local voice for this world, and what its mood does.")
@@ -1384,11 +1407,57 @@ func _refresh_hud() -> void:
 		_army_list.add_child(UITheme.label("No forces here.", 14, UITheme.MUTED))
 
 	_open_btn.visible = _can_open(selected_planet)
-	_recruit_btn.visible = campaign and p.owner == Game.REPUBLIC and not Game.json_led
-	_recruit_btn.text = "Recruit a squad (%d)" % Game.SQUAD_COST
-	_recruit_btn.disabled = Game.credits[Game.REPUBLIC] < Game.SQUAD_COST
 	if _can_move():
 		_hint.text = "Click any world to send %s there. Gold dashes show the route." % selected_army.name
+
+
+## The first mission's checklist (Prologue.objectives), rebuilt when it changes.
+func _refresh_mission() -> void:
+	var list: Array = Prologue.objectives() if visible else []
+	_mission.visible = not list.is_empty()
+	var sig := str(list)
+	if sig == _mission_sig:
+		return
+	_mission_sig = sig
+	for c in _mission_box.get_children():
+		c.queue_free()
+	if list.is_empty():
+		return
+	var t := UITheme.label(Prologue.title(), 13, UITheme.ORANGE)
+	t.add_theme_font_override("font", UITheme.kfont())
+	_mission_box.add_child(t)
+	for o in list:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		_mission_box.add_child(row)
+		var tick := UITheme.label("✓" if o.done else "○", 16, Color("6fd07a") if o.done else UITheme.GOLD)
+		tick.custom_minimum_size.x = 18
+		tick.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(tick)
+		var l := UITheme.label(String(o.text), 14, UITheme.MUTED if o.done else UITheme.TEXT, true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var act := String(o.act)
+		if o.done or act == "":
+			continue
+		var what: String = {"talk_rook": "Talk", "talk_chime": "Talk", "talk_hunker": "Talk", "open_home": "Open", "watch": "Watch", "prizes": "Prizes"}.get(act, "Go")
+		var b := UITheme.button(what, func(): _mission_act(act))
+		b.add_theme_color_override("font_color", UITheme.GOLD)
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(b)
+	Sfx.wire_buttons(_mission_box)
+
+
+func _mission_act(act: String) -> void:
+	match act:
+		"talk_rook", "talk_chime", "talk_hunker":
+			cast_talk_requested.emit(act.trim_prefix("talk_"))
+		"open_home":
+			planet_requested.emit(Game.HOME)
+		"watch":
+			space_requested.emit(Game.HOME)
+		"prizes":
+			prize_requested.emit()
 
 
 ## Fold the side panel away (false) or bring it back (true).

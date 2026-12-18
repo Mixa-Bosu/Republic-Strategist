@@ -1,0 +1,21 @@
+# After the outpost battle on Anaxes (5th Fleet campaign). Then the hub opens
+# with the first mission: build, Rook's intel, Chime's call, the skies.
+[bg anaxes_outpost]
+[music music/music_command]
+The last droid sparks and goes still. The outpost is quiet except for the wind and the hum of its generators.
+[show tessek neutral right]
+Tessek: Outpost's clear, sir. Not bad for someone who doesn't remember the job.
+[show pike neutral left]
+Pike: Everyone's still breathing. A few scrapes. I'll take scrapes.
+[hide pike]
+[show torque neutral left]
+Torque: Fuel tanks are half full. Half full! Hunker's going to cry.
+Torque: Not enough to jump anywhere, mind you. But enough to fly.
+[hide torque]
+[show minks neutral left]
+Minks: Good work. All of you. Good work, sir.
+Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
+Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
+Tessek: Rook's already in their computer core, sir. Says he's found something.
+Minks: Then let's hear it. And sir, the outpost has pads and power for a building or two. Pick what we need first.
+[end]

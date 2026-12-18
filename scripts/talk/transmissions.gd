@@ -73,6 +73,11 @@ const SPEAKERS := {
 	"prize_failed": ["rook", "hunker", "minks"],
 	"prize_lost": ["hunker", "minks"],
 	"prize_stripped": ["hunker", "minks"],
+	# v0.39 Kamino reinforcements (kamino.gd)
+	"kamino_offer": ["chime", "minks"],
+	"kamino_online": ["chime", "vale", "minks"],
+	"kamino_ready": ["chime", "minks"],
+	"kamino_aboard": ["minks", "hunker"],
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
@@ -431,6 +436,30 @@ const LINES := {
 		"minks": ["Sir, the {ship} is adrift over {planet} with her crew still aboard. She can be boarded for the next four hours."],
 		"*": ["The {ship} is adrift over {planet}. She can be boarded for the next four hours."],
 	},
+	"kamino_offer": {
+		"chime": ["Sir! I've scrounged enough salvage for that long-range array. Come and find me in the hub when you've a minute.",
+			"Sir, about the long-range array: I've got nearly everything. Come and see me in the hub."],
+		"minks": ["Chime's been hoarding salvage, sir. Says he can build that long-range array now. Worth a word."],
+		"*": ["Pte Chime can build the long-range array now."],
+	},
+	"kamino_online": {
+		"chime": ["The long-range array is up, sir! Kamino's listening. Clone orders are on the new Kamino page in my office.",
+			"Array's online, sir. I can hear Kamino. Well, I can hear Kamino's hold music. Orders are in my office."],
+		"vale": ["The long-range array passed every test, sir. I checked them. Chime's Kamino page is open."],
+		"*": ["The long-range array is online. Clones can be ordered from Kamino."],
+	},
+	"kamino_ready": {
+		"chime": ["{n} fresh troopers are waiting for us on Kamino, sir. Send any ship to pick them up.",
+			"Kamino says {n} of ours are kitted out and waiting. They need a lift, sir. Any ship will do."],
+		"minks": ["{n} new troopers are ready on Kamino, sir. Send a ship for them."],
+		"*": ["{n} troopers are ready on Kamino. Send a ship to pick them up."],
+	},
+	"kamino_aboard": {
+		"minks": ["{n} new troopers from Kamino are aboard the {ship}. Welcome to Dawnbreaker Company, lads.",
+			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Blue paint still wet."],
+		"hunker": ["{n} shinies aboard the {ship}, sir! They keep asking if the food's always like this. I haven't told them."],
+		"*": ["The {ship} picked up {n} troopers at Kamino."],
+	},
 	"prize_taken": {
 		"hunker": [
 			"She's ours, sir! The {ship}, over {planet}. {squad} walked her deck end to end. Prize crew's towing her home and the Admiralty's already asking the price.",
@@ -517,6 +546,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
+	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer",
 	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6

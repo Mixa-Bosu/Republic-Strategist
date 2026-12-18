@@ -3,6 +3,28 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.40 (Dec 18): The 5th Fleet campaign
+Casper rewrote how the campaign starts and where clones come from: "You are an officer in Republic High Command, your second in command sold you out... you were saved by the 5th fleet led by Admiral Jorgensen... only the Mixoo-1 survives with the story cast, remnants of Dawnbreaker Company." Both campaigns (with and without the tracker) use this story now (his call).
+- **A new opening.** Your second, Major Halden Krell, sold you to the Separatists and was shot by them once they had you. They took your memory and put cyberware in your head. Admiral Jorgensen's 5th Fleet broke you out, and then sabotage took his Venator, the *Bastion*, and the Admiral with her. Nine troopers of Dawnbreaker Company got out aboard the Mixoo-1. The first scene tells it; the hub's small talk was rewritten around it, and Cmdr Minks carries the losses (ask him about the Admiral, the regiment, or who you were).
+- **First battle: a droid outpost on Anaxes.** The Mixoo-1 limps to Anaxes on fumes, and Anaxes is Separatist ground now. The tutorial is the fight for a walled outpost in the canyons instead of the old ship corridor.
+- **The first mission (Anaxes).** After the outpost you get the hub, and a short list in the top left of the holotable walks you through one system at a time, while the war clock waits:
+  - **Lt. Rook's intel** from the outpost's computer: the droids only just arrived, and their orbit is thin.
+  - **Build** your first building on the outpost's pad.
+  - **Pte Chime's one call** on the outpost's comms tower. Commodore Tallis at Corellia sends the Venator *Steadfast*, fuel, 60 supplies and 150 credits, and two days pass.
+  - **Two new troopers**, Vulpes and Husk, in plain unassigned white, from the Corellia garrison (in a tracker campaign a detachment of your own clones arrives instead).
+  - **Take back the sky:** Sgt Hunker leads a tutorial space battle against a frigate, two vulture wings and a gun platform. **His tips drop in** as you go (camera, selecting, orders and hardpoints, the flight deck, the PRIZES switch, AUTO). Your ships can't drop under 35% hull in this one, and it runs at 10x so it lasts minutes, not hours.
+  - **Board the frigate:** she is always left adrift, with a thin crew of about 6 droids, so the first boarding is a fair lesson. You can also let Hunker roll it or strip her.
+  - Then a closing scene, Anaxes is yours, and the war starts. You can't leave Anaxes or pause until then, and nothing attacks you.
+- **"Recruit a squad" is gone** (Casper). Reinforcements now come two ways:
+  - **With your tracker linked:** as before, your real figures ship in through the Docks.
+  - **Without it: Kamino.** Once you hold two worlds (or after 12 hours of war) Pte Chime offers to rig a **long-range array** on the Mixoo-1 (150 credits, 30 supplies, 2 hours). After that his holonet office has a **Kamino** page: order 1, 2, 4 or 6 clones at 15 supplies each, ready on Kamino an hour later. **Any ship** that stops at Kamino takes aboard as many as she has room for, as a "Kamino Draft" squad. Each clone gets a **random class** when he comes aboard (mostly infantry, some medics, spotters, snipers and MPs, now and then a signaller, recon, ordnance, riot or pilot) and wears the 5th Fleet's blue.
+  - Docks can't be built in a no-tracker campaign, and Chime's requisitions no longer sell a clone squad.
+- **"Play without the tracker?"** New campaign with no tracker linked now asks first and lists what's different (Kamino clones, no Docks or sync, same story), with Back, Link tracker and Play without it.
+- **The crew's paint comes later** (Casper: "lets not change their armour until after the first mission... they decided to give it a paint over with the resupplies they got to commemorate the 5th fleet"). Vale, Chime and Pike wear plain 5th Fleet armour through the outpost and the first hub visit. The *Steadfast*'s resupply has tins of fleet blue in it, and from then on Vale wears his V, Chime his stripe and Pike his visor frame. Ask each of them (and Minks) about it in small talk. Saves that are already past the opening keep the paint.
+- **New sprites for the story scenes:** all nine of the cast in their 5th Fleet kit, Commodore Tallis, Vulpes and Husk, plus painted versions of Vale, Chime and Pike for scenes after the resupply. Backgrounds for the new scenes are still placeholders (see TODO).
+- Help pages **The first mission** and **Clones from Kamino**, radio lines for the array and the drafts, and a **FIRST MISSION & KAMINO** section in the dev menu (resupply now, win the sky, end the first mission, crew paint on/off, array online, clones ready).
+- Old saves carry on in the war as they were (no first mission is forced on them); a no-tracker save gets the Kamino offer the usual way.
+
 ## v0.39.3 (Dec 18): Whose marking is whose
 - **Casper reassigned the 5th Fleet markings:** Pte Vale keeps the Roman V on his helmet and gets a **V on his right shoulder** too, Pte Chime wears the **dome stripe**, and the **visor frame** goes to the medic, Pte Pike, over his medic paint.
 - **They're theirs alone** (Casper: "these are unique to these guys only"). The markings left the 5th Fleet's shared paint list; the Armoury offers each one only to the clone who wears it.

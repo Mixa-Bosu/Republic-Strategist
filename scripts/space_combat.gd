@@ -1183,9 +1183,10 @@ func advance_all(until: float) -> void:
 		if int(b.get("v", 0)) < 23:
 			migrate(b)
 		var goal := until
-		if b.get("test", false):
+		if b.get("test", false) or b.get("tutorial", false):
 			# Developer test battles keep their own clock, and it can run
 			# faster than the war clock (the SPEED button on the battle map).
+			# So does the space tutorial over Anaxes (Prologue).
 			var seen: float = float(b.get("seen", until))
 			goal = float(b.last) + maxf(0.0, until - seen) * float(b.get("speed", 1.0))
 			b.seen = maxf(seen, until)
@@ -1788,13 +1789,17 @@ func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: i
 	if through <= 0.0:
 		return
 	target.hull -= through
+	# The space tutorial (Prologue): your ships take a beating but stay in it.
+	var spared: bool = b.get("tutorial", false) and target.side == g.REPUBLIC and not is_squadron(target)
+	if spared:
+		target.hull = maxf(target.hull, float(target.max_hull) * Prologue.SPACE_FLOOR)
 	if target.hull <= 0.0 and not stats(target.kind).get("fighter", false):
 		who.kills = int(who.get("kills", 0)) + 1
 	if target.hull <= 0.0 and src.has("wing"):
 		var rec: Dictionary = b.get("wings", {}).get(str(int(src.wing)), {})
 		if not rec.is_empty():
 			rec.kills = int(rec.kills) + 1
-	var hps: Array = target.get("hps", [])
+	var hps: Array = target.get("hps", []) if not spared else []
 	if not hps.is_empty():
 		var h := {}
 		var guard: float = 1.0 - float(target.get("fx", {}).get("hp_guard", 0.0))   # damage control teams
@@ -1863,6 +1868,8 @@ func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
 ## Hull at zero. Big Separatist ships sometimes stay in one piece, adrift.
 func _downed(b: Dictionary, u: Dictionary) -> void:
 	var odds: float = PRIZE_FIRE_ODDS if prize_fire(u) else WRECK_ODDS
+	if b.get("tutorial", false):
+		odds = 1.0   # the space tutorial always leaves her to board
 	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04
 		_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
@@ -2733,7 +2740,11 @@ func _finish(b: Dictionary) -> void:
 				continue
 			if _prize_ok(b, u):
 				var aboard: String = String(b.get("admiral", "")) if u.get("admiral_aboard", false) else ""
-				adrift.append(g.add_derelict(b, u, aboard, _won_how(b)))
+				var d: Dictionary = g.add_derelict(b, u, aboard, _won_how(b))
+				if b.get("tutorial", false):
+					# The first boarding is a lesson: a thin crew aboard (Prologue).
+					d.garrison = minf(float(d.get("garrison", 1.0)), Prologue.PRIZE_GARRISON)
+				adrift.append(d)
 				continue
 			var big: float = stats(u.kind).size
 			cr += int(80 * big)

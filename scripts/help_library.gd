@@ -4,6 +4,13 @@ extends Control
 ## it works on the right. Opened from the ? button at the top left.
 
 const TOPICS := [
+	["The first mission", "The outpost, the call for help, your first space battle", [
+		"Every campaign opens on Anaxes with what is left of Dawnbreaker Company. The war's clock doesn't start until the opening is over: no credit drops, no Separatist moves, and your ships stay at Anaxes.",
+		"[b]The outpost[/b] is the ground tutorial. After it the hub shows a [b]First mission[/b] checklist in the top left, with a button on each open step: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte Chime call for help on the outpost's comms tower.",
+		"[b]Help arrives[/b] two days later in the story: the Venator Steadfast with fuel, supplies and two troopers from Corellia, Vulpes and Husk (in a tracker campaign, a detachment of your own clones).",
+		"[b]Taking back the sky[/b]: talk to Sgt Hunker and he talks you through your first space battle, one tip at a time. Do what a tip says or press Got it for the next one. It runs ten times faster than a real space battle, and your ships can't be lost in it.",
+		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from the Prizes button with a detachment, let Hunker roll it, or strip her. Once she's dealt with, Anaxes is free and the war begins.",
+	]],
 	["Getting around", "Moving the camera and your ships", [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",
@@ -40,7 +47,7 @@ const TOPICS := [
 		"[b]Pause[/b]: once a week you can freeze the war for as long as you like. The Separatists stop too. No new pause is earned while paused.",
 	]],
 	["Credits and supplies", "Your two currencies", [
-		"[b]Credits[/b] pay for buildings, recruits, ships and modules.",
+		"[b]Credits[/b] pay for buildings, ships and modules.",
 		"[b]Supplies[/b] keep buildings running. Every building eats a few supplies a day. If you can't pay, buildings wear down and finally break.",
 		"Logistics (top bar) shows upkeep, branded parts, Hutt loans and how each world feels about you (click a world's mood to open Chime's office).",
 	]],
@@ -65,7 +72,15 @@ const TOPICS := [
 	]],
 	["Your army", "Tracker sync, docks and the Armoury", [
 		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 30 minutes each).",
+		"Without a tracker your clones come from Kamino: see Clones from Kamino. Nobody is recruited on the spot any more.",
 		"Army shows your order of battle, ships and promotions. The Armoury (from Army) has every clone's panel: model, rank, class, perks, service record and notes.",
+	]],
+	["Clones from Kamino", "Chime's long-range array, orders and pick-up", [
+		"Campaigns without a tracker get their reinforcements from Kamino. There is no Recruit button: every new trooper is ordered, paid for and fetched.",
+		"[b]The array.[/b] Once the war is on and you hold a second world (or after 12 hours), Pte Chime has the salvage for a long-range array on the Mixoo-1: a \"!\" over him in the hub. It costs 150 credits and 30 supplies and takes him 2 hours.",
+		"[b]Ordering.[/b] The array adds a [b]Kamino[/b] page to Chime's holonet office. Each trooper costs 15 supplies, up to 6 an order, and they are ready on Kamino an hour later.",
+		"[b]Fetching them.[/b] Send any ship to Kamino. Whatever is waiting comes aboard, as many as she has room for; the rest wait for the next ship. Kamino is a long way from the front, so plan the trip.",
+		"[b]Who you get.[/b] Each trooper gets a random class when he's picked up: mostly infantry, with medics, spotters, snipers, military police and a few others. They wear the 5th Fleet's blue, and you can change class and kit in the Armoury like any clone the tracker doesn't know.",
 	]],
 	["Armour and kits", "What your clones wear", [
 		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF (also Recon), BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Spec Ops (Commando), or the Standard kit for everyone else. The Paratrooper kit is there to pick by hand.",

@@ -34,8 +34,8 @@ const OFFERS := {
 			"about": "Small, fast and hard to spot. Docks at stations."},
 	],
 	"kamino": [
-		{"id": "squad", "name": "Clone squad", "kind": "squad", "credits": 200, "supplies": 20, "need": 10, "cost": 5, "hours": 3.0, "free_army": true,
-			"about": "Six fresh troopers from the Kamino barracks, shipped to your home garrison."},
+		# (The "Clone squad" offer is gone, Dec 18: fresh clones come through
+		# Chime's long-range array now and need a ship to fetch them, kamino.gd.)
 		{"id": "express", "name": "Express transport", "kind": "express", "credits": 80, "supplies": 0, "need": 5, "cost": 0, "hours": 0.0, "tracker": true,
 			"about": "Kamino's fast couriers: every one of your Docks delivers its next clone right now."},
 		{"id": "bacta", "name": "Bacta shipment", "kind": "bacta", "credits": 120, "supplies": 0, "need": 5, "cost": 2, "hours": 0.0,

@@ -1,0 +1,53 @@
+# Chime calls for help on the outpost's comms tower, then the time skip: a
+# Venator, a resupply and two troopers (or, in a tracker campaign, a squad of
+# your own clones) arrive. Format: scripts/vn/story.gd.
+[bg outpost_comms]
+[music music/music_command]
+[show chime neutral right]
+Chime: Tower's warm, sir. It'll reach the relay at Corellia. Once, maybe twice, before the droids trace it back here.
+Chime: So whatever we say, we say it fast.
+[show vale neutral left]
+Vale: Regulation 9-2. A request for support states the unit, the position and the need. In that order.
+Chime: Vale. Not now.
+Vale: Especially now.
+Chime: ...Fine. Fine! Unit, position, need. Go ahead, sir.
+[hide vale]
+[show tallis neutral left]
+Tallis: This is Commodore Tallis, Republic Navy, Corellia sector. Identify yourself.
+Chime: Dawnbreaker Company, 5th Fleet Regiment, with an officer of High Command. Anaxes, southern plains, behind their lines.
+Chime: The Bastion is lost, sir. Admiral Jorgensen is dead. We need a ship, fuel and anything you can spare.
+Tallis: ...Jorgensen. Understood.
+Tallis: The Steadfast is refitting at Corellia. She'll be with you in two days with fuel and supplies. Hold that outpost until then.
+Tallis: And Commander? Whoever you are now: the Navy hasn't forgotten Jorgensen's people. Tallis out.
+[hide tallis]
+Chime: The tower's fried, sir. That was our one call. Good thing it was a good one.
+[hide chime]
+[bg anaxes_canyon]
+[music stop]
+Two days later.
+[music music/music_command]
+The Venator Steadfast drops out of hyperspace on the far side of Anaxes, where the droids aren't looking.
+Her shuttles bring down fuel, supplies and a medical crate Pike nearly cries over.
+And, at the bottom of one pallet, a dozen tins of fleet blue hull paint that nobody remembers asking for.
+[jump_if tracker yes tracker]
+And two troopers from the Corellia garrison, in plain white armour that has never seen a regiment's paint.
+[show vulpes neutral right]
+Vulpes: Trooper Vulpes, reporting. Corellia said you needed hands, sir.
+[show husk neutral left]
+Husk: Husk. Same. I don't talk much.
+Vulpes: He really doesn't.
+[jump done]
+
+[label tracker]
+And a squad of fresh troopers from the Corellia garrison, who heard what happened to the Bastion and asked to come.
+
+[label done]
+[hide vulpes]
+[hide husk]
+[show hunker neutral right]
+Hunker: Tanks are full, sir! FULL! I may weep. I'm not weeping. It's the fuel fumes.
+Hunker: The Steadfast's ready when you are. One Venator and the Mixoo-1 against whatever the clankers left in orbit.
+[show rook neutral left]
+Rook: One frigate, two vulture wings and a gun platform. They still think nobody's coming.
+Hunker: Then let's show them somebody's coming. Say the word and we take back our sky.
+[end]

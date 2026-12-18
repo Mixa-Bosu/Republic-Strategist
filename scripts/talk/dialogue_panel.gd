@@ -126,7 +126,11 @@ func open(char_id: String, where := "") -> void:
 	var plot: Dictionary = Game.next_plot(char_id)
 	if Game.cast_dead(char_id):
 		return
-	if Directives.is_officer(char_id):
+	if Prologue.urgent(char_id):
+		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
+	elif Kamino.urgent(char_id):
+		_talk = Kamino.talk(char_id)       # Chime's long-range array
+	elif Directives.is_officer(char_id):
 		_talk = Directives.talk(char_id)   # High Command: directives
 	elif Envoy.urgent(char_id):
 		_talk = Envoy.talk(char_id)        # the council after a lost Venator, Chime's brief
@@ -179,7 +183,8 @@ func _small_talk() -> Dictionary:
 	var opts := []
 	var i := 0
 	for q in Talks.ASK.get(_id, []):
-		opts.append([q[0], "ask%d" % i, 0])
+		if Talks.ask_open(q):
+			opts.append([q[0], "ask%d" % i, 0])
 		i += 1
 	if _id == Holonet.WHO:
 		# Chime runs the holonet office: worlds, Senate support, requisitions.
@@ -322,7 +327,13 @@ func _choose(i: int) -> void:
 		# Command, the envoy). A "result" node shows what the action said.
 		var what := next.substr(1).get_slice(">", 0)
 		next = next.get_slice(">", 1)
-		if Directives.is_officer(_id):
+		if what.begins_with("pro_"):
+			Prologue.act(what)
+		elif what.begins_with("kam_"):
+			var said := Kamino.act(what)
+			if next == "result" and said != "":
+				_talk.nodes["result"] = {"say": [said], "opts": [["\"Good work.\"", "", 0]]}
+		elif Directives.is_officer(_id):
 			Directives.act(_id, what)
 		elif what.ends_with("office"):
 			Envoy.act(what)

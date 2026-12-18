@@ -1,0 +1,128 @@
+# The 5th Fleet campaign opening (Casper, Dec 18). Plays before the outpost
+# battle on Anaxes. Format: scripts/vn/story.gd. Backgrounds and sprites that
+# don't exist yet show as placeholders.
+[bg black]
+[music stop]
+Darkness. Voices. Pieces of a life that don't fit together any more.
+A briefing room on Coruscant. Your name on a door. Republic High Command.
+A man at your shoulder for two years. Your second in command, Major Halden Krell. You trusted him with everything.
+[bg corvette_raid]
+[music music/music_battle]
+Then the raid. Your corvette dropped out of hyperspace exactly where the Separatists were waiting for it.
+Krell had sold them your route, your codes, and you.
+[show droid neutral right]
+Droid: The major's information was accurate. His usefulness has ended.
+A single shot. Krell falls. The droids kept their traitor exactly as long as they needed him.
+Droid: Take the officer. Alive.
+[hide droid]
+[bg separatist_lab]
+[music stop]
+You remember a table. Restraints. A tactical droid asking the same questions, day after day.
+When you wouldn't answer, they opened your skull.
+Cyberware. Wires laced into your brain, made to rewrite you one piece at a time. To make you obedient. To make you talk.
+Every day, a little more of you was gone.
+[bg lab_breach]
+[music music/music_battle]
+Then blaster fire in the corridor. Clone voices. Navy blue armour.
+[show minks neutral left]
+Minks: Sir! Sir, can you hear me? Commander Minks, Dawnbreaker Company, 5th Fleet Regiment. We're getting you out.
+Minks: Rook, cut those restraints. Pike, he's yours. Move, move!
+[hide minks]
+[bg bastion_hangar]
+[music music/music_command]
+The Venator Bastion. Admiral Jorgensen's flagship, and the home of his new 5th Fleet Regiment: barely a year old and still learning its own name.
+[show jorgensen neutral right]
+Jorgensen: So this is the officer High Command wouldn't stop asking about. Welcome aboard. You're safe now.
+Jorgensen: Dawnbreaker Company did good work today. Best company in the regiment.
+[show minks neutral left]
+Minks: Only company in the regiment, Admiral.
+Jorgensen: For now, Commander. For now.
+He smiles. You don't know it yet, but you will remember that smile for the rest of your life.
+[music stop]
+Computer: Warning. Reactor containment failure. Warning. Reactor contain...
+The deck tilts. Alarms everywhere. Somebody has sabotaged the reactor.
+Jorgensen: Everyone to the Mixoo-1! That's an order, Minks!
+Minks: Admiral, there's room for you...
+Jorgensen: GO!
+[hide jorgensen]
+[hide minks]
+[bg space_debris]
+The Mixoo-1 clears the hangar doors a heartbeat before the Bastion breaks apart behind her.
+Admiral Jorgensen. His crew. Almost every trooper of the 5th Fleet Regiment.
+What is left fits aboard one battered frigate: the remnants of Dawnbreaker Company. And you.
+[bg mixoo_medbay]
+[music music/music_command]
+[show pike neutral right]
+Pike: Easy, sir. Easy. You've been out for a day and a half.
+Pike: Pike, medic. You're aboard the Mixoo-1. That implant in your head... I've stopped it. I can't take it out. Not here, not with what I've got.
+Pike: Your memory took the worst of it. You'll know things without knowing how you know them. The rest is gone, for now.
+You: The others?
+Pike: ...Ask the Commander, sir.
+[hide pike]
+[show minks neutral left]
+Minks: You're awake. Good. That's good.
+Minks: Three hundred and forty-two. That's how many of us there were on the Bastion yesterday morning. Three hundred and forty-two, and the Admiral.
+Minks: There are nine of us left. Nine.
+He stares at the deck plating for a long time.
+Minks: Sorry, sir. I'm sorry. You've been through enough without me falling apart on you.
+? What do you say?
+- "Take a breath, Commander. I'm here." -> steady
+- "They died getting me out. I won't waste that." -> vow
+
+[label steady]
+[set opening steady]
+Minks: ...Yes, sir. Thank you, sir.
+[jump fuel]
+
+[label vow]
+[set opening vow]
+Minks: No, sir. Neither will I.
+[jump fuel]
+
+[label fuel]
+[hide minks]
+[bg mixoo_cockpit]
+[show hunker neutral right]
+Hunker: Bad news and worse news, sir. Bad news: the hyperdrive's coughing and the tanks are running on fumes and prayer.
+Hunker: Worse news: the only world in range is Anaxes. And the clankers took Anaxes last week.
+[show rook neutral left]
+Rook: Then we go to Anaxes.
+Hunker: Into a Separatist blockade. In this. With no fuel.
+Rook: They've only just got there. Their lines will have holes.
+[hide rook]
+[show tessek neutral left]
+Tessek: He's right, sir. I've been watching their pickets. There's a gap in their barricade line over the southern plains. Twelve minutes wide.
+Hunker: Twelve minutes. Easy. Thread a frigate through a blockade on an empty tank. Nobody's ever died doing that. Probably.
+[hide hunker]
+[hide tessek]
+[bg anaxes_canyon]
+[music stop]
+Nobody dies. Hunker drops the Mixoo-1 into a canyon behind the Separatist barricades with nothing left in the tanks.
+She isn't going anywhere. So the Mixoo-1 becomes everything: your ship, your barracks and your command hub.
+[show tessek neutral right]
+Tessek: Sir. There's a Separatist outpost two klicks north. Small. Fuel tanks, a comms tower, one droid platoon.
+Tessek: Take it, and we have fuel. Maybe even a way to call for help.
+[show minks neutral left]
+Minks: Then we take it.
+Minks: Sir. You're High Command. You're the senior officer here, and right now I'm not sure I should be the one giving orders.
+Minks: Will you lead us?
+? Orders?
+- "We go in hard and take it in one push." -> push
+- "I don't remember how to do this. But I'll try." -> honest
+
+[label push]
+[set outpost push]
+Tessek: That's what I like to hear, sir! Vale, Chime, Sully, Torque: on me. Pike, keep up.
+[jump go]
+
+[label honest]
+[set outpost honest]
+Minks: Your hands will remember, even if your head doesn't. We'll be right beside you.
+Tessek: Vale, Chime, Sully, Torque: on me. Pike, keep up.
+[jump go]
+
+[label go]
+[show rook neutral left]
+Rook: I'll cut their alarm relay before you start. Don't wait for me.
+Tessek: Stay behind cover. Let the droids come to us.
+[end]

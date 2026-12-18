@@ -143,6 +143,8 @@ var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who liv
 var directives := {}         # High Command directives, "army" / "navy" -> state (scripts/directives.gd)
 var senate := {}             # Senate support (scripts/senate.gd)
 var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd)
+var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
+var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
@@ -153,6 +155,7 @@ signal prisoner_taken(id: String)   # an admiral was captured: decide what to do
 signal hunker_call(key: String)     # Sgt Hunker needs a decision in this space battle (live)
 signal relief_lost(pid: String)     # the orbit over a landing is lost: the troops are pulled out
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
+signal prologue_event(what: String) # the opening moves on: "comms", "skies", "free" (main.gd plays the scene)
 
 
 func next_space_id() -> int:
@@ -241,6 +244,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	directives.clear()
 	senate.clear()
 	envoy.clear()
+	prologue = {}
+	kamino = {}
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -665,6 +670,9 @@ func enemies_at(pid: String) -> Array:
 func move_army(a: Dictionary, to_id: String) -> bool:
 	if a.planet == "" or game_over != "" or phase != "campaign":
 		return false
+	if Prologue.active() and to_id != a.planet:
+		message.emit(Prologue.stay_line())
+		return false
 	var path: Array = a.get("path", [])
 	if not path.is_empty() and path[0] == to_id:
 		a.path = [to_id]
@@ -830,8 +838,11 @@ func _enemy_arrives(a: Dictionary, path: Array) -> void:
 
 
 func recruit(planet_id: String, faction: String = REPUBLIC) -> bool:
-	if faction == REPUBLIC and json_led:
-		return false   # JSON-led: your army is your real LEGO clones
+	if faction == REPUBLIC:
+		# Casper (Dec 18): no more "Recruit a squad". New clones come from
+		# Kamino through Chime's long-range array (kamino.gd), or from your
+		# tracker's docks in a tracker campaign.
+		return false
 	var cost := squad_cost(faction)
 	if credits[faction] < cost or planets[planet_id].owner != faction:
 		return false
@@ -881,6 +892,8 @@ func build_problem(planet_id: String, kind: String) -> String:
 	var part: String = econ.BUILDING_PARTS.get(kind, "")
 	if part != "" and econ.parts_of(part) <= 0:
 		return "Needs a %s (%s)." % [econ.PARTS[part].name, econ.PARTS[part].brand]
+	if kind == "dock" and not json_led:
+		return "Docks bring in your tracker's clones. This campaign's clones come from Kamino."
 	if kind == "lab" and planets[planet_id].get("slots", []).any(func(sl): return sl.kind == "lab"):
 		return "One Research Station per world."
 	if kind == "ioncannon":
@@ -1173,11 +1186,15 @@ func _process(delta: float) -> void:
 		_tick = 0.0
 		if _run_buildings():
 			changed.emit()
-		catch_up(false)
-		Directives.tick(_now(), is_paused())
-		Senate.tick(_now(), is_paused())
-		Envoy.tick(_now(), is_paused())
-		Holonet.tick(_now(), is_paused())
+		if Prologue.active():
+			Prologue.tick()
+		else:
+			catch_up(false)
+			Directives.tick(_now(), is_paused())
+			Senate.tick(_now(), is_paused())
+			Envoy.tick(_now(), is_paused())
+			Holonet.tick(_now(), is_paused())
+			Kamino.tick(_now())
 	if _save_queued:
 		_save_queued = false
 		save_game()
@@ -1371,7 +1388,8 @@ func seconds_to_income() -> float:
 ## lands in `away`. Live: when your troops meet the enemy the clock holds and
 ## `contact` fires so you can fight it yourself.
 func catch_up(offline: bool) -> void:
-	if phase != "campaign" or game_over != "" or hold:
+	# The war waits while the opening on Anaxes plays out (Prologue).
+	if phase != "campaign" or game_over != "" or hold or Prologue.active():
 		return
 	var now := _now()
 	_settle_pause(now)
@@ -2440,6 +2458,8 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
+	if Prologue.urgent(id) or Kamino.urgent(id):
+		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
 	if Envoy.has_news(id):
@@ -2515,7 +2535,7 @@ func save_game() -> void:
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
-		"senate": senate, "envoy": envoy,
+		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2587,6 +2607,9 @@ func load_game() -> bool:
 	directives = data.get("directives", {})
 	senate = data.get("senate", {})
 	envoy = data.get("envoy", {})
+	prologue = data.get("prologue", {})
+	kamino = data.get("kamino", {})
+	Prologue.sync_paint()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_migrate_modules()

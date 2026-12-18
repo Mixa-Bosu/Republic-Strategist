@@ -207,7 +207,8 @@ func _ready() -> void:
 	for k in [["worlds", "Worlds", "Your worlds: how each one feels about you, and what Chime can do about it."],
 			["outreach", "Unclaimed", "Worlds nobody holds yet. Beam the word before you go and they open their gates faster."],
 			["senate", "Senate", "Senate support: your standing on Coruscant, what moves it, and holonet broadcasts."],
-			["requisitions", "Requisitions", "Send Chime to Coruscant or Kamino for ships, troops and bacta."]]:
+			["requisitions", "Requisitions", "Send Chime to Coruscant or Kamino for ships, transports and bacta."],
+			["kamino", "Kamino", "The long-range array: order fresh clones from Kamino with supplies, then send a ship to fetch them."]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.flat = true
 		tb.set_meta("help", k[2])
@@ -420,6 +421,8 @@ func close() -> void:
 func _page_open(m: String) -> bool:
 	if m in ["senate", "requisitions"]:
 		return Envoy.unlocked()
+	if m == "kamino":
+		return Kamino.page_open()
 	return true
 
 
@@ -489,7 +492,7 @@ func _rebuild() -> void:
 	var info := Cast.info(Holonet.WHO)
 	_who.text = "%s · %s" % [String(info.get("short", "Chime")), String(info.get("role", "Holonet desk")).to_lower()]
 	_stage_note.text = ("Away: %s. Here by hologram." % _where_text()) if Envoy.away(Holonet.WHO) else ""
-	_title.text = {"worlds": "WORLDS", "outreach": "UNCLAIMED", "senate": "SENATE", "requisitions": "REQUISITIONS"}[mode]
+	_title.text = {"worlds": "WORLDS", "outreach": "UNCLAIMED", "senate": "SENATE", "requisitions": "REQUISITIONS", "kamino": "KAMINO"}[mode]
 	for k in _tabs:
 		var tb: Button = _tabs[k]
 		tb.visible = _page_open(k)
@@ -497,6 +500,8 @@ func _rebuild() -> void:
 		if k == "requisitions" and k != mode and (Envoy.there() or not Envoy.state().get("orders", []).is_empty()):
 			tb.add_theme_color_override("font_color", UITheme.GOLD)
 		if k == "senate" and k != mode and Envoy.has_news(Holonet.WHO):
+			tb.add_theme_color_override("font_color", UITheme.GOLD)
+		if k == "kamino" and k != mode and (Kamino.waiting() > 0 or Kamino.array() == "offered"):
 			tb.add_theme_color_override("font_color", UITheme.GOLD)
 	_status.text = ("SENATE SUPPORT %d · %s" % [Senate.support(), Senate.standing().to_upper()]) if Envoy.unlocked() else ""
 	_status.set_meta("help", Senate.summary())
@@ -509,6 +514,8 @@ func _rebuild() -> void:
 			_senate_page()
 		"requisitions":
 			_requisitions_page()
+		"kamino":
+			_kamino_page()
 	Sfx.wire_buttons(_body)
 
 
@@ -885,7 +892,7 @@ func _requisitions_page() -> void:
 				wl.text = "L/Cpl Chime is %s." % _where_text())
 	match String(s.state):
 		"home":
-			st.add_child(UITheme.label("Send him to Coruscant for warships or to Kamino for troops, transports and bacta. Mixoo-1 is quick but leaves the front while he's away; a supply freighter is slower.", 14, UITheme.MUTED, true))
+			st.add_child(UITheme.label("Send him to Coruscant for warships or to Kamino for transports and bacta. Mixoo-1 is quick but leaves the front while he's away; a supply freighter is slower.", 14, UITheme.MUTED, true))
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			st.add_child(row)
@@ -950,3 +957,52 @@ func _requisitions_page() -> void:
 					l.text = "%s  ·  at %s  ·  ready in %s" % [String(o.name), String(Game.planets[String(o.at)].name), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))]
 			upd.call()
 			_live.append(upd)
+
+
+# ---------------------------------------------------------------- kamino
+
+## The long-range array on the Mixoo-1 (Casper, Dec 18): order fresh clones
+## from Kamino with supplies; any ship of yours at Kamino picks them up.
+func _kamino_page() -> void:
+	var col := _scroller("kamino", _body)
+	var arr := _section(col, "LONG-RANGE ARRAY", "Chime's array on the Mixoo-1: the only way to reach Kamino from the front.")
+	match Kamino.array():
+		"offered":
+			arr.add_child(UITheme.label("Chime has the salvage for it. The rest is %s, and about %s of work." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.duration_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+			arr.add_child(_act_button("Build the array", Kamino.build_problem(), "Up a ladder with a hydrospanner. My favourite.", func(): _do(Kamino.build_array())))
+		"building":
+			var l := UITheme.label("", 14, UITheme.GOLD, true)
+			arr.add_child(l)
+			var upd := func() -> void:
+				if is_instance_valid(l):
+					l.text = "Chime is rigging it now: online in %s." % GS.duration_text(maxf(0.0, float(Kamino.state().ready_at) - GS._now()))
+			upd.call()
+			_live.append(upd)
+		"online":
+			arr.add_child(UITheme.label("Online. Kamino is listening.", 14, Color("6fd07a")))
+	if not Kamino.online():
+		return
+	var od := _section(col, "ORDER CLONES", "Each clone costs supplies. They're ready on Kamino an hour later, and each one gets a random class when he's picked up.")
+	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. A random class each: mostly infantry, some medics, spotters, snipers and more. They wear the 5th Fleet's blue." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	od.add_child(row)
+	for n in [1, 2, 4, Kamino.MAX_ORDER]:
+		var k: int = n
+		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.CLONE_SUPPLIES], Kamino.order_problem(k), "", func(): _do(Kamino.order(k)))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	var wait := _section(col, "AT KAMINO", "Fresh troopers wait at Kamino until one of your ships comes for them. Any ship will do; she takes as many as she has room for.")
+	for o in Kamino.state().orders:
+		var l := UITheme.label("", 14, UITheme.TEXT)
+		wait.add_child(l)
+		var upd := func() -> void:
+			if is_instance_valid(l):
+				l.text = "%d on order  ·  ready in %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))]
+		upd.call()
+		_live.append(upd)
+	if Kamino.waiting() > 0:
+		wait.add_child(UITheme.label("%d ready and waiting for a ship." % Kamino.waiting(), 15, UITheme.GOLD))
+		wait.add_child(_act_button("Show Kamino on the holotable", "", "", func(): focus_requested.emit(Kamino.WORLD)))
+	elif Kamino.state().orders.is_empty():
+		wait.add_child(UITheme.label("Nobody waiting.", 14, UITheme.MUTED))

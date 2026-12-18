@@ -1,0 +1,236 @@
+class_name Kamino
+extends RefCounted
+## Reinforcements from Kamino (Casper, Dec 18): "if you need reinforcements
+## you have to advance to the point where PTE Chime unlocks long range
+## communications on the Mixoo-1 and is able to send comms out to Kamino to
+## request and use supplies to acquire new soldiers, they are assigned a
+## random class upon pickup and you need to send a ship to Kamino (can be any
+## size) to pick them up." There is no "Recruit a squad" any more.
+##
+## 1. Once the war is on and you hold a second world (or 12 hours in), Chime
+##    has scrounged enough salvage for the array: his "!" in the hub. Building
+##    it costs ARRAY_CREDITS and ARRAY_SUPPLIES and takes ARRAY_HOURS.
+## 2. Online: the Kamino page in his holonet office orders clones, supplies
+##    each. They're ready on Kamino READY_HOURS later.
+## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
+##    Each one gets a random class (CLASS_ODDS), a nickname and a CT number,
+##    and wears the 5th Fleet's blue: they were ordered for Dawnbreaker.
+## Tracker campaigns don't use it: their clones are your real ones, through
+## the docks. State lives in Game.kamino (saved).
+
+const WORLD := "kamino"
+const ARRAY_CREDITS := 150
+const ARRAY_SUPPLIES := 30
+const ARRAY_HOURS := 2.0
+const CLONE_SUPPLIES := 15        # each fresh trooper
+const MAX_ORDER := 6
+const READY_HOURS := 1.0
+const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
+const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)
+## A fresh clone's class, by weight.
+const CLASS_ODDS := {"infantry": 34, "medic": 12, "spotter": 12, "sniper": 12, "mp": 10,
+	"signaller": 6, "recon": 4, "ordnance": 4, "riot": 3, "pilot": 3}
+const NICKNAMES := ["Brick", "Tally", "Flint", "Echo", "Rivet", "Patch", "Sparks", "Lucky", "Dice", "Ridge",
+	"Mosk", "Kestrel", "Bolt", "Grit", "Static", "Tumble", "Quill", "Dex", "Hatch", "Rumble",
+	"Vane", "Cinder", "Pebble", "Notch", "Drift", "Scrap", "Haze", "Comet", "Knuckles", "Sprocket",
+	"Lantern", "Pilsner", "Gauge", "Burrow", "Swivel", "Moth", "Fable", "Ember", "Tinker"]
+
+
+static func state() -> Dictionary:
+	if Game.kamino.is_empty():
+		Game.kamino = {"array": "", "ready_at": 0.0, "orders": [], "waiting": 0, "drafts": 0}
+	return Game.kamino
+
+
+## Is this campaign one that orders from Kamino? (Not a tracker one.)
+static func used() -> bool:
+	return not Game.json_led
+
+
+static func array() -> String:
+	return String(state().array)
+
+
+static func online() -> bool:
+	return array() == "online"
+
+
+## Chime's Kamino page shows once he's offered to build the array.
+static func page_open() -> bool:
+	return used() and array() != ""
+
+
+static func waiting() -> int:
+	return int(state().get("waiting", 0))
+
+
+static func on_order() -> int:
+	var n := 0
+	for o in state().orders:
+		n += int(o.n)
+	return n
+
+
+## Every second (Game._process, once the opening on Anaxes is over).
+static func tick(now: float) -> void:
+	if not used() or Game.phase != "campaign" or Game.game_over != "":
+		return
+	var s := state()
+	match array():
+		"":
+			if _worlds_held() >= OFFER_WORLDS or Game.turn >= OFFER_TURNS:
+				s.array = "offered"
+				Game._report("Pte Chime has scrounged enough salvage for a long-range array on the Mixoo-1.", "kamino_offer", {})
+				Game.changed.emit()
+		"building":
+			if now >= float(s.ready_at):
+				s.array = "online"
+				Game._report("The Mixoo-1's long-range array is online: you can order clones from Kamino in Chime's holonet office.", "kamino_online", {})
+				Game.changed.emit()
+	var done := 0
+	for o in s.orders.duplicate():
+		if now >= float(o.ready_at):
+			s.orders.erase(o)
+			done += int(o.n)
+	if done > 0:
+		s.waiting = waiting() + done
+		Game._report("%d fresh troopers are ready on Kamino. Send any ship to pick them up." % done, "kamino_ready", {"n": done, "planet": "Kamino"})
+		Game.changed.emit()
+	if waiting() > 0:
+		_pick_up()
+
+
+static func _worlds_held() -> int:
+	var n := 0
+	for p in Game.planets.values():
+		if p.owner == Game.REPUBLIC and p.get("kind", "") != "station":
+			n += 1
+	return n
+
+
+## Any ship of yours sitting at Kamino takes aboard what she has room for.
+static func _pick_up() -> void:
+	var s := state()
+	for a in Game.armies_at(WORLD, Game.REPUBLIC):
+		if waiting() <= 0:
+			return
+		if String(a.get("ship", "")) == "" or Game.in_transit(a):
+			continue
+		var room: int = Game.ship_capacity(a) - Game.army_size(a)
+		var n := mini(room, waiting())
+		if n <= 0:
+			continue
+		s.drafts = int(s.get("drafts", 0)) + 1
+		var squad := {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
+		var kinds := []
+		for i in n:
+			var t := fresh_clone()
+			squad.troopers.append(t)
+			kinds.append(Classes.info(String(t.cls)).name)
+		Game._tag(squad)
+		a.squads.append(squad)
+		s.waiting = waiting() - n
+		Game._report("%s took %d fresh troopers aboard at Kamino: %s." % [a.name, n, ", ".join(kinds)],
+			"kamino_aboard", {"n": n, "ship": a.name, "planet": "Kamino"})
+		Game.changed.emit()
+	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
+		pass   # (full ships: the rest wait for the next one)
+
+
+## A new trooper off the Kamino line, with a random class.
+static func fresh_clone() -> Dictionary:
+	var used_names := {}
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				used_names[String(t.get("name", ""))] = true
+	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
+	var num := "CT-%04d" % (1000 + randi() % 9000)
+	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num
+	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": _random_class(), "reg": "5", "kamino": true}
+
+
+static func _random_class() -> String:
+	var total := 0
+	for k in CLASS_ODDS:
+		total += int(CLASS_ODDS[k])
+	var r := randi() % total
+	for k in CLASS_ODDS:
+		r -= int(CLASS_ODDS[k])
+		if r < 0:
+			return k
+	return "infantry"
+
+
+# ================================================================ actions
+
+## Why the array can't be built right now ("" = it can).
+static func build_problem() -> String:
+	if array() != "offered":
+		return "Already built." if array() != "" else "Chime hasn't found the parts yet."
+	if Game.credits[Game.REPUBLIC] < ARRAY_CREDITS:
+		return "Needs %d credits." % ARRAY_CREDITS
+	if Game.econ.supplies() < ARRAY_SUPPLIES:
+		return "Needs %d supplies." % ARRAY_SUPPLIES
+	return ""
+
+
+static func build_array() -> String:
+	var why := build_problem()
+	if why != "":
+		return "We're short, sir. %s Ask me again when we have it." % why if array() == "offered" else why
+	Game.credits[Game.REPUBLIC] -= ARRAY_CREDITS
+	Game.econ.add_supplies(-ARRAY_SUPPLIES)
+	var s := state()
+	s.array = "building"
+	s.ready_at = Game._now() + ARRAY_HOURS * 3600.0
+	Game._log("Pte Chime starts rigging a long-range array on the Mixoo-1 (%d credits, %d supplies)." % [ARRAY_CREDITS, ARRAY_SUPPLIES])
+	Game.queue_save()
+	Game.changed.emit()
+	return "On it, sir! Give me %s and we can talk to Kamino. I'll put a Kamino page in my office." % Game.duration_text(ARRAY_HOURS * 3600.0)
+
+
+static func order_problem(n: int) -> String:
+	if not online():
+		return "The array isn't up yet."
+	if n < 1 or n > MAX_ORDER:
+		return "1 to %d at a time." % MAX_ORDER
+	if Game.econ.supplies() < n * CLONE_SUPPLIES:
+		return "Needs %d supplies." % (n * CLONE_SUPPLIES)
+	return ""
+
+
+static func order(n: int) -> String:
+	var why := order_problem(n)
+	if why != "":
+		return why
+	Game.econ.add_supplies(-n * CLONE_SUPPLIES)
+	state().orders.append({"n": n, "ready_at": Game._now() + READY_HOURS * 3600.0})
+	Game._log("Ordered %d clones from Kamino (%d supplies). Ready in %s." % [n, n * CLONE_SUPPLIES, Game.duration_text(READY_HOURS * 3600.0)])
+	Game.queue_save()
+	Game.changed.emit()
+	return "Sent, sir. Kamino says %d fresh troopers in %s. Then somebody has to go and fetch them." % [n, Game.duration_text(READY_HOURS * 3600.0)]
+
+
+# ================================================================ Chime's talk
+
+static func urgent(id: String) -> bool:
+	return id == Holonet.WHO and used() and array() == "offered" and not Prologue.active()
+
+
+static func talk(_id: String) -> Dictionary:
+	var n := {}
+	n.start = {"say": ["Sir! Remember that long-range array I promised? I've scrounged enough salvage off the outpost and the wrecks.",
+		"The rest is %d credits and %d supplies, and about %s of me up a ladder with a hydrospanner." % [ARRAY_CREDITS, ARRAY_SUPPLIES, Game.duration_text(ARRAY_HOURS * 3600.0)],
+		"Then we can call Kamino. Fresh troopers for supplies, whenever we need them. We'd just have to send a ship to fetch them.",
+		"vale|Any ship. He's checked. Twice."],
+		"opts": [["\"Build it.\"", "!kam_build>result", 1], ["\"Not yet.\"", "", 0]]}
+	return {"id": "chat", "title": "The long-range array", "nodes": n}
+
+
+static func act(what: String) -> String:
+	if what == "kam_build":
+		return build_array()
+	return ""

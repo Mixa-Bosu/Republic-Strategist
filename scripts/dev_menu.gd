@@ -129,6 +129,14 @@ func _ready() -> void:
 		["Flagship adrift", func(): return _dev_derelict("lucrehulk", true), "A crippled battleship with a named Separatist admiral still on her bridge: catch the admiral for your brig."],
 		["Clock runs out", _dev_prize_expire, "Every ship adrift is out of time now: Hunker deals with them (strips them, or boards by the dice if the standing order is on)."],
 	])
+	_section(body, "FIRST MISSION & KAMINO (v0.40)", [
+		["Resupply now", _dev_resupply, "First mission, on Anaxes with the outpost taken: skips Rook's intel, the building and Chime's call. The Venator Steadfast, the resupply and the two new troopers are here now (the crew's paint too)."],
+		["Win the sky", _dev_sky, "First mission, with the Steadfast here: the space tutorial over Anaxes is fought out in an instant. Their frigate is left adrift for you to board."],
+		["End first mission", _dev_free, "First mission: whatever is adrift is stripped, the blockade is gone and the closing scene plays when you close this menu. The war starts after it."],
+		["Crew paint on/off", _dev_paint, "Vale's V, Chime's stripe and Pike's visor frame, and the talk about them: switch the story flag by hand. Leave and re-enter a room to see the troopers change."],
+		["Array online", _dev_array, "No-tracker campaign: Chime's long-range array on the Mixoo-1 is built and online now. Order clones in his holonet office, on the Kamino page."],
+		["Clones ready", _dev_clones, "No-tracker campaign: four fresh troopers are waiting on Kamino now. Send any ship there to pick them up."],
+	])
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
 		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
@@ -558,6 +566,86 @@ func _dev_relief() -> String:
 			return "A relief fleet is over %s! The battle is on, and the ground fight carries on underneath." % Game.planets[pid].name
 		return "A relief fleet reinforced %s." % Game.planets[pid].name
 	return "Needs a ship of yours in orbit over a Separatist world with no space battle running (win the space stage of a siege first)."
+
+
+# ---------------------------------------------------------------- v0.40: the first mission and Kamino
+
+func _dev_resupply() -> String:
+	if Prologue.step() != "foothold":
+		return "Only in the first mission, after the outpost and before the Steadfast arrives (now: %s)." % _step_name()
+	var s := Prologue.state()
+	s.intel = true
+	s.built = true
+	s.called = true
+	s.due = ""
+	Prologue.arrivals()
+	Game.queue_save()
+	return "The Steadfast is over Anaxes with the resupply. Talk to Sgt Hunker in the Hangar (or press the button on the mission list) to take back the sky."
+
+
+func _dev_sky() -> String:
+	if not Prologue.step() in ["skies", "space"]:
+		return "Only in the first mission with the Steadfast at Anaxes (now: %s). Use Resupply now first." % _step_name()
+	Prologue.start_space()
+	var b: Dictionary = Game.battles.get(Prologue.HOME, {})
+	var guard := 0
+	while not b.is_empty() and String(b.over) == "" and guard < 2000:
+		Game.space.step(b, 20.0)
+		b.last += 20.0
+		guard += 1
+	if not b.is_empty():
+		Game.space._finish(b)
+	Prologue.tick()
+	Game.changed.emit()
+	return "The sky over Anaxes is yours. %s" % ("Their frigate is adrift: press Prizes in the top bar." if Prologue.step() == "board" else "Nothing was left to board.")
+
+
+func _dev_free() -> String:
+	if not Prologue.active():
+		return "The first mission is already over."
+	if Prologue.step() in ["outpost", "foothold"]:
+		return "Use Resupply now first (now: %s)." % _step_name()
+	Game.battles.erase(Prologue.HOME)
+	for d in Game.derelicts(Prologue.HOME).duplicate():
+		Game.strip_prize(d)
+	Prologue._set_due("free")
+	Game.changed.emit()
+	return "Close this menu: the closing scene plays, then the war begins."
+
+
+func _dev_paint() -> String:
+	if bool(Game.flags.get("fifth_repaint", false)):
+		Game.flags.erase("fifth_repaint")
+		Game.flags.erase("memorial_paint")
+		return "The crew's paint is OFF: plain 5th Fleet armour, as before the resupply."
+	Prologue.repaint()
+	return "The crew's paint is ON: Vale, Chime and Pike wear their markings and will tell you why."
+
+
+func _dev_array() -> String:
+	if not Kamino.used():
+		return "A tracker campaign gets its clones from your tracker, not Kamino."
+	var s := Kamino.state()
+	s.array = "online"
+	Game.changed.emit()
+	return "The long-range array is online. Open Chime's holonet office: the Kamino page is there."
+
+
+func _dev_clones() -> String:
+	if not Kamino.used():
+		return "A tracker campaign gets its clones from your tracker, not Kamino."
+	var s := Kamino.state()
+	s.array = "online"
+	s.waiting = Kamino.waiting() + 4
+	Kamino.tick(Game._now())
+	Game.changed.emit()
+	return "Four troopers are waiting on Kamino (%d in all). Send any ship there." % Kamino.waiting()
+
+
+func _step_name() -> String:
+	return {"": "the first mission is over", "outpost": "the outpost battle", "foothold": "holding the outpost",
+		"skies": "the Steadfast is here", "space": "the space tutorial is running", "board": "their frigate is adrift",
+		"free": "the closing scene is due"}.get(Prologue.step(), Prologue.step())
 
 
 ## Part 6: leaves a crippled ship adrift where a detachment of yours can reach her.

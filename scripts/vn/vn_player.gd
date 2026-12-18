@@ -167,6 +167,10 @@ func _advance() -> void:
 				_play_music(_arg(step, 0))
 			"jump":
 				_goto(_arg(step, 0))
+			"jump_if":
+				# [jump_if flag value label]: jump only when Game.flags[flag] == value.
+				if str(Game.flags.get(_arg(step, 0), "")) == _arg(step, 1):
+					_goto(_arg(step, 2))
 			"set":
 				Game.flags[_arg(step, 0)] = _arg(step, 1, "true")
 			"credits":

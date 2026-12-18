@@ -9,6 +9,11 @@ const TUTORIAL_END := "res://story/tutorial_end.txt"
 const ARRIVAL := "res://story/arrival.txt"
 const VICTORY := "res://story/victory.txt"
 const DEFEAT := "res://story/defeat.txt"
+# The 5th Fleet opening (Casper, Dec 18; Prologue in scripts/prologue.gd).
+const FIFTH_INTRO := "res://story/fifth/intro.txt"
+const OUTPOST_END := "res://story/fifth/outpost_end.txt"
+const COMMS := "res://story/fifth/comms.txt"
+const ANAXES_FREE := "res://story/fifth/anaxes_free.txt"
 
 var room: Node3D
 var vn: Control
@@ -45,6 +50,7 @@ var _prompt_text: Label
 var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
+var _no_tracker: Control   # "Play without the tracker?" on the title screen
 
 
 func _ready() -> void:
@@ -223,6 +229,12 @@ func _ready() -> void:
 
 	_build_title()
 	_build_prompt()
+	# The opening on Anaxes moves on when nothing covers the hub (Prologue).
+	var pt := Timer.new()
+	pt.wait_time = 1.0
+	pt.autostart = true
+	pt.timeout.connect(_prologue_poll)
+	add_child(pt)
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -245,8 +257,18 @@ func talk_to(id: String, where := "") -> void:
 	dialogue.open(id, where)
 
 
-## New campaign: pick a difficulty first.
+## New campaign: without a linked tracker, say what that means first
+## (Casper, Dec 18), then pick a difficulty.
 func new_game() -> void:
+	if Game.tracker_path == "" or not FileAccess.file_exists(Game.tracker_path):
+		_ask_no_tracker()
+		return
+	_pick_difficulty()
+
+
+func _pick_difficulty() -> void:
+	if _no_tracker:
+		_no_tracker.hide()
 	if difficulty_view == null:
 		difficulty_view = preload("res://scripts/talk/difficulty_view.gd").new()
 		difficulty_view.hide()
@@ -266,9 +288,10 @@ func _start_new_game() -> void:
 	var json_led := keep_path != "" and FileAccess.file_exists(keep_path)
 	Game.new_campaign(json_led)
 	Game.tracker_path = keep_path
+	Prologue.setup()
 	Game.phase = "tutorial"
 	Game.queue_save()
-	_play_story(INTRO, start_tutorial)
+	_play_story(FIFTH_INTRO, start_tutorial)
 
 
 func continue_game() -> void:
@@ -483,8 +506,14 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		room.refresh()
 		return
 	if pid == "tutorial":
-		if winner == Game.REPUBLIC:
-			_play_story(TUTORIAL_END, _travel)
+		if winner == Game.REPUBLIC and Prologue.step() == "outpost":
+			# The outpost is ours: the hub opens on the first mission.
+			_play_story(OUTPOST_END, func():
+				Prologue.outpost_won()
+				Game.queue_save()
+				_enter_room(true))
+		elif winner == Game.REPUBLIC:
+			_play_story(TUTORIAL_END, _travel)   # saves from before v0.40
 		else:
 			# Nobody stays down in the tutorial: try again.
 			start_tutorial()
@@ -750,6 +779,85 @@ func _show_away() -> void:
 		col.add_child(UITheme.label(l, 17, UITheme.TEXT, true))
 	col.add_child(UITheme.button("Back to work", func(): _away_panel.hide()))
 	_away_panel.show()
+
+
+## The opening on Anaxes: plays the scene that is due, once the hub is clear.
+func _prologue_poll() -> void:
+	if not Prologue.active() or not room.visible or room.covered.call() or vn.visible or _title.visible:
+		return
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return
+	match Prologue.take_due():
+		"comms":
+			_play_story(COMMS, func():
+				Prologue.arrivals()
+				Game.queue_save()
+				_enter_room(false))
+		"skies":
+			_open_space(Prologue.start_space())
+		"free":
+			_play_story(ANAXES_FREE, func():
+				Prologue.begin_war()
+				Game.queue_save()
+				_enter_room(false))
+
+
+## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you
+## will be prompted at the start menu if you are sure you want to play like
+## this and the differences will be announced here").
+func _ask_no_tracker() -> void:
+	if _no_tracker == null:
+		# A dimmer over the title tiles, with the panel in the middle.
+		_no_tracker = ColorRect.new()
+		(_no_tracker as ColorRect).color = Color(0, 0, 0, 0.72)
+		UITheme.fill(_no_tracker)
+		_no_tracker.mouse_filter = Control.MOUSE_FILTER_STOP
+		_title.add_child(_no_tracker)
+		var box := PanelContainer.new()
+		box.anchor_left = 0.5
+		box.anchor_right = 0.5
+		box.anchor_top = 0.5
+		box.anchor_bottom = 0.5
+		box.offset_left = -400
+		box.offset_right = 400
+		box.offset_top = -250
+		box.offset_bottom = 250
+		box.grow_vertical = Control.GROW_DIRECTION_BOTH
+		box.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 1.0), UITheme.ORANGE, 8, 28))
+		_no_tracker.add_child(box)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 12)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_child(col)
+		col.add_child(UITheme.label("PLAY WITHOUT THE TRACKER?", 24, UITheme.ORANGE))
+		col.add_child(UITheme.label("No clone army tracker export is linked. You can still play the whole campaign, but your army won't be your LEGO clones:", 16, UITheme.TEXT, true))
+		for line in [
+			"Your troopers come from [b]Kamino[/b]. Once Pte Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
+			"There are no Docks and no tracker sync, and you can't link a tracker to this campaign later. Start a new campaign for that.",
+			"Everything else is the same: the 5th Fleet story, Dawnbreaker Company and the whole war.",
+			"With a tracker linked, your clones are your real figures: a detachment of yours arrives at the start, and every figure you add to the tracker ships in through the Docks.",
+		]:
+			var l := RichTextLabel.new()
+			l.bbcode_enabled = true
+			l.fit_content = true
+			l.scroll_active = false
+			l.add_theme_font_size_override("normal_font_size", 15)
+			l.add_theme_font_size_override("bold_font_size", 15)
+			l.text = "[color=#f08a24]◆[/color]  " + line
+			col.add_child(l)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.alignment = BoxContainer.ALIGNMENT_END
+		col.add_child(row)
+		row.add_child(UITheme.button("Back", func(): _no_tracker.hide()))
+		row.add_child(UITheme.button("Link tracker", func():
+			_no_tracker.hide()
+			_open_import()))
+		var go := UITheme.button("Play without it ▸", _pick_difficulty)
+		go.add_theme_color_override("font_color", UITheme.ORANGE)
+		row.add_child(go)
+		Sfx.wire_buttons(_no_tracker)
+	_no_tracker.show()
 
 
 func _show_title() -> void:

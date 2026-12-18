@@ -12,22 +12,25 @@ extends RefCounted
 
 const PLOT := {
 	"minks": [
-		{"id": "minks_1", "title": "Settling in", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Commander. Got a minute? I like to check on new arrivals, and you're about as new as they come.",
-				"You took a lot of hurt in that lab. Pike tells me your arm still locks up in the cold.",
-				"How are you holding up? Honest answer, sir. Rank doesn't come into it in here."],
-				"opts": [["\"Honestly? I don't know who I am.\"", "honest", 6], ["\"I'm fine. Let's talk about the war.\"", "fine", 1], ["\"The arm's the least of it.\"", "arm", 4]]},
+		# Casper (Dec 18): Minks is a little in shock, and sad at how many
+		# troopers were killed when the Bastion went down.
+		{"id": "minks_1", "title": "Nine of us", "turn": 0, "rel": 0, "nodes": {
+			"start": {"say": ["Commander. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
+				"I keep counting heads at mess. Nine. Then I count again, like the number might change.",
+				"How are you holding up, sir? Honest answer. Rank doesn't come into it in here."],
+				"opts": [["\"Honestly? I don't know who I am.\"", "honest", 6], ["\"Better than you, I think.\"", "you", 5], ["\"Let's talk about the war.\"", "fine", 1]]},
 			"honest": {"say": ["That's fair. Most of us were made knowing exactly who we are, and some days it's no easier.",
-				"Here's what I know: you pulled my men through a boarding with no memory and a borrowed rifle. That tells me plenty.",
+				"Here's what I know: you took that outpost with no memory and a borrowed rifle. The lads noticed.",
 				"Door's always open, sir."], "opts": [["\"Thank you, Minks.\"", "", 3]]},
+			"you": {"say": ["...Probably. Yes.", "The Admiral gave me this company. Three hundred and forty-two of them. I got nine home.",
+				"*He breathes out, slow.", "Sorry, sir. That's not your weight to carry."],
+				"opts": [["\"We carry it together.\"", "", 4], ["\"You got nine home. Remember that part.\"", "", 3]]},
 			"fine": {"say": ["Right you are. War first.", "But I'll ask again in a few days, and I'll want a better answer."],
 				"opts": [["\"Noted, Commander.\"", "", 0]]},
-			"arm": {"say": ["I thought it might be.", "When the rest of it gets heavy, find me. Or find Pike. Don't carry it alone, that's an order from a lower rank."],
-				"opts": [["\"I'll remember that.\"", "", 3]]},
 		}},
 		{"id": "minks_2", "title": "The men he lost", "turn": 36, "rel": 25, "nodes": {
-			"start": {"say": ["Sorry, sir. Just going over the casualty lists from before you arrived.",
-				"I write a line for every one of them. Name, number, what he was good at. Someone ought to remember.",
+			"start": {"say": ["Sorry, sir. Just going over the Bastion's crew lists.",
+				"I write a line for every one of them. Name, number, what he was good at. Someone ought to remember. I'm on line ninety.",
 				"Rook thinks it's a waste of time. Rook also reads every word of it when he thinks I'm not looking."],
 				"opts": [["\"Can I help you write them?\"", "help", 8], ["\"It's not a waste.\"", "agree", 4], ["\"Does it make it easier?\"", "ask", 3]]},
 			"help": {"say": ["...You'd do that?", "Here. Start with Patch. Best medic I ever had, worst singer in the galaxy.", "*You spend an hour with Minks and the lists. He laughs twice."],
@@ -48,7 +51,7 @@ const PLOT := {
 	"rook": [
 		{"id": "rook_1", "title": "The ARC", "turn": 0, "rel": 0, "nodes": {
 			"start": {"say": ["Lieutenant Rook. ARC. You need something, ask. You need hand-holding, ask Minks.",
-				"The Separatists took eleven of my squad at Umbara's edge. I've killed a lot of clankers since. Not enough.",
+				"My squad was aboard the Bastion. Eleven men. I was on the lab raid with Minks, so I lived. I've killed a lot of clankers since. Not enough.",
 				"What's your plan for this sector, sir?"],
 				"opts": [["\"Hit them hard, hit them first.\"", "hard", 8], ["\"Hold what we have, then push.\"", "careful", 2], ["\"How are you doing, Rook?\"", "personal", 0]]},
 			"hard": {"say": ["Good. That's the right answer.", "I'll be at the front of it."], "opts": [["\"I know you will.\"", "", 1]]},
@@ -164,13 +167,17 @@ const PLOT := {
 		{"id": "pike_1", "title": "Check-up", "turn": 0, "rel": 0, "nodes": {
 			"start": {"say": ["Sir, arm out please. Just a quick check on the augments.", "Hm. Servo temperature's normal. Ocular implant's... fine. You blinked funny. You always blink funny."],
 				"opts": [["\"Do you know what they did to me?\"", "know", 5], ["\"Thanks, Pike.\"", "", 2]]},
-			"know": {"say": ["Some of it. The lab logs were partly wiped.", "Whoever you were before, they wanted something in your head. I'm trying to find out what."],
-				"opts": [["\"Tell me when you know.\"", "", 3]]},
+			"know": {"say": ["Cyberware. Laced into the parts of your brain that make decisions. It was built to make you obey, sir. And to make you talk.",
+				"I stopped it. I didn't take it out. I can't, not with a field kit.",
+				"If you ever feel like you're following orders that aren't yours: tell me. Straight away."],
+				"opts": [["\"I will.\"", "", 3], ["\"Could it start again?\"", "again", 2]]},
+			"again": {"say": ["...I don't know, sir. I don't think so.", "I check it every day. That's what the blinking is about."],
+				"opts": [["\"Thanks, Pike.\"", "", 2]]},
 		}},
 	],
 	"sully": [
 		{"id": "sully_1", "title": "Quiet one", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Sir.", "*Sully nods and goes back to cleaning his rifle. Then, after a while:", "Good shooting on the Mixoo. For someone who forgot how."],
+			"start": {"say": ["Sir.", "*Sully nods and goes back to cleaning his rifle. Then, after a while:", "Good shooting at the outpost. For someone who forgot how."],
 				"opts": [["\"You too.\"", "", 3]]},
 		}},
 	],
@@ -193,26 +200,66 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 	"mem": {"say": ["Are they? That's... good. I think. Go easy on yourself if they're bad ones."], "opts": [["\"Thanks, Minks.\"", "", 2]]},
 }}
 
+## A topic with a third entry only comes up once that story flag is set.
+## PAINT (Casper, Dec 18): Vale, Chime and Pike keep plain 5th Fleet armour
+## through the first mission; "talking to them reveals they decided to give it
+## a paint over with the resupplies they got to commemorate the 5th fleet".
+## The flag is set when the resupply lands (Prologue.repaint); the markings
+## themselves are switched by the same flag in bodygroups.gd.
+const PAINT := "fifth_repaint"
+
 const ASK := {
-	"minks": [["\"What's the 327th like?\"", ["The 327th Star Corps. Gold markings, good men, bad luck with weather.", "We're one company of it: Dawnbreaker Company. Small, stubborn, and still here. That's the whole story."]],
+	"minks": [["\"What's the 5th Fleet Regiment?\"", ["Admiral Jorgensen's regiment. He stood it up less than a year ago: troopers to fight from his ships, painted blue like his ships.",
+			"Dawnbreaker was the first company he raised, and the biggest. In the end, the only one.", "Now it's nine of us and a frigate. That's the whole story, sir. For now."]],
+		["\"Tell me about Admiral Jorgensen.\"", ["He walked the decks at night. Knew every trooper's name. Asked about our days like the answer mattered to him.",
+			"When the reactor went he stayed on the bridge and held the hangar doors open by hand so the Mixoo-1 could get out.", "*Minks is quiet for a moment.", "That's who he was, sir."]],
 		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
-		["\"Who was I, before?\"", ["Your file's mostly redacted. What's left says you held a line at Kothlis for nine days with a company and a half.", "Whoever you were, you were stubborn."]]],
+		["\"Who was I, before?\"", ["High Command. Your file's mostly redacted. What's left says you held a line at Kothlis for nine days with a company and a half.",
+			"And that your second sold you out. Major Krell. The droids shot him once they had what they wanted.", "I can't say I'm sorry, sir. Whoever you were, you were stubborn. They didn't break that."]],
+		["\"The lads have been painting.\"", ["I saw. Vale, Chime and Pike, the night the Steadfast's crates came down.",
+			"That blue is hull paint. It wasn't theirs to take and I should have stopped them.", "*Minks almost smiles. It doesn't quite get there.",
+			"I didn't, sir. A month ago Dawnbreaker filled a hangar. Now it fits round one table.",
+			"If three of them want to carry the 5th Fleet on their armour, they've earned the paint.", "I'd wear a mark myself. I can't think of one big enough."], PAINT]],
 	"rook": [["\"What does an ARC do?\"", ["The jobs regular troopers can't. Infiltration. Demolition. Making clankers regret existing."]],
 		["\"Why hate them so much?\"", ["They're machines that kill my brothers and don't even know why.", "I know exactly why I kill them back."]],
-		["\"How did Dawnbreaker Company start?\"", ["...Minks put you up to this.", "Kerrow Reach. Three companies of the 327th went down on that rock. Droids dug in on the ridges, artillery all night.",
-			"By morning there were thirty-one of us left out of three hundred. Mixed up, no officers, half of us didn't know each other's names.",
-			"Minks was a captain then. He walked the line at first light and said we were one company now. Dawnbreaker, because we'd lived to see one.",
-			"Command made it official a month later. They never sent the other two hundred and sixty-nine anything.", "*Rook clears his throat.", "We done, sir?"]]],
+		["\"How did Dawnbreaker Company start?\"", ["...Minks put you up to this.", "The Admiral picked us out of the Kamino graduates and the leftovers of broken units. Me. Hunker. Minks.",
+			"Our first drop was on a rock nobody remembers. Droids dug in on the ridges, artillery all night. We held till sunrise.",
+			"The Admiral came down himself, looked at us and said: \"There. Dawnbreakers.\" It stuck.",
+			"*Rook clears his throat.", "He'd have hated how few of us are left. We done, sir?"]],
+		["\"Who sabotaged the Bastion?\"", ["Don't know. Yet.", "Reactors don't fail by themselves, and droids don't stroll onto a Venator. Somebody let them in. Somebody aboard.",
+			"I'll find him, sir. And when I do, you won't want to be in the room."]]],
 	"hunker": [["\"Best ship you've flown?\"", ["Venator, obviously. Turns like a moon, hits like ten.", "Second best: a stolen Hutt yacht. Long story. Different moustache era."]],
-		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]]],
-	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]]],
-	"chime": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]]],
+		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]],
+		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar doors were closing, and I took her through the gap sideways.",
+			"The doors stopped closing. The Admiral held them from the bridge. By hand.", "...Next question, sir."]]],
+	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]],
+		["\"New paint, Vale?\"", ["A five, sir. The old numeral. Helmet and right shoulder, for the 5th Fleet.",
+			"The Steadfast's resupply had tins of fleet blue hull paint in it. Somebody at Corellia remembered the Admiral's colours. I signed three out. They are logged under 'morale'.",
+			"Regulation 14-7 allows unit markings at a commander's discretion. I... did not ask first, sir. I am asking now.",
+			"chime|He practised that V on a crate for an hour before he'd touch the helmet.",
+			"It had to be straight. The Admiral's people deserved straight."], PAINT]],
+	"chime": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]],
+		["\"Can we call anyone from here?\"", ["Not far, sir. The Mixoo-1's dish was built for talking to the Bastion, and the Bastion's gone.",
+			"Give me salvage and time and I'll rig her a proper long-range array. Then it's Kamino, Coruscant, anyone.", "vale|Through the proper channels."]],
+		["\"What's the stripe for?\"", ["One line, front to back, sir. Fleet blue, out of the tins that came down with the resupply.",
+			"It's the Bastion's course on the day she came for you. I pulled it from the nav log. Straight in, no turns. The Admiral didn't do turns.",
+			"Vale's got his five and Pike's got his visor. Nobody planned it. We all just picked up a brush the night the Steadfast came in.",
+			"vale|You drew a tooka on the bulkhead first.", "...And THEN the stripe. For the 5th. So somebody's still wearing it."], PAINT]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
-		["\"What's the company badge mean?\"", ["The gold sun on the pauldron? Sunrise over Kerrow Reach, sir. Dawnbreaker Company.", "I joined after. The old hands don't talk about that night much. Rook never does."]]],
-	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]]],
+		["\"What's with the blue?\"", ["Fleet colours, sir. The Admiral wanted his troopers to look like his ships.", "Two stripes for Dawnbreaker. I keep meaning to paint a third, for the Bastion. Haven't found the right blue yet."]]],
+	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]],
+		["\"You've painted your visor.\"", ["Framed it, sir. Fleet blue, all the way round. There was paint in the resupply, and for once nobody was bleeding.",
+			"The lads I couldn't get to on the Bastion... the last thing a lot of them saw was this visor, leaning over them.",
+			"So now it's got their colour on it. The 5th Fleet comes along, every time I put it on.", "*He taps the side of his helmet twice.",
+			"Vale did a five. Chime did a stripe. Mine's the one I have to look through."], PAINT]],
 	"sully": [["\"Anything on your mind?\"", ["...No, sir.", "*He thinks about it.", "The food. The food's on my mind."]]],
 	"torque": [["\"What needs fixing?\"", ["Everything, sir. Always. Start with whatever's on fire."]]],
 }
+
+## Is this ASK topic on offer right now? (see PAINT above)
+static func ask_open(q: Array) -> bool:
+	return q.size() < 3 or bool(Game.flags.get(String(q[2]), false))
+
 
 ## What they say while wounded (Casper: "they will tell you how it hurts").
 const HURT := {
@@ -286,7 +333,8 @@ const WORK_ASK := {
 }
 
 const CHAT := {
-	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today."],
+	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today.",
+		"Nine at mess tonight. Ten with you. ...Sorry, sir. Habit now, the counting."],
 	"rook": ["Sir.", "Droids don't sleep. Neither do I.", "If this is small talk, I'm busy."],
 	"hunker": ["Is it me or does the Venator smell like a moustache shop today?", "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump."],
 	"vale": ["All logs current, sir.", "Regulation 3-4 suggests a ten-minute break every four hours. I've scheduled yours."],
