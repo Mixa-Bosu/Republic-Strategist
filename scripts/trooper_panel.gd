@@ -400,6 +400,10 @@ func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
 		body.visor = true       # the comms piece hangs off the sun visor (Casper)
 	if key == "visor" and value == false and Bodygroups.of(t).comms:
 		body.comms = false      # no visor, no comms
+	if key == "pouch" and value == true and String(body.get("shoulder", Bodygroups.of(t).shoulder)) == "none":
+		var opts: Array = Bodygroups.parts(Bodygroups.kit_of(t)).get("shoulder", [])
+		if opts.size() > 1:
+			body.shoulder = opts[1]   # the ammo pouch hangs off the pauldron (Casper)
 	if key in ["hair", "face"] and not Cast.info(String(t.get("cast", ""))).get("helmet_locked", false):
 		body.helmet = false     # take it off so you can see the haircut
 	t.body = body

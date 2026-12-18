@@ -473,9 +473,13 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 
 ## Casper (Dec 18): the comms piece only fits on the sun visor, so it never
 ## shows on its own.
+## Casper (Dec 18, on Tessek): the ammo pouch hangs off the pauldron, so
+## without one it would float: no pouch on a bare shoulder either.
 static func comms_rule(b: Dictionary) -> Dictionary:
 	if b.get("comms", false) and not b.get("visor", false):
 		b.comms = false
+	if b.get("pouch", false) and String(b.get("shoulder", "none")) == "none":
+		b.pouch = false
 	return b
 
 

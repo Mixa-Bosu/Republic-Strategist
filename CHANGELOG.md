@@ -3,6 +3,8 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.38.2 (Dec 18): No floating ammo pouch
+- Casper: Cpl Tessek's ammo pouch floated on his bare shoulder. The pouch hangs off the pauldron, so now nobody wears one without a pauldron (like comms without the sun visor). Switching the pouch on in the Armoury puts the pauldron on too.
 ## v0.38.1 (Dec 18): Hunker without a pauldron
 - Casper: Sgt Hunker no longer wears a pauldron, whatever his rank. (You can still give him one in the Armoury.)
 ## v0.38 (Dec 18): The 5th Fleet Regiment
