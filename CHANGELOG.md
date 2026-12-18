@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.39.1 (Dec 18): B2s guard the bridge
+- **Boarding:** the two guards on the bridge of a boarded ship are now B2 super battle droids, using Casper's rigged B2 from v0.39. They were B1s named after commando droids. Same numbers as before (2 more hit points and a little more aim than a B1): they just look the part, and they cover the leader's run for the pods.
+- The README's credit for the boarding decks links to ThisisBranden's spaceship modules page.
+
 ## v0.39 (Dec 18): Rigged droids, company paints on every helmet, 5th Fleet camo
 - **Droids that move like soldiers.** Casper's Separatist models are in: the B1 and the B2 super battle droid, both on the clone skeleton, so they now play his Lite Rifle Pack (idle, aiming, running, and a death where they crumple). B1s carry an E-5 in both hands, the OOM commander is yellow, and the generals' staff are proper B2s. The clips are made for the clone, and a droid's bones can sit differently at rest (the B2's arms do), so tools/bake_anims.gd fits every frame onto each droid's own skeleton. His 12 B1 and 5 B2 variants (commander, Geonosis, snow, marine, pilot, security, AAT crew, heavy, OOM-10, Point Rain, Republic Commando; B2 camo, snow, cannon, rocket) are the same models with different paint. That paint wasn't in the files, so the droids wear a flat tan or gunmetal for now. Drop the textures in as droid_<variant>_<material>.jpg and they show up.
 - **Company paints on the borrowed helmets** (Casper): Ghost Company, Boil, Waxer, Cody, ARC and 2nd Airborne for the 212th, and K Company, Tyto, Bly and ARC for the 327th now reach the spec ops, engineer, heavy and paratrooper helmets too. Before, those kept the regiment's base paint. A Ghost Company medic gets the Ghost helmet.

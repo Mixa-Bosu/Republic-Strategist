@@ -987,7 +987,7 @@ const WAKE_HEAR := 5          # droids hear your men this many tiles off (walkin
 const WAKE_SEE := 10.0        # ... or see them this far
 const SIGHT := 14.0           # how far your men make out droids aboard
 const LEADER_HP := {"frigate": 7, "capital": 9, "super": 11}
-const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "BX-%02d"]
+const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "B2-%02d"]   # line droid, post officer, bridge guard (a B2 super battle droid)
 
 var deck := {}                # ShipDeck.plan(), or {} on an ordinary field
 var prize := {}               # the drifting ship being boarded (a Game derelict)
@@ -1092,8 +1092,10 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 			n += 1
 			var officer: bool = guard or (k == 0 and String(post.room) == "barracks")
 			var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
-			out.append({"t": {"name": nm, "rank": "sergeant" if officer else "private", "role": "", "droid": true, "uid": -1 - n},
-				"army": -1, "cell": cells[k], "post": i, "guard": guard})
+			var dt := {"name": nm, "rank": "sergeant" if officer else "private", "role": "", "droid": true, "uid": -1 - n}
+			if guard:
+				dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
+			out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
 	# Nobody in command any more: he got away on an earlier try.
 	if not d.has("leader") or d.get("leader_gone", false):
 		return out
