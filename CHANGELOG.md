@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.41 (Dec 18): The story scenes move
+Casper asked for "some animations going" in the opening scenes, and picked **motion effects**: the characters stay still pictures and the scene moves around them.
+- **Sprites slide in and out** from their side of the screen (one in the middle rises into place), change expression with a cross-fade, and whoever is speaking steps forward a touch while the others dim. Everyone breathes very slightly, so a scene never freezes solid.
+- **Backgrounds cross-fade** into each other and drift slowly in and out over a minute or so (ready for the real pictures when they come).
+- **New story commands** (all listed in `scripts/vn/story.gd`): `[shake]` screen shake, `[flash]` a coloured flash, `[fade out]` / `[fade in]` through black, `[wait]` a beat with no words, `[zoom]` a slow camera push towards a side, `[tint]` a colour wash, `[alarm]` a slow red pulse, `[fx]` particles (stars, debris, dust, embers, sparks and blaster bolts), `[sfx]` a sound, `[move]` a sprite to another mark and `[bump]` a hop for a shout. `[show]`, `[hide]` and `[bg]` take an optional word for how (slide side, fade, cut).
+- **The 5th Fleet scenes use them.** The opening: dust in the dark, the raid in an orange flash with sparks and an alarm, the shot that kills Krell, a cold blue lab, the breach with blaster bolts flying, a slow push on Admiral Jorgensen's smile, the reactor alarm, the *Bastion* breaking up in a white flash and drifting debris, a slow fade into the medbay, a push in on Minks as he counts the dead, Hunker's canyon landing shaking the screen. Chime's call has radio static and a blue holo tint, and the tower burns out in sparks; the *Steadfast* arrives out of a fade; the gun platform burns over Anaxes. Victory and defeat got a touch too.
+- **MOTION: ON/OFF** button next to Skip, remembered between games, for anyone the shaking bothers (it keeps fades and a gentler flash).
+
 ## v0.40.2 (Dec 18): Pike's carbine in his hands
 - **Pte Pike's DC-15S sat inside his forearm** in the hub (Casper's screenshot). The carbine's grip was put at his wrist, so the whole gun sat about 6 cm too far back. Now the grip sits in the middle of his closed right hand, the barrel runs into his left hand round the shroud, and the gun rolls to match his knuckles. Checked on renders from four sides: no part of the carbine is inside either forearm any more (before: 136 to 232 points of it were).
 - Clones in ground battles hold it the same way (grip in the fist), so it sits better in their hands too.

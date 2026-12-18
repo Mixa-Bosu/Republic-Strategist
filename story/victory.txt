@@ -1,6 +1,9 @@
-[bg venator_bridge]
+[bg venator_bridge cut]
+[fx stars]
+[flash gold 1.2]
 [show minks neutral right]
 Minks: That's the last Separatist world in the sector. We did it, Commander.
 Minks: That's the sector, sir. The lads are proud of you. So am I.
+[zoom 1.12 10 right]
 Minks: Maybe the memories will come back. Maybe they won't. Either way, you're Dawnbreaker now. One of us.
 [end]

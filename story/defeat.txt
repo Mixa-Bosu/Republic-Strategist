@@ -1,4 +1,8 @@
-[bg venator_bridge_damaged]
+[bg venator_bridge_damaged cut]
+[alarm on]
+[fx sparks]
+[sfx explosion -4]
+[shake 14 0.8]
 [show minks neutral right]
 Minks: We've lost the sector, sir... we have to fall back.
 Minks: Regroup at Kamino, Commander. We're still here. This war isn't over.

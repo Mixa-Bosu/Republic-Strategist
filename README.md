@@ -202,11 +202,15 @@ Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minute
 
 ## Write story scenes
 
-Stories are plain text files in `story/`. `intro.txt` plays when a campaign starts, `tutorial_end.txt` after the first fight, `arrival.txt` at Anaxes, `victory.txt` and `defeat.txt` at the end.
+Stories are plain text files in `story/`. The 5th Fleet campaign plays `story/fifth/intro.txt` when a campaign starts, `outpost_end.txt` after the outpost, `comms.txt` for Chime's call and the resupply, and `anaxes_free.txt` once the sky is yours; `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
+
+The pictures stay still and the scene moves around them: sprites slide in from their side, backgrounds cross-fade and drift slowly, and whoever speaks steps forward a touch. A script can also shake the screen, flash it, fade to black, push the camera in, wash the scene in a colour, sound an alarm, add sparks, debris, dust or blaster bolts, and play a sound. The **MOTION** button next to Skip turns the moving parts off.
 
 ```
 [bg command_deck]
+[fx sparks]
 [show captain neutral left]
+[shake 14 0.5]
 Captain: Commander on deck!
 ? Your first order:
 - Request more troops -> reinforce

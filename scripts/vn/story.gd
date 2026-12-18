@@ -4,9 +4,15 @@ extends RefCounted
 ##
 ## Script format, one thing per line:
 ##   # comment
-##   [bg command_deck]                 background (assets/vn/backgrounds/command_deck.png)
-##   [show captain neutral left]       sprite (assets/vn/characters/captain_neutral.png) at left/center/right
-##   [hide captain]                    remove a sprite
+##   [bg command_deck]                 background (assets/vn/backgrounds/command_deck.png), cross-fading in;
+##                                     [bg name cut] cuts, [bg name 1.5] takes 1.5 s. A new background is a
+##                                     new scene: zoom, tint, alarm and particles all reset.
+##   [show captain neutral left]       sprite (assets/vn/characters/captain_neutral.png) at left/center/right.
+##                                     It slides in from the nearest side; a fourth word forces how:
+##                                     left, right, up, fade or now.
+##   [hide captain]                    the sprite slides off ([hide captain fade], [hide captain now])
+##   [move captain right]              the sprite walks to another mark
+##   [bump captain]                    a short hop, for a shout or a jolt
 ##   [music briefing]                  play assets/audio/briefing.ogg  ([music stop] stops it)
 ##   [label name]                      a place to jump to
 ##   [jump name]                       go to a label
@@ -14,6 +20,22 @@ extends RefCounted
 ##   [set flag value]                  store a flag the game can read (Game.flags)
 ##   [credits 100]                     give the player credits
 ##   [end]                             leave the story
+##
+## Motion and sound (v0.41). The pictures stay still; these move the scene:
+##   [shake 14 0.5]                    screen shake: strength in pixels (up to 40), seconds
+##   [flash white 0.5]                 one flash that fades: white, red, blue, orange, gold, green or #hex
+##   [fade out 0.8]                    to black, and the story waits for it; then change the [bg] and
+##   [fade in 1.2]                     come back up. Lines spoken in between show over black.
+##   [wait 0.8]                        hold the picture with no words (a click moves on)
+##   [zoom 1.12 8 left]                slow push of the camera to 1.12x over 8 s, towards left, right,
+##                                     center, top or bottom. [zoom 1 0.5] pulls back.
+##   [tint blue 0.14]                  wash the scene in a colour ([tint off])
+##   [alarm on]                        a slow red pulse over the scene ([alarm off])
+##   [fx stars]                        drifting particles: stars, debris, dust (behind the sprites),
+##                                     embers, sparks (in front), bolts (blaster fire: [fx bolts blue],
+##                                     [fx bolts red left] to fly right to left). [fx off] clears them.
+##   [sfx explosion -4]                play assets/audio/sfx/explosion.wav, 4 dB quieter
+## The MOTION button in a story turns shake, zoom, slides and particles off.
 ##   Captain: Hello there.             a line spoken by a character (id from data/characters.json or any name)
 ##   The hangar hums with engines.     narration (no speaker)
 ##   ? Where do we strike first?       start a choice

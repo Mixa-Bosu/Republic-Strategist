@@ -2,6 +2,14 @@ extends Control
 ## Plays a story: background, character sprites, dialogue box and choices.
 ## Art is looked up by name, and a placeholder is drawn when a file is missing,
 ## so dropping a PNG with the right name into assets/ is all it takes.
+##
+## Motion (v0.41, Casper: "motion effects only"): the pictures stay still
+## pictures and the stage moves around them. Sprites slide in and out,
+## backgrounds cross-fade and drift, whoever speaks steps forward a touch,
+## and a script can shake the screen, flash it, fade to black, push the
+## camera in, wash the scene in a colour, raise an alarm and add drifting
+## particles (the commands are listed in scripts/vn/story.gd). The MOTION
+## button beside Skip turns the moving parts off for anyone they bother.
 
 signal finished
 
@@ -11,6 +19,38 @@ const AUDIO_DIR := "res://assets/audio/"
 const CHARACTERS_FILE := "res://data/characters.json"
 const SLOTS := {"left": 0.22, "center": 0.5, "right": 0.78}
 const CHARS_PER_SEC := 55.0
+const PREFS := "user://ui.cfg"
+## The backdrop is this much bigger than the screen on every side, so a shake
+## never shows an edge.
+const OVERSCAN := 48.0
+const SLIDE := 150.0            # pixels a sprite travels on its way in or out
+const BG_FADE := 0.6            # seconds a background takes to cross-fade
+const DIM := Color(0.6, 0.6, 0.68)
+const TINTS := {
+	"white": Color(1, 1, 1), "black": Color(0, 0, 0), "red": Color(0.95, 0.16, 0.12),
+	"blue": Color(0.35, 0.62, 1.0), "orange": Color(1.0, 0.62, 0.2), "green": Color(0.4, 0.95, 0.5),
+	"gold": Color(1.0, 0.82, 0.35), "cold": Color(0.45, 0.7, 0.95),
+}
+## Where the camera pushes in to, as a part of the screen.
+const FOCUS := {
+	"center": Vector2(0.5, 0.45), "left": Vector2(0.22, 0.4), "right": Vector2(0.78, 0.4),
+	"top": Vector2(0.5, 0.2), "bottom": Vector2(0.5, 0.8),
+}
+
+
+## One sprite on the stage. The numbers are what moves; the picture never does.
+class Actor:
+	extends RefCounted
+	var node: Control
+	var x := 0.5        # its mark, 0 to 1 across the screen
+	var dx := 0.0       # pixels off its mark (slides)
+	var dy := 0.0       # pixels off the floor (hops, rising in)
+	var alpha := 1.0
+	var lit := true     # speaking, or nobody has spoken yet
+	var glow := 1.0     # 0 dimmed, 1 lit; follows lit a little behind
+	var phase := 0.0    # so no two sprites breathe in step
+	var tween: Tween
+
 
 var _steps: Array = []
 var _labels := {}
@@ -18,18 +58,47 @@ var _i := 0
 var _typing := false
 var _waiting := false
 var _characters := {}
-var _sprites := {}  # character id -> Control
+var _sprites := {}  # character id -> Actor
+var _leaving: Array = []  # Actors on their way out
 
+var _motion := true
+var _clock := 0.0
+var _hold := 0.0            # a [wait] or a fade to black still running
+var _zoom := 1.0
+var _focus := Vector2(0.5, 0.45)
+var _zoom_tween: Tween
+var _shake_amp := 0.0
+var _shake_len := 1.0
+var _shake_left := 0.0
+var _shake_off := Vector2.ZERO
+var _bg_age := 0.0          # seconds this background has been up (its drift)
+var _wash_col := Color(0, 0, 0)
+var _wash_want := 0.0       # how strong the colour wash should be
+var _wash_a := 0.0
+var _wash_pulse := false    # true for an alarm
+
+var _stage: Control
 var _bg_rect: TextureRect
+var _bg_old: TextureRect
+var _bg_tween: Tween
 var _bg_placeholder: ColorRect
 var _bg_label: Label
+var _fx_back: Control
+var _fx_front: Control
 var _sprite_layer: Control
+var _wash: ColorRect
+var _flash: ColorRect
+var _flash_tween: Tween
+var _curtain: ColorRect
+var _curtain_tween: Tween
 var _box: PanelContainer
+var _box_tween: Tween
 var _name_plate: PanelContainer
 var _name_label: Label
 var _text: RichTextLabel
 var _next_hint: Label
 var _choices: VBoxContainer
+var _motion_btn: Button
 var _music: AudioStreamPlayer
 
 
@@ -39,32 +108,52 @@ func _ready() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(CHARACTERS_FILE))
 	if typeof(data) == TYPE_DICTIONARY:
 		_characters = data
+	var prefs := ConfigFile.new()
+	if prefs.load(PREFS) == OK:
+		_motion = bool(prefs.get_value("story", "motion", true))
 	_build()
 
 
 func _build() -> void:
+	var back := ColorRect.new()
+	UITheme.fill(back)
+	back.color = Color.BLACK
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+
+	# Everything in the picture sits on the stage, so one shake or one push
+	# of the camera moves background, particles and sprites together.
+	_stage = Control.new()
+	UITheme.fill(_stage)
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_stage)
+
 	_bg_placeholder = ColorRect.new()
-	UITheme.fill(_bg_placeholder)
+	_oversize(_bg_placeholder)
 	_bg_placeholder.color = Color("101826")
-	_bg_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_bg_placeholder)
+	_stage.add_child(_bg_placeholder)
 
 	_bg_label = UITheme.label("", 28, Color(UITheme.MUTED, 0.35))
-	_place(_bg_label, Vector2(0.5, 0), Rect2(-300, 60, 600, 40))
+	_place(_bg_label, Vector2(0.5, 0), Rect2(-300, 60 + OVERSCAN, 600, 40))
 	_bg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bg_placeholder.add_child(_bg_label)
 
-	_bg_rect = TextureRect.new()
-	UITheme.fill(_bg_rect)
-	_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_bg_rect)
+	_bg_old = _picture()
+	_stage.add_child(_bg_old)
+	_bg_rect = _picture()
+	_stage.add_child(_bg_rect)
 
-	_sprite_layer = Control.new()
-	UITheme.fill(_sprite_layer)
-	_sprite_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_sprite_layer)
+	_fx_back = _layer()
+	_stage.add_child(_fx_back)
+	_sprite_layer = _layer()
+	_stage.add_child(_sprite_layer)
+	_fx_front = _layer()
+	_stage.add_child(_fx_front)
+
+	# Over the stage, under the words: colour wash, flash, the black curtain.
+	_wash = _sheet(Color(0, 0, 0, 0))
+	_flash = _sheet(Color(1, 1, 1, 0))
+	_curtain = _sheet(Color(0, 0, 0, 0))
 
 	# Dialogue box along the bottom.
 	_box = PanelContainer.new()
@@ -110,8 +199,50 @@ func _build() -> void:
 	_place(skip, Vector2(1, 0), Rect2(-110, 16, 94, 36))
 	add_child(skip)
 
+	_motion_btn = UITheme.button("", _toggle_motion)
+	_place(_motion_btn, Vector2(1, 0), Rect2(-262, 16, 144, 36))
+	_motion_btn.tooltip_text = "Slides, screen shake, flashes and camera moves in story scenes."
+	_motion_btn.focus_mode = Control.FOCUS_NONE
+	add_child(_motion_btn)
+	_motion_label()
+
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+
+
+## A full-screen sheet of colour over the stage.
+func _sheet(c: Color) -> ColorRect:
+	var r := ColorRect.new()
+	UITheme.fill(r)
+	r.color = c
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(r)
+	return r
+
+
+static func _layer() -> Control:
+	var c := Control.new()
+	UITheme.fill(c)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+static func _picture() -> TextureRect:
+	var r := TextureRect.new()
+	_oversize(r)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	return r
+
+
+## Fills the screen and a margin beyond it (see OVERSCAN).
+static func _oversize(c: Control) -> void:
+	UITheme.fill(c)
+	c.offset_left = -OVERSCAN
+	c.offset_top = -OVERSCAN
+	c.offset_right = OVERSCAN
+	c.offset_bottom = OVERSCAN
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## Pins a control to an anchor point (0-1 of the screen) with a pixel rect around it.
@@ -133,10 +264,9 @@ func play(path: String) -> void:
 	_steps = story.steps
 	_labels = story.labels
 	_i = 0
-	for c in _sprites.values():
-		c.queue_free()
-	_sprites.clear()
+	_clear_stage()
 	_set_bg("")
+	_box.modulate.a = 1.0
 	show()
 	_advance()
 
@@ -155,14 +285,45 @@ func _advance() -> void:
 				_show_choice(step)
 				return
 			"bg":
-				_set_bg(_arg(step, 0))
+				# A new background is a new scene: the camera, the colour
+				# wash, any alarm and the particles all start again.
+				var how := _arg(step, 1)
+				_new_scene()
+				_set_bg(_arg(step, 0), 0.0 if how == "cut" else (float(how) if how.is_valid_float() else BG_FADE))
 			"show":
-				_show_sprite(_arg(step, 0), _arg(step, 1, "neutral"), _arg(step, 2, "center"))
+				_show_sprite(_arg(step, 0), _arg(step, 1, "neutral"), _arg(step, 2, "center"), _arg(step, 3))
 			"hide":
-				var id := _arg(step, 0)
-				if _sprites.has(id):
-					_sprites[id].queue_free()
-					_sprites.erase(id)
+				_hide_sprite(_arg(step, 0), _arg(step, 1))
+			"move":
+				_move_sprite(_arg(step, 0), _arg(step, 1, "center"))
+			"bump":
+				_bump(_arg(step, 0))
+			"shake":
+				_shake(_num(step, 0, 14.0), _num(step, 1, 0.5))
+			"flash":
+				_flash_now(_tint(_arg(step, 0, "white")), _num(step, 1, 0.5))
+			"fade":
+				# [fade out 0.8] waits for the dark, so the next [bg] is a
+				# clean cut behind it; [fade in 1.2] carries on at once.
+				var out := _arg(step, 0, "out") != "in"
+				_fade(out, _num(step, 1, 0.8))
+				if out and is_visible_in_tree():
+					_hold_for(_num(step, 1, 0.8))
+					return
+			"wait":
+				if is_visible_in_tree():
+					_hold_for(_num(step, 0, 0.8))
+					return
+			"zoom":
+				_zoom_to(_num(step, 0, 1.1), _num(step, 1, 6.0), _arg(step, 2, "center"))
+			"tint":
+				_set_wash(_arg(step, 0, "off"), _num(step, 1, 0.14), false)
+			"alarm":
+				_set_wash("red" if _arg(step, 0, "on") != "off" else "off", 0.16, true)
+			"fx":
+				_set_fx(_arg(step, 0, "off"), _arg(step, 1), _arg(step, 2))
+			"sfx":
+				Sfx.play(_arg(step, 0), _num(step, 1, 0.0))
 			"music":
 				_play_music(_arg(step, 0))
 			"jump":
@@ -184,6 +345,7 @@ func _advance() -> void:
 
 func _finish() -> void:
 	_music.stop()
+	_clear_stage()
 	hide()
 	finished.emit()
 
@@ -197,6 +359,11 @@ func _goto(label: String) -> void:
 
 func _arg(step: Dictionary, n: int, fallback: String = "") -> String:
 	return step.args[n] if step.args.size() > n else fallback
+
+
+func _num(step: Dictionary, n: int, fallback: float) -> float:
+	var a := _arg(step, n)
+	return float(a) if a.is_valid_float() else fallback
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -214,7 +381,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _on_next() -> void:
 	if not visible or _choices.get_child_count() > 0:
 		return
-	if _typing:
+	if _hold > 0.0:
+		_end_hold()
+	elif _typing:
 		_text.visible_ratio = 1.0
 		_typing = false
 	elif _waiting:
@@ -236,6 +405,16 @@ func _process(delta: float) -> void:
 			_text.visible_ratio = 1.0
 			_typing = false
 	_next_hint.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
+	if not visible:
+		return
+	_clock += delta
+	_move_stage(delta)
+	_place_actors(delta)
+	_name_plate.modulate.a = _box.modulate.a
+	if _hold > 0.0:
+		_hold -= delta
+		if _hold <= 0.0:
+			_end_hold()
 
 
 # ---------------------------------------------------------------- pieces
@@ -252,12 +431,14 @@ func _say(who: String, text: String) -> void:
 	_text.visible_characters = 0
 	_typing = true
 	_waiting = true
-	# Whoever speaks is lit, everyone else dims a little.
+	_box_on(true)
+	# Whoever speaks is lit and a step forward, everyone else dims a little.
 	for id in _sprites:
-		_sprites[id].modulate = Color.WHITE if id == who.to_lower() else Color(0.6, 0.6, 0.68)
+		_sprites[id].lit = id == who.to_lower()
 
 
 func _show_choice(step: Dictionary) -> void:
+	_box_on(true)
 	_name_plate.visible = false
 	_text.text = step.text
 	_text.visible_ratio = 1.0
@@ -282,18 +463,48 @@ func _clear_choices() -> void:
 		_choices.remove_child(c)
 
 
-func _set_bg(name: String) -> void:
+func _set_bg(name: String, time: float = 0.0) -> void:
 	var tex := _find_texture(BG_DIR + name)
-	_bg_rect.texture = tex
-	_bg_label.text = "" if tex or name == "" else "[ background: %s ]" % name
 	# Each missing background gets its own tint so scenes still feel different.
-	_bg_placeholder.color = Color.from_hsv(float(hash(name) % 360) / 360.0, 0.35, 0.13) if name != "" else Color("101826")
+	var tint := Color.from_hsv(float(hash(name) % 360) / 360.0, 0.35, 0.13) if name != "" else Color("101826")
+	_bg_label.text = "" if tex or name == "" else "[ background: %s ]" % name
+	if name == "black" and tex == null:
+		# Plain darkness needs no picture.
+		tint = Color.BLACK
+		_bg_label.text = ""
+	if _bg_tween:
+		_bg_tween.kill()
+	# Behind a black curtain, or with nothing on screen, there is nothing to fade.
+	if time <= 0.0 or not is_visible_in_tree() or _curtain.color.a > 0.98:
+		_bg_rect.texture = tex
+		_bg_rect.modulate.a = 1.0
+		_bg_old.texture = null
+		_bg_placeholder.color = tint
+	else:
+		# The old picture stays underneath while the new one comes up over it.
+		_bg_old.texture = _bg_rect.texture
+		_bg_old.scale = _bg_rect.scale
+		_bg_old.pivot_offset = _bg_rect.pivot_offset
+		_bg_old.modulate.a = 1.0
+		_bg_rect.texture = tex
+		_bg_rect.modulate.a = 0.0
+		_bg_tween = create_tween().set_parallel()
+		_bg_tween.tween_property(_bg_rect, "modulate:a", 1.0, time)
+		_bg_tween.tween_property(_bg_placeholder, "color", tint, time)
+		if tex == null:
+			_bg_tween.tween_property(_bg_old, "modulate:a", 0.0, time)
+		_bg_tween.chain().tween_callback(func(): _bg_old.texture = null)
+	_bg_age = 0.0
 
 
-func _show_sprite(id: String, expression: String, slot: String) -> void:
+func _show_sprite(id: String, expression: String, slot: String, how: String = "") -> void:
 	id = id.to_lower()
+	# Already on stage (a new expression, a new mark): the two cross-fade.
 	if _sprites.has(id):
-		_sprites[id].queue_free()
+		_leave(_sprites[id], "fade")
+		_sprites.erase(id)
+		if how == "":
+			how = "fade"
 	var tex := _find_texture(CHAR_DIR + "%s_%s" % [id, expression])
 	if tex == null:
 		tex = _find_texture(CHAR_DIR + id)
@@ -311,15 +522,470 @@ func _show_sprite(id: String, expression: String, slot: String) -> void:
 		node.caption = "%s (%s)" % [info.get("name", id), expression]
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Sprites stand on the bottom edge and are 90% of the screen tall.
-	var x: float = SLOTS.get(slot, 0.5)
-	node.anchor_left = x
-	node.anchor_right = x
+	var a := Actor.new()
+	a.node = node
+	a.x = SLOTS.get(slot, 0.5)
+	a.phase = randf() * TAU
 	node.anchor_top = 0.1
 	node.anchor_bottom = 1.0
-	node.offset_left = -200
-	node.offset_right = 200
+	_stand(a)
 	_sprite_layer.add_child(node)
-	_sprites[id] = node
+	_sprites[id] = a
+	_enter(a, how)
+
+
+func _hide_sprite(id: String, how: String = "") -> void:
+	id = id.to_lower()
+	if _sprites.has(id):
+		_leave(_sprites[id], how)
+		_sprites.erase(id)
+
+
+## [move id slot]: a sprite walks to another mark.
+func _move_sprite(id: String, slot: String) -> void:
+	var a: Actor = _sprites.get(id.to_lower())
+	if a == null:
+		return
+	var to: float = SLOTS.get(slot, 0.5)
+	if not _motion or not is_visible_in_tree():
+		a.x = to
+		return
+	create_tween().tween_property(a, "x", to, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## [bump id]: a short hop, for a shout or a jolt.
+func _bump(id: String) -> void:
+	var a: Actor = _sprites.get(id.to_lower())
+	if a == null or not _motion or not is_visible_in_tree():
+		return
+	var t := create_tween()
+	t.tween_property(a, "dy", -20.0, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(a, "dy", 0.0, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+# ---------------------------------------------------------------- motion
+
+## Sprites come on from the nearest side of the screen; one in the middle
+## rises into place. `how` can force it: left, right, up, fade or now.
+func _enter(a: Actor, how: String) -> void:
+	if how == "now" or not is_visible_in_tree():
+		return
+	if how == "":
+		how = "left" if a.x < 0.4 else ("right" if a.x > 0.6 else "up")
+	if not _motion:
+		how = "fade"
+	a.alpha = 0.0
+	match how:
+		"left":
+			a.dx = -SLIDE
+		"right":
+			a.dx = SLIDE
+		"up":
+			a.dy = SLIDE * 0.3
+	_stand(a)
+	var t := create_tween().set_parallel()
+	t.tween_property(a, "alpha", 1.0, 0.3)
+	t.tween_property(a, "dx", 0.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(a, "dy", 0.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	a.tween = t
+
+
+func _leave(a: Actor, how: String = "") -> void:
+	if a.tween:
+		a.tween.kill()
+	if how == "now" or not is_visible_in_tree():
+		a.node.queue_free()
+		return
+	if how == "":
+		how = "left" if a.x < 0.4 else ("right" if a.x > 0.6 else "fade")
+	if not _motion:
+		how = "fade"
+	_leaving.append(a)
+	var t := create_tween().set_parallel()
+	t.tween_property(a, "alpha", 0.0, 0.25)
+	if how == "left" or how == "right":
+		t.tween_property(a, "dx", -SLIDE if how == "left" else SLIDE, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(_gone.bind(a))
+	a.tween = t
+
+
+func _gone(a: Actor) -> void:
+	_leaving.erase(a)
+	if is_instance_valid(a.node):
+		a.node.queue_free()
+
+
+## Puts a sprite where its numbers say it is.
+func _stand(a: Actor) -> void:
+	var n := a.node
+	if not is_equal_approx(n.anchor_left, a.x) or not is_equal_approx(n.anchor_right, a.x):
+		n.anchor_left = a.x
+		n.anchor_right = a.x
+	n.offset_left = -200.0 + a.dx
+	n.offset_right = 200.0 + a.dx
+	n.offset_top = a.dy
+	n.offset_bottom = a.dy
+	n.modulate.a = a.alpha
+	n.self_modulate = DIM.lerp(Color.WHITE, a.glow)
+	# Scaling from the feet: the speaker comes a step forward, and every
+	# sprite breathes very slightly so the scene never freezes solid.
+	n.pivot_offset = Vector2(n.size.x * 0.5, n.size.y)
+	var s := 1.0 + 0.03 * a.glow
+	var breath := 0.004 * sin(_clock * 1.4 + a.phase) if _motion else 0.0
+	n.scale = Vector2(s, s * (1.0 + breath))
+
+
+func _place_actors(delta: float) -> void:
+	for a in _sprites.values() + _leaving:
+		if not is_instance_valid(a.node):
+			continue
+		a.glow = move_toward(a.glow, 1.0 if a.lit else 0.0, delta * 6.0)
+		_stand(a)
+
+
+## Shake, camera push, the background's slow drift and the colour wash.
+func _move_stage(delta: float) -> void:
+	var off := Vector2.ZERO
+	if _shake_left > 0.0:
+		_shake_left -= delta
+		var k := clampf(_shake_left / _shake_len, 0.0, 1.0)
+		off = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake_amp * k
+	_shake_off = _shake_off.lerp(off, 0.7)
+	_stage.pivot_offset = _stage.size * _focus
+	_stage.scale = Vector2(_zoom, _zoom)
+	# (Offsets, not position: the stage stays anchored to the screen's edges.)
+	var o := _shake_off.round()
+	_stage.offset_left = o.x
+	_stage.offset_right = o.x
+	_stage.offset_top = o.y
+	_stage.offset_bottom = o.y
+	# The background breathes in and out over a minute, and wanders a little.
+	_bg_age += delta
+	var drift := 0.0
+	var wander := Vector2(0.5, 0.5)
+	if _motion:
+		drift = 0.045 * (1.0 - cos(_bg_age * 0.1)) * 0.5
+		wander += Vector2(0.12 * sin(_bg_age * 0.045), 0.08 * sin(_bg_age * 0.031))
+	_bg_rect.pivot_offset = _bg_rect.size * wander
+	_bg_rect.scale = Vector2.ONE * (1.0 + drift)
+	# An alarm pulses slowly (well under one beat a second); a tint is steady.
+	var want := _wash_want
+	if _wash_pulse and _wash_want > 0.0 and _motion:
+		want = _wash_want * (0.55 + 0.45 * sin(_clock * TAU * 0.7))
+	_wash_a = move_toward(_wash_a, want, delta * 0.9)
+	_wash.color = Color(_wash_col, _wash_a)
+
+
+## [shake strength seconds]
+func _shake(amp: float, time: float) -> void:
+	if not _motion:
+		return
+	_shake_amp = clampf(amp, 0.0, OVERSCAN - 8.0)
+	_shake_len = maxf(time, 0.05)
+	_shake_left = _shake_len
+
+
+## [flash colour seconds]: one flash that dies away, never a flicker.
+func _flash_now(colour: Color, time: float) -> void:
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash.color = Color(colour, 0.7 if _motion else 0.22)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_flash, "color:a", 0.0, maxf(time, 0.25)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## [fade out seconds] to black, [fade in seconds] back.
+func _fade(out: bool, time: float) -> void:
+	if _curtain_tween:
+		_curtain_tween.kill()
+	var to := 1.0 if out else 0.0
+	if time <= 0.0 or not is_visible_in_tree():
+		_curtain.color.a = to
+		return
+	_curtain_tween = create_tween()
+	_curtain_tween.tween_property(_curtain, "color:a", to, time)
+
+
+## [zoom amount seconds where]: a slow push of the camera. [zoom 1 0.5] pulls back.
+func _zoom_to(amount: float, time: float, where: String) -> void:
+	if _zoom_tween:
+		_zoom_tween.kill()
+	if not _motion:
+		_zoom = 1.0
+		return
+	amount = clampf(amount, 1.0, 1.6)
+	var at: Vector2 = FOCUS.get(where, FOCUS.center)
+	if time <= 0.0 or not is_visible_in_tree():
+		_zoom = amount
+		_focus = at
+		return
+	_zoom_tween = create_tween().set_parallel()
+	_zoom_tween.tween_property(self, "_zoom", amount, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if amount > 1.0:
+		# Aim first, while the push is still too small to notice the turn.
+		_zoom_tween.tween_property(self, "_focus", at, minf(time, 0.8)).set_trans(Tween.TRANS_SINE)
+
+
+## [tint colour strength], [tint off], and [alarm on|off] (a slow red pulse).
+func _set_wash(colour: String, strength: float, pulse: bool) -> void:
+	if colour == "off":
+		_wash_want = 0.0
+		return
+	_wash_col = _tint(colour)
+	_wash_want = clampf(strength, 0.0, 0.5)
+	_wash_pulse = pulse
+
+
+static func _tint(name: String) -> Color:
+	if TINTS.has(name):
+		return TINTS[name]
+	return Color.from_string(name, Color.WHITE)
+
+
+## [wait seconds], and the wait under a fade to black. The words step aside
+## so the picture has the screen; a click ends it early.
+func _hold_for(time: float) -> void:
+	_hold = maxf(time, 0.01)
+	_box_on(false)
+
+
+func _end_hold() -> void:
+	_hold = 0.0
+	if _curtain_tween and _curtain_tween.is_running():
+		_curtain_tween.custom_step(60.0)
+	_advance()
+
+
+func _box_on(on: bool) -> void:
+	var to := 1.0 if on else 0.0
+	if is_equal_approx(_box.modulate.a, to) and not (_box_tween and _box_tween.is_running()):
+		return
+	if _box_tween:
+		_box_tween.kill()
+	if not is_visible_in_tree():
+		_box.modulate.a = to
+		return
+	_box_tween = create_tween()
+	_box_tween.tween_property(_box, "modulate:a", to, 0.18)
+
+
+## What [bg] resets: camera, colour wash, alarm and particles.
+func _new_scene() -> void:
+	_zoom_to(1.0, BG_FADE, "center")
+	_wash_want = 0.0
+	_set_fx("off")
+
+
+## Back to an empty, still stage (a new story, the end, Skip).
+func _clear_stage() -> void:
+	for t in [_zoom_tween, _flash_tween, _curtain_tween, _bg_tween, _box_tween]:
+		if t:
+			t.kill()
+	for a in _sprites.values() + _leaving:
+		if a.tween:
+			a.tween.kill()
+		if is_instance_valid(a.node):
+			a.node.queue_free()
+	_sprites.clear()
+	_leaving.clear()
+	_set_fx("off")
+	_hold = 0.0
+	_zoom = 1.0
+	_focus = FOCUS.center
+	_shake_left = 0.0
+	_shake_off = Vector2.ZERO
+	_stage.scale = Vector2.ONE
+	UITheme.fill(_stage)
+	_wash_want = 0.0
+	_wash_a = 0.0
+	_wash.color.a = 0.0
+	_flash.color.a = 0.0
+	_curtain.color.a = 0.0
+	_bg_old.texture = null
+	_bg_rect.modulate.a = 1.0
+
+
+func _toggle_motion() -> void:
+	_motion = not _motion
+	_motion_label()
+	var prefs := ConfigFile.new()
+	prefs.load(PREFS)
+	prefs.set_value("story", "motion", _motion)
+	prefs.save(PREFS)
+	if not _motion:
+		if _zoom_tween:
+			_zoom_tween.kill()
+		_zoom = 1.0
+		_shake_left = 0.0
+		_set_fx("off")
+
+
+func _motion_label() -> void:
+	_motion_btn.text = "MOTION: ON" if _motion else "MOTION: OFF"
+
+
+# ---------------------------------------------------------------- particles
+
+## [fx name]: drifting particles for the scene. Behind the sprites: stars,
+## debris, dust, bolts (blaster fire across the screen: [fx bolts blue], or
+## [fx bolts red left] to fly right to left). In front: embers, sparks.
+## [fx off] clears them, and so does the next [bg].
+func _set_fx(kind: String, colour: String = "", way: String = "") -> void:
+	if kind == "off" or not _motion:
+		for layer in [_fx_back, _fx_front]:
+			for c in layer.get_children():
+				c.queue_free()
+		return
+	if not is_visible_in_tree():
+		return
+	var front := kind in ["embers", "sparks"]
+	var layer := _fx_front if front else _fx_back
+	for c in layer.get_children():
+		c.queue_free()
+	var p := _particles(kind, colour, way)
+	if p:
+		layer.add_child(p)
+
+
+func _particles(kind: String, colour: String, way: String) -> CPUParticles2D:
+	var s := size if size.x > 64.0 else get_viewport_rect().size
+	var p := CPUParticles2D.new()
+	p.texture = _dot()
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.position = s * 0.5
+	p.emission_rect_extents = s * 0.5 + Vector2(OVERSCAN, OVERSCAN)
+	p.gravity = Vector2.ZERO
+	match kind:
+		"stars":
+			p.amount = 110
+			p.lifetime = 14.0
+			p.direction = Vector2(-1, 0)
+			p.spread = 3.0
+			p.initial_velocity_min = 4.0
+			p.initial_velocity_max = 24.0
+			p.scale_amount_min = 0.08
+			p.scale_amount_max = 0.28
+			p.color = Color(0.86, 0.92, 1.0, 0.9)
+			p.color_ramp = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		"debris":
+			p.amount = 60
+			p.lifetime = 12.0
+			p.direction = Vector2(-1, 0.25)
+			p.spread = 35.0
+			p.initial_velocity_min = 8.0
+			p.initial_velocity_max = 60.0
+			p.scale_amount_min = 0.12
+			p.scale_amount_max = 0.8
+			p.color_initial_ramp = _ramp([Color(0.5, 0.52, 0.56), Color(0.75, 0.72, 0.68), Color(1.0, 0.6, 0.25)])
+			p.color_ramp = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0)])
+		"dust":
+			p.amount = 55
+			p.lifetime = 9.0
+			p.direction = Vector2(1, 0.15)
+			p.spread = 12.0
+			p.initial_velocity_min = 25.0
+			p.initial_velocity_max = 75.0
+			p.scale_amount_min = 0.1
+			p.scale_amount_max = 0.36
+			p.color = Color(0.92, 0.82, 0.66, 0.3)
+			p.color_ramp = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+		"embers":
+			p.amount = 50
+			p.lifetime = 5.0
+			p.position = Vector2(s.x * 0.5, s.y + 12.0)
+			p.emission_rect_extents = Vector2(s.x * 0.5, 6.0)
+			p.direction = Vector2(0, -1)
+			p.spread = 26.0
+			p.gravity = Vector2(0, -22)
+			p.initial_velocity_min = 50.0
+			p.initial_velocity_max = 150.0
+			p.scale_amount_min = 0.08
+			p.scale_amount_max = 0.22
+			p.color_ramp = _ramp([Color(1.0, 0.85, 0.45, 1), Color(1.0, 0.5, 0.15, 0.9), Color(0.8, 0.15, 0.05, 0)])
+		"sparks":
+			p.amount = 26
+			p.lifetime = 1.4
+			p.explosiveness = 0.7
+			p.randomness = 0.8
+			p.position = Vector2(s.x * 0.5, -10.0)
+			p.emission_rect_extents = Vector2(s.x * 0.5, 4.0)
+			p.direction = Vector2(0, 1)
+			p.spread = 40.0
+			p.gravity = Vector2(0, 520)
+			p.initial_velocity_min = 80.0
+			p.initial_velocity_max = 260.0
+			p.scale_amount_min = 0.06
+			p.scale_amount_max = 0.16
+			p.color_ramp = _ramp([Color(1, 1, 0.9, 1), Color(1.0, 0.8, 0.35, 1), Color(1.0, 0.5, 0.1, 0)])
+		"bolts":
+			# Streaks across the scene. Built flying left to right, mirrored
+			# for the other way.
+			p.texture = _streak()
+			p.amount = 5
+			p.lifetime = 1.5
+			p.randomness = 1.0
+			p.position = Vector2(-140.0, s.y * 0.42)
+			p.emission_rect_extents = Vector2(10.0, s.y * 0.28)
+			p.direction = Vector2(1, 0)
+			p.spread = 2.5
+			p.initial_velocity_min = 1500.0
+			p.initial_velocity_max = 2300.0
+			p.scale_amount_min = 0.8
+			p.scale_amount_max = 1.3
+			p.color = _tint(colour if colour != "" else "blue").lerp(Color.WHITE, 0.25)
+			if way == "left":
+				p.position.x = s.x + 140.0
+				p.scale = Vector2(-1, 1)
+		_:
+			push_warning("Unknown story fx: " + kind)
+			p.free()
+			return null
+	# Slow drifts start already spread over the screen, not as a first wave.
+	if kind in ["stars", "debris", "dust", "embers"]:
+		p.preprocess = p.lifetime
+	return p
+
+
+static var _dot_tex: GradientTexture2D
+static var _streak_tex: GradientTexture2D
+
+
+static func _ramp(cols: Array) -> Gradient:
+	var g := Gradient.new()
+	var offs := PackedFloat32Array()
+	var cs := PackedColorArray()
+	for i in cols.size():
+		offs.append(float(i) / maxf(cols.size() - 1, 1.0))
+		cs.append(cols[i])
+	g.offsets = offs
+	g.colors = cs
+	return g
+
+
+## A soft round speck.
+static func _dot() -> Texture2D:
+	if _dot_tex == null:
+		_dot_tex = GradientTexture2D.new()
+		_dot_tex.width = 32
+		_dot_tex.height = 32
+		_dot_tex.fill = GradientTexture2D.FILL_RADIAL
+		_dot_tex.fill_from = Vector2(0.5, 0.5)
+		_dot_tex.fill_to = Vector2(1.0, 0.5)
+		_dot_tex.gradient = _ramp([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	return _dot_tex
+
+
+## A blaster bolt: a tail that fades in to a bright head.
+static func _streak() -> Texture2D:
+	if _streak_tex == null:
+		_streak_tex = GradientTexture2D.new()
+		_streak_tex.width = 160
+		_streak_tex.height = 6
+		_streak_tex.fill = GradientTexture2D.FILL_LINEAR
+		_streak_tex.fill_from = Vector2(0, 0.5)
+		_streak_tex.fill_to = Vector2(1, 0.5)
+		_streak_tex.gradient = _ramp([Color(1, 1, 1, 0), Color(1, 1, 1, 0.8), Color(1, 1, 1, 1)])
+	return _streak_tex
 
 
 func _play_music(name: String) -> void:
