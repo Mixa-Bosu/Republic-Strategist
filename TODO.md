@@ -14,7 +14,12 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Pirate ships:** all CR120 for now. More hulls later.
 - [ ] **Improved Animations:** I want to improve all of the animations we currently have in the menus and hub world, fix their poses, make it look more better.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
-- [ ] **Space Battles Improvements:** Small improvements to the space battles, adding a few more options and cleaning the UI up. Next up (Casper, Dec 18): a full space battle rework; ideas sent, waiting for his picks. (3D ships in the fleet strip done in v0.21.)
+- [ ] **Space overhaul (Casper, Dec 18), in six parts.** Part 1 (defence tiers, hardpoints, crippled ships, flagship / orbit / shield goals, fires, follow camera) is done in v0.22.
+  - [ ] **Part 2, fighter squadrons:** pick a squadron type on a carrier (ARC-170, V-19, Y-wing bombers, V-wing), spend supplies, the ship "cooks" it (gathers pilots) and launches a cluster you control as one; the cluster visibly loses craft as they die. Droid carriers do the same with Vultures, Tri-fighters and Hyenas.
+  - [ ] **Part 3, modules and research:** one offence and one defence module slot per ship, a scrollable view of the modules you own in the Ships tab, a research tree run by a hub contact (Pte Vale suggested), crafting from schematics (dark market, research), research stations on planets for speed and tiers.
+  - [ ] **Part 4, terrain and platforms:** asteroid fields, nebulae, ion cannons and Separatist defence platforms; modules that protect against them; Republic defence platforms built like planet structures (credits and supplies).
+  - [ ] **Part 5, away events and orbital support:** Sgt Hunker radios a choice every 30-60 minutes of a battle (about 10 minutes to answer, a safe default if you don't); holding orbit gives your landing bombardment support, and enemy reinforcements can arrive in space while you fight on the ground.
+  - [ ] **Part 6, boarding:** board crippled frigates and capitals with a detachment: a long ship-interior map (hallway kit), catch their commander before he reaches an escape pod.
 - [ ] **Story Script Write-Out:** I want to write out the entire story, start to finish for the characters and cast.
 - [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus, you can assign him to a ship to "pay more attention to" or something).
 - [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)
@@ -33,6 +38,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] A "Clear" / filter button on the intel console (only fights, only arrivals).
 
 ## Balance to check
+- [ ] Space tiers (v0.22): sim runs give loose 1-1.5 h, medium 2-2.7 h, heavy 2.5-5 h depending on fleet size. Orbit holds 45 / 75 / 120 min. Flagship escorts soak 15% each (60% max). Wreck odds 40%.
 - [ ] Intel price (v0.20): 150 credits for +50% (300 at fortified worlds). Cheap enough?
 - [ ] Core world penalties (v0.19): droid squads +50% without Geonosis, offensives 1.5x slower without Raxus, income -25% without Muunilinst. Only 3 to win now (was 5 strongholds): is the war long enough?
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.

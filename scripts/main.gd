@@ -504,6 +504,7 @@ func toggle_dev_menu() -> void:
 		_ui.add_child(dev_menu)
 		dev_menu.test_requested.connect(_start_test_battle)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
+		dev_menu.space_test_requested.connect(func(): _open_space("test"))
 	dev_menu.toggle()
 
 

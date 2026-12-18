@@ -24,6 +24,12 @@ const SHIP_MODELS := {
 	"munificent": ["res://assets/models/munificent.glb"],
 	"providence": ["res://assets/models/providence.glb"],
 	"vulture": ["res://assets/models/vulture.glb"],
+	"recusant": ["res://assets/models/recusant.glb"],
+	"trifighter": ["res://assets/models/trifighter.glb"],
+	"hyena": ["res://assets/models/hyena.glb"],
+	"gunboat": ["res://assets/models/gunboat.glb"],
+	"ywing": ["res://assets/models/ywing.glb"],
+	"vwing": ["res://assets/models/vwing.glb"],
 	"pirate_frigate": ["res://assets/models/cr120.glb"],
 	"corsair": ["res://assets/models/cr120.glb"],
 }

@@ -40,6 +40,11 @@ const SPEAKERS := {
 	"broke": ["torque", "minks", "vale"],
 	"intel_bought": ["vale", "tessek", "minks"],
 	"welcome": ["minks", "rook", "tessek"],
+	# v0.22 space overhaul
+	"loose_found": ["tessek", "rook", "minks"],
+	"flagship_down": ["hunker", "rook", "minks"],
+	"orbit_held": ["hunker", "minks", "rook"],
+	"shield_down": ["hunker", "rook", "minks"],
 }
 
 ## Typing-blip pitch per speaker, so each one sounds a bit different.
@@ -204,6 +209,40 @@ const LINES := {
 	"broke": {
 		"torque": ["The {building} on {planet} just gave up, sir. No supplies, no upkeep. Told you.", "{building} on {planet} is dead in the water. Get me supplies and I'll fix it."],
 		"*": ["The {building} on {planet} broke down."],
+	},
+	"loose_found": {
+		"tessek": [
+			"Sir, {planet}'s defences are thin. {why} Now's the time to hit it.",
+			"Got eyes on {planet}, sir. Barely a fleet up there. {why}",
+			"{planet} is soft, sir. {why} I'd move before they dig in.",
+		],
+		"rook": ["{planet} is wide open. {why} Let's take it before they wake up."],
+		"*": ["Intel: {planet} is loosely defended. {why}"],
+	},
+	"flagship_down": {
+		"hunker": [
+			"Their flagship's going down over {planet}! Look at 'em scatter, sir!",
+			"Bridge hit on their flagship! The clankers are running, sir!",
+			"Ha! Flagship's finished. Droids don't know what to do without a brain, sir.",
+		],
+		"rook": ["Their flagship's done. The rest are running. Good."],
+		"*": ["Their flagship is down over {planet}. The enemy fleet is breaking."],
+	},
+	"orbit_held": {
+		"hunker": [
+			"We own the sky over {planet}, sir! Orbit's ours.",
+			"Orbit's locked down over {planet}. Nothing's getting past us now, sir.",
+		],
+		"minks": ["Sir, we hold orbit over {planet}. Ready to send the lads down when you are."],
+		"*": ["We hold orbit over {planet}."],
+	},
+	"shield_down": {
+		"hunker": [
+			"Planetary shield's down over {planet}! The door's open, sir!",
+			"There goes their shield generator. Big bang, sir. {planet}'s open for a landing.",
+		],
+		"rook": ["Shield's down on {planet}. Get the gunships ready."],
+		"*": ["The planetary shield over {planet} is down."],
 	},
 	"intel_bought": {
 		"vale": ["The Bothans came through, sir. {planet}'s file is updated: {pct}% now.", "Intel on {planet} just came in, sir. {pct}%. Worth every credit."],

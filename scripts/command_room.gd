@@ -1568,8 +1568,21 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			_army_list.add_child(UITheme.label("◆ No warships in orbit", 14, UITheme.MUTED))
 		for k in ships:
 			_army_list.add_child(UITheme.label("◆ %d× %s" % [ships[k], k], 15, col))
+		# How well the world is defended, and why (v0.22 space overhaul).
+		var tier := Game.defence_tier(pid)
+		if tier != "" and p.owner == Game.CIS:
+			var ti: Dictionary = DefenceTiers.info(tier)
+			var tl := UITheme.label("▲ %s  ·  space battle %s" % [ti.name, ti.length], 14, ti.col)
+			tl.set_meta("help", "%s\n%s" % [ti.about, Game.tier_reason(pid)])
+			tl.mouse_filter = Control.MOUSE_FILTER_PASS
+			_army_list.add_child(tl)
+			var why := Game.tier_reason(pid)
+			if why != "":
+				_army_list.add_child(UITheme.label(why, 11, UITheme.MUTED, true))
 	else:
 		_army_list.add_child(_unknown_line("Warships", 50))
+		if p.owner == Game.CIS:
+			_army_list.add_child(_unknown_line("How well it's defended", 50))
 	if known >= 75:
 		var boss := ""
 		for a in theirs:

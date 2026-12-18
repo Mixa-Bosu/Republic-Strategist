@@ -3,6 +3,34 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.22 (Dec 18): Space overhaul, part 1: defence tiers, hardpoints, win goals
+The first of six parts of Casper's space battle overhaul (Empire at War feel, our own ideas on top).
+- **Loose, Medium and Heavy worlds:** every Separatist world now has a defence tier, and its guard fleet is rolled from it.
+  - **Loose:** recently captured, or its fleet was drawn away to prepare an offensive. 3 in 4 have no capital ship, about 60% have one frigate, plus 2-4 small ships. A space fight there runs about 1-2 hours.
+  - **Medium:** worlds far from the Separatist core, or still building up. At least one capital ship (up to three), usually frigates, plenty of small fry. About 2-3 hours.
+  - **Heavy:** their core worlds and Dooku's fortresses. Four to six capital ships around a Lucrehulk (core worlds) or a Subjugator (fortresses), a planetary shield, tougher hulls and reinforcements after 90 minutes. Up to 6 hours.
+  - Worlds change tier: a world the droids just took is loose for a day or two, then digs in. When they launch an offensive, the staging world's escorts go with it and it's loose for a while. Loose worlds stock back up over time.
+  - **Intel finds them:** with 50% intel the planet panel shows the tier and why ("Recently captured: they haven't dug in yet."). Crossing 50% on a loose world, Cpl Tessek (or Rook, or Minks) radios it in.
+- **New Separatist ships:** Recusant destroyer, Tri-fighter wings, Hyena bomber wings (their torpedoes go through shields), droid gunboats, and stand-ins for the Subjugator heavy cruiser and the planetary shield projector. Y-wing and V-wing models are in for the fighter squadrons in part 2.
+- **Hardpoints:** frigates and capital ships have a shield generator, hangar bays, turbolaser batteries, engines and a bridge, each with its own health. Point at an enemy ship to see them; right-click one to aim your selected ships at it. Knock out the shield generator and her shields are gone for good, the hangar and she stops launching fighters, a battery and she loses firepower, the engines and she's dead in space, the bridge and she's **crippled**.
+- **Crippled ships** drift out of the fight, listing and burning (an ADRIFT tag). Separatist frigates and capitals sometimes end up adrift instead of blowing up. Win the battle and their wrecks are salvaged for credits and supplies (boarding them comes in part 6). Right-click a wreck to finish her off.
+- **Three ways to win the space stage** (any one does it, as well as destroying everything):
+  - **Break their flagship:** cripple or destroy it and their fleet runs. Its escorts soak up to 60% of the hits aimed at it while they're close, so deal with them first.
+  - **Hold orbit:** keep your ships alone in the orbit zone in front of the planet for 45 min (loose), 75 min (medium) or 2 h (heavy).
+  - **Drop the planetary shield:** destroy its projector and the way to the surface is open.
+  - When they attack your worlds, they win by holding your orbit for 40 minutes.
+  - Sgt Hunker radios in each one ("Bridge hit on their flagship! The clankers are running, sir!", "We own the sky over Felucia, sir! Orbit's ours.", "Planetary shield's down over Felucia! The door's open, sir!").
+- **Battle screen:**
+  - **Objectives panel** under the title, with a progress bar for each goal; click one to look at it.
+  - The **orbit zone** is drawn on the map with who holds it and a progress ring.
+  - The **defence tier** under the title, flagships with a gold badge and how much their escorts soak.
+  - **Visible damage:** fires as the hull goes and on knocked-out hardpoints, glowing hull breaches with a burst of sparks, smoke off crippled ships, engines going dark.
+  - A **planetary shield** bubble around the planet that flares and fades when its projector goes down.
+  - **Follow camera:** F, or the follow button on the ship card and the command wheel.
+  - The ship card lists the ship's hardpoints with their health.
+- **Auto or hands-on:** Auto now runs the whole fleet (a commander moves ships into the orbit zone, goes for the flagship's escorts and then its bridge, aims at hardpoints and fires abilities). Orders you give by hand stand until they're done. With Auto off it's all yours; ships still shoot what's in range. Veteran droid crews aim for your guns and engines.
+- **Developer menu:** a Space Test section: a throwaway battle against a loose, medium or heavy world with a small, standard or big fleet. The battle map gets a **SPEED** button (1x, 10x, 60x, 300x) in test battles. Nothing is kept and test battles are never saved.
+
 ## v0.21 (Dec 18): Quieter radio, rank insignia, 3D ships in space battles
 - **Radio** is much quieter: the key-up click is about 12 dB down (it was blaring) and the static under transmissions about 11 dB down.
 - **Armoury guide stays put:** the dialogue box under Rook (and Hunker) now has a fixed size, so a long line no longer squashes the 3D view and makes him jump when you click a class or a clone.

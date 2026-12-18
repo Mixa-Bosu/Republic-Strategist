@@ -8,6 +8,7 @@ extends PanelContainer
 
 signal test_requested(pid: String, rep: Array, cis: Array)
 signal catch_up_requested
+signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
 const TEST_RANKS := ["private", "lance", "corporal", "sergeant"]
@@ -21,6 +22,15 @@ var _test_box: VBoxContainer
 
 var _status: Label
 var _speed_btn: Button
+var _fleet_btn: Button
+var _fleet := 1
+
+## Test fleets for the space test battles (v0.22).
+const TEST_FLEETS := [
+	{"name": "Small", "ships": ["venator", "mixoo"]},
+	{"name": "Standard", "ships": ["venator", "venator", "frigate", "mixoo"]},
+	{"name": "Big", "ships": ["venator", "venator", "venator", "venator", "venator", "command", "frigate", "frigate", "mixoo"]},
+]
 
 
 func _ready() -> void:
@@ -80,6 +90,14 @@ func _ready() -> void:
 		["Pods: friendly", func(): return _pods(false), "A squad's escape pods land on one of your worlds."],
 		["Pods: captured", func(): return _pods(true), "A squad's escape pods come down on a droid world and get captured."],
 	])
+	_section(body, "SPACE TEST (v0.22)", [
+		["Test: loose world", func(): return _space_test("loose"), "A throwaway space battle against a loosely held Separatist world (1-2 h). Nothing is kept. Use SPEED on the battle map to run it faster."],
+		["Test: medium world", func(): return _space_test("medium"), "A throwaway space battle against medium defences (2-3 h): at least one capital ship."],
+		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a planetary shield and reinforcements."],
+		["Fleet: Standard", _cycle_fleet, "Which test fleet you bring: Small (Venator + Mixoo-1), Standard (2 Venators, a frigate, Mixoo-1) or Big (5 Venators, a command ship, 2 frigates, Mixoo-1)."],
+	])
+	var tsec: Node = body.get_child(body.get_child_count() - 1)
+	_fleet_btn = tsec.get_child(1).get_child(3)
 	_section(body, "PIRATES & HUTTS", [
 		["Pirate hail", func(): return _pirates("interdict"), "Pirates pull your first ship out of hyperspace and hail it."],
 		["Boarding party", func(): return _pirates("board"), "Pirates try to board your first ship."],
@@ -329,6 +347,29 @@ func _break() -> String:
 			s.cond = 0.0
 			return "The %s on %s broke down." % [Game.BUILDINGS[s.kind].name, Game.planets[pid].name]
 	return "No building with upkeep to break."
+
+
+func _cycle_fleet() -> String:
+	_fleet = (_fleet + 1) % TEST_FLEETS.size()
+	_fleet_btn.text = "FLEET: %s" % String(TEST_FLEETS[_fleet].name).to_upper()
+	return "Test fleet: %s (%s)." % [TEST_FLEETS[_fleet].name, ", ".join(TEST_FLEETS[_fleet].ships)]
+
+
+## A throwaway space battle against a Separatist world of this tier.
+func _space_test(tier: String) -> String:
+	var worlds: Array = Game.planets.keys().filter(func(pid): return Game.planets[pid].owner == Game.CIS and Game.planets[pid].get("kind", "") != "station")
+	var core: Array = worlds.filter(func(pid): return pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS)
+	if tier == "heavy" and not core.is_empty():
+		worlds = core
+	elif worlds.size() > core.size():
+		worlds = worlds.filter(func(pid): return not core.has(pid))
+	if worlds.is_empty():
+		return "No Separatist world to test against."
+	var pid: String = worlds.pick_random()
+	Game.space.start_test(pid, TEST_FLEETS[_fleet].ships, tier)
+	hide()
+	space_test_requested.emit.call_deferred()
+	return "Test battle over %s (%s defences)." % [Game.planets[pid].name, tier]
 
 
 func _space_battle() -> String:

@@ -5,35 +5,103 @@ extends RefCounted
 ## the fullscreen map in scripts/space/space_view.gd only shows and orders.
 ##
 ## A battle is a plain Dictionary so it saves with the campaign:
-##   {key, pid, kind, label, started, last, units[], pods[], reinforce[], log[], over}
-## Map units: the field is 3000 x 2000. Your side arrives at the top, the
-## planet (if any) sits below the bottom edge.
+##   {key, pid, kind, label, tier, started, last, units[], pods[], reinforce[],
+##    log[], over, goals{}, auto}
+## Map units: the field is 3000 x 2000. The attacker arrives at the top, the
+## planet (if any) sits below the bottom edge with its orbit zone in front.
+##
+## v0.22 space overhaul (Casper):
+## - Separatist worlds are Loose, Medium or Heavy (DefenceTiers), so fights
+##   run about 1-2, 2-3 or up to 6 hours.
+## - Medium and capital ships have hardpoints (shield generator, hangar,
+##   turbolaser batteries, engines, bridge). Aim at one to knock it out.
+## - Lose the bridge and a ship is crippled: it drifts out of the fight.
+##   Separatist frigates and capitals that go down sometimes drift too.
+## - Win goals: kill (or cripple) their flagship, hold orbit, or drop the
+##   planet's shield. Any one wins; destroying everything still works.
+## - Auto: a commander moves your ships, picks targets and fires abilities.
+##   Off: your orders only (ships still shoot what's in range).
+
+const DT := preload("res://scripts/space/defence_tiers.gd")
 
 const MAP := Vector2(3000, 2000)
 const PLANET_POS := Vector2(1500, 2350)
+## The orbit zone in front of the planet. Hold it alone long enough and the
+## orbit is yours (or theirs, when they attack your world).
+const ORBIT_POS := Vector2(1500, 1660)
+const ORBIT_R := 520.0
+## The planetary shield generator sits on the planet's edge.
+const SHIELD_POS := Vector2(1500, 1960)
 const STEP := 20.0                 # seconds per simulation chunk when catching up
 const POD_SPEED := 5.0
 const RESCUE_RANGE := 90.0
+const CMD_EVERY := 30.0            # seconds between a commander's decisions
+const PRECISION := 0.85            # aimed fire at a hardpoint: a bit less damage overall
+const WRECK_ODDS := 0.4            # a downed Separatist frigate/capital drifts instead of blowing up
+const DMG_SCALE := 1.7            # every ship's firepower (the other knob)
+const HEAVY_TOUGH := 1.3           # ships guarding a heavy world: reinforced hulls
+const HP_SCALE := 1.0              # every hull and shield (one knob for battle length)
+const FLAG_TOUGH := 1.5            # flagships: half as tough again
+const SCREEN_RANGE := 700.0        # escorts this close shield their flagship
+const SCREEN_PER := 0.15           # damage kept off the flagship per escort (max 60%)
 
-## dph = damage per hour. Tuned so one Venator against a planet's guard
-## ships takes roughly 6 hours.
+## Ship classes. dph = damage per hour. cls: fighter, small, medium, capital,
+## station. hp: hardpoints (see HP). Tuned so a fight runs 1-2 hours against
+## loose defences, 2-3 against medium and up to 6 against heavy ones.
 const SHIPS := {
-	"venator":   {"name": "Venator", "hull": 6000, "shield": 3000, "dph": 800, "range": 700, "speed": 2.5, "size": 1.3},
-	"mixoo":     {"name": "Frigate", "hull": 1500, "shield": 500, "dph": 300, "range": 550, "speed": 5.0, "size": 0.55, "rescue": true},
-	"frigate":   {"name": "Frigate", "hull": 1800, "shield": 600, "dph": 400, "range": 600, "speed": 4.0, "size": 0.6},
-	"shuttle":   {"name": "Shuttle", "hull": 800, "shield": 300, "dph": 120, "range": 450, "speed": 7.0, "size": 0.4},
-	"dropship":  {"name": "Dropship", "hull": 1400, "shield": 500, "dph": 120, "range": 400, "speed": 5.0, "size": 0.6, "rescue": true},
-	"command":   {"name": "Command ship", "hull": 9000, "shield": 4000, "dph": 700, "range": 800, "speed": 2.0, "size": 1.5},
-	"arc170":    {"name": "ARC-170 squadron", "hull": 300, "shield": 0, "dph": 250, "range": 260, "speed": 14.0, "size": 0.18, "fighter": true},
-	"battery":   {"name": "Orbital battery", "hull": 2500, "shield": 800, "dph": 300, "range": 800, "speed": 0.0, "size": 0.5},
-	"munificent": {"name": "Munificent frigate", "hull": 3000, "shield": 1200, "dph": 600, "range": 650, "speed": 2.5, "size": 1.0},
-	"lucrehulk": {"name": "Lucrehulk battleship", "hull": 14000, "shield": 6000, "dph": 1600, "range": 850, "speed": 1.4, "size": 2.4},
-	"providence": {"name": "Providence carrier", "hull": 7000, "shield": 3000, "dph": 1200, "range": 750, "speed": 2.0, "size": 1.6},
-	"vulture":   {"name": "Vulture droid swarm", "hull": 400, "shield": 0, "dph": 200, "range": 250, "speed": 12.0, "size": 0.18, "fighter": true},
-	"hutt_cruiser": {"name": "Hutt cruiser", "hull": 4000, "shield": 1500, "dph": 700, "range": 650, "speed": 2.2, "size": 1.2},
-	"gunship":   {"name": "Cartel gunship", "hull": 900, "shield": 200, "dph": 300, "range": 400, "speed": 7.0, "size": 0.45},
-	"corsair":   {"name": "Corsair", "hull": 900, "shield": 200, "dph": 300, "range": 400, "speed": 7.0, "size": 0.45},
-	"pirate_frigate": {"name": "Pirate frigate", "hull": 2000, "shield": 500, "dph": 450, "range": 550, "speed": 3.5, "size": 0.8},
+	# Republic
+	"venator":   {"name": "Venator", "cls": "capital", "hull": 12000, "shield": 6000, "dph": 3000, "range": 700, "speed": 2.5, "size": 1.3,
+		"hp": ["shield", "hangar", "guns", "guns", "engines", "bridge"]},
+	"command":   {"name": "Command ship", "cls": "capital", "hull": 15000, "shield": 8000, "dph": 2400, "range": 800, "speed": 2.0, "size": 1.5,
+		"hp": ["shield", "guns", "guns", "engines", "bridge"]},
+	"frigate":   {"name": "Frigate", "cls": "medium", "hull": 4500, "shield": 1800, "dph": 1500, "range": 600, "speed": 4.0, "size": 0.6,
+		"hp": ["shield", "guns", "engines", "bridge"]},
+	"mixoo":     {"name": "Frigate", "cls": "medium", "hull": 3200, "shield": 1200, "dph": 1000, "range": 550, "speed": 5.0, "size": 0.55, "rescue": true,
+		"hp": ["shield", "guns", "engines", "bridge"]},
+	"shuttle":   {"name": "Shuttle", "cls": "small", "hull": 1200, "shield": 500, "dph": 300, "range": 450, "speed": 7.0, "size": 0.4},
+	"dropship":  {"name": "Dropship", "cls": "small", "hull": 2400, "shield": 900, "dph": 300, "range": 400, "speed": 5.0, "size": 0.6, "rescue": true},
+	"arc170":    {"name": "ARC-170 squadron", "cls": "fighter", "hull": 700, "shield": 0, "dph": 700, "range": 260, "speed": 14.0, "size": 0.18, "fighter": true},
+	"battery":   {"name": "Orbital battery", "cls": "station", "hull": 4000, "shield": 1500, "dph": 900, "range": 800, "speed": 0.0, "size": 0.5},
+	# Separatists
+	"vulture":   {"name": "Vulture droid swarm", "cls": "fighter", "hull": 600, "shield": 0, "dph": 500, "range": 250, "speed": 12.0, "size": 0.18, "fighter": true},
+	"trifighter": {"name": "Tri-fighter wing", "cls": "fighter", "hull": 700, "shield": 0, "dph": 650, "range": 260, "speed": 13.0, "size": 0.18, "fighter": true},
+	"hyena":     {"name": "Hyena bomber wing", "cls": "fighter", "hull": 700, "shield": 0, "dph": 450, "range": 240, "speed": 10.0, "size": 0.2, "fighter": true, "bomber": true},
+	"gunboat":   {"name": "Droid gunboat", "cls": "small", "hull": 1800, "shield": 500, "dph": 650, "range": 450, "speed": 6.0, "size": 0.42},
+	"munificent": {"name": "Munificent frigate", "cls": "medium", "hull": 6000, "shield": 3000, "dph": 1700, "range": 650, "speed": 2.5, "size": 1.0,
+		"hp": ["shield", "guns", "engines", "bridge"]},
+	"recusant":  {"name": "Recusant destroyer", "cls": "medium", "hull": 7500, "shield": 2500, "dph": 2100, "range": 650, "speed": 2.8, "size": 1.15,
+		"hp": ["shield", "guns", "guns", "engines", "bridge"]},
+	"providence": {"name": "Providence carrier", "cls": "capital", "hull": 13000, "shield": 6000, "dph": 2600, "range": 750, "speed": 2.0, "size": 1.6,
+		"hp": ["shield", "hangar", "guns", "guns", "engines", "bridge"]},
+	"subjugator": {"name": "Subjugator heavy cruiser", "cls": "capital", "hull": 24000, "shield": 10000, "dph": 4600, "range": 900, "speed": 1.6, "size": 2.2,
+		"hp": ["shield", "guns", "guns", "guns", "engines", "bridge"]},
+	"lucrehulk": {"name": "Lucrehulk battleship", "cls": "capital", "hull": 30000, "shield": 12000, "dph": 4200, "range": 850, "speed": 1.4, "size": 2.4,
+		"hp": ["shield", "hangar", "hangar", "guns", "guns", "engines", "bridge"]},
+	"shieldgen": {"name": "Planetary shield generator", "cls": "station", "hull": 14000, "shield": 0, "dph": 0, "range": 0, "speed": 0.0, "size": 0.9, "objective": true},
+	# Hutts and pirates
+	"hutt_cruiser": {"name": "Hutt cruiser", "cls": "capital", "hull": 8000, "shield": 3000, "dph": 2000, "range": 650, "speed": 2.2, "size": 1.2,
+		"hp": ["shield", "guns", "engines", "bridge"]},
+	"gunship":   {"name": "Cartel gunship", "cls": "small", "hull": 1800, "shield": 400, "dph": 600, "range": 400, "speed": 7.0, "size": 0.45},
+	"corsair":   {"name": "Corsair", "cls": "small", "hull": 1800, "shield": 400, "dph": 600, "range": 400, "speed": 7.0, "size": 0.45},
+	"pirate_frigate": {"name": "Pirate frigate", "cls": "medium", "hull": 4000, "shield": 1000, "dph": 1300, "range": 550, "speed": 3.5, "size": 0.8,
+		"hp": ["shield", "guns", "engines", "bridge"]},
+}
+
+## Hardpoints on medium and capital ships (Casper: "target shields, hangars,
+## guns, engines or the bridge on big ships"). frac = share of the hull it
+## has as its own health. at = where it sits on the hull (x across, y up,
+## z along the ship, in ship lengths; +z is the bow).
+const HP := {
+	"shield": {"name": "Shield generator", "icon": "hp_shield", "frac": 0.18, "at": [Vector3(0, 0.16, 0.05)],
+		"about": "Knock it out and the ship's shields drop and never come back."},
+	"hangar": {"name": "Hangar bay", "icon": "hp_hangar", "frac": 0.15, "at": [Vector3(0, 0.02, 0.28), Vector3(0, 0.02, 0.0)],
+		"about": "No more fighters launch from a wrecked hangar."},
+	"guns": {"name": "Turbolaser battery", "icon": "hp_guns", "frac": 0.14, "at": [Vector3(-0.22, 0.06, 0.08), Vector3(0.22, 0.06, 0.08), Vector3(0, 0.08, 0.36)],
+		"about": "Each battery lost takes a share of the ship's firepower."},
+	"engines": {"name": "Engines", "icon": "hp_engines", "frac": 0.18, "at": [Vector3(0, 0.03, -0.47)],
+		"about": "Dead in space: the ship can't move or run."},
+	"bridge": {"name": "Bridge", "icon": "hp_bridge", "frac": 0.3, "at": [Vector3(0, 0.22, -0.26)],
+		"about": "Takes out the command crew: the ship is crippled and drifts out of the fight. Kill a flagship's bridge to break their fleet."},
 }
 
 var g   # the Game autoload
@@ -42,22 +110,65 @@ func _init(game) -> void:
 	g = game
 
 
-# ================================================================ starting
+# ================================================================ classes
 
 static func stats(kind: String) -> Dictionary:
 	return SHIPS.get(kind, SHIPS.munificent)
 
 
+static func cls_of(kind: String) -> String:
+	return String(stats(kind).get("cls", "medium"))
+
+
+## Frigates and capital ships: the ones with hardpoints that can be crippled.
+static func is_big(kind: String) -> bool:
+	return cls_of(kind) in ["medium", "capital"]
+
+
+static func is_station(kind: String) -> bool:
+	return cls_of(kind) == "station"
+
+
+## Where hardpoint i of a ship sits on its hull (ship lengths, +z = bow).
+static func hp_local(u: Dictionary, i: int) -> Vector3:
+	var hps: Array = u.get("hps", [])
+	if i < 0 or i >= hps.size():
+		return Vector3.ZERO
+	var k: String = hps[i].k
+	var nth := 0
+	for j in i:
+		if hps[j].k == k:
+			nth += 1
+	var spots: Array = HP[k].at
+	return spots[mini(nth, spots.size() - 1)]
+
+
+# ================================================================ starting
+
 func _unit(side: String, kind: String, pos: Vector2, extra := {}) -> Dictionary:
 	var s := stats(kind)
 	var u := {
-		"id": g.next_space_id(), "side": side, "kind": kind, "name": s.name,
-		"hull": float(s.hull), "max_hull": float(s.hull), "shield": float(s.shield), "max_shield": float(s.shield),
-		"dph": float(s.dph), "range": float(s.range), "speed": float(s.speed),
+		"id": g.next_space_id(), "side": side, "kind": kind, "name": s.name, "cls": cls_of(kind),
+		"hull": float(s.hull) * HP_SCALE, "max_hull": float(s.hull) * HP_SCALE, "shield": float(s.shield) * HP_SCALE, "max_shield": float(s.shield) * HP_SCALE,
+		"dph": float(s.dph) * DMG_SCALE, "range": float(s.range), "speed": float(s.speed),
 		"pos": pos, "order": {"type": "attack"}, "target": -1, "gone": false,
 	}
+	var hps := []
+	for k in s.get("hp", []):
+		hps.append({"k": k, "hp": 0.0, "max": 0.0})
+	u.hps = hps
+	if s.get("objective", false):
+		u.objective = true
 	u.merge(extra, true)
+	_rescale(u)
 	return u
+
+
+## Hardpoint health follows the hull (after veterancy or plating changes it).
+func _rescale(u: Dictionary) -> void:
+	for h in u.get("hps", []):
+		h.max = float(u.max_hull) * float(HP[h.k].frac)
+		h.hp = h.max
 
 
 ## An enemy ship with its crew's experience: veterans hit harder, last longer
@@ -71,9 +182,19 @@ func _enemy_unit(side: String, kind: String, pos: Vector2, xp: int, extra := {})
 	u.rep_level = lvl
 	u.dph *= 1.0 + 0.12 * lvl
 	u.max_hull *= 1.0 + 0.10 * lvl
+	if u.get("flag", false):
+		u.max_hull *= FLAG_TOUGH
+		u.max_shield *= FLAG_TOUGH
+	if u.get("heavy", false):
+		u.max_hull *= HEAVY_TOUGH
+		u.max_shield *= HEAVY_TOUGH
+	u.shield = u.max_shield
 	u.hull = u.max_hull
+	_rescale(u)
 	if lvl > 0:
 		u.name = "%s %s" % [Galaxy.ENEMY_RANKS[lvl], u.name]
+	if u.get("flag", false):
+		u.name = "Flagship · " + String(u.name)
 	return u
 
 
@@ -96,20 +217,44 @@ func _republic_units(armies: Array, top: bool, formation := "line", layout := {}
 		pos = pos.clamp(Vector2(60, 60), MAP - Vector2(60, 60))
 		var u := _unit(g.REPUBLIC, kind, pos, {"army_id": a.id, "name": a.name,
 			"rep_level": g.ship_rep_level(a), "doctrine": a.get("doctrine", "nearest")})
-		u.hull = float(a.get("hull", u.max_hull))
-		u.shield = float(a.get("shield", u.max_shield))
 		u.dph *= 1.0 + 0.15 * g.ship_rep_level(a)
 		if g.ship_has(a, "guns"):
 			u.dph *= 1.25
 		if g.ship_has(a, "plating"):
 			u.max_hull *= 1.3
-			u.hull = float(a.get("hull", u.max_hull))
-		u.hull = minf(u.hull, u.max_hull)
+		_rescale(u)
+		u.hull = minf(float(a.get("hull", u.max_hull)), u.max_hull)
+		u.shield = minf(float(a.get("shield", u.max_shield)), u.max_shield)
 		if stats(kind).get("rescue", false) or g.ship_has(a, "recovery"):
 			u.rescue = true
 		out.append(u)
 		i += 1
 	return out
+
+
+## Enemy ships take their places: small fry out front, frigates behind them,
+## capital ships at the back with the flagship guarding the orbit.
+## top: they hold the top of the map (when they attack your world).
+func _enemy_layout(list: Array, top: bool) -> void:
+	var rows := {"fighter": [], "small": [], "medium": [], "capital": []}
+	for u in list:
+		if is_station(u.kind):
+			continue
+		rows.get(u.cls, rows.medium).append(u)
+	var ys := {"fighter": 1180.0, "small": 1260.0, "medium": 1400.0, "capital": 1580.0}
+	for k in rows:
+		var row: Array = rows[k]
+		row.sort_custom(func(x, y): return x.get("flag", false) and not y.get("flag", false))
+		var n := row.size()
+		var gap := 260.0 if k == "capital" else 220.0
+		for i in n:
+			# Middle out: the first (the flagship, if any) sits in the centre.
+			var slot := (float(i + 1) / 2.0) * (1.0 if i % 2 == 1 else -1.0) if i > 0 else 0.0
+			var x := MAP.x * 0.5 + slot * gap + randf_range(-30, 30)
+			var y: float = ys[k] + (i % 2) * 70.0 + randf_range(-20, 20)
+			if top:
+				y = MAP.y - y
+			row[i].pos = Vector2(x, y).clamp(Vector2(60, 60), MAP - Vector2(60, 60))
 
 
 ## Starts (or joins) the space battle at a world. kind: siege, defence, clash, scout.
@@ -119,8 +264,9 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	var p: Dictionary = g.planets[pid]
 	var mine: Array = [only_army] if not only_army.is_empty() else g.armies_at(pid, g.REPUBLIC)
 	var defending: bool = p.owner == g.REPUBLIC or p.owner == g.ALLY
+	var tier: String = "" if defending else g.defence_tier(pid)
 	var b := {"key": pid, "pid": pid, "kind": kind, "label": p.name, "started": g._now(), "last": g._now(),
-		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true, "sfx": {}}
+		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true, "sfx": {}, "tier": tier, "auto": true}
 	if defending:
 		var plan: Dictionary = p.get("defence_plan", {})
 		b.units.append_array(_republic_units(mine, false, plan.get("formation", "line"), plan.get("layout", {})))
@@ -131,37 +277,68 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	else:
 		b.units.append_array(_republic_units(mine, true, g.fleet_formation(mine)))
 	# The enemy: the world's guard ships, plus any fleets in orbit.
-	var y_enemy := 300.0 if defending else 1450.0
-	var n := 0
-	var fleet: Array = p.get("fleet", [])
+	var theirs := []
+	var fleet: Array = p.get("fleet", []) if g.hostile(p.owner) else []
 	for i in fleet.size():
 		var e: Dictionary = fleet[i]
-		var u := _enemy_unit(p.owner, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), int(e.get("xp", 0)), {"planet_slot": i})
+		var u := _enemy_unit(p.owner, e.kind, Vector2.ZERO, int(e.get("xp", 0)), {"planet_slot": i, "flag": e.get("flag", false), "heavy": tier == "heavy"})
 		u.hull = minf(float(e.get("hull", u.max_hull)), u.max_hull)
-		b.units.append(u)
-		n += 1
+		theirs.append(u)
 	for a in g.enemies_at(pid):
 		for i in a.get("ships", []).size():
 			var e: Dictionary = a.ships[i]
-			var u := _enemy_unit(a.faction, e.kind, Vector2(900 + n * 300, y_enemy + (n % 2) * 90), int(e.get("xp", 0)), {"army_id": a.id, "ship_slot": i})
+			var u := _enemy_unit(a.faction, e.kind, Vector2.ZERO, int(e.get("xp", 0)), {"army_id": a.id, "ship_slot": i, "flag": e.get("flag", false)})
 			u.hull = minf(float(e.get("hull", u.max_hull)), u.max_hull)
-			b.units.append(u)
-			n += 1
-	# Bring a bigger fleet and they call in more ships: bigger battles last longer.
-	var capitals := 0
-	for u in b.units:
-		if u.side == g.REPUBLIC and not stats(u.kind).get("fighter", false) and u.kind != "battery":
-			capitals += 1
-	if not defending and p.owner == g.CIS:
-		for k in maxi(0, capitals - 1):
-			b.reinforce.append({"at": g._now() + 3600.0 * (k + 1), "kind": "munificent", "side": g.CIS})
+			theirs.append(u)
+	_enemy_layout(theirs, defending)
+	b.units.append_array(theirs)
+	if not defending and g.hostile(p.owner) and p.get("planet_shield", false):
+		b.units.append(_unit(p.owner, "shieldgen", SHIELD_POS, {"name": "Planetary shield"}))
+	# Heavy worlds call for help once the fight is on.
+	if tier == "heavy":
+		b.reinforce.append({"at": g._now() + 5400.0, "kind": "recusant", "side": p.owner})
+		b.reinforce.append({"at": g._now() + 5400.0, "kind": "vulture", "side": p.owner})
+		b.reinforce.append({"at": g._now() + 5400.0, "kind": "trifighter", "side": p.owner})
 	if g.intel_level(pid) >= 100:
 		for u in b.units:
 			if u.side == g.REPUBLIC:
 				u.dph *= 1.15   # full scouting intel: you know their weak spots
 	b.rep_top = not defending
+	_setup_goals(b, defending)
 	_log(b, "Battle begins over %s." % p.name)
+	if tier != "":
+		_log(b, "%s: %s" % [DT.info(tier).name, DT.info(tier).about])
 	g.battles[pid] = b
+	return b
+
+
+## A throwaway battle from the developer menu: made-up ships against a
+## world's tier of defences. Nothing that happens in it is kept.
+func start_test(pid: String, rep_kinds: Array, tier: String) -> Dictionary:
+	var key := "test"
+	if g.battles.has(key):
+		g.battles.erase(key)
+	var p: Dictionary = g.planets[pid]
+	var b := {"key": key, "pid": pid, "kind": "test", "label": "Test · %s" % p.name, "started": g._now(), "last": g._now(),
+		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true, "sfx": {}, "tier": tier, "auto": true, "test": true}
+	var slots := Galaxy.formation_slots("line", rep_kinds.size())
+	var names := ["Resolute", "Steadfast", "Valiant", "Defiance", "Triumphant", "Vigilance", "Aegis", "Lark"]
+	for i in rep_kinds.size():
+		var pos: Vector2 = Vector2(MAP.x * 0.5, 300.0) + slots[i]
+		b.units.append(_unit(g.REPUBLIC, rep_kinds[i], pos.clamp(Vector2(60, 60), MAP - Vector2(60, 60)), {"name": names[i % names.size()]}))
+	var theirs := []
+	for e in DT.roll_fleet(tier, pid in Galaxy.cis_core_ids(), pid in Galaxy.STRONGHOLDS):
+		theirs.append(_enemy_unit(g.CIS, e.kind, Vector2.ZERO, 0, {"flag": e.get("flag", false), "heavy": tier == "heavy"}))
+	_enemy_layout(theirs, false)
+	b.units.append_array(theirs)
+	if DT.roll_shield(tier):
+		b.units.append(_unit(g.CIS, "shieldgen", SHIELD_POS, {"name": "Planetary shield"}))
+	if tier == "heavy":
+		b.reinforce.append({"at": g._now() + 5400.0, "kind": "recusant", "side": g.CIS})
+	b.rep_top = true
+	_setup_goals(b, false)
+	_log(b, "Test battle against %s. Nothing here is kept." % DT.info(tier).name.to_lower())
+	g.battles[key] = b
 	return b
 
 
@@ -193,13 +370,119 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 	var key := "deep_%d" % a.id
 	var b := {"key": key, "pid": "", "kind": "pirate", "label": "Deep space near %s" % g.planets[a.planet].name,
 		"started": g._now(), "last": g._now(), "units": [], "pods": [], "reinforce": [], "log": [], "over": "",
-		"planet": false, "army_id": a.id, "pod_dest": g.nearest_world(a), "sfx": {}}
+		"planet": false, "army_id": a.id, "pod_dest": g.nearest_world(a), "sfx": {}, "tier": "", "auto": true}
 	b.units.append_array(_republic_units([a], true))
 	for i in enc.ships.size():
-		b.units.append(_enemy_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), int(enc.get("xp", 0))))
+		b.units.append(_enemy_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), int(enc.get("xp", 0)), {"flag": i == 0 and enc.ships.size() > 1}))
+	_setup_goals(b, false)
 	_log(b, "%s's raiders close in." % enc.captain)
 	g.battles[key] = b
 	return b
+
+
+# ================================================================ win goals
+
+## Any one of these wins the space stage (Casper): kill their flagship, hold
+## orbit, or drop the planet's shield. When they attack one of your worlds,
+## they win by holding your orbit; you win by breaking their flagship.
+func _setup_goals(b: Dictionary, defending: bool) -> void:
+	var flag := {}
+	for u in b.units:
+		if u.side != g.REPUBLIC and u.get("flag", false):
+			flag = u
+	if flag.is_empty():
+		# No flagged ship: the biggest frigate or capital leads (if any).
+		for u in b.units:
+			if u.side != g.REPUBLIC and is_big(u.kind) and (flag.is_empty() or stats(u.kind).size > stats(flag.kind).size):
+				flag = u
+		if not flag.is_empty():
+			flag.flag = true
+			flag.name = "Flagship · " + String(flag.name)
+	var goals := {"flagship": flag.get("id", -1), "attacker": "enemy" if defending else g.REPUBLIC}
+	if b.get("planet", false):
+		goals.orbit = 0.0
+		goals.orbit_need = DT.hold_seconds(b.get("tier", "")) if not defending else 2400.0
+	for u in b.units:
+		if u.kind == "shieldgen":
+			goals.shield = u.id
+	b.goals = goals
+
+
+func _in_orbit(u: Dictionary) -> bool:
+	return u.pos.distance_to(ORBIT_POS) <= ORBIT_R
+
+
+## Ships that count for holding orbit: anything but fighters (stations count
+## for the side that owns the world: your batteries keep their orbit contested).
+func _holds(u: Dictionary) -> bool:
+	return cls_of(u.kind) != "fighter" and u.kind != "shieldgen"
+
+
+func _check_goals(b: Dictionary, dt: float) -> void:
+	var goals: Dictionary = b.get("goals", {})
+	if goals.is_empty() or b.has("routed"):
+		return
+	var fid: int = int(goals.get("flagship", -1))
+	if fid != -1:
+		var f := unit_by_id(b, fid)
+		if f.is_empty() or f.hull <= 0.0 or f.get("crippled", false) or (f.gone and not f.get("escaped", false)):
+			goals.flag_down = true
+			var how := "crippled" if f.get("crippled", false) else "destroyed"
+			_rout(b, "enemy", "Their flagship is %s! The %s fleet breaks and runs." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
+			_radio(b, "flagship_down")
+			return
+	if goals.has("orbit"):
+		var attacker: String = goals.attacker
+		var a_in := false
+		var d_in := false
+		for u in alive(b):
+			if not _holds(u) or not _in_orbit(u):
+				continue
+			if _same(u.side, attacker):
+				a_in = true
+			else:
+				d_in = true
+		goals.contested = a_in and d_in
+		goals.holding = a_in and not d_in
+		if a_in and not d_in:
+			goals.orbit = float(goals.orbit) + dt
+		elif d_in and not a_in:
+			goals.orbit = maxf(0.0, float(goals.orbit) - dt * 0.5)
+		if float(goals.orbit) >= float(goals.orbit_need):
+			goals.orbit_won = true
+			if attacker == g.REPUBLIC:
+				_rout(b, "enemy", "We hold orbit over %s! Their ships pull back." % b.label)
+				_radio(b, "orbit_held")
+			else:
+				_rout(b, g.REPUBLIC, "They hold our orbit! Their landing craft are going down.")
+			return
+	var sid: int = int(goals.get("shield", -1))
+	if sid != -1:
+		var s := unit_by_id(b, sid)
+		if s.is_empty() or s.hull <= 0.0:
+			goals.shield_down = true
+			_rout(b, "enemy", "The planetary shield is down: the way to the surface is open! Their fleet pulls back.")
+			_radio(b, "shield_down")
+
+
+## Your team calls a won goal over the radio (not in test battles).
+func _radio(b: Dictionary, kind: String) -> void:
+	if b.get("test", false):
+		return
+	var text: String = b.log[0].text if not b.log.is_empty() else ""
+	g._log(text, kind, {"planet": b.label})
+
+
+## One side gives up: every ship it has left jumps out over the next minute
+## or so (stations stay behind). The other side has won.
+func _rout(b: Dictionary, side: String, why: String) -> void:
+	b.routed = "enemy" if side != g.REPUBLIC else g.REPUBLIC
+	_log(b, why)
+	for u in alive(b, side):
+		if speed_of(u) <= 0.0 and is_station(u.kind):
+			continue
+		u.jump_at = b.last + randf_range(10.0, 75.0)
+		u.order = {"type": "retreat"}
 
 
 # ================================================================ running
@@ -208,16 +491,29 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 func advance_all(until: float) -> void:
 	for key in g.battles.keys():
 		var b: Dictionary = g.battles[key]
-		while b.over == "" and b.last < until:
-			var dt := minf(STEP, until - b.last)
+		var goal := until
+		if b.get("test", false):
+			# Developer test battles keep their own clock, and it can run
+			# faster than the war clock (the SPEED button on the battle map).
+			var seen: float = float(b.get("seen", until))
+			goal = float(b.last) + maxf(0.0, until - seen) * float(b.get("speed", 1.0))
+			b.seen = maxf(seen, until)
+		while b.over == "" and b.last < goal:
+			var dt := minf(STEP, goal - b.last)
 			step(b, dt)
 			b.last += dt
 		if b.over != "":
 			_finish(b)
 
 
+## Ships still in the fight: not destroyed, not gone, not crippled.
 func alive(b: Dictionary, side: String = "") -> Array:
-	return b.units.filter(func(u): return not u.gone and u.hull > 0.0 and (side == "" or _same(u.side, side)))
+	return b.units.filter(func(u): return not u.gone and u.hull > 0.0 and not u.get("crippled", false) and (side == "" or _same(u.side, side)))
+
+
+## Crippled ships drifting on the map (boardable wrecks, later).
+func wrecks(b: Dictionary) -> Array:
+	return b.units.filter(func(u): return not u.gone and u.hull > 0.0 and u.get("crippled", false))
 
 
 func _same(a: String, b: String) -> bool:
@@ -243,19 +539,55 @@ func _set_side_fx(b: Dictionary, side: String, id: String, until: float) -> void
 	b.sfx[("rep" if side == g.REPUBLIC else "foe") + "_" + id] = until
 
 
+# ---- hardpoint effects
+
+## How many hardpoints of a kind the ship has, and how many still work.
+func hp_total(u: Dictionary, k: String) -> int:
+	return u.get("hps", []).filter(func(h): return h.k == k).size()
+
+
+func hp_working(u: Dictionary, k: String) -> int:
+	return u.get("hps", []).filter(func(h): return h.k == k and h.hp > 0.0).size()
+
+
+func hp_down(u: Dictionary, k: String) -> bool:
+	return hp_working(u, k) < hp_total(u, k)
+
+
+func speed_of(u: Dictionary) -> float:
+	if u.get("crippled", false) or (hp_total(u, "engines") > 0 and hp_working(u, "engines") == 0):
+		return 0.0
+	return float(u.speed)
+
+
+## Firepower after lost turbolaser batteries (all gone: point-defence only).
+func dph_of(u: Dictionary) -> float:
+	var n := hp_total(u, "guns")
+	if n == 0:
+		return float(u.dph)
+	return float(u.dph) * (1.0 - 0.7 * float(n - hp_working(u, "guns")) / n)
+
+
+func can_launch(u: Dictionary) -> bool:
+	return hp_total(u, "hangar") == 0 or hp_working(u, "hangar") > 0
+
+
 ## Picks a target the way the ship's doctrine says.
 func pick_target(u: Dictionary, foes: Array) -> Dictionary:
 	if foes.is_empty():
 		return {}
 	var doctrine: String = u.get("doctrine", "nearest")
-	var pool := foes
+	# Objectives (the shield generator) only when told, or when nothing else is left.
+	var pool := foes.filter(func(f): return not f.get("objective", false))
+	if pool.is_empty():
+		pool = foes
 	match doctrine:
 		"capitals":
-			var caps := foes.filter(func(f): return not stats(f.kind).get("fighter", false))
+			var caps := pool.filter(func(f): return not stats(f.kind).get("fighter", false))
 			if not caps.is_empty():
 				pool = caps
 		"fighters":
-			var fs := foes.filter(func(f): return stats(f.kind).get("fighter", false) or stats(f.kind).size < 0.5)
+			var fs := pool.filter(func(f): return stats(f.kind).get("fighter", false) or stats(f.kind).size < 0.5)
 			if not fs.is_empty():
 				pool = fs
 	# Don't chase across the whole map: prefer what's within twice our range.
@@ -285,14 +617,35 @@ func unit_by_id(b: Dictionary, id: int) -> Dictionary:
 	return {}
 
 
+## Is offline catch-up (or AUTO) running this side's ships?
+func _auto(b: Dictionary) -> bool:
+	return b.get("auto", true) or g._quiet
+
+
 func step(b: Dictionary, dt: float) -> void:
 	var now: float = b.last + dt
 	for r in b.reinforce.duplicate():
 		if now >= r.at:
 			b.reinforce.erase(r)
-			b.units.append(_unit(r.side, r.kind, Vector2(randf_range(600, 2400), 1500.0)))
+			if b.has("routed"):
+				continue
+			var top: bool = not b.get("rep_top", true)
+			var ru := _enemy_unit(r.side, r.kind, Vector2(randf_range(600, 2400), 70.0 if top else 1930.0), 0)
+			b.units.append(ru)
 			_log(b, "Enemy reinforcements: a %s drops out of hyperspace." % stats(r.kind).name)
-	for u in alive(b):
+	for u in b.units:
+		if u.gone or u.hull <= 0.0:
+			continue
+		# Routed ships jump out one by one.
+		if u.has("jump_at") and now >= float(u.jump_at):
+			u.gone = true
+			u.escaped = true
+			continue
+		if u.get("crippled", false):
+			# Adrift: tumbling slowly, fires burning.
+			u.pos += Vector2(u.get("drift", Vector2.ZERO)) * dt
+			u.pos = u.pos.clamp(Vector2(-60, -60), MAP + Vector2(60, 60))
+			continue
 		# Ships you ordered away jump out once they've regrouped.
 		if u.side == g.REPUBLIC and u.has("army_id"):
 			var a: Dictionary = g.army_by_id(u.army_id)
@@ -306,24 +659,38 @@ func step(b: Dictionary, dt: float) -> void:
 				continue
 		_auto_abilities(b, u, now)
 		_act(b, u, dt)
+	if not b.has("routed"):
+		_commander_rep(b, now)
+		_commander_foe(b, now)
 	_move_pods(b, dt)
-	if alive(b, g.REPUBLIC).is_empty():
+	_check_goals(b, dt)
+	if b.has("routed"):
+		var left := alive(b, b.routed).filter(func(u): return speed_of(u) > 0.0 or not is_station(u.kind))
+		if left.is_empty():
+			b.over = g.REPUBLIC if b.routed != g.REPUBLIC else "enemy"
+	elif alive(b, g.REPUBLIC).is_empty():
 		b.over = "enemy"
 	elif alive(b, "enemy").is_empty() and b.reinforce.is_empty():
 		b.over = g.REPUBLIC
 
 
 func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
-	# Shields come back slowly (much faster with power diverted to them).
-	var regen := 0.32 if _active(b, u, "shields") else 0.08
-	u.shield = minf(u.max_shield, u.shield + u.max_shield * regen / 3600.0 * dt)
+	# Shields come back slowly (much faster with power diverted to them),
+	# never once the shield generator is gone.
+	if u.get("no_shield", false):
+		u.shield = 0.0
+	else:
+		var regen := 0.32 if _active(b, u, "shields") else 0.08
+		u.shield = minf(u.max_shield, u.shield + u.max_shield * regen / 3600.0 * dt)
 	var order: Dictionary = u.order
 	var foes := _foes_of(b, u)
 	if order.type == "retreat":
-		var edge := Vector2(u.pos.x, -60.0 if u.side == g.REPUBLIC else MAP.y + 60.0)
+		var top: bool = b.get("rep_top", true) == (u.side == g.REPUBLIC)
+		var edge := Vector2(u.pos.x, -60.0 if top else MAP.y + 60.0)
 		_move_toward(u, edge, dt)
-		if u.pos.distance_to(edge) < 20.0:
+		if u.pos.distance_to(edge) < 20.0 and not u.has("jump_at"):
 			u.gone = true
+			u.escaped = u.side != g.REPUBLIC
 			_log(b, "%s jumped clear of the battle." % u.name)
 		_fire(b, u, foes, dt)
 		return
@@ -342,6 +709,7 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 	var target := {}
 	if order.type == "focus":
 		target = unit_by_id(b, order.target)
+		# A crippled ship can still be finished off if you order it.
 		if target.is_empty() or target.hull <= 0.0 or target.gone:
 			u.order = {"type": "attack"}
 			target = {}
@@ -353,6 +721,7 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		else:
 			target = pick_target(u, foes)
 	if target.is_empty():
+		u.firing = false
 		return
 	u.target = target.id
 	var d: float = u.pos.distance_to(target.pos)
@@ -362,15 +731,22 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 
 
 func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
+	if u.get("crippled", false) or float(u.dph) <= 0.0:
+		u.firing = false
+		return
 	var target := unit_by_id(b, u.target)
-	if target.is_empty() or target.hull <= 0.0 or target.gone or u.pos.distance_to(target.pos) > u.range or not foes.has(target):
+	var ordered: bool = u.order.get("type", "") == "focus" and int(u.order.get("target", -1)) == int(target.get("id", -2))
+	var valid: bool = not target.is_empty() and target.hull > 0.0 and not target.gone and (foes.has(target) or (ordered and target.get("crippled", false)))
+	if not valid or u.pos.distance_to(target.pos) > u.range:
 		target = _nearest(u.pos, foes)
 		if target.is_empty() or u.pos.distance_to(target.pos) > u.range:
 			u.firing = false
 			return
 		u.target = target.id
+		ordered = false
 	u.firing = true
-	var dmg: float = u.dph / 3600.0 * dt * randf_range(0.85, 1.15)
+	u.last_shot = b.last
+	var dmg: float = dph_of(u) / 3600.0 * dt * randf_range(0.85, 1.15)
 	if _active(b, u, "shields"):
 		dmg *= 0.7
 	if _side_fx(b, u.side, "coordinate"):
@@ -389,15 +765,110 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	var small: bool = stats(target.kind).get("fighter", false)
 	if small and not stats(u.kind).get("fighter", false):
 		dmg *= 2.0 if _active(b, u, "flak") else 0.5
-	var soak := minf(target.shield, dmg)
+	# Bombers are made for big ships: their torpedoes go through shields.
+	var bypass := 0.0
+	if stats(u.kind).get("bomber", false) and is_big(target.kind):
+		dmg *= 2.5
+		bypass = 0.5
+	# Aimed at a hardpoint (your order, or a veteran crew's choice).
+	var aim := -1
+	if ordered:
+		aim = int(u.order.get("hp", -1))
+	elif int(u.get("aim_at", -1)) == int(target.id):
+		aim = int(u.get("aim_hp", -1))
+	if aim >= 0:
+		dmg *= PRECISION
+	if target.get("flag", false):
+		dmg *= 1.0 - screen(b, target)
+	_hit(b, u, target, dmg, aim, bypass)
+
+
+## How much of the damage aimed at a flagship its escorts soak up: frigates
+## and capital ships close by keep it safe until they're dealt with.
+func screen(b: Dictionary, flag: Dictionary) -> float:
+	var n := 0
+	for f in alive(b, flag.side):
+		if f.id != flag.id and is_big(f.kind) and f.pos.distance_to(flag.pos) < SCREEN_RANGE:
+			n += 1
+	return minf(0.6, SCREEN_PER * n)
+
+
+## Damage lands: shields soak it first, what gets through hits the hull and
+## (aimed, or by luck) a hardpoint.
+func _hit(b: Dictionary, _src: Dictionary, target: Dictionary, dmg: float, aim: int, bypass := 0.0) -> void:
+	if target.get("no_shield", false):
+		target.shield = 0.0
+	var soak := minf(target.shield, dmg * (1.0 - bypass))
 	target.shield -= soak
-	target.hull -= dmg - soak
+	var through := dmg - soak
+	if through <= 0.0:
+		return
+	target.hull -= through
+	var hps: Array = target.get("hps", [])
+	if not hps.is_empty():
+		var h := {}
+		if aim >= 0 and aim < hps.size() and hps[aim].hp > 0.0:
+			h = hps[aim]
+			h.hp -= through
+		elif randf() < 0.3:
+			var live := hps.filter(func(x): return x.hp > 0.0)
+			if not live.is_empty():
+				h = live[randi() % live.size()]
+				h.hp -= through * 0.6
+		if not h.is_empty() and h.hp <= 0.0:
+			h.hp = 0.0
+			_hardpoint_down(b, target, h)
 	if target.hull <= 0.0:
 		target.hull = 0.0
-		_destroyed(b, target)
+		_downed(b, target)
+
+
+func _hardpoint_down(b: Dictionary, u: Dictionary, h: Dictionary) -> void:
+	var who: String = u.name if u.side != g.REPUBLIC else u.name
+	match h.k:
+		"shield":
+			u.shield = 0.0
+			u.no_shield = true
+			_log(b, "%s's shield generator is down: her shields are gone for good!" % who)
+		"hangar":
+			_log(b, "%s's hangar bay is wrecked: no more fighters from her." % who)
+		"guns":
+			_log(b, "One of %s's turbolaser batteries is knocked out." % who)
+		"engines":
+			_log(b, "%s's engines are out: she's dead in space!" % who)
+		"bridge":
+			if u.hull > 0.0 and not u.get("crippled", false):
+				_cripple(b, u, "Direct hit on %s's bridge! She's crippled and adrift." % who)
+
+
+## Out of the fight but not destroyed: she drifts slowly with fires burning.
+## Separatist wrecks are salvaged after a win (and boardable in a later round).
+func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
+	u.crippled = true
+	u.firing = false
+	u.hull = maxf(u.hull, u.max_hull * 0.04)
+	u.shield = 0.0
+	u.no_shield = true
+	u.order = {"type": "hold"}
+	u.drift = Vector2(randf_range(-1, 1), randf_range(-1, 1)).normalized() * 0.6
+	_log(b, why)
+	if u.side == g.REPUBLIC and u.has("army_id") and g.army_by_id(u.army_id).get("ship", "") == "mixoo":
+		u.gone = true
+		u.disabled = true
+		_log(b, "Mixoo-1 is crippled and limps out of the fight.")
+
+
+## Hull at zero. Big Separatist ships sometimes stay in one piece, adrift.
+func _downed(b: Dictionary, u: Dictionary) -> void:
+	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < WRECK_ODDS:
+		u.hull = u.max_hull * 0.04
+		_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
+		return
+	_destroyed(b, u)
 
 
 func _destroyed(b: Dictionary, u: Dictionary) -> void:
+	u.hull = 0.0
 	_log(b, "%s destroyed!" % u.name if u.side != g.REPUBLIC else "We lost %s!" % u.name)
 	if u.side != g.REPUBLIC or not u.has("army_id"):
 		return
@@ -411,13 +882,18 @@ func _destroyed(b: Dictionary, u: Dictionary) -> void:
 		u.disabled = true
 		_log(b, "Mixoo-1 is crippled and limps out of the fight.")
 		return
-	# Everyone aboard scrambles for the escape pods.
+	_abandon(b, u, a)
+
+
+## Everyone aboard scrambles for the escape pods.
+func _abandon(b: Dictionary, u: Dictionary, a: Dictionary) -> void:
 	for sq in a.squads:
 		if sq.troopers.is_empty():
 			continue
 		b.pods.append({"pos": u.pos + Vector2(randf_range(-40, 40), randf_range(-40, 40)), "squad": sq.name,
 			"troopers": sq.troopers.duplicate(), "phase": sq.get("phase", "")})
-	_log(b, "Escape pods away from %s!" % u.name)
+	if not a.squads.is_empty():
+		_log(b, "Escape pods away from %s!" % u.name)
 	a.squads = []
 	a.lost_in_battle = true
 
@@ -438,10 +914,11 @@ func _nearest_pod(b: Dictionary, pos: Vector2) -> Dictionary:
 
 
 func _move_toward(u: Dictionary, to: Vector2, dt: float) -> void:
-	if u.speed <= 0.0:
+	var sp := speed_of(u)
+	if sp <= 0.0:
 		return
 	var d: Vector2 = to - u.pos
-	var stepv: float = u.speed * dt
+	var stepv: float = sp * dt
 	if d.length() <= stepv:
 		u.pos = to
 	else:
@@ -465,7 +942,8 @@ func _move_pods(b: Dictionary, dt: float) -> void:
 					break
 		if b.pods.has(pod) and pod.pos.distance_to(dest) < 140.0:
 			b.pods.erase(pod)
-			g.pods_landed(b, pod)
+			if not b.get("test", false):
+				g.pods_landed(b, pod)
 
 
 func _log(b: Dictionary, text: String) -> void:
@@ -474,7 +952,8 @@ func _log(b: Dictionary, text: String) -> void:
 		b.log.resize(40)
 
 
-## Rough guess at how long is left, from both sides' firepower.
+## Rough guess at how long is left: the quickest of wearing them down,
+## breaking their flagship or finishing the hold on orbit.
 func time_left(b: Dictionary) -> float:
 	var mine := 0.0
 	var theirs := 0.0
@@ -482,14 +961,143 @@ func time_left(b: Dictionary) -> float:
 	var hp_theirs := 0.0
 	for u in alive(b):
 		if u.side == g.REPUBLIC:
-			mine += u.dph
+			mine += dph_of(u)
 			hp_mine += u.hull + u.shield
 		else:
-			theirs += u.dph
+			theirs += dph_of(u)
 			hp_theirs += u.hull + u.shield
 	var t1 := hp_theirs / maxf(mine, 1.0)
 	var t2 := hp_mine / maxf(theirs, 1.0)
-	return minf(t1, t2) * 3600.0 * 1.3
+	var best := minf(t1, t2)
+	var goals: Dictionary = b.get("goals", {})
+	var f := unit_by_id(b, int(goals.get("flagship", -1)))
+	if not f.is_empty() and f.hull > 0.0 and not f.get("crippled", false):
+		var bridge: float = f.hull
+		for h in f.get("hps", []):
+			if h.k == "bridge":
+				bridge = h.hp
+		best = minf(best, (f.shield + bridge) / maxf(mine * 0.45, 1.0) + 0.25)
+	var est := best * 3600.0 * 1.3
+	if goals.get("holding", false) and goals.get("attacker", "") == g.REPUBLIC:
+		est = minf(est, float(goals.orbit_need) - float(goals.orbit))
+	return est
+
+
+# ================================================================ commanders
+
+## AUTO (Casper: "if you press auto it will automatically do all this for
+## you"): a commander moves your ships, picks targets and hardpoints. Off,
+## your orders stand (ships still shoot what's in range). Offline it's
+## always on.
+func _commander_rep(b: Dictionary, now: float) -> void:
+	if not _auto(b) or now < float(b.get("cmd_rep", 0.0)):
+		return
+	b.cmd_rep = now + CMD_EVERY
+	var goals: Dictionary = b.get("goals", {})
+	var mine := alive(b, g.REPUBLIC).filter(func(u): return speed_of(u) > 0.0)
+	var foes := alive(b, "enemy")
+	if mine.is_empty() or foes.is_empty():
+		return
+	var flag := unit_by_id(b, int(goals.get("flagship", -1)))
+	if not flag.is_empty() and (flag.hull <= 0.0 or flag.get("crippled", false) or flag.gone):
+		flag = {}
+	var shield_gen := unit_by_id(b, int(goals.get("shield", -1)))
+	if not shield_gen.is_empty() and shield_gen.hull <= 0.0:
+		shield_gen = {}
+	var attacking: bool = goals.get("attacker", "") == g.REPUBLIC
+	var big := mine.filter(func(u): return is_big(u.kind))
+	for u in mine:
+		var o: String = u.order.get("type", "attack")
+		if u.order.get("player", false) and o in ["retreat", "rescue", "move", "focus", "hold"]:
+			continue   # an order you gave by hand stands (until it's done)
+		if stats(u.kind).get("fighter", false):
+			u.doctrine = "fighters"
+			if o != "attack":
+				u.order = {"type": "attack"}
+			continue
+		# Badly hurt: pull out before she's lost (unless she's all we have).
+		if u.hull < u.max_hull * 0.15 and big.size() > 1 and u.has("army_id"):
+			if o != "retreat":
+				u.order = {"type": "retreat"}
+				_log(b, "%s is badly hurt and pulls out of the line." % u.name)
+			continue
+		if not b.pods.is_empty() and u.get("rescue", false):
+			u.order = {"type": "rescue"}
+			continue
+		if is_big(u.kind) and not flag.is_empty():
+			# Go for the flagship: its escorts first while they screen it,
+			# then guns down its shields and on to the bridge.
+			var tgt := flag
+			if screen(b, flag) >= 0.3:
+				var escorts := foes.filter(func(f): return f.id != flag.id and is_big(f.kind) and f.pos.distance_to(flag.pos) < SCREEN_RANGE)
+				if not escorts.is_empty():
+					tgt = _nearest(u.pos, escorts)
+			var aim := _hp_index(tgt, "bridge")
+			u.order = {"type": "focus", "target": tgt.id, "hp": aim}
+			continue
+		if attacking and goals.has("orbit"):
+			if not shield_gen.is_empty() and goals.get("holding", false):
+				u.order = {"type": "focus", "target": shield_gen.id, "hp": -1}
+				continue
+			if not _in_orbit(u):
+				var spot := ORBIT_POS + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * ORBIT_R * 0.5
+				u.order = {"type": "move", "point": spot}
+				continue
+		if o != "attack" and o != "hold":
+			u.order = {"type": "attack"}
+
+
+## The droid admirals: the flagship guards the orbit from the back, the rest
+## engage. They push into the orbit zone when you try to take it (or to take
+## yours), and veteran crews aim for your guns and engines.
+func _commander_foe(b: Dictionary, now: float) -> void:
+	if now < float(b.get("cmd_foe", 0.0)):
+		return
+	b.cmd_foe = now + CMD_EVERY
+	var goals: Dictionary = b.get("goals", {})
+	var theirs := alive(b, "enemy").filter(func(u): return speed_of(u) > 0.0)
+	var mine := alive(b, g.REPUBLIC)
+	if theirs.is_empty() or mine.is_empty():
+		return
+	var attacking: bool = goals.get("attacker", "") != g.REPUBLIC
+	var we_hold: bool = goals.get("holding", false) and not attacking
+	for u in theirs:
+		if u.order.get("type", "") == "retreat":
+			continue
+		if stats(u.kind).get("fighter", false):
+			continue
+		# Veterans pick systems to shoot out.
+		var lvl := int(u.get("rep_level", 0))
+		var t := unit_by_id(b, int(u.get("target", -1)))
+		if lvl >= 2 and not t.is_empty() and not t.get("hps", []).is_empty():
+			u.aim_at = t.id
+			u.aim_hp = _hp_index(t, "engines" if lvl >= 3 and randf() < 0.5 else "guns")
+		# Nobody's shot at anything for a while: stop waiting and go find them.
+		var idle := now - float(u.get("last_shot", b.started)) > 1200.0
+		if u.get("flag", false) and goals.has("orbit") and not attacking and not idle:
+			# The flagship hangs back in the orbit zone.
+			if not _in_orbit(u):
+				u.order = {"type": "move", "point": ORBIT_POS + Vector2(randf_range(-150, 150), 120)}
+			elif u.order.type != "hold":
+				u.order = {"type": "hold"}
+			u.doctrine = "guard"
+			continue
+		if goals.has("orbit") and (attacking or we_hold) and not _in_orbit(u) and is_big(u.kind) and randf() < 0.6:
+			u.order = {"type": "move", "point": ORBIT_POS + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * ORBIT_R * 0.5}
+			continue
+		if u.order.type == "move" and u.pos.distance_to(u.order.point) < 20.0:
+			u.order = {"type": "attack"}
+		elif u.order.type == "hold" and (not u.get("flag", false) or idle):
+			u.order = {"type": "attack"}
+			u.doctrine = "nearest"
+
+
+func _hp_index(u: Dictionary, k: String) -> int:
+	var hps: Array = u.get("hps", [])
+	for i in hps.size():
+		if hps[i].k == k and hps[i].hp > 0.0:
+			return i
+	return -1
 
 
 # ================================================================ wrapping up
@@ -497,6 +1105,10 @@ func time_left(b: Dictionary) -> float:
 func _finish(b: Dictionary) -> void:
 	g.battles.erase(b.key)
 	var won: bool = b.over == g.REPUBLIC
+	if b.get("test", false):
+		g.message.emit("Test battle %s." % ("won" if won else "lost"))
+		g.space_battle_over(b, won)
+		return
 	# Your ships: keep their damage, lose the destroyed ones.
 	for u in b.units:
 		if u.side != g.REPUBLIC or not u.has("army_id"):
@@ -504,6 +1116,8 @@ func _finish(b: Dictionary) -> void:
 		var a: Dictionary = g.army_by_id(u.army_id)
 		if a.is_empty():
 			continue
+		if u.get("crippled", false) and not won and not u.get("disabled", false):
+			_abandon(b, u, a)   # left adrift in their space: the crew bails out
 		if a.get("lost_in_battle", false):
 			g.armies.erase(a)
 			continue
@@ -514,14 +1128,30 @@ func _finish(b: Dictionary) -> void:
 		if a.has("recall"):
 			g.recall_now(a)   # was regrouping when the fight ended: off it goes
 			continue
-		if won and u.hull > 0.0:
+		if won and u.hull > 0.0 and not u.get("crippled", false):
 			g.ship_rep_gain(a, 3 if b.kind != "pirate" else 2)
-		if u.get("disabled", false) or (u.gone and not won):
+		if u.get("disabled", false) or u.get("crippled", false) or (u.gone and not won):
 			g.ship_retreat(a)
 	# Pods still drifting reach the nearest world.
 	for pod in b.pods:
 		g.pods_landed(b, pod)
 	b.pods.clear()
+	# Separatist wrecks: salvage crews strip them (boarding comes later).
+	if won:
+		var cr := 0
+		var sup := 0
+		var n := 0
+		for u in wrecks(b):
+			if u.side == g.REPUBLIC:
+				continue
+			var big: float = stats(u.kind).size
+			cr += int(80 * big)
+			sup += int(12 * big)
+			n += 1
+		if n > 0:
+			g.credits[g.REPUBLIC] += cr
+			g.econ.add_supplies(sup)
+			g._report("Salvage crews stripped %d drifting wreck%s over %s: +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
 	# The enemy: write back the guard ships and fleets that survived.
 	# Surviving enemy crews learn: more if they killed your capital ships.
 	var kills := 0
@@ -532,17 +1162,27 @@ func _finish(b: Dictionary) -> void:
 	if b.pid != "":
 		var p: Dictionary = g.planets[b.pid]
 		var keep := []
+		var fled := []
 		for u in b.units:
-			if u.has("planet_slot") and u.hull > 0.0:
-				keep.append({"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain})
+			if not u.has("planet_slot") or u.hull <= 0.0 or u.get("crippled", false):
+				continue
+			var e := {"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain}
+			if u.get("flag", false):
+				e.flag = true
+			if u.get("escaped", false) and won:
+				fled.append(e)
+			else:
+				keep.append(e)
 		if p.has("fleet"):
 			p.fleet = keep
+		if not fled.is_empty():
+			g.regroup_fleet(b.pid, fled)
 		for a in g.enemies_at(b.pid):
 			if not a.has("ships"):
 				continue
 			var left := []
 			for u in b.units:
-				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0:
+				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0 and not u.get("crippled", false) and not (u.get("escaped", false) and won):
 					left.append({"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain})
 			a.ships = left
 			if left.is_empty() and won:
@@ -578,7 +1218,9 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 	for x in abilities(u):
 		if x.id == id:
 			ab = x
-	if ab.is_empty() or not ability_ready(b, u, ab) or u.hull <= 0.0 or u.gone:
+	if ab.is_empty() or not ability_ready(b, u, ab) or u.hull <= 0.0 or u.gone or u.get("crippled", false):
+		return false
+	if id in ["launch", "vultures"] and not can_launch(u):
 		return false
 	var target := unit_by_id(b, u.get("target", -1))
 	if id in ["ion", "scan"] and (target.is_empty() or target.hull <= 0.0):
@@ -623,14 +1265,17 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 			_log(b, "%s hits %s with an ion volley: shields failing!" % [u.name, target.name])
 		"rally":
 			for f in friends:
-				f.shield = minf(f.max_shield, f.shield + f.max_shield * 0.3)
+				if not f.get("no_shield", false):
+					f.shield = minf(f.max_shield, f.shield + f.max_shield * 0.3)
 			_log(b, "%s rallies the fleet: shields back up." % u.name)
 		"repairs":
 			for f in friends:
 				f.hull = minf(f.max_hull, f.hull + f.max_hull * 0.12)
+				_patch_hardpoints(f, 0.12)
 			_log(b, "%s sends repair teams across the fleet." % u.name)
 		"repair":
 			u.hull = minf(u.max_hull, u.hull + u.max_hull * 0.2)
+			_patch_hardpoints(u, 0.25)
 			_log(b, "%s's damage control teams patch the hull." % u.name)
 		"tractor":
 			var got := 0
@@ -654,10 +1299,20 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 	return true
 
 
+## Damage control brings knocked-out systems back a little (not the bridge
+## of a crippled ship, and never a shield generator that's gone).
+func _patch_hardpoints(u: Dictionary, frac: float) -> void:
+	for h in u.get("hps", []):
+		if h.hp > 0.0:
+			h.hp = minf(h.max, h.hp + h.max * frac)
+		elif h.k in ["guns", "engines"] and not u.get("crippled", false):
+			h.hp = h.max * frac
+
+
 ## Captains (and the droid brains) use abilities when they make sense.
 ## Your ships only do this on their own while auto is on.
 func _auto_abilities(b: Dictionary, u: Dictionary, now: float) -> void:
-	if u.side == g.REPUBLIC and not b.get("auto", true):
+	if u.side == g.REPUBLIC and not _auto(b):
 		return
 	var foes := _foes_of(b, u)
 	if foes.is_empty():
@@ -670,13 +1325,15 @@ func _auto_abilities(b: Dictionary, u: Dictionary, now: float) -> void:
 			continue
 		var go := false
 		match ab.id:
-			"launch", "vultures", "coordinate", "jam", "spot", "broadside", "scan":
+			"launch", "vultures":
+				go = close and can_launch(u)
+			"coordinate", "jam", "spot", "broadside", "scan":
 				go = close
 			"ion":
 				var t := unit_by_id(b, u.get("target", -1))
 				go = close and not t.is_empty() and t.shield > t.max_shield * 0.5
 			"shields":
-				go = u.shield < u.max_shield * 0.25
+				go = u.shield < u.max_shield * 0.25 and not u.get("no_shield", false)
 			"evade", "ghost":
 				go = u.hull < u.max_hull * 0.6
 			"repair":

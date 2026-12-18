@@ -233,6 +233,72 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 		"lock":
 			ci.draw_arc(P.call(0, -0.2), s * 0.3, PI, TAU, 10, col, w * 1.4)
 			ci.draw_rect(Rect2(P.call(-0.42, -0.2), Vector2(0.84, 0.7) * s), col)
+		# ---- hardpoints and battle goals (v0.22)
+		"hp_shield":
+			# A shield generator dome on its base.
+			ci.draw_arc(P.call(0, 0.25), s * 0.55, PI, TAU, 16, col, w * 1.3)
+			ci.draw_line(P.call(-0.75, 0.25), P.call(0.75, 0.25), col, w * 1.3)
+			ci.draw_rect(Rect2(P.call(-0.45, 0.35), Vector2(0.9, 0.3) * s), col)
+			ci.draw_arc(P.call(0, 0.25), s * 0.85, PI * 1.15, PI * 1.85, 12, Color(col, 0.5), w * 0.8)
+		"hp_hangar":
+			# An open hangar mouth with a fighter inside.
+			ci.draw_polyline(PackedVector2Array([P.call(-0.8, 0.55), P.call(-0.55, -0.45), P.call(0.55, -0.45), P.call(0.8, 0.55)]), col, w * 1.2, true)
+			ci.draw_line(P.call(-0.85, 0.55), P.call(0.85, 0.55), col, w * 1.2)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.2), P.call(0.25, 0.35), P.call(0, 0.22), P.call(-0.25, 0.35)]), col)
+		"hp_guns":
+			# A twin turbolaser turret.
+			ci.draw_arc(P.call(0, 0.35), s * 0.42, PI, TAU, 12, col, w * 1.2)
+			ci.draw_line(P.call(-0.6, 0.35), P.call(0.6, 0.35), col, w * 1.3)
+			ci.draw_line(P.call(-0.14, 0.0), P.call(-0.42, -0.75), col, w * 1.3)
+			ci.draw_line(P.call(0.14, 0.0), P.call(-0.14, -0.75), col, w * 1.3)
+		"hp_engines":
+			# Three thruster nozzles with exhaust.
+			for x in [-0.5, 0.0, 0.5]:
+				ci.draw_rect(Rect2(P.call(x - 0.17, -0.7), Vector2(0.34, 0.6) * s), col)
+				ci.draw_colored_polygon(PackedVector2Array([P.call(x - 0.15, -0.02), P.call(x + 0.15, -0.02), P.call(x, 0.75)]), Color(col, 0.55))
+		"hp_bridge":
+			# A command tower: two sensor globes on a stalk.
+			ci.draw_rect(Rect2(P.call(-0.55, 0.2), Vector2(1.1, 0.5) * s), col)
+			ci.draw_rect(Rect2(P.call(-0.12, -0.35), Vector2(0.24, 0.6) * s), col)
+			ci.draw_line(P.call(-0.5, -0.4), P.call(0.5, -0.4), col, w * 1.3)
+			ci.draw_circle(P.call(-0.5, -0.55), s * 0.14, col)
+			ci.draw_circle(P.call(0.5, -0.55), s * 0.14, col)
+		"follow":
+			# A camera eye locked on a ship.
+			ci.draw_arc(c, s * 0.7, 0, TAU, 24, Color(col, 0.6), w)
+			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+				ci.draw_line(c + d * s * 0.55, c + d * s * 0.9, col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.32), P.call(0.24, 0.28), P.call(0, 0.15), P.call(-0.24, 0.28)]), col)
+		"flagship":
+			# A ship under a command star.
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.1), P.call(0.45, 0.75), P.call(0, 0.55), P.call(-0.45, 0.75)]), col)
+			var star := PackedVector2Array()
+			for k in 10:
+				var a := -PI / 2 + TAU * k / 10.0
+				var rr := 0.42 if k % 2 == 0 else 0.18
+				star.append(P.call(cos(a) * rr, -0.48 + sin(a) * rr))
+			ci.draw_colored_polygon(star, col)
+		"orbit":
+			# A planet's limb with the orbit zone marked over it.
+			ci.draw_arc(P.call(0, 1.25), s * 0.9, PI * 1.2, PI * 1.8, 18, col, w * 1.3)
+			ci.draw_arc(P.call(0, 0.05), s * 0.55, 0, TAU, 24, Color(col, 0.8), w)
+			for k in 4:
+				var a := TAU * k / 4.0 + PI / 4.0
+				ci.draw_line(P.call(cos(a) * 0.4, 0.05 + sin(a) * 0.4), P.call(cos(a) * 0.7, 0.05 + sin(a) * 0.7), col, w)
+		"planet_shield":
+			# The planet under a shield bubble.
+			ci.draw_arc(P.call(0, 0.85), s * 0.6, PI, TAU, 16, col, w * 1.3)
+			ci.draw_line(P.call(-0.9, 0.85), P.call(0.9, 0.85), Color(col, 0.6), w)
+			ci.draw_arc(P.call(0, 0.85), s * 1.05, PI * 1.08, PI * 1.92, 20, Color(col, 0.75), w)
+			ci.draw_arc(P.call(0, 0.85), s * 1.4, PI * 1.18, PI * 1.82, 20, Color(col, 0.4), w * 0.8)
+		"wipe":
+			# Destroy everything: a burst.
+			for k in 8:
+				var a := TAU * k / 8.0
+				var r0 := 0.25
+				var r1 := 0.85 if k % 2 == 0 else 0.6
+				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * r0, c + Vector2(cos(a), sin(a)) * s * r1, col, w * 1.2)
+			ci.draw_circle(c, s * 0.16, col)
 		_:
 			ci.draw_arc(c, s * 0.5, 0, TAU, 20, col, w)
 
@@ -240,10 +306,12 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 ## Which glyph a ship class gets on its badge.
 static func ship_glyph(kind: String) -> String:
 	match kind:
-		"venator", "command", "lucrehulk", "providence", "hutt_cruiser":
-			return "capital" if kind != "providence" and kind != "lucrehulk" else "carrier"
-		"arc170", "vulture":
+		"venator", "command", "lucrehulk", "providence", "hutt_cruiser", "subjugator":
+			return "carrier" if kind == "providence" or kind == "lucrehulk" else "capital"
+		"arc170", "vulture", "trifighter", "hyena", "ywing", "vwing":
 			return "fighter"
 		"battery":
 			return "battery"
+		"shieldgen":
+			return "planet_shield"
 	return "frigate"

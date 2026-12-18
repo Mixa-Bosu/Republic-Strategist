@@ -206,6 +206,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	fleets.clear()
 	scouting.clear()
 	for pid in planets:
+		if planets[pid].owner == CIS:
+			_assign_tier(pid)
 		planets[pid].fleet = guard_fleet(pid)
 		for e in planets[pid].fleet:
 			e.xp = int(diff().enemy_xp)
@@ -1181,6 +1183,7 @@ func catch_up(offline: bool) -> void:
 ## fleets move. Returns worlds where your troops meet the enemy.
 func _war_step() -> Array:
 	_update_sieges()
+	_tick_tiers()
 	_siege_trouble()
 	_run_scouting()
 	_run_holding()
@@ -1558,6 +1561,10 @@ func _update_sieges() -> void:
 				a.stance = ""
 			_plan_counter_attack(pid)
 		else:
+			if holder == CIS:
+				# Freshly taken: they haven't dug in yet (Casper's loose defences).
+				_set_tier(pid, "loose", "captured", randf_range(36.0, 60.0))
+				p.fleet = []
 			if was == REPUBLIC:
 				_report("The %s took %s." % [FACTION_NAME[holder], p.name], "lost", {"planet": p.name})
 			else:
@@ -1695,7 +1702,9 @@ func buy_intel(pid: String) -> String:
 	if credits[REPUBLIC] < cost:
 		return "Not enough credits: the Bothans want %d." % cost
 	credits[REPUBLIC] -= cost
+	var before := intel_level(pid)
 	scouting[pid] = mini(100, intel_level(pid) + INTEL_STEP)
+	_intel_reveals(pid, before)
 	_log("Bothan spies sold us intel on %s: now %d%%." % [planets[pid].name, intel_level(pid)], "intel_bought",
 		{"planet": planets[pid].name, "pct": intel_level(pid)})
 	changed.emit()
@@ -1742,8 +1751,23 @@ func _run_ai() -> void:
 	if squads.size() > 1:
 		add_army({"name": "Droid Garrison", "squads": [squads.pop_back()]}, CIS, stage)
 	if not squads.is_empty():
+		# The staging world's own warships go with the offensive (Casper: forces
+		# drawn away to prep for a siege), leaving it loosely defended for a day.
+		var escort := [{"kind": "munificent"}, {"kind": "vulture"}]
+		var home_fleet: Array = planets[stage].get("fleet", [])
+		var taken := 0
+		for e in home_fleet.duplicate():
+			if taken >= 3 or e.get("flag", false) and home_fleet.size() > 2:
+				continue
+			if e.kind in ["providence", "munificent", "recusant"] or (taken < 2 and randf() < 0.5):
+				home_fleet.erase(e)
+				escort.append(e)
+				taken += 1
+		if taken > 0 and stage not in Galaxy.cis_core_ids() and stage not in Galaxy.STRONGHOLDS:
+			_set_tier(stage, "loose", "drawn_away", randf_range(18.0, 30.0))
+			planets[stage].fleet = home_fleet
 		var fleet := add_army({"name": "Separatist Fleet", "squads": squads,
-			"ships": [{"kind": "munificent"}, {"kind": "vulture"}]}, CIS, stage)
+			"ships": escort}, CIS, stage)
 		_maybe_general_leads(fleet)
 		fleet.path = [ai_op.target]
 		fleet.hop = lane_turns(stage, ai_op.target)
@@ -2213,7 +2237,7 @@ func save_game() -> void:
 		"clock_offset": _now() - Time.get_unix_time_from_system(),
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
 		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
-		"battles": battles, "encounters": encounters, "fleets": fleets, "scouting": scouting,
+		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed,
@@ -2283,6 +2307,12 @@ func load_game() -> bool:
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
 	for pid in planets:
+		# Saves from before v0.22: give Separatist worlds a tier and a fresh
+		# fleet for it (unless a battle is being fought there).
+		if planets[pid].owner == CIS and not planets[pid].has("tier"):
+			_assign_tier(pid)
+			if not battles.has(pid):
+				planets[pid].fleet = guard_fleet(pid)
 		if not planets[pid].has("fleet"):
 			planets[pid].fleet = guard_fleet(pid)
 	hold = false
@@ -2540,22 +2570,113 @@ func enemy_ships_at(pid: String) -> Array:
 	return out
 
 
-## The guard ships a world starts with. The Hutts are very well defended.
+## The guard ships a world starts with. Separatist worlds roll theirs from
+## their defence tier (v0.22, see space/defence_tiers.gd). The Hutts are very
+## well defended.
 func guard_fleet(pid: String) -> Array:
 	var p: Dictionary = planets[pid]
 	if p.get("kind", "") == "station":
 		return []
 	match p.owner:
 		CIS:
-			if pid in Galaxy.cis_core_ids():
-				# The Separatist core worlds: a Lucrehulk battleship holds orbit.
-				return [{"kind": "lucrehulk"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
-			if pid in Galaxy.STRONGHOLDS:
-				return [{"kind": "providence"}, {"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]
-			return [{"kind": "munificent"}, {"kind": "vulture"}]
+			if not p.has("tier"):
+				_assign_tier(pid)
+			return _roll_guard(pid)
 		HUTT:
-			return [{"kind": "hutt_cruiser"}, {"kind": "hutt_cruiser"}, {"kind": "hutt_cruiser"}, {"kind": "gunship"}, {"kind": "gunship"}]
+			return [{"kind": "hutt_cruiser", "flag": true}, {"kind": "hutt_cruiser"}, {"kind": "hutt_cruiser"}, {"kind": "gunship"}, {"kind": "gunship"}]
 	return []
+
+
+# ---------------------------------------------------------------- defence tiers (v0.22)
+
+## Loose, Medium or Heavy (Casper). Only Separatist worlds have one.
+func defence_tier(pid: String) -> String:
+	var p: Dictionary = planets.get(pid, {})
+	if p.get("owner", "") != CIS:
+		return "heavy" if p.get("owner", "") == HUTT else ""
+	return String(p.get("tier", "medium"))
+
+
+## Why it's at that tier (only shown with the intel to know it).
+func tier_reason(pid: String) -> String:
+	return String(DefenceTiers.REASONS.get(planets.get(pid, {}).get("tier_why", ""), ""))
+
+
+func _assign_tier(pid: String) -> void:
+	var p: Dictionary = planets[pid]
+	if pid in Galaxy.cis_core_ids():
+		_set_tier(pid, "heavy", "core")
+	elif pid in Galaxy.STRONGHOLDS:
+		_set_tier(pid, "heavy", "fortress")
+	elif randf() < 0.3:
+		# Some worlds are still being fortified when the war reaches you.
+		_set_tier(pid, "loose", "thin", randf_range(24.0, 72.0))
+	else:
+		_set_tier(pid, "medium", "far" if p.pos.distance_to(Vector2(700, 0)) > 600.0 else "building")
+
+
+## Changes a world's tier (for `hours`, then it firms up to medium) and
+## rolls the fleet it's aiming for. The ships themselves arrive over time.
+func _set_tier(pid: String, tier: String, why: String, hours := 0.0) -> void:
+	var p: Dictionary = planets[pid]
+	p.tier = tier
+	p.tier_why = why
+	if hours > 0.0:
+		p.tier_until = _now() + hours * 3600.0
+	else:
+		p.erase("tier_until")
+	p.fleet_plan = DefenceTiers.roll_fleet(tier, pid in Galaxy.cis_core_ids(), pid in Galaxy.STRONGHOLDS, _tier_extra())
+	p.planet_shield = DefenceTiers.roll_shield(tier)
+
+
+func _tier_extra() -> int:
+	match difficulty:
+		"acolyte":
+			return -1
+		"lord":
+			return 1
+	return 0
+
+
+## A world's full guard fleet, as planned for its tier (with veteran crews
+## on harder wars).
+func _roll_guard(pid: String) -> Array:
+	var out := []
+	for e in planets[pid].get("fleet_plan", []):
+		var d: Dictionary = e.duplicate()
+		d.xp = int(diff().enemy_xp)
+		out.append(d)
+	return out
+
+
+## Loose worlds firm up once their time is up; their new ships trickle in.
+func _tick_tiers() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != CIS or not p.has("tier_until") or _now() < float(p.tier_until):
+			continue
+		_set_tier(pid, "medium", "building")
+		if not battles.has(pid) and knows_ships(pid):
+			_log("Intel: the Separatists have reinforced %s. Its defences are no longer loose." % p.name, "", {"planet": p.name})
+
+
+## Ships that fled a lost battle regroup at the nearest Separatist world.
+func regroup_fleet(from_pid: String, ships: Array) -> void:
+	var best := ""
+	var bd := INF
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if pid == from_pid or p.owner != CIS or battles.has(pid):
+			continue
+		var d: float = p.pos.distance_to(planets[from_pid].pos)
+		if d < bd:
+			bd = d
+			best = pid
+	if best == "":
+		return
+	for e in ships:
+		e.erase("flag")
+		planets[best].fleet.append(e)
 
 
 func _begin_space(pid: String, kind: String, only_army: Dictionary = {}) -> void:
@@ -2570,7 +2691,19 @@ func _begin_space(pid: String, kind: String, only_army: Dictionary = {}) -> void
 	changed.emit()
 
 
+## Battles to write to the save (developer test battles are never kept).
+func _saved_battles() -> Dictionary:
+	var out := {}
+	for k in battles:
+		if not battles[k].get("test", false):
+			out[k] = battles[k]
+	return out
+
+
 func space_battle_over(b: Dictionary, won: bool) -> void:
+	if b.get("test", false):
+		changed.emit()
+		return
 	if b.kind == "pirate":
 		var a := army_by_id(b.get("army_id", -1))
 		if not a.is_empty():
@@ -2669,11 +2802,23 @@ func _repair_ships() -> void:
 			continue
 		var mx: float = space.stats(a.ship).hull
 		a.hull = minf(mx, a.hull + mx * 0.15)
-	# Separatist yards slowly rebuild their worlds' guard ships.
+	# Separatist yards slowly rebuild their worlds' guard ships, towards what
+	# the world's tier calls for (the flagship first).
 	for pid in planets:
 		var p: Dictionary = planets[pid]
-		if p.owner == CIS and not battles.has(pid) and p.get("fleet", []).size() < guard_fleet(pid).size() and randf() < 0.1:
-			p.fleet.append(guard_fleet(pid)[p.fleet.size()])
+		if p.owner != CIS or battles.has(pid) or randf() > 0.12:
+			continue
+		var want := _roll_guard(pid)
+		var have: Array = p.get("fleet", [])
+		for e in want:
+			var n_want := want.filter(func(x): return x.kind == e.kind).size()
+			var n_have := have.filter(func(x): return x.kind == e.kind).size()
+			if n_have < n_want:
+				if e.get("flag", false) and have.any(func(x): return x.get("flag", false)):
+					e.erase("flag")
+				have.append(e)
+				break
+		p.fleet = have
 
 
 # ---------------------------------------------------------------- reputation
@@ -2792,6 +2937,14 @@ func intel_level(pid: String) -> int:
 	return int(scouting.get(pid, 0))
 
 
+## Crossing 50% intel on a loosely held world: your scouts tell you it's
+## soft (Casper: vulnerabilities found through intel and scouting).
+func _intel_reveals(pid: String, before: int) -> void:
+	if before < 50 and intel_level(pid) >= 50 and defence_tier(pid) == "loose":
+		_report("Intel: %s is loosely defended. %s" % [planets[pid].name, tier_reason(pid)], "loose_found",
+			{"planet": planets[pid].name, "why": tier_reason(pid)})
+
+
 func _run_scouting() -> void:
 	for a in armies.duplicate():
 		if a.get("stance", "") != "scout" or in_transit(a):
@@ -2799,6 +2952,7 @@ func _run_scouting() -> void:
 		var pid: String = a.planet
 		var before := intel_level(pid)
 		scouting[pid] = mini(100, before + 10)
+		_intel_reveals(pid, before)
 		if before < 100 and intel_level(pid) >= 100:
 			_report("Scouting of %s complete: we know their weak spots (+15%% damage in the space battle)." % planets[pid].name, "scouted", {"planet": planets[pid].name, "ship": a.name})
 		if cloaked(a):
