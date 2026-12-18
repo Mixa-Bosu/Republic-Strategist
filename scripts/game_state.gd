@@ -28,6 +28,7 @@ const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
+	"lab": {"name": "Research Station", "cost": 350, "about": "Pte Vale's research runs 25% faster for every working station (up to four). One station unlocks the Mk II projects, two unlock Mk III. One per world."},
 }
 const FACTORY_TURNS := 4
 const FACTORY_MAX := 6
@@ -142,6 +143,8 @@ var directives := {}         # High Command directives, "army" / "navy" -> state
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
+var lab_state := {}          # research, schematics, fleet stores, workshop jobs (see workshop.gd)
+var lab                      # Pte Vale's research desk and workshop (scripts/workshop.gd)
 
 signal prisoner_taken(id: String)   # an admiral was captured: decide what to do with them
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
@@ -155,6 +158,7 @@ func next_space_id() -> int:
 func _ready() -> void:
 	space = preload("res://scripts/space_combat.gd").new(self)
 	econ = preload("res://scripts/economy.gd").new(self)
+	lab = preload("res://scripts/workshop.gd").new(self)
 	randomize()
 	new_campaign()
 	changed.connect(queue_save)
@@ -178,6 +182,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	tracker_seen.clear()
 	credits = {REPUBLIC: 400, CIS: 200}
 	eco = preload("res://scripts/economy.gd").fresh()
+	lab_state = preload("res://scripts/workshop.gd").fresh()
+	lab_state.stores = {"turbolaser_1": 1, "plating_1": 1}   # a starter kit in the fleet stores
 	story = {"rel": {}, "done": {}, "checkin_at": 0.0, "asked": {}}
 	fallen = []
 	credits[REPUBLIC] = int(diff().credits)
@@ -847,6 +853,8 @@ func build_problem(planet_id: String, kind: String) -> String:
 	var part: String = econ.BUILDING_PARTS.get(kind, "")
 	if part != "" and econ.parts_of(part) <= 0:
 		return "Needs a %s (%s)." % [econ.PARTS[part].name, econ.PARTS[part].brand]
+	if kind == "lab" and planets[planet_id].get("slots", []).any(func(sl): return sl.kind == "lab"):
+		return "One Research Station per world."
 	return ""
 
 
@@ -2263,7 +2271,7 @@ func save_game() -> void:
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
-		"admiral_grudge": admiral_grudge, "directives": directives,
+		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2333,6 +2341,9 @@ func load_game() -> bool:
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	directives = data.get("directives", {})
+	lab_state = data.get("lab", {})
+	if not data.has("lab"):
+		_migrate_modules()
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
@@ -3725,8 +3736,58 @@ func ship_capacity(a: Dictionary) -> int:
 	return SHIP_CAPACITY.get(a.get("ship", ""), 999) + (8 if ship_has(a, "troop_bay") else 0)
 
 
+## Slots on a hull (part 3): ONE offence, ONE defence and a few utility slots.
 func module_slots(a: Dictionary) -> int:
-	return Galaxy.MODULE_SLOTS.get(a.get("ship", ""), 0)
+	return (2 + utility_slots(a)) if Galaxy.REACTOR.has(a.get("ship", "")) else 0
+
+
+func utility_slots(a: Dictionary) -> int:
+	return int(Galaxy.UTILITY_SLOTS.get(a.get("ship", ""), 0))
+
+
+## The fitted modules of one kind of slot: "off", "def" or "util".
+func modules_in(a: Dictionary, slot: String) -> Array:
+	return a.get("modules", []).filter(func(id): return Galaxy.module_slot(id) == slot)
+
+
+## Modules a courier is bringing for one kind of slot.
+func orders_in(a: Dictionary, slot: String) -> Array:
+	return a.get("orders", []).filter(func(o): return Galaxy.module_slot(o.id) == slot)
+
+
+## Reactor power this hull has for its offence and defence module.
+func reactor(a: Dictionary) -> int:
+	return lab.reactor(a)
+
+
+## Reactor power in use: what's fitted, with what a courier is bringing.
+func power_used(a: Dictionary) -> int:
+	var mods: Array = a.get("modules", []).duplicate()
+	for o in a.get("orders", []):
+		mods.erase(String(o.get("replaces", "")))
+		mods.append(o.id)
+	return Galaxy.power_used(mods)
+
+
+## Everything this ship's modules do in a space battle (see Galaxy.MODULES).
+func ship_fx(a: Dictionary) -> Dictionary:
+	var mods: Array = a.get("modules", [])
+	var fx := Galaxy.module_fx(mods)
+	if lab.has_perk("power_routing"):
+		# Research: reactor power she doesn't use feeds the shields.
+		var spare: int = reactor(a) - Galaxy.power_used(mods)
+		if spare > 0:
+			fx["regen"] = float(fx.get("regen", 1.0)) * (1.0 + 0.05 * spare)
+	return fx
+
+
+## Is this ship in a space battle that's still going?
+func ship_fighting(a: Dictionary) -> bool:
+	for key in battles:
+		var b: Dictionary = battles[key]
+		if str(b.get("over", "")) == "" and b.get("units", []).any(func(u): return int(u.get("army_id", -1)) == int(a.id) and not u.get("gone", false)):
+			return true
+	return false
 
 
 ## Shipyards: Anaxes, any of your worlds with a Ship Factory, and (for small
@@ -3744,74 +3805,157 @@ func at_shipyard(a: Dictionary) -> bool:
 	return p.get("slots", []).any(func(sl): return sl.kind == "factory")
 
 
-func install_module(a: Dictionary, id: String) -> String:
+## Why a module from the fleet stores can't go on this ship ("" if it can).
+## An offence or defence module takes the place of the one that's there.
+func fit_problem(a: Dictionary, id: String) -> String:
 	var m: Dictionary = Galaxy.MODULES.get(id, {})
 	if m.is_empty():
-		return ""
-	if a.get("modules", []).size() >= module_slots(a):
-		return "No free module slots."
+		return "Unknown module."
+	if module_slots(a) == 0:
+		return "This ship takes no modules."
 	if ship_has(a, id):
 		return "Already fitted."
+	if a.get("orders", []).any(func(o): return o.id == id):
+		return "A courier is already bringing one."
+	if lab.owned(id) <= 0:
+		return "None in the fleet stores. Build one in Pte Vale's workshop, or buy one from a trader."
 	if m.get("carrier", false) and not space.is_carrier(a.get("ship", "")):
 		return "Only ships with a flight deck (a Venator or a command ship) can fit that."
-	if credits[REPUBLIC] < m.cost:
-		return "Not enough credits."
-	var need := module_needs(id)
-	if econ.supplies() < need.supplies:
-		return "Needs %d supplies." % need.supplies
-	if need.part != "" and econ.parts_of(need.part) <= 0:
-		return "Needs a %s from %s. Buy one in Logistics." % [econ.PARTS[need.part].name, econ.PARTS[need.part].brand]
-	if m.get("dark", false):
-		if not a.planet in Galaxy.DARK_MARKETS or in_transit(a):
-			return "Only the dark market at Florrum or the Rodian Trade Post sells that."
-	elif not at_shipyard(a):
-		return "Fit modules at a shipyard (Anaxes, a world with a Ship Factory, or a station), or order the part."
-	credits[REPUBLIC] -= m.cost
-	econ.add_supplies(-need.supplies)
-	econ.use_part(need.part)
-	if not a.has("modules"):
-		a.modules = []
-	a.modules.append(id)
-	changed.emit()
-	return "%s fitted to %s." % [m.name, a.name]
+	if ship_fighting(a):
+		return "Not in the middle of a battle."
+	var slot: String = m.slot
+	if slot == "util":
+		if modules_in(a, "util").size() + orders_in(a, "util").size() >= utility_slots(a):
+			return "No free utility slot. Take one out first."
+		return ""
+	if not orders_in(a, slot).is_empty():
+		return "A courier is already on its way with a module for that slot."
+	var after: int = power_used(a) + int(m.get("power", 0))
+	for old in modules_in(a, slot):
+		after -= int(Galaxy.MODULES[old].get("power", 0))
+	if after > reactor(a):
+		return "Not enough reactor power: she'd draw %d of %d. Fit something lighter in the other slot." % [after, reactor(a)]
+	return ""
 
 
-## Order a part: costs more, a courier brings it in 2 hours and the crew fits it wherever the ship is.
-func order_module(a: Dictionary, id: String) -> String:
-	var m: Dictionary = Galaxy.MODULES.get(id, {})
-	if m.is_empty() or m.get("dark", false):
-		return "Dark market gear can't be ordered."
-	var pending: int = a.get("orders", []).size()
-	if a.get("modules", []).size() + pending >= module_slots(a):
-		return "No free module slots."
-	if m.get("carrier", false) and not space.is_carrier(a.get("ship", "")):
-		return "Only ships with a flight deck (a Venator or a command ship) can fit that."
-	var cost := int(m.cost * ORDER_MARKUP)
-	if credits[REPUBLIC] < cost:
-		return "Not enough credits (%d with delivery)." % cost
-	var need := module_needs(id)
-	if econ.supplies() < need.supplies:
-		return "Needs %d supplies." % need.supplies
-	if need.part != "" and not econ.use_part(need.part):
-		return "Needs a %s from %s. Buy one in Logistics." % [econ.PARTS[need.part].name, econ.PARTS[need.part].brand]
-	econ.add_supplies(-need.supplies)
-	credits[REPUBLIC] -= cost
+## Fit a module from the fleet stores. At a shipyard it's done on the spot;
+## anywhere else a courier brings it (2 hours, a small fee).
+func fit_module(a: Dictionary, id: String) -> String:
+	var why := fit_problem(a, id)
+	if why != "":
+		return why
+	var m: Dictionary = Galaxy.MODULES[id]
+	var old := ""
+	if m.slot != "util" and not modules_in(a, m.slot).is_empty():
+		old = modules_in(a, m.slot)[0]
+	if at_shipyard(a):
+		lab.take_from_stores(id)
+		_swap_module(a, id, old)
+		changed.emit()
+		return "%s fitted to %s.%s" % [m.name, a.name, (" The %s went back to the fleet stores." % Galaxy.module_name(old)) if old != "" else ""]
+	if credits[REPUBLIC] < Research.COURIER_FEE:
+		return "No shipyard here, and a courier costs %d credits." % Research.COURIER_FEE
+	credits[REPUBLIC] -= Research.COURIER_FEE
+	lab.take_from_stores(id)
 	if not a.has("orders"):
 		a.orders = []
-	a.orders.append({"id": id, "ready_at": _now() + ORDER_SECONDS})
+	a.orders.append({"id": id, "ready_at": _now() + ORDER_SECONDS, "replaces": old})
 	changed.emit()
-	return "%s ordered for %d credits. A courier brings it in %s." % [m.name, cost, duration_text(ORDER_SECONDS)]
+	return "A courier is bringing the %s from the fleet stores: %s, %d credits." % [m.name, duration_text(ORDER_SECONDS), Research.COURIER_FEE]
 
 
-## Supplies and branded part a ship module needs on top of its credits.
+## The module goes on (and the one it replaces goes back to the stores). The
+## hull keeps the same share of its strength when plating changes.
+func _swap_module(a: Dictionary, id: String, old := "") -> void:
+	var had: bool = a.has("hull")
+	var frac := 1.0 - hull_missing(a)
+	if not a.has("modules"):
+		a.modules = []
+	if old != "" and old in a.modules:
+		a.modules.erase(old)
+		lab.add_to_stores(old)
+	if id != "":
+		a.modules.append(id)
+	if had:
+		a.hull = SpaceStats.max_hull(a) * frac
+
+
+## Send a courier back: the module returns to the stores (the fee doesn't).
+func cancel_order(a: Dictionary, id: String) -> String:
+	for o in a.get("orders", []):
+		if o.id == id:
+			a.orders.erase(o)
+			lab.add_to_stores(id)
+			changed.emit()
+			return "Courier recalled. The %s is back in the fleet stores." % Galaxy.module_name(id)
+	return ""
+
+
+## Supplies and branded part the workshop needs to build a module, on top of
+## its credits.
 func module_needs(id: String) -> Dictionary:
 	var m: Dictionary = Galaxy.MODULES.get(id, {})
-	return {"supplies": maxi(5, floori(int(m.get("cost", 0)) / 15.0)), "part": econ.MODULE_PARTS.get(id, "")}
+	return {"supplies": maxi(5, floori(int(m.get("cost", 0)) / 15.0)), "part": econ.module_part(id)}
 
 
-func remove_module(a: Dictionary, id: String) -> void:
-	a.get("modules", []).erase(id)
+## Take a module out: it goes back to the fleet stores.
+func remove_module(a: Dictionary, id: String) -> String:
+	if not ship_has(a, id):
+		return ""
+	if ship_fighting(a):
+		return "Not in the middle of a battle."
+	if id == "troop_bay" and army_size(a) > ship_capacity(a) - 8:
+		return "Her berths are full: move troopers off before taking the troop bay out."
+	var had: bool = a.has("hull")
+	var frac := 1.0 - hull_missing(a)
+	a.modules.erase(id)
+	lab.add_to_stores(id)
+	if had:
+		a.hull = SpaceStats.max_hull(a) * frac
 	changed.emit()
+	return "%s removed. It's in the fleet stores." % Galaxy.module_name(id)
+
+
+## Saves from before part 3: old module names become the new ones, every ship
+## keeps one offence and one defence module that her reactor can feed, and
+## whatever no longer fits goes into the fleet stores.
+func _migrate_modules() -> void:
+	lab_state = preload("res://scripts/workshop.gd").fresh()
+	for a in armies:
+		if a.faction != REPUBLIC or not a.has("ship"):
+			continue
+		var keep := []
+		var spare := []
+		# Parts a courier was bringing go to the stores instead.
+		for o in a.get("orders", []):
+			var oid: String = Galaxy.OLD_MODULES.get(o.id, o.id)
+			if Galaxy.MODULES.has(oid):
+				lab.add_to_stores(oid)
+		a.erase("orders")
+		var old_max: float = float(space.stats(a.ship).hull) * (1.3 if "plating" in a.get("modules", []) else 1.0)
+		for old_id in a.get("modules", []):
+			var id: String = Galaxy.OLD_MODULES.get(old_id, old_id)
+			if not Galaxy.MODULES.has(id):
+				continue
+			var slot := Galaxy.module_slot(id)
+			var same: int = keep.filter(func(k): return Galaxy.module_slot(k) == slot).size()
+			var room: bool = same < (utility_slots(a) if slot == "util" else 1)
+			if room and slot != "util" and Galaxy.power_used(keep) + int(Galaxy.MODULES[id].get("power", 0)) > reactor(a):
+				room = false
+			if room:
+				keep.append(id)
+			else:
+				spare.append(id)
+		var frac := 1.0
+		if a.has("hull"):
+			frac = clampf(float(a.hull) / maxf(1.0, old_max), 0.0, 1.0)
+		a.modules = keep
+		if a.has("hull"):
+			a.hull = SpaceStats.max_hull(a) * frac
+		for id in spare:
+			lab.add_to_stores(id)
+		if not spare.is_empty():
+			_log("%s's refit: the %s went into the fleet stores (one offence and one defence module a ship now, within her reactor's power)." % [a.name, ", ".join(spare.map(func(x): return Galaxy.module_name(x)))])
 
 
 func paint_ship(a: Dictionary, key: String) -> void:
@@ -3841,6 +3985,8 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 ## Parts arriving, and med bays patching people up. True if anything changed.
 func _run_ships(now: float) -> bool:
 	var did := false
+	if lab.tick(now):
+		did = true
 	for a in armies:
 		if a.faction != REPUBLIC:
 			continue
@@ -3849,9 +3995,7 @@ func _run_ships(now: float) -> bool:
 		for o in a.get("orders", []).duplicate():
 			if now >= float(o.ready_at):
 				a.orders.erase(o)
-				if not a.has("modules"):
-					a.modules = []
-				a.modules.append(o.id)
+				_swap_module(a, o.id, String(o.get("replaces", "")))
 				_log("A courier delivered the %s to %s." % [Galaxy.module_name(o.id), a.name], "courier", {"module": Galaxy.module_name(o.id), "ship": a.name})
 				did = true
 		if not ship_has(a, "medbay"):

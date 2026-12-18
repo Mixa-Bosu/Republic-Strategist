@@ -177,6 +177,15 @@ func _slot_text(s: Dictionary) -> String:
 			if not jb.is_empty():
 				return "SHIP FACTORY\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, GS.duration_text(float(jb.ready_at) - GS._now())]
 			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s · click for hulls" % [built, GS.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
+		"lab":
+			var act: Dictionary = Game.lab.active()
+			if act.is_empty():
+				return "RESEARCH STATION
+No project running
+Research +%d%% faster" % int(round((Game.lab.speed() - 1.0) * 100.0))
+			return "RESEARCH STATION
+%s
+%s left" % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())]
 		"infirmary":
 			var pts := Game.infirmary_patients(s)
 			var beds := Game.infirmary_beds(s)
@@ -295,6 +304,14 @@ func _on_slot(i: int) -> void:
 					_on_slot(i))
 				ub.disabled = Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE or Game.econ.parts_of("medical_suite") <= 0
 				_popup_box.add_child(ub)
+		"lab":
+			var st: int = Game.lab.stations()
+			_popup_box.add_child(UITheme.label("RESEARCH STATION", 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Pte Vale's teams work here. You have %d working station%s: research runs %d%% faster. One station unlocks the Mk II projects, two unlock Mk III (up to four count for speed)." % [
+				st, "" if st == 1 else "s", int(round((Game.lab.speed() - 1.0) * 100.0))], 13, UITheme.MUTED, true))
+			var act: Dictionary = Game.lab.active()
+			_popup_box.add_child(UITheme.label("Working on: %s, %s left." % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())] if not act.is_empty()
+				else "No project running. Pick one in Research (top bar of the command room).", 15, UITheme.GOLD if not act.is_empty() else UITheme.TEXT, true))
 		"factory":
 			_popup_box.add_child(UITheme.label("SHIP FACTORY · SLIPWAY", 20, UITheme.ORANGE))
 			_popup_box.add_child(UITheme.label("ARC-170s roll out on their own. Lay down one bigger hull at a time here.", 13, UITheme.MUTED, true))

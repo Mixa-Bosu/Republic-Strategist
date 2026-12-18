@@ -53,6 +53,9 @@ const SPEAKERS := {
 	"wing_rank": ["hunker", "minks"],
 	"wing_callsign": ["hunker", "minks"],
 	"ship_repaired": ["hunker", "minks"],
+	"research_done": ["vale", "minks"],
+	"module_built": ["vale", "hunker"],
+	"schematic_found": ["vale", "tessek"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
@@ -313,6 +316,27 @@ const LINES := {
 		],
 		"minks": ["{ship} has finished repairs at {planet}, sir. She's ready when you are."],
 		"*": ["{ship} has finished repairs at {planet}."],
+	},
+	"research_done": {
+		"vale": [
+			"Sir, Private Vale. {project} is complete and filed. {what}",
+			"Research report, sir: {project}, finished on schedule. {what} The paperwork is on your desk.",
+		],
+		"minks": ["Vale's team has finished {project}, sir. {what}"],
+		"*": ["Research complete: {project}. {what}"],
+	},
+	"module_built": {
+		"vale": [
+			"Workshop, sir. One {module}, built, inspected and signed for. It's in the fleet stores.",
+			"The {module} is off the bench, sir. Fleet stores, shelf three. I labelled it.",
+		],
+		"hunker": ["Vale just wheeled a shiny new {module} into the stores, sir. He wouldn't let me touch it. Which ship gets it?"],
+		"*": ["The workshop finished a {module}. It's in the fleet stores."],
+	},
+	"schematic_found": {
+		"vale": ["Sir, salvage from {planet}: my team recovered the plans for a {module}. The workshop can build it. Strictly speaking it's Separatist property. I've filed that under 'spoils'."],
+		"tessek": ["Spotted something in the wreckage over {planet}, sir: plans for a {module}. Vale's already got them on the bench."],
+		"*": ["Salvage teams recovered a schematic over {planet}: the {module}."],
 	},
 	"prisoner_intel": {
 		"rook": [

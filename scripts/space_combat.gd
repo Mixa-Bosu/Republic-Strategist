@@ -287,10 +287,14 @@ func _republic_units(armies: Array, top: bool, formation := "line", layout := {}
 		var u := _unit(g.REPUBLIC, kind, pos, {"army_id": a.id, "name": a.name,
 			"rep_level": g.ship_rep_level(a), "doctrine": a.get("doctrine", "nearest")})
 		u.dph *= 1.0 + 0.15 * g.ship_rep_level(a)
-		if g.ship_has(a, "guns"):
-			u.dph *= 1.25
-		if g.ship_has(a, "plating"):
-			u.max_hull *= 1.3
+		# What her modules do (part 3): flat bonuses now, the rest is read
+		# from u.fx when she fires and when she's hit.
+		var fx: Dictionary = g.ship_fx(a)
+		u.dph *= 1.0 + float(fx.get("dmg", 0.0))
+		u.max_hull *= 1.0 + float(fx.get("hull", 0.0))
+		u.max_shield *= maxf(0.2, 1.0 + float(fx.get("shield", 0.0)))
+		if not fx.is_empty():
+			u.fx = fx
 		_rescale(u)
 		u.hull = minf(float(a.get("hull", u.max_hull)), u.max_hull)
 		u.shield = minf(float(a.get("shield", u.max_shield)), u.max_shield)
@@ -517,6 +521,8 @@ func _fit_hangar(u: Dictionary, a: Dictionary = {}) -> void:
 		if g.ship_has(a, "flight_deck"):
 			h.bays += 1
 			h.rate = 1.25
+		if g.lab.has_perk("deck_crews"):
+			h.rate *= 1.15   # research: deck crew drills
 		# Her own squadron waits on the deck: no charge, and it keeps its
 		# name, rank and pilots between battles.
 		var w: Dictionary = g.wing_of(a)
@@ -711,6 +717,8 @@ func _dock(b: Dictionary, u: Dictionary, home: Dictionary) -> void:
 	var fresh := full - left
 	var cost := 0
 	var per: float = float(SQUADRONS.get(u.kind, {}).get("supplies", 0)) / float(full)
+	if u.side == g.REPUBLIC and g.lab.has_perk("sar"):
+		per *= 0.5   # research: search and rescue flights bring the pilots home
 	if u.side == g.REPUBLIC and per > 0.0 and fresh > 0:
 		var by_hand: bool = u.order.get("player", false)
 		var purse: float = INF
@@ -1259,7 +1267,12 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		var regen := 0.32 if _active(b, u, "shields") else 0.08
 		if u.side != g.REPUBLIC and b.get("adm_trait", "") == "iron":
 			regen *= 2.0
+		regen *= float(u.get("fx", {}).get("regen", 1.0))   # shield regenerators, power routing
 		u.shield = minf(u.max_shield, u.shield + u.max_shield * regen / 3600.0 * dt)
+	# Damage control teams patch the hull while she fights.
+	var fix: float = float(u.get("fx", {}).get("repair", 0.0))
+	if fix > 0.0 and u.hull > 0.0 and u.hull < u.max_hull and not u.get("crippled", false):
+		u.hull = minf(u.max_hull, u.hull + u.max_hull * fix * dt / 60.0)
 	var order: Dictionary = u.order
 	var foes := _foes_of(b, u)
 	if order.type == "dock":
@@ -1374,11 +1387,14 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	# Fighters chew up fighters, capital guns struggle to track them.
 	var small: bool = stats(target.kind).get("fighter", false)
 	var fighter: bool = stats(u.kind).get("fighter", false)
+	var sfx: Dictionary = u.get("fx", {})          # the shooter's modules
+	var tfx: Dictionary = target.get("fx", {})     # the target's
 	if small and not fighter:
 		var track: float = TRACKING.get(cls_of(u.kind), 0.3)
 		dmg *= minf(1.2, track * 4.0) if _active(b, u, "flak") else track
 		if u.get("flak_up", false):
 			dmg *= 2.5   # an admiral who has met your fighters before
+		dmg *= float(sfx.get("anti_fighter", 1.0))   # flak batteries
 	elif small:
 		dmg *= float(stats(u.kind).get("dogfight", 1.0))    # fighter against fighter
 	elif fighter:
@@ -1396,8 +1412,18 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 		aim = int(u.get("aim_hp", -1))
 	if aim >= 0 and not stats(u.kind).get("bomber", false):
 		dmg *= PRECISION   # (bombers drop their torpedoes right on it)
+	if aim >= 0:
+		dmg *= 1.0 + float(sfx.get("hp_dmg", 0.0))   # slicer targeting suite
+	# Proton torpedo tubes: made for big targets, part of it skips the shields.
+	if sfx.has("vs_big") and (is_big(target.kind) or is_station(target.kind)):
+		dmg *= 1.0 + float(sfx.vs_big)
+		bypass = maxf(bypass, float(sfx.get("bypass", 0.0)))
 	if target.get("flag", false):
-		dmg *= 1.0 - screen(b, target)
+		dmg *= 1.0 - screen(b, target) * (1.0 - float(sfx.get("pierce", 0.0)))
+	# The target's defences: point defence against small craft, ECM against all.
+	if fighter:
+		dmg *= 1.0 - float(tfx.get("pd", 0.0))
+	dmg *= 1.0 - float(tfx.get("ecm", 0.0))
 	_hit(b, u, target, dmg, aim, bypass)
 
 
@@ -1419,8 +1445,11 @@ func screen(b: Dictionary, flag: Dictionary) -> float:
 func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: int, bypass := 0.0) -> void:
 	if target.get("no_shield", false):
 		target.shield = 0.0
-	var soak := minf(target.shield, dmg * (1.0 - bypass))
-	target.shield -= soak
+	# Ion cannons strip shields faster: each point of their damage takes off
+	# more shield, so less of the volley is wasted on it.
+	var ion: float = maxf(1.0, float(src.get("fx", {}).get("vs_shield", 1.0)))
+	var soak := minf(target.shield / ion, dmg * (1.0 - bypass))
+	target.shield = maxf(0.0, target.shield - soak * ion)
 	var through := dmg - soak
 	# Credit for the hit goes to the ship (a squadron's goes to its carrier).
 	var who := src
@@ -1447,14 +1476,15 @@ func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: i
 	var hps: Array = target.get("hps", [])
 	if not hps.is_empty():
 		var h := {}
+		var guard: float = 1.0 - float(target.get("fx", {}).get("hp_guard", 0.0))   # damage control teams
 		if aim >= 0 and aim < hps.size() and hps[aim].hp > 0.0:
 			h = hps[aim]
-			h.hp -= through
+			h.hp -= through * guard
 		elif randf() < 0.3:
 			var live := hps.filter(func(x): return x.hp > 0.0)
 			if not live.is_empty():
 				h = live[randi() % live.size()]
-				h.hp -= through * 0.6
+				h.hp -= through * 0.6 * guard
 		if not h.is_empty() and h.hp <= 0.0:
 			h.hp = 0.0
 			_hardpoint_down(b, target, h)
@@ -1837,6 +1867,11 @@ func _finish(b: Dictionary) -> void:
 			g.credits[g.REPUBLIC] += cr
 			g.econ.add_supplies(sup)
 			g._report("Salvage crews stripped %d drifting wreck%s over %s: +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
+			# Research (salvage analysis): a wreck may give up a schematic.
+			if g.lab.has_perk("salvage") and randf() < minf(0.8, 0.3 * n):
+				var found: String = g.lab.salvage_schematic()
+				if found != "":
+					g._report("Pte Vale's team pulled a schematic out of the wreckage: the %s. The workshop can build it now." % Galaxy.module_name(found), "schematic_found", {"module": Galaxy.module_name(found), "planet": b.label})
 	# The enemy: write back the guard ships and fleets that survived.
 	# Surviving enemy crews learn: more if they killed your capital ships.
 	var kills := 0
@@ -1934,7 +1969,10 @@ func _wings_home(b: Dictionary, won: bool, result: Dictionary) -> void:
 			w.xp = int(int(w.get("xp", 0)) * 0.75)
 			result.lines.append("%s was wiped out. It will be rebuilt around replacements." % w.name)
 		else:
-			w.xp = int(w.get("xp", 0)) + 1 + (2 if won else 0) + mini(3, int(rec.kills))
+			var learnt: int = 1 + (2 if won else 0) + mini(3, int(rec.kills))
+			if g.lab.has_perk("aces"):
+				learnt = int(ceil(learnt * 1.5))   # research: ace instructors
+			w.xp = int(w.get("xp", 0)) + learnt
 		w.battles = int(w.get("battles", 0)) + 1
 		w.kills = int(w.get("kills", 0)) + int(rec.kills)
 		var now := wing_level(int(w.xp))

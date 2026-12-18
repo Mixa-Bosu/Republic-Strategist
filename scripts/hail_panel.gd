@@ -18,6 +18,7 @@ var _who: Label
 var _line: Label
 var _reply: Label
 var _buttons: HBoxContainer
+var _trading := false        # looking at what's in their hold (part 3)
 
 
 func _ready() -> void:
@@ -62,6 +63,7 @@ func open(e: Dictionary) -> void:
 	_who.text = "%s %s" % [e.captain, where]
 	_line.text = TAUNTS[randi() % TAUNTS.size()] + "\n\"%d credits and you fly away in one piece.\"" % e.toll
 	_reply.text = ""
+	_trading = false
 	_build_buttons()
 	show()
 	Sfx.play("alert")
@@ -70,12 +72,42 @@ func open(e: Dictionary) -> void:
 func _build_buttons() -> void:
 	for c in _buttons.get_children():
 		c.queue_free()
+	if _trading:
+		# Their hold: one ship module, cheaper than a trader's, no questions.
+		var o: Dictionary = Game.lab.pirate_offer(_e)
+		var buy := UITheme.button("Buy  ·  %d credits" % int(o.price), func():
+			_line.text = Game.lab.buy_from_pirates(_e)
+			_reply.text = ""
+			_trading = false
+			_build_buttons())
+		buy.disabled = Game.credits[Game.REPUBLIC] < int(o.price)
+		_buttons.add_child(buy)
+		_buttons.add_child(UITheme.button("Not today", func():
+			_line.text = "\"Suit yourself. Now, about that toll: %d credits.\"" % _e.toll
+			_reply.text = ""
+			_trading = false
+			_build_buttons()))
+		return
 	_buttons.add_child(UITheme.button("Pay %d" % _e.toll, _pay))
 	if _e.talks < 3:
 		_buttons.add_child(UITheme.button("Haggle", _talk.bind("haggle")))
 		_buttons.add_child(UITheme.button("Bluff", _talk.bind("bluff")))
 	_buttons.add_child(UITheme.button("Threaten", _talk.bind("threaten")))
 	_buttons.add_child(UITheme.button("Repel boarders ⚔" if _e.kind == "board" else "Open fire ⚔", _fight))
+	# Pirates sell what they steal (not the Hutts' collectors: they're on a job).
+	if _e.kind != "collect" and not Game.lab.pirate_offer(_e).get("sold", false):
+		var tb := UITheme.button("Trade?", _trade)
+		tb.set_meta("help", "Ask what's in their hold. Pirates sell stolen ship modules cheaper than any trader, dark-market gear included.")
+		_buttons.add_child(tb)
+
+
+func _trade() -> void:
+	var o: Dictionary = Game.lab.pirate_offer(_e)
+	var m: Dictionary = Galaxy.MODULES[o.id]
+	_reply.text = "You: \"What's in your hold?\""
+	_line.text = "\"Might have something. Fell off a Separatist freighter: one %s. %d credits, no questions.\"\n%s" % [m.name, int(o.price), m.about]
+	_trading = true
+	_build_buttons()
 
 
 func _pay() -> void:

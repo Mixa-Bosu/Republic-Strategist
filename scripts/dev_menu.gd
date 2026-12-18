@@ -105,6 +105,13 @@ func _ready() -> void:
 		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP. At 30 it makes Ace and earns a callsign."],
 		["Damage my ships", _damage_ships, "Every ship of yours drops to 35% hull, to try repairs: free at your docks, paid at the large trade outposts."],
 	])
+	_section(body, "RESEARCH & MODULES (v0.29)", [
+		["Finish research", _finish_research, "The running project finishes now. With none running, the cheapest open one is completed for free."],
+		["Finish builds", _finish_builds, "Everything on the workshop bench is done now."],
+		["All schematics", _all_schematics, "Every project researched, every schematic known (dark gear too)."],
+		["Stock the stores", _stock_stores, "One of every module lands in the fleet stores."],
+		["Research Station", _add_lab, "A Research Station appears in a free slot on your home world."],
+	])
 	_section(body, "PIRATES & HUTTS", [
 		["Pirate hail", func(): return _pirates("interdict"), "Pirates pull your first ship out of hyperspace and hail it."],
 		["Boarding party", func(): return _pirates("board"), "Pirates try to board your first ship."],
@@ -550,6 +557,64 @@ func _wing_xp() -> String:
 	Game.wing_callsign_check(a)
 	Game.changed.emit()
 	return "%s: %d XP (%s)." % [Game.space.wing_title(w), int(w.xp), Game.space.wing_rank(int(w.xp))]
+
+
+func _finish_research() -> String:
+	var act: Dictionary = Game.lab.active()
+	if act.is_empty():
+		var best := ""
+		for id in Research.NODES:
+			if not Game.lab.is_done(id) and Research.NODES[id].needs.all(func(n): return Game.lab.is_done(n)):
+				if best == "" or int(Research.NODES[id].credits) < int(Research.NODES[best].credits):
+					best = id
+		if best == "":
+			return "Everything is researched."
+		Game.lab_state.active = {"id": best, "started": GS._now() - 10.0, "ends": GS._now() - 1.0, "credits": 0, "supplies": 0}
+	else:
+		act.ends = GS._now() - 1.0
+	Game.lab.tick(GS._now())
+	Game.changed.emit()
+	return String(Game.intel[0].text)
+
+
+func _finish_builds() -> String:
+	var n: int = Game.lab.jobs().size()
+	for j in Game.lab.jobs():
+		j.ready_at = GS._now() - 1.0
+	Game.lab.tick(GS._now())
+	Game.lab._replan()
+	Game.changed.emit()
+	return "%d module%s came off the bench." % [n, "" if n == 1 else "s"]
+
+
+func _all_schematics() -> String:
+	for id in Research.NODES:
+		Game.lab_state.done[id] = true
+	for mid in Galaxy.MODULES:
+		Game.lab_state.known[mid] = true
+	Game.lab_state.active = {}
+	Game.changed.emit()
+	return "Every project done, every schematic known."
+
+
+func _stock_stores() -> String:
+	for mid in Galaxy.MODULES:
+		Game.lab.add_to_stores(mid)
+	Game.changed.emit()
+	return "One of every module is in the fleet stores."
+
+
+func _add_lab() -> String:
+	var p: Dictionary = Game.planets[Game.HOME]
+	if p.get("slots", []).any(func(sl): return sl.kind == "lab"):
+		return "Your home world already has a Research Station."
+	for sl in p.get("slots", []):
+		if sl.get("unlocked", false) and String(sl.kind) == "":
+			sl.kind = "lab"
+			sl.cond = 100.0
+			Game.changed.emit()
+			return "Research Station built on %s." % p.name
+	return "No free building slot on %s." % p.name
 
 
 func _damage_ships() -> String:

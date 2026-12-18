@@ -23,6 +23,7 @@ signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 signal brig_requested
+signal research_requested
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -68,7 +69,10 @@ var _forecast_out := 0.0
 var _credits_label: Label
 var _supplies_btn: Button
 var _brig_btn: Button
+var _research_btn: Button
 var _dock_label: Label
+var _top_row: HBoxContainer
+var _tabs: HBoxContainer
 var _panel_title: Label
 var _panel_body: RichTextLabel
 var _army_list: VBoxContainer
@@ -353,6 +357,7 @@ const HELP := {
 	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
 	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
 	"ARMY": "Your order of battle, ships and promotions.",
+	"RESEARCH": "Pte Vale's desk: the research tree, the workshop that builds ship modules, and the fleet stores.",
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"FOCUS": "Zoom back to your home world.",
 	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
@@ -760,6 +765,7 @@ func _build_hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bar.add_child(row)
+	_top_row = row
 	# ? : the help library (Casper, round 18).
 	var helpb := UITheme.button("?", func(): help_requested.emit())
 	helpb.custom_minimum_size = Vector2(38, 0)
@@ -805,6 +811,7 @@ func _build_hud() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	row.add_child(tabs)
+	_tabs = tabs
 	tabs.add_child(UITheme.button("Army", func(): army_requested.emit()))
 	var st := UITheme.button("Story", func(): story_requested.emit())
 	st.set_meta("help", "Your story clones: how much they like you, how far along their stories are, and how the war is going.")
@@ -813,6 +820,11 @@ func _build_hud() -> void:
 	var logi := UITheme.button("Logistics", func(): logistics_requested.emit())
 	logi.set_meta("help", "Supplies, building upkeep, branded parts, Hutt loans and how your worlds feel about you.")
 	tabs.add_child(logi)
+	# Pte Vale's research desk and workshop (space overhaul, part 3).
+	var res_b := UITheme.button("Research", func(): research_requested.emit())
+	res_b.set_meta("help", "Pte Vale's desk: the research tree, the workshop that builds ship modules, and the fleet stores.")
+	tabs.add_child(res_b)
+	_research_btn = res_b
 	# Only there while an admiral sits in your brig (v0.23.1).
 	_brig_btn = UITheme.button("Brig", func(): brig_requested.emit())
 	_brig_btn.add_theme_color_override("font_color", UITheme.GOLD)
@@ -1083,6 +1095,7 @@ func _refresh_hud() -> void:
 		_dock_label.text = "%d inbound" % Game.arrivals.size()
 	_end_btn.disabled = Game.game_over != "" or not campaign
 	_end_btn.text = "RESUME" if Game.is_paused() else "PAUSE"
+	_fit_top_bar()
 
 	_update_core_badge()
 	if _console:
@@ -1702,6 +1715,38 @@ func _station_panel(pid: String) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_army_list.add_child(b)
 		_army_list.add_child(UITheme.label(it.about, 12, UITheme.MUTED, true))
+	_station_modules(pid)
+
+
+## Ship modules on the trader's shelves (part 3): finished ones go straight
+## into the fleet stores. The dark markets also sell schematics.
+func _station_modules(pid: String) -> void:
+	var dark: bool = pid in Galaxy.DARK_MARKETS
+	_army_list.add_child(UITheme.label("☠ DARK MARKET: MODULES" if dark else "SHIP MODULES  ·  today's stock", 13, Color("e08a5c") if dark else UITheme.BLUE))
+	for it in Game.lab.station_stock(pid):
+		var plan: bool = it.has("schematic")
+		var mid: String = it.schematic if plan else it.id
+		var m: Dictionary = Galaxy.MODULES[mid]
+		if plan and Game.lab.knows(mid):
+			continue
+		var b := UITheme.button(("Schematic: %s  ·  %d" if plan else "%s  ·  %d") % [m.name, int(it.price)], func():
+			toast(Game.lab.buy_from_station(pid, it))
+			refresh())
+		b.disabled = Game.credits[Game.REPUBLIC] < int(it.price)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.set_meta("help", "The schematic lets Pte Vale's workshop build this module as often as you like, with no research." if plan
+			else "A finished module: it goes into your fleet stores. Fit it on a ship's Modules page.")
+		_army_list.add_child(b)
+		_army_list.add_child(UITheme.label("%s%s slot%s. %s" % ["Workshop plans. " if plan else "", Galaxy.SLOT_NAMES[m.slot], ", power %d" % int(m.power) if int(m.get("power", 0)) > 0 else "", m.about], 12, UITheme.MUTED, true))
+	_army_list.add_child(UITheme.label("In your stores: %d module%s. The stock changes every day." % [_stores_count(), "" if _stores_count() == 1 else "s"], 11, UITheme.MUTED, true))
+
+
+func _stores_count() -> int:
+	var n := 0
+	for e in Game.lab.stores_list(""):
+		n += int(e.n)
+	return n
 
 
 ## The yard at a large outpost: paid repairs for any ship of yours docked here
@@ -1827,6 +1872,26 @@ func _army_text(a: Dictionary) -> String:
 				hurt = " [color=#e05a5a]wounded[/color]"
 			lines.append("   %s%s%s%s" % [tag, t.name, role, hurt])
 	return "\n".join(lines)
+
+
+## Keeps the top bar on the screen. When everything doesn't fit (the Brig
+## button, a dock note, a debt warning), the tabs first use smaller type, then
+## Pause shrinks to its icon.
+func _fit_top_bar() -> void:
+	if _tabs == null or _top_row == null or _top_row.size.x <= 0.0:
+		return
+	for level in 3:
+		_tabs.add_theme_constant_override("separation", 6 if level == 0 else 3)
+		for c in _tabs.get_children():
+			if c is Button:
+				if level == 0:
+					c.remove_theme_font_size_override("font_size")
+				else:
+					c.add_theme_font_size_override("font_size", 14)
+		if level == 2:
+			_end_btn.text = ""
+		if _top_row.get_combined_minimum_size().x <= _top_row.size.x:
+			return
 
 
 # ================================================================ materials

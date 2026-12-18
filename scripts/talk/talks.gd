@@ -261,6 +261,10 @@ const WORK := {
 	"hunker": ["Welcome to the best-smelling room on the ship. That's fuel. And me.",
 		"Mind the wet paint, I gave the Venator racing stripes. Kidding. Mostly.",
 		"Every ship in here has a name and a mood. Learn both, sir."],
+	"vale": ["Research desk, sir. Everything is logged in triplicate. Regulations say one project at a time, so one project at a time it is.",
+		"Workshop requisitions go through me, sir. Form 12-C. I've already filled it in for you.",
+		"Chime keeps asking to 'test' the turbolaser coils. The answer is in the manual, sir. The answer is no.",
+		"The bench is tidy, the stores are counted, and the paperwork is current. In that order, sir."],
 }
 const WORK_ASK := {
 	"rook": [
@@ -272,6 +276,12 @@ const WORK_ASK := {
 		["\"Which ship's your favourite?\"", ["Whichever one I'm flying!", "...Fine. Mixoo-1. She's held together with tape and spite. Like me."]],
 		["\"How do I keep my ships alive?\"", ["Shields up, don't park next to a Munificent, and fit a med bay.", "And a recovery bay. Escape pods don't pick themselves up, sir."]],
 		["\"Ever take the helmet off in here?\"", ["In here? With all this shiny hull plating to see myself in?", "Ha. No, sir. Next question."]],
+	],
+	"vale": [
+		["\"How does research work?\"", ["One project at a time, sir. It costs credits and supplies up front and takes real hours.", "Research Stations on your worlds make it quicker and unlock the higher marks. One station for Mk II, two for Mk III. It's all in the manual."]],
+		["\"What should I research first?\"", ["Regulations don't say, sir. Personally: shield boosters or flak batteries. They're quick.", "Then power routing. A reactor with power to spare is waste, and waste is against regulations."]],
+		["\"Why can't a ship have the best of everything?\"", ["The reactor, sir. One offence module and one defence module share it.", "A Mk III battery leaves room for light plating at most. Decide what the ship is for. Then write it down. I have a form."]],
+		["\"Ever break a rule, Vale?\"", ["...Once, sir. I filed the report on myself.", "Chime still has a copy pinned over his bunk."]],
 	],
 }
 

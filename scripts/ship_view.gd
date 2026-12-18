@@ -13,6 +13,10 @@ const SC := preload("res://scripts/space_combat.gd")
 
 const PREVIEW := Vector2i(700, 520)
 const SLOT := 64.0
+const SLOT_W := 124.0         # a slot's holder: tag, button, caption
+const TAG_H := 16.0
+## Pte Vale's research desk and workshop (the top bar's Research button).
+signal research_requested
 
 var _id := -1
 var _page := "crew"
@@ -34,6 +38,12 @@ var _popup: PanelContainer
 var _paint_row: HBoxContainer
 var _drag_spin := false
 var _yaw_speed := 0.22
+var _mod_filter := ""         # which fleet stores cards show: "", "off", "def" or "util"
+var _mod_pick := ""           # the card you clicked
+var _mod_tiles := []          # the cards on the shelf
+var _mod_detail: VBoxContainer
+var _mod_shelf: ScrollContainer
+var _mod_scroll := 0
 
 
 func _ready() -> void:
@@ -164,7 +174,7 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 18)
 	rcol.add_child(tabs)
-	for k in [["crew", "Crew"], ["tactics", "Tactics"], ["service", "Service record"]]:
+	for k in [["crew", "Crew"], ["tactics", "Tactics"], ["modules", "Modules"], ["service", "Service record"]]:
 		var b := UITheme.button(k[1], func():
 			_page = k[0]
 			_rebuild())
@@ -293,6 +303,8 @@ func _rebuild() -> void:
 	_update_model(a)
 	_build_slots(a)
 	_build_paints(a)
+	if _page == "modules" and is_instance_valid(_mod_shelf):
+		_mod_scroll = _mod_shelf.scroll_vertical
 	for c in _right.get_children():
 		c.queue_free()
 	match _page:
@@ -300,6 +312,8 @@ func _rebuild() -> void:
 			_crew_page(a)
 		"tactics":
 			_tactics_page(a)
+		"modules":
+			_modules_page(a)
 		_:
 			_service_page(a)
 
@@ -687,55 +701,87 @@ func _build_paints(a: Dictionary) -> void:
 
 # ================================================================ hardpoints
 
-## Where the hardpoint markers sit on the hull (fractions of the model's
-## bounding box) and where their buttons go on screen (fractions of the view).
+## Where the slot markers sit on the hull (fractions of the model's bounding
+## box) and where their buttons go on screen (fractions of the view).
 const HARDPOINTS := [
-	[Vector3(0.0, 0.5, 0.35), Vector2(0.10, 0.16)],
-	[Vector3(0.0, 0.3, -0.4), Vector2(0.90, 0.16)],
-	[Vector3(-0.45, 0.0, 0.0), Vector2(0.06, 0.62)],
-	[Vector3(0.45, 0.0, 0.0), Vector2(0.94, 0.62)],
-	[Vector3(0.0, -0.3, 0.1), Vector2(0.50, 0.93)],
+	[Vector3(0.0, 0.5, 0.35), Vector2(0.11, 0.17)],
+	[Vector3(0.0, 0.3, -0.4), Vector2(0.89, 0.17)],
+	[Vector3(-0.45, 0.0, 0.0), Vector2(0.09, 0.62)],
+	[Vector3(0.45, 0.0, 0.0), Vector2(0.91, 0.62)],
+	[Vector3(0.0, -0.3, 0.1), Vector2(0.50, 0.87)],
 ]
+## Which of those spots each kind of slot uses (part 3): the offence slot top
+## left, the defence slot top right, utility slots along the sides and keel.
+const SLOT_SPOTS := {"off": [0], "def": [1], "util": [2, 3, 4]}
 
 
 func _build_slots(a: Dictionary) -> void:
 	for c in _slots_layer.get_children():
 		c.queue_free()
 	_slot_btns.clear()
-	var mods: Array = a.get("modules", [])
-	var orders: Array = a.get("orders", [])
-	var n: int = Game.module_slots(a)
-	for i in n:
-		var hp: Array = HARDPOINTS[i % HARDPOINTS.size()]
+	if Game.module_slots(a) == 0:
+		return
+	var plan := [["off", 0], ["def", 0]]
+	for i in Game.utility_slots(a):
+		plan.append(["util", i])
+	for e in plan:
+		var kind: String = e[0]
+		var i: int = e[1]
+		var spots: Array = SLOT_SPOTS[kind]
+		var hp: Array = HARDPOINTS[spots[i % spots.size()]]
+		var fitted: Array = Game.modules_in(a, kind)
+		var coming: Array = Game.orders_in(a, kind)
+		var col: Color = ModuleTile.SLOT_COL[kind]
 		var holder := VBoxContainer.new()
 		holder.add_theme_constant_override("separation", 2)
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.custom_minimum_size.x = SLOT_W
 		_slots_layer.add_child(holder)
+		var tag := UITheme.label(String(Galaxy.SLOT_NAMES[kind]).to_upper(), 10, Color(col, 0.95))
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.custom_minimum_size.y = TAG_H - 2
+		holder.add_child(tag)
+		# What's in it: a module, a courier on its way, or nothing.
+		var state := "empty"
+		var id := ""
+		var order := {}
+		if kind != "util" and not coming.is_empty():
+			state = "order"
+			order = coming[0]
+		elif i < fitted.size():
+			state = "fitted"
+			id = fitted[i]
+		elif i - fitted.size() < coming.size():
+			state = "order"
+			order = coming[i - fitted.size()]
 		var bt: IconButton
-		var cap := ""
-		if i < mods.size():
-			bt = IconButton.new(mods[i], Galaxy.module_name(mods[i]), SLOT)
-			bt.active = true
-			bt.accent = Color("c8643c") if Galaxy.MODULES.get(mods[i], {}).get("dark", false) else UITheme.ORANGE
-			cap = Galaxy.module_name(mods[i])
-		elif i < mods.size() + orders.size():
-			var o: Dictionary = orders[i - mods.size()]
-			bt = IconButton.new(o.id, "On its way", SLOT)
-			bt.cooldown = 0.6
-			bt.cooldown_text = _short(float(o.ready_at) - GS._now())
-			cap = "Courier: " + Galaxy.module_name(o.id)
-		else:
-			bt = IconButton.new("empty", "Empty hardpoint: click to fit a module", SLOT)
-			cap = "Empty"
-		bt.pressed.connect(_slot_menu.bind(i, bt))
+		var cap := "Empty"
+		match state:
+			"fitted":
+				bt = IconButton.new(Galaxy.module_icon(id), Galaxy.module_name(id), SLOT)
+				bt.active = true
+				bt.accent = ModuleTile.colour_of(id)
+				cap = Galaxy.module_name(id)
+			"order":
+				id = String(order.id)
+				bt = IconButton.new(Galaxy.module_icon(id), "On its way", SLOT)
+				bt.cooldown = 0.6
+				bt.cooldown_text = _short(float(order.ready_at) - GS._now())
+				bt.accent = col
+				cap = "Courier: " + Galaxy.module_name(id)
+			_:
+				bt = IconButton.new("empty", "Empty %s slot: click to pick a module from the fleet stores." % String(Galaxy.SLOT_NAMES[kind]).to_lower(), SLOT)
+				bt.accent = col
+		bt.pressed.connect(_slot_menu.bind(kind, state, id, bt))
 		bt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		holder.add_child(bt)
-		var l := UITheme.label(cap.to_upper(), 11, UITheme.TEXT if i < mods.size() else UITheme.MUTED)
+		var l := UITheme.label(cap.to_upper(), 11, UITheme.TEXT if state == "fitted" else UITheme.MUTED, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.custom_minimum_size.x = 110
+		l.custom_minimum_size.x = SLOT_W
+		l.max_lines_visible = 2
 		holder.add_child(l)
 		holder.set_meta("frac", hp[1])
-		_slot_btns.append({"holder": holder, "btn": bt, "anchor": hp[0], "idx": i})
+		_slot_btns.append({"holder": holder, "btn": bt, "anchor": hp[0], "col": col})
 
 
 func _short(sec: float) -> String:
@@ -749,7 +795,7 @@ func _place_slots() -> void:
 	for e in _slot_btns:
 		var h: Control = e.holder
 		var f: Vector2 = h.get_meta("frac")
-		h.position = f * _slots_layer.size - Vector2(55, SLOT * 0.5)
+		h.position = f * _slots_layer.size - Vector2(SLOT_W * 0.5, TAG_H + SLOT * 0.5)
 
 
 ## The hardpoint's spot on the turning hull, in screen space.
@@ -765,9 +811,9 @@ func _anchor_screen(e: Dictionary) -> Vector2:
 func _draw_lines() -> void:
 	for e in _slot_btns:
 		var h: Control = e.holder
-		var from := h.position + Vector2(55, SLOT * 0.5)
+		var from := h.position + Vector2(SLOT_W * 0.5, TAG_H + SLOT * 0.5)
 		var to := _anchor_screen(e)
-		var col := Color(UITheme.ORANGE, 0.55) if e.btn.active else Color(0.4, 0.7, 1.0, 0.35)
+		var col := Color(e.col, 0.6) if e.btn.active else Color(e.col, 0.28)
 		var mid := Vector2(from.x, to.y) if absf(from.y - to.y) > 40.0 else (from + to) * 0.5
 		_lines.draw_line(from, mid, col, 1.0)
 		_lines.draw_line(mid, to, col, 1.0)
@@ -775,83 +821,204 @@ func _draw_lines() -> void:
 		_lines.draw_arc(to, 7.0 + sin(Time.get_ticks_msec() / 300.0) * 1.5, 0, TAU, 16, Color(col, col.a * 0.6), 1.0)
 
 
-func _slot_menu(i: int, bt: Control) -> void:
+## Click a slot. Empty: the fleet stores open on the right, showing what
+## fits it. Fitted: what it does, and take it out or swap it.
+func _slot_menu(kind: String, state: String, id: String, bt: Control) -> void:
 	var a := _ship()
-	var mods: Array = a.get("modules", [])
-	var orders: Array = a.get("orders", [])
+	if state == "empty":
+		_show_stores(kind)
+		return
 	var at := bt.get_global_rect().position + Vector2(bt.size.x + 10, 0)
 	_popup_at(at, func(col: VBoxContainer):
-		if i < mods.size():
-			var id: String = mods[i]
-			var m: Dictionary = Galaxy.MODULES[id]
-			col.add_child(UITheme.label(m.name.to_upper(), 16, UITheme.ORANGE))
-			var ab := UITheme.label(m.about, 13, UITheme.TEXT, true)
-			ab.custom_minimum_size.x = 300
-			col.add_child(ab)
-			if id == "medbay":
-				var bay: Dictionary = a.get("medbay", {})
-				col.add_child(UITheme.label("Treating someone now." if not bay.is_empty() else "Idle: nobody wounded aboard.", 12, UITheme.MUTED))
-			col.add_child(UITheme.button("Strip it out (no refund)", func():
-				Game.remove_module(a, id)
+		var m: Dictionary = Galaxy.MODULES[id]
+		if state == "order":
+			var o: Dictionary = {}
+			for x in a.get("orders", []):
+				if x.id == id:
+					o = x
+			col.add_child(UITheme.label("COURIER INBOUND", 16, UITheme.ORANGE))
+			col.add_child(UITheme.label("%s arrives in %s." % [m.name, GS.duration_text(float(o.get("ready_at", 0.0)) - GS._now())], 13, UITheme.TEXT, true))
+			if String(o.get("replaces", "")) != "":
+				col.add_child(UITheme.label("It takes the place of the %s, which goes back to the fleet stores." % Galaxy.module_name(o.replaces), 12, UITheme.MUTED, true))
+			col.add_child(UITheme.button("Recall the courier", func():
+				_toast(Game.cancel_order(a, id))
 				_popup.visible = false))
 			return
-		if i < mods.size() + orders.size():
-			var o: Dictionary = orders[i - mods.size()]
-			col.add_child(UITheme.label("COURIER INBOUND", 16, UITheme.ORANGE))
-			col.add_child(UITheme.label("%s arrives in %s." % [Galaxy.module_name(o.id), GS.duration_text(float(o.ready_at) - GS._now())], 13, UITheme.TEXT, true))
-			return
-		col.add_child(UITheme.label("FIT A MODULE", 16, UITheme.ORANGE))
-		var yard: bool = Game.at_shipyard(a)
-		var dark_here: bool = a.planet in Galaxy.DARK_MARKETS and not Game.in_transit(a)
-		col.add_child(UITheme.label("Shipyard here: fit it now." if yard else "No shipyard here: order it, a courier brings it in 2 hours.", 12, UITheme.MUTED, true))
-		for id in Galaxy.MODULES:
-			var m: Dictionary = Galaxy.MODULES[id]
-			if Game.ship_has(a, id) or orders.any(func(o): return o.id == id):
-				continue
-			if m.get("carrier", false) and not SC.is_carrier(a.ship):
-				continue
-			var dark: bool = m.get("dark", false)
-			if dark and not dark_here:
-				continue
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			col.add_child(row)
-			var ib := IconButton.new(id, m.about, 40)
-			ib.accent = Color("c8643c") if dark else UITheme.ORANGE
-			ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ib.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			row.add_child(ib)
-			var txt := VBoxContainer.new()
-			txt.add_theme_constant_override("separation", 0)
-			txt.custom_minimum_size.x = 250
-			txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(txt)
-			txt.add_child(UITheme.label(("☠ " if dark else "") + m.name, 14, Color("e08a5c") if dark else UITheme.TEXT))
-			txt.add_child(UITheme.label(m.about, 11, UITheme.MUTED, true))
-			var need: Dictionary = Game.module_needs(id)
-			var need_txt := "%d supplies" % need.supplies
-			if need.part != "":
-				var have: int = Game.econ.parts_of(need.part)
-				need_txt += "  ·  1 %s (%s)" % [Game.econ.PARTS[need.part].name, "have %d" % have if have > 0 else "buy in Logistics"]
-			txt.add_child(UITheme.label(need_txt, 11, UITheme.GOLD if need.part == "" or Game.econ.parts_of(need.part) > 0 else UITheme.ACCENT, true))
-			var credits: int = Game.credits[Game.REPUBLIC]
-			if yard or dark:
-				var fb := UITheme.button("Fit · %d" % m.cost, func():
-					_toast(Game.install_module(a, id))
-					_popup.visible = false)
-				fb.disabled = credits < m.cost
-				fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				row.add_child(fb)
+		col.add_child(UITheme.label(String(m.name).to_upper(), 16, ModuleTile.colour_of(id)))
+		col.add_child(UITheme.label(_module_line(id), 12, UITheme.MUTED))
+		var ab := UITheme.label(m.about, 13, UITheme.TEXT, true)
+		ab.custom_minimum_size.x = 300
+		col.add_child(ab)
+		if id == "medbay":
+			var bay: Dictionary = a.get("medbay", {})
+			col.add_child(UITheme.label("Treating someone now." if not bay.is_empty() else "Idle: nobody wounded aboard.", 12, UITheme.MUTED))
+		col.add_child(UITheme.button("Take it out (back to the fleet stores)", func():
+			_toast(Game.remove_module(a, id))
+			_popup.visible = false))
+		col.add_child(UITheme.button("Swap for another", func(): _show_stores(kind))))
+
+
+## "Offence slot · Mk II · draws 4 reactor power"
+func _module_line(id: String) -> String:
+	var m: Dictionary = Galaxy.MODULES[id]
+	var pw := int(m.get("power", 0))
+	var out := "%s slot" % Galaxy.SLOT_NAMES[m.slot]
+	if m.slot != "util":
+		out += "  ·  %s" % Research.tier_name(int(m.get("tier", 1)))
+	if m.get("dark", false):
+		out += "  ·  dark-market gear"
+	return out + ("  ·  draws %d reactor power" % pw if pw > 0 else "  ·  no reactor power")
+
+
+func _show_stores(kind: String) -> void:
+	_popup.visible = false
+	_page = "modules"
+	_mod_filter = kind
+	_mod_pick = ""
+	_mod_scroll = 0
+	_rebuild()
+
+
+# ================================================================ modules page
+
+## The reactor, and the fleet stores: every module you OWN and haven't fitted,
+## as cards on a scrolling shelf (Casper: not a list). Click a card to read
+## it and fit it.
+func _modules_page(a: Dictionary) -> void:
+	_mod_tiles.clear()
+	if Game.module_slots(a) == 0:
+		_right.add_child(UITheme.label("This hull takes no modules.", 13, UITheme.MUTED))
+		return
+	var total: int = Game.reactor(a)
+	var off_p: int = Galaxy.power_used(Game.modules_in(a, "off"))
+	var def_p: int = Galaxy.power_used(Game.modules_in(a, "def"))
+	var spare := total - off_p - def_p
+	_section("REACTOR", "offence %d + defence %d of %d  ·  %d spare" % [off_p, def_p, total, spare])
+	var bar := Control.new()
+	bar.custom_minimum_size = Vector2(0, 22)
+	bar.set_meta("help", "Reactor power is shared by the offence module (orange) and the defence module (blue). The best of both never fits: decide what this ship is for.")
+	bar.mouse_filter = Control.MOUSE_FILTER_PASS
+	bar.draw.connect(func():
+		var gap := 4.0
+		var w := (bar.size.x - gap * (total - 1)) / maxf(1.0, total)
+		for i in total:
+			var r := Rect2(Vector2(i * (w + gap), 2), Vector2(w, bar.size.y - 4))
+			if i < off_p:
+				bar.draw_rect(r, ModuleTile.SLOT_COL.off)
+			elif i < off_p + def_p:
+				bar.draw_rect(r, ModuleTile.SLOT_COL.def)
 			else:
-				var cost := int(m.cost * Game.ORDER_MARKUP)
-				var ob := UITheme.button("Order · %d" % cost, func():
-					_toast(Game.order_module(a, id))
-					_popup.visible = false)
-				ob.disabled = credits < cost
-				ob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				row.add_child(ob)
-		if not dark_here:
-			col.add_child(UITheme.label("☠ Dark-market gear (stealth, cloaks) is only sold at Florrum Market and the Rodian Trade Post.", 11, Color("c8643c"), true)))
+				bar.draw_rect(r, Color(0.03, 0.06, 0.11, 0.95))
+				bar.draw_rect(r, Color(UITheme.LINE, 0.5), false, 1.0))
+	_right.add_child(bar)
+	if Game.lab.has_perk("power_routing") and spare > 0:
+		_right.add_child(UITheme.label("Spare power feeds the shields: +%d%% recharge (power routing)." % (spare * 5), 12, UITheme.MUTED, true))
+
+	var everything: Array = Game.lab.stores_list("")
+	var owned := 0
+	for e in everything:
+		owned += int(e.n)
+	var head := HBoxContainer.new()
+	_right.add_child(head)
+	var ht := UITheme.label("FLEET STORES", 16, UITheme.ORANGE)
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ht.set_meta("help", "The modules you own but haven't fitted: %d right now. Only these can go on a ship." % owned)
+	ht.mouse_filter = Control.MOUSE_FILTER_PASS
+	head.add_child(ht)
+	var more := UITheme.button("Workshop ▸", func(): research_requested.emit())
+	more.flat = true
+	more.add_theme_color_override("font_color", UITheme.GOLD)
+	more.set_meta("help", "Pte Vale builds modules from schematics and researches new ones. Station traders, the dark markets and some pirates sell finished modules too.")
+	head.add_child(more)
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 12)
+	_right.add_child(chips)
+	for k in [["", "All"], ["off", "Offence"], ["def", "Defence"], ["util", "Utility"]]:
+		var n := 0
+		for e in everything:
+			if k[0] == "" or Galaxy.module_slot(e.id) == k[0]:
+				n += int(e.n)
+		var cb := UITheme.button("%s %d" % [k[1], n], func():
+			_mod_filter = k[0]
+			_mod_pick = ""
+			_mod_scroll = 0
+			_rebuild())
+		cb.flat = true
+		UITheme.tab_style(cb, _mod_filter == k[0])
+		chips.add_child(cb)
+	# The shelf: its own scrolling box of cards.
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UITheme.box(Color(0.008, 0.016, 0.03, 0.95), Color(UITheme.LINE, 0.45), 0, 6))
+	_right.add_child(frame)
+	_mod_shelf = ScrollContainer.new()
+	_mod_shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_mod_shelf.custom_minimum_size.y = 226
+	frame.add_child(_mod_shelf)
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	_mod_shelf.add_child(flow)
+	var list: Array = Game.lab.stores_list(_mod_filter)
+	for e in list:
+		var t := ModuleTile.new(String(e.id), int(e.n))
+		t.picked = e.id == _mod_pick
+		t.dim = Game.fit_problem(a, e.id) != ""
+		t.pressed.connect(func():
+			_mod_pick = String(e.id)
+			for o in _mod_tiles:
+				o.picked = o.module_id == _mod_pick
+				o.queue_redraw()
+			_fill_detail(a))
+		flow.add_child(t)
+		_mod_tiles.append(t)
+	if list.is_empty():
+		var none := UITheme.label("Nothing here. The fleet stores hold the modules you own but haven't fitted." if everything.is_empty()
+			else "No %s modules in the stores." % String(Galaxy.SLOT_NAMES.get(_mod_filter, "")).to_lower(), 13, UITheme.MUTED, true)
+		none.custom_minimum_size.x = 420
+		flow.add_child(none)
+	if _mod_scroll > 0:
+		var keep := _mod_scroll
+		var shelf := _mod_shelf
+		get_tree().process_frame.connect(func():
+			if is_instance_valid(shelf):
+				shelf.scroll_vertical = keep, CONNECT_ONE_SHOT)
+	_mod_detail = VBoxContainer.new()
+	_mod_detail.add_theme_constant_override("separation", 4)
+	_right.add_child(_mod_detail)
+	_fill_detail(a)
+
+
+## The card you clicked: what it does, and the button that fits it.
+func _fill_detail(a: Dictionary) -> void:
+	if not is_instance_valid(_mod_detail):
+		return
+	for c in _mod_detail.get_children():
+		c.queue_free()
+	if _mod_pick == "" or Game.lab.owned(_mod_pick) <= 0:
+		_mod_detail.add_child(UITheme.label("Click a card to see what it does and fit it. Dimmed cards can't go on this ship right now. Build more in Pte Vale's workshop, or buy them from station traders, the dark markets and pirates.", 12, UITheme.MUTED, true))
+		return
+	var id := _mod_pick
+	var m: Dictionary = Galaxy.MODULES[id]
+	_mod_detail.add_child(UITheme.label("%s   ·   %s" % [String(m.name).to_upper(), _module_line(id).get_slice("  ·  ", 2) if m.slot != "util" else "no reactor power"], 15, ModuleTile.colour_of(id)))
+	_mod_detail.add_child(UITheme.label(m.about, 13, UITheme.TEXT, true))
+	var why: String = Game.fit_problem(a, id)
+	var yard: bool = Game.at_shipyard(a)
+	var old := ""
+	if m.slot != "util" and not Game.modules_in(a, m.slot).is_empty():
+		old = Game.modules_in(a, m.slot)[0]
+	var txt := ("Fit to %s" % a.name) if yard else "Send by courier  ·  %d credits  ·  %s" % [Research.COURIER_FEE, GS.duration_text(Game.ORDER_SECONDS)]
+	var fb := UITheme.button(txt, func():
+		_toast(Game.fit_module(a, id))
+		_mod_pick = "")
+	fb.disabled = why != ""
+	_mod_detail.add_child(fb)
+	if why != "":
+		_mod_detail.add_child(UITheme.label(why, 12, UITheme.ACCENT, true))
+	elif old != "":
+		_mod_detail.add_child(UITheme.label("Takes the place of the %s, which goes back to the stores." % Galaxy.module_name(old), 12, UITheme.GOLD, true))
+	elif not yard:
+		_mod_detail.add_child(UITheme.label("No shipyard here, so a courier brings it from the stores.", 12, UITheme.MUTED, true))
 
 
 func _popup_at(at: Vector2, fill: Callable) -> void:

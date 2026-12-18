@@ -3,6 +3,33 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.29 (Dec 18): Space overhaul, part 3: modules, research and the workshop
+Part 3 of Casper's space overhaul. Every ship now has one offence slot, one defence slot and a few utility slots, and Pte Vale runs a research desk and workshop from the hub.
+- **Module slots:** one **offence** and one **defence** module a ship, plus **utility** slots (Mixoo-1 2, frigate 2, Venator 3, shuttle 1, dropship 2, command ship 3).
+  - **Reactor power:** the offence and defence module share the ship's reactor (Mixoo-1 5, frigate 7, Venator 10, command ship 12). Mk I modules draw 2 or 3, Mk II 3 to 5, Mk III 5 to 7. A Venator can carry a Mk III next to a Mk I, or two Mk IIs, but never two Mk IIIs. Utility modules draw nothing.
+  - **Offence (11):** Turbolaser batteries Mk I-III (+15 / 27 / 42% firepower), Ion cannon arrays Mk I-II (strip shields 1.6x / 2.2x as fast), Proton torpedo tubes Mk I-II (+30 / 50% against frigates, capitals and stations, part of it straight through shields), Flak batteries Mk I-II (2.5x / 4x against squadrons), and the two carrier modules from part 2, the Ordnance bay (Y-wings) and the Expanded flight deck.
+  - **Defence (12):** Hull plating Mk I-III (+15 / 30 / 48% hull), Shield boosters Mk I-III (+25 / 45 / 70%), Shield regenerators Mk I-II, Damage control teams Mk I-II (repair the hull during a battle and protect the hardpoints), Point-defence screens Mk I-II (35 / 55% less damage from fighters and bombers).
+  - **Utility:** med bay, troop bay, long-range sensors, hyperdrive upgrade, recovery bay, and the dark market's sensor baffles, ghost cloak and smuggler's hold.
+  - **Dark market only:** the Slicer targeting suite (+60% against a hardpoint you aim at, a flagship's escorts soak half as much), the Reactor overcharger (+55% firepower, 25% weaker shields) and the ECM jammer (everything firing at the ship does 18% less).
+- **Fleet stores:** modules are things you own now. They sit in the fleet stores until you fit one, and a module you take off a ship goes back to the stores instead of vanishing. A new campaign starts with one Turbolaser battery Mk I and one Hull plating Mk I.
+  - Fitting is instant at a world with a Ship Factory. Anywhere else a courier brings it from the stores in 2 hours for 40 credits, and the module it replaces rides back.
+- **Ships tab, Modules page:** the ship turns in the middle with her typed slots around the hull (orange offence, blue defence, steel utility). On the right a reactor bar shows what each slot draws, and under it is a **scrolling shelf of cards for the modules you own** (filter by all / offence / defence / utility). Click a card to read what it does and fit it; cards that can't go on this ship right now are dimmed and say why. Click a slot to swap or remove what's in it.
+- **Research (the new Research button in the top bar):** Pte Vale's desk, with Vale himself standing by it.
+  - **The tree:** four branches (Weapons, Defence, Flight ops, Systems), 30 projects in three tiers. One project at a time, paid up front in credits and supplies, 1.5 to 12 hours on the real clock (it carries on while the game is closed). Shelving a project gives half back.
+  - A weapons or defence project unlocks a **schematic** (Flight ops has the two carrier modules). The rest of Flight ops and all of Systems are **fleet-wide perks**: deck crews ready squadrons 15% faster, replacement craft at half price, dedicated squadrons learn 50% faster, spare reactor power feeds the shields, +1 reactor power (twice), a faster workshop, a second workshop line, and salvage crews that pull schematics out of wrecks.
+  - **Workshop:** build any module you have the schematic for: credits, supplies, and 45 minutes to 3 hours by tier. Builds queue up, a cancelled build is refunded, and finished modules land in the fleet stores. The basic turbolasers, plating, sensors, med bay and hyperdrive still need their branded part from Logistics.
+  - **Fleet stores tab:** everything you own and where every fitted module is. Break a spare down for supplies.
+  - Vale has tips, work talk, and radios in when a project or a build finishes.
+- **Research Station:** a new building (350 credits, 30 supplies, upkeep 5 a day, one per world). Each one makes research 25% faster (up to four count). One station unlocks tier II projects, two unlock tier III. Its slot on the planet screen shows what Vale is working on.
+- **Buying modules:**
+  - **Station traders** sell three finished modules a day (Mk I and II) at one and a half times the workshop price. A ship has to be docked.
+  - **Dark markets** (Florrum Market, Rodian Trade Post) sell their own six modules, and two **schematics** a day for things you haven't researched: dearer than researching, but instant, and they skip the tier gates.
+  - **Pirates:** a captain who hails you can be asked what's in his hold. He has one module (a Mk I or II, or one of the dark market's own) at a fifth under the workshop price.
+- **In battle:** every module does what its card says. Ion arrays chew through shields, torpedoes go for the big ships, flak and point defence make a capital ship dangerous to squadrons, damage control repairs hull mid-fight. Sim runs with six different loadouts land in the same band, so there's no single best fit.
+- **Old saves:** ships are refitted on load. "Extra turbolasers" becomes a Turbolaser battery Mk II and "Hull plating" a Hull plating Mk II; a ship keeps what fits her slots and reactor, and the rest (and anything a courier was carrying) goes to the fleet stores. The comms log says what moved.
+- **Top bar:** it now shrinks to fit (smaller type, then Pause as an icon) when the Brig button or a dock note would push it off the screen.
+- **Help:** two new topics, "Ship modules" and "Research and the workshop". **Developer menu > Research & modules:** finish the current project, finish the builds, learn every schematic, stock the stores, add a Research Station.
+
 ## v0.28.1 (Dec 18): The ARF pouch, and the officers keep their names
 - **Ammo pouch:** Casper's guess was right. The regular clone attachments sheet gives the pouch a dark grey chest pouch with a black flap, like the ARF's in the show (ARF, BARC, pilot, K Company and the 327th trooper kits, in both regiments). The old stand-in was white kilt cloth that vanished into the armour.
 - **Bly's bandolier** shares the pouch's material, but the attachments sheet broke it into black and white patches, so his strap keeps the plain cloth until the real `ammopouch` sheet turns up.

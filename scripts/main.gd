@@ -18,6 +18,7 @@ var army_screen: Control
 var space_view: Node
 var ship_view: Control
 var armoury: Control
+var research: Control
 var logistics: Control
 var rook: Control
 var dialogue: DialoguePanel
@@ -62,7 +63,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
+		for c in [army_screen, armoury, research, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -120,6 +121,19 @@ func _ready() -> void:
 		army_screen.hide()
 		armoury.open("ships"))
 	armoury.ship_requested.connect(_open_ship)
+	# Pte Vale's research desk and workshop (space overhaul, part 3).
+	research = preload("res://scripts/research_view.gd").new()
+	research.hide()
+	_ui.add_child(research)
+	room.research_requested.connect(func(): research.open())
+	research.talk_requested.connect(func(id): talk_to(id, "research"))
+	research.ship_requested.connect(func(id):
+		_open_ship(id)
+		ship_view._page = "modules"
+		ship_view._rebuild())
+	ship_view.research_requested.connect(func():
+		ship_view.hide()
+		research.open("workshop"))
 	room.armoury_requested.connect(_open_armoury)
 	room.dev_requested.connect(toggle_dev_menu)
 	room.help_requested.connect(func():
@@ -555,7 +569,9 @@ func _input(event: InputEvent) -> void:
 		if text == "":
 			return
 		get_viewport().set_input_as_handled()
-		if armoury.visible:
+		if research.visible and not ship_view.visible:
+			research.say(text)
+		elif armoury.visible:
 			armoury.say(text)
 		else:
 			_show_help(text, event.position)

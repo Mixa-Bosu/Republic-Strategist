@@ -191,6 +191,26 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 				ci.draw_line(P.call(x - 0.22, -0.1), P.call(x - 0.22, 0.25), col, w)
 				ci.draw_line(P.call(x + 0.22, -0.1), P.call(x + 0.22, 0.25), col, w)
 				ci.draw_line(P.call(x - 0.12, 0.05), P.call(x + 0.12, 0.05), col, w)
+		"torpedo":
+			# A warhead in flight, with its trail.
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.8, -0.55), P.call(0.55, -0.05), P.call(0.05, 0.45), P.call(-0.2, 0.2), P.call(0.3, -0.3)]), col)
+			ci.draw_line(P.call(-0.25, 0.45), P.call(-0.75, 0.8), Color(col, 0.75), w * 1.3)
+			ci.draw_line(P.call(-0.45, 0.2), P.call(-0.85, 0.45), Color(col, 0.45), w)
+			ci.draw_line(P.call(0.0, 0.65), P.call(-0.35, 0.9), Color(col, 0.45), w)
+		"regen":
+			# A shield with a recharge arrow round it.
+			ci.draw_polyline(PackedVector2Array([P.call(0, -0.45), P.call(0.38, -0.28), P.call(0.32, 0.12), P.call(0, 0.48), P.call(-0.32, 0.12), P.call(-0.38, -0.28), P.call(0, -0.45)]), col, w, true)
+			ci.draw_arc(c, s * 0.82, -PI * 0.35, PI * 0.9, 20, Color(col, 0.8), w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.3, -0.95), P.call(0.72, -0.62), P.call(0.28, -0.5)]), col)
+		"pd":
+			# A small turret throwing a fan of shots.
+			ci.draw_arc(P.call(0, 0.55), s * 0.32, PI, TAU, 10, col, w * 1.4)
+			ci.draw_line(P.call(-0.45, 0.55), P.call(0.45, 0.55), col, w * 1.4)
+			for k in 5:
+				var ang := -PI * 0.5 + (k - 2) * 0.42
+				var d := Vector2(cos(ang), sin(ang))
+				ci.draw_line(P.call(d.x * 0.45, 0.4 + d.y * 0.45), P.call(d.x * 0.72, 0.4 + d.y * 0.72), Color(col, 0.9), w)
+				ci.draw_circle(P.call(d.x * 0.98, 0.4 + d.y * 0.98), s * 0.06, col)
 		"guns":
 			ci.draw_rect(Rect2(P.call(-0.45, 0.05), Vector2(0.9, 0.5) * s), col)
 			ci.draw_line(P.call(-0.15, 0.05), P.call(-0.15, -0.75), col, w * 1.5)

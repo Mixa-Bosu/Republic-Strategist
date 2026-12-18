@@ -117,9 +117,25 @@ const TOPICS := [
 		"After a win with two or more of your ships, the one that did the most gets [b]ship of the battle[/b]: extra reputation and a mark on her record.",
 	]],
 	["Ships", "Modules, fleets and reputation", [
-		"Open a ship to change modules, paint, crew and tactics. At a shipyard modules fit instantly; elsewhere you order parts by courier.",
+		"Open a ship to change modules, paint, crew and tactics. See \"Ship modules\" for slots and reactor power.",
 		"Group ships at the same world into a fleet so they move and fight together.",
 		"Ships earn reputation by winning. Famous ships scare off small pirates, but the ones that still come are nastier.",
+	]],
+	["Ship modules", "Slots, reactor power and the fleet stores", [
+		"Every ship has [b]one offence slot[/b], [b]one defence slot[/b] and a few [b]utility slots[/b] (the buttons around the hull in the ship screen).",
+		"[b]Reactor power[/b]: the offence and the defence module share the ship's reactor (Mixoo-1 has 5, a frigate 7, a Venator 10, a command ship 12). Mk I modules draw 2 or 3, Mk II 3 to 5, Mk III up to 7, so the best of both never fits. A big battery leaves room for light plating; a fortress shield leaves room for small guns. Utility modules draw nothing.",
+		"[b]Offence[/b]: turbolaser batteries (more firepower), ion cannons (strip shields fast), proton torpedoes (hit frigates and capitals hard, partly through their shields), flak (kills fighters), and for carriers the ordnance bay (Y-wing bombers) and the expanded flight deck.",
+		"[b]Defence[/b]: hull plating, shield boosters, shield regenerators, damage control teams (repair the hull mid-fight and protect hardpoints) and point-defence screens (against fighters and bombers).",
+		"[b]Fleet stores[/b]: modules are things you own. The ship's Modules page shows the stores as cards: click a card to read it and fit it. At a shipyard (your home world, a Ship Factory, a station) it's instant; anywhere else a courier brings it in 2 hours for 40 credits. A module you take out goes back to the stores.",
+		"[b]Getting modules[/b]: Pte Vale's workshop builds them from schematics (Research, top bar). Station traders sell a few finished ones each day, the dark markets at Florrum and the Rodian Trade Post sell illegal gear and schematics, and pirates who hail you will trade if you ask.",
+	]],
+	["Research and the workshop", "Pte Vale's desk", [
+		"Open [b]Research[/b] in the top bar. Pte Vale runs three things: the research tree, the workshop and the fleet stores.",
+		"[b]Research[/b]: four branches (weapons, defence, flight ops, systems). One project at a time. It costs credits and supplies up front and takes real hours, also while you're away. Most projects give the schematic for a module; some give a fleet-wide bonus (faster deck crews, more reactor power, a second build line).",
+		"[b]Research Stations[/b] are buildings (one per world). Each working station makes research 25% faster, up to four. One station unlocks the Mk II projects, two unlock Mk III.",
+		"[b]Workshop[/b]: click a schematic you hold and build it: credits, supplies, sometimes a branded part from Logistics, and 30 minutes to 3 hours. It comes off the bench into the fleet stores. Click a job on the bench to cancel it for a full refund.",
+		"[b]Shortcuts[/b]: the dark markets sell schematics outright, and with Salvage analysis researched, wrecks you strip after a won battle sometimes give one up.",
+		"[b]Scrap[/b] a module you don't need in the Fleet stores tab for a few supplies.",
 	]],
 	["Ship repairs", "Your docks, the big outposts, and patching up", [
 		"A ship keeps its battle damage until someone repairs it. There are three ways.",

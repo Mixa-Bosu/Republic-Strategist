@@ -82,8 +82,10 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 	col.add_child(mods)
 	var have: Array = a.get("modules", [])
 	for i in Game.module_slots(a):
-		var ib := IconButton.new(have[i] if i < have.size() else "empty", Galaxy.module_name(have[i]) if i < have.size() else "Empty hardpoint", 30)
+		var ib := IconButton.new(Galaxy.module_icon(have[i]) if i < have.size() else "empty", Galaxy.module_name(have[i]) if i < have.size() else "Empty slot", 30)
 		ib.active = i < have.size()
+		if i < have.size():
+			ib.accent = ModuleTile.colour_of(have[i])
 		ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mods.add_child(ib)
 	return panel

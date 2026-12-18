@@ -21,9 +21,9 @@ extends RefCounted
 var g   # the Game autoload
 
 const START_SUPPLIES := 120
-const UPKEEP := {"dock": 4, "infirmary": 3, "factory": 6}    # supplies per day
+const UPKEEP := {"dock": 4, "infirmary": 3, "factory": 6, "lab": 5}    # supplies per day
 const WORLD_UPKEEP := 1                                         # per world with buildings
-const BUILD_SUPPLIES := {"dock": 20, "infirmary": 15, "factory": 35}
+const BUILD_SUPPLIES := {"dock": 20, "infirmary": 15, "factory": 35, "lab": 30}
 const WEAR_PER_DAY := 34.0          # condition lost on a day the upkeep isn't paid
 const REPAIR_SHARE := 0.6           # rebuilding a broken building: 60% of its price
 const REQUISITION := [25, 90]       # 25 supplies for 90 credits
@@ -35,17 +35,19 @@ const PARTS := {
 	"reactor_core": {"name": "Novaline reactor core", "brand": "Tessaro Dynamics", "cost": 220,
 		"about": "Power plant for a Ship Factory."},
 	"turbolaser_coils": {"name": "Turbolaser coil set MK1", "brand": "Orrin-Vey Armaments", "cost": 140,
-		"about": "Needed to fit Extra turbolasers."},
+		"about": "Needed to build a Turbolaser battery (any mark)."},
 	"durasteel_plates": {"name": "Durasteel plate bundle", "brand": "Hallik Foundries", "cost": 120,
-		"about": "Needed to fit Hull plating."},
+		"about": "Needed to build Hull plating (any mark)."},
 	"sensor_array": {"name": "LR-7 sensor array", "brand": "Sienar-Pell Optics", "cost": 110,
 		"about": "Needed for Long-range sensors."},
 	"medical_suite": {"name": "Celdra bacta suite", "brand": "Celdra Medical", "cost": 160,
-		"about": "Needed to fit a Med bay or upgrade an Infirmary."},
+		"about": "Needed to build a Med bay or upgrade an Infirmary."},
 }
 ## What needs which part.
 const BUILDING_PARTS := {"factory": "reactor_core"}
-const MODULE_PARTS := {"guns": "turbolaser_coils", "plating": "durasteel_plates", "sensors": "sensor_array",
+## (The workshop needs these to build the module; every mark of a family
+## needs the same part.)
+const MODULE_PARTS := {"turbolaser": "turbolaser_coils", "plating": "durasteel_plates", "sensors": "sensor_array",
 	"medbay": "medical_suite", "hyperdrive": "hyperdrive_mk1"}
 
 const LOAN := {"supplies": 80, "credits": 300, "interest": 0.25, "days": 3.0}
@@ -205,6 +207,13 @@ func buy_part(id: String) -> String:
 	g.eco.parts[id] = parts_of(id) + 1
 	g.changed.emit()
 	return "Bought a %s from %s." % [pt.name, pt.brand]
+
+
+## The branded part the workshop needs to build a module ("" if none).
+func module_part(id: String) -> String:
+	if MODULE_PARTS.has(id):
+		return MODULE_PARTS[id]
+	return MODULE_PARTS.get(id.rsplit("_", true, 1)[0], "")
 
 
 func use_part(id: String) -> bool:

@@ -88,13 +88,20 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 
 ## Ships
 
-**☰ Army > Ships** lists every ship you own with a picture, reputation, hull and fitted modules. Click one (or **⚙ Ship** on the holotable) for the ship manager: the hull turns in the middle with its module hardpoints around it, like the build slots around a planet. Click a hardpoint to fit, order or strip a module. On the right: **Crew** (every detachment aboard as dog tags with tracker photos, and transfers to other ships in orbit), **Tactics** (abilities, what unlocks next, doctrine and fleet formation) and **Service record** (reputation and its perks). ◀ ▶ or Q / E flip between ships.
+**Army > Ships** lists every ship you own with a picture, reputation, hull and fitted modules. Click one (or **Ship** on the holotable) for the ship manager: the hull turns in the middle with its module slots around it, like the build slots around a planet. On the right: **Crew** (every detachment aboard as dog tags with tracker photos, and transfers to other ships in orbit), **Tactics** (abilities, what unlocks next, doctrine and fleet formation), **Modules** (the reactor bar and a scrolling shelf of the modules you own) and **Service record** (reputation, its perks and repairs). ◀ ▶ or Q / E flip between ships.
 
 - **Name and paint:** rename it and pick a colour scheme (Republic grey, 501st blue, 212th orange, 327th gold, 41st green and more). The paint shows on the holotable too.
 - **Crew:** see who's aboard (each hull has a troop capacity), move detachments between ships in the same orbit, or take on a garrison.
-- **Modules:** each hull has slots (Mixoo-1 2, frigate 3, Venator 4, command ship 5). Fit them at a world with a Ship Factory, or **order** the part (30% dearer) and a courier brings it in 2 hours wherever you are.
-  - Med bay (heals the wounded aboard, one at a time, an hour each), troop bay, extra turbolasers, hull plating, long-range sensors, recovery bay.
-  - **Dark market** (only at Florrum Market and the Rodian Trade Post): sensor baffles, a **ghost cloak** (once a day, completely invisible for 1 hour) and a smuggler's hold (customs never find your upgrades).
+- **Modules:** every ship has one **offence** slot, one **defence** slot and a few **utility** slots (Mixoo-1 2, frigate 2, Venator 3, command ship 3). The offence and defence module share the ship's **reactor power** (Mixoo-1 5, frigate 7, Venator 10, command ship 12), so a Mk III next to a Mk I fits but two Mk IIIs never do. Utility modules draw nothing.
+  - Offence: turbolaser batteries, ion cannon arrays (strip shields), proton torpedo tubes (ship-killers), flak batteries (anti-fighter), and for carriers the Ordnance bay and Expanded flight deck. Defence: hull plating, shield boosters, shield regenerators, damage control teams, point-defence screens. Most come in Mk I to III.
+  - Utility: med bay (heals the wounded aboard, one at a time, an hour each), troop bay, long-range sensors, hyperdrive upgrade, recovery bay.
+  - **Dark market** (only at Florrum Market and the Rodian Trade Post): the Slicer targeting suite, Reactor overcharger, ECM jammer, sensor baffles, a **ghost cloak** (once a day, completely invisible for 1 hour) and a smuggler's hold (customs never find your upgrades).
+  - Modules are **owned**: they sit in the **fleet stores** until fitted, and go back there when you take them off. Fitting is instant at a world with a Ship Factory; anywhere else a courier brings it in 2 hours for 40 credits.
+- **Research and the workshop** (the **Research** button in the top bar): Pte Vale runs both.
+  - **Research tree:** Weapons, Defence, Flight ops and Systems. One project at a time, paid in credits and supplies, on the real clock. Weapons and Defence projects unlock module **schematics**; Flight ops and Systems give fleet-wide perks (faster deck crews, more reactor power, a second workshop line, schematics from salvaged wrecks...).
+  - **Workshop:** builds any module you have the schematic for and puts it in the fleet stores.
+  - **Research Stations** (a building, one per world) each make research 25% faster. One unlocks tier II projects, two unlock tier III.
+  - You can also **buy** finished modules from station traders (dearer), modules and schematics on the dark markets, and now and then a module out of a pirate's hold.
 - **Reputation:** ships earn it by winning battles: Unknown, Known, Respected, Feared, Legendary. Each level is +15% firepower. A lone enemy ship will flee from a Feared fleet, and pirates come less often (but the ones who still try are bigger).
 - **New hulls** from a Ship Factory: Ministry-class shuttle (300, 2 h, fastest and stealthiest), Republic dropship (450, 3 h, troop carrier with a recovery bay), Venator (1400, 12 h) and the Inexpugnable command ship (2200, 20 h).
 - Damaged ships repair slowly in orbit over your own worlds. **Continue** on the title screen picks up where you left off.
@@ -137,12 +144,12 @@ Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your 
 
 ## Buildings
 
-Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded) and **Ship Factory** (ARC-170s and new hulls).
+Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded), **Ship Factory** (ARC-170s and new hulls) and **Research Station** (one per world: faster research, and the higher research tiers).
 
 ## Supplies, parts and debt
 
 - **Supplies** are the second currency, next to credits. Your worlds send a few every 30 minutes (more from worlds that like you), plus some with the daily drop. **Requisition** buys more with credits.
-- They pay for buildings, ship modules, repairs and meetings with officials, and every building has a small **daily upkeep** (Dock 4, Infirmary 3, Factory 6, plus 1 per world with buildings).
+- They pay for buildings, ship modules, repairs and meetings with officials, and every building has a small **daily upkeep** (Dock 4, Infirmary 3, Research Station 5, Factory 6, plus 1 per world with buildings).
 - **Branded parts** are bought with credits in **Logistics** (the **Logistics** button in the top bar, or click the supplies counter): Hyperdrive module MK1 (Kessar Drive Yards), Novaline reactor core (Tessaro Dynamics), turbolaser coils (Orrin-Vey Armaments), durasteel plates (Hallik Foundries), LR-7 sensor array (Sienar-Pell Optics), bacta suite (Celdra Medical). A Ship Factory needs a reactor core; extra turbolasers, plating, sensors, a med bay, the new **Hyperdrive upgrade** (25% faster) and an infirmary upgrade each need their part. All brands are made up.
 - **Unpaid upkeep:** buildings wear down day by day and finally **break** (they stop working until rebuilt for 60% of their price), and the world's people like you less.
 - **Loans:** the Hutt Cartels lend you credits and supplies (25% interest, 3 days). Pay late and the interest climbs and they send collectors: mercenaries who hail one of your ships, or thugs who raid a world's depots.
