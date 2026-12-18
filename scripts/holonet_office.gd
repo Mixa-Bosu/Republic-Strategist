@@ -364,8 +364,10 @@ func _place_chime() -> void:
 			if r != null:
 				r.queue_free()
 		_chime = TrooperRig.create(1.8, Color.WHITE, look, false)
+		_chime.stage(Holonet.WHO)   # Casper's idle clip (v0.34), hologram too
 		_view.add_child(_chime)
 		_chime_ghost = TrooperRig.create(1.8, Color.WHITE, look, false)
+		_chime_ghost.stage(Holonet.WHO)
 		_view.add_child(_chime_ghost)
 		var m := Models.glow(Color(0.45, 0.75, 1.0), 0.55)
 		for mi in _chime_ghost.find_children("*", "MeshInstance3D", true, false):

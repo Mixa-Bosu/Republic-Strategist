@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.34 (Dec 18): Real battlefields, painted space skies, clips everywhere
+Casper sent a sci-fi kit, photo-scanned rocks and plants and four skyboxes, and asked for ground battles that look semi-realistic rather than cartoony, the skyboxes in space, and the named authors credited.
+- **Scanned rocks and plants in ground battles.** Thirteen Poly Haven scans (boulders, coastal rocks and outcrops, a pebble field, pine roots, a fir tree, a shrub and a succulent) were cut down to game size in Blender and dressed per world:
+  - Geonosis: red boulders and outcrops under a stormy orange sky (Spiney's "Gloomy" skybox).
+  - Kashyyyk: fir trees with their roots, shrubs and mossy rocks.
+  - Ryloth and Utapau: pale rocks and succulents. Felucia: shrubs and succulents among its giant fungi.
+  - Christophsis, Mygeeto and Umbara: rocks tinted to the world, next to their crystals and cliffs.
+- **Cover is a real rock now.** Half-cover tiles on rock worlds are a boulder about a metre high; tall cover is a standing stone or, on Kashyyyk, a fir tree.
+- **Gritty ground.** Outdoor ground gets a fine noise texture and bumps instead of one flat colour.
+- **Sci-fi kit for Kamino, Coruscant and ship interiors** (Quaternius MegaKit, 29 pieces in one file). Kamino and Coruscant cover is crate stacks, barrels and pipe columns. Fights aboard a ship happen in a real room: deck plates with a dark run down the middle, white bulkheads with windows on three sides, a low wall towards the camera, cable runs, wall lights and consoles, columns in the corners and a red alarm light.
+- **Painted skies in space battles.** Every space battle (and the defence planner) has a deep-space backdrop: hc's Galaxy, or Ulukai's Corona or Red eclipse. Each world keeps its own, and each sky is turned so its best part sits behind the fleets. The battle keeps its old lighting, so a red sky doesn't tint the ships. The dev menu's new **Sky** button forces one.
+- **Clips off the hub floor** (Casper: yes to the Armoury, title screen and Chime's office):
+  - Armoury: Rook idles with his arms still crossed; in the Hangar, Hunker is bored and idle like in the hub.
+  - Title screen: the story clone of the day idles on Casper's clip; Rook keeps his crossed arms and Minks his hands behind his back.
+  - Chime's office: Chime and his hologram play the idle clip.
+  - Trooper panel: the clone stands at ease with his rifle (the rifle pack's idle).
+- **Rook wears the ARC helmet paint** Casper picked (the 327th ARC markings with the yellow visor band).
+- **Droids:** the Lite Rifle Pack is meant for the droids, but our B1 has no skeleton. Waiting on a rigged B1 (see TODO).
+- **Credits:** all the new art is credited in the README, with the licences. The CC BY-SA skies stay under CC BY-SA. Godot pulls the textures out of the new models on import, so they are not stored twice.
+
 ## v0.33 (Dec 18): Space overhaul, part 5: Hunker's calls and orbital support
 Part 5 of Casper's space overhaul. Sgt Hunker radios in with decisions during a space battle, and whoever holds the sky over a world now decides who gets shelled on the ground, in both directions.
 - **Hunker's calls.** Every 30 to 60 minutes of a space battle Hunker radios in with a situation and two or three choices. There are ten so far:

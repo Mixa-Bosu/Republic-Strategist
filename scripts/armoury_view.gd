@@ -225,11 +225,14 @@ func _build_stage() -> void:
 	sill.position = Vector3(0, 0.35, -1.7)
 	_view.add_child(sill)
 	# One guide at a time: Rook in the Armoury, Hunker in the Hangar.
+	# Casper's clips (v0.34): Hunker bored/idle like in the hub, Rook idles
+	# with his arms still crossed.
 	_pilot = TrooperRig.create(1.8, Color.WHITE, Cast.look_of("hunker"), false)
+	_pilot.stage("hunker")
 	_pilot.rotation_degrees.y = 8
 	_view.add_child(_pilot)
 	_arc = TrooperRig.create(1.8, Color.WHITE, Cast.look_of("rook"), false)
-	_arc.pose = "crossed"
+	_arc.stage("rook")
 	_arc.rotation_degrees.y = -8
 	_view.add_child(_arc)
 	var cam := Camera3D.new()

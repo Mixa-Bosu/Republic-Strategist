@@ -191,6 +191,9 @@ func _setup_player() -> void:
 	_sk.add_child(_player)
 	_player.root_node = NodePath("..")
 	_player.add_animation_library("", lib)
+	if pose in OVER_POSES:
+		# Advanced by hand in _process, so the arms can go on top after.
+		_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	if anim_set == "loco":
 		_loco_state = -1
 		_run_player(0.0)
@@ -202,6 +205,27 @@ func _setup_player() -> void:
 	# Start somewhere in the clip, so two rigs never move in step.
 	if _player.current_animation != "" and _player.current_animation_length > 0.1:
 		_player.seek(randf() * _player.current_animation_length, true)
+
+
+## Off the hub floor (Armoury, title screen, Chime's office: v0.34) each
+## story clone plays his hub clip when it needs no prop (a wall, a crate, a
+## table); the rest get the unarmed idle. "over" keeps a story pose's arms
+## on top of the clip: Rook's crossed arms, Minks's hands behind his back.
+const STAGE := {
+	"rook": {"anim": "unarmed_idle", "over": "crossed"},
+	"minks": {"anim": "unarmed_idle", "over": "behind"},
+	"hunker": {"cycle": [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]},
+}
+const OVER_POSES := ["crossed", "behind"]
+
+
+## Casper's clips for a story clone standing on his own (see STAGE).
+func stage(cast_id: String) -> void:
+	var st: Dictionary = STAGE.get(cast_id, {})
+	anim_set = "hub"
+	anim = String(st.get("anim", "unarmed_idle"))
+	anim_cycle = (st.get("cycle", []) as Array).duplicate(true)
+	pose = String(st.get("over", ""))
 
 
 ## Take over another rig's setup (the hub rebuilds a rig when its look changes).
@@ -337,6 +361,9 @@ func _process(delta: float) -> void:
 		return
 	if _player != null:
 		_run_player(delta)
+		if _player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+			_player.advance(delta)
+			_arms_over()
 		if _gun and not _dying:
 			_place_gun()
 		return
@@ -451,6 +478,25 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO) -> 
 		if fingers_world != Vector3.ZERO:
 			fd = (_model.global_transform.basis.orthonormalized().inverse() * fingers_world).normalized()
 		_point(s + "_hand", s + "_finger", fd)
+
+
+## A story pose's arms on top of a playing clip. The directions follow the
+## chest, so the arms stay folded when the clip turns or bends the body.
+func _arms_over() -> void:
+	if not pose in OVER_POSES:
+		return
+	var turn := Basis.IDENTITY
+	if _bone.has("chest"):
+		var i: int = _bone["chest"]
+		var now := _sk.get_bone_global_pose(i).basis.orthonormalized()
+		var rest := _sk.get_bone_global_rest(i).basis.orthonormalized()
+		turn = _to_model.basis.orthonormalized() * (now * rest.inverse()) * _to_model.basis.orthonormalized().inverse()
+	for s in ["l", "r"]:
+		if not _side.has(s):
+			continue
+		var g := "g" if s == _gun_side else "o"
+		_point(s + "_upper", s + "_fore", turn * _outward(_pose_dir(pose, g, 0), s))
+		_point(s + "_fore", s + "_hand", turn * _outward(_pose_dir(pose, g, 1), s))
 
 
 func _pose_dir(name: String, arm: String, part: int) -> Vector3:

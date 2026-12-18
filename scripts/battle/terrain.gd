@@ -19,14 +19,42 @@ const BIOMES := {
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
 }
 
+## How each world is dressed with Casper's environment packs (v0.33, see
+## EnvProps). tint: the scanned rocks' colour for that world; cover: scanned
+## rocks or the sci-fi kit's crates; pillars: tall cover is a standing rock;
+## plants / trees: what grows there; sky: a skybox panorama (assets/sky)
+## instead of the painted sky.
+const DRESS := {
+	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "sky": "gloomy"},
+	"ryloth": {"tint": "f4e2bc", "cover": "rock", "pillars": true, "plants": ["succulent", "shrub"]},
+	"utapau": {"tint": "e8dcc4", "cover": "rock", "pillars": true, "plants": ["succulent"]},
+	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots", "succulent"], "trees": ["fir_tree"]},
+	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub", "succulent"]},
+	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": []},
+	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": []},
+	"umbara": {"tint": "9a90b4", "cover": "rock", "plants": []},
+	"kamino": {"cover": "kit"},
+	"coruscant": {"cover": "kit"},
+	"ship": {"cover": "kit"},
+}
+
 const SIZE := 90.0        # metres across
 const RES := 90           # grid steps across
 
 
 static func biome(planet_id: String) -> Dictionary:
+	return BIOMES[biome_key(planet_id)]
+
+
+static func biome_key(planet_id: String) -> String:
 	if BIOMES.has(planet_id):
-		return BIOMES[planet_id]
-	return BIOMES.get(Galaxy.biome_of(planet_id), BIOMES["geonosis"])
+		return planet_id
+	var k := Galaxy.biome_of(planet_id)
+	return k if BIOMES.has(k) else "geonosis"
+
+
+static func dress(planet_id: String) -> Dictionary:
+	return DRESS.get(biome_key(planet_id), {})
 
 
 ## Height of the ground at a point. The battle area (inside flat_radius) stays
@@ -76,8 +104,48 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary) -> 
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
+	if not noise.has_meta("indoor"):
+		# Grit and pebbles (v0.33): a fine noise in the colour and the
+		# normals, so the ground stops looking like flat paint.
+		mat.albedo_texture = _grit(noise.seed, false)
+		mat.normal_enabled = true
+		mat.normal_texture = _grit(noise.seed, true)
+		mat.normal_scale = 0.9
+		mat.uv1_scale = Vector3(3.2, 3.2, 1)
 	m.material_override = mat
 	return m
+
+
+static var _grit_tex := {}
+
+
+## A tiling grit texture: colour (light, around 0.8-1.05) or a normal map.
+static func _grit(seed_v: int, normal: bool) -> Texture2D:
+	var key := "n" if normal else "c"
+	if _grit_tex.has(key):
+		return _grit_tex[key]
+	var n := FastNoiseLite.new()
+	n.seed = 4242 + (1 if normal else 0)
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = 0.045
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n.fractal_octaves = 5
+	n.fractal_gain = 0.6
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.noise = n
+	if normal:
+		t.as_normal_map = true
+		t.bump_strength = 6.0
+	else:
+		var g := Gradient.new()
+		g.set_color(0, Color(0.74, 0.72, 0.70))
+		g.set_color(1, Color(1.06, 1.05, 1.03))
+		t.color_ramp = g
+	_grit_tex[key] = t
+	return t
 
 
 ## A lumpy boulder about knee-to-waist high: half cover.
@@ -179,13 +247,20 @@ static func make_environment(b: Dictionary) -> Environment:
 		e.glow_enabled = true
 		e.glow_intensity = 0.8
 		return e
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(b.sky)
-	sky_mat.sky_horizon_color = Color(b.horizon)
-	sky_mat.ground_horizon_color = Color(b.horizon)
-	sky_mat.ground_bottom_color = Color(b.ground[2])
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	var pano := String(b.get("sky_img", ""))
+	if pano != "" and ResourceLoader.exists("res://assets/sky/%s.jpg" % pano):
+		var pm := PanoramaSkyMaterial.new()
+		pm.panorama = load("res://assets/sky/%s.jpg" % pano)
+		pm.energy_multiplier = 1.1
+		sky.sky_material = pm
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(b.sky)
+		sky_mat.sky_horizon_color = Color(b.horizon)
+		sky_mat.ground_horizon_color = Color(b.horizon)
+		sky_mat.ground_bottom_color = Color(b.ground[2])
+		sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky

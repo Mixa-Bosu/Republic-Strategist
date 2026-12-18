@@ -123,10 +123,7 @@ func _next() -> void:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), false)
 	_rig.rotation_degrees.y = 28
-	if id == "rook":
-		_rig.pose = "crossed"
-	elif id == "minks":
-		_rig.pose = "behind"
+	_rig.stage(id)   # Casper's clips (v0.34); Rook and Minks keep their arms
 	_vp.add_child(_rig)
 	_name.text = String(info.name).to_upper()
 	_role.text = String(info.role).to_upper() if String(info.role).contains("Company") \

@@ -23,6 +23,7 @@ var _cam_dist := 24.0
 var _dragging := false
 var _sun: DirectionalLight3D
 var _flyby_timer := -1.0
+var _dress := {}               # Terrain.DRESS for this battle's world
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -72,6 +73,7 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
 
 	var b := Terrain.biome(planet_id)
+	_dress = Terrain.dress(planet_id)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_noise = FastNoiseLite.new()
@@ -84,7 +86,9 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	_scenery = Node3D.new()
 	add_child(_scenery)
 	_scenery.add_child(Terrain.build_ground(_noise, _flat, b))
-	camera.environment = Terrain.make_environment(b)
+	var eb := b.duplicate()
+	eb.sky_img = String(_dress.get("sky", ""))
+	camera.environment = Terrain.make_environment(eb)
 	_sun.light_color = Color(b.sun)
 
 	# Cover from the grid.
@@ -94,19 +98,28 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 			var c := Vector2i(x, y)
 			var t: int = grid[x][y]
 			if t == 1:
-				var r := Terrain.make_rock(rng, rock_col.lerp(Color(b.ground[2]), rng.randf() * 0.3), rng.randf_range(0.9, 1.15))
-				r.position = cell_pos(c) + Vector3(0, 0.25, 0)
+				var r := _make_cover(rng)
+				if r != null:
+					r.position = cell_pos(c) - Vector3(0, 0.06, 0)
+				else:
+					r = Terrain.make_rock(rng, rock_col.lerp(Color(b.ground[2]), rng.randf() * 0.3), rng.randf_range(0.9, 1.15))
+					r.position = cell_pos(c) + Vector3(0, 0.25, 0)
 				_scenery.add_child(r)
 				_cover[c] = r
 			elif t == 2:
-				var w := Terrain.make_tall(b.tall, rng, rock_col, rng.randf_range(2.8, 3.8))
+				var h := rng.randf_range(2.8, 3.8)
+				var w := _tall(b, rng, h)
+				if w == null:
+					w = Terrain.make_tall(b.tall, rng, rock_col, h)
 				w.position = cell_pos(c)
 				_scenery.add_child(w)
 
 	if indoor:
-		_build_corridor(rock_col, rng)
+		if not _build_ship_interior(grid, rng):
+			_build_corridor(rock_col, rng)
 	else:
 		_build_scenery(b, rock_col, rng)
+		_dress_field(grid, rng)
 		if planet_id_biome_cold(b):
 			_snow_cliffs(rng)
 
@@ -130,6 +143,7 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 
 ## Scenery around the edges.
 func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) -> void:
+	var trees: Array = _dress.get("trees", [])
 	for i in 70:
 		var ang := rng.randf() * TAU
 		var dist := rng.randf_range(1.45, 3.4)
@@ -141,14 +155,200 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 		# Keep the camera side low so giant spires don't block the view.
 		if p.z > 0.0:
 			big = minf(big, rng.randf_range(1.0, 3.6))
-		var n: Node3D
+		var n: Node3D = null
 		if big > 3.0:
-			n = Terrain.make_tall(b.tall, rng, rock_col.darkened(rng.randf() * 0.2), big)
-			n.scale = Vector3.ONE * (1.0 + big / 8.0)
+			if not trees.is_empty() and EnvProps.has(EnvProps.PLANTS[trees[0]]):
+				n = EnvProps.piece(EnvProps.PLANTS[trees[rng.randi() % trees.size()]], -1, rng)
+				EnvProps.fit_height(n, clampf(big * 1.4, 9.0, 19.0))
+				n.rotation.y = rng.randf() * TAU
+				p.y += 0.25
+			elif _dress.get("pillars", false):
+				n = _pillar(rng, big)
+			if n == null:
+				n = Terrain.make_tall(b.tall, rng, rock_col.darkened(rng.randf() * 0.2), big)
+				n.scale = Vector3.ONE * (1.0 + big / 8.0)
 		else:
-			n = Terrain.make_rock(rng, rock_col, big)
+			n = _rock(rng, ["rock_c", "boulder_a", "boulder_b"], big * rng.randf_range(0.8, 1.6))
+			if n != null:
+				p.y += 0.2
+			else:
+				n = Terrain.make_rock(rng, rock_col, big)
 		n.position = p
 		_scenery.add_child(n)
+
+
+## Casper's environment packs on an outdoor field (v0.33): rocky outcrops and
+## rock fields around the edges, plants for the world, pebbles and the odd
+## succulent between the cells.
+func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
+	if not EnvProps.has(EnvProps.ROCKS.outcrop_a) or _dress.get("cover", "") != "rock":
+		return
+	var inner := Vector2(cols * CELL * 0.55, rows * CELL * 0.55)
+	# Outcrops and big rock fields, low and flat: they read as the land itself.
+	for i in 16:
+		var kind: String = ["outcrop_a", "outcrop_b", "outcrop_c", "rock_c"][i % 4]
+		var n := _rock(rng, [kind], 0.0)
+		var ang := rng.randf() * TAU
+		var p := Vector3(cos(ang) * _flat.x * rng.randf_range(1.2, 2.4), 0, sin(ang) * _flat.y * rng.randf_range(1.2, 2.4))
+		if absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0:
+			continue
+		if kind == "rock_c":
+			EnvProps.fit_width(n, rng.randf_range(4.0, 9.0))
+		else:
+			n.scale = Vector3.ONE * rng.randf_range(0.7, 1.5)
+		if p.z > 0.0:
+			n.scale.y *= 0.6    # flatter on the camera side
+		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.25, 0)
+		_scenery.add_child(n)
+	for i in 4:
+		var n := _rock(rng, ["field_a", "field_b"], 0.0)
+		n.scale = Vector3.ONE * rng.randf_range(0.45, 0.8)
+		var ang := rng.randf() * TAU
+		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
+		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.6, 0)
+		_scenery.add_child(n)
+	# Pebble patches on the field itself (too low to hide anyone).
+	for i in 7:
+		var c := Vector2i(rng.randi() % cols, rng.randi() % rows)
+		if grid[c.x][c.y] != 0:
+			continue
+		var n := _rock(rng, ["scatter_a"], 0.0)
+		n.scale = Vector3(1, 0.55, 1) * rng.randf_range(0.3, 0.45)
+		n.position = cell_pos(c) + Vector3(rng.randf_range(-0.6, 0.6), -0.04, rng.randf_range(-0.6, 0.6))
+		_scenery.add_child(n)
+	# What grows here.
+	var plants: Array = _dress.get("plants", [])
+	for kind in plants:
+		var file: String = EnvProps.PLANTS.get(kind, "")
+		if file == "" or not EnvProps.has(file):
+			continue
+		var count: int = {"succulent": 46, "shrub": 30, "pine_roots": 10}.get(kind, 12)
+		for i in count:
+			var n := EnvProps.piece(file, -1, rng)
+			var p: Vector3
+			if kind == "succulent" and i % 2 == 0:
+				# Half the succulents grow between the cells.
+				var c := Vector2i(rng.randi() % cols, rng.randi() % rows)
+				p = cell_pos(c) + Vector3(rng.randf_range(-0.8, 0.8), 0, rng.randf_range(-0.8, 0.8))
+			else:
+				var ang := rng.randf() * TAU
+				p = Vector3(cos(ang) * _flat.x * rng.randf_range(1.05, 2.3), 0, sin(ang) * _flat.y * rng.randf_range(1.05, 2.3))
+				if absf(p.x) < inner.x and absf(p.z) < inner.y:
+					continue
+			match kind:
+				"succulent":
+					n.scale = Vector3.ONE * rng.randf_range(1.2, 2.2)
+				"shrub":
+					n.scale = Vector3.ONE * rng.randf_range(0.8, 1.5)
+				"pine_roots":
+					n.scale = Vector3.ONE * rng.randf_range(1.0, 1.8)
+			n.rotation.y = rng.randf() * TAU
+			n.position = Vector3(p.x, ground_height(p.x, p.z) - 0.03, p.z)
+			_scenery.add_child(n)
+
+
+## A scanned rock of one of these kinds, tinted for the world. size > 0 sets
+## its height (and keeps it from getting wider than twice that).
+func _rock(rng: RandomNumberGenerator, kinds: Array, size: float) -> Node3D:
+	var kind: String = kinds[rng.randi() % kinds.size()]
+	var file: String = EnvProps.ROCKS.get(kind, "")
+	if file == "" or not EnvProps.has(file):
+		return null
+	var n := EnvProps.piece(file, -1, rng, _tint())
+	if size > 0.0:
+		var s := EnvProps.size_of(n)
+		n.scale = Vector3.ONE * minf(size / maxf(s.y, 0.01), size * 2.0 / maxf(maxf(s.x, s.z), 0.01))
+	n.rotation.y = rng.randf() * TAU
+	return n
+
+
+func _tint() -> Color:
+	return Color(String(_dress.get("tint", "ffffff"))) * 1.15
+
+
+## A standing rock: the long boulder stood on its end, h metres tall.
+func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
+	if not EnvProps.has(EnvProps.ROCKS.boulder_b):
+		return null
+	var rock := EnvProps.piece(EnvProps.ROCKS.boulder_b, -1, rng, _tint())
+	var outer := Node3D.new()
+	outer.add_child(rock)
+	rock.rotation = Vector3(PI / 2 + rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.1, 0.1))
+	var box := Models.bounds(rock, Transform3D.IDENTITY)
+	rock.position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	outer.scale = Vector3.ONE * (h / maxf(box.size.y, 0.01))
+	outer.rotation.y = rng.randf() * TAU
+	return outer
+
+
+## Half cover on a cell: a scanned boulder (or crates and barrels indoors and
+## in cities), about waist high and no wider than the cell.
+func _make_cover(rng: RandomNumberGenerator) -> Node3D:
+	if _dress.get("cover", "") == "kit":
+		var pick: String = ["Prop_Crate3", "Prop_Crate4", "Prop_Barrel_Large", "Prop_Crate3"][rng.randi() % 4]
+		var n := EnvProps.kit(pick)
+		if n == null:
+			return null
+		if pick == "Prop_Barrel_Large":
+			# Barrels come in a cluster of three.
+			var group := Node3D.new()
+			for j in 3:
+				var bar := EnvProps.kit(pick) if j > 0 else n
+				EnvProps.fit_height(bar, 1.05)
+				bar.position = Vector3(cos(j * TAU / 3.0), 0, sin(j * TAU / 3.0)) * 0.32
+				group.add_child(bar)
+			group.rotation.y = rng.randf() * TAU
+			return group
+		EnvProps.fit_height(n, rng.randf_range(0.95, 1.1))
+		n.rotation.y = (rng.randi() % 4) * PI / 2 + rng.randf_range(-0.15, 0.15)
+		return n
+	var r := _rock(rng, ["boulder_a", "boulder_b", "rock_c"], rng.randf_range(0.95, 1.15))
+	if r != null:
+		var s := EnvProps.size_of(r) * r.scale.x
+		if maxf(s.x, s.z) > CELL * 1.2:
+			r.scale *= CELL * 1.2 / maxf(s.x, s.z)
+	return r
+
+
+## Full cover on a cell, h metres tall: a standing rock, a fir tree, or a
+## pipe column / stacked crates indoors and in cities.
+func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float) -> Node3D:
+	if _dress.get("cover", "") == "kit":
+		if rng.randf() < 0.5:
+			var col := EnvProps.kit("Column_Pipes")
+			if col != null:
+				EnvProps.fit_height(col, h + 0.6)
+				return col
+		var chest := EnvProps.kit("Prop_Chest")
+		if chest == null:
+			return null
+		var stack := Node3D.new()
+		EnvProps.fit_height(chest, 1.9)
+		chest.rotation.y = (rng.randi() % 4) * PI / 2
+		stack.add_child(chest)
+		var top := EnvProps.kit("Prop_Crate3")
+		if top != null:
+			EnvProps.fit_height(top, 1.0)
+			top.position.y = 1.9
+			top.rotation.y = rng.randf_range(-0.6, 0.6)
+			stack.add_child(top)
+		return stack
+	if not _dress.get("trees", []).is_empty() and b.tall == "tree":
+		var t := EnvProps.piece(EnvProps.PLANTS.fir_tree, -1, rng)
+		if t != null:
+			EnvProps.fit_height(t, h * rng.randf_range(2.6, 3.4))
+			t.rotation.y = rng.randf() * TAU
+			# A clump of roots at its foot reads as "big tree, solid cover".
+			var roots := EnvProps.piece(EnvProps.PLANTS.pine_roots, -1, rng)
+			if roots != null:
+				roots.scale = Vector3.ONE * 1.6
+				roots.rotation.y = rng.randf() * TAU
+				t.add_child(roots)
+				roots.scale /= t.scale.x
+			return t
+	if _dress.get("pillars", false):
+		return _pillar(rng, h)
+	return null
 
 
 func planet_id_biome_cold(b: Dictionary) -> bool:
@@ -170,6 +370,109 @@ func _snow_cliffs(rng: RandomNumberGenerator) -> void:
 		m.position = p - Vector3(bx.get_center().x, bx.position.y, bx.get_center().z) * k + Vector3(0, ground_height(p.x, p.z) - 1.5, 0)
 		m.rotation.y = rng.randf() * TAU
 		_scenery.add_child(m)
+
+
+## Ship interior from Quaternius's sci-fi kit (v0.33): deck plates, bulkheads
+## with a cable run along the top on the far side, corner columns, consoles,
+## barrels and wall lights. False when the kit isn't there.
+func _build_ship_interior(grid: Array, rng: RandomNumberGenerator) -> bool:
+	if not EnvProps.has(EnvProps.KIT):
+		return false
+	var half := Vector2((cols + 1) * CELL / 2.0, (rows + 1) * CELL / 2.0)
+	var tile := 4.0
+	# Deck: 4 m plates, a darker run down the middle.
+	var nx := int(ceil(half.x * 2.0 / tile)) + 1
+	var nz := int(ceil(half.y * 2.0 / tile)) + 1
+	for ix in nx:
+		for iz in nz:
+			var x := -nx * tile / 2.0 + (ix + 0.5) * tile
+			var z := -nz * tile / 2.0 + (iz + 0.5) * tile
+			var kind: String = "Platform_DarkPlates" if iz == nz / 2 else ["Platform_Metal", "Platform_Squares", "Platform_Metal", "Platform_Simple"][rng.randi() % 4]
+			# The plain plates are near white: grey them so the deck doesn't glare.
+			var p := EnvProps.kit(kind, Color(0.6, 0.63, 0.68) if kind == "Platform_Simple" else Color.WHITE)
+			if p == null:
+				continue
+			p.position = Vector3(x, 0.01, z)
+			p.rotation.y = (rng.randi() % 4) * PI / 2 if kind != "Platform_DarkPlates" else 0.0
+			_scenery.add_child(p)
+	# Bulkheads: full walls on three sides, a low wall on the camera side.
+	var sides := [
+		[Vector3(0, 0, -1), half.x, "WallAstra_Straight"],
+		[Vector3(-1, 0, 0), half.y, "WallAstra_Straight"],
+		[Vector3(1, 0, 0), half.y, "WallAstra_Straight"],
+		[Vector3(0, 0, 1), half.x, "ShortWall_DarkMetal2_Straight"],
+	]
+	for sd in sides:
+		var out: Vector3 = sd[0]
+		var span: float = sd[1]
+		var along := Vector3(-out.z, 0, out.x)
+		var dist: float = (half.y if out.z != 0.0 else half.x) + 0.55
+		var n := int(ceil(span * 2.0 / tile)) + 1
+		for i in n:
+			var off := -n * tile / 2.0 + (i + 0.5) * tile
+			var piece: String = sd[2]
+			if piece == "WallAstra_Straight" and i % 3 == 1:
+				piece = "WallAstra_Straight_Window" if out.z != 0.0 else "WallBand_Straight"
+			var w := EnvProps.kit(piece)
+			if w == null:
+				continue
+			# Kit walls run along z with their face toward +x: turn the face inward.
+			w.rotation.y = atan2(out.z, -out.x)
+			w.position = out * dist + along * off
+			_scenery.add_child(w)
+			if out.z < 0.0:
+				var top := EnvProps.kit("TopCables_Straight")
+				if top != null:
+					top.rotation.y = w.rotation.y
+					top.position = w.position + Vector3(0, 3.0, 0) - out * 0.2
+					_scenery.add_child(top)
+			# Wall lights every other panel, with a real light under them.
+			if piece != "ShortWall_DarkMetal2_Straight" and i % 2 == 0:
+				var lamp := EnvProps.kit("Prop_Light_Wide")
+				if lamp != null:
+					lamp.rotation.y = w.rotation.y
+					lamp.position = out * (dist - 0.7) + along * off + Vector3(0, 2.6, 0)
+					_scenery.add_child(lamp)
+				var light := OmniLight3D.new()
+				light.light_color = Color("c8d8ff") if i % 4 == 0 else Color("ffb890")
+				light.omni_range = 7.5
+				light.light_energy = 0.9
+				light.position = out * (dist - 1.6) + along * off + Vector3(0, 2.4, 0)
+				_scenery.add_child(light)
+	# Corner columns.
+	for cx in [-1, 1]:
+		for cz in [-1, 1]:
+			var col := EnvProps.kit("Column_Large_Straight" if cz < 0 else "Column_Astra")
+			if col == null:
+				continue
+			EnvProps.fit_height(col, 5.0 if cz < 0 else 2.2)
+			col.position = Vector3(cx * (half.x + 0.4), 0, cz * (half.y + 0.4))
+			_scenery.add_child(col)
+	# Consoles, barrels and crates against the walls, outside the cells.
+	for i in 12:
+		var side: Vector3 = [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(1, 0, 0)][i % 3]
+		var along := Vector3(-side.z, 0, side.x)
+		var span: float = half.x if side.z != 0.0 else half.y
+		var kind: String = ["Prop_Computer", "Prop_Barrel_Large", "Prop_Crate4", "Prop_AccessPoint"][rng.randi() % 4]
+		var prop := EnvProps.kit(kind)
+		if prop == null:
+			continue
+		if kind == "Prop_Crate4":
+			EnvProps.fit_height(prop, 0.9)
+		var d: float = (half.y if side.z != 0.0 else half.x) - 0.15
+		prop.position = side * d + along * rng.randf_range(-span + 1.0, span - 1.0)
+		prop.rotation.y = atan2(side.x, side.z) + PI
+		if kind == "Prop_AccessPoint":
+			prop.position.y = 0.4
+		_scenery.add_child(prop)
+	# A dim red alarm wash, like before.
+	var alarm := OmniLight3D.new()
+	alarm.light_color = Color("ff4a3a")
+	alarm.omni_range = 16.0
+	alarm.light_energy = 0.35
+	alarm.position = Vector3(0, 4.5, -half.y * 0.5)
+	_scenery.add_child(alarm)
+	return true
 
 
 ## Ship interior: bulkhead walls and lights around the deck.

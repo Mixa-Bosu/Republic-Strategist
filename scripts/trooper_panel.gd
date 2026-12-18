@@ -124,6 +124,7 @@ func show_trooper(e: Dictionary, rect: Rect2) -> void:
 	if _rig:
 		_rig.queue_free()
 	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
+	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
 	_spin = deg_to_rad(15)
 	_rig.rotation.y = _spin
 	_view.add_child(_rig)

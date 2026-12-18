@@ -26,3 +26,9 @@ local_music/*
 # Casper's raw animation FBX files: tools/bake_anims.gd bakes them into
 # assets/anims. Only the baked libraries go in the repo.
 anim_src/
+
+# Textures Godot pulls out of the environment models on import
+assets/env/**/*.jpg
+assets/env/**/*.png
+assets/env/**/*.jpg.import
+assets/env/**/*.png.import

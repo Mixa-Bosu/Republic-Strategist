@@ -4,6 +4,8 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **A rigged B1 droid** (v0.34): Casper's Lite Rifle Pack is for the droids, but our B1 is a single static mesh with no skeleton, so the clips have nothing to play on. A Garry's Mod B1 playermodel on the ValveBiped skeleton (or any rigged B1 FBX) would take the pack as it is. Casper offered to find one. The pack is kept outside the repo.
+- [ ] **Pike's rifle model** (Casper: "coming soon"): Pte Pike plays the rifle idle in the hub with empty hands until it arrives.
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins. Since v0.29.1 Casper plays "Across the Stars" in the hub from his own `local_music` folder (copyrighted, never committed); a licence-free replacement in its spirit is still to come.
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
@@ -22,11 +24,13 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Improved Animations:** I want to improve all of the animations we currently have in the menus and hub world, fix their poses, make it look more better.
   - [x] Hub crew on Casper's animations, Chime's hands and feet fixed, Sully on his crate (v0.32).
   - [x] Ground battles use Casper's rifle locomotion pack: idle, walk, run, aim and six deaths (v0.32). The turn-on-the-spot clips are baked too but not used yet.
-  - [ ] The Armoury, title screen, offices and research desk still pose troopers in code. They could use the same clips.
-  - [ ] Pike's rifle (Casper: later), and actual blaster models.
+  - [x] The Armoury, title screen, Chime's office and the trooper panel use the clips too (v0.34). Rook keeps his arms crossed and Minks his hands behind his back on top of the idle clip. The small cast portraits are still posed in code.
+  - [ ] Pike's rifle (Casper: coming soon), and actual blaster models.
   - [ ] The rest of the rifle pack (strafes, backpedal, crouch walks, jumps) is ready to bake for the ground combat rework (cover, crouching, flanking).
-  - [ ] Droid animations (B1s still march in code).
+  - [ ] Droid animations (B1s still march in code). Waiting on a rigged B1 for the Lite Rifle Pack (see Waiting on Casper).
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
+  - [x] Maps look the part (v0.34): scanned rocks and plants per world, rocks as cover, a gritty ground, Geonosis's storm sky, sci-fi kit ship interiors and Kamino/Coruscant cover.
+  - [ ] Ground textures per world (sand, mud, snow, moss) instead of one tinted grit, and the scanned cliffs further out.
 - [ ] **Space overhaul (Casper, Dec 18), in six parts.** Part 1 (defence tiers, hardpoints, crippled ships, flagship / orbit / shield goals, fires, follow camera) is done in v0.22. Part 2 (fighter squadrons, named admirals, ship of the battle) is done in v0.23. Dedicated squadrons with optional tracker pilots, admirals with a grudge and the brig are done in v0.23.1; Ace callsigns, the brig as a transmission and ship repairs in v0.26. Part 3 (offence / defence / utility module slots with reactor power, fleet stores, Pte Vale's research tree and workshop, Research Stations, modules from traders, dark markets and pirates) is done in v0.29.
   - [x] **Part 4, terrain and platforms** (v0.30): asteroid fields and nebulae, three protection modules, orbital defences you build (Orbit tab), Separatist platforms and planetary ion cannons, plus the spacing and balance pass.
   - [x] **Part 5, away events and orbital support** (v0.33): ten Hunker calls with a ten-minute clock and a safe default, fire support you aim in the ground battle, enemy bombardment marked a turn ahead, planetary shields that block it, and Separatist relief fleets that fight you overhead while the ground fight carries on.
@@ -41,6 +45,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 
 ## Ideas (not approved yet)
+- [ ] Battlefields, part 2 (v0.34): Republic supply crates and a dropped LAAT near your deployment zone, craters and smoke where fire support landed, a night or dust-storm version of some maps, and the sci-fi kit's doors and consoles for the boarding maps of space overhaul part 6.
 - [ ] Hunker's calls, part 2 (v0.33): more situations (a defecting droid captain, a civilian convoy caught in the crossfire, a pilot who has to eject over the planet), calls that depend on who is aboard (a story clone on the bridge gets his own line and a better option), and calls for the other officers (Rook on a ground siege, Vale when a prototype module acts up).
 - [ ] Orbital support, part 2 (v0.33): different munitions (a smoke screen that blocks line of sight for a round, a precision shot on one tile that also breaks walls, a LAAT gunship pass along a whole row), a Republic theatre shield building that stops their bombardment over your worlds, and the Spotter's Forward Observer perk making your zone smaller and safer for your own men.
 - [ ] Relief fleets, part 2 (v0.33): intercept one on its way with a second fleet, a spy network (intel 100%) that tells you which world will answer before you attack, and reliefs that bring a named admiral with a grudge.

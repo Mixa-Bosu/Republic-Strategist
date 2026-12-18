@@ -136,6 +136,11 @@ const SLOTS := [Vector2(0, 0), Vector2(-1, -1), Vector2(1, -1), Vector2(0, -2), 
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
 
 
+## The map's environment: open() and open_defence() put a painted sky on it
+## (SpaceSkies, v0.34).
+var _env: Environment
+
+
 func _ready() -> void:
 	visible = false
 	var env := WorldEnvironment.new()
@@ -149,6 +154,7 @@ func _ready() -> void:
 	e.glow_intensity = 0.9
 	e.glow_bloom = 0.08
 	env.environment = e
+	_env = e
 	add_child(env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 150, 0)
@@ -540,6 +546,7 @@ func open(k: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
+	_cam.environment = SpaceSkies.backdrop(self, String(b.get("pid", "")) if String(b.get("pid", "")) != "" else key, _env)
 	if b.planet:
 		_make_planet(b.pid)
 		if b.units.any(func(u): return u.kind == "shieldgen" and u.hull > 0.0):
@@ -575,6 +582,7 @@ func open_defence(pid: String) -> void:
 	key = pid
 	_clear()
 	_build_preview()
+	_cam.environment = SpaceSkies.backdrop(self, pid, _env)
 	_make_planet(pid)
 	_make_terrain(_preview.get("terrain", []))
 	_title.text = ("DEFENCE PLAN · %s" % Game.planets[pid].name).to_upper()

@@ -27,6 +27,7 @@ var _speed_btn: Button
 var _fleet_btn: Button
 var _fleet := 1
 var _terrain_btn: Button
+var _sky_btn: Button
 var _terrain := 0
 const TEST_TERRAIN := [["world", "The world's own"], ["both", "Rocks + nebula"], ["asteroids", "Asteroids"], ["nebula", "Nebula"], ["none", "Open space"]]
 
@@ -101,10 +102,12 @@ func _ready() -> void:
 		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a named admiral, a planetary shield and reinforcements."],
 		["Fleet: Standard", _cycle_fleet, "Which test fleet you bring: Small (Venator + Mixoo-1), Standard (2 Venators, a frigate, Mixoo-1) or Big (5 Venators, a command ship, 2 frigates, Mixoo-1)."],
 		["Terrain: The world's own", _cycle_terrain, "What the test battle's space is like: the world's own charts, an asteroid field and a nebula together, one of the two, or open space."],
+		["Sky: The world's own", _cycle_sky, "The painted sky behind every space battle (v0.34): each world keeps its own, or force Galaxy, Corona or Red eclipse to see them."],
 	])
 	var tsec: Node = body.get_child(body.get_child_count() - 1)
 	_fleet_btn = tsec.get_child(1).get_child(3)
 	_terrain_btn = tsec.get_child(1).get_child(4)
+	_sky_btn = tsec.get_child(1).get_child(5)
 	_section(body, "ORBITAL DEFENCES (v0.30)", [
 		["Orbital research", _orbital_research, "Every project in the Orbital branch is researched: all platform types, the planetary ion cannon and the three terrain modules' schematics."],
 		["Build defences", _orbital_build, "Your home world's orbit slots are filled and in service now: satellites, laser mines, a gun platform and a fire-control relay."],
@@ -416,6 +419,15 @@ func _cycle_terrain() -> String:
 	_terrain = (_terrain + 1) % TEST_TERRAIN.size()
 	_terrain_btn.text = "TERRAIN: %s" % String(TEST_TERRAIN[_terrain][1]).to_upper()
 	return "Test battles: %s." % String(TEST_TERRAIN[_terrain][1]).to_lower()
+
+
+## Space battle skies (v0.34): the world's own, then each painting in turn.
+func _cycle_sky() -> String:
+	var order: Array = [""] + SpaceSkies.SKIES.keys()
+	SpaceSkies.force = order[(order.find(SpaceSkies.force) + 1) % order.size()]
+	var label: String = "The world's own" if SpaceSkies.force == "" else String(SpaceSkies.SKIES[SpaceSkies.force].name)
+	_sky_btn.text = "SKY: %s" % label.to_upper()
+	return "Space battles: %s sky." % label.to_lower()
 
 
 # ---- orbital defences (v0.30)
