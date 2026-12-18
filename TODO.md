@@ -38,7 +38,9 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] Rough space, part 2 (v0.30): more terrain (a debris field from an old battle that hides wrecks worth salvaging, a gravity well that slows jumps out, solar flares that knock out shields for everyone now and then), and terrain you can use on purpose (mines sown inside an asteroid field).
 - [ ] Orbital defences, part 2: a shipyard platform that repairs ships during a battle, a hangar platform that launches its own squadron, naming a platform, and Separatist platforms you can capture instead of destroying (ties in with boarding, part 6).
 - [ ] Odds read-outs elsewhere: the same "Hunker's read" on the holotable when you hover a hostile world with a fleet selected, and for a defence when an enemy fleet is on its way.
-- [ ] Folded side panel (v0.29.2): the arrow tab could glow when something new needs you (a ship waiting for orders, a world you just clicked), and a hotkey to fold it.
+- [ ] Folded side panel: a hotkey to fold it. (The glowing tab is done in v0.31.)
+- [ ] Chime's office, part 2 (v0.31): a **Holonet Relay** building that adds a campaign slot and makes broadcasts cheaper; world events Chime reports on (a festival, a strike, a Separatist propaganda push you have to answer); local voices with names and faces you meet in the hub; Separatist counter-propaganda on worlds next to theirs.
+- [ ] Requisitions, part 2 (v0.31): more stops for Chime (Corellia's shipyards for modules, Kuat for a Venator refit), a rival requisition from another commander that pushes your order back, and High Command directives that pay out in Senate support.
 - [ ] Research, part 2: branches beyond ship modules (ground kit, buildings, intel), Vale's assistants speeding up a project, and Separatist prototypes you can only get by boarding (part 6).
 - [ ] A module's history: a module that has been through battles on a decorated ship gets a small plaque ("Resolute's old batteries").
 - [ ] More squadron types from the Ship Factory or research: Z-95s, ARC-170 recon flights that scout, LAAT gunship flights that help in the orbit zone.
@@ -51,6 +53,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] A "Clear" / filter button on the intel console (only fights, only arrivals).
 
 ## Balance to check
+- [ ] Senate support and Chime's office (v0.31): start 20; claim +5, take +8, core +20, building +1, lost world −8, lost Venator −5; moods every 6 h; −1 per 6 h above 60. Venator 900 credits / 60 supplies / needs 25 / uses 20 (replacement 400 / 30). Campaigns 60-90 credits for +6 to +16 over 24 h, 2 at once (3 promoted). Local voice 150. Beam the word 50 for +15 (cap 60), sympathetic at 30.
 - [ ] v0.30 balance pass: vulture swarm 400 hull / 420 damage (was 640 / 540), Republic tracking against fighters 0.3 (Venator, command ship), 0.55 (frigates), 1.0 (batteries). Frontier posts last 144-216 h (Acolyte), 96-144 h (Warrior), 48-96 h (Master), 24-48 h (Lord). Auto breaks off an attack when the last big ship is under 30% hull. Sim: Venator + Mixoo-1 takes a loose world about 5 times in 6 and a frontier post nearly always; two Venators take a medium world about 2 times in 3; heavy worlds are where they were before platforms.
 - [ ] Orbital defences (v0.30): prices 140 to 380 credits and 15 to 40 supplies, upkeep 1 to 3 a day, the ion cannon 600 / 60 and 6 a day; it fires every 4 minutes for a 1 minute stun. Asteroids cost a big ship 0.6% hull a minute; nebulae cut range by a third.
 - [ ] Spacing (v0.30): 150 map units for every point of ship size between friends, 70% of that between enemies, squadrons 135. Too far, too near?

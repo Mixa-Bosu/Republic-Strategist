@@ -155,6 +155,14 @@ func _ready() -> void:
 		["Complete directives", func(): return _directive("", "done"), "Every accepted directive counts as done: rewards, radio call and all."],
 		["Run out the clock", func(): return _directive("", "fail"), "Every accepted directive runs out of time (a failed directive)."],
 	])
+	_section(body, "CHIME, SENATE & ENVOY (v0.30)", [
+		["Lose a Venator (council)", _dev_lose_venator, "Your first Venator is destroyed for real: Commander Minks calls the council in the hub (click him), and Chime gets promoted and sent off."],
+		["Senate support +20", _dev_support, "Adds 20 Senate support."],
+		["Chime arrives now", _dev_envoy_arrive, "Chime reaches Coruscant or Kamino right away and the requisition office opens."],
+		["Orders ready now", _dev_orders_now, "Everything Chime has on order is delivered now."],
+		["Chime home now", _dev_envoy_home, "Chime is back in the hub right away (the first time, with the Senate's Information Office brief)."],
+		["Finish campaigns now", _dev_campaigns_now, "Every holonet campaign Chime is running finishes now, with all its reputation."],
+	])
 	_section(body, "MUSIC (your own tracks)", [
 		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub) or music_menu (title), .mp3, .ogg or .wav, and it plays instead of ours. It never goes to GitHub."],
 		["Reload music", _reload_music, "Starts the current track again, so a file you just dropped in plays straight away."],
@@ -446,6 +454,71 @@ func _orbital_raid() -> String:
 
 ## A throwaway space battle against a Separatist world of this tier.
 ## Your own music (Casper, Dec 18): open user://music, creating it first.
+## Chime, the Senate and the envoy (v0.30), for real in the campaign.
+func _dev_lose_venator() -> String:
+	for a in Game.armies.duplicate():
+		if a.faction == Game.REPUBLIC and a.get("ship", "") == "venator":
+			Envoy.state().venators[str(a.id)] = String(a.name)
+			Game.armies.erase(a)
+			Envoy.tick(Game._now(), false)
+			Game.changed.emit()
+			return "%s is gone. Commander Minks wants everyone in the hub: click him." % a.name
+	Envoy.state().council = "due"
+	Envoy.state().lost_ship = "Steadfast"
+	Game.changed.emit()
+	return "No Venator left to lose, so the council is just called. Click Commander Minks."
+
+
+func _dev_support() -> String:
+	Senate.add(20, "Developer menu")
+	Game.changed.emit()
+	return "Senate support is %d (%s)." % [Senate.support(), Senate.standing()]
+
+
+func _dev_envoy_arrive() -> String:
+	var s := Envoy.state()
+	if String(s.state) == "home":
+		if not Envoy.unlocked():
+			s.council = "done"
+			s.promoted = true
+		Envoy.send("coruscant", "freighter")
+	if String(s.state) == "out":
+		s.ship_id = -1
+		s.arrive_at = 0.0
+		Envoy.tick(Game._now(), false)
+	return "Chime is at %s: the requisition office is open (Chime's office, Requisitions)." % Game.planets[Envoy.dest()].name if Envoy.there() else "Chime isn't on his way anywhere."
+
+
+func _dev_orders_now() -> String:
+	var n: int = Envoy.state().get("orders", []).size()
+	for o in Envoy.state().get("orders", []):
+		o.ready_at = 0.0
+	Envoy.tick(Game._now(), false)
+	return "%d order%s delivered." % [n, "" if n == 1 else "s"]
+
+
+func _dev_envoy_home() -> String:
+	var s := Envoy.state()
+	if String(s.state) == "home":
+		return "Chime is already home."
+	s.state = "back"
+	s.ship_id = -1
+	s.back_at = 0.0
+	Envoy.tick(Game._now(), false)
+	return "Chime is back in the hub."
+
+
+func _dev_campaigns_now() -> String:
+	var n := 0
+	for pid in Holonet.running():
+		var c: Dictionary = Game.planets[pid].campaign
+		c.until = 0.0
+		c.next_at = 0.0
+		n += 1
+	Holonet.tick(Game._now(), false)
+	return "%d campaign%s finished." % [n, "" if n == 1 else "s"]
+
+
 func _open_music() -> String:
 	DirAccess.make_dir_recursive_absolute("user://music")
 	var dir := ProjectSettings.globalize_path("user://music")

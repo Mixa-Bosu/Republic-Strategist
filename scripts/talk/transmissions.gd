@@ -417,7 +417,8 @@ const KIT_LINES := {
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer"]
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"council", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
@@ -482,6 +483,8 @@ static func speaker(kind: String, dead: Callable) -> String:
 ## One line for this speaker, filled in from info. Falls back to info.text.
 static func line(kind: String, who: String, info: Dictionary) -> String:
 	var pool: Dictionary = LINES.get(kind, KIT_LINES.get(kind, Directives.line_pool(kind)))
+	if pool.is_empty():
+		pool = Envoy.line_pool(kind)   # the council, Chime's trips and broadcasts
 	var opts: Array = pool.get(who, pool.get("*", []))
 	if opts.is_empty():
 		return String(info.get("text", ""))

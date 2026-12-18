@@ -20,7 +20,7 @@ var ship_view: Control
 var armoury: Control
 var research: Control
 var logistics: Control
-var rook: Control
+var office: HolonetOffice   # Chime's holonet office (worlds, Senate, requisitions)
 var dialogue: DialoguePanel
 var story_view: Control
 var difficulty_view: Control
@@ -63,7 +63,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -155,10 +155,19 @@ func _ready() -> void:
 		# Only pop up over the command room; otherwise the Brig button waits.
 		if room.visible and not room.covered.call():
 			brig.open())
-	rook = preload("res://scripts/minks_panel.gd").new()
-	rook.hide()
-	_ui.add_child(rook)
-	room.talk_requested.connect(func(pid): rook.open(pid))
+	# Chime's holonet office (Casper, Dec 18: all the world reputation and
+	# propaganda is his job now, not Minks's).
+	office = HolonetOffice.new()
+	office.hide()
+	_ui.add_child(office)
+	room.talk_requested.connect(func(pid): office.open_world(pid))
+	room.holonet_requested.connect(func(page): office.open(page))
+	logistics.holonet_requested.connect(func(pid):
+		logistics.hide()
+		office.open_world(pid))
+	office.focus_requested.connect(func(pid):
+		office.close()
+		room.fly_to(pid))
 
 	story_view = preload("res://scripts/talk/story_view.gd").new()
 	story_view.hide()
@@ -167,6 +176,8 @@ func _ready() -> void:
 	dialogue = DialoguePanel.new()
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)
+	office.talk_requested.connect(func(id): talk_to(id))
+	dialogue.office_requested.connect(func(): office.open())
 	story_view.talk_requested.connect(talk_to)
 	armoury.talk_requested.connect(func(id): talk_to(id, "hangar" if id == "hunker" else "armoury"))
 	dialogue.closed.connect(func():

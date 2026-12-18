@@ -3,6 +3,36 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.31 (Dec 18): Chime's holonet office, Senate support and requisitions
+Casper's plan for getting new ships, plus two follow-ups: everything about how worlds feel about you moves from Commander Minks to Pte Chime, with proper menus, and the side panel's tab glows when something needs you.
+- **The council.** When your first Venator is destroyed, Commander Minks calls the hub together (he has a "!" and radios in). The company needs another capital ship and High Command won't send one unasked. You're needed at the front, and Minks, Rook and Hunker have their own jobs, so Pte Chime volunteers. A private can't speak for an officer of your rank, so Minks field-promotes him to **Lance Corporal** on the spot. You pick Coruscant or Kamino, and whether he goes on Mixoo-1 (quick, but she leaves the front) or a supply freighter (slower). Old saves that already lost their only Venator get the council once.
+- **Chime can't die:** he never goes into battle. While he's away his hub model is gone, and he radios in when he arrives, when an order is ready and when he's home.
+- **Senate support** (0 to 100, starts at 20). It shows on the top bar from the council on: a small Senate dome and the number. Hover it for the recent changes; click it for Chime's office.
+  - You earn it the way the holonews sees a war: +5 for claiming an unclaimed world, +8 for taking a Separatist one (+20 for a core world), +1 per building, freed prisoners, generals and admirals brought down, and High Command's directives. Losing worlds and ships costs it.
+  - Every 6 hours your worlds' moods reach the Senate: Loyal +1, Friendly +½, Hostile −½, Rebellious −1. Above 60 it cools off by 1 every 6 hours (the Senate has a short memory).
+  - **Standing:** Unknown, Noticed (20), Trusted (40, requisitions 10% cheaper), Favoured (60, 15% and the command ship), Hero of the Republic (80, 25%).
+- **Requisitions.** While Chime is at the office:
+  - **Coruscant** sells warships: a Venator (900 credits, 60 supplies, needs 25 support, uses 20, 8 hours), a frigate, the Inexpugnable command ship (needs 60) and a Ministry-class shuttle. The first Venator after the one you lost is a cheap **replacement** (400 credits, no support needed, 6 hours).
+  - **Kamino** sells a clone squad (it goes to your home garrison), bacta (every wounded clone back on his feet), a dropship, and, in tracker campaigns, express transport (every Dock delivers its next clone now) instead of the squad.
+  - Ships wait at the world they came from. "Bring Chime home" sends Mixoo-1 back, or he catches the freighter.
+- **Chime's holonet office** (Casper: "move all the propaganda management ... and all the reputation related stuff ... give all of this stuff to PTE Chime"). It's a full screen laid out like Vale's research desk. Chime stands on the left and shows as a blue hologram while he's away. Open it from:
+  - the planet panel (**◇ Chime: win this world over**, or **◇ Chime: beam the word here** on an unclaimed world),
+  - a world's mood in Logistics,
+  - the Senate number on the top bar,
+  - his small talk in the hub,
+  - or his radio call.
+- The office has four pages:
+  - **Worlds:** every world you hold, unhappiest first, each with a mood bar from −100 to +100 and what its mood does (income, prices, supplies, what it tells the Senate, how much trouble to expect). It also lists what changed its mood lately.
+    - **Visits:** walk the markets yourself (free, needs a ship in orbit, can go well or badly), meet the officials (15 supplies, +12), or a **relief convoy** (40 credits and 25 supplies, +10, and no unrest there for 24 hours).
+    - **Holonet campaigns** run for 24 hours on one world. Chime runs two at once, three once he's a Lance Corporal. **Hearts and minds** costs 90 credits for +16. **Volunteer drive** costs 60 credits for +6, and the world sends +1 supplies every 30 minutes while it runs. **Stay vigilant** costs 70 credits for +6, with no sabotage, protests or rebel hires while it runs.
+    - **Local voice:** hire someone from the world to speak for you, once (150 credits). Its mood then settles at Friendly (40) instead of Calm (10).
+  - **Unclaimed:** every world nobody holds, nearest first, with what it thinks of the Republic (Unaware, Wary, Curious, Sympathetic). **Beam the word** costs 50 credits for +15, every 12 hours, up to 60. A sympathetic world (30 or more) is claimed in half the time and keeps that goodwill once it's yours.
+  - **Senate** (after the council): your support and standing, everything that moves it, the recent changes, and the **holonet broadcasts** Chime brings back from the Senate's Information Office after his first trip. **Heroes of the Republic** gives +6 support and +3 reputation on every world. **Liberation reels** gives +10 on worlds you took in the last 3 days. **Call to the Outer Rim** makes every unclaimed world sympathetic for 24 hours.
+  - **Requisitions** (after the council): where Chime is, sending him, the office's wares with your standing's discount, and what's on order.
+- **Minks's propaganda panel is gone.** Its three options live on in Chime's office.
+- **The side panel's tab glows** (Casper: yes to the idea). Folded away, the arrow tab pulses gold when a ship is waiting for orders, when you pick something on the map, when High Command is calling, when Chime has news or is at the office, or when a space battle is on. Hover it to see why.
+- **Developer menu:** a new **CHIME, SENATE & ENVOY** section: lose a Venator (council), Senate support +20, Chime arrives now, orders ready now, Chime home now, finish campaigns now.
+- **Help library:** new topics "Chime's holonet office" and "Senate support".
 ## v0.30 (Dec 18): Space overhaul, part 4: rough space, orbital defences, and a balance pass
 Part 4 of Casper's space overhaul, plus three things he asked for after playing: ships that keep their distance, weaker vulture swarms, and Separatists that don't flatten you in the first hour.
 - **Rough space.** Most worlds now have terrain on their battle map, always the same for that world (38 of the 46 have some).

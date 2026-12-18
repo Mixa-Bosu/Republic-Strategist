@@ -42,11 +42,26 @@ const TOPICS := [
 	["Credits and supplies", "Your two currencies", [
 		"[b]Credits[/b] pay for buildings, recruits, ships and modules.",
 		"[b]Supplies[/b] keep buildings running. Every building eats a few supplies a day. If you can't pay, buildings wear down and finally break.",
-		"Logistics (top bar) shows upkeep, branded parts, Hutt loans and how each world feels about you.",
+		"Logistics (top bar) shows upkeep, branded parts, Hutt loans and how each world feels about you (click a world's mood to open Chime's office).",
 	]],
 	["Worlds", "Buildings, reputation and rebels", [
 		"Click one of your worlds and Open planet: each world has building slots (Docks, Infirmaries, defences...).",
-		"Worlds like or dislike you. Liked worlds pay more and send gifts. Hated ones protest, sabotage, and may hire droids. Talk to Commander Minks on the planet panel to win them over.",
+		"Worlds like or dislike you. Liked worlds pay more and send gifts. Hated ones protest, sabotage, and may hire droids. Winning them over is Chime's job: see Chime's holonet office.",
+	]],
+	["Chime's holonet office", "Reputation, propaganda and outreach", [
+		"Pte Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Logistics, the Senate number on the top bar, or by talking to him in the hub.",
+		"[b]Worlds[/b]: every world you hold, unhappiest first, with what its mood does: income, prices, supplies, what it tells the Senate and how much trouble to expect.",
+		"[b]Visits[/b]: walk the markets yourself (free, needs a ship in orbit, can go well or badly), meet the officials (supplies) or send a relief convoy (keeps the world quiet for a day). Each has its own wait.",
+		"[b]Holonet campaigns[/b] run for a day on one world: Hearts and minds (+16 reputation), Volunteer drive (+1 supplies every 30 minutes) or Stay vigilant (no sabotage, protests or rebels). Chime runs two at once, three once he's a Lance Corporal.",
+		"[b]Local voice[/b]: hire someone from the world to speak for you, once. Its mood then settles at Friendly instead of Calm.",
+		"[b]Unclaimed[/b]: worlds nobody holds yet. Beam the word at one before you go. At 30 or more it's sympathetic: claiming it takes half the time, and it keeps the goodwill once it's yours.",
+	]],
+	["Senate support", "Requisitions, standing and broadcasts", [
+		"After your first Venator is lost, Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to Coruscant or Kamino and ask for more. From then on Senate support shows on the top bar (the dome).",
+		"You earn it by claiming and taking worlds, building, freeing prisoners, beating generals and admirals, finishing High Command's directives and keeping your worlds happy. Losing worlds and ships costs it, and above 60 it slowly cools off.",
+		"[b]Standing[/b]: Unknown, Noticed, Trusted (requisitions 10% cheaper), Favoured (15%, and the command ship), Hero of the Republic (25%).",
+		"[b]Requisitions[/b]: send Chime on Mixoo-1 (quick, but she leaves the front) or a supply freighter (slower). While he's there, the office sells ships at Coruscant and troops, transports and bacta at Kamino. Each needs a level of support and some use a little up. The first Venator after the one you lost is a cheap replacement.",
+		"[b]Holonet broadcasts[/b] (after Chime's first trip): Heroes of the Republic, Liberation reels and Call to the Outer Rim, which makes every unclaimed world sympathetic for a day.",
 	]],
 	["Your army", "Tracker sync, docks and the Armoury", [
 		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 30 minutes each).",

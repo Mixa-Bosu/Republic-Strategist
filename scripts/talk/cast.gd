@@ -22,9 +22,9 @@ const CAST := {
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
-	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Command hub",
+	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
-		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it."},
+		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job."},
 	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
@@ -84,7 +84,22 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 
 
 static func info(id: String) -> Dictionary:
+	if Envoy.promoted(id):
+		return _promoted(id)
 	return CAST.get(id, GUESTS.get(id, {}))
+
+
+## Chime after Minks's field promotion (Casper, Dec 18): Lance Corporal,
+## holonet and requisitions.
+static func _promoted(id: String) -> Dictionary:
+	var d: Dictionary = CAST[id].duplicate()
+	var surname := String(d.name).get_slice(" ", String(d.name).get_slice_count(" ") - 1)
+	d.rank = "lance"
+	d.name = "Lance Corporal " + surname
+	d.short = "L/Cpl " + surname
+	d.role = "Holonet & requisitions"
+	d.bio = String(d.bio) + " Field-promoted by Commander Minks to go and ask Coruscant for ships. Came back running the company's holonet broadcasts."
+	return d
 
 
 static func rel_name(v: int) -> String:

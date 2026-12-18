@@ -55,21 +55,7 @@ const LENDER := "the Hutt Cartels"
 
 const REP_NAMES := [[-100, "Rebellious"], [-50, "Hostile"], [-20, "Uneasy"], [10, "Calm"], [40, "Friendly"], [70, "Loyal"]]
 
-## Things to do with Commander Minks to win a world over.
-const TALKS := {
-	"propaganda": {"name": "Run a propaganda campaign", "credits": 60, "supplies": 0, "rep": 8, "cd": 12.0,
-		"minks": "Holo-posters and a broadcast on every channel. Costs a bit, but it reaches everyone. We tell them what the lads are doing for them.",
-		"you": "Do it. Keep it honest, though: what we've done, not what we promise.",
-		"done": "Posters go up across %s. People stop to read them."},
-	"citizens": {"name": "Talk to the citizens yourself", "credits": 0, "supplies": 0, "rep": 5, "cd": 6.0, "risky": true,
-		"minks": "Go down and walk the markets, sir. People like seeing who's in charge. Might get heckled, mind. I'll send Tessek along.",
-		"you": "Get me a shuttle. I'll hear them out.",
-		"done": "You spend the afternoon in the markets of %s, listening."},
-	"officials": {"name": "Meet the local officials", "credits": 0, "supplies": 15, "rep": 12, "cd": 24.0,
-		"minks": "The governor's office wants a meeting. Bring a crate of supplies for their hospitals and they'll remember it.",
-		"you": "Set it up. Bring a crate of supplies as a goodwill gift.",
-		"done": "The governor of %s shakes your hand for the holonews."},
-}
+## (Winning worlds over moved to L/Cpl Chime's holonet office: holonet.gd.)
 
 
 func _init(game) -> void:
@@ -109,7 +95,7 @@ func supply_of(p: Dictionary) -> int:
 		n += 1
 	if r <= -20:
 		n = maxi(0, n - 1)
-	return n
+	return n + Holonet.campaign_supplies(p)   # Chime's volunteer drive
 
 
 func supply_income() -> int:
@@ -169,7 +155,7 @@ func _pay_upkeep(offline: bool) -> void:
 		var p: Dictionary = g.planets[pid]
 		if upkeep_of(p) == 0:
 			continue
-		add_rep(p, -4)
+		add_rep(p, -4, "Upkeep unpaid")
 		for s in p.get("slots", []):
 			if not UPKEEP.has(s.kind) or s.get("broken", false):
 				continue
@@ -344,8 +330,20 @@ func rep(p: Dictionary) -> int:
 	return int(p.rep)
 
 
-func add_rep(p: Dictionary, n: int) -> void:
+## why = a reason for the world's recent-changes list in Chime's office.
+func add_rep(p: Dictionary, n: int, why := "") -> void:
 	p.rep = clampi(rep(p) + n, -100, 100)
+	if why == "" or n == 0:
+		return
+	var log: Array = p.get("rep_log", [])
+	if not log.is_empty() and String(log[0].why) == why and g._now() - float(log[0].at) < 12.0 * 3600.0:
+		log[0].n = int(log[0].n) + n     # a campaign's steps add up in one line
+		log[0].at = g._now()
+	else:
+		log.push_front({"n": n, "why": why, "at": g._now()})
+	if log.size() > 6:
+		log.resize(6)
+	p.rep_log = log
 
 
 func rep_name(p: Dictionary) -> String:
@@ -391,9 +389,11 @@ func _rep_drift() -> void:
 		if p.owner != g.REPUBLIC or not p.has("rep") or randf() > 0.08:
 			continue
 		var r := int(p.rep)
-		if r > 10:
+		# A local voice (Chime's office) keeps a world at Friendly, not Calm.
+		var settle: int = int(Holonet.VOICE.floor) if p.get("voice", false) else 10
+		if r > settle:
 			p.rep = r - 1
-		elif r < 0:
+		elif r < 0 or (p.get("voice", false) and r < settle):
 			p.rep = r + 1
 
 
@@ -404,8 +404,8 @@ func _rebels(offline: bool) -> void:
 		if p.owner != g.REPUBLIC or p.get("kind", "") == "station":
 			continue
 		var r := rep(p)
-		if r > -20:
-			continue
+		if r > -20 or Holonet.calm(p):
+			continue     # (Chime's relief convoys and "Stay vigilant" keep it quiet)
 		if randf() < 0.05:
 			_trouble(p)
 		if r <= -50 and randf() < 0.04 and g.enemies_at(pid).is_empty() and pid != g.HOME:
@@ -427,43 +427,9 @@ func _trouble(p: Dictionary) -> void:
 			g._report("A supply convoy on %s went missing: -%d supplies." % [p.name, took])
 		2:
 			g._report("Protesters block the spaceport on %s. Prices there are going up." % p.name)
-			add_rep(p, -2)
+			add_rep(p, -2, "Protests at the spaceport")
 
 
 func _random_building(p: Dictionary) -> Dictionary:
 	var list: Array = p.get("slots", []).filter(func(s): return UPKEEP.has(s.kind) and not s.get("broken", false))
 	return list[randi() % list.size()] if not list.is_empty() else {}
-
-
-func talk_wait(p: Dictionary, id: String) -> float:
-	return maxf(0.0, float(p.get("talk_cd", {}).get(id, 0.0)) - g._now())
-
-
-## One of Commander Minks's options. Returns the result line.
-func talk(pid: String, id: String) -> String:
-	var p: Dictionary = g.planets[pid]
-	var t: Dictionary = TALKS[id]
-	if p.owner != g.REPUBLIC:
-		return "Only worlds under your command."
-	if talk_wait(p, id) > 0.0:
-		return "Too soon. Try again in %s." % g.duration_text(talk_wait(p, id))
-	if id == "citizens" and g.republic_ships_at(pid).is_empty():
-		return "You need a ship in orbit to go down there."
-	if not spend(price(int(t.credits), p), int(t.supplies)):
-		return "Not enough credits or supplies."
-	if not p.has("talk_cd"):
-		p.talk_cd = {}
-	p.talk_cd[id] = g._now() + float(t.cd) * 3600.0
-	var gain := int(t.rep)
-	var line: String = t.done % p.name
-	if t.get("risky", false):
-		var roll := randf()
-		if roll < 0.2:
-			gain = -2
-			line += " Someone throws a ration bar at you. Not everyone's convinced."
-		elif roll > 0.8:
-			gain = 12
-			line += " A crowd gathers and cheers. Word spreads fast."
-	add_rep(p, gain)
-	g.changed.emit()
-	return "%s Reputation %s%d (%s)." % [line, "+" if gain >= 0 else "", gain, rep_name(p)]

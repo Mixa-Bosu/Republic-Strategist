@@ -163,10 +163,13 @@ The planet screen's **Orbit** tab has four more slots for **orbital defences**, 
 - **Unpaid upkeep:** buildings wear down day by day and finally **break** (they stop working until rebuilt for 60% of their price), and the world's people like you less.
 - **Loans:** the Hutt Cartels lend you credits and supplies (25% interest, 3 days). Pay late and the interest climbs and they send collectors: mercenaries who hail one of your ships, or thugs who raid a world's depots.
 
-## World reputation
+## World reputation, Chime's holonet office and the Senate
 
-Every world you hold has a reputation for you, from Rebellious to Loyal (shown on the planet panel). **Talk with Cmdr. Minks** on the planet panel: run a propaganda campaign (credits), go down and talk to the citizens yourself (free, needs a ship in orbit, might go well or badly) or meet the local officials (supplies). Each has a cooldown.
+Every world you hold has a reputation for you, from Rebellious to Loyal (shown on the planet panel). Winning worlds over is **Pte Chime's** job: open his **holonet office** from the planet panel (**◇ Chime: win this world over**), a world's mood in Logistics, the Senate number on the top bar or his small talk.
 
+- **Worlds:** every world you hold with what its mood does. **Visits** (walk the markets, meet the officials, a relief convoy that keeps a world quiet for a day), day-long **holonet campaigns** (Hearts and minds, Volunteer drive, Stay vigilant; two at once, three once Chime is promoted) and a **local voice** who keeps the world at Friendly instead of Calm.
+- **Unclaimed:** beam the word at a world nobody holds yet. At 30 or more it's sympathetic: claimed in half the time, and it stays friendly.
+- **Senate support** (from the council on): when your first Venator is lost, Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to **Coruscant** (warships) or **Kamino** (troops, transports, bacta) and requisition more. Support comes from claiming and taking worlds, building, happy worlds and High Command; your standing (Unknown to Hero of the Republic) takes up to 25% off requisitions. After his first trip Chime also runs **holonet broadcasts** for the whole sector.
 - Friendly and Loyal worlds: cheaper building, more credits and supplies, and now and then a merchant's gift.
 - Uneasy and Hostile worlds: higher prices, less income, sabotage, missing convoys and protests.
 - Rebellious worlds: rebels secretly hire droid mercenaries who attack your garrison.
@@ -214,7 +217,10 @@ scripts/galaxy.gd         the galaxy data: worlds, regions, hyperspace routes
 scripts/planet_view.gd    planet screen: build slots, docks, infirmary, ships in orbit
 scripts/economy.gd        supplies, upkeep, branded parts, Hutt loans, world reputation
 scripts/logistics_view.gd the Logistics screen (supplies, parts market, debt, worlds)
-scripts/minks_panel.gd    talking with Commander Minks to win a world over
+scripts/holonet.gd        Chime's world visits, campaigns, local voices and outreach
+scripts/holonet_office.gd Chime's holonet office screen (worlds, unclaimed, Senate, requisitions)
+scripts/senate.gd         Senate support, standing and holonet broadcasts
+scripts/envoy.gd          the council, Chime's requisition trips and orders
 scripts/talk/             story clones (cast.gd), their conversations (talks.gd), dialogue box, Story menu, difficulty screen
 scripts/armoury_view.gd   the Armoury (Rook) and Hangar (Hunker)
 scripts/trooper_panel.gd  one clone up close (slides in from the right)

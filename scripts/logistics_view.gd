@@ -4,6 +4,8 @@ extends Control
 ## world you hold feels about you. Opened from the supplies counter in the
 ## command room's top bar.
 
+signal holonet_requested(pid: String)   # a world's mood: Chime's office
+
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 var _body: VBoxContainer
@@ -163,7 +165,7 @@ func _rebuild() -> void:
 		br.add_child(bb)
 
 	# ---- worlds
-	var wp := _panel("YOUR WORLDS", "How each world feels about you, what its buildings cost to run and how they're holding up.")
+	var wp := _panel("YOUR WORLDS", "How each world feels about you (click it for Chime's holonet office), what its buildings cost to run and how they're holding up.")
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		if p.owner != Game.REPUBLIC or p.get("kind", "") == "station":
@@ -175,9 +177,11 @@ func _rebuild() -> void:
 		n.custom_minimum_size.x = 150
 		r.add_child(n)
 		var rv: int = E.rep(p)
-		var mood := UITheme.label("%s (%+d)" % [E.rep_name(p), rv], 15, _rep_col(rv))
+		var mood := UITheme.button("%s (%+d)" % [E.rep_name(p), rv], func(): holonet_requested.emit(pid))
+		mood.flat = true
+		mood.add_theme_color_override("font_color", _rep_col(rv))
 		mood.custom_minimum_size.x = 150
-		mood.set_meta("help", "World reputation. Liked: cheaper and bonus income. Hated: higher prices, trouble and rebels.")
+		mood.set_meta("help", "World reputation. Liked: cheaper and bonus income. Hated: higher prices, trouble and rebels. Click: Chime's holonet office, where you win worlds over.")
 		r.add_child(mood)
 		var up := UITheme.label("Upkeep %d/day  ·  +%d supplies/30 min" % [E.upkeep_of(p), E.supply_of(p)], 14, UITheme.MUTED)
 		up.custom_minimum_size.x = 300

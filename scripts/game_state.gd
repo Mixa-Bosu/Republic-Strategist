@@ -141,6 +141,8 @@ var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
 var admirals := {}           # admiral id -> "dead" / "captured" (see space/admirals.gd)
 var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who lived (they bring a counter)
 var directives := {}         # High Command directives, "army" / "navy" -> state (scripts/directives.gd)
+var senate := {}             # Senate support (scripts/senate.gd)
+var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
@@ -235,6 +237,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	admirals.clear()
 	admiral_grudge.clear()
 	directives.clear()
+	senate.clear()
+	envoy.clear()
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -1158,6 +1162,9 @@ func _process(delta: float) -> void:
 			changed.emit()
 		catch_up(false)
 		Directives.tick(_now(), is_paused())
+		Senate.tick(_now(), is_paused())
+		Envoy.tick(_now(), is_paused())
+		Holonet.tick(_now(), is_paused())
 	if _save_queued:
 		_save_queued = false
 		save_game()
@@ -1333,6 +1340,9 @@ func _settle_pause(now: float) -> void:
 	for b in battles.values():
 		b.last = maxf(b.last, now)
 	Directives.shift(length)   # High Command's deadlines wait too (v0.28)
+	Senate.shift(length)
+	Envoy.shift(length)
+	Holonet.shift(length)
 	pause_ready_at = pause_until + PAUSE_COOLDOWN
 	pause_from = 0.0
 	pause_until = 0.0
@@ -1653,6 +1663,8 @@ func siege_need(pid: String) -> int:
 		return HOME_SIEGE_STEPS
 	if p.owner == HUTT:
 		return 6
+	if p.owner == NEUTRAL and (Senate.sympathy() or Holonet.sympathetic(p)):
+		return 1   # Chime's "Call to the Outer Rim" or his outreach: they want to join
 	return CAPTURE_TURNS.get(p.owner, 3)
 
 
@@ -1775,6 +1787,7 @@ func _update_sieges() -> void:
 		var was: String = p.owner
 		p.owner = holder
 		if holder == REPUBLIC:
+			p.taken_at = _now()   # Chime's liberation reels look for these
 			if not p.has("slots"):
 				p.slots = []
 				for i in SLOT_COUNT:
@@ -1784,7 +1797,7 @@ func _update_sieges() -> void:
 				_report("%s is now under your command! That's their %s gone. Separatist core worlds left: %d." % [p.name, role, core_left()],
 					"captured_core", {"planet": p.name, "role": role, "left": core_left()})
 			else:
-				_log("%s is now under your command!" % p.name, "captured", {"planet": p.name})
+				_log("%s is now under your command!" % p.name, "captured", {"planet": p.name, "was": was})
 			_liberated(pid)
 			for a in rep:
 				a.stance = ""
@@ -1865,6 +1878,7 @@ func _log(text: String, kind := "", info := {}) -> void:
 		message.emit(text)
 	if kind != "":
 		Directives.on_event(kind, d)   # High Command directives count these (after the event's own call)
+		Senate.on_event(kind, d)       # ...and so does the Senate (envoy round)
 
 
 ## Which world a radio message is about (for clicking it to fly there).
@@ -2403,6 +2417,8 @@ func next_plot(id: String) -> Dictionary:
 func has_new_talk(id: String) -> bool:
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
+	if Envoy.has_news(id):
+		return true
 	if not next_plot(id).is_empty():
 		return true
 	if id == "minks" and unmourned() != "":
@@ -2474,6 +2490,7 @@ func save_game() -> void:
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
+		"senate": senate, "envoy": envoy,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2543,6 +2560,8 @@ func load_game() -> bool:
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	directives = data.get("directives", {})
+	senate = data.get("senate", {})
+	envoy = data.get("envoy", {})
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_migrate_modules()

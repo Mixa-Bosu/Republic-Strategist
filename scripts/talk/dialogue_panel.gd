@@ -7,6 +7,7 @@ extends Control
 ## directly, Esc leaves. Clicking works too.
 
 signal closed
+signal office_requested   # Chime: "Let's see the holonet office."
 
 const WIDTH := 900.0
 const TYPE_SPEED := 70.0     # characters a second
@@ -127,6 +128,8 @@ func open(char_id: String, where := "") -> void:
 		return
 	if Directives.is_officer(char_id):
 		_talk = Directives.talk(char_id)   # High Command: directives
+	elif Envoy.urgent(char_id):
+		_talk = Envoy.talk(char_id)        # the council after a lost Venator, Chime's brief
 	elif Game.cast_wounded(char_id):
 		# Wounded: still around, and he'll tell you all about it.
 		var lines: Array = Talks.HURT.get(char_id, Talks.HURT_ANY)
@@ -178,6 +181,9 @@ func _small_talk() -> Dictionary:
 	for q in Talks.ASK.get(_id, []):
 		opts.append([q[0], "ask%d" % i, 0])
 		i += 1
+	if _id == Holonet.WHO:
+		# Chime runs the holonet office: worlds, Senate support, requisitions.
+		opts.push_front(["\"Let's see the holonet office.\"", "!office>", 0])
 	opts.append(["\"That's all.\"", "", 0])
 	var first: String = chat[randi() % chat.size()]
 	var lost := Game.mourning()
@@ -312,9 +318,25 @@ func _choose(i: int) -> void:
 		_gain_rel(int(o[2]))
 	var next := String(o[1])
 	if next.begins_with("!"):
-		# An action first ("!accept>ok"), then the node after ">" (High Command).
-		Directives.act(_id, next.substr(1).get_slice(">", 0))
+		# An action first ("!accept>ok"), then the node after ">" (High
+		# Command, the envoy). A "result" node shows what the action said.
+		var what := next.substr(1).get_slice(">", 0)
 		next = next.get_slice(">", 1)
+		if Directives.is_officer(_id):
+			Directives.act(_id, what)
+		elif what.ends_with("office"):
+			Envoy.act(what)
+			_go(next)
+			office_requested.emit()
+			return
+		else:
+			var res := Envoy.act(what)
+			if next == "result" and res != "":
+				_talk.nodes["result"] = {"say": [res], "opts": [["\"Good work.\"", "", 0]]}
+			elif next == "sent" and res != "" and _talk.nodes.has("sent"):
+				var n: Dictionary = _talk.nodes["sent"].duplicate(true)
+				n.say = ["*" + res] + Array(n.say)
+				_talk.nodes["sent"] = n
 	_go(next)
 
 

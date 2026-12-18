@@ -24,6 +24,7 @@ signal import_requested
 signal planet_requested(pid: String)
 signal brig_requested
 signal research_requested
+signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -68,6 +69,7 @@ var _forecast_hover := false
 var _forecast_out := 0.0
 var _credits_label: Label
 var _supplies_btn: Button
+var _senate_chip: _SenateChip   # Senate support, after the council (v0.30)
 var _brig_btn: Button
 var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
 var _hc_menu: PopupMenu
@@ -88,6 +90,8 @@ var _side: PanelContainer      # the right-side panel (folds away, v0.29.2)
 var _side_tab: _SideTab
 var _side_open := true
 var _side_tw: Tween
+var _side_seen := ""            # the selection last seen with the panel out
+var _side_t := 0.0
 const SIDE_PREFS := "user://ui.cfg"
 var _toast_time := 0.0
 var _end_btn: Button
@@ -405,13 +409,17 @@ func _process(delta: float) -> void:
 	_look_t -= delta
 	if _look_t <= 0.0:
 		_look_t = 1.0
-		_refresh_looks()
+		_refresh_crew()
 	# Now and then the console trooper's station chirps.
 	_beep_timer -= delta
 	if _beep_timer <= 0.0:
 		_beep_timer = randf_range(7.0, 16.0)
 		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	_side_t -= delta
+	if _side_t <= 0.0:
+		_side_t = 0.4
+		_side_attention()
 	_hover_hub()
 	_update_clock()
 	if _core_panel and _core_panel.visible and not _core_hover:
@@ -614,7 +622,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _refresh_crew() -> void:
 	_refresh_looks()
 	for id in _crew:
-		(_crew[id] as Node3D).visible = not Game.cast_dead(id)
+		# (Chime isn't in the hub while he's off on a requisition trip.)
+		(_crew[id] as Node3D).visible = not Game.cast_dead(id) and not Envoy.away(String(id))
 	_refresh_hc()
 
 
@@ -859,6 +868,11 @@ func _build_hud() -> void:
 	_supplies_btn.pressed.connect(func(): logistics_requested.emit())
 	_supplies_btn.set_meta("help", "Supplies: your second currency. Click for Logistics: upkeep, branded parts, loans and how your worlds feel about you.")
 	row.add_child(_supplies_btn)
+	# Senate support (Casper's envoy story, Dec 18): shows from the council on.
+	_senate_chip = _SenateChip.new()
+	_senate_chip.pressed.connect(func(): holonet_requested.emit("senate"))
+	_senate_chip.visible = false
+	row.add_child(_senate_chip)
 	_dock_label = UITheme.label("", 14, UITheme.MUTED)
 	row.add_child(_dock_label)
 	var spacer := Control.new()
@@ -1053,7 +1067,9 @@ func _build_hud() -> void:
 	# Cross or Tallis calling with a directive: click the call to answer.
 	_transmit.speaker_clicked.connect(func(who: String):
 		if Directives.is_officer(who) and String(Directives.of(who).state) in ["offer", "active"]:
-			cast_talk_requested.emit(who))
+			cast_talk_requested.emit(who)
+		elif who == Holonet.WHO:
+			holonet_requested.emit("requisitions" if Envoy.there() else ""))
 	root.add_child(_transmit)
 
 	_core_panel = CoreWorldsPanel.new()
@@ -1170,6 +1186,10 @@ func _refresh_hud() -> void:
 		var debt: int = Game.econ.debt()
 		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
 		_supplies_btn.add_theme_color_override("font_color", UITheme.ACCENT if int(Game.eco.get("arrears", 0)) > 0 or debt > 0 else UITheme.TEXT)
+	if _senate_chip:
+		_senate_chip.visible = campaign and Envoy.unlocked()
+		_senate_chip.text = "%d" % Senate.support()
+		_senate_chip.set_meta("help", Senate.summary())
 	var docks := Game.dock_count()
 	if Game.tracker_path == "":
 		_dock_label.text = ""
@@ -1240,11 +1260,17 @@ func _refresh_hud() -> void:
 		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
 		_army_list.add_child(db)
-	if p.owner == Game.REPUBLIC and Game.phase == "campaign":
-		var tb := UITheme.button("◇ Talk with Cmdr. Minks", func(): talk_requested.emit(selected_planet))
+	# Winning worlds over is Chime's job (Casper, Dec 18): his holonet office.
+	if p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
+		var tb := UITheme.button("◇ Chime: win this world over", func(): talk_requested.emit(selected_planet))
 		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		tb.set_meta("help", "Win this world's people over: propaganda, walking the markets yourself, or meeting the officials.")
+		tb.set_meta("help", "Chime's holonet office: visits, holonet campaigns and a local voice for this world, and what its mood does.")
 		_army_list.add_child(tb)
+	elif p.owner == Game.NEUTRAL and Game.phase == "campaign" and p.get("kind", "") != "station":
+		var ob := UITheme.button("◇ Chime: beam the word here", func(): talk_requested.emit(selected_planet))
+		ob.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		ob.set_meta("help", "Chime's holonet office: tell this unclaimed world about the Republic. A sympathetic world joins in half the time.")
+		_army_list.add_child(ob)
 	if not p.get("captives", []).is_empty():
 		var n := 0
 		for sq in p.captives:
@@ -1334,10 +1360,55 @@ func _place_side(animate: bool) -> void:
 		_side_tw.chain().tween_callback(func(): _side.visible = false)
 
 
+## Folded away and something wants you (Casper, Dec 18: "yes to the glowing
+## tab"): a ship waiting for orders, a new pick on the map, High Command
+## calling, Chime with news or at the requisition office, a space battle.
+func _side_attention() -> void:
+	if _side_tab == null:
+		return
+	var sel := "%s|%s" % [selected_planet, str(selected_army.get("id", "")) if not selected_army.is_empty() else ""]
+	if _side_open:
+		_side_seen = sel
+		_side_tab.set_glow("")
+		return
+	var why := ""
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and Game.needs_orders(a):
+			why = "%s is waiting for orders." % a.name
+			break
+	if why == "" and sel != _side_seen and sel != "|":
+		why = "You picked something on the map: its details are in the panel."
+	if why == "":
+		for id in Directives.OFFICERS:
+			if String(Directives.of(id).state) == "offer":
+				why = "High Command is calling with a directive."
+	if why == "" and (Envoy.has_news(Holonet.WHO) or Envoy.there()):
+		why = "Chime has something for you."
+	if why == "" and not Game.battles.is_empty():
+		why = "A space battle is on."
+	_side_tab.set_glow(why)
+
+
 ## The little arrow tab on the side panel's edge: points right to fold the
-## panel away, left to bring it back.
+## panel away, left to bring it back. Glows gold while folded and something
+## needs you.
 class _SideTab extends Button:
 	var open := true
+	var glow := false
+	var _base_help := ""
+
+	func set_glow(why: String) -> void:
+		if _base_help == "":
+			_base_help = String(get_meta("help", ""))
+		var on := why != ""
+		set_meta("help", (_base_help + " Glowing: " + why) if on else _base_help)
+		if on != glow:
+			glow = on
+			set_process(on)
+			queue_redraw()
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
 
 	func _init() -> void:
 		flat = true
@@ -1349,12 +1420,46 @@ class _SideTab extends Button:
 	func _draw() -> void:
 		var hot := is_hovered()
 		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, Color(0.02, 0.04, 0.07, 0.92))
-		draw_rect(r, UITheme.ORANGE if hot else Color(UITheme.LINE, 0.9), false, 2.0)
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006) if glow else 0.0
+		if glow:
+			for k in 3:
+				var g := float(3 - k) * 3.0
+				draw_rect(r.grow(g), Color(UITheme.GOLD, (0.08 + 0.12 * pulse) * float(k + 1) / 3.0), false, 3.0)
+		draw_rect(r, Color(0.02, 0.04, 0.07, 0.92).lerp(Color(0.25, 0.18, 0.02, 0.95), pulse * 0.6))
+		var edge: Color = UITheme.ORANGE if hot else (UITheme.GOLD if glow else Color(UITheme.LINE, 0.9))
+		draw_rect(r, edge, false, 2.0)
 		var c := size * 0.5
 		var d := 1.0 if open else -1.0
 		var pts := PackedVector2Array([c + Vector2(-4.0 * d, -8.0), c + Vector2(4.0 * d, 0.0), c + Vector2(-4.0 * d, 8.0)])
-		draw_polyline(pts, UITheme.ORANGE if hot else UITheme.TEXT, 2.5, true)
+		draw_polyline(pts, UITheme.ORANGE if hot else (UITheme.GOLD.lightened(0.3 * pulse) if glow else UITheme.TEXT), 2.5, true)
+
+
+## Senate support on the top bar: a small drawn Senate dome and the number.
+## Click: Chime's office, Senate page.
+class _SenateChip extends Button:
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		add_theme_font_size_override("font_size", 16)
+		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			add_theme_color_override(k, UITheme.ORANGE if k == "font_hover_color" else UITheme.GOLD)
+		for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+			var sb := StyleBoxEmpty.new()
+			sb.content_margin_left = 30
+			sb.content_margin_right = 4
+			add_theme_stylebox_override(st, sb)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var col: Color = UITheme.ORANGE if is_hovered() else UITheme.GOLD
+		var c := Vector2(13, size.y * 0.5 + 1)
+		draw_arc(c + Vector2(0, -3), 8.0, PI, TAU, 18, col, 2.0, true)
+		draw_line(c + Vector2(-10, -3), c + Vector2(10, -3), col, 2.0)
+		for x in [-6.0, 0.0, 6.0]:
+			draw_line(c + Vector2(x, -1), c + Vector2(x, 6), col, 2.0)
+		draw_line(c + Vector2(-11, 8), c + Vector2(11, 8), col, 2.0)
+		draw_line(c + Vector2(0, -11), c + Vector2(0, -15), col, 1.5)
 
 
 ## A small heading in the side panel.
