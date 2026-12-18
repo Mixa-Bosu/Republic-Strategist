@@ -54,7 +54,9 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 	elif variant.begins_with("unassigned"):
 		scene = find_scene(UNASSIGNED_MODELS)
 		if variant.contains(":"):
-			var all := find_scene(UNASSIGNED_ALL)
+			# The unassigned regiment (Casper, Dec 18): one file per kit.
+			var kit := String(Bodygroups.decode(variant.get_slice(":", 1)).armour)
+			var all := find_scene([Bodygroups.file_of(kit)] + UNASSIGNED_ALL)
 			if all:
 				scene = all
 	if scene == null:
@@ -68,9 +70,12 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		model.scale = Vector3.ONE * k
 		model.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * k)
 	model.rotation_degrees.y = TROOPER_TURN
-	fix_materials(model, "unassigned_" if variant.begins_with("unassigned") else "")
 	if variant.begins_with("unassigned:"):
-		Bodygroups.apply(model, Bodygroups.decode(variant.get_slice(":", 1)))
+		var b := Bodygroups.decode(variant.get_slice(":", 1))
+		fix_materials(model, Bodygroups.tex_prefixes(b))
+		Bodygroups.apply(model, b)
+	else:
+		fix_materials(model, "unassigned_" if variant.begins_with("unassigned") else "")
 	if medic:
 		_medic_markings(model)
 	# Bone poses only stick once the skeleton is in the scene.
@@ -137,14 +142,19 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 ## If the model's textures weren't found, give it clean armour colours instead of grey.
 ## prefix: look for "<prefix><material>.jpg" first (the unassigned trooper's
 ## plain textures), then "<material>.jpg".
-static func fix_materials(n: Node, prefix := "") -> void:
+## prefix: a texture prefix ("unassigned_") or a list of them, most specific first.
+static func fix_materials(n: Node, prefix: Variant = "") -> void:
+	var prefixes: Array = prefix if prefix is Array else ([prefix] if String(prefix) != "" else [])
 	if n is MeshInstance3D and n.mesh:
 		for i in n.mesh.get_surface_count():
 			var m: Material = n.mesh.surface_get_material(i)
 			if m is BaseMaterial3D and m.albedo_texture == null:
 				var mname: String = m.resource_name.to_lower()
 				# A texture named after the material (e.g. body.jpg) wins.
-				var tex: Texture2D = model_texture(prefix + mname) if prefix != "" else null
+				var tex: Texture2D = null
+				for p in prefixes:
+					if tex == null:
+						tex = model_texture(String(p) + mname)
 				if tex == null:
 					tex = model_texture(mname)
 				if tex:
@@ -168,7 +178,7 @@ static func fix_materials(n: Node, prefix := "") -> void:
 					col = Color("2b2b2b")
 				n.set_surface_override_material(i, mat(col, 0.0, rough))
 	for c in n.get_children():
-		fix_materials(c, prefix)
+		fix_materials(c, prefixes)
 
 
 ## The medic shares the 327th textures, except his attachments sheet has the red crosses.
