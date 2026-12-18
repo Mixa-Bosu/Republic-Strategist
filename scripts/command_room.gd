@@ -84,6 +84,11 @@ var _recruit_btn: Button
 var _cancel_btn: Button
 var _hint: Label
 var _toast: Label
+var _side: PanelContainer      # the right-side panel (folds away, v0.29.2)
+var _side_tab: _SideTab
+var _side_open := true
+var _side_tw: Tween
+const SIDE_PREFS := "user://ui.cfg"
 var _toast_time := 0.0
 var _end_btn: Button
 var _progress: Control
@@ -976,6 +981,20 @@ func _build_hud() -> void:
 	side.offset_top = 92
 	side.offset_bottom = -12
 	root.add_child(side)
+	_side = side
+	# Casper: the whole panel folds away to the right with a little arrow tab
+	# on its edge, and comes back the same way. Remembered between sessions.
+	_side_tab = _SideTab.new()
+	_side_tab.anchor_left = 1
+	_side_tab.anchor_right = 1
+	_side_tab.offset_top = 100
+	_side_tab.offset_bottom = 156
+	_side_tab.set_meta("help", "Fold the side panel away for a clear view of the map, or bring it back.")
+	_side_tab.pressed.connect(func(): set_side_open(not _side_open))
+	root.add_child(_side_tab)
+	var prefs := ConfigFile.new()
+	if prefs.load(SIDE_PREFS) == OK:
+		_side_open = bool(prefs.get_value("hub", "side_open", true))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	side.add_child(col)
@@ -1022,6 +1041,7 @@ func _build_hud() -> void:
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.modulate.a = 0
 	root.add_child(_toast)
+	_place_side(false)
 
 	# The controls hint moved into the help library (Casper, round 18).
 
@@ -1263,6 +1283,78 @@ func _refresh_hud() -> void:
 	_recruit_btn.disabled = Game.credits[Game.REPUBLIC] < Game.SQUAD_COST
 	if _can_move():
 		_hint.text = "Click any world to send %s there. Gold dashes show the route." % selected_army.name
+
+
+## Fold the side panel away (false) or bring it back (true).
+func set_side_open(open: bool, animate := true) -> void:
+	if open == _side_open:
+		return
+	_side_open = open
+	var prefs := ConfigFile.new()
+	prefs.load(SIDE_PREFS)
+	prefs.set_value("hub", "side_open", open)
+	prefs.save(SIDE_PREFS)
+	_place_side(animate)
+
+
+func side_open() -> bool:
+	return _side_open
+
+
+## Slide the panel (and its tab) to where it belongs; folded = just off the
+## right edge of the screen, with the tab left on the edge.
+func _place_side(animate: bool) -> void:
+	if _side == null:
+		return
+	var shift := 0.0 if _side_open else 350.0
+	var lo := -330.0 + shift
+	var tab_right := (lo - 4.0) if _side_open else -6.0
+	var toast_right := -350.0 if _side_open else -20.0
+	_side_tab.open = _side_open
+	_side_tab.queue_redraw()
+	if _side_open:
+		_side.visible = true
+	if _side_tw and _side_tw.is_valid():
+		_side_tw.kill()
+	if not animate:
+		_side.offset_left = lo
+		_side.offset_right = -12.0 + shift
+		_side_tab.offset_left = tab_right - 26.0
+		_side_tab.offset_right = tab_right
+		_toast.offset_right = toast_right
+		_side.visible = _side_open
+		return
+	_side_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_side_tw.tween_property(_side, "offset_left", lo, 0.28)
+	_side_tw.tween_property(_side, "offset_right", -12.0 + shift, 0.28)
+	_side_tw.tween_property(_side_tab, "offset_left", tab_right - 26.0, 0.28)
+	_side_tw.tween_property(_side_tab, "offset_right", tab_right, 0.28)
+	_side_tw.tween_property(_toast, "offset_right", toast_right, 0.28)
+	if not _side_open:
+		_side_tw.chain().tween_callback(func(): _side.visible = false)
+
+
+## The little arrow tab on the side panel's edge: points right to fold the
+## panel away, left to bring it back.
+class _SideTab extends Button:
+	var open := true
+
+	func _init() -> void:
+		flat = true
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var hot := is_hovered()
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color(0.02, 0.04, 0.07, 0.92))
+		draw_rect(r, UITheme.ORANGE if hot else Color(UITheme.LINE, 0.9), false, 2.0)
+		var c := size * 0.5
+		var d := 1.0 if open else -1.0
+		var pts := PackedVector2Array([c + Vector2(-4.0 * d, -8.0), c + Vector2(4.0 * d, 0.0), c + Vector2(-4.0 * d, 8.0)])
+		draw_polyline(pts, UITheme.ORANGE if hot else UITheme.TEXT, 2.5, true)
 
 
 ## A small heading in the side panel.

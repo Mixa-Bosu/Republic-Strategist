@@ -8,6 +8,7 @@ const TOPICS := [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",
 		"Ships fly in real time. Hostile space is slower, and a ship loaded with modules may get stopped and searched on the way.",
+		"[b]Side panel[/b]: the little arrow tab on its left edge folds the whole panel away for a clear view of the map, and brings it back. The game remembers which way you left it.",
 	]],
 	["Reading the map", "Colours, rings and symbols", [
 		"[color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the rest of the Republic, [color=#3d82dc]blue[/color] the Separatists, [color=#a36cd6]purple[/color] the Hutts. Grey worlds are unclaimed. Diamonds are space stations.",
@@ -53,7 +54,7 @@ const TOPICS := [
 	]],
 	["Armour and kits", "What your clones wear", [
 		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF (also Recon), BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Spec Ops (Commando), or the Standard kit for everyone else. The Paratrooper kit is there to pick by hand.",
-		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters, comms and a rangefinder, a kama from Captain, and a jump pack at the top.",
+		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters and a rangefinder, a kama from Captain, a sun visor with comms from Major, and a jump pack at the top. Comms only ever go on with the sun visor: switch comms on and the visor comes with it.",
 		"In the Armoury, click a clone and scroll to [b]Armour & bodygroups[/b]: pick another kit or marking, and switch any part on or off, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
 		"Each company header in the Armoury roster has a [b]Regiment[/b] button: Auto, Unassigned or 327th. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
 		"The story clones of Dawnbreaker Company, and any clone whose tracker unit has \"327\" in its name (or whose company you set to it), wear the [b]327th Star Corps[/b] kits instead. The 327th shows its jobs in paint rather than rank colours: medic red crosses, orange bacta medics, K Company red, Tyto orange.",

@@ -241,7 +241,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	var std: bool = KITS.get(kit, {}).get("std", false)
 	match Classes.of(t):
 		"signaller":
-			b.back = "pack"; b.antenna = true; b.comms = true
+			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
 		"spotter":
 			b.binos = "down"
 		"sniper":
@@ -273,7 +273,6 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	if r <= Ranks.order("warrant"):
 		b.holster = true
 	if r <= Ranks.order("2lt") and std:
-		b.comms = true
 		if b.range == "none":
 			b.range = "up"
 	if r <= Ranks.order("captain"):
@@ -282,6 +281,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.plate = true
 		if std:
 			b.visor = true
+			b.comms = true   # comms hang off the sun visor (Casper: never one without it)
 	if r <= Ranks.order("commander"):
 		b.antenna = true
 		if b.back == "none" or b.back == "pack":
@@ -301,6 +301,14 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
 		for k in own:
 			b[k] = own[k]
+	return comms_rule(b)
+
+
+## Casper (Dec 18): the comms piece only fits on the sun visor, so it never
+## shows on its own.
+static func comms_rule(b: Dictionary) -> Dictionary:
+	if b.get("comms", false) and not b.get("visor", false):
+		b.comms = false
 	return b
 
 
@@ -353,7 +361,7 @@ static func of(t: Dictionary) -> Dictionary:
 				b.back = "pack" if have.pack else "none"
 		elif b.has(k):
 			b[k] = have[k]
-	return b
+	return comms_rule(b)
 
 
 ## A short text key for a set of choices (also keys the Armoury's headshot cache).

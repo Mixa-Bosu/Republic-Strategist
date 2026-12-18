@@ -33,6 +33,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 
 ## Ideas (not approved yet)
+- [ ] Folded side panel (v0.29.2): the arrow tab could glow when something new needs you (a ship waiting for orders, a world you just clicked), and a hotkey to fold it.
 - [ ] Research, part 2: branches beyond ship modules (ground kit, buildings, intel), Vale's assistants speeding up a project, and Separatist prototypes you can only get by boarding (part 6).
 - [ ] A module's history: a module that has been through battles on a decorated ship gets a small plaque ("Resolute's old batteries").
 - [ ] More squadron types from the Ship Factory or research: Z-95s, ARC-170 recon flights that scout, LAAT gunship flights that help in the orbit zone.

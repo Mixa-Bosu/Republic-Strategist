@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.29.2 (Dec 18): Fold-away side panel, comms only with the sun visor
+Two asks from Casper.
+- **The side panel folds away.** A small arrow tab sits on its left edge: click it and the whole panel slides off to the right, leaving the tab on the screen edge to bring it back. Toasts use the freed space, and the game remembers which way you left it.
+- **Comms only go on with the sun visor** (Casper: the comms piece doesn't work on its own). Lieutenants and Captains no longer get comms; Majors and up get the sun visor and comms together, and Signallers get both. In the Armoury, switching comms on brings the visor with it, and taking the visor off takes the comms too. Old saves with comms but no visor just hide the comms.
+
 ## v0.29.1 (Dec 18): High Command off the hub, your picks in the hub, your own music
 Three asks from Casper.
 - **High Command isn't in the hub any more** (Casper: they're not part of Dawnbreaker Company). Cross and Tallis call in by holo-call. While either has a directive waiting or running, a **High Command** button sits in the top bar: gold with a count when something new is waiting, plain while one is running so you can check the clock. With one officer it opens his channel straight away; with both, a short list. Clicking their call on the radio answers it too. Their radio lines now say "open the channel" instead of "come to the terminal".

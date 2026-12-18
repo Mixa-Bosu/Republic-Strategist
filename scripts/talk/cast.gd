@@ -46,7 +46,7 @@ const GUESTS := {
 		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
 	"hc_navy": {"name": "Commodore Tallis", "short": "Cmdre Tallis", "rank": "commander", "role": "High Command · Navy",
 		"look": "hc_blue", "col": "4f9ae8", "start_rel": 0,
-		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "comms": true, "range": "up", "antenna": false},
+		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "comms": true, "visor": true, "range": "up", "antenna": false},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
 }
 
