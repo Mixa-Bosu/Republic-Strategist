@@ -142,6 +142,12 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 ## If the model's textures weren't found, give it clean armour colours instead of grey.
 ## prefix: look for "<prefix><material>.jpg" first (the unassigned trooper's
 ## plain textures), then "<material>.jpg".
+## Materials that share another one's texture (Casper, Dec 18): the eye sits
+## on the face sheet. The ammo pouch has no sheet of its own yet: attachments B
+## (Casper's guess) drew black zigzags on it, the plain kilt sheet looks clean.
+const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "arfkilt"}
+
+
 ## prefix: a texture prefix ("unassigned_") or a list of them, most specific first.
 static func fix_materials(n: Node, prefix: Variant = "") -> void:
 	var prefixes: Array = prefix if prefix is Array else ([prefix] if String(prefix) != "" else [])
@@ -152,11 +158,14 @@ static func fix_materials(n: Node, prefix: Variant = "") -> void:
 				var mname: String = m.resource_name.to_lower()
 				# A texture named after the material (e.g. body.jpg) wins.
 				var tex: Texture2D = null
-				for p in prefixes:
+				for want in [mname, MAT_ALIAS.get(mname, "")]:
+					if want == "":
+						continue
+					for p in prefixes:
+						if tex == null:
+							tex = model_texture(String(p) + want)
 					if tex == null:
-						tex = model_texture(String(p) + mname)
-				if tex == null:
-					tex = model_texture(mname)
+						tex = model_texture(want)
 				if tex:
 					var tm := mat(Color.WHITE, 0.0, 0.6)
 					tm.albedo_texture = tex

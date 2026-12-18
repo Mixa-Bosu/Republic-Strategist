@@ -37,11 +37,11 @@ const KITS := {
 ## The kit each class wears unless the player picks another (Casper can change these).
 const CLASS_KIT := {
 	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "specops",
-	"ordnance": "engineer", "riot": "heavy", "recon": "para",
+	"ordnance": "engineer", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
 }
 
 ## The 327th kit each class wears (the 327th has no engineer, heavy, para or spec ops kit).
-const CLASS_KIT_327 := {"arc": "327_arc", "arf": "327_arf", "barc": "327_barc", "pilot": "327_pilot"}
+const CLASS_KIT_327 := {"arc": "327_arc", "arf": "327_arf", "recon": "327_arf", "barc": "327_barc", "pilot": "327_pilot"}
 
 ## Which parts each kit's model has. Bool parts are on/off; the rest list their choices.
 const KIT_PARTS := {
@@ -141,15 +141,37 @@ const MESHES := {
 }
 
 
+## The regiments a company can be set to in the Armoury (v0.27). Another
+## legion only needs its kits (KITS "reg") and textures, plus a line here.
+const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"]]
+
+
 ## His regiment: "327" for the story cast (Dawnbreaker Company is part of the
-## 327th) and tracker clones in a unit with "327" in its name, else "unassigned".
+## 327th). Otherwise his company's Armoury setting, else "327" when a unit
+## above him has "327" in its name, else "unassigned".
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return "327"
+	var set_to := company_setting(t)
+	if set_to != "":
+		return set_to
 	for k in ["unit_path", "unit_name"]:
 		if String(t.get(k, "")).contains("327"):
 			return "327"
 	return "unassigned"
+
+
+## The regiment his company was set to in the Armoury ("" = Auto).
+static func company_setting(t: Dictionary) -> String:
+	var regs: Dictionary = Game.regiments
+	if regs.is_empty():
+		return ""
+	if String(t.get("tracker_id", "")) == "" and String(t.get("unit_path", "")) == "":
+		return String(regs.get("_untracked", ""))
+	for nm in String(t.get("unit_path", t.get("unit_name", ""))).split(" / "):
+		if regs.has(nm):
+			return String(regs[nm])
+	return ""
 
 
 ## His kit: the one picked in the Armoury, else from his class and regiment.
@@ -233,7 +255,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"arc":
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
 		"arf":
-			b.kilt = true; b.holster = true   # pouch waits for its texture
+			b.kilt = true; b.holster = true; b.pouch = true
 		"barc", "heavy", "para":
 			b.straps = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
@@ -280,6 +302,34 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		for k in own:
 			b[k] = own[k]
 	return b
+
+
+## What a promotion added to his kit, in words ("a pauldron", "green markings").
+## Only parts he hadn't set himself in the Armoury (of() already honours those).
+static func gained(before: Dictionary, after: Dictionary) -> Array:
+	var out := []
+	if after.shoulder != before.shoulder and after.shoulder != "none":
+		out.append("an ARC pauldron" if after.shoulder == "arc" else "a pauldron")
+	for e in [["kama", "a kama"], ["holster", "holsters"], ["comms", "a comms unit"], ["visor", "a sun visor"],
+			["plate", "a rank plate"], ["antenna", "an arm antenna"]]:
+		if after[e[0]] and not before[e[0]]:
+			out.append(e[1])
+	if after.range != before.range and after.range != "none":
+		out.append("a rangefinder")
+	if after.back != before.back and after.back == "cody":
+		out.append("a jump pack")
+	if after.marks != before.marks and after.marks != "none" and not is_327(String(after.armour)):
+		var colour: String = {"sgt": "green", "lt": "blue", "cpt": "red", "com": "yellow"}.get(after.marks, "")
+		if colour != "":
+			out.append("%s markings" % colour)
+	return out
+
+
+## "a, b and c"
+static func list_words(items: Array) -> String:
+	if items.size() <= 1:
+		return "".join(items)
+	return ", ".join(items.slice(0, items.size() - 1)) + " and " + String(items[-1])
 
 
 ## Can this clone take his helmet off? (Hunker never does.)

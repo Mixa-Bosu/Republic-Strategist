@@ -394,7 +394,8 @@ func _rebuild() -> void:
 			for d in tree[co][pl]:
 				n += tree[co][pl][d].size()
 		_list.add_child(_header(String(co).to_upper(), "%d troopers" % n, 0,
-			"A company from your tracker. Everything under it is sorted the same way as on the website." if co != "Not in your tracker" else "Clones the tracker doesn't list (story characters or recruits). Grouped by ship and squad."))
+			"A company from your tracker. Everything under it is sorted the same way as on the website." if co != "Not in your tracker" else "Clones the tracker doesn't list (story characters or recruits). Grouped by ship and squad.",
+			_regiment_button("_untracked" if co == "Not in your tracker" else String(co))))
 		var platoons: Array = tree[co].keys()
 		platoons.sort()
 		for pl in platoons:
@@ -567,7 +568,31 @@ func _ship_line(a: Dictionary) -> String:
 	return "%s. Lovely ship. Let's have a look under the hood." % a.name
 
 
-func _header(title: String, right: String, depth: int, help: String) -> Control:
+## Which regiment's armour a company wears (Casper, v0.27): Auto (a "327"
+## in the unit names means the 327th), Unassigned or the 327th. Clones whose
+## armour you picked by hand keep it; the story cast is always the 327th.
+func _regiment_button(key: String) -> Button:
+	var cur := String(Game.regiments.get(key, ""))
+	var label := ""
+	for r in Bodygroups.REGIMENTS:
+		if r[0] == cur:
+			label = String(r[1])
+	var b := UITheme.button("REGIMENT: " + label.to_upper(), func():
+		var ids := Bodygroups.REGIMENTS.map(func(r): return r[0])
+		var next: String = ids[(ids.find(cur) + 1) % ids.size()]
+		if next == "":
+			Game.regiments.erase(key)
+		else:
+			Game.regiments[key] = next
+		Game.queue_save()
+		Sfx.play("text_blip")
+		_rebuild())
+	b.add_theme_font_size_override("font_size", 13)
+	b.set_meta("help", "Which regiment's armour this company wears. Auto: the 327th if a unit above them has \"327\" in its name, else the unassigned regiment. Clones you gave other armour by hand keep it. The story cast always wears the 327th.")
+	return b
+
+
+func _header(title: String, right: String, depth: int, help: String, extra: Control = null) -> Control:
 	var p := PanelContainer.new()
 	var col: Color = [UITheme.BLUE, Color(UITheme.BLUE, 0.6), Color(UITheme.LINE, 0.4)][depth]
 	var sb := UITheme.box(Color(0.03, 0.07, 0.13, [0.95, 0.7, 0.4][depth]), col, 5, 8)
@@ -582,6 +607,9 @@ func _header(title: String, right: String, depth: int, help: String) -> Control:
 	row.add_child(l)
 	if right != "":
 		row.add_child(UITheme.label(right, 13, UITheme.MUTED))
+	if extra:
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(extra)
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", depth * 18)
 	m.add_child(p)

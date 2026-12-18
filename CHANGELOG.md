@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.27 (Dec 18): New rank, new kit: kit transmissions and a regiment per company
+Casper's answers to the v0.25 questions.
+- **"New kit issued" over the radio:** when a promotion adds something to a clone's armour (a pauldron, his rank's markings, a kama, a jump pack...), Lt. Rook tells you from the Armoury ("There's a pauldron and green markings waiting on his bench"). A story clone radios in about his own new kit, in his own voice: Tessek still has his macrobinoculars, Chime thinks they have to send him to the field now, Torque has already fixed the straps. Parts you switched off in the Armoury aren't announced. They join the catch-up radio when you've been away.
+- **Regiment per company:** every company header in the Armoury roster has a **Regiment** button: Auto, Unassigned or 327th Star Corps. Auto keeps the old rule (a "327" in the unit names means the 327th). Clones whose armour you picked by hand keep it, and the story cast is always the 327th. "Not in your tracker" has one too, for recruits. Saved with the campaign. Another legion only needs its kits, textures and a line in the list.
+- **Recon wears the ARF kit** (both regiments), as Casper asked. The Paratrooper kit stays in the Armour list.
+- **Eyes and pouches:** the right eye now uses the clone face texture (Casper). The ammo pouch uses the plain kilt sheet for now: the second attachments sheet drew black zigzags on it. ARFs wear their pouch again.
+- Casper's fixed K Company Officer model turned out identical to the K Company trooper, so K Company officers already have it (their officer gear comes from rank).
+- Majors keep the Captain's red (Casper).
+
 ## v0.26 (Dec 18): Callsigns, the brig as a transmission, ship repairs
 Three things Casper asked for on top of the space overhaul's part 2.
 - **Ace callsigns:** a dedicated squadron that reaches Ace is given a callsign by the fleet (Stormcrows, Nightjars, Last Word, Lucky Sevens and eight more, all made up, no two squadrons share one). It shows in gold under the squadron in battle, on its card and on the ship's Tactics page, and Sgt Hunker radios it in. You can change it when you rename the squadron. No nose art.

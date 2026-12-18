@@ -124,6 +124,9 @@ var promotions: Array = []   # {name, num, from, to, at}: copy these into your t
 ## tracker's "Import promotions" button. promo_feed is that file's list.
 var sync_promotions := false
 var promo_feed: Array = []
+## Regiment per tracker company (Casper, v0.27): company name -> "unassigned"
+## or "327" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
+var regiments := {}
 const PROMO_FILE := "clone-army-promotions.json"
 var last_drop_day := ""      # local date of the last daily supply drop
 var drop_streak := 0
@@ -217,6 +220,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 			e.xp = int(diff().enemy_xp)
 	promotions.clear()
 	promo_feed.clear()
+	regiments.clear()
 	generals_down.clear()
 	admirals.clear()
 	admiral_grudge.clear()
@@ -2251,7 +2255,7 @@ func save_game() -> void:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "admirals": admirals,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
 		"admiral_grudge": admiral_grudge,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -2318,6 +2322,7 @@ func load_game() -> bool:
 	difficulty = data.get("difficulty", "warrior")
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
+	regiments = data.get("regiments", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	space_results.clear()
@@ -2358,7 +2363,9 @@ func award_xp(t: Dictionary, n: int) -> void:
 		return
 	t.xp -= _promo_need(t.rank)
 	var old: String = t.rank
+	var kit_before := Bodygroups.of(t)
 	t.rank = PROMO_LADDER[i + 1]
+	_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
 	if sync_promotions and String(t.get("tracker_id", "")) != "":
@@ -2368,6 +2375,23 @@ func award_xp(t: Dictionary, n: int) -> void:
 		write_promo_file()
 	if not _quiet:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
+
+
+## New rank, new kit (Casper, v0.27): when a promotion adds armour parts, Rook
+## says so from the Armoury, or the story clone radios in about it himself.
+func _kit_issued(t: Dictionary, before: Dictionary) -> void:
+	if not TrooperRig.look_for(t).begins_with("clone_unassigned:"):
+		return
+	var gear := Bodygroups.gained(before, Bodygroups.of(t))
+	if gear.is_empty():
+		return
+	var words := Bodygroups.list_words(gear)
+	var info := {"name": String(t.name), "rank": rank_info(t.rank).n, "gear": words}
+	var kind := "kit"
+	if String(t.get("cast", "")) != "":
+		kind = "kit_self"
+		info.who = String(t.cast)
+	_log("%s was issued %s with his promotion to %s." % [t.name, words, rank_info(t.rank).n], kind, info)
 
 
 ## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.

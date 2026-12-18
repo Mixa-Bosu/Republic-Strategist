@@ -55,6 +55,9 @@ const SPEAKERS := {
 	"ship_repaired": ["hunker", "minks"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
+	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
+	"kit": ["rook", "minks"],
+	"kit_self": ["minks"],
 }
 
 ## Typing-blip pitch per speaker, so each one sounds a bit different.
@@ -338,11 +341,38 @@ const LINES := {
 	},
 }
 
+## New rank, new kit (v0.27). {name}, {rank}, {gear}.
+const KIT_LINES := {
+	"kit": {
+		"rook": ["{name} made {rank}. There's {gear} waiting on his bench in the Armoury. He'll earn it.",
+			"Promotion for {name}. I've laid out {gear} for him. Don't let it go to his head.",
+			"{name}'s a {rank} now. Armoury issued {gear}. Looks the part, at least."],
+		"minks": ["{name} has made {rank}, sir. He's been issued {gear}. Proud of him."],
+		"*": ["{name} was issued {gear} with his promotion to {rank}."],
+	},
+	"kit_self": {
+		"tessek": ["Made {rank}, sir. They handed me {gear}. Still got my macrobinoculars, don't worry.",
+			"{rank} Tessek, reporting. New kit: {gear}. I'll try not to scratch it."],
+		"pike": ["{rank} Pike, sir. They gave me {gear}. Doesn't change how I stitch you lot up.",
+			"New rank, new kit: {gear}. Still the one carrying the bacta, though."],
+		"vale": ["{rank} Vale, sir. I checked the issue form twice: {gear}. All regulation.",
+			"Promotion processed, sir: {gear}, as per standing orders."],
+		"chime": ["I got {gear}! Now they HAVE to send me to the field, right sir?",
+			"{rank} Chime! Look at me, {gear}. Bet Vale's jealous."],
+		"sully": ["Got {gear} with the new rank, sir. Feels heavier than it looks.",
+			"{rank} Sully. Thanks, sir. They gave me {gear}. I'll wear it well."],
+		"torque": ["Got {gear} with the rank. Already adjusted the straps. They were wrong.",
+			"{rank} Torque. New kit's fine: {gear}. I'd have built it better."],
+		"*": ["{name} here, sir: made {rank}. They issued me {gear}."],
+	},
+}
+
+
 ## Catch-up after you've been away (v0.20): the order things are told in,
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
-	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined"]
+	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined", "kit_self", "kit"]
 const CATCHUP_MAX := 6
 const MANY := {
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
@@ -356,6 +386,7 @@ const MANY := {
 	"launch": "Their fleets launched {n} times while you were gone.",
 	"counter": "{n} counter-attacks while you were away. We held what we could.",
 	"ambush": "Droid holdouts hit us {n} times while you were away.",
+	"kit": "{n} of the lads were promoted while you were away, sir. Their new kit is waiting in the Armoury.",
 }
 
 ## How the plain fleet-comms speaker shows when nobody on the team is left.
@@ -376,7 +407,9 @@ static func catch_up(missed: Array, dead: Callable) -> Array:
 			continue
 		var list: Array = by_kind[kind]
 		var last: Dictionary = list[-1]
-		var who := speaker(kind, dead)
+		var who := String(last.get("who", ""))   # a story clone speaking for himself
+		if who == "" or dead.call(who):
+			who = speaker(kind, dead)
 		var text := ""
 		if list.size() > 1 and MANY.has(kind):
 			text = String(MANY[kind]).replace("{n}", str(list.size()))
@@ -403,7 +436,7 @@ static func speaker(kind: String, dead: Callable) -> String:
 
 ## One line for this speaker, filled in from info. Falls back to info.text.
 static func line(kind: String, who: String, info: Dictionary) -> String:
-	var pool: Dictionary = LINES.get(kind, {})
+	var pool: Dictionary = LINES.get(kind, KIT_LINES.get(kind, {}))
 	var opts: Array = pool.get(who, pool.get("*", []))
 	if opts.is_empty():
 		return String(info.get("text", ""))

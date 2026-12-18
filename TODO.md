@@ -8,9 +8,9 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits). Another regiment only needs its textures: the kits pick textures by name prefix.
-- [ ] **Regiment textures still missing:** `ammopouch` (the ARF's ammo pouch is flat white, so it starts off) and `right_eye` (eyes are a flat dark colour). Major has no marking set of his own (wears the Captain's red; the tracker's Major colour is orange).
-- [ ] **Republic High Command models:** both are in the game files (v0.24). Casper picks what they're for.
-- [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game), and the K Company Officer file holds every part twice (the K Company trooper is used instead). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
+- [ ] **Ammo pouch texture:** the pouch (ARF, 327th kits, Bly's bandolier) uses the plain kilt sheet as a stand-in. Its own `ammopouch` texture would fix it.
+- [ ] **High Command directives (Casper picked this, Dec 18):** an Army officer (red) and a Navy officer (blue) in the hub set timed goals (ground and space) for rewards. Both models are in the game files since v0.24.
+- [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -24,13 +24,12 @@ What's still open for Republic Strategist. Ticked items move to
   - [ ] **Part 4, terrain and platforms:** asteroid fields, nebulae, ion cannons and Separatist defence platforms; modules that protect against them; Republic defence platforms built like planet structures (credits and supplies).
   - [ ] **Part 5, away events and orbital support:** Sgt Hunker radios a choice every 30-60 minutes of a battle (about 10 minutes to answer, a safe default if you don't); holding orbit gives your landing bombardment support, and enemy reinforcements can arrive in space while you fight on the ground.
   - [ ] **Part 6, boarding:** board crippled frigates and capitals with a detachment: a long ship-interior map (hallway kit), catch their commander before he reaches an escape pod. On a heavy world's flagship that commander is the admiral (for now a crippled flagship in a won battle hands the admiral over automatically).
-- [ ] Scout and Phase 1.5 helmets: the regiment textures include `helmet_scout` and `p15helm`, but none of the models has those meshes. If Casper has the models, they become two more kits.
 - [ ] **Story Script Write-Out:** I want to write out the entire story, start to finish for the characters and cast.
 - [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus, you can assign him to a ship to "pay more attention to" or something).
 - [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)
 - [ ] A loyalty mission at the end of each story clone's storyline.
 - [ ] Supply convoys between worlds that pirates can raid.
-- [ ] Story clones talking about their new kit when they're promoted (the kit itself changes with rank as of v0.25), and Tessek's macrobinoculars (the ARF model has none).
+- [ ] Tessek's macrobinoculars (the ARF model has none). Story clones radio about their new kit as of v0.27.
 - [ ] Actual blaster models (Casper can source these).
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 

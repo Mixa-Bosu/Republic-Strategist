@@ -1517,7 +1517,9 @@ func _update_core_badge() -> void:
 ## Your team radios in. Only while you're zoomed in on the map; otherwise it
 ## waits a little, and the plain message shows as a toast meanwhile.
 func _on_radio(kind: String, info: Dictionary) -> void:
-	var who := Transmissions.speaker(kind, Game.cast_dead)
+	var who := String(info.get("who", ""))   # a story clone speaking for himself (v0.27)
+	if who == "" or Game.cast_dead(who):
+		who = Transmissions.speaker(kind, Game.cast_dead)
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
 	# Answers to your own orders play even zoomed out (v0.20).
 	var force := kind == "wait" or kind == "intel_bought"
