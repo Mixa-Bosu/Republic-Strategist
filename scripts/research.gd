@@ -18,8 +18,9 @@ const BRANCHES := {
 	"defence": {"name": "Defence", "icon": "shields", "about": "Defence modules: plating, shields, repair teams and point defence."},
 	"flight": {"name": "Flight ops", "icon": "launch", "about": "Carrier modules and better deck crews."},
 	"systems": {"name": "Systems", "icon": "scan", "about": "Reactors, the workshop and salvage."},
+	"orbital": {"name": "Orbital", "icon": "orbit", "about": "Defence platforms for your worlds, and gear for asteroid fields, nebulae and ion fire."},
 }
-const BRANCH_ORDER := ["weapons", "defence", "flight", "systems"]
+const BRANCH_ORDER := ["weapons", "defence", "flight", "systems", "orbital"]
 
 ## Working Research Stations needed before a tier can be researched.
 const STATIONS_FOR_TIER := [0, 0, 1, 2]
@@ -95,6 +96,25 @@ const NODES := {
 		"needs": ["s_fab1"], "gives": [], "perk": "fab_2", "about": "The workshop builds two modules at once."},
 	"s_salvage": {"name": "Salvage analysis", "branch": "systems", "tier": 2, "row": 2, "hours": 4.0, "credits": 320, "supplies": 28,
 		"needs": [], "gives": [], "perk": "salvage", "about": "Wrecks you salvage after a won battle sometimes give up a schematic you don't have."},
+	# ---- orbital (part 4): platforms over your worlds, and gear for rough space
+	"o_ion": {"name": "Ion minefields", "branch": "orbital", "tier": 1, "row": 0, "hours": 1.5, "credits": 160, "supplies": 12,
+		"needs": [], "gives": [], "perk": "orb_ion", "about": "Lets you sow ion mines over your worlds: they strip the shields off whatever comes close."},
+	"o_platform": {"name": "Gun platforms", "branch": "orbital", "tier": 2, "row": 0, "hours": 4.5, "credits": 360, "supplies": 32,
+		"needs": ["o_ion"], "gives": [], "perk": "orb_platform", "about": "Lets you build shielded gun platforms: the heavy guns of a world's defence."},
+	"o_armour": {"name": "Reinforced platforms", "branch": "orbital", "tier": 3, "row": 0, "hours": 8.0, "credits": 600, "supplies": 55,
+		"needs": ["o_platform"], "gives": [], "perk": "orb_armour", "about": "Everything you have in orbit gets 30% more hull and shields."},
+	"o_crews": {"name": "Orbital construction crews", "branch": "orbital", "tier": 1, "row": 1, "hours": 2.0, "credits": 180, "supplies": 15,
+		"needs": [], "gives": [], "perk": "orb_crews", "about": "Orbital defences are assembled in half the time and repaired twice as fast."},
+	"o_relay": {"name": "Fire-control relays", "branch": "orbital", "tier": 2, "row": 1, "hours": 4.0, "credits": 320, "supplies": 28,
+		"needs": ["o_crews"], "gives": [], "perk": "orb_relay", "about": "Lets you build a targeting satellite: +15% damage for everything of yours over that world."},
+	"o_cannon": {"name": "Planetary ion cannon", "branch": "orbital", "tier": 3, "row": 1, "hours": 10.0, "credits": 760, "supplies": 70,
+		"needs": ["o_relay"], "gives": [], "perk": "orb_cannon", "about": "Lets you build a Planetary Ion Cannon on a world's surface: it leaves attacking capital ships dead in space."},
+	"o_deflect": {"name": "Particle deflectors", "branch": "orbital", "tier": 1, "row": 2, "hours": 1.5, "credits": 150, "supplies": 12,
+		"needs": [], "gives": ["deflectors"], "about": "A utility module: big ships can cross asteroid fields without tearing their hulls open."},
+	"o_nebula": {"name": "Hardened sensors", "branch": "orbital", "tier": 1, "row": 3, "hours": 1.5, "credits": 150, "supplies": 12,
+		"needs": [], "gives": ["nebsensors"], "about": "A utility module: sensors and shield projectors that keep working inside a nebula."},
+	"o_harden": {"name": "Ion-hardened circuits", "branch": "orbital", "tier": 2, "row": 3, "hours": 4.0, "credits": 300, "supplies": 28,
+		"needs": ["o_nebula"], "gives": ["hardening"], "about": "A utility module: ion mines and planetary ion cannons do half as much to this ship."},
 }
 
 const PERKS := {
@@ -107,6 +127,12 @@ const PERKS := {
 	"fab_1": "Workshop 30% faster",
 	"fab_2": "Two workshop build lines",
 	"salvage": "Schematics from salvaged wrecks",
+	"orb_ion": "Ion minefields can be built over your worlds",
+	"orb_platform": "Gun platforms can be built over your worlds",
+	"orb_armour": "Orbital defences: +30% hull and shields",
+	"orb_crews": "Orbital defences assembled in half the time, repaired twice as fast",
+	"orb_relay": "Fire-control relays can be built over your worlds",
+	"orb_cannon": "Planetary Ion Cannons can be built on your worlds",
 }
 
 ## How long the workshop takes to build a module, by tier (seconds).
@@ -117,6 +143,14 @@ const TRADER_MARKUP := 1.5
 const SCHEMATIC_MARKUP := 2.2
 ## Fitting away from a shipyard: a courier brings the module (credits).
 const COURIER_FEE := 40
+
+
+## The name of the project that gives a perk ("Gun platforms").
+static func perk_project(perk: String) -> String:
+	for id in NODES:
+		if NODES[id].get("perk", "") == perk:
+			return NODES[id].name
+	return perk
 
 
 static func node(id: String) -> Dictionary:

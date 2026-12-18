@@ -344,6 +344,79 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 				var r1 := 0.85 if k % 2 == 0 else 0.6
 				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * r0, c + Vector2(cos(a), sin(a)) * s * r1, col, w * 1.2)
 			ci.draw_circle(c, s * 0.16, col)
+		"asteroids", "deflectors":
+			# Rocks (with a deflector arc in front of them for the module).
+			for k in [[-0.45, 0.25, 0.34], [0.35, 0.45, 0.24], [0.2, -0.35, 0.28], [-0.5, -0.5, 0.14]]:
+				var o: Vector2 = P.call(k[0], k[1])
+				var rr: float = s * float(k[2])
+				var pts := PackedVector2Array()
+				for j in 7:
+					var a := TAU * j / 7.0 + float(k[0]) * 3.0
+					pts.append(o + Vector2(cos(a), sin(a)) * rr * (0.78 + 0.22 * sin(j * 2.3 + float(k[1]) * 5.0)))
+				if id == "asteroids":
+					ci.draw_colored_polygon(pts, col)
+				else:
+					ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color(col, 0.7), w * 0.8, true)
+			if id == "deflectors":
+				ci.draw_arc(P.call(0.0, 1.5), s * 1.75, PI * 1.25, PI * 1.75, 20, col, w * 1.4)
+		"nebula", "nebsensors":
+			# A gas cloud (with a sensor sweep through it for the module).
+			for k in [[-0.4, 0.1, 0.42], [0.2, -0.2, 0.5], [0.5, 0.25, 0.34], [-0.05, 0.4, 0.36]]:
+				ci.draw_arc(P.call(k[0], k[1]), s * float(k[2]), 0, TAU, 18, Color(col, 0.75 if id == "nebula" else 0.5), w * 0.9)
+			if id == "nebsensors":
+				ci.draw_arc(P.call(0, 0.05), s * 0.2, 0, TAU, 12, col, w * 1.2)
+				for k in 4:
+					var a := TAU * k / 4.0
+					ci.draw_line(P.call(cos(a) * 0.32, 0.05 + sin(a) * 0.32), P.call(cos(a) * 0.9, 0.05 + sin(a) * 0.9), col, w * 1.2)
+		"hardening", "ionmines", "ioncannon":
+			# An ion bolt: caged (hardened circuits), on a mine, or out of a gun.
+			var bolt := PackedVector2Array([P.call(0.12, -0.6), P.call(-0.25, 0.05), P.call(0.05, 0.05), P.call(-0.12, 0.6), P.call(0.28, -0.1), P.call(-0.02, -0.1)])
+			if id == "hardening":
+				ci.draw_colored_polygon(bolt, col)
+				ci.draw_polyline(PackedVector2Array([P.call(-0.8, -0.8), P.call(0.8, -0.8), P.call(0.8, 0.8), P.call(-0.8, 0.8), P.call(-0.8, -0.8)]), Color(col, 0.8), w * 1.2, true)
+				for x in [-0.8, 0.8]:
+					ci.draw_line(P.call(x, -0.35), P.call(x * 1.25, -0.35), Color(col, 0.8), w)
+					ci.draw_line(P.call(x, 0.35), P.call(x * 1.25, 0.35), Color(col, 0.8), w)
+			elif id == "ionmines":
+				ci.draw_arc(c, s * 0.62, 0, TAU, 20, Color(col, 0.8), w * 1.1)
+				for k in 6:
+					var a := TAU * k / 6.0
+					ci.draw_line(c + Vector2(cos(a), sin(a)) * s * 0.62, c + Vector2(cos(a), sin(a)) * s * 0.9, col, w)
+				ci.draw_colored_polygon(PackedVector2Array([P.call(0.08, -0.4), P.call(-0.2, 0.04), P.call(0.03, 0.04), P.call(-0.08, 0.4), P.call(0.2, -0.06), P.call(-0.02, -0.06)]), col)
+			else:
+				ci.draw_arc(P.call(0, 0.95), s * 0.6, PI, TAU, 14, col, w * 1.3)
+				ci.draw_line(P.call(-0.9, 0.95), P.call(0.9, 0.95), Color(col, 0.6), w)
+				ci.draw_line(P.call(-0.12, 0.4), P.call(-0.12, -0.25), col, w * 1.2)
+				ci.draw_line(P.call(0.12, 0.4), P.call(0.12, -0.25), col, w * 1.2)
+				ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.95), P.call(0.2, -0.5), P.call(-0.2, -0.5)]), col)
+		"mines":
+			# A cannon mine: a spiked ball.
+			ci.draw_circle(c, s * 0.34, col)
+			for k in 8:
+				var a := TAU * k / 8.0
+				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * 0.34, c + Vector2(cos(a), sin(a)) * s * 0.85, col, w * 1.1)
+		"sat":
+			# Laser satellites: a body with two solar wings, one behind it.
+			ci.draw_rect(Rect2(P.call(-0.2, -0.3), Vector2(0.4, 0.6) * s), col)
+			ci.draw_rect(Rect2(P.call(-0.9, -0.2), Vector2(0.55, 0.4) * s), Color(col, 0.75))
+			ci.draw_rect(Rect2(P.call(0.35, -0.2), Vector2(0.55, 0.4) * s), Color(col, 0.75))
+			ci.draw_line(P.call(0, 0.3), P.call(0, 0.8), col, w * 1.2)
+			ci.draw_circle(P.call(0.62, -0.68), s * 0.12, Color(col, 0.6))
+		"platform":
+			# A gun platform: a deck with two towers.
+			ci.draw_rect(Rect2(P.call(-0.85, 0.2), Vector2(1.7, 0.3) * s), col)
+			for x in [-0.55, 0.55]:
+				ci.draw_rect(Rect2(P.call(x - 0.16, -0.3), Vector2(0.32, 0.5) * s), col)
+				ci.draw_line(P.call(x, -0.3), P.call(x + (0.3 if x > 0 else -0.3), -0.8), col, w * 1.3)
+			ci.draw_line(P.call(-0.5, 0.5), P.call(0, 0.85), Color(col, 0.6), w)
+			ci.draw_line(P.call(0.5, 0.5), P.call(0, 0.85), Color(col, 0.6), w)
+		"comsat":
+			# A relay: a dish and the waves it sends.
+			ci.draw_arc(P.call(-0.25, 0.25), s * 0.5, PI * 0.75, PI * 1.75, 14, col, w * 1.4)
+			ci.draw_line(P.call(-0.25, 0.25), P.call(0.1, -0.1), col, w)
+			ci.draw_circle(P.call(0.1, -0.1), s * 0.1, col)
+			for k in 2:
+				ci.draw_arc(P.call(0.1, -0.1), s * (0.42 + 0.3 * k), -PI * 0.5, 0.0, 10, Color(col, 0.75 - 0.25 * k), w)
 		_:
 			ci.draw_arc(c, s * 0.5, 0, TAU, 20, col, w)
 
@@ -357,6 +430,8 @@ static func ship_glyph(kind: String) -> String:
 			return "fighter"
 		"battery":
 			return "battery"
+		"platform", "sat", "mines", "ionmines", "comsat", "ioncannon":
+			return kind
 		"shieldgen":
 			return "planet_shield"
 	return "frigate"

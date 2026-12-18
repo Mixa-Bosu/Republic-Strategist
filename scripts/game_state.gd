@@ -28,6 +28,7 @@ const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
+	"ioncannon": {"name": "Planetary Ion Cannon", "cost": 600, "about": "A surface gun that reaches orbit. In a battle over this world it knocks out an attacking capital ship's shields and leaves her dead in space for a minute, every four minutes. One per world. Needs research."},
 	"lab": {"name": "Research Station", "cost": 350, "about": "Pte Vale's research runs 25% faster for every working station (up to four). One station unlocks the Mk II projects, two unlock Mk III. One per world."},
 }
 const FACTORY_TURNS := 4
@@ -225,6 +226,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 		planets[pid].fleet = guard_fleet(pid)
 		for e in planets[pid].fleet:
 			e.xp = int(diff().enemy_xp)
+	_soften_frontier()
+	flags.frontier30 = true
 	promotions.clear()
 	promo_feed.clear()
 	regiments.clear()
@@ -786,16 +789,24 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 
 ## An enemy fleet arrives. If it brings warships and you have ships there, it's a space battle.
 func _enemy_arrives(a: Dictionary, path: Array) -> void:
+	# A world of yours with guns in orbit fights back, ships or no ships.
+	var guns: bool = not a.get("ships", []).is_empty() and orbital_guard(a.planet)
 	if not armies_at(a.planet, REPUBLIC).is_empty():
 		path.clear()
 		var rep_ships := republic_ships_at(a.planet)
-		if not a.get("ships", []).is_empty() and not rep_ships.is_empty():
+		if rep_ships.is_empty() and guns:
+			_begin_space(a.planet, "defence")
+		elif not a.get("ships", []).is_empty() and not rep_ships.is_empty():
 			# A lone ship may think twice about taking on famous ones.
 			if a.squads.size() <= 1 and a.ships.size() <= 1 and fear_at(a.planet) >= 3:
 				_report("A lone %s ship took one look at your fleet at %s and fled." % [FACTION_NAME[a.faction], planets[a.planet].name])
 				_retreat(a)
 				return
 			_begin_space(a.planet, "defence")
+		return
+	if guns:
+		path.clear()
+		_begin_space(a.planet, "defence")
 		return
 	if not path.is_empty():
 		a.hop = lane_turns(a.planet, path[0])
@@ -855,7 +866,196 @@ func build_problem(planet_id: String, kind: String) -> String:
 		return "Needs a %s (%s)." % [econ.PARTS[part].name, econ.PARTS[part].brand]
 	if kind == "lab" and planets[planet_id].get("slots", []).any(func(sl): return sl.kind == "lab"):
 		return "One Research Station per world."
+	if kind == "ioncannon":
+		if not lab.has_perk("orb_cannon"):
+			return "Needs research: %s." % Research.perk_project("orb_cannon")
+		if planets[planet_id].get("slots", []).any(func(sl): return sl.kind == "ioncannon"):
+			return "One Planetary Ion Cannon per world."
 	return ""
+
+
+# ================================================================ orbital defences
+## (Casper, space overhaul part 4: "for defence platforms make it something
+## you build like how you can add structures to planets... the same kind of
+## vibe for the defence side of the house, but it costs supplies and
+## credits.") The types and their numbers are in scripts/space/orbitals.gd.
+
+## A world's orbital defences. Yours: Orbitals.SLOTS slots, {} = empty, else
+## {kind, hull (0-1), ready_at}. A Separatist world's: [{kind, hull}], rolled
+## from its defence tier. Nobody else has any.
+func orbitals(pid: String) -> Array:
+	var p: Dictionary = planets.get(pid, {})
+	if p.is_empty() or p.get("kind", "") == "station":
+		return []
+	if p.owner == REPUBLIC:
+		if p.get("orbitals_of", "") != REPUBLIC or not p.has("orbitals"):
+			p.orbitals = Orbitals.fresh()
+			p.orbitals_of = REPUBLIC
+		return p.orbitals
+	if p.owner == CIS:
+		if p.get("orbitals_of", "") != CIS or not p.has("orbitals"):
+			roll_orbitals(pid)
+		return p.orbitals
+	return []
+
+
+func roll_orbitals(pid: String) -> void:
+	var p: Dictionary = planets[pid]
+	p.orbitals = Orbitals.roll_enemy(String(p.get("tier", "medium")), pid in Galaxy.cis_core_ids(), pid in Galaxy.STRONGHOLDS, _tier_extra())
+	p.orbitals_of = CIS
+
+
+## Built and assembled: it fights.
+func orbital_ready(o: Dictionary) -> bool:
+	return o.get("kind", "") != "" and _now() >= float(o.get("ready_at", 0.0))
+
+
+func orbital_seconds_left(o: Dictionary) -> float:
+	return maxf(0.0, float(o.get("ready_at", 0.0)) - _now())
+
+
+func orbital_cost(pid: String, kind: String) -> int:
+	return econ.price(int(Orbitals.info(kind).cost), planets[pid])
+
+
+## Assembly time (research: construction crews halve it).
+func orbital_minutes(kind: String) -> float:
+	return float(Orbitals.info(kind).minutes) * (0.5 if lab.has_perk("orb_crews") else 1.0)
+
+
+## Why you can't build this over that world right now ("" = you can).
+func orbital_problem(pid: String, kind: String) -> String:
+	var t: Dictionary = Orbitals.info(kind)
+	var need: String = t.get("needs", "")
+	if need != "" and not lab.has_perk(need):
+		return "Needs research: %s." % Research.perk_project(need)
+	if t.get("one", false) and orbitals(pid).any(func(o): return o.get("kind", "") == kind):
+		return "One per world."
+	if battles.has(pid):
+		return "Not while there's a battle overhead."
+	if credits[REPUBLIC] < orbital_cost(pid, kind):
+		return "Not enough credits."
+	if econ.supplies() < int(t.supplies):
+		return "Needs %d supplies." % int(t.supplies)
+	return ""
+
+
+func build_orbital(pid: String, slot: int, kind: String) -> bool:
+	var p: Dictionary = planets[pid]
+	var list := orbitals(pid)
+	if p.owner != REPUBLIC or slot < 0 or slot >= list.size() or not list[slot].is_empty() or orbital_problem(pid, kind) != "":
+		return false
+	var t: Dictionary = Orbitals.info(kind)
+	econ.spend(orbital_cost(pid, kind), int(t.supplies))
+	var mins := orbital_minutes(kind)
+	list[slot] = {"kind": kind, "hull": 1.0, "ready_at": _now() + mins * 60.0, "building": true}
+	_log("Crews are assembling %s over %s: in service in %s." % [String(t.name).to_lower(), p.name, duration_text(mins * 60.0)])
+	changed.emit()
+	return true
+
+
+## Take one down: half its supplies come back (less if it's shot up).
+func scrap_orbital(pid: String, slot: int) -> int:
+	var list := orbitals(pid)
+	if planets[pid].owner != REPUBLIC or slot < 0 or slot >= list.size() or list[slot].is_empty() or battles.has(pid):
+		return -1
+	var o: Dictionary = list[slot]
+	var back := int(round(int(Orbitals.info(o.kind).supplies) * Orbitals.SCRAP_BACK * clampf(float(o.get("hull", 1.0)), 0.0, 1.0)))
+	econ.add_supplies(back)
+	list[slot] = {}
+	changed.emit()
+	return back
+
+
+## Does this world have guns of its own that can fight off ships (ready
+## satellites, mines or platforms, or surface batteries)?
+func orbital_guard(pid: String) -> bool:
+	var p: Dictionary = planets[pid]
+	if p.owner != REPUBLIC:
+		return false
+	if int(p.get("defence", 0)) > 0:
+		return true
+	return orbitals(pid).any(func(o): return orbital_ready(o) and o.kind in Orbitals.ARMED)
+
+
+## Supplies a day your orbital defences over this world cost.
+func orbital_upkeep(p: Dictionary) -> int:
+	if p.get("owner", "") != REPUBLIC or p.get("orbitals_of", "") != REPUBLIC:
+		return 0
+	var n := 0
+	for o in p.get("orbitals", []):
+		if o.get("kind", "") != "":
+			n += int(Orbitals.info(o.kind).upkeep)
+	return n
+
+
+## Assembly crews finish. (Runs with the buildings.)
+func _run_orbitals(now: float) -> bool:
+	var did := false
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != REPUBLIC or p.get("orbitals_of", "") != REPUBLIC:
+			continue
+		for o in p.get("orbitals", []):
+			if o.get("building", false) and now >= float(o.get("ready_at", 0.0)):
+				o.erase("building")
+				var nm := String(Orbitals.info(o.kind).name)
+				_log("%s over %s: assembled and in service." % [nm, p.name], "orbital_ready", {"what": nm.to_lower(), "planet": p.name})
+				did = true
+	return did
+
+
+## Repair crews patch damaged platforms between battles (every income step).
+func _repair_orbitals() -> void:
+	var rate := Orbitals.REPAIR_PER_STEP * (2.0 if lab.has_perk("orb_crews") else 1.0)
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != REPUBLIC or p.get("orbitals_of", "") != REPUBLIC or battles.has(pid):
+			continue
+		for o in p.get("orbitals", []):
+			if o.get("kind", "") != "" and float(o.get("hull", 1.0)) < 1.0:
+				o.hull = minf(1.0, float(o.get("hull", 1.0)) + rate)
+
+
+## A battle over a world is over: write the platforms' damage back and strike
+## off the ones that were destroyed (yours and theirs).
+func orbitals_after(b: Dictionary) -> void:
+	var p: Dictionary = planets.get(b.pid, {})
+	if p.is_empty() or b.get("test", false):
+		return
+	var mine: bool = p.owner == REPUBLIC
+	var list: Array = orbitals(b.pid)
+	var lost := []
+	var dead := {}
+	for u in b.units:
+		if mine and u.has("build_slot") and u.hull <= 0.0:
+			var s: Dictionary = p.slots[int(u.build_slot)]
+			if s.get("kind", "") == "ioncannon":
+				s.broken = true
+				s.cond = 0.0
+				lost.append("the Planetary Ion Cannon")
+		if not u.has("orb_slot") or int(u.orb_slot) >= list.size() or (u.side == REPUBLIC) != mine:
+			continue
+		var i := int(u.orb_slot)
+		if list[i].is_empty():
+			continue
+		if u.hull <= 0.0:
+			dead[i] = true
+			if mine:
+				lost.append(String(Orbitals.info(list[i].kind).name).to_lower())
+		else:
+			list[i].hull = clampf(u.hull / maxf(1.0, u.max_hull), 0.05, 1.0)
+	if mine:
+		for i in dead:
+			list[i] = {}
+		if not lost.is_empty():
+			_report("Orbital defences lost over %s: %s." % [p.name, ", ".join(lost)], "orbital_lost", {"what": ", ".join(lost), "planet": p.name})
+	elif p.owner == CIS and not dead.is_empty():
+		var keep := []
+		for i in list.size():
+			if not dead.has(i):
+				keep.append(list[i])
+		p.orbitals = keep
 
 
 ## Put a wounded trooper in an infirmary bed.
@@ -1025,6 +1225,8 @@ func _run_buildings() -> bool:
 						_log("%s left the infirmary on %s, back on his feet." % [t.name, p.name], "healed", {"name": t.name, "planet": p.name})
 					s.patients.erase(pt)
 					did = true
+	if _run_orbitals(now):
+		did = true
 	if _run_ships(now):
 		did = true
 	return did
@@ -2354,6 +2556,11 @@ func load_game() -> bool:
 				planets[pid].fleet = guard_fleet(pid)
 		if not planets[pid].has("fleet"):
 			planets[pid].fleet = guard_fleet(pid)
+	# Saves from before v0.30: thin out the frontier once (see _soften_frontier).
+	if not flags.get("frontier30", false):
+		flags.frontier30 = true
+		if _soften_frontier() > 0:
+			_log("Intel: the Separatist worlds nearest your lines are only thinly held. Now is the time to strike.")
 	hold = false
 	_run_buildings()
 	changed.emit()
@@ -2685,6 +2892,76 @@ func _set_tier(pid: String, tier: String, why: String, hours := 0.0) -> void:
 		p.erase("tier_until")
 	p.fleet_plan = DefenceTiers.roll_fleet(tier, pid in Galaxy.cis_core_ids(), pid in Galaxy.STRONGHOLDS, _tier_extra())
 	p.planet_shield = DefenceTiers.roll_shield(tier)
+	# Orbital defences come with the tier. A freshly taken world has none yet,
+	# and a fleet drawn away leaves its platforms where they are.
+	if why == "captured":
+		p.orbitals = []
+		p.orbitals_of = CIS
+	elif why != "drawn_away" or p.get("orbitals_of", "") != CIS:
+		roll_orbitals(pid)
+
+
+## The opening of a campaign (v0.30; Casper: "the separatists are way too
+## strong to begin with"): Separatist worlds within two jumps of Republic
+## space are frontier posts, thinly held for the first days (hours of game
+## time, by difficulty), so your first fleet has something it can take.
+## After that they firm up like any other loose world.
+const FRONTIER_HOURS := {"acolyte": [144.0, 216.0], "warrior": [96.0, 144.0], "master": [48.0, 96.0], "lord": [24.0, 48.0]}
+const FRONTIER_JUMPS := 2
+
+
+## Separatist worlds within `jumps` lanes of anything the Republic holds
+## (a trade station on the way doesn't count as a jump). Never core worlds
+## or fortresses.
+func frontier_worlds(jumps := FRONTIER_JUMPS) -> Array:
+	var dist := {}
+	var todo := []
+	for pid in planets:
+		# (Your home world counts from the first minute, before you've landed.)
+		if planets[pid].owner == REPUBLIC or pid == HOME:
+			dist[pid] = 0
+			todo.append(pid)
+	var out := []
+	while not todo.is_empty():
+		var at: String = todo.pop_front()
+		for l in planets[at].links:
+			if not planets.has(l) or dist.has(l):
+				continue
+			var q: Dictionary = planets[l]
+			var d: int = int(dist[at]) + (0 if q.get("kind", "") == "station" else 1)
+			if d > jumps:
+				continue
+			dist[l] = d
+			if q.owner == CIS and not (l in Galaxy.cis_core_ids()) and not (l in Galaxy.STRONGHOLDS):
+				out.append(l)
+			todo.append(l)
+	return out
+
+
+## Thins out the frontier (see FRONTIER_HOURS). Worlds with a battle on,
+## heavy ones, and ones that are loose for a reason of their own are left as
+## they are. Returns how many it changed.
+func _soften_frontier() -> int:
+	var span: Array = FRONTIER_HOURS.get(difficulty, FRONTIER_HOURS.warrior)
+	var n := 0
+	for pid in frontier_worlds():
+		var p: Dictionary = planets[pid]
+		if battles.has(pid) or p.get("tier", "") == "heavy" or p.get("tier_why", "") in ["frontier", "captured", "drawn_away"]:
+			continue
+		_set_tier(pid, "loose", "frontier", randf_range(float(span[0]), float(span[1])))
+		# A frontier post never rates a capital ship: frigates and small fry only.
+		var plan: Array = p.fleet_plan.filter(func(e): return not (e.kind in DefenceTiers.CAPITALS))
+		if not plan.is_empty() and not plan.any(func(e): return e.get("flag", false)):
+			for e in plan:
+				if e.kind in DefenceTiers.MEDIUMS:
+					e.flag = true
+					break
+		if plan.is_empty():
+			plan = [{"kind": "gunboat"}, {"kind": "vulture"}]
+		p.fleet_plan = plan
+		p.fleet = _roll_guard(pid)
+		n += 1
+	return n
 
 
 func _tier_extra() -> int:
@@ -3022,7 +3299,7 @@ func _begin_space(pid: String, kind: String, only_army: Dictionary = {}) -> void
 	var b: Dictionary = space.start_at(pid, kind, only_army)
 	var ours := republic_ships_at(pid)
 	_report("⚔ Space battle over %s!" % planets[pid].name, "battle",
-		{"planet": planets[pid].name, "ship": ours[0].name if not ours.is_empty() else "the fleet"})
+		{"planet": planets[pid].name, "ship": ours[0].name if not ours.is_empty() else ("the orbital defences" if planets[pid].owner == REPUBLIC else "the fleet")})
 	if not _quiet:
 		space_battle.emit(b.key)
 	changed.emit()
@@ -3062,6 +3339,8 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 	else:
 		if planets[b.pid].owner == REPUBLIC:
 			_report("We lost the space battle over %s. Their troops are landing!" % pname, "space_lost", {"planet": pname})
+		elif b.get("broke_off", false):
+			_report("Our fleet broke off the attack over %s and is falling back for repairs. Beaten, but not lost." % pname, "space_lost", {"planet": pname})
 		else:
 			_report("Our fleet was beaten over %s." % pname, "space_lost", {"planet": pname})
 	changed.emit()
@@ -3132,6 +3411,7 @@ func ship_retreat(a: Dictionary) -> void:
 
 
 func _repair_ships() -> void:
+	_repair_orbitals()
 	for a in armies:
 		if a.faction != REPUBLIC or not a.has("ship") or not a.has("hull") or in_transit(a) or a.has("repair"):
 			continue

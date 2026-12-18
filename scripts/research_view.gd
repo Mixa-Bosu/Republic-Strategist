@@ -532,7 +532,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 		var m: Dictionary = Galaxy.MODULES[mid]
 		col.add_child(UITheme.label("Schematic: %s  (%s slot%s)  ·  %s" % [m.name, Galaxy.SLOT_NAMES[m.slot], ", draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else "", m.about], 13, UITheme.GOLD, true))
 	if n.has("perk"):
-		col.add_child(UITheme.label("Fleet-wide, for good: %s." % Research.PERKS[n.perk], 13, UITheme.GOLD, true))
+		col.add_child(UITheme.label("For good: %s." % Research.PERKS[n.perk], 13, UITheme.GOLD, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)

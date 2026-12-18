@@ -21,9 +21,9 @@ extends RefCounted
 var g   # the Game autoload
 
 const START_SUPPLIES := 120
-const UPKEEP := {"dock": 4, "infirmary": 3, "factory": 6, "lab": 5}    # supplies per day
+const UPKEEP := {"dock": 4, "infirmary": 3, "factory": 6, "lab": 5, "ioncannon": 6}    # supplies per day
 const WORLD_UPKEEP := 1                                         # per world with buildings
-const BUILD_SUPPLIES := {"dock": 20, "infirmary": 15, "factory": 35, "lab": 30}
+const BUILD_SUPPLIES := {"dock": 20, "infirmary": 15, "factory": 35, "lab": 30, "ioncannon": 60}
 const WEAR_PER_DAY := 34.0          # condition lost on a day the upkeep isn't paid
 const REPAIR_SHARE := 0.6           # rebuilding a broken building: 60% of its price
 const REQUISITION := [25, 90]       # 25 supplies for 90 credits
@@ -128,7 +128,7 @@ func upkeep_of(p: Dictionary) -> int:
 			n += UPKEEP[s.kind]
 	if n > 0:
 		n += WORLD_UPKEEP
-	return n
+	return n + g.orbital_upkeep(p)   # platforms in orbit (part 4)
 
 
 func daily_upkeep() -> int:
@@ -177,6 +177,12 @@ func _pay_upkeep(offline: bool) -> void:
 			if s.cond <= 0.0:
 				s.broken = true
 				g._report("⚠ The %s on %s broke down: no supplies for its upkeep." % [g.BUILDINGS[s.kind].name, p.name], "broke", {"building": g.BUILDINGS[s.kind].name, "planet": p.name})
+		# Platforms in orbit go unserviced too (never below a fifth).
+		if g.orbital_upkeep(p) > 0:
+			for o in p.get("orbitals", []):
+				if o.get("kind", "") != "":
+					var h := float(o.get("hull", 1.0))
+					o.hull = minf(h, maxf(0.2, h - 0.2 * clampf(share * 1.5, 0.35, 1.0)))
 	g._report("⚠ Short %d supplies for upkeep. Buildings are wearing down." % short)
 
 

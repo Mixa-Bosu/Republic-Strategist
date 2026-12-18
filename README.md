@@ -69,6 +69,12 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **Grudges and the brig:** an admiral who escapes brings a counter to the way you beat them next time. A captured one waits in your brig until you hand them to Republic Intelligence (intel on Separatist core worlds) or ransom them through the Hutts (credits, and you'll meet again).
 - **Command wheel:** click one of your ships (or its picture in the fleet strip) and a wheel opens around it: orders on the inner ring (move, engage, hold, collect pods, retreat, doctrine, focus camera), abilities on the outer ring with their cooldowns. Hover a slice to read what it does.
 - **How well a world is defended:** every Separatist world is **Loose**, **Medium** or **Heavy**. Loose worlds were just captured, or their fleet was drawn away to prepare an offensive: usually no capital ship, maybe one frigate and some small fry. Find them with intel (your scouts tell you when they spot one). Medium worlds are the usual: at least one capital ship (up to three), frigates and small fry. Heavy worlds are their core worlds and Dooku's fortresses: up to six capital ships around a big flagship, a planetary shield, and reinforcements that arrive after an hour and a half. The planet panel shows the tier and why, once you have 50% intel.
+- **Rough space:** most worlds have terrain on their battle map (the planet panel's SPACE line says what). **Asteroid fields** slow big ships to half speed and scrape their hulls, but squadrons fly through untouched and the rocks soak up fire from outside. **Nebulae** cut gun range by a third, stop shields recharging and hide ships from a distance. Three utility modules answer them: particle deflectors, hardened sensors and ion-hardened circuits.
+- **Orbital defences:** Separatist worlds have satellites, minefields and gun platforms in orbit (nothing over loose worlds, a ring of platforms and a planetary ion cannon over core worlds and fortresses). The ion cannon leaves your biggest ship dead in space for a minute, every four minutes. You can build your own: see Buildings.
+- **Elbow room:** ships keep about a ship's length apart and ease away from each other when crowded, so a melee stays readable.
+- **Hunker's read:** once you know a world's ships (50% intel), the Siege order card says how the fight looks: good odds, even fight, outgunned or badly outgunned.
+- **Frontier posts:** the Separatist worlds nearest your space are thinly held for the first days of a campaign (no capital ship, no platforms). Take them while you can.
+- **Breaking off:** on Auto, the last big ship of a losing attack pulls out at 30% hull and takes the fleet home with her. You lose the battle, not the ship.
 - **Win the space stage** in any of three ways (the objectives panel under the title shows how each is going; click one to look at it):
   - **Break their flagship:** cripple or destroy it and their fleet runs. Escorts near it soak up some of the hits until you deal with them.
   - **Hold orbit:** get your ships into the orbit zone (the ring in front of the planet) and keep it to yourselves for 45 minutes (loose), 75 (medium) or 2 hours (heavy). Contested time doesn't count, and they win ground back while they hold it.
@@ -145,7 +151,9 @@ Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your 
 
 ## Buildings
 
-Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded), **Ship Factory** (ARC-170s and new hulls) and **Research Station** (one per world: faster research, and the higher research tiers).
+Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive here), **Infirmary** (3 beds, 5 when upgraded), **Ship Factory** (ARC-170s and new hulls) and **Research Station** (one per world: faster research, and the higher research tiers). With the research done, a **Planetary Ion Cannon** (one per world) leaves the biggest attacking ship dead in space every few minutes.
+
+The planet screen's **Orbit** tab has four more slots for **orbital defences**, paid in credits and supplies with a daily upkeep: defence satellites (anti-fighter), laser minefields, ion minefields (strip shields), gun platforms (the heavy guns) and a fire-control relay (+15% damage for everything of yours there). A world with armed defences fights back even when none of your ships are in orbit. Survivors are repaired over time, and scrapping one gives half its supplies back. The Orbital branch of the research tree unlocks the bigger ones.
 
 ## Supplies, parts and debt
 
@@ -257,6 +265,7 @@ assets/                   your art, models and music
 - Droid gunboat: ["droid gun ship"](https://skfb.ly/oVB9U) by [bruhepic925](https://sketchfab.com/bruhepic925), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Y-wing: ["Y-Wing - by Silvia Nanni"](https://skfb.ly/QAUB) by [AIV](https://sketchfab.com/aiv), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-wing: ["Republic V-wing Starfighter"](https://skfb.ly/oIEI7) by [DrEgguin](https://sketchfab.com/DrEgguin), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- Gun platform, defence satellites, laser and ion mines, fire-control relay: from ["Star Wars: Package 1"](https://skfb.ly/6wKrX) by [Daniel](https://sketchfab.com/DanielAndersson), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Snowy cliffs (Mygeeto battles): ["Rock terrain with melting snow"](https://skfb.ly/oEBFn) by Lassi Kaukonen, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - Console font: [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) by Carrois Type Design, [SIL Open Font License 1.1](assets/fonts/ShareTechMono-OFL.txt).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).

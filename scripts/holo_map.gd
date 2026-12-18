@@ -33,6 +33,12 @@ const SHIP_MODELS := {
 	"v19": ["res://assets/models/v19_torrent.glb"],
 	"pirate_frigate": ["res://assets/models/cr120.glb"],
 	"corsair": ["res://assets/models/cr120.glb"],
+	# Orbital defences ("Star Wars: Package 1" by Daniel, CC BY).
+	"platform": ["res://assets/models/platform.glb"],
+	"sat": ["res://assets/models/ld12.glb"],
+	"mines": ["res://assets/models/mine_laser.glb"],
+	"ionmines": ["res://assets/models/mine_ion.glb"],
+	"comsat": ["res://assets/models/comsat.glb"],
 }
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const TERRITORY_RADIUS := 150.0           # map units each world tints around it

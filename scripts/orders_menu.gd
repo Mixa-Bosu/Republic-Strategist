@@ -135,6 +135,12 @@ func _build() -> void:
 		card.title = NAMES[o]
 		card.text = blurb(army, o)
 		card.why = why_not(army, o)
+		if o == "siege":
+			# Sgt Hunker's read on the fight (v0.30), once their fleet is known.
+			var odds: Dictionary = Game.space.odds(pid, Game.armies_at(pid, Game.REPUBLIC).filter(func(m): return m.get("ship", "") != "" and not Game.in_transit(m)))
+			if not odds.is_empty() and not Game.enemy_ships_at(pid).is_empty():
+				card.note = "HUNKER'S READ: %s\n\"%s\"" % [odds.word, odds.text]
+				card.note_col = odds.col
 		card.picked.connect(_pick)
 		row.add_child(card)
 		_cards[o] = card
@@ -179,6 +185,8 @@ class _Card extends PanelContainer:
 	var title := ""
 	var text := ""
 	var why := ""
+	var note := ""              # a coloured line under the text (the odds on SIEGE)
+	var note_col := Color.WHITE
 	var _hover := false
 	var _icon: Control
 
@@ -221,6 +229,10 @@ class _Card extends PanelContainer:
 		var d := UITheme.label(text, 13, UITheme.MUTED, true)
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(d)
+		if note != "":
+			var nl := UITheme.label(note, 12, note_col, true)
+			nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(nl)
 		if why != "":
 			var w := UITheme.label(why, 12, Color("ff8a80"), true)
 			w.mouse_filter = Control.MOUSE_FILTER_IGNORE

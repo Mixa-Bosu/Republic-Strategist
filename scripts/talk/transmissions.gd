@@ -58,6 +58,9 @@ const SPEAKERS := {
 	"schematic_found": ["vale", "tessek"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
+	# v0.30 orbital defences
+	"orbital_ready": ["torque", "hunker", "minks"],
+	"orbital_lost": ["hunker", "rook", "minks"],
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
@@ -346,6 +349,24 @@ const LINES := {
 		"tessek": ["Report's in from Intelligence, sir. {admiral} gave us {worlds}."],
 		"*": ["Republic Intelligence questioned {admiral}. Intel: {worlds}."],
 	},
+	"orbital_ready": {
+		"torque": [
+			"Orbital crews reporting from {planet}, sir: {what}, assembled, tested and switched on. Anything that drops out of hyperspace there gets a warm welcome.",
+			"{planet}'s new {what}: in service. Bolted it down myself. Well, supervised.",
+		],
+		"hunker": ["New toys in orbit at {planet}, sir: {what}, all lit up. Nobody's sneaking past that."],
+		"minks": ["Sir, {planet} reports its new {what} in service."],
+		"*": ["In service over {planet}: {what}."],
+	},
+	"orbital_lost": {
+		"hunker": [
+			"We lost hardware over {planet}, sir: {what}. Gave a good account of itself first.",
+			"Bad news from {planet}: {what}, gone. We'll need to put new ones up.",
+		],
+		"rook": ["The clankers shot down our {what} over {planet}. Rebuild it. They'll be back."],
+		"minks": ["Sir, the attack on {planet} cost us orbital defences: {what}."],
+		"*": ["Orbital defences lost over {planet}: {what}."],
+	},
 	"prisoner_ransom": {
 		"rook": [
 			"The Hutts paid {credits} for {admiral}. I'd have kept the prisoner. We'll be shooting at that one again.",
@@ -396,7 +417,7 @@ const KIT_LINES := {
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
-	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer"]
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer"]
 const CATCHUP_MAX := 6
 const MANY := {
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",

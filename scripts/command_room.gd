@@ -1392,6 +1392,23 @@ func _planet_facts(pid: String) -> void:
 		row.call("PEOPLE", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
 	if int(p.get("defence", 0)) > 0:
 		row.call("DEFENCE", str(p.defence), Color("7fd4ff"))
+	# Part 4: what the space around the world is like (the charts are no secret),
+	# and what you have built in its orbit.
+	var terr: Array = SpaceTerrain.for_world(pid)
+	if not terr.is_empty() and not Game.is_station(pid):
+		var tips := []
+		var seen := {}
+		for z in terr:
+			if not seen.has(z.kind):
+				seen[z.kind] = true
+				tips.append("%s: %s Ships fitted with %s are protected." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name])
+		row.call("SPACE", SpaceTerrain.describe(terr), Color(SpaceTerrain.KINDS[terr[0].kind].col).lightened(0.15), "\n".join(tips))
+	if p.owner == Game.REPUBLIC:
+		var orb: Array = Game.orbitals(pid)
+		var built := Orbitals.describe(orb, {})
+		if built != "":
+			row.call("ORBIT", built.substr(0, 1).to_upper() + built.substr(1), Color("7fd4ff"),
+				"Orbital defences fight in the space battle when this world is attacked, even with no fleet of yours here. Build them on the world's Orbit tab.")
 	var core := Galaxy.core_info(pid)
 	if not core.is_empty():
 		var cis: bool = pid in Galaxy.cis_core_ids()
@@ -1789,6 +1806,12 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			var why := Game.tier_reason(pid)
 			if why != "":
 				_army_list.add_child(UITheme.label(why, 11, UITheme.MUTED, true))
+			# What they have built in orbit (part 4).
+			var orb := Orbitals.describe(Game.orbitals(pid), {})
+			var ol := UITheme.label("⬢ In orbit: %s" % orb if orb != "" else "⬢ No orbital defences", 13, col if orb != "" else UITheme.MUTED, true)
+			ol.set_meta("help", "Mines sit out in front, satellites hunt fighters, gun platforms ring the orbit zone and a fire-control relay makes all of them hit harder. A planetary ion cannon leaves your biggest ship dead in space for a minute, every four minutes: kill it early or fit Ion-hardened circuits. What you destroy stays destroyed until they rebuild.")
+			ol.mouse_filter = Control.MOUSE_FILTER_PASS
+			_army_list.add_child(ol)
 	else:
 		_army_list.add_child(_unknown_line("Warships", 50))
 		if p.owner == Game.CIS:

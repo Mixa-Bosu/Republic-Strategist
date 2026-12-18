@@ -24,6 +24,9 @@ var _status: Label
 var _speed_btn: Button
 var _fleet_btn: Button
 var _fleet := 1
+var _terrain_btn: Button
+var _terrain := 0
+const TEST_TERRAIN := [["world", "The world's own"], ["both", "Rocks + nebula"], ["asteroids", "Asteroids"], ["nebula", "Nebula"], ["none", "Open space"]]
 
 ## Test fleets for the space test battles (v0.22).
 const TEST_FLEETS := [
@@ -95,9 +98,17 @@ func _ready() -> void:
 		["Test: medium world", func(): return _space_test("medium"), "A throwaway space battle against medium defences (2-3 h): at least one capital ship."],
 		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a named admiral, a planetary shield and reinforcements."],
 		["Fleet: Standard", _cycle_fleet, "Which test fleet you bring: Small (Venator + Mixoo-1), Standard (2 Venators, a frigate, Mixoo-1) or Big (5 Venators, a command ship, 2 frigates, Mixoo-1)."],
+		["Terrain: The world's own", _cycle_terrain, "What the test battle's space is like: the world's own charts, an asteroid field and a nebula together, one of the two, or open space."],
 	])
 	var tsec: Node = body.get_child(body.get_child_count() - 1)
 	_fleet_btn = tsec.get_child(1).get_child(3)
+	_terrain_btn = tsec.get_child(1).get_child(4)
+	_section(body, "ORBITAL DEFENCES (v0.30)", [
+		["Orbital research", _orbital_research, "Every project in the Orbital branch is researched: all platform types, the planetary ion cannon and the three terrain modules' schematics."],
+		["Build defences", _orbital_build, "Your home world's orbit slots are filled and in service now: satellites, laser mines, a gun platform and a fire-control relay."],
+		["Ion cannon", _orbital_cannon, "A Planetary Ion Cannon appears in a free building slot on your home world."],
+		["Raid my home", _orbital_raid, "A Separatist raid (two frigates and fighters) drops out over your home world. With defences in orbit you get a space battle even if no ship of yours is there."],
+	])
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
 		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
@@ -379,6 +390,60 @@ func _cycle_fleet() -> String:
 	return "Test fleet: %s (%s)." % [TEST_FLEETS[_fleet].name, ", ".join(TEST_FLEETS[_fleet].ships)]
 
 
+func _cycle_terrain() -> String:
+	_terrain = (_terrain + 1) % TEST_TERRAIN.size()
+	_terrain_btn.text = "TERRAIN: %s" % String(TEST_TERRAIN[_terrain][1]).to_upper()
+	return "Test battles: %s." % String(TEST_TERRAIN[_terrain][1]).to_lower()
+
+
+# ---- orbital defences (v0.30)
+
+func _orbital_research() -> String:
+	var n := 0
+	for id in Research.NODES:
+		if Research.NODES[id].branch == "orbital" and not Game.lab.is_done(id):
+			Game.lab_state.done[id] = true
+			for m in Research.NODES[id].gives:
+				Game.lab.learn(m)
+			n += 1
+	Game.changed.emit()
+	return "%d Orbital projects researched." % n if n > 0 else "The Orbital branch is already done."
+
+
+func _orbital_build() -> String:
+	var list: Array = Game.orbitals(Game.HOME)
+	var want := ["sat", "mines", "platform", "comsat"]
+	for i in mini(list.size(), want.size()):
+		list[i] = {"kind": want[i], "hull": 1.0, "ready_at": Game._now() - 1.0}
+	Game.changed.emit()
+	return "Orbital defences in service over %s." % Game.planets[Game.HOME].name
+
+
+func _orbital_cannon() -> String:
+	var p: Dictionary = Game.planets[Game.HOME]
+	if p.get("slots", []).any(func(sl): return sl.kind == "ioncannon"):
+		return "Your home world already has a Planetary Ion Cannon."
+	for sl in p.get("slots", []):
+		if sl.get("unlocked", false) and String(sl.kind) == "":
+			sl.kind = "ioncannon"
+			sl.cond = 100.0
+			Game.changed.emit()
+			return "Planetary Ion Cannon built on %s." % p.name
+	return "No free building slot on %s." % p.name
+
+
+func _orbital_raid() -> String:
+	var pid: String = Game.HOME
+	if Game.battles.has(pid):
+		return "There's already a battle over %s." % Game.planets[pid].name
+	var a: Dictionary = Game.add_army({"name": "Separatist Raiders", "squads": [],
+		"ships": [{"kind": "munificent"}, {"kind": "munificent"}, {"kind": "vulture"}, {"kind": "vulture"}]}, Game.CIS, pid)
+	Game._enemy_arrives(a, [])
+	if Game.battles.has(pid):
+		return "Raiders over %s! The battle is on." % Game.planets[pid].name
+	return "Raiders arrived over %s, but nothing there can fight them in space (no ships of yours, no orbital defences)." % Game.planets[pid].name
+
+
 ## A throwaway space battle against a Separatist world of this tier.
 ## Your own music (Casper, Dec 18): open user://music, creating it first.
 func _open_music() -> String:
@@ -434,7 +499,7 @@ func _space_test(tier: String) -> String:
 	if worlds.is_empty():
 		return "No Separatist world to test against."
 	var pid: String = worlds.pick_random()
-	Game.space.start_test(pid, TEST_FLEETS[_fleet].ships, tier)
+	Game.space.start_test(pid, TEST_FLEETS[_fleet].ships, tier, TEST_TERRAIN[_terrain][0])
 	hide()
 	space_test_requested.emit.call_deferred()
 	return "Test battle over %s (%s defences)." % [Game.planets[pid].name, tier]

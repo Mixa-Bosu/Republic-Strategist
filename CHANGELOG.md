@@ -3,6 +3,37 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.30 (Dec 18): Space overhaul, part 4: rough space, orbital defences, and a balance pass
+Part 4 of Casper's space overhaul, plus three things he asked for after playing: ships that keep their distance, weaker vulture swarms, and Separatists that don't flatten you in the first hour.
+- **Rough space.** Most worlds now have terrain on their battle map, always the same for that world (38 of the 46 have some).
+  - **Asteroid fields:** big ships crawl at half speed inside and lose a little hull every minute (never below 15%). Squadrons and small ships fly through untouched, and rocks soak 30% of what guns outside fire at a ship inside. Captains on their own steer around a field.
+  - **Nebulae:** gun range drops by a third inside, shields stop recharging, and a ship in the gas can't be picked out from far away. Good for an ambush, bad for a long fight.
+  - The battle map draws both, the minimap marks them, and a ship's card says when she's in one. The holotable's planet panel has a new **SPACE** line so you know before you go.
+- **Three modules against it** (utility slot, no reactor power): **Particle deflectors** (asteroids: no hull damage, 85% speed), **Hardened sensors** (nebulae: full range, shields recharge at half speed) and **Ion-hardened circuits** (ion mines and ion cannons: half the shield loss and half the time dead in space). Each comes from a research project in the new branch.
+- **Orbital defences you build** (Casper: "like how you can add structures to planets"). The planet screen has two tabs now, **Surface** and **Orbit**. Orbit has four slots around the world, paid in credits and supplies with a daily upkeep, and crews take 20 to 60 minutes to assemble each one:
+  - **Defence satellites** (160 credits, 15 supplies): three laser satellites that track fighters and gunboats.
+  - **Laser minefield** (140 / 15): six cannon mines across the approach.
+  - **Ion minefield** (200 / 20, research): strips shields so everything behind it hits bare hull.
+  - **Gun platform** (380 / 40, research): the heavy one, shielded, with twin cannon towers.
+  - **Fire-control relay** (220 / 20, research, one per world): +15% damage for everything of yours over that world.
+  - **Planetary Ion Cannon** (a Surface building, 600 credits and 60 supplies, research, one per world): every four minutes it leaves the biggest attacker dead in space for a minute with her shields gone.
+  - A world with satellites, mines or a platform **fights back even with no ship of yours in orbit**. What survives is repaired over time, what's destroyed frees its slot, and scrapping gives half the supplies back. Unpaid upkeep wears them down. They show up in the Defence plan, and the crew radios in when one is finished or lost.
+- **Separatist worlds have them too:** nothing over loose worlds, a satellite ring or a minefield (now and then a platform) over medium ones, and a ring of platforms with mines, a relay and a planetary ion cannon over their core worlds and fortresses. Once you know a world's ships, the planet panel lists what's in orbit.
+- **Research: a fifth branch, Orbital,** with nine projects: ion minefields, gun platforms, reinforced platforms (+30% hull and shields), construction crews (half the assembly time, twice the repairs), fire-control relays, the planetary ion cannon, and the three protection modules.
+- **Elbow room** (Casper: "sometimes it's too close and it becomes way too cluttered"). Ships now ease apart until there is about a ship's length between them; the smaller ship gives way. Formations are wider (a long line forms two rows), and the Separatists line up in ranks with room between ships instead of a knot.
+- **Droid fighters cut down to size** (Casper: "way too much damage and HP, my defense turrets and ships do nothing against them"). He was right: a Venator needed about 85 minutes to kill one vulture swarm.
+  - Vulture swarm: hull 640 to 400, damage 540 to 420, and a little less against ships. Tri-fighters and Hyena bombers trimmed the same way.
+  - Venators and command ships track fighters twice as well as before, Republic frigates nearly twice, and **orbital batteries more than three times** (they're the defence turrets, they should swat fighters).
+  - In the test range a Venator now clears two swarms in about half an hour without losing hull, and two batteries clear three swarms in 24 minutes.
+- **A gentler start** (Casper: "they are way too strong to begin with").
+  - **Frontier posts:** the Separatist worlds within two jumps of your space start thinly held for the first days of a campaign (4 to 6 days on Warrior, longer on Acolyte, shorter above): frigates and small fry, no capital ship, no platforms. After that they firm up like any other world. Saves from before v0.30 get this once on loading.
+  - **A fleet that's losing gets out.** On Auto (and while the game is closed), the last big ship of an attack breaks off at 30% hull and takes the fleet with her, instead of fighting to the death. You lose the battle, not the Venator. She limps home and your own docks repair her for free.
+  - **Hunker's read:** once you know a world's ships, the **Siege** order card says how the fight looks: good odds, even fight, outgunned or badly outgunned, in Hunker's words. The bands come from a few hundred sim battles.
+  - Getting replacement ships is a story of its own and comes in a later version.
+- **Dev menu:** the Space test has a terrain switch (world / none / asteroids / nebula / both), and a new Orbital defences section finishes the research, fills a world's orbit, builds the ion cannon or sends a raid at your home world.
+- **Help library:** two new pages, Rough space and Orbital defences.
+- Models: the gun platform, satellites, both mines and the relay are from "Star Wars: Package 1" by Daniel (CC BY 4.0). The planetary ion cannon is a stand-in built in code, and the Separatists use the same platform models as you for now.
+
 ## v0.29.2 (Dec 18): Fold-away side panel, comms only with the sun visor
 Two asks from Casper.
 - **The side panel folds away.** A small arrow tab sits on its left edge: click it and the whole panel slides off to the right, leaving the tab on the screen edge to bring it back. Toasts use the freed space, and the game remembers which way you left it.

@@ -29,6 +29,7 @@ const REASONS := {
 	"captured": "Recently captured: they haven't dug in yet.",
 	"drawn_away": "Their fleet was drawn away to prepare an offensive.",
 	"thin": "Still being fortified: most of its fleet hasn't arrived.",
+	"frontier": "A frontier post: the Separatists haven't dug in this close to your lines yet.",
 	"far": "Far from the Separatist core: slow to stock up.",
 	"building": "In the middle of building up its defences.",
 	"core": "A Separatist core world: they will not give it up easily.",

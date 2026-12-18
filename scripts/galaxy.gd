@@ -208,6 +208,13 @@ const MODULES := {
 	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "power": 0, "cost": 220, "start": true, "about": "Pirates find you half as often."},
 	"hyperdrive": {"name": "Hyperdrive upgrade", "slot": "util", "tier": 1, "power": 0, "cost": 250, "start": true, "about": "25% faster in hyperspace."},
 	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "power": 0, "cost": 260, "start": true, "about": "Lets this ship scoop up escape pods in battle."},
+	# Rough space (part 4): each one answers one kind of terrain.
+	"deflectors": {"name": "Particle deflectors", "slot": "util", "tier": 1, "power": 0, "cost": 260, "icon": "deflectors",
+		"fx": {"rock_safe": 1.0}, "about": "Asteroid fields: no hull damage, and she keeps 85% of her speed instead of half."},
+	"nebsensors": {"name": "Hardened sensors", "slot": "util", "tier": 1, "power": 0, "cost": 240, "icon": "nebsensors",
+		"fx": {"neb_safe": 1.0}, "about": "Nebulae: full gun range, twice the sight, and shields still recharge at half speed."},
+	"hardening": {"name": "Ion-hardened circuits", "slot": "util", "tier": 2, "power": 0, "cost": 340, "icon": "hardening",
+		"fx": {"ion_hard": 1.0}, "about": "Ion mines and planetary ion cannons: half the shield loss, and half the time dead in space."},
 	"baffles": {"name": "Sensor baffles", "slot": "util", "tier": 1, "power": 0, "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
 	"ghost": {"name": "Ghost cloak", "slot": "util", "tier": 2, "power": 0, "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
 	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "power": 0, "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
@@ -303,21 +310,28 @@ const FORMATIONS := {
 }
 
 
-static func formation_slots(kind: String, n: int, spacing: float = 330.0) -> Array:
+## Where each ship of a formation sits, biggest first (offsets from its
+## middle, -y = further back). Roomy on purpose (Casper, v0.30: "I want the
+## ships to stay further apart, sometimes it's too close and it becomes way
+## too cluttered"): a Venator is about 390 long on this scale.
+static func formation_slots(kind: String, n: int, spacing: float = 380.0) -> Array:
 	var out := []
+	# A battle line longer than seven ships forms two staggered rows, so it
+	# still fits on the map.
+	var per := n if n <= 7 else int(ceil(n / 2.0))
 	for i in n:
 		match kind:
 			"wedge":
 				var row := (i + 1) / 2
 				var side := -1.0 if i % 2 == 1 else 1.0
-				out.append(Vector2(side * row * spacing * 0.8 if i > 0 else 0.0, -row * spacing * 0.7))
+				out.append(Vector2(side * row * spacing * 0.8 if i > 0 else 0.0, -row * spacing * 0.75))
 			"column":
-				out.append(Vector2(0, -i * spacing * 0.8))
+				out.append(Vector2(0, -i * spacing * 1.15))
 			"wall":
 				var r := i % 2
 				var k := i / 2
 				var w := (n + 1) / 2
-				out.append(Vector2((k - (w - 1) * 0.5) * spacing + r * spacing * 0.5, -r * spacing * 0.7))
+				out.append(Vector2((k - (w - 1) * 0.5) * spacing + r * spacing * 0.5, -r * spacing * 0.9))
 			"ring":
 				if n == 1:
 					out.append(Vector2.ZERO)
@@ -326,7 +340,9 @@ static func formation_slots(kind: String, n: int, spacing: float = 330.0) -> Arr
 					var rad := spacing * maxf(0.8, n / 5.0)
 					out.append(Vector2(sin(a), -cos(a)) * rad)
 			_:
-				out.append(Vector2((i - (n - 1) * 0.5) * spacing, 0))
+				var line := i / per
+				var in_line := per if line == 0 else n - per
+				out.append(Vector2((i % per - (in_line - 1) * 0.5) * spacing, -line * spacing * 0.95))
 	return out
 
 
