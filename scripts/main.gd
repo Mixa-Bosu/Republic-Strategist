@@ -61,7 +61,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu]:
+		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -220,6 +220,8 @@ func continue_game() -> void:
 		_:
 			_enter_room(true)
 			_show_away()
+			# The team catches you up over the radio once the map is clear (v0.20).
+			room.play_catch_up()
 
 
 func start_tutorial() -> void:
@@ -501,6 +503,7 @@ func toggle_dev_menu() -> void:
 		dev_menu.hide()
 		_ui.add_child(dev_menu)
 		dev_menu.test_requested.connect(_start_test_battle)
+		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
 	dev_menu.toggle()
 
 

@@ -7,6 +7,7 @@ extends PanelContainer
 ## on a spare save if you care about the one you're on.
 
 signal test_requested(pid: String, rep: Array, cis: Array)
+signal catch_up_requested
 
 const GS := preload("res://scripts/game_state.gd")
 const TEST_RANKS := ["private", "lance", "corporal", "sergeant"]
@@ -97,6 +98,13 @@ func _ready() -> void:
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
 		["Space battle chatter", func(): return _radio("battle"), "Sgt Hunker calls in a space battle (just the transmission)."],
 		["Scout report", func(): return _radio("scouted"), "Cpl Tessek reports a finished scouting run (just the transmission)."],
+	])
+	_section(body, "ORDERS & RADIO (v0.20)", [
+		["Ship awaiting orders", _to_edge, "Puts your first ship at the edge of the nearest Separatist world, waiting for orders. Close this menu and click it."],
+		["Catch-up radio", _catch_up, "Pretends you were away: a few things 'happened' and the team catches you up over the radio once you close this menu."],
+		["Radio sound: next", _next_chirp, "Switches the radio click before each transmission (4 options) and plays it. Tell Claude which one you like."],
+		["Dock delivery call", func(): return _radio("delivered"), "Pte Vale radios in a new clone at the dock (just the transmission)."],
+		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
 	_section(body, "CREDITS & STORY", [
 		["+1000 credits", _cash, "Free money."],
@@ -483,6 +491,57 @@ func _radio(kind: String) -> String:
 	info.text = "%s: test transmission." % kind
 	Game.radio.emit(kind, info)
 	return "Transmission sent. Close this menu and zoom in on the map to see it."
+
+
+const CHIRP_NAMES := {"radio_a": "A: two-tone squelch", "radio_b": "B: walkie-talkie click and hiss",
+	"radio_c": "C: holo-comm warble", "radio_d": "D: digital data chirp"}
+
+
+func _next_chirp() -> String:
+	var list := TransmissionPanel.CHIRPS
+	TransmissionPanel.chirp = list[(list.find(TransmissionPanel.chirp) + 1) % list.size()]
+	Sfx.play(TransmissionPanel.chirp)
+	return "Radio sound %s" % CHIRP_NAMES.get(TransmissionPanel.chirp, TransmissionPanel.chirp)
+
+
+## Your first ship jumps to the edge of the nearest Separatist world.
+func _to_edge() -> String:
+	var ships := _ships().filter(func(a): return not Game.in_transit(a))
+	if ships.is_empty():
+		return "No ship to move."
+	var a: Dictionary = ships[0]
+	var from: Vector2 = Game.planets[a.planet].pos
+	var best := ""
+	for id in Game.planets:
+		var p: Dictionary = Game.planets[id]
+		if p.owner != Game.CIS or Game.is_station(id) or Game.battles.has(id):
+			continue
+		if best == "" or from.distance_to(p.pos) < from.distance_to(Game.planets[best].pos):
+			best = id
+	if best == "":
+		return "No Separatist world left."
+	if a.has("fleet"):
+		Game.leave_fleet(a)
+	a.planet = best
+	a.path = []
+	for k in ["stance", "waiting", "pending_path", "hop"]:
+		a.erase(k)
+	Game.changed.emit()
+	return "%s is at the edge of %s, awaiting orders. Close this menu and click it." % [a.name, Game.planets[best].name]
+
+
+## A few things "happen" while you're away, then the catch-up plays.
+func _catch_up() -> String:
+	var ships := _ships()
+	var ship: String = ships[0].name if not ships.is_empty() else "Mixoo-1"
+	var here: String = Game.planets[Game.HOME].name
+	var names := ["Trooper Brick", "Trooper Lug", "Trooper Patch"]
+	for n in names:
+		Game.missed_radio.append({"kind": "delivered", "info": {"name": n, "planet": here, "ship": ship, "pid": Game.HOME, "text": "%s has arrived at the %s dock." % [n, here]}})
+	Game.missed_radio.append({"kind": "built", "info": {"building": "Barracks", "planet": here, "pid": Game.HOME, "text": "Barracks built on %s." % here}})
+	Game.missed_radio.append({"kind": "arrived", "info": {"ship": ship, "planet": here, "pid": Game.HOME, "text": "%s arrived at %s." % [ship, here]}})
+	catch_up_requested.emit()
+	return "Close this menu: the team catches you up."
 
 
 func _checkin() -> String:

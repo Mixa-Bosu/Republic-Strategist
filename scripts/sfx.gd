@@ -30,7 +30,7 @@ static func _root() -> Node:
 
 
 ## Plays a sound once. pitch_jitter makes repeats sound less samey.
-static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0) -> void:
+static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
 	var s := stream(name)
 	var root := _root()
 	if s == null or root == null or muted:
@@ -38,7 +38,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	var p := AudioStreamPlayer.new()
 	p.stream = s
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
-	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	root.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()

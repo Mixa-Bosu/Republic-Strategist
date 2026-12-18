@@ -30,7 +30,21 @@ const SPEAKERS := {
 	"new_ship": ["hunker", "minks"],
 	"scouted": ["tessek", "rook", "minks"],
 	"spotted": ["tessek", "rook", "minks"],
+	# v0.20
+	"wait": ["minks", "tessek", "rook"],
+	"delivered": ["vale", "chime", "minks"],
+	"built": ["torque", "minks", "vale"],
+	"fighters": ["hunker", "minks"],
+	"healed": ["pike", "minks"],
+	"courier": ["hunker", "torque", "minks"],
+	"broke": ["torque", "minks", "vale"],
+	"intel_bought": ["vale", "tessek", "minks"],
+	"welcome": ["minks", "rook", "tessek"],
 }
+
+## Typing-blip pitch per speaker, so each one sounds a bit different.
+const PITCH := {"minks": 0.85, "rook": 0.72, "hunker": 1.18, "tessek": 1.0, "vale": 1.06,
+	"chime": 1.22, "pike": 1.1, "torque": 0.9, "sully": 0.95}
 
 ## Lines by kind, then by speaker ("*" = anyone).
 const LINES := {
@@ -154,10 +168,106 @@ const LINES := {
 		"tessek": ["They spotted {ship} over {planet}! Pulling back!", "We've been made at {planet}, sir. {ship} is exposed!"],
 		"*": ["{ship} was spotted scouting {planet}!"],
 	},
+	# ---- v0.20
+	"wait": {
+		"minks": [
+			"Roger, Commander. {ship} will wait for further instructions.",
+			"Understood, sir. {ship} is holding position at the edge of {planet}.",
+			"Copy that. {ship} will sit tight out here until you say otherwise.",
+			"Roger. We'll keep our heads down at {planet}, sir. Call when you need us.",
+		],
+		"*": ["Roger, Commander. {ship} will wait for further instructions."],
+	},
+	"delivered": {
+		"vale": ["Sir, {name} has arrived at the {planet} dock. Logged and assigned to {ship}.", "New arrival at {planet}, sir: {name}. Paperwork's done. All of it."],
+		"chime": ["New face at the {planet} dock, sir: {name}. Lucky him, he gets to go out there.", "{name} just landed at {planet}. Bet he doesn't get stuck on a console."],
+		"*": ["{name} has arrived at the {planet} dock."],
+	},
+	"built": {
+		"torque": ["The {building} on {planet} is up. Built it right, too.", "{building}'s finished on {planet}, sir. Not a bolt out of place."],
+		"minks": ["Sir, the new {building} on {planet} is up and running."],
+		"*": ["{building} built on {planet}."],
+	},
+	"fighters": {
+		"hunker": ["Fresh ARC-170s just rolled out at {planet}! Ooh, that new-ship smell.", "Another squadron of ARC-170s at {planet}, sir. Can I take one for a spin?"],
+		"*": ["A new ARC-170 squadron rolled out at {planet}."],
+	},
+	"healed": {
+		"pike": ["{name}'s back on his feet, sir. Patched up and grumbling about it.", "Discharged {name}. Good as new. Well, nearly."],
+		"*": ["{name} is back on his feet."],
+	},
+	"courier": {
+		"hunker": ["Courier dropped the {module} off for {ship}. I'll get it bolted in!", "{ship}'s new {module} just arrived. She's gonna love it."],
+		"torque": ["The {module} for {ship} is here. I'll fit it. Don't touch anything."],
+		"*": ["A courier delivered the {module} to {ship}."],
+	},
+	"broke": {
+		"torque": ["The {building} on {planet} just gave up, sir. No supplies, no upkeep. Told you.", "{building} on {planet} is dead in the water. Get me supplies and I'll fix it."],
+		"*": ["The {building} on {planet} broke down."],
+	},
+	"intel_bought": {
+		"vale": ["The Bothans came through, sir. {planet}'s file is updated: {pct}% now.", "Intel on {planet} just came in, sir. {pct}%. Worth every credit."],
+		"tessek": ["Got the Bothans' report on {planet}. {pct}%. I'd still rather see it myself."],
+		"*": ["Intel on {planet} is now {pct}%."],
+	},
+	"welcome": {
+		"minks": ["Welcome back, Commander. Here's what happened while you were away.", "Good to have you back, sir. A few things came in while you were gone."],
+		"*": ["Welcome back, Commander. Here's what you missed."],
+	},
+}
+
+## Catch-up after you've been away (v0.20): the order things are told in,
+## and what's said when the same thing happened more than once.
+const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "general",
+	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
+	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined"]
+const CATCHUP_MAX := 6
+const MANY := {
+	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
+	"arrived": "{n} of our ships reached their destinations while you were away, sir.",
+	"healed": "{n} of the lads got patched up while you were gone. Back on their feet.",
+	"massing": "The droids massed for an attack {n} times while you were gone. It's all in the intel log.",
+	"captured": "We took {n} worlds while you were away, sir. Good work all round.",
+	"lost": "We lost {n} worlds while you were away, sir. I'm sorry.",
+	"battle": "{n} space battles kicked off while you were gone. Check the log!",
+	"fighters": "{n} new ARC-170 squadrons rolled out while you were away.",
+	"launch": "Their fleets launched {n} times while you were gone.",
+	"counter": "{n} counter-attacks while you were away. We held what we could.",
+	"ambush": "Droid holdouts hit us {n} times while you were away.",
 }
 
 ## How the plain fleet-comms speaker shows when nobody on the team is left.
 const COMMS := {"name": "FLEET COMMS", "col": "7fd4ff"}
+
+
+## Catch-up transmissions from what happened while you were away.
+## missed: [{kind, info}] oldest first. Returns [[who, text, pid]] to play.
+static func catch_up(missed: Array, dead: Callable) -> Array:
+	var by_kind := {}
+	for m in missed:
+		if not by_kind.has(m.kind):
+			by_kind[m.kind] = []
+		by_kind[m.kind].append(m.info)
+	var out := []
+	for kind in CATCHUP_ORDER:
+		if not by_kind.has(kind) or out.size() >= CATCHUP_MAX:
+			continue
+		var list: Array = by_kind[kind]
+		var last: Dictionary = list[-1]
+		var who := speaker(kind, dead)
+		var text := ""
+		if list.size() > 1 and MANY.has(kind):
+			text = String(MANY[kind]).replace("{n}", str(list.size()))
+		else:
+			text = line(kind, who, last) if who != "" else String(last.get("text", ""))
+			if list.size() > 1:
+				text += " (%d of those in all.)" % list.size()
+		out.append([who, text, String(last.get("pid", "")) if list.size() == 1 else ""])
+	if out.is_empty():
+		return out
+	var host := speaker("welcome", dead)
+	out.push_front([host, line("welcome", host, {}) if host != "" else "Welcome back, Commander. Here's what you missed.", ""])
+	return out
 
 
 ## Who talks for this kind of message, or "" for plain fleet comms.
@@ -178,4 +288,7 @@ static func line(kind: String, who: String, info: Dictionary) -> String:
 	var out: String = opts[randi() % opts.size()]
 	for k in info:
 		out = out.replace("{%s}" % k, str(info[k]))
+	# Something missing from info: say the plain message instead of "{name}".
+	if out.contains("{") and info.has("text"):
+		return String(info.text)
 	return out

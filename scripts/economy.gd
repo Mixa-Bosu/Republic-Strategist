@@ -174,7 +174,7 @@ func _pay_upkeep(offline: bool) -> void:
 			s.cond = maxf(0.0, float(s.get("cond", 100.0)) - WEAR_PER_DAY * clampf(share * 1.5, 0.35, 1.0))
 			if s.cond <= 0.0:
 				s.broken = true
-				g._report("⚠ The %s on %s broke down: no supplies for its upkeep." % [g.BUILDINGS[s.kind].name, p.name])
+				g._report("⚠ The %s on %s broke down: no supplies for its upkeep." % [g.BUILDINGS[s.kind].name, p.name], "broke", {"building": g.BUILDINGS[s.kind].name, "planet": p.name})
 	g._report("⚠ Short %d supplies for upkeep. Buildings are wearing down." % short)
 
 

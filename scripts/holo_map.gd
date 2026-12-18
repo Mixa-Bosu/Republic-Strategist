@@ -470,6 +470,11 @@ func _refresh_markers() -> void:
 			for a in Game.armies_at(pid, side[0]):
 				if a.get("ship", "") == "":
 					list.append(a)
+			# Hidden intel (Casper, v0.20): until you scout or buy intel you
+			# only see that someone's there, not how many.
+			var unknown: bool = side[0] != Game.REPUBLIC and not Game.knows_ground(pid)
+			if unknown and list.size() > 1:
+				list = list.slice(0, 1)
 			for i in list.size():
 				var a: Dictionary = list[i]
 				seen[a.id] = true
@@ -495,7 +500,7 @@ func _refresh_markers() -> void:
 					m = {"node": made, "label": n, "col": col}
 					_marker_nodes[a.id] = m
 				var node: Node3D = m.node
-				m.label.text = str(Game.army_size(a))
+				m.label.text = "?" if unknown else str(Game.army_size(a))
 				if m.col != col:
 					tint(node, glow(col, 0.85))
 					m.col = col
@@ -560,9 +565,11 @@ func _refresh_ships() -> void:
 		if a.faction == Game.REPUBLIC:
 			if a.get("interdicted", false):
 				e.eta.text = "☠ pirates"
-			elif Game.awaiting_orders(a):
+			elif Game.needs_orders(a):
 				e.eta.text = "? orders"
 				e.flash = true   # slowly flashes gold and blue (_process), selected or not
+			elif Game.awaiting_orders(a):
+				e.eta.text = "◷ waiting"   # told to Wait (v0.20): no more flashing
 			elif a.get("stance", "") == "scout":
 				e.eta.text = "🔭 %d%%" % Game.intel_level(a.planet)
 		if not e.flash:

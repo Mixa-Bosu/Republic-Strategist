@@ -13,7 +13,8 @@ const TOPICS := [
 		"[color=#f08a24]Orange[/color] is your command, [color=#d64545]red[/color] the rest of the Republic, [color=#3d82dc]blue[/color] the Separatists, [color=#a36cd6]purple[/color] the Hutts. Grey worlds are unclaimed. Diamonds are space stations.",
 		"[b]Rings[/b]: a big gold ring marks the world you clicked. A small, thin ring means you clicked one of your ships (or troops) there instead. A pulsing blue ring is where droids are massing, a red one is the world they're after.",
 		"[b]Dashed lines[/b]: gold for your ships' routes, red for Separatist fleets. Brighter lanes are the big hyperspace routes, which are faster.",
-		"[b]A ship flashing gold and blue[/b] is waiting for your orders at the edge of a hostile system: click it and choose pass through, scout or siege.",
+		"[b]A ship flashing gold and blue[/b] is waiting for your orders at the edge of a hostile system: click it and the orders menu opens (see Hostile worlds). A ship marked [b]◷ waiting[/b] was told to wait and stays quiet until you click it.",
+		"[b]A droid figure with a ?[/b] means you don't know what's there yet. Scout the world or buy intel to see their numbers.",
 	]],
 	["Core worlds", "What wins the war", [
 		"Every side has worlds its war depends on. For the Republic that's [b]Kamino[/b] (clone production) and [b]Coruscant[/b] (the Senate).",
@@ -23,7 +24,10 @@ const TOPICS := [
 	]],
 	["Transmissions and intel", "Your team on the radio", [
 		"While you're zoomed in on the holotable, your team radios in at the top of the screen: Commander Minks when a ship arrives, Lt. Rook when droids move, Sgt Hunker when there's a space battle, Cpl Tessek when scouting.",
-		"Zoomed out (or in another screen), the messages wait a little and play when you zoom back in. You still get a short note at the bottom of the screen.",
+		"Zoomed out (or in another screen), the messages wait a little and play when you zoom back in. You still get a short note at the bottom of the screen. Answers to your own orders (like Wait) play straight away.",
+		"[b]Click a transmission[/b] to fly the camera to where it happened. Click it while it's still typing to see the whole line first.",
+		"They also call in the small stuff: new clones at a dock, finished buildings, men back from the infirmary, couriers with ship parts, buildings breaking down.",
+		"[b]Back from being away?[/b] Commander Minks welcomes you back and the team catches you up on the big things that happened, a few lines at a time.",
 		"Everything also lands in the [b]intel console[/b] at the bottom of the side panel, with the time it happened.",
 	]],
 	["Help everywhere", "Right-click anything", [
@@ -62,9 +66,19 @@ const TOPICS := [
 		"A clone who's been wounded before can die when he goes down again: 15% after a win, 35% after a loss, halved if a medic is still standing.",
 		"The fallen go to the Memorial. Story clones mourn them for two days.",
 	]],
-	["Sieges", "Taking a world", [
-		"Arrive at a hostile world and choose: pass through, scout, or siege.",
-		"A siege is a space battle first, then you land detachments for the ground fight. Win both and the world is yours. Then they'll try to take it back.",
+	["Hostile worlds", "Pass through, scout, siege or wait", [
+		"A ship that reaches the edge of an enemy system stops and waits for you. It flashes gold and blue on the map. Click it and the [b]orders menu[/b] opens: the ship won't move on until you pick one. Keys 1 to 4 pick, Esc is Wait.",
+		"[b]Pass through[/b]: keep going to where you were headed. Hostile space is slow, and ships carrying upgrades or cargo may be stopped and searched. Only works when the route goes past this world.",
+		"[b]Scout[/b]: one small ship (Mixoo, frigate, shuttle or dropship) flies low and watches. Intel builds up the longer it stays, and so does the chance it gets spotted. See Scouting and intel.",
+		"[b]Siege[/b]: take the world. Stage 1 is a slow real-time space battle against their warships (hours, longer with big fleets). Stage 2: land your detachments by LAAT, one at a time, for the ground battle. Stage 3: they counter-attack, space first then ground. Lose both and you're pushed back.",
+		"[b]Wait[/b]: the ship holds quietly at the system edge and Commander Minks confirms over the radio. It stops flashing and asking; click it any time and press Give orders. A waiting ship can still be found by the enemy, so don't leave it there forever.",
+	]],
+	["Scouting and intel", "Finding out what's there", [
+		"You can't see an enemy world's forces until you find out. Their droid figures on the map show [b]?[/b] and the side panel says unknown.",
+		"[b]Intel[/b] goes from 0 to 100% per world. [b]25%[/b] shows their ground forces, [b]50%[/b] their warships, [b]75%[/b] who commands them, [b]100%[/b] their weak spots: +15% damage in space battles there.",
+		"[b]Scouting[/b]: send a small ship and choose Scout. Intel grows over time, but the more it finds out, the likelier they spot it. If they do, it's chased off, or dragged into a fight if they have warships. Sensor baffles help, and the Ghost cloak from the dark markets hides you completely for an hour.",
+		"[b]Buying intel[/b]: Bothan spies sell +50% on any enemy world from its side panel (150 credits, double for strongholds). Pricey, but nobody gets shot at.",
+		"You always know what's on your own worlds, wherever your troops have landed, and the warships of any world where one of your ships is sitting or fighting.",
 	]],
 	["Space battles", "Ships, the command wheel, escape pods", [
 		"Space battles run slowly in real time, even while you're away. Click a ship (or its picture at the bottom) to open the command wheel and give orders.",

@@ -6,6 +6,7 @@ What's still open for Republic Strategist. Ticked items move to
 ## Waiting on Casper
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins.
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). For now non-story clones wear the unassigned trooper.
+- [ ] **Radio sound:** pick one of the 4 radio clicks (dev menu > Orders & Radio > Radio sound: next), or send a clip you like. We'll drop the other three.
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -27,12 +28,14 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] More help-library topics as new systems land (each with a small picture).
 - [ ] Swap the remaining emoji in side panels (supply drop 📦, scouting 🔭) for drawn icons like the top bar. (The ship 🚀 and ⚙ are gone as of v0.19.)
 - [ ] More work-talk lines for Rook and Hunker that change with your war progress.
-- [ ] Transmissions, part 2: voice blips per speaker, more event types (docks delivering clones, buildings finished, Hutt loans due), and lines that change with your relationship with the speaker.
-- [ ] Click a transmission to jump the camera to the world it's about.
+- [ ] Transmissions, part 3: Hutt loans due, supply drop ready, and lines that change with your relationship with the speaker. (Per-speaker blips, dock/building calls and click-to-fly are done in v0.20.)
+- [ ] Intel decays slowly (a month-old report isn't worth much), so scouting stays useful.
+- [ ] Slicer droids or a Bothan contact in the hub you can talk to for cheaper intel.
 - [ ] Republic core worlds matter too: if Kamino were ever threatened, dock deliveries slow down.
 - [ ] A "Clear" / filter button on the intel console (only fights, only arrivals).
 
 ## Balance to check
+- [ ] Intel price (v0.20): 150 credits for +50% (300 at fortified worlds). Cheap enough?
 - [ ] Core world penalties (v0.19): droid squads +50% without Geonosis, offensives 1.5x slower without Raxus, income -25% without Muunilinst. Only 3 to win now (was 5 strongholds): is the war long enough?
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.
 - [ ] Hutt loans: 25% interest over 3 days.

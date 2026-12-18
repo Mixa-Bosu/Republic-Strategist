@@ -666,6 +666,7 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 			m.path = [mp[0]] + r.path
 		m.stance = ""
 		m.erase("pending_path")
+		m.erase("waiting")
 	changed.emit()
 	return true
 
@@ -747,6 +748,7 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 		a.pending_path = path.duplicate()
 		path.clear()
 		a.stance = ""
+		a.erase("waiting")
 		_report("%s is holding at the edge of %s. Pass through, scout or siege?" % [a.name, p.name], "hostile", {"ship": a.name, "planet": p.name})
 		if not _quiet:
 			arrived_hostile.emit(a.id)
@@ -808,7 +810,7 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	econ.use_part(econ.BUILDING_PARTS.get(kind, ""))
 	econ.spend(build_cost(planet_id, kind), econ.BUILD_SUPPLIES.get(kind, 0))
 	p.slots[slot] = {"unlocked": true, "kind": kind, "cond": 100.0}
-	message.emit("%s built on %s." % [BUILDINGS[kind].name, p.name])
+	_log("%s built on %s." % [BUILDINGS[kind].name, p.name], "built", {"building": BUILDINGS[kind].name, "planet": p.name})
 	_run_buildings()
 	changed.emit()
 	return true
@@ -992,7 +994,7 @@ func _run_buildings() -> bool:
 					if not t.is_empty():
 						t.wounded = false
 						t.in_infirmary = false
-						message.emit("%s is back on their feet." % t.name)
+						_log("%s left the infirmary on %s, back on his feet." % [t.name, p.name], "healed", {"name": t.name, "planet": p.name})
 					s.patients.erase(pt)
 					did = true
 	if _run_ships(now):
@@ -1048,7 +1050,8 @@ func _deliver(planet_id: String, t: Dictionary) -> void:
 		army.squads.append(squad)
 	squad.troopers.append(t.duplicate())
 	_tag(squad)
-	message.emit("%s has arrived at %s! 🚀" % [t.name, planets[planet_id].name])
+	_log("%s has arrived at the %s dock." % [t.name, planets[planet_id].name], "delivered",
+		{"name": t.name, "planet": planets[planet_id].name, "ship": army.name})
 
 
 func seconds_left(s: Dictionary) -> int:
@@ -1388,7 +1391,7 @@ func _run_factories() -> void:
 			if s.progress >= FACTORY_TURNS and int(s.get("built", 0)) < FACTORY_MAX:
 				s.progress = 0
 				s.built = int(s.get("built", 0)) + 1
-				message.emit("A new ARC-170 squadron rolled out at %s." % p.name)
+				_log("A new ARC-170 squadron rolled out at %s." % p.name, "fighters", {"planet": p.name})
 
 
 ## ARC-170s parked at a world (built by its factories).
@@ -1611,12 +1614,103 @@ func _log(text: String, kind := "", info := {}) -> void:
 	intel.push_front({"turn": turn, "at": _now(), "text": text, "kind": kind})
 	if intel.size() > INTEL_KEEP:
 		intel.resize(INTEL_KEEP)
-	if kind != "" and not _quiet and not radio.get_connections().is_empty():
-		var d: Dictionary = info.duplicate()
-		d.text = text
+	var d: Dictionary = info.duplicate()
+	d.text = text
+	if kind != "" and not d.has("pid"):
+		d.pid = _radio_pid(d)
+	if kind != "" and _quiet:
+		# While you were away: kept for the catch-up transmissions (v0.20).
+		missed_radio.append({"kind": kind, "info": d})
+		if missed_radio.size() > 40:
+			missed_radio.pop_front()
+		return
+	if kind != "" and not radio.get_connections().is_empty():
 		radio.emit(kind, d)
 	else:
 		message.emit(text)
+
+
+## Which world a radio message is about (for clicking it to fly there).
+func _radio_pid(info: Dictionary) -> String:
+	for k in ["planet", "target", "staging"]:
+		var nm := String(info.get(k, ""))
+		for pid in planets:
+			if nm != "" and planets[pid].name == nm:
+				return pid
+	var ship := String(info.get("ship", ""))
+	for a in armies:
+		if ship != "" and a.name == ship and a.faction == REPUBLIC:
+			return a.planet if not in_transit(a) else String(a.path[-1])
+	return ""
+
+
+## Radio messages from while you were away, oldest first. Taking them
+## clears the list (the command room plays them as catch-up transmissions).
+var missed_radio: Array = []
+
+
+func take_missed_radio() -> Array:
+	var out := missed_radio
+	missed_radio = []
+	return out
+
+
+# ---------------------------------------------------------------- intel (v0.20)
+
+const INTEL_COST := 150          # Bothan spies: +50% intel on a world
+const INTEL_STEP := 50
+
+
+## Do you know what's on the ground here? Your own and allied worlds, worlds
+## where your troops stand, or 25%+ intel (scouting or bought).
+func knows_ground(pid: String) -> bool:
+	var p: Dictionary = planets.get(pid, {})
+	if p.is_empty() or p.owner == REPUBLIC or p.owner == ALLY:
+		return true
+	if intel_level(pid) >= 25:
+		return true
+	return armies_at(pid, REPUBLIC).any(func(a): return not a.has("ship") and not in_transit(a))
+
+
+## Can you see their warships? 50%+ intel, or one of your ships is there
+## (warships in orbit are hard to miss), or you're fighting them.
+func knows_ships(pid: String) -> bool:
+	var p: Dictionary = planets.get(pid, {})
+	if p.is_empty() or p.owner == REPUBLIC or p.owner == ALLY:
+		return true
+	if intel_level(pid) >= 50 or battles.has(pid):
+		return true
+	return armies_at(pid, REPUBLIC).any(func(a): return a.has("ship") and not in_transit(a))
+
+
+func intel_cost(pid: String) -> int:
+	return INTEL_COST * (2 if pid in Galaxy.STRONGHOLDS else 1)
+
+
+## Buy intel from a Bothan spy network: +50% on that world, right away.
+func buy_intel(pid: String) -> String:
+	if intel_level(pid) >= 100:
+		return "We already know everything about %s." % planets[pid].name
+	var cost := intel_cost(pid)
+	if credits[REPUBLIC] < cost:
+		return "Not enough credits: the Bothans want %d." % cost
+	credits[REPUBLIC] -= cost
+	scouting[pid] = mini(100, intel_level(pid) + INTEL_STEP)
+	_log("Bothan spies sold us intel on %s: now %d%%." % [planets[pid].name, intel_level(pid)], "intel_bought",
+		{"planet": planets[pid].name, "pct": intel_level(pid)})
+	changed.emit()
+	return "Intel on %s is now %d%%." % [planets[pid].name, intel_level(pid)]
+
+
+## Wait (v0.20): the ship holds at the system edge without nagging you; it
+## stops flashing until you give it orders.
+func hold_position(a: Dictionary) -> String:
+	var group := fleet_members(a).filter(func(m): return m.planet == a.planet and not in_transit(m)) if a.has("fleet") else [a]
+	for m in group:
+		m.waiting = true
+	_log("%s is holding at the edge of %s." % [a.name, planets[a.planet].name], "wait", {"ship": a.name, "planet": planets[a.planet].name})
+	changed.emit()
+	return "%s will wait for further instructions." % a.name
 
 
 # ================================================================ Separatist AI
@@ -2621,6 +2715,8 @@ func ship_has(a: Dictionary, module: String) -> bool:
 func set_stance(a: Dictionary, stance: String) -> String:
 	var pid: String = a.planet
 	var group := fleet_members(a).filter(func(m): return m.planet == pid and not in_transit(m)) if a.has("fleet") else [a]
+	for m in group:
+		m.erase("waiting")
 	match stance:
 		"pass":
 			var onward: Array = a.get("pending_path", [])
@@ -2657,6 +2753,12 @@ func awaiting_orders(a: Dictionary) -> bool:
 	return a.faction == REPUBLIC and a.has("ship") and not in_transit(a) and a.get("stance", "") == "" \
 		and planets.has(a.planet) and (hostile(planets[a.planet].owner) or not enemy_ships_at(a.planet).is_empty()) \
 		and not is_station(a.planet) and not battles.has(a.planet)
+
+
+## Awaiting orders and not told to Wait: flashes, and clicking it opens the
+## orders menu (v0.20).
+func needs_orders(a: Dictionary) -> bool:
+	return awaiting_orders(a) and not a.get("waiting", false)
 
 
 func detectability(a: Dictionary) -> float:
@@ -3115,7 +3217,7 @@ func _run_ships(now: float) -> bool:
 				if not a.has("modules"):
 					a.modules = []
 				a.modules.append(o.id)
-				message.emit("A courier delivered the %s to %s." % [Galaxy.module_name(o.id), a.name])
+				_log("A courier delivered the %s to %s." % [Galaxy.module_name(o.id), a.name], "courier", {"module": Galaxy.module_name(o.id), "ship": a.name})
 				did = true
 		if not ship_has(a, "medbay"):
 			continue
@@ -3124,7 +3226,7 @@ func _run_ships(now: float) -> bool:
 			var t := trooper_by_uid(bay.uid)
 			if not t.is_empty():
 				t.wounded = false
-				message.emit("%s's med bay patched up %s." % [a.name, t.name])
+				_log("%s's med bay patched up %s." % [a.name, t.name], "healed", {"name": t.name, "ship": a.name, "planet": planets[a.planet].name if planets.has(a.planet) else a.name})
 			a.medbay = {}
 			did = true
 			bay = {}

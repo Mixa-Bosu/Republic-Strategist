@@ -122,6 +122,39 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_rect(Rect2(P.call(-0.85, -0.6), Vector2(1.7, 1.2) * s), Color(col, 0.6), false, w * 0.7)
 			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.6, 0.0), P.call(0.45, -0.32), P.call(0.65, 0.0), P.call(0.45, 0.32)]), col)
 			ci.draw_line(P.call(-0.2, -0.12), P.call(-0.05, -0.34), col, w)
+		"order_pass":
+			# Pass through (v0.20): a ship arrow slipping past a planet's edge.
+			ci.draw_arc(P.call(-0.35, 0.35), s * 0.42, -PI * 0.5, PI, 20, Color(col, 0.55), w)
+			for k in 3:
+				var x: float = -0.55 + k * 0.28
+				ci.draw_line(P.call(x, -0.42), P.call(x + 0.14, -0.42), Color(col, 0.35 + k * 0.2), w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.85, -0.42), P.call(0.35, -0.68), P.call(0.48, -0.42), P.call(0.35, -0.16)]), col)
+		"order_scout":
+			# Scout: macrobinoculars, two barrels and a bridge.
+			for x in [-0.42, 0.42]:
+				ci.draw_rect(Rect2(P.call(x - 0.28, -0.42), Vector2(0.56, 0.84) * s), Color(col, 0.18))
+				ci.draw_rect(Rect2(P.call(x - 0.28, -0.42), Vector2(0.56, 0.84) * s), col, false, w)
+				ci.draw_circle(P.call(x, 0.62), s * 0.2, col)
+				ci.draw_circle(P.call(x, 0.62), s * 0.09, Color(0, 0, 0, 0.6))
+			ci.draw_rect(Rect2(P.call(-0.14, -0.18), Vector2(0.28, 0.3) * s), col)
+			ci.draw_line(P.call(-0.56, -0.62), P.call(-0.28, -0.62), col, w)
+			ci.draw_line(P.call(0.28, -0.62), P.call(0.56, -0.62), col, w)
+		"order_siege":
+			# Siege: a planet with landing arrows coming down on it.
+			ci.draw_arc(P.call(0, 0.95), s * 0.85, PI * 1.12, PI * 1.88, 24, col, w * 1.4)
+			ci.draw_line(P.call(-0.62, 0.62), P.call(0.62, 0.62), Color(col, 0.4), w * 0.7)
+			for x in [-0.48, 0.0, 0.48]:
+				var top: float = -0.8 if x == 0.0 else -0.6
+				ci.draw_line(P.call(x, top), P.call(x, -0.08), col, w)
+				ci.draw_colored_polygon(PackedVector2Array([P.call(x - 0.15, -0.14), P.call(x + 0.15, -0.14), P.call(x, 0.08)]), col)
+		"order_wait":
+			# Wait: an hourglass.
+			ci.draw_line(P.call(-0.5, -0.78), P.call(0.5, -0.78), col, w * 1.4)
+			ci.draw_line(P.call(-0.5, 0.78), P.call(0.5, 0.78), col, w * 1.4)
+			ci.draw_polyline(PackedVector2Array([P.call(-0.4, -0.78), P.call(0, 0), P.call(-0.4, 0.78)]), col, w)
+			ci.draw_polyline(PackedVector2Array([P.call(0.4, -0.78), P.call(0, 0), P.call(0.4, 0.78)]), col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.22, -0.48), P.call(0.22, -0.48), P.call(0, -0.12)]), Color(col, 0.6))
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.3, 0.7), P.call(0.3, 0.7), P.call(0, 0.38)]), col)
 		"capital":
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.8), P.call(0.5, 0.7), P.call(0, 0.5), P.call(-0.5, 0.7)]), col)
 		"frigate":

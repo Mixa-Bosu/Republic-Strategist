@@ -4,14 +4,23 @@ extends Control
 ## the top of the screen with their portrait on the right. Only shows while
 ## you're zoomed in on the holotable; anything said while you're zoomed out
 ## waits (for a little while) until you zoom back in.
+## v0.20: click one to fly the camera to where it happened; "force" lines
+## (your own orders) play even zoomed out; catch-up lines never go stale.
+
+signal clicked(pid: String)
+
+## The radio "click" before someone talks (Casper picks one: dev menu).
+const CHIRPS := ["radio_a", "radio_b", "radio_c", "radio_d"]
+static var chirp := "radio_a"
 
 const MAX_WAIT_MS := 120000     # older than this when its turn comes: dropped
 const MAX_QUEUE := 6
 const WIDTH := 540.0
 
 var can_show := Callable()      # -> bool: is the map zoomed in and on screen?
+var can_force := Callable()     # -> bool: is the map on screen at all?
 
-var _queue: Array = []          # {who, text, made}
+var _queue: Array = []          # {who, text, made, pid, force, keep}
 var _state := "idle"            # idle, in, hold, out
 var _hold := 0.0
 var _shown := 0.0
@@ -24,6 +33,7 @@ var _pic_slot: PanelContainer
 var _name: Label
 var _tw: Tween
 var _blip := 0
+var _view: Label
 
 
 func _ready() -> void:
@@ -42,7 +52,9 @@ func _ready() -> void:
 	_box = PanelContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_box.gui_input.connect(_box_input)
 	var st := UITheme.frame(Color(0.01, 0.02, 0.04, 0.88), Color(UITheme.LINE, 0.8), 12)
 	st.border_width_left = 4
 	st.border_color = Color(UITheme.LINE, 0.8)
@@ -64,7 +76,12 @@ func _ready() -> void:
 	hr.add_child(_dot)
 	_head = UITheme.label("INCOMING TRANSMISSION", 11, UITheme.ORANGE)
 	_head.add_theme_font_override("font", UITheme.kfont())
+	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(_head)
+	_view = UITheme.label("▸ VIEW", 11, UITheme.BLUE)
+	_view.add_theme_font_override("font", UITheme.kfont())
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hr.add_child(_view)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.fit_content = true
@@ -97,33 +114,82 @@ func _ready() -> void:
 
 
 ## Queue a line. who = a story clone id, or "" for plain fleet comms.
-func push(who: String, text: String) -> void:
-	_queue.append({"who": who, "text": text, "made": Time.get_ticks_msec()})
-	while _queue.size() > MAX_QUEUE:
-		_queue.pop_front()
+## pid = the world it's about (click to fly there). force: play even when
+## zoomed out (answers to your own orders). keep: never goes stale.
+func push(who: String, text: String, pid := "", force := false, keep := false) -> void:
+	var e := {"who": who, "text": text, "made": Time.get_ticks_msec(), "pid": pid, "force": force, "keep": keep}
+	if force:
+		# Your own orders get answered first.
+		var at := 0
+		while at < _queue.size() and _queue[at].get("force", false):
+			at += 1
+		_queue.insert(at, e)
+	else:
+		_queue.append(e)
+	var cap := MAX_QUEUE + _queue.filter(func(q): return q.get("keep", false)).size()
+	while _queue.size() > cap:
+		var drop := -1
+		for i in _queue.size():
+			if not _queue[i].get("keep", false) and not _queue[i].get("force", false):
+				drop = i
+				break
+		_queue.remove_at(maxi(drop, 0))
+
+
+## Who's talking right now ("" when quiet), and what about. For tests.
+func current() -> Dictionary:
+	return _cur if _state in ["in", "hold"] else {}
+
+
+func queued() -> int:
+	return _queue.size()
 
 
 func busy() -> bool:
 	return _state != "idle" or not _queue.is_empty()
 
 
-func _ok() -> bool:
+func _ok(e: Dictionary = {}) -> bool:
+	if e.get("force", false) and can_force.is_valid():
+		return can_force.call()
 	return can_show.call() if can_show.is_valid() else is_visible_in_tree()
+
+
+## Clicked: fly to where it happened, and let the next one through.
+func _box_input(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if _state not in ["in", "hold"]:
+		return
+	accept_event()
+	var pid := String(_cur.get("pid", ""))
+	if pid != "":
+		clicked.emit(pid)
+	if _state == "in":
+		# First click finishes the typing; the next one moves on.
+		if _tw:
+			_tw.kill()
+		_text.visible_ratio = 1.0
+		_state = "hold"
+		_hold = 2.0
+		if pid == "":
+			return
+	_out(0.15)
 
 
 func _process(delta: float) -> void:
 	_dot.modulate.a = 0.35 + 0.65 * absf(sin(Time.get_ticks_msec() / 260.0))
 	match _state:
 		"idle":
-			if _queue.is_empty() or not _ok():
+			if _queue.is_empty() or not _ok(_queue[0]):
 				return
 			var e: Dictionary = _queue.pop_front()
-			if Time.get_ticks_msec() - int(e.made) > MAX_WAIT_MS:
+			if not e.get("keep", false) and not e.get("force", false) and Time.get_ticks_msec() - int(e.made) > MAX_WAIT_MS:
 				return   # stale: it's in the intel console anyway
 			_show(e)
 		"in", "hold":
 			_shown += delta
-			if not _ok():
+			if not _ok(_cur):
 				# Zoomed out mid-sentence: put it back if it barely started.
 				if _shown < 1.2:
 					_queue.push_front(_cur)
@@ -159,9 +225,11 @@ func _show(e: Dictionary) -> void:
 		_name.add_theme_color_override("font_color", Color(Transmissions.COMMS.col))
 	_text.text = e.text
 	_text.visible_ratio = 0.0
+	_view.visible = String(e.get("pid", "")) != ""
+	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
 	_place(36.0)
-	Sfx.play("console_beeps", -10.0, 0.1)
+	Sfx.play(chirp, -6.0, 0.03)
 	if _tw:
 		_tw.kill()
 	var typing := clampf(e.text.length() * 0.028, 0.5, 2.6)
@@ -186,7 +254,7 @@ func _type_blips() -> void:
 	var shown := int(_text.visible_ratio * _text.get_total_character_count())
 	if shown - _blip >= 4:
 		_blip = shown
-		Sfx.play("text_blip", -4.0, 0.12)
+		Sfx.play("text_blip", -4.0, 0.06, float(Transmissions.PITCH.get(String(_cur.get("who", "")), 1.0)))
 
 
 func _out(t: float) -> void:

@@ -88,6 +88,7 @@ var _crew := {}            # story clone id -> their TrooperRig in the hub
 var _tag: TalkTag
 var _hover_crew := ""
 var _transmit: TransmissionPanel
+var _orders: OrdersMenu
 var _console: IntelConsole
 var _thumbs: ShipThumbs
 var _core_count: Label
@@ -406,7 +407,7 @@ func _process(delta: float) -> void:
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
-	if _intro_playing or get_viewport().gui_get_focus_owner() is LineEdit:
+	if _intro_playing or get_viewport().gui_get_focus_owner() is LineEdit or (_orders and _orders.visible):
 		return
 	var orbit := 0.0
 	if Input.is_key_pressed(KEY_Q):
@@ -632,6 +633,46 @@ func click_army(id: int) -> void:
 	selected_army = Game.army_by_id(id)
 	selected_planet = selected_army.planet if not Game.in_transit(selected_army) else ""
 	refresh()
+	# Waiting at a hostile world's edge: decide first (Casper, v0.20).
+	if Game.phase == "campaign" and Game.needs_orders(selected_army):
+		open_orders(selected_army)
+
+
+## The orders menu: Pass through / Scout / Siege / Wait.
+func open_orders(a: Dictionary) -> void:
+	if _orders and Game.awaiting_orders(a):
+		_orders.open(a)
+
+
+func orders_open() -> bool:
+	return _orders != null and _orders.visible
+
+
+## An order from the menu. Wait lets go of the ship (Minks radios back);
+## the rest carry it out and show the world.
+func _on_order(a: Dictionary, order: String) -> void:
+	if order == "wait":
+		Game.hold_position(a)
+		selected_army = {}
+		selected_planet = ""
+		refresh()
+		return
+	var msg := Game.set_stance(a, order)
+	if msg != "":
+		toast(msg)
+	selected_army = {}
+	selected_planet = a.planet
+	refresh()
+
+
+## Fly the camera to a world and select it (clicked transmissions, v0.20).
+func fly_to(pid: String) -> void:
+	if not Game.planets.has(pid) or _intro_playing:
+		return
+	selected_army = {}
+	selected_planet = pid
+	refresh()
+	focus_on(holo.planet_pos(pid), minf(_distance, 0.9))
 
 
 ## With a ship selected, clicking a world sets its course.
@@ -880,6 +921,8 @@ func _build_hud() -> void:
 	# Transmissions from your team, top of the screen (Casper, v0.19).
 	_transmit = TransmissionPanel.new()
 	_transmit.can_show = _zoomed_in
+	_transmit.can_force = _on_screen
+	_transmit.clicked.connect(fly_to)
 	root.add_child(_transmit)
 
 	_core_panel = CoreWorldsPanel.new()
@@ -890,6 +933,10 @@ func _build_hud() -> void:
 		selected_planet = pid
 		refresh()
 		focus_on(holo.planet_pos(pid), 0.9))
+	# The big orders menu for ships at a hostile world's edge (Casper, v0.20).
+	_orders = OrdersMenu.new()
+	_orders.chosen.connect(_on_order)
+	root.add_child(_orders)
 	cb.mouse_entered.connect(func():
 		_core_hover = true
 		_core_panel.fold_out()
@@ -1062,9 +1109,6 @@ func _refresh_hud() -> void:
 		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		tb.set_meta("help", "Win this world's people over: propaganda, walking the markets yourself, or meeting the officials.")
 		_army_list.add_child(tb)
-	var known := Game.intel_level(selected_planet)
-	if known > 0 and GS.hostile(p.owner):
-		_army_list.add_child(UITheme.label(_intel_text(selected_planet, known), 13, Color("7fd4ff"), true))
 	if not p.get("captives", []).is_empty():
 		var n := 0
 		for sq in p.captives:
@@ -1087,13 +1131,14 @@ func _refresh_hud() -> void:
 		_section("ON THE GROUND")
 		for a in ground:
 			_force_row(a, true)
-	if not theirs.is_empty():
+	if GS.hostile(p.owner) and not Game.is_station(selected_planet):
+		_enemy_forces(selected_planet, theirs)
+	elif not theirs.is_empty():
 		_section("ENEMY FORCES")
-	for a in theirs:
-		var what := "guards" if a.faction == Game.HUTT else "droids"
-		var l := UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3))
-		_army_list.add_child(l)
-	if mine.is_empty() and theirs.is_empty():
+		for a in theirs:
+			var what := "guards" if a.faction == Game.HUTT else "droids"
+			_army_list.add_child(UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3)))
+	if mine.is_empty() and theirs.is_empty() and not GS.hostile(p.owner):
 		_army_list.add_child(UITheme.label("No forces here.", 14, UITheme.MUTED))
 
 	_open_btn.visible = _can_open(selected_planet)
@@ -1165,15 +1210,19 @@ func _fleet_overview() -> void:
 func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	var is_ship: bool = a.get("ship", "") != ""
 	var open: bool = a == selected_army
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 48)
-	if open:
-		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.08), 4))
+	# A panel that grows with its text, so the status line never spills out
+	# of the frame (Casper, v0.20); it still clicks like a button.
+	var b := _Row.new()
+	b.hot = open
 	b.pressed.connect(func():
 		if overview:
 			click_army(a.id)
 			focus_on(holo.ship_target(a), 0.9)
+			return
+		if Game.phase == "campaign" and Game.needs_orders(a):
+			selected_army = a
+			refresh()
+			open_orders(a)
 			return
 		if not foldable:
 			return
@@ -1183,9 +1232,6 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UITheme.fill(row)
-	row.offset_left = 6
-	row.offset_right = -6
 	b.add_child(row)
 	var tex: Texture2D = _thumbs.thumb(a.ship) if is_ship else null
 	if tex != null:
@@ -1204,13 +1250,14 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 		g.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(g)
 	var txt := VBoxContainer.new()
-	txt.add_theme_constant_override("separation", 0)
+	txt.add_theme_constant_override("separation", 1)
 	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(txt)
 	var nm := UITheme.label(String(a.name), 15, UITheme.ORANGE if open else UITheme.TEXT)
 	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	txt.add_child(nm)
 	var bits := []
@@ -1218,16 +1265,17 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	bits.append("%d aboard" % Game.army_size(a) if is_ship else "%d clones" % Game.army_size(a))
 	var sub := UITheme.label("  ·  ".join(bits), 11, UITheme.MUTED)
 	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	txt.add_child(sub)
 	var state := _force_state(a, overview)
 	if state != "":
-		var sl := UITheme.label(state, 11, UITheme.GOLD)
+		var sl := UITheme.label(state, 11, UITheme.GOLD if not a.get("waiting", false) else UITheme.BLUE)
 		sl.clip_text = true
+		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		txt.add_child(sl)
-		b.custom_minimum_size.y = 58
-		if Game.awaiting_orders(a):
+		if Game.needs_orders(a):
 			_flashers.append(sl)
 	if foldable and not overview:
 		var chev := UITheme.label("▴" if open else "▾", 14, UITheme.ORANGE if open else UITheme.MUTED)
@@ -1242,8 +1290,10 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 func _force_state(a: Dictionary, overview: bool) -> String:
 	if a.get("interdicted", false):
 		return "☠ PULLED OUT OF HYPERSPACE"
-	if Game.awaiting_orders(a):
+	if Game.needs_orders(a):
 		return "? AWAITING ORDERS"
+	if Game.awaiting_orders(a):
+		return "◷ WAITING AT %s" % String(Game.planets[a.planet].name).to_upper()
 	if Game.in_transit(a):
 		return "→ %s  ·  %s" % [Game.planets[a.path[-1]].name, GS.duration_text(Game.eta_seconds(a))]
 	if a.get("stance", "") == "scout":
@@ -1367,6 +1417,63 @@ func _highest_rank(a: Dictionary) -> Dictionary:
 	return best
 
 
+## A clickable side-panel row that sizes itself to what's in it (v0.20).
+class _Row extends PanelContainer:
+	signal pressed
+	var hot := false
+	var _over := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		custom_minimum_size = Vector2(0, 48)
+		mouse_entered.connect(func():
+			_over = true
+			Sfx.play("ui_hover", -12.0)
+			_style())
+		mouse_exited.connect(func():
+			_over = false
+			_style())
+		_style()
+
+	func _style() -> void:
+		var st: StyleBoxFlat
+		if hot:
+			st = UITheme.hot_box(Color(UITheme.ORANGE, 0.08), 6)
+		elif _over:
+			st = UITheme.hot_box(Color(UITheme.ORANGE, 0.05), 6)
+		else:
+			st = UITheme.btn_box(6)
+		st.content_margin_top = 5
+		st.content_margin_bottom = 6
+		add_theme_stylebox_override("panel", st)
+
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			Sfx.play("ui_click", -6.0)
+			pressed.emit()
+
+
+## Intel on a world as a bar with marks at 25 / 50 / 75 / 100 (v0.20).
+class _IntelBar extends Control:
+	var value := 0
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(0, 10)
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		set_meta("help", "Intel on this world. 25%: ground forces. 50%: warships. 75%: their commander. 100%: weak spots (+15% damage in space).")
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(0, 2), Vector2(size.x, 6))
+		draw_rect(r, Color(0.02, 0.05, 0.1, 0.9))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * value / 100.0, r.size.y)), Color("7fd4ff"))
+		for k in [25, 50, 75]:
+			var x: float = r.size.x * k / 100.0
+			draw_line(Vector2(x, 0), Vector2(x, 10), Color(UITheme.LINE, 0.9), 1.0)
+		draw_rect(r, Color(UITheme.LINE, 0.7), false, 1.0)
+
+
 ## A SpaceIcons glyph in a little box (ship pictures before they're rendered).
 class _Glyph extends Control:
 	var id := "frigate"
@@ -1394,48 +1501,101 @@ func _update_core_badge() -> void:
 func _on_radio(kind: String, info: Dictionary) -> void:
 	var who := Transmissions.speaker(kind, Game.cast_dead)
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
-	_transmit.push(who, text)
-	if not _zoomed_in():
+	# Answers to your own orders play even zoomed out (v0.20).
+	var force := kind == "wait" or kind == "intel_bought"
+	_transmit.push(who, text, String(info.get("pid", "")), force)
+	if not force and not _zoomed_in():
 		toast(String(info.get("text", text)))
+
+
+## Back from being away: the team catches you up over the radio (v0.20).
+## These wait until the map is on screen, however long that takes.
+func play_catch_up() -> int:
+	var lines := Transmissions.catch_up(Game.take_missed_radio(), Game.cast_dead)
+	for l in lines:
+		_transmit.push(l[0], l[1], l[2], true, true)
+	return lines.size()
+
+
+## The holotable is on screen with nothing covering it.
+func _on_screen() -> bool:
+	if not visible or _intro_playing or _layer == null or not _layer.visible:
+		return false
+	if _orders and _orders.visible:
+		return false
+	return not (covered.is_valid() and covered.call())
 
 
 ## Close enough to the map for the team to talk (Casper: only when zoomed in).
 func _zoomed_in() -> bool:
-	if not visible or _intro_playing or _layer == null or not _layer.visible:
-		return false
-	if covered.is_valid() and covered.call():
-		return false
-	return _distance <= ZOOM_TALK
+	return _on_screen() and _distance <= ZOOM_TALK
 
 
-## What scouting has found out about a world, a bit more at each level.
-func _intel_text(pid: String, known: int) -> String:
-	var lines := ["🔭 Intel %d%%" % known]
-	if known >= 25:
-		var n := 0
-		for a in Game.enemies_at(pid):
-			n += Game.army_size(a)
-		lines.append("Ground troops: %d" % n)
-	if known >= 50:
+## An enemy world's forces: only what you've found out (Casper, v0.20).
+## Ground troops at 25% intel, warships at 50%, their commander at 75% and
+## weak spots at 100%. Scout it with a small ship or buy intel from Bothans.
+func _enemy_forces(pid: String, theirs: Array) -> void:
+	var p: Dictionary = Game.planets[pid]
+	var known := Game.intel_level(pid)
+	_section("ENEMY FORCES")
+	var ib := HBoxContainer.new()
+	ib.add_theme_constant_override("separation", 8)
+	_army_list.add_child(ib)
+	ib.add_child(UITheme.label("Intel %d%%" % known, 12, Color("7fd4ff")))
+	var bar := _IntelBar.new()
+	bar.value = known
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ib.add_child(bar)
+	var col: Color = Game.FACTION_COLOR[p.owner].lightened(0.3)
+	var what := "guards" if p.owner == Game.HUTT else "droids"
+	var ground := theirs.filter(func(a): return a.get("ship", "") == "" and not Game.in_transit(a))
+	if Game.knows_ground(pid):
+		if ground.is_empty():
+			_army_list.add_child(UITheme.label("◆ No ground forces", 14, UITheme.MUTED))
+		for a in ground:
+			_army_list.add_child(UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, col))
+	else:
+		_army_list.add_child(_unknown_line("Ground forces", 25))
+	if Game.knows_ships(pid):
 		var ships := {}
 		for e in Game.enemy_ships_at(pid):
 			var nm: String = Game.space.stats(e.kind).name
 			ships[nm] = ships.get(nm, 0) + 1
-		var parts := []
+		if ships.is_empty():
+			_army_list.add_child(UITheme.label("◆ No warships in orbit", 14, UITheme.MUTED))
 		for k in ships:
-			parts.append("%d× %s" % [ships[k], k])
-		lines.append("Warships: %s" % (", ".join(parts) if not parts.is_empty() else "none"))
+			_army_list.add_child(UITheme.label("◆ %d× %s" % [ships[k], k], 15, col))
+	else:
+		_army_list.add_child(_unknown_line("Warships", 50))
 	if known >= 75:
 		var boss := ""
-		for a in Game.enemies_at(pid):
-			for sq in a.squads:
+		for a in theirs:
+			for sq in a.get("squads", []):
 				for t in sq.troopers:
 					if t.get("boss", false):
 						boss = t.name
-		lines.append("Commander: %s" % (boss if boss != "" else "no general"))
+		_army_list.add_child(UITheme.label("★ Commander: %s" % (boss if boss != "" else "no general"), 14, UITheme.GOLD))
+	else:
+		_army_list.add_child(_unknown_line("Commander", 75))
 	if known >= 100:
-		lines.append("Weak spots found: +15% damage in space")
-	return "\n".join(lines)
+		_army_list.add_child(UITheme.label("✦ Weak spots found: +15% damage in space", 14, Color("6fd18b")))
+	if known < 100 and Game.phase == "campaign":
+		var cost := Game.intel_cost(pid)
+		var buy := UITheme.button("BUY INTEL  ·  %d credits  (+%d%%)" % [cost, Game.INTEL_STEP], func():
+			toast(Game.buy_intel(pid))
+			refresh())
+		buy.disabled = Game.credits[Game.REPUBLIC] < cost
+		buy.set_meta("help", "Bothan spies sell what they know about this world: +%d%% intel right away. Or send a small ship to scout it." % Game.INTEL_STEP)
+		_army_list.add_child(buy)
+		_army_list.add_child(UITheme.label("Or send a small ship to scout it. See ? Help: Scouting and intel.", 11, UITheme.MUTED, true))
+
+
+func _unknown_line(what: String, at: int) -> Label:
+	var l := UITheme.label("◇ %s: unknown  ·  %d%% intel" % [what, at], 14, UITheme.MUTED)
+	l.set_meta("help", "You don't know yet. Scout this world with a small ship, or buy intel, to reach %d%%." % at)
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	return l
 
 
 ## A space station: who's docked and what's for sale.
@@ -1490,18 +1650,13 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		stay.set_meta("help", "Cancel the jump: the ship stays in the battle.")
 		into.add_child(stay)
 	if Game.awaiting_orders(a):
-		into.add_child(UITheme.label("Holding at the system edge. Your call, Commander:", 14, UITheme.ORANGE, true))
-		var onward: Array = a.get("pending_path", [])
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		into.add_child(row)
-		for k in [["pass", "Pass through"], ["scout", "Scout"], ["siege", "Siege ⚔"]]:
-			var b := UITheme.button(k[1], func():
-				toast(Game.set_stance(a, k[0]))
-				refresh())
-			b.disabled = (k[0] == "pass" and onward.is_empty()) or (k[0] == "scout" and not GS.is_small_ship(a))
-			row.add_child(b)
-		into.add_child(UITheme.label("Pass: keep going (slow in hostile space, may be searched). Scout: small ships only, gathers intel. Siege: space battle, then landings.", 11, UITheme.MUTED, true))
+		# The choice itself is in the big orders menu (Casper, v0.20).
+		var waiting: bool = a.get("waiting", false)
+		into.add_child(UITheme.label("Holding quietly at the edge of %s." % Game.planets[a.planet].name if waiting
+			else "At the edge of %s. Your call, Commander." % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))
+		var go := UITheme.button("GIVE ORDERS", func(): open_orders(a))
+		go.set_meta("help", "Pass through, scout, siege, or keep waiting.")
+		into.add_child(go)
 	match a.get("stance", ""):
 		"scout":
 			into.add_child(UITheme.label("🔭 Scouting %s: intel %d%%" % [Game.planets[a.planet].name, Game.intel_level(a.planet)], 14, UITheme.GOLD, true))

@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.20 (Dec 18): Orders menu, hidden intel, catch-up radio
+- **Ship rows fit their text:** the side-panel rows now grow with what's in them, so the yellow status line ("Orbiting Corellia", "? AWAITING ORDERS") no longer runs out of the frame. Long names get "…".
+- **Orders menu:** click a ship that's flashing at the edge of a hostile world and a big menu opens in the middle of the screen: **Pass through**, **Scout**, **Siege** or **Wait**, each with its own drawn icon (ship slipping past, macrobinoculars, landing arrows on a planet, hourglass), what it does and why it's greyed out if you can't pick it. The ship doesn't move on until you choose. Keys 1 to 4 pick, Esc is Wait. The old buttons in the side panel are gone; a **Give orders** button reopens the menu.
+- **Wait:** lets go of the ship and Commander Minks radios back ("Roger, Commander. Mixoo-1 will wait for further instructions." and others). The ship stops flashing, shows "◷ waiting" on the map, and can still be found by the enemy.
+- **Hidden intel:** enemy worlds no longer show their numbers. Droid figures on the map show **?** and the side panel says Ground forces / Warships / Commander: unknown until you know. 25% intel shows ground forces, 50% warships, 75% their commander, 100% their weak spots. An intel bar shows how far you are.
+- **Buy intel:** Bothan spies sell +50% intel on any enemy world from its side panel (150 credits, 300 for the fortified worlds). Or scout it with a small ship as before. Your own worlds, worlds where your troops stand and worlds where your ships sit are always known.
+- **Click a transmission** to fly the camera to where it happened (a ▸ VIEW tag shows when it's about a world).
+- **More radio calls:** Pte Vale (or Chime) for new clones at a dock, Pte Torque for finished buildings and ones that broke down, Pte Pike for men out of the infirmary or med bay, Sgt Hunker for couriers with ship parts and new ARC-170 squadrons, Vale for bought intel. Each speaker's typing blips have their own pitch.
+- **Catch-up after being away:** what happens while the game is closed is saved up. When you come back, Commander Minks welcomes you back and the team runs through the big things over the radio (losses and captures first, repeats grouped: "3 new clones came in through the docks while you were away"). These wait until the welcome-back panel is closed.
+- **Radio sound:** 4 made-up radio clicks to choose from (two-tone squelch, walkie-talkie click and hiss, holo-comm warble, digital data chirp). Switch between them in the developer menu.
+- **Help library:** "Sieges" became **Hostile worlds** (pass through, scout, siege and wait explained), plus a new **Scouting and intel** topic. Reading the map and Transmissions were updated.
+- **Developer menu:** an Orders & Radio section: put a ship at the edge of a Separatist world, fake a catch-up, switch the radio sound, dock and building calls.
+
 ## v0.19 (Dec 18): Transmissions, core worlds, tidier side panel
 - **Transmissions** (XCOM 2 style): while you're zoomed in on the holotable, your team radios in at the top of the screen with their portrait and name plate. The lines change each time:
   - Commander Minks: ships arriving ("Sir, we've arrived at Corellia", "Sir, Steadfast has made it to Corellia" and more), ships holding at a hostile system, worlds taken, lost or freed.
