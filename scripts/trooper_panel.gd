@@ -312,16 +312,18 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 	var kit := Bodygroups.kit_of(t)
 	var parts := Bodygroups.parts(kit)
 	# Armour: the kit's model (Auto = the one his class wears).
-	var auto_kit: String = Bodygroups.CLASS_KIT.get(Classes.of(t), "trooper")
+	var auto_kit := Bodygroups.auto_kit(t)
 	var kits := [["", "Auto: " + String(Bodygroups.KITS[auto_kit].label)]]
 	for k in Bodygroups.KITS:
 		if Bodygroups.KITS[k].get("pick", true):
 			kits.append([k, String(Bodygroups.KITS[k].label)])
 	_body_cycler(col, t, "Armour", "armour", kits)
 	if not kit.begins_with("hc_"):
-		_body_cycler(col, t, "Markings", "marks", Bodygroups.MARKS)
+		_body_cycler(col, t, "Markings" if not Bodygroups.is_327(kit) else "Paint", "marks", Bodygroups.marks_list(kit))
 	# Choice rows: buttons for each value.
-	var rows := [["Helmet", "helmet", [["On", true], ["Off", false]]]]
+	# Hunker never takes his helmet off (the burn), so no helmet row for him.
+	var locked: bool = Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
+	var rows := [] if locked else [["Helmet", "helmet", [["On", true], ["Off", false]]]]
 	if parts.has("binos"):
 		rows.append(["Binoculars", "binos", [["None", "none"], ["Down", "down"], ["Up", "up"]]])
 	if parts.has("range"):
@@ -340,7 +342,7 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			row.add_child(b)
 	# On/off parts, three to a line.
 	var toggles := []
-	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch"]:
+	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch", "clip", "sash"]:
 		if parts.has(key):
 			toggles.append(key)
 	if not toggles.is_empty():
@@ -359,10 +361,12 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 			grid.add_child(b)
 	# Haircut and facial hair: arrows through the list (helmet off to see them).
 	# The ARC kit only has the regulation cut and no facial hair.
-	var hair: Array = Bodygroups.HAIR if kit != "arc" else [["hair", "Regulation"], ["", "Bald"]]
-	_body_cycler(col, t, "Hair", "hair", hair)
-	if kit != "arc":
-		_body_cycler(col, t, "Facial hair", "face", Bodygroups.FACE)
+	var arc := kit.trim_prefix("327_") == "arc"
+	var hair: Array = Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]]
+	if not locked:
+		_body_cycler(col, t, "Hair", "hair", hair)
+		if not arc:
+			_body_cycler(col, t, "Facial hair", "face", Bodygroups.FACE)
 	var reset := UITheme.button("RESET TO HIS RANK'S KIT", func():
 		var keep := {}
 		for k in ["hair", "face"]:
@@ -390,7 +394,7 @@ func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
 		body[key] = value
 	if key in ["binos", "range", "comms", "visor", "pads"] and not value in ["none", false]:
 		body.helmet = true      # these sit on the helmet
-	if key in ["hair", "face"]:
+	if key in ["hair", "face"] and not Cast.info(String(t.get("cast", ""))).get("helmet_locked", false):
 		body.helmet = false     # take it off so you can see the haircut
 	t.body = body
 	t.erase("kit")

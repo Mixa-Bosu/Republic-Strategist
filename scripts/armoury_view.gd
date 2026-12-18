@@ -225,10 +225,10 @@ func _build_stage() -> void:
 	sill.position = Vector3(0, 0.35, -1.7)
 	_view.add_child(sill)
 	# One guide at a time: Rook in the Armoury, Hunker in the Hangar.
-	_pilot = TrooperRig.create(1.8, Color.WHITE, "clone_pilot", false)
+	_pilot = TrooperRig.create(1.8, Color.WHITE, Cast.look_of("hunker"), false)
 	_pilot.rotation_degrees.y = 8
 	_view.add_child(_pilot)
-	_arc = TrooperRig.create(1.8, Color.WHITE, "clone_arc", false)
+	_arc = TrooperRig.create(1.8, Color.WHITE, Cast.look_of("rook"), false)
 	_arc.pose = "crossed"
 	_arc.rotation_degrees.y = -8
 	_view.add_child(_arc)

@@ -89,6 +89,7 @@ static func load_troopers(path: String) -> Dictionary:
 		row.unit_name = str(u.get("name", ""))
 		row.unit_id = str(t.get("unit", ""))
 		row.unit_level = str(u.get("level", "")).to_lower()
+		row.unit_path = _path(str(t.get("unit", "")), units)
 		var pic := str(t.get("pic", ""))
 		if pic.begins_with("data:image/"):
 			row.pic = pic
@@ -125,6 +126,18 @@ static func _root(uid: String, units: Dictionary) -> String:
 			return cur
 		cur = parent
 	return cur
+
+
+## Unit names from the top down ("327th Star Corps / Dawnbreaker / 1st Squad").
+static func _path(uid: String, units: Dictionary) -> String:
+	var names := []
+	var seen := {}
+	var cur := uid
+	while units.has(cur) and not seen.has(cur):
+		seen[cur] = true
+		names.push_front(str(units[cur].get("name", "")))
+		cur = str(units[cur].get("parent", ""))
+	return " / ".join(names)
 
 
 static func _count(a: Dictionary) -> int:

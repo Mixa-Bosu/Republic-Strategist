@@ -23,7 +23,7 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	vp.size = px
 	c.add_child(vp)
 	var info := Cast.info(char_id)
-	c.rig = stage(vp, String(info.get("look", "")), framing)
+	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") else String(info.get("look", "")), framing)
 	if char_id == "rook":
 		c.rig.pose = "crossed"
 	elif char_id == "minks":
