@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.42.1 (Dec 18): A slim XCOM bar
+Casper: "No need for any of these buttons to be this big... its a smaller bar that goes across and when you select an action itll bring up a slightly bigger box like the one above, connected to the smaller bar" (with an XCOM 2 screenshot).
+- **The bar is a thin strip now**: the clone's name, rank and class, health and action pips in a small tag, then his abilities as small icons with their key number under each (1 Shoot, 2 Overwatch, 3 Interact, 4 utility).
+- **Picking an action opens a box sitting on the bar**, laid out like XCOM's: the action between chevrons (» FIRE DC-15S «), the target, then **HIT** on the left, **DAMAGE** in the middle and **CRIT** on the right, with FIRE at the end. The side panels list what went into the hit chance (aim, range, cover) and into the damage and crit (weapon, crit damage, flanked). ◀ ▶ swap targets.
+- The same box serves **Overwatch** (cone, range, reaction aim, SET), the **utilities** (a detonator shows its damage, edge damage, how many are left and how many are caught in the blast; the medkit his HP), and **Interact** (its choices sit inside the box, two to a row).
+- **Pointing at an icon previews it** in the box (what it does, and why it's greyed out), in place of the old tooltips.
+- The droids you can target are small chips above the box.
+
 ## v0.42 (Dec 18): XCOM ground combat
 Casper: "the percentage to hit is kinda bullshit ill be at point blank with 30%", and he asked for XCOM's extended move, an action bar (Shoot, Overwatch, Interact, a class utility) and cone overwatch, "fully fleshed out". His answers to my questions are in brackets.
 - **Fair odds.** The old 30% came from a low base aim, a flat -2 a tile and a wall on the far side of a droid counting as full cover. Now clones aim 70, B1s 45, B2s 50, the droid gun turret 55. Range is a table per weapon: a rifle gets +30 next to him, about +12 at five tiles, nothing at nine; a sniper rifle is worst up close and best at long range; a sidearm is great close and falls off fast. Cover only counts on the side you shoot from (half -20, full -40), and only half that when you're right on top of him. A droid with no cover toward you is **flanked** (or in the open): +40 crit chance. A crit does +2 damage. Point blank in the open is 100%; point blank against a droid hugging a wall is about 80%.

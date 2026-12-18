@@ -1,36 +1,58 @@
 class_name BattleHud
 extends Control
-## The XCOM-style action bar along the bottom of a ground battle (Casper,
-## Dec 18): who's selected, his four actions (1 Shoot, 2 Overwatch,
-## 3 Interact, 4 his class utility), the shot panel with every modifier that
-## went into the odds, the droids he can target, and the Interact menu.
+## The XCOM-style HUD of a ground battle (Casper, Dec 18): a slim bar along
+## the bottom (the selected clone's tag and his numbered ability icons:
+## 1 Shoot, 2 Overwatch, 3 Interact, 4 his class utility) and, when an action
+## is picked, a slightly bigger box sitting on top of the bar: the action's
+## name between chevrons, what it does, HIT / DAMAGE / CRIT, and every
+## modifier in the side panels. Pointing at an icon previews it in the same
+## box. Casper: "its a smaller bar that goes across and when you select an
+## action itll bring up a slightly bigger box ... connected to the smaller bar"
+## (his reference: XCOM 2's shot HUD).
 ## battle.gd owns the rules; this only shows them and passes clicks back.
 
 var battle: Node                  # battle.gd (untyped: the two scripts know each other)
 
-var _bottom: CenterContainer
-var _card: PanelContainer
-var _name: Label
-var _sub: Label
-var _hp: Label
-var _ap: Label
-var _status: Label
-var _buttons := {}                # id -> {btn, icon, name, uses}
-var _upper: VBoxContainer         # shot panel + target heads, above the bar
-var _shot: PanelContainer
-var _shot_title: Label
-var _shot_hit: Label
-var _shot_crit: Label
-var _shot_parts: RichTextLabel
-var _shot_flank: Label
-var _fire_btn: Button
-var _heads: HBoxContainer
-var _tip: Label
-var _menu: PanelContainer
-var _menu_box: VBoxContainer
+# The bar.
+var _bar_c: CenterContainer
+var _bar: PanelContainer
+var _tag_name: Label
+var _tag_sub: Label
+var _tag_hp: Label
+var _tag_ap: Label
+var _buttons := {}                # id -> {btn, icon, key, uses}
+var _btn_info := {}               # id -> {title, desc, why}: what the hover preview shows
+var _hover_id := ""
+# The box above it.
+var _box_c: CenterContainer
+var _box: PanelContainer
+var _left: VBoxContainer
+var _left_grid: GridContainer
+var _right: VBoxContainer
+var _right_grid: GridContainer
+var _title: Label
+var _desc: Label
+var _stats: HBoxContainer
+var _stat := {}                   # "l" / "m" / "r" -> {cap, val}
+var _confirm: Button
+var _prev: Button
+var _next: Button
+var _choices: GridContainer       # Interact's options
+var _menu_opts: Array = []
+var _menu_ap := 0
+var _choice_desc := ""            # what the option under the mouse does
+var _chips_c: CenterContainer
+var _chips: HBoxContainer
+var _chips_sig := ""
+var _note: Label                  # one outlined line above it all (the droids' turn)
 
-const BTN := Vector2(104, 100)
+const ICON := Vector2(46, 46)
+const SIDE_W := 150
+const CENTER_W := 300
 const KEYS := {"shoot": "1", "overwatch": "2", "interact": "3", "util": "4"}
+const HIT_COL := Color("e4e9f0")
+const DMG_COL := Color("ffb347")
+const BAD := Color("ff8a6a")
 
 
 func _ready() -> void:
@@ -42,192 +64,258 @@ func _ready() -> void:
 # ================================================================ building
 
 func _build() -> void:
-	# Everything is centred in the space left of the side panel.
+	# Everything is centred in the space left of the side panel, stacked up
+	# from the bottom edge: the note, the target chips, the box, the bar.
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area.anchor_right = 1
 	area.anchor_bottom = 1
 	area.offset_left = 14
 	area.offset_right = -344
-	area.offset_bottom = -12
+	area.offset_bottom = -10
 	add_child(area)
+	var stack := VBoxContainer.new()
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.anchor_top = 1
+	stack.anchor_right = 1
+	stack.anchor_bottom = 1
+	stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	stack.alignment = BoxContainer.ALIGNMENT_END
+	stack.add_theme_constant_override("separation", 0)
+	area.add_child(stack)
 
-	_bottom = CenterContainer.new()
-	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bottom.anchor_top = 1
-	_bottom.anchor_right = 1
-	_bottom.anchor_bottom = 1
-	_bottom.offset_top = -BTN.y - 4
-	area.add_child(_bottom)
+	var note_c := CenterContainer.new()
+	note_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(note_c)
+	_note = UITheme.label("", 15, UITheme.TEXT)
+	_note.add_theme_color_override("font_outline_color", Color.BLACK)
+	_note.add_theme_constant_override("outline_size", 6)
+	note_c.add_child(_note)
+
+	_chips_c = CenterContainer.new()
+	_chips_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_chips_c)
+	var chips_pad := MarginContainer.new()
+	chips_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips_pad.add_theme_constant_override("margin_bottom", 5)
+	_chips_c.add_child(chips_pad)
+	_chips = HBoxContainer.new()
+	_chips.add_theme_constant_override("separation", 4)
+	chips_pad.add_child(_chips)
+
+	_box_c = CenterContainer.new()
+	_box_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_box_c)
+	_build_box()
+
+	_bar_c = CenterContainer.new()
+	_bar_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_bar_c)
+	_build_bar()
+
+
+func _style(border: Color, top := 1, bottom := 1) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.015, 0.03, 0.055, 0.94)
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.border_width_top = top
+	s.border_width_bottom = bottom
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 5
+	s.content_margin_bottom = 5
+	return s
+
+
+func _build_bar() -> void:
+	_bar = PanelContainer.new()
+	_bar.add_theme_stylebox_override("panel", _style(UITheme.LINE))
+	_bar_c.add_child(_bar)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bottom.add_child(row)
-
-	# The selected clone.
-	_card = PanelContainer.new()
-	_card.custom_minimum_size = Vector2(250, BTN.y)
-	_card.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.92), UITheme.LINE, 10))
-	row.add_child(_card)
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 1)
-	_card.add_child(cv)
-	_name = UITheme.label("", 20, UITheme.TEXT)
-	_name.clip_text = true
-	cv.add_child(_name)
-	_sub = UITheme.label("", 13, UITheme.MUTED)
-	cv.add_child(_sub)
-	var line := HBoxContainer.new()
-	cv.add_child(line)
-	_hp = UITheme.label("", 15, Color("7dff9a"))
-	line.add_child(_hp)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(gap)
-	_ap = UITheme.label("", 15, UITheme.GOLD)
-	line.add_child(_ap)
-	_status = UITheme.label("", 12, Color("8fd0ff"))
-	cv.add_child(_status)
-
+	row.add_theme_constant_override("separation", 5)
+	_bar.add_child(row)
+	# The selected clone, in two short lines.
+	var tag := VBoxContainer.new()
+	tag.add_theme_constant_override("separation", 0)
+	tag.custom_minimum_size = Vector2(150, 0)
+	tag.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(tag)
+	var top := HBoxContainer.new()
+	tag.add_child(top)
+	_tag_name = UITheme.label("", 15, UITheme.TEXT)
+	_tag_name.clip_text = true
+	_tag_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_tag_name)
+	_tag_ap = UITheme.label("", 13, UITheme.GOLD)
+	top.add_child(_tag_ap)
+	_tag_sub = UITheme.label("", 11, UITheme.MUTED)
+	_tag_sub.clip_text = true
+	tag.add_child(_tag_sub)
+	_tag_hp = UITheme.label("", 11, Color("7dff9a"))
+	tag.add_child(_tag_hp)
+	var sep := VSeparator.new()
+	sep.add_theme_stylebox_override("separator", _line_style())
+	row.add_child(sep)
 	for id in ["shoot", "overwatch", "interact", "util"]:
 		row.add_child(_ability_button(id))
 
-	# Above the bar: the shot panel (shoot / aimed utility) and the target heads.
-	_upper = VBoxContainer.new()
-	_upper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upper.alignment = BoxContainer.ALIGNMENT_END
-	_upper.add_theme_constant_override("separation", 6)
-	_upper.anchor_right = 1
-	_upper.anchor_bottom = 1
-	_upper.offset_bottom = -BTN.y - 12
-	_upper.offset_top = 0
-	area.add_child(_upper)
 
-	var shot_c := CenterContainer.new()
-	shot_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upper.add_child(shot_c)
-	# One low strip (so it hides as little of the field as it can): the odds
-	# on the left, every modifier in the middle, the buttons on the right.
-	_shot = PanelContainer.new()
-	_shot.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.94), UITheme.ORANGE, 10))
-	shot_c.add_child(_shot)
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 16)
-	_shot.add_child(row2)
-	var odds := VBoxContainer.new()
-	odds.add_theme_constant_override("separation", 0)
-	odds.custom_minimum_size = Vector2(150, 0)
-	row2.add_child(odds)
-	_shot_title = UITheme.label("", 15, UITheme.GOLD)
-	_shot_title.clip_text = true
-	_shot_title.custom_minimum_size = Vector2(150, 0)
-	odds.add_child(_shot_title)
-	_shot_hit = UITheme.label("", 40, UITheme.TEXT)
-	odds.add_child(_shot_hit)
-	_shot_crit = UITheme.label("", 14, Color("ff9a5a"))
-	odds.add_child(_shot_crit)
-	_shot_flank = UITheme.label("", 13, Color("ffd166"))
-	odds.add_child(_shot_flank)
-	_shot_parts = RichTextLabel.new()
-	_shot_parts.bbcode_enabled = true
-	_shot_parts.fit_content = true
-	_shot_parts.scroll_active = false
-	_shot_parts.custom_minimum_size = Vector2(250, 0)
-	_shot_parts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_shot_parts.add_theme_font_size_override("normal_font_size", 13)
-	_shot_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row2.add_child(_shot_parts)
-	var bcol := VBoxContainer.new()
-	bcol.add_theme_constant_override("separation", 6)
-	bcol.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_child(bcol)
-	_fire_btn = UITheme.button("FIRE", func(): battle.fire())
-	_fire_btn.custom_minimum_size = Vector2(176, 46)
-	_fire_btn.add_theme_font_size_override("font_size", 21)
-	_fire_btn.focus_mode = Control.FOCUS_NONE
-	bcol.add_child(_fire_btn)
-	var btns := HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 6)
-	bcol.add_child(btns)
-	var prev := UITheme.button("◀", func(): battle.next_target(-1))
-	prev.tooltip_text = "Previous target (Shift+Tab)"
-	prev.focus_mode = Control.FOCUS_NONE
-	btns.add_child(prev)
-	var nxt := UITheme.button("▶", func(): battle.next_target(1))
-	nxt.tooltip_text = "Next target (Tab)"
-	nxt.focus_mode = Control.FOCUS_NONE
-	btns.add_child(nxt)
-	var cancel := UITheme.button("Cancel", func(): battle.cancel_mode())
-	cancel.tooltip_text = "Back to moving (right-click or Esc)"
-	cancel.focus_mode = Control.FOCUS_NONE
-	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btns.add_child(cancel)
-
-	_tip = UITheme.label("", 15, UITheme.TEXT)
-	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_tip.add_theme_color_override("font_outline_color", Color.BLACK)
-	_tip.add_theme_constant_override("outline_size", 6)
-	_upper.add_child(_tip)
-
-	var heads_c := CenterContainer.new()
-	heads_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upper.add_child(heads_c)
-	_heads = HBoxContainer.new()
-	_heads.add_theme_constant_override("separation", 6)
-	heads_c.add_child(_heads)
-
-	# The Interact menu (several things in reach, or a terminal's choices).
-	_menu = PanelContainer.new()
-	_menu.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.96), UITheme.ORANGE, 10))
-	_menu.visible = false
-	var menu_c := CenterContainer.new()
-	menu_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upper.add_child(menu_c)
-	menu_c.add_child(_menu)
-	_menu_box = VBoxContainer.new()
-	_menu_box.add_theme_constant_override("separation", 6)
-	_menu.add_child(_menu_box)
-	_shot.visible = false
+func _line_style() -> StyleBoxLine:
+	var l := StyleBoxLine.new()
+	l.color = Color(UITheme.LINE, 0.4)
+	l.vertical = true
+	l.thickness = 1
+	return l
 
 
 func _ability_button(id: String) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = BTN
+	b.custom_minimum_size = ICON
 	b.focus_mode = Control.FOCUS_NONE
-	# Greyed out but still solid (the theme's own is see-through over sand).
-	b.add_theme_stylebox_override("disabled", UITheme.box(Color(0.03, 0.05, 0.08, 0.93), Color(UITheme.LINE, 0.35), 0, 6))
 	b.clip_contents = true
+	b.add_theme_stylebox_override("normal", _icon_style(Color(0.05, 0.09, 0.15), Color(UITheme.LINE, 0.6)))
+	b.add_theme_stylebox_override("hover", _icon_style(Color(0.08, 0.14, 0.24), UITheme.BLUE))
+	b.add_theme_stylebox_override("pressed", _icon_style(Color(0.08, 0.14, 0.24), UITheme.GOLD))
+	b.add_theme_stylebox_override("disabled", _icon_style(Color(0.03, 0.05, 0.08), Color(UITheme.LINE, 0.2)))
 	b.pressed.connect(func(): _pressed(id))
+	b.mouse_entered.connect(func():
+		_hover_id = id
+		refresh())
+	b.mouse_exited.connect(func():
+		if _hover_id == id:
+			_hover_id = ""
+			refresh())
 	var icon := AbilityIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_top = 14
-	icon.offset_bottom = -30
+	icon.offset_left = 5
+	icon.offset_right = -5
+	icon.offset_top = 3
+	icon.offset_bottom = -9
 	b.add_child(icon)
-	var key := UITheme.label(KEYS[id], 13, UITheme.MUTED)
-	key.position = Vector2(8, 4)
+	# The key under the icon, like XCOM's numbers.
+	var key := UITheme.label(KEYS[id], 10, UITheme.MUTED)
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key.anchor_left = 0
+	key.anchor_right = 1
+	key.anchor_top = 1
+	key.anchor_bottom = 1
+	key.offset_top = -13
+	key.offset_bottom = 0
 	b.add_child(key)
-	var uses := UITheme.label("", 13, UITheme.GOLD)
-	uses.anchor_left = 1
-	uses.anchor_right = 1
-	uses.offset_left = -40
-	uses.offset_right = -8
-	uses.offset_top = 4
-	uses.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var uses := UITheme.label("", 10, UITheme.GOLD)
 	uses.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	uses.position = Vector2(31, 0)
 	b.add_child(uses)
-	var nm := UITheme.label("", 13, UITheme.TEXT)
-	nm.anchor_top = 1
-	nm.anchor_right = 1
-	nm.anchor_bottom = 1
-	nm.offset_top = -26
-	nm.offset_bottom = -6
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nm.clip_text = true
-	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(nm)
-	_buttons[id] = {"btn": b, "icon": icon, "name": nm, "uses": uses, "key": key}
+	_buttons[id] = {"btn": b, "icon": icon, "key": key, "uses": uses}
+	return b
+
+
+func _icon_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	return s
+
+
+func _build_box() -> void:
+	_box = PanelContainer.new()
+	_box.add_theme_stylebox_override("panel", _style(UITheme.ORANGE, 2, 0))
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_box_c.add_child(_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_box.add_child(row)
+	# Left: what went into the odds.
+	_left = VBoxContainer.new()
+	_left.custom_minimum_size = Vector2(SIDE_W, 0)
+	row.add_child(_left)
+	_left_grid = _grid()
+	_left.add_child(_left_grid)
+	var s1 := VSeparator.new()
+	s1.add_theme_stylebox_override("separator", _line_style())
+	row.add_child(s1)
+	# Centre: the action.
+	var mid := VBoxContainer.new()
+	mid.add_theme_constant_override("separation", 2)
+	mid.custom_minimum_size = Vector2(CENTER_W, 0)
+	row.add_child(mid)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	mid.add_child(head)
+	_prev = _small_btn("◀", func(): battle.next_target(-1), "Previous target (Shift+Tab)")
+	head.add_child(_prev)
+	_title = UITheme.label("", 16, UITheme.GOLD)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.clip_text = true
+	head.add_child(_title)
+	_next = _small_btn("▶", func(): battle.next_target(1), "Next target (Tab)")
+	head.add_child(_next)
+	_desc = UITheme.label("", 12, UITheme.MUTED, true)
+	_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_desc.custom_minimum_size = Vector2(CENTER_W, 0)
+	mid.add_child(_desc)
+	_stats = HBoxContainer.new()
+	_stats.add_theme_constant_override("separation", 6)
+	mid.add_child(_stats)
+	for k in ["l", "m", "r"]:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", -4)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_stats.add_child(v)
+		var cap := UITheme.label("", 11, UITheme.MUTED)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(cap)
+		var val := UITheme.label("", 22, HIT_COL)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(val)
+		_stat[k] = {"cap": cap, "val": val}
+	# The confirm button sits at the end of the numbers (XCOM's ">|").
+	_confirm = UITheme.button("FIRE", func(): _confirm_pressed())
+	_confirm.focus_mode = Control.FOCUS_NONE
+	_confirm.custom_minimum_size = Vector2(74, 30)
+	_confirm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_confirm.add_theme_font_size_override("font_size", 14)
+	_confirm.tooltip_text = "Or click the target again / press Enter. Right-click or Esc cancels."
+	_stats.add_child(_confirm)
+	_choices = GridContainer.new()
+	_choices.add_theme_constant_override("h_separation", 4)
+	_choices.add_theme_constant_override("v_separation", 4)
+	mid.add_child(_choices)
+	var s2 := VSeparator.new()
+	s2.add_theme_stylebox_override("separator", _line_style())
+	row.add_child(s2)
+	# Right: damage and crit.
+	_right = VBoxContainer.new()
+	_right.custom_minimum_size = Vector2(SIDE_W, 0)
+	row.add_child(_right)
+	_right_grid = _grid()
+	_right.add_child(_right_grid)
+	_box_c.visible = false
+
+
+func _grid() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 0)
+	return g
+
+
+func _small_btn(text: String, f: Callable, tip: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.flat = true
+	b.tooltip_text = tip
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", UITheme.GOLD)
+	b.custom_minimum_size = Vector2(24, 22)
+	b.pressed.connect(f)
 	return b
 
 
@@ -252,169 +340,402 @@ func _pressed(id: String) -> void:
 				battle.begin_util()
 
 
+func _confirm_pressed() -> void:
+	match String(battle.mode):
+		"shoot":
+			battle.fire()
+		"overwatch":
+			battle.begin_overwatch()   # a second press sets the cone
+		"util":
+			var kind := String(Abilities.info(String(battle.selected.get("util", ""))).get("target", ""))
+			if kind in ["zone", "line"]:
+				if battle.util_cell_ok(battle.selected, battle.hover_cell):
+					battle._do(battle.use_util(battle.selected, battle.hover_cell))
+			else:
+				battle.fire()
+		_:
+			battle.cancel_mode()
+
+
 # ================================================================ refresh
 
 func refresh() -> void:
-	if battle == null or _name == null:
+	if battle == null or _bar == null:
 		return
 	var u: Dictionary = battle.selected
 	var act: bool = battle.player_turn and not battle.busy and not u.is_empty() and int(u.get("ap", 0)) > 0 and int(u.get("hp", 0)) > 0
 	visible = battle.visible
-	_bottom.visible = not u.is_empty() and battle.player_turn
+	_note.text = "" if battle.player_turn else "The droids are moving…"
+	_bar_c.visible = not u.is_empty() and battle.player_turn
 	if u.is_empty() or not battle.player_turn:
-		_shot.visible = false
-		_heads.visible = false
-		_tip.text = "" if battle.player_turn else "The droids are moving…"
-		_menu.visible = false
+		_box_c.visible = false
+		_chips_c.visible = false
 		return
-	# The card.
-	var r: Dictionary = Game.rank_info(String(u.t.rank))
-	_name.text = String(u.t.name)
-	var cls: String = "Droid gun turret" if u.get("turret", false) else (Classes.info(Classes.of(u.t)).name if not u.t.get("droid", false) else "")
-	_sub.text = "%s%s%s" % [r.n, " · " if cls != "" else "", cls]
-	var pips := ""
-	for i in int(u.max_hp):
-		pips += "▮" if i < int(u.hp) else "▯"
-	_hp.text = "HP %s" % pips
-	_hp.add_theme_color_override("font_color", Color("7dff9a") if float(u.hp) / float(maxi(1, u.max_hp)) > 0.5 else Color("ffb347"))
-	_ap.text = "ACTIONS " + "◆".repeat(int(u.ap)) + "◇".repeat(maxi(0, 2 - int(u.ap)))
-	_status.text = battle._status_text(u).trim_prefix(" · ").to_upper()
-	# The four buttons.
+	_fill_tag(u)
+	# The four icons.
 	var shots: Array = battle.shootable(u) if act else []
 	var melee: bool = u.get("melee", false)
-	_set_btn("shoot", "Strike" if melee else "Shoot", "shoot" if not melee else "force", act and not shots.is_empty(),
-		battle.mode == "shoot", "", "Line up a shot: the panel shows the odds and why. Click the droid again or FIRE to shoot. Ends his turn." if act and not shots.is_empty()
-		else ("No droid in range and in sight." if act else "No actions left."))
+	_set_btn("shoot", "shoot" if not melee else "force", act and not shots.is_empty(), battle.mode == "shoot", "",
+		_weapon_title(u, ""), "Line up a shot on a droid: the box shows the odds and why. Click him again or FIRE. Ends his turn.",
+		"" if act and not shots.is_empty() else ("No droid in range and in sight." if act else "No actions left."))
 	var ow_ok: bool = act and battle.can_overwatch(u)
-	_set_btn("overwatch", "Overwatch", "overwatch", ow_ok, battle.mode == "overwatch", "",
-		"Set a cone: the first enemy that moves inside it gets a reaction shot (−15 aim, no crits). Lasts until his next turn. Ends his turn." if ow_ok
-		else ("A blade can't watch a cone." if melee else "No actions left."))
+	var cone: Dictionary = battle.cone_for(u, 0.0)
+	_set_btn("overwatch", "overwatch", ow_ok, battle.mode == "overwatch", "", "Overwatch",
+		"Sets a %d° cone: the first droid that moves inside it draws a shot (-15 aim, no crits). Ends his turn." % roundi(rad_to_deg(float(cone.get("half", 0.7))) * 2.0),
+		"" if ow_ok else ("A blade can't watch a cone." if melee else "No actions left."))
 	var opts: Array = battle.interactions(u) if act else []
 	var any_ok := opts.any(func(o): return o.ok)
-	_set_btn("interact", "Interact", "interact", act and not opts.is_empty(), battle.mode == "interact", "",
-		_interact_tip(opts) if not opts.is_empty() else "Nothing in reach: stand next to a door, a terminal, a locker or a prisoner.",
-		any_ok)
+	var in_reach := []
+	for o in opts:
+		in_reach.append(String(o.label))
+	_set_btn("interact", "interact", act and not opts.is_empty(), battle.mode == "interact", "", "Interact",
+		("In reach: " + ", ".join(in_reach) + ".") if not opts.is_empty() else "Doors, terminals, lockers and prisoners: stand next to one.",
+		"" if not opts.is_empty() else ("Nothing in reach." if act else "No actions left."), any_ok)
 	var uid := String(u.get("util", ""))
 	if uid == "":
-		_set_btn("util", "—", "", false, false, "", "")
+		_set_btn("util", "", false, false, "", "No utility", "This one carries nothing extra.", "")
 	else:
 		var info := Abilities.info(uid)
 		var st: Dictionary = battle.util_state(u)
 		var n := int(u.get("uses", -1))
-		_set_btn("util", String(info.get("short", info.name)), String(info.icon), act and st.ok, battle.mode == "util", "" if n < 0 else "×%d" % n,
-			String(info.desc) + ("" if st.ok or String(st.why) == "" else "\n\n" + String(st.why)))
-	# Shot panel, targets, tips.
-	_fill_shot(u)
-	_fill_heads(u, shots)
-	_fill_tip(u)
-	if battle.mode != "interact":
-		_menu.visible = false
+		_set_btn("util", String(info.icon), act and st.ok, battle.mode == "util", "" if n < 0 else "×%d" % n,
+			String(info.name), String(info.desc), "" if st.ok else String(st.why))
+	_fill_box(u)
+	_fill_chips(u, shots)
 
 
-func _set_btn(id: String, label: String, icon: String, enabled: bool, active: bool, uses: String, tip: String, glow := false) -> void:
+func _fill_tag(u: Dictionary) -> void:
+	var r: Dictionary = Game.rank_info(String(u.t.rank))
+	_tag_name.text = String(u.t.name)
+	var cls: String = "Gun turret" if u.get("turret", false) else (Classes.info(Classes.of(u.t)).name if not u.t.get("droid", false) else "")
+	_tag_sub.text = "%s%s%s" % [r.n, " · " if cls != "" else "", cls]
+	var pips := ""
+	for i in int(u.max_hp):
+		pips += "▮" if i < int(u.hp) else "▯"
+	var st := String(battle._status_text(u)).trim_prefix(" · ")
+	_tag_hp.text = pips + ("   " + st.to_upper() if st != "" else "")
+	_tag_hp.add_theme_color_override("font_color", Color("7dff9a") if float(u.hp) / float(maxi(1, u.max_hp)) > 0.5 else DMG_COL)
+	_tag_ap.text = "◆".repeat(int(u.ap)) + "◇".repeat(maxi(0, 2 - int(u.ap)))
+	_tag_ap.tooltip_text = "Actions left"
+
+
+func _set_btn(id: String, icon: String, enabled: bool, active: bool, uses: String, title: String, desc: String, why: String, glow := false) -> void:
 	var b: Dictionary = _buttons[id]
 	var btn: Button = b.btn
 	btn.disabled = not enabled
-	btn.tooltip_text = tip
-	b.name.text = label.to_upper()
-	(b.name as Label).add_theme_color_override("font_color", UITheme.GOLD if active else (UITheme.TEXT if enabled else UITheme.MUTED))
 	b.uses.text = uses
 	var ic: AbilityIcon = b.icon
 	ic.id = icon
-	ic.col = UITheme.GOLD if active else (UITheme.TEXT if enabled else UITheme.MUTED.darkened(0.3))
+	ic.col = UITheme.GOLD if active else (UITheme.TEXT if enabled else UITheme.MUTED.darkened(0.35))
 	ic.queue_redraw()
+	(b.key as Label).add_theme_color_override("font_color", UITheme.GOLD if active else UITheme.MUTED)
 	if active:
-		# Opaque: the sand would show through a see-through fill.
-		btn.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL.lerp(UITheme.GOLD, 0.22), 0.97), UITheme.GOLD, 0, 6))
+		btn.add_theme_stylebox_override("normal", _icon_style(Color(0.16, 0.13, 0.05), UITheme.GOLD))
 	elif glow and enabled:
 		# Casper: Interact lights up when there's something in reach.
-		btn.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL.lerp(UITheme.ORANGE, 0.25), 0.97), UITheme.ORANGE, 0, 6))
+		btn.add_theme_stylebox_override("normal", _icon_style(Color(0.17, 0.09, 0.03), UITheme.ORANGE))
 	else:
-		btn.remove_theme_stylebox_override("normal")
+		btn.add_theme_stylebox_override("normal", _icon_style(Color(0.05, 0.09, 0.15), Color(UITheme.LINE, 0.6)))
+	_btn_info[id] = {"title": title, "desc": desc, "why": why, "key": KEYS[id]}
 
 
-func _interact_tip(opts: Array) -> String:
-	var lines := []
-	for o in opts:
-		lines.append("• %s%s" % [o.label, "" if o.ok else " (%s)" % o.why])
-	return "In reach:\n" + "\n".join(lines)
+# ================================================================ the box
+
+func _fill_box(u: Dictionary) -> void:
+	var mode := String(battle.mode)
+	_choices.visible = mode == "interact"
+	match mode:
+		"shoot":
+			_box_shot(u, battle.target, "")
+		"util":
+			_box_util(u)
+		"overwatch":
+			_box_overwatch(u)
+		"interact":
+			_box_interact()
+		"strike":
+			_box_simple("Fire support", "Pick the centre of the 3x3 on the field: their bolts land on all nine tiles. Right-click cancels.", "")
+		_:
+			if _hover_id != "" and _btn_info.has(_hover_id):
+				var h: Dictionary = _btn_info[_hover_id]
+				_box_simple(String(h.title), String(h.desc), String(h.why), "[%s]" % h.key)
+			else:
+				_box_c.visible = false
 
 
-func _fill_shot(u: Dictionary) -> void:
-	var mode: String = battle.mode
-	var t: Dictionary = battle.target
-	if not (mode in ["shoot", "util"]) or t.is_empty():
-		_shot.visible = false
-		return
-	var uid := String(u.get("util", ""))
-	var info := {}
-	var title := ""
-	var parts := []
-	var fire := "FIRE"
-	var flank := ""
-	var hit := ""
-	var crit := ""
-	if mode == "shoot":
-		info = battle.shot_info(u, t)
-		title = String(t.t.name).to_upper()
-	else:
-		var a := Abilities.info(uid)
-		title = String(t.t.name).to_upper()
-		match uid:
-			"pistol", "stun":
-				info = battle.shot_info(u, t, Vector2i(-99, -99), false, uid)
-			"force":
-				hit = "100%"
-				parts.append("[color=#8796ab]The Force doesn't miss: %d damage, and it skips its next turn.[/color]" % int(a.dmg))
-				fire = "PUSH"
-			"mark":
-				hit = "MARK"
-				parts.append("[color=#8796ab]+%d aim and +%d crit for every clone against it, until your next turn.[/color]" % [battle.MARK_AIM, battle.MARK_AIM])
-				fire = "MARK"
-			"medkit":
-				hit = "+%d HP" % int(a.heal)
-				parts.append("[color=#8796ab]%s: %d/%d HP%s[/color]" % [t.t.name, int(t.hp), int(t.max_hp),
-					"\nField Stim: +3 more on this one, even past full health" if int(u.get("stims", 0)) > 0 else ""])
-				fire = "HEAL"
-			"rally":
-				hit = "+1"
-				parts.append("[color=#8796ab]%s gets one more action this turn.[/color]" % t.t.name)
-				fire = "RALLY"
-	if not info.is_empty():
-		hit = "%d%%" % int(info.hit)
-		crit = "CRIT %d%%" % int(info.crit) if int(info.crit) > 0 else ""
-		for p in info.aim:
-			parts.append(_part(p))
-		parts.append("[b]= %d%% to hit[/b]" % int(info.hit))
-		for p in info.crits:
-			parts.append("[color=#ff9a5a]Crit: %s +%d[/color]" % [p[0], int(p[1])])
-		if info.flanked:
-			flank = "◆ FLANKED" if battle._has_cover_near(t.cell) else "◆ IN THE OPEN"
-		if uid == "stun" and mode == "util":
-			fire = "STUN"
-	_shot.visible = true
-	_shot_title.text = title
-	_shot_title.tooltip_text = title
-	_shot_hit.text = hit
-	_shot_crit.text = crit
-	_shot_flank.text = flank
-	_shot_parts.text = "\n".join(parts)
-	_fire_btn.text = fire
-	_fire_btn.disabled = battle.busy
+## Shared: shows the box with only a title and a line (previews, fire support).
+func _box_simple(title: String, desc: String, why: String, key := "") -> void:
+	_box_c.visible = true
+	_side(false)
+	_title.text = _chev(title) + ("  " + key if key != "" else "")
+	_desc.text = desc if why == "" else desc + "\n" + why
+	_desc.add_theme_color_override("font_color", UITheme.MUTED if why == "" else BAD.lerp(UITheme.MUTED, 0.4))
+	_stats.visible = false
+	_confirm.visible = false
+	_prev.visible = false
+	_next.visible = false
 
 
-func _part(p: Array) -> String:
-	var n := int(p[1])
-	var col := "7dff9a" if n > 0 else ("ff8080" if n < 0 else "8796ab")
-	if String(p[0]) == "Aim":
-		return "Aim %d" % n
-	return "%s [color=#%s]%s%d[/color]" % [p[0], col, "+" if n >= 0 else "−", absi(n)]
+func _chev(t: String) -> String:
+	return "»  %s  «" % t.to_upper()
 
 
-## The droids he can shoot, as buttons with the odds (XCOM's enemy heads).
-func _fill_heads(u: Dictionary, shots: Array) -> void:
-	for c in _heads.get_children():
+func _side(on: bool) -> void:
+	_left.visible = on
+	_right.visible = on
+	for c in _box.get_child(0).get_children():
+		if c is VSeparator:
+			c.visible = on
+
+
+func _set_stat(k: String, cap: String, val: String, col := HIT_COL, size := 22) -> void:
+	var s: Dictionary = _stat[k]
+	(s.cap as Label).text = cap
+	var v: Label = s.val
+	v.text = val
+	v.add_theme_color_override("font_color", col)
+	v.add_theme_font_size_override("font_size", size)
+
+
+## A side panel's rows: [text, value, colour, header?].
+func _rows(g: GridContainer, rows: Array) -> void:
+	for c in g.get_children():
+		g.remove_child(c)
 		c.queue_free()
+	for r in rows:
+		var head: bool = r.size() > 3 and r[3]
+		var a := UITheme.label(String(r[0]).to_upper() if head else String(r[0]), 12 if head else 11, UITheme.GOLD if head else UITheme.TEXT)
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a.clip_text = true
+		a.custom_minimum_size = Vector2(SIDE_W - 44, 0)
+		g.add_child(a)
+		var b := UITheme.label(String(r[1]), 12 if head else 11, r[2] if r[2] is Color else UITheme.TEXT)
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		g.add_child(b)
+
+
+func _weapon_title(u: Dictionary, wpn: String) -> String:
+	if wpn == "pistol":
+		return "Fire sidearm"
+	if wpn == "stun":
+		return "Stun shot"
+	if u.get("turret", false):
+		return "Fire turret"
+	match String(u.get("weapon", "rifle")):
+		"sniper":
+			return "Fire sniper rifle"
+		"blade":
+			return "Lightsaber strike"
+		"pistol":
+			return "Fire pistol"
+	return "Fire DC-15S"
+
+
+func _signed(n: int) -> String:
+	return ("+%d" % n) if n >= 0 else ("−%d" % absi(n))
+
+
+## Shoot (and the aimed sidearm / stun shot): HIT, DAMAGE, CRIT, and why.
+func _box_shot(u: Dictionary, t: Dictionary, wpn: String) -> void:
+	if t.is_empty():
+		_box_simple(_weapon_title(u, wpn), "No droid in range and in sight.", "")
+		return
+	var info: Dictionary = battle.shot_info(u, t, Vector2i(-99, -99), false, wpn)
+	_box_c.visible = true
+	_side(true)
+	_stats.visible = true
+	_prev.visible = true
+	_next.visible = true
+	_confirm.visible = true
+	_confirm.disabled = battle.busy or not info.ok
+	_confirm.text = "STRIKE" if String(u.get("weapon", "")) == "blade" and wpn == "" else ("STUN" if wpn == "stun" else "FIRE")
+	_title.text = _chev(_weapon_title(u, wpn))
+	var flank := ""
+	if info.flanked:
+		flank = "  ◆ FLANKED" if battle._has_cover_near(t.cell) else "  ◆ IN THE OPEN"
+	_desc.text = "%s%s" % [String(t.t.name), flank]
+	_desc.add_theme_color_override("font_color", UITheme.MUTED)
+	var base := int(Abilities.info("pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
+	var dmg := "%d–%d" % [base, base + 1] if wpn != "stun" else "STUN"
+	_set_stat("l", "HIT", "%d%%" % int(info.hit) if info.ok else "—")
+	_set_stat("m", "DAMAGE", dmg, DMG_COL, 20)
+	_set_stat("r", "CRIT", "%d%%" % int(info.crit) if info.ok else "—")
+	if not info.ok:
+		_desc.text = "%s: %s" % [String(t.t.name), String(info.why)]
+	var left := [["Hit", "%d%%" % int(info.hit), HIT_COL, true]]
+	for p in info.aim:
+		var n := int(p[1])
+		if String(p[0]) == "Aim":
+			left.append(["Aim", str(n), UITheme.TEXT])
+		else:
+			left.append([String(p[0]), _signed(n), Color("7dff9a") if n > 0 else (BAD if n < 0 else UITheme.MUTED)])
+	_rows(_left_grid, left)
+	var right := [["Damage", dmg, DMG_COL, true]]
+	if wpn == "stun":
+		right.append(["Skips its next turn", "", UITheme.TEXT])
+	else:
+		right.append(["Weapon", "%d–%d" % [base, base + 1], UITheme.TEXT])
+		right.append(["On a crit", "+%d" % int(battle.CRIT_DMG), DMG_COL])
+	right.append(["Crit", "%d%%" % int(info.crit), HIT_COL, true])
+	for p in info.crits:
+		right.append([String(p[0]), _signed(int(p[1])), Color("ff9a5a")])
+	if info.crits.is_empty():
+		right.append(["(cover protects him)", "", UITheme.MUTED])
+	_rows(_right_grid, right)
+
+
+func _box_overwatch(u: Dictionary) -> void:
+	var c: Dictionary = battle.cone_for(u, battle.ow_angle)
+	_box_c.visible = true
+	_side(false)
+	_stats.visible = true
+	_prev.visible = false
+	_next.visible = false
+	_confirm.visible = true
+	_confirm.disabled = battle.busy
+	_confirm.text = "SET"
+	_title.text = _chev("Overwatch")
+	_desc.text = "Point the cone and click. The first droid to move inside it draws a shot."
+	_desc.add_theme_color_override("font_color", UITheme.MUTED)
+	_set_stat("l", "CONE", "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0))
+	_set_stat("m", "RANGE", "%d tiles" % roundi(float(c.range)), DMG_COL, 20)
+	_set_stat("r", "AIM", _signed(int(battle.REACTION_AIM)))
+
+
+func _box_util(u: Dictionary) -> void:
+	var uid := String(u.get("util", ""))
+	var a := Abilities.info(uid)
+	var t: Dictionary = battle.target
+	match uid:
+		"pistol", "stun":
+			_box_shot(u, t, uid)
+			_title.text = _chev(String(a.name))
+			return
+	_box_c.visible = true
+	_side(false)
+	_stats.visible = true
+	_prev.visible = false
+	_next.visible = false
+	_confirm.visible = true
+	_confirm.disabled = battle.busy
+	_title.text = _chev(String(a.name))
+	_desc.add_theme_color_override("font_color", UITheme.MUTED)
+	var n := int(u.get("uses", -1))
+	var uses := "∞" if n < 0 else str(n)
+	match String(a.get("target", "")):
+		"zone":
+			var ok: bool = battle.util_cell_ok(u, battle.hover_cell)
+			var hit := 0
+			if ok:
+				for c in battle.util_cells(u, battle.hover_cell):
+					var w: Dictionary = battle.unit_at(c)
+					if not w.is_empty() and w.hp > 0:
+						hit += 1
+			_desc.text = ("%d caught in the 3x3 blast (your own men too)" % hit) if ok else "Click a tile up to %d away: a 3x3 blast that wrecks cover." % int(a.range)
+			_set_stat("l", "DAMAGE", str(int(a.dmg)), DMG_COL)
+			_set_stat("m", "EDGE", str(int(a.edge)), DMG_COL, 20)
+			_set_stat("r", "LEFT", uses)
+			_confirm.text = "THROW"
+			_confirm.disabled = battle.busy or not ok
+		"line":
+			var ok2: bool = battle.util_cell_ok(u, battle.hover_cell)
+			_desc.text = "Click the row for the gunship's run: 5 tiles, everyone on it."
+			_set_stat("l", "DAMAGE", str(int(a.dmg)), DMG_COL)
+			_set_stat("m", "LENGTH", "5 tiles", DMG_COL, 20)
+			_set_stat("r", "LEFT", uses)
+			_confirm.text = "CALL IT"
+			_confirm.disabled = battle.busy or not ok2
+		_:
+			_prev.visible = true
+			_next.visible = true
+			var who := String(t.t.name) if not t.is_empty() else "no one in reach"
+			_desc.text = "On %s" % who
+			_confirm.disabled = battle.busy or t.is_empty()
+			match uid:
+				"medkit":
+					_set_stat("l", "HEAL", "+%d" % int(a.heal), Color("7dff9a"))
+					_set_stat("m", "HIS HP", "%d/%d" % [int(t.hp), int(t.max_hp)] if not t.is_empty() else "—", DMG_COL, 20)
+					_set_stat("r", "LEFT", uses)
+					_confirm.text = "HEAL"
+				"mark":
+					_set_stat("l", "AIM", "+%d" % int(battle.MARK_AIM), Color("7dff9a"))
+					_set_stat("m", "CRIT", "+%d" % int(battle.MARK_AIM), DMG_COL, 20)
+					_set_stat("r", "UNTIL", "next turn", HIT_COL, 16)
+					_confirm.text = "MARK"
+				"rally":
+					_set_stat("l", "ACTIONS", "+1", Color("7dff9a"))
+					_set_stat("m", "HIS", "◆".repeat(int(t.get("ap", 0))) if not t.is_empty() else "—", UITheme.GOLD, 20)
+					_set_stat("r", "LEFT", uses)
+					_confirm.text = "RALLY"
+				"force":
+					_set_stat("l", "HIT", "100%")
+					_set_stat("m", "DAMAGE", str(int(a.dmg)), DMG_COL, 20)
+					_set_stat("r", "STUN", "1 turn", HIT_COL, 16)
+					_confirm.text = "PUSH"
+				_:
+					_set_stat("l", "", "")
+					_set_stat("m", "", "")
+					_set_stat("r", "", "")
+					_confirm.text = "USE"
+
+
+func _box_interact() -> void:
+	_box_c.visible = true
+	_side(false)
+	_stats.visible = false
+	_prev.visible = false
+	_next.visible = false
+	_confirm.visible = false
+	_title.text = _chev("Interact")
+	_desc.text = _choice_desc if _choice_desc != "" else "Point at a choice to see what it does. ◆ = one action."
+	_desc.add_theme_color_override("font_color", UITheme.MUTED)
+
+
+# ================================================================ interact menu
+
+## Several things in reach (or a terminal's choices): they go in the box.
+## Built once when it opens (a refresh must not rebuild buttons under the mouse).
+func open_menu(opts: Array, ap: int) -> void:
+	_menu_opts = opts
+	_menu_ap = ap
+	_choice_desc = ""
+	for c in _choices.get_children():
+		_choices.remove_child(c)
+		c.queue_free()
+	_choices.columns = 2 if opts.size() > 2 else 1
+	# Two to a row, wide enough for "Turn the turret on the droids ◆◆" (the
+	# side panels are hidden in this mode, so the box stays small).
+	var w := 222 if _choices.columns == 2 else CENTER_W
+	for o in opts:
+		var cost := "◆".repeat(int(o.cost))
+		var b := Button.new()
+		b.text = "%s  %s" % [o.label, cost]
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 12)
+		b.custom_minimum_size = Vector2(w, 26)
+		b.disabled = not o.ok or ap < int(o.cost)
+		b.tooltip_text = String(o.label)
+		var says := String(o.desc) if o.ok else String(o.why)
+		b.pressed.connect(func(): battle.do_interact(o))
+		b.mouse_entered.connect(func():
+			_choice_desc = says
+			_desc.text = says)
+		_choices.add_child(b)
+
+
+func close_menu() -> void:
+	_menu_opts = []
+	_choice_desc = ""
+	if _choices:
+		_choices.visible = false
+
+
+# ================================================================ target chips
+
+## The droids he can target, small, above the box: name and odds (◆ = flanked).
+func _fill_chips(u: Dictionary, shots: Array) -> void:
 	var mode: String = battle.mode
 	var list: Array = shots
 	if mode == "util":
@@ -422,7 +743,8 @@ func _fill_heads(u: Dictionary, shots: Array) -> void:
 		list = battle.util_targets(u) if kind in ["ally", "near", "enemy"] else []
 	elif mode != "shoot" and mode != "move":
 		list = []
-	_heads.visible = not list.is_empty()
+	_chips_c.visible = not list.is_empty()
+	var rows := []
 	for f in list:
 		var txt := String(f.t.name)
 		if f.side != u.side:
@@ -432,83 +754,41 @@ func _fill_heads(u: Dictionary, shots: Array) -> void:
 				txt += "  %d%%" % int(inf.hit)
 				if inf.flanked:
 					txt += " ◆"
-		var b := UITheme.button(txt, func():
+		rows.append([txt, is_same(f, battle.target)])
+	var sig := str(rows) + mode
+	if sig == _chips_sig:
+		return
+	_chips_sig = sig
+	for c in _chips.get_children():
+		_chips.remove_child(c)
+		c.queue_free()
+	for i in list.size():
+		var f: Dictionary = list[i]
+		var b := Button.new()
+		b.text = String(rows[i][0])
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 12)
+		b.custom_minimum_size = Vector2(0, 24)
+		var on: bool = rows[i][1]
+		b.add_theme_stylebox_override("normal", _chip_style(on))
+		b.add_theme_stylebox_override("hover", _chip_style(true))
+		if on:
+			b.add_theme_color_override("font_color", UITheme.GOLD)
+		b.tooltip_text = "◆ = flanked or in the open: no cover, +%d crit." % int(battle.FLANK_CRIT) if f.side != u.side else ""
+		b.pressed.connect(func():
 			if battle.mode == "move":
 				battle.begin_shoot(f)
 			else:
 				battle.target = f
 				battle._refresh_ui())
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 14)
-		if is_same(f, battle.target):
-			b.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL.lerp(UITheme.GOLD, 0.3), 0.97), UITheme.GOLD, 0, 6))
-			b.add_theme_color_override("font_color", UITheme.GOLD)
-		b.tooltip_text = "◆ = flanked or in the open: no cover, +%d crit." % battle.FLANK_CRIT if f.side != u.side else ""
-		_heads.add_child(b)
+		_chips.add_child(b)
 
 
-func _fill_tip(u: Dictionary) -> void:
-	match String(battle.mode):
-		"shoot":
-			_tip.text = "Click the droid again or FIRE to shoot · click another droid or Tab to swap · right-click to cancel"
-		"overwatch":
-			var c: Dictionary = battle.cone_for(u, battle.ow_angle)
-			_tip.text = "Overwatch: point the cone (%d° wide, %d tiles) and click, or press 2 again · right-click to cancel" % [roundi(rad_to_deg(float(c.half)) * 2.0), roundi(float(c.range))]
-		"util":
-			var a := Abilities.info(String(u.get("util", "")))
-			match String(a.get("target", "")):
-				"zone":
-					_tip.text = "%s: pick where it lands (up to %d tiles away) · right-click to cancel" % [a.name, int(a.range)]
-				"line":
-					_tip.text = "%s: pick the row for the gunship's run (5 tiles) · right-click to cancel" % a.name
-				_:
-					_tip.text = "%s: pick who (the marked ones) · click again or press the button to confirm · right-click to cancel" % a.name
-		"interact":
-			_tip.text = "Pick what to use · right-click to cancel"
-		"strike":
-			_tip.text = "Fire support: pick the centre of the 3x3 · right-click to cancel"
-		_:
-			_tip.text = ""
-
-
-# ================================================================ interact menu
-
-func open_menu(opts: Array, ap: int) -> void:
-	for c in _menu_box.get_children():
-		c.queue_free()
-	var head := UITheme.label("INTERACT   ◆ = one action", 14, UITheme.GOLD)
-	_menu_box.add_child(head)
-	# Compact: one button a choice, two to a row; what the one under the
-	# mouse does shows in the line at the bottom.
-	var grid := GridContainer.new()
-	grid.columns = 2 if opts.size() > 3 else 1
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	_menu_box.add_child(grid)
-	var desc := UITheme.label("", 13, UITheme.MUTED, true)
-	desc.custom_minimum_size = Vector2(560 if grid.columns == 2 else 380, 36)
-	for o in opts:
-		var cost := "◆".repeat(int(o.cost))
-		var b := UITheme.button("%s  %s" % [o.label, cost], func(): battle.do_interact(o))
-		b.focus_mode = Control.FOCUS_NONE
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 15)
-		b.disabled = not o.ok or ap < int(o.cost)
-		var says := String(o.desc) if o.ok else String(o.why)
-		b.tooltip_text = String(o.desc) + ("" if o.ok else "\n\n" + String(o.why))
-		b.custom_minimum_size = Vector2(277 if grid.columns == 2 else 380, 36)
-		b.mouse_entered.connect(func():
-			desc.text = says
-			desc.add_theme_color_override("font_color", UITheme.MUTED if o.ok else Color("ff8a6a")))
-		grid.add_child(b)
-	desc.text = "Point at a choice to see what it does."
-	_menu_box.add_child(desc)
-	_menu.visible = true
-
-
-func close_menu() -> void:
-	if _menu:
-		_menu.visible = false
+func _chip_style(on: bool) -> StyleBoxFlat:
+	var s := _icon_style(Color(0.16, 0.13, 0.05, 0.95) if on else Color(0.02, 0.04, 0.07, 0.9), UITheme.GOLD if on else Color(UITheme.LINE, 0.6))
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	return s
 
 
 # ================================================================ icons
