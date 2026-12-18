@@ -1,6 +1,7 @@
 extends Node3D
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
+const CallPanel := preload("res://scripts/space/call_panel.gd")
 ## The command room: you stand at a holotable that projects the galaxy
 ## (see holo_map.gd). Click one of your ships, then any world to set a course;
 ## fleets take a few turns to get there. Click one of your worlds to open its
@@ -23,6 +24,7 @@ signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 signal brig_requested
+signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
 signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 
@@ -71,6 +73,7 @@ var _credits_label: Label
 var _supplies_btn: Button
 var _senate_chip: _SenateChip   # Senate support, after the council (v0.30)
 var _brig_btn: Button
+var _call_btn: Button        # Hunker's call: only there while he waits for an answer
 var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
 var _hc_menu: PopupMenu
 var _look_t := 0.0
@@ -428,6 +431,10 @@ func _process(delta: float) -> void:
 	if _look_t <= 0.0:
 		_look_t = 1.0
 		_refresh_crew()
+	# Hunker's call counts down in the top bar.
+	if _call_btn and (_call_btn.visible or int(_time * 2.0) != int((_time - delta) * 2.0)):
+		if _update_call_btn():
+			_fit_top_bar()
 	# Now and then the console trooper's station chirps.
 	_beep_timer -= delta
 	if _beep_timer <= 0.0:
@@ -953,6 +960,12 @@ func _build_hud() -> void:
 	_brig_btn.set_meta("help", "A captured Separatist admiral is waiting in your brig. Hand them to Republic Intelligence, or ransom them through the Hutts.")
 	_brig_btn.visible = false
 	tabs.add_child(_brig_btn)
+	# Only there while Sgt Hunker waits for a decision in a space battle (part 5).
+	_call_btn = UITheme.button("Hunker", func(): call_requested.emit())
+	_call_btn.add_theme_color_override("font_color", UITheme.GOLD)
+	_call_btn.set_meta("help", "Sgt Hunker needs a decision in a space battle. You have until the clock runs out; after that he takes the safe choice himself.")
+	_call_btn.visible = false
+	tabs.add_child(_call_btn)
 	# High Command calls in by holo-call (Casper: they're not in the hub).
 	_hc_btn = UITheme.button("High Command", _open_hc)
 	_hc_btn.set_meta("help", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Gold when a new directive is waiting.")
@@ -1120,7 +1133,10 @@ func _build_hud() -> void:
 		if Directives.is_officer(who) and String(Directives.of(who).state) in ["offer", "active"]:
 			cast_talk_requested.emit(who)
 		elif who == Holonet.WHO:
-			holonet_requested.emit("requisitions" if Envoy.there() else ""))
+			holonet_requested.emit("requisitions" if Envoy.there() else "")
+		# Hunker on the radio while a call of his waits: click to answer it.
+		elif who == "hunker" and CallPanel.waiting_key() != "":
+			call_requested.emit())
 	root.add_child(_transmit)
 
 	_core_panel = CoreWorldsPanel.new()
@@ -1233,6 +1249,7 @@ func _refresh_hud() -> void:
 		var held: int = Game.prisoners().size()
 		_brig_btn.visible = held > 0
 		_brig_btn.text = "BRIG (%d)" % held
+	_update_call_btn()
 	if _supplies_btn:
 		var debt: int = Game.econ.debt()
 		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
@@ -2212,6 +2229,19 @@ func _army_text(a: Dictionary) -> String:
 ## Keeps the top bar on the screen. When everything doesn't fit (the Brig
 ## button, a dock note, a debt warning), the tabs first use smaller type, then
 ## Pause shrinks to its icon.
+## The Hunker button: gold, with the time left to answer. True if it just
+## appeared or went away (the top bar needs fitting again).
+func _update_call_btn() -> bool:
+	if _call_btn == null:
+		return false
+	var key: String = CallPanel.waiting_key() if Game.phase == "campaign" else ""
+	var was := _call_btn.visible
+	_call_btn.visible = key != ""
+	if key != "":
+		_call_btn.text = "HUNKER  %s" % CallPanel.clock(CallPanel.seconds_left(key))
+	return was != _call_btn.visible
+
+
 func _fit_top_bar() -> void:
 	if _tabs == null or _top_row == null or _top_row.size.x <= 0.0:
 		return

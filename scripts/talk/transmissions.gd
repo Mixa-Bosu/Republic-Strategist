@@ -61,6 +61,12 @@ const SPEAKERS := {
 	# v0.30 orbital defences
 	"orbital_ready": ["torque", "hunker", "minks"],
 	"orbital_lost": ["hunker", "rook", "minks"],
+	# part 5: Hunker's calls, orbital support, relief fleets
+	"hunker_call": ["hunker", "minks"],
+	"hunker_auto": ["hunker", "minks"],
+	"relief": ["rook", "hunker", "minks"],
+	"relief_lost": ["minks", "rook", "hunker"],
+	"shield_cut": ["hunker", "minks"],
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
@@ -367,6 +373,49 @@ const LINES := {
 		"minks": ["Sir, the attack on {planet} cost us orbital defences: {what}."],
 		"*": ["Orbital defences lost over {planet}: {what}."],
 	},
+	"hunker_call": {
+		"hunker": [
+			"Commander, I need a call from you over {planet}: {title}. The Hunker button's lit. Ten minutes, then I pick, and you know how I pick.",
+			"Decision for you over {planet}, sir: {title}. Clock's running. Hit the Hunker button.",
+			"Sir, {planet}. Something's come up: {title}. I'd rather you chose than me.",
+		],
+		"minks": ["Sir, the fleet over {planet} needs your decision: {title}. Ten minutes."],
+		"*": ["The fleet over {planet} needs a decision: {title}."],
+	},
+	"hunker_auto": {
+		"hunker": [
+			"Couldn't raise you, sir, so I made the call over {planet}. {pick} Safe and boring. You'd have done better.",
+			"No word from you over {planet}, so I went with the safe one. {pick}",
+		],
+		"minks": ["Sir, the fleet over {planet} couldn't reach you and took the safe option. {pick}"],
+		"*": ["No answer from command over {planet}. The fleet took the safe option. {pick}"],
+	},
+	"relief": {
+		"rook": [
+			"Clanker relief fleet inbound to {planet} from {staging}, sir. {eta} out. They want their rock back while our boys are still on it.",
+			"They're sending ships to {planet} from {staging}. ETA {eta}. Finish it on the ground or get the fleet ready.",
+		],
+		"hunker": ["Company's coming to {planet}, sir, from {staging}. {eta}. I'll put the kettle on and warm up the turbolasers."],
+		"minks": ["Sir, a Separatist relief fleet has left {staging} for {planet}. ETA {eta}. Our men are still on the surface."],
+		"*": ["A Separatist relief fleet has left {staging} for {planet}. ETA {eta}."],
+	},
+	"relief_lost": {
+		"minks": [
+			"Sir, we lost the orbit over {planet}. I pulled the landing force out under fire. {n} wounded. They held the pads until the last LAAT was up.",
+			"We're off {planet}, sir. The fleet couldn't hold the sky and I wasn't leaving men down there. {n} wounded on the way out.",
+		],
+		"rook": ["We lost the sky over {planet}. Landing force is out. {n} wounded. We go back for that rock."],
+		"hunker": ["Lost the orbit over {planet}, sir. Got the lads off the ground, {n} of them hurt. I'm sorry. That one's on the fleet."],
+		"*": ["The orbit over {planet} is lost. The landing force was pulled out under fire: {n} wounded."],
+	},
+	"shield_cut": {
+		"hunker": [
+			"That's their planetary shield over {planet} cut open, sir. Tell the lads downstairs the fleet can reach them now.",
+			"Shield's down over {planet}. Took a while. The guns are pointing at the dirt whenever you want them.",
+		],
+		"minks": ["Sir, the fleet has cut through the planetary shield over {planet}. We have fire support for the landing."],
+		"*": ["The planetary shield over {planet} is down. Fire support is available."],
+	},
 	"prisoner_ransom": {
 		"rook": [
 			"The Hutts paid {credits} for {admiral}. I'd have kept the prisoner. We'll be shooting at that one again.",
@@ -417,10 +466,12 @@ const KIT_LINES := {
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
+	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
+	"hunker_auto": "I made {n} calls for you in the space battles while you were away, sir. Safe ones. They're all in the log.",
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
 	"arrived": "{n} of our ships reached their destinations while you were away, sir.",
 	"healed": "{n} of the lads got patched up while you were gone. Back on their feet.",

@@ -150,6 +150,8 @@ var lab_state := {}          # research, schematics, fleet stores, workshop jobs
 var lab                      # Pte Vale's research desk and workshop (scripts/workshop.gd)
 
 signal prisoner_taken(id: String)   # an admiral was captured: decide what to do with them
+signal hunker_call(key: String)     # Sgt Hunker needs a decision in this space battle (live)
+signal relief_lost(pid: String)     # the orbit over a landing is lost: the troops are pulled out
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
 
@@ -628,7 +630,12 @@ func contested_planets() -> Array:
 ## Troops can only meet on the ground once space above is settled, and at a
 ## hostile world only once you've ordered a siege.
 func ground_contest(pid: String) -> bool:
-	if battles.has(pid) or is_station(pid):
+	if is_station(pid):
+		return false
+	# A relief fleet fighting yours overhead doesn't stop the fight on the
+	# ground (part 5): every other space battle has to be settled first.
+	var overhead: bool = battles.has(pid) and battles[pid].get("ground_on", false)
+	if battles.has(pid) and not overhead:
 		return false
 	var mine := armies_at(pid, REPUBLIC).filter(func(a): return not a.get("interdicted", false))
 	var foes := enemies_at(pid).filter(func(a): return a.faction != PIRATE)
@@ -639,7 +646,7 @@ func ground_contest(pid: String) -> bool:
 		troops += fit_count(a)
 	if troops == 0:
 		return false
-	if not enemy_ships_at(pid).is_empty() and not republic_ships_at(pid).is_empty():
+	if not overhead and not enemy_ships_at(pid).is_empty() and not republic_ships_at(pid).is_empty():
 		return false   # a space battle has to settle it first
 	if hostile(planets[pid].owner):
 		return mine.any(func(a): return a.get("stance", "") == "siege")
@@ -793,6 +800,12 @@ func _republic_arrives(a: Dictionary, _from: String, path: Array) -> void:
 
 ## An enemy fleet arrives. If it brings warships and you have ships there, it's a space battle.
 func _enemy_arrives(a: Dictionary, path: Array) -> void:
+	if a.has("relief"):
+		if a.planet == String(a.relief):
+			_relief_arrives(a)
+		elif not path.is_empty():
+			a.hop = lane_turns(a.planet, path[0])
+		return
 	# A world of yours with guns in orbit fights back, ships or no ships.
 	var guns: bool = not a.get("ships", []).is_empty() and orbital_guard(a.planet)
 	if not armies_at(a.planet, REPUBLIC).is_empty():
@@ -1427,6 +1440,8 @@ func _war_step() -> Array:
 	_run_scouting()
 	_run_holding()
 	_run_counter_attacks()
+	_run_reliefs()
+	_run_shield_cuts()
 	_run_ai()
 	_run_hutts()
 	_advance_fleets()
@@ -2281,13 +2296,20 @@ func auto_resolve(planet_id: String) -> String:
 				if t.get("boss", false):
 					tough = 10
 				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp})
-	for k in defence_of(planet_id) * 2:
-		if sides[CIS].is_empty():
-			break
-		var target: Dictionary = sides[CIS][randi() % sides[CIS].size()]
-		target.hp -= 2
-		if target.hp <= 0:
-			sides[CIS].erase(target)
+	# Ground guns first, then whoever holds the sky (part 5): each fire
+	# support call is worth three hits, on either side.
+	var sky := orbit_state(planet_id)
+	var bonus := take_ground_bonus(planet_id)
+	var rain := {CIS: ground_guns(planet_id) * 2 + (int(sky.strikes) + int(bonus.strikes)) * STRIKE_HITS + (2 if bonus.strafe else 0),
+		REPUBLIC: int(sky.foe_strikes) * STRIKE_HITS}
+	for f in rain:
+		for k in int(rain[f]):
+			if sides[f].is_empty():
+				break
+			var target: Dictionary = sides[f][randi() % sides[f].size()]
+			target.hp -= 2
+			if target.hp <= 0:
+				sides[f].erase(target)
 	while not sides[REPUBLIC].is_empty() and not sides[CIS].is_empty():
 		for f in [REPUBLIC, CIS]:
 			var foes: Array = sides[CIS if f == REPUBLIC else REPUBLIC]
@@ -3350,9 +3372,14 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 		changed.emit()
 		return
 	var pname: String = planets[b.pid].name
+	if b.kind == "relief":
+		_relief_over(b, won)
+		changed.emit()
+		return
 	if won:
 		if hostile(planets[b.pid].owner):
 			_report("Space over %s is ours! Stage 2: land your troops, one detachment at a time." % pname, "space_won", {"planet": pname})
+			_orbit_won(b)
 		else:
 			_report("We held the skies over %s!" % pname, "space_held", {"planet": pname})
 	else:
@@ -3724,6 +3751,22 @@ func intel_level(pid: String) -> int:
 
 ## Crossing 50% intel on a loosely held world: your scouts tell you it's
 ## soft (Casper: vulnerabilities found through intel and scouting).
+## The Separatist world nearest this one (not itself), "" if none is left.
+func nearest_cis_world(from_pid: String) -> String:
+	var best := ""
+	var bd := INF
+	var at: Vector2 = planets[from_pid].pos if planets.has(from_pid) else planets[HOME].pos
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != CIS or pid == from_pid or p.get("kind", "") == "station":
+			continue
+		var d: float = at.distance_to(p.pos)
+		if d < bd:
+			bd = d
+			best = pid
+	return best
+
+
 func _intel_reveals(pid: String, before: int) -> void:
 	if before < 50 and intel_level(pid) >= 50 and defence_tier(pid) == "loose":
 		_report("Intel: %s is loosely defended. %s" % [planets[pid].name, tier_reason(pid)], "loose_found",
@@ -3868,6 +3911,311 @@ func _run_counter_attacks() -> void:
 		f.path = [pid]
 		f.hop = lane_turns(from, pid)
 		_report("Stage 3: the Separatists are counter-attacking %s from %s! ETA %s." % [p.name, planets[from].name, _turns(f.hop)], "counter", {"planet": p.name, "staging": planets[from].name})
+
+
+# ---------------------------------------------------------------- orbital support (part 5)
+
+## Casper: "holding orbit gives you a bombardment for the ground fight ... I
+## want it so that this can go both ways". Warships alone over a world give
+## their side fire support calls in the ground battle. A space battle
+## overhead means nobody gets any.
+const STRIKE_WEIGHT := {"venator": 1.0, "command": 1.0, "frigate": 0.5, "mixoo": 0.5}
+const STRIKE_CLS := {"capital": 1.0, "medium": 0.5}
+const STRIKE_MAX := 3
+const STRIKE_HITS := 3          # what one call is worth in a dice battle
+## A planetary shield that outlived the space battle keeps your guns off the
+## surface until the fleet cuts a hole in it.
+const SHIELD_CUT_SECS := {"medium": 2700.0, "heavy": 5400.0}
+
+
+## The planet's own guns (turbolasers and shields you installed).
+func ground_guns(pid: String) -> int:
+	if not planets.has(pid) or planets[pid].owner != REPUBLIC:
+		return 0
+	return int(planets[pid].get("defence", 0))
+
+
+## Who holds the sky over a world, and what that's worth on the ground.
+## state: ours, theirs, contested (a space battle overhead) or none.
+func orbit_state(pid: String) -> Dictionary:
+	var out := {"state": "none", "strikes": 0, "foe_strikes": 0, "shield": false, "shield_left": 0.0, "line": "", "short": ""}
+	if not planets.has(pid) or is_station(pid):
+		return out
+	var p: Dictionary = planets[pid]
+	var ours := 0.0
+	for a in republic_ships_at(pid):
+		ours += float(STRIKE_WEIGHT.get(a.get("ship", ""), 0.0))
+	var theirs := 0.0
+	for e in enemy_ships_at(pid):
+		theirs += float(STRIKE_CLS.get(space.cls_of(e.kind), 0.0))
+	if battles.has(pid) or (ours > 0.0 and theirs > 0.0):
+		out.state = "contested"
+		out.short = "SKY CONTESTED"
+		out.line = "The fleets are fighting overhead: no fire support for anyone."
+	elif ours > 0.0:
+		out.state = "ours"
+		out.short = "SKY: OURS"
+		out.strikes = mini(STRIKE_MAX, ceili(ours))
+		if hostile(p.owner) and p.get("planet_shield", false):
+			out.shield = true
+			out.strikes = 0
+			out.shield_left = maxf(0.0, float(p.get("shield_cut_at", _now())) - _now())
+			out.line = "Their planetary shield is still up: the fleet can't fire through it yet (%s to cut through)." % duration_text(out.shield_left)
+		else:
+			out.line = "We hold the orbit: %d fire support call%s from the fleet." % [out.strikes, "" if out.strikes == 1 else "s"]
+	elif theirs > 0.0:
+		out.state = "theirs"
+		out.short = "SKY: THEIRS"
+		out.foe_strikes = mini(STRIKE_MAX, ceili(theirs))
+		out.line = "They hold the orbit: expect %d bombardment%s from their ships." % [out.foe_strikes, "" if out.foe_strikes == 1 else "s"]
+	return out
+
+
+## Extras Hunker's calls earned for the next ground fight here (an extra
+## fire support call, a strafing run). Taken once.
+func take_ground_bonus(pid: String) -> Dictionary:
+	var out := {"strikes": 0, "strafe": false}
+	if not planets.has(pid):
+		return out
+	var p: Dictionary = planets[pid]
+	out.strikes = int(p.get("strike_bonus", 0))
+	out.strafe = bool(p.get("strafe", false))
+	p.erase("strike_bonus")
+	p.erase("strafe")
+	return out
+
+
+## You won the space stage over a hostile world: the shield (if it's still
+## standing) starts to come down, and the Separatists may send help.
+func _orbit_won(b: Dictionary) -> void:
+	var p: Dictionary = planets[b.pid]
+	if b.get("goals", {}).get("shield_down", false):
+		p.planet_shield = false
+		p.erase("shield_cut_at")
+	elif p.get("planet_shield", false):
+		var secs: float = SHIELD_CUT_SECS.get(String(b.get("tier", "")), 2700.0)
+		p.shield_cut_at = _now() + secs
+		_log("%s's planetary shield is still up. The fleet needs about %s to cut through before it can give the landing fire support." % [p.name, duration_text(secs)])
+	_plan_relief(b.pid)
+
+
+func _run_shield_cuts() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if not p.has("shield_cut_at"):
+			continue
+		if not hostile(p.owner) or not p.get("planet_shield", false):
+			p.erase("shield_cut_at")
+			continue
+		var sky := orbit_state(pid)
+		if sky.state == "contested":
+			continue
+		if sky.state != "ours":
+			p.erase("shield_cut_at")   # the fleet left: the shield closes up again
+			continue
+		if _now() >= float(p.shield_cut_at):
+			p.planet_shield = false
+			p.erase("shield_cut_at")
+			_log("The fleet has cut through the planetary shield over %s: fire support is available." % p.name, "shield_cut", {"planet": p.name})
+
+
+# ---------------------------------------------------------------- relief fleets (part 5)
+
+## Casper: "you can find yourself in a space battle as they send
+## reinforcements while your troops are on the ground as well". After you win
+## the space stage, a nearby Separatist world may send ships to take the
+## orbit back. The ground fight carries on underneath.
+const RELIEF_ODDS := {"loose": 0.35, "medium": 0.65, "heavy": 0.9}
+const RELIEF_SHIPS := {"loose": 2, "medium": 3, "heavy": 4}
+const RELIEF_DELAY := [1200.0, 3000.0]
+const PULL_OUT_WOUNDS := 0.25
+
+
+## The Separatist world a relief fleet would come from: a neighbour first,
+## otherwise the closest one.
+func relief_source(pid: String) -> String:
+	var best := ""
+	var bd := INF
+	for l in planets[pid].links:
+		var q: Dictionary = planets[l]
+		if q.owner != CIS or is_station(l) or battles.has(l):
+			continue
+		var d: float = q.pos.distance_to(planets[pid].pos)
+		if d < bd:
+			bd = d
+			best = l
+	if best != "":
+		return best
+	for other in planets:
+		var q: Dictionary = planets[other]
+		if other == pid or q.owner != CIS or is_station(other) or battles.has(other):
+			continue
+		var d: float = q.pos.distance_to(planets[pid].pos)
+		if d < bd and not find_route(other, pid, false).path.is_empty():
+			bd = d
+			best = other
+	return best
+
+
+func _plan_relief(pid: String, force := false) -> bool:
+	var p: Dictionary = planets[pid]
+	if p.owner != CIS or (p.has("relief") and not force):
+		return false
+	var tier := defence_tier(pid)
+	if not force:
+		# The thin frontier posts of a campaign's first days get no help.
+		if p.get("tier_why", "") == "frontier" or randf() > float(RELIEF_ODDS.get(tier, 0.5)):
+			p.relief = {"done": true}
+			return false
+	if relief_source(pid) == "":
+		return false
+	p.relief = {"at": _now() + (0.0 if force else randf_range(RELIEF_DELAY[0], RELIEF_DELAY[1])), "tier": tier}
+	return true
+
+
+## The ships a relief fleet takes: spare guard ships of the staging world
+## (never its flagship), topped up from the yards if it has none to give.
+func _relief_ships(from: String, tier: String) -> Array:
+	var want: int = int(RELIEF_SHIPS.get(tier, 2))
+	var src: Array = planets[from].get("fleet", [])
+	var spare := src.filter(func(e): return not e.get("flag", false))
+	spare.sort_custom(func(x, y): return float(space.stats(x.kind).size) > float(space.stats(y.kind).size))
+	var out := []
+	for e in spare:
+		if out.size() >= want:
+			break
+		out.append(e)
+		src.erase(e)
+	if not out.any(func(e): return space.is_big(e.kind)):
+		out.push_front({"kind": "munificent"})
+	if out.size() < 2:
+		out.append({"kind": "vulture"})
+	if tier == "heavy" and out.size() < want:
+		out.append({"kind": "recusant"})
+	for e in out:
+		e.erase("flag")
+	out[0].flag = true
+	return out
+
+
+func _run_reliefs() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if not p.has("relief"):
+			continue
+		# The siege is over one way or the other: forget it (a fleet that's
+		# already on its way still arrives).
+		if p.owner != CIS or armies_at(pid, REPUBLIC).is_empty():
+			if not p.relief.has("army") or army_by_id(int(p.relief.army)).is_empty():
+				p.erase("relief")
+			continue
+		if not p.relief.has("at") or _now() < float(p.relief.at):
+			continue
+		_launch_relief(pid)
+
+
+## Sends the relief fleet on its way. now = it drops out of hyperspace at
+## once (developer menu). Returns "" or why it couldn't.
+func _launch_relief(pid: String, now := false) -> String:
+	var p: Dictionary = planets[pid]
+	var from := relief_source(pid)
+	if from == "":
+		p.relief = {"done": true}
+		return "No Separatist world can reach %s." % p.name
+	var tier := String(p.get("relief", {}).get("tier", defence_tier(pid)))
+	var f := add_army({"name": "Relief Fleet", "squads": [], "ships": _relief_ships(from, tier), "relief": pid}, CIS, from)
+	p.relief = {"army": f.id, "from": from}
+	if now:
+		f.planet = pid
+		_relief_arrives(f)
+		return ""
+	var r := find_route(from, pid, false)
+	f.path = r.path
+	f.hop = lane_turns(from, r.path[0])
+	_report("A Separatist relief fleet has left %s for %s. ETA %s." % [planets[from].name, p.name, _turns(r.turns)],
+		"relief", {"planet": p.name, "staging": planets[from].name, "eta": _turns(r.turns)})
+	return ""
+
+
+## The relief fleet drops out of hyperspace. Its ships join the world's
+## guard; if yours are in orbit, they fight for it.
+func _relief_arrives(a: Dictionary) -> void:
+	var pid: String = a.planet
+	var p: Dictionary = planets[pid]
+	armies.erase(a)
+	var from := String(p.get("relief", {}).get("from", ""))
+	if p.owner != CIS:
+		# Too late: the world has fallen. They go back where they came from.
+		if from != "" and planets[from].owner == CIS:
+			for e in a.ships:
+				e.erase("flag")
+				planets[from].fleet.append(e)
+		p.erase("relief")
+		_log("A Separatist relief fleet dropped out of hyperspace over %s, saw whose flag was flying, and turned back." % p.name)
+		return
+	if not p.has("fleet"):
+		p.fleet = []
+	if p.fleet.any(func(e): return e.get("flag", false)):
+		for e in a.ships:
+			e.erase("flag")
+	p.fleet.append_array(a.ships)
+	p.relief = {"done": true, "from": from}
+	if republic_ships_at(pid).is_empty() or battles.has(pid):
+		return
+	var b: Dictionary = space.start_at(pid, "relief")
+	_report("⚔ The relief fleet is here: space battle over %s! The troops on the ground fight on without fire support." % p.name, "battle",
+		{"planet": p.name, "ship": republic_ships_at(pid)[0].name})
+	if not _quiet:
+		space_battle.emit(b.key)
+	changed.emit()
+
+
+## How a relief battle ended. Won: the sky stays yours. Lost: the fleet is
+## driven off and the landing force comes out with it, under fire.
+func _relief_over(b: Dictionary, won: bool) -> void:
+	var p: Dictionary = planets[b.pid]
+	if won:
+		_report("The relief fleet is broken over %s. The sky is still ours." % p.name, "space_held", {"planet": p.name})
+		return
+	var ground := enemies_at(b.pid).any(func(a): return army_size(a) > 0)
+	var hurt := 0
+	for t in _landing_squad(b):
+		if t.get("wounded", false) or t.get("hero", false):
+			continue
+		if randf() < (PULL_OUT_WOUNDS if ground else PULL_OUT_WOUNDS * 0.4):
+			t.wounded = true
+			t.scarred = true
+			hurt += 1
+	p.erase("siege")
+	p.erase("shield_cut_at")
+	landing_choice.erase(b.pid)
+	_report("The orbit over %s is lost. The landing force was pulled out under fire: %d wounded." % [p.name, hurt], "relief_lost", {"planet": p.name, "n": hurt})
+	relief_lost.emit(b.pid)
+
+
+## The detachment that was on the ground when a relief battle was lost: the
+## one you picked to land, otherwise the biggest fit one that was there.
+func _landing_squad(b: Dictionary) -> Array:
+	var pick: Dictionary = landing_choice.get(b.pid, {})
+	var best := []
+	var most := 0
+	for u in b.units:
+		if u.side != REPUBLIC or not u.has("army_id"):
+			continue
+		var a := army_by_id(int(u.army_id))
+		if a.is_empty():
+			continue
+		for sq in a.squads:
+			if not pick.is_empty() and int(pick.army) == int(a.id) and String(pick.squad) == String(sq.name):
+				return sq.troopers
+			var fit := 0
+			for t in sq.troopers:
+				if not t.get("wounded", false):
+					fit += 1
+			if fit > most:
+				most = fit
+				best = sq.troopers
+	return best
 
 
 # ---------------------------------------------------------------- pirates

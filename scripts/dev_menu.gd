@@ -6,7 +6,7 @@ extends PanelContainer
 ## Everything here really happens in your campaign (it's saved), so test
 ## on a spare save if you care about the one you're on.
 
-signal test_requested(pid: String, rep: Array, cis: Array)
+signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal catch_up_requested
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
@@ -18,6 +18,8 @@ var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1}
 var _rank_i := 3
 var _droids := 2
 var _defend := true
+var _sky := 0
+const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["theirs", "Sky: theirs (2 salvos)"], ["contested", "Sky: contested"]]
 var _test_box: VBoxContainer
 
 var _status: Label
@@ -108,6 +110,11 @@ func _ready() -> void:
 		["Build defences", _orbital_build, "Your home world's orbit slots are filled and in service now: satellites, laser mines, a gun platform and a fire-control relay."],
 		["Ion cannon", _orbital_cannon, "A Planetary Ion Cannon appears in a free building slot on your home world."],
 		["Raid my home", _orbital_raid, "A Separatist raid (two frigates and fighters) drops out over your home world. With defences in orbit you get a space battle even if no ship of yours is there."],
+	])
+	_section(body, "HUNKER'S CALLS & ORBIT (v0.33)", [
+		["Hunker call now", _dev_call, "In a running space battle, Sgt Hunker radios in with the next situation that fits. You get the usual ten minutes."],
+		["Relief fleet now", _dev_relief, "Where your ships hold the orbit of a Separatist world, a relief fleet drops out of hyperspace right away: a space battle overhead while the ground fight carries on."],
+		["Cut their shield", _dev_shield, "Where your ships hold the orbit of a shielded Separatist world, the fleet finishes cutting through now and fire support opens up."],
 	])
 	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
 		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
@@ -219,6 +226,12 @@ func _build_test() -> void:
 	side.tooltip_text = "Defence turns on Steadfast and Home Territory. Siege turns on Forward Observer."
 	side.set_meta("help", side.tooltip_text)
 	row2.add_child(side)
+	var sky := UITheme.button(String(TEST_SKY[_sky][1]), func():
+		_sky = (_sky + 1) % TEST_SKY.size()
+		_build_test())
+	sky.tooltip_text = "Who holds the orbit over the test fight. Ours: you get two fire support calls to aim. Theirs: their ships shell you twice, marked a turn ahead. Contested: nobody gets anything."
+	sky.set_meta("help", sky.tooltip_text)
+	row2.add_child(sky)
 	var n := 0
 	for id in _mix:
 		n += int(_mix[id])
@@ -276,7 +289,7 @@ func _start_test() -> void:
 			t.uid = -1000 - k
 			cis.append({"t": t, "army": -1})
 	hide()
-	test_requested.emit(pid, rep, cis)
+	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
 
 
 func toggle() -> void:
@@ -451,6 +464,56 @@ func _orbital_raid() -> String:
 	if Game.battles.has(pid):
 		return "Raiders over %s! The battle is on." % Game.planets[pid].name
 	return "Raiders arrived over %s, but nothing there can fight them in space (no ships of yours, no orbital defences)." % Game.planets[pid].name
+
+
+## Hunker's calls and orbital support (v0.33).
+func _dev_call() -> String:
+	var HK := preload("res://scripts/space/hunker_calls.gd")
+	for key in Game.battles:
+		var b: Dictionary = Game.battles[key]
+		if b.get("kind", "") == "pirate" or String(b.get("over", "")) != "":
+			continue
+		if b.has("call"):
+			return "Hunker is already waiting on a call over %s. The HUNKER button in the top bar opens it." % b.label
+		for id in HK.ORDER:
+			if id in b.get("calls_done", []):
+				continue
+			if Game.space.raise_call(b, id):
+				return "Hunker on the radio over %s: %s." % [b.label, HK.shown(b.call).title]
+		b.calls_done = []
+		return "Nothing new fits the battle over %s right now. Try again in a moment." % b.label
+	return "Needs a running space battle. Try Space battle or a Space test first."
+
+
+func _dev_relief() -> String:
+	for a in _ships():
+		if Game.in_transit(a) or not Game.planets.has(a.planet):
+			continue
+		var pid: String = a.planet
+		if Game.planets[pid].owner != Game.CIS or Game.battles.has(pid):
+			continue
+		Game._plan_relief(pid, true)
+		var why: String = Game._launch_relief(pid, true)
+		if why != "":
+			return why
+		if Game.battles.has(pid):
+			return "A relief fleet is over %s! The battle is on, and the ground fight carries on underneath." % Game.planets[pid].name
+		return "A relief fleet reinforced %s." % Game.planets[pid].name
+	return "Needs a ship of yours in orbit over a Separatist world with no space battle running (win the space stage of a siege first)."
+
+
+func _dev_shield() -> String:
+	for pid in Game.planets:
+		var p: Dictionary = Game.planets[pid]
+		if not p.get("planet_shield", false) or not Game.hostile(p.owner):
+			continue
+		if Game.orbit_state(pid).state != "ours":
+			continue
+		p.shield_cut_at = Game._now()
+		Game._run_shield_cuts()
+		Game.changed.emit()
+		return "The fleet has cut through the shield over %s." % p.name
+	return "Needs your ships holding the orbit of a Separatist world whose planetary shield is still up."
 
 
 ## A throwaway space battle against a Separatist world of this tier.

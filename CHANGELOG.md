@@ -3,6 +3,35 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.33 (Dec 18): Space overhaul, part 5: Hunker's calls and orbital support
+Part 5 of Casper's space overhaul. Sgt Hunker radios in with decisions during a space battle, and whoever holds the sky over a world now decides who gets shelled on the ground, in both directions.
+- **Hunker's calls.** Every 30 to 60 minutes of a space battle Hunker radios in with a situation and two or three choices. There are ten so far:
+  - a hull breach on your worst-hit ship (seal it and fight on, pull her back, or vent and push),
+  - a gap in their fighter screen (send a squadron at the flagship's bridge, at a hardpoint, or stay on escort),
+  - a hyperspace wake eight minutes out (jam their beacon for 15 supplies, mine the exit point, or brace),
+  - a droid supply tender with no escort (board her for supplies, burn her so their hangars slow down, or leave her),
+  - an engineer who wants to push the reactor (more firepower now and less later, shields instead, or by the book),
+  - their flagship hailing you when the fight has turned against them (let them run, demand they strike their colours, or cut the channel),
+  - a shortcut through the rocks, an ion cannon charging, Minks asking for one shot from orbit, and a drifting wreck with warm computers.
+- **It looks like a transmission** (the same box as the dialogue and the Brig): Hunker's portrait, his line typed out, the choices in boxes with what each one costs and does. A choice you can't take right now is greyed out with the reason.
+- **Ten minutes to answer.** After that Hunker takes the choice marked as his pick. It is always the safe one and never the best one. The same happens while the game is closed, and he tells you afterwards on the radio.
+- **Where it finds you:** on the battle map a gold banner sits under the strength bars and the transmission opens by itself. In the hub a gold HUNKER button with the countdown appears in the top bar, and you can click his radio call.
+- **Fire support from orbit** (Casper: "holding orbit gives you a bombardment for the ground fight"). When your warships are alone over a world, the ground fight gets fire support calls: one per Venator or command ship, one per two frigates (Mixoo-1 counts as a frigate), three at most.
+  - Press **Fire support** in the battle, then click the centre of a 3x3 zone. The centre takes 4 damage and the edges 2. It hits your own men too, it flattens crates, and you get one call a round.
+  - This replaces the old opening volley from Venators in orbit. The planet's own guns still fire their opening volley.
+- **It goes both ways** (Casper: "I want it so that this can go both ways"). If their ships hold the sky, they shell you. The zone is marked in red on your turn and lands when your turn ends, so you have one turn to move out of it.
+- **Planetary shields matter after the space fight.** Win without destroying the shield generator and the shield is still up: no fire support until the fleet cuts through (45 minutes, 90 over a heavy world). Hunker radios when it's open. Destroy the generator and you have fire support from the first landing.
+- **Relief fleets** (Casper: "you can find yourself in a space battle as they send reinforcements while your troops are on the ground as well"). After you win the sky over a Separatist world, a nearby one may send ships to take it back: about a third of the time for a loose world, two thirds for a medium one, nearly always for a heavy one, never for the frontier posts of a campaign's first days.
+  - You get a warning on the radio with where it left and its ETA. The ships really come out of that world's guard fleet, so it is weaker while they're gone.
+  - If it arrives while you're still there, a space battle starts with you holding the orbit. **The ground fight carries on underneath**, and nobody gets fire support until the sky is settled.
+  - Win and the sky stays yours. Lose and your fleet falls back, the landing force is lifted out under fire (some come back wounded), and what you had secured is lost. A ground battle on screen at that moment is broken off.
+  - On Auto, your last big ship gives up the orbit at 30% hull instead of fighting to the death, the same as in an attack.
+- **Hunker's calls tie in:** during a relief battle Minks may ask for one shot from orbit. Say yes and the next ground fight there gets an extra fire support call, or a strafing run from a squadron.
+- **Dice battles** (Auto-resolve on the landing prompt, and everything while the game is closed): each fire support call is worth three hits on the other side.
+- The landing prompt and the ground battle's side panel both say who holds the sky and what that gives.
+- **Developer menu:** a new **HUNKER'S CALLS & ORBIT** section (Hunker call now, Relief fleet now, Cut their shield), and the test battle has a **Sky** switch (as it is, ours, theirs, contested).
+- **Help library:** new topics "Hunker's calls" and "Orbital support".
+- Merged on top of v0.31 (Chime's holonet office) and v0.32 (the hub crew's animations), which landed while this was being built.
 ## v0.32 (Dec 18): the hub crew comes alive, rifle locomotion in ground battles
 Casper sent nine of his own animations (already fitted to the clone skeleton) and said who gets what.
 - **The hub crew now play real animations** instead of poses bent in code:

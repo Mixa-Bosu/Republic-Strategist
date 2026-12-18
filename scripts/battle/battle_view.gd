@@ -13,6 +13,7 @@ var _noise: FastNoiseLite
 var _flat := Vector2(16, 11)
 var _units := {}              # unit dict (by uid key) -> {"node", "rig", "label", "ring"}
 var _overlay: MeshInstance3D
+var _cover := {}              # grid cell -> the crate/rock standing on it
 var _scenery: Node3D
 var _fx: Node3D
 var _cam_target := Vector3.ZERO
@@ -65,6 +66,7 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	_units.clear()
 	for c in _fx.get_children():
 		c.queue_free()
+	_cover.clear()
 	cols = grid.size()
 	rows = grid[0].size()
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
@@ -95,6 +97,7 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 				var r := Terrain.make_rock(rng, rock_col.lerp(Color(b.ground[2]), rng.randf() * 0.3), rng.randf_range(0.9, 1.15))
 				r.position = cell_pos(c) + Vector3(0, 0.25, 0)
 				_scenery.add_child(r)
+				_cover[c] = r
 			elif t == 2:
 				var w := Terrain.make_tall(b.tall, rng, rock_col, rng.randf_range(2.8, 3.8))
 				w.position = cell_pos(c)
@@ -395,6 +398,95 @@ func die(u: Dictionary) -> void:
 	tw.tween_property(v.rig, "position:y", -0.6, 1.2)
 
 
+## A crate or rock is blown away (fire support flattens cover).
+func clear_cover(c: Vector2i) -> void:
+	if not _cover.has(c):
+		return
+	var n: Node3D = _cover[c]
+	_cover.erase(c)
+	if not is_instance_valid(n):
+		return
+	var tw := n.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.9)
+	tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.25)
+	tw.tween_callback(n.queue_free)
+
+
+## A salvo from orbit: heavy bolts fall on every tile of the zone, then the
+## damage shows. hits: [{u, dmg, killed}]. Returns how long it takes.
+func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
+	var col := Color("6fd0ff") if ours else Color("ff4a3a")
+	var order := cells.duplicate()
+	order.shuffle()
+	var lean := Vector3(-9.0 if ours else 9.0, 38.0, -6.0)
+	var tw := create_tween()
+	tw.tween_interval(0.25)
+	for i in order.size():
+		var c: Vector2i = order[i]
+		tw.tween_callback(func():
+			var to := cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
+			_heavy_bolt(to + lean, to, col))
+		tw.tween_interval(0.09)
+	tw.tween_interval(0.75)
+	tw.tween_callback(func():
+		for h in hits:
+			var u: Dictionary = h.u
+			if not _units.has(u.t.uid):
+				continue
+			var v: Dictionary = _units[u.t.uid]
+			_float_text(v.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
+			if h.killed:
+				die(u))
+	var _unused := centre
+	return 0.25 + order.size() * 0.09 + 0.75 + 0.5
+
+
+func _heavy_bolt(from: Vector3, to: Vector3, col: Color) -> void:
+	var m := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.16
+	cap.height = 3.2
+	m.mesh = cap
+	m.material_override = Models.glow(col, 1.0)
+	m.material_override.emission_energy_multiplier = 6.0
+	_fx.add_child(m)
+	m.position = from
+	m.look_at_from_position(from, to, Vector3.UP)
+	m.rotate_object_local(Vector3.RIGHT, PI / 2)
+	var tw := m.create_tween()
+	tw.tween_property(m, "position", to, 0.7)
+	tw.tween_callback(func():
+		_blast(to, col)
+		m.queue_free())
+
+
+## The flash and the dirt where a heavy bolt lands.
+func _blast(at: Vector3, col: Color) -> void:
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.5
+	sp.height = 1.0
+	ball.mesh = sp
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.75, 0.4, 0.9).lerp(col, 0.25)
+	ball.material_override = mat
+	ball.position = at + Vector3(0, 0.3, 0)
+	_fx.add_child(ball)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.7, 0.4)
+	light.omni_range = 7.0
+	light.light_energy = 5.0
+	ball.add_child(light)
+	Sfx.play_at("explosion", ball, -3.0, 0.2)
+	var tw := ball.create_tween().set_parallel(true)
+	tw.tween_property(ball, "scale", Vector3.ONE * 3.4, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
+	tw.tween_property(light, "light_energy", 0.0, 0.45)
+	tw.chain().tween_callback(ball.queue_free)
+
+
 func _bolt(from: Vector3, to: Vector3, col: Color) -> void:
 	var m := MeshInstance3D.new()
 	var cap := CapsuleMesh.new()
@@ -439,13 +531,21 @@ func _float_text(p: Vector3, text: String, col: Color) -> void:
 # ================================================================ overlay
 
 ## Highlights: blue tiles you can move to, a white hover square, a red aim line.
-func draw_overlay(moves: Dictionary, hover: Vector2i, aim_from: Vector2i, aim_to: Vector2i) -> void:
+## zone = the 3x3 of a fire support call you're aiming (orange); danger =
+## where their bombardment lands next (red).
+func draw_overlay(moves: Dictionary, hover: Vector2i, aim_from: Vector2i, aim_to: Vector2i, zone: Array = [], danger: Array = []) -> void:
 	var im: ImmediateMesh = _overlay.mesh
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
 	for c in moves:
 		_quad(im, c, 0.42, Color(0.35, 0.75, 1.0, 0.28))
+		any = true
+	for c in danger:
+		_quad(im, c, 0.48, Color(0.85, 0.0, 0.08, 0.6))
+		any = true
+	for c in zone:
+		_quad(im, c, 0.48, Color(1.0, 0.5, 0.05, 0.7 if c == hover else 0.5))
 		any = true
 	if hover.x >= 0 and hover.y >= 0 and hover.x < cols and hover.y < rows:
 		_quad(im, hover, 0.47, Color(1, 1, 1, 0.22))

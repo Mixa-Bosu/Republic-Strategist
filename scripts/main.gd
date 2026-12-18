@@ -30,6 +30,7 @@ var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
 var brig: Control
+var calls: Control           # Hunker's call (space overhaul part 5)
 var _alert: PanelContainer
 var _landing_pick: OptionButton
 var _away_panel: PanelContainer
@@ -63,7 +64,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig, calls]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -168,6 +169,21 @@ func _ready() -> void:
 	office.focus_requested.connect(func(pid):
 		office.close()
 		room.fly_to(pid))
+	# Hunker's calls (part 5): a decision in a space battle, as a transmission.
+	calls = preload("res://scripts/space/call_panel.gd").new()
+	calls.hide()
+	_ui.add_child(calls)
+	room.call_requested.connect(func(): calls.open())
+	space_view.call_requested.connect(func(k: String): calls.open(k))
+	# The orbit over a landing is lost: a ground fight on screen is broken off.
+	Game.relief_lost.connect(func(pid: String):
+		if battle != null and battle.visible and battle.planet_id == pid:
+			battle.pull_out())
+	Game.hunker_call.connect(func(k: String):
+		# Pops up if you're watching that battle; otherwise the Hunker
+		# button in the top bar (and his radio call) waits for you.
+		if space_view.is_open() and space_view.key == k:
+			calls.open(k))
 
 	story_view = preload("res://scripts/talk/story_view.gd").new()
 	story_view.hide()
@@ -345,10 +361,14 @@ func _next_battle_text(pid: String) -> void:
 			for t in sq.troopers:
 				if t.get("boss", false):
 					boss = t.name
-	var guns := Game.defence_of(pid)
+	var guns := Game.ground_guns(pid)
+	var sky: Dictionary = Game.orbit_state(pid)
 	_fill_landing(pid)
 	_prompt_text.text = "%s at %s!\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name, rep,
-		foes, "Hutt enforcers" if hutts else "droids", "\nDefences in orbit: %d" % guns if guns > 0 else ""]
+		foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	# Who holds the sky decides who gets fire support down there (part 5).
+	if String(sky.line) != "":
+		_prompt_text.text += "\n" + String(sky.line)
 	if boss != "":
 		_prompt_text.text += "\n★ %s is here!" % boss
 
@@ -475,6 +495,8 @@ func _open_defence(pid: String) -> void:
 
 
 func _close_space() -> void:
+	if calls and calls.visible:
+		calls.close()
 	Sfx.music("music_hub")
 	room.visible = true
 	room.make_camera_current()
@@ -543,10 +565,10 @@ func toggle_dev_menu() -> void:
 	dev_menu.toggle()
 
 
-func _start_test_battle(pid: String, rep: Array, cis: Array) -> void:
+func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -> void:
 	room.visible = false
 	Sfx.music("music_battle")
-	battle.start_test(pid, rep, cis)
+	battle.start_test(pid, rep, cis, sky)
 
 
 func _on_test_finished(winner: String) -> void:

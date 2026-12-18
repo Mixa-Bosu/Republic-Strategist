@@ -176,6 +176,23 @@ const TOPICS := [
 		"[b]Breaking off.[/b] On Auto, and while the game is closed, the last big ship of an attack pulls out at 30% hull and the fleet jumps with her. The battle is lost, the ships are not. Your own docks repair them for free. If you command by hand, the Retreat order does the same whenever you choose.",
 		"A ship whose engines are shot out can't run. Pull her back before that, or cover her with another ship.",
 	]],
+	["Hunker's calls", "Decisions in the middle of a space battle", [
+		"Every 30 to 60 minutes of a space battle, Sgt Hunker radios in with something only you can decide: a hull breach, a gap in their fighter screen, a hyperspace wake, a droid tender with no escort, an engineer who wants to push the reactor, and more.",
+		"[b]How it reaches you[/b]: on the battle map a gold banner appears under the strength bars and the transmission opens. In the hub a gold HUNKER button with a countdown appears in the top bar, and his radio call can be clicked.",
+		"[b]Two or three choices[/b], each in its own box with what it costs and what it does. Some need supplies, a squadron in the air or a ship in shape to do it; those are greyed out with the reason.",
+		"[b]Ten minutes.[/b] If you don't answer, Hunker takes the one marked as his pick. It is always the safe one and never the best one. That is also what happens while the game is closed.",
+		"Nothing here is a trick: every choice says what it does. The bolder ones pay off more and can cost you more.",
+	]],
+	["Orbital support", "Who holds the sky decides who gets shelled", [
+		"[b]Hold the orbit, get fire support.[/b] When your warships are alone over a world, the ground fight there gets fire support calls: one for each Venator or command ship, one for every two frigates (Mixoo-1 counts as a frigate), three at most.",
+		"[b]Using it[/b]: press Fire support in the ground battle, then click the centre of a 3x3 zone. The centre takes 4 damage and the edges 2: enough to kill a battle droid in the middle and leave the ones around it one shot from scrap. It hits your own men too and it flattens crates, so it also takes cover away. One call a round.",
+		"[b]It goes both ways.[/b] If their ships hold the sky, they shell you. The zone is marked in red on your turn and lands when your turn ends, so you have one turn to move your men out of it.",
+		"[b]Planetary shields.[/b] If you won the space fight without destroying the shield generator, the shield is still up and the fleet can't fire through it. It takes the fleet about 45 minutes to cut through (90 over a heavy world). Destroy the generator in the space battle and you have fire support from the first landing.",
+		"[b]Relief fleets.[/b] After you win the sky over a Separatist world, a nearby one may send ships to take it back. You get a warning with the world it left and its ETA. If it arrives while you are still on the ground, there is a space battle overhead: the ground fight carries on, and nobody gets fire support until it is settled.",
+		"[b]If you lose that battle[/b], your fleet falls back and the landing force is lifted out under fire. Some of them come back wounded, and what you had secured is lost. Win it and the sky stays yours.",
+		"Frontier posts in a campaign's first days never get a relief fleet. Loose worlds get one about a third of the time, medium worlds about two thirds, heavy worlds nearly always.",
+		"In a fight you leave to the dice (Auto-resolve, or while the game is closed), each fire support call is worth three hits on the other side.",
+	]],
 	["Ship repairs", "Your docks, the big outposts, and patching up", [
 		"A ship keeps its battle damage until someone repairs it. There are three ways.",
 		"[b]Your own docks (free)[/b]: park the ship at a world of yours with a working Republic Dock or Ship Factory (your home world always counts). The dock repairs about a fifth of the hull every 10 minutes and it costs nothing.",

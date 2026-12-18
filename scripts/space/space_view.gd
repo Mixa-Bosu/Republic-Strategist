@@ -26,6 +26,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## hangar. Heavy flagships carry a named admiral.
 
 signal closed
+signal call_requested(key: String)   # the Hunker banner was clicked (part 5)
 
 const K := 0.01                       # world metres per map unit
 const PV := preload("res://scripts/planet_view.gd")
@@ -51,6 +52,7 @@ void fragment() {
 static var _dot_tex: GradientTexture2D
 
 var key := ""
+var _call_banner: Button     # Hunker's call waiting (part 5)
 var mode := "battle"
 var _preview := {}     # defence mode: a fake battle dict holding your ships
 var _cam: Camera3D
@@ -654,11 +656,30 @@ func _make_unit(u: Dictionary) -> Dictionary:
 
 # ================================================================ every frame
 
+## Is a live battle on screen (not the defence planner)?
+func is_open() -> bool:
+	return visible and mode == "battle"
+
+
+## Hunker's call (part 5): a gold banner under the strength bars while he
+## waits for an answer, with the time left. Click it to open the call.
+func _update_call_banner(b: Dictionary) -> void:
+	if _call_banner == null:
+		return
+	var on: bool = mode == "battle" and b.has("call")
+	_call_banner.visible = on
+	if on:
+		var left: float = maxf(0.0, float(b.call.until) - float(b.last))
+		_call_banner.text = "◉ HUNKER NEEDS A CALL  ·  %d:%02d  ·  CLICK TO ANSWER" % [int(left) / 60, int(left) % 60]
+		_call_banner.modulate.a = 0.75 + 0.25 * sin(_time * 5.0)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
 	var b := _data()
+	_update_call_banner(b)
 	if b.is_empty():
 		_show_result()
 		_update_bolts(delta)
@@ -1308,6 +1329,19 @@ func _build_ui() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	root.add_child(_overlay)
+
+	# ---- top middle: Hunker's call, while one waits (part 5)
+	_call_banner = UITheme.button("", func(): call_requested.emit(key))
+	_call_banner.anchor_left = 0.5
+	_call_banner.anchor_right = 0.5
+	_call_banner.offset_left = -176
+	_call_banner.offset_right = 284
+	_call_banner.offset_top = 78
+	_call_banner.offset_bottom = 116
+	_call_banner.add_theme_color_override("font_color", UITheme.GOLD)
+	_call_banner.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.16), 8))
+	_call_banner.visible = false
+	root.add_child(_call_banner)
 
 	# ---- top left: where and how long
 	var top := PanelContainer.new()

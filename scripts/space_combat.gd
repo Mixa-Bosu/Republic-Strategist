@@ -36,6 +36,7 @@ extends RefCounted
 const DT := preload("res://scripts/space/defence_tiers.gd")
 const ST := preload("res://scripts/space/terrain.gd")
 const OB := preload("res://scripts/space/orbitals.gd")
+const HK := preload("res://scripts/space/hunker_calls.gd")
 
 const MAP := Vector2(3000, 2000)
 const PLANET_POS := Vector2(1500, 2350)
@@ -386,18 +387,26 @@ func _enemy_layout(list: Array, top: bool) -> void:
 			row[i].pos = Vector2(MAP.x * 0.5 + x + randf_range(-20, 20), y).clamp(Vector2(60, 60), MAP - Vector2(60, 60))
 
 
-## Starts (or joins) the space battle at a world. kind: siege, defence, clash, scout.
+## Starts (or joins) the space battle at a world. kind: siege, defence,
+## clash, scout, or relief (part 5: you hold the orbit of a world you're
+## still taking, and a Separatist fleet arrives to win it back).
 func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictionary:
 	if g.battles.has(pid):
 		return g.battles[pid]
 	var p: Dictionary = g.planets[pid]
 	var mine: Array = [only_army] if not only_army.is_empty() else g.armies_at(pid, g.REPUBLIC)
-	var defending: bool = p.owner == g.REPUBLIC or p.owner == g.ALLY
+	var relief: bool = kind == "relief"
+	var defending: bool = p.owner == g.REPUBLIC or p.owner == g.ALLY or relief
 	var tier: String = "" if defending else g.defence_tier(pid)
 	var b := {"key": pid, "pid": pid, "kind": kind, "label": p.name, "started": g._now(), "last": g._now(),
 		"units": [], "pods": [], "reinforce": [], "log": [], "over": "", "planet": true, "sfx": {}, "tier": tier, "auto": true}
 	b.terrain = ST.for_world(pid)
-	if defending:
+	if relief:
+		# Your ships, in orbit where the last fight left them. No batteries or
+		# platforms: this isn't your world yet. The ground fight goes on below.
+		b.units.append_array(_republic_units(mine, false, g.fleet_formation(mine)))
+		b.ground_on = true
+	elif defending:
 		var plan: Dictionary = p.get("defence_plan", {})
 		b.units.append_array(_republic_units(mine, false, plan.get("formation", "line"), plan.get("layout", {})))
 		for k in g.defence_of(pid) - _venators(mine):
@@ -443,6 +452,8 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	b.v = 23
 	_setup_goals(b, defending)
 	_log(b, "Battle begins over %s." % p.name)
+	if relief:
+		_log(b, "A Separatist relief fleet has come to take the orbit back. Hold it: the troops on the ground are counting on you.")
 	if tier != "":
 		_log(b, "%s: %s" % [DT.info(tier).name, DT.info(tier).about])
 	if not b.terrain.is_empty():
@@ -758,7 +769,7 @@ func _run_hangar(b: Dictionary, u: Dictionary, dt: float) -> void:
 	if h.queue.is_empty() or not can_launch(u):
 		return
 	var e: Dictionary = h.queue[0]
-	e.left = maxf(0.0, float(e.left) - dt)
+	e.left = maxf(0.0, float(e.left) - dt / float(h.get("slow", 1.0)))
 	if float(e.left) > 0.0:
 		return
 	if e.get("free", false) and not _foe_near(b, u, 1100.0):
@@ -1398,6 +1409,9 @@ func step(b: Dictionary, dt: float) -> void:
 				continue
 			var top: bool = not b.get("rep_top", true)
 			var ru := _enemy_unit(r.side, r.kind, Vector2(randf_range(600, 2400), 70.0 if top else 1930.0), 0)
+			# (A call of Hunker's may have softened them up on the way in.)
+			ru.hull = float(ru.hull) * float(r.get("hull", 1.0))
+			ru.shield = float(ru.shield) * float(r.get("shield", 1.0))
 			b.units.append(ru)
 			_log(b, "Enemy reinforcements: a %s drops out of hyperspace." % stats(r.kind).name)
 	for u in b.units:
@@ -1432,6 +1446,10 @@ func step(b: Dictionary, dt: float) -> void:
 				_log(b, "%s regrouped and jumped out." % u.name)
 				g.recall_now(a)
 				continue
+		if u.has("call_back") and now >= float(u.call_back):
+			# Pulled out of the line on a call of Hunker's: back to work.
+			u.erase("call_back")
+			u.order = {"type": "attack"}
 		_auto_abilities(b, u, now)
 		if u.has("hangar"):
 			_run_hangar(b, u, dt)
@@ -1440,6 +1458,7 @@ func step(b: Dictionary, dt: float) -> void:
 	if not b.has("routed"):
 		_commander_rep(b, now)
 		_commander_foe(b, now)
+		_run_calls(b, now)
 	_move_pods(b, dt)
 	_check_goals(b, dt)
 	if b.has("routed"):
@@ -1448,7 +1467,9 @@ func step(b: Dictionary, dt: float) -> void:
 			b.over = g.REPUBLIC if b.routed != g.REPUBLIC else "enemy"
 	elif _ships_left(b, g.REPUBLIC).is_empty():
 		b.over = "enemy"
-	elif _ships_left(b, "enemy").is_empty() and b.reinforce.is_empty():
+	elif _ships_left(b, "enemy").is_empty() and b.reinforce.all(func(r): return r.get("skip_if_won", false)):
+		# (Ships still on their way that only come for a fight in progress
+		# find an empty field and jump straight back out.)
 		b.over = g.REPUBLIC
 
 
@@ -1468,6 +1489,7 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		if u.side != g.REPUBLIC and b.get("adm_trait", "") == "iron":
 			regen *= 2.0
 		regen *= float(mods.get("regen", 1.0))   # shield regenerators, power routing
+		regen *= _ev(b, u, "regen")
 		if u.in_neb:
 			regen *= ST.NEBULA_REGEN_SAFE if mods.has("neb_safe") else ST.NEBULA_REGEN
 		u.shield = minf(u.max_shield, u.shield + u.max_shield * regen / 3600.0 * dt)
@@ -1603,9 +1625,20 @@ func _ion_cannon(b: Dictionary, u: Dictionary) -> void:
 		u.ion_next = b.last + 30.0   # nothing in reach: look again shortly
 		return
 	u.ion_next = b.last + OB.ION_EVERY
+	if u.side != g.REPUBLIC and int(b.get("ion_skip", 0)) > 0:
+		# "Ride the cycle": Hunker calls the beat and the shot goes wide.
+		b.ion_skip = int(b.ion_skip) - 1
+		u.ion_shot = {"at": b.last, "target": -1}
+		u.last_shot = b.last
+		_log(b, "Their ion cannon fires wide. Hunker: \"And jink! %s.\"" % ("That's the last one I can call" if int(b.ion_skip) == 0 else "Beautiful"))
+		return
 	var hard: bool = best.get("fx", {}).has("ion_hard")
 	best.shield = float(best.shield) * OB.ION_HARD if hard else 0.0
-	best.ion_until = b.last + OB.ION_STUN * (OB.ION_HARD if hard else 1.0)
+	var soft := 1.0
+	if u.side != g.REPUBLIC and b.get("ion_soft", false):
+		b.erase("ion_soft")
+		soft = 0.5
+	best.ion_until = b.last + OB.ION_STUN * (OB.ION_HARD if hard else 1.0) * soft
 	best.firing = false
 	u.ion_shot = {"at": b.last, "target": best.id}
 	u.last_shot = b.last
@@ -1647,6 +1680,7 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 		dmg *= 0.5
 	if _active(b, target, "scan"):
 		dmg *= 1.4
+	dmg *= _ev(b, u, "out") * _ev(b, target, "in")   # what Hunker's calls left behind
 	# Fighters chew up fighters, capital guns struggle to track them.
 	var small: bool = stats(target.kind).get("fighter", false)
 	var fighter: bool = stats(u.kind).get("fighter", false)
@@ -2030,7 +2064,7 @@ func odds(pid: String, ships: Array) -> Dictionary:
 ## The attack is lost: every Republic ship that can still move heads for the
 ## jump point, squadrons back to their decks first.
 func _break_off(b: Dictionary, mine: Array, lead: Dictionary) -> void:
-	_log(b, "%s is badly hurt with no one to cover her. The fleet is breaking off the attack." % lead.name)
+	_log(b, "%s is badly hurt with no one to cover her. The fleet is %s." % [lead.name, "giving up the orbit" if b.get("kind", "") == "relief" else "breaking off the attack"])
 	b.broke_off = true
 	for u in mine:
 		if is_squadron(u):
@@ -2062,6 +2096,8 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 		var o: String = u.order.get("type", "attack")
 		if u.order.get("player", false) and o in ["retreat", "rescue", "move", "focus", "hold", "dock", "escort"]:
 			continue   # an order you gave by hand stands (until it's done)
+		if u.has("call_back"):
+			continue   # pulled back on a call of Hunker's
 		if is_squadron(u):
 			# Shot to pieces: back to the deck to repair and rearm.
 			# Down to a third of its craft, a squadron heads home. One with your
@@ -2096,7 +2132,9 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 		# The last big ship of an attack doesn't fight to the death: she
 		# breaks off while she can still make the jump, and the fleet goes
 		# with her. (Defending a world, she stays: there is nowhere better.)
-		if attacking and is_big(u.kind) and big.size() == 1 and (u.has("army_id") or b.get("test", false)) \
+		# Holding the orbit of a world that isn't yours yet counts as away
+		# from home too (a relief battle, part 5).
+		if (attacking or b.get("kind", "") == "relief") and is_big(u.kind) and big.size() == 1 and (u.has("army_id") or b.get("test", false)) \
 				and u.hull < u.max_hull * PULL_OUT_LAST and not b.get("no_pull_out", false):
 			if o != "retreat":
 				_break_off(b, mine, u)
@@ -2185,6 +2223,426 @@ func _hp_index(u: Dictionary, k: String) -> int:
 		if hps[i].k == k and hps[i].hp > 0.0:
 			return i
 	return -1
+
+
+# ================================================================ Hunker's calls (part 5)
+#
+# Every 30 to 60 minutes of a battle over a world, Sgt Hunker radios a
+# situation with two or three choices (the words are in
+# space/hunker_calls.gd). You have ten minutes; after that he takes the safe
+# one himself, which is never the best. b.call is the one waiting,
+# b.calls_done the ones this battle has had, b.call_log what was decided.
+
+## What a call left behind on this unit or its side, as one multiplier.
+## k: "out" (damage dealt), "in" (damage taken), "regen" (shield recharge).
+func _ev(b: Dictionary, u: Dictionary, k: String) -> float:
+	var m := 1.0
+	for e in u.get("ev", []):
+		if e.k == k and b.last >= float(e.from) and b.last < float(e.until):
+			m *= float(e.v)
+	if b.has("ev_side"):
+		for e in b.ev_side.get("rep" if u.side == g.REPUBLIC else "foe", []):
+			if e.k == k and b.last >= float(e.from) and b.last < float(e.until):
+				m *= float(e.v)
+	return m
+
+
+func _ev_add(b: Dictionary, u: Dictionary, k: String, v: float, secs: float, after := 0.0) -> void:
+	if not u.has("ev"):
+		u.ev = []
+	u.ev = u.ev.filter(func(e): return b.last < float(e.until))
+	u.ev.append({"k": k, "v": v, "from": b.last + after, "until": b.last + after + secs})
+
+
+func _ev_side(b: Dictionary, republic: bool, k: String, v: float, secs: float) -> void:
+	if not b.has("ev_side"):
+		b.ev_side = {"rep": [], "foe": []}
+	b.ev_side["rep" if republic else "foe"].append({"k": k, "v": v, "from": b.last, "until": b.last + secs})
+
+
+## Is a call's effect running on this unit right now? (For the ship card.)
+func call_marks(b: Dictionary, u: Dictionary) -> Array:
+	var out := []
+	var o := _ev(b, u, "out")
+	if o <= 0.01:
+		out.append("holding fire")
+	elif o > 1.02:
+		out.append("+%d%% firepower" % roundi((o - 1.0) * 100.0))
+	elif o < 0.98:
+		out.append("-%d%% firepower" % roundi((1.0 - o) * 100.0))
+	var i := _ev(b, u, "in")
+	if i > 1.02:
+		out.append("taking +%d%%" % roundi((i - 1.0) * 100.0))
+	elif i < 0.98:
+		out.append("taking -%d%%" % roundi((1.0 - i) * 100.0))
+	if u.has("call_back"):
+		out.append("pulled back")
+	return out
+
+
+func _run_calls(b: Dictionary, now: float) -> void:
+	if not b.get("planet", false) or b.over != "" or b.get("no_calls", false):
+		return
+	if b.has("call"):
+		if now >= float(b.call.until):
+			answer_call(b, int(b.call.def), true)
+		return
+	if not b.has("call_next"):
+		# (A battle from an older save gets its first call a little later.)
+		b.call_next = maxf(float(b.started) + randf_range(HK.GAP[0], HK.GAP[1]), now + 300.0)
+		return
+	if now < float(b.call_next):
+		return
+	var ids: Array = HK.ORDER.duplicate()
+	ids.shuffle()
+	for id in ids:
+		if id in b.get("calls_done", []):
+			continue
+		if raise_call(b, id):
+			return
+	b.call_next = now + 600.0   # nothing worth a call right now
+
+
+## Puts this call on the radio if the battle has what it needs. (The dev
+## menu uses this to fire one on demand.)
+func raise_call(b: Dictionary, id: String) -> bool:
+	if b.has("call") or not HK.CALLS.has(id):
+		return false
+	var data := _call_data(b, id)
+	if data.is_empty():
+		return false
+	b.call = {"id": id, "data": data, "at": b.last, "until": b.last + HK.ANSWER, "def": int(HK.CALLS[id].def)}
+	if not b.has("calls_done"):
+		b.calls_done = []
+	b.calls_done.append(id)
+	b.erase("call_said")
+	var title: String = HK.shown(b.call).title
+	_log(b, "Sgt Hunker needs a call: %s. Ten minutes to answer." % title)
+	if not b.get("test", false):
+		g._log("Sgt Hunker needs a call over %s: %s." % [b.label, title], "hunker_call", {"planet": b.label, "title": title})
+	if not g._quiet:
+		g.hunker_call.emit(String(b.key))
+	return true
+
+
+## The enemy's flagship while it is still in the fight ({} otherwise).
+func _flag_alive(b: Dictionary) -> Dictionary:
+	var flag := unit_by_id(b, int(b.get("goals", {}).get("flagship", -1)))
+	if flag.is_empty() or flag.hull <= 0.0 or flag.gone or flag.get("crippled", false):
+		return {}
+	return flag
+
+
+## What a call needs from the battle, with the names its lines use. {} when
+## the battle doesn't have it (no squadron flying, nobody hurt, ...).
+func _call_data(b: Dictionary, id: String) -> Dictionary:
+	var mine := alive(b, g.REPUBLIC)
+	var foes := alive(b, "enemy")
+	if mine.is_empty() or foes.is_empty():
+		return {}
+	var test: bool = b.get("test", false)
+	var flag := _flag_alive(b)
+	var ships := mine.filter(func(u): return not is_squadron(u) and speed_of(u) > 0.0 and (u.has("army_id") or test))
+	var bigs := ships.filter(func(u): return is_big(u.kind))
+	var sqs := mine.filter(func(u): return is_squadron(u) and craft_left(u) >= 3 and float(u.get("call_away", 0.0)) <= float(b.last))
+	sqs.sort_custom(func(x, y): return craft_left(x) > craft_left(y))
+	var data := {"planet": String(b.label)}
+	if not sqs.is_empty():
+		data.sq = String(sqs[0].name)
+		data.sq_id = int(sqs[0].id)
+	match id:
+		"breach":
+			var worst := {}
+			for u in bigs:
+				var f: float = float(u.hull) / float(u.max_hull)
+				if f < 0.6 and f > 0.15 and (worst.is_empty() or f < float(worst.hull) / float(worst.max_hull)):
+					worst = u
+			if worst.is_empty():
+				return {}
+			data.ship = String(worst.name)
+			data.unit = int(worst.id)
+		"gap":
+			if sqs.is_empty() or flag.is_empty() or _hp_index(flag, "bridge") == -1:
+				return {}
+			data.foe = "their flagship"
+			data.foe_id = int(flag.id)
+			data.part = "hangar" if _hp_index(flag, "hangar") != -1 else ("engines" if _hp_index(flag, "engines") != -1 else "guns")
+			if _hp_index(flag, String(data.part)) == -1:
+				return {}
+		"wake":
+			# Only the Separatists have a fleet to call on.
+			if foes[0].side != g.CIS or b.get("kind", "") == "pirate":
+				return {}
+			data.side = String(foes[0].side)
+			data.kinds = {"loose": ["vulture", "vulture"], "heavy": ["recusant", "trifighter", "vulture"]}.get(String(b.get("tier", "")), ["munificent", "vulture"])
+		"tender":
+			if foes[0].side != g.CIS or ships.is_empty():
+				return {}
+			var small: Dictionary = ships[0]
+			for u in ships:
+				if float(stats(u.kind).size) < float(stats(small.kind).size):
+					small = u
+			data.ship = String(small.name)
+			data.unit = int(small.id)
+		"reactor":
+			var caps := bigs.filter(func(u): return cls_of(u.kind) == "capital" and not u.get("no_shield", false))
+			if caps.is_empty():
+				return {}
+			var lead: Dictionary = caps[0]
+			for u in caps:
+				if float(u.hull) > float(lead.hull):
+					lead = u
+			data.ship = String(lead.name)
+			data.unit = int(lead.id)
+		"hail":
+			if b.get("goals", {}).get("attacker", "") != g.REPUBLIC or flag.is_empty():
+				return {}
+			var left := 0.0
+			var full := 0.0
+			for u in b.units:
+				if u.side == g.REPUBLIC or stats(u.kind).get("fighter", false) or is_station(u.kind):
+					continue
+				full += float(u.max_hull)
+				if u.hull > 0.0 and not u.gone and not u.get("crippled", false):
+					left += float(u.hull)
+			if full <= 0.0 or left / full > 0.45:
+				return {}
+			data.foe = "their flagship"
+			data.foe_id = int(flag.id)
+		"rocks":
+			if sqs.is_empty() or flag.is_empty() or not b.get("terrain", []).any(func(z): return z.kind == "asteroids"):
+				return {}
+			data.foe = "their flagship"
+			data.foe_id = int(flag.id)
+		"ion":
+			var guns := foes.filter(func(u): return u.kind == "ioncannon")
+			if guns.is_empty():
+				return {}
+			data.gun = int(guns[0].id)
+		"ground":
+			if not b.get("ground_on", false) or String(b.get("pid", "")) == "" or bigs.is_empty():
+				return {}
+			# Only while there are droids on the ground left to fight.
+			if not b.get("test", false) and not g.enemies_at(String(b.pid)).any(func(a): return g.army_size(a) > 0):
+				return {}
+			var big: Dictionary = bigs[0]
+			for u in bigs:
+				if float(u.max_hull) > float(big.max_hull):
+					big = u
+			data.ship = String(big.name)
+			data.unit = int(big.id)
+		"wreck":
+			var ws := wrecks(b).filter(func(u): return u.side != g.REPUBLIC)
+			if ws.is_empty():
+				return {}
+			data.foe = "the " + String(ws[0].name).replace("Flagship · ", "")
+			data.foe_id = int(ws[0].id)
+		_:
+			return {}
+	return data
+
+
+## Why choice i of the waiting call can't be picked right now ("" if it can).
+func call_problem(b: Dictionary, i: int) -> String:
+	if not b.has("call"):
+		return "No call waiting."
+	var c: Dictionary = HK.CALLS[b.call.id]
+	if i < 0 or i >= c.opts.size():
+		return "No such choice."
+	var o: Dictionary = c.opts[i]
+	if o.has("supplies") and not b.get("test", false) and g.econ.supplies() < int(o.supplies):
+		return "Needs %d supplies (you have %d)." % [int(o.supplies), g.econ.supplies()]
+	if o.get("squadron", false):
+		var sq := unit_by_id(b, int(b.call.data.get("sq_id", -1)))
+		if sq.is_empty() or sq.hull <= 0.0 or sq.gone:
+			return "Needs a squadron in the air."
+	return ""
+
+
+## Your answer to the waiting call (or Hunker's own, at the deadline).
+## Returns what he says back.
+func answer_call(b: Dictionary, i: int, by_hunker := false) -> String:
+	if not b.has("call"):
+		return ""
+	var call: Dictionary = b.call
+	var c: Dictionary = HK.CALLS[call.id]
+	if call_problem(b, i) != "":
+		i = int(c.def)
+	var shown: Dictionary = HK.shown(call)
+	b.erase("call")
+	b.call_next = float(b.last) + randf_range(HK.GAP[0], HK.GAP[1])
+	var say := HK.fill(_call_effect(b, call, i), call.data)
+	var label: String = String(shown.opts[i].label).replace("\"", "")
+	if by_hunker:
+		_log(b, "No word from the bridge, so Hunker made the call: %s" % label)
+		if not b.get("test", false):
+			g._log("No word from you over %s, so Hunker made the call (%s): %s" % [b.label, String(shown.title).to_lower(), label], "hunker_auto",
+				{"planet": b.label, "title": shown.title, "pick": label})
+	else:
+		_log(b, "Your call: %s" % label)
+	_log(b, "Hunker: \"%s\"" % say)
+	if not b.has("call_log"):
+		b.call_log = []
+	b.call_log.append({"title": shown.title, "pick": label, "auto": by_hunker})
+	b.call_said = {"title": shown.title, "pick": label, "say": say, "at": b.last, "auto": by_hunker}
+	if not g._quiet:
+		g.changed.emit()
+	return say
+
+
+## Takes a share of a hardpoint's health (and knocks it out if that's all of it).
+func _call_hit_hp(b: Dictionary, u: Dictionary, k: String, share: float) -> void:
+	var at := _hp_index(u, k)
+	if at == -1:
+		return
+	var h: Dictionary = u.hps[at]
+	h.hp = float(h.hp) - float(h.max) * share
+	if h.hp <= 0.0:
+		h.hp = 0.0
+		_hardpoint_down(b, u, h)
+
+
+func _call_effect(b: Dictionary, call: Dictionary, i: int) -> String:
+	var c: Dictionary = HK.CALLS[call.id]
+	var data: Dictionary = call.data
+	var say: String = c.opts[i].say
+	var test: bool = b.get("test", false)
+	var u := unit_by_id(b, int(data.get("unit", -1)))
+	var sq := unit_by_id(b, int(data.get("sq_id", -1)))
+	var foe := unit_by_id(b, int(data.get("foe_id", -1)))
+	var ok := func(x: Dictionary) -> bool: return not x.is_empty() and x.hull > 0.0 and not x.gone
+	match String(call.id):
+		"breach":
+			if not ok.call(u):
+				return say
+			if i == 0:
+				u.hull = minf(float(u.max_hull), float(u.hull) + float(u.max_hull) * 0.15)
+				_ev_add(b, u, "out", 0.5, 360.0)
+			elif i == 1:
+				_ev_add(b, u, "out", 1.25, 360.0)
+				if randf() < 1.0 / 3.0:
+					var live: Array = u.get("hps", []).filter(func(h): return h.hp > 0.0 and h.k != "bridge")
+					if not live.is_empty():
+						var h: Dictionary = live[randi() % live.size()]
+						h.hp = 0.0
+						_hardpoint_down(b, u, h)
+						say = "She held her breath. Something aft didn't. Check the log, it isn't pretty."
+			else:
+				var back: float = 160.0 if b.get("rep_top", true) else MAP.y - 160.0
+				u.order = {"type": "move", "point": Vector2(u.pos.x, back)}
+				u.call_back = float(b.last) + 300.0
+				_ev_add(b, u, "regen", 2.0, 300.0)
+		"gap":
+			if not ok.call(sq) or not ok.call(foe):
+				return say
+			if i == 0:
+				_call_hit_hp(b, foe, "bridge", 0.25)
+				sq.hull = float(sq.hull) * 0.67
+			elif i == 1:
+				_call_hit_hp(b, foe, String(data.get("part", "guns")), 0.4)
+				sq.hull = float(sq.hull) * 0.85
+			else:
+				for m in alive(b, g.REPUBLIC):
+					if is_squadron(m):
+						_ev_add(b, m, "in", 0.7, 360.0)
+		"wake":
+			var at: float = float(b.last) + 480.0
+			var extra := {}
+			if i == 0:
+				if not test:
+					g.econ.add_supplies(-int(c.opts[0].supplies))
+				at += 1500.0
+				extra = {"shield": 0.5}
+			elif i == 1:
+				extra = {"hull": 0.67}
+			else:
+				_ev_side(b, true, "out", 1.1, 600.0)
+			for kind in data.get("kinds", []):
+				var r := {"at": at, "kind": kind, "side": data.side, "skip_if_won": true}
+				r.merge(extra)
+				b.reinforce.append(r)
+		"tender":
+			if i == 0:
+				if not test:
+					g.econ.add_supplies(25)
+				if ok.call(u):
+					_ev_add(b, u, "out", 0.0, 300.0)
+			elif i == 1:
+				for f in alive(b, "enemy"):
+					if f.has("hangar"):
+						f.hangar.slow = 2.0
+		"reactor":
+			if not ok.call(u):
+				return say
+			if i == 0:
+				_ev_add(b, u, "out", 1.35, 480.0)
+				_ev_add(b, u, "out", 0.5, 240.0, 480.0)
+			elif i == 1:
+				if not u.get("no_shield", false):
+					u.shield = maxf(float(u.shield), float(u.max_shield) * 0.7)
+				_ev_add(b, u, "out", 0.75, 300.0)
+			elif not u.get("no_shield", false):
+				u.shield = minf(float(u.max_shield), float(u.shield) + float(u.max_shield) * 0.1)
+		"hail":
+			if not ok.call(foe):
+				return say
+			if i == 0:
+				b.goals.flag_fled = true
+				_rout(b, String(foe.side), "Their fleet takes the offer and jumps out. The orbit is yours.")
+			elif i == 1:
+				if randf() < 0.5:
+					say = c.opts[1].good
+					_cripple(b, foe, "%s strikes her colours and powers down!" % foe.name)
+				else:
+					say = c.opts[1].bad
+					_ev_side(b, false, "out", 1.2, 600.0)
+		"rocks":
+			if i == 0 and ok.call(foe):
+				_ev_add(b, foe, "in", 1.3, 360.0)
+				if ok.call(sq) and randf() < 0.25:
+					sq.hull = maxf(float(sq.max_hull) / float(sq.craft_max), float(sq.hull) - 2.0 * float(sq.max_hull) / float(sq.craft_max))
+					say = c.opts[0].bad
+		"ion":
+			if i == 0:
+				b.ion_skip = 3
+				_ev_side(b, true, "out", 0.85, 720.0)
+			elif i == 1:
+				var gun := unit_by_id(b, int(data.get("gun", -1)))
+				if ok.call(gun):
+					gun.hull = float(gun.hull) - float(gun.max_hull) * 0.35
+					if gun.hull <= 0.0:
+						gun.hull = 0.0
+						_destroyed(b, gun)
+				if ok.call(sq):
+					sq.hull = float(sq.hull) * 0.75
+			else:
+				b.ion_soft = true
+		"ground":
+			var p: Dictionary = g.planets.get(String(b.get("pid", "")), {})
+			if i == 0:
+				if not test and not p.is_empty():
+					p.strike_bonus = int(p.get("strike_bonus", 0)) + 1
+				if ok.call(u):
+					_ev_add(b, u, "out", 0.0, 240.0)
+			elif i == 1:
+				if not test and not p.is_empty():
+					p.strafe = true
+				if ok.call(sq):
+					_ev_add(b, sq, "out", 0.0, 480.0)
+					_ev_add(b, sq, "in", 0.0, 480.0)
+					sq.call_away = float(b.last) + 480.0
+		"wreck":
+			if i == 0 and not test:
+				var near: String = g.nearest_cis_world(String(b.get("pid", "")))
+				if near != "":
+					var before: int = g.intel_level(near)
+					g.scouting[near] = mini(100, before + 30)
+					g._intel_reveals(near, before)
+					say += " First thing out of her logs: %s. Intel on it is at %d%% now." % [g.planets[near].name, g.intel_level(near)]
+			elif i == 1 and not test:
+				g.credits[g.REPUBLIC] += 60
+				g.econ.add_supplies(10)
+	return say
 
 
 # ================================================================ wrapping up

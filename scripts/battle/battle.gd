@@ -41,6 +41,18 @@ var _log: RichTextLabel
 var _end_btn: Button
 var _heal_btn: Button
 var _auto_btn: Button
+var _strike_btn: Button
+
+# Fire support from orbit (space overhaul part 5). Whoever holds the sky
+# alone can shell the ground: you aim yours, theirs is marked a turn ahead.
+const STRIKE_CENTRE := 4
+const STRIKE_EDGE := 2
+var orbit := {}                      # Game.orbit_state when the battle began
+var strikes := 0                     # fire support calls you have left
+var foe_strikes := 0                 # bombardments their ships have left
+var strike_used := false             # one call a round
+var aiming := false                  # picking where yours lands
+var incoming := Vector2i(-1, -1)     # where theirs lands when your turn ends
 
 
 func _ready() -> void:
@@ -58,6 +70,7 @@ func start(pid: String) -> void:
 	reserves.clear()
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
+	_orbit_setup(pid, "")
 	_defence_volley(pid)
 	_opening_barrage(pid)
 
@@ -65,7 +78,9 @@ func start(pid: String) -> void:
 ## Dev menu test battle (Casper, round 17): made-up clones of the classes
 ## you pick against droids, on a world of yours (defence) or theirs (siege).
 ## Nothing from it is kept: no XP, no wounds, no deaths, no records.
-func start_test(pid: String, rep: Array, cis: Array) -> void:
+## sky: who holds the orbit for this test ("ours", "theirs", "contested",
+## "none"); "" takes the world as it really is.
+func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	tutorial = false
 	test = true
 	boarding = {}
@@ -73,6 +88,7 @@ func start_test(pid: String, rep: Array, cis: Array) -> void:
 	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
 	_log_msg("Test battle. Nothing that happens here is kept.")
+	_orbit_setup(pid, sky)
 	_opening_barrage(pid)
 
 
@@ -148,9 +164,10 @@ func _enemy_pool(pid: String) -> Array:
 	return pool
 
 
-## Planet guns and Venators in orbit fire on the attackers before you move.
+## The planet's own guns fire on the attackers before you move. (Ships in
+## orbit used to add to this; since part 5 they give fire support calls.)
 func _defence_volley(pid: String) -> void:
-	var shots := Game.defence_of(pid) * 2
+	var shots := Game.ground_guns(pid) * 2
 	var hits := 0
 	for k in shots:
 		var foes := alive(Game.CIS)
@@ -162,7 +179,7 @@ func _defence_volley(pid: String) -> void:
 		if u.hp <= 0 and view != null:
 			view.die(u)
 	if hits > 0:
-		_log_msg("Orbital guns open up: %d hits on the attackers." % hits)
+		_log_msg("The planet's guns open up: %d hits on the attackers." % hits)
 		_refresh_ui()
 		if alive(Game.CIS).is_empty():
 			_check_end(true)
@@ -176,6 +193,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array) -
 	round_no = 1
 	player_turn = true
 	busy = false
+	orbit = {}
+	strikes = 0
+	foe_strikes = 0
+	strike_used = false
+	aiming = false
+	incoming = Vector2i(-1, -1)
 	_make_map()
 	_deploy(Game.REPUBLIC, rep)
 	_deploy(Game.CIS, cis)
@@ -237,6 +260,171 @@ func _opening_barrage(pid: String) -> void:
 	_refresh_ui()
 	if alive(Game.CIS).is_empty():
 		_check_end(true)
+
+
+# ================================================================ fire support from orbit
+
+## Who holds the sky, and what it gives each side for this fight.
+func _orbit_setup(pid: String, sky: String) -> void:
+	orbit = Game.orbit_state(pid)
+	match sky:
+		"ours":
+			orbit = {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "We hold the orbit: 2 fire support calls from the fleet."}
+		"theirs":
+			orbit = {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "They hold the orbit: expect 2 bombardments from their ships."}
+		"contested":
+			orbit = {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "The fleets are fighting overhead: no fire support for anyone."}
+		"none":
+			orbit = {"state": "none", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "", "line": ""}
+	strikes = int(orbit.get("strikes", 0))
+	foe_strikes = int(orbit.get("foe_strikes", 0))
+	if String(orbit.get("line", "")) != "":
+		_log_msg(orbit.line)
+	if not test:
+		# What Hunker's calls in the space battle earned the landing.
+		var bonus: Dictionary = Game.take_ground_bonus(pid)
+		if int(bonus.strikes) > 0:
+			strikes += int(bonus.strikes)
+			_log_msg("Hunker kept a battery laid on the landing zone: +%d fire support." % int(bonus.strikes))
+		if bonus.strafe:
+			_strafing_run()
+	_refresh_ui()
+
+
+## ARC-170s Hunker sent down ahead of the landing.
+func _strafing_run() -> void:
+	var hits := 0
+	for k in 2:
+		var foes := alive(Game.CIS)
+		if foes.is_empty():
+			break
+		var u: Dictionary = foes[randi() % foes.size()]
+		u.hp -= 2
+		hits += 1
+		if u.hp <= 0 and view != null:
+			view.die(u)
+	if hits > 0:
+		_log_msg("ARC-170s strafe the droid lines ahead of the landing: %d hits." % hits)
+	if alive(Game.CIS).is_empty():
+		_check_end(true)
+
+
+## The tiles a strike centred on c covers.
+func strike_cells(c: Vector2i) -> Array:
+	var out := []
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var t := c + Vector2i(dx, dy)
+			if in_bounds(t):
+				out.append(t)
+	return out
+
+
+## The best place for `side` to drop a strike: most of the other side in the
+## zone (the centre counts double), with their own troops counting against.
+func _best_zone(side: String) -> Dictionary:
+	var best := {"cell": Vector2i(-1, -1), "score": -99}
+	for x in COLS:
+		for y in ROWS:
+			var c := Vector2i(x, y)
+			var score := 0
+			for t in strike_cells(c):
+				var u := unit_at(t)
+				if u.is_empty():
+					continue
+				if u.side == side:
+					score -= 3
+				else:
+					score += 2 if t == c else 1
+			if score > int(best.score):
+				best = {"cell": c, "score": score}
+	return best
+
+
+## A salvo from orbit lands on the 3x3 around c. It doesn't care whose side
+## anyone is on, and it flattens crates (walls stand). Returns how long the
+## show takes.
+func _strike(c: Vector2i, by: String) -> float:
+	var cells := strike_cells(c)
+	var hits := []
+	var down := {Game.REPUBLIC: 0, Game.CIS: 0}
+	var hurt := {Game.REPUBLIC: 0, Game.CIS: 0}
+	for t in cells:
+		if grid[t.x][t.y] == CRATE:
+			grid[t.x][t.y] = FLOOR
+			if animate and view:
+				view.clear_cover(t)
+		var u := unit_at(t)
+		if u.is_empty():
+			continue
+		var dmg: int = STRIKE_CENTRE if t == c else STRIKE_EDGE
+		u.hp -= dmg
+		hurt[u.side] += 1
+		if u.hp <= 0:
+			down[u.side] += 1
+		hits.append({"u": u, "dmg": dmg, "killed": u.hp <= 0})
+	var ours: bool = by == Game.REPUBLIC
+	var text := "Fire support lands" if ours else "Their bombardment lands"
+	if hits.is_empty():
+		text += " on empty ground."
+	else:
+		var parts := []
+		if hurt[Game.CIS] > 0:
+			parts.append("%d droid%s hit, %d destroyed" % [hurt[Game.CIS], "" if hurt[Game.CIS] == 1 else "s", down[Game.CIS]])
+		if hurt[Game.REPUBLIC] > 0:
+			parts.append("[color=#ff8080]%d of ours caught in it, %d down[/color]" % [hurt[Game.REPUBLIC], down[Game.REPUBLIC]])
+		text += ": " + ", ".join(parts) + "."
+	_log_msg(text)
+	if not animate or view == null:
+		return 0.0
+	return view.strike(c, cells, hits, ours)
+
+
+## A relief fleet engaged yours overhead while this fight was already on:
+## the guns up there have other things to do now, on both sides.
+func _sky_check() -> void:
+	if test or tutorial or not Game.planets.has(planet_id) or not Game.battles.has(planet_id):
+		return
+	if String(orbit.get("state", "none")) in ["contested", "none"]:
+		return
+	orbit = {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": ""}
+	strikes = 0
+	foe_strikes = 0
+	aiming = false
+	_log_msg("[color=#ffd166]The fleets are fighting overhead now: no more fire support until the sky is settled.[/color]")
+
+
+func _on_strike() -> void:
+	_sky_check()
+	if busy or not player_turn or strikes <= 0 or strike_used:
+		_refresh_ui()
+		return
+	aiming = not aiming
+	Sfx.play("ui_click")
+	_refresh_ui()
+
+
+func _call_strike(c: Vector2i) -> void:
+	aiming = false
+	strikes -= 1
+	strike_used = true
+	_log_msg("Fire mission sent. Shot, over.")
+	_play_then_continue(_strike(c, Game.REPUBLIC))
+
+
+## Their ships range on your men: the zone is marked now and lands when your
+## turn ends, so there's one turn to get clear.
+func _mark_incoming() -> void:
+	if foe_strikes <= 0 or incoming.x >= 0:
+		return
+	var z := _best_zone(Game.CIS)
+	if int(z.score) < 1:
+		return
+	foe_strikes -= 1
+	incoming = z.cell
+	_log_msg("[color=#ff6060]INCOMING![/color] Their ships are ranging on the red zone. It lands when your turn ends: get your men clear.")
+	if animate:
+		Sfx.play("alert", -6.0)
 
 
 func _make_map() -> void:
@@ -563,7 +751,16 @@ func _enemy_turn() -> void:
 	player_turn = false
 	busy = true
 	selected = {}
+	aiming = false
 	_refresh_ui()
+	if incoming.x >= 0:
+		var zone := incoming
+		incoming = Vector2i(-1, -1)
+		var bt := _strike(zone, Game.CIS)
+		_refresh_ui()
+		await get_tree().create_timer(bt + 0.3).timeout
+		if not visible or _check_end():
+			return
 	for u in alive(Game.CIS):
 		u.ap = 2
 	for u in alive(Game.CIS):
@@ -583,7 +780,10 @@ func _enemy_turn() -> void:
 		u.ap = 2
 	player_turn = true
 	busy = false
+	strike_used = false
 	_log_msg("Round %d. Your move." % round_no)
+	_sky_check()
+	_mark_incoming()
 	_refresh_ui()
 
 
@@ -591,7 +791,25 @@ func _enemy_turn() -> void:
 func auto_resolve() -> void:
 	busy = true
 	animate = false
+	aiming = false
 	for i in 60:
+		# Whoever holds the sky uses it, one salvo a round, where it pays.
+		if incoming.x >= 0:
+			var zone := incoming
+			incoming = Vector2i(-1, -1)
+			_strike(zone, Game.CIS)
+		elif foe_strikes > 0:
+			var fz := _best_zone(Game.CIS)
+			if int(fz.score) >= 2:
+				foe_strikes -= 1
+				_strike(fz.cell, Game.CIS)
+		if strikes > 0:
+			var mz := _best_zone(Game.REPUBLIC)
+			if int(mz.score) >= 2:
+				strikes -= 1
+				_strike(mz.cell, Game.REPUBLIC)
+		if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
+			break
 		for side in [Game.REPUBLIC, Game.CIS]:
 			for u in alive(side):
 				u.ap = 2
@@ -601,6 +819,23 @@ func auto_resolve() -> void:
 		if alive(Game.REPUBLIC).is_empty() or alive(Game.CIS).is_empty():
 			break
 	_check_end(true)
+
+
+## The fleet lost the orbit overhead while this fight was on (part 5): the
+## landing force breaks contact and is lifted out. It counts as a lost
+## fight; anyone already down is wounded.
+func pull_out() -> void:
+	if not visible or _ending or tutorial or test or not Game.planets.has(planet_id):
+		return
+	_ending = true
+	busy = true
+	aiming = false
+	for u in units:
+		if u.side == Game.REPUBLIC and u.hp <= 0 and not u.t.get("hero", false):
+			u.t.wounded = true
+			u.t.scarred = true
+	_log_msg("[color=#ff6060]The fleet has lost the orbit. Break contact: the gunships are coming in to lift you out![/color]")
+	_finish(Game.CIS)
 
 
 ## True if the battle is over (it then wraps up on its own).
@@ -711,7 +946,10 @@ func _gui_input(event: InputEvent) -> void:
 			_refresh_ui()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			selected = {}
+			if aiming:
+				aiming = false
+			else:
+				selected = {}
 			_refresh_ui()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_click(view.screen_to_cell(event.position))
@@ -719,6 +957,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _click(c: Vector2i) -> void:
 	if busy or not player_turn or not in_bounds(c):
+		return
+	if aiming:
+		_call_strike(c)
 		return
 	var u := unit_at(c)
 	if not u.is_empty() and u.side == Game.REPUBLIC:
@@ -793,7 +1034,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ================================================================ hit chance label
 
 func _draw() -> void:
-	if not player_turn or busy or selected.is_empty() or selected.ap <= 0:
+	if not player_turn or busy or aiming or selected.is_empty() or selected.ap <= 0:
 		return
 	var target := unit_at(hover_cell)
 	if target.is_empty() or target.side != Game.CIS:
@@ -857,6 +1098,10 @@ func _build_ui() -> void:
 		if not busy:
 			auto_resolve())
 	buttons.add_child(_auto_btn)
+	_strike_btn = UITheme.button("Fire support", _on_strike)
+	_strike_btn.tooltip_text = "The fleet in orbit shells a 3x3 zone you pick. Centre %d damage, edges %d, your own men included. It flattens crates. One call a round." % [STRIKE_CENTRE, STRIKE_EDGE]
+	_strike_btn.visible = false
+	col.add_child(_strike_btn)
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
@@ -880,6 +1125,23 @@ func _refresh_ui() -> void:
 		return
 	var lines := ["[b]Round %d[/b] · %s" % [round_no, "Your turn" if player_turn else "[color=#ff6060]Droids moving…[/color]"]]
 	lines.append("Clones %d  ·  Enemies %d" % [alive(Game.REPUBLIC).size(), alive(Game.CIS).size()])
+	match String(orbit.get("state", "none")):
+		"ours":
+			if orbit.get("shield", false) and strikes <= 0:
+				lines.append("[color=#6fd0ff]SKY: OURS[/color] · [color=#8796ab]their shield blocks the guns[/color]")
+			else:
+				lines.append("[color=#6fd0ff]SKY: OURS[/color] · fire support %d" % strikes)
+		"theirs":
+			lines.append("[color=#ff6060]SKY: THEIRS[/color] · bombardments left %d" % (foe_strikes + (1 if incoming.x >= 0 else 0)))
+		"contested":
+			lines.append("[color=#ffd166]SKY CONTESTED[/color] · no fire support")
+		_:
+			if strikes > 0:
+				lines.append("[color=#6fd0ff]Fire support %d[/color]" % strikes)
+	if aiming:
+		lines.append("[color=#ffb347]Pick the centre of the strike: 3x3 tiles, your own men too. Right-click to cancel.[/color]")
+	elif incoming.x >= 0 and player_turn:
+		lines.append("[color=#ff6060]INCOMING on the red zone when your turn ends.[/color]")
 	var show_u := selected
 	var h := unit_at(hover_cell)
 	if not h.is_empty():
@@ -897,14 +1159,21 @@ func _refresh_ui() -> void:
 	_auto_btn.disabled = busy
 	_heal_btn.visible = not selected.is_empty() and selected.t.get("role", "") == "Medic"
 	_heal_btn.disabled = not can_act or selected.is_empty() or selected.ap <= 0
+	_strike_btn.visible = strikes > 0 or (orbit.get("state", "") == "ours" and orbit.get("shield", false))
+	_strike_btn.disabled = not can_act or strikes <= 0 or strike_used
+	_strike_btn.text = "Cancel fire support" if aiming else ("Fire support (%d)" % strikes if strikes > 0 else "Fire support: shield in the way")
+	if strikes > 0 and strike_used and not aiming:
+		_strike_btn.text = "Fire support (%d) · next round" % strikes
 	if view and visible:
 		var moves := {}
 		var aim_from := Vector2i(-1, -1)
-		if can_act and not selected.is_empty() and selected.ap > 0:
+		if can_act and not aiming and not selected.is_empty() and selected.ap > 0:
 			moves = reachable(selected)
 			if not h.is_empty() and h.side == Game.CIS:
 				aim_from = selected.cell
-		view.draw_overlay(moves, hover_cell if can_act else Vector2i(-1, -1), aim_from, hover_cell)
+		var zone: Array = strike_cells(hover_cell) if aiming and can_act and in_bounds(hover_cell) else []
+		var danger: Array = strike_cells(incoming) if incoming.x >= 0 else []
+		view.draw_overlay(moves, hover_cell if can_act else Vector2i(-1, -1), aim_from, hover_cell, zone, danger)
 		for u in units:
 			if u.hp > 0:
 				view.update_unit(u, is_same(u, selected))
