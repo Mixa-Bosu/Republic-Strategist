@@ -139,10 +139,14 @@ func _ready() -> void:
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
 	_section(body, "HIGH COMMAND (v0.28)", [
-		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Talk to him at the back of the hub to accept it."],
+		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Open HIGH COMMAND in the top bar (or click his call) to accept it."],
 		["Navy directive now", func(): return _directive("hc_navy", "offer"), "Commodore Tallis offers a new space directive right away."],
 		["Complete directives", func(): return _directive("", "done"), "Every accepted directive counts as done: rewards, radio call and all."],
 		["Run out the clock", func(): return _directive("", "fail"), "Every accepted directive runs out of time (a failed directive)."],
+	])
+	_section(body, "MUSIC (your own tracks)", [
+		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub) or music_menu (title), .mp3, .ogg or .wav, and it plays instead of ours. It never goes to GitHub."],
+		["Reload music", _reload_music, "Starts the current track again, so a file you just dropped in plays straight away."],
 	])
 	_section(body, "CREDITS & STORY", [
 		["+1000 credits", _cash, "Free money."],
@@ -376,6 +380,20 @@ func _cycle_fleet() -> String:
 
 
 ## A throwaway space battle against a Separatist world of this tier.
+## Your own music (Casper, Dec 18): open user://music, creating it first.
+func _open_music() -> String:
+	DirAccess.make_dir_recursive_absolute("user://music")
+	var dir := ProjectSettings.globalize_path("user://music")
+	OS.shell_open(dir)
+	return "Your music folder: %s\nDrop in music_hub.mp3 (or .ogg / .wav), then Reload music. You can also use the local_music folder next to project.godot." % dir
+
+
+func _reload_music() -> String:
+	Sfx.reload_music()
+	var mine := Sfx.local_music_path(Sfx._music_name)
+	return ("Playing your file: %s" % mine) if mine != "" else "Playing the game's own track (%s). No file of yours for it yet." % Sfx._music_name
+
+
 ## High Command directives (v0.28): offer one now, or finish / fail the
 ## accepted ones (for real, in the campaign).
 func _directive(id: String, what: String) -> String:
@@ -403,7 +421,7 @@ func _directive(id: String, what: String) -> String:
 					d.ends_at = Game._now()
 					Directives._fail(o, d)
 	Game.changed.emit()
-	return "\n".join(out) if not out.is_empty() else "No accepted directive. Talk to Cross or Tallis in the hub and accept one first."
+	return "\n".join(out) if not out.is_empty() else "No accepted directive. Open HIGH COMMAND in the top bar and accept one first."
 
 
 func _space_test(tier: String) -> String:

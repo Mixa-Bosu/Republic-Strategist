@@ -10,6 +10,12 @@ const DIR := "res://assets/audio/sfx/"
 const VOLUME := {"ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0}
 
 const MUSIC_DIR := "res://assets/audio/music/"
+## Your own music for your ears only (Casper, Dec 18): a file named after a
+## track (music_hub.mp3, music_menu.ogg...) in one of these folders plays
+## instead of ours. Neither folder ever goes to GitHub (local_music/ is in
+## .gitignore, user:// lives in your app data). .ogg, .mp3 or .wav.
+const LOCAL_MUSIC_DIRS := ["user://music/", "res://local_music/"]
+const LOCAL_MUSIC_EXTS := ["ogg", "mp3", "wav"]
 
 static var _cache := {}
 static var _music: AudioStreamPlayer
@@ -100,6 +106,40 @@ static func _wire(b: BaseButton) -> void:
 	b.pressed.connect(func(): play("ui_click"))
 
 
+## Your own file for this track, if you dropped one in (see LOCAL_MUSIC_DIRS).
+static func local_music(name: String) -> AudioStream:
+	for dir in LOCAL_MUSIC_DIRS:
+		for ext in LOCAL_MUSIC_EXTS:
+			var path: String = dir + name + "." + ext
+			if not FileAccess.file_exists(path):
+				continue
+			var s: AudioStream = null
+			match ext:
+				"ogg": s = AudioStreamOggVorbis.load_from_file(path)
+				"mp3": s = AudioStreamMP3.load_from_file(path)
+				"wav": s = AudioStreamWAV.load_from_file(path)
+			if s != null:
+				return s
+			push_warning("Couldn't play %s: is it a real .%s file?" % [path, ext])
+	return null
+
+
+## Which file is playing for a track: yours or ours. For the dev menu.
+static func local_music_path(name: String) -> String:
+	for dir in LOCAL_MUSIC_DIRS:
+		for ext in LOCAL_MUSIC_EXTS:
+			if FileAccess.file_exists(String(dir) + name + "." + ext):
+				return String(dir) + name + "." + ext
+	return ""
+
+
+## Start the current track again (picks up a file you just dropped in).
+static func reload_music() -> void:
+	var name := _music_name
+	_music_name = ""
+	music(name)
+
+
 ## Background music: one track at a time, looped, with a short crossfade.
 ## Tracks in assets/audio/music/ were composed for this game (synthesised).
 static func music(name: String, volume_db: float = -10.0) -> void:
@@ -116,13 +156,19 @@ static func music(name: String, volume_db: float = -10.0) -> void:
 		var tw := old.create_tween()
 		tw.tween_property(old, "volume_db", -60.0, 1.2)
 		tw.tween_callback(old.queue_free)
-	if name == "" or not ResourceLoader.exists(path):
-		return
-	var s: AudioStream = load(path)
+	var s: AudioStream = local_music(name) if name != "" else null
+	if s == null:
+		if name == "" or not ResourceLoader.exists(path):
+			return
+		s = load(path)
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = true
+	elif s is AudioStreamMP3:
+		(s as AudioStreamMP3).loop = true
 	var p := AudioStreamPlayer.new()
 	p.stream = s
+	if s is AudioStreamWAV:
+		p.finished.connect(p.play)   # WAVs have no loop points: start again
 	p.volume_db = -60.0
 	root.add_child.call_deferred(p)
 	p.ready.connect(func():

@@ -8,6 +8,7 @@ extends Control
 ## (your own orders) play even zoomed out; catch-up lines never go stale.
 
 signal clicked(pid: String)
+signal speaker_clicked(who: String)   # e.g. a High Command call: click to answer it (v0.28.2)
 
 ## The radio key-up before someone talks (Casper picked B, then asked for
 ## it slower and longer, with static under the whole transmission).
@@ -194,6 +195,7 @@ func _box_input(ev: InputEvent) -> void:
 	var pid := String(_cur.get("pid", ""))
 	if pid != "":
 		clicked.emit(pid)
+	speaker_clicked.emit(String(_cur.get("who", "")))
 	if _state == "in":
 		# First click finishes the typing; the next one moves on.
 		if _tw:

@@ -59,8 +59,8 @@ const TOPICS := [
 		"The story clones of Dawnbreaker Company, and any clone whose tracker unit has \"327\" in its name (or whose company you set to it), wear the [b]327th Star Corps[/b] kits instead. The 327th shows its jobs in paint rather than rank colours: medic red crosses, orange bacta medics, K Company red, Tyto orange.",
 	]],
 	["High Command", "Directives from Cross and Tallis", [
-		"Two Republic High Command liaisons stand at the back of the hub: [color=#d64545]Marshal Commander Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals).",
-		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and their name tag shows the message icon. Talk to them to hear it, ask what it pays, accept or decline.",
+		"Two Republic High Command liaisons call in by holo-call: [color=#d64545]Marshal Commander Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals). They aren't part of Dawnbreaker Company, so they never stand in the hub.",
+		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and a gold [b]High Command[/b] button appears in the top bar. Click it (or their call) to hear the directive, ask what it pays, accept or decline. The button stays while a directive is running, so you can check the clock.",
 		"Accepted directives run on a real-time clock (2 to 5 days) that stops while the game is paused. Finish in time for credits and supplies; every third success in a row with the same officer is a [b]commendation[/b] (+50%).",
 		"Run out of time and there's no penalty beyond a frosty call and a longer wait for the next one. Declining is free: they come back with something else a few hours later.",
 	]],

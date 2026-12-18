@@ -4,7 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
-- [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins.
+- [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins. Since v0.29.1 Casper plays "Across the Stars" in the hub from his own `local_music` folder (copyrighted, never committed); a licence-free replacement in its spirit is still to come.
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
 - [ ] **Research props (optional):** Pte Vale's research screen and the Research Station are drawn with what the game already has. A lab bench, a holo-projector or a small station model would dress them up.

@@ -69,6 +69,9 @@ var _forecast_out := 0.0
 var _credits_label: Label
 var _supplies_btn: Button
 var _brig_btn: Button
+var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
+var _hc_menu: PopupMenu
+var _look_t := 0.0
 var _research_btn: Button
 var _dock_label: Label
 var _top_row: HBoxContainer
@@ -225,29 +228,10 @@ func _build_room() -> void:
 		else:
 			rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
 		_crew[e[0]] = rig
-	# High Command's liaison officers at the back wall, opposite you (Casper
-	# picked directives, Dec 18): Army in red, Navy in blue.
-	for e in [["hc_army", -0.32], ["hc_navy", 0.12]]:
-		var ang: float = TAU / RoomDressing.SIDES * float(e[1])
-		var wall := Vector3(-sin(ang), 0, -cos(ang))
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(String(e[0])), false)
-		rig.pose = "behind"
-		rig.position = wall * (RoomDressing.RADIUS - 1.0)
-		add_child(rig)
-		rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
-		_crew[e[0]] = rig
-		# They stand against the big window, so a soft downlight from the
-		# room side keeps them from being pure silhouettes.
-		var spot := SpotLight3D.new()
-		spot.light_color = Color("fff1e0").lerp(Color(String(Cast.info(String(e[0])).col)), 0.18)
-		spot.light_energy = 3.0
-		spot.spot_range = 5.0
-		spot.spot_angle = 30.0
-		spot.spot_attenuation = 0.9
-		spot.position = rig.position - wall * 1.6 + Vector3(0, 3.4, 0)
-		add_child(spot)
-		spot.look_at(rig.position + Vector3(0, 1.1, 0))
-		rig.set_meta("spot", spot)
+	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
+	# call in by holo-call, and the High Command button opens the channel.
+	for id in _crew:
+		(_crew[id] as Node3D).set_meta("look", Cast.look_of(String(id)))
 	Game.changed.connect(_refresh_crew)
 	_refresh_crew()
 
@@ -412,6 +396,11 @@ func _process(delta: float) -> void:
 		_hum.stream_paused = not visible
 	if not visible:
 		return
+	# Picked a new look in the Armoury? The hub catches up within a second.
+	_look_t -= delta
+	if _look_t <= 0.0:
+		_look_t = 1.0
+		_refresh_looks()
 	# Now and then the console trooper's station chirps.
 	_beep_timer -= delta
 	if _beep_timer <= 0.0:
@@ -618,8 +607,71 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Story clones killed in battle are gone from the hub.
 func _refresh_crew() -> void:
+	_refresh_looks()
 	for id in _crew:
 		(_crew[id] as Node3D).visible = not Game.cast_dead(id)
+	_refresh_hc()
+
+
+## The High Command button: shown while either officer has a directive
+## waiting (gold) or running.
+func _refresh_hc() -> void:
+	if _hc_btn == null:
+		return
+	var waiting := 0
+	var running := 0
+	for id in Directives.OFFICERS:
+		match String(Directives.of(id).state):
+			"offer": waiting += 1
+			"active": running += 1
+	_hc_btn.visible = Game.phase == "campaign" and waiting + running > 0
+	_hc_btn.text = ("HIGH COMMAND (%d)" % waiting) if waiting > 0 else "HIGH COMMAND"
+	_hc_btn.add_theme_color_override("font_color", UITheme.GOLD if waiting > 0 else UITheme.TEXT)
+
+
+## Open the channel: straight to the one officer with something, or a short
+## list when both have.
+func _open_hc() -> void:
+	var ids := []
+	for id in Directives.OFFICERS:
+		if String(Directives.of(id).state) in ["offer", "active"]:
+			ids.append(id)
+	if ids.size() == 1:
+		cast_talk_requested.emit(ids[0])
+		return
+	_hc_menu.clear()
+	var i := 0
+	for id in Directives.OFFICERS:
+		var d := Directives.of(id)
+		var what := "nothing right now"
+		if d.state == "offer":
+			what = "NEW: " + Directives.title(d)
+		elif d.state == "active":
+			what = "%s (%s left)" % [Directives.title(d), Game.duration_text(Directives.time_left(d))]
+		_hc_menu.add_item("%s: %s" % [String(Cast.info(id).name), what], i)
+		i += 1
+	var r := _hc_btn.get_global_rect()
+	_hc_menu.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 4), Vector2i.ZERO))
+
+
+## The story clones wear what you picked for them in the Armoury (Casper,
+## Dec 18): when one's look changes (bodygroups, kit, a promotion, or the save
+## loading after the room was built), his hub model is swapped for a new one
+## in the same spot and pose.
+func _refresh_looks() -> void:
+	for id in _crew.keys():
+		var old: TrooperRig = _crew[id]
+		var look := Cast.look_of(String(id))
+		if String(old.get_meta("look", "")) == look:
+			continue
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, false)
+		rig.pose = old.pose
+		rig.transform = old.transform
+		rig.visible = old.visible
+		rig.set_meta("look", look)
+		add_child(rig)
+		_crew[id] = rig
+		old.queue_free()
 
 
 ## Hovering a story clone in the hub: their name tag and message icon.
@@ -831,6 +883,14 @@ func _build_hud() -> void:
 	_brig_btn.set_meta("help", "A captured Separatist admiral is waiting in your brig. Hand them to Republic Intelligence, or ransom them through the Hutts.")
 	_brig_btn.visible = false
 	tabs.add_child(_brig_btn)
+	# High Command calls in by holo-call (Casper: they're not in the hub).
+	_hc_btn = UITheme.button("High Command", _open_hc)
+	_hc_btn.set_meta("help", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Gold when a new directive is waiting.")
+	_hc_btn.visible = false
+	tabs.add_child(_hc_btn)
+	_hc_menu = PopupMenu.new()
+	_hc_menu.id_pressed.connect(func(i: int): cast_talk_requested.emit(Directives.OFFICERS.keys()[i]))
+	add_child(_hc_menu)
 	tabs.add_child(UITheme.button("Galaxy", show_galaxy))
 	tabs.add_child(UITheme.button("Focus", focus_home))
 	tabs.add_child(UITheme.button("Sync", func(): import_requested.emit()))
@@ -970,6 +1030,10 @@ func _build_hud() -> void:
 	_transmit.can_show = _zoomed_in
 	_transmit.can_force = _on_screen
 	_transmit.clicked.connect(fly_to)
+	# Cross or Tallis calling with a directive: click the call to answer.
+	_transmit.speaker_clicked.connect(func(who: String):
+		if Directives.is_officer(who) and String(Directives.of(who).state) in ["offer", "active"]:
+			cast_talk_requested.emit(who))
 	root.add_child(_transmit)
 
 	_core_panel = CoreWorldsPanel.new()

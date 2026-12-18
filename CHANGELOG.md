@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.29.1 (Dec 18): High Command off the hub, your picks in the hub, your own music
+Three asks from Casper.
+- **High Command isn't in the hub any more** (Casper: they're not part of Dawnbreaker Company). Cross and Tallis call in by holo-call. While either has a directive waiting or running, a **High Command** button sits in the top bar: gold with a count when something new is waiting, plain while one is running so you can check the clock. With one officer it opens his channel straight away; with both, a short list. Clicking their call on the radio answers it too. Their radio lines now say "open the channel" instead of "come to the terminal".
+- **The story clones wear what you pick for them in the hub too.** Change Tessek's helmet, Pike's kit or anyone's bodygroups in the Armoury and their hub model updates within a second, in the same spot and pose. It also fixes the hub showing their default looks after loading a save.
+- **Your own music, for your ears only:** drop `music_hub.mp3` (or `.ogg` / `.wav`) into the new `local_music` folder next to `project.godot`, and the hub plays it instead of ours, looped. `music_menu` works the same for the title screen. The folder is in `.gitignore`, so copyrighted tracks never go to GitHub. For a spot that survives downloading a new copy of the game, **DEV > Open my music folder** opens the app-data folder (a file there wins), and **Reload music** starts the new track right away.
+
 ## v0.29 (Dec 18): Space overhaul, part 3: modules, research and the workshop
 Part 3 of Casper's space overhaul. Every ship now has one offence slot, one defence slot and a few utility slots, and Pte Vale runs a research desk and workshop from the hub.
 - **Module slots:** one **offence** and one **defence** module a ship, plus **utility** slots (Mixoo-1 2, frigate 2, Venator 3, shuttle 1, dropship 2, command ship 3).

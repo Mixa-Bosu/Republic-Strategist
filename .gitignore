@@ -18,3 +18,7 @@ assets/models/*_[0-9].jpg.import
 assets/models/*_[0-9][0-9].jpg.import
 assets/models/*_[0-9].png.import
 assets/models/*_[0-9][0-9].png.import
+
+# Your own music, for your ears only (see local_music/README.md)
+local_music/*
+!local_music/README.md

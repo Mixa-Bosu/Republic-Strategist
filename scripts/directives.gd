@@ -1,9 +1,10 @@
 class_name Directives
 extends RefCounted
 ## Republic High Command directives (Casper picked this, Dec 18).
-## Two liaison officers stand in the hub: Marshal Commander Cross (Army, red
-## High Command armour) sets ground goals, Commodore Tallis (Navy, blue) space
-## goals. Each offers one directive at a time. Accept it and a real-time clock
+## Two liaison officers call in by holo-call (Casper: they're not in the hub;
+## the HIGH COMMAND button in the top bar opens the channel): Marshal Commander
+## Cross (Army, red High Command armour) sets ground goals, Commodore Tallis
+## (Navy, blue) space goals. Each offers one directive at a time. Accept it and a real-time clock
 ## starts. Done in time: credits and supplies (every third in a row with the
 ## same officer is a commendation, +50%). Out of time: no penalty but a frosty
 ## call and a longer wait for the next one.
@@ -49,10 +50,10 @@ const COMMEND := 1.5
 ## What they say. {title}, {target}, {time}, {credits}, {supplies}, {left}.
 const LINES := {
 	"directive_offer": {
-		"hc_army": ["Commander, Marshal Commander Cross. High Command has a directive for you. Come and see me at the terminal.",
-			"Cross here. New orders from High Command, Commander. I'm at the back wall when you're ready."],
-		"hc_navy": ["Commodore Tallis, Commander. The Admiralty has a directive for you. I'll be at the terminal.",
-			"Tallis here. Something for you from the Admiralty, Commander. Come by when you have a moment."],
+		"hc_army": ["Commander, Marshal Commander Cross. High Command has a directive for you. Open the High Command channel when you're ready.",
+			"Cross here. New orders from High Command, Commander. I'll stay on the channel."],
+		"hc_navy": ["Commodore Tallis, Commander. The Admiralty has a directive for you. I'll hold the channel open.",
+			"Tallis here. Something for you from the Admiralty, Commander. Call me back when you have a moment."],
 	},
 	"directive_done": {
 		"hc_army": ["\"{title}\" is done. High Command noticed, Commander: {credits} credits and {supplies} supplies are on their way.",
@@ -145,6 +146,7 @@ static func _offer(id: String, d: Dictionary) -> void:
 		d.need = int(TYPES[k].need)
 		Game._log("%s has a High Command directive for you: %s." % [String(Cast.info(id).name), title(d)],
 			"directive_offer", {"who": id, "title": title(d)})
+		Game.changed.emit()
 		return
 	d.next_at = Game._now() + 3600.0   # nothing fits right now: ask again in an hour
 
@@ -252,6 +254,7 @@ static func _done(id: String, d: Dictionary) -> void:
 	d.next_at = Game._now() + AFTER_DONE
 	Game._report("Directive complete: %s. +%d credits, +%d supplies%s." % [name, r[0], r[1], " (commendation)" if commend else ""],
 		"directive_commend" if commend else "directive_done", {"who": id, "title": name, "credits": r[0], "supplies": r[1]})
+	Game.changed.emit()
 
 
 static func _fail(id: String, d: Dictionary) -> void:
@@ -262,6 +265,7 @@ static func _fail(id: String, d: Dictionary) -> void:
 	d.last_type = d.type
 	d.next_at = Game._now() + AFTER_FAIL
 	Game._report("Directive failed: %s." % name, "directive_failed", {"who": id, "title": name})
+	Game.changed.emit()
 
 
 ## Their conversation in the hub, by state. Options whose target starts with
