@@ -658,7 +658,14 @@ func _service_page(a: Dictionary) -> void:
 		rb.disabled = Game.credits[Game.REPUBLIC] < int(q.cost)
 		rb.set_meta("help", "The outpost's yard makes the hull whole again. She has to stay docked until it's done.")
 		_right.add_child(rb)
-	_right.add_child(UITheme.label("Your own Republic Docks and Ship Factories repair ships for free. Large trade outposts (%s) repair any ship for credits. Over a world of yours without a dock the crew can only patch things up slowly." % Game.big_dock_names(), 12, UITheme.MUTED, true))
+		var qr: Dictionary = Game.repair_quote(a, true)
+		var rush := UITheme.button("Rush job  ·  %d credits  ·  %s" % [int(qr.cost), GS.duration_text(float(qr.seconds))], func():
+			_toast(Game.buy_repair(a, true))
+			_rebuild())
+		rush.disabled = Game.credits[Game.REPUBLIC] < int(qr.cost)
+		rush.set_meta("help", "Double the price, half the time: the yard puts every crew on her.")
+		_right.add_child(rush)
+	_right.add_child(UITheme.label("Your own Republic Docks and Ship Factories repair ships for free. Large trade outposts (%s) repair any ship for credits, or twice as fast for double. Over a world of yours without a dock the crew can only patch her up to half a hull." % Game.big_dock_names(), 12, UITheme.MUTED, true))
 
 
 func _build_paints(a: Dictionary) -> void:

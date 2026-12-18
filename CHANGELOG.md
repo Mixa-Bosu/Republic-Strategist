@@ -12,6 +12,12 @@ Casper's answers to the v0.25 questions.
 - Casper's fixed K Company Officer model turned out identical to the K Company trooper, so K Company officers already have it (their officer gear comes from rank).
 - Majors keep the Captain's red (Casper).
 
+## v0.26.1 (Dec 18): Repairs: half-hull field limit and rush jobs
+Casper's three answers on ship repairs.
+- **Field repairs stop at half a hull.** Over a world of yours without a dock the crew patches the ship up to 50% and no further. For the rest she has to come home to a Republic Dock or Ship Factory, or pay a large outpost. The ship's Service record page says so when she's reached the limit.
+- **Rush jobs at the large outposts:** next to the normal repair there's a **Rush job** button: double the price, half the time (a Venator's whole hull: 960 credits in about 22 minutes).
+- The three large outposts stay as they are: Mantell Exchange, Core Supply Depot and the Rodian Trade Post.
+
 ## v0.26 (Dec 18): Callsigns, the brig as a transmission, ship repairs
 Three things Casper asked for on top of the space overhaul's part 2.
 - **Ace callsigns:** a dedicated squadron that reaches Ace is given a callsign by the fleet (Stormcrows, Nightjars, Last Word, Lucky Sevens and eight more, all made up, no two squadrons share one). It shows in gold under the squadron in battle, on its card and on the ship's Tactics page, and Sgt Hunker radios it in. You can change it when you rename the squadron. No nose art.

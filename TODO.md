@@ -45,7 +45,7 @@ What's still open for Republic Strategist. Ticked items move to
 ## Balance to check
 - [ ] Squadrons (v0.23): prices 5 / 7 / 8 / 12 supplies, ready times 6 / 8 / 10 / 15 min, Auto budget 30 supplies a battle by default, half back for survivors. Sim runs: loose 1-2 h, medium 2-3.5 h, heavy 2.5-4.7 h. A lone Venator with Mixoo-1 still can't take a medium world; two Venators win about two in three.
 - [ ] Admiral bounties: 350 credits dead, 600 captured. Ship of the battle: +2 reputation.
-- [ ] Ship repairs (v0.26): own docks 20% hull per 10 min (free), field repairs 4%, outposts 90 to 700 credits and 15 to 60 min for a whole hull, 10% off per standing level. Should field repairs stop at half hull so docks matter more?
+- [ ] Ship repairs (v0.26): own docks 20% hull per 10 min (free), field repairs 4%, outposts 90 to 700 credits and 15 to 60 min for a whole hull, 10% off per standing level. Field repairs stop at half a hull and rush jobs cost double for half the time (v0.26.1, Casper).
 - [ ] Dedicated squadrons (v0.23.1): ranks at 0 / 6 / 15 / 30 XP, +12% a rank, pilots up to +25%. Pilots shot down: 60% of the worst sortie's losses (everyone if wiped out), then the ground rule. Ransom 800 / 450 credits.
 - [ ] Space tiers (v0.22): sim runs give loose 1-1.5 h, medium 2-2.7 h, heavy 2.5-5 h depending on fleet size. Orbit holds 45 / 75 / 120 min. Flagship escorts soak 15% each (60% max). Wreck odds 40%.
 - [ ] Intel price (v0.20): 150 credits for +50% (300 at fortified worlds). Cheap enough?

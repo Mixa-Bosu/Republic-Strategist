@@ -1691,7 +1691,7 @@ func _station_repairs(pid: String, big: bool) -> void:
 	for a in here:
 		if a.has("repair"):
 			any = true
-			_army_list.add_child(UITheme.label("%s is in the yard: ready in %s." % [a.name, GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
+			_army_list.add_child(UITheme.label("%s is in the yard%s: ready in %s." % [a.name, " (rush job)" if a.repair.get("rush", false) else "", GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
 		elif Game.hull_missing(a) >= 0.005:
 			any = true
 			if not big:
@@ -1707,6 +1707,15 @@ func _station_repairs(pid: String, big: bool) -> void:
 			_army_list.add_child(b)
 			_army_list.add_child(UITheme.label("Hull %d%%  ·  takes %s  ·  she must stay docked%s" % [int(round(100.0 * (1.0 - Game.hull_missing(a)))), GS.duration_text(float(q.seconds)),
 				"  ·  %d%% off for your standing" % int(Game.standing * Game.REPAIR_STANDING * 100.0) if Game.standing > 0 else ""], 12, UITheme.MUTED, true))
+			# A rush job: every crew in the yard on her (Casper).
+			var qr: Dictionary = Game.repair_quote(a, true)
+			var rb := UITheme.button("Rush job  ·  %d credits  ·  %s" % [int(qr.cost), GS.duration_text(float(qr.seconds))], func():
+				toast(Game.buy_repair(a, true))
+				refresh())
+			rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			rb.disabled = Game.credits[Game.REPUBLIC] < int(qr.cost)
+			rb.set_meta("help", "Double the price, half the time: the yard puts every crew on her.")
+			_army_list.add_child(rb)
 	if big and not any:
 		_army_list.add_child(UITheme.label("No damaged ship of yours is docked. Bring one here, a capital ship too, and the yard will repair it for credits." if here.is_empty()
 			else "Your ships here are in good shape. Nothing for the yard to do.", 12, UITheme.MUTED, true))
