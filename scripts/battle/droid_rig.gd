@@ -29,8 +29,10 @@ const RIGGED := {
 	"b2": {"model": "res://assets/models/droid_b2.fbx", "anims": "res://assets/anims/droid_b2.res", "height": 2.05},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
-## Until Casper's droid materials come: flat paint per material [colour, metal, rough].
-## A texture droid_<variant>_<material>.jpg or droid_<material>.jpg in assets/models wins.
+## Casper's droid materials (v0.39.2, converted from the addon's VTFs):
+## droid_<variant>_<material>.jpg, else the plain droid_<material>.jpg. A
+## variant only ships the sheets it changes. Without any texture: flat paint
+## per material [colour, metal, rough].
 const PAINT := {
 	"b1_body": ["c7ae84", 0.25, 0.55], "b1_head": ["c7ae84", 0.25, 0.55], "b1_backpack": ["a8916a", 0.25, 0.6],
 	"b2_battledroid": ["6d7682", 0.45, 0.45],
@@ -40,6 +42,7 @@ const HIDE := {"b2": ["cgi_b2_cannon"]}
 
 static var _anim_libs := {}
 var kind := ""                 ## "b1" or "b2" when rigged
+var variant_used := ""         ## the paint it got ("" = plain)
 var _sk: Skeleton3D
 var _player: AnimationPlayer
 var _clip_state := -1
@@ -49,6 +52,55 @@ var _hand_r := -1
 var _hand_l := -1
 var _model: Node3D
 var _model_z := 0.0
+
+
+## Paint jobs per world (Casper's droid variants): [variant, weight]; "" is
+## the plain tan B1. Commanders wear OOM yellow everywhere.
+const WORLD_LOOK := {
+	"geonosis": [["", 6], ["geonosis", 3], ["pointrain", 1]],
+	"mygeeto": [["snow", 1]],
+	"kamino": [["marine", 1]],
+	"ship": [["security", 6], ["pilot", 4]],
+	"umbara": [["rc", 1]],
+	"felucia": [["", 7], ["aat", 3]],
+	"kashyyyk": [["", 7], ["aat", 3]],
+}
+const WORLD_LOOK_B2 := {
+	"mygeeto": [["snow", 1]],
+	"felucia": [["camo", 1]],
+	"kashyyyk": [["camo", 1]],
+}
+## A planet that wins over its biome: Geonosis itself is all rust paint, while
+## the other desert worlds (Anaxes, Tatooine...) keep mostly plain tan droids.
+const PLANET_LOOK := {
+	"geonosis": [["geonosis", 7], ["pointrain", 3]],
+}
+## Every paint there is, for anyone who wants to set t.droid_look by hand.
+const LOOKS_B1 := ["", "aat", "commander", "geonosis", "heavy", "marine", "oom10", "pilot", "pointrain", "rc", "security", "snow", "training"]
+const LOOKS_B2 := ["", "camo", "rocket", "snow", "training"]
+
+
+## Which paint a droid wears on this world: t.droid_look wins, then OOM yellow
+## for B1 commanders, then the planet's own (PLANET_LOOK) or the world's
+## (WORLD_LOOK); B2s with no world paint are sometimes the rocket kind.
+static func variant_for(t: Dictionary, world: String, planet: String = "") -> String:
+	var k := kind_for(t)
+	if t.has("droid_look"):
+		return String(t.droid_look)
+	if k == "b1" and String(t.get("rank", "private")) != "private" and not t.get("boss", false):
+		return "commander"
+	var table: Array = WORLD_LOOK_B2.get(world, []) if k == "b2" else PLANET_LOOK.get(planet, WORLD_LOOK.get(world, []))
+	if table.is_empty():
+		return "rocket" if k == "b2" and randf() < 0.25 else ""
+	var total := 0
+	for e in table:
+		total += int(e[1])
+	var r := randi() % total
+	for e in table:
+		r -= int(e[1])
+		if r < 0:
+			return String(e[0])
+	return ""
 
 
 ## What a droid unit is: "b2" for super battle droids, else "b1".
@@ -145,7 +197,7 @@ func _paint(mi: MeshInstance3D, droid_kind: String, commander: bool, variant: St
 	var prefixes: Array[String] = []
 	if variant != "":
 		prefixes.append("droid_%s_" % variant)
-	if commander and droid_kind == "b1":
+	elif commander and droid_kind == "b1":
 		prefixes.append("droid_commander_")
 	prefixes.append("droid_")
 	for i in mi.mesh.get_surface_count():
@@ -157,8 +209,9 @@ func _paint(mi: MeshInstance3D, droid_kind: String, commander: bool, variant: St
 				tex = Models.model_texture(p + mname)
 		var m: StandardMaterial3D
 		if tex != null:
-			m = Models.mat(Color.WHITE, 0.2, 0.55)
+			m = Models.mat(Color.WHITE, 0.15, 0.55)
 			m.albedo_texture = tex
+			variant_used = variant if variant != "" else ("commander" if commander and droid_kind == "b1" else "")
 		else:
 			var pt: Array = PAINT.get(mname, ["b9a27a", 0.25, 0.55])
 			m = Models.mat(Color(String(pt[0])), float(pt[1]), float(pt[2]))

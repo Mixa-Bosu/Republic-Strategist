@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.39.2 (Dec 18): Droid paints, 5th Fleet helmet markings
+- **Droids in their own paint.** Casper sent the materials for his Separatist models, so the droids lose their flat stand-in colours. Every B1 and B2 paint in the pack is in (13 for the B1, 5 for the B2), and battles pick one for the world: rust and point-rain droids on Geonosis (other desert worlds like Anaxes keep mostly plain tan, with a few rust ones), snow droids on Mygeeto, Ilum and Muunilinst, marine droids on Kamino and Carida, dark droids on Umbara, Dathomir and Raxus, some AAT-crew green on Felucia and Kashyyyk, and security and pilot droids aboard ships (boarding decks too). B2s get snow on Mygeeto and camo in the jungles, and a quarter of the rest are the rocket kind. Droid sergeants and leaders keep the OOM commander's yellow, now from Casper's sheet. The heavy, OOM-10 and training paints are in for later (a unit can set `droid_look`); the heavy's jetpack has no mesh in the pack, so it isn't used.
+- **Personal markings for the 5th Fleet** (Casper: "slight variants to the 5th fleet helmet to give them personality, like how Fives, Jesse, Echo, Rex all had different 501st helmets"). I drew eight; he kept three: a **dome stripe**, a **Roman V** and a **visor frame**. The stripe and the visor frame drop the 5th's forehead lines (his call). They're in the Armoury's paint list for 5th Fleet troopers.
+- **Pte Vale wears the Roman V and Pte Chime the visor frame** (Casper's picks).
+- The seven helmet camos from v0.39 are gone: Casper meant small personal markings, not camo paint. They're in the v0.39 commit if ever wanted.
+
 ## v0.39.1 (Dec 18): B2s guard the bridge
 - **Boarding:** the two guards on the bridge of a boarded ship are now B2 super battle droids, using Casper's rigged B2 from v0.39. They were B1s named after commando droids. Same numbers as before (2 more hit points and a little more aim than a B1): they just look the part, and they cover the leader's run for the pods.
 - The README's credit for the boarding decks links to ThisisBranden's spaceship modules page.

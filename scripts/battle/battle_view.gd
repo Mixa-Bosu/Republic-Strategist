@@ -25,6 +25,8 @@ var _sun: DirectionalLight3D
 var _flyby_timer := -1.0
 var _dress := {}               # Terrain.DRESS for this battle's world
 var _pan := Vector2(20, 15)   # how far the camera may slide from the middle
+var _world := ""              # the battle's biome key: droids dress for it (v0.39.2)
+var _planet := ""             # and the planet, for paints a planet has of its own
 var _deck := {}               # part 6: door leaves, marks and pod lamps of a ship's deck
 var _door_open := []
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
@@ -79,6 +81,8 @@ func _clear() -> void:
 func build(planet_id: String, grid: Array, units: Array) -> void:
 	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
 	_clear()
+	_world = Terrain.biome_key(planet_id)
+	_planet = planet_id
 	cols = grid.size()
 	rows = grid[0].size()
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
@@ -156,6 +160,8 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 ## hallway kit, opened from above); cover is cargo and consoles, not rocks.
 func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	_clear()
+	_world = "ship"   # boarding decks: security and pilot droids (v0.39.2)
+	_planet = ""
 	cols = grid.size()
 	rows = grid[0].size()
 	_noise = null
@@ -628,7 +634,7 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
+	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 	node.add_child(rig)
