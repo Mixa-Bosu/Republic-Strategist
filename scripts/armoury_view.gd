@@ -571,10 +571,10 @@ func _ship_line(a: Dictionary) -> String:
 	return "%s. Lovely ship. Let's have a look under the hood." % a.name
 
 
-## Which regiment's armour a company wears (Casper, v0.27; the 212th in v0.35):
-## Auto (a "327" or "212" in the unit names), Unassigned, the 327th or the
-## 212th. Clones whose armour you picked by hand keep it; the story cast is
-## always the 327th.
+## Which regiment's armour a company wears (Casper, v0.27; the 212th in v0.35,
+## the 5th Fleet in v0.37): Auto (a "327", "212" or "5th Fleet" in the unit
+## names), Unassigned, the 327th, the 212th or the 5th Fleet. Clones whose
+## armour you picked by hand keep it; the story cast is always the 5th Fleet.
 func _regiment_button(key: String) -> Button:
 	var cur := String(Game.regiments.get(key, ""))
 	var label := ""
@@ -592,7 +592,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Which regiment's armour this company wears. Auto: the 327th or the 212th if a unit above them has \"327\" or \"212\" in its name, else the unassigned regiment. Clones you gave other armour by hand keep it. The story cast always wears the 327th.")
+	b.set_meta("help", "Which regiment's armour this company wears. Auto: the 327th, the 212th or the 5th Fleet if a unit above them has \"327\", \"212\" or \"5th Fleet\" in its name, else the unassigned regiment (Kamino's clones come in 5th Fleet blue). Clones you gave other armour by hand keep it. The story cast always wears the 5th Fleet.")
 	return b
 
 

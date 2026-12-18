@@ -44,7 +44,7 @@ func _ready() -> void:
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
 	head.add_child(UITheme.label("STORY", 34, UITheme.ORANGE))
-	head.add_child(UITheme.label(Cast.COMPANY.to_upper() + "  ·  327TH STAR CORPS", 15, UITheme.MUTED))
+	head.add_child(UITheme.label(Cast.COMPANY.to_upper() + "  ·  5TH FLEET REGIMENT", 15, UITheme.MUTED))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)

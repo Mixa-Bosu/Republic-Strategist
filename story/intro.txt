@@ -14,7 +14,7 @@ Pike: The clankers had you for months, sir. They did... a lot of work on you. Yo
 Pike: Scans say your memory took the worst of it. Retrograde amnesia. Most of what came before is just... gone.
 [show minks neutral left]
 Minks: Good. You're awake. How are you feeling, sir? Honestly.
-Minks: Commander Minks, Dawnbreaker Company, 327th Star Corps. My lads and I got you out. Command wants you home, and frankly, so do I.
+Minks: Commander Minks, Dawnbreaker Company, 5th Fleet Regiment. My lads and I got you out. Command wants you home, and frankly, so do I.
 Minks: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
 [bg mixoo_corridor]
 [music alarm]

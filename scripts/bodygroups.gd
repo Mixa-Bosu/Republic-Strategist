@@ -40,6 +40,16 @@ const KITS := {
 	"212_barc": {"label": "212th BARC", "file": "clone_327_barc", "reg": "212"},
 	"212_pilot": {"label": "212th Pilot", "file": "clone_327_pilot", "reg": "212"},
 	"212_para": {"label": "212th 2nd Airborne", "file": "clone_212_para", "reg": "212"},
+	# The 5th Fleet Regiment (Casper, Dec 18, v0.37): Dawnbreaker Company and
+	# the story cast. Navy blue ("5_" textures). Its ARC and pilot are the
+	# 327th's meshes; its trooper (also the officer and medic), ARF, BARC and
+	# commander are its own files, with Commander Gree's back gear on them.
+	"5_trooper": {"label": "5th Fleet", "file": "clone_5_trooper", "std": true, "reg": "5"},
+	"5_arc": {"label": "5th ARC", "file": "clone_327_arc", "std": true, "reg": "5"},
+	"5_arf": {"label": "5th ARF", "file": "clone_5_arf", "reg": "5"},
+	"5_barc": {"label": "5th BARC", "file": "clone_5_barc", "reg": "5"},
+	"5_pilot": {"label": "5th Pilot", "file": "clone_327_pilot", "reg": "5"},
+	"5_commander": {"label": "5th Commander", "file": "clone_5_commander", "std": true, "reg": "5"},
 	# Republic High Command (two colours of one model). Not for the regiment.
 	"hc_blue": {"label": "High Command (blue)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_blue_"},
 	"hc_red": {"label": "High Command (red)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_red_"},
@@ -63,6 +73,7 @@ const CLASS_KIT := {
 const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
+	"5": {"short": "5th", "tex": ["5_"]},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -105,6 +116,19 @@ const KIT_PARTS := {
 		"visor": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "pouch": 1, "clip": 1},
 	"hc_blue": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
+	# The 5th Fleet's own files (v0.37). "gear" = Commander Gree's back gear.
+	"5_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
+	"5_arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
+	"5_arf": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
+		"holster": 1, "kilt": 1, "pouch": 1, "gear": 1},
+	"5_barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
+	"5_pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "antenna": 1,
+		"holster": 1, "pouch": 1},
+	"5_commander": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
 }
 
 ## Armoury labels for the parts.
@@ -112,7 +136,7 @@ const LABELS := {
 	"binos": "Binoculars", "back": "Back", "shoulder": "Pauldron", "kama": "Kama", "range": "Rangefinder",
 	"comms": "Comms", "visor": "Sun visor", "pads": "Helmet pads", "plate": "Rank plate", "antenna": "Arm antenna",
 	"holster": "Holsters", "straps": "Chest straps", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
-	"clip": "Shoulder clip", "sash": "Bandolier",
+	"clip": "Shoulder clip", "sash": "Bandolier", "gear": "Back gear", "comms2": "Big comms",
 }
 const VALUE_LABELS := {
 	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC",
@@ -123,7 +147,7 @@ const VALUE_LABELS := {
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "chest": false, "kilt": false, "pouch": false,
-	"clip": false, "sash": false, "marks": "none", "hair": "hair", "face": ""}
+	"clip": false, "sash": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
@@ -137,10 +161,15 @@ const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bact
 const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["medic", "Ghost Company medic"],
 	["2ndac", "2nd Airborne"], ["2ndacmedic", "2nd Airborne medic"], ["arc", "ARC helmet"],
 	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
+## The 5th Fleet's (v0.37): prefix "5_<value>_", then the 5th's own blue ("5_").
+const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"]]
 ## A paint that only repaints part of the armour borrows the rest from these.
 const PAINT_212_BASE := {"medic": ["212_ghost_"], "2ndacmedic": ["212_2ndac_"]}
 ## The story cast's kits (from the model each one wore before v0.25).
-const CAST_KIT := {"clone_arc": "327_arc", "clone_pilot": "327_pilot", "clone_arf": "327_arf", "hc_red": "hc_red", "hc_blue": "hc_blue"}
+## Since v0.37 (Casper: Dawnbreaker Company is the 5th Fleet's) they wear the
+## 5th Fleet: Minks the commander, Rook the ARC, Hunker the pilot.
+const CAST_KIT := {"clone_officer": "5_commander", "clone_arc": "5_arc", "clone_pilot": "5_pilot", "clone_arf": "5_arf",
+	"hc_red": "hc_red", "hc_blue": "hc_blue"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
 const HAIR := [
@@ -173,26 +202,32 @@ const MESHES := {
 	"chest_strap": ["straps", true], "chest_pad_strap": ["straps", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
 	"shoulderclip": ["clip", true], "bly_strap": ["sash", true],
+	"gree_back_gear": ["gear", true], "helmet_comms2": ["comms2", true, "*"],
 }
 
 
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"]]
+const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
+	["5", "5th Fleet Regiment"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212"}
+const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5"}
 
 
-## His regiment: "327" for the story cast (Dawnbreaker Company is part of the
-## 327th). Otherwise his company's Armoury setting, else "327" or "212" when a
-## unit above him has that number in its name, else "unassigned".
+## His regiment: "5" for the story cast (Dawnbreaker Company is the 5th Fleet
+## Regiment's, v0.37). Otherwise his company's Armoury setting, else the one
+## he came with (t.reg: Kamino's clones for Dawnbreaker are 5th Fleet), else
+## "327", "212" or "5" when a unit above him has that in its name, else
+## "unassigned".
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
-		return "327"
+		return "5"
 	var set_to := company_setting(t)
 	if set_to != "":
 		return set_to
+	if String(t.get("reg", "")) != "":
+		return String(t.reg)
 	for k in ["unit_path", "unit_name"]:
 		for tag in REGIMENT_TAGS:
 			if String(t.get(k, "")).contains(tag):
@@ -250,7 +285,7 @@ static func kits() -> Dictionary:
 ## The kit he wears when nobody has picked one.
 static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
-		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "327_trooper")
+		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "5_trooper")
 	var reg := regiment_of(t)
 	var base: String = CLASS_KIT.get(Classes.of(t), "trooper")
 	if not REGS.has(reg):
@@ -293,6 +328,8 @@ static func marks_list(kit: String) -> Array:
 			return PAINTS_327
 		"212":
 			return PAINTS_212
+		"5":
+			return PAINTS_5
 	return MARKS
 
 
@@ -358,6 +395,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	match Classes.of(t):
 		"signaller":
 			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
+			b.gear = true   # the 5th Fleet's back gear has its own aerial (only on kits that have it)
 		"spotter":
 			b.binos = "down"
 		"sniper":
@@ -389,6 +427,11 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.marks = "2ndac"
 		if Classes.of(t) == "medic":
 			b.marks = "2ndacmedic" if b.marks == "2ndac" else "medic"
+	elif reg_of(kit) == "5":
+		# The 5th Fleet paints its commanders, ARC helmets and medics.
+		b.marks = {"5_commander": "com", "5_arc": "arc"}.get(kit, "none")
+		if Classes.of(t) == "medic":
+			b.marks = "medic"
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
 	if r <= Ranks.order("sergeant"):

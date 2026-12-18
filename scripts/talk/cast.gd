@@ -1,6 +1,6 @@
 class_name Cast
 extends RefCounted
-## The story clones (Casper, Dec 17): all of them Dawnbreaker Company, a company of the 327th Star Corps. Who they are, how they look,
+## The story clones (Casper, Dec 17): all of them Dawnbreaker Company, 5th Fleet Regiment (Casper, Dec 18: rebranded from the 327th Star Corps). Who they are, how they look,
 ## and where you find them. Their conversations live in talks.gd.
 
 const CAST := {
@@ -8,7 +8,7 @@ const CAST := {
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
 		# His known look: sun visor, kama, rank plate (no jump pack or antenna).
 		"body": {"range": "none", "comms": false, "antenna": false, "back": "none"},
-		"bio": "Commands Dawnbreaker Company, 327th Star Corps. Cares about every one of his men and keeps an eye on you too. A good bloke."},
+		"bio": "Commands Dawnbreaker Company, 5th Fleet Regiment: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		# Casper (Dec 18, v0.34): the ARC helmet paint.
@@ -53,7 +53,7 @@ const GUESTS := {
 }
 
 
-## How a story clone looks right now (v0.25): his 327th kit, his rank's gear and
+## How a story clone looks right now (v0.25): his 5th Fleet kit (v0.37), his rank's gear and
 ## anything you changed in the Armoury. Before he's in your army (or after he
 ## falls) it's the look from his cast sheet.
 static func look_of(id: String) -> String:
@@ -79,7 +79,7 @@ const TUTORIAL := [
 ]
 const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 
-## The company they all belong to (Casper: a company of the 327th, we named it).
+## The company they all belong to (we named it; Casper, Dec 18: it's the 5th Fleet Regiment's).
 const COMPANY := "Dawnbreaker Company"
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]

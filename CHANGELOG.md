@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.38 (Dec 18): The 5th Fleet Regiment
+Casper rebranded the story cast's company: Dawnbreaker Company now belongs to the **5th Fleet Regiment**, not the 327th, and sent the 5th Fleet's models and materials.
+- **The cast in navy blue.** Commander Minks wears the 5th Fleet commander, Lt. Rook the ARC (with the 5th's ARC helmet paint), Sgt Hunker the pilot, Cpl Tessek the ARF, Pte Pike the medic paint, and Vale, Chime, Sully and Torque the 5th Fleet trooper. It shows everywhere they appear: hub, Armoury, title screen, portraits and battles.
+- **A fourth regiment.** The Armoury's Regiment button now goes Auto, Unassigned, 327th, 212th, **5th Fleet**. On Auto, a tracker unit with "5th Fleet" in its name wears it.
+- **Six kits:** trooper (also the officer and the medic), ARC, ARF, BARC, pilot and the **commander**, with commander, ARC and medic paint. Like the other regiments, any class without a 5th Fleet model (engineer, heavy, paratrooper, spec ops) borrows the unassigned body in 5th Fleet armour.
+- **Commander Gree's back gear:** the 5th's trooper, ARF, BARC and commander have a back unit with its own aerial. It's a new part in the Armoury ("Back gear"); Signallers wear it by default. The commander also has a bigger comms set ("Big comms").
+- **Small download:** the 5th's ARC and pilot are the same meshes as the 327th's, and its medic is the 327th trooper's, so only four new model files (trooper, ARF, BARC, commander) and 17 textures.
+- The Story menu, help pages and Minks's bio say 5th Fleet Regiment now.
 ## v0.37 (Dec 18): Space overhaul, part 6: boarding
 The last part of Casper's space overhaul: "your real clones capture crippled ships... only for capital or large ships... a long map where you can send a detachment... the map is the ship... grab the leader before he gets to an escape pod."
 - **Crippled ships stay adrift.** A Separatist frigate or capital ship (Munificent, Recusant, Providence, Subjugator, Lucrehulk) that is crippled in a space battle you win is no longer stripped on the spot. She drifts over that world for **4 hours** with her droids still aboard, under a made-up name ("Iron Tithe", "Margin Call"...). Fighters, gunboats and stations are salvaged as before.
