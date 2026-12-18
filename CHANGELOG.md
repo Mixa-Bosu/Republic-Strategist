@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.24 (Dec 18): The unassigned regiment: 9 armour kits, rank markings, officer gear
+Casper sent the whole unassigned regiment (19 models) and its textures. Every clone outside the story cast now wears it.
+- **Nine kits, picked by class:** Standard, ARC, ARF, BARC, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Pilot and Spec Ops (Commando). Infantry, medics, MPs, spotters, snipers and signallers wear the Standard kit. Each kit is one model with every part as its own piece, like the bodygroups from v0.12.
+  - The four officer models (Sgt to Commander) and the five pilot ranks share one model each, so only the 10 different models were added (the 9 kits plus High Command).
+- **Rank markings:** Sergeants wear green, Lieutenants blue, Captains and Majors red, Commanders yellow (Casper's textures, the same colours as the tracker). Pilots' helmets change colour too.
+- **Officer gear by rank:** pauldron from Sergeant, holsters from Warrant Officer, comms and rangefinder from Second Lieutenant, kama from Captain, sun visor and rank plate from Major, jump pack and arm antenna for Commanders. A promotion shows on his armour straight away.
+- **Class gear:** signallers carry a pack, comms and the arm antenna; spotters wear their binoculars down; snipers a rangefinder and sun visor; medics, riot troopers, ordnance specialists and commandos a backpack; MPs holsters. ARCs get the ARC pauldron, pack, chest plate and kama; ARFs the helmet cloth; Heavy, BARC and Paratrooper kits chest straps.
+- **Armoury, "Armour & bodygroups":**
+  - **Armour** (Auto follows his class, or pick any kit) and **Markings** (plain or any rank colour).
+  - Then only the parts his kit has: helmet, binoculars, rangefinder, pauldron, back (pack, jetpack, jump pack, ARC pack), and a grid of gear toggles (kama, comms, sun visor, helmet pads, rank plate, arm antenna, holsters, chest straps, chest plate, neck cloth, ammo pouch).
+  - Haircut and facial hair as before. **Reset to his rank's kit** clears his changes but keeps the haircut.
+  - Only what you change is saved; everything else keeps following his class and rank.
+- **Republic High Command:** both models (dark armour with red trim, grey with blue trim) are in and ready for a use Casper picks. They don't appear in the game yet.
+- **Helmetless clones have real faces and hair now** (Casper's shared textures).
+- The story cast (Dawnbreaker Company) keeps the 327th armour and textures, unchanged.
+- **Old saves:** a backpack picked before this version carries over.
+
 ## v0.23 (Dec 18): Space overhaul, part 2: fighter squadrons, admirals, ship of the battle
 The second of six parts of Casper's space battle overhaul.
 - **Flight decks:** select a Venator (or a command ship) in a space battle and the **flight deck** opens above the fleet strip. Pick a squadron, pay for it in **supplies**, and the deck crews ready it ("pilots to their ships!") for a few minutes. Then it launches out of the hangar as one group that you command like any other ship.

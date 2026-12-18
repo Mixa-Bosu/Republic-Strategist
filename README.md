@@ -46,7 +46,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
   - **Ship Factory:** builds an ARC-170 every 2 hours, or lay down a whole new hull (see *Ships* below).
 - **☰ Army:** the **Order of battle** lists every ship and garrison, its detachments, who commands each one, and who is still on the way in through your docks. The **Armoury** and **Ships** tabs open the Armoury and Hunker's Hangar.
 - **Contact:** when your troops meet the enemy, the clock holds and a battle starts. Fight it yourself or auto-resolve. Win to capture the planet (and its build slots). Troopers who fall are wounded, not lost.
-- **Look in battle:** for now every clone outside the story cast wears the plain unassigned trooper armour (change his bodygroups in his Armoury panel: helmet, binoculars, backpack, haircut and facial hair); the story clones (Dawnbreaker Company) wear the 327th's. Later each regiment gets its own model. Clones with the ARF Trooper role wear the 327th ARF armour. The ARC and pilot models are Rook and Hunker.
+- **Look in battle:** every clone outside the story cast wears the unassigned regiment's armour. His class picks the kit (Standard, ARC, ARF, BARC, Engineer, Heavy, Paratrooper, Pilot, Spec Ops) and his rank adds the markings (green Sergeant, blue Lieutenant, red Captain, yellow Commander) and officer gear (pauldron, kama, jump pack...). Change any of it in his Armoury panel under "Armour & bodygroups". The story clones (Dawnbreaker Company) wear the 327th's. The ARC and pilot models are Rook and Hunker.
 - **Battles:** fought in 3D on terrain made for each planet (Geonosis desert and rock spires, Christophsis crystals, Felucia jungle...). Each trooper gets 2 actions. Moving costs 1, shooting ends the turn. Crates are half cover, walls are full cover. Medics heal, officers aim better, Jedi cut down droids up close.
 - The game saves on its own.
 
@@ -204,7 +204,7 @@ scripts/ship_thumbs.gd    ship pictures and the spinning 3D ship in the side pan
 scripts/intel_console.gd  the intel console at the bottom of the side panel
 scripts/core_worlds_panel.gd  the Separatist core worlds fold-out in the war bar
 scripts/talk/transmissions.gd + transmission_panel.gd  XCOM-style radio messages from your team
-scripts/bodygroups.gd     Garry's Mod style bodygroups on the one-file unassigned trooper
+scripts/bodygroups.gd     regiment kits, rank markings and Garry's Mod style bodygroups
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models
@@ -223,6 +223,7 @@ assets/                   your art, models and music
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
 - 327th clone trooper, officer, medic, pilot, ARC trooper, ARF trooper and unassigned trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
+- Unassigned regiment (trooper, officer, ARC, ARF, BARC, engineer, heavy, paratrooper, pilot, spec ops) and Republic High Command models and textures: Garry's Mod clone models sent by Casper, from the same AussiWozzi addon family as the 327th.
 - B1 droid: ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).

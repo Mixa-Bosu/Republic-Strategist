@@ -51,6 +51,12 @@ const TOPICS := [
 		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 30 minutes each).",
 		"Army shows your order of battle, ships and promotions. The Armoury (from Army) has every clone's panel: model, rank, class, perks, service record and notes.",
 	]],
+	["Armour and kits", "What your clones wear", [
+		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF, BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Spec Ops (Commando), or the Standard kit for everyone else.",
+		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters, comms and a rangefinder, a kama from Captain, and a jump pack at the top.",
+		"In the Armoury, click a clone and scroll to [b]Armour & bodygroups[/b]: pick another kit or marking, and switch any part on or off, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
+		"The story clones of Dawnbreaker Company wear the 327th's gold.",
+	]],
 	["Classes and perks", "One perk per rank", [
 		"A clone's class comes from his tracker role (no role means Infantry). Five classes have perk trees so far: Infantry, Military Police, Medic, Spotter and Sniper.",
 		"Every rank from Lance Corporal up earns one perk point. Unlock perks in order in the clone's panel. A gold PERK tag on a card means one is waiting.",

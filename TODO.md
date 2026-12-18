@@ -7,7 +7,10 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Music rework:** make `music_hub` and `music_menu` closer to the two songs Casper linked. YouTube is blocked in the build sandbox, so this needs the song names and what he likes about them (instruments, tempo, mood). The current tracks are fine as stand-ins.
 - [ ] **Subjugator heavy cruiser model:** the Separatist fortress flagship is a stand-in shape built in code. Needs a model (CC BY or free to use).
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
-- [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). For now non-story clones wear the unassigned trooper.
+- [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits). Another regiment only needs its textures: the kits pick textures by name prefix.
+- [ ] **Regiment textures still missing:** `ammopouch` (the ARF's ammo pouch is flat white, so it starts off) and `right_eye` (eyes are a flat dark colour). Major has no marking set of his own (wears the Captain's red; the tracker's Major colour is orange).
+- [ ] **Republic High Command models:** both are in the game files (v0.24). Casper picks what they're for.
+- [ ] **327th texture pack** (Casper, Dec 18): base, ARC, Bly, K Company, medic/bacta and Tyto sets. Not used yet: what should they go on?
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -21,6 +24,7 @@ What's still open for Republic Strategist. Ticked items move to
   - [ ] **Part 4, terrain and platforms:** asteroid fields, nebulae, ion cannons and Separatist defence platforms; modules that protect against them; Republic defence platforms built like planet structures (credits and supplies).
   - [ ] **Part 5, away events and orbital support:** Sgt Hunker radios a choice every 30-60 minutes of a battle (about 10 minutes to answer, a safe default if you don't); holding orbit gives your landing bombardment support, and enemy reinforcements can arrive in space while you fight on the ground.
   - [ ] **Part 6, boarding:** board crippled frigates and capitals with a detachment: a long ship-interior map (hallway kit), catch their commander before he reaches an escape pod. On a heavy world's flagship that commander is the admiral (for now a crippled flagship in a won battle hands the admiral over automatically).
+- [ ] Scout and Phase 1.5 helmets: the regiment textures include `helmet_scout` and `p15helm`, but none of the models has those meshes. If Casper has the models, they become two more kits.
 - [ ] **Story Script Write-Out:** I want to write out the entire story, start to finish for the characters and cast.
 - [ ] Relationship perks at Brother-in-arms (e.g. Hunker's ships get a speed bonus, you can assign him to a ship to "pay more attention to" or something).
 - [ ] A memorial wall in the hub with the names of the fallen. (Will test out, 50/50 on this)

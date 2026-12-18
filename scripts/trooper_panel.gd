@@ -230,7 +230,7 @@ func _fill(e: Dictionary) -> void:
 
 	# Bodygroups, like inspecting a clone in Garry's Mod (Casper).
 	if TrooperRig.look_for(t).begins_with("clone_unassigned") and not t.has("fell"):
-		_info.add_child(_heading("BODYGROUPS"))
+		_info.add_child(_heading("ARMOUR & BODYGROUPS"))
 		_info.add_child(_bodygroups(t))
 
 	# His story: the battles he's fought, then your notes.
@@ -271,61 +271,135 @@ func _fill(e: Dictionary) -> void:
 func _bodygroups(t: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
-	col.set_meta("help", "Change his kit, like the bodygroups in Garry's Mod. Saved with your campaign; he wears it in battle too.")
-	var rows := [["Helmet", "helmet", [["On", true], ["Off", false]]],
-		["Binoculars", "binos", [["None", "none"], ["Down", "down"], ["Up", "up"]]],
-		["Backpack", "pack", [["No", false], ["Yes", true]]]]
+	col.set_meta("help", "Change his kit, like the bodygroups in Garry's Mod. Armour picks the model (Auto follows his class); the parts after it are what that model has. Sergeants and up get officer gear by rank. Saved with your campaign; he wears it in battle too.")
+	_fill_bodygroups(col, t)
+	return col
+
+
+## One row: a label, then whatever goes after it.
+func _body_row(col: Control, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	var l := UITheme.label(text, 13, UITheme.MUTED)
+	l.custom_minimum_size.x = 92
+	row.add_child(l)
+	return row
+
+
+## A "◀ value ▶" cycler through a list of [value, label].
+func _body_cycler(col: Control, t: Dictionary, text: String, key: String, list: Array) -> void:
+	var row := _body_row(col, text)
+	var cyc := func(step: int):
+		var cur = Bodygroups.of(t)[key] if key != "armour" else String(t.get("body", {}).get("armour", ""))
+		var i := 0
+		for k in list.size():
+			if list[k][0] == cur:
+				i = k
+		_set_body(t, key, list[(i + step + list.size()) % list.size()][0], col)
+	row.add_child(UITheme.button("◀", cyc.bind(-1)))
+	var v := UITheme.label("", 14, UITheme.TEXT)
+	v.custom_minimum_size.x = 150 if key == "armour" else 110
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.set_meta("list", [key, list])
+	row.add_child(v)
+	row.add_child(UITheme.button("▶", cyc.bind(1)))
+
+
+func _fill_bodygroups(col: Control, t: Dictionary) -> void:
+	for c in col.get_children():
+		c.queue_free()
+	var kit := Bodygroups.kit_of(t)
+	var parts := Bodygroups.parts(kit)
+	# Armour: the kit's model (Auto = the one his class wears).
+	var auto_kit: String = Bodygroups.CLASS_KIT.get(Classes.of(t), "trooper")
+	var kits := [["", "Auto: " + String(Bodygroups.KITS[auto_kit].label)]]
+	for k in Bodygroups.KITS:
+		if Bodygroups.KITS[k].get("pick", true):
+			kits.append([k, String(Bodygroups.KITS[k].label)])
+	_body_cycler(col, t, "Armour", "armour", kits)
+	if not kit.begins_with("hc_"):
+		_body_cycler(col, t, "Markings", "marks", Bodygroups.MARKS)
+	# Choice rows: buttons for each value.
+	var rows := [["Helmet", "helmet", [["On", true], ["Off", false]]]]
+	if parts.has("binos"):
+		rows.append(["Binoculars", "binos", [["None", "none"], ["Down", "down"], ["Up", "up"]]])
+	if parts.has("range"):
+		rows.append(["Rangefinder", "range", [["None", "none"], ["Up", "up"], ["Down", "down"]]])
+	for key in ["shoulder", "back"]:
+		if parts.has(key):
+			var opts := []
+			for v in parts[key]:
+				opts.append([String(Bodygroups.VALUE_LABELS.get(v, v)), v])
+			rows.append([String(Bodygroups.LABELS[key]), key, opts])
 	for r in rows:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		col.add_child(row)
-		var l := UITheme.label(String(r[0]), 13, UITheme.MUTED)
-		l.custom_minimum_size.x = 92
-		row.add_child(l)
+		var row := _body_row(col, String(r[0]))
 		for opt in r[2]:
 			var b := UITheme.button(String(opt[0]), func(): _set_body(t, String(r[1]), opt[1], col))
 			b.set_meta("opt", [r[1], opt[1]])
 			row.add_child(b)
+	# On/off parts, three to a line.
+	var toggles := []
+	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch"]:
+		if parts.has(key):
+			toggles.append(key)
+	if not toggles.is_empty():
+		var row := _body_row(col, "Gear")
+		row.get_child(0).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.get_child(0).custom_minimum_size.y = 34
+		row.get_child(0).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 4)
+		row.add_child(grid)
+		for key in toggles:
+			var b := UITheme.button(String(Bodygroups.LABELS[key]), func(): _set_body(t, key, not Bodygroups.of(t)[key], col))
+			b.set_meta("opt", [key, true])
+			grid.add_child(b)
 	# Haircut and facial hair: arrows through the list (helmet off to see them).
-	for r in [["Hair", "hair", Bodygroups.HAIR], ["Facial hair", "face", Bodygroups.FACE]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		col.add_child(row)
-		var l := UITheme.label(String(r[0]), 13, UITheme.MUTED)
-		l.custom_minimum_size.x = 92
-		row.add_child(l)
-		var list: Array = r[2]
-		var key: String = r[1]
-		var cyc := func(step: int):
-			var cur: String = Bodygroups.of(t)[key]
-			var i := 0
-			for k in list.size():
-				if list[k][0] == cur:
-					i = k
-			_set_body(t, key, list[(i + step + list.size()) % list.size()][0], col)
-		row.add_child(UITheme.button("◀", cyc.bind(-1)))
-		var v := UITheme.label("", 14, UITheme.TEXT)
-		v.custom_minimum_size.x = 110
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.set_meta("list", [key, list])
-		row.add_child(v)
-		row.add_child(UITheme.button("▶", cyc.bind(1)))
+	# The ARC kit only has the regulation cut and no facial hair.
+	var hair: Array = Bodygroups.HAIR if kit != "arc" else [["hair", "Regulation"], ["", "Bald"]]
+	_body_cycler(col, t, "Hair", "hair", hair)
+	if kit != "arc":
+		_body_cycler(col, t, "Facial hair", "face", Bodygroups.FACE)
+	var reset := UITheme.button("RESET TO HIS RANK'S KIT", func():
+		var keep := {}
+		for k in ["hair", "face"]:
+			if t.get("body", {}).has(k):
+				keep[k] = t.body[k]
+		t.body = keep
+		t.erase("kit")
+		Game.queue_save()
+		_swap_model()
+		_fill_bodygroups(col, t))
+	reset.set_meta("help", "Back to the parts his class and rank give him (keeps his haircut). Promotions add officer gear automatically.")
+	col.add_child(reset)
 	_refresh_bodygroups(col, t)
-	return col
 
 
 func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
-	var b := Bodygroups.of(t)
-	b[key] = value
-	if key in ["binos", "pack"] and not value in ["none", false]:
-		b.helmet = true      # binoculars sit on the helmet
+	# Only the parts he changed are saved; the rest follow his class and rank.
+	var body: Dictionary = t.get("body", {}).duplicate()
+	body.erase("pack")   # older saves: backpack yes/no (now "back")
+	if t.get("body", {}).has("pack") and not body.has("back"):
+		body.back = "pack" if t.body.pack else "none"
+	if key == "armour" and String(value) == "":
+		body.erase("armour")
+	else:
+		body[key] = value
+	if key in ["binos", "range", "comms", "visor", "pads"] and not value in ["none", false]:
+		body.helmet = true      # these sit on the helmet
 	if key in ["hair", "face"]:
-		b.helmet = false     # take it off so you can see the haircut
-	t.body = b
+		body.helmet = false     # take it off so you can see the haircut
+	t.body = body
 	t.erase("kit")
 	Game.queue_save()
 	_swap_model()
-	_refresh_bodygroups(col, t)
+	if key == "armour":
+		_fill_bodygroups(col, t)
+	else:
+		_refresh_bodygroups(col, t)
 
 
 func _refresh_bodygroups(col: Control, t: Dictionary) -> void:
@@ -341,8 +415,9 @@ func _refresh_bodygroups(col: Control, t: Dictionary) -> void:
 		if not l.has_meta("list"):
 			continue
 		var m: Array = l.get_meta("list")
+		var v = cur[m[0]] if m[0] != "armour" else String(t.get("body", {}).get("armour", ""))
 		for e in m[1]:
-			if e[0] == cur[m[0]]:
+			if e[0] == v:
 				l.text = String(e[1])
 
 
