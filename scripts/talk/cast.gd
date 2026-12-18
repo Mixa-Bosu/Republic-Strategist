@@ -33,8 +33,10 @@ const CAST := {
 	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
 		# Casper (Dec 18): the dome stripe helmet (v0.39.3), and Commander Gree's
-		# back gear with its aerial, "since hes a signaller" (v0.40.1).
-		"body": {"marks": "markstripe", "gear": true},
+		# back gear with its aerial, "since hes a signaller" (v0.40.1). He is the
+		# squad's Signaller in battle now (v0.42): the Gree gear is his kit, so
+		# the class's usual pack, arm aerial and visor stay off.
+		"body": {"marks": "markstripe", "gear": true, "back": "none", "antenna": false, "comms": false, "visor": false},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job."},
 	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
@@ -82,7 +84,7 @@ const HUB := ["minks", "rook", "hunker", "pike", "vale", "chime", "tessek", "sul
 const TUTORIAL := [
 	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "Spotter"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
-	{"id": "chime", "num": "CT-3341", "rank": "private", "role": ""},
+	{"id": "chime", "num": "CT-3341", "rank": "private", "role": "Signaller"},   # Casper (Dec 18): "hes a signaller"
 	{"id": "pike", "num": "CT-8830", "rank": "private", "role": "Medic"},
 	{"id": "sully", "num": "CT-6604", "rank": "private", "role": ""},
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},

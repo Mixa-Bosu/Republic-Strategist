@@ -29,6 +29,9 @@ var _world := ""              # the battle's biome key: droids dress for it (v0.
 var _planet := ""             # and the planet, for paints a planet has of its own
 var _deck := {}               # part 6: door leaves, marks and pod lamps of a ship's deck
 var _door_open := []
+var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
+var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
+var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -64,6 +67,12 @@ func _ready() -> void:
 # ================================================================ building
 
 func _clear() -> void:
+	# Effects still running from the last battle would reach for nodes
+	# that are about to go.
+	for t in _tweens:
+		if t.is_valid():
+			t.kill()
+	_tweens.clear()
 	if _scenery:
 		_scenery.queue_free()
 	for k in _units:
@@ -74,11 +83,21 @@ func _clear() -> void:
 	_cover.clear()
 	_deck = {}
 	_door_open = []
+	_field_doors = []
+	_props = []
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
 
 
-func build(planet_id: String, grid: Array, units: Array) -> void:
+## A tween bound to the view that _clear() can stop.
+func _tw() -> Tween:
+	var t := create_tween()
+	_tweens = _tweens.filter(func(x: Tween): return x.is_valid())
+	_tweens.append(t)
+	return t
+
+
+func build(planet_id: String, grid: Array, units: Array, compound := {}, doors := [], props := []) -> void:
 	var indoor: bool = Terrain.biome(planet_id).get("indoor", false)
 	_clear()
 	_world = Terrain.biome_key(planet_id)
@@ -106,12 +125,20 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	camera.environment = Terrain.make_environment(eb)
 	_sun.light_color = Color(b.sun)
 
-	# Cover from the grid.
+	# Cover from the grid. The compound (walls, doors, terminals) builds its own.
 	var rock_col := Color(b.rock)
+	var built: Dictionary = compound.get("cells", {})
+	var prop_at := {}
+	for p in props:
+		prop_at[p.cell] = true
 	for x in cols:
 		for y in rows:
 			var c := Vector2i(x, y)
 			var t: int = grid[x][y]
+			if built.has(c) and String(built[c]) in ["#", "D", "X"]:
+				continue
+			if prop_at.has(c):
+				continue
 			if t == 1:
 				var r := _make_cover(rng)
 				if r != null:
@@ -138,6 +165,10 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 		if planet_id_biome_cold(b):
 			_snow_cliffs(rng)
 
+	if not built.is_empty():
+		_build_compound(built, doors)
+	for p in props:
+		_props.append(_make_prop(p))
 	for u in units:
 		_add_unit(u)
 	if not indoor:
@@ -152,7 +183,7 @@ func build(planet_id: String, grid: Array, units: Array) -> void:
 	camera.make_current()
 	# Swoop down onto the field.
 	var start_d := _cam_dist + 14.0
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := _tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
 
 
@@ -197,12 +228,16 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	_update_camera()
 	camera.make_current()
 	var start_d := _cam_dist + 12.0
-	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := _tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(dd: float): _cam_dist = dd; _update_camera(), start_d, _cam_dist, 1.4)
 
 
 ## Doors slide apart for whoever stands next to them (battle.gd decides).
-func set_doors(open: Array) -> void:
+## states: "auto" / "open" (forced) / "locked", for the field doors' lamps.
+func set_doors(open: Array, states: Array = []) -> void:
+	if not _field_doors.is_empty():
+		_set_field_doors(open, states)
+		return
 	var leaves: Array = _deck.get("doors", [])
 	for i in mini(open.size(), leaves.size()):
 		if i < _door_open.size() and _door_open[i] == open[i]:
@@ -211,7 +246,7 @@ func set_doors(open: Array) -> void:
 			_door_open[i] = open[i]
 		var top: Node3D = leaves[i].top
 		var bottom: Node3D = leaves[i].bottom
-		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(top, "position:y", 1.3 if open[i] else 0.0, 0.3)
 		tw.tween_property(bottom, "position:y", -0.9 if open[i] else 0.0, 0.3)
 		if visible and open[i]:
@@ -260,7 +295,7 @@ func focus(c: Vector2i, force := false) -> void:
 	to.y = 0.0
 	if not force and absf(to.x - _cam_target.x) < 9.0 and absf(to.z - _cam_target.z) < 5.0:
 		return
-	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var tw := _tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_method(func(p: Vector3): _cam_target = p; _update_camera(), _cam_target, to, 0.45)
 
 
@@ -634,7 +669,11 @@ func _add_unit(u: Dictionary) -> void:
 	add_child(node)
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
-	var rig: Node3D = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
+	var rig: Node3D
+	if u.t.get("turret", false):
+		rig = TurretRig.new()
+	else:
+		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 	node.add_child(rig)
@@ -692,6 +731,18 @@ func screen_to_cell(screen: Vector2) -> Vector2i:
 	return Vector2i(cx, cy)
 
 
+## The point on the ground under the mouse, in grid units (not rounded).
+func screen_to_grid(screen: Vector2) -> Vector2:
+	var from := camera.project_ray_origin(screen)
+	var dir := camera.project_ray_normal(screen)
+	if absf(dir.y) < 0.0001:
+		return Vector2(-1, -1)
+	var t := (0.0 - from.y) / dir.y
+	var p := from + dir * t
+	p = from + dir * ((ground_height(p.x, p.z) - from.y) / dir.y)
+	return Vector2(p.x / CELL + (cols - 1) / 2.0, p.z / CELL + (rows - 1) / 2.0)
+
+
 func unit_screen_pos(u: Dictionary) -> Vector2:
 	return camera.unproject_position(_units[u.t.uid].node.global_position + Vector3(0, UNIT_HEIGHT + 0.9, 0))
 
@@ -706,7 +757,16 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 	for i in u.max_hp:
 		pips += "▮" if i < u.hp else "▯"
 	var tag: String = u.label
-	v.label.text = (tag + "\n" if tag != "" else "") + pips
+	var st := []
+	if not (u.get("ow", {}) as Dictionary).is_empty():
+		st.append("OVERWATCH")
+	if int(u.get("marked", 0)) > 0:
+		st.append("MARKED")
+	if int(u.get("stunned", 0)) > 0:
+		st.append("STUNNED")
+	if u.get("shield", false):
+		st.append("SHIELD")
+	v.label.text = (tag + "\n" if tag != "" else "") + pips + ("\n" + " ".join(st) if not st.is_empty() else "")
 	v.label.modulate = u.color if tag != "" else Color.WHITE
 	v.ring.material_override = Models.glow(UITheme.GOLD if selected else v.team, 0.95 if selected else 0.7)
 	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
@@ -714,8 +774,18 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 		v.label.modulate = Color(v.label.modulate, 0.45)
 
 
-## Walk a unit along a path of cells. Returns how long it takes.
-func move_unit(u: Dictionary, path: Array) -> float:
+## Walk a unit along a path of cells, starting after `delay`. Returns how
+## long the walk takes (not counting the delay).
+func move_unit(u: Dictionary, path: Array, delay := 0.0) -> float:
+	if delay > 0.0:
+		var tw0 := _tw()
+		tw0.tween_interval(delay)
+		tw0.tween_callback(func(): _walk(u, path))
+		return 0.3 * path.size() + 0.1
+	return _walk(u, path)
+
+
+func _walk(u: Dictionary, path: Array) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	var node: Node3D = v.node
 	v.rig.state = TrooperRig.RUN
@@ -732,7 +802,7 @@ func move_unit(u: Dictionary, path: Array) -> float:
 	var length := curve.get_baked_length()
 	var step := 0.3
 	var time := step * path.size()
-	var tw := create_tween()
+	var tw := _tw()
 	tw.tween_method(func(t: float):
 		var at := curve.sample_baked(t * length, true)
 		var ahead := curve.sample_baked(minf(t * length + 0.4, length), true)
@@ -750,45 +820,72 @@ func face(u: Dictionary, target_cell: Vector2i) -> void:
 	v.node.rotation.y = atan2(dir.x, dir.z)
 
 
-## Turn, aim, fire a bolt. Returns how long it takes.
-func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool) -> float:
+## Turn, aim, fire a bolt, after `delay`. Returns how long it takes (from the
+## delay). crit: the number flies bigger, in orange. stun: a blue stun round.
+func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, crit := false, delay := 0.0, stun := false) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
-	face(u, target.cell)
-	v.rig.state = TrooperRig.AIM
-	var from: Vector3 = v.node.position + Vector3(0, 1.35, 0) + (tv.node.position - v.node.position).normalized() * 0.6
-	var to: Vector3 = tv.node.position + Vector3(0, 1.1, 0)
-	if not hit:
-		to += Vector3(randf_range(-1.2, 1.2), randf_range(-0.4, 0.9), randf_range(-1.2, 1.2))
 	var bolt_col := Color("ff3b3b") if u.side == Game.CIS else Color("4fc3ff")
-	var tw := create_tween()
+	if stun:
+		bolt_col = Color("b8f0ff")
+	var tw := _tw()
+	if delay > 0.0:
+		tw.tween_interval(delay)
+	var from := [Vector3.ZERO]
+	var to := [Vector3.ZERO]
+	tw.tween_callback(func():
+		face(u, target.cell)
+		v.rig.state = TrooperRig.AIM
+		from[0] = v.node.position + Vector3(0, 1.35, 0) + (tv.node.position - v.node.position).normalized() * 0.6
+		to[0] = tv.node.position + Vector3(0, 1.1, 0)
+		if not hit:
+			to[0] += Vector3(randf_range(-1.2, 1.2), randf_range(-0.4, 0.9), randf_range(-1.2, 1.2)))
 	tw.tween_interval(0.35)
-	for i in 2:
+	for i in (1 if stun else 2):
 		tw.tween_callback(func():
 			v.rig.recoil()
 			Sfx.play_at("blaster_droid" if u.side == Game.CIS else "blaster_clone", v.node)
-			_bolt(from, to, bolt_col))
+			_bolt(from[0], to[0], bolt_col))
 		tw.tween_interval(0.12)
 	tw.tween_interval(0.15)
 	tw.tween_callback(func():
-		_float_text(to + Vector3(0, 0.6, 0), "-%d" % dmg if hit else "Miss", Color("ff8080") if hit else Color("dde6f2"))
+		var txt := ("STUNNED" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
+		if crit and hit:
+			txt = "CRIT -%d" % dmg
+		_float_text(to[0] + Vector3(0, 0.6, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
 		if hit:
 			Sfx.play_at("hit", tv.node, -4.0)
 		if killed:
 			die(target))
 	tw.tween_interval(0.35)
-	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
+	tw.tween_callback(func(): _rest(u))
 	return 1.3
 
 
+## Back to his resting stance: crouched over his rifle if he's on overwatch.
+func _rest(u: Dictionary) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty() or u.hp <= 0:
+		return
+	if not (u.get("ow", {}) as Dictionary).is_empty():
+		v.rig.state = TrooperRig.CROUCH_AIM if v.rig is TrooperRig else TrooperRig.AIM
+	else:
+		v.rig.state = TrooperRig.IDLE
+
+
 ## Lightsaber attack: dash in, swing, step back.
-func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool) -> float:
+func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, delay := 0.0) -> float:
+	if delay > 0.0:
+		var tw0 := _tw()
+		tw0.tween_interval(delay)
+		tw0.tween_callback(func(): slash(u, target, hit, dmg, killed))
+		return 0.9
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
 	face(u, target.cell)
 	var home: Vector3 = v.node.position
 	var lunge: Vector3 = home.lerp(tv.node.position, 0.45)
-	var tw := create_tween()
+	var tw := _tw()
 	tw.tween_callback(func(): v.rig.state = TrooperRig.AIM)
 	tw.tween_property(v.node, "position", lunge, 0.18)
 	tw.tween_callback(func():
@@ -814,7 +911,12 @@ func die(u: Dictionary) -> void:
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
 	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
-	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if v.rig is TurretRig:
+		# A turret goes dark and slumps where it stands.
+		(v.rig as TurretRig).set_eye(Color("1a1a1a"))
+		tw.tween_property(v.rig, "rotation:x", 0.3, 0.6)
+		return
 	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death()) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
 		tw.tween_interval(3.6)    # a death from the locomotion pack, then he sinks away
 	else:
@@ -845,7 +947,7 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 	var order := cells.duplicate()
 	order.shuffle()
 	var lean := Vector3(-9.0 if ours else 9.0, 38.0, -6.0)
-	var tw := create_tween()
+	var tw := _tw()
 	tw.tween_interval(0.25)
 	for i in order.size():
 		var c: Vector2i = order[i]
@@ -936,14 +1038,14 @@ func _bolt(from: Vector3, to: Vector3, col: Color) -> void:
 	tw.tween_callback(m.queue_free)
 
 
-func _float_text(p: Vector3, text: String, col: Color) -> void:
+func _float_text(p: Vector3, text: String, col: Color, big := 1.0) -> void:
 	var l := Label3D.new()
 	l.font = UITheme.font(400)
 	l.text = text
 	l.modulate = col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.font_size = 64
+	l.font_size = int(64 * big)
 	l.pixel_size = 0.01
 	l.outline_size = 12
 	l.position = p
@@ -956,38 +1058,79 @@ func _float_text(p: Vector3, text: String, col: Color) -> void:
 
 # ================================================================ overlay
 
-## Highlights: blue tiles you can move to, a white hover square, a red aim line.
-## zone = the 3x3 of a fire support call you're aiming (orange); danger =
-## where their bombardment lands next (red).
-func draw_overlay(moves: Dictionary, hover: Vector2i, aim_from: Vector2i, aim_to: Vector2i, zone: Array = [], danger: Array = []) -> void:
+## Everything on the ground: battle.gd's _overlay() says what.
+##   moves {tile: steps} + move: blue inside his move, yellow for the dash,
+##     each outlined XCOM-style; path: the route to the hovered tile, with
+##     red marks on tiles inside an enemy cone (trip); shields {dir: 20/40}
+##     on the hovered tile; cones [{cell, dir, half, range, ours, preview,
+##     tiles}]; aim [from, to]; zone (+ zone_col, ring [cell, reach]);
+##     danger (their bombardment); marks (who a utility can be used on);
+##     picks (the target lined up); hover.
+func draw_overlay(o: Dictionary) -> void:
 	var im: ImmediateMesh = _overlay.mesh
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var any := false
+	var n := 0
+	# Overwatch cones under everything else.
+	for cone in o.get("cones", []):
+		n += _draw_cone(im, cone)
+	var moves: Dictionary = o.get("moves", {})
+	var mv := int(o.get("move", 0))
+	var blue := Color(0.35, 0.75, 1.0)
+	var yellow := Color(1.0, 0.78, 0.2)
 	for c in moves:
-		_quad(im, c, 0.42, Color(0.35, 0.75, 1.0, 0.28))
-		any = true
-	for c in danger:
+		var dash: bool = int(moves[c]) > mv
+		_quad(im, c, 0.47, Color(yellow if dash else blue, 0.13))
+		n += 1
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var nb: Vector2i = c + d
+			var nb_in := moves.has(nb)
+			var nb_dash: bool = nb_in and int(moves[nb]) > mv
+			if dash and not nb_in:
+				_edge(im, c, d, Color(yellow, 0.95))
+			elif not dash and (not nb_in or nb_dash):
+				_edge(im, c, d, Color(blue, 0.95))
+	for c in o.get("danger", []):
 		_quad(im, c, 0.48, Color(0.85, 0.0, 0.08, 0.6))
-		any = true
-	for c in zone:
-		_quad(im, c, 0.48, Color(1.0, 0.5, 0.05, 0.7 if c == hover else 0.5))
-		any = true
+		n += 1
+	var zcol := Color(1.0, 0.5, 0.05) if String(o.get("zone_col", "orange")) == "orange" else Color(0.4, 0.8, 1.0)
+	for c in o.get("zone", []):
+		_quad(im, c, 0.48, Color(zcol, 0.55))
+		n += 1
+	if o.has("ring"):
+		n += _ring(im, cell_pos(o.ring[0]), float(o.ring[1]) * CELL, Color(1.0, 0.6, 0.2, 0.8))
+	for c in o.get("marks", []):
+		n += _ring(im, cell_pos(c), 0.75, Color(0.45, 1.0, 0.6, 0.9))
+	for c in o.get("picks", []):
+		n += _ring(im, cell_pos(c), 0.9, Color(UITheme.GOLD, 1.0))
+		n += _ring(im, cell_pos(c), 0.8, Color(UITheme.GOLD, 0.7))
+	# The route, blue or yellow, and where it walks into someone's cone.
+	var path: Array = o.get("path", [])
+	if not path.is_empty():
+		var col := yellow if path.size() > mv else blue
+		var prev := Vector2i(-99, -99)
+		for c in path:
+			if prev.x != -99:
+				_strip(im, cell_pos(prev), cell_pos(c), 0.13, Color(col, 0.95))
+			prev = c
+		n += _ring(im, cell_pos(path[-1]), 0.45, Color(col, 1.0))
+		for c in o.get("trip", []):
+			n += _cross(im, cell_pos(c), 0.32, Color(1.0, 0.2, 0.15, 1.0))
+	var hover: Vector2i = o.get("hover", Vector2i(-1, -1))
 	if hover.x >= 0 and hover.y >= 0 and hover.x < cols and hover.y < rows:
-		_quad(im, hover, 0.47, Color(1, 1, 1, 0.22))
-		any = true
-	if not any:
+		_quad(im, hover, 0.47, Color(1, 1, 1, 0.2))
+		n += 1
+	# Cover shields on the tile you point at (XCOM's little shields).
+	var sh: Dictionary = o.get("shields", {})
+	for d in sh:
+		n += _shield(im, hover, d, int(sh[d]))
+	var aim: Array = o.get("aim", [])
+	if aim.size() == 2:
+		_strip(im, cell_pos(aim[0]) + Vector3(0, 1.1, 0), cell_pos(aim[1]) + Vector3(0, 1.1, 0), 0.06, Color(1, 0.35, 0.35, 0.85))
+		n += 1
+	if n == 0:
 		_quad(im, Vector2i(-100, -100), 0.0, Color(0, 0, 0, 0))
 	im.surface_end()
-	if aim_from.x >= 0:
-		im.surface_begin(Mesh.PRIMITIVE_LINES)
-		var a := cell_pos(aim_from) + Vector3(0, 1.2, 0)
-		var b := cell_pos(aim_to) + Vector3(0, 1.2, 0)
-		im.surface_set_color(Color(1, 0.35, 0.35, 0.8))
-		im.surface_add_vertex(a)
-		im.surface_set_color(Color(1, 0.35, 0.35, 0.8))
-		im.surface_add_vertex(b)
-		im.surface_end()
 
 
 func _quad(im: ImmediateMesh, c: Vector2i, half: float, col: Color) -> void:
@@ -997,6 +1140,133 @@ func _quad(im: ImmediateMesh, c: Vector2i, half: float, col: Color) -> void:
 	for i in [0, 1, 2, 0, 2, 3]:
 		im.surface_set_color(col)
 		im.surface_add_vertex(corners[i])
+
+
+func _tri(im: ImmediateMesh, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	for v in [a, b, c]:
+		im.surface_set_color(col)
+		im.surface_add_vertex(v)
+
+
+## A flat band from a to b, w metres wide, just above the ground.
+func _strip(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var d := b - a
+	d.y = 0.0
+	if d.length() < 0.001:
+		return
+	var side := Vector3(-d.z, 0, d.x).normalized() * w * 0.5
+	a += Vector3(0, 0.1, 0)
+	b += Vector3(0, 0.1, 0)
+	_tri(im, a - side, a + side, b + side, col)
+	_tri(im, a - side, b + side, b - side, col)
+
+
+## The outline of one side of a tile (the edge of a move range).
+func _edge(im: ImmediateMesh, c: Vector2i, d: Vector2i, col: Color) -> void:
+	var p := cell_pos(c)
+	var h := CELL * 0.5
+	var mid := p + Vector3(d.x, 0, d.y) * (h - 0.05)
+	var along := Vector3(-d.y, 0, d.x) * h
+	_strip(im, mid - along, mid + along, 0.09, col)
+
+
+func _ring(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
+	var seg := 28
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		var p0 := at + Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := at + Vector3(cos(a1) * r, 0, sin(a1) * r)
+		p0.y = ground_height(p0.x, p0.z)
+		p1.y = ground_height(p1.x, p1.z)
+		_strip(im, p0, p1, 0.07, col)
+	return 1
+
+
+func _cross(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
+	_strip(im, at + Vector3(-r, 0.02, -r), at + Vector3(r, 0.02, r), 0.12, col)
+	_strip(im, at + Vector3(-r, 0.02, r), at + Vector3(r, 0.02, -r), 0.12, col)
+	return 1
+
+
+## An upright shield on one side of a tile: tall and solid for full cover,
+## half height for half cover.
+func _shield(im: ImmediateMesh, c: Vector2i, d: Vector2i, k: int) -> int:
+	# An XCOM shield icon at the tile's edge on the side of the cover, turned
+	# to face the camera so it reads from any angle: full cover = a solid
+	# shield, half cover = the lower half filled.
+	var full := k >= 40
+	var at := cell_pos(c) + Vector3(d.x, 0, d.y) * (CELL * 0.36) + Vector3(0, 0.75, 0)
+	var basis := camera.global_transform.basis if camera else Basis.IDENTITY
+	var rx: Vector3 = basis.x * 0.3
+	var uy: Vector3 = basis.y * 0.38
+	# The outline: flat top, straight sides, a point at the bottom.
+	var tl := at - rx + uy
+	var tr := at + rx + uy
+	var mr := at + rx - uy * 0.25
+	var bt := at - uy * 1.0
+	var ml := at - rx - uy * 0.25
+	var fill := Color(0.3, 0.78, 1.0, 0.92) if full else Color(0.55, 0.85, 1.0, 0.85)
+	var mid := at
+	if full:
+		_tri(im, tl, tr, mr, fill)
+		_tri(im, tl, mr, ml, fill)
+		_tri(im, ml, mr, bt, fill)
+	else:
+		# Only below the middle line.
+		var cl := at - rx * 1.0
+		var cr := at + rx * 1.0
+		_tri(im, cl, cr, mr, fill)
+		_tri(im, cl, mr, ml, fill)
+		_tri(im, ml, mr, bt, fill)
+		_tri(im, tl, tr, at + uy * 0.0, Color(0.1, 0.2, 0.35, 0.45))
+		_tri(im, tl, at, cl, Color(0.1, 0.2, 0.35, 0.45))
+		_tri(im, tr, cr, at, Color(0.1, 0.2, 0.35, 0.45))
+	var rim := Color(0.03, 0.1, 0.22, 0.95)
+	var fwd: Vector3 = basis.z
+	for e in [[tl, tr], [tr, mr], [mr, bt], [bt, ml], [ml, tl]]:
+		_line_facing(im, e[0], e[1], 0.04, fwd, rim)
+	var _u := mid
+	return 1
+
+
+## A line of width w in the plane facing the camera (fwd: the camera's z).
+func _line_facing(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, fwd: Vector3, col: Color) -> void:
+	var side := (b - a).cross(fwd)
+	if side.length() < 0.0001:
+		return
+	side = side.normalized() * w * 0.5
+	_tri(im, a - side, a + side, b + side, col)
+	_tri(im, a - side, b + side, b - side, col)
+
+
+## An overwatch cone: a fan on the ground, its tiles tinted, its edges drawn.
+func _draw_cone(im: ImmediateMesh, cone: Dictionary) -> int:
+	var ours: bool = cone.get("ours", true)
+	var preview: bool = cone.get("preview", false)
+	var col := Color(0.3, 0.85, 1.0) if ours else Color(1.0, 0.25, 0.18)
+	for c in cone.get("tiles", []):
+		_quad(im, c, 0.46, Color(col, 0.18 if preview else 0.12))
+	var at := cell_pos(cone.cell)
+	var dir := float(cone.dir)
+	var half := float(cone.half)
+	var reach := float(cone.range) * CELL
+	var seg := 18
+	var fill := Color(col, 0.16 if preview else 0.1)
+	var line := Color(col, 0.95 if preview else 0.7)
+	var pts := []
+	for i in seg + 1:
+		var a := dir - half + 2.0 * half * i / seg
+		var p := at + Vector3(cos(a) * reach, 0, sin(a) * reach)
+		p.y = ground_height(p.x, p.z) + 0.12
+		pts.append(p)
+	var o := at + Vector3(0, 0.12, 0)
+	for i in seg:
+		_tri(im, o, pts[i], pts[i + 1], fill)
+		_strip(im, pts[i], pts[i + 1], 0.08, line)
+	_strip(im, o, pts[0], 0.08, line)
+	_strip(im, o, pts[-1], 0.08, line)
+	return 1
 
 
 # ================================================================ camera
@@ -1096,7 +1366,7 @@ func _fly_in(units: Array) -> void:
 	var leave := hover + Vector3(-40, 35, 50)
 	laat.position = start
 	laat.look_at(hover, Vector3.UP, true)
-	var tw := create_tween()
+	var tw := _tw()
 	tw.tween_property(laat, "position", hover, 1.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(laat, "rotation:x", deg_to_rad(-8), 1.8)
 	tw.tween_interval(0.8)
@@ -1127,7 +1397,432 @@ func _flyby() -> void:
 		f.position = a
 		f.look_at(b, Vector3.UP, true)
 		f.rotation.z = deg_to_rad(randf_range(-20, 20))
-		var tw := create_tween()
+		var tw := _tw()
 		tw.tween_interval(i * 0.25)
 		tw.tween_property(f, "position", b, 3.2)
 		tw.tween_callback(f.queue_free)
+
+
+# ================================================================ the action bar's effects (Casper, Dec 18)
+
+## Run f after delay seconds (battle.gd schedules the beats of a move that
+## draws overwatch fire this way).
+func after(delay: float, f: Callable) -> void:
+	if delay <= 0.0:
+		f.call()
+		return
+	var tw := _tw()
+	tw.tween_interval(delay)
+	tw.tween_callback(f)
+
+
+## A word over his head: OVERWATCH, MARKED, STUNNED, RALLIED...
+func call_out(u: Dictionary, text: String, delay := 0.0) -> void:
+	after(delay, func():
+		var v: Dictionary = _units.get(u.t.uid, {})
+		if not v.is_empty():
+			_float_text(v.node.position + Vector3(0, UNIT_HEIGHT + 1.0, 0), text, Color("ffd166")))
+
+
+func face_cell(u: Dictionary, c: Vector2i) -> void:
+	if _units.has(u.t.uid):
+		face(u, c)
+
+
+## On overwatch he crouches over his rifle, facing his cone.
+func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
+	after(delay, func():
+		var v: Dictionary = _units.get(u.t.uid, {})
+		if v.is_empty() or u.hp <= 0:
+			return
+		if on:
+			v.node.rotation.y = atan2(cos(dir), sin(dir))
+			v.rig.state = TrooperRig.CROUCH_AIM if v.rig is TrooperRig else TrooperRig.AIM
+		elif (u.get("ow", {}) as Dictionary).is_empty():
+			v.rig.state = TrooperRig.IDLE)
+
+
+## A turret changes hands: its ring takes the new side's colour.
+func set_side(u: Dictionary, side: String) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty():
+		return
+	v.team = Game.FACTION_COLOR[side]
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "OURS NOW", Color("6fd0ff"))
+	if v.rig is TurretRig:
+		(v.rig as TurretRig).set_eye(Color("6fd0ff"))
+
+
+# ---------------------------------------------------------------- compounds
+
+const WALL_H := 2.5
+const WALL_LOW := 1.25         # walls on the camera side of a room are cut low (XCOM cutaway)
+const WALL_COL := Color("8a8273")
+
+
+## Walls, door frames and lamps of a droid compound (Compound.place cells).
+func _build_compound(cells: Dictionary, doors: Array) -> void:
+	var wall_mat := Models.mat(WALL_COL, 0.35, 0.62)
+	var band_mat := Models.mat(Color("4a4740"), 0.45, 0.5)
+	var lamp_mat := Models.glow(Color("ff8a3a"), 0.95)
+	lamp_mat.emission_energy_multiplier = 2.5
+	for c in cells:
+		if String(cells[c]) != "#":
+			continue
+		var h := _wall_height(cells, c)
+		var post := _box(Vector3(0.5, h, 0.5), wall_mat)
+		post.position = cell_pos(c) + Vector3(0, h / 2.0, 0)
+		_scenery.add_child(post)
+		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
+			var nb: Vector2i = c + d
+			var k := String(cells.get(nb, ""))
+			# Each wall-to-wall run once (right and down); toward a door always.
+			if k == "#" and (d == Vector2i.LEFT or d == Vector2i(0, -1)):
+				continue
+			if not k in ["#", "D", "X"]:
+				continue
+			var len := CELL if k == "#" else CELL * 0.5
+			var hh := minf(h, _wall_height(cells, nb)) if k == "#" else h
+			var seg := _box(Vector3(len if d.x != 0 else 0.38, hh, 0.38 if d.x != 0 else len), wall_mat)
+			seg.position = cell_pos(c) + Vector3(d.x, 0, d.y) * (len / 2.0) + Vector3(0, hh / 2.0, 0)
+			_scenery.add_child(seg)
+			var band := _box(Vector3(len if d.x != 0 else 0.42, 0.18, 0.42 if d.x != 0 else len), band_mat)
+			band.position = seg.position + Vector3(0, hh / 2.0 - 0.35, 0)
+			_scenery.add_child(band)
+			if hh > 2.0:
+				var lamp := _box(Vector3(len * 0.6 if d.x != 0 else 0.44, 0.06, 0.44 if d.x != 0 else len * 0.6), lamp_mat)
+				lamp.position = seg.position + Vector3(0, hh / 2.0 - 0.05, 0)
+				_scenery.add_child(lamp)
+	for d in doors:
+		_field_doors.append(_make_door(d))
+
+
+func _wall_height(cells: Dictionary, c: Vector2i) -> float:
+	var north := String(cells.get(c + Vector2i(0, -1), ""))
+	return WALL_LOW if north in [".", "c", "T", "V"] else WALL_H
+
+
+func _box(size: Vector3, mat: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	m.mesh = b
+	m.material_override = mat
+	return m
+
+
+## A sliding door: two leaves in a frame, a lamp over it (amber = automatic,
+## green = jammed open, red = locked).
+func _make_door(d: Dictionary) -> Dictionary:
+	var holder := Node3D.new()
+	holder.position = cell_pos(d.cell)
+	var across: bool = d.get("across_x", true)
+	holder.rotation.y = 0.0 if across else PI / 2
+	_scenery.add_child(holder)
+	var leaf_mat := Models.mat(Color("5d5a52") if not d.vault else Color("4a3a36"), 0.55, 0.45)
+	var frame_mat := Models.mat(WALL_COL.darkened(0.15), 0.4, 0.6)
+	var h := 2.3
+	for sx in [-1, 1]:
+		var f := _box(Vector3(0.16, h + 0.25, 0.46), frame_mat)
+		f.position = Vector3(sx * CELL * 0.5, (h + 0.25) / 2.0, 0)
+		holder.add_child(f)
+	var top := _box(Vector3(CELL, 0.25, 0.46), frame_mat)
+	top.position = Vector3(0, h + 0.12, 0)
+	holder.add_child(top)
+	var left := _box(Vector3(CELL * 0.5, h, 0.16), leaf_mat)
+	left.position = Vector3(-CELL * 0.25, h / 2.0, 0)
+	holder.add_child(left)
+	var right := _box(Vector3(CELL * 0.5, h, 0.16), leaf_mat)
+	right.position = Vector3(CELL * 0.25, h / 2.0, 0)
+	holder.add_child(right)
+	var lamp_mat := Models.glow(Color("ffb347"), 0.95)
+	lamp_mat.emission_energy_multiplier = 3.0
+	var lamp := _box(Vector3(CELL * 0.7, 0.1, 0.5), lamp_mat)
+	lamp.position = Vector3(0, h + 0.3, 0)
+	holder.add_child(lamp)
+	var light := OmniLight3D.new()
+	light.omni_range = 3.5
+	light.light_energy = 0.6
+	light.position = Vector3(0, h + 0.1, 0.5)
+	holder.add_child(light)
+	return {"left": left, "right": right, "lamp": lamp, "light": light, "open": false, "state": ""}
+
+
+func _set_field_doors(open: Array, states: Array) -> void:
+	for i in mini(open.size(), _field_doors.size()):
+		var d: Dictionary = _field_doors[i]
+		var st: String = states[i] if i < states.size() else "auto"
+		if d.state != st:
+			d.state = st
+			var col: Color = {"open": Color("7dff9a"), "locked": Color("ff4a3a")}.get(st, Color("ffb347"))
+			(d.lamp.material_override as StandardMaterial3D).albedo_color = col
+			(d.lamp.material_override as StandardMaterial3D).emission = col
+			d.light.light_color = col
+		if d.open == open[i]:
+			continue
+		d.open = open[i]
+		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
+		tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
+		if visible and open[i]:
+			Sfx.play_at("ui_click", d.left, -10.0)
+
+
+# ---------------------------------------------------------------- props
+
+## A terminal, a supply locker or a prisoner in his cell.
+func _make_prop(p: Dictionary) -> Node3D:
+	if String(p.kind) == "poi":
+		return null      # deck consoles are the deck's own marks
+	var root := Node3D.new()
+	root.position = cell_pos(p.cell)
+	_scenery.add_child(root)
+	var tag := ""
+	var col := Color("6fd0ff")
+	match String(p.kind):
+		"terminal":
+			var t := EnvProps.kit("Prop_Computer")
+			if t != null:
+				EnvProps.fit_height(t, 1.45)
+				root.add_child(t)
+			else:
+				var b := _box(Vector3(1.0, 1.3, 0.6), Models.mat(Color("3a3f4a"), 0.5, 0.5))
+				b.position.y = 0.65
+				root.add_child(b)
+			var screen := _box(Vector3(0.9, 0.5, 0.05), Models.glow(Color("6fd0ff"), 0.9))
+			screen.position = Vector3(0, 1.1, 0.33)
+			screen.name = "Screen"
+			root.add_child(screen)
+			tag = "COMPUTER CORE" if String(p.get("term", "")) == "core" else "TERMINAL"
+		"locker":
+			var k := EnvProps.kit("Prop_Chest")
+			if k != null:
+				EnvProps.fit_height(k, 1.0)
+				root.add_child(k)
+			else:
+				var b2 := _box(Vector3(1.1, 0.9, 0.7), Models.mat(Color("5b5446"), 0.4, 0.6))
+				b2.position.y = 0.45
+				root.add_child(b2)
+			tag = "LOCKER"
+			col = Color("ffd166")
+		"captive":
+			var rig := TrooperRig.create(UNIT_HEIGHT, Game.FACTION_COLOR[Game.REPUBLIC], TrooperRig.look_for(p.t), false)
+			rig.anim_set = "loco"
+			rig.state = TrooperRig.CROUCH
+			rig.name = "Rig"
+			root.add_child(rig)
+			root.rotation.y = PI / 2
+			# The droids' energy cell around him.
+			var cell := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.75
+			cyl.bottom_radius = 0.75
+			cyl.height = 2.2
+			cell.mesh = cyl
+			var m := Models.glow(Color("ff5a3a"), 0.22)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			cell.material_override = m
+			cell.position.y = 1.1
+			cell.name = "Cell"
+			root.add_child(cell)
+			tag = "PRISONER"
+			col = Color("7dff9a")
+	var l := Label3D.new()
+	l.text = tag
+	l.font = UITheme.font(400)
+	l.font_size = 30
+	l.pixel_size = 0.0065
+	l.outline_size = 9
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.modulate = col
+	l.position.y = 2.3
+	l.name = "Tag"
+	root.add_child(l)
+	return root
+
+
+## A terminal or locker that's been used goes dim.
+func prop_used(i: int) -> void:
+	if i < 0 or i >= _props.size() or _props[i] == null:
+		return
+	var n: Node3D = _props[i]
+	var l := n.get_node_or_null("Tag") as Label3D
+	if l:
+		l.modulate = Color("5a6475")
+	var sc := n.get_node_or_null("Screen") as MeshInstance3D
+	if sc:
+		sc.material_override = Models.glow(Color("33404f"), 0.9)
+
+
+## The prisoner is cut loose: his cell drops and he becomes one of your units.
+func free_captive(i: int, u: Dictionary) -> void:
+	if i >= 0 and i < _props.size() and _props[i] != null:
+		var n: Node3D = _props[i]
+		var cell := n.get_node_or_null("Cell") as MeshInstance3D
+		if cell:
+			var tw := _tw()
+			tw.tween_property(cell, "scale", Vector3(1, 0.01, 1), 0.4)
+			tw.tween_callback(n.queue_free)
+		else:
+			n.queue_free()
+		_props[i] = null
+	_add_unit(u)
+	var v: Dictionary = _units[u.t.uid]
+	v.node.rotation.y = PI / 2
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "FREED", Color("7dff9a"))
+
+
+# ---------------------------------------------------------------- grenades and gunships
+
+## A thermal detonator: lobbed from his hand, then the blast over the 3x3.
+## hits: [{u, dmg, killed}]. Returns how long it takes.
+func grenade(u: Dictionary, c: Vector2i, cells: Array, hits: Array) -> float:
+	var v: Dictionary = _units[u.t.uid]
+	face(u, c)
+	v.rig.recoil()
+	var from: Vector3 = v.node.position + Vector3(0, 1.6, 0)
+	var to := cell_pos(c) + Vector3(0, 0.2, 0)
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.13
+	sp.height = 0.26
+	ball.mesh = sp
+	ball.material_override = Models.glow(Color("ff5a3a"), 1.0)
+	_fx.add_child(ball)
+	ball.position = from
+	var flight := 0.65
+	var tw := _tw()
+	tw.bind_node(ball)
+	tw.tween_method(func(t: float):
+		var p := from.lerp(to, t)
+		p.y += sin(t * PI) * (2.0 + from.distance_to(to) * 0.25)
+		ball.position = p, 0.0, 1.0, flight)
+	tw.tween_callback(func():
+		ball.queue_free()
+		_blast(to, Color("ffb347"))
+		for x in cells:
+			if x != c:
+				var q := cell_pos(x) + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3))
+				after(randf_range(0.02, 0.15), func(): _blast(q, Color("ff8a3a")))
+		for h in hits:
+			var hv: Dictionary = _units.get(h.u.t.uid, {})
+			if hv.is_empty():
+				continue
+			_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
+			if h.killed:
+				die(h.u))
+	return flight + 1.0
+
+
+## A LAAT runs along a row at rooftop height, its guns walking down the line.
+func strafe(cells: Array, hits: Array) -> float:
+	if cells.is_empty():
+		return 0.0
+	var a := cell_pos(cells[0])
+	var b := cell_pos(cells[-1])
+	var dir := (b - a)
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
+	var start := a - dir * 40.0 + Vector3(0, 9, 0)
+	var end := b + dir * 40.0 + Vector3(0, 12, 0)
+	var laat := _air_model(LAAT_MODELS, 12.0, LAAT_TURN)
+	var run := 2.4
+	if laat != null:
+		_fx.add_child(laat)
+		laat.position = start
+		laat.look_at(end, Vector3.UP, true)
+		Sfx.play("laat_pass", -2.0)
+		var tw := _tw()
+		tw.tween_property(laat, "position", end, run)
+		tw.tween_callback(laat.queue_free)
+	# The guns: a heavy bolt on every tile, in order, as it passes.
+	var t0 := run * 0.42
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		after(t0 + i * 0.12, func():
+			var to := cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
+			_heavy_bolt(to + Vector3(-dir.x * 6.0, 9.0, -dir.z * 6.0), to, Color("6fd0ff")))
+	after(t0 + cells.size() * 0.12 + 0.8, func():
+		for h in hits:
+			var hv: Dictionary = _units.get(h.u.t.uid, {})
+			if hv.is_empty():
+				continue
+			_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
+			if h.killed:
+				die(h.u))
+	return t0 + cells.size() * 0.12 + 1.3
+
+
+## A Separatist gun turret: a squat base, a head that turns, twin barrels, a
+## red eye. (Procedural until Casper has a model for one.)
+class TurretRig extends Node3D:
+	var state := 0
+	var _head: Node3D
+	var _eye: MeshInstance3D
+	var _kick := 0.0
+
+	func _ready() -> void:
+		var metal := Models.mat(Color("7b7466"), 0.5, 0.5)
+		var dark := Models.mat(Color("3e3b36"), 0.55, 0.45)
+		var base := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.45
+		cyl.bottom_radius = 0.7
+		cyl.height = 0.6
+		base.mesh = cyl
+		base.material_override = dark
+		base.position.y = 0.3
+		add_child(base)
+		var neck := MeshInstance3D.new()
+		var nc := CylinderMesh.new()
+		nc.top_radius = 0.22
+		nc.bottom_radius = 0.3
+		nc.height = 0.5
+		neck.mesh = nc
+		neck.material_override = metal
+		neck.position.y = 0.85
+		add_child(neck)
+		_head = Node3D.new()
+		_head.position.y = 1.25
+		add_child(_head)
+		var hb := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.75, 0.45, 0.85)
+		hb.mesh = box
+		hb.material_override = metal
+		_head.add_child(hb)
+		for sx in [-0.17, 0.17]:
+			var barrel := MeshInstance3D.new()
+			var bc := CylinderMesh.new()
+			bc.top_radius = 0.06
+			bc.bottom_radius = 0.07
+			bc.height = 1.1
+			barrel.mesh = bc
+			barrel.material_override = dark
+			barrel.rotation.x = PI / 2
+			barrel.position = Vector3(sx, 0.0, 0.85)
+			_head.add_child(barrel)
+		_eye = MeshInstance3D.new()
+		var es := SphereMesh.new()
+		es.radius = 0.09
+		es.height = 0.18
+		_eye.mesh = es
+		_eye.material_override = Models.glow(Color("ff3a2a"), 1.0)
+		_eye.position = Vector3(0, 0.12, 0.43)
+		_head.add_child(_eye)
+
+	func set_eye(c: Color) -> void:
+		if _eye:
+			_eye.material_override = Models.glow(c, 1.0)
+
+	func recoil() -> void:
+		_kick = 1.0
+
+	func play_death() -> bool:
+		return false
+
+	func _process(delta: float) -> void:
+		_kick = move_toward(_kick, 0.0, delta * 5.0)
+		if _head:
+			_head.position.z = -_kick * 0.12

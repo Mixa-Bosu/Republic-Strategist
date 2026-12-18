@@ -2193,6 +2193,54 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 	changed.emit()
 
 
+## What a ground squad brought home (Casper's action bar, Dec 18): intel
+## from compound terminals, credits and supplies from droid lockers, and
+## clones freed from droid cells. In a tracker campaign your army is your real
+## figures, so a freed clone is flown home instead and High Command pays for him.
+const RESCUE_BOUNTY := 120
+const TERMINAL_INTEL := 25
+
+func battle_spoils(pid: String, spoils: Dictionary, rescued: Array, army_id: int, squad_name: String) -> void:
+	if not planets.has(pid):
+		return
+	var where: String = planets[pid].name
+	var cr := int(spoils.get("credits", 0))
+	var sup := int(spoils.get("supplies", 0))
+	if cr > 0:
+		credits[REPUBLIC] += cr
+	if sup > 0:
+		econ.add_supplies(sup)
+	if cr > 0 or sup > 0:
+		_log("The squad on %s brought %d credits and %d supplies out of a droid locker." % [where, cr, sup])
+	for k in (spoils.get("intel", []) as Array).size():
+		var w := nearest_cis_world(pid)
+		if w == "":
+			break
+		var before := intel_level(w)
+		scouting[w] = mini(100, before + TERMINAL_INTEL)
+		_intel_reveals(w, before)
+		_log("Intel pulled from a droid terminal on %s: %s is now %d%% known." % [where, planets[w].name, intel_level(w)])
+	for t in rescued:
+		t.erase("captive")
+		t.erase("uid")
+		if json_led:
+			credits[REPUBLIC] += RESCUE_BOUNTY
+			_log("%s, freed from a droid cell on %s, is flown home to Kamino. High Command pays %d credits." % [t.name, where, RESCUE_BOUNTY])
+			continue
+		var a := army_by_id(army_id)
+		if a.is_empty() or a.squads.is_empty():
+			continue
+		var sq: Dictionary = a.squads[0]
+		for s2 in a.squads:
+			if String(s2.name) == squad_name:
+				sq = s2
+		t.wounded = true   # he was a prisoner: the infirmary first
+		sq.troopers.append(t)
+		_tag(sq)
+		_log("%s, freed from a droid cell on %s, joins %s." % [t.name, where, sq.name])
+	changed.emit()
+
+
 ## How likely a downed clone is killed rather than wounded (only once he's
 ## been wounded before: the first time is always just a wound).
 const KIA_WON := 0.15

@@ -22,6 +22,10 @@ var _defend := true
 var _sky := 0
 const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["theirs", "Sky: theirs (2 salvos)"], ["contested", "Sky: contested"]]
 var _test_box: VBoxContainer
+# XCOM ground combat (v0.42): a Signaller for the locked doors, and the compound.
+var _signaller := true
+var _compound := 0
+const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 const DECKS := [["frigate", "Deck: frigate (short)"], ["capital", "Deck: capital ship"], ["super", "Deck: battleship (long)"]]
 var _deck_i := 0
 var _organic := false
@@ -253,7 +257,22 @@ func _build_test() -> void:
 	sky.tooltip_text = "Who holds the orbit over the test fight. Ours: you get two fire support calls to aim. Theirs: their ships shell you twice, marked a turn ahead. Contested: nobody gets anything."
 	sky.set_meta("help", sky.tooltip_text)
 	row2.add_child(sky)
-	var n := 0
+	var rowx := HBoxContainer.new()
+	rowx.add_theme_constant_override("separation", 10)
+	_test_box.add_child(rowx)
+	var sig := UITheme.button("Signaller: %s" % ("yes" if _signaller else "no"), func():
+		_signaller = not _signaller
+		_build_test())
+	sig.tooltip_text = "Adds one Signaller to the test squad: only he can slice a locked vault door or turn a droid turret from a terminal."
+	sig.set_meta("help", sig.tooltip_text)
+	rowx.add_child(sig)
+	var cmp := UITheme.button(String(TEST_COMPOUND[_compound][1]), func():
+		_compound = (_compound + 1) % TEST_COMPOUND.size()
+		_build_test())
+	cmp.tooltip_text = "The droid compound on the field: doors, a terminal, sometimes a locked vault with loot or a captured clone, and its gun turret."
+	cmp.set_meta("help", cmp.tooltip_text)
+	rowx.add_child(cmp)
+	var n := 1 if _signaller else 0
 	for id in _mix:
 		n += int(_mix[id])
 	var go := UITheme.button("▶ START (%d clones)" % n, _start_test)
@@ -320,6 +339,7 @@ func _start_test() -> void:
 			t.uid = -1000 - k
 			cis.append({"t": t, "army": -1})
 	hide()
+	Compound.force = String(TEST_COMPOUND[_compound][0])
 	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
 
 
@@ -338,6 +358,11 @@ func _test_clones() -> Array:
 			for j in Classes.points(t):
 				Classes.unlock(t, j)
 			rep.append({"t": t, "army": -1})
+	if _signaller:
+		# No perk tree for the Signaller yet: he just carries the slicer kit.
+		k += 1
+		rep.append({"t": {"name": "Signaller 1", "num": "TEST-%02d" % k, "rank": rank, "role": "Signaller",
+			"uid": -1000 - k, "test": true}, "army": -1})
 	return rep
 
 

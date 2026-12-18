@@ -10,7 +10,7 @@ extends Node3D
 ## with Source (ValveBiped) or Mixamo-like bone names.
 ## If there's no model, it builds a simple stand-in and animates that instead.
 
-enum { IDLE, RUN, AIM, WALK }
+enum { IDLE, RUN, AIM, WALK, CROUCH, CROUCH_AIM }   # crouches: overwatch, a prisoner on his knees
 
 const BONES := {
 	"pelvis": ["pelvis", "hips"],
@@ -54,7 +54,8 @@ const POSES := {
 ## story clones' idles, "loco" the rifle locomotion pack for ground battles.
 ## With an anim_set the rig plays those instead of posing bones in code.
 const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/anims/loco.res"}
-const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming"}
+const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
+	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
 static var _libs := {}
 
