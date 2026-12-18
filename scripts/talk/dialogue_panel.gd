@@ -114,7 +114,8 @@ func _ready() -> void:
 var _speaking := ""
 
 
-func open(char_id: String) -> void:
+## where: "armoury" / "hangar" when you talk to Rook or Hunker in their room.
+func open(char_id: String, where := "") -> void:
 	_id = char_id
 	var info := Cast.info(char_id)
 	if info.is_empty():
@@ -136,6 +137,8 @@ func open(char_id: String) -> void:
 		_talk = plot
 	elif char_id == "minks" and Game.has_new_talk("minks"):
 		_talk = {"id": "checkin", "title": "Checking in", "nodes": Talks.CHECKIN.nodes}
+	elif where != "" and Talks.WORK.has(char_id):
+		_talk = _work_talk(where)
 	else:
 		_talk = _small_talk()
 	_refresh_plate()
@@ -149,6 +152,21 @@ func close() -> void:
 	for c in _pic_holder.get_children():
 		c.queue_free()
 	closed.emit()
+
+
+## Rook in the Armoury, Hunker in the Hangar: talk about the room's work.
+func _work_talk(where: String) -> Dictionary:
+	var lines: Array = Talks.WORK[_id]
+	var asks: Array = Talks.WORK_ASK.get(_id, [])
+	var opts := []
+	for i in asks.size():
+		opts.append([asks[i][0], "w%d" % i, 0])
+	opts.append(["\"Carry on.\"", "", 0])
+	var nodes := {"start": {"say": [lines[randi() % lines.size()]], "opts": opts}}
+	for i in asks.size():
+		nodes["w%d" % i] = {"say": asks[i][1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]],
+			"ask": "%s_%s_%d" % [_id, where, i]}
+	return {"id": "chat", "title": "In the %s" % where.capitalize(), "nodes": nodes}
 
 
 func _small_talk() -> Dictionary:

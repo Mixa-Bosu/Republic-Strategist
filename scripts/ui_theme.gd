@@ -117,6 +117,43 @@ static func hot_box(bg: Color = Color(ORANGE, 0.1), pad: int = 10) -> StyleBoxFl
 	return s
 
 
+## A flat tab button (Armoury, Army, ship sheet). Every state keeps the same
+## padding, so the text never gets squeezed on hover (Casper, round 18).
+static func tab_style(b: Button, on: bool) -> void:
+	var hot := hot_box(Color(ORANGE, 0.1), 8)
+	var idle := StyleBoxEmpty.new()
+	var faint := box(Color(BLUE, 0.12), Color(BLUE, 0.5), 6, 8)
+	for sb in [hot, idle, faint]:
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		var use: StyleBox = hot if on else (faint if st in ["hover", "hover_pressed", "pressed"] else idle)
+		b.add_theme_stylebox_override(st, use)
+	b.add_theme_color_override("font_color", ORANGE if on else MUTED)
+	b.add_theme_color_override("font_hover_color", ORANGE if on else TEXT)
+	b.add_theme_color_override("font_pressed_color", ORANGE)
+	b.add_theme_color_override("font_focus_color", ORANGE if on else MUTED)
+
+
+## Our own icons (assets/ui/icons, drawn for the game; Casper picked them).
+static func icon_tex(id: String) -> Texture2D:
+	var path := "res://assets/ui/icons/%s.png" % id
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func icon(id: String, px: int = 22) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = icon_tex(id)
+	r.custom_minimum_size = Vector2(px, px)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return r
+
+
 static func label(text: String, size: int = 15, color: Color = TEXT, wrap: bool = false) -> Label:
 	var l := Label.new()
 	l.text = text

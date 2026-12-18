@@ -2,7 +2,7 @@ class_name DevMenu
 extends PanelContainer
 ## Developer menu (Casper, round 16): buttons that fire the game's events
 ## right away so you can test them, instead of waiting for the dice.
-## Open it with F10 or the DEV MENU button in the command room's top bar.
+## Open it with F10 or the DEV button in the command room's top bar.
 ## Everything here really happens in your campaign (it's saved), so test
 ## on a spare save if you care about the one you're on.
 

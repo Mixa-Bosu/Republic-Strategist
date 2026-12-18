@@ -24,6 +24,7 @@ var dialogue: DialoguePanel
 var story_view: Control
 var difficulty_view: Control
 var dev_menu: DevMenu
+var help_library: HelpLibrary
 var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
@@ -114,6 +115,11 @@ func _ready() -> void:
 	armoury.ship_requested.connect(_open_ship)
 	room.armoury_requested.connect(_open_armoury)
 	room.dev_requested.connect(toggle_dev_menu)
+	room.help_requested.connect(func():
+		if help_library == null:
+			help_library = HelpLibrary.new()
+			_ui.add_child(help_library)
+		help_library.open())
 
 	logistics = preload("res://scripts/logistics_view.gd").new()
 	logistics.hide()
@@ -132,7 +138,7 @@ func _ready() -> void:
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)
 	story_view.talk_requested.connect(talk_to)
-	armoury.talk_requested.connect(talk_to)
+	armoury.talk_requested.connect(func(id): talk_to(id, "hangar" if id == "hunker" else "armoury"))
 	dialogue.closed.connect(func():
 		if story_view.visible:
 			story_view.open()   # refresh bars after a talk
@@ -161,10 +167,10 @@ func _ready() -> void:
 # ================================================================ flow
 
 ## Talk to one of the story clones (hub, Armoury, Story menu).
-func talk_to(id: String) -> void:
+func talk_to(id: String, where := "") -> void:
 	if _help:
 		_help.hide()
-	dialogue.open(id)
+	dialogue.open(id, where)
 
 
 ## New campaign: pick a difficulty first.

@@ -64,7 +64,7 @@ func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(UITheme.BG, 0.99)
+	bg.color = Color(0, 0, 0, 1)
 	UITheme.fill(bg)
 	add_child(bg)
 
@@ -183,7 +183,7 @@ func _build_stage() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.01, 0.02, 0.04)
+	e.background_color = Color(0, 0, 0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.4, 0.5, 0.7)
 	e.ambient_light_energy = 0.6
@@ -205,39 +205,23 @@ func _build_stage() -> void:
 	_spot.spot_range = 6.0
 	_spot.spot_angle = 22.0
 	_view.add_child(_spot)
-	# Floor: a dark deck with a blue holo ring.
-	var floor_mi := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 2.2
-	disc.bottom_radius = 2.2
-	disc.height = 0.05
-	floor_mi.mesh = disc
-	floor_mi.material_override = Models.mat(Color(0.05, 0.07, 0.1), 0.2, 0.6)
-	floor_mi.position.y = -0.025
-	_view.add_child(floor_mi)
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 2.15
-	tor.outer_radius = 2.22
-	ring.mesh = tor
-	ring.material_override = Models.glow(Color(0.3, 0.6, 1.0), 0.8)
-	_view.add_child(ring)
-	# Weapon racks behind them (simple shapes).
-	for k in 5:
-		var rack := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.5, 2.2, 0.12)
-		rack.mesh = bm
-		rack.material_override = Models.mat(Color(0.12, 0.14, 0.18), 0.25, 0.5)
-		rack.position = Vector3(-2.0 + k * 1.0, 1.1, -1.9)
-		_view.add_child(rack)
-		var lamp := MeshInstance3D.new()
+	# Casper (round 18): no set, just black with LED strips behind the guide.
+	for k in 6:
+		var x: float = [-1.9, -1.25, -0.75, 0.75, 1.25, 1.9][k]
+		var led := MeshInstance3D.new()
 		var lm := BoxMesh.new()
-		lm.size = Vector3(0.4, 0.03, 0.02)
-		lamp.mesh = lm
-		lamp.material_override = Models.glow(Color(0.35, 0.65, 1.0), 0.9)
-		lamp.position = Vector3(-2.0 + k * 1.0, 2.0, -1.83)
-		_view.add_child(lamp)
+		lm.size = Vector3(0.035, 2.6 if absf(x) > 1.0 else 1.9, 0.02)
+		led.mesh = lm
+		led.material_override = Models.glow(Color(0.3, 0.6, 1.0) if k % 3 != 1 else Color(1.0, 0.55, 0.15), 0.9)
+		led.position = Vector3(x, 1.5, -1.6 - absf(x) * 0.2)
+		_view.add_child(led)
+	var sill := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = Vector3(5.0, 0.025, 0.02)
+	sill.mesh = sm
+	sill.material_override = Models.glow(Color(0.3, 0.6, 1.0), 0.6)
+	sill.position = Vector3(0, 0.35, -1.7)
+	_view.add_child(sill)
 	# One guide at a time: Rook in the Armoury, Hunker in the Hangar.
 	_pilot = TrooperRig.create(1.8, Color.WHITE, "clone_pilot", false)
 	_pilot.rotation_degrees.y = 8
@@ -249,7 +233,7 @@ func _build_stage() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40
 	_view.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.45, 2.25), Vector3(0, 1.25, 0), Vector3.UP)   # upper body, a little zoomed out (Casper)
+	cam.look_at_from_position(Vector3(0, 1.6, 1.3), Vector3(0, 1.48, 0), Vector3.UP)   # head and chest (Casper, round 18)
 
 
 func open(which := "") -> void:
@@ -267,8 +251,7 @@ func open(which := "") -> void:
 	_title.text = "HANGAR" if ships else ("MEMORIAL" if mode == "memorial" else ("CLASSES" if mode == "classes" else "ARMOURY"))
 	for k in _tabs:
 		var on: bool = k == mode
-		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.MUTED)
-		_tabs[k].add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.1), 8) if on else StyleBoxEmpty.new())
+		UITheme.tab_style(_tabs[k], on)
 	_pilot.visible = ships
 	_arc.visible = not ships
 	_talk_btn.text = "Talk to Hunker" if ships else "Talk to Rook"

@@ -12,6 +12,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 signal army_requested
 signal armoury_requested
 signal dev_requested
+signal help_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
@@ -56,6 +57,9 @@ var _dressing := {}
 
 # HUD
 var _turn_label: Label
+var _forecast: ResourceForecast
+var _forecast_hover := false
+var _forecast_out := 0.0
 var _credits_label: Label
 var _supplies_btn: Button
 var _dock_label: Label
@@ -309,7 +313,7 @@ const HELP := {
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"◎ FOCUS": "Zoom back to your home world.",
 	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
-	"⏸ PAUSE": "Freeze the war. One pause a week, as long as you like.",
+	"PAUSE": "Freeze the war. One pause a week, as long as you like.",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
 	"STOP SCOUTING": "Pull your scout out before it gets spotted.",
 	"TAKE BOUNTY": "Hunt a target for this station. Pays credits and raises your standing with the traders.",
@@ -657,10 +661,35 @@ func _build_hud() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	bar.add_child(row)
+	# ? : the help library (Casper, round 18).
+	var helpb := UITheme.button("?", func(): help_requested.emit())
+	helpb.custom_minimum_size = Vector2(38, 0)
+	helpb.add_theme_color_override("font_color", UITheme.ORANGE)
+	helpb.set_meta("help", "The help library: how every part of the game works.")
+	row.add_child(helpb)
+	# Resources in mm:ss. Hover it for the next 24 hours.
+	var res := HBoxContainer.new()
+	res.add_theme_constant_override("separation", 6)
+	res.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_child(res)
+	res.add_child(UITheme.icon("timer", 24))
 	_turn_label = UITheme.label("", 17, UITheme.ORANGE)
-	row.add_child(_turn_label)
+	_turn_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	res.add_child(_turn_label)
+	res.set_meta("help", "When your worlds next pay out. Hover for everything coming in and going out over the next 24 hours.")
+	_forecast = ResourceForecast.new()
+	root.add_child(_forecast)
+	res.mouse_entered.connect(func():
+		_forecast_hover = true
+		_forecast.position = Vector2(res.get_global_rect().position.x - 6, 58)
+		_forecast.fold_out())
+	res.mouse_exited.connect(func(): _forecast_hover = false)
+	_forecast.mouse_entered.connect(func(): _forecast_hover = true)
+	_forecast.mouse_exited.connect(func(): _forecast_hover = false)
+	row.add_child(UITheme.icon("credits", 24))
 	_credits_label = UITheme.label("", 16)
 	row.add_child(_credits_label)
+	row.add_child(UITheme.icon("supplies", 24))
 	_supplies_btn = Button.new()
 	_supplies_btn.flat = true
 	_supplies_btn.focus_mode = Control.FOCUS_NONE
@@ -677,40 +706,50 @@ func _build_hud() -> void:
 	var st := UITheme.button("Story", func(): story_requested.emit())
 	st.set_meta("help", "Your story clones: how much they like you, how far along their stories are, and how the war is going.")
 	row.add_child(st)
-	var arm := UITheme.button("Armoury", func(): armoury_requested.emit())
-	arm.set_meta("help", "Your clones, sorted by company, platoon and detachment, with the pilot and ARC trooper to help.")
-	row.add_child(arm)
+	# Casper (round 18): the Armoury is reachable from Army, so this slot is Logistics now.
+	var logi := UITheme.button("Logistics", func(): logistics_requested.emit())
+	logi.set_meta("help", "Supplies, building upkeep, branded parts, Hutt loans and how your worlds feel about you.")
+	row.add_child(logi)
 	row.add_child(UITheme.button("Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync", func(): import_requested.emit()))
-	# Developer fast-forward (temporary).
-	var dev := Button.new()
-	dev.text = "DEV 1X"
-	dev.pressed.connect(_dev_speed.bind(dev))
-	dev.tooltip_text = "Developer only: speed the war clock up (1x, 2x, 5x, 10x)."
-	row.add_child(dev)
+	# (The war-clock speed button moved into the developer menu.)
 	var devm := Button.new()
-	devm.text = "DEV MENU"
+	devm.text = "DEV"
 	devm.add_theme_color_override("font_color", Color("ff6b5b"))
 	devm.pressed.connect(func(): dev_requested.emit())
 	devm.tooltip_text = "Developer menu: fire events right now to test them (F10)."
 	row.add_child(devm)
-	_end_btn = UITheme.button("⏸ Pause", _open_pause)
+	_end_btn = UITheme.button("Pause", _open_pause)
+	_end_btn.icon = UITheme.icon_tex("pause")
+	_end_btn.expand_icon = false
+	_end_btn.add_theme_constant_override("icon_max_width", 22)
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	row.add_child(_end_btn)
 	for c in row.get_children():
 		if c is Button:
 			_add_help(c)
 
-	# Who's winning: a Battlefront-style bar under the top bar.
+	# Who's winning: its own slim section under the top bar (Casper, round 18).
+	var war := PanelContainer.new()
+	war.anchor_right = 1
+	war.offset_left = 12
+	war.offset_right = -12
+	war.offset_top = 62
+	war.offset_bottom = 84
+	war.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.9), Color(UITheme.LINE, 0.6), 4, 4))
+	root.add_child(war)
+	var wrow := HBoxContainer.new()
+	wrow.add_theme_constant_override("separation", 8)
+	war.add_child(wrow)
+	var wl := UITheme.label("WAR", 11, UITheme.MUTED)
+	wl.set_meta("help", "How much of the galaxy each side holds. Hover a colour to see whose it is.")
+	wl.mouse_filter = Control.MOUSE_FILTER_STOP
+	wrow.add_child(wl)
 	_progress = ProgressStrip.new()
-	_progress.anchor_right = 1
-	_progress.offset_left = 12
-	_progress.offset_right = -350
-	_progress.offset_top = 64
-	_progress.offset_bottom = 92
-	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_progress)
+	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_progress.tooltip_text = " "
+	wrow.add_child(_progress)
 
 	_pause_panel = PanelContainer.new()
 	_pause_panel.anchor_left = 0.5
@@ -735,7 +774,7 @@ func _build_hud() -> void:
 	side.anchor_bottom = 1
 	side.offset_left = -330
 	side.offset_right = -12
-	side.offset_top = 70
+	side.offset_top = 92
 	side.offset_bottom = -12
 	root.add_child(side)
 	var col := VBoxContainer.new()
@@ -782,13 +821,7 @@ func _build_hud() -> void:
 	_toast.modulate.a = 0
 	root.add_child(_toast)
 
-	var help := UITheme.label("Click your ship, then any world to set a course · click empty space or right-click to deselect · WASD or middle-drag to pan · right-drag or Q/E to turn · wheel to zoom", 12, UITheme.MUTED)
-	help.anchor_top = 1
-	help.anchor_bottom = 1
-	help.offset_left = 16
-	help.offset_top = -24
-	help.offset_right = 800
-	root.add_child(help)
+	# The controls hint moved into the help library (Casper, round 18).
 
 
 ## The clock in the top bar: next credits, or how long the pause has left.
@@ -819,10 +852,17 @@ func _update_clock() -> void:
 		_turn_label.text = "DEEP SPACE"
 		return
 	if Game.is_paused():
-		_turn_label.text = "⏸ PAUSED · %s" % GS.duration_text(Game.pause_until - GS._now())
+		_turn_label.text = "PAUSED · %s" % GS.duration_text(Game.pause_until - GS._now())
 	else:
 		var left := int(Game.seconds_to_income())
-		_turn_label.text = "⏱ +%d IN %02d:%02d" % [Game.income_of(Game.REPUBLIC), floori(left / 60.0), left % 60]
+		_turn_label.text = "RESOURCES IN %02d:%02d" % [floori(left / 60.0), left % 60]
+	if _forecast and _forecast.visible and not _forecast_hover:
+		_forecast_out += get_process_delta_time()
+		if _forecast_out > 0.25:
+			_forecast_out = 0.0
+			_forecast.fold_in()
+	else:
+		_forecast_out = 0.0
 
 
 func _open_pause() -> void:
@@ -866,12 +906,12 @@ func _refresh_hud() -> void:
 	var campaign := Game.phase == "campaign"
 	_update_clock()
 	_progress.queue_redraw()
-	_credits_label.text = "💰 %d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
+	_credits_label.text = "%d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
 	_credits_label.set_meta("help", "Credits, and what your worlds pay every 30 minutes.")
 	_credits_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	if _supplies_btn:
 		var debt: int = Game.econ.debt()
-		_supplies_btn.text = "📦 %d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
+		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
 		_supplies_btn.add_theme_color_override("font_color", UITheme.ACCENT if int(Game.eco.get("arrears", 0)) > 0 or debt > 0 else UITheme.TEXT)
 	var docks := Game.dock_count()
 	if Game.tracker_path == "":
@@ -881,7 +921,7 @@ func _refresh_hud() -> void:
 	else:
 		_dock_label.text = "%d inbound" % Game.arrivals.size()
 	_end_btn.disabled = Game.game_over != "" or not campaign
-	_end_btn.text = "▶ Resume" if Game.is_paused() else "⏸ Pause"
+	_end_btn.text = "RESUME" if Game.is_paused() else "PAUSE"
 
 	for c in _army_list.get_children():
 		c.queue_free()
@@ -926,7 +966,7 @@ func _refresh_hud() -> void:
 		extra += "\n[color=#7fd4ff]Defence %d[/color]" % p.defence
 	if p.owner == Game.REPUBLIC:
 		var rv: int = Game.econ.rep(p)
-		extra += "\nPeople: [color=#%s]%s (%+d)[/color]  ·  [color=#8d9bb0]📦 +%d · upkeep %d/day[/color]" % [LogisticsView._rep_col(rv).to_html(false), Game.econ.rep_name(p), rv, Game.econ.supply_of(p), Game.econ.upkeep_of(p)]
+		extra += "\nPeople: [color=#%s]%s (%+d)[/color]  ·  [color=#8d9bb0]supplies +%d · upkeep %d/day[/color]" % [LogisticsView._rep_col(rv).to_html(false), Game.econ.rep_name(p), rv, Game.econ.supply_of(p), Game.econ.upkeep_of(p)]
 	_panel_body.text = "[color=#%s]%s[/color]  ·  %s\n[color=#e9b824]+%d[/color] credits every 30 min%s" % [
 		owner_col.to_html(false), Game.FACTION_NAME[p.owner], p.get("region", ""), Game.income_of_world(p), extra]
 

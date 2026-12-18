@@ -1,11 +1,11 @@
 class_name TitleCast
 extends Control
 ## The main menu's rotating character shot (Casper, round 14: "like XCOM's
-## saves menu"). One story clone at a time, head and shoulders, half in the
-## dark: a hard warm key from one side, a cold rim from behind, almost no
-## ambient. Every few seconds the shot fades to the next clone.
+## saves menu"). One story clone, head and shoulders, half in the dark: a
+## hard warm key from one side, a cold rim from behind, almost no ambient.
+## Casper (round 18): a random clone each time you start the game, no rotation.
 
-const HOLD := 8.0        # seconds on each clone
+const HOLD := 8.0        # the slow push-in takes HOLD * 2 seconds
 const FADE := 1.1
 const FADE_SHADER := """
 shader_type canvas_item;
@@ -116,7 +116,7 @@ func _next() -> void:
 	_order = _who()
 	if _order.is_empty():
 		return
-	_at = (_at + 1) % _order.size()
+	_at = randi() % _order.size()
 	var id: String = _order[_at]
 	var info := Cast.info(id)
 	if _rig:
@@ -140,11 +140,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	# A slow push-in over each hold, like a cinematic.
-	var k := clampf(_t / HOLD, 0.0, 1.0)
+	var k := clampf(_t / (HOLD * 2.0), 0.0, 1.0)
 	_cam.look_at_from_position(Vector3(-0.1 + 0.03 * k, 1.58, 1.75 - 0.15 * k), Vector3(-0.16, 1.48, 0), Vector3.UP)
-	if _t < FADE:
-		modulate.a = _t / FADE
-	elif _t > HOLD - FADE:
-		modulate.a = clampf((HOLD - _t) / FADE, 0.0, 1.0)
-	if _t >= HOLD:
-		_next()
+	modulate.a = clampf(_t / FADE, 0.0, 1.0)
+

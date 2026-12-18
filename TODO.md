@@ -24,6 +24,9 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] Actual blaster models (Casper can source these).
 
 ## Ideas (not approved yet)
+- [ ] More help-library topics as new systems land (each with a small picture).
+- [ ] Swap the remaining emoji in side panels (ship 🚀, supply drop 📦) for drawn icons like the top bar.
+- [ ] More work-talk lines for Rook and Hunker that change with your war progress.
 
 ## Balance to check
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.

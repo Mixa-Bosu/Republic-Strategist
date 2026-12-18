@@ -99,8 +99,7 @@ func _select(tab: String) -> void:
 func _rebuild() -> void:
 	for k in _tabs:
 		var on: bool = k == _tab
-		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.MUTED)
-		_tabs[k].add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.1), 8) if on else StyleBoxEmpty.new())
+		UITheme.tab_style(_tabs[k], on)
 	for c in _body.get_children():
 		c.queue_free()
 	var troopers := _all_troopers()

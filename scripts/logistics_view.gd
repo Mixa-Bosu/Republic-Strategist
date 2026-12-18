@@ -96,7 +96,11 @@ func _rebuild() -> void:
 	sup.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var in_day: int = E.supply_income() * 48
 	var out_day: int = E.daily_upkeep()
-	sup.add_child(UITheme.label("📦 %d supplies" % E.supplies(), 26, UITheme.TEXT))
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 8)
+	srow.add_child(UITheme.icon("supplies", 34))
+	srow.add_child(UITheme.label("%d supplies" % E.supplies(), 26, UITheme.TEXT))
+	sup.add_child(srow)
 	sup.add_child(UITheme.label("+%d a day from your worlds  ·  −%d a day upkeep" % [in_day, out_day], 15, UITheme.MUTED))
 	var next_up: float = float(Game.eco.get("next_upkeep_at", 0.0)) - GS._now()
 	if next_up > 0.0:

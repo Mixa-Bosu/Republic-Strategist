@@ -229,8 +229,19 @@ func _toggle(id: String) -> void:
 	if was == id:
 		return
 	var card: Control = _cards[id]
-	var p := _story_panel(id)
+	# The panel has a fixed width; a clipping holder grows around it, so the
+	# panel slides out from behind the card instead of popping in (Casper,
+	# round 18: a container can't shrink below its contents).
+	var p := Control.new()
+	p.clip_contents = true
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.custom_minimum_size.x = 0.0
+	var inner := _story_panel(id)
+	inner.anchor_left = 1.0
+	inner.anchor_right = 1.0
+	inner.anchor_bottom = 1.0
+	inner.offset_left = -PANEL_W
+	p.add_child(inner)
 	_strip.add_child(p)
 	_strip.move_child(p, card.get_index())
 	_open_panel = p

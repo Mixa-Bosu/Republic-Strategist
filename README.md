@@ -30,7 +30,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **The Hutts** hold Hutt Space (Nal Hutta, Nar Shaddaa, Ylesia, Toydaria). They almost never expand, and their worlds are very heavily guarded.
 - **Space stations** (cyan diamonds) sit between worlds. Only small ships like Mixoo-1 can dock. Each one is a shop: bacta, slicer intel, a hyperdrive tune-up, turbolaser batteries and shield generators.
 - **Veterans:** clones earn XP in battle (1 for fighting, 1 for winning, 1 per kill) and get promoted, up to Captain. **Army > Promotions** lists them with a **Copy for tracker** button so you can update your real ranks. Or tick **Sync ranks & KIA to tracker?** on the difficulty screen: the game writes `clone-army-promotions.json` next to your tracker export, and the tracker's **Import from game** button (Update 2.5) applies the promotions and marks the fallen KIA.
-- **Developer menu:** press F10 (or DEV MENU in the top bar) to fire events on the spot: raids, space battles, escape pods, pirates, wounds, XP, time skips and more. They really happen in your campaign. Its **Test battle** drops you into a ground fight with the class mix, rank and droid count you choose, and nothing from it is kept.
+- **Developer menu:** press F10 (or DEV in the top bar) to fire events on the spot: raids, space battles, escape pods, pirates, wounds, XP, time skips and more. They really happen in your campaign. Its **Test battle** drops you into a ground fight with the class mix, rank and droid count you choose, and nothing from it is kept.
 - **Classes and perks:** each clone's class comes from his tracker role (no role = Infantry). Every rank from Lance Corporal up unlocks one perk in his class's tree (trooper panel). Armoury > Classes shows every tree. Infantry, Military Police, Medic, Spotter and Sniper have trees so far.
 - **Daily supply drop:** the first time you play each day you get free credits. Come back on days in a row for more (up to a 7-day streak).
 - **Separatist generals:** General Kalvex Dorn, Tactical Droid TX-94, Admiral Rhazz Vell and Overseer Sabrax guard the strongholds. After the first day they sometimes lead an attack in person. They're big, tough and accurate. Beat one for a 400 credit bounty.
@@ -123,9 +123,9 @@ Each world you hold has 5 build slots: **Republic Dock** (tracker figures arrive
 
 ## Supplies, parts and debt
 
-- **Supplies (📦)** are the second currency, next to credits. Your worlds send a few every 30 minutes (more from worlds that like you), plus some with the daily drop. **Requisition** buys more with credits.
+- **Supplies** are the second currency, next to credits. Your worlds send a few every 30 minutes (more from worlds that like you), plus some with the daily drop. **Requisition** buys more with credits.
 - They pay for buildings, ship modules, repairs and meetings with officials, and every building has a small **daily upkeep** (Dock 4, Infirmary 3, Factory 6, plus 1 per world with buildings).
-- **Branded parts** are bought with credits in **Logistics** (click the 📦 counter): Hyperdrive module MK1 (Kessar Drive Yards), Novaline reactor core (Tessaro Dynamics), turbolaser coils (Orrin-Vey Armaments), durasteel plates (Hallik Foundries), LR-7 sensor array (Sienar-Pell Optics), bacta suite (Celdra Medical). A Ship Factory needs a reactor core; extra turbolasers, plating, sensors, a med bay, the new **Hyperdrive upgrade** (25% faster) and an infirmary upgrade each need their part. All brands are made up.
+- **Branded parts** are bought with credits in **Logistics** (the **Logistics** button in the top bar, or click the supplies counter): Hyperdrive module MK1 (Kessar Drive Yards), Novaline reactor core (Tessaro Dynamics), turbolaser coils (Orrin-Vey Armaments), durasteel plates (Hallik Foundries), LR-7 sensor array (Sienar-Pell Optics), bacta suite (Celdra Medical). A Ship Factory needs a reactor core; extra turbolasers, plating, sensors, a med bay, the new **Hyperdrive upgrade** (25% faster) and an infirmary upgrade each need their part. All brands are made up.
 - **Unpaid upkeep:** buildings wear down day by day and finally **break** (they stop working until rebuilt for 60% of their price), and the world's people like you less.
 - **Loans:** the Hutt Cartels lend you credits and supplies (25% interest, 3 days). Pay late and the interest climbs and they send collectors: mercenaries who hail one of your ships, or thugs who raid a world's depots.
 
@@ -198,6 +198,7 @@ assets/                   your art, models and music
 
 ## Credits
 
+- Top bar icons (credits, supplies, timer, pause) and the perk-tree nodes: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons`.
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!
 - Holotable model: ["ISD Bridge Holotable | Starwars"](https://sketchfab.com/3d-models/isd-bridge-holotable-starwars-02f07fc213d04accaafc1146af6911b3) by [eemil](https://sketchfab.com/EmilSc), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Textures were shrunk to 2048 px to keep the download small.
 - 327th clone trooper, officer, medic, pilot, ARC trooper, ARF trooper and unassigned trooper models: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.

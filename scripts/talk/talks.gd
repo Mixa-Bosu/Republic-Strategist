@@ -251,6 +251,30 @@ static func memorial(name: String, short: String) -> Dictionary:
 	}
 
 
+## What Rook and Hunker say when you talk to them in their own rooms (the
+## Armoury and the Hangar). Casper, round 18: unique dialogue there.
+const WORK := {
+	"rook": ["Armoury. Every rifle in here's been cleaned twice. Once by them, once by me.",
+		"You looking at the roster or at me? Roster's more interesting.",
+		"Kit check's at 0600. Nobody's late. Nobody.",
+		"Pick a man. I'll tell you if he's ready."],
+	"hunker": ["Welcome to the best-smelling room on the ship. That's fuel. And me.",
+		"Mind the wet paint, I gave the Venator racing stripes. Kidding. Mostly.",
+		"Every ship in here has a name and a mood. Learn both, sir."],
+}
+const WORK_ASK := {
+	"rook": [
+		["\"Who's the best shot in here?\"", ["Depends who's asking.", "In the field? Whoever's still standing. Snipers get the long rifles. The rest get me shouting at them."]],
+		["\"How do perks work?\"", ["One per rank. Lance corporal, corporal, sergeant.", "Earned in the field, picked in here. Click a man, click the gold node. Don't overthink it."]],
+		["\"What happens to a fallen trooper's kit?\"", ["Cleaned. Racked. Nobody touches it for a week.", "Not a regulation. My rule."]],
+	],
+	"hunker": [
+		["\"Which ship's your favourite?\"", ["Whichever one I'm flying!", "...Fine. Mixoo-1. She's held together with tape and spite. Like me."]],
+		["\"How do I keep my ships alive?\"", ["Shields up, don't park next to a Munificent, and fit a med bay.", "And a recovery bay. Escape pods don't pick themselves up, sir."]],
+		["\"Ever take the helmet off in here?\"", ["In here? With all this shiny hull plating to see myself in?", "Ha. No, sir. Next question."]],
+	],
+}
+
 const CHAT := {
 	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today."],
 	"rook": ["Sir.", "Droids don't sleep. Neither do I.", "If this is small talk, I'm busy."],

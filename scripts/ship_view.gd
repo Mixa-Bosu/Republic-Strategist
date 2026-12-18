@@ -288,7 +288,7 @@ func _rebuild() -> void:
 	var hull := int(100.0 * float(a.get("hull", SpaceStats.max_hull(a))) / SpaceStats.max_hull(a))
 	_sub.text = "%s  ·  %s  ·  Hull %d%%  ·  %s  ·  %s" % [cls, where, hull, Game.ship_rep_name(a), "Shipyard here: modules fit instantly" if Game.at_shipyard(a) else "No shipyard here: order parts by courier"]
 	for k in _tabs:
-		_tabs[k].add_theme_color_override("font_color", UITheme.ORANGE if k == _page else UITheme.MUTED)
+		UITheme.tab_style(_tabs[k], k == _page)
 	_update_model(a)
 	_build_slots(a)
 	_build_paints(a)
@@ -670,7 +670,7 @@ func _slot_menu(i: int, bt: Control) -> void:
 			txt.add_child(UITheme.label(("☠ " if dark else "") + m.name, 14, Color("e08a5c") if dark else UITheme.TEXT))
 			txt.add_child(UITheme.label(m.about, 11, UITheme.MUTED, true))
 			var need: Dictionary = Game.module_needs(id)
-			var need_txt := "📦 %d supplies" % need.supplies
+			var need_txt := "%d supplies" % need.supplies
 			if need.part != "":
 				var have: int = Game.econ.parts_of(need.part)
 				need_txt += "  ·  1 %s (%s)" % [Game.econ.PARTS[need.part].name, "have %d" % have if have > 0 else "buy in Logistics"]

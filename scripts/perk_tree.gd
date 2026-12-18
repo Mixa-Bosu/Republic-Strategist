@@ -143,5 +143,17 @@ func _draw_node(b: Button, i: int) -> void:
 		b.draw_rect(Rect2(c + Vector2(-9, -2), Vector2(18, 14)), glyph)
 		b.draw_arc(c + Vector2(0, -3), 6, PI, TAU, 12, glyph, 2.5)
 		return
-	var txt: String = "+" if st == "open" else ["I", "II", "III"][i]
-	b.draw_string(UITheme.kfont(), Vector2(0, c.y + 8), txt, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 22, glyph)
+	if st == "open":
+		b.draw_rect(Rect2(c + Vector2(-11, -2.5), Vector2(22, 5)), glyph)
+		b.draw_rect(Rect2(c + Vector2(-2.5, -11), Vector2(5, 22)), glyph)
+		return
+	# Roman numeral I / II / III drawn as centred bars with serifs (Casper's pick).
+	var n := i + 1
+	var w := 4.0
+	var gap := 4.0
+	var tot := n * w + (n - 1) * gap
+	var x0 := c.x - tot * 0.5
+	for k in n:
+		b.draw_rect(Rect2(x0 + k * (w + gap), c.y - 9, w, 18), glyph)
+	b.draw_rect(Rect2(x0 - 3, c.y - 11, tot + 6, 3), glyph)
+	b.draw_rect(Rect2(x0 - 3, c.y + 8, tot + 6, 3), glyph)

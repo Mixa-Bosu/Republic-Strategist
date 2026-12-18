@@ -3,13 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.18 (Dec 18): UI polish pass
+- **Title:** a random story clone each time you start the game (no more rotation).
+- **Story menu:** the story panel now really slides out beside the clone instead of popping in.
+- **Armoury and Hangar:** the camera is in close on Rook and Hunker (head and chest), on a black background with LED strips. Talking to them in there gives their own Armoury and Hangar dialogue.
+- **Tabs** no longer squash their text to a few letters on hover (Armoury, Army, ship sheet).
+- **War progress bar:** its own slim strip under the top bar. Hover a colour to see whose it is.
+- **? Help library** at the top left: topics on the left, how it works on the right. The controls hint at the bottom of the map moved in here.
+- **Resources in mm:ss** replaces "+39 in 15:51". Hover it and a panel folds out with everything coming in and going out over the next 24 hours, each with a timer.
+- **New icons**, picked by Casper: credits (the Republic credit sign in a hexagon), supplies (stacked crates), timer (hourglass), pause (bars in a hexagon), and centred I/II/III perk nodes.
+- **Top bar:** the Armoury button is now **Logistics** (the Armoury is still under Army). The war-clock speed button moved into the developer menu.
+
 ## v0.17 (Dec 17): Test battles
 - **Test battle** in the developer menu: choose how many Infantry, Military Police, Medics, Spotters and Snipers (up to 8), their rank (which sets their perks), 1 to 4 droid squads, and defence or siege. Then fight it yourself or auto-resolve it.
 - Test battles use throwaway clones: no XP, wounds, deaths or service records reach your campaign.
 - Casper approved the perks as they are (v0.15).
 
 ## v0.16 (Dec 17): Developer menu
-- **Developer menu** (F10, or **DEV MENU** in the command room's top bar). Its buttons fire events right away so you can test them:
+- **Developer menu** (F10, or **DEV** in the command room's top bar). Its buttons fire events right away so you can test them:
   - Time: speed 1x/2x/5x/10x, skip 1 hour, 6 hours or a day.
   - Separatists: droid raid on a garrisoned world, their next offensive now, rebel trouble, a broken building.
   - Space: a space battle where your first ship is, escape pods from a ship lost in a live battle, pods landing on a friendly world or captured on a droid world.
