@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.40.2 (Dec 18): Pike's carbine in his hands
+- **Pte Pike's DC-15S sat inside his forearm** in the hub (Casper's screenshot). The carbine's grip was put at his wrist, so the whole gun sat about 6 cm too far back. Now the grip sits in the middle of his closed right hand, the barrel runs into his left hand round the shroud, and the gun rolls to match his knuckles. Checked on renders from four sides: no part of the carbine is inside either forearm any more (before: 136 to 232 points of it were).
+- Clones in ground battles hold it the same way (grip in the fist), so it sits better in their hands too.
+
 ## v0.40.1 (Dec 18): Kit fixes, a real DC-15S and a five minute first space battle
 Casper's notes after playing v0.40.
 - **Cmdr Minks** lost his pauldron and the commander's chest rank plate, **Cpl Tessek** his pistol holsters, and **Husk** is "just a regular trooper": plain armour, plain infantry (he was a sniper). **Pte Chime** wears the Gree back gear with its aerial, "since hes a signaller". Their story sprites were re-rendered to match.

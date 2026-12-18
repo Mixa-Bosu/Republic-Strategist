@@ -493,8 +493,19 @@ static var _blaster_mat: StandardMaterial3D
 static var _blaster_checked := false
 
 
-## The DC-15S, turned so its barrel runs along -Z with the grip at the origin
-## (how _place_gun holds it). Null when the model file isn't there.
+## The middle of the DC-15S's pistol grip, and how far its barrel sits above
+## that: in the file's units, after blaster_model's half turn (so the barrel
+## runs along -Z and the grip is behind the trigger at +Z).
+const BLASTER_GRIP := Vector3(0, -0.045, 0.09)
+const BLASTER_RISE := 0.075
+
+var _grip_at := Vector3.ZERO      # the gun's grip in the gun's own space
+var _grip_rise := 0.0             # barrel height above the grip
+var _fingers := {}                # "r_mid1"... -> bone, for the fists
+
+
+## The DC-15S, turned so its barrel runs along -Z, at a clone's size.
+## Null when the model file isn't there.
 static func blaster_model(height: float) -> Node3D:
 	if not _blaster_checked:
 		_blaster_checked = true
@@ -512,27 +523,31 @@ static func blaster_model(height: float) -> Node3D:
 	var m: Node3D = _blaster_scene.instantiate()
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = _blaster_mat
-	var k := height / CLONE_NATIVE
-	m.scale = Vector3.ONE * k
+	m.scale = Vector3.ONE * (height / CLONE_NATIVE)
 	m.rotation.y = PI
-	# The grip sits a little behind and below the file's origin.
-	m.position = Vector3(0, 0.035, -0.04) * k
 	var holder := Node3D.new()
 	holder.add_child(m)
 	return holder
 
 
-## A DC-15S blaster. It isn't glued to one bone: every frame it sits in
-## the gun hand and points at the other hand, so the rifle is always held in
-## both hands like in Garry's Mod. Built from boxes if the model is missing.
+## A DC-15S blaster. It isn't glued to one bone: every frame its grip sits in
+## the gun hand's fist and its barrel runs to the other hand, so the rifle is
+## always held in both hands like in Garry's Mod. Built from boxes if the
+## model is missing.
 func _add_blaster() -> void:
+	_find_fingers()
 	var real := blaster_model(_height)
 	if real != null:
+		var k := _height / CLONE_NATIVE
 		_gun = real
+		_grip_at = BLASTER_GRIP * k
+		_grip_rise = BLASTER_RISE * k
 		add_child(_gun)
 		return
 	_gun = Node3D.new()
 	add_child(_gun)
+	_grip_at = Vector3(0, -0.04, 0)
+	_grip_rise = 0.08
 	var parts := [
 		[Vector3(0.05, 0.07, 0.42), Vector3(0, 0.03, -0.16), "2b2e33"],     # body
 		[Vector3(0.035, 0.035, 0.25), Vector3(0, 0.05, -0.48), "1c1e22"],   # barrel
@@ -550,29 +565,102 @@ func _add_blaster() -> void:
 		_gun.add_child(m)
 
 
+## The finger bones the fists are measured from (Source or Mixamo names).
+func _find_fingers() -> void:
+	var want := {
+		"mid1": ["finger2", "handmiddle1"], "mid2": ["finger21", "handmiddle2"],
+		"mid3": ["finger22", "handmiddle3"], "index": ["finger1", "handindex1"],
+		"pinky": ["finger4", "handpinky1"],
+	}
+	for i in _sk.get_bone_count():
+		var n := _sk.get_bone_name(i).to_lower()
+		for s in ["l", "r"]:
+			var src: String = "_" + s + "_"          # ValveBiped: ..._R_Finger2
+			var mix: String = "left" if s == "l" else "right"
+			for key in want:
+				if _fingers.has(s + "_" + key):
+					continue
+				if n.ends_with(src + want[key][0]) or n.ends_with(mix + want[key][1]):
+					_fingers[s + "_" + key] = i
+
+
+func _bone_at(i: int, to_rig: Transform3D) -> Vector3:
+	return to_rig * _sk.get_bone_global_pose(i).origin
+
+
+## The middle of a closed hand: between the palm and the curled middle finger.
+func _fist(s: String, to_rig: Transform3D) -> Vector3:
+	var hand := _bone_at(_bone[s + "_hand"], to_rig)
+	if not _fingers.has(s + "_mid1"):
+		return hand
+	var knuckle := _bone_at(_fingers[s + "_mid1"], to_rig)
+	var sum := (hand + knuckle) * 0.5 + knuckle
+	var n := 2.0
+	for key in ["_mid2", "_mid3"]:
+		if _fingers.has(s + key):
+			sum += _bone_at(_fingers[s + key], to_rig)
+			n += 1.0
+	return sum / n
+
+
+## Along the knuckles from the little finger to the index: the way a pistol
+## grip in that hand points up. Zero if the hand has no finger bones.
+func _knuckles(s: String, to_rig: Transform3D) -> Vector3:
+	if not _fingers.has(s + "_index"):
+		return Vector3.ZERO
+	var low: int = _fingers.get(s + "_pinky", _fingers.get(s + "_mid1", -1))
+	if low == -1:
+		return Vector3.ZERO
+	return _bone_at(_fingers[s + "_index"], to_rig) - _bone_at(low, to_rig)
+
+
 func _place_gun() -> void:
 	if _gun == null:
 		return
-	var g := _gun_side + "_hand"
-	var o := ("l" if _gun_side == "r" else "r") + "_hand"
-	if not _bone.has(g) or not _bone.has(o):
+	var g := _gun_side
+	var o := "l" if _gun_side == "r" else "r"
+	if not _bone.has(g + "_hand") or not _bone.has(o + "_hand"):
 		return
 	_gun.visible = _w.pose < 0.5
 	# (Animated rigs move their model about, so measure it live.)
 	var to_rig := _to_model if _player == null else global_transform.affine_inverse() * _sk.global_transform
-	var gp := to_rig * _sk.get_bone_global_pose(_bone[g]).origin
-	var op := to_rig * _sk.get_bone_global_pose(_bone[o]).origin
-	var dir := op - gp
-	if dir.length() < 0.05:
-		dir = Vector3(0, 0, 1)
+	var grip := _fist(g, to_rig)
+	var other := _fist(o, to_rig)
+	var span := other - grip
+	if span.length() < 0.05:
+		span = Vector3(0, 0, 0.3)
+	# Roll the gun to sit in the gun hand: its grip runs along the knuckles.
+	var hand_up := _knuckles(g, to_rig)
+	var up := Vector3.UP
+	var b := span.normalized()
 	if anim_set == "hub":
-		# Standing about with it (Pike in the hub): the fore-end rests in
-		# his other hand, wherever the clip puts it.
-		dir = dir.normalized()
+		# Standing about with it (Pike in the hub): the other hand closes round
+		# the barrel shroud, wherever the clip puts it. The barrel sits above
+		# the grip, so it runs a little below the line between the fists.
+		for i in 3:
+			up = _roll_up(b, hand_up, 1.0)
+			b = (span - up * _grip_rise).normalized()
+		up = _roll_up(b, hand_up, 1.0)
 	else:
-		# Mostly along the support hand, kept level-ish and pointing forward.
-		dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.5 - 0.3 * _w.aim).normalized()
-	_gun.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), gp + Vector3(0, 0.02, 0))
+		# Mostly along the support hand, kept level-ish and pointing forward,
+		# and upright when aiming.
+		b = b.lerp(Vector3(0, -0.1, 1).normalized(), 0.5 - 0.3 * _w.aim).normalized()
+		up = _roll_up(b, hand_up, 0.5 * (1.0 - _w.aim))
+	var basis := Basis.looking_at(b, up)
+	_gun.transform = Transform3D(basis, grip - basis * _grip_at)
+
+
+## The gun's up, square to its barrel: the gun hand's knuckles mixed with
+## straight up by `hand` (0 upright, 1 all the hand's).
+static func _roll_up(barrel: Vector3, knuckles: Vector3, hand: float) -> Vector3:
+	var upright := Vector3.UP - barrel * Vector3.UP.dot(barrel)
+	var want := upright.normalized()
+	var k := knuckles - barrel * knuckles.dot(barrel)
+	if k.length() > 0.004 and hand > 0.0:
+		want = want.lerp(k.normalized(), hand).normalized()
+	if want.length() < 0.1:
+		want = Vector3.FORWARD.cross(barrel).normalized() if absf(barrel.y) < 0.99 else Vector3.BACK
+	return want
 
 
 # ---------------------------------------------------------------- no model
