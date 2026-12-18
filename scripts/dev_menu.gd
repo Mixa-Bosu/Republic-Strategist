@@ -131,6 +131,12 @@ func _ready() -> void:
 		["Dock delivery call", func(): return _radio("delivered"), "Pte Vale radios in a new clone at the dock (just the transmission)."],
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
+	_section(body, "HIGH COMMAND (v0.28)", [
+		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Talk to him at the back of the hub to accept it."],
+		["Navy directive now", func(): return _directive("hc_navy", "offer"), "Commodore Tallis offers a new space directive right away."],
+		["Complete directives", func(): return _directive("", "done"), "Every accepted directive counts as done: rewards, radio call and all."],
+		["Run out the clock", func(): return _directive("", "fail"), "Every accepted directive runs out of time (a failed directive)."],
+	])
 	_section(body, "CREDITS & STORY", [
 		["+1000 credits", _cash, "Free money."],
 		["+100 supplies", _supplies, "Free supplies."],
@@ -363,6 +369,36 @@ func _cycle_fleet() -> String:
 
 
 ## A throwaway space battle against a Separatist world of this tier.
+## High Command directives (v0.28): offer one now, or finish / fail the
+## accepted ones (for real, in the campaign).
+func _directive(id: String, what: String) -> String:
+	var out := []
+	for o in Directives.OFFICERS:
+		if id != "" and o != id:
+			continue
+		var d := Directives.of(o)
+		var who := String(Cast.info(o).name)
+		match what:
+			"offer":
+				if d.state != "idle":
+					out.append("%s already has \"%s\" (%s)." % [who, Directives.title(d), d.state])
+					continue
+				d.next_at = Game._now()
+				Directives._offer(o, d)
+				out.append("%s: %s" % [who, Directives.title(d)] if d.state == "offer" else "%s has nothing that fits right now." % who)
+			"done":
+				if d.state == "active":
+					out.append("Done: %s" % Directives.title(d))
+					Directives._done(o, d)
+			"fail":
+				if d.state == "active":
+					out.append("Failed: %s" % Directives.title(d))
+					d.ends_at = Game._now()
+					Directives._fail(o, d)
+	Game.changed.emit()
+	return "\n".join(out) if not out.is_empty() else "No accepted directive. Talk to Cross or Tallis in the hub and accept one first."
+
+
 func _space_test(tier: String) -> String:
 	var worlds: Array = Game.planets.keys().filter(func(pid): return Game.planets[pid].owner == Game.CIS and Game.planets[pid].get("kind", "") != "station")
 	var core: Array = worlds.filter(func(pid): return pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS)

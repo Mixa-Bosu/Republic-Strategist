@@ -138,6 +138,7 @@ var fallen: Array = []       # clones killed in action (their trooper dicts, wit
 var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
 var admirals := {}           # admiral id -> "dead" / "captured" (see space/admirals.gd)
 var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who lived (they bring a counter)
+var directives := {}         # High Command directives, "army" / "navy" -> state (scripts/directives.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
@@ -224,6 +225,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	generals_down.clear()
 	admirals.clear()
 	admiral_grudge.clear()
+	directives.clear()
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -947,6 +949,7 @@ func _process(delta: float) -> void:
 		if _run_buildings():
 			changed.emit()
 		catch_up(false)
+		Directives.tick(_now(), is_paused())
 	if _save_queued:
 		_save_queued = false
 		save_game()
@@ -1119,6 +1122,7 @@ func _settle_pause(now: float) -> void:
 				pt.ready_at += length
 	for b in battles.values():
 		b.last = maxf(b.last, now)
+	Directives.shift(length)   # High Command's deadlines wait too (v0.28)
 	pause_ready_at = pause_until + PAUSE_COOLDOWN
 	pause_from = 0.0
 	pause_until = 0.0
@@ -1645,11 +1649,12 @@ func _log(text: String, kind := "", info := {}) -> void:
 		missed_radio.append({"kind": kind, "info": d})
 		if missed_radio.size() > 40:
 			missed_radio.pop_front()
-		return
-	if kind != "" and not radio.get_connections().is_empty():
+	elif kind != "" and not radio.get_connections().is_empty():
 		radio.emit(kind, d)
 	else:
 		message.emit(text)
+	if kind != "":
+		Directives.on_event(kind, d)   # High Command directives count these (after the event's own call)
 
 
 ## Which world a radio message is about (for clicking it to fly there).
@@ -2186,6 +2191,8 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
+	if Directives.is_officer(id):
+		return Directives.has_news(id)
 	if not next_plot(id).is_empty():
 		return true
 	if id == "minks" and unmourned() != "":
@@ -2256,7 +2263,7 @@ func save_game() -> void:
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
-		"admiral_grudge": admiral_grudge,
+		"admiral_grudge": admiral_grudge, "directives": directives,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2325,6 +2332,7 @@ func load_game() -> bool:
 	regiments = data.get("regiments", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
+	directives = data.get("directives", {})
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh

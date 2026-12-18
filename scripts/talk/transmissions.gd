@@ -62,7 +62,7 @@ const SPEAKERS := {
 
 ## Typing-blip pitch per speaker, so each one sounds a bit different.
 const PITCH := {"minks": 0.85, "rook": 0.72, "hunker": 1.18, "tessek": 1.0, "vale": 1.06,
-	"chime": 1.22, "pike": 1.1, "torque": 0.9, "sully": 0.95}
+	"chime": 1.22, "pike": 1.1, "torque": 0.9, "sully": 0.95, "hc_army": 0.66, "hc_navy": 0.92}
 
 ## Lines by kind, then by speaker ("*" = anyone).
 const LINES := {
@@ -372,7 +372,7 @@ const KIT_LINES := {
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
-	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined", "kit_self", "kit"]
+	"fighters", "broke", "arrived", "delivered", "healed", "courier", "built", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer"]
 const CATCHUP_MAX := 6
 const MANY := {
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
@@ -436,7 +436,7 @@ static func speaker(kind: String, dead: Callable) -> String:
 
 ## One line for this speaker, filled in from info. Falls back to info.text.
 static func line(kind: String, who: String, info: Dictionary) -> String:
-	var pool: Dictionary = LINES.get(kind, KIT_LINES.get(kind, {}))
+	var pool: Dictionary = LINES.get(kind, KIT_LINES.get(kind, Directives.line_pool(kind)))
 	var opts: Array = pool.get(who, pool.get("*", []))
 	if opts.is_empty():
 		return String(info.get("text", ""))

@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.28 (Dec 18): High Command directives
+Casper picked "Directives from the hub" for the two Republic High Command models.
+- **Two liaison officers in the hub:** Marshal Commander Cross (Army, the black and red High Command armour) and Commodore Tallis (Navy, grey and blue) stand at the big window at the back of the command room, each under a soft downlight. Hover for their name tag; the message icon means a directive is waiting. Their names are placeholders.
+- **Directives:** each officer offers one at a time. Cross sets ground goals (take a named Separatist world on your border, take any two worlds, free a group of prisoners); Tallis sets space goals (win the orbit over a named world, bring down a flagship, hold an orbit or beat off a raid, get intel on a named world). The target is always a Separatist world next to one of yours, and "take a world" never asks for a core world or stronghold.
+- **Talk to them** to hear the brief, ask what High Command pays, accept, or decline. Accepted directives run on a real-time clock (2 to 5 days), and their dialogue tells you how long is left and how far along you are. The name plate shows their record (done, failed, in a row) instead of a relationship bar.
+- **Rewards:** credits and supplies (300 to 900 credits). Every third success in a row with the same officer is a **commendation**: +50%. The officer radios it in right after the event that finished it (your capture call first, then Cross).
+- **No penalty for failing** beyond a frosty call, a broken streak and a 12-hour wait. Declining is free: they come back with something else in 6 hours (never the one you just turned down). You can also call an accepted one off (it counts as failed).
+- **Paused war, paused clock:** deadlines and offers wait while the war is paused, and move on by the length of the pause when it ends.
+- Offers, completions and failures are transmissions (deeper voices for Cross) and join the catch-up radio when you've been away. The first offers come 10 minutes (Cross) and 40 minutes (Tallis) into a campaign.
+- **Dev menu > High Command:** an Army or Navy directive right now, complete the accepted ones, or run out their clock.
+- **Help > High Command** explains it all. The Armour help page now says Recon wears the ARF (v0.27).
+
 ## v0.27 (Dec 18): New rank, new kit: kit transmissions and a regiment per company
 Casper's answers to the v0.25 questions.
 - **"New kit issued" over the radio:** when a promotion adds something to a clone's armour (a pauldron, his rank's markings, a kama, a jump pack...), Lt. Rook tells you from the Armoury ("There's a pauldron and green markings waiting on his bench"). A story clone radios in about his own new kit, in his own voice: Tessek still has his macrobinoculars, Chime thinks they have to send him to the field now, Torque has already fixed the straps. Parts you switched off in the Armoury aren't announced. They join the catch-up radio when you've been away.

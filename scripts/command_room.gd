@@ -221,6 +221,29 @@ func _build_room() -> void:
 		else:
 			rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
 		_crew[e[0]] = rig
+	# High Command's liaison officers at the back wall, opposite you (Casper
+	# picked directives, Dec 18): Army in red, Navy in blue.
+	for e in [["hc_army", -0.32], ["hc_navy", 0.12]]:
+		var ang: float = TAU / RoomDressing.SIDES * float(e[1])
+		var wall := Vector3(-sin(ang), 0, -cos(ang))
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(String(e[0])), false)
+		rig.pose = "behind"
+		rig.position = wall * (RoomDressing.RADIUS - 1.0)
+		add_child(rig)
+		rig.look_at(Vector3(0, rig.position.y, 0), Vector3.UP, true)
+		_crew[e[0]] = rig
+		# They stand against the big window, so a soft downlight from the
+		# room side keeps them from being pure silhouettes.
+		var spot := SpotLight3D.new()
+		spot.light_color = Color("fff1e0").lerp(Color(String(Cast.info(String(e[0])).col)), 0.18)
+		spot.light_energy = 3.0
+		spot.spot_range = 5.0
+		spot.spot_angle = 30.0
+		spot.spot_attenuation = 0.9
+		spot.position = rig.position - wall * 1.6 + Vector3(0, 3.4, 0)
+		add_child(spot)
+		spot.look_at(rig.position + Vector3(0, 1.1, 0))
+		rig.set_meta("spot", spot)
 	Game.changed.connect(_refresh_crew)
 	_refresh_crew()
 

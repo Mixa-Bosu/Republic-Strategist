@@ -125,7 +125,9 @@ func open(char_id: String, where := "") -> void:
 	var plot: Dictionary = Game.next_plot(char_id)
 	if Game.cast_dead(char_id):
 		return
-	if Game.cast_wounded(char_id):
+	if Directives.is_officer(char_id):
+		_talk = Directives.talk(char_id)   # High Command: directives
+	elif Game.cast_wounded(char_id):
 		# Wounded: still around, and he'll tell you all about it.
 		var lines: Array = Talks.HURT.get(char_id, Talks.HURT_ANY)
 		_talk = {"id": "chat", "title": "Wounded", "nodes": {"start": {"say": lines,
@@ -210,6 +212,11 @@ func _set_speaker(who: String) -> void:
 
 func _refresh_plate() -> void:
 	var info := Cast.info(_id)
+	_rel_bar.visible = not Directives.is_officer(_id)
+	if Directives.is_officer(_id):
+		# High Command keeps score in directives, not friendship.
+		_sub.text = "%s  ·  %s" % [info.role, Directives.record(_id)]
+		return
 	var r := Game.rel(_id)
 	_rel_bar.value = r
 	var what := String(_talk.get("title", ""))
@@ -303,7 +310,12 @@ func _choose(i: int) -> void:
 		return
 	if int(o[2]) != 0:
 		_gain_rel(int(o[2]))
-	_go(String(o[1]))
+	var next := String(o[1])
+	if next.begins_with("!"):
+		# An action first ("!accept>ok"), then the node after ">" (High Command).
+		Directives.act(_id, next.substr(1).get_slice(">", 0))
+		next = next.get_slice(">", 1)
+	_go(next)
 
 
 func _advance() -> void:

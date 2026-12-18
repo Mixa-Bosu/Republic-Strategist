@@ -36,6 +36,21 @@ const CAST := {
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
+## Visitors in the hub who aren't Dawnbreaker Company (not in the story menu):
+## the High Command liaison officers (Casper picked directives, Dec 18).
+## Names are placeholders until Casper renames them.
+const GUESTS := {
+	"hc_army": {"name": "Marshal Commander Cross", "short": "Mshl Cmdr Cross", "rank": "marshal", "role": "High Command · Army",
+		"look": "hc_red", "col": "d64545", "start_rel": 0,
+		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "range": "none", "visor": false, "antenna": false},
+		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
+	"hc_navy": {"name": "Commodore Tallis", "short": "Cmdre Tallis", "rank": "commander", "role": "High Command · Navy",
+		"look": "hc_blue", "col": "4f9ae8", "start_rel": 0,
+		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "comms": true, "range": "up", "antenna": false},
+		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
+}
+
+
 ## How a story clone looks right now (v0.25): his 327th kit, his rank's gear and
 ## anything you changed in the Armoury. Before he's in your army (or after he
 ## falls) it's the look from his cast sheet.
@@ -69,7 +84,7 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 
 
 static func info(id: String) -> Dictionary:
-	return CAST.get(id, {})
+	return CAST.get(id, GUESTS.get(id, {}))
 
 
 static func rel_name(v: int) -> String:

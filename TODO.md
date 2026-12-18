@@ -9,7 +9,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits). Another regiment only needs its textures: the kits pick textures by name prefix.
 - [ ] **Ammo pouch texture:** the pouch (ARF, 327th kits, Bly's bandolier) uses the plain kilt sheet as a stand-in. Its own `ammopouch` texture would fix it.
-- [ ] **High Command directives (Casper picked this, Dec 18):** an Army officer (red) and a Navy officer (blue) in the hub set timed goals (ground and space) for rewards. Both models are in the game files since v0.24.
+- [ ] **High Command officer names:** Marshal Commander Cross (Army) and Commodore Tallis (Navy) are placeholder names (v0.28). Casper may want to rename them, or give them a story.
 - [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). The 327th has no engineer, heavy, paratrooper or spec ops models, so those 327th clones wear the 327th trooper.
 
 ## Planned
@@ -38,6 +38,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] More help-library topics as new systems land (each with a small picture).
 - [ ] Swap the remaining emoji in side panels (supply drop 📦, scouting 🔭) for drawn icons like the top bar. (The ship 🚀 and ⚙ are gone as of v0.19.)
 - [ ] More work-talk lines for Rook and Hunker that change with your war progress.
+- [ ] High Command directives, part 2: more directive types (hold a world for 48 h, win a ground battle without losses, escort a convoy), rewards beyond credits (a free ship, a named officer joining, a module schematic), and the officers reacting to your war progress in their small talk.
 - [ ] Transmissions, part 3: Hutt loans due, supply drop ready, and lines that change with your relationship with the speaker. (Per-speaker blips, dock/building calls and click-to-fly are done in v0.20.)
 - [ ] Republic core worlds matter too: if Kamino were ever threatened, dock deliveries slow down.
 - [ ] A "Clear" / filter button on the intel console (only fights, only arrivals).

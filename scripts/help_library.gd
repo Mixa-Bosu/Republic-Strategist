@@ -52,11 +52,17 @@ const TOPICS := [
 		"Army shows your order of battle, ships and promotions. The Armoury (from Army) has every clone's panel: model, rank, class, perks, service record and notes.",
 	]],
 	["Armour and kits", "What your clones wear", [
-		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF, BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Paratrooper (Recon), Spec Ops (Commando), or the Standard kit for everyone else.",
+		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF (also Recon), BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Spec Ops (Commando), or the Standard kit for everyone else. The Paratrooper kit is there to pick by hand.",
 		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters, comms and a rangefinder, a kama from Captain, and a jump pack at the top.",
 		"In the Armoury, click a clone and scroll to [b]Armour & bodygroups[/b]: pick another kit or marking, and switch any part on or off, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
 		"Each company header in the Armoury roster has a [b]Regiment[/b] button: Auto, Unassigned or 327th. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
 		"The story clones of Dawnbreaker Company, and any clone whose tracker unit has \"327\" in its name (or whose company you set to it), wear the [b]327th Star Corps[/b] kits instead. The 327th shows its jobs in paint rather than rank colours: medic red crosses, orange bacta medics, K Company red, Tyto orange.",
+	]],
+	["High Command", "Directives from Cross and Tallis", [
+		"Two Republic High Command liaisons stand at the back of the hub: [color=#d64545]Marshal Commander Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals).",
+		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and their name tag shows the message icon. Talk to them to hear it, ask what it pays, accept or decline.",
+		"Accepted directives run on a real-time clock (2 to 5 days) that stops while the game is paused. Finish in time for credits and supplies; every third success in a row with the same officer is a [b]commendation[/b] (+50%).",
+		"Run out of time and there's no penalty beyond a frosty call and a longer wait for the next one. Declining is free: they come back with something else a few hours later.",
 	]],
 	["Classes and perks", "One perk per rank", [
 		"A clone's class comes from his tracker role (no role means Infantry). Five classes have perk trees so far: Infantry, Military Police, Medic, Spotter and Sniper.",

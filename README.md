@@ -32,6 +32,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **The Hutts** hold Hutt Space (Nal Hutta, Nar Shaddaa, Ylesia, Toydaria). They almost never expand, and their worlds are very heavily guarded.
 - **Space stations** (cyan diamonds) sit between worlds. Only small ships like Mixoo-1 can dock. Each one is a shop: bacta, slicer intel, a hyperdrive tune-up, turbolaser batteries and shield generators.
 - **Veterans:** clones earn XP in battle (1 for fighting, 1 for winning, 1 per kill) and get promoted, up to Captain. **Army > Promotions** lists them with a **Copy for tracker** button so you can update your real ranks. Or tick **Sync ranks & KIA to tracker?** on the difficulty screen: the game writes `clone-army-promotions.json` next to your tracker export, and the tracker's **Import from game** button (Update 2.5) applies the promotions and marks the fallen KIA.
+- **High Command:** Marshal Commander Cross (Army, red) and Commodore Tallis (Navy, blue) stand at the window at the back of the hub. Each offers one **directive** at a time over the radio: take a world on your border, free prisoners, win an orbit, bring down a flagship, get intel. Talk to them to accept or decline. Accepted ones run on a real-time clock (2 to 5 days, stopped while the war is paused) and pay credits and supplies; every third in a row is a commendation (+50%). Failing costs nothing but their patience.
 - **Developer menu:** press F10 (or DEV in the top bar) to fire events on the spot: raids, space battles, escape pods, pirates, wounds, XP, time skips and more. They really happen in your campaign. Its **Test battle** drops you into a ground fight with the class mix, rank and droid count you choose, and nothing from it is kept. **Space test** does the same in space: pick a loose, medium or heavy world and a small, standard or big fleet, and use **SPEED** on the battle map (up to 300x) to watch a whole fight in a minute or two.
 - **Classes and perks:** each clone's class comes from his tracker role (no role = Infantry). Every rank from Lance Corporal up unlocks one perk in his class's tree (trooper panel). Armoury > Classes shows every tree. Infantry, Military Police, Medic, Spotter and Sniper have trees so far.
 - **Daily supply drop:** the first time you play each day you get free credits. Come back on days in a row for more (up to a 7-day streak).
@@ -207,6 +208,7 @@ scripts/intel_console.gd  the intel console at the bottom of the side panel
 scripts/core_worlds_panel.gd  the Separatist core worlds fold-out in the war bar
 scripts/talk/transmissions.gd + transmission_panel.gd  XCOM-style radio messages from your team
 scripts/bodygroups.gd     regiment kits, rank markings and Garry's Mod style bodygroups
+scripts/directives.gd     High Command directives (Cross and Tallis in the hub)
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/models.gd         loads and prepares your 3D models

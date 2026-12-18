@@ -105,7 +105,7 @@ const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt)"], ["lt", "Blue (Lt)"], 
 const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bacta (orange)"], ["kco", "K Company (red)"],
 	["tyto", "Tyto (orange)"], ["bly", "Bly"], ["arc", "ARC helmet"]]
 ## The story cast's kits (from the model each one wore before v0.25).
-const CAST_KIT := {"clone_arc": "327_arc", "clone_pilot": "327_pilot", "clone_arf": "327_arf"}
+const CAST_KIT := {"clone_arc": "327_arc", "clone_pilot": "327_pilot", "clone_arf": "327_arf", "hc_red": "hc_red", "hc_blue": "hc_blue"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
 const HAIR := [
