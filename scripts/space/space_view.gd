@@ -1686,6 +1686,10 @@ func _update_card(b: Dictionary, u: Dictionary) -> void:
 	if SC.is_squadron(u):
 		var home: Dictionary = Game.space.unit_by_id(b, int(u.get("carrier", -1)))
 		rep = "  ·  %s%s" % [SC.SQUADRONS.get(u.kind, {}).get("role", "Squadron"), ("\nFlying from %s" % home.name) if not home.is_empty() else ""]
+		if u.has("wing"):
+			# The carrier's own squadron: its rank, and your clones in the cockpits.
+			var np: int = int(u.get("wing_pilots", 0))
+			rep += "  ·  %s%s" % [SC.WING_RANKS[int(u.get("wing_lvl", 0))][1], ("  ·  %d of your pilots" % np) if np > 0 else ""]
 	elif u.has("admiral"):
 		rep += "\n%s" % Admirals.by_id(u.admiral).name
 	_card_class.text = cls + rep

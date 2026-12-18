@@ -50,6 +50,9 @@ const SPEAKERS := {
 	"admiral_down": ["rook", "hunker", "minks"],
 	"admiral_taken": ["rook", "minks", "hunker"],
 	"admiral_fled": ["rook", "hunker", "minks"],
+	"wing_rank": ["hunker", "minks"],
+	"prisoner_intel": ["rook", "tessek", "minks"],
+	"prisoner_ransom": ["rook", "minks"],
 }
 
 ## Typing-blip pitch per speaker, so each one sounds a bit different.
@@ -281,6 +284,30 @@ const LINES := {
 		],
 		"hunker": ["{admiral} jumped out of {planet} before we could pin the flagship, sir. Slippery one."],
 		"*": ["{admiral} escaped from {planet}."],
+	},
+	"wing_rank": {
+		"hunker": [
+			"{squadron} just made {rank}, sir! Best pilots on {ship}. After me, obviously.",
+			"Mark it down: {squadron} is {rank} now. I taught them everything they ignore.",
+		],
+		"minks": ["{squadron}, flying from {ship}, has earned the rank of {rank}, sir. Good pilots, all of them."],
+		"*": ["{squadron} has earned the rank of {rank}."],
+	},
+	"prisoner_intel": {
+		"rook": [
+			"Intelligence is done with {admiral}. We got what we needed: {worlds}.",
+			"{admiral} talked. They all do. New intel: {worlds}.",
+		],
+		"tessek": ["Report's in from Intelligence, sir. {admiral} gave us {worlds}."],
+		"*": ["Republic Intelligence questioned {admiral}. Intel: {worlds}."],
+	},
+	"prisoner_ransom": {
+		"rook": [
+			"The Hutts paid {credits} for {admiral}. I'd have kept the prisoner. We'll be shooting at that one again.",
+			"{credits} credits, and {admiral} walks. Your call, sir. I'll remember the face.",
+		],
+		"minks": ["The Hutts' payment for {admiral} came through, sir: {credits} credits. Let's hope it was worth it."],
+		"*": ["The Hutts paid {credits} credits for {admiral}."],
 	},
 	"intel_bought": {
 		"vale": ["The Bothans came through, sir. {planet}'s file is updated: {pct}% now.", "Intel on {planet} just came in, sir. {pct}%. Worth every credit."],

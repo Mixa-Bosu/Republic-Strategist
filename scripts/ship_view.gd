@@ -475,6 +475,7 @@ func _tactics_page(a: Dictionary) -> void:
 ## What this carrier can put in the air (v0.23).
 func _flight_deck(a: Dictionary) -> void:
 	var car: Dictionary = SC.CARRIERS[a.ship]
+	_wing_section(a, car)
 	var bays: int = int(car.bays) + (1 if Game.ship_has(a, "flight_deck") else 0)
 	_section("FLIGHT DECK", "%d bays · readied in battle for supplies" % bays)
 	var row := HFlowContainer.new()
@@ -492,11 +493,7 @@ func _flight_deck(a: Dictionary) -> void:
 		bt.tooltip_text = "%s  ·  %s\n%s\n%d craft  ·  %d supplies  ·  on the deck for %s%s" % [st.name, sq.role, sq.about, int(st.craft), int(sq.supplies),
 			GS.duration_text(float(sq.prep)), ("\nNeeds the %s module." % Galaxy.module_name(sq.needs)) if locked else ""]
 		row.add_child(bt)
-	var extras := []
-	if car.has("ready"):
-		extras.append("One %s flight waits on deck at the start of every battle, free." % SC.SQUADRONS[car.ready].short)
-	extras.append("Pick a squadron in battle: the deck crews ready it, then it launches as one group you command. Lost craft are gone for good; a squadron that docks is repaired and topped up for supplies.")
-	_right.add_child(UITheme.label(" ".join(extras), 12, UITheme.MUTED, true))
+	_right.add_child(UITheme.label("Pick a squadron in battle: the deck crews ready it, then it launches as one group you command. Lost craft are gone for good; a squadron that docks is repaired and topped up for supplies.", 12, UITheme.MUTED, true))
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 10)
 	_right.add_child(brow)
@@ -507,6 +504,95 @@ func _flight_deck(a: Dictionary) -> void:
 		_rebuild())
 	bb.tooltip_text = "How many supplies AUTO (and your captains while you're away) may spend on squadrons in one battle. Click to change: 0, 30, 60 or 120."
 	brow.add_child(bb)
+
+
+## The ship's own squadron (Casper, v0.23.1): it launches free at the start
+## of every battle, keeps its name and rank, and can be flown by your own
+## Pilot clones (optional).
+func _wing_section(a: Dictionary, car: Dictionary) -> void:
+	var w: Dictionary = Game.wing_of(a)
+	if w.is_empty():
+		return
+	var xp := int(w.get("xp", 0))
+	var lvl: int = SC.wing_level(xp)
+	_section("DEDICATED SQUADRON", "launches free at the start of every battle")
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	_right.add_child(head)
+	var nm := UITheme.label(String(w.name).to_upper(), 20, UITheme.GOLD)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(nm)
+	head.add_child(UITheme.label("%s %s" % ["★".repeat(lvl) + "☆".repeat(SC.WING_RANKS.size() - 1 - lvl), SC.WING_RANKS[lvl][1]], 15, UITheme.GOLD))
+	var rb := UITheme.button("Rename", func(): _rename_wing(a))
+	rb.add_theme_font_size_override("font_size", 12)
+	head.add_child(rb)
+	if lvl < SC.WING_RANKS.size() - 1:
+		var lo: int = SC.WING_RANKS[lvl][0]
+		var hi: int = SC.WING_RANKS[lvl + 1][0]
+		_right.add_child(_bar(float(xp - lo) / float(hi - lo), UITheme.GOLD, 6))
+	var flying: Array = Game.wing_pilots(a, true)
+	var seats: int = Game.wing_seats(a)
+	var boost: float = (1.0 + SC.WING_RANK_BONUS * lvl) * (1.0 + SC.WING_PILOTS * minf(1.0, float(flying.size()) / float(maxi(1, seats)))) - 1.0
+	_right.add_child(UITheme.label("%d battle%s  ·  %d kill%s  ·  +%d%% firepower and toughness%s" % [int(w.get("battles", 0)), "" if int(w.get("battles", 0)) == 1 else "s",
+		int(w.get("kills", 0)), "" if int(w.get("kills", 0)) == 1 else "s", int(round(boost * 100.0)),
+		("  ·  %d XP to %s" % [int(SC.WING_RANKS[lvl + 1][0]) - xp, SC.WING_RANKS[lvl + 1][1]]) if lvl < SC.WING_RANKS.size() - 1 else ""], 12, UITheme.TEXT, true))
+	# What it flies.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_right.add_child(row)
+	for k in car.types:
+		var sq: Dictionary = SC.SQUADRONS[k]
+		var locked: bool = sq.has("needs") and not Game.ship_has(a, sq.needs)
+		var bt := ShipButton.new(String(k), "", 62)
+		bt.caption = "LOCKED" if locked else sq.short
+		bt.locked = locked
+		bt.active = k == w.kind
+		bt.accent = UITheme.GOLD
+		bt.tooltip_text = "%s fly %ss: %s%s" % [w.name, sq.short, sq.about, ("\nNeeds the %s module." % Galaxy.module_name(sq.needs)) if locked else ""]
+		bt.pressed.connect(func(): _toast(Game.set_wing_kind(a, String(k))))
+		row.add_child(bt)
+	# Who flies it.
+	var assigned: Array = Game.wing_pilots(a)
+	_right.add_child(UITheme.label("PILOTS  %d / %d   (optional)" % [assigned.size(), seats], 13, UITheme.ORANGE))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	_right.add_child(flow)
+	for t in assigned:
+		var chip := _tag(t)
+		chip.mouse_filter = Control.MOUSE_FILTER_STOP
+		chip.tooltip_text = "%s flies with %s%s. Click to stand him down." % [t.name, w.name, " (wounded: grounded until he's patched up)" if t.get("wounded", false) else ""]
+		chip.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				Game.unassign_pilot(a, int(t.uid)))
+		flow.add_child(chip)
+	var spare: Array = Game.pilot_candidates(a)
+	if assigned.size() < seats:
+		for t in spare:
+			var ab := UITheme.button("+ %s" % t.name, func(): _toast(Game.assign_pilot(a, int(t.uid))))
+			ab.add_theme_font_size_override("font_size", 12)
+			ab.tooltip_text = "Assign %s to %s." % [t.name, w.name]
+			flow.add_child(ab)
+	var note := "Each pilot aboard makes the squadron hit harder and last longer (up to +%d%% with every cockpit filled), and earns XP for flying. The ground rule applies: a pilot who is shot down is wounded the first time, and can be killed after that." % int(SC.WING_PILOTS * 100.0)
+	if assigned.is_empty() and spare.is_empty():
+		note = "Optional: clones with the Pilot role in your tracker can fly with this squadron while they are aboard this ship. " + note
+	_right.add_child(UITheme.label(note, 12, UITheme.MUTED, true))
+
+
+func _rename_wing(a: Dictionary) -> void:
+	var w: Dictionary = Game.wing_of(a)
+	_popup_at(Vector2(size.x - 560, 200), func(col: VBoxContainer):
+		col.add_child(UITheme.label("RENAME SQUADRON", 14, UITheme.ORANGE))
+		var e := LineEdit.new()
+		e.text = w.name
+		e.custom_minimum_size.x = 300
+		col.add_child(e)
+		var ok := func(_t = ""):
+			Game.rename_wing(a, e.text)
+			_popup.visible = false
+		e.text_submitted.connect(ok)
+		col.add_child(UITheme.button("Save name", ok))
+		e.grab_focus.call_deferred())
 
 
 # ---- service page

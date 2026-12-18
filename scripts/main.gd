@@ -28,6 +28,7 @@ var help_library: HelpLibrary
 var _help: PanelContainer
 var _help_text: RichTextLabel
 var hail: Control
+var brig: Control
 var _alert: PanelContainer
 var _landing_pick: OptionButton
 var _away_panel: PanelContainer
@@ -61,7 +62,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel]:
+		for c in [army_screen, armoury, logistics, rook, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -131,6 +132,15 @@ func _ready() -> void:
 	logistics.hide()
 	_ui.add_child(logistics)
 	room.logistics_requested.connect(func(): logistics.open())
+	# The brig: a captured admiral waits for your decision (v0.23.1).
+	brig = preload("res://scripts/brig_panel.gd").new()
+	brig.hide()
+	_ui.add_child(brig)
+	room.brig_requested.connect(func(): brig.open())
+	Game.prisoner_taken.connect(func(_id):
+		# Only pop up over the command room; otherwise the Brig button waits.
+		if room.visible and not room.covered.call():
+			brig.open())
 	rook = preload("res://scripts/minks_panel.gd").new()
 	rook.hide()
 	_ui.add_child(rook)

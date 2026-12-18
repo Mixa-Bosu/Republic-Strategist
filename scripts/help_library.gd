@@ -91,12 +91,16 @@ const TOPICS := [
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
 		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",
 		"A squadron that never launched is refunded in full. Squadrons that survive a won battle give half their supplies back. If the carrier's hangar hardpoint is destroyed, nothing more launches from her.",
-		"With AUTO on (or while you're away) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle. Each Venator also keeps one ARC-170 flight on deck, free, at the start of every battle.",
+		"With AUTO on (or while you're away) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
+		"[b]Dedicated squadron[/b]: every Venator and command ship has her own named squadron. It launches free at the start of each battle, keeps its name, and earns ranks (Green, Blooded, Veteran, Ace) that make it hit harder and last longer. Choose what it flies on the ship's Tactics page.",
+		"[b]Your own pilots[/b] (optional): clones with the Pilot role in your tracker can be assigned to the dedicated squadron of the ship they're aboard. A full roster adds up to +25%, and they earn XP for flying. The ground rule applies: a pilot who is shot down is wounded the first time, and can be killed after that (15% in a win, 35% in a loss, halved with a med bay aboard).",
 	]],
 	["Enemy admirals", "Named flagships and what they do", [
 		"Heavily defended worlds have a named admiral on the flagship. Some are droids, some aren't. At 75% intel their name and habit show on the world's panel before you attack.",
 		"Each one fights differently: one makes every ship a veteran, one shields the flagship behind escorts, one runs when the hull gets low, one has a tougher flagship, one comes out to hunt, one floods the sky with fighters.",
 		"Break the flagship and the admiral may go down with it, get away in a pod, or be taken alive if the flagship is only crippled when you win. There's a bounty either way.",
+		"[b]An admiral who gets away remembers how you won.[/b] Next time they bring a counter: extra flak and gunboats if your fighters did the work, a closer escort if you rushed the flagship, a longer orbit hold, a tougher shield projector, or stronger shields all round. The world's panel warns you at 75% intel.",
+		"[b]The brig[/b]: a captured admiral waits for your decision (the Brig button appears in the top bar). Hand them to Republic Intelligence for full intel on a Separatist core world and a good deal on two more, or ransom them through the Hutts for credits. A ransomed admiral goes back to the war holding a grudge.",
 		"After a win with two or more of your ships, the one that did the most gets [b]ship of the battle[/b]: extra reputation and a mark on her record.",
 	]],
 	["Ships", "Modules, fleets and reputation", [

@@ -22,6 +22,7 @@ signal defence_requested(pid: String)
 signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
+signal brig_requested
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -66,6 +67,7 @@ var _forecast_hover := false
 var _forecast_out := 0.0
 var _credits_label: Label
 var _supplies_btn: Button
+var _brig_btn: Button
 var _dock_label: Label
 var _panel_title: Label
 var _panel_body: RichTextLabel
@@ -784,6 +786,12 @@ func _build_hud() -> void:
 	var logi := UITheme.button("Logistics", func(): logistics_requested.emit())
 	logi.set_meta("help", "Supplies, building upkeep, branded parts, Hutt loans and how your worlds feel about you.")
 	row.add_child(logi)
+	# Only there while an admiral sits in your brig (v0.23.1).
+	_brig_btn = UITheme.button("Brig", func(): brig_requested.emit())
+	_brig_btn.add_theme_color_override("font_color", UITheme.GOLD)
+	_brig_btn.set_meta("help", "A captured Separatist admiral is waiting in your brig. Hand them to Republic Intelligence, or ransom them through the Hutts.")
+	_brig_btn.visible = false
+	row.add_child(_brig_btn)
 	row.add_child(UITheme.button("Galaxy", show_galaxy))
 	row.add_child(UITheme.button("◎ Focus", focus_home))
 	row.add_child(UITheme.button("Sync", func(): import_requested.emit()))
@@ -1031,6 +1039,10 @@ func _refresh_hud() -> void:
 	_credits_label.text = "%d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
 	_credits_label.set_meta("help", "Credits, and what your worlds pay every 30 minutes.")
 	_credits_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if _brig_btn:
+		var held: int = Game.prisoners().size()
+		_brig_btn.visible = held > 0
+		_brig_btn.text = "Brig (%d)" % held
 	if _supplies_btn:
 		var debt: int = Game.econ.debt()
 		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
@@ -1600,6 +1612,10 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			al.mouse_filter = Control.MOUSE_FILTER_PASS
 			_army_list.add_child(al)
 			_army_list.add_child(UITheme.label("%s  ·  %s: %s" % [adm.who, tr.name, tr.about], 11, UITheme.MUTED, true))
+			var gr: Dictionary = Game.admiral_grudge.get(adm.id, {})
+			if not gr.is_empty():
+				var cn: Dictionary = Admirals.COUNTERS.get(gr.get("how", "guns"), Admirals.COUNTERS.guns)
+				_army_list.add_child(UITheme.label("Has met you before (%s). %s: %s" % [gr.get("at", "?"), cn.name, cn.about], 11, UITheme.ACCENT, true))
 	else:
 		_army_list.add_child(_unknown_line("Commander", 75))
 	if known >= 100:

@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.23.1 (Dec 18): Dedicated squadrons, admirals with a grudge, the brig
+Three ideas Casper approved on top of part 2.
+- **Dedicated squadron:** every Venator and command ship now has her own named squadron (Dawn Squadron, Ember Squadron, ...). It replaces the plain ready flight: it launches free at the start of every battle, keeps its name from battle to battle and earns ranks: **Green, Blooded, Veteran, Ace**, each worth +12% firepower and toughness. On the ship's **Tactics** page you can rename it and choose what it flies (ARC-170s, V-19s, V-wings, or Y-wings with an Ordnance bay).
+- **Your own pilots, if you want them:** clones with the **Pilot** role in your tracker can be assigned to the dedicated squadron of the ship they are aboard (click **+ name** on the Tactics page, click a pilot to stand him down). It is optional: the squadron flies without them. Each pilot aboard adds to the squadron (up to +25% with every cockpit filled), and they earn XP toward promotion for every battle flown.
+  - **The ground rule applies** (Casper): a pilot who is shot down is wounded the first time; after that he can be killed (15% in a win, 35% in a loss, halved with a med bay aboard). Your clones are the squadron's best, so they go down less often than the craft around them, and a squadron with your clones in it turns for home at half strength instead of a third. Wounded pilots are grounded until patched up.
+  - A squadron that is wiped out keeps its name but loses a quarter of its experience.
+  - Sgt Hunker radios in when a squadron earns a rank, and the battle result lists who flew and who was shot down.
+- **Admirals with a grudge:** an admiral who gets away (in a pod, with the flagship, or ransomed) remembers how you won. Next time you meet, they bring a counter:
+  - your **fighters** did the work: every ship carries extra flak, and two more gunboats fly escort;
+  - you **rushed the flagship**: another frigate guards it and escorts soak more;
+  - you **held orbit**: it takes half as long again;
+  - you **dropped the shield**: the projector is twice as tough;
+  - you simply **outgunned** them: 20% more shields across the fleet.
+  - With 75% intel the world's panel warns you ("Has met you before (Serenno). Flak screen: ...").
+- **The brig:** a captured admiral now waits for your decision. A gold **Brig** button appears in the top bar, and Lt. Rook makes his report:
+  - **Hand to Republic Intelligence:** full intel on the Separatist core world or fortress you know least about, and +50% on two more. They never come back.
+  - **Ransom through the Hutts:** 800 credits (450 for a droid's memory core). The admiral returns to the war with a grudge.
+  - Or decide later.
+- **Developer menu:** a Squadrons & Admirals section: add four test pilots to your first carrier, put an admiral in your brig, give every admiral a grudge, or give your squadron XP.
+
 ## v0.23 (Dec 18): Space overhaul, part 2: fighter squadrons, admirals, ship of the battle
 The second of six parts of Casper's space battle overhaul.
 - **Flight decks:** select a Venator (or a command ship) in a space battle and the **flight deck** opens above the fleet strip. Pick a squadron, pay for it in **supplies**, and the deck crews ready it ("pilots to their ships!") for a few minutes. Then it launches out of the hangar as one group that you command like any other ship.

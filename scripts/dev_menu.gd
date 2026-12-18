@@ -98,6 +98,12 @@ func _ready() -> void:
 	])
 	var tsec: Node = body.get_child(body.get_child_count() - 1)
 	_fleet_btn = tsec.get_child(1).get_child(3)
+	_section(body, "SQUADRONS & ADMIRALS (v0.23.1)", [
+		["Add 4 pilots", _add_pilots, "Four throwaway Pilot clones board your first carrier, to try assigning pilots to her dedicated squadron (Ships tab, Tactics)."],
+		["Capture an admiral", _capture_admiral, "A Separatist admiral lands in your brig: hand them to Intelligence or ransom them."],
+		["Admiral grudge", _grudge, "Every living admiral remembers being beaten by your fighters and brings the counter next time."],
+		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP."],
+	])
 	_section(body, "PIRATES & HUTTS", [
 		["Pirate hail", func(): return _pirates("interdict"), "Pirates pull your first ship out of hyperspace and hail it."],
 		["Boarding party", func(): return _pirates("board"), "Pirates try to board your first ship."],
@@ -453,6 +459,59 @@ func _xp() -> String:
 		Game.award_xp(c.t, 5)
 		n += 1
 	return "%d clones got 5 XP." % n
+
+
+func _first_carrier() -> Dictionary:
+	for a in _ships():
+		if Game.space.is_carrier(a.ship):
+			return a
+	return {}
+
+
+func _add_pilots() -> String:
+	var a := _first_carrier()
+	if a.is_empty():
+		return "You need a Venator or a command ship."
+	var sq: Dictionary = Game.make_clone_squad()
+	sq.name = "Test pilots"
+	sq.troopers = sq.troopers.slice(0, 4)
+	for t in sq.troopers:
+		t.role = "Pilot"
+	Game._tag(sq)
+	a.squads.append(sq)
+	Game.changed.emit()
+	return "Four pilots boarded %s. Assign them on her Tactics page." % a.name
+
+
+func _capture_admiral() -> String:
+	for adm in Admirals.LIST:
+		if not Game.admirals.has(adm.id):
+			Game.admirals[adm.id] = "captured"
+			Game.admiral_grudge[adm.id] = {"how": "fighters", "at": "the dev menu"}
+			Game.changed.emit()
+			Game.prisoner_taken.emit(adm.id)
+			return "%s is in your brig." % adm.name
+	return "No admirals left to capture."
+
+
+func _grudge() -> String:
+	var n := 0
+	for adm in Admirals.LIST:
+		if not Game.admirals.has(adm.id):
+			Game.admiral_grudge[adm.id] = {"how": "fighters", "at": "the dev menu"}
+			n += 1
+	Game.changed.emit()
+	return "%d admirals now expect your fighters." % n
+
+
+func _wing_xp() -> String:
+	var a := _first_carrier()
+	if a.is_empty():
+		return "You need a Venator or a command ship."
+	var w: Dictionary = Game.wing_of(a)
+	w.xp = int(w.get("xp", 0)) + 5
+	Game.changed.emit()
+	return "%s: %d XP (%s)." % [w.name, int(w.xp), Game.space.wing_rank(int(w.xp))]
 
 
 func _wound() -> String:

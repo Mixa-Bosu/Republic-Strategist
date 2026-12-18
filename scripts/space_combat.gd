@@ -154,6 +154,14 @@ const DOCK_RANGE := 70.0           # a squadron this close to its carrier lands
 const TRACKING := {"capital": 0.15, "station": 0.3, "medium": 0.3, "small": 0.9}
 const SQ_REFUND := 0.5             # supplies back for a squadron you stand down (by craft left)
 const SQ_NAMES := ["Blue", "Gold", "Red", "Green", "Grey", "Amber", "Cobalt", "Lancer", "Talon", "Ember", "Javelin", "Kestrel"]
+## A carrier's own squadron (Casper, v0.23.1): it keeps its name from battle
+## to battle and earns ranks. Each rank is worth this much firepower and
+## toughness; a full roster of your own Pilot clones is worth WING_PILOTS more.
+const WING_RANKS := [[0, "Green"], [6, "Blooded"], [15, "Veteran"], [30, "Ace"]]
+const WING_RANK_BONUS := 0.12
+const WING_PILOTS := 0.25
+const WING_NAMES := ["Dawn", "Ember", "Lantern", "Kestrel", "Vanguard", "Tempest", "Halo", "Corsair", "Anvil", "Wraith"]
+
 ## The most squadrons the Separatists keep in the air at once.
 const SQ_CAP := 12
 const AUTO_BUDGETS := [0, 30, 60, 120]   # supplies AUTO may spend on squadrons in one battle
@@ -470,6 +478,18 @@ static func is_squadron(u: Dictionary) -> bool:
 	return int(u.get("craft_max", 0)) > 0
 
 
+static func wing_level(xp: int) -> int:
+	var lvl := 0
+	for i in WING_RANKS.size():
+		if xp >= int(WING_RANKS[i][0]):
+			lvl = i
+	return lvl
+
+
+static func wing_rank(xp: int) -> String:
+	return WING_RANKS[wing_level(xp)][1]
+
+
 static func is_carrier(kind: String) -> bool:
 	return CARRIERS.has(kind)
 
@@ -488,8 +508,16 @@ func _fit_hangar(u: Dictionary, a: Dictionary = {}) -> void:
 		if g.ship_has(a, "flight_deck"):
 			h.bays += 1
 			h.rate = 1.25
-	if c.has("ready"):
-		# The ship's own ready flight: on the deck, no charge.
+		# Her own squadron waits on the deck: no charge, and it keeps its
+		# name, rank and pilots between battles.
+		var w: Dictionary = g.wing_of(a)
+		if not w.is_empty():
+			var wk: String = w.kind
+			if not wk in c.types or (SQUADRONS[wk].has("needs") and not h.bomber):
+				wk = c.get("ready", c.types[0])
+			h.queue.append({"kind": wk, "left": 0.0, "prep": 1.0, "paid": 0, "free": true, "wing": true, "name": w.name})
+	elif c.has("ready"):
+		# The ship's ready flight: on the deck, no charge.
 		h.queue.append({"kind": c.ready, "left": 0.0, "prep": 1.0, "paid": 0, "free": true})
 	u.hangar = h
 
@@ -613,6 +641,8 @@ func _launch_squadron(b: Dictionary, u: Dictionary, e: Dictionary) -> Dictionary
 		# A famous ship's pilots are better pilots.
 		sq.rep_level = int(u.get("rep_level", 0))
 		sq.dph *= 1.0 + 0.1 * int(sq.rep_level)
+		if e.get("wing", false) and u.has("army_id"):
+			_wing_up(b, u, sq)
 	else:
 		sq = _enemy_unit(u.side, kind, pos, int(u.get("xp", 0)), extra)
 	sq.launched = b.last
@@ -624,6 +654,29 @@ func _launch_squadron(b: Dictionary, u: Dictionary, e: Dictionary) -> Dictionary
 	else:
 		_log(b, "%s launches %s." % [u.name, _a(stats(kind).name.to_lower())])
 	return sq
+
+
+## The carrier's own squadron takes off: its rank and the clones flying
+## with it make it better than a scratch squadron.
+func _wing_up(b: Dictionary, u: Dictionary, sq: Dictionary) -> void:
+	var a: Dictionary = g.army_by_id(u.army_id)
+	var w: Dictionary = a.get("wing", {})
+	if w.is_empty():
+		return
+	sq.wing = int(u.army_id)
+	var lvl := wing_level(int(w.get("xp", 0)))
+	var flying: Array = g.wing_pilots(a, true)
+	var boost: float = (1.0 + WING_RANK_BONUS * lvl) * (1.0 + WING_PILOTS * minf(1.0, float(flying.size()) / float(sq.craft_max)))
+	sq.dph *= boost
+	sq.max_hull *= boost
+	sq.hull = sq.max_hull
+	sq.wing_lvl = lvl
+	if not b.has("wings"):
+		b.wings = {}
+	var key := str(int(u.army_id))
+	if not b.wings.has(key):
+		b.wings[key] = {"pilots": flying.map(func(t): return int(t.uid)), "kills": 0, "lost": 0}
+	sq.wing_pilots = b.wings[key].pilots.size()
 
 
 ## The ship a squadron goes home to: its own carrier, or (if she's gone) the
@@ -664,8 +717,15 @@ func _dock(b: Dictionary, u: Dictionary, home: Dictionary) -> void:
 			cost = 0
 	var prep: float = float(SQUADRONS.get(u.kind, {}).get("prep", 600.0)) / float(home.hangar.get("rate", 1.0))
 	var rearm: float = clampf(prep * (0.25 + 0.75 * float(full - left) / full), 120.0, prep)
-	home.hangar.queue.append({"kind": u.kind, "left": rearm, "prep": rearm, "paid": int(u.get("paid", 0)) + cost,
-		"name": u.name, "craft": left + fresh, "rearm": true})
+	var entry := {"kind": u.kind, "left": rearm, "prep": rearm, "paid": int(u.get("paid", 0)) + cost,
+		"name": u.name, "craft": left + fresh, "rearm": true}
+	if u.has("wing"):
+		entry.wing = true
+		var rec: Dictionary = b.get("wings", {}).get(str(int(u.wing)), {})
+		if not rec.is_empty():
+			rec.lost = maxi(int(rec.lost), full - left)   # its worst sortie
+			u.wing_counted = true
+	home.hangar.queue.append(entry)
 	if u.side == g.REPUBLIC:
 		var add := ""
 		if fresh > 0:
@@ -778,6 +838,60 @@ func _apply_admiral(b: Dictionary, adm: Dictionary) -> void:
 	var t: Dictionary = Admirals.TRAITS[tr]
 	_log(b, "%s commands their fleet. %s: %s" % [adm.name, t.name, t.about])
 	_log(b, "%s: \"%s\"" % [adm.short, adm.taunt])
+	_apply_grudge(b, adm, flag)
+
+
+## An admiral who got away from you once has thought about why they lost
+## (Casper, v0.23.1): they bring a counter to the way you won.
+func _apply_grudge(b: Dictionary, adm: Dictionary, flag: Dictionary) -> void:
+	var gr: Dictionary = g.admiral_grudge.get(adm.id, {})
+	if gr.is_empty() or b.get("test", false):
+		return
+	var how: String = gr.get("how", "guns")
+	var sid: int = int(b.get("goals", {}).get("shield", -1))
+	if how == "shield" and unit_by_id(b, sid).is_empty():
+		how = "guns"
+	if how == "orbit" and not b.get("goals", {}).has("orbit_need"):
+		how = "guns"
+	var xp: int = int(flag.get("xp", 0))
+	match how:
+		"fighters":
+			for u in b.units:
+				if u.side != g.REPUBLIC and not stats(u.kind).get("fighter", false):
+					u.flak_up = true
+			for dx in [-140.0, 140.0]:
+				b.units.append(_enemy_unit(flag.side, "gunboat", flag.pos + Vector2(dx, 70.0 if b.get("rep_top", true) else -70.0), xp))
+		"flagship":
+			b.screen_add = 0.2
+			b.units.append(_enemy_unit(flag.side, "munificent", flag.pos + Vector2(160.0, 0.0), xp))
+		"orbit":
+			b.goals.orbit_need = float(b.goals.orbit_need) * 1.5
+		"shield":
+			var proj := unit_by_id(b, sid)
+			proj.max_hull *= 2.0
+			proj.hull = proj.max_hull
+		_:
+			for u in b.units:
+				if u.side != g.REPUBLIC and u.max_shield > 0.0:
+					u.max_shield *= 1.2
+					u.shield = u.max_shield
+	b.adm_counter = how
+	var c: Dictionary = Admirals.COUNTERS[how]
+	_log(b, "%s has met you before, at %s. %s: %s" % [adm.short, gr.get("at", "another world"), c.name, c.about])
+
+
+## How you beat them, for an admiral who lives to remember it.
+func _won_how(b: Dictionary) -> String:
+	var goals: Dictionary = b.get("goals", {})
+	if float(b.get("rep_dealt", 0.0)) > 0.0 and float(b.get("sq_dealt", 0.0)) / float(b.rep_dealt) >= 0.3:
+		return "fighters"
+	if goals.get("orbit_won", false):
+		return "orbit"
+	if goals.get("shield_down", false):
+		return "shield"
+	if goals.get("flag_down", false) or goals.get("flag_fled", false):
+		return "flagship"
+	return "guns"
 
 
 func admiral_of(b: Dictionary) -> Dictionary:
@@ -1252,6 +1366,8 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 	if small and not fighter:
 		var track: float = TRACKING.get(cls_of(u.kind), 0.3)
 		dmg *= minf(1.2, track * 4.0) if _active(b, u, "flak") else track
+		if u.get("flak_up", false):
+			dmg *= 2.5   # an admiral who has met your fighters before
 	elif small:
 		dmg *= float(stats(u.kind).get("dogfight", 1.0))    # fighter against fighter
 	elif fighter:
@@ -1281,9 +1397,10 @@ func screen(b: Dictionary, flag: Dictionary) -> float:
 	for f in alive(b, flag.side):
 		if f.id != flag.id and is_big(f.kind) and f.pos.distance_to(flag.pos) < SCREEN_RANGE:
 			n += 1
+	var extra: float = float(b.get("screen_add", 0.0))
 	if flag.has("admiral") and b.get("adm_trait", "") == "calculating":
-		return minf(0.8, 0.2 * n)
-	return minf(0.6, SCREEN_PER * n)
+		return minf(0.85, 0.2 * n + extra)
+	return minf(0.6 + extra, SCREEN_PER * n + extra)
 
 
 ## Damage lands: shields soak it first, what gets through hits the hull and
@@ -1300,12 +1417,22 @@ func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: i
 		var home := unit_by_id(b, int(src.carrier))
 		if not home.is_empty():
 			who = home
-	who.dealt = float(who.get("dealt", 0.0)) + minf(dmg, target.hull + soak)
+	var landed: float = minf(dmg, target.hull + soak)
+	who.dealt = float(who.get("dealt", 0.0)) + landed
+	if src.get("side", "") == g.REPUBLIC:
+		# (For an admiral who gets away: how much of this was fighters?)
+		b.rep_dealt = float(b.get("rep_dealt", 0.0)) + landed
+		if src.has("carrier"):
+			b.sq_dealt = float(b.get("sq_dealt", 0.0)) + landed
 	if through <= 0.0:
 		return
 	target.hull -= through
 	if target.hull <= 0.0 and not stats(target.kind).get("fighter", false):
 		who.kills = int(who.get("kills", 0)) + 1
+	if target.hull <= 0.0 and src.has("wing"):
+		var rec: Dictionary = b.get("wings", {}).get(str(int(src.wing)), {})
+		if not rec.is_empty():
+			rec.kills = int(rec.kills) + 1
 	var hps: Array = target.get("hps", [])
 	if not hps.is_empty():
 		var h := {}
@@ -1514,7 +1641,10 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 			continue   # an order you gave by hand stands (until it's done)
 		if is_squadron(u):
 			# Shot to pieces: back to the deck to repair and rearm.
-			if craft_left(u) * 3 <= int(u.craft_max) and u.has("carrier") and not _home_carrier(b, u).is_empty():
+			# Down to a third of its craft, a squadron heads home. One with your
+			# own clones in the cockpits turns back sooner, at half.
+			var thin: int = 2 if int(u.get("wing_pilots", 0)) > 0 else 3
+			if craft_left(u) * thin <= int(u.craft_max) and u.has("carrier") and not _home_carrier(b, u).is_empty():
 				if o != "dock":
 					u.order = {"type": "dock"}
 				continue
@@ -1673,6 +1803,7 @@ func _finish(b: Dictionary) -> void:
 	if sq_back > 0:
 		result.lines.append("Squadrons recovered: +%d supplies." % sq_back)
 	_award(b, won, result)
+	_wings_home(b, won, result)
 	_admiral_fate(b, won, result)
 	g.space_results[b.key] = result
 	# Pods still drifting reach the nearest world.
@@ -1767,6 +1898,45 @@ func _award(b: Dictionary, won: bool, result: Dictionary) -> void:
 	g.ship_rep_gain(a, 2)
 
 
+## The carriers' own squadrons after the fight: experience for the squadron
+## and its pilots, and the ground rule for anyone who was shot down.
+func _wings_home(b: Dictionary, won: bool, result: Dictionary) -> void:
+	for key in b.get("wings", {}):
+		var a: Dictionary = g.army_by_id(int(key))
+		if a.is_empty() or not a.has("wing"):
+			continue
+		var w: Dictionary = a.wing
+		var rec: Dictionary = b.wings[key]
+		var last := {}
+		for u in b.units:
+			if int(u.get("wing", -1)) == int(key):
+				last = u
+		if last.is_empty():
+			continue
+		var full: int = int(last.craft_max)
+		var left: int = craft_left(last) if last.hull > 0.0 else 0
+		if not last.get("wing_counted", false):
+			rec.lost = maxi(int(rec.lost), full - left)
+		var before := wing_level(int(w.get("xp", 0)))
+		if left <= 0:
+			# Wiped out: the name lives on, but it's rebuilt around replacements.
+			w.xp = int(int(w.get("xp", 0)) * 0.75)
+			result.lines.append("%s was wiped out. It will be rebuilt around replacements." % w.name)
+		else:
+			w.xp = int(w.get("xp", 0)) + 1 + (2 if won else 0) + mini(3, int(rec.kills))
+		w.battles = int(w.get("battles", 0)) + 1
+		w.kills = int(w.get("kills", 0)) + int(rec.kills)
+		var now := wing_level(int(w.xp))
+		if now > before:
+			result.lines.append("%s is now %s." % [w.name, WING_RANKS[now][1]])
+			g._report("%s, flying from %s, has earned the rank of %s." % [w.name, a.name, WING_RANKS[now][1]], "wing_rank", {"squadron": w.name, "ship": a.name, "rank": WING_RANKS[now][1]})
+		# How likely each of your pilots was among those shot down: everyone
+		# if the squadron was wiped out, otherwise a share of its worst sortie
+		# (your clones are its best pilots, so they go down less than the rest).
+		var shot: float = 1.0 if left <= 0 else 0.6 * clampf(float(rec.lost) / float(maxi(1, full)), 0.0, 1.0)
+		result.lines.append_array(g.wing_after(a, rec.pilots, shot, won, b))
+
+
 ## What became of their admiral once the fight is over.
 func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 	var adm := admiral_of(b)
@@ -1779,17 +1949,17 @@ func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 		# Went up with the ship. People sometimes make it to a pod; droids don't.
 		if not adm.droid and randf() < 0.4:
 			result.lines.append("%s got away in an escape pod." % adm.name)
-			g.admiral_fate(adm.id, "fled", b)
+			g.admiral_fate(adm.id, "fled", b, _won_how(b) if won else "")
 		else:
 			result.lines.append("%s went down with the flagship. Bounty: +%d credits." % [adm.name, Admirals.BOUNTY])
 			g.admiral_fate(adm.id, "dead", b)
 	elif f.get("crippled", false) and won:
 		var what := "Her memory core is ours" if adm.droid else "Taken alive"
 		result.lines.append("%s: %s was aboard the crippled flagship. +%d credits." % [what, adm.name, Admirals.CAPTURE_BOUNTY])
-		g.admiral_fate(adm.id, "captured", b)
+		g.admiral_fate(adm.id, "captured", b, _won_how(b))
 	elif f.get("escaped", false) or b.get("goals", {}).get("flag_fled", false):
 		result.lines.append("%s got away with the flagship." % adm.name)
-		g.admiral_fate(adm.id, "fled", b)
+		g.admiral_fate(adm.id, "fled", b, _won_how(b) if won else "")
 
 
 # ================================================================ abilities

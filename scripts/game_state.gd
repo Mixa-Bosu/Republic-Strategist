@@ -134,10 +134,12 @@ var story := {}              # story clones: rel{id}, done{talk id}, checkin_at,
 var fallen: Array = []       # clones killed in action (their trooper dicts, with "fell")
 var difficulty := "warrior"  # acolyte, warrior, master, lord (see DIFFICULTY)
 var admirals := {}           # admiral id -> "dead" / "captured" (see space/admirals.gd)
+var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who lived (they bring a counter)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
 
+signal prisoner_taken(id: String)   # an admiral was captured: decide what to do with them
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 
 
@@ -217,6 +219,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	promo_feed.clear()
 	generals_down.clear()
 	admirals.clear()
+	admiral_grudge.clear()
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -2245,6 +2248,7 @@ func save_game() -> void:
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "admirals": admirals,
+		"admiral_grudge": admiral_grudge,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -2311,6 +2315,7 @@ func load_game() -> bool:
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
 	admirals = data.get("admirals", {})
+	admiral_grudge = data.get("admiral_grudge", {})
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
@@ -2681,21 +2686,235 @@ func admiral_at(pid: String) -> Dictionary:
 
 
 ## What happened to an admiral after a space battle: dead, captured or fled.
-func admiral_fate(id: String, fate: String, b: Dictionary) -> void:
+## how = the way you won, which one who lives will remember.
+func admiral_fate(id: String, fate: String, b: Dictionary, how := "") -> void:
 	var adm: Dictionary = Admirals.by_id(id)
 	if adm.is_empty() or b.get("test", false):
 		return
+	if how != "" and fate != "dead":
+		admiral_grudge[id] = {"how": how, "at": b.label}
 	match fate:
 		"dead":
 			admirals[id] = "dead"
+			admiral_grudge.erase(id)
 			credits[REPUBLIC] += Admirals.BOUNTY
 			_report("%s went down with the flagship over %s. Bounty: +%d credits." % [adm.name, b.label, Admirals.BOUNTY], "admiral_down", {"admiral": adm.name, "planet": b.label})
 		"captured":
 			admirals[id] = "captured"
 			credits[REPUBLIC] += Admirals.CAPTURE_BOUNTY
 			_report("%s was taken from the crippled flagship over %s. +%d credits." % [adm.name, b.label, Admirals.CAPTURE_BOUNTY], "admiral_taken", {"admiral": adm.name, "planet": b.label})
+			prisoner_taken.emit(id)
 		"fled":
 			_report("%s got away from %s. We'll see them again." % [adm.name, b.label], "admiral_fled", {"admiral": adm.name, "planet": b.label})
+
+
+## Admirals sitting in your brig, waiting for you to decide (v0.23.1).
+func prisoners() -> Array:
+	var out := []
+	for a in Admirals.LIST:
+		if admirals.get(a.id, "") == "captured":
+			out.append(a.id)
+	return out
+
+
+## Hand a prisoner to Republic Intelligence: everything about the Separatist
+## world they know best, and a good deal about two more.
+func prisoner_intel(id: String) -> String:
+	var adm: Dictionary = Admirals.by_id(id)
+	if adm.is_empty() or admirals.get(id, "") != "captured":
+		return ""
+	admirals[id] = "handed"
+	admiral_grudge.erase(id)
+	var worlds := []
+	for pid in planets:
+		if planets[pid].owner == CIS and intel_level(pid) < 100:
+			worlds.append(pid)
+	# Their core worlds and fortresses first, then whatever we know least about.
+	worlds.sort_custom(func(x, y):
+		var hx: bool = defence_tier(x) == "heavy"
+		var hy: bool = defence_tier(y) == "heavy"
+		if hx != hy:
+			return hx
+		return intel_level(x) < intel_level(y))
+	var names := []
+	for i in mini(3, worlds.size()):
+		var pid: String = worlds[i]
+		var before := intel_level(pid)
+		scouting[pid] = 100 if i == 0 else mini(100, before + 50)
+		_intel_reveals(pid, before)
+		names.append("%s %d%%" % [planets[pid].name, intel_level(pid)])
+	var got := ", ".join(names) if not names.is_empty() else "nothing we didn't already know"
+	var text := "Republic Intelligence %s %s. Intel: %s." % ["pulled the memory core of" if adm.droid else "questioned", adm.name, got]
+	_log(text, "prisoner_intel", {"admiral": adm.name, "worlds": got})
+	changed.emit()
+	return text
+
+
+## Sell a prisoner back through the Hutts. Good money, but they return to
+## the war, and they remember how you beat them.
+func prisoner_ransom(id: String) -> String:
+	var adm: Dictionary = Admirals.by_id(id)
+	if adm.is_empty() or admirals.get(id, "") != "captured":
+		return ""
+	var sum: int = Admirals.RANSOM_DROID if adm.droid else Admirals.RANSOM
+	credits[REPUBLIC] += sum
+	admirals.erase(id)
+	if not admiral_grudge.has(id):
+		admiral_grudge[id] = {"how": "guns", "at": "your brig"}
+	var text := "The Hutts paid %d credits for %s. The Separatists will have them back within the week." % [sum, adm.name]
+	_log(text, "prisoner_ransom", {"admiral": adm.name, "credits": sum})
+	changed.emit()
+	return text
+
+
+# ---------------------------------------------------------------- dedicated squadrons (v0.23.1)
+
+## A carrier's own squadron: {kind, name, xp, battles, kills, pilots[uid]}.
+## Made the first time it's asked for. Empty for ships without a flight deck.
+func wing_of(a: Dictionary) -> Dictionary:
+	var car: Dictionary = space.CARRIERS.get(a.get("ship", ""), {})
+	if car.is_empty() or a.get("faction", REPUBLIC) != REPUBLIC:
+		return {}
+	if not a.has("wing"):
+		var names: Array = space.WING_NAMES
+		var used := {}
+		for o in armies:
+			if o.has("wing"):
+				used[o.wing.name] = true
+		var nm := ""
+		for n in names:
+			if not used.has("%s Squadron" % n):
+				nm = "%s Squadron" % n
+				break
+		if nm == "":
+			nm = "%s Squadron %d" % [names[int(a.id) % names.size()], int(a.id)]
+		a.wing = {"kind": car.get("ready", car.types[0]), "name": nm, "xp": 0, "battles": 0, "kills": 0, "pilots": []}
+	return a.wing
+
+
+## The clones assigned to this ship's squadron who are aboard her right now.
+## fit_only: leave out the wounded (they don't fly).
+func wing_pilots(a: Dictionary, fit_only := false) -> Array:
+	var w: Dictionary = a.get("wing", {})
+	var out := []
+	if w.is_empty():
+		return out
+	for sq in a.squads:
+		for t in sq.troopers:
+			if int(t.uid) in w.pilots and not (fit_only and (t.get("wounded", false) or t.get("in_infirmary", false))):
+				out.append(t)
+	return out
+
+
+## Pilot clones aboard this ship who aren't in her squadron yet.
+func pilot_candidates(a: Dictionary) -> Array:
+	var w := wing_of(a)
+	var out := []
+	if w.is_empty():
+		return out
+	for sq in a.squads:
+		for t in sq.troopers:
+			if Classes.of(t) == "pilot" and not t.get("hero", false) and not int(t.uid) in w.pilots:
+				out.append(t)
+	return out
+
+
+func wing_seats(a: Dictionary) -> int:
+	var w := wing_of(a)
+	return int(space.SHIPS[w.kind].craft) if not w.is_empty() else 0
+
+
+func assign_pilot(a: Dictionary, uid: int) -> String:
+	var w := wing_of(a)
+	if w.is_empty():
+		return ""
+	# Tidy up anyone who has left the ship or the army.
+	var aboard := wing_pilots(a).map(func(t): return int(t.uid))
+	w.pilots = aboard
+	if uid in w.pilots:
+		return ""
+	if w.pilots.size() >= wing_seats(a):
+		return "%s has a pilot in every cockpit already." % w.name
+	var t := trooper_by_uid(uid)
+	if t.is_empty():
+		return ""
+	w.pilots.append(uid)
+	changed.emit()
+	return "%s now flies with %s." % [t.name, w.name]
+
+
+func unassign_pilot(a: Dictionary, uid: int) -> void:
+	var w: Dictionary = a.get("wing", {})
+	if w.is_empty():
+		return
+	w.pilots.erase(uid)
+	changed.emit()
+
+
+func set_wing_kind(a: Dictionary, kind: String) -> String:
+	var w := wing_of(a)
+	var car: Dictionary = space.CARRIERS.get(a.get("ship", ""), {})
+	if w.is_empty() or not kind in car.get("types", []):
+		return ""
+	var sq: Dictionary = space.SQUADRONS[kind]
+	if sq.has("needs") and not ship_has(a, sq.needs):
+		return "Needs the %s module." % Galaxy.module_name(sq.needs)
+	for bk in battles:
+		for u in battles[bk].units:
+			if int(u.get("army_id", -1)) == int(a.id) and u.side == REPUBLIC:
+				return "Not in the middle of a battle."
+	w.kind = kind
+	var seats: int = int(space.SHIPS[kind].craft)
+	while w.pilots.size() > seats:
+		w.pilots.pop_back()
+	changed.emit()
+	return "%s now flies %ss." % [w.name, sq.short]
+
+
+func rename_wing(a: Dictionary, new_name: String) -> void:
+	var w := wing_of(a)
+	new_name = new_name.strip_edges()
+	if w.is_empty() or new_name == "":
+		return
+	w.name = new_name
+	changed.emit()
+
+
+## After a battle: the pilots who flew earn XP, and the ground rule applies
+## to anyone shot down (Casper): the first time he's only wounded, after
+## that he can die (15% won / 35% lost, halved with a med bay aboard).
+## shot = the share of the squadron's craft that were lost. Returns lines
+## for the result panel.
+func wing_after(a: Dictionary, uids: Array, shot: float, won: bool, b: Dictionary) -> Array:
+	var lines := []
+	var w: Dictionary = a.get("wing", {})
+	var odds := (KIA_WON if won else KIA_LOST) * (0.5 if ship_has(a, "medbay") else 1.0)
+	var pid: String = b.get("pid", "")
+	var flew := 0
+	for uid in uids:
+		var t := trooper_by_uid(int(uid))
+		if t.is_empty():
+			continue
+		flew += 1
+		var down := randf() < shot
+		log_fight(t, pid, won, 0, down)
+		if down:
+			if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+				for o in armies:
+					for sq in o.squads:
+						sq.troopers.erase(t)
+					o.squads = o.squads.filter(func(sq): return not sq.troopers.is_empty())
+				w.get("pilots", []).erase(int(uid))
+				_killed(t, pid)
+				lines.append("%s was shot down over %s and did not make it." % [t.name, b.label])
+				continue
+			t.wounded = true
+			t.scarred = true
+			lines.append("%s was shot down and picked up wounded." % t.name)
+		award_xp(t, 1 + (1 if won else 0))
+	if flew > 0:
+		lines.push_front("%d of your pilots flew with %s: +%d XP each." % [flew, w.get("name", "the squadron"), 1 + (1 if won else 0)])
+	return lines
 
 
 ## Loose worlds firm up once their time is up; their new ships trickle in.

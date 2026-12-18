@@ -54,6 +54,18 @@ const TRAITS := {
 	"swarm": {"name": "Swarm doctrine", "about": "Carriers ready squadrons 40% faster and hold 3 more in reserve."},
 }
 
+## How an admiral who got away answers the way you beat them (Casper, v0.23.1).
+const COUNTERS := {
+	"fighters": {"name": "Flak screen", "about": "every ship carries extra flak, and two more gunboats fly escort."},
+	"flagship": {"name": "Close escort", "about": "another frigate guards the flagship, and its escorts soak more of the hits."},
+	"orbit": {"name": "Orbit denial", "about": "holding orbit takes half as long again."},
+	"shield": {"name": "Hardened projector", "about": "the shield projector is twice as tough."},
+	"guns": {"name": "Reinforced shields", "about": "every ship has 20% more shields."},
+}
+## What the Hutts pay for a prisoner (a droid's memory core is worth less).
+const RANSOM := 800
+const RANSOM_DROID := 450
+
 const BOUNTY := 350          # credits for an admiral killed
 const CAPTURE_BOUNTY := 600  # credits for one taken alive (or a droid's memory core)
 
