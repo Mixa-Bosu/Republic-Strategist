@@ -13,6 +13,8 @@ extends RefCounted
 ## Dev menu test battles: "always" (a compound and its turret every time),
 ## "none", or "" (the usual odds). Only test battles read it.
 static var force := ""
+## Test battles only: build this plan (a PLANS key) instead of a random one.
+static var force_plan := ""
 
 const PLANS := {
 	"command_post": [
@@ -40,6 +42,40 @@ const PLANS := {
 		"#.T.#",
 		"D...D",
 		"##.##",
+	],
+	# v0.44.1 (Casper: "its kind of just a square though"): buildings that
+	# aren't boxes. Blank cells are open field.
+	"relay_L": [
+		"#####   ",
+		"#V#T#   ",
+		"#X#.####",
+		"D.....c#",
+		"#......D",
+		"########",
+	],
+	"strongroom": [
+		"#######",
+		"#c.T..#",
+		"D.....D",
+		"###X###",
+		"  #V#  ",
+		"  ###  ",
+	],
+	"barracks": [
+		"########",
+		"#c..T..#",
+		"#......#",
+		"#.####.#",
+		"D.#  #.D",
+		"###  ###",
+	],
+	"signal_station": [
+		"#####  ",
+		"#T..D  ",
+		"#...###",
+		"##....#",
+		" #..c.D",
+		" ######",
 	],
 }
 
@@ -105,6 +141,8 @@ static func place(rows_: Array, x0: int, y0: int, flip_x := false, flip_y := fal
 static func pick(cols: int, rows: int, rng: RandomNumberGenerator) -> Dictionary:
 	var names := PLANS.keys()
 	var plan_name: String = names[rng.randi() % names.size()]
+	if PLANS.has(force_plan):
+		plan_name = force_plan
 	var p: Array = PLANS[plan_name]
 	var h := p.size()
 	var w := String(p[0]).length()

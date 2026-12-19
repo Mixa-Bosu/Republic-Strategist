@@ -32,6 +32,8 @@ var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
 var _compound_rect := Rect2i()   # the droid compound's tiles (v0.44: barricades around it)
+var _compound_cells := {}     # v0.44.1: its plan (tile -> char; blank tiles are open field)
+var _mast_at := Vector2i(-1, -1)   # the wall corner the comms mast stands on
 var _outpost := []            # v0.44: fort buildings planned around the field (see _plan_outpost)
 var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
 var _roots_mats := {}         # pine-root material name -> its cut-out version, or null (v0.43.1)
@@ -90,6 +92,8 @@ func _clear() -> void:
 	_props = []
 	_outpost = []
 	_compound_rect = Rect2i()
+	_compound_cells = {}
+	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
 
@@ -122,7 +126,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	if indoor:
 		_noise.set_meta("indoor", true)
 	_compound_rect = compound.get("rect", Rect2i()) if not compound.is_empty() else Rect2i()
+	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
 	_outpost = [] if indoor else _plan_outpost(rng)
+	if not indoor:
+		_level_compound()
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -494,7 +501,7 @@ func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
 ## barricades around a droid compound, lab consoles on Kamino, cafe benches
 ## in the cities.
 func _make_cover(rng: RandomNumberGenerator, c := Vector2i(-99, -99)) -> Node3D:
-	if _compound_rect.has_point(c):
+	if _compound_cells.has(c):
 		var crate := _kit_cover(rng)
 		if crate != null:
 			return crate
@@ -606,7 +613,7 @@ func _fort_tint() -> Color:
 func _near_compound(c: Vector2i) -> bool:
 	if _compound_rect.size == Vector2i.ZERO or c.x < 0:
 		return false
-	return _compound_rect.grow(3).has_point(c) and not _compound_rect.has_point(c)
+	return _compound_rect.grow(3).has_point(c) and not _compound_cells.has(c)
 
 
 ## Half cover by a compound: one of Fort Sunfire's barricades, about waist
@@ -790,23 +797,45 @@ func _lab_scenery(rng: RandomNumberGenerator) -> void:
 
 ## A comms mast (the Moss pylon's tower) rising from the far corner of the
 ## droid compound's wall: you can spot the compound from anywhere.
-func _compound_mast(cells: Dictionary) -> void:
-	if _compound_rect.size == Vector2i.ZERO or not EnvProps.has_prop("pylon"):
-		return
-	var r := _compound_rect
-	var best := Vector2i(-1, -1)
-	for c in [r.position, Vector2i(r.end.x - 1, r.position.y), Vector2i(r.position.x, r.end.y - 1), r.end - Vector2i.ONE]:
-		if String(cells.get(c, "")) == "#" and (best.x < 0 or c.y < best.y):
-			best = c
-	if best.x < 0:
+func _compound_mast(_cells: Dictionary) -> void:
+	if _mast_at.x < 0 or not EnvProps.has_prop("pylon"):
 		return
 	var t := EnvProps.prop("pylon", "Tower")
 	if t == null:
 		return
 	EnvProps.fit_width(t, 1.05)
-	t.position = cell_pos(best) - Vector3(0, 0.3, 0)
+	t.position = cell_pos(_mast_at) - Vector3(0, 0.3, 0)
 	t.rotation.y = randf() * TAU
 	_scenery.add_child(t)
+
+
+## The far-most wall corner of the compound's outline (where the mast goes).
+func _mast_cell(cells: Dictionary) -> Vector2i:
+	if _compound_rect.size == Vector2i.ZERO or not EnvProps.has_prop("pylon"):
+		return Vector2i(-1, -1)
+	var r := _compound_rect
+	var best := Vector2i(-1, -1)
+	for c in [r.position, Vector2i(r.end.x - 1, r.position.y), Vector2i(r.position.x, r.end.y - 1), r.end - Vector2i.ONE]:
+		if String(cells.get(c, "")) == "#" and (best.x < 0 or c.y < best.y):
+			best = c
+	return best
+
+
+## v0.44.1: the ground under the compound is levelled (the same pads as the
+## fort buildings around the field), so its floors and walls sit flat.
+func _level_compound() -> void:
+	if _compound_rect.size == Vector2i.ZERO:
+		return
+	var r := _compound_rect
+	var lo := Vector2((r.position.x - (cols - 1) / 2.0) * CELL, (r.position.y - (rows - 1) / 2.0) * CELL)
+	var hi := Vector2((r.end.x - 1 - (cols - 1) / 2.0) * CELL, (r.end.y - 1 - (rows - 1) / 2.0) * CELL)
+	var mid := (lo + hi) / 2.0
+	var sum := 0.0
+	for q in [mid, lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]:
+		sum += Terrain.height(_noise, q.x, q.y, _flat)
+	var pads: Array = _noise.get_meta("pads", [])
+	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0})
+	_noise.set_meta("pads", pads)
 
 
 func planet_id_biome_cold(b: Dictionary) -> bool:
@@ -1761,48 +1790,231 @@ const WALL_COL := Color("8a8273")
 
 
 ## Walls, door frames and lamps of a droid compound (Compound.place cells).
+## v0.44.1 (Casper: "its kind of just a square though so if you could add
+## some complexity of shapes to it"): chunky pillars at the corners and
+## beside the doors, a footing and a capping lip on every wall, raised panels
+## along the tops, buttresses and pipes on the outside, a strongroom that
+## rises around the vault, panelled floors that show the building's outline,
+## and canopies over the doors. All of it is merged into one mesh per
+## material (a node per box would be hundreds of draw calls).
 func _build_compound(cells: Dictionary, doors: Array) -> void:
+	var tint := _fort_tint()
+	var fort := EnvProps.has_prop("fort")
 	# v0.44: the walls wear Fort Sunfire's panels, in the world's tint.
-	var wall_mat: Material = EnvProps.fort_paint(_fort_tint()) if EnvProps.has_prop("fort") else null
+	var wall_mat: Material = EnvProps.fort_paint(tint) if fort else null
 	if wall_mat == null:
 		wall_mat = Models.mat(WALL_COL, 0.35, 0.62)
+	var trim_mat: Material = EnvProps.fort_paint(tint.darkened(0.3)) if fort else null
+	if trim_mat == null:
+		trim_mat = Models.mat(WALL_COL.darkened(0.3), 0.4, 0.6)
+	var floor_mat: Material = EnvProps.fort_paint(tint.darkened(0.48)) if fort else null
+	if floor_mat == null:
+		floor_mat = Models.mat(WALL_COL.darkened(0.5), 0.3, 0.7)
 	var band_mat := Models.mat(Color("4a4740"), 0.45, 0.5)
+	var pipe_mat := Models.mat(Color("37352f"), 0.55, 0.45)
 	var lamp_mat := Models.glow(Color("ff8a3a"), 0.95)
 	lamp_mat.emission_energy_multiplier = 2.5
+	var bt := _Batch.new()
+	_mast_at = _mast_cell(cells)
+
+	# Floors: panelled plates under every room tile and doorway.
+	for c in cells:
+		if String(cells[c]) in [".", "c", "T", "V", "D", "X"]:
+			bt.box(floor_mat, cell_pos(c) + Vector3(0, 0.005, 0), Vector3(CELL, 0.06, CELL))
+
 	for c in cells:
 		if String(cells[c]) != "#":
 			continue
-		var h := _wall_height(cells, c)
-		var post := _box(Vector3(0.5, h, 0.5), wall_mat)
-		post.position = cell_pos(c) + Vector3(0, h / 2.0, 0)
-		_scenery.add_child(post)
+		var h := _wall_h(cells, c)
+		var tall := h > 2.0
+		var at := cell_pos(c)
+		var conn := []
+		var by_door := false
+		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
+			var k := String(cells.get(c + d, ""))
+			if k in ["#", "D", "X"]:
+				conn.append(d)
+			if k in ["D", "X"]:
+				by_door = true
+		var straight: bool = conn.size() == 2 and conn[0] + conn[1] == Vector2i.ZERO
+		# Which side is outside (open field), for a straight wall.
+		var out := Vector2i.ZERO
+		if straight:
+			var side := Vector2i(conn[0].y, conn[0].x)   # across the wall
+			var a_out := not _room_tile(cells, c + side)
+			var b_out := not _room_tile(cells, c - side)
+			if a_out != b_out:
+				out = side if a_out else -side
+
+		# The post: a pillar at corners, ends and beside doors.
+		if c == _mast_at:
+			bt.box(wall_mat, at + Vector3(0, h / 2.0, 0), Vector3(0.6, h, 0.6))
+		elif not straight or by_door:
+			var ph := h + (0.45 if tall else 0.2)
+			bt.box(trim_mat, at + Vector3(0, 0.16, 0), Vector3(0.94, 0.32, 0.94))
+			bt.box(wall_mat, at + Vector3(0, ph / 2.0, 0), Vector3(0.74, ph, 0.74))
+			bt.box(trim_mat, at + Vector3(0, ph + 0.08, 0), Vector3(0.9, 0.16, 0.9))
+			if tall:
+				bt.box(band_mat, at + Vector3(0, ph - 0.5, 0), Vector3(0.78, 0.14, 0.78))
+				bt.box(trim_mat, at + Vector3(0, ph + 0.26, 0), Vector3(0.5, 0.2, 0.5))
+				bt.box(lamp_mat, at + Vector3(0, ph + 0.39, 0), Vector3(0.3, 0.06, 0.3))
+		else:
+			bt.box(wall_mat, at + Vector3(0, h / 2.0, 0), Vector3(0.5, h, 0.5))
+			var o3 := Vector3(out.x, 0, out.y)
+			var along := Vector3(absf(conn[0].x), 0, absf(conn[0].y))
+			if tall and (c.x + c.y) % 2 == 0:
+				# A raised panel on the wall top, every other tile.
+				bt.box(wall_mat, at + Vector3(0, h + 0.3, 0), along * 0.85 + Vector3(0.46, 0.42, 0.46) - along * 0.46)
+				bt.box(trim_mat, at + Vector3(0, h + 0.54, 0), along * 0.95 + Vector3(0.52, 0.08, 0.52) - along * 0.52)
+			elif out != Vector2i.ZERO:
+				# A buttress on the outside.
+				var bh := h * 0.72
+				bt.wedge(trim_mat, at + o3 * (0.19 + 0.28) + Vector3(0, bh / 2.0, 0), Vector3(0.56, bh, 0.42), o3)
+			if out != Vector2i.ZERO and tall and (c.x * 3 + c.y * 5) % 4 != 0:
+				# Vents on the outside face.
+				bt.box(band_mat, at + o3 * 0.22 + Vector3(0, 1.05, 0), along * 0.55 + Vector3(0.06, 0.32, 0.06) - along * 0.06)
+
+		# Wall runs to the right and down (each once); half runs into doors.
 		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
 			var nb: Vector2i = c + d
 			var k := String(cells.get(nb, ""))
-			# Each wall-to-wall run once (right and down); toward a door always.
 			if k == "#" and (d == Vector2i.LEFT or d == Vector2i(0, -1)):
 				continue
 			if not k in ["#", "D", "X"]:
 				continue
 			var len := CELL if k == "#" else CELL * 0.5
-			var hh := minf(h, _wall_height(cells, nb)) if k == "#" else h
-			var seg := _box(Vector3(len if d.x != 0 else 0.38, hh, 0.38 if d.x != 0 else len), wall_mat)
-			seg.position = cell_pos(c) + Vector3(d.x, 0, d.y) * (len / 2.0) + Vector3(0, hh / 2.0, 0)
-			_scenery.add_child(seg)
-			var band := _box(Vector3(len if d.x != 0 else 0.42, 0.18, 0.42 if d.x != 0 else len), band_mat)
-			band.position = seg.position + Vector3(0, hh / 2.0 - 0.35, 0)
-			_scenery.add_child(band)
+			var hh := minf(h, _wall_h(cells, nb)) if k == "#" else h
+			var mid := at + Vector3(d.x, 0, d.y) * (len / 2.0)
+			var ax: bool = d.x != 0
+			var sz := func(l: float, y: float, t: float) -> Vector3:
+				return Vector3(l if ax else t, y, t if ax else l)
+			bt.box(wall_mat, mid + Vector3(0, hh / 2.0, 0), sz.call(len, hh, 0.38))
+			bt.box(trim_mat, mid + Vector3(0, 0.11, 0), sz.call(len, 0.22, 0.62))
+			bt.box(band_mat, mid + Vector3(0, hh - 0.35, 0), sz.call(len, 0.18, 0.42))
 			if hh > 2.0:
-				var lamp := _box(Vector3(len * 0.6 if d.x != 0 else 0.44, 0.06, 0.44 if d.x != 0 else len * 0.6), lamp_mat)
-				lamp.position = seg.position + Vector3(0, hh / 2.0 - 0.05, 0)
-				_scenery.add_child(lamp)
+				bt.box(trim_mat, mid + Vector3(0, hh + 0.05, 0), sz.call(len, 0.1, 0.5))
+				bt.box(lamp_mat, mid + Vector3(0, hh + 0.11, 0), sz.call(len * 0.6, 0.04, 0.16))
+				# A pipe along the outside of some runs.
+				var side := Vector2i(d.y, d.x)
+				var o := Vector2i.ZERO
+				if not _room_tile(cells, c + side) and _room_tile(cells, c - side):
+					o = side
+				elif not _room_tile(cells, c - side) and _room_tile(cells, c + side):
+					o = -side
+				if k == "#" and o != Vector2i.ZERO and (c.x + 2 * c.y) % 3 != 0:
+					bt.pipe(pipe_mat, mid + Vector3(o.x, 0, o.y) * 0.3 + Vector3(0, 1.72, 0), len, 0.07, ax)
+
+	# Canopies over the doors that face away from the camera.
+	for d in doors:
+		if d.vault:
+			continue
+		var c: Vector2i = d.cell
+		var o := Vector2i.ZERO
+		for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i(0, -1), Vector2i(0, 1)]:
+			if not cells.has(c + s) and _room_tile(cells, c - s):
+				o = s
+		if o == Vector2i.ZERO or o == Vector2i(0, 1):
+			continue
+		var o3 := Vector3(o.x, 0, o.y)
+		var ax := o.y != 0   # the canopy runs along x when the door faces along z
+		var at := cell_pos(c) + o3 * 0.62 + Vector3(0, 2.78, 0)
+		bt.box(trim_mat, at, Vector3(CELL * 1.15, 0.12, 0.86) if ax else Vector3(0.86, 0.12, CELL * 1.15))
+		bt.box(lamp_mat, at - Vector3(0, 0.08, 0), Vector3(CELL * 0.5, 0.04, 0.2) if ax else Vector3(0.2, 0.04, CELL * 0.5))
+		for sx in [-1.0, 1.0]:
+			var off := Vector3(sx * CELL * 0.5, 0, 0) if ax else Vector3(0, 0, sx * CELL * 0.5)
+			bt.box(band_mat, at + off - o3 * 0.12 - Vector3(0, 0.3, 0), Vector3(0.08, 0.5, 0.56) if ax else Vector3(0.56, 0.5, 0.08))
+	bt.commit(_scenery)
 	for d in doors:
 		_field_doors.append(_make_door(d))
 
 
+## A tile people stand on inside the compound (floor, crate, terminal, vault,
+## doorway).
+func _room_tile(cells: Dictionary, c: Vector2i) -> bool:
+	return String(cells.get(c, "")) in [".", "c", "T", "V", "D", "X"]
+
+
+## A wall's height: cut low on the camera side of a room (XCOM cutaway);
+## v0.44.1: the tall walls around a vault rise into a strongroom.
+func _wall_h(cells: Dictionary, c: Vector2i) -> float:
+	var h := _wall_height(cells, c)
+	if h < WALL_H:
+		return h
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			if String(cells.get(c + Vector2i(dx, dy), "")) == "V":
+				return WALL_H + 0.75
+	return h
+
+
 func _wall_height(cells: Dictionary, c: Vector2i) -> float:
-	var north := String(cells.get(c + Vector2i(0, -1), ""))
-	return WALL_LOW if north in [".", "c", "T", "V"] else WALL_H
+	if _cut_low(cells, c):
+		return WALL_LOW
+	# v0.44.1: a corner on the camera side of the building follows the cut
+	# wall beside it (so odd outlines don't leave tall posts in the way).
+	if not cells.has(c + Vector2i(0, 1)):
+		for d in [Vector2i.LEFT, Vector2i.RIGHT]:
+			if String(cells.get(c + d, "")) == "#" and _cut_low(cells, c + d):
+				return WALL_LOW
+	return WALL_H
+
+
+func _cut_low(cells: Dictionary, c: Vector2i) -> bool:
+	return String(cells.get(c + Vector2i(0, -1), "")) in [".", "c", "T", "V"]
+
+
+## Boxes, wedges and pipes merged into one mesh per material (v0.44.1).
+class _Batch:
+	var _sts := {}       # Material -> SurfaceTool
+	var _meshes := {}    # size key -> PrimitiveMesh, reused
+
+	func _st(mat: Material) -> SurfaceTool:
+		if not _sts.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_sts[mat] = st
+		return _sts[mat]
+
+	func box(mat: Material, at: Vector3, size: Vector3) -> void:
+		var key := "b%s" % size
+		if not _meshes.has(key):
+			var b := BoxMesh.new()
+			b.size = size
+			_meshes[key] = b
+		_st(mat).append_from(_meshes[key], 0, Transform3D(Basis.IDENTITY, at))
+
+	## A wedge (buttress): its upright face against the wall, sloping down
+	## toward out (a flat unit direction). size: x = depth, y = height, z = width.
+	func wedge(mat: Material, at: Vector3, size: Vector3, out: Vector3) -> void:
+		var key := "w%s" % size
+		if not _meshes.has(key):
+			var p := PrismMesh.new()
+			p.left_to_right = 0.0
+			p.size = size
+			_meshes[key] = p
+		var bs := Basis(out, Vector3.UP, out.cross(Vector3.UP))
+		_st(mat).append_from(_meshes[key], 0, Transform3D(bs, at))
+
+	## A pipe lying along x (ax) or z.
+	func pipe(mat: Material, at: Vector3, length: float, r: float, ax: bool) -> void:
+		var key := "p%s_%s" % [length, r]
+		if not _meshes.has(key):
+			var cy := CylinderMesh.new()
+			cy.top_radius = r
+			cy.bottom_radius = r
+			cy.height = length
+			cy.radial_segments = 8
+			cy.rings = 1
+			_meshes[key] = cy
+		var bs := Basis(Vector3(0, 0, 1), PI / 2) if ax else Basis(Vector3(1, 0, 0), PI / 2)
+		_st(mat).append_from(_meshes[key], 0, Transform3D(bs, at))
+
+	func commit(parent: Node3D) -> void:
+		for mat in _sts:
+			var mi := MeshInstance3D.new()
+			mi.mesh = (_sts[mat] as SurfaceTool).commit()
+			mi.material_override = mat
+			parent.add_child(mi)
 
 
 func _box(size: Vector3, mat: Material) -> MeshInstance3D:

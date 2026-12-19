@@ -3,6 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.44.1 (Dec 19): Compounds that aren't boxes
+Casper on v0.44: "it looks pretty good its kind of just a square though so if you could add some complexity of shapes to it, it'd look better." He also said to keep the Fort Sunfire pack ("I think its a model made by someone based off art").
+- **Four new compound plans with their own outlines** (the field still picks one at random and flips it):
+  - **Barracks:** a U, two wings around an open yard on one side.
+  - **Relay:** an L, the vault tucked in the corner beside the terminal.
+  - **Strongroom:** a long hall with the vault sticking out of it as its own little block.
+  - **Signal station:** stepped, with a side door into the upper room.
+- **Every compound wall has shape now** (the four old plans too):
+  - chunky pillars with capped tops and amber lamps at the corners and beside every door;
+  - a footing and a capping lip along each wall, and raised panels along the tops of the tall walls;
+  - buttresses, vents and pipes on the outside faces;
+  - the walls around a vault rise higher, as a strongroom.
+- **Panelled floors** inside every room and doorway, so you can read the building's outline from above.
+- **Canopies** over the doors that face away from the camera.
+- The walls on the camera side are still cut low (XCOM cutaway), and now the corners beside them are too, so odd outlines don't leave tall posts in your way.
+- The ground under a compound is levelled, like the fort buildings around the field.
+- All the new wall pieces are merged into a few meshes, so the extra detail costs almost nothing to draw.
+
 ## v0.44 (Dec 19): Sketchfab props on the battle maps
 Casper sent five Sketchfab packs with their credits: "Sci Fi Science Lab", "Star Wars Genesis - kitchen_assets_kit", "Pylonne Star-Wars Moss", "Star Wars Outlaws Fort Sunfire (Ext) Assets" and "Star Wars - DF.9 Turret Battle of Hoth".
 - **The droid gun turret is a real model now:** the DF.9 from Hoth, its column on the tile, its head kicking back when it fires. The red lamp on its head still turns blue when a Signaller takes it over, and goes dark when it's destroyed.
