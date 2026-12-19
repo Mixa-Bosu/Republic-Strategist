@@ -195,8 +195,10 @@ func _ability_button(id: String) -> Button:
 	# The game's own chunky button (navy plate, blue frame, a lip along the
 	# bottom, orange glow under the mouse) with the padding taken out.
 	b.add_theme_stylebox_override("normal", _slim(UITheme.btn_box(0)))
-	b.add_theme_stylebox_override("hover", _slim(UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 0)))
-	b.add_theme_stylebox_override("pressed", _slim(UITheme.hot_box(Color(UITheme.ORANGE, 0.25), 0)))
+	# Dark plates under the mouse too: the icons are coloured, and an orange
+	# wash over bright sand would drown them.
+	b.add_theme_stylebox_override("hover", _slim(UITheme.hot_box(Color(0.1, 0.09, 0.08, 0.96), 0)))
+	b.add_theme_stylebox_override("pressed", _slim(UITheme.hot_box(Color(0.2, 0.1, 0.02, 0.96), 0)))
 	b.pressed.connect(func(): _pressed(id))
 	b.mouse_entered.connect(func():
 		_hover_id = id
@@ -208,10 +210,10 @@ func _ability_button(id: String) -> Button:
 	var icon := AbilityIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 6
-	icon.offset_right = -6
-	icon.offset_top = 6
-	icon.offset_bottom = -5
+	icon.offset_left = 5
+	icon.offset_right = -5
+	icon.offset_top = 5
+	icon.offset_bottom = -6
 	b.add_child(icon)
 	# The key in the corner, like XCOM's numbers.
 	var key := UITheme.label(KEYS[id], 9, UITheme.MUTED)
@@ -404,7 +406,7 @@ func refresh() -> void:
 	# The four icons.
 	var shots: Array = battle.shootable(u) if act else []
 	var melee: bool = u.get("melee", false)
-	_set_btn("shoot", "shoot" if not melee else "force", act and not shots.is_empty(), battle.mode == "shoot", "",
+	_set_btn("shoot", "shoot" if not melee else "saber", act and not shots.is_empty(), battle.mode == "shoot", "",
 		_weapon_title(u, ""), "Line up a shot on a droid: the box shows the odds and why. Click him again or FIRE. Ends his turn.",
 		"" if act and not shots.is_empty() else ("No droid in range and in sight." if act else "No actions left."))
 	var ow_ok: bool = act and battle.can_overwatch(u)
@@ -438,12 +440,19 @@ func _fill_tag(u: Dictionary) -> void:
 	var r: Dictionary = Game.rank_info(String(u.t.rank))
 	_tag_name.text = String(u.t.name)
 	var cls: String = "Gun turret" if u.get("turret", false) else (Classes.info(Classes.of(u.t)).name if not u.t.get("droid", false) else "")
-	_tag_sub.text = "%s%s%s" % [r.n, " · " if cls != "" else "", cls]
+	# Rank and class under the name; a long pair uses the short rank (CPL), and a
+	# status (on overwatch, marked, stunned, shield up) takes the line over.
+	var rank := String(r.n)
+	if (rank + " · " + cls).length() > 22:
+		rank = String(r.get("short", rank))
+	var st := String(battle._status_text(u)).trim_prefix(" · ")
+	_tag_sub.text = st.to_upper() if st != "" else "%s%s%s" % [rank, " · " if cls != "" else "", cls]
+	_tag_sub.add_theme_color_override("font_color", Color("7dff9a") if st != "" else UITheme.MUTED)
+	_tag_sub.tooltip_text = "%s%s%s" % [String(r.n), " · " if cls != "" else "", cls]
 	var pips := ""
 	for i in int(u.max_hp):
 		pips += "▮" if i < int(u.hp) else "▯"
-	var st := String(battle._status_text(u)).trim_prefix(" · ")
-	_tag_hp.text = pips + ("   " + st.to_upper() if st != "" else "")
+	_tag_hp.text = pips
 	_tag_hp.add_theme_color_override("font_color", Color("7dff9a") if float(u.hp) / float(maxi(1, u.max_hp)) > 0.5 else DMG_COL)
 	_tag_ap.text = "◆".repeat(int(u.ap)) + "◇".repeat(maxi(0, 2 - int(u.ap)))
 	_tag_ap.tooltip_text = "Actions left"
@@ -455,12 +464,16 @@ func _set_btn(id: String, icon: String, enabled: bool, active: bool, uses: Strin
 	btn.disabled = not enabled
 	b.uses.text = uses
 	var ic: AbilityIcon = b.icon
-	ic.id = icon
-	ic.col = UITheme.GOLD if active else (UITheme.TEXT if enabled else UITheme.MUTED.darkened(0.35))
-	ic.queue_redraw()
+	ic.set_look(icon, 1 if active else (0 if enabled else 2))
 	(b.key as Label).add_theme_color_override("font_color", UITheme.GOLD if active else UITheme.MUTED)
 	if active:
-		btn.add_theme_stylebox_override("normal", _slim(UITheme.hot_box(Color(UITheme.GOLD, 0.22), 0)))
+		# Picked: a dark plate with a gold frame and glow, so the coloured icon
+		# keeps its contrast (a bright fill washed it out).
+		var on := _slim(UITheme.hot_box(Color(0.2, 0.14, 0.03, 0.96), 0))
+		on.border_color = UITheme.GOLD
+		on.shadow_color = Color(UITheme.GOLD, 0.4)
+		on.shadow_size = 5
+		btn.add_theme_stylebox_override("normal", on)
 	elif glow and enabled:
 		# Casper: Interact lights up when there's something in reach (and
 		# pulses, see _glow).
@@ -975,77 +988,48 @@ func _chip_style(on: bool) -> StyleBoxFlat:
 
 # ================================================================ icons
 
-## Ability icons, drawn (no image files): crosshair, eye, hand, grenade...
+## Ability icons: PNGs in assets/ui/icons/battle, drawn in the style of the
+## hub's top bar icons by tools/battle_icons.py. A greyed-out ability shows its
+## icon in grey (a small shader), the picked one a touch brighter.
 class AbilityIcon extends Control:
 	var id := ""
-	var col := Color.WHITE
+	var state := 0                       # 0 ready, 1 picked, 2 can't be used
+	static var _tex := {}
+	static var _grey: ShaderMaterial
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	static func tex(icon_id: String) -> Texture2D:
+		if not _tex.has(icon_id):
+			var path := "res://assets/ui/icons/battle/%s.png" % icon_id
+			_tex[icon_id] = load(path) if icon_id != "" and ResourceLoader.exists(path) else null
+		return _tex[icon_id]
+
+	static func grey_material() -> ShaderMaterial:
+		if _grey == null:
+			var sh := Shader.new()
+			sh.code = """shader_type canvas_item;
+void fragment() {
+	float l = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
+	COLOR = vec4(vec3(l) * vec3(0.62, 0.68, 0.78), COLOR.a * 0.6);
+}"""
+			_grey = ShaderMaterial.new()
+			_grey.shader = sh
+		return _grey
+
+	func set_look(icon_id: String, st: int) -> void:
+		if icon_id == id and st == state:
+			return
+		id = icon_id
+		state = st
+		material = grey_material() if st == 2 else null
+		self_modulate = Color(1.12, 1.1, 1.05) if st == 1 else Color.WHITE
+		queue_redraw()
 
 	func _draw() -> void:
-		var c := size / 2.0
-		var r := minf(size.x, size.y) * 0.36
-		var w := 3.0
-		match id:
-			"shoot":
-				draw_arc(c, r, 0, TAU, 40, col, w, true)
-				draw_arc(c, r * 0.45, 0, TAU, 24, col, 2.0, true)
-				for a in [0.0, PI / 2, PI, PI * 1.5]:
-					var d := Vector2(cos(a), sin(a))
-					draw_line(c + d * r * 0.6, c + d * r * 1.25, col, w, true)
-				draw_circle(c, 2.5, col)
-			"overwatch":
-				var pts := PackedVector2Array()
-				for i in 21:
-					var t := float(i) / 20.0
-					pts.append(c + Vector2(lerpf(-r * 1.25, r * 1.25, t), -sin(t * PI) * r * 0.7))
-				for i in range(20, -1, -1):
-					var t := float(i) / 20.0
-					pts.append(c + Vector2(lerpf(-r * 1.25, r * 1.25, t), sin(t * PI) * r * 0.7))
-				draw_polyline(pts, col, w, true)
-				draw_circle(c, r * 0.36, col)
-				draw_circle(c, r * 0.14, Color(0, 0, 0, 0.8))
-			"interact":
-				# A hand on a panel switch.
-				draw_rect(Rect2(c + Vector2(-r, -r), Vector2(r * 2, r * 2)), col, false, 2.0)
-				draw_rect(Rect2(c + Vector2(-r * 0.25, -r * 0.7), Vector2(r * 0.5, r * 1.4)), col, true)
-				draw_circle(c + Vector2(0, -r * 0.35), r * 0.22, Color(0, 0, 0, 0.85))
-			"grenade":
-				draw_circle(c + Vector2(0, r * 0.15), r * 0.72, col)
-				draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.85), Vector2(r * 0.44, r * 0.35)), col, true)
-				draw_line(c + Vector2(r * 0.2, -r * 0.7), c + Vector2(r * 0.7, -r * 1.1), col, 2.0, true)
-				draw_circle(c + Vector2(0, r * 0.15), r * 0.3, Color(0, 0, 0, 0.6))
-			"medkit":
-				draw_rect(Rect2(c + Vector2(-r, -r * 0.8), Vector2(r * 2, r * 1.6)), col, false, 2.5)
-				draw_rect(Rect2(c + Vector2(-r * 0.18, -r * 0.55), Vector2(r * 0.36, r * 1.1)), Color("ff6060") if col != UITheme.MUTED.darkened(0.3) else col, true)
-				draw_rect(Rect2(c + Vector2(-r * 0.55, -r * 0.18), Vector2(r * 1.1, r * 0.36)), Color("ff6060") if col != UITheme.MUTED.darkened(0.3) else col, true)
-			"mark":
-				var dia := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)])
-				draw_polyline(dia, col, w, true)
-				draw_circle(c, r * 0.22, col)
-			"pistol":
-				var p := PackedVector2Array([c + Vector2(-r, -r * 0.4), c + Vector2(r, -r * 0.4), c + Vector2(r, 0), c + Vector2(-r * 0.2, 0),
-					c + Vector2(-r * 0.35, r * 0.9), c + Vector2(-r * 0.85, r * 0.9), c + Vector2(-r * 0.6, 0), c + Vector2(-r, 0)])
-				draw_colored_polygon(p, col)
-			"rally":
-				for k in 3:
-					var y := r * 0.7 - k * r * 0.6
-					draw_polyline(PackedVector2Array([c + Vector2(-r * 0.8, y + r * 0.35), c + Vector2(0, y - r * 0.2), c + Vector2(r * 0.8, y + r * 0.35)]), col, w, true)
-			"stun":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.2, -r), c + Vector2(-r * 0.55, r * 0.1), c + Vector2(-r * 0.05, r * 0.1),
-					c + Vector2(-r * 0.25, r), c + Vector2(r * 0.6, -r * 0.15), c + Vector2(r * 0.08, -r * 0.15)]), col)
-			"shield":
-				var sh := PackedVector2Array([c + Vector2(-r * 0.8, -r * 0.8), c + Vector2(r * 0.8, -r * 0.8), c + Vector2(r * 0.8, 0),
-					c + Vector2(0, r), c + Vector2(-r * 0.8, 0), c + Vector2(-r * 0.8, -r * 0.8)])
-				draw_polyline(sh, col, w, true)
-				draw_line(c + Vector2(0, -r * 0.6), c + Vector2(0, r * 0.6), col, 2.0, true)
-			"sprint":
-				for k in 2:
-					var x := -r * 0.5 + k * r * 0.7
-					draw_polyline(PackedVector2Array([c + Vector2(x - r * 0.3, -r * 0.7), c + Vector2(x + r * 0.3, 0), c + Vector2(x - r * 0.3, r * 0.7)]), col, w, true)
-			"strafe":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(r, 0), c + Vector2(-r * 0.6, -r * 0.8), c + Vector2(-r * 0.3, 0), c + Vector2(-r * 0.6, r * 0.8)]), col)
-				for k in 3:
-					draw_line(c + Vector2(-r * 1.1, -r * 0.5 + k * r * 0.5), c + Vector2(-r * 0.6, -r * 0.5 + k * r * 0.5), col, 2.0, true)
-			"force":
-				for k in 3:
-					draw_arc(c + Vector2(-r * 0.6, 0), r * (0.45 + k * 0.4), -0.7, 0.7, 12, col, 2.5, true)
-				draw_circle(c + Vector2(-r * 0.6, 0), r * 0.18, col)
+		var t := tex(id)
+		if t == null:
+			return
+		var side := minf(size.x, size.y)
+		draw_texture_rect(t, Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side)), false)

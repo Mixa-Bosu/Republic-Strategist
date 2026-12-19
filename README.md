@@ -263,7 +263,7 @@ assets/                   your art, models and music
 
 ## Credits
 
-- Top bar icons (credits, supplies, timer, pause) and the perk-tree nodes: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons`.
+- Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons` (the ability icons in `assets/ui/icons/battle`, redrawn with `tools/battle_icons.py`).
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).

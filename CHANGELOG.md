@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.42.3 (Dec 19): Ability icons in the hub's style
+Casper: "Looks good, now lets redo the icons in that bar to have a more stylized look to match the UI we currently have in the hub".
+- **New icons for the bar**, drawn the same way as the top bar's credits, supplies, timer and pause icons: flat shapes, thick even strokes, chamfered corners, in the game's orange, blue and gold.
+  - Shoot is a blue octagon sight with orange ticks.
+  - Overwatch is a blue eye with an orange pupil.
+  - Interact is an orange gauntlet pressing a key.
+  - The utilities: a thermal detonator with its blue band and gold cap, a medkit case, Mark Target's corner brackets, a sidearm, Rally's rank chevrons, a stun bolt, a riot shield, Sprint's double chevrons, the LAAT run, Force push waves.
+  - Jedi get a lightsaber in place of the crosshair.
+- **States:** a ready ability is in full colour. A picked one sits on a dark plate with a gold frame and glow (the old bright fill washed the colours out). One you can't use right now turns grey and faded. Under the mouse the plate stays dark with the orange frame.
+- The icons are PNGs in `assets/ui/icons/battle`, drawn by `tools/battle_icons.py`, so a tweak is one line and a re-run.
+- **The name tag** no longer cuts off. A status (on overwatch, marked, stunned, shield up) takes the rank line in green, and a long rank and class pair uses the short rank (CPL · Military Police).
+
 ## v0.42.2 (Dec 19): A chunkier bar that moves
 Casper: "Lets make it more chunky and fit in with the UI we currently have, lets also add some animations to the menus for each time you select an option. The base bar at the bottom should still be thinner, I think around half height should be good, and the larger menu shrunk by about 20%".
 - **In the game's own style.** The bar and the box now use the same chamfered navy plates, blue frames and Oswald lettering as the rest of the game. The ability icons are the game's buttons (blue frame and a lip underneath), and the one you pick turns into the orange "hot" button. The box above has an orange frame with a soft glow, and FIRE / SET / THROW are orange buttons that glow.
