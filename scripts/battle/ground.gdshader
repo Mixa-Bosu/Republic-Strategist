@@ -41,6 +41,8 @@ uniform float normal_strength = 1.4;
 // The battle lighting is bright (it was set for flat painted ground), so the
 // photos are darkened to look like themselves under it.
 uniform float albedo_scale = 0.62;
+// Rain-soaked ground (Kamino): darker and glossier.
+uniform float wet = 0.0;
 // How far the large-scale light/dark wash (the base photo seen from far
 // away) moves the colour, to hide the tiling.
 uniform float macro = 0.45;
@@ -115,8 +117,8 @@ void fragment() {
 	float wash = dot(far, vec3(0.333)) / max(dot(avg, vec3(0.333)), 1e-3);
 	alb *= mix(1.0, wash, macro) * COLOR.r * albedo_scale;
 
-	ALBEDO = alb;
-	ROUGHNESS = rh.r;
+	ALBEDO = alb * (1.0 - 0.3 * wet);
+	ROUGHNESS = mix(rh.r, rh.r * 0.3, wet);
 	SPECULAR = 0.35;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = normal_strength;

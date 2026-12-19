@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.43.1 (Dec 19): City floors, Felucia mud, roots in the grass
+Casper sent more Poly Haven textures (and a 7z of land textures) for my two asks: "1. heres some assets. 2. Yeah do that".
+- **Kamino** (and Carida) stands on rain-soaked concrete platforms: pale dirty concrete with grey patches, slab walls on the far ground. It's darker and glossier than dry concrete (a new "wet" setting).
+- **Coruscant** (and Corellia, Kuat, Nar Shaddaa, Cato Neimoidia, Etti IV) is cracked asphalt with patches of dark hangar concrete, worn concrete further out.
+- **Felucia** (and Onderon, Naboo, Rodia, Nal Hutta) gets **mud**: farm soil patches between the grass and stones, where the grass ground patches were.
+- **Umbara, Dathomir and Raxus:** the hills are dark rock now.
+- **Pine roots in the grass:** the scanned root clumps on Kashyyyk (and Alderaan, Chandrila, Dantooine, Ylesia, Serenno) used to sit on a black disc of forest soil, which read as a dark blob on the new grass. The soil is cut out of the scan now (`assets/env/plants/pine_roots_*_cut.png`, the roots lightened to bark brown), so only the roots and twigs lie on whatever ground is under them. Same at the foot of the big fir trees.
+- Ship decks keep their deck plating.
+- Credits: the new sets are Poly Haven too (CC0), listed in the README and `assets/ground/README.md`.
+
 ## v0.43 (Dec 19): Real ground under your boots
 Casper sent eight ground textures from Poly Haven ("Heres also some land/terrain textures to use", "All from that polyhaven site so just credit the site").
 - **Every outdoor battle stands on real photo ground now**, in place of the painted colours with a noise "grit" on top. Each world mixes three of the textures:

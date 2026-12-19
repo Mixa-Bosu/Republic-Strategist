@@ -32,3 +32,6 @@ assets/env/**/*.jpg
 assets/env/**/*.png
 assets/env/**/*.jpg.import
 assets/env/**/*.png.import
+# ...but not our own cut-out pine roots (v0.43.1)
+!assets/env/plants/*_cut.png
+!assets/env/plants/*_cut.png.import

@@ -32,6 +32,7 @@ var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
 var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
+var _roots_mats := {}         # pine-root material name -> its cut-out version, or null (v0.43.1)
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -400,9 +401,39 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 					n.scale = Vector3.ONE * rng.randf_range(0.8, 1.5)
 				"pine_roots":
 					n.scale = Vector3.ONE * rng.randf_range(1.0, 1.8)
+					_cut_soil(n)
 			n.rotation.y = rng.randf() * TAU
 			n.position = Vector3(p.x, ground_height(p.x, p.z) - 0.03, p.z)
 			_scenery.add_child(n)
+
+
+## Pine roots (v0.43.1, Casper: "yeah do that"): the scan is a disc of black
+## forest soil with the roots in it, which read as a dark blob on the textured
+## ground. <clump>_cut.png is the same scan, lightened, with the soil made
+## transparent, so only the roots and twigs show on the ground around them.
+func _cut_soil(n: Node3D) -> void:
+	if n == null:
+		return
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		if m3.mesh == null:
+			continue
+		for s in m3.mesh.get_surface_count():
+			var base := m3.mesh.surface_get_material(s) as BaseMaterial3D
+			if base == null:
+				continue
+			var key := String(base.resource_name)
+			if not _roots_mats.has(key):
+				var path := "res://assets/env/plants/%s_cut.png" % key
+				var cut: BaseMaterial3D = null
+				if ResourceLoader.exists(path):
+					cut = base.duplicate() as BaseMaterial3D
+					cut.albedo_texture = load(path)
+					cut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					cut.alpha_scissor_threshold = 0.5
+				_roots_mats[key] = cut
+			if _roots_mats[key] != null:
+				m3.set_surface_override_material(s, _roots_mats[key])
 
 
 ## A scanned rock of one of these kinds, tinted for the world. size > 0 sets
@@ -501,6 +532,7 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float) -> Node3D:
 			if roots != null:
 				roots.scale = Vector3.ONE * 1.6
 				roots.rotation.y = rng.randf() * TAU
+				_cut_soil(roots)
 				t.add_child(roots)
 				roots.scale /= t.scale.x
 			return t

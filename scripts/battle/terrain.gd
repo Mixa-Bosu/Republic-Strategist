@@ -47,17 +47,20 @@ const DRESS := {
 ## the patch an optional angle in radians (Mygeeto's snow ruts).
 ## base: the battlefield. patch: blended in by a slow noise ("patches" = how
 ## much of the field). slope: steep ground and the hills ("hills" = how rocky
-## the far hills get). Worlds not listed (ship decks, Kamino, Coruscant) keep
-## the painted floor.
+## the far hills get). "wet": rain-soaked, darker and glossier (Kamino).
+## Ship decks keep the painted deck plating.
 const GROUND := {
 	"geonosis": {"base": ["gravelly_sand", 7.0, "ffe8d4", 0.0], "patch": ["dense_sand", 8.0, "ffd0a8", 0.35], "slope": ["rocky_terrain", 10.0, "f0b090", 0.8], "patches": 0.45, "hills": 0.85},
 	"outpost": {"base": ["gravelly_sand", 7.0, "ffffff", 0.0], "patch": ["dense_sand", 8.0, "f2e8dc", 0.1], "slope": ["rocky_terrain", 10.0, "f0dcc8", 0.6], "patches": 0.4, "hills": 0.8},
 	"ryloth": {"base": ["dense_sand", 7.0, "fff0c8", 0.0], "patch": ["gravelly_sand", 7.0, "fff0d0", 0.3], "slope": ["rocky_terrain", 10.0, "f8dcb0", 0.65], "patches": 0.35, "hills": 0.8},
 	"utapau": {"base": ["dense_sand", 7.0, "f4ece0", 0.15], "patch": ["gravelly_sand", 7.0, "e8dcd0", 0.55], "slope": ["rocky_terrain", 10.0, "e8dccc", 0.75], "patches": 0.35, "hills": 0.85},
 	"kashyyyk": {"base": ["grass_ground", 6.0, "ffffff", 0.0], "patch": ["rocky_terrain_02", 7.0, "e8f0d8", 0.1], "slope": ["rocky_terrain", 10.0, "ffffff", 0.1], "patches": 0.5, "hills": 0.55},
-	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["grass_ground", 6.0, "d8f0b8", 0.0], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "patches": 0.45, "hills": 0.5},
+	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["farm_soil", 6.0, "b4a890", 0.1], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "patches": 0.4, "hills": 0.5},
 	"christophsis": {"base": ["rocky_terrain", 8.0, "b4c4e0", 0.9], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rocky_terrain", 11.0, "a8b8d8", 0.9], "patches": 0.35, "hills": 0.7},
-	"umbara": {"base": ["gravelly_sand", 7.0, "d0c4ff", 0.8], "patch": ["rocky_terrain_02", 7.0, "b4aaf0", 0.85], "slope": ["rocky_terrain", 10.0, "c4b8f8", 0.85], "patches": 0.4, "hills": 0.8},
+	"umbara": {"base": ["gravelly_sand", 7.0, "d0c4ff", 0.8], "patch": ["rocky_terrain_02", 7.0, "b4aaf0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "patches": 0.4, "hills": 0.8},
+	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
+	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_wall_006", 6.0, "c8d0d8", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.35, "hills": 0.9, "wet": 0.6},
+	"coruscant": {"base": ["asphalt_02", 7.0, "ffffff", 0.0], "patch": ["hangar_concrete_floor", 7.0, "ffffff", 0.0], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.4, "hills": 0.9},
 	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["snow_04", 7.0, "f4f8ff", 0.0, 0.45], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "patches": 0.3, "hills": 0.9},
 }
 const GROUND_DIR := "res://assets/ground/"
@@ -194,6 +197,7 @@ static func ground_material(g: Dictionary) -> ShaderMaterial:
 		mat.set_shader_parameter(layer + "_desat", float(l[3]))
 		if layer == "patch" and l.size() > 4:
 			mat.set_shader_parameter("patch_angle", float(l[4]))
+	mat.set_shader_parameter("wet", float(g.get("wet", 0.0)))
 	_ground_mats[key] = mat
 	return mat
 

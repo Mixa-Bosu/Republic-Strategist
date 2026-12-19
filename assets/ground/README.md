@@ -1,9 +1,10 @@
 # Battle ground textures
 
 Ground textures from [Poly Haven](https://polyhaven.com),
-[CC0](https://creativecommons.org/publicdomain/zero/1.0/): Dense Sand,
-Gravelly Sand, Grass Ground, Rocky Terrain, Rocky Terrain 02, Snow 02,
-Snow 04 and Snow Field Aerial (the 1k sets).
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/) (the 1k sets):
+Dense Sand, Gravelly Sand, Grass Ground, Rocky Terrain, Rocky Terrain 02,
+Snow 02, Snow 04, Snow Field Aerial, Farm Soil, Dark Rock, Dirty Concrete,
+Concrete Wall 006, Concrete Slab Wall, Hangar Concrete Floor and Asphalt 02.
 
 Each set is three 1024 px JPEGs:
 
@@ -15,4 +16,5 @@ Each set is three 1024 px JPEGs:
 
 `scripts/battle/ground.gdshader` mixes three sets per world (a base, patches
 and a rocky slope layer); `Terrain.GROUND` in `scripts/battle/terrain.gd`
-says which world uses which.
+says which world uses which. `scripts/battle/roots.gdshader` paints the same
+ground photo onto the soil of the scanned pine-root clumps.
