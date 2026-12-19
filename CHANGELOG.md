@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.44 (Dec 19): Sketchfab props on the battle maps
+Casper sent five Sketchfab packs with their credits: "Sci Fi Science Lab", "Star Wars Genesis - kitchen_assets_kit", "Pylonne Star-Wars Moss", "Star Wars Outlaws Fort Sunfire (Ext) Assets" and "Star Wars - DF.9 Turret Battle of Hoth".
+- **The droid gun turret is a real model now:** the DF.9 from Hoth, its column on the tile, its head kicking back when it fires. The red lamp on its head still turns blue when a Signaller takes it over, and goes dark when it's destroyed.
+- **Compound doors and terminals:** the science lab's sliding door sits in every compound doorway (its two leaves slide into the wall; a vault door's leaves are rust red, with the same amber, green and red lamp over it). Terminals and the outpost's computer core are the lab's console, with a small holo screen over it that goes dark once used.
+- **Compound walls wear Fort Sunfire's panels**, in each world's colours, and a **comms mast** (the Moss pylon's tower) rises from the far corner of every compound, so you can spot it from anywhere.
+- **Barricades and fences by the compounds:** cover within three tiles of a compound is the fort's barricades, low walls and fence panels instead of rocks. Crates inside a compound are crates.
+- **A droid base around the field:** on the outdoor worlds, two to four of the fort's buildings (bunker, gatehouse, guardhouse, blockhouse, hut, cabin, octagon tower, landing pad, fence pen, gate) stand beyond the far edge and the far sides, on ground levelled for them. Never on the camera side. The Anaxes outpost always has the comms mast on its landing ring on the skyline; other worlds sometimes do.
+- **Kamino:** glowing cloning tanks around the field and as full cover, and the lab's consoles as half cover.
+- **City worlds (Coruscant, Corellia, Kuat...):** cafe booths, benches, cookers and a table with its bench from the Genesis kitchen kit as half cover, among the crates.
+- Fort Sunfire came with no colours (its colour texture is black), so it wears our own paint: grey panels, dark seams and grime worked out from its own panel normal map, tinted per world. The pack was 2.2 million triangles; the 25 pieces we use are about 100k.
+- Credits: README and `assets/env/README.md`.
+
 ## v0.43.1 (Dec 19): City floors, Felucia mud, roots in the grass
 Casper sent more Poly Haven textures (and a 7z of land textures) for my two asks: "1. heres some assets. 2. Yeah do that".
 - **Kamino** (and Carida) stands on rain-soaked concrete platforms: pale dirty concrete with grey patches, slab walls on the far ground. It's darker and glossier than dry concrete (a new "wet" setting).

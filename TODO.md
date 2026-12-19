@@ -17,14 +17,15 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Planetary shield generator model:** the shield projector in heavy battles is a stand-in too.
 - [ ] **Planetary ion cannon model** (v0.30): the cannon on the battle map is a stand-in built in code (a dish on a tower).
 - [ ] **Separatist defence platform models** (v0.30): their platforms, satellites and mines use the same "Package 1" models as yours. Their own models would tell the two sides apart at a glance.
-- [ ] **Research props (optional):** Pte Vale's research screen and the Research Station are drawn with what the game already has. A lab bench, a holo-projector or a small station model would dress them up.
+- [ ] **Research props (optional):** Pte Vale's research screen and the Research Station are drawn with what the game already has. A lab bench, a holo-projector or a small station model would dress them up. (v0.44: the Sci Fi Science Lab pack's consoles and specimen tank could do it.)
+- [ ] **The rest of Fort Sunfire** (v0.44): the big fort block (1.4 million triangles) isn't used. Cut down, it could stand behind the field as a droid fortress on the core worlds.
 - [ ] **Legion / regiment models:** each regiment gets its own armour later (Casper has legion models). As of v0.24 non-story clones wear the unassigned regiment (9 kits); the 327th came in v0.25, the 212th in v0.35 and the 5th Fleet (the story cast's regiment) in v0.38. Since v0.36 every regiment gets every class (Casper's rule): a missing class borrows the unassigned model with the regiment's armour and a baked helmet repaint. Another regiment only needs its textures (and any model the 327th doesn't already have): the kits pick textures by name prefix.
 - [ ] **Ammo pouch texture:** as of v0.28.1 the pouch uses the regular clone attachments sheet (Casper's pick), and Bly's bandolier the plain kilt cloth. Casper is looking for the real `ammopouch` sheet, which would fix both.
 - [ ] **327th leftovers** (v0.25): Commander Deviss has no textures of his own yet (his model is in the pack but not the game). (The 327th's missing engineer, heavy, paratrooper and spec ops wear the fill-in kits since v0.36.)
 
 - [ ] **Models for boarding** (v0.37): the Separatist **leader** on the bridge is a B1 with a gold star (a tactical droid) or a simple officer figure built in code (a captain or admiral). A tactical droid, a Neimoidian or human Separatist officer and a **commando droid** (the bridge guards are B2s as of v0.39.1; commando droids could take over, or patrol the corridors) would make the deck read at a glance. The escape pods and the security console are built in code.
 
-- [ ] **A droid gun turret model** (v0.42): the compound turret is built in code (a pole and a twin gun). A Separatist AV-7 or a small anti-personnel turret model would replace it. A door model for the compounds would be nice too (they're built from boxes).
+- [x] **A droid gun turret model** (v0.42): done in v0.44 with Casper's DF.9 (and the lab door for the compounds).
 - [ ] **XCOM numbers** (v0.42), all mine until Casper says otherwise: clone aim 70, B1 45, B2 50, turret 55; rifle range +30 adjacent to 0 at nine tiles; flank +40 crit; crit +2 damage; overwatch -15 with no crits, cones 80 and 40 degrees; compounds on 3 fields in 4, a vault holds a prisoner 40% of the time, a turret 50%; terminal intel +25%; a freed clone in a tracker campaign pays a 120 credit bounty.
 
 ## Planned

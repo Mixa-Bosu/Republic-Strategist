@@ -26,19 +26,23 @@ const BIOMES := {
 ## rocks or the sci-fi kit's crates; pillars: tall cover is a standing rock;
 ## plants / trees: what grows there; sky: a skybox panorama (assets/sky)
 ## instead of the painted sky.
+## v0.44, Casper's Sketchfab packs: base = how many Fort Sunfire buildings
+## stand around the field (on levelled ground), pylon = the odds of the
+## Moss comms mast on the skyline, lab = Kamino's cloning tanks and lab
+## consoles, cafe = the Genesis kitchen's benches and tables as city cover.
 const DRESS := {
-	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "sky": "gloomy"},
-	"ryloth": {"tint": "f4e2bc", "cover": "rock", "pillars": true, "plants": ["succulent", "shrub"]},
-	"utapau": {"tint": "e8dcc4", "cover": "rock", "pillars": true, "plants": ["succulent"]},
-	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots", "succulent"], "trees": ["fir_tree"]},
-	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub", "succulent"]},
-	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": []},
-	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": []},
-	"umbara": {"tint": "9a90b4", "cover": "rock", "plants": []},
-	"kamino": {"cover": "kit"},
-	"coruscant": {"cover": "kit"},
+	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "sky": "gloomy", "base": 4, "pylon": 0.5},
+	"ryloth": {"tint": "f4e2bc", "cover": "rock", "pillars": true, "plants": ["succulent", "shrub"], "base": 3, "pylon": 0.35},
+	"utapau": {"tint": "e8dcc4", "cover": "rock", "pillars": true, "plants": ["succulent"], "base": 3, "pylon": 0.4},
+	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots", "succulent"], "trees": ["fir_tree"], "base": 2, "pylon": 0.25},
+	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub", "succulent"], "base": 2, "pylon": 0.25},
+	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
+	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
+	"umbara": {"tint": "9a90b4", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
+	"kamino": {"cover": "kit", "lab": true},
+	"coruscant": {"cover": "kit", "cafe": true},
 	"ship": {"cover": "kit"},
-	"outpost": {"tint": "d8c8b0", "cover": "kit", "plants": ["shrub", "succulent"]},
+	"outpost": {"tint": "d8c8b0", "cover": "kit", "plants": ["shrub", "succulent"], "base": 4, "pylon": 1.0},
 }
 
 ## Ground textures per world (v0.43): Casper's Poly Haven sets in
@@ -91,7 +95,16 @@ static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> f
 		return 0.0
 	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
 	var hills := smoothstep(1.0, 2.2, d)
-	return noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
+	var h := noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
+	if noise.has_meta("pads"):
+		# Level ground under the buildings around the field (v0.44): each pad
+		# is {c: centre, half: half size, level}, eased into the hills.
+		for p in noise.get_meta("pads"):
+			var q := Vector2(absf(x - p.c.x), absf(z - p.c.y)) - Vector2(p.half)
+			var w := 1.0 - smoothstep(0.0, 5.0, maxf(q.x, q.y))
+			if w > 0.0:
+				h = lerpf(h, float(p.level), w)
+	return h
 
 
 ## key: the biome (BIOMES), which picks the ground textures (GROUND).

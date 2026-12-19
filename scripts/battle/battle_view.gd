@@ -31,6 +31,8 @@ var _deck := {}               # part 6: door leaves, marks and pod lamps of a sh
 var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
+var _compound_rect := Rect2i()   # the droid compound's tiles (v0.44: barricades around it)
+var _outpost := []            # v0.44: fort buildings planned around the field (see _plan_outpost)
 var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
 var _roots_mats := {}         # pine-root material name -> its cut-out version, or null (v0.43.1)
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
@@ -86,6 +88,8 @@ func _clear() -> void:
 	_door_open = []
 	_field_doors = []
 	_props = []
+	_outpost = []
+	_compound_rect = Rect2i()
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
 
@@ -117,6 +121,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_noise.fractal_octaves = 4
 	if indoor:
 		_noise.set_meta("indoor", true)
+	_compound_rect = compound.get("rect", Rect2i()) if not compound.is_empty() else Rect2i()
+	_outpost = [] if indoor else _plan_outpost(rng)
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -141,7 +147,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			if prop_at.has(c):
 				continue
 			if t == 1:
-				var r := _make_cover(rng)
+				var r := _make_cover(rng, c)
 				if r != null:
 					r.position = cell_pos(c) - Vector3(0, 0.06, 0)
 				else:
@@ -151,7 +157,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				_cover[c] = r
 			elif t == 2:
 				var h := rng.randf_range(2.8, 3.8)
-				var w := _tall(b, rng, h)
+				var w := _tall(b, rng, h, c)
 				if w == null:
 					w = Terrain.make_tall(b.tall, rng, rock_col, h)
 				w.position = cell_pos(c)
@@ -161,13 +167,17 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		if not _build_ship_interior(grid, rng):
 			_build_corridor(rock_col, rng)
 	else:
+		_build_outpost()
 		_build_scenery(b, rock_col, rng)
 		_dress_field(grid, rng)
+		if _dress.get("lab", false):
+			_lab_scenery(rng)
 		if planet_id_biome_cold(b):
 			_snow_cliffs(rng)
 
 	if not built.is_empty():
 		_build_compound(built, doors)
+		_compound_mast(built)
 	for p in props:
 		_props.append(_make_prop(p))
 	for u in units:
@@ -309,6 +319,8 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 		var p := Vector3(cos(ang) * _flat.x * dist, 0, sin(ang) * _flat.y * dist)
 		if absf(p.x) < cols * CELL * 0.55 and absf(p.z) < rows * CELL * 0.55:
 			continue
+		if _on_pad(p, 3.0):
+			continue
 		p.y = ground_height(p.x, p.z) - 0.3
 		var big := rng.randf_range(4.0, 16.0) if rng.randf() < 0.6 else rng.randf_range(1.0, 2.0)
 		# Keep the camera side low so giant spires don't block the view.
@@ -351,6 +363,8 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 		var p := Vector3(cos(ang) * _flat.x * rng.randf_range(1.2, 2.4), 0, sin(ang) * _flat.y * rng.randf_range(1.2, 2.4))
 		if absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0:
 			continue
+		if _on_pad(p, 4.0):
+			continue
 		if kind == "rock_c":
 			EnvProps.fit_width(n, rng.randf_range(4.0, 9.0))
 		else:
@@ -364,6 +378,9 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 		n.scale = Vector3.ONE * rng.randf_range(0.45, 0.8)
 		var ang := rng.randf() * TAU
 		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
+		if _on_pad(p, 8.0):
+			n.free()
+			continue
 		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.6, 0)
 		_scenery.add_child(n)
 	# Pebble patches on the field itself (too low to hide anyone).
@@ -393,6 +410,8 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 				var ang := rng.randf() * TAU
 				p = Vector3(cos(ang) * _flat.x * rng.randf_range(1.05, 2.3), 0, sin(ang) * _flat.y * rng.randf_range(1.05, 2.3))
 				if absf(p.x) < inner.x and absf(p.z) < inner.y:
+					continue
+				if _on_pad(p, 0.5):
 					continue
 			match kind:
 				"succulent":
@@ -471,26 +490,29 @@ func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
 
 
 ## Half cover on a cell: a scanned boulder (or crates and barrels indoors and
-## in cities), about waist high and no wider than the cell.
-func _make_cover(rng: RandomNumberGenerator) -> Node3D:
+## in cities), about waist high and no wider than the cell. v0.44: the fort's
+## barricades around a droid compound, lab consoles on Kamino, cafe benches
+## in the cities.
+func _make_cover(rng: RandomNumberGenerator, c := Vector2i(-99, -99)) -> Node3D:
+	if _compound_rect.has_point(c):
+		var crate := _kit_cover(rng)
+		if crate != null:
+			return crate
+	if _near_compound(c) and EnvProps.has_prop("fort") and rng.randf() < 0.8:
+		var bar := _barricade(rng)
+		if bar != null:
+			return bar
+	if _dress.get("lab", false) and EnvProps.has_prop("lab") and rng.randf() < 0.25:
+		var con := EnvProps.prop("lab", "Terminal")
+		EnvProps.fit_height(con, rng.randf_range(1.05, 1.15))
+		con.rotation.y = (rng.randi() % 4) * PI / 2
+		return con
+	if _dress.get("cafe", false) and EnvProps.has_prop("kitchen") and rng.randf() < 0.45:
+		var cafe := _cafe(rng)
+		if cafe != null:
+			return cafe
 	if _dress.get("cover", "") == "kit":
-		var pick: String = ["Prop_Crate3", "Prop_Crate4", "Prop_Barrel_Large", "Prop_Crate3"][rng.randi() % 4]
-		var n := EnvProps.kit(pick)
-		if n == null:
-			return null
-		if pick == "Prop_Barrel_Large":
-			# Barrels come in a cluster of three.
-			var group := Node3D.new()
-			for j in 3:
-				var bar := EnvProps.kit(pick) if j > 0 else n
-				EnvProps.fit_height(bar, 1.05)
-				bar.position = Vector3(cos(j * TAU / 3.0), 0, sin(j * TAU / 3.0)) * 0.32
-				group.add_child(bar)
-			group.rotation.y = rng.randf() * TAU
-			return group
-		EnvProps.fit_height(n, rng.randf_range(0.95, 1.1))
-		n.rotation.y = (rng.randi() % 4) * PI / 2 + rng.randf_range(-0.15, 0.15)
-		return n
+		return _kit_cover(rng)
 	var r := _rock(rng, ["boulder_a", "boulder_b", "rock_c"], rng.randf_range(0.95, 1.15))
 	if r != null:
 		var s := EnvProps.size_of(r) * r.scale.x
@@ -499,9 +521,40 @@ func _make_cover(rng: RandomNumberGenerator) -> Node3D:
 	return r
 
 
+## Crates and barrels from the sci-fi kit (Quaternius), waist high.
+func _kit_cover(rng: RandomNumberGenerator) -> Node3D:
+	var pick: String = ["Prop_Crate3", "Prop_Crate4", "Prop_Barrel_Large", "Prop_Crate3"][rng.randi() % 4]
+	var n := EnvProps.kit(pick)
+	if n == null:
+		return null
+	if pick == "Prop_Barrel_Large":
+		# Barrels come in a cluster of three.
+		var group := Node3D.new()
+		for j in 3:
+			var bar := EnvProps.kit(pick) if j > 0 else n
+			EnvProps.fit_height(bar, 1.05)
+			bar.position = Vector3(cos(j * TAU / 3.0), 0, sin(j * TAU / 3.0)) * 0.32
+			group.add_child(bar)
+		group.rotation.y = rng.randf() * TAU
+		return group
+	EnvProps.fit_height(n, rng.randf_range(0.95, 1.1))
+	n.rotation.y = (rng.randi() % 4) * PI / 2 + rng.randf_range(-0.15, 0.15)
+	return n
+
+
 ## Full cover on a cell, h metres tall: a standing rock, a fir tree, or a
-## pipe column / stacked crates indoors and in cities.
-func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float) -> Node3D:
+## pipe column / stacked crates indoors and in cities. v0.44: a slab of the
+## fort's wall or a fence by a droid compound, a cloning tank on Kamino.
+func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-99, -99)) -> Node3D:
+	if _near_compound(c) and EnvProps.has_prop("fort") and rng.randf() < 0.75:
+		var slab := _fort_tall(rng)
+		if slab != null:
+			return slab
+	if _dress.get("lab", false) and EnvProps.has_prop("lab") and rng.randf() < 0.6:
+		var tank := EnvProps.prop("lab", "Tank")
+		EnvProps.fit_width(tank, rng.randf_range(1.4, 1.55))
+		tank.rotation.y = rng.randf() * TAU
+		return tank
 	if _dress.get("cover", "") == "kit":
 		if rng.randf() < 0.5:
 			var col := EnvProps.kit("Column_Pipes")
@@ -539,6 +592,221 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float) -> Node3D:
 	if _dress.get("pillars", false):
 		return _pillar(rng, h)
 	return null
+
+
+# ---------------------------------------------------------------- Casper's Sketchfab packs (v0.44)
+
+## The fort's paint for this world: the scanned rocks' tint, softened.
+func _fort_tint() -> Color:
+	# Darker than the rocks: pale panels glare in the battle light.
+	return Color.WHITE.lerp(Color(String(_dress.get("tint", "e0dcd4"))), 0.55) * 0.74
+
+
+## Within three tiles of the droid compound (and not inside it).
+func _near_compound(c: Vector2i) -> bool:
+	if _compound_rect.size == Vector2i.ZERO or c.x < 0:
+		return false
+	return _compound_rect.grow(3).has_point(c) and not _compound_rect.has_point(c)
+
+
+## Half cover by a compound: one of Fort Sunfire's barricades, about waist
+## high, lying across the field so it faces the way the fighting comes.
+func _barricade(rng: RandomNumberGenerator) -> Node3D:
+	var pick: String = EnvProps.FORT_BARRIERS[rng.randi() % EnvProps.FORT_BARRIERS.size()]
+	var n := EnvProps.prop("fort", pick, _fort_tint())
+	if n == null:
+		return null
+	var s := EnvProps.size_of(n)
+	n.scale = Vector3.ONE * minf(rng.randf_range(1.0, 1.15) / maxf(s.y, 0.01), CELL * 1.1 / maxf(maxf(s.x, s.z), 0.01))
+	n.rotation.y = (PI / 2 if rng.randf() < 0.2 else 0.0) + (rng.randi() % 2) * PI + rng.randf_range(-0.08, 0.08)
+	return n
+
+
+## Full cover by a compound: an end slab of the fort's sloped wall, or a
+## fence panel stood up a little taller.
+func _fort_tall(rng: RandomNumberGenerator) -> Node3D:
+	var pick: String = "wall_end_b" if rng.randf() < 0.6 else ["fence_a", "fence_b", "fence_posts"][rng.randi() % 3]
+	var n := EnvProps.prop("fort", pick, _fort_tint())
+	if n == null:
+		return null
+	var s := EnvProps.size_of(n)
+	var fit := CELL * 1.05 / maxf(maxf(s.x, s.z), 0.01)
+	n.scale = Vector3(fit, minf(fit * 1.35, 3.4 / maxf(s.y, 0.01)), fit)
+	n.rotation.y = (rng.randi() % 2) * PI + (PI / 2 if s.x > s.z else 0.0)
+	return n
+
+
+## City cover from the Genesis kitchen kit: a booth, a bench, a cooker, or
+## a table with its bench, no wider than the tile.
+func _cafe(rng: RandomNumberGenerator) -> Node3D:
+	var sets := [["outer_bench"], ["inner_bench"], ["double_bench"], ["strait_bench"], ["cooking_station"],
+		["cooking_large_heating_pod"], ["table_strait_large", "simple_bench"], ["cooker_large"]]
+	var pick: Array = sets[rng.randi() % sets.size()]
+	var root := Node3D.new()
+	var z := 0.0
+	for i in pick.size():
+		var n := EnvProps.prop("kitchen", String(pick[i]))
+		if n == null:
+			continue
+		var s := EnvProps.size_of(n)
+		if i == 0:
+			z = s.z * 0.5
+		else:
+			n.position.z = z + s.z * 0.5 + 0.05
+		root.add_child(n)
+	if root.get_child_count() == 0:
+		root.free()
+		return null
+	# Centre the set on the tile and keep it inside it.
+	var box := Models.bounds(root, Transform3D.IDENTITY)
+	for k in root.get_children():
+		(k as Node3D).position -= Vector3(box.get_center().x, 0, box.get_center().z)
+	var k := CELL * 1.05 / maxf(maxf(box.size.x, box.size.z), 0.01)
+	var hk := 1.2 / maxf(box.size.y, 0.01)
+	root.scale = Vector3.ONE * minf(1.0, minf(k, hk))
+	root.rotation.y = (rng.randi() % 4) * PI / 2 + rng.randf_range(-0.1, 0.1)
+	return root
+
+
+## Where the fort's buildings (and the Moss comms mast) stand around the
+## field: along the far edge and the far halves of the sides, never on the
+## camera side. Runs before the ground is built: the ground under each one
+## is levelled (Terrain pads). [{node, at: Vector2, rot, level}]
+func _plan_outpost(rng: RandomNumberGenerator) -> Array:
+	var out := []
+	var n: int = int(_dress.get("base", 0)) if EnvProps.has_prop("fort") else 0
+	var mast: bool = EnvProps.has_prop("pylon") and rng.randf() < float(_dress.get("pylon", 0.0))
+	if n <= 0 and not mast:
+		return out
+	var hx := cols * CELL * 0.5
+	var hz := rows * CELL * 0.5
+	# Keep clear of the field, so levelling a pad doesn't tilt the edge tiles.
+	var taken: Array[Rect2] = [Rect2(-hx - 4.0, -hz - 4.0, hx * 2.0 + 8.0, hz * 2.0 + 8.0)]
+	var pool: Array = EnvProps.FORT_BUILDINGS.duplicate()
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var t = pool[i]
+		pool[i] = pool[j]
+		pool[j] = t
+	var pads := []
+	var tint := _fort_tint()
+	if mast:
+		var pad := EnvProps.prop("pylon", "Pad")
+		var tower := EnvProps.prop("pylon", "Tower")
+		if pad != null and tower != null:
+			var k := rng.randf_range(0.4, 0.5)
+			var holder := Node3D.new()
+			pad.scale = Vector3.ONE * k
+			tower.scale = Vector3.ONE * k
+			# The mast's foot sinks 2.4 m into the pad (as Casper's pack has it).
+			tower.position.y = -2.4 * k
+			holder.add_child(pad)
+			holder.add_child(tower)
+			var ps := EnvProps.size_of(pad) * k
+			var at := Vector2(rng.randf_range(-hx, hx), -(hz + 14.0 + rng.randf_range(0.0, 8.0)))
+			out.append({"node": holder, "at": at, "rot": rng.randf() * TAU, "half": Vector2(ps.x, ps.z) * 0.5})
+			taken.append(Rect2(at - Vector2(ps.x, ps.z) * 0.5 - Vector2(2, 2), Vector2(ps.x, ps.z) + Vector2(4, 4)))
+	for piece_name in pool:
+		if n <= 0:
+			break
+		var node := EnvProps.fort(String(piece_name), tint)
+		if node == null:
+			continue
+		var sz := EnvProps.size_of(node) * EnvProps.FORT_SCALE
+		var placed := false
+		for attempt in 14:
+			var far := rng.randf() < 0.6
+			var rot := (rng.randi() % 2) * PI + (0.0 if far else PI / 2)
+			var w := sz.x if absf(sin(rot)) < 0.5 else sz.z
+			var d := sz.z if absf(sin(rot)) < 0.5 else sz.x
+			var at: Vector2
+			if far:
+				at = Vector2(rng.randf_range(-hx - 8.0, hx + 8.0), -(hz + 5.6 + d * 0.5 + rng.randf_range(0.0, 5.0)))
+			else:
+				var side := -1.0 if rng.randf() < 0.5 else 1.0
+				at = Vector2(side * (hx + 5.6 + w * 0.5 + rng.randf_range(0.0, 4.0)), rng.randf_range(-hz - 6.0, hz * 0.15))
+			var foot := Rect2(at - Vector2(w, d) * 0.5 - Vector2(1.5, 1.5), Vector2(w, d) + Vector2(3, 3))
+			if taken.any(func(r: Rect2): return r.intersects(foot)):
+				continue
+			taken.append(foot)
+			out.append({"node": node, "at": at, "rot": rot + rng.randf_range(-0.06, 0.06), "half": Vector2(w, d) * 0.5})
+			placed = true
+			n -= 1
+			break
+		if not placed:
+			node.free()
+	# Levels: the ground's own height around each footprint, before any pads.
+	for o in out:
+		var at: Vector2 = o.at
+		var hf: Vector2 = o.half
+		var sum := 0.0
+		for q in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			sum += Terrain.height(_noise, at.x + q.x * hf.x, at.y + q.y * hf.y, _flat)
+		o["level"] = sum / 5.0
+		pads.append({"c": at, "half": hf + Vector2(0.6, 0.6), "level": o["level"]})
+	if not pads.is_empty():
+		_noise.set_meta("pads", pads)
+	return out
+
+
+func _build_outpost() -> void:
+	for o in _outpost:
+		var node: Node3D = o.node
+		node.position = Vector3(o.at.x, float(o.level) - 0.12, o.at.y)
+		node.rotation.y = float(o.rot)
+		_scenery.add_child(node)
+
+
+## Is p on (or within margin of) one of the levelled building pads?
+func _on_pad(p: Vector3, margin: float) -> bool:
+	for o in _outpost:
+		var hf: Vector2 = o.half
+		if absf(p.x - o.at.x) < hf.x + margin and absf(p.z - o.at.y) < hf.y + margin:
+			return true
+	return false
+
+
+## Kamino: glowing cloning tanks from the science lab around the field.
+func _lab_scenery(rng: RandomNumberGenerator) -> void:
+	if not EnvProps.has_prop("lab"):
+		return
+	var hx := cols * CELL * 0.5
+	var hz := rows * CELL * 0.5
+	for i in 7:
+		var tank := EnvProps.prop("lab", "Tank")
+		if tank == null:
+			return
+		EnvProps.fit_height(tank, rng.randf_range(4.5, 7.0))
+		var at: Vector3
+		if i < 4:
+			at = Vector3(lerpf(-hx, hx, (i + rng.randf_range(0.2, 0.8)) / 4.0), 0, -(hz + rng.randf_range(2.5, 5.0)))
+		else:
+			at = Vector3((hx + rng.randf_range(2.5, 4.5)) * (-1.0 if i % 2 == 0 else 1.0), 0, rng.randf_range(-hz, hz * 0.3))
+		at.y = ground_height(at.x, at.z) - 0.05
+		tank.position = at
+		tank.rotation.y = rng.randf() * TAU
+		_scenery.add_child(tank)
+
+
+## A comms mast (the Moss pylon's tower) rising from the far corner of the
+## droid compound's wall: you can spot the compound from anywhere.
+func _compound_mast(cells: Dictionary) -> void:
+	if _compound_rect.size == Vector2i.ZERO or not EnvProps.has_prop("pylon"):
+		return
+	var r := _compound_rect
+	var best := Vector2i(-1, -1)
+	for c in [r.position, Vector2i(r.end.x - 1, r.position.y), Vector2i(r.position.x, r.end.y - 1), r.end - Vector2i.ONE]:
+		if String(cells.get(c, "")) == "#" and (best.x < 0 or c.y < best.y):
+			best = c
+	if best.x < 0:
+		return
+	var t := EnvProps.prop("pylon", "Tower")
+	if t == null:
+		return
+	EnvProps.fit_width(t, 1.05)
+	t.position = cell_pos(best) - Vector3(0, 0.3, 0)
+	t.rotation.y = randf() * TAU
+	_scenery.add_child(t)
 
 
 func planet_id_biome_cold(b: Dictionary) -> bool:
@@ -1494,7 +1762,10 @@ const WALL_COL := Color("8a8273")
 
 ## Walls, door frames and lamps of a droid compound (Compound.place cells).
 func _build_compound(cells: Dictionary, doors: Array) -> void:
-	var wall_mat := Models.mat(WALL_COL, 0.35, 0.62)
+	# v0.44: the walls wear Fort Sunfire's panels, in the world's tint.
+	var wall_mat: Material = EnvProps.fort_paint(_fort_tint()) if EnvProps.has_prop("fort") else null
+	if wall_mat == null:
+		wall_mat = Models.mat(WALL_COL, 0.35, 0.62)
 	var band_mat := Models.mat(Color("4a4740"), 0.45, 0.5)
 	var lamp_mat := Models.glow(Color("ff8a3a"), 0.95)
 	lamp_mat.emission_energy_multiplier = 2.5
@@ -1551,6 +1822,9 @@ func _make_door(d: Dictionary) -> Dictionary:
 	var across: bool = d.get("across_x", true)
 	holder.rotation.y = 0.0 if across else PI / 2
 	_scenery.add_child(holder)
+	var lab := _lab_door(d, holder)
+	if not lab.is_empty():
+		return lab
 	var leaf_mat := Models.mat(Color("5d5a52") if not d.vault else Color("4a3a36"), 0.55, 0.45)
 	var frame_mat := Models.mat(WALL_COL.darkened(0.15), 0.4, 0.6)
 	var h := 2.3
@@ -1580,6 +1854,42 @@ func _make_door(d: Dictionary) -> Dictionary:
 	return {"left": left, "right": right, "lamp": lamp, "light": light, "open": false, "state": ""}
 
 
+## v0.44: the science lab's door (Desant_Art), its frame stretched to the
+## tile and the wall's height; a vault door's leaves are rust red. The
+## leaves slide into the wall like the old ones.
+func _lab_door(d: Dictionary, holder: Node3D) -> Dictionary:
+	var door := EnvProps.prop("lab", "Door", Color(0.72, 0.7, 0.66))
+	if door == null:
+		return {}
+	var inner := door.get_child(0) as Node3D
+	var left := inner.get_node_or_null("LeafL") as Node3D
+	var right := inner.get_node_or_null("LeafR") as Node3D
+	if left == null or right == null:
+		door.free()
+		return {}
+	var s := EnvProps.size_of(door)
+	var h := 2.45
+	door.scale = Vector3(CELL / maxf(s.x, 0.01), h / maxf(s.y, 0.01), 0.3 / maxf(s.z, 0.01))
+	holder.add_child(door)
+	if d.vault:
+		EnvProps.tint(left, Color(0.85, 0.5, 0.45))
+		EnvProps.tint(right, Color(0.85, 0.5, 0.45))
+	# Leaves are in the door's own (unscaled) space: slide them by their width.
+	var slide := s.x * 0.5
+	var lamp_mat := Models.glow(Color("ffb347"), 0.95)
+	lamp_mat.emission_energy_multiplier = 3.0
+	var lamp := _box(Vector3(CELL * 0.55, 0.08, 0.36), lamp_mat)
+	lamp.position = Vector3(0, h + 0.08, 0)
+	holder.add_child(lamp)
+	var light := OmniLight3D.new()
+	light.omni_range = 3.5
+	light.light_energy = 0.6
+	light.position = Vector3(0, h - 0.1, 0.5)
+	holder.add_child(light)
+	return {"left": left, "right": right, "lamp": lamp, "light": light, "open": false, "state": "",
+		"rest_l": left.position.x, "rest_r": right.position.x, "slide": slide}
+
+
 func _set_field_doors(open: Array, states: Array) -> void:
 	for i in mini(open.size(), _field_doors.size()):
 		var d: Dictionary = _field_doors[i]
@@ -1594,8 +1904,12 @@ func _set_field_doors(open: Array, states: Array) -> void:
 			continue
 		d.open = open[i]
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
-		tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
+		if d.has("slide"):
+			tw.tween_property(d.left, "position:x", float(d.rest_l) - (float(d.slide) if open[i] else 0.0), 0.3)
+			tw.tween_property(d.right, "position:x", float(d.rest_r) + (float(d.slide) if open[i] else 0.0), 0.3)
+		else:
+			tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
+			tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
 		if visible and open[i]:
 			Sfx.play_at("ui_click", d.left, -10.0)
 
@@ -1613,18 +1927,29 @@ func _make_prop(p: Dictionary) -> Node3D:
 	var col := Color("6fd0ff")
 	match String(p.kind):
 		"terminal":
-			var t := EnvProps.kit("Prop_Computer")
-			if t != null:
-				EnvProps.fit_height(t, 1.45)
-				root.add_child(t)
+			# v0.44: the science lab's console (Desant_Art), with a holo
+			# display over it that goes dark once it's been used.
+			var lab := EnvProps.prop("lab", "Terminal", Color(0.75, 0.75, 0.78))
+			if lab != null:
+				EnvProps.fit_height(lab, 1.25)
+				root.add_child(lab)     # its screen faces the camera
+				var holo := _box(Vector3(0.75, 0.42, 0.02), Models.glow(Color("6fd0ff"), 0.55))
+				holo.position = Vector3(0, 1.72, 0)
+				holo.name = "Screen"
+				root.add_child(holo)
 			else:
-				var b := _box(Vector3(1.0, 1.3, 0.6), Models.mat(Color("3a3f4a"), 0.5, 0.5))
-				b.position.y = 0.65
-				root.add_child(b)
-			var screen := _box(Vector3(0.9, 0.5, 0.05), Models.glow(Color("6fd0ff"), 0.9))
-			screen.position = Vector3(0, 1.1, 0.33)
-			screen.name = "Screen"
-			root.add_child(screen)
+				var t := EnvProps.kit("Prop_Computer")
+				if t != null:
+					EnvProps.fit_height(t, 1.45)
+					root.add_child(t)
+				else:
+					var b := _box(Vector3(1.0, 1.3, 0.6), Models.mat(Color("3a3f4a"), 0.5, 0.5))
+					b.position.y = 0.65
+					root.add_child(b)
+				var screen := _box(Vector3(0.9, 0.5, 0.05), Models.glow(Color("6fd0ff"), 0.9))
+				screen.position = Vector3(0, 1.1, 0.33)
+				screen.name = "Screen"
+				root.add_child(screen)
 			tag = "COMPUTER CORE" if String(p.get("term", "")) == "core" else "TERMINAL"
 		"locker":
 			var k := EnvProps.kit("Prop_Chest")
@@ -1794,7 +2119,12 @@ class TurretRig extends Node3D:
 	var _eye: MeshInstance3D
 	var _kick := 0.0
 
+	var _head_rest := Vector3.ZERO
+	var _kick_dist := 0.12
+
 	func _ready() -> void:
+		if _build_model():
+			return
 		var metal := Models.mat(Color("7b7466"), 0.5, 0.5)
 		var dark := Models.mat(Color("3e3b36"), 0.55, 0.45)
 		var base := MeshInstance3D.new()
@@ -1844,6 +2174,33 @@ class TurretRig extends Node3D:
 		_eye.position = Vector3(0, 0.12, 0.43)
 		_head.add_child(_eye)
 
+	## Casper's DF.9 turret (v0.44, judpro): the column fits the tile, the
+	## head kicks back when it fires, and a lamp on the head shows whose it is.
+	func _build_model() -> bool:
+		var m := EnvProps.prop("turret", "Turret", Color(0.72, 0.7, 0.66))
+		if m == null:
+			return false
+		var size := EnvProps.size_of(m)
+		m.scale = Vector3.ONE * (1.55 / maxf(size.x, 0.01))
+		# The barrel made the piece off-centre: stand the column on the tile.
+		var inner := m.get_child(0) as Node3D
+		inner.position = Vector3(0, inner.position.y, 0)
+		add_child(m)
+		_head = inner.get_node_or_null("Head") as Node3D
+		if _head == null:
+			return true
+		_head_rest = _head.position
+		_kick_dist = 0.25
+		_eye = MeshInstance3D.new()
+		var es := SphereMesh.new()
+		es.radius = 0.11
+		es.height = 0.22
+		_eye.mesh = es
+		_eye.material_override = Models.glow(Color("ff3a2a"), 1.0)
+		_eye.position = Vector3(0, 0.58, 0.6)
+		_head.add_child(_eye)
+		return true
+
 	func set_eye(c: Color) -> void:
 		if _eye:
 			_eye.material_override = Models.glow(c, 1.0)
@@ -1857,4 +2214,4 @@ class TurretRig extends Node3D:
 	func _process(delta: float) -> void:
 		_kick = move_toward(_kick, 0.0, delta * 5.0)
 		if _head:
-			_head.position.z = -_kick * 0.12
+			_head.position = _head_rest - Vector3(0, 0, _kick * _kick_dist)
