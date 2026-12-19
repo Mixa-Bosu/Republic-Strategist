@@ -43,6 +43,8 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
   - [x] Maps look the part (v0.34): scanned rocks and plants per world, rocks as cover, a gritty ground, Geonosis's storm sky, sci-fi kit ship interiors and Kamino/Coruscant cover.
   - [x] XCOM rules and the action bar (v0.42): fair odds with range tables, directional cover and flanks, dashes, cone overwatch for both sides, Interact (doors, terminals, vaults, prisoners), class utilities, droid compounds and turrets.
+  - [x] An XCOM 2 style HUD (v0.42.1, restyled v0.42.2): a thin bar of numbered icons with the action box popping up on top, in the game's own frames, with animations.
+  - [ ] Casper to look over the v0.42.2 bar and box (size, chunkiness, animation speed) in a real battle.
   - [ ] Fog of war (Casper: not this round).
   - [ ] Hunker down (a defensive stance: +cover, no shot), perk trees that use the new utilities (more medkit uses, a bigger detonator), and the turn and crouch-walk clips the rifle pack already has.
   - [ ] Ground textures per world (sand, mud, snow, moss) instead of one tinted grit, and the scanned cliffs further out.
@@ -60,6 +62,7 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **Intel overhaul (later, Casper Dec 18):** intel goes stale over time (an old report isn't worth much, so scouting stays useful), a Bothan contact in the hub who sells intel cheaper, and a full look at how scouting, buying and using intel fit together.
 
 ## Ideas (not approved yet)
+- [ ] Battle HUD, part 2 (v0.42.2): a sound for each pop and click (a short servo or holo blip); the hit % over the droid's head counting up when you swap to him; the FIRE button shaking a touch on a crit chance over 50%; a small portrait of the clone in the tag (the trooper panel's head shot).
 - [ ] Ground combat, part 2 (v0.42): breach charges that blow a new door in a compound wall; smoke grenades for a class that wants them (Casper dropped smoke from the infantry); a "hunker down" action; droids that open terminals too (locking you out); the captured clone sometimes being a named story character's old squadmate; destructible walls for ordnance; a mission type where the prisoner is the goal (get him to the LAAT).
 - [ ] The first mission, part 2 (v0.40): the outpost as its own map piece on Anaxes you can visit (the comms tower, the pad); a short ground patrol between the outpost and the space battle that teaches cover and grenades; Vulpes and Husk asking to be painted into the 5th after a few battles (a talk where you say yes, and they get the blue); Minks reading the names of the fallen at a memorial once Anaxes is free; the saboteur of the Bastion as a running thread for Rook (clues from boarded ships' computers).
 - [ ] Kamino, part 2 (v0.40): paying a little more to pick the class; a Kaminoan liaison you talk to on the array; clones arriving with a batch name; a troop transport you can leave on a Kamino run on its own; Kamino under threat slowing deliveries.

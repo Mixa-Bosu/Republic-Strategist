@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.42.2 (Dec 19): A chunkier bar that moves
+Casper: "Lets make it more chunky and fit in with the UI we currently have, lets also add some animations to the menus for each time you select an option. The base bar at the bottom should still be thinner, I think around half height should be good, and the larger menu shrunk by about 20%".
+- **In the game's own style.** The bar and the box now use the same chamfered navy plates, blue frames and Oswald lettering as the rest of the game. The ability icons are the game's buttons (blue frame and a lip underneath), and the one you pick turns into the orange "hot" button. The box above has an orange frame with a soft glow, and FIRE / SET / THROW are orange buttons that glow.
+- **Sizes.** The bar is a bit under half the height of the v0.42 bar (a two-line tag with the name, actions, rank, class and health, then four 42-pixel icons). The box is about a fifth narrower than in v0.42.1, with bigger HIT / DAMAGE / CRIT numbers in it.
+- **Animations:**
+  - Picking an action makes the box pop up out of the bar with a little overshoot. Switching to another action or pointing at an icon makes a softer pop.
+  - The icon you press squashes and springs back. When you cancel, the icon you left gives a small hop.
+  - Swapping targets (◀ ▶, Tab or a click) makes HIT, DAMAGE and CRIT punch in big and bright, then settle. The new target's chip hops.
+  - The chips fade in one after another when a list of droids first appears.
+  - Interact choices drop in one after another.
+  - The Interact icon pulses while there is something in reach that you can use.
+  - Switching clones fades in the new name with a bounce.
+- With six or more droids in sight the target chips wrap onto a second row (they used to run off the screen).
+- The picked target chip is a dark plate with an orange frame and gold text, so it reads over bright sand.
+
 ## v0.42.1 (Dec 18): A slim XCOM bar
 Casper: "No need for any of these buttons to be this big... its a smaller bar that goes across and when you select an action itll bring up a slightly bigger box like the one above, connected to the smaller bar" (with an XCOM 2 screenshot).
 - **The bar is a thin strip now**: the clone's name, rank and class, health and action pips in a small tag, then his abilities as small icons with their key number under each (1 Shoot, 2 Overwatch, 3 Interact, 4 utility).
