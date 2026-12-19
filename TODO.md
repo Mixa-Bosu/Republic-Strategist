@@ -47,7 +47,9 @@ What's still open for Republic Strategist. Ticked items move to
   - [ ] Casper to look over the v0.42.2 bar and box (size, chunkiness, animation speed) and the v0.42.3 icons in a real battle.
   - [ ] Fog of war (Casper: not this round).
   - [ ] Hunker down (a defensive stance: +cover, no shot), perk trees that use the new utilities (more medkit uses, a bigger detonator), and the turn and crouch-walk clips the rifle pack already has.
-  - [ ] Ground textures per world (sand, mud, snow, moss) instead of one tinted grit, and the scanned cliffs further out.
+  - [x] Ground textures per world (v0.43): Casper's Poly Haven sand, gravel, grass, rock and snow, three layers per world blended by height.
+  - [ ] The scanned cliffs further out (only Mygeeto has real cliffs; the other worlds' far hills are the textured ground plus rocks).
+  - [ ] Mud or wet ground (no texture for it yet): Kamino's shore, Felucia's swamps and Umbara would use one.
 - [ ] **Space overhaul (Casper, Dec 18), in six parts.** Part 1 (defence tiers, hardpoints, crippled ships, flagship / orbit / shield goals, fires, follow camera) is done in v0.22. Part 2 (fighter squadrons, named admirals, ship of the battle) is done in v0.23. Dedicated squadrons with optional tracker pilots, admirals with a grudge and the brig are done in v0.23.1; Ace callsigns, the brig as a transmission and ship repairs in v0.26. Part 3 (offence / defence / utility module slots with reactor power, fleet stores, Pte Vale's research tree and workshop, Research Stations, modules from traders, dark markets and pirates) is done in v0.29.
   - [x] **Part 4, terrain and platforms** (v0.30): asteroid fields and nebulae, three protection modules, orbital defences you build (Orbit tab), Separatist platforms and planetary ion cannons, plus the spacing and balance pass.
   - [x] **Part 5, away events and orbital support** (v0.33): ten Hunker calls with a ten-minute clock and a safe default, fire support you aim in the ground battle, enemy bombardment marked a turn ahead, planetary shields that block it, and Separatist relief fleets that fight you overhead while the ground fight carries on.

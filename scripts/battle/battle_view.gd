@@ -119,7 +119,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
-	_scenery.add_child(Terrain.build_ground(_noise, _flat, b))
+	_scenery.add_child(Terrain.build_ground(_noise, _flat, b, _world))
 	var eb := b.duplicate()
 	eb.sky_img = String(_dress.get("sky", ""))
 	camera.environment = Terrain.make_environment(eb)

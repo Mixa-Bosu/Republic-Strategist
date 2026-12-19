@@ -3,6 +3,27 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.43 (Dec 19): Real ground under your boots
+Casper sent eight ground textures from Poly Haven ("Heres also some land/terrain textures to use", "All from that polyhaven site so just credit the site").
+- **Every outdoor battle stands on real photo ground now**, in place of the painted colours with a noise "grit" on top. Each world mixes three of the textures:
+  - a **base** for the battlefield,
+  - **patches** of a second texture blended in by a slow noise, so the ground doesn't read as one repeating tile,
+  - a **rocky layer** that takes over on steep ground and out on the hills.
+  The layers meet by each texture's height map: stones in the rock layer poke through the sand first, instead of a soft fade.
+- Which world gets what:
+  - **Geonosis, Anaxes, Tatooine, Florrum, Mustafar:** gravelly sand with dense sand patches, rock slabs on the hills.
+  - **The Anaxes outpost (the opening fight):** the same sand in its own colours.
+  - **Ryloth, Lothal, Toydaria, Saleucami:** dense sand with gravel patches.
+  - **Utapau, Brentaal, Ord Mantell, Mandalore, Bothawui:** paler dense sand and gravel.
+  - **Kashyyyk, Alderaan, Chandrila, Dantooine, Ylesia, Serenno:** grass ground with patches of grass and stones, mossy rock slabs on the hills.
+  - **Felucia, Onderon, Naboo, Rodia, Nal Hutta:** grass and stones with grass ground patches.
+  - **Christophsis:** the rock slabs in slate blue, like crystal paving.
+  - **Umbara, Dathomir:** gravel and rock in dark violet.
+  - **Mygeeto, Ilum, Muunilinst:** snow, with patches of churned snow with tread ruts (laid at an angle, so they don't follow the grid), and the aerial snow field (snow over scrub and rock) on the hills.
+  - Ship decks, Kamino and Coruscant keep their metal floors.
+- Textures are drawn bigger than life (6 to 8 metres a tile, the snow field 24) so the gravel and grass still read from the battle camera. The photos are darkened to suit the battle lighting, which was set for the old painted colours.
+- Credits: Poly Haven, CC0 (README and `assets/ground/README.md`).
+
 ## v0.42.3 (Dec 19): Ability icons in the hub's style
 Casper: "Looks good, now lets redo the icons in that bar to have a more stylized look to match the UI we currently have in the hub".
 - **New icons for the bar**, drawn the same way as the top bar's credits, supplies, timer and pause icons: flat shapes, thick even strokes, chamfered corners, in the game's orange, blue and gold.
