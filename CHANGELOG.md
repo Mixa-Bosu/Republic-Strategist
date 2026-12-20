@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.45.2 (Dec 20): The 77th's named clones in the bunk room
+Casper: "Can we replace the unassigned troopers in the room with the rest of the named from the 77th (aside from those who come in later like halves, but when they do come in they will appear here)".
+- **The bunk room holds the 77th's named clones now,** each in his own spot and in his own paint from the 77th threads:
+  - Marshal Commander Uro stands by the card table.
+  - Lt Looker leans on the wall by the door.
+  - Cpl Starrs and Pte Plasma sit on the bunks along the far wall.
+  - Cpl Finch stands by the lockers.
+  - Pte Crowe sits on a back bunk.
+- **Halves and Dumpling move in when they arrive.** They come with the Venator Steadfast: Halves sits on the other back bunk with Dumpling beside him. If one of them falls, his spot stays empty.
+- Look at one and his tag shows his rank, name and job. E or a click gets you a line from him. For Halves and Dumpling it also opens their record in the Armoury, where they still go by Vulpes and Husk.
+- Your other clones no longer rest in the bunk room.
+
 ## v0.45.1 (Dec 20): A bunk room behind the side door, real guns on the rack
 Casper on v0.45: "So far so good, a couple changes". He asked for the view to glide in when you use the holotable, a slightly shorter you, real DC-15s on the rack, terminals out of the wall, no edges on the space outside, screens in the style of starwarsui.com, and "that panel next to the door you came in open, and there be a corridor with a closed door at the end and a room to the right ... bunk beds ... this is where we can find some of the extra clones."
 - **The glide into the holotable works now.** It worked out the table view before it started, so the camera jumped straight to the map. Now it glides from your eyes into the map view, like STEP BACK does. It runs on its own clock, so a slow frame can't skip it.

@@ -18,7 +18,7 @@ signal help_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
-signal trooper_requested(uid: int)        # one of your clones in the bunk room: his record
+signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
 signal story_requested
 signal space_requested(key: String)
 signal defence_requested(pid: String)
@@ -160,7 +160,7 @@ var _back_btn: Button
 var _step_cd := 0.0
 var _view_t := 0.0                 # seconds into the glide
 var _door_open := 0.0              # the side door: 0 shut, 1 open
-var _bunkers: Array = []           # [{"uid", "rig", "spot"}] clones resting in the bunk room
+var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77th's named clones in the bunk room
 var _bunk_key := ""
 
 
@@ -1039,39 +1039,29 @@ func _build_bunkers() -> void:
 	var spots: Array = _dressing.get("bunk_spots", [])
 	if spots.is_empty():
 		return
-	var picks := _bunk_picks(spots.size())
-	var key := ",".join(picks.map(func(t): return "%d:%s" % [int(t.uid), TrooperRig.look_for(t)]))
+	var here := []   # [id, his trooper or {}, spot]
+	for sp in spots:
+		var id := String(sp.get("who", ""))
+		var ci := Cast.info(id)
+		if ci.is_empty():
+			continue
+		var t := {}
+		if ci.has("joins"):
+			t = _bunk_joiner(String(ci.joins))
+			if t.is_empty():
+				continue   # not here yet, or fallen
+		here.append([id, t, sp])
+	var key := ",".join(here.map(func(e): return "%s:%d:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0])]))
 	if key == _bunk_key:
 		return
 	_bunk_key = key
 	for b in _bunkers:
 		(b.rig as Node3D).queue_free()
 	_bunkers = []
-	# Sitting spots first for the wounded.
-	var order := range(spots.size())
-	var sits := order.filter(func(i): return String(spots[i].anim).begins_with("sitting"))
-	var rest := order.filter(func(i): return not String(spots[i].anim).begins_with("sitting"))
-	var free_spots := sits + rest
-	var hurt := picks.filter(func(t): return t.get("wounded", false))
-	var fine := picks.filter(func(t): return not t.get("wounded", false))
-	var placed := []
-	for t in hurt:
-		placed.append([t, free_spots.pop_front()])
-	for t in fine:
-		# The fit ones take the standing spots first, then what's left.
-		var pick := -1
-		for i in free_spots:
-			if not String(spots[i].anim).begins_with("sitting"):
-				pick = i
-				break
-		if pick == -1:
-			pick = free_spots[0]
-		free_spots.erase(pick)
-		placed.append([t, pick])
-	for e in placed:
-		var t: Dictionary = e[0]
-		var sp: Dictionary = spots[e[1]]
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, TrooperRig.look_for(t), false)
+	for e in here:
+		var id: String = e[0]
+		var sp: Dictionary = e[2]
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
 		rig.position = sp.at
 		rig.anim_set = "hub"
 		rig.anim = String(sp.anim)
@@ -1079,23 +1069,20 @@ func _build_bunkers() -> void:
 		var face: Vector3 = sp.face
 		rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
 		_annex_layer.call_deferred(rig)
-		_bunkers.append({"uid": int(t.uid), "rig": rig, "spot": sp, "t": t})
+		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1]})
 
 
-## Who rests in the bunk room: up to n of your clones, not the story crew or
-## the heroes. The ones at home first.
-func _bunk_picks(n: int) -> Array:
-	var home: Array = []
-	var away: Array = []
+## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
+## army): alive in one of your armies, else {}.
+func _bunk_joiner(num: String) -> Dictionary:
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC:
 			continue
 		for sq in a.squads:
 			for t in sq.troopers:
-				if t.get("hero", false) or String(t.get("cast", "")) != "" or not t.has("uid"):
-					continue
-				(home if String(a.get("planet", "")) == Game.HOME else away).append(t)
-	return (home + away).slice(0, n)
+				if String(t.get("num", "")) == num and t.has("uid"):
+					return t
+	return {}
 
 
 ## The bunk room's clones are lit by its own lights only.
@@ -1109,17 +1096,20 @@ func _annex_layer(n: Node) -> void:
 
 
 ## The bunk room clone you're looking at, or {}.
-func _bunker(uid: int) -> Dictionary:
+func _bunker(id: String) -> Dictionary:
 	for b in _bunkers:
-		if b.uid == uid:
+		if b.id == id:
 			return b
 	return {}
 
 
-## Something a resting clone says when you walk up to him.
-const BUNK_LINES := ["Evening, sir.", "Sir! Didn't see you come in.", "Just catching some rack time, sir.",
-	"Sir. Anything you need?", "Don't mind the cards, sir. Strictly for practice.", "Ready when you are, sir.",
-	"Quiet shift, sir. I'll take it.", "Sir. Boots are polished, I promise."]
+## Something a clone in the bunk room says when you walk up to him; the
+## ones sitting on a bunk can also say the resting lines.
+const BUNK_LINES := ["Evening, sir.", "Sir! Didn't see you come in.", "Sir. Anything you need?",
+	"Don't mind the cards, sir. Strictly for practice.", "Ready when you are, sir.",
+	"Quiet shift, sir. I'll take it."]
+const BUNK_REST_LINES := ["Just catching some rack time, sir.", "Sir. Boots are polished, I promise.",
+	"Five minutes off my feet, sir. Then I'm all yours."]
 
 
 ## Straight to the table view, no glide (the journey to Anaxes on the map).
@@ -1186,11 +1176,13 @@ func _interact() -> void:
 		"table":
 			enter_table()
 		_:
-			if _look_at.begins_with("uid:"):
-				var b := _bunker(int(_look_at.substr(4)))
+			if _look_at.begins_with("bunk:"):
+				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
-					toast("%s: \"%s\"" % [String(b.t.get("name", "Trooper")), BUNK_LINES[randi() % BUNK_LINES.size()]])
-					trooper_requested.emit(int(b.uid))
+					var lines: Array = BUNK_LINES + (BUNK_REST_LINES if String(b.spot.anim).begins_with("sitting") else [])
+					toast("%s: \"%s\"" % [String(Cast.info(b.id).get("short", b.id)), lines[randi() % lines.size()]])
+					if int(b.uid) >= 0:
+						trooper_requested.emit(int(b.uid))   # Halves or Dumpling: his record
 				return
 			cast_talk_requested.emit(_look_at)
 
@@ -1225,15 +1217,16 @@ func _walk_look() -> void:
 		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, tall)
 		if tb >= 0.0 and tb < best:
 			best = tb
-			_look_at = "uid:%d" % b.uid
-	if _look_at.begins_with("uid:"):
-		var b := _bunker(int(_look_at.substr(4)))
+			_look_at = "bunk:%s" % b.id
+	if _look_at.begins_with("bunk:"):
+		var b := _bunker(_look_at.substr(5))
 		var tr: Dictionary = b.t
+		var ci := Cast.info(b.id)
 		_walk_prompt.hide()
 		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var who := "%s %s" % [Ranks.info(String(tr.get("rank", "private"))).get("short", ""), String(tr.get("name", "Trooper"))]
-		var what: String = "WOUNDED" if tr.get("wounded", false) else String(Classes.info(Classes.of(tr)).get("name", "Trooper"))
-		_tag.show_custom(_look_at, who.strip_edges(), "%s  ·  E or click: his record" % what)
+		var what: String = "WOUNDED" if tr.get("wounded", false) else String(ci.get("role", "Trooper"))
+		var use := "his record" if int(b.uid) >= 0 else "say hi"
+		_tag.show_custom(_look_at, String(ci.get("short", b.id)), "%s  ·  E or click: %s" % [what, use])
 		_tag.reset_size()
 		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
 		var head := _camera.unproject_position((b.rig as Node3D).global_position + Vector3(0, tall + 0.12, 0))

@@ -990,19 +990,23 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for e in [Vector3(-1.0, 0, 11.4), Vector3(-2.9, 0, 14.0)]:
 		_box(root, Vector3(0.8, 0.03, 0.5), e + Vector3(0, ANNEX_H - 0.02, 0), _emit(Color("ffdcb0"), 0.7))
 		_annex_light(root, e + Vector3(0, ANNEX_H - 0.35, 0), Color("ffd6a8"), 1.25, 5.5)
-	# Where the clones go: [where (room space), what they face, clip].
+	# Where the 77th's named clones go (Cast.BUNK): [who, where (room space),
+	# what they face, clip]. Halves and Dumpling's spots stay empty until
+	# they've arrived.
 	var spots := [
-		[Vector3(-0.85, 0, 12.95), tat, "bored"],
-		[Vector3(-2.4, 0, BUNK_Z.y - 0.62), Vector3(-2.4, 0, 12.0), "sitting_idle"],
-		[Vector3(BUNK_X.x + 0.62, 0, 11.0), Vector3(0.0, 0, 11.0), "sitting_talking"],
-		[Vector3(BUNK_X.y - 0.17, 0, 10.75), Vector3(-2.0, 0, 10.75), "leaning"],
-		[Vector3(-2.27, 0, BUNK_Z.x + 0.95), Vector3(-2.27, 0, BUNK_Z.x), "unarmed_idle"],
-		[Vector3(BUNK_X.x + 0.62, 0, 13.6), Vector3(0.0, 0, 13.6), "sitting_idle"],
+		["uro", Vector3(-0.85, 0, 12.95), tat, "standing"],
+		["crowe", Vector3(-2.4, 0, BUNK_Z.y - 0.62), Vector3(-2.4, 0, 12.0), "sitting_idle"],
+		["starrs", Vector3(BUNK_X.x + 0.62, 0, 11.0), Vector3(0.0, 0, 11.0), "sitting_talking"],
+		["looker", Vector3(BUNK_X.y - 0.17, 0, 10.75), Vector3(-2.0, 0, 10.75), "leaning"],
+		["finch", Vector3(-2.27, 0, BUNK_Z.x + 0.95), Vector3(-1.6, 0, 12.6), "unarmed_idle"],
+		["plasma", Vector3(BUNK_X.x + 0.62, 0, 13.6), Vector3(0.0, 0, 13.6), "sitting_idle"],
+		["halves", Vector3(0.0, 0, BUNK_Z.y - 0.62), Vector3(0.0, 0, 12.0), "sitting_idle"],
+		["dumpling", Vector3(0.45, 0, 13.55), Vector3(0.0, 0, BUNK_Z.y - 0.62), "standing"],
 	]
 	info.bunk_spots = []
 	for sp in spots:
-		info.bunk_spots.append({"at": _xf(pivot, Transform3D(Basis.IDENTITY, sp[0])).origin,
-			"face": _xf(pivot, Transform3D(Basis.IDENTITY, sp[1])).origin, "anim": sp[2]})
+		info.bunk_spots.append({"who": sp[0], "at": _xf(pivot, Transform3D(Basis.IDENTITY, sp[1])).origin,
+			"face": _xf(pivot, Transform3D(Basis.IDENTITY, sp[2])).origin, "anim": sp[3]})
 	_set_layer(root, ANNEX_LAYER)
 	for l in root.find_children("*", "Light3D", true, false):
 		(l as Light3D).light_cull_mask = 1 << (ANNEX_LAYER - 1)

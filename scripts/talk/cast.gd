@@ -84,6 +84,48 @@ const GUESTS := {
 }
 
 
+## The rest of the 77th's named clones (Casper, Dec 20: "replace the
+## unassigned troopers in the room with the rest of the named from the 77th").
+## They rest in the bunk room behind the side door; they're not in the story
+## menu and have no talks yet (Casper writes their stories). "joins" = the
+## number of the trooper who is him: he only shows once that trooper has
+## arrived (Halves and Dumpling come with the Steadfast, still under their
+## old names Vulpes and Husk in the army) and is gone if that trooper falls.
+## Looks: the sheets from the 77th threads ("77_<paint>_*.jpg").
+const BUNK := {
+	# Pte Crowe (approved Dec 20): crow-black folded wings on both bells,
+	# crow-black lower legs and mouth plate.
+	"crowe": {"name": "Private Crowe", "short": "Pte Crowe", "rank": "private", "role": "Rifleman",
+		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {}},
+	# Medic Plasma (xVelken's sheet, v1 Dec 20): blue-grey and gold split
+	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
+	# given yet.
+	"plasma": {"name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
+		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {}},
+	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
+	# triangle, the antenna.
+	"starrs": {"name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
+		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"antenna": true}},
+	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
+	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
+		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up"}},
+	# Lt Looker (Casper, Dec 20): Hagen's officer look with helmet comms and
+	# his kama; no rangefinder, pauldron or strap.
+	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
+		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true}},
+	# Marshal Commander Uro, the 77th's commander: his sheet in gold and
+	# blue-grey, kama, dark visor, rangefinder up, rank plate.
+	"uro": {"name": "Marshal Commander Uro", "short": "Mshl Cmdr Uro", "rank": "marshal", "role": "77th Expeditionary Fleet CO",
+		"col": "d64545", "kit": "77_trooper", "paint": "uro",
+		"body": {"kama": true, "visor": true, "range": "up", "plate": true}},
+	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
+	"halves": {"name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
+		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {}, "joins": "CT-4417"},
+	"dumpling": {"name": "Private Dumpling", "short": "Pte Dumpling", "rank": "private", "role": "Rifleman",
+		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {}, "joins": "CT-6250"},
+}
+
+
 ## How a story clone looks right now (v0.25): his 5th Fleet kit (v0.37), his rank's gear and
 ## anything you changed in the Armoury. Before he's in your army (or after he
 ## falls) it's the look from his cast sheet.
@@ -119,7 +161,7 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
-	return CAST.get(id, GUESTS.get(id, {}))
+	return CAST.get(id, GUESTS.get(id, BUNK.get(id, {})))
 
 
 ## Chime after Minks's field promotion (Casper, Dec 18): Lance Corporal,
