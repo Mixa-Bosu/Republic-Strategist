@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.45.3 (Dec 20): Screens off Casper's pictures
+Casper sent reference pictures of "holograms, glass, schematic, visor, screens, panels, targetting panels" from the Clone Wars and the films, in place of the starwarsui.com pages the build sandbox couldn't open.
+- **The tactical walls are glass now.** Like the Clone Wars' war room panes, they're see-through with a glowing edge, cyan grid lines, sweeping arcs with ticks and red status blocks that blink. One shows the turning globe, the other the Venator schematic.
+- **A Venator hologram** turns slowly over a projector on a pedestal by the Venator pane. It's Clone Wars blue, with a bright rim, crawling scanlines, a band rolling through it and a flicker now and then, and a beam rises off the emitter under it.
+- **The holotable glows** pale blue under the map, with slow ripples and a beam rising to the map. You only see this on foot: from the table view it would wash out the map.
+- **The crew bank shows two recon feeds in visor frames:** rounded corners, notches cutting in at the sides, a tick ladder, a drifting target box and readouts. Two small tube monitors sit on the desk below them: a green radar sweep and a red tube with a yellow wireframe droid tri-fighter turning on it.
+- **The short bank by Rook runs a targeting computer:** an orange wireframe trench running at you, red aim lines closing in to a lock, and a range counter. A small monitor beside it shows a pink bar graph.
+- **The consoles have rows of round red, pink and white buttons** and small white keys, like the Clone Wars' consoles.
+- **The corridor has light panels** between its ribs: rows of small white windows with the odd amber or red one, some blinking.
+
 ## v0.45.2 (Dec 20): The 77th's named clones in the bunk room
 Casper: "Can we replace the unassigned troopers in the room with the rest of the named from the 77th (aside from those who come in later like halves, but when they do come in they will appear here)".
 - **The bunk room holds the 77th's named clones now,** each in his own spot and in his own paint from the 77th threads:

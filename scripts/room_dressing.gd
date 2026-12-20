@@ -289,13 +289,14 @@ static func build(parent: Node3D) -> Dictionary:
 	var room := Node3D.new()
 	room.name = "WarRoom"
 	parent.add_child(room)
-	var info := {"blinkers": [], "walls": [], "boxes": [], "circles": []}
+	var info := {"blinkers": [], "spinners": [], "walls": [], "boxes": [], "circles": []}
 	var step := TAU / SIDES
 	var apothem := RADIUS
 	var side_len := 2.0 * apothem * tan(step / 2.0)
 
 	_floor(room)
 	_dais(room)
+	_holo_beam(room)
 
 	# Walls: what stands at each is in LAYOUT.
 	for i in SIDES:
@@ -484,6 +485,42 @@ static func _dais(room: Node3D) -> void:
 		room.add_child(ring)
 
 
+## The holotable's light rising from its top to the map (Casper's hologram
+## pictures: the Clone Wars' tables glow pale blue under the projection).
+## Walking only: from the table view it would wash the map out.
+static func _holo_beam(room: Node3D) -> void:
+	var beam := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.27
+	cm.bottom_radius = 1.2
+	cm.height = 0.25
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cm.radial_segments = 96
+	beam.mesh = cm
+	beam.position.y = 1.035 + cm.height / 2.0
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = RoomScreens.BEAM_SHADER
+	sm.set_shader_parameter("strength", 0.45)
+	sm.set_shader_parameter("rings", 1.0)
+	beam.material_override = sm
+	beam.layers = 1 << (OVERHEAD_LAYER - 1)
+	room.add_child(beam)
+	# The emitter's glow on the tabletop, with slow ripples running out.
+	var disc := MeshInstance3D.new()
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(2.5, 2.5)
+	disc.mesh = pl
+	disc.position.y = 1.03
+	var dm := ShaderMaterial.new()
+	dm.shader = Shader.new()
+	dm.shader.code = RoomScreens.EMITTER_SHADER
+	disc.material_override = dm
+	disc.layers = 1 << (OVERHEAD_LAYER - 1)
+	room.add_child(disc)
+
+
 ## A panelled wall: raised panels, an upper band with a light strip, and what
 ## LAYOUT puts there (a console with a screen, a crew bank, the supply corner
 ## or the weapons rack).
@@ -545,8 +582,12 @@ static func _terminal(pivot: Node3D, x: float, dist: float, info: Dictionary) ->
 	_solid(info, _xf(pivot, c.transform), Vector3(0.78, 0, 0.6))
 
 
-## A console desk along the wall, with a sloped top, blinking buttons and a
-## screen above (tactical: the big globe screen, wider and taller).
+## A console desk along the wall, with a sloped top and rows of round red and
+## white buttons (the Clone Wars' consoles in Casper's pictures). Tactical
+## walls get a glass pane over the desk (wall 7's shows a Venator, with a
+## hologram of one turning over the desk); the crew bank shows two recon
+## feeds in visor frames between a radar and a red targeting tube; the short
+## bank by Rook runs a targeting computer and a pink bar graph.
 static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dictionary, tactical: bool, x := 0.0) -> void:
 	var desk := _box(pivot, Vector3(w, 0.92, 0.75), Vector3(x, 0.46, dist - 0.4), Models.mat(Color("121821"), 0.7, 0.45))
 	desk.name = "Console"
@@ -554,30 +595,64 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 	var top := _box(pivot, Vector3(w, 0.05, 0.6), Vector3(x, 0.95, dist - 0.48), Models.mat(Color("0b0f15"), 0.5, 0.4))
 	top.rotation.x = deg_to_rad(-12)
 	_box(pivot, Vector3(w + 0.02, 0.03, 0.02), Vector3(x, 0.9, dist - 0.79), _emit(BLUE, 0.7))
-	var screen := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(w * 0.95, 1.5) if tactical else Vector2(w * 0.8, 0.75)
-	screen.mesh = qm
-	screen.position = Vector3(x, 2.05 if tactical else 1.65, dist - 0.06)
-	screen.rotation = Vector3(0, PI, 0)
-	var sm := ShaderMaterial.new()
-	sm.shader = Shader.new()
-	sm.shader.code = TACTICAL_SHADER if tactical else SCREEN_SHADER
-	sm.set_shader_parameter("tint", ORANGE if index % 3 == 0 else BLUE)
-	sm.set_shader_parameter("seed", float(index))
 	if tactical:
-		sm.set_shader_parameter("mode", 1 if index == 7 else 0)
-		sm.set_shader_parameter("aspect", qm.size.x / qm.size.y)
-	screen.material_override = sm
-	pivot.add_child(screen)
-	# A dark bezel round the screen.
-	_box(pivot, Vector3(qm.size.x + 0.16, qm.size.y + 0.16, 0.05), screen.position + Vector3(0, 0, 0.035), Models.mat(DARK, 0.6, 0.4))
-	var n := int(w / 0.14)
+		RoomScreens.glass(pivot, w * 0.95, 1.6, Vector3(x, 1.82, dist - 0.2), 1 if index == 7 else 0, float(index))
+		if index == 7:
+			# A projector on a pedestal past the end of the desk, a Venator
+			# turning over it (in front of the dark wall, not the glass).
+			var at := Vector3(x + w / 2.0 + 0.42, 0, dist - 0.55)
+			var ped := MeshInstance3D.new()
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.16
+			pm.bottom_radius = 0.24
+			pm.height = 1.0
+			ped.mesh = pm
+			ped.position = at + Vector3(0, 0.5, 0)
+			ped.material_override = Models.mat(Color("141a23"), 0.7, 0.4)
+			pivot.add_child(ped)
+			_box(pivot, Vector3(0.02, 0.5, 0.02), at + Vector3(0, 0.55, -0.17), _emit(BLUE, 0.9))
+			_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, at)), Vector3(0.5, 0, 0.5))
+			var spin := RoomScreens.holo_ship(pivot, "res://assets/models/venator.glb", at + Vector3(0, 1.0, 0), 0.58, 0.95)
+			spin.rotation.z = 0.08
+			info.spinners.append({"node": spin, "speed": 0.25})
+	else:
+		var qm := QuadMesh.new()
+		qm.size = Vector2(w * 0.8, 0.75)
+		var screen := MeshInstance3D.new()
+		screen.mesh = qm
+		screen.position = Vector3(x, 1.65, dist - 0.06)
+		screen.rotation = Vector3(0, PI, 0)
+		var bank := index == 2
+		var tint := Color(0.55, 0.78, 1.0) if bank else Color(1.0, 0.62, 0.22)
+		screen.material_override = RoomScreens.screen_material(4 if bank else 3, tint, float(index), qm.size.x / qm.size.y)
+		pivot.add_child(screen)
+		# A dark bezel round the screen.
+		_box(pivot, Vector3(qm.size.x + 0.16, qm.size.y + 0.16, 0.05), screen.position + Vector3(0, 0, 0.035), Models.mat(DARK, 0.6, 0.4))
+		if bank:
+			RoomScreens.crt(pivot, Vector3(x - w * 0.38, 0.99, dist - 0.42), 1, Color(0.35, 1.0, 0.45), 2.0)
+			RoomScreens.crt(pivot, Vector3(x + w * 0.38, 0.99, dist - 0.42), 5, Color.WHITE, 3.0)
+		else:
+			RoomScreens.crt(pivot, Vector3(x - w * 0.36, 0.99, dist - 0.42), 2, Color(1.0, 0.5, 0.85), 6.0)
+	# Round buttons, red, pink and white, and a row of small white keys.
+	var n := int(w / 0.12)
 	for b in n:
-		var col := Color("ff4040") if b % 3 == 0 else (Color("40ff80") if b % 3 == 1 else ORANGE)
-		var btn := _box(pivot, Vector3(0.06, 0.02, 0.04), Vector3(x + (b - (n - 1) / 2.0) * 0.14, 0.99, dist - 0.66), _emit(col, 1.5))
+		var bx := x + (b - (n - 1) / 2.0) * 0.12
+		var col := Color("ff3a3a") if b % 3 == 0 else (Color("ff7ab8") if b % 3 == 1 else Color("e8eef5"))
+		var btn := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.022
+		cm.bottom_radius = 0.022
+		cm.height = 0.016
+		cm.radial_segments = 12
+		btn.mesh = cm
+		btn.material_override = _emit(col, 1.4)
+		btn.position = Vector3(bx, 0.985, dist - 0.67)
 		btn.rotation.x = deg_to_rad(-12)
+		pivot.add_child(btn)
 		info.blinkers.append({"node": btn, "speed": 0.6 + randf() * 2.0, "phase": randf() * TAU})
+		if b % 2 == 0:
+			var key := _box(pivot, Vector3(0.07, 0.014, 0.03), Vector3(bx + 0.06, 1.0, dist - 0.58), _emit(Color("dfe8f2"), 0.9))
+			key.rotation.x = deg_to_rad(-12)
 
 
 ## Crates, a chest and barrels stacked in the corner (Marker sits on one).
@@ -906,6 +981,12 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		z += 1.6
 	for x in [HALL_X.x + 0.02, HALL_X.y - 0.02]:
 		_box(root, Vector3(0.02, 0.03, hl - 0.2), Vector3(x, 0.32, hz), _emit(BLUE, 0.7))
+	# Light panels between the ribs (Casper's panel pictures), in dark frames.
+	var ribs0 := z0 + 0.7
+	for e in [[HALL_X.y, ribs0 + 0.8, -1.0], [HALL_X.y, ribs0 + 4.0, -1.0], [HALL_X.x, ribs0 + 0.8, 1.0], [HALL_X.x, ribs0 + 4.33, 1.0]]:
+		var side: float = e[2]
+		_box(root, Vector3(0.03, 0.82, 0.64), Vector3(e[0], 1.5, e[1]), dark)
+		RoomScreens.light_panel(root, 0.54, 0.72, Vector3(e[0] + side * 0.02, 1.5, e[1]), side * PI / 2.0, e[1])
 	for k in 2:
 		var pipe := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
@@ -1128,6 +1209,8 @@ static func _set_layer(n: Node, layer: int) -> void:
 static func animate(info: Dictionary, t: float) -> void:
 	for b in info.get("blinkers", []):
 		b.node.visible = sin(t * b.speed + b.phase) > -0.3
+	for s in info.get("spinners", []):
+		(s.node as Node3D).rotation.y = t * float(s.speed)
 
 
 ## Something the walker can't walk through (size x and z on the floor).
