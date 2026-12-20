@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.45.1 (Dec 20): A bunk room behind the side door, real guns on the rack
+Casper on v0.45: "So far so good, a couple changes". He asked for the view to glide in when you use the holotable, a slightly shorter you, real DC-15s on the rack, terminals out of the wall, no edges on the space outside, screens in the style of starwarsui.com, and "that panel next to the door you came in open, and there be a corridor with a closed door at the end and a room to the right ... bunk beds ... this is where we can find some of the extra clones."
+- **The glide into the holotable works now.** It worked out the table view before it started, so the camera jumped straight to the map. Now it glides from your eyes into the map view, like STEP BACK does. It runs on its own clock, so a slow frame can't skip it.
+- **You're a little shorter:** your eyes are at 1.57 m, just under a clone's visor (about 1.6 m). They were at 1.66 m.
+- **A side door beside the blast door.** It's at the blast door end of the supply wall: there was no room on the door wall itself. It slides open as you walk up and shuts behind you. It leads to:
+  - **a corridor** with ribbed walls, pipes and ceiling lights, ending at a sealed dark-metal door under a red lamp;
+  - **a bunk room** off the corridor's right side: four two-high bunks, lockers, and a small table with stools and a card game (the Genesis kitchen kit).
+- **Your other clones rest in the bunk room.** Up to six of them: clones from your armies, not the story crew, with the ones at home first. Wounded ones sit on the bunks. Look at one and his tag shows his rank, name and class. Press E or click, and he says a line and his record opens in the Armoury.
+- **The weapons rack holds the real guns** from Casper's Republic weapons pack: three DC-15A rifles, two DC-15S carbines, four DC-17 pistols and the Z-6 rotary cannon, under a cool white light.
+- **The standing terminals no longer clip into the corner pillars.** The console banks are a little shorter to make room.
+- **Space outside the window is a full starfield dome**, so you can't find its edges from the side of the window. The table view keeps the old star screen.
+- **New screens in the Clone Wars style** (Casper pointed at starwarsui.com): Aurebesh-style text that rolls on, a scope trace and a bar graph in thin frames, a title bar with a blinking light, and range rings, corner brackets and readouts round the globe. One tactical wall shows a Venator schematic with a scan running down its hull.
+- The holo-map draws over everything, so it is hidden while you're in the corridor or the bunk room. Otherwise it showed through the walls as a line.
+- Cider stands a little further from the side door, and the barrels moved in front of the crate stack.
+
 ## v0.45 (Dec 20): Walk the war room in first person
 Casper: "expand the hub a little, make it a bit bigger and better, keep the dark theme we have with the holotable being the main focus. Big task, I want you to be able to roam around in first person ... press e or click while looking at the other guys to talk to them, (btw replace them with their new models) no jumping or crouching, just wasd controls". Then: "no dot in the middle of the screen" and "Right click to free or lock in the mouse to click the buttons".
 - **You walk the war room on foot.** You start by the blast door at the back, with no body of your own and no crosshair. WASD (or the arrows) walks, the mouse looks, footsteps sound on the deck. No jumping or crouching. Walls, consoles, crates, the table and the crew block you.

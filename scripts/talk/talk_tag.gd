@@ -53,6 +53,16 @@ func show_for(char_id: String, has_new: bool, hint := "click to talk") -> void:
 	show()
 
 
+## The same tag for someone who isn't in the cast (a clone in the bunk room).
+func show_custom(tag_id: String, title: String, line: String) -> void:
+	id = tag_id
+	_new = false
+	_name.text = title.to_upper()
+	_role.text = line
+	_icon.queue_redraw()
+	show()
+
+
 func _draw_icon() -> void:
 	var c := Color(UITheme.ORANGE) if _new else Color(0.85, 0.92, 1.0)
 	var r := Rect2(2, 2, 26, 18)

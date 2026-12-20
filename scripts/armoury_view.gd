@@ -264,6 +264,18 @@ func open(which := "") -> void:
 	_set_speaker("pilot" if ships else "arc")
 
 
+## Straight to one clone's record (from the war room's bunk room).
+func open_trooper(uid: int) -> void:
+	open("troops")
+	await get_tree().process_frame
+	for e in _troopers():
+		if int(e.t.get("uid", -1)) == uid:
+			_selected = e.t
+			_panel.show_trooper(e, _scroll.get_global_rect())
+			say(_about(e), "arc")
+			return
+
+
 func close() -> void:
 	hide()
 	_panel.visible = false

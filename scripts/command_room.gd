@@ -18,6 +18,7 @@ signal help_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
+signal trooper_requested(uid: int)        # one of your clones in the bunk room: his record
 signal story_requested
 signal space_requested(key: String)
 signal defence_requested(pid: String)
@@ -157,6 +158,10 @@ var _walk_hint_t := 0.0
 var _table_ui: Control
 var _back_btn: Button
 var _step_cd := 0.0
+var _view_t := 0.0                 # seconds into the glide
+var _door_open := 0.0              # the side door: 0 shut, 1 open
+var _bunkers: Array = []           # [{"uid", "rig", "spot"}] clones resting in the bunk room
+var _bunk_key := ""
 
 
 func _ready() -> void:
@@ -260,7 +265,7 @@ func _build_room() -> void:
 	var o3 := RoomDressing.wall_out(3)
 	var l3 := RoomDressing.wall_along(3)
 	var sully_at := o3 * (R - 2.35) + l3 * -0.55
-	var pike_at := o3 * (R - 2.25) + l3 * 1.05
+	var pike_at := o3 * (R - 2.15) + l3 * 0.45   # round 2: clear of the side door
 	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3), true)
 	medic.anim_set = "hub"
 	medic.anim = "rifle_idle"
@@ -306,6 +311,13 @@ func _build_room() -> void:
 	_walk.walls = _dressing.walls
 	_walk.boxes = _dressing.boxes.duplicate()
 	_walk.floor_at = RoomDressing.floor_at
+	# The room's lights stay out of the bunk room and corridor behind the
+	# side door: no shadows here, so they'd shine through its walls.
+	var annex: Node3D = _dressing.get("annex")
+	for l in find_children("*", "Light3D", true, false):
+		if annex == null or not annex.is_ancestor_of(l):
+			(l as Light3D).light_cull_mask &= ~(1 << (RoomDressing.ANNEX_LAYER - 1))
+	_build_bunkers()
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -733,6 +745,7 @@ func _crate(at: Transform3D) -> void:
 ## Story clones killed in battle are gone from the hub.
 func _refresh_crew() -> void:
 	_refresh_looks()
+	_build_bunkers()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
 		(_crew[id] as Node3D).visible = not Game.cast_dead(id) and not Envoy.away(String(id))
@@ -851,6 +864,8 @@ func _walk_obstacles() -> void:
 		var rig: Node3D = _crew[id]
 		if rig.visible:
 			c.append([Vector2(rig.position.x, rig.position.z), 0.3])
+	for b in _bunkers:
+		c.append([Vector2(b.rig.position.x, b.rig.position.z), 0.3])
 	_walk.circles = c
 
 
@@ -883,6 +898,13 @@ func _walk_process(delta: float) -> void:
 		_walk_obstacles()
 		if _walk.step(input, delta):
 			Sfx.play("step", -17.0, 0.12, 0.85)
+	_glide(delta)
+	_side_door(delta)
+	# The holo-map draws over everything (no depth test), so out in the
+	# corridor or the bunk room it would show through the walls.
+	var out := walking and _walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8
+	if holo.visible == out:
+		holo.visible = not out
 	_apply_view()
 	_update_walk_ui(delta)
 
@@ -902,25 +924,45 @@ func _apply_view() -> void:
 		_camera.transform = to_xf
 		_camera.fov = to_fov
 	# The beams and the projector housing only while you're on your feet:
-	# from the table they'd hang between you and the map.
-	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, walking or _moving_view)
+	# from the table they'd hang between you and the map. The same goes for
+	# the starfield dome, the corridor and the bunk room; the table keeps its
+	# old flat star screen behind the window.
+	var on_foot := walking or _moving_view
+	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, on_foot)
+	_camera.set_cull_mask_value(RoomDressing.ANNEX_LAYER, on_foot)
+	_camera.set_cull_mask_value(RoomDressing.TABLE_LAYER, not on_foot)
+	var annex: Node3D = _dressing.get("annex")
+	if annex and annex.visible != on_foot:
+		annex.visible = on_foot
 
 
 ## Glide the camera from where it is now to where the mode wants it.
+## Round 2 (Casper: "when you click the holotable id like it to drag your
+## view in just like you have it with the step back"): it starts from where
+## the camera is BEFORE the table view is worked out, and it runs on the
+## frame clock with long frames cut short, so a hitch can't skip it.
 func _start_glide() -> void:
 	_from_xf = _camera.transform
 	_from_fov = _camera.fov
 	_moving_view = true
+	_view_t = 0.0
 	_view_p = 0.0
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
-	_view_tw = create_tween()
-	_view_tw.tween_property(self, "_view_p", 1.0, MOVE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	_view_tw.tween_callback(func():
-		_moving_view = false
-		_apply_view()
-		_set_mode_ui())
 	_set_mode_ui()
+
+
+## Move the glide on by one frame.
+func _glide(delta: float) -> void:
+	if not _moving_view:
+		return
+	_view_t += minf(delta, 0.05)
+	var k := clampf(_view_t / MOVE_TIME, 0.0, 1.0)
+	_view_p = 4.0 * k * k * k if k < 0.5 else 1.0 - pow(-2.0 * k + 2.0, 3.0) / 2.0
+	if k >= 1.0:
+		_moving_view = false
+		_view_p = 1.0
+		_set_mode_ui()
 
 
 ## Walk up to the holotable: the view glides from your eyes into the map
@@ -930,12 +972,13 @@ func enter_table() -> void:
 		return
 	walking = false
 	_free_cursor = false
+	holo.visible = true
 	var p := Vector2(_walk.pos.x, _walk.pos.z)
 	if p.length() > 0.2:
 		_yaw = atan2(p.x, p.y)
 	_pitch = clampf(_pitch, 40.0, 70.0)
-	_update_camera()
 	_start_glide()
+	_update_camera()
 	Sfx.play("ui_confirm", -8.0)
 
 
@@ -971,6 +1014,114 @@ func walk_from_door() -> void:
 	_set_mode_ui()
 
 
+## The side door slides open as you walk up to it and shuts behind you.
+func _side_door(delta: float) -> void:
+	var sd: Dictionary = _dressing.get("side_door", {})
+	if sd.is_empty():
+		return
+	var at: Vector3 = sd.at
+	var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking
+	var was := _door_open
+	_door_open = move_toward(_door_open, 1.0 if near else 0.0, delta / 0.6)
+	if (was == 0.0 and _door_open > 0.0) or (was == 1.0 and _door_open < 1.0):
+		Sfx.play("door", -14.0, 0.08)
+	var k := _door_open * _door_open * (3.0 - 2.0 * _door_open)
+	(sd.leaf as Node3D).position.x = lerpf(float(sd.closed), float(sd.open), k)
+
+
+# ================================================================ the bunk room
+
+## Some of your clones resting in the bunk room behind the side door (round
+## 2, Casper: "this is where we can find some of the extra clones"): clones
+## from your armies, not the story crew, the ones at home first, wounded
+## ones on the bunks. Rebuilt only when who's there changes.
+func _build_bunkers() -> void:
+	var spots: Array = _dressing.get("bunk_spots", [])
+	if spots.is_empty():
+		return
+	var picks := _bunk_picks(spots.size())
+	var key := ",".join(picks.map(func(t): return "%d:%s" % [int(t.uid), TrooperRig.look_for(t)]))
+	if key == _bunk_key:
+		return
+	_bunk_key = key
+	for b in _bunkers:
+		(b.rig as Node3D).queue_free()
+	_bunkers = []
+	# Sitting spots first for the wounded.
+	var order := range(spots.size())
+	var sits := order.filter(func(i): return String(spots[i].anim).begins_with("sitting"))
+	var rest := order.filter(func(i): return not String(spots[i].anim).begins_with("sitting"))
+	var free_spots := sits + rest
+	var hurt := picks.filter(func(t): return t.get("wounded", false))
+	var fine := picks.filter(func(t): return not t.get("wounded", false))
+	var placed := []
+	for t in hurt:
+		placed.append([t, free_spots.pop_front()])
+	for t in fine:
+		# The fit ones take the standing spots first, then what's left.
+		var pick := -1
+		for i in free_spots:
+			if not String(spots[i].anim).begins_with("sitting"):
+				pick = i
+				break
+		if pick == -1:
+			pick = free_spots[0]
+		free_spots.erase(pick)
+		placed.append([t, pick])
+	for e in placed:
+		var t: Dictionary = e[0]
+		var sp: Dictionary = spots[e[1]]
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, TrooperRig.look_for(t), false)
+		rig.position = sp.at
+		rig.anim_set = "hub"
+		rig.anim = String(sp.anim)
+		add_child(rig)
+		var face: Vector3 = sp.face
+		rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
+		_annex_layer.call_deferred(rig)
+		_bunkers.append({"uid": int(t.uid), "rig": rig, "spot": sp, "t": t})
+
+
+## Who rests in the bunk room: up to n of your clones, not the story crew or
+## the heroes. The ones at home first.
+func _bunk_picks(n: int) -> Array:
+	var home: Array = []
+	var away: Array = []
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if t.get("hero", false) or String(t.get("cast", "")) != "" or not t.has("uid"):
+					continue
+				(home if String(a.get("planet", "")) == Game.HOME else away).append(t)
+	return (home + away).slice(0, n)
+
+
+## The bunk room's clones are lit by its own lights only.
+func _annex_layer(n: Node) -> void:
+	if not is_instance_valid(n):
+		return
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = 1 << (RoomDressing.ANNEX_LAYER - 1)
+	for c in n.get_children():
+		_annex_layer(c)
+
+
+## The bunk room clone you're looking at, or {}.
+func _bunker(uid: int) -> Dictionary:
+	for b in _bunkers:
+		if b.uid == uid:
+			return b
+	return {}
+
+
+## Something a resting clone says when you walk up to him.
+const BUNK_LINES := ["Evening, sir.", "Sir! Didn't see you come in.", "Just catching some rack time, sir.",
+	"Sir. Anything you need?", "Don't mind the cards, sir. Strictly for practice.", "Ready when you are, sir.",
+	"Quiet shift, sir. I'll take it.", "Sir. Boots are polished, I promise."]
+
+
 ## Straight to the table view, no glide (the journey to Anaxes on the map).
 func _table_now() -> void:
 	if _view_tw and _view_tw.is_valid():
@@ -978,6 +1129,7 @@ func _table_now() -> void:
 	walking = false
 	_moving_view = false
 	_free_cursor = false
+	holo.visible = true
 	_update_camera()
 	_set_mode_ui()
 
@@ -1034,6 +1186,12 @@ func _interact() -> void:
 		"table":
 			enter_table()
 		_:
+			if _look_at.begins_with("uid:"):
+				var b := _bunker(int(_look_at.substr(4)))
+				if not b.is_empty():
+					toast("%s: \"%s\"" % [String(b.t.get("name", "Trooper")), BUNK_LINES[randi() % BUNK_LINES.size()]])
+					trooper_requested.emit(int(b.uid))
+				return
 			cast_talk_requested.emit(_look_at)
 
 
@@ -1062,6 +1220,25 @@ func _walk_look() -> void:
 			if tc >= 0.0 and tc < best:
 				best = tc
 				_look_at = String(id)
+	for b in _bunkers:
+		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
+		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, tall)
+		if tb >= 0.0 and tb < best:
+			best = tb
+			_look_at = "uid:%d" % b.uid
+	if _look_at.begins_with("uid:"):
+		var b := _bunker(int(_look_at.substr(4)))
+		var tr: Dictionary = b.t
+		_walk_prompt.hide()
+		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var who := "%s %s" % [Ranks.info(String(tr.get("rank", "private"))).get("short", ""), String(tr.get("name", "Trooper"))]
+		var what: String = "WOUNDED" if tr.get("wounded", false) else String(Classes.info(Classes.of(tr)).get("name", "Trooper"))
+		_tag.show_custom(_look_at, who.strip_edges(), "%s  ·  E or click: his record" % what)
+		_tag.reset_size()
+		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
+		var head := _camera.unproject_position((b.rig as Node3D).global_position + Vector3(0, tall + 0.12, 0))
+		_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
+		return
 	if _look_at == "table":
 		_tag.hide()
 		_walk_prompt_text.text = "USE THE HOLOTABLE"

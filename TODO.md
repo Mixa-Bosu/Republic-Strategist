@@ -30,7 +30,8 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] **XCOM numbers** (v0.42), all mine until Casper says otherwise: clone aim 70, B1 45, B2 50, turret 55; rifle range +30 adjacent to 0 at nine tiles; flank +40 crit; crit +2 damage; overwatch -15 with no crits, cones 80 and 40 degrees; compounds on 3 fields in 4, a vault holds a prisoner 40% of the time, a turret 50%; terminal intel +25%; a freed clone in a tracker campaign pays a 120 credit bounty.
 
 - [ ] **77th cast leftovers** (v0.45): the hub shows the new names, but the dialogue and story lines still say Tessek, Pike, Sully and Torque until Casper writes the new stories. Soi still has Tessek's Spotter role. Kamino recruits are still 5th Fleet. Halves, Dumpling and Crowe aren't in the game yet. Newer approved cast sheets drop in as `assets/models/77_<who>_<part>.jpg` (Soi's helmet in the game is v7).
-- [ ] **First-person hub ideas** (v0.45): crew turning their heads to watch you walk past, the blast door opening when you walk up to it, a holo-briefing at the tactical wall, Crowe in the hub.
+- [ ] **First-person hub ideas** (v0.45): crew turning their heads to watch you walk past, the blast door opening when you walk up to it, a holo-briefing at the tactical wall, Crowe in the hub. (v0.45.1: what's behind the corridor's sealed door? A hangar or the medbay would fit.)
+- [ ] **starwarsui.com screens** (v0.45.1): the screens were restyled from what Clone Wars screens look like. The site's pictures are on Flickr, which the build sandbox can't reach, so a closer pass waits until it can (or Casper sends a few screenshots).
 
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
@@ -42,7 +43,7 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] Ground battles use Casper's rifle locomotion pack: idle, walk, run, aim and six deaths (v0.32). The turn-on-the-spot clips are baked too but not used yet.
   - [x] The Armoury, title screen, Chime's office and the trooper panel use the clips too (v0.34). Rook keeps his arms crossed and Minks his hands behind his back on top of the idle clip. The small cast portraits are still posed in code.
   - [x] Pike's rifle: he holds Casper's DC-15S in the hub, and battle clones carry it too (v0.40.1).
-  - [ ] The rest of the weapons pack: DC-15A for the heavier classes, DC-17 pistols for officers and ARC troopers, the Z-6 for heavies, and blasters for the droids (E-5).
+  - [ ] The rest of the weapons pack: DC-15A for the heavier classes, DC-17 pistols for officers and ARC troopers, the Z-6 for heavies, and blasters for the droids (E-5). (v0.45.1: all four hang on the war room's weapons rack.)
   - [ ] The rest of the rifle pack (strafes, backpedal, crouch walks, jumps) is ready to bake for the ground combat rework (cover, crouching, flanking).
   - [x] Droid animations (v0.39): B1s and B2s play the Lite Rifle Pack (idle, aim, run, death). Its strafes, backpedal, crouch and turns are baked too but not used yet.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.

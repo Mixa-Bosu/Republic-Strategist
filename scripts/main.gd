@@ -61,6 +61,8 @@ func _ready() -> void:
 	room.visible = false
 	add_child(room)
 	room.army_requested.connect(_open_army)
+	# A clone in the war room's bunk room: his record in the Armoury.
+	room.trooper_requested.connect(func(uid: int): armoury.open_trooper(uid))
 	Game.contact.connect(_on_contact)
 	Game.space_battle.connect(_on_space_battle)
 	Game.encounter.connect(_on_encounter)

@@ -7,7 +7,7 @@ extends RefCounted
 ## holotable, the crew). Everything the walker needs is plain maths, so it
 ## runs the same in a headless test.
 
-const EYE := 1.66          # eye height over the floor (clones are 1.8 m)
+const EYE := 1.57          # eye height: just under a clone's visor (round 2, Casper: "a tad tall")
 const SPEED := 2.3         # m/s, a brisk walk
 const ACCEL := 9.0         # how fast you get up to speed and stop
 const BODY := 0.3          # your radius on the floor plan
@@ -39,8 +39,19 @@ func forward() -> Vector3:
 
 
 ## Walk for one frame. input: x = strafe right, y = forward (both -1..1).
-## Returns true on the frame a footstep lands.
+## Returns true on the frame a footstep lands. A long frame is walked in
+## short steps, so a hitch can't carry you through a thin wall.
 func step(input: Vector2, delta: float) -> bool:
+	var landed := false
+	var left := minf(delta, 0.25)
+	while left > 0.0:
+		var dt := minf(left, 0.04)
+		landed = _step(input, dt) or landed
+		left -= dt
+	return landed
+
+
+func _step(input: Vector2, delta: float) -> bool:
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var want := forward() * input.y + right * input.x
 	if want.length() > 1.0:

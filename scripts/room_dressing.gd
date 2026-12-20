@@ -31,6 +31,29 @@ const LEAN_AT := 2.15
 ## Overhead parts (beams, projector housing) sit on this render layer: the
 ## holotable camera leaves it out so nothing hangs between you and the map.
 const OVERHEAD_LAYER := 3
+## Only the holotable camera sees this layer (the old flat star screen behind
+## the window), and only the walker sees ANNEX_LAYER: the corridor and bunk
+## room behind the side door. The room's own lights leave the annex out, so
+## they don't shine through its walls (no shadows in this renderer).
+const TABLE_LAYER := 4
+const ANNEX_LAYER := 5
+## Dec 20, round 2 (Casper: "that panel next to the door you came in open,
+## and there be a corridor with a closed door at the end and a room to the
+## right ... bunk beds ... sleeping quarters"): the supply wall (3) has a
+## sliding side door at its end beside the blast door. Metres along the wall
+## (wall_along) to its middle, its width and height.
+const SIDE_WALL := 3
+const SIDE_AT := 1.95
+const SIDE_W := 1.7
+const SIDE_H := 2.7
+## Behind it (in that wall's frame: x along the wall, z out from the middle):
+## a corridor running straight out, and the bunk room off its right side.
+const HALL_X := Vector2(1.1, 2.8)       # corridor's inside walls
+const HALL_END := 15.3                  # the sealed door at its end
+const BUNK_X := Vector2(-4.6, 0.9)      # bunk room's inside walls
+const BUNK_Z := Vector2(10.0, 15.5)
+const BUNK_DOOR := Vector2(11.7, 13.3)  # the gap from the corridor into it
+const ANNEX_H := 3.0
 
 const SCREEN_SHADER := """
 shader_type spatial;
@@ -38,51 +61,141 @@ render_mode unshaded;
 uniform vec4 tint : source_color = vec4(0.35, 0.75, 1.0, 1.0);
 uniform float seed = 0.0;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// One made-up Aurebesh-ish letter: a 3x5 block pattern picked by id.
+float glyph(vec2 f, float id) {
+	if (f.x < 0.14 || f.x > 0.86 || f.y < 0.12 || f.y > 0.88) return 0.0;
+	vec2 g = floor(vec2((f.x - 0.14) / 0.72 * 3.0, (f.y - 0.12) / 0.76 * 5.0));
+	return step(0.48, hash(g + id * 7.31));
+}
+float box(vec2 uv, vec4 r) { return step(r.x, uv.x) * step(uv.x, r.z) * step(r.y, uv.y) * step(uv.y, r.w); }
+float frame(vec2 uv, vec4 r, float w) { return box(uv, r) * (1.0 - box(uv, r + vec4(w, w * 1.8, -w, -w * 1.8))); }
 void fragment() {
-	vec2 uv = UV;
+	// Clone Wars style readout (Casper's starwarsui.com pointer): a title bar,
+	// a column of Aurebesh text that rolls on, a scope trace and a bar graph,
+	// each in a thin frame, with a scan line over the lot.
+	vec2 uv = vec2(UV.x, 1.0 - UV.y);
 	float t = TIME + seed * 10.0;
-	// Rows of readouts that flicker, a scan line, a faint border.
-	vec2 cell = floor(vec2(uv.x * 14.0, uv.y * 10.0));
-	float on = step(0.45, hash(cell + floor(t * 0.7 + hash(cell) * 3.0)));
-	float bar = step(0.15, fract(uv.x * 14.0)) * step(0.3, fract(uv.y * 10.0)) * on;
-	float scan = smoothstep(0.02, 0.0, abs(fract(uv.y - t * 0.15) - 0.5));
-	float edge = 1.0 - step(0.03, uv.x) * step(uv.x, 0.97) * step(0.04, uv.y) * step(uv.y, 0.96);
-	float glow = bar * 0.55 + scan * 0.35 + edge * 0.8 + 0.06;
-	ALBEDO = tint.rgb * glow;
+	float v = 0.05;
+	v += box(uv, vec4(0.02, 0.86, 0.98, 0.95)) * 0.16;
+	if (box(uv, vec4(0.04, 0.875, 0.55, 0.935)) > 0.0) {
+		vec2 c = vec2((uv.x - 0.04) / 0.51 * 15.0, (uv.y - 0.875) / 0.06);
+		v += glyph(fract(c), floor(c.x) + seed * 13.0) * 0.85;
+	}
+	v += box(uv, vec4(0.9, 0.885, 0.95, 0.925)) * step(0.5, fract(t * 0.8)) * 0.9;
+	vec4 L = vec4(0.03, 0.06, 0.42, 0.82);
+	v += frame(uv, L, 0.004) * 0.7;
+	if (box(uv, L + vec4(0.015, 0.02, -0.015, -0.02)) > 0.0) {
+		vec2 c = vec2((uv.x - L.x - 0.015) / (L.z - L.x - 0.03) * 10.0, (uv.y - L.y - 0.02) / (L.w - L.y - 0.04) * 9.0);
+		vec2 cell = floor(c);
+		float roll = floor(t * 0.9);
+		float len = 2.0 + floor(hash(vec2(cell.y + roll, seed)) * 8.0);
+		v += glyph(fract(c), hash(cell + vec2(0.0, roll)) * 50.0) * step(cell.x, len) * 0.75;
+	}
+	vec4 R1 = vec4(0.46, 0.46, 0.97, 0.82);
+	v += frame(uv, R1, 0.004) * 0.7;
+	if (box(uv, R1) > 0.0) {
+		vec2 q = (uv - R1.xy) / (R1.zw - R1.xy);
+		v += (step(0.97, fract(q.x * 8.0)) + step(0.94, fract(q.y * 4.0))) * 0.12;
+		float y = 0.5 + 0.3 * sin(q.x * 17.0 + t * 3.0) * sin(q.x * 3.1 - t * 0.7);
+		v += smoothstep(0.035, 0.0, abs(q.y - y)) * 0.9;
+	}
+	vec4 R2 = vec4(0.46, 0.06, 0.97, 0.42);
+	v += frame(uv, R2, 0.004) * 0.7;
+	if (box(uv, R2) > 0.0) {
+		vec2 q = (uv - R2.xy) / (R2.zw - R2.xy);
+		float b = floor(q.x * 12.0);
+		float h = 0.15 + 0.75 * (0.5 + 0.5 * sin(t * (0.6 + hash(vec2(b, seed)) * 1.5) + b));
+		float col = step(0.18, fract(q.x * 12.0)) * step(fract(q.x * 12.0), 0.82);
+		v += col * step(q.y, h) * step(0.28, fract(q.y * 10.0)) * 0.65;
+	}
+	v += smoothstep(0.02, 0.0, abs(fract(uv.y + t * 0.15) - 0.5)) * 0.12;
+	ALBEDO = tint.rgb * v * (0.9 + 0.1 * sin(UV.y * 400.0));
 }
 """
 
-## The big tactical screens: a slowly turning wireframe globe, a sweep, grid
-## lines and a few blips.
+## The big tactical screens: a slowly turning wireframe globe with a sweep and
+## blips (mode 0), or a Venator's schematic with a scan running down the hull
+## (mode 1), framed with corner brackets and Aurebesh readouts.
 const TACTICAL_SHADER := """
 shader_type spatial;
 render_mode unshaded;
 uniform vec4 tint : source_color = vec4(0.35, 0.75, 1.0, 1.0);
 uniform float seed = 0.0;
+uniform int mode = 0;
+uniform float aspect = 1.7;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float glyph(vec2 f, float id) {
+	if (f.x < 0.14 || f.x > 0.86 || f.y < 0.12 || f.y > 0.88) return 0.0;
+	vec2 g = floor(vec2((f.x - 0.14) / 0.72 * 3.0, (f.y - 0.12) / 0.76 * 5.0));
+	return step(0.48, hash(g + id * 7.31));
+}
+float seg(vec2 p, vec2 a, vec2 b, float w) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+	return smoothstep(w, w * 0.3, length(pa - ba * h));
+}
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME * 0.6 + seed * 7.0;
-	vec2 p = (uv - vec2(0.5)) * vec2(1.7, 1.0);
-	float grid = (step(0.97, fract(uv.x * 24.0)) + step(0.96, fract(uv.y * 14.0))) * 0.12;
+	vec2 p = (uv - vec2(0.5)) * vec2(aspect, 1.0);
+	float grid = (step(0.97, fract(uv.x * 24.0)) + step(0.96, fract(uv.y * 14.0))) * 0.1;
 	float r = length(p);
-	float globe = 0.0;
-	if (r < 0.36) {
-		float z = sqrt(0.36 * 0.36 - r * r);
-		float lon = atan(p.x, z) + t * 0.4;
-		float lat = asin(clamp(p.y / 0.36, -1.0, 1.0));
-		globe = (step(0.93, fract(lon * 1.9)) + step(0.92, fract(lat * 2.6))) * 0.5 + 0.08;
+	float art = 0.0;
+	if (mode == 0) {
+		if (r < 0.36) {
+			float z = sqrt(0.36 * 0.36 - r * r);
+			float lon = atan(p.x, z) + t * 0.4;
+			float lat = asin(clamp(p.y / 0.36, -1.0, 1.0));
+			art += (step(0.93, fract(lon * 1.9)) + step(0.92, fract(lat * 2.6))) * 0.5 + 0.08;
+		}
+		art += smoothstep(0.008, 0.0, abs(r - 0.36));
+		// Range rings with tick marks.
+		art += smoothstep(0.005, 0.0, abs(r - 0.44)) * 0.6;
+		float ang = atan(p.y, p.x);
+		art += step(0.9, fract(ang / 6.2831 * 48.0)) * step(abs(r - 0.465), 0.018) * 0.7;
+		art += smoothstep(0.6, 0.0, mod(t * 1.3 - ang, 6.2831)) * step(r, 0.46) * 0.35;
+		for (int i = 0; i < 5; i++) {
+			vec2 b = vec2(hash(vec2(float(i), seed)) - 0.5, hash(vec2(seed, float(i))) - 0.5) * vec2(aspect * 0.75, 0.8);
+			art += smoothstep(0.018, 0.0, length(p - b)) * (0.5 + 0.5 * sin(TIME * 3.0 + float(i)));
+		}
+	} else {
+		// A Venator from above: the dagger hull, its spine and trench, ribs,
+		// the twin bridge towers and three engines; a scan runs nose to tail.
+		vec2 q = p * vec2(0.62, 0.95);
+		vec2 nose = vec2(-0.5, 0.0);
+		vec2 ra = vec2(0.42, -0.24);
+		vec2 rb = vec2(0.42, 0.24);
+		art += seg(q, nose, ra, 0.007) + seg(q, nose, rb, 0.007) + seg(q, ra, rb, 0.007);
+		art += seg(q, nose + vec2(0.06, 0.0), vec2(0.42, 0.0), 0.004) * 0.8;
+		art += seg(q, vec2(-0.3, 0.025), vec2(0.42, 0.08), 0.003) * 0.5 + seg(q, vec2(-0.3, -0.025), vec2(0.42, -0.08), 0.003) * 0.5;
+		for (int i = 1; i < 8; i++) {
+			float x = -0.5 + float(i) * 0.115;
+			float w = (x + 0.5) / 0.92 * 0.24;
+			art += seg(q, vec2(x, -w), vec2(x, w), 0.003) * 0.35;
+		}
+		for (int k = 0; k < 2; k++) {
+			float y = k == 0 ? -0.07 : 0.07;
+			art += seg(q, vec2(0.22, y - 0.03), vec2(0.32, y - 0.03), 0.004) + seg(q, vec2(0.22, y + 0.03), vec2(0.32, y + 0.03), 0.004);
+			art += seg(q, vec2(0.22, y - 0.03), vec2(0.22, y + 0.03), 0.004) + seg(q, vec2(0.32, y - 0.03), vec2(0.32, y + 0.03), 0.004);
+		}
+		for (int k = 0; k < 3; k++) {
+			art += smoothstep(0.006, 0.0, abs(length(q - vec2(0.46, -0.12 + float(k) * 0.12)) - 0.035));
+		}
+		float scan = fract(t * 0.25) * 1.1 - 0.55;
+		art += smoothstep(0.03, 0.0, abs(q.x - scan)) * step(abs(q.y), 0.3) * 0.5;
 	}
-	float ring = smoothstep(0.008, 0.0, abs(r - 0.36));
-	float ang = atan(p.y, p.x);
-	float sweep = smoothstep(0.6, 0.0, mod(t * 1.3 - ang, 6.2831)) * step(r, 0.46) * 0.35;
-	float blip = 0.0;
-	for (int i = 0; i < 5; i++) {
-		vec2 b = vec2(hash(vec2(float(i), seed)) - 0.5, hash(vec2(seed, float(i))) - 0.5) * vec2(1.4, 0.8);
-		blip += smoothstep(0.018, 0.0, length(p - b)) * (0.5 + 0.5 * sin(TIME * 3.0 + float(i)));
+	// Corner brackets and a column of readouts down the right side.
+	vec2 e = min(uv, 1.0 - uv);
+	float br = (step(e.x, 0.012) * step(e.y, 0.09) + step(e.y, 0.02) * step(e.x, 0.05)) * step(e.x, 0.05) * step(e.y, 0.09);
+	float side = 0.0;
+	if (uv.x > 0.84 && uv.x < 0.97 && uv.y > 0.12 && uv.y < 0.88) {
+		vec2 c = vec2((uv.x - 0.84) / 0.13 * 5.0, (uv.y - 0.12) / 0.76 * 14.0);
+		float roll = floor(TIME * 0.7 + seed);
+		side = glyph(fract(c), hash(floor(c) + vec2(roll, 0.0)) * 40.0) * step(floor(c.x), 1.0 + floor(hash(vec2(floor(c.y), roll)) * 4.0)) * 0.6;
 	}
 	float edge = 1.0 - step(0.015, uv.x) * step(uv.x, 0.985) * step(0.025, uv.y) * step(uv.y, 0.975);
-	float glow = grid + globe + ring + sweep + blip + edge * 0.8 + 0.04;
+	float glow = grid + art + br * 0.9 + side + edge * 0.5 + 0.04;
 	ALBEDO = tint.rgb * glow;
 }
 """
@@ -104,6 +217,35 @@ void fragment() {
 			vec2 f = fract(uv * sc) - 0.5;
 			float s = smoothstep(0.25, 0.0, length(f));
 			col += vec3(0.8, 0.85, 1.0) * s * (0.5 + 0.5 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
+		}
+	}
+	ALBEDO = col;
+}
+"""
+
+## The same starfield all round the room, by direction (no edges to find).
+const DOME_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+varying vec3 dir;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+void vertex() { dir = VERTEX; }
+void fragment() {
+	vec3 d = normalize(dir);
+	vec3 col = vec3(0.004, 0.006, 0.014);
+	// A faint nebula band across the view.
+	float band = abs(d.y - 0.12 + 0.18 * sin(atan(d.x, d.z) * 2.0));
+	col += vec3(0.08, 0.04, 0.12) * smoothstep(0.45, 0.0, band);
+	col += vec3(0.02, 0.05, 0.1) * smoothstep(0.7, 0.0, abs(d.y + 0.3 - 0.1 * cos(atan(d.x, d.z) * 3.0)));
+	for (int layer = 0; layer < 3; layer++) {
+		float sc = 70.0 + float(layer) * 80.0;
+		vec3 p = d * sc;
+		vec3 c = floor(p);
+		float h = hash(c + float(layer) * 17.0);
+		if (h > 0.93) {
+			vec3 f = fract(p) - 0.5;
+			float s = smoothstep(0.22, 0.0, length(f));
+			col += vec3(0.8, 0.85, 1.0) * s * (0.55 + 0.45 * sin(TIME * (1.0 + h * 3.0) + h * 50.0));
 		}
 	}
 	ALBEDO = col;
@@ -169,8 +311,16 @@ static func build(parent: Node3D) -> Dictionary:
 				_door_wall(pivot, side_len, apothem, info)
 			_:
 				_wall(pivot, side_len, apothem, i, kind, info)
-		var out := Vector3(-sin(a), 0, -cos(a))
-		info.walls.append([Vector2(out.x, out.z), apothem - 0.02])
+		# The wall itself is a slab you can't walk through, split round the
+		# side door on its wall (round 2: half-planes would have walled off
+		# the bunk room behind it).
+		var spans := [Vector2(-side_len / 2.0 - 0.3, side_len / 2.0 + 0.3)]
+		if i == SIDE_WALL:
+			spans = [Vector2(-side_len / 2.0 - 0.3, SIDE_AT - SIDE_W / 2.0), Vector2(SIDE_AT + SIDE_W / 2.0, side_len / 2.0 + 0.3)]
+			_side_door(pivot, apothem, info)
+			_annex(pivot, apothem, info)
+		for sp in spans:
+			_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3((sp.x + sp.y) / 2.0, 0, apothem + 0.28))), Vector3(sp.y - sp.x, 0, 0.6))
 
 	# Pillars at the corners, a light strip up each one and the kit's pipe
 	# columns beside them.
@@ -338,13 +488,26 @@ static func _dais(room: Node3D) -> void:
 ## LAYOUT puts there (a console with a screen, a crew bank, the supply corner
 ## or the weapons rack).
 static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: String, info: Dictionary) -> void:
-	_box(pivot, Vector3(width, HEIGHT, 0.24), Vector3(0, HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
-	# Skirting, raised panels, the upper band.
-	_box(pivot, Vector3(width - 0.6, 0.35, 0.1), Vector3(0, 0.175, dist - 0.05), Models.mat(DARK, 0.6, 0.5))
+	var gap := index == SIDE_WALL
+	var g0 := SIDE_AT - SIDE_W / 2.0
+	var g1 := SIDE_AT + SIDE_W / 2.0
+	if gap:
+		# Round the side door: a slab either side and a lintel over it.
+		_box(pivot, Vector3(g0 + width / 2.0, HEIGHT, 0.24), Vector3((g0 - width / 2.0) / 2.0, HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+		_box(pivot, Vector3(width / 2.0 - g1, HEIGHT, 0.24), Vector3((g1 + width / 2.0) / 2.0, HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+		_box(pivot, Vector3(SIDE_W, HEIGHT - SIDE_H, 0.24), Vector3(SIDE_AT, (HEIGHT + SIDE_H) / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+		_box(pivot, Vector3(g0 + width / 2.0 - 0.3, 0.35, 0.1), Vector3((g0 - width / 2.0 + 0.3) / 2.0, 0.175, dist - 0.05), Models.mat(DARK, 0.6, 0.5))
+	else:
+		_box(pivot, Vector3(width, HEIGHT, 0.24), Vector3(0, HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+		# Skirting, raised panels, the upper band.
+		_box(pivot, Vector3(width - 0.6, 0.35, 0.1), Vector3(0, 0.175, dist - 0.05), Models.mat(DARK, 0.6, 0.5))
 	for row in 2:
 		for col in 3:
 			var w := (width - 1.2) / 3.0 - 0.15
-			var p := _box(pivot, Vector3(w, 1.2, 0.06), Vector3((col - 1) * (w + 0.15), 1.15 + row * 1.35, dist - 0.03), Models.mat(TRIM, 0.6, 0.5))
+			var cx := (col - 1) * (w + 0.15)
+			if gap and cx + w / 2.0 > g0 - 0.05:
+				continue
+			var p := _box(pivot, Vector3(w, 1.2, 0.06), Vector3(cx, 1.15 + row * 1.35, dist - 0.03), Models.mat(TRIM, 0.6, 0.5))
 			p.name = "Panel"
 	_box(pivot, Vector3(width - 0.6, 0.5, 0.3), Vector3(0, 3.95, dist - 0.15), Models.mat(DARK, 0.6, 0.5))
 	_box(pivot, Vector3(width - 0.9, 0.04, 0.03), Vector3(0, 3.68, dist - 0.31), _emit(BLUE if index % 2 == 0 else ORANGE, 0.8))
@@ -353,28 +516,33 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 		"tactical":
 			_console(pivot, width * 0.6, dist, index, info, true)
 		"bank":
-			_console(pivot, width * 0.72, dist, index, info, false)
-			# Two standing terminals from the kit at the ends.
+			_console(pivot, width * 0.56, dist, index, info, false)
+			# Two standing terminals from the kit at the ends, clear of the
+			# corner pillars (round 2: Casper saw them sunk into the wall).
 			for s in [-1.0, 1.0]:
-				var c := EnvProps.kit("Prop_Computer", Color(0.55, 0.6, 0.7))
-				if c:
-					pivot.add_child(c)
-					c.position = Vector3(s * width * 0.43, 0, dist - 0.35)
-					c.rotation.y = PI
-					_solid(info, _xf(pivot, c.transform), Vector3(0.8, 0, 0.6))
+				_terminal(pivot, s * TERMINAL_AT, dist, info)
 		"lean":
 			# A shorter bank, leaving room by the corner for Rook to lean.
-			_console(pivot, width * 0.5, dist, index, info, false, -0.95)
-			var c := EnvProps.kit("Prop_Computer", Color(0.55, 0.6, 0.7))
-			if c:
-				pivot.add_child(c)
-				c.position = Vector3(-width * 0.43, 0, dist - 0.35)
-				c.rotation.y = PI
-				_solid(info, _xf(pivot, c.transform), Vector3(0.8, 0, 0.6))
+			_console(pivot, width * 0.38, dist, index, info, false, -0.5)
+			_terminal(pivot, -TERMINAL_AT, dist, info)
 		"supply":
 			_supply(pivot, width, dist, info)
 		"rack":
 			_rack(pivot, width, dist, info)
+
+
+## A standing terminal from the kit, its back to the wall. The corner
+## pillars and their plinths start 2.78 m along the wall, so its outer edge
+## stays inside 2.7.
+const TERMINAL_AT := 2.3
+static func _terminal(pivot: Node3D, x: float, dist: float, info: Dictionary) -> void:
+	var c := EnvProps.kit("Prop_Computer", Color(0.55, 0.6, 0.7))
+	if c == null:
+		return
+	pivot.add_child(c)
+	c.position = Vector3(x, 0, dist - 0.34)
+	c.rotation.y = PI
+	_solid(info, _xf(pivot, c.transform), Vector3(0.78, 0, 0.6))
 
 
 ## A console desk along the wall, with a sloped top, blinking buttons and a
@@ -397,6 +565,9 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 	sm.shader.code = TACTICAL_SHADER if tactical else SCREEN_SHADER
 	sm.set_shader_parameter("tint", ORANGE if index % 3 == 0 else BLUE)
 	sm.set_shader_parameter("seed", float(index))
+	if tactical:
+		sm.set_shader_parameter("mode", 1 if index == 7 else 0)
+		sm.set_shader_parameter("aspect", qm.size.x / qm.size.y)
 	screen.material_override = sm
 	pivot.add_child(screen)
 	# A dark bezel round the screen.
@@ -412,10 +583,11 @@ static func _console(pivot: Node3D, w: float, dist: float, index: int, info: Dic
 ## Crates, a chest and barrels stacked in the corner (Marker sits on one).
 static func _supply(pivot: Node3D, width: float, dist: float, info: Dictionary) -> void:
 	var tint := Color(0.6, 0.62, 0.68)
-	var stack := [["Prop_Crate4", Vector3(-1.9, 0, -0.75), 0.2], ["Prop_Crate3", Vector3(-1.9, 1.12, -0.75), 0.6],
-		["Prop_Crate3", Vector3(-0.75, 0, -0.65), -0.1], ["Prop_Chest", Vector3(0.6, 0, -0.55), 0.0],
-		["Prop_Barrel_Large", Vector3(1.55, 0, -0.45), 0.0], ["Prop_Barrel_Large", Vector3(2.15, 0, -0.5), 0.0],
-		["Prop_Barrel_Large", Vector3(1.85, 0, -1.0), 0.0]]
+	# Round 2: the side door took the barrels' end of the wall, so they
+	# stand in front of the crate stack now.
+	var stack := [["Prop_Crate4", Vector3(-2.15, 0, -0.75), 0.2], ["Prop_Crate3", Vector3(-2.15, 1.12, -0.75), 0.6],
+		["Prop_Crate3", Vector3(-1.0, 0, -0.65), -0.1], ["Prop_Chest", Vector3(0.25, 0, -0.55), 0.0],
+		["Prop_Barrel_Large", Vector3(-2.35, 0, -1.65), 0.0], ["Prop_Barrel_Large", Vector3(-1.8, 0, -1.85), 0.0]]
 	for e in stack:
 		var p := EnvProps.kit(String(e[0]), tint)
 		if p == null:
@@ -431,9 +603,9 @@ static func _supply(pivot: Node3D, width: float, dist: float, info: Dictionary) 
 	lamp.light_color = Color("ffb36b")
 	lamp.light_energy = 0.9
 	lamp.omni_range = 3.2
-	lamp.position = Vector3(0, 2.6, dist - 1.2)
+	lamp.position = Vector3(-0.8, 2.6, dist - 1.2)
 	pivot.add_child(lamp)
-	_box(pivot, Vector3(0.5, 0.06, 0.18), Vector3(0, 2.75, dist - 1.2), _emit(Color("ffcf8a"), 1.4))
+	_box(pivot, Vector3(0.5, 0.06, 0.18), Vector3(-0.8, 2.75, dist - 1.2), _emit(Color("ffcf8a"), 1.4))
 
 
 ## A weapons rack: DC-15 shaped rifles on pegs behind a lit frame, and a
@@ -445,18 +617,21 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	_box(pivot, Vector3(2.8, 1.9, 0.02), Vector3(0, 1.45, dist - 0.36), Models.mat(Color("1e2631"), 0.4, 0.6))
 	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 2.52, dist - 0.38), _emit(ORANGE, 0.9))
 	_box(pivot, Vector3(3.0, 0.04, 0.03), Vector3(0, 0.38, dist - 0.38), _emit(ORANGE, 0.6))
-	var gun := Models.mat(Color("2a2d33"), 0.5, 0.45)
-	var white := Models.mat(Color("c9cdd3"), 0.1, 0.6)
-	for k in 6:
-		var x := (k - 2.5) * 0.44
-		_box(pivot, Vector3(0.07, 1.05, 0.08), Vector3(x, 1.45, dist - 0.42), gun)          # body and barrel
-		_box(pivot, Vector3(0.11, 0.42, 0.09), Vector3(x, 1.42, dist - 0.43), white)        # the white receiver
-		_box(pivot, Vector3(0.05, 0.16, 0.07), Vector3(x + 0.06, 1.12, dist - 0.42), gun)   # grip
-		_box(pivot, Vector3(0.08, 0.24, 0.1), Vector3(x, 2.0, dist - 0.42), white)          # stock
-		_box(pivot, Vector3(0.14, 0.03, 0.14), Vector3(x, 0.9, dist - 0.42), Models.mat(TRIM, 0.6, 0.4))
+	# Round 2 (Casper: "can we change these to actual DC-15A, S, etc"): the
+	# real guns from his Republic weapons pack, upright on pegs, side on.
+	# DC-15A rifles on the left, two DC-15S carbines over four DC-17
+	# pistols in the middle, the Z-6 rotary cannon on the right.
+	var face := dist - 0.37
+	for x in [-1.15, -0.74, -0.33]:
+		_mount(pivot, "dc15a", Vector3(x, 1.42, face))
+	for x in [0.12, 0.46]:
+		_mount(pivot, "dc15s", Vector3(x, 1.78, face))
+	for k in 4:
+		_mount(pivot, "dc17", Vector3(0.0 + k * 0.19, 1.08, face))
+	_mount(pivot, "z6", Vector3(1.1, 1.45, face))
 	var spot := SpotLight3D.new()
-	spot.light_color = Color("ffd2a0")
-	spot.light_energy = 2.2
+	spot.light_color = Color("e4ecff")
+	spot.light_energy = 2.8
 	spot.spot_range = 3.4
 	spot.spot_angle = 40.0
 	var from := Vector3(0, 3.1, dist - 1.3)
@@ -467,6 +642,58 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 		_solid(info, _xf(pivot, locker.transform), Vector3(0.9, 0, 0.6))
 		for k in 3:
 			_box(pivot, Vector3(0.75, 0.02, 0.02), Vector3(s * 2.25, 0.6 + k * 0.7, dist - 0.61), _emit(BLUE, 0.4))
+
+
+## Casper's Republic weapons pack (round 2): DC-15A, DC-15S, DC-17, Z-6.
+## In the files the barrel runs along +Z at the clone models' scale; each
+## mesh's material name picks its texture (cgi_dc15a -> dc15a.jpg ...).
+const WEAPON_TEX := {"cgi_dc15a": "dc15a", "cgi_dc15s": "dc15s", "cgi_dc17": "dc17", "cgi_z6": "z6",
+	"cgi_bipod": "dc15a_bipod", "cgi_muzzle": "dc15a_muzzle"}
+static var _weapon_mats := {}
+
+
+## One of the guns at a clone's size (1.8 m), or null if its file is missing.
+static func weapon(file: String) -> Node3D:
+	var path := "res://assets/models/%s.fbx" % file
+	if not ResourceLoader.exists(path):
+		return null
+	var m: Node3D = (load(path) as PackedScene).instantiate()
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name).contains("bipod_down"):
+			mi.get_parent().remove_child(mi)   # the unfolded bipod: keep it folded
+			mi.free()
+			continue
+		var src: Material = (mi as MeshInstance3D).mesh.surface_get_material(0)
+		var key := String(src.resource_name) if src else ""
+		if not _weapon_mats.has(key):
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.25, 0.26, 0.28)
+			var tex := "res://assets/models/%s.jpg" % WEAPON_TEX.get(key, "-")
+			if ResourceLoader.exists(tex):
+				mat.albedo_color = Color.WHITE
+				mat.albedo_texture = load(tex)
+			mat.roughness = 0.45
+			mat.metallic = 0.15
+			_weapon_mats[key] = mat
+		(mi as MeshInstance3D).material_override = _weapon_mats[key]
+	m.scale = Vector3.ONE * (1.8 / 1.42)
+	var holder := Node3D.new()
+	holder.add_child(m)
+	return holder
+
+
+## A gun upright on the rack, barrel up, side on, its middle at (x, y) and its
+## back against the board at z, on a little peg.
+static func _mount(pivot: Node3D, file: String, at: Vector3) -> void:
+	var g := weapon(file)
+	if g == null:
+		return
+	g.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
+	var b := Models.bounds(g, Transform3D.IDENTITY)
+	var c := b.get_center()
+	g.position = Vector3(at.x - c.x, at.y - c.y, at.z - b.end.z)
+	pivot.add_child(g)
+	_box(pivot, Vector3(0.1, 0.03, 0.1), Vector3(at.x, at.y - b.size.y / 2.0 - 0.015, at.z - 0.05), Models.mat(TRIM, 0.6, 0.4))
 
 
 ## The wall behind the table: a wide window out to space, with a planet.
@@ -483,7 +710,9 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	for x in [-0.5, -0.17, 0.17, 0.5]:
 		_box(pivot, Vector3(0.14, win_h, 0.24), Vector3(x * width, sill + win_h / 2.0, dist - 0.05), Models.mat(TRIM, 0.7, 0.4))
 	_box(pivot, Vector3(width, 0.12, 0.24), Vector3(0, sill + win_h * 0.66, dist - 0.05), Models.mat(TRIM, 0.7, 0.4))
-	# Space beyond the glass.
+	# Space beyond the glass. The holotable camera keeps the old flat screen;
+	# on foot it's a dome all round the room (round 2: Casper could see the
+	# flat one's edges from the side of the window).
 	var space := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(width * 3.0, 9.0)
@@ -495,6 +724,21 @@ static func _viewport_wall(pivot: Node3D, width: float, dist: float, info: Dicti
 	sm.shader.code = SPACE_SHADER
 	space.material_override = sm
 	pivot.add_child(space)
+	_set_layer(space, TABLE_LAYER)
+	var dome := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 60.0
+	sph.height = 120.0
+	sph.radial_segments = 48
+	sph.rings = 24
+	dome.mesh = sph
+	var dm := ShaderMaterial.new()
+	dm.shader = Shader.new()
+	dm.shader.code = DOME_SHADER
+	dome.material_override = dm
+	dome.position = Vector3(0, 2.6, 0)
+	pivot.add_child(dome)
+	_set_layer(dome, OVERHEAD_LAYER)
 	# A planet hanging outside: Casper's model if it's there, else a sphere.
 	var planet := Models.load_model(PLANET_MODELS)
 	if planet == null:
@@ -577,6 +821,238 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 	warm.position = Vector3(0, 3.9, dist - 0.8)
 	pivot.add_child(warm)
 	_box(pivot, Vector3(1.6, 0.06, 0.2), Vector3(0, 4.0, dist - 0.2), _emit(Color("ffcf8a"), 1.3))
+
+
+## The side door in the supply wall, beside the blast door: a framed
+## opening with one heavy leaf that slides into the wall as you walk up
+## (the command room moves it: info.side_door).
+static func _side_door(pivot: Node3D, dist: float, info: Dictionary) -> void:
+	var g0 := SIDE_AT - SIDE_W / 2.0
+	var g1 := SIDE_AT + SIDE_W / 2.0
+	var trim := Models.mat(TRIM, 0.7, 0.4)
+	for x in [g0 - 0.07, g1 + 0.07]:
+		_box(pivot, Vector3(0.14, SIDE_H + 0.14, 0.42), Vector3(x, (SIDE_H + 0.14) / 2.0, dist + 0.06), trim)
+	_box(pivot, Vector3(SIDE_W + 0.28, 0.16, 0.42), Vector3(SIDE_AT, SIDE_H + 0.08, dist + 0.06), trim)
+	_box(pivot, Vector3(SIDE_W - 0.2, 0.035, 0.03), Vector3(SIDE_AT, SIDE_H + 0.08, dist - 0.16), _emit(ORANGE, 1.0))
+	# Hazard chevrons on the jambs.
+	var stripe := Models.mat(Color("b8741c"), 0.3, 0.6)
+	for x in [g0 - 0.07, g1 + 0.07]:
+		for k in 4:
+			var st := _box(pivot, Vector3(0.1, 0.05, 0.02), Vector3(x, 0.35 + k * 0.6, dist - 0.16), stripe)
+			st.rotation.z = deg_to_rad(30.0)
+	# The leaf: slides toward -x into the long slab beside it.
+	var leaf := Node3D.new()
+	leaf.position = Vector3(SIDE_AT, 0, dist + 0.12)
+	pivot.add_child(leaf)
+	_box(leaf, Vector3(SIDE_W, SIDE_H, 0.08), Vector3(0, SIDE_H / 2.0, 0), Models.mat(Color("2a3340"), 0.55, 0.45))
+	_box(leaf, Vector3(SIDE_W - 0.3, 0.08, 0.1), Vector3(0, SIDE_H * 0.55, 0), trim)
+	_box(leaf, Vector3(0.05, SIDE_H - 0.5, 0.1), Vector3(SIDE_W / 2.0 - 0.2, SIDE_H / 2.0, 0), trim)
+	_box(leaf, Vector3(SIDE_W - 0.5, 0.03, 0.1), Vector3(0, 0.25, 0), _emit(BLUE, 0.6))
+	_box(leaf, Vector3(SIDE_W - 0.5, 0.03, 0.1), Vector3(0, SIDE_H - 0.25, 0), _emit(BLUE, 0.6))
+	# A small lit window band at eye height.
+	_box(leaf, Vector3(0.7, 0.14, 0.1), Vector3(-0.2, 1.62, 0), _emit(Color(0.25, 0.45, 0.6), 0.8))
+	# A door control beside it, over the chest.
+	_box(pivot, Vector3(0.3, 0.42, 0.07), Vector3(g0 - 0.45, 1.35, dist - 0.04), Models.mat(DARK, 0.6, 0.4))
+	_box(pivot, Vector3(0.2, 0.13, 0.02), Vector3(g0 - 0.45, 1.43, dist - 0.08), _emit(Color("3fe07a"), 1.2))
+	_box(pivot, Vector3(0.2, 0.04, 0.02), Vector3(g0 - 0.45, 1.24, dist - 0.08), _emit(ORANGE, 1.0))
+	info.side_door = {"leaf": leaf, "closed": SIDE_AT, "open": SIDE_AT - SIDE_W + 0.12,
+		"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(SIDE_AT, 0, dist))).origin}
+
+
+## Behind the side door (round 2): a corridor running out from the room to a
+## sealed door, and off its right side the bunk room, where some of your
+## other clones are resting. Built in the side wall's frame. Everything here
+## is on ANNEX_LAYER, lit only by its own lights; info.annex is its root (the
+## command room hides it at the table) and info.bunk_spots where clones go.
+static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "Annex"
+	pivot.add_child(root)
+	info.annex = root
+	var wall := Models.mat(Color("181f29"), 0.5, 0.6)
+	var trim := Models.mat(TRIM, 0.6, 0.45)
+	var dark := Models.mat(DARK, 0.6, 0.5)
+	var z0 := dist + 0.24                  # the far face of the room's wall
+	var zb := BUNK_Z.y + 0.2               # back of the bunk room
+	var fm := ShaderMaterial.new()
+	fm.shader = Shader.new()
+	fm.shader.code = FLOOR_SHADER
+	fm.set_shader_parameter("base", Vector3(0.075, 0.085, 0.1))
+	fm.set_shader_parameter("plate", 1.0)
+	# --- the corridor
+	var hx := (HALL_X.x + HALL_X.y) / 2.0
+	var hw := HALL_X.y - HALL_X.x
+	var hz := (z0 + HALL_END) / 2.0
+	var hl := HALL_END - z0
+	_box(root, Vector3(hw + 0.2, 0.02, hl + 0.3), Vector3(hx, -0.004, hz), fm)
+	_box(root, Vector3(hw + 0.2, 0.1, hl + 0.3), Vector3(hx, ANNEX_H + 0.05, hz), Models.mat(Color("0b0e13"), 0.5, 0.6))
+	# Right wall, whole length; left wall with the bunk room's doorway.
+	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, z0), Vector3(HALL_X.y + 0.1, 0, zb), wall)
+	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, z0), Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.x), wall)
+	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.y), Vector3(HALL_X.x - 0.1, 0, zb), wall)
+	_box(root, Vector3(0.2, ANNEX_H - 2.5, BUNK_DOOR.y - BUNK_DOOR.x), Vector3(HALL_X.x - 0.1, (ANNEX_H + 2.5) / 2.0, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), wall)
+	for z in [BUNK_DOOR.x - 0.06, BUNK_DOOR.y + 0.06]:
+		_box(root, Vector3(0.3, 2.56, 0.12), Vector3(HALL_X.x - 0.1, 1.28, z), trim)
+	_box(root, Vector3(0.3, 0.12, BUNK_DOOR.y - BUNK_DOOR.x + 0.24), Vector3(HALL_X.x - 0.1, 2.56, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), trim)
+	_box(root, Vector3(0.03, 0.035, BUNK_DOOR.y - BUNK_DOOR.x - 0.3), Vector3(HALL_X.x + 0.06, 2.44, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), _emit(ORANGE, 0.9))
+	# Ribs, a low light strip each side and a pipe run along the right wall.
+	var z := z0 + 0.7
+	while z < HALL_END - 0.4:
+		for x in [HALL_X.x + 0.04, HALL_X.y - 0.04]:
+			if x < hx and z > BUNK_DOOR.x - 0.3 and z < BUNK_DOOR.y + 0.3:
+				continue
+			_box(root, Vector3(0.08, ANNEX_H, 0.14), Vector3(x, ANNEX_H / 2.0, z), trim)
+		_box(root, Vector3(hw, 0.08, 0.14), Vector3(hx, ANNEX_H - 0.04, z), trim)
+		z += 1.6
+	for x in [HALL_X.x + 0.02, HALL_X.y - 0.02]:
+		_box(root, Vector3(0.02, 0.03, hl - 0.2), Vector3(x, 0.32, hz), _emit(BLUE, 0.7))
+	for k in 2:
+		var pipe := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.045
+		cm.bottom_radius = 0.045
+		cm.height = hl
+		pipe.mesh = cm
+		pipe.rotation.x = PI / 2.0
+		pipe.position = Vector3(HALL_X.y - 0.12, 2.55 - k * 0.13, hz)
+		pipe.material_override = Models.mat(Color("2a323d"), 0.7, 0.4)
+		root.add_child(pipe)
+	# Ceiling light panels and two lamps.
+	for k in 3:
+		var lz := z0 + 1.2 + k * ((hl - 2.0) / 2.0)
+		_box(root, Vector3(0.7, 0.03, 0.9), Vector3(hx, ANNEX_H - 0.02, lz), _emit(Color("cfe4ff"), 0.8))
+	for lz in [z0 + 1.6, HALL_END - 2.0]:
+		_annex_light(root, Vector3(hx, ANNEX_H - 0.3, lz), Color("a8c4e8"), 0.9, 4.5)
+	# The sealed door at the end: the kit's dark metal door, a red lamp over it.
+	var end_wall := _box(root, Vector3(hw + 0.4, ANNEX_H, 0.2), Vector3(hx, ANNEX_H / 2.0, HALL_END + 0.12), wall)
+	_solid(info, _xf(pivot, end_wall.transform), Vector3(hw + 0.4, 0, 0.3))
+	var door := EnvProps.kit("Door_DarkMetal", Color(0.75, 0.78, 0.84))
+	if door:
+		root.add_child(door)
+		door.scale = Vector3(1.5 / 2.1, 2.5 / 4.05, 1.0)
+		door.position = Vector3(hx, 0, HALL_END - 0.03)
+		door.rotation.y = PI
+	else:
+		_box(root, Vector3(1.5, 2.5, 0.1), Vector3(hx, 1.25, HALL_END - 0.03), Models.mat(Color("1b2028"), 0.6, 0.45))
+	for x in [hx - 0.85, hx + 0.85]:
+		_box(root, Vector3(0.18, 2.7, 0.22), Vector3(x, 1.35, HALL_END - 0.05), trim)
+	_box(root, Vector3(1.88, 0.2, 0.22), Vector3(hx, 2.6, HALL_END - 0.05), trim)
+	_box(root, Vector3(0.5, 0.08, 0.06), Vector3(hx, 2.78, HALL_END - 0.12), _emit(Color("ff3030"), 1.6))
+	_box(root, Vector3(0.22, 0.3, 0.06), Vector3(hx + 1.05, 1.35, HALL_END - 0.05), dark)
+	_box(root, Vector3(0.14, 0.1, 0.02), Vector3(hx + 1.05, 1.42, HALL_END - 0.09), _emit(Color("ff3030"), 1.4))
+	_annex_light(root, Vector3(hx, 2.5, HALL_END - 0.6), Color("ff4a3a"), 0.6, 2.2)
+	# --- the bunk room
+	var bx := (BUNK_X.x + BUNK_X.y) / 2.0
+	var bw := BUNK_X.y - BUNK_X.x
+	var bz := (BUNK_Z.x + BUNK_Z.y) / 2.0
+	var bl := BUNK_Z.y - BUNK_Z.x
+	_box(root, Vector3(bw + 0.2, 0.02, bl + 0.2), Vector3(bx, -0.004, bz), fm)
+	_box(root, Vector3(bw + 0.4, 0.1, bl + 0.4), Vector3(bx, ANNEX_H + 0.05, bz), Models.mat(Color("0b0e13"), 0.5, 0.6))
+	_wall_slab(root, info, Vector3(BUNK_X.x - 0.1, 0, BUNK_Z.x - 0.2), Vector3(BUNK_X.x - 0.1, 0, zb), wall)
+	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.x - 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.x - 0.1), wall)
+	_wall_slab(root, info, Vector3(BUNK_X.x - 0.2, 0, BUNK_Z.y + 0.1), Vector3(HALL_X.x - 0.2, 0, BUNK_Z.y + 0.1), wall)
+	# A dim strip round the floor, like a night light.
+	_box(root, Vector3(0.02, 0.025, bl - 0.2), Vector3(BUNK_X.x + 0.02, 0.2, bz), _emit(BLUE, 0.5))
+	_box(root, Vector3(bw - 0.2, 0.025, 0.02), Vector3(bx, 0.2, BUNK_Z.y - 0.02), _emit(BLUE, 0.5))
+	# Bunks: two along the far wall, two along the back.
+	_bunk(root, info, pivot, Vector3(BUNK_X.x + 0.47, 0, 11.15), PI / 2.0)
+	_bunk(root, info, pivot, Vector3(BUNK_X.x + 0.47, 0, 13.4), PI / 2.0)
+	_bunk(root, info, pivot, Vector3(-2.5, 0, BUNK_Z.y - 0.47), 0.0)
+	_bunk(root, info, pivot, Vector3(-0.3, 0, BUNK_Z.y - 0.47), 0.0)
+	# Lockers along the front wall.
+	for k in 4:
+		var lx := -3.2 + k * 0.62
+		var lk := _box(root, Vector3(0.58, 2.0, 0.5), Vector3(lx, 1.0, BUNK_Z.x + 0.25), Models.mat(Color("1d2530"), 0.6, 0.5))
+		_solid(info, _xf(pivot, lk.transform), Vector3(0.58, 0, 0.5))
+		for v in 4:
+			_box(root, Vector3(0.3, 0.02, 0.02), Vector3(lx, 1.55 + v * 0.06, BUNK_Z.x + 0.51), dark)
+		_box(root, Vector3(0.03, 0.18, 0.02), Vector3(lx + 0.2, 1.05, BUNK_Z.x + 0.51), _emit(BLUE if k % 2 == 0 else ORANGE, 0.6))
+	# A small table with stools (the Genesis kitchen kit), a card game on it.
+	var table := EnvProps.prop("kitchen", "table_round_small", Color(0.55, 0.58, 0.65))
+	var tat := Vector3(-1.65, 0, 12.55)
+	if table:
+		root.add_child(table)
+		table.position = tat
+		table.rotation.y = 0.3
+	else:
+		_box(root, Vector3(1.0, 0.9, 0.9), tat + Vector3(0, 0.45, 0), dark)
+	_solid(info, _xf(pivot, Transform3D(Basis(Vector3.UP, 0.3), tat)), Vector3(1.1, 0, 0.95))
+	for k in 5:
+		var card := _box(root, Vector3(0.06, 0.004, 0.09), tat + Vector3(-0.2 + k * 0.09, 0.905, 0.05 * sin(k * 2.0)), Models.mat(Color("d8dce2"), 0.0, 0.8))
+		card.rotation.y = k * 0.4
+	for e in [Vector3(-2.45, 0, 12.4), Vector3(-1.5, 0, 13.45)]:
+		var stool := EnvProps.prop("kitchen", "stool", Color(0.55, 0.58, 0.65))
+		if stool:
+			root.add_child(stool)
+			stool.position = e
+		_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, e)), Vector3(0.5, 0, 0.5))
+	# Two warm lamps and ceiling panels.
+	for e in [Vector3(-1.0, 0, 11.4), Vector3(-2.9, 0, 14.0)]:
+		_box(root, Vector3(0.8, 0.03, 0.5), e + Vector3(0, ANNEX_H - 0.02, 0), _emit(Color("ffdcb0"), 0.7))
+		_annex_light(root, e + Vector3(0, ANNEX_H - 0.35, 0), Color("ffd6a8"), 1.25, 5.5)
+	# Where the clones go: [where (room space), what they face, clip].
+	var spots := [
+		[Vector3(-0.85, 0, 12.95), tat, "bored"],
+		[Vector3(-2.4, 0, BUNK_Z.y - 0.62), Vector3(-2.4, 0, 12.0), "sitting_idle"],
+		[Vector3(BUNK_X.x + 0.62, 0, 11.0), Vector3(0.0, 0, 11.0), "sitting_talking"],
+		[Vector3(BUNK_X.y - 0.17, 0, 10.75), Vector3(-2.0, 0, 10.75), "leaning"],
+		[Vector3(-2.27, 0, BUNK_Z.x + 0.95), Vector3(-2.27, 0, BUNK_Z.x), "unarmed_idle"],
+		[Vector3(BUNK_X.x + 0.62, 0, 13.6), Vector3(0.0, 0, 13.6), "sitting_idle"],
+	]
+	info.bunk_spots = []
+	for sp in spots:
+		info.bunk_spots.append({"at": _xf(pivot, Transform3D(Basis.IDENTITY, sp[0])).origin,
+			"face": _xf(pivot, Transform3D(Basis.IDENTITY, sp[1])).origin, "anim": sp[2]})
+	_set_layer(root, ANNEX_LAYER)
+	for l in root.find_children("*", "Light3D", true, false):
+		(l as Light3D).light_cull_mask = 1 << (ANNEX_LAYER - 1)
+
+
+## A wall in the annex from a to b (on the floor), floor to ceiling, solid.
+static func _wall_slab(root: Node3D, info: Dictionary, a: Vector3, b: Vector3, mat: Material) -> void:
+	var mid := (a + b) / 2.0
+	var len := a.distance_to(b)
+	var along_x := absf(b.x - a.x) > absf(b.z - a.z)
+	var size := Vector3(len + 0.2, ANNEX_H + 0.1, 0.2) if along_x else Vector3(0.2, ANNEX_H + 0.1, len)
+	var m := _box(root, size, Vector3(mid.x, (ANNEX_H + 0.1) / 2.0, mid.z), mat)
+	_solid(info, _xf(root.get_parent(), m.transform), Vector3(size.x, 0, size.z))
+
+
+## A two-high bunk, 2 m long along its local x (yaw turns it), its middle on
+## the floor at `at`. The lower mattress top is at 0.42 m, like Marker's
+## crate, so the sitting clip sits on it.
+static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, yaw: float) -> void:
+	var b := Node3D.new()
+	b.position = at
+	b.rotation.y = yaw
+	root.add_child(b)
+	var frame := Models.mat(Color("2a323d"), 0.7, 0.4)
+	var cloth := Models.mat(Color("5d6878"), 0.0, 0.95)
+	var sheet := Models.mat(Color("a9b0b9"), 0.0, 0.95)
+	var blanket := Models.mat(Color("3f5068"), 0.0, 0.95)
+	for x in [-0.98, 0.98]:
+		for z in [-0.42, 0.42]:
+			_box(b, Vector3(0.06, 1.9, 0.06), Vector3(x, 0.95, z), frame)
+	for y in [0.3, 1.33]:
+		_box(b, Vector3(2.0, 0.06, 0.9), Vector3(0, y - 0.03, 0), frame)
+		_box(b, Vector3(1.9, 0.12, 0.8), Vector3(0, y + 0.06, 0), cloth)
+		_box(b, Vector3(0.36, 0.08, 0.55), Vector3(-0.72, y + 0.16, 0), sheet)       # pillow
+		_box(b, Vector3(0.9, 0.03, 0.82), Vector3(0.45, y + 0.135, 0), blanket)      # folded blanket
+	# A rail on the top bunk and a ladder at the foot.
+	_box(b, Vector3(1.2, 0.04, 0.04), Vector3(-0.3, 1.62, 0.42), frame)
+	for y in [0.7, 1.0]:
+		_box(b, Vector3(0.04, 0.04, 0.5), Vector3(0.98, y, 0.0), frame)
+	_solid(info, _xf(pivot, b.transform), Vector3(2.05, 0, 0.95))
+
+
+static func _annex_light(root: Node3D, at: Vector3, col: Color, energy: float, reach: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = reach
+	l.omni_attenuation = 1.2
+	l.position = at
+	root.add_child(l)
 
 
 ## Ceiling: faces down only, so the holotable camera can rise above it and

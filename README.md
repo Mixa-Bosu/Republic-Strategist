@@ -274,6 +274,7 @@ assets/                   your art, models and music
 - 212th Attack Battalion textures (212th, Ghost Company, 2nd Airborne Company, medics, ARC, Boil, Waxer, Commander Cody) and the 2nd Airborne paratrooper model: Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - 5th Fleet Regiment models (trooper, ARF, BARC, commander) and textures (5th Fleet, commander, ARC, medic): Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - DC-15S blaster carbine (Pte Pike's in the hub, and every clone's in a ground battle): from the Republic weapons models and "CGI weapons" textures sent by Casper. The texture was shrunk to 1024 px.
+- DC-15A rifle (with its bipod and muzzle sheets), DC-17 pistol and Z-6 rotary cannon on the war room's weapons rack: the same pack, textures shrunk to 1024 px (512 px for the bipod and muzzle).
 - B1 and B2 battle droid models (rigged, with their variants and paint sheets): Garry's Mod Separatist models and materials sent by Casper. Their animations are his Lite Rifle Pack (Mixamo clips fitted to the clone skeleton), fitted onto each droid by tools/bake_anims.gd.
 - Older B1 droid (used only if the rigged ones are missing): ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
