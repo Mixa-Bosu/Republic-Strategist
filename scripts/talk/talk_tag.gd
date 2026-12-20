@@ -43,12 +43,12 @@ func _init() -> void:
 	set_meta("help", "Click to talk. A \"!\" means they have something new to tell you.")
 
 
-func show_for(char_id: String, has_new: bool) -> void:
+func show_for(char_id: String, has_new: bool, hint := "click to talk") -> void:
 	id = char_id
 	_new = has_new
 	var info := Cast.info(char_id)
 	_name.text = String(info.get("short", char_id)).to_upper()
-	_role.text = "%s  ·  click to talk" % ("WOUNDED" if Game.cast_wounded(char_id) else info.get("role", ""))
+	_role.text = "%s  ·  %s" % ["WOUNDED" if Game.cast_wounded(char_id) else info.get("role", ""), hint]
 	_icon.queue_redraw()
 	show()
 

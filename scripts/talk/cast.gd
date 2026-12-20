@@ -2,51 +2,70 @@ class_name Cast
 extends RefCounted
 ## The story clones (Casper, Dec 17): all of them Dawnbreaker Company, 5th Fleet Regiment (Casper, Dec 18: rebranded from the 327th Star Corps). Who they are, how they look,
 ## and where you find them. Their conversations live in talks.gd.
+##
+## Dec 20, Casper's recast: they're the 77th Expeditionary Fleet's now, in our
+## own paint ("kit" = their 77th kit, "paint" = their own textures,
+## "77_<paint>_*.jpg", "body" = the parts on it, as Casper approved them).
+## Tessek is Cpl Soi, Pike L/Cpl Cider, Sully Pte Marker and Torque Pte Bell
+## (the ids stay, so saves and their talks carry over; Casper is rewriting
+## their stories, so their lines still say the old names).
 
 const CAST := {
 	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "Dawnbreaker Company CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
-		# His known look: sun visor and kama (no jump pack or antenna). Casper
-		# (Dec 18, v0.40.1): no pauldron and no commander's chest plate either.
-		"body": {"range": "none", "comms": false, "antenna": false, "back": "none", "shoulder": "none", "plate": false},
-		"bio": "Commands Dawnbreaker Company, 5th Fleet Regiment: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
+		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
+		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
+		"kit": "77_trooper", "paint": "minks",
+		"body": {"kama": true, "visor": true, "comms": true},
+		"bio": "Commands Dawnbreaker Company, 77th Expeditionary Fleet: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
-		# Casper (Dec 18, v0.34): the ARC helmet paint.
-		"body": {"marks": "arc"},
+		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
+		# Lt bars on his pauldron, kama, chest plate and holsters, no pack.
+		"kit": "77_arc", "paint": "rook",
+		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true},
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
 	"hunker": {"name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
 		"helmet_locked": true,   # never takes it off (the burn)
-		# Casper (Dec 18): no pauldron on Hunker, whatever his rank.
+		# Casper (Dec 18): no pauldron on Hunker, whatever his rank. His 77th
+		# pilot helmet has the gold handlebar moustache (approved Dec 20).
+		"kit": "77_pilot", "paint": "hunker",
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
-	"tessek": {"name": "Corporal Tessek", "short": "Cpl Tessek", "rank": "corporal", "role": "Spotter",
+	"tessek": {"name": "Corporal Soi", "short": "Cpl Soi", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
-		# Casper (Dec 18, v0.40.1): no pistol holsters on Tessek.
-		"body": {"holster": false},
-		"bio": "Never without his macrobinoculars. Sees the droids before they see us."},
+		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
+		# gold panels, the winged dagger on his chest, the soy fish on his
+		# left shoulder.
+		"kit": "77_trooper", "paint": "soi",
+		"body": {},
+		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
-		"body": {"marks": "markfive"},   # Casper (Dec 18, v0.39.2-3): the Roman V helmet
+		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
 	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
-		# Casper (Dec 18): the dome stripe helmet (v0.39.3), and Commander Gree's
-		# back gear with its aerial, "since hes a signaller" (v0.40.1). He is the
-		# squad's Signaller in battle now (v0.42): the Gree gear is his kit, so
-		# the class's usual pack, arm aerial and visor stay off.
-		"body": {"marks": "markstripe", "gear": true, "back": "none", "antenna": false, "comms": false, "visor": false},
-		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job."},
-	"pike": {"name": "Private Pike", "short": "Pte Pike", "rank": "private", "role": "Medic",
+		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
+		# Casper's calls): his old centre stripe in gold round the fin, the
+		# bolt on his right shoulder, no sun visor (so no comms either).
+		"kit": "77_trooper", "paint": "chime", "body": {},
+		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
+	"pike": {"name": "Lance Corporal Cider", "short": "L/Cpl Cider", "rank": "lance", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
-		"body": {"marks": "medicvisor"},   # Casper (Dec 18, v0.39.3): the visor frame, over his medic paint
+		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
+		# 77th medic's armour.
+		"kit": "77_trooper", "paint": "cider", "body": {},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
-	"sully": {"name": "Private Sully", "short": "Pte Sully", "rank": "private", "role": "Rifleman",
+	"sully": {"name": "Private Marker", "short": "Pte Marker", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,
+		"kit": "77_trooper", "paint": "marker", "body": {},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
-	"torque": {"name": "Private Torque", "short": "Pte Torque", "rank": "private", "role": "Rifleman",
+	"torque": {"name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
+		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
+		"kit": "77_trooper", "paint": "bell", "body": {},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
@@ -85,7 +104,7 @@ const TUTORIAL := [
 	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "Spotter"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
 	{"id": "chime", "num": "CT-3341", "rank": "private", "role": "Signaller"},   # Casper (Dec 18): "hes a signaller"
-	{"id": "pike", "num": "CT-8830", "rank": "private", "role": "Medic"},
+	{"id": "pike", "num": "CT-8830", "rank": "lance", "role": "Medic"},
 	{"id": "sully", "num": "CT-6604", "rank": "private", "role": ""},
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
 ]

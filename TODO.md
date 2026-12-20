@@ -29,6 +29,9 @@ What's still open for Republic Strategist. Ticked items move to
 - [x] **A droid gun turret model** (v0.42): done in v0.44 with Casper's DF.9 (and the lab door for the compounds).
 - [ ] **XCOM numbers** (v0.42), all mine until Casper says otherwise: clone aim 70, B1 45, B2 50, turret 55; rifle range +30 adjacent to 0 at nine tiles; flank +40 crit; crit +2 damage; overwatch -15 with no crits, cones 80 and 40 degrees; compounds on 3 fields in 4, a vault holds a prisoner 40% of the time, a turret 50%; terminal intel +25%; a freed clone in a tracker campaign pays a 120 credit bounty.
 
+- [ ] **77th cast leftovers** (v0.45): the hub shows the new names, but the dialogue and story lines still say Tessek, Pike, Sully and Torque until Casper writes the new stories. Soi still has Tessek's Spotter role. Kamino recruits are still 5th Fleet. Halves, Dumpling and Crowe aren't in the game yet. Newer approved cast sheets drop in as `assets/models/77_<who>_<part>.jpg` (Soi's helmet in the game is v7).
+- [ ] **First-person hub ideas** (v0.45): crew turning their heads to watch you walk past, the blast door opening when you walk up to it, a holo-briefing at the tactical wall, Crowe in the hub.
+
 ## Planned
 - [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
 - [ ] **More ship types** from the Ship Factory (only ARC-170s so far). Carriers ready V-19s, V-wings and Y-wings in battle as of v0.23; the factory's own ARC-170s still defend the world they were built on.

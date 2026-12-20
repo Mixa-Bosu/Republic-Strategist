@@ -77,6 +77,11 @@ func _ready() -> void:
 				return true
 		return false
 
+	# On foot in the war room, the walker lets go of the mouse for these too.
+	room.needs_cursor = func() -> bool:
+		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
+			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible)
+
 	var layer := CanvasLayer.new()
 	layer.layer = 10
 	add_child(layer)
@@ -686,6 +691,9 @@ func _input(event: InputEvent) -> void:
 		if _help and _help.visible and event.button_index != MOUSE_BUTTON_RIGHT:
 			_help.hide()
 		if event.button_index != MOUSE_BUTTON_RIGHT:
+			return
+		# Walking with the mouse locked: right click frees it (the war room's).
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			return
 		var c := get_viewport().gui_get_hovered_control()
 		var text := ""

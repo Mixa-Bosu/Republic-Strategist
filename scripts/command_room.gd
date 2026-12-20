@@ -127,6 +127,36 @@ var _sync_btn: Button
 var _crew_open := {}            # army id -> true: crew list unfolded in the ship drop-down
 ## main.gd sets this: true while a full-screen panel covers the room.
 var covered := Callable()
+## main.gd sets this too: true while anything needs the mouse (a panel, a
+## prompt, an alert), so the walker lets go of it.
+var needs_cursor := Callable()
+
+# ---- On foot (Casper, Dec 20): walk round the room in first person, WASD
+# and the mouse, E or a left click to use the holotable or talk to the crew,
+# a right click to free the mouse for the buttons and lock it again.
+const WALK_FOV := 72.0
+const TABLE_FOV := 50.0
+const MOVE_TIME := 0.85        # seconds to glide between your eyes and the table view
+var walking := false           # on foot; false = at the holotable
+var _walk := HubWalk.new()
+var _table_xf := Transform3D() # where the holotable camera is
+var _from_xf := Transform3D()  # where the camera was when a glide started
+var _from_fov := TABLE_FOV
+var _view_p := 1.0             # how far through a glide (0..1)
+var _moving_view := false
+var _view_tw: Tween
+var _free_cursor := false      # right-clicked to use the buttons
+var _look_at := ""             # "table", a crew id, or ""
+var _busy_frame := -10         # last frame something covered the room
+var _walk_ui: Control
+var _walk_prompt: PanelContainer
+var _walk_prompt_text: Label
+var _walk_hint: Label
+var _walk_note: Label
+var _walk_hint_t := 0.0
+var _table_ui: Control
+var _back_btn: Button
+var _step_cd := 0.0
 
 
 func _ready() -> void:
@@ -138,7 +168,10 @@ func _ready() -> void:
 	Game.changed.connect(refresh)
 	Game.message.connect(toast)
 	Game.radio.connect(_on_radio)
-	visibility_changed.connect(func(): _layer.visible = visible)
+	visibility_changed.connect(func():
+		_layer.visible = visible
+		if not visible:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE)
 	_layer.visible = visible
 	refresh()
 
@@ -151,7 +184,7 @@ func _build_room() -> void:
 	env.background_color = Color("05070c")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("2a3850")
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.75
 	env.glow_enabled = true
 	env.glow_intensity = 0.9
 	env.glow_bloom = 0.15
@@ -163,7 +196,7 @@ func _build_room() -> void:
 	var holo_light := OmniLight3D.new()
 	holo_light.light_color = HOLO_BLUE
 	holo_light.light_energy = 1.0
-	holo_light.omni_range = 5.0
+	holo_light.omni_range = 6.0
 	holo_light.position = Vector3(0, HOLO_Y, 0)
 	add_child(holo_light)
 
@@ -185,12 +218,16 @@ func _build_room() -> void:
 	add_child(table)
 
 	# The hub crew (Casper, Dec 18: v0.32 animations). Most of them are busy:
-	# Chime leans on the table, Vale and Torque work the wall consoles, Rook
-	# leans on a wall, Sully sits on a crate chatting to Pike. Tessek is the
-	# one standing about doing nothing.
+	# Chime leans on the table, Vale and Bell work the tactical consoles either
+	# side of the window, Rook leans on a wall, Marker sits on a crate chatting
+	# to Cider. Hunker stares out of the window; Soi is the one standing about.
+	# Dec 20: the room is bigger and you can walk round it (Casper), so
+	# everyone has a spot in the new layout and stands in the walker's way.
+	var R := RoomDressing.RADIUS
+	var dais := RoomDressing.DAIS_H
 	var leaner := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("chime"), false)
 	leaner.pose = "lean"
-	leaner.position = Vector3(-1.15, 0.08, -1.15)
+	leaner.position = Vector3(-1.15, dais, -1.15)
 	add_child(leaner)
 	leaner.look_at(Vector3(0, leaner.position.y, 0), Vector3.UP, true)
 	# His palms flat on the table's rim, a shoulder's width apart: wrists
@@ -205,65 +242,55 @@ func _build_room() -> void:
 		leaner.hand_targets.append(ray * 1.03 + Vector3(0, 0.975, 0))
 		leaner.hand_dirs.append((-ray + Vector3(0, -0.16, 0)).normalized())
 	_crew["chime"] = leaner     # Chime leans over the map, dreaming of the front
-	var watcher := _hub_rig("minks", Vector3(2.6, 0.0, -1.3), Vector3.ZERO)
+	var watcher := _hub_rig("minks", Vector3(2.3, dais, -1.25), Vector3.ZERO)
 	watcher.anim_set = "hub"
 	watcher.anim = "standing"
-	# A third one in the back, idly working one of the wall consoles.
-	var a := TAU / RoomDressing.SIDES
-	var to_wall := Vector3(-sin(a), 0, -cos(a))
-	var tech := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("vale"), false)
-	tech.pose = "console"
-	tech.position = to_wall * (RoomDressing.RADIUS - 1.15)
-	add_child(tech)
-	tech.look_at(tech.position + to_wall, Vector3.UP, true)
-	_crew["vale"] = tech
-	# Pike by the far wall with his rifle idle and, since v0.40.1, the DC-15S
-	# to go with it (Casper: "hes holding air right now"), and Sully on a
-	# crate beside him: sitting, and now and then turning to talk to him.
-	var a2 := TAU / RoomDressing.SIDES * 3.0
-	var to_wall2 := Vector3(-sin(a2), 0, -cos(a2))
-	var a5 := TAU / RoomDressing.SIDES * 2.6
-	var sully_at := Vector3(-sin(a5), 0, -cos(a5)) * (RoomDressing.RADIUS - 1.55)
-	var pike_at := to_wall2 * (RoomDressing.RADIUS - 1.4)
+	# Vale and Bell idly working the tactical consoles either side of the window.
+	for e in [["vale", 1.0, 0.35], ["torque", 7.0, -0.45]]:
+		var to_wall := RoomDressing.wall_out(e[1])
+		var tech := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(e[0]), false)
+		tech.pose = "console"
+		tech.position = to_wall * (R - 1.12) + RoomDressing.wall_along(e[1]) * float(e[2])
+		add_child(tech)
+		tech.look_at(tech.position + to_wall, Vector3.UP, true)
+		_crew[e[0]] = tech
+	# Cider by the supply corner with his rifle idle and, since v0.40.1, the
+	# DC-15S to go with it (Casper: "hes holding air right now"), and Marker
+	# on a crate beside him: sitting, and now and then turning to talk to him.
+	var o3 := RoomDressing.wall_out(3)
+	var l3 := RoomDressing.wall_along(3)
+	var sully_at := o3 * (R - 2.35) + l3 * -0.55
+	var pike_at := o3 * (R - 2.25) + l3 * 1.05
 	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3), true)
 	medic.anim_set = "hub"
 	medic.anim = "rifle_idle"
 	var sully := _hub_rig("sully", sully_at, Vector3.ZERO.lerp(pike_at, 0.45))
 	sully.anim_set = "hub"
 	sully.anim_cycle = [["sitting_idle", 14.0, 26.0], ["sitting_talking", 9.0, 15.0]]
-	var to_pike := sully.global_transform.basis.inverse() * (pike_at - sully_at) if sully.is_inside_tree() else sully.transform.basis.inverse() * (pike_at - sully_at)
+	var to_pike := sully.transform.basis.inverse() * (pike_at - sully_at)
 	sully.talk_turn = rad_to_deg(atan2(to_pike.x, to_pike.z)) * 0.75
 	_crate(sully.transform)
-	# Hunker at the back: bored, then just standing, and round again.
-	var a3 := -TAU / RoomDressing.SIDES * 3.0
-	var to_wall3 := Vector3(-sin(a3), 0, -cos(a3))
-	var pilot := _hub_rig("hunker", to_wall3 * (RoomDressing.RADIUS - 1.4), Vector3.ZERO)
+	# Hunker at the window: bored, then just standing, and round again, with
+	# the stars in front of him.
+	var o0 := RoomDressing.wall_out(0)
+	var hunker_at := o0 * (R - 1.05) + RoomDressing.wall_along(0) * 1.7
+	var pilot := _hub_rig("hunker", hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8)
 	pilot.anim_set = "hub"
 	pilot.anim_cycle = [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]
 	# Rook leans with his back to the right-hand wall, one boot up on it, in
 	# the gap beside the console (the clip puts his back just in front of
 	# where he stands).
-	var wall6 := TAU / RoomDressing.SIDES * 6.0
-	var out6 := Vector3(-sin(wall6), 0, -cos(wall6))
-	var along6 := Vector3(-cos(wall6), 0, sin(wall6))
-	var rook_at := out6 * (RoomDressing.RADIUS - 0.17) + along6 * 1.94
+	var out6 := RoomDressing.wall_out(6)
+	var rook_at := out6 * (R - 0.17) + RoomDressing.wall_along(6) * RoomDressing.LEAN_AT
 	var arc := _hub_rig("rook", rook_at, rook_at - out6)
 	arc.anim_set = "hub"
 	arc.anim = "leaning"
-	# Tessek: the one with nothing to do.
-	var a6 := -TAU / RoomDressing.SIDES * 2.15
-	var tessek := _hub_rig("tessek", Vector3(-sin(a6), 0, -cos(a6)) * (RoomDressing.RADIUS - 1.3), Vector3.ZERO)
+	# Soi: the one with nothing to do, by the crew bank.
+	var o2 := RoomDressing.wall_out(2)
+	var soi_at := o2 * (R - 2.1) + RoomDressing.wall_along(2) * -1.4
+	var tessek := _hub_rig("tessek", soi_at, Vector3(0, 0, -1.0))
 	tessek.anim_set = "hub"
 	tessek.anim = "unarmed_idle"
-	# Torque works a wall console.
-	var a7 := TAU / RoomDressing.SIDES * 0.55
-	var wall7 := Vector3(-sin(a7), 0, -cos(a7))
-	var torque := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of("torque"), false)
-	torque.pose = "console"
-	torque.position = wall7 * (RoomDressing.RADIUS - 1.15)
-	add_child(torque)
-	torque.look_at(torque.position + wall7, Vector3.UP, true)
-	_crew["torque"] = torque
 	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
 	# call in by holo-call, and the High Command button opens the channel.
 	for id in _crew:
@@ -272,9 +299,16 @@ func _build_room() -> void:
 	_refresh_crew()
 
 	_camera = Camera3D.new()
-	_camera.fov = 50
+	_camera.fov = TABLE_FOV
 	_camera.near = 0.02
 	add_child(_camera)
+	# What the walker bumps into: the room, the table and the crew.
+	_walk.walls = _dressing.walls
+	_walk.boxes = _dressing.boxes.duplicate()
+	_walk.floor_at = RoomDressing.floor_at
+	_walk_obstacles()
+	_walk.pos = _dressing.spawn
+	_walk.yaw = _dressing.spawn_yaw
 	_update_camera()
 
 
@@ -472,6 +506,13 @@ func _process(delta: float) -> void:
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
+	if _ui_busy():
+		_busy_frame = Engine.get_process_frames()
+	if walking or _moving_view:
+		_walk_process(delta)
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _intro_playing or get_viewport().gui_get_focus_owner() is LineEdit or (_orders and _orders.visible):
 		return
 	var orbit := 0.0
@@ -509,8 +550,9 @@ func _update_camera() -> void:
 	var pitch := deg_to_rad(_pitch)
 	var target := holo.global_transform * Vector3(_focus.x, -0.03, _focus.z)
 	var dir := Vector3(sin(_yaw) * cos(pitch), sin(pitch), cos(_yaw) * cos(pitch))
-	_camera.position = target + dir * _distance
-	_camera.look_at(target)
+	var at := target + dir * _distance
+	_table_xf = Transform3D(Basis.looking_at(target - at, Vector3.UP), at)
+	_apply_view()
 
 
 ## Where you are: Mixoo-1 in deep space, or your home world once you have one.
@@ -524,6 +566,7 @@ func home_focus() -> Vector3:
 
 
 func focus_on(to: Vector3, dist: float = 0.9) -> void:
+	enter_table()   # (from on foot: walk up to the table first)
 	var from := _focus
 	var d0 := _distance
 	var tw := create_tween()
@@ -544,27 +587,17 @@ func show_galaxy() -> void:
 
 # ================================================================ story moments
 
-## Walk up to the table: the camera starts back in the room, swoops in,
-## the holo-map flickers on, then it zooms to where you are.
+## Back in the war room (Casper, Dec 20): you're on foot by the blast door,
+## and the holo-map flickers on over the table. The map waits zoomed in on
+## where you are for when you walk up to it.
 func play_intro() -> void:
-	_intro_playing = true
-	_layer.visible = false
-	holo.scale = Vector3(1, 0.02, 1)
-	_focus = Vector3.ZERO
-	_set_view(-0.9, 16.0, 5.0)
 	var home := home_focus()
-	var tw := create_tween().set_parallel(true)
-	tw.tween_method(func(t: float): _set_view(lerpf(-0.9, 0.0, t), lerpf(16.0, 58.0, t), lerpf(5.0, 3.2, t)), 0.0, 1.0, 2.4) \
-		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(holo, "scale", Vector3.ONE, 0.7).set_delay(1.6) \
+	_focus = Vector3(home.x, 0, home.z)
+	_set_view(0.0, 58.0, 0.9)
+	walk_from_door()
+	holo.scale = Vector3(1, 0.02, 1)
+	create_tween().tween_property(holo, "scale", Vector3.ONE, 0.7).set_delay(0.6) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_method(func(t: float):
-		_focus = Vector3(home.x, 0, home.z) * t
-		_distance = lerpf(3.2, 0.9, t)
-		_update_camera(), 0.0, 1.0, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.chain().tween_callback(func():
-		_intro_playing = false
-		_layer.visible = visible)
 
 
 ## Mixoo-1 flies from deep space to Anaxes with the camera following,
@@ -572,6 +605,7 @@ func play_intro() -> void:
 func play_travel(done: Callable) -> void:
 	visible = true
 	make_camera_current()
+	_table_now()
 	refresh()
 	_intro_playing = true
 	_layer.visible = false
@@ -607,6 +641,18 @@ func _set_view(yaw: float, pitch: float, distance: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _intro_playing:
+		return
+	if walking or _moving_view:
+		_walk_input(event)
+		return
+	# Esc at the table: step back from it and walk again (not the Esc that
+	# just closed a panel).
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if _pause_panel.visible:
+			_pause_panel.visible = false
+		elif not _ui_busy() and Engine.get_process_frames() - _busy_frame > 1:
+			leave_table()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -758,6 +804,10 @@ func _refresh_looks() -> void:
 func _hover_hub() -> void:
 	if _tag == null or _camera == null:
 		return
+	if walking or _moving_view:
+		_walk_look()
+		return
+	_tag.mouse_filter = Control.MOUSE_FILTER_STOP
 	var mouse := get_viewport().get_mouse_position()
 	var best := ""
 	var bd := 40.0
@@ -785,9 +835,270 @@ func _hover_hub() -> void:
 	if best == "":
 		_tag.hide()
 		return
-	_tag.show_for(best, Game.has_new_talk(best))
+	_tag.show_for(best, Game.has_new_talk(best), "click to talk")
 	_tag.reset_size()
 	_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
+
+
+# ================================================================ on foot
+
+## What the walker bumps into besides the room: the holotable and the crew
+## (Marker's crate sits under his circle). Rebuilt every frame: the crew
+## come and go.
+func _walk_obstacles() -> void:
+	var c := [[Vector2.ZERO, 1.12]]
+	for id in _crew:
+		var rig: Node3D = _crew[id]
+		if rig.visible:
+			c.append([Vector2(rig.position.x, rig.position.z), 0.3])
+	_walk.circles = c
+
+
+## Anything on screen that needs the mouse: a panel, a prompt, the pause
+## box, the orders menu.
+func _ui_busy() -> bool:
+	if _intro_playing:
+		return true
+	if covered.is_valid() and covered.call():
+		return true
+	if needs_cursor.is_valid() and needs_cursor.call():
+		return true
+	return (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
+		or (_hc_menu != null and _hc_menu.visible)
+
+
+## One frame on foot (or gliding to or from the table).
+func _walk_process(delta: float) -> void:
+	var busy := _ui_busy()
+	var want := Input.MOUSE_MODE_CAPTURED
+	if busy or _free_cursor or _moving_view or not walking or not get_window().has_focus():
+		want = Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+	var input := Vector2.ZERO
+	if walking and not busy and not _moving_view and not (get_viewport().gui_get_focus_owner() is LineEdit):
+		input.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	if walking:
+		_walk_obstacles()
+		if _walk.step(input, delta):
+			Sfx.play("step", -17.0, 0.12, 0.85)
+	_apply_view()
+	_update_walk_ui(delta)
+
+
+## Where the camera is: your eyes, the holotable view, or a glide between.
+func _apply_view() -> void:
+	if _camera == null:
+		return
+	var to_xf := _walk.eye() if walking else _table_xf
+	var to_fov := WALK_FOV if walking else TABLE_FOV
+	if _moving_view:
+		var k := _view_p
+		var q := _from_xf.basis.get_rotation_quaternion().slerp(to_xf.basis.get_rotation_quaternion(), k)
+		_camera.transform = Transform3D(Basis(q), _from_xf.origin.lerp(to_xf.origin, k))
+		_camera.fov = lerpf(_from_fov, to_fov, k)
+	else:
+		_camera.transform = to_xf
+		_camera.fov = to_fov
+	# The beams and the projector housing only while you're on your feet:
+	# from the table they'd hang between you and the map.
+	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, walking or _moving_view)
+
+
+## Glide the camera from where it is now to where the mode wants it.
+func _start_glide() -> void:
+	_from_xf = _camera.transform
+	_from_fov = _camera.fov
+	_moving_view = true
+	_view_p = 0.0
+	if _view_tw and _view_tw.is_valid():
+		_view_tw.kill()
+	_view_tw = create_tween()
+	_view_tw.tween_property(self, "_view_p", 1.0, MOVE_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_view_tw.tween_callback(func():
+		_moving_view = false
+		_apply_view()
+		_set_mode_ui())
+	_set_mode_ui()
+
+
+## Walk up to the holotable: the view glides from your eyes into the map
+## view, from the side of the table you're standing at.
+func enter_table() -> void:
+	if not walking:
+		return
+	walking = false
+	_free_cursor = false
+	var p := Vector2(_walk.pos.x, _walk.pos.z)
+	if p.length() > 0.2:
+		_yaw = atan2(p.x, p.y)
+	_pitch = clampf(_pitch, 40.0, 70.0)
+	_update_camera()
+	_start_glide()
+	Sfx.play("ui_confirm", -8.0)
+
+
+## Step back from the table and walk again, on the side you were looking from.
+func leave_table() -> void:
+	if walking:
+		return
+	walking = true
+	_free_cursor = false
+	_walk_obstacles()
+	var side := Vector3(sin(_yaw), 0, cos(_yaw))
+	var p := _walk.resolve(Vector2(side.x, side.z) * 2.15)
+	_walk.pos = Vector3(p.x, RoomDressing.floor_at(p), p.y)
+	_walk.yaw = atan2(side.x, side.z)
+	_walk.pitch = -0.3
+	_walk.vel = Vector3.ZERO
+	_tag.hide()
+	_start_glide()
+
+
+## On foot just inside the blast door, looking at the table.
+func walk_from_door() -> void:
+	if _view_tw and _view_tw.is_valid():
+		_view_tw.kill()
+	walking = true
+	_moving_view = false
+	_free_cursor = false
+	_walk.pos = _dressing.spawn
+	_walk.yaw = _dressing.spawn_yaw
+	_walk.pitch = -0.06
+	_walk.vel = Vector3.ZERO
+	_apply_view()
+	_set_mode_ui()
+
+
+## Straight to the table view, no glide (the journey to Anaxes on the map).
+func _table_now() -> void:
+	if _view_tw and _view_tw.is_valid():
+		_view_tw.kill()
+	walking = false
+	_moving_view = false
+	_free_cursor = false
+	_update_camera()
+	_set_mode_ui()
+
+
+func is_walking() -> bool:
+	return walking
+
+
+## Show what belongs to the mode: the side panel and Step back at the table;
+## the prompt and the controls on foot.
+func _set_mode_ui() -> void:
+	if _walk_ui == null:
+		return
+	_table_ui.visible = not walking and not _moving_view
+	_walk_ui.visible = walking and not _moving_view
+	if walking:
+		_walk_hint_t = 12.0
+		_tag.hide()
+	else:
+		_walk_prompt.hide()
+
+
+func _walk_input(event: InputEvent) -> void:
+	if not walking or _moving_view:
+		return
+	var busy := _ui_busy()
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_walk.look(event.relative)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		if busy:
+			return
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			# Casper: a right click frees the mouse for the buttons, and
+			# another locks it again.
+			_free_cursor = not _free_cursor
+			_walk_hint_t = maxf(_walk_hint_t, 5.0)
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_LEFT and not _free_cursor:
+			_interact()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		if not busy:
+			_interact()
+			get_viewport().set_input_as_handled()
+
+
+## E or a left click: use what you're looking at.
+func _interact() -> void:
+	match _look_at:
+		"":
+			return
+		"table":
+			enter_table()
+		_:
+			cast_talk_requested.emit(_look_at)
+
+
+## What's in the middle of your view and close enough to use: the holotable
+## or one of the crew (Casper: no dot on screen, just the prompt).
+func _walk_look() -> void:
+	_look_at = ""
+	if not walking or _moving_view or _ui_busy():
+		_tag.hide()
+		if _walk_prompt:
+			_walk_prompt.hide()
+		return
+	var o := _camera.global_position
+	var d := -_camera.global_transform.basis.z
+	var best := HubWalk.REACH
+	var t := HubWalk.ray_cylinder(o, d, Vector3.ZERO, 1.12, 1.62)
+	if t >= 0.0 and t < best:
+		best = t
+		_look_at = "table"
+	if Game.phase in ["campaign", "travel"]:
+		for id in _crew:
+			var rig: Node3D = _crew[id]
+			if not rig.visible:
+				continue
+			var tc := HubWalk.ray_cylinder(o, d, rig.global_position, 0.34, _crew_height(String(id)))
+			if tc >= 0.0 and tc < best:
+				best = tc
+				_look_at = String(id)
+	if _look_at == "table":
+		_tag.hide()
+		_walk_prompt_text.text = "USE THE HOLOTABLE"
+		_walk_prompt.show()
+	elif _look_at != "":
+		_walk_prompt.hide()
+		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tag.show_for(_look_at, Game.has_new_talk(_look_at), "E or click to talk")
+		_tag.reset_size()
+		var rig: Node3D = _crew[_look_at]
+		var head := _camera.unproject_position(rig.global_position + Vector3(0, _crew_height(_look_at) + 0.12, 0))
+		_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
+	else:
+		_tag.hide()
+		_walk_prompt.hide()
+
+
+## How tall a hub clone stands (Marker sits on his crate).
+func _crew_height(id: String) -> float:
+	return 1.35 if id == "sully" else 1.85
+
+
+func _update_walk_ui(delta: float) -> void:
+	if _walk_ui == null or not _walk_ui.visible:
+		return
+	_walk_hint_t = maxf(0.0, _walk_hint_t - delta)
+	if _free_cursor:
+		_walk_hint.text = "MOUSE FREE  ·  RIGHT CLICK TO WALK AGAIN"
+		_walk_hint.add_theme_color_override("font_color", UITheme.ORANGE)
+		_walk_hint.modulate.a = 1.0
+	else:
+		_walk_hint.text = "WASD  WALK     MOUSE  LOOK     E / LEFT CLICK  USE     RIGHT CLICK  FREE THE MOUSE"
+		_walk_hint.add_theme_color_override("font_color", UITheme.MUTED)
+		_walk_hint.modulate.a = clampf(_walk_hint_t / 1.5, 0.0, 1.0)
+	var why := _attention(false)
+	_walk_note.text = ("◆  " + why) if why != "" else ""
+	_walk_note.visible = why != ""
 
 
 ## Clicking one of your ships shows who's aboard.
@@ -831,6 +1142,7 @@ func _on_order(a: Dictionary, order: String) -> void:
 func fly_to(pid: String) -> void:
 	if not Game.planets.has(pid) or _intro_playing:
 		return
+	enter_table()
 	selected_army = {}
 	selected_planet = pid
 	refresh()
@@ -1077,6 +1389,13 @@ func _build_hud() -> void:
 	_pause_box.add_theme_constant_override("separation", 8)
 	_pause_panel.add_child(_pause_box)
 
+	# What only shows at the holotable (the side panel, Step back); what only
+	# shows on foot (the use prompt, the controls) is built further down.
+	_table_ui = Control.new()
+	UITheme.fill(_table_ui)
+	_table_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_table_ui)
+
 	# Side panel
 	var side := PanelContainer.new()
 	side.anchor_left = 1
@@ -1086,7 +1405,7 @@ func _build_hud() -> void:
 	side.offset_right = -12
 	side.offset_top = 92
 	side.offset_bottom = -12
-	root.add_child(side)
+	_table_ui.add_child(side)
 	_side = side
 	# Casper: the whole panel folds away to the right with a little arrow tab
 	# on its edge, and comes back the same way. Remembered between sessions.
@@ -1097,7 +1416,7 @@ func _build_hud() -> void:
 	_side_tab.offset_bottom = 156
 	_side_tab.set_meta("help", "Fold the side panel away for a clear view of the map, or bring it back.")
 	_side_tab.pressed.connect(func(): set_side_open(not _side_open))
-	root.add_child(_side_tab)
+	_table_ui.add_child(_side_tab)
 	var prefs := ConfigFile.new()
 	if prefs.load(SIDE_PREFS) == OK:
 		_side_open = bool(prefs.get_value("hub", "side_open", true))
@@ -1145,6 +1464,18 @@ func _build_hud() -> void:
 	root.add_child(_toast)
 	_place_side(false)
 
+	# Step back from the table and walk round the room (Casper, Dec 20).
+	_back_btn = UITheme.button("◂  STEP BACK", leave_table)
+	_back_btn.anchor_top = 1
+	_back_btn.anchor_bottom = 1
+	_back_btn.offset_left = 12
+	_back_btn.offset_top = -54
+	_back_btn.offset_bottom = -12
+	_back_btn.offset_right = 170
+	_back_btn.set_meta("help", "Step back from the holotable and walk round the war room (Esc). Walk up to the table and press E to use it again.")
+	_table_ui.add_child(_back_btn)
+	_build_walk_ui(root)
+
 	# The controls hint moved into the help library (Casper, round 18).
 
 	# Transmissions from your team, top of the screen (Casper, v0.19).
@@ -1182,6 +1513,66 @@ func _build_hud() -> void:
 	cb.mouse_exited.connect(func(): _core_hover = false)
 	_core_panel.mouse_entered.connect(func(): _core_hover = true)
 	_core_panel.mouse_exited.connect(func(): _core_hover = false)
+
+
+## On foot: what you can use (a prompt a little under the middle of the
+## screen: Casper wants no dot there), the controls, and a gold line when
+## something waits for you at the table.
+func _build_walk_ui(root: Control) -> void:
+	_walk_ui = Control.new()
+	UITheme.fill(_walk_ui)
+	_walk_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_ui.visible = false
+	root.add_child(_walk_ui)
+	root.move_child(_walk_ui, _tag.get_index())   # under the name tag
+	_walk_prompt = PanelContainer.new()
+	_walk_prompt.anchor_left = 0.5
+	_walk_prompt.anchor_right = 0.5
+	_walk_prompt.anchor_top = 0.5
+	_walk_prompt.anchor_bottom = 0.5
+	_walk_prompt.offset_top = 48
+	_walk_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_walk_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_prompt.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.9), UITheme.BLUE, 8))
+	_walk_prompt.hide()
+	_walk_ui.add_child(_walk_prompt)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_prompt.add_child(row)
+	var key := PanelContainer.new()
+	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.ORANGE, 0.16), UITheme.ORANGE, 3, 6))
+	row.add_child(key)
+	var k := UITheme.label("E", 15, UITheme.ORANGE)
+	k.add_theme_font_override("font", UITheme.kfont())
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_child(k)
+	_walk_prompt_text = UITheme.label("", 15, UITheme.TEXT)
+	_walk_prompt_text.add_theme_font_override("font", UITheme.kfont())
+	_walk_prompt_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_prompt_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_walk_prompt_text)
+	_walk_hint = UITheme.label("", 12, UITheme.MUTED)
+	_walk_hint.anchor_top = 1
+	_walk_hint.anchor_bottom = 1
+	_walk_hint.offset_left = 18
+	_walk_hint.offset_top = -40
+	_walk_hint.offset_bottom = -16
+	_walk_hint.offset_right = 900
+	_walk_hint.add_theme_font_override("font", UITheme.kfont())
+	_walk_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_ui.add_child(_walk_hint)
+	_walk_note = UITheme.label("", 14, UITheme.GOLD)
+	_walk_note.anchor_left = 0.5
+	_walk_note.anchor_right = 0.5
+	_walk_note.offset_top = 92
+	_walk_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_walk_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_walk_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_walk_note.visible = false
+	_walk_ui.add_child(_walk_note)
+	_set_mode_ui()
 
 
 ## The clock in the top bar: next credits, or how long the pause has left.
@@ -1520,22 +1911,25 @@ func _side_attention() -> void:
 		_side_seen = sel
 		_side_tab.set_glow("")
 		return
-	var why := ""
+	_side_tab.set_glow(_attention(sel != _side_seen and sel != "|"))
+
+
+## Why the folded side panel's tab glows (and, on foot, the gold line under
+## the top bar): the first thing that wants you.
+func _attention(picked: bool) -> String:
 	for a in Game.armies:
 		if a.faction == Game.REPUBLIC and Game.needs_orders(a):
-			why = "%s is waiting for orders." % a.name
-			break
-	if why == "" and sel != _side_seen and sel != "|":
-		why = "You picked something on the map: its details are in the panel."
-	if why == "":
-		for id in Directives.OFFICERS:
-			if String(Directives.of(id).state) == "offer":
-				why = "High Command is calling with a directive."
-	if why == "" and (Envoy.has_news(Holonet.WHO) or Envoy.there()):
-		why = "Chime has something for you."
-	if why == "" and not Game.battles.is_empty():
-		why = "A space battle is on."
-	_side_tab.set_glow(why)
+			return "%s is waiting for orders." % a.name
+	if picked:
+		return "You picked something on the map: its details are in the panel."
+	for id in Directives.OFFICERS:
+		if String(Directives.of(id).state) == "offer":
+			return "High Command is calling with a directive."
+	if Envoy.has_news(Holonet.WHO) or Envoy.there():
+		return "Chime has something for you."
+	if not Game.battles.is_empty():
+		return "A space battle is on."
+	return ""
 
 
 ## The little arrow tab on the side panel's edge: points right to fold the
@@ -2010,8 +2404,9 @@ func _on_screen() -> bool:
 
 
 ## Close enough to the map for the team to talk (Casper: only when zoomed in).
+## On foot in the room you hear them too.
 func _zoomed_in() -> bool:
-	return _on_screen() and _distance <= ZOOM_TALK
+	return _on_screen() and (walking or _moving_view or _distance <= ZOOM_TALK)
 
 
 ## An enemy world's forces: only what you've found out (Casper, v0.20).

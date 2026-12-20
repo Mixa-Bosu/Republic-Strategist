@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.45 (Dec 20): Walk the war room in first person
+Casper: "expand the hub a little, make it a bit bigger and better, keep the dark theme we have with the holotable being the main focus. Big task, I want you to be able to roam around in first person ... press e or click while looking at the other guys to talk to them, (btw replace them with their new models) no jumping or crouching, just wasd controls". Then: "no dot in the middle of the screen" and "Right click to free or lock in the mouse to click the buttons".
+- **You walk the war room on foot.** You start by the blast door at the back, with no body of your own and no crosshair. WASD (or the arrows) walks, the mouse looks, footsteps sound on the deck. No jumping or crouching. Walls, consoles, crates, the table and the crew block you.
+- **E or left click uses what you look at.** Look at the holotable and a prompt reads "USE THE HOLOTABLE": you glide into the map view with the full HUD, as before. Look at one of the crew and their name tag shows "E or click to talk", which opens their talk.
+- **Right click frees the mouse** to click the top bar buttons (ARMY, STORY, RESEARCH...), and right click again locks it to walk. Menus and story scenes free it on their own.
+- **Back from the table:** the new "STEP BACK" button at the bottom left (or Esc) puts you back on your feet beside the table. GALAXY, FOCUS and anything that flies the map somewhere take you to the table first.
+- **A bigger room** (8.4 m across the walls instead of 6.2, and a metre taller), still dark, with the holotable on a raised dais in the middle:
+  - the viewport window and its planet, now bigger;
+  - a blast door at the back (the sci-fi kit's door frame) with hazard-striped leaves and a lit path of blue strips and orange chevrons up to the dais;
+  - a tactical display wall with a sweeping globe, a computer bank, a supply corner (the kit's crates, a chest and barrels, under a warm lamp) and a lit weapons rack with lockers;
+  - deck plates on the floor, glowing seams running out from the dais, pillars at the corners, ceiling beams with lamps over a projector collar. The beams hide when you're at the table, so they never hang between you and the map.
+- **The hub crew wear their 77th Expeditionary Fleet looks**, with Casper's new names on their tags: Corporal Soi (was Tessek), Lance Corporal Cider (was Pike, still the medic with his visor frame), Private Marker (was Sully) and Private Bell (was Torque). Minks, Rook, Hunker, Vale and Chime keep their names in their own 77th paint. They stand around the room: Minks by the table, Chime leaning on it, Vale and Bell at the consoles, Cider and Marker by the supply crates, Hunker at the window, Rook leaning on the wall by the rack, Soi by the bank.
+- The radio transmissions play while you walk the room too, not only when zoomed in at the table.
+- The 77th is a regiment in the Armoury (kits, the 77th gold and blue-grey paint, medic and ARC paints). Old saves keep the story cast's ids, so their talks and stories carry on.
+
 ## v0.44.1 (Dec 19): Compounds that aren't boxes
 Casper on v0.44: "it looks pretty good its kind of just a square though so if you could add some complexity of shapes to it, it'd look better." He also said to keep the Fort Sunfire pack ("I think its a model made by someone based off art").
 - **Four new compound plans with their own outlines** (the field still picks one at random and flips it):

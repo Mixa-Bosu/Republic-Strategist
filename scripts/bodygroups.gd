@@ -50,6 +50,11 @@ const KITS := {
 	"5_barc": {"label": "5th BARC", "file": "clone_5_barc", "reg": "5"},
 	"5_pilot": {"label": "5th Pilot", "file": "clone_327_pilot", "reg": "5"},
 	"5_commander": {"label": "5th Commander", "file": "clone_5_commander", "std": true, "reg": "5"},
+	# The 77th Expeditionary Fleet (our own paint, Dec 19-20): the story cast's
+	# regiment since Casper's recast (Dec 20). No models of its own: the
+	# unassigned files in the 77th's textures ("77_" names); the other classes
+	# come from REGS as fill-ins.
+	"77_trooper": {"label": "77th", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
 	# Republic High Command (two colours of one model). Not for the regiment.
 	"hc_blue": {"label": "High Command (blue)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_blue_"},
 	"hc_red": {"label": "High Command (red)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_red_"},
@@ -74,6 +79,7 @@ const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
 	"5": {"short": "5th", "tex": ["5_"]},
+	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -163,6 +169,13 @@ const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["med
 	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
 ## The 5th Fleet's (v0.37): prefix "5_<value>_", then the 5th's own blue ("5_").
 const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"]]
+## The 77th's (Dec 20): prefix "77_<value>_", then the 77th's own gold and
+## blue-grey ("77_"). Each story clone also has his own paint, named after
+## him ("77_minks_helmet.jpg" ...): Cast "paint".
+const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["arc", "ARC helmet"]]
+## A personal paint that only covers part of the kit borrows the rest from
+## these (Cider wears the medic's armour under his own helmet).
+const PAINT_77_BASE := {"cider": ["77_medic_"]}
 ## Personal markings (v0.39.2, Casper: "slight variants ... like how Fives,
 ## Jesse, Echo, Rex all had different 501st helmets"). He picked three and
 ## they belong to their owners only (v0.39.3: "these are unique to these guys
@@ -224,19 +237,19 @@ const MESHES := {
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
 const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
-	["5", "5th Fleet Regiment"]]
+	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5"}
+const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77"}
 
 
-## His regiment: "5" for the story cast (Dawnbreaker Company is the 5th Fleet
-## Regiment's, v0.37). Otherwise his company's Armoury setting, else the one
-## he came with (t.reg: Kamino's clones for Dawnbreaker are 5th Fleet), else
-## "327", "212" or "5" when a unit above him has that in its name, else
-## "unassigned".
+## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
+## the 77th Expeditionary Fleet's now, in our own paint). Otherwise his
+## company's Armoury setting, else the one he came with (t.reg: Kamino's
+## clones for Dawnbreaker are 5th Fleet), else "327", "212", "5" or "77" when
+## a unit above him has that in its name, else "unassigned".
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
-		return "5"
+		return "77"
 	var set_to := company_setting(t)
 	if set_to != "":
 		return set_to
@@ -276,6 +289,10 @@ static func company_setting(t: Dictionary) -> String:
 ## His kit: the one picked in the Armoury, else from his class and regiment.
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
+	# A story clone's old 5th Fleet / 327th pick from the Armoury gives way
+	# to his 77th kit (the recast).
+	if String(t.get("cast", "")) != "" and reg_of(picked) in ["5", "327"]:
+		picked = ""
 	if kits().has(picked):
 		return picked
 	return auto_kit(t)
@@ -299,7 +316,8 @@ static func kits() -> Dictionary:
 ## The kit he wears when nobody has picked one.
 static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
-		return CAST_KIT.get(String(Cast.info(String(t.cast)).get("look", "")), "5_trooper")
+		var ci := Cast.info(String(t.cast))
+		return String(ci.get("kit", CAST_KIT.get(String(ci.get("look", "")), "77_trooper")))
 	var reg := regiment_of(t)
 	var base: String = CLASS_KIT.get(Classes.of(t), "trooper")
 	if not REGS.has(reg):
@@ -347,6 +365,10 @@ static func painted() -> bool:
 ## the crew has painted them.
 static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 	var cast := String(t.get("cast", ""))
+	if reg_of(kit) == "77":
+		# A story clone's own 77th paint (Casper approved each one, Dec 20).
+		var paint := String(Cast.info(cast).get("paint", "")) if cast != "" else ""
+		return PAINTS_77 + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
 	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
 	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
 		return PAINTS_5 + [[own, MARKINGS_5[own]]]
@@ -391,6 +413,8 @@ static func tex_prefixes(b: Dictionary) -> Array:
 				out.append_array(PAINT_212_BASE.get(marks, []))
 			elif reg == "5":
 				out.append_array(PAINT_5_BASE.get(marks, []))
+			elif reg == "77":
+				out.append_array(PAINT_77_BASE.get(marks, []))
 		out.append_array(REGS[reg].tex)
 		# The paratrooper's helmet and straps only come in the 2nd Airborne's paint.
 		if String(b.get("armour", "")) == "212_para" and not "212_2ndac_" in out:
@@ -420,6 +444,17 @@ static func marks_for(rank: String) -> String:
 static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	var b := DEFAULT.duplicate()
 	b.armour = kit
+	# The story cast in the 77th (Dec 20): each wears exactly the look Casper
+	# approved (Cast "body" over a bare kit, his own "paint"), not his class's
+	# or rank's gear. The 77th keeps its backpacks off.
+	if String(t.get("cast", "")) != "" and reg_of(kit) == "77":
+		var ci := Cast.info(String(t.cast))
+		b.marks = String(ci.get("paint", "none"))
+		var own77: Dictionary = ci.get("body", {})
+		for k in own77:
+			if b.has(k):
+				b[k] = own77[k]
+		return comms_rule(_fit_kit(b, kit))
 	var std: bool = kits().get(kit, {}).get("std", false)
 	match Classes.of(t):
 		"signaller":
@@ -482,7 +517,19 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.antenna = true
 		if b.back == "none" or b.back == "pack":
 			b.back = "cody"
-	# Keep only what the kit's model has (the rest would never show anyway).
+	b = _fit_kit(b, kit)
+	# Story clones keep the look they're known by (Cast "body"), on top of rank.
+	if String(t.get("cast", "")) != "":
+		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
+		for k in own:
+			if k == "marks" and MARKINGS_5.has(String(own[k])) and not painted():
+				continue   # not painted yet (Casper: after the first mission)
+			b[k] = own[k]
+	return comms_rule(b)
+
+
+## Keep only what the kit's model has (the rest would never show anyway).
+static func _fit_kit(b: Dictionary, kit: String) -> Dictionary:
 	var have := parts(kit)
 	for k in DEFAULT:
 		if k in ["armour", "helmet", "marks", "hair", "face"] or have.has(k):
@@ -492,14 +539,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.shoulder = have.shoulder[1] if b.shoulder != "none" else "none"
 	if have.has("back") and not b.back in have.back:
 		b.back = "pack" if "pack" in have.back and b.back != "none" else "none"
-	# Story clones keep the look they're known by (Cast "body"), on top of rank.
-	if String(t.get("cast", "")) != "":
-		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
-		for k in own:
-			if k == "marks" and MARKINGS_5.has(String(own[k])) and not painted():
-				continue   # not painted yet (Casper: after the first mission)
-			b[k] = own[k]
-	return comms_rule(b)
+	return b
 
 
 ## Casper (Dec 18): the comms piece only fits on the sun visor, so it never
@@ -557,6 +597,14 @@ static func of(t: Dictionary) -> Dictionary:
 	if helmet_locked(t):
 		have = have.duplicate()
 		have.erase("helmet")
+	# A story clone's old 5th Fleet paint pick doesn't fit his 77th kit.
+	if String(t.get("cast", "")) != "" and have.has("marks") and reg_of(kit) == "77":
+		var ok := false
+		for m in marks_list(kit, t):
+			ok = ok or String(m[0]) == String(have.marks)
+		if not ok:
+			have = have.duplicate()
+			have.erase("marks")
 	for k in have:
 		if k == "pack":   # older saves: backpack yes/no
 			if not have.has("back"):
