@@ -48,8 +48,8 @@ const SHIPS := {
 ## Where a ship carries her running lights (v0.46.1), in ship lengths from
 ## the middle of the hull (bow -Z, starboard +X): [x, y, z, kind]. A light
 ## with x > 0 gets a twin on the port side. The kinds:
-##   strobe  white, two quick flashes: bow, wing tips, stern
-##   beacon  red, a slow pulse: the bridge towers and the keel
+##   strobe  white, a soft pulse every few seconds: bow, wing tips, stern
+##   beacon  red, a slower pulse: the bridge towers, the deck and the keel
 ##   nav     steady: green to starboard, red to port
 ##   run     small and warm: a row down each edge of the hull that ripples
 ##           from the bow aft
@@ -72,11 +72,11 @@ const LAMPS := {
 ## How each kind of light looks: [colour, size in ship lengths, brightness,
 ## how white its heart is, the smallest it gets on screen (size / distance)].
 const LAMP_LOOKS := {
-	"strobe": [Color(0.86, 0.93, 1.0), 0.06, 3.2, 1.0, 0.026],
-	"beacon": [Color(1.0, 0.13, 0.08), 0.045, 3.2, 0.4, 0.021],
-	"nav": [Color(0.2, 1.0, 0.42), 0.028, 2.0, 0.4, 0.015],
-	"nav_port": [Color(1.0, 0.13, 0.08), 0.028, 2.0, 0.4, 0.015],
-	"run": [Color(1.0, 0.8, 0.5), 0.028, 2.6, 0.7, 0.014],
+	"strobe": [Color(0.86, 0.93, 1.0), 0.04, 1.5, 0.7, 0.018],
+	"beacon": [Color(1.0, 0.13, 0.08), 0.032, 1.5, 0.35, 0.016],
+	"nav": [Color(0.2, 1.0, 0.42), 0.024, 1.0, 0.35, 0.012],
+	"nav_port": [Color(1.0, 0.13, 0.08), 0.024, 1.0, 0.35, 0.012],
+	"run": [Color(1.0, 0.8, 0.5), 0.022, 1.25, 0.6, 0.011],
 }
 
 const SKY_SHADER := "
@@ -378,17 +378,15 @@ static func throttle(ship_node: Node3D, power: float) -> void:
 static func blink(kind: String, t: float) -> float:
 	match kind:
 		"strobe":
-			# Two flashes, each held a moment and then fading.
-			var f := fposmod(t, 2.2)
-			var first := 1.0 if f < 0.09 else exp(-(f - 0.09) * 9.0)
-			var g := f - 0.36
-			var second := 0.0 if g < 0.0 else (1.0 if g < 0.09 else exp(-(g - 0.09) * 9.0))
-			return 0.04 + 0.96 * maxf(first, second)
+			# One soft pulse: up in a third of a second, down over a whole one
+			# (v0.46.2; Casper: "Less intense and slower").
+			var f := fposmod(t, 3.6)
+			return 0.05 + 0.95 * (smoothstep(0.0, 0.32, f) if f < 0.32 else 1.0 - smoothstep(0.32, 1.4, f))
 		"beacon":
-			var f := fposmod(t, 1.7)
-			return 0.12 + 0.88 * (pow(sin(PI * f / 0.85), 1.2) if f < 0.85 else 0.0)
+			var f := fposmod(t, 3.2)
+			return 0.12 + 0.88 * (pow(sin(PI * f / 1.7), 1.5) if f < 1.7 else 0.0)
 		"run":
-			return 0.4 + 0.6 * exp(-fposmod(t, 2.6) * 3.5)
+			return 0.45 + 0.55 * exp(-fposmod(t, 5.0) * 1.5)
 	return 0.82 + 0.06 * sin(t * 2.1)
 
 
@@ -424,19 +422,19 @@ class Lamps:
 				var aft := clampf(float(row[2]) + 0.5, 0.0, 1.0)
 				var phase := 0.0
 				match kind:
-					"strobe": phase = -aft * 0.3
-					"beacon": phase = 0.75 * float(n % 2) + aft
-					"run": phase = -aft * 1.5
+					"strobe": phase = -aft * 0.9
+					"beacon": phase = 1.6 * float(n % 2) + aft * 1.2
+					"run": phase = -aft * 2.6
 				items.append([g, kind, phase, aft, float(look[2])])
 
 	func frame(t: float) -> void:
 		for it in items:
 			var g: MeshInstance3D = it[0]
-			# Switched on bow first, each with a spark as it catches.
-			var up := t - on_at - float(it[3]) * 0.9
+			# Switched on bow first, each one glowing up as it catches.
+			var up := t - on_at - float(it[3]) * 1.5
 			var p := 0.0
 			if up > 0.0:
-				p = CineKit.blink(String(it[1]), t + float(it[2])) * minf(1.0, up / 0.1) + 0.9 * exp(-up * 8.0)
+				p = CineKit.blink(String(it[1]), t + float(it[2])) * minf(1.0, up / 0.5) + 0.3 * exp(-up * 3.5)
 				if t > off_at:
 					# Power failing: they stutter and go out.
 					var gone := (t - off_at) / 1.3 + float(it[3]) * 0.3

@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.46.2 (Dec 21): Softer, slower running lights
+Casper on the Venator's lights: "Less intense and slower".
+- **The lights are about half as bright and a third smaller,** and the white ones no longer flare.
+- **They pulse slowly now.** The white lights swell up and fade over a second and a half, once every 3.6 seconds, where they used to flash twice every 2.2. The red beacons take 3.2 seconds a turn (it was 1.7), and the ripple down the hull edges comes every 5 seconds (it was 2.6).
+- When she drops out of hyperspace the lights glow up one after another over a second and a half, without the spark.
+
 ## v0.46.1 (Dec 21): Running lights and a slower gunship ride
 Casper on v0.46: "Can we add some lights blinking on the venator after it enters and is floating like how helldivers has it, and can we make the shots slower or hold longer, in the LAAT".
 - **The Venator carries running lights.** Once she has dropped out of hyperspace they switch on from the bow aft, each catching with a spark, and then blink for as long as she is on screen:
