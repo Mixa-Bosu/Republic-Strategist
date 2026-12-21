@@ -252,6 +252,7 @@ func _ready() -> void:
 	pt.wait_time = 1.0
 	pt.autostart = true
 	pt.timeout.connect(_prologue_poll)
+	pt.timeout.connect(_arrivals_poll)
 	add_child(pt)
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
@@ -607,19 +608,40 @@ func _open_space(key: String) -> void:
 	Sfx.music("music_battle")
 	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
 	# command of a battle, a short cutscene made from the ships really in it.
-	var b: Dictionary = Game.battles[key]
-	if cinematic != null and not b.get("intro_seen", false):
-		b["intro_seen"] = true
-		var seq := CineShots.battle_intro(b)
-		if not seq.is_empty():
-			var names := []
-			for u in b.units:
-				if String(u.side) == Game.REPUBLIC and String(u.get("cls", "")) not in ["fighter", "station"] and not names.has(String(u.name)):
-					names.append(String(u.name))
-			var title := ("Battle over %s" % b.label) if b.get("planet", false) and not b.get("test", false) else String(b.label)
-			cinematic.play(seq, title, "  ·  ".join(names.slice(0, 4)), func(): space_view.open(key))
-			return
+	if _space_scenes(key, func(): space_view.open(key)):
+		return
 	space_view.open(key)
+
+
+## Plays the cutscenes a space battle still owes you (v0.46.3): its opening,
+## with every ship of the fleet that started it, and one for each ship or
+## fleet that came on its own. `then` runs behind black when they are over.
+## False when there was nothing to play.
+func _space_scenes(key: String, then: Callable) -> bool:
+	if cinematic == null or not Game.battles.has(key):
+		return false
+	var b: Dictionary = Game.battles[key]
+	var waves := CineShots.unseen_waves(b)
+	if waves.is_empty():
+		return false
+	var seq: Array = []
+	for w in waves:
+		seq.append_array(CineShots.wave_scenes(b, int(w)))
+	CineShots.mark_seen(b, waves)
+	if seq.is_empty():
+		return false
+	cinematic.play(seq, "", "", then)
+	return true
+
+
+## A ship of yours has just dropped into the battle you are watching: her
+## cutscene plays over the map, and the fight goes on under it.
+func _arrivals_poll() -> void:
+	if cinematic == null or cinematic.visible or not space_view.is_open():
+		return
+	if (calls != null and calls.visible) or (_alert != null and _alert.visible):
+		return
+	_space_scenes(space_view.key, Callable())
 
 
 func _open_defence(pid: String) -> void:

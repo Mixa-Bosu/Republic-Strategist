@@ -465,8 +465,57 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	if not b.terrain.is_empty():
 		_log(b, "Charts show: %s." % ST.describe(b.terrain).to_lower())
 	_apply_admiral(b, adm)
+	_tag_waves(b, defending)
 	g.battles[pid] = b
 	return b
+
+
+## Who came with whom (v0.46.3; Casper): the ships of one fleet move are a
+## "wave", and a ship that came on her own is a wave of one. The battle's
+## opening cutscene shows wave 0, the biggest, and every other wave gets a
+## cutscene of its own (CineShots.wave_scenes). Ships on station when the
+## enemy arrives (`together`) are all wave 0.
+func _tag_waves(b: Dictionary, together: bool) -> void:
+	var groups := {}
+	for u in b.units:
+		if u.side != g.REPUBLIC or not u.has("army_id"):
+			continue
+		var a: Dictionary = g.army_by_id(u.army_id)
+		var group := "all"
+		if not together:
+			group = ("f%d" % int(a.fleet)) if a.has("fleet") else ("a%d" % int(u.army_id))
+		if not groups.has(group):
+			groups[group] = []
+		groups[group].append(u)
+	var order := groups.keys()
+	var weight := func(list: Array) -> float:
+		var w := 0.0
+		for u in list:
+			w += 1.0 + float(stats(u.kind).get("size", 0.5))
+		return w
+	order.sort_custom(func(x, y): return weight.call(groups[x]) > weight.call(groups[y]))
+	b.waves = []
+	for i in order.size():
+		var group := String(order[i])
+		for u in groups[group]:
+			u.wave = i
+		b.waves.append({"id": i, "at": g._now(), "fleet": int(group.substr(1)) if group.begins_with("f") else -1})
+
+
+## The wave a ship that joins a running battle belongs to: the one her
+## fleet-mates opened a moment ago, or a new one.
+func _join_wave(b: Dictionary, a: Dictionary) -> int:
+	if not b.has("waves"):
+		b.waves = [{"id": 0, "at": float(b.get("started", 0.0)), "fleet": -1}]
+	var now: float = g._now()
+	var fid := int(a.get("fleet", -1))
+	var top := 0
+	for w in b.waves:
+		top = maxi(top, int(w.id))
+		if fid != -1 and int(w.get("fleet", -1)) == fid and w.get("joined", false) and absf(now - float(w.at)) < 5.0:
+			return int(w.id)
+	b.waves.append({"id": top + 1, "at": now, "fleet": fid, "joined": true})
+	return top + 1
 
 
 ## A world's orbital defences as battle units (part 4). Yours: whatever is
@@ -569,8 +618,10 @@ func join(b: Dictionary, a: Dictionary) -> void:
 			return   # already fighting here
 	var top: bool = b.get("rep_top", b.kind != "defence")
 	var fresh := _republic_units([a], top)
+	var wave := _join_wave(b, a) if not fresh.is_empty() else 0
 	for u in fresh:
 		u.pos = Vector2(randf_range(700, 2300), 70.0 if top else 1930.0)
+		u.wave = wave
 		b.units.append(u)
 	if not fresh.is_empty():
 		_log(b, "Reinforcements! %s drops out of hyperspace and joins the fight." % a.name)

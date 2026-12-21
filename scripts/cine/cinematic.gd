@@ -15,6 +15,7 @@ var _curtain: ColorRect
 var _bars: Array = []
 var _title: Label
 var _sub: Label
+var _words_t := 99.0   ## seconds since the words on screen began
 var _hint: Label
 var _shots: Array = []     # [[CineShot, seconds], ...], built before the first frame
 var _seq: Array = []
@@ -47,18 +48,20 @@ func _init() -> void:
 		bar.anchor_bottom = BAR if top else 1.0
 		add_child(bar)
 		_bars.append(bar)
-	_title = _label(30, Color.WHITE, 600)
+	# The words sit in the bottom bar, clear of the picture (v0.46.3: with a
+	# whole fleet in the frame there is no quiet corner left for them).
+	_title = _label(26, Color.WHITE, 600)
 	_title.anchor_top = 1.0
 	_title.anchor_bottom = 1.0
 	_title.offset_left = 56
-	_title.offset_top = -168
-	_title.offset_bottom = -124
-	_sub = _label(15, Color(0.8, 0.86, 0.95), 500)
+	_title.offset_top = -70
+	_title.offset_bottom = -36
+	_sub = _label(14, Color(0.8, 0.86, 0.95), 500)
 	_sub.anchor_top = 1.0
 	_sub.anchor_bottom = 1.0
-	_sub.offset_left = 58
-	_sub.offset_top = -124
-	_sub.offset_bottom = -100
+	_sub.offset_left = 57
+	_sub.offset_top = -35
+	_sub.offset_bottom = -13
 	_hint = _label(13, Color(0.7, 0.76, 0.86, 0.8), 500)
 	_hint.text = "CLICK TO SKIP"
 	_hint.anchor_left = 1.0
@@ -91,8 +94,11 @@ func _label(px: int, col: Color, weight: int) -> Label:
 
 
 ## Play a sequence: a list of {shot, opts, secs} (secs = how long to stay on
-## it; left out, the shot's own length). `then` runs behind black at the
-## end, and the black then clears onto whatever it has put on screen.
+## it; left out, the shot's own length). An entry can carry a `title` and
+## `sub` of its own, shown as it starts, and `dip` to come up from black
+## (the start of a new scene). `title` and `sub` here are for the first
+## entry, if it has none. `then` runs behind black at the end, and the black
+## then clears onto whatever it has put on screen.
 func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_then = then
 	if seq.is_empty():
@@ -100,9 +106,12 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 		if then.is_valid():
 			then.call()
 		return
-	_seq = seq
-	_title.text = title.to_upper()
-	_sub.text = sub.to_upper()
+	_seq = seq.duplicate(true)
+	if title != "" and String(_seq[0].get("title", "")) == "":
+		_seq[0]["title"] = title
+		_seq[0]["sub"] = sub
+	_title.text = ""
+	_sub.text = ""
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
 	_hint.modulate.a = 0.0
@@ -131,7 +140,7 @@ func _process(delta: float) -> void:
 				var s := CineShots.make(String(item.shot), item.get("opts", {}))
 				if s != null:
 					var secs := float(item.get("secs", s.length))
-					_shots.append([s, secs])
+					_shots.append([s, secs, String(item.get("title", "")), String(item.get("sub", "")), bool(item.get("dip", false))])
 					_total += secs
 			_seq = []
 			if _shots.is_empty():
@@ -140,6 +149,7 @@ func _process(delta: float) -> void:
 			_i = 0
 			_shot_t = 0.0
 			stage.show_shot(_shots[0][0])
+			_words(0)
 			_state = "play"
 			_t = 0.0
 		"play":
@@ -153,9 +163,17 @@ func _process(delta: float) -> void:
 					_i += 1
 					_shot_t = 0.0
 					stage.show_shot(_shots[_i][0])
+					_words(_i)
 			var left := _total - _t
-			_curtain.color.a = maxf(1.0 - CineKit.ramp(_t, 0.05, 0.05 + FADE), CineKit.ramp(left, FADE, 0.0))
-			var words := CineKit.ramp(_t, 0.9, 1.5) * (1.0 - CineKit.ramp(_t, 2.7, 3.3))
+			var black := maxf(1.0 - CineKit.ramp(_t, 0.05, 0.05 + FADE), CineKit.ramp(left, FADE, 0.0))
+			# A new scene in the sequence: down to black and up again round the cut.
+			if bool(_shots[_i][4]) and _i > 0:
+				black = maxf(black, 1.0 - CineKit.ramp(_shot_t, 0.1, 0.5))
+			if _i + 1 < _shots.size() and bool(_shots[_i + 1][4]):
+				black = maxf(black, CineKit.ramp(float(_shots[_i][1]) - _shot_t, 0.35, 0.0))
+			_curtain.color.a = black
+			_words_t += dt
+			var words := CineKit.ramp(_words_t, 0.9, 1.5) * (1.0 - CineKit.ramp(_words_t, 2.7, 3.3))
 			_title.modulate.a = words
 			_sub.modulate.a = words
 			_hint.modulate.a = CineKit.ramp(_t, 1.2, 1.8) * 0.9
@@ -171,6 +189,15 @@ func _process(delta: float) -> void:
 				modulate.a = 1.0
 				hide()
 				finished.emit()
+
+
+## The words of a shot that has some: they fade in and out again from here.
+func _words(i: int) -> void:
+	if String(_shots[i][2]) == "":
+		return
+	_title.text = String(_shots[i][2]).to_upper()
+	_sub.text = String(_shots[i][3]).to_upper()
+	_words_t = 0.0
 
 
 ## Behind black: the shots go, the next thing is put on screen.

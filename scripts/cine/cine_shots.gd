@@ -109,9 +109,15 @@ static func _jump(s: CineShot, ship: Node3D, mark: Vector3, yaw: float, at: floa
 		CineKit.set_power(streak, CineKit.bump(t, at - JUMP - 0.35, at - JUMP, at - JUMP + 0.05, at - 0.1) * 1.2))
 
 
+## Where small ships and fighter wings sit round the lead of an arriving
+## fleet, in lead-ship lengths (starboard and above her deck, in view).
+const ESCORT_SLOTS := [Vector3(0.42, 0.06, 0.52), Vector3(0.58, 0.15, 0.22), Vector3(0.3, 0.2, 0.86),
+	Vector3(0.74, 0.03, 0.7), Vector3(0.2, 0.24, 0.45), Vector3(0.66, 0.22, 1.0)]
+const MAX_FLEET := 16   ## ships one shot will draw
+
 ## Ships drop out of hyperspace and pull up in front of the camera, the
 ## biggest one first, with the world they came for below them.
-## opts: ships (kinds, lead first), planet, sky.
+## opts: ships (kinds, lead first: the whole fleet), planet, sky.
 static func arrival(opts := {}) -> CineShot:
 	var s := _space(opts, Vector3(-32, 232, 0))
 	s.length = 7.0
@@ -121,24 +127,47 @@ static func arrival(opts := {}) -> CineShot:
 	s.add_child(lead)
 	var at := 1.3
 	_jump(s, lead, Vector3.ZERO, 0.0, at, L * 0.07)
-	# The rest of the group, stepped back on either flank.
-	var n := 0
-	for i in range(1, mini(kinds.size(), 6)):
-		var e := CineKit.ship(String(kinds[i]))
+	# The rest of the fleet (v0.46.3: all of it, Casper). Small ships and
+	# fighter wings close in round the lead; the other big ships run back
+	# off her starboard quarter in a staggered line, each further off than
+	# the last, so the whole fleet is in the frame from off her port bow.
+	var rest: Array = kinds.slice(1, MAX_FLEET)
+	var gap := minf(0.4, 2.8 / maxf(1.0, float(rest.size())))
+	var back := Vector3(sin(deg_to_rad(40.0)), 0, cos(deg_to_rad(40.0)))
+	var across := Vector3(back.z, 0, -back.x)
+	var run := 0.0
+	var prev := L
+	var bigs := 0
+	var smalls := 0
+	s.sounds = [[at - 0.42, "hyper_exit", 0.0], [at + 0.9, "cruiser_pass", -4.0]]
+	for n in rest.size():
+		var e := CineKit.ship(String(rest[n]))
 		var el := float(e.get_meta("length"))
 		s.add_child(e)
-		n += 1
-		var side := 1.0 if n % 2 == 1 else -1.0
-		var row := float((n + 1) / 2)
-		var mark := Vector3(side * (L * 0.36 + el * 0.5) * row, L * (0.1 - 0.04 * row) * side, L * (0.2 + 0.32 * row) - el * 0.5)
-		_jump(s, e, mark, 0.0, at + 0.4 * n, L * 0.07)
+		var mark := Vector3.ZERO
+		if el > L * 0.45:
+			run += (prev + el) * 0.42 + L * 0.1
+			var side := 1.0 if bigs % 2 == 0 else -1.0
+			mark = back * run + across * side * (L * 0.12 + el * 0.22) + Vector3(0, L * 0.05 * float(bigs % 3) - el * 0.02, 0)
+			prev = el
+			bigs += 1
+		else:
+			var slot: Vector3 = ESCORT_SLOTS[smalls % ESCORT_SLOTS.size()]
+			mark = slot * L * (1.0 + 0.5 * float(smalls / ESCORT_SLOTS.size())) - Vector3(0, 0, el * 0.5)
+			smalls += 1
+		_jump(s, e, mark, 0.0, at + gap * float(n + 1), L * 0.07)
+		if n < 4:
+			s.sounds.append([at + gap * float(n + 1) - 0.42, "hyper_exit", -7.0 - 1.5 * n])
 	_planet(s, opts, Vector3(-L * 3.0, -L * 10.6, L * 7.0), L * 10.0)
-	s.sounds = [[at - 0.42, "hyper_exit", 0.0], [at + 0.9, "cruiser_pass", -4.0]]
-	# Off her port bow and a little above the deck, looking back at her.
-	var eye := Vector3(-L * 0.52, L * 0.13, -L * 0.98)
+	# Off her port bow and a little above the deck, looking back at her:
+	# higher and further out the more big ships there are behind her.
+	var wide := minf(float(bigs), 6.0)
+	var eye := Vector3(-L * (0.52 + 0.06 * wide), L * (0.13 + 0.075 * wide), -L * (0.98 + 0.12 * wide))
+	# ... and looking further back into the fleet, so its tail is in the frame.
+	var deep := back * run * 0.3 + Vector3(0, L * 0.02 * wide, 0)
 	s.step(func(t: float, _dt: float):
 		var k := CineKit.ramp(t, 0.0, s.length)
-		var aim := Vector3(L * 0.06, -L * 0.02, -L * 0.02).lerp(lead.position + Vector3(0, 0, -L * 0.05), CineKit.ramp(t, at, at + 2.5))
+		var aim := (Vector3(L * 0.06, -L * 0.02, -L * 0.02) + deep).lerp(lead.position + Vector3(0, 0, -L * 0.05) + deep, CineKit.ramp(t, at, at + 2.5))
 		# Once she has pulled up, the camera goes along with her (the shot
 		# can sit behind a whole conversation).
 		var along := Vector3(0, 0, -L * 0.07 * maxf(t - s.length, 0.0))
@@ -159,13 +188,23 @@ static func engines(opts := {}) -> CineShot:
 	var L := float(lead.get_meta("length"))
 	s.add_child(lead)
 	var others: Array = []
-	for i in range(1, mini(kinds.size(), 5)):
+	var bigs := 0
+	var smalls := 0
+	for i in range(1, mini(kinds.size(), 9)):
 		var e := CineKit.ship(String(kinds[i]))
 		var el := float(e.get_meta("length"))
 		s.add_child(e)
-		var side := 1.0 if i % 2 == 1 else -1.0
-		var row := float((i + 1) / 2)
-		others.append([e, Vector3(side * (L * 0.34 + el * 0.6) * row, -L * 0.02 * row, -L * 0.3 + L * 0.22 * row)])
+		if el > L * 0.45:
+			# Another capital ship: out ahead on a flank, where we can see her.
+			var side := 1.0 if bigs % 2 == 0 else -1.0
+			var row := float(bigs / 2)
+			others.append([e, Vector3(side * L * (0.62 + 0.5 * row), L * (0.05 + 0.06 * row), -L * (1.15 + 0.6 * row))])
+			bigs += 1
+		else:
+			smalls += 1
+			var side := 1.0 if smalls % 2 == 1 else -1.0
+			var row := float((smalls + 1) / 2)
+			others.append([e, Vector3(side * (L * 0.34 + el * 0.6) * row, -L * 0.02 * row, -L * 0.3 + L * 0.22 * row)])
 	_planet(s, opts, Vector3(-L * 9.0, -L * 7.0, -L * 34.0), L * 16.0)
 	_foes(s, opts.get("foes", []), Vector3(-L * 1.0, L * 0.3, -L * 9.0), L)
 	var speed := L * 0.16
@@ -498,14 +537,17 @@ static func fleet_kinds(pid: String) -> Array:
 	return kinds if not kinds.is_empty() else ["venator"]
 
 
-## The opening of a space battle, from the ships that are really in it:
-## your fleet drops out of hyperspace, the second ship comes past, and we
-## ride in behind the engines towards their line. A list of
-## {shot, opts, secs} for Cinematic; empty when you have no ship to show.
-static func battle_intro(b: Dictionary) -> Array:
+## Who is in one wave of a battle (the ships that came together; see
+## SpaceCombat._tag_waves): its ships' kinds, biggest first, and names, its
+## fighter wings, and the enemy's ships for the background.
+static func wave_cast(b: Dictionary, wave: int) -> Dictionary:
 	var ours: Array = []
 	var wings: Array = []
 	var foes: Array = []
+	var wave_of := {}
+	for u in b.get("units", []):
+		if String(u.side) == Game.REPUBLIC and u.has("army_id") and not u.has("wing"):
+			wave_of[int(u.army_id)] = int(u.get("wave", 0))
 	for u in b.get("units", []):
 		if u.get("gone", false) or float(u.get("hull", 0.0)) <= 0.0:
 			continue
@@ -514,26 +556,96 @@ static func battle_intro(b: Dictionary) -> Array:
 			continue
 		var cls := String(u.get("cls", ""))
 		if String(u.side) == Game.REPUBLIC:
+			# A squadron flies with the ship that launched it.
+			var w := int(u.get("wave", wave_of.get(int(u.get("wing", -1)), 0)))
+			if w != wave:
+				continue
 			if cls == "fighter":
 				wings.append(kind)
 			elif cls != "station":
-				ours.append(kind)
+				ours.append([kind, String(u.get("name", ""))])
 		elif cls != "fighter":
 			foes.append(kind)
-	var by_size := func(x, y): return CineKit.length_of(x) > CineKit.length_of(y)
-	ours.sort_custom(by_size)
-	foes.sort_custom(by_size)
-	if ours.is_empty() and wings.is_empty():
+	ours.sort_custom(func(x, y): return CineKit.length_of(x[0]) > CineKit.length_of(y[0]))
+	foes.sort_custom(func(x, y): return CineKit.length_of(x) > CineKit.length_of(y))
+	return {"ships": ours.map(func(e): return e[0]), "names": ours.map(func(e): return e[1]), "wings": wings, "foes": foes}
+
+
+## The waves of a battle that still have a ship in the fight and whose
+## cutscene hasn't played yet, first come first.
+static func unseen_waves(b: Dictionary) -> Array:
+	var seen := {}
+	for w in b.get("waves_seen", []):
+		seen[int(w)] = true
+	if b.get("intro_seen", false):
+		seen[0] = true
+	var out: Array = []
+	for u in b.get("units", []):
+		if String(u.side) != Game.REPUBLIC or u.get("gone", false) or float(u.get("hull", 0.0)) <= 0.0 or u.has("wing"):
+			continue
+		if not CineKit.SHIPS.has(String(u.kind)) or String(u.get("cls", "")) == "station":
+			continue
+		var w := int(u.get("wave", 0))
+		if not seen.has(w) and not out.has(w):
+			out.append(w)
+	out.sort()
+	return out
+
+
+## Note that these waves' cutscenes have played (or were skipped).
+static func mark_seen(b: Dictionary, waves: Array) -> void:
+	var seen: Array = b.get("waves_seen", [])
+	for w in waves:
+		if int(w) == 0:
+			b["intro_seen"] = true
+		if not seen.any(func(x): return int(x) == int(w)):
+			seen.append(int(w))
+	b["waves_seen"] = seen
+
+
+static func _names(list: Array) -> String:
+	var shown: Array = list.slice(0, 4)
+	var text := "  ·  ".join(shown)
+	return text if list.size() <= 4 else "%s  ·  +%d more" % [text, list.size() - 4]
+
+
+## The cutscene one wave of a battle gets (v0.46.3; Casper: "any ship you
+## bring in your fleet move will be in the opening cutscene and any ships you
+## bring on their own just have their own"). A list of {shot, opts, secs,
+## title, sub} for Cinematic; empty when the wave has nothing to show.
+##   wave 0, the fleet that opened the battle: the whole fleet drops out of
+##     hyperspace, the second ship comes past, and we ride in behind the
+##     engines towards their line;
+##   any other wave (a ship or a fleet that came separately): its own
+##     arrival, every ship of it, and nobody else.
+static func wave_scenes(b: Dictionary, wave: int) -> Array:
+	var cast := wave_cast(b, wave)
+	var ours: Array = cast.ships
+	var wings: Array = cast.wings
+	if ours.is_empty() and (wave != 0 or wings.is_empty()):
 		return []
 	var where := String(b.get("pid", ""))
 	var base := {"sky": SpaceSkies.pick(where if where != "" else String(b.get("key", ""))),
 		"planet": String(PV.GLOBE_OF.get(where, "green")) if b.get("planet", false) else "none",
-		"foes": foes.slice(0, 6)}
+		"foes": (cast.foes as Array).slice(0, 6)}
 	var seq: Array = []
-	var group: Array = ours.slice(0, 3) + wings.slice(0, 3 if ours.size() < 3 else 2)
+	var group: Array = ours.slice(0, MAX_FLEET - 3) + wings.slice(0, 3 if ours.size() < 3 else 2)
 	var first := base.duplicate()
 	first["ships"] = group
-	seq.append({"shot": "arrival", "opts": first, "secs": 6.8})
+	# A bigger fleet takes longer to arrive, so we stay on it longer.
+	var stay := 6.8 + minf(0.25 * maxf(0.0, float(ours.size() - 3)), 2.2)
+	var place := String(b.get("label", ""))
+	if wave != 0:
+		# Came separately: just her (or just that fleet) dropping in.
+		var title := String(cast.names[0]) if ours.size() == 1 else "%d ships" % ours.size()
+		for w in b.get("waves", []):
+			if int(w.id) == wave and int(w.get("fleet", -1)) != -1 and ours.size() > 1:
+				title = String(Game.fleets.get(str(int(w.fleet)), {}).get("name", title))
+		seq.append({"shot": "arrival", "opts": first, "secs": stay - (1.4 if ours.size() == 1 else 0.6), "dip": true,
+			"title": title, "sub": ("Joining the battle over %s" % place) if b.get("planet", false) else "Joining the battle"})
+		return seq
+	seq.append({"shot": "arrival", "opts": first, "secs": stay,
+		"title": ("Battle over %s" % place) if b.get("planet", false) and not b.get("test", false) else place, "sub": _names(cast.names)})
 	# The second ship (the Mixoo-1 if she's there) gets a pass of her own.
 	var second := ""
 	if ours.size() > 1:
@@ -552,6 +664,11 @@ static func battle_intro(b: Dictionary) -> Array:
 		last["ship"] = String(group[0])
 		seq.append({"shot": "approach", "opts": last, "secs": 4.2})
 	else:
-		last["ships"] = ours.slice(0, 3)
+		last["ships"] = ours
 		seq.append({"shot": "engines", "opts": last, "secs": 4.2})
 	return seq
+
+
+## The opening of a space battle (wave 0). Kept for callers from v0.46.
+static func battle_intro(b: Dictionary) -> Array:
+	return wave_scenes(b, 0)

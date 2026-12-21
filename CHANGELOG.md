@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.46.3 (Dec 21): Fleets arrive together, lone ships get their own scene
+Casper: "Remove the two front lights, make it so any ship you bring in your fleet move will be in the opening cutscene and any ships you bring on their own just have their own cutscene".
+- **The Venator's two bow lights are gone.** The rest of her lights are as they were.
+- **A battle's opening cutscene shows the whole fleet that came together.** Every ship of the fleet move is in it, where it used to stop at three. The lead drops out of hyperspace first and the rest follow one after another: the other big ships in a staggered line running back off her starboard quarter, the frigates and fighter wings close in round her. The more capital ships there are, the higher and further back the camera sits, so a fleet of eight is all in the frame. The shot runs a little longer for a bigger fleet.
+- **A ship that came on her own gets a cutscene of her own.** She drops out of hyperspace alone, under her own name ("Frigate Kestrel: joining the battle over Cato Neimoidia"). This covers:
+  - a ship that jumps into a battle that is already running. If you are watching the battle, her scene plays over the map there and then (the fight goes on under it). If you aren't, it plays the next time you take command.
+  - a ship that was waiting at the world separately when your fleet started the siege. Her scene follows the fleet's opening.
+- **A second fleet that jumps in together gets one scene for all of its ships,** under the fleet's name.
+- Ships on station over one of your own worlds when the enemy arrives count as one group: they hold that sky together.
+- How the game knows: ships that share a fleet and arrive in the same move are one group. Each group's scene plays once. A click skips whatever is playing.
+- The engines shot at the end of the opening shows up to eight of your ships, with the other capital ships out ahead on the flanks.
+- The titles moved into the black bar at the bottom of the picture. With a whole fleet in the frame there was no quiet corner left for them.
+
 ## v0.46.2 (Dec 21): Softer, slower running lights
 Casper on the Venator's lights: "Less intense and slower".
 - **The lights are about half as bright and a third smaller,** and the white ones no longer flare.
