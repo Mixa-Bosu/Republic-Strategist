@@ -9,8 +9,12 @@ const TUTORIAL_END := "res://story/tutorial_end.txt"
 const ARRIVAL := "res://story/arrival.txt"
 const VICTORY := "res://story/victory.txt"
 const DEFEAT := "res://story/defeat.txt"
-# The 5th Fleet opening (Casper, Dec 18; Prologue in scripts/prologue.gd).
-const FIFTH_INTRO := "res://story/fifth/intro.txt"
+# The opening (Prologue in scripts/prologue.gd). v0.49, Casper's chip story
+# (Dec 21): the rescue, High Command's call and the Bastion's loss. The
+# Anaxes scenes after the outpost are still the 5th Fleet opening's (Dec 18).
+const OPENING := "res://story/chip/opening.txt"
+const SABOTAGE := "res://story/chip/sabotage.txt"
+const FIFTH_INTRO := "res://story/fifth/intro.txt"   # the Dec 18 opening, no longer played
 const OUTPOST_END := "res://story/fifth/outpost_end.txt"
 const COMMS := "res://story/fifth/comms.txt"
 const ANAXES_FREE := "res://story/fifth/anaxes_free.txt"
@@ -238,6 +242,7 @@ func _ready() -> void:
 	vn = preload("res://scripts/vn/vn_player.gd").new()
 	vn.hide()
 	vn.finished.connect(_on_vn_finished)
+	vn.holocall.connect(_on_holocall)
 	_ui.add_child(vn)
 
 	_build_title()
@@ -326,7 +331,39 @@ func _start_new_game() -> void:
 	Prologue.setup()
 	Game.phase = "tutorial"
 	Game.queue_save()
-	_play_story(FIFTH_INTRO, start_tutorial)
+	_play_story(OPENING, _after_opening)
+
+
+## The opening, picked up where it was (a new campaign, or a load before the
+## outpost is taken): the story, the Bastion's hangar, the sabotage or the
+## outpost fight.
+func resume_opening() -> void:
+	match Prologue.step():
+		"rescue":
+			_play_story(OPENING, _after_opening)
+		"setup":
+			_enter_room(true)
+		"sabotage":
+			_play_sabotage()
+		_:
+			start_tutorial()
+
+
+## High Command has spoken: the hub opens aboard the Bastion, and you get set
+## up with the crew until you tell Minks to begin.
+func _after_opening() -> void:
+	Prologue.state().step = "setup"
+	Game.queue_save()
+	_enter_room(true)
+
+
+## The Bastion is lost, and the Mixoo-1 comes down on Anaxes: the outpost.
+func _play_sabotage() -> void:
+	Prologue.state().due = ""
+	_play_story(SABOTAGE, func():
+		Prologue.state().step = "outpost"
+		Game.queue_save()
+		start_tutorial())
 
 
 func continue_game() -> void:
@@ -353,7 +390,7 @@ func load_slot(slot: String) -> void:
 	_resync_tracker()
 	match Game.phase:
 		"tutorial":
-			start_tutorial()
+			resume_opening()
 		"travel":
 			_travel()
 		_:
@@ -449,6 +486,16 @@ func _play_story(path: String, then: Callable) -> void:
 	_after_vn = then
 	room.visible = false
 	vn.play(path)
+
+
+## A story's [holocall ...]: the command room shows through the story with
+## the callers on the holotable; an empty list hangs up.
+func _on_holocall(ids: Array) -> void:
+	if ids.is_empty():
+		room.end_holocall()
+		room.visible = false
+	else:
+		room.show_holocall(ids)
 
 
 func _on_vn_finished() -> void:
@@ -954,6 +1001,8 @@ func _prologue_poll() -> void:
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
 		return
 	match Prologue.take_due():
+		"sabotage":
+			_play_sabotage()
 		"comms":
 			_play_story(COMMS, func():
 				Prologue.arrivals()
@@ -1000,7 +1049,7 @@ func _ask_no_tracker() -> void:
 		for line in [
 			"Your troopers come from [b]Kamino[/b]. Once Pte Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
 			"There are no Docks and no tracker sync, and you can't link a tracker to this campaign later. Start a new campaign for that.",
-			"Everything else is the same: the 5th Fleet story, Dawnbreaker Company and the whole war.",
+			"Everything else is the same: the 77th's story, Dawnbreaker Company and the whole war.",
 			"With a tracker linked, your clones are your real figures: a detachment of yours arrives at the start, and every figure you add to the tracker ships in through the Docks.",
 		]:
 			var l := RichTextLabel.new()
@@ -1087,7 +1136,7 @@ func _build_title() -> void:
 	t.add_theme_font_override("font", UITheme.font(500))
 	t.position = Vector2(96, 56)
 	_title.add_child(t)
-	var sub := UITheme.label("YOU REMEMBER NOTHING. THE REPUBLIC STILL NEEDS YOU.", 16, UITheme.MUTED)
+	var sub := UITheme.label("THEY PUT SOMETHING IN YOUR HEAD. FIND OUT WHAT, BEFORE IT WAKES.", 16, UITheme.MUTED)
 	sub.add_theme_font_override("font", UITheme.font(300))
 	sub.position = Vector2(100, 132)
 	_title.add_child(sub)

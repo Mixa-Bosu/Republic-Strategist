@@ -634,7 +634,7 @@ func _dev_sky() -> String:
 func _dev_free() -> String:
 	if not Prologue.active():
 		return "The first mission is already over."
-	if Prologue.step() in ["outpost", "foothold"]:
+	if Prologue.step() in ["rescue", "setup", "sabotage", "outpost", "foothold"]:
 		return "Use Resupply now first (now: %s)." % _step_name()
 	Game.battles.erase(Prologue.HOME)
 	for d in Game.derelicts(Prologue.HOME).duplicate():
@@ -674,7 +674,8 @@ func _dev_clones() -> String:
 
 
 func _step_name() -> String:
-	return {"": "the first mission is over", "outpost": "the outpost battle", "foothold": "holding the outpost",
+	return {"": "the first mission is over", "rescue": "the opening story", "setup": "aboard the Bastion",
+		"sabotage": "the Bastion's sabotage", "outpost": "the outpost battle", "foothold": "holding the outpost",
 		"skies": "the Steadfast is here", "space": "the space tutorial is running", "board": "their frigate is adrift",
 		"free": "the closing scene is due"}.get(Prologue.step(), Prologue.step())
 

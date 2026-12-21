@@ -1,7 +1,15 @@
 class_name Prologue
 extends RefCounted
-## The 5th Fleet opening on Anaxes (Casper's story, Dec 18). Used by every
-## new campaign, with or without the tracker (Casper: "one story for both").
+## The opening (Casper's chip story, Dec 21; before that the 5th Fleet
+## opening of Dec 18). Used by every new campaign, with or without the
+## tracker (Casper: "one story for both").
+##
+## v0.49: it starts aboard the Bastion. story/chip/opening.txt (who you are,
+## the chip, the 77th's rescue, High Command's holocall) -> step "setup": the
+## hub opens in the Bastion's hangar and you get set up with the crew until
+## you tell Commander Minks to begin -> step "sabotage": story/chip/sabotage.txt
+## (the Bastion is lost, the visions, Cider's scan and the chip's logo, no
+## fuel, down to Anaxes) -> step "outpost" and on as before.
 ##
 ## After the intro (story/fifth/intro.txt) and the outpost fight (the ground
 ## tutorial, battle.gd), the hub opens on a first mission with a checklist:
@@ -19,7 +27,9 @@ extends RefCounted
 ## catch_up), and ships stay at Anaxes. Buildings and space battles run.
 ##
 ## State lives in Game.prologue (saved): {step, intel, built, called, due}.
-## step: outpost -> foothold -> skies -> space -> board -> free; {} = over.
+## step: rescue -> setup -> sabotage -> outpost -> foothold -> skies -> space
+## -> board -> free; {} = over. Until the outpost is taken the game's phase
+## is still "tutorial" (main.gd resume_opening picks the scene back up).
 
 const HOME := "anaxes"
 ## What's left of the droid navy over Anaxes (Rook's intel): one frigate to
@@ -66,9 +76,9 @@ static func active() -> bool:
 	return step() != ""
 
 
-## A new campaign starts here: the intro, then the outpost.
+## A new campaign starts here: the opening story, the Bastion, then the outpost.
 static func setup() -> void:
-	Game.prologue = {"step": "outpost", "intel": false, "built": false, "called": false, "due": ""}
+	Game.prologue = {"step": "rescue", "intel": false, "built": false, "called": false, "due": ""}
 	# The comms scene tells the two campaigns apart ([jump_if tracker yes ...]).
 	Game.flags.tracker = "yes" if Game.json_led else "no"
 
@@ -243,6 +253,8 @@ static func take_due() -> String:
 		# The game was closed during the scene: play it again.
 		if step() == "free":
 			d = "free"
+		elif step() == "sabotage":
+			d = "sabotage"
 		elif step() == "foothold" and bool(s.get("called", false)):
 			d = "comms"
 	return d
@@ -269,6 +281,8 @@ static func begin_war() -> void:
 
 ## Why a ship can't leave yet (Game.move_army).
 static func stay_line() -> String:
+	if step() in ["rescue", "setup", "sabotage"]:
+		return "Sgt Hunker: \"We're parked in the Bastion's hangar, sir. Nobody's flying anywhere till the Admiral says so.\""
 	if step() in ["outpost", "foothold"]:
 		return "Sgt Hunker: \"Not a drop of fuel for a jump, sir. We're not going anywhere till help comes.\""
 	return "Commander Minks: \"Anaxes first, sir. Then the rest of the galaxy.\""
@@ -279,7 +293,9 @@ static func stay_line() -> String:
 static func objectives() -> Array:
 	var s := state()
 	var st := step()
-	if st in ["", "outpost", "free"]:
+	if st == "setup":
+		return [{"text": "Get set up aboard the Bastion. When you're ready, tell Commander Minks to start the search for the chip's schematics", "done": false, "act": "talk_minks"}]
+	if st in ["", "rescue", "sabotage", "outpost", "free"]:
 		return []
 	var out := [
 		{"text": "Hear what Lt. Rook found in the outpost's computer core", "done": bool(s.intel), "act": "talk_rook"},
@@ -297,6 +313,8 @@ static func objectives() -> Array:
 
 
 static func title() -> String:
+	if step() == "setup":
+		return "ABOARD THE BASTION"
 	return "FIRST MISSION · ANAXES"
 
 
@@ -306,6 +324,8 @@ static func title() -> String:
 static func urgent(id: String) -> bool:
 	var s := state()
 	match step():
+		"setup":
+			return id == "minks" or SETUP_TALKS.has(id)
 		"foothold":
 			if id == "rook":
 				return not bool(s.intel)
@@ -317,6 +337,8 @@ static func urgent(id: String) -> bool:
 
 
 static func talk(id: String) -> Dictionary:
+	if step() == "setup":
+		return _setup_talk(id)
 	match id:
 		"rook":
 			return _rook()
@@ -338,6 +360,9 @@ static func act(what: String) -> void:
 			_set_due("comms")
 		"pro_skies":
 			_set_due("skies")
+		"pro_begin":
+			s.step = "sabotage"
+			_set_due("sabotage")
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -378,3 +403,68 @@ static func _hunker() -> Dictionary:
 		"I'll be on the comm the whole way, so if you've never fought a space battle, don't worry. I'll talk you through it."],
 		"opts": [["\"Let's take back our sky.\"", "!pro_skies>", 2], ["\"Give me a minute first.\"", "", 0]]}
 	return {"id": "chat", "title": "Take back the sky", "nodes": n}
+
+
+# ================================================================ aboard the Bastion (v0.49)
+
+## A word with each of the crew in the Bastion's hangar, the night before the
+## search starts (Casper, Dec 21: "As you begin to get setup the traitor stuff
+## happens"). Minks's talk is the one that moves the story on. Hub ids: Soi is
+## "tessek", Cider "pike", Marker "sully", Bell "torque".
+const SETUP_TALKS := {
+	"rook": [["Sir. Rook. I held the hatch while Cider got you out.",
+		"I've pulled the convoy's nav logs off the Mixoo-1's sensors. Where they'd been, where they were taking you.",
+		"Somebody built that thing in your head. Somebody who builds things has an address."],
+		"\"Good work, Lieutenant.\""],
+	"hunker": [["Sir! Sergeant Hunker, pilot, genius, and the only man in this regiment who's flown a frigate into a convoy's armpit.",
+		"The Bastion's deck crew are topping us up tonight. First time the Mixoo-1's had a full tank in her life. She's emotional. I'm emotional.",
+		"*He pats the helmet he never takes off.* Don't ask about the helmet, sir. Long story. Bad haircut."],
+		"\"I won't ask. Yet.\""],
+	"pike": [["Lance Corporal Cider, sir. Medic. I'm the one who pulled you out of stasis.",
+		"Your vitals are fine. Better than fine. Which is the part that worries me.",
+		"Whatever's in your head is very quiet. I'd like to keep it that way. Tell me the moment you feel anything odd. Headaches, lights, anything."],
+		"\"I will, Cider.\""],
+	"tessek": [["Corporal Soi, sir. Used to be 212th, till they disbanded my platoon. The 77th needed people, so here I am.",
+		"Half my old platoon went to the 496th instead. Freezing their shebs off somewhere, probably.",
+		"The 77th's alright, though. Small. Everyone knows everyone."],
+		"\"Glad to have you, Corporal.\""],
+	"vale": [["Private Vale, sir. I have filed the after-action report for your rescue. Four copies.",
+		"chime|Nobody reads them, Vale.",
+		"Regulations require that they be written, not read."],
+		"\"Carry on, Private.\""],
+	"chime": [["Private Chime, sir! First mission, and we pulled a general out of a Separatist convoy. Not a bad start, is it?",
+		"Vale and me came out of Kamino the same week. He's been telling me to stop daydreaming ever since.",
+		"vale|You are daydreaming right now.",
+		"...I'm listening, sir. Promise."],
+		"\"Good to have you aboard, Chime.\""],
+	"sully": [["Private Marker, sir. Rear guard on the way out. Nothing got past me. Mostly because nothing tried.",
+		"Is it true, sir? That they put something in your head?",
+		"...Sorry. None of my business. Glad you're out, sir."],
+		"\"It's true. We'll deal with it.\""],
+	"torque": [["Private Bell, sir. I blew the hatch on your transport. Bit more charge than I needed.",
+		"Bit more. Not a lot more. The droids won't be using that hold again, put it that way.",
+		"Anything needs opening, sir, you know where I am."],
+		"\"I'll remember that, Bell.\""],
+}
+
+
+static func _setup_talk(id: String) -> Dictionary:
+	if id == "minks":
+		return _minks_setup()
+	if not SETUP_TALKS.has(id):
+		return {}
+	var e: Array = SETUP_TALKS[id]
+	var n := {"start": {"say": e[0], "opts": [[e[1], "", 1]]}}
+	return {"id": "chat", "title": "Aboard the Bastion", "nodes": n}
+
+
+static func _minks_setup() -> Dictionary:
+	var n := {}
+	n.start = {"say": ["Sir. The Admiral's given us a corner of the Bastion's intelligence section, and Rook's already filling it with star charts.",
+		"We start with the convoy. Where it came from, who crewed it, who signed for you. Then we pull the thread.",
+		"Cider wants you in the Bastion's med bay first thing for a proper look at that chip.",
+		"Whenever you're ready, sir, say the word and we begin."],
+		"opts": [["\"Let's begin, Commander.\"", "!pro_begin>", 2], ["\"Give me a few minutes with the crew first.\"", "wait", 0]]}
+	n.wait = {"say": ["Take your time, sir. They'd like that. Most of them have never met a general who wasn't a hologram."],
+		"opts": [["\"I won't be long.\"", "", 0]]}
+	return {"id": "chat", "title": "Where the search starts", "nodes": n}

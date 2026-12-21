@@ -12,6 +12,10 @@ extends Control
 ## button beside Skip turns the moving parts off for anyone they bother.
 
 signal finished
+## [holocall hc_army hc_navy] (v0.49): the scene goes see-through to the
+## command room, where main.gd stands these people on the holotable as
+## holograms. [holocall off] (or the story ending) sends an empty list.
+signal holocall(ids: Array)
 
 const BG_DIR := "res://assets/vn/backgrounds/"
 const CHAR_DIR := "res://assets/vn/characters/"
@@ -133,6 +137,8 @@ var _next_hint: Label
 var _choices: VBoxContainer
 var _motion_btn: Button
 var _music: AudioStreamPlayer
+var _back: ColorRect
+var _holocall := false       # the room shows through (a [holocall])
 
 
 func _ready() -> void:
@@ -153,6 +159,7 @@ func _build() -> void:
 	back.color = Color.BLACK
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(back)
+	_back = back
 
 	# Everything in the picture sits on the stage, so one shake or one push
 	# of the camera moves background, particles and sprites together.
@@ -386,6 +393,10 @@ func _advance() -> void:
 				Game.flags[_arg(step, 0)] = _arg(step, 1, "true")
 			"credits":
 				Game.credits[Game.REPUBLIC] += int(_arg(step, 0, "0"))
+			"holocall":
+				var ids: Array = Array(step.args).filter(func(w): return w != "off")
+				_see_through(not ids.is_empty())
+				holocall.emit(ids)
 			"end":
 				break
 			_:
@@ -929,6 +940,18 @@ func _clear_stage() -> void:
 	_bg_rect.modulate.a = 1.0
 	if _cine != null:
 		_cine.clear()
+	if _holocall:
+		_see_through(false)
+		holocall.emit([])
+
+
+## A holocall: the black backing, the picture and any 3D shot step aside so
+## the command room behind the story shows through.
+func _see_through(on: bool) -> void:
+	_holocall = on
+	for c in [_back, _bg_placeholder, _bg_old, _bg_rect, _cine]:
+		if c != null:
+			c.visible = not on
 
 
 func _toggle_motion() -> void:

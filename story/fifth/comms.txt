@@ -18,11 +18,11 @@ Chime: ...Fine. Fine! Unit, position, need. Go ahead, sir.
 [tint blue 0.08]
 [show tallis neutral left fade]
 Tallis: This is Commodore Tallis, Republic Navy, Corellia sector. Identify yourself.
-Chime: Dawnbreaker Company, 5th Fleet Regiment, with an officer of High Command. Anaxes, southern plains, behind their lines.
-Chime: The Bastion is lost, sir. Admiral Jorgensen is dead. We need a ship, fuel and anything you can spare.
+Chime: Dawnbreaker Company, 77th Expeditionary Fleet, with the General. Anaxes, southern plains, behind their lines.
+Chime: The Bastion is lost, sir. Sabotage. No word from Admiral Jorgensen since. We need a ship, fuel and anything you can spare.
 Tallis: ...Jorgensen. Understood.
 Tallis: The Steadfast is refitting at Corellia. She'll be with you in two days with fuel and supplies. Hold that outpost until then.
-Tallis: And Commander? Whoever you are now: the Navy hasn't forgotten Jorgensen's people. Tallis out.
+Tallis: And Private? Tell the General the Navy hasn't forgotten Jorgensen's people. Tallis out.
 [hide tallis fade]
 [tint off]
 [sfx radio_static -2]

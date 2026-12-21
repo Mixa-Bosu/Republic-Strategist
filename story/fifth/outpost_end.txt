@@ -1,4 +1,4 @@
-# After the outpost battle on Anaxes (5th Fleet campaign). Then the hub opens
+# After the outpost battle on Anaxes (the opening). Then the hub opens
 # with the first mission: build, Rook's intel, Chime's call, the skies.
 [bg anaxes_outpost cut]
 [music music/music_command]
@@ -8,7 +8,7 @@
 [shake 5 0.25]
 The last droid sparks and goes still. The outpost is quiet except for the wind and the hum of its generators.
 [show soi neutral right]
-Soi: Outpost's clear, sir. Not bad for someone who doesn't remember the job.
+Soi: Outpost's clear, sir. Not bad for a general who's been in a cell for a month.
 [show cider neutral left]
 Cider: Everyone's still breathing. A few scrapes. I'll take scrapes.
 [hide cider]

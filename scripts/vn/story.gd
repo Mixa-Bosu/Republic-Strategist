@@ -24,6 +24,9 @@ extends RefCounted
 ##   [jump_if flag value name]         go to a label only if Game.flags[flag] == value
 ##   [set flag value]                  store a flag the game can read (Game.flags)
 ##   [credits 100]                     give the player credits
+##   [holocall hc_army hc_navy]        (v0.49) a call on the command room's holotable: the story goes
+##                                     see-through to the room, and these people stand on the table as
+##                                     holograms (cast ids). [holocall off] ends the call.
 ##   [end]                             leave the story
 ##
 ## Motion and sound (v0.41). The pictures stay still; these move the scene:

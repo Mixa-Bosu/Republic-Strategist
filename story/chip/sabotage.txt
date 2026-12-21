@@ -1,0 +1,169 @@
+# The Bastion is lost (Casper, Dec 21): a traitor's sabotage, the Admiral goes
+# for the reactor, everyone else runs for the Mixoo-1. Then the visions,
+# Cider's first scan and the logo, no fuel, and down to Anaxes. Ends just
+# before the outpost fight. Format: scripts/vn/story.gd.
+[bg bastion_corridor cut]
+[music stop]
+[sfx alert]
+[alarm on]
+[shake 8 0.5]
+Computer: Warning. Reactor containment failure on deck nine. Warning. Reactor contain...
+[sfx explosion -4]
+[flash orange 0.5]
+[shake 22 1.0]
+[fx sparks]
+The deck lurches under your boots. Lights die, then come back red.
+[show minks neutral left]
+Minks: That was no accident. That was the reactor's safeties, all of them, all at once.
+[sfx radio_b -4]
+Jorgensen: All hands, this is the Admiral. Somebody aboard my ship has sabotaged the reactor.
+Jorgensen: I'm taking a squad down to deck nine. If she can be saved, we'll save her. And if there's a traitor down there, I'll find him.
+Minks: Admiral, let us come with you...
+Jorgensen: Negative, Commander. Your job is the General. Get him to the Mixoo-1, and every trooper you can find on the way. That's an order.
+[bump minks]
+[shake 10 0.4]
+Jorgensen: GO!
+[hide minks]
+[music music/music_battle]
+[fade out 0.4]
+[bg bastion_hangar cut]
+[fade in 0.3]
+[fx embers]
+[shake 12 0.6]
+You run. Corridors full of smoke, troopers pouring out of every hatch, the hangar a long way off and getting further.
+[show soi neutral right]
+Soi: Mixoo-1's still on the pad! Hunker's got her engines lit! Move, move, move!
+[show rook neutral left]
+Rook: Bulkhead's coming down on the port side. Through here, sir. Now.
+[hide rook]
+[hide soi]
+[sfx explosion -2]
+[flash orange 0.6]
+[shake 20 0.8]
+Not everyone reaches the pad. The ones who do pile in shoulder to shoulder, and Hunker doesn't wait for the ramp to close.
+[cine wreck ship=mixoo wreck=venator]
+[alarm off]
+[shake 14 0.6]
+The Mixoo-1 clears the hangar a heartbeat before the Bastion breaks apart behind her.
+[fade out 1.2]
+[bg mixoo_command cut]
+[music stop]
+[sfx radio_static -6]
+[fade in 1.0]
+[show hunker neutral right]
+Hunker: Bastion, Mixoo-1. Admiral, come in. Admiral Jorgensen, do you read?
+[sfx radio_static -8]
+[wait 1.0]
+Hunker: ...Bastion, Mixoo-1. Anybody. Please.
+[zoom 1.1 10]
+Nothing comes back but static. There is no more Bastion to answer.
+[hide hunker]
+[show minks neutral left]
+Minks: We got out the ones we could reach, sir. Dawnbreaker's rescue team, a few of the Bastion's lads. And you.
+Minks: The Admiral, the reactor squad, everyone on the far decks...
+[zoom 1.14 6 left]
+Minks: Somebody on that ship did this. Somebody he trusted.
+? What do you say?
+- "Then we'll find out who. After we find the chip." -> vow
+- "Commander. Breathe. You did your job." -> steady
+
+[label vow]
+[set sabotage vow]
+Minks: Yes, sir. Both. I'm holding you to both.
+[jump visions]
+
+[label steady]
+[set sabotage steady]
+Minks: ...Yes, sir. Thank you, sir.
+[jump visions]
+
+[label visions]
+[hide minks]
+[zoom 1 0.4]
+[wait 0.6]
+[sfx radio_static -2]
+[flash white 0.4]
+[tint red 0.18]
+[shake 6 0.4]
+Then the pain starts. Behind your eyes, sharp as a blade.
+[fx dust]
+A red light. A cold table. A voice like a droid's, but not a droid you have ever met: "Subject responds."
+[flash white 0.6]
+[shake 9 0.5]
+A shape, pressed into metal. An eye, and something driven straight through it.
+[tint off]
+[fx off]
+[fade out 1.0]
+[bg mixoo_medbay cut]
+[wait 0.6]
+[fade in 1.4]
+[show cider neutral right fade]
+Cider: Easy, sir. Easy. You went down hard. Headache?
+You: Like someone's driving a nail through my skull.
+Cider: Mm. Let's have a look, then. Basic scan only, so stay still.
+[sfx console_beeps]
+[hide cider fade]
+[bg chip_scan 0.8]
+[zoom 1.04 10 left]
+The scan comes up on the medbay screen. Skull. Brain. And, deep in the middle of it, a sliver of something that doesn't belong.
+[zoom 1.06 8 right]
+Cider: There's your chip. And there's something stamped on its casing. A mark of some kind. Somebody's logo.
+Cider: I don't know it, sir. Never seen it in my life.
+You: I have. When the headache hit. An eye, with something driven through it.
+Cider: ...Then somebody wanted you to see it. I don't like that, sir.
+[zoom 1 0.8]
+Cider: The Mixoo-1's got a full scanner that would tell me a lot more. But it drinks power, and right now every drop we've got is going to the engines.
+[fade out 0.7]
+[bg mixoo_command cut]
+[fade in 0.6]
+[show hunker neutral right]
+Hunker: And on the subject of drops, sir. Bad news and worse news.
+Hunker: Bad news: the Mixoo-1 was fuelled for a rescue. In, grab the General, back to the Bastion. Where the fuel was.
+Hunker: Worse news: there is no Bastion. The tanks are running on fumes and prayer, and the only world we can reach is Anaxes.
+[show rook neutral left]
+Rook: The clankers took Anaxes last week.
+Hunker: Thank you, Lieutenant. I was getting to that.
+[hide rook]
+[show soi neutral left]
+Soi: Then we come in low over the southern plains. Their pickets are new, and new pickets have holes.
+[bump hunker]
+Hunker: Low, on fumes, behind enemy lines. My favourite kind of landing. Hold onto something.
+[hide hunker]
+[hide soi]
+[fade out 0.7]
+[cine descent ship=mixoo]
+[fade in 0.5]
+[shake 10 0.9]
+Hunker drops the Mixoo-1 into a canyon behind the Separatist lines with nothing left in the tanks.
+[fade out 0.6]
+[bg anaxes_canyon]
+[fade in 0.8]
+[fx dust]
+She isn't going anywhere. So the Mixoo-1 becomes everything: your ship, your barracks and your command hub.
+[show soi neutral right]
+Soi: Sir. There's a Separatist outpost two klicks north. Small. Fuel tanks, a comms tower, one droid platoon.
+Soi: Take it, and we have fuel. And maybe a way to tell the Republic what happened here.
+[show minks neutral left]
+Minks: You're the ranking officer, General. Your orders.
+? Orders?
+- "We go in hard and take it in one push." -> push
+- "Quietly first. Let Rook cut their alarm." -> quiet
+
+[label push]
+[set outpost push]
+Soi: That's what I like to hear, sir! Vale, Chime, Marker, Bell: on me. Cider, keep up.
+[jump go]
+
+[label quiet]
+[set outpost quiet]
+Minks: Rook will like that. He likes anything that ends with droids not knowing what hit them.
+Soi: Vale, Chime, Marker, Bell: on me. Cider, keep up.
+[jump go]
+
+[label go]
+[show cider neutral right]
+Cider: And you run it from the Mixoo-1's holotable, sir. Medic's orders. Nobody with a mystery chip in his skull goes near a firefight.
+Minks: You give the word. We do the rest.
+[show rook neutral left]
+Rook: I'll cut their alarm relay before you start. Don't wait for me.
+[end]

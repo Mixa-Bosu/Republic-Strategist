@@ -4,8 +4,9 @@ extends Control
 ## it works on the right. Opened from the ? button at the top left.
 
 const TOPICS := [
-	["The first mission", "The outpost, the call for help, your first space battle", [
-		"Every campaign opens on Anaxes with what is left of Dawnbreaker Company. The war's clock doesn't start until the opening is over: no credit drops, no Separatist moves, and your ships stay at Anaxes.",
+	["The first mission", "The Bastion, the outpost, the call for help, your first space battle", [
+		"Every campaign opens with your story: a High Command general, a Separatist cell, the chip they put in your head, and the 77th Expeditionary Fleet's rescue. High Command calls you on the Mixoo-1's holotable, and then you're aboard the Venator Bastion: walk around, talk to the crew, and tell Commander Minks when you're ready to begin. The war's clock doesn't start until the opening is over: no credit drops, no Separatist moves, and your ships stay where they are.",
+		"[b]The Bastion is lost[/b] to sabotage, and the Mixoo-1 comes down on Anaxes with what is left of Dawnbreaker Company and no fuel.",
 		"[b]The outpost[/b] is the ground tutorial. After it the hub shows a [b]First mission[/b] checklist in the top left, with a button on each open step: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte Chime call for help on the outpost's comms tower.",
 		"[b]Help arrives[/b] two days later in the story: the Venator Steadfast with fuel, supplies and two troopers from Corellia, Vulpes and Husk (in a tracker campaign, a detachment of your own clones).",
 		"[b]Taking back the sky[/b]: talk to Sgt Hunker and he talks you through your first space battle, one tip at a time. Do what a tip says or press Got it for the next one. It runs ten times faster than a real space battle, so it is over in about five minutes, and your ships can't be lost in it.",

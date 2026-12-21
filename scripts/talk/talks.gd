@@ -15,16 +15,16 @@ const PLOT := {
 		# Casper (Dec 18): Minks is a little in shock, and sad at how many
 		# troopers were killed when the Bastion went down.
 		{"id": "minks_1", "title": "Nine of us", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Commander. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
+			"start": {"say": ["General. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
 				"I keep counting heads at mess. Nine. Then I count again, like the number might change.",
 				"How are you holding up, sir? Honest answer. Rank doesn't come into it in here."],
-				"opts": [["\"Honestly? I don't know who I am.\"", "honest", 6], ["\"Better than you, I think.\"", "you", 5], ["\"Let's talk about the war.\"", "fine", 1]]},
-			"honest": {"say": ["That's fair. Most of us were made knowing exactly who we are, and some days it's no easier.",
-				"Here's what I know: you took that outpost with no memory and a borrowed rifle. The lads noticed.",
+				"opts": [["\"Honestly? There's a chip in my head.\"", "honest", 6], ["\"Better than you, I think.\"", "you", 5], ["\"Let's talk about the war.\"", "fine", 1]]},
+			"honest": {"say": ["That's fair. I'd be the same. I'd be worse.",
+				"Here's what I know: you were a month in a Separatist cell with their chip in your head, and you still took that outpost. The lads noticed.",
 				"Door's always open, sir."], "opts": [["\"Thank you, Minks.\"", "", 3]]},
-			"you": {"say": ["...Probably. Yes.", "The Admiral gave me this company. Three hundred and forty-two of them. I got nine home.",
+			"you": {"say": ["...Probably. Yes.", "The Admiral gave me this company. Then the Bastion went, and I got out the ones I could reach.",
 				"*He breathes out, slow.", "Sorry, sir. That's not your weight to carry."],
-				"opts": [["\"We carry it together.\"", "", 4], ["\"You got nine home. Remember that part.\"", "", 3]]},
+				"opts": [["\"We carry it together.\"", "", 4], ["\"You got them out. Remember that part.\"", "", 3]]},
 			"fine": {"say": ["Right you are. War first.", "But I'll ask again in a few days, and I'll want a better answer."],
 				"opts": [["\"Noted, Commander.\"", "", 0]]},
 		}},
@@ -43,7 +43,7 @@ const PLOT := {
 				"The war ends one day. The Republic won't need half a million clones standing around.",
 				"I'd like to think my lads get somewhere quiet. A farm. A beach. Hunker wants a moustache shop, don't ask."],
 				"opts": [["\"I'll fight for that future.\"", "fight", 8], ["\"I can't promise anything.\"", "honest", 4], ["\"A moustache shop?\"", "shop", 5]]},
-			"fight": {"say": ["...Then I'm glad you're the one in charge, Commander.", "I mean that."], "opts": [["\"So am I.\"", "", 2]]},
+			"fight": {"say": ["...Then I'm glad you're the one in charge, General.", "I mean that."], "opts": [["\"So am I.\"", "", 2]]},
 			"honest": {"say": ["No. Nobody can.", "Still. Good to know you're thinking about it."], "opts": [["*Nod.", "", 1]]},
 			"shop": {"say": ["He's drawn up plans. On a datapad. In colour.", "Don't tell him I told you."], "opts": [["\"Your secret's safe.\"", "", 2]]},
 		}},
@@ -77,14 +77,14 @@ const PLOT := {
 			"start": {"say": ["Minks asked me what I'll do when the war's over. Everyone keeps asking.",
 				"I don't have an answer. I'm a weapon, sir. When they put the weapon away, what's it for?"],
 				"opts": [["\"You're more than a weapon.\"", "more", 8], ["\"You'll teach the next ones.\"", "teach", 6], ["\"Then let's not finish it yet.\"", "joke", -2]]},
-			"more": {"say": ["...Maybe.", "You remember nothing and you still turned into someone. Maybe I can too."], "opts": [["\"I'll help.\"", "", 3]]},
+			"more": {"say": ["...Maybe.", "They put a chip in your head and you're still you. Maybe I can be more than a rifle too."], "opts": [["\"I'll help.\"", "", 3]]},
 			"teach": {"say": ["Teach.", "*He actually smiles. It doesn't suit him yet.", "Shinies would hate me. I'd be good at it."], "opts": [["\"The best.\"", "", 2]]},
 			"joke": {"say": ["That's not funny, sir.", "...It's a little funny."], "opts": [["*Grin.", "", 1]]},
 		}},
 	],
 	"hunker": [
 		{"id": "hunker_1", "title": "The helmet", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Commander! Welcome aboard the best-flown ship in the sector, by me, the best pilot in the sector, also by me.",
+			"start": {"say": ["General! Welcome aboard the best-flown ship in the sector, by me, the best pilot in the sector, also by me.",
 				"You're staring at the helmet. Everyone stares at the helmet. It stays on, sir. Medical reasons. Beauty reasons.",
 				"I used to have a moustache, you know. Shaped. Waxed. Six years of work. Gone in one engine fire."],
 				"opts": [["\"Sorry about the moustache.\"", "sorry", 6], ["\"What happened?\"", "what", 3], ["\"Tell me about the ship.\"", "ship", 4]]},
@@ -99,8 +99,8 @@ const PLOT := {
 				"*He holds up a tiny, very expensive moustache comb.",
 				"Don't say anything. I know. I know! But a man can hope."],
 				"opts": [["\"It'll grow back.\"", "hope", 6], ["\"You could paint one on the helmet.\"", "paint", 8], ["\"How much did that cost?\"", "cost", 0]]},
-			"hope": {"say": ["Pike says no. Pike is a pessimist.", "I'm keeping the comb."], "opts": [["\"Keep the comb.\"", "", 2]]},
-			"paint": {"say": ["...", "Commander. You are a genius. You are wasted on strategy.", "*By evening, his helmet has a magnificent painted moustache."], "opts": [["\"Looks good.\"", "", 3]]},
+			"hope": {"say": ["Cider says no. Cider is a pessimist.", "I'm keeping the comb."], "opts": [["\"Keep the comb.\"", "", 2]]},
+			"paint": {"say": ["...", "General. You are a genius. You are wasted on strategy.", "*By evening, his helmet has a magnificent painted moustache."], "opts": [["\"Looks good.\"", "", 3]]},
 			"cost": {"say": ["Less than a hyperdrive module, more than my dignity. Fair trade."], "opts": [["*Laugh.", "", 2]]},
 		}},
 		{"id": "hunker_3", "title": "The ship he lost", "turn": 150, "rel": 45, "nodes": {
@@ -149,7 +149,7 @@ const PLOT := {
 	],
 	"tessek": [
 		{"id": "tessek_1", "title": "Eyes up", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Corporal Tessek, sir. Spotter. I see them first, you shoot them first. Works every time.",
+			"start": {"say": ["Corporal Soi, sir. Spotter. I see them first, you shoot them first. Works every time.",
 				"Want a look through the macrobinoculars? Careful, they're calibrated to my eyes."],
 				"opts": [["\"Show me.\"", "show", 5], ["\"Maybe later.\"", "", 0]]},
 			"show": {"say": ["*Through the lenses, Anaxes' shipyards are close enough to read the hull numbers.", "Beautiful, eh? Range finder, thermal, droid recognition. Saved my squad more times than I can count."],
@@ -158,32 +158,32 @@ const PLOT := {
 		{"id": "tessek_2", "title": "What he saw", "turn": 50, "rel": 20, "nodes": {
 			"start": {"say": ["Sir. When I spot for a fight, I see everything. Including the ones we don't save.",
 				"Most days that's fine. Some days it isn't."],
-				"opts": [["\"Talk to Pike. Or me.\"", "talk", 6], ["\"You did your job.\"", "job", 3]]},
+				"opts": [["\"Talk to Cider. Or me.\"", "talk", 6], ["\"You did your job.\"", "job", 3]]},
 			"talk": {"say": ["...Yes, sir. Thank you."], "opts": [["*Nod.", "", 2]]},
 			"job": {"say": ["I know, sir. I'll keep doing it."], "opts": [["*Nod.", "", 1]]},
 		}},
 	],
 	"pike": [
 		{"id": "pike_1", "title": "Check-up", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Sir, arm out please. Just a quick check on the augments.", "Hm. Servo temperature's normal. Ocular implant's... fine. You blinked funny. You always blink funny."],
-				"opts": [["\"Do you know what they did to me?\"", "know", 5], ["\"Thanks, Pike.\"", "", 2]]},
-			"know": {"say": ["Cyberware. Laced into the parts of your brain that make decisions. It was built to make you obey, sir. And to make you talk.",
-				"I stopped it. I didn't take it out. I can't, not with a field kit.",
+			"start": {"say": ["Sir, head still please. Just a quick check.", "Pupils fine. Reflexes fine. You blinked funny. You always blink funny."],
+				"opts": [["\"Is the chip still quiet?\"", "know", 5], ["\"Thanks, Cider.\"", "", 2]]},
+			"know": {"say": ["Quiet as a tomb, sir. Which I don't love as a comparison.", "It's wired into the parts of your brain that make decisions. Built to read you, and one day to make you obey.",
+				"I can't take it out. Nobody can, not without the schematics.",
 				"If you ever feel like you're following orders that aren't yours: tell me. Straight away."],
-				"opts": [["\"I will.\"", "", 3], ["\"Could it start again?\"", "again", 2]]},
-			"again": {"say": ["...I don't know, sir. I don't think so.", "I check it every day. That's what the blinking is about."],
-				"opts": [["\"Thanks, Pike.\"", "", 2]]},
+				"opts": [["\"I will.\"", "", 3], ["\"Could it wake up?\"", "again", 2]]},
+			"again": {"say": ["...I don't know, sir. Whoever built it could, I'd guess.", "I check it every day. That's what the blinking is about."],
+				"opts": [["\"Thanks, Cider.\"", "", 2]]},
 		}},
 	],
 	"sully": [
 		{"id": "sully_1", "title": "Quiet one", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Sir.", "*Sully nods and goes back to cleaning his rifle. Then, after a while:", "Good shooting at the outpost. For someone who forgot how."],
+			"start": {"say": ["Sir.", "*Marker nods and goes back to cleaning his rifle. Then, after a while:", "Good call at the outpost, sir. For someone a month out of a cell."],
 				"opts": [["\"You too.\"", "", 3]]},
 		}},
 	],
 	"torque": [
 		{"id": "torque_1", "title": "Fix it", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Commander. If it's broken, I fixed it. If it's not broken, give me five minutes.",
+			"start": {"say": ["General. If it's broken, I fixed it. If it's not broken, give me five minutes.",
 				"Also your Ship Factory's making a noise. I like the noise. Don't let anyone fix the noise."],
 				"opts": [["\"Noted.\"", "", 2], ["\"What noise?\"", "noise", 3]]},
 			"noise": {"say": ["A sort of 'whum'. Happy whum. Unhappy whum means a reactor core's going. Buy Tessaro, not the cheap stuff."], "opts": [["\"Happy whum. Got it.\"", "", 1]]},
@@ -209,13 +209,13 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 const PAINT := "fifth_repaint"
 
 const ASK := {
-	"minks": [["\"What's the 5th Fleet Regiment?\"", ["Admiral Jorgensen's regiment. He stood it up less than a year ago: troopers to fight from his ships, painted blue like his ships.",
-			"Dawnbreaker was the first company he raised, and the biggest. In the end, the only one.", "Now it's nine of us and a frigate. That's the whole story, sir. For now."]],
+	"minks": [["\"What's the 77th?\"", ["The 77th Expeditionary Fleet. Admiral Jorgensen's regiment. He stood it up barely a month before he came for you: troopers to fight from his ships.",
+			"Dawnbreaker was the first company he raised, and the biggest. Now it's what fits aboard the Mixoo-1.", "That's the whole story, sir. For now."]],
 		["\"Tell me about Admiral Jorgensen.\"", ["He walked the decks at night. Knew every trooper's name. Asked about our days like the answer mattered to him.",
-			"When the reactor went he stayed on the bridge and held the hangar doors open by hand so the Mixoo-1 could get out.", "*Minks is quiet for a moment.", "That's who he was, sir."]],
+			"When the reactor went, he didn't run for the hangar. He took a squad down to deck nine to save her, and sent the rest of us to you.", "*Minks is quiet for a moment.", "Nobody's heard from him since. That's who he was, sir. Is. Is, sir."]],
 		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
-		["\"Who was I, before?\"", ["High Command. Your file's mostly redacted. What's left says you held a line at Kothlis for nine days with a company and a half.",
-			"And that your second sold you out. Major Krell. The droids shot him once they had what they wanted.", "I can't say I'm sorry, sir. Whoever you were, you were stubborn. They didn't break that."]],
+		["\"What does my file say?\"", ["Mostly redacted, sir. What's left says you held a line at Kothlis for nine days with a company and a half.",
+			"And that the droids had you for a month and got nothing out of you. So they built that chip instead.", "You're stubborn, sir. They couldn't break that, so they had to cheat."]],
 		["\"The lads have been painting.\"", ["I saw. Vale, Chime and Pike, the night the Steadfast's crates came down.",
 			"That blue is hull paint. It wasn't theirs to take and I should have stopped them.", "*Minks almost smiles. It doesn't quite get there.",
 			"I didn't, sir. A month ago Dawnbreaker filled a hangar. Now it fits round one table.",
@@ -230,8 +230,8 @@ const ASK := {
 			"I'll find him, sir. And when I do, you won't want to be in the room."]]],
 	"hunker": [["\"Best ship you've flown?\"", ["Venator, obviously. Turns like a moon, hits like ten.", "Second best: a stolen Hutt yacht. Long story. Different moustache era."]],
 		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]],
-		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar doors were closing, and I took her through the gap sideways.",
-			"The doors stopped closing. The Admiral held them from the bridge. By hand.", "...Next question, sir."]]],
+		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar was on fire, and I took her out through the gap sideways.",
+			"The Admiral was down on deck nine with the reactor squad. Whatever he did down there bought us the minutes.", "...Next question, sir."]]],
 	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]],
 		["\"New paint, Vale?\"", ["A five, sir. The old numeral. Helmet and right shoulder, for the 5th Fleet.",
 			"The Steadfast's resupply had tins of fleet blue hull paint in it. Somebody at Corellia remembered the Admiral's colours. I signed three out. They are logged under 'morale'.",
@@ -246,7 +246,7 @@ const ASK := {
 			"Vale's got his five and Pike's got his visor. Nobody planned it. We all just picked up a brush the night the Steadfast came in.",
 			"vale|You drew a tooka on the bulkhead first.", "...And THEN the stripe. For the 5th. So somebody's still wearing it."], PAINT]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
-		["\"What's with the blue?\"", ["Fleet colours, sir. The Admiral wanted his troopers to look like his ships.", "Two stripes for Dawnbreaker. I keep meaning to paint a third, for the Bastion. Haven't found the right blue yet."]]],
+		["\"Why did you leave the 212th?\"", ["Didn't leave, sir. My platoon was disbanded. Too few of us left to call it a platoon.", "Half the lads went to the 496th. The Outer Rim needed people, so I went to the 77th.", "Still talk to them when the comms let me. They're good lads. Cold lads, these days."]]],
 	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]],
 		["\"You've painted your visor.\"", ["Framed it, sir. Fleet blue, all the way round. There was paint in the resupply, and for once nobody was bleeding.",
 			"The lads I couldn't get to on the Bastion... the last thing a lot of them saw was this visor, leaning over them.",
@@ -263,9 +263,9 @@ static func ask_open(q: Array) -> bool:
 
 ## What they say while wounded (Casper: "they will tell you how it hurts").
 const HURT := {
-	"tessek": ["*Tessek's arm is strapped across his chest.", "Took a bolt through the shoulder, sir. Spotted the droid. Just... a second too late.", "Can't hold the macrobinoculars steady. That's the part that stings."],
-	"pike": ["*Pike is stitching his own leg, wincing.", "Don't look at me like that, sir. I've had worse. I've stitched worse. On me.", "Ow. Ow. Okay, that one hurt."],
-	"sully": ["...Sir.", "*Sully lifts his bandaged hand an inch and lets it drop.", "Hurts. Food's still bad. Same as always."],
+	"tessek": ["*Soi's arm is strapped across his chest.", "Took a bolt through the shoulder, sir. Spotted the droid. Just... a second too late.", "Can't hold the macrobinoculars steady. That's the part that stings."],
+	"pike": ["*Cider is stitching his own leg, wincing.", "Don't look at me like that, sir. I've had worse. I've stitched worse. On me.", "Ow. Ow. Okay, that one hurt."],
+	"sully": ["...Sir.", "*Marker lifts his bandaged hand an inch and lets it drop.", "Hurts. Food's still bad. Same as always."],
 	"torque": ["Blast singed half my kit and most of my eyebrows, sir.", "Ribs feel like someone used them as a hydrospanner. Don't make me laugh. Seriously. It hurts."],
 }
 const HURT_ANY := ["*He shifts in the bunk and grimaces.", "Got clipped out there, sir. It hurts like nothing else.", "Give me a few days. I'll be back on the line."]
@@ -277,7 +277,7 @@ const MOURN := {
 	"hunker": ["No jokes today, sir. Not even me. {name} laughed at all of them.", "Flew past {name}'s old post on the way in. Habit. Stupid habit."],
 	"tessek": ["I keep scanning for {name}, sir. Through the lenses. Old habit."],
 	"pike": ["I couldn't get to {name} in time, sir. I keep running it back.", "Don't ask me if I'm alright. Ask me tomorrow."],
-	"sully": ["...{name}.", "*Sully just shakes his head."],
+	"sully": ["...{name}.", "*Marker just shakes his head."],
 	"torque": ["Fixed {name}'s kit this morning before I remembered. Didn't know what to do with it after."],
 	"vale": ["I've filed the report on {name}, sir. Every page. It didn't help.", "Chime hasn't drawn on the holotable since {name}. I almost miss it."],
 	"chime": ["Wanted the field so bad. Then {name}... Maybe the console's not so bad.", "vale|He means he misses {name}, sir. We all do."],
@@ -341,6 +341,6 @@ const CHAT := {
 	"chime": ["Another day, another console.", "Vale caught me drawing a tooka on the holotable again."],
 	"tessek": ["Eyes up, sir.", "Clear skies so far."],
 	"pike": ["Drink some water, sir. Augments run hot.", "Stop scratching the arm."],
-	"sully": ["Sir.", "*Sully nods."],
+	"sully": ["Sir.", "*Marker nods."],
 	"torque": ["Happy whum today, sir.", "If you hear a bang, it wasn't me."],
 }

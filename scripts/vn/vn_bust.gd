@@ -16,7 +16,7 @@ const DISTANCE := 3.3          ## how far back the camera stands
 ## Story ids that aren't the hub's ids. (The four who took 77th names keep
 ## their old ids in the game's data: Soi was Tessek, Cider was Pike, Marker
 ## was Sully and Bell was Torque.)
-const ALIAS := {"tallis": "hc_navy", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque"}
+const ALIAS := {"tallis": "hc_navy", "cross": "hc_army", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque"}
 
 var rig: TrooperRig
 var _vp: SubViewport

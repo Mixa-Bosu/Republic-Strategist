@@ -61,9 +61,9 @@ const SHIP_NAMES := {
 ## Radio lines (Transmissions.line falls back here). {ship}, {world}, {name}.
 const LINES := {
 	"council": {"minks": ["We've lost the {ship}, sir. Come back to the hub when you can: we need to talk about what comes next.",
-		"The {ship} is gone, Commander. I've called the lads together in the hub. We need you there."]},
+		"The {ship} is gone, General. I've called the lads together in the hub. We need you there."]},
 	"council_hurt": {"minks": ["The {ship} barely made it out, sir. One more fight like that and we lose her. Come back to the hub: we need to talk.",
-		"Commander, the {ship} is held together with tape and prayers. I've called the lads to the hub. We need you there."]},
+		"General, the {ship} is held together with tape and prayers. I've called the lads to the hub. We need you there."]},
 	"envoy_off": {"chime": ["Lance Corporal Chime, on my way to {world}. Still getting used to saying that, sir.",
 		"Chime here. Leaving for {world}. I've practised my speech six times. Hunker says it's worse every time."]},
 	"envoy_there": {"chime": ["Made it to {world}, sir. The requisition office is open: tell me what we need and I'll make them say yes.",
@@ -516,7 +516,7 @@ static func _council() -> Dictionary:
 	n.who = {"say": ["Not me: the company doesn't run itself. Rook has the Armoury, Hunker has the hangar, and Vale's buried in research.",
 		"vale|I could pause the research, sir. It would set us back days.",
 		"chime|...Sir? I'll go. I've stared at that console for weeks. I know the Admiralty's request system better than anyone here.",
-		"Chime. You'd be speaking for the Commander, in front of officers twice your rank."],
+		"Chime. You'd be speaking for the General, in front of officers twice your rank."],
 		"opts": [["\"Chime it is.\"", "!promote>promote", 0], ["\"Are you sure you're up to it, Chime?\"", "sure", 0]]}
 	n.sure = {"say": ["chime|No, sir. But I'm sure I'm the one nobody needs here. That has to count for something.",
 		"rook|Kid's got a point."], "opts": [["\"Chime it is.\"", "!promote>promote", 0]]}
@@ -527,12 +527,12 @@ static func _council() -> Dictionary:
 		"chime|Sir! I won't, sir!",
 		"hunker|Look at him. He's going to cry.",
 		"chime|I am NOT going to cry.",
-		"Where's he going, Commander? Coruscant has the Admiralty: warships, if the Senate backs us. Kamino has the cloners: troops, transports and bacta."],
+		"Where's he going, General? Coruscant has the Admiralty: warships, if the Senate backs us. Kamino has the cloners: troops, transports and bacta."],
 		"opts": [["\"Coruscant. We need a ship.\"", "!dest_coruscant>how", 0], ["\"Kamino.\"", "!dest_kamino>how", 0]]}
 	n.how = _how_node()
 	n.sent = {"say": ["Done. Chime: pack light, and say please a lot.",
 		"chime|Yes, sir!",
-		"One more thing, Commander. The Senate only backs commanders the holonews loves. Every world we claim, every building, every world that likes us makes Chime's job easier.",
+		"One more thing, General. The Senate only backs commanders the holonews loves. Every world we claim, every building, every world that likes us makes Chime's job easier.",
 		"Keep an eye on our Senate support. It's on the top bar now, and Chime's office has the rest: click it any time."],
 		"opts": [["\"Understood.\"", "", 0]]}
 	return {"id": "council", "title": "Who do we send?", "nodes": n}

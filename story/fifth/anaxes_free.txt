@@ -21,5 +21,5 @@ Chime: But give me some time and enough salvage, and I'll rig a long-range array
 Chime: Then we can call Kamino. Fresh troopers, whenever we can pay for them. They'd still need a ship to go and fetch them, mind.
 Minks: Do it, Chime. Every company gets rebuilt one trooper at a time.
 [zoom 1.08 12]
-Minks: Until then, we fight with what we have. Let's get to work, Commander. Dawnbreaker Company is with you.
+Minks: Until then, we fight with what we have. Let's get to work, General. Dawnbreaker Company is with you.
 [end]

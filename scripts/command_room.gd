@@ -636,6 +636,94 @@ func play_travel(done: Callable) -> void:
 		done.call())
 
 
+## A call from High Command (v0.49; Casper, Dec 21: "use the two trooper
+## models, and make them holo like on the place where the map is in the
+## hub"). The story's [holocall ...] stands these people on the holotable as
+## Clone Wars blue holograms, each on a beam of light from the emitter, and
+## the camera stands at the table's edge looking up at them. The map and
+## the hub's screens step aside until end_holocall().
+const HOLOCALL_HEIGHT := 0.92      # metres tall on the table
+const HOLOCALL_GAP := 0.62         # metres between two callers
+const HOLOCALL_YAW := -0.5         # which side of the table you stand at: the leaner and Minks off to the sides
+var _holocall: Node3D
+
+
+func show_holocall(ids: Array) -> void:
+	end_holocall()
+	visible = true
+	make_camera_current()
+	_table_now()
+	_intro_playing = true
+	_layer.visible = false
+	holo.visible = false
+	_holocall = Node3D.new()
+	_holocall.rotation.y = HOLOCALL_YAW
+	add_child(_holocall)
+	var holo_mat := ShaderMaterial.new()
+	holo_mat.shader = RoomScreens._shader("holo", RoomScreens.HOLO_SHADER)
+	holo_mat.set_shader_parameter("strength", 1.05)
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = RoomScreens._shader("beam", RoomScreens.BEAM_SHADER)
+	beam_mat.set_shader_parameter("strength", 0.42)
+	beam_mat.set_shader_parameter("rings", 0.6)
+	var top := 1.05      # the table's glass
+	for i in ids.size():
+		var x := (float(i) - (ids.size() - 1) / 2.0) * HOLOCALL_GAP
+		var rig := TrooperRig.create(HOLOCALL_HEIGHT, Color.WHITE, Cast.look_of(String(ids[i])), false)
+		rig.stage(String(ids[i]))
+		rig.position = Vector3(x, top + 0.04, 0)
+		_holocall.add_child(rig)
+		# Facing you (rigs face +Z), turned a touch towards the middle.
+		rig.rotation.y = -x * 0.35
+		for mi in rig.find_children("*", "MeshInstance3D", true, false):
+			var g := mi as MeshInstance3D
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.extra_cull_margin = 2.0
+			if g.mesh != null:
+				for k in g.mesh.get_surface_count():
+					g.set_surface_override_material(k, holo_mat)
+		# The beam: a soft cone of light from the glass to his boots.
+		var beam := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.2
+		cyl.bottom_radius = 0.07
+		cyl.height = 0.05
+		cyl.cap_top = false
+		cyl.cap_bottom = false
+		beam.mesh = cyl
+		beam.position = Vector3(x, top + 0.025, 0)
+		beam.material_override = beam_mat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_holocall.add_child(beam)
+		var disc := MeshInstance3D.new()
+		var dm := CylinderMesh.new()
+		dm.top_radius = 0.24
+		dm.bottom_radius = 0.24
+		dm.height = 0.004
+		disc.mesh = dm
+		disc.position = Vector3(x, top + 0.002, 0)
+		disc.material_override = _glow(HOLO_BLUE, 0.35)
+		_holocall.add_child(disc)
+	# The camera: standing at the table's edge, eyes a little above theirs.
+	var eye := Vector3(0, 1.74, 2.45).rotated(Vector3.UP, HOLOCALL_YAW)
+	var look := Vector3(0, top + HOLOCALL_HEIGHT * 0.62, 0)
+	_table_xf = Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
+	_apply_view()
+	Sfx.play("radio_static", -10.0)
+
+
+## The call is over: the holograms go and the hub is the hub again.
+func end_holocall() -> void:
+	if _holocall == null:
+		return
+	_holocall.queue_free()
+	_holocall = null
+	holo.visible = true
+	_intro_playing = false
+	_layer.visible = visible
+	_update_camera()
+
+
 func _set_view(yaw: float, pitch: float, distance: float) -> void:
 	_yaw = yaw
 	_pitch = pitch
@@ -1774,7 +1862,7 @@ func _update_clock() -> void:
 	if _turn_label == null:
 		return
 	if Game.phase != "campaign":
-		_turn_label.text = "DEEP SPACE"
+		_turn_label.text = "ABOARD THE BASTION · THE WAR WAITS" if Prologue.step() == "setup" else "DEEP SPACE"
 		return
 	if Prologue.active():
 		_turn_label.text = "FIRST MISSION · THE WAR WAITS"   # no credit drops or war steps yet
@@ -1978,7 +2066,7 @@ func _refresh_mission() -> void:
 		var act := String(o.act)
 		if o.done or act == "":
 			continue
-		var what: String = {"talk_rook": "Talk", "talk_chime": "Talk", "talk_hunker": "Talk", "open_home": "Open", "watch": "Watch", "prizes": "Prizes"}.get(act, "Go")
+		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes"}.get(act, "Go")
 		var b := UITheme.button(what, func(): _mission_act(act))
 		b.add_theme_color_override("font_color", UITheme.GOLD)
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -1987,9 +2075,10 @@ func _refresh_mission() -> void:
 
 
 func _mission_act(act: String) -> void:
+	if act.begins_with("talk_"):
+		cast_talk_requested.emit(act.trim_prefix("talk_"))
+		return
 	match act:
-		"talk_rook", "talk_chime", "talk_hunker":
-			cast_talk_requested.emit(act.trim_prefix("talk_"))
 		"open_home":
 			planet_requested.emit(Game.HOME)
 		"watch":
