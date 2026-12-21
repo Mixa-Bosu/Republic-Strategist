@@ -125,6 +125,23 @@ func is_playing() -> bool:
 	return _state != ""
 
 
+## Stops at once with nothing after it (a load, or the title screen): the
+## shots go and `then` is dropped, since what it would open is gone.
+func cancel() -> void:
+	if _state == "" and not visible:
+		return
+	stage.clear()
+	for e in _shots:
+		if is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion():
+			(e[0] as Node).queue_free()
+	_shots.clear()
+	_seq = []
+	_then = Callable()
+	_state = ""
+	modulate.a = 1.0
+	hide()
+
+
 func _process(delta: float) -> void:
 	if _state == "":
 		return

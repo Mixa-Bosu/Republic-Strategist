@@ -105,6 +105,7 @@ var _minimap: Control
 var _auto_btn: IconButton
 var _popup: PanelContainer
 var _hint: Label
+var _clock_box: CenterContainer   ## the war's clock, over the ship strip (v0.50)
 var _wheel: CommandWheel
 var _wheel_uid := -1
 var _pick_move := false     # the wheel's MOVE: next left click sets the destination
@@ -568,8 +569,9 @@ func open(k: String) -> void:
 	_speed_btn.visible = b.get("test", false) or b.get("tutorial", false)
 	_speed_btn.text = "SPEED %dX" % int(b.get("speed", 1.0))
 	if b.get("tutorial", false):
-		if _tutorial_key != key:
+		if _tutorial_key != key or _tips.lesson != String(b.get("lesson", "space")):
 			_tips.reset()
+			_tips.lesson = String(b.get("lesson", "space"))
 		_tutorial_key = key
 	else:
 		_tutorial_key = ""
@@ -1440,13 +1442,19 @@ func _build_ui() -> void:
 	_strength.draw.connect(_draw_strength)
 	root.add_child(_strength)
 	# The war's clock (v0.48): the battle only moves while it runs. Space
-	# pauses here too.
-	var tc := TimeControls.new()
-	tc.anchor_left = 0.5
-	tc.anchor_right = 0.5
-	tc.offset_top = 70
-	tc.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	root.add_child(tc)
+	# pauses here too. v0.50: down above the ship strip, centred between the
+	# ship card and the minimap (at the top it covered the goals, Hunker's
+	# tips and his call banner).
+	_clock_box = CenterContainer.new()
+	_clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clock_box.anchor_right = 1
+	_clock_box.anchor_top = 1
+	_clock_box.anchor_bottom = 1
+	_clock_box.offset_left = 12 + 470 + 10
+	_clock_box.offset_right = -12 - MINIMAP.x - 10
+	_place_clock(false)
+	root.add_child(_clock_box)
+	_clock_box.add_child(TimeControls.new())
 
 	# ---- top right: back + auto
 	var tr := HBoxContainer.new()
@@ -1761,6 +1769,16 @@ func _show_prize_btn() -> void:
 	_prize_btn.add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
+## The war's clock sits just over the ship strip's hint line, or over the
+## hangar card while a carrier's is open.
+func _place_clock(over_hangar: bool) -> void:
+	if _clock_box == null:
+		return
+	var bottom := -12.0 - 92.0 - 28.0 - (HANGAR_H + 6.0 if over_hangar else 2.0)
+	_clock_box.offset_bottom = bottom
+	_clock_box.offset_top = bottom - 60.0
+
+
 func _toast(text: String) -> void:
 	Game.message.emit(text)
 
@@ -1780,7 +1798,7 @@ func _update_hud(b: Dictionary) -> void:
 		if b.get("tutorial", false):
 			# Hunker's sped-up clock: show what it means on yours.
 			var left := Prologue.SPACE_TARGET - float(b.get("tut_real", 0.0))
-			_clock.text = "FIRST SPACE BATTLE  ·  %dx speed  ·  %s" % [int(round(float(b.speed))),
+			_clock.text = "%s  ·  %dx speed  ·  %s" % ["HOLDING ANAXES" if String(b.get("lesson", "")) == "defence" else "FIRST SPACE BATTLE", int(round(float(b.speed))),
 				"about %d min left" % int(ceil(left / 60.0)) if left > 45.0 else "nearly done"]
 			_speed_btn.text = "SPEED %dX" % int(round(float(b.speed)))
 		var lines := []
@@ -3447,6 +3465,7 @@ func _update_hangar(b: Dictionary, u: Dictionary) -> void:
 	var show: bool = mode == "battle" and not u.is_empty() and u.side == Game.REPUBLIC and u.has("hangar") and u.hull > 0.0 and not u.gone
 	_hangar.visible = show
 	_hint.visible = not show
+	_place_clock(show)
 	if not show:
 		_hangar_sig = ""
 		return

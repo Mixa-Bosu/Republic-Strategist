@@ -201,11 +201,10 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 }}
 
 ## A topic with a third entry only comes up once that story flag is set.
-## PAINT (Casper, Dec 18): Vale, Chime and Pike keep plain 5th Fleet armour
-## through the first mission; "talking to them reveals they decided to give it
-## a paint over with the resupplies they got to commemorate the 5th fleet".
-## The flag is set when the resupply lands (Prologue.repaint); the markings
-## themselves are switched by the same flag in bodygroups.gd.
+## PAINT (Casper, Dec 18): the 5th Fleet's memorial paint talks, gated on
+## this flag. Retired in v0.50: in the 77th (Dec 20) the cast wear their own
+## marks from the start, so a topic gated on PAINT now waits for Casper's
+## story of what Vale's V's, Chime's stripe and Cider's visor frame mean.
 const PAINT := "fifth_repaint"
 
 const ASK := {
@@ -215,11 +214,7 @@ const ASK := {
 			"When the reactor went, he didn't run for the hangar. He took a squad down to deck nine to save her, and sent the rest of us to you.", "*Minks is quiet for a moment.", "Nobody's heard from him since. That's who he was, sir. Is. Is, sir."]],
 		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
 		["\"What does my file say?\"", ["Mostly redacted, sir. What's left says you held a line at Kothlis for nine days with a company and a half.",
-			"And that the droids had you for a month and got nothing out of you. So they built that chip instead.", "You're stubborn, sir. They couldn't break that, so they had to cheat."]],
-		["\"The lads have been painting.\"", ["I saw. Vale, Chime and Pike, the night the Steadfast's crates came down.",
-			"That blue is hull paint. It wasn't theirs to take and I should have stopped them.", "*Minks almost smiles. It doesn't quite get there.",
-			"I didn't, sir. A month ago Dawnbreaker filled a hangar. Now it fits round one table.",
-			"If three of them want to carry the 5th Fleet on their armour, they've earned the paint.", "I'd wear a mark myself. I can't think of one big enough."], PAINT]],
+			"And that the droids had you for a month and got nothing out of you. So they built that chip instead.", "You're stubborn, sir. They couldn't break that, so they had to cheat."]]],
 	"rook": [["\"What does an ARC do?\"", ["The jobs regular troopers can't. Infiltration. Demolition. Making clankers regret existing."]],
 		["\"Why hate them so much?\"", ["They're machines that kill my brothers and don't even know why.", "I know exactly why I kill them back."]],
 		["\"How did Dawnbreaker Company start?\"", ["...Minks put you up to this.", "The Admiral picked us out of the Kamino graduates and the leftovers of broken units. Me. Hunker. Minks.",
@@ -232,26 +227,13 @@ const ASK := {
 		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]],
 		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar was on fire, and I took her out through the gap sideways.",
 			"The Admiral was down on deck nine with the reactor squad. Whatever he did down there bought us the minutes.", "...Next question, sir."]]],
-	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]],
-		["\"New paint, Vale?\"", ["A five, sir. The old numeral. Helmet and right shoulder, for the 5th Fleet.",
-			"The Steadfast's resupply had tins of fleet blue hull paint in it. Somebody at Corellia remembered the Admiral's colours. I signed three out. They are logged under 'morale'.",
-			"Regulation 14-7 allows unit markings at a commander's discretion. I... did not ask first, sir. I am asking now.",
-			"chime|He practised that V on a crate for an hour before he'd touch the helmet.",
-			"It had to be straight. The Admiral's people deserved straight."], PAINT]],
+	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]]],
 	"chime": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]],
 		["\"Can we call anyone from here?\"", ["Not far, sir. The Mixoo-1's dish was built for talking to the Bastion, and the Bastion's gone.",
-			"Give me salvage and time and I'll rig her a proper long-range array. Then it's Kamino, Coruscant, anyone.", "vale|Through the proper channels."]],
-		["\"What's the stripe for?\"", ["One line, front to back, sir. Fleet blue, out of the tins that came down with the resupply.",
-			"It's the Bastion's course on the day she came for you. I pulled it from the nav log. Straight in, no turns. The Admiral didn't do turns.",
-			"Vale's got his five and Pike's got his visor. Nobody planned it. We all just picked up a brush the night the Steadfast came in.",
-			"vale|You drew a tooka on the bulkhead first.", "...And THEN the stripe. For the 5th. So somebody's still wearing it."], PAINT]],
+			"Give me salvage and time and I'll rig her a proper long-range array. Then it's Kamino, Coruscant, anyone.", "vale|Through the proper channels."]]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
 		["\"Why did you leave the 212th?\"", ["Didn't leave, sir. My platoon was disbanded. Too few of us left to call it a platoon.", "Half the lads went to the 496th. The Outer Rim needed people, so I went to the 77th.", "Still talk to them when the comms let me. They're good lads. Cold lads, these days."]]],
-	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]],
-		["\"You've painted your visor.\"", ["Framed it, sir. Fleet blue, all the way round. There was paint in the resupply, and for once nobody was bleeding.",
-			"The lads I couldn't get to on the Bastion... the last thing a lot of them saw was this visor, leaning over them.",
-			"So now it's got their colour on it. The 5th Fleet comes along, every time I put it on.", "*He taps the side of his helmet twice.",
-			"Vale did a five. Chime did a stripe. Mine's the one I have to look through."], PAINT]],
+	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]]],
 	"sully": [["\"Anything on your mind?\"", ["...No, sir.", "*He thinks about it.", "The food. The food's on my mind."]]],
 	"torque": [["\"What needs fixing?\"", ["Everything, sir. Always. Start with whatever's on fire."]]],
 }

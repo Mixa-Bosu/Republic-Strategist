@@ -1932,7 +1932,7 @@ func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
 ## Hull at zero. Big Separatist ships sometimes stay in one piece, adrift.
 func _downed(b: Dictionary, u: Dictionary) -> void:
 	var odds: float = PRIZE_FIRE_ODDS if prize_fire(u) else WRECK_ODDS
-	if b.get("tutorial", false):
+	if b.get("tutorial", false) and String(b.get("lesson", "")) != "defence":
 		odds = 1.0   # the space tutorial always leaves her to board
 	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04

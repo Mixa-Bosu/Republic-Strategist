@@ -1,0 +1,68 @@
+# Chime calls the Republic on the outpost's tower (v0.50; Casper: "You then
+# use the comms in the outpost (which can be traced), to contact the republic
+# and tell them what happened and ask for reinforcements"). The call is on the
+# Mixoo-1's holotable; the droids trace it and the tower burns.
+[bg outpost_comms cut]
+[music music/music_command]
+[sfx console_beeps]
+[show chime neutral right]
+Chime: Tower's warm, sir, and I've patched it through to the Mixoo-1's holotable. One call. The second we transmit, the droids start tracing it.
+[show vale neutral left]
+Vale: Regulation 9-2. A request for support states the unit, the position and the need. In that order.
+Chime: Vale. Not now.
+Vale: Especially now.
+Chime: ...Fine. Fine! Unit, position, need. Here goes.
+[hide vale]
+[hide chime]
+[sfx radio_static -4]
+[fade out 0.5]
+[holocall hc_navy hc_army]
+[fade in 0.8]
+[wait 0.6]
+Tallis: General. The Bastion went silent two days ago. Tell me.
+So you tell them. The reactor. The Admiral going down to deck nine and never coming back on the comm. The run to Anaxes on an empty tank.
+Cross: Jorgensen... We'll keep looking for him. Ships that size don't vanish without a trace, and neither do admirals.
+? And the chip?
+- "It's waking up. I've had visions." -> visions
+- "There's a mark on it. A logo." -> logo
+
+[label visions]
+[set comms visions]
+Tallis: Visions. That's not what I wanted to hear, General.
+You: There's something stamped on it too. An eye, with a spike driven through it. Cider found it on his scan.
+[jump mark]
+
+[label logo]
+[set comms logo]
+You: Cider found it on his scan. An eye, with a spike driven through it. And I'd already seen it, in a vision.
+[jump mark]
+
+[label mark]
+Cross: Send it to us. We'll run it past every file in the archives.
+[sfx radio_static -8]
+Tallis: Now. What you need. The Venator Steadfast is the closest ship I have. She can't come down to you with the droids holding your sky, so she'll wait at the edge of the system.
+Tallis: A supply shuttle will slip behind their lines with fuel and supplies.
+[jump_if tracker yes tracker]
+Tallis: And two of the 77th's own troopers who weren't aboard the Bastion. They've been asking to get back to their regiment.
+[jump hold]
+
+[label tracker]
+Tallis: And a squad of fresh troopers from the Corellia garrison. They heard what happened to the Bastion and asked to come.
+
+[label hold]
+Cross: Hold that outpost till she's there. Cross out.
+[sfx alert]
+[shake 6 0.3]
+Chime: Sir! They're tracing us! The signal's bouncing all over...
+[sfx radio_static -2]
+[flash white 0.5]
+[shake 9 0.4]
+[holocall off]
+[bg outpost_comms cut]
+[fx sparks]
+[show chime neutral right]
+[bump chime]
+Chime: ...and the tower's fried. That was our one call. They know where we are now, sir.
+[show minks neutral left]
+Minks: Then they know where to find us, and we know help's coming. I'll take that trade.
+[end]

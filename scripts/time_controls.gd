@@ -83,11 +83,11 @@ func _refresh() -> void:
 	var opening := Prologue.active()
 	_turn.text = "FIRST MISSION" if opening else "TURN %d" % Game.turn
 	_day.text = Game.day_text() + ("  ·  PAUSED" if Game.is_paused() else "")
-	_bar.value = 0.0 if opening else Game.turn_progress()
+	_bar.value = Prologue.wait_progress() if opening else Game.turn_progress()
 	_play.text = "▶" if Game.is_paused() else "❚❚"
 	_play.add_theme_color_override("font_color", UITheme.GOLD if Game.is_paused() else UITheme.TEXT)
 	for i in _speeds.size():
 		var on: bool = not Game.is_paused() and Game.speed == i + 1
 		_speeds[i].add_theme_color_override("font_color", UITheme.ORANGE if on else (UITheme.TEXT if Game.speed == i + 1 else UITheme.MUTED))
-	_next.disabled = opening or Game.game_over != ""
+	_next.disabled = not Game.can_next_turn()
 	_next.text = "NEXT TURN…" if Game.running_next_turn() else "NEXT TURN"

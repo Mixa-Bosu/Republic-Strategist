@@ -136,6 +136,7 @@ func _ready() -> void:
 	_section(body, "FIRST MISSION & KAMINO (v0.40)", [
 		["Resupply now", _dev_resupply, "First mission, on Anaxes with the outpost taken: skips Rook's intel, the building and Chime's call. The Venator Steadfast, the resupply and the two new troopers are here now (the crew's paint too)."],
 		["Win the sky", _dev_sky, "First mission, with the Steadfast here: the space tutorial over Anaxes is fought out in an instant. Their frigate is left adrift for you to board."],
+		["Retaliation now", _dev_attack, "First mission, after the sky is taken: the fleet from the nearest Separatist world arrives now (the defence lesson)."],
 		["End first mission", _dev_free, "First mission: whatever is adrift is stripped, the blockade is gone and the closing scene plays when you close this menu. The war starts after it."],
 		["Crew paint on/off", _dev_paint, "Vale's V, Chime's stripe and Pike's visor frame, and the talk about them: switch the story flag by hand. Leave and re-enter a room to see the troopers change."],
 		["Array online", _dev_array, "No-tracker campaign: Chime's long-range array on the Mixoo-1 is built and online now. Order clones in his holonet office, on the Kamino page."],
@@ -602,8 +603,8 @@ func _dev_relief() -> String:
 # ---------------------------------------------------------------- v0.40: the first mission and Kamino
 
 func _dev_resupply() -> String:
-	if Prologue.step() != "foothold":
-		return "Only in the first mission, after the outpost and before the Steadfast arrives (now: %s)." % _step_name()
+	if not Prologue.step() in ["foothold", "runner"]:
+		return "Only in the first mission, after the outpost and before the supply shuttle lands (now: %s)." % _step_name()
 	var s := Prologue.state()
 	s.intel = true
 	s.built = true
@@ -611,7 +612,7 @@ func _dev_resupply() -> String:
 	s.due = ""
 	Prologue.arrivals()
 	Game.queue_save()
-	return "The Steadfast is over Anaxes with the resupply. Talk to Sgt Hunker in the Hangar (or press the button on the mission list) to take back the sky."
+	return "The supply shuttle has been and gone: Halves, Dumpling and the resupply are here, and the Steadfast waits. Talk to Sgt Hunker (or press the button on the mission list) to take back the sky."
 
 
 func _dev_sky() -> String:
@@ -631,11 +632,26 @@ func _dev_sky() -> String:
 	return "The sky over Anaxes is yours. %s" % ("Their frigate is adrift: press Prizes in the top bar." if Prologue.step() == "board" else "Nothing was left to board.")
 
 
+func _dev_attack() -> String:
+	var st := Prologue.step()
+	if st in ["board", "space", "skies"]:
+		return "Win the sky and deal with the frigate first (now: %s)." % _step_name()
+	if st == "noticed":
+		Prologue.dig_in()
+	if Prologue.step() != "dig_in":
+		return "Only while Anaxes digs in for the retaliation (now: %s)." % _step_name()
+	Prologue.state().attack_at = Game._now()
+	return "Close this menu: the fleet from %s arrives and the defence lesson starts." % String(Game.flags.get("retaliate_from", "their nearest world"))
+
+
 func _dev_free() -> String:
 	if not Prologue.active():
 		return "The first mission is already over."
-	if Prologue.step() in ["rescue", "setup", "sabotage", "outpost", "foothold"]:
+	if Prologue.step() in ["rescue", "setup", "sabotage", "outpost", "foothold", "runner"]:
 		return "Use Resupply now first (now: %s)." % _step_name()
+	var ret := Prologue._retaliation()
+	if not ret.is_empty():
+		Game.armies.erase(ret)
 	Game.battles.erase(Prologue.HOME)
 	for d in Game.derelicts(Prologue.HOME).duplicate():
 		Game.strip_prize(d)
@@ -675,7 +691,8 @@ func _dev_clones() -> String:
 
 func _step_name() -> String:
 	return {"": "the first mission is over", "rescue": "the opening story", "setup": "aboard the Bastion",
-		"sabotage": "the Bastion's sabotage", "outpost": "the outpost battle", "foothold": "holding the outpost",
+		"sabotage": "the Bastion's sabotage", "outpost": "the outpost battle", "runner": "the supply shuttle is on her way",
+		"noticed": "they noticed: the scene is due", "dig_in": "digging in for the retaliation", "defend": "the defence lesson is running", "foothold": "holding the outpost",
 		"skies": "the Steadfast is here", "space": "the space tutorial is running", "board": "their frigate is adrift",
 		"free": "the closing scene is due"}.get(Prologue.step(), Prologue.step())
 

@@ -9,15 +9,16 @@ const TUTORIAL_END := "res://story/tutorial_end.txt"
 const ARRIVAL := "res://story/arrival.txt"
 const VICTORY := "res://story/victory.txt"
 const DEFEAT := "res://story/defeat.txt"
-# The opening (Prologue in scripts/prologue.gd). v0.49, Casper's chip story
-# (Dec 21): the rescue, High Command's call and the Bastion's loss. The
-# Anaxes scenes after the outpost are still the 5th Fleet opening's (Dec 18).
+# The opening (Prologue in scripts/prologue.gd), Casper's chip story (Dec 21):
+# v0.49 the rescue, High Command's call and the Bastion's loss.
 const OPENING := "res://story/chip/opening.txt"
 const SABOTAGE := "res://story/chip/sabotage.txt"
-const FIFTH_INTRO := "res://story/fifth/intro.txt"   # the Dec 18 opening, no longer played
-const OUTPOST_END := "res://story/fifth/outpost_end.txt"
-const COMMS := "res://story/fifth/comms.txt"
-const ANAXES_FREE := "res://story/fifth/anaxes_free.txt"
+# v0.50, Anaxes: the call, the supply shuttle, the retaliation, Anaxes free.
+const OUTPOST_END := "res://story/chip/outpost_end.txt"
+const COMMS := "res://story/chip/comms.txt"
+const RUNNER := "res://story/chip/runner.txt"
+const NOTICED := "res://story/chip/noticed.txt"
+const ANAXES_FREE := "res://story/chip/anaxes_free.txt"
 
 var room: Node3D
 var vn: Control
@@ -409,6 +410,8 @@ func _close_all() -> void:
 	if vn.visible:
 		vn.hide()
 		_after_vn = Callable()
+	if cinematic != null and cinematic.visible:
+		cinematic.cancel()
 	_battle_queue.clear()
 
 
@@ -775,6 +778,8 @@ func _arrivals_poll() -> void:
 
 
 func _open_defence(pid: String) -> void:
+	if pid == Prologue.HOME:
+		Prologue.saw_plan()   # the defence lesson's checklist (v0.50)
 	room.visible = false
 	if _alert:
 		_alert.hide()
@@ -1005,9 +1010,23 @@ func _prologue_poll() -> void:
 			_play_sabotage()
 		"comms":
 			_play_story(COMMS, func():
+				Prologue.call_made()
+				Game.queue_save()
+				_enter_room(false))
+		"runner":
+			_play_story(RUNNER, func():
 				Prologue.arrivals()
 				Game.queue_save()
 				_enter_room(false))
+		"noticed":
+			_play_story(NOTICED, func():
+				Prologue.dig_in()
+				Game.queue_save()
+				_enter_room(false))
+		"attack":
+			var key := Prologue.start_defence()
+			if key != "":
+				_open_space(key)
 		"skies":
 			_open_space(Prologue.start_space())
 		"free":

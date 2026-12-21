@@ -173,6 +173,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	play_secs = 0.0
 	paused = false
 	_turn_target = 0
+	_clock_target = 0.0
 	_autosave_turn = 0
 	phase = "new"
 	json_led = from_tracker
@@ -1205,6 +1206,9 @@ var paused := false
 ## a ground battle, the title, a conversation...).
 var screen_blocked := Callable()
 var _turn_target := 0         ## "Next turn": pause once `turn` reaches this
+## ... or, in the opening on Anaxes (no war turns yet, v0.50), once the clock
+## reaches this: the shuttle and the Separatist fleet are turns away.
+var _clock_target := 0.0
 var _turn_speed := 0          ## ... and go back to this speed
 var _autosave_turn := 0       ## the turn of the last timed autosave
 var _clock_tick := 0.0
@@ -1237,7 +1241,7 @@ func set_paused(on: bool) -> void:
 
 
 func toggle_pause() -> void:
-	if _turn_target > 0:
+	if running_next_turn():
 		_end_next_turn()
 		set_paused(true)
 		return
@@ -1247,7 +1251,7 @@ func toggle_pause() -> void:
 ## Pick a speed (1-4). Picking one also unpauses.
 func set_speed(k: int) -> void:
 	k = clampi(k, 1, SPEEDS.size() - 1)
-	if _turn_target > 0:
+	if running_next_turn():
 		_end_next_turn()
 	speed = k
 	paused = false
@@ -1262,24 +1266,34 @@ func nudge_speed(by: int) -> void:
 
 ## "Next turn": run the clock fast to the next turn, then pause there.
 func next_turn() -> void:
-	if phase != "campaign" or Prologue.active():
+	if phase != "campaign" or not can_next_turn():
 		return
-	if _turn_target == 0:
+	if not running_next_turn():
 		_turn_speed = speed
-	_turn_target = turn + 1
+	if Prologue.active():
+		_clock_target = clock + TICK_SECONDS
+	else:
+		_turn_target = turn + 1
 	speed = NEXT_TURN_SPEED
 	paused = false
 	clock_changed.emit()
 
 
 func running_next_turn() -> bool:
-	return _turn_target > 0
+	return _turn_target > 0 or _clock_target > 0.0
+
+
+## The opening only has turns to skip while you wait on something (the
+## supply shuttle, the Separatist fleet).
+func can_next_turn() -> bool:
+	return game_over == "" and (not Prologue.active() or Prologue.waiting())
 
 
 func _end_next_turn() -> void:
-	if _turn_target == 0:
+	if not running_next_turn():
 		return
 	_turn_target = 0
+	_clock_target = 0.0
 	if _turn_speed > 0:
 		speed = _turn_speed
 	_turn_speed = 0
@@ -1331,6 +1345,15 @@ func _process(delta: float) -> void:
 	if run:
 		clock += delta * float(SPEEDS[speed])
 		play_secs += delta
+		if _clock_target > 0.0 and clock >= _clock_target:
+			# The opening's NEXT TURN: one turn on, then stop (Prologue
+			# sees the new time before the pause).
+			clock = _clock_target
+			_end_next_turn()
+			paused = true
+			if Prologue.active():
+				Prologue.tick()
+			clock_changed.emit()
 	_space_tick += delta
 	if _space_tick >= 0.25 and not battles.is_empty() and phase == "campaign":
 		_space_tick = 0.0
@@ -2680,6 +2703,7 @@ func load_data(data) -> bool:
 	# A loaded campaign waits for you: press play (or Space) when you're ready.
 	paused = true
 	_turn_target = 0
+	_clock_target = 0.0
 	_autosave_turn = int(data.get("autosave_turn", data.get("turn", 0)))
 	phase = data.phase
 	turn = data.turn

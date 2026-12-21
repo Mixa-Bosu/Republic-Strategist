@@ -1,0 +1,44 @@
+# The supply shuttle slips through the blockade and lands in the canyon
+# (v0.50; Casper: "a small ship to come, slip behind enemy lines and give you
+# supplies. You are given two troopers which join your team and some fuel and
+# supplies, the ship leaves").
+[cine descent ship=shuttle]
+[music music/music_command]
+[fade in 0.6]
+Three turns after the call, a little Ministry-class shuttle comes in low over the southern plains, under every droid sensor on Anaxes.
+[fade out 0.6]
+[bg anaxes_canyon]
+[fade in 0.8]
+[fx dust]
+[sfx laat_pass -5]
+[shake 4 0.6]
+She sets down in the canyon beside the Mixoo-1 with her engines still hot. The crates come off fast: fuel cells, ration packs, power cells, and a medical crate Cider nearly cries over.
+[jump_if tracker yes tracker]
+Two troopers come down the ramp last, in faded gold and blue-grey.
+[show halves neutral right]
+Halves: Private Halves, sir. 77th. We were on Coruscant picking up parts when the Bastion went.
+[show dumpling neutral left]
+Dumpling: Dumpling. Same. We'd have been aboard if the parts were on time.
+Halves: Never thought I'd be glad the quartermaster was late.
+Dumpling: ...Wasn't funny, Halves.
+Halves: No. It wasn't.
+[hide halves]
+[hide dumpling]
+[jump leave]
+
+[label tracker]
+A squad of fresh troopers comes down the ramp last. They're going up to the Steadfast to wait for you.
+
+[label leave]
+[sfx laat_pass -6]
+[shake 3 0.5]
+The shuttle doesn't wait. She's off the ground before the last crate has stopped rocking, and gone over the ridge the way she came.
+[show hunker neutral right]
+[bump hunker]
+Hunker: Tanks are full, sir! FULL! I may weep. I'm not weeping. It's the fuel fumes.
+Hunker: The Steadfast's waiting at the edge of the system. Board the Mixoo-1 with the team, we go up and meet her, and then we take back our sky.
+[show rook neutral left]
+Rook: One frigate, two vulture wings and a gun platform. They still think nobody's coming.
+[zoom 1.08 8]
+Hunker: Then let's show them somebody's coming. Say the word, sir.
+[end]

@@ -1,0 +1,23 @@
+# After the sky over Anaxes is taken (v0.50; Casper: "the separatist take
+# notice, and immediately send forces from their closest planet to retaliate,
+# you are then introduced to the defensive mechanics when it comes to space
+# battles"). {retaliate_from} is the nearest Separatist world.
+[cine orbit ships=fleet planet=green]
+[music music/music_command]
+[fade in 0.8]
+For a few hours, the sky over Anaxes is quiet.
+[show chime neutral right]
+[sfx console_beeps]
+Chime: Sir. Long-range scopes on the Steadfast. Something's gathering at {retaliate_from}. A Recusant, a Munificent, fighters.
+[show rook neutral left]
+Rook: They noticed.
+Chime: They noticed, and they're not happy about it. Four turns, maybe, and they're here.
+[hide chime]
+[show hunker neutral right]
+Hunker: Right. Defending's a different game from attacking, sir. Up here, whoever holds the orbit holds the world. They have to come and take it off us.
+Hunker: So we make it hurt. Anaxes has orbit slots: satellites to shred their fighters, a minefield to chew up anything that comes close. They fight for her whether we've got ships here or not.
+Hunker: And open Anaxes' defence plan. That's where our ships wait when the shooting starts, and what the guns shoot first.
+[hide rook]
+[show minks neutral left]
+Minks: You heard him. We dig in. This is the first world we've held since the Bastion, and we're keeping it.
+[end]

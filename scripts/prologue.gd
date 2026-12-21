@@ -9,35 +9,56 @@ extends RefCounted
 ## hub opens in the Bastion's hangar and you get set up with the crew until
 ## you tell Commander Minks to begin -> step "sabotage": story/chip/sabotage.txt
 ## (the Bastion is lost, the visions, Cider's scan and the chip's logo, no
-## fuel, down to Anaxes) -> step "outpost" and on as before.
+## fuel, down to Anaxes) -> step "outpost".
 ##
-## After the intro (story/fifth/intro.txt) and the outpost fight (the ground
-## tutorial, battle.gd), the hub opens on a first mission with a checklist:
-## hear Lt. Rook's intel, build on the outpost's pad, and have Pte Chime call
-## for help on the outpost's long-range tower (story/fifth/comms.txt). Two days
-## later the Venator Steadfast arrives with fuel, supplies and two troopers
-## from the Corellia garrison (a squad of your own clones in a tracker
-## campaign). Sgt Hunker then takes back the sky over Anaxes: the space
-## tutorial, with his tips on screen, ends with a crippled Separatist frigate
-## to board. Once she's dealt with, Anaxes is free (story/fifth/anaxes_free.txt)
-## and the war's clock starts.
+## v0.50, Anaxes (Casper: "You then use the comms in the outpost (which can be
+## traced), to contact the republic ... You are granted a venator class star
+## destroyer and a small ship to come, slip behind enemy lines and give you
+## supplies. You are given two troopers which join your team and some fuel and
+## supplies, the ship leaves and you board the Mixoo-1 with your team to go
+## into the Anaxes space, meet the venator there and take back the space area
+## ... After taking back Anaxes space, the separatist take notice, and
+## immediately send forces from their closest planet to retaliate, you are
+## then introduced to the defensive mechanics"). After the outpost fight the
+## hub opens on a checklist: hear Lt. Rook's intel, build on the outpost's
+## pad, and have Pte Chime call the Republic on the outpost's tower
+## (story/chip/comms.txt, a holocall; the droids trace it and the tower
+## burns) -> step "runner": a supply shuttle slips through the blockade, which
+## takes RUNNER_TURNS turns -> story/chip/runner.txt (fuel, supplies, Pte
+## Halves and Pte Dumpling join; a squad of your own clones in a tracker
+## campaign; the shuttle leaves) -> step "skies": Sgt Hunker takes the
+## Mixoo-1 up to meet the Venator Steadfast and they take back the sky (the
+## space tutorial, his tips on screen) -> "board" the crippled frigate ->
+## story/chip/noticed.txt: a retaliation fleet gathers at the nearest
+## Separatist world -> step "dig_in": RETALIATE_TURNS turns to build in
+## Anaxes' orbit and look at its defence plan -> step "defend": the defence
+## tutorial (Hunker's defence tips) -> "free": story/chip/anaxes_free.txt and
+## the war's clock starts.
 ##
 ## While the opening runs the war waits: no war steps, credit drops,
 ## directives, Senate moods or holonet campaigns (game_state.gd _process and
 ## catch_up), and ships stay at Anaxes. Buildings and space battles run.
 ##
-## State lives in Game.prologue (saved): {step, intel, built, called, due}.
-## step: rescue -> setup -> sabotage -> outpost -> foothold -> skies -> space
-## -> board -> free; {} = over. Until the outpost is taken the game's phase
+## State lives in Game.prologue (saved): {step, intel, built, called, due,
+## runner_at, attack_at, from, plan_seen}. step: rescue -> setup -> sabotage
+## -> outpost -> foothold -> runner -> skies -> space -> board -> noticed ->
+## dig_in -> defend -> free; {} = over. Until the outpost is taken the game's phase
 ## is still "tutorial" (main.gd resume_opening picks the scene back up).
 
 const HOME := "anaxes"
 ## What's left of the droid navy over Anaxes (Rook's intel): one frigate to
 ## board, two vulture wings and a gun platform.
 const BLOCKADE := ["munificent", "vulture", "vulture", "platform"]
-## The Steadfast's resupply.
+## The supply shuttle's load.
 const RESUPPLY_SUPPLIES := 60
 const RESUPPLY_CREDITS := 150
+## Turns the supply shuttle takes to slip through the blockade, and turns
+## the Separatists take to come back for Anaxes (Casper, Dec 21: "I still
+## want ships and that to take multiple turns to get to other places").
+const RUNNER_TURNS := 3
+const RETALIATE_TURNS := 4
+## What they send: heavier than the blockade.
+const RETALIATION := ["recusant", "munificent", "vulture", "vulture"]
 ## The space tutorial runs this much faster than the war's clock (Casper,
 ## Dec 18: "lets let the space battle take only about 5 minutes"). With AUTO
 ## on, the fight is about 45 minutes of game time, so 10x is four and a half
@@ -55,12 +76,14 @@ const PRIZE_GARRISON := 0.4
 ## Your ships can't drop below this share of their hull in the space
 ## tutorial (above the 15% where a captain pulls out of the line).
 const SPACE_FLOOR := 0.35
-## Casper's two troopers from the Corellia garrison: plain unassigned armour.
-## Both are regular troopers (Casper, Dec 18, v0.40.1: "lets get rid of Husk's
-## bodygroups, hes just a regular trooper"; he was a sniper in v0.40).
+## The two troopers who join your team off the supply shuttle (v0.50):
+## Casper's recast, Pte Halves (was Vulpes) and Pte Dumpling (was Husk), two
+## of the 77th who weren't aboard the Bastion, in their own 77th paint (the
+## cast id gives them their looks; the bunk room shows them by number). Both
+## are regular troopers (Casper, v0.40.1: "hes just a regular trooper").
 const NEWCOMERS := [
-	{"name": "Vulpes", "num": "CT-4417", "rank": "private", "role": "", "reg": "unassigned"},
-	{"name": "Husk", "num": "CT-6250", "rank": "private", "role": "", "reg": "unassigned"},
+	{"name": "Halves", "num": "CT-4417", "rank": "private", "role": "", "cast": "halves"},
+	{"name": "Dumpling", "num": "CT-6250", "rank": "private", "role": "", "cast": "dumpling"},
 ]
 
 
@@ -104,24 +127,40 @@ static func outpost_won() -> void:
 	Game.changed.emit()
 
 
-## Chime's call got through: two days later the Steadfast is here.
+## Chime's call got through: the supply shuttle is on her way (RUNNER_TURNS).
+static func call_made() -> void:
+	var s := state()
+	s.step = "runner"
+	s.runner_at = Game._now() + RUNNER_TURNS * Game.TICK_SECONDS
+	Game._log("The outpost's tower reached the Republic before the droids traced it. A supply shuttle is on her way.")
+	Game.changed.emit()
+
+
+## The shuttle is down in the canyon: fuel, supplies and two troopers for
+## your team, and the Venator Steadfast waits at the edge of the system.
 static func arrivals() -> void:
 	var ven := Game.make_venator()
-	var squad := {"name": "Corellia Garrison", "troopers": []}
-	for n in NEWCOMERS:
-		squad.troopers.append(n.duplicate())
-	ven.squads = [squad]
+	ven.squads = []
+	var mixoo := Game.mixoo_ship()
 	if Game.json_led:
 		# Tracker campaign: a detachment of your own clones came instead.
 		var det: Dictionary = Game._starting_detachment()
 		if not det.is_empty():
 			ven.squads = [det]
+	elif not mixoo.is_empty():
+		var squad := {"name": "Supply shuttle", "troopers": []}
+		for n in NEWCOMERS:
+			squad.troopers.append(n.duplicate())
+		Game._tag(squad)
+		if mixoo.squads.is_empty():
+			mixoo.squads.append({"name": "Rescue team", "troopers": []})
+		mixoo.squads[0].troopers.append_array(squad.troopers)
 	Game.add_army(ven, Game.REPUBLIC, HOME)
 	Game.econ.add_supplies(RESUPPLY_SUPPLIES)
 	Game.credits[Game.REPUBLIC] += RESUPPLY_CREDITS
 	state().step = "skies"
 	repaint()
-	Game._log("The Venator Steadfast reaches Anaxes with fuel, supplies and fresh troopers: +%d supplies, +%d credits." % [RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
+	Game._log("A supply shuttle slips through to Anaxes with fuel, supplies and two troopers: +%d supplies, +%d credits. The Venator Steadfast waits at the edge of the system." % [RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
 	Game.changed.emit()
 
 
@@ -207,6 +246,24 @@ static func _blockade() -> Dictionary:
 static func tick() -> void:
 	var s := state()
 	match step():
+		"runner":
+			if Game._now() >= float(s.get("runner_at", 0.0)):
+				_set_due("runner")
+		"dig_in":
+			if Game._now() >= float(s.get("attack_at", 0.0)):
+				_set_due("attack")
+		"defend":
+			if Game.battles.has(HOME):
+				return
+			if _retaliation().is_empty() or String(_retaliation().get("planet", "")) != HOME:
+				_set_due("free")
+			else:
+				# They held on (can't really happen: your ships can't go
+				# under SPACE_FLOOR). They come again next turn.
+				s.step = "dig_in"
+				s.attack_at = Game._now() + Game.TICK_SECONDS
+				Game.message.emit("Sgt Hunker: \"They're regrouping, sir. Patch up: they'll come again next turn.\"")
+				Game.changed.emit()
 		"foothold":
 			if not bool(s.built) and Game.planets[HOME].get("slots", []).any(func(sl): return String(sl.get("kind", "")) != ""):
 				s.built = true
@@ -220,7 +277,7 @@ static func tick() -> void:
 				s.step = "board"
 				Game.changed.emit()
 			elif _blockade().is_empty():
-				_set_due("free")
+				_set_due("noticed")
 			else:
 				# Somehow they held on (can't really happen: your ships can't
 				# go under SPACE_FLOOR). Patch up and go again.
@@ -229,7 +286,7 @@ static func tick() -> void:
 				Game.changed.emit()
 		"board":
 			if Game.derelicts(HOME).is_empty():
-				_set_due("free")
+				_set_due("noticed")
 
 
 static func _set_due(what: String) -> void:
@@ -239,6 +296,12 @@ static func _set_due(what: String) -> void:
 	s.due = what
 	if what == "free":
 		s.step = "free"
+	elif what == "noticed":
+		s.step = "noticed"
+		if String(s.get("from", "")) == "":
+			s.from = nearest_enemy()
+		if Game.planets.has(String(s.from)):
+			Game.flags["retaliate_from"] = Game.planets[String(s.from)].name
 	Game.queue_save()
 	Game.prologue_event.emit(what)
 
@@ -255,6 +318,8 @@ static func take_due() -> String:
 			d = "free"
 		elif step() == "sabotage":
 			d = "sabotage"
+		elif step() == "noticed":
+			d = "noticed"
 		elif step() == "foothold" and bool(s.get("called", false)):
 			d = "comms"
 	return d
@@ -279,12 +344,135 @@ static func begin_war() -> void:
 	Game.changed.emit()
 
 
+## The retaliation (v0.50): the story has played, a fleet gathers at the
+## nearest Separatist world and comes for Anaxes in RETALIATE_TURNS turns.
+static func dig_in() -> void:
+	var s := state()
+	var from := String(s.get("from", ""))
+	if from == "":
+		from = nearest_enemy()
+		s.from = from
+	if from != "":
+		Game.flags["retaliate_from"] = Game.planets[from].name
+	if _retaliation().is_empty() and from != "":
+		var ships := []
+		for k in RETALIATION:
+			ships.append({"kind": k})
+		Game.add_army({"name": "Retaliation fleet", "squads": [], "ships": ships, "retaliation": true}, Game.CIS, from)
+	s.step = "dig_in"
+	s.attack_at = Game._now() + RETALIATE_TURNS * Game.TICK_SECONDS
+	if from != "":
+		Game._log("A Separatist fleet is gathering at %s to take Anaxes back." % Game.planets[from].name)
+	Game.changed.emit()
+
+
+## The Separatist world closest to Anaxes (where the retaliation comes from).
+static func nearest_enemy() -> String:
+	var home: Vector2 = Game.planets[HOME].pos
+	var best := ""
+	var best_d := INF
+	for pid in Game.planets:
+		var p: Dictionary = Game.planets[pid]
+		if p.owner != Game.CIS or Game.is_station(pid):
+			continue
+		var d: float = (p.pos as Vector2).distance_to(home)
+		if d < best_d:
+			best_d = d
+			best = pid
+	return best
+
+
+static func _retaliation() -> Dictionary:
+	for a in Game.armies:
+		if a.faction == Game.CIS and a.get("retaliation", false):
+			return a
+	return {}
+
+
+## The retaliation fleet is over Anaxes: the defence tutorial. Returns the
+## battle key.
+static func start_defence() -> String:
+	if Game.battles.has(HOME):
+		return HOME
+	var a := _retaliation()
+	if a.is_empty():
+		dig_in()
+		a = _retaliation()
+	if a.is_empty():
+		return ""
+	a.planet = HOME
+	a.path = []
+	a.erase("hop")
+	for r in Game.armies_at(HOME, Game.REPUBLIC):
+		if r.get("ship", "") != "":
+			r.erase("hull")
+			r.path = []
+	var b: Dictionary = Game.space.start_at(HOME, "defence")
+	b.tutorial = true
+	b.lesson = "defence"
+	b.no_calls = true
+	b.no_relief = true
+	b.speed = SPACE_SPEED
+	b.seen = Game.play_secs
+	Game.space._log(b, "Sgt Hunker: \"Here they come, sir. Hold the line!\"")
+	state().step = "defend"
+	Game.changed.emit()
+	return HOME
+
+
+## You opened Anaxes' defence plan (the dig-in checklist).
+static func saw_plan() -> void:
+	var s := state()
+	if step() in ["dig_in", "defend"] and not bool(s.get("plan_seen", false)):
+		s.plan_seen = true
+		Game.changed.emit()
+
+
+## Anything built in Anaxes' orbit slots (the dig-in checklist).
+static func orbit_built() -> bool:
+	return Game.orbitals(HOME).any(func(o): return String(o.get("kind", "")) != "")
+
+
+## Turns until a time on the war's clock, for the checklist.
+## The opening is waiting on something turns away: the supply shuttle
+## (runner) or the Separatist fleet (dig_in). NEXT TURN works then.
+static func waiting() -> bool:
+	return step() in ["runner", "dig_in"] and _wait_at() > 0.0
+
+
+## How far into the current turn of that wait the clock is (the clock bar).
+static func wait_progress() -> float:
+	var at := _wait_at()
+	if at <= 0.0 or not waiting():
+		return 0.0
+	var left := at - Game._now()
+	if left <= 0.0:
+		return 1.0
+	return 1.0 - fposmod(left, Game.TICK_SECONDS) / Game.TICK_SECONDS if fposmod(left, Game.TICK_SECONDS) > 0.0 else 0.0
+
+
+static func _wait_at() -> float:
+	match step():
+		"runner":
+			return float(state().get("runner_at", 0.0))
+		"dig_in":
+			return float(state().get("attack_at", 0.0))
+	return 0.0
+
+
+static func turns_until(at: float) -> String:
+	var n := maxi(1, int(ceil((at - Game._now()) / Game.TICK_SECONDS)))
+	return "1 turn" if n == 1 else "%d turns" % n
+
+
 ## Why a ship can't leave yet (Game.move_army).
 static func stay_line() -> String:
 	if step() in ["rescue", "setup", "sabotage"]:
 		return "Sgt Hunker: \"We're parked in the Bastion's hangar, sir. Nobody's flying anywhere till the Admiral says so.\""
-	if step() in ["outpost", "foothold"]:
+	if step() in ["outpost", "foothold", "runner"]:
 		return "Sgt Hunker: \"Not a drop of fuel for a jump, sir. We're not going anywhere till help comes.\""
+	if step() in ["noticed", "dig_in", "defend"]:
+		return "Commander Minks: \"They're coming for Anaxes, sir. We hold it first.\""
 	return "Commander Minks: \"Anaxes first, sir. Then the rest of the galaxy.\""
 
 
@@ -295,18 +483,36 @@ static func objectives() -> Array:
 	var st := step()
 	if st == "setup":
 		return [{"text": "Get set up aboard the Bastion. When you're ready, tell Commander Minks to start the search for the chip's schematics", "done": false, "act": "talk_minks"}]
-	if st in ["", "rescue", "sabotage", "outpost", "free"]:
+	if st in ["", "rescue", "sabotage", "outpost", "free", "noticed"]:
 		return []
+	if st in ["dig_in", "defend"]:
+		# The defence lesson (v0.50).
+		var from := String(s.get("from", ""))
+		var where: String = Game.planets[from].name if Game.planets.has(from) else "their nearest world"
+		var d := [
+			{"text": "Build a defence in Anaxes' orbit: open Anaxes and pick satellites or a minefield", "done": orbit_built(), "act": "open_home"},
+			{"text": "Look over Anaxes' defence plan: formation and where each ship waits", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
+		]
+		if st == "dig_in":
+			d.append({"text": "Hold Anaxes: the fleet from %s arrives in %s" % [where, turns_until(float(s.get("attack_at", 0.0)))], "done": false, "act": ""})
+		else:
+			d.append({"text": "Hold Anaxes against the fleet from %s" % where, "done": false, "act": "watch"})
+		return d
 	var out := [
 		{"text": "Hear what Lt. Rook found in the outpost's computer core", "done": bool(s.intel), "act": "talk_rook"},
 		{"text": "Build on the outpost's pad: open Anaxes and pick a building", "done": bool(s.built), "act": "open_home"},
 	]
 	var ready: bool = bool(s.intel) and bool(s.built)
-	out.append({"text": "Have Pte Chime call for help on the outpost's comms tower" if ready else "Then: call for help on the outpost's comms tower",
+	out.append({"text": "Have Pte Chime call the Republic on the outpost's tower (the droids can trace it)" if ready else "Then: call the Republic on the outpost's comms tower",
 		"done": bool(s.called), "act": "talk_chime" if ready else ""})
 	if st == "foothold":
 		return out
-	out.append({"text": "Take back the sky over Anaxes with Sgt Hunker", "done": st in ["board", "free"], "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
+	if st == "runner":
+		out.append({"text": "A supply shuttle is slipping through the blockade: here in %s" % turns_until(float(s.get("runner_at", 0.0))), "done": false, "act": ""})
+		return out
+	out.append({"text": "Supplies and two troopers are in", "done": true, "act": ""})
+	out.append({"text": "Board the Mixoo-1 with Sgt Hunker, meet the Steadfast and take back the sky", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
+
 	if st == "board":
 		out.append({"text": "Board the crippled frigate (or have her stripped)", "done": false, "act": "prizes"})
 	return out
@@ -315,6 +521,8 @@ static func objectives() -> Array:
 static func title() -> String:
 	if step() == "setup":
 		return "ABOARD THE BASTION"
+	if step() in ["dig_in", "defend"]:
+		return "HOLD ANAXES"
 	return "FIRST MISSION · ANAXES"
 
 
@@ -372,9 +580,9 @@ static func _rook() -> Dictionary:
 	n.start = {"say": ["Sir. Their computer core was half wiped. Droids are sloppy about backups.",
 		"Deployment orders. This lot landed four days ago. Four. They've barely unpacked.",
 		"And their navy over Anaxes? One Munificent frigate, two vulture wings and a gun platform. That's the whole blockade.",
-		"They think nobody's coming for this world."],
-		"opts": [["\"Then we show them somebody is.\"", "!pro_intel>show", 2], ["\"Could we take them with what we have?\"", "!pro_intel>what", 0]]}
-	n.show = {"say": ["That's the idea, sir. But not with the Mixoo-1 alone. She's a corvette with a cough.",
+		"I looked for that mark on your chip too, sir. The eye. Nothing. Whoever made it doesn't sign their work for droids."],
+		"opts": [["\"Then we show them somebody's coming.\"", "!pro_intel>show", 2], ["\"Could we take them with what we have?\"", "!pro_intel>what", 0]]}
+	n.show = {"say": ["That's the idea, sir. But not with the Mixoo-1 alone. She's a frigate with a cough.",
 		"We need a real ship. This outpost has a long-range tower, though. Droid kit, but it reaches.",
 		"Chime's the one to make it work. Get us dug in here first, then talk to him."],
 		"opts": [["\"Good work, Lieutenant.\"", "", 1]]}
@@ -388,20 +596,21 @@ static func _rook() -> Dictionary:
 static func _chime() -> Dictionary:
 	var n := {}
 	n.start = {"say": ["Sir! Rook says we need a ship. I've been poking at the outpost's comms tower.",
-		"It's droid kit, but it's long-range. With some coaxing it'll reach the relay at Corellia.",
-		"Once. Maybe twice. Then the droids trace it, and their towers are built to fry themselves when that happens.",
+		"It's droid kit, but it's long-range. With some coaxing it'll reach a Republic relay, and I can put the call on the Mixoo-1's holotable.",
+		"One problem. The moment we transmit, the droids can trace it back here. Their towers are built to fry themselves when that happens, too.",
 		"vale|Which is why the request must be correctly formatted.",
-		"...Ready when you are, sir."],
+		"...So it's one call, and they'll know exactly where we are. Ready when you are, sir."],
 		"opts": [["\"Make the call, Chime.\"", "!pro_call>", 1], ["\"Not yet.\"", "", 0]]}
 	return {"id": "chat", "title": "The comms tower", "nodes": n}
 
 
 static func _hunker() -> Dictionary:
 	var n := {}
-	n.start = {"say": ["Sir! The Steadfast's crew says she's ready. The Mixoo-1's ready. I'm ready. I was born ready. Well. Decanted ready.",
-		"One Venator and our little corvette against a frigate, two vulture wings and a gun platform.",
+	n.start = {"say": ["Sir! Tanks are full, the Steadfast's waiting at the edge of the system, and I'm ready. I was born ready. Well. Decanted ready.",
+		"We take the Mixoo-1 up with the whole team aboard, meet the Steadfast on the way, and hit the blockade together.",
+		"One Venator and our little frigate against a Munificent, two vulture wings and a gun platform.",
 		"I'll be on the comm the whole way, so if you've never fought a space battle, don't worry. I'll talk you through it."],
-		"opts": [["\"Let's take back our sky.\"", "!pro_skies>", 2], ["\"Give me a minute first.\"", "", 0]]}
+		"opts": [["\"Board the Mixoo-1. Let's take back our sky.\"", "!pro_skies>", 2], ["\"Give me a minute first.\"", "", 0]]}
 	return {"id": "chat", "title": "Take back the sky", "nodes": n}
 
 

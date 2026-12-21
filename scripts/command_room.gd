@@ -1612,16 +1612,20 @@ func _build_hud() -> void:
 	cb.add_child(_core_count)
 	_core_badge = cb
 
-	# The war's clock (v0.48): turn, day, pause, speeds, next turn. Top
-	# middle, under the war strip.
+	# The war's clock (v0.48): turn, day, pause, speeds, next turn. Under
+	# the war strip, centred in the gap between the mission checklist (left)
+	# and the side panel's tab (v0.50: centred on the screen it ran over the
+	# checklist).
+	var clock_box := CenterContainer.new()
+	clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_box.anchor_right = 1
+	clock_box.offset_left = 392 + 8
+	clock_box.offset_right = -330 - 30 - 8
+	clock_box.offset_top = 90
+	clock_box.offset_bottom = 150
+	root.add_child(clock_box)
 	_clock_ui = TimeControls.new()
-	_clock_ui.anchor_left = 0.5
-	_clock_ui.anchor_right = 0.5
-	_clock_ui.offset_top = 90
-	_clock_ui.offset_left = -150   # centred on the map, left of the side panel
-	_clock_ui.offset_right = -150
-	_clock_ui.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	root.add_child(_clock_ui)
+	clock_box.add_child(_clock_ui)
 
 	# The first mission on Anaxes (Prologue): a checklist, top left.
 	_mission = PanelContainer.new()
@@ -1967,7 +1971,7 @@ func _refresh_hud() -> void:
 	var opening: bool = Prologue.active()
 	if opening and selected_planet == Game.HOME:
 		# The first mission: an outpost behind their lines, not a world yet.
-		var sky := "THE SKY IS OURS" if Prologue.step() in ["board", "free"] else "THE DROIDS HOLD THE SKY"
+		var sky := "THE SKY IS OURS" if Prologue.step() in ["board", "noticed", "dig_in", "free"] else "THEY'RE COMING BACK FOR IT" if Prologue.step() == "defend" else "THE DROIDS HOLD THE SKY"
 		status = "[color=#f08a24][b]A FOOTHOLD[/b][/color]  [color=#8796ab]·  %s[/color]" % sky
 	_panel_body.text = status
 	_planet_facts(selected_planet)
@@ -1982,7 +1986,7 @@ func _refresh_hud() -> void:
 		var bb := UITheme.button("⚔ Space battle · %s left" % GS.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
 		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_army_list.add_child(bb)
-	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and not opening:
+	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and (not opening or Prologue.step() in ["dig_in", "defend"]):
 		var db := UITheme.button("◈ Defence plan", func(): defence_requested.emit(selected_planet))
 		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
@@ -2066,7 +2070,7 @@ func _refresh_mission() -> void:
 		var act := String(o.act)
 		if o.done or act == "":
 			continue
-		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes"}.get(act, "Go")
+		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan"}.get(act, "Go")
 		var b := UITheme.button(what, func(): _mission_act(act))
 		b.add_theme_color_override("font_color", UITheme.GOLD)
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -2085,6 +2089,8 @@ func _mission_act(act: String) -> void:
 			space_requested.emit(Game.HOME)
 		"prizes":
 			prize_requested.emit()
+		"defence_plan":
+			defence_requested.emit(Game.HOME)
 
 
 ## Fold the side panel away (false) or bring it back (true).

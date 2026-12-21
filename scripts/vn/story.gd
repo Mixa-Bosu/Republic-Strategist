@@ -44,7 +44,8 @@ extends RefCounted
 ##                                     [fx bolts red left] to fly right to left). [fx off] clears them.
 ##   [sfx explosion -4]                play assets/audio/sfx/explosion.wav, 4 dB quieter
 ## The MOTION button in a story turns shake, zoom, slides and particles off.
-##   Captain: Hello there.             a line spoken by a character (id from data/characters.json or any name)
+##   Captain: Hello there.             a line spoken by a character (id from data/characters.json or any name);
+##                                     {flag} in a line shows that story flag's value (Game.flags)
 ##   The hangar hums with engines.     narration (no speaker)
 ##   ? Where do we strike first?       start a choice
 ##   - Christophsis -> strike_christ   an option and the label it jumps to

@@ -1,0 +1,28 @@
+# The retaliation is beaten (v0.50): Anaxes is yours and the war begins.
+# Cider wants you in the Mixoo-1's med bay next (v0.51).
+[cine orbit ships=fleet planet=green]
+[music music/music_command]
+[sfx explosion -2]
+[flash orange 0.9]
+[shake 12 0.7]
+The last of the fleet from {retaliate_from} turns tail and runs for hyperspace. The sky over Anaxes belongs to the Republic, and this time it's staying that way.
+[show hunker neutral right]
+Hunker: Orbit's ours, sir! Not a single clanker left up here. Well. Bits of clankers. Lots of bits.
+[show minks neutral left]
+Minks: The garrison down south saw it. The droids on the ground are pulling out of Anaxes. They know they can't hold it with us overhead.
+Minks: It's yours, General. A world, a Venator, a company. Small one. But ours.
+[zoom 1.14 8 left]
+Minks: The Admiral would have liked this.
+[hide hunker]
+[zoom 1 1.2]
+[show cider neutral right]
+Cider: Sir, now we're not running for our lives... I'd like you in the Mixoo-1's med bay. The full scanner. It drinks power, but we've got power to spare now.
+Cider: That basic scan told me what the chip looks like. The full one might tell me what it's doing.
+[hide cider]
+[show chime painted right]
+Chime: And one more thing, sir. That outpost tower's dead, so we're deaf out here again.
+Chime: But give me some time and enough salvage, and I'll rig a long-range array on the Mixoo-1 herself. Then we can call Kamino for fresh troopers, whenever we can pay for them.
+Minks: Do it, Chime. Every company gets rebuilt one trooper at a time.
+[zoom 1.08 12]
+Minks: Let's get to work, General. Dawnbreaker Company is with you.
+[end]

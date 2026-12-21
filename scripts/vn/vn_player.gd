@@ -481,6 +481,10 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- pieces
 
 func _say(who: String, text: String) -> void:
+	# {flag} in a line is that story flag's value (v0.50: "{retaliate_from}").
+	if text.contains("{"):
+		for k in Game.flags:
+			text = text.replace("{%s}" % k, str(Game.flags[k]))
 	var info: Dictionary = _characters.get(who.to_lower(), {})
 	var display: String = info.get("name", who)
 	_name_plate.visible = display != ""
