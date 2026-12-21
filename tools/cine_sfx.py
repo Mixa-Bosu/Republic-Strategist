@@ -6,6 +6,9 @@
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
 hyper_exit     a ship dropping out of hyperspace: the crack, then the boom
 cruiser_pass   a capital ship's engines going by, low and long
+gear_click     kit snapping home: a helmet seal, a hand on a strap (v0.47)
+wrist_beeps    a wrist comlink's four lights coming on
+cell_load      a power cell slapped into a blaster, and its charge waking
 """
 import os
 import wave
@@ -103,7 +106,65 @@ def cruiser_pass():
     save("cruiser_pass", out, 0.8)
 
 
+def _burst(n, lo, hi, decay, seed):
+    """A short knock of band-limited noise, dying away over `decay` seconds."""
+    t = np.arange(n) / RATE
+    return shaped_noise(n, lambda f: band(f, lo, hi), seed) * np.exp(-t / decay)
+
+
+def gear_click():
+    secs = 0.28
+    n = int(RATE * secs)
+    t = np.arange(n) / RATE
+    out = np.zeros(n)
+    # Two hard little knocks close together (catch, then lock) over a soft thump.
+    for at, gain, seed in [(0.012, 1.0, 3), (0.062, 0.7, 4)]:
+        k = int(at * RATE)
+        m = n - k
+        out[k:] += _burst(m, 1400, 5200, 0.011, seed) * gain
+        tt = np.arange(m) / RATE
+        out[k:] += np.sin(2 * np.pi * 2350 * tt) * np.exp(-tt / 0.02) * 0.22 * gain
+    out += np.sin(2 * np.pi * (150 * t - 260 * t ** 2)) * np.exp(-t / 0.045) * 0.5
+    save("gear_click", out, 0.7)
+
+
+def wrist_beeps():
+    step = 0.126          # the lights come on this far apart (CineLaat's wrist beat)
+    secs = step * 3 + 0.2
+    n = int(RATE * secs)
+    out = np.zeros(n)
+    for i, hz in enumerate([1245, 1397, 1568, 1865]):
+        k = int(i * step * RATE)
+        m = int(0.07 * RATE)
+        tt = np.arange(m) / RATE
+        env = np.clip(tt / 0.004, 0, 1) * np.exp(-tt / 0.03)
+        out[k:k + m] += (np.sin(2 * np.pi * hz * tt) + 0.25 * np.sin(2 * np.pi * hz * 2 * tt)) * env
+    save("wrist_beeps", out, 0.45)
+
+
+def cell_load():
+    secs = 0.9
+    n = int(RATE * secs)
+    t = np.arange(n) / RATE
+    # The slap: a dull knock with a metal edge.
+    out = np.sin(2 * np.pi * (120 * t - 150 * t ** 2)) * np.exp(-t / 0.06) * 0.9
+    out += _burst(n, 900, 3800, 0.014, 8) * 0.8
+    k = int(0.05 * RATE)
+    out[k:] += _burst(n - k, 2000, 6000, 0.008, 9) * 0.45
+    # The charge waking: a whine that climbs and settles.
+    a = np.clip((t - 0.07) / 0.5, 0, 1)
+    hz = 320 + 1150 * (1 - (1 - a) ** 2.2)
+    phase = 2 * np.pi * np.cumsum(hz) / RATE
+    whine = (np.sin(phase) + 0.3 * np.sin(2 * phase) + 0.12 * np.sin(3 * phase))
+    whine *= np.clip((t - 0.07) / 0.08, 0, 1) * np.clip((secs - t) / 0.3, 0, 1) * 0.2
+    out += whine
+    save("cell_load", out, 0.75)
+
+
 if __name__ == "__main__":
     gunship_ride()
     hyper_exit()
     cruiser_pass()
+    gear_click()
+    wrist_beeps()
+    cell_load()

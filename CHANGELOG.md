@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.47 (Dec 21): Lock and load, and the clones jump out onto the map
+Casper: "keep the current LAAT scene as a backup in case we need to revert to it, its perfect as is but I just want to see if we can make it any better. Can we, after the first shot of the LAAT coming into frame, get a shot of the clones 'locking and loading' before it shows them in the LAAT [...] And then when landing, when the LAAT 'drops' them off on the map, can we get something animated there [...] the clones hopping out of the LAAT, rifles ready and running forward to cover". He sent two clips to go by: the ARC troopers gearing up in the 2003 Clone Wars, and the landing on Umbara.
+- **Lock and load.** After the gunship comes out of the cloud, and before the look in at the men on their straps, there are four quick close-ups of your own clones getting ready:
+  - a helmet comes up from his kit and round to the light;
+  - a forearm comes up across a chest and the four green lights of a wrist comlink come on one by one;
+  - a power cell is slapped into a rifle, its charge light wakes blue, and the rifle comes up across his chest;
+  - a hand closes on a strap, which is where the next shot finds them all.
+  These four are lit harder than the rest of the ride (real sunlight through the doors, the roof's shadow over the bay) so the little lights carry. They take 4.7 seconds, so the ride is about 23 seconds now. Each has its sound: a click, four beeps, the cell going home. A click or a key still skips the ride.
+- **The landing on the map.** A battle on open ground now opens on the gunship herself. She comes down beside your edge of the field, flares, and hovers just off the ground in her own dust with the bay lamp green. The detachment jumps out of her door one after another, the ones with the furthest to go first, and runs to its tiles with rifles up, round whatever cover stands in the way, then drops to a knee facing the enemy. She lifts and climbs away. The camera watches her come down from off her nose, cuts to low on the ground in front of her door as they jump and run past it, then lifts to where the battle is played from.
+  - It runs 5.5 to 7.5 seconds depending on how many clones land, with black bars and no panels until they are down. A click or a key skips it: everyone is at his tile at once.
+  - The ground she hovers over is levelled, and nothing is built or grown on it (rocks, trees, fort buildings, Kamino's tanks, the snow cliffs).
+  - Battles indoors (a ship's deck, a corridor) are as they were.
+- **The old ride is kept as a backup.** Dev menu > CUTSCENES > "Gunship ride: new / classic" switches to the v0.46.3 ride and the old fly-over, which are untouched, and back. The game remembers the pick. To change what plays when nobody has picked, it is one word in the code (`CineLaat.DEFAULT_STYLE`).
+- Under the hood: clones can be posed by a cutscene frame by frame now (a hand that reaches for a point, a rifle pointed where the shot wants it), which is what the close-ups are made of. Later scenes can use it.
+
 ## v0.46.3 (Dec 21): Fleets arrive together, lone ships get their own scene
 Casper: "Remove the two front lights, make it so any ship you bring in your fleet move will be in the opening cutscene and any ships you bring on their own just have their own cutscene".
 - **The Venator's two bow lights are gone.** The rest of her lights are as they were.

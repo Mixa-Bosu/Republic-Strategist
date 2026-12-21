@@ -196,6 +196,9 @@ func _ready() -> void:
 		["Chime home now", _dev_envoy_home, "Chime is back in the hub right away (the first time, with the Senate's Information Office brief)."],
 		["Finish campaigns now", _dev_campaigns_now, "Every holonet campaign Chime is running finishes now, with all its reputation."],
 	])
+	_section(body, "CUTSCENES (v0.47)", [
+		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered."],
+	])
 	_section(body, "MUSIC (your own tracks)", [
 		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub) or music_menu (title), .mp3, .ogg or .wav, and it plays instead of ours. It never goes to GitHub."],
 		["Reload music", _reload_music, "Starts the current track again, so a file you just dropped in plays straight away."],
@@ -795,6 +798,15 @@ func _dev_campaigns_now() -> String:
 		n += 1
 	Holonet.tick(Game._now(), false)
 	return "%d campaign%s finished." % [n, "" if n == 1 else "s"]
+
+
+## Casper, Dec 21: the v0.46.3 gunship ride is kept as a backup to go back to.
+func _dev_ride() -> String:
+	var classic := CineLaat.style() != "classic"
+	CineLaat.set_style("classic" if classic else "full")
+	if classic:
+		return "Gunship ride: CLASSIC. The v0.46.3 ride, and the gunship flies over the field as it did."
+	return "Gunship ride: NEW. Lock and load on the way down; on the map the clones jump out and run to their places."
 
 
 func _open_music() -> String:

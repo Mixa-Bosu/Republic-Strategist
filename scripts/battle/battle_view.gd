@@ -37,6 +37,14 @@ var _mast_at := Vector2i(-1, -1)   # the wall corner the comms mast stands on
 var _outpost := []            # v0.44: fort buildings planned around the field (see _plan_outpost)
 var _tweens: Array[Tween] = []   # effects in flight (killed when the field is rebuilt)
 var _roots_mats := {}         # pine-root material name -> its cut-out version, or null (v0.43.1)
+## The landing that opens a field battle (v0.47; Casper, Dec 21): the
+## gunship hovers beside the field and the detachment jumps out and runs to
+## its places. `drop` is set while it plays; `landed` fires when it is over.
+signal landed
+var drop: DropOff
+var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
+var _grid: Array = []
+var _prop_cells := {}
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -96,6 +104,12 @@ func _clear() -> void:
 	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
+	if drop != null and is_instance_valid(drop):
+		drop.playing = false
+		drop.queue_free()
+	drop = null
+	_lz = {}
+	_overlay.visible = true
 
 
 ## A tween bound to the view that _clear() can stop.
@@ -127,9 +141,22 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_noise.set_meta("indoor", true)
 	_compound_rect = compound.get("rect", Rect2i()) if not compound.is_empty() else Rect2i()
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
+	# Where the gunship lands the detachment (v0.47): beside the field, level
+	# with their places. Nothing is built or grown on that ground.
+	_grid = grid
+	if not indoor and CineLaat.style() == "full":
+		var sum := 0.0
+		var n := 0
+		for u in units:
+			if u.side == Game.REPUBLIC:
+				sum += (u.cell.y - (rows - 1) / 2.0) * CELL
+				n += 1
+		if n > 0:
+			_lz = DropOff.zone(cols, rows, CELL, sum / n)
 	_outpost = [] if indoor else _plan_outpost(rng)
 	if not indoor:
 		_level_compound()
+		_level_lz()
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -145,6 +172,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	var prop_at := {}
 	for p in props:
 		prop_at[p.cell] = true
+	_prop_cells = prop_at
 	for x in cols:
 		for y in rows:
 			var c := Vector2i(x, y)
@@ -189,9 +217,6 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_props.append(_make_prop(p))
 	for u in units:
 		_add_unit(u)
-	if not indoor:
-		_fly_in(units)
-		_flyby_timer = randf_range(6.0, 12.0)
 
 	_cam_target = Vector3(3.0, 0, 1.0)
 	_cam_yaw = 0.0
@@ -199,10 +224,57 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_cam_dist = 28.0
 	_update_camera()
 	camera.make_current()
+	if not indoor:
+		_flyby_timer = randf_range(6.0, 12.0)
+		if not _lz.is_empty():
+			# The landing: she hovers, they jump out and run to their places.
+			drop = DropOff.new()
+			add_child(drop)
+			if drop.begin(self, units, _lz, _run_free):
+				_overlay.visible = false
+				drop.finished.connect(_on_landed)
+				return
+			drop.queue_free()
+			drop = null
+		_fly_in(units)
 	# Swoop down onto the field.
 	var start_d := _cam_dist + 14.0
 	var tw := _tw().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(d: float): _cam_dist = d; _update_camera(), start_d, _cam_dist, 1.6)
+
+
+func _on_landed() -> void:
+	drop = null
+	_overlay.visible = true
+	landed.emit()
+
+
+## Is the landing still playing?
+func landing() -> bool:
+	return drop != null and is_instance_valid(drop) and drop.playing
+
+
+func skip_landing() -> void:
+	if landing():
+		drop.skip()
+
+
+## Can a clone run across this tile on his way in from the gunship?
+func _run_free(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(_grid[c.x][c.y]) == 0 and not _prop_cells.has(c)
+
+
+## Level the ground the gunship hovers over and the detachment runs across.
+func _level_lz() -> void:
+	if _lz.is_empty():
+		return
+	var pd := DropOff.pad(_lz)
+	var sum := 0.0
+	for dz in [-4.0, 0.0, 4.0]:
+		sum += Terrain.height(_noise, float(_lz.edge), float(_lz.z) + dz, _flat)
+	var pads: Array = _noise.get_meta("pads", [])
+	pads.append({"c": pd.c, "half": pd.half, "level": sum / 3.0})
+	_noise.set_meta("pads", pads)
 
 
 ## Part 6: the fight is aboard their ship. The deck comes from ShipDeck (the
@@ -330,6 +402,8 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 			continue
 		p.y = ground_height(p.x, p.z) - 0.3
 		var big := rng.randf_range(4.0, 16.0) if rng.randf() < 0.6 else rng.randf_range(1.0, 2.0)
+		if DropOff.keep_clear(_lz, p, 6.0 if big > 3.0 else 2.0):
+			continue
 		# Keep the camera side low so giant spires don't block the view.
 		if p.z > 0.0:
 			big = minf(big, rng.randf_range(1.0, 3.6))
@@ -368,9 +442,8 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 		var n := _rock(rng, [kind], 0.0)
 		var ang := rng.randf() * TAU
 		var p := Vector3(cos(ang) * _flat.x * rng.randf_range(1.2, 2.4), 0, sin(ang) * _flat.y * rng.randf_range(1.2, 2.4))
-		if absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0:
-			continue
-		if _on_pad(p, 4.0):
+		if (absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0) or _on_pad(p, 4.0) or DropOff.keep_clear(_lz, p, 5.0):
+			n.free()
 			continue
 		if kind == "rock_c":
 			EnvProps.fit_width(n, rng.randf_range(4.0, 9.0))
@@ -385,7 +458,7 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 		n.scale = Vector3.ONE * rng.randf_range(0.45, 0.8)
 		var ang := rng.randf() * TAU
 		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
-		if _on_pad(p, 8.0):
+		if _on_pad(p, 8.0) or DropOff.keep_clear(_lz, p, 8.0):
 			n.free()
 			continue
 		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.6, 0)
@@ -416,9 +489,8 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 			else:
 				var ang := rng.randf() * TAU
 				p = Vector3(cos(ang) * _flat.x * rng.randf_range(1.05, 2.3), 0, sin(ang) * _flat.y * rng.randf_range(1.05, 2.3))
-				if absf(p.x) < inner.x and absf(p.z) < inner.y:
-					continue
-				if _on_pad(p, 0.5):
+				if (absf(p.x) < inner.x and absf(p.z) < inner.y) or _on_pad(p, 0.5) or DropOff.keep_clear(_lz, p, 0.5):
+					n.free()
 					continue
 			match kind:
 				"succulent":
@@ -689,6 +761,9 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 	var hz := rows * CELL * 0.5
 	# Keep clear of the field, so levelling a pad doesn't tilt the edge tiles.
 	var taken: Array[Rect2] = [Rect2(-hx - 4.0, -hz - 4.0, hx * 2.0 + 8.0, hz * 2.0 + 8.0)]
+	if not _lz.is_empty():
+		# And clear of where the gunship comes down.
+		taken.append(Rect2(float(_lz.x) - 12.5, float(_lz.z) - 13.0, float(_lz.edge) - float(_lz.x) + 13.0, 27.0))
 	var pool: Array = EnvProps.FORT_BUILDINGS.duplicate()
 	for i in range(pool.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -789,6 +864,9 @@ func _lab_scenery(rng: RandomNumberGenerator) -> void:
 			at = Vector3(lerpf(-hx, hx, (i + rng.randf_range(0.2, 0.8)) / 4.0), 0, -(hz + rng.randf_range(2.5, 5.0)))
 		else:
 			at = Vector3((hx + rng.randf_range(2.5, 4.5)) * (-1.0 if i % 2 == 0 else 1.0), 0, rng.randf_range(-hz, hz * 0.3))
+		if DropOff.keep_clear(_lz, at, 2.5):
+			tank.free()
+			continue
 		at.y = ground_height(at.x, at.z) - 0.05
 		tank.position = at
 		tank.rotation.y = rng.randf() * TAU
@@ -854,6 +932,9 @@ func _snow_cliffs(rng: RandomNumberGenerator) -> void:
 		m.scale = Vector3.ONE * k
 		var ang := PI * 1.1 + i * 0.32 + rng.randf_range(-0.08, 0.08)   # the far side, away from the camera
 		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
+		if DropOff.keep_clear(_lz, p, 14.0):
+			m.free()
+			continue
 		m.position = p - Vector3(bx.get_center().x, bx.position.y, bx.get_center().z) * k + Vector3(0, ground_height(p.x, p.z) - 1.5, 0)
 		m.rotation.y = rng.randf() * TAU
 		_scenery.add_child(m)
@@ -1601,6 +1682,8 @@ func _draw_cone(im: ImmediateMesh, cone: Dictionary) -> int:
 # ================================================================ camera
 
 func _update_camera() -> void:
+	if landing():
+		return          # (the landing has the camera until the detachment is down)
 	var pitch := deg_to_rad(_cam_pitch)
 	var dir := Vector3(sin(_cam_yaw) * cos(pitch), sin(pitch), cos(_cam_yaw) * cos(pitch))
 	camera.position = _cam_target + dir * _cam_dist
@@ -1608,6 +1691,8 @@ func _update_camera() -> void:
 
 
 func camera_input(event: InputEvent) -> bool:
+	if landing():
+		return false
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = event.pressed
@@ -1636,6 +1721,8 @@ func _process(delta: float) -> void:
 		if _flyby_timer <= 0.0:
 			_flyby()
 			_flyby_timer = randf_range(14.0, 25.0)
+	if landing():
+		return
 	var pan := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Input.is_key_pressed(KEY_A): pan.x -= 1
 	if Input.is_key_pressed(KEY_D): pan.x += 1

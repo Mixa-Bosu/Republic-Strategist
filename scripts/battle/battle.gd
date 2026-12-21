@@ -296,6 +296,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_title.text = title
 	_hint.visible = tutorial
 	show()
+	_landing_begin()
 	# XCOM-style: your first clone is already in command.
 	var ready := fighters(Game.REPUBLIC).filter(func(m): return int(m.ap) > 0)
 	if player_turn and not ready.is_empty():
@@ -305,7 +306,78 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_refresh_ui()
 	# Nobody fit to fight? Then it's over before it starts.
 	if fighters(Game.REPUBLIC).is_empty() or fighters(Game.CIS).is_empty():
+		view.skip_landing()
 		_check_end(true)
+
+
+# ================================================================ the landing (v0.47)
+
+var _landing_cover: Control       # over everything while the gunship sets the detachment down
+var _landing_hid: Array = []      # [panel, its alpha] for everything hidden meanwhile
+
+## While the landing plays the screen is the picture's: black bars top and
+## bottom, no panels, no orders. A click or a key skips it.
+func _landing_begin() -> void:
+	# A landing that was cut off (a new battle began in mid-air) leaves nothing behind.
+	for e in _landing_hid:
+		if is_instance_valid(e[0]):
+			(e[0] as Control).modulate.a = float(e[1])
+	_landing_hid = []
+	if _landing_cover != null:
+		_landing_cover.hide()
+	if view == null or not view.landing():
+		return
+	busy = true
+	if _landing_cover == null:
+		_landing_cover = Control.new()
+		_landing_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_landing_cover.mouse_filter = Control.MOUSE_FILTER_STOP
+		_landing_cover.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+				view.skip_landing())
+		for top in [true, false]:
+			var bar := ColorRect.new()
+			bar.color = Color.BLACK
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			bar.anchor_right = 1.0
+			bar.anchor_top = 0.0 if top else 1.0 - Cinematic.BAR
+			bar.anchor_bottom = Cinematic.BAR if top else 1.0
+			_landing_cover.add_child(bar)
+		var skip := UITheme.label("CLICK TO SKIP", 13, Color(0.86, 0.9, 0.96, 0.75))
+		skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skip.anchor_left = 1.0
+		skip.anchor_right = 1.0
+		skip.anchor_top = 1.0
+		skip.anchor_bottom = 1.0
+		skip.offset_left = -220
+		skip.offset_right = -40
+		skip.offset_top = -46
+		skip.offset_bottom = -22
+		skip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_landing_cover.add_child(skip)
+		add_child(_landing_cover)
+		view.landed.connect(_landing_over)
+	move_child(_landing_cover, -1)
+	_landing_cover.modulate.a = 1.0
+	_landing_cover.show()
+	_landing_hid = []
+	for c in get_children():
+		if c is Control and c != _landing_cover:
+			_landing_hid.append([c, (c as Control).modulate.a])
+			(c as Control).modulate.a = 0.0
+
+
+func _landing_over() -> void:
+	busy = false
+	var tw := create_tween().set_parallel(true)
+	for e in _landing_hid:
+		if is_instance_valid(e[0]):
+			tw.tween_property(e[0], "modulate:a", float(e[1]), 0.45)
+	_landing_hid = []
+	if _landing_cover != null:
+		tw.tween_property(_landing_cover, "modulate:a", 0.0, 0.45)
+		tw.chain().tween_callback(_landing_cover.hide)
+	_refresh_ui()
 
 
 ## Perks that help the whole deployment.
@@ -2884,6 +2956,12 @@ func _after_action() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event.pressed or not event is InputEventKey:
+		return
+	if view.landing():
+		# Any key skips the landing; nothing else happens until they are down.
+		if not event.echo:
+			view.skip_landing()
+		get_viewport().set_input_as_handled()
 		return
 	var k: int = event.keycode
 	var free := player_turn and not busy

@@ -50,6 +50,9 @@ const POSES := {
 	# Riding a gunship (v0.46): one hand up on a strap (that arm reaches for
 	# hand_targets[0]), the rifle carried low in the other.
 	"strap": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.35, 0.8, 0.35), Vector3(-0.1, 1, 0.1)]},
+	# A cutscene drives the arms itself (v0.47, see `act`); this is what an
+	# arm does when the scene has nothing to say about it.
+	"act": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)]},
 }
 
 ## Casper's animations (v0.32): Mixamo clips he retargeted onto the clone
@@ -81,6 +84,18 @@ var _toe_rest := 0.0
 var pose := ""                ## story pose: "", "crossed", "behind", "lean", "console" or "strap" (overrides state)
 var ride := Vector2.ZERO      ## "strap" pose: how far the deck's roll (x) and pitch (y) lean him, in degrees
 var head_turn := 0.0          ## posed: degrees his head is turned (+ to his left)
+var head_nod := 0.0           ## posed: degrees his head is tipped down
+var strap_grip := 1.0         ## "strap" pose: how far the hand on the strap is closed (0 open, 1 a fist)
+## "act" pose (v0.47): a cutscene moves the arms itself, frame by frame.
+## Every key is optional:
+##   g, o       [upper arm, forearm] directions for the gun arm and the other arm (as in POSES)
+##   o_to       a point (world space) the other hand reaches for instead
+##   o_fingers  which way that hand's fingers lie (world space)
+##   o_elbow    which way its elbow bends (the model's own space)
+##   grip_o     how far that hand is closed (0 open, 1 a fist)
+##   gun        the barrel's direction in the model's own space; without it
+##              the rifle lies between the two fists
+var act := {}
 var armed := true             ## carries a blaster
 var _height := 1.8            ## how tall create() made him (sizes his blaster)
 var _model: Node3D
@@ -390,13 +405,14 @@ func _process(delta: float) -> void:
 	# Hips bob twice per stride; the body leans into a run and twists a little.
 	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
 	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (34.0 if pose == "lean" else 0.0)
-	_model.rotation.x = deg_to_rad(9.0 if pose == "lean" else (ride.y if pose == "strap" else 0.0)) * posed
-	_model.rotation.z = deg_to_rad(ride.x if pose == "strap" else 0.0) * posed
+	var riding := pose == "strap" or pose == "act"
+	_model.rotation.x = deg_to_rad(9.0 if pose == "lean" else (ride.y if riding else 0.0)) * posed
+	_model.rotation.z = deg_to_rad(ride.x if riding else 0.0) * posed
 	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0)
 	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
 	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0 + look * _look_dir * 10.0)
 	var look_down := {"lean": -6.0, "console": 8.0}.get(pose, 0.0) as float
-	_swing("head", -lean_fwd * 0.5 + look_down * posed + check * 22.0, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0 + look * _look_dir * 38.0 + head_turn * posed)
+	_swing("head", -lean_fwd * 0.5 + (look_down + head_nod) * posed + check * 22.0, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0 + look * _look_dir * 38.0 + head_turn * posed)
 
 	# Arms: blend between poses by direction.
 	var base := "hold" if armed else "relaxed"
@@ -421,6 +437,9 @@ func _process(delta: float) -> void:
 		if pose != "":
 			var pu := _pose_dir(pose, g, 0)
 			var pf := _pose_dir(pose, g, 1)
+			if pose == "act" and act.has(g):
+				pu = (act[g][0] as Vector3).normalized()
+				pf = (act[g][1] as Vector3).normalized()
 			if pose == "console" and g == "g":
 				# Idly sliding across the screen and tapping now and then.
 				var slide := sin(_t * 0.9) * 0.35 + sin(_t * 2.3) * 0.08
@@ -443,8 +462,14 @@ func _process(delta: float) -> void:
 		if not hand_targets.is_empty() and posed > 0.5 and _side.has(o):
 			# Elbow out to the side and a little forward, fingers up through the handle.
 			_reach(o, hand_targets[0], Vector3.UP, Vector3(float(_side[o]) * 0.85, 0.0, 0.5))
-		_grip("l", posed)
-		_grip("r", posed)
+		_grip(o, posed * strap_grip)
+		_grip(_gun_side, posed)
+	if pose == "act":
+		var o := "l" if _gun_side == "r" else "r"
+		if act.has("o_to") and posed > 0.5 and _side.has(o):
+			_reach(o, act.o_to, act.get("o_fingers", Vector3.ZERO), act.get("o_elbow", Vector3.ZERO))
+		_grip(o, posed * float(act.get("grip_o", 0.0)))
+		_grip(_gun_side, posed)
 	_place_gun()
 
 
@@ -678,6 +703,18 @@ func off_hand() -> String:
 	return "l" if _gun_side == "r" else "r"
 
 
+## His blaster (its barrel runs along -Z), or null: cutscenes hang lights on it.
+func gun_node() -> Node3D:
+	return _gun
+
+
+## Where one of his bones is, in world space (a BONES key such as "l_fore").
+func bone_pos(key: String) -> Vector3:
+	if _sk == null or not _bone.has(key):
+		return global_position
+	return _sk.global_transform * _sk.get_bone_global_pose(_bone[key]).origin
+
+
 ## Be in the story pose at once (cutscenes build a scene already under way).
 func snap_pose() -> void:
 	_w.pose = 1.0 if pose != "" else 0.0
@@ -720,13 +757,16 @@ func _place_gun() -> void:
 	var o := "l" if _gun_side == "r" else "r"
 	if not _bone.has(g + "_hand") or not _bone.has(o + "_hand"):
 		return
-	_gun.visible = _w.pose < 0.5 or pose == "strap"
+	var riding := pose == "strap" or pose == "act"
+	_gun.visible = _w.pose < 0.5 or riding
 	# (Animated rigs move their model about, so measure it live.)
-	var to_rig := _to_model if _player == null and pose != "strap" else global_transform.affine_inverse() * _sk.global_transform
+	var to_rig := _to_model if _player == null and not riding else global_transform.affine_inverse() * _sk.global_transform
 	var grip := _fist(g, to_rig)
-	if pose == "strap":
-		# One hand on the strap: the rifle hangs in the other, muzzle at the deck.
-		var low := (_model.transform.basis * Vector3(0.0, -0.8, 0.6)).normalized()
+	if pose == "strap" or (pose == "act" and act.has("gun")):
+		# One hand on the strap: the rifle hangs in the other, muzzle at the
+		# deck. (A cutscene's "act" says where the barrel points itself.)
+		var way: Vector3 = Vector3(0.0, -0.8, 0.6) if pose == "strap" else (act.gun as Vector3)
+		var low := (_model.transform.basis * way).normalized()
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		_gun.transform = Transform3D(held, grip - held * _grip_at)
 		return
