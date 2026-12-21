@@ -104,7 +104,7 @@ static func where(a: Dictionary) -> String:
 		return "Regrouping · jumps in %s" % GS.duration_text(maxf(0.0, float(a.recall.at) - GS._now()))
 	if Game.in_transit(a):
 		var dest: String = a.path[a.path.size() - 1]
-		return "En route to %s · %s" % [Game.planets[dest].name, GS.duration_text(Game.eta_seconds(a))]
+		return "En route to %s · %s" % [Game.planets[dest].name, Game.eta_text(a)]
 	if Game.planets.has(a.get("planet", "")):
 		return "At %s" % Game.planets[a.planet].name
 	return "Deep space"

@@ -82,10 +82,10 @@ func _ready() -> void:
 	scroll.add_child(body)
 
 	_section(body, "TIME", [
-		["Speed 1x", _speed, "Cycle the war clock: 1x, 2x, 5x, 10x."],
-		["Skip 1 hour", func(): return _skip(3600.0), "Jump the war clock forward an hour."],
-		["Skip 6 hours", func(): return _skip(6 * 3600.0), "Six hours forward: sieges, docks and upkeep all move on."],
-		["Skip 1 day", func(): return _skip(86400.0), "A whole day forward."],
+		["Speed: NORMAL", _speed, "Cycle the war clock's speed: slow, normal, fast, fastest (the same as the buttons in the top bar)."],
+		["Skip 1 turn", func(): return _skip(Game.TICK_SECONDS), "Jump the war clock forward one turn (10 minutes)."],
+		["Skip 6 turns", func(): return _skip(6 * Game.TICK_SECONDS), "Six turns (an hour) forward: sieges, docks and upkeep all move on."],
+		["Skip 1 day", func(): return _skip(86400.0), "A whole day (144 turns) forward."],
 	])
 	_speed_btn = body.get_child(0).get_child(1).get_child(0)
 	_test_box = VBoxContainer.new()
@@ -176,7 +176,7 @@ func _ready() -> void:
 	])
 	_section(body, "ORDERS & RADIO (v0.20)", [
 		["Ship awaiting orders", _to_edge, "Puts your first ship at the edge of the nearest Separatist world, waiting for orders. Close this menu and click it."],
-		["Catch-up radio", _catch_up, "Pretends you were away: a few things 'happened' and the team catches you up over the radio once you close this menu."],
+		["Catch-up radio", _catch_up, "A few things 'happened' while the map was covered: the team catches you up over the radio once you close this menu."],
 		["Radio sound", _play_radio, "Plays the radio key-up (B, slower, with static) that starts every transmission."],
 		["Dock delivery call", func(): return _radio("delivered"), "Pte Vale radios in a new clone at the dock (just the transmission)."],
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
@@ -382,7 +382,7 @@ func toggle() -> void:
 	if visible:
 		move_to_front()
 		_status.text = "" if Game.phase == "campaign" else "Start or continue a campaign first: most of these need one."
-		_speed_btn.text = "SPEED %dX" % int(GS.time_scale)
+		_speed_btn.text = "SPEED: %s" % Game.speed_name()
 
 
 func _section(parent: Control, title: String, items: Array) -> void:
@@ -442,14 +442,14 @@ func _my_worlds() -> Array:
 # ---------------------------------------------------------------- events
 
 func _speed() -> String:
-	var k: float = Game.cycle_dev_speed()
-	_speed_btn.text = "SPEED %dX" % int(k)
-	return "War clock at %dx." % int(k)
+	Game.set_speed(Game.speed % (Game.SPEEDS.size() - 1) + 1)
+	_speed_btn.text = "SPEED: %s" % Game.speed_name()
+	return "War clock: %s (%d game seconds a second)." % [Game.speed_name().to_lower(), int(Game.SPEEDS[Game.speed])]
 
 
 func _skip(secs: float) -> String:
-	GS.set_time_scale(GS.time_scale, GS._now() - Time.get_unix_time_from_system() + secs)
-	Game.catch_up(false)
+	Game.skip_clock(secs)
+	Game.catch_up()
 	return "Skipped %s." % GS.duration_text(secs)
 
 
@@ -471,7 +471,7 @@ func _offensive() -> String:
 	if Game.ai_op.is_empty():
 		return "The droids found nothing to attack."
 	Game.ai_op.launch = Game.turn
-	Game.catch_up(false)
+	Game.catch_up()
 	return "Offensive launched from %s towards %s." % [Game.planets[Game.ai_op.get("staging", "")].name if Game.ai_op.has("staging") else "their worlds",
 		Game.planets[Game.ai_op.get("target", "")].name if Game.ai_op.has("target") else "you"]
 
@@ -1135,9 +1135,9 @@ func _supplies() -> String:
 
 
 func _drop() -> String:
-	Game.last_drop_day = ""
-	Game.catch_up(false)
-	return "The daily supply drop is ready again."
+	Game.last_drop_day = "0"
+	Game.catch_up()
+	return "The daily supply drop came in."
 
 
 ## Fire a transmission with made-up but plausible details. Only the radio:

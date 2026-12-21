@@ -573,7 +573,7 @@ func _refresh_ships() -> void:
 			tint(e.node, e.mat)
 			e.col = col
 			e.eta.material_override = null
-		e.eta.text = "%s ▸" % GS.duration_text(Game.eta_seconds(a)) if Game.in_transit(a) else ""
+		e.eta.text = "%s ▸" % Game.eta_text(a) if Game.in_transit(a) else ""
 		e.flash = false
 		if a.faction == Game.REPUBLIC:
 			if a.get("interdicted", false):

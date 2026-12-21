@@ -42,11 +42,12 @@ var prizes: Control          # ships adrift: board, dice or strip (space overhau
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
-var _away_panel: PanelContainer
+var system_menu: SystemMenu   # save, load, exit (v0.48)
 var _ui: Control
 var _title: Control
 var _title_note: Label
 var _continue_btn: Button
+var _load_btn: Button
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _file_dialog: FileDialog
@@ -76,7 +77,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, _away_panel, brig, calls, prizes]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -200,6 +201,7 @@ func _ready() -> void:
 	room.prize_requested.connect(func(): prizes.open())
 	prizes.board_requested.connect(_board_prize)
 	Game.prize_adrift.connect(func(_pid: String):
+		Game.auto_pause("a crippled ship is adrift, waiting to be boarded.")
 		# Pops up over the command room, or as soon as you leave the space
 		# battle you were watching; otherwise the Prizes button waits.
 		if room.visible and not room.covered.call() and not space_view.is_open():
@@ -211,6 +213,7 @@ func _ready() -> void:
 		if battle != null and battle.visible and battle.planet_id == pid:
 			battle.pull_out())
 	Game.hunker_call.connect(func(k: String):
+		Game.auto_pause("Sgt Hunker needs a decision.")
 		# Pops up if you're watching that battle; otherwise the Hunker
 		# button in the top bar (and his radio call) waits for you.
 		if space_view.is_open() and space_view.key == k:
@@ -239,6 +242,19 @@ func _ready() -> void:
 
 	_build_title()
 	_build_prompt()
+	# The game menu (v0.48): save, load, exit. MENU in the top bar, the
+	# title's Load tile.
+	system_menu = SystemMenu.new()
+	_ui.add_child(system_menu)
+	system_menu.load_requested.connect(load_slot)
+	system_menu.exit_requested.connect(exit_to_title)
+	room.menu_requested.connect(func(): system_menu.open())
+	# The war's clock only runs while the map or a space battle is on screen
+	# with nothing over it (v0.48; Casper: "not real time").
+	Game.screen_blocked = _clock_blocked
+	Game.message.connect(func(t: String):
+		if t.begins_with("⏸") and space_view.is_open():
+			space_view._toast(t))
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -314,12 +330,27 @@ func _start_new_game() -> void:
 
 
 func continue_game() -> void:
-	if not Game.load_game():
-		_title_note.text = "Couldn't read the save. Start a new campaign?"
+	var newest := Saves.newest()
+	if newest.is_empty():
+		_title_note.text = "No save to continue. Start a new campaign?"
 		return
+	load_slot(String(newest.slot))
+
+
+## Load a save slot (title screen, the menu, F9) and pick the game up there.
+func load_slot(slot: String) -> void:
+	var data = Saves.read(slot)
+	var why := GS.save_problem(data)
+	if why != "":
+		if _title.visible:
+			_title_note.text = why
+		else:
+			room.toast(why)
+		return
+	_close_all()
+	Game.load_data(data)
 	_title.hide()
 	_resync_tracker()
-	Game.catch_up(true)
 	match Game.phase:
 		"tutorial":
 			start_tutorial()
@@ -327,9 +358,48 @@ func continue_game() -> void:
 			_travel()
 		_:
 			_enter_room(true)
-			_show_away()
-			# The team catches you up over the radio once the map is clear (v0.20).
-			room.play_catch_up()
+			room.toast("Loaded: %s. The war is paused: press ▶ or Space when you're ready." % Saves.read_meta(slot).get("name", "save"))
+
+
+## Everything that can be open over the map closes (before a load or an exit).
+func _close_all() -> void:
+	if space_view.is_open():
+		space_view.close()
+	for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail,
+			help_library, dev_menu, brig, calls, prizes, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+		if c != null and is_instance_valid(c) and c.visible:
+			c.hide()
+	if vn.visible:
+		vn.hide()
+		_after_vn = Callable()
+	_battle_queue.clear()
+
+
+## The menu's "Exit to title screen": saved already (last played).
+func exit_to_title() -> void:
+	_close_all()
+	Game.phase = "new"
+	Game.hold = false
+	_show_title()
+
+
+## The war's clock waits while anything but the map or a space battle is on
+## screen (a story, a ground battle, a conversation, a full-screen panel).
+func _clock_blocked() -> bool:
+	if _title.visible or vn.visible or battle.visible:
+		return true
+	if (loader != null and loader.visible) or (cinematic != null and cinematic.visible):
+		return true
+	if (system_menu != null and system_menu.visible) or (_alert != null and _alert.visible) or (_prompt != null and _prompt.visible):
+		return true
+	if space_view.is_open():
+		for c in [calls, prizes, hail, dialogue, dev_menu]:
+			if c != null and c.visible:
+				return true
+		return false
+	if room.visible:
+		return room.covered.call()
+	return true
 
 
 func start_tutorial() -> void:
@@ -386,6 +456,14 @@ func _on_vn_finished() -> void:
 	_after_vn = Callable()
 	if next.is_valid():
 		next.call()
+	# Every story beat is an autosave (v0.48), once the scene's results are in.
+	_autosave_soon("Story")
+
+
+func _autosave_soon(why: String) -> void:
+	await get_tree().process_frame
+	if Game.phase == "campaign" and not Game.hold:
+		Saves.autosave(why)
 
 
 ## The clock found your troops face to face with the enemy.
@@ -558,6 +636,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 	room.make_camera_current()
 	_report(pid, winner)
 	_next_battle()
+	_autosave_soon("After %s" % Game.place_name(pid))
 
 
 func _report(pid: String, winner: String) -> void:
@@ -571,13 +650,17 @@ func _on_space_battle(key: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
-	_show_alert("SPACE BATTLE", "Our ships are engaging over %s. It'll take hours: command it now or let your captains fight." % b.label,
+	_show_alert("SPACE BATTLE", "Our ships are engaging over %s. It'll take a while: command it now or let your captains fight." % b.label,
 		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
 
 
 func _on_arrived_hostile(id: int) -> void:
 	var a := Game.army_by_id(id)
-	if a.is_empty() or not room.visible:
+	if a.is_empty():
+		return
+	# A ship waits for orders at a hostile world: the war stops for you (v0.48).
+	Game.auto_pause("%s is waiting for orders at %s." % [a.name, Game.place_name(a.planet)])
+	if not room.visible:
 		return
 	room.selected_army = a
 	room.selected_planet = a.planet
@@ -749,6 +832,9 @@ func _input(event: InputEvent) -> void:
 		toggle_dev_menu()
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and _time_keys(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if _help and _help.visible and event.button_index != MOUSE_BUTTON_RIGHT:
 			_help.hide()
@@ -778,6 +864,60 @@ func _input(event: InputEvent) -> void:
 			_show_help(text, event.position)
 
 
+## The war's clock and saves from the keyboard (v0.48): Space pauses, + and -
+## change speed, F5 quicksaves, F9 quickloads. Only over the map or a space
+## battle, never while a panel that uses those keys is up or you're typing.
+func _time_keys(event: InputEventKey) -> bool:
+	if Game.phase != "campaign" or _title.visible:
+		return false
+	var map_up: bool = (room.visible and not room.covered.call()) or space_view.is_open()
+	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
+	if typing:
+		return false
+	match event.keycode:
+		KEY_SPACE:
+			if not map_up or _clock_blocked():
+				return false
+			Game.toggle_pause()
+			_clock_note()
+			return true
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+			if not map_up:
+				return false
+			Game.nudge_speed(1)
+			_clock_note()
+			return true
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			if not map_up:
+				return false
+			Game.nudge_speed(-1)
+			_clock_note()
+			return true
+		KEY_F5:
+			if not map_up or not Game.can_save():
+				return false
+			Saves.write(Saves.QUICK, Game.save_data())
+			_note("Quicksaved.")
+			return true
+		KEY_F9:
+			if not map_up or not Saves.exists(Saves.QUICK):
+				return false
+			load_slot(Saves.QUICK)
+			return true
+	return false
+
+
+func _clock_note() -> void:
+	_note("War clock: %s" % Game.speed_name().to_lower())
+
+
+func _note(text: String) -> void:
+	if space_view.is_open():
+		space_view._toast(text)
+	else:
+		room.toast(text)
+
+
 func _show_help(text: String, at: Vector2) -> void:
 	if _help == null:
 		_help = PanelContainer.new()
@@ -805,50 +945,6 @@ func _show_help(text: String, at: Vector2) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	_help.position = Vector2(clampf(at.x + 14, 8, vp.x - _help.size.x - 8), clampf(at.y + 14, 8, vp.y - _help.size.y - 8))
 	Sfx.play("text_blip")
-
-
-## Back after a while: what happened while the game was closed.
-func _show_away() -> void:
-	var a := Game.away
-	Game.away = {}
-	if a.is_empty() or (Time.get_unix_time_from_system() - float(a.get("since", 0.0)) < 600.0 and not a.has("drop")):
-		return
-	if _away_panel == null:
-		_away_panel = PanelContainer.new()
-		_away_panel.anchor_left = 0.5
-		_away_panel.anchor_right = 0.5
-		_away_panel.anchor_top = 0.5
-		_away_panel.anchor_bottom = 0.5
-		_away_panel.offset_left = -260
-		_away_panel.offset_right = 260
-		_away_panel.offset_top = -190
-		_away_panel.offset_bottom = 190
-		_away_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.97), UITheme.ORANGE, 0, 18))
-		_ui.add_child(_away_panel)
-	for c in _away_panel.get_children():
-		c.queue_free()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	_away_panel.add_child(col)
-	var gone := Time.get_unix_time_from_system() - float(a.since)
-	col.add_child(UITheme.label("WHILE YOU WERE AWAY", 24, UITheme.ORANGE))
-	col.add_child(UITheme.label("You were gone %s." % GS.duration_text(gone), 15, UITheme.MUTED))
-	var lines := ["+%d credits from your worlds" % a.get("credits", 0),
-		"%d battles fought, %d won" % [a.get("fought", 0), a.get("won", 0)]]
-	if not a.get("lost", []).is_empty():
-		lines.append("Battles lost at: %s" % ", ".join(a.lost))
-	if a.has("drop"):
-		lines.append("📦 Daily supply drop: +%d credits (day %d streak)" % [a.drop.gain, a.drop.streak])
-	if int(a.get("promoted", 0)) > 0:
-		lines.append("⭐ %d promotions. See Army > Promotions." % a.promoted)
-	if a.get("home_siege", false):
-		lines.append("⚠ Droids are besieging %s! You have about an hour." % Game.planets[Game.HOME].name)
-	if not a.get("taken", []).is_empty():
-		lines.append("Separatists took: %s" % ", ".join(a.taken))
-	for l in lines:
-		col.add_child(UITheme.label(l, 17, UITheme.TEXT, true))
-	col.add_child(UITheme.button("Back to work", func(): _away_panel.hide()))
-	_away_panel.show()
 
 
 ## The opening on Anaxes: plays the scene that is due, once the hub is clear.
@@ -1007,18 +1103,20 @@ func _build_title() -> void:
 	row.anchor_bottom = 0.5
 	row.offset_left = 96
 	row.offset_top = -120
-	row.offset_right = 96 + 4 * 205
+	row.offset_right = 96 + 5 * 175
 	row.offset_bottom = 150
 	row.add_theme_constant_override("separation", 0)
 	_title.add_child(row)
 	_continue_btn = MenuTile.make("Continue", "continue", continue_game)
+	_load_btn = MenuTile.make("Load", "load", func(): system_menu.open("load", false))
 	for b in [
 		_continue_btn,
 		MenuTile.make("New campaign", "new", new_game),
+		_load_btn,
 		MenuTile.make("Link tracker", "link", _open_import),
 		MenuTile.make("Quit", "quit", func(): get_tree().quit()),
 	]:
-		b.custom_minimum_size = Vector2(205, 270)
+		b.custom_minimum_size = Vector2(175, 270)
 		row.add_child(b)
 	_title_note = UITheme.label("", 14, UITheme.MUTED, true)
 	_title_note.anchor_top = 1.0
@@ -1040,6 +1138,8 @@ func _build_title() -> void:
 func _update_title_note() -> void:
 	if _continue_btn:
 		_continue_btn.visible = Game.has_save()
+	if _load_btn:
+		_load_btn.visible = not Saves.list().is_empty()
 	if _title_note:
 		_title_note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if Game.tracker_path != "" \
 			else "Tip: export your army from the clone army tracker and drop the file on this window."

@@ -14,7 +14,7 @@ const TOPICS := [
 	["Getting around", "Moving the camera and your ships", [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",
-		"Ships fly in real time. Hostile space is slower, and a ship loaded with modules may get stopped and searched on the way.",
+		"Ships fly a few turns per hyperlane, on the war's clock. Hostile space is slower, and a ship loaded with modules may get stopped and searched on the way.",
 		"[b]Side panel[/b]: the little arrow tab on its left edge folds the whole panel away for a clear view of the map, and brings it back. The game remembers which way you left it.",
 	]],
 	["Reading the map", "Colours, rings and symbols", [
@@ -42,9 +42,12 @@ const TOPICS := [
 		"Right-click any button, label or picture and it tells you what it does. Most panels also explain themselves when you hover them.",
 	]],
 	["Time and resources", "Resources, the clock and pausing", [
-		"The war runs in real time, even while the game is closed. Your worlds pay credits and supplies every 30 minutes: that's the [b]Resources in mm:ss[/b] timer.",
-		"Hover the timer for everything coming in and going out over the next 24 hours: income, the daily supply drop, upkeep, loans and arrivals.",
-		"[b]Pause[/b]: once a week you can freeze the war for as long as you like. The Separatists stop too. No new pause is earned while paused.",
+		"The war has its own clock, and it only moves while you play. Nothing happens while the game is closed, and it waits while a story, a ground battle, a conversation or a full-screen panel is up.",
+		"[b]Turns[/b]: one turn is 10 minutes of war. Every turn ships move along their lanes, sieges tick and the Separatists plan. The clock under the war strip shows the turn, the day and how far into the turn you are.",
+		"[b]Pause any time[/b]: the pause button or [b]Space[/b]. Four speeds (the arrows, or the [b]+[/b] and [b]-[/b] keys). [b]Next turn[/b] runs fast to the next turn and pauses there.",
+		"The war pauses itself when something needs you: a ship waiting for orders, a space battle starting, a hail, a call from Hunker.",
+		"Your worlds pay credits and supplies every 30 minutes (3 turns): that's the [b]Resources in mm:ss[/b] timer. Hover it for everything coming in and going out over the next day: income, High Command's daily supply drop, upkeep, loans and arrivals.",
+		"[b]Saving[/b]: MENU in the top bar saves, loads or leaves. Autosaves every 6 turns and at every story beat (the last three are kept). [b]F5[/b] quicksaves, [b]F9[/b] quickloads. Continue on the title screen picks up the newest save.",
 	]],
 	["Credits and supplies", "Your two currencies", [
 		"[b]Credits[/b] pay for buildings, ships and modules.",
@@ -95,7 +98,7 @@ const TOPICS := [
 	["High Command", "Directives from Cross and Tallis", [
 		"Two Republic High Command liaisons call in by holo-call: [color=#d64545]Marshal Commander Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals). They aren't part of Dawnbreaker Company, so they never stand in the hub.",
 		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and a gold [b]High Command[/b] button appears in the top bar. Click it (or their call) to hear the directive, ask what it pays, accept or decline. The button stays while a directive is running, so you can check the clock.",
-		"Accepted directives run on a real-time clock (2 to 5 days) that stops while the game is paused. Finish in time for credits and supplies; every third success in a row with the same officer is a [b]commendation[/b] (+50%).",
+		"Accepted directives run on the war's clock (2 to 5 days) that stops while the game is paused. Finish in time for credits and supplies; every third success in a row with the same officer is a [b]commendation[/b] (+50%).",
 		"Run out of time and there's no penalty beyond a frosty call and a longer wait for the next one. Declining is free: they come back with something else a few hours later.",
 	]],
 	["Classes and perks", "One perk per rank", [
@@ -124,7 +127,7 @@ const TOPICS := [
 		"A ship that reaches the edge of an enemy system stops and waits for you. It flashes gold and blue on the map. Click it and the [b]orders menu[/b] opens: the ship won't move on until you pick one. Keys 1 to 4 pick, Esc is Wait.",
 		"[b]Pass through[/b]: keep going to where you were headed. Hostile space is slow, and ships carrying upgrades or cargo may be stopped and searched. Only works when the route goes past this world.",
 		"[b]Scout[/b]: one small ship (Mixoo, frigate, shuttle or dropship) flies low and watches. Intel builds up the longer it stays, and so does the chance it gets spotted. See Scouting and intel.",
-		"[b]Siege[/b]: take the world. Stage 1 is a slow real-time space battle against their warships (hours, longer with big fleets). Stage 2: land your detachments by LAAT, one at a time, for the ground battle. Stage 3: they counter-attack, space first then ground. Lose both and you're pushed back.",
+		"[b]Siege[/b]: take the world. Stage 1 is a slow space battle on the war's clock against their warships (hours of war, longer with big fleets). Stage 2: land your detachments by LAAT, one at a time, for the ground battle. Stage 3: they counter-attack, space first then ground. Lose both and you're pushed back.",
 		"[b]Wait[/b]: the ship holds quietly at the system edge and Commander Minks confirms over the radio. It stops flashing and asking; click it any time and press Give orders. A waiting ship can still be found by the enemy, so don't leave it there forever.",
 	]],
 	["Scouting and intel", "Finding out what's there", [
@@ -135,7 +138,7 @@ const TOPICS := [
 		"You always know what's on your own worlds, wherever your troops have landed, and the warships of any world where one of your ships is sitting or fighting.",
 	]],
 	["Space battles", "Ships, the command wheel, escape pods", [
-		"Space battles run slowly in real time, even while you're away. Click a ship (or its picture at the bottom) to open the command wheel and give orders.",
+		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or its picture at the bottom) to open the command wheel and give orders.",
 		"A destroyed ship's crew bails out in escape pods. A recovery bay (or a dropship) can pick them up; otherwise they land on the nearest world, and droid worlds capture them.",
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],
@@ -145,7 +148,7 @@ const TOPICS := [
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
 		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",
 		"A squadron that never launched is refunded in full. Squadrons that survive a won battle give half their supplies back. If the carrier's hangar hardpoint is destroyed, nothing more launches from her.",
-		"With AUTO on (or while you're away) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
+		"With AUTO on (or while you're not watching) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
 		"[b]Dedicated squadron[/b]: every Venator and command ship has her own named squadron. It launches free at the start of each battle, keeps its name, and earns ranks (Green, Blooded, Veteran, Ace) that make it hit harder and last longer. Choose what it flies on the ship's Tactics page.",
 		"[b]Your own pilots[/b] (optional): clones with the Pilot role in your tracker can be assigned to the dedicated squadron of the ship they're aboard. A full roster adds up to +25%, and they earn XP for flying. The ground rule applies: a pilot who is shot down is wounded the first time, and can be killed after that (15% in a win, 35% in a loss, halved with a med bay aboard).",
 	]],
@@ -172,7 +175,7 @@ const TOPICS := [
 	]],
 	["Research and the workshop", "Pte Vale's desk", [
 		"Open [b]Research[/b] in the top bar. Pte Vale runs three things: the research tree, the workshop and the fleet stores.",
-		"[b]Research[/b]: five branches (weapons, defence, flight ops, systems, orbital). One project at a time. It costs credits and supplies up front and takes real hours, also while you're away. Most projects give the schematic for a module; some give a fleet-wide bonus (faster deck crews, more reactor power, a second build line).",
+		"[b]Research[/b]: five branches (weapons, defence, flight ops, systems, orbital). One project at a time. It costs credits and supplies up front and takes hours on the war's clock. Most projects give the schematic for a module; some give a fleet-wide bonus (faster deck crews, more reactor power, a second build line).",
 		"[b]Research Stations[/b] are buildings (one per world). Each working station makes research 25% faster, up to four. One station unlocks the Mk II projects, two unlock Mk III.",
 		"[b]Workshop[/b]: click a schematic you hold and build it: credits, supplies, sometimes a branded part from Logistics, and 30 minutes to 3 hours. It comes off the bench into the fleet stores. Click a job on the bench to cancel it for a full refund.",
 		"[b]Shortcuts[/b]: the dark markets sell schematics outright, and with Salvage analysis researched, wrecks you strip after a won battle sometimes give one up.",

@@ -169,7 +169,7 @@ static func _pick_target(skip_core: bool) -> String:
 
 ## Seconds left on an accepted directive (frozen while the war is paused).
 static func time_left(d: Dictionary) -> int:
-	var now := float(Game.pause_from) if Game.is_paused() else Game._now()
+	var now := Game._now()
 	return maxi(0, int(float(d.get("ends_at", 0.0)) - now))
 
 

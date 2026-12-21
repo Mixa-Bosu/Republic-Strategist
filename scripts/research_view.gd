@@ -18,7 +18,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const VALE_NAME := "Pte Vale · research & workshop"
 const TIPS := [
 	"Private Vale, sir. Research desk and workshop, as per your standing orders. Right-click anything in here and I'll read you the relevant paragraph.",
-	"One project at a time, sir. Regulations. It costs credits and supplies up front and takes real hours, and it carries on while you're away.",
+	"One project at a time, sir. Regulations. It costs credits and supplies up front and takes hours on the war's clock, and it carries on while you're busy elsewhere.",
 	"A finished project gives the workshop a schematic. The workshop turns schematics into modules, and modules go into the fleet stores until you fit them.",
 	"Every ship has one offence slot, one defence slot and a few utility slots. Her reactor feeds the first two. The best of both never fits, sir. I checked the tables twice.",
 	"Research Stations on your worlds speed me up by a quarter each. One working station unlocks the Mk II projects. Two unlock Mk III.",
@@ -376,7 +376,7 @@ func _research_page() -> void:
 	strip.add_child(srow)
 	var act: Dictionary = lab.active()
 	if act.is_empty():
-		var idle := UITheme.label("NO PROJECT RUNNING.  Pick one below. It costs credits and supplies up front, takes real time, and carries on while you're away.", 14, UITheme.MUTED, true)
+		var idle := UITheme.label("NO PROJECT RUNNING.  Pick one below. It costs credits and supplies up front and takes time on the war's clock.", 14, UITheme.MUTED, true)
 		idle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		srow.add_child(idle)
 	else:

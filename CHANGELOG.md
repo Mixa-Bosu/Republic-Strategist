@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.48 (Dec 21): The war waits for you
+Casper (Dec 21): "I want to change the game so its not real time, you can pause whenever you want and save and load, and there are also autosaves." And: "I still want ships and that to take multiple turns to get to other places, I want it to be a slower paced game where you can take time and really appreciate the story." This is the first part of his big story rework. The new opening comes next.
+- **The war has its own clock.** It only moves while you play. Nothing happens while the game is closed, and it also waits while a story scene, a ground battle, a conversation, the menu or a full-screen panel (Army, Armoury, Research, the holonet office...) is up. It runs over the holotable map and over a space battle.
+- **Turns.** One turn is 10 minutes of war, like the old war step: ships move along their lanes, sieges tick and the Separatists plan. Ships now show how many turns they still need ("ETA 3 turns").
+- **The clock in the hub** sits under the war strip: the turn, the day and the time of day, a bar showing how far into the turn you are, pause/play, four speeds (slow, normal, fast, fastest) and NEXT TURN, which runs fast to the next turn and pauses there. At normal speed a turn takes 15 seconds. The same clock is on the space battle map.
+- **Keys:** Space pauses and plays, + and - change speed, F5 quicksaves, F9 quickloads.
+- **The war pauses itself when something needs you:** a ship waiting for orders at a hostile world, a space battle starting, a pirate hail, a call from Sgt Hunker, a crippled ship adrift.
+- **Saves.** MENU in the top bar (where PAUSE was): Resume, Save game (a new named save, or write over one of yours), Load game, Exit to title screen, Quit. Autosaves every 6 turns and after every story scene and every ground battle; the last three are kept. "Last played" is written as you go. The title screen has a Load tile, and Continue picks the newest save. A loaded game starts paused.
+- **Gone:** the once-a-week pause, the "while you were away" summary and everything that ran while the game was closed. The daily supply drop now comes once per day of war (150 credits and 15 supplies), with no login streak.
+- Docks, infirmaries, research, trips, High Command's deadlines and space battles all count on the war's clock now, so they keep the same lengths in war time.
+- **Old saves:** campaigns from before v0.48 ran on real time and the old story, so they can't be loaded. The Load page lists any you have as old; start a new campaign.
+- The space tutorial and the developer test battles keep their own pace, and they pause with the war too.
+- Checked: 29 automated checks (the clock at each speed, pause, panels stopping it, next turn, the Space key, the timed autosave, a named save and its load, F5, the menu pages, exit to title and Continue, an old save refused, the daily drop by war day), plus pictures of the hub, the menu, the load page and the title.
+
 ## v0.47.4 (Dec 21): The rifle at the high ready is alive
 Casper on v0.47.3: "The guy who has his gun up, his gun doesn't move it stays perfectly still".
 - **Why it stood still.** His gun hand was pinned to a fixed point of the gunship. His body leaned against the deck's roll and breathed like everyone else's, but the rifle stayed where it was, like a post.

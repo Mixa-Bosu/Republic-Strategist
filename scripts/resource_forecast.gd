@@ -75,7 +75,7 @@ func _build() -> void:
 		_col.add_child(UITheme.label("Start a campaign first.", 14, UITheme.MUTED))
 		return
 	if Game.is_paused():
-		_col.add_child(UITheme.label("The war is paused for %s. Nothing comes in or goes out until then." % GS.duration_text(Game.pause_until - now), 13, UITheme.GOLD, true))
+		_col.add_child(UITheme.label("The war is paused. Nothing comes in or goes out until you press play.", 13, UITheme.GOLD, true))
 	var net_c := 0
 	var net_s := 0
 	var next_pay := Game.seconds_to_income()
@@ -87,13 +87,11 @@ func _build() -> void:
 	_row("Supplies from your worlds", "+%d" % sup, "every 30 min · next in %s" % _in(next_pay), Color("6fd18b"))
 	net_c += cr * 48
 	net_s += sup * 48
-	# Daily supply drop: at local midnight (or ready now).
-	var streak := mini(Game.drop_streak + 1, 7)
-	var td := Time.get_time_dict_from_system()
-	var to_midnight: float = 86400.0 - (td.hour * 3600 + td.minute * 60 + td.second)
-	_row("Daily supply drop", "+%d cr, +%d sup" % [100 + 50 * streak, 10 + 5 * streak], "in %s" % _in(to_midnight), UITheme.GOLD)
-	net_c += 100 + 50 * streak
-	net_s += 10 + 5 * streak
+	# High Command's supply drop: at midnight on the war's clock.
+	var into := fposmod(now - GS.clock_start + GS.DAY_START, 86400.0)
+	_row("Daily supply drop", "+%d cr, +%d sup" % [Game.DROP_CREDITS, Game.DROP_SUPPLIES], "in %s" % _in(86400.0 - into), UITheme.GOLD)
+	net_c += Game.DROP_CREDITS
+	net_s += Game.DROP_SUPPLIES
 
 	_head("EXPENSES")
 	var up: int = Game.econ.daily_upkeep()

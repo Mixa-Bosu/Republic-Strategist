@@ -179,7 +179,7 @@ static func start_space() -> String:
 	b.no_calls = true        # Hunker's tips instead of his calls
 	b.no_relief = true
 	b.speed = SPACE_SPEED
-	b.seen = Game._now()
+	b.seen = Game.play_secs
 	Game.space._log(b, "Sgt Hunker: \"Steadfast, Mixoo-1, weapons free. Let's take back our sky!\"")
 	state().step = "space"
 	Game.changed.emit()

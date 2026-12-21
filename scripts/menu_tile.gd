@@ -4,7 +4,7 @@ extends Button
 ## line-art picture in the middle. Lights up orange under the mouse.
 
 var title := ""
-var art := ""      # "continue", "new", "link", "quit", "holo"
+var art := ""      # "continue", "new", "load", "link", "quit", "holo"
 
 
 static func make(title_text: String, art_kind: String, on_press: Callable) -> MenuTile:
@@ -53,6 +53,12 @@ func _draw() -> void:
 			draw_arc(c + Vector2(58, 10), 18, 0, TAU, 32, col, w)
 			draw_line(c + Vector2(50, 10), c + Vector2(66, 10), col, w)
 			draw_line(c + Vector2(58, 2), c + Vector2(58, 18), col, w)
+		"load":       # three data cards fanned out
+			for k in 3:
+				var o := Vector2(-26 + k * 18, -36 + k * 12)
+				draw_rect(Rect2(c + o, Vector2(52, 66)), col, false, w if k == 2 else 1.0)
+			for k in 3:
+				draw_line(c + Vector2(18, -6 + k * 12), c + Vector2(52 - (k % 2) * 12, -6 + k * 12), col, 1.0)
 		"quit":       # power symbol
 			draw_arc(c, 40, -PI * 0.35, PI * 1.35, 48, col, w)
 			draw_line(c - Vector2(0, 50), c - Vector2(0, 8), col, w)

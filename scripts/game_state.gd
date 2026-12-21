@@ -22,8 +22,8 @@ const NEUTRAL := ""
 
 const SQUAD_COST := 150
 const AI_INCOME_RATE := 0.45
-const DOCK_MINUTES := 30.0       # real minutes for one tracker trooper to arrive
-const INFIRMARY_MINUTES := 20.0  # real minutes to patch up one wounded trooper
+const DOCK_MINUTES := 30.0       # minutes on the war's clock for one tracker trooper to arrive (3 turns)
+const INFIRMARY_MINUTES := 20.0  # minutes on the war's clock to patch up one wounded trooper
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
@@ -35,7 +35,7 @@ const FACTORY_TURNS := 4
 const FACTORY_MAX := 6
 const SLOT_COUNT := 5
 const HOME := "anaxes"           # where you take command after the tutorial
-const SAVE_PATH := "user://campaign.save"
+const OLD_SAVE_PATH := "user://campaign.save"   # the one real-time save from before v0.48
 
 const FACTION_NAME := {REPUBLIC: "Your command", ALLY: "Republic", CIS: "Separatists", HUTT: "Hutt Cartels", PIRATE: "Pirates", NEUTRAL: "Unclaimed"}
 const FACTION_COLOR := {
@@ -59,13 +59,11 @@ const AI_STAGING_TURNS := 6      # steps they mass troops before launching (1 ho
 
 const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the story begins
 
-# Real time, Clash of Clans style: the war runs on the clock, also while the
-# game is closed. One "tick" moves fleets one step and lets the Separatists
-# plan; credits come in every 30 minutes.
-const TICK_SECONDS := 600.0          # 10 real minutes per war step
-const INCOME_SECONDS := 1800.0       # credits every 30 minutes
-const MAX_CATCHUP_DAYS := 30.0       # longest absence that is simulated
-const PAUSE_COOLDOWN := 7.0 * 86400.0  # one pause a week
+# The war's clock (v0.48, see _now): only while you play. One "tick" (a turn)
+# moves fleets one step and lets the Separatists plan; credits come in every
+# 30 minutes.
+const TICK_SECONDS := 600.0          # one turn (war step) is 10 minutes on the war's clock
+const INCOME_SECONDS := 1800.0       # credits every 30 minutes (3 turns)
 const HUTT_GARRISON := 6             # squads guarding each Hutt world
 const HUTT_EXPAND_CHANCE := 0.004    # per tick: they almost never expand
 const PROMO_LADDER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
@@ -83,7 +81,7 @@ const LOAN_JEDI := [
 ]
 const JEDI_LOAN_SECONDS := 2.0 * 86400.0   # the Council wants them back after 2 days
 const STANDING_NAMES := ["Stranger", "Known face", "Trusted", "Partner"]
-const HOME_SIEGE_STEPS := 18         # steps to take your home world (3 hours, online only)
+const HOME_SIEGE_STEPS := 18         # turns to take your home world (3 hours on the war's clock)
 
 var phase := "new"           # new -> tutorial -> travel -> campaign
 var turn := 1
@@ -103,11 +101,8 @@ var _next_uid := 1
 var _save_queued := false
 var _tick := 0.0
 var json_led := false        # campaign started from a tracker export: your LEGO army only
-var next_tick_at := 0.0      # real (unix) time of the next war step
-var next_income_at := 0.0    # real time of the next credit drop
-var pause_from := 0.0        # pause started (0 = not paused)
-var pause_until := 0.0       # pause ends
-var pause_ready_at := 0.0    # when the next pause can be used
+var next_tick_at := 0.0      # the war's clock (see _now) at the next war step
+var next_income_at := 0.0    # ... and at the next credit drop
 var hyperdrive := 1.0        # fleet speed multiplier (station upgrade)
 var battles := {}            # live space battles, key -> battle (see space_combat.gd)
 var encounters: Array = []   # pirates hailing your ships, waiting for an answer
@@ -118,8 +113,7 @@ var _next_space_id := 1
 var _next_fleet := 1
 var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
-var away := {}               # what happened while you were away (filled by catch_up)
-var _quiet := false          # no alert sounds while catching up
+var _quiet := false          # no alert sounds (dice-rolled fights, see auto_resolve)
 var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
 ## Pre-game option (difficulty screen): write every promotion of a tracker
 ## clone to clone-army-promotions.json next to the tracker export, for the
@@ -130,8 +124,7 @@ var promo_feed: Array = []
 ## or "327" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
 var regiments := {}
 const PROMO_FILE := "clone-army-promotions.json"
-var last_drop_day := ""      # local date of the last daily supply drop
-var drop_streak := 0
+var last_drop_day := ""      # the war's day (see day_number) of the last daily supply drop
 var generals_down := {}      # general id -> true once beaten
 var standing := 0            # reputation with the station traders
 var bounties := {}           # station id -> {target, reward, taken}
@@ -175,14 +168,15 @@ func _ready() -> void:
 # ================================================================ setup
 
 func new_campaign(from_tracker: bool = false) -> void:
-	set_time_scale(1.0, 0.0)
+	clock = EPOCH
+	clock_start = EPOCH
+	play_secs = 0.0
+	paused = false
+	_turn_target = 0
+	_autosave_turn = 0
 	phase = "new"
 	json_led = from_tracker
 	hyperdrive = 1.0
-	pause_from = 0.0
-	pause_until = 0.0
-	pause_ready_at = 0.0
-	away = {}
 	turn = 1
 	game_over = ""
 	flags.clear()
@@ -250,7 +244,6 @@ func new_campaign(from_tracker: bool = false) -> void:
 	bounties.clear()
 	standing = 0
 	last_drop_day = ""
-	drop_streak = 0
 	for g in GENERALS:
 		var here := armies_at(g.home, CIS)
 		if here.is_empty():
@@ -536,6 +529,15 @@ func eta_seconds(a: Dictionary) -> float:
 	return maxf(0.0, next_tick_at - _now()) + (n - 1) * TICK_SECONDS
 
 
+## "3 turns" (v0.48: ships are counted in turns, Casper's "multiple turns
+## to get to other places").
+func eta_text(a: Dictionary) -> String:
+	var n := eta(a)
+	if n <= 0:
+		return "arriving"
+	return "1 turn" if n == 1 else "%d turns" % n
+
+
 ## "12 min", "2 h 10 min", "3 days".
 static func duration_text(sec: float) -> String:
 	sec = maxf(0.0, sec)
@@ -559,8 +561,7 @@ func transit_pos(a: Dictionary) -> Dictionary:
 	var done: float = total - a.get("hop", total)
 	# Part of the war step that's running now, so ships glide instead of hopping.
 	if not a.get("interdicted", false) and phase == "campaign":
-		var now := pause_from if is_paused() else _now()
-		done += clampf(1.0 - (next_tick_at - now) / TICK_SECONDS, 0.0, 1.0)
+		done += turn_progress()
 	return {"from": a.planet, "to": path[0], "t": clampf(done / float(total), 0.0, 1.0)}
 
 
@@ -1171,65 +1172,188 @@ func dock_count() -> int:
 	return n
 
 
-# ================================================================ real-time buildings
+# ================================================================ the war's clock (v0.48)
 
-func _process(delta: float) -> void:
-	_space_tick += delta
-	if _space_tick >= 0.25 and not battles.is_empty() and phase == "campaign":
-		_space_tick = 0.0
-		if is_paused():
-			for b in battles.values():
-				b.last = _now()
-		else:
-			space.advance_all(_now())
-	_tick += delta
-	if _tick >= 1.0:
-		_tick = 0.0
-		if _run_buildings():
-			changed.emit()
-		if Prologue.active():
-			Prologue.tick()
-		else:
-			catch_up(false)
-			Directives.tick(_now(), is_paused())
-			Senate.tick(_now(), is_paused())
-			Envoy.tick(_now(), is_paused())
-			Holonet.tick(_now(), is_paused())
-			Kamino.tick(_now())
-	if _save_queued:
-		_save_queued = false
-		save_game()
+## Casper (Dec 21): "I want to change the game so its not real time, you can
+## pause whenever you want and save and load, and there are also autosaves"
+## and "I still want ships and that to take multiple turns to get to other
+## places, I want it to be a slower paced game where you can take time and
+## really appreciate the story".
+##
+## So the war has a clock of its own: game seconds, saved with the campaign,
+## that only move while you are playing and haven't paused. Everything that
+## waits counts on it (turns, credit drops, docks, trips, space battles), so a
+## pause freezes all of it, and nothing happens while the game is closed.
+## One turn (a war step) is TICK_SECONDS on this clock; SPEEDS says how many
+## game seconds pass per real second at each speed.
+const EPOCH := 1000000.0      ## the clock when a campaign starts (Day 1, 06:00)
+const DAY_START := 6.0 * 3600.0
+const SPEEDS := [0.0, 10.0, 40.0, 120.0, 360.0]   ## game seconds per real second
+const SPEED_NAMES := ["PAUSED", "SLOW", "NORMAL", "FAST", "FASTEST"]
+const NEXT_TURN_SPEED := 4    ## "Next turn" runs at this speed, then pauses
+## Autosave every this many turns (and at every story beat, see Saves).
+const AUTOSAVE_TURNS := 6
 
-
-## Developer fast-forward: the war's clock can run 2x, 5x or 10x faster than
-## real time. The clock keeps any time it gained (saved as clock_offset), so
-## timers never jump backwards when you drop back to 1x.
-static var time_scale := 1.0
-static var _anchor_real := 0.0
-static var _anchor_game := 0.0
-const DEV_SPEEDS := [1.0, 2.0, 5.0, 10.0]
+static var clock := EPOCH     ## the war's clock, in game seconds
+static var clock_start := EPOCH   ## where this campaign's Day 1 began
+## Real seconds of play while the clock ran. Test battles and the space
+## tutorial keep time on this (they run at their own pace, not the war's).
+static var play_secs := 0.0
+var speed := 2                ## the speed you picked (1-4); kept while paused
+var paused := false
+## main.gd: true while a screen the war must wait for is up (a story scene,
+## a ground battle, the title, a conversation...).
+var screen_blocked := Callable()
+var _turn_target := 0         ## "Next turn": pause once `turn` reaches this
+var _turn_speed := 0          ## ... and go back to this speed
+var _autosave_turn := 0       ## the turn of the last timed autosave
+var _clock_tick := 0.0
+signal clock_changed          ## paused, resumed or a new speed (top bars)
 
 
 static func _now() -> float:
-	var real := Time.get_unix_time_from_system()
-	if _anchor_real == 0.0:
-		return real
-	return _anchor_game + (real - _anchor_real) * time_scale
+	return clock
 
 
-static func set_time_scale(k: float, offset := NAN) -> void:
-	var real := Time.get_unix_time_from_system()
-	_anchor_game = _now() if is_nan(offset) else real + offset
-	_anchor_real = real
-	time_scale = k
+## Does the war's clock move this frame?
+func clock_running() -> bool:
+	if phase != "campaign" or game_over != "" or paused or hold:
+		return false
+	return not (screen_blocked.is_valid() and bool(screen_blocked.call()))
 
 
-## 1x -> 2x -> 5x -> 10x -> 1x. Returns the new speed.
-func cycle_dev_speed() -> float:
-	var i := DEV_SPEEDS.find(time_scale)
-	set_time_scale(DEV_SPEEDS[(i + 1) % DEV_SPEEDS.size()])
-	queue_save()
-	return time_scale
+func is_paused() -> bool:
+	return paused
+
+
+func set_paused(on: bool) -> void:
+	if paused == on:
+		return
+	paused = on
+	if not on:
+		_turn_target = 0 if _turn_target <= turn else _turn_target
+	clock_changed.emit()
+	changed.emit()
+
+
+func toggle_pause() -> void:
+	if _turn_target > 0:
+		_end_next_turn()
+		set_paused(true)
+		return
+	set_paused(not paused)
+
+
+## Pick a speed (1-4). Picking one also unpauses.
+func set_speed(k: int) -> void:
+	k = clampi(k, 1, SPEEDS.size() - 1)
+	if _turn_target > 0:
+		_end_next_turn()
+	speed = k
+	paused = false
+	clock_changed.emit()
+	changed.emit()
+
+
+## One step faster or slower (the + and - keys).
+func nudge_speed(by: int) -> void:
+	set_speed(speed + by)
+
+
+## "Next turn": run the clock fast to the next turn, then pause there.
+func next_turn() -> void:
+	if phase != "campaign" or Prologue.active():
+		return
+	if _turn_target == 0:
+		_turn_speed = speed
+	_turn_target = turn + 1
+	speed = NEXT_TURN_SPEED
+	paused = false
+	clock_changed.emit()
+
+
+func running_next_turn() -> bool:
+	return _turn_target > 0
+
+
+func _end_next_turn() -> void:
+	if _turn_target == 0:
+		return
+	_turn_target = 0
+	if _turn_speed > 0:
+		speed = _turn_speed
+	_turn_speed = 0
+
+
+## Something needs you (a ship waiting for orders, a hail, a space battle):
+## the war stops so you can deal with it.
+func auto_pause(why := "") -> void:
+	if phase != "campaign" or Prologue.active():
+		return
+	_end_next_turn()
+	if not paused:
+		paused = true
+		clock_changed.emit()
+		if why != "":
+			message.emit("⏸ Paused: %s" % why)
+		changed.emit()
+
+
+func speed_name() -> String:
+	return SPEED_NAMES[0 if paused else speed]
+
+
+## The war's day (1 = the day the campaign began).
+static func day_number(at := NAN) -> int:
+	var t := clock if is_nan(at) else at
+	return floori((t - clock_start + DAY_START) / 86400.0) + 1
+
+
+## "DAY 3 · 14:20"
+static func day_text(at := NAN) -> String:
+	var t := clock if is_nan(at) else at
+	var into := fposmod(t - clock_start + DAY_START, 86400.0)
+	return "DAY %d · %02d:%02d" % [day_number(t), floori(into / 3600.0), floori(fmod(into, 3600.0) / 60.0)]
+
+
+## How far into the current turn the clock is (0..1).
+func turn_progress() -> float:
+	return clampf(1.0 - (next_tick_at - _now()) / TICK_SECONDS, 0.0, 1.0)
+
+
+## Developer: move the clock on by `secs` at once (dev menu skips).
+func skip_clock(secs: float) -> void:
+	clock += maxf(0.0, secs)
+
+
+func _process(delta: float) -> void:
+	var run := clock_running()
+	if run:
+		clock += delta * float(SPEEDS[speed])
+		play_secs += delta
+	_space_tick += delta
+	if _space_tick >= 0.25 and not battles.is_empty() and phase == "campaign":
+		_space_tick = 0.0
+		if run:
+			space.advance_all(_now())
+	_clock_tick += delta
+	if _clock_tick >= 0.25:
+		_clock_tick = 0.0
+		if run:
+			if _run_buildings():
+				changed.emit()
+			if Prologue.active():
+				Prologue.tick()
+			else:
+				catch_up()
+				Directives.tick(_now(), false)
+				Senate.tick(_now(), false)
+				Envoy.tick(_now(), false)
+				Holonet.tick(_now(), false)
+				Kamino.tick(_now())
+	if _save_queued:
+		_save_queued = false
+		save_game()
 
 
 ## Docks hand out arrivals, infirmaries discharge patients. True if anything changed.
@@ -1326,127 +1450,47 @@ func seconds_left(s: Dictionary) -> int:
 	return maxi(0, int(s.get("ready_at", 0.0) - _now()))
 
 
-# ================================================================ the clock
-
-func is_paused() -> bool:
-	return pause_from > 0.0
-
-
-func can_pause() -> bool:
-	return not is_paused() and _now() >= pause_ready_at and phase == "campaign" and game_over == ""
-
-
-## Freeze the war for hours. Usable once a week; the week starts when the
-## pause ends, so no new pause builds up while you're paused.
-func pause(hours: float) -> bool:
-	if not can_pause() or hours <= 0.0:
-		return false
-	pause_from = _now()
-	pause_until = pause_from + hours * 3600.0
-	message.emit("War paused for %s." % duration_text(hours * 3600.0))
-	changed.emit()
-	return true
-
-
-func end_pause() -> void:
-	if is_paused():
-		pause_until = minf(pause_until, _now())
-		_settle_pause(_now())
-		changed.emit()
-
-
-## Once a pause is over, push the clock on by however long it lasted.
-func _settle_pause(now: float) -> void:
-	if not is_paused() or now < pause_until:
-		return
-	var length := pause_until - pause_from
-	next_tick_at += length
-	next_income_at += length
-	for p in planets.values():
-		for sl in p.get("slots", []):
-			if sl.has("ready_at"):
-				sl.ready_at += length
-			for pt in sl.get("patients", []):
-				pt.ready_at += length
-	for b in battles.values():
-		b.last = maxf(b.last, now)
-	Directives.shift(length)   # High Command's deadlines wait too (v0.28)
-	Senate.shift(length)
-	Envoy.shift(length)
-	Holonet.shift(length)
-	pause_ready_at = pause_until + PAUSE_COOLDOWN
-	pause_from = 0.0
-	pause_until = 0.0
-	message.emit("The war is back on.")
-
+# ================================================================ turns
 
 func seconds_to_income() -> float:
 	return maxf(0.0, next_income_at - _now())
 
 
-## Runs every war step and credit drop that is due. offline = the game was
-## closed (or you're catching up): every fight is auto-resolved and a summary
-## lands in `away`. Live: when your troops meet the enemy the clock holds and
-## `contact` fires so you can fight it yourself.
-func catch_up(offline: bool) -> void:
+## Runs every war step (turn) and credit drop that is due on the war's clock.
+## When your troops meet the enemy the clock holds and `contact` fires so you
+## can fight it yourself.
+func catch_up() -> void:
 	# The war waits while the opening on Anaxes plays out (Prologue).
 	if phase != "campaign" or game_over != "" or hold or Prologue.active():
 		return
 	var now := _now()
-	_settle_pause(now)
-	if is_paused():
-		return
-	var oldest := now - MAX_CATCHUP_DAYS * 86400.0
-	if next_tick_at < oldest:
-		next_tick_at = oldest
-	if next_income_at < oldest:
-		next_income_at = oldest
 	var steps := 0
-	_quiet = offline
-	if offline:
-		away = {"since": now - maxf(0.0, now - minf(next_tick_at, next_income_at)), "taken": [], "lost": [],
-			"won": 0, "fought": 0, "credits": 0, "promoted": promotions.size()}
 	var drop := daily_drop()
 	if not drop.is_empty():
-		if offline:
-			away.drop = drop
-		else:
-			message.emit("📦 Daily supply drop: +%d credits (day %d streak)." % [drop.gain, drop.streak])
+		message.emit("📦 High Command's daily supply drop: +%d credits, +%d supplies." % [drop.gain, drop.supplies])
 	while game_over == "" and (next_tick_at <= now or next_income_at <= now):
 		if next_income_at <= next_tick_at:
-			_income_step(offline)
+			_income_step()
 			next_income_at += INCOME_SECONDS
 			continue
 		space.advance_all(next_tick_at)
 		next_tick_at += TICK_SECONDS
 		steps += 1
 		var fights := _war_step()
-		if offline:
-			_settle_encounters_offline()
-		if fights.is_empty():
-			continue
-		if offline:
-			for pid in fights:
-				var w := auto_resolve(pid)
-				away.fought += 1
-				if w == REPUBLIC:
-					away.won += 1
-		else:
+		if _turn_target > 0 and turn >= _turn_target:
+			_end_next_turn()
+			paused = true
+			clock_changed.emit()
+		if turn - _autosave_turn >= AUTOSAVE_TURNS:
+			_autosave_turn = turn
+			Saves.autosave("Turn %d" % turn)
+		if not fights.is_empty():
 			hold = true
 			contact.emit(fights)
 			break
-	if offline:
-		space.advance_all(now)
-	_quiet = false
-	if offline and planets.has(HOME):
-		# Back online: you get at least an hour to save your home world.
-		var hs: Dictionary = planets[HOME].get("siege", {})
-		if not hs.is_empty():
-			hs.turns = mini(hs.turns, HOME_SIEGE_STEPS - 6)
-			away["home_siege"] = true
-	if offline:
-		away.promoted = promotions.size() - int(away.get("promoted", 0))
-	if steps > 0 or offline:
+		if paused:
+			break
+	if steps > 0:
 		changed.emit()
 
 
@@ -1470,7 +1514,7 @@ func _war_step() -> Array:
 	return contested_planets()
 
 
-func _income_step(offline: bool) -> void:
+func _income_step() -> void:
 	var gain := income_of(REPUBLIC)
 	credits[REPUBLIC] += gain
 	# The droid factories run slower, so you can keep up. Without the Banking
@@ -1480,17 +1524,14 @@ func _income_step(offline: bool) -> void:
 	_ai_recruit()
 	_repair_ships()
 	_end_jedi_loans()
-	econ.income_step(offline)
-	if offline and away.has("credits"):
-		away.credits += gain
-	elif not offline:
-		message.emit("+%d credits from your worlds." % gain)
+	econ.income_step(false)
+	message.emit("+%d credits from your worlds." % gain)
 
 
 ## Let a live battle finish, then the clock runs on (catching up anything due).
 func release_hold() -> void:
 	hold = false
-	catch_up(false)
+	catch_up()
 
 
 ## The Hutts sit tight. Very rarely they lean on an unclaimed neighbour.
@@ -1719,8 +1760,6 @@ func capture_seconds_left(pid: String) -> float:
 	var sg: Dictionary = p.get("siege", {})
 	var done: int = sg.turns if sg.get("by", "") == REPUBLIC else 0
 	var to_next := maxf(0.0, next_tick_at - _now())
-	if is_paused():
-		to_next = maxf(0.0, next_tick_at - pause_from)
 	return to_next + maxf(0.0, siege_need(pid) - done - 1) * TICK_SECONDS
 
 
@@ -1808,11 +1847,6 @@ func _update_sieges() -> void:
 			sg = {"by": holder, "turns": 0}
 		sg.turns += 1
 		var need := siege_need(pid)
-		if pid == HOME and p.owner == REPUBLIC:
-			# Anaxes is a fortress: 3 hours of siege, and it never falls while
-			# you're away. The garrison holds out until you log back in.
-			if _quiet:
-				sg.turns = mini(sg.turns, need - 1)
 		if sg.turns < need:
 			p.siege = sg
 			if holder == REPUBLIC:
@@ -1846,8 +1880,6 @@ func _update_sieges() -> void:
 				_report("The %s took %s." % [FACTION_NAME[holder], p.name], "lost", {"planet": p.name})
 			else:
 				_report("The %s took %s." % [FACTION_NAME[holder], p.name])
-			if away.has("taken") and holder == CIS:
-				away.taken.append(p.name)
 
 
 func _check_victory() -> void:
@@ -2186,8 +2218,6 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 		var won: bool = a.faction == winner or (winner != REPUBLIC and hostile(a.faction))
 		if not won:
 			_retreat(a)
-	if winner != REPUBLIC and away.has("lost"):
-		away.lost.append(planets[planet_id].name)
 	if winner == REPUBLIC:
 		_pay_bounties(planet_id)
 	changed.emit()
@@ -2566,19 +2596,26 @@ func queue_save() -> void:
 	_save_queued = true
 
 
+## Writes the campaign to the "last played" slot (Saves.RESUME): Continue on
+## the title screen picks it up. Autosaves and your own saves are other slots
+## (scripts/saves.gd).
 func save_game() -> void:
 	if phase == "new":
 		return
-	var data := {
+	Saves.write(Saves.RESUME, save_data())
+
+
+func save_data() -> Dictionary:
+	return {
 		"phase": phase, "turn": turn, "credits": credits, "planets": planets, "armies": armies,
 		"game_over": game_over, "flags": flags, "arrivals": arrivals, "tracker_seen": tracker_seen,
 		"tracker_path": tracker_path, "next_id": _next_id, "next_uid": _next_uid,
-		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": 3,
+		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": SAVE_VERSION,
 		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
-		"pause_from": pause_from, "pause_until": pause_until, "pause_ready_at": pause_ready_at,
-		"clock_offset": _now() - Time.get_unix_time_from_system(),
+		"clock": clock, "clock_start": clock_start, "play_secs": play_secs, "speed": speed,
+		"autosave_turn": _autosave_turn,
 		"hyperdrive": hyperdrive, "promotions": promotions, "last_drop_day": last_drop_day,
-		"drop_streak": drop_streak, "generals_down": generals_down, "standing": standing, "bounties": bounties,
+		"generals_down": generals_down, "standing": standing, "bounties": bounties,
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
@@ -2586,22 +2623,64 @@ func save_game() -> void:
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(var_to_str(data))
+
+
+## Saving by hand waits while a fight on the ground is being played out.
+func can_save() -> bool:
+	return save_block() == ""
+
+
+func save_block() -> String:
+	if phase == "new":
+		return "Start a campaign first."
+	if hold:
+		return "Finish the battle first."
+	return ""
+
+
+## v4 (v0.48): the war's own clock. Older saves ran on real time.
+const SAVE_VERSION := 4
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return not Saves.newest().is_empty()
 
 
+## Continue: the newest save of any kind.
 func load_game() -> bool:
-	if not has_save():
+	var newest := Saves.newest()
+	if newest.is_empty():
 		return false
-	var data = str_to_var(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(data) != TYPE_DICTIONARY or data.get("version", 1) < 3:
-		return false   # saves from before the real-time war don't fit
-	set_time_scale(1.0, float(data.get("clock_offset", 0.0)))
+	return load_slot(String(newest.slot))
+
+
+func load_slot(slot: String) -> bool:
+	var data = Saves.read(slot)
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	return load_data(data)
+
+
+## Why this save can't be loaded ("" = it can).
+static func save_problem(data) -> String:
+	if typeof(data) != TYPE_DICTIONARY:
+		return "The file can't be read."
+	if int(data.get("version", 1)) < SAVE_VERSION:
+		return "This campaign is from before v0.48, when the war ran on real time and the story was different. Start a new campaign."
+	return ""
+
+
+func load_data(data) -> bool:
+	if save_problem(data) != "":
+		return false
+	clock = float(data.get("clock", EPOCH))
+	clock_start = float(data.get("clock_start", EPOCH))
+	play_secs = float(data.get("play_secs", 0.0))
+	speed = clampi(int(data.get("speed", 2)), 1, SPEEDS.size() - 1)
+	# A loaded campaign waits for you: press play (or Space) when you're ready.
+	paused = true
+	_turn_target = 0
+	_autosave_turn = int(data.get("autosave_turn", data.get("turn", 0)))
 	phase = data.phase
 	turn = data.turn
 	credits = data.credits
@@ -2620,13 +2699,9 @@ func load_game() -> bool:
 	json_led = data.get("json_led", false)
 	next_tick_at = data.get("next_tick_at", _now())
 	next_income_at = data.get("next_income_at", _now())
-	pause_from = data.get("pause_from", 0.0)
-	pause_until = data.get("pause_until", 0.0)
-	pause_ready_at = data.get("pause_ready_at", 0.0)
 	hyperdrive = data.get("hyperdrive", 1.0)
 	promotions = data.get("promotions", [])
 	last_drop_day = data.get("last_drop_day", "")
-	drop_streak = data.get("drop_streak", 0)
 	generals_down = data.get("generals_down", {})
 	standing = data.get("standing", 0)
 	bounties = data.get("bounties", {})
@@ -2788,26 +2863,26 @@ func promotions_text() -> String:
 	return "\n".join(lines)
 
 
-static func _local_day(unix: float) -> String:
-	var bias: int = Time.get_time_zone_from_system().get("bias", 0)
-	return Time.get_date_string_from_unix_time(int(unix) + bias * 60)
+## Once per day on the war's clock: High Command's supply drop. (It used to
+## be once per real day, with a streak for logging in on days in a row; the
+## war isn't real time any more, v0.48.)
+const DROP_CREDITS := 150
+const DROP_SUPPLIES := 15
 
-
-## Once per (local) day: a supply drop. Log in on days in a row for more.
 func daily_drop() -> Dictionary:
 	if phase != "campaign" or game_over != "":
 		return {}
-	var now := _now()
-	var today := _local_day(now)
+	var today := str(day_number())
 	if today == last_drop_day:
 		return {}
-	drop_streak = mini(drop_streak + 1, 7) if last_drop_day == _local_day(now - 86400.0) else 1
+	var first := last_drop_day == ""
 	last_drop_day = today
-	var gain := 100 + 50 * drop_streak
-	credits[REPUBLIC] += gain
-	econ.add_supplies(10 + 5 * drop_streak)
+	if first:
+		return {}   # the day the war begins: the first drop comes tomorrow
+	credits[REPUBLIC] += DROP_CREDITS
+	econ.add_supplies(DROP_SUPPLIES)
 	queue_save()
-	return {"gain": gain, "streak": drop_streak}
+	return {"gain": DROP_CREDITS, "supplies": DROP_SUPPLIES}
 
 
 func general_alive(id: String) -> bool:
@@ -4411,24 +4486,6 @@ func finish_boarding(e: Dictionary, won: bool) -> void:
 		_report("The pirates overran %s and took %d credits before leaving." % [a.name, take])
 	a.erase("interdicted")
 	changed.emit()
-
-
-## Away from the game: your captains deal with pirates themselves.
-func _settle_encounters_offline() -> void:
-	for e in encounters.duplicate():
-		if talk(e, "bluff").get("done", false) and not encounters.has(e):
-			continue
-		if encounters.has(e) and credits[REPUBLIC] >= e.toll * 3:
-			pay_toll(e)
-			continue
-		if not encounters.has(e):
-			continue
-		if e.kind == "interdict":
-			fight_pirates(e)
-		else:
-			encounters.erase(e)
-			finish_boarding(e, randf() < 0.6)
-
 
 
 # ================================================================ prizes: boarding crippled ships (part 6)

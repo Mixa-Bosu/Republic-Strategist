@@ -1238,8 +1238,10 @@ func advance_all(until: float) -> void:
 			# Developer test battles keep their own clock, and it can run
 			# faster than the war clock (the SPEED button on the battle map).
 			# So does the space tutorial over Anaxes (Prologue).
-			var seen: float = float(b.get("seen", until))
-			var real := maxf(0.0, until - seen)
+			# On real seconds of play, not the war's clock (v0.48).
+			var now_real: float = g.play_secs
+			var seen: float = float(b.get("seen", now_real))
+			var real := maxf(0.0, now_real - seen)
 			if b.get("tutorial", false):
 				# About five minutes on screen, however you play it: Hunker
 				# winds the clock up once it runs long (Prologue.space_speed),
@@ -1251,7 +1253,7 @@ func advance_all(until: float) -> void:
 					if was <= Prologue.SPACE_HURRY and float(b.tut_real) > Prologue.SPACE_HURRY:
 						_log(b, "Sgt Hunker: \"Bit more time manipulation, sir. Let's wrap this one up.\"")
 			goal = float(b.last) + real * float(b.get("speed", 1.0))
-			b.seen = maxf(seen, until)
+			b.seen = maxf(seen, now_real)
 		while b.over == "" and b.last < goal:
 			var dt := minf(STEP, goal - b.last)
 			step(b, dt)

@@ -158,7 +158,7 @@ static func commanding_officer(sq: Dictionary) -> Dictionary:
 func _where(a: Dictionary) -> String:
 	if Game.in_transit(a):
 		var dest: String = a.path[a.path.size() - 1]
-		return "En route to %s · %s" % [Game.planets[dest].name, GS.duration_text(Game.eta_seconds(a))]
+		return "En route to %s · %s" % [Game.planets[dest].name, Game.eta_text(a)]
 	if Game.planets.has(a.get("planet", "")):
 		return "At %s" % Game.planets[a.planet].name
 	return "Deep space"

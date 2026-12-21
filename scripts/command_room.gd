@@ -30,6 +30,7 @@ signal call_requested    # Sgt Hunker is waiting for a decision in a space battl
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
 signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
+signal menu_requested      # the game menu: save, load, exit (v0.48)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -100,7 +101,8 @@ var _side_seen := ""            # the selection last seen with the panel out
 var _side_t := 0.0
 const SIDE_PREFS := "user://ui.cfg"
 var _toast_time := 0.0
-var _end_btn: Button
+var _end_btn: Button        # MENU (v0.48; was PAUSE)
+var _clock_ui: TimeControls
 var _progress: Control
 var _pause_panel: PanelContainer
 var _drag_moved := 0.0
@@ -427,11 +429,11 @@ const HELP := {
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"FOCUS": "Zoom back to your home world.",
 	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
-	"PAUSE": "Freeze the war. One pause a week, as long as you like.",
+	"MENU": "Save, load, or leave the campaign. (Pause the war with the clock under the war strip, or Space.)",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
 	"STOP SCOUTING": "Pull your scout out before it gets spotted.",
 	"TAKE BOUNTY": "Hunt a target for this station. Pays credits and raises your standing with the traders.",
-	"DEV": "Developer only: speeds up the war clock (1x, 2x, 5x, 10x).",
+	"DEV": "Developer menu: fire events right now to test them (F10).",
 }
 
 
@@ -456,14 +458,6 @@ func _add_help(c: Button) -> void:
 		if c.text.begins_with(k):
 			c.set_meta("help", HELP[k])
 			return
-
-
-## Developer fast-forward (temporary): cycles 1x, 2x, 5x, 10x.
-func _dev_speed(dev: Button) -> void:
-	var k: float = Game.cycle_dev_speed()
-	dev.text = "DEV %dx" % int(k)
-	dev.add_theme_color_override("font_color", UITheme.TEXT if k == 1.0 else Color("ff6b5b"))
-	toast("Developer speed: the war clock now runs %dx." % int(k) if k > 1.0 else "Developer speed off: back to real time.")
 
 
 func _can_move() -> bool:
@@ -1323,7 +1317,7 @@ func fly_to(pid: String) -> void:
 func click_planet(pid: String) -> void:
 	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
-			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, GS.duration_text(Game.eta_seconds(selected_army))])
+			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game.eta_text(selected_army)])
 			# Done with this ship: the next click on a world just selects it.
 			selected_army = {}
 			selected_planet = pid
@@ -1482,10 +1476,9 @@ func _build_hud() -> void:
 	devm.pressed.connect(func(): dev_requested.emit())
 	devm.tooltip_text = "Developer menu: fire events right now to test them (F10)."
 	tabs.add_child(devm)
-	_end_btn = UITheme.button("Pause", _open_pause)
-	_end_btn.icon = UITheme.icon_tex("pause")
-	_end_btn.expand_icon = false
-	_end_btn.add_theme_constant_override("icon_max_width", 22)
+	# The game menu: save, load, exit (v0.48). The pause moved to the war
+	# clock under the war strip (TimeControls) and to the Space key.
+	_end_btn = UITheme.button("Menu", func(): menu_requested.emit())
 	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
 	tabs.add_child(_end_btn)
 	for c in row.get_children() + tabs.get_children():
@@ -1530,6 +1523,17 @@ func _build_hud() -> void:
 	_core_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cb.add_child(_core_count)
 	_core_badge = cb
+
+	# The war's clock (v0.48): turn, day, pause, speeds, next turn. Top
+	# middle, under the war strip.
+	_clock_ui = TimeControls.new()
+	_clock_ui.anchor_left = 0.5
+	_clock_ui.anchor_right = 0.5
+	_clock_ui.offset_top = 90
+	_clock_ui.offset_left = -150   # centred on the map, left of the side panel
+	_clock_ui.offset_right = -150
+	_clock_ui.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	root.add_child(_clock_ui)
 
 	# The first mission on Anaxes (Prologue): a checklist, top left.
 	_mission = PanelContainer.new()
@@ -1774,9 +1778,9 @@ func _update_clock() -> void:
 		return
 	if Prologue.active():
 		_turn_label.text = "FIRST MISSION · THE WAR WAITS"   # no credit drops or war steps yet
-	elif Game.is_paused():
-		_turn_label.text = "PAUSED · %s" % GS.duration_text(Game.pause_until - GS._now())
 	else:
+		# On the war's clock (v0.48): game minutes, so it only counts down
+		# while the war runs.
 		var left := int(Game.seconds_to_income())
 		_turn_label.text = "RESOURCES IN %02d:%02d" % [floori(left / 60.0), left % 60]
 	if _forecast and _forecast.visible and not _forecast_hover:
@@ -1786,34 +1790,6 @@ func _update_clock() -> void:
 			_forecast.fold_in()
 	else:
 		_forecast_out = 0.0
-
-
-func _open_pause() -> void:
-	for c in _pause_box.get_children():
-		c.queue_free()
-	_pause_box.add_child(UITheme.label("PAUSE THE WAR", 26, UITheme.ORANGE))
-	if Game.is_paused():
-		_pause_box.add_child(UITheme.label("Paused for another %s. Your next pause unlocks a week after this one ends." % GS.duration_text(Game.pause_until - GS._now()), 15, UITheme.TEXT, true))
-		_pause_box.add_child(UITheme.button("Resume now", func():
-			Game.end_pause()
-			_pause_panel.visible = false
-			refresh()))
-	elif not Game.can_pause():
-		_pause_box.add_child(UITheme.label("You've used this week's pause. Next one in %s." % GS.duration_text(Game.pause_ready_at - GS._now()), 15, UITheme.TEXT, true))
-	else:
-		_pause_box.add_child(UITheme.label("Once a week you can freeze the war for as long as you need. The Separatists stop too.", 15, UITheme.TEXT, true))
-		var grid := GridContainer.new()
-		grid.columns = 3
-		_pause_box.add_child(grid)
-		for h in [1, 4, 8, 24, 72, 168]:
-			var b := UITheme.button(GS.duration_text(h * 3600.0), func():
-				Game.pause(float(h))
-				_pause_panel.visible = false
-				refresh())
-			b.custom_minimum_size = Vector2(130, 44)
-			grid.add_child(b)
-	_pause_box.add_child(UITheme.button("Close", func(): _pause_panel.visible = false))
-	_pause_panel.visible = true
 
 
 func toast(text: String) -> void:
@@ -1854,9 +1830,10 @@ func _refresh_hud() -> void:
 		_dock_label.text = "%d waiting · build a Dock" % Game.arrivals.size()
 	else:
 		_dock_label.text = "%d inbound" % Game.arrivals.size()
-	_end_btn.disabled = Game.game_over != "" or not campaign or Prologue.active()
 	_refresh_mission()
-	_end_btn.text = "RESUME" if Game.is_paused() else "PAUSE"
+	_end_btn.text = "MENU"
+	if _clock_ui:
+		_clock_ui.visible = campaign
 	_fit_top_bar()
 
 	_update_core_badge()
@@ -1876,7 +1853,7 @@ func _refresh_hud() -> void:
 		_panel_title.text = selected_army.name
 		if Game.in_transit(selected_army):
 			var path: Array = selected_army.path
-			_panel_body.text = "In hyperspace to [b]%s[/b]  ·  [color=#e9b824]%s[/color] to go" % [Game.planets[path[-1]].name, GS.duration_text(Game.eta_seconds(selected_army))]
+			_panel_body.text = "In hyperspace to [b]%s[/b]  ·  [color=#e9b824]%s[/color] to go" % [Game.planets[path[-1]].name, Game.eta_text(selected_army)]
 		else:
 			_panel_body.text = "[color=#8796ab]Drifting in deep space.[/color]"
 		_force_row(selected_army, false)
@@ -2338,7 +2315,7 @@ func _force_state(a: Dictionary, overview: bool) -> String:
 	if Game.awaiting_orders(a):
 		return "◷ WAITING AT %s" % String(Game.planets[a.planet].name).to_upper()
 	if Game.in_transit(a):
-		return "→ %s  ·  %s" % [Game.planets[a.path[-1]].name, GS.duration_text(Game.eta_seconds(a))]
+		return "→ %s  ·  %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)]
 	if a.get("stance", "") == "scout":
 		return "SCOUTING  ·  intel %d%%" % Game.intel_level(a.planet)
 	if Game.battles.has(a.get("planet", "")) or Game.battles.has("deep_%d" % a.id):
@@ -2418,7 +2395,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		orow.add_child(ol)
 	if Game.in_transit(a) and selected_planet != "":
-		col.add_child(UITheme.label("Heading for %s, %s" % [Game.planets[a.path[-1]].name, GS.duration_text(Game.eta_seconds(a))], 13, UITheme.GOLD))
+		col.add_child(UITheme.label("Heading for %s, %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)], 13, UITheme.GOLD))
 	if is_ship and a.faction == Game.REPUBLIC and not orders_first:
 		var orders := VBoxContainer.new()
 		orders.add_theme_constant_override("separation", 6)
@@ -2913,7 +2890,7 @@ func _fit_top_bar() -> void:
 				else:
 					c.add_theme_font_size_override("font_size", 14)
 		if level == 2:
-			_end_btn.text = ""
+			_end_btn.text = "≡"
 		if _top_row.get_combined_minimum_size().x <= _top_row.size.x:
 			return
 

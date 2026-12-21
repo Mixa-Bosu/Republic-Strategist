@@ -516,7 +516,7 @@ func _flight_deck(a: Dictionary) -> void:
 		Game.eco.sq_budget = SC.AUTO_BUDGETS[(i + 1) % SC.AUTO_BUDGETS.size()]
 		Game.queue_save()
 		_rebuild())
-	bb.tooltip_text = "How many supplies AUTO (and your captains while you're away) may spend on squadrons in one battle. Click to change: 0, 30, 60 or 120."
+	bb.tooltip_text = "How many supplies AUTO (and your captains when you're not watching) may spend on squadrons in one battle. Click to change: 0, 30, 60 or 120."
 	brow.add_child(bb)
 
 

@@ -1439,6 +1439,14 @@ func _build_ui() -> void:
 	_strength.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_strength.draw.connect(_draw_strength)
 	root.add_child(_strength)
+	# The war's clock (v0.48): the battle only moves while it runs. Space
+	# pauses here too.
+	var tc := TimeControls.new()
+	tc.anchor_left = 0.5
+	tc.anchor_right = 0.5
+	tc.offset_top = 70
+	tc.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	root.add_child(tc)
 
 	# ---- top right: back + auto
 	var tr := HBoxContainer.new()
