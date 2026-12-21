@@ -65,7 +65,21 @@ static func info(id: String) -> Dictionary:
 
 
 ## Overwatch cone by weapon: half-angle in degrees and reach (x his range).
-const CONE := {"rifle": [40.0, 1.0], "sniper": [20.0, 1.0], "pistol": [45.0, 1.0]}
+const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.75]}
+## Casper, Dec 21: "make the overwatch cones considerably smaller for those
+## not recon or spotter or anything like that". The scouts keep the wide
+## watch (80 degrees, their whole range); so does a gun turret, which can't
+## move. Everyone else, droids too, watches a narrow lane.
+const CONE_WIDE := [40.0, 1.0]
+const SCOUTS := ["recon", "spotter", "arf", "barc"]
+
+
+## The cone a unit watches: [half-angle in degrees, reach as a share of his range].
+static func cone(u: Dictionary) -> Array:
+	var t: Dictionary = u.get("t", {})
+	if u.get("turret", false) or (not t.get("droid", false) and Classes.of(t) in SCOUTS):
+		return CONE_WIDE
+	return CONE.get(String(u.get("weapon", "rifle")), CONE.rifle)
 
 
 ## The 3x3 a grenade lands on.

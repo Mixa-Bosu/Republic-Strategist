@@ -325,6 +325,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	compound = {}
 	rescued = []
 	spoils = {"credits": 0, "supplies": 0, "intel": []}
+	_guard_used = false
 	if deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -1261,7 +1262,7 @@ func in_cone(w: Dictionary, cell: Vector2i) -> bool:
 
 ## The cone he would watch, pointing at angle `dir` (radians, grid space).
 func cone_for(u: Dictionary, dir: float) -> Dictionary:
-	var c: Array = Abilities.CONE.get(String(u.get("weapon", "rifle")), Abilities.CONE.rifle)
+	var c: Array = Abilities.cone(u)
 	return {"dir": dir, "half": deg_to_rad(float(c[0])), "range": float(u.range) * float(c[1])}
 
 
@@ -1353,9 +1354,13 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		return 0.0
 	if not deck.is_empty() and u.side == Game.CIS:
 		view.focus(target.cell)
+	# Fired from the aim view: the camera stays on it, and a kill gets its shot.
+	var more := 0.0
+	if not reaction and u.side == Game.REPUBLIC:
+		more = view.aim.fired(u, target, target.hp <= 0, 0.18 if u.get("melee", false) else 0.74)
 	if u.get("melee", false):
-		return view.slash(u, target, hit, dmg, target.hp <= 0, delay)
-	return view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay)
+		return more + view.slash(u, target, hit, dmg, target.hp <= 0, delay)
+	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay)
 
 
 ## Medkit: +3 HP (Field Stim: +3 more on the first, even past full health).
@@ -1369,6 +1374,124 @@ func heal(u: Dictionary, target: Dictionary) -> float:
 	else:
 		_log_msg("%s patches up %s." % [u.t.name, "himself" if is_same(u, target) else target.t.name])
 	return view.heal(target) if animate else 0.0
+
+
+# ================================================================ bleeding out (Casper, Dec 21)
+## "before a clone gets wounded or dies, i want a bleedout system like XCOM
+## ... standard is 3 but some perks may allow more, but if they go down you
+## have 3 turns to act before they are wounded for the first time if a medic
+## is present, or if they are killed after that 3 turn timer runs out (thats
+## a medics passive). During that three turns if someone runs over to them
+## within a radius they can stabilise them so they dont continue to bleed out."
+##
+## As built: a clone of yours who drops lies where he fell with u.down =
+## {turns, stable, out}. The timer runs down at the end of each of your
+## turns. A clone next to him (STABILISE_REACH) can Interact to stabilise
+## him: he goes home wounded. If the timer runs out he dies, unless a medic
+## is still standing and he has never been wounded before (the medic's
+## passive: wounded instead). A fight you win saves whoever is still
+## bleeding. Auto-resolve, the tutorial and test battles kill nobody.
+const BLEED_TURNS := 3
+const BLEED_PERKS := {"medic_prep": 1}   # a perk on anyone deployed gives the whole squad this many more turns
+const STABILISE_REACH := 1               # tiles, diagonals count
+var _guard_used := false                 # "Not on My Watch" saved someone on the field
+
+
+## Can this one bleed out (one of yours, flesh and blood)?
+func _bleeds(u: Dictionary) -> bool:
+	return u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("droid", false)
+
+
+## Is he down and still losing blood?
+func bleeding(u: Dictionary) -> bool:
+	if u.hp > 0 or not u.has("down"):
+		return false
+	return not u.down.stable and String(u.down.out) == ""
+
+
+## How many turns a downed clone has: 3, plus perks.
+func bleed_turns() -> int:
+	var n := BLEED_TURNS
+	for id in BLEED_PERKS:
+		if units.any(func(m): return m.side == Game.REPUBLIC and _perk(m, id)):
+			n += int(BLEED_PERKS[id])
+	return n
+
+
+## Whoever has just gone down starts bleeding out. Runs after every step of
+## the rules (from _refresh_ui), so it catches every way a clone can drop:
+## a shot, a blast, a bombardment, a strafing run.
+func _bleed_sweep() -> void:
+	if not animate or _ending:
+		return      # (auto-resolve: nobody is there to help; the campaign's own rule decides)
+	for u in units:
+		if u.hp > 0 or u.has("down") or not _bleeds(u):
+			continue
+		if u.t.get("hero", false):
+			u.down = {"turns": 0, "stable": true, "out": ""}
+			_log_msg("[color=#ff6060]%s is down.[/color]" % u.t.name)
+			continue
+		u.down = {"turns": bleed_turns(), "stable": false, "out": ""}
+		_log_msg("[color=#ff6060]%s is down and bleeding out: %d turns to reach him.[/color]" % [u.t.name, int(u.down.turns)])
+
+
+## The end of your turn: everyone still bleeding loses one.
+func _bleed_tick() -> void:
+	for u in units:
+		if not bleeding(u):
+			continue
+		u.down.turns = int(u.down.turns) - 1
+		if int(u.down.turns) <= 0:
+			_bled_out(u)
+
+
+## Nobody reached him in time.
+func _bled_out(u: Dictionary) -> void:
+	var medic := alive(Game.REPUBLIC).any(func(m): return _bleeds(m) and Classes.of(m.t) == "medic")
+	if tutorial or (medic and not u.t.get("scarred", false)):
+		# The medic's passive: the first time, he pulls through.
+		u.down.out = "wounded"
+		_log_msg("[color=#ffd166]%s pulls through: the medic's work held. Wounded.[/color]" % u.t.name)
+	elif not _guard_used and not _ally_perk(Game.REPUBLIC, "medic_guardian").is_empty():
+		_guard_used = true
+		u.down.out = "wounded"
+		_log_msg("[color=#ffd166]%s nearly didn't make it. Not on the medic's watch.[/color]" % u.t.name)
+	else:
+		u.down.out = "dead"
+		_log_msg("[color=#ff6060]%s has bled out.[/color]" % u.t.name)
+	if animate and view:
+		view.update_down(u)
+
+
+## Interact, next to a bleeding clone: the bleeding stops.
+func _stabilise(u: Dictionary, m: Dictionary) -> float:
+	m.down.stable = true
+	_log_msg("[color=#7dff9a]%s stabilises %s.[/color]" % [u.t.name, m.t.name])
+	if animate and view:
+		view.update_down(m)
+		view.call_out(m, "STABLE")
+		return 0.4
+	return 0.0
+
+
+## The fight is over: what bleeding out did, before the campaign's own rule
+## looks at who is not standing. Stabilised (or still bleeding on a field
+## you won): wounded. Bled out: gone. Still bleeding in a lost fight: the
+## campaign's rule decides, as it always did.
+func _bleed_resolve(winner: String, where: String) -> void:
+	if test or tutorial:
+		return
+	for u in units:
+		if not u.has("down") or u.t.get("ally", false) or u.t.get("captive", false) or u.t.get("hero", false):
+			continue
+		var how := String(u.down.out)
+		if how == "" and (u.down.stable or winner == Game.REPUBLIC):
+			how = "wounded"
+		if how == "wounded":
+			u.t.wounded = true
+			u.t.scarred = true
+		elif how == "dead":
+			Game.bled_out(u.t, where)
 
 
 # ================================================================ interact (Casper, Dec 18)
@@ -1420,6 +1543,11 @@ func interactions(u: Dictionary) -> Array:
 				var dsc: String = {"console": "From the security console: their leader has to override the lock at the hatch before he can run.",
 					"helm": "Cut the droid control signal: every droid aboard drops."}.get(id, "Whatever's inside comes home with us.")
 				out.append({"kind": "poi", "i": i, "act": id, "label": lbl, "cost": 1, "ok": true, "desc": dsc})
+	# A clone bleeding out within reach (Casper, Dec 21).
+	for m in units:
+		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
+			out.append({"kind": "down", "who": m, "act": "stabilise", "label": "Stabilise %s" % m.t.name, "cost": 1, "ok": true,
+				"desc": "Stop the bleeding. He's out of this fight, but he goes home wounded."})
 	return out
 
 
@@ -1463,9 +1591,11 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 	var t := 0.4 if animate else 0.0
 	var who: String = u.t.name
 	if animate and view:
-		view.face_cell(u, doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell)
+		view.face_cell(u, opt.who.cell if opt.kind == "down" else (doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell))
 		Sfx.play("ui_click")
 	match String(opt.act):
+		"stabilise":
+			t += _stabilise(u, opt.who)
 		"force":
 			doors[opt.i].state = "open"
 			_log_msg("%s jams the door open." % who)
@@ -1888,6 +2018,7 @@ func _turn_start(side: String) -> void:
 
 func _enemy_turn() -> void:
 	_hint_event("end")
+	_bleed_tick()
 	player_turn = false
 	busy = true
 	selected = {}
@@ -2065,10 +2196,11 @@ func _finish(winner: String) -> void:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
+	_bleed_resolve(winner, where)
 	# Medic perk "Not on My Watch": tell the campaign which armies it covers.
 	var guard := {}
 	for u in units:
-		if u.side == Game.REPUBLIC and _perk(u, "medic_guardian"):
+		if u.side == Game.REPUBLIC and _perk(u, "medic_guardian") and not _guard_used:
 			guard[u.army] = true
 	if not guard.is_empty():
 		survivors["_guard"] = guard
@@ -2737,6 +2869,12 @@ func _hint_event(kind: String) -> void:
 # ================================================================ input
 
 func _gui_input(event: InputEvent) -> void:
+	if view.aim.cinematic():
+		# A click ends the kill shot.
+		if event is InputEventMouseButton and event.pressed:
+			view.aim.skip()
+			accept_event()
+		return
 	if view.camera_input(event):
 		accept_event()
 		return
@@ -2941,7 +3079,7 @@ func begin_interact() -> void:
 	if opts.is_empty():
 		return
 	var usable := opts.filter(func(o): return o.ok and int(selected.ap) >= int(o.cost))
-	if opts.size() == 1 and usable.size() == 1 and opts[0].kind == "door":
+	if opts.size() == 1 and usable.size() == 1 and opts[0].kind in ["door", "down"]:
 		do_interact(opts[0])
 		return
 	mode = "interact"
@@ -3012,6 +3150,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# Any key skips the landing; nothing else happens until they are down.
 		if not event.echo:
 			view.skip_landing()
+		get_viewport().set_input_as_handled()
+		return
+	if view.aim.cinematic():
+		if not event.echo:
+			view.aim.skip()
 		get_viewport().set_input_as_handled()
 		return
 	var k: int = event.keycode
@@ -3168,8 +3311,15 @@ func _log_msg(text: String) -> void:
 func _refresh_ui() -> void:
 	if _info == null:
 		return
+	_bleed_sweep()
 	var lines := ["[b]Round %d[/b] · %s" % [round_no, "Your turn" if player_turn else "[color=#ff6060]Droids moving…[/color]"]]
 	lines.append("Clones %d  ·  Enemies %d" % [fighters(Game.REPUBLIC).size(), fighters(Game.CIS).size()])
+	var hurt := []
+	for u in units:
+		if bleeding(u):
+			hurt.append("%s %d" % [u.t.name, int(u.down.turns)])
+	if not hurt.is_empty():
+		lines.append("[color=#ff6060]BLEEDING: %s[/color]" % ", ".join(hurt))
 	match String(orbit.get("state", "none")):
 		"ours":
 			if orbit.get("shield", false) and strikes <= 0:
@@ -3218,6 +3368,8 @@ func _refresh_ui() -> void:
 		for u in units:
 			if u.hp > 0:
 				view.update_unit(u, is_same(u, selected))
+			elif u.has("down"):
+				view.update_down(u)
 		if not doors.is_empty():
 			var open := []
 			var states := []
@@ -3230,7 +3382,21 @@ func _refresh_ui() -> void:
 			for u in units:
 				if u.hp > 0 and u.side == Game.CIS:
 					view.set_seen(u, in_sight(u))
+		_aim_sync()
 	queue_redraw()
+
+
+## The aim view follows the mode: with a shot lined up the trooper aims and
+## the camera sits over his shoulder; anything else sends it home.
+func _aim_sync() -> void:
+	if not animate:
+		return
+	view.aim.redraw = queue_redraw
+	if mode == "shoot" and player_turn and not busy and not selected.is_empty() and not target.is_empty() \
+			and int(target.hp) > 0 and int(selected.hp) > 0 and not selected.get("turret", false):
+		view.aim.aim(selected, target, grid)
+	else:
+		view.aim.release()
 
 
 ## Everything the 3D overlay shows this moment (see BattleView.draw_overlay).

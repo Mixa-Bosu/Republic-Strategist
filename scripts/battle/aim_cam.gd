@@ -1,0 +1,761 @@
+class_name AimCam
+extends Node
+## Ground battles: the over-the-shoulder aim view and the kill shot
+## (Casper, Dec 21: "if you click on a droid or press 1 to ready a shot, the
+## trooper will assume the animation of aiming in and the camera zooms to an
+## over the shoulder shot and will have some cinematics when you shoot to
+## kill a droid ... put systems in place to make sure the camera doesnt clip
+## into objects").
+##
+##   aim(u, target, grid)   he turns and aims; the camera eases in over his shoulder
+##   release()              back to the tactical view
+##   fired(u, target, killed, death_at)
+##                          the shot goes off from the aim view; a kill cuts to
+##                          the droid in slow motion. Returns the extra seconds
+##                          the action takes.
+##   skip()                 a click or a key ends the kill shot at once
+##   pick(screen)           the unit under the mouse while the camera is down here
+##
+## THE CAMERA NEVER SITS INSIDE ANYTHING. Every spot it may take is tested by
+## blocked(): the ground, the grid's walls and crates at their real heights,
+## every unit standing, and the box of every piece of scenery near the field.
+## A spot also needs a clear line to the man it frames and nothing looming
+## right in front of the lens. Over the shoulder it tries the right shoulder,
+## the left, closer, higher, then a crane shot from above; the way in and out
+## is tested too (a blocked way becomes a hard cut). If no spot passes, the
+## tactical camera simply stays where it is.
+
+enum { OFF, IN, HOLD, SHOT, KILL, OUT }
+
+const FOV_TACTICAL := 45.0
+const FOV_AIM := 47.0
+const FOV_KILL := 44.0
+const LENS := 0.34             # nothing comes closer to the lens than this (metres)
+const AIM_AT := Vector2(0.4, 0.36)     # where the droid sits on screen in the aim view
+const KILL_AT := Vector2(0.37, 0.41)   # ...and in the kill shot
+const LABEL_PX := 0.0065       # a name tag's size in the tactical view (BattleView._add_unit)
+const LABEL_FAR := 22.0        # ...seen from about this far; closer tags shrink to match
+const IN_TIME := 0.75
+const OUT_TIME := 0.8
+const SWAP_TIME := 0.6
+const TURN_TIME := 0.42
+## Over the shoulder, best first: [metres to his right, metres behind him, height].
+## The third row stands further back and wider, for when a squadmate is right
+## behind him: it looks past them both. From the rows after it his helmet is
+## low in the picture or under the shot box, so they come last.
+const SPOTS := [
+	[0.68, 2.3, 1.76], [-0.68, 2.3, 1.76],
+	[0.58, 1.5, 1.8], [-0.58, 1.5, 1.8],
+	[1.7, 3.9, 2.0], [-1.7, 3.9, 2.0], [1.9, 3.3, 1.9], [-1.9, 3.3, 1.9],
+	[0.5, 1.7, 2.4], [-0.5, 1.7, 2.4],
+	[0.4, 1.1, 2.75], [-0.4, 1.1, 2.75],
+	[0.5, 1.5, 3.4], [0.45, 0.7, 4.1], [0.5, 2.6, 4.7], [0.4, 0.5, 5.4],
+]
+## The kill shot, round the droid: [degrees off the line of fire, metres out, height].
+const KILL_SPOTS := [
+	[32.0, 3.7, 1.45], [-32.0, 3.7, 1.45], [55.0, 3.5, 1.5], [-55.0, 3.5, 1.5],
+	[32.0, 2.9, 1.9], [-32.0, 2.9, 1.9], [80.0, 3.3, 1.6], [-80.0, 3.3, 1.6],
+	[40.0, 3.4, 2.6], [-40.0, 3.4, 2.6], [120.0, 3.3, 1.7], [-120.0, 3.3, 1.7],
+]
+## The kill shot's clock, in game seconds either side of the moment the droid
+## is hit (death_at): the cut to the droid, slow motion until just after the
+## hit, back up to full speed, then home.
+const KILL_CUT := -0.36
+const KILL_SLOW := 0.4
+const KILL_SLOW_END := 0.08
+const KILL_FULL := 0.42
+const KILL_HOME := 1.5
+const SHOT_HOME := 1.0         # a shot that doesn't kill: the camera starts home after this
+
+var view: BattleView
+var kill_shots := true         # (a switch for later: an options menu)
+var redraw: Callable           # the battle's 2D labels follow the camera while it moves
+var spot := -1                 # which of SPOTS the last aim took (-1: none was clear)
+var kill_spot := -1            # ...and which of KILL_SPOTS the last kill shot took
+
+var _state := OFF
+var _u := {}                   # the pair asked for (kept while the mode lasts, room or no room)
+var _target := {}
+var _aimer := {}               # who is holding his aim stance for us
+var _no_room := false          # no clear spot for this pair: the tactical camera stays
+var _grid: Array = []
+var _from := {}                # the pose it leaves: {pos, quat, fov}
+var _to := {}                  # the pose it goes to
+var _bend := Vector3.ZERO      # the middle of the way (a curve's control point)
+var _round := {}               # going round the shooter instead: {axis, a0, a1, r0, r1, y0, y1}
+var _t := 0.0                  # seconds into the move (real time)
+var _dur := 0.0
+var _clock := 0.0              # real seconds in this state
+var _g := 0.0                  # game seconds since the trigger was pulled
+var _death := 0.0              # when the droid is hit, on that clock
+var _cut_done := false
+var _kill_pose := {}           # where the kill shot looks from
+var _kill_drift := Vector3.ZERO
+var _turn := {}                # the shooter turning to face: {node, from, to, t}
+var _boxes: Array = []         # scenery boxes near the field (built once a battle)
+var _boxed := false
+var _hid := {}                 # the shooter's view entry while his name tag is hidden
+
+
+func _ready() -> void:
+	process_priority = 20      # after the rigs and the view have moved things
+
+
+## Is the camera down here (so the tactical camera must stand down)?
+func active() -> bool:
+	return _state != OFF
+
+
+## Is a shot playing (nothing may take the camera away meanwhile)?
+func playing() -> bool:
+	return _state in [SHOT, KILL]
+
+
+func cinematic() -> bool:
+	return _state == KILL
+
+
+## A new field: forget everything.
+func reset() -> void:
+	if _state == KILL:
+		Engine.time_scale = 1.0
+	_state = OFF
+	_u = {}
+	_target = {}
+	_aimer = {}
+	_no_room = false
+	_boxes = []
+	_boxed = false
+	_turn = {}
+	_hid = {}
+
+
+func _exit_tree() -> void:
+	if _state == KILL:
+		Engine.time_scale = 1.0
+
+
+## Is the mouse pointing at units (not at tiles on the ground) right now?
+func picking() -> bool:
+	return _state in [IN, HOLD, SHOT, KILL]
+
+
+## Is he still turning to face his target? (The shot must not snap him round.)
+func turning(n: Node3D) -> bool:
+	return not _turn.is_empty() and _turn.node == n
+
+
+# ================================================================ aiming in
+
+## He turns to the droid and aims; the camera eases in over his shoulder.
+## Calling it again for the same pair does nothing; another droid swings the
+## camera round him. Returns false if no spot was clear (the tactical camera
+## stays).
+func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
+	if view == null or playing() or u.is_empty() or target.is_empty():
+		return false
+	if is_same(u, _u) and is_same(target, _target) and (_no_room or _state in [IN, HOLD]):
+		return not _no_room
+	var v: Dictionary = view._units.get(u.t.uid, {})
+	var tv: Dictionary = view._units.get(target.t.uid, {})
+	if v.is_empty() or tv.is_empty():
+		return false
+	var same_man := _state in [IN, HOLD] and is_same(u, _u)
+	if not _aimer.is_empty() and not is_same(u, _aimer):
+		_rest_aimer()
+	_grid = grid
+	_u = u
+	_target = target
+	_aimer = u
+	# The stance first: that happens whether or not the camera finds room.
+	var dir: Vector3 = tv.node.position - v.node.position
+	_turn = {"node": v.node, "from": v.node.rotation.y, "to": atan2(dir.x, dir.z), "t": 0.0}
+	v.rig.state = TrooperRig.AIM
+	var pose := _shoulder(u, target)
+	_no_room = pose.is_empty()
+	if _no_room:
+		_show_label()
+		if _state in [IN, HOLD]:
+			_go_home()
+		return false
+	_hide_label(v)
+	_from = _now()
+	_to = pose
+	_t = 0.0
+	_clock = 0.0
+	_round = {}
+	if same_man:
+		_dur = SWAP_TIME
+		_plan_round(v.node.position)
+	else:
+		_dur = IN_TIME
+		_plan_way()
+	_state = IN
+	return true
+
+
+## Back to the tactical view (he lowers his rifle).
+func release() -> void:
+	if playing():
+		return
+	_rest_aimer()
+	_show_label()
+	_u = {}
+	_target = {}
+	_no_room = false
+	if _state in [IN, HOLD]:
+		_go_home()
+
+
+func _rest_aimer() -> void:
+	if not _aimer.is_empty() and view._units.has(_aimer.t.uid):
+		view._rest(_aimer)
+	_aimer = {}
+
+
+func _go_home() -> void:
+	_from = _now()
+	_to = _tactical()
+	_t = 0.0
+	_dur = OUT_TIME
+	_round = {}
+	_plan_way()
+	_state = OUT
+
+
+## The shot is over: the pair is spent (the shot's own animation rests him).
+func _spent() -> void:
+	_show_label()
+	_u = {}
+	_target = {}
+	_aimer = {}
+	_no_room = false
+	_go_home()
+
+
+## His own name tag would sit in the middle of the shot.
+func _hide_label(v: Dictionary) -> void:
+	_show_label()
+	_hid = v
+	(v.label as Label3D).visible = false
+
+
+func _show_label() -> void:
+	if not _hid.is_empty() and is_instance_valid(_hid.label) and not _hid.get("fallen", false):
+		(_hid.label as Label3D).visible = true
+	_hid = {}
+
+
+# ================================================================ the shot
+
+## The trigger is pulled from the aim view. killed: this shot drops the droid
+## (the kill shot plays). death_at: when the droid is hit, in seconds from now.
+## Returns how much longer than usual the action takes.
+func fired(u: Dictionary, target: Dictionary, killed: bool, death_at: float) -> float:
+	if not _state in [IN, HOLD] or not is_same(u, _u) or not is_same(target, _target):
+		return 0.0
+	_g = 0.0
+	_clock = 0.0
+	_death = death_at
+	_cut_done = false
+	_kill_pose = _kill_view(u, target) if killed and kill_shots else {}
+	if killed and kill_shots:
+		_state = KILL
+		return maxf(0.0, death_at + KILL_HOME + 0.45 - 1.3)
+	_state = SHOT
+	return 0.0
+
+
+## A click or a key during the kill shot: straight home.
+func skip() -> void:
+	if _state != KILL:
+		return
+	Engine.time_scale = 1.0
+	_spent()
+	_dur = minf(_dur, 0.4)
+
+
+# ================================================================ every frame
+
+func _process(delta: float) -> void:
+	if view == null or _state == OFF:
+		return
+	if not view.visible:
+		reset()
+		return
+	var real := delta / maxf(Engine.time_scale, 0.01)
+	_clock += real
+	_turn_step(real)
+	view._overlay.visible = false
+	if redraw.is_valid():
+		redraw.call()
+	match _state:
+		IN:
+			_move(real)
+			if _t >= _dur:
+				_state = HOLD
+				_clock = 0.0
+		HOLD:
+			_put(_alive(_to, _clock))
+		SHOT:
+			_g += delta
+			if _t < _dur:
+				_move(real)
+			else:
+				_put(_alive(_to, _clock))
+			if _g >= SHOT_HOME:
+				_spent()
+		KILL:
+			_g += delta
+			_kill_step(real)
+		OUT:
+			_to = _tactical()
+			_move(real)
+			if _t >= _dur:
+				_state = OFF
+				view._overlay.visible = true
+				view._update_camera()
+	_labels()
+
+
+## Name tags are sized for the tactical camera: seen from a shoulder they
+## would fill the screen. They keep the size they have from up there.
+func _labels() -> void:
+	var eye := view.camera.global_position
+	for uid in view._units:
+		var v: Dictionary = view._units[uid]
+		if not is_instance_valid(v.label):
+			continue
+		var d := eye.distance_to((v.label as Label3D).global_position)
+		(v.label as Label3D).pixel_size = LABEL_PX * (1.0 if _state == OFF else clampf(d / LABEL_FAR, 0.12, 1.0))
+
+
+func _kill_step(real: float) -> void:
+	var at := _g - _death        # seconds from the hit
+	if at < KILL_CUT or _kill_pose.is_empty():
+		# Still over his shoulder: a slow push in as he fires. (And if there
+		# was no clear spot by the droid, the whole kill plays from here.)
+		if _t < _dur:
+			_move(real)
+		else:
+			var push := TrooperRig.ease(_g, 0.0, maxf(_death, 0.3))
+			var p: Dictionary = _alive(_to, _clock)
+			var fwd: Vector3 = -Basis(p.quat as Quaternion).z
+			p.pos = (p.pos as Vector3) + fwd * 0.22 * push
+			p.fov = float(p.fov) - 3.0 * push
+			_put(p)
+	else:
+		if not _cut_done:
+			_cut_done = true
+			_clock = 0.0
+		var p2 := _kill_pose.duplicate()
+		var drift := TrooperRig.ease(_clock, 0.0, 3.2)
+		p2.pos = (p2.pos as Vector3) + _kill_drift * drift
+		p2.quat = _looking(p2.pos as Vector3, _kill_pose.look as Vector3, FOV_KILL, KILL_AT)
+		_put(_alive(p2, _clock, 0.5))
+	# Slow motion round the hit, eased back up to full speed.
+	if at < KILL_CUT:
+		Engine.time_scale = 1.0
+	elif at < KILL_SLOW_END:
+		Engine.time_scale = KILL_SLOW
+	else:
+		Engine.time_scale = lerpf(KILL_SLOW, 1.0, TrooperRig.ease(at, KILL_SLOW_END, KILL_FULL))
+	if at >= KILL_HOME:
+		Engine.time_scale = 1.0
+		_spent()
+
+
+## The shooter turns to face his target like a man, not a turntable.
+func _turn_step(real: float) -> void:
+	if _turn.is_empty():
+		return
+	var n: Node3D = _turn.node
+	if not is_instance_valid(n):
+		_turn = {}
+		return
+	_turn.t = float(_turn.t) + real
+	n.rotation.y = lerp_angle(float(_turn.from), float(_turn.to), TrooperRig.ease(float(_turn.t), 0.0, TURN_TIME))
+	if float(_turn.t) >= TURN_TIME:
+		_turn = {}
+
+
+func _move(real: float) -> void:
+	_t = minf(_t + real, _dur)
+	var e := 1.0 if _dur <= 0.0 else TrooperRig.ease(_t, 0.0, _dur)
+	var pos: Vector3
+	if not _round.is_empty():
+		var a := lerpf(float(_round.a0), float(_round.a1), e)
+		var r := lerpf(float(_round.r0), float(_round.r1), e)
+		var axis: Vector3 = _round.axis
+		pos = Vector3(axis.x + sin(a) * r, lerpf(float(_round.y0), float(_round.y1), e), axis.z + cos(a) * r)
+	else:
+		var a0: Vector3 = _from.pos
+		var a1: Vector3 = _to.pos
+		pos = a0.lerp(_bend, e).lerp(_bend.lerp(a1, e), e)
+	# It keeps looking at the action all the way: the point it looks at and
+	# where that sits on screen move across, not the camera's angles.
+	var look: Vector3 = (_from.look as Vector3).lerp(_to.look as Vector3, e)
+	var at: Vector2 = (_from.at as Vector2).lerp(_to.at as Vector2, e)
+	var fov := lerpf(float(_from.fov), float(_to.fov), e)
+	_put({"pos": pos, "quat": _looking(pos, look, fov, at), "fov": fov})
+
+
+func _put(p: Dictionary) -> void:
+	var cam := view.camera
+	cam.global_transform = Transform3D(Basis(p.quat as Quaternion), p.pos as Vector3)
+	cam.fov = float(p.fov)
+
+
+## A held camera is never dead still: a breath of sway, far smaller than the
+## clearance it was given.
+func _alive(p: Dictionary, t: float, amount := 1.0) -> Dictionary:
+	var out := p.duplicate()
+	var b := Basis(p.quat as Quaternion)
+	out.pos = (p.pos as Vector3) + (b.x * 0.012 * sin(t * 0.9) + b.y * 0.008 * sin(t * 1.3 + 1.0)) * amount
+	return out
+
+
+## The camera as it is this moment, as a pose (what it looks at: the point
+## its middle falls on at about chest height, or 10 m ahead).
+func _now() -> Dictionary:
+	var cam := view.camera
+	var fwd := -cam.global_transform.basis.z
+	var d := clampf((cam.global_position.y - 1.0) / maxf(-fwd.y, 0.05), 2.0, 60.0) if fwd.y < 0.0 else 10.0
+	return {"pos": cam.global_position, "quat": cam.global_transform.basis.get_rotation_quaternion(), "fov": cam.fov,
+		"look": cam.global_position + fwd * d, "at": Vector2(0.5, 0.5)}
+
+
+## A camera at pos with `look` showing at the screen point `at` (0..1 across
+## and down). The battle's panels cover the right and the bottom of the
+## screen, so the picture is composed in what is left of it.
+func _pose(pos: Vector3, look: Vector3, fov: float, at := Vector2(0.5, 0.5)) -> Dictionary:
+	return {"pos": pos, "quat": _looking(pos, look, fov, at), "fov": fov, "look": look, "at": at}
+
+
+func _looking(pos: Vector3, look: Vector3, fov: float, at: Vector2) -> Quaternion:
+	var b := Transform3D.IDENTITY.looking_at(look - pos, Vector3.UP).basis
+	var size := view.get_viewport().get_visible_rect().size
+	var half := tan(deg_to_rad(fov) * 0.5)
+	var yaw := -atan((0.5 - at.x) * 2.0 * half * size.x / maxf(size.y, 1.0))
+	var pitch := -atan((0.5 - at.y) * 2.0 * half)
+	b = b * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	return b.get_rotation_quaternion()
+
+
+func _tactical() -> Dictionary:
+	var pitch := deg_to_rad(view._cam_pitch)
+	var dir := Vector3(sin(view._cam_yaw) * cos(pitch), sin(pitch), cos(view._cam_yaw) * cos(pitch))
+	return _pose(view._cam_target + dir * view._cam_dist, view._cam_target, FOV_TACTICAL)
+
+
+# ================================================================ where it may stand
+
+## The best clear spot over his shoulder, or {} if there is none.
+func _shoulder(u: Dictionary, target: Dictionary) -> Dictionary:
+	var a: Vector3 = view._units[u.t.uid].node.position
+	var b: Vector3 = view._units[target.t.uid].node.position
+	var fwd := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	if fwd.length() < 0.05:
+		return {}
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP)
+	var skip := {u.t.uid: true}
+	var chest := b + Vector3(0.0, 1.2, 0.0)
+	var head := a + Vector3(0.0, 1.6, 0.0)
+	var second := {}
+	var second_i := -1
+	spot = -1
+	for i in SPOTS.size():
+		var s: Array = SPOTS[i]
+		var pos: Vector3 = a + right * float(s[0]) - fwd * float(s[1]) + Vector3(0.0, float(s[2]), 0.0)
+		var look := chest + Vector3(0.0, 0.25, 0.0)
+		if not _spot_ok(pos, look, head, skip):
+			continue
+		var p := _pose(pos, look, FOV_AIM, _framing(pos, look, head))
+		if _sees(pos, chest):
+			spot = i
+			return p
+		if second.is_empty():
+			second = p
+			second_i = i
+	spot = second_i
+	return second
+
+
+## Where the droid goes on screen so that the shooter's helmet is in the
+## picture too: from his shoulder that is AIM_AT; from higher up the camera
+## tips down until his helmet shows above the action bar.
+func _framing(pos: Vector3, look: Vector3, head: Vector3) -> Vector2:
+	var half := tan(deg_to_rad(FOV_AIM) * 0.5)
+	var to_head := atan2(head.y - pos.y, Vector2(head.x - pos.x, head.z - pos.z).length())
+	var to_look := atan2(look.y - pos.y, Vector2(look.x - pos.x, look.z - pos.z).length())
+	var pitch := to_head + atan((0.6 - 0.5) * 2.0 * half)      # his helmet 60% of the way down
+	var y := 0.5 - tan(to_look - pitch) / (2.0 * half)
+	return Vector2(AIM_AT.x, clampf(y, 0.1, AIM_AT.y))
+
+
+## The kill shot's spot by the droid (and which way it drifts), or {}.
+func _kill_view(u: Dictionary, target: Dictionary) -> Dictionary:
+	var a: Vector3 = view._units[u.t.uid].node.position
+	var b: Vector3 = view._units[target.t.uid].node.position
+	var back := Vector3(a.x - b.x, 0.0, a.z - b.z)
+	if back.length() < 0.05:
+		return {}
+	back = back.normalized()
+	var look := b + Vector3(0.0, 1.05, 0.0)
+	var skip := {target.t.uid: true}
+	kill_spot = -1
+	for i in KILL_SPOTS.size():
+		var s: Array = KILL_SPOTS[i]
+		var ang := deg_to_rad(float(s[0]))
+		var out := back.rotated(Vector3.UP, ang)
+		var pos: Vector3 = b + out * float(s[1]) + Vector3(0.0, float(s[2]), 0.0)
+		if not _spot_ok(pos, look, look, skip) or not _sees(pos, look, true):
+			continue
+		# It drifts a little further round the droid while it falls, if
+		# there is room that way.
+		var side := out.cross(Vector3.UP) * (-1.0 if ang > 0.0 else 1.0)
+		_kill_drift = side * 0.4
+		if blocked(pos + _kill_drift, LENS, skip) or blocked(pos + _kill_drift * 0.5, LENS, skip):
+			_kill_drift = Vector3.ZERO
+		kill_spot = i
+		return _pose(pos, look, FOV_KILL, KILL_AT)
+	return {}
+
+
+## A spot is good when the lens is clear, nothing looms right in front of it
+## and nothing stands between it and the man it frames.
+func _spot_ok(pos: Vector3, look: Vector3, subject: Vector3, skip: Dictionary) -> bool:
+	if blocked(pos, LENS, skip):
+		return false
+	var ahead := (look - pos).normalized()
+	for i in 4:
+		if blocked(pos + ahead * (0.35 + 0.3 * i), 0.24, skip):
+			return false
+	var to := subject - pos
+	var n := maxi(2, ceili(to.length() / 0.3))
+	for i in range(1, n):
+		var p := pos + to * (float(i) / n)
+		if p.distance_to(subject) < 0.55:
+			break
+		if blocked(p, 0.14, skip):
+			return false
+	return true
+
+
+## Can it see that point over the walls in between? strict: over crates,
+## rocks and scenery too (the kill shot is about the droid). Units don't
+## count: someone in the way is part of the picture.
+func _sees(pos: Vector3, point: Vector3, strict := false) -> bool:
+	var to := point - pos
+	var n := maxi(2, ceili(to.length() / 0.4))
+	for i in range(1, n):
+		var p := pos + to * (float(i) / n)
+		if p.distance_to(point) < 0.9:
+			break
+		if _hits_field(p, 0.3 if strict else 0.1, strict) or (strict and _hits_scenery(p, 0.2)):
+			return false
+	return true
+
+
+## Is a ball of radius r at p touching anything: the ground, a wall or crate
+## on the grid, a standing unit (skip: uids left out), or scenery?
+func blocked(p: Vector3, r: float, skip := {}) -> bool:
+	if p.y - r < view.ground_height(p.x, p.z) + 0.15:
+		return true
+	if _hits_field(p, r, true):
+		return true
+	for uid in view._units:
+		if skip.has(uid):
+			continue
+		var v: Dictionary = view._units[uid]
+		if v.get("fallen", false) or not is_instance_valid(v.node) or not (v.node as Node3D).visible:
+			continue
+		var at: Vector3 = (v.node as Node3D).position
+		var k: float = (v.rig as Node3D).scale.y if is_instance_valid(v.rig) else 1.0
+		if p.y - r > at.y + 2.3 * k:
+			continue
+		if Vector2(p.x - at.x, p.z - at.z).length() < 0.5 * k + r:
+			return true
+	return _hits_scenery(p, r)
+
+
+## The grid: walls at the height they were built (compound walls, the cut
+## walls of a ship's deck), crates and rocks at about chest height.
+func _hits_field(p: Vector3, r: float, crates: bool) -> bool:
+	if _grid.is_empty():
+		return false
+	var cell := BattleView.CELL
+	var gx := p.x / cell + (view.cols - 1) / 2.0
+	var gz := p.z / cell + (view.rows - 1) / 2.0
+	var reach := r / cell + 0.5
+	for cx in range(floori(gx - reach), ceili(gx + reach) + 1):
+		for cz in range(floori(gz - reach), ceili(gz + reach) + 1):
+			if cx < 0 or cz < 0 or cx >= view.cols or cz >= view.rows:
+				continue
+			var kind := int(_grid[cx][cz])
+			if kind == 0 or (kind == 1 and not crates):
+				continue
+			var c := Vector2i(cx, cz)
+			var top := _cell_top(c, kind)
+			var mid := view.cell_pos(c)
+			if p.y - r > mid.y + top:
+				continue
+			var dx := maxf(absf(p.x - mid.x) - cell * 0.5, 0.0)
+			var dz := maxf(absf(p.z - mid.z) - cell * 0.5, 0.0)
+			if dx * dx + dz * dz < r * r:
+				return true
+	return false
+
+
+func _cell_top(c: Vector2i, kind: int) -> float:
+	if kind == 1:
+		return 1.25 if view._cover.has(c) else 0.0
+	if not view._deck.is_empty():
+		return ShipDeck.CUT + 0.05
+	if view._compound_cells.has(c):
+		return view._wall_h(view._compound_cells, c) + 0.1
+	return 3.2
+
+
+func _hits_scenery(p: Vector3, r: float) -> bool:
+	if not _boxed:
+		_box_up()
+	for b in _boxes:
+		var box: AABB = b
+		if box.grow(r).has_point(p):
+			return true
+	return false
+
+
+## The box of every piece of scenery that could be near a camera: cover,
+## rocks, plants, props, buildings, the gunship. Left out: anything flat
+## (floor plates, decals), anything that spans most of the field (the ground,
+## merged walls: the grid answers for those) and anything tagged aim_skip.
+func _box_up() -> void:
+	_boxed = true
+	_boxes = []
+	if view._scenery == null or not is_instance_valid(view._scenery):
+		return
+	var half := Vector2(view.cols, view.rows) * BattleView.CELL * 0.5
+	var field := half.x * half.y * 4.0
+	var found := []
+	_collect(view._scenery, found)
+	for f in found:
+		var box: AABB = f
+		if box.size.y < 0.3 or box.size.x * box.size.z > field * 0.45:
+			continue
+		if box.position.x > half.x + 8.0 or box.end.x < -half.x - 8.0 or box.position.z > half.y + 8.0 or box.end.z < -half.y - 8.0:
+			continue
+		_boxes.append(box)
+
+
+func _collect(n: Node, out: Array) -> void:
+	if n.has_meta("aim_skip") or (n is Node3D and not (n as Node3D).visible):
+		return
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mi := n as MeshInstance3D
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		# A ship's deck is built from whole room modules drawn with the roof
+		# and upper walls sliced away: their boxes say nothing useful, and
+		# the grid already knows where the (cut) walls and the crates are.
+		var mat: Material = mi.material_override
+		if mat == null and mi.mesh.get_surface_count() > 0:
+			mat = mi.get_active_material(0)
+		if not (mat is ShaderMaterial and (mat as ShaderMaterial).get_shader_parameter("cut") != null):
+			out.append(box)
+	for c in n.get_children():
+		_collect(c, out)
+
+
+# ================================================================ the way there
+
+## The curve from where the camera is to where it is going: a gentle arc
+## that comes down on the spot from above. Tested along its length; if
+## something is in the way it arcs higher, and failing that it cuts.
+func _plan_way() -> void:
+	var a: Vector3 = _from.pos
+	var b: Vector3 = _to.pos
+	var span := a.distance_to(b)
+	for lift in [0.12, 0.3, 0.55]:
+		_bend = a.lerp(b, 0.5) + Vector3(0.0, span * float(lift), 0.0)
+		if _way_clear(a, b):
+			return
+	# No clear way: a hard cut.
+	_bend = a.lerp(b, 0.5)
+	_dur = 0.0
+
+
+func _way_clear(a: Vector3, b: Vector3) -> bool:
+	# A test every 30 cm or so: nothing on a battlefield is thinner than that.
+	var n := clampi(ceili((a.distance_to(_bend) + _bend.distance_to(b)) / 0.3), 16, 120)
+	for i in range(1, n):
+		var e := float(i) / n
+		var p := a.lerp(_bend, e).lerp(_bend.lerp(b, e), e)
+		if blocked(p, LENS * 0.8):
+			return false
+	return true
+
+
+## Another droid: the camera swings round the shooter (never through him),
+## the short way if it is clear, else the long way, else a cut.
+func _plan_round(axis: Vector3) -> void:
+	var a: Vector3 = _from.pos
+	var b: Vector3 = _to.pos
+	var a0 := atan2(a.x - axis.x, a.z - axis.z)
+	var a1 := atan2(b.x - axis.x, b.z - axis.z)
+	var short := a0 + angle_difference(a0, a1)
+	var long := short - signf(short - a0) * TAU if absf(short - a0) > 0.01 else short
+	var r0 := Vector2(a.x - axis.x, a.z - axis.z).length()
+	var r1 := Vector2(b.x - axis.x, b.z - axis.z).length()
+	for to in [short, long]:
+		_round = {"axis": axis, "a0": a0, "a1": float(to), "r0": r0, "r1": r1, "y0": a.y, "y1": b.y}
+		var clear := true
+		var steps := clampi(ceili(absf(float(to) - a0) * maxf(r0, r1) / 0.3), 16, 120)
+		for i in range(1, steps):
+			var e := float(i) / steps
+			var ang := lerpf(a0, float(to), e)
+			var r := lerpf(r0, r1, e)
+			if blocked(Vector3(axis.x + sin(ang) * r, lerpf(a.y, b.y, e), axis.z + cos(ang) * r), LENS * 0.8):
+				clear = false
+				break
+		if clear:
+			if not is_equal_approx(float(to), short):
+				_dur = SWAP_TIME * 1.5
+			return
+	_round = {}
+	_bend = a.lerp(b, 0.5)
+	_dur = 0.0
+
+
+# ================================================================ pointing at things
+
+## The unit under the mouse while the camera is down here (its tile), or
+## (-1, -1). The tactical view picks tiles off the ground; from behind a
+## shoulder that would pick the tile behind whatever you point at.
+func pick(screen: Vector2) -> Vector2i:
+	var cam := view.camera
+	var best := Vector2i(-1, -1)
+	var best_score := INF
+	for uid in view._units:
+		var v: Dictionary = view._units[uid]
+		if v.get("fallen", false) or not is_instance_valid(v.node) or not (v.node as Node3D).visible:
+			continue
+		if not _u.is_empty() and uid == _u.t.uid:
+			continue      # (the man whose shoulder this is fills half the screen)
+		var at: Vector3 = (v.node as Node3D).global_position
+		if cam.is_position_behind(at + Vector3(0.0, 1.0, 0.0)):
+			continue
+		var feet := cam.unproject_position(at)
+		var top := cam.unproject_position(at + Vector3(0.0, 2.0, 0.0))
+		var wide := maxf(absf(feet.y - top.y) * 0.28, 14.0)
+		var off := absf(screen.x - (feet.x + top.x) * 0.5) / wide
+		if screen.y < top.y - 8.0 or screen.y > feet.y + 8.0 or off > 1.0:
+			continue
+		# Droids first: down here you are choosing what to shoot. Then
+		# whoever's middle the mouse is nearest to.
+		var score := off + (0.0 if not v.rig is TrooperRig else 2.0)
+		if score < best_score:
+			best_score = score
+			best = Vector2i(roundi(at.x / BattleView.CELL + (view.cols - 1) / 2.0), roundi(at.z / BattleView.CELL + (view.rows - 1) / 2.0))
+	return best

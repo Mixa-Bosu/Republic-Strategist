@@ -42,6 +42,7 @@ var _roots_mats := {}         # pine-root material name -> its cut-out version, 
 ## its places. `drop` is set while it plays; `landed` fires when it is over.
 signal landed
 var drop: DropOff
+var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the kill shot
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
 var _grid: Array = []
 var _prop_cells := {}
@@ -75,6 +76,9 @@ func _ready() -> void:
 	add_child(_overlay)
 	_fx = Node3D.new()
 	add_child(_fx)
+	aim = AimCam.new()
+	aim.view = self
+	add_child(aim)
 
 
 # ================================================================ building
@@ -86,6 +90,8 @@ func _clear() -> void:
 		if t.is_valid():
 			t.kill()
 	_tweens.clear()
+	aim.reset()
+	camera.fov = 45
 	if _scenery:
 		_scenery.queue_free()
 	for k in _units:
@@ -1133,6 +1139,8 @@ func cell_pos(c: Vector2i) -> Vector3:
 
 
 func screen_to_cell(screen: Vector2) -> Vector2i:
+	if aim.picking():
+		return aim.pick(screen)   # over a shoulder you point at droids, not at tiles
 	var from := camera.project_ray_origin(screen)
 	var dir := camera.project_ray_normal(screen)
 	if absf(dir.y) < 0.0001:
@@ -1159,7 +1167,8 @@ func screen_to_grid(screen: Vector2) -> Vector2:
 
 
 func unit_screen_pos(u: Dictionary) -> Vector2:
-	return camera.unproject_position(_units[u.t.uid].node.global_position + Vector3(0, UNIT_HEIGHT + 0.9, 0))
+	# (Seen from a shoulder the same gap over a head would be half the screen.)
+	return camera.unproject_position(_units[u.t.uid].node.global_position + Vector3(0, UNIT_HEIGHT + (0.62 if aim.picking() else 0.9), 0))
 
 
 # ================================================================ units
@@ -1234,6 +1243,8 @@ func _walk(u: Dictionary, path: Array) -> float:
 
 func face(u: Dictionary, target_cell: Vector2i) -> void:
 	var v: Dictionary = _units[u.t.uid]
+	if aim.turning(v.node):
+		return          # already turning to it, eased (the aim view)
 	var dir: Vector3 = cell_pos(target_cell) - v.node.position
 	v.node.rotation.y = atan2(dir.x, dir.z)
 
@@ -1364,6 +1375,7 @@ func heal(target: Dictionary) -> float:
 
 func die(u: Dictionary) -> void:
 	var v: Dictionary = _units[u.t.uid]
+	v.fallen = true
 	v.label.visible = false
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
@@ -1374,13 +1386,57 @@ func die(u: Dictionary) -> void:
 		(v.rig as TurretRig).set_eye(Color("1a1a1a"))
 		tw.tween_property(v.rig, "rotation:x", 0.3, 0.6)
 		return
+	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
+	var stays: bool = u.side == Game.REPUBLIC and not u.t.get("droid", false)
 	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death()) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
+		if stays:
+			tw.tween_interval(1.4)
+			tw.tween_callback(func(): v.lying = true; update_down(u))
+			return
 		tw.tween_interval(3.6)    # a death from the locomotion pack, then he sinks away
 	else:
 		tw.tween_property(v.rig, "rotation:x", -PI / 2, 0.55)
 		tw.parallel().tween_property(v.rig, "position:y", 0.15, 0.55)
+		if stays:
+			tw.tween_callback(func(): v.lying = true; update_down(u))
+			return
 		tw.tween_interval(2.5)
 	tw.tween_property(v.rig, "position:y", -0.6, 1.2)
+
+
+## The tag and ground ring of one of yours who is down: how many turns he
+## has, that he is stable, or (bled out) nothing: he sinks away.
+func update_down(u: Dictionary) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	var d: Dictionary = u.get("down", {})
+	if v.is_empty() or d.is_empty() or not v.get("lying", false) or v.get("gone", false):
+		return
+	var label: Label3D = v.label
+	var ring: MeshInstance3D = v.ring
+	if String(d.out) == "dead":
+		v.gone = true
+		label.visible = false
+		ring.visible = false
+		_float_text(v.node.position + Vector3(0, 1.4, 0), "KIA", Color("ff6060"))
+		_tw().tween_property(v.rig, "position:y", -0.6, 1.4).set_delay(0.8)
+		return
+	label.visible = true
+	label.position.y = 1.15
+	label.font_size = 46        # (bigger than a rank tag: this one matters more)
+	ring.visible = true
+	ring.scale = Vector3(1.9, 1.0, 1.9)
+	if String(d.out) == "wounded":
+		label.text = "WOUNDED"
+		label.modulate = Color("9fb4d0")
+		ring.visible = false
+	elif d.stable:
+		label.text = "STABLE"
+		label.modulate = Color("7dff9a")
+		ring.material_override = Models.glow(Color("7dff9a"), 0.55)
+	else:
+		label.text = "BLEEDING\n%s" % ("LAST TURN" if int(d.turns) <= 1 else "%d turns" % int(d.turns))
+		label.modulate = Color("ff6060")
+		ring.material_override = Models.glow(Color("ff4040"), 0.9)
 
 
 ## A crate or rock is blown away (fire support flattens cover).
@@ -1729,8 +1785,8 @@ func _draw_cone(im: ImmediateMesh, cone: Dictionary) -> int:
 # ================================================================ camera
 
 func _update_camera() -> void:
-	if landing():
-		return          # (the landing has the camera until the detachment is down)
+	if landing() or aim.active():
+		return          # (the landing, or the aim view, has the camera for now)
 	var pitch := deg_to_rad(_cam_pitch)
 	var dir := Vector3(sin(_cam_yaw) * cos(pitch), sin(pitch), cos(_cam_yaw) * cos(pitch))
 	camera.position = _cam_target + dir * _cam_dist
@@ -1738,7 +1794,7 @@ func _update_camera() -> void:
 
 
 func camera_input(event: InputEvent) -> bool:
-	if landing():
+	if landing() or aim.active():
 		return false
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
@@ -1768,7 +1824,7 @@ func _process(delta: float) -> void:
 		if _flyby_timer <= 0.0:
 			_flyby()
 			_flyby_timer = randf_range(14.0, 25.0)
-	if landing():
+	if landing() or aim.active():
 		return
 	var pan := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Input.is_key_pressed(KEY_A): pan.x -= 1
@@ -2148,6 +2204,7 @@ class _Batch:
 			var mi := MeshInstance3D.new()
 			mi.mesh = (_sts[mat] as SurfaceTool).commit()
 			mi.material_override = mat
+			mi.set_meta("aim_skip", true)   # merged walls: the aim camera reads the grid for those
 			parent.add_child(mi)
 
 
