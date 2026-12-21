@@ -19,7 +19,7 @@ const SHIPS := {
 			[-0.047, -0.033, 0.44, 0.008], [0.047, -0.033, 0.44, 0.008]]},
 	"mixoo": {"metres": 139.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0),
 		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
-	"frigate": {"metres": 139.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0),
+	"frigate": {"metres": 139.0, "bow": 1, "lamps": "mixoo", "glow": Color(0.62, 0.82, 1.0),
 		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
 	"command": {"metres": 900.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0), "engines": [[0.0, 0.0, 0.48, 0.06]]},
 	"munificent": {"metres": 825.0, "bow": -1, "roll": 14.0, "glow": Color(0.86, 0.7, 1.0),
@@ -43,6 +43,40 @@ const SHIPS := {
 	"gunboat": {"metres": 60.0, "bow": -1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.45, 0.08]]},
 	"dropship": {"metres": 70.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
 	"shuttle": {"metres": 40.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
+}
+
+## Where a ship carries her running lights (v0.46.1), in ship lengths from
+## the middle of the hull (bow -Z, starboard +X): [x, y, z, kind]. A light
+## with x > 0 gets a twin on the port side. The kinds:
+##   strobe  white, two quick flashes: bow, wing tips, stern
+##   beacon  red, a slow pulse: the bridge towers and the keel
+##   nav     steady: green to starboard, red to port
+##   run     small and warm: a row down each edge of the hull that ripples
+##           from the bow aft
+const LAMPS := {
+	"venator": [
+		[0.046, -0.05, -0.488, "strobe"], [0.158, -0.079, -0.02, "strobe"], [0.253, -0.05, 0.303, "strobe"], [0.128, -0.057, 0.405, "strobe"],
+		[0.028, 0.124, 0.25, "beacon"], [0.0, -0.123, 0.2, "beacon"], [0.0, -0.098, -0.33, "beacon"],
+		[0.0, -0.041, -0.37, "beacon"], [0.0, -0.027, -0.17, "beacon"],
+		[0.247, -0.068, 0.28, "nav"],
+		[0.063, -0.078, -0.43, "run"], [0.082, -0.079, -0.345, "run"], [0.103, -0.079, -0.255, "run"],
+		[0.124, -0.08, -0.165, "run"], [0.145, -0.08, -0.075, "run"], [0.178, -0.05, 0.19, "run"], [0.212, -0.08, 0.25, "run"],
+	],
+	"mixoo": [
+		[0.0, 0.106, -0.47, "strobe"], [0.326, -0.022, 0.47, "strobe"],
+		[0.0, 0.124, 0.054, "beacon"], [0.0, -0.102, 0.16, "beacon"],
+		[0.326, -0.022, 0.27, "nav"],
+		[0.07, -0.03, -0.34, "run"], [0.102, -0.02, -0.2, "run"], [0.131, 0.026, -0.04, "run"],
+	],
+}
+## How each kind of light looks: [colour, size in ship lengths, brightness,
+## how white its heart is, the smallest it gets on screen (size / distance)].
+const LAMP_LOOKS := {
+	"strobe": [Color(0.86, 0.93, 1.0), 0.06, 3.2, 1.0, 0.026],
+	"beacon": [Color(1.0, 0.13, 0.08), 0.045, 3.2, 0.4, 0.021],
+	"nav": [Color(0.2, 1.0, 0.42), 0.028, 2.0, 0.4, 0.015],
+	"nav_port": [Color(1.0, 0.13, 0.08), 0.028, 2.0, 0.4, 0.015],
+	"run": [Color(1.0, 0.8, 0.5), 0.028, 2.6, 0.7, 0.014],
 }
 
 const SKY_SHADER := "
@@ -95,6 +129,12 @@ uniform float power = 1.0;
 uniform float seed = 0.0;
 uniform float aft = 0.0;
 uniform float core = 1.0;
+// A light on a hull sits this far towards the camera (in its own sizes), so
+// the plating it is mounted on doesn't cut it in half.
+uniform float lift = 0.0;
+// ... and never gets smaller on screen than this (size / distance), so a
+// running light still shows from far off.
+uniform float min_size = 0.0;
 varying float facing;
 
 void vertex() {
@@ -103,7 +143,11 @@ void vertex() {
 	facing = dot(normalize(CAMERA_POSITION_WORLD - centre), back);
 	float sx = length(MODEL_MATRIX[0].xyz);
 	float sy = length(MODEL_MATRIX[1].xyz);
+	float least = length(CAMERA_POSITION_WORLD - centre) * min_size;
+	sx = max(sx, least);
+	sy = max(sy, least);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sx, INV_VIEW_MATRIX[1] * sy, INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX[3].xyz -= normalize(MODELVIEW_MATRIX[3].xyz) * lift * sx;
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
@@ -243,7 +287,7 @@ static func length_of(kind: String) -> float:
 
 ## A ship with its bow along -Z, `length` units long (0 = its real size),
 ## with its engines lit. Without a model file it is a plain wedge.
-static func ship(kind: String, length := 0.0, engines := true) -> Node3D:
+static func ship(kind: String, length := 0.0, engines := true, lights := true) -> Node3D:
 	var si := info(kind)
 	if length <= 0.0:
 		length = length_of(kind)
@@ -277,6 +321,9 @@ static func ship(kind: String, length := 0.0, engines := true) -> Node3D:
 		for e in si.get("engines", []):
 			n += 1
 			holder.add_child(engine(Vector3(float(e[0]), float(e[1]), float(e[2])) * length, float(e[3]) * length, glow, float(n) * 1.7))
+	var lamp_kind := String(si.get("lamps", kind))
+	if lights and model != null and LAMPS.has(lamp_kind):
+		holder.add_child(Lamps.new(LAMPS[lamp_kind], length, float(si.metres)))
 	return holder
 
 
@@ -326,6 +373,79 @@ static func throttle(ship_node: Node3D, power: float) -> void:
 
 
 # ---------------------------------------------------------------- lights
+
+## How bright a running light of this kind is at time t (0-1).
+static func blink(kind: String, t: float) -> float:
+	match kind:
+		"strobe":
+			# Two flashes, each held a moment and then fading.
+			var f := fposmod(t, 2.2)
+			var first := 1.0 if f < 0.09 else exp(-(f - 0.09) * 9.0)
+			var g := f - 0.36
+			var second := 0.0 if g < 0.0 else (1.0 if g < 0.09 else exp(-(g - 0.09) * 9.0))
+			return 0.04 + 0.96 * maxf(first, second)
+		"beacon":
+			var f := fposmod(t, 1.7)
+			return 0.12 + 0.88 * (pow(sin(PI * f / 0.85), 1.2) if f < 0.85 else 0.0)
+		"run":
+			return 0.4 + 0.6 * exp(-fposmod(t, 2.6) * 3.5)
+	return 0.82 + 0.06 * sin(t * 2.1)
+
+
+## A ship's running lights (LAMPS): small lights on her hull that blink on
+## the shot's clock. A shot drives every ship's lights itself (CineShot.frame);
+## set on_at for a ship that has just dropped out of hyperspace and off_at
+## for one that is dying.
+class Lamps:
+	extends Node3D
+	var on_at := -100.0   ## they come up from here, bow first
+	var off_at := INF     ## ... and flicker out from here
+	var level := 1.0
+	var items: Array = [] ## [light, kind, phase, how far aft (0-1), brightness]
+
+	func _init(table: Array, length: float, metres: float) -> void:
+		name = "lamps"
+		# A small ship's lights are bigger for her size, or they'd be lost.
+		var grow := pow(1137.0 / maxf(metres, 1.0), 0.25)
+		var n := 0
+		for row in table:
+			var kind := String(row[3])
+			for side in ([1.0, -1.0] if float(row[0]) > 0.0 else [1.0]):
+				n += 1
+				var look_kind := "nav_port" if kind == "nav" and side < 0.0 else kind
+				var look: Array = CineKit.LAMP_LOOKS[look_kind]
+				var size: float = float(look[1]) * length * grow
+				var g := CineKit.glow(size, look[0], 0.0, float(look[3]))
+				(g.material_override as ShaderMaterial).set_shader_parameter("lift", 0.3)
+				(g.material_override as ShaderMaterial).set_shader_parameter("min_size", float(look[4]))
+				g.extra_cull_margin = length
+				g.position = Vector3(float(row[0]) * side, float(row[1]), float(row[2])) * length
+				add_child(g)
+				var aft := clampf(float(row[2]) + 0.5, 0.0, 1.0)
+				var phase := 0.0
+				match kind:
+					"strobe": phase = -aft * 0.3
+					"beacon": phase = 0.75 * float(n % 2) + aft
+					"run": phase = -aft * 1.5
+				items.append([g, kind, phase, aft, float(look[2])])
+
+	func frame(t: float) -> void:
+		for it in items:
+			var g: MeshInstance3D = it[0]
+			# Switched on bow first, each with a spark as it catches.
+			var up := t - on_at - float(it[3]) * 0.9
+			var p := 0.0
+			if up > 0.0:
+				p = CineKit.blink(String(it[1]), t + float(it[2])) * minf(1.0, up / 0.1) + 0.9 * exp(-up * 8.0)
+				if t > off_at:
+					# Power failing: they stutter and go out.
+					var gone := (t - off_at) / 1.3 + float(it[3]) * 0.3
+					var stutter := 1.0 if fposmod(sin(t * 47.0 + float(it[2]) * 9.0) * 43758.5, 1.0) > 0.45 else 0.15
+					p *= clampf(1.0 - gone, 0.0, 1.0) * stutter
+			g.visible = p > 0.004
+			if g.visible:
+				CineKit.set_power(g, p * level * float(it[4]))
+
 
 ## A soft light in space that faces the camera: a flash, a far explosion, a
 ## running light.

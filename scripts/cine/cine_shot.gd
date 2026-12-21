@@ -19,6 +19,8 @@ var shake := 0.0                  ## camera shake, in degrees
 var sounds: Array = []            ## [[seconds, sfx name, dB], ...]: played once each by the stage
 var _shake_at := Vector3.ZERO
 var _seed := randf() * 100.0
+var _lamps: Array = []            ## every ship's running lights (CineKit.Lamps)
+var _lamps_for := -1
 
 
 func _init() -> void:
@@ -70,6 +72,12 @@ func step(f: Callable) -> void:
 func frame(t: float, dt: float) -> void:
 	for s in steps:
 		s.call(t, dt)
+	# The ships' running lights blink on the shot's clock.
+	if _lamps_for != get_child_count():
+		_lamps_for = get_child_count()
+		_lamps = find_children("lamps", "", true, false)
+	for l in _lamps:
+		(l as CineKit.Lamps).frame(t)
 	if shake > 0.0:
 		# After the steps have aimed the camera: a few degrees of rattle.
 		var n := Vector3(sin(t * 31.0 + _seed) + sin(t * 17.3), sin(t * 27.0 + _seed * 2.0) + sin(t * 13.1), sin(t * 23.0)) * 0.5

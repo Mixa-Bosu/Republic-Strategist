@@ -374,6 +374,7 @@ static func gunship(party: Array) -> Node3D:
 			st["rig"] = rig
 			st["anchor"] = Vector3(hand.x, ROOF, hand.z)
 			st["hand"] = hand
+			st["head"] = float(spot[3])
 			straps.holds.append(st)
 		# (A posed clone's meshes keep the box of the standing model: without
 		# some slack a seated man's head is culled as if he still stood.)
@@ -419,6 +420,9 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 		var fwd := Vector3(sin(yaw), 0, cos(yaw))
 		var left := Vector3(cos(yaw), 0, -sin(yaw))
 		rig.ride = Vector2(rad_to_deg(w.dot(fwd)), rad_to_deg(w.dot(left)))
+		# Now and then a man looks round at the sky or at his mates.
+		var seed := rig.position.x * 5.0 + rig.position.z * 3.0
+		rig.head_turn = float(h.head) + 13.0 * sin(t * 0.42 + seed) * smoothstep(0.1, 0.8, sin(t * 0.19 + seed * 1.7))
 		# His hand goes with him a little: the strap swings from its anchor.
 		var hand: Vector3 = (h.hand as Vector3) + Vector3(-w.z, 0, w.x) * 1.1
 		rig.hand_targets = [ship.global_transform * hand if ship.is_inside_tree() else ship.transform * hand]
@@ -430,7 +434,10 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 ## of the cloud towards us (A), we look in through her door (B) and from the
 ## back of the bay (C), the lamp goes green and she dives back into the
 ## white (D). opts: party (troopers, most senior first).
-const DROP_CUTS := [3.3, 5.9, 8.9, 11.0]
+## The cuts are when each of the four ends, in seconds (v0.46.1: the two
+## shots of the men in the bay run about twice as long as they did, with
+## the camera moving at half the pace and holding at the end; Casper).
+const DROP_CUTS := [3.8, 9.4, 15.4, 18.6]
 
 static func drop(opts: Dictionary) -> CineShot:
 	var s := CineShot.new()
@@ -443,14 +450,14 @@ static func drop(opts: Dictionary) -> CineShot:
 	s.add_child(ship)
 	s.cam.near = 0.12
 	s.cam.far = 6000.0
-	s.sounds = [[0.0, "laat_pass", -2.0]]
+	s.sounds = [[0.0, "laat_pass", -2.0], [float(DROP_CUTS[2]) + 0.3, "laat_pass", -5.0]]
 	var a_end := float(DROP_CUTS[0])
 	var b_end := float(DROP_CUTS[1])
 	var c_end := float(DROP_CUTS[2])
 	var end := float(DROP_CUTS[3])
 	s.step(func(t: float, _dt: float):
 		clouds.frame(t * SPEED)
-		set_lamp(ship, CineKit.ramp(t, c_end - 0.9, c_end - 0.7))
+		set_lamp(ship, CineKit.ramp(t, c_end - 1.1, c_end - 0.9))
 		var bob := Vector3(0, 0.22 * sin(t * 1.1) + 0.07 * sin(t * 3.1 + 1.0), 0)
 		if t < a_end:
 			# A: out of the cloud. We hang in the white ahead of her and she
@@ -467,7 +474,8 @@ static func drop(opts: Dictionary) -> CineShot:
 			# B: alongside her open door, drifting forward past the men: one
 			# sat on the sill with his legs over the side, the rest on the straps.
 			ride(ship, t)
-			var u := (t - a_end) / (b_end - a_end)
+			# The drift takes most of the shot, then we hold on them.
+			var u := minf((t - a_end) / ((b_end - a_end) * 0.8), 1.0)
 			var eye := Vector3(5.9, -0.1, 2.5).lerp(Vector3(5.3, -0.42, 0.9), smoothstep(0.0, 1.0, u)) + bob * 0.85
 			s.cam.fov = 34.0
 			s.look(eye, Vector3(0.35, -0.6, 1.0) + bob, 1.5)
@@ -477,9 +485,9 @@ static func drop(opts: Dictionary) -> CineShot:
 		elif t < c_end:
 			# C: from the back of the bay, moving in past them towards the sergeant.
 			ride(ship, t)
-			var u := smoothstep(0.0, 1.0, (t - b_end) / (c_end - b_end))
-			var eye: Vector3 = ship.transform * Vector3(lerpf(0.0, -0.2, u), lerpf(0.45, 0.04, u), lerpf(4.5, 3.5, u))
-			s.cam.fov = lerpf(52.0, 60.0, u)
+			var u := smoothstep(0.0, 1.0, minf((t - b_end) / ((c_end - b_end) * 0.82), 1.0))
+			var eye: Vector3 = ship.transform * Vector3(lerpf(0.0, -0.15, u), lerpf(0.45, 0.1, u), lerpf(4.5, 3.85, u))
+			s.cam.fov = lerpf(52.0, 57.0, u)
 			s.look(eye, ship.transform * Vector3(0.05, lerpf(-0.5, -0.38, u), 0.0), rad_to_deg(ship.rotation.z) * 0.6)
 			set_cloud(s, sky_mat, 0.04)
 			s.shake = 0.09

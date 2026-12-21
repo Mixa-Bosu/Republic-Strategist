@@ -83,6 +83,10 @@ static func _jump(s: CineShot, ship: Node3D, mark: Vector3, yaw: float, at: floa
 	s.add_child(flash)
 	var streak := CineKit.glow(length * 0.5, Color(0.8, 0.9, 1.0), 0.0)
 	s.add_child(streak)
+	# Her running lights come on once she is through, bow first.
+	var lamps := ship.get_node_or_null("lamps") as CineKit.Lamps
+	if lamps != null:
+		lamps.on_at = at + 0.55
 	s.step(func(t: float, _dt: float):
 		var u := (t - (at - JUMP)) / JUMP
 		ship.visible = u > 0.0
@@ -335,6 +339,10 @@ static func wreck(opts := {}) -> CineShot:
 	s.add_child(big)
 	big.position = Vector3(-W * 0.12, -W * 0.05, -W * 1.05)
 	big.rotation_degrees = Vector3(4, 62, -8)
+	# Her lights stutter and go out as the fires spread.
+	var big_lamps := big.get_node_or_null("lamps") as CineKit.Lamps
+	if big_lamps != null:
+		big_lamps.off_at = 1.5
 	var ship := CineKit.ship(String(o.get("ship", "mixoo")))
 	var L := float(ship.get_meta("length"))
 	s.add_child(ship)
@@ -525,7 +533,7 @@ static func battle_intro(b: Dictionary) -> Array:
 	var group: Array = ours.slice(0, 3) + wings.slice(0, 3 if ours.size() < 3 else 2)
 	var first := base.duplicate()
 	first["ships"] = group
-	seq.append({"shot": "arrival", "opts": first, "secs": 5.4})
+	seq.append({"shot": "arrival", "opts": first, "secs": 6.8})
 	# The second ship (the Mixoo-1 if she's there) gets a pass of her own.
 	var second := ""
 	if ours.size() > 1:

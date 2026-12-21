@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.46.1 (Dec 21): Running lights and a slower gunship ride
+Casper on v0.46: "Can we add some lights blinking on the venator after it enters and is floating like how helldivers has it, and can we make the shots slower or hold longer, in the LAAT".
+- **The Venator carries running lights.** Once she has dropped out of hyperspace they switch on from the bow aft, each catching with a spark, and then blink for as long as she is on screen:
+  - white strobes at the bow, the widest point of the hull, the wing tips and the stern, flashing twice;
+  - red beacons pulsing slowly on both bridge towers, down the flight deck and under the keel;
+  - a green light on the starboard wing and a red one to port;
+  - a row of small warm lights down each edge of the hull, rippling from the bow aft.
+- The lights are part of the ship, so she has them in every scene: the space battle intro, the *Steadfast*'s arrival, the fleet over Anaxes. The Mixoo-1 has a smaller set of her own. The *Bastion*'s stutter and go out as she breaks up.
+- A light never shrinks to nothing: from far off it stays a few pixels across, so a fleet in the distance still twinkles.
+- **The space intro holds on the arrival longer** (6.8 seconds, up from 5.4) so the lights have time to come up. The whole intro is now about 16 seconds.
+- **The gunship ride runs slower: about 19 seconds, up from 11.**
+  - The shot through the open door lasts 5.6 seconds (it was 2.6). The camera drifts at less than half its old pace and then holds on the men.
+  - The shot from the back of the bay lasts 6 seconds (it was 3). It pushes in more gently, stops further back and holds before the lamp goes green.
+  - She takes a little longer coming out of the cloud and going back into it.
+  - The men look round now and then while they ride.
+  - A click or any key still skips it.
+
 ## v0.46 (Dec 21): Cutscenes and the gunship ride
 Casper: "Lets make the opening cutscenes a lot better, lets keep the placeholder models for the admirals, lets make the characters get body up shots instead of their full model on display, and ideally show some scenes of Mixoo flying toward anaxes ... and when we're going to the space battle I want a scene of the venator pulling up ... I want these scenes to be reused for later in space battles so lets make them look good." And: "a loading cutscene of whenever there is a ground battle of it fading to white clouds, and then the LAAT flies out of the clouds with the detachment we are bringing along in the LAAT, and then the LAAT fades back into the clouds once we finish loading ... and then the battle starts". On the gunship: "Clones are just hanging in the LAAT with one sitting down."
 - **Ground battles open with a gunship ride.** The screen fades to white cloud and the LAAT flies out of it carrying the detachment you are really landing: up to eight clones in their own armour and paint, officers first. They hang on the bay's straps with their rifles down at their sides, and the third man sits on the door sill with his legs over the side. The ride is about eleven seconds in four camera set-ups: out of the cloud, alongside the open door, from the back of the bay, then the bay lamp goes green and she banks away into the cloud.
