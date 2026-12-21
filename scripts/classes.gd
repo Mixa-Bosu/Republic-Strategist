@@ -32,7 +32,7 @@ const CLASSES := {
 		"perks": [
 			{"id": "medic_stim", "name": "Field Stim", "desc": "Carries one stim per battle: his first heal gives 3 extra HP, even past full health."},
 			{"id": "medic_guardian", "name": "Not on My Watch", "desc": "The first clone of his squad who would die after a battle is only wounded instead."},
-			{"id": "medic_prep", "name": "Pre-Battle Check-Up", "desc": "Everyone deployed with him goes into battle with +1 HP."},
+			{"id": "medic_prep", "name": "Pre-Battle Check-Up", "desc": "Everyone deployed with him goes into battle with +1 HP, and takes 1 turn longer to bleed out."},
 		]},
 	"spotter": {"name": "Spotter", "role": "Spotter", "col": "6fd07a",
 		"about": "Macrobinoculars up, calling targets for the squad.",

@@ -2324,6 +2324,23 @@ const KIA_WON := 0.15
 const KIA_LOST := 0.35
 
 
+## A clone bled out on the field with nobody reaching him in time (ground
+## battles, v0.53.1): off his squad and onto the memorial, before the usual
+## rule looks at who else went down.
+func bled_out(t: Dictionary, planet_id: String) -> void:
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for s in a.get("squads", []):
+			for i in (s.troopers as Array).size():
+				if is_same(s.troopers[i], t):
+					s.troopers.remove_at(i)
+					_killed(t, planet_id)
+					a.squads = a.squads.filter(func(q): return not q.troopers.is_empty())
+					changed.emit()
+					return
+
+
 ## A clone fell in battle: off the roster, onto the memorial. Story clones
 ## leave the hub for good.
 func _killed(t: Dictionary, planet_id: String) -> void:
