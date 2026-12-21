@@ -15,7 +15,7 @@ Casper: "keep the current LAAT scene as a backup in case we need to revert to it
   - It runs 5.5 to 7.5 seconds depending on how many clones land, with black bars and no panels until they are down. A click or a key skips it: everyone is at his tile at once.
   - The ground she hovers over is levelled, and nothing is built or grown on it (rocks, trees, fort buildings, Kamino's tanks, the snow cliffs).
   - Battles indoors (a ship's deck, a corridor) are as they were.
-- **The old ride is kept as a backup.** Dev menu > CUTSCENES > "Gunship ride: new / classic" switches to the v0.46.3 ride and the old fly-over, which are untouched, and back. The game remembers the pick. To change what plays when nobody has picked, it is one word in the code (`CineLaat.DEFAULT_STYLE`).
+- **The old ride is kept as a backup.** Dev menu > CUTSCENES > "Gunship ride: new / classic" switches to the v0.46.3 ride and the old fly-over, which are untouched, and back (F10 opens the dev menu; this one button works any time, on the title screen and in the opening too). The game remembers the pick. To change what plays when nobody has picked, it is one word in the code (`CineLaat.DEFAULT_STYLE`).
 - Under the hood: clones can be posed by a cutscene frame by frame now (a hand that reaches for a point, a rifle pointed where the shot wants it), which is what the close-ups are made of. Later scenes can use it.
 
 ## v0.46.3 (Dec 21): Fleets arrive together, lone ships get their own scene

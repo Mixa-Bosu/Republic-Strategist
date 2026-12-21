@@ -197,7 +197,7 @@ func _ready() -> void:
 		["Finish campaigns now", _dev_campaigns_now, "Every holonet campaign Chime is running finishes now, with all its reputation."],
 	])
 	_section(body, "CUTSCENES (v0.47)", [
-		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered."],
+		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered, and this button works any time (the title screen and the opening too).", true],
 	])
 	_section(body, "MUSIC (your own tracks)", [
 		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub) or music_menu (title), .mp3, .ogg or .wav, and it plays instead of ours. It never goes to GitHub."],
@@ -396,21 +396,24 @@ func _section(parent: Control, title: String, items: Array) -> void:
 	box.add_child(flow)
 	for it in items:
 		var fn: Callable = it[1]
-		var b := UITheme.button(it[0], func(): _run(fn))
+		# (a fourth entry of true: the button works without a running campaign)
+		var anywhere: bool = it.size() > 3 and bool(it[3])
+		var b := UITheme.button(it[0], func(): _run(fn, anywhere))
 		b.custom_minimum_size = Vector2(205, 40)
 		b.set_meta("help", it[2])
 		b.tooltip_text = it[2]
 		flow.add_child(b)
 
 
-func _run(fn: Callable) -> void:
-	if Game.phase != "campaign":
+func _run(fn: Callable, anywhere := false) -> void:
+	if Game.phase != "campaign" and not anywhere:
 		_status.text = "Needs a running campaign."
 		return
 	var res = fn.call()
 	_status.text = String(res) if res != null else "Done."
-	Game.queue_save()
-	Game.changed.emit()
+	if Game.phase == "campaign":
+		Game.queue_save()
+		Game.changed.emit()
 
 
 # ---------------------------------------------------------------- helpers
