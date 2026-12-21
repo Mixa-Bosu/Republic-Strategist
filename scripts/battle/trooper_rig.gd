@@ -104,7 +104,9 @@ var chest_lean := 0.0         ## posed: degrees his chest is bent forward
 ##   gun_hide   true: the rifle is stowed out of sight
 ##   g_fist     a point (world space) the gun hand's fist goes to (the rifle comes with it)
 ##   g_fingers, g_elbow, grip_g   as for the other hand (grip_g is 1 if left out)
-##   g_tip      a point (world space) the gun hand's index fingertip goes to
+##   g_tip, o_tip   a point (world space) that hand's index fingertip goes to
+##   g_to       as o_to; g_along, o_along   how far the hand stays on its forearm's line (0-1)
+##   g_face, o_face   a direction (world space) that forearm's comlink side is rolled round to face
 ##   point_o, point_g   how far that hand's index finger is held out straight (0-1), to press a button
 var act := {}
 
@@ -547,23 +549,31 @@ func _process(delta: float) -> void:
 		var o := "l" if _gun_side == "r" else "r"
 		_grip(o, posed * float(act.get("grip_o", 0.0)), float(act.get("point_o", 0.0)))
 		_grip(_gun_side, posed * float(act.get("grip_g", 1.0)), float(act.get("point_g", 0.0)))
-		if (act.has("g_fist") or act.has("g_tip")) and posed > 0.5 and _side.has(_gun_side):
-			# The fist (or the fingertip), not the wrist, goes to the point: aim, measure, correct.
-			var tip := act.has("g_tip")
-			var want: Vector3 = act.g_tip if tip else act.g_fist
-			var to := want
-			for pass_i in 3:
-				_reach(_gun_side, to, act.get("g_fingers", Vector3.ZERO), act.get("g_elbow", Vector3.ZERO))
-				var got := finger_tip(_gun_side) if tip else global_transform * _fist(_gun_side, global_transform.affine_inverse() * _sk.global_transform)
-				to += want - got
-		if act.has("o_fist") and posed > 0.5 and _side.has(o):
-			var want_o: Vector3 = act.o_fist
-			var to_o := want_o
-			for pass_i in 3:
-				_reach(o, to_o, act.get("o_fingers", Vector3.ZERO), act.get("o_elbow", Vector3.ZERO))
-				to_o += want_o - global_transform * _fist(o, global_transform.affine_inverse() * _sk.global_transform)
-		elif act.has("o_to") and posed > 0.5 and _side.has(o):
-			_reach(o, act.o_to, act.get("o_fingers", Vector3.ZERO), act.get("o_elbow", Vector3.ZERO))
+		if posed > 0.5:
+			# A forearm rolled about its own length, to show what is on it.
+			for h in [["g", _gun_side], ["o", o]]:
+				if act.has(h[0] + "_face") and _side.has(h[1]):
+					_face_fore(h[1], act.get(h[0] + "_face_side", Vector3(0, 0, -1)), act[h[0] + "_face"])
+			# A hand sent to a point: its fist, or the tip of its index finger
+			# (aim, measure, correct), or just its wrist ("_to").
+			for h in [["g", _gun_side], ["o", o]]:
+				var k: String = h[0]
+				var hs: String = h[1]
+				if not _side.has(hs):
+					continue
+				var fingers: Vector3 = act.get(k + "_fingers", Vector3.ZERO)
+				var elbow: Vector3 = act.get(k + "_elbow", Vector3.ZERO)
+				var along := float(act.get(k + "_along", 0.0))
+				if act.has(k + "_fist") or act.has(k + "_tip"):
+					var tip := act.has(k + "_tip")
+					var want: Vector3 = act[k + "_tip"] if tip else act[k + "_fist"]
+					var to := want
+					for pass_i in 3:
+						_reach(hs, to, fingers, elbow, along)
+						var got := finger_tip(hs) if tip else global_transform * _fist(hs, global_transform.affine_inverse() * _sk.global_transform)
+						to += want - got
+				elif act.has(k + "_to"):
+					_reach(hs, act[k + "_to"], fingers, elbow, along)
 	apply_over()
 	_place_gun()
 
@@ -820,17 +830,82 @@ func _grip(s: String, amount: float, point := 0.0) -> void:
 		_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(_fist_shut[s][i], a))
 
 
-const FINGER_TIP := 0.0       ## how far past its last bone a fingertip is, in lengths of the bone before
-
-## The tip of a hand's index finger, in world space.
+## The tip of a hand's index finger, in world space: the middle of the
+## fingertip, FINGER_R behind its very end.
 func finger_tip(s: String) -> Vector3:
 	var index: Array = _index_chain.get(s, [])
 	if _sk == null or index.size() < 3:
 		return bone_pos(s + "_hand")
-	var a := _bone_global(index[1]).origin
-	var b := _bone_global(index[2]).origin
-	# (On this model the last finger bone sits almost at the fingertip.)
-	return _sk.global_transform * (b + (b - a).normalized() * (b - a).length() * FINGER_TIP)
+	return _sk.global_transform * (_bone_global(index[2]) * _tip_local(s))
+
+
+## How thick a fingertip is, from its middle to its skin (metres, on a
+## 1.8 m clone; measured on the model).
+const FINGER_R := 0.0065
+
+static var _tip_cache := {}       # mesh + bone -> [found, the fingertip in that bone's own space]
+var _tip_at := {}                 # "l"/"r" -> the same, for this rig
+
+## The middle of a hand's index fingertip in its last finger bone's own
+## space, read off the mesh. On these models the fingers do not lie along
+## their bones (the index runs about two centimetres to one side of its
+## own), so the bone alone puts a "fingertip" a button's width away from the
+## one you can see. (v0.47.2; Casper: "he's missing the buttons".)
+func _tip_local(s: String) -> Vector3:
+	if _tip_at.has(s):
+		return _tip_at[s]
+	var bone: int = (_index_chain[s] as Array)[2]
+	var bone_name := _sk.get_bone_name(bone)
+	var at := Vector3.ZERO
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or m.skin == null or not m.visible:
+			continue
+		var bind := -1
+		for b in m.skin.get_bind_count():
+			if String(m.skin.get_bind_name(b)) == bone_name or m.skin.get_bind_bone(b) == bone:
+				bind = b
+		if bind == -1:
+			continue
+		var key := "%d/%s" % [m.mesh.get_instance_id(), bone_name]
+		if not _tip_cache.has(key):
+			_tip_cache[key] = _mesh_tip(m.mesh, m.skin.get_bind_pose(bind), bind)
+		var got: Array = _tip_cache[key]
+		if got[0]:
+			at = got[1]
+			break
+	_tip_at[s] = at
+	return at
+
+
+## Where the vertices skinned to one finger bone end, in that bone's own
+## space (its x runs along the finger): [found, the middle of the fingertip].
+static func _mesh_tip(mesh: Mesh, bind_pose: Transform3D, bind: int) -> Array:
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	var n := 0
+	for sf in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(sf)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones = arr[Mesh.ARRAY_BONES]
+		var ws = arr[Mesh.ARRAY_WEIGHTS]
+		if bones == null or ws == null or vs.is_empty():
+			continue
+		var per: int = bones.size() / vs.size()
+		for v in vs.size():
+			var w := 0.0
+			for k in per:
+				if int(bones[v * per + k]) == bind:
+					w += float(ws[v * per + k])
+			if w > 0.5:
+				var p := bind_pose * vs[v]
+				lo = lo.min(p)
+				hi = hi.max(p)
+				n += 1
+	if n < 4:
+		return [false, Vector3.ZERO]
+	var r := (hi.y - lo.y + hi.z - lo.z) * 0.25
+	return [true, Vector3(hi.x - r, (lo.y + hi.y) * 0.5, (lo.z + hi.z) * 0.5)]
 
 
 ## Where a hand is closed round something and which way its knuckles run
@@ -852,6 +927,31 @@ func off_hand() -> String:
 ## His blaster (its barrel runs along -Z), or null: cutscenes hang lights on it.
 func gun_node() -> Node3D:
 	return _gun
+
+
+## Roll a forearm about its own length until the side of it given in the
+## bone's own space (`side`: the model's wrist comlink is on (0, 0, -1) of the
+## right forearm) faces as nearly as it can along `towards` (world space).
+func _face_fore(s: String, side: Vector3, towards: Vector3) -> void:
+	if not _bone.has(s + "_fore"):
+		return
+	var i: int = _bone[s + "_fore"]
+	var g := (_sk.global_transform * _sk.get_bone_global_pose(i)).basis.orthonormalized()
+	var axis := g.x
+	var now := g * side
+	now -= axis * now.dot(axis)
+	var want := towards - axis * towards.dot(axis)
+	if now.length() < 0.01 or want.length() < 0.01:
+		return
+	var turn := now.normalized().signed_angle_to(want.normalized(), axis)
+	_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, turn))
+
+
+## A bone's own axes in world space (x runs along an arm bone, towards the hand).
+func bone_basis(key: String) -> Basis:
+	if _sk == null or not _bone.has(key):
+		return global_transform.basis.orthonormalized()
+	return (_sk.global_transform * _sk.get_bone_global_pose(_bone[key])).basis.orthonormalized()
 
 
 ## Where one of his bones is, in world space (a BONES key such as "l_fore").
