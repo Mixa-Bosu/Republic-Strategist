@@ -10,7 +10,15 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 signal chosen(a: Dictionary, order: String)
 
 const ORDERS := ["pass", "scout", "siege", "wait"]
-const NAMES := {"pass": "PASS THROUGH", "scout": "SCOUT", "siege": "SIEGE", "wait": "WAIT"}
+const NAMES := {"pass": "PASS THROUGH", "scout": "SCOUT", "siege": "SIEGE", "wait": "WAIT", "relief": "RELIEVE"}
+
+
+## The orders on offer for this ship: Soi's 496th add RELIEVE on Mygeeto (v0.52).
+static func orders_for(a: Dictionary) -> Array:
+	var out: Array = ORDERS.duplicate()
+	if SideStories.relief_here(a):
+		out.insert(3, "relief")
+	return out
 
 var army: Dictionary = {}
 var _cards := {}          # order -> _Card
@@ -51,6 +59,8 @@ static func why_not(a: Dictionary, order: String) -> String:
 		"pass":
 			if a.get("pending_path", []).is_empty():
 				return "Its route ends here. Choose Wait, then click a world beyond to plot a course through."
+		"relief":
+			return SideStories.relief_problem(a)
 		"scout":
 			if not GS.is_small_ship(a):
 				return "Only a small ship (Mixoo, frigate, shuttle or dropship) can fly low enough to scout."
@@ -78,6 +88,10 @@ static func blurb(a: Dictionary, order: String) -> String:
 			else:
 				fleet = "Their fleet is unknown: scout or buy intel first."
 			return "Attack. Stage 1: space battle. Stage 2: land detachments by LAAT. Stage 3: hold against their counter-attack. %s" % fleet
+		"relief":
+			var party := SideStories.relief_party(a)
+			var who := String(party.squad.name) if not party.is_empty() else "A detachment"
+			return "Soi's brothers of the 496th are pinned down on a ridge. A gunship slips past their fleet: %s lands beside them. No space battle." % who
 		"wait":
 			return "Hold quietly at the system edge. The ship stops asking for orders; click it any time to decide. It can still be found."
 	return ""
@@ -127,8 +141,9 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
-	for i in ORDERS.size():
-		var o: String = ORDERS[i]
+	var orders := orders_for(army)
+	for i in orders.size():
+		var o: String = orders[i]
 		var card := _Card.new()
 		card.order = o
 		card.key = i + 1
@@ -144,7 +159,7 @@ func _build() -> void:
 		card.picked.connect(_pick)
 		row.add_child(card)
 		_cards[o] = card
-	var foot := UITheme.label("The ship won't move on until you decide.   1-4 to pick  ·  Esc = Wait", 13, UITheme.MUTED)
+	var foot := UITheme.label("The ship won't move on until you decide.   1-%d to pick  ·  Esc = Wait" % orders.size(), 13, UITheme.MUTED)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(foot)
 
@@ -170,8 +185,8 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	var kc: int = ev.keycode
 	if kc == KEY_ESCAPE:
 		_pick("wait")
-	elif kc >= KEY_1 and kc <= KEY_4:
-		_pick(ORDERS[kc - KEY_1])
+	elif kc >= KEY_1 and kc < KEY_1 + orders_for(army).size():
+		_pick(orders_for(army)[kc - KEY_1])
 	else:
 		return
 	get_viewport().set_input_as_handled()

@@ -1,0 +1,58 @@
+# Hunker's side story, part 1 (v0.52). Casper (Dec 21): "SGT Hunker: a stolen
+# Republic ship that burnt his hair (he couldn't hit back, she was Republic).
+# News comes over the long-range comms (only after that's built): the Seps
+# took her and secretly use her against the Republic. He wants to go behind
+# enemy lines, take the ship's commander and reclaim her for the 77th."
+# She's a Venator (Casper); the name, the Emberwake, is ours.
+# {ember_world}: the Separatist world she's over (SideStories.behind_the_lines).
+[bg mixoo_command cut]
+[music music/music_command]
+[show chime neutral right]
+[sfx console_beeps]
+Chime: Sir? The long-range array hears a lot more than Kamino. Convoy reports, distress calls, Separatist chatter, all of it.
+Chime: This one came in an hour ago. A Republic supply convoy was hit near {ember_world}. The survivors say a Venator dropped out of hyperspace beside them.
+Chime: Republic colours. Republic codes. They flashed her a hello. Then she opened fire.
+[show hunker neutral left]
+[bump hunker]
+Hunker: Did they give her name, Chime?
+Chime: The... Emberwake, Sergeant. Do you know her?
+Hunker: I know her.
+[hide chime]
+[cine flyby ship=venator planet=none]
+Hunker: Two years back, she went missing out of the yards. Nobody said a word about it. A paperwork error, they told us.
+Hunker: Then one day she drops in on my squadron. Republic paint, Republic codes, right where a friendly should be. We waved.
+[shake 10 0.4]
+[flash orange 0.4]
+Hunker: She opened up on us. And I couldn't fire back, sir. Every rule I had said she was one of ours, right up until my canopy cooked.
+Hunker: That's where my hair went, before anybody asks. Never grew back right.
+[cine off]
+[bg mixoo_command cut]
+[show hunker neutral left]
+[show minks neutral right]
+Minks: So the Separatists have a Venator, and they fly her in our colours. Nobody shoots at her until it's far too late.
+Hunker: Not for much longer, ma'am. She's over {ember_world}, behind their lines. Let me go and get her, sir.
+Hunker: We knock her out in orbit. Not to pieces, just enough that she can't run. Then a detachment boards her, and I want her captain.
+Hunker: Somebody on that bridge knows who signed her over. And then she flies for the 77th, the way she should have all along.
+? What do you tell him?
+- "Go and get her, Sergeant." -> go
+- "Revenge makes bad pilots, Hunker." -> careful
+
+[label go]
+[set ember_order go]
+Hunker: Sir. Yes, sir.
+[jump plan]
+
+[label careful]
+[set ember_order careful]
+Hunker: It's not revenge, sir. Well. It's not only revenge.
+Hunker: She's killing our people in our own colours. Every day she flies, somebody else waves at her.
+Minks: He's right, General. And a Venator is a Venator. We could use one.
+[jump plan]
+
+[label plan]
+[hide minks]
+[zoom 1.08 8 left]
+Hunker: She doesn't run, sir. Never has. Her captain thinks nobody would dare. Bring enough ships to {ember_world} to win the fight in orbit, and she'll still be there at the end of it.
+Hunker: Then it's the Prizes board, like any ship adrift. Except nobody strips her. We take her whole.
+[zoom 1 1]
+[end]

@@ -176,6 +176,11 @@ const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["a
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"]}
+## Casper (Dec 21): "lets make those guys regular troops and they paint it
+## when the supplies come in to remember the 77th". Vale's V's, Chime's
+## stripe and Cider's visor frame wait for the supply shuttle on Anaxes
+## (painted()); until then each wears this regular 77th paint instead.
+const MEMORIAL_77 := {"vale": "none", "chime": "none", "cider": "medic"}
 ## Personal markings (v0.39.2, Casper: "slight variants ... like how Fives,
 ## Jesse, Echo, Rex all had different 501st helmets"). He picked three and
 ## they belong to their owners only (v0.39.3: "these are unique to these guys
@@ -368,6 +373,8 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 	if reg_of(kit) == "77":
 		# A story clone's own 77th paint (Casper approved each one, Dec 20).
 		var paint := String(Cast.info(cast).get("paint", "")) if cast != "" else ""
+		if MEMORIAL_77.has(paint) and not painted():
+			paint = ""   # (not painted yet: the supplies haven't come in)
 		return PAINTS_77 + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
 	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
 	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
@@ -450,6 +457,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	if String(t.get("cast", "")) != "" and reg_of(kit) == "77":
 		var ci := Cast.info(String(t.cast))
 		b.marks = String(ci.get("paint", "none"))
+		if MEMORIAL_77.has(b.marks) and not painted():
+			b.marks = String(MEMORIAL_77[b.marks])
 		var own77: Dictionary = ci.get("body", {})
 		for k in own77:
 			if b.has(k):

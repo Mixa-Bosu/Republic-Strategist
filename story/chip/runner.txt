@@ -13,6 +13,7 @@ Three turns after the call, a little Ministry-class shuttle comes in low over th
 [sfx laat_pass -5]
 [shake 4 0.6]
 She sets down in the canyon beside the Mixoo-1 with her engines still hot. The crates come off fast: fuel cells, ration packs, power cells, and a medical crate Cider nearly cries over.
+At the bottom of the last crate, under the power cells: tins of paint in 77th gold and blue-grey, stencilled for the Bastion. Ordered before she went, and never delivered.
 [jump_if tracker yes tracker]
 Two troopers come down the ramp last, in faded gold and blue-grey.
 [show halves neutral right]

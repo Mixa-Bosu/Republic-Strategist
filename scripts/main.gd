@@ -83,6 +83,7 @@ func _ready() -> void:
 	room.patrol_requested.connect(func(pid):
 		room.visible = false
 		planet_view.open(pid, "patrol"))
+	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
 		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes]:
@@ -657,6 +658,28 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 	if pid == "prize":
 		_prize_finished(survivors)
 		return
+	if pid == "relief":
+		# Soi's 496th (v0.52): the ground rule for the men who went down
+		# (wounded, as aboard ship), then the story.
+		var ra := Game.army_by_id(int(battle.relief.get("army", -1)))
+		if not ra.is_empty():
+			var up := {}
+			for t in survivors.get(ra.id, []):
+				up[t.uid] = true
+			for sq in ra.squads:
+				if String(sq.name) == String(battle.relief.get("squad", "")):
+					for t in sq.troopers:
+						if not up.has(t.uid):
+							t.wounded = true
+		battle.relief = {}
+		SideStories.relief_over(winner == Game.REPUBLIC)
+		Sfx.music("music_hub")
+		room.visible = true
+		room.make_camera_current()
+		room.refresh()
+		room.toast("The 496th are relieved! 🎉" if winner == Game.REPUBLIC else "The relief force pulled back. The 496th are still holding.")
+		_autosave_soon("After Mygeeto")
+		return
 	if pid == "boarding":
 		var e: Dictionary = battle.boarding
 		var a := Game.army_by_id(e.get("army_id", -1))
@@ -1014,6 +1037,7 @@ func _prologue_poll() -> void:
 		return
 	if not Prologue.active():
 		_chip_poll()
+		_side_poll()
 		return
 	match Prologue.take_due():
 		"sabotage":
@@ -1063,6 +1087,36 @@ func _chip_poll() -> void:
 		ChipStory.after_story(what)
 		Game.queue_save()
 		_enter_room(false))
+
+
+## Hunker's and Soi's side stories (v0.52): their scenes, same rules.
+func _side_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or vn.visible:
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+		return
+	var what := SideStories.take_due()
+	var path := SideStories.story_path(what)
+	if path == "":
+		return
+	_play_story(path, func():
+		SideStories.after_story(what)
+		Game.queue_save()
+		_enter_room(false))
+
+
+## RELIEVE (Soi's side story, v0.52): a detachment lands beside the 496th
+## on Mygeeto. No space battle; the world stays theirs either way.
+func _start_relief(army_id: int) -> void:
+	var a := Game.army_by_id(army_id)
+	if a.is_empty() or not SideStories.relief_here(a):
+		return
+	var party := SideStories.relief_party(a)
+	if party.is_empty():
+		room.toast(SideStories.relief_problem(a))
+		return
+	var mine: Array = battle.relief_pool(party.army, party.squad).filter(func(p): return int(p.army) != -3)
+	_drop_in(battle.party_of(mine), String(Game.planets[SideStories.SOI_WORLD].name), func(): battle.start_relief(party.army, party.squad))
 
 
 ## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you

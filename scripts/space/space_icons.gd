@@ -147,6 +147,13 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 				var top: float = -0.8 if x == 0.0 else -0.6
 				ci.draw_line(P.call(x, top), P.call(x, -0.08), col, w)
 				ci.draw_colored_polygon(PackedVector2Array([P.call(x - 0.15, -0.14), P.call(x + 0.15, -0.14), P.call(x, 0.08)]), col)
+		"order_relief":
+			# Relieve (v0.52): one arrow down onto a ridge with a flag on it.
+			ci.draw_polyline(PackedVector2Array([P.call(-0.85, 0.7), P.call(-0.3, 0.05), P.call(0.05, 0.35), P.call(0.45, -0.05), P.call(0.85, 0.7)]), col, w * 1.2)
+			ci.draw_line(P.call(0.45, -0.05), P.call(0.45, -0.62), col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.45, -0.62), P.call(0.8, -0.5), P.call(0.45, -0.38)]), col)
+			ci.draw_line(P.call(-0.3, -0.85), P.call(-0.3, -0.3), col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.47, -0.36), P.call(-0.13, -0.36), P.call(-0.3, -0.12)]), col)
 		"order_wait":
 			# Wait: an hourglass.
 			ci.draw_line(P.call(-0.5, -0.78), P.call(0.5, -0.78), col, w * 1.4)

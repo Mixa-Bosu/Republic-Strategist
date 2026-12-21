@@ -1,0 +1,20 @@
+# Soi's side story, part 2 (v0.52): the 496th on Mygeeto are relieved.
+# "Helping them opens links with the 496th": the 496th send intel on a
+# Separatist world every few turns (SideStories.LINK_TURNS). Greystar is the
+# 496th's commander off Casper's own sheet.
+[bg mixoo_command cut]
+[music music/music_command]
+[show soi neutral left]
+Soi: They're all up, sir. Kettle, Drift, Ash, the lot. Ash is patching up whoever's left to patch.
+[sfx radio_static -6]
+Kettle: 77th. Wherever you lot came from, thank you. I owe you a drink. Actually, I owe you about forty.
+Soi: You owe me one. And I'm collecting.
+Kettle: Ha. Same old Soi.
+[sfx radio_static -8]
+Greystar: This is Commander Greystar, 496th. My men tell me a ship of the 77th came a very long way to dig them out.
+Greystar: The 496th doesn't forget that, General. We see a great deal from up here. From now on, what we see, you see.
+Greystar: Every few turns my signallers will send you what they've learned about the Separatist worlds round Mygeeto. Greystar out.
+[show minks neutral right]
+Minks: A friend in the Outer Rim, General. Those are rarer than Venators.
+Soi: Thank you, sir. For my brothers.
+[end]

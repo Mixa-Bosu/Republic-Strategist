@@ -138,6 +138,7 @@ var senate := {}             # Senate support (scripts/senate.gd)
 var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd)
 var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
 var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd, v0.51)
+var sides := {}              # Hunker's and Soi's side stories (scripts/side_stories.gd, v0.52)
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
@@ -242,6 +243,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	envoy.clear()
 	prologue = {}
 	chip = {}
+	sides = {}
 	kamino = {}
 	space_results.clear()
 	bounties.clear()
@@ -1376,6 +1378,7 @@ func _process(delta: float) -> void:
 			else:
 				catch_up()
 				ChipStory.tick()
+				SideStories.tick()
 				Directives.tick(_now(), false)
 				Senate.tick(_now(), false)
 				Envoy.tick(_now(), false)
@@ -1542,6 +1545,7 @@ func _war_step() -> Array:
 	_advance_fleets()
 	turn += 1
 	ChipStory.tick()
+	SideStories.tick()
 	_check_victory()
 	return contested_planets()
 
@@ -2094,6 +2098,8 @@ func _run_ai() -> void:
 	var stage: String = ai_op.staging
 	var squads := []
 	for a in armies_at(stage, CIS):
+		if a.has("story"):
+			continue   # the Emberwake keeps her station (v0.52)
 		squads.append_array(a.squads)
 		armies.erase(a)
 	if squads.size() > 1:
@@ -2574,7 +2580,7 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
-	if Prologue.urgent(id) or ChipStory.urgent(id) or Kamino.urgent(id):
+	if Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
 		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
@@ -2659,6 +2665,7 @@ func save_data() -> Dictionary:
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
+		"sides": sides,
 	}
 
 
@@ -2771,6 +2778,7 @@ func load_data(data) -> bool:
 	envoy = data.get("envoy", {})
 	prologue = data.get("prologue", {})
 	chip = data.get("chip", {})
+	sides = data.get("sides", {})
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
@@ -4541,7 +4549,8 @@ func finish_boarding(e: Dictionary, won: bool) -> void:
 signal prize_adrift(pid: String)          # a ship was left adrift (the hub shows its PRIZES button)
 
 const PRIZE_SECS := 4.0 * 3600.0          # how long she drifts before her droids get her under way
-const PRIZE_DECK := {"munificent": "frigate", "recusant": "frigate", "providence": "capital", "subjugator": "super", "lucrehulk": "super"}
+const PRIZE_DECK := {"munificent": "frigate", "recusant": "frigate", "providence": "capital", "subjugator": "super", "lucrehulk": "super",
+	"venator": "capital"}   # (only the Emberwake: no other Venator flies for them, v0.52)
 const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # how many of a detachment go in
 const PRIZE_CREW := {"frigate": 15.0, "capital": 18.0, "super": 23.0}   # droids aboard at full strength
 const PRIZE_SENATE := {"frigate": 4, "capital": 7, "super": 10}      # Senate support for the hull
@@ -4590,6 +4599,8 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 		d.leader = {"name": String(PRIZE_CAPTAINS[randi() % PRIZE_CAPTAINS.size()]), "droid": false}
 	else:
 		d.leader = {"name": "Tactical droid T%s-%02d" % [["X", "A", "J"][randi() % 3], randi_range(10, 99)], "droid": true}
+	if String(u.get("story", "")) != "":
+		SideStories.dress_prize(d)   # Hunker's Emberwake (v0.52)
 	if not p.has("derelicts"):
 		p.derelicts = []
 	p.derelicts.append(d)
@@ -4734,8 +4745,8 @@ func strip_value(d: Dictionary) -> Dictionary:
 ## Salvage crews strip her from outside. Quick and safe, and whoever was
 ## aboard is long gone by the time they cut their way in.
 func strip_prize(d: Dictionary, by_hunker := false) -> String:
-	if derelict_by_id(int(d.id)).is_empty():
-		return ""
+	if derelict_by_id(int(d.id)).is_empty() or d.has("story"):
+		return ""   # (nobody strips the Emberwake: Hunker wants her whole)
 	var v := strip_value(d)
 	credits[REPUBLIC] += int(v.credits)
 	econ.add_supplies(int(v.supplies))
@@ -4770,6 +4781,10 @@ func _leader_slips(d: Dictionary, when: String) -> void:
 
 ## The Separatists have her back, or she got under way on her own.
 func _prize_lost(d: Dictionary, why: String) -> void:
+	if d.has("story"):
+		_prize_gone(d)
+		SideStories.prize_lost(d)   # towed back to their yards, to be fought again
+		return
 	var pname: String = planets[d.pid].name
 	_report(why % [prize_title(d), pname], "prize_lost", {"ship": prize_title(d), "planet": pname})
 	_leader_slips(d, "with her")
@@ -4796,6 +4811,9 @@ func _run_prizes() -> void:
 				board_prize_dice(d, parties[0].army, parties[0].squad, true)
 				continue
 		if _now() >= float(d.until):
+			if d.has("story"):
+				d.until = _now() + PRIZE_SECS   # Hunker's men keep her from getting under way
+				continue
 			strip_prize(d, true)
 
 
@@ -4912,12 +4930,20 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 			_intel_reveals(near2, before2)
 			lines.append("Her nav computer gives up %s: intel %d%%." % [planets[near2].name, intel_level(near2)])
 		var sen: int = int(PRIZE_SENATE[String(d.deck)])
-		Senate.add(sen, "Towed the %s home for the Republic" % String(d.name))
-		lines.append("A prize crew is towing her home. The Admiralty buys the hull: +%d Senate support." % sen)
+		if d.has("story"):
+			# Hunker's Emberwake (v0.52): she joins the 77th, nobody sells her.
+			sen = 0
+			if has_leader and who == "aboard":
+				_leader_slips(d, "before the prize crew found the last pod bay")
+				who = "escaped"
+			lines.append_array(SideStories.prize_taken(d, who))
+		else:
+			Senate.add(sen, "Towed the %s home for the Republic" % String(d.name))
+			lines.append("A prize crew is towing her home. The Admiralty buys the hull: +%d Senate support." % sen)
 		ship_rep_gain(a, 2)
 		if has_leader and who == "aboard":
 			_leader_slips(d, "before the prize crew found the last pod bay")
-		var told := "%s boarded and took the %s over %s. +%d credits, +%d Senate support." % [String(sq.name), title, pname, cr, sen]
+		var told := "%s boarded and took the %s over %s. +%d credits%s." % [String(sq.name), title, pname, cr, ", +%d Senate support" % sen if sen > 0 else ""]
 		if res.get("by_hunker", false):
 			_report(told, "prize_taken", {"ship": title, "planet": pname, "squad": String(sq.name), "credits": cr})
 		else:

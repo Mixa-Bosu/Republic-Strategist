@@ -101,6 +101,7 @@ func start(pid: String) -> void:
 	tutorial = false
 	test = false
 	boarding = {}
+	relief = {}
 	reserves.clear()
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. Your move, Commander." % Game.planets[pid].name)
@@ -116,6 +117,7 @@ func start(pid: String) -> void:
 ## "none"); "" takes the world as it really is.
 func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	tutorial = false
+	relief = {}
 	test = true
 	boarding = {}
 	reserves.clear()
@@ -129,6 +131,7 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 ## The first fight: droids board Mixoo-1. Shows hints step by step.
 func start_tutorial() -> void:
 	tutorial = true
+	relief = {}
 	test = false
 	reserves.clear()
 	var mixoo := Game.mixoo_ship()
@@ -161,10 +164,14 @@ func start_tutorial() -> void:
 ## comes through the battle untouched).
 ## Pirates storm one of your ships: the crew fights in the corridors.
 var boarding := {}
+## Soi's side story (v0.52): {army, squad} of the detachment that went down
+## to relieve the 496th on Mygeeto, or {}.
+var relief := {}
 
 func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	tutorial = false
 	test = false
+	relief = {}
 	reserves.clear()
 	boarding = e
 	var rep := []
@@ -180,6 +187,46 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 			"droid": true, "pirate": true, "uid": -100 - i}, "army": -1})
 	_begin("boarding", "ship", "Boarders aboard %s!" % a.name, rep, foes)
 	_log_msg("%s's crew is cutting through the hull. Hold the corridors!" % e.captain)
+
+
+## Soi's 496th on Mygeeto (v0.52): one detachment of yours lands beside
+## three of his brothers, pinned down on a ridge, and the droids round them.
+## No space battle first: the gunship slips past their fleet. Nothing about
+## the world changes, win or lose; the 496th fight under your orders but
+## aren't yours (no XP, no records).
+func start_relief(a: Dictionary, sq: Dictionary) -> void:
+	tutorial = false
+	test = false
+	boarding = {}
+	reserves.clear()
+	relief = {"army": int(a.id), "squad": String(sq.name)}
+	var rep := relief_pool(a, sq)
+	var foes := []
+	for t in SideStories.siegers():
+		foes.append({"t": t, "army": -1})
+	_begin(SideStories.SOI_WORLD, SideStories.SOI_WORLD, "Relieve the 496th on Mygeeto!", rep, foes)
+	_log_msg("Down beside the 496th on Mygeeto. Kettle: \"About time, 77th! They're all round the ridge!\"")
+
+
+## Who fights the relief: the detachment's fittest (room left for Soi's
+## three brothers), then the brothers. Everyone else of yours stays aboard.
+func relief_pool(a: Dictionary, sq: Dictionary) -> Array:
+	var mine := []
+	reserves[a.id] = []
+	for t in sq.troopers:
+		if not t.get("wounded", false):
+			mine.append({"t": t, "army": a.id})
+	mine.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	var room := MAX_DEPLOY - SideStories.BROTHERS.size()
+	var rep := []
+	for i in mine.size():
+		if i < room:
+			rep.append(mine[i])
+		else:
+			reserves[a.id].append(mine[i].t)
+	for t in SideStories.brothers():
+		rep.append({"t": t, "army": -3})
+	return rep
 
 
 ## Who rides the gunship down (v0.46): the troopers of a pool that _deploy
@@ -2000,13 +2047,13 @@ func _finish(winner: String) -> void:
 	if not tutorial:
 		# Experience: 1 for fighting, +1 for a win, +1 per kill.
 		for u in units:
-			if u.side == Game.REPUBLIC and not u.get("turret", false):
+			if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("ally", false):
 				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)))
 		_bring_home()
 	# Service records: every clone who fought gets this battle on his record.
 	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))
 	for u in units:
-		if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("captive", false):
+		if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("captive", false) and not u.t.get("ally", false):
 			Game.log_fight(u.t, where, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial)
 	var survivors := {}
 	for k in reserves:
@@ -2029,7 +2076,7 @@ func _finish(winner: String) -> void:
 		# Everyone walks away from the tutorial.
 		for u in units:
 			u.t.erase("wounded")
-	finished.emit(planet_id, survivors, winner)
+	finished.emit("relief" if not relief.is_empty() else planet_id, survivors, winner)
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
@@ -2112,6 +2159,7 @@ func _deck_reset() -> void:
 ## fleet the detachment comes from, squad: the detachment that goes.
 func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 	tutorial = false
+	relief = {}
 	test = false
 	boarding = {}
 	reserves.clear()
@@ -2131,6 +2179,7 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 ## Dev menu: a boarding action with made-up clones. Nothing is kept.
 func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0) -> void:
 	tutorial = false
+	relief = {}
 	test = true
 	boarding = {}
 	reserves.clear()

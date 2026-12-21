@@ -201,10 +201,11 @@ const CHECKIN := {"every": 6.0 * 3600.0, "nodes": {
 }}
 
 ## A topic with a third entry only comes up once that story flag is set.
-## PAINT (Casper, Dec 18): the 5th Fleet's memorial paint talks, gated on
-## this flag. Retired in v0.50: in the 77th (Dec 20) the cast wear their own
-## marks from the start, so a topic gated on PAINT now waits for Casper's
-## story of what Vale's V's, Chime's stripe and Cider's visor frame mean.
+## PAINT: the crew's memorial paint. Casper (Dec 21): "lets make those guys
+## regular troops and they paint it when the supplies come in to remember the
+## 77th". The supply shuttle on Anaxes brings Bastion paint stock (Prologue.
+## arrivals sets the flag); Vale, Chime and Cider each paint a mark of
+## somebody the 77th lost with the Bastion (the stories are ours).
 const PAINT := "fifth_repaint"
 
 const ASK := {
@@ -213,6 +214,9 @@ const ASK := {
 		["\"Tell me about Admiral Jorgensen.\"", ["He walked the decks at night. Knew every trooper's name. Asked about our days like the answer mattered to him.",
 			"When the reactor went, he didn't run for the hangar. He took a squad down to deck nine to save her, and sent the rest of us to you.", "*Minks is quiet for a moment.", "Nobody's heard from him since. That's who he was, sir. Is. Is, sir."]],
 		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
+		["\"The crew have been painting.\"", ["The paint came in with the shuttle, sir. Bastion stock: gold and blue-grey, ordered before she went and never delivered.",
+			"A month ago the 77th was a fleet. A Venator, a thousand men, the Admiral. Now it's us, and the Mixoo-1.",
+			"So they're painting the ones who aren't here onto the ones who are. Ask them, they'll tell you who. I let them. I'd have done it myself if I could hold a brush steady."], PAINT],
 		["\"What does my file say?\"", ["Mostly redacted, sir. What's left says you held a line at Kothlis for nine days with a company and a half.",
 			"And that the droids had you for a month and got nothing out of you. So they built that chip instead.", "You're stubborn, sir. They couldn't break that, so they had to cheat."]]],
 	"rook": [["\"What does an ARC do?\"", ["The jobs regular troopers can't. Infiltration. Demolition. Making clankers regret existing."]],
@@ -227,13 +231,22 @@ const ASK := {
 		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]],
 		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar was on fire, and I took her out through the gap sideways.",
 			"The Admiral was down on deck nine with the reactor squad. Whatever he did down there bought us the minutes.", "...Next question, sir."]]],
-	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]]],
+	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]],
+		["\"What are the V's for?\"", ["On the Bastion's hangar deck, a V chalked on a gunship's nose meant cleared to go. I chalked them, sir. Every launch, for a year.",
+			"The night she went, the Mixoo-1 got the last V. Three deck crews stayed at their posts to get her out. None of them came after.",
+			"*Vale straightens, very correct.", "So I wear three V's. One for each crew. It's in the regulations somewhere that I'm allowed. I checked."], PAINT]],
 	"chime": [["\"Anything on the scopes?\"", ["Separatist chatter's up near the Outer Rim. Nothing I can't decode. Probably. Mostly."]],
 		["\"Can we call anyone from here?\"", ["Not far, sir. The Mixoo-1's dish was built for talking to the Bastion, and the Bastion's gone.",
-			"Give me salvage and time and I'll rig her a proper long-range array. Then it's Kamino, Coruscant, anyone.", "vale|Through the proper channels."]]],
+			"Give me salvage and time and I'll rig her a proper long-range array. Then it's Kamino, Coruscant, anyone.", "vale|Through the proper channels."]],
+		["\"Why the gold stripe?\"", ["The Bastion's signals crew all wore one, sir. Gold down the middle: the line every message runs along. I was the new boy. Hadn't earned mine yet.",
+			"When the reactor went they stayed in the comms room and kept every channel open, so the Admiral could talk the hangar through it.",
+			"*Chime runs a thumb down the stripe.", "Somebody has to wear it now. Reckon I've earned it."], PAINT]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. Now one. Rook's out there."]],
 		["\"Why did you leave the 212th?\"", ["Didn't leave, sir. My platoon was disbanded. Too few of us left to call it a platoon.", "Half the lads went to the 496th. The Outer Rim needed people, so I went to the 77th.", "Still talk to them when the comms let me. They're good lads. Cold lads, these days."]]],
-	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]]],
+	"pike": [["\"How are the wounded?\"", ["Mending. Infirmary beds are full more than I'd like. Another one would help, sir."]],
+		["\"Why the gold visor frame?\"", ["Doc Lancet's. The Bastion's chief medic. Taught me everything I know, including how to stitch my own leg.",
+			"When the alarms went he stayed in the med bay. There were men in there nobody could move, and he wasn't leaving them.",
+			"He wore a gold frame round his visor so the wounded could find him in the smoke.", "Now they'll find me, sir."], PAINT]],
 	"sully": [["\"Anything on your mind?\"", ["...No, sir.", "*He thinks about it.", "The food. The food's on my mind."]]],
 	"torque": [["\"What needs fixing?\"", ["Everything, sir. Always. Start with whatever's on fire."]]],
 }

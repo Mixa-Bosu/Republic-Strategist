@@ -1,0 +1,40 @@
+# Hunker's side story, part 2 (v0.52): the Emberwake is taken.
+# {ember_captain}: "caught" (her captain is in your brig) or "gone".
+[bg venator_bridge_damaged cut]
+[music music/music_command]
+[fx embers]
+The Emberwake's bridge smells of smoke and old coolant. Somebody scratched the Republic crest off the main console. Somebody else painted it back on, badly.
+[show hunker neutral left]
+Hunker: She's ours, sir. Took a lot of hitting, but her keel's sound. Get her into a dock and she'll fly like she was built to.
+[jump_if ember_captain caught caught]
+[jump gone]
+
+[label caught]
+[show rook neutral right]
+Rook: Her captain's in the brig. Teske. Human, Republic-trained, by the look of him. He hasn't said a word.
+Hunker: He will. He was on that bridge the day she burnt my canopy. He knows who signed her over to them.
+Rook: Then we'll find out together, Sergeant. Slowly. And by the book.
+Hunker: ...By the book. Yes, sir.
+[hide rook]
+[jump crew]
+
+[label gone]
+[show rook neutral right]
+Rook: Her captain got away. Teske, the droids called him. A pod went out of the aft bay before we reached it.
+Hunker: Then next time. He can run as far as he likes. I know his face now.
+[hide rook]
+[jump crew]
+
+[label crew]
+[fx off]
+[show minks neutral right]
+Minks: The 77th's second Venator, General. Two years flying for the other side, and she's still a Republic ship underneath.
+Minks: She'll need a crew, a squadron on her deck and a lot of welding. But she's ours.
+Hunker: Permission to fly her home myself, sir?
+Minks: Hunker, you're a pilot. Not a captain.
+Hunker: Just to the dock, ma'am. Just the once. She owes me that much.
+[hide minks]
+[zoom 1.06 6 left]
+Hunker: Thank you, sir. For letting me go and get her.
+[zoom 1 1]
+[end]

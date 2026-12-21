@@ -26,6 +26,7 @@ signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
+signal relief_requested(army_id: int)       # RELIEVE the 496th on Mygeeto (v0.52)
 signal brig_requested
 signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
@@ -1377,6 +1378,9 @@ func orders_open() -> bool:
 ## An order from the menu. Wait lets go of the ship (Minks radios back);
 ## the rest carry it out and show the world.
 func _on_order(a: Dictionary, order: String) -> void:
+	if order == "relief":
+		relief_requested.emit(int(a.id))
+		return
 	if order == "wait":
 		Game.hold_position(a)
 		selected_army = {}
@@ -2047,6 +2051,8 @@ func _refresh_mission() -> void:
 	# The opening's checklist, then the chip story's (v0.51).
 	var chip := not Prologue.active()
 	var list: Array = [] if not visible else (ChipStory.objectives() if chip else Prologue.objectives())
+	if visible and chip:
+		list = list + SideStories.objectives()   # Hunker's and Soi's side stories (v0.52)
 	_mission.visible = not list.is_empty()
 	var sig := str(list)
 	if sig == _mission_sig:
@@ -2074,7 +2080,7 @@ func _refresh_mission() -> void:
 		if o.done or act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office"}.get(act, "Go")
+			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "soi_world": "Show"}.get(act, "Go")
 		var b := UITheme.button(what, func(): _mission_act(act))
 		b.add_theme_color_override("font_color", UITheme.GOLD)
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -2099,6 +2105,10 @@ func _mission_act(act: String) -> void:
 			patrol_requested.emit(Game.HOME)
 		"office":
 			holonet_requested.emit("")
+		"ember_world":
+			fly_to(String(SideStories.ember().get("pid", Game.HOME)))
+		"soi_world":
+			fly_to(SideStories.SOI_WORLD)
 
 
 ## Fold the side panel away (false) or bring it back (true).

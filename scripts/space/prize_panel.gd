@@ -178,7 +178,7 @@ func _show_list() -> void:
 	_opts = []
 	for d in all.slice(0, 5):
 		_opts.append({"label": "%s  ·  over %s" % [Game.prize_title(d), Game.planets[d.pid].name],
-			"sub": "Drifts for %s more  ·  %s" % [clock(Game.prize_left(d)), _aboard(d)], "act": "ask", "id": int(d.id)})
+			"sub": ("Hunker's story: she waits for you  ·  %s" % _aboard(d)) if d.has("story") else "Drifts for %s more  ·  %s" % [clock(Game.prize_left(d)), _aboard(d)], "act": "ask", "id": int(d.id)})
 	_opts.append({"label": "Close", "sub": "", "act": "close"})
 	_pick = 0
 	_build_opts()
@@ -220,7 +220,8 @@ func _ask(id: int) -> void:
 			"sub": "By the dice: %d%% to take her%s. About %d in 10 of the party get hit." % [int(round(float(o2.take) * 100.0)), catch, int(round(float(o2.down) * 10.0))],
 			"off": problem, "act": "dice", "army": int(best.army.id), "squad": String(best.squad.name)})
 	var v: Dictionary = Game.strip_value(d)
-	_opts.append({"label": "Strip her from outside", "sub": "+%d credits, +%d supplies, nobody hurt. Whoever is aboard gets away." % [int(v.credits), int(v.supplies)], "act": "strip"})
+	_opts.append({"label": "Strip her from outside", "sub": "+%d credits, +%d supplies, nobody hurt. Whoever is aboard gets away." % [int(v.credits), int(v.supplies)], "act": "strip",
+		"off": "Hunker: \"Over my dead body, sir. She's the Emberwake. We take her whole.\"" if d.has("story") else ""})
 	var on: bool = Game.eco.get("prize_board", false)
 	_opts.append({"label": "Standing order: Hunker boards on his own  [%s]" % ("ON" if on else "OFF"),
 		"sub": "ON: he rolls a boarding at once whenever the odds are %d%% or better, also while you're away." % int(Game.PRIZE_AUTO_ODDS * 100.0), "act": "standing"})
@@ -380,6 +381,8 @@ func _tick() -> void:
 		return
 	var left: float = Game.prize_left(d)
 	_sub.text = "Drifts for %s more, then the salvage crews strip her  ·  %s" % [clock(left), _aboard(d)]
+	if d.has("story"):
+		_sub.text = "Hunker's men keep her from getting under way: she waits for you  ·  %s" % _aboard(d)
 	_sub.add_theme_color_override("font_color", Color("ff8a80") if left < 900.0 else UITheme.MUTED)
 
 

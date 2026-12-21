@@ -19,6 +19,11 @@ const TOPICS := [
 		"[b]Patrols[/b]: open a world you hold and pick the Patrol tab. One detachment at that world walks its streets, and only one per world. On an unhappy world it stops some of the sabotage, theft and protests before they start, and nobody hires droid mercenaries under its nose. The people warm to it, up to Friendly. If droids land there, the patrol is first on the field (you can still send someone else).",
 		"[b]Military Police[/b] are best at it: each fit MP catches more trouble and wins the people over faster, and their perks make them tougher when defending. Stand a patrol down from the same tab: it stays in the world's garrison, or goes back aboard a ship there.",
 	]],
+	["Side stories", "Hunker's Emberwake, Soi's 496th", [
+		"Once the hunt for the logo is under way, two of your crew bring you stories of their own. They show on the top-left checklist under the chip story's lines.",
+		"[b]Hunker's Emberwake[/b]: when Chime's long-range array is online, it picks up news of a stolen Venator flying for the Separatists in Republic colours. Bring a fleet to the world she guards, behind their lines, and win the fight in orbit. She never runs, and she's always left adrift. Then board her from the Prizes board and try to catch her captain. Nobody strips her. Taken, she joins the 77th, badly hurt.",
+		"[b]Soi's 496th[/b]: his old brothers are pinned down on Mygeeto. Fly a ship with a detachment there. In its orders, RELIEVE sends that detachment down beside three of the 496th, with no space battle. Win, and the 496th send you intel on a Separatist world every few turns. Lose, and the men who went down are wounded; you can try again.",
+	]],
 	["Getting around", "Moving the camera and your ships", [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",

@@ -664,9 +664,9 @@ func _dev_paint() -> String:
 	if bool(Game.flags.get("fifth_repaint", false)):
 		Game.flags.erase("fifth_repaint")
 		Game.flags.erase("memorial_paint")
-		return "The crew's paint is OFF: plain 5th Fleet armour, as before the resupply."
+		return "The crew's paint is OFF: Vale, Chime and Cider in regular 77th armour, as before the supplies came in."
 	Prologue.repaint()
-	return "The crew's paint is ON: Vale, Chime and Pike wear their markings and will tell you why."
+	return "The crew's paint is ON: Vale, Chime and Cider wear their marks for the 77th and will tell you why."
 
 
 func _dev_array() -> String:

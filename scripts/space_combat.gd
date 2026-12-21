@@ -303,7 +303,7 @@ func _enemy_unit(side: String, kind: String, pos: Vector2, xp: int, extra := {})
 	u.shield = u.max_shield
 	u.hull = u.max_hull
 	_rescale(u)
-	if lvl > 0:
+	if lvl > 0 and not u.has("story"):
 		u.name = "%s %s" % [Galaxy.ENEMY_RANKS[lvl], u.name]
 	if u.get("flag", false):
 		u.name = "Flagship · " + String(u.name)
@@ -436,8 +436,18 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	for a in g.enemies_at(pid):
 		for i in a.get("ships", []).size():
 			var e: Dictionary = a.ships[i]
-			var u := _enemy_unit(a.faction, e.kind, Vector2.ZERO, int(e.get("xp", 0)), {"army_id": a.id, "ship_slot": i, "flag": e.get("flag", false)})
+			var extra := {"army_id": a.id, "ship_slot": i, "flag": e.get("flag", false)}
+			if e.has("story"):
+				# Hunker's Emberwake (v0.52): she has a name, never runs, and
+				# stays in one piece when she's beaten.
+				extra.story = String(e.story)
+				extra.name = String(e.get("ship_name", "Emberwake"))
+			var u := _enemy_unit(a.faction, e.kind, Vector2.ZERO, int(e.get("xp", 0)), extra)
 			u.hull = minf(float(e.get("hull", u.max_hull)), u.max_hull)
+			if u.has("story") and u.has("hangar"):
+				# Droid fighters off a stolen Venator's deck.
+				u.hangar = {"bays": 2, "queue": [{"kind": "vulture", "left": 0.0, "prep": 1.0, "paid": 0, "free": true}], "rate": 1.0,
+					"bomber": true, "reserve": 3, "types": ["vulture", "vulture", "trifighter"]}
 			theirs.append(u)
 	_enemy_layout(theirs, defending)
 	b.units.append_array(theirs)
@@ -969,7 +979,7 @@ func _hangar_ai(b: Dictionary, u: Dictionary) -> void:
 		return
 	if u.get("crippled", false) or not _foe_near(b, u, 1500.0):
 		return
-	var types: Array = CARRIERS[u.kind].types
+	var types: Array = h.get("types", CARRIERS[u.kind].types)
 	if u.side != g.REPUBLIC:
 		if int(h.get("reserve", 0)) <= 0:
 			return
@@ -1221,6 +1231,8 @@ func _rout(b: Dictionary, side: String, why: String) -> void:
 	for u in alive(b, side):
 		if speed_of(u) <= 0.0 and is_station(u.kind):
 			continue
+		if u.has("story"):
+			continue   # the Emberwake fights on: her captain has nowhere to run
 		u.jump_at = b.last + randf_range(10.0, 75.0)
 		u.order = {"type": "retreat"}
 
@@ -1934,6 +1946,8 @@ func _downed(b: Dictionary, u: Dictionary) -> void:
 	var odds: float = PRIZE_FIRE_ODDS if prize_fire(u) else WRECK_ODDS
 	if b.get("tutorial", false) and String(b.get("lesson", "")) != "defence":
 		odds = 1.0   # the space tutorial always leaves her to board
+	if u.has("story"):
+		odds = 1.0   # the Emberwake is there to be boarded (v0.52)
 	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04
 		_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
@@ -2863,8 +2877,16 @@ func _finish(b: Dictionary) -> void:
 				continue
 			var left := []
 			for u in b.units:
-				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0 and not u.get("crippled", false) and not (u.get("escaped", false) and won):
-					left.append({"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain})
+				# (The Emberwake crippled in a fight you lost: they tow her off and patch her up.)
+				var kept_story: bool = u.has("story") and not won and u.get("crippled", false)
+				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0 and (kept_story or not u.get("crippled", false)) and not (u.get("escaped", false) and won):
+					var e2 := {"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain}
+					if u.has("story"):
+						e2.story = u.story
+						e2.ship_name = "Emberwake"
+						if kept_story:
+							e2.hull = maxf(float(u.hull), float(u.max_hull) * 0.5)
+					left.append(e2)
 			a.ships = left
 			if left.is_empty() and won:
 				# Their transports are gone: the droids aboard go down with them.
