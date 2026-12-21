@@ -107,6 +107,9 @@ var chest_lean := 0.0         ## posed: degrees his chest is bent forward
 ##   g_tip, o_tip   a point (world space) that hand's index fingertip goes to
 ##   g_to       as o_to; g_along, o_along   how far the hand stays on its forearm's line (0-1)
 ##   g_face, o_face   a direction (world space) that forearm's comlink side is rolled round to face
+##   g_lay, o_lay     a point (world space) the middle of that hand's palm is laid on
+##   g_palm, o_palm   a direction (world space) that hand's palm is turned to face. (With `gun`
+##              and no g_fingers, the gun hand lies on the rifle's grip by itself.)
 ##   point_o, point_g   how far that hand's index finger is held out straight (0-1), to press a button
 var act := {}
 
@@ -117,7 +120,7 @@ var one_hand := Vector3.ZERO
 var one_hand_w := 0.0
 
 ## A pose laid over whatever he is doing (v0.47.1; a jump out of a gunship):
-## bone key -> [swing, turn] in degrees as _swing takes them, mixed in by
+## bone key -> [swing, turn, tilt] in degrees as _swing takes them, mixed in by
 ## over_w (0-1). A rig that plays clips has to be told when the clip has
 ## been applied: call apply_over() after its AnimationPlayer has run.
 var over := {}
@@ -358,7 +361,7 @@ func apply_over() -> void:
 			continue
 		var v: Array = over[key]
 		var i: int = _bone[key]
-		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(_swung(key, float(v[0]), float(v[1]) if v.size() > 1 else 0.0), clampf(over_w, 0.0, 1.0)))
+		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(_swung(key, float(v[0]), float(v[1]) if v.size() > 1 else 0.0, float(v[2]) if v.size() > 2 else 0.0), clampf(over_w, 0.0, 1.0)))
 
 
 ## Put a hand on something (world space) whatever else he is doing: for a rig
@@ -564,16 +567,27 @@ func _process(delta: float) -> void:
 				var fingers: Vector3 = act.get(k + "_fingers", Vector3.ZERO)
 				var elbow: Vector3 = act.get(k + "_elbow", Vector3.ZERO)
 				var along := float(act.get(k + "_along", 0.0))
-				if act.has(k + "_fist") or act.has(k + "_tip"):
-					var tip := act.has(k + "_tip")
-					var want: Vector3 = act[k + "_tip"] if tip else act[k + "_fist"]
+				var palm: Vector3 = act.get(k + "_palm", Vector3.ZERO)
+				if k == "g" and act.has("gun") and not act.get("gun_hide", false) and not act.has("g_fingers"):
+					# The hand on the rifle's grip lies on it the way the grip
+					# runs, wherever the rifle points.
+					var gun := act_gun_basis()
+					fingers = gun * GRIP_FINGERS
+					palm = gun * Vector3(-1.0 if hs == "r" else 1.0, 0.0, 0.0)
+				if act.has(k + "_fist") or act.has(k + "_tip") or act.has(k + "_lay"):
+					var what := "_lay" if act.has(k + "_lay") else ("_tip" if act.has(k + "_tip") else "_fist")
+					var want: Vector3 = act[k + what]
 					var to := want
 					for pass_i in 3:
-						_reach(hs, to, fingers, elbow, along)
-						var got := finger_tip(hs) if tip else global_transform * _fist(hs, global_transform.affine_inverse() * _sk.global_transform)
+						_reach(hs, to, fingers, elbow, along, palm)
+						var got := global_transform * _fist(hs, global_transform.affine_inverse() * _sk.global_transform)
+						if what == "_tip":
+							got = finger_tip(hs)
+						elif what == "_lay":
+							got = palm_point(hs)
 						to += want - got
 				elif act.has(k + "_to"):
-					_reach(hs, act[k + "_to"], fingers, elbow, along)
+					_reach(hs, act[k + "_to"], fingers, elbow, along, palm)
 	apply_over()
 	_place_gun()
 
@@ -592,7 +606,7 @@ func _plant_feet() -> void:
 ## outward and back, the fingers lie forward onto the surface.
 ## `along`: how much of the forearm's own line the hand keeps (0 = the fingers
 ## lie exactly as asked, 1 = a straight wrist).
-func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elbow_hint := Vector3.ZERO, along := 0.0) -> void:
+func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elbow_hint := Vector3.ZERO, along := 0.0, palm_world := Vector3.ZERO) -> void:
 	if not _bone.has(s + "_upper") or not _bone.has(s + "_fore") or not _bone.has(s + "_hand"):
 		return
 	# Work in the model's own frame (_point takes its directions there; the
@@ -620,6 +634,148 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elb
 		if along > 0.0:
 			fd = fd.lerp((hand - elbow).normalized(), along).normalized()
 		_point(s + "_hand", s + "_finger", fd)
+		if palm_world != Vector3.ZERO:
+			_palm(s, palm_world)
+
+
+## Turn a hand about the line of its own fingers until its palm faces as
+## nearly as it can along `palm_world`. (_point only aims the fingers: which
+## way the palm then faces is whatever the forearm left it. v0.47.3; Casper
+## on a hand round a rifle: "still isnt holding his rifle correctly", and on
+## a hand at a comlink: "crooked at a weird angle".)
+func _palm(s: String, palm_world: Vector3) -> void:
+	if not _bone.has(s + "_hand") or not _fingers.has(s + "_mid1") or not _fingers.has(s + "_index"):
+		return
+	var low: int = _fingers.get(s + "_pinky", -1)
+	if low == -1:
+		return
+	var hi: int = _bone[s + "_hand"]
+	var hand := _bone_global(hi)
+	var axis := (_bone_global(_fingers[s + "_mid1"]).origin - hand.origin).normalized()
+	var k := (_bone_global(_fingers[s + "_index"]).origin - _bone_global(low).origin).normalized()
+	var f := (axis - k * axis.dot(k)).normalized()
+	var now := f.cross(k) * (-1.0 if s == "r" else 1.0)          # out of the palm
+	var want := _sk.global_transform.basis.orthonormalized().inverse() * palm_world
+	now -= axis * now.dot(axis)
+	want -= axis * want.dot(axis)
+	if now.length() < 0.01 or want.length() < 0.01:
+		return
+	var turned := Basis(axis, now.normalized().signed_angle_to(want.normalized(), axis)) * hand.basis
+	var parent := _sk.get_bone_parent(hi)
+	var parent_basis := _bone_global(parent).basis if parent != -1 else Basis.IDENTITY
+	_sk.set_bone_pose_rotation(hi, (parent_basis.inverse() * turned).get_rotation_quaternion())
+
+
+static var _palm_cache := {}      # mesh + bone -> [found, the middle of the palm's skin in the hand bone's own space]
+var _palm_at := {}                # "l"/"r" -> the same, for this rig
+
+## The middle of a hand's palm, on its skin, in world space: what touches a
+## thing the hand is laid on. Read off the mesh, because the hands do not sit
+## on their bones the same way (measured, ztest/hand: the left palm's skin is
+## 15 mm off the bones' plane and the right's 25 mm), so a bone alone puts a
+## hand in the thing or off it.
+func palm_point(s: String) -> Vector3:
+	if _sk == null or not _bone.has(s + "_hand"):
+		return global_position
+	return _sk.global_transform * (_bone_global(_bone[s + "_hand"]) * _palm_local(s))
+
+
+func _palm_local(s: String) -> Vector3:
+	if _palm_at.has(s):
+		return _palm_at[s]
+	var bone: int = _bone[s + "_hand"]
+	var at := Vector3.ZERO
+	var low: int = _fingers.get(s + "_pinky", -1)
+	if _fingers.has(s + "_mid1") and _fingers.has(s + "_index") and low != -1:
+		# The hand's own frame, from its bones at rest: along its fingers,
+		# along its knuckles, and out of its palm.
+		var to_mid := _sk.get_bone_rest(_fingers[s + "_mid1"]).origin
+		var k := (_sk.get_bone_rest(_fingers[s + "_index"]).origin - _sk.get_bone_rest(low).origin).normalized()
+		var f := (to_mid - k * to_mid.dot(k)).normalized()
+		var n := f.cross(k) * (-1.0 if s == "r" else 1.0)
+		var bone_name := _sk.get_bone_name(bone)
+		for mi in find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.mesh == null or m.skin == null or not m.visible:
+				continue
+			var bind := -1
+			for b in m.skin.get_bind_count():
+				if String(m.skin.get_bind_name(b)) == bone_name or m.skin.get_bind_bone(b) == bone:
+					bind = b
+			if bind == -1:
+				continue
+			var key := "%d/%s" % [m.mesh.get_instance_id(), bone_name]
+			if not _palm_cache.has(key):
+				_palm_cache[key] = _mesh_palm(m.mesh, m.skin.get_bind_pose(bind), bind, f, k, n, to_mid.dot(f))
+			var got: Array = _palm_cache[key]
+			if got[0]:
+				at = got[1]
+				break
+	_palm_at[s] = at
+	return at
+
+
+## The middle of the palm's skin among the vertices skinned to a hand bone,
+## in that bone's own space: [found, point]. f, k, n: the hand's frame there;
+## reach: how far the knuckles are along f.
+static func _mesh_palm(mesh: Mesh, bind_pose: Transform3D, bind: int, f: Vector3, k: Vector3, n: Vector3, reach: float) -> Array:
+	var out := []        # how far each vertex of the palm's middle stands out of it
+	var k_lo := INF
+	var k_hi := -INF
+	for sf in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(sf)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones = arr[Mesh.ARRAY_BONES]
+		var ws = arr[Mesh.ARRAY_WEIGHTS]
+		if bones == null or ws == null or vs.is_empty():
+			continue
+		var per: int = bones.size() / vs.size()
+		for v in vs.size():
+			var w := 0.0
+			for j in per:
+				if int(bones[v * per + j]) == bind:
+					w += float(ws[v * per + j])
+			if w > 0.5:
+				var p := bind_pose * vs[v]
+				var along := p.dot(f) / reach
+				if along > 0.35 and along < 0.85:
+					out.append(p.dot(n))
+					k_lo = minf(k_lo, p.dot(k))
+					k_hi = maxf(k_hi, p.dot(k))
+	if out.size() < 8:
+		return [false, Vector3.ZERO]
+	out.sort()
+	var top := 0.0
+	var from := int(out.size() * 0.8)
+	for i in range(from, out.size()):
+		top += float(out[i])
+	top /= float(out.size() - from)
+	return [true, f * reach * 0.6 + k * (k_lo + k_hi) * 0.5 + n * top]
+
+
+## How a hand lies on the DC-15S's pistol grip, in the rifle's own space
+## (barrel along -Z): its fingers run round the front of the grip, square to
+## it (the grip is raked 17 degrees), and its palm is flat on the grip's side.
+const GRIP_FINGERS := Vector3(0.0, -0.3, -0.954)
+
+## Where a cutscene has the rifle ("act" with `gun`), in world space: its
+## axes (barrel along -Z, top along +Y).
+func act_gun_basis() -> Basis:
+	var way: Vector3 = act.get("gun", Vector3(0.0, -0.8, 0.6))
+	var low := (_model.transform.basis * way).normalized()
+	var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
+	if act.has("gun_roll"):
+		held = Basis(low, deg_to_rad(float(act.gun_roll))) * held
+	return global_transform.basis.orthonormalized() * held
+
+
+## ...and all of where it will be this frame (world space), once his gun
+## hand's fist is at `g_fist`: for putting his other hand on it without
+## being a frame behind.
+func act_gun() -> Transform3D:
+	var b := act_gun_basis()
+	var fist: Vector3 = act.get("g_fist", global_transform * _fist(_gun_side, global_transform.affine_inverse() * _sk.global_transform))
+	return Transform3D(b, fist - b * _grip_at)
 
 
 func _pose_dir(name: String, arm: String, part: int) -> Vector3:

@@ -281,11 +281,8 @@ class Straps extends Node3D:
 			if h.get("free", false):
 				# He has let go of it (lock and load): it hangs on its own, where
 				# his hand will find it again.
-				var a: Vector3 = h.anchor
-				var run: float = h.get("len", a.y - (h.hand as Vector3).y - 0.09)
-				var ph := a.x * 7.0 + a.z * 3.0
-				var sw := Vector3(sin(_t * 2.1 + ph) * 0.03 - lean.z, 0.0, sin(_t * 1.7 + ph * 2.0) * 0.025 + lean.x)
-				_hang(h, a + Vector3(sw.x, -1.0, sw.z).normalized() * run, h.get("bar", Vector3(cos(ph), 0.0, sin(ph))))
+				var loose := free_at(h)
+				_hang(h, loose[0], loose[1])
 				continue
 			h["len"] = ((h.anchor as Vector3) - fist).length()
 			h["bar"] = inv.basis * (g[1] as Vector3)
@@ -296,6 +293,16 @@ class Straps extends Node3D:
 			var sw := Vector3(sin(_t * 2.1 + sp.phase) * 0.05 - lean.z, 0.0, sin(_t * 1.7 + sp.phase * 2.0) * 0.04 + lean.x)
 			var fist := a + Vector3(sw.x, -1.0, sw.z).normalized() * 0.62
 			_hang(sp, fist, Vector3(cos(sp.phase), 0.0, sin(sp.phase)))
+
+	## Where a man's strap hangs when he isn't holding it, in ship space:
+	## [the middle of its bar, the way the bar lies]. (A hand that reaches for
+	## it reaches for this, so it closes on the bar where the bar is.)
+	func free_at(h: Dictionary) -> Array:
+		var a: Vector3 = h.anchor
+		var run: float = h.get("len", a.y - (h.hand as Vector3).y - 0.09)
+		var ph := a.x * 7.0 + a.z * 3.0
+		var sw := Vector3(sin(_t * 2.1 + ph) * 0.03 - lean.z, 0.0, sin(_t * 1.7 + ph * 2.0) * 0.025 + lean.x)
+		return [a + Vector3(sw.x, -1.0, sw.z).normalized() * run, h.get("bar", Vector3(cos(ph), 0.0, sin(ph)))]
 
 	## Put a handle at `fist` with its bar along `bar`, the webbing running
 	## up to its anchor on the roof.
@@ -502,6 +509,7 @@ const LOAD_CAST := [[0], [3, 1, 0], [4, 0], [1, 0]]
 const WRIST_GREEN := Color(0.3, 1.0, 0.45)
 const WRIST_AMBER := Color(1.0, 0.62, 0.18)
 const TAP_AT := 1.02          ## seconds into the comlink close-up that the button goes down
+const TAP_SLANT := 0.66       ## how steeply his finger comes down on the button (radians off the pad's face)
 
 
 ## The lights of the comlink close-up: a green one on the small square of
@@ -711,21 +719,35 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var over := TrooperRig.ease(tb, 0.16, TAP_AT - 0.12)         # his hand comes over the set
 			var push := TrooperRig.ease(tb, TAP_AT - 0.12, TAP_AT) * (1.0 - TrooperRig.ease(tb, TAP_AT + 0.1, TAP_AT + 0.3))
 			var away := TrooperRig.ease(tb, TAP_AT + 0.18, 1.8)           # and comes off it again
+			# His finger comes out as his hand comes up (v0.47.3; Casper: "he
+			# reaches for it with his finger extended instead of extending his
+			# finger as he is reaching up"): a loose hand at his side, the
+			# index straightening and the rest closing over the reach.
+			var out := TrooperRig.ease(tb, 0.3, TAP_AT - 0.2)
+			var eased := TrooperRig.ease(tb, TAP_AT + 0.3, 1.7)           # and his hand goes loose again as it comes away
 			var wait_at := L * Vector3(0.22, 1.1, 0.36)                  # where that hand starts, low at his side
-			var above := kit.button_point(0.03 * (1.0 - push)) if kit.wrist_rig == rig else wait_at
+			kit.wrist_rig = rig
+			var pad := kit.place(Kit.BUTTON_AT)                           # (x towards his wrist, y out of the pad's face)
+			var above := kit.button_point(0.03 * (1.0 - push))
 			var tip := wait_at.lerp(above, over * (1.0 - 0.42 * away))
+			# The finger comes down onto the button at a slant, from his wrist's
+			# end of the pad and a little from in front, palm to the pad: the
+			# wrist stays near straight. ("his hand is crooked at a weird angle".)
+			var slide := (-pad.basis.x * 0.85 - pad.basis.z * 0.5).normalized()
+			var finger := (slide * cos(TAP_SLANT) - pad.basis.y * sin(TAP_SLANT)).normalized()
+			var loose := L.basis * Vector3(-0.55, 0.45, 0.25)             # (his hand's own line as it hangs)
 			rig.pose = "act"
 			rig.act = {"gun": hang, "gun_hide": true, pa: [a_up, a_fo], "grip_" + pa: 0.45,
 				pa + "_face": L.basis * COMLINK_FACE,
-				ta + "_tip": tip, ta + "_fingers": L.basis * Vector3(-0.9, -0.3, -0.25), ta + "_elbow": Vector3(0.75, -0.6, 0.25),
-				"grip_" + ta: 0.95, "point_" + ta: 1.0}
+				ta + "_tip": tip, ta + "_fingers": loose.slerp(finger, over), ta + "_palm": -pad.basis.y,
+				ta + "_elbow": Vector3(0.85, 0.05, 0.45), ta + "_along": 0.6,
+				"grip_" + ta: lerpf(0.4, 0.95, out) - 0.3 * eased, "point_" + ta: out * (1.0 - 0.75 * eased)}
 			rig.over_w = 0.0
 			h["free"] = true
 			var off := TrooperRig.ease(tb, TAP_AT - 0.02, TAP_AT + 0.14)
 			rig.head_nod = float(_track(tb, [[0.0, 14.0], [0.5, 23.0], [TAP_AT + 0.25, 23.0], [1.9, 12.0]]))
 			rig.head_turn = float(_track(tb, [[0.0, -6.0], [0.6, -10.0], [TAP_AT + 0.3, -10.0], [1.9, -2.0]]))
 			rig.chest_lean = 3.0
-			kit.wrist_rig = rig
 			kit.wrist.visible = true
 			kit.state(1.0 - off, push, t)
 			var eye := L * Vector3(lerpf(-0.5, -0.45, u), 1.44, lerpf(0.86, 0.81, u))
@@ -753,17 +775,21 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var fist: Vector3 = _keys(tb, at, fists)
 			var way: Vector3 = _keys(tb, at, ways)
 			var roll := float(_keys(tb, at, rolls))
-			var gun := rig.gun_node()
-			var G := gun.global_transform if gun != null and gun.is_inside_tree() else L
-			# His front hand is under the fore-end's lower bar, and stays under
-			# it: it only goes a little of the way round with the roll.
-			var barrel := (G.basis * Vector3.FORWARD).normalized()
-			var cup := Basis(barrel, -deg_to_rad(roll) * 0.7) * (G.basis * Vector3(1.0, 0.3, 0.0))
 			rig.pose = "act"
-			rig.act = {"gun": way.normalized(), "gun_roll": roll, "g_fist": L * fist,
-				"g_fingers": L.basis * (way.normalized() + Vector3(-0.1, -0.25, 0.2)), "g_elbow": Vector3(-0.8, -0.55, -0.2),
-				"o_fist": G * FORE_HOLD, "o_fingers": cup, "o_elbow": Vector3(0.7, -0.6, 0.1),
-				"grip_o": FORE_GRIP}
+			rig.act = {"gun": way.normalized(), "gun_roll": roll, "g_fist": L * fist, "g_elbow": Vector3(-0.8, -0.55, -0.2)}
+			# His gun hand lies on the grip (the rig sees to that). His front
+			# hand is under the fore-end, palm up to it, fingers across and
+			# round its far side (v0.47.3; Casper: "still isnt holding his
+			# rifle correctly at the front"). It turns with the rifle as far
+			# as a wrist goes, and past that the rifle turns in the hand.
+			var G := rig.act_gun()
+			var barrel := (G.basis * Vector3.FORWARD).normalized()
+			var wrist := Basis(barrel, deg_to_rad(clampf(roll, FORE_TURN[0], FORE_TURN[1]) - roll)) * G.basis
+			var across := 1.0 if rig.off_hand() == "l" else -1.0
+			var palm := wrist * Vector3.UP
+			var lay := G * _fore_at(G.basis.inverse() * palm) + wrist * Vector3(FORE_SIDE * across, 0.0, 0.0)
+			rig.act.merge({"o_lay": lay, "o_fingers": wrist * Vector3(FORE_FINGERS.x * across, FORE_FINGERS.y, FORE_FINGERS.z),
+				"o_palm": palm, "o_elbow": Vector3(0.7, -0.6, 0.1), "grip_o": FORE_GRIP})
 			rig.over_w = 0.0
 			h["free"] = true
 			var th := tb - 0.1
@@ -775,16 +801,30 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			s.cam.fov = 33.0
 			s.look(eye + Vector3(0, bob, 0), L * Vector3(0.07, 1.43, 0.26), -3.0)
 		_:
-			# A hand closes on a strap.
-			rig.pose = "strap"
-			rig.act = {}
+			# A hand closes on a strap: it comes up behind the bar where the
+			# bar hangs, goes onto it palm first with the fingers open, and
+			# closes; then he takes his weight on it. (v0.47.3; Casper: "hand
+			# misses the bit where hes supposed to grab and then it teleports
+			# into his hand". It used to reach for where it holds the strap at
+			# rest, which is not where the strap hangs with nobody on it.)
+			var grab := 0.66
+			if tb < grab or not h.has("grab_at"):
+				var loose: Array = straps.free_at(h)
+				h["grab_at"] = loose[0]
+				h["grab_bar"] = loose[1]
+			var at: Vector3 = X * (h.grab_at as Vector3)
+			var bar := (X.basis * (h.grab_bar as Vector3)).normalized()
+			var up := (X * (h.anchor as Vector3) - at).normalized()          # the webbing's own line
+			var palm := up.cross(bar) * (1.0 if rig.off_hand() == "l" else -1.0)
+			var low := L * Vector3(0.3, 1.3, 0.3)
+			var behind := at - palm * 0.09 - up * 0.05
+			var tug := sin(TrooperRig.ease(tb, grab, grab + 0.45) * PI) * 0.03
+			var fist := low.lerp(behind, TrooperRig.ease(tb, 0.0, 0.5)).lerp(at, TrooperRig.ease(tb, 0.3, grab)) - up * tug
+			rig.pose = "act"
+			rig.act = {"gun": hang, "o_fist": fist, "o_fingers": up, "o_palm": palm,
+				"o_elbow": Vector3((1.0 if rig.off_hand() == "l" else -1.0) * 0.85, 0.0, 0.5), "o_along": 0.3,
+				"grip_o": lerpf(0.1, 1.0, TrooperRig.ease(tb, grab - 0.08, grab + 0.14))}
 			rig.over_w = 0.0
-			var grab := 0.62
-			var low := L * Vector3(0.3, 1.25, 0.28)
-			var hand: Vector3 = X * (h.hand as Vector3)
-			var tug := sin(TrooperRig.ease(tb, grab, grab + 0.4) * PI) * 0.035
-			rig.hand_targets = [low.lerp(hand, TrooperRig.ease(tb, 0.0, grab)) - Vector3(0, tug, 0)]
-			rig.strap_grip = lerpf(0.1, 1.0, TrooperRig.ease(tb, grab - 0.1, grab + 0.1))
 			h["free"] = tb < grab
 			rig.head_nod = lerpf(-12.0, 0.0, TrooperRig.ease(tb, 0.55, 1.2))
 			rig.head_turn = lerpf(22.0, float(h.head), TrooperRig.ease(tb, 0.6, 1.3))
@@ -795,16 +835,32 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 
 ## How far the rifle is rolled about its barrel for each look at it (degrees).
 const RIFLE_ROLL := [-52.0, 36.0]
-## Where the other hand holds the rifle, in the rifle's own space (barrel
-## along -Z): cupped under the stock's rail just ahead of the trigger guard.
-## (Seen from the side, ztest/gunv: the barrel shroud is y 0.02 to 0.07; the
-## folded stock's rail runs under it at y 0; and from z -0.18 forward the
+## Where the other hand holds the rifle: the middle of its palm lies on the
+## fore-end just ahead of the trigger guard, on whichever side of it the palm
+## is turned to, so its knuckles come to the far edge and its fingers turn up
+## round it. The fore-end there, across the barrel (the rifle's own space,
+## barrel along -Z; seen from the side and the front, ztest/gunv): the barrel
+## shroud is y 0.02 to 0.07, the folded stock's rails run under it, y -0.018
+## to 0.01, and both are x +-0.027: one bundle FORE_HALF either side of
+## FORE_MID, its corners rounded by FORE_ROUND. From z -0.18 forward the
 ## stock's other arm hangs below that, down to y -0.055, with open space
-## between the two. Only from z -0.02 to -0.18 is there nothing under the
-## rail. v0.47.1 held it at z -0.2, in among the stock's arms. Casper: "his
-## front hand is still in the rifle itself".)
-const FORE_HOLD := Vector3(0.0, 0.0, -0.1)
-const FORE_GRIP := 0.42
+## between the two; only from z -0.02 to -0.18 is there nothing under the
+## rails. (v0.47.1 held it at z -0.2, in among the stock's arms; v0.47.2 put
+## the hand's bones, not its palm, on the rails, so the hand you see stood in
+## them. Casper: "still isnt holding his rifle correctly at the front".)
+const FORE_Z := -0.1
+const FORE_MID := Vector2(0.0, 0.025)
+const FORE_HALF := Vector2(0.027, 0.043)
+const FORE_ROUND := 0.01
+const FORE_SIDE := -0.006                                ## the palm sits this far to the hand's own side of the middle
+const FORE_FINGERS := Vector3(0.92, 0.05, -0.38)        ## which way that hand's fingers run from its wrist
+const FORE_GRIP := 0.62
+## How far that hand turns with the rifle's roll, each way (degrees). It is
+## easy while its fingers run up and away from him, which is while the
+## rifle's top is rolled towards him; with the top rolled away it would have
+## to bend back 60 to 80 degrees at the wrist (measured, ztest/cine wrist
+## bend), so it stays and the rifle turns in it instead.
+const FORE_TURN := [-60.0, -20.0]
 ## Which way the comlink on his forearm is turned to face in its close-up
 ## (his own space): up at the camera off his right shoulder.
 const COMLINK_FACE := Vector3(-0.35, 0.6, 0.7)
@@ -850,21 +906,23 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 			nod = 3.0 + 3.0 * sin(t * 0.37)
 			chest = 7.0 * sin(t * 0.52 + 0.3)
 		elif role == "feet":
-			# Head down, watching his own boots: one comes up onto its toe and
-			# swivels, heel side to side, then the other. Now and then he
-			# looks up.
-			var turn_of := t * 0.36 + seed * 0.13
-			var k := "r" if fposmod(turn_of, 2.0) < 1.0 else "l"
-			var ph := fposmod(turn_of, 1.0)
-			var up := TrooperRig.ease(ph, 0.08, 0.3) * (1.0 - TrooperRig.ease(ph, 0.62, 0.88)) * (1.0 - ready)
-			var swivel := sin(ph * TAU * 2.5) * up
-			rig.over = {k + "_thigh": [FEET[0] * up, FEET[3] * swivel], k + "_calf": [FEET[1] * up], k + "_foot": [FEET[2] * up]}
-			rig.over_w = smoothstep(0.0, 0.2, up)
+			# Head down, watching his own boots: one comes up onto its toe,
+			# turns its heel out and back once, and settles; a pause; then the
+			# other. Slow, and one easing each (v0.47.3; Casper: "looks a
+			# little weird lets see if we can smooth that out").
+			var boot := t / FEET_EVERY + seed * 0.13
+			var k := "r" if fposmod(boot, 2.0) < 1.0 else "l"
+			var at := fposmod(boot, 1.0) * FEET_EVERY
+			var up := TrooperRig.ease(at, 0.0, 1.0) * (1.0 - TrooperRig.ease(at, 2.1, 3.1)) * (1.0 - ready)
+			var heel := sin(clampf((at - 0.6) / 1.9, 0.0, 1.0) * TAU) * TrooperRig.ease(at, 0.6, 1.1) * (1.0 - TrooperRig.ease(at, 2.0, 2.5)) * (1.0 - ready)
+			var side := 1.0 if k == "l" else -1.0
+			rig.over = {k + "_thigh": [FEET[0] * up, 0.0, FEET[4] * heel * side], k + "_calf": [FEET[1] * up, FEET[3] * heel * side], k + "_foot": [FEET[2] * up]}
+			rig.over_w = TrooperRig.ease(up, 0.0, 0.3)
 			var glance := smoothstep(0.8, 0.97, sin(t * 0.23 + seed))
-			turn = lerpf(-8.0 * sin(turn_of * PI), turn, glance)
-			nod = lerpf(25.0 + 3.0 * sin(t * 0.5 + seed), 4.0, glance)
+			turn = lerpf(-8.0 * sin(fposmod(boot, 2.0) * PI), turn, glance)        # (towards the boot that is up)
+			nod = lerpf(24.0 + 2.0 * sin(t * 0.4 + seed), 4.0, glance)
 		elif role == "ready":
-			_high_ready(rig, X * rig.transform, t, ready)
+			_high_ready(rig, X * rig.transform, t)
 		elif spot == 1:
 			# By the open door: now and then he leans to look out and down.
 			var out := smoothstep(0.2, 0.75, sin(t * 0.46 + 1.9))
@@ -879,27 +937,43 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 		rig.chest_turn = lerpf(chest, clampf(to_door, -14.0, 14.0), body)
 
 
-## A foot up on its toe: thigh forward, knee bent, toe held down, and how
-## far the swivel turns the leg (degrees). (The shin leaning back already
-## tips the foot onto its toe; more than a little on the ankle as well
-## pushes the toe through the deck.)
-const FEET := [-20.0, 42.0, 3.0, 14.0]
+## A boot up on its toe: thigh forward, knee bent, how the ankle is held, how
+## far the heel turns (the shin's own twist), and how far the thigh goes out
+## with it so the toe stays where it is (degrees). (The shin leaning back
+## already tips the boot onto its toe; more on the ankle pushes the toe
+## through the deck.) FEET_EVERY: seconds a boot, of the ride's own clock.
+const FEET := [-15.0, 32.0, 0.0, 12.0, 1.8]
+const FEET_EVERY := 3.7
 
 
-## One hand on his strap, his rifle in the other at the high ready: muzzle
-## up, butt low by his hip. When they are about to go (`ready` 0 to 1) it
-## comes down in front of him.
-static func _high_ready(rig: TrooperRig, L: Transform3D, t: float, ready: float) -> void:
+## Where on the rifle's fore-end a palm lies that faces along `palm` (the
+## rifle's own space): the point of the fore-end's outline furthest out
+## towards that hand, which slides round a corner as the rifle turns in the
+## hand, not across it.
+static func _fore_at(palm: Vector3) -> Vector3:
+	var out := Vector2(-palm.x, -palm.y).normalized()
+	var flat := FORE_HALF - Vector2(FORE_ROUND, FORE_ROUND)
+	var x := clampf(out.x / 0.5, -1.0, 1.0)
+	var y := clampf(out.y / 0.5, -1.0, 1.0)
+	return Vector3(FORE_MID.x + flat.x * x * (1.5 - 0.5 * x * x) + FORE_ROUND * out.x,
+		FORE_MID.y + flat.y * y * (1.5 - 0.5 * y * y) + FORE_ROUND * out.y, FORE_Z)
+
+
+## One hand on his strap, his rifle in the other at the high ready: his
+## upper arm down by his side, forearm up and forward, the rifle running on
+## from his forearm with its muzzle up. It stays there to the end (v0.47.3;
+## Casper: "he puts it down when it begins to land, thats not what I want he
+## can keep it up").
+static func _high_ready(rig: TrooperRig, L: Transform3D, t: float) -> void:
 	if rig.hand_targets.is_empty():
 		return
 	# Now and then he settles it.
 	var shift := smoothstep(0.55, 0.95, sin(t * 0.63 + 2.2))
-	var fist := Vector3(-0.2, 1.17 + 0.02 * shift, 0.24).lerp(Vector3(-0.2, 1.05, 0.27), ready)
-	var way := Vector3(0.1, 0.82, 0.56 - 0.1 * shift).normalized().slerp(Vector3(0.14, -0.52, 0.84).normalized(), ready)
 	var out := 1.0 if rig.off_hand() == "l" else -1.0
+	var fist := Vector3(-0.2 * out, 1.31 + 0.012 * shift, 0.17)
+	var way := Vector3(-0.06 * out, 0.9, 0.45 - 0.05 * shift).normalized()
 	rig.pose = "act"
-	rig.act = {"gun": way, "g_fist": L * fist, "g_fingers": L.basis * (way + Vector3(-0.1, -0.2, 0.35)),
-		"g_elbow": Vector3(-0.35 * out, -0.8, -0.5),
+	rig.act = {"gun": way, "g_fist": L * fist, "g_elbow": Vector3(-0.25 * out, -0.9, -0.35),
 		"o_to": rig.hand_targets[0], "o_fingers": Vector3.UP, "o_elbow": Vector3(0.85 * out, 0.0, 0.5), "o_along": 0.6,
 		"grip_o": rig.strap_grip}
 
@@ -923,6 +997,11 @@ const FULL_CUTS := [3.8, 5.2, 10.2]
 ## pull back and has finished, and when she starts down. (Green is a second
 ## before the pull, so the men have come round to it by then: see _bay_life.)
 const E_GREEN := 3.3
+## How fast the full ride plays against the times written here (v0.47.3;
+## Casper: "I watched this at 1.25x speed and it looks much better so lets
+## rock with that from now on"). Every time in this file is still the ride's
+## own clock; only drop() and drop_length() know about the pace.
+const PACE := 1.25
 const E_PULL := [4.3, 7.0]
 const E_DIVE := 6.5
 
@@ -937,7 +1016,7 @@ static func drop_length(cut := "") -> float:
 	var classic := (cut if cut != "" else style()) == "classic"
 	if classic:
 		return float(DROP_CUTS[3])
-	return float(FULL_CUTS[0]) + float(LOAD_CUTS[-1]) + float(FULL_CUTS[1]) + float(FULL_CUTS[2])
+	return (float(FULL_CUTS[0]) + float(LOAD_CUTS[-1]) + float(FULL_CUTS[1]) + float(FULL_CUTS[2])) / PACE
 
 
 ## The light in the bay: harder and darker for the close-ups, so the little
@@ -967,7 +1046,7 @@ static func drop(opts: Dictionary) -> CineShot:
 	var end := c_end + float(FULL_CUTS[2])
 	var s := CineShot.new()
 	s.holds = false
-	s.length = end
+	s.length = end / PACE
 	var sky_mat := sky(s)
 	var clouds := Clouds.new()
 	s.add_child(clouds)
@@ -985,7 +1064,10 @@ static func drop(opts: Dictionary) -> CineShot:
 		[c2 + 0.84, "gear_click", -9.0], [c2 + 1.74, "gear_click", -9.0],
 		[c3 + 0.6, "gear_click", -5.0],
 		[c_end + E_DIVE, "laat_pass", -5.0]]
-	s.step(func(t: float, _dt: float):
+	for cue in s.sounds:
+		cue[0] = float(cue[0]) / PACE
+	s.step(func(real: float, _dt: float):
+		var t := real * PACE
 		clouds.frame(t * SPEED)
 		var go := CineKit.ramp(t, c_end + E_GREEN, c_end + E_GREEN + 0.2)
 		set_lamp(ship, go)
