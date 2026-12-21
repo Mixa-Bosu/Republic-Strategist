@@ -53,9 +53,10 @@ const SHIP_VP := Vector2i(260, 170)
 ## built there floats beside the planet.
 const ORBIT_SPOTS := [Vector2(-250, -185), Vector2(250, -185), Vector2(-250, 185), Vector2(250, 185)]
 const ORBIT_DRAW := [Vector2(-138, -98), Vector2(138, -98), Vector2(-138, 98), Vector2(138, 98)]
-var _tab := "surface"         # "surface" (buildings) or "orbit" (orbital defences)
+var _tab := "surface"         # "surface" (buildings), "orbit" (orbital defences) or "patrol" (v0.51)
 var _tab_btns := {}
 var _oslots: Array = []       # the orbit slot buttons
+var _patrol_btn: Button       # the Patrol tab's one card, under the planet (v0.51)
 const SHIP_PITCH := 28.0
 
 
@@ -115,7 +116,7 @@ func _ready() -> void:
 	tabs.position = Vector2(32, 98)
 	tabs.add_theme_constant_override("separation", 12)
 	add_child(tabs)
-	for id in ["surface", "orbit"]:
+	for id in ["surface", "orbit", "patrol"]:
 		var tb := UITheme.button(id, func():
 			_tab = id
 			_popup.visible = false
@@ -125,6 +126,16 @@ func _ready() -> void:
 		_tab_btns[id] = tb
 	_tab_btns.surface.tooltip_text = "What's built on the ground: docks, infirmaries, factories, research."
 	_tab_btns.orbit.tooltip_text = "What guards the sky: satellites, mines and gun platforms that fight in the space battle when this world is attacked."
+	_tab_btns.patrol.tooltip_text = "One detachment can patrol a world you hold: it keeps order, wins the people over and is first to fight if the droids land. Military Police are best at it."
+	_patrol_btn = Button.new()
+	_patrol_btn.custom_minimum_size = Vector2(380, 104)
+	_patrol_btn.size = Vector2(380, 104)
+	_patrol_btn.position = CENTER + Vector2(-190, PLANET_R + 70)
+	_patrol_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_patrol_btn.add_theme_font_size_override("font_size", 15)
+	_patrol_btn.pressed.connect(_on_patrol)
+	_patrol_btn.visible = false
+	add_child(_patrol_btn)
 
 	var side := PanelContainer.new()
 	_pin(side, Vector2(1, 0), Rect2(-330, 76, 314, 0))
@@ -174,9 +185,9 @@ static func _pin(c: Control, anchor: Vector2, r: Rect2) -> void:
 	c.offset_bottom = r.end.y
 
 
-func open(pid: String) -> void:
+func open(pid: String, tab := "surface") -> void:
 	planet_id = pid
-	_tab = "surface"
+	_tab = tab
 	_set_globe(GLOBE_OF.get(pid, ""))
 	_selected_ship = -1
 	_popup.visible = false
@@ -192,9 +203,10 @@ func refresh() -> void:
 	_sub.text = "%s  ·  +%d credits every 30 min  ·  %d credits  ·  %d supplies  ·  People: %s (%+d)" % [p.get("region", ""), Game.income_of_world(p), Game.credits[Game.REPUBLIC], Game.econ.supplies(), Game.econ.rep_name(p), Game.econ.rep(p)]
 	var slots: Array = p.get("slots", [])
 	var orbit: bool = _tab == "orbit"
+	var surface: bool = _tab == "surface"
 	var orbs: Array = Game.orbitals(planet_id) if p.owner == Game.REPUBLIC else []
 	for id in _tab_btns:
-		var on: bool = (id == "orbit") == orbit
+		var on: bool = id == _tab
 		UITheme.tab_style(_tab_btns[id], on)
 		if not on:
 			# The other tab still reads as a button.
@@ -205,6 +217,14 @@ func refresh() -> void:
 			idle.content_margin_bottom = 6
 			_tab_btns[id].add_theme_stylebox_override("normal", idle)
 	_tab_btns.orbit.text = "ORBIT  %d/%d" % [orbs.filter(func(o): return not o.is_empty()).size(), Orbitals.SLOTS]
+	var pat := Game.patrol_of(planet_id)
+	_tab_btns.patrol.text = "PATROL  ✓" if not pat.is_empty() else "PATROL"
+	_patrol_btn.visible = _tab == "patrol"
+	_patrol_btn.text = _patrol_text(pat)
+	_patrol_btn.disabled = p.owner != Game.REPUBLIC or Game.is_station(planet_id)
+	_patrol_btn.add_theme_stylebox_override("normal", UITheme.box(Color(UITheme.PANEL, 0.92), UITheme.ORANGE if not pat.is_empty() else UITheme.LINE, 0, 10))
+	_patrol_btn.add_theme_stylebox_override("hover", UITheme.hot_box())
+	_patrol_btn.add_theme_stylebox_override("disabled", UITheme.box(Color(UITheme.BG, 0.85), UITheme.PANEL_LIGHT, 10, 10))
 	for i in _oslots.size():
 		var ob: Button = _oslots[i]
 		ob.visible = orbit
@@ -217,7 +237,7 @@ func refresh() -> void:
 		ob.add_theme_stylebox_override("disabled", UITheme.box(Color(UITheme.BG, 0.85), UITheme.PANEL_LIGHT, 10, 10))
 	for i in _slots.size():
 		var b: Button = _slots[i]
-		b.visible = not orbit
+		b.visible = surface
 		var s: Dictionary = slots[i] if i < slots.size() else {"unlocked": false, "kind": ""}
 		b.disabled = not s.unlocked
 		b.text = _slot_text(s)
@@ -276,6 +296,10 @@ func _refresh_side() -> void:
 	if ship.is_empty() and _tab == "orbit":
 		_side_title.text = "Orbital defences"
 		_side_body.text = "\n".join(_orbit_lines())
+		return
+	if ship.is_empty() and _tab == "patrol":
+		_side_title.text = "Patrol"
+		_side_body.text = "\n".join(_patrol_lines())
 		return
 	if ship.is_empty():
 		_side_title.text = "In orbit"
@@ -427,6 +451,105 @@ func _fit_popup() -> void:
 	var h: float = clampf(_popup_box.get_combined_minimum_size().y, 120.0, POPUP_MAX_H)
 	_popup_scroll.custom_minimum_size = Vector2(0, h)
 	_pin(_popup, Vector2(0.5, 0.5), Rect2(-420, -h * 0.5 - 16.0, 420, h + 32.0))
+
+
+# ================================================================ patrol tab (v0.51)
+
+func _patrol_text(pat: Dictionary) -> String:
+	var p: Dictionary = Game.planets[planet_id]
+	if p.owner != Game.REPUBLIC or Game.is_station(planet_id):
+		return "PATROL\nOnly a world you hold can be patrolled"
+	if pat.is_empty():
+		return "+ SEND A PATROL\nOne detachment walks the streets: order, goodwill, first to fight"
+	var fit: int = pat.squad.troopers.filter(func(t): return not t.get("wounded", false)).size()
+	var mps := Game.patrol_mps(pat.squad)
+	return "ON PATROL · %s\n%d fit · %d Military Police · %d turns on the streets" % [String(pat.squad.name).to_upper(), fit, mps, int(p.get("patrol_turns", 0))]
+
+
+## The side panel in the Patrol tab: what a patrol does here.
+func _patrol_lines() -> Array:
+	var p: Dictionary = Game.planets[planet_id]
+	var pat := Game.patrol_of(planet_id)
+	var lines := []
+	if not pat.is_empty():
+		lines.append("[b]%s[/b] patrols %s." % [pat.squad.name, p.name])
+		for t in pat.squad.troopers:
+			var r := Game.rank_info(t.rank)
+			var tag := "[color=#%s]%s[/color] " % [r.c, r.short] if r.short != "" else ""
+			var cls := Classes.of(t)
+			var mp := " [color=#5aa0ff](MP)[/color]" if cls == "mp" else ""
+			var hurt := " [color=#ff6060](wounded)[/color]" if t.get("wounded", false) else ""
+			lines.append("   %s%s%s%s" % [tag, t.name, mp, hurt])
+		lines.append("")
+		lines.append("Catches trouble: %d%% of the time" % int(round(Game.patrol_catch(pat.squad) * 100.0)))
+		var every := maxi(2, Game.PATROL_REP_EVERY - 2 * Game.patrol_mps(pat.squad))
+		lines.append("People: +1 every %d turns, up to Friendly" % every)
+		lines.append("")
+	else:
+		lines.append("[color=#8796ab]Nobody patrols %s.[/color]" % p.name)
+		lines.append("")
+	lines.append("[b]What a patrol does[/b]")
+	lines.append("One detachment per world walks its streets. It stops sabotage and theft before it starts, nobody hires droid mercenaries under its nose, and the people warm to it.")
+	lines.append("If the droids land, the patrol is the first detachment on the field.")
+	lines.append("[color=#5aa0ff]Military Police are best at it:[/color] each one catches more trouble and wins people over faster, and they fight harder at home.")
+	if ChipStory.step() == "hunt":
+		lines.append("")
+		lines.append("[color=#e8b04f]They're also asking everyone about the logo on your chip.[/color]")
+	return lines
+
+
+func _on_patrol() -> void:
+	var p: Dictionary = Game.planets[planet_id]
+	var pat := Game.patrol_of(planet_id)
+	_popup_clear()
+	_popup_box.add_child(UITheme.label("PATROL · %s" % String(p.name).to_upper(), 22, UITheme.ORANGE))
+	if not pat.is_empty():
+		_popup_box.add_child(UITheme.label("%s walks the streets of %s." % [pat.squad.name, p.name], 15, UITheme.GOLD, true))
+		_popup_box.add_child(UITheme.button("Stand down (they stay in the garrison)", func():
+			Game.message.emit(Game.end_patrol(planet_id))
+			_popup.visible = false
+			refresh()))
+		for a in Game.armies_at(planet_id, Game.REPUBLIC):
+			if not a.has("ship") or Game.in_transit(a):
+				continue
+			var room_left: int = Game.ship_capacity(a) - Game.army_size(a)
+			var b := UITheme.button("Stand down and go back aboard %s" % a.name, func():
+				Game.message.emit(Game.end_patrol(planet_id, a))
+				_popup.visible = false
+				refresh())
+			b.disabled = room_left < pat.squad.troopers.size()
+			_popup_box.add_child(b)
+		_popup_box.add_child(UITheme.label("Or send another detachment instead:", 13, UITheme.MUTED, true))
+	else:
+		_popup_box.add_child(UITheme.label("Pick one detachment at %s to patrol it. Military Police are best at it." % p.name, 13, UITheme.MUTED, true))
+	var any := false
+	for a in Game.armies_at(planet_id, Game.REPUBLIC):
+		if Game.in_transit(a):
+			continue
+		for sq in a.squads:
+			if not pat.is_empty() and sq == pat.squad:
+				continue
+			any = true
+			var fit: int = sq.troopers.filter(func(t): return not t.get("wounded", false)).size()
+			var mps := Game.patrol_mps(sq)
+			var label := "%s %s · %d fit%s · from %s" % ["Send" if pat.is_empty() else "Swap in", sq.name, fit, (" · %d MP" % mps) if mps > 0 else "", a.name]
+			var b := UITheme.button(label, func():
+				if not Game.patrol_of(planet_id).is_empty():
+					Game.end_patrol(planet_id)
+				Game.message.emit(Game.set_patrol(planet_id, a, sq))
+				_popup.visible = false
+				refresh())
+			var why := Game.patrol_problem(planet_id, a, sq, not pat.is_empty())
+			b.disabled = why != ""
+			if mps > 0:
+				b.add_theme_color_override("font_color", Color("5aa0ff"))
+			_popup_box.add_child(b)
+			if why != "":
+				_popup_box.add_child(UITheme.label("[%s]" % why, 12, UITheme.MUTED, true))
+	if not any:
+		_popup_box.add_child(UITheme.label("No detachment is at %s. Bring a ship with troopers aboard." % p.name, 14, UITheme.TEXT, true))
+	_popup_box.add_child(UITheme.button("Close", func(): _popup.visible = false))
+	_popup_show()
 
 
 # ================================================================ orbit tab (part 4)

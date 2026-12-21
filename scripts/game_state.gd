@@ -137,6 +137,7 @@ var directives := {}         # High Command directives, "army" / "navy" -> state
 var senate := {}             # Senate support (scripts/senate.gd)
 var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd)
 var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
+var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd, v0.51)
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
@@ -240,6 +241,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	senate.clear()
 	envoy.clear()
 	prologue = {}
+	chip = {}
 	kamino = {}
 	space_results.clear()
 	bounties.clear()
@@ -676,6 +678,9 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 	if Prologue.active() and to_id != a.planet:
 		message.emit(Prologue.stay_line())
 		return false
+	if ChipStory.drained(a) and to_id != a.planet:
+		message.emit(ChipStory.drained_line())
+		return false
 	var path: Array = a.get("path", [])
 	if not path.is_empty() and path[0] == to_id:
 		a.path = [to_id]
@@ -875,6 +880,7 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	econ.spend(build_cost(planet_id, kind), econ.BUILD_SUPPLIES.get(kind, 0))
 	p.slots[slot] = {"unlocked": true, "kind": kind, "cond": 100.0}
 	_log("%s built on %s." % [BUILDINGS[kind].name, p.name], "built", {"building": BUILDINGS[kind].name, "planet": p.name})
+	ChipStory.note("built")
 	_run_buildings()
 	changed.emit()
 	return true
@@ -1369,6 +1375,7 @@ func _process(delta: float) -> void:
 				Prologue.tick()
 			else:
 				catch_up()
+				ChipStory.tick()
 				Directives.tick(_now(), false)
 				Senate.tick(_now(), false)
 				Envoy.tick(_now(), false)
@@ -1525,6 +1532,7 @@ func _war_step() -> Array:
 	_siege_trouble()
 	_run_scouting()
 	_run_holding()
+	_run_patrols()
 	_run_counter_attacks()
 	_run_reliefs()
 	_run_shield_cuts()
@@ -1533,6 +1541,7 @@ func _war_step() -> Array:
 	_run_hutts()
 	_advance_fleets()
 	turn += 1
+	ChipStory.tick()
 	_check_victory()
 	return contested_planets()
 
@@ -1701,6 +1710,11 @@ func field_squad(pid: String) -> Dictionary:
 			for sq in a.squads:
 				if sq.name == pick.squad and sq.troopers.any(func(t): return not t.get("wounded", false)):
 					return {"army": a, "squad": sq}
+	# On one of your worlds, its patrol answers first (v0.51).
+	if planets.has(pid) and planets[pid].owner == REPUBLIC:
+		var pat := patrol_of(pid)
+		if not pat.is_empty() and pat.squad.troopers.any(func(t): return not t.get("wounded", false)):
+			return pat
 	var best := {}
 	var best_n := 0
 	for a in armies_at(pid, REPUBLIC):
@@ -2560,7 +2574,7 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
-	if Prologue.urgent(id) or Kamino.urgent(id):
+	if Prologue.urgent(id) or ChipStory.urgent(id) or Kamino.urgent(id):
 		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
@@ -2644,7 +2658,7 @@ func save_data() -> Dictionary:
 		"story": story, "difficulty": difficulty, "fallen": fallen,
 		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
-		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino,
+		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 	}
 
 
@@ -2756,9 +2770,11 @@ func load_data(data) -> bool:
 	senate = data.get("senate", {})
 	envoy = data.get("envoy", {})
 	prologue = data.get("prologue", {})
+	chip = data.get("chip", {})
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
+	ChipStory.sync()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_migrate_modules()
@@ -5184,6 +5200,129 @@ func rename_ship(a: Dictionary, new_name: String) -> void:
 		changed.emit()
 
 
+# ================================================================ patrols (v0.51)
+## Casper (Dec 21): "assigning troopers to patrol a planet, only ONE
+## detachment can patrol a planet at a time, they act as the first
+## responders/first unit in defensive ground ops (MP role recommended)".
+## The patrol walks out of its ship into the world's garrison (an army with
+## no ship) and the planet names it (p.patrol). Each turn on the streets it
+## catches some of the trouble an unhappy world makes before it starts (more
+## with Military Police), the people warm to it a little, and it asks about
+## the chip's logo (ChipStory). When droids land, it fights first.
+const PATROL_CATCH := 0.45       # chance a patrol stops a bit of trouble ...
+const PATROL_CATCH_MP := 0.15    # ... and this more per fit Military Police
+const PATROL_CATCH_MAX := 0.9
+const PATROL_REP_EVERY := 6      # turns between +1 reputation; 2 fewer per MP (2 at least)
+const PATROL_REP_CAP := 40       # patrols alone lift a world to Friendly, not past it
+
+
+## The detachment patrolling a world: {army, squad}, or {}.
+func patrol_of(pid: String) -> Dictionary:
+	if not planets.has(pid):
+		return {}
+	var name := String(planets[pid].get("patrol", ""))
+	if name == "":
+		return {}
+	for a in armies_at(pid, REPUBLIC):
+		if a.has("ship") or in_transit(a):
+			continue
+		for sq in a.squads:
+			if String(sq.name) == name:
+				return {"army": a, "squad": sq}
+	return {}
+
+
+## Fit Military Police in a detachment.
+func patrol_mps(sq: Dictionary) -> int:
+	var n := 0
+	for t in sq.get("troopers", []):
+		if not t.get("wounded", false) and Classes.of(t) == "mp":
+			n += 1
+	return n
+
+
+func patrol_catch(sq: Dictionary) -> float:
+	return minf(PATROL_CATCH_MAX, PATROL_CATCH + PATROL_CATCH_MP * patrol_mps(sq))
+
+
+## swap: the world's patrol is about to stand down for this one.
+func patrol_problem(pid: String, a: Dictionary, sq: Dictionary, swap := false) -> String:
+	if phase != "campaign" or Prologue.active():
+		return "Not during the first mission"
+	if not planets.has(pid) or planets[pid].owner != REPUBLIC or is_station(pid):
+		return "Only a world you hold can be patrolled"
+	if a.is_empty() or a.planet != pid or in_transit(a):
+		return "%s has to be at %s" % [a.get("name", "They"), planets[pid].name]
+	if not sq.get("troopers", []).any(func(t): return not t.get("wounded", false)):
+		return "Nobody in %s is fit to walk a beat" % sq.get("name", "that detachment")
+	var cur := patrol_of(pid)
+	if not swap and not cur.is_empty() and cur.squad != sq:
+		return "%s already patrols %s. One detachment per world" % [cur.squad.name, planets[pid].name]
+	if not enemies_at(pid).is_empty():
+		return "Not with droids on the ground"
+	return ""
+
+
+## Send a detachment to patrol the world it's at. Returns what happened.
+func set_patrol(pid: String, a: Dictionary, sq: Dictionary) -> String:
+	var why := patrol_problem(pid, a, sq)
+	if why != "":
+		return why + "."
+	var p: Dictionary = planets[pid]
+	var g := _garrison(pid)
+	if a != g:
+		a.squads.erase(sq)
+		g.squads.append(sq)
+	if String(p.get("patrol", "")) != String(sq.name):
+		p.patrol = sq.name
+		p.patrol_turns = 0
+	_log("%s patrols %s now. If the droids land, they answer first." % [sq.name, p.name], "patrol", {"planet": p.name, "squad": sq.name})
+	if pid == HOME:
+		ChipStory.note("patrol_home")
+	queue_save()
+	changed.emit()
+	return "%s is patrolling %s." % [sq.name, p.name]
+
+
+## The patrol comes off the streets. It stays in the world's garrison, or
+## goes back aboard `to` (a ship at the world with room).
+func end_patrol(pid: String, to: Dictionary = {}) -> String:
+	var pat := patrol_of(pid)
+	planets[pid].erase("patrol")
+	planets[pid].erase("patrol_turns")
+	if pat.is_empty():
+		changed.emit()
+		return ""
+	var line := "%s stands down on %s." % [pat.squad.name, planets[pid].name]
+	if not to.is_empty():
+		var moved := move_squad(pat.army, pat.squad, to)
+		line += " " + moved
+	queue_save()
+	changed.emit()
+	return line
+
+
+## Every turn, each patrol walks its beat.
+func _run_patrols() -> void:
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if not p.has("patrol"):
+			continue
+		var pat := patrol_of(pid)
+		if p.owner != REPUBLIC or pat.is_empty():
+			_log("The patrol on %s is gone." % p.name, "patrol", {"planet": p.name})
+			p.erase("patrol")
+			p.erase("patrol_turns")
+			continue
+		if not pat.squad.troopers.any(func(t): return not t.get("wounded", false)):
+			continue   # everyone's in the infirmary: nobody walks
+		p.patrol_turns = int(p.get("patrol_turns", 0)) + 1
+		var every := maxi(2, PATROL_REP_EVERY - 2 * patrol_mps(pat.squad))
+		if int(p.patrol_turns) % every == 0 and econ.rep(p) < PATROL_REP_CAP:
+			econ.add_rep(p, 1, "Patrols in the streets")
+		ChipStory.patrol_turn(pid)
+
+
 ## Move a detachment between ships (or the garrison) at the same world.
 func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 	if from.planet != to.planet or in_transit(from) or in_transit(to):
@@ -5212,8 +5351,8 @@ func _run_ships(now: float) -> bool:
 				_swap_module(a, o.id, String(o.get("replaces", "")))
 				_log("A courier delivered the %s to %s." % [Galaxy.module_name(o.id), a.name], "courier", {"module": Galaxy.module_name(o.id), "ship": a.name})
 				did = true
-		if not ship_has(a, "medbay"):
-			continue
+		if not ship_has(a, "medbay") or ChipStory.drained(a):
+			continue   # (Cider's full scan has all the Mixoo-1's power, v0.51)
 		var bay: Dictionary = a.get("medbay", {})
 		if not bay.is_empty() and now >= float(bay.ready_at):
 			var t := trooper_by_uid(bay.uid)

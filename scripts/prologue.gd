@@ -336,6 +336,7 @@ static func begin_war() -> void:
 		if r.get("ship", "") != "":
 			r.erase("hull")   # the Steadfast's yard crews patch everyone up
 	Game.prologue = {}
+	ChipStory.start()   # Cider's full scan comes next (v0.51)
 	var now := Game._now()
 	Game.next_tick_at = now + Game.TICK_SECONDS
 	Game.next_income_at = now + Game.INCOME_SECONDS

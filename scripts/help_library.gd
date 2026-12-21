@@ -13,6 +13,12 @@ const TOPICS := [
 		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from the Prizes button with a detachment, let Hunker roll it, or strip her.",
 		"[b]Holding Anaxes[/b]: then the Separatists notice. A fleet gathers at their nearest world and comes back for Anaxes in four turns. Build something in Anaxes' orbit slots (satellites, a minefield) and look over its defence plan, then hold the orbit with Hunker's tips on screen. Once they're beaten, Anaxes is free and the war begins.",
 	]],
+	["The chip and the hunt", "Cider's full scan, patrols, the lead", [
+		"Once the war begins, the top-left checklist follows the chip story. First [b]Cider's full scan[/b]: talk to him and the Mixoo-1's med bay takes every watt she has for two turns. She can't leave her world and her med bay heals nobody else until it's done.",
+		"Then Commander Minks wants [b]patrols[/b] asking about the logo, and the checklist asks for a patrol on Anaxes, a visit or campaign from Chime's office, a building, two more worlds and twelve turns of patrolling. When it's all done, a lead comes in. The story stops there for now.",
+		"[b]Patrols[/b]: open a world you hold and pick the Patrol tab. One detachment at that world walks its streets, and only one per world. On an unhappy world it stops some of the sabotage, theft and protests before they start, and nobody hires droid mercenaries under its nose. The people warm to it, up to Friendly. If droids land there, the patrol is first on the field (you can still send someone else).",
+		"[b]Military Police[/b] are best at it: each fit MP catches more trouble and wins the people over faster, and their perks make them tougher when defending. Stand a patrol down from the same tab: it stays in the world's garrison, or goes back aboard a ship there.",
+	]],
 	["Getting around", "Moving the camera and your ships", [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",

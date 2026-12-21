@@ -406,9 +406,15 @@ func _rebels(offline: bool) -> void:
 		var r := rep(p)
 		if r > -20 or Holonet.calm(p):
 			continue     # (Chime's relief convoys and "Stay vigilant" keep it quiet)
+		# A patrol on the streets (v0.51) catches some of it first, and
+		# nobody hires droids under its nose.
+		var patrol: Dictionary = g.patrol_of(pid)
 		if randf() < 0.05:
-			_trouble(p)
-		if r <= -50 and randf() < 0.04 and g.enemies_at(pid).is_empty() and pid != g.HOME:
+			if not patrol.is_empty() and randf() < g.patrol_catch(patrol.squad):
+				g._log("The patrol on %s caught saboteurs before they could do any harm." % p.name, "patrol", {"planet": p.name})
+			else:
+				_trouble(p)
+		if r <= -50 and patrol.is_empty() and randf() < 0.04 and g.enemies_at(pid).is_empty() and pid != g.HOME:
 			var droids: Dictionary = g.add_army(g.make_droid_army(2 + randi() % 2), g.CIS, pid)
 			droids.name = "Rebel-hired droids"
 			g._report("⚠ Rebels on %s hired droid mercenaries! They're attacking your garrison." % p.name)

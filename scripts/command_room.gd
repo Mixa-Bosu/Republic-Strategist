@@ -25,6 +25,7 @@ signal defence_requested(pid: String)
 signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
+signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
 signal brig_requested
 signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
@@ -2043,7 +2044,9 @@ func _refresh_hud() -> void:
 
 ## The first mission's checklist (Prologue.objectives), rebuilt when it changes.
 func _refresh_mission() -> void:
-	var list: Array = Prologue.objectives() if visible else []
+	# The opening's checklist, then the chip story's (v0.51).
+	var chip := not Prologue.active()
+	var list: Array = [] if not visible else (ChipStory.objectives() if chip else Prologue.objectives())
 	_mission.visible = not list.is_empty()
 	var sig := str(list)
 	if sig == _mission_sig:
@@ -2053,7 +2056,7 @@ func _refresh_mission() -> void:
 		c.queue_free()
 	if list.is_empty():
 		return
-	var t := UITheme.label(Prologue.title(), 13, UITheme.ORANGE)
+	var t := UITheme.label(ChipStory.title() if chip else Prologue.title(), 13, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	_mission_box.add_child(t)
 	for o in list:
@@ -2070,7 +2073,8 @@ func _refresh_mission() -> void:
 		var act := String(o.act)
 		if o.done or act == "":
 			continue
-		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan"}.get(act, "Go")
+		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
+			"patrol_home": "Patrol", "office": "Office"}.get(act, "Go")
 		var b := UITheme.button(what, func(): _mission_act(act))
 		b.add_theme_color_override("font_color", UITheme.GOLD)
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -2091,6 +2095,10 @@ func _mission_act(act: String) -> void:
 			prize_requested.emit()
 		"defence_plan":
 			defence_requested.emit(Game.HOME)
+		"patrol_home":
+			patrol_requested.emit(Game.HOME)
+		"office":
+			holonet_requested.emit("")
 
 
 ## Fold the side panel away (false) or bring it back (true).
@@ -2280,6 +2288,10 @@ func _planet_facts(pid: String) -> void:
 		row.call("SUPPLIES", "+%d every 30 min  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
 		var rv: int = Game.econ.rep(p)
 		row.call("PEOPLE", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
+		if not Game.is_station(pid) and not Prologue.active():
+			var pat := Game.patrol_of(pid)
+			row.call("PATROL", String(pat.squad.name) if not pat.is_empty() else "none", UITheme.TEXT if not pat.is_empty() else UITheme.MUTED,
+				"One detachment can patrol a world you hold (open the planet, Patrol tab): it keeps order and fights first if the droids land.")
 	if int(p.get("defence", 0)) > 0:
 		row.call("DEFENCE", str(p.defence), Color("7fd4ff"))
 	# Part 4: what the space around the world is like (the charts are no secret),

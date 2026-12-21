@@ -1,0 +1,46 @@
+# The full scan's results (v0.51; Casper: "origin unknown, strange logo").
+# High Command's archive search on the logo comes back empty too.
+[bg mixoo_medbay cut]
+[music music/music_command]
+[sfx console_beeps]
+The scanner's ring slides back. The lights come up, one deck at a time, and the Mixoo-1 hums like a ship again.
+[show cider neutral right]
+Cider: Done, sir. And you'll want to see this.
+[hide cider fade]
+[bg chip_scan_full 0.8]
+[zoom 1.08 10 center]
+Cider: Every layer, like I promised. Casing, wiring, the lot.
+Cider: The casing is something I've never seen. Not Separatist issue. Not anyone's issue. There isn't a serial number or a maker's mark on any of it.
+Cider: Except the logo. Stamped right through every layer, like whoever built it wanted it to be the last thing anybody found.
+Cider: And it's grown into you, sir. Little threads, all through the tissue round it. Pulling it out would kill you. That much the droids told you true.
+[zoom 1 0.8]
+? What do you ask him?
+- "Who made it?" -> who
+- "How long before it wakes?" -> when
+
+[label who]
+[set scan_ask who]
+Cider: Origin unknown. I ran it against every medical and technical file the Mixoo-1 carries. Nothing comes close.
+[jump archives]
+
+[label when]
+[set scan_ask when]
+Cider: I don't know, sir. Part of it's already busy: that's your headaches. The rest is just... waiting. Like it's listening for something.
+Cider: I can't tell you when. Only that it's not asleep the way it was on Anaxes.
+[jump archives]
+
+[label archives]
+[bg mixoo_command cut]
+[show chime neutral left]
+Chime: Sir? Message from High Command, in answer to the logo we sent them.
+[sfx radio_static -6]
+Chime: Commodore Tallis says, and I quote: "Nothing on file. Not in the Republic's archives, not in the Jedi's, not in any captured Separatist database. Whoever made that mark has never used it before."
+[show cider neutral right]
+Cider: Or never left anyone alive who'd seen it.
+Chime: ...Thank you, Cider. That's lovely.
+[hide chime]
+[hide cider]
+[show minks neutral center]
+Minks: So no file knows it. Then we stop asking files, General, and start asking people.
+Minks: Find me when you've had a rest, sir. I have an idea.
+[end]

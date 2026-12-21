@@ -1,0 +1,285 @@
+class_name ChipStory
+extends RefCounted
+## The chip story after Anaxes (v0.51). Casper (Dec 21): "Then the medics
+## full scan with the Mixoo-1 med facilities (drains power), origin unknown,
+## strange logo. Minks begins sending out patrols on Anaxes cities asking
+## around about the logo, this then introduces you to the propaganda system,
+## taking planets as well as building on them, and a NEW mechanic, assigning
+## troopers to patrol a planet ... After you take a couple of planets as well
+## as patrolling planets, you come across a new lead, someone knows the logo
+## (story ends there for now)."
+##
+## Steps (Game.chip.step), each waiting on the one before:
+##   scan        Cider asks for the full scan (talk to Cider: "!chip_scan")
+##   full_scan   its story plays (story/chip/full_scan.txt)
+##   scanning    SCAN_TURNS turns; the Mixoo-1 has no power to spare: she
+##               can't leave her world and her med bay patches nobody up
+##   scan_result the results (story/chip/scan_result.txt): origin unknown
+##   patrols_ask Minks has an idea (talk to Minks: "!chip_patrols")
+##   patrols     its story plays (story/chip/patrols.txt)
+##   hunt        the checklist: a patrol on Anaxes, something from Chime's
+##               office, a building, two more worlds, PATROL_TURNS turns of
+##               patrolling
+##   lead_scene  the lead (story/chip/lead.txt)
+##   lead        someone knows the logo. The story stops here for now.
+## The patrols themselves are game_state.gd's (set_patrol, _run_patrols).
+
+const SCAN_TURNS := 2
+const NEW_WORLDS := 2       # worlds to take once the hunt starts
+const PATROL_TURNS := 12    # turns of patrolling, all worlds added up
+const STORIES := {"full_scan": "res://story/chip/full_scan.txt", "scan_result": "res://story/chip/scan_result.txt",
+	"patrols": "res://story/chip/patrols.txt", "lead_scene": "res://story/chip/lead.txt"}
+## What the patrols hear while they ask around (a line in the comms log now
+## and then).
+const RUMOURS := [
+	"The patrol on %s showed the logo round a cantina. Nobody's seen it. One old spacer spat on the floor and left.",
+	"The patrol on %s asked the dock crews about the eye. A shrug from every one of them.",
+	"The patrol on %s left a picture of the logo with the market wardens. They'll ask around.",
+	"A child on %s drew the eye back at the patrol and ran off laughing. Probably nothing.",
+	"The patrol on %s checked the customs records for the mark. Nothing on any crate this year.",
+]
+
+
+static func state() -> Dictionary:
+	return Game.chip
+
+
+static func step() -> String:
+	return String(Game.chip.get("step", ""))
+
+
+static func active() -> bool:
+	return step() != ""
+
+
+## The war has begun (Prologue.begin_war): Cider wants his scan.
+static func start() -> void:
+	Game.chip = {"step": "scan", "due": "", "patrol_turns": 0}
+
+
+## Saves from before v0.51 that are past the opening start the chapter here.
+static func sync() -> void:
+	if Game.chip.is_empty() and Game.phase == "campaign" and not Prologue.active() and Game.game_over == "":
+		start()
+
+
+# ================================================================ timing
+
+## With the war's clock (game_state.gd), and after every war step.
+static func tick() -> void:
+	var s := state()
+	match step():
+		"scanning":
+			if Game.turn >= int(s.get("scan_turn", 0)):
+				_set_due("scan_result")
+		"hunt":
+			if _hunt_done():
+				_set_due("lead_scene")
+
+
+static func _set_due(what: String) -> void:
+	var s := state()
+	if String(s.get("due", "")) == what and step() == what:
+		return
+	s.due = what
+	s.step = what
+	Game.changed.emit()
+
+
+## The story main.gd should play now ("" = none). A scene the game was
+## closed in the middle of plays again.
+static func take_due() -> String:
+	var s := state()
+	var d := String(s.get("due", ""))
+	s.due = ""
+	if d == "" and STORIES.has(step()):
+		d = step()
+	return d
+
+
+static func story_path(what: String) -> String:
+	return String(STORIES.get(what, ""))
+
+
+## A story has played: the step after it.
+static func after_story(what: String) -> void:
+	var s := state()
+	match what:
+		"full_scan":
+			s.step = "scanning"
+			s.scan_turn = Game.turn + SCAN_TURNS
+			var m := Game.mixoo_ship()
+			if not m.is_empty():
+				s.drained = int(m.id)
+			Game._log("Cider's full scan is running. The Mixoo-1's power all goes to her med bay: she can't leave %s for %d turns." % [_mixoo_world(), SCAN_TURNS])
+		"scan_result":
+			s.step = "patrols_ask"
+			s.erase("drained")
+			Game._log("The scan is done and the Mixoo-1 has her power back. The chip's maker: unknown.")
+		"patrols":
+			s.step = "hunt"
+			s.since = Game._now()
+			s.start_worlds = _worlds()
+			s.patrol_turns = 0
+			Game._log("Minks's patrols are asking about the logo on Anaxes. Every world you take is a world they can ask on.")
+		"lead_scene":
+			s.step = "lead"
+			Game._log("A lead: someone on %s knows the logo." % String(Game.flags.get("lead_world", "Anaxes")))
+	Game.queue_save()
+	Game.changed.emit()
+
+
+# ================================================================ the Mixoo-1's power
+
+## The full scan has every watt she has: no flying, no med bay.
+static func drained(a: Dictionary) -> bool:
+	return step() == "scanning" and not a.is_empty() and int(state().get("drained", -1)) == int(a.get("id", -2))
+
+
+static func drained_line() -> String:
+	var n := maxi(1, int(state().get("scan_turn", 0)) - Game.turn)
+	return "Cider: \"Every watt she has is in my scanner, sir. %s.\" The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)
+
+
+static func _mixoo_world() -> String:
+	var m := Game.mixoo_ship()
+	if m.is_empty() or not Game.planets.has(String(m.planet)):
+		return "her world"
+	return String(Game.planets[m.planet].name)
+
+
+# ================================================================ the hunt
+
+static func _worlds() -> Array:
+	var out := []
+	for pid in Game.planets:
+		var p: Dictionary = Game.planets[pid]
+		if p.owner == Game.REPUBLIC and not Game.is_station(pid):
+			out.append(pid)
+	return out
+
+
+static func new_worlds() -> int:
+	var was: Array = state().get("start_worlds", [])
+	return _worlds().filter(func(pid): return not was.has(pid)).size()
+
+
+## Things done since the hunt began (economy hooks): "propaganda", "built", "patrol_home".
+static func note(what: String) -> void:
+	if step() != "hunt" or bool(state().get(what, false)):
+		return
+	state()[what] = true
+	Game.changed.emit()
+
+
+## A patrol walked its beat for a turn (game_state._run_patrols).
+static func patrol_turn(pid: String) -> void:
+	if step() != "hunt":
+		return
+	var s := state()
+	s.patrol_turns = int(s.get("patrol_turns", 0)) + 1
+	if pid == Game.HOME:
+		s.patrol_home = true
+	if randf() < 0.25:
+		Game._log(RUMOURS[randi() % RUMOURS.size()] % Game.planets[pid].name, "patrol", {"planet": Game.planets[pid].name})
+
+
+static func _hunt_done() -> bool:
+	for o in objectives():
+		if not o.done:
+			return false
+	return true
+
+
+## The hub's checklist after the opening (command_room._refresh_mission).
+static func objectives() -> Array:
+	var s := state()
+	match step():
+		"scanning":
+			var n := maxi(0, int(s.get("scan_turn", 0)) - Game.turn)
+			return [{"text": "Cider's full scan is running: results in %s. The Mixoo-1 can't move until then" % ("1 turn" if n <= 1 else "%d turns" % n), "done": false, "act": ""}]
+		"scan":
+			return [{"text": "Cider wants you in the Mixoo-1's med bay for the full scan", "done": false, "act": "talk_pike"}]
+		"patrols_ask":
+			return [{"text": "The scan found nothing anyone knows. Commander Minks has an idea", "done": false, "act": "talk_minks"}]
+		"hunt":
+			var worlds := new_worlds()
+			var turns := int(s.get("patrol_turns", 0))
+			return [
+				{"text": "Put a patrol on Anaxes: open Anaxes, Patrol tab. Military Police are best at it", "done": bool(s.get("patrol_home", false)) or not Game.patrol_of(Game.HOME).is_empty(), "act": "patrol_home"},
+				{"text": "Win the people over: a visit or a holonet campaign from Chime's office", "done": bool(s.get("propaganda", false)), "act": "office"},
+				{"text": "Build something on one of your worlds", "done": bool(s.get("built", false)), "act": "open_home"},
+				{"text": "Take %d more worlds (%d/%d)" % [NEW_WORLDS, mini(worlds, NEW_WORLDS), NEW_WORLDS], "done": worlds >= NEW_WORLDS, "act": ""},
+				{"text": "Keep your patrols asking about the logo: %d/%d turns on patrol" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
+			]
+		"lead":
+			return [{"text": "Someone on %s knows the logo. (The story goes on in a later update.)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
+	return []
+
+
+static func title() -> String:
+	match step():
+		"scan", "scanning":
+			return "THE FULL SCAN"
+		"lead":
+			return "A LEAD"
+	return "THE LOGO"
+
+
+## The world the lead comes from: the one your patrols have walked longest
+## (besides Anaxes, if there's any other).
+static func pick_lead_world() -> String:
+	var best := ""
+	var best_n := -1
+	for pid in _worlds():
+		var n := int(Game.planets[pid].get("patrol_turns", 0))
+		if pid == Game.HOME:
+			n -= 1000
+		if n > best_n:
+			best_n = n
+			best = pid
+	if best == "":
+		best = Game.HOME
+	return String(Game.planets[best].name)
+
+
+# ================================================================ talks
+
+static func urgent(id: String) -> bool:
+	match step():
+		"scan":
+			return id == "pike" or id == "cider"   # Cider's hub id is still "pike"
+		"patrols_ask":
+			return id == "minks"
+	return false
+
+
+static func talk(id: String) -> Dictionary:
+	var n := {}
+	if id == "pike" or id == "cider":
+		n.start = {"say": ["Sir. Now nobody's shooting at us, I want that full scan. The Mixoo-1's med bay can see every layer of that chip, not just its outline.",
+			"It drinks power, though. While it runs she's got nothing left for her engines or my other patients: %d turns parked wherever she is." % SCAN_TURNS,
+			"Say when, sir."],
+			"opts": [["\"Do it now, Cider.\"", "!chip_scan>", 2], ["\"Not yet. Soon.\"", "wait", 0]]}
+		n.wait = {"say": ["Don't leave it long, sir. Whatever that thing is, it isn't getting any quieter."],
+			"opts": [["\"I won't.\"", "", 0]]}
+		return {"id": "chat", "title": "The full scan", "nodes": n}
+	n.start = {"say": ["General. Nobody knows that logo. Not High Command, not Cider's scanner, not the archives.",
+		"So we ask the people who might. Spacers, dock crews, market wardens. Somebody, somewhere, has seen that eye before.",
+		"I want patrols in the cities of Anaxes, sir. Troopers on the streets, showing the logo round and asking."],
+		"opts": [["\"Send them out, Commander.\"", "!chip_patrols>", 2], ["\"Give me a moment.\"", "wait", 0]]}
+	n.wait = {"say": ["Of course, sir. The streets aren't going anywhere."],
+		"opts": [["\"Thank you, Minks.\"", "", 0]]}
+	return {"id": "chat", "title": "Asking around", "nodes": n}
+
+
+static func act(what: String) -> void:
+	match what:
+		"chip_scan":
+			var m := Game.mixoo_ship()
+			if not m.is_empty() and Game.in_transit(m):
+				Game.message.emit("Cider: \"Once she's parked at a world, sir. I'm not running this mid-lane.\"")
+				return
+			_set_due("full_scan")
+		"chip_patrols":
+			_set_due("patrols")

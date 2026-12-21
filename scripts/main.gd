@@ -80,6 +80,9 @@ func _ready() -> void:
 	room.ship_requested.connect(_open_ship)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
+	room.patrol_requested.connect(func(pid):
+		room.visible = false
+		planet_view.open(pid, "patrol"))
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
 		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes]:
@@ -573,6 +576,10 @@ func _next_battle_text(pid: String) -> void:
 		_prompt_text.text += "\n" + String(sky.line)
 	if boss != "":
 		_prompt_text.text += "\n★ %s is here!" % boss
+	# The world's patrol answers first (v0.51).
+	var pat := Game.patrol_of(pid)
+	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
+		_prompt_text.text += "\nFirst on the field: %s, the patrol." % pat.squad.name
 
 
 ## Which detachment goes down in the LAAT: one at a time.
@@ -1001,9 +1008,12 @@ func _show_help(text: String, at: Vector2) -> void:
 
 ## The opening on Anaxes: plays the scene that is due, once the hub is clear.
 func _prologue_poll() -> void:
-	if not Prologue.active() or not room.visible or room.covered.call() or vn.visible or _title.visible:
+	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return
+	if not Prologue.active():
+		_chip_poll()
 		return
 	match Prologue.take_due():
 		"sabotage":
@@ -1034,6 +1044,25 @@ func _prologue_poll() -> void:
 				Prologue.begin_war()
 				Game.queue_save()
 				_enter_room(false))
+
+
+## The chip story after Anaxes (v0.51): the scan, the results, the
+## patrols, the lead. Same rules as the opening's scenes.
+func _chip_poll() -> void:
+	if Game.phase != "campaign" or Game.game_over != "" or not ChipStory.active():
+		return
+	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
+		return
+	var what := ChipStory.take_due()
+	var path := ChipStory.story_path(what)
+	if path == "":
+		return
+	if what == "lead_scene":
+		Game.flags["lead_world"] = ChipStory.pick_lead_world()
+	_play_story(path, func():
+		ChipStory.after_story(what)
+		Game.queue_save()
+		_enter_room(false))
 
 
 ## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you

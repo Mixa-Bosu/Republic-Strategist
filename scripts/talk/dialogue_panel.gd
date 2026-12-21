@@ -128,6 +128,8 @@ func open(char_id: String, where := "") -> void:
 		return
 	if Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
+	elif ChipStory.urgent(char_id):
+		_talk = ChipStory.talk(char_id)    # the chip story after Anaxes (v0.51)
 	elif Kamino.urgent(char_id):
 		_talk = Kamino.talk(char_id)       # Chime's long-range array
 	elif Directives.is_officer(char_id):
@@ -329,6 +331,8 @@ func _choose(i: int) -> void:
 		next = next.get_slice(">", 1)
 		if what.begins_with("pro_"):
 			Prologue.act(what)
+		elif what.begins_with("chip_"):
+			ChipStory.act(what)
 		elif what.begins_with("kam_"):
 			var said := Kamino.act(what)
 			if next == "result" and said != "":

@@ -1,0 +1,40 @@
+# Cider's full scan in the Mixoo-1's med bay (v0.51; Casper: "Then the
+# medics full scan with the Mixoo-1 med facilities (drains power)"). The
+# scan runs for two turns; scan_result.txt has what it finds.
+[bg mixoo_medbay cut]
+[music music/music_command]
+[sfx console_beeps]
+[show cider neutral right]
+Cider: Lie back, sir. Arms by your sides. This one takes a while.
+Cider: Hunker? We're starting.
+[show hunker neutral left]
+Hunker: Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, Halves. Caf machine to standby.
+Hunker: She's all yours. Nobody's flying anywhere till you say so.
+[hide hunker]
+[sfx room_hum -4]
+[tint blue 0.14]
+The lights dim all over the ship. Somewhere aft the reactor drops to a low hum, and every bit of power it has goes into the ring of the scanner, closing round your head.
+Cider: There. Every layer of that chip, one slice at a time. Two turns, and I'll know more about it than the droid who built it.
+? Before he starts
+- "Tell me the truth when it's done. All of it." -> truth
+- "Wake me when it's over." -> sleep
+
+[label truth]
+[set full_scan truth]
+Cider: I always do, sir. That's the job.
+[jump on]
+
+[label sleep]
+[set full_scan sleep]
+Cider: Ha. You won't sleep, sir. Nobody sleeps in this thing. It sounds like a gunship full of spanners.
+
+[label on]
+[hide cider]
+[zoom 1.1 10 center]
+You close your eyes. The scanner hums and clicks.
+And just for a moment, at the edge of the dark, an eye looks back at you. Then a spike goes through it.
+[flash red 0.3]
+[shake 4 0.3]
+[zoom 1 0.6]
+[tint off]
+[end]

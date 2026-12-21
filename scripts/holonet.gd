@@ -126,6 +126,7 @@ static func act(pid: String, id: String) -> String:
 	if t.has("calm"):
 		p.calm_until = maxf(float(p.get("calm_until", 0.0)), Game._now() + float(t.calm) * 3600.0)
 	Game.econ.add_rep(p, gain, t.name)
+	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
 	return "%s Reputation %s%d (%s)." % [line, "+" if gain >= 0 else "", gain, Game.econ.rep_name(p)]
@@ -173,6 +174,7 @@ static func start_campaign(pid: String, id: String) -> String:
 		return "Not enough credits."
 	var now := Game._now()
 	p.campaign = {"id": id, "until": now + float(c.hours) * 3600.0, "next_at": now + CAMPAIGN_STEP, "left": int(c.rep), "got": 0}
+	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
 	return "%s starts on %s. It runs for %s." % [c.name, p.name, Game.duration_text(float(c.hours) * 3600.0)]
@@ -262,6 +264,7 @@ static func hire_voice(pid: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	p.voice = true
 	Game.econ.add_rep(p, 3, "%s speaks for you" % voice_name(pid))
+	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
 	return "%s will speak for the Republic on %s. Its mood will settle at Friendly from now on." % [voice_name(pid), p.name]
@@ -298,6 +301,7 @@ static func outreach(pid: String) -> String:
 	var was := sympathetic(p)
 	var gain := mini(int(OUTREACH.rep), int(OUTREACH.cap) - Game.econ.rep(p))
 	Game.econ.add_rep(p, gain, OUTREACH.name)
+	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
 	var out := "The holonet reaches %s: opinion of the Republic %+d (%s)." % [p.name, gain, Game.econ.rep_name(p)]
