@@ -1074,6 +1074,9 @@ func _build_corridor(col: Color, rng: RandomNumberGenerator) -> void:
 		_scenery.add_child(light)
 
 
+const OFFICER_RANKS := ["2lt", "lieutenant", "captain", "major", "commander", "marshal"]
+
+
 func _add_unit(u: Dictionary) -> void:
 	var node := Node3D.new()
 	add_child(node)
@@ -1086,6 +1089,8 @@ func _add_unit(u: Dictionary) -> void:
 		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
+		# Officers carry a DC-17 and move with the pistol pack (v0.53).
+		(rig as TrooperRig).sidearm = not droid and String(u.t.get("rank", "")) in OFFICER_RANKS
 	node.add_child(rig)
 	if u.t.get("boss", false):
 		rig.scale *= 1.35   # generals stand out on the field
@@ -1180,6 +1185,9 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 	v.label.modulate = u.color if tag != "" else Color.WHITE
 	v.ring.material_override = Models.glow(UITheme.GOLD if selected else v.team, 0.95 if selected else 0.7)
 	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
+	# Badly hurt, he limps (v0.53).
+	if v.rig is TrooperRig:
+		(v.rig as TrooperRig).hurt = u.hp > 0 and u.hp * 3 <= int(u.max_hp) and int(u.max_hp) > 1
 	if u.side == Game.REPUBLIC and u.ap <= 0:
 		v.label.modulate = Color(v.label.modulate, 0.45)
 
@@ -1266,10 +1274,46 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		if hit:
 			Sfx.play_at("hit", tv.node, -4.0)
 		if killed:
-			die(target))
+			die(target)
+		elif hit and not stun:
+			flinch(target, v.node.position))
 	tw.tween_interval(0.35)
 	tw.tween_callback(func(): _rest(u))
 	return 1.3
+
+
+## A clone hit and still standing flinches away from the shot (v0.53, Casper's
+## melee pack reactions), then goes back to what he was doing.
+func flinch(target: Dictionary, from: Vector3) -> void:
+	var tv: Dictionary = _units.get(target.t.uid, {})
+	if tv.is_empty() or not (tv.rig is TrooperRig) or target.hp <= 0:
+		return
+	var node: Node3D = tv.node
+	var local := node.global_transform.basis.inverse() * (from - node.global_position)
+	var clip := "melee/react_gut"
+	if absf(local.x) > absf(local.z) * 0.8:
+		clip = "melee/react_left" if local.x > 0.0 else "melee/react_right"
+	(tv.rig as TrooperRig).gesture(clip, 0.12)
+
+
+## The fight is won: the clones still standing cheer, each in his own way and
+## not all at once (v0.53).
+func cheer(units: Array) -> void:
+	var clips := ["melee/battlecry", "melee/chest_thump", "gest/happy_hand", "gest/hard_nod", "melee/battlecry"]
+	var i := randi() % clips.size()
+	for u in units:
+		if u.side != Game.REPUBLIC or u.hp <= 0 or u.get("turret", false):
+			continue
+		var v: Dictionary = _units.get(u.t.uid, {})
+		if v.is_empty() or not (v.rig is TrooperRig):
+			continue
+		var rig: TrooperRig = v.rig
+		var clip: String = clips[i % clips.size()]
+		i += 1
+		after(randf_range(0.0, 0.6), func():
+			if is_instance_valid(rig):
+				rig.state = TrooperRig.IDLE
+				rig.gesture(clip, 0.25))
 
 
 ## Back to his resting stance: crouched over his rifle if he's on overwatch.
@@ -1296,7 +1340,10 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	var home: Vector3 = v.node.position
 	var lunge: Vector3 = home.lerp(tv.node.position, 0.45)
 	var tw := _tw()
-	tw.tween_callback(func(): v.rig.state = TrooperRig.AIM)
+	tw.tween_callback(func():
+		# A real swing from the melee pack where he has it (v0.53).
+		if not (v.rig is TrooperRig and (v.rig as TrooperRig).gesture(["melee/swing", "melee/chop", "melee/backhand"].pick_random(), 0.12)):
+			v.rig.state = TrooperRig.AIM)
 	tw.tween_property(v.node, "position", lunge, 0.18)
 	tw.tween_callback(func():
 		v.rig.recoil()

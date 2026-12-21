@@ -8,7 +8,7 @@ extends RefCounted
 ## the chip, the 77th's rescue, High Command's holocall) -> step "setup": the
 ## hub opens in the Bastion's hangar and you get set up with the crew until
 ## you tell Commander Minks to begin -> step "sabotage": story/chip/sabotage.txt
-## (the Bastion is lost, the visions, Cider's scan and the chip's logo, no
+## (the Bastion is lost, the headache and double vision, Cider's scan and the chip's logo, no
 ## fuel, down to Anaxes) -> step "outpost".
 ##
 ## v0.50, Anaxes (Casper: "You then use the comms in the outpost (which can be
@@ -483,7 +483,11 @@ static func objectives() -> Array:
 	var s := state()
 	var st := step()
 	if st == "setup":
-		return [{"text": "Get set up aboard the Bastion. When you're ready, tell Commander Minks to start the search for the chip's schematics", "done": false, "act": "talk_minks"}]
+		# Short and simple (v0.53): meet the crew, then tell Minks.
+		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "")
+		var met := ids.filter(func(id): return Cast.known(String(id))).size()
+		return [{"text": "Meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""},
+			{"text": "Tell Commander Minks when you're ready", "done": false, "act": "talk_minks"}]
 	if st in ["", "rescue", "sabotage", "outpost", "free", "noticed"]:
 		return []
 	if st in ["dig_in", "defend"]:
@@ -534,7 +538,7 @@ static func urgent(id: String) -> bool:
 	var s := state()
 	match step():
 		"setup":
-			return id == "minks" or SETUP_TALKS.has(id)
+			return id == "minks"
 		"foothold":
 			if id == "rook":
 				return not bool(s.intel)
@@ -617,64 +621,21 @@ static func _hunker() -> Dictionary:
 
 # ================================================================ aboard the Bastion (v0.49)
 
-## A word with each of the crew in the Bastion's hangar, the night before the
-## search starts (Casper, Dec 21: "As you begin to get setup the traitor stuff
-## happens"). Minks's talk is the one that moves the story on. Hub ids: Soi is
-## "tessek", Cider "pike", Marker "sully", Bell "torque".
-const SETUP_TALKS := {
-	"rook": [["Sir. Rook. I held the hatch while Cider got you out.",
-		"I've pulled the convoy's nav logs off the Mixoo-1's sensors. Where they'd been, where they were taking you.",
-		"Somebody built that thing in your head. Somebody who builds things has an address."],
-		"\"Good work, Lieutenant.\""],
-	"hunker": [["Sir! Sergeant Hunker, pilot, genius, and the only man in this regiment who's flown a frigate into a convoy's armpit.",
-		"The Bastion's deck crew are topping us up tonight. First time the Mixoo-1's had a full tank in her life. She's emotional. I'm emotional.",
-		"*He pats the helmet he never takes off.* Don't ask about the helmet, sir. Long story. Bad haircut."],
-		"\"I won't ask. Yet.\""],
-	"pike": [["Lance Corporal Cider, sir. Medic. I'm the one who pulled you out of stasis.",
-		"Your vitals are fine. Better than fine. Which is the part that worries me.",
-		"Whatever's in your head is very quiet. I'd like to keep it that way. Tell me the moment you feel anything odd. Headaches, lights, anything."],
-		"\"I will, Cider.\""],
-	"tessek": [["Corporal Soi, sir. Used to be 212th, till they disbanded my platoon. The 77th needed people, so here I am.",
-		"Half my old platoon went to the 496th instead. Freezing their shebs off somewhere, probably.",
-		"The 77th's alright, though. Small. Everyone knows everyone."],
-		"\"Glad to have you, Corporal.\""],
-	"vale": [["Private Vale, sir. I have filed the after-action report for your rescue. Four copies.",
-		"chime|Nobody reads them, Vale.",
-		"Regulations require that they be written, not read."],
-		"\"Carry on, Private.\""],
-	"chime": [["Private Chime, sir! First mission, and we pulled a general out of a Separatist convoy. Not a bad start, is it?",
-		"Vale and me came out of Kamino the same week. He's been telling me to stop daydreaming ever since.",
-		"vale|You are daydreaming right now.",
-		"...I'm listening, sir. Promise."],
-		"\"Good to have you aboard, Chime.\""],
-	"sully": [["Private Marker, sir. Rear guard on the way out. Nothing got past me. Mostly because nothing tried.",
-		"Is it true, sir? That they put something in your head?",
-		"...Sorry. None of my business. Glad you're out, sir."],
-		"\"It's true. We'll deal with it.\""],
-	"torque": [["Private Bell, sir. I blew the hatch on your transport. Bit more charge than I needed.",
-		"Bit more. Not a lot more. The droids won't be using that hold again, put it that way.",
-		"Anything needs opening, sir, you know where I am."],
-		"\"I'll remember that, Bell.\""],
-}
-
-
+## Aboard the Bastion (v0.49) only Minks's talk moves the story on. The
+## crew's hellos are Greetings' (v0.53: they're all "Trooper" till then).
 static func _setup_talk(id: String) -> Dictionary:
-	if id == "minks":
-		return _minks_setup()
-	if not SETUP_TALKS.has(id):
-		return {}
-	var e: Array = SETUP_TALKS[id]
-	var n := {"start": {"say": e[0], "opts": [[e[1], "", 1]]}}
-	return {"id": "chat", "title": "Aboard the Bastion", "nodes": n}
+	return _minks_setup() if id == "minks" else {}
 
 
 static func _minks_setup() -> Dictionary:
 	var n := {}
 	n.start = {"say": ["Sir. The Admiral's given us a corner of the Bastion's intelligence section, and Rook's already filling it with star charts.",
+		"About that, sir. Command's orders: you don't see the intel yet. Not till we know what that chip does. Just in case.",
+		"I don't like it either. You'll hear what we find from me, every word of it.",
 		"We start with the convoy. Where it came from, who crewed it, who signed for you. Then we pull the thread.",
-		"Cider wants you in the Bastion's med bay first thing for a proper look at that chip.",
 		"Whenever you're ready, sir, say the word and we begin."],
 		"opts": [["\"Let's begin, Commander.\"", "!pro_begin>", 2], ["\"Give me a few minutes with the crew first.\"", "wait", 0]]}
-	n.wait = {"say": ["Take your time, sir. They'd like that. Most of them have never met a general who wasn't a hologram."],
+	n.wait = {"say": ["Take your time, sir. They'd like that. Most of them have never met a general who wasn't a hologram.",
+		"And, ah. I may have told them a few stories about you on the way in. Long flight. Sorry, sir."],
 		"opts": [["\"I won't be long.\"", "", 0]]}
 	return {"id": "chat", "title": "Where the search starts", "nodes": n}

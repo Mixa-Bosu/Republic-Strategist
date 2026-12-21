@@ -237,6 +237,7 @@ func _ready() -> void:
 	room.cast_talk_requested.connect(talk_to)
 	office.talk_requested.connect(func(id): talk_to(id))
 	dialogue.office_requested.connect(func(): office.open())
+	dialogue.line_said.connect(room.crew_says)
 	story_view.talk_requested.connect(talk_to)
 	armoury.talk_requested.connect(func(id): talk_to(id, "hangar" if id == "hunker" else "armoury"))
 	dialogue.closed.connect(func():

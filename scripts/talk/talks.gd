@@ -14,9 +14,9 @@ const PLOT := {
 	"minks": [
 		# Casper (Dec 18): Minks is a little in shock, and sad at how many
 		# troopers were killed when the Bastion went down.
-		{"id": "minks_1", "title": "Nine of us", "turn": 0, "rel": 0, "nodes": {
+		{"id": "minks_1", "title": "Heads at mess", "turn": 0, "rel": 0, "nodes": {
 			"start": {"say": ["General. Got a minute? I've been meaning to... I don't actually know what I've been meaning to do.",
-				"I keep counting heads at mess. Nine. Then I count again, like the number might change.",
+				"I keep counting heads at mess. Then I count again, like the Bastion's lot might still walk in.",
 				"How are you holding up, sir? Honest answer. Rank doesn't come into it in here."],
 				"opts": [["\"Honestly? There's a chip in my head.\"", "honest", 6], ["\"Better than you, I think.\"", "you", 5], ["\"Let's talk about the war.\"", "fine", 1]]},
 			"honest": {"say": ["That's fair. I'd be the same. I'd be worse.",
@@ -327,9 +327,13 @@ const WORK_ASK := {
 	],
 }
 
+## The rest of the 77th in the bunk room (v0.53: a real talk, not a toast).
+const BUNK_CHAT := ["Evening, sir.", "Sir. Anything you need?", "Don't mind the cards, sir. Strictly for practice.",
+	"Ready when you are, sir.", "Quiet shift, sir. I'll take it.", "Five minutes off my feet, sir. Then I'm all yours."]
+
 const CHAT := {
 	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today.",
-		"Nine at mess tonight. Ten with you. ...Sorry, sir. Habit now, the counting."],
+		"Counted heads at mess again. Still short of the Bastion's crew. ...Sorry, sir. Habit now, the counting."],
 	"rook": ["Sir.", "Droids don't sleep. Neither do I.", "If this is small talk, I'm busy."],
 	"hunker": ["Is it me or does the Venator smell like a moustache shop today?", "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump."],
 	"vale": ["All logs current, sir.", "Regulation 3-4 suggests a ten-minute break every four hours. I've scheduled yours."],

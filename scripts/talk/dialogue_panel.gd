@@ -8,6 +8,7 @@ extends Control
 
 signal closed
 signal office_requested   # Chime: "Let's see the holonet office."
+signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
 const WIDTH := 900.0
 const TYPE_SPEED := 70.0     # characters a second
@@ -122,11 +123,18 @@ func open(char_id: String, where := "") -> void:
 	if info.is_empty():
 		return
 	_speaking = ""
+	# A story talk comes first; he tells you who he is as he starts it
+	# (v0.53: otherwise your first talk with anyone is his hello).
+	var story_due := Prologue.urgent(char_id) or ChipStory.urgent(char_id) or SideStories.urgent(char_id) or Kamino.urgent(char_id)
+	if story_due and not Cast.known(char_id):
+		Cast.meet([char_id])
 	_set_speaker(char_id)
 	var plot: Dictionary = Game.next_plot(char_id)
 	if Game.cast_dead(char_id):
 		return
-	if Prologue.urgent(char_id):
+	if Greetings.pending(char_id) and not story_due:
+		_talk = Greetings.talk(char_id)    # your first word with him (v0.53)
+	elif Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
 	elif ChipStory.urgent(char_id):
 		_talk = ChipStory.talk(char_id)    # the chip story after Anaxes (v0.51)
@@ -183,7 +191,7 @@ func _work_talk(where: String) -> Dictionary:
 
 
 func _small_talk() -> Dictionary:
-	var chat: Array = Talks.CHAT.get(_id, ["..."])
+	var chat: Array = Talks.CHAT.get(_id, Talks.BUNK_CHAT if Cast.BUNK.has(_id) else ["..."])
 	var opts := []
 	var i := 0
 	for q in Talks.ASK.get(_id, []):
@@ -214,7 +222,7 @@ func _set_speaker(who: String) -> void:
 		return
 	_speaking = who
 	var info := Cast.info(who)
-	_name.text = String(info.name).to_upper()
+	_name.text = Cast.name_of(who).to_upper()
 	_name.add_theme_color_override("font_color", Color(info.col))
 	for c in _pic_holder.get_children():
 		c.queue_free()
@@ -235,7 +243,7 @@ func _refresh_plate() -> void:
 	var r := Game.rel(_id)
 	_rel_bar.value = r
 	var what := String(_talk.get("title", ""))
-	_sub.text = "%s  ·  %s (%d)%s" % [info.role, Cast.rel_name(r), r, ("  ·  " + what) if what != "" and _talk.get("id", "") != "chat" else ""]
+	_sub.text = "%s  ·  %s" % [info.role, Cast.rel_name(r)]   # short and simple (v0.53)
 
 
 func _go(node: String) -> void:
@@ -264,15 +272,23 @@ func _go(node: String) -> void:
 
 func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
+	# "!met chime vale": from here on you know their names (v0.53).
+	while line.begins_with("!met ") and _line_i < _lines.size() - 1:
+		Cast.meet(Array(line.substr(5).split(" ", false)))
+		_speaking = ""
+		_line_i += 1
+		line = _lines[_line_i]
 	if line.begins_with("*"):
 		_text.text = "[i][color=#9fb4d0]%s[/color][/i]" % line.substr(1)
 	elif line.contains("|") and not Cast.info(line.get_slice("|", 0)).is_empty():
 		# Someone else chimes in: their name and face take the plate (Casper).
 		_set_speaker(line.get_slice("|", 0))
 		_text.text = line.get_slice("|", 1)
+		line_said.emit(_speaking, _text.text)
 	else:
 		_set_speaker(_id)
 		_text.text = line
+		line_said.emit(_id, line)
 	_text.visible_ratio = 0.0
 	_typing = 0.0
 	Sfx.play("text_blip", -8.0)
@@ -365,7 +381,7 @@ func _advance() -> void:
 
 func _gain_rel(n: int) -> void:
 	Game.add_rel(_id, n)
-	_gain.text = ("+%d" % n if n > 0 else "%d" % n) + " " + String(Cast.info(_id).short)
+	_gain.text = ("+%d" % n if n > 0 else "%d" % n) + " " + Cast.short_of(_id)
 	_gain.add_theme_color_override("font_color", Color("6fd07a") if n > 0 else UITheme.ACCENT)
 	_gain_t = 2.0
 	_refresh_plate()

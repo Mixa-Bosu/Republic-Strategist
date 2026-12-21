@@ -32,7 +32,7 @@ Minks: The 77th's second Venator, General. Two years flying for the other side, 
 Minks: She'll need a crew, a squadron on her deck and a lot of welding. But she's ours.
 Hunker: Permission to fly her home myself, sir?
 Minks: Hunker, you're a pilot. Not a captain.
-Hunker: Just to the dock, ma'am. Just the once. She owes me that much.
+Hunker: Just to the dock, Commander. Just the once. She owes me that much.
 [hide minks]
 [zoom 1.06 6 left]
 Hunker: Thank you, sir. For letting me go and get her.

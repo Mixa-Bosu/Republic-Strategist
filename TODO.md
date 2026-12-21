@@ -4,6 +4,8 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.53 my picks**: the first-day hellos and who holds his name back are mine; officers from 2nd Lt up carry a pistol in battle; Minks looks sad until the call home. Casper's to change.
+- [ ] **v0.54 ship rooms** (Casper, Dec 21): lift up to a Mixoo-1 cockpit for Hunker, a medbay for Cider and Marker by the barracks, a hangar bay with the LAAT, an armoury locker room with helmets off, the engine room and mess hall sealed for now, and the crew spread over the rooms. Still to do in v0.53's list: cut down the UI text, and use the new clips in the Armoury, title screen, office and cutscenes.
 - [ ] **The chip story, my guesses** (v0.49): you were taken on a routine Outer Rim flight; the Venator is still the *Bastion*; the traitor is unknown (Krell is gone); Cider is the medic who scans you; the 77th had lost nobody before the Bastion; Admiral Jorgensen's fate is left open (contact lost). Casper writes the story, so any of these can change.
 - [ ] **Patrol and hunt numbers** (v0.51), all mine until Casper says otherwise: the full scan takes 2 turns; a patrol stops trouble 45% of the time plus 15% per Military Police (90% at most); +1 reputation every 6 turns, 2 sooner per MP, up to Friendly; the lead needs a patrol on Anaxes, something from Chime's office, a building, 2 more worlds and 12 turns of patrolling. The man who knows the logo is an old dock hand on the world your patrols walked longest; who he is and what he knows is Casper's to write.
 - [ ] **Side story names** (Casper, Dec 21: "you can make the name up", "your choice"): Hunker's stolen Venator is the *Emberwake*; Soi's 496th brothers are pinned down on Mygeeto.

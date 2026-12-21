@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.53 (Dec 21): The crew come alive, and the first day aboard
+Casper: "implement the animations in every way we can just make it fully fleshed out, lets also remove a bunch of the info text that is way too cluttered, and keep all the text nice and simple so the UI isnt crazy crowded, and remove the log in space battles", plus his fixes from playing v0.52.
+- **His Mixamo packs on the clones.** `tools/retarget_mixamo.gd` bakes the Dec 21 packs onto the clone skeleton (world-space rest-pose deltas, checked against his own rifle idle): `gest` (nods, shrugs, sighs, idles happy/sad), `hurt`, `pistol`, `act` and `melee`. The raw files stay out of git (`anim_src/`).
+- **Talking with their hands.** Every line in a dialogue or story scene picks a gesture to match it (a nod for yes, a shake for no, a sigh for bad news, hands out for a question), on the portrait and on the clone in the room. Clones you haven't met wave when you first walk up to them.
+- **Moods in the hub.** A wounded clone favours his side; everyone is low while the company mourns a brother; Minks takes the Bastion hard until the call home goes through.
+- **Ground battles.** A clone hit and still standing flinches away from the shot; badly hurt, he limps; officers (2nd Lt and up) carry a DC-17 and move with the pistol pack; the survivors cheer a win; a Jedi swings properly.
+- **The first day aboard** (Casper: "when you get the hub for the first time, all the characters say hi to you ... they know nothing about you just war stories that have been told by Minks on the way to the mission"). Everyone has a hello, and everyone is "Trooper" until he gives his name. Some hold it back (Rook, Marker, Crowe); Chime is "shy", so Vale gives his name away and Chime grills him for it. The setup checklist is now "Meet the crew" and "Tell Commander Minks when you're ready".
+- **Minks keeps the intel from you** at setup: command's orders, till they know what the chip does. The holotable shows LOCKED.
+- **Uro is a Captain**: Dawnbreaker Company's CO and Minks's second. Minks commands the 77th.
+- **The bunk room clones talk** in a real dialogue box, and Looker stands on the floor instead of leaning on nothing.
+- **Fixes.** Talking to anyone before Minks at setup no longer locks Minks out. The holo map no longer shows through the clones in front of it. Nobody overlaps in a story scene any more: a clone placed where another stands sends him off first (`tools/check_story_marks.py` checks every branch). The radio static no longer loops for the whole game. Minks no longer counts nine heads at mess.
+- **The chip** stays a vague headache and double vision (Casper: "i like the mystery"): no voice, no logo in a vision. You first see the logo on Cider's scan.
+- **On Anaxes' ground** the war room's window looks out on the canyon, not space.
+- **No battle log in space battles.**
+
 ## v0.52 (Dec 21): Hunker's Emberwake, Soi's 496th, and the crew's paint
 Casper's side stories: "SGT Hunker: a stolen Republic ship that burnt his hair (he couldn't hit back since it was Republic). News comes over the long-range comms (only after that's built): the Seps took her and secretly use her against the Republic. He wants to go behind enemy lines, take the ship's commander and reclaim her for the 77th." (a Venator; the name is ours) and "CPL Soi: ex-212th ... his brothers who went to the 496th are in trouble on the ground. Helping them opens links with the 496th." (the world is ours: Mygeeto). Both start once the hunt for the logo is under way, and show on the hub's checklist under it ("Hunker: ...", "Soi: ...").
 - **The Emberwake, part 1** (`story/side/emberwake_news.txt`). Once Chime's long-range array is online it picks up a convoy's report: a Venator in Republic colours and codes dropped in beside them and opened fire. Hunker knows her. She went missing from the yards two years ago, then turned up on his squadron flying Republic colours. He couldn't fire back, and his canopy cooked: that's where his hair went. He wants to go and get her (one choice: send him, or tell him revenge makes bad pilots).

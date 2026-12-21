@@ -23,6 +23,7 @@ extends RefCounted
 ##   [jump name]                       go to a label
 ##   [jump_if flag value name]         go to a label only if Game.flags[flag] == value
 ##   [set flag value]                  store a flag the game can read (Game.flags)
+##   [meet id ...]                     you now know their names (v0.53; till then they are "Trooper")
 ##   [credits 100]                     give the player credits
 ##   [holocall hc_army hc_navy]        (v0.49) a call on the command room's holotable: the story goes
 ##                                     see-through to the room, and these people stand on the table as

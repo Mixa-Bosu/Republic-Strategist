@@ -19,7 +19,7 @@ Minks: He knows about the chip?
 Soi: Nobody told him, Commander.
 [flash red 0.25]
 [shake 4 0.3]
-For a moment the headache comes back, sharp behind the eyes, and the eye from the scan is there again: closer this time.
+For a moment the headache comes back, sharp behind the eyes, and the room doubles. Then it settles.
 [hide soi]
 Minks: Then that's our lead, sir. Somebody on {lead_world} knows that logo. And somebody knows about you.
 Minks: Whenever you're ready, General.

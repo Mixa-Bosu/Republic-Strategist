@@ -45,7 +45,7 @@ const TERRITORY_RADIUS := 150.0           # map units each world tints around it
 
 const GALAXY_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, depth_test_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 
 uniform float scale = 0.0014;
 uniform float ring_r[7];
@@ -110,7 +110,7 @@ void fragment() {
 
 const BACKING_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 uniform float scale = 0.0014;
 varying vec2 p;
 void vertex() { p = VERTEX.xz / scale; }
@@ -122,7 +122,7 @@ void fragment() {
 
 const TERRITORY_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 
 uniform vec2 pts[48];
 uniform vec4 cols[48];
@@ -293,7 +293,6 @@ func _build() -> void:
 		label.font_size = 30
 		label.pixel_size = 0.0008
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		label.no_depth_test = true
 		label.modulate = Color(0.5, 0.85, 1.0, 0.8) if station else Color(0.9, 0.96, 1.0, 0.95)
 		if station:
 			label.font_size = 22
@@ -362,7 +361,6 @@ func _flat_label(text: String, pos: Vector2, px: float, col: Color) -> void:
 	l.font_size = 64
 	l.pixel_size = px
 	l.modulate = col
-	l.no_depth_test = true
 	l.render_priority = 11
 	l.rotation_degrees.x = -90
 	l.position = to_local_pos(pos) + Vector3(0, 0.001, 0)
@@ -505,7 +503,6 @@ func _refresh_markers() -> void:
 					n.font_size = 24
 					n.pixel_size = 0.0008
 					n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-					n.no_depth_test = true
 					n.outline_size = 6
 					n.render_priority = 13
 					n.position = Vector3(0, MINI_HEIGHT + 0.01, 0)
@@ -561,7 +558,6 @@ func _refresh_ships() -> void:
 			eta.font_size = 24
 			eta.pixel_size = 0.0008
 			eta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			eta.no_depth_test = true
 			eta.outline_size = 6
 			eta.render_priority = 13
 			eta.position = Vector3(0, 0.025, 0)
@@ -783,11 +779,12 @@ static func tint(n: Node, mat: Material) -> void:
 		tint(c, mat)
 
 
-## Holo materials draw after the table so the map always floats on top.
+## Holo materials draw after the table so the map always floats on top. It
+## floats well clear of the table, so it keeps the depth test (v0.53): a
+## clone standing in front of it hides it, as he should.
 static func glow(col: Color, alpha: float, vertex_colors: bool = false) -> StandardMaterial3D:
 	var m := Models.glow(col, alpha, vertex_colors)
 	m.render_priority = 12
-	m.no_depth_test = true
 	return m
 
 

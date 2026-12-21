@@ -829,11 +829,59 @@ func _crate(at: Transform3D) -> void:
 ## Story clones killed in battle are gone from the hub.
 func _refresh_crew() -> void:
 	_refresh_looks()
+	# Down in the canyon on Anaxes, the window shows the outside (v0.53).
+	RoomDressing.set_outside(_dressing, Prologue.step() in ["outpost", "foothold", "runner", "skies"])
 	_build_bunkers()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
 		(_crew[id] as Node3D).visible = not Game.cast_dead(id) and not Envoy.away(String(id))
+	_apply_moods()
 	_refresh_hc()
+
+
+## The crew who stand on their own (the rest lean on a wall, sit on a crate or
+## work a console, so their clip stays).
+const MOOD_FREE := ["minks", "pike", "hunker", "tessek"]
+var _base_moves := {}   # id -> [clip, cycle] before any mood
+
+
+## How he stands today (v0.53): a wounded clone favours his side, everyone is
+## low while the company mourns a brother, and Minks takes the Bastion hard
+## until the call home goes through.
+func _mood_clip(id: String) -> String:
+	if Game.cast_wounded(id):
+		return "hurt/idle"
+	if Game.mourning() != "":
+		return "gest/idle_sad"
+	if id == "minks" and Prologue.step() in ["outpost", "foothold"]:
+		return "gest/idle_sad"
+	return ""
+
+
+func _apply_moods() -> void:
+	var rigs := []
+	for id in MOOD_FREE:
+		if _crew.has(id):
+			rigs.append([id, _crew[id]])
+	for b in _bunkers:
+		if not String(b.spot.anim).begins_with("sitting"):
+			rigs.append([String(b.id), b.rig])
+	for e in rigs:
+		var id: String = e[0]
+		var rig: TrooperRig = e[1]
+		if String(rig.get_meta("mood", "")) == "":
+			_base_moves[id] = [rig.anim, rig.anim_cycle.duplicate(true)]
+		var want := _mood_clip(id)
+		if want == String(rig.get_meta("mood", "")):
+			continue
+		rig.set_meta("mood", want)
+		var base: Array = _base_moves.get(id, [rig.anim, []])
+		if want != "":
+			rig.play_anim(want)
+		elif not (base[1] as Array).is_empty():
+			rig.play_cycle(base[1])
+		else:
+			rig.play_anim(String(base[0]))
 
 
 ## The High Command button: shown while either officer has a directive
@@ -892,6 +940,7 @@ func _refresh_looks() -> void:
 		rig.transform = old.transform
 		rig.visible = old.visible
 		rig.set_meta("look", look)
+		rig.set_meta("mood", old.get_meta("mood", ""))
 		add_child(rig)
 		_crew[id] = rig
 		old.queue_free()
@@ -910,7 +959,7 @@ func _hover_hub() -> void:
 	var bd := 40.0
 	var head := Vector2.ZERO
 	var over := get_viewport().gui_get_hovered_control()
-	if Game.phase in ["campaign", "travel"] and (over == null or over == _tag):
+	if _crew_talkable() and (over == null or over == _tag):
 		for id in _crew:
 			var rig: Node3D = _crew[id]
 			if not rig.visible:
@@ -984,9 +1033,11 @@ func _walk_process(delta: float) -> void:
 			Sfx.play("step", -17.0, 0.12, 0.85)
 	_glide(delta)
 	_side_door(delta)
-	# The holo-map draws over everything (no depth test), so out in the
-	# corridor or the bunk room it would show through the walls.
-	var out := walking and _walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8
+	_wave_hello()
+	# Off out in the corridor or the bunk room (nobody's looking at it), and
+	# while the intel is closed to you.
+	var out := (walking and _walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8) \
+		or (_intel_closed() and _holocall == null)
 	if holo.visible == out:
 		holo.visible = not out
 	_apply_view()
@@ -1051,8 +1102,17 @@ func _glide(delta: float) -> void:
 
 ## Walk up to the holotable: the view glides from your eyes into the map
 ## view, from the side of the table you're standing at.
+## Aboard the Bastion the intel is closed to you (v0.53; Casper: command told
+## Minks to keep you in the dark for now, just in case, because of the chip).
+func _intel_closed() -> bool:
+	return Prologue.step() == "setup"
+
+
 func enter_table() -> void:
 	if not walking:
+		return
+	if _intel_closed():
+		toast("Cmdr. Minks: \"Not yet, sir. Command's orders: the intel stays closed to you for now.\"")
 		return
 	walking = false
 	_free_cursor = false
@@ -1189,11 +1249,6 @@ func _bunker(id: String) -> Dictionary:
 
 ## Something a clone in the bunk room says when you walk up to him; the
 ## ones sitting on a bunk can also say the resting lines.
-const BUNK_LINES := ["Evening, sir.", "Sir! Didn't see you come in.", "Sir. Anything you need?",
-	"Don't mind the cards, sir. Strictly for practice.", "Ready when you are, sir.",
-	"Quiet shift, sir. I'll take it."]
-const BUNK_REST_LINES := ["Just catching some rack time, sir.", "Sir. Boots are polished, I promise.",
-	"Five minutes off my feet, sir. Then I'm all yours."]
 
 
 ## Straight to the table view, no glide (the journey to Anaxes on the map).
@@ -1252,6 +1307,53 @@ func _walk_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+## The clone you're talking to says a line: he talks with his hands (v0.53).
+func crew_says(who: String, text: String) -> void:
+	if not visible:
+		return
+	var rig := crew_rig(who)
+	if rig != null:
+		rig.gesture(GesturePick.for_line(text), 0.35)
+
+
+## A clone standing in the hub or the bunk room, or null.
+func crew_rig(id: String) -> TrooperRig:
+	if _crew.has(id) and _crew[id] is TrooperRig:
+		return _crew[id]
+	for b in _bunkers:
+		if String(b.id) == id:
+			return b.rig
+	return null
+
+
+## The first time you come close to someone you haven't met, he gives you a
+## wave (v0.53, Casper: "all the characters say hi to you").
+var _waved := {}
+
+
+func _wave_hello() -> void:
+	if not walking:
+		return
+	for id in Greetings.HELLO:
+		if _waved.has(id) or not Greetings.pending(String(id)):
+			continue
+		var rig := crew_rig(String(id))
+		if rig == null or not rig.visible:
+			continue
+		var to := rig.global_position - _walk.pos
+		to.y = 0.0
+		if to.length() < 3.2 and to.normalized().dot(_walk.forward()) > 0.5:
+			_waved[id] = true
+			rig.gesture("gest/happy_hand" if randf() < 0.5 else "gest/acknowledging", 0.4)
+
+
+## Can you talk to the crew standing in the room? Always, the opening
+## included (v0.53: aboard the Bastion you walk up to Minks to begin; Casper
+## found him out of reach once he'd walked off from the table).
+func _crew_talkable() -> bool:
+	return Game.phase in ["campaign", "travel", "tutorial"]
+
+
 ## E or a left click: use what you're looking at.
 func _interact() -> void:
 	match _look_at:
@@ -1261,12 +1363,10 @@ func _interact() -> void:
 			enter_table()
 		_:
 			if _look_at.begins_with("bunk:"):
+				# A real talk with the bunk room's clones too (v0.53, Casper).
 				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
-					var lines: Array = BUNK_LINES + (BUNK_REST_LINES if String(b.spot.anim).begins_with("sitting") else [])
-					toast("%s: \"%s\"" % [String(Cast.info(b.id).get("short", b.id)), lines[randi() % lines.size()]])
-					if int(b.uid) >= 0:
-						trooper_requested.emit(int(b.uid))   # Halves or Dumpling: his record
+					cast_talk_requested.emit(String(b.id))
 				return
 			cast_talk_requested.emit(_look_at)
 
@@ -1287,7 +1387,7 @@ func _walk_look() -> void:
 	if t >= 0.0 and t < best:
 		best = t
 		_look_at = "table"
-	if Game.phase in ["campaign", "travel"]:
+	if _crew_talkable():
 		for id in _crew:
 			var rig: Node3D = _crew[id]
 			if not rig.visible:
@@ -1304,13 +1404,9 @@ func _walk_look() -> void:
 			_look_at = "bunk:%s" % b.id
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
-		var tr: Dictionary = b.t
-		var ci := Cast.info(b.id)
 		_walk_prompt.hide()
 		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var what: String = "WOUNDED" if tr.get("wounded", false) else String(ci.get("role", "Trooper"))
-		var use := "his record" if int(b.uid) >= 0 else "say hi"
-		_tag.show_custom(_look_at, String(ci.get("short", b.id)), "%s  ·  E or click: %s" % [what, use])
+		_tag.show_for(String(b.id), Game.has_new_talk(String(b.id)), "E to talk")
 		_tag.reset_size()
 		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
 		var head := _camera.unproject_position((b.rig as Node3D).global_position + Vector3(0, tall + 0.12, 0))
@@ -1318,12 +1414,12 @@ func _walk_look() -> void:
 		return
 	if _look_at == "table":
 		_tag.hide()
-		_walk_prompt_text.text = "USE THE HOLOTABLE"
+		_walk_prompt_text.text = "HOLOTABLE (LOCKED)" if _intel_closed() else "USE THE HOLOTABLE"
 		_walk_prompt.show()
 	elif _look_at != "":
 		_walk_prompt.hide()
 		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tag.show_for(_look_at, Game.has_new_talk(_look_at), "E or click to talk")
+		_tag.show_for(_look_at, Game.has_new_talk(_look_at), "E to talk")
 		_tag.reset_size()
 		var rig: Node3D = _crew[_look_at]
 		var head := _camera.unproject_position(rig.global_position + Vector3(0, _crew_height(_look_at) + 0.12, 0))

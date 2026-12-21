@@ -30,7 +30,7 @@ Hunker: That's where my hair went, before anybody asks. Never grew back right.
 [show hunker neutral left]
 [show minks neutral right]
 Minks: So the Separatists have a Venator, and they fly her in our colours. Nobody shoots at her until it's far too late.
-Hunker: Not for much longer, ma'am. She's over {ember_world}, behind their lines. Let me go and get her, sir.
+Hunker: Not for much longer, Commander. She's over {ember_world}, behind their lines. Let me go and get her, sir.
 Hunker: We knock her out in orbit. Not to pieces, just enough that she can't run. Then a detachment boards her, and I want her captain.
 Hunker: Somebody on that bridge knows who signed her over. And then she flies for the 77th, the way she should have all along.
 ? What do you tell him?

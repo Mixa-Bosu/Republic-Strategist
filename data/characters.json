@@ -21,5 +21,11 @@
 	"dumpling": {"name": "Pte Dumpling", "color": "#b8d36a"},
 	"vulpes": {"name": "Pte Halves", "color": "#c8643c"},
 	"husk": {"name": "Pte Dumpling", "color": "#b8d36a"},
-	"computer": {"name": "Ship Computer", "color": "#8796ab"}
+	"computer": {"name": "Ship Computer", "color": "#8796ab"},
+	"uro": {"name": "Capt Uro", "color": "#d64545"},
+	"looker": {"name": "Lt Looker", "color": "#4f9ae8"},
+	"crowe": {"name": "Pte Crowe", "color": "#8a94a6"},
+	"starrs": {"name": "Cpl Starrs", "color": "#6fd07a"},
+	"finch": {"name": "Cpl Finch", "color": "#e9b824"},
+	"plasma": {"name": "Pte Plasma", "color": "#ff7070"}
 }

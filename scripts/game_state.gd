@@ -139,6 +139,9 @@ var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd
 var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
 var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd, v0.51)
 var sides := {}              # Hunker's and Soi's side stories (scripts/side_stories.gd, v0.52)
+## Whose names you know (v0.53, Casper: everyone is "Trooper" till you've
+## talked to him). id -> true; "_all" = every name (saves from before).
+var met := {}
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
@@ -244,6 +247,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	prologue = {}
 	chip = {}
 	sides = {}
+	met = {}
 	kamino = {}
 	space_results.clear()
 	bounties.clear()
@@ -2580,7 +2584,7 @@ func next_plot(id: String) -> Dictionary:
 
 ## Something new to talk about? (shows the "!" on their message icon)
 func has_new_talk(id: String) -> bool:
-	if Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
+	if Greetings.pending(id) or Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
 		return true
 	if Directives.is_officer(id):
 		return Directives.has_news(id)
@@ -2666,6 +2670,7 @@ func save_data() -> Dictionary:
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
+		"met": met,
 	}
 
 
@@ -2779,6 +2784,7 @@ func load_data(data) -> bool:
 	prologue = data.get("prologue", {})
 	chip = data.get("chip", {})
 	sides = data.get("sides", {})
+	met = data.get("met", {"_all": true})
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()

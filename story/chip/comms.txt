@@ -23,18 +23,18 @@ Tallis: General. The Bastion went silent two days ago. Tell me.
 So you tell them. The reactor. The Admiral going down to deck nine and never coming back on the comm. The run to Anaxes on an empty tank.
 Cross: Jorgensen... We'll keep looking for him. Ships that size don't vanish without a trace, and neither do admirals.
 ? And the chip?
-- "It's waking up. I've had visions." -> visions
+- "Headaches. My sight doubles, then it passes." -> visions
 - "There's a mark on it. A logo." -> logo
 
 [label visions]
 [set comms visions]
-Tallis: Visions. That's not what I wanted to hear, General.
+Tallis: That's not what I wanted to hear, General.
 You: There's something stamped on it too. An eye, with a spike driven through it. Cider found it on his scan.
 [jump mark]
 
 [label logo]
 [set comms logo]
-You: Cider found it on his scan. An eye, with a spike driven through it. And I'd already seen it, in a vision.
+You: Cider found it on his scan. An eye, with a spike driven through it.
 [jump mark]
 
 [label mark]

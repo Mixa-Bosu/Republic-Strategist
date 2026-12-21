@@ -30,6 +30,23 @@ static func stream(name: String) -> AudioStream:
 	return _cache[name]
 
 
+static var _once := {}
+
+
+## A sound to play once: a file that loops (the radio static under
+## transmissions) gets a copy that doesn't. v0.53: a story's [sfx radio_static]
+## and the holocall played the looping file as a one-shot, so it never
+## stopped (Casper: "the entire time im playing there is a super loud static").
+static func _one_shot(name: String, s: AudioStream) -> AudioStream:
+	if s is AudioStreamWAV and (s as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		if not _once.has(name):
+			var c := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
+			c.loop_mode = AudioStreamWAV.LOOP_DISABLED
+			_once[name] = c
+		return _once[name]
+	return s
+
+
 static func _root() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
 	return tree.root if tree else null
@@ -42,7 +59,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	if s == null or root == null or muted:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = s
+	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	root.add_child(p)
@@ -56,7 +73,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	if s == null or at == null or not at.is_inside_tree() or muted:
 		return
 	var p := AudioStreamPlayer3D.new()
-	p.stream = s
+	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.unit_size = 18.0
 	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)

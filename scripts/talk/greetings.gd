@@ -1,0 +1,143 @@
+class_name Greetings
+extends RefCounted
+## Meeting the crew (v0.53). Casper, Dec 21: "when you get the hub for the
+## first time, all the characters say hi to you and all that, I want it to
+## start as it actually would, they know nothing about you just war stories
+## that have been told by Minks on the way to the mission", and "make them all
+## called Trooper until you talk to them and find out their name, some might
+## not even give it immediately, and depending on their personality (chime
+## (vale needs to step in and say as hes "shy") chime grills him for it)".
+##
+## Each clone's first talk is his hello. "!met id" in a line is where you
+## learn a name (Cast.meet). Someone who holds his name back ("held") gives
+## it the second time you talk to him. Hub ids: Soi is "tessek", Cider
+## "pike", Marker "sully", Bell "torque". The war stories are Minks's (we
+## made them up: Kothlis, the Tarn bridge, the month the droids had you).
+
+const HELLO := {
+	"rook": {
+		"say": ["*The ARC doesn't salute. He looks you over like a weapon he hasn't fired yet.",
+			"Lieutenant. ARC. That's all you need for now, sir.",
+			"Minks talked about you the whole flight. Nine days at Kothlis with a company and a half. The bridge at Tarn.",
+			"Stories are cheap, sir. I'll take your name when you've earned mine."],
+		"reply": "\"Fair enough, Lieutenant.\"",
+		"held": ["*He's waiting for you this time.",
+			"Minks says I'm being difficult. Minks is right more than I'd like.",
+			"Rook, sir. Lieutenant Rook.",
+			"!met rook",
+			"You walked out of a month in a droid cell and you still stand up straight. That's worth a name."],
+		"held_reply": "\"Good to meet you, Rook.\""},
+	"hunker": {
+		"say": ["!met hunker",
+			"Sir! Sergeant Hunker. Pilot, genius, and the only man in this regiment who's flown a frigate into a convoy's armpit.",
+			"Minks told us about you on the way over. The bridge at Tarn. Kothlis. Six times. He does voices.",
+			"*He pats the helmet he never takes off.* Don't ask about the helmet, sir. Long story. Bad haircut."],
+		"reply": "\"I won't ask. Yet.\""},
+	"pike": {
+		"say": ["!met pike",
+			"Lance Corporal Cider, sir. Medic. I'm the one who pulled you out of stasis.",
+			"Minks made you sound about nine feet tall on the flight in. You're shorter. Most people are.",
+			"Your vitals are fine. Better than fine, which is the part that worries me. Tell me the moment anything feels odd."],
+		"reply": "\"I will, Cider.\""},
+	"tessek": {
+		"say": ["!met tessek",
+			"Corporal Soi, sir. Used to be 212th, till they disbanded my platoon. The 77th needed people, so here I am.",
+			"Minks says you held Kothlis nine days. In the 212th we'd have called that a quiet week.",
+			"...That was a joke, sir. Nobody calls nine days at Kothlis quiet."],
+		"reply": "\"Glad to have you, Corporal.\""},
+	"vale": {
+		"say": ["!met vale",
+			"Private Vale, sir. CT-2087. Command hub.",
+			"I have filed the after-action report for your rescue. Four copies.",
+			"Commander Minks told your Kothlis story on the way in. I have noted three versions of it. They do not agree."],
+		"reply": "\"Carry on, Private.\""},
+	"chime": {
+		"say": ["Sir! I. Um.",
+			"*He looks at your rank plate, then at his boots, then at the ceiling.*",
+			"vale|His name is Chime, sir. He has been practising what to say to you since Kamino. Well. Since yesterday.",
+			"!met chime",
+			"VALE. I had it! I had a whole thing, sir. Name, number, a joke about the Admiral's boots.",
+			"vale|You had nothing.",
+			"...I had a bit. And THAT'S Vale, sir. He files reports nobody reads.",
+			"!met vale",
+			"Minks told us about the bridge at Tarn the whole way here, sir. Is it true you held it with eight men?"],
+		"reply": "\"Six, Chime. Minks likes round numbers.\""},
+	"sully": {
+		"say": ["*He gives you a nod. Just the nod.*",
+			"Sir. Rear guard on the way out. Nothing got past me.",
+			"*He looks like he'd like the talk to be over now.*"],
+		"reply": "\"Good work back there.\"",
+		"held": ["Marker, sir. Sorry. Not much of a talker.",
+			"!met sully",
+			"Minks said you held a bridge at Tarn. I'd have liked to see that. Bridges are good. One way in."],
+		"held_reply": "\"Good to know you, Marker.\""},
+	"torque": {
+		"say": ["!met torque",
+			"Private Bell, sir. I blew the hatch on your transport. Bit more charge than I needed.",
+			"Minks says you once called artillery down on your own position. My kind of officer, sir.",
+			"Anything needs opening, you know where I am."],
+		"reply": "\"I'll remember that, Bell.\""},
+	"uro": {
+		"say": ["!met uro",
+			"Captain Uro, sir. I command Dawnbreaker Company, and I'm Commander Minks's second.",
+			"He told the company about you on the way in. Kothlis, the bridge at Tarn. I kept a list of the parts I think are true.",
+			"And sir: the intelligence section is closed to you for now. Command's orders, through Minks and through me. Nothing personal. Not until we know what that chip does."],
+		"reply": "\"Understood, Captain.\""},
+	"looker": {
+		"say": ["!met looker",
+			"Lieutenant Looker, sir. Yes, really. Kamino had a sense of humour that week.",
+			"Minks kept the whole company up telling us about you. I'll be honest, sir: I thought you'd be taller."],
+		"reply": "\"Everybody does.\""},
+	"crowe": {
+		"say": ["*He's halfway through cleaning his rifle and stands up too fast.*",
+			"Sir. Didn't see you come in.",
+			"Minks talks about you like you're half droid-proof. Hope he's right, sir."],
+		"reply": "\"What's your name, trooper?\"",
+		"held": ["Crowe, sir. Private Crowe. Sorry about last time. Wasn't expecting a general in the bunks.",
+			"!met crowe",
+			"The wings on my bells? Kamino nickname. Stuck before the paint did."],
+		"held_reply": "\"Good to meet you, Crowe.\""},
+	"starrs": {
+		"say": ["!met starrs",
+			"Corporal Starrs, sir! Signals. If it beeps, I talk to it.",
+			"Minks says you once called in a whole fleet on a busted comlink at Kothlis. Was it a busted comlink? I've got questions."],
+		"reply": "\"Ask me another day, Starrs.\""},
+	"finch": {
+		"say": ["!met finch",
+			"Corporal Finch, sir. Spotter. Like the bird. The small loud one.",
+			"Minks says you saw the droids coming at Tarn before anyone. You'd have made a good spotter, sir."],
+		"reply": "\"High praise, Finch.\""},
+	"plasma": {
+		"say": ["!met plasma",
+			"Private Plasma, sir. Medic, second to Cider.",
+			"Don't ask about the name. It involves a fuel cell and my first week out of Kamino.",
+			"Minks says the droids had you a month. If anything hurts that didn't before, come see me. Or Cider. Preferably Cider."],
+		"reply": "\"I'll come by.\""},
+	"halves": {
+		"say": ["!met halves",
+			"Sir. Halves. We came down with the shuttle.",
+			"Everyone aboard talks about you like they've known you for years. Minks's stories, I'm told."],
+		"reply": "\"Welcome back to the 77th.\""},
+	"dumpling": {
+		"say": ["!met dumpling",
+			"Dumpling, sir. Before you ask: no, nobody remembers why.",
+			"Halves says you're alright. Halves is usually right. Don't tell him."],
+		"reply": "\"Your secret's safe.\""},
+}
+
+
+## Has he still got a hello for you?
+static func pending(id: String) -> bool:
+	return HELLO.has(id) and not Cast.known(id)
+
+
+## His hello: the first time, or the second for one who held his name back.
+static func talk(id: String) -> Dictionary:
+	var e: Dictionary = HELLO[id]
+	var again: bool = e.has("held") and Game.met.has("~" + id)
+	var say: Array = (e.held if again else e.say).duplicate()
+	var reply: String = e.get("held_reply", e.reply) if again else e.reply
+	if e.has("held") and not again:
+		# Next time he gives you his name.
+		say.push_front("!met ~" + id)
+	return {"id": "chat", "title": "Introductions", "nodes": {"start": {"say": say, "opts": [[reply, "", 2]]}}}

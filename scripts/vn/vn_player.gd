@@ -391,6 +391,12 @@ func _advance() -> void:
 					_goto(_arg(step, 2))
 			"set":
 				Game.flags[_arg(step, 0)] = _arg(step, 1, "true")
+			"meet":
+				# [meet halves dumpling]: they've told you their names (v0.53).
+				var ids := []
+				for a in step.args:
+					ids.append(String(VnBust.ALIAS.get(String(a), String(a))))
+				Cast.meet(ids)
 			"credits":
 				Game.credits[Game.REPUBLIC] += int(_arg(step, 0, "0"))
 			"holocall":
@@ -487,6 +493,10 @@ func _say(who: String, text: String) -> void:
 			text = text.replace("{%s}" % k, str(Game.flags[k]))
 	var info: Dictionary = _characters.get(who.to_lower(), {})
 	var display: String = info.get("name", who)
+	# A clone whose name you haven't learned yet is just "Trooper" (v0.53).
+	var cid: String = VnBust.ALIAS.get(who.to_lower(), who.to_lower())
+	if display != "" and not Cast.info(cid).is_empty() and not Cast.known(cid):
+		display = "Trooper"
 	_name_plate.visible = display != ""
 	_name_label.text = display
 	var col := Color(info.get("color", "#e9b824"))
@@ -500,6 +510,12 @@ func _say(who: String, text: String) -> void:
 	# Whoever speaks is lit and a step forward, everyone else dims a little.
 	for id in _sprites:
 		_sprites[id].lit = id == who.to_lower()
+	# ... and talks with his hands (v0.53, Casper's Gestures Pack).
+	var speaker: Actor = _sprites.get(who.to_lower())
+	if speaker != null and speaker.node is VnBust and _motion:
+		var g := GesturePick.for_line(text)
+		if g != "":
+			(speaker.node as VnBust).rig.gesture(g, 0.35)
 
 
 func _show_choice(step: Dictionary) -> void:
@@ -632,6 +648,12 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 	var info: Dictionary = _characters.get(id, {})
 	var node: Control
 	var at: float = SLOTS.get(slot, 0.5)
+	# Whoever stands on that mark already steps off it (v0.53; Casper caught
+	# Rook walking on over Minks).
+	for other in _sprites.keys():
+		if absf((_sprites[other] as Actor).x - at) < 0.05:
+			_leave(_sprites[other], "fade")
+			_sprites.erase(other)
 	var half := 200.0
 	var top := 0.1
 	# From the waist up (Casper, Dec 20). Whoever has a model in the game
@@ -640,6 +662,10 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 	var bust := VnBust.make(id, at)
 	if bust != null:
 		node = bust
+		var mood := GesturePick.mood_idle(expression)
+		if mood != "":
+			bust.rig.anim = mood       # [show id sad]: his mood's idle (v0.53)
+			bust.rig.anim_cycle = []
 		half = VnBust.HALF_WIDTH
 		top = VnBust.TOP
 	elif tex:
@@ -686,6 +712,10 @@ func _move_sprite(id: String, slot: String) -> void:
 	if a == null:
 		return
 	var to: float = SLOTS.get(slot, 0.5)
+	for other in _sprites.keys():
+		if _sprites[other] != a and absf((_sprites[other] as Actor).x - to) < 0.05:
+			_leave(_sprites[other], "fade")   # no two on one mark (v0.53)
+			_sprites.erase(other)
 	if not _motion or not is_visible_in_tree():
 		a.x = to
 		return

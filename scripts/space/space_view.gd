@@ -581,8 +581,8 @@ func open(k: String) -> void:
 	_prize_btn.visible = true
 	_show_prize_btn()
 	_def_panel.visible = false
-	_log_panel.visible = true
-	_log_head.text = "BATTLE LOG"
+	# No battle log any more (v0.53, Casper): the ships and the call-outs tell it.
+	_log_panel.visible = false
 	_result.hide()
 	_show()
 	var mine: Array = Game.space.alive(b, Game.REPUBLIC)

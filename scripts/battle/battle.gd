@@ -2035,6 +2035,8 @@ func _finish(winner: String) -> void:
 		_log_msg("[b]%s[/b]" % ("She's ours, Commander. Prize crew coming aboard." if winner == Game.REPUBLIC else ("We're clear of her. She's still theirs." if withdrew else "The boarding party is down. We've lost this one.")))
 	else:
 		_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
+	if animate and view and winner == Game.REPUBLIC:
+		view.cheer(units)
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2).timeout

@@ -11,13 +11,13 @@ extends RefCounted
 ## their stories, so their lines still say the old names).
 
 const CAST := {
-	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "Dawnbreaker Company CO",
+	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
 		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
 		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
 		"kit": "77_trooper", "paint": "minks",
 		"body": {"kama": true, "visor": true, "comms": true},
-		"bio": "Commands Dawnbreaker Company, 77th Expeditionary Fleet: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
+		"bio": "The 77th Expeditionary Fleet's clone commander: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
@@ -113,9 +113,10 @@ const BUNK := {
 	# his kama; no rangefinder, pauldron or strap.
 	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
 		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true}},
-	# Marshal Commander Uro, the 77th's commander: his sheet in gold and
-	# blue-grey, kama, dark visor, rangefinder up, rank plate.
-	"uro": {"name": "Marshal Commander Uro", "short": "Mshl Cmdr Uro", "rank": "marshal", "role": "77th Expeditionary Fleet CO",
+	# Captain Uro: his sheet in gold and blue-grey, kama, dark visor,
+	# rangefinder up, rank plate. Casper (Dec 21, v0.53): a Captain, Minks's
+	# 2IC and Dawnbreaker Company's commander; Minks commands the 77th.
+	"uro": {"name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "range": "up", "plate": true}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
@@ -162,6 +163,29 @@ static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
 	return CAST.get(id, GUESTS.get(id, BUNK.get(id, {})))
+
+
+## Do you know his name? (v0.53, Casper: "make them all called Trooper until
+## you talk to them and find out their name".) Minks gave his in the opening;
+## High Command call in by name.
+static func known(id: String) -> bool:
+	return id == "minks" or GUESTS.has(id) or Game.met.has("_all") or Game.met.has(id)
+
+
+## His name as you know it: "Trooper" until he (or a mate) has told you.
+static func name_of(id: String) -> String:
+	return String(info(id).get("name", id)) if known(id) else "Trooper"
+
+
+static func short_of(id: String) -> String:
+	return String(info(id).get("short", id)) if known(id) else "Trooper"
+
+
+## Now you know their names.
+static func meet(ids: Array) -> void:
+	for id in ids:
+		Game.met[String(id)] = true
+	Game.queue_save()
 
 
 ## Chime after Minks's field promotion (Casper, Dec 18): Lance Corporal,

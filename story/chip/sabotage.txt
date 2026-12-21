@@ -87,10 +87,10 @@ Minks: ...Yes, sir. Thank you, sir.
 [shake 6 0.4]
 Then the pain starts. Behind your eyes, sharp as a blade.
 [fx dust]
-A red light. A cold table. A voice like a droid's, but not a droid you have ever met: "Subject responds."
+The deck doubles. Two Minks, two hatches, two of every light, sliding apart and back together.
 [flash white 0.6]
 [shake 9 0.5]
-A shape, pressed into metal. An eye, and something driven straight through it.
+Then nothing.
 [tint off]
 [fx off]
 [fade out 1.0]
@@ -109,8 +109,8 @@ The scan comes up on the medbay screen. Skull. Brain. And, deep in the middle of
 [zoom 1.06 8 right]
 Cider: There's your chip. And there's something stamped on its casing. A mark of some kind. Somebody's logo.
 Cider: I don't know it, sir. Never seen it in my life.
-You: I have. When the headache hit. An eye, with something driven through it.
-Cider: ...Then somebody wanted you to see it. I don't like that, sir.
+You: An eye, with something driven through it.
+Cider: Somebody signed their work. I don't like that, sir. And I don't like that headache either.
 [zoom 1 0.8]
 Cider: The Mixoo-1's got a full scanner that would tell me a lot more. But it drinks power, and right now every drop we've got is going to the engines.
 [fade out 0.7]
@@ -161,9 +161,10 @@ Soi: Vale, Chime, Marker, Bell: on me. Cider, keep up.
 [jump go]
 
 [label go]
+[hide soi]
 [show cider neutral right]
 Cider: And you run it from the Mixoo-1's holotable, sir. Medic's orders. Nobody with a mystery chip in his skull goes near a firefight.
 Minks: You give the word. We do the rest.
-[show rook neutral left]
+[show rook neutral center]
 Rook: I'll cut their alarm relay before you start. Don't wait for me.
 [end]

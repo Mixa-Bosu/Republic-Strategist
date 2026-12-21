@@ -17,8 +17,10 @@ At the bottom of the last crate, under the power cells: tins of paint in 77th go
 [jump_if tracker yes tracker]
 Two troopers come down the ramp last, in faded gold and blue-grey.
 [show halves neutral right]
+[meet halves]
 Halves: Private Halves, sir. 77th. We were on Coruscant picking up parts when the Bastion went.
 [show dumpling neutral left]
+[meet dumpling]
 Dumpling: Dumpling. Same. We'd have been aboard if the parts were on time.
 Halves: Never thought I'd be glad the quartermaster was late.
 Dumpling: ...Wasn't funny, Halves.
