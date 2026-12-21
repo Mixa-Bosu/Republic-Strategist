@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.47.4 (Dec 21): The rifle at the high ready is alive
+Casper on v0.47.3: "The guy who has his gun up, his gun doesn't move it stays perfectly still".
+- **Why it stood still.** His gun hand was pinned to a fixed point of the gunship. His body leaned against the deck's roll and breathed like everyone else's, but the rifle stayed where it was, like a post.
+- **Now it moves with him.** His arm goes with his body as he leans. The rifle is a weight on the end of that arm, so its muzzle swings a beat behind the ship, side to side and fore and aft, and rises and falls a little with his breathing. Every few seconds he re-seats it: one time he lets it drop a little into his hand with the muzzle tipping forward and brings it back, the next he turns it in his wrist and back. Each move is eased out and in. At the green light he brings it in tighter and more upright; it still never comes down.
+- Measured in the gunship's own space: his gun hand travels about 10 cm side to side and the muzzle about 10 cm over a few seconds, where both were at a standstill.
+- Checked: the ride with 1, 3, 4, 6 and 8 clones and the classic ride; a 30 frames a second recording of the opening's ride and landing, gone through frame by frame.
+
 ## v0.47.3 (Dec 21): Hands that hold what they hold, the ride at 1.25x, a calmer boot fidget
 Casper's notes on v0.47.2: "This guy back here isnt holding his rifle correctly and he puts it down when it begins to land, thats not what I want he can keep it up. The other guys hand misses the bit where hes supposed to grab and then it teleports into his hand. Dude still isnt holding his rifle correctly at the front. Guy pressing his comlink, he reaches for it with his finger extended instead of extending his finger as he is reaching up, and his hand is crooked at a weird angle. I watched this at 1.25x speed and it looks much better so lets rock with that from now on, and the guy moving his feet looks a little weird lets see if we can smooth that out a bit." And: "Take your own photos of things like the rifle hand placement and dont stop until its fixed".
 - **Why the hands sat wrong, and the fix.** The rig could send a hand to a point and aim its fingers, but it could not turn the palm, so which way a palm faced was left to chance, and it placed hands by their bones, which on this model are 1.5 to 2.5 cm inside the glove you see. Two things are new: a hand's palm can be turned to face a direction, and the middle of the palm's skin (read off the model) can be laid on a point. Every hold below uses them.

@@ -922,7 +922,7 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 			turn = lerpf(-8.0 * sin(fposmod(boot, 2.0) * PI), turn, glance)        # (towards the boot that is up)
 			nod = lerpf(24.0 + 2.0 * sin(t * 0.4 + seed), 4.0, glance)
 		elif role == "ready":
-			_high_ready(rig, X * rig.transform, t)
+			_high_ready(rig, X * rig.transform, t, body)
 		elif spot == 1:
 			# By the open door: now and then he leans to look out and down.
 			var out := smoothstep(0.2, 0.75, sin(t * 0.46 + 1.9))
@@ -944,6 +944,11 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 ## through the deck.) FEET_EVERY: seconds a boot, of the ride's own clock.
 const FEET := [-15.0, 32.0, 0.0, 12.0, 1.8]
 const FEET_EVERY := 3.7
+## The rifle at the high ready: how far its muzzle swings behind the ship,
+## side to side and fore and aft (radians, about), and how often he re-seats
+## it (seconds of the ride's own clock).
+const READY_SWING := Vector2(0.07, 0.05)
+const READY_EVERY := 4.3
 
 
 ## Where on the rifle's fore-end a palm lies that faces along `palm` (the
@@ -963,17 +968,35 @@ static func _fore_at(palm: Vector3) -> Vector3:
 ## upper arm down by his side, forearm up and forward, the rifle running on
 ## from his forearm with its muzzle up. It stays there to the end (v0.47.3;
 ## Casper: "he puts it down when it begins to land, thats not what I want he
-## can keep it up").
-static func _high_ready(rig: TrooperRig, L: Transform3D, t: float) -> void:
+## can keep it up"), and it is never still (v0.47.4; Casper: "his gun doesn't
+## move it stays perfectly still". His fist was a fixed point of the ship, so
+## while he leaned and breathed the rifle stood like a post):
+## - his arm goes with his body as he leans against the deck's roll;
+## - the rifle is a weight on the end of that arm, so its muzzle swings a
+##   beat behind the ship, and rises and falls with his breathing;
+## - every few seconds he re-seats it, one time letting it drop a little into
+##   his hand with the muzzle tipping forward, the next turning it in his
+##   wrist, each one eased out and back;
+## - at the green light (`ready` 0 to 1) he brings it in tighter and more
+##   upright.
+static func _high_ready(rig: TrooperRig, L: Transform3D, t: float, ready := 0.0) -> void:
 	if rig.hand_targets.is_empty():
 		return
-	# Now and then he settles it.
-	var shift := smoothstep(0.55, 0.95, sin(t * 0.63 + 2.2))
 	var out := 1.0 if rig.off_hand() == "l" else -1.0
-	var fist := Vector3(-0.2 * out, 1.31 + 0.012 * shift, 0.17)
-	var way := Vector3(-0.06 * out, 0.9, 0.45 - 0.05 * shift).normalized()
+	var seed := rig.position.x * 5.0 + rig.position.z * 3.0
+	var body := L * Transform3D(Basis.from_euler(Vector3(deg_to_rad(rig.ride.y), 0.0, deg_to_rad(rig.ride.x))), Vector3.ZERO)
+	var swing := Vector3(READY_SWING.x * (sin(t * 0.9 - 0.5) + 0.4 * sin(t * 2.3 - 0.9)), 0.0,
+		READY_SWING.y * (sin(t * 0.7 + 0.1) + 0.45 * sin(t * 1.9 - 0.9)))
+	var breath := sin(t * 1.8 + seed)
+	var beat := t / READY_EVERY + seed * 0.21
+	var at := fposmod(beat, 1.0) * READY_EVERY
+	var move := TrooperRig.ease(at, 0.0, 0.55) * (1.0 - TrooperRig.ease(at, 0.55, 1.5))
+	var dip := move if int(floor(beat)) % 2 == 0 else 0.0
+	var turn := move - dip
+	var fist := Vector3(-0.2 * out - 0.012 * out * turn, 1.31 + 0.004 * breath - 0.028 * dip + 0.015 * ready, 0.17 + 0.012 * dip + 0.01 * ready)
+	var way := Vector3(-0.09 * out + swing.x, 0.9, 0.45 + swing.z + 0.012 * breath + 0.17 * dip - 0.09 * ready).normalized()
 	rig.pose = "act"
-	rig.act = {"gun": way, "g_fist": L * fist, "g_elbow": Vector3(-0.25 * out, -0.9, -0.35),
+	rig.act = {"gun": way, "gun_roll": -16.0 * out * turn, "g_fist": body * fist, "g_elbow": Vector3(-0.25 * out, -0.9, -0.35),
 		"o_to": rig.hand_targets[0], "o_fingers": Vector3.UP, "o_elbow": Vector3(0.85 * out, 0.0, 0.5), "o_along": 0.6,
 		"grip_o": rig.strap_grip}
 
