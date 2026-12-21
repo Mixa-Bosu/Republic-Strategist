@@ -235,6 +235,10 @@ func _ready() -> void:
 	dialogue = DialoguePanel.new()
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)
+	room.hangar_requested.connect(func(): armoury.open("ships"))
+	room.medic_talk_requested.connect(func(t: Dictionary):
+		var lines: Array = Talks.MEDIC_LINES[randi() % Talks.MEDIC_LINES.size()]
+		dialogue.say_trooper(t, lines, "medbay"))
 	office.talk_requested.connect(func(id): talk_to(id))
 	dialogue.office_requested.connect(func(): office.open())
 	dialogue.line_said.connect(room.crew_says)
@@ -266,6 +270,13 @@ func _ready() -> void:
 	Game.message.connect(func(t: String):
 		if t.begins_with("⏸") and space_view.is_open():
 			space_view._toast(t))
+	# The crew's lines go in a dialogue box, when the hub is free (v0.54).
+	Game.speak.connect(func(who: String, text: String, title: String):
+		var e := [who, text, title]
+		if _speak_q.has(e) or (dialogue.visible and dialogue._id == who and dialogue._talk.get("id", "") == "chat"):
+			return   # the same line twice (a second click on a locked jump)
+		_speak_q.append(e)
+		_speak_next())
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -1031,7 +1042,25 @@ func _show_help(text: String, at: Vector2) -> void:
 
 
 ## The opening on Anaxes: plays the scene that is due, once the hub is clear.
+var _speak_q := []   # [who, text, title] waiting for the hub to be free
+
+
+## Show the next crew line waiting, if the hub is free. True if it did.
+func _speak_next() -> bool:
+	if _speak_q.is_empty() or dialogue.visible:
+		return false
+	if not room.visible or room.covered.call() or vn.visible or _title.visible:
+		return false
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return false
+	var e: Array = _speak_q.pop_front()
+	dialogue.say_lines(String(e[0]), Array(String(e[1]).split("\n")), String(e[2]))
+	return true
+
+
 func _prologue_poll() -> void:
+	if _speak_next():
+		return
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():

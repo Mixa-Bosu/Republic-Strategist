@@ -136,9 +136,10 @@ static func drained(a: Dictionary) -> bool:
 	return step() == "scanning" and not a.is_empty() and int(state().get("drained", -1)) == int(a.get("id", -2))
 
 
-static func drained_line() -> String:
+## Cider says why the Mixoo-1 can't fly (v0.54: in a dialogue box).
+static func drained_say() -> Array:
 	var n := maxi(1, int(state().get("scan_turn", 0)) - Game.turn)
-	return "Cider: \"Every watt she has is in my scanner, sir. %s.\" The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)
+	return ["pike", "Every watt she has is in my scanner, sir. %s.\n*The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)]
 
 
 static func _mixoo_world() -> String:
@@ -278,7 +279,7 @@ static func act(what: String) -> void:
 		"chip_scan":
 			var m := Game.mixoo_ship()
 			if not m.is_empty() and Game.in_transit(m):
-				Game.message.emit("Cider: \"Once she's parked at a world, sir. I'm not running this mid-lane.\"")
+				Game.speak.emit("pike", "Once she's parked at a world, sir. I'm not running this mid-lane.", "")
 				return
 			_set_due("full_scan")
 		"chip_patrols":

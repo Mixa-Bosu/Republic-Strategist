@@ -83,6 +83,29 @@ const PLOT := {
 		}},
 	],
 	"hunker": [
+		# v0.54 (Casper): up in the cockpit, the co-pilot who didn't make it out
+		# of the Bastion, and who flies if Hunker goes down. Only once you're
+		# aboard the Mixoo-1 ("after").
+		{"id": "hunker_seat", "title": "The empty seat", "turn": 0, "rel": 0, "after": "bastion", "nodes": {
+			"start": {"say": ["*Hunker's boots are up on the dash. They come down fast when he sees you.",
+				"General! Welcome to my office. Mind the left pedal, it sticks.",
+				"*His hand rests on the back of the empty seat beside him.",
+				"That's Wick's chair. My co-pilot. Best hands I ever flew with, and he never once laughed at my jokes. Respect, that."],
+				"opts": [["\"Where is he?\"", "where", 4], ["\"Do you want to talk about it?\"", "talk", 5], ["\"Who flies if you can't?\"", "who", 2]]},
+			"where": {"say": ["He'd gone over to the Bastion to haggle her deck chief for a coolant pump. Ten minutes, he said.",
+				"Then the reactor went. I took her out without him. Didn't have a choice. Didn't like it.",
+				"*He pats the seat, twice.", "Keeping it warm for him. Just in case."],
+				"opts": [["\"Just in case.\"", "who", 3]]},
+			"talk": {"say": ["Talk about it? Sir, I'm a pilot. We don't talk about things. We fly away from them, very fast.",
+				"...He'd gone over to the Bastion for a coolant pump. Ten minutes, he said. Then the reactor went.",
+				"I took her out without him."],
+				"opts": [["\"I'm sorry, Hunker.\"", "who", 4]]},
+			"who": {"say": ["Right! Practical matters. If I ever go down, someone has to fly her.",
+				"Whatever you do, sir, do not ask Soi. Soi flies like he's angry at the sky.",
+				"Best shot's Rook. He'll complain the whole way, land her perfectly, and never let me forget it.",
+				"So don't let me go down. Simple. And come up when there's a fight in space: I'll show you the ropes."],
+				"opts": [["\"Deal.\"", "", 3], ["\"Rook it is.\"", "", 2]]},
+		}},
 		{"id": "hunker_1", "title": "The helmet", "turn": 0, "rel": 0, "nodes": {
 			"start": {"say": ["General! Welcome aboard the best-flown ship in the sector, by me, the best pilot in the sector, also by me.",
 				"You're staring at the helmet. Everyone stares at the helmet. It stays on, sir. Medical reasons. Beauty reasons.",
@@ -326,6 +349,35 @@ const WORK_ASK := {
 		["\"Ever break a rule, Vale?\"", ["...Once, sir. I filed the report on myself.", "Chime still has a copy pinned over his bunk."]],
 	],
 }
+
+## Aboard the Mixoo-1, till you've been up to the cockpit (v0.54, Casper:
+## "the guys tell you to go up to the cockpit as Hunker will show you the
+## ropes for space battles").
+const COCKPIT_NUDGE := {
+	"minks": "Hunker's asking for you up in the cockpit, sir. Lift's at the back of the room. He'll show you the ropes for space battles.",
+	"rook": "Hunker won't stop calling down for you. Lift's at the back. Go, before he starts singing.",
+	"vale": "Sergeant Hunker has requested you in the cockpit, sir. Three times. I logged all three. The lift is at the back.",
+	"chime": "Hunker keeps pinging the war room for you, sir. He wants to show you how the Mixoo-1 fights. Lift's behind you.",
+	"tessek": "Hunker's up top, sir. Says he'll teach you space fighting. Take the lift.",
+}
+const COCKPIT_NUDGE_ANY := "Hunker's up in the cockpit asking for you, sir. Lift's at the back of the war room."
+
+## Marker once Cider's gone (v0.54, Casper: "if cider dies i want marker to
+## not talk as much").
+const MARKER_QUIET := ["...", "*Marker nods. That's all you get.", "Sir.", "*He's turning a gold visor frame over in his hands. He doesn't look up."]
+
+## The medic who runs the medbay once Cider's gone (v0.54). Short and plain.
+const MEDIC_LINES := [
+	["Medbay's mine now, sir.", "Doc Cider left it tidy. I'm trying to keep it that way."],
+	["*He checks a scanner reading, then looks up.", "Headache any better, sir? Come see me if it isn't."],
+	["Marker doesn't say much these days.", "I let him sit there. He's no trouble."],
+	["Bacta's stocked. Beds are clean.", "That's all I can promise, sir."],
+]
+
+## Crowe, Finch and Looker in the locker room, helmets off (v0.54).
+const LOCKER_CHAT := ["Don't mind the hair, sir. Regs say short. I say it's short enough.",
+	"Feels good to breathe air that isn't my own, sir.", "Kit's checked and stowed, sir. Ready when you are.",
+	"Rook's had us clean everything twice today, sir. I think he likes it.", "Five minutes with the bucket off, sir. Then it's back on."]
 
 ## The rest of the 77th in the bunk room (v0.53: a real talk, not a toast).
 const BUNK_CHAT := ["Evening, sir.", "Sir. Anything you need?", "Don't mind the cards, sir. Strictly for practice.",

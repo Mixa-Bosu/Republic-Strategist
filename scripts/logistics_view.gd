@@ -92,7 +92,7 @@ func _rebuild() -> void:
 	_body.add_child(top)
 
 	# ---- supplies
-	var sup := _panel("SUPPLIES", "Supplies run your worlds. They come in every 30 minutes; buildings eat some every day.")
+	var sup := _panel("SUPPLIES", "Supplies run your worlds. They come in every 3 turns; buildings eat some every day.")
 	_body.remove_child(sup.get_parent())
 	top.add_child(sup.get_parent())
 	sup.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -183,7 +183,7 @@ func _rebuild() -> void:
 		mood.custom_minimum_size.x = 150
 		mood.set_meta("help", "World reputation. Liked: cheaper and bonus income. Hated: higher prices, trouble and rebels. Click: Chime's holonet office, where you win worlds over.")
 		r.add_child(mood)
-		var up := UITheme.label("Upkeep %d/day  ·  +%d supplies/30 min" % [E.upkeep_of(p), E.supply_of(p)], 14, UITheme.MUTED)
+		var up := UITheme.label("Upkeep %d/day  ·  +%d supplies / 3 turns" % [E.upkeep_of(p), E.supply_of(p)], 14, UITheme.MUTED)
 		up.custom_minimum_size.x = 300
 		r.add_child(up)
 		var bits := []

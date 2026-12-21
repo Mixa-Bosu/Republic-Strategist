@@ -114,10 +114,14 @@ func _ready() -> void:
 ## Starts the right conversation with someone: their next story chapter if
 ## one is open, Minks's check-in if it's due, otherwise small talk.
 var _speaking := ""
+var _trooper := {}   # a plain clone of yours is talking (say_trooper)
 
 
 ## where: "armoury" / "hangar" when you talk to Rook or Hunker in their room.
 func open(char_id: String, where := "") -> void:
+	_gain.text = ""
+	_gain_t = 0.0
+	_trooper = {}
 	_id = char_id
 	var info := Cast.info(char_id)
 	if info.is_empty():
@@ -168,7 +172,61 @@ func open(char_id: String, where := "") -> void:
 	_go("start")
 
 
+## A line or two from one of the crew in the dialogue box (v0.54, Casper:
+## "Make the dialogue all in text boxes not on just little text at the
+## bottom"): a radio call, Minks keeping the intel closed, and so on.
+func say_lines(char_id: String, lines: Array, title := "") -> void:
+	var info := Cast.info(char_id)
+	if info.is_empty():
+		return
+	_gain.text = ""
+	_gain_t = 0.0
+	_id = char_id
+	_speaking = ""
+	_set_speaker(char_id)
+	_talk = {"id": "chat", "title": title, "nodes": {"start": {"say": lines, "opts": [["\"Understood.\"", "", 0]]}}}
+	_refresh_plate()
+	if title != "":
+		_sub.text = "%s  ·  %s" % [info.role, title]
+	visible = true
+	move_to_front()
+	_go("start")
+
+
+## One of your own clones says a few lines in the box (v0.54: the medic who
+## runs the medbay once Cider's gone). Not a cast member: no friendship bar.
+func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
+	_gain.text = ""
+	_gain_t = 0.0
+	_id = ""
+	_trooper = t
+	_speaking = "?"
+	var rank := String(t.get("rank", "private"))
+	var nm := String(t.get("name", "Trooper"))
+	_name.text = (("%s %s" % [Ranks.info(rank).n, nm]) if rank != "private" else nm).to_upper()
+	_name.add_theme_color_override("font_color", UITheme.TEXT)
+	for c in _pic_holder.get_children():
+		c.queue_free()
+	if String(t.get("pic", "")) != "":
+		var pic := TextureRect.new()
+		pic.texture = Portraits.of(t)
+		pic.custom_minimum_size = Vector2(220, 220)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_pic_holder.add_child(pic)
+	else:
+		# No photo from the tracker: him as he stands, helmet off or on.
+		_pic_holder.add_child(CastPortrait.make_look(TrooperRig.look_for(t), 220))
+	_rel_bar.visible = false
+	_sub.text = "%s  ·  %s" % [String(t.get("role", "Trooper")).capitalize(), where] if where != "" else String(t.get("role", "Trooper")).capitalize()
+	_talk = {"id": "chat", "title": where, "nodes": {"start": {"say": lines, "opts": [["\"Carry on.\"", "", 0]]}}}
+	visible = true
+	move_to_front()
+	_go("start")
+
+
 func close() -> void:
+	_trooper = {}
 	visible = false
 	for c in _pic_holder.get_children():
 		c.queue_free()
@@ -191,7 +249,7 @@ func _work_talk(where: String) -> Dictionary:
 
 
 func _small_talk() -> Dictionary:
-	var chat: Array = Talks.CHAT.get(_id, Talks.BUNK_CHAT if Cast.BUNK.has(_id) else ["..."])
+	var chat: Array = Talks.CHAT.get(_id, (Talks.LOCKER_CHAT if Cast.bare.has(_id) else Talks.BUNK_CHAT) if Cast.BUNK.has(_id) else ["..."])
 	var opts := []
 	var i := 0
 	for q in Talks.ASK.get(_id, []):
@@ -203,8 +261,13 @@ func _small_talk() -> Dictionary:
 		opts.push_front(["\"Let's see the holonet office.\"", "!office>", 0])
 	opts.append(["\"That's all.\"", "", 0])
 	var first: String = chat[randi() % chat.size()]
+	if _id != "hunker" and not Prologue.step() in ["rescue", "setup", "sabotage"] and not bool(Game.flags.get("cockpit_seen", false)):
+		first = String(Talks.COCKPIT_NUDGE.get(_id, Talks.COCKPIT_NUDGE_ANY))
+	if _id == "sully" and Game.cast_dead("pike"):
+		first = Talks.MARKER_QUIET[randi() % Talks.MARKER_QUIET.size()]
+		opts = [["\"...I miss him too.\"", "", 1], ["\"Take care, Marker.\"", "", 0]]
 	var lost := Game.mourning()
-	if lost != "" and lost != _id:
+	if lost != "" and lost != _id and not (_id == "sully" and lost == "pike"):
 		# Someone fell recently: it's all anyone talks about for a while.
 		var m: Array = Talks.MOURN.get(_id, Talks.MOURN_ANY)
 		first = String(m[randi() % m.size()]).replace("{name}", String(Cast.info(lost).short))
@@ -218,7 +281,7 @@ func _small_talk() -> Dictionary:
 
 ## Who's on the name plate and in the portrait right now.
 func _set_speaker(who: String) -> void:
-	if who == _speaking:
+	if who == _speaking or (who == "" and not _trooper.is_empty()):
 		return
 	_speaking = who
 	var info := Cast.info(who)

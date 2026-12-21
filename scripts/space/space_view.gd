@@ -112,6 +112,13 @@ var _pick_move := false     # the wheel's MOVE: next left click sets the destina
 var _def_panel: PanelContainer
 var _def_box: VBoxContainer
 var _log_panel: PanelContainer
+var _comm: PanelContainer      # who's talking on the comm, in a box (v0.54: no log, but the lines stay)
+var _comm_pic: Control
+var _comm_who: Label
+var _comm_text: Label
+var _comm_t := 0.0
+var _comm_last := ""
+var _speech := RegEx.create_from_string("([A-Z][A-Za-z.' -]{1,40}?): \"([^\"]+)\"")
 var _tier_lbl: Label
 var _goals: Control          # objectives (custom drawn, rows clickable)
 var _goal_rows := []         # [{rect, kind}] for clicks
@@ -545,6 +552,8 @@ func _clear() -> void:
 
 
 func open(k: String) -> void:
+	_comm_last = ""
+	_comm_t = 0.0
 	mode = "battle"
 	key = k
 	_clear()
@@ -740,6 +749,7 @@ func _process(delta: float) -> void:
 	var b := _data()
 	_update_call_banner(b)
 	_update_tips(b)
+	_update_comm(b, delta)
 	if b.is_empty():
 		_show_result()
 		_update_bolts(delta)
@@ -1519,6 +1529,32 @@ func _build_ui() -> void:
 	logp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	logbg.add_child(logp)
 	_log_panel = logbg
+	# The comm box where the log was: the crew's and the enemy's lines.
+	_comm = PanelContainer.new()
+	_comm.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.03, 0.05, 0.94), Color("4f9ae8"), 8, 12))
+	_comm.anchor_left = 1
+	_comm.anchor_right = 1
+	_comm.offset_left = -420
+	_comm.offset_right = -12
+	_comm.offset_top = 66
+	_comm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_comm.visible = false
+	root.add_child(_comm)
+	var comm_row := HBoxContainer.new()
+	comm_row.add_theme_constant_override("separation", 10)
+	_comm.add_child(comm_row)
+	_comm_pic = Control.new()
+	_comm_pic.custom_minimum_size = Vector2(72, 72)
+	comm_row.add_child(_comm_pic)
+	var ccol := VBoxContainer.new()
+	ccol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	comm_row.add_child(ccol)
+	_comm_who = UITheme.label("", 12, Color("4f9ae8"))
+	_comm_who.add_theme_font_override("font", UITheme.kfont())
+	ccol.add_child(_comm_who)
+	_comm_text = UITheme.label("", 15, UITheme.TEXT, true)
+	_comm_text.custom_minimum_size.x = 300
+	ccol.add_child(_comm_text)
 	# Hunker's tips go in last so they draw over the panels around them.
 	_tips = HunkerTips.new()
 	root.add_child(_tips)
@@ -1781,6 +1817,48 @@ func _place_clock(over_hangar: bool) -> void:
 
 func _toast(text: String) -> void:
 	Game.message.emit(text)
+
+
+## A new line said on the comm ("Sgt Hunker: \"...\"" in the battle's
+## record) shows in the comm box for a few seconds, the speaker's face beside
+## it when he's one of ours.
+func _update_comm(b: Dictionary, delta: float) -> void:
+	_comm_t = maxf(0.0, _comm_t - delta)
+	_comm.visible = _comm_t > 0.0 and not (_tips and _tips.visible)
+	if b.is_empty() or (b.get("log", []) as Array).is_empty():
+		return
+	var top: Dictionary = b.log[0]
+	var key := "%s|%s" % [str(top.at), String(top.text)]
+	if key == _comm_last:
+		return
+	var said := []
+	for e in b.log:
+		if "%s|%s" % [str(e.at), String(e.text)] == _comm_last:
+			break
+		var m := _speech.search(String(e.text))
+		if m:
+			said.append([m.get_string(1).strip_edges(), m.get_string(2)])
+	var first := _comm_last == ""
+	_comm_last = key
+	if said.is_empty() or first:
+		return
+	var who: String = said[0][0]
+	var line: String = said[0][1]
+	_comm_who.text = "%s  ·  ON THE COMM" % who.to_upper()
+	_comm_text.text = line
+	for c in _comm_pic.get_children():
+		c.queue_free()
+	var cid := ""
+	for id in Cast.CAST:
+		var n := String(Cast.info(id).get("name", ""))
+		if n != "" and (n == who or n.ends_with(" " + who) or who.ends_with(" " + n.get_slice(" ", n.get_slice_count(" ") - 1))):
+			cid = String(id)
+			break
+	_comm_pic.visible = cid != ""
+	if cid != "":
+		_comm_pic.add_child(CastPortrait.make(cid, 72, false))
+	_comm_t = 5.0 + line.length() * 0.04
+	Sfx.play("radio_b", -14.0)
 
 
 func _primary(b: Dictionary) -> Dictionary:

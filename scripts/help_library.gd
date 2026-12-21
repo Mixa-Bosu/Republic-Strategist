@@ -59,7 +59,7 @@ const TOPICS := [
 		"[b]Turns[/b]: one turn is 10 minutes of war. Every turn ships move along their lanes, sieges tick and the Separatists plan. The clock under the war strip shows the turn, the day and how far into the turn you are.",
 		"[b]Pause any time[/b]: the pause button or [b]Space[/b]. Four speeds (the arrows, or the [b]+[/b] and [b]-[/b] keys). [b]Next turn[/b] runs fast to the next turn and pauses there.",
 		"The war pauses itself when something needs you: a ship waiting for orders, a space battle starting, a hail, a call from Hunker.",
-		"Your worlds pay credits and supplies every 30 minutes (3 turns): that's the [b]Resources in mm:ss[/b] timer. Hover it for everything coming in and going out over the next day: income, High Command's daily supply drop, upkeep, loans and arrivals.",
+		"Your worlds pay credits and supplies every 3 turns: that's the [b]Resources in mm:ss[/b] timer. Hover it for everything coming in and going out over the next day: income, High Command's daily supply drop, upkeep, loans and arrivals.",
 		"[b]Saving[/b]: MENU in the top bar saves, loads or leaves. Autosaves every 6 turns and at every story beat (the last three are kept). [b]F5[/b] quicksaves, [b]F9[/b] quickloads. Continue on the title screen picks up the newest save.",
 	]],
 	["Credits and supplies", "Your two currencies", [
@@ -75,7 +75,7 @@ const TOPICS := [
 		"Pte Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Logistics, the Senate number on the top bar, or by talking to him in the hub.",
 		"[b]Worlds[/b]: every world you hold, unhappiest first, with what its mood does: income, prices, supplies, what it tells the Senate and how much trouble to expect.",
 		"[b]Visits[/b]: walk the markets yourself (free, needs a ship in orbit, can go well or badly), meet the officials (supplies) or send a relief convoy (keeps the world quiet for a day). Each has its own wait.",
-		"[b]Holonet campaigns[/b] run for a day on one world: Hearts and minds (+16 reputation), Volunteer drive (+1 supplies every 30 minutes) or Stay vigilant (no sabotage, protests or rebels). Chime runs two at once, three once he's a Lance Corporal.",
+		"[b]Holonet campaigns[/b] run for a day on one world: Hearts and minds (+16 reputation), Volunteer drive (+1 supplies every 3 turns) or Stay vigilant (no sabotage, protests or rebels). Chime runs two at once, three once he's a Lance Corporal.",
 		"[b]Local voice[/b]: hire someone from the world to speak for you, once. Its mood then settles at Friendly instead of Calm.",
 		"[b]Unclaimed[/b]: worlds nobody holds yet. Beam the word at one before you go. At 30 or more it's sympathetic: claiming it takes half the time, and it keeps the goodwill once it's yours.",
 	]],
@@ -87,7 +87,7 @@ const TOPICS := [
 		"[b]Holonet broadcasts[/b] (after Chime's first trip): Heroes of the Republic, Liberation reels and Call to the Outer Rim, which makes every unclaimed world sympathetic for a day.",
 	]],
 	["Your army", "Tracker sync, docks and the Armoury", [
-		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 30 minutes each).",
+		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 3 turns each).",
 		"Without a tracker your clones come from Kamino: see Clones from Kamino. Nobody is recruited on the spot any more.",
 		"Army shows your order of battle, ships and promotions. The Armoury (from Army) has every clone's panel: model, rank, class, perks, service record and notes.",
 	]],

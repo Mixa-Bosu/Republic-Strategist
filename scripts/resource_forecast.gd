@@ -83,8 +83,8 @@ func _build() -> void:
 	var sup: int = Game.econ.supply_income()
 
 	_head("INCOME")
-	_row("Credits from your worlds", "+%d" % cr, "every 30 min · next in %s" % _in(next_pay), UITheme.GOLD)
-	_row("Supplies from your worlds", "+%d" % sup, "every 30 min · next in %s" % _in(next_pay), Color("6fd18b"))
+	_row("Credits from your worlds", "+%d" % cr, "every 3 turns · next in %s" % _in(next_pay), UITheme.GOLD)
+	_row("Supplies from your worlds", "+%d" % sup, "every 3 turns · next in %s" % _in(next_pay), Color("6fd18b"))
 	net_c += cr * 48
 	net_s += sup * 48
 	# High Command's supply drop: at midnight on the war's clock.

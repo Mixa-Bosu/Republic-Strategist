@@ -54,6 +54,11 @@ const BUNK_X := Vector2(-4.6, 0.9)      # bunk room's inside walls
 const BUNK_Z := Vector2(10.0, 15.5)
 const BUNK_DOOR := Vector2(11.7, 13.3)  # the gap from the corridor into it
 const ANNEX_H := 3.0
+const MED_X := Vector2(-1.4, 5.4)       # medbay's inside walls (v0.54), past the corridor's end door
+const MED_Z := Vector2(15.8, 21.3)
+const LOCK_X := Vector2(3.0, 7.0)       # the armoury locker room's inside walls (v0.54), off the corridor's right
+const LOCK_Z := Vector2(9.8, 15.0)
+const LOCK_DOOR := Vector2(11.1, 12.4)  # the gap from the corridor into it
 
 const SCREEN_SHADER := """
 shader_type spatial;
@@ -621,6 +626,9 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 			# A shorter bank, leaving room by the corner for Rook to lean.
 			_console(pivot, width * 0.38, dist, index, info, false, -0.5)
 			_terminal(pivot, -TERMINAL_AT, dist, info)
+			# v0.54: Rook's moved to the locker room; in his gap, the mess
+			# hall's door, sealed for now (Casper: "same with the mess hall").
+			ShipDecks.sealed_door(pivot, info, Vector3(LEAN_AT - 0.05, 0, dist - 0.2), 0.0, "MESS HALL", "SEALED", 1.2)
 		"supply":
 			_supply(pivot, width, dist, info)
 		"rack":
@@ -946,9 +954,6 @@ static func set_outside(info: Dictionary, canyon: bool) -> void:
 ## The back wall: the blast door you come in by, in the kit's frame, with a
 ## control panel and warning lights either side.
 static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionary) -> void:
-	_box(pivot, Vector3(width, HEIGHT, 0.24), Vector3(0, HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
-	_box(pivot, Vector3(width - 0.6, 0.35, 0.1), Vector3(0, 0.175, dist - 0.05), Models.mat(DARK, 0.6, 0.5))
-	_box(pivot, Vector3(width - 0.6, 0.5, 0.3), Vector3(0, 3.95 + 0.5, dist - 0.15), Models.mat(DARK, 0.6, 0.5))
 	var frame := EnvProps.kit("Door_Frame_Square", Color(0.7, 0.72, 0.78))
 	var door_w := 2.7
 	var door_h := 3.3
@@ -963,24 +968,46 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 		for s in [-1.0, 1.0]:
 			_box(pivot, Vector3(0.5, 3.6, 0.4), Vector3(s * 1.6, 1.8, dist - 0.1), Models.mat(TRIM, 0.7, 0.4))
 		_box(pivot, Vector3(3.7, 0.5, 0.4), Vector3(0, 3.55, dist - 0.1), Models.mat(TRIM, 0.7, 0.4))
+	# The wall, round the doorway (v0.54: it's the lift now, with the car
+	# waiting behind it).
+	var side_w := width / 2.0 - door_w / 2.0
+	for s in [-1.0, 1.0]:
+		_box(pivot, Vector3(side_w, HEIGHT, 0.24), Vector3(s * (door_w / 2.0 + side_w / 2.0), HEIGHT / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+		_box(pivot, Vector3(side_w - 0.3, 0.35, 0.1), Vector3(s * (door_w / 2.0 + (side_w - 0.3) / 2.0), 0.175, dist - 0.05), Models.mat(DARK, 0.6, 0.5))
+	_box(pivot, Vector3(door_w, HEIGHT - door_h, 0.24), Vector3(0, (HEIGHT + door_h) / 2.0, dist + 0.12), Models.mat(WALL, 0.5, 0.6))
+	_box(pivot, Vector3(width - 0.6, 0.5, 0.3), Vector3(0, 3.95 + 0.5, dist - 0.15), Models.mat(DARK, 0.6, 0.5))
 	# Two heavy leaves meeting in the middle, hazard stripes along the seam.
+	# They sit in the wall's thickness and slide into it.
 	var leaf := Models.mat(Color("1b2028"), 0.6, 0.45)
 	var stripe := Models.mat(Color("b8741c"), 0.3, 0.6)
+	var leaves := []
+	var lz := dist + 0.1
 	for s in [-1.0, 1.0]:
+		var node := Node3D.new()
+		node.name = "LiftLeaf"
+		pivot.add_child(node)
 		var x: float = s * door_w / 4.0
-		_box(pivot, Vector3(door_w / 2.0 - 0.02, door_h, 0.16), Vector3(x, door_h / 2.0, dist), leaf)
+		_box(node, Vector3(door_w / 2.0 - 0.02, door_h, 0.12), Vector3(x, door_h / 2.0, lz), leaf)
 		for k in 5:
-			var st := _box(pivot, Vector3(0.09, 0.32, 0.02), Vector3(s * 0.12, 0.5 + k * 0.62, dist - 0.09), stripe)
+			var st := _box(node, Vector3(0.09, 0.32, 0.02), Vector3(s * 0.12, 0.5 + k * 0.62, lz - 0.07), stripe)
 			st.rotation.z = deg_to_rad(35.0 * s)
-		_box(pivot, Vector3(door_w / 2.0 - 0.3, 0.1, 0.03), Vector3(x, door_h * 0.55, dist - 0.09), Models.mat(TRIM, 0.6, 0.4))
-	_box(pivot, Vector3(0.025, door_h - 0.1, 0.02), Vector3(0, door_h / 2.0, dist - 0.1), _emit(ORANGE, 1.0))
+		_box(node, Vector3(door_w / 2.0 - 0.3, 0.1, 0.03), Vector3(x, door_h * 0.55, lz - 0.07), Models.mat(TRIM, 0.6, 0.4))
+		_box(node, Vector3(0.012, door_h - 0.1, 0.02), Vector3(s * 0.006, door_h / 2.0, lz - 0.08), _emit(ORANGE, 1.0))
+		leaves.append([node, 0.0, s * (door_w / 2.0 - 0.1)])
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0, 0, dist - 0.05))), Vector3(4.6, 0, 0.5))
-	# Control panels and red / green status lights.
+	# The call panels either side: up to the cockpit on the left, down to the
+	# hangar on the right (as you face the door).
+	var panels := []
 	for s in [-1.0, 1.0]:
 		var panel := _box(pivot, Vector3(0.34, 0.5, 0.08), Vector3(s * 2.65, 1.35, dist - 0.05), Models.mat(DARK, 0.6, 0.4))
 		panel.name = "DoorPanel"
-		_box(pivot, Vector3(0.22, 0.16, 0.02), Vector3(s * 2.65, 1.45, dist - 0.1), _emit(Color("3fe07a"), 1.2))
-		_box(pivot, Vector3(0.22, 0.05, 0.02), Vector3(s * 2.65, 1.22, dist - 0.1), _emit(ORANGE, 1.0))
+		var up: bool = s > 0.0
+		# An arrow of lit pips: pointing up or down.
+		for k in 3:
+			var w := 0.06 + 0.05 * (k if up else 2 - k)
+			_box(pivot, Vector3(w, 0.035, 0.02), Vector3(s * 2.65, 1.36 + (k - 1) * 0.06, dist - 0.1), _emit(Color("3fe07a"), 1.2))
+		_box(pivot, Vector3(0.22, 0.04, 0.02), Vector3(s * 2.65, 1.18, dist - 0.1), _emit(ORANGE, 1.0))
+		panels.append({"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(s * 2.65, 1.1, dist - 0.05))).origin, "to": "cockpit" if up else "hangar"})
 	var warm := OmniLight3D.new()
 	warm.light_color = Color("ffa860")
 	warm.light_energy = 1.0
@@ -988,6 +1015,40 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 	warm.position = Vector3(0, 3.9, dist - 0.8)
 	pivot.add_child(warm)
 	_box(pivot, Vector3(1.6, 0.06, 0.2), Vector3(0, 4.0, dist - 0.2), _emit(Color("ffcf8a"), 1.3))
+	# The car behind the doors.
+	var car_at := Vector3(0, 0, dist + 0.24 + 1.25)
+	lift_car(pivot, car_at, door_w + 0.3, door_h + 0.3, 2.5)
+	var out := _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0, 0, -1))).origin - _xf(pivot, Transform3D.IDENTITY).origin
+	info.lift = {"leaves": leaves, "open": 0.0, "panels": panels,
+		"car": _xf(pivot, Transform3D(Basis.IDENTITY, car_at)).origin,
+		"step": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0, 0, dist - 1.6))).origin,
+		"out_yaw": atan2(-out.x, -out.z)}
+
+
+## A lift car: a lit box with its open side at -z (toward the doors), centre of
+## its floor at `at`, w wide, h high, d deep.
+static func lift_car(parent: Node3D, at: Vector3, w: float, h: float, d: float) -> void:
+	var wall := Models.mat(Color("1c232d"), 0.55, 0.5)
+	var trim := Models.mat(TRIM, 0.65, 0.4)
+	_box(parent, Vector3(w + 0.2, 0.08, d), at + Vector3(0, -0.04, 0), Models.mat(Color("232a33"), 0.6, 0.45))
+	_box(parent, Vector3(w + 0.2, 0.08, d), at + Vector3(0, h + 0.04, 0), wall)
+	_box(parent, Vector3(w + 0.2, h, 0.1), at + Vector3(0, h / 2.0, d / 2.0 + 0.05), wall)
+	for s in [-1.0, 1.0]:
+		_box(parent, Vector3(0.1, h, d), at + Vector3(s * (w / 2.0 + 0.05), h / 2.0, 0), wall)
+		# A hand rail and a light strip down each side.
+		_box(parent, Vector3(0.05, 0.05, d - 0.4), at + Vector3(s * (w / 2.0 - 0.06), 1.0, 0.05), trim)
+		_box(parent, Vector3(0.02, h - 0.6, 0.03), at + Vector3(s * (w / 2.0 - 0.01), h / 2.0, d / 2.0 - 0.15), _emit(BLUE, 0.7))
+	_box(parent, Vector3(w * 0.6, 0.03, d * 0.6), at + Vector3(0, h - 0.02, 0), _emit(Color("dfeaff"), 0.9))
+	_box(parent, Vector3(0.3, 0.42, 0.04), at + Vector3(w / 2.0 - 0.3, 1.3, d / 2.0 - 0.02), Models.mat(DARK, 0.6, 0.4))
+	_box(parent, Vector3(0.18, 0.05, 0.02), at + Vector3(w / 2.0 - 0.3, 1.4, d / 2.0 - 0.05), _emit(Color("3fe07a"), 1.2))
+	_box(parent, Vector3(0.18, 0.05, 0.02), at + Vector3(w / 2.0 - 0.3, 1.25, d / 2.0 - 0.05), _emit(ORANGE, 1.0))
+	var l := OmniLight3D.new()
+	l.light_color = Color("dfe9ff")
+	l.light_energy = 0.8
+	l.omni_range = maxf(w, d) + 0.5
+	l.omni_attenuation = 1.2
+	l.position = at + Vector3(0, h - 0.4, 0)
+	parent.add_child(l)
 
 
 ## The side door in the supply wall, beside the blast door: a framed
@@ -1053,8 +1114,23 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	var hl := HALL_END - z0
 	_box(root, Vector3(hw + 0.2, 0.02, hl + 0.3), Vector3(hx, -0.004, hz), fm)
 	_box(root, Vector3(hw + 0.2, 0.1, hl + 0.3), Vector3(hx, ANNEX_H + 0.05, hz), Models.mat(Color("0b0e13"), 0.5, 0.6))
-	# Right wall, whole length; left wall with the bunk room's doorway.
-	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, z0), Vector3(HALL_X.y + 0.1, 0, zb), wall)
+	# Right wall with the locker room's doorway (v0.54); left wall with the
+	# bunk room's.
+	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, z0), Vector3(HALL_X.y + 0.1, 0, LOCK_DOOR.x), wall)
+	_wall_slab(root, info, Vector3(HALL_X.y + 0.1, 0, LOCK_DOOR.y), Vector3(HALL_X.y + 0.1, 0, zb), wall)
+	_box(root, Vector3(0.2, ANNEX_H - 2.35, LOCK_DOOR.y - LOCK_DOOR.x), Vector3(HALL_X.y + 0.1, (ANNEX_H + 2.35) / 2.0, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0), wall)
+	for z in [LOCK_DOOR.x - 0.06, LOCK_DOOR.y + 0.06]:
+		_box(root, Vector3(0.3, 2.41, 0.12), Vector3(HALL_X.y + 0.1, 1.2, z), trim)
+	_box(root, Vector3(0.3, 0.12, LOCK_DOOR.y - LOCK_DOOR.x + 0.24), Vector3(HALL_X.y + 0.1, 2.41, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0), trim)
+	_box(root, Vector3(0.03, 0.035, LOCK_DOOR.y - LOCK_DOOR.x - 0.3), Vector3(HALL_X.y - 0.06, 2.3, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0), _emit(Color("ffcf6a"), 0.9))
+	var arm_sign := Label3D.new()
+	arm_sign.text = "ARMOURY"
+	arm_sign.font_size = 48
+	arm_sign.pixel_size = 0.004
+	arm_sign.modulate = Color(1.0, 0.82, 0.45)
+	arm_sign.position = Vector3(HALL_X.y - 0.02, 2.8, (LOCK_DOOR.x + LOCK_DOOR.y) / 2.0)
+	arm_sign.rotation.y = -PI / 2.0
+	root.add_child(arm_sign)
 	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, z0), Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.x), wall)
 	_wall_slab(root, info, Vector3(HALL_X.x - 0.1, 0, BUNK_DOOR.y), Vector3(HALL_X.x - 0.1, 0, zb), wall)
 	_box(root, Vector3(0.2, ANNEX_H - 2.5, BUNK_DOOR.y - BUNK_DOOR.x), Vector3(HALL_X.x - 0.1, (ANNEX_H + 2.5) / 2.0, (BUNK_DOOR.x + BUNK_DOOR.y) / 2.0), wall)
@@ -1067,6 +1143,8 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	while z < HALL_END - 0.4:
 		for x in [HALL_X.x + 0.04, HALL_X.y - 0.04]:
 			if x < hx and z > BUNK_DOOR.x - 0.3 and z < BUNK_DOOR.y + 0.3:
+				continue
+			if x > hx and z > LOCK_DOOR.x - 0.3 and z < LOCK_DOOR.y + 0.3:
 				continue
 			_box(root, Vector3(0.08, ANNEX_H, 0.14), Vector3(x, ANNEX_H / 2.0, z), trim)
 		_box(root, Vector3(hw, 0.08, 0.14), Vector3(hx, ANNEX_H - 0.04, z), trim)
@@ -1096,24 +1174,29 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		_box(root, Vector3(0.7, 0.03, 0.9), Vector3(hx, ANNEX_H - 0.02, lz), _emit(Color("cfe4ff"), 0.8))
 	for lz in [z0 + 1.6, HALL_END - 2.0]:
 		_annex_light(root, Vector3(hx, ANNEX_H - 0.3, lz), Color("a8c4e8"), 0.9, 4.5)
-	# The sealed door at the end: the kit's dark metal door, a red lamp over it.
-	var end_wall := _box(root, Vector3(hw + 0.4, ANNEX_H, 0.2), Vector3(hx, ANNEX_H / 2.0, HALL_END + 0.12), wall)
-	_solid(info, _xf(pivot, end_wall.transform), Vector3(hw + 0.4, 0, 0.3))
-	var door := EnvProps.kit("Door_DarkMetal", Color(0.75, 0.78, 0.84))
-	if door:
-		root.add_child(door)
-		door.scale = Vector3(1.5 / 2.1, 2.5 / 4.05, 1.0)
-		door.position = Vector3(hx, 0, HALL_END - 0.03)
-		door.rotation.y = PI
-	else:
-		_box(root, Vector3(1.5, 2.5, 0.1), Vector3(hx, 1.25, HALL_END - 0.03), Models.mat(Color("1b2028"), 0.6, 0.45))
-	for x in [hx - 0.85, hx + 0.85]:
-		_box(root, Vector3(0.18, 2.7, 0.22), Vector3(x, 1.35, HALL_END - 0.05), trim)
-	_box(root, Vector3(1.88, 0.2, 0.22), Vector3(hx, 2.6, HALL_END - 0.05), trim)
-	_box(root, Vector3(0.5, 0.08, 0.06), Vector3(hx, 2.78, HALL_END - 0.12), _emit(Color("ff3030"), 1.6))
-	_box(root, Vector3(0.22, 0.3, 0.06), Vector3(hx + 1.05, 1.35, HALL_END - 0.05), dark)
-	_box(root, Vector3(0.14, 0.1, 0.02), Vector3(hx + 1.05, 1.42, HALL_END - 0.09), _emit(Color("ff3030"), 1.4))
-	_annex_light(root, Vector3(hx, 2.5, HALL_END - 0.6), Color("ff4a3a"), 0.6, 2.2)
+	# The door at the end (v0.54): into the medbay, sliding open as you come.
+	for sx in [-1.0, 1.0]:
+		var piece := _box(root, Vector3(0.5, ANNEX_H, 0.2), Vector3(hx + sx * 0.95, ANNEX_H / 2.0, HALL_END + 0.12), wall)
+		_solid(info, _xf(pivot, piece.transform), Vector3(0.5, 0, 0.3))
+	_box(root, Vector3(1.4, ANNEX_H - 2.5, 0.2), Vector3(hx, (ANNEX_H + 2.5) / 2.0, HALL_END + 0.12), wall)
+	for x in [hx - 0.78, hx + 0.78]:
+		_box(root, Vector3(0.16, 2.6, 0.26), Vector3(x, 1.3, HALL_END + 0.08), trim)
+	_box(root, Vector3(1.72, 0.16, 0.26), Vector3(hx, 2.58, HALL_END + 0.08), trim)
+	_box(root, Vector3(1.0, 0.035, 0.03), Vector3(hx, 2.6, HALL_END - 0.07), _emit(Color("7fe0c0"), 1.2))
+	# A medic's cross over it, white on red.
+	_box(root, Vector3(0.36, 0.36, 0.03), Vector3(hx, 2.88, HALL_END - 0.05), _emit(Color("c8322a"), 1.1))
+	_box(root, Vector3(0.24, 0.07, 0.02), Vector3(hx, 2.88, HALL_END - 0.07), _emit(Color("f2f2f2"), 1.2))
+	_box(root, Vector3(0.07, 0.24, 0.02), Vector3(hx, 2.88, HALL_END - 0.07), _emit(Color("f2f2f2"), 1.2))
+	var med_leaf := Node3D.new()
+	med_leaf.position = Vector3(hx, 0, HALL_END + 0.12)
+	root.add_child(med_leaf)
+	_box(med_leaf, Vector3(1.4, 2.5, 0.08), Vector3(0, 1.25, 0), Models.mat(Color("2a3340"), 0.55, 0.45))
+	_box(med_leaf, Vector3(1.1, 0.08, 0.1), Vector3(0, 1.4, 0), trim)
+	_box(med_leaf, Vector3(0.5, 0.12, 0.1), Vector3(0, 1.62, 0), _emit(Color(0.3, 0.6, 0.55), 0.8))
+	info.med_door = {"leaf": med_leaf, "closed": hx, "open": hx + 1.3, "axis": "x",
+		"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(hx, 0, HALL_END))).origin}
+	_medbay(root, info, pivot)
+	_locker_room(root, info, pivot)
 	# --- the bunk room
 	var bx := (BUNK_X.x + BUNK_X.y) / 2.0
 	var bw := BUNK_X.y - BUNK_X.x
@@ -1166,14 +1249,12 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# Where the 77th's named clones go (Cast.BUNK): [who, where (room space),
 	# what they face, clip]. Halves and Dumpling's spots stay empty until
 	# they've arrived.
+	# Crowe, Looker and Finch changed in the locker room (v0.54, Casper:
+	# "put a few of the guys who are in ... that room where the new boys like
+	# Looker were in the locker here and make them take their helmets off").
 	var spots := [
 		["uro", Vector3(-0.85, 0, 12.95), tat, "standing"],
-		["crowe", Vector3(-2.4, 0, BUNK_Z.y - 0.62), Vector3(-2.4, 0, 12.0), "sitting_idle"],
 		["starrs", Vector3(BUNK_X.x + 0.62, 0, 11.0), Vector3(0.0, 0, 11.0), "sitting_talking"],
-		# Looker (v0.53): standing about, not leaning on a wall that isn't
-		# there (Casper caught him floating).
-		["looker", Vector3(BUNK_X.y - 0.55, 0, 10.75), Vector3(-2.0, 0, 10.75), "gest/idle_neutral"],
-		["finch", Vector3(-2.27, 0, BUNK_Z.x + 0.95), Vector3(-1.6, 0, 12.6), "unarmed_idle"],
 		["plasma", Vector3(BUNK_X.x + 0.62, 0, 13.6), Vector3(0.0, 0, 13.6), "sitting_idle"],
 		["halves", Vector3(0.0, 0, BUNK_Z.y - 0.62), Vector3(0.0, 0, 12.0), "sitting_idle"],
 		["dumpling", Vector3(0.45, 0, 13.55), Vector3(0.0, 0, BUNK_Z.y - 0.62), "standing"],
@@ -1182,12 +1263,259 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for sp in spots:
 		info.bunk_spots.append({"who": sp[0], "at": _xf(pivot, Transform3D(Basis.IDENTITY, sp[1])).origin,
 			"face": _xf(pivot, Transform3D(Basis.IDENTITY, sp[2])).origin, "anim": sp[3]})
+	info.bunk_spots.append_array(info.get("lock_crew", []))
 	_set_layer(root, ANNEX_LAYER)
 	for l in root.find_children("*", "Light3D", true, false):
 		(l as Light3D).light_cull_mask = 1 << (ANNEX_LAYER - 1)
 
 
 ## A wall in the annex from a to b (on the floor), floor to ceiling, solid.
+## The medbay (v0.54, Casper: "where the barracks bit is with the new boys,
+## lets make a medbay of some sorts where Cider can chill"): two beds, a bacta
+## tank, a scanner over the second bed, cabinets, clean white light. Cider
+## stands between the beds and Marker sits on the first one's edge yapping at
+## him (info.med_spots, room space).
+static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
+	var wall := Models.mat(Color("6c7784"), 0.25, 0.6)   # paler than the war room: a clean room
+	var trim := Models.mat(TRIM, 0.6, 0.45)
+	var dark := Models.mat(DARK, 0.6, 0.5)
+	var white := Models.mat(Color("c9ced6"), 0.15, 0.6)
+	var hx := (HALL_X.x + HALL_X.y) / 2.0
+	var mx := (MED_X.x + MED_X.y) / 2.0
+	var mw := MED_X.y - MED_X.x
+	var mz := (MED_Z.x + MED_Z.y) / 2.0
+	var ml := MED_Z.y - MED_Z.x
+	var fm := ShaderMaterial.new()
+	fm.shader = Shader.new()
+	fm.shader.code = FLOOR_SHADER
+	fm.set_shader_parameter("base", Vector3(0.2, 0.22, 0.24))
+	fm.set_shader_parameter("plate", 0.8)
+	_box(root, Vector3(mw + 0.2, 0.02, ml + 0.6), Vector3(mx, -0.004, mz - 0.2), fm)
+	_box(root, Vector3(mw + 0.4, 0.1, ml + 0.6), Vector3(mx, ANNEX_H + 0.05, mz - 0.2), Models.mat(Color("0b0e13"), 0.5, 0.6))
+	_wall_slab(root, info, Vector3(MED_X.x - 0.1, 0, MED_Z.x - 0.2), Vector3(MED_X.x - 0.1, 0, MED_Z.y + 0.1), wall)
+	_wall_slab(root, info, Vector3(MED_X.y + 0.1, 0, MED_Z.x - 0.2), Vector3(MED_X.y + 0.1, 0, MED_Z.y + 0.1), wall)
+	_wall_slab(root, info, Vector3(MED_X.x - 0.2, 0, MED_Z.y + 0.1), Vector3(MED_X.y + 0.2, 0, MED_Z.y + 0.1), wall)
+	# The front wall either side of the corridor's door.
+	_wall_slab(root, info, Vector3(MED_X.x - 0.2, 0, MED_Z.x - 0.1), Vector3(hx - 0.75, 0, MED_Z.x - 0.1), wall)
+	_wall_slab(root, info, Vector3(hx + 0.75, 0, MED_Z.x - 0.1), Vector3(MED_X.y + 0.2, 0, MED_Z.x - 0.1), wall)
+	_box(root, Vector3(1.5, ANNEX_H - 2.5, 0.2), Vector3(hx, (ANNEX_H + 2.5) / 2.0, MED_Z.x - 0.1), wall)
+	# White wall panels, a green-white strip at knee height.
+	for e in [[MED_X.x + 0.02, PI / 2.0], [MED_X.y - 0.02, -PI / 2.0]]:
+		_box(root, Vector3(0.02, 0.03, ml - 0.3), Vector3(e[0], 0.42, mz), _emit(Color("8fe8c8"), 0.6))
+	_box(root, Vector3(mw - 0.3, 0.03, 0.02), Vector3(mx, 0.42, MED_Z.y - 0.02), _emit(Color("8fe8c8"), 0.6))
+	for k in 3:
+		var pz := MED_Z.x + 1.0 + k * 1.8
+		_box(root, Vector3(0.03, 1.5, 1.2), Vector3(MED_X.y - 0.02, 1.55, pz), white)
+	# Two beds, heads to the left wall, the mattress top at 0.42 m (the sitting clips).
+	var beds: Array[Vector3] = [Vector3(MED_X.x + 1.05, 0, 17.25), Vector3(MED_X.x + 1.05, 0, 19.9)]
+	for b in beds:
+		var bed := Node3D.new()
+		bed.position = b
+		root.add_child(bed)
+		_box(bed, Vector3(2.0, 0.3, 0.86), Vector3(0, 0.15, 0), Models.mat(Color("2a323d"), 0.7, 0.4))
+		_box(bed, Vector3(1.96, 0.1, 0.84), Vector3(0, 0.37, 0), white)
+		_box(bed, Vector3(0.4, 0.08, 0.6), Vector3(-0.76, 0.46, 0), Models.mat(Color("e4e8ee"), 0.0, 0.9))
+		_box(bed, Vector3(0.9, 0.03, 0.82), Vector3(0.45, 0.435, 0), Models.mat(Color("4b6a78"), 0.0, 0.95))
+		_box(bed, Vector3(0.1, 0.8, 0.86), Vector3(-1.02, 0.55, 0), trim)
+		# A monitor on an arm by the bed's head, a heart trace on it.
+		var mon := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.5, 0.32)
+		mon.mesh = qm
+		mon.position = Vector3(-0.55, 1.55, -0.62)
+		mon.rotation.y = 0.5
+		mon.material_override = RoomScreens.screen_material(0, Color("8fe8a8"), b.z, 1.55)
+		bed.add_child(mon)
+		_box(bed, Vector3(0.56, 0.38, 0.04), mon.position + Vector3(0, 0, -0.025), dark).rotation.y = 0.5
+		_box(bed, Vector3(0.05, 1.4, 0.05), Vector3(-0.7, 0.7, -0.62), trim)
+		_solid(info, _xf(pivot, bed.transform), Vector3(2.0, 0, 0.9))
+	# The scanner over the second bed: a ring on a ceiling arm (Marker sits
+	# on the first).
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.42
+	tm.outer_radius = 0.5
+	ring.mesh = tm
+	ring.rotation.z = PI / 2.0
+	ring.position = beds[1] + Vector3(0.25, 1.15, 0)
+	ring.material_override = Models.mat(Color("d6dbe2"), 0.3, 0.4)
+	root.add_child(ring)
+	var ring_glow := MeshInstance3D.new()
+	var tg := TorusMesh.new()
+	tg.inner_radius = 0.405
+	tg.outer_radius = 0.42
+	ring_glow.mesh = tg
+	ring_glow.rotation.z = PI / 2.0
+	ring_glow.position = ring.position
+	ring_glow.material_override = _emit(Color("6fe0ff"), 1.3)
+	root.add_child(ring_glow)
+	_box(root, Vector3(0.08, ANNEX_H - 1.65, 0.08), ring.position + Vector3(0, (ANNEX_H - 1.65) / 2.0 + 0.5, 0), trim)
+	# The bacta tank in the far corner, its terminal beside it.
+	var tank_at := Vector3(MED_X.y - 0.75, 0, MED_Z.y - 0.8)
+	var tank := EnvProps.prop("lab", "Tank")
+	if tank:
+		EnvProps.fit_height(tank, 2.6)
+		root.add_child(tank)
+		tank.position = tank_at
+	else:
+		var cyl := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.5
+		cm.bottom_radius = 0.5
+		cm.height = 2.2
+		cyl.mesh = cm
+		cyl.position = tank_at + Vector3(0, 1.2, 0)
+		cyl.material_override = _emit(Color("5fd8a8"), 0.7)
+		root.add_child(cyl)
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, tank_at)), Vector3(1.2, 0, 1.2))
+	_annex_light(root, tank_at + Vector3(-0.6, 1.3, -0.6), Color("7ff0c0"), 0.7, 3.0)
+	var term := EnvProps.prop("lab", "Terminal")
+	var term_at := Vector3(MED_X.y - 2.1, 0, MED_Z.y - 0.45)
+	if term:
+		EnvProps.fit_height(term, 1.3)
+		root.add_child(term)
+		term.position = term_at
+		term.rotation.y = PI
+	else:
+		_box(root, Vector3(0.8, 1.1, 0.5), term_at + Vector3(0, 0.55, 0), dark)
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, term_at)), Vector3(0.9, 0, 0.6))
+	# Cabinets along the right wall, a counter with supplies.
+	for k in 3:
+		var cz := MED_Z.x + 0.6 + k * 0.62
+		var cab := _box(root, Vector3(0.5, 2.0, 0.58), Vector3(MED_X.y - 0.25, 1.0, cz), white)
+		_solid(info, _xf(pivot, cab.transform), Vector3(0.5, 0, 0.58))
+		_box(root, Vector3(0.02, 0.2, 0.03), Vector3(MED_X.y - 0.51, 1.05, cz + 0.2), dark)
+		_box(root, Vector3(0.02, 0.1, 0.1), Vector3(MED_X.y - 0.51, 1.75, cz), _emit(Color("c8322a"), 1.0))
+	var counter := _box(root, Vector3(0.6, 0.9, 1.6), Vector3(MED_X.y - 0.3, 0.45, MED_Z.x + 3.3), white)
+	_solid(info, _xf(pivot, counter.transform), Vector3(0.6, 0, 1.6))
+	for k in 4:
+		_box(root, Vector3(0.18, 0.12 + 0.04 * (k % 2), 0.22), Vector3(MED_X.y - 0.32, 0.97, MED_Z.x + 2.75 + k * 0.36), Models.mat(Color("e6e9ee") if k % 2 == 0 else Color("b84a3a"), 0.0, 0.8))
+	# Clean, cool light.
+	for k in 2:
+		var lz := MED_Z.x + 1.6 + k * 2.6
+		_box(root, Vector3(1.2, 0.03, 0.8), Vector3(mx - 0.4, ANNEX_H - 0.02, lz), _emit(Color("eef6ff"), 1.0))
+		_annex_light(root, Vector3(mx - 0.4, ANNEX_H - 0.35, lz), Color("e6f0ff"), 2.2, 6.5)
+	# Where Cider stands and Marker sits (room space).
+	var marker_at := beds[0] + Vector3(0.15, 0, 0.12)   # well onto the mattress (Casper: "sit a bit more on the bed")
+	var cider_at := Vector3(beds[0].x + 0.35, 0, 18.6)
+	info.med_spots = {
+		"pike": {"at": _xf(pivot, Transform3D(Basis.IDENTITY, cider_at)).origin, "face": _xf(pivot, Transform3D(Basis.IDENTITY, marker_at)).origin},
+		"sully": {"at": _xf(pivot, Transform3D(Basis.IDENTITY, marker_at)).origin, "face": _xf(pivot, Transform3D(Basis.IDENTITY, marker_at + Vector3(0, 0, 1))).origin},
+	}
+
+
+## The armoury locker room (v0.54, Casper: "lets do the armoury locker room,
+## some guys may even have their helmet off (and if you can, put the helmet
+## on the floor or on the bench or something)"): lockers down the far wall
+## and along the back, a couple standing open with armour inside, a bench
+## down the middle. Rook leans on the lockers; the lockers open the Armoury.
+## info.lock_spots (world): rook, the clones' places, where the loose
+## helmets go.
+static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
+	var wall := Models.mat(Color("1a212b"), 0.5, 0.6)
+	var trim := Models.mat(TRIM, 0.6, 0.45)
+	var dark := Models.mat(DARK, 0.6, 0.5)
+	var locker := Models.mat(Color("3a4452"), 0.55, 0.45)
+	var white := Models.mat(Color("d8dce2"), 0.1, 0.6)
+	var lx := (LOCK_X.x + LOCK_X.y) / 2.0
+	var lw := LOCK_X.y - LOCK_X.x
+	var lz := (LOCK_Z.x + LOCK_Z.y) / 2.0
+	var ll := LOCK_Z.y - LOCK_Z.x
+	var fm := ShaderMaterial.new()
+	fm.shader = Shader.new()
+	fm.shader.code = FLOOR_SHADER
+	fm.set_shader_parameter("base", Vector3(0.09, 0.1, 0.115))
+	fm.set_shader_parameter("plate", 1.0)
+	_box(root, Vector3(lw + 0.3, 0.02, ll + 0.2), Vector3(lx - 0.05, -0.004, lz), fm)
+	_box(root, Vector3(lw + 0.4, 0.1, ll + 0.4), Vector3(lx, ANNEX_H + 0.05, lz), Models.mat(Color("0b0e13"), 0.5, 0.6))
+	_wall_slab(root, info, Vector3(LOCK_X.y + 0.1, 0, LOCK_Z.x - 0.2), Vector3(LOCK_X.y + 0.1, 0, LOCK_Z.y + 0.2), wall)
+	_wall_slab(root, info, Vector3(HALL_X.y + 0.2, 0, LOCK_Z.x - 0.1), Vector3(LOCK_X.y + 0.2, 0, LOCK_Z.x - 0.1), wall)
+	_wall_slab(root, info, Vector3(HALL_X.y + 0.2, 0, LOCK_Z.y + 0.1), Vector3(LOCK_X.y + 0.2, 0, LOCK_Z.y + 0.1), wall)
+	# Lockers: down the far wall, and along the back. [where, yaw, open?]
+	var rows := []
+	for k in 8:
+		rows.append([Vector3(LOCK_X.y - 0.26, 0, LOCK_Z.x + 0.45 + k * 0.6), -PI / 2.0, k == 2 or k == 5])
+	for k in 5:
+		rows.append([Vector3(LOCK_X.y - 0.85 - k * 0.6, 0, LOCK_Z.y - 0.26), PI, k == 3])
+	var open_ones := []
+	for r in rows:
+		var at: Vector3 = r[0]
+		var yaw: float = r[1]
+		var lk := Node3D.new()
+		lk.position = at
+		lk.rotation.y = yaw
+		root.add_child(lk)
+		# Local: the door faces +z.
+		_box(lk, Vector3(0.56, 2.1, 0.5), Vector3(0, 1.05, 0), locker)
+		_box(lk, Vector3(0.58, 0.06, 0.52), Vector3(0, 2.13, 0), trim)
+		if r[2]:
+			# Open: the inside, a chest plate and a rifle, the door swung out.
+			_box(lk, Vector3(0.48, 2.0, 0.02), Vector3(0, 1.05, 0.24), Models.mat(Color("12171e"), 0.4, 0.7))
+			_box(lk, Vector3(0.34, 0.42, 0.14), Vector3(0, 1.45, 0.12), white)
+			_box(lk, Vector3(0.3, 0.1, 0.12), Vector3(0, 1.75, 0.12), white)
+			_box(lk, Vector3(0.06, 0.9, 0.08), Vector3(0.16, 0.7, 0.16), dark)
+			_box(lk, Vector3(0.48, 0.03, 0.4), Vector3(0, 0.55, 0.05), trim)
+			var door := Node3D.new()
+			door.position = Vector3(0.27, 0, 0.25)
+			door.rotation.y = 1.9
+			lk.add_child(door)
+			_box(door, Vector3(0.54, 2.0, 0.03), Vector3(-0.27, 1.05, 0), locker)
+			for v in 4:
+				_box(door, Vector3(0.3, 0.02, 0.02), Vector3(-0.27, 1.7 + v * 0.06, 0.02), dark)
+			open_ones.append(_xf(pivot, lk.transform))
+		else:
+			for v in 4:
+				_box(lk, Vector3(0.3, 0.02, 0.02), Vector3(0, 1.7 + v * 0.06, 0.26), dark)
+			_box(lk, Vector3(0.03, 0.18, 0.02), Vector3(0.2, 1.05, 0.26), _emit(BLUE if int(at.z * 10.0) % 2 == 0 else ORANGE, 0.6))
+		_solid(info, _xf(pivot, lk.transform), Vector3(0.58, 0, 0.52))
+	# The bench down the middle, its top at 0.42 m (the sitting clips).
+	var bench_at := Vector3(lx - 0.2, 0, lz)
+	var bench := _box(root, Vector3(0.5, 0.06, 3.0), bench_at + Vector3(0, 0.4, 0), Models.mat(Color("4a3a2c"), 0.0, 0.8))
+	for bz in [-1.2, 1.2]:
+		_box(root, Vector3(0.36, 0.38, 0.08), bench_at + Vector3(0, 0.19, bz), dark)
+	_solid(info, _xf(pivot, bench.transform), Vector3(0.6, 0, 3.0))
+	# A rack of rifles by the door.
+	_box(root, Vector3(0.3, 1.5, 1.2), Vector3(LOCK_X.x + 0.25, 0.75, LOCK_Z.x + 0.75), dark)
+	for k in 4:
+		_box(root, Vector3(0.06, 0.95, 0.07), Vector3(LOCK_X.x + 0.36, 0.95, LOCK_Z.x + 0.32 + k * 0.28), Models.mat(Color("15181d"), 0.5, 0.5))
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(LOCK_X.x + 0.25, 0, LOCK_Z.x + 0.75))), Vector3(0.4, 0, 1.3))
+	# Light: two cool panels and lamps.
+	for e in [Vector3(lx, 0, LOCK_Z.x + 1.4), Vector3(lx, 0, LOCK_Z.y - 1.6)]:
+		_box(root, Vector3(1.2, 0.03, 0.7), e + Vector3(0, ANNEX_H - 0.02, 0), _emit(Color("e6f0ff"), 0.9))
+		_annex_light(root, e + Vector3(0, ANNEX_H - 0.35, 0), Color("dfe9ff"), 1.6, 5.5)
+	# Where everyone goes (world). Rook leans on the lockers facing the
+	# bench. Three of the 77th's named clones from the bunk room, helmets off
+	# (they go with the bunk room's clones, info.lock_crew): Crowe sits on the
+	# bench with his helmet beside him, Finch stands by an open locker with
+	# his on the floor by his boots, turned to the room, Looker stands by the
+	# bench end where he put his down.
+	var rook_at := Vector3(LOCK_X.y - 0.52 - 0.17, 0, LOCK_Z.x + 0.45 + 0.5 * 0.6)
+	var sit_at := bench_at + Vector3(0, 0, 0.5)
+	var open1: Transform3D = open_ones[0] if not open_ones.is_empty() else Transform3D.IDENTITY
+	var stand_at := Vector3(LOCK_X.y - 0.26 - 0.85, 0, LOCK_Z.x + 0.45 + 5 * 0.6)
+	var lk_at := Vector3(LOCK_X.x + 1.0, 0, LOCK_Z.y - 1.1)
+	var W := func(v: Vector3) -> Vector3: return _xf(pivot, Transform3D(Basis.IDENTITY, v)).origin
+	# [who, where, what he faces, clip, his helmet (where, yaw)]
+	var crew := [
+		["crowe", sit_at, sit_at + Vector3(-1, 0, 0), "sitting_idle", bench_at + Vector3(0, 0.43, -0.25), 0.9],
+		["finch", stand_at, Vector3(lx, 0, lz - 1.0), "unarmed_idle", stand_at + Vector3(0.1, 0, -0.55), -0.6],
+		["looker", lk_at, Vector3(lx, 0, lz), "gest/idle_neutral", bench_at + Vector3(0.02, 0.43, 1.3), 2.4],
+	]
+	info.lock_crew = []
+	var helmets := []
+	for c in crew:
+		info.lock_crew.append({"who": c[0], "at": W.call(c[1]), "face": W.call(c[2]), "anim": c[3], "bare": true})
+		helmets.append([c[0], W.call(c[4]), float(c[5])])
+	info.lock_spots = {
+		"rook": {"at": W.call(rook_at), "face": W.call(rook_at + Vector3(-1, 0, 0))},
+		# [whose, where (world), yaw]: on the bench, on the floor.
+		"helmets": helmets,
+		"lockers": W.call(Vector3(LOCK_X.y - 0.26, 0, lz)),
+		"lockers_len": ll,
+	}
+	info.lock_open = open1
+
+
 static func _wall_slab(root: Node3D, info: Dictionary, a: Vector3, b: Vector3, mat: Material) -> void:
 	var mid := (a + b) / 2.0
 	var len := a.distance_to(b)

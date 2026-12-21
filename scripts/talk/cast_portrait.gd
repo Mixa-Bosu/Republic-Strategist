@@ -23,7 +23,9 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	vp.size = px
 	c.add_child(vp)
 	var info := Cast.info(char_id)
-	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") else String(info.get("look", "")), framing)
+	# The bunk room's named clones have no "look" entry: their own paint too
+	# (v0.54; they showed a plain trooper before), helmet off in the lockers.
+	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") or Cast.BUNK.has(char_id) else String(info.get("look", "")), framing)
 	if c.rig != null and Cast.CAST.has(char_id):
 		c.rig.stage(char_id)   # Casper's idle clip, not a code pose (v0.36)
 	if not live:
@@ -32,6 +34,20 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 			await c.get_tree().create_timer(0.35).timeout
 			if is_instance_valid(vp):
 				vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
+	return c
+
+
+## Any clone's live portrait from his look (v0.54: a clone of yours talking,
+## helmet off or on, as he really is).
+static func make_look(look: String, px: int) -> CastPortrait:
+	var c := CastPortrait.new()
+	c.stretch = true
+	c.custom_minimum_size = Vector2(px, px)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.size = Vector2i(px, px)
+	c.add_child(vp)
+	c.rig = stage(vp, look, "head")
 	return c
 
 

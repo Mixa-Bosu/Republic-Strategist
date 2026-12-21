@@ -91,12 +91,16 @@ const GUESTS := {
 ## number of the trooper who is him: he only shows once that trooper has
 ## arrived (Halves and Dumpling come with the Steadfast, still under their
 ## old names Vulpes and Husk in the army) and is gone if that trooper falls.
-## Looks: the sheets from the 77th threads ("77_<paint>_*.jpg").
+## Looks: the sheets from the 77th threads ("77_<paint>_*.jpg"). Each one's
+## own haircut (v0.54, Casper: "give them unique hair for each of the guys
+## in there"), seen when his helmet is off in the locker room: Crowe a
+## mohawk like a crow's crest and stubble, Finch a loud quiff, Looker an
+## officer's slick and a goatee.
 const BUNK := {
 	# Pte Crowe (approved Dec 20): crow-black folded wings on both bells,
 	# crow-black lower legs and mouth plate.
 	"crowe": {"name": "Private Crowe", "short": "Pte Crowe", "rank": "private", "role": "Rifleman",
-		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {}},
+		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {"hair": "clone_hair_irok", "face": "fhair1_reference"}},
 	# Medic Plasma (xVelken's sheet, v1 Dec 20): blue-grey and gold split
 	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
 	# given yet.
@@ -108,11 +112,11 @@ const BUNK := {
 		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"antenna": true}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
 	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
-		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up"}},
+		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
 	# Lt Looker (Casper, Dec 20): Hagen's officer look with helmet comms and
 	# his kama; no rangefinder, pauldron or strap.
 	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
-		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true}},
+		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true, "hair": "hair_slick", "face": "fhair_goatee"}},
 	# Captain Uro: his sheet in gold and blue-grey, kama, dark visor,
 	# rangefinder up, rank plate. Casper (Dec 21, v0.53): a Captain, Minks's
 	# 2IC and Dawnbreaker Company's commander; Minks commands the 77th.
@@ -129,13 +133,24 @@ const BUNK := {
 
 ## How a story clone looks right now (v0.25): his 5th Fleet kit (v0.37), his rank's gear and
 ## anything you changed in the Armoury. Before he's in your army (or after he
-## falls) it's the look from his cast sheet.
-static func look_of(id: String) -> String:
+## falls) it's the look from his cast sheet. Helmet off if he's in `bare`,
+## unless helmet_on (his helmet lying about).
+static func look_of(id: String, helmet_on := false) -> String:
 	var t: Dictionary = Game.cast_trooper(id)
 	if t.is_empty():
 		var ci := info(id)
 		t = {"cast": id, "rank": String(ci.get("rank", "private")), "role": String(ci.get("role", ""))}
+	if bare.has(id) and not helmet_on:
+		t = t.duplicate()
+		var body: Dictionary = (t.get("body", {}) as Dictionary).duplicate()
+		body.helmet = false
+		t.body = body
 	return TrooperRig.look_for(t)
+
+
+## Who has his helmet off where you find him (the locker room, v0.54): his
+## dialogue portrait shows him as he stands. Set by the command room.
+static var bare := {}
 
 
 ## Where they stand in the command room (hub). Vale and Chime only live here

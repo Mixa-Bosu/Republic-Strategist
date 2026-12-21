@@ -19,6 +19,8 @@ signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
 signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
+signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider (v0.54)
+signal hangar_requested     # the hangar deck's console: your ships (v0.54)
 signal story_requested
 signal space_requested(key: String)
 signal defence_requested(pid: String)
@@ -164,6 +166,11 @@ var _back_btn: Button
 var _step_cd := 0.0
 var _view_t := 0.0                 # seconds into the glide
 var _door_open := 0.0              # the side door: 0 shut, 1 open
+var _deck := "hub"                 # where you are on foot (v0.54): "hub" (the war room and the corridor) or "cockpit"
+var _decks := {}                   # deck -> ShipDecks info (floor plan, lift, ...)
+var _lifting := false              # riding the lift: the walker waits
+var _fade: ColorRect               # the ride's dip to black
+var _hunker_spots := {}            # "hub" / "cockpit" -> [where, facing]
 var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77th's named clones in the bunk room
 var _bunk_key := ""
 
@@ -219,6 +226,8 @@ func _build_room() -> void:
 	add_child(top)
 
 	_dressing = RoomDressing.build(self)
+	_decks["cockpit"] = ShipDecks.build_cockpit(self)
+	_decks["hangar"] = ShipDecks.build_hangar(self)
 	_hum = Sfx.loop("room_hum", self)
 
 	var table := Models.load_model(HOLOTABLE_MODELS)
@@ -263,22 +272,32 @@ func _build_room() -> void:
 		add_child(tech)
 		tech.look_at(tech.position + to_wall, Vector3.UP, true)
 		_crew[e[0]] = tech
+		if e[0] == "torque":
+			_bell_hub = tech.transform   # his console, aboard the Bastion
 	# Cider by the supply corner with his rifle idle and, since v0.40.1, the
 	# DC-15S to go with it (Casper: "hes holding air right now"), and Marker
 	# on a crate beside him: sitting, and now and then turning to talk to him.
+	# v0.54 (Casper): they've moved to the medbay at the end of the corridor,
+	# Cider "chilling" between the beds and Marker on the first bed's edge
+	# yapping at him ("theyre buddies and marker yaps to cider a ton").
+	var med: Dictionary = _dressing.get("med_spots", {})
 	var o3 := RoomDressing.wall_out(3)
 	var l3 := RoomDressing.wall_along(3)
-	var sully_at := o3 * (R - 2.35) + l3 * -0.55
-	var pike_at := o3 * (R - 2.15) + l3 * 0.45   # round 2: clear of the side door
-	var medic := _hub_rig("pike", pike_at, Vector3.ZERO.lerp(sully_at, 0.3), true)
+	var sully_at: Vector3 = med.sully.at if not med.is_empty() else o3 * (R - 2.35) + l3 * -0.55
+	var pike_at: Vector3 = med.pike.at if not med.is_empty() else o3 * (R - 2.15) + l3 * 0.45
+	var medic := _hub_rig("pike", pike_at, sully_at, true)
 	medic.anim_set = "hub"
 	medic.anim = "rifle_idle"
-	var sully := _hub_rig("sully", sully_at, Vector3.ZERO.lerp(pike_at, 0.45))
+	var sully := _hub_rig("sully", sully_at, med.sully.face if not med.is_empty() else pike_at)
 	sully.anim_set = "hub"
-	sully.anim_cycle = [["sitting_idle", 14.0, 26.0], ["sitting_talking", 9.0, 15.0]]
+	sully.anim_cycle = MARKER_CHATTY.duplicate(true)
 	var to_pike := sully.transform.basis.inverse() * (pike_at - sully_at)
-	sully.talk_turn = rad_to_deg(atan2(to_pike.x, to_pike.z)) * 0.75
-	_crate(sully.transform)
+	sully.talk_turn = clampf(rad_to_deg(atan2(to_pike.x, to_pike.z)), -70.0, 70.0) * 0.75
+	if med.is_empty():
+		_crate(sully.transform)
+	else:
+		_annex_layer.call_deferred(medic)
+		_annex_layer.call_deferred(sully)
 	# Hunker at the window: bored, then just standing, and round again, with
 	# the stars in front of him.
 	var o0 := RoomDressing.wall_out(0)
@@ -286,14 +305,29 @@ func _build_room() -> void:
 	var pilot := _hub_rig("hunker", hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8)
 	pilot.anim_set = "hub"
 	pilot.anim_cycle = [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]
+	# Since v0.54 he lives in the cockpit once you're aboard the Mixoo-1 (the
+	# lift is locked aboard the Bastion, so he waits at the window then).
+	var ck: Dictionary = _decks.cockpit
+	var seat_at: Vector3 = (ck.root as Node3D).position + ShipDecks.PILOT
+	_hunker_spots = {"hub": [hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8],
+		"cockpit": [seat_at, seat_at + Vector3(0.6, 0, 1.6) - ShipDecks.PILOT + Vector3(0, 0, 0)]}
 	# Rook leans with his back to the right-hand wall, one boot up on it, in
 	# the gap beside the console (the clip puts his back just in front of
 	# where he stands).
 	var out6 := RoomDressing.wall_out(6)
 	var rook_at := out6 * (R - 0.17) + RoomDressing.wall_along(6) * RoomDressing.LEAN_AT
-	var arc := _hub_rig("rook", rook_at, rook_at - out6)
+	var rook_face := rook_at - out6
+	# v0.54: he leans on the lockers in the armoury locker room instead (the
+	# crew spread round the ship so you meet them one at a time).
+	var lock: Dictionary = _dressing.get("lock_spots", {})
+	if not lock.is_empty():
+		rook_at = lock.rook.at
+		rook_face = lock.rook.face
+	var arc := _hub_rig("rook", rook_at, rook_face)
 	arc.anim_set = "hub"
 	arc.anim = "leaning"
+	if not lock.is_empty():
+		_annex_layer.call_deferred(arc)
 	# Soi: the one with nothing to do, by the crew bank.
 	var o2 := RoomDressing.wall_out(2)
 	var soi_at := o2 * (R - 2.1) + RoomDressing.wall_along(2) * -1.4
@@ -315,6 +349,7 @@ func _build_room() -> void:
 	_walk.walls = _dressing.walls
 	_walk.boxes = _dressing.boxes.duplicate()
 	_walk.floor_at = RoomDressing.floor_at
+	_set_deck("hub")
 	# The room's lights stay out of the bunk room and corridor behind the
 	# side door: no shadows here, so they'd shine through its walls.
 	var annex: Node3D = _dressing.get("annex")
@@ -511,6 +546,8 @@ func _process(delta: float) -> void:
 			if is_instance_valid(l):
 				l.add_theme_color_override("font_color", fc.lightened(0.15))
 	RoomDressing.animate(_dressing, _time)
+	if _deck == "cockpit" or _lifting:
+		RoomDressing.animate(_decks.cockpit, _time)
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
@@ -832,11 +869,71 @@ func _refresh_crew() -> void:
 	# Down in the canyon on Anaxes, the window shows the outside (v0.53).
 	RoomDressing.set_outside(_dressing, Prologue.step() in ["outpost", "foothold", "runner", "skies"])
 	_build_bunkers()
+	_place_hunker()
+	_place_bell()
+	_refresh_medbay()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
 		(_crew[id] as Node3D).visible = not Game.cast_dead(id) and not Envoy.away(String(id))
 	_apply_moods()
 	_refresh_hc()
+
+
+## Marker with Cider about: talking his ear off. Without him: quiet (Casper:
+## "if cider dies i want marker to not talk as much").
+const MARKER_CHATTY := [["sitting_talking", 12.0, 20.0], ["sitting_idle", 5.0, 9.0]]
+const MARKER_QUIET := [["sitting_idle", 30.0, 50.0], ["sitting_talking", 3.0, 5.0]]
+var _med_stand_in: TrooperRig      # a medic of yours in Cider's place once he's gone
+var _med_stand_in_uid := -1
+
+
+## If Cider has fallen, one of your medics takes his place in the medbay, and
+## Marker goes quiet.
+func _refresh_medbay() -> void:
+	var med: Dictionary = _dressing.get("med_spots", {})
+	if med.is_empty() or not _crew.has("sully"):
+		return
+	var gone := Game.cast_dead("pike")
+	var sully: TrooperRig = _crew["sully"]
+	var want: Array = MARKER_QUIET if gone else MARKER_CHATTY
+	if sully.anim_cycle != want:
+		sully.play_cycle(want, 0.8)
+	var t := _medbay_medic() if gone else {}
+	var uid := int(t.get("uid", -1))
+	if uid == _med_stand_in_uid:
+		return
+	_med_stand_in_uid = uid
+	if _med_stand_in:
+		_med_stand_in.queue_free()
+		_med_stand_in = null
+	if t.is_empty():
+		return
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, TrooperRig.look_for(t), true)
+	rig.position = med.pike.at
+	rig.anim_set = "hub"
+	rig.anim = "rifle_idle"
+	add_child(rig)
+	var face: Vector3 = med.sully.at
+	rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
+	rig.set_meta("trooper", t)
+	_annex_layer.call_deferred(rig)
+	_med_stand_in = rig
+
+
+## The medic who runs the medbay after Cider: one of your living medics, the
+## longest-serving first.
+func _medbay_medic() -> Dictionary:
+	var best := {}
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if String(t.get("cast", "")) != "" or not "medic" in String(t.get("role", "")).to_lower():
+					continue
+				if best.is_empty() or int(t.get("uid", 0)) < int(best.get("uid", 0)):
+					best = t
+	return best
 
 
 ## The crew who stand on their own (the rest lean on a wall, sit on a crate or
@@ -861,7 +958,7 @@ func _mood_clip(id: String) -> String:
 func _apply_moods() -> void:
 	var rigs := []
 	for id in MOOD_FREE:
-		if _crew.has(id):
+		if _crew.has(id) and not bool((_crew[id] as Node3D).get_meta("seated", false)):
 			rigs.append([id, _crew[id]])
 	for b in _bunkers:
 		if not String(b.spot.anim).begins_with("sitting"):
@@ -992,13 +1089,17 @@ func _hover_hub() -> void:
 ## (Marker's crate sits under his circle). Rebuilt every frame: the crew
 ## come and go.
 func _walk_obstacles() -> void:
-	var c := [[Vector2.ZERO, 1.12]]
+	var c := [[Vector2.ZERO, 1.12]] if _deck == "hub" else []
+	var floor_y := _deck_y()
 	for id in _crew:
 		var rig: Node3D = _crew[id]
-		if rig.visible:
+		if rig.visible and absf(rig.position.y - floor_y) < 3.0:
 			c.append([Vector2(rig.position.x, rig.position.z), 0.3])
 	for b in _bunkers:
-		c.append([Vector2(b.rig.position.x, b.rig.position.z), 0.3])
+		if absf((b.rig as Node3D).position.y - floor_y) < 3.0:
+			c.append([Vector2(b.rig.position.x, b.rig.position.z), 0.3])
+	if _med_stand_in and _deck == "hub":
+		c.append([Vector2(_med_stand_in.position.x, _med_stand_in.position.z), 0.3])
 	_walk.circles = c
 
 
@@ -1027,17 +1128,18 @@ func _walk_process(delta: float) -> void:
 	if walking and not busy and not _moving_view and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		input.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-	if walking:
+	if walking and not _lifting:
 		_walk_obstacles()
 		if _walk.step(input, delta):
 			Sfx.play("step", -17.0, 0.12, 0.85)
 	_glide(delta)
 	_side_door(delta)
 	_wave_hello()
-	# Off out in the corridor or the bunk room (nobody's looking at it), and
-	# while the intel is closed to you.
+	_hunker_hail()
+	# Off out in the corridor or the bunk room (nobody's looking at it), up
+	# in the cockpit, and while the intel is closed to you.
 	var out := (walking and _walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8) \
-		or (_intel_closed() and _holocall == null)
+		or (_intel_closed() and _holocall == null) or _deck != "hub"
 	if holo.visible == out:
 		holo.visible = not out
 	_apply_view()
@@ -1112,7 +1214,7 @@ func enter_table() -> void:
 	if not walking:
 		return
 	if _intel_closed():
-		toast("Cmdr. Minks: \"Not yet, sir. Command's orders: the intel stays closed to you for now.\"")
+		Game.speak.emit("minks", "Not yet, sir. Command's orders: the intel stays closed to you for now.", "")
 		return
 	walking = false
 	_free_cursor = false
@@ -1130,6 +1232,7 @@ func enter_table() -> void:
 func leave_table() -> void:
 	if walking:
 		return
+	_set_deck("hub")
 	walking = true
 	_free_cursor = false
 	_walk_obstacles()
@@ -1150,6 +1253,7 @@ func walk_from_door() -> void:
 	walking = true
 	_moving_view = false
 	_free_cursor = false
+	_set_deck("hub")
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
 	_walk.pitch = -0.06
@@ -1160,17 +1264,268 @@ func walk_from_door() -> void:
 
 ## The side door slides open as you walk up to it and shuts behind you.
 func _side_door(delta: float) -> void:
-	var sd: Dictionary = _dressing.get("side_door", {})
-	if sd.is_empty():
+	for key in ["side_door", "med_door"]:
+		var sd: Dictionary = _dressing.get(key, {})
+		if sd.is_empty():
+			continue
+		var at: Vector3 = sd.at
+		var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == "hub"
+		var was := float(sd.get("k", 0.0))
+		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
+		sd.k = now
+		if key == "side_door":
+			_door_open = now
+		if (was == 0.0 and now > 0.0) or (was == 1.0 and now < 1.0):
+			Sfx.play("door", -14.0, 0.08)
+		var k := now * now * (3.0 - 2.0 * now)
+		(sd.leaf as Node3D).position.x = lerpf(float(sd.closed), float(sd.open), k)
+
+
+# ================================================================ the lift and the decks (v0.54)
+
+## Aboard the Bastion (the setup) the lift stays locked: the cockpit is the
+## Mixoo-1's (Casper: "the lift can stay locked yeah").
+func lift_locked() -> bool:
+	return Prologue.step() in ["rescue", "setup", "sabotage"]
+
+
+func _lift_of(deck: String) -> Dictionary:
+	if deck == "hub":
+		return _dressing.get("lift", {})
+	return (_decks.get(deck, {}) as Dictionary).get("lift", {})
+
+
+func _deck_y() -> float:
+	return 0.0 if _deck == "hub" else float((_decks[_deck] as Dictionary).y)
+
+
+func _lift_label(to: String) -> String:
+	if lift_locked():
+		return "LIFT LOCKED"
+	match to:
+		"cockpit":
+			return "LIFT UP  ·  COCKPIT"
+		"hangar":
+			return "LIFT DOWN  ·  HANGAR" if _decks.has("hangar") else "HANGAR (SEALED)"
+		_:
+			return "LIFT UP  ·  WAR ROOM" if _deck_y() < 0.0 else "LIFT DOWN  ·  WAR ROOM"
+
+
+## Put the walker on a deck: its floor plan and floor height.
+func _set_deck(deck: String) -> void:
+	_deck = deck
+	if deck == "hub":
+		_walk.walls = _dressing.walls
+		_walk.boxes = _dressing.boxes.duplicate()
+		_walk.floor_at = RoomDressing.floor_at
+	else:
+		var d: Dictionary = _decks[deck]
+		var y := float(d.y)
+		_walk.walls = d.walls
+		_walk.boxes = d.boxes
+		_walk.floor_at = func(_p: Vector2) -> float: return y
+	for k in _decks:
+		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
+	_walk_obstacles()
+
+
+## Take the lift: the doors open, you step in and turn round, they shut, a
+## short ride (a dip to black), and you step out on the other deck.
+func ride_lift(to: String) -> void:
+	if _lifting or not walking:
 		return
-	var at: Vector3 = sd.at
-	var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking
-	var was := _door_open
-	_door_open = move_toward(_door_open, 1.0 if near else 0.0, delta / 0.6)
-	if (was == 0.0 and _door_open > 0.0) or (was == 1.0 and _door_open < 1.0):
-		Sfx.play("door", -14.0, 0.08)
-	var k := _door_open * _door_open * (3.0 - 2.0 * _door_open)
-	(sd.leaf as Node3D).position.x = lerpf(float(sd.closed), float(sd.open), k)
+	if lift_locked():
+		Sfx.play("ui_click", -8.0)
+		toast("Lift locked: the Bastion's crew are running checks.")
+		return
+	if not _decks.has(to) and to != "hub":
+		Sfx.play("ui_click", -8.0)
+		toast("Hangar deck sealed for now.")
+		return
+	var from: Dictionary = _lift_of(_deck)
+	var dest: Dictionary = _lift_of(to)
+	if from.is_empty() or dest.is_empty():
+		return
+	_lifting = true
+	_tag.hide()
+	_walk_prompt.hide()
+	for k in _decks:
+		((_decks[k] as Dictionary).root as Node3D).visible = true
+	if _fade == null:
+		_fade = ColorRect.new()
+		_fade.color = Color.BLACK
+		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_walk_ui.get_parent().add_child(_fade)
+	_fade.modulate.a = 0.0
+	_fade.show()
+	Sfx.play("console_beeps", -12.0)
+	var p0 := _walk.pos
+	var yaw0 := _walk.yaw
+	var pitch0 := _walk.pitch
+	var car: Vector3 = from.car
+	car.y = p0.y
+	var tw := create_tween()
+	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_method(func(k: float): ShipDecks.set_doors(from, k), 0.0, 1.0, 0.7)
+	tw.tween_method(func(k: float):
+		var e := k * k * (3.0 - 2.0 * k)
+		_walk.pos = p0.lerp(car, e)
+		_walk.yaw = lerp_angle(yaw0, float(from.out_yaw), e)
+		_walk.pitch = lerpf(pitch0, -0.04, e), 0.0, 1.0, 1.5)
+	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_method(func(k: float): ShipDecks.set_doors(from, 1.0 - k), 0.0, 1.0, 0.7)
+	tw.tween_callback(func(): Sfx.play("gear_click", -8.0))
+	tw.tween_method(func(k: float): _fade.modulate.a = k, 0.0, 1.0, 0.6)
+	tw.tween_callback(func():
+		_set_deck(to)
+		var c2: Vector3 = dest.car
+		c2.y = _deck_y()
+		_walk.pos = c2
+		_walk.yaw = float(dest.out_yaw)
+		_walk.pitch = -0.04
+		Sfx.play("console_beeps", -14.0))
+	tw.tween_interval(0.5)
+	tw.tween_method(func(k: float): _fade.modulate.a = 1.0 - k, 0.0, 1.0, 0.6)
+	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_method(func(k: float): ShipDecks.set_doors(dest, k), 0.0, 1.0, 0.7)
+	var c3: Vector3 = dest.car
+	var out: Vector3 = dest.step
+	tw.tween_method(func(k: float):
+		var e := k * k * (3.0 - 2.0 * k)
+		var y := _deck_y()
+		_walk.pos = Vector3(c3.x, y, c3.z).lerp(Vector3(out.x, y, out.z), e), 0.0, 1.0, 1.1)
+	tw.tween_callback(func():
+		_lifting = false
+		_fade.hide()
+		_set_deck(to)
+		if to == "cockpit":
+			Game.flags["cockpit_seen"] = true
+		Sfx.play("door", -12.0, 0.05))
+	tw.tween_method(func(k: float): ShipDecks.set_doors(dest, 1.0 - k), 0.0, 1.0, 0.7)
+
+
+## Hunker: at the war room's window aboard the Bastion, in the Mixoo-1's
+## pilot seat after (v0.54).
+func _place_hunker() -> void:
+	if not _crew.has("hunker") or _hunker_spots.is_empty():
+		return
+	var rig: TrooperRig = _crew["hunker"]
+	var up := not lift_locked()
+	if bool(rig.get_meta("seated", false)) == up and rig.has_meta("placed"):
+		return
+	rig.set_meta("placed", true)
+	rig.set_meta("seated", up)
+	var spot: Array = _hunker_spots["cockpit" if up else "hub"]
+	var at: Vector3 = spot[0]
+	var face: Vector3 = spot[1]
+	rig.position = at
+	rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
+	if up:
+		rig.play_cycle([["sitting_idle", 14.0, 26.0], ["sitting_talking", 8.0, 14.0]], 0.2)
+		rig.talk_turn = 15.0
+	else:
+		rig.play_cycle([["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]], 0.2)
+		rig.talk_turn = 0.0
+	_base_moves.erase("hunker")
+
+
+# ================================================================ the locker room (v0.54)
+
+## Crowe, Finch and Looker change in the locker room with their helmets off
+## (Casper: "make them take their helmets off, give them unique hair for each
+## of the guys in there"). They're built with the bunk room's clones
+## (_build_bunkers, spots with "bare"); each one's helmet lies where he put it.
+var _talking_trooper: TrooperRig = null   # who say_trooper's lines belong to (the medbay medic)
+
+
+## A clone's helmet on its own, off a rig (the mesh in its rest pose, the
+## paint it wears), sitting on y = 0 at its own origin.
+func _loose_helmet(look: String) -> Node3D:
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, false)
+	var holder := Node3D.new()
+	var found := false
+	for n in rig.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var nm := String(mi.name).to_lower().trim_suffix("_smd")
+		# The helmet and what sits on it (Finch's binoculars, Looker's comms).
+		var on_helmet: bool = Bodygroups.MESHES.has(nm) and (Bodygroups.MESHES[nm] as Array).size() > 2 and Bodygroups.MESHES[nm][2] == "*"
+		if not (nm in Bodygroups.HELMETS or on_helmet) or not mi.visible or mi.mesh == null:
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = mi.mesh
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m != null:
+				copy.set_surface_override_material(i, m)
+		# Its place in the rig, without the skeleton.
+		var xf := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != null and p != rig:
+			if p is Node3D:
+				xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		copy.transform = xf
+		holder.add_child(copy)
+		found = true
+	rig.queue_free()   # free() here spams "material is null" (shared paint)
+	if not found:
+		holder.free()
+		return null
+	# Sit it on the ground: its lowest point on y = 0, centred.
+	var box := AABB()
+	var first := true
+	for c in holder.get_children():
+		var b: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var out := Node3D.new()
+	out.name = "LooseHelmet"
+	out.set_meta("loose_helmet", true)
+	out.add_child(holder)
+	holder.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	return out
+
+
+## Pte Bell (hub id torque): at his console in the war room aboard the
+## Bastion, then down in the hangar keeping the gunship ready (v0.54, the
+## crew spread over the ship so you meet them one at a time).
+var _bell_hub := Transform3D.IDENTITY
+
+func _place_bell() -> void:
+	if not _crew.has("torque") or not _decks.has("hangar"):
+		return
+	var rig: TrooperRig = _crew["torque"]
+	var down := not lift_locked()
+	if bool(rig.get_meta("hangar", false)) == down and rig.has_meta("placed"):
+		return
+	rig.set_meta("placed", true)
+	rig.set_meta("hangar", down)
+	if down:
+		var sp: Dictionary = (_decks.hangar as Dictionary).bell
+		var at: Vector3 = sp.at
+		var face: Vector3 = sp.face
+		rig.pose = ""
+		rig.position = at
+		rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
+		rig.anim_set = "hub"
+		rig.play_cycle([["standing", 12.0, 20.0], ["unarmed_idle", 8.0, 14.0], ["bored", 6.0, 10.0]], 0.2)
+	else:
+		rig.anim_cycle = []
+		rig.pose = "console"
+		rig.transform = _bell_hub
+
+
+## Once you're aboard the Mixoo-1, Hunker calls down from the cockpit (once)
+## and the crew point you up there until you've been (Casper: "the guys tell
+## you to go up to the cockpit as Hunker will show you the ropes for space
+## battles ... and hunker says you should come up and say hi").
+func _hunker_hail() -> void:
+	if lift_locked() or bool(Game.flags.get("cockpit_hail", false)) or not walking or _deck != "hub":
+		return
+	Game.flags["cockpit_hail"] = true
+	Sfx.play("radio_b", -10.0)
+	Game.speak.emit("hunker", "I'm up in the cockpit, sir! Come up and say hi. Lift's at the back of the war room.", "on the comm")
 
 
 # ================================================================ the bunk room
@@ -1183,6 +1538,12 @@ func _build_bunkers() -> void:
 	var spots: Array = _dressing.get("bunk_spots", [])
 	if spots.is_empty():
 		return
+	# The locker room's three have their helmets off (v0.54): their looks
+	# and portraits show it.
+	Cast.bare.clear()
+	for sp in spots:
+		if bool(sp.get("bare", false)):
+			Cast.bare[String(sp.who)] = true
 	var here := []   # [id, his trooper or {}, spot]
 	for sp in spots:
 		var id := String(sp.get("who", ""))
@@ -1201,6 +1562,8 @@ func _build_bunkers() -> void:
 	_bunk_key = key
 	for b in _bunkers:
 		(b.rig as Node3D).queue_free()
+		if b.get("helmet") != null and is_instance_valid(b.helmet):
+			(b.helmet as Node3D).queue_free()
 	_bunkers = []
 	for e in here:
 		var id: String = e[0]
@@ -1213,7 +1576,18 @@ func _build_bunkers() -> void:
 		var face: Vector3 = sp.face
 		rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
 		_annex_layer.call_deferred(rig)
-		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1]})
+		# His helmet where he put it down: on the bench, on the floor.
+		var hm: Node3D = null
+		if bool(sp.get("bare", false)):
+			for h in _dressing.get("lock_spots", {}).get("helmets", []):
+				if String(h[0]) == id:
+					hm = _loose_helmet(Cast.look_of(id, true))
+					if hm:
+						add_child(hm)
+						hm.position = h[1]
+						hm.rotation.y = float(h[2])
+						_annex_layer.call_deferred(hm)
+		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm})
 
 
 ## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
@@ -1258,6 +1632,8 @@ func _table_now() -> void:
 	walking = false
 	_moving_view = false
 	_free_cursor = false
+	if _deck != "hub":
+		_set_deck("hub")
 	holo.visible = true
 	_update_camera()
 	_set_mode_ui()
@@ -1312,12 +1688,30 @@ func crew_says(who: String, text: String) -> void:
 	if not visible:
 		return
 	var rig := crew_rig(who)
-	if rig != null:
+	if rig != null and can_gesture(rig):
 		rig.gesture(GesturePick.for_line(text), 0.35)
+
+
+## Only a clone on his own two feet gestures: not one sitting (a seat, a crate,
+## a bunk), leaning on a wall or with his hands on the table (the gestures are
+## all standing ones and would pull him off his prop).
+static func can_gesture(rig: TrooperRig) -> bool:
+	if not rig.hand_targets.is_empty() or rig.pose != "":
+		return false
+	var clips: Array = [rig.anim]
+	for e in rig.anim_cycle:
+		clips.append(e[0])
+	for c in clips:
+		var n := String(c)
+		if n.begins_with("sitting") or n.begins_with("leaning") or n == "laying" or n.ends_with("/laying"):
+			return false
+	return true
 
 
 ## A clone standing in the hub or the bunk room, or null.
 func crew_rig(id: String) -> TrooperRig:
+	if id == "" and _talking_trooper:
+		return _talking_trooper   # the medbay medic or a locker room clone (say_trooper)
 	if _crew.has(id) and _crew[id] is TrooperRig:
 		return _crew[id]
 	for b in _bunkers:
@@ -1341,8 +1735,10 @@ func _wave_hello() -> void:
 		if rig == null or not rig.visible:
 			continue
 		var to := rig.global_position - _walk.pos
+		if absf(to.y) > 3.0:
+			continue
 		to.y = 0.0
-		if to.length() < 3.2 and to.normalized().dot(_walk.forward()) > 0.5:
+		if to.length() < 3.2 and to.normalized().dot(_walk.forward()) > 0.5 and can_gesture(rig):
 			_waved[id] = true
 			rig.gesture("gest/happy_hand" if randf() < 0.5 else "gest/acknowledging", 0.4)
 
@@ -1362,6 +1758,23 @@ func _interact() -> void:
 		"table":
 			enter_table()
 		_:
+			if _look_at.begins_with("lift:"):
+				ride_lift(_look_at.substr(5))
+				return
+			if _look_at == "lockers":
+				armoury_requested.emit()
+				return
+			if _look_at == "hangar_console":
+				hangar_requested.emit()
+				return
+			if _look_at == "gunship":
+				army_requested.emit()
+				return
+			if _look_at == "medic":
+				_talking_trooper = _med_stand_in
+				# The medic who took over from Cider (v0.54): his own box.
+				medic_talk_requested.emit(_med_stand_in.get_meta("trooper", {}))
+				return
 			if _look_at.begins_with("bunk:"):
 				# A real talk with the bunk room's clones too (v0.53, Casper).
 				var b := _bunker(_look_at.substr(5))
@@ -1384,9 +1797,26 @@ func _walk_look() -> void:
 	var d := -_camera.global_transform.basis.z
 	var best := HubWalk.REACH
 	var t := HubWalk.ray_cylinder(o, d, Vector3.ZERO, 1.12, 1.62)
-	if t >= 0.0 and t < best:
+	if t >= 0.0 and t < best and _deck == "hub":
 		best = t
 		_look_at = "table"
+	for pn in _lift_of(_deck).get("panels", []):
+		var tp := HubWalk.ray_cylinder(o, d, pn.at, 0.3, 0.7)
+		if tp >= 0.0 and tp < best:
+			best = tp
+			_look_at = "lift:" + String(pn.to)
+	if _deck == "hangar":
+		# The deck officer's console (your ships) and the gunship herself.
+		var hg: Dictionary = _decks.hangar
+		var tc := HubWalk.ray_cylinder(o, d, hg.console - Vector3(0, 1.0, 0), 0.8, 2.6)
+		if tc >= 0.0 and tc < best:
+			best = tc
+			_look_at = "hangar_console"
+		var gp: Vector3 = hg.root.position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
+		var tg := HubWalk.ray_cylinder(o, d, gp, 2.4, 4.5)
+		if tg >= 0.0 and tg < best + 0.6 and _look_at == "":
+			best = tg
+			_look_at = "gunship"
 	if _crew_talkable():
 		for id in _crew:
 			var rig: Node3D = _crew[id]
@@ -1402,6 +1832,32 @@ func _walk_look() -> void:
 		if tb >= 0.0 and tb < best:
 			best = tb
 			_look_at = "bunk:%s" % b.id
+	if _deck == "hub" and not _dressing.get("lock_spots", {}).is_empty():
+		var ls: Dictionary = _dressing.lock_spots
+		var tl := HubWalk.ray_cylinder(o, d, ls.lockers, 0.9, 2.1)
+		if tl >= 0.0 and tl < best and _look_at == "":
+			best = tl
+			_look_at = "lockers"
+	if _look_at == "lockers":
+		_tag.hide()
+		_walk_prompt_text.text = "LOCKERS  ·  ARMOURY"
+		_walk_prompt.show()
+		return
+	if _med_stand_in and _deck == "hub" and _crew_talkable():
+		var tm := HubWalk.ray_cylinder(o, d, _med_stand_in.global_position, 0.34, 1.85)
+		if tm >= 0.0 and tm < best:
+			best = tm
+			_look_at = "medic"
+	if _look_at == "medic":
+		var mt: Dictionary = _med_stand_in.get_meta("trooper", {})
+		var rank := String(mt.get("rank", "private"))
+		_walk_prompt.hide()
+		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tag.show_custom("medic", (("%s %s" % [Ranks.info(rank).short, mt.get("name", "Medic")]) if rank != "private" else String(mt.get("name", "Medic"))), "MEDIC  ·  E to talk")
+		_tag.reset_size()
+		var mh := _camera.unproject_position(_med_stand_in.global_position + Vector3(0, 1.97, 0))
+		_tag.position = mh - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
+		return
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
 		_walk_prompt.hide()
@@ -1415,6 +1871,18 @@ func _walk_look() -> void:
 	if _look_at == "table":
 		_tag.hide()
 		_walk_prompt_text.text = "HOLOTABLE (LOCKED)" if _intel_closed() else "USE THE HOLOTABLE"
+		_walk_prompt.show()
+	elif _look_at.begins_with("lift:"):
+		_tag.hide()
+		_walk_prompt_text.text = _lift_label(_look_at.substr(5))
+		_walk_prompt.show()
+	elif _look_at == "hangar_console":
+		_tag.hide()
+		_walk_prompt_text.text = "HANGAR  ·  YOUR SHIPS"
+		_walk_prompt.show()
+	elif _look_at == "gunship":
+		_tag.hide()
+		_walk_prompt_text.text = "LAAT/I  ·  YOUR DETACHMENTS"
 		_walk_prompt.show()
 	elif _look_at != "":
 		_walk_prompt.hide()
@@ -1431,6 +1899,8 @@ func _walk_look() -> void:
 
 ## How tall a hub clone stands (Marker sits on his crate).
 func _crew_height(id: String) -> float:
+	if id == "hunker" and bool((_crew[id] as Node3D).get_meta("seated", false)):
+		return 1.35
 	return 1.35 if id == "sully" else 1.85
 
 
@@ -1443,7 +1913,7 @@ func _update_walk_ui(delta: float) -> void:
 		_walk_hint.add_theme_color_override("font_color", UITheme.ORANGE)
 		_walk_hint.modulate.a = 1.0
 	else:
-		_walk_hint.text = "WASD  WALK     MOUSE  LOOK     E / LEFT CLICK  USE     RIGHT CLICK  FREE THE MOUSE"
+		_walk_hint.text = "WASD  WALK     E  USE     RIGHT CLICK  FREE THE MOUSE"
 		_walk_hint.add_theme_color_override("font_color", UITheme.MUTED)
 		_walk_hint.modulate.a = clampf(_walk_hint_t / 1.5, 0.0, 1.0)
 	var why := _attention(false)
@@ -1999,7 +2469,7 @@ func _refresh_hud() -> void:
 	_update_clock()
 	_progress.queue_redraw()
 	_credits_label.text = "%d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
-	_credits_label.set_meta("help", "Credits, and what your worlds pay every 30 minutes.")
+	_credits_label.set_meta("help", "Credits, and what your worlds pay every 3 turns.")
 	_credits_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	if _brig_btn:
 		var held: int = Game.prisoners().size()
@@ -2285,6 +2755,34 @@ func _attention(picked: bool) -> String:
 		return "Chime has something for you."
 	if not Game.battles.is_empty():
 		return "A space battle is on."
+	if not lift_locked() and not bool(Game.flags.get("cockpit_seen", false)):
+		return "Hunker's in the cockpit: take the lift up."
+	# Someone off the war room has a story talk for you: where to find him
+	# (v0.54, the crew spread round the ship).
+	for id in ["rook", "pike", "sully", "hunker", "torque"]:
+		var room := _room_of(id)
+		if room == "":
+			continue
+		if Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
+			var who := Cast.short_of(id) if Cast.known(id) else "Someone"
+			return "%s wants you in the %s." % [who, room]
+	return ""
+
+
+## Which room off the war room a crew member is in, or "" (he's here).
+func _room_of(id: String) -> String:
+	if not _crew.has(id):
+		return ""
+	var rig: Node3D = _crew[id]
+	if rig.position.y > 30.0:
+		return "cockpit (lift up)"
+	if rig.position.y < -30.0:
+		return "hangar (lift down)"
+	match id:
+		"rook":
+			return "locker room, off the corridor" if not _dressing.get("lock_spots", {}).is_empty() else ""
+		"pike", "sully":
+			return "medbay, down the corridor" if not _dressing.get("med_spots", {}).is_empty() else ""
 	return ""
 
 
@@ -2388,10 +2886,10 @@ func _planet_facts(pid: String) -> void:
 			v.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(v)
 	row.call("REGION", String(p.get("region", "")), UITheme.TEXT)
-	row.call("INCOME", "+%d credits every 30 min" % Game.income_of_world(p), UITheme.GOLD,
-		"What this world pays whoever holds it, every 30 minutes." if p.owner != Game.REPUBLIC else "What this world pays you every 30 minutes (more when its people like you).")
+	row.call("INCOME", "+%d credits every 3 turns" % Game.income_of_world(p), UITheme.GOLD,
+		"What this world pays whoever holds it, every 3 turns." if p.owner != Game.REPUBLIC else "What this world pays you every 3 turns (more when its people like you).")
 	if p.owner == Game.REPUBLIC:
-		row.call("SUPPLIES", "+%d every 30 min  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
+		row.call("SUPPLIES", "+%d every 3 turns  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
 		var rv: int = Game.econ.rep(p)
 		row.call("PEOPLE", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
 		if not Game.is_station(pid) and not Prologue.active():

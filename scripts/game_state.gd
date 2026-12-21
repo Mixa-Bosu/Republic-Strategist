@@ -5,6 +5,7 @@ extends Node
 
 signal changed
 signal message(text: String)
+signal speak(who: String, text: String, title: String)   # a line from one of the crew, shown in a dialogue box (v0.54)
 signal space_battle(key: String)       # a space battle started (live)
 signal encounter(e: Dictionary)        # pirates are hailing one of your ships (live)
 signal arrived_hostile(army_id: int)   # your ship reached a hostile world and waits for orders
@@ -25,7 +26,7 @@ const AI_INCOME_RATE := 0.45
 const DOCK_MINUTES := 30.0       # minutes on the war's clock for one tracker trooper to arrive (3 turns)
 const INFIRMARY_MINUTES := 20.0  # minutes on the war's clock to patch up one wounded trooper
 const BUILDINGS := {
-	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every %d minutes." % DOCK_MINUTES},
+	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every 3 turns."},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
 	"ioncannon": {"name": "Planetary Ion Cannon", "cost": 600, "about": "A surface gun that reaches orbit. In a battle over this world it knocks out an attacking capital ship's shields and leaves her dead in space for a minute, every four minutes. One per world. Needs research."},
@@ -63,7 +64,7 @@ const MIXOO_START := Vector2(140, 330)   # deep space near Anaxes, where the sto
 # moves fleets one step and lets the Separatists plan; credits come in every
 # 30 minutes.
 const TICK_SECONDS := 600.0          # one turn (war step) is 10 minutes on the war's clock
-const INCOME_SECONDS := 1800.0       # credits every 30 minutes (3 turns)
+const INCOME_SECONDS := 1800.0       # credits every 3 turns
 const HUTT_GARRISON := 6             # squads guarding each Hutt world
 const HUTT_EXPAND_CHANCE := 0.004    # per tick: they almost never expand
 const PROMO_LADDER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
@@ -629,7 +630,7 @@ func income_of(faction: String) -> int:
 	return total
 
 
-## One world's credits every 30 minutes, with its reputation applied.
+## One world's credits every 3 turns, with its reputation applied.
 func income_of_world(p: Dictionary) -> int:
 	return int(round(p.income * econ.income_mult(p))) if p.owner == REPUBLIC else int(p.income)
 
@@ -682,10 +683,12 @@ func move_army(a: Dictionary, to_id: String) -> bool:
 	if a.planet == "" or game_over != "" or phase != "campaign":
 		return false
 	if Prologue.active() and to_id != a.planet:
-		message.emit(Prologue.stay_line())
+		var st := Prologue.stay_say()
+		speak.emit(String(st[0]), String(st[1]), "")
 		return false
 	if ChipStory.drained(a) and to_id != a.planet:
-		message.emit(ChipStory.drained_line())
+		var dr := ChipStory.drained_say()
+		speak.emit(String(dr[0]), String(dr[1]), "")
 		return false
 	var path: Array = a.get("path", [])
 	if not path.is_empty() and path[0] == to_id:
@@ -2576,6 +2579,8 @@ func next_plot(id: String) -> Dictionary:
 	for c in Talks.PLOT.get(id, []):
 		if story.get("done", {}).has(c.id):
 			continue
+		if String(c.get("after", "")) == "bastion" and Prologue.step() in ["rescue", "setup", "sabotage"]:
+			continue   # only once you're aboard the Mixoo-1 (v0.54)
 		if turn >= int(c.turn) and rel(id) >= int(c.rel):
 			return c
 		return {}

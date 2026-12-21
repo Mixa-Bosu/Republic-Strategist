@@ -39,7 +39,7 @@ const CAMPAIGNS := {
 		"about": "+16 reputation over 24 hours.",
 		"chime": "Posters, broadcasts, the lads helping out in town. Slow, but it sticks."},
 	"volunteers": {"name": "Volunteer drive", "credits": 60, "rep": 6, "hours": 24.0, "supplies": 1,
-		"about": "+6 reputation, and the world sends +1 supplies every 30 minutes while it runs.",
+		"about": "+6 reputation, and the world sends +1 supplies every 3 turns while it runs.",
 		"chime": "We ask people to pitch in. They bring crates to the depot and feel part of it. Hunker says we should ask for caf."},
 	"vigilance": {"name": "Stay vigilant", "credits": 70, "rep": 6, "hours": 24.0, "calm": true,
 		"about": "+6 reputation, and no sabotage, protests or rebel hires there while it runs.",
@@ -320,7 +320,7 @@ static func effects(p: Dictionary) -> Array:
 	var cost: float = E.cost_mult(p)
 	out.append(["INCOME", "×%.2f" % inc, Color("6fd07a") if inc > 1.0 else (UITheme.ACCENT if inc < 1.0 else UITheme.TEXT)])
 	out.append(["PRICES", "×%.2f" % cost, Color("6fd07a") if cost < 1.0 else (UITheme.ACCENT if cost > 1.0 else UITheme.TEXT)])
-	out.append(["SUPPLIES", "+%d every 30 min" % E.supply_of(p), UITheme.TEXT])
+	out.append(["SUPPLIES", "+%d every 3 turns" % E.supply_of(p), UITheme.TEXT])
 	var m: float = Senate.MOOD.get(E.rep_name(p), 0.0)
 	out.append(["SENATE", ("%+.1f support every 6 h" % m) if m != 0.0 else "No effect", Color("6fd07a") if m > 0.0 else (UITheme.ACCENT if m < 0.0 else UITheme.MUTED)])
 	var r: int = E.rep(p)

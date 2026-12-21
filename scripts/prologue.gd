@@ -262,7 +262,7 @@ static func tick() -> void:
 				# under SPACE_FLOOR). They come again next turn.
 				s.step = "dig_in"
 				s.attack_at = Game._now() + Game.TICK_SECONDS
-				Game.message.emit("Sgt Hunker: \"They're regrouping, sir. Patch up: they'll come again next turn.\"")
+				Game.speak.emit("hunker", "They're regrouping, sir. Patch up: they'll come again next turn.", "on the comm")
 				Game.changed.emit()
 		"foothold":
 			if not bool(s.built) and Game.planets[HOME].get("slots", []).any(func(sl): return String(sl.get("kind", "")) != ""):
@@ -282,7 +282,7 @@ static func tick() -> void:
 				# Somehow they held on (can't really happen: your ships can't
 				# go under SPACE_FLOOR). Patch up and go again.
 				s.step = "skies"
-				Game.message.emit("Sgt Hunker: \"We got knocked about, sir. Patch up and we go again.\"")
+				Game.speak.emit("hunker", "We got knocked about, sir. Patch up and we go again.", "on the comm")
 				Game.changed.emit()
 		"board":
 			if Game.derelicts(HOME).is_empty():
@@ -467,14 +467,15 @@ static func turns_until(at: float) -> String:
 
 
 ## Why a ship can't leave yet (Game.move_army).
-static func stay_line() -> String:
+## Who says why the ships stay put, and what (v0.54: in a dialogue box).
+static func stay_say() -> Array:
 	if step() in ["rescue", "setup", "sabotage"]:
-		return "Sgt Hunker: \"We're parked in the Bastion's hangar, sir. Nobody's flying anywhere till the Admiral says so.\""
+		return ["hunker", "We're parked in the Bastion's hangar, sir. Nobody's flying anywhere till the Admiral says so."]
 	if step() in ["outpost", "foothold", "runner"]:
-		return "Sgt Hunker: \"Not a drop of fuel for a jump, sir. We're not going anywhere till help comes.\""
+		return ["hunker", "Not a drop of fuel for a jump, sir. We're not going anywhere till help comes."]
 	if step() in ["noticed", "dig_in", "defend"]:
-		return "Commander Minks: \"They're coming for Anaxes, sir. We hold it first.\""
-	return "Commander Minks: \"Anaxes first, sir. Then the rest of the galaxy.\""
+		return ["minks", "They're coming for Anaxes, sir. We hold it first."]
+	return ["minks", "Anaxes first, sir. Then the rest of the galaxy."]
 
 
 ## The first mission's checklist in the hub: [{text, done, act}] where act
