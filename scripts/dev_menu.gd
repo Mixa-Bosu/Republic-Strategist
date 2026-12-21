@@ -201,7 +201,7 @@ func _ready() -> void:
 		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered, and this button works any time (the title screen and the opening too).", true],
 	])
 	_section(body, "MUSIC (your own tracks)", [
-		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub) or music_menu (title), .mp3, .ogg or .wav, and it plays instead of ours. It never goes to GitHub."],
+		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file music_hub (hub), music_menu (title) or music_dawnbreaker (the company theme in battles), .mp3, .ogg or .wav. It never goes to GitHub."],
 		["Reload music", _reload_music, "Starts the current track again, so a file you just dropped in plays straight away."],
 	])
 	_section(body, "CREDITS & STORY", [
@@ -834,7 +834,8 @@ func _open_music() -> String:
 	DirAccess.make_dir_recursive_absolute("user://music")
 	var dir := ProjectSettings.globalize_path("user://music")
 	OS.shell_open(dir)
-	return "Your music folder: %s\nDrop in music_hub.mp3 (or .ogg / .wav), then Reload music. You can also use the local_music folder next to project.godot." % dir
+	var theme := Sfx.local_music_path(Sfx.THEME)
+	return "Your music folder: %s\nDrop in music_hub.mp3 (or .ogg / .wav), then Reload music. You can also use the local_music folder next to project.godot.\nCompany theme: %s" % [dir, theme if theme != "" else "no %s file yet, battles play our own music" % Sfx.THEME]
 
 
 func _reload_music() -> String:

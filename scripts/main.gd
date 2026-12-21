@@ -464,7 +464,7 @@ func start_tutorial() -> void:
 		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial())
 		return
 	room.visible = false
-	Sfx.music("music_battle")
+	Sfx.battle_music()
 	battle.start_tutorial()
 
 
@@ -474,8 +474,11 @@ func start_tutorial() -> void:
 ## the battle behind the white.
 func _drop_in(party: Array, where: String, begin: Callable) -> void:
 	room.visible = false
-	Sfx.music("music_battle")
-	if party.is_empty() or loader == null:
+	# The company's theme fades in over the ride (Casper, Dec 22); the battle
+	# takes it down once the gunship has set them down (Sfx.mission_music).
+	var ride := not party.is_empty() and loader != null
+	Sfx.battle_music(ride)
+	if not ride:
 		begin.call()
 		return
 	loader.play(party, where, begin)
@@ -634,7 +637,7 @@ func _board_prize(id: int, army_id: int, squad_name: String) -> void:
 	for sq in a.get("squads", []):
 		if String(sq.name) == squad_name:
 			room.visible = false
-			Sfx.music("music_battle")
+			Sfx.battle_music()
 			battle.start_prize(d, a, sq)
 			return
 
@@ -769,7 +772,7 @@ func _board_fight(e: Dictionary) -> void:
 	if a.is_empty():
 		return
 	room.visible = false
-	Sfx.music("music_battle")
+	Sfx.battle_music()
 	battle.start_boarding(a, e)
 
 
@@ -780,11 +783,12 @@ func _open_space(key: String) -> void:
 	room.visible = false
 	if _alert:
 		_alert.hide()
-	Sfx.music("music_battle")
 	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
 	# command of a battle, a short cutscene made from the ships really in it.
+	# The company's theme fades in over it and sinks when you take command.
 	if _space_scenes(key, func(): space_view.open(key)):
 		return
+	Sfx.battle_music()
 	space_view.open(key)
 
 
@@ -805,7 +809,11 @@ func _space_scenes(key: String, then: Callable) -> bool:
 	CineShots.mark_seen(b, waves)
 	if seq.is_empty():
 		return false
-	cinematic.play(seq, "", "", then)
+	Sfx.battle_music(true)
+	cinematic.play(seq, "", "", func():
+		Sfx.mission_music()
+		if then.is_valid():
+			then.call())
 	return true
 
 
@@ -909,7 +917,7 @@ func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -
 
 func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
 	room.visible = false
-	Sfx.music("music_battle")
+	Sfx.battle_music()
 	battle.start_prize_test(size, rep, organic)
 
 

@@ -154,21 +154,26 @@ static func local_music_path(name: String) -> String:
 static func reload_music() -> void:
 	var name := _music_name
 	_music_name = ""
-	music(name)
+	music(name, _music_db)
 
 
 ## Background music: one track at a time, looped, with a short crossfade.
 ## Tracks in assets/audio/music/ were composed for this game (synthesised).
-static func music(name: String, volume_db: float = -10.0) -> void:
+## fade: seconds the new track takes to come up.
+static func music(name: String, volume_db: float = -10.0, fade: float = 2.0) -> void:
 	if name == _music_name:
 		return
 	var root := _root()
 	if root == null:
 		return
 	_music_name = name
+	_music_db = volume_db
+	_music_fade = fade
 	var path := MUSIC_DIR + name + ".ogg"
 	var old := _music
 	_music = null
+	if _music_tw != null and _music_tw.is_valid():
+		_music_tw.kill()
 	if old and is_instance_valid(old):
 		var tw := old.create_tween()
 		tw.tween_property(old, "volume_db", -60.0, 1.2)
@@ -190,6 +195,81 @@ static func music(name: String, volume_db: float = -10.0) -> void:
 	root.add_child.call_deferred(p)
 	p.ready.connect(func():
 		p.play()
-		var tw := p.create_tween()
-		tw.tween_property(p, "volume_db", volume_db, 2.0), CONNECT_ONE_SHOT)
+		# (the level asked for last: a cutscene may have raised it meanwhile)
+		_fade_music(p, _music_db, _music_fade), CONNECT_ONE_SHOT)
 	_music = p
+
+
+static var _music_db := -10.0
+static var _music_fade := 2.0
+static var _music_tw: Tween
+
+
+static func _fade_music(p: AudioStreamPlayer, volume_db: float, secs: float) -> void:
+	if _music_tw != null and _music_tw.is_valid():
+		_music_tw.kill()
+	_music_tw = p.create_tween()
+	secs = maxf(secs, 0.05)
+	if p.volume_db > -50.0:
+		# Already sounding: ease from one level to the other.
+		_music_tw.tween_property(p, "volume_db", volume_db, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	elif _music_name == THEME:
+		# The theme comes up from silence by loudness, not by decibels, so
+		# the fade is heard for its whole length and the motif lands on full.
+		_music_tw.tween_method(func(a: float): p.volume_db = linear_to_db(maxf(a, 0.001)),
+				0.0, db_to_linear(volume_db), secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		_music_tw.tween_property(p, "volume_db", volume_db, secs)     # (as it always was)
+
+
+## Ease the track that is playing up or down to a level.
+static func music_level(volume_db: float, secs: float = 2.0) -> void:
+	_music_db = volume_db
+	_music_fade = secs
+	if _music != null and is_instance_valid(_music) and _music.is_inside_tree():
+		_fade_music(_music, volume_db, secs)
+
+
+# ---------------------------------------------------------------- the company's theme
+
+## Dawnbreaker Company's theme (Casper, Dec 22): "fade in when you go ground
+## combat or space battle cutscenes, like the LAAT showing and that, and then
+## once its done loading it fades out to be quieter during the mission".
+## The track is someone else's music, so it is not in the repository: it
+## plays from your own copy (music_dawnbreaker.ogg / .mp3 in LOCAL_MUSIC_DIRS,
+## cut to start just before the motif). Without one, battles keep our own
+## music_battle at its usual level, as before.
+const THEME := "music_dawnbreaker"
+const THEME_LOUD := -6.0        # over a loading cutscene (our music plays at -10)
+const THEME_QUIET := -17.0      # under the mission
+const THEME_IN := 2.2           # seconds to fade in: the motif lands as it gets there
+const THEME_DOWN := 3.5         # seconds to sink once the mission starts
+const THEME_UP := 1.6           # ...and to swell again for a cutscene in mid-battle
+
+
+static func has_theme() -> bool:
+	return local_music_path(THEME) != "" or ResourceLoader.exists(MUSIC_DIR + THEME + ".ogg")
+
+
+static func theme_playing() -> bool:
+	return _music_name == THEME
+
+
+## Going into a battle, on the ground or in space. cutscene: a loading
+## cutscene is about to play (the gunship ride, the fleet pulling up), so the
+## theme fades in at full level; mission_music() takes it down afterwards.
+## No cutscene: it comes in at the mission's level.
+static func battle_music(cutscene: bool = false) -> void:
+	if not has_theme():
+		music("music_battle")
+		return
+	if _music_name != THEME:
+		music(THEME, THEME_LOUD if cutscene else THEME_QUIET, THEME_IN if cutscene else THEME_DOWN)
+	else:
+		music_level(THEME_LOUD if cutscene else THEME_QUIET, THEME_UP if cutscene else THEME_DOWN)
+
+
+## Loading is done and the mission starts: the theme sinks under the fight.
+static func mission_music() -> void:
+	if _music_name == THEME:
+		music_level(THEME_QUIET, THEME_DOWN)

@@ -374,6 +374,7 @@ func _landing_begin() -> void:
 	if _landing_cover != null:
 		_landing_cover.hide()
 	if view == null or not view.landing():
+		Sfx.mission_music()     # no landing to watch: the company's theme sinks at once
 		return
 	busy = true
 	if _landing_cover == null:
@@ -417,6 +418,7 @@ func _landing_begin() -> void:
 
 func _landing_over() -> void:
 	busy = false
+	Sfx.mission_music()         # they're down: the theme sinks under the fight (Casper, Dec 22)
 	var tw := create_tween().set_parallel(true)
 	for e in _landing_hid:
 		if is_instance_valid(e[0]):

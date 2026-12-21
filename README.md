@@ -151,7 +151,7 @@ Drop files into these folders with the right names and the game picks them up. A
 | Battle and planet models | `assets/models/droid_b1.fbx`, `droid_b2.fbx` (rigged, ValveBiped; paints `droid_<paint>_<material>.jpg`), `laat.glb`, `v19_torrent.glb`, `planet_*.glb` | Any size, scaled to fit |
 | Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
 | Music | `assets/audio/music/<name>.ogg` | OGG |
-| Your own music (never uploaded) | `local_music/music_hub.mp3` (hub) or `music_menu.mp3` (title), or the folder **DEV > Open my music folder** opens | MP3, OGG or WAV. Plays instead of ours. The folder is in `.gitignore`, so copyrighted tracks stay on your PC |
+| Your own music (never uploaded) | `local_music/music_hub.mp3` (hub), `music_menu.mp3` (title) or `music_dawnbreaker.ogg` (the company theme: fades in over the gunship ride and the fleet's arrival, then sinks under the mission), or the folder **DEV > Open my music folder** opens | MP3, OGG or WAV. Plays instead of ours. The folder is in `.gitignore`, so copyrighted tracks stay on your PC |
 
 Character names and colours live in `data/characters.json`.
 
@@ -266,6 +266,7 @@ assets/                   your art, models and music
 
 ## Credits
 
+- Dawnbreaker Company's theme: "Star Wars: Special Operations Theme", music by Luis Humanoide. It is not in this repository: the game plays it from your own copy (`local_music/music_dawnbreaker.ogg`), and without one battles use the game's own music.
 - Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons` (the ability icons in `assets/ui/icons/battle`, redrawn with `tools/battle_icons.py`).
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Cutscene sounds (`assets/audio/sfx/gunship_ride`, `hyper_exit`, `cruiser_pass`, `gear_click`, `comlink_off`, `boots_land`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).

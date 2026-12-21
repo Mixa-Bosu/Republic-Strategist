@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.54.1 (Dec 22): Dawnbreaker Company's theme
+Casper, with the track "Star Wars: Special Operations Theme" (music by Luis Humanoide): "Around 45seconds is the main motif i'd like to use for dawnbreaker company. Id like this to fade in when you go ground combat or space battle cutscenes, like the LAAT showing and that, and then once its done loading it fades out to be quieter during the mission".
+- **The theme fades in with the loading cutscene.** The gunship ride and the fleet pulling up start it 2.2 seconds before the motif, so the fade finishes as the tune lands. It plays at full level through the ride and the landing.
+- **It sinks under the mission.** When the gunship has set the detachment down (or you take command in space) it eases down over 3.5 seconds and keeps playing quietly, looping. A ship of yours arriving in mid-battle swells it again for her cutscene.
+- **Battles with no cutscene** (boarding, a space battle you have already opened) bring it in at the quiet level.
+- **The track is not in the repository.** It is someone else's music, so the game plays it from your own copy: `music_dawnbreaker.ogg` in `local_music/` or the folder DEV > Open my music folder opens (that button now says whether it found the file). Without the file nothing changes: battles play the game's own music as before.
+- `Sfx.battle_music(cutscene)`, `Sfx.mission_music()`, `Sfx.music_level(db, secs)`; hooks in `main.gd` (`_drop_in`, `_open_space`, `_space_scenes`) and the battle's landing.
+- My picks, yours to change: full level 4 dB over the game's usual music, mission level 11 dB under that; the cut starts at 41.9 seconds of the track (the melody comes in at 44.1 by the waveform; I can't hear it); it takes over every battle Dawnbreaker fights, not only the ones with a cutscene.
+- Checked: the levels and fades measured frame by frame in a ride into a battle, a skipped ride, a space intro and a battle with no cutscene, with and without the file. Not heard by me.
+
 ## v0.54 (Dec 21): The ship opens up, and the crew speak in boxes
 Casper: "in the elevator looking door here, lets make it a working elevator with a button you can press to go up ... up is just a cockpit that looks like it would be the Mixoo cockpit, and thats where we can put Hunker", "lets expand the ship a little ... a medbay of some sorts where Cider can chill", "Lets do a Hangar bay ... the armoury locker room, some guys may even have their helmet off ... Engine room we can plan but "block off" for now same with the mess hall" and "Make the dialogue all in text boxes not on just little text at the bottom".
 - **The lift.** The blast door at the back of the war room is a working lift: the left button goes up to the cockpit, the right one down to the hangar. The doors open, you step in and turn round, a short ride, and you step out on the other deck. Aboard the Bastion it stays locked (Casper: "the lift can stay locked yeah").
