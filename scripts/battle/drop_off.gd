@@ -7,6 +7,12 @@ extends Node3D
 ## camera watches from low on the ground, then lifts to where the fight is
 ## played from. A click or a key skips it.
 ##
+## v0.47.1 (Casper: "some of them are floating and walking on air"): each man
+## goes down on the sill, then leaps, drops, or lowers himself off the door
+## post's handle (STYLES), falls under gravity and takes the landing on bent
+## knees. The jump is a pose laid over the clip he is playing (TrooperRig.over),
+## so this node runs after the clones' AnimationPlayers.
+##
 ## Everything is placed from the clock, so skipping is jumping to the end.
 
 signal finished
@@ -14,10 +20,33 @@ signal finished
 const BACK := 8.4             ## her middle, metres behind the field's edge
 const FLOOR_UP := 0.95        ## how high her bay floor hovers over the ground
 const T_DOWN := 2.4           ## seconds until she is down and hovering
-const GAP := 0.27             ## between one clone jumping and the next
+const GAP := 0.3              ## between one clone going and the next
 const STEP := 0.42            ## from his place in the bay to the door
-const HOP := 0.44             ## in the air
+const CROUCH := 0.2           ## down on the sill before he goes
+const ABSORB := 0.2           ## his knees taking the landing
+const RECOVER := 0.3          ## up out of it into the run
+const GRAVITY := 9.8
 const RUN_SPEED := 5.4        ## metres a second
+const RUN_UP := 0.35          ## seconds from the landing to his full pace
+## How they leave her (v0.47.1; Casper: "they jump out, some drop, one grabs
+## the door to assist him"), by the order they go: a running leap, a hand on
+## the door post and a step off, a drop off the sill on both feet.
+const STYLES := ["leap", "door", "leap", "drop", "leap", "drop", "leap", "door"]
+## Where her forward door post is to a hand (her own space), how far aft of it
+## the man holding it stands, and how long he is on the sill with it.
+const POST := Vector3(1.04, CineLaat.FLOOR + 1.4, -0.47)
+const POST_STAND := 0.47
+const POST_TIME := 0.5
+## For each: how hard he pushes off upward (metres a second), how far out
+## from the sill he comes down (metres).
+const EXITS := {"leap": [1.3, 1.95], "drop": [0.35, 1.0], "door": [0.0, 0.85]}
+## The jump itself, as poses laid over the clip he is playing (bone -> degrees:
+## a thigh forward is negative, a bent knee positive, a bowed back positive).
+const P_CROUCH := {"l_thigh": -58.0, "r_thigh": -46.0, "l_calf": 84.0, "r_calf": 72.0, "spine": 16.0, "chest": 8.0}
+const P_LEAP := {"l_thigh": -74.0, "r_thigh": 24.0, "l_calf": 82.0, "r_calf": 40.0, "spine": 10.0, "chest": 4.0}
+const P_FALL := {"l_thigh": -28.0, "r_thigh": -16.0, "l_calf": 46.0, "r_calf": 36.0, "spine": 7.0, "chest": 2.0}
+const P_REACH := {"l_thigh": -30.0, "r_thigh": -8.0, "l_calf": 14.0, "r_calf": 28.0, "spine": 9.0, "chest": 3.0}
+const P_LAND := {"l_thigh": -80.0, "r_thigh": -56.0, "l_calf": 110.0, "r_calf": 96.0, "spine": 26.0, "chest": 10.0}
 const LIFT := 2.6             ## how long her climb away is watched
 const CAM_RISE := 1.9         ## the camera's lift back to the battle view
 ## Where the detachment stands in the bay, first out first: (x, z) in her own
@@ -44,6 +73,11 @@ var _dust: Array = []         # [mesh, material, angle, phase, speed]
 var _lamp: OmniLight3D
 var _wind: AudioStreamPlayer
 var _said := {}
+
+
+func _init() -> void:
+	# After the clones' clips have played, so a jump can be laid over them.
+	process_priority = 10
 
 
 ## Where she comes down beside a field of cols x rows tiles, for a
@@ -124,18 +158,31 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 		var spot: Array = SPOTS[k]
 		m["i"] = k
 		m["spot"] = Vector3(float(spot[0]), CineLaat.FLOOR, float(spot[1]))
-		m["sill"] = Vector3(DOOR_X, CineLaat.FLOOR, clampf(float(spot[1]), float(DOOR_Z[0]), float(DOOR_Z[1])))
-		m["t_out"] = T_DOWN + 0.15 + GAP * k
+		var style: String = STYLES[k % STYLES.size()]
+		# (The forward end of the door is kept for the man with a hand on its post.)
+		m["sill"] = Vector3(DOOR_X, CineLaat.FLOOR, clampf(float(spot[1]), float(DOOR_Z[0]) + 0.55, float(DOOR_Z[1])))
+		if style == "door":
+			m["sill"] = Vector3(DOOR_X - 0.04, CineLaat.FLOOR, POST.z + POST_STAND)
+		m["style"] = style
+		m["crouch"] = POST_TIME if style == "door" else CROUCH
+		m["t_out"] = T_DOWN + 0.3 + GAP * k
 		var cell: Vector3 = m.cell
 		var out: Vector3 = _hover + (m.sill as Vector3)
-		var land := Vector3(out.x + 1.8, 0.0, out.z + clampf((cell.z - out.z) * 0.14, -0.8, 0.8))
+		var reach: float = EXITS[style][1]
+		var land := Vector3(out.x + reach, 0.0, out.z + clampf((cell.z - out.z) * 0.14, -0.8, 0.8) * reach / 1.95)
 		land.y = view.ground_height(land.x, land.z)
 		m["land"] = land
+		# Off the sill at `up` metres a second and down under gravity.
+		var up: float = EXITS[style][0]
+		var fall := maxf(out.y - land.y, 0.1)
+		m["up"] = up
+		m["air"] = (up + sqrt(up * up + 2.0 * GRAVITY * fall)) / GRAVITY
 		var curve := _route(land, m.at, float(lz.edge), free)
 		m["curve"] = curve
 		m["len"] = curve.get_baked_length()
-		m["t_land"] = float(m.t_out) + HOP
-		m["t_arrive"] = float(m.t_land) + maxf(float(m.len) / RUN_SPEED, 0.4)
+		m["t_land"] = float(m.t_out) + float(m.air)
+		m["run"] = _run_time(float(m.len))
+		m["t_arrive"] = float(m.t_land) + float(m.run)
 		last_land = maxf(last_land, float(m.t_land))
 		last_arrive = maxf(last_arrive, float(m.t_arrive))
 		mid += cell
@@ -271,6 +318,34 @@ static func _ease(u: float, from: float, to: float) -> float:
 	return smoothstep(0.0, 1.0, clampf((u - from) / maxf(to - from, 0.0001), 0.0, 1.0))
 
 
+## One jump pose part of the way to another: {bone: [degrees]} as TrooperRig.over takes it.
+static func _mix(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
+	var out := {}
+	for key in a:
+		out[key] = [lerpf(float(a[key]), float(b.get(key, a[key])), w)]
+	return out
+
+
+## How long the run from his landing to his tile takes: up to pace over
+## RUN_UP, then easing in to his place.
+static func _run_time(dist: float) -> float:
+	var up := 0.625 * RUN_SPEED * RUN_UP          # the ground covered getting up to pace
+	if dist <= up + 0.3:
+		return maxf(dist / (RUN_SPEED * 0.5), 0.45)
+	return RUN_UP + (dist - up) * 1.4 / RUN_SPEED
+
+
+## How far along it he is `since` seconds after landing.
+static func _run_dist(since: float, dist: float, time: float) -> float:
+	var up := 0.625 * RUN_SPEED * RUN_UP
+	if dist <= up + 0.3:
+		return dist * TrooperRig.ease(since, 0.0, time)
+	if since < RUN_UP:
+		return RUN_SPEED * (0.25 * since + 0.375 * since * since / RUN_UP)
+	var w := clampf((since - RUN_UP) / maxf(time - RUN_UP, 0.001), 0.0, 1.0)
+	return up + (dist - up) * (1.0 - pow(1.0 - w, 1.4))
+
+
 func _apply(t: float) -> void:
 	# ---- the gunship
 	var bob := Vector3(0.04 * sin(t * 1.3), 0.07 * sin(t * 2.1) + 0.03 * sin(t * 3.7 + 1.0), 0.0)
@@ -300,46 +375,93 @@ func _apply(t: float) -> void:
 		var e: Dictionary = m.v
 		var node: Node3D = e.node
 		var rig: TrooperRig = e.rig
+		var style: String = m.style
+		var t_out: float = m.t_out
+		var t_land: float = m.t_land
 		var yaw := PI / 2            # facing out of her door, and the enemy
 		var p: Vector3
-		if t < float(m.t_out) - STEP:
+		var pose := {}               # the jump, laid over his clip
+		var w := 0.0
+		var crouch: float = m.crouch
+		# A hand on the door post: on as he comes to the sill, off as he drops away from it.
+		# (His rifle is in one hand a moment before that hand leaves it, and until it is back.)
+		var hold := 0.0
+		var single := 0.0
+		if style == "door":
+			hold = TrooperRig.ease(t, t_out - crouch - 0.16, t_out - crouch + 0.14) * (1.0 - TrooperRig.ease(t, t_out - 0.02, t_out + 0.2))
+			single = TrooperRig.ease(t, t_out - crouch - 0.26, t_out - crouch - 0.1) * (1.0 - TrooperRig.ease(t, t_out + 0.16, t_out + 0.36))
+		if t < t_out - crouch - STEP:
 			p = X * (m.spot as Vector3)
 			rig.state = TrooperRig.IDLE
-		elif t < float(m.t_out):
-			var w := _ease(t, float(m.t_out) - STEP, float(m.t_out))
-			p = X * (m.spot as Vector3).lerp(m.sill, w)
+		elif t < t_out - crouch:
+			p = X * (m.spot as Vector3).lerp(m.sill, TrooperRig.ease(t, t_out - crouch - STEP, t_out - crouch))
 			rig.state = TrooperRig.RUN
-		elif t < float(m.t_land):
-			var w := (t - float(m.t_out)) / HOP
-			var a := X * (m.sill as Vector3)
+		elif t < t_out:
+			# Down on the sill, rifle up, and the push off.
+			p = X * (m.sill as Vector3)
+			rig.state = TrooperRig.AIM
+			var go: Dictionary = P_LEAP if style == "leap" else P_FALL
+			pose = _mix(P_CROUCH, go, TrooperRig.ease(t, t_out - 0.07, t_out + 0.02))
+			if style == "door":
+				# (He lowers himself off it: half way down, and no spring.)
+				w = 0.62 * TrooperRig.ease(t, t_out - crouch + 0.1, t_out - 0.04)
+			else:
+				w = TrooperRig.ease(t, t_out - crouch, t_out - crouch * 0.35)
+		elif t < t_land:
+			# In the air: out and down under gravity, legs drawn up, then reaching for the ground.
+			var tau := t - t_out
+			var air: float = m.air
+			var u := tau / air
+			var from: Vector3 = X * (m.sill as Vector3)
 			var land: Vector3 = m.land
-			p = a.lerp(land, w)
-			p.y = lerpf(a.y, land.y, w * w) + 0.3 * sin(w * PI)
-			rig.state = TrooperRig.RUN
-		elif t < float(m.t_arrive):
-			var w := (t - float(m.t_land)) / (float(m.t_arrive) - float(m.t_land))
-			var run := (1.0 - pow(1.0 - w, 1.5)) * float(m.len)
-			var curve: Curve3D = m.curve
-			p = curve.sample_baked(run, true)
-			var dir := curve.sample_baked(minf(run + 0.5, float(m.len)), true) - curve.sample_baked(maxf(run - 0.3, 0.0), true)
-			if dir.length() > 0.01:
-				yaw = atan2(dir.x, dir.z)
-			p.y = view.ground_height(p.x, p.z)
-			rig.state = TrooperRig.RUN
-			if not _said.has(int(m.i)) and w > 0.05:
-				_said[int(m.i)] = true
-				Sfx.play_at("step", node, -6.0)
+			p = from.lerp(land, u)
+			var y := from.y + float(m.up) * tau - 0.5 * GRAVITY * tau * tau
+			var y_end := from.y + float(m.up) * air - 0.5 * GRAVITY * air * air
+			p.y = y + (land.y - y_end) * u
+			rig.state = TrooperRig.AIM
+			var go: Dictionary = P_LEAP if style == "leap" else P_FALL
+			pose = _mix(go, P_REACH, TrooperRig.ease(u, 0.45, 0.95))
+			w = 1.0 if style != "door" else lerpf(0.62, 1.0, TrooperRig.ease(tau, 0.0, 0.15))
 		else:
-			p = m.cell
-			var curve: Curve3D = m.curve
-			var dir := curve.sample_baked(float(m.len), true) - curve.sample_baked(maxf(float(m.len) - 0.6, 0.0), true)
-			var came := atan2(dir.x, dir.z) if dir.length() > 0.01 else yaw
-			yaw = lerp_angle(came, PI / 2, _ease(t, float(m.t_arrive), float(m.t_arrive) + 0.3))
-			# Down on a knee with his rifle up until the camera has lifted.
-			rig.state = TrooperRig.CROUCH_AIM if t < length - 0.45 else TrooperRig.IDLE
-			# His name and ring wait until the camera lifts off the ground.
-			e.label.visible = t >= _t_rise
-			e.ring.visible = t >= _t_rise
+			var since := t - t_land
+			if t < float(m.t_arrive):
+				var run := _run_dist(since, float(m.len), float(m.run))
+				var curve: Curve3D = m.curve
+				p = curve.sample_baked(run, true)
+				var dir := curve.sample_baked(minf(run + 0.5, float(m.len)), true) - curve.sample_baked(maxf(run - 0.3, 0.0), true)
+				if dir.length() > 0.01:
+					yaw = lerp_angle(PI / 2, atan2(dir.x, dir.z), TrooperRig.ease(since, 0.05, ABSORB + RECOVER))
+				p.y = view.ground_height(p.x, p.z)
+				rig.state = TrooperRig.AIM if since < ABSORB else TrooperRig.RUN
+			else:
+				p = m.cell
+				var curve: Curve3D = m.curve
+				var dir := curve.sample_baked(float(m.len), true) - curve.sample_baked(maxf(float(m.len) - 0.6, 0.0), true)
+				var came := atan2(dir.x, dir.z) if dir.length() > 0.01 else yaw
+				yaw = lerp_angle(came, PI / 2, _ease(t, float(m.t_arrive), float(m.t_arrive) + 0.3))
+				# Down on a knee with his rifle up until the camera has lifted.
+				rig.state = TrooperRig.CROUCH_AIM if t < length - 0.45 else TrooperRig.IDLE
+				# His name and ring wait until the camera lifts off the ground.
+				e.label.visible = t >= _t_rise
+				e.ring.visible = t >= _t_rise
+			if since < ABSORB + RECOVER:
+				# His knees take it, and he comes up out of it into the run.
+				pose = _mix(P_REACH, P_LAND, TrooperRig.ease(since, 0.0, ABSORB * 0.8))
+				w = 1.0 - TrooperRig.ease(since, ABSORB, ABSORB + RECOVER)
+			if not _said.has(int(m.i)):
+				_said[int(m.i)] = true
+				Sfx.play_at("boots_land", node, -5.0, 0.08)
+		rig.over = pose
+		rig.over_w = w
+		rig.apply_over()
+		# One hand to the door post, the rifle in the other.
+		rig.one_hand = Vector3(0.04, -0.1, 1.0)
+		rig.one_hand_w = single
+		if hold > 0.0:
+			rig.reach_hand("l", X * POST, Vector3(0.25, 1.0, 0.0), Vector3(0.0, -0.6, -0.7), 0.8, hold)
+		if w > 0.0:
+			# (His lower foot is what stands on the sill, flies and lands.)
+			p.y -= rig.foot_lift() * w
 		node.position = p
 		node.rotation.y = yaw
 
@@ -405,6 +527,9 @@ func _finish() -> void:
 		(e.node as Node3D).position = m.cell
 		(e.node as Node3D).rotation.y = PI / 2
 		(e.rig as TrooperRig).state = TrooperRig.IDLE
+		(e.rig as TrooperRig).over = {}
+		(e.rig as TrooperRig).over_w = 0.0
+		(e.rig as TrooperRig).one_hand_w = 0.0
 		e.label.visible = true
 		e.ring.visible = true
 	_men.clear()

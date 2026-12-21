@@ -6,9 +6,9 @@
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
 hyper_exit     a ship dropping out of hyperspace: the crack, then the boom
 cruiser_pass   a capital ship's engines going by, low and long
-gear_click     kit snapping home: a helmet seal, a hand on a strap (v0.47)
-wrist_beeps    a wrist comlink's four lights coming on
-cell_load      a power cell slapped into a blaster, and its charge waking
+gear_click     kit snapping home: a rifle turned over in the hands, a hand on a strap (v0.47)
+comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
+boots_land     a clone in armour landing off a jump (v0.47.1)
 """
 import os
 import wave
@@ -128,37 +128,33 @@ def gear_click():
     save("gear_click", out, 0.7)
 
 
-def wrist_beeps():
-    step = 0.126          # the lights come on this far apart (CineLaat's wrist beat)
-    secs = step * 3 + 0.2
+def comlink_off():
+    secs = 0.3
     n = int(RATE * secs)
     out = np.zeros(n)
-    for i, hz in enumerate([1245, 1397, 1568, 1865]):
-        k = int(i * step * RATE)
-        m = int(0.07 * RATE)
+    # The button: a soft tick. Then the set shutting off: two short tones, the second lower.
+    out += _burst(n, 1800, 5200, 0.006, 6) * 0.5
+    for at, hz, gain in [(0.03, 1568, 1.0), (0.115, 1047, 0.85)]:
+        k = int(at * RATE)
+        m = int(0.08 * RATE)
         tt = np.arange(m) / RATE
-        env = np.clip(tt / 0.004, 0, 1) * np.exp(-tt / 0.03)
-        out[k:k + m] += (np.sin(2 * np.pi * hz * tt) + 0.25 * np.sin(2 * np.pi * hz * 2 * tt)) * env
-    save("wrist_beeps", out, 0.45)
+        env = np.clip(tt / 0.004, 0, 1) * np.exp(-tt / 0.028)
+        out[k:k + m] += (np.sin(2 * np.pi * hz * tt) + 0.25 * np.sin(2 * np.pi * hz * 2 * tt)) * env * gain
+    save("comlink_off", out, 0.45)
 
 
-def cell_load():
-    secs = 0.9
+def boots_land():
+    secs = 0.42
     n = int(RATE * secs)
     t = np.arange(n) / RATE
-    # The slap: a dull knock with a metal edge.
-    out = np.sin(2 * np.pi * (120 * t - 150 * t ** 2)) * np.exp(-t / 0.06) * 0.9
-    out += _burst(n, 900, 3800, 0.014, 8) * 0.8
-    k = int(0.05 * RATE)
-    out[k:] += _burst(n - k, 2000, 6000, 0.008, 9) * 0.45
-    # The charge waking: a whine that climbs and settles.
-    a = np.clip((t - 0.07) / 0.5, 0, 1)
-    hz = 320 + 1150 * (1 - (1 - a) ** 2.2)
-    phase = 2 * np.pi * np.cumsum(hz) / RATE
-    whine = (np.sin(phase) + 0.3 * np.sin(2 * phase) + 0.12 * np.sin(3 * phase))
-    whine *= np.clip((t - 0.07) / 0.08, 0, 1) * np.clip((secs - t) / 0.3, 0, 1) * 0.2
-    out += whine
-    save("cell_load", out, 0.75)
+    # A man in armour landing off a jump: a low thud, grit, and his kit rattling after it.
+    out = np.sin(2 * np.pi * (95 * t - 90 * t ** 2)) * np.exp(-t / 0.07) * 1.0
+    out += _burst(n, 300, 1800, 0.03, 11) * 0.7
+    k = int(0.035 * RATE)
+    out[k:] += _burst(n - k, 1500, 5000, 0.02, 12) * 0.28
+    k = int(0.09 * RATE)
+    out[k:] += _burst(n - k, 2200, 6000, 0.012, 13) * 0.16
+    save("boots_land", out, 0.8)
 
 
 if __name__ == "__main__":
@@ -166,5 +162,5 @@ if __name__ == "__main__":
     hyper_exit()
     cruiser_pass()
     gear_click()
-    wrist_beeps()
-    cell_load()
+    comlink_off()
+    boots_land()
