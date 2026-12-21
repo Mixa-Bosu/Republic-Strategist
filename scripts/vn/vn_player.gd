@@ -38,6 +38,37 @@ const FOCUS := {
 }
 
 
+## A scene with no picture yet still gets a mood (v0.46): a pool of light in
+## the scene's colour, a floor, a slow haze and dark corners. The colour comes
+## in as the rectangle's own, so the old cross-fade still works.
+const MOOD_SHADER := "
+shader_type canvas_item;
+uniform float room = 1.0;       // 1 = indoors (wall seams, a floor), 0 = open air
+void fragment() {
+	vec3 tint = COLOR.rgb;
+	float horizon = 0.63;
+	float pool = exp(-pow((UV.y - horizon) * 3.0, 2.0)) * exp(-pow((UV.x - 0.5) * 1.5, 2.0));
+	vec3 c = tint * (0.08 + 0.5 * pool);
+	if (UV.y > horizon) {
+		c *= mix(1.0, 0.3, smoothstep(horizon, 1.0, UV.y));
+	} else {
+		c += tint * room * smoothstep(0.01, 0.0, abs(fract(UV.x * 7.0 + 0.5) - 0.5)) * 0.05 * pool;
+	}
+	c += tint * (sin(UV.x * 9.0 + TIME * 0.11) * sin(UV.y * 7.0 - TIME * 0.07) * 0.5 + 0.5) * 0.03;
+	float corners = smoothstep(0.95, 0.3, length((UV - 0.5) * vec2(1.25, 1.0)));
+	COLOR = vec4(c * mix(0.3, 1.0, corners), 1.0);
+}
+"
+## The colour of a scene with no picture, by what its name says it is.
+const MOODS := [
+	["lab", Color(0.35, 0.75, 0.7)], ["medbay", Color(0.6, 0.78, 0.9)], ["hangar", Color(0.5, 0.62, 0.8)],
+	["cockpit", Color(0.3, 0.45, 0.8)], ["comms", Color(0.35, 0.7, 0.75)], ["canyon", Color(0.95, 0.62, 0.38)],
+	["outpost", Color(0.9, 0.66, 0.42)], ["orbit", Color(0.3, 0.4, 0.75)], ["space", Color(0.3, 0.4, 0.75)],
+	["corvette", Color(0.75, 0.4, 0.35)], ["bridge", Color(0.4, 0.55, 0.85)],
+]
+const OUTDOORS := ["canyon", "outpost", "orbit", "space", "plain", "field"]
+
+
 ## One sprite on the stage. The numbers are what moves; the picture never does.
 class Actor:
 	extends RefCounted
@@ -49,6 +80,7 @@ class Actor:
 	var lit := true     # speaking, or nobody has spoken yet
 	var glow := 1.0     # 0 dimmed, 1 lit; follows lit a little behind
 	var phase := 0.0    # so no two sprites breathe in step
+	var half := 200.0   # half its width on the stage, in pixels
 	var tween: Tween
 
 
@@ -83,6 +115,7 @@ var _bg_old: TextureRect
 var _bg_tween: Tween
 var _bg_placeholder: ColorRect
 var _bg_label: Label
+var _cine: CineStage
 var _fx_back: Control
 var _fx_front: Control
 var _sprite_layer: Control
@@ -131,17 +164,25 @@ func _build() -> void:
 	_bg_placeholder = ColorRect.new()
 	_oversize(_bg_placeholder)
 	_bg_placeholder.color = Color("101826")
+	var mood := ShaderMaterial.new()
+	mood.shader = CineKit.shader(MOOD_SHADER)
+	_bg_placeholder.material = mood
 	_stage.add_child(_bg_placeholder)
 
-	_bg_label = UITheme.label("", 28, Color(UITheme.MUTED, 0.35))
-	_place(_bg_label, Vector2(0.5, 0), Rect2(-300, 60 + OVERSCAN, 600, 40))
-	_bg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Which picture is missing, in small print (only when run from the editor).
+	_bg_label = UITheme.label("", 12, Color(UITheme.MUTED, 0.3))
+	_place(_bg_label, Vector2(0, 0), Rect2(14 + OVERSCAN, 10 + OVERSCAN, 400, 20))
+	_bg_label.visible = OS.is_debug_build()
 	_bg_placeholder.add_child(_bg_label)
 
 	_bg_old = _picture()
 	_stage.add_child(_bg_old)
 	_bg_rect = _picture()
 	_stage.add_child(_bg_rect)
+	# A living background: a 3D shot ([cine name], v0.46) over the picture.
+	_cine = CineStage.new()
+	_oversize(_cine)
+	_stage.add_child(_cine)
 
 	_fx_back = _layer()
 	_stage.add_child(_fx_back)
@@ -289,7 +330,16 @@ func _advance() -> void:
 				# wash, any alarm and the particles all start again.
 				var how := _arg(step, 1)
 				_new_scene()
+				_cine.clear()
 				_set_bg(_arg(step, 0), 0.0 if how == "cut" else (float(how) if how.is_valid_float() else BG_FADE))
+			"cine":
+				# A 3D shot as the scene's background. Like [bg] it is a new
+				# scene; with the word `wait` the story holds until the shot
+				# has made its move (a click moves on).
+				_new_scene()
+				if _set_cine(step.args) and is_visible_in_tree():
+					_hold_for(_cine.shot.length)
+					return
 			"show":
 				_show_sprite(_arg(step, 0), _arg(step, 1, "neutral"), _arg(step, 2, "center"), _arg(step, 3))
 			"hide":
@@ -465,9 +515,14 @@ func _clear_choices() -> void:
 
 func _set_bg(name: String, time: float = 0.0) -> void:
 	var tex := _find_texture(BG_DIR + name)
-	# Each missing background gets its own tint so scenes still feel different.
-	var tint := Color.from_hsv(float(hash(name) % 360) / 360.0, 0.35, 0.13) if name != "" else Color("101826")
-	_bg_label.text = "" if tex or name == "" else "[ background: %s ]" % name
+	# Each missing background gets its own colour so scenes still feel different.
+	var tint := Color.from_hsv(float(hash(name) % 360) / 360.0, 0.4, 0.7) if name != "" else Color("2a3c5c")
+	for m in MOODS:
+		if name.contains(String(m[0])):
+			tint = m[1]
+			break
+	(_bg_placeholder.material as ShaderMaterial).set_shader_parameter("room", 0.0 if OUTDOORS.any(func(w): return name.contains(w)) else 1.0)
+	_bg_label.text = "" if tex or name == "" else "background: %s" % name
 	if name == "black" and tex == null:
 		# Plain darkness needs no picture.
 		tint = Color.BLACK
@@ -497,6 +552,57 @@ func _set_bg(name: String, time: float = 0.0) -> void:
 	_bg_age = 0.0
 
 
+## [cine name key=value ...]: play a 3D shot (CineShots) behind the scene.
+## Values: a number, a word, or a list with commas (ships=venator,arc170).
+## [cine off] takes it away. Returns true when the story should wait for it.
+func _set_cine(args: Array) -> bool:
+	var shot_name := String(args[0]) if args.size() > 0 else "off"
+	if shot_name == "off":
+		_cine.clear()
+		return false
+	var opts := {}
+	var wait := false
+	for i in range(1, args.size()):
+		var word := String(args[i])
+		if word == "wait":
+			wait = true
+			continue
+		var eq := word.find("=")
+		if eq < 1:
+			continue
+		var key := word.substr(0, eq)
+		var value := word.substr(eq + 1)
+		if value.contains(","):
+			opts[key] = Array(value.split(",", false))
+		elif value.is_valid_float():
+			opts[key] = float(value)
+		else:
+			opts[key] = value
+	# The player's own ships, when the script asks for them.
+	for key in opts:
+		if opts[key] is String and opts[key] == "fleet":
+			opts[key] = CineShots.fleet_kinds(Game.HOME)
+	# One ship is still a list of ships.
+	for key in ["ships", "foes", "with"]:
+		if opts.has(key) and not (opts[key] is Array):
+			opts[key] = [String(opts[key])]
+	var shot := _cine.play(shot_name, opts)
+	if shot == null:
+		return false
+	_bg_rect.texture = null
+	_bg_old.texture = null
+	_bg_label.text = ""
+	_bg_placeholder.color = Color.BLACK
+	_bg_age = 0.0
+	if not _motion:
+		# Motion off: the shot's last frame, as a still picture.
+		_cine.advance(shot.length)
+		_cine.running = false
+		return false
+	_cine.running = true
+	return wait
+
+
 func _show_sprite(id: String, expression: String, slot: String, how: String = "") -> void:
 	id = id.to_lower()
 	# Already on stage (a new expression, a new mark): the two cross-fade.
@@ -510,9 +616,26 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 		tex = _find_texture(CHAR_DIR + id)
 	var info: Dictionary = _characters.get(id, {})
 	var node: Control
-	if tex:
+	var at: float = SLOTS.get(slot, 0.5)
+	var half := 200.0
+	var top := 0.1
+	# From the waist up (Casper, Dec 20). Whoever has a model in the game
+	# stands here as that model, alive; a picture is cut to the same framing;
+	# the rest keep the drawn stand-in, which is a bust already.
+	var bust := VnBust.make(id, at)
+	if bust != null:
+		node = bust
+		half = VnBust.HALF_WIDTH
+		top = VnBust.TOP
+	elif tex:
+		half = VnBust.HALF_WIDTH
+		top = VnBust.TOP
+		var crop := AtlasTexture.new()
+		crop.atlas = tex
+		var tall := tex.get_width() * (1.0 - top) * 720.0 / (half * 2.0)
+		crop.region = Rect2(0, 0, tex.get_width(), minf(tex.get_height(), tall))
 		var r := TextureRect.new()
-		r.texture = tex
+		r.texture = crop
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		node = r
@@ -521,12 +644,13 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 		node.tint = Color(info.get("color", "#93a3b5"))
 		node.caption = "%s (%s)" % [info.get("name", id), expression]
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Sprites stand on the bottom edge and are 90% of the screen tall.
+	# Sprites stand on the bottom edge of the screen.
 	var a := Actor.new()
 	a.node = node
-	a.x = SLOTS.get(slot, 0.5)
+	a.x = at
+	a.half = half
 	a.phase = randf() * TAU
-	node.anchor_top = 0.1
+	node.anchor_top = top
 	node.anchor_bottom = 1.0
 	_stand(a)
 	_sprite_layer.add_child(node)
@@ -621,8 +745,8 @@ func _stand(a: Actor) -> void:
 	if not is_equal_approx(n.anchor_left, a.x) or not is_equal_approx(n.anchor_right, a.x):
 		n.anchor_left = a.x
 		n.anchor_right = a.x
-	n.offset_left = -200.0 + a.dx
-	n.offset_right = 200.0 + a.dx
+	n.offset_left = -a.half + a.dx
+	n.offset_right = a.half + a.dx
 	n.offset_top = a.dy
 	n.offset_bottom = a.dy
 	n.modulate.a = a.alpha
@@ -803,6 +927,8 @@ func _clear_stage() -> void:
 	_curtain.color.a = 0.0
 	_bg_old.texture = null
 	_bg_rect.modulate.a = 1.0
+	if _cine != null:
+		_cine.clear()
 
 
 func _toggle_motion() -> void:
@@ -812,6 +938,8 @@ func _toggle_motion() -> void:
 	prefs.load(PREFS)
 	prefs.set_value("story", "motion", _motion)
 	prefs.save(PREFS)
+	if _cine != null and _cine.is_playing():
+		_cine.running = _motion
 	if not _motion:
 		if _zoom_tween:
 			_zoom_tween.kill()

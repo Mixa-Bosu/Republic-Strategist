@@ -7,21 +7,21 @@
 [flash white 0.4]
 [shake 5 0.25]
 The last droid sparks and goes still. The outpost is quiet except for the wind and the hum of its generators.
-[show tessek neutral right]
-Tessek: Outpost's clear, sir. Not bad for someone who doesn't remember the job.
-[show pike neutral left]
-Pike: Everyone's still breathing. A few scrapes. I'll take scrapes.
-[hide pike]
-[show torque neutral left]
-[bump torque]
-Torque: Fuel tanks are half full. Half full! Hunker's going to cry.
-Torque: Not enough to jump anywhere, mind you. But enough to fly.
-[hide torque]
+[show soi neutral right]
+Soi: Outpost's clear, sir. Not bad for someone who doesn't remember the job.
+[show cider neutral left]
+Cider: Everyone's still breathing. A few scrapes. I'll take scrapes.
+[hide cider]
+[show bell neutral left]
+[bump bell]
+Bell: Fuel tanks are half full. Half full! Hunker's going to cry.
+Bell: Not enough to jump anywhere, mind you. But enough to fly.
+[hide bell]
 [show minks neutral left]
 Minks: Good work. All of you. Good work, sir.
 [zoom 1.08 10]
 Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
 Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
-Tessek: Rook's already in their computer core, sir. Says he's found something.
+Soi: Rook's already in their computer core, sir. Says he's found something.
 Minks: Then let's hear it. And sir, the outpost has pads and power for a building or two. Pick what we need first.
 [end]

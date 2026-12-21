@@ -1,20 +1,17 @@
 # The 5th Fleet campaign opening (Casper, Dec 18). Plays before the outpost
 # battle on Anaxes. Format: scripts/vn/story.gd. Backgrounds and sprites that
 # don't exist yet show as placeholders. The motion commands ([shake], [flash],
-# [fade], [zoom], [alarm], [fx], [sfx]) are listed in scripts/vn/story.gd.
+# [fade], [zoom], [alarm], [fx], [sfx]) and the 3D shots ([cine], v0.46) are
+# listed in scripts/vn/story.gd.
 [bg black cut]
 [music stop]
 [fx dust]
 Darkness. Voices. Pieces of a life that don't fit together any more.
 A briefing room on Coruscant. Your name on a door. Republic High Command.
 A man at your shoulder for two years. Your second in command, Major Halden Krell. You trusted him with everything.
-[bg corvette_raid cut]
+[cine ambush]
 [music music/music_battle]
-[sfx explosion -3]
-[flash orange 0.6]
-[shake 18 0.8]
 [alarm on]
-[fx sparks]
 Then the raid. Your corvette dropped out of hyperspace exactly where the Separatists were waiting for it.
 Krell had sold them your route, your codes, and you.
 [show droid neutral right]
@@ -46,15 +43,15 @@ Every day, a little more of you was gone.
 [flash orange 0.6]
 [shake 20 0.8]
 [fx bolts blue]
-Then blaster fire in the corridor. Clone voices. Navy blue armour.
+Then blaster fire in the corridor. Clone voices. White armour, marked in faded gold.
 [show minks neutral left]
 Minks: Sir! Sir, can you hear me? Commander Minks, Dawnbreaker Company, 5th Fleet Regiment. We're getting you out.
 [sfx blaster_clone]
 [shake 5 0.2]
-Minks: Rook, cut those restraints. Pike, he's yours. Move, move!
+Minks: Rook, cut those restraints. Cider, he's yours. Move, move!
 [hide minks]
 [fade out 0.6]
-[bg bastion_hangar]
+[cine orbit ships=venator,arc170,arc170 planet=ocean]
 [fade in 0.9]
 [music music/music_command]
 The Venator Bastion. Admiral Jorgensen's flagship, and the home of his new 5th Fleet Regiment: barely a year old and still learning its own name.
@@ -84,11 +81,9 @@ Minks: Admiral, there's room for you...
 Jorgensen: GO!
 [hide jorgensen]
 [hide minks]
-[bg space_debris cut]
-[sfx explosion]
-[flash white 1.6]
-[shake 30 1.4]
-[fx debris]
+[cine wreck ship=mixoo wreck=venator]
+[alarm off]
+[shake 14 0.6]
 The Mixoo-1 clears the hangar doors a heartbeat before the Bastion breaks apart behind her.
 [zoom 1.1 24]
 Admiral Jorgensen. His crew. Almost every trooper of the 5th Fleet Regiment.
@@ -98,13 +93,13 @@ What is left fits aboard one battered frigate: the remnants of Dawnbreaker Compa
 [music music/music_command]
 [wait 0.6]
 [fade in 2.0]
-[show pike neutral right fade]
-Pike: Easy, sir. Easy. You've been out for a day and a half.
-Pike: Pike, medic. You're aboard the Mixoo-1. That implant in your head... I've stopped it. I can't take it out. Not here, not with what I've got.
-Pike: Your memory took the worst of it. You'll know things without knowing how you know them. The rest is gone, for now.
+[show cider neutral right fade]
+Cider: Easy, sir. Easy. You've been out for a day and a half.
+Cider: Cider, medic. You're aboard the Mixoo-1. That implant in your head... I've stopped it. I can't take it out. Not here, not with what I've got.
+Cider: Your memory took the worst of it. You'll know things without knowing how you know them. The rest is gone, for now.
 You: The others?
-Pike: ...Ask the Commander, sir.
-[hide pike]
+Cider: ...Ask the Commander, sir.
+[hide cider]
 [show minks neutral left]
 Minks: You're awake. Good. That's good.
 Minks: Three hundred and forty-two. That's how many of us there were on the Bastion yesterday morning. Three hundred and forty-two, and the Admiral.
@@ -128,8 +123,7 @@ Minks: No, sir. Neither will I.
 
 [label fuel]
 [hide minks]
-[bg mixoo_cockpit]
-[fx stars]
+[cine approach ship=mixoo planet=green foes=munificent,recusant,munificent]
 [show hunker neutral right]
 Hunker: Bad news and worse news, sir. Bad news: the hyperdrive's coughing and the tanks are running on fumes and prayer.
 Hunker: Worse news: the only world in range is Anaxes. And the clankers took Anaxes last week.
@@ -138,24 +132,26 @@ Rook: Then we go to Anaxes.
 Hunker: Into a Separatist blockade. In this. With no fuel.
 Rook: They've only just got there. Their lines will have holes.
 [hide rook]
-[show tessek neutral left]
-Tessek: He's right, sir. I've been watching their pickets. There's a gap in their barricade line over the southern plains. Twelve minutes wide.
+[show soi neutral left]
+Soi: He's right, sir. I've been watching their pickets. There's a gap in their barricade line over the southern plains. Twelve minutes wide.
 [bump hunker]
 Hunker: Twelve minutes. Easy. Thread a frigate through a blockade on an empty tank. Nobody's ever died doing that. Probably.
 [hide hunker]
-[hide tessek]
+[hide soi]
 [music stop]
 [fade out 0.7]
-[bg anaxes_canyon]
-[sfx laat_pass -4]
+[cine descent ship=mixoo]
 [fade in 0.5]
-[shake 16 0.9]
-[fx dust]
+[shake 10 0.9]
 Nobody dies. Hunker drops the Mixoo-1 into a canyon behind the Separatist barricades with nothing left in the tanks.
+[fade out 0.6]
+[bg anaxes_canyon]
+[fade in 0.8]
+[fx dust]
 She isn't going anywhere. So the Mixoo-1 becomes everything: your ship, your barracks and your command hub.
-[show tessek neutral right]
-Tessek: Sir. There's a Separatist outpost two klicks north. Small. Fuel tanks, a comms tower, one droid platoon.
-Tessek: Take it, and we have fuel. Maybe even a way to call for help.
+[show soi neutral right]
+Soi: Sir. There's a Separatist outpost two klicks north. Small. Fuel tanks, a comms tower, one droid platoon.
+Soi: Take it, and we have fuel. Maybe even a way to call for help.
 [show minks neutral left]
 Minks: Then we take it.
 Minks: Sir. You're High Command. You're the senior officer here, and right now I'm not sure I should be the one giving orders.
@@ -167,20 +163,20 @@ Minks: Will you lead us?
 
 [label push]
 [set outpost push]
-Tessek: That's what I like to hear, sir! Vale, Chime, Sully, Torque: on me. Pike, keep up.
+Soi: That's what I like to hear, sir! Vale, Chime, Marker, Bell: on me. Cider, keep up.
 [jump go]
 
 [label honest]
 [set outpost honest]
 Minks: Your head will remember, sir, even if it doesn't feel like it yet. We'll be your hands out there.
-Tessek: Vale, Chime, Sully, Torque: on me. Pike, keep up.
+Soi: Vale, Chime, Marker, Bell: on me. Cider, keep up.
 [jump go]
 
 [label go]
 [zoom 1 0.6]
-Minks: You run it from the Mixoo-1's holotable, sir. Pike's orders: nobody with a fresh implant in his head goes near a firefight.
+Minks: You run it from the Mixoo-1's holotable, sir. Cider's orders: nobody with a fresh implant in his head goes near a firefight.
 Minks: You give the word. We do the rest.
 [show rook neutral left]
 Rook: I'll cut their alarm relay before you start. Don't wait for me.
-Tessek: Stay behind cover. Let the droids come to us.
+Soi: Stay behind cover. Let the droids come to us.
 [end]

@@ -1,0 +1,207 @@
+class_name Cinematic
+extends Control
+## Plays a run of 3D shots full screen, like a cutscene in a film: black
+## bars top and bottom, a title in the corner, hard cuts between the shots,
+## in from black and out to black. Space battles open with one (v0.46).
+## A click or a key skips it.
+
+signal finished
+
+const BAR := 0.1           ## each black bar, as a part of the screen's height
+const FADE := 0.45
+
+var stage: CineStage
+var _curtain: ColorRect
+var _bars: Array = []
+var _title: Label
+var _sub: Label
+var _hint: Label
+var _shots: Array = []     # [[CineShot, seconds], ...], built before the first frame
+var _seq: Array = []
+var _i := 0
+var _state := ""           # "", "build", "play", "leave", "out"
+var _t := 0.0
+var _shot_t := 0.0
+var _total := 0.0
+var _then := Callable()
+
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var back := ColorRect.new()
+	back.color = Color.BLACK
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(back)
+	stage = CineStage.new()
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.running = false       # the sequence moves the shots itself
+	add_child(stage)
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.anchor_right = 1.0
+		bar.anchor_top = 0.0 if top else 1.0 - BAR
+		bar.anchor_bottom = BAR if top else 1.0
+		add_child(bar)
+		_bars.append(bar)
+	_title = _label(30, Color.WHITE, 600)
+	_title.anchor_top = 1.0
+	_title.anchor_bottom = 1.0
+	_title.offset_left = 56
+	_title.offset_top = -168
+	_title.offset_bottom = -124
+	_sub = _label(15, Color(0.8, 0.86, 0.95), 500)
+	_sub.anchor_top = 1.0
+	_sub.anchor_bottom = 1.0
+	_sub.offset_left = 58
+	_sub.offset_top = -124
+	_sub.offset_bottom = -100
+	_hint = _label(13, Color(0.7, 0.76, 0.86, 0.8), 500)
+	_hint.text = "CLICK TO SKIP"
+	_hint.anchor_left = 1.0
+	_hint.anchor_right = 1.0
+	_hint.anchor_top = 1.0
+	_hint.anchor_bottom = 1.0
+	_hint.offset_left = -260
+	_hint.offset_right = -56
+	_hint.offset_top = -52
+	_hint.offset_bottom = -26
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_curtain = ColorRect.new()
+	_curtain.color = Color(0, 0, 0, 0)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_curtain)
+
+
+func _label(px: int, col: Color, weight: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", UITheme.font(weight))
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+## Play a sequence: a list of {shot, opts, secs} (secs = how long to stay on
+## it; left out, the shot's own length). `then` runs behind black at the
+## end, and the black then clears onto whatever it has put on screen.
+func play(seq: Array, title: String, sub: String, then: Callable) -> void:
+	_then = then
+	if seq.is_empty():
+		_then = Callable()
+		if then.is_valid():
+			then.call()
+		return
+	_seq = seq
+	_title.text = title.to_upper()
+	_sub.text = sub.to_upper()
+	_title.modulate.a = 0.0
+	_sub.modulate.a = 0.0
+	_hint.modulate.a = 0.0
+	_curtain.color.a = 1.0
+	_state = "build"
+	_t = 0.0
+	show()
+
+
+func is_playing() -> bool:
+	return _state != ""
+
+
+func _process(delta: float) -> void:
+	if _state == "":
+		return
+	var dt := minf(delta, 0.1)
+	_t += dt
+	match _state:
+		"build":
+			# A black frame is on screen: build every shot now, so the cuts
+			# between them cost nothing.
+			_shots.clear()
+			_total = 0.0
+			for item in _seq:
+				var s := CineShots.make(String(item.shot), item.get("opts", {}))
+				if s != null:
+					var secs := float(item.get("secs", s.length))
+					_shots.append([s, secs])
+					_total += secs
+			_seq = []
+			if _shots.is_empty():
+				_end()
+				return
+			_i = 0
+			_shot_t = 0.0
+			stage.show_shot(_shots[0][0])
+			_state = "play"
+			_t = 0.0
+		"play":
+			_shot_t += dt
+			stage.advance(dt)
+			if _shot_t >= float(_shots[_i][1]):
+				if _i + 1 >= _shots.size():
+					_state = "leave"
+					_t = 0.0
+				else:
+					_i += 1
+					_shot_t = 0.0
+					stage.show_shot(_shots[_i][0])
+			var left := _total - _t
+			_curtain.color.a = maxf(1.0 - CineKit.ramp(_t, 0.05, 0.05 + FADE), CineKit.ramp(left, FADE, 0.0))
+			var words := CineKit.ramp(_t, 0.9, 1.5) * (1.0 - CineKit.ramp(_t, 2.7, 3.3))
+			_title.modulate.a = words
+			_sub.modulate.a = words
+			_hint.modulate.a = CineKit.ramp(_t, 1.2, 1.8) * 0.9
+		"leave":
+			_curtain.color.a = maxf(_curtain.color.a, clampf(_t / 0.25, 0.0, 1.0))
+			if _curtain.color.a >= 0.999:
+				_end()
+		"out":
+			# Black clears onto the battle.
+			modulate.a = 1.0 - CineKit.ramp(_t, 0.1, 0.1 + FADE)
+			if _t >= 0.1 + FADE:
+				_state = ""
+				modulate.a = 1.0
+				hide()
+				finished.emit()
+
+
+## Behind black: the shots go, the next thing is put on screen.
+func _end() -> void:
+	_curtain.color.a = 1.0
+	_title.modulate.a = 0.0
+	_sub.modulate.a = 0.0
+	_hint.modulate.a = 0.0
+	stage.clear()
+	for e in _shots:
+		if is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion():
+			(e[0] as Node).queue_free()
+	_shots.clear()
+	var then := _then
+	_then = Callable()
+	if then.is_valid():
+		then.call()
+	_state = "out"
+	_t = 0.0
+
+
+func _input(event: InputEvent) -> void:
+	if _state == "" or not visible:
+		return
+	var pressed := false
+	if event is InputEventMouseButton or event is InputEventJoypadButton:
+		pressed = event.pressed
+	elif event is InputEventKey:
+		pressed = event.pressed and not event.echo
+	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
+		get_viewport().set_input_as_handled()
+	if pressed and _state == "play" and _t > 0.5:
+		_state = "leave"
+		_t = 0.0

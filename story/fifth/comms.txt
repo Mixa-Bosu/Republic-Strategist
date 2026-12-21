@@ -34,17 +34,14 @@ Chime: The tower's fried, sir. That was our one call. Good thing it was a good o
 [hide chime]
 [music stop]
 [fade out 1.2]
-[bg anaxes_canyon]
+[cine arrival ships=venator,arc170,arc170 planet=green]
 Two days later.
 [music music/music_command]
-[fade in 1.4]
-[fx dust]
-[sfx v19_pass -3]
-[flash white 0.5]
+[fade in 1.0]
 The Venator Steadfast drops out of hyperspace on the far side of Anaxes, where the droids aren't looking.
 [sfx laat_pass -5]
 [shake 4 0.6]
-Her shuttles bring down fuel, supplies and a medical crate Pike nearly cries over.
+Her shuttles bring down fuel, supplies and a medical crate Cider nearly cries over.
 And, at the bottom of one pallet, a dozen tins of fleet blue hull paint that nobody remembers asking for.
 [jump_if tracker yes tracker]
 And two troopers from the Corellia garrison, in plain white armour that has never seen a regiment's paint.

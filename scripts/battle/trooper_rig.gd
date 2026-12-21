@@ -47,6 +47,9 @@ const POSES := {
 	"check": {"g": [Vector3(0.3, -1, 0.35), Vector3(-0.5, 0.25, 1)], "o": [Vector3(0.15, -0.8, 0.7), Vector3(-0.6, 0.35, 0.6)]},
 	"console": {"g": [Vector3(0.1, -0.8, 0.5), Vector3(-0.15, -0.5, 1)], "o": [Vector3(0.12, -1, 0.05), Vector3(0.06, -1, 0.2)]},
 	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
+	# Riding a gunship (v0.46): one hand up on a strap (that arm reaches for
+	# hand_targets[0]), the rifle carried low in the other.
+	"strap": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.35, 0.8, 0.35), Vector3(-0.1, 1, 0.1)]},
 }
 
 ## Casper's animations (v0.32): Mixamo clips he retargeted onto the clone
@@ -75,7 +78,9 @@ var _dying := false
 var hand_targets: Array = []
 var hand_dirs: Array = []       ## world directions the fingers lie along (optional)
 var _toe_rest := 0.0
-var pose := ""                ## story pose: "", "crossed", "behind", "lean" or "console" (overrides state)
+var pose := ""                ## story pose: "", "crossed", "behind", "lean", "console" or "strap" (overrides state)
+var ride := Vector2.ZERO      ## "strap" pose: how far the deck's roll (x) and pitch (y) lean him, in degrees
+var head_turn := 0.0          ## posed: degrees his head is turned (+ to his left)
 var armed := true             ## carries a blaster
 var _height := 1.8            ## how tall create() made him (sizes his blaster)
 var _model: Node3D
@@ -172,6 +177,7 @@ func _ready() -> void:
 		_toe_rest = (_to_model * _sk.get_bone_global_pose(_bone["l_toe"]).origin).y
 	if armed:
 		_add_blaster()
+	_make_fists()
 	if anim_set != "":
 		_setup_player()
 	_ready_done = true
@@ -384,12 +390,13 @@ func _process(delta: float) -> void:
 	# Hips bob twice per stride; the body leans into a run and twists a little.
 	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
 	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (34.0 if pose == "lean" else 0.0)
-	_model.rotation.x = deg_to_rad(9.0) * posed * (1.0 if pose == "lean" else 0.0)
+	_model.rotation.x = deg_to_rad(9.0 if pose == "lean" else (ride.y if pose == "strap" else 0.0)) * posed
+	_model.rotation.z = deg_to_rad(ride.x if pose == "strap" else 0.0) * posed
 	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0)
 	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
 	_swing("chest", lean_fwd * 0.4 + breathe * 0.8, aim * 8.0 + look * _look_dir * 10.0)
 	var look_down := {"lean": -6.0, "console": 8.0}.get(pose, 0.0) as float
-	_swing("head", -lean_fwd * 0.5 + look_down * posed + check * 22.0, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0 + look * _look_dir * 38.0)
+	_swing("head", -lean_fwd * 0.5 + look_down * posed + check * 22.0, sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) - aim * 18.0 + look * _look_dir * 38.0 + head_turn * posed)
 
 	# Arms: blend between poses by direction.
 	var base := "hold" if armed else "relaxed"
@@ -431,6 +438,13 @@ func _process(delta: float) -> void:
 		if hand_targets.size() == 2 and posed > 0.5:
 			_reach("l", hand_targets[0], hand_dirs[0] if hand_dirs.size() == 2 else Vector3.ZERO)
 			_reach("r", hand_targets[1], hand_dirs[1] if hand_dirs.size() == 2 else Vector3.ZERO)
+	if pose == "strap":
+		var o := "l" if _gun_side == "r" else "r"
+		if not hand_targets.is_empty() and posed > 0.5 and _side.has(o):
+			# Elbow out to the side and a little forward, fingers up through the handle.
+			_reach(o, hand_targets[0], Vector3.UP, Vector3(float(_side[o]) * 0.85, 0.0, 0.5))
+		_grip("l", posed)
+		_grip("r", posed)
 	_place_gun()
 
 
@@ -446,7 +460,7 @@ func _plant_feet() -> void:
 
 ## Two-bone reach: the hand goes to a point (world space), the elbow bends
 ## outward and back, the fingers lie forward onto the surface.
-func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO) -> void:
+func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO, elbow_hint := Vector3.ZERO) -> void:
 	if not _bone.has(s + "_upper") or not _bone.has(s + "_fore") or not _bone.has(s + "_hand"):
 		return
 	# Work in the model's own frame (_point takes its directions there; the
@@ -461,7 +475,7 @@ func _reach(s: String, target_world: Vector3, fingers_world := Vector3.ZERO) -> 
 	var dist := clampf(d.length(), absf(a - b) + 0.01, a + b - 0.002)
 	var dir := d.normalized()
 	var ang := acos(clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0))
-	var pole_hint := Vector3(float(_side.get(s, 1.0)) * 0.9, 0.1, -0.55)
+	var pole_hint := elbow_hint if elbow_hint != Vector3.ZERO else Vector3(float(_side.get(s, 1.0)) * 0.9, 0.1, -0.55)
 	var pole := (pole_hint - dir * pole_hint.dot(dir)).normalized()
 	var elbow := sh + (dir * cos(ang) + pole * sin(ang)) * a
 	var hand := sh + dir * dist
@@ -503,6 +517,8 @@ const BLASTER_RISE := 0.075
 var _grip_at := Vector3.ZERO      # the gun's grip in the gun's own space
 var _grip_rise := 0.0             # barrel height above the grip
 var _fingers := {}                # "r_mid1"... -> bone, for the fists
+var _fist_open := {}              # "l"/"r" -> {bone: rotation} as the model holds its fingers
+var _fist_shut := {}              # "l"/"r" -> {bone: rotation} closed round a grip
 
 
 ## The DC-15S, turned so its barrel runs along -Z, at a clone's size.
@@ -585,6 +601,88 @@ func _find_fingers() -> void:
 					_fingers[s + "_" + key] = i
 
 
+## A bone's place in the skeleton, worked out from the bones' own poses
+## (the skeleton's cached answer can lag a frame behind while posing).
+func _bone_global(i: int) -> Transform3D:
+	var t := _sk.get_bone_pose(i)
+	var p := _sk.get_bone_parent(i)
+	while p != -1:
+		t = _sk.get_bone_pose(p) * t
+		p = _sk.get_bone_parent(p)
+	return t
+
+
+## Work out a closed hand once: each finger joint curled about the line of
+## the knuckles. Kept as bone rotations, so any arm pose can use it.
+func _make_fists() -> void:
+	for s in ["l", "r"]:
+		var src: String = "_" + s + "_finger"
+		var mix: String = ("left" if s == "l" else "right") + "hand"
+		var chains := []
+		for f in [["1", "index"], ["2", "middle"], ["3", "ring"], ["4", "pinky"]]:
+			var chain := []
+			for j in 3:
+				var a: String = src + f[0] + ("" if j == 0 else str(j))
+				var b: String = mix + f[1] + str(j + 1)
+				for i in _sk.get_bone_count():
+					var n := _sk.get_bone_name(i).to_lower()
+					if n.ends_with(a) or n.ends_with(b):
+						chain.append(i)
+						break
+			if chain.size() == 3:
+				chains.append(chain)
+		if chains.size() < 2:
+			continue
+		var k := (_bone_global(chains[0][0]).origin - _bone_global(chains[-1][0]).origin).normalized()
+		var turn := 1.0 if s == "r" else -1.0
+		var open := {}
+		var shut := {}
+		for chain in chains:
+			for i in chain:
+				open[i] = _sk.get_bone_pose_rotation(i)
+		for chain in chains:
+			var bend := [62.0, 84.0, 58.0]
+			for j in 3:
+				var i: int = chain[j]
+				var g := Basis(k, deg_to_rad(bend[j]) * turn) * _bone_global(i).basis.orthonormalized()
+				var pb := _bone_global(_sk.get_bone_parent(i)).basis.orthonormalized()
+				_sk.set_bone_pose_rotation(i, (pb.inverse() * g).get_rotation_quaternion())
+				shut[i] = _sk.get_bone_pose_rotation(i)
+		for i in open:
+			_sk.set_bone_pose_rotation(i, open[i])
+		_fist_open[s] = open
+		_fist_shut[s] = shut
+
+
+## Close a hand round something: 0 = as the model holds it, 1 = a fist.
+func _grip(s: String, amount: float) -> void:
+	if not _fist_shut.has(s):
+		return
+	for i in _fist_shut[s]:
+		_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(_fist_shut[s][i], clampf(amount, 0.0, 1.0)))
+
+
+## Where a hand is closed round something and which way its knuckles run
+## (index side first), in world space: [point, direction]. For props that
+## have to sit in a hand, like a gunship's strap.
+func grip_of(s: String) -> Array:
+	if _sk == null or not _bone.has(s + "_hand"):
+		return []
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var g := global_transform
+	return [g * _fist(s, to_rig), (g.basis * _knuckles(s, to_rig)).normalized()]
+
+
+## The hand that isn't on the blaster ("l" or "r").
+func off_hand() -> String:
+	return "l" if _gun_side == "r" else "r"
+
+
+## Be in the story pose at once (cutscenes build a scene already under way).
+func snap_pose() -> void:
+	_w.pose = 1.0 if pose != "" else 0.0
+
+
 func _bone_at(i: int, to_rig: Transform3D) -> Vector3:
 	return to_rig * _sk.get_bone_global_pose(i).origin
 
@@ -622,10 +720,16 @@ func _place_gun() -> void:
 	var o := "l" if _gun_side == "r" else "r"
 	if not _bone.has(g + "_hand") or not _bone.has(o + "_hand"):
 		return
-	_gun.visible = _w.pose < 0.5
+	_gun.visible = _w.pose < 0.5 or pose == "strap"
 	# (Animated rigs move their model about, so measure it live.)
-	var to_rig := _to_model if _player == null else global_transform.affine_inverse() * _sk.global_transform
+	var to_rig := _to_model if _player == null and pose != "strap" else global_transform.affine_inverse() * _sk.global_transform
 	var grip := _fist(g, to_rig)
+	if pose == "strap":
+		# One hand on the strap: the rifle hangs in the other, muzzle at the deck.
+		var low := (_model.transform.basis * Vector3(0.0, -0.8, 0.6)).normalized()
+		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
+		_gun.transform = Transform3D(held, grip - held * _grip_at)
+		return
 	var other := _fist(o, to_rig)
 	var span := other - grip
 	if span.length() < 0.05:

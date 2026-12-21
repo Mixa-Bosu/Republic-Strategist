@@ -17,6 +17,8 @@ const ANAXES_FREE := "res://story/fifth/anaxes_free.txt"
 
 var room: Node3D
 var vn: Control
+var loader: LaatLoader      ## the gunship ride before a ground battle
+var cinematic: Cinematic    ## the cutscene a space battle opens with
 var battle: Control
 var planet_view: Control
 var army_screen: Control
@@ -82,7 +84,8 @@ func _ready() -> void:
 	# On foot in the war room, the walker lets go of the mouse for these too.
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
-			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible)
+			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
+			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -236,6 +239,14 @@ func _ready() -> void:
 
 	_build_title()
 	_build_prompt()
+	# The gunship ride before a ground battle, over everything else.
+	loader = LaatLoader.new()
+	loader.hide()
+	_ui.add_child(loader)
+	# ... and the cutscene a space battle opens with.
+	cinematic = Cinematic.new()
+	cinematic.hide()
+	_ui.add_child(cinematic)
 	# The opening on Anaxes moves on when nothing covers the hub (Prologue).
 	var pt := Timer.new()
 	pt.wait_time = 1.0
@@ -321,9 +332,26 @@ func continue_game() -> void:
 
 
 func start_tutorial() -> void:
+	if Prologue.step() == "outpost":
+		# The outpost on Anaxes is a drop from the air: the gunship ride first.
+		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial())
+		return
 	room.visible = false
 	Sfx.music("music_battle")
 	battle.start_tutorial()
+
+
+## A ground battle opens with the gunship ride down (v0.46; Casper, Dec 20):
+## the screen goes to white cloud, the LAAT flies out of it with `party`
+## hanging on in her bay, she sinks back into the cloud, and `begin` builds
+## the battle behind the white.
+func _drop_in(party: Array, where: String, begin: Callable) -> void:
+	room.visible = false
+	Sfx.music("music_battle")
+	if party.is_empty() or loader == null:
+		begin.call()
+		return
+	loader.play(party, where, begin)
 
 
 func _travel() -> void:
@@ -445,9 +473,7 @@ func _fight(auto: bool) -> void:
 		_report(pid, winner)
 		_next_battle()
 	else:
-		room.visible = false
-		Sfx.music("music_battle")
-		battle.start(pid)
+		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid))
 
 
 ## A detachment goes aboard a crippled ship (part 6): the fight on her deck.
@@ -579,6 +605,20 @@ func _open_space(key: String) -> void:
 	if _alert:
 		_alert.hide()
 	Sfx.music("music_battle")
+	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
+	# command of a battle, a short cutscene made from the ships really in it.
+	var b: Dictionary = Game.battles[key]
+	if cinematic != null and not b.get("intro_seen", false):
+		b["intro_seen"] = true
+		var seq := CineShots.battle_intro(b)
+		if not seq.is_empty():
+			var names := []
+			for u in b.units:
+				if String(u.side) == Game.REPUBLIC and String(u.get("cls", "")) not in ["fighter", "station"] and not names.has(String(u.name)):
+					names.append(String(u.name))
+			var title := ("Battle over %s" % b.label) if b.get("planet", false) and not b.get("test", false) else String(b.label)
+			cinematic.play(seq, title, "  ·  ".join(names.slice(0, 4)), func(): space_view.open(key))
+			return
 	space_view.open(key)
 
 
@@ -665,9 +705,7 @@ func toggle_dev_menu() -> void:
 
 
 func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -> void:
-	room.visible = false
-	Sfx.music("music_battle")
-	battle.start_test(pid, rep, cis, sky)
+	_drop_in(battle.party_of(rep), String(Game.planets[pid].name), func(): battle.start_test(pid, rep, cis, sky))
 
 
 func _start_prize_test(size: String, rep: Array, organic: bool) -> void:

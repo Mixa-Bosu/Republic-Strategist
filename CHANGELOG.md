@@ -3,6 +3,29 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.46 (Dec 21): Cutscenes and the gunship ride
+Casper: "Lets make the opening cutscenes a lot better, lets keep the placeholder models for the admirals, lets make the characters get body up shots instead of their full model on display, and ideally show some scenes of Mixoo flying toward anaxes ... and when we're going to the space battle I want a scene of the venator pulling up ... I want these scenes to be reused for later in space battles so lets make them look good." And: "a loading cutscene of whenever there is a ground battle of it fading to white clouds, and then the LAAT flies out of the clouds with the detachment we are bringing along in the LAAT, and then the LAAT fades back into the clouds once we finish loading ... and then the battle starts". On the gunship: "Clones are just hanging in the LAAT with one sitting down."
+- **Ground battles open with a gunship ride.** The screen fades to white cloud and the LAAT flies out of it carrying the detachment you are really landing: up to eight clones in their own armour and paint, officers first. They hang on the bay's straps with their rifles down at their sides, and the third man sits on the door sill with his legs over the side. The ride is about eleven seconds in four camera set-ups: out of the cloud, alongside the open door, from the back of the bay, then the bay lamp goes green and she banks away into the cloud.
+  - The battle is built behind the white, and the white clears onto the field.
+  - A caption shows the world and how many are aboard. Any key or click skips the ride.
+  - It plays before the outpost drop in the opening, before every ground battle you fight yourself and before a dev-menu test battle. Boarding actions don't get one: there is no sky on a ship's deck.
+- **Space battles open with a cutscene of your real fleet.** The first time you take command of a battle, your biggest ship drops out of hyperspace and pulls up over the world, a second ship (the Mixoo-1 when she is there) flies close past the camera, and the last shot sits behind the engines or follows a ship in. It lasts about fourteen seconds with hard cuts between the shots, cinema bars, the battle's name and your ships' names. A click skips it.
+  - Everything in it comes from the battle: your ships and fighter wings, the enemy line in the distance, the world's own globe and that battle's sky. It plays once per battle.
+- **Story scenes show the characters from the waist up.** A character the game has a model for now stands in the scene as his live 3D model, cut at the belt, breathing and shifting his weight: Minks, Rook, Hunker, Soi, Cider, Chime and the rest wear their 77th paint. Commodore Tallis wears the High Command navy armour. Admiral Jorgensen and the droids keep their drawn placeholders, as Casper asked. Pictures in `assets/vn/characters/` are cut at the waist too.
+- **Story scenes can run a 3D shot as the background.** The new `[cine]` command plays one behind the dialogue (add `wait` to hold the story until the shot has made its move). The opening uses seven:
+  - `ambush`: your corvette drops out of hyperspace into a waiting Separatist line and starts to burn.
+  - `orbit`: the *Bastion* at rest over a world, with her fighters.
+  - `wreck`: the *Bastion* breaks up astern while the Mixoo-1 runs clear.
+  - `approach`: the Mixoo-1 runs in on Anaxes with the blockade ahead.
+  - `descent`: she comes down through the cloud tops in daylight.
+  - `arrival`: the *Steadfast* drops out of hyperspace and pulls up over Anaxes (Chime's call).
+  - `orbit ships=fleet`: your real ships over Anaxes once the sky is yours.
+- **A background with no picture gets a mood backdrop** in place of the flat card with its file name: a soft light in a colour that fits the place (red for the raid, cold blue for the lab, warm for the canyon).
+- **The opening's scripts use the cast's 77th names:** Soi, Cider, Marker and Bell for Tessek, Pike, Sully and Torque, in the four `story/fifth` scripts and on the name plates. The line "Navy blue armour." now reads "White armour, marked in faded gold." Nothing else in the writing changed: the rest is Casper's to write.
+- **Three new sounds,** made with a small Python synth (`tools/cine_sfx.py`): the wind in the gunship's open bay, a ship dropping out of hyperspace and a cruiser passing close.
+- MOTION off shows each 3D shot as a still picture.
+- For modders: the shots are built in `scripts/cine/`. `CineShots.make(name, opts)` returns any of them, `CineShots.battle_intro(battle)` picks the three for a battle, and each shot takes ship kinds, a planet and a sky, so the same scenes work for any fleet.
+
 ## v0.45.3 (Dec 20): Screens off Casper's pictures
 Casper sent reference pictures of "holograms, glass, schematic, visor, screens, panels, targetting panels" from the Clone Wars and the films, in place of the starwarsui.com pages the build sandbox couldn't open.
 - **The tactical walls are glass now.** Like the Clone Wars' war room panes, they're see-through with a glowing edge, cyan grid lines, sweeping arcs with ticks and red status blocks that blink. One shows the turning globe, the other the Venator schematic.

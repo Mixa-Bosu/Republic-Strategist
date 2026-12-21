@@ -182,6 +182,31 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	_log_msg("%s's crew is cutting through the hull. Hold the corridors!" % e.captain)
 
 
+## Who rides the gunship down (v0.46): the troopers of a pool that _deploy
+## will put on the field, officers first.
+func party_of(pool: Array) -> Array:
+	var p := pool.duplicate()
+	p.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	var out := []
+	for i in mini(p.size(), MAX_DEPLOY):
+		out.append(p[i].t)
+	return out
+
+
+## The detachment start(pid) will land.
+func drop_party(pid: String) -> Array:
+	return party_of(_field_pool(pid))
+
+
+## The clones the opening's outpost fight lands.
+func tutorial_party() -> Array:
+	var pool := []
+	for s in Game.mixoo_ship().squads:
+		for t in s.troopers:
+			pool.append({"t": t, "army": -1})
+	return party_of(pool)
+
+
 func _field_pool(pid: String) -> Array:
 	var pool := []
 	var field := Game.field_squad(pid)

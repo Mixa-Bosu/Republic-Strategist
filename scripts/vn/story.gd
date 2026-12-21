@@ -7,7 +7,12 @@ extends RefCounted
 ##   [bg command_deck]                 background (assets/vn/backgrounds/command_deck.png), cross-fading in;
 ##                                     [bg name cut] cuts, [bg name 1.5] takes 1.5 s. A new background is a
 ##                                     new scene: zoom, tint, alarm and particles all reset.
-##   [show captain neutral left]       sprite (assets/vn/characters/captain_neutral.png) at left/center/right.
+##   [cine arrival ships=venator]      a 3D shot as the background instead (v0.46): the shots and their
+##                                     options are listed in scripts/cine/cine_shots.gd. Add the word
+##                                     `wait` to hold the story until the shot has made its move.
+##                                     ships=fleet uses the ships you really have. [cine off] ends it.
+##   [show captain neutral left]       a character at left/center/right, from the waist up: his 3D model
+##                                     if the game has one (VnBust), or assets/vn/characters/captain_neutral.png.
 ##                                     It slides in from the nearest side; a fourth word forces how:
 ##                                     left, right, up, fade or now.
 ##   [hide captain]                    the sprite slides off ([hide captain fade], [hide captain now])

@@ -1,0 +1,517 @@
+class_name CineKit
+extends RefCounted
+## The building blocks of the 3D cutscenes (scripts/cine): ships with engine
+## glow, the star sky, planets with an atmosphere, turbolaser fire, flashes
+## and fireballs. The shots themselves are in cine_shots.gd.
+##
+## Space shots work at 1 unit = 10 m, so a Venator is about 114 units long.
+## Every ship comes back with its bow along -Z, whichever way its file faces.
+
+const UNIT := 10.0
+
+## What the shots need to know about each ship: its length in metres, which
+## way its bow points in the file (+1 = +Z), a roll to level it, the engine
+## nozzles (x, y, z, radius in ship lengths from the middle of the hull,
+## +z = aft) and the colour they burn.
+const SHIPS := {
+	"venator": {"metres": 1137.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0),
+		"engines": [[-0.055, -0.078, 0.474, 0.021], [0.055, -0.078, 0.474, 0.021], [-0.1, -0.058, 0.419, 0.021], [0.1, -0.058, 0.419, 0.021],
+			[-0.047, -0.033, 0.44, 0.008], [0.047, -0.033, 0.44, 0.008]]},
+	"mixoo": {"metres": 139.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0),
+		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
+	"frigate": {"metres": 139.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0),
+		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
+	"command": {"metres": 900.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0), "engines": [[0.0, 0.0, 0.48, 0.06]]},
+	"munificent": {"metres": 825.0, "bow": -1, "roll": 14.0, "glow": Color(0.86, 0.7, 1.0),
+		"engines": [[0.0, -0.035, 0.47, 0.03], [-0.04, -0.03, 0.46, 0.02], [0.04, -0.03, 0.46, 0.02]]},
+	"providence": {"metres": 1088.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"recusant": {"metres": 1187.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.03]]},
+	"lucrehulk": {"metres": 3170.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": []},
+	"pirate_frigate": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"corsair": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	# The same hull in Republic service (the corvette of the opening).
+	"corvette": {"metres": 150.0, "model": "corsair", "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"platform": {"metres": 420.0, "bow": 1, "engines": []},
+	# Fighters are drawn three times their size, or they would be specks.
+	"arc170": {"metres": 44.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.2, 0.02, 0.42, 0.07], [0.2, 0.02, 0.42, 0.07]]},
+	"v19": {"metres": 28.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.45, 0.1]]},
+	"ywing": {"metres": 60.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.18, 0.0, 0.48, 0.06], [0.18, 0.0, 0.48, 0.06]]},
+	"vwing": {"metres": 26.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.45, 0.1]]},
+	"vulture": {"metres": 26.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.3, 0.07]]},
+	"trifighter": {"metres": 22.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.4, 0.1]]},
+	"hyena": {"metres": 40.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.4, 0.08]]},
+	"gunboat": {"metres": 60.0, "bow": -1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.45, 0.08]]},
+	"dropship": {"metres": 70.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
+	"shuttle": {"metres": 40.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
+}
+
+const SKY_SHADER := "
+shader_type sky;
+// A painted panorama with sharp stars drawn over it.
+uniform sampler2D pano : source_color, filter_linear, repeat_enable;
+uniform float energy = 1.0;
+uniform float stars = 1.0;
+uniform float turn = 0.0;
+uniform vec3 tint : source_color = vec3(1.0);
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+void sky() {
+	vec3 d = normalize(EYEDIR);
+	float c = cos(turn);
+	float s = sin(turn);
+	d = vec3(c * d.x + s * d.z, d.y, -s * d.x + c * d.z);
+	vec2 uv = vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI);
+	vec3 col = texture(pano, uv).rgb * energy * tint;
+	for (int layer = 0; layer < 2; layer++) {
+		float grid = layer == 0 ? 170.0 : 380.0;
+		vec3 p = d * grid;
+		vec3 cell = floor(p);
+		float h = hash(cell + float(layer) * 31.0);
+		if (h > 0.984) {
+			vec3 mid = cell + 0.5 + (vec3(hash(cell + 1.3), hash(cell + 2.7), hash(cell + 4.1)) - 0.5) * 0.5;
+			// A few bright ones, most of them faint.
+			float mag = pow(hash(cell + 7.7), 5.0);
+			float b = smoothstep(0.26, 0.0, length(p - mid)) * (0.12 + 0.88 * mag);
+			vec3 hue = mix(vec3(1.0, 0.86, 0.72), vec3(0.72, 0.86, 1.0), hash(cell + 9.1));
+			col += hue * b * stars * (layer == 0 ? 2.2 : 1.1);
+		}
+	}
+	COLOR = col;
+}
+"
+
+const GLOW_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// A soft light that always faces the camera. An engine's is dimmer from the
+// front of the ship (aft = 1), and it never quite sits still.
+uniform vec4 col : source_color = vec4(0.6, 0.8, 1.0, 1.0);
+uniform float power = 1.0;
+uniform float seed = 0.0;
+uniform float aft = 0.0;
+uniform float core = 1.0;
+varying float facing;
+
+void vertex() {
+	vec3 centre = MODEL_MATRIX[3].xyz;
+	vec3 back = normalize(MODEL_MATRIX[2].xyz);
+	facing = dot(normalize(CAMERA_POSITION_WORLD - centre), back);
+	float sx = length(MODEL_MATRIX[0].xyz);
+	float sy = length(MODEL_MATRIX[1].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sx, INV_VIEW_MATRIX[1] * sy, INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float d = length(p);
+	float halo = pow(max(0.0, 1.0 - d), 2.6);
+	float hot = smoothstep(0.3, 0.0, d);
+	float flick = 0.93 + 0.07 * sin(TIME * 23.0 + seed * 9.0) * sin(TIME * 7.3 + seed);
+	float seen = mix(1.0, smoothstep(-0.35, 0.55, facing) * 0.92 + 0.08, aft);
+	// A faint cross of light, like a lens.
+	float streak = max(0.0, 1.0 - abs(p.y) * 14.0) * max(0.0, 1.0 - abs(p.x)) * 0.35;
+	ALBEDO = (col.rgb * (halo * 0.55 + streak * 0.5) + mix(col.rgb, vec3(1.0), 0.7) * hot * core * 0.9) * power * flick * seen;
+}
+"
+
+const DISC_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// The mouth of an engine: white hot in the middle.
+uniform vec4 col : source_color = vec4(0.6, 0.8, 1.0, 1.0);
+uniform float power = 1.0;
+void fragment() {
+	float d = length(UV * 2.0 - 1.0);
+	float a = smoothstep(1.0, 0.72, d);
+	ALBEDO = mix(col.rgb, vec3(1.0), smoothstep(0.9, 0.2, d) * 0.85) * a * power * 1.15;
+}
+"
+
+const PLUME_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// The exhaust trailing behind a nozzle.
+uniform vec4 col : source_color = vec4(0.6, 0.8, 1.0, 1.0);
+uniform float power = 1.0;
+uniform float seed = 0.0;
+void fragment() {
+	float along = UV.y;
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
+	float ripple = 0.85 + 0.15 * sin(along * 40.0 - TIME * 34.0 + seed);
+	ALBEDO = col.rgb * pow(1.0 - along, 2.4) * edge * ripple * power * 0.4;
+}
+"
+
+const AIR_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled;
+// The glow of a planet's air round its edge, brightest on the sunny side.
+uniform vec4 col : source_color = vec4(0.45, 0.7, 1.0, 1.0);
+uniform vec3 sun = vec3(0.0, 0.3, 1.0);
+uniform float power = 1.0;
+uniform float reach = 0.3;
+void fragment() {
+	float nv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float lit = smoothstep(-0.35, 0.5, dot(wn, normalize(sun)));
+	ALBEDO = col.rgb * pow(smoothstep(0.0, reach, nv), 1.8) * (0.12 + 0.88 * lit) * power;
+}
+"
+
+const HAZE_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+// A thin haze over the face of the planet, thickest near the edge.
+uniform vec4 col : source_color = vec4(0.45, 0.7, 1.0, 1.0);
+uniform vec3 sun = vec3(0.0, 0.3, 1.0);
+uniform float power = 1.0;
+void fragment() {
+	float nv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float lit = smoothstep(-0.2, 0.6, dot(wn, normalize(sun)));
+	ALBEDO = col.rgb * pow(1.0 - nv, 3.0) * lit * power * 0.9;
+}
+"
+
+const BOLT_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// A turbolaser bolt: a bright bar that fades towards its tail.
+uniform vec4 col : source_color = vec4(0.4, 0.7, 1.0, 1.0);
+uniform float power = 1.0;
+void fragment() {
+	float side = 1.0 - abs(UV.x * 2.0 - 1.0);
+	ALBEDO = mix(col.rgb, vec3(1.0), pow(side, 3.0) * 0.8) * pow(side, 0.7) * power * 2.0;
+}
+"
+
+static var _shaders := {}
+static var _quad: QuadMesh
+
+
+static func shader(code: String) -> Shader:
+	if not _shaders.has(code):
+		var s := Shader.new()
+		s.code = code
+		_shaders[code] = s
+	return _shaders[code]
+
+
+static func shader_mat(code: String, params := {}) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader(code)
+	for k in params:
+		m.set_shader_parameter(k, params[k])
+	return m
+
+
+static func quad() -> QuadMesh:
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
+	return _quad
+
+
+## Smooth 0 to 1 while t runs from a to b.
+static func ramp(t: float, a: float, b: float) -> float:
+	if is_equal_approx(a, b):
+		return 1.0 if t >= b else 0.0
+	return smoothstep(a, b, t)
+
+
+## 0, up to 1 between a and b, back to 0 between c and d.
+static func bump(t: float, a: float, b: float, c: float, d: float) -> float:
+	return ramp(t, a, b) * (1.0 - ramp(t, c, d))
+
+
+# ---------------------------------------------------------------- ships
+
+static func info(kind: String) -> Dictionary:
+	return SHIPS.get(kind, {"metres": 300.0, "bow": 1, "engines": [[0.0, 0.0, 0.48, 0.06]], "glow": Color(0.62, 0.82, 1.0)})
+
+
+## A ship's length in the space shots' units.
+static func length_of(kind: String) -> float:
+	return float(info(kind).metres) / UNIT
+
+
+## A ship with its bow along -Z, `length` units long (0 = its real size),
+## with its engines lit. Without a model file it is a plain wedge.
+static func ship(kind: String, length := 0.0, engines := true) -> Node3D:
+	var si := info(kind)
+	if length <= 0.0:
+		length = length_of(kind)
+	var holder := Node3D.new()
+	holder.name = "ship_" + kind
+	holder.set_meta("length", length)
+	holder.set_meta("kind", kind)
+	var model := Models.load_model(HoloMap.SHIP_MODELS.get(String(si.get("model", kind)), []))
+	var turn := Node3D.new()
+	holder.add_child(turn)
+	if model != null:
+		var b := Models.bounds(model, Transform3D.IDENTITY)
+		var k: float = length / maxf(b.size.z, 0.0001)
+		model.scale = model.scale * k
+		model.position = -b.get_center() * k
+		turn.add_child(model)
+		if int(si.get("bow", 1)) > 0:
+			turn.rotation.y = PI
+		turn.rotation.z = deg_to_rad(float(si.get("roll", 0.0)))
+	else:
+		var hull := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(length * 0.4, length, length * 0.12)
+		hull.mesh = pm
+		hull.rotation_degrees.x = -90
+		hull.material_override = Models.mat(Color("6a6f78"), 0.2, 0.6)
+		turn.add_child(hull)
+	if engines:
+		var glow: Color = si.get("glow", Color(0.62, 0.82, 1.0))
+		var n := 0
+		for e in si.get("engines", []):
+			n += 1
+			holder.add_child(engine(Vector3(float(e[0]), float(e[1]), float(e[2])) * length, float(e[3]) * length, glow, float(n) * 1.7))
+	return holder
+
+
+## One engine: the white-hot mouth of the nozzle, the exhaust behind it and
+## a big soft glow round it. `at` is the nozzle, +Z = aft.
+static func engine(at: Vector3, radius: float, col: Color, seed := 0.0) -> Node3D:
+	var e := Node3D.new()
+	e.name = "engine"
+	e.position = at
+	var disc := MeshInstance3D.new()
+	disc.mesh = quad()
+	disc.scale = Vector3(radius * 2.0, radius * 2.0, 1.0)
+	disc.material_override = shader_mat(DISC_SHADER, {"col": col})
+	e.add_child(disc)
+	var plume := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = radius * 0.85
+	cone.bottom_radius = radius * 0.25
+	cone.height = radius * 6.0
+	cone.cap_top = false
+	cone.cap_bottom = false
+	cone.radial_segments = 20
+	cone.rings = 1
+	plume.mesh = cone
+	plume.rotation_degrees.x = -90
+	plume.position.z = radius * 3.0
+	plume.material_override = shader_mat(PLUME_SHADER, {"col": col, "seed": seed})
+	e.add_child(plume)
+	var halo := MeshInstance3D.new()
+	halo.mesh = quad()
+	halo.scale = Vector3(radius * 7.0, radius * 7.0, 1.0)
+	halo.position.z = radius * 0.4
+	halo.material_override = shader_mat(GLOW_SHADER, {"col": col, "seed": seed, "aft": 1.0, "power": 1.0})
+	halo.extra_cull_margin = radius * 6.0
+	e.add_child(halo)
+	return e
+
+
+## Turn a ship's engines up or down (1 = cruising).
+static func throttle(ship_node: Node3D, power: float) -> void:
+	for e in ship_node.get_children():
+		if e.name.begins_with("engine"):
+			for part in e.get_children():
+				var m := (part as MeshInstance3D).material_override as ShaderMaterial
+				if m:
+					m.set_shader_parameter("power", power)
+
+
+# ---------------------------------------------------------------- lights
+
+## A soft light in space that faces the camera: a flash, a far explosion, a
+## running light.
+static func glow(size: float, col: Color, power := 1.0, core := 1.0) -> MeshInstance3D:
+	var g := MeshInstance3D.new()
+	g.mesh = quad()
+	g.scale = Vector3(size, size, 1.0)
+	g.material_override = shader_mat(GLOW_SHADER, {"col": col, "power": power, "core": core, "seed": randf() * 20.0})
+	g.extra_cull_margin = size
+	return g
+
+
+static func set_power(g: MeshInstance3D, power: float) -> void:
+	(g.material_override as ShaderMaterial).set_shader_parameter("power", power)
+
+
+## The sky of a space shot on an environment: one of the game's painted
+## panoramas (assets/sky) with sharp stars over it.
+static func space_sky(env: Environment, sky_name := "galaxy", energy := 1.0, turn_deg := 0.0, stars := 1.0) -> void:
+	var m := shader_mat(SKY_SHADER, {"energy": energy, "turn": deg_to_rad(turn_deg), "stars": stars})
+	var tex := SpaceSkies.texture(sky_name)
+	if tex:
+		m.set_shader_parameter("pano", tex)
+	else:
+		m.set_shader_parameter("energy", 0.0)
+	var sky := Sky.new()
+	sky.sky_material = m
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+
+
+## A planet `radius` across its middle, with air glowing round its edge.
+## kind: "green", "ocean" or "lava" (PlanetView.GLOBE_MODELS); anything else
+## is a plain ball of `col`.
+static func planet(kind: String, radius: float, sun_dir: Vector3, air := Color(0.45, 0.7, 1.0), col := Color("3a6f9a")) -> Node3D:
+	var root := Node3D.new()
+	root.name = "planet"
+	var spin := Node3D.new()
+	spin.name = "spin"
+	root.add_child(spin)
+	var PV := load("res://scripts/planet_view.gd")
+	var models: Dictionary = PV.GLOBE_MODELS
+	var model: Node3D = null
+	if models.has(kind) and ResourceLoader.exists(models[kind]):
+		model = Models.load_model([models[kind]])
+	var placed := false
+	if model != null:
+		# Only the planet itself: some of the files come with moons.
+		var biggest: MeshInstance3D = null
+		var vol := 0.0
+		var meshes := model.find_children("*", "MeshInstance3D", true, false)
+		for mi in meshes:
+			var v: float = (mi as MeshInstance3D).get_aabb().size.length()
+			if v > vol:
+				vol = v
+				biggest = mi
+		if biggest != null:
+			for mi in meshes:
+				if mi != biggest:
+					mi.get_parent().remove_child(mi)
+					mi.free()
+			var xf := Transform3D.IDENTITY
+			var n: Node = biggest
+			while n != null and n != model:
+				xf = (n as Node3D).transform * xf
+				n = n.get_parent()
+			# (Measured in the mesh's own box: a turned box would read too big.)
+			var box: AABB = biggest.mesh.get_aabb()
+			var sc := xf.basis.get_scale().abs()
+			var big: float = maxf(box.size.x * sc.x, maxf(box.size.y * sc.y, box.size.z * sc.z))
+			if big > 0.0:
+				var k := radius * 2.0 / big
+				model.scale = Vector3.ONE * k
+				model.position = -(xf * box.get_center()) * k
+				spin.add_child(model)
+				placed = true
+		if not placed:
+			model.free()
+	if not placed:
+		var ball := MeshInstance3D.new()
+		ball.mesh = _sphere(radius, 96)
+		ball.material_override = Models.mat(col, 0.0, 0.85)
+		spin.add_child(ball)
+	var rim := MeshInstance3D.new()
+	rim.mesh = _sphere(radius * 1.045, 96)
+	rim.material_override = shader_mat(AIR_SHADER, {"col": air, "sun": sun_dir, "reach": 0.29})
+	root.add_child(rim)
+	var haze := MeshInstance3D.new()
+	haze.mesh = _sphere(radius * 1.006, 96)
+	haze.material_override = shader_mat(HAZE_SHADER, {"col": air, "sun": sun_dir})
+	root.add_child(haze)
+	return root
+
+
+static func _sphere(radius: float, segs: int) -> SphereMesh:
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = segs
+	sm.rings = segs / 2
+	return sm
+
+
+# ---------------------------------------------------------------- fire
+
+static var _bolt_mesh: ArrayMesh
+
+
+## Two crossed strips one unit long (along -Z from the origin) and one wide.
+static func bolt_mesh() -> ArrayMesh:
+	if _bolt_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for axis in [Vector3.RIGHT, Vector3.UP]:
+			var a: Vector3 = axis * 0.5
+			var pts := [[-a, Vector2(0, 0)], [a, Vector2(1, 0)], [a + Vector3(0, 0, -1), Vector2(1, 1)], [-a + Vector3(0, 0, -1), Vector2(0, 1)]]
+			for i in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(pts[i][1])
+				st.add_vertex(pts[i][0])
+		_bolt_mesh = st.commit()
+	return _bolt_mesh
+
+
+## Turbolaser fire for a shot: add() the shots, then call frame(t).
+class Bolts:
+	extends Node3D
+	var items: Array = []
+
+	## A bolt from one point to another, leaving at `at` seconds, flying at
+	## `speed`; `every` > 0 repeats it. It ends in a flash `hit` across
+	## (0 = a miss that flies on).
+	func add(from: Vector3, to: Vector3, at: float, speed: float, col: Color, width: float, every := 0.0, hit := 0.0) -> void:
+		var m := MeshInstance3D.new()
+		m.mesh = CineKit.bolt_mesh()
+		m.material_override = CineKit.shader_mat(CineKit.BOLT_SHADER, {"col": col})
+		m.visible = false
+		add_child(m)
+		var flash: MeshInstance3D = null
+		if hit > 0.0:
+			flash = CineKit.glow(hit, col.lerp(Color(1.0, 0.8, 0.5), 0.5), 0.0)
+			flash.position = to
+			add_child(flash)
+		items.append({"node": m, "from": from, "to": to, "at": at, "life": from.distance_to(to) / speed, "every": every,
+			"width": width, "len": width * 14.0, "flash": flash})
+
+	func frame(t: float) -> void:
+		for b in items:
+			var local: float = t - float(b.at)
+			if float(b.every) > 0.0 and local > 0.0:
+				local = fmod(local, float(b.every))
+			var node: MeshInstance3D = b.node
+			var life: float = b.life
+			node.visible = local >= 0.0 and local <= life
+			if node.visible:
+				var from: Vector3 = b.from
+				var to: Vector3 = b.to
+				var head := from.lerp(to, local / life)
+				var dir := (to - from).normalized()
+				var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+				# -Z of the mesh trails behind the head.
+				node.transform = Transform3D(Basis.looking_at(-dir, up).scaled_local(Vector3(float(b.width), float(b.width), float(b.len))), head)
+			if b.flash != null:
+				CineKit.set_power(b.flash, CineKit.bump(local, life - 0.03, life, life + 0.05, life + 0.45) * 2.2)
+
+
+## A fireball for a shot: add() the blasts, then call frame(t).
+class Blasts:
+	extends Node3D
+	var items: Array = []
+
+	func add(at_pos: Vector3, at: float, size: float, col := Color(1.0, 0.62, 0.25)) -> void:
+		for i in 3:
+			var g := CineKit.glow(size, col.lerp(Color(1, 0.95, 0.8), 0.3 * i), 0.0, 1.0 if i == 0 else 0.3)
+			g.position = at_pos + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.12 * i
+			add_child(g)
+			items.append({"node": g, "at": at + 0.07 * i, "size": size * (1.0 + 0.35 * i), "long": 0.9 + 0.5 * i})
+
+	func frame(t: float) -> void:
+		for b in items:
+			var local: float = t - float(b.at)
+			var g: MeshInstance3D = b.node
+			var k := clampf(local / float(b.long), 0.0, 1.0)
+			var s: float = float(b.size) * (0.25 + 0.75 * sqrt(k))
+			g.scale = Vector3(s, s, 1.0)
+			CineKit.set_power(g, (CineKit.bump(local, 0.0, 0.06, 0.1, float(b.long)) * 2.6) if local >= 0.0 else 0.0)

@@ -62,6 +62,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
     1. **Space battle**, live and slow: about 1-2 hours against loose defences, 2-3 against medium ones, up to 6 against heavy ones (see below). Watch it in real time on a full-screen battle map (**Take command**), give orders (attack, focus fire, move, hold, collect pods, retreat) and fire ship abilities, or let your captains handle it. Lost ships eject escape pods: a recovery ship (dropship, or any ship with a recovery bay) can scoop them up, otherwise they drift to the nearest world. A Separatist world takes them prisoner until you liberate it.
     2. **Landing:** win in orbit and your troops go down one detachment at a time (you pick who lands next). These are the normal 3D ground battles.
     3. **Defence:** after you take the world, the Separatists hit back: a space fight and then a ground fight. Lose both and you're pushed back off the world.
+- **The opening shots:** the first time you take command of a battle, a short cutscene plays, made from the ships really in it: your biggest ship drops out of hyperspace and pulls up over the world, a second ship flies close past the camera, and the last shot sits behind the engines as the fleet heads in. A click skips it.
 - **The battle map:** select ships by clicking, dragging a box or using the fleet strip at the bottom. Right-click space to move (a marker shows where; groups keep their shape) or an enemy to focus fire. The card at the bottom left shows the selected ship in 3D with its hull, shields and orders; the ability bar above it fires abilities (keys 1-9), with cooldown sweeps and locks. Minimap bottom right, battle log top right, Tab cycles your ships.
 - **Abilities:** every hull has its own set of five, and more unlock as the ship's reputation grows. Venator: scramble (finish the squadron on the flight deck at once), double front shields, then full broadside (Respected), ion volley (Feared), rally the fleet (Legendary). Command ship: coordinate fire, shields, jam their targeting, tactical scan, fleet repair teams. Frigates, shuttles and dropships get evasive manoeuvres, damage control, point defence, run silent, spotting and tractor sweeps. Lucrehulks and Providences scramble their droid fighters; Munificents fire ion volleys. Turn **Auto** off to fire everything by hand.
 - **Fighter squadrons:** select a Venator (or a command ship) and the **flight deck** opens above the fleet strip. Pick a squadron, pay in supplies, and the deck crews ready it for a few minutes before it launches as one group you command: V-19 Torrents (cheap and quick), V-wings (the best dogfighters), ARC-170s (all-rounders) or Y-wing bombers (wreck big ships and hardpoints, need the Ordnance bay module). Every craft shot down vanishes from the group. Squadrons can escort a ship or return to the hangar to be repaired and topped up. Big guns can hardly track fighters; gunboats, flak and other fighters kill them. With Auto on, your flight officers pick squadrons inside a supply budget you set. Droid carriers do the same with Vultures, Tri-fighters and Hyenas.
@@ -163,7 +164,7 @@ The hub crew and the clones in ground battles play **Casper's own animations** (
 
 Everywhere else (Armoury, title screen, offices) troopers are still animated in code (`scripts/battle/trooper_rig.gd`) by bending the model's bones, Garry's Mod style: a walk cycle with knee bend and hip sway, rifle held in both hands at port arms, shouldered when aiming, recoil and falling. Units follow smooth curved paths between tiles.
 
-Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your ARC-170s, once you have a Ship Factory) fly over every so often. While they wait for orders, troopers look around, check their rifles and shift their weight. B1 droids and B2 super battle droids move on Casper's Lite Rifle Pack: they idle, raise their E-5s to aim, run and crumple when shot. A third trooper works one of the wall consoles in the command room.
+Before a ground battle, the screen fades to white cloud and a **gunship ride** plays while the field is built: the LAAT/i flies out of the cloud with the detachment you are landing hanging on her straps (one of them sitting in the open door), then sinks back into the cloud and the battle begins. Any key or click skips it. Battles open with a LAAT/i dropping your squad off, and V-19 Torrents (and your ARC-170s, once you have a Ship Factory) fly over every so often. While they wait for orders, troopers look around, check their rifles and shift their weight. B1 droids and B2 super battle droids move on Casper's Lite Rifle Pack: they idle, raise their E-5s to aim, run and crumple when shot. A third trooper works one of the wall consoles in the command room.
 
 ## Buildings
 
@@ -204,7 +205,7 @@ Ships in a battle (a siege, say) can be sent somewhere else: they need 15 minute
 
 Stories are plain text files in `story/`. The 5th Fleet campaign plays `story/fifth/intro.txt` when a campaign starts, `outpost_end.txt` after the outpost, `comms.txt` for Chime's call and the resupply, and `anaxes_free.txt` once the sky is yours; `victory.txt` and `defeat.txt` play at the end. (`intro.txt`, `tutorial_end.txt` and `arrival.txt` are the old opening, kept for old saves.)
 
-The pictures stay still and the scene moves around them: sprites slide in from their side, backgrounds cross-fade and drift slowly, and whoever speaks steps forward a touch. A script can also shake the screen, flash it, fade to black, push the camera in, wash the scene in a colour, sound an alarm, add sparks, debris, dust or blaster bolts, and play a sound. The **MOTION** button next to Skip turns the moving parts off.
+Characters stand in the scene from the waist up: a character the game has a 3D model for shows as that model, live, and anyone else as his picture from `assets/vn/characters/`. The scene moves around them: they slide in from their side, backgrounds cross-fade and drift slowly, and whoever speaks steps forward a touch. A background can also be a **3D shot** of ships (`[cine arrival ships=venator,arc170 planet=green]`): a ship dropping out of hyperspace, a fly-by, a run in on a world, a fleet in orbit, an ambush, a ship breaking up, a descent through cloud. The shots and their options are listed in `scripts/cine/cine_shots.gd`. A script can also shake the screen, flash it, fade to black, push the camera in, wash the scene in a colour, sound an alarm, add sparks, debris, dust or blaster bolts, and play a sound. The **MOTION** button next to Skip turns the moving parts off.
 
 ```
 [bg command_deck]
@@ -256,6 +257,7 @@ scripts/battle/           battle rules, 3D view, terrain, trooper + droid animat
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               visual novel player and story reader
+scripts/cine/             cutscenes: 3D shots, the gunship ride before ground battles, the space battle intro
 story/                    story scripts
 data/                     sample army, character list
 assets/                   your art, models and music
@@ -265,6 +267,7 @@ assets/                   your art, models and music
 
 - Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons` (the ability icons in `assets/ui/icons/battle`, redrawn with `tools/battle_icons.py`).
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
+- Cutscene sounds (`assets/audio/sfx/gunship_ride`, `hyper_exit`, `cruiser_pass`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).
 - Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!

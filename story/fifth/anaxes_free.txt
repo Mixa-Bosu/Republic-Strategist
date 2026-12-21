@@ -1,8 +1,7 @@
 # After the space tutorial and the boarding: Anaxes is yours and the war
 # begins. Format: scripts/vn/story.gd.
-[bg anaxes_orbit cut]
+[cine orbit ships=fleet planet=green]
 [music music/music_command]
-[fx stars]
 [sfx explosion -2]
 [flash orange 0.9]
 [shake 12 0.7]

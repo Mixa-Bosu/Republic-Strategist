@@ -1,0 +1,549 @@
+class_name CineShots
+extends RefCounted
+## The cutscene shots (Casper, Dec 20). Each one builds a CineShot: a small
+## 3D scene and the steps that move it. Story scripts play them with
+## [cine name], space battles open with a few of them in a row (see
+## Cinematic), and they all take the real ships of the moment as options.
+##
+##   arrival    ships drop out of hyperspace and pull up in front of the camera
+##   engines    close behind a capital ship's engines as she heads for the fight
+##   flyby      a ship comes past the camera and on towards the planet
+##   approach   behind a ship as she runs in on a world
+##   ambush     a ship drops out of hyperspace into waiting guns
+##   wreck      a capital ship breaks up astern as a small ship runs clear
+##   orbit      the fleet at rest over a world that is theirs
+##   descent    a ship comes down through the cloud tops
+##   drop       the gunship ride down through the clouds (CineLaat)
+##
+## Every space shot takes: sky (assets/sky name), planet ("green", "ocean",
+## "lava" or "none"), foes (kinds of the other side's ships).
+
+const JUMP := 0.42   ## seconds a ship takes to drop out of hyperspace
+
+
+static func names() -> Array:
+	return ["arrival", "engines", "flyby", "approach", "ambush", "wreck", "orbit", "descent", "drop"]
+
+
+static func make(shot_name: String, opts := {}) -> CineShot:
+	match shot_name:
+		"arrival":
+			return arrival(opts)
+		"engines":
+			return engines(opts)
+		"flyby":
+			return flyby(opts)
+		"approach":
+			return approach(opts)
+		"ambush":
+			return ambush(opts)
+		"wreck":
+			return wreck(opts)
+		"orbit":
+			return orbit(opts)
+		"descent":
+			return descent(opts)
+		"drop":
+			return CineLaat.drop(opts)
+	push_warning("Unknown cutscene shot: " + shot_name)
+	return null
+
+
+## What every space shot starts from: the sky, a sun, and the world below.
+## opts: sky (a SpaceSkies name), sky_energy, sky_turn, planet (a globe
+## kind such as "green" or "ocean"; "none" for deep space), planet_turn.
+static func _space(opts: Dictionary, sun_deg := Vector3(-24, 150, 0)) -> CineShot:
+	var s := CineShot.new()
+	s.sun.rotation_degrees = sun_deg
+	CineKit.space_sky(s.env, String(opts.get("sky", "galaxy")), float(opts.get("sky_energy", 0.85)), float(opts.get("sky_turn", 0.0)))
+	return s
+
+
+static func _planet(s: CineShot, opts: Dictionary, at: Vector3, radius: float) -> Node3D:
+	var kind := String(opts.get("planet", "green"))
+	if kind == "" or kind == "none":
+		return null
+	var p := CineKit.planet(kind, radius, s.sun.transform.basis.z)
+	p.position = at
+	s.add_child(p)
+	var spin: Node3D = p.get_node("spin")
+	spin.rotation_degrees = Vector3(18, float(opts.get("planet_turn", 40.0)), 8)
+	s.step(func(t: float, _dt: float): spin.rotation.y = deg_to_rad(float(opts.get("planet_turn", 40.0))) + t * 0.004)
+	return p
+
+
+## A ship drops out of hyperspace: a streak from far astern that slams to a
+## stop at `mark` at `at` seconds, with a flash, and then cruises on at
+## `speed`. The ship faces `yaw` (0 = flying along -Z).
+static func _jump(s: CineShot, ship: Node3D, mark: Vector3, yaw: float, at: float, speed: float) -> void:
+	var length := float(ship.get_meta("length"))
+	var turn := Basis(Vector3.UP, yaw)
+	var fwd := turn * Vector3.FORWARD
+	var flash := CineKit.glow(length * 2.2, Color(0.72, 0.86, 1.0), 0.0)
+	s.add_child(flash)
+	var streak := CineKit.glow(length * 0.5, Color(0.8, 0.9, 1.0), 0.0)
+	s.add_child(streak)
+	s.step(func(t: float, _dt: float):
+		var u := (t - (at - JUMP)) / JUMP
+		ship.visible = u > 0.0
+		var pos := mark
+		var stretch := 1.0
+		if u < 1.0:
+			var left := pow(1.0 - clampf(u, 0.0, 1.0), 3.0)
+			pos = mark - fwd * left * length * 60.0
+			stretch = 1.0 + left * 40.0
+		else:
+			# She overshoots a touch and settles, then runs on.
+			var after := t - at
+			pos = mark + fwd * (speed * after + length * 0.05 * (1.0 - exp(-after * 3.0)))
+		ship.transform = Transform3D(turn.scaled_local(Vector3(1, 1, stretch)), pos)
+		CineKit.throttle(ship, 1.0 + 2.5 * CineKit.bump(t, at - JUMP, at - 0.05, at, at + 0.9))
+		flash.position = mark - fwd * length * 0.1
+		CineKit.set_power(flash, CineKit.bump(t, at - 0.16, at - 0.02, at, at + 0.55) * 1.6)
+		# A pinprick of light where she is about to be.
+		streak.position = mark - fwd * length * 0.3
+		CineKit.set_power(streak, CineKit.bump(t, at - JUMP - 0.35, at - JUMP, at - JUMP + 0.05, at - 0.1) * 1.2))
+
+
+## Ships drop out of hyperspace and pull up in front of the camera, the
+## biggest one first, with the world they came for below them.
+## opts: ships (kinds, lead first), planet, sky.
+static func arrival(opts := {}) -> CineShot:
+	var s := _space(opts, Vector3(-32, 232, 0))
+	s.length = 7.0
+	var kinds: Array = opts.get("ships", ["venator"])
+	var lead := CineKit.ship(String(kinds[0]))
+	var L := float(lead.get_meta("length"))
+	s.add_child(lead)
+	var at := 1.3
+	_jump(s, lead, Vector3.ZERO, 0.0, at, L * 0.07)
+	# The rest of the group, stepped back on either flank.
+	var n := 0
+	for i in range(1, mini(kinds.size(), 6)):
+		var e := CineKit.ship(String(kinds[i]))
+		var el := float(e.get_meta("length"))
+		s.add_child(e)
+		n += 1
+		var side := 1.0 if n % 2 == 1 else -1.0
+		var row := float((n + 1) / 2)
+		var mark := Vector3(side * (L * 0.36 + el * 0.5) * row, L * (0.1 - 0.04 * row) * side, L * (0.2 + 0.32 * row) - el * 0.5)
+		_jump(s, e, mark, 0.0, at + 0.4 * n, L * 0.07)
+	_planet(s, opts, Vector3(-L * 3.0, -L * 10.6, L * 7.0), L * 10.0)
+	s.sounds = [[at - 0.42, "hyper_exit", 0.0], [at + 0.9, "cruiser_pass", -4.0]]
+	# Off her port bow and a little above the deck, looking back at her.
+	var eye := Vector3(-L * 0.52, L * 0.13, -L * 0.98)
+	s.step(func(t: float, _dt: float):
+		var k := CineKit.ramp(t, 0.0, s.length)
+		var aim := Vector3(L * 0.06, -L * 0.02, -L * 0.02).lerp(lead.position + Vector3(0, 0, -L * 0.05), CineKit.ramp(t, at, at + 2.5))
+		# Once she has pulled up, the camera goes along with her (the shot
+		# can sit behind a whole conversation).
+		var along := Vector3(0, 0, -L * 0.07 * maxf(t - s.length, 0.0))
+		s.look(eye + Vector3(L * 0.05, -L * 0.035, L * 0.03) * k + along, aim, -5.0 + 2.0 * k)
+		s.cam.fov = lerpf(43.0, 39.0, k)
+		s.shake = 0.6 * CineKit.bump(t, at - 0.1, at + 0.02, at + 0.1, at + 1.1))
+	return s
+
+
+## Close behind a capital ship's engines as she heads for the fight, with
+## her escorts beside her.
+## opts: ships (kinds, lead first), planet, sky, foes (kinds waiting ahead).
+static func engines(opts := {}) -> CineShot:
+	var s := _space(opts, Vector3(-35, 60, 0))
+	s.length = 5.5
+	var kinds: Array = opts.get("ships", ["venator"])
+	var lead := CineKit.ship(String(kinds[0]))
+	var L := float(lead.get_meta("length"))
+	s.add_child(lead)
+	var others: Array = []
+	for i in range(1, mini(kinds.size(), 5)):
+		var e := CineKit.ship(String(kinds[i]))
+		var el := float(e.get_meta("length"))
+		s.add_child(e)
+		var side := 1.0 if i % 2 == 1 else -1.0
+		var row := float((i + 1) / 2)
+		others.append([e, Vector3(side * (L * 0.34 + el * 0.6) * row, -L * 0.02 * row, -L * 0.3 + L * 0.22 * row)])
+	_planet(s, opts, Vector3(-L * 9.0, -L * 7.0, -L * 34.0), L * 16.0)
+	_foes(s, opts.get("foes", []), Vector3(-L * 1.0, L * 0.3, -L * 9.0), L)
+	var speed := L * 0.16
+	s.sounds = [[0.0, "cruiser_pass", -3.0]]
+	s.step(func(t: float, _dt: float):
+		lead.position = Vector3(0, 0, -speed * t)
+		for o in others:
+			(o[0] as Node3D).position = (o[1] as Vector3) + Vector3(0, 0, -speed * 1.04 * t)
+		var eye := Vector3(L * 0.2, -L * 0.115, L * 0.7 - speed * (0.55 * minf(t, s.length) + maxf(t - s.length, 0.0)))
+		s.look(eye, lead.position + Vector3(-L * 0.02, -L * 0.03, L * 0.2), 3.0)
+		s.cam.fov = 46.0)
+	return s
+
+
+## A ship comes out of the distance, passes close by the camera and runs on
+## towards the planet, the camera turning to follow her.
+## opts: ship, planet, sky, with (kinds flying behind her), behind (a big
+## ship she comes out from in front of), foes.
+static func flyby(opts := {}) -> CineShot:
+	var s := _space(opts, Vector3(-22, -40, 0))
+	s.length = 6.0
+	var ship := CineKit.ship(String(opts.get("ship", "mixoo")))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	var wing: Array = []
+	var n := 0
+	for k in opts.get("with", []):
+		var e := CineKit.ship(String(k))
+		var el := float(e.get_meta("length"))
+		s.add_child(e)
+		n += 1
+		var side := 1.0 if n % 2 == 1 else -1.0
+		wing.append([e, Vector3(side * (L * 1.6 + el * 0.55), L * 0.5 + el * 0.08, L * 2.5 + el * 0.5 + L * n)])
+	# The big ship she is flying out ahead of, filling the far end of the view.
+	var back: Node3D = null
+	var back_at := Vector3.ZERO
+	if String(opts.get("behind", "")) != "":
+		back = CineKit.ship(String(opts.behind))
+		var bl := float(back.get_meta("length"))
+		s.add_child(back)
+		back_at = Vector3(-L * 2.2 - bl * 0.12, -L * 1.0, L * 3.0 + bl * 0.55)
+		back.rotation.z = deg_to_rad(-3.0)
+	# She flies along -Z; the planet is ahead of her and off to the left.
+	_planet(s, opts, Vector3(-L * 60.0, -L * 26.0, -L * 150.0), L * 70.0)
+	_foes(s, opts.get("foes", []), Vector3(-L * 14.0, L * 2.0, -L * 60.0), L * 6.0)
+	var speed := L * 1.5
+	var z0 := L * 5.2
+	var eye := Vector3(L * 1.15, -L * 0.3, 0.0)
+	s.sounds = [[1.9, "laat_pass", -3.0]]
+	s.step(func(t: float, _dt: float):
+		ship.position = Vector3(0, sin(t * 0.7) * L * 0.01, z0 - speed * t)
+		ship.rotation.z = deg_to_rad(4.0 * sin(t * 0.6 + 0.5))
+		for w in wing:
+			(w[0] as Node3D).position = (w[1] as Vector3) + Vector3(0, 0, z0 - speed * 0.92 * t)
+		if back != null:
+			back.position = back_at + Vector3(0, 0, -speed * 0.22 * t)
+		s.look(eye, ship.position + Vector3(0, 0, -L * 0.08), -6.0 + 3.0 * CineKit.ramp(t, 0.0, s.length))
+		s.cam.fov = lerpf(50.0, 30.0, CineKit.ramp(t, 3.0, 6.5))
+		s.shake = 0.35 * CineKit.bump(t, 2.6, 3.4, 3.6, 4.6))
+	return s
+
+
+## Behind and above a ship as she runs in on a world.
+## opts: ship, planet, sky, foes (kinds on picket round the planet).
+static func approach(opts := {}) -> CineShot:
+	var s := _space(opts, Vector3(-18, 118, 0))
+	s.length = 6.5
+	var ship := CineKit.ship(String(opts.get("ship", "mixoo")))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	_planet(s, opts, Vector3(L * 12.0, -L * 22.0, -L * 120.0), L * 62.0)
+	_foes(s, opts.get("foes", []), Vector3(L * 4.0, L * 1.0, -L * 46.0), L * 7.0)
+	var speed := L * 0.55
+	s.step(func(t: float, _dt: float):
+		ship.position = Vector3(sin(t * 0.5) * L * 0.05, 0, -speed * t)
+		ship.rotation.z = deg_to_rad(-7.0 * sin(t * 0.5))
+		ship.rotation.y = deg_to_rad(-2.0 * cos(t * 0.5))
+		var k := CineKit.ramp(t, 0.0, s.length)
+		var eye := ship.position + Vector3(lerpf(-L * 0.9, -L * 0.45, k), lerpf(L * 0.5, L * 0.3, k), lerpf(L * 2.1, L * 1.5, k))
+		s.look(eye, ship.position + Vector3(L * 0.5, -L * 0.1, -L * 3.0), 5.0)
+		s.cam.fov = 42.0)
+	return s
+
+
+## The other side, waiting: their ships in a loose line round `centre`,
+## `spread` apart, bows towards +Z (towards the ships the shot is about).
+static func _foes(s: CineShot, kinds: Array, centre: Vector3, spread: float) -> Array:
+	var out: Array = []
+	var n := 0
+	for k in kinds:
+		var e := CineKit.ship(String(k))
+		var el := float(e.get_meta("length"))
+		var big := el > 20.0
+		var side := -1.0 if n % 2 == 0 else 1.0
+		var row := float((n + 1) / 2)
+		e.position = centre + Vector3(side * spread * (0.55 * row + 0.1), spread * 0.12 * sin(n * 2.1), -spread * 0.3 * row + spread * 0.2 * cos(n * 1.3)) * (1.0 if big else 0.6)
+		e.rotation.y = PI + deg_to_rad(12.0 * sin(n * 1.7))
+		s.add_child(e)
+		out.append(e)
+		n += 1
+		if n >= 9:
+			break
+	return out
+
+
+## A ship drops out of hyperspace straight into the guns of a waiting line:
+## the red fire starts the moment she arrives, and she starts to burn.
+## opts: ship, foes, sky, planet (none by default: deep space).
+static func ambush(opts := {}) -> CineShot:
+	var o := opts.duplicate()
+	if not o.has("planet"):
+		o["planet"] = "none"
+	var s := _space(o, Vector3(-30, 205, 0))
+	s.length = 6.0
+	var ship := CineKit.ship(String(o.get("ship", "corvette")))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	var at := 1.0
+	_jump(s, ship, Vector3.ZERO, 0.0, at, L * 0.07)
+	_planet(s, o, Vector3(L * 30.0, -L * 40.0, -L * 90.0), L * 40.0)
+	var kinds: Array = o.get("foes", ["munificent", "munificent", "recusant"])
+	var line := _foes(s, kinds, Vector3(-L * 1.2, L * 0.5, -L * 7.5), L * 5.5)
+	var bolts := CineKit.Bolts.new()
+	s.add_child(bolts)
+	var blasts := CineKit.Blasts.new()
+	s.add_child(blasts)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	var red := Color(1.0, 0.22, 0.16)
+	var n := 0
+	for f in line:
+		for k in 7:
+			n += 1
+			var from: Vector3 = (f as Node3D).position + Vector3(rng.randf_range(-3, 3), rng.randf_range(-1, 1), rng.randf_range(0, 4)) * L * 0.25
+			var hit := rng.randf() < 0.4
+			var to := Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.08, 0.1), rng.randf_range(-0.4, 0.4)) * L
+			if not hit:
+				# A miss goes by her and on past the camera.
+				to = Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(-1.2, 1.6), rng.randf_range(2.0, 6.0)) * L
+			bolts.add(from, to + Vector3(0, 0, -L * 0.4), at + 0.25 + rng.randf() * 1.6, L * 14.0, red, L * 0.075, rng.randf_range(1.1, 2.2), L * 0.5 if hit else 0.0)
+	for b in [[1.9, Vector3(0.1, 0.05, 0.2), 0.7], [3.1, Vector3(-0.12, 0.02, -0.15), 0.9], [4.4, Vector3(0.05, 0.08, 0.3), 1.2]]:
+		blasts.add((b[1] as Vector3) * L, float(b[0]), L * float(b[2]))
+	s.sounds = [[at - 0.42, "hyper_exit", -1.0], [1.9, "explosion", -6.0], [3.1, "explosion", -5.0], [4.4, "explosion", -3.0]]
+	s.step(func(t: float, _dt: float):
+		bolts.position = ship.position if t >= at else Vector3.ZERO
+		blasts.position = bolts.position
+		bolts.frame(t)
+		blasts.frame(t)
+		var k := CineKit.ramp(t, 0.0, s.length)
+		# Over her starboard quarter, looking past her at the line. (Until
+		# she has arrived, the camera waits where she will be.)
+		var here := ship.position if t >= at else Vector3.ZERO
+		var eye := here + Vector3(L * lerpf(0.75, 0.6, k), L * lerpf(0.42, 0.3, k), L * lerpf(2.0, 1.55, k))
+		s.look(eye, here + Vector3(-L * 0.5, L * 0.22, -L * 3.0), 6.0)
+		s.cam.fov = 44.0
+		s.shake = 0.7 * CineKit.bump(t, at - 0.1, at + 0.02, at + 0.1, at + 0.9) + 0.5 * (CineKit.bump(t, 1.85, 1.95, 2.0, 2.6) + CineKit.bump(t, 3.05, 3.15, 3.2, 3.9) + CineKit.bump(t, 4.35, 4.45, 4.5, 5.4)))
+	return s
+
+
+## A capital ship breaks up astern while a small ship runs clear of her,
+## towards the camera and away past it.
+## opts: ship (the one that gets away), wreck (the one that doesn't), sky, planet.
+static func wreck(opts := {}) -> CineShot:
+	var o := opts.duplicate()
+	if not o.has("planet"):
+		o["planet"] = "none"
+	var s := _space(o, Vector3(-25, 150, 0))
+	s.length = 7.0
+	var big := CineKit.ship(String(o.get("wreck", "venator")))
+	var W := float(big.get_meta("length"))
+	s.add_child(big)
+	big.position = Vector3(-W * 0.12, -W * 0.05, -W * 1.05)
+	big.rotation_degrees = Vector3(4, 62, -8)
+	var ship := CineKit.ship(String(o.get("ship", "mixoo")))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	_planet(s, o, Vector3(W * 3.0, -W * 5.0, -W * 9.0), W * 4.5)
+	var blasts := CineKit.Blasts.new()
+	big.add_child(blasts)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	# She goes from the reactor outwards: small fires first, then the big one.
+	var booms: Array = []
+	for i in 16:
+		var when := 0.15 + 0.2 * i + rng.randf() * 0.2
+		var along := rng.randf_range(-0.38, 0.4)
+		blasts.add(Vector3(rng.randf_range(-0.1, 0.1) * (0.5 - along), rng.randf_range(0.0, 0.06), along) * W, when, W * rng.randf_range(0.08, 0.2))
+		if i % 3 == 0:
+			booms.append([when, "explosion", -9.0 + i * 0.3])
+	var end_at := 2.6
+	blasts.add(Vector3(0, 0.02, 0.12) * W, end_at, W * 0.9, Color(1.0, 0.8, 0.55))
+	blasts.add(Vector3(0, 0.02, -0.15) * W, end_at + 0.35, W * 0.7, Color(1.0, 0.7, 0.4))
+	booms.append([end_at, "explosion", 0.0])
+	s.sounds = booms
+	# What is left of her: plates and spars thrown out from the break.
+	var chunks := MultiMeshInstance3D.new()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1, 0.25, 0.6)
+	mm.mesh = bm
+	mm.instance_count = 150
+	chunks.multimesh = mm
+	chunks.material_override = Models.mat(Color("5a5f68"), 0.3, 0.7)
+	chunks.extra_cull_margin = W * 4.0
+	s.add_child(chunks)
+	var bits: Array = []
+	for i in mm.instance_count:
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 0.7), rng.randf_range(-1, 1)).normalized()
+		bits.append([big.position + big.transform.basis * Vector3(0, 0, rng.randf_range(-0.35, 0.35) * W), dir * W * rng.randf_range(0.03, 0.22),
+			Vector3(rng.randf(), rng.randf(), rng.randf()).normalized(), rng.randf_range(0.5, 3.0), W * rng.randf_range(0.004, 0.022)])
+	# After the break she burns: fires along the hull, and more blasts as
+	# her magazines go, for as long as the scene stays on her.
+	var fires: Array = []
+	for i in 6:
+		var fire := CineKit.glow(W * rng.randf_range(0.12, 0.3), Color(1.0, 0.5, 0.22), 0.0, 0.5)
+		fire.position = Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, 0.04), -0.3 + 0.13 * i) * W
+		big.add_child(fire)
+		fires.append([fire, rng.randf() * 6.0])
+	for i in 14:
+		blasts.add(Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.0, 0.05), rng.randf_range(-0.35, 0.35)) * W, end_at + 0.9 + i * 1.7 + rng.randf(), W * rng.randf_range(0.1, 0.24))
+	var start := big.position + big.transform.basis * Vector3(0.0, -0.04 * W, -0.2 * W)
+	s.step(func(t: float, _dt: float):
+		blasts.frame(t)
+		var broke := maxf(t - end_at, 0.0)
+		# Her back breaks: she rolls away slowly and goes dark.
+		big.rotation_degrees = Vector3(4.0 + broke * 2.5, 62.0 + t * 0.6, -8.0 - broke * 4.0)
+		CineKit.throttle(big, clampf(1.0 - t / 1.2, 0.0, 1.0))
+		for f in fires:
+			CineKit.set_power(f[0], CineKit.ramp(broke, 0.0, 0.8) * (0.7 + 0.3 * sin(t * 7.0 + float(f[1])) * sin(t * 2.3 + float(f[1]) * 2.0)))
+		for i in bits.size():
+			var b: Array = bits[i]
+			var size: float = float(b[4]) if broke > 0.0 else 0.0
+			var basis := Basis(b[2] as Vector3, broke * float(b[3])).scaled_local(Vector3.ONE * size)
+			mm.set_instance_transform(i, Transform3D(basis, (b[0] as Vector3) + (b[1] as Vector3) * broke))
+		# The small ship: out of her hangar, straight at us, and past.
+		var run := CineKit.ramp(t, 0.0, 5.2)
+		ship.position = start.lerp(Vector3(L * 0.5, -L * 0.2, L * 3.0), pow(t / 5.2, 1.6)) if t < 5.2 else Vector3(L * 0.5, -L * 0.2, L * 3.0 + (t - 5.2) * L * 3.0)
+		ship.rotation = Vector3(0, PI + deg_to_rad(-6.0), deg_to_rad(10.0 * sin(t * 1.1)))
+		CineKit.throttle(ship, 1.8)
+		# The camera goes with the small ship a little, then stays on the wreck.
+		s.look(Vector3(L * 1.4, L * 0.3, L * 1.2), big.position.lerp(ship.position, 0.4 * (1.0 - CineKit.ramp(t, 3.0, 4.8))), -4.0 + 3.0 * run)
+		s.cam.fov = lerpf(40.0, 46.0, run)
+		s.white = CineKit.bump(t, end_at - 0.05, end_at + 0.08, end_at + 0.12, end_at + 0.9) * 0.6
+		s.shake = 0.25 + 1.2 * CineKit.bump(t, end_at, end_at + 0.1, end_at + 0.3, end_at + 2.2))
+	return s
+
+
+## The fleet at rest over a world that is theirs: seen from above and
+## behind, the planet filling the frame below.
+## opts: ships (kinds, lead first), planet, sky.
+static func orbit(opts := {}) -> CineShot:
+	var s := _space(opts, Vector3(-40, 105, 0))
+	s.length = 8.0
+	var kinds: Array = opts.get("ships", ["venator", "mixoo"])
+	var lead := CineKit.ship(String(kinds[0]))
+	var L := float(lead.get_meta("length"))
+	s.add_child(lead)
+	var others: Array = []
+	for i in range(1, mini(kinds.size(), 6)):
+		var e := CineKit.ship(String(kinds[i]))
+		var el := float(e.get_meta("length"))
+		s.add_child(e)
+		var side := 1.0 if i % 2 == 1 else -1.0
+		var row := float((i + 1) / 2)
+		others.append([e, Vector3(side * (L * 0.32 + el * 0.8) * row, L * 0.05 * row, -L * 0.25 + L * 0.3 * row)])
+	_planet(s, opts, Vector3(L * 2.0, -L * 12.6, -L * 6.0), L * 12.0)
+	var speed := L * 0.03
+	s.step(func(t: float, _dt: float):
+		lead.position = Vector3(0, 0, -speed * t)
+		CineKit.throttle(lead, 0.6)
+		for o in others:
+			(o[0] as Node3D).position = (o[1] as Vector3) + Vector3(0, 0, -speed * t)
+			CineKit.throttle(o[0], 0.6)
+		var k := CineKit.ramp(t, 0.0, 30.0)
+		var eye := Vector3(L * lerpf(-0.75, -0.55, k), L * lerpf(0.62, 0.5, k), L * lerpf(1.25, 1.05, k)) + lead.position
+		s.look(eye, lead.position + Vector3(L * 0.1, -L * 0.1, -L * 0.35), -4.0)
+		s.cam.fov = 40.0)
+	return s
+
+
+## A ship comes down through the cloud tops in daylight, trailing vapour.
+## opts: ship.
+static func descent(opts := {}) -> CineShot:
+	var s := CineShot.new()
+	s.length = 7.0
+	var sky_mat := CineLaat.sky(s)
+	var clouds := CineLaat.Clouds.new(4.0)
+	s.add_child(clouds)
+	var kind := String(opts.get("ship", "mixoo"))
+	# (Real size here, in metres: the clouds are.)
+	var ship := CineKit.ship(kind, float(CineKit.info(kind).metres))
+	var L := float(ship.get_meta("length"))
+	s.add_child(ship)
+	s.cam.far = 20000.0
+	s.sounds = [[0.6, "cruiser_pass", -3.0]]
+	s.step(func(t: float, _dt: float):
+		clouds.frame(t * 240.0)
+		var k := CineKit.ramp(t, 0.0, s.length)
+		ship.position = Vector3(0, L * 0.02 * sin(t * 0.8), 0)
+		ship.rotation = Vector3(deg_to_rad(-7.0 + 1.5 * sin(t * 0.6)), 0, deg_to_rad(5.0 * sin(t * 0.45 + 1.0)))
+		CineKit.throttle(ship, 1.3)
+		# She comes out of the white ahead of us and goes by overhead.
+		var eye := Vector3(L * lerpf(0.9, 0.55, k), -L * lerpf(0.34, 0.2, k), -L * lerpf(2.5, 0.2, pow(k, 0.8)))
+		s.look(eye, ship.position + Vector3(0, L * 0.03, -L * 0.1), 4.0 - 6.0 * k)
+		s.cam.fov = lerpf(34.0, 50.0, k)
+		CineLaat.set_cloud(s, sky_mat, 0.3 * (1.0 - CineKit.ramp(t, 0.0, 2.4)))
+		s.env.fog_density *= 0.3      # (a ship this size is seen from much further off)
+		s.shake = 0.15 + 0.3 * CineKit.bump(t, 3.5, 5.0, 5.5, 7.0))
+	return s
+
+
+# ---------------------------------------------------------------- real fleets
+
+const PV := preload("res://scripts/planet_view.gd")
+
+
+## The kinds of your ships at a world, biggest first (for [cine ... ships=fleet]).
+static func fleet_kinds(pid: String) -> Array:
+	var kinds: Array = []
+	for a in Game.republic_ships_at(pid):
+		var k := String(a.get("ship", ""))
+		if CineKit.SHIPS.has(k):
+			kinds.append(k)
+	kinds.sort_custom(func(x, y): return CineKit.length_of(x) > CineKit.length_of(y))
+	return kinds if not kinds.is_empty() else ["venator"]
+
+
+## The opening of a space battle, from the ships that are really in it:
+## your fleet drops out of hyperspace, the second ship comes past, and we
+## ride in behind the engines towards their line. A list of
+## {shot, opts, secs} for Cinematic; empty when you have no ship to show.
+static func battle_intro(b: Dictionary) -> Array:
+	var ours: Array = []
+	var wings: Array = []
+	var foes: Array = []
+	for u in b.get("units", []):
+		if u.get("gone", false) or float(u.get("hull", 0.0)) <= 0.0:
+			continue
+		var kind := String(u.kind)
+		if not CineKit.SHIPS.has(kind):
+			continue
+		var cls := String(u.get("cls", ""))
+		if String(u.side) == Game.REPUBLIC:
+			if cls == "fighter":
+				wings.append(kind)
+			elif cls != "station":
+				ours.append(kind)
+		elif cls != "fighter":
+			foes.append(kind)
+	var by_size := func(x, y): return CineKit.length_of(x) > CineKit.length_of(y)
+	ours.sort_custom(by_size)
+	foes.sort_custom(by_size)
+	if ours.is_empty() and wings.is_empty():
+		return []
+	var where := String(b.get("pid", ""))
+	var base := {"sky": SpaceSkies.pick(where if where != "" else String(b.get("key", ""))),
+		"planet": String(PV.GLOBE_OF.get(where, "green")) if b.get("planet", false) else "none",
+		"foes": foes.slice(0, 6)}
+	var seq: Array = []
+	var group: Array = ours.slice(0, 3) + wings.slice(0, 3 if ours.size() < 3 else 2)
+	var first := base.duplicate()
+	first["ships"] = group
+	seq.append({"shot": "arrival", "opts": first, "secs": 5.4})
+	# The second ship (the Mixoo-1 if she's there) gets a pass of her own.
+	var second := ""
+	if ours.size() > 1:
+		second = "mixoo" if ours.slice(1).has("mixoo") else String(ours[1])
+	elif not ours.is_empty() and not wings.is_empty():
+		second = String(wings[0])
+	if second != "":
+		var pass_by := base.duplicate()
+		pass_by["ship"] = second
+		pass_by["with"] = wings.slice(0, 2) if ours.size() > 1 else wings.slice(1, 3)
+		if not ours.is_empty() and String(ours[0]) != second and CineKit.length_of(String(ours[0])) > CineKit.length_of(second) * 2.0:
+			pass_by["behind"] = String(ours[0])
+		seq.append({"shot": "flyby", "opts": pass_by, "secs": 4.8})
+	var last := base.duplicate()
+	if ours.is_empty() or CineKit.length_of(String(group[0])) < 40.0:
+		last["ship"] = String(group[0])
+		seq.append({"shot": "approach", "opts": last, "secs": 4.2})
+	else:
+		last["ships"] = ours.slice(0, 3)
+		seq.append({"shot": "engines", "opts": last, "secs": 4.2})
+	return seq
