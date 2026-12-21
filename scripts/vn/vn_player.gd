@@ -1177,6 +1177,12 @@ func _play_music(name: String) -> void:
 	if name == "stop":
 		_music.stop()
 		return
+	# A cue the music table gives to one of Luis Humanoide's tracks (data/music.json).
+	var given := Sfx.story_stream(name)
+	if given != null:
+		_music.stream = given
+		_music.play()
+		return
 	for ext in [".ogg", ".mp3", ".wav"]:
 		if ResourceLoader.exists(AUDIO_DIR + name + ext):
 			_music.stream = load(AUDIO_DIR + name + ext)

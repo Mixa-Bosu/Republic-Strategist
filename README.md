@@ -150,8 +150,8 @@ Drop files into these folders with the right names and the game picks them up. A
 | Officer model (Commander Minks) | `assets/models/clone_officer.fbx` | Same rig and textures as the trooper |
 | Battle and planet models | `assets/models/droid_b1.fbx`, `droid_b2.fbx` (rigged, ValveBiped; paints `droid_<paint>_<material>.jpg`), `laat.glb`, `v19_torrent.glb`, `planet_*.glb` | Any size, scaled to fit |
 | Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
-| Music | `assets/audio/music/<name>.ogg` | OGG |
-| Your own music (never uploaded) | `local_music/music_hub.mp3` (hub), `music_menu.mp3` (title) or `music_dawnbreaker.ogg` (the company theme: fades in over the gunship ride and the fleet's arrival, then sinks under the mission), or the folder **DEV > Open my music folder** opens | MP3, OGG or WAV. Plays instead of ours. The folder is in `.gitignore`, so copyrighted tracks stay on your PC |
+| Music | `assets/audio/music/<name>.ogg`; which track a ground, space or ship-deck battle plays is in `data/music.json` | OGG |
+| Your own music (never uploaded) | `local_music/music_hub.mp3` (hub), `music_menu.mp3` (title), or a file named like any track in `assets/audio/music/`, or the folder **DEV > Open my music folder** opens | MP3, OGG or WAV. Plays instead of ours. The folder is in `.gitignore`, so copyrighted tracks stay on your PC |
 
 Character names and colours live in `data/characters.json`.
 
@@ -266,7 +266,7 @@ assets/                   your art, models and music
 
 ## Credits
 
-- Dawnbreaker Company's theme: "Star Wars: Special Operations Theme", music by Luis Humanoide. It is not in this repository: the game plays it from your own copy (`local_music/music_dawnbreaker.ogg`), and without one battles use the game's own music.
+- **Battle music by Luis Humanoide** ([his channel](https://www.youtube.com/channel/UCp7r4PJY4f81hQPAu_ghbjQ)), used with credit, as he asks for games: "Star Wars: Special Operations Theme" (Dawnbreaker Company's theme, `music_dawnbreaker.ogg`, cut to start just before its main motif), "Battlefront", "Troopers March", "The Chase", "Chase Scherzo", "Escape from the Empire", "Dark Ruins Exploration" and "The Ancient Sith Temple". They are in `assets/audio/music/`, converted to OGG and set to one loudness, otherwise untouched. The music is his, not ours: ask him before using it anywhere else, and before any sold version of this game.
 - Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. The PNGs are in `assets/ui/icons` (the ability icons in `assets/ui/icons/battle`, redrawn with `tools/battle_icons.py`).
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Cutscene sounds (`assets/audio/sfx/gunship_ride`, `hyper_exit`, `cruiser_pass`, `gear_click`, `comlink_off`, `boots_land`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).
@@ -320,5 +320,5 @@ assets/                   your art, models and music
 - Droid gun turret: ["Star Wars - DF.9 Turret Battle of Hoth"](https://skfb.ly/puAH9) by judpro, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Split into a base and a head that kicks back when it fires.
 - Console font: [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) by Carrois Type Design, [SIL Open Font License 1.1](assets/fonts/ShareTechMono-OFL.txt).
 - Menu font: [Oswald](https://github.com/googlefonts/OswaldFont) by the Oswald Project Authors, [SIL Open Font License 1.1](assets/fonts/Oswald-OFL.txt).
-- Sound effects in `assets/audio/sfx/` and the background music in `assets/audio/music/` were synthesised from scratch for this game (the hub ambience and the lo-fi menu track too).
+- Sound effects in `assets/audio/sfx/` and the `music_hub`, `music_menu`, `music_command` and `music_battle` tracks in `assets/audio/music/` were synthesised from scratch for this game (the hub ambience and the lo-fi menu track too). The other tracks there are Luis Humanoide's (see above).
 - The droid, gunship, fighter, Venator, command ship, dropship, shuttle, Lucrehulk, Munificent, Recusant, Tri-fighter, Hyena, droid gunboat, Y-wing, V-wing, pirate corvette, rock, planet, lab, kitchen, comms mast, fort and turret models were simplified and their textures shrunk to keep the download small.

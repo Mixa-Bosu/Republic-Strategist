@@ -3,12 +3,25 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.54.2 (Dec 22): Luis Humanoide's music in the battles
+Casper sent nine more of Luis Humanoide's tracks: "Heres some more songs credits to the same guy that you can use", "Some more is on the way later on so don't force yourself to use it where it doesn't fit". And on putting his music in the repository: "Put them in the repo".
+- **Ground missions:** Dawnbreaker's theme leads (loud over the gunship ride, then quiet), then "Battlefront" and "Troopers March" follow in turn, then the theme again. A long mission no longer loops one piece.
+- **Space battles:** the theme leads (loud while the fleet pulls up), then "The Chase", "Chase Scherzo" and "Escape from the Empire", then the theme again.
+- **Fights on a ship's deck** (boarding a crippled ship, taking a prize): "Dark Ruins Exploration" and "The Ancient Sith Temple" in turn, a little louder than mission music (-12 dB), with no theme.
+- **The story's escape scenes** (the ambush on your corvette, the fight in the convoy's hold, the run through the Bastion) play "Escape from the Empire" where they asked for battle music.
+- **The cutscene's engines step back for the music.** In my first clip of the gunship ride the engines measured 4 dB louder than the theme, and the landing's 10 dB louder. While the music is up at its cutscene level, the engines are now 6 dB lower (the gunship's engine and its fly-bys, the cruisers' passes, the hyperspace exits), and they come back as the music sinks. Clicks, comlinks and boots are untouched.
+- **The tracks are in the repository now**, with credit in the README: eight OGG files in `assets/audio/music/`, all set to one loudness. The theme no longer needs your own copy. A file of your own with a track's name in `local_music/` still plays instead.
+- **Left out for now:** "Invasion March" and "Mystical Underwater City" have no scene yet (ideas in TODO.md), so they are not in the repository either.
+- **Still on our own synth music:** the title screen, the hub, the story's command scenes. **No music at all:** victory and defeat screens, the Kamino scenes, the story's stasis, alarm, briefing and calm cues.
+- Which track plays where is one small table, `data/music.json` (`Sfx.battle_music(cutscene, scene)`, `Sfx.duck()`, `Sfx.story_stream(cue)`).
+- Checked: 34 checks on the lists (order, levels, the swell in mid-mission, reload, the story cue, no files on disk), and the ride, skipped ride and space intro tests from v0.54.1 again. The placements are by title, length and waveform: I can't hear any of it, so they are Casper's to move.
+
 ## v0.54.1 (Dec 22): Dawnbreaker Company's theme
 Casper, with the track "Star Wars: Special Operations Theme" (music by Luis Humanoide): "Around 45seconds is the main motif i'd like to use for dawnbreaker company. Id like this to fade in when you go ground combat or space battle cutscenes, like the LAAT showing and that, and then once its done loading it fades out to be quieter during the mission".
 - **The theme fades in with the loading cutscene.** The gunship ride and the fleet pulling up start it 2.2 seconds before the motif, so the fade finishes as the tune lands. It plays at full level through the ride and the landing.
 - **It sinks under the mission.** When the gunship has set the detachment down (or you take command in space) it eases down over 3.5 seconds and keeps playing quietly, looping. A ship of yours arriving in mid-battle swells it again for her cutscene.
 - **Battles with no cutscene** (boarding, a space battle you have already opened) bring it in at the quiet level.
-- **The track is not in the repository.** It is someone else's music, so the game plays it from your own copy: `music_dawnbreaker.ogg` in `local_music/` or the folder DEV > Open my music folder opens (that button now says whether it found the file). Without the file nothing changes: battles play the game's own music as before.
+- **The track is not in the repository** (it is since v0.54.2). It is someone else's music, so the game plays it from your own copy: `music_dawnbreaker.ogg` in `local_music/` or the folder DEV > Open my music folder opens (that button now says whether it found the file). Without the file nothing changes: battles play the game's own music as before.
 - `Sfx.battle_music(cutscene)`, `Sfx.mission_music()`, `Sfx.music_level(db, secs)`; hooks in `main.gd` (`_drop_in`, `_open_space`, `_space_scenes`) and the battle's landing.
 - My picks, yours to change: full level 4 dB over the game's usual music, mission level 11 dB under that; the cut starts at 41.9 seconds of the track (the melody comes in at 44.1 by the waveform; I can't hear it); it takes over every battle Dawnbreaker fights, not only the ones with a cutscene.
 - Checked: the levels and fades measured frame by frame in a ride into a battle, a skipped ride, a space intro and a battle with no cutscene, with and without the file. Not heard by me.

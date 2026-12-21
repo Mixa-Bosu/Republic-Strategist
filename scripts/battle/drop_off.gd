@@ -204,7 +204,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	_make_dust()
 	playing = true
 	time = 0.0
-	Sfx.play("laat_pass", -3.0)
+	Sfx.play("laat_pass", -3.0 + Sfx.duck(true))
 	_wind = Sfx.loop("gunship_ride", self, -30.0)
 	_apply(0.0)
 	return true
@@ -367,7 +367,7 @@ func _apply(t: float) -> void:
 	ship.rotation = Vector3(deg_to_rad(pitch), 0.0, deg_to_rad(roll))
 	if not _said.has("lift") and t >= _t_lift:
 		_said["lift"] = true
-		Sfx.play("laat_pass", -6.0)
+		Sfx.play("laat_pass", -6.0 + Sfx.duck(true))
 
 	# ---- the detachment
 	var X := ship.transform
@@ -469,7 +469,7 @@ func _apply(t: float) -> void:
 	var low := clampf(1.0 - (ship.position.y - _hover.y) / 9.0, 0.0, 1.0)
 	low = low * low * _ease(t, 0.5, 1.6)
 	if _wind != null:
-		_wind.volume_db = lerpf(-34.0, -10.0, clampf(1.0 - (ship.position.y - _hover.y) / 16.0, 0.0, 1.0))
+		_wind.volume_db = lerpf(-34.0, -10.0, clampf(1.0 - (ship.position.y - _hover.y) / 16.0, 0.0, 1.0)) + Sfx.duck()
 	var under := Vector3(ship.position.x, _door.y, ship.position.z + 1.0)
 	for d in _dust:
 		var mesh: MeshInstance3D = d[0]

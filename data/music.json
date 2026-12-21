@@ -1,0 +1,9 @@
+{
+	"_about": "Which music a kind of battle plays. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow in turn at the quiet level, then the lead again. level: the quiet level in dB (-17 if left out). story: a story scene's [music ...] cue that plays one of these tracks instead of its own file. Names are files in assets/audio/music/ (or your own in local_music/). A name with no file is skipped.",
+	"scenes": {
+		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march"]},
+		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire"]},
+		"boarding": {"lead": "", "tracks": ["dark_ruins_exploration", "the_ancient_sith_temple"], "level": -12.0}
+	},
+	"story": {"music/music_battle": "escape_from_the_empire"}
+}

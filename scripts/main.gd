@@ -637,7 +637,7 @@ func _board_prize(id: int, army_id: int, squad_name: String) -> void:
 	for sq in a.get("squads", []):
 		if String(sq.name) == squad_name:
 			room.visible = false
-			Sfx.battle_music()
+			Sfx.battle_music(false, "boarding")
 			battle.start_prize(d, a, sq)
 			return
 
@@ -772,7 +772,7 @@ func _board_fight(e: Dictionary) -> void:
 	if a.is_empty():
 		return
 	room.visible = false
-	Sfx.battle_music()
+	Sfx.battle_music(false, "boarding")
 	battle.start_boarding(a, e)
 
 
@@ -788,7 +788,7 @@ func _open_space(key: String) -> void:
 	# The company's theme fades in over it and sinks when you take command.
 	if _space_scenes(key, func(): space_view.open(key)):
 		return
-	Sfx.battle_music()
+	Sfx.battle_music(false, "space")
 	space_view.open(key)
 
 
@@ -809,7 +809,7 @@ func _space_scenes(key: String, then: Callable) -> bool:
 	CineShots.mark_seen(b, waves)
 	if seq.is_empty():
 		return false
-	Sfx.battle_music(true)
+	Sfx.battle_music(true, "space")
 	cinematic.play(seq, "", "", func():
 		Sfx.mission_music()
 		if then.is_valid():
@@ -917,7 +917,7 @@ func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -
 
 func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
 	room.visible = false
-	Sfx.battle_music()
+	Sfx.battle_music(false, "boarding")
 	battle.start_prize_test(size, rep, organic)
 
 

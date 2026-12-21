@@ -122,7 +122,10 @@ func advance(delta: float) -> void:
 		var s: Array = shot.sounds[i]
 		if time >= float(s[0]) and not _played.has(i):
 			_played[i] = true
-			Sfx.play(String(s[1]), float(s[2]) if s.size() > 2 else 0.0)
+			var db := float(s[2]) if s.size() > 2 else 0.0
+			if Sfx.ENGINES.has(String(s[1])):
+				db += Sfx.duck(true)      # engines step back while a battle's music is up
+			Sfx.play(String(s[1]), db)
 	if not _over and time >= shot.length:
 		_over = true
 		ended.emit()

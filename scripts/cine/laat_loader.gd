@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 			_text.modulate.a = CineKit.ramp(_t, 1.3, 2.0) * CineKit.ramp(left, 0.9, 1.6)
 			_load.text = "LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    CLICK TO SKIP"
 			if _wind != null:
-				_wind.volume_db = lerpf(-30.0, -7.0, CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2))
+				_wind.volume_db = lerpf(-30.0, -7.0, CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2)) + Sfx.duck()
 		"leave":
 			# Skipped: straight into the cloud.
 			_white.color.a = clampf(_t / 0.25, 0.0, 1.0)
