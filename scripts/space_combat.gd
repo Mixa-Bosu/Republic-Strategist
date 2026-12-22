@@ -1641,21 +1641,41 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		_move_toward(b, u, near.pos, dt)
 		_fire(b, u, foes, dt)
 		return
-	if order.type == "move":
+	if order.type == "sweep":
+		# Fighting her way there: whatever comes into reach first, then on.
+		var prey := unit_by_id(b, u.target)
+		if prey.is_empty() or not _stops_for(u, prey) or not foes.has(prey) or u.pos.distance_to(prey.pos) > reach(u):
+			prey = pick_target(u, foes.filter(func(f): return _stops_for(u, f) and u.pos.distance_to(f.pos) <= reach(u)))
+		if not prey.is_empty():
+			u.target = prey.id
+			if u.pos.distance_to(prey.pos) > reach(u) * 0.85:
+				_move_toward(b, u, prey.pos, dt)
+			_fire(b, u, foes, dt)
+			return
+	if order.type in ["move", "sweep"]:
 		_move_toward(b, u, order.point, dt)
-		# There, or as near as the ships already there leave room for.
-		if u.pos.distance_to(order.point) < (10.0 if not u.get("crowded", false) else 160.0):
-			u.order = {"type": "hold"}
+		# There, or as near as the ships already there leave room for. A stop
+		# with more behind it is only flown past.
+		var near := 10.0 if not u.get("crowded", false) else 160.0
+		if not order.get("then", []).is_empty():
+			near = maxf(near, 70.0)
+		if u.pos.distance_to(order.point) < near:
+			_next_order(u, {"type": "hold"})
 		_fire(b, u, foes, dt)
 		return
 	# attack / hold / focus
 	var target := {}
 	if order.type == "focus":
 		target = unit_by_id(b, order.target)
-		# A crippled ship can still be finished off if you order it.
-		if target.is_empty() or target.hull <= 0.0 or target.gone:
-			u.order = {"type": "attack"}
+		# A crippled ship can still be finished off if you order it (on a route
+		# they leave her adrift and fly on).
+		if target.is_empty() or target.hull <= 0.0 or target.gone \
+				or (target.get("crippled", false) and not order.get("then", []).is_empty() and not order.get("finish", false)):
+			_next_order(u, {"type": "attack"})
 			target = {}
+			if u.order.type in ["move", "sweep"]:
+				_fire(b, u, foes, dt)
+				return
 	if target.is_empty():
 		var cur := unit_by_id(b, u.target)
 		# Stick with a target while it lives (no flip-flopping every step).
@@ -1676,6 +1696,26 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 	if order.type != "hold" and u.get("doctrine", "") != "guard" and d > reach(u) * 0.85:
 		_move_toward(b, u, target.pos, dt)
 	_fire(b, u, foes, dt)
+
+
+## She has done what she was told: on to the next stop of her route (v0.68),
+## or `rest` when that was the last.
+func _next_order(u: Dictionary, rest: Dictionary) -> void:
+	var then: Array = u.order.get("then", [])
+	if then.is_empty():
+		u.order = rest
+		return
+	var next: Dictionary = then[0]
+	next.player = u.order.get("player", false)
+	next.then = then.slice(1)
+	u.order = next
+
+
+## Would she stop for this one on her way? Ships shoot at fighters in passing;
+## fighters stop for anything.
+func _stops_for(u: Dictionary, f: Dictionary) -> bool:
+	return f.hull > 0.0 and not f.gone and not f.get("crippled", false) \
+			and (stats(u.kind).get("fighter", false) or not stats(f.kind).get("fighter", false))
 
 
 ## How far her guns reach right now: a nebula blinds the sensors (unless
@@ -2200,7 +2240,7 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 	var big := mine.filter(func(u): return is_big(u.kind))
 	for u in mine:
 		var o: String = u.order.get("type", "attack")
-		if u.order.get("player", false) and o in ["retreat", "rescue", "move", "focus", "hold", "dock", "escort"]:
+		if u.order.get("player", false) and o in ["retreat", "rescue", "move", "sweep", "focus", "hold", "dock", "escort"]:
 			continue   # an order you gave by hand stands (until it's done)
 		if u.has("call_back"):
 			continue   # pulled back on a call of Hunker's

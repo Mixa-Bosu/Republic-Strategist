@@ -142,6 +142,8 @@ var _overlay: Control
 var _time := 0.0
 var _wheel_uid := -1
 var _pick_move := false     # the wheel's Move: next left click sets the destination
+var _pick_sweep := false    # ... and they fight on the way (the wheel's other way to go)
+var _orders := FleetOrders.new(self)   # routes and groups (v0.68)
 var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
 var _hover_hp := {}          # the hardpoint under the mouse: {uid, i}
@@ -749,7 +751,7 @@ func _pan_keys(delta: float) -> void:
 	if _ride_of != null and _ride != null:
 		_ride.visible = not _ride_of.gone
 		_ride.global_transform = Transform3D(_ride_of.basis(), _ride_of.pos)
-	if get_viewport().gui_get_focus_owner() is LineEdit:
+	if get_viewport().gui_get_focus_owner() is LineEdit or Input.is_key_pressed(KEY_CTRL):
 		return
 	var dir := Vector2.ZERO
 	dir.y += float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
@@ -955,9 +957,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						_drag_units = false
 						_save_layout()
 					elif _pick_move:
-						_pick_move = false
+						# With Shift held you go on clicking out a route.
+						_pick_move = event.shift_pressed
 						if _drag_from.distance_to(event.position) < 8.0:
-							_move_to(event.position)
+							_command(event.position, event.shift_pressed, _pick_sweep or event.ctrl_pressed)
 					else:
 						var still: bool = _drag_from.distance_to(event.position) < 8.0
 						if still and _double_click(event.position):
@@ -976,7 +979,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					var turned := _turning
 					_release_mouse()
 					if not turned:
-						_command(event.position)
+						_command(event.position, event.shift_pressed, event.ctrl_pressed)
 	elif event is InputEventMouseMotion:
 		if _rmb:
 			# Held and dragged: look round. The mouse stays put meanwhile, so
@@ -1020,6 +1023,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_hud.close_popup()
 			else:
 				close()
+		elif (event.ctrl_pressed or event.shift_pressed) and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_9:
+			if mode == "battle":
+				if event.ctrl_pressed:
+					_orders.make_group(event.physical_keycode - KEY_0)
+				else:
+					_orders.pick_group(event.physical_keycode - KEY_0)
+		elif event.keycode == KEY_A and event.ctrl_pressed:
+			_orders.select_all()
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			_hud.fire_key(event.keycode - KEY_1)
 		elif event.keycode == KEY_TAB:
@@ -1151,7 +1162,9 @@ func _cycle_selection() -> void:
 	_cam.go(to_world(u.pos))
 
 
-func _command(at: Vector2) -> void:
+## Sends the selected ships where you clicked. `add` puts it at the end of
+## the route they are on (Shift), `sweep` has them fight on the way (Ctrl).
+func _command(at: Vector2, add := false, sweep := false) -> void:
 	var b := _data()
 	if b.is_empty() or _sel.is_empty():
 		return
@@ -1186,7 +1199,7 @@ func _command(at: Vector2) -> void:
 		var h: Dictionary = hu.hps[hp.i]
 		if h.hp > 0.0:
 			_markers.append({"pos": _hp_world(hu, hp.i), "t": 0.0, "col": UITheme.ORANGE, "kind": "attack", "unit": hu.id, "hp": hp.i})
-			_order_selected({"type": "focus", "target": hu.id, "hp": hp.i})
+			_order_selected({"type": "focus", "target": hu.id, "hp": hp.i}, add)
 			_toast("Aiming at %s's %s." % [hu.name, String(SC.HP[h.k].name).to_lower()])
 			return
 	# Squadrons: right-click one of your ships to escort it.
@@ -1208,41 +1221,24 @@ func _command(at: Vector2) -> void:
 	if foe != -1:
 		var fu: Dictionary = Game.space.unit_by_id(b, foe)
 		_markers.append({"pos": _units[foe].node.position, "t": 0.0, "col": FOE, "kind": "attack", "unit": foe})
-		_order_selected({"type": "focus", "target": fu.id})
+		_order_selected({"type": "focus", "target": fu.id, "finish": fu.get("crippled", false)}, add)
 		if fu.get("crippled", false):
 			_toast("Finishing off %s (no salvage from her after the battle)." % fu.name)
 		return
 	if hit == null:
 		_toast("Point at the grid to send them there.")
 		return
-	var p := to_map(hit).clamp(Vector2.ZERO, SC.MAP)
-	# Keep the group's shape: each ship moves by the same offset.
-	var movers: Array = []
-	var mid := Vector2.ZERO
-	for id in _sel:
-		var u: Dictionary = Game.space.unit_by_id(b, id)
-		if not u.is_empty() and u.speed > 0.0:
-			movers.append(u)
-			mid += u.pos
-	if movers.is_empty():
-		return
-	mid /= movers.size()
-	for u in movers:
-		var off: Vector2 = (u.pos - mid).limit_length(420.0)
-		u.order = {"type": "move", "point": (p + off).clamp(Vector2.ZERO, SC.MAP), "player": true}
-	_markers.append({"pos": hit, "t": 0.0, "col": FRIEND, "kind": "move"})
-	Sfx.play("ui_confirm")
+	_orders.send(to_map(hit), add, sweep)
 
 
-func _order_selected(order: Dictionary) -> void:
+func _order_selected(order: Dictionary, add := false) -> void:
 	var b := _data()
 	if b.is_empty() or mode != "battle":
 		return
 	for id in _sel:
 		var u: Dictionary = Game.space.unit_by_id(b, id)
 		if not u.is_empty() and u.speed > 0.0:
-			u.order = order.duplicate()
-			u.order.player = true   # stands even with AUTO on
+			_orders.give(u, order.duplicate(), add)
 	Sfx.play("ui_confirm")
 
 
@@ -1335,14 +1331,16 @@ func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
 	var out := []
 	var o: String = u.order.get("type", "attack")
 	if SC.is_squadron(u):
-		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The squadron flies there and holds, firing at anything in range.", "active": o == "move"})
+		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The squadron flies there and holds, firing at anything in range. Hold Shift to click out a route.", "active": o == "move"})
+		out.append(_sweep_item(o))
 		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Hunt on their own, picking targets by their doctrine.", "active": o == "attack"})
 		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Circle here. Still shoots whatever comes into range.", "active": o == "hold"})
 		if u.has("carrier"):
 			out.append({"id": "escort", "icon": "escort", "title": "Escort the carrier", "kind": "Order", "about": "Stay with their carrier and jump anything that comes near her. Right-click any of your ships to escort that one instead.", "active": o == "escort"})
 		out.append({"id": "dock", "icon": "dock", "title": "Return to hangar", "kind": "Order", "about": "Land to repair and rearm. Lost craft are replaced from the carrier's spares for supplies, then the squadron launches again.", "active": o == "dock"})
 	elif u.speed > 0.0:
-		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The ship flies there and holds, firing at anything in range.", "active": o == "move"})
+		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The ship flies there and holds, firing at anything in range. Hold Shift to click out a route.", "active": o == "move"})
+		out.append(_sweep_item(o))
 		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Fight on its own, picking targets by its doctrine.", "active": o == "attack"})
 		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Stop and hold here. Still shoots whatever comes into range.", "active": o == "hold"})
 		if u.get("rescue", false):
@@ -1371,14 +1369,19 @@ func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
 	return out
 
 
+func _sweep_item(o: String) -> Dictionary:
+	return {"id": "sweep", "icon": "sweep", "title": "Fight on the way", "kind": "Order", "about": "Pick a spot on the map. They head there, but stop to fight whatever comes into reach. Ctrl and right-click does the same.", "active": o == "sweep"}
+
+
 func _wheel_picked(it: Dictionary) -> void:
 	var id := String(it.id)
 	if id.begins_with("ab:"):
 		_fire_ability(id.substr(3))
 		return
 	match id:
-		"move":
+		"move", "sweep":
 			_pick_move = true
+			_pick_sweep = id == "sweep"
 		"attack":
 			_order_selected({"type": "attack"})
 		"hold":
@@ -1399,10 +1402,6 @@ func _wheel_picked(it: Dictionary) -> void:
 			var u: Dictionary = Game.space.unit_by_id(_data(), _wheel_uid)
 			if not u.is_empty():
 				_cam.go(to_world(u.pos))
-
-
-func _move_to(at: Vector2) -> void:
-	_command(at)   # same as a right-click: ground = move there, enemy = attack it
 
 
 func _fire_ability(id: String) -> void:
@@ -1504,17 +1503,19 @@ func _draw_overlay() -> void:
 	_draw_terrain(b)
 	# Where your selected ships are going, and who they are shooting at.
 	if mode == "battle":
+		var going := []
 		for id in _sel:
 			var u: Dictionary = Game.space.unit_by_id(b, id)
 			if u.is_empty() or not _units.has(u.id) or _units[u.id].out:
 				continue
 			var t: Dictionary = Game.space.unit_by_id(b, u.get("target", -1))
 			var at: Vector3 = _units[u.id].node.position
-			if u.order.type == "move":
-				_line3d(Vector3(at.x, 0, at.z), to_world(u.order.point), Color(OURS, 0.6), true)
-				_ring(to_world(u.order.point), 0.35, Color(OURS, 0.7), 1.5, false)
+			if u.order.type in ["move", "sweep"] or not u.order.get("then", []).is_empty():
+				going.append(u)
 			elif not t.is_empty() and t.hull > 0.0 and _units.has(t.id) and not _units[t.id].out:
 				_line3d(at, _units[t.id].node.position, Color(THEIRS, 0.4), true)
+		_orders.draw_routes(b, going)
+		_orders.draw_next_stop(b)
 	for u in Game.space.alive(b):
 		if _units.has(u.id) and not _units[u.id].out:
 			_draw_tag(b, u, _units[u.id])
@@ -1921,7 +1922,7 @@ func _make_terrain(list: Array) -> void:
 		if z.kind == "asteroids":
 			_rocks(root, float(z.r) * K, rng)
 		else:
-			_gas(root, float(z.r) * K, rng)
+			root.add_child(GasCloud.make(float(z.r) * K, SpaceStage.PLANET_SUN, rng.randi()))
 		_terrain.append({"node": root, "kind": z.kind})
 
 
@@ -1999,22 +2000,6 @@ func _rocks(root: Node3D, r: float, rng: RandomNumberGenerator) -> void:
 	for i in 7:
 		var a := TAU * i / 7.0
 		_puff(root, Vector3(cos(a), rng.randf_range(-0.2, 0.2), sin(a)) * r * 0.45, r * 1.5, Color(0.75, 0.62, 0.45, 0.035), true)
-
-
-func _gas(root: Node3D, r: float, rng: RandomNumberGenerator) -> void:
-	var cols := [Color(0.5, 0.28, 0.95), Color(0.85, 0.3, 0.75), Color(0.25, 0.45, 0.95)]
-	# Painted over what is behind it (so it still reads in front of a bright
-	# planet), and as thick as it is wide, so it is a cloud from every side.
-	for i in 26:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r * 0.75
-		var c: Color = cols[i % 3]
-		_puff(root, Vector3(cos(a) * d, rng.randfn(0.0, 0.16) * r, sin(a) * d), r * rng.randf_range(0.6, 1.1), Color(c.darkened(0.25), rng.randf_range(0.13, 0.22)), true, false)
-	# Bright knots where the gas is thickest.
-	for i in 4:
-		var a := rng.randf() * TAU
-		var d := rng.randf() * r * 0.5
-		_puff(root, Vector3(cos(a) * d, rng.randf_range(-0.12, 0.12) * r, sin(a) * d), r * 0.35, Color(0.8, 0.7, 1.0, 0.16), true)
 
 
 ## One soft glowing blob (flat on the battle plane, or always facing the camera).

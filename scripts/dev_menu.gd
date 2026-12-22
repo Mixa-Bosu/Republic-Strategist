@@ -1000,7 +1000,7 @@ func _add_pilots() -> String:
 	Game._tag(sq)
 	a.squads.append(sq)
 	Game.changed.emit()
-	return "Four pilots boarded %s. Assign them on her Tactics page." % a.name
+	return "Four pilots boarded %s. Assign them under Fighters on her page." % a.name
 
 
 func _capture_admiral() -> String:

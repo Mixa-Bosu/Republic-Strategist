@@ -463,16 +463,21 @@ func _update_hint(b: Dictionary) -> void:
 	var t := ""
 	var fu: Dictionary = Game.space.unit_by_id(b, view._follow) if view._follow != -1 else {}
 	if view._pick_move:
-		t = "Click where she should go. Esc to cancel."
+		t = "%s Shift adds a stop, Esc cancels." % ("Click where to. They fight on the way." if view._pick_sweep else "Click where she should go.")
 	elif not fu.is_empty():
 		t = "Circling %s. F to stop." % fu.name
+	elif view.mode == "battle" and Input.is_key_pressed(KEY_CTRL) and not view._sel.is_empty():
+		t = "Right-click: fight on the way there. Ctrl and a number: make them that group."
+	elif view.mode == "battle" and Input.is_key_pressed(KEY_SHIFT):
+		t = "Right-click: add a stop. Shift and a number: pick that group."
 	elif _hint_t > 0.0 and not wheel.visible:
-		t = "Right-click to move or attack. Hold it to look round." if view.mode == "battle" else "Drag your ships where they should wait. Hold the right button to look round."
+		t = "Right-click to move or attack. Hold it to look round. Shift for routes and groups." if view.mode == "battle" else "Drag your ships where they should wait. Hold the right button to look round."
 	_hint.visible = t != ""
 	if t == "":
 		return
 	_hint.text = t
-	_hint.modulate.a = 1.0 if view._pick_move or not fu.is_empty() else minf(1.0, _hint_t)
+	var held: bool = view.mode == "battle" and (Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL))
+	_hint.modulate.a = 1.0 if view._pick_move or held or not fu.is_empty() else minf(1.0, _hint_t)
 	var low := -24.0 - (ring.reach() if ring.visible else 0.0)
 	_hint.offset_top = low
 	_hint.offset_bottom = low
@@ -751,6 +756,8 @@ func _look(at: Vector2) -> void:
 
 func _update_fleet(b: Dictionary, u: Dictionary) -> void:
 	var all: Array = Game.space.alive(b, Game.REPUBLIC)
+	if view.mode == "battle":
+		view._orders.sort_groups(b)
 	var ships: Array = all.filter(func(x): return not SC.stats(x.kind).get("fighter", false))
 	var wings: Array = all.filter(func(x): return SC.is_squadron(x))
 	var sig := "%s|%s|%d|%s" % [view.mode, str(u.get("id", -1)), view._sel.size(), u.get("doctrine", "")]
@@ -851,7 +858,10 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 	fleet.what.text = what
 	fleet.kind.text = "" if SC.is_squadron(u) else String(SC.stats(u.kind).name)
 	# (What she was told to do is the amber button.)
-	var o: String = {"focus": "Focus fire", "move": "Moving", "dock": "Going back to the hangar"}.get(u.order.type, "")
+	var o: String = {"focus": "Focus fire", "move": "Moving", "sweep": "Fighting the way there", "dock": "Going back to the hangar"}.get(u.order.type, "")
+	var more: int = u.order.get("then", []).size()
+	if more > 0:
+		o += ", %d more stop%s" % [more, "" if more == 1 else "s"]
 	var fx := [o] if o != "" and view.mode == "battle" else []
 	for k in u.get("fx", {}):
 		if float(u.fx[k]) > float(b.get("last", 0.0)) and Galaxy.AB.has(k):
@@ -1310,8 +1320,15 @@ func _radar_map(b: Dictionary, rim: PackedVector2Array) -> void:
 func _radar_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		var d: Vector2 = (event.position - Vector2(RADAR, RADAR) * 0.5).limit_length(RADAR * 0.5) / (RADAR * 0.5) * RADAR_REACH
-		_look(Vector2(RADAR_MID.x + d.x, RADAR_MID.y - d.y))
+		_look(_off_radar(event.position))
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and view.mode == "battle":
+		view._orders.send(_off_radar(event.position), event.shift_pressed, event.ctrl_pressed)
+
+
+## The spot on the battle map under a spot on the radar.
+func _off_radar(at: Vector2) -> Vector2:
+	var d: Vector2 = (at - Vector2(RADAR, RADAR) * 0.5).limit_length(RADAR * 0.5) / (RADAR * 0.5) * RADAR_REACH
+	return Vector2(RADAR_MID.x + d.x, RADAR_MID.y - d.y)
 
 
 # ================================================================ the end of it

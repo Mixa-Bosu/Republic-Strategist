@@ -18,6 +18,7 @@ const TIPS := [
 	["view", "Hold the right mouse button to look all the way round, wheel to zoom, WASD to slide along. Have a look about, sir.", "", ""],
 	["select", "Click one of our ships, or her picture on the left, to pick her. Click her again and the command wheel opens: attack, move, hold, and her special abilities.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
+	["routes", "Hold Shift and keep right-clicking, and they'll fly a route, stop by stop. Good for going round those rocks. Shift and 1 picks our big ships, Shift and 2 the escorts.", "", ""],
 	["deck", "The Steadfast's a carrier. Select her and the flight deck opens on the right. Ready a squadron for those vulture wings: it costs supplies, and fighters are what kill fighters.", "", "deck"],
 	["prize", "See the Munificent? Don't blow her apart. Flip the Prizes switch, top right, and our gunners disable her instead of killing her. Then we can board her.", "", "prize"],
 	["auto", "Auto, next to it, lets your captains fight on their own. Out in the real war that's how a long fight carries on while you run the rest of the map. Pause any time with Space and step in when it matters.", "", ""],

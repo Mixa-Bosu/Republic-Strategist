@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.68 (Dec 22): Easier fleet orders, and nebulae you can fly into
+Casper's pick for the space battles: "Easier fleet orders".
+- **Routes.** Hold Shift while you right-click to add stops, up to eight, and mix in enemies to go for. Lead your ships round an asteroid field instead of through it. The route is drawn with its stops numbered, and while you hold Shift you see where the next one would join on, and the line at the bottom tells you what Shift and Ctrl do. A plain right-click starts over.
+- **Fight on the way.** Ctrl and right-click, or the new order in the command wheel: they head there, but stop to fight every warship that comes into reach, then go on.
+- **Groups.** Shift+1 picks your capital ships, Shift+2 their escorts, Shift+3 the squadrons; again and the camera goes to them. Ctrl and a number makes the ships you picked that group. Ctrl+A picks every ship. The number is on each ship's row in the fleet list.
+- **Orders work on the radar**, with a right-click.
+- Captains on Auto leave a route alone until it's done.
+- **Nebulae are clouds** with folds, holes and a lit side. You can turn all the way round one, see stars and planet through it, and ships sink into the gas as they fly in. They used to be a soft purple blur.
+- Hunker mentions routes and groups in the first space battle, and the help page has all of it.
+- For other code: `FleetOrders` (routes and groups for the space view), the order type `"sweep"`, `order.then` (the stops still to come), `unit.group` (1 to 9, 0 = none), `GasCloud.make(r, sun, number)`.
+- Checked by test: routes given with the mouse, the wheel and the radar, flown stop by stop; targets on a route that die or drift; stopping for a cruiser but not for fighters; groups made, swapped and picked; Auto; and a route in a save.
+
 ## v0.67 (Dec 22): Blue hologram glass in space battles
 The last big piece of the UI Casper picked. The old boxes round the edge are gone, and the fight has the middle of the screen to itself.
 - **Your fleet stands down the left side:** every ship as a small blue hologram with her shields and hull, the squadrons that are out under them with a mark for each craft. Under the list, the ship you picked: her parts and her orders, the order she is on in amber.

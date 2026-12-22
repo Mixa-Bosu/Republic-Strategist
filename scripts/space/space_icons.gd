@@ -86,6 +86,12 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 		"move":
 			ci.draw_line(P.call(-0.6, 0.6), P.call(0.35, -0.35), col, w * 1.4)
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0.65, -0.65), P.call(0.55, 0.0), P.call(0.0, -0.55)]), col)
+		"sweep":   # move, with something to shoot at on the way
+			ci.draw_line(P.call(-0.8, 0.8), P.call(-0.42, 0.42), col, w * 1.4)
+			ci.draw_line(P.call(0.2, -0.2), P.call(0.5, -0.5), col, w * 1.4)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0.85, -0.85), P.call(0.75, -0.25), P.call(0.25, -0.75)]), col)
+			ci.draw_arc(P.call(-0.12, 0.12), s * 0.32, 0, TAU, 20, col, w)
+			ci.draw_circle(P.call(-0.12, 0.12), s * 0.09, col)
 		"pods":
 			ci.draw_arc(c + Vector2(0, s * 0.1), s * 0.38, 0, TAU, 20, col, w * 1.3)
 			ci.draw_circle(c + Vector2(0, s * 0.1), s * 0.14, col)
