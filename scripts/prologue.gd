@@ -104,6 +104,7 @@ static func setup() -> void:
 	Game.prologue = {"step": "rescue", "intel": false, "built": false, "called": false, "due": ""}
 	# The comms scene tells the two campaigns apart ([jump_if tracker yes ...]).
 	Game.flags.tracker = "yes" if Game.json_led else "no"
+	Game.flags.walk = 0          # Minks shows you how to walk and use things (WalkLesson)
 
 
 ## The outpost is taken: the Mixoo-1 sets down in the canyon, Anaxes is

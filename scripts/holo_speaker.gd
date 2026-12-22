@@ -1,0 +1,68 @@
+class_name HoloSpeaker
+extends HBoxContainer
+## Someone on the comm: his blue hologram bust and what he says in a glass
+## box beside it (space battles: the crew, the enemy, Hunker's lessons). Put
+## it anywhere; it grows upwards from its bottom left corner.
+
+const FACE := 84
+
+var who: Label
+var text: Label
+var extra: HBoxContainer      # room for a button next to the name
+var _bust: Control
+var _box: PanelContainer
+var _face := "-"
+
+
+func _init(width := 330.0) -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_theme_constant_override("separation", 10)
+	_bust = Control.new()
+	_bust.custom_minimum_size = Vector2(FACE, FACE)
+	_bust.size_flags_vertical = Control.SIZE_SHRINK_END
+	_bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bust.draw.connect(func(): GlassPane.draw_disc(_bust, Vector2(FACE * 0.5, FACE - 2.0), FACE * 0.52))
+	add_child(_bust)
+	_box = PanelContainer.new()
+	_box.add_theme_stylebox_override("panel", UITheme.speech_box(12))
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.size_flags_vertical = Control.SIZE_SHRINK_END
+	add_child(_box)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 3)
+	_box.add_child(col)
+	extra = HBoxContainer.new()
+	extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(extra)
+	who = UITheme.label("", 14, UITheme.MUTED)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	extra.add_child(who)
+	text = UITheme.label("", 16, UITheme.TEXT, true)
+	text.custom_minimum_size.x = width - FACE - 34.0
+	col.add_child(text)
+
+
+## Whose bust it is: a story clone's id, or "" for someone without a face
+## here (an enemy captain): no bust, a red edge.
+func show_face(cid: String) -> void:
+	if cid == _face:
+		return
+	_face = cid
+	for c in _bust.get_children():
+		c.queue_free()
+	_bust.visible = cid != ""
+	var sb := UITheme.speech_box(12)
+	if cid == "":
+		sb.border_color = UITheme.ACCENT
+	else:
+		var b := HoloHeads.bust({"cast": cid}, FACE)
+		b.size = Vector2(FACE, FACE)
+		_bust.add_child(b)
+	_box.add_theme_stylebox_override("panel", sb)
+
+
+## Its bottom left corner, on the screen.
+func stand_at(bottom_left: Vector2) -> void:
+	size = Vector2.ZERO      # as tall as the words need, no taller
+	position = bottom_left - Vector2(0, size.y)

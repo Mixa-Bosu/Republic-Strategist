@@ -356,12 +356,17 @@ func _fill_head() -> void:
 		_head.add_child(UITheme.label("Killed in action at %s" % t.fell.p, 16, UITheme.ACCENT))
 	else:
 		var hp := HBoxContainer.new()
-		hp.add_theme_constant_override("separation", 8)
+		hp.add_theme_constant_override("separation", 9)
 		_head.add_child(hp)
 		var most := health_of(t)
 		var hurt: bool = t.get("wounded", false)
-		hp.add_child(UITheme.label("Health", 15))
-		hp.add_child(UITheme.pips(ceili(most * 0.5) if hurt else most, most, 13))
+		var now := floori(most * 0.4) if hurt else most
+		var tone := HealthBar.tone(now, most)
+		hp.add_child(UITheme.line_icon("med", 20, tone))
+		hp.add_child(HealthBar.make(now, most))
+		var n := UITheme.title("%d / %d" % [now, most], 16, tone.lightened(0.45))
+		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hp.add_child(n)
 		if t.get("in_infirmary", false):
 			_head.add_child(UITheme.label("Mending in the infirmary", 14, UITheme.GREEN))
 		elif hurt:
@@ -448,26 +453,39 @@ func _fill_record() -> void:
 		where.append(String(_e.army.name))
 	if not where.is_empty():
 		_info.add_child(UITheme.label("  ·  ".join(where), 14, UITheme.MUTED, true))
-	var hist: Array = t.get("battles", [])
-	_info.add_child(UITheme.label(_summary(t, hist), 16, UITheme.TEXT, true))
-	for i in range(hist.size() - 1, maxi(-1, hist.size() - 13), -1):
-		var h: Dictionary = hist[i]
-		var bits := ["Victory" if h.won else "Defeat"]
-		if int(h.get("kills", 0)) > 0:
-			bits.append("%d droid%s down" % [h.kills, "" if int(h.kills) == 1 else "s"])
-		if h.get("kia", false):
-			bits.append("[color=#ff7d6e]killed in action[/color]")
-		elif h.get("hurt", false):
-			bits.append("[color=#ff7d6e]wounded[/color]")
-		var line := RichTextLabel.new()
-		line.bbcode_enabled = true
-		line.fit_content = true
-		line.scroll_active = false
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.add_theme_font_size_override("normal_font_size", 15)
-		line.add_theme_font_size_override("bold_font_size", 15)
-		line.text = "[b]%s[/b]\n%s  [color=#8fb9d6]%s[/color]" % [h.p, ", ".join(bits), _ago(float(h.get("at", 0.0)))]
-		_info.add_child(line)
+	_fill_stats(Game.record_of(t))
+
+
+## His service as numbers (Casper): where it began, then battles fought,
+## battles won and kills.
+func _fill_stats(rec: Dictionary) -> void:
+	var first := HBoxContainer.new()
+	first.add_child(UITheme.label("First battle", 15, UITheme.MUTED))
+	var where := UITheme.title(String(rec.first) if rec.first != "" else "None yet", 17)
+	where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	where.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	where.clip_text = true
+	where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	first.add_child(where)
+	_info.add_child(first)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	_info.add_child(row)
+	for s in [[rec.fought, "Battles fought"], [rec.won, "Battles won"], [rec.kills, "Kills"]]:
+		var tile := PanelContainer.new()
+		tile.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), Color(UITheme.BLUE, 0.7), 8, 7))
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.size_flags_stretch_ratio = 1.0
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", -3)
+		tile.add_child(col)
+		var n := UITheme.title(str(int(s[0])), 30)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(n)
+		var l := UITheme.label(String(s[1]), 14, UITheme.MUTED)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+		row.add_child(tile)
 
 
 func _fill_perks() -> void:
@@ -655,46 +673,3 @@ func _set_body(key: String, value) -> void:
 	t.erase("kit")
 	Game.queue_save()
 	_dressed()
-
-
-# ================================================================ his story
-
-## The story his record tells, in a sentence or two.
-func _summary(t: Dictionary, hist: Array) -> String:
-	if hist.is_empty():
-		return "No battles yet. His story starts with his first fight."
-	var wins := 0
-	var kills := 0
-	var hurt := 0
-	for h in hist:
-		wins += 1 if h.won else 0
-		kills += int(h.get("kills", 0))
-		hurt += 1 if h.get("hurt", false) else 0
-	var first: Dictionary = hist[0]
-	var out := "First saw action at %s. " % first.p
-	if hist.size() == 1:
-		out += "One battle so far"
-	else:
-		var since := hist.size() - 1
-		out += "%d battle%s since, %d of them won" % [since, "" if since == 1 else "s", wins - (1 if first.won else 0)]
-	out += ", %d droid%s down." % [kills, "" if kills == 1 else "s"]
-	if hurt == 1:
-		out += " Wounded once and came back."
-	elif hurt > 1:
-		out += " Wounded %d times and came back every time." % hurt
-	if t.has("fell"):
-		out += " Fell at %s. Remembered." % t.fell.p
-	elif kills >= 15:
-		out += " The droids know his name by now."
-	return out
-
-
-func _ago(at: float) -> String:
-	if at <= 0.0:
-		return ""
-	var d := GS._now() - at
-	if d < 3600.0:
-		return "just now" if d < 120.0 else "%d min ago" % int(d / 60.0)
-	if d < 86400.0:
-		return "%d h ago" % int(d / 3600.0)
-	return "%d days ago" % int(d / 86400.0)

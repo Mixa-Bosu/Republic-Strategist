@@ -300,26 +300,30 @@ static func key_cap(text: String, col: Color = Color("d8f3ff"), px: int = 15) ->
 	return p
 
 
+## A button that says which key does it: a key cap, then the words.
+static func key_button(key: String, text: String, on: Callable) -> Button:
+	var b := button("", on)
+	b.focus_mode = Control.FOCUS_NONE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(key_cap(key, Color("d8f3ff"), 14))
+	var l := label(text, 17)
+	l.add_theme_font_override("font", font(600))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(l)
+	b.add_child(row)
+	fill(row)
+	row.offset_left = 12
+	b.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + 28, 44)
+	return b
+
+
 ## A heading: heavier than the text round it.
 static func title(text: String, size: int = 24, col: Color = TEXT) -> Label:
 	var l := label(text, size, col)
 	l.add_theme_font_override("font", font(700))
 	return l
-
-
-## Small square health marks: how many of how many.
-static func pips(now: int, most: int, px: int = 9) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 3)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in most:
-		var c := ColorRect.new()
-		c.custom_minimum_size = Vector2(px, px + 2)
-		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		c.color = (ACCENT if now * 5 <= most * 3 else GREEN) if i < now else Color(LINE, 0.25)
-		h.add_child(c)
-	return h
 
 
 # ---- Kenney "UI Pack: Sci-fi" (CC0, kenney.nl) pieces, tinted to fit.

@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.60.1 (Dec 22): Casper's notes on the new UI
+- **On foot, no key list on the screen.** Commander Minks teaches you instead, on the comm, on your first walk of a new campaign: how to walk, E to talk and use things, right click to let go of the mouse, Esc for the menu. Each line goes when you've done it. The help library still has every key.
+- **The Armoury's record is stats:** first battle, battles fought, battles won, kills. The line for every single fight is gone, on the Memorial page too.
+- **A new health bar:** slanted cells of blue light in a glass track, one for every hit he can take, with the number next to it. Red when he's badly hurt.
+- **The hangar's dock** just says nobody's on the way when nobody is.
+- **The gunship's team:** the leader sits up front in a bigger seat with his name and rank, and every clone faces the same way (each picture used to be taken at a random moment of his idle, so now and then one looked elsewhere).
+- For other code: `HealthBar` (a control, or `HealthBar.paint` on any canvas), `Game.record_of(t)` (a clone's service in numbers), `WalkLesson`, `HoloSpeaker`, `TrooperRig.hold_still()`, `UITheme.key_button()`. `UITheme.pips` is gone.
+- Checked by test: the hub test and the menus test pass, and every changed screen was looked at.
+
 ## v0.60 (Dec 22): Space battles in full 360, rebuilt from the ships up
 Casper: "lets also add 360 view to the space battles ... we will massively overhaul these so that theyre perfect".
 - **Look anywhere.** Hold the right mouse button and drag to turn all the way round, over the top or under the fight. The wheel zooms towards the mouse, from the whole battle down to a gun turret. WASD or the middle button slides along, Q and E turn, Home goes back. A short right-click is still an order.

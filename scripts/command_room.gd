@@ -1726,8 +1726,15 @@ func is_walking() -> bool:
 func _sync_panes() -> void:
 	var clear: bool = not (covered.is_valid() and covered.call())
 	_table_ui.visible = clear and not walking and not _moving_view
+	if _walk_ui.visible and not (clear and walking and not _moving_view and not _desk.visible):
+		_raise_toast(0.0)
 	_walk_ui.visible = clear and walking and not _moving_view and not _desk.visible
 	_toast.visible = clear
+
+
+func _raise_toast(up: float) -> void:
+	_toast.offset_top = -132.0 - up
+	_toast.offset_bottom = -84.0 - up
 
 
 ## Show what belongs to the mode: the map's panes at the table; the tags,
@@ -1737,9 +1744,7 @@ func _set_mode_ui() -> void:
 		return
 	_sync_panes()
 	_tag.hide()
-	if walking:
-		_hud.show_hint(12.0)
-	else:
+	if not walking:
 		_hud.tags.clear()
 		_fit_soon()
 
@@ -1759,7 +1764,6 @@ func _walk_input(event: InputEvent) -> void:
 			# Casper: a right click frees the mouse for the buttons, and
 			# another locks it again.
 			_free_cursor = not _free_cursor
-			_hud.show_hint(5.0)
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT and not _free_cursor:
 			_interact()
@@ -1773,6 +1777,7 @@ func _walk_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				# (not the Esc that just closed a panel)
 				if Engine.get_process_frames() - _busy_frame > 1:
+					_hud.lesson.did("menu")
 					menu_requested.emit()
 			_:
 				return
@@ -1851,6 +1856,8 @@ func _crew_talkable() -> bool:
 
 ## E or a left click: use what you're looking at.
 func _interact() -> void:
+	if _look_at != "":
+		_hud.lesson.did("use")
 	match _look_at:
 		"":
 			return
@@ -2134,7 +2141,9 @@ func _update_walk_ui(delta: float) -> void:
 	if _walk_ui == null or not _walk_ui.visible:
 		return
 	_hud.set_room(String(Comlink.NAMES.get(_room_here(), "")))
-	_hud.tick(delta, _free_cursor)
+	_hud.tick(_free_cursor)
+	_hud.lesson.step(delta, _walk.vel.length() * delta, _free_cursor, _ui_busy())
+	_raise_toast(_hud.lesson.size.y + 8.0 if _hud.lesson.visible else 0.0)     # (clear of Minks's box)
 
 
 ## Clicking one of your ships shows who's aboard.
@@ -2517,10 +2526,10 @@ func _build_table_keys() -> void:
 	lrow.offset_top = -70
 	lrow.offset_bottom = -26
 	_table_ui.add_child(lrow)
-	_back_btn = _key_button("Esc", "Step back", leave_table)
+	_back_btn = UITheme.key_button("Esc", "Step back", leave_table)
 	_back_btn.set_meta("help", "Step back from the holotable and walk round the ship (Esc). Walk up to the table and press E to use it again.")
 	lrow.add_child(_back_btn)
-	_link_btn = _key_button("Tab", "Comlink", open_comlink)
+	_link_btn = UITheme.key_button("Tab", "Comlink", open_comlink)
 	_link_btn.set_meta("help", "The ship's deck plan: what's waiting in each room, and one click to get there (Tab).")
 	lrow.add_child(_link_btn)
 	var rrow := HBoxContainer.new()
@@ -2554,25 +2563,6 @@ func _build_table_keys() -> void:
 	_console.offset_bottom = -26
 	_console.visible = false
 	_table_ui.add_child(_console)
-
-
-## A button with its key cap in front: [Esc] Step back.
-func _key_button(key: String, text: String, on: Callable) -> Button:
-	var b := UITheme.button("", on)
-	b.focus_mode = Control.FOCUS_NONE
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(UITheme.key_cap(key, Color("d8f3ff"), 14))
-	var l := UITheme.label(text, 17)
-	l.add_theme_font_override("font", UITheme.font(600))
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(l)
-	b.add_child(row)
-	UITheme.fill(row)
-	row.offset_left = 12
-	b.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + 28, 44)
-	return b
 
 
 func _small_key(row: HBoxContainer, icon: String, help: String, on: Callable) -> Button:

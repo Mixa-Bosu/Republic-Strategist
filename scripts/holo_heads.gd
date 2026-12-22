@@ -37,10 +37,14 @@ static func _shoot(look: String) -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(PX, PX)
 	tree.root.add_child.call_deferred(vp)
-	CastPortrait.stage(vp, look, "head")
-	# A few frames so his pose and textures have settled.
+	var rig := CastPortrait.stage(vp, look, "head")
+	# A few frames so his pose and textures have settled. Every one of them is
+	# held at the same moment of the same idle, or each bust would be caught
+	# looking a different way (Casper).
 	for i in 8:
 		await tree.process_frame
+		if is_instance_valid(rig):
+			rig.hold_still()
 	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
 	vp.queue_free()

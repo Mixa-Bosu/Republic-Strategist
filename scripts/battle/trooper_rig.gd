@@ -287,6 +287,13 @@ func _setup_player() -> void:
 		_player.seek(randf() * _player.current_animation_length, true)
 
 
+## Hold him at the first moment of his clip (for photographs).
+func hold_still() -> void:
+	if _player != null and _player.current_animation != "":
+		_player.speed_scale = 0.0
+		_player.seek(0.0, true)
+
+
 ## Off the hub floor (Armoury, title screen, Chime's office, portraits) each
 ## story clone plays his hub clip when it needs no prop (a wall, a crate, a
 ## table); everyone else plays Casper's unarmed idle. Casper (Dec 18, v0.36):

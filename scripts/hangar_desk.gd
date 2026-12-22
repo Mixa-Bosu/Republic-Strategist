@@ -15,6 +15,7 @@ signal sync_requested
 signal kamino_requested
 
 const GS := preload("res://scripts/game_state.gd")
+const ArmyScreen := preload("res://scripts/army_screen.gd")
 
 ## Where the camera stands and looks, from the hangar's own origin.
 const EYE := Vector3(5.6, 1.6, 6.8)
@@ -45,6 +46,7 @@ func _ready() -> void:
 	_team.offset_left = -240
 	_team.offset_right = 240
 	_team.offset_top = 26
+	_team.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_team)
 	_ships = GlassPane.new(0.05)
 	_ships.offset_left = 34
@@ -177,16 +179,41 @@ func _fill_team() -> void:
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(edit)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
+	row.add_theme_constant_override("separation", 9)
 	col.add_child(row)
-	for t in sq.troopers.slice(0, 8):
-		var seat := PanelContainer.new()
-		seat.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.ACCENT if t.get("wounded", false) else UITheme.BLUE, 8, 2))
-		seat.tooltip_text = String(t.name) + (", wounded" if t.get("wounded", false) else "")
-		seat.add_child(HoloHeads.bust(t, 48, HoloHeads.HURT if t.get("wounded", false) else HoloHeads.BLUE))
-		row.add_child(seat)
-	if sq.troopers.size() > 8:
-		row.add_child(UITheme.label("+%d" % (sq.troopers.size() - 8), 16, UITheme.MUTED))
+	# Whoever leads them sits up front, bigger, with his rank and his name.
+	var boss: Dictionary = ArmyScreen.commanding_officer(sq)
+	row.add_child(_seat(boss, 62))
+	var who := VBoxContainer.new()
+	who.add_theme_constant_override("separation", -2)
+	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(who)
+	who.add_child(UITheme.label("Leader", 14, UITheme.MUTED))
+	var named := HBoxContainer.new()
+	named.add_theme_constant_override("separation", 6)
+	who.add_child(named)
+	named.add_child(UITheme.title(String(boss.name), 19))
+	if Ranks.icon(String(boss.rank)) != null:
+		named.add_child(Ranks.badge(String(boss.rank), 24))
+	var rule := ColorRect.new()
+	rule.color = Color(UITheme.LINE, 0.4)
+	rule.custom_minimum_size = Vector2(1, 0)
+	row.add_child(rule)
+	var men: Array = sq.troopers.filter(func(t): return not is_same(t, boss))
+	for t in men.slice(0, 7):
+		row.add_child(_seat(t, 48))
+	if men.size() > 7:
+		row.add_child(UITheme.label("+%d" % (men.size() - 7), 16, UITheme.MUTED))
+
+
+func _seat(t: Dictionary, px: int) -> Control:
+	var hurt: bool = t.get("wounded", false)
+	var seat := PanelContainer.new()
+	seat.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.45), UITheme.ACCENT if hurt else UITheme.BLUE, 8, 2))
+	seat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	seat.tooltip_text = String(t.name) + (", wounded" if hurt else "")
+	seat.add_child(HoloHeads.bust(t, px, HoloHeads.HURT if hurt else HoloHeads.BLUE))
+	return seat
 
 
 func _fill_ships() -> void:
@@ -246,7 +273,6 @@ func _fill_ships() -> void:
 func _fill_dock() -> void:
 	var col := _clear(_dock)
 	col.add_child(UITheme.title("Dock", 22))
-	col.add_child(UITheme.label("New men, on their way in", 15, UITheme.MUTED))
 	var rows := 0
 	for pid in Game.planets:
 		for s in Game.planets[pid].get("slots", []):
@@ -270,7 +296,7 @@ func _fill_dock() -> void:
 		if Kamino.online():
 			col.add_child(UITheme.icon_button("comm", "Order from Kamino", func(): kamino_requested.emit()))
 		else:
-			col.add_child(UITheme.label("Chime can order men from Kamino once his long-range array is up.", 14, UITheme.MUTED, true))
+			col.add_child(UITheme.label("Chime can order men from Kamino once his long range array is up.", 14, UITheme.MUTED, true))
 	_sit(_dock)
 
 

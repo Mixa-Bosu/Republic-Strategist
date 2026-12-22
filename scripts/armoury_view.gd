@@ -600,12 +600,9 @@ func _rebuild_memorial() -> void:
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(nm)
 		var fell: Dictionary = t.get("fell", {})
-		var hist: Array = t.get("battles", [])
-		var kills := 0
-		for h in hist:
-			kills += int(h.get("kills", 0))
-		var sub := UITheme.label("KIA at %s  ·  %s  ·  %d battle%s, %d droid%s down" % [fell.get("p", "?"),
-			Time.get_date_string_from_unix_time(int(fell.get("at", 0))), hist.size(), "" if hist.size() == 1 else "s", kills, "" if kills == 1 else "s"], 13, Color("ff8a8a"))
+		var rec := Game.record_of(t)
+		var sub := UITheme.label("Fell at %s, %s  ·  Battles %d  ·  Won %d  ·  Kills %d" % [fell.get("p", "?"),
+			Time.get_date_string_from_unix_time(int(fell.get("at", 0))), int(rec.fought), int(rec.won), int(rec.kills)], 14, UITheme.ACCENT)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(sub)
 		if String(t.get("num", "")) != "":

@@ -2378,7 +2378,23 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 		t.battles = []
 	t.battles.append({"p": place_name(planet_id), "won": won, "kills": kills, "hurt": downed, "at": _now()})
 	if t.battles.size() > 40:
+		# The oldest fights are only kept as numbers.
+		var past := record_of({"past": t.get("past", {}), "battles": [t.battles[0]]})
 		t.battles.pop_front()
+		t.past = past
+
+
+## A clone's service in numbers: {first, fought, won, kills}.
+func record_of(t: Dictionary) -> Dictionary:
+	var out: Dictionary = t.get("past", {}).duplicate()
+	out.merge({"first": "", "fought": 0, "won": 0, "kills": 0})
+	for h in t.get("battles", []):
+		if out.first == "":
+			out.first = String(h.p)
+		out.fought = int(out.fought) + 1
+		out.won = int(out.won) + (1 if h.won else 0)
+		out.kills = int(out.kills) + int(h.get("kills", 0))
+	return out
 
 
 ## Is a story clone dead / wounded? (hub, dialogue, Story menu)

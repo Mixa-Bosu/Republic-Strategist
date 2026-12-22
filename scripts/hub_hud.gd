@@ -16,8 +16,8 @@ var _link: PanelContainer
 var _badge: PanelContainer
 var _badge_n: Label
 var _why: Label
-var _hint: Label
-var _hint_t := 0.0
+var _free: Label          # "Mouse free", only while it is
+var lesson: WalkLesson    # Minks shows you round, once per campaign
 
 
 func _init() -> void:
@@ -104,21 +104,18 @@ func _ready() -> void:
 	_why.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
 	_why.add_theme_constant_override("shadow_outline_size", 5)
 	add_child(_why)
-	_hint = UITheme.label("", 15, UITheme.MUTED)
-	_hint.anchor_right = 1
-	_hint.anchor_top = 1
-	_hint.anchor_bottom = 1
-	_hint.offset_top = -50
-	_hint.offset_bottom = -26
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(_hint)
+	_free = UITheme.label("Mouse free. Right click to walk again", 15, UITheme.GOLD)
+	_free.anchor_right = 1
+	_free.anchor_top = 1
+	_free.anchor_bottom = 1
+	_free.offset_top = -50
+	_free.offset_bottom = -26
+	_free.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_free)
+	lesson = WalkLesson.new()
+	add_child(lesson)
 	for n in find_children("*", "Control", true, false):
 		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
-## The controls, for a while (after stepping back, or freeing the mouse).
-func show_hint(sec: float) -> void:
-	_hint_t = maxf(_hint_t, sec)
 
 
 func set_room(title: String) -> void:
@@ -154,15 +151,8 @@ func set_alerts(alerts: Array) -> void:
 		_why.text = String(a.text) + ("  " + String(a.clock) if a.clock != "" else "")
 
 
-func tick(delta: float, free_mouse: bool) -> void:
+func tick(free_mouse: bool) -> void:
 	_day.text = ("Turn %d, %s" % [Game.turn, Game.day_text().get_slice(" ·", 0).to_lower()] if Game.phase == "campaign" and not Prologue.active() else "") \
 		+ ("  ·  paused" if Game.phase == "campaign" and Game.is_paused() else "")
-	_hint_t = maxf(0.0, _hint_t - delta)
-	if free_mouse:
-		_hint.text = "Mouse free. Right click to walk again"
-		_hint.add_theme_color_override("font_color", UITheme.GOLD)
-		_hint.modulate.a = 1.0
-	else:
-		_hint.text = "WASD walk     E use     Right click frees the mouse     Esc menu"
-		_hint.add_theme_color_override("font_color", UITheme.MUTED)
-		_hint.modulate.a = clampf(_hint_t / 1.5, 0.0, 1.0)
+	_free.visible = free_mouse and not lesson.visible
+	lesson.stand_at(Vector2((size.x - lesson.size.x) * 0.5, size.y - 26.0))
