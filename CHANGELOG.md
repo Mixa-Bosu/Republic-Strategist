@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.108.2 (Dec 23): Detachments as stats
+Casper: "on the rescue team where it says Soi LLeads, 6 men, make that sound less like a sentence and more like stats: Detachment Commander: Corporal Soi, Squad Size: 6/6 soldiers".
+- **Under a detachment's name** on the Squad management screen: "Detachment Commander: Corporal Soi" and "Squad Size: 6/6 soldiers". The first number is how many can fight, the second how many there are, so with a man wounded it's 5/6 in red, with a line "Wounded: 1".
+- **The list on the left** has the commander under each name and the 6/6 on the right.
+- The deck console's gunship pane, a planet's patrol cards, the list before a landing and a prize's boarding card say it the same way.
+- The button that makes a man the leader says "Put him in command" now, to go with it.
+- **Looking at the terminal** shows "Manage your detachments" and nothing else (Casper's words).
+- For other code: `TeamStats` (`scripts/team_stats.gd`) has the words: `commander(sq)`, `strength(sq)`, `soldiers(sq)`, and `block(sq)` for the lines.
+
 ## v0.108.1 (Dec 23): No spoilers when a droid admiral calls
 Casper: "Don't say what it does haha dont spoil it, just make Hunker come in or something after youve made the decision and say like "lets hope that worked commander, we might be able to drag his command ship out" or something".
 - **Nothing tells you what an answer does any more:** the lines under the answers, the line in the battle's corner and the one in the report are gone, and the help library only says that your words can change the fight.

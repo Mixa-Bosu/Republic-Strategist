@@ -2255,8 +2255,8 @@ func _make_tags() -> Array:
 		out.append({"id": "console", "at": (_decks.hangar.console as Vector3) + Vector3(0, 0.45, 0), "lift": 60.0, "title": "Deck console",
 			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use it"]]})
 	elif _look_at == "teams":
-		out.append({"id": "teams", "at": (_decks.hangar.teams as Vector3) + Vector3(0, 0.75, 0), "lift": 6.0, "title": "Squad management",
-			"sub": "Build detachments, pick who leads", "keys": [["E", "Use it"]]})
+		out.append({"id": "teams", "at": (_decks.hangar.teams as Vector3) + Vector3(0, 0.75, 0), "lift": 6.0, "title": "Manage your detachments",
+			"sub": "", "keys": [["E", "Use it"]]})
 	elif _look_at == "engine_desk":
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
 			"sub": "Your ships and their fittings", "keys": [["E", "Use it"]]})

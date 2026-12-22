@@ -393,7 +393,7 @@ func _rows() -> Array:
 			if pat.is_empty():
 				out.append({"icon": "patrol", "name": "No patrol", "sub": "Pick who goes" if _can_patrol() else "Only a world you hold", "on": true, "i": 0, "free": true})
 			else:
-				out.append({"icon": "patrol", "name": String(pat.squad.name), "sub": "%d fit, %d turns out" % [_fit_men(pat.squad), int(p.get("patrol_turns", 0))], "on": true, "i": 0})
+				out.append({"icon": "patrol", "name": String(pat.squad.name), "sub": "%s, %d turns out" % [TeamStats.soldiers(pat.squad), int(p.get("patrol_turns", 0))], "on": true, "i": 0})
 				out.append({"icon": "eye", "name": "Stops trouble %d%% of the time" % roundi(Game.patrol_catch(pat.squad) * 100.0), "note": true})
 				out.append({"icon": "person", "name": "People like us more every %d turns" % maxi(2, Game.PATROL_REP_EVERY - 2 * Game.patrol_mps(pat.squad)), "note": true})
 		"ships":
@@ -446,10 +446,6 @@ func _pad_row(s: Dictionary, i: int) -> Dictionary:
 static func _turns(sec: float) -> String:
 	var n := maxi(1, ceili(sec / Game.TICK_SECONDS - 0.01))
 	return "1 turn" if n == 1 else "%d turns" % n
-
-
-static func _fit_men(sq: Dictionary) -> int:
-	return sq.troopers.filter(func(t): return not t.get("wounded", false)).size()
 
 
 func _can_patrol() -> bool:
@@ -698,7 +694,7 @@ func _more_patrol() -> void:
 			any = true
 			var mps := Game.patrol_mps(sq)
 			var why := Game.patrol_problem(planet_id, a, sq, not pat.is_empty())
-			_card("person", ("Send %s" if pat.is_empty() else "Swap in %s") % sq.name, "%d fit%s, from %s" % [_fit_men(sq), (", %d Military Police" % mps) if mps > 0 else "", a.name],
+			_card("person", ("Send %s" if pat.is_empty() else "Swap in %s") % sq.name, "Squad Size: %s%s, from %s" % [TeamStats.soldiers(sq), (", %d Military Police" % mps) if mps > 0 else "", a.name],
 				[], why, func():
 					if not Game.patrol_of(planet_id).is_empty():
 						Game.end_patrol(planet_id)

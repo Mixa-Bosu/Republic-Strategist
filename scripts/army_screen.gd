@@ -25,7 +25,7 @@ var _said := ""                       ## why the last thing you tried didn't wor
 
 var _head: HBoxContainer
 var _name: LineEdit
-var _sub: Label
+var _sub: VBoxContainer
 var _stage: TeamStage
 var _left: GlassPane
 var _right: GlassPane
@@ -101,12 +101,13 @@ func _ready() -> void:
 	pen.tooltip_text = "Rename them"
 	pen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_head.add_child(pen)
-	_sub = UITheme.label("", 16, UITheme.MUTED)
+	_sub = VBoxContainer.new()
+	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub.add_theme_constant_override("separation", -3)
 	_sub.anchor_right = 1
 	_sub.offset_left = _head.offset_left
 	_sub.offset_right = _head.offset_right
 	_sub.offset_top = 68
-	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_sub)
 	_empty = UITheme.label("Nobody yet.\nClick the men on the right to add them.", 18, UITheme.MUTED)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -360,24 +361,14 @@ func refresh() -> void:
 	_name.editable = not spare
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE if spare else Control.MOUSE_FILTER_STOP
 	_head.get_node("Pen").visible = not spare
-	_sub.text = _about(men, spare)
+	for c in _sub.get_children():
+		_sub.remove_child(c)
+		c.queue_free()
+	if not men.is_empty():
+		_sub.add_child(TeamStats.block(_sq, 17, true))
 	_fill_bar()
 	_fit()
 	_filling = false
-
-
-## One line under the name: who leads, how many, and who can't go.
-func _about(men: Array, spare: bool) -> String:
-	if men.is_empty():
-		return ""
-	var hurt := men.filter(func(t): return t.get("wounded", false)).size()
-	var out := "Not in a detachment" if spare else "%s leads" % men[0].name
-	out += ", %s" % _men(men.size())
-	if hurt > 0:
-		out += ", %d wounded" % hurt
-	elif men.size() > 8 and not spare:
-		out += ". 8 go down to a ground fight"
-	return out
 
 
 ## The left pane: the ship, her detachments, and a new one.
@@ -464,15 +455,17 @@ func _team_row(sq: Dictionary) -> Button:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(col)
+	var who := "Commander: %s" % TeamStats.commander(sq)
+	if who.length() > 29:              # (a long rank needs the whole line)
+		who = TeamStats.commander(sq)
 	for e in [UITheme.title(String(sq.name), 18, UITheme.AMBER_TEXT if on else UITheme.TEXT),
-			UITheme.label("Nobody yet" if boss.is_empty() else (_men(sq.troopers.size()) if spare else "%s leads, %s" % [boss.name, _men(sq.troopers.size())]), 14, UITheme.MUTED)]:
+			UITheme.label("Nobody yet" if boss.is_empty() else ("Not in a detachment" if spare else who), 14, UITheme.MUTED)]:
 		e.clip_text = true
 		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(e)
 	var hurt: int = sq.troopers.filter(func(t): return t.get("wounded", false)).size()
-	if hurt > 0:
-		row.add_child(UITheme.line_icon("med", 17, UITheme.ACCENT))
-		row.add_child(UITheme.label(str(hurt), 16, UITheme.ACCENT))
+	if not boss.is_empty():
+		row.add_child(UITheme.label(TeamStats.strength(sq), 17, UITheme.ACCENT if hurt > 0 else UITheme.TEXT))
 	return b
 
 
@@ -568,7 +561,7 @@ func _fill_bar() -> void:
 	if _man.is_empty():
 		if not _sq.is_empty() and not spare:
 			if not _sq.troopers.is_empty():
-				_bar.add_child(UITheme.label("Click a man to make him the leader or take him out", 16, UITheme.MUTED))
+				_bar.add_child(UITheme.label("Click a man to put him in command or take him out", 16, UITheme.MUTED))
 			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Never mind", func():
 				Game.disband(_here(), _sq)
 				_sq = {}
@@ -593,7 +586,7 @@ func _fill_bar() -> void:
 	if spare:
 		return
 	if not is_same(Game.leader_of(_sq), t):
-		UITheme.call_to(_btn("Lead", "star", "Make him the leader", func():
+		UITheme.call_to(_btn("Lead", "star", "Put him in command", func():
 			Game.set_leader(_sq, t)
 			_man = {}
 			Sfx.play("ui_confirm")

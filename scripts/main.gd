@@ -787,7 +787,7 @@ func _fill_landing(pid: String) -> void:
 					fit += 1
 			if fit == 0:
 				continue
-			_landing_pick.add_item("Send %s (%d fit) from %s" % [sq.name, fit, a.name])
+			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq), a.name])
 			_landing_pick.set_item_metadata(_landing_pick.item_count - 1, {"army": a.id, "squad": sq.name})
 			if not field.is_empty() and field.squad == sq:
 				_landing_pick.select(_landing_pick.item_count - 1)

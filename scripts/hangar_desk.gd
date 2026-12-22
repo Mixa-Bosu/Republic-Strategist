@@ -167,7 +167,7 @@ func _fill_team() -> void:
 		return
 	_pick = posmod(_pick, all.size())
 	var sq: Dictionary = all[_pick].sq
-	names.add_child(UITheme.label("%s, %d men, aboard %s" % [sq.name, sq.troopers.size(), all[_pick].army.name], 15, UITheme.MUTED))
+	names.add_child(UITheme.label("%s, aboard %s" % [sq.name, all[_pick].army.name], 15, UITheme.MUTED))
 	if all.size() > 1:
 		for step in [-1, 1]:
 			var b := UITheme.icon_button("left" if step < 0 else "right", "", func():
@@ -176,7 +176,7 @@ func _fill_team() -> void:
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			head.add_child(b)
 	var edit := UITheme.icon_button("person", "Change", func(): teams_requested.emit())
-	edit.tooltip_text = "Build your detachments and pick who leads them"
+	edit.tooltip_text = "Manage your detachments"
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(edit)
 	var row := HBoxContainer.new()
@@ -189,13 +189,14 @@ func _fill_team() -> void:
 	who.add_theme_constant_override("separation", -2)
 	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(who)
-	who.add_child(UITheme.label("Leader", 14, UITheme.MUTED))
+	who.add_child(UITheme.label("Not in a detachment" if sq.get("spare", false) else "Detachment Commander", 14, UITheme.MUTED))
 	var named := HBoxContainer.new()
 	named.add_theme_constant_override("separation", 6)
 	who.add_child(named)
-	named.add_child(UITheme.title(String(boss.name), 19))
+	named.add_child(UITheme.title("%s %s" % [Ranks.info(String(boss.rank)).n, boss.name], 19))
 	if Ranks.icon(String(boss.rank)) != null:
 		named.add_child(Ranks.badge(String(boss.rank), 24))
+	who.add_child(UITheme.label("Squad Size: %s" % TeamStats.soldiers(sq), 14, UITheme.MUTED))
 	var rule := ColorRect.new()
 	rule.color = Color(UITheme.LINE, 0.4)
 	rule.custom_minimum_size = Vector2(1, 0)
