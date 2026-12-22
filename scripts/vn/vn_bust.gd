@@ -6,7 +6,7 @@ extends TextureRect
 ## of his own, so the story always shows the clone you have in the hub.
 ##
 ## The story player stands one on a mark like any other sprite. Characters
-## with no model (the Admiral, the droid) keep their drawn stand-in.
+## with no model (the droid) keep their drawn stand-in.
 
 const HALF_WIDTH := 260.0      ## half its width on the 1280-wide stage
 const TOP := 0.04              ## its top edge, as a part of the screen's height

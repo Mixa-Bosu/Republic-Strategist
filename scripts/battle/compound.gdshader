@@ -9,40 +9,11 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // Vertex colour: r = how worn an edge is, g = the painted band.
 // UV2: x = metres above the floor, y = metres below the top.
 
-uniform sampler2D wall_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D wall_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D wall_rh : hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D grime_runs : source_color, filter_linear_mipmap, repeat_enable;
-uniform float size = 3.0;              // metres per tile of the photo
-uniform vec3 tint = vec3(1.0);
-uniform float desat = 0.0;
-uniform float bump = 1.0;
-uniform float metal = 0.0;
-uniform float shine = 1.0;             // times the photo's roughness
-uniform vec3 worn = vec3(0.75);        // what shows where the edge is bare
-uniform float wear = 0.5;
-uniform vec3 paint = vec3(0.23, 0.32, 0.45);
-uniform vec3 earth = vec3(0.4, 0.3, 0.2);
-uniform float foot = 0.8;              // how much earth lies at the foot
-uniform float grime = 0.35;
-uniform vec3 top_col = vec3(0.9);      // snow, moss, sand on the upper faces
-uniform float top_much = 0.0;
+#include "res://scripts/battle/wall_paint.gdshaderinc"
 uniform float plain = 0.0;             // 1 = a thing with no colours or UV2 of its own (a door's frame)
 
 varying vec3 v_at;
 varying vec3 v_n;
-
-float hash2(vec2 p) {
-	p = fract(p * vec2(123.34, 345.45));
-	p += dot(p, p + 34.345);
-	return fract(p.x * p.y);
-}
-float noise2(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 
 void vertex() {
 	v_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -51,25 +22,11 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(v_n) * (FRONT_FACING ? 1.0 : -1.0);
-	vec3 a = abs(n);
-	vec3 t;                            // which way the photo's u and v run
+	float up_face = abs(n.y);
+	vec3 t;
 	vec3 b;
 	vec2 p;
-	if (a.y > 0.72) {
-		t = vec3(1.0, 0.0, 0.0);
-		b = vec3(0.0, 0.0, 1.0);
-		p = v_at.xz;
-	} else if (a.x > a.z) {
-		float s = sign(n.x);
-		t = vec3(0.0, 0.0, -s);
-		b = vec3(0.0, -1.0, 0.0);
-		p = vec2(-s * v_at.z, -v_at.y);
-	} else {
-		float s = sign(n.z);
-		t = vec3(s, 0.0, 0.0);
-		b = vec3(0.0, -1.0, 0.0);
-		p = vec2(s * v_at.x, -v_at.y);
-	}
+	face_of(n, v_at, t, b, p);
 	vec2 uv = p / size;
 	vec3 alb = texture(wall_albedo, uv).rgb;
 	float l = dot(alb, vec3(0.2126, 0.7152, 0.0722));
@@ -95,7 +52,7 @@ void fragment() {
 	alb = mix(alb, mix(alb * 1.7, worn, 0.45), bare);
 	rough = mix(rough, 0.5, bare * 0.6);
 
-	if (a.y < 0.72) {
+	if (up_face < 0.72) {
 		// Water has run down from under the cap.
 		float run = texture(grime_runs, vec2(p.x / 4.0, UV2.y / 2.1)).a;
 		alb *= 1.0 - run * grime * (1.0 - plain) * (1.0 - smoothstep(0.7, 1.9, UV2.y));

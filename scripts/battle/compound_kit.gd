@@ -13,7 +13,8 @@ const GROUND := "res://assets/ground/"
 
 ## wall / trim / floor: [photo in assets/ground, metres per tile, tint, desaturate,
 ## roughness times, metal, brightness]; worn: bare edges of the wall; paint: the band under
-## the cap; top: [colour, how much] of what lies on the upper faces.
+## the cap; top: [colour, how much] of what lies on the upper faces; fort: the slabs and
+## buildings round the field, where they are not made like the wall.
 const STEEL := ["blue_metal_plate", 3.0, "a8a298", 0.8, 1.7, 0.2, 1.35]
 const RUST := ["metal_plates_013", 4.0, "c4b8ac", 0.35, 1.2, 0.2, 1.25]
 const PLATE := ["metal_plates_015", 1.75, "b0a494", 0.2, 1.0, 0.1, 1.0]
@@ -21,11 +22,11 @@ const PLATE := ["metal_plates_015", 1.75, "b0a494", 0.2, 1.0, 0.1, 1.0]
 const SCUFF := "blue_metal_plate"
 const SCUFF_LIFT := 2.0
 const SKINS := {
-	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "trim": RUST, "floor": ["metal_plates_015", 1.75, "c4a08a", 0.1, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b8683c", 0.5]},
-	"tatooine": {"wall": ["clay_block_wall", 3.0, "fff0d8", 0.55, 1.0, 0.0, 1.25], "trim": RUST, "floor": PLATE, "worn": "f0dcb8", "paint": "5a6474", "top": ["d4b888", 0.6]},
-	"ryloth": {"wall": ["old_stone_wall", 3.0, "fff0d8", 0.1, 1.0, 0.0, 1.0], "trim": STEEL, "floor": PLATE, "worn": "e4d4b0", "paint": "505c70", "top": ["c0a878", 0.45]},
-	"utapau": {"wall": ["old_stone_wall", 3.0, "f4ece4", 0.45, 1.0, 0.0, 1.1], "trim": RUST, "floor": PLATE, "worn": "dcd4c4", "paint": "505c70", "top": ["b8a890", 0.45]},
-	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c8878", 0.2, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e6230", 0.75]},
+	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "fort": ["concrete_wall_004", 3.5, "ecc4a8", 0.35, 1.0, 0.0, 1.05], "trim": RUST, "floor": ["metal_plates_015", 1.75, "c4a08a", 0.1, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b8683c", 0.5]},
+	"tatooine": {"wall": ["clay_block_wall", 3.0, "fff0d8", 0.55, 1.0, 0.0, 1.25], "fort": ["concrete_wall_004", 3.5, "f8e4c4", 0.3, 1.0, 0.0, 1.2], "trim": RUST, "floor": PLATE, "worn": "f0dcb8", "paint": "5a6474", "top": ["d4b888", 0.6]},
+	"ryloth": {"wall": ["old_stone_wall", 3.0, "fff0d8", 0.1, 1.0, 0.0, 1.0], "fort": ["concrete_wall_004", 3.5, "f0e0c0", 0.3, 1.0, 0.0, 1.1], "trim": STEEL, "floor": PLATE, "worn": "e4d4b0", "paint": "505c70", "top": ["c0a878", 0.45]},
+	"utapau": {"wall": ["old_stone_wall", 3.0, "f4ece4", 0.45, 1.0, 0.0, 1.1], "fort": ["concrete_wall_004", 3.5, "e8dccc", 0.4, 1.0, 0.0, 1.1], "trim": RUST, "floor": PLATE, "worn": "dcd4c4", "paint": "505c70", "top": ["b8a890", 0.45]},
+	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "fort": ["concrete_wall_004", 3.5, "c0bca4", 0.35, 1.0, 0.0, 1.0], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c8878", 0.2, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e6230", 0.75]},
 	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_015", 1.75, "98a084", 0.2, 1.0, 0.1, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["567a34", 0.8]},
 	"outpost": {"wall": ["concrete_wall_004", 3.5, "f4dcc0", 0.2, 1.0, 0.0, 1.15], "trim": RUST, "floor": PLATE, "worn": "e4d0b8", "paint": "505c70", "top": ["b8886a", 0.4]},
 	"coruscant": {"wall": ["concrete_wall_004", 3.5, "dcdce4", 0.6, 1.0, 0.0, 1.1], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "a0a0a8", 0.4, 1.0, 0.1, 1.0], "worn": "dcdcdc", "paint": "7a463c", "top": ["808080", 0.0]},
@@ -68,37 +69,73 @@ static func scuff(leaf: Node, paint := Color.WHITE) -> void:
 			mi.set_surface_override_material(i, _mats[id])
 
 
-## A material of this world's compound: "wall", "trim", "floor", or "frame" (the
-## trim's steel for a model that is not built here: a door's frame).
+## A material of this world's compound: "wall", "trim", "floor", "deck" (the side
+## of a platform), or "frame" (the trim's steel for a model that is not built
+## here: a door's frame).
 static func mat(key: String, which: String) -> ShaderMaterial:
 	var id := key + which
 	if _mats.has(id):
 		return _mats[id]
 	var s := skin(key)
-	var p: Array = s["trim" if which == "frame" else which]
+	var p: Array = s.get("fort", s.wall) if which == "deck" else s["trim" if which == "frame" else which]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/battle/compound.gdshader")
 	if which == "frame":                # (some of the pack's faces look inwards)
 		m.shader = CineKit.shader((m.shader as Shader).code.replace("render_mode ", "render_mode cull_disabled, "))
+	_dirty(m, key, p, which)
+	m.set_shader_parameter("plain", 1.0 if which == "frame" else 0.0)
+	_mats[id] = m
+	return m
+
+
+## The photo and the dirt of it, for either shader (wall_paint.gdshaderinc).
+static func _dirty(m: ShaderMaterial, key: String, p: Array, which: String) -> void:
+	var s := skin(key)
 	for k in ["albedo", "normal", "rh"]:
 		m.set_shader_parameter("wall_" + k, load("%s%s_%s.jpg" % [GROUND, p[0], k]))
 	m.set_shader_parameter("grime_runs", load(GROUND + "decal_grime_runs.png"))
 	m.set_shader_parameter("size", float(p[1]))
 	m.set_shader_parameter("tint", _v(p[2]) * float(p[6]))
-	m.set_shader_parameter("plain", 1.0 if which == "frame" else 0.0)
 	m.set_shader_parameter("desat", float(p[3]))
 	m.set_shader_parameter("shine", float(p[4]))
 	m.set_shader_parameter("metal", float(p[5]))
-	m.set_shader_parameter("worn", _v(s.worn) if which == "wall" else Vector3(0.62, 0.60, 0.57))
-	m.set_shader_parameter("wear", 0.45 if which == "wall" else 0.7)
+	m.set_shader_parameter("worn", _v(s.worn) if which in ["wall", "deck"] else Vector3(0.62, 0.60, 0.57))
+	m.set_shader_parameter("wear", 0.45 if which in ["wall", "deck"] else 0.7)
 	m.set_shader_parameter("paint", _v(s.paint))
 	var g: Array = Terrain.BIOMES.get(key, Terrain.BIOMES.outpost).ground
 	m.set_shader_parameter("earth", _v(g[0]))
 	m.set_shader_parameter("foot", 0.35 if key in ["kamino", "coruscant"] else 0.8)
 	m.set_shader_parameter("top_col", _v(s.top[0]))
 	m.set_shader_parameter("top_much", float(s.top[1]) * (0.55 if which == "floor" else 1.0))
-	_mats[id] = m
-	return m
+
+
+## One of the fort pack's pieces (EnvProps.prop("fort", ...)) in this world's
+## paint: cast concrete, or the compound's own wall where that is steel.
+static func fort(n: Node3D, key: String) -> Node3D:
+	if n == null:
+		return null
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var high := mi.mesh.get_aabb().end.y
+		var id := "fort%s%.2f" % [key, high]
+		if not _mats.has(id):
+			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
+			if src == null:
+				continue
+			var m := ShaderMaterial.new()
+			m.shader = load("res://scripts/battle/fort.gdshader")
+			var s := skin(key)
+			var p: Array = s.get("fort", s.wall)
+			_dirty(m, key, p, "wall")
+			m.set_shader_parameter("broken", load(GROUND + "decal_pitted.png"))
+			m.set_shader_parameter("cracks", load(GROUND + "decal_crack.png"))
+			m.set_shader_parameter("cracked", 1.0 if String(p[0]).begins_with("concrete") else 0.0)
+			m.set_shader_parameter("seams", src.albedo_texture)
+			m.set_shader_parameter("seams_normal", src.normal_texture)
+			m.set_shader_parameter("high", high)
+			m.set_shader_parameter("band", 1.0 if high > 3.0 else 0.0)
+			_mats[id] = m
+		mi.material_override = _mats[id]
+	return n
 
 
 static func _v(c: String) -> Vector3:
@@ -188,6 +225,116 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 		if not d.vault:
 			_awning(k, view, cells, d.cell, trim, dark)
 	k.commit(scenery)
+
+
+## The raised platforms (BattleView._decks), 1.8 m up: plated on top, their
+## sides in bays between ribs with a hatch, a vent, braces or pipes in each,
+## lamps under the lip, ramps with ridges to climb by. ramps: tiles that are one.
+static func build_decks(scenery: Node3D, key: String, decks: Array, ramps: Dictionary, spot: Callable) -> void:
+	if decks.is_empty():
+		return
+	var trim := mat(key, "trim")
+	var plate := mat(key, "floor")
+	var side := mat(key, "deck")
+	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
+	var lamp := _lamp(Color("9fd8ff"), 1.2)
+	var up := FieldMap.HILL_UP
+	var k := Kit.new()
+	for d in decks:
+		var y: float = d.level
+		var tiles: Rect2i = d.tiles.top
+		k.level(y, y + up)
+		for q in FieldMap._cells(tiles):
+			var p: Vector3 = spot.call(q)
+			p.y = y
+			k.box(plate, p + Vector3(0, up - 0.02, 0), Vector3(CELL - 0.02, 0.05, CELL - 0.02))
+			for e in [-1.0, 1.0]:                # the seam round each plate stands proud
+				k.box(trim, p + Vector3(e * (CELL * 0.5 - 0.025), up - 0.01, 0), Vector3(0.04, 0.05, CELL - 0.01), 0.8)
+				k.box(trim, p + Vector3(0, up - 0.01, e * (CELL * 0.5 - 0.025)), Vector3(CELL - 0.01, 0.05, 0.04), 0.8)
+			for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if tiles.has_point(q + way):
+					continue
+				var o := Vector3(way.x, 0, way.y)
+				_bay(k, q, p + o * CELL * 0.5, o, up, ramps.has(q + way), [side, trim, dark, lamp])
+		var c := Vector3(d.top.get_center().x, y, d.top.get_center().y)
+		for s in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+			k.post(c + s * Vector3(d.top.size.x, 0, d.top.size.y) * 0.5 - s * 0.1, [[0.14, 0.14, 0.0, trim, 0.2, 0.0], [0.14, 0.14, 0.22, trim, 1.0, 0.0], [0.11, 0.11, 0.3, trim, 0.4, 0.0],
+				[0.11, 0.11, up - 0.3, trim, 0.4, 0.0], [0.13, 0.13, up - 0.22, trim, 0.4, 0.0], [0.13, 0.13, up + 0.11, trim, 1.0, 0.0], [0.09, 0.09, up + 0.15, trim, 0.0, 0.0]], 0.04)
+		for r in d.ramps:
+			_ramp(k, r, y, up, [side, trim, plate])
+	k.commit(scenery)
+
+
+## One tile's length of a platform's side. at: the foot of its edge.
+static func _bay(k: Kit, q: Vector2i, at: Vector3, o: Vector3, up: float, ramp: bool, mats: Array) -> void:
+	var side: Material = mats[0]
+	var trim: Material = mats[1]
+	var dark: Material = mats[2]
+	var along := Vector3(absf(o.z), 0, absf(o.x))
+	var r := Vector3.UP.cross(o) * CELL * 0.5
+	var out := func(n: float, h: float) -> Vector3: return at + o * n + Vector3(0, h, 0)
+	# From the foot up: a plinth, the wall set back, the lip.
+	var line := [[0.0, -0.3, trim, 0.2], [0.0, 0.2, trim, 1.0], [-0.13, 0.28, side, 0.0], [-0.13, up - 0.3, trim, 0.3], [0.0, up - 0.22, trim, 0.4], [0.0, up - 0.02, trim, 1.0], [-0.03, up, trim, 0.0]]
+	for i in line.size() - 1:
+		var a: Vector3 = out.call(line[i][0], line[i][1])
+		var b: Vector3 = out.call(line[i + 1][0], line[i + 1][1])
+		k.quad(line[i][2], a - r, a + r, b + r, b - r, line[i][3])
+	if ramp:
+		return
+	k.box(trim, out.call(-0.09, up + 0.07), along * CELL + o.abs() * 0.16 + Vector3(0, 0.14, 0), 0.7)
+	k.box(mats[3], out.call(-0.05, up - 0.3), along * CELL * 0.6 + o.abs() * 0.07 + Vector3(0, 0.05, 0))
+	for s in [-1.0, 1.0]:
+		k.box(trim, out.call(-0.09, up * 0.5) + r * s * 0.94, along * 0.12 + o.abs() * 0.12 + Vector3(0, up - 0.5, 0), 0.8)
+	var mid: Vector3 = out.call(-0.12, up * 0.49)
+	match posmod(q.x * 3 + q.y * 5 + int(o.x) * 2 + int(o.z), 5):
+		0:                                    # a hatch with a wheel to turn
+			k.box(trim, mid, along * 0.86 + o.abs() * 0.05 + Vector3(0, 0.92, 0), 0.9)
+			k.box(side, mid + o * 0.02, along * 0.72 + o.abs() * 0.05 + Vector3(0, 0.78, 0), 0.5)
+			k.box(trim, mid + o * 0.06 + r.normalized() * 0.2, along * 0.05 + o.abs() * 0.06 + Vector3(0, 0.26, 0), 0.9)
+			k.box(dark, mid + o * 0.045 - Vector3(0, 0.02, 0) - r.normalized() * 0.34, along * 0.04 + o.abs() * 0.04 + Vector3(0, 0.16, 0))
+			k.box(dark, mid + o * 0.045 + Vector3(0, 0.26, 0) - r.normalized() * 0.34, along * 0.04 + o.abs() * 0.04 + Vector3(0, 0.16, 0))
+		1:                                    # a vent
+			k.box(trim, mid, along * 1.1 + o.abs() * 0.05 + Vector3(0, 0.62, 0), 0.9)
+			k.box(dark, mid + o * 0.02, along * 1.0 + o.abs() * 0.03 + Vector3(0, 0.52, 0))
+			for i in 6:
+				k.box(trim, mid + o * 0.035 + Vector3(0, -0.21 + i * 0.084, 0), along * 1.0 + o.abs() * 0.045 + Vector3(0, 0.03, 0), 0.5)
+		2:                                    # pipes, on brackets
+			for h in [[0.30, 0.055, trim], [0.16, 0.035, dark], [0.06, 0.035, trim]]:
+				k.pipe(h[2], mid + o * 0.06 + Vector3(0, h[0], 0) - r * 0.96, mid + o * 0.06 + Vector3(0, h[0], 0) + r * 0.96, h[1])
+			for s in [-0.5, 0.5]:
+				k.box(trim, mid + o * 0.05 + r * s + Vector3(0, 0.18, 0), along * 0.07 + o.abs() * 0.14 + Vector3(0, 0.42, 0), 0.8)
+		_:                                    # braces
+			var turn := 1.0 if posmod(q.x + q.y, 2) == 0 else -1.0
+			var tall := up - 0.62
+			var lean := atan2(tall, CELL * 0.86) * turn
+			k.box(trim, mid + o * 0.01, along * (Vector2(CELL * 0.86, tall).length() - 0.1) + o.abs() * 0.07 + Vector3(0, 0.1, 0), 0.8, Basis(o, lean))
+
+
+## A ramp: solid sides, a plated slope with ridges, a rail either side.
+static func _ramp(k: Kit, r: Dictionary, y: float, up: float, mats: Array) -> void:
+	var side: Material = mats[0]
+	var trim: Material = mats[1]
+	var plate: Material = mats[2]
+	var climb := Vector3(r.way.x, 0, r.way.y)
+	var q: Rect2 = r.rect
+	var long := float(r.long)
+	var wide: float = absf(r.way.y) * q.size.x + absf(r.way.x) * q.size.y
+	var foot := Vector3(r.foot.x, y, r.foot.y)
+	var head := foot + climb * long + Vector3(0, up, 0)
+	var under := foot + climb * long - Vector3(0, 0.3, 0)
+	var low := foot - Vector3(0, 0.3, 0)
+	var e := climb.cross(Vector3.UP) * (wide * 0.5 - 0.05)      # to the right, going up
+	k.quad(plate, foot - e, foot + e, head + e, head - e)
+	k.quad(side, low + e, under + e, head + e, foot + e)
+	k.quad(side, under - e, low - e, foot - e, head - e)
+	k.quad(trim, low - e, low + e, foot + e, foot - e, 0.6)
+	var slope := (head - foot).normalized()
+	var tilt := Basis(slope, slope.cross(climb.cross(Vector3.UP)).normalized() * -1.0, climb.cross(Vector3.UP)).orthonormalized()
+	var steps := int(round(long / 0.32))
+	for i in steps:
+		k.box(trim, foot.lerp(head, (i + 0.5) / steps) + Vector3(0, 0.012, 0), Vector3(0.07, 0.05, wide - 0.34), 0.9, tilt)
+	for s in [-1.0, 1.0]:
+		k.box(trim, foot.lerp(head, 0.5) + e * s + Vector3(0, 0.02, 0), Vector3((head - foot).length(), 0.16, 0.13), 0.8, tilt)
 
 
 ## Which way lies the open country, for a wall that runs along `d`?

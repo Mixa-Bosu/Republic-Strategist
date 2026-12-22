@@ -937,12 +937,6 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 
 # ---------------------------------------------------------------- Casper's Sketchfab packs (v0.44)
 
-## The fort's paint for this world: the scanned rocks' tint, softened.
-func _fort_tint() -> Color:
-	# Darker than the rocks: pale panels glare in the battle light.
-	return Color.WHITE.lerp(Color(String(_dress.get("tint", "e0dcd4"))), 0.55) * 0.74
-
-
 ## Within three tiles of the droid compound (and not inside it).
 func _near_compound(c: Vector2i) -> bool:
 	if c.x < 0 or _compound_cells.has(c):
@@ -954,7 +948,7 @@ func _near_compound(c: Vector2i) -> bool:
 ## high, lying across the field so it faces the way the fighting comes.
 func _barricade(rng: RandomNumberGenerator) -> Node3D:
 	var pick: String = EnvProps.FORT_BARRIERS[rng.randi() % EnvProps.FORT_BARRIERS.size()]
-	var n := EnvProps.prop("fort", pick, _fort_tint())
+	var n := CompoundKit.fort(EnvProps.prop("fort", pick), _world)
 	if n == null:
 		return null
 	var s := EnvProps.size_of(n)
@@ -967,7 +961,7 @@ func _barricade(rng: RandomNumberGenerator) -> Node3D:
 ## fence panel stood up a little taller.
 func _fort_tall(rng: RandomNumberGenerator) -> Node3D:
 	var pick: String = "wall_end_b" if rng.randf() < 0.6 else ["fence_a", "fence_b", "fence_posts"][rng.randi() % 3]
-	var n := EnvProps.prop("fort", pick, _fort_tint())
+	var n := CompoundKit.fort(EnvProps.prop("fort", pick), _world)
 	if n == null:
 		return null
 	var s := EnvProps.size_of(n)
@@ -1039,7 +1033,6 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 		pool[i] = pool[j]
 		pool[j] = t
 	var pads := []
-	var tint := _fort_tint()
 	if mast:
 		var pad := EnvProps.prop("pylon", "Pad")
 		var tower := EnvProps.prop("pylon", "Tower")
@@ -1059,7 +1052,7 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 	for piece_name in pool:
 		if n <= 0:
 			break
-		var node := EnvProps.fort(String(piece_name), tint)
+		var node := CompoundKit.fort(EnvProps.fort(String(piece_name)), _world)
 		if node == null:
 			continue
 		var sz := EnvProps.size_of(node) * EnvProps.FORT_SCALE
@@ -1093,7 +1086,7 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 		for q in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			sum += Terrain.height(_noise, at.x + q.x * hf.x, at.y + q.y * hf.y, _flat)
 		o["level"] = sum / 5.0
-		pads.append({"c": at, "half": hf + Vector2(0.6, 0.6), "level": o["level"]})
+		pads.append({"c": at, "half": hf + Vector2(1.3, 1.3), "level": o["level"]})
 	if not pads.is_empty():
 		_noise.set_meta("pads", pads)
 	return out
@@ -1102,7 +1095,13 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 func _build_outpost() -> void:
 	for o in _outpost:
 		var node: Node3D = o.node
-		node.position = Vector3(o.at.x, float(o.level) - float(o.get("sunk", 0.12)), o.at.y)
+		var foot: float = float(o.level) - float(o.get("sunk", 0.12))
+		if not o.has("sunk"):
+			# A big building stands on the lowest ground along its walls, or a corner hangs in the air.
+			for q in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0)]:
+				var p: Vector2 = o.at + (o.half + Vector2(0.5, 0.5)) * q
+				foot = maxf(minf(foot, ground_height(p.x, p.y) - 0.08), float(o.level) - 0.9)
+		node.position = Vector3(o.at.x, foot, o.at.y)
 		node.rotation.y = float(o.rot)
 		_scenery.add_child(node)
 		if o.get("wreck", false):
@@ -1256,63 +1255,10 @@ func _metres(r: Rect2i) -> Rect2:
 	return Rect2((Vector2(r.position) - Vector2(cols, rows) * 0.5) * CELL, Vector2(r.size) * CELL)
 
 
-## Builds them: panelled sides with a lip and corner posts, plates on top,
-## ramps with ridges, and a line of lamps under the edge.
+## Builds them (CompoundKit): their sides, plates and ramps, exactly as high and
+## as wide as ground_height and the rules have them.
 func _build_decks() -> void:
-	if _decks.is_empty():
-		return
-	var tint := _fort_tint()
-	var fort := EnvProps.has_prop("fort")
-	var wall_mat: Material = EnvProps.fort_paint(tint) if fort else Models.mat(WALL_COL, 0.35, 0.62)
-	var trim_mat: Material = EnvProps.fort_paint(tint.darkened(0.3)) if fort else Models.mat(WALL_COL.darkened(0.3), 0.4, 0.6)
-	var floor_mat: Material = EnvProps.fort_paint(tint.darkened(0.42)) if fort else Models.mat(WALL_COL.darkened(0.5), 0.3, 0.7)
-	var band_mat := Models.mat(Color("4a4740"), 0.45, 0.5)
-	var lamp_mat := Models.glow(Color("9fd8ff"), 0.95)
-	lamp_mat.emission_energy_multiplier = 2.0
-	var bt := _Batch.new()
-	var up := FieldMap.HILL_UP
-	for d in _decks:
-		var t: Rect2 = d.top
-		var y: float = d.level
-		var c := Vector3(t.get_center().x, y, t.get_center().y)
-		var sx := t.size.x
-		var sz := t.size.y
-		bt.box(wall_mat, c + Vector3(0, up * 0.5 - 0.2, 0), Vector3(sx - 0.24, up + 0.28, sz - 0.24))
-		bt.box(trim_mat, c + Vector3(0, 0.06, 0), Vector3(sx + 0.06, 0.3, sz + 0.06))
-		bt.box(trim_mat, c + Vector3(0, up - 0.12, 0), Vector3(sx, 0.2, sz))
-		for q in FieldMap._cells(d.tiles.top):
-			var p := cell_pos(q)
-			bt.box(floor_mat, Vector3(p.x, y + up - 0.02, p.z), Vector3(CELL - 0.05, 0.05, CELL - 0.05))
-		# Ribs down the sides and lamps under the lip.
-		for q in FieldMap._cells(d.tiles.top):
-			for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if (d.tiles.top as Rect2i).has_point(q + way) or rules.ramps.has(q + way):
-					continue
-				var p := cell_pos(q)
-				var o := Vector3(way.x, 0, way.y)
-				var along := Vector3(absf(way.y), 0, absf(way.x))
-				var face := Vector3(p.x, y, p.z) + o * (CELL * 0.5 - 0.1)
-				for s in [-0.5, 0.5]:
-					bt.box(trim_mat, face + along * CELL * s + Vector3(0, up * 0.5 - 0.1, 0), along * 0.2 + o.abs() * 0.24 + Vector3(0, up - 0.2, 0))
-				bt.box(band_mat, face + Vector3(0, up * 0.52, 0), along * (CELL * 0.55) + o.abs() * 0.06 + Vector3(0, 0.36, 0))
-				bt.box(lamp_mat, face + o * 0.05 + Vector3(0, up - 0.28, 0), along * (CELL * 0.6) + o.abs() * 0.05 + Vector3(0, 0.05, 0))
-				# A low kerb, so the edge reads from above.
-				bt.box(trim_mat, face + Vector3(0, up + 0.07, 0), along * CELL + o.abs() * 0.18 + Vector3(0, 0.14, 0))
-		for r in d.ramps:
-			var down := Vector3(-r.way.x, 0, -r.way.y)
-			var q: Rect2 = r.rect
-			var mid := Vector3(q.get_center().x, y, q.get_center().y)
-			var wide: float = absf(r.way.y) * q.size.x + absf(r.way.x) * q.size.y
-			bt.wedge(floor_mat, mid + Vector3(0, up * 0.5, 0), Vector3(float(r.long), up, wide - 0.1), down)
-			var side := Vector3(-r.way.y, 0, r.way.x)
-			var tilt := Basis(down, Vector3.UP, down.cross(Vector3.UP)) * Basis(Vector3(0, 0, 1), -atan2(up, float(r.long)))
-			var slope := sqrt(up * up + float(r.long) * float(r.long))
-			for i in 11:
-				var k := (i + 0.5) / 11.0
-				bt.turned(trim_mat, Vector3(r.foot.x, y, r.foot.y) - down * float(r.long) * k + Vector3(0, up * k + 0.01, 0), Vector3(0.07, 0.05, wide - 0.3), tilt)
-			for s in [-1.0, 1.0]:
-				bt.turned(trim_mat, mid + side * s * (wide * 0.5 - 0.06) + Vector3(0, up * 0.5 + 0.03, 0), Vector3(slope, 0.16, 0.14), tilt)
-	bt.commit(_scenery)
+	CompoundKit.build_decks(_scenery, _world, _decks, rules.ramps if rules != null else {}, cell_pos)
 
 
 func _level_rect(r: Rect2i) -> void:
@@ -3165,70 +3111,6 @@ func _cut_low(cells: Dictionary, c: Vector2i) -> bool:
 	return String(cells.get(c + Vector2i(0, -1), "")) in [".", "c", "T", "V"]
 
 
-## Boxes, wedges and pipes merged into one mesh per material (v0.44.1).
-class _Batch:
-	var _sts := {}       # Material -> SurfaceTool
-	var _meshes := {}    # size key -> PrimitiveMesh, reused
-
-	func _st(mat: Material) -> SurfaceTool:
-		if not _sts.has(mat):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			_sts[mat] = st
-		return _sts[mat]
-
-	func box(mat: Material, at: Vector3, size: Vector3) -> void:
-		var key := "b%s" % size
-		if not _meshes.has(key):
-			var b := BoxMesh.new()
-			b.size = size
-			_meshes[key] = b
-		_st(mat).append_from(_meshes[key], 0, Transform3D(Basis.IDENTITY, at))
-
-	## A wedge (buttress): its upright face against the wall, sloping down
-	## toward out (a flat unit direction). size: x = depth, y = height, z = width.
-	func wedge(mat: Material, at: Vector3, size: Vector3, out: Vector3) -> void:
-		var key := "w%s" % size
-		if not _meshes.has(key):
-			var p := PrismMesh.new()
-			p.left_to_right = 0.0
-			p.size = size
-			_meshes[key] = p
-		var bs := Basis(out, Vector3.UP, out.cross(Vector3.UP))
-		_st(mat).append_from(_meshes[key], 0, Transform3D(bs, at))
-
-	## A box turned any way.
-	func turned(mat: Material, at: Vector3, size: Vector3, way: Basis) -> void:
-		var key := "b%s" % size
-		if not _meshes.has(key):
-			var b := BoxMesh.new()
-			b.size = size
-			_meshes[key] = b
-		_st(mat).append_from(_meshes[key], 0, Transform3D(way, at))
-
-	## A pipe lying along x (ax) or z.
-	func pipe(mat: Material, at: Vector3, length: float, r: float, ax: bool) -> void:
-		var key := "p%s_%s" % [length, r]
-		if not _meshes.has(key):
-			var cy := CylinderMesh.new()
-			cy.top_radius = r
-			cy.bottom_radius = r
-			cy.height = length
-			cy.radial_segments = 8
-			cy.rings = 1
-			_meshes[key] = cy
-		var bs := Basis(Vector3(0, 0, 1), PI / 2) if ax else Basis(Vector3(1, 0, 0), PI / 2)
-		_st(mat).append_from(_meshes[key], 0, Transform3D(bs, at))
-
-	func commit(parent: Node3D) -> void:
-		for mat in _sts:
-			var mi := MeshInstance3D.new()
-			mi.mesh = (_sts[mat] as SurfaceTool).commit()
-			mi.material_override = mat
-			mi.set_meta("aim_skip", true)   # merged walls: the aim camera reads the grid for those
-			parent.add_child(mi)
-
-
 func _box(size: Vector3, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var b := BoxMesh.new()
@@ -3652,9 +3534,10 @@ class TurretRig extends Node3D:
 	## Casper's DF.9 turret (v0.44, judpro): the column fits the tile, the
 	## head kicks back when it fires, and a lamp on the head shows whose it is.
 	func _build_model() -> bool:
-		var m := EnvProps.prop("turret", "Turret", Color(0.72, 0.7, 0.66))
+		var m := EnvProps.prop("turret", "Turret")
 		if m == null:
 			return false
+		CompoundKit.scuff(m, Color(0.74, 0.69, 0.62))
 		var size := EnvProps.size_of(m)
 		m.scale = Vector3.ONE * (1.55 / maxf(size.x, 0.01))
 		# The barrel made the piece off-centre: stand the column on the tile.

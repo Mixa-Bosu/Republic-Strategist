@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.95 (Dec 22): The slabs, forts and platforms get the same treatment
+"Make EVERYTHING look better!!!!", continued. The sloped slabs, barricades, big fort buildings and raised platforms wore one cloudy grey paint on every world.
+- **Weathered concrete or steel** that fits each world: sandy on the deserts, bluish on Mygeeto, mossy at the foot on Kashyyyk and Felucia, rusty plates on Mustafar.
+- **They show their age.** Rust in the seams, dark streaks from the top, plaster broken off, cracks, a faded band of paint on the tall ones, the ground's own dirt at the foot, and snow, moss or sand on top.
+- **Raised platforms are built up** from bays with a hatch, a vent, pipes or braces in each, a worn steel lip, corner posts and plated floors. The ramps have solid sides and ridges to climb by.
+- **Gun turrets** have scraped and stained armour.
+- Nothing changes in how they play: platforms are as high and as wide as they were, and the slabs stand where they stood.
+- **Fixed:** the crystals you can hide behind on Mygeeto, Christophsis and Umbara were wider than their tile, and men walked through their points.
+- **Fixed:** big buildings on sloping ground no longer hang a corner in the air.
+- For other code: `CompoundKit.fort(piece, world)` paints any piece of the fort pack, `CompoundKit.build_decks` builds the platforms, `CompoundKit.scuff(node, colour)` wears down any clean model. `EnvProps.fort_paint` and `_Batch` are gone.
+- Checked: photographed on all thirteen worlds, eleven maps with nobody inside a wall or walking through one, whole fights on Mygeeto, Coruscant, Felucia and Christophsis.
+- Casper's eye: too cracked, or just right?
+
 ## v0.94.4 (Dec 22): Names that fit the scientist
 - Two of the scientist's five possible names in the escort mission are new (Soren Marsk, Ivo Doran), to go with the old man he is now.
 
@@ -20,6 +33,7 @@ Casper, after playing: "Lets improve the animations drastically for everyone jum
 - For other code: `TrooperRig.drive_to(clip, at, speed, blend, slack)` plays a clip on somebody else's clock (he is `at` seconds into it now, eased back onto it if he drifts), `TrooperRig.height()`. Worth knowing: an `AnimationPlayer`'s blend runs at the clip's speed, so a blend into a clip played slowly has to be given `seconds x speed` or it takes far too long. In `scripts/battle/drop_off.gd`: `STYLES`, `GO`, `EXITS`, `ENDS` (who goes how, when, and how he ends), `RUNS` and `STEPS` (the clips' own marks, measured), `_plan()` (one man's whole part), `_meets()` (who he would run into), `_route()` and `_clear()` (his way to his tile), `_stride()` (a leaper lengthens a stride only while both boots are in the air).
 - Checked: every man of the landing measured every frame (boots over the deck and the ground, hips, speed, turns, how far a planted boot travels, how close two men come), on squads of one, two, three and seven, with officers, on Anaxes, Felucia and Kamino, near and far tiles, skipped early and in mid-jump, and with the classic ride (which has no landing). Side-on and close-up pictures of each way out, and the game's own camera. The ride and landing in a real battle with the music (9 checks). Lowest a boot gets: 1.3 cm over the ground, its own sole.
 - Casper's eye: Claude can't watch video, so the motion was judged from still frames and the numbers. Which of the four ways out look right and which don't, and is nine seconds too long? Nobody helps another man down yet; that is the next thing to add if he wants it.
+
 ## v0.94.2 (Dec 22): Admiral Jorgensen
 Casper: "try find a model for an admiral, if not, yeah just give him clone armour and no helmet". About 65 searches found no officer we may use, so it's clone armour.
 - **He has a face now.** In the Bastion's hangar he stands across from Minks as a live model instead of the drawn stand-in: grey hair and beard, grey brows, a lined face, no helmet.

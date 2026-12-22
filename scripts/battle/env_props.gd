@@ -46,9 +46,8 @@ const PROPS := {
 	# sinks 2.4 m into the pad) and Pad (24 m landing ring).
 	"pylon": "props/pylon.glb",
 	# "Star Wars Outlaws Fort Sunfire (Ext) Assets" by honky: buildings,
-	# sloped walls, barricades and fences. The pack came with no colours, so
-	# it wears our own paint (grey panels and grime from its own normal map),
-	# tinted for each world. Exported at the pack's own scale: x FORT_SCALE
+	# sloped walls, barricades and fences. The pack came with no colours, only
+	# a drawing of its panels: CompoundKit.fort paints it for each world. Exported at the pack's own scale: x FORT_SCALE
 	# in battle (a barricade is then about 1.2 m, a sloped wall 5.5 m).
 	"fort": "props/sunfire.glb",
 }
@@ -216,34 +215,6 @@ static func _fix_materials(file: String, root: Node) -> void:
 				# so the two see-through layers can't sort wrongly.
 				m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 				m.albedo_color.a = 1.0
-
-
-## The fort's paint as a material for plain boxes (the compound walls):
-## laid on in world space, so wall runs line up, about 4 m per repeat.
-static func fort_paint(tint: Color) -> StandardMaterial3D:
-	var key := "paint:" + tint.to_html()
-	if _tints.has(key):
-		return _tints[key]
-	var n := prop("fort", "block_a")
-	if n == null:
-		return null
-	var src: BaseMaterial3D = null
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var m3 := mi as MeshInstance3D
-		if m3.mesh and m3.mesh.get_surface_count() > 0:
-			src = m3.mesh.surface_get_material(0) as BaseMaterial3D
-			break
-	n.free()
-	if src == null:
-		return null
-	var m := src.duplicate() as StandardMaterial3D
-	m.albedo_color = src.albedo_color * tint
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.uv1_scale = Vector3.ONE * 0.25
-	m.uv1_triplanar_sharpness = 4.0
-	_tints[key] = m
-	return m
 
 
 ## Colour a piece after the fact (a vault door's leaves).

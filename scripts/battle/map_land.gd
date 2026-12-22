@@ -437,12 +437,32 @@ static func crystal_mat(key: String) -> ShaderMaterial:
 	return m
 
 
+## How far a shape reaches out from its middle below this height.
+static func _reach(mesh: Mesh, up: float) -> float:
+	var far := 0.05
+	var f := mesh.get_faces()
+	for i in range(0, f.size(), 3):
+		for j in 3:
+			var a := f[i + j]
+			var b := f[i + (j + 1) % 3]
+			if a.y > up and b.y > up:
+				continue
+			if a.y > up:
+				a = b.lerp(a, (up - b.y) / (a.y - b.y))
+			elif b.y > up:
+				b = a.lerp(b, (up - a.y) / (b.y - a.y))
+			far = maxf(far, maxf(Vector2(a.x, a.z).length(), Vector2(b.x, b.z).length()))
+	return far
+
+
+## A cluster on a tile: no wider than the tile up to a man's height.
 static func crystal(key: String, h: float, rng: RandomNumberGenerator) -> Node3D:
 	var n := Node3D.new()
 	var m := MeshInstance3D.new()
 	m.mesh = crystal_mesh(rng.randi() % 4)
 	m.material_override = crystal_mat(key)
-	m.scale = Vector3(1.25, 1.0, 1.25) * h
+	var wide := minf(1.25 * h, 0.76 / _reach(m.mesh, 1.7 / h))
+	m.scale = Vector3(wide, h, wide)
 	n.add_child(m)
 	n.rotation.y = rng.randf() * TAU
 	return n
