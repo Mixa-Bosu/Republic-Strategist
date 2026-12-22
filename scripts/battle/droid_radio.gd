@@ -213,9 +213,9 @@ func _through() -> float:
 	if Game.difficulty == "acolyte":
 		n = LEAST
 	var side: String = ["right", "top", "bottom"].pick_random()
-	var spots: Array = b.mission._entry(side, n)
-	if not spots.is_empty():
-		side = b.mission._side_of(spots[0][0])
+	var open: String = b.mission.way_in(side, n)
+	if open != "":
+		side = open
 	b.mission.waves.append({"at": int(b.round_no) + 1, "n": n, "side": side, "called": true})
 	b._log_msg("[color=%s]The call got through.[/color] %d droids will be here from the %s at the end of our next turn." % [RED, n, Mission.FROM[side]])
 	return _tell("through", THROUGH)

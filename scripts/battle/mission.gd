@@ -340,7 +340,8 @@ func _next_wave() -> Dictionary:
 
 ## Droids walk in from the edge. They act from their next turn.
 func _arrive(w: Dictionary) -> float:
-	var spots := _entry(String(w.side), int(w.n))
+	var side := way_in(String(w.side), int(w.n))
+	var spots := _entry(side, int(w.n))
 	var t := 0.0
 	var got := 0
 	for e in spots:
@@ -357,16 +358,8 @@ func _arrive(w: Dictionary) -> float:
 	w.n = 0
 	_came += got
 	if got > 0:
-		var from: String = FROM[_side_of(spots[0][0])]
-		b._log_msg("[color=#ff8a6a]%d more droid%s on the field, from the %s.[/color]" % [got, "" if got == 1 else "s", from])
+		b._log_msg("[color=#ff8a6a]%d more droid%s on the field, from the %s.[/color]" % [got, "" if got == 1 else "s", FROM[side]])
 	return t
-
-
-func _side_of(c: Vector2i) -> String:
-	for s in ["right", "left", "top", "bottom"]:
-		if (map.edges.get(s, []) as Array).has(c):
-			return s
-	return "right"
 
 
 ## The next droid to come: a real one held back, or a made-up B1.
@@ -380,29 +373,35 @@ func _recruit() -> Dictionary:
 	return {"t": {"name": "B1-%03d" % (500 + randi() % 400), "rank": "private", "role": "", "droid": true, "uid": -6100 - _made}, "army": -1}
 
 
-## n tiles next to each other on one side, away from your men: [[tile, the
-## tile off the field he comes from]].
-func _entry(side: String, n: int) -> Array:
-	var out_way := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP, "bottom": Vector2i.DOWN}
+## The side n droids can come in from as things stand: the one they mean to use,
+## or another if your men are standing too close to it. "" = nowhere.
+func way_in(side: String, n: int) -> String:
 	var order := [side]
 	for s in ["right", "top", "bottom", "left"]:
 		if s != side and (s != "left" or kind == "escort"):
 			order.append(s)
-	var mine: Array = b.alive(REP)
 	for s in order:
-		var free := []
-		for c in map.edges.get(s, []):
-			if b.walkable(c) and not mine.any(func(m): return Vector2(m.cell).distance_to(Vector2(c)) < 5.0):
-				free.append(c)
-		if free.size() < n:
-			continue
-		var c0: Vector2i = free[randi() % free.size()]
-		free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))
-		var out := []
-		for i in n:
-			out.append([free[i], free[i] + out_way[s] * 2])
-		return out
-	return []
+		if _open_edge(s).size() >= n:
+			return s
+	return ""
+
+
+## The tiles along one side with nobody on them and none of your men near.
+func _open_edge(side: String) -> Array:
+	var mine: Array = b.alive(REP)
+	return (map.edges.get(side, []) as Array).filter(func(c): return b.walkable(c) and not mine.any(func(m): return Vector2(m.cell).distance_to(Vector2(c)) < 5.0))
+
+
+## n tiles next to each other on one side: [[tile, the tile off the field he
+## comes from]].
+func _entry(side: String, n: int) -> Array:
+	var out_way := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP, "bottom": Vector2i.DOWN}
+	var free := _open_edge(side)
+	if free.size() < n:
+		return []
+	var c0: Vector2i = free[randi() % free.size()]
+	free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))
+	return range(n).map(func(i): return [free[i], free[i] + out_way[side] * 2])
 
 
 # ================================================================ the clock
@@ -890,5 +889,7 @@ func marks() -> Array:
 		out.append({"kind": "spot", "cell": b.radio.who.cell, "col": "red", "text": "", "up": 1.5})
 	for w in waves:
 		if w.get("called", false) and int(w.n) > 0:
-			out.append({"kind": "edge", "side": String(w.side), "col": "red", "text": "%d droids" % int(w.n)})
+			var side := way_in(String(w.side), int(w.n))      # moves if your men stand in the way
+			if side != "":
+				out.append({"kind": "edge", "side": side, "col": "red", "text": "%d droids" % int(w.n)})
 	return out

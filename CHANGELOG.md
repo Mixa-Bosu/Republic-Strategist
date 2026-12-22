@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.103.1 (Dec 22): Arrows that don't lie
+- **The red arrows move** when your men stand too close to where the called droids mean to walk in: they go to the side the droids will really come from. Before, the droids went round to another side and the arrows stayed.
+- The log names that side too, also for droids who walk in at a corner.
+- For other code: `Mission.way_in(side, n)`.
+
 ## v0.103 (Dec 22): Droids that call for help
 C of Casper's three ideas ("lets work on A first, then B, then C"): "a droid radios for more unless you stop it".
 - **One B1 carries a long-range radio** on some Clear them out and Take the general missions: a set the size of its chest, with a mast that runs up and a dish on top. The landing screen says when there is one, and over its head it says "Radio".
