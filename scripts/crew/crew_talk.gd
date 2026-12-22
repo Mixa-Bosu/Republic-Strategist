@@ -303,14 +303,29 @@ func _end() -> void:
 	if not chat.is_empty():
 		if _heard * 2 >= chat.say.size():
 			mark_heard(chat.id)
-		for id in speakers(chat):
+		# It breaks up the way chats do: one of them turns away first, or just
+		# walks off, and the others stand there a while yet, each as long as he
+		# likes (Casper: "they all turn back at the same time").
+		var ids := speakers(chat)
+		ids.shuffle()
+		var wait := randf_range(1.0, 2.6)
+		for i in ids.size():
+			var id: String = ids[i]
 			var m: CrewWalk.Man = crew.men.get(id)
-			_look_over(id, Vector3.INF)
+			if id == "hunker":
+				get_tree().create_timer(wait).timeout.connect(func():
+					if chat.is_empty():
+						_look_over("hunker", Vector3.INF))
 			if m != null:
 				m.busy = false
-				m.look = Vector3.INF
-				m.left = maxf(m.left, randf_range(6.0, 30.0))
+				m.left = wait if i == 0 and randf() < 0.6 else maxf(m.left, wait + randf_range(6.0, 30.0))
+				if m.look == Vector3.INF and m.look_in > 0.0:
+					crew.turn_to(m, Vector3.INF)   # (he never got round to it)
+				else:
+					# (some never turn back at all: they stay as they are till they go)
+					crew.turn_to(m, Vector3.INF, wait if randf() < 0.6 else m.left + 60.0)
 				crew.sit_quiet(m)
+			wait += randf_range(1.6, 5.0)
 	elif not _meet.is_empty():
 		_call_off()
 	chat = {}
@@ -336,15 +351,16 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 			if next == "":
 				next = o
 			_look_over(o, rig.position + Vector3(0, 1.62, 0))
-			if om != null:
-				om.look = rig.position
+			if om != null and (om.look_in <= 0.0 or om.looks == Vector3.INF):
+				# (one of them is quicker to look round than the next)
+				crew.turn_to(om, rig.position, randf_range(0.05, 0.35) + (randf_range(0.0, 0.8) if om.look == Vector3.INF else 0.0))
 			if om != null and crew.sitting(o) == 1:
 				crew.sit_quiet(om)
 	if next != "":
 		_look_over(id, room.crew_rig(next).position + Vector3(0, 1.62, 0))
 	if m != null:
 		if next != "":
-			m.look = room.crew_rig(next).position
+			crew.turn_to(m, room.crew_rig(next).position)
 		if low:
 			crew.sit_talking(m)
 	if (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
@@ -416,10 +432,7 @@ func _greet(delta: float, here: String) -> void:
 	_say(_hi, who, CrewChats.NOD.pick_random() if talking else hello(who), [])
 	if m != null and m.doing == CrewWalk.STAY and not talking:
 		m.look = you
-		var t := get_tree().create_timer(3.5)
-		t.timeout.connect(func():
-			if m.look == you:
-				m.look = Vector3.INF)
+		crew.turn_to(m, Vector3.INF, randf_range(2.6, 4.5))
 	elif who == "hunker" and not talking:
 		_look_over(who, you + Vector3(0, HubWalk.EYE, 0))
 		get_tree().create_timer(3.5).timeout.connect(func():

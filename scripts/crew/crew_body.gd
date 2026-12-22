@@ -7,8 +7,12 @@ extends SkeletonModifier3D
 ##
 ## - a boot that's down stays where it is on the deck, however he turns or
 ##   slides or changes clips. When it's too far from where he now stands he
-##   picks it up and takes a step, one foot at a time. So he turns, sets off,
-##   stops and gets up off a bench on his own feet;
+##   picks it up and takes a step, one foot at a time. So he sets off, stops
+##   and gets up off a bench on his own feet;
+## - he turns round the way people do (v0.69, Casper: "They turn around really
+##   weirdly"): his head goes first, then his shoulders; the foot on that side
+##   opens out, the other comes round the front of it, and his hips follow
+##   his feet, his arms a moment behind;
 ## - no boot goes through the deck;
 ## - he looks where he's going before he turns there, and at whoever's
 ##   talking to him, with his eyes, neck and shoulders;
@@ -20,6 +24,7 @@ const FAR := 0.13             # metres his boot may be from where it belongs
 const ROUND := 0.5            # and radians
 const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
+const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
 
 var rig: TrooperRig
 var walking := false          # his clip takes the steps
@@ -28,6 +33,7 @@ var stride := 1.0             # of his clip's own
 var still := false            # no steps now (his weight's on a seat)
 var gaze := Vector3.INF       # what he looks at (world)
 var bow := 0.0                # degrees he's bent forward
+var loose := false            # his arms hang free, to swing as he turns
 
 var _feet: Array = []
 var _hip := Vector3.ZERO      # how far his hips have given, for his legs to reach
@@ -40,6 +46,11 @@ var _fresh := true
 var _pelvis := -1
 var _neck: Array = []         # [bone, share of the look]
 var _back := -1
+var _arms: Array = []         # [upper arm, forearm] of each
+var _lead := 0.0              # radians his shoulders are ahead of his hips
+var _drag := 0.0              # and his arms behind them
+var _drag_v := 0.0
+var _turn := {}               # the turn he's in: {by, secs, t, steps}
 
 
 class Foot:
@@ -61,6 +72,10 @@ class Foot:
 	var high := 0.05
 	var from_off := Vector3.ZERO
 	var from_turn := 0.0
+	var round := false            # it goes round him: from one way he faced to another
+	var from_way := 0.0
+	var by := 0.0
+	var wide := 1.0               # how far apart he lands them
 	var at := Vector3.ZERO        # where his ankle came out (world)
 	var was := Vector3.ZERO       # and where the clip had it a frame ago
 
@@ -75,12 +90,13 @@ static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
 	if old != null and is_instance_valid(old) and old._feet.size() == b._feet.size():
 		# The same man in another helmet: his boots stay where they were.
 		for i in b._feet.size():
-			for k in ["off", "turn", "on", "pin", "pin_yaw", "step", "takes", "high", "from_off", "from_turn", "at"]:
+			for k in ["off", "turn", "on", "pin", "pin_yaw", "step", "takes", "high", "from_off", "from_turn", "round", "from_way", "by", "wide", "at"]:
 				(b._feet[i] as Foot).set(k, (old._feet[i] as Foot).get(k))
 		b._was = old._was
 		b._look = old._look
 		b._fresh = old._fresh
 		b.walking = old.walking
+		b._turn = old._turn
 	for c in sk.get_children():
 		if c is CrewBody:
 			c.free()   # (he's worn this helmet before)
@@ -111,6 +127,7 @@ func _learn(sk: Skeleton3D) -> void:
 		f.ball = foot.affine_inverse() * Vector3(toe.origin.x, 0, toe.origin.z - 0.03)
 		f.tip = toe.affine_inverse() * Vector3(toe.origin.x, 0, toe.origin.z + 0.05)
 		_feet.append(f)
+		_arms.append([find.call(S + "_UpperArm"), find.call(S + "_Forearm")])
 	_pelvis = find.call("Pelvis")
 	_back = find.call("Spine1")
 	for e in [["Spine2", 0.12], ["Spine4", 0.13], ["Neck1", 0.3], ["Head1", 0.45]]:
@@ -123,6 +140,10 @@ func _learn(sk: Skeleton3D) -> void:
 func reset() -> void:
 	_fresh = true
 	_look = Vector2.ZERO
+	_turn = {}
+	_lead = 0.0
+	_drag = 0.0
+	_drag_v = 0.0
 	bow = 0.0
 	still = false
 
@@ -151,6 +172,41 @@ func left_first() -> bool:
 	return a > b if absf(a - b) > 0.1 else randf() < 0.5
 
 
+## He's about to turn on the spot, `by` radians (left is more) in `secs`: which
+## boot goes when, and which way he'll be facing when it lands.
+func turn(by: float, secs: float) -> void:
+	_turn = {}
+	if _feet.is_empty() or absf(by) < 0.42:
+		return   # (his boots sort that out themselves)
+	var first := 0 if by > 0.0 else 1
+	var here := _yaw(rig.global_basis)
+	var steps := []
+	if absf(by) < 1.9:
+		steps = [[first, 0.07, 0.46, by * 1.04], [1 - first, 0.46, 0.92, by]]
+	else:
+		steps = [[first, 0.05, 0.36, by * 0.54], [1 - first, 0.36, 0.77, by * 0.95], [first, 0.77, 1.0, by]]
+	if _vel.length() > 0.35:
+		# Still walking up: the boot that's behind comes through into the turn.
+		var back := rig.global_transform.affine_inverse()
+		var trail := 0 if (back * (_feet[0] as Foot).at).z < (back * (_feet[1] as Foot).at).z else 1
+		if trail == first:
+			steps[0][1] = 0.0
+			steps[0][2] = float(steps[0][2]) - 0.05
+		else:
+			steps = [[trail, 0.0, 0.3, by * 0.3], [first, 0.3, 0.66, by * 0.88], [trail, 0.66, 1.0, by]]
+	elif (_feet[first] as Foot).step < 0.0 and (_feet[1 - first] as Foot).step >= 0.0:
+		# (a boot that's in the air already goes first)
+		steps = [[1 - first, 0.0, 0.4, by * (0.55 if absf(by) >= 1.9 else 0.8)], [first, 0.4, 0.74, by], [1 - first, 0.74, 0.98, by]]
+	for s in steps:
+		s[3] = here + float(s[3])
+	_turn = {"by": by, "secs": secs, "t": 0.0, "steps": steps}
+
+
+## Is a boot of his in the air?
+func stepping() -> bool:
+	return _feet.any(func(f: Foot): return f.step >= 0.0)
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or _feet.is_empty() or delta <= 0.0:
@@ -171,6 +227,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	_vel = _vel.lerp((me.origin - _was.origin) / delta, k)
 	_spin = lerpf(_spin, angle_difference(_yaw(_was.basis), _yaw(me.basis)) / delta, k)
 	_was = me
+	if not _turn.is_empty():
+		_turn.t += delta / float(_turn.secs)
+		if (float(_turn.t) >= 1.0 and (_turn.steps as Array).is_empty()) or float(_turn.t) > 1.3 or walking or still:
+			_turn = {}
 	_calm = _calm + delta if _vel.length() < 0.05 and absf(_spin) < 0.12 else 0.0
 	_bend(sk, me, delta)
 	_legs(sk, me, delta)
@@ -198,13 +258,14 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var world := sk.global_transform.basis.get_rotation_quaternion()
 	if absf(bow) > 0.1 and _back >= 0:
 		_twist(sk, world, _back, Quaternion(me.basis.x.normalized(), deg_to_rad(bow)))
+	_shoulders(sk, world, me, delta)
 	var want := Vector2.ZERO
 	if gaze != Vector3.INF and not _neck.is_empty():
 		var head := sk.global_transform * sk.get_bone_global_pose(_neck[-1][0]).origin
 		var to := me.basis.orthonormalized().inverse() * (gaze - head)
 		var yaw := atan2(to.x, to.z)
 		if _flat(to).length() > 0.25 and absf(yaw) < 2.3:
-			want = Vector2(clampf(yaw, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
+			want = Vector2(clampf(yaw - _lead, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
 	_look = _look.lerp(want, 1.0 - exp(-4.5 * delta))
 	var nod := _look.y - deg_to_rad(bow) * 0.55
 	if absf(_look.x) + absf(nod) < 0.01:
@@ -212,6 +273,36 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	for e in _neck:
 		_twist(sk, world, e[0], Quaternion(Vector3.UP, _look.x * float(e[1])))
 	_twist(sk, world, _neck[-1][0], Quaternion(me.basis.x.rotated(Vector3.UP, _look.x).normalized(), nod))
+
+
+## As he turns: his shoulders ahead of his hips, his arms behind them.
+func _shoulders(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float) -> void:
+	var to := clampf(_spin * 0.09, -0.16, 0.16)
+	if not _turn.is_empty():
+		var u := float(_turn.t)
+		to = clampf(float(_turn.by) * 0.3, -0.42, 0.42) * smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.5, 0.95, u))
+	_lead = lerpf(_lead, to, 1.0 - exp(-9.0 * delta))
+	if absf(_lead) > 0.004:
+		var up := Quaternion(Vector3.UP, _lead / 3.0)
+		for b in [_back, _neck[0][0], _neck[1][0]]:
+			if b >= 0:
+				_twist(sk, world, b, up)
+	# (a pendulum hung from shoulders that swing round)
+	var want := clampf(-(_spin + _lead * 2.0) * 0.075, -0.24, 0.24) if loose and not walking else 0.0
+	_drag_v += (70.0 * (want - _drag) - 10.0 * _drag_v) * minf(delta, 0.04)
+	_drag += _drag_v * minf(delta, 0.04)
+	if absf(_drag) < 0.004:
+		return
+	var across := me.basis.x.normalized()
+	var ahead := me.basis.z.normalized()
+	for i in _arms.size():
+		var side := 1.0 if i == 0 else -1.0
+		if int(_arms[i][0]) < 0:
+			continue
+		# (behind him on the side that's coming forward, ahead on the other)
+		_twist(sk, world, _arms[i][0], Quaternion(across, side * _drag) * Quaternion(ahead, side * absf(_drag) * 0.4))
+		if int(_arms[i][1]) >= 0:
+			_twist(sk, world, _arms[i][1], Quaternion(across, side * _drag * 0.5))
 
 
 # ---------------------------------------------------------------- his legs
@@ -241,7 +332,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			on = -1   # (it's low, but it's on its way forward)
 		f.was = at
 		if f.step >= 0.0:
-			_take_step(f, delta)
+			_take_step(f, delta, me, at)
 			on = -1
 			if f.step >= 1.0:
 				f.step = -1.0
@@ -255,6 +346,10 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 				if f.on < 0:
 					f.pin_yaw = yaw + f.turn
 			f.turn = angle_difference(yaw, f.pin_yaw)
+			if absf(f.turn) > WOUND and not walking:
+				# (as far round as his hip goes: he swivels on the ball of it)
+				f.turn = clampf(f.turn, -WOUND, WOUND)
+				f.pin_yaw = yaw + f.turn
 			f.off = Vector3.ZERO
 			f.off = _flat(f.pin - _out(f, at, c))
 			if f.off.length() > 0.42 or absf(f.turn) > 1.5:
@@ -269,7 +364,10 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		f.on = on
 		goal.append([at, foot.basis.get_rotation_quaternion(), under])
 	if not walking and not still and not busy:
-		_next_step()
+		if _turn.is_empty():
+			_next_step()
+		else:
+			_next_of_turn(me, goal)
 
 	# Where they come out, and how far his hips must give for that.
 	var give := Vector3.ZERO
@@ -280,15 +378,25 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var to: Vector3 = goal[i][0] + f.off
 		var lift := 0.0
 		if f.step >= 0.0:
-			lift = sin(PI * f.step) * f.high
-			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * 0.022 * sin(PI * f.step)
+			lift = sin(PI * pow(f.step, 0.85)) * f.high
+			# (his weight over the other one, a little low as it lands)
+			var most := 0.042 if f.round else 0.022
+			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * most * sin(PI * f.step)
+			give.y -= (0.012 if f.round else 0.0) * smoothstep(0.55, 1.0, f.step)
 		var low := INF
 		for p: Vector3 in goal[i][2]:
 			low = minf(low, p.y)
 		if low < deck:
 			lift += deck - low
 		to.y += lift
-		outs.append([to, by * (goal[i][1] as Quaternion)])
+		var way := by * (goal[i][1] as Quaternion)
+		if f.round and f.step >= 0.0:
+			# Heel up first, down on the heel again or nearly.
+			var tip := 0.42 * sin(PI * clampf(f.step / 0.55, 0.0, 1.0)) - 0.14 * sin(PI * clampf((f.step - 0.5) / 0.5, 0.0, 1.0))
+			var side := (me.basis.x * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, f.turn)
+			way = Quaternion(side, tip) * way
+			to.y += maxf(0.0, tip) * 0.07
+		outs.append([to, way])
 	var drop := 0.0
 	for i in 2:
 		var f: Foot = _feet[i]
@@ -300,7 +408,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		if d.length() > long:
 			var side := minf(_flat(d).length(), long * 0.95)
 			drop = maxf(drop, -d.y - sqrt(long * long - side * side))
-	give.y -= minf(drop, 0.16)
+	give.y -= minf(drop, 0.16 if walking or still else 0.08)
 	_hip = give if _fresh else _hip.lerp(give, 1.0 - exp(-(22.0 if give.y < _hip.y else 9.0) * delta))
 	if _hip.length() > 0.0005:
 		var up := sk.get_bone_parent(_pelvis)
@@ -330,13 +438,41 @@ static func _out(f: Foot, ankle: Vector3, p: Vector3) -> Vector3:
 	return ankle + f.off + (p - ankle).rotated(Vector3.UP, f.turn)
 
 
-func _take_step(f: Foot, delta: float) -> void:
+func _take_step(f: Foot, delta: float, me: Transform3D, at: Vector3) -> void:
 	f.step = minf(1.0, f.step + delta / f.takes)
 	var e := TrooperRig.ease(f.step, 0.06, 0.94)
 	# (a little ahead of him if he's still moving)
 	var lead := _flat(_vel).limit_length(0.8) * 0.17
+	if f.round:
+		# Round him, not through him: where it'd be if he faced each way between.
+		var way := f.from_way + f.by * e
+		f.turn = angle_difference(_yaw(me.basis), way)
+		var about := _flat(at - me.origin).rotated(Vector3.UP, f.turn) * (lerpf(1.0, f.wide, e) + 0.22 * sin(PI * e))
+		f.off = _flat(me.origin - at) + about + f.from_off * (1.0 - e) + lead * e
+		return
 	f.off = f.from_off.lerp(lead, e)
 	f.turn = lerpf(f.from_turn, clampf(_spin * 0.2, -0.45, 0.45), e)
+
+
+## The next boot of a turn, when its time has come.
+func _next_of_turn(me: Transform3D, goal: Array) -> void:
+	var steps: Array = _turn.steps
+	if steps.is_empty() or float(_turn.t) < float(steps[0][1]):
+		return
+	var s: Array = steps.pop_front()
+	var f: Foot = _feet[s[0]]
+	var here := _yaw(me.basis)
+	f.step = 0.0
+	f.round = true
+	f.takes = maxf(0.24, (float(s[2]) - float(_turn.t)) * float(_turn.secs))
+	f.from_way = here + f.turn
+	f.by = angle_difference(f.from_way, float(s[3]))
+	if signf(f.by) != signf(float(_turn.by)) and absf(f.by) > 2.0:
+		f.by += TAU * signf(float(_turn.by))
+	f.high = lerpf(0.03, 0.055, clampf(absf(f.by) / 1.5, 0.0, 1.0))
+	var at: Vector3 = goal[s[0]][0]
+	f.wide = 1.0 if steps.is_empty() else clampf(0.17 / maxf(0.05, _flat(at - me.origin).length()), 1.0, 1.7)
+	f.from_off = f.off - (_flat(me.origin - at) + _flat(at - me.origin).rotated(Vector3.UP, f.turn))
 
 
 ## Which boot, if either, is too far from where he now stands.
@@ -359,6 +495,7 @@ func _next_step() -> void:
 		return
 	var far := clampf(worst.off.length() / 0.35 + absf(worst.turn) / 1.6, 0.0, 1.0)
 	worst.step = 0.0
+	worst.round = false
 	worst.takes = lerpf(0.3, 0.4, far)
 	worst.high = lerpf(0.025, 0.075, far)
 	worst.from_off = worst.off

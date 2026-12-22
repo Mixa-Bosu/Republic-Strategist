@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.69 (Dec 22): The clones turn round like people
+Casper: "They turn around really weirdly it looks super unnatural" and "after they finish their conversation they all turn back at the same time".
+- **Turning is rebuilt.** A clone looks first, his chest follows and his hips come last. He plants one boot, opens the other out and brings the first one round, two steps for a quarter turn and three to face the other way, with his weight over the boot he stands on and his arms swinging a little late. He used to spin on the spot at one steady speed with his legs wound up under him.
+- **He walks into and out of a turn.** Setting off, he's already stepping before he's all the way round; arriving, he turns on his last step.
+- **Everybody has his own pace for it**, the same as his walk.
+- **Chats break up one man at a time.** Somebody goes first, the others follow a second or more apart, and some just stay as they are until they've got somewhere to be. The same after you've talked to them. While they talk, they don't all look at the next speaker in the same instant either.
+- For other code: `CrewBody.turn(by, secs)` plans the steps of a turn, `CrewWalk.turn_to(man, at, wait)` makes a man look at something after a moment.
+- Checked by test: turns filmed frame by frame (half turns, quarter turns, turning to you, arriving), the end of six chats timed, and the walking, lift, hub, menu and chat tests.
+
 ## v0.68.3 (Dec 22): New gear for Uro, Looker and Bell
 - **Captain Uro** wears the sun visor and helmet comms, and an antenna on his shoulder.
 - **Lieutenant Looker** has the helmet antenna now, without visor or comms.

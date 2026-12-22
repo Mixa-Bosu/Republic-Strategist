@@ -19,9 +19,9 @@ enum {STAY, RISE, TURN, WALK, SETTLE, RIDE}
 
 const RISE_TIME := 1.15       # getting up off a bench
 const SETTLE_TIME := 1.1      # and down onto one
-const SPIN := 2.5             # rad/s he turns at on the spot, at most
+const SPIN := 2.5             # rad/s he turns at as he sits down or gets up, at most
 const VEER := 3.0             # and as he walks
-const PUSH := 1.5             # m/s2 he gets going with
+const PUSH := 1.9             # m/s2 he gets going with
 const BRAKE := 1.0            # and slows with, coming up to where he stops
 const ASIDE := 0.42           # how far he steps out of somebody's way
 const PATIENCE := 1.8         # seconds behind something before he tries another way
@@ -29,6 +29,7 @@ const RIDE_TIME := 3.4        # seconds between the war room and either deck
 const DOORS := 0.7            # and for the lift's doors to open
 const AWAY := 25000           # ms gone from the ship: they've all moved on when you're back
 const CONSOLE := "walk/console"
+const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
 const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "cockpit": 1}
 
 
@@ -51,6 +52,8 @@ class Man:
 	var drift := 0.0           # and how fast that's changing
 	var yaw := 0.0
 	var spin := 0.0            # rad/s he's turning at
+	var turn := {}             # the turn on the spot he's in: {from, by, to, v, secs, t}
+	var vel := Vector2.ZERO    # m/s he still had when he got there
 	var hatted := false        # back at his post with his helmet still on, as you were looking
 	var body: CrewBody
 	var leg := ""              # the lift: "in", then "turn", "shut", "away", "open", "out"
@@ -63,6 +66,8 @@ class Man:
 	var held := false          # you're talking to him
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
 	var look := Vector3.INF    # something he turns to while he stands
+	var looks := Vector3.INF   # what that will be in a moment
+	var look_in := -1.0        # and how long till then
 	var lit := 0
 	var last := Transform3D.IDENTITY   # where he was a frame ago, whatever rig he wore
 	var beat := 0              # his place in Uro's round of the rooms
@@ -367,11 +372,12 @@ func go(m: Man, to: Dictionary) -> bool:
 		way.insert(0, from)
 	_take_way(m, way)
 	m.speed = 0.0
+	m.vel = Vector2.ZERO
 	m.side = 0.0
 	m.drift = 0.0
 	m.stuck = 0.0
 	m.steps = 0.0
-	m.look = Vector3.INF
+	turn_to(m, Vector3.INF)
 	if m.at_post():
 		m.hatted = false
 		_wear(m, true)
@@ -420,6 +426,7 @@ func _heading(m: Man) -> float:
 ## Off he goes, on whichever foot is free to.
 func _set_off(m: Man) -> void:
 	m.doing = WALK
+	m.turn = {}
 	_play(m, _gait(m), 0.4, _first_foot(m))
 
 
@@ -496,7 +503,9 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.doing = STAY
 	m.speed = 0.0
 	m.spin = 0.0
-	m.look = Vector3.INF
+	m.turn = {}
+	m.vel = Vector2.ZERO
+	turn_to(m, Vector3.INF)
 	m.rig.position = to.at
 	m.yaw = _yaw_to(to.at, to.face)
 	m.rig.rotation = Vector3(0, m.yaw, 0)
@@ -545,6 +554,7 @@ func _step(m: Man, delta: float) -> void:
 		b.in_step = not Game.cast_wounded(m.id)
 		b.still = false
 		b.bow = 0.0
+		b.loose = m.clip in HANGING
 		b.gaze = _gaze(m)
 	match m.doing:
 		STAY:
@@ -557,24 +567,29 @@ func _step(m: Man, delta: float) -> void:
 			if b != null:
 				b.still = m.t < 0.75
 				b.bow = 27.0 * sin(PI * clampf(m.t / 0.8, 0.0, 1.0))
-			if m.t > 0.7:
-				_turn_to(m, _heading(m), delta, SPIN)
+			if m.t > 0.8:
+				_face(m, _heading(m), delta)
 			if m.t >= 1.0:
 				m.doing = TURN
 		TURN:
-			# Round on the spot, his boots following: to set off, or to face
-			# what he came for.
+			# Round on the spot: to set off, or to face what he came for.
 			if m.held and room.walking:
-				_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+				_face(m, _yaw_to(m.rig.position, room._walk.pos), delta)
 				return
 			var there := m.gone >= m.total - 0.1
 			var want := _yaw_to(m.place.at, m.place.face) if there else _heading(m)
-			var off := _turn_to(m, want, delta, SPIN)
+			var off := _face(m, want, delta, 1.0 if there or m.held else 0.8)
 			if there and not sits_at(m.place):
-				m.rig.position = m.rig.position.lerp(m.place.at, 1.0 - exp(-5.0 * delta))
-			if not there and off < 0.6 and not m.held:
+				# (the last of his walk goes into it)
+				var to := Vector2(m.place.at.x, m.place.at.z) - m.pos()
+				m.vel += (to * 20.0 - m.vel * 9.0) * minf(delta, 0.05)
+				m.rig.position += Vector3(m.vel.x, 0, m.vel.y) * delta
+				m.rig.position.y = lerpf(m.rig.position.y, m.place.at.y, 1.0 - exp(-8.0 * delta))
+			if not there and not m.held and off < 0.95:
+				# (his last step round is his first one off)
 				_set_off(m)
-			elif there and off < (0.3 if sits_at(m.place) else 0.12):
+				m.speed = 0.4
+			elif there and off < (0.3 if sits_at(m.place) else 0.06):
 				_sit_or_stand(m)
 		WALK:
 			_walk(m, delta)
@@ -611,6 +626,38 @@ func _turn_to(m: Man, want: float, delta: float, most: float) -> float:
 	m.yaw = wrapf(m.yaw + m.spin * delta, -PI, PI)
 	m.rig.rotation = Vector3(0, m.yaw, 0)
 	return absf(off)
+
+
+## Round to face `want` on his own two feet, in his own time: a turn with a
+## beginning and an end, his boots taking the steps for it (CrewBody). Returns
+## how far off he still is.
+func _face(m: Man, want: float, delta: float, takes := 1.0) -> float:
+	if not m.turn.is_empty() and absf(angle_difference(m.turn.to, want)) > 0.35:
+		m.turn = {}   # (what he's turning to has moved)
+	if m.turn.is_empty():
+		var by := angle_difference(m.yaw, want)
+		if absf(by) < 0.05:
+			m.spin = 0.0
+			return absf(by)
+		if absf(by) > 2.7 and signf(by) != signf(m.spin) and absf(m.spin) > 0.3:
+			by -= TAU * signf(by)   # (he goes on round the way he's going)
+		var secs := (0.5 + 0.62 * absf(by) / (PI / 2.0)) * clampf(float(_gait_of(m)[1]) / 1.1, 0.88, 1.2) * takes
+		m.turn = {"from": m.yaw, "by": by, "to": want, "v": m.spin, "secs": secs, "t": 0.0}
+		if m.body != null:
+			m.body.turn(by, secs)
+	var t: Dictionary = m.turn
+	t.t = minf(1.0, float(t.t) + delta / float(t.secs))
+	var u := float(t.t)
+	var v := float(t.v) * float(t.secs)
+	# (from the way he was turning already to standing still)
+	var go := (u * u * u - 2.0 * u * u + u) * v + u * u * (3.0 - 2.0 * u) * float(t.by)
+	m.spin = ((3.0 * u * u - 4.0 * u + 1.0) * v + 6.0 * u * (1.0 - u) * float(t.by)) / float(t.secs)
+	m.yaw = wrapf(float(t.from) + go, -PI, PI)
+	m.rig.rotation = Vector3(0, m.yaw, 0)
+	if u >= 1.0:
+		m.turn = {}
+		m.spin = 0.0
+	return absf(angle_difference(m.yaw, want))
 
 
 ## What he's looking at: whoever he's talking to, you as you come by, or the
@@ -691,7 +738,7 @@ func _walk(m: Man, delta: float) -> void:
 	m.speed = move_toward(m.speed, want, PUSH * delta * (2.0 if want < m.speed else 1.0))
 	var off := 0.0
 	if m.held and room.walking:
-		_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+		_face(m, _yaw_to(m.rig.position, room._walk.pos), delta)
 	else:
 		off = _turn_to(m, atan2(dir.x + right.x * m.drift * 0.6, dir.y + right.y * m.drift * 0.6), delta, VEER)
 	# A sharp turn is taken almost on the spot.
@@ -724,7 +771,13 @@ func _walk(m: Man, delta: float) -> void:
 		if m.steps >= float(g[0]) * float(g[1]) * 0.5 * stride:
 			m.steps = 0.0
 			_footfall(m)
-	if m.gone >= m.total - 0.03:
+	# (he starts to turn to what he came for with his last step, not after it)
+	var early := 0.03
+	if m.leg == "" and m.place.deck == m.deck and m.place.kind in ["stand", "console"] and m.total > 1.0 \
+			and absf(angle_difference(m.yaw, _yaw_to(m.place.at, m.place.face))) > 0.7:
+		early = 0.26
+	if m.gone >= m.total - early:
+		m.vel = dir * m.speed
 		_arrive(m)
 
 
@@ -776,15 +829,15 @@ func _ride(m: Man, delta: float) -> void:
 	if m.held and room.walking and m.leg in ["turn", "shut"]:
 		m.leg = "turn"   # (you've caught him in the doorway)
 		m.t = 0.0
-		_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+		_face(m, _yaw_to(m.rig.position, room._walk.pos), delta)
 		return
 	match m.leg:
 		"turn":
 			m.t += delta
-			if _turn_to(m, float(lift.out_yaw) + PI, delta, SPIN) < 0.5 and m.t > 0.5:
+			if _face(m, float(lift.out_yaw) + PI, delta) < 0.5 and m.t > 0.5:
 				m.leg = "shut"
 		"shut":
-			_turn_to(m, float(lift.out_yaw) + PI, delta, SPIN)
+			_face(m, float(lift.out_yaw) + PI, delta)
 			if float(lift.open) <= 0.0:
 				m.leg = "away"
 				m.t = 0.0
@@ -944,7 +997,22 @@ func _settled(m: Man, blend: float) -> void:
 
 # ---------------------------------------------------------------- standing about
 
+## Something to turn to in `wait` seconds (or nothing: Vector3.INF). Nobody
+## does it the moment somebody else does (Casper: "they all turn back at the
+## same time, looks unnatural").
+func turn_to(m: Man, at: Vector3, wait := 0.0) -> void:
+	m.looks = at
+	m.look_in = wait
+	if wait <= 0.0:
+		m.look = at
+		m.look_in = -1.0
+
+
 func _stay(m: Man, delta: float) -> void:
+	if m.look_in > 0.0 and not m.held:
+		m.look_in -= delta
+		if m.look_in <= 0.0:
+			m.look = m.looks
 	if m.hatted and m.place == m.post and not watched(m):
 		m.hatted = false
 		_wear(m, false)
@@ -960,9 +1028,8 @@ func _stay(m: Man, delta: float) -> void:
 		aim = m.look
 	# (he looks round first; he turns if it's more than a glance)
 	var to := _yaw_to(m.rig.position, aim)
-	if aim == m.place.face or m.spin != 0.0 or absf(angle_difference(m.yaw, to)) > 0.45:
-		if _turn_to(m, to, delta, SPIN * 0.75) < 0.02 and absf(m.spin) < 0.02:
-			m.spin = 0.0
+	if not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
+		_face(m, to, delta)
 	m.stood -= delta
 	if m.clip == CONSOLE and aim != m.place.face:
 		m.stood = 0.0   # (he turns round to somebody: hands off the keys)
@@ -1082,8 +1149,15 @@ func hold(id: String, yes := true) -> void:
 func release() -> void:
 	if Engine.get_process_frames() - _held_at < 30:
 		return   # (the talk is only just opening)
+	var wait := randf_range(0.8, 2.2)
 	for m: Man in men.values():
-		m.held = false
+		if m.held:
+			m.held = false
+			if m.doing == STAY and room.walking:
+				# He watches you go for a moment, then it's back to what he was at.
+				m.look = room._walk.pos
+				turn_to(m, Vector3.INF, wait)
+				wait += randf_range(0.9, 2.6)
 
 
 func is_out(id: String) -> bool:
