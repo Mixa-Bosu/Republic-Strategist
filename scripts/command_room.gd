@@ -176,6 +176,7 @@ var _hunker_spots := {}            # "hub" / "cockpit" -> [where, facing]
 var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77th's named clones in the bunk room
 var _bunk_key := ""
 var _roam := CrewWalk.new()        # walks them round the ship (v0.63)
+var _dinner: PlayerMeal            # your own meal in the mess hall
 var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 
 
@@ -374,6 +375,7 @@ func _build_room() -> void:
 	_roam.setup(self)
 	add_child(_chat)
 	_chat.setup(self, _roam)
+	_dinner = PlayerMeal.new(self)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -1132,7 +1134,9 @@ func _walk_process(delta: float) -> void:
 	if walking and not busy and not _moving_view and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		input.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		input.y = float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
-	if walking and not _lifting:
+	if _dinner.tick(delta, input):
+		pass   # (you're sat at a table with your stew: PlayerMeal moves you)
+	elif walking and not _lifting:
 		_walk_obstacles()
 		if _walk.step(input, delta):
 			Sfx.play("step", -17.0, 0.12, 0.85)
@@ -1263,6 +1267,8 @@ func leave_table() -> void:
 
 ## On foot just inside the blast door, looking at the table.
 func walk_from_door() -> void:
+	if _dinner != null:
+		_dinner.clear()
 	if _view_tw and _view_tw.is_valid():
 		_view_tw.kill()
 	walking = true
@@ -1917,6 +1923,8 @@ func _interact() -> void:
 				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
 					_talk_to(String(b.id))
+			elif _look_at.begins_with("meal:"):
+				_dinner.use(_look_at)
 			else:
 				_talk_to(_look_at)
 
@@ -1966,11 +1974,16 @@ func _desk_of(id: String) -> String:
 			return "Armoury"
 		"hunker":
 			return "Space battle" if not Game.battles.is_empty() else ""
+		"stew":
+			return "Grab a meal" if _dinner.phase == PlayerMeal.NONE else ""
 	return ""
 
 
 ## F: the desk of whoever you're looking at.
 func _use_desk() -> void:
+	if _look_at == "meal:eat":
+		_dinner.drink()
+		return
 	var id := _look_at.trim_prefix("bunk:")
 	if _desk_of(id) == "":
 		return
@@ -1985,6 +1998,8 @@ func _use_desk() -> void:
 			story_requested.emit()
 		"rook":
 			armoury_requested.emit()
+		"stew":
+			_dinner.use("meal:take")
 		"hunker":
 			space_requested.emit(String(Game.battles.keys()[0]))
 
@@ -2057,6 +2072,9 @@ func _walk_look() -> void:
 		if tm >= 0.0 and tm < best:
 			best = tm
 			_look_at = "medic"
+	var mine := _dinner.aim(o, d, best, _look_at)
+	if not mine.is_empty():
+		_look_at = mine[0]
 	_hud.tags.keep_off = _chat.on_screen(_camera)
 	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
 
@@ -2096,6 +2114,10 @@ func _make_tags() -> Array:
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
 		out.append(_crew_tag(String(b.id), (b.rig as Node3D).global_position + Vector3(0, _bunker_height(b) + 0.08, 0), true, {}))
+	elif _look_at.begins_with("meal:"):
+		var tag := _dinner.tag(_look_at)
+		if not tag.is_empty():
+			out.append(tag)
 	elif _look_at == "stew":
 		out.append(_crew_tag("stew", _cook.global_position + Vector3(0, 2.05, 0), true, {}))
 	elif _look_at == "medic":

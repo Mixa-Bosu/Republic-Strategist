@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.82 (Dec 22): Dinner for you too
+Casper: "I'd like to be able to grab a meal and sit down".
+- **Grab a tray.** Look at the pile of trays at the start of the mess hall's counter and press E (or F on Stew). A tray, an empty bowl and a mug land in front of you; hold the bowl out to Stew and he fills it. The clones wait their turn behind you, and you behind them.
+- **Sit anywhere that's free.** Look at an empty place and press E: you step over the bench and sit down, and nobody else takes that seat. Whoever is at the table says something about it. You can look round, talk to them, and overhear them.
+- **Eat.** E is a spoonful (keep it held to keep eating), F is a sip from your mug, and walking gets you up. Nine spoonfuls empty the bowl, which worries Stew. Finish one with company and the men at your table like you a little better for it, once a turn each.
+- **Bring the tray back** to the slot at the far end of the counter, or go and ask for another bowl. Trays stay in the mess hall: walk out with one and it's left by the door.
+- No hands on the tray, as you have no body in the hub.
+- Four small sounds: a tray, a ladle of stew, a spoon and a sip (`tools/meal_sfx.py`).
+- A clone who greets you from his seat goes back to his stew afterwards.
+- For other code: `PlayerMeal` (what you look at, use and hold), `HubWalk.tall` (how high your eyes are), `CrewTalk.remark(id, text)` (a man says one thing over his head), `CrewWalk.somebodys` and `at_counter`.
+- Checked: the whole dinner played by looking and pressing keys, with the seat, the counter and the way out; a seven minute dinner rush; the chats; the hub test.
 ## v0.81.1 (Dec 22): The last plain shapes in space are gone
 From Casper's "any other assets we might be missing": four things in space battles were still boxes and balls. All four are our own models now.
 - **The Hutt cruiser** is a fat golden beetle of a ship: overlapping shells with gold seams, two claws that curl round the bow, a violet palace dome with minarets, gun domes and six amber engines.

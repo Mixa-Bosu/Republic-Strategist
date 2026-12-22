@@ -20,6 +20,7 @@ var pos := Vector3.ZERO    # feet
 var yaw := 0.0             # 0 = looking down -Z
 var pitch := 0.0
 var vel := Vector3.ZERO
+var tall := EYE            # your eyes off the deck now (lower when you sit)
 var walls: Array = []      # [Vector2 outward normal, float distance]: keep n.p <= d
 var boxes: Array = []      # [Transform2D (box -> floor plan), Vector2 half size]
 var circles: Array = []    # [Vector2 centre, float radius]
@@ -82,7 +83,7 @@ func eye() -> Transform3D:
 	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
 	var bob_y := absf(sin(_bob)) * 0.028 * _stride - 0.014 * _stride
 	var sway := Vector3(cos(yaw), 0.0, -sin(yaw)) * sin(_bob) * 0.012 * _stride
-	return Transform3D(b, pos + Vector3(0.0, EYE + bob_y, 0.0) + sway)
+	return Transform3D(b, pos + Vector3(0.0, tall + bob_y, 0.0) + sway)
 
 
 ## Push a floor-plan point out of everything solid.

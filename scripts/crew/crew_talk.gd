@@ -452,11 +452,31 @@ func _greet(delta: float, here: String) -> void:
 	if m != null and m.doing == CrewWalk.STAY and not talking:
 		m.look = you
 		crew.turn_to(m, Vector3.INF, randf_range(2.6, 4.5))
+		_eats_on(who)
 	elif who == "hunker" and not talking:
 		_look_over(who, you + Vector3(0, HubWalk.EYE, 0))
 		get_tree().create_timer(3.5).timeout.connect(func():
 			if chat.is_empty():
 				_look_over(who, Vector3.INF))
+
+
+## He says something to you, if he can: a word over your dinner (PlayerMeal).
+func remark(id: String, text: String) -> bool:
+	if silent or not crew.on or body(id) == null or not _here(id) or speaking(id):
+		return false
+	_greeted[id] = _clock
+	_greet_wait = GREET_GAP
+	_say(_hi, id, text, [])
+	_eats_on(id)
+	return true
+
+
+## A man at the table goes back to his stew when he's said it.
+func _eats_on(id: String) -> void:
+	get_tree().create_timer(randf_range(4.0, 6.0)).timeout.connect(func():
+		var m: CrewWalk.Man = crew.men.get(id)
+		if m != null and not (id in speakers(chat) if not chat.is_empty() else false):
+			crew.sit_quiet(m))
 
 
 func _here_even_hurt(id: String) -> bool:

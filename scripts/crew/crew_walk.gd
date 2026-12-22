@@ -313,8 +313,8 @@ func _free_places(m: Man, where: String) -> Array:
 		return p.room == where and p != m.place and not _taken(p, m))
 
 
-## Somebody is there, or on his way, or it's where he always sits.
-func _taken(p: Dictionary, by: Man) -> bool:
+## Is it somebody's: is he there, or on his way, or is it where he always sits?
+func somebodys(p: Dictionary, by: Man = null) -> bool:
 	for o: Man in men.values():
 		if o == by or o.rig == null:
 			continue
@@ -324,7 +324,12 @@ func _taken(p: Dictionary, by: Man) -> bool:
 		var r: Node3D = room._crew[id]
 		if not men.has(id) and r.visible and r.position.distance_to(p.at) < 0.8:
 			return true
-	return room.walking and Vector2(p.at.x - room._walk.pos.x, p.at.z - room._walk.pos.z).length() < 0.9 and room._deck == p.deck
+	return false
+
+
+## Or are you standing in it (or sitting there)?
+func _taken(p: Dictionary, by: Man) -> bool:
+	return somebodys(p, by) or room.walking and Vector2(p.at.x - room._walk.pos.x, p.at.z - room._walk.pos.z).length() < 0.9 and room._deck == p.deck
 
 
 ## The free place in a room nearest to a point, but `least` metres off it.
@@ -796,8 +801,15 @@ func eating_bare() -> Array:
 	return men.values().filter(func(m: Man): return m.meal != null and m.meal.bare).map(func(m: Man): return m.id)
 
 
-## Is somebody at that stop of the counter already?
+## Is one of them at the counter for that ("take", "serve", "drop")?
+func at_counter(what: String) -> bool:
+	return men.values().any(func(m: Man): return m.rig != null and m.doing == SERVE and not m.via.is_empty() and m.via[0].what == what)
+
+
+## Is somebody at that stop of the counter already (you, with your bowl)?
 func _stop_taken(m: Man, stop: Dictionary) -> bool:
+	if room._dinner.at_stop(stop.what):
+		return true
 	for o: Man in men.values():
 		if o == m or o.rig == null or o.via.is_empty():
 			continue
