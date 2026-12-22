@@ -27,7 +27,7 @@ const UNDER := -0.012          # and how far under the middle of its grip: the f
 ## straight ahead. Each is where its grip is from the middle of his chest, the
 ## way the barrel points and the way its top faces.
 const TURNED := [Vector3(-0.07, -0.16, 0.42), Vector3(0.35, 0.1, 0.93), Vector3(0.0, 1.0, 0.0)]
-const CARRY := [Vector3(-0.15, -0.1, 0.34), Vector3(0.74, 0.65, 0.16), Vector3(-0.45, 0.5, -0.74)]
+const CARRY := [Vector3(-0.15, -0.1, 0.34), Vector3(0.74, 0.65, -0.06), Vector3(-0.45, 0.5, -0.74)]
 ## Where his hands come away to, clear of him, before his arms hang again.
 const AWAY := {"r": Vector3(-0.27, -0.22, 0.36), "l": Vector3(0.27, -0.26, 0.34)}
 
@@ -171,7 +171,7 @@ func _hand(s: String, at: Transform3D, off: float, w: float, fore := FORE) -> vo
 	var to := at * rig.gun_grip()
 	var fingers := gun * TrooperRig.GRIP_FINGERS
 	var palm := -gun.x
-	var elbow := Vector3(-0.6, -1.0, -0.2)
+	var elbow := Vector3(-0.55, -0.9, -0.5)
 	if s == "l":
 		to += (-gun.z * fore + gun.y * UNDER) * rig.size()
 		fingers = (gun.x - gun.z * 0.35).normalized()

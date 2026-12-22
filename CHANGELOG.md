@@ -9,8 +9,9 @@ Casper: "Sois back hand is fine but his front hand is still really wonky".
 - **It was on the wrong way round:** his front hand came at the barrel backwards, from its far side, with his wrist bent and his forearm flat across the rifle.
 - **Now it's under the rifle,** palm up against the folded stock, fingers closed round it, his wrist straight and his elbow down. It's further out along the barrel too.
 - **He carries it slanted across his chest,** muzzle by his left shoulder and not up beside his face.
+- **The butt lies in front of his right forearm** while he carries it, not in it.
 - On its way up and down that hand slides along the barrel from where it is on watch.
-- Checked: his hands, forearms and rifle against his own body in every frame at the rack (nothing goes in more than 1.5 cm), close-ups from the front and his left all the way there and back, and the hub test.
+- Checked: his hands, forearms and rifle against his own body in every frame at the rack and every other frame of the way there and back (nothing goes in more than 1.5 cm), close-ups from the front and his left all the way there and back, and the hub test.
 ## v0.107 (Dec 23): A terminal in the hangar for your detachments
 Casper: "with the squad select, I don't see options where I can build detachments and select them here, you can make it a menu location at a different terminal in the hangar to build detachments with a squad leader, but at least allow me to select the dtachment I bring with on the LAAT."
 - **A new terminal in the hangar,** on the back wall between the lift and the reactor room's door, with a sign over it. Your first detachment stands on it as little holograms. Look at it and press E. The deck console's gunship pane ("Change") and the gunship herself open the same screen.
