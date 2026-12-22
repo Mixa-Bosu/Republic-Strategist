@@ -17,6 +17,11 @@ extends Node3D
 ## landing leaves him and plays as fast as his feet go. They leave four ways
 ## (STYLES) and two at a time, one from each half of the door.
 ##
+## v0.97.1 (Casper: "they also all run out with their gun up, can we have
+## some of them run out in a regular running pose or holding their gun
+## differently"): three ways of carrying a rifle on the run to their tiles
+## (CARRY), each at its own pace, and every one has it up as he stops.
+##
 ## It runs after the clones' AnimationPlayers, so it can read how each is
 ## posed this frame. Everything is placed from the clock, so skipping is
 ## jumping to the end.
@@ -43,6 +48,26 @@ const V_END := 0.45           ## what is left of it as his last boot goes down (
 ##   vault  a knee and a hand on the deck, leaning on it, and he drops off
 ##          beside it
 const STYLES := ["post", "hop", "leap", "vault", "leap", "hop", "leap", "hop"]
+## How each carries his rifle on the run to his tile:
+##   up     at his shoulder, as he would fire it: the short quick steps of a
+##          man covering the others
+##   port   across his chest in both hands, at a sprint
+##   trail  in one hand at his side, his other arm swinging: a plain run (the
+##          two who had a hand on her as they left have it in one already)
+## Whichever it is, it is up as he stops. The ones who leap off her at a run
+## come down with it up, in the short steps they left her deck in. An
+## officer's pistol is always up.
+const CARRY := ["trail", "port", "up", "trail", "up", "port", "up", "port"]
+## ... the clip that is, and how fast he runs with it (metres a second).
+const CARRIES := {
+	"up": {"clip": "run_forward", "pace": 5.0},
+	"port": {"clip": "sprint_forward", "pace": 5.8},
+	"trail": {"clip": "act/run", "pace": 4.6},
+}
+## Which way a trailed rifle points (his own space: its muzzle down and a
+## little ahead of him), and how far it swings with his arm.
+const TRAIL := Vector3(0.05, -0.9, 0.38)
+const TRAIL_SWING := 0.9
 ## When each leaves the sill, seconds after she is down: two at a time.
 const GO := [0.62, 0.3, 1.05, 1.36, 1.9, 2.12, 2.72, 2.98]
 ## For each: how hard he pushes off upward and outward (metres a second), how
@@ -83,21 +108,50 @@ const STEPS := {"walk_forward": [0.38, 0.7], "pistol/walk": [0.24, 0.49]}
 const STEP_LONG := 0.55
 const HIP_KNEEL := 0.41
 const HIP_ON := 0.83
-## The run clips' marks (1.8 m clone): the ground their feet cover in a second
-## of clip, when each boot strikes it, how high his hips are then (a leaper
-## comes down in his run), and the moment his left boot reaches out to end the
-## run on (and how far ahead of him its toe is then).
+## The run clips' marks (1.8 m clone): how long one is (two strides), the
+## ground their feet cover in a second of clip, when each boot strikes it and
+## how much of the clip it is then down for, how high his hips are as it
+## strikes (a leaper comes down in his run), and the moment his left boot
+## reaches out to end the run on (and how far ahead of him its toe is then).
+## "flown": a long stride with both boots well off the ground between its
+## steps (see _plan_run); for those the boot's whole time down is given, toe
+## and all, each boot's own pace over the ground (they were recorded off a
+## man, and his two legs are not the same), and how far ahead of him and to
+## his left his right toe is as it strikes.
 const RUNS := {
-	"run_forward": {"v": 4.6, "left": 0.19, "right": 0.46, "off": 0.34, "hip": 0.79, "stop": 0.18, "toe": 0.68},
-	"pistol/run": {"v": 4.7, "left": 0.16, "right": 0.42, "off": 0.3, "hip": 0.83, "stop": 0.12, "toe": 0.515},
+	"run_forward": {"cycle": 0.5, "v": 4.6, "left": 0.19, "right": 0.46, "plant": 0.14, "off": 0.34, "hip": 0.79, "stop": 0.18, "toe": 0.68},
+	"pistol/run": {"cycle": 0.5, "v": 4.7, "left": 0.16, "right": 0.42, "plant": 0.14, "off": 0.3, "hip": 0.83, "stop": 0.12, "toe": 0.515},
+	"sprint_forward": {"cycle": 0.5, "v": 6.75, "left": 0.2, "right": 0.45, "plant": 0.135, "off": 0.29, "hip": 0.83, "stop": 0.18, "toe": 0.544, "flown": true, "vl": 6.77, "vr": 6.49, "toe_r": 0.444, "toe_rx": -0.06},
+	"act/run": {"cycle": 0.7, "v": 4.0, "left": 0.255, "right": 0.6, "plant": 0.165, "off": 0.39, "hip": 0.87, "stop": 0.21, "toe": 0.494, "flown": true, "vl": 4.06, "vr": 4.42, "toe_r": 0.474, "toe_rx": -0.08},
 }
+## A flown stride's time in the air plays at the clip's own speed, and up to
+## this much quicker the slower he is going (shorter, quicker steps). Worked
+## out this many times a second.
+const QUICK := 0.35
+const STEP_HZ := 120.0
+## A man in a flown run does not end it reaching a boot out of the air: he
+## brakes on his right boot and steps through onto his left, his hips coming
+## on this far over the right one (metres, 1.8 m) as he goes down on a knee
+## or stands. Where the stances have that boot's toe (to his left, ahead):
+## it is wider than his run's, so his hips go over to the left as well. His
+## last metres are straight at the enemy, so that boot is not turned on.
+const LUNGE := 0.25
+const LUNGE_STAND := 0.2
+const END_TOE_R := {"idle_crouching_aiming": Vector2(-0.207, -0.33), "idle_aiming": Vector2(-0.269, -0.119)}
+const RUN_IN := 1.5
+## The leg he is standing on folds under him early in that change, and his
+## hips go by its boot: so he still has this much pace as it starts (metres a
+## second: down on a knee, standing), and the stance comes in evenly.
+const LUNGE_V := 1.35
+const LUNGE_V_STAND := 1.0
+const LUNGE_IN := 1.0
+## ... and he sets off from his landing on a boot that is under him: this far
+## through its time on the ground, at the least and at the most.
+const SET_OFF := [0.15, 0.65]
 ## Room a running man needs to each side of his line (metres).
 const SHOULDERS := 0.45
 ## No two men on the ground come nearer than this (metres, hips to hips).
 const KEEP_OFF := 0.8
-const RUN_CYCLE := 0.5
-## A boot that has struck is on the ground for this much of the run clip.
-const PLANT := 0.14
 ## How a man ends his run, by the order they go: down on a knee with his rifle
 ## up, or standing with it at his shoulder. Both come off the left boot: that
 ## is where the stance they end in has it (how far ahead its toe is, 1.8 m).
@@ -300,7 +354,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 ## One man's part worked out: how he leaves her, where he comes down, his run
 ## to his tile. `wait` holds him back at the door that long; `avoid` is tiles
 ## he has to run round (a man is already kneeling there).
-func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, free: Callable, avoid: Dictionary) -> void:
+func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, free: Callable, avoid: Dictionary, plain := false) -> void:
 	var e: Dictionary = m.v
 	var spot: Array = SPOTS[slot]
 	var style: String = STYLES[slot]
@@ -324,8 +378,21 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 	m["out"] = out
 	# Off the sill at `up` metres a second: his hips fall from where they
 	# are as he leaves it to where they are as his boots meet the ground.
-	var run_clip := _clip(e.rig, "run_forward")
+	# (A leaper's run through her bay is the short-stepped one whatever he
+	# carries on the ground: he has a stride or two of deck.)
+	var deck_clip := _clip(e.rig, "run_forward")
+	var held: String = CARRY[slot]
+	var run_clip := deck_clip
+	var pace := RUN_SPEED
+	if not plain and style != "leap" and run_clip == "run_forward" and (e.rig as TrooperRig).has_clip(String(CARRIES[held].clip)):
+		run_clip = CARRIES[held].clip
+		pace = CARRIES[held].pace
+	else:
+		held = "up"
 	var marks: Dictionary = RUNS.get(run_clip, RUNS["run_forward"])
+	var deck: Dictionary = RUNS.get(deck_clip, RUNS["run_forward"])
+	m["held"] = held
+	m["pace"] = pace
 	var up: float = how.up
 	var hip_out := (HIP_KNEEL if style == "vault" else (HIP_STEP if style == "post" else HIP_OFF)) * kh
 	var reach := float(how.out) * 0.6
@@ -364,27 +431,47 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 		m["t_there"] = t_out
 		# (His run is blended in over the deck he covers in his first quarter
 		# of a second: he gathers way, he isn't set going.)
-		m["up_blend"] = maxf(way * pow(minf(0.25 * float(how.out) / (2.0 * way), 1.0), 2.0) / (float(marks.v) * kh), 0.004)
+		m["up_blend"] = maxf(way * pow(minf(0.25 * float(how.out) / (2.0 * way), 1.0), 2.0) / (float(deck.v) * kh), 0.004)
 	elif style == "post":
 		m["t_move"] = t_out - (float(m.step[1]) - float(m.step[0]))        # (he rides in at the door, a hand on its post)
 		m["t_there"] = t_out
 	else:
-		var ready := t_out - (UP_PREP + 0.06 if style == "hop" else KNEEL + 0.25)
+		var ready := t_out - (UP_PREP if style == "hop" else KNEEL + 0.25)
 		if slot < 2:
 			ready = minf(ready, T_DOWN - 1.3)     # (the front two are at the door as she comes down)
 		m["t_there"] = ready
 		m["t_move"] = ready - maxf(way / (WALK_CLIP * 0.85), 0.4)
-	var curve := _route(land, m.at, edge, func(c: Vector2i) -> bool: return not avoid.has(c) and bool(free.call(c)))
+	var open := func(c: Vector2i) -> bool: return not avoid.has(c) and bool(free.call(c))
+	var curve := _route(land, m.at, edge, open)
+	m["kneels"] = ENDS[slot] == "kneel"
+	m["end_clip"] = _clip(e.rig, "idle_crouching_aiming" if m.kneels else "idle_aiming")
+	if bool(marks.get("flown", false)):
+		# Long strides: his last metres are straight at the enemy (see LUNGE)
+		# where that keeps him clear of cover, and end where the stance he
+		# stops in has his hips.
+		var stance: Vector2 = END_TOE_R.get(m.end_clip, Vector2(-0.2, -0.2))
+		var n_last := curve.point_count - 1
+		var end_at := Vector3(cell.x, 0.0, cell.z + (float(marks.toe_rx) - stance.x) * kh)
+		var room := end_at.distance_to(curve.get_point_position(n_last - 1))
+		var was := curve.get_point_in(n_last)
+		curve.set_point_position(n_last, end_at)
+		for h in [minf(2.4, room * 0.45), minf(1.3, room * 0.4), minf(0.7, room * 0.3)]:
+			curve.set_point_in(n_last, Vector3(-h, 0.0, 0.0))
+			if _open(curve, open):
+				break
+			curve.set_point_in(n_last, was)
 	m["curve"] = curve
 	m["len"] = curve.get_baked_length()
 	m["carry"] = float(how.carry)
 	m["stay"] = float(how.stay)
 	m["run_clip"] = run_clip
-	m["beat0"] = 1.0 / (float(marks.v) * kh)
-	m["run_off"] = float(marks.off)
+	m["deck_clip"] = deck_clip
+	m["beat0"] = 1.0 / (float(deck.v) * kh)
+	m["run_off"] = float(deck.off)
 	# A man with a turn to make in his last strides is slowing for it by then:
 	# nobody takes a corner flat out a stride short of where he stops.
-	var brake := BRAKE
+	var brake := BRAKE * maxf(pace / RUN_SPEED, 1.0)
+	var brake0 := brake
 	var whole: float = m.len
 	var back := 0.5
 	while back < minf(4.0, whole - 1.0):
@@ -392,12 +479,14 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 		var d0 := here - curve.sample_baked(whole - back - 0.6, true)
 		var d1 := curve.sample_baked(minf(whole - back + 0.6, whole), true) - here
 		if d0.length() > 0.01 and d1.length() > 0.01 and absf(d0.angle_to(d1)) > deg_to_rad(20.0):
-			brake = clampf(2.0 * (back + TURN_EARLY) / (RUN_SPEED + V_END), BRAKE, BRAKE_LONG)
+			brake = clampf(2.0 * (back + TURN_EARLY) / (pace + V_END), brake0, BRAKE_LONG)
 		back += 0.3
 	m["brake"] = brake
-	m["kneels"] = ENDS[slot] == "kneel"
-	m["end_clip"] = _clip(e.rig, "idle_crouching_aiming" if m.kneels else "idle_aiming")
-	_plan_run(m, marks)
+	if not _plan_run(m, marks):
+		# (Too short a run for those strides to come out even: his rifle
+		# stays up, and he takes it in the short ones.)
+		_plan(m, slot, first, wait, edge, free, avoid, true)
+		return
 	m["t_arrive"] = float(m.t_land) + float(m.run)
 	var ahead := curve.sample_baked(minf(0.8, float(m.len)), true) - curve.sample_baked(0.0, true)
 	m["yaw_go"] = atan2(ahead.x, ahead.z) if ahead.length() > 0.05 else PI / 2
@@ -566,6 +655,20 @@ func _route(land: Vector3, to: Vector2i, edge: float, free: Callable) -> Curve3D
 	return curve
 
 
+## Is the end of a route clear, as it curves in: its last three metres?
+func _open(curve: Curve3D, free: Callable) -> bool:
+	var whole := curve.get_baked_length()
+	var d := maxf(whole - 3.0, 0.0)
+	var a := curve.sample_baked(d, true)
+	while d < whole:
+		d = minf(d + 0.3, whole)
+		var b := curve.sample_baked(d, true)
+		if not _clear(a, b, free):
+			return false
+		a = b
+	return true
+
+
 ## Can he run straight from `a` to `b`: is every tile his shoulders pass over
 ## free? (Off the near edge of the field is the landing ground: all free.)
 func _clear(a: Vector3, b: Vector3, free: Callable) -> bool:
@@ -660,15 +763,30 @@ static func _ease(u: float, from: float, to: float) -> float:
 ## brings his other foot up and stands. His run clip is played by the ground
 ## he has covered, not by the clock, so a boot that is down stays where it is
 ## at any pace, and counted back from that last boot, so it is the left.
-func _plan_run(m: Dictionary, marks: Dictionary) -> void:
+func _plan_run(m: Dictionary, marks: Dictionary) -> bool:
 	var kh: float = m.kh
 	var end := END_KNEEL if m.kneels else END_STAND
 	var reach := maxf(float(marks.toe) - float(END_TOE.get(m.end_clip, 0.5)), 0.05) * kh    # how far his hips come on over that boot
-	var v_end := minf(V_END, 2.2 * reach / end)
+	var v_end := minf(V_END, 1.1 * reach / end)
+	var stop: float = marks.stop
+	var flown := bool(marks.get("flown", false))
+	var aside := 0.0
+	m["last"] = 0.0
+	if flown:
+		reach = (LUNGE if m.kneels else LUNGE_STAND) * kh
+		v_end = (LUNGE_V if m.kneels else LUNGE_V_STAND) * kh
+		# (His right boot is where the stance has it once his hips have come
+		# on that far: so this is how far through its time down he stops.)
+		var stance: Vector2 = END_TOE_R.get(m.end_clip, Vector2(-0.2, -0.2))
+		var gone := (float(marks.toe_r) - stance.y - reach / kh) / float(marks.vr)
+		stop = float(marks.right) + clampf(gone, 0.1 * float(marks.plant), 0.9 * float(marks.plant))
+		aside = (float(marks.toe_rx) - stance.x) * kh
+		m["last"] = float(marks.vr) * (stop - float(marks.right)) * kh       # the ground he covers on that boot
+	m["over"] = Vector3(reach, 0.0, -aside)
 	var d_run := maxf(float(m.len) - reach, 0.0)
-	var cv := float(m.carry) * RUN_SPEED
+	var cv := float(m.carry) * float(m.pace)
 	var stay: float = m.stay
-	var top := RUN_SPEED
+	var top: float = m.pace
 	var brake: float = m.brake
 	var fixed := cv * stay + RUN_UP * (cv + top) * 0.5 + brake * (top + v_end) * 0.5
 	var cruise := 0.0
@@ -693,15 +811,18 @@ func _plan_run(m: Dictionary, marks: Dictionary) -> void:
 	# little to fit a whole number of them into the ground he has.
 	var v_clip := float(marks.v) * kh
 	var beat := 1.0
+	var cycle: float = marks.cycle
+	m["cycle"] = cycle
+	m["plant"] = float(marks.plant)
 	m["boot"] = ""
 	if m.style == "leap" and d_run > 2.0:
 		var steps := d_run / v_clip
 		var off := INF
 		for side in ["l", "r"]:
 			var strike := float(marks.left if side == "l" else marks.right)
-			var want := fposmod(float(marks.stop) - strike, RUN_CYCLE)
-			var n := roundf((steps - want) / RUN_CYCLE)
-			var b := (want + RUN_CYCLE * n) / steps
+			var want := fposmod(float(marks.stop) - strike, cycle)
+			var n := roundf((steps - want) / cycle)
+			var b := (want + cycle * n) / steps
 			if absf(b - 1.0) < off and b > 0.8 and b < 1.25:
 				off = absf(b - 1.0)
 				beat = b
@@ -709,21 +830,80 @@ func _plan_run(m: Dictionary, marks: Dictionary) -> void:
 	m["beat"] = beat / v_clip
 	m["fitb"] = beat
 	m["strikes"] = [float(marks.left), float(marks.right)]
-	m["run_stop"] = float(marks.stop)
-	# (That boot is down for about 0.15 s of the clip: until he has covered
-	# this much ground.)
+	m["run_stop"] = stop
+	# (That boot is down for `plant` of the clip: until he has covered this
+	# much ground.)
 	m["t_off"] = 0.0
 	m["lead"] = Vector3.ZERO
 	if m.boot != "":
 		var since := 0.0
-		while since < 0.6 and _run_at(m, since).x / v_clip < 0.15:
+		while since < 0.6 and _run_at(m, since).x / v_clip < float(marks.plant) + 0.01:
 			since += 0.01
 		m["t_off"] = since
+	# A sprint or a plain run has long strides, both boots off the ground for
+	# a good part of each. Played by the ground covered alone, a man getting
+	# under way would hang in the air between his first steps: so only a boot
+	# that is down is played by the ground under it, and the time between
+	# boots by the clock. Counted back from his last boot, as the others are,
+	# and that time in the air let out or taken in a little until he sets
+	# off from his landing on a boot that is under him.
+	m["steps"] = PackedFloat64Array()
+	if flown:
+		var n := int(ceil((float(m.t_stop) - stay) * STEP_HZ))
+		var speeds := PackedFloat64Array()
+		speeds.resize(n + 1)
+		for j in range(1, n + 1):
+			speeds[j] = _run_at(m, maxf(float(m.t_stop) - (float(j) - 0.5) / STEP_HZ, 0.0)).y
+		var left: float = marks.left
+		var right: float = marks.right
+		var plant: float = marks.plant
+		var beat_l := 1.0 / (float(marks.vl) * kh * STEP_HZ)
+		var beat_r := 1.0 / (float(marks.vr) * kh * STEP_HZ)
+		var pace: float = m.pace
+		var tab := PackedFloat64Array()
+		tab.resize(n + 1)
+		var found := false
+		for attempt in 21:
+			# (1, then a little either side of it, further each time.)
+			var k := 1.0 + 0.03 * float((attempt + 1) / 2) * (1.0 if attempt % 2 == 1 else -1.0)
+			var ph := stop
+			tab[0] = ph
+			for j in range(1, n + 1):
+				var v := speeds[j]
+				if fposmod(ph - left, cycle) < plant:
+					ph -= v * beat_l
+				elif fposmod(ph - right, cycle) < plant:
+					ph -= v * beat_r
+				else:
+					ph -= k * (1.0 + QUICK * (1.0 - clampf(v / pace, 0.0, 1.0))) / STEP_HZ
+				tab[j] = ph
+			var dl := fposmod(ph - left, cycle) / plant
+			var dr := fposmod(ph - right, cycle) / plant
+			if (dl >= float(SET_OFF[0]) and dl <= float(SET_OFF[1])) or (dr >= float(SET_OFF[0]) and dr <= float(SET_OFF[1])):
+				found = true
+				m["flight"] = k
+				break
+		if not found:
+			return false
+		m["steps"] = tab
 	# (A change of clip takes as long as the clip it changes to is slow: his
-	# run is blended in over the ground he covers in the first fifth of a
-	# second of it.)
+	# run is blended in over the clip he plays in the first fifth of a second
+	# of it.)
 	var go := float(m.t_go) - float(m.t_land)
-	m["go_blend"] = maxf((_run_at(m, go + 0.22).x - _run_at(m, go).x) * float(m.beat), 0.004)
+	if flown:
+		m["go_blend"] = maxf(_steps_at(m, go + 0.22).x - _steps_at(m, go).x, 0.004)
+	else:
+		m["go_blend"] = maxf((_run_at(m, go + 0.22).x - _run_at(m, go).x) * float(m.beat), 0.004)
+	return true
+
+
+## Where a flown run's clip is `since` seconds after landing, and how fast it
+## is playing: (seconds of clip, clip seconds a second).
+static func _steps_at(m: Dictionary, since: float) -> Vector2:
+	var tab: PackedFloat64Array = m.steps
+	var x := clampf((float(m.t_stop) - since) * STEP_HZ, 0.0, float(tab.size()) - 1.001)
+	var j := int(x)
+	return Vector2(lerpf(tab[j], tab[j + 1], x - float(j)), (tab[j] - tab[j + 1]) * STEP_HZ)
 
 
 ## A leaper's stride is let out or taken in to fit his ground, but a boot
@@ -736,12 +916,13 @@ static func _stride(m: Dictionary, lin: float) -> Vector2:
 	if absf(b - 1.0) < 0.004:
 		return Vector2(lin, 1.0)
 	var strikes: Array = m.strikes
-	var l := lin - fposmod(lin - float(strikes[0]), RUN_CYCLE)
-	var r := lin - fposmod(lin - float(strikes[1]), RUN_CYCLE)
+	var cycle: float = m.cycle
+	var l := lin - fposmod(lin - float(strikes[0]), cycle)
+	var r := lin - fposmod(lin - float(strikes[1]), cycle)
 	var from := maxf(l, r)                          # the boot that struck last
-	var h := minf(l, r) + RUN_CYCLE - from          # ... until the other does
+	var h := minf(l, r) + cycle - from              # ... until the other does
 	var u := lin - from
-	var down := minf(PLANT, h * 0.65)
+	var down := minf(float(m.plant), h * 0.65)
 	if u < down * b:
 		return Vector2(from + u / b, 1.0 / b)
 	var k := (h - down) / maxf(h - down * b, 0.01)
@@ -751,7 +932,7 @@ static func _stride(m: Dictionary, lin: float) -> Vector2:
 ## Where he is along it `since` seconds after landing, and how fast he is
 ## going: (metres, metres a second).
 static func _run_at(m: Dictionary, since: float) -> Vector2:
-	var cv := float(m.carry) * RUN_SPEED
+	var cv := float(m.carry) * float(m.pace)
 	var stay: float = m.stay
 	var top: float = m.top
 	var fit: float = m.fit
@@ -917,7 +1098,7 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			# His strides are counted back from the edge: his left boot comes
 			# down a stride short of it, and he goes off that boot, at a run.
 			var left := float(m.way) * (1.0 - u * u)
-			rig.drive_to(m.run_clip, float(m.run_off) - left * float(m.beat0), maxf(pace * float(m.beat0), 0.02), float(m.up_blend), 0.03)
+			rig.drive_to(m.deck_clip, float(m.run_off) - left * float(m.beat0), maxf(pace * float(m.beat0), 0.02), float(m.up_blend), 0.03)
 		elif style == "post":
 			# One step to the edge, and the next is into the air: his left
 			# boot stays where it stood, his right swings out over the sill.
@@ -991,7 +1172,12 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		# He ends it facing the enemy: his last strides bring him round, and
 		# his hips come on over his last boot that way.
 		var square := TrooperRig.ease(t, t_stop - BRAKE, t_stop)       # (in his last strides, however long he has been slowing)
-		var short: Vector3 = (m.cell as Vector3) - Vector3(float(m.reach), 0.0, 0.0)
+		var short: Vector3 = (m.cell as Vector3) - (m.over as Vector3)
+		if float(m.last) > 0.0:
+			# (Long strides: he is square to them by the time his last boot
+			# strikes, and it is not turned on.)
+			var into := float(m.d_run) - float(m.last)
+			square = TrooperRig.ease(run, into - RUN_IN, into)
 		p = p.lerp(p + short - curve.sample_baked(float(m.d_run), true), square)
 		var dir := curve.sample_baked(minf(run + 0.9, float(m.len)), true) - curve.sample_baked(maxf(run - 0.5, 0.0), true)
 		if dir.length() > 0.01:
@@ -1006,18 +1192,22 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 				# (A leaper's hips have come on over his first boot as his knee
 				# gave: he is that far ahead of his run, and gives it back over
 				# the next strides, his feet keeping to the ground he covers.)
-				var back := (m.lead as Vector3).length() * TrooperRig.ease(since, float(m.t_off), float(m.t_off) + 0.6)
-				var st := _stride(m, float(m.run_stop) - (float(m.d_run) - run + back) * float(m.beat))
-				rig.drive_to(m.run_clip, st.x, maxf(ra.y * float(m.beat) * st.y, 0.02), float(m.go_blend), 0.03)
+				if (m.steps as PackedFloat64Array).size() > 0:
+					var st := _steps_at(m, since)
+					rig.drive_to(m.run_clip, st.x, maxf(st.y, 0.02), float(m.go_blend), 0.03)
+				else:
+					var back := (m.lead as Vector3).length() * TrooperRig.ease(since, float(m.t_off), float(m.t_off) + 0.6)
+					var st := _stride(m, float(m.run_stop) - (float(m.d_run) - run + back) * float(m.beat))
+					rig.drive_to(m.run_clip, st.x, maxf(ra.y * float(m.beat) * st.y, 0.02), float(m.go_blend), 0.03)
 		else:
 			var u := (t - t_stop) / float(m.end)
-			p = short + Vector3(float(m.reach) * _settle(clampf(u, 0.0, 1.0), float(m.v_end) * float(m.end) / float(m.reach)), 0.0, 0.0)
+			p = short + (m.over as Vector3) * _settle(clampf(u, 0.0, 1.0), float(m.v_end) * float(m.end) / float(m.reach))
 			var t_up: float = m.t_up
 			if t < t_up or not m.kneels:
 				# Off his last boot: down on a knee with his rifle up, or his
 				# other foot brought up and standing. (His run all but stops
 				# under the change, or its feet would go on running.)
-				var rate := END_HOLD * maxf(_settle_rate(u, float(m.v_end) * float(m.end) / float(m.reach)), 0.06) if u < 1.0 else 1.0
+				var rate := END_HOLD * maxf(_settle_rate(u, LUNGE_IN if float(m.last) > 0.0 else float(m.v_end) * float(m.end) / float(m.reach)), 0.06) if u < 1.0 else 1.0
 				if t < length - 0.4:
 					rig.drive(m.end_clip, rate, END_HOLD * float(m.end))
 					rig.state = TrooperRig.CROUCH_AIM if m.kneels else TrooperRig.AIM
@@ -1041,7 +1231,9 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		# came down at his speed and was caught on a spring would be.
 		var lift0 := rig.foot_lift()
 		var natural := rig.bone_pos("pelvis").y - rig.global_position.y - lift0 * pin - minf(lift0, 0.0) * (1.0 - pin)
-		var need := natural - (float(m.h_on) - float(m.sink) * since * exp(-since / GIVE_TIME))
+		# (Once they have taken it they are his own again, as high as his run
+		# carries them.)
+		var need := natural - (float(m.h_on) + 0.2 * TrooperRig.ease(since, 0.3, 1.1) - float(m.sink) * since * exp(-since / GIVE_TIME))
 		if need > 0.004 and since < 1.5:
 			var was := [rig.bone_pos("l_toe"), rig.bone_pos("r_toe")]
 			var lo := 0.0
@@ -1076,6 +1268,23 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			if style == "leap" or int(m.i) % 3 == 1:
 				view.grunt(m.u, "heave", -5.0)
 
+	# A long-striding man ends on his right boot (see LUNGE): it stays where
+	# it is, and his hips go wherever that takes them as the stance comes in,
+	# until the last of it brings him onto his tile.
+	if float(m.last) > 0.0 and t >= t_land + float(m.t_stop) and t < float(m.t_up):
+		var toe := node.global_transform.affine_inverse() * rig.bone_pos("r_toe")
+		var turned := Basis(Vector3.UP, yaw) * Vector3(toe.x, 0.0, toe.z)
+		if not m.has("foot"):
+			m["foot"] = Vector3(p.x, 0.0, p.z) + turned
+		var u := (t - t_land - float(m.t_stop)) / float(m.end)
+		var held: Vector3 = (m.foot as Vector3) - turned
+		var home: Vector3 = m.cell
+		# (The change of clip shows a frame late: he is eased onto it.)
+		var on := TrooperRig.ease(u, 0.0, 0.2)
+		var w := TrooperRig.ease(u, 0.35, 1.0)
+		p.x = lerpf(lerpf(p.x, held.x, on), home.x, w)
+		p.z = lerpf(lerpf(p.z, held.z, on), home.z, w)
+
 	# ---- how high he is: his boots on what he stands on, or his hips on their arc
 	var hips := rig.bone_pos("pelvis").y - rig.global_position.y      # as he is posed this frame
 	var lift := rig.foot_lift() - sunk
@@ -1089,7 +1298,19 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 	node.rotation.y = yaw
 
 	# ---- his hands and his eyes
-	rig.one_hand = Vector3(0.04, -0.1, 1.0)
+	var way := Vector3(0.04, -0.1, 1.0)
+	if m.held == "trail":
+		# His rifle stays in the one hand from the door to his last boot:
+		# its muzzle goes down beside him as he drops, it swings with his
+		# arm as he runs, and it comes up into both as he stops.
+		var t_stop := t_land + float(m.t_stop)
+		if t > t_out:
+			single = 1.0 - TrooperRig.ease(t, t_stop + 0.06, t_stop + 0.06 + float(m.end))
+		elif style == "hop" or style == "leap":
+			single = TrooperRig.ease(t, t_out - 0.3, t_out)
+		var arm := node.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
+		way = way.lerp(TRAIL + Vector3(0.0, 0.0, TRAIL_SWING * arm.z), TrooperRig.ease(t, t_out + 0.08, t_land + 0.2))
+	rig.one_hand = way
 	rig.one_hand_w = single
 	if hold > 0.0:
 		if style == "post":

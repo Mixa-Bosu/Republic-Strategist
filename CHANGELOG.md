@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.97.1 (Dec 22): Not everyone runs with his rifle up
+Casper, on the landing: "I think its that they also all run out with their gun up, can we have some of them run out in a regular running pose or holding their gun differently".
+- **What it was.** All eight ran from the gunship to their tiles on the same clip: rifle at the shoulder, body turned side-on, short quick steps.
+- **Three ways to carry it now, by a man's place in the order.** The three who leap out at a run keep the rifle up at the shoulder, since they land in that stride. The three who jump from a crouch sprint in long strides with the rifle held low in front of them in both hands. The man off the door post and the man who drops off the sill run plainly, arms pumping, the rifle hanging in one hand at their side (it never leaves that hand from the door on), and the other hand comes back onto it as they stop. With two men or one, one sprints and one has it up.
+- **Each at his own pace:** the sprinters at 5.8 metres a second, the rifle-up men at 5.0, the plain runners at 4.6. They string out instead of moving as one.
+- **Long strides without skating.** In the two new runs both boots are off the ground for a good part of every stride, so the run can't simply be played by the ground covered. A boot that is down is moved by the ground under it (each boot at its own pace: the clips' left and right strides are not the same length), and the time in the air runs by the clock. A planted boot stays within about 5 cm of where it came down.
+- **They stop differently.** They brake onto the right boot, which stays where it lands, and step through over it onto the knee or up to a stand, the rifle coming up as they do. Their last metres are run straight at the enemy, so nobody turns on the spot at his tile.
+- **Fixed on the way:** every man's hips jumped 2 cm in one frame a second and a half after landing, and a man who jumped late stood bolt upright for two frames between his walk to the sill and his crouch.
+- Officers keep their pistol run. The landing is as long as it was (about 9 seconds near, 10.5 far).
+- For other code, in `scripts/battle/drop_off.gd`: `CARRY` (who carries how, by his place) and `CARRIES` (the clip and pace of each); `RUNS` holds each run clip's own marks now (cycle, strikes, time down, each boot's pace, where the right toe strikes); `_plan_run()` builds a long-striding man's step table backward from his stop (`_steps_at()` reads it) and says so if no table fits, and that man is planned again with his rifle up; `_open()` checks the straight run-in; `TRAIL` is where the one-handed rifle hangs.
+- Checked: every man measured every frame as in v0.94.3, on squads of one, two, three, seven and eight, with officers, on Anaxes, Felucia and Kamino, near and far tiles, skipped early and in mid-jump, and the classic ride. No errors, the closest two men come is 0.85 m (on the far tiles; about a metre on the near ones), every man ends on his tile, no boot under the ground. Pictures of each carry from a camera running alongside, side-on and from the front. The ground battle test on top of v0.97 (9 checks).
+- Casper's eye: judged from still frames and numbers again. Is the mix right (three up, three low in both hands, two in one hand), or should more of them run plainly? The first step out of the crouch and the last step to a stand are quick low steps; say if either looks like a shuffle.
+
 ## v0.97 (Dec 22): Droids stay hidden until you spot them
 Casper picked three ideas, "but lets work on A first, then B, then C". This is A.
 - **You see what your men see.** A clone sees 10 tiles, the scouts (Recon, Spotter, ARF, BARC) and snipers 13, everyone two more from high ground. Walls and hills are in the way. Ground nobody sees lies in a blue shade.
