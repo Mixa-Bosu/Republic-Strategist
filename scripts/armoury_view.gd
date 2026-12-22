@@ -449,7 +449,7 @@ func _name_row(e: Dictionary) -> Button:
 	b.custom_minimum_size = Vector2(0, 54)
 	b.set_meta("help", _about(e))
 	b.pressed.connect(func():
-		Sfx.play("ui_click", -8.0)
+		Sfx.play("ui_click")
 		_pick(e))
 	_rows[int(t.get("uid", -1))] = b
 	_light(b, false)

@@ -466,7 +466,7 @@ func set_doors(open: Array, states: Array = []) -> void:
 		tw.tween_property(top, "position:y", 1.3 if open[i] else 0.0, 0.3)
 		tw.tween_property(bottom, "position:y", -0.9 if open[i] else 0.0, 0.3)
 		if visible and open[i]:
-			Sfx.play_at("ui_click", top, -10.0)
+			Sfx.play_at("ui_click", top, 1.0)
 
 
 ## Droids your men can't see aren't drawn.
@@ -3307,7 +3307,7 @@ func _set_field_doors(open: Array, states: Array) -> void:
 			tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
 			tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
 		if visible and open[i]:
-			Sfx.play_at("ui_click", d.left, -10.0)
+			Sfx.play_at("ui_click", d.left, 1.0)
 
 
 # ---------------------------------------------------------------- props

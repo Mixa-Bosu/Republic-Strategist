@@ -12,12 +12,17 @@ const DIR := "res://assets/audio/sfx/"
 ## now the static's first rush is 3 dB under a voice at a cue's usual -6 and
 ## the key-up 3 under. Casper: "The static when Hunker contacts bastion is
 ## too loud", "same with the static during other scenes".)
-const VOLUME := {"ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0}
+## (ui_click, ui_confirm: v0.97.2. They stood 7 and 9 dB over a voice and more
+## than 20 over a space battle's guns and music, and "Got it" played both at
+## once. Casper: "The click sound in space battles, like when i click "got it"
+## for hunker is super loud". Now every click is 4 dB under a voice, so no
+## caller has to turn it down for itself.)
+const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
 ## holocall get radio_open.wav, a channel opening (a short rush of static that
 ## dies away inside two seconds; tools/cine_sfx.py).
-const ONCE := {"radio_static": "radio_open"}
+const ONCE := {"radio_static": "radio_open", "ui_back": "ui_click"}
 
 const MUSIC_DIR := "res://assets/audio/music/"
 ## Your own music for your ears only (Casper, Dec 18): a file named after a
@@ -77,9 +82,39 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
+	if name in CLICKS and not _one_click(name, p):
+		p.free()
+		return
 	root.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+## One press, one sound: a button clicks by itself, and what it does often
+## chimes as well. Within PRESS ms (or a few slow frames) the chime takes the
+## click's place, and anything else that would come on top is dropped.
+const CLICKS := ["ui_click", "ui_confirm"]
+const PRESS := 80
+const PRESS_FRAMES := 4
+static var _click: AudioStreamPlayer
+static var _click_at := -1000
+static var _click_frame := -1000
+static var _click_name := ""
+
+
+static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
+	var now := Time.get_ticks_msec()
+	var frame := Engine.get_process_frames()
+	if now - _click_at < PRESS or frame - _click_frame <= PRESS_FRAMES:
+		if name == _click_name or _click_name == "ui_confirm":
+			return false
+		if _click != null and is_instance_valid(_click):
+			_click.queue_free()
+	_click = p
+	_click_at = now
+	_click_frame = frame
+	_click_name = name
+	return true
 
 
 ## Plays a sound from a spot in the 3D world.
@@ -265,6 +300,10 @@ static var _music_tw: Tween
 static func _fade_music(p: AudioStreamPlayer, volume_db: float, secs: float) -> void:
 	if _music_tw != null and _music_tw.is_valid():
 		_music_tw.kill()
+	if _held:                    # (its turn comes when the scene is over)
+		p.volume_db = -60.0
+		p.stream_paused = true
+		return
 	_music_tw = p.create_tween()
 	secs = maxf(secs, 0.05)
 	if p.volume_db > -50.0:
@@ -285,6 +324,33 @@ static func music_level(volume_db: float, secs: float = 2.0) -> void:
 	_music_fade = secs
 	if _music != null and is_instance_valid(_music) and _music.is_inside_tree():
 		_fade_music(_music, volume_db, secs)
+
+
+static var _held := false
+
+
+## A story scene plays a song of its own, or wants quiet: the game's music
+## steps out, and waits where it was until the scene is over (v0.97.2). They
+## used to play on top of each other: the title's song ran all through the
+## opening (Casper: "After the ship leaves after rescuing me, I can hear two
+## songs at once"), and the hub's under every scene with a cue. Music asked
+## for meanwhile waits too.
+static func hold_music(on: bool) -> void:
+	if on == _held:
+		return
+	_held = on
+	if _music == null or not is_instance_valid(_music) or not _music.is_inside_tree():
+		return                   # (one that is about to start asks for itself: _fade_music)
+	if not on:
+		_music.stream_paused = false
+		_fade_music(_music, _music_db, 2.0)
+		return
+	if _music_tw != null and _music_tw.is_valid():
+		_music_tw.kill()
+	var p := _music
+	_music_tw = p.create_tween()
+	_music_tw.tween_property(p, "volume_db", -60.0, 1.0)
+	_music_tw.tween_callback(func(): p.stream_paused = true)
 
 
 # ---------------------------------------------------------------- battle music

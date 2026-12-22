@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.97.2 (Dec 22): One song at a time, and quieter clicks
+- Casper: "After the ship leaves after rescuing me, I can hear two songs at once". The title screen's song never stopped when a new campaign began, so it ran under the whole opening, and the hub's did the same under every story scene with music of its own. Now a scene's song has the stage to itself: whatever was playing fades out over a second, waits, and comes back when the scene is over. A scene that asks for silence gets it. Leaving for the title screen in the middle of a scene ends the scene's song too (it used to play on).
+- Casper: "The click sound in space battles, like when i click "got it" for hunker is super loud". Every click in the game was 7 to 9 dB over a clone's voice, and "Got it" played two sounds at once. They are now 4 dB under a voice everywhere, and one press makes one sound. The two numbers are `ui_click` and `ui_confirm` in `VOLUME`, at the top of `scripts/sfx.gd`.
+- Standing a squadron down, or asking for one you can't have, was meant to make a sound whose file never existed. It clicks now.
+- Checked by test: the title, the opening from start to end, the hub, two side story scenes, one right after a won battle, and an exit to the title mid-scene. Two songs at once: never (before: in every scene).
+
 ## v0.97.1 (Dec 22): Not everyone runs with his rifle up
 Casper, on the landing: "I think its that they also all run out with their gun up, can we have some of them run out in a regular running pose or holding their gun differently".
 - **What it was.** All eight ran from the gunship to their tiles on the same clip: rifle at the shoulder, body turned side-on, short quick steps.

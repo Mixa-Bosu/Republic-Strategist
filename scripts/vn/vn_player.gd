@@ -261,6 +261,12 @@ func _build() -> void:
 
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
+	# However the scene ends (played out, or left for the title screen or a
+	# save), its song ends with it and the game's own comes back.
+	visibility_changed.connect(func():
+		if not visible:
+			_music.stop()
+			Sfx.hold_music(false))
 
 
 ## A full-screen sheet of colour over the stage.
@@ -462,7 +468,6 @@ func _advance() -> void:
 func _finish() -> void:
 	_hush()
 	_holo = []
-	_music.stop()
 	_clear_stage()
 	hide()
 	finished.emit()
@@ -1236,22 +1241,30 @@ static func _streak() -> Texture2D:
 	return _streak_tex
 
 
+## A scene's [music ...]: one song at a time, so the title's or the hub's
+## steps out until the scene is over. [music stop] is silence.
 func _play_music(name: String) -> void:
 	if name == "stop":
 		_music.stop()
+		Sfx.victory_over()
+		Sfx.hold_music(true)
 		return
-	Sfx.victory_over()      # (a battle just won: its fanfare doesn't play over the scene's own music)
 	# A cue the music table gives to one of Luis Humanoide's tracks (data/music.json).
 	var given := Sfx.story_stream(name)
 	if given != null:
-		_music.stream = given
-		_music.play()
+		_own_song(given)
 		return
 	for ext in [".ogg", ".mp3", ".wav"]:
 		if ResourceLoader.exists(AUDIO_DIR + name + ext):
-			_music.stream = load(AUDIO_DIR + name + ext)
-			_music.play()
+			_own_song(load(AUDIO_DIR + name + ext))
 			return
+
+
+func _own_song(s: AudioStream) -> void:
+	Sfx.victory_over()      # (a battle just won: its fanfare doesn't come back after the scene)
+	Sfx.hold_music(true)
+	_music.stream = s
+	_music.play()
 
 
 static func _find_texture(base: String) -> Texture2D:

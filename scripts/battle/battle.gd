@@ -3647,7 +3647,7 @@ func _click(c: Vector2i) -> void:
 					fire()
 				elif shot_info(selected, u).ok:
 					target = u
-					Sfx.play("ui_click", -8.0)
+					Sfx.play("ui_click")
 					_refresh_ui()
 			elif not u.is_empty() and u.side == Game.REPUBLIC:
 				select(u)
@@ -3699,7 +3699,7 @@ func _click_util(c: Vector2i, u: Dictionary) -> void:
 			fire()
 		else:
 			target = u
-			Sfx.play("ui_click", -8.0)
+			Sfx.play("ui_click")
 			_refresh_ui()
 	elif u.side == Game.REPUBLIC and kind == "enemy":
 		select(u)
@@ -3765,7 +3765,7 @@ func begin_shoot(t := {}) -> void:
 		return
 	mode = "shoot"
 	target = t if not t.is_empty() and list.has(t) else list[0]
-	Sfx.play("ui_click", -6.0)
+	Sfx.play("ui_click")
 	if not deck.is_empty():
 		view.focus(target.cell)
 	_refresh_ui()
@@ -3791,7 +3791,7 @@ func next_target(step := 1) -> void:
 	target = list[(i + step + list.size()) % list.size()]
 	if not deck.is_empty():
 		view.focus(target.cell)
-	Sfx.play("ui_click", -8.0)
+	Sfx.play("ui_click")
 	_refresh_ui()
 
 
@@ -3806,7 +3806,7 @@ func begin_overwatch() -> void:
 	mode = "overwatch"
 	target = {}
 	ow_angle = ow_default(selected)
-	Sfx.play("ui_click", -6.0)
+	Sfx.play("ui_click")
 	_refresh_ui()
 
 
@@ -3862,7 +3862,7 @@ func begin_util(slot := 0) -> void:
 		var list := util_targets(selected)
 		if not list.is_empty():
 			target = list[0]
-	Sfx.play("ui_click", -6.0)
+	Sfx.play("ui_click")
 	_refresh_ui()
 
 

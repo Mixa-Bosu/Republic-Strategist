@@ -41,7 +41,7 @@ func step(delta: float, moved: float, free_mouse: bool, busy: bool) -> void:
 		_step = at
 		_left = LAST_LINE
 		_line = Speech.type_out(text, "minks", String(STEPS[at][1]), {"radio": true})
-		Sfx.play("ui_confirm", -6.0)
+		Sfx.play("ui_confirm")
 	_line.tick(delta)
 	_far += moved
 	_left -= delta

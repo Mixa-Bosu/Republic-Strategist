@@ -1244,7 +1244,7 @@ func enter_table() -> void:
 	_pitch = clampf(_pitch, 40.0, 70.0)
 	_start_glide()
 	_update_camera()
-	Sfx.play("ui_confirm", -8.0)
+	Sfx.play("ui_confirm")
 
 
 ## Step back from the table and walk again, on the side you were looking from.
@@ -1373,11 +1373,11 @@ func ride_lift(to: String) -> void:
 	if _lifting or not walking:
 		return
 	if lift_locked():
-		Sfx.play("ui_click", -8.0)
+		Sfx.play("ui_click")
 		toast("Lift locked: the Bastion's crew are running checks.")
 		return
 	if not _decks.has(to) and to != "hub":
-		Sfx.play("ui_click", -8.0)
+		Sfx.play("ui_click")
 		toast("Hangar deck sealed for now.")
 		return
 	var from: Dictionary = _lift_of(_deck)
@@ -1385,7 +1385,7 @@ func ride_lift(to: String) -> void:
 	if from.is_empty() or dest.is_empty():
 		return
 	if not _roam.give_lift(_deck, to):
-		Sfx.play("ui_click", -8.0)
+		Sfx.play("ui_click")
 		toast("%s has the lift. Give him a second." % Cast.short_of(_roam.lift_rider()))
 		return
 	_lifting = true
@@ -1953,7 +1953,7 @@ func open_desk() -> void:
 		return
 	_desk.open()
 	_desk_view(true)
-	Sfx.play("ui_confirm", -8.0)
+	Sfx.play("ui_confirm")
 
 
 func _desk_view(on: bool) -> void:
@@ -3659,7 +3659,7 @@ class _Row extends PanelContainer:
 	func _gui_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
-			Sfx.play("ui_click", -6.0)
+			Sfx.play("ui_click")
 			pressed.emit()
 
 

@@ -44,7 +44,7 @@ func open(a: Dictionary) -> void:
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.15)
-	Sfx.play("ui_confirm", -6.0)
+	Sfx.play("ui_confirm")
 
 
 func close() -> void:
@@ -167,7 +167,7 @@ func _pick(order: String) -> void:
 	if army.is_empty() or why_not(army, order) != "":
 		return
 	var a := army
-	Sfx.play("ui_click", -4.0)
+	Sfx.play("ui_click")
 	close()
 	chosen.emit(a, order)
 

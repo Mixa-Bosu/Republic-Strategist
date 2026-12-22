@@ -216,7 +216,7 @@ func set_charge(i: int, on: bool) -> void:
 	tw.tween_callback(func():
 		lamp.visible = true
 		light.light_energy = 2.2
-		Sfx.play_at("ui_click", c, -14.0, 0.0, 2.2))
+		Sfx.play_at("ui_click", c, -3.0, 0.0, 2.2))
 	tw.tween_interval(0.12)
 	tw.tween_callback(func():
 		lamp.visible = false
