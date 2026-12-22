@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.94.2 (Dec 22): Admiral Jorgensen
+Casper: "try find a model for an admiral, if not, yeah just give him clone armour and no helmet". About 65 searches found no officer we may use, so it's clone armour.
+- **He has a face now.** In the Bastion's hangar he stands across from Minks as a live model instead of the drawn stand-in: grey hair and beard, grey brows, a lined face, no helmet.
+- **His uniform is High Command's, an admiral's cut of it:** the Navy's in a deeper blue, gold where Tallis has silver, four rings on the cuffs, a pauldron, and a rank plate on his chest with three red and three blue tiles.
+- For other code: `Cast.GUESTS.jorgensen`, kit `hc_admiral`. A kit's own `<tex>hair` and `<tex>face_clone` sheets give a man his own hair colour and skin.
+- Checked: the opening and the sabotage played from start to end, and him from every side.
+
 ## v0.94.1 (Dec 22): Up on his feet without a slide
 - A man who gets up off the ground (revived, or thrown over by a blast) slid most of a metre back to the ring under him once he stood. The ring goes with him now and he walks back to his place.
 - Checked: 36 men thrown by blasts and 10 dragged, all of them end up where they should; a whole fight on Felucia without errors.
