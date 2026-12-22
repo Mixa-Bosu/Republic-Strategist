@@ -25,10 +25,10 @@ const SEAT_OF := {
 }
 
 ## map: a picture in DIR, or a world or kind PlanetGlobe can paint. size: how
-## many degrees across half of it is. ring: [inner, outer, tilt, colour].
+## many degrees across half of it is. ring: as in RINGS.
 const SIGHTS := {
 	"naboo": [{"map": "ganymede", "at": Vector2(21, -12), "size": 2.4}, {"map": "europa", "at": Vector2(33, -20), "size": 1.0}],
-	"coruscant": [{"map": "callisto", "at": Vector2(17, -11), "size": 1.5}, {"map": "ganymede", "at": Vector2(30, -15), "size": 0.9}],
+	"coruscant": [{"map": "callisto", "at": Vector2(34, -10), "size": 1.5}, {"map": "ganymede", "at": Vector2(13, -9), "size": 0.9}],
 	"mustafar": [{"map": "jupiter", "at": Vector2(26, -11), "size": 9.0, "far": 900.0}],
 	"nar_shaddaa": [{"map": "nal_hutta", "at": Vector2(20, -17), "size": 15.0, "far": 760.0}],
 	"nal_hutta": [{"map": "nar_shaddaa", "at": Vector2(17, -14), "size": 3.0}],
@@ -46,17 +46,17 @@ const SIGHTS := {
 	"lothal": [{"map": "europa", "at": Vector2(10, -15), "size": 1.7}, {"map": "ganymede", "at": Vector2(27, -11), "size": 1.1}],
 	"felucia": [{"map": "io", "at": Vector2(22, -13), "size": 1.5}],
 	"christophsis": [{"map": "europa", "at": Vector2(-22, -12), "size": 2.0}],
-	"mygeeto": [{"map": "saturn", "at": Vector2(24, -9), "size": 5.0, "far": 900.0}],
-	"muunilinst": [{"map": "ringed_violet", "at": Vector2(22, -16), "size": 8.0, "far": 900.0}],
+	"mygeeto": [{"map": "saturn", "at": Vector2(24, -10), "size": 4.4, "far": 900.0, "ring": {"reach": [1.25, 2.25], "lean": Vector2(-20, 24), "cols": ["e0cfa4", "8c7a58"]}}],
+	"muunilinst": [{"map": "ringed_violet", "at": Vector2(23, -16), "size": 5.6, "far": 900.0, "ring": {"reach": [1.35, 2.3], "lean": Vector2(15, 26), "cols": ["c8a8b4", "6c5470"]}}],
 	"saleucami": [{"map": "pluto", "at": Vector2(17, -15), "size": 2.8}],
-	"florrum": [{"map": "io", "at": Vector2(-20, -13), "size": 1.2}],
+	"florrum": [{"map": "io", "at": Vector2(-32, -11), "size": 1.2}],
 	"serenno": [{"map": "callisto", "at": Vector2(23, -14), "size": 1.7}],
 	"raxus": [{"map": "ganymede", "at": Vector2(-19, -12), "size": 1.3}],
 	"bothawui": [{"map": "pluto", "at": Vector2(-18, -11), "size": 1.4}, {"map": "callisto", "at": Vector2(-28, -19), "size": 1.0}],
 	"ylesia": [{"map": "jupiter", "at": Vector2(24, -14), "size": 6.0, "far": 900.0}],
 	"toydaria": [{"map": "pluto", "at": Vector2(20, -12), "size": 1.5}],
-	"chandrila": [{"map": "ganymede", "at": Vector2(-18, -13), "size": 2.4}, {"map": "europa", "at": Vector2(-29, -19), "size": 1.2}],
-	"corporate_hub": [{"map": "callisto", "at": Vector2(18, -13), "size": 2.0}, {"map": "io", "at": Vector2(29, -18), "size": 1.1}],
+	"chandrila": [{"map": "ganymede", "at": Vector2(-30, -13), "size": 2.4}, {"map": "europa", "at": Vector2(-23, -9.5), "size": 1.2}],
+	"corporate_hub": [{"map": "callisto", "at": Vector2(13, -10), "size": 2.0}, {"map": "io", "at": Vector2(33, -11), "size": 1.1}],
 	"kuat": [{"map": "ganymede", "at": Vector2(-25, -9), "size": 1.4}],
 	"ord_mantell": [{"map": "ganymede", "at": Vector2(20, -12), "size": 1.6}, {"map": "io", "at": Vector2(29, -16), "size": 1.0}],
 }
@@ -67,6 +67,28 @@ const RINGS := {
 	"christophsis": {"reach": [1.45, 1.95], "lean": Vector2(27, 30), "cols": ["a8e4ea", "4c8ca8"]},
 	"saleucami": {"reach": [1.4, 2.3], "lean": Vector2(17, 24), "cols": ["cbb8c0", "7c6470"]},
 	"muunilinst": {"reach": [1.5, 1.85], "lean": Vector2(14, -28), "cols": ["d8dce0", "8894a0"]},
+}
+
+## Stations that hang near a world (models in DIR). at and far: where, as for
+## the moons but near enough to pass by. size: how long it is. turn: how it
+## stands, in degrees. spin: degrees a second it goes round itself.
+const STATIONS := {
+	"kuat": [{"model": "dock_frame", "at": Vector2(13, -14), "far": 165.0, "size": 64.0, "turn": Vector3(8, 28, 4)},
+		{"model": "dock_frame", "at": Vector2(-19, -13), "far": 250.0, "size": 64.0, "turn": Vector3(-6, -40, -3)},
+		{"model": "dock_frame", "at": Vector2(33, -17), "far": 215.0, "size": 60.0, "turn": Vector3(4, 80, 0)}],
+	"corellia": [{"model": "dock_frame", "at": Vector2(-22, -24), "far": 165.0, "size": 54.0, "turn": Vector3(10, -32, -5)},
+		{"model": "station_xq6", "at": Vector2(-7, -14), "far": 230.0, "size": 24.0, "turn": Vector3(6, 20, 0), "spin": 0.5}],
+	"coruscant": [{"model": "station_disc", "at": Vector2(23, -18), "far": 165.0, "size": 74.0, "turn": Vector3(-10, 0, 7), "spin": 0.7},
+		{"model": "station_xq6", "at": Vector2(7, -13), "far": 220.0, "size": 24.0, "turn": Vector3(5, 50, 0), "spin": -0.5}],
+	"chandrila": [{"model": "station_disc", "at": Vector2(-14, -18), "far": 185.0, "size": 74.0, "turn": Vector3(-8, 0, -9), "spin": 0.7}],
+	"nar_shaddaa": [{"model": "station_rings", "at": Vector2(-3, -17), "far": 165.0, "size": 36.0, "turn": Vector3(12, 40, 8), "spin": 0.6}],
+	"ord_mantell": [{"model": "station_rings", "at": Vector2(17, -18), "far": 175.0, "size": 40.0, "turn": Vector3(-10, 0, 14), "spin": 0.6}],
+	"muunilinst": [{"model": "station_wheel", "at": Vector2(4, -15), "far": 175.0, "size": 34.0, "turn": Vector3(8, 35, -6), "spin": 0.4}],
+	"corporate_hub": [{"model": "station_wheel", "at": Vector2(24, -18), "far": 165.0, "size": 38.0, "turn": Vector3(-6, -30, 8), "spin": 0.4}],
+	"florrum": [{"model": "station_fuel", "at": Vector2(-21, -17), "far": 185.0, "size": 36.0, "turn": Vector3(6, 30, 5), "spin": 0.4}],
+	"ylesia": [{"model": "station_fuel", "at": Vector2(-1, -17), "far": 185.0, "size": 34.0, "turn": Vector3(-5, -50, 4), "spin": 0.4}],
+	"anaxes": [{"model": "station_xq6", "at": Vector2(17, -14), "far": 150.0, "size": 34.0, "turn": Vector3(6, 15, -4), "spin": 0.5}],
+	"carida": [{"model": "station_xq6", "at": Vector2(-15, -13), "far": 170.0, "size": 34.0, "turn": Vector3(6, 70, 4), "spin": 0.5}],
 }
 
 const MAPPED := "
@@ -126,6 +148,7 @@ void fragment() {
 "
 
 static var _maps := {}
+static var _asked := {}            ## files being read ahead, on another thread
 
 
 static func seat(pid: String) -> Dictionary:
@@ -158,18 +181,88 @@ static func make(pid: String) -> Node3D:
 			continue
 		orb.position = way(e.at) * far
 		root.add_child(orb)
+		if e.has("ring"):
+			var band := _ring(e.ring, far * tan(deg_to_rad(float(e.size))), sun)
+			band.position = orb.position
+			root.add_child(band)
+	for e in STATIONS.get(pid, []):
+		var st := station(String(e.model), float(e.size))
+		if st == null:
+			continue
+		st.position = way(e.at) * float(e.far)
+		st.rotation_degrees = e.get("turn", Vector3.ZERO)
+		st.set_meta("spin", deg_to_rad(float(e.get("spin", 0.0))))
+		root.add_child(st)
 	return root
 
 
-static func _texture(map: String) -> Texture2D:
+## The stations go round slowly.
+static func drift(root: Node3D, dt: float) -> void:
+	for n in root.get_children():
+		var spin: float = n.get_meta("spin", 0.0)
+		if spin != 0.0:
+			n.rotate_object_local(Vector3.UP, spin * dt)
+
+
+## A station from DIR, its middle at zero and its longest side this long, or
+## null while we have none by that name.
+static func station(model: String, size: float) -> Node3D:
+	var scene := _read(DIR + model + ".glb") as PackedScene
+	if scene == null:
+		return null
+	var root := Node3D.new()
+	root.name = model
+	var body: Node3D = scene.instantiate()
+	var box := AABB()
+	var first := true
+	for m in body.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var up: Node = m
+		while up != body and up is Node3D:
+			xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		var b: AABB = xf * (m as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var k := size / maxf(0.001, box.get_longest_axis_size())
+	body.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), -box.get_center() * k)
+	root.add_child(body)
+	return root
+
+
+## Reads this world's maps and stations ahead while a cutscene plays, so the
+## battle opens without a stop.
+static func fetch(pid: String) -> void:
+	var files := [String(PlanetGlobe.WORLDS.get(pid, {}).get("found", "")) + ".jpg"]
+	for e in SIGHTS.get(pid, []):
+		files.append(String(e.map) + ".jpg")
+	for e in STATIONS.get(pid, []):
+		files.append(String(e.model) + ".glb")
+	for f in files:
+		var path: String = DIR + f
+		if not _asked.has(path) and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_asked[path] = true
+
+
+static func _read(path: String) -> Resource:
+	if _asked.erase(path):
+		return ResourceLoader.load_threaded_get(path)
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+## A flat map from DIR, or null while we have none by that name.
+static func texture(map: String) -> Texture2D:
+	if map == "":
+		return null
 	if not _maps.has(map):
-		var path := DIR + map + ".jpg"
-		_maps[map] = load(path) if ResourceLoader.exists(path) else null
+		_maps[map] = _read(DIR + map + ".jpg")
 	return _maps[map]
 
 
 static func _orb(map: String, radius: float, to_us: Vector3, sun: Vector3) -> Node3D:
-	var tex := _texture(map)
+	var tex := texture(map)
 	if tex == null:
 		if map in ["jupiter", "saturn", "ringed_violet"]:
 			return null

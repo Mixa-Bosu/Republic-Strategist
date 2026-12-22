@@ -823,6 +823,8 @@ func _open_space(key: String) -> void:
 	room.visible = false
 	if _alert:
 		_alert.hide()
+	if Game.battles[key].planet:
+		WorldSights.fetch(String(Game.battles[key].get("pid", "")))
 	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
 	# command of a battle, a short cutscene made from the ships really in it.
 	# The company's theme fades in over it and sinks when you take command.

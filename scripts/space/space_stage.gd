@@ -128,3 +128,5 @@ func frame(cam: Camera3D, dt: float) -> void:
 	_dust_mat.set_shader_parameter("cam", cam.global_position)
 	if planet:
 		planet.drift(dt)
+	if _sights:
+		WorldSights.drift(_sights, dt)

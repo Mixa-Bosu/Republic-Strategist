@@ -27,6 +27,9 @@ const DRIFT_MAX := 0.38
 ##   cracks  crevasses in the ice
 ##   cover, swirl, bands: its clouds            haze    how thick the air looks
 ##   great   1 = one great storm that always faces us
+##   found   a flat map in assets/space/orbit in place of its colours (fade: how
+##           much of its own colour to take out, tint and lift: what to multiply
+##           it by, relief: how rough it stands, found_turn: degrees round)
 ##   roll    any word: rolls the dice again for its lands and clouds
 ##   glint   how much its seas throw the sun back (1 unless told)
 const KINDS := {
@@ -83,18 +86,18 @@ const WORLDS := {
 	"ylesia": {"kind": "ocean", "sea": 0.72, "low": "3c6a34", "low2": "5c7a3c", "cover": 0.5, "swirl": 0.5},
 	"toydaria": {"kind": "jungle", "sea": 0.38, "deep": "1c2c28", "low": "50583a", "low2": "3c4a34", "air": "b4cca0"},
 	"kamino": {"kind": "ocean", "sea": 1.0, "cover": 0.92, "great": 1.0},
-	"tatooine": {"kind": "desert", "cover": 0.12},
-	"geonosis": {"kind": "desert", "low": "a85a34", "low2": "8a4426", "high": "6c3420", "peak": "c88a5c", "mesas": 0.38, "cloud": "f0c8a4", "air": "ff9a68", "cover": 0.24},
+	"tatooine": {"kind": "desert", "found": "venus", "fade": 0.62, "tint": "ffd9a8", "lift": 1.5, "relief": 0.008, "cover": 0.12},
+	"geonosis": {"kind": "desert", "found": "mars", "tint": "ffe2c4", "lift": 1.12, "low": "a85a34", "low2": "8a4426", "high": "6c3420", "peak": "c88a5c", "mesas": 0.38, "cloud": "f0c8a4", "air": "ff9a68", "cover": 0.24},
 	"florrum": {"kind": "desert", "low": "9a8a5a", "low2": "7a6a44", "high": "5e5038", "peak": "b0a47c", "pits": 0.4, "air": "e0d0a0"},
-	"ryloth": {"kind": "desert", "low": "9a6a48", "low2": "6e5a3c", "high": "5e4434", "peak": "b89a7c", "sea": 0.1, "shoal": "4c6a68", "rough": 0.9, "cover": 0.3, "air": "e8c0a0"},
-	"saleucami": {"kind": "rock", "low": "8c6e78", "low2": "a08a78", "high": "6a5460", "pits": 0.9, "sea": 0.15, "air": "d8b8d0"},
+	"ryloth": {"kind": "desert", "found": "beta_hydri", "fade": 0.3, "tint": "ffc49c", "lift": 1.75, "relief": 0.006, "low": "9a6a48", "low2": "6e5a3c", "high": "5e4434", "peak": "b89a7c", "sea": 0.1, "shoal": "4c6a68", "rough": 0.9, "cover": 0.3, "air": "e8c0a0"},
+	"saleucami": {"kind": "rock", "found": "afroditi", "fade": 0.62, "tint": "ffc8d4", "lift": 1.35, "relief": 0.007, "low": "8c6e78", "low2": "a08a78", "high": "6a5460", "pits": 0.9, "sea": 0.15, "air": "d8b8d0"},
 	"utapau": {"kind": "rock", "low": "8c8470", "low2": "a49a80", "high": "6c6252", "pits": 0.8, "mesas": 0.3, "sea": 0.05},
 	"ord_mantell": {"kind": "rock", "sea": 0.34, "low": "7c6c4c", "low2": "5c6442", "cities": 0.2},
 	"mandalore": {"kind": "rock", "low": "8c8472", "low2": "726e60", "high": "686054", "peak": "b0a898", "cover": 0.3, "sea": 0.04, "pits": 0.5, "cities": 0.12, "air": "c4d0d8"},
 	"bothawui": {"kind": "green", "sea": 0.4, "low": "5c7034", "low2": "8a7a44", "cities": 0.35},
 	"brentaal": {"kind": "rock", "sea": 0.3, "cities": 0.5, "low": "7a7456"},
 	"ilum": {"kind": "ice"},
-	"mygeeto": {"kind": "ice", "glow": 0.5, "light": "a8d8ff", "low": "9ab0c0", "low2": "7a90a8", "cities": 0.2, "cover": 0.5},
+	"mygeeto": {"kind": "ice", "found": "tundra", "found_turn": 280.0, "tint": "e4f2ff", "lift": 1.35, "relief": 0.007, "glow": 0.5, "light": "a8d8ff", "low": "9ab0c0", "low2": "7a90a8", "cities": 0.2, "cover": 0.5},
 	"muunilinst": {"kind": "green", "sea": 0.62, "low": "4c5c44", "low2": "6c7460", "cities": 0.4, "air": "90b8d8"},
 	"christophsis": {"kind": "ice", "ice": 0.05, "deep": "0c2c4c", "shoal": "3a84a8", "low": "4c7c94", "low2": "6a98a8", "high": "84b4c0", "peak": "c8f0f4", "glow": 0.8, "light": "7ff0ff", "sea": 0.3, "cover": 0.36, "air": "80e0f0"},
 	"umbara": {"kind": "dark", "roll": "b"},
@@ -278,6 +281,18 @@ uniform vec4 low2 : source_color;
 uniform vec4 high : source_color;
 uniform vec4 peak : source_color;
 uniform vec4 light : source_color;    // of the cities, the lava or the glow
+uniform sampler2D found : filter_linear_mipmap, repeat_enable;   // a flat map of a real world, in place of the colours
+uniform float has_found = 0.0;
+uniform mat3 found_turn = mat3(1.0);
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float fade = 0.0;     // how much of the map's own colour to take out
+uniform float lift = 1.0;
+uniform float relief = 0.012;  // how high the map's light ground stands
+
+vec3 found_at(vec3 n, float soft) {
+	vec3 q = found_turn * n;
+	return textureLod(found, vec2(atan(q.x, q.z) / 6.2831853 + 0.5, acos(clamp(q.y, -1.0, 1.0)) / 3.1415927), soft).rgb;
+}
 
 float craters(vec3 p, float f) {
 	float h = 0.0;
@@ -321,6 +336,14 @@ void fragment() {
 	float hb = ground(normalize(n + b * e), 9);
 	bool wet = h < 0.0 && sea > 0.02;
 	vec3 slope = wet ? vec3(0.0) : (a * (ha - h) + b * (hb - h)) / e * 0.03;
+	if (has_found > 0.5) {
+		// Light ground stands higher than dark: enough to give a photo relief.
+		float f = 0.003;
+		vec3 grey = vec3(0.35, 0.45, 0.2);
+		float at = dot(found_at(n, 1.0), grey);
+		vec3 lean = a * (dot(found_at(normalize(n + a * f), 1.0), grey) - at) + b * (dot(found_at(normalize(n + b * f), 1.0), grey) - at);
+		slope = slope * 0.45 + lean / f * relief;
+	}
 	vec3 bump = normalize(n - slope);
 	float steep = clamp(length(slope) * 1.1, 0.0, 1.0);
 	float lat = abs(dot(n, axis));
@@ -342,6 +365,10 @@ void fragment() {
 	c = mix(c, high.rgb, smoothstep(0.24, 0.55, up + steep * 0.18));
 	c = mix(c, peak.rgb, smoothstep(0.60, 1.0, up + 0.35 * fbm(p * 6.0 + 9.0, 6)));
 	if (mesas > 0.0) { c *= 1.0 + mesas * 0.12 * sin(h * 60.0 + fbm(p * 5.0, 3) * 4.0); }
+	if (has_found > 0.5) {
+		vec3 own = found_at(n, 0.0);
+		c = mix(own, vec3(dot(own, vec3(0.35, 0.5, 0.15))), fade) * tint.rgb * lift * (0.84 + 0.32 * (fbm(p * 30.0, 6) + 0.5));
+	}
 	float water = 0.0;
 	if (wet) {
 		float dep = clamp(-h * 3.2, 0.0, 1.0);
@@ -521,6 +548,8 @@ static func look_of(pid: String) -> Dictionary:
 	var kind: String = pid if KINDS.has(pid) else own.get("kind", BY_LAND.get(land, "green"))
 	var out: Dictionary = KINDS[kind].duplicate()
 	out.merge(own, true)
+	if WorldSights.texture(String(out.get("found", ""))):
+		out.merge({"sea": 0.0, "ice": 0.0, "mesas": 0.0, "cracks": 0.0}, true)   # the map has its own
 	return out
 
 
@@ -629,8 +658,14 @@ func _canvas(code: String, px: int, arc: float, frame: Dictionary) -> SubViewpor
 	r.size = Vector2(px, px)
 	r.material = CineKit.shader_mat(code, frame)
 	r.material.set_shader_parameter("arc", arc)
+	var map := WorldSights.texture(String(look.get("found", "")))
+	if map and code == PAINT_SURFACE:
+		var m: ShaderMaterial = r.material
+		m.set_shader_parameter("found", map)
+		m.set_shader_parameter("has_found", 1.0)
+		m.set_shader_parameter("found_turn", Basis(Vector3.UP, deg_to_rad(float(look.get("found_turn", 0.0)))) * Basis(Quaternion(frame.axis, Vector3.UP)))
 	for k in look:
-		if not k in ["kind", "air", "cloud", "haze", "glint", "roll"]:
+		if not k in ["kind", "air", "cloud", "haze", "glint", "roll", "found", "found_turn"]:
 			r.material.set_shader_parameter(k, Color(String(look[k])) if look[k] is String else look[k])
 	vp.add_child(r)
 	add_child(vp)

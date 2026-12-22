@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79 (Dec 22): Real desert worlds, and stations in orbit
+The rest of Casper's "All of it, deserts too": the found worlds and stations from v0.78.1 are in the battles.
+- **Five worlds with a real surface.** Geonosis wears Mars, Tatooine wears Venus in sand colours, Ryloth, Saleucami and Mygeeto have found worlds of their own. Our clouds, air, night side and (on Mygeeto) lights are still over them, and the map's light and dark ground gives them hills. The cutscenes show the same worlds.
+- **Stations over 12 worlds,** big and well behind the fight, turning slowly: three dock frames strung along the edge of Kuat, one more at Corellia, great discs at Coruscant and Chandrila, the two rusty rings by Nar Shaddaa and Ord Mantell, the double wheel at Muunilinst and Etti IV, fuel stations at Florrum and Ylesia, and Republic landing platforms at Anaxes, Carida, Coruscant and Corellia.
+- **The far giants have their rings:** Saturn's behind Mygeeto, violet ones behind Muunilinst. Moons that sat behind a station have moved.
+- The big maps and models are read while the fleet's cutscene plays, so the battle opens without waiting for them.
+- For other code: `"found": "mars"` in `PlanetGlobe.WORLDS` puts a map on a world (`fade`, `tint`, `lift`, `relief`, `found_turn` set how it looks); `WorldSights.STATIONS` says which station hangs where; `WorldSights.fetch(world)` reads ahead.
+- Checked: controls, fleet orders and a whole battle to its end pass; the opening view of all 17 changed worlds looked at.
+
 ## v0.78.1 (Dec 22): Moons, gas giants, worlds and stations to put in orbit
 Casper: "lets look for some planets to put in so its not just the same planet every space battle", then "All of it, deserts too" from the pictures.
 - **13 maps** in `assets/space/orbit/`: five moons (Ganymede, Callisto, Io, Europa, Pluto), three gas giants (Jupiter, Saturn, a violet one) and five worlds (Mars, Venus, Beta Hydri, Afroditi, a tundra world).
