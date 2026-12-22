@@ -104,11 +104,18 @@ void fragment() {
 "
 
 const MAX_BURNS := 36
-## Engines of the ships that have no model yet: x, y, how far aft, radius
-## (ship lengths) and colour.
-const STAND_IN_ENGINES := {
-	"hutt_cruiser": [[-0.1, 0.0, 0.47, 0.045, Color(1.0, 0.75, 0.5)], [0.1, 0.0, 0.47, 0.045, Color(1.0, 0.75, 0.5)]],
+## The shield projector's beam, down to the planet (SpaceView points it): soft
+## at the edges, with pulses running along it.
+const BEAM_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+uniform vec3 col : source_color = vec3(0.5, 0.85, 1.0);
+void fragment() {
+	float mid = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float run = 0.5 + 0.5 * sin(UV.y * 90.0 + TIME * 5.0);
+	ALBEDO = col * (pow(mid, 3.0) * 0.55 + pow(mid, 24.0) * 0.8) * (0.72 + 0.28 * run);
 }
+"
 
 var kind := ""
 var size := 1.0
@@ -145,29 +152,17 @@ static func make(ship_kind: String, length: float, ship_side: String) -> ShipRig
 func _build() -> void:
 	tilt = Node3D.new()
 	add_child(tilt)
-	var shape: Node3D
-	if HoloMap.SHIP_MODELS.has(kind):
-		hull = CineKit.ship(kind, size)
-		hull.rotation.y = PI
-		tilt.add_child(hull)
-		lamps = hull.get_node_or_null("lamps") as CineKit.Lamps
-		if lamps:
-			lamps.level = 0.75
-		shape = hull.get_child(0)
-		ShipSkin.dress(shape, kind, size)
-		box = Models.bounds(shape, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
-	else:
-		# A stand-in: its bow is along +Z already. Engines go on by hand.
-		hull = Node3D.new()
-		tilt.add_child(hull)
-		shape = StandIns.build(kind, size)
-		hull.add_child(shape)
-		ShipSkin.dress(shape, kind, size)
-		box = AABB(Vector3(-0.2, -0.12, -0.5) * size, Vector3(0.4, 0.26, 1.0) * size)
-		for e in STAND_IN_ENGINES.get(kind, []):
-			var en := CineKit.engine(Vector3(e[0], e[1], -float(e[2])) * size, float(e[3]) * size, e[4], randf() * 9.0)
-			en.rotation.y = PI
-			hull.add_child(en)
+	hull = CineKit.ship(kind, size)
+	hull.rotation.y = PI
+	tilt.add_child(hull)
+	lamps = hull.get_node_or_null("lamps") as CineKit.Lamps
+	if lamps:
+		lamps.level = 0.75
+	var shape: Node3D = hull.get_child(0)
+	ShipSkin.dress(shape, kind, size)
+	box = Models.bounds(shape, Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+	if kind == "shieldgen":
+		_add_beam()
 	model = shape
 	if box.size == Vector3.ZERO:
 		box = AABB(Vector3(-0.2, -0.08, -0.5) * size, Vector3(0.4, 0.16, 1.0) * size)
@@ -177,6 +172,19 @@ func _build() -> void:
 	_hits.resize(6)
 	for i in 6:
 		_hits[i] = Vector4(0, 0, 0, -1)
+
+
+func _add_beam() -> void:
+	var beam := MeshInstance3D.new()
+	var tube := CylinderMesh.new()
+	tube.top_radius = size * 0.03
+	tube.bottom_radius = size * 0.08
+	tube.height = size * 9.0
+	beam.mesh = tube
+	beam.material_override = CineKit.shader_mat(BEAM_SHADER, {})
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.name = "beam"
+	add_child(beam)
 
 
 # ---------------------------------------------------------------- places

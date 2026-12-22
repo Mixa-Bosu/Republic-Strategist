@@ -34,7 +34,12 @@ const SHIPS := {
 	"corsair": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[-0.125, 0.088, 0.492, 0.03], [0.125, 0.088, 0.492, 0.03], [-0.125, -0.087, 0.492, 0.03], [0.125, -0.087, 0.492, 0.03]]},
 	# The same hull in Republic service (the corvette of the opening).
 	"corvette": {"metres": 150.0, "model": "corsair", "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.125, 0.088, 0.492, 0.03], [0.125, 0.088, 0.492, 0.03], [-0.125, -0.087, 0.492, 0.03], [0.125, -0.087, 0.492, 0.03]]},
+	"hutt_cruiser": {"metres": 900.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5),
+		"engines": [[-0.0413, -0.055, 0.482, 0.021], [0.0413, -0.055, 0.482, 0.021], [0.0, -0.028, 0.482, 0.0098], [0.0, -0.079, 0.482, 0.0098], [-0.0866, -0.065, 0.457, 0.0128], [0.0866, -0.065, 0.457, 0.0128]]},
 	"platform": {"metres": 420.0, "bow": 1, "engines": []},
+	"battery": {"metres": 380.0, "bow": 1, "engines": []},
+	"ioncannon": {"metres": 160.0, "bow": 1, "engines": []},
+	"shieldgen": {"metres": 700.0, "bow": 1, "engines": []},
 	# Fighters are drawn three times their size, or they would be specks.
 	"arc170": {"metres": 44.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.14, -0.007, 0.395, 0.045], [0.14, -0.007, 0.395, 0.045]]},
 	"v19": {"metres": 28.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.32, 0.35, 0.5, 0.05], [0.32, 0.35, 0.5, 0.05]]},

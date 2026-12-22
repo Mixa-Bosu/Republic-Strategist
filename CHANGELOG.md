@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.81.1 (Dec 22): The last plain shapes in space are gone
+From Casper's "any other assets we might be missing": four things in space battles were still boxes and balls. All four are our own models now.
+- **The Hutt cruiser** is a fat golden beetle of a ship: overlapping shells with gold seams, two claws that curl round the bow, a violet palace dome with minarets, gun domes and six amber engines.
+- **The orbital battery** is a six-sided armoured drum with a four-gun turret, a reactor glowing underneath and three pods that hold it in place.
+- **The planetary ion cannon** is a great ball in a cradle on a stepped base, with coils lit along its barrel.
+- **The shield generator** is a ring of fifteen armoured pieces with light between them, round a hub with a burning core. Its beam to the planet is soft light with pulses in it now, not a solid blue pipe.
+- For other code: `StandIns` is gone. Every kind of ship is in `HoloMap.SHIP_MODELS` and `CineKit.SHIPS`, and `ShipRig` always builds from those. `data/ship_points.json` has the four new kinds; the others are as they were.
+- Checked: a battle over Nar Shaddaa with all four (they fly, take hits and break apart) and the space tests.
+
 ## v0.81 (Dec 22): Real doors, no more stutter, and a bigger bunk room
 Casper's playtest of the ship: "these doors are still all these blocky textures you made we need to fix it so the map has little to none of these blocky textures", and the clipping and stutters he listed.
 - **Real doors.** Every door aboard is a modelled double door now: panels, vents, a lock ring and lamps, in a bolted frame, with a control box on the wall beside it. Side door, medbay, mess hall, reactor, lifts and cockpit each have their own size and lamp colour. The corridor has bolted arches.

@@ -30,6 +30,7 @@ const SHIP_MODELS := {
 	"gunboat": ["res://assets/models/gunboat.glb"],
 	"subjugator": ["res://assets/models/subjugator.glb"],
 	"gunship": ["res://assets/models/predator.glb"],
+	"hutt_cruiser": ["res://assets/models/hutt_cruiser.glb"],
 	"ywing": ["res://assets/models/ywing.glb"],
 	"vwing": ["res://assets/models/vwing.glb"],
 	"v19": ["res://assets/models/v19_torrent.glb"],
@@ -41,6 +42,9 @@ const SHIP_MODELS := {
 	"mines": ["res://assets/models/mine_laser.glb"],
 	"ionmines": ["res://assets/models/mine_ion.glb"],
 	"comsat": ["res://assets/models/comsat.glb"],
+	"battery": ["res://assets/models/orbital_battery.glb"],
+	"ioncannon": ["res://assets/models/ion_cannon.glb"],
+	"shieldgen": ["res://assets/models/shield_generator.glb"],
 }
 const HOLO_BLUE := Color(0.35, 0.75, 1.0)
 const TERRITORY_RADIUS := 150.0           # map units each world tints around it
