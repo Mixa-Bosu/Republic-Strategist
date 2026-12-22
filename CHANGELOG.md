@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.113.1 (Dec 23): Recorded moves for the cutscenes: the tools
+Nothing new to see yet. This is what the gunship loading scene is being rebuilt on (Casper on the last one: "Sois lower half does not move in the slightest", "The soldiers jump in and turn super weirdly").
+
+- **Recordings that carry where the man went:** `tools/bake_free.gd` can take the hips' travel and turning out of a recording and keep it beside the clip (`"root": true`). `scripts/cine/cine_steps.gd` plays it back: the clone is moved the way the recorded person moved, so a step up, a leap or a turn about is the real one.
+- **Boots that stay where they tread:** `CineSteps.Feet` holds a standing boot to its spot (`TrooperRig.put_foot`), also on a sill higher than the step in the recording.
+- **Left and right changed over:** `"mirror": true`, for a recording whose right arm does what our left one must. The rifle is in the right hand.
+- **Eleven new clips** (`assets/anims/board.res`, off Carnegie Mellon's motion capture): a traffic wave with steps, two step ups, a climb up, two leaps, about-turns both ways and quarter turns.
+- **Two clips worked out by hand** (`assets/anims/shuttle.res`): the man sat in a gunship's door shifts over and looks round.
+
 ## v0.113 (Dec 23): Prison breaks: cut the power, free the prisoners, hold the landing zone
 Casper: "build mine first then reuse the setup for the rest", and "Yes a failed job makes the next one harder". This is the second mission with several jobs. It plays like a base raid: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
 

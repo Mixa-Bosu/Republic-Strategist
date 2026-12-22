@@ -45,9 +45,18 @@ const VB := "ValveBiped.Bip01_"
 ##   over       laid over a clip the game has: only what changes since the first
 ##              frame counts, and the arms go with the chest. more: that much
 ##              stronger in the back and the neck
-##   hands      his fingers, for cmu: "relax" (default) or "fist", or [left, right]
+##   hands      his fingers, for cmu: "relax" (default), "fist" or "flat" (open,
+##              the fingers together), or [left, right]
 ##   air        he leaves the floor; keep the heights as they are
 ##   clap       his hands are made to clap that many times in the clip
+##   mirror     left and right changed over: what the right arm did, the left
+##              one does (the rifle hangs in the right hand)
+##   root       where his hips go and the way they turn is taken out of the
+##              clip and kept beside it, 30 times a second (the clip's meta
+##              "root": left, ahead (metres), turn to his left (radians) and
+##              up (metres) since the first frame). Whoever plays it moves him by that
+##              (CineSteps.root_at), so his boots stay where they tread, and
+##              he ends where the recording ends: a step up, a turn about
 ## "own/salute" has no recording: nobody's in there was a soldier's. It is
 ## worked out in `_salute`.
 const LIBS := {
@@ -128,6 +137,25 @@ const LIBS := {
 		"drunk_walk": ["m2m/drunk-walk", {"loop": true, "ease": 0.0, "treads": true}], "pad_walk": ["m2m/texting-walk", {"loop": true, "ease": 0.0, "treads": true}], "push_crate": ["m2m/push", {"loop": true, "ease": 0.0, "treads": true}],
 		"lift_box": ["cmu/115_06", {"from": 0.3, "to": 2.2, "hands": "fist"}],
 	},
+	# Getting aboard a gunship or a shuttle (the cutscenes, v0.110.3). Casper on
+	# the loading scene, Dec 23: "Sois lower half does not move in the
+	# slightest", "The soldiers jump in and turn super weirdly", "have some step
+	# up, have some jump differently". All of it is real people now: a man
+	# waving traffic through, a step up onto a stool in his stride, a running
+	# leap, and men who walk, stop and turn about.
+	"board": {
+		"wave_on": ["cmu/13_26", {"from": 5.0, "to": 9.6, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
+		"wave_more": ["cmu/13_26", {"from": 12.4, "to": 14.45, "mirror": true, "root": true, "hands": ["flat", "relax"]}],
+		"step_up": ["cmu/15_02a", {"from": 0.9, "to": 2.85, "root": true}],
+		"step_up_2": ["cmu/15_02b", {"from": 0.8, "to": 2.85, "root": true, "mirror": true}],
+		"climb_up": ["cmu/40_06a", {"from": 0.9, "to": 2.9, "root": true}],
+		"leap": ["cmu/49_05", {"from": 0.0, "to": 1.3, "root": true, "top": "loco/sprint_forward", "sway": 0.6}],
+		"leap_2": ["cmu/49_04", {"from": 0.85, "to": 2.05, "root": true, "top": "loco/sprint_forward", "sway": 0.6}],
+		"about_left": ["cmu/36_02", {"from": 9.7, "to": 12.4, "root": true}],
+		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true}],
+		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true}],
+		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true}],
+	},
 	# Ways of walking, off real people.
 	"stride": {
 		"easy": ["cmu/104_19", {"from": 2.97, "to": 4.17, "loop": true, "go": true}],
@@ -202,6 +230,9 @@ func _init() -> void:
 		_rest_w.append((_x.basis.orthonormalized() * _sk.get_bone_global_rest(i).basis.orthonormalized()).get_rotation_quaternion())
 	_front = -_frame(_at(VB + "Pelvis"), _at(VB + "Head1"), _at(VB + "L_UpperArm"), _at(VB + "R_UpperArm")).z
 	_fingers = {"relax": _finger_pose("gest/idle_neutral"), "fist": _finger_pose("hurt/walk")}
+	var open := _flat("L_")
+	open.merge(_flat("R_"))
+	_fingers["flat"] = open
 	var args := OS.get_cmdline_user_args()
 	for lib in LIBS:
 		if args.is_empty() or args.has(lib):
@@ -445,6 +476,24 @@ func _bake(e: Array) -> Animation:
 				bone_of[i] = s.find(nm)
 	var src_of := func(vb: String) -> int: return bone_of[_sk.find_bone(VB + vb)]
 	var at := func(vb: String) -> Vector3: return s.ref_pos[src_of.call(vb)]
+	# Left and right changed over (see "mirror"): each of his bones takes what
+	# the one across from it did, seen in a mirror that stands along his spine.
+	var mirror: bool = opt.get("mirror", false)
+	var across := (_at(VB + "L_UpperArm") - _at(VB + "R_UpperArm"))
+	across.y = 0.0
+	across = across.normalized()
+	var bone_from := {}          # clone bone -> the source bone it takes its turn from
+	for i in bone_of:
+		var nm := _sk.get_bone_name(i).trim_prefix(VB)
+		var other := _sk.find_bone(VB + ("R_" + nm.substr(2) if nm.begins_with("L_") else "L_" + nm.substr(2) if nm.begins_with("R_") else nm))
+		bone_from[i] = bone_of[other] if mirror and bone_of.has(other) else bone_of[i]
+	var flip_v := func(v: Vector3) -> Vector3: return v - 2.0 * v.dot(across) * across if mirror else v
+	var flip_q := func(q: Quaternion) -> Quaternion:
+		if not mirror:
+			return q
+		var v := Vector3(q.x, q.y, q.z)
+		v = 2.0 * v.dot(across) * across - v
+		return Quaternion(v.x, v.y, v.z, q.w)
 	# Line the two T-poses up.
 	var f_src := _frame(at.call("Pelvis"), at.call("Head1"), at.call("L_UpperArm"), at.call("R_UpperArm"))
 	var f_tgt := _frame(_at(VB + "Pelvis"), _at(VB + "Head1"), _at(VB + "L_UpperArm"), _at(VB + "R_UpperArm"))
@@ -457,7 +506,8 @@ func _bake(e: Array) -> Animation:
 		for limb in LIMBS:
 			var i := _sk.find_bone(VB + side + limb)
 			var mine: Vector3 = _at(VB + side + LIMBS[limb]) - _at(VB + side + limb)
-			var his: Vector3 = align * (at.call(side + LIMBS[limb]) - at.call(side + limb))
+			var from_side: String = ("R_" if side == "L_" else "L_") if mirror else side
+			var his: Vector3 = flip_v.call(align * (at.call(from_side + LIMBS[limb]) - at.call(from_side + limb)))
 			var arc := _arc(mine, his)
 			rest[i] = arc * _rest_w[i]
 			if limb == "Forearm":
@@ -473,7 +523,7 @@ func _bake(e: Array) -> Animation:
 		to = s.rot.size() - 1
 	var hips_i: int = src_of.call("Pelvis")
 	var heading := func(f: int) -> float:
-		var d: Vector3 = align * ((s.rot[f][hips_i] as Quaternion) * s.ref_rot[hips_i].inverse()) * align.inverse() * _front
+		var d: Vector3 = (flip_q.call(align * ((s.rot[f][hips_i] as Quaternion) * s.ref_rot[hips_i].inverse()) * align.inverse()) as Quaternion) * _front
 		return atan2(d.x, d.z)
 	var want := atan2(_front.x, _front.z)
 	var ahead: float = heading.call(to if String(opt.get("face", "start")) == "end" else from)
@@ -497,8 +547,8 @@ func _bake(e: Array) -> Animation:
 			var nm := _sk.get_bone_name(i)
 			var u := _parent[i]
 			if bone_of.has(i):
-				var si: int = bone_of[i]
-				var d: Quaternion = yaw * align * (s.rot[f][si] as Quaternion) * s.ref_rot[si].inverse() * align.inverse()
+				var si: int = bone_from[i]
+				var d: Quaternion = yaw * (flip_q.call(align * (s.rot[f][si] as Quaternion) * s.ref_rot[si].inverse() * align.inverse()) as Quaternion)
 				g = tr.inverse() * (d * rest[i])
 			else:
 				var l := _sk.get_bone_rest(i).basis.get_rotation_quaternion()
@@ -508,7 +558,7 @@ func _bake(e: Array) -> Animation:
 			g = g.normalized()
 			glob.append(g)
 			out[i] = ((glob[u].inverse() if u != -1 else Quaternion.IDENTITY) * g).normalized()
-		out[-1] = yaw * align * s.hips[f] * k
+		out[-1] = yaw * (flip_v.call(align * s.hips[f]) as Vector3) * k
 		return out
 	if opt.has("over"):
 		return _write(_laid_over(s, bone_of, yaw * align, hips_i, from, to, k, _clip(opt.over), float(opt.get("more", 1.0))), false, 0.0)
@@ -578,7 +628,41 @@ func _bake(e: Array) -> Animation:
 		var drop: float = low[int(low.size() * 0.06)]
 		for p in poses:
 			p[-1].y -= drop
+	# Where his hips go and the way they turn, out of the clip and kept beside
+	# it (see "root"). The turn is evened out over a few frames: the swing of
+	# his hips as he steps stays in the clip.
+	var root := PackedFloat32Array()
+	if opt.get("root", false):
+		var turns := PackedFloat32Array()
+		for j in poses.size():
+			var h: float = heading.call(from + j)
+			turns.append(h if j == 0 else turns[j - 1] + angle_difference(turns[j - 1], h))
+		var even := PackedFloat32Array()
+		for j in poses.size():
+			var sum := 0.0
+			for d in range(-4, 5):
+				sum += turns[clampi(j + d, 0, poses.size() - 1)]
+			even.append(sum / 9.0)
+		var base := Vector3(_at(VB + "Pelvis").x, 0.0, _at(VB + "Pelvis").z)
+		var ahead_way := Vector3(_front.x, 0.0, _front.z).normalized()
+		var left_way := Vector3.UP.cross(ahead_way)
+		var above := _parent[pel]
+		var over := (_sk.get_bone_global_rest(above).basis.get_rotation_quaternion() if above != -1 else Quaternion.IDENTITY)
+		for j in poses.size():
+			var turned := even[j] - even[0]
+			var went: Vector3 = poses[j][-1] - base
+			went.y = 0.0
+			# (in the game's metres: this skeleton is smaller than he is there)
+			root.append(went.dot(left_way) / _metre())
+			root.append(went.dot(ahead_way) / _metre())
+			root.append(turned)
+			root.append(((poses[j][-1] as Vector3).y - (poses[0][-1] as Vector3).y) / _metre())
+			var back := Quaternion(Vector3.UP, -turned)
+			poses[j][-1] = back * base + Vector3(0.0, (poses[0][-1] as Vector3).y, 0.0)
+			poses[j][pel] = (over.inverse() * (tr.inverse() * back * tr) * over * (poses[j][pel] as Quaternion)).normalized()
 	var a := _write(poses, opt.get("loop", false), gone.length() / maxf(poses.size() - 1, 1) * FPS if opt.get("go", false) else 0.0)
+	if not root.is_empty():
+		a.set_meta("root", root)
 	if opt.get("still", false):
 		a.set_meta("travel", snappedf(gone.length(), 0.01))
 	if opt.get("treads", false):
@@ -974,6 +1058,10 @@ func _bake_lib(lib: String) -> void:
 		if a == null:
 			continue
 		out.add_animation(key, a)
-		print("%s/%s %.2f s%s" % [lib, key, a.length, "  %.2f m/s" % a.get_meta("speed") if a.has_meta("speed") else "  travels %.2f m" % a.get_meta("travel") if a.has_meta("travel") else ""])
+		var note := "  %.2f m/s" % a.get_meta("speed") if a.has_meta("speed") else "  travels %.2f m" % a.get_meta("travel") if a.has_meta("travel") else ""
+		if a.has_meta("root"):
+			var r: PackedFloat32Array = a.get_meta("root")
+			note = "  goes %.2f m to his left, %.2f m ahead and %.2f m up, turns %.0f degrees to his left" % [r[r.size() - 4], r[r.size() - 3], r[r.size() - 1], rad_to_deg(r[r.size() - 2])]
+		print("%s/%s %.2f s%s" % [lib, key, a.length, note])
 	var err := ResourceSaver.save(out, "res://assets/anims/%s.res" % lib, ResourceSaver.FLAG_COMPRESS)
 	print("saved assets/anims/%s.res err=%d clips=%d" % [lib, err, out.get_animation_list().size()])

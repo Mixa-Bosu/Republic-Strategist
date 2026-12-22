@@ -283,7 +283,7 @@ scripts/battle/aim_cam.gd   the over-the-shoulder aim view and the kill shot (an
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               visual novel player and story reader
-scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), the flight to a prize (cine_breach.gd), the space battle intro
+scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles (one gunship a detachment), lines said in a shot (cine_say.gd), men who go where a recording went with their boots held to the deck (cine_steps.gd), the flight to a prize (cine_breach.gd), the space battle intro
 scripts/muster.gd         what waits at the gunship in the hangar, who can go and who leads them aboard (the pick, a row per detachment, is muster_panel.gd)
 scripts/battle_loads.gd   reads a ground battle's files during the gunship ride, and learns which they are
 story/                    story scripts
@@ -306,7 +306,7 @@ assets/                   your art, models and music
 - The clones' and droids' hums and grunts (`assets/audio/voice/`): made for this game by Claude (Anthropic's AI) with a voice model in `tools/tract.py`, a port of [Pink Trombone](https://dood.al/pinktrombone) by Neil Thapen (MIT licence, in that file). No recordings and no AI voices.
 - Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
 - More character animations (reloads, hits, crawling, dragging a wounded man, life aboard the ship; `rescue`, `life` in `assets/anims`): [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), CC0, fitted to the clone skeleton by `tools/bake_free.gd`. Thanks Mesh2Motion!
-- Real people's movements (`stride` and parts of `rescue` and `life`): the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne.
+- Real people's movements (`stride`, `board` and parts of `rescue` and `life`): the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - Muzzle flashes, smoke, fire, sparks and burn marks in ground battles (`assets/fx`): ["Particle Pack"](https://kenney.nl/assets/particle-pack) by Kenney (www.kenney.nl), CC0.
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!

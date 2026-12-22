@@ -1,0 +1,169 @@
+class_name CineSteps
+extends RefCounted
+## Men who go where a recording went, and whose boots stay where they tread
+## (v0.110.3. Casper on the men boarding the gunship, Dec 23: "The soldiers
+## jump in and turn super weirdly". They were walk clips slid along a line and
+## turned on the spot: nothing held a boot to the deck.)
+##
+## Two things:
+##   - a clip of the "board" library carries beside it where the man it was
+##     recorded off went and how he turned, 30 times a second (its meta
+##     "root", tools/bake_free.gd). root_at() reads it: whoever plays the clip
+##     puts the rig there, so the step up or the turn about is the real one;
+##   - Feet holds a man's boots: while his clip has a boot standing, it stays
+##     on the spot it trod (TrooperRig.put_foot), whatever the rig is doing
+##     above it. Clips that change over, a turn stretched to fit a place, a
+##     sill a little higher than the stool in the recording: the knee takes
+##     it up and the boot does not slide.
+
+static var _roots := {}
+
+
+static func _clip(clip: String) -> Animation:
+	var lib := TrooperRig.anim_lib(clip.get_slice("/", 0))
+	if lib == null or not lib.has_animation(clip.get_slice("/", 1)):
+		return null
+	return lib.get_animation(clip.get_slice("/", 1))
+
+
+static func _root(clip: String) -> PackedFloat32Array:
+	if not _roots.has(clip):
+		var a := _clip(clip)
+		_roots[clip] = (a.get_meta("root") as PackedFloat32Array) if a != null and a.has_meta("root") else PackedFloat32Array()
+	return _roots[clip]
+
+
+## How long a clip is, in seconds.
+static func length(clip: String) -> float:
+	var a := _clip(clip)
+	return a.length if a != null else 0.0
+
+
+## Where a clip has taken its man `time` seconds into it, from where he stood
+## as it began, in his own frame then (x his left, y up, z ahead): put the rig
+## at `where he stood` * root_at(...). (Up is his hips' own rise and fall: a
+## step up onto something, the arc of a leap.)
+static func root_at(clip: String, time: float) -> Transform3D:
+	var r := _root(clip)
+	var n := r.size() / 4
+	if n < 2:
+		return Transform3D.IDENTITY
+	var x := clampf(time * 30.0, 0.0, float(n - 1) - 0.0001)
+	var i := int(x) * 4
+	var u := x - floorf(x)
+	return Transform3D(Basis(Vector3.UP, lerpf(r[i + 2], r[i + 6], u)),
+		Vector3(lerpf(r[i], r[i + 4], u), lerpf(r[i + 3], r[i + 7], u), lerpf(r[i + 1], r[i + 5], u)))
+
+
+## ... and all of it: where he ends.
+static func root_end(clip: String) -> Transform3D:
+	return root_at(clip, length(clip))
+
+
+## The same, made to end somewhere else: `ends` is where he should be when the
+## clip is over, in the frame he began it in (a turn of 181 degrees used for
+## one of 166, a step that has to reach a place). What is missing is put in
+## evenly between `from` and `to` seconds, while he is stepping anyway.
+static func root_to(clip: String, time: float, ends: Transform3D, from := 0.0, to := -1.0) -> Transform3D:
+	var as_is := root_at(clip, time)
+	var end := root_end(clip)
+	if to < 0.0:
+		to = length(clip)
+	var w := TrooperRig.ease(time, from, to)
+	var more := angle_difference(end.basis.get_euler().y, ends.basis.get_euler().y)
+	var turned := Basis(Vector3.UP, as_is.basis.get_euler().y + more * w)
+	return Transform3D(turned, as_is.origin + (ends.origin - end.origin) * w)
+
+
+## One man's boots.
+class Feet extends RefCounted:
+	## A boot counts as standing once it moves slower than this (m/s) ...
+	const STANDS := 0.3
+	## ... and as lifted once its clip moves it faster than this, or once the
+	## man has got further than DRIFT from where it stands (metres).
+	const LIFTS := 0.75
+	const DRIFT := 0.34
+	## Lifted, it goes to where its clip has it over this long, and that high
+	## off the deck on the way if it has far to go (a step, not a slide).
+	const LET_GO := 0.2
+	const STEP_UP := 0.05
+	var rig: TrooperRig
+	var space: Node3D             ## what he stands on (the gunship): boots stay put in ITS space
+	var ground := Callable()      ## (x, z in that space) -> how high the deck is there; no boot goes under it
+	var sole := 0.118             ## how high over its sole a boot's ankle is, standing flat
+	var on := true
+	var _feet := {}
+
+	func _init(the_rig: TrooperRig, the_space: Node3D) -> void:
+		rig = the_rig
+		space = the_space
+		for s in ["l", "r"]:
+			_feet[s] = {"was": Vector3.ZERO, "seen": false, "held": false, "at": Vector3.ZERO, "lies": Basis.IDENTITY,
+				"go": 1.0, "off": Vector3.ZERO, "from": Basis.IDENTITY, "calm": 0}
+
+	## Forget where they stood (he has been put somewhere else at a stroke).
+	func let_go() -> void:
+		for s in _feet:
+			_feet[s].seen = false
+			_feet[s].held = false
+			_feet[s].go = 1.0
+
+	## Is that boot held to the deck now?
+	func stands(s: String) -> bool:
+		return bool(_feet[s].held)
+
+	## Every frame, once his clip has posed him and the rig is where it should
+	## be: hold the boots that stand.
+	func frame(dt: float) -> void:
+		if rig == null or space == null or dt <= 0.0:
+			return
+		var inv := space.global_transform.affine_inverse()
+		var out := space.global_transform
+		for s in ["l", "r"]:
+			var f: Dictionary = _feet[s]
+			var raw := inv * rig.bone_pos(s + "_foot")
+			var lies := inv.basis.orthonormalized() * rig.bone_basis(s + "_foot")
+			var speed := (raw - (f.was as Vector3)).length() / dt if f.seen else 99.0
+			f.was = raw
+			f.seen = true
+			if not on:
+				f.held = false
+				f.go = 1.0
+				continue
+			if f.held:
+				var away := Vector2(raw.x - (f.at as Vector3).x, raw.z - (f.at as Vector3).z).length()
+				if speed > LIFTS or away > DRIFT:
+					f.held = false
+					f.go = 0.0
+					f.off = (f.at as Vector3) - raw
+					f.from = f.lies
+			else:
+				f.calm = int(f.calm) + 1 if speed < STANDS else 0
+				if int(f.calm) >= 2 and float(f.go) >= 1.0:
+					f.held = true
+					f.at = raw
+					f.lies = lies
+			var to := raw
+			var lay := lies
+			var w := 0.0
+			if f.held:
+				to = f.at
+				lay = f.lies
+				w = 1.0
+			elif float(f.go) < 1.0:
+				f.go = minf(float(f.go) + dt / LET_GO, 1.0)
+				var u := TrooperRig.ease(float(f.go))
+				var far := clampf((f.off as Vector3).length() / 0.12, 0.0, 1.0)
+				to = raw + (f.off as Vector3) * (1.0 - u) + Vector3.UP * (STEP_UP * far * 4.0 * u * (1.0 - u))
+				lay = Basis((f.from as Basis).get_rotation_quaternion().slerp(lies.get_rotation_quaternion(), u))
+				w = 1.0
+			# (no boot goes under the deck it is over)
+			if ground.is_valid():
+				var floor_y := float(ground.call(to.x, to.z)) + sole
+				if to.y < floor_y:
+					to.y = floor_y
+					w = 1.0
+					if f.held:
+						f.at = to
+			if w > 0.0:
+				rig.put_foot(s, out * to, w, out.basis.orthonormalized() * lay)

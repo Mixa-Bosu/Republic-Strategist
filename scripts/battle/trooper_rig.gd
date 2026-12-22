@@ -63,7 +63,8 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"gest": "res://assets/anims/gest.res", "hurt": "res://assets/anims/hurt.res", "pistol": "res://assets/anims/pistol.res",
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
-	"stride": "res://assets/anims/stride.res"}
+	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
+	"shuttle": "res://assets/anims/shuttle.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -76,9 +77,13 @@ static var _libs := {}
 ## ("rescue", "life" and "stride" are free clips from Mesh2Motion and
 ## Carnegie Mellon's motion capture: tools/bake_free.gd says which is what. A
 ## walk's speed is its meta "speed", a dive's length its meta "travel".)
-const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride"]
+## ("board" is getting aboard a gunship, for the cutscenes: the same tool.
+## Its clips carry where the man goes beside them: CineSteps. "shuttle" is
+## the moves nobody recorded, worked out by hand for the cutscenes: the man
+## sat in a gunship's door who shifts over and looks round.)
+const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
-const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle"]
+const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -524,6 +529,13 @@ func clip_phase() -> float:
 	return _player.current_animation_position / maxf(_player.current_animation_length, 0.01)
 
 
+## How far into his clip he is, in seconds, and which clip that is.
+func clip_time() -> float:
+	if _player == null or _player.current_animation == "":
+		return 0.0
+	return _player.current_animation_position
+
+
 ## How fast his clips run (a walk goes as fast as his feet do).
 func clip_speed(k: float) -> void:
 	if _player != null:
@@ -664,7 +676,7 @@ func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
 	if not armed or sidearm or both_hands:
 		return false
-	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride"] and not BOTH_HANDS.has(c))
+	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle"] and not BOTH_HANDS.has(c))
 
 
 func _run_player(delta: float) -> void:
@@ -820,6 +832,51 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 	_grip(s, grip, 0.0, thumb_hook)
 	for i in keep:
 		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
+
+
+## Put a boot somewhere (world space: where its ankle goes) whatever his clip
+## has that leg doing: a boot that stays where it trod while he turns or his
+## clips change over, a step onto something higher than the one the clip was
+## recorded on (v0.110.3; Casper on the men boarding a gunship: "The soldiers
+## jump in and turn super weirdly", their boots slid). His knee takes it up,
+## on the side of the leg it is on already. `lies`: how the boot is turned in
+## the world (a Basis, as bone_basis gives it for "l_foot"); left out, it
+## stays turned as the clip has it. As reach_hand, for a rig that plays
+## clips: call it after its AnimationPlayer has run, every frame. `weight`
+## eases it on and off. Returns how far short of the place the leg is (metres:
+## 0 unless it is out of reach).
+func put_foot(s: String, ankle_world: Vector3, weight := 1.0, lies = null) -> float:
+	if _sk == null or not _leg.has(s) or weight <= 0.001:
+		return 0.0
+	var thigh: int = _bone[s + "_thigh"]
+	var calf: int = _bone[s + "_calf"]
+	var foot: int = _bone[s + "_foot"]
+	var L: Dictionary = _leg[s]
+	var a := float(L.a)
+	var b := float(L.b)
+	var hip := _to_model * _sk.get_bone_global_pose(thigh).origin
+	var knee_now := _to_model * _sk.get_bone_global_pose(calf).origin
+	var ankle_now := _to_model * _sk.get_bone_global_pose(foot).origin
+	var lay := _sk.get_bone_global_pose(foot).basis.orthonormalized()
+	if lies != null:
+		var asked := (_sk.global_transform.basis.orthonormalized().inverse() * (lies as Basis)).orthonormalized()
+		lay = Basis(lay.get_rotation_quaternion().slerp(asked.get_rotation_quaternion(), clampf(weight, 0.0, 1.0)))
+	var to := ankle_now.lerp(_model.global_transform.affine_inverse() * ankle_world, clampf(weight, 0.0, 1.0))
+	var d := to - hip
+	var dist := clampf(d.length(), absf(a - b) + 0.01, (a + b) * 0.9985)
+	var dir := d.normalized()
+	var ang := acos(clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0))
+	# (the knee: where the clip has it, off the line from hip to ankle; a
+	# straight leg bends forward and a touch out)
+	var line := (ankle_now - hip).normalized()
+	var bent := (knee_now - hip) - line * (knee_now - hip).dot(line)
+	var hint := bent * 8.0 + Vector3(float(L.side) * 0.12, 0.0, 1.0) * 0.25
+	var pole := (hint - dir * hint.dot(dir)).normalized()
+	var knee := hip + (dir * cos(ang) + pole * sin(ang)) * a
+	_point(s + "_thigh", s + "_calf", (knee - hip).normalized())
+	_point(s + "_calf", s + "_foot", (hip + dir * dist - knee).normalized())
+	_sk.set_bone_pose_rotation(foot, (_sk.get_bone_global_pose(calf).basis.orthonormalized().inverse() * lay).get_rotation_quaternion())
+	return maxf(d.length() - dist, 0.0)
 
 
 ## His gun arm was put somewhere after his clip ran (reach_hand): the rifle
