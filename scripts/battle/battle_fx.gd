@@ -191,6 +191,10 @@ func impact(at: Vector3, way: Vector3, what: String, col: Color, size := 1.0) ->
 			sparks(at - way * 0.1, -way, 14 if what == "armour" else 7, Color(1.0, 0.75, 0.35) if what == "armour" else col.lerp(Color.WHITE, 0.3), 1.0)
 			puff(at - way * 0.1, 2, Color(0.16, 0.15, 0.15, 0.5), 0.35 * size, 0.7)
 			flash(at - way * 0.3, col, 2.0 * size, 3.0, 0.12)
+		"shield":
+			_pop("flare", at, Color(0.6, 0.88, 1.0, 1.0), 0.5 * size, 1.3 * size, 0.16)
+			sparks(at, -way, 5, Color(0.6, 0.88, 1.0), 0.8)
+			flash(at - way * 0.3, Color(0.4, 0.75, 1.0), 2.2 * size, 3.0, 0.14)
 		"cover":
 			_pop("flare", at - way * 0.12, Color(col.lerp(Color.WHITE, 0.4), 1.0), 0.45 * size, 0.95 * size, 0.12)
 			sparks(at - way * 0.08, -way, 10, Color(1.0, 0.7, 0.35), 1.1)

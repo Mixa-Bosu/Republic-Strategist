@@ -15,7 +15,7 @@ enum { OPEN, LOW, HIGH }            # out in the open, behind something low, beh
 
 ## Metres a second. (The run pack was made for 5.0 m/s and the sprint for
 ## 7.5 on a man whose hips are a metre up: see NATURAL.)
-const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.3, "b1_dash": 5.2, "b2": 3.0, "b2_dash": 3.9}
+const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.3, "b1_dash": 5.2, "b2": 3.0, "b2_dash": 3.9, "droideka": 4.8, "droideka_dash": 5.4}
 ## How fast each clip's feet go over the ground, for hips a metre up:
 ## the clip is played faster or slower until they don't slide.
 const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2.01, "walk_backward": 2.01, "walk_left": 2.01, "walk_right": 2.01,
@@ -77,7 +77,7 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 			free = (rig as TrooperRig).has_clip("rescue/hit_chest")
 	elif rig is DroidRig:
 		moves = (rig as DroidRig).is_animated()
-		b2 = (rig as DroidRig).kind == "b2"
+		b2 = (rig as DroidRig).kind in ["b2", "droideka"]
 	if moves:
 		var sk: Skeleton3D = rig._sk
 		var i := sk.find_bone("ValveBiped.Bip01_Pelvis")
@@ -202,10 +202,10 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var curve := _round_off(pts)
 	var length := curve.get_baked_length()
 	var hurt: bool = clone and (rig as TrooperRig).hurt
-	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("b2" if b2 else "b1") + ("_dash" if dash else ""))
+	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("droideka" if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash else ""))
 	var top: float = SPEED[kind] if moves else SPEED.clone
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": "hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 else ("sprint_forward" if dash and clone else "run_forward"))),
+		"clip": "hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward"))),
 		"wall": clone and st.kind == HIGH and length > 1.6}
 	var time := 0.0
 	var ds := 0.05

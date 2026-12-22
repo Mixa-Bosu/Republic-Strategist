@@ -609,6 +609,7 @@ func _next_battle_text(pid: String) -> void:
 				rep += 1
 	var foes := 0
 	var hutts := false
+	DroidKinds.call_up(pid)
 	for a in Game.enemies_at(pid):
 		foes += Game.army_size(a)
 		hutts = hutts or a.faction == Game.HUTT
@@ -631,10 +632,27 @@ func _next_battle_text(pid: String) -> void:
 		_prompt_text.text += "\n" + String(sky.line)
 	if boss != "":
 		_prompt_text.text += "\n★ %s is here!" % boss
+	# What else is down there, and what to know about a kind you haven't met.
+	var them := _droids_at(pid)
+	var sighted := DroidKinds.sighted(them)
+	if sighted != "":
+		_prompt_text.text += "\nSighted: %s." % sighted
+	var tip := DroidKinds.tip_for(them)
+	if tip != "":
+		_prompt_text.text += "\n" + tip
 	# The world's patrol answers first (v0.51).
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
 		_prompt_text.text += "\nFirst on the field: %s, the patrol." % pat.squad.name
+
+
+## Everyone they have on the ground there.
+func _droids_at(pid: String) -> Array:
+	var them := []
+	for a in Game.enemies_at(pid):
+		for sq in a.squads:
+			them.append_array(sq.troopers)
+	return them
 
 
 ## Which detachment goes down in the LAAT: one at a time.
@@ -659,6 +677,7 @@ func _fill_landing(pid: String) -> void:
 func _fight(auto: bool) -> void:
 	_prompt.hide()
 	var pid: String = _prompt.get_meta("planet")
+	DroidKinds.told(_droids_at(pid))
 	if auto:
 		_auto_fight(pid)
 	else:
@@ -1420,10 +1439,11 @@ func _build_prompt() -> void:
 	_prompt.anchor_right = 0.5
 	_prompt.anchor_top = 0.5
 	_prompt.anchor_bottom = 0.5
-	_prompt.offset_left = -220
-	_prompt.offset_right = 220
+	_prompt.offset_left = -260
+	_prompt.offset_right = 260
 	_prompt.offset_top = -90
 	_prompt.offset_bottom = 90
+	_prompt.grow_vertical = Control.GROW_DIRECTION_BOTH      # (long orders stay in the middle of the screen)
 	_prompt.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.ORANGE, 12, 20))
 	_prompt.hide()
 	_ui.add_child(_prompt)

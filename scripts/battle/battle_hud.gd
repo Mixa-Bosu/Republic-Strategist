@@ -775,6 +775,9 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 			rows.append(["His aim" if not u.get("turret", false) else "Aim", str(n), UITheme.TEXT])
 		else:
 			rows.append([String(p[0]), _signed(n), GOOD if n > 0 else (BAD if n < 0 else UITheme.MUTED)])
+	if DroidKinds.shielded(t) and info.ok:
+		var near := maxi(absi(u.cell.x - t.cell.x), absi(u.cell.y - t.cell.y)) <= 1
+		rows.append(["Inside its shield", "", GOOD] if near else ["Its shield stops", "%d damage" % int(t.bubble), BAD])
 	var base := int(Abilities.info("pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
 	var foot := [["%d-%d" % [base, base + 1], "damage"]] if wpn != "stun" else [["1", "turn stunned"]]
 	if info.ok:

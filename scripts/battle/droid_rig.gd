@@ -27,6 +27,10 @@ var _body: Node3D        # the one-piece model, when there is one
 const RIGGED := {
 	"b1": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91},
 	"b2": {"model": "res://assets/models/droid_b2.fbx", "anims": "res://assets/anims/droid_b2.res", "height": 2.05},
+	# The new droids (Dec 22): on the B1's bones, with their own paint.
+	"tactical": {"model": "res://assets/models/droid_tactical.glb", "anims": "res://assets/anims/droid_tactical.res", "height": 1.95, "own_paint": true, "gun": true},
+	"commando": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true, "gun": true},
+	"droideka": {"model": "res://assets/models/droid_droideka.glb", "anims": "res://assets/anims/droid_droideka.res", "height": 1.71, "own_paint": true},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
 ## Casper's droid materials (v0.39.2, converted from the addon's VTFs):
@@ -109,15 +113,18 @@ static func variant_for(t: Dictionary, world: String, planet: String = "") -> St
 	return ""
 
 
-## What a droid unit is: "b2" for super battle droids, else "b1".
+## What a droid unit is: "b2" for super battle droids, "commando", "droideka"
+## or "tactical" (see DroidKinds), else "b1". Their generals are tactical droids.
 static func kind_for(t: Dictionary) -> String:
 	if String(t.get("model", "")) != "":
 		return String(t.model)
+	if t.get("boss", false) or "tactical droid" in String(t.get("name", "")).to_lower():
+		return "tactical"
 	return "b2" if "super battle" in String(t.get("name", "")).to_lower() else "b1"
 
 
 static func create(commander: bool, hutt: bool = false, pirate: bool = false, droid_kind: String = "b1", variant: String = "") -> DroidRig:
-	var d := DroidRig.new()
+	var d: DroidRig = DroidekaRig.new() if droid_kind == "droideka" else DroidRig.new()
 	if not d._build_rigged(droid_kind, commander, variant):
 		if not d._build_model(commander):
 			d._build(commander)
@@ -170,7 +177,8 @@ func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool
 		if hidden:
 			mi.visible = false
 			continue
-		_paint(mi, droid_kind, commander, variant)
+		if not info.get("own_paint", false):
+			_paint(mi, droid_kind, commander, variant)
 		var xf := Transform3D.IDENTITY
 		var n: Node = mi
 		while n != model:
@@ -188,7 +196,7 @@ func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool
 	_hand_l = _sk.find_bone("ValveBiped.Bip01_L_Hand")
 	_arm_r = [_sk.find_bone("ValveBiped.Bip01_R_UpperArm"), _sk.find_bone("ValveBiped.Bip01_R_Forearm")]
 	_arm_l = [_sk.find_bone("ValveBiped.Bip01_L_UpperArm"), _sk.find_bone("ValveBiped.Bip01_L_Forearm")]
-	if droid_kind == "b1":
+	if droid_kind == "b1" or info.get("gun", false):
 		_gun = _e5()
 		add_child(_gun)
 	_player = AnimationPlayer.new()
@@ -232,50 +240,22 @@ func _paint(mi: MeshInstance3D, droid_kind: String, commander: bool, variant: St
 		mi.set_surface_override_material(i, m)
 
 
-## An E-5 blaster, from boxes, held in the right hand.
-## Its E-5, muzzle towards -Z: one little mesh every droid shares.
-const E5_GRIP := Vector3(0, -0.068, 0.048)     # the middle of the pistol grip
-const E5_FORE := Vector3(0, -0.026, -0.25)     # under the barrel shroud, where the other hand goes
-const E5_BUTT := Vector3(0, 0.0, 0.24)
-static var _e5_mesh: ArrayMesh
+## Its E-5 (DimitriDev's, off the commando droid), muzzle towards -Z: one mesh
+## every droid shares.
+const E5_GRIP := Vector3(0, -0.1, 0.01)        # the middle of the pistol grip
+const E5_FORE := Vector3(0, -0.072, -0.25)     # under the barrel shroud, where the other hand goes
+const E5_BUTT := Vector3(0, 0.0, 0.222)
+const E5_MUZZLE := Vector3(0, 0.002, -0.42)
+static var _e5_mesh: Mesh
 func _e5() -> Node3D:
 	if _e5_mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# [size, middle, colour, tilt]: the receiver, its rail, the power cell, grip, guard, stock
-		for e in [[Vector3(0.046, 0.074, 0.26), Vector3(0, 0.004, -0.02), "2b2825", 0.0], [Vector3(0.022, 0.016, 0.24), Vector3(0, 0.048, -0.03), "191715", 0.0],
-				[Vector3(0.026, 0.05, 0.075), Vector3(0.032, -0.004, -0.085), "4a4034", 0.0], [Vector3(0.030, 0.108, 0.042), Vector3(0, -0.075, 0.05), "191715", 16.0],
-				[Vector3(0.010, 0.006, 0.07), Vector3(0, -0.062, -0.01), "191715", 0.0], [Vector3(0.012, 0.014, 0.036), Vector3(0, 0.06, 0.02), "191715", 0.0], [Vector3(0.012, 0.014, 0.036), Vector3(0, 0.06, -0.06), "191715", 0.0],
-				[Vector3(0.016, 0.018, 0.13), Vector3(0, 0.022, 0.168), "191715", 0.0], [Vector3(0.012, 0.012, 0.13), Vector3(0, -0.018, 0.165), "191715", -10.0], [Vector3(0.028, 0.092, 0.018), Vector3(0, -0.004, 0.233), "2b2825", 0.0]]:
-			var bm := BoxMesh.new()
-			bm.size = e[0]
-			_e5_part(st, bm, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-float(e[3]))), e[1]), e[2])
-		# [radius, length, middle, colour]: shroud and its rings, barrel, muzzle, sight
-		for e in [[0.025, 0.23, Vector3(0, 0.006, -0.265), "36322d"], [0.012, 0.16, Vector3(0, 0.006, -0.455), "191715"], [0.019, 0.045, Vector3(0, 0.006, -0.538), "2b2825"], [0.015, 0.12, Vector3(0, 0.08, -0.02), "2b2825"],
-				[0.030, 0.014, Vector3(0, 0.006, -0.17), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.218), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.312), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.36), "191715"]]:
-			var cm := CylinderMesh.new()
-			cm.top_radius = e[0]
-			cm.bottom_radius = e[0]
-			cm.height = e[1]
-			cm.radial_segments = 10
-			cm.rings = 1
-			_e5_part(st, cm, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), e[2]), e[3])
-		_e5_mesh = st.commit()
-		var m := Models.mat(Color.WHITE, 0.45, 0.48)
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		_e5_mesh.surface_set_material(0, m)
+		var model := Models.load_model(["res://assets/models/e5.glb"])
+		if model != null:
+			_e5_mesh = (model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+			model.free()
 	var gun := MeshInstance3D.new()
 	gun.mesh = _e5_mesh
 	return gun
-
-
-static func _e5_part(st: SurfaceTool, part: PrimitiveMesh, at: Transform3D, col: String) -> void:
-	var a := part.get_mesh_arrays()
-	st.set_color(Color(col))
-	for i in a[Mesh.ARRAY_INDEX]:
-		st.set_normal(at.basis * a[Mesh.ARRAY_NORMAL][i])
-		st.add_vertex(at * a[Mesh.ARRAY_VERTEX][i])
 
 
 func _play_state(blend: float) -> void:
@@ -397,7 +377,7 @@ func _fingers(side: String) -> Array:
 ## Where its muzzle is, in world space (a B2 fires from its wrist).
 func muzzle() -> Vector3:
 	if _gun != null and _gun.is_inside_tree():
-		return _gun.global_transform * Vector3(0, 0.006, -0.56)
+		return _gun.global_transform * E5_MUZZLE
 	if _sk != null and _hand_r != -1:
 		return _sk.global_transform * _sk.get_bone_global_pose(_hand_r).origin
 	return global_transform * Vector3(-0.2, 1.3, 0.5)

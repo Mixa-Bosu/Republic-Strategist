@@ -77,7 +77,7 @@ static func offset(t: Dictionary) -> float:
 
 ## A trooper's voice: the story clone he is, or a plain clone's by his number.
 ## Droids (v0.58) speak by their kind: b1, oom (the yellow officer), b2, droid
-## (tactical droids) and turret. The Hutts' and the pirates' men only stand in
+## (tactical and commando droids) and turret (droidekas too). The Hutts' and the pirates' men only stand in
 ## for droids on the field: they are living, and grunt like it.
 static func of(t: Dictionary) -> String:
 	if t.get("droid", false):
@@ -86,12 +86,13 @@ static func of(t: Dictionary) -> String:
 			return "turret"
 		if (t.get("hutt", false) or t.get("pirate", false)) and not called.contains("droid"):
 			return "clone3"
-		if t.get("boss", false):
-			return "droid" if called.contains("droid") else "hc_army"
-		if DroidRig.kind_for(t) == "b2":
-			return "b2"
-		if called.contains("tactical"):
-			return "droid"
+		match DroidRig.kind_for(t):
+			"b2":
+				return "b2"
+			"tactical", "commando":
+				return "droid"
+			"droideka":
+				return "turret"
 		return "oom" if String(t.get("rank", "private")) != "private" else "b1"
 	var c := String(t.get("cast", ""))
 	if c != "":

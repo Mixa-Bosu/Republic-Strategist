@@ -1477,7 +1477,7 @@ func _add_unit(u: Dictionary) -> void:
 		(rig as TrooperRig).sidearm = not droid and String(u.t.get("rank", "")) in OFFICER_RANKS
 	node.add_child(rig)
 	if u.t.get("boss", false):
-		rig.scale *= 1.35   # generals stand out on the field
+		rig.scale *= 1.15   # generals stand out on the field
 	# Team ring on the ground.
 	var ring := MeshInstance3D.new()
 	var tor := TorusMesh.new()
@@ -1579,12 +1579,20 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 		return
 	v.ring.material_override = Models.glow(UITheme.GOLD if selected else v.team, 0.95 if selected else 0.7)
 	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
+	if v.rig is DroidekaRig and int(v.get("shots", 0)) <= 0:
+		_set_bubble(u, float(u.get("bubble", 0)) / maxf(1.0, float(u.get("bubble_max", 1))))
 	# Badly hurt, he limps (v0.53).
 	if v.rig is TrooperRig:
 		(v.rig as TrooperRig).hurt = u.hp > 0 and u.hp * 3 <= int(u.max_hp) and int(u.max_hp) > 1
 	# The foes may have moved: he turns to them, or takes his cover another way.
 	if v.has("fighter") and u.hp > 0:
 		(v.fighter as Fighter).settle()
+
+
+## A droideka's shield as strong as it is now (thinner as it is shot down).
+func _set_bubble(u: Dictionary, share: float) -> void:
+	var rig := _units[u.t.uid].rig as DroidekaRig
+	rig.set_shield(0.0 if share <= 0.0 or int(u.hp) <= 0 or int(u.get("stunned", 0)) > 0 else lerpf(0.45, 1.0, share))
 
 
 ## Who moves this unit's figure (v0.61), or null for a turret.
@@ -1790,7 +1798,7 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 	elif v.rig is TurretRig:
 		out.n = 4
 		out.gap = 0.09
-	elif v.rig is DroidRig and (v.rig as DroidRig).kind == "b2":
+	elif v.rig is DroidRig and (v.rig as DroidRig).kind in ["b2", "droideka"]:
 		out.n = 4
 		out.gap = 0.12
 	elif u.side == Game.CIS:
@@ -1806,7 +1814,8 @@ const BOLT_SPEED := 62.0
 
 ## Step out, aim, fire a burst, after `delay`. Returns how long it takes (from
 ## the delay). crit: the number flies bigger, in orange. stun: a blue stun round.
-func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, crit := false, delay := 0.0, stun := false) -> float:
+## soaked: what a droideka's shield took off it.
+func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, crit := false, delay := 0.0, stun := false, soaked := 0) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
 	var bolt_col := Color("ff3b3b") if u.side == Game.CIS else Color("4fc3ff")
@@ -1815,6 +1824,11 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	var f := fighter(u)
 	var tf := fighter(target)
 	var plan := _shot_plan(u, target, stun)
+	# The bubble is up until this shot is over, whatever the rules say by now.
+	var bubble: DroidekaRig = tv.rig as DroidekaRig if soaked > 0 else null
+	var left := float(target.get("bubble", 0)) / maxf(1.0, float(target.get("bubble_max", 1)))
+	if tv.rig is DroidekaRig:
+		tv.shots = int(tv.get("shots", 0)) + 1
 	var tw := _tw()
 	if delay > 0.0:
 		tw.tween_interval(delay)
@@ -1847,6 +1861,12 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			var ends := "armour" if target.t.get("droid", false) or target.get("turret", false) else "body"
 			if hit and (i == plan.n - 1 or randf() < 0.6):
 				to += Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
+				if bubble != null:
+					to = bubble.skin(from, to)
+					ends = "shield"
+					after(from.distance_to(to) / BattleFx.SPEED, func():
+						if is_instance_valid(bubble):
+							bubble.shield_hit(to))
 			else:
 				var miss := _miss_place(u, target, from)
 				to = miss[0]
@@ -1862,6 +1882,16 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		var txt := ("Stunned" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
 		if crit and hit:
 			txt = "CRIT -%d" % dmg
+		if bubble != null:
+			_float_text(tv.node.position + Vector3(0, 2.5 if dmg > 0 else 1.9, 0), "Shield -%d" % soaked if left > 0.0 else "Shield down", Color("8fd8ff"))
+			if left <= 0.0:
+				Sfx.play_at("droid_down", tv.node, -6.0, 0.0, 1.5)
+				fx.crackle(hit_place(target), 8)
+		if tv.rig is DroidekaRig:
+			tv.shots = int(tv.shots) - 1
+			_set_bubble(target, left)
+		if hit and dmg <= 0 and not stun:
+			return
 		_float_text(tv.node.position + Vector3(0, 1.9, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
 		var push: Vector3 = (tv.node.position - v.node.position).normalized()
 		if hit:
@@ -2545,6 +2575,10 @@ func _blown(at: Vector3, hits: Array) -> void:
 		var hv: Dictionary = _units.get(h.u.t.uid, {})
 		if hv.is_empty():
 			continue
+		if int(h.get("soaked", 0)) > 0:
+			_float_text(hv.node.position + Vector3(0, 2.5, 0), "Shield -%d" % int(h.soaked), Color("8fd8ff"))
+			if int(h.dmg) <= 0:
+				continue
 		_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
 		var push: Vector3 = hv.node.position - at
 		push.y = 0.0

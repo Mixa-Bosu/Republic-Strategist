@@ -103,6 +103,7 @@ func start(pid: String) -> void:
 	relief = {}
 	reserves.clear()
 	next_mission = Mission.for_world(pid)
+	DroidKinds.call_up(pid)
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
 	_orbit_setup(pid, "")
@@ -1056,6 +1057,8 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		# Super battle droids: tougher, and steadier on overwatch.
 		u.hp += 2
 		u.aim += 5
+	if droid:
+		DroidKinds.arm(u)
 	if t.get("turret", false):
 		u.hp = TURRET_HP
 		u.aim = TURRET_AIM
@@ -1342,6 +1345,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if shield:
 		cov = COVER_FULL
 	var adjacent := maxi(absi(at.x - target.cell.x), absi(at.y - target.cell.y)) <= 1
+	if target.has("bubble_max"):
+		cov = 0      # (a droideka is too big to hide)
 	if cov > 0:
 		var pen := cov / 2 if adjacent and not shield else cov
 		var nm := "Riot shield" if shield else ("Full cover" if cov >= COVER_FULL else "Half cover")
@@ -1355,6 +1360,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	_perk_aim(u, target, dist, aim, at)
 	if reaction:
 		aim.append(["Reaction shot", REACTION_AIM])
+		if target.get("kind", "") == "commando":
+			aim.append(["Too quick", DroidKinds.SLIP])
 	var hit := 0
 	for p in aim:
 		hit += int(p[1])
@@ -1397,6 +1404,9 @@ func _perk_aim(u: Dictionary, target: Dictionary, dist: float, aim: Array, at: V
 				if a != u and Vector2(a.cell).distance_to(Vector2(at)) <= 1.5:
 					aim.append(["Shoulder to Shoulder (perk)", 10])
 					break
+	elif not u.get("turret", false) and units.any(func(a): return a.get("kind", "") == "tactical" and a.hp > 0 and a.side == u.side \
+			and not is_same(a, u) and int(a.get("stunned", 0)) == 0 and Vector2(a.cell).distance_to(Vector2(at)) <= DroidKinds.ORDERS_REACH):
+		aim.append(["Tactical droid's orders", DroidKinds.ORDERS])
 	if _perk(target, "snip_ghost") and dist >= 8.0:
 		aim.append(["Ghost (his perk)", -20])
 
@@ -1429,6 +1439,11 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	u.ap = maxi(0, int(u.ap) - move_cost(u, path.size()))
 	u.ow = {}
 	u.erase("shield")
+	# A droideka curls up and rolls: no shield on the way, no shot after it.
+	var rolls: bool = u.has("bubble_max") and path.size() > 1
+	if rolls:
+		u.ap = 0
+		u.rolling = true
 	var t := 0.0
 	var from_i := 0
 	var watchers := watchers_of(u)
@@ -1453,6 +1468,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	u.cell = c
 	if animate and from_i < path.size():
 		t += view.move_unit(u, path.slice(from_i), t, dash)
+	u.erase("rolling")
 	if not deck.is_empty() and not animate:
 		# Auto-resolve: your men use what they walk onto (consoles, the helm).
 		t += _stepped_on(u)
@@ -1551,7 +1567,10 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		_log_msg("Deadeye! %s lines up the perfect shot." % who)
 	var tag := "%d%%" % chance + (", CRIT" if crit else "")
 	_shot_heard(u, target)
+	var soaked := 0
 	if hit:
+		soaked = DroidKinds.soak(target, dmg, maxi(absi(u.cell.x - target.cell.x), absi(u.cell.y - target.cell.y)) <= 1)
+		dmg -= soaked
 		target.hp -= dmg
 		if target.hp <= 0 and _perk(target, "inf_hold") and not target.get("held", false):
 			target.held = true
@@ -1565,6 +1584,8 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		elif target.hp <= 0:
 			u.kills = int(u.get("kills", 0)) + 1
 			_log_msg("%s drops %s! (%s)" % [who, target.t.name, tag])
+		elif soaked > 0:
+			_log_msg("[color=#8fd0ff]%s's shield takes the shot%s.[/color] (%s)" % [target.t.name, ", and goes down" if int(target.bubble) <= 0 else "", tag])
 		else:
 			_log_msg("%s hits %s for %d. (%s)" % [who, target.t.name, dmg, tag])
 	else:
@@ -1580,7 +1601,7 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		more = view.aim.fired(u, target, target.hp <= 0, view.shot_lands(u, target, delay))
 	if target.hp <= 0:
 		_droid_panic(target, more + delay + 1.5)
-	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay)
+	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay, false, soaked)
 
 
 ## Medkit: +3 HP (Field Stim: +3 more on the first, even past full health).
@@ -2108,6 +2129,7 @@ func use_util(u: Dictionary, what = null) -> float:
 			if randi() % 100 < int(sh.hit):
 				what.stunned = 1
 				what.ow = {}
+				DroidKinds.pop(what)
 				_log_msg("[color=#8fd0ff]%s's stun round locks %s up: it skips its next turn. (%d%%)[/color]" % [who, what.t.name, sh.hit])
 				if animate and view:
 					view.call_out(what, "Stunned")
@@ -2173,12 +2195,13 @@ func _strafe(u: Dictionary, cells: Array, dmg: int) -> float:
 		var v := unit_at(x)
 		if v.is_empty():
 			continue
-		v.hp -= dmg
+		var took := DroidKinds.soak(v, dmg, false)
+		v.hp -= dmg - took
 		if v.hp <= 0:
 			v.ow = {}
 			if v.side != u.side:
 				u.kills = int(u.get("kills", 0)) + 1
-		hits.append({"u": v, "dmg": dmg, "killed": v.hp <= 0})
+		hits.append({"u": v, "dmg": dmg - took, "soaked": took, "killed": v.hp <= 0})
 	_log_msg("[color=#6fd0ff]%s talks a LAAT onto the line: \"Cleared hot!\"[/color] %d hit." % [u.t.name, hits.size()])
 	if not animate or view == null:
 		return 0.0
@@ -2202,7 +2225,9 @@ func ai_act(u: Dictionary) -> float:
 	if foes.is_empty() and goals.is_empty():
 		return 0.0
 	var best := _best_target(u, foes)
-	if best.chance >= 45 or (u.get("turret", false) and best.chance > 0):
+	# (A droideka would rather stand and fire: rolling costs it the shot.)
+	var wheels: bool = u.has("bubble_max")
+	if best.chance >= (30 if wheels else 45) or (u.get("turret", false) and best.chance > 0):
 		_bark(u, "spot", 0.4)
 		return shoot(u, best.target)
 	var smart := _smart(u)
@@ -2255,6 +2280,12 @@ func ai_act(u: Dictionary) -> float:
 			if deck.is_empty() or (Vector2(c).distance_to(Vector2(f.cell)) <= SIGHT and line_of_sight(c, f.cell)):
 				cov = max(cov, cover(c, f.cell))
 		var score: float = shot.chance + cov * 0.6 - near * 2.0
+		if wheels:
+			# Cover is nothing to it, and anyone beside it is inside its shield.
+			score = shot.chance - near * 2.0 - (45.0 if near <= 2.0 else 0.0)
+		elif u.get("kind", "") == "tactical":
+			# It leads from behind.
+			score = shot.chance * 0.6 + cov - absf(near - 7.0) * 3.0
 		if mission != null:
 			score += mission.taste(u, c)
 		if smart:
@@ -2271,6 +2302,8 @@ func ai_act(u: Dictionary) -> float:
 		_bark(u, "go", 0.45)
 		time += move_unit(u, best_cell)
 	if _ending or u.hp <= 0:
+		return time
+	if wheels and int(u.ap) <= 0:
 		return time
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
@@ -2325,7 +2358,7 @@ func _droid_panic(dead: Dictionary, delay: float) -> void:
 ## Your own men always do.
 func _smart(u: Dictionary) -> bool:
 	return u.side == Game.REPUBLIC or String(u.t.get("rank", "private")) != "private" \
-		or DroidRig.kind_for(u.t) == "b2" or u.get("turret", false)
+		or DroidRig.kind_for(u.t) == "b2" or u.has("kind") or u.get("turret", false)
 
 
 func _best_target(u: Dictionary, foes: Array) -> Dictionary:
@@ -2337,6 +2370,8 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 			continue
 		# Prefer finishing off wounded enemies, and whoever the mission is about.
 		var worth: int = c + (20 if f.hp <= u.dmg else 0) + (mission.prize(u, f) if mission != null else 0)
+		if DroidKinds.shielded(f):
+			worth = maxi(1, worth - 6 * int(f.bubble))      # (better somebody it hurts, unless the shield is nearly gone)
 		if worth > top:
 			top = worth
 			out = {"chance": c, "target": f}
@@ -2355,6 +2390,7 @@ func _turn_start(side: String) -> void:
 			continue
 		u.ow = {}
 		u.erase("shield")
+		DroidKinds.recharge(u)
 		u.ap = 2 if not u.get("thing", false) else 0
 		if int(u.get("stunned", 0)) > 0:
 			u.stunned = int(u.stunned) - 1
@@ -2797,6 +2833,8 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 			var dt := {"name": nm, "rank": "sergeant" if officer else "private", "role": "", "droid": true, "uid": -1 - n}
 			if guard:
 				dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
+			elif not officer and n % int({"capital": 7, "super": 5}.get(String(plan.size), 1000)) == 0:
+				DroidKinds.become(dt, "commando")      # (the big ships carry a few, v0.85)
 			out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
 	# Nobody in command any more: he got away on an earlier try.
 	if not d.has("leader") or d.get("leader_gone", false):

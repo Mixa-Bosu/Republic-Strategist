@@ -1,0 +1,203 @@
+class_name DroidKinds
+extends RefCounted
+## The droids above the line (v0.85): commando droids, droidekas and tactical
+## droids. Who they are in a fight, and which of a world's plain B1s they
+## take the place of. A trooper is one of them by his `model`.
+##
+## Commando droid: quick, a good shot, and hard to hit on overwatch.
+## Droideka: rolls or fires, never both. Its shield stops bolts until it is
+##   shot down; it is off while it rolls. A blast, or a shot from the next
+##   tile, goes through it. Left alone for a turn, it is whole again.
+## Tactical droid: droids near it shoot better for as long as it stands.
+
+const KINDS := {
+	"commando": {"name": "Commando BX-%02d", "one": "commando droid", "rank": "corporal", "hp": 4, "aim": 5, "move": 6, "dmg": 2, "label": "BX",
+		"tip": "Fast. Hard to hit on overwatch."},
+	"droideka": {"name": "Droideka %02d", "one": "droideka", "rank": "corporal", "hp": 5, "aim": 0, "move": 8, "dmg": 3, "label": "DDK", "shield": 4,
+		"tip": "Its shield stops bolts. Detonators and point blank shots go through it."},
+	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 6, "aim": 8, "move": 4, "dmg": 2, "label": "T",
+		"tip": "Droids near him shoot better."},
+}
+const SLIP := -25             # an overwatch shot at a commando droid
+const ORDERS := 10            # aim, for every droid this near a tactical droid
+const ORDERS_REACH := 6.0     # tiles
+
+## What a droid squad brings, by how hard the world is held (see level_for):
+## [chance of a commando, of a second one, of a droideka].
+const MIX := [
+	[0.0, 0.0, 0.0],
+	[0.45, 0.0, 0.15],
+	[0.6, 0.2, 0.3],
+	[0.7, 0.3, 0.4],
+]
+const QUIET := 3              # your first fights are against plain B1s
+const WARM := 10              # by now nobody underrates you
+
+
+static func of(t: Dictionary) -> Dictionary:
+	return KINDS.get(DroidRig.kind_for(t), {}) if t.get("droid", false) and not t.get("turret", false) else {}
+
+
+## His numbers, on top of a plain droid's (battle.gd _make_unit).
+static func arm(u: Dictionary) -> void:
+	var k := of(u.t)
+	if k.is_empty():
+		return
+	u.kind = DroidRig.kind_for(u.t)
+	u.hp += int(k.hp) - 3
+	u.aim += int(k.aim)
+	u.move = int(k.move)
+	u.dmg = int(k.dmg)
+	u.label = String(k.label)
+	if k.has("shield"):
+		u.bubble = int(k.shield)
+		u.bubble_max = int(k.shield)
+
+
+# ---------------------------------------------------------------- the shield
+
+## How much of a bolt's damage a droideka's shield takes off it. near: fired
+## from the next tile, inside the bubble.
+static func soak(u: Dictionary, dmg: int, near: bool) -> int:
+	if near or not shielded(u):
+		return 0
+	var n := mini(int(u.bubble), dmg)
+	u.bubble = int(u.bubble) - n
+	u.bubble_hit = true
+	return n
+
+
+static func shielded(u: Dictionary) -> bool:
+	return int(u.get("bubble", 0)) > 0 and not u.get("rolling", false)
+
+
+## Its shield is knocked out at once (a stun round, anything electric).
+static func pop(u: Dictionary) -> void:
+	if u.has("bubble_max"):
+		u.bubble = 0
+		u.bubble_hit = true
+
+
+## Thick plating: super battle droids, droidekas and gun turrets.
+static func armoured(u: Dictionary) -> bool:
+	return u.get("turret", false) or u.has("bubble_max") or (u.t.get("droid", false) and DroidRig.kind_for(u.t) == "b2")
+
+
+## Its side's turn begins: a shield nobody has touched since last time is
+## whole again.
+static func recharge(u: Dictionary) -> void:
+	if not u.has("bubble_max"):
+		return
+	if not u.get("bubble_hit", false):
+		u.bubble = int(u.bubble_max)
+	u.bubble_hit = false
+
+
+# ---------------------------------------------------------------- who turns up
+
+## How hard a world is held on the ground, 0 to 3.
+static func level_for(pid: String) -> int:
+	var fights := maxi(int(Game.flags.get("fights", 0)), (Game.flags.get("missions", []) as Array).size())
+	if fights < QUIET:
+		return 0
+	var hard := 1
+	if Game.planets[pid].owner == Game.CIS:
+		if pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS:
+			return 3
+		hard = {"loose": 0, "heavy": 2}.get(Game.defence_tier(pid), 1)
+	if fights >= WARM:
+		hard += 1
+	if Game.difficulty == "acolyte":
+		hard -= 1
+	return clampi(hard, 0, 2)
+
+
+## The droids on a world get their specialists: once for every squad, when a
+## fight there is coming up. (Nothing is added: they stand in for B1s.)
+static func call_up(pid: String) -> void:
+	if not Game.planets.has(pid):
+		return
+	var level := level_for(pid)
+	if level <= 0:
+		return
+	var squads := []
+	for a in Game.enemies_at(pid):
+		if a.faction == Game.CIS:
+			squads.append_array(a.squads)
+	mix(squads, level)
+
+
+static func mix(squads: Array, level: int) -> void:
+	var here := {"commando": 0, "droideka": 0, "tactical": 0}
+	for s in squads:
+		for t in s.troopers:
+			var k := DroidRig.kind_for(t)
+			if here.has(k):
+				here[k] += 1
+	var odds: Array = MIX[clampi(level, 0, 3)]
+	var most := mini(3, ceili(squads.size() / 2.0))
+	for s in squads:
+		if s.get("mixed", false):
+			continue
+		s.mixed = true
+		if randf() < float(odds[0]):
+			_swap(s, "commando", 1)
+			if randf() < float(odds[1]):
+				_swap(s, "commando", 1)
+		if int(here.droideka) < most and randf() < float(odds[2]) and _swap(s, "droideka", 2):
+			here.droideka += 1
+		if level >= 3 and int(here.tactical) == 0 and _swap(s, "tactical", 1):
+			here.tactical += 1
+
+
+## One of them for `n` of the squad's B1s. False if it hasn't that many.
+static func _swap(s: Dictionary, kind: String, n: int) -> bool:
+	var line: Array = s.troopers.filter(func(t): return t.get("droid", false) and DroidRig.kind_for(t) == "b1" \
+		and String(t.get("rank", "private")) == "private" and not t.get("hutt", false) and not t.get("pirate", false))
+	if line.size() < n:
+		return false
+	become(line[0], kind)
+	for i in range(1, n):
+		s.troopers.erase(line[i])
+	return true
+
+
+static func become(t: Dictionary, kind: String) -> Dictionary:
+	t.model = kind
+	t.name = String(KINDS[kind].name) % (10 + randi() % 90)
+	t.rank = String(KINDS[kind].rank)
+	return t
+
+
+## What to know about one kind among them that you haven't been told about yet
+## ("Droideka: its shield stops bolts. ..."), or "". One at a time.
+static func tip_for(troopers: Array) -> String:
+	var told: Array = Game.flags.get("droid_tips", [])
+	for k in ["droideka", "commando", "tactical"]:
+		if not k in told and troopers.any(func(t): return DroidRig.kind_for(t) == k):
+			var one := String(KINDS[k].one)
+			var tip := String(KINDS[k].tip)
+			return "%s: %s" % [one.left(1).to_upper() + one.substr(1), tip.left(1).to_lower() + tip.substr(1)]
+	return ""
+
+
+## You have read that and gone in.
+static func told(troopers: Array) -> void:
+	var known: Array = Game.flags.get("droid_tips", [])
+	for k in ["droideka", "commando", "tactical"]:
+		if not k in known and troopers.any(func(t): return DroidRig.kind_for(t) == k):
+			known.append(k)
+			break
+	Game.flags["droid_tips"] = known
+
+
+## "2 commando droids and a droideka", or "".
+static func sighted(troopers: Array) -> String:
+	var bits := []
+	for k in ["tactical", "commando", "droideka"]:
+		var n := troopers.filter(func(t): return not of(t).is_empty() and DroidRig.kind_for(t) == k and not t.get("boss", false)).size()
+		if n > 0:
+			bits.append(("a " if n == 1 else "%d " % n) + String(KINDS[k].one) + ("" if n == 1 else "s"))
+	if bits.size() > 1:
+		return ", ".join(bits.slice(0, -1)) + " and " + bits[-1]
+	return bits[0] if not bits.is_empty() else ""

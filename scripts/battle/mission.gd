@@ -142,6 +142,7 @@ static func done_at(pid: String) -> void:
 	if not Game.planets.has(pid) or not Game.planets[pid].has("mission"):
 		return
 	var last: Array = Game.flags.get("missions", [])
+	Game.flags["fights"] = maxi(int(Game.flags.get("fights", 0)), last.size()) + 1
 	last.append(String(Game.planets[pid].mission))
 	Game.flags["missions"] = last.slice(-3)
 	Game.planets[pid].erase("mission")

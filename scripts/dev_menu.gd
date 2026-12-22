@@ -18,6 +18,7 @@ const TEST_RANKS := ["private", "lance", "corporal", "sergeant"]
 var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1}
 var _rank_i := 3
 var _droids := 2
+var _special := 0
 var _defend := true
 var _sky := 0
 const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["theirs", "Sky: theirs (2 salvos)"], ["contested", "Sky: contested"]]
@@ -27,6 +28,7 @@ var _signaller := true
 var _uro := false             # Captain Uro in the test squad (Cast.guest)
 var _compound := 0
 var _mission_i := 0          # which mission the test fight has (0 = any)
+const TEST_SPECIAL := ["Special droids: none", "Special droids: a few", "Special droids: more", "Special droids: stronghold"]   # (DroidKinds.MIX)
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 const DECKS := [["frigate", "Deck: frigate (short)"], ["capital", "Deck: capital ship"], ["super", "Deck: battleship (long)"]]
 var _deck_i := 0
@@ -289,6 +291,12 @@ func _build_test() -> void:
 	cmp.tooltip_text = "The droid compound on the field: doors, a terminal, sometimes a locked vault with loot or a captured clone, and its gun turret."
 	cmp.set_meta("help", cmp.tooltip_text)
 	rowx.add_child(cmp)
+	var spc := UITheme.button(TEST_SPECIAL[_special], func():
+		_special = (_special + 1) % TEST_SPECIAL.size()
+		_build_test())
+	spc.tooltip_text = "Commando droids, droidekas with a shield, and on a stronghold a tactical droid. They take the place of plain B1s."
+	spc.set_meta("help", spc.tooltip_text)
+	rowx.add_child(spc)
 	var kinds := _mission_kinds()
 	_mission_i = _mission_i % kinds.size()
 	var job := UITheme.button("Mission: %s" % (String(Mission.KINDS[kinds[_mission_i]].title) if kinds[_mission_i] != "" else "any"), func():
@@ -364,7 +372,9 @@ func _start_test() -> void:
 	var rep := _test_clones()
 	var k := rep.size()
 	var cis := []
-	for sq in Game.make_droid_army(_droids).squads:
+	var droids: Dictionary = Game.make_droid_army(_droids)
+	DroidKinds.mix(droids.squads, _special)
+	for sq in droids.squads:
 		for t in sq.troopers:
 			k += 1
 			t.uid = -1000 - k

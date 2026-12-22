@@ -19,6 +19,7 @@ const PIECES := {
 	"l_arm": ["L_UpperArm", "body", 2.5], "l_fore": ["L_Forearm", "l_arm", 2.0],
 	"r_leg": ["R_Thigh", "body", 4.0], "r_shin": ["R_Calf", "r_leg", 3.0],
 	"l_leg": ["L_Thigh", "body", 4.0], "l_shin": ["L_Calf", "l_leg", 3.0],
+	"t_leg": ["T_Thigh", "body", 3.0], "t_shin": ["T_Calf", "t_leg", 2.0],      # (a droideka's third)
 }
 const LAYER := 1 << 10            # nothing else in the game collides
 const SETTLE := 5.0               # after this it is just lying there
@@ -134,7 +135,7 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 	var paints := {}
 	for m in rig._model.find_children("*", "MeshInstance3D", true, false):
 		paints[String(m.name)] = m
-	var heavy := rig.kind == "b2"
+	var heavy := rig.kind in ["b2", "droideka", "tactical"]
 	for p in parts:
 		var bone := sk.find_bone(VB + String(PIECES[p][0]))
 		var g: Transform3D = sk.global_transform * rig.body.last_pose(bone)
@@ -157,7 +158,7 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		for s in parts[p].from.size():
 			var src: MeshInstance3D = paints.get(parts[p].from[s][0])
 			if src != null:
-				mi.set_surface_override_material(s, src.get_surface_override_material(int(parts[p].from[s][1])))
+				mi.set_surface_override_material(s, src.get_active_material(int(parts[p].from[s][1])))   # (its own paint, or the one it was given)
 				mi.material_overlay = src.material_overlay
 		b.add_child(mi)
 		var box: AABB = parts[p].box
@@ -169,7 +170,11 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		b.add_child(cs)
 		_bodies[p] = b
 	# Which joints hold.
-	var gives := {"head": 0.55, "r_arm": 0.3, "l_arm": 0.4, "r_fore": 0.25, "l_fore": 0.25, "r_leg": 0.15, "l_leg": 0.15, "r_shin": 0.2, "l_shin": 0.2}
+	var gives := {"head": 0.55, "r_arm": 0.3, "l_arm": 0.4, "r_fore": 0.25, "l_fore": 0.25, "r_leg": 0.15, "l_leg": 0.15, "r_shin": 0.2, "l_shin": 0.2, "t_shin": 0.2,
+		"t_leg": 9.0}
+	if rig.kind == "droideka":
+		# On three legs it would stay on its feet: they go from under it.
+		gives.merge({"r_leg": 1.8, "l_leg": 1.8}, true)
 	for p in PIECES:
 		var up: String = PIECES[p][1]
 		if up == "" or not _bodies.has(p) or not _bodies.has(up):

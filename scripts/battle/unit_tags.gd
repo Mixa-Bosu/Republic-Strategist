@@ -5,6 +5,8 @@ extends Control
 ## hit (amber = the one under the mouse or lined up). While a shot is lined up
 ## only the target is marked, with amber brackets and a line to the numbers.
 
+const SHIELD := Color("8fd8ff")      # a droideka's bubble, over its health
+
 var battle: Node
 var odds := {}                # uid -> "78%"
 var from := Vector2.ZERO      # where the line to the target starts (the aim pane's edge); ZERO = no line
@@ -57,6 +59,10 @@ func _draw() -> void:
 		var y := head.y
 		_health(Vector2(head.x, y), u, foe)
 		y -= 7.0
+		if u.has("bubble_max"):
+			var w := int(u.bubble_max) * 11.0
+			HealthBar.paint(self, Rect2(head.x - w * 0.5, y - 9.0, w, 8.0), int(u.bubble), int(u.bubble_max), SHIELD)
+			y -= 10.0
 		var over := is_same(u, hover)
 		if odds.has(u.t.uid):
 			_chip(Vector2(head.x, y - 11.0), odds[u.t.uid], on or over, 16)
@@ -94,6 +100,9 @@ func _words(u: Dictionary, over: bool) -> Array:
 		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
 		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)], 12, UITheme.MUTED])
+		if foe and u.has("kind"):
+			for line in String(DroidKinds.KINDS[u.kind].tip).trim_suffix(".").split(". "):
+				out.append([line, 12, UITheme.MUTED])
 	elif u.get("vip", false) or u.get("thing", false):
 		# Who you came for, or what you have to keep standing: always named.
 		out.append([String(u.t.name), 15, UITheme.GOLD if not foe else UITheme.ACCENT])

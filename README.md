@@ -304,6 +304,10 @@ assets/                   your art, models and music
 - DC-15S blaster carbine (Pte Pike's in the hub, and every clone's in a ground battle): from the Republic weapons models and "CGI weapons" textures sent by Casper. The texture was shrunk to 1024 px.
 - DC-15A rifle (with its bipod and muzzle sheets), DC-17 pistol and Z-6 rotary cannon on the war room's weapons rack: the same pack, textures shrunk to 1024 px (512 px for the bipod and muzzle).
 - B1 and B2 battle droid models (rigged, with their variants and paint sheets): Garry's Mod Separatist models and materials sent by Casper. Their animations are his Lite Rifle Pack (Mixamo clips fitted to the clone skeleton), fitted onto each droid by tools/bake_anims.gd.
+- The new droids (v0.85), cut down, painted and put on a skeleton by us, all licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
+  - Tactical droid: ["ST Series Super Tactical Droid"](https://sketchfab.com/3d-models/st-series-super-tactical-droid-a138edbf833248ccade9f5c885b437a4) by Pedro Valim.
+  - Commando droid, and the E-5 blaster every droid carries: ["Commando Droid BX Series"](https://sketchfab.com/3d-models/commando-droid-bx-series-a81e788ebf864caa87a678cb49f97744) by DimitriDev.
+  - Droideka: ["Droideka"](https://sketchfab.com/3d-models/none-9a1f91e4c4934386820542a7260776d4) by Marcus Olsen.
 - Older B1 droid (used only if the rigged ones are missing): ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).

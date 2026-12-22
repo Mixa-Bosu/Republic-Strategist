@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.85 (Dec 22): Droidekas, commando droids and tactical droids
+Casper asked for a tactical droid "and any other assets we might be missing". Three new kinds of droid, with rules of their own.
+- **Droideka.** It rolls or it fires, never both in one turn. Rolling, it is a wheel with no shield, and quick (8 tiles). Then it opens up, and its bubble stops the next 4 points of bolts, whoever fires them. Three ways through: shoot the shield down together, throw a detonator, or fire from the tile next to it, inside the bubble. An overwatch shot that catches it rolling finds no shield either, and a stun round knocks the shield out. Leave it alone for a turn and the shield is whole again. It never uses cover.
+- **Commando droid.** Six tiles a move, a better shot than a B1, and overwatch shots at it are at -25.
+- **Tactical droid.** Droids within 6 tiles of it shoot at +10 for as long as it stands. It leads from behind. All four Separatist generals look like one now, and so does the droid captain of a crippled ship.
+- **When they turn up.** Your first three ground fights are still against plain B1s. After that a few take the place of B1s, more on well defended worlds, most on the strongholds. Big ships carry a few commandos. The landing screen says what was sighted, with one line about a kind you haven't met.
+- **On screen:** a blue bar over the droideka's health is its shield, the aim pane says how much it will stop, and bolts light up the bubble where they hit.
+- **Every droid carries a real E-5,** held the way v0.83 taught them.
+- **Dev menu:** "Special droids" in the test battle (none, a few, more, stronghold).
+- The landing screen stays in the middle of the screen when it has a lot to say.
+- For other code: `DroidKinds` (`scripts/battle/droid_kinds.gd`) has the numbers (`KINDS`, `MIX`) and `armoured(u)`, `shielded(u)`, `soak(u, dmg, near)`, `pop(u)` (shield out). A trooper's `model` makes him one of them, `u.kind` says so in a fight.
+- Checked: about 3,500 fights without pictures. Six rookies against three droid squads win 82% with B1s only, about 72% with some of the new ones and 45% against a stronghold's, with the computer playing both sides; seven sergeants still win nearly all. Whole battles on three worlds, boarding fights, and four maps for walking through things and shooting through walls.
+- Casper's eye: is a shield of 4 too much or too little, and are three quiet fights enough before they come?
+
 ## v0.84.1 (Dec 22): A Recusant that looks like one
 Casper: "yes build your own but make it look actually good not a blocky mess please", then "Put her in".
 - **The Recusant destroyer is our own model.** The flat grey triangle is gone. She has the pointed front shell, the big hump behind it, an open skeleton hull with a gun gallery and pipes underneath, sleds on both sides, the great twin gun under her chest, decks full of masts, a green-lit bridge, a thin neck and three thrusters on struts. Painted in worn Separatist tan with chipped blue bands, soot running aft and small lit windows.
