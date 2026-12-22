@@ -2045,7 +2045,6 @@ func _ion_fx(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	_fx.ring(to, size * 1.3, 1.1, Color(0.5, 0.75, 1.0, 0.8), Vector3.UP, lands)
 	for i in 6:
 		_fx.fire(to + SpaceFx._rnd(size * 0.35), size * randf_range(0.2, 0.4), randf_range(0.8, 1.5), tv.vel, lands + i * 0.05, 1.0)
-	Sfx.play("alert", -8.0)
 
 
 func _orbit_state(b: Dictionary) -> Dictionary:

@@ -51,7 +51,6 @@ Tallis: And a squad of fresh troopers from the Corellia garrison. They heard wha
 
 [label hold]
 Cross: Hold that outpost till she's there. Cross out.
-[sfx alert]
 [shake 6 0.3]
 Chime: Sir! They're tracing us! The signal's bouncing all over...
 [sfx radio_static -2]

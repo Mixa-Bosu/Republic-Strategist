@@ -578,7 +578,6 @@ func _next_battle() -> void:
 	_prompt.set_meta("planet", pid)
 	_next_battle_text(pid)
 	_prompt.show()
-	Sfx.play("alert")
 
 
 func _next_battle_text(pid: String) -> void:
@@ -923,7 +922,6 @@ func _show_alert(title: String, text: String, buttons: Array) -> void:
 			_alert.hide()
 			cb.call()))
 	_alert.show()
-	Sfx.play("alert")
 
 
 func _open_army() -> void:

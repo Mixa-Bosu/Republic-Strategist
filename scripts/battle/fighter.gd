@@ -41,6 +41,7 @@ var done := false                   # he is down
 var hunkered := false
 var held := false                   # in the middle of a move that nothing may cut short
 var busy_hands := false             # down on a knee with something to do
+var eyes_on = null                  # what he is busy with and looks at (world space), whoever is out there
 var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
 var flat := false                   # on his back, or getting up from it
 var _shots := 0                     # since he last changed his power pack
@@ -416,7 +417,7 @@ func hand(s: String) -> Vector3:
 
 ## Hands on something for a while: a terminal, a man on the ground (`low`: he
 ## goes down on a knee to it). Returns how long until he starts on it.
-func work(at: Vector3, seconds: float, low := false) -> float:
+func work(at: Vector3, seconds: float, low := false, from = null) -> float:
 	if done or not moves:
 		return 0.0
 	var way := at - node.position
@@ -427,30 +428,44 @@ func work(at: Vector3, seconds: float, low := false) -> float:
 	if gap > 0.1:
 		spot += Vector3(way.x, 0, way.z).normalized() * minf(gap, 1.1)
 		spot.y = view.ground_height(spot.x, spot.z)
+	if from != null:              # (he has been told where to kneel)
+		spot = Vector3(from.x, view.ground_height(from.x, from.z), from.z)
+		gap = Vector2(spot.x - node.position.x, spot.z - node.position.z).length()
+		yaw = atan2(at.x - spot.x, at.z - spot.z)
 	var lead := _shift(spot, yaw, 0.35 + maxf(gap, 0.0) * 0.35, false)
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
 	held = true
 	busy_hands = low
 	_dress(0.35)
-	var free := "l"
 	var b: BodyLayer = rig.body
+	# On a wounded man he needs both hands: his rifle goes on its sling.
+	var both: bool = low and clone and not (rig as TrooperRig).sidearm
+	var across := Vector3(cos(yaw), 0.0, -sin(yaw)) * 0.07       # (his left)
+	if low:
+		b.look_down = 62.0
+		eyes_on = at
 	var tw := view._tw()
 	tw.tween_interval(lead + 0.15)
-	tw.tween_callback(func(): b.hands[free] = [at, 0.0, 1.0])
 	tw.tween_method(func(w: float):
-		if b.hands.has(free):
-			b.hands[free][1] = w
-		if clone and not (rig as TrooperRig).sidearm:
+		b.hands["l"] = [at + across if both else at, w, 1.0]
+		if both:
+			b.hands["r"] = [at - across, w, 0.8]
+			(rig as TrooperRig).slung = w
+		elif clone and not (rig as TrooperRig).sidearm:
 			(rig as TrooperRig).one_hand = Vector3(-0.12, -0.72, 0.6)
 			(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.3)
 	tw.tween_interval(seconds)
 	tw.tween_method(func(w: float):
-		if b.hands.has(free):
-			b.hands[free][1] = w
-		if clone:
+		for s in b.hands:
+			b.hands[s][1] = w
+		if both:
+			(rig as TrooperRig).slung = w
+		elif clone:
 			(rig as TrooperRig).one_hand_w = w, 1.0, 0.0, 0.3)
 	tw.tween_callback(func():
-		b.hands.erase(free)
+		b.hands.clear()
+		b.look_down = BodyLayer.LOOK_PITCH
+		eyes_on = null
 		held = false
 		busy_hands = false
 		settle())
@@ -833,6 +848,9 @@ func _eyes() -> void:
 			b.aim_at = view.hit_place(target)
 		return
 	b.aim_at = null
+	if eyes_on != null:
+		b.look_at = eyes_on
+		return
 	if watch_dir != null and stance.kind != HIGH:
 		b.aim_at = node.position + Vector3(cos(float(watch_dir)) * 8.0, 1.1, sin(float(watch_dir)) * 8.0)
 		return

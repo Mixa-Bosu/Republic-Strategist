@@ -156,6 +156,11 @@ var one_hand_w := 0.0
 ## the man sat in a gunship's door): where, in his own space (a Transform3D,
 ## barrel along -Z). null = it is in his hands.
 var gun_rest = null
+## Both hands are needed for something else: his rifle hangs at his side on
+## its sling (0 in his hands, 1 on the sling; v0.78.2).
+var slung := 0.0
+const SLUNG_AT := Vector3(-0.22, 0.1, -0.01)       # from his chest: out to his right, up, back
+const SLUNG_WAY := Vector3(0.12, -1.0, -0.05)      # where the barrel points, against his chest
 ## Ground battles (v0.53): badly hurt, he limps; an officer carries a pistol.
 var hurt := false
 var sidearm := false
@@ -1756,6 +1761,12 @@ func _place_gun() -> void:
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		basis = Basis(basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), clampf(one_hand_w, 0.0, 1.0)))
 	_gun.transform = Transform3D(basis, grip - basis * _grip_at)
+	if slung > 0.001 and _bone.has("chest"):
+		var i: int = _bone.chest
+		var chest := (to_rig.basis * _sk.get_bone_global_pose(i).basis).orthonormalized() * (to_rig.basis * _sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
+		var hung := Basis.looking_at(chest * SLUNG_WAY.normalized(), chest * Vector3.LEFT)
+		var there := Transform3D(hung, to_rig * _sk.get_bone_global_pose(i).origin + chest * SLUNG_AT * (_height / 1.8) - hung * _grip_at)
+		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
 
 
 ## For his BodyLayer: where his weapon's grip is and which way this clip
@@ -1778,7 +1789,7 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	if _gun == null or _dying:
 		return
 	_place_gun()
-	if gun_rest != null or not _gun.visible:
+	if gun_rest != null or not _gun.visible or slung > 0.4:
 		return
 	if _passing > 0.0:
 		_passing = maxf(0.0, _passing - get_process_delta_time() * 5.0)

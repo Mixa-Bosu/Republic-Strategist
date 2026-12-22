@@ -274,8 +274,6 @@ func alarm(why := "") -> void:
 		u.awake = true
 		u.idle = false
 	b._log_msg("[color=#ff6060]Alarm![/color] %s Every droid on the field knows we're here." % why)
-	if b.animate and b.view:
-		Sfx.play("alert", -4.0)
 
 
 ## Who still has to come (the field may be empty for a moment).

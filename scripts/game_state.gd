@@ -109,7 +109,7 @@ var _next_space_id := 1
 var _next_fleet := 1
 var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
-var _quiet := false          # no alert sounds (dice-rolled fights, see auto_resolve)
+var _quiet := false          # no sounds (dice-rolled fights, see auto_resolve)
 var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
 ## Pre-game option (difficulty screen): write every promotion of a tracker
 ## clone to clone-army-promotions.json next to the tracker export, for the
@@ -1960,15 +1960,13 @@ func squad_cost(faction: String) -> int:
 const INTEL_KEEP := 30            # lines kept in the intel console
 
 
-## Something worth knowing: into the intel console, with an alert beep.
+## Something worth knowing: into the intel console.
 ## kind (optional) lets one of your team radio it in (see the radio signal).
 func _report(text: String, kind := "", info := {}) -> void:
-	if not _quiet:
-		Sfx.play("alert", -6.0)
 	_log(text, kind, info)
 
 
-## A line in the intel console without the alert beep (arrivals and the like).
+## A line in the intel console (arrivals and the like).
 func _log(text: String, kind := "", info := {}) -> void:
 	intel.push_front({"turn": turn, "at": _now(), "text": text, "kind": kind})
 	if intel.size() > INTEL_KEEP:

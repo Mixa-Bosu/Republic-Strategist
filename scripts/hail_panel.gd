@@ -66,7 +66,6 @@ func open(e: Dictionary) -> void:
 	_trading = false
 	_build_buttons()
 	show()
-	Sfx.play("alert")
 
 
 func _build_buttons() -> void:

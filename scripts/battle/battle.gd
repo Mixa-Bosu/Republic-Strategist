@@ -654,8 +654,6 @@ func _mark_incoming() -> void:
 	foe_strikes -= 1
 	incoming = z.cell
 	_log_msg("[color=#ff6060]INCOMING![/color] Their ships are ranging on the red zone. It lands when your turn ends: get your men clear.")
-	if animate:
-		Sfx.play("alert", -6.0)
 
 
 ## The droid outpost on Anaxes: a wall with a gate on their side, crates
@@ -3031,7 +3029,6 @@ func _leader_turn() -> float:
 		leader_state = "run"
 		_log_msg("[color=#ff6060]%s has left the bridge and is making for the escape pods![/color]" % name_)
 		if animate:
-			Sfx.play("alert", -6.0)
 			view.focus(u.cell, true)
 		for g in alive(Game.CIS):
 			if g.get("guard", false):
@@ -3046,16 +3043,12 @@ func _leader_turn() -> float:
 				_log_msg("%s is overriding the lock on the pods: %d more round%s." % [name_, pods_locked, "" if pods_locked == 1 else "s"])
 			else:
 				_log_msg("[color=#ff6060]%s has the pod hatch open. One round and it launches![/color]" % name_)
-				if animate:
-					Sfx.play("alert", -6.0)
 			return 0.0
 		if leader_state == "pod":
 			return _leader_escapes()
 		leader_state = "pod"
 		u.ap = 0
 		_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
-		if animate:
-			Sfx.play("alert", -6.0)
 		return 0.0
 	var path := _route(u.cell, pods)
 	if path.is_empty():
@@ -3085,8 +3078,6 @@ func _leader_turn() -> float:
 			_log_msg("[color=#ffd166]%s has reached the pods, but they're locked. Overriding it will take %d round%s.[/color]" % [name_, pods_locked, "" if pods_locked == 1 else "s"])
 		else:
 			_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
-			if animate:
-				Sfx.play("alert", -6.0)
 	return time
 
 
@@ -3098,7 +3089,6 @@ func _leader_escapes() -> float:
 	u.escaped = true
 	_log_msg("[color=#ff6060]An escape pod blasts clear of the hull. %s got away.[/color]" % u.t.name)
 	if animate:
-		Sfx.play("alert", -4.0)
 		return view.escape(u)
 	return 0.0
 

@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79.1 (Dec 22): Dragging the wounded, done again, and no more siren
+Casper: "the dragging looks super messed up, his head looks one way", and "lets also remove your siren sound effect".
+- **The man who is dragged is limp now.** He used to slide along frozen in the way he fell, his head cranked over one shoulder. Now he is rolled on his back, sat half up and held under the arms: his legs trail, his head follows every pull, one hand stays on the wound and the other arm drags along. He is let down gently at the end and goes on breathing.
+- **The man who pulls looks at him,** not at the nearest droid. Both his hands are under the other man's arms and his rifle hangs at his side on its sling. He goes backwards in heaves, a little slower than before.
+- **Patching a man up:** he kneels at the wounded man's side with both hands on the wound. He could end up kneeling on his head.
+- **The two-tone siren is gone** from all 14 places it played: alarms, escape pods, incoming fire, calls, reports and two story scenes. The red lines on screen still say what is going on.
+- For other code: `BodyLayer.limp` lays any clone on his back whatever clip he is in (`lift` sits him up), `TrooperRig.slung` puts his rifle on its sling, `Fighter.eyes_on` is what a busy man looks at.
+- Checked: filmed from four sides; 49 drags on three maps end where they should; the bleeding-out tests pass.
+
 ## v0.79 (Dec 22): Real desert worlds, and stations in orbit
 The rest of Casper's "All of it, deserts too": the found worlds and stations from v0.78.1 are in the battles.
 - **Five worlds with a real surface.** Geonosis wears Mars, Tatooine wears Venus in sand colours, Ryloth, Saleucami and Mygeeto have found worlds of their own. Our clouds, air, night side and (on Mygeeto) lights are still over them, and the map's light and dark ground gives them hills. The cutscenes show the same worlds.

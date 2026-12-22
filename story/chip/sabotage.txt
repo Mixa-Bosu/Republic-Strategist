@@ -4,7 +4,6 @@
 # before the outpost fight. Format: scripts/vn/story.gd.
 [bg bastion_corridor cut]
 [music stop]
-[sfx alert]
 [alarm on]
 [shake 8 0.5]
 Computer: Warning. Reactor containment failure on deck nine. Warning. Reactor contain...

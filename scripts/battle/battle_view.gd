@@ -1814,13 +1814,15 @@ func open_ground(p: Vector3) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(_grid[c.x][c.y]) == 0
 
 
-const DRAG_PACE := 1.0          # metres a second, in a hurry
-const DRAG_REACH := 1.05        # from the middle of the man on the ground to the heels of the one who has him
-const DRAG_OWN := 0.3           # the clip's own pace
+const DRAG_PACE := 0.85         # metres a second, in a hurry
+const DRAG_REACH := 0.86        # from the hips of the man on the ground to the heels of the one who has him
+const DRAG_LIFT := 0.72         # how far his back is off the ground (radians)
+const DRAG_HEAVE := 1.7         # pulls a second
+const DRAG_STEPS := 2.0         # how fast his feet go against the clip
 
-## u has hold of m and pulls him along `path` (tiles, from the one m lies on),
-## walking backwards, and lets go one tile short of his own. Returns how long
-## it takes.
+## u has hold of m under the arms and pulls him along `path` (tiles, from the
+## one m lies on), walking backwards, and lets go one tile short of his own.
+## Returns how long it takes.
 func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	var f := fighter(u)
 	var v: Dictionary = _units[u.t.uid]
@@ -1829,7 +1831,7 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	for c in path:
 		pts.append(cell_pos(c))
 	pts[0] = (mv.node as Node3D).position
-	if f == null or not f.clone or not (mv.rig is TrooperRig):
+	if f == null or not f.clone or not (mv.rig is TrooperRig) or (mv.rig as TrooperRig).body == null:
 		(mv.node as Node3D).position = pts[-2]
 		return move_unit(u, path.slice(1), 0.0)
 	var tr: TrooperRig = mv.rig
@@ -1838,18 +1840,20 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	# Where the man's hips and head are is read off his bones, so it doesn't
 	# matter how he fell.
 	var flat := Vector3(1, 0, 1)
-	var hips0: Vector3 = tr.bone_pos("pelvis") * flat
+	var old = tr.body.limp                            # (dragged before: that is how he lies)
+	var hips0: Vector3 = (tr.bone_pos("pelvis") if old == null else old.at) * flat
 	var head0: Vector3 = tr.bone_pos("head") * flat - hips0
-	pts[0] = hips0 + Vector3(0, (pts[0] as Vector3).y, 0)
+	var a0 := atan2(head0.x, head0.z) if old == null else float(old.head)     # which way his head lies...
+	hips0.y = ground_height(hips0.x, hips0.z)
+	pts[0] = hips0
 	var way := Curve3D.new()
 	for p in pts:
 		way.add_point(p)
 	var stop := way.get_baked_length() - CELL         # (how far the man himself goes)
 	var pull := stop / DRAG_PACE
 	var ahead: Vector3 = (way.sample_baked(DRAG_REACH) - hips0) * flat
-	var a0 := atan2(head0.x, head0.z)                 # which way his head lies...
 	var a1 := a0                                      # ...and where it has to be to pull him
-	if not open_ground(hips0 + head0.normalized() * DRAG_REACH) or absf(angle_difference(a0, atan2(ahead.x, ahead.z))) > 1.9:
+	if not open_ground(hips0 + Vector3(sin(a0), 0, cos(a0)) * DRAG_REACH) or absf(angle_difference(a0, atan2(ahead.x, ahead.z))) > 1.9:
 		a1 = atan2(ahead.x, ahead.z)
 	# He goes round to the man's head and takes him under the arms...
 	var first := hips0 + Vector3(sin(a1), 0, cos(a1)) * DRAG_REACH
@@ -1857,27 +1861,34 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	f.held = true
 	var lead := f._shift(first, a1 + PI, 0.35 + 0.3 * ((v.node as Node3D).position - first).length(), false)
 	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": first, "yaw": a1 + PI, "wall": false}
-	tr.lie("rescue/up_from_back", 0.6)
-	var grip := 0.75
-	var free: bool = f.free
-	after(lead, func():
-		if free:
-			r.gesture("rescue/drag_man", 0.3, DRAG_PACE / DRAG_OWN * 0.9, 0.0, (grip + pull) * DRAG_PACE / DRAG_OWN * 0.9)
-		else:
-			r.gesture("walk_crouching_backward", 0.3, 0.8, 0.0, (grip + pull) * 0.8))
-	# ...and they go.
+	var grip := 0.85
+	var limp := {"at": hips0, "head": a0, "w": 0.0 if old == null else 1.0, "lift": 0.0, "slope": 0.0, "sway": 0.0}
+	tr.body.limp = limp
+	var mine: BodyLayer = r.body
 	var lay := func(at: Vector3, a: float):           # his hips there, his head that way
-		var inv := mn.global_transform.affine_inverse()
-		var hips: Vector3 = inv * tr.bone_pos("pelvis")
-		var head: Vector3 = inv * tr.bone_pos("head") - hips
-		mn.rotation.y = a - atan2(head.x, head.z)
-		var p: Vector3 = at - Basis(Vector3.UP, mn.rotation.y) * (hips * flat)
-		mn.position = Vector3(p.x, ground_height(p.x, p.z), p.z)
+		var d := Vector3(sin(a), 0, cos(a)) * 0.6
+		at.y = ground_height(at.x, at.z)
+		limp.at = at
+		limp.head = a
+		limp.slope = atan2(ground_height(at.x + d.x, at.z + d.z) - ground_height(at.x - d.x, at.z - d.z), 1.2)
+		f.eyes_on = at + Vector3(0, 0.3, 0)
+	var hold := func(w: float):                       # his hands on him
+		var p: Array = tr.body.pits()
+		if p.size() == 2:
+			mine.hands["l"] = [p[0], w, 0.0]
+			mine.hands["r"] = [p[1], w, 0.0]
 	var step := func(s: float):
+		# He goes in heaves: a pull, and his feet catch up.
+		var t := s / DRAG_PACE * DRAG_HEAVE * TAU
+		s = clampf(s - sin(t) * 0.75 * DRAG_PACE / (DRAG_HEAVE * TAU), 0.0, stop)
 		var at: Vector3 = way.sample_baked(s)
 		var dir: Vector3 = (way.sample_baked(s + DRAG_REACH) - at) * flat
 		var a := lerp_angle(a1, atan2(dir.x, dir.z), smoothstep(0.0, 1.1, s))
+		limp.sway = sin(t * 0.5)
+		limp.lift = DRAG_LIFT - 0.05 * cos(t)
 		lay.call(at, a)
+		hold.call(1.0)
+		mn.position = limp.at
 		var q := at + Vector3(sin(a), 0, cos(a)) * DRAG_REACH
 		q.y = ground_height(q.x, q.z)
 		v.node.position = q
@@ -1885,16 +1896,41 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 		v.node.rotation.y = f._yaw
 		f.stance.pos = q
 		f.stance.yaw = f._yaw
+	var ring0: Vector3 = mn.position
 	var tw := _tw()
-	tw.tween_method(func(k: float): lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, lead + grip).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_method(step, 0.0, stop, pull)
+	# (On his back first, while the other one is on his way over.)
+	tw.tween_method(func(k: float):
+		limp.w = maxf(limp.w, k)
+		mn.position = ring0.lerp(hips0, k)
+		lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, maxf(lead, 0.45)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func():
+		mine.look_down = 62.0
+		r.gesture("rescue/drag_man", 0.35, DRAG_STEPS, 0.0, (grip + pull) * DRAG_STEPS))
+	tw.tween_method(func(k: float):
+		r.slung = clampf(k * 2.0, 0.0, 1.0)
+		hold.call(smoothstep(0.15, 0.55, k))
+		limp.lift = (DRAG_LIFT - 0.05) * smoothstep(0.45, 1.0, k), 0.0, 1.0, grip)
+	# ...they go...
+	tw.tween_method(step, 0.0, stop, pull)
+	# ...and he lets him down.
+	tw.tween_method(func(k: float):
+		limp.lift = (DRAG_LIFT - 0.05) * (1.0 - smoothstep(0.0, 0.8, k))
+		limp.sway = lerpf(limp.sway, 0.3, k)
+		hold.call(1.0 - smoothstep(0.6, 1.0, k)), 0.0, 1.0, 0.45)
+	tw.tween_callback(func():
+		mine.hands.erase("l")
+		mine.hands.erase("r")
+		mine.look_down = BodyLayer.LOOK_PITCH
+		f.eyes_on = null
 		f._plan = v.node.position
 		f.held = false
+		r.end_gesture()
 		f.settle())
+	tw.tween_method(func(k: float): r.slung = k, 1.0, 0.0, 0.35)
+	lead = maxf(lead, 0.45)
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)
-	return lead + grip + pull + 0.4
+	return lead + grip + pull + 0.8
 
 
 ## A medkit: he goes down beside the man (or sees to himself), a hand on the
@@ -1921,8 +1957,25 @@ func tend(u: Dictionary, down: Dictionary) -> float:
 	var f := fighter(u)
 	if f == null:
 		return 0.4
-	var at: Vector3 = _units[down.t.uid].node.position + Vector3(0, 0.3, 0)
-	var t := f.work(at, 1.1, true)
+	var mv: Dictionary = _units[down.t.uid]
+	var at: Vector3 = mv.node.position + Vector3(0, 0.3, 0)
+	var spot = null
+	if mv.rig is TrooperRig and (mv.rig as TrooperRig).is_animated():
+		# At his side, by his belly: not standing on his head.
+		var tr: TrooperRig = mv.rig
+		var flat := Vector3(1, 0, 1)
+		var limp = tr.body.limp if tr.body != null else null
+		var hips: Vector3 = (tr.bone_pos("pelvis") if limp == null else limp.at) * flat
+		var way: Vector3 = (tr.bone_pos("head") * flat - hips).normalized() if limp == null else Vector3(sin(limp.head), 0, cos(limp.head))
+		if way.length() > 0.5:
+			var belly := hips + way * 0.22
+			var me: Vector3 = _units[u.t.uid].node.position * flat
+			for k in [1.0, -1.0]:
+				var p := belly + Vector3(way.z, 0, -way.x) * 0.66 * float(k)
+				if open_ground(p) and (spot == null or p.distance_to(me) < (spot as Vector3).distance_to(me)):
+					spot = p
+			at = belly + Vector3(0, ground_height(belly.x, belly.z) + 0.27, 0)
+	var t := f.work(at, 1.1, true, spot)
 	after(t + 0.7, func(): fx.glow_up(at, Color("7dffb0")))
 	return t + 1.1
 

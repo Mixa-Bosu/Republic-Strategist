@@ -28,6 +28,21 @@ var look_at = null
 ## bandages, reaches out.
 var hands := {}
 
+## How far down he may bend his head to look (degrees; more when he has a man
+## by the shoulders).
+var look_down := LOOK_PITCH
+
+## A man who can't stand (v0.78.2): he lies on his back whatever clip he fell
+## in, and somebody may have him under the arms. null = he can. Else:
+##   at    where his hips are on the ground (world space)
+##   head  which way his head lies (radians: sin, cos)
+##   w     0 to 1: how far he has gone over to this from the way he fell
+##   lift  how far his back is off the ground (radians)
+##   slope the ground under him, up towards his head (radians)
+##   sway  his legs and head, thrown about by every pull (-1 to 1)
+var limp = null
+var _breath := randf() * 6.0
+
 var aim_w := 0.0                 ## 0 to 1: how far his weapon is up
 var keep_pose := false           ## remember where every bone ended up (a droid that may be shot to pieces)
 var _last: Array[Transform3D] = []
@@ -55,6 +70,88 @@ func setup(of: Node3D) -> void:
 			_chest = i
 	_head = sk.find_bone(VB + "Head1")
 	_neck = sk.find_bone(VB + "Neck1")
+
+
+const HIPS_UP := 0.12            # his hips off the ground when he lies on them (metres)
+## Bones in the order they hang, and what each does when he is limp: [bone,
+## share of the lift his back takes].
+const LIMP_BACK := [["Pelvis", 0.12], ["Spine", 0.35], ["Spine1", 0.65], ["Spine2", 1.0], ["Spine4", 1.0], ["Neck1", 0.9], ["Head1", 0.8]]
+## Arms and legs: [bone, the one it points at, which way (outwards, towards
+## his head, up out of his chest)]. His right hand is on the wound, the other
+## arm trails.
+const LIMP_LIMBS := [
+	["L_UpperArm", "L_Forearm", Vector3(0.5, -0.82, -0.2)], ["L_Forearm", "L_Hand", Vector3(0.28, -0.95, 0.02)],
+	["R_UpperArm", "R_Forearm", Vector3(0.52, -0.8, 0.12)], ["R_Forearm", "R_Hand", Vector3(-0.72, -0.42, 0.52)],
+	["L_Hand", "L_Finger2", Vector3(0.2, -0.97, -0.12)], ["R_Hand", "R_Finger2", Vector3(-0.86, -0.42, -0.28)],
+	["L_Thigh", "L_Calf", Vector3(0.13, -1.0, 0.03)], ["L_Calf", "L_Foot", Vector3(0.1, -1.0, -0.12)],
+	["R_Thigh", "R_Calf", Vector3(0.2, -1.0, 0.2)], ["R_Calf", "R_Foot", Vector3(0.1, -1.0, -0.33)]]
+
+
+## Lay him out: every bone goes from where the clip has it to where a man on
+## his back has it.
+func _go_limp(sk: Skeleton3D, dt: float) -> void:
+	_breath += dt
+	var w := TrooperRig.ease(float(limp.w))
+	var lift: float = float(limp.lift) + sin(_breath * 2.4) * 0.018
+	var sway: float = limp.sway
+	var on := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope))
+	var sb := sk.global_transform.basis.orthonormalized()
+	var stand := rig.global_transform.basis.orthonormalized().inverse() * sb      # (the skeleton at rest, standing up)
+	var from := {}
+	for i in sk.get_bone_count():
+		from[i] = sk.get_bone_global_pose(i).basis.get_rotation_quaternion()
+	# `b`: how his standing body is turned to lie there, in the world.
+	var put := func(i: int, b: Basis):
+		var q := (sb.inverse() * b * stand * sk.get_bone_global_rest(i).basis.orthonormalized()).get_rotation_quaternion()
+		_set_global(sk, i, (from[i] as Quaternion).slerp(q, w))
+	var laid := func(up: float) -> Basis:
+		return on * Basis(Vector3.RIGHT, up - PI * 0.5)
+	for e in LIMP_BACK:
+		var i := sk.find_bone(VB + String(e[0]))
+		if i == -1:
+			continue
+		var b: Basis = laid.call(lift * float(e[1]))
+		if e[0] == "Head1":
+			b = b * Basis(Vector3.RIGHT, 0.12 + 0.1 * absf(sway)) * Basis(Vector3.UP, 0.2 * sway) * Basis(Vector3.BACK, 0.12 + 0.16 * sway)
+		put.call(i, b)
+		if e[0] == "Pelvis":
+			var at := sk.global_transform.affine_inverse() * ((limp.at as Vector3) + on * Vector3(0, HIPS_UP, 0))
+			var pa := sk.get_bone_parent(i)
+			var px := sk.get_bone_global_pose(pa) if pa != -1 else Transform3D.IDENTITY
+			sk.set_bone_pose_position(i, sk.get_bone_pose_position(i).lerp(px.affine_inverse() * at, w))
+	for s in ["L", "R"]:
+		var c := sk.find_bone(VB + s + "_Clavicle")
+		if c != -1:
+			put.call(c, (laid.call(lift) as Basis) * Basis(Vector3.BACK, (0.3 if s == "L" else -0.3) * clampf(lift, 0.0, 1.0)))
+	for e in LIMP_LIMBS:
+		var i := sk.find_bone(VB + String(e[0]))
+		var j := sk.find_bone(VB + String(e[1]))
+		if i == -1 or j == -1:
+			continue
+		var left: bool = String(e[0]).begins_with("L")
+		var leg: bool = "Thigh" in e[0] or "Calf" in e[0]
+		var d: Vector3 = e[2]
+		d.x *= 1.0 if left else -1.0
+		if leg:
+			d.x += 0.09 * sway
+		var body: Basis = laid.call(0.0 if leg else lift)
+		var rest := (stand * (sk.get_bone_global_rest(j).origin - sk.get_bone_global_rest(i).origin)).normalized()
+		put.call(i, body * Basis(Quaternion(rest, d.normalized())))
+	for s in ["L", "R"]:
+		var f := sk.find_bone(VB + s + "_Foot")
+		if f != -1:           # his boots fall outwards
+			put.call(f, (laid.call(0.0) as Basis) * Basis(Vector3.UP, 0.55 if s == "L" else -0.45) * Basis(Vector3.RIGHT, 0.35))
+
+
+## Where to take hold of him: behind his left and right armpits (world space).
+func pits() -> Array:
+	var sk := get_parent() as Skeleton3D
+	if limp == null or sk == null:
+		return []
+	return _pits
+
+
+var _pits: Array = []
 
 
 ## The weapon goes off. `power`: 1 is a rifle shot.
@@ -98,6 +195,14 @@ func _process_modification_with_delta(delta: float) -> void:
 	_kick += _kick_v * dt
 	_rock_v += (-150.0 * _rock - 13.0 * _rock_v) * dt
 	_rock += _rock_v * dt
+	if limp != null:
+		_go_limp(sk, dt)
+		_pits = []
+		var back := Basis(Vector3.UP, float(limp.head) + PI) * Basis(Vector3.RIGHT, float(limp.slope) + float(limp.lift) - PI * 0.5)
+		for s in ["L", "R"]:
+			var a := sk.find_bone(VB + s + "_UpperArm")
+			_pits.append(sk.global_transform * sk.get_bone_global_pose(a).origin + back * Vector3(0.05 if s == "L" else -0.05, -0.1, -0.07))
+		return
 	aim_w = move_toward(aim_w, 1.0 if aim_at != null else 0.0, dt * aim_rate * (1.0 if aim_at != null else 0.7))
 	_look_w = move_toward(_look_w, 1.0 if look_at != null and aim_at == null else 0.0, dt * 2.6)
 	var to_rig := (rig.global_transform.affine_inverse() * sk.global_transform)
@@ -133,7 +238,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var turn := (sk.get_bone_global_pose(_head).basis.orthonormalized() * sk.get_bone_global_rest(_head).basis.orthonormalized().inverse())
 		var f := (to_rig.basis.orthonormalized() * (turn * (to_sk * Vector3(0, 0, 1)))).normalized()
 		var body := chest_yaw()
-		var goal := _within(_look_dir, body, LOOK_YAW, LOOK_PITCH)
+		var goal := _within(_look_dir, body, LOOK_YAW, look_down)
 		var y := angle_difference(atan2(f.x, f.z), atan2(goal.x, goal.z)) * lw
 		var p := (asin(clampf(goal.y, -1.0, 1.0)) - asin(clampf(f.y, -1.0, 1.0))) * lw
 		var axis := to_sk * Vector3(cos(atan2(goal.x, goal.z)), 0.0, -sin(atan2(goal.x, goal.z)))
