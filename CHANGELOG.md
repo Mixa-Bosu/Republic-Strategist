@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.95.3 (Dec 22): No lines through what they say
+- **Fixed:** the thin line under a sign ("Corridor", "Holotable") ran straight through the words of a clone talking in front of it. It stops at the edge of his box now and goes on behind it.
+- Checked: filmed a talk by the holotable, with two signs behind it.
+
 ## v0.95.2 (Dec 22): The Admiral in the 77th's colours
 Casper: "Jorgensen can just wear plain 77th armour".
 - **Admiral Jorgensen wears what his men wear:** the 77th's plain trooper armour, gold stripe and all. He still goes without a helmet and keeps his grey hair and beard. The navy blue set from v0.94.2 is gone.

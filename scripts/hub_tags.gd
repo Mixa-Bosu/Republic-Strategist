@@ -75,8 +75,23 @@ func _draw() -> void:
 		var col := Color(UITheme.GOLD if t.amber else UITheme.LINE, 0.85 * t.modulate.a)
 		var from := Vector2(clampf(t.point.x, t.position.x + 14.0, t.position.x + t.size.x - 14.0), t.position.y + t.size.y - 1.0)
 		if from.y < t.point.y - 4.0:
-			draw_line(from, t.point, col, 1.6, true)
+			for piece in _round_words(from, t.point):
+				draw_polyline(piece, col, 1.6, true)
 			draw_circle(t.point, 3.2, col)
+
+
+## The thin line without the part that would cross what a clone is saying.
+func _round_words(from: Vector2, to: Vector2) -> Array:
+	var pieces := [PackedVector2Array([from, to])]
+	for r in keep_off:
+		if not r.has_area():
+			continue
+		var box := PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)])
+		var left := []
+		for piece in pieces:
+			left.append_array(Geometry2D.clip_polyline_with_polygon(piece, box))
+		pieces = left
+	return pieces
 
 
 class _Tag extends PanelContainer:
