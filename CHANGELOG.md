@@ -17,7 +17,7 @@ The other three of Casper's "Fight beside them once", so now every regiment we'v
 - **If the man who picked up the call has fallen,** Chime says his lines.
 - Dev menu: "Meet the 91st", "the 100th", "the 50th" for the armour alone. "Next call" and "Down beside them" go through all of them in order.
 - For other code: a row in `Beside.FIGHTS` can have a `boss` (a tactical droid by name), a `prisoner` and `first` (how many droids are there when you land). `REGS` "strict" keeps a regiment's men to the gear in its own list, whatever their rank. `Cast.ALONG_CLASS` is what a [C] fights as. `assets/models/rps6_back.scn` is the launcher (`tools/bake_rps6.gd`).
-- Checked: all five regiments from the call to the armour, lost and won, saved and loaded, an older save, the world taken some other way; all fourteen classes in each armour; 220 fights played by the computer (won about 19 in 20, one to three men down).
+- Checked: all five regiments from the call to the armour, lost and won, saved and loaded, an older save, the world taken some other way; all fourteen classes in each armour; 350 fights played by the computer (won 49 in 50, one to three men down).
 - Casper's eye: everything they say, who hears which call, their ranks (Merrick, Mellow and Mixa are sergeants, Whisk a corporal, the rest privates), and what each fight is about.
 
 ## v0.93.1 (Dec 22): The medic bends his elbows
