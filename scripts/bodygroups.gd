@@ -60,8 +60,8 @@ const KITS := {
 	# the unassigned model it is painted on. These kits come bare: what a man
 	# carries is in his "body", not from his class or rank.
 	"496_trooper": {"label": "496th", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
-	# Republic High Command in our own paint (Casper, Dec 22), a general's
-	# dress uniform in three colours: the Army's crimson on the ARC model, the
+	# Republic High Command in our own paint (Casper, Dec 22), a dress
+	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
 	"hc_army": {"label": "High Command (Army)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "hcarmy_", "like": "arc"},
 	"hc_navy": {"label": "High Command (Navy)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcnavy_", "like": "trooper"},
@@ -97,6 +97,10 @@ static var _kits := {}
 const KIT_PARTS := {
 	"trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
+	# The trooper's parts and the back gear (Casper, Dec 22: "lets give Starrs
+	# the gree antenna on his back"), which add_parts puts on the model.
+	"77_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "gear": 1},
 	"arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
 	"arf": {"back": ["none", "pack", "jet"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
@@ -479,7 +483,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	match Classes.of(t):
 		"signaller":
 			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
-			b.gear = true   # the 5th Fleet's back gear has its own aerial (only on kits that have it)
+			b.gear = reg_of(kit) == "5"   # the 5th Fleet's back gear has its own aerial (only on kits that have it)
 		"spotter":
 			b.binos = "down"
 		"sniper":
@@ -656,6 +660,22 @@ static func decode(code: String) -> Dictionary:
 		else:
 			b[kv[0]] = kv[1]
 	return b
+
+
+## Parts his kit's file doesn't have but he wears: the comm box with the aerial
+## (tools/bake_back_gear.gd takes it out of the 5th Fleet's file; both files
+## have the same skeleton, so it sits and bends the same).
+const BACK_GEAR := "res://assets/models/back_gear.scn"
+
+static func add_parts(model: Node, b: Dictionary) -> void:
+	if not b.get("gear", false) or not model.find_children("gree_back_gear*", "MeshInstance3D", true, false).is_empty():
+		return
+	var found := model.find_children("*", "Skeleton3D", true, false)
+	if found.is_empty() or not ResourceLoader.exists(BACK_GEAR):
+		return
+	var gear: MeshInstance3D = (load(BACK_GEAR) as PackedScene).instantiate()
+	found[0].add_child(gear)
+	gear.skeleton = NodePath("..")
 
 
 ## Shows and hides the model's parts.

@@ -2657,7 +2657,7 @@ func _build_table_keys() -> void:
 	rrow.offset_bottom = -26
 	_table_ui.add_child(rrow)
 	# High Command calls in by holo-call (Casper: they're not in the hub).
-	_hc_btn = _small_key(rrow, "comm", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Amber when a new directive is waiting.", _open_hc)
+	_hc_btn = _small_key(rrow, "comm", "Republic High Command's channel: General Cross (Army) and Commodore Tallis (Navy). Amber when a new directive is waiting.", _open_hc)
 	_hc_btn.visible = false
 	_small_key(rrow, "map", "Zoom the holotable out to the whole galaxy.", show_galaxy)
 	_small_key(rrow, "planet", "Zoom back to your home world.", focus_home)

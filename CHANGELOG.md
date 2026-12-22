@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.69.2 (Dec 22): Starrs's aerial, General Cross
+- **Corporal Starrs** carries a comm box with a tall aerial on his back (the one Commander Gree has), painted in 77th blue-grey with a gold handle and a red lamp. His arm antenna went to Captain Uro.
+- **Cross is General Cross** everywhere: on his calls, in the help and at the holotable.
+- **Your rank stays vague.** Your old armour has lost the two stars on its pauldron, and nothing names your rank.
+- For other code: a 77th trooper with `"gear": true` in his `Cast` "body" wears the box (`Bodygroups.add_parts`, `assets/models/back_gear.scn`, taken out of the 5th Fleet's file by `tools/bake_back_gear.gd`).
+
 ## v0.69.1 (Dec 22): The men in the gunship ride it loose
 Casper: "Their heads are fine but their bodies are super stiff, lets make their bodies move a little bit, make it look like the LAAT isnt steady or something, they still look quite stiff and like their backs are replaced with metal rods". And after it: "Lets also get the music just a tad louder".
 - **Why they were stiff.** A man leaned against the deck's roll as one straight piece from his boots to his helmet, on two locked legs. Only his head moved on its own.

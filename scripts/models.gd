@@ -72,6 +72,7 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 	model.rotation_degrees.y = TROOPER_TURN
 	if variant.begins_with("unassigned:"):
 		var b := Bodygroups.decode(variant.get_slice(":", 1))
+		Bodygroups.add_parts(model, b)
 		fix_materials(model, Bodygroups.tex_prefixes(b))
 		Bodygroups.apply(model, b)
 	else:

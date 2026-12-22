@@ -2,8 +2,8 @@ class_name Directives
 extends RefCounted
 ## Republic High Command directives (Casper picked this, Dec 18).
 ## Two liaison officers call in by holo-call (Casper: they're not in the hub;
-## the HIGH COMMAND button in the top bar opens the channel): Marshal Commander
-## Cross (Army, red High Command armour) sets ground goals, Commodore Tallis
+## the HIGH COMMAND button in the top bar opens the channel): General Cross
+## (Army, red High Command armour) sets ground goals, Commodore Tallis
 ## (Navy, blue) space goals. Each offers one directive at a time. Accept it and a real-time clock
 ## starts. Done in time: credits and supplies (every third in a row with the
 ## same officer is a commendation, +50%). Out of time: no penalty but a frosty
@@ -50,7 +50,7 @@ const COMMEND := 1.5
 ## What they say. {title}, {target}, {time}, {credits}, {supplies}, {left}.
 const LINES := {
 	"directive_offer": {
-		"hc_army": ["General, Marshal Commander Cross. High Command has a directive for you. Open the High Command channel when you're ready.",
+		"hc_army": ["General Cross here. High Command has a directive for you. Open the High Command channel when you're ready.",
 			"Cross here. New orders from High Command, General. I'll stay on the channel."],
 		"hc_navy": ["Commodore Tallis, General. The Admiralty has a directive for you. I'll hold the channel open.",
 			"Tallis here. Something for you from the Admiralty, General. Call me back when you have a moment."],

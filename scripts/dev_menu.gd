@@ -182,7 +182,7 @@ func _ready() -> void:
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
 	_section(body, "HIGH COMMAND (v0.28)", [
-		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Open High Command at the holotable (or click his call) to accept it."],
+		["Army directive now", func(): return _directive("hc_army", "offer"), "General Cross offers a new ground directive right away. Open High Command at the holotable (or click his call) to accept it."],
 		["Navy directive now", func(): return _directive("hc_navy", "offer"), "Commodore Tallis offers a new space directive right away."],
 		["Complete directives", func(): return _directive("", "done"), "Every accepted directive counts as done: rewards, radio call and all."],
 		["Run out the clock", func(): return _directive("", "fail"), "Every accepted directive runs out of time (a failed directive)."],

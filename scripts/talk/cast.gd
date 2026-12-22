@@ -74,12 +74,12 @@ const CAST := {
 ## the High Command liaison officers (Casper picked directives, Dec 18).
 ## Names are placeholders until Casper renames them.
 ## Their armour is our own paint (Casper, Dec 22: "give them some paint of
-## your own"), a general's dress uniform: cap-coloured dome with the
+## your own"), a High Command dress uniform: cap-coloured dome with the
 ## Republic's cog, tunic with a white front and buttons, rank rings on the
 ## cuffs, a stripe down the thighs, riding boots. Tallis has the sun visor and
 ## no antenna (Casper: "either the visor or the antenna, not both").
 const GUESTS := {
-	"hc_army": {"name": "Marshal Commander Cross", "short": "Mshl Cmdr Cross", "rank": "marshal", "role": "High Command · Army",
+	"hc_army": {"name": "General Cross", "short": "Gen Cross", "rank": "marshal", "role": "High Command · Army",
 		"look": "", "kit": "hc_army", "col": "d64545", "start_rel": 0,
 		"body": {"shoulder": "arc", "kama": true, "holster": true},
 		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
@@ -88,12 +88,13 @@ const GUESTS := {
 		"body": {"kama": true, "visor": true},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
 	# You, before the capture (Casper, Dec 22: "this is what you wouldve looked
-	# liked when you were able to wear armour"). Painted and ready; no scene
+	# liked when you were able to wear armour"). No rank in words, badge or
+	# paint ("your rank is intentionally vague"). Painted and ready; no scene
 	# shows him yet.
-	"hc_you": {"name": "The General", "short": "You", "rank": "marshal", "role": "High Command, before the capture",
+	"hc_you": {"name": "You", "short": "You", "rank": "", "role": "High Command, before the capture",
 		"look": "", "kit": "hc_you", "col": "e9b824", "start_rel": 0,
 		"body": {"shoulder": "pauldron", "kama": true, "holster": true, "plate": true},
-		"bio": "You, as you were: a general of the Grand Army, in your own armour."},
+		"bio": "You, as you were, in your own armour."},
 }
 
 
@@ -120,9 +121,10 @@ const BUNK := {
 	"plasma": {"name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
 		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {}},
 	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
-	# triangle, the antenna.
+	# triangle, and the comm box with Gree's aerial on his back (Casper, Dec
+	# 22; the arm antenna he had went to Uro).
 	"starrs": {"name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
-		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"antenna": true}},
+		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
 	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
