@@ -43,8 +43,9 @@ func _init(width := 330.0) -> void:
 	col.add_child(text)
 
 
-## Whose bust it is: a story clone's id, or "" for someone without a face
-## here (an enemy captain): no bust, a red edge.
+## Whose bust it is: a story clone's id, HoloHeads.DROID for a droid admiral
+## (a red edge), or "" for someone without a face here (an enemy captain): no
+## bust, a red edge.
 func show_face(cid: String) -> void:
 	if cid == _face:
 		return
@@ -53,9 +54,9 @@ func show_face(cid: String) -> void:
 		c.queue_free()
 	_bust.visible = cid != ""
 	var sb := UITheme.speech_box(12)
-	if cid == "":
+	if cid in ["", HoloHeads.DROID]:
 		sb.border_color = UITheme.ACCENT
-	else:
+	if cid != "":
 		var b := HoloHeads.bust({"cast": cid}, FACE)
 		b.size = Vector2(FACE, FACE)
 		_bust.add_child(b)

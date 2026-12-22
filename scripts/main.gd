@@ -43,6 +43,7 @@ var _help_text: RichTextLabel
 var hail: Control
 var brig: Control
 var calls: Control           # Hunker's call (space overhaul part 5)
+var threats: ThreatCall      # a droid admiral's threat before a space battle (v0.98)
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
 var report: BattleReport      # the short report after a fight
 var promotion: PromotionView  # and whoever moved up a rank in it
@@ -204,6 +205,10 @@ func _ready() -> void:
 	_ui.add_child(calls)
 	room.call_requested.connect(func(): calls.open())
 	space_view.call_requested.connect(func(k: String): calls.open(k))
+	# A droid admiral's threat on an open channel, before the shooting (v0.98).
+	threats = ThreatCall.new()
+	threats.map = space_view
+	_ui.add_child(threats)
 	# Prizes (part 6): crippled ships adrift, as a transmission from Hunker.
 	prizes = preload("res://scripts/space/prize_panel.gd").new()
 	prizes.hide()
@@ -462,7 +467,7 @@ func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
 	for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, prizes, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
 	if vn.visible:
@@ -491,7 +496,7 @@ func _clock_blocked() -> bool:
 	if (system_menu != null and system_menu.visible) or (_alert != null and _alert.visible) or (_prompt != null and _prompt.visible):
 		return true
 	if space_view.is_open():
-		for c in [calls, prizes, hail, dialogue, dev_menu]:
+		for c in [calls, prizes, hail, dialogue, dev_menu, threats]:
 			if c != null and c.visible:
 				return true
 		return false
@@ -872,9 +877,12 @@ func _open_space(key: String) -> void:
 	# The fleet pulls up (v0.46; Casper, Dec 20): the first time you take
 	# command of a battle, a short cutscene made from the ships really in it.
 	# The company's theme fades in over it and sinks when you take command.
-	if _space_scenes(key, func(): space_view.open(key)):
+	if _space_scenes(key, func():
+			threats.open(key)
+			space_view.open(key)):
 		return
 	Sfx.battle_music(false, "space")
+	threats.open(key)
 	space_view.open(key)
 
 
@@ -908,7 +916,7 @@ func _space_scenes(key: String, then: Callable) -> bool:
 func _arrivals_poll() -> void:
 	if cinematic == null or cinematic.visible or not space_view.is_open():
 		return
-	if (calls != null and calls.visible) or (_alert != null and _alert.visible):
+	if (calls != null and calls.visible) or (threats != null and threats.visible) or (_alert != null and _alert.visible):
 		return
 	_space_scenes(space_view.key, Callable())
 

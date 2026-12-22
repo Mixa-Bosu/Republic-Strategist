@@ -38,6 +38,7 @@ var _organic := false
 var _status: Label
 var _speed_btn: Button
 var _fleet_btn: Button
+var _threat := 0               # which droid admiral calls next
 var _fleet := 1
 var _terrain_btn: Button
 var _sky_btn: Button
@@ -113,6 +114,7 @@ func _ready() -> void:
 		["Test: loose world", func(): return _space_test("loose"), "A throwaway space battle against a loosely held Separatist world (1-2 h). Nothing is kept, and squadrons are free. Use SPEED on the battle map to run it faster."],
 		["Test: medium world", func(): return _space_test("medium"), "A throwaway space battle against medium defences (2-3 h): at least one capital ship."],
 		["Test: heavy world", func(): return _space_test("heavy"), "A throwaway battle against a heavy world (up to 6 h): up to six capital ships, a named admiral, a planetary shield and reinforcements."],
+		["Test: droid admiral", _threat_test, "A throwaway battle against Abacus, Cinder or Ledger (they take turns): you hear the threat on the open channel before it starts."],
 		["Fleet: Standard", _cycle_fleet, "Which test fleet you bring: Small (Venator + Mixoo-1), Standard (2 Venators, a frigate, Mixoo-1) or Big (5 Venators, a command ship, 2 frigates, Mixoo-1)."],
 		["Terrain: The world's own", _cycle_terrain, "What the test battle's space is like: the world's own charts, an asteroid field and a nebula together, one of the two, or open space."],
 		["Sky: The world's own", _cycle_sky, "The painted sky behind every space battle (v0.34): each world keeps its own, or force Galaxy, Corona or Red eclipse to see them."],
@@ -1042,6 +1044,24 @@ func _space_test(tier: String) -> String:
 	hide()
 	space_test_requested.emit.call_deferred()
 	return "Test battle over %s (%s defences)." % [Game.planets[pid].name, tier]
+
+
+## v0.98: the droid admirals' threats, one after the other.
+func _threat_test() -> String:
+	var ids := Threats.LINES.keys()
+	var id: String = ids[_threat % ids.size()]
+	_threat += 1
+	var pid := String(Admirals.by_id(id).home)
+	if pid == "":
+		pid = "utapau"
+	var b: Dictionary = Game.space.start_test(pid, TEST_FLEETS[_fleet].ships, "heavy", TEST_TERRAIN[_terrain][0])
+	b.admiral = id
+	for u in b.units:
+		if u.has("admiral"):
+			u.admiral = id
+	hide()
+	space_test_requested.emit.call_deferred()
+	return "%s is on the air over %s." % [Admirals.by_id(id).name, Game.planets[pid].name]
 
 
 func _space_battle() -> String:

@@ -13,6 +13,7 @@ const HEAD_FAR := 0.42               # how far it goes to a side
 const CHEST := 0.3                   # how much of it his chest follows
 
 var rig: DroidRig
+var still := false                   ## look straight ahead (a photograph)
 var _sk: Skeleton3D
 var _player: AnimationPlayer
 var _head := -1
@@ -67,6 +68,8 @@ func _process(delta: float) -> void:
 		_busy -= delta
 		if _busy <= 0.0:
 			rig.drive("officer/stand", 1.0, 0.4)
+	if still:
+		return
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = randf_range(1.6, 4.2)

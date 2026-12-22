@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.98 (Dec 22): Threats on an open channel
+Casper, on droid admirals calling before a space battle: "Yeah that sounds good", "Say they sent it on an open channel".
+- **The droid admirals call you before the shooting starts:** Abacus over Geonosis, Cinder over Mustafar, and Ledger, who is sent out wherever they have lost an admiral. The tactical droid stands over his disc as a blue hologram and threatens your whole fleet.
+- **It's sent on an open channel.** Chime tells you so (Rook or Minks if Chime is gone), the call says every ship can hear it, and the droids say why they want your crews to listen.
+- **You answer, on the same channel.** Two answers for each droid, or you cut it off in the middle of a word. One of your crew has the last word. None of it changes the battle.
+- **They remember.** A droid admiral who got away from you brings up where it was, how you won it, and that it won't work twice (it doesn't: that is the counter they have had since v0.23.1).
+- Once for each battle, the first time you take command. The war waits while you talk. Esc skips it.
+- **In the battle** a droid admiral has his hologram bust beside what he says.
+- **Fixed:** the other five admirals' taunts only went into the battle's record since v0.54, where nobody saw them. They say them on the comm now, on an open channel too.
+- Developer menu: "Test: droid admiral" starts a battle against each of the three in turn.
+- For other code: the words are in `scripts/space/threats.gd` (`Threats.LINES`, by admiral), the call is `scripts/space/threat_call.gd` (`ThreatCall`), a battle that had its call is marked `threat_heard`, and `HoloHeads.DROID` is the droid's bust for any `HoloSpeaker`.
+- Checked: all three calls from the opening cutscene to the battle, answers and hanging up, a second visit to the same battle (no second call), a human admiral, a mission there and back.
+
 ## v0.97.2 (Dec 22): One song at a time, and quieter clicks
 - Casper: "After the ship leaves after rescuing me, I can hear two songs at once". The title screen's song never stopped when a new campaign began, so it ran under the whole opening, and the hub's did the same under every story scene with music of its own. Now a scene's song has the stage to itself: whatever was playing fades out over a second, waits, and comes back when the scene is over. A scene that asks for silence gets it. Leaving for the title screen in the middle of a scene ends the scene's song too (it used to play on).
 - Casper: "The click sound in space battles, like when i click "got it" for hunker is super loud". Every click in the game was 7 to 9 dB over a clone's voice, and "Got it" played two sounds at once. They are now 4 dB under a voice everywhere, and one press makes one sound. The two numbers are `ui_click` and `ui_confirm` in `VOLUME`, at the top of `scripts/sfx.gd`.

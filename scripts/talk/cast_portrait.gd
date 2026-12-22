@@ -84,6 +84,21 @@ static func stage_droid(vp: SubViewport, _paint: String) -> void:
 	cam.look_at_from_position(Vector3(0.12, 1.7, 1.45), Vector3(0, 1.63, 0.05), Vector3.UP)
 
 
+## The tactical droid's (the Separatists' droid admirals, v0.98).
+static func stage_officer(vp: SubViewport) -> void:
+	_studio(vp)
+	var d := VnDroid.create()
+	if d == null:
+		return
+	d.still = true
+	d.rotation_degrees.y = 14
+	vp.add_child(d)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	cam.fov = 21
+	cam.look_at_from_position(Vector3(0.12, 1.78, 1.35), Vector3(0, 1.74, 0), Vector3.UP)
+
+
 ## The lights a portrait is taken in.
 static func _studio(vp: SubViewport) -> void:
 	vp.own_world_3d = true

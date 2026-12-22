@@ -357,6 +357,12 @@ func open(b: Dictionary) -> void:
 	_show_prizes()
 	_plan_pane.hide()
 	_hint_t = 0.0 if b.get("tutorial", false) else 14.0
+	# A living admiral taunts you on the open channel, once. (The droids get a
+	# hologram of their own: ThreatCall.)
+	var adm := Admirals.by_id(String(b.get("admiral", "")))
+	if not adm.is_empty() and not adm.droid and not b.get("threat_heard", false):
+		b.threat_heard = true
+		say("%s, on an open channel" % String(adm.name), String(adm.taunt))
 
 
 ## The defence planner for one of your worlds.
@@ -550,11 +556,12 @@ func say(who: String, line: String) -> void:
 		if n != "" and (n == who or n.ends_with(" " + who) or who.ends_with(" " + n.get_slice(" ", n.get_slice_count(" ") - 1))):
 			cid = String(id)
 			break
-	_comm.show_face(cid)
 	var voice := cid if cid != "" else who
 	for a in Admirals.LIST:
 		if voice == who and (who.contains(String(a.short)) or String(a.name) == who):
 			voice = "droid" if a.droid else String(a.short)
+			cid = HoloHeads.DROID if a.droid else ""
+	_comm.show_face(cid)
 	_comm_line = Speech.type_out(_comm.text, voice, line, {"radio": true, "max": 6.0})
 	_comm_t = _comm_line.total + 3.0 + line.length() * 0.02
 	Sfx.play("radio_b", -14.0)

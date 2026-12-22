@@ -8,6 +8,7 @@ const BLUE := Color(0.62, 0.95, 1.25)
 const HURT := Color(1.3, 0.62, 0.55)
 const DOWN := Color(0.5, 0.55, 0.62)
 const PX := 132
+const DROID := "droid"       ## {"cast": DROID}: the tactical droid (the droid admirals)
 
 static var _done := {}       # look -> ImageTexture
 static var _waiting := {}    # look -> [TextureRect, ...]
@@ -21,7 +22,7 @@ static func bust(t: Dictionary, px: int, tint := BLUE) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.modulate = tint
-	var look := TrooperRig.look_for(t)
+	var look := TrooperRig.look_for(t) if String(t.get("cast", "")) != DROID else DROID
 	if _done.has(look):
 		r.texture = _done[look]
 	elif _waiting.has(look):
@@ -37,7 +38,11 @@ static func _shoot(look: String) -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(PX, PX)
 	tree.root.add_child.call_deferred(vp)
-	var rig := CastPortrait.stage(vp, look, "head")
+	var rig: TrooperRig = null
+	if look == DROID:
+		CastPortrait.stage_officer(vp)
+	else:
+		rig = CastPortrait.stage(vp, look, "head")
 	# A few frames so his pose and textures have settled. Every one of them is
 	# held at the same moment of the same idle, or each bust would be caught
 	# looking a different way (Casper).
@@ -52,7 +57,7 @@ static func _shoot(look: String) -> void:
 		_waiting.erase(look)
 		return
 	img.convert(Image.FORMAT_RGBA8)
-	img.adjust_bcs(1.25, 1.1, 0.0)
+	img.adjust_bcs(1.25 if look != DROID else 1.9, 1.1, 0.0)
 	_done[look] = ImageTexture.create_from_image(img)
 	for r in _waiting.get(look, []):
 		if is_instance_valid(r):
