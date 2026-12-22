@@ -80,5 +80,8 @@
   | `props/ship/ammo.glb` | ["Sci-Fi crate / ammunition box (2)"](https://sketchfab.com/3d-models/sci-fi-crate-ammunition-box-2-342efe4d70f94d37a4edd66a15c39502) by [ul1tka](https://sketchfab.com/ul1tka) | Ammo | size only |
   | `props/ship/case.glb` | ["Star Wars Imperial Crate"](https://sketchfab.com/3d-models/star-wars-imperial-crate-c148bb00b7ba4c838fb2697aae9c009f) by [Ioana Oprisan](https://sketchfab.com/ioanaoprisan) | Case | size only |
 
+- `field/`: props for the bigger battlefields (v0.82.1). Sources and licences are in `field/README.md`; unlike the
+  other folders, its textures are in git.
+
 Godot extracts the textures next to each model on import; those files are
 ignored by git (see `.gitignore`).

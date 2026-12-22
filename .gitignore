@@ -39,6 +39,12 @@ assets/env/**/*.png.import
 !assets/env/clutter/grass.png
 !assets/env/clutter/grass.png.import
 
+# ...and the props on the battlefields, whose pictures lie beside them (v0.80)
+!assets/env/field/*.jpg
+!assets/env/field/*.png
+!assets/env/field/*.jpg.import
+!assets/env/field/*.png.import
+
 # Textures Godot pulls out of the orbit stations on import
 assets/space/orbit/*_[0-9].jpg
 assets/space/orbit/*_[0-9][0-9].jpg

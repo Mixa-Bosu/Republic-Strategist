@@ -103,7 +103,8 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] How they move (v0.61): real use of cover, stepping out to shoot, thrown detonators, moves for the abilities, droids that fall to pieces, flashes, burns and smoke, a camera for the droids' turn.
   - [x] Round two (v0.70): bigger maps and seven missions.
   - [x] Reloads, hit reactions, men thrown on their backs, dragging a wounded man to cover, kicked doors (v0.74, the free clips).
-  - [ ] Next: a hunker down action, droids that hide until you see them, new props on the bigger maps.
+  - [x] New props on the bigger maps (v0.82.1).
+  - [ ] Next: the tactical droid as the general, commando droids and droidekas; a hunker down action, droids that hide until you see them.
   - [ ] Fog of war (Casper: not this round).
   - [ ] Hunker down (a defensive stance: +cover, no shot), perk trees that use the new utilities (more medkit uses, a bigger detonator), and the turn and crouch-walk clips the rifle pack already has.
   - [x] Ground textures per world (v0.43): Casper's Poly Haven sand, gravel, grass, rock and snow, three layers per world blended by height.

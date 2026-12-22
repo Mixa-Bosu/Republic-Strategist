@@ -204,6 +204,43 @@ func impact(at: Vector3, way: Vector3, what: String, col: Color, size := 1.0) ->
 			flash(at + Vector3(0, 0.3, 0), col, 1.8 * size, 3.0, 0.12)
 
 
+## A thin column of black smoke that never stops: a wreck from before the
+## battle. `at` is in the space of `on`, which it goes away with.
+func smoke_over(on: Node3D, at: Vector3, thick := 1.0) -> void:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 1.3 * thick
+	p.mesh = q
+	var mat: StandardMaterial3D = paint("smoke_b", Color(0.09, 0.085, 0.08, 1.0), false)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	p.material_override = mat
+	p.amount = 16
+	p.lifetime = 5.0
+	p.preprocess = 5.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.25
+	p.direction = Vector3.UP
+	p.spread = 9.0
+	p.gravity = Vector3(0.3, 0.12, 0.0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.3
+	p.angle_max = 360.0
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 2.4))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	fade.add_point(0.12, Color(1, 1, 1, 0.5))
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at
+	on.add_child(p)
+
+
 ## Bright bits flying off, drawn out along the way they go.
 func sparks(at: Vector3, way: Vector3, n: int, col: Color, power := 1.0) -> void:
 	var p := CPUParticles3D.new()

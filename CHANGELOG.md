@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.82.1 (Dec 22): Real things on the battlefields
+Casper: "lets also deedicate some mini pekora claudes to search for some assets, textures, etc so that the maps can be bigger, more detailed, etc". This is what they found, on the maps.
+- **Cover is made of real things now, and each world has its own.** Sandbags, supply crates, road barriers, slabs, pipes, drums, cargo under a tarp, containers, blast shields, silos, tall rocks and broken walls, 40 kinds. Some are two tiles long; a grenade takes half of one and leaves the rest standing.
+- **Places around the fight.** Camps with tents and nets, workshops, fuel depots, ruins, a gantry crane, a droid rack, a landing pad, a watchtower, lamps and power poles, parked tanks of theirs and ours. Mustafar has scrap and pipes, Kashyyyk stumps and logs, Mygeeto snow and ice.
+- **Tatooine has a town:** houses, an arch, a market stall, a tower and vaporators.
+- **Wrecks from the war:** a gunship, a V-19, a vulture droid and both kinds of tank, some still smoking.
+- **The cannon you blow up is a real gun.** It swings round, lifts its barrel and fires three shots over your heads, and it burns as itself when it goes.
+- **The relay you defend is a generator** with rings that turn, and **the prisoner sits in a laser cage** whose bars flicker out when you cut him loose.
+- **A man down behind a crate has his shoulder to it.** He faced it before, and his rifle's barrel was in the crate.
+- For other code: `FieldProps` (`scripts/battle/field_props.gd`) has the tables: `KINDS` (each piece of cover), `WORLDS` (what a world uses) and `SETS` (the places around it). A new world only needs a row in `WORLDS`.
+- Everything is credited in the README; `assets/env/field/README.md` lists every file with its source.
+- Checked: twelve worlds looked at, a man behind every kind of cover on four of them, 700 runs and 4,000 shots round the new things on eight maps, whole battles of four missions. It draws about as much as before.
+- Casper's eye: is any world too full now, or still too empty?
+
 ## v0.82 (Dec 22): Dinner for you too
 Casper: "I'd like to be able to grab a meal and sit down".
 - **Grab a tray.** Look at the pile of trays at the start of the mess hall's counter and press E (or F on Stew). A tray, an empty bowl and a mug land in front of you; hold the bowl out to Stew and he fills it. The clones wait their turn behind you, and you behind them.

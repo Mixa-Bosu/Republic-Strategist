@@ -28,6 +28,7 @@ const ACCEL := 15.0
 const BRAKE := 11.0
 const BODY := 0.30                  # half his width
 const STEP_OUT := 1.02              # how far to the side he steps to clear a wall
+const LOW_TURN := 0.98              # how far he sits turned from a crate (radians)
 const LEAN := 0.62                  # and how far he shows himself when he is the one shot at
 
 var view: BattleView
@@ -141,7 +142,11 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	if tall:
 		out.yaw = wall_yaw
 	else:
-		out.yaw = wall_yaw + clampf(angle_difference(wall_yaw, float(out.yaw)), -0.6, 0.6)
+		# His shoulder to it, turned the way the foe is: straight on, his
+		# rifle's barrel would be in the crate.
+		var off := angle_difference(wall_yaw, float(out.yaw))
+		var turned := signf(off) if absf(off) > 0.12 else (1.0 if int(u.t.uid) % 2 == 0 else -1.0)
+		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
 
 

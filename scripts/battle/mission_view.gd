@@ -10,6 +10,8 @@ const COLS := {"blue": Color(0.45, 0.8, 1.0), "gold": Color(1.0, 0.78, 0.25), "r
 const GUN_W := 3.5            # metres across, on 2x2 tiles
 const GUN_SUNK := 3.2         # how much of the model's lower half stays in sight (its own units)
 const RELAY_H := 3.1
+const BIG_GUN := 1.12         # how much bigger than its model (2.5 x 3.4 m) it stands
+const GENERATOR := 0.8        # the relay's generator is 2.9 m from foot to foot
 
 var view: Node3D              # the BattleView
 var mission: Mission
@@ -52,6 +54,19 @@ func _gun(r: Rect2i) -> Dictionary:
 	var node := Node3D.new()
 	node.position = at
 	add_child(node)
+	# v0.80: a real one, on its own mount. It turns and lifts to fire.
+	var big := EnvProps.scene_part("field/big_gun.glb", "big_gun")
+	if big != null:
+		big.scale = Vector3.ONE * BIG_GUN
+		node.add_child(big)
+		var turn: Node3D = big.find_child("Turn", true, false)
+		var barrel := big.find_child("Barrel", true, false) as MeshInstance3D
+		var tip := Vector3(0, 0, 1)
+		for p in barrel.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if (p as Vector3).dot(Vector3(0, 0.6, 0.8)) > tip.dot(Vector3(0, 0.6, 0.8)):
+				tip = p
+		turn.rotation.y = randf_range(-2.6, -1.0)
+		return {"node": node, "at": at, "charge": null, "wreck": false, "foot": null, "body": big, "turn": turn, "barrel": barrel, "tip": tip}
 	var m := Models.load_model(["res://assets/models/platform.glb"])
 	if m != null:
 		var k := GUN_W / 16.0
@@ -80,6 +95,9 @@ func _gun(r: Rect2i) -> Dictionary:
 
 ## The cannons fire at the fleet now and then: what you came for.
 func _fire(g: Dictionary) -> void:
+	if g.has("barrel"):
+		_fire_big(g)
+		return
 	var from: Vector3 = g.at + Vector3(0, 3.0, 0)
 	var to := from + Vector3(randf_range(-14, 14), 60, randf_range(-26, -8))
 	var way := (to - from).normalized()
@@ -102,6 +120,44 @@ func _fire(g: Dictionary) -> void:
 			tw.tween_property(b, "position", to, 0.8)
 			tw.tween_callback(b.queue_free))
 	Sfx.play_at("turbolaser", g.node, -12.0, 0.1, 0.8)
+
+
+## It swings round and up, and lets off three.
+func _fire_big(g: Dictionary) -> void:
+	var turn: Node3D = g.turn
+	var barrel: Node3D = g.barrel
+	var tip: Vector3 = g.tip
+	var lift := -(deg_to_rad(randf_range(52, 66)) - atan2(tip.y, tip.z))
+	var yaw := turn.rotation.y + clampf(angle_difference(turn.rotation.y, PI + randf_range(-0.8, 0.8)), -1.2, 1.2)
+	var tw := turn.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(turn, "rotation:y", yaw, 1.3)
+	tw.tween_property(barrel, "rotation:x", lift, 1.3)
+	var home: Vector3 = g.get("home", barrel.position)
+	g["home"] = home
+	for i in 3:
+		view.after(1.5 + i * 0.28, func():
+			if g.wreck:
+				return
+			var from := barrel.to_global(tip)
+			var way := (from - barrel.global_position).normalized()
+			view.fx.muzzle(from, way, Color("ff5a3a"), 2.4)
+			var b := MeshInstance3D.new()
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.12
+			cap.height = 2.8
+			b.mesh = cap
+			b.material_override = Models.glow(Color("ff5a3a"), 1.0)
+			b.material_override.emission_energy_multiplier = 5.0
+			add_child(b)
+			b.look_at_from_position(from, from + way * 80.0, Vector3.RIGHT)
+			b.rotate_object_local(Vector3.RIGHT, PI / 2)
+			var fly := b.create_tween()
+			fly.tween_property(b, "position", from + way * 80.0, 0.9)
+			fly.tween_callback(b.queue_free)
+			# The barrel jumps back and slides home.
+			barrel.position = home + barrel.basis * tip.normalized() * -0.28
+			barrel.create_tween().tween_property(barrel, "position", home, 0.22).set_ease(Tween.EASE_OUT)
+			Sfx.play_at("turbolaser", g.node, -12.0, 0.1, 0.8))
 
 
 ## A charge sits on a cannon and blinks (or has been pulled off).
@@ -173,17 +229,18 @@ func blow(i: int, hits: Array) -> float:
 		view._blown(at, hits)
 		view._shatter(at, 4.0)
 		view.scar(at, 5.5, "crater")
-		var turn: Node3D = g.node.get_node_or_null("Turn")
+		var turn: Node3D = g.turn if g.has("turn") else g.node.get_node_or_null("Turn")
 		if turn != null:
 			# The gun jumps off its mount and comes down crooked, burnt black.
-			_gut(turn, eye)
+			_gut(g.get("body", turn), eye)
 			_plates(at, eye)
-			(g.foot as MeshInstance3D).material_override = Models.mat(Color("1b1715"), 0.1, 0.95)
+			if g.foot != null:
+				(g.foot as MeshInstance3D).material_override = Models.mat(Color("1b1715"), 0.1, 0.95)
 			var tw: Tween = turn.create_tween()
 			tw.tween_property(turn, "position:y", 1.5, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(turn, "rotation:x", randf_range(-0.5, -0.3), 0.5)
 			tw.parallel().tween_property(turn, "rotation:z", randf_range(-0.4, 0.4), 0.5)
-			tw.tween_property(turn, "position:y", -0.75, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(turn, "position:y", -0.75 if g.foot != null else -0.12, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		_burn(g.node))
 	view.after(1.3, func():
 		var eye: Vector3 = (view.camera.global_position - at).normalized()
@@ -196,6 +253,7 @@ const WRECK := preload("res://scripts/battle/wreck.gdshader")
 
 ## Its shell is blown open towards `eye` (so that you see it) and burnt black.
 func _gut(turn: Node3D, eye: Vector3) -> void:
+	var worn := Color(0.78, 0.68, 0.55) if turn.name == "Turn" else Color(0.8, 0.8, 0.8)
 	for n in turn.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var size := mi.global_transform.basis.get_scale().x
@@ -207,7 +265,7 @@ func _gut(turn: Node3D, eye: Vector3) -> void:
 			m.shader = WRECK
 			if was != null:
 				m.set_shader_parameter("plating", was.albedo_texture)
-				m.set_shader_parameter("paint", was.albedo_color * Color(0.78, 0.68, 0.55))
+				m.set_shader_parameter("paint", was.albedo_color * worn)
 			m.set_shader_parameter("burst", burst)
 			m.set_shader_parameter("reach", 2.1 / size)
 			m.set_shader_parameter("size", size)
@@ -559,28 +617,47 @@ func pick_up() -> float:
 ## (Mission.set_up), a power relay to look at.
 class RelayRig extends BattleView.TurretRig:
 	var _lamp: OmniLight3D
+	var _ring: Node3D
+	var _core: Node3D
+	var _spin := 1.0
 
 	func _ready() -> void:
-		var m := EnvProps.scene_part("props/ship/reactor.glb", "Core") if EnvProps.has("props/ship/reactor.glb") else null
+		var top := RELAY_H + 0.1
+		var g := EnvProps.scene_part("field/generator.glb", "generator")
+		if g != null:
+			g.scale = Vector3.ONE * GENERATOR
+			add_child(g)
+			(g.find_child("Cable", true, false) as Node3D).visible = false
+			_ring = g.find_child("Ring", true, false)
+			_core = g.find_child("Core", true, false)
+			top = 3.06 * GENERATOR
+		var m := null if g != null else EnvProps.scene_part("props/ship/reactor.glb", "Core") if EnvProps.has("props/ship/reactor.glb") else null
 		if m != null:
 			m.scale = Vector3.ONE * (RELAY_H / 6.0)
 			add_child(m)
-		else:
+		elif g == null:
 			super()
 		_eye = MeshInstance3D.new()
 		var sp := SphereMesh.new()
 		sp.radius = 0.12
 		sp.height = 0.24
 		_eye.mesh = sp
-		_eye.position = Vector3(0, RELAY_H + 0.1, 0)
+		_eye.position = Vector3(0, top, 0)
 		_eye.material_override = Models.glow(Color("6fd0ff"), 1.0)
 		add_child(_eye)
 		_lamp = OmniLight3D.new()
 		_lamp.light_color = Color("6fd0ff")
 		_lamp.omni_range = 6.0
 		_lamp.light_energy = 1.2
-		_lamp.position = Vector3(0, RELAY_H + 0.2, 0)
+		_lamp.position = Vector3(0, top + 0.1, 0)
 		add_child(_lamp)
+
+	## Its rings turn as long as it runs.
+	func _process(delta: float) -> void:
+		_spin = move_toward(_spin, 0.0 if _lamp.light_energy < 0.3 else 1.0, delta * 0.4)
+		if _ring != null:
+			_ring.rotation.y += delta * 0.7 * _spin
+			_core.rotation.y -= delta * 1.9 * _spin
 
 	func set_eye(c: Color) -> void:
 		super(c)

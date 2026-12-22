@@ -53,6 +53,7 @@ var _grid: Array = []
 var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
 var rules: Node               # v0.61: battle.gd, for what is cover and who can see whom
 var _tall_things := {}        # grid cell -> the rock, tree or slab standing on it (_cover has the low ones)
+var field: FieldProps         # what this world's cover is made of, and what stands beside the field (v0.78)
 var _doomed: Array = []       # cover that goes when the next blast reaches it
 var _was := {}                # where the player had the camera before that
 var _follow := {}             # who the camera goes with on the droids' turn (or {})
@@ -204,6 +205,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		if n > 0:
 			_lz = DropOff.zone(cols, rows, CELL, sum / n)
 	_outpost = [] if indoor else _plan_outpost(rng)
+	field = FieldProps.new(_world, rng, _tint()) if not indoor and FieldProps.has(_world) else null
+	if field != null:
+		_plan_sets(rng)
 	if not indoor:
 		_level_compound()
 		_level_lz()
@@ -250,13 +254,15 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			for c in FieldMap._cells(g.rect):
 				prop_at[c] = true
 	_prop_cells = prop_at
+	if field != null:
+		_lay_cover(rng, grid, built)
 	for x in cols:
 		for y in rows:
 			var c := Vector2i(x, y)
 			var t: int = grid[x][y]
 			if built.has(c) and String(built[c]) in ["#", "D", "X"]:
 				continue
-			if prop_at.has(c):
+			if prop_at.has(c) or _cover.has(c) or _tall_things.has(c):
 				continue
 			if t == 1:
 				var r := _make_cover(rng, c)
@@ -752,6 +758,70 @@ func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
 	return outer
 
 
+## The cover that belongs to this world (v0.78). Two tiles of it side by side
+## become one piece two tiles long: `_cover` / `_tall_things` then have the
+## same node for both.
+func _lay_cover(rng: RandomNumberGenerator, grid: Array, built: Dictionary) -> void:
+	var up: Dictionary = rules.lift if rules != null else {}
+	var decks: Dictionary = rules.decks if rules != null else {}
+	for t in [1, 2]:
+		var left := []
+		for x in cols:
+			for y in rows:
+				var c := Vector2i(x, y)
+				if grid[x][y] == t and not _prop_cells.has(c) and not (built.has(c) and String(built[c]) in ["#", "D", "X"]):
+					left.append(c)
+		while not left.is_empty():
+			var c: Vector2i = left.pop_front()
+			var inside := _compound_cells.has(c)
+			# The fort's own barricades and slabs still stand by its walls.
+			if not inside and _near_compound(c) and rng.randf() < 0.3:
+				continue
+			if t == 2 and _keep_tall(rng):
+				continue
+			var brought: bool = inside or decks.has(c) or _near_compound(c) or rng.randf() > float(field.row.wild)
+			var with := [Vector2i.RIGHT, Vector2i.DOWN]
+			if rng.randf() < 0.5:
+				with.reverse()
+			var n: Node3D = null
+			var cells := [c]
+			for d in with:
+				var o: Vector2i = c + d
+				if n == null and left.has(o) and _compound_cells.has(o) == inside and absf(float(up.get(o, 0.0)) - float(up.get(c, 0.0))) < 0.04:
+					n = field.cover(true, t == 2, brought)
+					if n != null:
+						cells = [c, o]
+						left.erase(o)
+						n.rotation.y = (PI / 2 if d.y != 0 else 0.0) + PI * (rng.randi() % 2)
+			if n == null:
+				n = field.cover(false, t == 2, brought)
+				if n == null:
+					continue
+				# Alone, it mostly lies across the field, the way the fighting comes.
+				n.rotation.y = (PI / 2 if rng.randf() < 0.7 else 0.0) + PI * (rng.randi() % 2)
+			if FieldProps.KINDS[n.get_meta("kind")].get("rock", false):
+				n.rotation.y += rng.randf_range(-0.14, 0.14)
+			_stand(n, cells, t == 2)
+
+
+func _stand(n: Node3D, cells: Array, tall: bool) -> void:
+	var at := Vector3.ZERO
+	for c in cells:
+		at += cell_pos(c) / cells.size()
+	n.position = at - Vector3(0, 0.05, 0)
+	n.set_meta("cells", cells)
+	_scenery.add_child(n)
+	for c in cells:
+		(_tall_things if tall else _cover)[c] = n
+
+
+## Some of a world's own tall things stay: the pillars, the firs, the fungus,
+## the cloning tanks.
+func _keep_tall(rng: RandomNumberGenerator) -> bool:
+	var odds: float = {"kashyyyk": 0.45, "felucia": 0.45, "kamino": 0.35, "christophsis": 0.3, "mygeeto": 0.15}.get(_world, 0.12)
+	return rng.randf() < odds
+
+
 ## Half cover on a cell: a scanned boulder (or crates and barrels indoors and
 ## in cities), about waist high and no wider than the cell. v0.44: the fort's
 ## barricades around a droid compound, lab consoles on Kamino, cafe benches
@@ -942,6 +1012,12 @@ func _cafe(rng: RandomNumberGenerator) -> Node3D:
 func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 	var out := []
 	var n: int = int(_dress.get("base", 0)) if EnvProps.has_prop("fort") else 0
+	# v0.80: with camps, yards and wrecks round the field (_plan_sets) the big
+	# buildings are fewer and stand behind those.
+	var back := 0.0
+	if FieldProps.has(_world):
+		n = mini(n, 3)
+		back = 8.0
 	var mast: bool = EnvProps.has_prop("pylon") and rng.randf() < float(_dress.get("pylon", 0.0))
 	if n <= 0 and not mast:
 		return out
@@ -973,7 +1049,7 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 			holder.add_child(pad)
 			holder.add_child(tower)
 			var ps := EnvProps.size_of(pad) * k
-			var at := Vector2(rng.randf_range(-hx, hx), -(hz + 14.0 + rng.randf_range(0.0, 8.0)))
+			var at := Vector2(rng.randf_range(-hx, hx), -(hz + 14.0 + back * 0.5 + rng.randf_range(0.0, 8.0)))
 			out.append({"node": holder, "at": at, "rot": rng.randf() * TAU, "half": Vector2(ps.x, ps.z) * 0.5})
 			taken.append(Rect2(at - Vector2(ps.x, ps.z) * 0.5 - Vector2(2, 2), Vector2(ps.x, ps.z) + Vector2(4, 4)))
 	for piece_name in pool:
@@ -991,10 +1067,10 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 			var d := sz.z if absf(sin(rot)) < 0.5 else sz.x
 			var at: Vector2
 			if far:
-				at = Vector2(rng.randf_range(-hx - 8.0, hx + 8.0), -(hz + 5.6 + d * 0.5 + rng.randf_range(0.0, 5.0)))
+				at = Vector2(rng.randf_range(-hx - 8.0, hx + 8.0), -(hz + 5.6 + back + d * 0.5 + rng.randf_range(0.0, 5.0)))
 			else:
 				var side := -1.0 if rng.randf() < 0.5 else 1.0
-				at = Vector2(side * (hx + 5.6 + w * 0.5 + rng.randf_range(0.0, 4.0)), rng.randf_range(-hz - 6.0, hz * 0.15))
+				at = Vector2(side * (hx + 5.6 + back + w * 0.5 + rng.randf_range(0.0, 4.0)), rng.randf_range(-hz - 6.0, hz * 0.15))
 			var foot := Rect2(at - Vector2(w, d) * 0.5 - Vector2(1.5, 1.5), Vector2(w, d) + Vector2(3, 3))
 			if taken.any(func(r: Rect2): return r.intersects(foot)):
 				continue
@@ -1022,9 +1098,59 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 func _build_outpost() -> void:
 	for o in _outpost:
 		var node: Node3D = o.node
-		node.position = Vector3(o.at.x, float(o.level) - 0.12, o.at.y)
+		node.position = Vector3(o.at.x, float(o.level) - float(o.get("sunk", 0.12)), o.at.y)
 		node.rotation.y = float(o.rot)
 		_scenery.add_child(node)
+		if o.get("wreck", false):
+			scar(node.position, maxf(o.half.x, o.half.y) * 0.9, "scorch")
+			fx.smoke_over(node, o.smoke)
+
+
+## The camps, yards and wrecks beside the field (FieldProps.SETS): round the
+## far side and the far halves of the ends, on level ground of their own.
+func _plan_sets(rng: RandomNumberGenerator) -> void:
+	var hx := cols * CELL * 0.5
+	var hz := rows * CELL * 0.5
+	var taken: Array[Rect2] = [Rect2(-hx - 3.6, -hz - 3.6, hx * 2.0 + 7.2, hz * 2.0 + 7.2)]
+	if not _lz.is_empty():
+		taken.append(Rect2(float(_lz.x) - 12.5, float(_lz.z) - 13.0, float(_lz.edge) - float(_lz.x) + 13.0, 27.0))
+	for o in _outpost:
+		taken.append(Rect2(o.at - o.half - Vector2(1.5, 1.5), o.half * 2.0 + Vector2(3, 3)))
+	var ours: bool = rules != null and rules.mission != null and String(rules.mission.kind) in ["relay", "escort", "hold"]
+	var pads: Array = _noise.get_meta("pads", [])
+	for s in field.sets(ours):
+		var placed := false
+		for attempt in 40:
+			var camp: bool = s.ours
+			var far: bool = s.far or rng.randf() < 0.6
+			var rot := (0.0 if far else PI / 2 * (1.0 if rng.randf() < 0.5 else -1.0)) + rng.randf_range(-0.12, 0.12)
+			if s.wreck:
+				rot = rng.randf() * TAU
+			var hf := Vector2(absf(cos(rot)) * s.half.x + absf(sin(rot)) * s.half.y, absf(sin(rot)) * s.half.x + absf(cos(rot)) * s.half.y)
+			var at: Vector2
+			if far:
+				# Ours stands at our end, theirs at theirs.
+				var lo := -hx - 6.0 if camp or s.wreck else -hx * 0.2
+				var hi := hx + 6.0 if not camp or s.wreck else hx * 0.2
+				at = Vector2(rng.randf_range(lo, hi), -(hz + 3.8 + hf.y + rng.randf_range(0.0, 3.0)))
+			else:
+				var side := -1.0 if camp or (s.wreck and rng.randf() < 0.4) else 1.0
+				at = Vector2(side * (hx + 3.8 + hf.x + rng.randf_range(0.0, 3.0)), rng.randf_range(-hz - 4.0, hz * 0.35))
+			var foot := Rect2(at - hf - Vector2(0.8, 0.8), hf * 2.0 + Vector2(1.6, 1.6))
+			if taken.any(func(r: Rect2): return r.intersects(foot)):
+				continue
+			taken.append(foot)
+			var level := 0.0
+			for q in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				level += Terrain.height(_noise, at.x + q.x * hf.x, at.y + q.y * hf.y, _flat) / 5.0
+			pads.append({"c": at, "half": hf + Vector2(0.4, 0.4), "level": level})
+			_outpost.append({"node": s.node, "at": at, "rot": rot, "half": hf, "level": level, "sunk": 0.02, "wreck": s.wreck, "smoke": s.smoke})
+			placed = true
+			break
+		if not placed:
+			(s.node as Node3D).free()
+	if not pads.is_empty():
+		_noise.set_meta("pads", pads)
 
 
 ## Is p on (or within margin of) one of the levelled building pads?
@@ -2282,6 +2408,14 @@ func clear_cover(c: Vector2i) -> void:
 	_gaps.clear()
 	if not is_instance_valid(n):
 		return
+	# Two tiles long, and only one of them hit: a shorter piece is left.
+	for o in n.get_meta("cells", []):
+		if o != c and _cover.get(o) == n:
+			var rest := _rest_of(n)
+			rest.rotation.y = n.rotation.y
+			_stand(rest, [o], false)
+			rest.visible = false
+			n.set_meta("rest", rest)
 	_doomed.append(n)
 	var at := n.position
 	after(4.0, func(): _shatter(at, 0.5))
@@ -2292,16 +2426,34 @@ func clear_cover(c: Vector2i) -> void:
 			(v.fighter as Fighter).held = true
 
 
+## What is left on one tile of a piece that lay over two.
+func _rest_of(n: Node3D) -> Node3D:
+	var kind := String(n.get_meta("kind", ""))
+	var out: Node3D = null
+	if field != null:
+		if FieldProps.KINDS.get(kind, {}).has("one"):
+			out = field.make(kind, false)
+		if out == null:
+			out = field.cover(false, false, not FieldProps.KINDS.get(kind, {}).get("rock", false))
+	if out == null:
+		out = Terrain.make_rock(field.rng, _tint(), 1.0)
+	return out
+
+
 ## The blast reaches the cover round it: it flies apart, and the lumps stay.
 func _shatter(at: Vector3, reach: float) -> void:
 	for n in _doomed.duplicate():
 		if not is_instance_valid(n):
 			_doomed.erase(n)
 			continue
-		if Vector2(n.position.x - at.x, n.position.z - at.z).length() > reach:
+		var long: bool = (n.get_meta("cells", []) as Array).size() > 1
+		if Vector2(n.position.x - at.x, n.position.z - at.z).length() > reach + (0.9 if long else 0.0):
 			continue
 		_doomed.erase(n)
 		solid.drop(n)
+		if n.has_meta("rest") and is_instance_valid(n.get_meta("rest")):
+			(n.get_meta("rest") as Node3D).visible = true
+			solid.add(n.get_meta("rest"))
 		var away: Vector3 = ((n.position - at) * Vector3(1, 0, 1))
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		fx.puff(n.position + Vector3(0, 0.4, 0), 6, Color(fx.dust, 0.7), 1.0, 1.8, 1.2)
@@ -2309,7 +2461,7 @@ func _shatter(at: Vector3, reach: float) -> void:
 			var bit := n.duplicate() as Node3D
 			_fx.add_child(bit)
 			bit.position = n.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 0.8), randf_range(-0.3, 0.3))
-			bit.scale = n.scale * randf_range(0.12, 0.3)
+			bit.scale = n.scale * randf_range(0.12, 0.3) * (0.6 if long else 1.0)
 			bit.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 			var to: Vector3 = bit.position + away * randf_range(0.4, 2.2) + Vector3(randf_range(-1.4, 1.4), 0, randf_range(-1.4, 1.4))
 			to.y = ground_height(to.x, to.z)
@@ -3275,7 +3427,12 @@ func _make_prop(p: Dictionary) -> Node3D:
 			rig.name = "Rig"
 			root.add_child(rig)
 			root.rotation.y = PI / 2
-			# The droids' energy cell around him.
+			# The droids' laser cage around him.
+			var cage := EnvProps.scene_part("field/prison_cell.glb", "prison_cell")
+			if cage != null:
+				cage.name = "Cage"
+				root.add_child(cage)
+			# (No model: a glow in the shape of one.)
 			var cell := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = 0.75
@@ -3287,7 +3444,10 @@ func _make_prop(p: Dictionary) -> Node3D:
 			cell.material_override = m
 			cell.position.y = 1.1
 			cell.name = "Cell"
-			root.add_child(cell)
+			if cage != null:
+				cell.free()
+			else:
+				root.add_child(cell)
 			tag = "Prisoner"
 			col = Color("7dff9a")
 	var l := Label3D.new()
@@ -3299,7 +3459,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.modulate = col
-	l.position.y = 2.3
+	l.position.y = 2.3 if root.get_node_or_null("Cage") == null else 2.75
 	l.name = "Tag"
 	root.add_child(l)
 	return root
@@ -3322,6 +3482,19 @@ func prop_used(i: int) -> void:
 func free_captive(i: int, u: Dictionary, by := {}) -> void:
 	if i >= 0 and i < _props.size() and _props[i] != null:
 		var n: Node3D = _props[i]
+		var cage := n.get_node_or_null("Cage") as Node3D
+		solid.drop(n)
+		if cage != null:
+			# The lasers flicker and die; the empty cage stays where it is.
+			cage.reparent(_scenery)
+			var bars := cage.find_child("Lasers", true, false) as Node3D
+			var off := _tw()
+			for k in 3:
+				off.tween_callback(func(): bars.visible = false).set_delay(0.09)
+				off.tween_callback(func(): bars.visible = true).set_delay(0.06)
+			off.tween_callback(func():
+				bars.visible = false
+				solid.add(cage)).set_delay(0.12)
 		var cell := n.get_node_or_null("Cell") as MeshInstance3D
 		if cell:
 			var tw := _tw()
