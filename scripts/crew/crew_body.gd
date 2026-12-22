@@ -13,6 +13,9 @@ extends SkeletonModifier3D
 ##   weirdly"): his head goes first, then his shoulders; the foot on that side
 ##   opens out, the other comes round the front of it, and his hips follow
 ##   his feet, his arms a moment behind;
+## - and he stays upright over his own two boots all the way round (v0.73.1,
+##   Casper: "he still leans into that turn a crazy amount"): standing clips
+##   lean back with the hips pushed out, which only looks right stood still;
 ## - no boot goes through the deck;
 ## - he looks where he's going before he turns there, and at whoever's
 ##   talking to him, with his eyes, neck and shoulders;
@@ -25,6 +28,7 @@ const ROUND := 0.5            # and radians
 const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
+const TALL := [-4.0, 3.0, 2.0]   # degrees his back leans as he turns: back, forward, to a side
 
 var rig: TrooperRig
 var walking := false          # his clip takes the steps
@@ -50,6 +54,9 @@ var _arms: Array = []         # [upper arm, forearm] of each
 var _lead := 0.0              # radians his shoulders are ahead of his hips
 var _drag := 0.0              # and his arms behind them
 var _drag_v := 0.0
+var _tall := 0.0              # how upright he's holding himself, 0 to 1
+var _centre := 0.0            # and how much his hips keep over his boots
+var _over := Vector3.ZERO     # the place over his boots (world)
 var _turn := {}               # the turn he's in: {by, secs, t, steps}
 
 
@@ -144,6 +151,8 @@ func reset() -> void:
 	_lead = 0.0
 	_drag = 0.0
 	_drag_v = 0.0
+	_tall = 0.0
+	_centre = 0.0
 	bow = 0.0
 	still = false
 
@@ -232,6 +241,10 @@ func _process_modification_with_delta(delta: float) -> void:
 		if (float(_turn.t) >= 1.0 and (_turn.steps as Array).is_empty()) or float(_turn.t) > 1.3 or walking or still:
 			_turn = {}
 	_calm = _calm + delta if _vel.length() < 0.05 and absf(_spin) < 0.12 else 0.0
+	# (up straight quickly, and back to how he stands in his own time)
+	var turns := not still and not walking and (not _turn.is_empty() or absf(_spin) > 0.35)
+	_tall = move_toward(_tall, 1.0 if turns or walking else 0.0, delta * (5.0 if turns or walking else 0.9))
+	_centre = move_toward(_centre, 1.0 if turns else 0.0, delta * (4.0 if turns else (3.0 if walking else 1.4)))
 	_bend(sk, me, delta)
 	_legs(sk, me, delta)
 	_fresh = false
@@ -256,6 +269,7 @@ func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> voi
 
 func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	var world := sk.global_transform.basis.get_rotation_quaternion()
+	_straighten(sk, world, me)
 	if absf(bow) > 0.1 and _back >= 0:
 		_twist(sk, world, _back, Quaternion(me.basis.x.normalized(), deg_to_rad(bow)))
 	_shoulders(sk, world, me, delta)
@@ -275,12 +289,33 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_twist(sk, world, _neck[-1][0], Quaternion(me.basis.x.rotated(Vector3.UP, _look.x).normalized(), nod))
 
 
+## What his clip leans more than he would on the move comes out of his back,
+## his head staying as level as it was.
+func _straighten(sk: Skeleton3D, world: Quaternion, me: Transform3D) -> void:
+	if _tall < 0.01 or _neck.size() < 4 or _back < 0:
+		return
+	var w := sk.global_transform
+	var up := me.basis.orthonormalized().inverse() * (w * sk.get_bone_global_pose(_neck[2][0]).origin - w * sk.get_bone_global_pose(_pelvis).origin)
+	var ahead := atan2(up.z, up.y)
+	var aside := atan2(up.x, up.y)
+	var k := smoothstep(0.0, 1.0, _tall) * 1.6   # (it bends above his hips, so a little more)
+	var by := Quaternion(me.basis.x.normalized(), (clampf(ahead, deg_to_rad(TALL[0]), deg_to_rad(TALL[1])) - ahead) * k) \
+			* Quaternion(me.basis.z.normalized(), (aside - clampf(aside, -deg_to_rad(TALL[2]), deg_to_rad(TALL[2]))) * k)
+	if by.get_angle() < 0.004:
+		return
+	var half := Quaternion.IDENTITY.slerp(by, 0.5)
+	_twist(sk, world, _back, half)
+	_twist(sk, world, _neck[0][0], half)
+	_twist(sk, world, _neck[2][0], half.inverse())
+	_twist(sk, world, _neck[3][0], half.inverse())
+
+
 ## As he turns: his shoulders ahead of his hips, his arms behind them.
 func _shoulders(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float) -> void:
 	var to := clampf(_spin * 0.09, -0.16, 0.16)
 	if not _turn.is_empty():
 		var u := float(_turn.t)
-		to = clampf(float(_turn.by) * 0.3, -0.42, 0.42) * smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.5, 0.95, u))
+		to = clampf(float(_turn.by) * 0.2, -0.28, 0.28) * smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.5, 0.95, u))
 	_lead = lerpf(_lead, to, 1.0 - exp(-9.0 * delta))
 	if absf(_lead) > 0.004:
 		var up := Quaternion(Vector3.UP, _lead / 3.0)
@@ -288,7 +323,7 @@ func _shoulders(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float
 			if b >= 0:
 				_twist(sk, world, b, up)
 	# (a pendulum hung from shoulders that swing round)
-	var want := clampf(-(_spin + _lead * 2.0) * 0.075, -0.24, 0.24) if loose and not walking else 0.0
+	var want := clampf(-(_spin + _lead * 2.0) * 0.05, -0.15, 0.15) if loose and not walking else 0.0
 	_drag_v += (70.0 * (want - _drag) - 10.0 * _drag_v) * minf(delta, 0.04)
 	_drag += _drag_v * minf(delta, 0.04)
 	if absf(_drag) < 0.004:
@@ -300,7 +335,7 @@ func _shoulders(sk: Skeleton3D, world: Quaternion, me: Transform3D, delta: float
 		if int(_arms[i][0]) < 0:
 			continue
 		# (behind him on the side that's coming forward, ahead on the other)
-		_twist(sk, world, _arms[i][0], Quaternion(across, side * _drag) * Quaternion(ahead, side * absf(_drag) * 0.4))
+		_twist(sk, world, _arms[i][0], Quaternion(across, side * _drag) * Quaternion(ahead, side * absf(_drag) * 0.2))
 		if int(_arms[i][1]) >= 0:
 			_twist(sk, world, _arms[i][1], Quaternion(across, side * _drag * 0.5))
 
@@ -379,10 +414,8 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var lift := 0.0
 		if f.step >= 0.0:
 			lift = sin(PI * pow(f.step, 0.85)) * f.high
-			# (his weight over the other one, a little low as it lands)
-			var most := 0.042 if f.round else 0.022
-			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * most * sin(PI * f.step)
-			give.y -= (0.012 if f.round else 0.0) * smoothstep(0.55, 1.0, f.step)
+			# (his weight over the other one)
+			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * 0.022 * sin(PI * f.step) * (1.0 - _centre)
 		var low := INF
 		for p: Vector3 in goal[i][2]:
 			low = minf(low, p.y)
@@ -397,6 +430,17 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			way = Quaternion(side, tip) * way
 			to.y += maxf(0.0, tip) * 0.07
 		outs.append([to, way])
+	# Turning, his hips keep to the middle of his boots, nearer the one he's on.
+	var onto := 0.5
+	for i in 2:
+		var f: Foot = _feet[i]
+		if f.step >= 0.0:
+			onto += (0.2 if i == 0 else -0.2) * sin(PI * f.step)
+	var mid := _flat((outs[0][0] as Vector3).lerp(outs[1][0], onto)) + _flat(me.basis.z).normalized() * 0.045
+	_over = mid if _fresh or _centre <= 0.0 else _over.lerp(mid, 1.0 - exp(-12.0 * delta))
+	if _centre > 0.0:
+		var hips := _flat(w * sk.get_bone_global_pose(_pelvis).origin)
+		give += (_over - hips).limit_length(0.3) * smoothstep(0.0, 1.0, _centre)
 	var drop := 0.0
 	for i in 2:
 		var f: Foot = _feet[i]
@@ -447,7 +491,7 @@ func _take_step(f: Foot, delta: float, me: Transform3D, at: Vector3) -> void:
 		# Round him, not through him: where it'd be if he faced each way between.
 		var way := f.from_way + f.by * e
 		f.turn = angle_difference(_yaw(me.basis), way)
-		var about := _flat(at - me.origin).rotated(Vector3.UP, f.turn) * (lerpf(1.0, f.wide, e) + 0.22 * sin(PI * e))
+		var about := _flat(at - me.origin).rotated(Vector3.UP, f.turn) * (lerpf(1.0, f.wide, e) + 0.09 * sin(PI * e))
 		f.off = _flat(me.origin - at) + about + f.from_off * (1.0 - e) + lead * e
 		return
 	f.off = f.from_off.lerp(lead, e)

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.73.1 (Dec 22): Clones turn round standing up straight
+Casper, after the clip of v0.69: "he still leans into that turn a crazy amount".
+- **Why he leaned.** The standing animations lean back with the hips pushed out in front, which looks fine on a man who is standing still. Turning, he kept that lean while his boots were somewhere else, so his back tipped 15 degrees and his hips were up to 24 cm off his feet.
+- **Now he turns upright.** His back straightens as he starts to turn (5 or 6 degrees is the most once he is going round, about what he has when he walks) and his hips stay over his two boots, a little nearer the one he is standing on. When he stops he eases back into the way he stands.
+- **Smaller moves** to go with it: his shoulders lead his hips by less, his arms swing out less, and his boots go round closer to him.
+- For other code: `CrewBody.TALL` is how far his back may lean on the move, `_straighten` takes out the rest.
+- Checked: the lean measured on nine men through four kinds of turn, twenty minutes of walking and chatting in the hub with nobody stuck, the lift, the chats' endings, and the hub and menu tests.
+
 ## v0.73 (Dec 22): Every world looks like itself from orbit
 Casper: "lets look for some planets to put in so its not just the same planet every space battle".
 - **All 40 worlds have a face of their own** under a space battle: Kamino is ocean and storms, Naboo green with rivers, Coruscant one city from pole to pole with lit highways on its night side, Mustafar black rock and rivers of lava, Umbara dark and glowing, Christophsis blue crystal, Felucia green, orange and purple, Nal Hutta a yellow swamp, and so on. Until now there were three planets to share, and Mustafar showed a black disc.
