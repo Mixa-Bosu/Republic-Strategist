@@ -38,6 +38,8 @@ const PLACES := {
 	"venator_bridge_damaged": [Color(1.0, 0.8, 0.66), 0.75, Color(1.0, 0.42, 0.14), 3.8, Color(0.5, 0.4, 0.46), 0.65],
 	"anaxes_canyon": [Color(1.0, 0.95, 0.86), 1.4, Color(1.0, 0.76, 0.54), 2.2, Color(0.62, 0.62, 0.66), 0.85],
 	"anaxes_outpost": [Color(1.0, 0.95, 0.86), 1.4, Color(1.0, 0.8, 0.6), 2.2, Color(0.62, 0.62, 0.66), 0.85],
+	"memory_street": [Color(0.72, 0.82, 1.0), 0.8, Color(1.0, 0.32, 0.4), 3.6, Color(0.34, 0.42, 0.66), 0.6],
+	"memory_steps": [Color(1.0, 0.8, 0.66), 0.85, Color(1.0, 0.5, 0.2), 4.0, Color(0.46, 0.4, 0.6), 0.65],
 	"outpost_comms": [Color(1.0, 0.92, 0.82), 0.95, Color(1.0, 0.76, 0.5), 3.0, Color(0.54, 0.49, 0.45), 0.7],
 }
 

@@ -674,7 +674,7 @@ func _book_detail(id: String) -> void:
 		gives.append(what)
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
-		gives.append("Armour: %s%s." % [wear, {"medic": "", "arf": ", and the plain ones", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
+		gives.append("Armour: %s%s." % [wear, {"medic": "", "mp": "", "arf": ", and the plain ones", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
 	if Handbooks.PICKED_MEN.has(id):
 		gives.append("For Sergeants and up.")
 	for g in gives:

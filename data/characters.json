@@ -38,5 +38,6 @@
 	"ante": {"name": "Pte. Ante", "color": "#c9ced6"},
 	"mixa": {"name": "Sgt Mixa", "color": "#a9b45c"},
 	"whisk": {"name": "Cpl Whisk", "color": "#a9b45c"},
-	"bell50": {"name": "Pte. Bell", "color": "#a9b45c"}
+	"bell50": {"name": "Pte. Bell", "color": "#a9b45c"},
+	"guardsman": {"name": "Coruscant Guard", "color": "#d64545"}
 }

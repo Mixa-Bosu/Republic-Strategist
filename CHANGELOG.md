@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.104 (Dec 22): Your Military Police wear what you remember
+Casper on the paint that comes with your first memory: "For the memory use a red coruscant guard that we make, for the skin we unlock make it the coruscant guard pattern and paint in the 77th colours", and "just add like a military police logo style thing to their shoulder to make a clear sign".
+- **The Military Police paint.** The Coruscant Guard's pattern on the 77th's armour, in the 77th's faded gold and blue-grey: row of ticks round the helmet, chest and chin in gold, crest, cheeks, knees and thigh bars in blue-grey, two bands round each arm. The 77th's chevron stays on the left shoulder. An officer's belt is blue-grey as well.
+- **An MP badge on the right shoulder:** a white shield with MP cut out of it and two shock batons crossed behind, turned a little forward so it reads from the front too.
+- **How you get it.** It opens with your first memory, together with the class. The 77th's MPs change into it by themselves; anybody else in the 77th's standard armour can wear it if you pick it in the lockers, and you can take it off an MP the same way.
+- **The Coruscant Guard you remember** is a red trooper of our own now, with that same badge on his shoulder. Two of them stand between you and the crowd in the street, the men beside you on the steps lean into their shields, and one of them speaks in each scene. He has no name, because you can't find it.
+- For other code: `Bodygroups.POLICE_77` (paints `mp`, `mpoff`), the kit `cg_man` (sheets `cg_*`, never in the lockers), `Cast.REMEMBERED` for men who only exist in your memories (`guardsman` in a story script).
+- Checked: a clone changing into it, as a private and as a captain, taking it off, a rifleman and a pilot, a save from before the memory, both scenes and the lockers looked at in the game.
+- Casper's eye: gold on the chest with blue-grey round it (the other way about is easy), the badge, whether MPs should change by themselves, and the Guard's two lines (mine).
+
 ## v0.103.1 (Dec 22): Arrows that don't lie
 - **The red arrows move** when your men stand too close to where the called droids mean to walk in: they go to the side the droids will really come from. Before, the droids went round to another side and the arrows stayed.
 - The log names that side too, also for droids who walk in at a corner.

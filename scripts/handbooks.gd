@@ -225,6 +225,8 @@ static func armour_words(id: String) -> String:
 	match id:
 		"medic":
 			return "the 77th's medic paint"
+		"mp":
+			return "the 77th's Military Police paint"
 		"arc":
 			return "the 77th's ARC armour"
 		"recon":

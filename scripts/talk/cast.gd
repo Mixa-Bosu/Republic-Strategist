@@ -275,6 +275,12 @@ const ALLIES := {
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 
+## Men who are only in your memories (story/chip/memory_*.txt): never on the
+## roster, no name of their own.
+const REMEMBERED := {
+	"guardsman": {"name": "Coruscant Guard", "short": "Guard", "rank": "private", "role": "Coruscant Guard", "cls": "mp", "col": "d64545", "kit": "cg_man", "body": {"holster": true}},
+}
+
 ## The men who aren't on your roster but come along on a mission, and which ones: "relief" (Soi's
 ## 496th on Mygeeto), "beside_<regiment>" (the other calls for help) and
 ## "emberwake" (boarding her). He takes one of the
@@ -341,14 +347,14 @@ static func safe(t: Dictionary) -> bool:
 static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
-	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, {})))))
+	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, REMEMBERED.get(id, {}))))))
 
 
 ## Do you know his name? (v0.53, Casper: "make them all called Trooper until
 ## you talk to them and find out their name".) Minks gave his in the opening;
 ## High Command call in by name.
 static func known(id: String) -> bool:
-	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) or Game.met.has("_all") or Game.met.has(id)
+	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
 
 
 ## His name as you know it: "Trooper" until he (or a mate) has told you.

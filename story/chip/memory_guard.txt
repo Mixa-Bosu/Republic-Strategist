@@ -19,9 +19,12 @@ The pain comes first. Then the corridor doubles, slides apart, and there is rain
 [wait 0.8]
 A street, a long way down. No sky. Signs humming in the wet.
 Red on your shoulders. Your own hands, years younger, and a crowd that doesn't want to go home.
-"Move along, please. Nothing to see here. Move along."
+[show guardsman neutral left fade]
+Guardsman: Move along, please. Nothing to see here. Move along.
+The man beside you wears the same red, and the same badge on his shoulder. You can't find his name.
 You know where to stand so that nobody gets behind you. You know which of them is going to run, before he does.
 He runs.
+[hide guardsman fade]
 [flash white 0.8]
 [bg mixoo_medbay 0.8]
 [wait 0.4]

@@ -81,6 +81,9 @@ const KITS := {
 	"50_trooper": {"label": "50th", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
 	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "77_trooper"},
 	"50_whisk": {"label": "50th (Whisk)", "file": "clone_327_bly", "std": true, "pick": false, "tex": "50_", "like": "327_bly", "launcher": true},
+	# The Coruscant Guard you were one of: red, and only in your memories
+	# (Casper, Dec 22: "use a red coruscant guard that we make").
+	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "77_trooper"},
 	# Republic High Command in our own paint (Casper, Dec 22), a dress
 	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
@@ -234,7 +237,13 @@ const PAINTS_50 := [["none", "50th olive"], ["medic", "Medic"], ["arc", "ARC hel
 const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
-const PAINT_77_BASE := {"cider": ["77_medic_"]}
+const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
+## The Military Police's (Casper, Dec 22): the Coruscant Guard's pattern "in
+## the 77th colours", with an MP badge on the right shoulder "to make a clear
+## sign". Open once your first memory is back (Memories), on the 77th's
+## standard armour. The 77th's MPs change into it by themselves; anyone else
+## may pick it. An officer's belt is blue-grey.
+const POLICE_77 := [["mp", "Military Police"], ["mpoff", "MP officer"]]
 ## Casper (Dec 21): "lets make those guys regular troops and they paint it
 ## when the supplies come in to remember the 77th". Vale's V's, Chime's
 ## stripe and Cider's visor frame wait for the supply shuttle on Anaxes
@@ -446,7 +455,10 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		var paint := String(Cast.info(cast).get("paint", "")) if cast != "" else ""
 		if MEMORIAL_77.has(paint) and not painted():
 			paint = ""   # (not painted yet: the supplies haven't come in)
-		return _open_paints(PAINTS_77, t) + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
+		var police := []
+		if kit == "77_trooper" and Memories.had("guard"):
+			police = POLICE_77 if Ranks.order(String(t.get("rank", "private"))) <= Ranks.order("2lt") else [POLICE_77[0]]
+		return _open_paints(PAINTS_77, t) + police + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
 	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
 	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
 		return PAINTS_5 + [[own, MARKINGS_5[own]]]
@@ -602,6 +614,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		# (Casper, Dec 19).
 		b.back = "none"
 		b.marks = "arc" if kit == "77_arc" else ("medic" if Classes.of(t) == "medic" else "none")
+		if Classes.of(t) == "mp" and kit == "77_trooper" and Memories.had("guard"):
+			b.marks = "mpoff" if r <= Ranks.order("2lt") else "mp"
 	elif reg_of(kit) == "496":
 		b.back = "none"
 		b.marks = {"496_arc": "arc", "496_arf": "nova", "496_barc": "nova", "496_heavy": "nova"}.get(kit, "none")

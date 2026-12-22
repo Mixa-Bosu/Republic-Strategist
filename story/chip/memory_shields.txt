@@ -21,10 +21,12 @@ He never says one.
 [wait 0.8]
 Shields. Yours, and the next man's, and the next, locked edge to edge along the top of some steps.
 Below them, more people than you have ever seen in one place, and all of them angry.
-"Hold the line. Nobody hits anybody. We just stand here."
+[show guardsman neutral left fade]
+Guardsman: Hold the line. Nobody hits anybody. We just stand here.
 [sfx explosion -14]
 [flash orange 0.4]
 [shake 10 0.4]
+[bump guardsman]
 Something burning comes over the top. The man beside you is looking the wrong way. You're already moving, and your shield is over both of you.
 [flash white 0.8]
 [bg mixoo_medbay 0.8]
