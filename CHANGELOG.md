@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.69.1 (Dec 22): The men in the gunship ride it loose
+Casper: "Their heads are fine but their bodies are super stiff, lets make their bodies move a little bit, make it look like the LAAT isnt steady or something, they still look quite stiff and like their backs are replaced with metal rods". And after it: "Lets also get the music just a tad louder".
+- **Why they were stiff.** A man leaned against the deck's roll as one straight piece from his boots to his helmet, on two locked legs. Only his head moved on its own.
+- **The gunship isn't steady.** On top of the slow roll she had, the air drops her and catches her again: a dozen jolts through the ride. The hard ones fall where we are in the bay with the men and where we look in at them through her door.
+- **Each body gives.** His legs lean against the deck first and his back follows a third of a second later, so he bends at the waist, and his head stays level over it. He stands on one leg more than the other and changes legs now and then: his hips slide across and the other knee eases. His knees are soft and give on a jolt, he folds a little, and his shoulders are left behind and swing back. The arm his rifle hangs from swings after all of it. No two men are in step.
+- **His boots stay where they stand.** Each leg is worked out from the hip down to a boot that does not move, so his knees take up everything his hips do. Measured: no slide at all, while his hips and chest travel 6 to 11 cm. The man who shuffles his boots still brings each one up on its toe.
+- **The man sat in her door** sways from his seat and his legs swing a little over the drop. His hand stays on the door and his rifle on his lap.
+- **The four close-ups are as they were.** The man in each one keeps the body it was tuned on. The men behind him move.
+- **The theme is 2 dB louder** over a loading cutscene (the ride down, and the fleet's arrival before a space battle). The old clips peaked at -5.7 dB, so there was room.
+- For other code: `TrooperRig.bend`, `twist`, `knees`, `stance`, `heel`, `arm_sway` and `loose` (riding poses only, and nothing happens until `loose` is set), `TrooperRig.nudge()` (turn a bone a little further than its clip has it), `chest_ride()`. The numbers are `CineLaat.JOLTS`, `JOLT_` and `BODY_`.
+- Checked: boots, hips, chests, heads, strap hands and rifle muzzles measured every tenth of a second through the bay and door shots, the close-ups side by side with the old ones, and the ride and landing played in a real battle (9 checks).
+- Casper's eye: enough, too much, or more? The `BODY_` and `JOLT_` numbers in `scripts/cine/cine_laat.gd` turn it up and down.
+
 ## v0.69 (Dec 22): The clones turn round like people
 Casper: "They turn around really weirdly it looks super unnatural" and "after they finish their conversation they all turn back at the same time".
 - **Turning is rebuilt.** A clone looks first, his chest follows and his hips come last. He plants one boot, opens the other out and brings the first one round, two steps for a quarter turn and three to face the other way, with his weight over the boot he stands on and his arms swinging a little late. He used to spin on the spot at one steady speed with his legs wound up under him.
@@ -11,6 +24,7 @@ Casper: "They turn around really weirdly it looks super unnatural" and "after th
 - **Chats break up one man at a time.** Somebody goes first, the others follow a second or more apart, and some just stay as they are until they've got somewhere to be. The same after you've talked to them. While they talk, they don't all look at the next speaker in the same instant either.
 - For other code: `CrewBody.turn(by, secs)` plans the steps of a turn, `CrewWalk.turn_to(man, at, wait)` makes a man look at something after a moment.
 - Checked by test: turns filmed frame by frame (half turns, quarter turns, turning to you, arriving), the end of six chats timed, and the walking, lift, hub, menu and chat tests.
+
 
 ## v0.68.3 (Dec 22): New gear for Uro, Looker and Bell
 - **Captain Uro** wears the sun visor and helmet comms, and an antenna on his shoulder.
@@ -29,6 +43,7 @@ Casper: "search for free animations we can use in the game to make things look e
 
 ## v0.68.1 (Dec 22): Clones stay where the gunship put them
 - **Fixed:** after the gunship landing the whole squad jumped back to where she had come from and slid in over the ground for the first seconds of the fight. They now stand on their tiles from the moment they get there, also when you skip the landing.
+
 ## v0.68 (Dec 22): Easier fleet orders, and nebulae you can fly into
 Casper's pick for the space battles: "Easier fleet orders".
 - **Routes.** Hold Shift while you right-click to add stops, up to eight, and mix in enemies to go for. Lead your ships round an asteroid field instead of through it. The route is drawn with its stops numbered, and while you hold Shift you see where the next one would join on, and the line at the bottom tells you what Shift and Ctrl do. A plain right-click starts over.

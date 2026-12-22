@@ -405,6 +405,8 @@ class DoorSeat extends Node3D:
 	const LAP_GRIP := 0.6
 	var ship: Node3D
 	var rig: TrooperRig
+	var sway := Vector2.ZERO       ## his back, swayed from his seat (degrees: x over to his right, y forward; CineLaat.ride)
+	var legs := Vector2.ZERO       ## his shins, swung from the knee out over the drop (degrees: his left, his right)
 
 	func _init() -> void:
 		process_priority = 10      # after his clip has posed him
@@ -414,6 +416,14 @@ class DoorSeat extends Node3D:
 			return
 		var S := ship.global_transform
 		var B := S.basis.orthonormalized()
+		# He rides it from his seat (v0.69.1): his back sways, his head
+		# stays level, his legs swing a little over the drop. His hands
+		# stay where they are, so his arms take it up.
+		rig.nudge("spine", sway.y * 0.5, 0.0, sway.x * 0.5)
+		rig.nudge("chest", sway.y * 0.5, 0.0, sway.x * 0.5)
+		rig.nudge("head", -sway.y * TrooperRig.HEAD_LEVEL, 0.0, -sway.x * TrooperRig.HEAD_LEVEL)
+		rig.nudge("l_calf", legs.x)
+		rig.nudge("r_calf", legs.y)
 		# His right hand on the door beside him, the way a man holds a door
 		# frame: the palm forward on its inner face, the fingers up it, the
 		# thumb hooked round its edge. (v0.59.1. The palm used to be turned
@@ -594,32 +604,184 @@ static func set_lamp(ship: Node3D, go: float) -> void:
 	(ship.get_meta("lamp_mat") as StandardMaterial3D).albedo_color = c.lerp(Color.WHITE, 0.25)
 
 
-## Fly the gunship for one frame: she sits at `at`, rolls and pitches a
-## little in the rough air (plus `bank` degrees of roll), and the men lean
-## against it with their hands on the straps.
+## A jolt now and then (v0.69.1; Casper: "make it look like the LAAT isnt
+## steady"): the air drops her and catches her again. JOLTS: when, on the
+## ride's own clock (it starts again after JOLT_LOOP seconds), how hard (0 to
+## 1), and which way it knocks her over and nose down (-1 to 1). The hard ones
+## fall where we are in the bay with the men and where we look in at them
+## through her door; the close-ups get light ones. JOLT_DROP, JOLT_ROLL,
+## JOLT_PITCH: how far the hardest drops her (metres) and turns her (degrees).
+## All of it comes off the shot's clock, so a shot replays the same.
+const JOLTS := [
+	[0.9, 0.45, 0.7, -0.5], [2.9, 0.6, -0.6, 0.3],
+	[4.5, 0.3, 0.4, 0.5], [8.4, 0.35, -0.5, -0.3], [10.4, 0.3, 0.6, 0.2],
+	[12.9, 0.85, -0.7, 0.4], [15.2, 0.4, 0.5, -0.4],
+	[17.7, 0.75, 0.6, -0.4], [19.1, 0.3, -0.4, 0.3],
+	[21.3, 0.5, -0.6, 0.2], [23.6, 0.6, 0.5, -0.5], [25.5, 0.4, -0.3, 0.4],
+]
+const JOLT_LOOP := 27.0
+const JOLT_DROP := 0.085
+const JOLT_ROLL := 1.7
+const JOLT_PITCH := 0.8
+## What the men aboard do about her (degrees): how far a man's legs lean
+## against the deck and how far his back goes on after them (parts of the
+## deck's own tilt), how late his back is (seconds), how far his hips slide
+## when he changes the leg he stands on, his soft knees and how much further
+## the one he is not standing on eases, how far out each boot stands
+## (metres), and what the hardest jolt does to his knees and to his back.
+const BODY_LEGS := 0.42
+const BODY_BACK := 0.34
+const BODY_LATE := 0.32
+const BODY_SHIFT := 2.8
+const BODY_KNEES := [6.0, 8.0]
+const BODY_STANCE := 0.045
+const BODY_JOLT := [12.0, 5.0, 4.5]
+
+
+## A number from 0 to 1 that is a man's (or a jolt's) own.
+static func _own(n: float) -> float:
+	return fposmod(sin(n * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+
+## A knock that rings and dies: nothing at 0, its most at about a quarter of
+## `period`, back past nothing and gone in a few `fade`s. About 1 at its
+## most. (It comes on over a few frames: a body does not start at full speed.)
+static func _ring(age: float, period: float, fade: float) -> float:
+	if age <= 0.0:
+		return 0.0
+	return sin(age * TAU / period) * exp(-age / fade) * (1.0 - exp(-age / 0.07)) * 1.9
+
+
+## The jolts still being felt at `t`: [[seconds since, how hard, which way
+## it knocks her over, which way it pitches her], ...].
+static func _jolts(t: float) -> Array:
+	var out := []
+	var lap := floorf(t / JOLT_LOOP)
+	for back in 2:
+		for j in JOLTS:
+			var age := t - (float(j[0]) + (lap - float(back)) * JOLT_LOOP)
+			if age > 0.0 and age <= 3.5:
+				out.append([age, j[1], j[2], j[3]])
+	return out
+
+
+## How the deck is turned at `t`, before a turn's bank and dive: radians
+## about x (nose down) and z (over), as one vector.
+static func _deck(t: float) -> Vector3:
+	var roll := 3.2 * sin(t * 0.9 + 0.4) + 1.3 * sin(t * 2.3)
+	var pitch := 1.3 * sin(t * 0.7 + 1.0) + 0.5 * sin(t * 1.9)
+	for j in _jolts(t):
+		roll += JOLT_ROLL * float(j[1]) * float(j[2]) * _ring(float(j[0]), 0.9, 0.32)
+		pitch += JOLT_PITCH * float(j[1]) * float(j[3]) * _ring(float(j[0]), 0.8, 0.3)
+	return Vector3(deg_to_rad(pitch), 0.0, deg_to_rad(roll))
+
+
+## How far up she is at `t`: her slow bob, and the jolts.
+static func _heave(t: float) -> float:
+	var y := 0.22 * sin(t * 1.1) + 0.07 * sin(t * 3.1 + 1.0)
+	for j in _jolts(t):
+		y -= JOLT_DROP * float(j[1]) * _ring(float(j[0]), 0.7, 0.28)
+	return y
+
+
+## Fly the gunship for one frame: she sits at `at`, rolls and pitches in
+## the rough air (plus `bank` and `dive` degrees of a turn) and is jolted now
+## and then, and the men ride it with their hands on the straps.
 static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive := 0.0) -> void:
-	var roll := deg_to_rad(3.2 * sin(t * 0.9 + 0.4) + 1.3 * sin(t * 2.3) + bank)
-	var pitch := deg_to_rad(1.3 * sin(t * 0.7 + 1.0) + 0.5 * sin(t * 1.9) + dive)
-	ship.position = at + Vector3(0.05 * sin(t * 0.8), 0.22 * sin(t * 1.1) + 0.07 * sin(t * 3.1 + 1.0), 0)
-	ship.rotation = Vector3(pitch, 0, roll)
-	# The men stay nearer upright than the deck does, and sway a touch on their own.
-	var against := Vector3(-pitch, 0, -roll) * 0.6
+	var turn := Vector3(deg_to_rad(dive), 0.0, deg_to_rad(bank))
+	var deck := _deck(t) + turn
+	ship.position = at + Vector3(0.05 * sin(t * 0.8), _heave(t), 0)
+	ship.rotation = deck
+	var X := ship.global_transform if ship.is_inside_tree() else ship.transform
+	# Loose things stay nearer upright than the deck does.
+	var against := -deck * 0.6
 	var straps: Straps = ship.get_meta("straps")
 	straps.lean = against
+	var jolts := _jolts(t)
 	for h in straps.holds:
 		var rig: TrooperRig = h.rig
-		var own := Vector3(sin(t * 1.3 + rig.position.z * 3.0), 0, sin(t * 1.05 + rig.position.x * 2.0 + rig.position.z)) * deg_to_rad(1.2)
-		var w := against + own
 		var yaw := rig.rotation.y
 		var fwd := Vector3(sin(yaw), 0, cos(yaw))
 		var left := Vector3(cos(yaw), 0, -sin(yaw))
-		rig.ride = Vector2(rad_to_deg(w.dot(fwd)), rad_to_deg(w.dot(left)))
-		# Now and then a man looks round at the sky or at his mates.
 		var seed := rig.position.x * 5.0 + rig.position.z * 3.0
+		# The stiff body of old, all of him leaning as one piece from his
+		# feet: a close-up that was tuned on it still asks for it.
+		var own := Vector3(sin(t * 1.3 + rig.position.z * 3.0), 0, sin(t * 1.05 + rig.position.x * 2.0 + rig.position.z)) * deg_to_rad(1.2)
+		var w := against + own
+		h["stiff"] = Vector2(rad_to_deg(w.dot(fwd)), rad_to_deg(w.dot(left)))
+		h["stiff_hand"] = X * ((h.hand as Vector3) + Vector3(-w.z, 0, w.x) * 1.1)
+		# A body that gives (v0.69.1). His legs lean against the deck and his
+		# back goes on after them, later; no two men are as late as each other.
+		var late := 0.04 + 0.13 * _own(seed * 1.9)
+		var much := 0.75 + 0.5 * _own(seed * 2.7)
+		var legs := -(_deck(t - late - 0.08) + turn) * BODY_LEGS
+		var back := -(_deck(t - late - 0.08 - BODY_LATE) + turn) * BODY_BACK
+		# He hangs from his strap: his back sways under it, slowly, and
+		# slouches a little (each man as much as he does).
+		back += fwd * deg_to_rad(1.7 * sin(t * 1.25 + seed * 2.1) + 0.5 * sin(t * 3.1 + seed))
+		back += left * deg_to_rad(1.9 * sin(t * 0.95 + seed * 3.3) + 1.0 + 3.0 * _own(seed * 4.3))
+		# He stands on one leg more than the other, and changes legs now and
+		# then: his hips slide over the one that has him, his shoulders stay
+		# where they were and the other knee eases.
+		var side := tanh(2.4 * sin(t * 0.8 + seed * 1.3))
+		var shift := deg_to_rad(BODY_SHIFT) * side * (0.6 + 0.6 * _own(seed * 5.9))
+		legs += fwd * shift
+		back -= fwd * shift * 0.85
+		var knee_l := float(BODY_KNEES[0]) * much + float(BODY_KNEES[1]) * maxf(side, 0.0)
+		var knee_r := float(BODY_KNEES[0]) * much + float(BODY_KNEES[1]) * maxf(-side, 0.0)
+		var twist := 2.5 * side + 1.5 * sin(t * 0.7 + seed * 1.7)
+		var arm := Vector2(0.05 * sin(t * 1.6 + seed * 2.7), 0.04 * sin(t * 1.25 + seed * 1.1))
+		var nod := 0.0
+		for j in jolts:
+			# A jolt: his knees give under him, he folds a little at the
+			# waist, his shoulders are left behind by the deck and swing
+			# back, and the rifle on his arm swings after all of it.
+			var age := float(j[0]) - late
+			var hard := float(j[1]) * much
+			var give := float(BODY_JOLT[0]) * hard * _ring(age, 1.05, 0.38)
+			knee_l += give
+			knee_r += give
+			back += left * deg_to_rad(float(BODY_JOLT[1]) * hard * _ring(age - 0.07, 1.25, 0.45))
+			var whip := Vector3(float(j[3]) * 0.6, 0.0, float(j[2])) * deg_to_rad(float(BODY_JOLT[2]) * hard * _ring(age - 0.1, 1.2, 0.45))
+			back -= whip
+			legs += whip * 0.3
+			twist += 3.0 * hard * float(j[2]) * _ring(age - 0.15, 1.3, 0.45)
+			var swing := Vector3(-float(j[2]), 0.0, float(j[3]) * 0.6) * 0.06 * hard * _ring(age - 0.22, 1.4, 0.6)
+			arm += Vector2(swing.dot(left), swing.dot(fwd))
+			nod += 4.0 * hard * _ring(age - 0.18, 1.2, 0.4)
+		rig.ride = Vector2(rad_to_deg(legs.dot(fwd)), rad_to_deg(legs.dot(left)))
+		rig.bend = Vector2(rad_to_deg(back.dot(fwd)), rad_to_deg(back.dot(left)))
+		rig.twist = twist
+		rig.knees = Vector2(knee_l, knee_r)
+		rig.stance = BODY_STANCE
+		rig.arm_sway = arm
+		rig.loose = 1.0
+		h["nod"] = nod
+		# Now and then a man looks round at the sky or at his mates.
 		rig.head_turn = float(h.head) + 13.0 * sin(t * 0.42 + seed) * smoothstep(0.1, 0.8, sin(t * 0.19 + seed * 1.7))
-		# His hand goes with him a little: the strap swings from its anchor.
-		var hand: Vector3 = (h.hand as Vector3) + Vector3(-w.z, 0, w.x) * 1.1
-		rig.hand_targets = [ship.global_transform * hand if ship.is_inside_tree() else ship.transform * hand]
+		# His hand goes with his shoulder a little: the strap swings from
+		# its anchor.
+		var top := float(CLONE) * TrooperRig.SHOULDER_AT
+		var waist := float(CLONE) * TrooperRig.HIP_AT
+		var go := Vector3(-(legs.z * top + back.z * (top - waist)), 0.0, legs.x * top + back.x * (top - waist)) * 0.6
+		rig.hand_targets = [X * ((h.hand as Vector3) + go)]
+	# The man sat in her door sways from his seat.
+	if ship.has_meta("seat"):
+		var seat: DoorSeat = ship.get_meta("seat")
+		var srig: TrooperRig = seat.rig
+		var syaw := srig.rotation.y
+		var sfwd := Vector3(sin(syaw), 0, cos(syaw))
+		var sleft := Vector3(cos(syaw), 0, -sin(syaw))
+		var sback := -(_deck(t - 0.3) + turn) * 0.8
+		sback += sfwd * deg_to_rad(2.0 * sin(t * 1.15 + 0.6)) + sleft * deg_to_rad(2.4 * sin(t * 0.85 + 2.0))
+		var bounce := 0.0
+		for j in jolts:
+			var age := float(j[0]) - 0.06
+			bounce += float(j[1]) * _ring(age, 1.1, 0.4)
+			sback += sleft * deg_to_rad(6.0 * float(j[1]) * _ring(age - 0.05, 1.2, 0.45))
+			sback -= Vector3(0.0, 0.0, float(j[2])) * deg_to_rad(4.5 * float(j[1]) * _ring(age - 0.1, 1.2, 0.45))
+		seat.sway = Vector2(rad_to_deg(sback.dot(sfwd)), rad_to_deg(sback.dot(sleft)))
+		seat.legs = Vector2(-3.0 + 3.0 * sin(t * 1.7 + 0.4) - 5.0 * bounce, -3.0 + 3.0 * sin(t * 1.45 + 2.2) - 4.0 * bounce)
 
 
 # ---------------------------------------------------------------- lock and load
@@ -773,6 +935,7 @@ static func _at_ease(ship: Node3D, kit: Kit) -> void:
 		rig.chest_lean = 0.0
 		rig.head_free = 1.0
 		rig.over_w = 0.0
+		rig.heel = {}
 		h["free"] = false
 	if kit != null:
 		kit.wrist.visible = false
@@ -807,7 +970,6 @@ static func _keys(t: float, times: Array, values: Array) -> Variant:
 static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: float) -> void:
 	ride(ship, t)
 	_at_ease(ship, kit)
-	_bay_life(ship, t, -1000.0)
 	var straps: Straps = ship.get_meta("straps")
 	if straps.holds.is_empty():
 		return
@@ -821,6 +983,12 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 	var rig: TrooperRig = h.rig
 	var X := ship.global_transform if ship.is_inside_tree() else ship.transform
 	var L := X * rig.transform        # his own space (x to his left, z the way he faces) to the world
+	# The man in the close-up keeps the stiff body it was tuned on (the men
+	# behind him ride it loose: see ride()).
+	rig.loose = 0.0
+	rig.ride = h.stiff
+	rig.hand_targets = [h.stiff_hand]
+	_bay_life(ship, t, -1000.0)
 	var bob := sin(t * 1.1) * 0.01
 	kit.cam = s.cam
 	s.shake = 0.05
@@ -1047,8 +1215,14 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 			var up := TrooperRig.ease(at, 0.0, 1.0) * (1.0 - TrooperRig.ease(at, 2.1, 3.1)) * (1.0 - ready)
 			var heel := sin(clampf((at - 0.6) / 1.9, 0.0, 1.0) * TAU) * TrooperRig.ease(at, 0.6, 1.1) * (1.0 - TrooperRig.ease(at, 2.0, 2.5)) * (1.0 - ready)
 			var side := 1.0 if k == "l" else -1.0
-			rig.over = {k + "_thigh": [FEET[0] * up, 0.0, FEET[4] * heel * side], k + "_calf": [FEET[1] * up, FEET[3] * heel * side], k + "_foot": [FEET[2] * up]}
-			rig.over_w = TrooperRig.ease(up, 0.0, 0.3)
+			if rig.loose > 0.0:
+				# (His boots are planted now, v0.69.1: the one that comes up
+				# turns on its toe, and his knee comes forward by itself.)
+				rig.heel = {k: Vector2(FEET_HEEL.x * up, FEET_HEEL.y * heel)}
+				rig.over_w = 0.0
+			else:
+				rig.over = {k + "_thigh": [FEET[0] * up, 0.0, FEET[4] * heel * side], k + "_calf": [FEET[1] * up, FEET[3] * heel * side], k + "_foot": [FEET[2] * up]}
+				rig.over_w = TrooperRig.ease(up, 0.0, 0.3)
 			var glance := smoothstep(0.8, 0.97, sin(t * 0.23 + seed))
 			turn = lerpf(-8.0 * sin(fposmod(boot, 2.0) * PI), turn, glance)        # (towards the boot that is up)
 			nod = lerpf(24.0 + 2.0 * sin(t * 0.4 + seed), 4.0, glance)
@@ -1064,7 +1238,7 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 		var yaw := rig.rotation.y
 		var to_door := rad_to_deg(angle_difference(yaw, PI * 0.5))     # (+ = the door is to his left)
 		rig.head_turn = lerpf(turn, clampf(to_door, -48.0, 48.0), ready * 0.85)
-		rig.head_nod = lerpf(nod, 2.0, ready)
+		rig.head_nod = lerpf(nod, 2.0, ready) + float(h.get("nod", 0.0))      # (a jolt nods him: see ride())
 		rig.chest_turn = lerpf(chest, clampf(to_door, -14.0, 14.0), body)
 
 
@@ -1074,6 +1248,9 @@ static func _bay_life(ship: Node3D, t: float, since: float) -> void:
 ## already tips the boot onto its toe; more on the ankle pushes the toe
 ## through the deck.) FEET_EVERY: seconds a boot, of the ride's own clock.
 const FEET := [-15.0, 32.0, 0.0, 12.0, 1.8]
+## The same boot on a man whose boots are planted (see TrooperRig.heel): how
+## far its heel comes up and how far it turns out, about its toe (degrees).
+const FEET_HEEL := Vector2(17.0, 12.0)
 const FEET_EVERY := 3.7
 ## The rifle at the high ready: how far its muzzle swings behind the ship,
 ## side to side and fore and aft (radians, about), and how often he re-seats
@@ -1115,7 +1292,7 @@ static func _high_ready(rig: TrooperRig, L: Transform3D, t: float, ready := 0.0)
 		return
 	var out := 1.0 if rig.off_hand() == "l" else -1.0
 	var seed := rig.position.x * 5.0 + rig.position.z * 3.0
-	var body := L * Transform3D(Basis.from_euler(Vector3(deg_to_rad(rig.ride.y), 0.0, deg_to_rad(rig.ride.x))), Vector3.ZERO)
+	var body := L * rig.chest_ride()          # his rifle goes with his chest
 	var swing := Vector3(READY_SWING.x * (sin(t * 0.9 - 0.5) + 0.4 * sin(t * 2.3 - 0.9)), 0.0,
 		READY_SWING.y * (sin(t * 0.7 + 0.1) + 0.45 * sin(t * 1.9 - 0.9)))
 	var breath := sin(t * 1.8 + seed)

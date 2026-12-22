@@ -287,7 +287,7 @@ const THEME := "music_dawnbreaker"
 ## Casper, Dec 22, on the gunship ride: "make the music louder and the sound
 ## effect quieter". So over a cutscene the music is up 3 dB more (v0.55), the
 ## engines step back 12 dB (they did 6) and the other cutscene sounds 5 dB.
-const THEME_LOUD := -3.0        # over a loading cutscene (the hub's music plays at -10)
+const THEME_LOUD := -1.0        # over a loading cutscene (the hub's music plays at -10). Was -3 until v0.69.1 (Casper: "get the music just a tad louder")
 const THEME_QUIET := -17.0      # under the mission
 const THEME_IN := 2.2           # seconds to fade in: the motif lands as it gets there
 const THEME_DOWN := 3.5         # seconds to sink once the mission starts

@@ -106,6 +106,17 @@ var hand_dirs: Array = []       ## world directions the fingers lie along (optio
 var _toe_rest := 0.0
 var pose := ""                ## story pose: "", "crossed", "behind", "lean", "console" or "strap" (overrides state)
 var ride := Vector2.ZERO      ## "strap" pose: how far the deck's roll (x) and pitch (y) lean him, in degrees
+## Riding, a body that gives (v0.69.1; Casper: "like their backs are replaced
+## with metal rods"). `ride` leans his legs from his feet; these bend the rest
+## of him, each on its own clock (CineLaat.ride sets them). All in degrees,
+## `bend` and `ride` the same way round: x over to his right, y forward.
+var bend := Vector2.ZERO      ## his back, curved away from the line of his legs (his waist and chest share it; his head stays level)
+var twist := 0.0              ## his shoulders turned against his hips (+ to his left)
+var knees := Vector2.ZERO     ## how far each knee has given (x his left, y his right): his hips sink on that side, his boots stay where they stand
+var stance := 0.0             ## his boots apart: how far out from where it stands at rest each one is (metres)
+var heel := {}                ## a boot up on its toe: "l"/"r" -> Vector2(how far the heel is up, how far it is turned out), about the toe, which stays put
+var arm_sway := Vector2.ZERO  ## the arm that hangs with his rifle in it, swung (x to his left, y forward; 0.1 is about 6 degrees)
+var loose := 0.0              ## how much of all that he shows (0 = the stiff body of old: any scene that does not ask, and a close-up that was tuned on it)
 var head_turn := 0.0          ## posed: degrees his head is turned (+ to his left)
 var head_nod := 0.0           ## posed: degrees his head is tipped down
 var strap_grip := 1.0         ## "strap" pose: how far the hand on the strap is closed (0 open, 1 a fist)
@@ -263,6 +274,19 @@ func _ready() -> void:
 			_side[s] = signf(x) if absf(x) > 0.0001 else (1.0 if s == "l" else -1.0)
 	if _bone.has("l_toe"):
 		_toe_rest = (_to_model * _sk.get_bone_global_pose(_bone["l_toe"]).origin).y
+	# His legs as they stand at rest (see _stand).
+	var legs_ok := true
+	for key in ["l_thigh", "l_calf", "l_foot", "l_toe", "r_thigh", "r_calf", "r_foot", "r_toe"]:
+		legs_ok = legs_ok and _bone.has(key)
+	if legs_ok:
+		for s in ["l", "r"]:
+			var hip := _to_model * _sk.get_bone_global_pose(_bone[s + "_thigh"]).origin
+			var knee := _to_model * _sk.get_bone_global_pose(_bone[s + "_calf"]).origin
+			var ankle := _to_model * _sk.get_bone_global_pose(_bone[s + "_foot"]).origin
+			var toe := _to_model * _sk.get_bone_global_pose(_bone[s + "_toe"]).origin
+			_leg[s] = {"a": hip.distance_to(knee), "b": knee.distance_to(ankle), "ankle": ankle, "toe": toe, "hip": hip,
+				"side": signf(hip.x) if absf(hip.x) > 0.0001 else (1.0 if s == "l" else -1.0)}
+		_hip_width = ((_leg.l.hip as Vector3) - (_leg.r.hip as Vector3)).length()
 	if armed:
 		_add_blaster()
 	_make_fists()
@@ -567,6 +591,27 @@ func apply_over() -> void:
 		_sk.set_bone_pose_rotation(i, _sk.get_bone_pose_rotation(i).slerp(_swung(key, float(v[0]), float(v[1]) if v.size() > 1 else 0.0, float(v[2]) if v.size() > 2 else 0.0), clampf(over_w, 0.0, 1.0)))
 
 
+## Turn a bone a little further than its clip has it (degrees: forward,
+## round to his left, over to his right): for a rig that plays clips, call it
+## after its AnimationPlayer has run, every frame. (If the clip has not posed
+## him again since the last call, it does not add to what it added then.)
+func nudge(key: String, degrees: float, turn := 0.0, tilt := 0.0) -> void:
+	if _sk == null or not _bone.has(key):
+		return
+	var i: int = _bone[key]
+	var cur := _sk.get_bone_pose_rotation(i)
+	if _nudged.has(key) and cur.is_equal_approx(_nudged[key][0]):
+		cur = _nudged[key][1]
+	var q := Quaternion(_axis[key], deg_to_rad(degrees))
+	if tilt != 0.0:
+		q = Quaternion((_axis[key] as Vector3).cross(_twist[key]).normalized(), deg_to_rad(tilt)) * q
+	if turn != 0.0:
+		q = Quaternion(_twist[key], deg_to_rad(turn)) * q
+	var out := (q * cur).normalized()
+	_nudged[key] = [out, cur]
+	_sk.set_bone_pose_rotation(i, out)
+
+
 ## Put a hand on something (world space) whatever else he is doing: for a rig
 ## that plays clips, call it after its AnimationPlayer has run, every frame.
 ## `weight` eases it on and off (0 = as the clip has his arm, 1 = on it).
@@ -697,6 +742,8 @@ func _process(delta: float) -> void:
 	var lk := maxf(0.0, sin(c - 1.2)) * (run * 70.0 + walk * 45.0) + moving * 6.0
 	var rk := maxf(0.0, sin(c + PI - 1.2)) * (run * 70.0 + walk * 45.0) + moving * 6.0
 	var lean_legs := posed * (12.0 if pose == "lean" else 0.0)
+	var riding := pose == "strap" or pose == "act"
+	var give := posed * loose if riding else 0.0      # riding a deck that moves: see `bend`
 	_swing("l_thigh", -sw * stride - lean_legs * 0.3 + sway * 2.0)
 	_swing("r_thigh", sw * stride - lean_legs * 0.3 - sway * 2.0)
 	_swing("l_calf", lk + lean_legs * 0.4)
@@ -707,15 +754,29 @@ func _process(delta: float) -> void:
 	# Hips bob twice per stride; the body leans into a run and twists a little.
 	_model.position.y = (absf(sin(c)) - 0.5) * (run * 0.07 + walk * 0.03) - posed * (0.04 if pose == "lean" else 0.0)
 	var lean_fwd := run * 14.0 + walk * 4.0 + aim * 5.0 + posed * (34.0 if pose == "lean" else 0.0)
-	var riding := pose == "strap" or pose == "act"
 	_model.rotation.x = deg_to_rad(9.0 if pose == "lean" else (ride.y if riding else 0.0)) * posed
 	_model.rotation.z = deg_to_rad(ride.x if riding else 0.0) * posed
-	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0)
-	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving), -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0)
-	_swing("chest", lean_fwd * 0.4 + breathe * 0.8 + chest_lean * posed, aim * 8.0 + look * _look_dir * 10.0 + chest_turn * posed)
+	# His back takes the rest of it between his waist and his chest, and his
+	# head gives most of it back, so it stays level over all that.
+	var rb := bend * give
+	var rt := twist * give
+	# A knee that has given more than the other lets his hips down on its
+	# side; his back takes that up as well.
+	var hips := 0.0
+	var drop := 0.0
+	if give > 0.0 and not _leg.is_empty():
+		var reach: float = float(_leg.l.a) + float(_leg.l.b)
+		var sl := reach * (1.0 - cos(deg_to_rad(maxf(knees.x, 0.0) * give)))
+		var sr := reach * (1.0 - cos(deg_to_rad(maxf(knees.y, 0.0) * give)))
+		drop = (sl + sr) * 0.5
+		hips = rad_to_deg(atan((sr - sl) / maxf(_hip_width, 0.05))) * float(_side.get("l", 1.0))
+		_model.position.y -= drop
+	_swing("pelvis", sway * shift * 2.0, sin(c) * (run * 6.0 + walk * 4.0) + sway * shift * 6.0, hips)
+	_swing("spine", lean_fwd * 0.6 + breathe * 1.2 * (1.0 - moving) + rb.y * 0.5, -sin(c) * (run * 8.0 + walk * 5.0) + aim * 12.0 + rt * 0.5, rb.x * 0.5 - hips)
+	_swing("chest", lean_fwd * 0.4 + breathe * 0.8 + chest_lean * posed + rb.y * 0.5, aim * 8.0 + look * _look_dir * 10.0 + chest_turn * posed + rt * 0.5, rb.x * 0.5)
 	var look_down := {"lean": -6.0, "console": 8.0}.get(pose, 0.0) as float
 	var wander := sin(_t * 0.37) * 10.0 * (1.0 - moving) * (1.0 - aim) * head_free
-	_swing("head", -lean_fwd * 0.5 + (look_down + head_nod) * posed + check * 22.0, wander - aim * 18.0 + look * _look_dir * 38.0 + head_turn * posed, head_tilt * posed)
+	_swing("head", -lean_fwd * 0.5 + (look_down + head_nod) * posed + check * 22.0 - rb.y * HEAD_LEVEL, wander - aim * 18.0 + look * _look_dir * 38.0 + head_turn * posed - rt * HEAD_LEVEL, head_tilt * posed - rb.x * HEAD_LEVEL)
 
 	# Arms: blend between poses by direction.
 	var base := "hold" if armed else "relaxed"
@@ -753,13 +814,19 @@ func _process(delta: float) -> void:
 			fo_dir = fo_dir.lerp(pf.normalized(), posed)
 		var kick := _recoil * aim * 0.25
 		up_dir += Vector3(0, kick, -kick)
-		_point(s + "_upper", s + "_fore", _outward(up_dir, s))
-		_point(s + "_fore", s + "_hand", _outward(fo_dir, s))
+		var swung := Vector3.ZERO
+		if pose == "strap" and g == "g":
+			# The arm his rifle hangs from swings a little with the deck.
+			swung = Vector3(arm_sway.x, 0.0, arm_sway.y) * give
+		_point(s + "_upper", s + "_fore", _outward(up_dir, s) + swung)
+		_point(s + "_fore", s + "_hand", _outward(fo_dir, s) + swung * 1.4)
 	if pose == "lean":
 		_plant_feet()
 		if hand_targets.size() == 2 and posed > 0.5:
 			_reach("l", hand_targets[0], hand_dirs[0] if hand_dirs.size() == 2 else Vector3.ZERO)
 			_reach("r", hand_targets[1], hand_dirs[1] if hand_dirs.size() == 2 else Vector3.ZERO)
+	if give > 0.0:
+		_stand(give)
 	if pose == "strap":
 		var o := "l" if _gun_side == "r" else "r"
 		if not hand_targets.is_empty() and posed > 0.5 and _side.has(o):
@@ -810,6 +877,64 @@ func _process(delta: float) -> void:
 					_reach(hs, act[k + "_to"], fingers, elbow, along, palm)
 	apply_over()
 	_place_gun()
+
+
+## Riding (see `bend`): both boots stay where they stand on the deck,
+## whatever his hips are doing above them, and his knees take up the
+## difference. (His legs used to be two straight sticks that tipped over with
+## the rest of him.) A boot can be up on its toe (see `heel`).
+func _stand(w: float) -> void:
+	if _leg.is_empty():
+		return
+	for pass_i in 2:
+		var inv := _model.transform.affine_inverse()      # his own space to the model's
+		var over_reach := 0.0
+		for s in ["l", "r"]:
+			var L: Dictionary = _leg[s]
+			var side := float(L.side)
+			var toe: Vector3 = (L.toe as Vector3) + Vector3(side * stance * w, 0.0, 0.0)
+			var up: Vector2 = (heel.get(s, Vector2.ZERO) as Vector2) * w
+			var lift := Basis(Vector3.UP, deg_to_rad(-up.y * side)) * Basis(Vector3.RIGHT, deg_to_rad(up.x))
+			var ankle := toe + lift * ((L.ankle as Vector3) - (L.toe as Vector3))
+			var hip := _to_model * _sk.get_bone_global_pose(_bone[s + "_thigh"]).origin
+			var a := float(L.a)
+			var b := float(L.b)
+			var d := inv * ankle - hip
+			if pass_i == 0:
+				# (A leg is never quite straight: a locked knee snaps.)
+				over_reach = maxf(over_reach, d.length() - (a + b) * 0.9975)
+				continue
+			var dist := clampf(d.length(), absf(a - b) + 0.01, a + b - 0.0005)
+			var dir := d.normalized()
+			var ang := acos(clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0))
+			var ahead := Vector3(side * 0.12, 0.0, 1.0)         # his knee goes forward and a touch out
+			var pole := (ahead - dir * ahead.dot(dir)).normalized()
+			var knee := hip + (dir * cos(ang) + pole * sin(ang)) * a
+			_point(s + "_thigh", s + "_calf", (knee - hip).normalized())
+			_point(s + "_calf", s + "_foot", (hip + dir * dist - knee).normalized())
+			_point(s + "_foot", s + "_toe", (inv.basis * (toe - ankle)).normalized())
+		if pass_i == 0 and over_reach > 0.0:
+			_model.position.y -= over_reach
+
+
+## How much of his back's bend his head gives back (see `bend`).
+const HEAD_LEVEL := 0.75
+## Where his legs come out of his hips, and where his shoulders are, as
+## parts of his height.
+const HIP_AT := 0.53
+const SHOULDER_AT := 0.8
+
+
+## Riding (see `bend`): where his chest has got to, in his own space. Put
+## something that he holds in front of him through it and it goes with him.
+func chest_ride() -> Transform3D:
+	var hip := Vector3(0.0, _height * HIP_AT, 0.0)
+	var sunk := 0.0
+	if not _leg.is_empty():
+		sunk = (float(_leg.l.a) + float(_leg.l.b)) * (1.0 - (cos(deg_to_rad(maxf(knees.x, 0.0) * loose)) + cos(deg_to_rad(maxf(knees.y, 0.0) * loose))) * 0.5)
+	var legs := Transform3D(Basis.from_euler(Vector3(deg_to_rad(ride.y), 0.0, deg_to_rad(ride.x))), Vector3(0.0, -sunk, 0.0))
+	var back := Basis.from_euler(Vector3(deg_to_rad(bend.y), deg_to_rad(twist), deg_to_rad(bend.x)) * 0.8 * loose)
+	return legs * Transform3D(back, hip - back * hip)
 
 
 ## Leaning on something: keep the toes on the floor (the body tips forward
@@ -1058,6 +1183,9 @@ var _fist_open := {}              # "l"/"r" -> {bone: rotation} as the model hol
 var _fist_shut := {}              # "l"/"r" -> {bone: rotation} closed round a grip
 var _index_chain := {}            # "l"/"r" -> the index finger's three bones
 var _thumb_hook := {}             # "l"/"r" -> {thumb bone: its rotation when hooked round an edge}
+var _leg := {}                    # "l"/"r" -> his leg as it stands at rest, in the model's space: {a, b (thigh and shin, metres), hip, ankle, toe, side}
+var _hip_width := 0.2
+var _nudged := {}               ## nudge(): bone key -> [what it left the bone at, what the clip had]
 
 
 ## The DC-15S, turned so its barrel runs along -Z, at a clone's size.
@@ -1471,7 +1599,7 @@ func _place_gun() -> void:
 	if pose == "strap" or (pose == "act" and act.has("gun")):
 		# One hand on the strap: the rifle hangs in the other, muzzle at the
 		# deck. (A cutscene's "act" says where the barrel points itself.)
-		var way: Vector3 = Vector3(0.0, -0.8, 0.6) if pose == "strap" else (act.gun as Vector3)
+		var way: Vector3 = Vector3(0.0, -0.8, 0.6) + Vector3(arm_sway.x, 0.0, arm_sway.y) * 1.2 * loose if pose == "strap" else (act.gun as Vector3)
 		var low := (_model.transform.basis * way).normalized()
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		if pose == "act" and act.has("gun_roll"):
