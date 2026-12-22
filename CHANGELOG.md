@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.111 (Dec 23): One detachment can do the whole raid
+Casper: "if you dont have enough detachments or decide not to fill it for whatever reason, you can still run the mission but your one or two teams will be brought from their previous mission via LAAT to the next, and ones who were bleeding out are sent back to the medbay and dont come along to the next stage".
+
+- **Every job gets done.** One you leave empty goes to a detachment that is flown in from an earlier job. The one with the longest rest goes: with two teams, whoever did the gate also does the docks. So one detachment is enough for a raid now, and any leader can take it.
+- **Whoever went down stays behind.** Everyone who was bleeding out goes to the medbay after the job and misses the next one. The rest are patched up on the way (full health, utilities refilled). A team with nobody left on his feet can't go on: another one takes the job, or the mission ends there.
+- **The plan** shows who is flown where ("LAAT from: Gate breach"), and you can give one detachment several jobs yourself. "Single detachment" is now "Standard mission": the ordinary fight instead of the raid.
+- **Between two jobs** the card has "Medbay: 2" and "Next up: Law's Squad (4/6 men, LAAT from: Gate breach)". The last card has one line for every man, with his kills from all his jobs.
+- **The ride there** starts at the comlink too: with nobody from another team to hear from, it was Command, and the leader tells his men where they're going next.
+- How hard it is (both sides played by the computer, a squad of seven): one detachment takes the base about 8 times in 10 and gets the commander 1 time in 9, two get both 8 times in 9.
+- For other code: `Operation.crew()` says who does which job and where they come from, `live.out` is everyone who went down so far. The rows in `JOBS` have `again` (what the leader says when his own team flies on) and no `skip` any more.
+
 ## v0.110.2 (Dec 23): A gunship for every detachment, "Got that, lads?", a taller hangar
 Casper: "if i bring two dets I want two LAAT's to appear, dont need the close ups of locking and loading for both of them, just one, but id like to see the other LAAT's flying", and for the next team of a base raid: "a cutscene when we switch over to the next team doing their job of them closing the commlink like they do in the LAAT, and then the rest of that scene playing from there. But just start that scene from the commlink instead to make it seem like they heard everything, if you wanted include some overhead text saying 'Got that lads?' or something".
 - **The flight has as many gunships as there are detachments still to land** (up to four in sight). They come out of the cloud behind yours, show through her open doors from inside the bay, sit past the men when the camera looks in at them, line up over her roof as it pulls back, and peel off after her into the dive, each in air of its own. The lock and load close-ups stay in yours.

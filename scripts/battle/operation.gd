@@ -6,11 +6,17 @@ extends RefCounted
 ## escaping"). One mission is a row of jobs. Each job is a ground battle of its
 ## own (Mission) with a detachment of its own, and how it goes changes the next
 ## one. A job that fails doesn't end the mission, it makes the next one harder.
+## v0.111 (Casper: "if you dont have enough detachments or decide not to fill it
+## for whatever reason, you can still run the mission but your one or two teams
+## will be brought from their previous mission via LAAT to the next, and ones who
+## were bleeding out are sent back to the medbay and dont come along to the next
+## stage"): so every job is always done by somebody (crew).
 ##
 ##   OPS        the missions there are, as a table. A new one is a new row (and
 ##              a battle kind in Mission.KINDS for a job that isn't there yet)
 ##   offer(pid) which of them a world has, "" = an ordinary mission
-##   teams(pid) who could go; suggest() who would do what
+##   teams(pid) who could go; suggest() who would do what; crew() who is flown
+##              on to the jobs nobody was given
 ##   begin()    it starts: `live` is the mission that is on (never saved: the
 ##              war stands still until it is over)
 ##   next()     the job that comes now, handover() what the gunship ride shows
@@ -22,8 +28,9 @@ extends RefCounted
 ## A job: id, kind (Mission.KINDS), name, icon, facts (what the plan says about
 ## it, as stats: [what, how much]), best (who is good at it: that fact turns
 ## green), foes (how many droids, before the world's own strength), quiet (no
-## guns from orbit), skip (what it means when nobody does it), then: what it
-## leaves the next job, for "clean", "messy", "lost" and "skip":
+## guns from orbit), again (what the leader says when Command sends his own team
+## on to it), then: what it leaves the next job, for "clean", "messy", "lost" and
+## "skip" (nobody was left on his feet to do it):
 ##   title     the headline on the card, state: the few words under its step
 ##   word      what is waiting for the next team
 ##   known     the droids know they're coming, and why (Mission.known)
@@ -37,14 +44,13 @@ const CIS := "cis"
 
 const OPS := {
 	"raid": {"title": "Base raid", "icon": "door", "main": "base", "jobs": ["door", "base", "docks"],
-		"panel": "Walled base: 2 to 3 detachments",
-		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher"},
+		"panel": "Walled base: 1 to 3 detachments",
+		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher"},
 }
 
 const JOBS := {
 	"door": {"kind": "slice", "name": "Gate breach", "icon": "door", "foes": 6, "quiet": true,
 		"facts": [["Objective", "Slice gate lock unseen"], ["Best class", "Signaller (2x speed)"]], "best": "signaller",
-		"skip": "If skipped: base alerted",
 		"then": {
 			"clean": {"title": "Gate open", "word": "Base: unaware",
 				"heard": "Gate's open. They've no idea we're here.", "says": "Got that, lads?"},
@@ -55,7 +61,7 @@ const JOBS := {
 			"skip": {"known": "gate blown", "rush": 1, "word": "Base: alerted. Reinforcements: 1, round 1"}}},
 	"base": {"kind": "secure", "name": "Base assault", "icon": "flag", "foes": 9,
 		"facts": [["Objective", "Capture 3 buildings"], ["Priority", "Required for victory"]], "best": "",
-		"skip": "Required",
+		"again": "That was Command. The base is ours to take. Check your weapons.",
 		"then": {
 			"clean": {"title": "Base captured", "head": 4, "escort": 2, "word": "Commander arrives: round 4. Guards: 2",
 				"heard": "The base is ours. He's running for the docks.", "says": "Got that, lads? He's ours."},
@@ -65,7 +71,7 @@ const JOBS := {
 				"heard": "They threw us out. He's making for his shuttle.", "says": "Got that, lads? It's on us now."}}},
 	"docks": {"kind": "docks", "name": "Dock capture", "icon": "ship", "foes": 7,
 		"facts": [["Objective", "Eliminate commander"], ["Lift-off", "2 rounds, pad clear"]], "best": "",
-		"skip": "If skipped: commander escapes",
+		"again": "That was Command. He's running for the docks, and we're closest.",
 		"then": {
 			"clean": {"title": "Commander eliminated"},
 			"messy": {"title": "Commander eliminated", "state": "Heavy losses"},
@@ -139,29 +145,65 @@ static func most(all: Array) -> int:
 	return all.reduce(func(n, e): return maxi(n, Game.leads(e.boss)), 0)
 
 
+## The detachments a plan sends, each of them once.
+static func sent(plan: Dictionary) -> Array:
+	var out := []
+	for id in plan:
+		if not out.any(func(e): return is_same(e, plan[id])):
+			out.append(plan[id])
+	return out
+
+
 ## "" = they can go, or what is wrong. plan: {job id: one of teams()}.
-static func problem(kind: String, plan: Dictionary) -> String:
-	var op: Dictionary = OPS[kind]
-	if not plan.has(op.main):
-		return "%s: unassigned" % JOBS[op.main].name
-	if plan.size() < 2:
-		return "Detachments: %d of 2 minimum" % plan.size()
-	return RankRules.mission_problem(_going(plan.values()))
+static func problem(_kind: String, plan: Dictionary) -> String:
+	return "Detachments: 0 assigned" if plan.is_empty() else RankRules.mission_problem(_going(sent(plan)))
+
+
+## Who does which job, the ones nobody was given included: {job id: {team,
+## own (you gave it to them), from (the job they are flown in from, "" = they
+## come fresh off the ship)}}. The team that has had the longest rest goes.
+static func crew(kind: String, plan: Dictionary) -> Dictionary:
+	var out := {}
+	if plan.is_empty():
+		return out
+	var jobs: Array = OPS[kind].jobs
+	for id in plan:
+		out[id] = {"team": plan[id], "own": true, "from": ""}
+	for i in jobs.size():
+		if out.has(jobs[i]):
+			continue
+		var best := {}
+		var most_rest := -1
+		for e in sent(plan):
+			var rest := 99
+			for k in jobs.size():
+				if out.has(jobs[k]) and is_same(out[jobs[k]].team, e):
+					rest = mini(rest, absi(k - i))
+			if rest > most_rest or rest == most_rest and int(e.fit) > int(best.fit):
+				best = e
+				most_rest = rest
+		out[jobs[i]] = {"team": best, "own": false, "from": ""}
+	for i in jobs.size():
+		for k in i:
+			if is_same(out[jobs[k]].team, out[jobs[i]].team):
+				out[jobs[i]].from = jobs[k]
+	return out
 
 
 ## Who would do what: the biggest detachment takes the main job, whoever is
-## good at another one gets that.
+## good at another one gets that. As many as anyone here can lead: they are
+## flown on to the jobs that are left.
 static func suggest(kind: String, all: Array) -> Dictionary:
 	var op: Dictionary = OPS[kind]
 	var left: Array = all.filter(func(e): return not e.sq.get("spare", false))
-	if left.size() < 2:
+	if left.is_empty():
 		left = all.duplicate()
 	var plan := {}
-	var room := mini(op.jobs.size(), maxi(2, most(all)))
+	var room := clampi(most(left), 1, op.jobs.size())
 	# A specialist first, as long as somebody else can take the main job.
 	for id in op.jobs:
 		var good: Array = left.filter(func(e): return good_at(e, id))
-		if id != op.main and not good.is_empty() and left.size() > 1:
+		if id != op.main and not good.is_empty() and left.size() > 1 and room > 1:
 			plan[id] = good[-1]
 			left.erase(good[-1])
 	if not left.is_empty():
@@ -169,10 +211,6 @@ static func suggest(kind: String, all: Array) -> Dictionary:
 	for id in op.jobs:
 		if not plan.has(id) and not left.is_empty() and plan.size() < room:
 			plan[id] = left.pop_front()
-	# More of them than anyone here can lead: the last jobs wait.
-	for i in range(op.jobs.size() - 1, -1, -1):
-		if plan.size() > room and op.jobs[i] != op.main:
-			plan.erase(op.jobs[i])
 	return plan
 
 
@@ -197,12 +235,53 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	var op: Dictionary = OPS[kind]
 	var test := bool(how.get("test", false))
 	live = {"pid": pid, "kind": kind, "test": test, "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
-		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0}
+		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
+		"teams": sent(plan), "out": []}
+	var who := crew(kind, plan)
 	for id in op.jobs:
-		var e: Dictionary = plan.get(id, {})
-		live.jobs.append({"id": id, "army": int(e.get("army", -1)), "sq": e.get("sq", {}), "men": e.get("men", []), "boss": e.get("boss", {}),
-			"foes": [], "went": "" if not e.is_empty() else "skip"})
+		live.jobs.append({"id": id, "foes": [], "went": ""})
+		_give(live.jobs[-1], who[id].team)
 	_call_droids()
+
+
+## This team does that job, with everyone of theirs who is still on his feet.
+static func _give(j: Dictionary, e: Dictionary) -> void:
+	j.team = e
+	j.army = int(e.army)
+	j.sq = e.sq
+	j.men = _fit(e)
+	j.boss = Game.leader_of({"troopers": j.men})
+
+
+## Who of a team can still go: whoever went down is on his way to the medbay.
+static func _fit(e: Dictionary) -> Array:
+	return (e.men as Array).filter(func(t): return not t.get("wounded", false) and not (live.out as Array).any(func(o): return is_same(o, t)))
+
+
+## After every job: who is left for the ones to come. A team with nobody on his
+## feet can't be flown on: another one goes, or the job isn't done.
+static func _muster() -> void:
+	for i in range(int(live.at) + 1, live.jobs.size()):
+		var j: Dictionary = live.jobs[i]
+		if j.went != "":
+			continue
+		if _fit(j.team).is_empty():
+			var able: Array = live.teams.filter(func(e): return not _fit(e).is_empty())
+			able.sort_custom(func(x, y): return _fit(x).size() > _fit(y).size())
+			if able.is_empty():
+				j.went = "skip"
+				continue
+			_give(j, able[0])
+		else:
+			_give(j, j.team)
+
+
+## The job this team did last before job i ({} = they come fresh off the ship).
+static func _last_of(i: int) -> Dictionary:
+	for k in range(i - 1, -1, -1):
+		if live.jobs[k].went != "skip" and is_same(live.jobs[k].team, live.jobs[i].team):
+			return live.jobs[k]
+	return {}
 
 
 ## Who stands where: the world's own droids over the jobs somebody does, and
@@ -350,7 +429,12 @@ static func next() -> Dictionary:
 ## leader shuts his commlink.
 static func handover() -> Dictionary:
 	var i := int(live.at)
-	var later: Array = live.jobs.slice(i + 1).filter(func(j): return j.went == "")
+	var here: Dictionary = live.jobs[i]
+	# (Every team has one gunship, however many jobs it still has to do.)
+	var later := []
+	for j in live.jobs.slice(i + 1):
+		if j.went == "" and not is_same(j.team, here.team) and not later.any(func(o): return is_same(o.team, j.team)):
+			later.append(j)
 	var out := {"from": "", "says": "", "heard": "", "heard_from": {}, "went": "clean", "ships": 1 + later.size(), "others": later.map(func(j): return j.men)}
 	var before: Array = live.jobs.slice(0, i).filter(func(j): return j.went != "skip")
 	if before.is_empty():
@@ -359,6 +443,9 @@ static func handover() -> Dictionary:
 	var row: Dictionary = JOBS[was.id].then[was.went]
 	out.from = "comlink"
 	out.went = {"clean": "clean", "messy": "loud"}.get(was.went, "lost")
+	if is_same(was.team, here.team):
+		out.says = String(JOBS[here.id].get("again", ""))     # (nobody to hear from: it's Command that sends them on)
+		return out
 	out.says = String(row.get("says", ""))
 	out.heard_from = was.get("caller", {})
 	if not out.heard_from.is_empty():
@@ -370,7 +457,9 @@ static func handover() -> Dictionary:
 static func job_done(b, winner: String) -> void:
 	var j: Dictionary = live.jobs[live.at]
 	# (Anyone who didn't fit on the field is on his feet too.)
-	var down: Array = b.units.filter(func(u): return u.side == REP and u.hp <= 0 and not b._lifted(u)).map(func(u): return u.t)
+	var fallen: Array = b.units.filter(func(u): return u.side == REP and u.hp <= 0)
+	live.out.append_array(fallen.map(func(u): return u.t))      # (the ones who were lifted out alive are in the medbay too)
+	var down: Array = fallen.filter(func(u): return not b._lifted(u)).map(func(u): return u.t)
 	var up: Array = j.men.filter(func(t): return not down.any(func(d): return is_same(d, t)))
 	j.guard = b.units.any(func(u): return u.side == REP and b._perk(u, "medic_guardian")) and not b._guard_used
 	var fell: Array = b.units.filter(func(u): return u.side == CIS and u.hp <= 0 and int(u.army) >= 0).map(func(u): return u.t)
@@ -390,11 +479,27 @@ static func _settle(j: Dictionary, went: String, up: Array, fell: Array, report:
 	j.report = report
 	live.foes += int(report.get("foes", 0))
 	if not live.test:
-		Game.squad_home(int(j.army), j.sq, up, went != "lost", live.pid, j.get("guard", false))
+		# (The ones who weren't on this job haven't come to any harm.)
+		var away: Array = j.sq.troopers.filter(func(t): return not j.men.any(func(m): return is_same(m, t)))
+		Game.squad_home(int(j.army), j.sq, up + away, went != "lost", live.pid, j.get("guard", false))
 		Game.droids_gone(live.pid, fell)
-	live.men.append_array(report.get("men", []))
+	for m in report.get("men", []):
+		_add_up(m)
 	var fit: Array = up.filter(func(t): return not t.get("wounded", false) and j.men.has(t))
 	j.caller = Game.leader_of({"troopers": fit})
+	_muster()
+
+
+## One line for every man on the last card, however many jobs he did.
+static func _add_up(m: Dictionary) -> void:
+	for o in live.men:
+		if is_same(o.t, m.t):
+			o.kills = int(o.kills) + int(m.kills)
+			for k in ["down", "dead", "ko"]:
+				if m.get(k, false):
+					o[k] = true
+			return
+	live.men.append(m.duplicate())
 
 
 ## You call it off between two jobs: whoever hasn't gone yet stays aboard.
@@ -455,6 +560,7 @@ static func dice() -> void:
 	if j.id == "docks":
 		live.caught = ok
 	var up: Array = ours.map(func(u): return u.t)
+	live.out.append_array(j.men.filter(func(t): return not up.has(t)))
 	var went := "lost" if not ok else ("clean" if sure and ours.size() * 3 >= before * 2 else "messy")
 	var men: Array = j.men.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
 	if not live.test:
@@ -495,10 +601,15 @@ static func between() -> Dictionary:
 	card.steps = steps()
 	j.told = true
 	card.gains = card.gains.filter(func(g): return not g[0] in ["flag", "med"])
+	var hurt: int = j.men.filter(func(t): return live.out.any(func(o): return is_same(o, t))).size()
+	if hurt > 0:
+		card.gains.push_front(["med", "Medbay: %d" % hurt])
 	var i := coming()
 	if i >= 0:
 		var n: Dictionary = live.jobs[i]
-		card.next = "Next up: %s. %s" % [n.sq.get("name", ""), String(_left_by(i).get("word", ""))]
+		var from := _last_of(i)
+		card.next = "Next up: %s%s. %s" % [n.sq.get("name", ""), " (%d/%d men, LAAT from: %s)" % [n.men.size(), n.team.men.size(), JOBS[from.id].name] if not from.is_empty() else "",
+			String(_left_by(i).get("word", ""))]
 	return card
 
 

@@ -713,7 +713,7 @@ func _next_battle() -> void:
 		return
 	var pid: String = _battle_queue.pop_front()
 	_prompt.set_meta("planet", pid)
-	# A mission with several detachments, if you have them here (v0.109).
+	# A mission with several jobs (v0.110; one detachment can do them all, v0.111).
 	if _op_here(pid):
 		plan.open(pid, Operation.offer(pid))
 		return
@@ -721,12 +721,9 @@ func _next_battle() -> void:
 	_prompt.show()
 
 
-## Can they fight pid as a mission with several detachments?
+## Can they fight pid as a mission with several jobs?
 func _op_here(pid: String) -> bool:
-	if Operation.offer(pid) == "":
-		return false
-	var all := Operation.teams(pid)
-	return all.size() >= 2 and Operation.most(all) >= 2
+	return Operation.offer(pid) != "" and not Operation.teams(pid).is_empty()
 
 
 func _next_battle_text(pid: String) -> void:
@@ -756,10 +753,7 @@ func _next_battle_text(pid: String) -> void:
 	var title := String(job.title)
 	_prompt_text.text = "%s at %s: %s\n%s\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name,
 		title.left(1).to_lower() + title.substr(1), job.brief, rep, foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
-	var op := Operation.offer(pid)
 	_prompt_plan.visible = _op_here(pid)
-	if op != "" and not _prompt_plan.visible:
-		_prompt_text.text += "\n%s available: requires %s" % [Operation.OPS[op].title, "2 detachments" if Operation.teams(pid).size() < 2 else "a Sergeant or higher"]
 	# Do they know? (v0.99)
 	var known := Mission.expected(pid)
 	if known != "":
@@ -1820,7 +1814,7 @@ func _build_prompt() -> void:
 		Game.landing_choice[pid] = m
 		_next_battle_text(pid))
 	col.add_child(_landing_pick)
-	_prompt_plan = UITheme.button("Plan raid", func():
+	_prompt_plan = UITheme.button("Plan jobs", func():
 		_prompt.hide()
 		plan.open(_prompt.get_meta("planet"), Operation.offer(_prompt.get_meta("planet"))))
 	row.add_child(_prompt_plan)

@@ -3,15 +3,17 @@ extends Control
 ## The plan for a mission with several detachments (Operation; Casper, Dec 22:
 ## "the pick detachments and which job they get sounds really good"). The jobs
 ## stand side by side in the order they're done, each with the detachment that
-## does it. Click a job, then one of your detachments below. A job nobody does
-## says what that costs you. It opens with a plan that makes sense, so Go is
-## always one click away.
+## does it. Click a job, then one of your detachments below. A job nobody was
+## given goes to a team that is flown on from an earlier one (Casper: "your one
+## or two teams will be brought from their previous mission via LAAT to the
+## next"), and one detachment can be given several. It opens with a plan that
+## makes sense, so Go is always one click away.
 
 signal go(plan: Dictionary, dice: bool)
-signal alone                 # one detachment after all: the ordinary mission
+signal alone                 # the ordinary mission after all
 
 const WIDE := 1140.0
-const CARD := Vector2(352, 258)
+const CARD := Vector2(352, 280)
 const TEAM := Vector2(276, 58)
 
 var pid := ""
@@ -19,6 +21,7 @@ var kind := ""
 var plan := {}               # job id -> one of `teams`
 var teams: Array = []        # Operation.teams()
 var test := false
+var _crew := {}              # who does what, the teams that are flown on included (Operation.crew)
 var _on := ""                # the job you're giving a detachment to
 var _foes := {}              # how many droids a job has, as far as you know
 var _pane: PanelContainer
@@ -65,7 +68,11 @@ func _fill() -> void:
 		_pane.remove_child(c)
 		c.queue_free()
 	var op: Dictionary = Operation.OPS[kind]
-	_foes = Operation.hostiles(pid, plan, test)
+	_crew = Operation.crew(kind, plan)
+	var on := {}
+	for id in _crew:
+		on[id] = _crew[id].team
+	_foes = Operation.hostiles(pid, on, test)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = WIDE
 	col.add_theme_constant_override("separation", 14)
@@ -78,7 +85,7 @@ func _fill() -> void:
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(head)
 	head.add_child(UITheme.title("%s: %s" % [op.title, Game.planets[pid].name], 32))
-	head.add_child(UITheme.label("Jobs: %d/%d assigned" % [plan.size(), op.jobs.size()], 16, UITheme.MUTED))
+	head.add_child(UITheme.label("Jobs: %d, detachments: %d" % [op.jobs.size(), Operation.sent(plan).size()], 16, UITheme.MUTED))
 	var facts := VBoxContainer.new()
 	facts.add_theme_constant_override("separation", 3)
 	facts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -190,19 +197,19 @@ func _job(id: String, n: int) -> Control:
 	var facts := VBoxContainer.new()
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	facts.add_theme_constant_override("separation", -3)
-	var has: bool = plan.has(id)
+	var who: Dictionary = _crew.get(id, {})
 	for f in d.facts:
-		var good: bool = String(f[0]) == "Best class" and has and Operation.good_at(plan[id], id)
+		var good: bool = String(f[0]) == "Best class" and not who.is_empty() and Operation.good_at(who.team, id)
 		facts.add_child(_fact(String(f[0]), String(f[1]), UITheme.GREEN if good else UITheme.TEXT))
 	facts.add_child(_fact("Hostiles", str(_foes[id]) if _foes.has(id) else "Unknown", UITheme.TEXT))
 	col.add_child(facts)
 	col.add_child(_seat(id))
-	if not has:
+	if String(who.get("from", "")) != "":
 		var foot := HBoxContainer.new()
 		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		foot.add_theme_constant_override("separation", 7)
-		foot.add_child(UITheme.line_icon("mark", 16, UITheme.ACCENT))
-		foot.add_child(UITheme.label(String(d.skip), 15, UITheme.ACCENT))
+		foot.add_child(UITheme.line_icon("ship", 16, UITheme.LINE))
+		foot.add_child(UITheme.label("LAAT from: %s" % Operation.JOBS[who.from].name, 15, UITheme.LINE))
 		col.add_child(foot)
 	return b
 
@@ -227,14 +234,14 @@ func _seat(id: String) -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
 	p.add_child(row)
-	if not plan.has(id):
+	if not _crew.has(id):
 		var none := UITheme.label("Unassigned", 17, UITheme.MUTED)
 		none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		none.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(UITheme.line_icon("person", 30, UITheme.MUTED))
 		row.add_child(none)
 		return p
-	var e: Dictionary = plan[id]
+	var e: Dictionary = _crew[id].team
 	row.add_child(HoloHeads.bust(e.boss, 54))
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -245,6 +252,9 @@ func _seat(id: String) -> Control:
 	col.add_child(_cut(UITheme.label("Commander: %s" % _ranked(e.boss), 15, UITheme.MUTED)))
 	col.add_child(_cut(UITheme.label("Squad Size: %s" % TeamStats.soldiers(e.sq), 15, UITheme.MUTED)))
 	row.add_child(col)
+	if not _crew[id].own:
+		p.modulate.a = 0.72      # (nobody gave them this one: they're flown on to it)
+		return p
 	var x := UITheme.icon_button("x", "", func():
 		plan.erase(id)
 		_on = id
@@ -279,35 +289,24 @@ func _team(e: Dictionary) -> Button:
 	col.add_child(_cut(UITheme.label(about, 14, UITheme.MUTED)))
 	row.add_child(col)
 	var jobs: Array = Operation.OPS[kind].jobs
-	for i in jobs.size():
-		if plan.has(jobs[i]) and is_same(plan[jobs[i]], e):
-			row.add_child(UITheme.line_icon(String(Operation.JOBS[jobs[i]].icon), 18, UITheme.LINE))
-			row.add_child(UITheme.title(str(i + 1), 18, UITheme.LINE))
+	var does: Array = range(jobs.size()).filter(func(i): return _crew.has(jobs[i]) and is_same(_crew[jobs[i]].team, e)).map(func(i): return str(i + 1))
+	if not does.is_empty():
+		row.add_child(UITheme.title(", ".join(does), 18, UITheme.LINE))
 	return b
 
 
-## This detachment does the job that is picked. If it had another one, whoever
-## was on the picked job takes that.
+## This detachment does the job that is picked, on top of any it has already.
 func give(e: Dictionary) -> void:
-	var had := ""
-	for id in plan:
-		if is_same(plan[id], e):
-			had = id
-	if had == _on:
-		plan.erase(had)
+	if plan.has(_on) and is_same(plan[_on], e):
+		plan.erase(_on)
 		_fill()
 		return
-	var was: Dictionary = plan.get(_on, {})
 	plan[_on] = e
-	if had != "":
-		if was.is_empty():
-			plan.erase(had)
-		else:
-			plan[had] = was
-	for id in Operation.OPS[kind].jobs:
-		if not plan.has(id) and plan.size() < mini(teams.size(), Operation.most(teams)):
-			_on = id
-			break
+	if Operation.sent(plan).size() < mini(teams.size(), Operation.most(teams)):
+		for id in Operation.OPS[kind].jobs:
+			if not plan.has(id):
+				_on = id
+				break
 	_fill()
 
 
@@ -319,7 +318,7 @@ func _foot() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	if not test:
-		var one := UITheme.icon_button("person", "Single detachment", func():
+		var one := UITheme.icon_button("person", "Standard mission", func():
 			hide()
 			alone.emit())
 		one.custom_minimum_size.y = 46
