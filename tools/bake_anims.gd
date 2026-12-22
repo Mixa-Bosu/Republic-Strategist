@@ -38,6 +38,15 @@ const DROID := {
 	"turn_90_left": ["lite/turn_90_left", false], "turn_90_right": ["lite/turn_90_right", false],
 	"death_front_head": ["lite/death_from_front_headshot", false],
 }
+## The mess hall's cook (v0.58.1): a B1 with no rifle in his hands, on the
+## clips the clones already have ("<library>:<clip>" in assets/anims).
+## Run: ... -s res://tools/bake_anims.gd -- cook
+const COOK := {
+	"idle": ["hub:unarmed_idle", true], "bored": ["hub:bored", true],
+	"walk": ["act:walk", true], "look": ["melee:look", true],
+	"shake": ["gest:shake", false], "sigh": ["gest:sigh", false], "dismissing": ["gest:dismissing", false],
+	"nod": ["gest:nod", false],
+}
 const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
 const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
 const FPS := 30.0
@@ -51,6 +60,8 @@ func _init() -> void:
 	if only.is_empty() or only.has("droids"):
 		for key in DROID_MODELS:
 			_bake_droid(DROID_MODELS[key], "res://assets/anims/%s.res" % key)
+	if only.is_empty() or only.has("cook"):
+		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_cook.res", COOK)
 	quit()
 
 
@@ -67,7 +78,23 @@ static func _global_rests(sk: Skeleton3D) -> Array[Quaternion]:
 	return out
 
 
-func _bake_droid(model_path: String, out: String) -> void:
+## A clip to bake from: a file under anim_src/, or "<library>:<clip>" for one
+## already in assets/anims.
+func _source(what: String) -> Animation:
+	if what.contains(":"):
+		var from := load("res://assets/anims/%s.res" % what.get_slice(":", 0)) as AnimationLibrary
+		return from.get_animation(what.get_slice(":", 1)) if from != null and from.has_animation(what.get_slice(":", 1)) else null
+	var ps := load("res://anim_src/%s.fbx" % what) as PackedScene
+	if ps == null:
+		return null
+	var n: Node = ps.instantiate()
+	var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
+	var a: Animation = ap.get_animation(ap.get_animation_list()[0])
+	n.free()
+	return a
+
+
+func _bake_droid(model_path: String, out: String, clips := DROID) -> void:
 	var model: Node = (load(model_path) as PackedScene).instantiate()
 	var tsk := _skeleton(model)
 	var t_rest := _global_rests(tsk)
@@ -75,15 +102,11 @@ func _bake_droid(model_path: String, out: String) -> void:
 	var ssk := _skeleton(clone)
 	var s_rest := _global_rests(ssk)
 	var lib := AnimationLibrary.new()
-	for key in DROID:
-		var src: String = "res://anim_src/%s.fbx" % DROID[key][0]
-		var ps: PackedScene = load(src)
-		if ps == null:
-			push_error("missing " + src)
+	for key in clips:
+		var a := _source(String(clips[key][0]))
+		if a == null:
+			push_error("missing " + String(clips[key][0]))
 			continue
-		var n: Node = ps.instantiate()
-		var ap: AnimationPlayer = n.find_children("*", "AnimationPlayer", true, false)[0]
-		var a: Animation = ap.get_animation(ap.get_animation_list()[0])
 		var rot_track := {}
 		var pelvis_pos := -1
 		for t in a.get_track_count():
@@ -97,7 +120,7 @@ func _bake_droid(model_path: String, out: String) -> void:
 				pelvis_pos = t
 		var b := Animation.new()
 		b.length = a.length
-		b.loop_mode = Animation.LOOP_LINEAR if DROID[key][1] else Animation.LOOP_NONE
+		b.loop_mode = Animation.LOOP_LINEAR if clips[key][1] else Animation.LOOP_NONE
 		# Target bone -> source bone (same ValveBiped names).
 		var map := {}
 		for i in tsk.get_bone_count():
@@ -150,7 +173,6 @@ func _bake_droid(model_path: String, out: String) -> void:
 					v = Vector3(first.x, first.y, v.z)   # in place (skeleton z is up): keep the bob
 				b.position_track_insert_key(tr, time, t0 + (v - s0) * k)
 		lib.add_animation(key, b)
-		n.free()
 	model.free()
 	clone.free()
 	var err := ResourceSaver.save(lib, out, ResourceSaver.FLAG_COMPRESS)

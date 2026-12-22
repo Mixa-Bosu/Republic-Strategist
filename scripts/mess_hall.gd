@@ -193,16 +193,19 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	for x in [cx - 0.62, cx - 0.55, cx - 0.48]:
 		RoomDressing._box(root, Vector3(0.025, 0.025, z1 - z0 + 0.3), Vector3(x, 0.86, zm), steel)
 	RoomDressing._solid(info, RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(cx - 0.08, 0, zm))), Vector3(1.0, 0, z1 - z0 + 0.4))
-	var food := [Color("8a4a22"), Color("c79a4a"), Color("5c7a34"), Color("a8632c")]
+	var food := [_food(Color("9a5a30")), _food(Color("9a5a30")), _food(Color("6f7a3c")), _food(Color("b08a4c"))]
 	for k in 4:
 		var z := 11.85 + k * 0.62
+		if k == 1:
+			_pot(root, info, pivot, Vector3(cx + 0.18, HATCH_Y.x + 0.03, z), steel, food[0])
+			continue
 		RoomDressing._box(root, Vector3(0.46, 0.03, 0.54), Vector3(cx + 0.14, HATCH_Y.x + 0.04, z), Models.mat(Color("5c636a"), 0.6, 0.35))
-		var stew := RoomDressing._box(root, Vector3(0.4, 0.02, 0.48), Vector3(cx + 0.14, HATCH_Y.x + 0.052, z), Models.mat(food[k], 0.0, 0.75))
+		var stew := RoomDressing._box(root, Vector3(0.4, 0.02, 0.48), Vector3(cx + 0.14, HATCH_Y.x + 0.052, z), food[k])
 		stew.rotation.y = 0.0
-	RoomDressing._box(root, Vector3(0.34, 0.06, 2.6), Vector3(cx + 0.14, 1.72, 12.78), steel)
-	RoomDressing._box(root, Vector3(0.24, 0.02, 2.5), Vector3(cx + 0.14, 1.68, 12.78), RoomDressing._emit(Color("ffb060"), 1.8))
+	RoomDressing._box(root, Vector3(0.34, 0.06, 2.6), Vector3(cx + 0.14, 2.14, 12.78), steel)
+	RoomDressing._box(root, Vector3(0.24, 0.02, 2.5), Vector3(cx + 0.14, 2.10, 12.78), RoomDressing._emit(Color("ffb060"), 1.8))
 	for z in [11.52, 14.04]:
-		RoomDressing._box(root, Vector3(0.04, 0.8, 0.04), Vector3(cx + 0.14, 1.32, z), steel)
+		RoomDressing._box(root, Vector3(0.04, 1.2, 0.04), Vector3(cx + 0.14, 1.53, z), steel)
 	# Clean trays at the start of the line.
 	for k in 9:
 		ShipKit.prop(root, "tray", "Tray", Vector3(cx + 0.02, HATCH_Y.x + 0.035 + k * 0.014, 11.05), PI / 2.0 + 0.04 * sin(k * 2.0), Color(2.4, 2.45, 2.5))
@@ -221,8 +224,39 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	board.position = Vector3(X.y - 0.13, H - 0.38, zm)
 	board.rotation.y = -PI / 2.0
 	root.add_child(board)
-	ShipKit.lamp(root, Vector3(X.y + 1.0, 2.1, zm), Color("ffbd78"), 1.7, 4.4, false)
+	ShipKit.lamp(root, Vector3(X.y + 0.35, 2.0, zm), Color("ffcf98"), 2.0, 4.4, false)
 	ShipKit.lamp(root, Vector3(cx - 0.2, 1.5, 12.8), Color("ffb060"), 0.7, 2.2, false)
+
+
+## Something thick and lumpy, wet on top (a photo of soil, if you must know).
+static func _food(col: Color) -> StandardMaterial3D:
+	var m := Models.mat(col, 0.0, 0.42)
+	m.albedo_texture = load("res://assets/ground/farm_soil_albedo.jpg")
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/ground/farm_soil_normal.jpg")
+	m.uv1_scale = Vector3(0.6, 0.6, 1)
+	return m
+
+
+## The stew pot, and where the cook stands behind it (info.cook, room space:
+## the command room puts Stew there, MessCook).
+static func _pot(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, steel: Material, stew: Material) -> void:
+	for e in [[0.23, 0.21, 0.25, 0.125, steel], [0.245, 0.245, 0.02, 0.25, steel], [0.215, 0.215, 0.012, 0.256, stew]]:
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = e[0]
+		c.bottom_radius = e[1]
+		c.height = e[2]
+		c.radial_segments = 28
+		m.mesh = c
+		m.material_override = e[4]
+		m.position = at + Vector3(0, e[3], 0)
+		root.add_child(m)
+	for s in [-1.0, 1.0]:
+		RoomDressing._box(root, Vector3(0.12, 0.02, 0.05), at + Vector3(0, 0.2, s * 0.25), steel)
+	var here := func(p: Vector3) -> Vector3: return RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
+	info.cook = {"at": here.call(Vector3(at.x + 0.52, 0, at.z)), "face": here.call(Vector3(at.x - 3.0, 0, at.z)),
+		"pot": here.call(at + Vector3(0, 0.25, 0))}
 
 
 ## A tray with something on it, and a mug.

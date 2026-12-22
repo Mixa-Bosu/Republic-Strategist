@@ -23,6 +23,9 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	vp.size = px
 	c.add_child(vp)
 	var info := Cast.info(char_id)
+	if info.has("droid"):
+		stage_droid(vp, String(info.droid))   # Stew the cook (v0.58.1)
+		return c
 	# The bunk room's named clones have no "look" entry: their own paint too
 	# (v0.54; they showed a plain trooper before), helmet off in the lockers.
 	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") or Cast.BUNK.has(char_id) else String(info.get("look", "")), framing)
@@ -54,6 +57,35 @@ static func make_look(look: String, px: int) -> CastPortrait:
 ## Lights, a model and a camera in a viewport. Used for portraits and the
 ## Armoury's 3D headshots (one viewport per model, shared by every card).
 static func stage(vp: SubViewport, look: String, framing := "head") -> TrooperRig:
+	_studio(vp)
+	var rig := TrooperRig.create(1.8, Color("3fb8a8") if look == "jedi" else Color.WHITE, look, false)
+	rig.rotation_degrees.y = 12
+	vp.add_child(rig)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	if framing == "body":
+		cam.fov = 30
+		cam.look_at_from_position(Vector3(0.2, 1.3, 3.1), Vector3(0, 1.1, 0), Vector3.UP)
+	else:
+		cam.fov = 26
+		cam.look_at_from_position(Vector3(0.12, 1.58, 1.25), Vector3(0, 1.5, 0), Vector3.UP)
+	return rig
+
+
+## A droid's head and shoulders, in his own paint.
+static func stage_droid(vp: SubViewport, _paint: String) -> void:
+	_studio(vp)
+	var cook := MessCook.create(Vector3(-0.1, 0.95, 0.42))
+	cook.rotation_degrees.y = 20
+	vp.add_child(cook)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	cam.fov = 26
+	cam.look_at_from_position(Vector3(0.12, 1.7, 1.45), Vector3(0, 1.63, 0.05), Vector3.UP)
+
+
+## The lights a portrait is taken in.
+static func _studio(vp: SubViewport) -> void:
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_2X
@@ -76,15 +108,3 @@ static func stage(vp: SubViewport, look: String, framing := "head") -> TrooperRi
 	rim.light_energy = 2.5
 	rim.omni_range = 3.0
 	vp.add_child(rim)
-	var rig := TrooperRig.create(1.8, Color("3fb8a8") if look == "jedi" else Color.WHITE, look, false)
-	rig.rotation_degrees.y = 12
-	vp.add_child(rig)
-	var cam := Camera3D.new()
-	vp.add_child(cam)
-	if framing == "body":
-		cam.fov = 30
-		cam.look_at_from_position(Vector3(0.2, 1.3, 3.1), Vector3(0, 1.1, 0), Vector3.UP)
-	else:
-		cam.fov = 26
-		cam.look_at_from_position(Vector3(0.12, 1.58, 1.25), Vector3(0, 1.5, 0), Vector3.UP)
-	return rig

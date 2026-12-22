@@ -251,9 +251,18 @@ func _work_talk(where: String) -> Dictionary:
 
 func _small_talk() -> Dictionary:
 	var chat: Array = Talks.CHAT.get(_id, (Talks.LOCKER_CHAT if Cast.bare.has(_id) else Talks.BUNK_CHAT) if Cast.BUNK.has(_id) else ["..."])
+	var asks: Array = Talks.ASK.get(_id, [])
+	# On duty in the reactor room, and the cook (v0.58.1): their own talk.
+	var reactor: bool = _id == "plasma" and Cast.posted.has(_id)
+	if reactor:
+		chat = Talks.REACTOR_CHAT
+		asks = Talks.REACTOR_ASK
+	elif _id == "stew":
+		chat = Talks.STEW_CHAT
+		asks = Talks.STEW_ASK
 	var opts := []
 	var i := 0
-	for q in Talks.ASK.get(_id, []):
+	for q in asks:
 		if Talks.ask_open(q):
 			opts.append([q[0], "ask%d" % i, 0])
 		i += 1
@@ -261,8 +270,14 @@ func _small_talk() -> Dictionary:
 		# Chime runs the holonet office: worlds, Senate support, requisitions.
 		opts.push_front(["\"Let's see the holonet office.\"", "!office>", 0])
 	opts.append(["\"That's all.\"", "", 0])
-	var first: String = chat[randi() % chat.size()]
-	if _id != "hunker" and not Prologue.step() in ["rescue", "setup", "sabotage"] and not bool(Game.flags.get("cockpit_seen", false)):
+	var pick: Variant = chat[randi() % chat.size()]
+	var said: Array = pick if pick is Array else [pick]   # one line, or an exchange
+	var first := String(said[0])
+	if reactor and not bool(Game.flags.get("plasma_reactor", false)):
+		Game.flags["plasma_reactor"] = true
+		said = Talks.REACTOR_FIRST
+		first = String(said[0])
+	elif not _id in ["hunker", "stew"] and not reactor and not Prologue.step() in ["rescue", "setup", "sabotage"] and not bool(Game.flags.get("cockpit_seen", false)):
 		first = String(Talks.COCKPIT_NUDGE.get(_id, Talks.COCKPIT_NUDGE_ANY))
 	if _id == "sully" and Game.cast_dead("pike"):
 		first = Talks.MARKER_QUIET[randi() % Talks.MARKER_QUIET.size()]
@@ -270,11 +285,13 @@ func _small_talk() -> Dictionary:
 	var lost := Game.mourning()
 	if lost != "" and lost != _id and not (_id == "sully" and lost == "pike"):
 		# Someone fell recently: it's all anyone talks about for a while.
-		var m: Array = Talks.MOURN.get(_id, Talks.MOURN_ANY)
+		var m: Array = Talks.MOURN_STEW if _id == "stew" else Talks.MOURN.get(_id, Talks.MOURN_ANY)
 		first = String(m[randi() % m.size()]).replace("{name}", String(Cast.info(lost).short))
-	var nodes := {"start": {"say": [first], "opts": opts}}
+	if first != String(said[0]):
+		said = [first]
+	var nodes := {"start": {"say": said, "opts": opts}}
 	i = 0
-	for q in Talks.ASK.get(_id, []):
+	for q in asks:
 		nodes["ask%d" % i] = {"say": q[1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]], "ask": "%s_%d" % [_id, i]}
 		i += 1
 	return {"id": "chat", "title": "Small talk", "nodes": nodes}

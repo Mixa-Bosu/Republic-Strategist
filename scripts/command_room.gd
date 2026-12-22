@@ -881,6 +881,7 @@ func _refresh_crew() -> void:
 	_build_bunkers()
 	_place_hunker()
 	_place_bell()
+	_place_cook()
 	_refresh_medbay()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
@@ -1548,9 +1549,18 @@ func _hunker_hail() -> void:
 ## from your armies, not the story crew, the ones at home first, wounded
 ## ones on the bunks. Rebuilt only when who's there changes.
 func _build_bunkers() -> void:
-	var spots: Array = _dressing.get("bunk_spots", [])
+	var spots: Array = _dressing.get("bunk_spots", []).duplicate()
 	if spots.is_empty():
 		return
+	# Aboard the Mixoo-1 Plasma is on reactor duty (v0.58.1, Casper: one of
+	# the clones we have, till there's an engineer). On the Bastion the lift
+	# is locked, so he rests in the bunk room like the others.
+	var duty: Dictionary = (_decks.get("hangar", {}) as Dictionary).get("duty", {})
+	Cast.posted.clear()
+	if not duty.is_empty() and not lift_locked():
+		spots = spots.filter(func(sp): return String(sp.get("who", "")) != String(duty.who))
+		spots.append(duty)
+		Cast.posted[String(duty.who)] = String(duty.room)
 	# The locker room's three have their helmets off (v0.54): their looks
 	# and portraits show it.
 	Cast.bare.clear()
@@ -1569,7 +1579,7 @@ func _build_bunkers() -> void:
 			if t.is_empty():
 				continue   # not here yet, or fallen
 		here.append([id, t, sp])
-	var key := ",".join(here.map(func(e): return "%s:%d:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0])]))
+	var key := ",".join(here.map(func(e): return "%s:%d:%s:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0]), String(e[2].get("room", ""))]))
 	if key == _bunk_key:
 		return
 	_bunk_key = key
@@ -1588,7 +1598,7 @@ func _build_bunkers() -> void:
 		add_child(rig)
 		var face: Vector3 = sp.face
 		rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
-		_annex_layer.call_deferred(rig)
+		_annex_layer.call_deferred(rig, int(sp.get("layer", RoomDressing.ANNEX_LAYER)))
 		# His helmet where he put it down: on the bench, on the floor.
 		var hm: Node3D = null
 		if bool(sp.get("bare", false)):
@@ -1641,16 +1651,38 @@ func _show_rooms(on_foot: bool) -> void:
 			[hangar.get("reactor"), _deck == "hangar" and (p.z > ShipDecks.HG_BACK or ajar.call(hangar, "engine_door"))]]:
 		if e[0] != null and (e[0] as Node3D).visible != bool(e[1]):
 			(e[0] as Node3D).visible = bool(e[1])
+	# (and whoever is in them)
+	if _cook != null:
+		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked()
+	for b in _bunkers:
+		if String(b.spot.get("room", "")) == "reactor":
+			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
 
 
 ## The bunk room's clones are lit by its own lights only.
-func _annex_layer(n: Node) -> void:
+func _annex_layer(n: Node, layer := RoomDressing.ANNEX_LAYER) -> void:
 	if not is_instance_valid(n):
 		return
 	if n is VisualInstance3D:
-		(n as VisualInstance3D).layers = 1 << (RoomDressing.ANNEX_LAYER - 1)
+		(n as VisualInstance3D).layers = 1 << (layer - 1)
 	for c in n.get_children():
-		_annex_layer(c)
+		_annex_layer(c, layer)
+
+
+## Stew behind the mess hall's hatch (v0.58.1), aboard the Mixoo-1 only.
+var _cook: MessCook
+
+func _place_cook() -> void:
+	var sp: Dictionary = _dressing.get("cook", {})
+	if _cook != null or sp.is_empty() or lift_locked():
+		return
+	var at: Vector3 = sp.at
+	var face: Vector3 = sp.face
+	var pose := Transform3D(Basis.IDENTITY, at).looking_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
+	_cook = MessCook.create(pose.affine_inverse() * (sp.pot as Vector3))
+	_cook.transform = pose
+	add_child(_cook)
+	_annex_layer.call_deferred(_cook)
 
 
 ## The bunk room clone you're looking at, or {}.
@@ -1726,6 +1758,9 @@ func _walk_input(event: InputEvent) -> void:
 ## The clone you're talking to says a line: he talks with his hands (v0.53).
 func crew_says(who: String, text: String) -> void:
 	if not visible:
+		return
+	if who == "stew" and _cook != null:
+		_cook.gesture(["nod", "shake", "dismissing"].pick_random())
 		return
 	var rig := crew_rig(who)
 	if rig != null and can_gesture(rig):
@@ -1876,6 +1911,11 @@ func _walk_look() -> void:
 		if tb >= 0.0 and tb < best:
 			best = tb
 			_look_at = "bunk:%s" % b.id
+	if _cook != null and _cook.visible and _crew_talkable():
+		var tk := HubWalk.ray_cylinder(o, d, _cook.global_position, 0.36, 1.95)
+		if tk >= 0.0 and tk < best:
+			best = tk
+			_look_at = "stew"
 	if _deck == "hub" and not _dressing.get("lock_spots", {}).is_empty():
 		var ls: Dictionary = _dressing.lock_spots
 		var tl := HubWalk.ray_cylinder(o, d, ls.lockers, 0.9, 2.1)
@@ -1937,8 +1977,8 @@ func _walk_look() -> void:
 		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tag.show_for(_look_at, Game.has_new_talk(_look_at), "E to talk")
 		_tag.reset_size()
-		var rig: Node3D = _crew[_look_at]
-		var head := _camera.unproject_position(rig.global_position + Vector3(0, _crew_height(_look_at) + 0.12, 0))
+		var rig: Node3D = _cook if _look_at == "stew" else _crew[_look_at]
+		var head := _camera.unproject_position(rig.global_position + Vector3(0, (1.95 if _look_at == "stew" else _crew_height(_look_at)) + 0.12, 0))
 		_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
 	else:
 		_tag.hide()

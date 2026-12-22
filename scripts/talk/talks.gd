@@ -300,6 +300,7 @@ const MOURN := {
 	"vale": ["I've filed the report on {name}, sir. Every page. It didn't help.", "Chime hasn't drawn on the holotable since {name}. I almost miss it."],
 	"chime": ["Wanted the field so bad. Then {name}... Maybe the console's not so bad.", "vale|He means he misses {name}, sir. We all do."],
 }
+const MOURN_STEW := ["I set out {name}'s tray this morning, sir. Nobody has told me to stop."]
 const MOURN_ANY := ["We lost {name}, sir. Feels wrong, carrying on like normal."]
 
 
@@ -349,6 +350,42 @@ const WORK_ASK := {
 		["\"Ever break a rule, Vale?\"", ["...Once, sir. I filed the report on myself.", "Chime still has a copy pinned over his bunk."]],
 	],
 }
+
+## Plasma on reactor duty (v0.58.1; Casper: a clone we already have, and "he
+## can mention how when we expand hed like to be replaced by an engineer who
+## knows more about this"). FIRST: the first time you find him down there,
+## if you'd met him before.
+const REACTOR_FIRST := ["Sir. Yes, it's me. Yes, I'm a medic.",
+	"Somebody read my name off a list and gave me the reactor. My name is from the time I blew UP a fuel cell.",
+	"When we expand, sir, get a proper engineer down here. Someone who knows what half of this does. Until then I'm watching the green lights and hoping."]
+const REACTOR_CHAT := ["Still humming, sir. I think it's meant to hum.",
+	"All green. I gave it a pat. It seemed to help.",
+	"If this goes wrong I'm the medic and the first casualty, sir. Saves time.",
+	"Any word on that engineer, sir? No? No. That's fine. I'm fine.",
+	"There's a gauge over there marked DO NOT. Just that. DO NOT what, sir?"]
+const REACTOR_ASK := [
+	["\"How's the reactor?\"", ["Warm. Bright. Louder than yesterday.", "The manual says that's normal. The manual also says to ask the ship's engineer, sir, and I've got news for the manual."]],
+	["\"You'd rather be in the medbay.\"", ["Every minute, sir. People tell you where it hurts. This thing just gets warmer.", "Put an engineer on the list for when we expand. One who reads the big words. I'll teach him first aid, he'll need it."]],
+]
+
+## Stew the cook, and what he puts up with (v0.58.1). Each entry is one
+## exchange; Starrs is always at his table.
+const STEW_CHAT := [
+	["starrs|Oi, clanker! There's a bolt in my stew!", "That is garnish, Corporal.", "starrs|It's from your NECK."],
+	["starrs|I've had better meals out of a boot.", "Noted. Tomorrow: boot."],
+	["starrs|Do you even know what food tastes like, you walking coat rack?", "No, Corporal.", "This is why I am the only one here who is happy."],
+	["*A bread roll bounces off his head with a clang.", "The bread is also ready, sir."],
+	["starrs|Sir, he burned water. WATER.", "The water has been disciplined."],
+	["Good news, sir. Nobody has been sick today.", "starrs|It's early.", "It is early, sir."],
+	["starrs|Bucket of bolts. Rust bucket. Bolt bucket.", "The Corporal is saying grace, sir."],
+]
+const STEW_ASK := [
+	["\"What's on the menu?\"", ["Ration stew, sir. Tomorrow we have ration stew.", "It is tomorrow's stew. I have already made it.", "starrs|It's the same pot, sir. It's been the same pot since Kamino."]],
+	["\"What's that written on your back?\"", ["I do not know, sir. I cannot see it. Troopers keep reading it and then doing it.", "*It says KICK ME.", "starrs|Regulation marking, sir. Old droid tradition."]],
+	["\"Do you miss the Separatists?\"", ["They did not let me have a ladle, sir.", "Also they left me on Anaxes. In a ditch. With the ditch's other droids."]],
+	["\"Are the men treating you well?\"", ["Roger roger. They call me clanker, tin can, coat rack and Chef Boil-Everything.", "I have filed these under nicknames. I have nineteen. My records say you give nicknames to your friends.",
+		"starrs|That's... huh.", "starrs|Don't you DARE make me feel bad, clanker.", "Twenty."]],
+]
 
 ## Aboard the Mixoo-1, till you've been up to the cockpit (v0.54, Casper:
 ## "the guys tell you to go up to the cockpit as Hunker will show you the

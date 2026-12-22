@@ -131,6 +131,17 @@ const BUNK := {
 }
 
 
+## Who else you can talk to aboard. Stew (v0.58.1) is the mess hall's cook, a
+## B1 Pte Bell rewired (Casper, Dec 22: "that sounds pretty funny, give him
+## some unique paint and make some of the clones verbally abuse him or
+## something"). "droid" = his paint (assets/models/droid_<droid>_*.jpg).
+const STAFF := {
+	"stew": {"name": "Stew", "short": "Stew", "rank": "", "role": "Galley droid", "col": "e8cf8a", "start_rel": 10,
+		"droid": "cook", "unmet": "Battle droid?!",
+		"bio": "Meal unit 573W. A B1 that Bell stripped of its combat programming. The troopers read the number as STEW, and stew is all he makes."},
+}
+
+
 ## How a story clone looks right now (v0.25): his 5th Fleet kit (v0.37), his rank's gear and
 ## anything you changed in the Armoury. Before he's in your army (or after he
 ## falls) it's the look from his cast sheet. Helmet off if he's in `bare`,
@@ -151,6 +162,10 @@ static func look_of(id: String, helmet_on := false) -> String:
 ## Who has his helmet off where you find him (the locker room, v0.54): his
 ## dialogue portrait shows him as he stands. Set by the command room.
 static var bare := {}
+
+## Who is on duty away from his usual place (id -> where), and talks about
+## that: Plasma in the reactor room (v0.58.1). Set by the command room.
+static var posted := {}
 
 
 ## Where they stand in the command room (hub). Vale and Chime only live here
@@ -177,7 +192,7 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
-	return CAST.get(id, GUESTS.get(id, BUNK.get(id, {})))
+	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, {}))))
 
 
 ## Do you know his name? (v0.53, Casper: "make them all called Trooper until
@@ -189,11 +204,11 @@ static func known(id: String) -> bool:
 
 ## His name as you know it: "Trooper" until he (or a mate) has told you.
 static func name_of(id: String) -> String:
-	return String(info(id).get("name", id)) if known(id) else "Trooper"
+	return String(info(id).get("name", id)) if known(id) else String(info(id).get("unmet", "Trooper"))
 
 
 static func short_of(id: String) -> String:
-	return String(info(id).get("short", id)) if known(id) else "Trooper"
+	return String(info(id).get("short", id)) if known(id) else String(info(id).get("unmet", "Trooper"))
 
 
 ## Now you know their names.

@@ -485,7 +485,8 @@ static func objectives() -> Array:
 	var st := step()
 	if st == "setup":
 		# Short and simple (v0.53): meet the crew, then tell Minks.
-		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "")
+		# (Stew the cook only comes aboard with the Mixoo-1.)
+		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "" and not Cast.STAFF.has(id))
 		var met := ids.filter(func(id): return Cast.known(String(id))).size()
 		return [{"text": "Meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""},
 			{"text": "Tell Commander Minks when you're ready", "done": false, "act": "talk_minks"}]

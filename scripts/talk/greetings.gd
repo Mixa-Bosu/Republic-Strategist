@@ -123,7 +123,24 @@ const HELLO := {
 			"Dumpling, sir. Before you ask: no, nobody remembers why.",
 			"Halves says you're alright. Halves is usually right. Don't tell him."],
 		"reply": "\"Your secret's safe.\""},
+	"stew": {
+		"say": ["*There is a battle droid in your kitchen. It is wearing a checked bib and holding a ladle.",
+			"!met stew",
+			"Roger roger! Meal unit 573W. Private Bell removed my combat programming, sir. I am now armed with stew.",
+			"starrs|It's 573W on the plate, sir. Read it like letters. S, T, E, W. Best thing about him.",
+			"The Corporal is one of my regulars.",
+			"starrs|I'm one of your VICTIMS, clanker."],
+		"reply": "\"...Carry on, Stew.\""},
 }
+
+## Plasma, if you first meet him down in the reactor room (v0.58.1).
+const REACTOR_HELLO := {
+	"say": ["!met plasma",
+		"Private Plasma, sir. Medic. Somebody read my name off a list and gave me the reactor.",
+		"The name's from a fuel cell, my first week out of Kamino. I blew it up. So you see the problem.",
+		"Green lights are good, red lights are bad. That's all I've got.",
+		"When we expand, sir, get a proper engineer down here. Someone who knows what half of this does. I'll carry his bags in."],
+	"reply": "\"You're top of the list, Plasma.\""}
 
 
 ## Has he still got a hello for you?
@@ -133,7 +150,9 @@ static func pending(id: String) -> bool:
 
 ## His hello: the first time, or the second for one who held his name back.
 static func talk(id: String) -> Dictionary:
-	var e: Dictionary = HELLO[id]
+	var e: Dictionary = REACTOR_HELLO if id == "plasma" and Cast.posted.has(id) else HELLO[id]
+	if e == REACTOR_HELLO:
+		Game.flags["plasma_reactor"] = true
 	var again: bool = e.has("held") and Game.met.has("~" + id)
 	var say: Array = (e.held if again else e.say).duplicate()
 	var reply: String = e.get("held_reply", e.reply) if again else e.reply

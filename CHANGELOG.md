@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.58.1 (Dec 22): Stew the cook, and Plasma on reactor duty
+Casper, on a B1 cook: "that sounds pretty funny, give him some unique paint and make some of the clones verbally abuse him or something", and on the reactor room: a clone we already have, who "can mention how when we expand hed like to be replaced by an engineer who knows more about this".
+- **Stew**, meal unit 573W, runs the galley: a B1 that Bell stripped of its combat programming. Galley white over his old tan, a red checked bib, sooty arms, a gold 77th stripe, STEW on his cheeks and KICK ME on his back. He stirs the pot behind the hatch and says roger roger to everything, while Starrs heckles him from his table. He comes aboard with the Mixoo-1.
+- **Plasma** stands reactor duty once you're aboard the Mixoo-1. He's a medic, he got the job because of his name, and he would like an engineer, please. Aboard the Bastion he is still in the bunk room.
+- Real looking stew.
+- For other code: `MessCook` (the cook), `Cast.STAFF` (who isn't a clone), `Cast.posted` (who is on duty where), `tools/bake_anims.gd -- cook` (clone clips on a B1 with empty hands, a walk included).
+- Checked by test: both can be found and talked to, their talks run to the end, neither is out of place aboard the Bastion, and the hub test still passes.
+
 ## v0.58 (Dec 22): The droids hum too
 Casper: "Lets also make some humms for the droids as well, give them robot humms and that for in combat!"
 - **Every kind of droid has its own metal voice.** B1s are high and nasal and hum in flat steps, one note a syllable: the one you'll hear most is "roger, roger". Their yellow officers are a little lower. Super battle droids are a slow growl. Tactical droids are level and in no hurry. The gun turret has no voice, only chirps. No two B1s are at quite the same pitch.
