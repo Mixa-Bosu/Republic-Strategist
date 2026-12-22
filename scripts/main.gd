@@ -472,9 +472,17 @@ func _muster_go(army_id: int, squad_name: String) -> void:
 			var look := CineWeather.look_for("anaxes")
 			_embark(party, squad_name, [], CineWeather.look(look).veil, func(): start_tutorial(true))
 		"prize":
+			# The boarding party runs aboard, and she crosses to the prize with
+			# her doors shut and flies in through the blast doors.
 			var job: Dictionary = Muster.prize
+			var d: Dictionary = Game.derelict_by_id(int(job.id))
+			var men: Array = []
+			for sq in Game.army_by_id(army_id).get("squads", []):
+				if String(sq.name) == squad_name:
+					men = Muster.riders(sq)
 			Muster.prize = {}
-			_board_prize(int(job.id), army_id, squad_name)
+			_embark(men, squad_name, [{"shot": "breach", "opts": _prize_look(d), "dip": true, "title": Game.prize_title(d), "sub": "Boarding party inbound"}], null,
+				func(): _board_prize(int(job.id), army_id, squad_name, true), "boarding")
 
 
 ## The loading scene (v0.105.1; Casper: "the commander of the detachment
@@ -800,10 +808,18 @@ func _fight(auto: bool) -> void:
 
 
 ## A detachment goes aboard a crippled ship (part 6): the fight on her deck.
-func _board_prize(id: int, army_id: int, squad_name: String) -> void:
+## First it musters in the hangar (v0.105.2; Casper, Dec 22: "us being told to
+## go to the hangar and prepare a boarding party, I select the detachment,
+## then the animation of them boarding the LAAT plays"): the card's
+## detachment is the one the pick at the gunship opens on. mustered: that is
+## done (or pass true to go straight in).
+func _board_prize(id: int, army_id: int, squad_name: String, mustered := false) -> void:
 	var d: Dictionary = Game.derelict_by_id(id)
 	var a := Game.army_by_id(army_id)
 	if d.is_empty() or a.is_empty() or Game.prize_problem(d) != "":
+		return
+	if not mustered and cinematic != null and CineLaat.style() == "full":
+		_call_boarders(d, army_id, squad_name)
 		return
 	for sq in a.get("squads", []):
 		if String(sq.name) == squad_name:
@@ -811,6 +827,39 @@ func _board_prize(id: int, army_id: int, squad_name: String) -> void:
 			Sfx.battle_music(false, "boarding")
 			battle.start_prize(d, a, sq)
 			return
+
+
+## What a cutscene needs to know about a prize: her model, our biggest ship
+## there, the world below and its sky.
+func _prize_look(d: Dictionary) -> Dictionary:
+	var pid := String(d.get("pid", ""))
+	return {"kind": String(d.get("kind", "munificent")), "ship": String(CineShots.fleet_kinds(pid)[0]), "planet": pid, "sky": SpaceSkies.pick(pid)}
+
+
+## Board, on a prize's card: we see her adrift and burning, the cockpit says
+## how a gunship gets in, and the boarding party is wanted in the hangar
+## (Muster: the pick at the gunship goes on from there).
+func _call_boarders(d: Dictionary, army_id: int, squad_name: String) -> void:
+	var again := not Muster.prize.is_empty() and int(Muster.prize.id) == int(d.id)
+	Muster.prize = {"id": int(d.id), "army": army_id, "squad": squad_name}
+	prizes.close()
+	room.refresh()
+	if again:
+		room.toast(Muster.alert())
+		return
+	var told := func():
+		if not room.is_walking():
+			room.walk_from_door()
+		room.refresh()
+		var who := Debrief.flier()
+		if who != "":
+			Game.speak.emit(who, Muster.BOARD_CALL, "on the comm")
+		else:
+			room.toast(Muster.alert())
+	Sfx.battle_music(true, "boarding")
+	cinematic.play([{"shot": "adrift", "opts": _prize_look(d)}], Game.prize_title(d), "Adrift over %s" % String(Game.planets[String(d.pid)].name), func():
+		Sfx.music("music_hub")
+		told.call())
 
 
 ## Any more of them adrift? Straight on to the next.
