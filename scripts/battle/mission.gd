@@ -241,7 +241,7 @@ func _add_scientist() -> void:
 		return
 	vip = b._make_unit(t, -1, REP, at)
 	vip.merge({"vip": true, "unarmed": true, "hp": VIP_HP, "max_hp": VIP_HP, "util": "", "uses": 0, "range": 0, "move": 4, "label": "VIP",
-		"color": Color("7dff9a"), "perks": {}, "slicer": false}, true)
+		"color": Color("7dff9a"), "perks": [], "slicer": false}, true)
 	b.units.append(vip)
 
 

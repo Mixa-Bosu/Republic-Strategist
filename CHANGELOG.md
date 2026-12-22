@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.89.2 (Dec 22): The escort mission counts its shots right again
+- Since the new perks (v0.88), every shot in the escort mission was worked out wrong: the scientist's perks were in the wrong form, so perks in the whole fight failed quietly. Fixed. The rescue mission was fine.
+- Checked: twelve escort and rescue missions without pictures and one of each with, no faults.
+
 ## v0.89.1 (Dec 22): A real scientist to escort
 Casper picked him: "Yes, get him."
 - **The man you walk to the gunship is no longer a bareheaded clone.** He's an old man in a green coat and a blue apron, with robot hands, carbon legs and camera eyes.
