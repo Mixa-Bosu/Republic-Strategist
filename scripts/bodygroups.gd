@@ -238,9 +238,9 @@ const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": 
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
-## The Military Police's (Casper, Dec 22): the Coruscant Guard's pattern "in
-## the 77th colours", with an MP badge on the right shoulder "to make a clear
-## sign". Open once your first memory is back (Memories), on the 77th's
+## The Military Police's (Casper, Dec 22): the Coruscant Guard's pattern in
+## the 77th's blue-grey with the Guard's red where the gold was (his pick of
+## three), and an MP badge in the middle of the right shoulder. Open once your first memory is back (Memories), on the 77th's
 ## standard armour. The 77th's MPs change into it by themselves; anyone else
 ## may pick it. An officer's belt is blue-grey.
 const POLICE_77 := [["mp", "Military Police"], ["mpoff", "MP officer"]]

@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.104.4 (Dec 22): The Military Police in red and blue-grey
+Casper picked it from three: "where the yellow is replaced with red".
+- The 77th's Military Police wear the Guard's red on the chest, chin, arm bands, left shoulder and knee stripes, where the 77th's gold was. Crest, cheeks, ticks, thigh bars, the badge's shoulder and an officer's belt and pauldron stay blue-grey, and his kama has a red hem.
+
 ## v0.104.3 (Dec 22): The droideka's roll
 Casper: "The droideka slides a bit before it does the roll animation".
 - **It curls up where it stands, and only then rolls off.** Before, it set off at once and was still curling for the first metre or so. It also stops before it opens, and opens before it shoots.
