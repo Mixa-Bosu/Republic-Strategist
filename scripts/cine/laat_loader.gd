@@ -5,8 +5,15 @@ extends Control
 ## hanging on in her bay, and she sinks back into the cloud. The battle is
 ## built behind the white, and the white clears onto the field.
 ##
-## The ride always runs its full length (the real loading takes a moment at
-## most), and a click or a key skips it.
+## The ride always runs its full length, and a click or a key skips it.
+##
+## v0.104.5 (Casper: "Lots of stuttering before the troops land, remember you
+## can use the idle time at the end of the gunship animation ... to load
+## things to make it smoother"): the battle's files are read in the
+## background while she flies (BattleLoads), so the build behind the white is
+## short, and the landing is held behind the white for a few frames in which
+## every part of it is drawn once (DropOff.rehearse), so nothing is drawn for
+## the first time where it can be seen.
 
 signal finished
 
@@ -14,6 +21,7 @@ const WHITE := Color(0.93, 0.95, 0.98)
 const FADE_IN := 0.5       ## the screen going white before the ride
 const FADE_OUT := 0.8      ## the white clearing onto the battlefield
 const SKIP_AFTER := 0.7    ## seconds of ride before a click skips it
+const LISTEN := 40.0       ## seconds from the build that BattleLoads goes on listening (the landing, the first moves)
 
 var stage: CineStage
 var _white: ColorRect
@@ -21,13 +29,17 @@ var _text: Control
 var _where: Label
 var _line: Label
 var _load: Label
-var _state := ""           # "", "in", "build", "ride", "leave", "out"
+var _state := ""           # "", "in", "build", "ride", "leave", "warm", "out"
 var _t := 0.0
 var _party: Array = []
 var _begin := Callable()
 var _wind: AudioStreamPlayer
 var _beds: Array = []          # [player, dB]: the weather outside (rain, wind) on this ride
 var _look := "day"         # CineWeather's look for this ride (the world's weather)
+var _world := ""           # the planet she is bound for (BattleLoads' list)
+var _drop: DropOff         # the landing, held behind the white while it is rehearsed
+var _warm := 0
+var _rides := 0
 
 
 func _init() -> void:
@@ -119,10 +131,11 @@ func _label(text: String, px: int, col: Color) -> Label:
 ## Fly `party` (troopers, most senior first) down to `where`; `begin` starts
 ## the battle once the gunship is back in the cloud. look: the weather she
 ## flies through (CineWeather.look_for(planet)); the classic ride is always
-## a clear day.
-func play(party: Array, where: String, begin: Callable, look := "day") -> void:
+## a clear day. world: the planet's id, for the files its battle reads.
+func play(party: Array, where: String, begin: Callable, look := "day", world := "") -> void:
 	_party = party
 	_begin = begin
+	_world = world
 	_look = look if CineLaat.style() == "full" else "day"
 	# The cloud the screen is lost in has this world's colour (dark at night).
 	var veil: Color = CineWeather.look(_look).veil
@@ -160,10 +173,13 @@ func _process(delta: float) -> void:
 				_white.color.a = 0.0      # the shot starts in the white itself
 				_state = "ride"
 				_t = 0.0
+				BattleLoads.ahead(_world)
 		"ride":
 			var left := stage.shot.length - stage.time if stage.shot != null else 0.0
 			_text.modulate.a = CineKit.ramp(_t, 1.3, 2.0) * CineKit.ramp(left, 0.9, 1.6)
-			_load.text = "LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    CLICK TO SKIP"
+			# The battle's files, read behind the ride.
+			BattleLoads.tick()
+			_load.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    " if BattleLoads.left() > 0 else "") + "CLICK TO SKIP"
 			if _wind != null:
 				_wind.volume_db = lerpf(-30.0, -7.0, CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2)) + Sfx.duck()
 			# The weather outside: her rain or her wind (CineWeather.beds).
@@ -177,6 +193,16 @@ func _process(delta: float) -> void:
 			_text.modulate.a = minf(_text.modulate.a, 1.0 - _white.color.a)
 			if _t >= 0.25:
 				_land()
+		"warm":
+			# The landing waits behind the white while it is drawn once through.
+			if _drop != null and is_instance_valid(_drop) and _drop.rehearse(_warm):
+				_warm += 1
+			else:
+				if _drop != null and is_instance_valid(_drop):
+					_drop.release()
+				_drop = null
+				_state = "out"
+				_t = 0.0
 		"out":
 			_white.color.a = 1.0 - CineKit.ramp(_t, 0.1, 0.1 + FADE_OUT)
 			if _t >= 0.1 + FADE_OUT:
@@ -194,7 +220,6 @@ func _on_ride_over() -> void:
 func _land() -> void:
 	_white.color.a = 1.0
 	_text.modulate.a = 0.0
-	stage.clear()
 	if _wind != null:
 		_wind.queue_free()
 		_wind = null
@@ -202,13 +227,29 @@ func _land() -> void:
 		if bed[0] != null:
 			(bed[0] as AudioStreamPlayer).queue_free()
 	_beds = []
-	_state = "out"
+	_state = "warm"
 	_t = 0.0
+	_warm = 0
 	var begin := _begin
 	_begin = Callable()
 	_party = []
+	BattleLoads.stop()
+	BattleLoads.listen()
 	if begin.is_valid():
 		begin.call()
+	# (The ride goes only now: the landing has the same gunship, and reading
+	# her off the disk a second time was a fifth of the wait.)
+	stage.clear()
+	BattleLoads.drop()
+	_drop = DropOff.current if DropOff.current != null and is_instance_valid(DropOff.current) and DropOff.current.playing else null
+	if _drop != null:
+		_drop.hold()
+	# What its landing and first moments read is worth knowing too.
+	_rides += 1
+	var ride := _rides
+	get_tree().create_timer(LISTEN).timeout.connect(func():
+		if ride == _rides:
+			BattleLoads.learn())
 	_t = 0.0
 
 

@@ -28,6 +28,11 @@ extends Node3D
 ## or upright in the other hand), each turned his own way and at his own
 ## place in his standing clip, and two jump with it in one hand still (SOLO).
 ##
+## v0.104.5 (Casper: "Lots of stuttering before the troops land"): the ride's
+## loader holds the landing at its start behind the white for a few frames
+## and has every part of it drawn once (hold, rehearse, release), so nothing
+## is drawn for the first time where it is seen.
+##
 ## It runs after the clones' AnimationPlayers, so it can read how each is
 ## posed this frame. Everything is placed from the clock, so skipping is
 ## jumping to the end.
@@ -239,6 +244,12 @@ var _dust: Array = []         # [mesh, material, angle, phase, speed]
 var _lamp: OmniLight3D
 var _wind: AudioStreamPlayer
 var _said := {}
+## The landing that is playing. LaatLoader holds it behind the white for a
+## few frames (hold, rehearse, release).
+static var current: DropOff
+var held := false             ## waiting at its start: nothing moves, nothing sounds
+var _quiet := false           # rehearsing: no sounds, no voices
+var _sounding := false
 var _kick := Color.WHITE      # the dust a boot kicks up here
 
 
@@ -382,10 +393,62 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	_make_dust()
 	playing = true
 	time = 0.0
-	Sfx.play("laat_pass", -3.0 + Sfx.duck(true))
-	_wind = Sfx.loop("gunship_ride", self, -30.0)
+	current = self
 	_apply(0.0)
 	return true
+
+
+## Wait at the start. The white of the ride is still on the screen:
+## rehearse() shows it the landing to come, release() lets her come down.
+func hold() -> void:
+	held = true
+
+
+## The first drawing of anything is slow (its shader is made then, and that
+## was the stutter as she came down and as the first men jumped). So while
+## the screen is white, every part of the landing is drawn once: call this
+## each frame with 0, 1, 2... and it puts the scene at a moment of the
+## landing (her dust up, the bay from the door, men in the air and landing,
+## the run, the camera lifting to the battle's own view with the men's names
+## and rings) without a sound. False when there is no more to show: it is
+## back at its start then.
+func rehearse(i: int) -> bool:
+	if not playing or not held:
+		return false
+	var first := length
+	for m in _men:
+		first = minf(first, float(m.t_land))
+	var at := [T_DOWN - 0.3, T_DOWN + 0.5, first + 0.05, first + 0.6, lerpf(first, _t_rise, 0.6),
+		_t_rise + CAM_RISE * 0.5, length - 0.05]
+	if i > at.size():
+		return false
+	_quiet = true
+	if i < at.size():
+		_apply(float(at[i]))
+	else:
+		_rewind()
+	_quiet = false
+	return true
+
+
+## Go: the landing starts from its first frame.
+func release() -> void:
+	if held:
+		held = false
+		_rewind()
+
+
+# Back to the start, with nothing left of a rehearsal.
+func _rewind() -> void:
+	for m in _men:
+		var e: Dictionary = m.v
+		m.erase("foot")
+		m["lead"] = Vector3.ZERO
+		e.label.visible = false
+		e.ring.visible = false
+	_said.clear()
+	time = 0.0
+	_apply(0.0)
 
 
 ## The straps in her bay, as on the ride down (CineLaat.Straps keeps each in
@@ -810,8 +873,12 @@ func _make_dust() -> void:
 
 
 func _process(delta: float) -> void:
-	if not playing:
+	if not playing or held:
 		return
+	if not _sounding:
+		_sounding = true
+		Sfx.play("laat_pass", -3.0 + Sfx.duck(true))
+		_wind = Sfx.loop("gunship_ride", self, -30.0)
 	time += minf(delta, 0.05)
 	if time >= length:
 		_finish()
@@ -1070,7 +1137,8 @@ func _apply(t: float) -> void:
 	CineWeather.lights_frame(ship, t)
 	if not _said.has("lift") and t >= _t_lift:
 		_said["lift"] = true
-		Sfx.play("laat_pass", -6.0 + Sfx.duck(true))
+		if not _quiet:
+			Sfx.play("laat_pass", -6.0 + Sfx.duck(true))
 
 	# ---- the detachment
 	for m in _men:
@@ -1339,10 +1407,14 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			p += (m.lead as Vector3) * (1.0 - TrooperRig.ease(since, float(m.t_off), float(m.t_off) + 0.6))
 		if not _said.has(int(m.i)):
 			_said[int(m.i)] = true
-			Sfx.play_at("boots_land", node, -12.0 + Sfx.duck(true, true), 0.08)
-			view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 9, _kick, 0.55, 1.3, 0.9)
-			if style == "leap" or int(m.i) % 3 == 1:
-				view.grunt(m.u, "heave", -5.0)
+			if _quiet:
+				# (A rehearsal: a speck of the dust, so that has been drawn too.)
+				view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 1, _kick, 0.03, 0.1, 0.15)
+			else:
+				Sfx.play_at("boots_land", node, -12.0 + Sfx.duck(true, true), 0.08)
+				view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 9, _kick, 0.55, 1.3, 0.9)
+				if style == "leap" or int(m.i) % 3 == 1:
+					view.grunt(m.u, "heave", -5.0)
 
 	# A long-striding man ends on his right boot (see LUNGE): it stays where
 	# it is, and his hips go wherever that takes them as the stance comes in,
@@ -1472,6 +1544,9 @@ func _finish() -> void:
 		e.label.visible = true
 		e.ring.visible = true
 	_men.clear()
+	held = false
+	if current == self:
+		current = null
 	view.camera.fov = 45.0
 	view._update_camera()
 	finished.emit()

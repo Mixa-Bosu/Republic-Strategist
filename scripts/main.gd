@@ -556,7 +556,7 @@ func _drop_in(party: Array, where: String, begin: Callable, planet_id := "") -> 
 	if not ride:
 		begin.call()
 		return
-	loader.play(party, where, begin, CineWeather.look_for(planet_id))
+	loader.play(party, where, begin, CineWeather.look_for(planet_id), planet_id)
 
 
 func _travel() -> void:
