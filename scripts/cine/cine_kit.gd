@@ -87,6 +87,8 @@ uniform float energy = 1.0;
 uniform float stars = 1.0;
 uniform float turn = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
+// Tips the painting over, so its best part (or its dullest) can sit anywhere.
+uniform mat3 tilt = mat3(1.0);
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -99,7 +101,8 @@ void sky() {
 	float c = cos(turn);
 	float s = sin(turn);
 	d = vec3(c * d.x + s * d.z, d.y, -s * d.x + c * d.z);
-	vec2 uv = vec2(atan(d.x, -d.z) / TAU + 0.5, acos(clamp(d.y, -1.0, 1.0)) / PI);
+	vec3 e = tilt * d;
+	vec2 uv = vec2(atan(e.x, -e.z) / TAU + 0.5, acos(clamp(e.y, -1.0, 1.0)) / PI);
 	vec3 col = texture(pano, uv).rgb * energy * tint;
 	for (int layer = 0; layer < 2; layer++) {
 		float grid = layer == 0 ? 170.0 : 380.0;
@@ -466,6 +469,7 @@ static func set_power(g: MeshInstance3D, power: float) -> void:
 ## panoramas (assets/sky) with sharp stars over it.
 static func space_sky(env: Environment, sky_name := "galaxy", energy := 1.0, turn_deg := 0.0, stars := 1.0) -> void:
 	var m := shader_mat(SKY_SHADER, {"energy": energy, "turn": deg_to_rad(turn_deg), "stars": stars})
+	SpaceSkies.fit(m, sky_name)
 	var tex := SpaceSkies.texture(sky_name)
 	if tex:
 		m.set_shader_parameter("pano", tex)

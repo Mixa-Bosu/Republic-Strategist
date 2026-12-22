@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.71 (Dec 22): New skies for the space battles
+Casper: "search for skybox assets so that the space battles can be a bit more interesting".
+- **Six new skies, one matched to every world**, sharp in every direction as you turn round the battle, and in the arrival scenes too:
+  - Red storm clouds: Mustafar, Geonosis, Dathomir, Serenno, Raxus, Nar Shaddaa, Ord Mantell.
+  - Violet spiral galaxies: Kamino, Christophsis, Mygeeto, Muunilinst, Cato Neimoidia, Lothal.
+  - Gold and violet cloud: Coruscant, Anaxes, Naboo, Corellia, Alderaan, Kuat, Dantooine, Bothawui.
+  - Teal and violet webs: Umbara, Felucia, Kashyyyk, Rodia, Ilum, Onderon, Toydaria, Ylesia.
+  - Orange and violet stars: Tatooine, Ryloth, Florrum, Utapau, Nal Hutta, Saleucami, Brentaal.
+  - Blue haze round the sun: Mandalore, Carida, Chandrila, Etti IV.
+- Each sky is turned so its best part hangs beside the planet when a battle opens, and it is dim enough in battle that ships, bolts and name tags stand out. The arrival scenes show it at full strength.
+- The old galaxy stays behind the story's own shots. The dev menu's **Sky** button has all nine, old and new.
+- All by Jungle Jim and Aliaksandr.melas on Sketchfab (CC BY 4.0); credits in the README.
+
 ## v0.70 (Dec 22): Missions, and battlefields two and a half times the size
 Casper's pick for the ground battles: "Bigger maps and missions".
 - **Every ground fight is about something**, and the landing screen says what before anyone goes down. The box at the top left keeps count of it.

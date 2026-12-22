@@ -1,8 +1,10 @@
 # Skies
 
 Panoramas (2048 x 1024, equirectangular) made from cube-face skyboxes on
-[OpenGameArt](https://opengameart.org). Used by `scripts/space/space_skies.gd`
-(space battles; `gloomy.jpg` was Geonosis's sky until v0.62 and is spare now).
+[OpenGameArt](https://opengameart.org). They stood
+behind the space battles from v0.34 until the skies below took over;
+`scripts/space/space_skies.gd` keeps the galaxy for the story's shots and all
+three for the dev menu (`gloomy.jpg` was Geonosis's sky until v0.62 and is spare now).
 
 | File | Skybox | Author | Licence |
 | --- | --- | --- | --- |
@@ -41,3 +43,26 @@ Sky photos from [Poly Haven](https://polyhaven.com),
 - Changes: the upper half of the 4k HDR only, the sun turned to the middle
   column, the brightest parts rolled off so it fits in a JPEG. Each world
   colours its own in the shader.
+
+## Space battle skies (v0.71)
+
+Panoramas from [Sketchfab](https://sketchfab.com), all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+used by `scripts/space/space_skies.gd` behind the space battles and the space
+cutscenes (4096 x 2048):
+
+| File | Skybox | Author | Worlds |
+| --- | --- | --- | --- |
+| `goldcloud.jpg` | [Alien Space Nebula 1 (Skybox)](https://sketchfab.com/3d-models/alien-space-nebula-1-skybox-4a4e7aec37c04320a09ac4c7434b8810) | [Jungle Jim](https://sketchfab.com/jungle_jim) | Naboo, Coruscant, Anaxes and the other core worlds |
+| `webs.jpg` | [Alien Space Nebula 2 (Skybox)](https://sketchfab.com/3d-models/alien-space-nebula-2-skybox-a1c688c6e8164fd4ad5a7e56047e8b50) | [Jungle Jim](https://sketchfab.com/jungle_jim) | Umbara, Felucia, Kashyyyk and the other wild worlds |
+| `storm.jpg` | [Nebula skybox 16k](https://sketchfab.com/3d-models/nebula-skybox-16k-0d1e380993a842e6a0111f09c5cb6bdc) | [Jungle Jim](https://sketchfab.com/jungle_jim) | Mustafar, Geonosis, Dathomir and the other Separatist strongholds |
+| `spiral.jpg` | [Space nebula HDRI panorama 360 skydome](https://sketchfab.com/3d-models/space-nebula-hdri-panorama-360-skydome-99bbafab741e406593796cc77b357b2a) | [Aliaksandr.melas](https://sketchfab.com/alexandr.melas) | Kamino, Christophsis, Mygeeto, Muunilinst |
+| `embers.jpg` | [Starry galaxy sky HDRi background photosphere](https://sketchfab.com/3d-models/starry-galaxy-sky-hdri-background-photosphere-e85426f6c246446a87c01e3f8357d98d) | [Aliaksandr.melas](https://sketchfab.com/alexandr.melas) | Tatooine, Ryloth, Utapau and the other desert worlds |
+| `bluehaze.jpg` | [Nebula space HDRi background photosphere](https://sketchfab.com/3d-models/nebula-space-hdri-background-photosphere-38e96b59f24345d9a757030eadc92bac) | [Aliaksandr.melas](https://sketchfab.com/alexandr.melas) | Mandalore, Carida, Chandrila |
+
+- Changes: the picture taken off the model's sphere and resized, the haze
+  between the clouds darkened and the brightest parts rolled off, so ships and
+  bolts stand out; colours toned down a little. The gold cloud's two ends were
+  matched where they join, and the blue haze's sun, burnt out to flat white,
+  was given a glow that builds to its middle.
+- Which world gets which sky is the `worlds` list in `space_skies.gd`; `at`
+  and `to` say which spot of the picture hangs where.
