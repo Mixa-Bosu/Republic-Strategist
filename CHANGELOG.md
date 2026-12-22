@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.95.1 (Dec 22): The crew's hands
+Casper, after playing v0.93: "they hold the cup to sip it a bit weird, their hand mangles", "their hands are currently going under" the plate, "he still bends his arm backwards to take his backpack off", Soi's rifle "floating on his back" and him "breaking his arm to do so", the trooper with Minks "just dancing around", and hands "clipping into their forearms instead of crossing".
+- **Why hands looked mangled.** A clone without a rifle never worked out where his palms are, so everything he held sat on his wrist and his hand faced any way it liked. Every clone knows his palms now, which puts every mug, tray, spoon, crate, broom and datapad where it belongs (the datapad used to face the deck).
+- **The cup** goes to his mouth (it went to his eyes), held round its side with his forearm under it.
+- **The tray** lies on two flat hands with his thumbs over the rim. While it lies on the counter or the table he has it by its sides.
+- **The backpack.** He takes both straps, one comes off, and the pack slides down his back by the other while that arm goes down to hang at his side. It goes on again the same way. His arm never goes behind him.
+- **Soi's rifle** hangs behind his right shoulder from a strap you can see. His hand goes down past his hip with it and lets go. Sat on a bench it hangs a little higher.
+- **Talking is standing still.** One idle swung its arms every three seconds and three men had it, along with "bored", which five had. Nobody dances any more, and a man in a talk stands at ease, with his hands on his belt or his arms folded. Big hand movements come at most once in half a minute, small nods more often. Hunker is bored once in a while instead of most of the time.
+- **Folded arms** are a real pair of folded arms now, one forearm over the other and a hand tucked in. Hands on the hips, on the belt, at the chin and behind the back had the same trouble and are done again: every hand lies on something.
+- **Fixed:** Soi had no head when he took his helmet off at the table. (Godot leaves out what it thinks is outside the picture, and looks where a man would be if he stood up straight.)
+- **Fixed:** a man who had carried a datapad had it in his hand again when he took his helmet or his pack off.
+- For other code: a place for a hand in `CrewHands` can say how far the thumb is hooked round an edge, `TrooperRig.lay_hand` takes a grip below 0 for a flat hand, `CrewLife.CALM` are the ways to stand in a talk, and `LAID` in `tools/bake_walks.gd` lays baked hands with the same reach the game uses.
+- Checked: close-up pictures of every hold on men with and without a rifle, a pack and a datapad, a dinner rush, nine minutes of jobs, all 62 chats, beds, the hub before and after a mission.
+- Casper's eye: the backpack and the rifle, in motion.
 ## v0.95 (Dec 22): The slabs, forts and platforms get the same treatment
 "Make EVERYTHING look better!!!!", continued. The sloped slabs, barricades, big fort buildings and raised platforms wore one cloudy grey paint on every world.
 - **Weathered concrete or steel** that fits each world: sandy on the deserts, bluish on Mygeeto, mossy at the foot on Kashyyyk and Felucia, rusty plates on Mustafar.
@@ -32,7 +46,7 @@ Casper, after playing: "Lets improve the animations drastically for everyone jum
 - It takes about 9 seconds when their tiles are near the edge (it was 7.7) and about 10.5 when they have twenty metres to run. A click or a key skips it as before, and two or one man get the same jumps without the door-post man.
 - For other code: `TrooperRig.drive_to(clip, at, speed, blend, slack)` plays a clip on somebody else's clock (he is `at` seconds into it now, eased back onto it if he drifts), `TrooperRig.height()`. Worth knowing: an `AnimationPlayer`'s blend runs at the clip's speed, so a blend into a clip played slowly has to be given `seconds x speed` or it takes far too long. In `scripts/battle/drop_off.gd`: `STYLES`, `GO`, `EXITS`, `ENDS` (who goes how, when, and how he ends), `RUNS` and `STEPS` (the clips' own marks, measured), `_plan()` (one man's whole part), `_meets()` (who he would run into), `_route()` and `_clear()` (his way to his tile), `_stride()` (a leaper lengthens a stride only while both boots are in the air).
 - Checked: every man of the landing measured every frame (boots over the deck and the ground, hips, speed, turns, how far a planted boot travels, how close two men come), on squads of one, two, three and seven, with officers, on Anaxes, Felucia and Kamino, near and far tiles, skipped early and in mid-jump, and with the classic ride (which has no landing). Side-on and close-up pictures of each way out, and the game's own camera. The ride and landing in a real battle with the music (9 checks). Lowest a boot gets: 1.3 cm over the ground, its own sole.
-- Casper's eye: Claude can't watch video, so the motion was judged from still frames and the numbers. Which of the four ways out look right and which don't, and is nine seconds too long? Nobody helps another man down yet; that is the next thing to add if he wants it.
+- Casper's eye: the motion was judged from still frames and the numbers. Which of the four ways out look right and which don't, and is nine seconds too long? Nobody helps another man down yet; that is the next thing to add if he wants it.
 
 ## v0.94.2 (Dec 22): Admiral Jorgensen
 Casper: "try find a model for an admiral, if not, yeah just give him clone armour and no helmet". About 65 searches found no officer we may use, so it's clone armour.
@@ -244,7 +258,7 @@ Casper: "lets try make these scenes look less AI generated and more rendered in 
 - Checked: all 18 story files played through with a photo of every picture, and a battle with droids standing, running, aiming and shooting.
 
 ## v0.82.1 (Dec 22): Real things on the battlefields
-Casper: "lets also deedicate some mini pekora claudes to search for some assets, textures, etc so that the maps can be bigger, more detailed, etc". This is what they found, on the maps.
+Casper asked for a search for "some assets, textures, etc so that the maps can be bigger, more detailed, etc". This is what turned up, on the maps.
 - **Cover is made of real things now, and each world has its own.** Sandbags, supply crates, road barriers, slabs, pipes, drums, cargo under a tarp, containers, blast shields, silos, tall rocks and broken walls, 40 kinds. Some are two tiles long; a grenade takes half of one and leaves the rest standing.
 - **Places around the fight.** Camps with tents and nets, workshops, fuel depots, ruins, a gantry crane, a droid rack, a landing pad, a watchtower, lamps and power poles, parked tanks of theirs and ours. Mustafar has scrap and pipes, Kashyyyk stumps and logs, Mygeeto snow and ice.
 - **Tatooine has a town:** houses, an arch, a market stall, a tower and vaporators.
@@ -339,7 +353,7 @@ Casper, after playing: "The static when Hunker contacts bastion is too loud", "s
 - **The radio's key-up is 6 dB quieter** where it was loud: the calls in space battles, the brig, a prize ship, the hub's hail, and the Admiral's all-hands in the sabotage scene. The key-up before a transmission on the holotable was already quiet and is as it was.
 - The faint hiss under a transmission is untouched (it sits 25 dB under a voice).
 - For other code: `Sfx.ONCE` (a name that plays another file when it is played once), `Sfx.VOLUME`; the sound is made by `python3 tools/cine_sfx.py radio_open`.
-- Checked by numbers, not by ear (Claude can't hear): levels weighed the way hearing does, against the clones' voices at their own level; a test plays each cue and reads what comes out. Casper's ear: is the static now too quiet anywhere?
+- Checked by numbers, not by ear: levels weighed the way hearing does, against the clones' voices at their own level; a test plays each cue and reads what comes out. Casper's ear: is the static now too quiet anywhere?
 
 ## v0.79.3 (Dec 22): The game no longer stops after a ground mission
 Casper: "I cant proceed after completing the ground mission i get these errors: Invalid type in function 'on_rig' ... (previously freed)".

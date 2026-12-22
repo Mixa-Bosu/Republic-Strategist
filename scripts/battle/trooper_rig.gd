@@ -159,6 +159,8 @@ var gun_rest = null
 ## Both hands are needed for something else: his rifle hangs at his side on
 ## its sling (0 in his hands, 1 on the sling; v0.78.2).
 var slung := 0.0
+var slung_up := 0.0                                # metres higher, for a bench under him
+const BENDS := 0.7                                 # metres his meshes may be off where he'd stand up straight
 const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
 const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
 var _sling: Array[MeshInstance3D] = []             # the strap it hangs by, in three straight bits
@@ -296,12 +298,14 @@ func _ready() -> void:
 			_leg[s] = {"a": hip.distance_to(knee), "b": knee.distance_to(ankle), "ankle": ankle, "toe": toe, "hip": hip,
 				"side": signf(hip.x) if absf(hip.x) > 0.0001 else (1.0 if s == "l" else -1.0)}
 		_hip_width = ((_leg.l.hip as Vector3) - (_leg.r.hip as Vector3)).length()
+	_find_fingers()                # (lay_hand needs his palms, rifle or no rifle)
 	if armed:
 		_add_blaster()
 	_make_fists()
 	if anim_set != "":
 		_setup_player()
 	KamaCloth.dress(self)
+	lies_down(0.0)
 	_ready_done = true
 
 
@@ -358,7 +362,7 @@ func hold_still() -> void:
 ## table); everyone else plays Casper's unarmed idle. Casper (Dec 18, v0.36):
 ## no code poses there, Rook included, just the idle clips.
 const STAGE := {
-	"hunker": {"cycle": [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]},
+	"hunker": {"cycle": [["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]]},
 }
 
 
@@ -461,10 +465,11 @@ func worn_at(thing: Node3D, part: String) -> Transform3D:
 
 ## Godot looks for his meshes where they'd be if he stood up straight, and
 ## leaves out what isn't in the picture there: a man flat on his back loses his
-## head when you look down at him. `metres` is how far off they may be.
+## head when you look down at him, and Soi lost his sat over his dinner.
+## `metres` is how far off they may be; never less than a man who bends.
 func lies_down(metres: float) -> void:
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).extra_cull_margin = metres
+		(mi as MeshInstance3D).extra_cull_margin = maxf(metres, BENDS)
 
 
 ## From his model as it stands at rest to where a bone has carried it (world).
@@ -1582,7 +1587,8 @@ func _make_fists() -> void:
 		_fist_shut[s] = shut
 
 
-## Close a hand round something: 0 = as the model holds it, 1 = a fist.
+## Close a hand round something: 0 = as the model holds it (a little curled),
+## 1 = a fist, a little below 0 = held out flat.
 ## `point` holds the index finger out of it (1 = straight), to press a button.
 ## `hook` (0 to 1) swings the thumb out of the palm instead of closing it
 ## with the fingers: a hand flat on a door, its thumb round the door's edge.
@@ -1595,7 +1601,7 @@ func _grip(s: String, amount: float, point := 0.0, hook := -1.0) -> void:
 		if hook >= 0.0 and hooked.has(i):
 			_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(hooked[i], clampf(hook, 0.0, 1.0)))
 			continue
-		var a := clampf(amount, 0.0, 1.0)
+		var a := clampf(amount, -0.4, 1.0)
 		if point > 0.0 and index.has(i):
 			a *= 1.0 - clampf(point, 0.0, 1.0)
 		_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(_fist_shut[s][i], a))
@@ -1901,7 +1907,7 @@ func _place_gun() -> void:
 		var k := _height / 1.8
 		var sh := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin
 		var hung := Basis.looking_at(turned * SLUNG_WAY.normalized(), turned * Vector3.LEFT)
-		var there := Transform3D(hung, sh + turned * SLUNG_AT * k - hung * _grip_at)
+		var there := Transform3D(hung, sh + turned * SLUNG_AT * k + Vector3(0, slung_up, 0) - hung * _grip_at)
 		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
 		if slung > 0.6 and _gun.visible:
 			var top := sh + chest * Vector3(0.065, 0.095, -0.02) * k

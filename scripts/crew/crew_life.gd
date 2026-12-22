@@ -34,30 +34,36 @@ const MEN := {
 		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true, "wakeful": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["walk/reading", "gest/idle_neutral", "melee/idle", "walk/chin"],
 		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5}, "stay": [70.0, 160.0]},
-	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy", "melee/look", "gest/idle_happy2", "walk/hips"],
+	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy2", "melee/look", "unarmed_idle", "walk/hips"],
 		"rooms": {}, "stay": [70.0, 160.0], "follows": "pike"},
 	"rook": {"gait": "prowl", "pace": 1.24, "stands": ["walk/folded", "gest/weight_shift", "melee/look2", "walk/belt"],
 		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6}, "jobs": ["push_ups", "jacks"], "stay": [90.0, 200.0]},
 	"crowe": {"gait": "slouch", "pace": 1.04, "stands": ["gest/idle_neutral", "walk/folded", "melee/look", "walk/belt"],
 		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8}, "jobs": ["push_ups", "guitar", "haul"], "stay": [80.0, 180.0]},
-	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "gest/idle_happy", "walk/hips"],
+	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "melee/idle", "walk/hips"],
 		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8}, "jobs": ["dance", "push_ups", "jacks", "haul"], "stay": [40.0, 110.0]},
 	"looker": {"gait": "swagger", "pace": 1.06, "stands": ["walk/hips", "melee/look2", "walk/belt", "walk/chin"],
 		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4}, "jobs": ["wipe", "stretch", "haul"], "stay": [70.0, 170.0]},
-	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "bored", "gest/weight_shift", "walk/chin"],
+	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "melee/idle", "gest/weight_shift", "walk/chin"],
 		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0, "reactor": 0.8, "hangar": 0.8, "cockpit": 0.4}, "jobs": ["hammer", "guitar", "sweep"], "stay": [70.0, 170.0]},
 	"halves": {"gait": "plain", "pace": 1.2, "stands": ["melee/look", "gest/idle_neutral", "unarmed_idle", "walk/folded"],
 		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "jobs": ["sweep", "jacks", "push_ups"], "stay": [80.0, 180.0]},
-	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "bored", "walk/belt"],
+	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "gest/idle_neutral", "walk/belt"],
 		"rooms": {"mess": 5.0, "bunk": 1.5}, "jobs": ["sweep", "dance", "stretch"], "stay": [100.0, 220.0]},
-	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["bored", "walk/reading", "gest/weight_shift", "walk/chin"],
+	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["unarmed_idle", "walk/reading", "gest/weight_shift", "walk/chin"],
 		"rooms": {"hangar": 5.0, "reactor": 1.5, "bunk": 0.8, "mess": 0.6}, "jobs": ["fix", "hammer", "haul", "wipe"], "stay": [50.0, 120.0]},
-	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "gest/idle_happy", "bored"],
+	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "unarmed_idle", "walk/hips"],
 		"rooms": {"reactor": 4.0, "hangar": 0.6, "bunk": 0.8, "med": 0.5, "mess": 0.6}, "jobs": ["fix", "wipe"], "stay": [50.0, 130.0]},
 }
 
 ## The two piles of crates in the hangar, one of them by the gunship's door.
 const PILES := ["the crates", "the crates by the gunship"]
+
+## How a man stands while he talks to somebody or listens (Casper: "it makes
+## more sense for them to just stand normally talking"). Nobody has
+## gest/idle_happy any more: it swings its arms every three seconds and looks
+## like a dance.
+const CALM := ["unarmed_idle", "gest/idle_neutral", "gest/weight_shift", "walk/at_ease", "walk/hips", "walk/belt", "walk/folded"]
 
 ## At most this many of the hub's clones are walking at once.
 const WALKERS := 3

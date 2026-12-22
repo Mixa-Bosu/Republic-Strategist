@@ -51,7 +51,7 @@ const WALKS := {
 ## Standing about with something to do with his hands, off his idle clips.
 const STANDS := {
 	"at_ease": {"body": "gest/idle_neutral", "hands": "behind"},
-	"folded": {"body": "gest/weight_shift", "hands": "folded"},
+	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
 	"reading": {"body": "gest/idle_happy2", "hands": "pad", "head": 17.0},
 	"hips": {"body": "gest/idle_happy2", "hands": "hips"},
 	"chin": {"body": "gest/weight_shift", "hands": "chin", "head": 6.0},
@@ -64,16 +64,27 @@ const LOWER := ["Pelvis", "L_Thigh", "R_Thigh", "L_Calf", "R_Calf", "L_Foot", "R
 const SPINE := ["Spine", "Spine1", "Spine2", "Spine4"]
 ## Where his arms point (his own space, x out to the side): upper arm, forearm.
 const HANDS := {
-	"behind": {"l": [Vector3(0.2, -1, -0.46), Vector3(-1, -0.12, -0.24)], "r": [Vector3(0.2, -1, -0.46), Vector3(-1, 0.02, -0.3)]},
-	"pad": {"l": [Vector3(0.2, -1, 0.2), Vector3(-0.42, 0.22, 1)]},
-	"folded": {"l": [Vector3(0.24, -1, 0.42), Vector3(-1, 0.2, 0.42)], "r": [Vector3(0.24, -1, 0.5), Vector3(-1, 0.34, 0.5)]},
-	"hips": {"l": [Vector3(0.75, -1, -0.32), Vector3(-0.85, -0.42, 0.5)], "r": [Vector3(0.75, -1, -0.32), Vector3(-0.85, -0.42, 0.5)]},
-	"chin": {"l": [Vector3(0.2, -1, 0.42), Vector3(-1, 0.12, 0.5)], "r": [Vector3(0.06, -1, 0.62), Vector3(-0.3, 1, 0.36)]},
-	"belt": {"l": [Vector3(0.42, -1, -0.12), Vector3(-0.62, -0.62, 0.62)], "r": [Vector3(0.42, -1, -0.12), Vector3(-0.62, -0.62, 0.62)]},
 	"console": {"l": [Vector3(0.2, -1, 0.34), Vector3(-0.2, -0.02, 1)], "r": [Vector3(0.2, -1, 0.42), Vector3(-0.14, -0.06, 1)]},
 	"carry": {"l": [Vector3(0.22, -1, 0.3), Vector3(-0.1, 0.08, 1)], "r": [Vector3(0.22, -1, 0.3), Vector3(-0.1, 0.08, 1)]},
 }
+## Hands that lie on something of his own (Casper on the first folded arms:
+## "their hands are clipping into their forearms instead of crossing"). Where
+## each palm is as he stands at rest, the way its fingers point, the way it
+## faces, where the elbow points, how far it's shut, and the bone it goes
+## with. x is out to the side. "elbow" is under the other arm's elbow.
+const LAID := {
+	"behind": {"l": [Vector3(-0.01, 0.99, -0.13), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, -0.35), 0.35, "Spine1"],
+		"r": [Vector3(-0.03, 0.98, -0.175), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, -0.35), 0.6, "Spine1"]},
+	"hips": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"],
+		"r": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
+	"belt": {"l": [Vector3(0.11, 1.05, 0.225), Vector3(-0.35, -0.9, 0), Vector3(0, 0, -1), Vector3(1, -0.2, -0.3), 0.35, "Pelvis"],
+		"r": [Vector3(0.11, 1.05, 0.225), Vector3(-0.35, -0.9, 0), Vector3(0, 0, -1), Vector3(1, -0.2, -0.3), 0.35, "Pelvis"]},
+	"pad": {"l": [Vector3(0.08, 1.14, 0.37), Vector3(-0.5, 0.25, 0.8), Vector3(0.0, 0.85, -0.5), Vector3(0.45, -1, -0.25), -0.35, "Spine4"]},
+	"chin": {"r": [Vector3(0.01, 1.45, 0.24), Vector3(-0.4, 0.85, 0.1), Vector3(-0.1, 0.2, -1), Vector3(0.25, -1, 0.35), 0.6, "Spine4"],
+		"l": ["elbow", Vector3(-1, 0.05, 0.25), Vector3(0, 1, 0), Vector3(0.4, -1, -0.1), 0.3, "Spine4"]},
+}
 
+var _rig: TrooperRig
 var _sk: Skeleton3D
 var _b: Basis               # skeleton to his own space (x left, y up, z ahead)
 var _xf: Transform3D
@@ -90,6 +101,7 @@ func _ready() -> void:
 	var rig := TrooperRig.create(1.8, Color.WHITE, "clone_unassigned:" + Bodygroups.encode(Bodygroups.of({"rank": "private"})), false)
 	add_child(rig)
 	await get_tree().process_frame
+	_rig = rig
 	_sk = rig.find_children("*", "Skeleton3D", true, false)[0]
 	_xf = rig.global_transform.affine_inverse() * _sk.global_transform
 	_b = _xf.basis.orthonormalized()
@@ -357,7 +369,7 @@ func _walk(more: Dictionary) -> Array:
 			break
 		lift -= maxf(short, 0.004)
 	if w.has("hands"):
-		_hands(frames, HANDS[w.hands], String(w.hands))
+		_hold(frames, String(w.hands))
 	print("   hips %.3f of %.3f" % [top + lift, top])
 	return _bake(frames, float(w.secs))
 
@@ -413,7 +425,15 @@ func _stand(w: Dictionary) -> Animation:
 		if w.has("head"):
 			_turn(p, "Head1", Quaternion(Vector3.RIGHT, deg_to_rad(float(w.head))))
 		frames.append(p)
-	_hands(frames, HANDS[w.hands], String(w.hands))
+	if w.has("arms"):
+		# (another clip's arms, as they lie on his chest there)
+		var from := _pose(_clip(w.arms), 0.0)
+		for bone in from:
+			if ["Clavicle", "UpperArm", "Forearm", "Hand", "Finger"].any(func(k): return String(bone).contains(k)):
+				for p in frames:
+					p[bone] = from[bone]
+	else:
+		_hold(frames, String(w.hands))
 	# At a console his hands work the keys in bursts, one and then the other.
 	for f in frames.size():
 		var u := TAU * f / float(frames.size())
@@ -423,6 +443,41 @@ func _stand(w: Dictionary) -> Animation:
 				_turn(frames[f], e[0], Quaternion(Vector3.RIGHT, deg_to_rad(k * sin(u * float(e[2])))))
 				_turn(frames[f], e[0], Quaternion(Vector3.UP, deg_to_rad(k * 0.8 * sin(u * 5.0 + float(e[1])))))
 	return _bake(frames, body.length)[0]
+
+
+func _hold(frames: Array, what: String) -> void:
+	if LAID.has(what):
+		_lay(frames, LAID[what])
+	else:
+		_hands(frames, HANDS[what], what)
+
+
+## Hands laid on himself, by the same reach the game uses, every frame.
+func _lay(frames: Array, to: Dictionary) -> void:
+	for p in frames:
+		var g := _solve(p)
+		for i in _names.size():
+			_sk.set_bone_pose_rotation(i, p.get(_names[i], (_rests[i] as Transform3D).basis.get_rotation_quaternion()))
+		_sk.set_bone_pose_position(_i["Pelvis"], p.pos)
+		for s in to:
+			var e: Array = to[s]
+			var side := 1.0 if s == "l" else -1.0
+			var i: int = _i[e[5]]
+			var moved := _xf * (g[i] as Transform3D) * _sk.get_bone_global_rest(i).affine_inverse() * _xf.affine_inverse()
+			var b := moved.basis.orthonormalized()
+			var v := []
+			for k in [1, 2, 3]:
+				v.append(b * ((e[k] as Vector3) * Vector3(side, 1, 1)).normalized())
+			var at: Vector3
+			if e[0] is String:
+				var o := "R" if s == "l" else "L"
+				at = _xf * _sk.get_bone_global_pose(_i[o + "_Forearm"]).origin + b * Vector3(0.0, -0.075, 0.02)
+			else:
+				at = moved * ((e[0] as Vector3) * Vector3(side, 1, 1))
+			_rig.lay_hand(s, _rig.global_transform * at, v[0], v[1], v[2], e[4])
+		for bone: String in _i:
+			if ["UpperArm", "Forearm", "Hand", "Finger"].any(func(k): return bone.contains(k)) and (bone.begins_with("L_") and to.has("l") or bone.begins_with("R_") and to.has("r")):
+				p[bone] = _sk.get_bone_pose_rotation(_i[bone])
 
 
 ## His hands stay put while he walks, going with his chest.
@@ -440,9 +495,8 @@ func _hands(frames: Array, to: Dictionary, what: String) -> void:
 		var fo: Vector3 = to[s][1]
 		_aim(p, S + "_UpperArm", S + "_Forearm", Vector3(up.x * side, up.y, up.z))
 		_aim(p, S + "_Forearm", S + "_Hand", Vector3(fo.x * side, fo.y, fo.z))
-		if what == "pad" or what == "carry":
-			# Palm turned up under it (pad), or in towards it.
-			_roll_palm(p, S, Vector3(0, 1, 0) if what == "pad" else Vector3(-side, 0.4, 0))
+		if what == "carry":
+			_roll_palm(p, S, Vector3(-side, 0.4, 0))   # (in towards it)
 		for bone in [S + "_Clavicle", S + "_UpperArm", S + "_Forearm", S + "_Hand"]:
 			held[bone] = p[bone]
 		for q in frames:

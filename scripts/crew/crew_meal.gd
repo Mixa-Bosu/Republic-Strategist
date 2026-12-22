@@ -18,16 +18,17 @@ enum {TAKE, SERVE, CARRY, DROP, DOWN, PACK_OFF, HAT_OFF, EAT, HAT_ON, PACK_ON, U
 const SECS := {TAKE: 3.4, SERVE: 3.9, DROP: 1.4, DOWN: 0.8, PACK_OFF: 2.7, HAT_OFF: 1.8, HAT_ON: 1.6, PACK_ON: 2.7, UP: 0.85}
 const HELD := Vector3(0, 1.03, 0.36)         # a tray in both hands, standing
 const HELD_LOW := Vector3(0, 0.84, 0.4)      # and sitting
+const EDGE := Vector3(0.18, -0.018, -0.03)   # a palm under it, from its middle
 const TRAY_OUT := 0.44                       # how far ahead of him it is on the table
 const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his tray
-# His hand with the pack hung from it (v0.80.1, Casper: "when he takes his
-# backpack off he fucks up his arm and twists it backwards"): from the strap on
-# his chest out in front of him, round past his right side and down behind the
-# bench, his shoulders turning after it so his arm never goes behind them.
-const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.48, 1.04, 0.32), Vector3(-0.64, 0.74, 0.02), Vector3(-0.45, 0.5, -0.36)]
-const PACK_AT := Vector3(-0.45, 0, -0.44)    # and where it stands on the deck
+# His right hand with a strap of his pack in it (Casper: "he still bends his
+# arm backwards to take his backpack off"): from his chest out over his
+# shoulder and down till his arm hangs at his side. It never goes behind him,
+# the pack does: it slides down his back and stands on the deck.
+const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.34, 0.95, 0.24), Vector3(-0.44, 0.72, 0.1), Vector3(-0.4, 0.46, -0.06)]
+const PACK_AT := Vector3(-0.34, 0, -0.46)    # and where it stands on the deck
 const PACKED := 2.1                          # seconds until it's on his back again
-const MOUTH := Vector3(0, 1.595, 0.125)      # as his model stands at rest
+const MOUTH := Vector3(0, 1.54, 0.155)      # as his model stands at rest
 const BITES := 14.0
 const BITE := 2.3
 const DRINK := 2.6
@@ -190,8 +191,8 @@ func tick(delta: float) -> bool:
 	lean = lerpf(lean, to, 1.0 - exp(-5.0 * delta))
 	var p := _off() if phase in [PACK_OFF, PACK_ON] else 0.0
 	var after := smoothstep(0.25, 0.85, p) * (1.0 - smoothstep(2.05, 2.6, t) if phase == PACK_OFF else smoothstep(0.0, 0.5, t))
-	swing = -0.62 * after
-	dip = -0.2 * after * smoothstep(0.55, 1.0, p)
+	swing = -0.22 * after
+	dip = -0.13 * after * smoothstep(0.55, 1.0, p)
 	if m.rig != null and not m.rig.is_visible_in_tree():
 		_things(m.rig.global_transform)   # (nobody's bones move behind a shut door)
 	return false
@@ -395,7 +396,7 @@ func _things(me: Transform3D) -> void:
 		var tip := 0.75 * (_ease(_drink, 0.95, 1.4) - _ease(_drink, 1.6, 1.95))
 		var b := me.basis.orthonormalized() * Basis(Vector3.RIGHT, -tip - 0.1)
 		var there := Transform3D(b, _mouth(me) - b * Vector3(0, 0.088, -0.036))
-		mug = _mix(mug, there, _ease(_drink, 0.45, 1.05) - _ease(_drink, 1.75, 2.35))
+		mug = _mix(mug, there, _sip())
 	_bowl.global_transform = bowl
 	_mug.global_transform = mug
 	_spoon.global_transform = _spoon_at(me, bowl)
@@ -458,11 +459,9 @@ func _pack_at(me: Transform3D) -> Transform3D:
 		return down
 	var p := _off()
 	var worn: Transform3D = m.body.worn(_pack, "back") if m.body != null else m.rig.worn_at(_pack, "back")
-	var hung := Transform3D(b * Basis(Vector3.UP, lerpf(-0.7, 0.3, p)), me * _way(p) - Vector3(0, _grip_y(), 0))
-	var k := smoothstep(0.0, 0.5, p)
-	var x := worn.interpolate_with(hung, k)
-	x.origin += b * Vector3(-0.16, 0.0, -0.13) * sin(PI * k)   # (round his ribs, not through them)
-	return x.interpolate_with(down, smoothstep(0.88, 1.0, p))
+	var x := worn.interpolate_with(down, smoothstep(0.1, 0.95, p))
+	x.origin = worn.origin.bezier_interpolate(worn.origin + b * Vector3(-0.03, -0.04, -0.16), down.origin + Vector3(0, 0.35, 0) - b.z * 0.06, down.origin, p)
+	return x
 
 
 ## How far off his back his pack is: 0 still on it, 1 on the deck.
@@ -472,13 +471,6 @@ func _off() -> float:
 
 static func _way(p: float) -> Vector3:
 	return (PACK_WAY[0] as Vector3).bezier_interpolate(PACK_WAY[1], PACK_WAY[2], PACK_WAY[3], p)
-
-
-## How high up his pack he has hold of it.
-func _grip_y() -> float:
-	var size: Vector3 = _pack.get_meta("size")
-	# (a comm box by the box, not by its aerial)
-	return size.y * 0.5 if size.x < 0.2 else minf(0.42, size.y * 0.94)
 
 
 # ---------------------------------------------------------------- his hands
@@ -544,12 +536,13 @@ func pose(delta: float) -> void:
 			else:
 				_hands.on("r", "rest", _rest(-1.0), 0.5)
 			if _drink >= 0.0 and _drink < 2.35:
-				_hands.on("l", "mug", _side(inv * _mug.global_transform, 1.0, 0.04, 0.045), 0.42)
+				_hands.on("l", "mug", _on_mug(inv), 0.42)
 			elif _talks() and _bite < 0.0:
 				_hands.free_up(["l"])
 			else:
 				_hands.on("l", "rest", _rest(1.0), 0.5)
-	_hands.apply(m.rig, delta, {"hat": Vector3(0.9, -0.3, 0.25), "strap": Vector3(0.45, -1.0, 0.1), "pack": Vector3(0.55, -0.6, -0.55)})
+	_hands.apply(m.rig, delta, {"hat": Vector3(0.9, -0.3, 0.25), "strap": Vector3(0.45, -1.0, 0.1), "rest": Vector3(0.5, -0.75, -0.45), "pack": Vector3(0.45, -1.0, 0.1).slerp(Vector3(0.4, -0.35, -0.85), smoothstep(0.1, 0.6, _off())),
+		"mug": Vector3(0.85, -0.45, -0.3).slerp(Vector3(0.35, -1.0, 0.2).normalized(), _sip())})
 
 
 func _both_on_tray(inv: Transform3D, takes: float) -> void:
@@ -557,15 +550,45 @@ func _both_on_tray(inv: Transform3D, takes: float) -> void:
 	_hands.on("r", "tray", _edge(inv, -1.0), takes)
 
 
-## Under the edge of his tray, side 1 for his left.
+## Flat under the edge of his tray, his thumb over the rim (Casper: "Clones
+## hold their plate just a tad weird, their hands are currently going under").
+## Side 1 for his left.
 func _edge(inv: Transform3D, side: float) -> Array:
 	var x := inv * _tray.global_transform
-	return [x * Vector3(0.195 * side, -0.006, -0.03), x.basis * Vector3(-0.3 * side, 0.0, 0.95), x.basis * Vector3(0.12 * side, 1.0, 0), 0.4]
+	var k := _rests()
+	return [x * Vector3(EDGE.x * side, EDGE.y, EDGE.z).lerp(Vector3(0.216 * side, 0.02, EDGE.z), k),
+		x.basis * Vector3(-0.3 * side, -0.2, 0.93).lerp(Vector3(0.05 * side, -0.3, 0.95), k),
+		x.basis * Vector3(-0.1 * side, 1.0, 0.2).slerp(Vector3(-1.0 * side, 0.1, 0.03).normalized(), k), -0.25, lerpf(0.8, 0.3, k)]
+
+
+## Is his tray lying on something (1), so that he has it by its sides?
+func _rests() -> float:
+	match phase:
+		TAKE: return 1.0 - _ease(t, 2.7, 3.0)
+		SERVE: return _ease(t, 0.15, 0.45) - _ease(t, 3.15, 3.45)
+		DROP: return _ease(t, 0.15, 0.45)
+		DOWN: return _ease(t, 0.35, 0.65)
+		UP: return 1.0 - _ease(t, 0.2, 0.5)
+	return 0.0
 
 
 ## Round the side of a bowl or a mug.
 static func _side(x: Transform3D, side: float, r: float, y: float) -> Array:
 	return [x.origin + Vector3(r * side, y, -0.012), Vector3(-0.35 * side, -0.1, 0.93), Vector3(-1.0 * side, 0, -0.2), 0.5]
+
+
+## Round his mug: from the side on the table, and as he lifts it his forearm
+## comes up under it, his fingers round the front of it.
+func _on_mug(inv: Transform3D) -> Array:
+	var x := inv * _mug.global_transform
+	var k := _sip()
+	var palm := Vector3(-1.0, 0, -0.2).normalized().slerp(Vector3(-0.8, 0, -0.6), k)
+	return [x * Vector3(0, 0.045, 0) - palm * 0.041, Vector3(-0.35, -0.1, 0.93).normalized().slerp(Vector3(-0.53, 0.45, 0.72).normalized(), k), palm, 0.72]
+
+
+## How far up to his mouth his mug is.
+func _sip() -> float:
+	return _ease(_drink, 0.45, 1.05) - _ease(_drink, 1.75, 2.35) if _drink >= 0.0 else 0.0
 
 
 ## A hand on the table by his tray.
@@ -587,11 +610,12 @@ func _on_hat(inv: Transform3D, side: float) -> Array:
 	return [x * Vector3(size.x * 0.47 * side, size.y * 0.4, 0.02), Vector3(-0.1 * side, 0.6, 0.55), Vector3(-1.0 * side, 0, 0), 0.12]
 
 
-## His fist round the strap of it, his palm to his side all the way.
+## His fist round the strap of it: up at his chest, ahead as it passes his
+## ribs, down when his arm hangs.
 func _on_pack() -> Array:
 	var p := _off()
-	var k := smoothstep(0.1, 0.8, p)
-	return [_way(p), Vector3(-0.1, lerpf(0.75, -1.0, k), lerpf(0.45, -0.2, k) + 0.45 * sin(PI * k)).normalized(), Vector3(1, 0, -0.35).normalized(), 0.75]
+	var k := smoothstep(0.05, 0.9, p)
+	return [_way(p), Vector3(0.35 * (1.0 - k), cos(PI * k), 0.1 + 0.9 * sin(PI * k)).normalized(), Vector3(0, 0, -1).slerp(Vector3(1, 0, 0.05).normalized(), smoothstep(0.0, 0.45, p)), 0.75]
 
 
 func _straps(which: Array) -> void:

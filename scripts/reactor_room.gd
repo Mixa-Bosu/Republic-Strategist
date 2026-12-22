@@ -88,7 +88,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 	# Who's on duty: Plasma, once you're aboard the Mixoo-1 (v0.58.1). He
 	# watches the core from beside the desk.
 	info.duty = {"who": "plasma", "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, DESK + Vector3(-1.75, 0, 0.1))).origin,
-		"face": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, CORE)).origin, "anim": "bored", "layer": LAYER, "room": "reactor"}
+		"face": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, CORE)).origin, "anim": "gest/idle_neutral", "layer": LAYER, "room": "reactor"}
 	RoomDressing.add_stops(info, deck, [
 		[DESK + Vector3(0, 0, -1.05), DESK, "console", 0.0],
 		[Vector3(X.x + 1.9, 0, 13.0), Vector3(X.x, 0, 13.0), "console", 0.0],

@@ -25,6 +25,9 @@ const GREET_AT := 2.6         # metres you pass him at
 const GREET_AGAIN := 210.0    # seconds till the same man greets you again
 const GREET_GAP := 5.0        # and till anybody else does
 const SAME_MOVE := 20.0       # nobody makes a gesture somebody made this lately
+const WIDE_MOVE := 30.0       # nor swings his arms (Casper: "it makes more sense for them to just stand normally talking")
+const WIDE := ["gest/hands_forward", "gest/happy_hand", "gest/happy_hand2", "gest/dismissing", "gest/cocky", "gest/angry"]
+const SMALL := ["gest/acknowledging", "gest/nod", "gest/long_nod", "gest/thoughtful_shake", "gest/look_away", "gest/sarcastic_nod"]
 const TOLD := 4               # turns till they'd tell you again what they said about a fight
 const ALOOF := ["vale", "sully", "minks", "uro"]   # (men with a way of talking all their own)
 
@@ -513,12 +516,13 @@ func _look_over(id: String, at: Vector3) -> void:
 ## Hands for the words, never the move somebody made a moment ago.
 func _move_for(text: String) -> String:
 	var g := GesturePick.for_line(text)
-	if g == "" or _clock - float(_moves.get(g, -100.0)) < SAME_MOVE:
-		var other := ["gest/hands_forward", "gest/happy_hand", "gest/happy_hand2", "gest/dismissing", "gest/thoughtful_shake", "gest/look_away", "gest/sarcastic_nod", "gest/cocky"]
-		other = other.filter(func(o): return _clock - float(_moves.get(o, -100.0)) >= SAME_MOVE)
-		g = other.pick_random() if not other.is_empty() and (g != "" or randf() < 0.4) else ""
+	if g in WIDE and _clock - float(_moves.get("wide", -100.0)) < WIDE_MOVE or _clock - float(_moves.get(g, -100.0)) < SAME_MOVE:
+		var other := SMALL.filter(func(o): return _clock - float(_moves.get(o, -100.0)) >= SAME_MOVE)
+		g = other.pick_random() if not other.is_empty() and randf() < 0.6 else ""
 	if g != "":
 		_moves[g] = _clock
+		if g in WIDE:
+			_moves["wide"] = _clock
 	return g
 
 

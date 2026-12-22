@@ -53,7 +53,7 @@ static func mood_idle(expression: String) -> String:
 		"sad", "grim", "tired", "mourning":
 			return "gest/idle_sad"
 		"happy", "smile", "grin", "proud":
-			return "gest/idle_happy"
+			return "gest/idle_happy2"
 		"hurt", "wounded", "injured":
 			return "hurt/idle"
 		"angry":

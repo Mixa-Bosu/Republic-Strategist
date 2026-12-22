@@ -502,7 +502,7 @@ func pose(delta: float) -> void:
 			_with_guitar(inv)
 		"haul":
 			_with_crate(me, inv)
-	_hands.apply(m.rig, delta, {"broom": Vector3(0.9, -0.6, -0.1), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35)})
+	_hands.apply(m.rig, delta, {"broom": Vector3(0.75, -0.8, -0.25), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35)})
 
 
 ## From where it stands to where he has it, and back.
@@ -531,7 +531,7 @@ func _with_broom(me: Transform3D, inv: Transform3D, delta: float) -> void:
 	var s := -cos(PI * u / 0.62) if u < 0.62 else cos(PI * (u - 0.62) / 0.38)
 	var up := 0.05 * sin(PI * (u - 0.62) / 0.38) if u >= 0.62 else 0.0
 	var foot := Vector3(0.1 + 0.3 * s, up + 0.004, 0.66 - 0.1 * s * s)
-	var top := Vector3(-0.1 - 0.05 * s, 1.18, 0.27 + 0.03 * s)
+	var top := Vector3(-0.13 - 0.05 * s, 1.24, 0.35 + 0.02 * s)
 	var e := TrooperRig.ease(_at_it)
 	var held := me * CrewTools.along(Vector3(-0.3, 0.05, 0.34).lerp(foot, e), Vector3(-0.27, 1.2, 0.3).lerp(top, e), Vector3(0.35, 0, 1.0))
 	n.global_transform = _between(_things.home, held, 0.45, 1.25) if doing() in ["take", "put"] else held
@@ -545,7 +545,7 @@ func _with_broom(me: Transform3D, inv: Transform3D, delta: float) -> void:
 			continue
 		var fingers := (ahead * Vector3(-away, 1, 1) - d * d.dot(ahead * Vector3(-away, 1, 1))).normalized()
 		var palm := (Vector3(-away, 0, 0) - d * d.dot(Vector3(-away, 0, 0))).normalized()
-		_hands.on(side, "broom", [x * Vector3(0, 1.13 if side == "r" else 0.82, 0) - palm * 0.013, fingers, palm, 0.9], 0.45)
+		_hands.on(side, "broom", [x * Vector3(0, 1.22 if side == "r" else 1.0, 0) - palm * 0.013, fingers, palm, 0.9], 0.45)
 
 
 func _with_guitar(inv: Transform3D) -> void:

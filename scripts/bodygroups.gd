@@ -841,6 +841,8 @@ static func comes_off(mi: MeshInstance3D, b: Dictionary, part: String) -> bool:
 ## Shows and hides the model's parts.
 static func apply(model: Node, b: Dictionary) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.get_parent() is BoneAttachment3D:
+			continue   # (what he has in his hand isn't his armour)
 		var n := String(mi.name).to_lower().trim_suffix("_smd")
 		var show := true
 		if n in HELMETS:

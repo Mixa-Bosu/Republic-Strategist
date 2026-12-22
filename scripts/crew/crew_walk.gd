@@ -626,7 +626,7 @@ func _ready_clip(m: Man) -> String:
 	if m.life.gait in ["officer", "pad"] and not _hands_full(m):
 		return "walk/at_ease" if m.life.gait == "officer" else "walk/reading"
 	var near := _clips_near(m)
-	for c in ["gest/idle_neutral", "unarmed_idle", "melee/idle", "gest/idle_happy2"]:
+	for c in ["gest/idle_neutral", "unarmed_idle", "gest/weight_shift", "melee/idle"]:
 		if not near.has(c):
 			return c
 	return "gest/idle_neutral"
@@ -769,6 +769,7 @@ func _step(m: Man, delta: float) -> void:
 		b.gaze = _gaze(m)
 	if m.rifle != null:
 		m.rifle.out = m.rig.anim == CrewRifle.WATCH
+		m.rifle.sat = sits_at(m.place) and m.doing in [STAY, SETTLE]
 	match m.doing:
 		STAY:
 			if m.place.kind == "eat" and m.place.room == "mess" and room._dressing.has("mess_line"):
@@ -1512,6 +1513,8 @@ func _stay(m: Man, delta: float) -> void:
 	if not m.turn.is_empty() or absf(angle_difference(m.yaw, to)) > (0.2 if aim == m.place.face else 0.45):
 		_face(m, to, delta)
 	m.stood -= delta
+	if m.look != Vector3.INF and m.clip in HANGING and not m.clip in CrewLife.CALM and hurt_or_sad(m.id) == "":
+		m.stood = 0.0   # (he stands still for a talk)
 	if m.clip == CONSOLE and aim != m.place.face:
 		m.stood = 0.0   # (he turns round to somebody: hands off the keys)
 	if m.stood <= 0.0 and not m.rig.is_gesturing() and (not m.held or m.clip == CONSOLE):
@@ -1526,16 +1529,26 @@ func _stay(m: Man, delta: float) -> void:
 func _stand_clip(m: Man) -> String:
 	if m.place.kind == "console" and m.doing in [STAY, TURN, SETTLE] and not m.held and m.look == Vector3.INF:
 		return CONSOLE
-	var sad: String = room._mood_clip(m.id)
+	var sad: String = hurt_or_sad(m.id)
 	if sad != "":
 		return sad
 	if m.rifle != null and m.place.kind == "stand" and m.place.room in m.life.get("watch", []):
 		return CrewRifle.WATCH
 	var near := _clips_near(m)
-	var mine: Array = m.life.stands.filter(func(c): return c != m.clip and not near.has(c))
+	var ways: Array = m.life.stands
+	if m.look != Vector3.INF:
+		ways = ways.filter(func(c): return c in CrewLife.CALM)
+		if ways.all(func(c): return near.has(c)):
+			ways = CrewLife.CALM
+	var mine: Array = ways.filter(func(c): return c != m.clip and not near.has(c))
 	if mine.is_empty():
-		mine = m.life.stands.filter(func(c): return not near.has(c))
-	return mine.pick_random() if not mine.is_empty() else m.life.stands[0]
+		mine = ways.filter(func(c): return not near.has(c))
+	return mine.pick_random() if not mine.is_empty() else ways[0]
+
+
+## The way he stands because he's wounded or somebody died, "" if neither.
+func hurt_or_sad(id: String) -> String:
+	return room._mood_clip(id)
 
 
 func _clips_near(m: Man) -> Dictionary:
@@ -1575,7 +1588,7 @@ func _play(m: Man, clip: String, blend: float, at := -1.0) -> void:
 	m.clip = clip
 	m.stood = randf_range(9.0, 24.0)
 	if not CrewLife.GAITS.has(clip.trim_prefix("walk/")):
-		m.rig.clip_speed(randf_range(0.92, 1.06))
+		m.rig.clip_speed(randf_range(0.92, 1.06) * (0.55 if clip == "gest/idle_sad" else 1.0))
 	m.rig.play_anim(clip, blend, at)
 	_hold_pad(m, clip in READS)
 

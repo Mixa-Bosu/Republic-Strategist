@@ -312,13 +312,13 @@ func _build_room() -> void:
 	else:
 		_annex_layer.call_deferred(medic)
 		_annex_layer.call_deferred(sully)
-	# Hunker at the window: bored, then just standing, and round again, with
+	# Hunker at the window: just standing, now and then bored for a moment, with
 	# the stars in front of him.
 	var o0 := RoomDressing.wall_out(0)
 	var hunker_at := o0 * (R - 1.05) + RoomDressing.wall_along(0) * 1.7
 	var pilot := _hub_rig("hunker", hunker_at, hunker_at + o0 * 3.0 + RoomDressing.wall_along(0) * 0.8)
 	pilot.anim_set = "hub"
-	pilot.anim_cycle = [["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]]
+	pilot.anim_cycle = [["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]]
 	# Since v0.54 he lives in the cockpit once you're aboard the Mixoo-1 (the
 	# lift is locked aboard the Bastion, so he waits at the window then).
 	var ck: Dictionary = _decks.cockpit
@@ -1459,7 +1459,7 @@ func _place_hunker() -> void:
 		rig.play_cycle([["sitting_idle", 14.0, 26.0], ["sitting_talking", 8.0, 14.0]], 0.2)
 		rig.talk_turn = 15.0
 	else:
-		rig.play_cycle([["bored", 16.0, 28.0], ["unarmed_idle", 10.0, 18.0]], 0.2)
+		rig.play_cycle([["unarmed_idle", 24.0, 45.0], ["gest/weight_shift", 9.0, 18.0], ["bored", 10.5, 10.7]], 0.2)
 		rig.talk_turn = 0.0
 	_base_moves.erase("hunker")
 
@@ -1495,7 +1495,7 @@ func _place_bell() -> void:
 		rig.position = at
 		rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
 		rig.anim_set = "hub"
-		rig.play_cycle([["standing", 12.0, 20.0], ["unarmed_idle", 8.0, 14.0], ["bored", 6.0, 10.0]], 0.2)
+		rig.play_cycle([["standing", 12.0, 20.0], ["unarmed_idle", 8.0, 14.0], ["gest/weight_shift", 8.0, 14.0]], 0.2)
 	else:
 		rig.anim_cycle = []
 		rig.pose = "console"
