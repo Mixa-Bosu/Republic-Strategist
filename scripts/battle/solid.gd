@@ -34,7 +34,7 @@ func add(thing: Node3D) -> void:
 		if room.size.y < LOW or room.size.x > 150.0 or not field.intersects(room) or _left_out(mi, thing):
 			continue
 		if not _shapes.has(mi.mesh):
-			_shapes[mi.mesh] = mi.mesh.create_trimesh_shape()
+			_shapes[mi.mesh] = _shape_of(mi.mesh)
 		if _shapes[mi.mesh] == null:
 			continue
 		if body == null:
@@ -59,6 +59,23 @@ func _left_out(n: Node, up_to: Node) -> bool:
 			return false
 		n = n.get_parent()
 	return false
+
+
+## A mesh's shape, without the leaves of a tree: those give way.
+static func _shape_of(mesh: Mesh) -> Shape3D:
+	var hard := []
+	for i in mesh.get_surface_count():
+		var m := mesh.surface_get_material(i) as ShaderMaterial
+		if m == null or m.shader == null or not m.shader.resource_path.ends_with("leaf.gdshader"):
+			hard.append(i)
+	if hard.size() == mesh.get_surface_count():
+		return mesh.create_trimesh_shape()
+	if hard.is_empty():
+		return null
+	var only := ArrayMesh.new()
+	for i in hard:
+		only.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(i))
+	return only.create_trimesh_shape()
 
 
 static func _airy(mi: MeshInstance3D) -> bool:

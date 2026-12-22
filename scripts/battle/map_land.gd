@@ -1092,6 +1092,18 @@ static func _scan(which: String) -> Array:
 	return out
 
 
+static var _crowns: Array[ShaderMaterial] = []     # leaves high enough to hide a man
+
+
+## The trees open up between the camera and these places (none: they close).
+static func open_for(eye: Vector3, places: PackedVector3Array) -> void:
+	for l in _crowns:
+		l.set_shader_parameter("men_n", mini(places.size(), 32))
+		if not places.is_empty():
+			l.set_shader_parameter("eye", eye)
+			l.set_shader_parameter("men", places)
+
+
 ## A scan in this world's colour: leaves move in the wind, the rest keeps its
 ## photo. The scan's own mesh is left as it is.
 static func _tinted(mesh: Mesh, tint: String, wind := 0.35) -> Mesh:
@@ -1111,6 +1123,8 @@ static func _tinted(mesh: Mesh, tint: String, wind := 0.35) -> Mesh:
 			l.set_shader_parameter("tint", _v(tint))
 			l.set_shader_parameter("wind", wind)
 			l.set_shader_parameter("tall", high)
+			if high > 2.0:
+				_crowns.append(l)
 			out.surface_set_material(i, l)
 		else:
 			var b := src.duplicate() as BaseMaterial3D
@@ -1256,15 +1270,23 @@ static func _smoke(root: Node3D, at: Vector3, s: float, hot: bool) -> void:
 		root.add_child(l)
 
 
-## One tree of the forest on its own, for a tile (cover to stand behind).
+## Where a tree's trunk stands in its own model.
+const TREE_FOOT := {"tree_small": Vector3(-0.25, 0, -1.12), "tree_jungle": Vector3(-0.15, 0, -0.05)}
+
+
+## One tree of the forest on its own, for a tile (cover to stand behind), its
+## trunk in the middle.
 static func tree(rng: RandomNumberGenerator) -> Node3D:
-	var got := _scan("tree_small" if rng.randf() < 0.6 else "tree_jungle")
+	var kind := "tree_small" if rng.randf() < 0.6 else "tree_jungle"
+	var got := _scan(kind)
 	if got.is_empty():
 		return null
 	var n := Node3D.new()
 	var m := MeshInstance3D.new()
 	m.mesh = _tinted(got[0], "b8c890", 0.25)
+	m.position = -(TREE_FOOT[kind] as Vector3)
 	n.add_child(m)
+	n.set_meta("size", m.mesh.get_aabb().size)      # (what EnvProps.fit_height goes by)
 	return n
 
 

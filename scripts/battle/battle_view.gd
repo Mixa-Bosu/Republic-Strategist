@@ -54,6 +54,7 @@ var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
 var rules: Node               # v0.61: battle.gd, for what is cover and who can see whom
 var _tall_things := {}        # grid cell -> the rock, tree or slab standing on it (_cover has the low ones)
 var field: FieldProps         # what this world's cover is made of, and what stands beside the field (v0.78)
+var _pointed := Vector2i(-1, -1)   # the tile under his mouse
 var _doomed: Array = []       # cover that goes when the next blast reaches it
 var _was := {}                # where the player had the camera before that
 var _follow := {}             # who the camera goes with on the droids' turn (or {})
@@ -97,6 +98,7 @@ func _ready() -> void:
 	aim = AimCam.new()
 	aim.view = self
 	add_child(aim)
+	visibility_changed.connect(func(): if not is_visible_in_tree(): MapLand.open_for(Vector3.ZERO, []))
 
 
 # ================================================================ building
@@ -1871,6 +1873,18 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 				var miss := _miss_place(u, target, from)
 				to = miss[0]
 				ends = miss[1]
+				# On its way past, it may meet the bubble of another droideka.
+				for o in _units.values():
+					var ball := o.rig as DroidekaRig if is_instance_valid(o.rig) else null
+					if ball == null or o == v or o == tv or not ball.shield_up():
+						continue
+					var p := ball.skin(from, to)
+					if p.distance_to(to) > 0.01:
+						to = p
+						ends = "shield"
+						after(from.distance_to(p) / BattleFx.SPEED, func():
+							if is_instance_valid(ball):
+								ball.shield_hit(p))
 			var way := (to - from).normalized()
 			var big := 1.35 if String(u.get("weapon", "")) == "sniper" or v.rig is TurretRig else 1.0
 			fx.muzzle(from, way, bolt_col, big)
@@ -1931,7 +1945,9 @@ func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3) -> Array:
 			var face := solid.between(from, into) if solid != null else {}
 			return [face.position if not face.is_empty() else into - way * 0.4, "cover"]
 	# Past his shoulder, or low at his feet; then on until it meets something.
-	var wide := at + side * (randf_range(0.42, 0.9) * (1.0 if randf() < 0.5 else -1.0)) + Vector3(0, randf_range(-0.9, 0.45), 0)
+	var ball := _units[target.t.uid].rig as DroidekaRig if _units.has(target.t.uid) else null
+	var clear := 1.0 if ball != null and ball.shield_up() else 0.0      # (round its bubble, not through it)
+	var wide := at + side * ((randf_range(0.42, 0.9) + clear) * (1.0 if randf() < 0.5 else -1.0)) + Vector3(0, randf_range(-0.9, 0.45), 0)
 	var dir := (wide - from).normalized()
 	var p := wide
 	var ends := "air"
@@ -2686,6 +2702,7 @@ func draw_overlay(o: Dictionary) -> void:
 		for c in o.get("trip", []):
 			n += _cross(im, cell_pos(c), 0.32, Color(1.0, 0.2, 0.15, 1.0))
 	var hover: Vector2i = o.get("hover", Vector2i(-1, -1))
+	_pointed = hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < cols and hover.y < rows:
 		_quad(im, hover, 0.47, Color(1, 1, 1, 0.2))
 		n += 1
@@ -2892,9 +2909,24 @@ func camera_input(event: InputEvent) -> bool:
 	return false
 
 
+## Leaves make way for the men, and for the tile he points at.
+func _open_crowns() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := PackedVector3Array()
+	if _pointed.x >= 0 and _pointed.y >= 0 and _pointed.x < cols and _pointed.y < rows:
+		at.append(cell_pos(_pointed) + Vector3(0, 0.4, 0))
+	for k in _units:
+		if _units[k].node.visible:
+			at.append(_units[k].node.global_position + Vector3(0, 1.0, 0))
+	MapLand.open_for(cam.global_position, at)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_open_crowns()
 	if _flyby_timer > 0.0:
 		_flyby_timer -= delta
 		if _flyby_timer <= 0.0:

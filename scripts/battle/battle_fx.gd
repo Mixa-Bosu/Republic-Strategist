@@ -38,7 +38,7 @@ func _ready() -> void:
 
 func clear() -> void:
 	for c in get_children():
-		if not c in _lamps:
+		if not (c is OmniLight3D and c in _lamps):
 			c.queue_free()
 	for l in _lamps:
 		l.visible = false

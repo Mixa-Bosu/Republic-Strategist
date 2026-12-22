@@ -155,7 +155,13 @@ func skin(from: Vector3, to: Vector3) -> Vector3:
 	var disc := b * b - d.length_squared() * c
 	if c <= 0.0 or disc < 0.0:
 		return to
-	return from.lerp(to, clampf((-b - sqrt(disc)) / d.length_squared(), 0.0, 1.0))
+	var t := (-b - sqrt(disc)) / d.length_squared()
+	return from.lerp(to, t) if t > 0.0 and t < 1.0 else to
+
+
+## Is the bubble there to be hit?
+func shield_up() -> bool:
+	return _bubble != null and _power > 0.2
 
 
 func _shield_frame(delta: float) -> void:

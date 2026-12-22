@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.88.1 (Dec 22): Kashyyyk's trees, and shields that catch stray bolts
+- **The trees you can stand behind on Kashyyyk** were 60 metres tall by mistake: men walked through their trunks and the leaves hung in front of the camera. They are 7 to 13 metres now and stand in the middle of their tile.
+- **Leaves open up** where they would hide a man, or the tile you point at. On every world with trees.
+- Leaves no longer stop a bolt; trunks and branches do.
+- **A stray bolt stops at a droideka's shield.** One meant for somebody else flew straight through before. It costs the shield nothing. A miss at a droideka now goes round its shield.
+- No more error lines when a second battle starts while smoke from the first is still in the air.
+- For other code: `MapLand.open_for(eye, places)` is what opens the leaves; a node handed to `EnvProps.fit_height` needs its "size" meta.
+- Checked: three Kashyyyk fields with nobody inside or walking through anything and no bolt through a wall, whole fights on Kashyyyk, Felucia and Geonosis without errors.
+
 ## v0.88 (Dec 22): Pick your perks
 Casper: "Flesh out the perk system for each class a little more, improve on the icons and abilities and make them rewarding", and of three ways to do it he picked "Pick one of two each rank".
 - **One of two at each promotion.** Lance corporal, corporal and sergeant each offer two perks and a clone takes one, so your two medics need not be the same medic. Warrant officer brings the **mastery**, the one big thing only his class can do. All 14 classes have a full tree now: 98 perks. Until today only five had one, with 15 perks between them.
