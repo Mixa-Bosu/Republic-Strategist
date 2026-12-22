@@ -213,7 +213,7 @@ const TOPICS := [
 		"Each one fights differently: one makes every ship a veteran, one shields the flagship behind escorts, one runs when the hull gets low, one has a tougher flagship, one comes out to hunt, one floods the sky with fighters.",
 		"Break the flagship and the admiral may go down with it, get away in a pod, or be taken alive if the flagship is only crippled when you win. There's a bounty either way.",
 		"[b]An admiral who gets away remembers how you won.[/b] Next time they bring a counter: extra flak and gunboats if your fighters did the work, a closer escort if you rushed the flagship, a longer orbit hold, a tougher shield projector, or stronger shields all round. The world's panel warns you at 75% intel.",
-		"[b]Droid admirals call before the fight.[/b] What you say counts for that battle, and a small line under each answer tells you what it does: your crews hit 10% harder, its flagship comes out at you (and shoots 15% harder), its guns go quiet for a while, or your crews take 10% less damage because you cut the channel. Esc skips the call, and then nothing changes.",
+		"[b]Droid admirals call before the fight,[/b] on a channel your whole fleet can hear. What you say to them, or hanging up, can change how the fight goes. Esc skips the call.",
 		"[b]The brig[/b]: a captured admiral waits for your decision (the deck console in the hangar). Hand them to Republic Intelligence for full intel on a Separatist core world and a good deal on two more, or ransom them through the Hutts for credits. A ransomed admiral goes back to the war holding a grudge.",
 		"After a win with two or more of your ships, the one that did the most gets [b]ship of the battle[/b]: extra reputation and a mark on her record.",
 	]],

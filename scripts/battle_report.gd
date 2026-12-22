@@ -375,8 +375,6 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 	for l in result.get("lines", []):
 		if not String(l).begins_with("Ship of the battle"):
 			gains.append(["star", String(l)])
-	if b.has("answer"):
-		gains.append(["comm", String(Parley.KINDS[Parley.kind(b)].told)])
 	var next := ""
 	if b.get("test", false):
 		next = "A test battle. Nothing is kept."

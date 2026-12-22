@@ -31,7 +31,6 @@ var _what: Label
 var _where: Label
 var _tier: Label
 var _clock: Label
-var _said: Label              # what your answer to their admiral does (Parley)
 var _head: PanelContainer
 var _goal_box: PanelContainer
 var _goals: Control                   # drawn by hand, its rows can be clicked
@@ -126,8 +125,7 @@ func _build_top() -> void:
 	_tier.mouse_filter = Control.MOUSE_FILTER_PASS
 	_clock = UITheme.label("", 14, UITheme.MUTED)
 	_clock.mouse_filter = Control.MOUSE_FILTER_PASS
-	_said = UITheme.label("", 14, UITheme.LINE)
-	for l in [_what, _where, _tier, _clock, _said]:
+	for l in [_what, _where, _tier, _clock]:
 		col.add_child(l)
 	var mid := VBoxContainer.new()
 	mid.anchor_left = 0.5
@@ -376,7 +374,6 @@ func open_plan(world: String) -> void:
 	_where.text = world
 	_tier.hide()
 	_clock.text = "Your ships wait like this when the enemy comes."
-	_said.hide()
 	_clock.tooltip_text = ""
 	_goal_box.hide()
 	_switches.hide()
@@ -454,9 +451,6 @@ func _update_head(b: Dictionary) -> void:
 	_clock.text = Game.space.left_text(b)
 	if Game.space.hurried(b):
 		_clock.text += ", speeding up"
-	var flag: Dictionary = Game.space.unit_by_id(b, int(b.get("goals", {}).get("flagship", -1)))
-	_said.text = Parley.now(b, flag.is_empty() or flag.hull <= 0.0 or flag.gone or flag.get("crippled", false))
-	_said.visible = _said.text != ""
 	_clock.tooltip_text = "Space battles are over in a quarter of an hour at most. One that runs long speeds up by itself."
 	if b.get("tutorial", false):
 		# Hunker's sped-up clock: show what it means on yours.

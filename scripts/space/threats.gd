@@ -78,35 +78,37 @@ const HEARD := [
 	["minks", ["Sir, a message from their flagship. It's on an open channel, so every man in the fleet is about to hear it too."]],
 	["", ["A transmission from the enemy flagship. Sent on an open channel."]],
 ]
-## ... and has the last word, once it's over: what your answer did (by kind of
-## answer, "steady" = you hung up).
+## ... and Hunker has the last word (Casper: "make Hunker come in ... lets hope
+## that worked commander"): by kind of answer, "steady" = you hung up. He only
+## hopes: nobody tells you what an answer really does, so don't write it here.
 const AFTER := {
 	"cheer": {
-		"hunker": ["You do know the whole fleet heard that, sir? ... Good. They're loading faster.",
-			"Went out to everybody, that did. The gun decks are still laughing, sir."],
-		"rook": ["Every gunner in the fleet heard that, sir. They'd like a word with it."],
-		"minks": ["The crews heard all of it, sir. You as well. That's worth another gun deck."],
+		"hunker": ["Let's hope the gunners heard that, Commander. They always shoot better when they're laughing.",
+			"That went out to the whole fleet, sir. Let's hope it did the lads some good. It did me some."],
+		"rook": ["The crews heard that, sir. Let's hope it's still in their ears when the shooting starts."],
+		"minks": ["Every man in the fleet heard you, sir. Let's hope they fight like it."],
 		"": ["Channel closed. All ships report ready."],
 	},
 	"bait": {
-		"hunker": ["Its flagship's moving, sir! It's left its escorts behind and it's coming straight for us. Somebody's touchy.",
-			"Oh, it did not like that. The flagship's coming out on its own, sir. All guns, get ready."],
-		"rook": ["That got to it. Flagship's left its escorts, sir. It's coming for us."],
-		"minks": ["It took the bait, sir. The flagship's out in front, with nobody covering it."],
-		"": ["Enemy flagship is leaving its escorts."],
+		"hunker": ["Let's hope that worked, Commander. We might be able to drag his command ship out.",
+			"Ooh, I think that one stung. If he's got a temper, sir, he might just come out here himself."],
+		"rook": ["Let's hope that got to him, sir. I'd like his command ship a bit closer."],
+		"minks": ["Let's hope he takes that personally, sir. We might get his command ship out in the open."],
+		"": ["Channel closed. All ships report ready."],
 	},
 	"doubt": {
-		"hunker": ["Its guns have gone quiet, sir. I think it's actually checking. Go, go, while it's busy!",
-			"You've got a tactical droid second-guessing itself, sir. A minute, I'd say. Let's use it."],
-		"rook": ["Flagship isn't firing, sir. It's still checking. We should use that."],
-		"minks": ["You've got it doubting, sir. Its guns are quiet. That won't last."],
-		"": ["Enemy flagship is holding fire."],
+		"hunker": ["Let's hope that got into his head, Commander. A droid that's busy checking isn't busy shooting.",
+			"Think he bought it, sir? If he stops to check, even for a moment, we should be all over him."],
+		"rook": ["Let's hope he's still thinking about that when we get there, sir."],
+		"minks": ["Let's hope that gave him something to work out, sir. We'll see how fast he counts."],
+		"": ["Channel closed. All ships report ready."],
 	},
 	"steady": {
-		"chime": ["Channel's closed, sir. The whole fleet heard you hang up on it. They sound calmer already."],
-		"rook": ["Cut off. Good. I'd heard enough, and so had the crews. They're steady, sir."],
-		"minks": ["Channel closed, sir. Steady hands on every deck. Let's answer with the guns."],
-		"": ["Channel closed. All crews steady."],
+		"hunker": ["Let's hope that's the last we hear of him, Commander. The lads don't need that in their ears before a fight.",
+			"And he's gone. Quiet on the comm again, sir. Let's hope it does the crews some good."],
+		"rook": ["Cut off. Good. I'd heard enough, sir, and I hope the crews have too."],
+		"minks": ["Channel closed, sir. Let's hope that settles the crews a bit."],
+		"": ["Channel closed. All ships report ready."],
 	},
 }
 

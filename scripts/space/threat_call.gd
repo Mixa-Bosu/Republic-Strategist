@@ -210,13 +210,10 @@ func _droid_says(line: String) -> void:
 
 func _ask() -> void:
 	_opts = []
-	var hints := []
 	for s in Threats.LINES[_id].say:
 		_opts.append(String(s[0]))
-		hints.append(String(Parley.KINDS[s[2]].hint))
 	_opts.append("Cut the channel.")
-	hints.append(String(Parley.KINDS.steady.hint))
-	_build(_opts, "↑ ↓  choose   ·   Enter  answer, on the open channel   ·   Esc  skip", hints)
+	_build(_opts, "↑ ↓  choose   ·   Enter  answer, on the open channel   ·   Esc  skip")
 
 
 func _choose(i: int) -> void:
@@ -272,8 +269,7 @@ func _skip() -> void:
 			close()
 
 
-## hints: what each answer may do, small, under it.
-func _build(opts: Array, keys: String, hints := []) -> void:
+func _build(opts: Array, keys: String) -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
@@ -281,16 +277,6 @@ func _build(opts: Array, keys: String, hints := []) -> void:
 		var b := UITheme.button("%d   %s" % [i + 1, opts[i]], _choose.bind(i))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
-		if i < hints.size():
-			b.text = ""
-			b.custom_minimum_size.y = 58
-			var said := UITheme.label("%d   %s" % [i + 1, opts[i]], 17, UITheme.TEXT)
-			said.position = Vector2(14, 6)
-			var h := UITheme.label(hints[i], 14, UITheme.LINE)
-			h.position = Vector2(38, 31)
-			for l in [said, h]:
-				l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				b.add_child(l)
 		b.mouse_entered.connect(func():
 			_pick = i
 			_mark())

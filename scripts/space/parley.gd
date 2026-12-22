@@ -4,6 +4,9 @@ extends RefCounted
 ## admirals", Dec 23). Every answer in Threats is one of these kinds, and so is
 ## cutting the channel. Its mark on the battle is b.answer = {kind, at, by}.
 ## Said nothing (Esc), or your captains fought it alone: no mark.
+## Nobody tells the player what an answer does (Casper, Dec 23: "Don't say what
+## it does haha dont spoil it"): no hints, numbers or report lines, only Hunker
+## hoping it worked (Threats.AFTER).
 ##
 ## space_combat.gd asks in here what it changes; ThreatCall sets it.
 
@@ -14,14 +17,7 @@ const RUSH := 1.6              # a flagship that comes for you comes this much f
 const RAGE := 1.15             # ... and shoots this much harder
 const LOOSE := 0.4             # ... and its escorts soak up only this much of what they did
 
-## hint = beside the answer, before you give it. now = on the battle's corner,
-## while it lasts. told = in the report.
-const KINDS := {
-	"cheer": {"hint": "Fires up your crews", "now": "Crews fired up: +10% damage", "told": "Your answer fired up the crews: 10% more damage"},
-	"steady": {"hint": "Steadies your crews", "now": "Crews steady: 10% less damage taken", "told": "Hanging up steadied the crews: 10% less damage taken"},
-	"bait": {"hint": "Draws its flagship out", "now": "Flagship after you: it hits 15% harder", "told": "Your answer drew their flagship out at you"},
-	"doubt": {"hint": "Makes it stop and check", "now": "Their flagship is holding fire", "told": "Your answer kept their flagship busy for a while"},
-}
+const KINDS := ["cheer", "steady", "bait", "doubt"]
 
 
 static func kind(b: Dictionary) -> String:
@@ -64,12 +60,3 @@ static func worth(b: Dictionary, u: Dictionary) -> float:
 	if u.side == Game.REPUBLIC:
 		return CHEER if on(b, "cheer") else 1.0
 	return STEADY if on(b, "steady") else RAGE if drawn(b, u) else 1.0
-
-
-## For the corner of the battle ("" = nothing going on). gone = its flagship
-## is out of the fight.
-static func now(b: Dictionary, gone: bool) -> String:
-	var k := kind(b)
-	if k == "" or not on(b, k) or (gone and k in ["bait", "doubt"]):
-		return ""
-	return KINDS[k].now

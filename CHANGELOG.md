@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.108.1 (Dec 23): No spoilers when a droid admiral calls
+Casper: "Don't say what it does haha dont spoil it, just make Hunker come in or something after youve made the decision and say like "lets hope that worked commander, we might be able to drag his command ship out" or something".
+- **Nothing tells you what an answer does any more:** the lines under the answers, the line in the battle's corner and the one in the report are gone, and the help library only says that your words can change the fight.
+- **Hunker comes on after you've answered or hung up,** and hopes it worked. The line for luring the flagship out is Casper's; the other seven are mine, and so are the ones for Rook and Minks, who step in if Hunker is dead.
+- What the answers do hasn't changed.
+- Checked: every answer to all three droids and skipping, in the real game; the battle screen, the report, the controls and leaving a battle.
+
 ## v0.108 (Dec 23): What you tell a droid admiral changes the fight
 Casper picked "Let your answer sway admirals" for the next round of space battles.
 - **Every answer does something now,** and a small line under it says what before you give it:
