@@ -157,25 +157,12 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	var side_w := HALF_W - door_w / 2.0
 	for s in [-1.0, 1.0]:
 		RoomDressing._box(root, Vector3(side_w, CANOPY_TOP, 0.2), Vector3(s * (door_w / 2.0 + side_w / 2.0), CANOPY_TOP / 2.0, BACK), wall)
-		RoomDressing._box(root, Vector3(0.12, door_h + 0.1, 0.26), Vector3(s * (door_w / 2.0 + 0.06), (door_h + 0.1) / 2.0, BACK - 0.02), trim)
 		ShipKit.strip(root, "ShortWall_Metal2_Straight", Vector3(s * (door_w / 2.0 + 0.12), 0, BACK - 0.1), Vector3(s * (HALF_W - 0.1), 0, BACK - 0.1), Vector3.FORWARD, "hall", CANOPY_TOP, 2.0, 1.6)
 	RoomDressing._box(root, Vector3(door_w, CANOPY_TOP - door_h, 0.2), Vector3(0, (CANOPY_TOP + door_h) / 2.0, BACK), wall)
-	RoomDressing._box(root, Vector3(door_w + 0.24, 0.1, 0.26), Vector3(0, door_h + 0.05, BACK - 0.02), trim)
-	RoomDressing._box(root, Vector3(door_w - 0.3, 0.03, 0.03), Vector3(0, door_h + 0.13, BACK - 0.16), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
-	var leaves := []
-	for s in [-1.0, 1.0]:
-		var node := Node3D.new()
-		node.name = "LiftLeaf"
-		root.add_child(node)
-		RoomDressing._box(node, Vector3(door_w / 2.0, door_h, 0.08), Vector3(s * door_w / 4.0, door_h / 2.0, BACK), Models.mat(Color("2a3340"), 0.55, 0.45))
-		RoomDressing._box(node, Vector3(door_w / 2.0 - 0.2, 0.06, 0.1), Vector3(s * door_w / 4.0, door_h * 0.55, BACK), trim)
-		RoomDressing._box(node, Vector3(0.01, door_h - 0.1, 0.1), Vector3(s * 0.005, door_h / 2.0, BACK), RoomDressing._emit(RoomDressing.ORANGE, 0.9))
-		leaves.append([node, 0.0, s * (door_w / 2.0 - 0.05)])
-	var panel_at := Vector3(-(door_w / 2.0 + 0.4), 1.3, BACK - 0.12)
-	RoomDressing._box(root, Vector3(0.24, 0.36, 0.06), panel_at, dark)
-	for k in 3:
-		RoomDressing._box(root, Vector3(0.06 + 0.05 * (2 - k), 0.03, 0.02), panel_at + Vector3(0, 0.02 + (k - 1) * 0.055, -0.04), RoomDressing._emit(Color("3fe07a"), 1.2))
-	RoomDressing._box(root, Vector3(0.16, 0.035, 0.02), panel_at + Vector3(0, -0.12, -0.04), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
+	ShipKit.casing(root, null, "Cab", Vector3(0, 0, BACK - 0.03), 0.0, Color("66727f"), Color.WHITE, RoomDressing.ORANGE)
+	var leaves := ShipKit.leaves(root, "Cab", Vector3(0, 0, BACK), door_w, Color("66717f"), RoomDressing.ORANGE, 1)
+	var panel_at := Vector3(-(door_w / 2.0 + 0.45), 1.3, BACK - 0.13)
+	_call_panel(root, panel_at, false)
 	var car_at := Vector3(0, 0, BACK + 0.1 + 0.95)
 	RoomDressing.lift_car(root, car_at, door_w + 0.3, door_h + 0.2, 1.8)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, BACK + 0.4)), Vector3(HALF_W * 2.0, 0, 0.6))
@@ -308,7 +295,9 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
 	# Her skids, and the pad's lights under her.
 	for e in [Vector3(-1.4, 0, -3.5), Vector3(1.4, 0, -3.5), Vector3(-1.4, 0, 5.0), Vector3(1.4, 0, 5.0)]:
-		RoomDressing._box(root, Vector3(0.5, LAAT_LIFT + 0.2, 1.6), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.2) / 2.0, 0), dark)
+		# (v0.81: yellow blocks on steel feet, where there were black boxes)
+		RoomDressing._box(root, Vector3(0.42, LAAT_LIFT + 0.08, 1.3), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.08) / 2.0 + 0.12, 0), Models.mat(Color("a8842a"), 0.2, 0.6))
+		RoomDressing._box(root, Vector3(0.66, 0.12, 1.6), LAAT_AT + e + Vector3(0, 0.06, 0), Models.mat(Color("6d7783"), 0.35, 0.5))
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(LAAT_BODY.x * 2.0 + 0.3, 0, LAAT_BODY.y))
 	# Under her: a fuel line snaking off to a cart.
 	var cart_at := LAAT_AT + Vector3(4.6, 0, 1.0)
@@ -330,28 +319,15 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	hose.position = (hose_from + hose_to) / 2.0
 	hose.look_at(root.global_transform * hose_to if root.is_inside_tree() else root.position + hose_to, Vector3.UP)
 	hose.rotate_object_local(Vector3.RIGHT, PI / 2.0)
-	# Crates and barrels along the walls.
-	var stacks := [["Prop_Crate3", Vector3(-9.2, 0, 5.0), 0.2], ["Prop_Crate4", Vector3(-9.0, 0, 3.4), -0.1], ["Prop_Crate3", Vector3(-9.3, 0, -10.0), 0.4],
-		["Prop_Barrel_Large", Vector3(-9.6, 0, -8.6), 0.0], ["Prop_Barrel_Large", Vector3(-9.0, 0, -8.2), 0.0], ["Prop_Crate4", Vector3(9.3, 0, -11.0), 0.3],
-		["Prop_Chest", Vector3(9.4, 0, -2.0), PI / 2.0], ["Prop_Crate3", Vector3(9.2, 0, 1.0), -0.2]]
-	for e in stacks:
-		var pz: Node3D = EnvProps.kit(String(e[0]), Color(0.78, 0.8, 0.85))
-		var at: Vector3 = e[1]
-		if pz:
-			EnvProps.fit_height(pz, 1.1 if String(e[0]).begins_with("Prop_Crate") else 1.2)
-			root.add_child(pz)
-			pz.position = at
-			pz.rotation.y = float(e[2])
-		else:
-			RoomDressing._box(root, Vector3(1.1, 1.1, 1.1), at + Vector3(0, 0.55, 0), Models.mat(Color("5b6470"), 0.3, 0.6))
-		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(1.3, 0, 1.3))
-	# A second crate on top of the first stack, for height.
-	var top := EnvProps.kit("Prop_Crate4", Color(0.78, 0.8, 0.85))
-	if top:
-		EnvProps.fit_height(top, 0.9)
-		root.add_child(top)
-		top.position = Vector3(-9.2, 1.1, 5.0)
-		top.rotation.y = 0.5
+	# Cargo along the walls (v0.81: the ship's own modelled crates and cases).
+	for e in [["crate", "Crate", Vector3(-9.2, 0, 5.0), 0.2, 1.1], ["crate", "Crate", Vector3(-9.2, 1.1, 5.0), 0.5, 0.9], ["crate", "Crate", Vector3(-9.05, 0, 3.5), -0.1, 1.1],
+			["crate", "Crate", Vector3(-9.3, 0, -10.0), 0.4, 1.1], ["case", "Case", Vector3(-9.25, 0, -8.4), PI / 2.0 + 0.1, 1.0], ["ammo", "Ammo", Vector3(-9.25, 0.8, -8.4), 0.1, 1.0],
+			["crate", "Crate", Vector3(9.3, 0, -11.0), 0.3, 1.1], ["case", "Case", Vector3(9.4, 0, -2.0), PI / 2.0, 1.05], ["crate", "Crate", Vector3(9.2, 0, 1.0), -0.2, 1.1]]:
+		var pz := ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.15, 1.15, 1.15), e[4])
+		if (e[2] as Vector3).y == 0.0:
+			if pz == null:
+				RoomDressing._box(root, Vector3(1.1, 1.1, 1.1), e[2] + Vector3(0, 0.55, 0), Models.mat(Color("5b6470"), 0.3, 0.6))
+			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.3, 0, 1.3))
 	# The deck officer's console by the lift: your ships.
 	var con := EnvProps.kit("Prop_Computer", Color(0.85, 0.88, 0.95))
 	if con:
@@ -388,34 +364,12 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(sx * (HG_HALF_W + 0.1), 0, mid_z)), Vector3(0.9, 0, depth + 0.4))
 	RoomDressing._box(root, Vector3(HG_HALF_W - lx - door_w / 2.0, HG_H, 0.3), Vector3((HG_HALF_W + lx + door_w / 2.0) / 2.0, HG_H / 2.0, HG_BACK), wall)
 	RoomDressing._box(root, Vector3(door_w, HG_H - door_h, 0.3), Vector3(lx, (HG_H + door_h) / 2.0, HG_BACK), wall)
-	for sx in [-1.0, 1.0]:
-		RoomDressing._box(root, Vector3(0.12, door_h + 0.1, 0.36), Vector3(lx + sx * (door_w / 2.0 + 0.06), (door_h + 0.1) / 2.0, HG_BACK - 0.02), trim)
-	RoomDressing._box(root, Vector3(door_w + 0.24, 0.1, 0.36), Vector3(lx, door_h + 0.05, HG_BACK - 0.02), trim)
-	RoomDressing._box(root, Vector3(door_w - 0.3, 0.03, 0.03), Vector3(lx, door_h + 0.13, HG_BACK - 0.2), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
-	# Big stencil over the door: the deck's number.
-	var lbl := Label3D.new()
-	lbl.text = "HANGAR 1"
-	lbl.font_size = 140
-	lbl.pixel_size = 0.006
-	lbl.modulate = Color(0.85, 0.72, 0.3, 0.85)
-	lbl.outline_size = 0
-	lbl.position = Vector3(lx, door_h + 1.0, HG_BACK - 0.34)
-	lbl.rotation.y = PI
-	root.add_child(lbl)
-	var leaves := []
-	for sx in [-1.0, 1.0]:
-		var node := Node3D.new()
-		node.name = "LiftLeaf"
-		root.add_child(node)
-		RoomDressing._box(node, Vector3(door_w / 2.0, door_h, 0.08), Vector3(lx + sx * door_w / 4.0, door_h / 2.0, HG_BACK), Models.mat(Color("2a3340"), 0.55, 0.45))
-		RoomDressing._box(node, Vector3(door_w / 2.0 - 0.2, 0.06, 0.1), Vector3(lx + sx * door_w / 4.0, door_h * 0.55, HG_BACK), trim)
-		RoomDressing._box(node, Vector3(0.01, door_h - 0.1, 0.1), Vector3(lx + sx * 0.005, door_h / 2.0, HG_BACK), RoomDressing._emit(RoomDressing.ORANGE, 0.9))
-		leaves.append([node, 0.0, sx * (door_w / 2.0 - 0.05)])
-	var panel_at := Vector3(lx - (door_w / 2.0 + 0.4), 1.3, HG_BACK - 0.17)
-	RoomDressing._box(root, Vector3(0.24, 0.36, 0.06), panel_at, dark)
-	for k in 3:
-		RoomDressing._box(root, Vector3(0.06 + 0.05 * k, 0.03, 0.02), panel_at + Vector3(0, 0.02 + (k - 1) * 0.055, -0.04), RoomDressing._emit(Color("3fe07a"), 1.2))
-	RoomDressing._box(root, Vector3(0.16, 0.035, 0.02), panel_at + Vector3(0, -0.12, -0.04), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
+	ShipKit.casing(root, null, "Cab", Vector3(lx, 0, HG_BACK - 0.15), 0.0, Color("7d8997"), Color.WHITE, RoomDressing.ORANGE)
+	# The deck's number on a board over the door.
+	ShipKit.board(root, "Board12", "HANGAR 1", Vector3(lx, door_h + 0.44, HG_BACK - 0.3), 0.0, Color("ffc85a"), 1.55)
+	var leaves := ShipKit.leaves(root, "Cab", Vector3(lx, 0, HG_BACK - 0.06), door_w, Color("6f7986"), RoomDressing.ORANGE, 1)
+	var panel_at := Vector3(lx - (door_w / 2.0 + 0.5), 1.3, HG_BACK - 0.27)
+	_call_panel(root, panel_at, true)
 	var car_at := Vector3(lx, 0, HG_BACK + 0.15 + 0.95)
 	RoomDressing.lift_car(root, car_at, door_w + 0.3, door_h + 0.2, 1.8)
 	info.lift = {"leaves": leaves, "open": 0.0,
@@ -476,51 +430,6 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	ShipKit.probe(root, Vector3(0, HG_H / 2.0, mid_z), Vector3(HG_HALF_W * 2.0 + 0.3, HG_H + 0.2, HG_BACK - HG_FRONT + 0.4), Color("8a9cb4"), 0.45)
 
 
-## A shut door with a sign over it: a room that's coming later (the engine
-## room, the mess hall). `at` is the door's foot on the wall, `yaw` the way
-## the wall faces (0 = the door faces -z).
-static func sealed_door(parent: Node3D, info: Dictionary, at: Vector3, yaw: float, title: String, note: String, w := 1.8) -> void:
-	var holder := Node3D.new()
-	holder.position = at
-	holder.rotation.y = yaw
-	parent.add_child(holder)
-	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
-	var leaf := Models.mat(Color("2b3038"), 0.6, 0.45)
-	var h := 2.6
-	RoomDressing._box(holder, Vector3(w, h, 0.12), Vector3(0, h / 2.0, 0), leaf)
-	for sx in [-1.0, 1.0]:
-		RoomDressing._box(holder, Vector3(0.14, h + 0.14, 0.2), Vector3(sx * (w / 2.0 + 0.07), (h + 0.14) / 2.0, 0), trim)
-	RoomDressing._box(holder, Vector3(w + 0.28, 0.14, 0.2), Vector3(0, h + 0.07, 0), trim)
-	# Yellow and black bars across it.
-	for k in 2:
-		var bar := RoomDressing._box(holder, Vector3(w + 0.1, 0.16, 0.05), Vector3(0, 0.9 + k * 0.9, -0.08), Models.mat(Color("c9a227"), 0.2, 0.7))
-		bar.rotation.z = 0.18 if k == 0 else -0.18
-	RoomDressing._box(holder, Vector3(0.2, 0.08, 0.03), Vector3(w / 2.0 - 0.3, 1.3, -0.08), RoomDressing._emit(Color("e04a3a"), 1.4))
-	RoomDressing._box(holder, Vector3(w, 0.04, 0.04), Vector3(0, h + 0.85, -0.1), RoomDressing._emit(Color("ff9a5a"), 1.2))
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color("ffb27a")
-	lamp.light_energy = 0.8
-	lamp.omni_range = 3.5
-	lamp.position = Vector3(0, h + 0.9, -0.6)
-	holder.add_child(lamp)
-	var sign := Label3D.new()
-	sign.text = title
-	sign.font_size = 56
-	sign.pixel_size = 0.005
-	sign.modulate = Color(0.85, 0.88, 0.95)
-	sign.position = Vector3(0, h + 0.4, -0.12)
-	sign.rotation.y = PI
-	holder.add_child(sign)
-	var sub := Label3D.new()
-	sub.text = note
-	sub.font_size = 40
-	sub.pixel_size = 0.005
-	sub.modulate = Color(0.95, 0.4, 0.3)
-	sub.position = Vector3(0, h + 0.16, -0.12)
-	sub.rotation.y = PI
-	holder.add_child(sub)
-
-
 ## A pilot's seat on a post, facing `face` (its back away from it). The seat
 ## cushion's top is at 0.42 m, like Marker's crate, so the sitting clips fit.
 static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
@@ -553,6 +462,13 @@ static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
 		RoomDressing._box(s, Vector3(0.06, 0.06, 0.4), Vector3(x, 0.62, 0.02), frame)
 		RoomDressing._box(s, Vector3(0.04, 0.2, 0.04), Vector3(x, 0.52, -0.1), frame)
 	return s
+
+
+## The lift's call panel: an arrow of lit pips on its screen, up or down.
+static func _call_panel(root: Node3D, at: Vector3, up: bool) -> void:
+	var panel := ShipKit.control(root, at, 0.0, Color("6d7a8a"), RoomDressing.ORANGE, -1)
+	for k in 3:
+		RoomDressing._box(panel, Vector3(0.04 + 0.035 * (k if not up else 2 - k), 0.022, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), RoomDressing._emit(Color("3fe07a"), 1.2))
 
 
 ## Slide a deck's lift doors: 0 shut, 1 open.

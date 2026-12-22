@@ -855,26 +855,13 @@ func _hub_rig(id: String, at: Vector3, face: Vector3, with_gun := false) -> Troo
 	return rig
 
 
-## Sully's crate: a supply crate sized for the sitting clip (seat at 0.42 m).
+## Sully's seat: an ammunition crate, as high as the sitting clip wants (0.42 m).
 func _crate(at: Transform3D) -> void:
 	var crate := Node3D.new()
 	crate.transform = at
 	add_child(crate)
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.58, 0.42, 0.5)
-	body.mesh = bm
-	body.position = Vector3(0, 0.21, -0.04)
-	body.material_override = Models.mat(Color("3a4250"), 0.55, 0.5)
-	crate.add_child(body)
-	for k in 2:
-		var band := MeshInstance3D.new()
-		var b2 := BoxMesh.new()
-		b2.size = Vector3(0.6, 0.05, 0.52)
-		band.mesh = b2
-		band.position = Vector3(0, 0.08 + 0.26 * k, -0.04)
-		band.material_override = Models.mat(Color("c8791e"), 0.4, 0.5)
-		crate.add_child(band)
+	if ShipKit.prop(crate, "ammo", "Ammo", Vector3(0, 0, -0.04), PI / 2.0, Color(0.6, 0.62, 0.66), 1.02) == null:
+		RoomDressing._box(crate, Vector3(0.58, 0.42, 0.5), Vector3(0, 0.21, -0.04), Models.mat(Color("3a4250"), 0.55, 0.5))
 
 
 ## Story clones killed in battle are gone from the hub.
@@ -1312,7 +1299,8 @@ func _side_door(delta: float) -> void:
 			if far < 14.0:
 				Sfx.play("door", -14.0 - maxf(0.0, far - 2.5) * 1.6, 0.08)
 		var k := now * now * (3.0 - 2.0 * now)
-		(sd.leaf as Node3D).position.x = lerpf(float(sd.closed), float(sd.open), k)
+		for l in sd.leaves:
+			(l[0] as Node3D).position.x = lerpf(float(l[1]), float(l[2]), k)
 
 
 # ================================================================ the lift and the decks (v0.54)
@@ -1663,6 +1651,46 @@ func _show_rooms(on_foot: bool) -> void:
 	for b in _bunkers:
 		if String(b.spot.get("room", "")) == "reactor" and not _roam.has(String(b.id)):
 			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
+
+
+## Every room at once, for RoomWarm to look into (v0.81); off puts them away
+## again. Nothing moves meanwhile.
+func warm(on: bool) -> void:
+	if on:
+		visible = true
+	set_process(not on)
+	for r in [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess"), (_decks.get("hangar", {}) as Dictionary).get("reactor")]:
+		if r != null:
+			(r as Node3D).visible = on
+	for k in _decks:
+		((_decks[k] as Dictionary).root as Node3D).visible = on or k == _deck
+	if not on:
+		_camera.make_current()
+		_apply_view()
+
+
+## Where RoomWarm stands: [room's name, eye, what it looks at] in the world.
+func warm_spots() -> Array:
+	var out := []
+	for k in 4:
+		out.append(["War room", Vector3(0, 2.1, 0), Vector3(0, 1.5, -5).rotated(Vector3.UP, k * PI / 2.0)])
+	out.append(["Holotable", Vector3(0, 2.6, 2.4), Vector3(0, HOLO_Y, 0)])
+	var annex := func(x: float, y: float, z: float) -> Vector3:
+		return RoomDressing.wall_along(RoomDressing.SIDE_WALL) * x + RoomDressing.wall_out(RoomDressing.SIDE_WALL) * z + Vector3(0, y, 0)
+	var mess := func(x: float, y: float, z: float) -> Vector3:
+		return RoomDressing.wall_along(RoomDressing.MESS_WALL) * x + RoomDressing.wall_out(RoomDressing.MESS_WALL) * z + Vector3(0, y, 0)
+	for e in [["Corridor", 1.95, 9.0, 1.95, 15.0], ["Corridor", 1.95, 14.8, 1.95, 9.0], ["Bunks", 0.4, 12.5, -7.0, 12.8], ["Bunks", -7.0, 12.6, 0.4, 12.8],
+			["Armoury", 3.7, 12.2, 6.6, 13.6], ["Armoury", 5.2, 14.2, 4.6, 9.9], ["Medbay", 1.95, 16.3, 2.2, 20.8], ["Medbay", 2.2, 20.4, 1.9, 16.0]]:
+		out.append([e[0], annex.call(e[1], 1.6, e[2]), annex.call(e[3], 1.2, e[4])])
+	for e in [["Mess hall", 2.1, 9.3, -1.6, 15.6], ["Mess hall", -1.6, 16.6, 2.6, 11.0]]:
+		out.append([e[0], mess.call(e[1], 1.6, e[2]), mess.call(e[3], 1.2, e[4])])
+	for e in [["Cockpit", "cockpit", Vector3(0, 1.6, 2.6), Vector3(0, 1.1, -2.6)], ["Cockpit", "cockpit", Vector3(0, 1.6, -0.9), Vector3(0, 1.3, 3.2)],
+			["Hangar", "hangar", Vector3(6.4, 1.8, 7.0), Vector3(-3.0, 1.8, -4.0)], ["Hangar", "hangar", Vector3(-7.5, 1.8, -12.5), Vector3(-1.0, 2.2, 4.0)],
+			["Reactor room", "hangar", Vector3(-6.0, 1.7, 10.0), Vector3(-5.5, 2.4, 15.6)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, 19.6), Vector3(-6.4, 2.0, 13.0)]]:
+		if _decks.has(e[1]):
+			var base := Vector3(0, float((_decks[e[1]] as Dictionary).y), 0)
+			out.append([e[0], base + e[2], base + e[3]])
+	return out
 
 
 ## The bunk room's clones are lit by its own lights only.
@@ -3156,7 +3184,7 @@ func _stand_in(id: String, who: String) -> void:
 		look = deck.position + ReactorRoom.CORE
 	elif id == "mess" and _dressing.get("mess") != null:
 		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
-		at = mx * Vector3(float(_dressing.mess_door.closed), 0, MessHall.Z.x + 0.9)
+		at = mx * Vector3(RoomDressing.MESS_AT, 0, MessHall.Z.x + 0.9)
 		look = mx * Vector3((MessHall.X.x + MessHall.X.y) * 0.5, 0, MessHall.Z.y)
 	elif id == "war" or _dressing.get("annex") == null:
 		at = _dressing.spawn

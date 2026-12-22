@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.81 the ship's rooms, my picks** (Casper's to change): the doors' look and lamp colours, the rest rota's hours (0000, 0800, 1600) and how long the loading note takes on his PC. Ideas: names on the bunks, a few personal things per man (a photo, a trophy droid head), a memorial wall for the fallen.
 - [ ] **v0.80 meeting the other regiments** (Casper's to choose; a card is in the thread): how the 38th, 50th, 91st and 100th are met. My idea is one fight beside each: the 38th on Christophsis, the 91st on Saleucami, the 100th on Umbara, the 50th on Utapau. Each also needs its sheets brought into the game like the 496th's.
 - [ ] **v0.80 where Captain Uro comes along, my picks** (Casper's to change, `ALONG` in `scripts/talk/cast.gd`): Soi's fight on Mygeeto and boarding the Emberwake. Crowe, Plasma, Starrs, Finch and Looker have no [C], [CK] or [N] yet.
 - [ ] **v0.80 white helmets**: the 77th's and the 496th's paratrooper and spec ops, and the 77th's heavy, have a plain white helmet. Their paint needs moving onto those three helmets.

@@ -48,6 +48,13 @@
   ceilings and columns, with 2048 px textures. The kit's red stripes are swapped for its plain sheets and its
   logo decals are left out. The rooms tint it (`PAINT` in `scripts/ship_kit.gd`).
 
+- `ship_doors.glb` (v0.81): the Mixoo-1's doors, door frames, corridor arches, name boards, door
+  controls and screen frames. Our own models, made by `tools/ship_doors.py` (Blender's Python module).
+  Their paint is `../ship/paint_*.jpg`, mixed by `tools/ship_paint.py` from Metal 038, Metal 027 and
+  Painted Metal 004 by [ambientCG](https://ambientcg.com),
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/). `../ship/letters.png` is the made-up
+  lettering on the ship's screens, our own (`tools/ship_letters.py`).
+
 - `props/ship/`: the furniture and machines in the Mixoo-1's rooms (v0.57), from Sketchfab, all [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
   Decimated in Blender, scaled to metres, standing on the floor with the front to +z, textures at 512 to 1024 px:
 

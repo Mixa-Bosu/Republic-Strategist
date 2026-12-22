@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.81 (Dec 22): Real doors, no more stutter, and a bigger bunk room
+Casper's playtest of the ship: "these doors are still all these blocky textures you made we need to fix it so the map has little to none of these blocky textures", and the clipping and stutters he listed.
+- **Real doors.** Every door aboard is a modelled double door now: panels, vents, a lock ring and lamps, in a bolted frame, with a control box on the wall beside it. Side door, medbay, mess hall, reactor, lifts and cockpit each have their own size and lamp colour. The corridor has bolted arches.
+- **Little to none of the blocky textures left.** Plain boxes all over the ship wear scuffed, painted metal with worn, cut edges. The wall lights that were grids of squares are readouts of the ship. The letters on every screen are drawn letters (they were little blocks), the cube crates and barrels in the war room and the hangar are proper cargo, and the weapon rack stands between real lockers.
+- **No stutter on the first walk in.** The game built a room's lamps and materials when its door first opened. It now does every room once before you come aboard, behind the title picture, with a small loading note at the bottom of the screen. That is once each time you start the game.
+- **No more space through the medbay door.** The door's panels were part of the corridor and vanished with it when you stood back in the medbay. The ship is there behind them now.
+- **Signs.** ARMOURY and BUNKS hang from the wall as lit blades, MEDBAY with its red cross is a board over the door, all clear of the roof. MESS HALL, REACTOR and HANGAR 1 have boards too. The mess hall's menu for today and tomorrow fits its board.
+- **Bunk room: 14 beds instead of 8,** in a room 3.6 m longer, with a second bench and a rest rota by the door: three watches, three men awake at all times.
+- **Medbay:** the bin with the red lid stands by the cabinets, out of the counter, and the ceiling arms hang clear of the lamps.
+- A check for things stuck in each other in every room found a few more: an ammunition box in a bunk, a locker in a wall post, a rifle rack in the armoury's door frame, two trays on one spot in the mess. All moved.
+- For other code: `ShipKit.leaves/casing/board/control/metal/box`; a door's dictionary has `"leaves": [[node, x shut, x open], ..]` in place of `leaf/closed/open`; `RoomWarm.done = true` skips the loading note (it is skipped without a screen).
+- Checked: the walk through every door with the frame times measured (the worst wait at a door went from 1.8 s to nothing you can see, in software drawing), the hub test (every room, every clone, both lifts), clones finding their way for hours, and a battle and back.
+
 ## v0.80.2 (Dec 22): Nobody in the wall, nobody through it
 Casper, after playing: "When moving in ground combat, I can move clone troopers into some of the structures as they get full cover and clip into the wall", "When using the medkit the medics head stays locked front which looks silly", and "Sometimes the clones shoot droids through walls".
 - **Men stand and run by the walls as they are drawn, not by the grid.** Doorways, posts, buttresses and big rocks stick out past their tile, and a man who took cover there stood in them. Now he feels for the real face of the thing, keeps his shoulder off it, and goes round it on his way.

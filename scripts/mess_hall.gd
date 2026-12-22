@@ -84,7 +84,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 				var z := at.z + (k - 1) * 0.92
 				info.mess_seats.append([Vector3(at.x + side * 0.86, SEAT - 0.42, z), Vector3(at.x, 0, z)])
 				# Someone's left a tray here and there.
-				if (t * 7 + k * 3 + int(side)) % 4 == 0:
+				# (not where Starrs and Dumpling sit: theirs are laid below)
+				if (t * 7 + k * 3 + int(side)) % 4 == 0 and not info.mess_seats.size() - 1 in [8, 11]:
 					laid.append(info.mess_seats.size() - 1)
 					_meal(root, Vector3(at.x + side * 0.42, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
 	# --- the drinks machine at the back, stores by the door
@@ -134,33 +135,14 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 ## The door in wall 6, one leaf sliding left into the wall (command_room moves
 ## it, like the side door's).
 static func _door(pivot: Node3D, root: Node3D, dist: float, info: Dictionary) -> void:
-	var at := RoomDressing.MESS_AT
-	var w := RoomDressing.MESS_W
+	# v0.81: modelled leaves and casing, and its name on a lit board.
+	var x := RoomDressing.MESS_AT
 	var h := RoomDressing.MESS_H
-	var trim := Models.mat(RoomDressing.TRIM, 0.7, 0.4)
-	for x in [at - w / 2.0 - 0.07, at + w / 2.0 + 0.07]:
-		RoomDressing._box(pivot, Vector3(0.14, h + 0.14, 0.4), Vector3(x, (h + 0.14) / 2.0, dist + 0.0), trim)
-		RoomDressing._box(root, Vector3(0.14, h + 0.14, 0.3), Vector3(x, (h + 0.14) / 2.0, Z.x), trim)
-	RoomDressing._box(pivot, Vector3(w + 0.28, 0.16, 0.4), Vector3(at, h + 0.08, dist + 0.0), trim)
-	RoomDressing._box(root, Vector3(w + 0.28, 0.16, 0.3), Vector3(at, h + 0.08, Z.x), trim)
-	RoomDressing._box(pivot, Vector3(w - 0.2, 0.035, 0.03), Vector3(at, h + 0.08, dist - 0.21), RoomDressing._emit(Color("ffcf8a"), 1.1))
-	var leaf := Node3D.new()
-	leaf.position = Vector3(at, 0, dist + 0.12)
-	pivot.add_child(leaf)
-	RoomDressing._box(leaf, Vector3(w, h, 0.08), Vector3(0, h / 2.0, 0), Models.mat(Color("2a3340"), 0.55, 0.45))
-	RoomDressing._box(leaf, Vector3(w - 0.3, 0.08, 0.1), Vector3(0, h * 0.55, 0), trim)
-	RoomDressing._box(leaf, Vector3(0.5, 0.12, 0.1), Vector3(0, 1.62, 0), RoomDressing._emit(Color("ffc27a"), 0.8))
-	RoomDressing._box(leaf, Vector3(w - 0.4, 0.03, 0.1), Vector3(0, 0.25, 0), RoomDressing._emit(RoomDressing.ORANGE, 0.6))
-	var sign := Label3D.new()
-	sign.text = "MESS HALL"
-	sign.font_size = 56
-	sign.pixel_size = 0.0036
-	sign.modulate = Color(1.0, 0.86, 0.62)
-	sign.position = Vector3(at, h + 0.29, dist - 0.215)
-	sign.rotation.y = PI
-	pivot.add_child(sign)
-	info.mess_door = {"leaf": leaf, "closed": at, "open": at - w + 0.08,
-		"at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(at, 0, dist))).origin}
+	var warm := Color("ffc27a")
+	var at := Vector3(x, 0, dist + 0.17)
+	var leaves := ShipKit.door(pivot, root, "Mess", at, RoomDressing.MESS_W, Color("6a6f76"), Color("9b9488"), warm, 1 | 1 << (RoomDressing.ANNEX_LAYER - 1))
+	ShipKit.board(pivot, "Board12", "MESS HALL", Vector3(x, h + 0.33, dist - 0.14), 0.0, warm)
+	info.mess_door = {"leaves": leaves, "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, Vector3(x, 0, dist))).origin}
 
 
 ## The galley behind the hatch: cookers and a prep bench in a warm light, a
@@ -218,16 +200,22 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), Models.mat(RoomDressing.TRIM, 0.6, 0.45))
 	RoomDressing._box(root, Vector3(0.34, 0.12, z1 - z0 + 0.2), Vector3(X.y, HATCH_Y.y + 0.02, zm), Models.mat(RoomDressing.TRIM, 0.6, 0.45))
 	ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z0), Vector3(X.y - 0.03, HATCH_Y.y + 0.08, z1), Vector3.LEFT, "mess", H - HATCH_Y.y - 0.08, 1.0, 2.0)
-	RoomDressing._box(root, Vector3(0.05, 0.5, 2.3), Vector3(X.y - 0.09, H - 0.38, zm), dark)
-	var board := Label3D.new()
-	board.text = "TODAY   ration stew\nTOMORROW   ration stew"
-	board.font_size = 52
-	board.pixel_size = 0.0034
-	board.modulate = Color(1.0, 0.8, 0.5)
-	board.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	board.position = Vector3(X.y - 0.13, H - 0.38, zm)
-	board.rotation.y = -PI / 2.0
-	root.add_child(board)
+	# The menu (v0.81, Casper: it ran off the side of its sign): two columns,
+	# measured to stay inside the board.
+	RoomDressing._box(root, Vector3(0.06, 0.46, 2.5), Vector3(X.y - 0.09, H - 0.40, zm), dark)
+	for row in [["TODAY", "ration stew", 0.1], ["TOMORROW", "ration stew", -0.1]]:
+		for col in 2:
+			var word := Label3D.new()
+			word.text = row[col]
+			word.font_size = 52
+			word.pixel_size = 0.0028
+			word.outline_size = 0
+			word.modulate = Color(1.0, 0.8, 0.5) if col == 0 else Color(1.0, 0.92, 0.78)
+			word.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			# (you face +x here, so its left end is toward -z)
+			word.position = Vector3(X.y - 0.125, H - 0.40 + float(row[2]), zm + (-1.1 if col == 0 else 0.12))
+			word.rotation.y = -PI / 2.0
+			root.add_child(word)
 	ShipKit.lamp(root, Vector3(X.y + 0.35, 2.0, zm), Color("ffcf98"), 2.0, 4.4, false)
 	ShipKit.lamp(root, Vector3(cx - 0.2, 1.5, 12.8), Color("ffb060"), 0.7, 2.2, false)
 

@@ -252,36 +252,12 @@ static func _desk(root: Node3D, deck: Node3D, info: Dictionary, trim: Material, 
 
 ## The door between hangar and reactor room; its leaf slides left.
 static func _door(deck: Node3D, root: Node3D, back: float, info: Dictionary) -> void:
-	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
-	var stripe := Models.mat(Color("b8741c"), 0.3, 0.6)
-	for side in [[deck, back - 0.12], [root, Z.x - 0.02]]:
-		var p: Node3D = side[0]
-		var z: float = side[1]
-		for sx in [-1.0, 1.0]:
-			RoomDressing._box(p, Vector3(0.18, DOOR_H + 0.18, 0.34), Vector3(DOOR_X + sx * (DOOR_W / 2.0 + 0.09), (DOOR_H + 0.18) / 2.0, z), trim)
-		RoomDressing._box(p, Vector3(DOOR_W + 0.36, 0.18, 0.34), Vector3(DOOR_X, DOOR_H + 0.09, z), trim)
-	for sx in [-1.0, 1.0]:
-		for k in 5:
-			RoomDressing._box(deck, Vector3(0.13, 0.05, 0.02), Vector3(DOOR_X + sx * (DOOR_W / 2.0 + 0.09), 0.3 + k * 0.5, back - 0.3), stripe).rotation.z = 0.5
-	RoomDressing._box(deck, Vector3(DOOR_W - 0.3, 0.035, 0.03), Vector3(DOOR_X, DOOR_H + 0.09, back - 0.3), RoomDressing._emit(GLOW, 1.3))
-	var sign := Label3D.new()
-	sign.text = "REACTOR"
-	sign.font_size = 110
-	sign.pixel_size = 0.005
-	sign.outline_size = 0
-	sign.modulate = Color(0.85, 0.72, 0.3, 0.9)
-	sign.position = Vector3(DOOR_X, DOOR_H + 0.62, back - 0.3)
-	sign.rotation.y = PI
-	deck.add_child(sign)
-	var leaf := Node3D.new()
-	leaf.position = Vector3(DOOR_X, 0, back)
-	deck.add_child(leaf)
-	RoomDressing._box(leaf, Vector3(DOOR_W, DOOR_H, 0.1), Vector3(0, DOOR_H / 2.0, 0), Models.mat(Color("2b3038"), 0.6, 0.45))
-	RoomDressing._box(leaf, Vector3(DOOR_W - 0.3, 0.1, 0.13), Vector3(0, DOOR_H * 0.55, 0), trim)
-	RoomDressing._box(leaf, Vector3(DOOR_W - 0.1, 0.12, 0.12), Vector3(0, 0.45, 0), stripe)
-	RoomDressing._box(leaf, Vector3(0.6, 0.12, 0.13), Vector3(0, 1.7, 0), RoomDressing._emit(GLOW, 0.8))
-	info.engine_door = {"leaf": leaf, "closed": DOOR_X, "open": DOOR_X - DOOR_W + 0.1,
-		"at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, back))).origin}
+	# v0.81: modelled leaves and casing, its name on a lit board.
+	var at := Vector3(DOOR_X, 0, back + 0.11)
+	var leaves := ShipKit.door(deck, root, "Reactor", at, DOOR_W, Color("6f7780"), Color("7d8288"), GLOW, 1 | 1 << (LAYER - 1))
+	ShipKit.board(deck, "Board12", "REACTOR", Vector3(DOOR_X, DOOR_H + 0.44, back - 0.3), 0.0, Color("ffc85a"), 1.55)
+	ShipKit.control(deck, Vector3(DOOR_X + DOOR_W / 2.0 + 0.55, 1.35, back - 0.27), 0.0, Color("8793a1"), GLOW, 0, 5.0)
+	info.engine_door = {"leaves": leaves, "at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, back))).origin}
 
 
 ## A glowing paint that breathes with the core.

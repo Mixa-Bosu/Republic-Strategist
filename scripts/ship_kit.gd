@@ -23,28 +23,28 @@ const DEPTH := {"WallAstra_Straight_Flat": 0.115, "WallAstra_Straight_Divided": 
 ## names win ("MI_Trim_03_Dark" over "MI_Trim_03").
 const PAINT := {
 	# The medbay: clean and pale, a dark skirting.
-	"med": {"MI_Trim_03": "dfe6ea", "MI_Trim_01": "a9bac2", "MI_Trim_02": "8aa6b0", "MI_Trim_03_Dark": "414e57"},
+	"med": {"MI_Trim_03": "dfe6ea", "MI_Trim_01": "a9bac2", "MI_Trim_02": "8aa6b0", "MI_Trim_03_Dark": "8fa0ab"},
 	"med_deck": {"*": "98a8ae"},
 	# The bunk room: warm grey.
-	"bunk": {"MI_Trim_03": "a7a39b", "MI_Trim_01": "938f88", "MI_Trim_02": "87837c", "MI_Trim_03_Dark": "3a3a3c"},
+	"bunk": {"MI_Trim_03": "a7a39b", "MI_Trim_01": "938f88", "MI_Trim_02": "87837c", "MI_Trim_03_Dark": "86827c"},
 	"bunk_deck": {"*": "77736d"},
 	# Lockers: gunmetal with a green cast.
-	"lock": {"MI_Trim_03": "8d989a", "MI_Trim_01": "7f8b8d", "MI_Trim_02": "72807f", "MI_Trim_03_Dark": "2c3436"},
+	"lock": {"MI_Trim_03": "8d989a", "MI_Trim_01": "7f8b8d", "MI_Trim_02": "72807f", "MI_Trim_03_Dark": "6f7c7e"},
 	"lock_deck": {"*": "6b7476"},
 	# The corridor.
-	"hall": {"MI_Trim_03": "8a97a8", "MI_Trim_01": "7c899a", "MI_Trim_02": "6f7e92", "MI_Trim_03_Dark": "262d37"},
+	"hall": {"MI_Trim_03": "8a97a8", "MI_Trim_01": "7c899a", "MI_Trim_02": "6f7e92", "MI_Trim_03_Dark": "6a7789"},
 	"hall_deck": {"*": "66707d"},
 	# The war room: the darkest, so the holotable is what you look at.
-	"war": {"MI_Trim_03": "6c7d93", "MI_Trim_01": "66768b", "MI_Trim_02": "5f7088", "MI_Trim_03_Dark": "1f2630"},
+	"war": {"MI_Trim_03": "6c7d93", "MI_Trim_01": "66768b", "MI_Trim_02": "5f7088", "MI_Trim_03_Dark": "55647a"},
 	"war_deck": {"*": "8794a4"},
 	"war_dais": {"*": "5f6d80"},
 	"war_desk": {"*": "66758a"},
 	# The hangar, the mess hall and the reactor room.
-	"hangar": {"MI_Trim_03": "8793a1", "MI_Trim_01": "7d8997", "MI_Trim_02": "77838f", "MI_Trim_03_Dark": "2a313a"},
+	"hangar": {"MI_Trim_03": "8793a1", "MI_Trim_01": "7d8997", "MI_Trim_02": "77838f", "MI_Trim_03_Dark": "6e7a88"},
 	"hangar_deck": {"*": "7d858e"},
-	"mess": {"MI_Trim_03": "b9b2a4", "MI_Trim_01": "9c968b", "MI_Trim_02": "a2745a", "MI_Trim_03_Dark": "45413c"},
+	"mess": {"MI_Trim_03": "b9b2a4", "MI_Trim_01": "9c968b", "MI_Trim_02": "a2745a", "MI_Trim_03_Dark": "968c7e"},
 	"mess_deck": {"*": "b8b0a4"},
-	"engine": {"MI_Trim_03": "7d8288", "MI_Trim_01": "74777b", "MI_Trim_02": "8a6d55", "MI_Trim_03_Dark": "25282c"},
+	"engine": {"MI_Trim_03": "7d8288", "MI_Trim_01": "74777b", "MI_Trim_02": "8a6d55", "MI_Trim_03_Dark": "666b70"},
 	"engine_deck": {"*": "686c70"},
 	"ceil": {"*": "aab4bc"},
 	"ceil_dark": {"*": "9aa6b4"},
@@ -98,6 +98,9 @@ static func _paint(paint: String, m: Material) -> Material:
 			best = k
 	if best != "" and not m.resource_name.begins_with("M_"):
 		c.albedo_color = Color(String(row[best]))
+		if m.resource_name.contains("_Dark"):
+			# (its own texture is nearly black: the skirtings read as holes)
+			c.albedo_color = Color(c.albedo_color.r * 2.0, c.albedo_color.g * 2.0, c.albedo_color.b * 2.0)
 	# Bare metal only shows what it reflects, and in these rooms that is mostly
 	# dark: painted metal takes the lamps' light instead.
 	c.metallic = 0.25
@@ -290,3 +293,242 @@ static func prop(parent: Node3D, file: String, name: String, at: Vector3, yaw :=
 	parent.add_child(n)
 	n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * scale), at)
 	return n
+
+
+# ================================================================ painted metal, doors and signs (v0.81)
+
+const SKIN := "res://assets/ship/"
+const FITTINGS := "res://assets/env/ship_doors.glb"
+
+static var _metals := {}      # colour, metal, roughness -> material
+static var _boxes := {}       # size -> chamfered box
+static var _fittings := {}    # name -> Mesh
+
+
+## Scuffed, painted metal in any colour (v0.81, Casper: "the map has little to
+## none of these blocky textures"). Every plain-coloured box aboard wears it:
+## the scratches and stains are laid on from three sides, so nothing needs its
+## own unwrapping. Meshes carry their worn edges in the vertex colour (flats
+## 0.8, edges 1.0).
+static func metal(col: Color, metallic := 0.3, rough := 0.6) -> StandardMaterial3D:
+	var key := "%s/%.2f/%.2f" % [col.to_html(), metallic, rough]
+	if _metals.has(key):
+		return _metals[key]
+	var m := StandardMaterial3D.new()
+	# (the paint and the flats' vertex colour darken it by about a third)
+	m.albedo_color = Color(col.r * 1.5, col.g * 1.5, col.b * 1.5)
+	m.vertex_color_use_as_albedo = true
+	m.metallic = minf(metallic, 0.35)
+	m.roughness = clampf(rough * 1.5, 0.3, 1.0)
+	m.albedo_texture = load(SKIN + "paint_albedo.jpg")
+	m.roughness_texture = load(SKIN + "paint_rough.jpg")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.normal_enabled = true
+	m.normal_texture = load(SKIN + "paint_normal.jpg")
+	m.normal_scale = 0.7
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 0.8
+	_metals[key] = m
+	return m
+
+
+## The same paint over a plain-coloured material; anything lit from within,
+## see-through or already textured stays as it is.
+static func dressed(mat: Material) -> Material:
+	var s := mat as StandardMaterial3D
+	if s == null or s.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or s.albedo_texture != null \
+			or s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or s.emission_enabled or s.uv1_triplanar:
+		return mat
+	return metal(s.albedo_color, s.metallic, s.roughness)
+
+
+## A box with its edges cut, the cut a shade brighter where the paint has worn.
+## Thin strips stay plain boxes.
+static func box(size: Vector3) -> Mesh:
+	var key := "%.3f,%.3f,%.3f" % [size.x, size.y, size.z]
+	if _boxes.has(key):
+		return _boxes[key]
+	var least := minf(size.x, minf(size.y, size.z))
+	if least < 0.045:
+		var b := BoxMesh.new()
+		b.size = size
+		_boxes[key] = b
+		return b
+	var c := clampf(least * 0.1, 0.004, 0.018)
+	var h := size / 2.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flat := Color(0.8, 0.8, 0.8)
+	var axes := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	# The corner of the flat on side `a` (its sign sa) at signs s.
+	var at := func(a: int, s: Vector3) -> Vector3:
+		var p := Vector3((h.x - c) * s.x, (h.y - c) * s.y, (h.z - c) * s.z)
+		p[a] = h[a] * s[a]
+		return p
+	var quad := func(p: Array, n: Array, col: Color) -> void:
+		var up: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
+		var order := [0, 2, 1, 0, 3, 2] if up.dot(n[0] + n[1] + n[2]) > 0.0 else [0, 1, 2, 0, 2, 3]
+		for i in order:
+			st.set_color(col)
+			st.set_normal(n[i])
+			st.add_vertex(p[i])
+	for a in 3:
+		var u := (a + 1) % 3
+		var v := (a + 2) % 3
+		for sa in [-1.0, 1.0]:
+			var p := []
+			for e in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+				var s := Vector3.ZERO
+				s[a] = sa
+				s[u] = e[0]
+				s[v] = e[1]
+				p.append(at.call(a, s))
+			var n: Vector3 = axes[a] * sa
+			quad.call(p, [n, n, n, n], flat)
+	# The twelve cut edges, between the flats on sides u and v along a.
+	for a in 3:
+		var u := (a + 1) % 3
+		var v := (a + 2) % 3
+		for su in [-1.0, 1.0]:
+			for sv in [-1.0, 1.0]:
+				var s0 := Vector3.ZERO
+				s0[a] = -1.0
+				s0[u] = su
+				s0[v] = sv
+				var s1 := s0
+				s1[a] = 1.0
+				var nu: Vector3 = axes[u] * su
+				var nv: Vector3 = axes[v] * sv
+				quad.call([at.call(u, s0), at.call(u, s1), at.call(v, s1), at.call(v, s0)], [nu, nu, nv, nv], Color.WHITE)
+	# The eight corners.
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var s := Vector3(sx, sy, sz)
+				var p := [at.call(0, s), at.call(1, s), at.call(2, s)]
+				var n := [Vector3(sx, 0, 0), Vector3(0, sy, 0), Vector3(0, 0, sz)]
+				var order := [0, 2, 1] if ((p[1] - p[0]) as Vector3).cross(p[2] - p[0]).dot(s) > 0.0 else [0, 1, 2]
+				for i in order:
+					st.set_color(Color.WHITE)
+					st.set_normal(n[i])
+					st.add_vertex(p[i])
+	st.index()
+	var mesh := st.commit()
+	_boxes[key] = mesh
+	return mesh
+
+
+## One of our own fittings (tools/ship_doors.py, assets/env/ship_doors.glb): a
+## door leaf, a doorway's casing, a sign board... `paint` is its plates'
+## colour, `glow` its lights'.
+static func fitting(name: String, paint: Color, glow: Color, energy := 1.0) -> MeshInstance3D:
+	if _fittings.is_empty() and ResourceLoader.exists(FITTINGS):
+		var scene: Node = (load(FITTINGS) as PackedScene).instantiate()
+		for mi in scene.find_children("*", "MeshInstance3D", true, false):
+			_fittings[String(mi.name)] = (mi as MeshInstance3D).mesh
+		scene.free()
+	var m := MeshInstance3D.new()
+	m.name = name
+	m.mesh = _fittings.get(name)
+	if m.mesh == null:
+		return m
+	for s in m.mesh.get_surface_count():
+		var kind := String(m.mesh.surface_get_material(s).resource_name)
+		var mat: Material
+		match kind:
+			"paint":
+				mat = metal(paint, 0.25, 0.6)
+			"trim":
+				mat = metal(Color("4a5564").lerp(paint, 0.25), 0.35, 0.5)
+			"dark":
+				mat = metal(Color("1d232b"), 0.35, 0.45)
+			"accent":
+				mat = metal(Color("c4811f"), 0.1, 0.6)
+			"screen":
+				mat = metal(Color("0b1016"), 0.1, 0.25)
+			_:
+				mat = _light(glow, energy)
+		m.set_surface_override_material(s, mat)
+	return m
+
+
+static var _lights := {}
+static func _light(col: Color, energy: float) -> Material:
+	var key := "%s/%.2f" % [col.to_html(), energy]
+	if not _lights.has(key):
+		_lights[key] = RoomDressing._emit(col, energy)
+	return _lights[key]
+
+
+## A doorway with its two leaves. `front` and `back` are the rooms either side
+## (the same axes; front is toward -z), `at` the middle of the doorway on the
+## floor in the middle of the wall, `yaw` turns the lot. The leaves hang in
+## `front`, lit from both sides (`layers`), and are never hidden with a room.
+## Returns them as [node, shut x, open x].
+static func door(front: Node3D, back: Node3D, kind: String, at: Vector3, w: float, paint: Color, back_paint: Color, glow: Color, layers: int) -> Array:
+	casing(front, back, kind, at, 0.0, paint, back_paint, glow)
+	return leaves(front, kind, at, w, paint, glow, layers)
+
+
+static func leaves(parent: Node3D, kind: String, at: Vector3, w: float, paint: Color, glow: Color, layers: int) -> Array:
+	var out := []
+	for s in [-1.0, 1.0]:
+		var node := Node3D.new()
+		node.name = "Leaf"
+		node.position = at
+		parent.add_child(node)
+		# (seen from the front, the leaf at +x is the model's own right half)
+		var m := fitting("Leaf%s%s" % [kind, "R" if s > 0.0 else "L"], paint, glow, 0.9)
+		m.layers = layers
+		node.add_child(m)
+		out.append([node, at.x, at.x + s * (w / 2.0 - 0.03)])
+	return out
+
+
+## The casing of a doorway, one half in each room so each is lit by its own.
+static func casing(front: Node3D, back: Node3D, kind: String, at: Vector3, yaw: float, paint: Color, back_paint: Color, glow: Color) -> void:
+	for e in [[front, 0.0, paint], [back, PI, back_paint]]:
+		if e[0] == null:
+			continue
+		var f := fitting("Frame" + kind, e[2], glow)
+		(e[0] as Node3D).add_child(f)
+		f.position = at
+		f.rotation.y = yaw + float(e[1])
+
+
+## A lit name board on a wall that faces -z before `yaw`.
+static func board(parent: Node3D, kind: String, text: String, at: Vector3, yaw: float, col: Color, scale := 1.0, shift := 0.0) -> Node3D:
+	var b := fitting(kind, Color("5b6878"), col, 0.9)
+	parent.add_child(b)
+	b.position = at
+	b.rotation.y = yaw
+	b.scale = Vector3.ONE * scale
+	for side in ([0.0, PI] if kind == "Blade" else [0.0]):
+		var l := Label3D.new()
+		l.text = text
+		l.font_size = 72
+		l.pixel_size = 0.0019
+		l.outline_size = 0
+		l.modulate = col.lerp(Color.WHITE, 0.45)
+		l.position = Vector3(shift, 0.012, -0.050).rotated(Vector3.UP, side)
+		l.rotation.y = PI + side
+		b.add_child(l)
+	return b
+
+
+## The control beside a door: housing, keys and a live little screen.
+static func control(parent: Node3D, at: Vector3, yaw: float, paint: Color, glow: Color, mode := 0, seed := 1.0) -> Node3D:
+	var c := fitting("Control", paint, glow)
+	parent.add_child(c)
+	c.position = at
+	c.rotation.y = yaw
+	if mode >= 0:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.16, 0.125)
+		q.mesh = qm
+		q.position = Vector3(0, 0.0825, -0.0725)
+		q.rotation.y = PI
+		q.material_override = RoomScreens.screen_material(mode, glow, seed, 1.28)
+		c.add_child(q)
+	return c

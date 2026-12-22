@@ -60,6 +60,7 @@ var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
 var _no_tracker: Control   # "Play without the tracker?" on the title screen
+var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
 func _ready() -> void:
@@ -89,7 +90,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -364,7 +365,21 @@ func _start_new_game() -> void:
 	Prologue.setup()
 	Game.phase = "tutorial"
 	Game.queue_save()
-	_play_story(OPENING, _after_opening)
+	_ready_ship(func(): _play_story(OPENING, _after_opening))
+
+
+## The first time you go aboard after starting the game, every room is looked
+## into once behind the title picture (RoomWarm), so none of them stutters
+## when you open its door. After that it goes straight on.
+func _ready_ship(then: Callable) -> void:
+	if RoomWarm.done or DisplayServer.get_name() == "headless":
+		then.call()
+		return
+	if _warm == null:
+		_warm = RoomWarm.new()
+		add_child(_warm)
+	if not _warm.busy:
+		_warm.run(room, then)
 
 
 ## The opening, picked up where it was (a new campaign, or a load before the
@@ -421,6 +436,11 @@ func load_slot(slot: String) -> void:
 	Game.load_data(data)
 	_title.hide()
 	_resync_tracker()
+	_ready_ship(_go_aboard.bind(slot))
+
+
+## Pick a loaded campaign up where it was.
+func _go_aboard(slot: String) -> void:
 	match Game.phase:
 		"tutorial":
 			resume_opening()
@@ -460,7 +480,7 @@ func exit_to_title() -> void:
 func _clock_blocked() -> bool:
 	if _title.visible or vn.visible or battle.visible:
 		return true
-	if (loader != null and loader.visible) or (cinematic != null and cinematic.visible):
+	if (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (_warm != null and _warm.busy):
 		return true
 	if (system_menu != null and system_menu.visible) or (_alert != null and _alert.visible) or (_prompt != null and _prompt.visible):
 		return true

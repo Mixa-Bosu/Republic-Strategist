@@ -32,11 +32,14 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-// One made-up Aurebesh-ish letter: a 3x5 block pattern picked by id.
-float glyph(vec2 f, float id) {
-	if (f.x < 0.14 || f.x > 0.86 || f.y < 0.12 || f.y > 0.88) return 0.0;
-	vec2 g = floor(vec2((f.x - 0.14) / 0.72 * 3.0, (f.y - 0.12) / 0.76 * 5.0));
-	return step(0.48, hash(g + id * 7.31));
+// One of the ship's own letters (v0.81: drawn strokes, they were 3x5 blocks)
+// out of assets/ship/letters.png; c runs one unit a letter.
+uniform sampler2D letters : filter_linear_mipmap;
+float glyph(vec2 c, float id) {
+	id = mod(floor(id), 40.0);
+	vec2 f = fract(c);
+	f.y = 1.0 - f.y;
+	return textureGrad(letters, (vec2(mod(id, 8.0), floor(id / 8.0)) + f) / vec2(8.0, 5.0), dFdx(c) / vec2(8.0, 5.0), dFdy(c) / vec2(8.0, 5.0)).r * 1.25;
 }
 float box(vec2 uv, vec4 r) { return step(r.x, uv.x) * step(uv.x, r.z) * step(r.y, uv.y) * step(uv.y, r.w); }
 float frame(vec2 uv, vec4 r, float w) { return box(uv, r) * (1.0 - box(uv, r + vec4(w, w * 1.8, -w, -w * 1.8))); }
@@ -71,7 +74,7 @@ float number(vec2 uv, vec4 r, float value, float n) {
 float text(vec2 uv, vec4 r, float n, float id) {
 	if (box(uv, r) == 0.0) return 0.0;
 	vec2 c = vec2((uv.x - r.x) / (r.z - r.x) * n, (uv.y - r.y) / (r.w - r.y));
-	return glyph(fract(c), floor(c.x) + id);
+	return glyph(c, floor(c.x) + id);
 }
 
 float readout(vec2 uv, float t) {
@@ -86,7 +89,7 @@ float readout(vec2 uv, float t) {
 		vec2 cell = floor(c);
 		float roll = floor(t * 0.9);
 		float len = 2.0 + floor(hash(vec2(cell.y + roll, seed)) * 8.0);
-		v += glyph(fract(c), hash(cell + vec2(0.0, roll)) * 50.0) * step(cell.x, len) * 0.75;
+		v += glyph(c, hash(cell + vec2(0.0, roll)) * 50.0) * step(cell.x, len) * 0.75;
 	}
 	vec4 R1 = vec4(0.46, 0.46, 0.97, 0.82);
 	v += frame(uv, R1, 0.004) * 0.7;
@@ -302,10 +305,11 @@ uniform float seed = 0.0;
 uniform int mode = 0;
 uniform float aspect = 2.6;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float glyph(vec2 f, float id) {
-	if (f.x < 0.14 || f.x > 0.86 || f.y < 0.12 || f.y > 0.88) return 0.0;
-	vec2 g = floor(vec2((f.x - 0.14) / 0.72 * 3.0, (f.y - 0.12) / 0.76 * 5.0));
-	return step(0.48, hash(g + id * 7.31));
+uniform sampler2D letters : filter_linear_mipmap;
+float glyph(vec2 c, float id) {
+	id = mod(floor(id), 40.0);
+	vec2 f = fract(c);
+	return textureGrad(letters, (vec2(mod(id, 8.0), floor(id / 8.0)) + f) / vec2(8.0, 5.0), dFdx(c) / vec2(8.0, 5.0), dFdy(c) / vec2(8.0, 5.0)).r * 1.25;
 }
 float seg(vec2 p, vec2 a, vec2 b, float w) {
 	vec2 pa = p - a;
@@ -379,7 +383,7 @@ void fragment() {
 	if (uv.x > 0.85 && uv.x < 0.96 && uv.y > 0.14 && uv.y < 0.86) {
 		vec2 c = vec2((uv.x - 0.85) / 0.11 * 5.0, (uv.y - 0.14) / 0.72 * 14.0);
 		float roll = floor(TIME * 0.7 + seed);
-		side = glyph(fract(c), hash(floor(c) + vec2(roll, 0.0)) * 40.0) * step(floor(c.x), 1.0 + floor(hash(vec2(floor(c.y), roll)) * 4.0)) * 0.6;
+		side = glyph(c, hash(floor(c) + vec2(roll, 0.0)) * 40.0) * step(floor(c.x), 1.0 + floor(hash(vec2(floor(c.y), roll)) * 4.0)) * 0.6;
 	}
 	float red = 0.0;
 	for (int i = 0; i < 4; i++) {
@@ -444,33 +448,85 @@ void fragment() {
 }
 """
 
-## Wall light panels (Casper's panel pictures): rows of small lit windows,
-## mostly white, a few amber and red, some of them blinking.
+## Wall readouts (v0.81; they were grids of lit squares, and Casper wants the
+## blocky bits gone): the ship from above in fine lines, her decks lighting up
+## in turn, a gauge and four slim level bars, on dark glass.
 const PANEL_SHADER := """
 shader_type spatial;
 render_mode unshaded;
 uniform float seed = 0.0;
-uniform vec2 cells = vec2(6.0, 10.0);
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+uniform vec4 tint : source_color = vec4(0.45, 0.8, 1.0, 1.0);
+uniform float aspect = 0.75;
+float line(float d, float w) { float a = fwidth(d); return 1.0 - smoothstep(w, w + a * 1.5, abs(d)); }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 q = p - a; vec2 e = b - a; return length(q - e * clamp(dot(q, e) / dot(e, e), 0.0, 1.0)); }
+float bar(vec2 p, vec2 a, float len, float r) { return length(vec2(max(abs(p.x - a.x - len * 0.5) - len * 0.5, 0.0), p.y - a.y)) - r; }
+float hull(vec2 p) {
+	// her outline: a long wedge with a block at the tail
+	p.x = abs(p.x);
+	float d = seg(p, vec2(0.0, 0.33), vec2(0.045, 0.25));
+	d = min(d, seg(p, vec2(0.045, 0.25), vec2(0.075, 0.02)));
+	d = min(d, seg(p, vec2(0.075, 0.02), vec2(0.17, -0.05)));
+	d = min(d, seg(p, vec2(0.17, -0.05), vec2(0.17, -0.15)));
+	d = min(d, seg(p, vec2(0.17, -0.15), vec2(0.09, -0.17)));
+	d = min(d, seg(p, vec2(0.09, -0.17), vec2(0.0, -0.17)));
+	return d;
+}
 void fragment() {
-	vec2 c = UV * cells;
-	vec2 id = floor(c);
-	vec2 f = fract(c);
-	float cell = step(0.14, f.x) * step(f.x, 0.86) * step(0.25, f.y) * step(f.y, 0.75);
-	float h = hash(id + vec2(seed, seed * 1.7));
-	vec3 col = vec3(0.7, 0.8, 0.92);
-	if (h > 0.94) col = vec3(1.0, 0.22, 0.18);
-	else if (h > 0.89) col = vec3(1.0, 0.62, 0.2);
-	float steady = step(0.4, h) * step(h, 0.8);
-	float blink = step(0.8, h) * step(0.0, sin(TIME * (0.6 + h * 2.5) + h * 40.0));
-	ALBEDO = vec3(0.02, 0.025, 0.035) + col * cell * max(steady, blink) * 1.05;
+	vec2 p = vec2((UV.x - 0.5) * aspect, 0.5 - UV.y);
+	float t = TIME;
+	float lit = 0.0;
+	float faint = 0.0;
+	vec2 s = p - vec2(0.0, 0.08);
+	lit += line(hull(s), 0.0022);
+	faint += exp(-hull(s) * 60.0) * 0.35;
+	// decks across her, one after another
+	float inside = step(abs(s.x), mix(0.055, 0.02, clamp(s.y / 0.28, 0.0, 1.0)));
+	for (int i = 0; i < 5; i++) {
+		float y = -0.12 + float(i) * 0.085;
+		float on = smoothstep(0.3, 0.0, abs(fract(t * 0.11 + seed * 0.37) * 5.0 - float(i) - 0.5));
+		lit += line(s.y - y, 0.0014) * inside * 0.6;
+		faint += inside * step(y, s.y) * step(s.y, y + 0.085) * on * 0.5;
+	}
+	// a sweep round a small gauge
+	vec2 g = p - vec2(0.235 * aspect / 0.75, 0.33);
+	float r = length(g);
+	float a = atan(g.x, g.y) / 6.28318 + 0.5;
+	lit += line(r - 0.062, 0.0016) * 0.8;
+	lit += line(r - 0.050, 0.005) * step(a, 0.55 + 0.2 * sin(t * 0.4 + seed)) * 0.9;
+	// four slim level bars along the bottom
+	float warn = 0.0;
+	for (int i = 0; i < 4; i++) {
+		float y = -0.24 - float(i) * 0.055;
+		float x0 = -0.30 * aspect / 0.75;
+		float len = 0.60 * aspect / 0.75;
+		float k = 0.35 + 0.3 * fract(sin(seed * 12.7 + float(i) * 4.1) * 91.7) + 0.12 * sin(t * (0.35 + 0.1 * float(i)) + float(i) * 2.0 + seed);
+		float b0 = bar(p, vec2(x0, y), len, 0.006);
+		float b1 = bar(p, vec2(x0, y), len * k, 0.006);
+		faint += (1.0 - smoothstep(0.0, fwidth(b0) * 1.5, b0)) * 0.22;
+		float on = 1.0 - smoothstep(0.0, fwidth(b1) * 1.5, b1);
+		if (i == 2) warn = on; else lit += on * 0.85;
+	}
+	// a hairline rule and corner marks
+	lit += line(p.y + 0.19, 0.0012) * step(abs(p.x), 0.3 * aspect / 0.75) * 0.5;
+	vec2 c = vec2(0.45 * aspect, 0.455) - abs(p);
+	lit += (line(c.x, 0.0014) * step(0.0, c.y) * step(c.y, 0.05) + line(c.y, 0.0014) * step(0.0, c.x) * step(c.x, 0.05)) * 0.8;
+	float grid = max(line(fract(p.x * 16.0) - 0.5, 0.015), line(fract(p.y * 16.0) - 0.5, 0.015)) * 0.05;
+	vec3 glass = mix(vec3(0.008, 0.016, 0.026), vec3(0.02, 0.045, 0.07), UV.y);
+	ALBEDO = glass + tint.rgb * (min(lit, 1.0) * 0.95 + faint * 0.5 + grid) + vec3(1.0, 0.55, 0.2) * warn * 0.95;
 }
 """
+
+
+## The sheet of made-up letters every readout aboard is written in
+## (tools/ship_letters.py draws it).
+static func letters() -> Texture2D:
+	return load("res://assets/ship/letters.png") as Texture2D
 
 
 static func screen_material(mode: int, tint: Color, seed: float, aspect: float) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = _shader("screen", SCREEN_SHADER)
+	sm.set_shader_parameter("letters", letters())
 	sm.set_shader_parameter("mode", mode)
 	sm.set_shader_parameter("tint", tint)
 	sm.set_shader_parameter("seed", seed)
@@ -498,6 +554,7 @@ static func glass(pivot: Node3D, w: float, h: float, pos: Vector3, mode: int, se
 	pane.rotation = Vector3(0, PI, 0)
 	var sm := ShaderMaterial.new()
 	sm.shader = _shader("glass", GLASS_SHADER)
+	sm.set_shader_parameter("letters", letters())
 	sm.set_shader_parameter("mode", mode)
 	sm.set_shader_parameter("seed", seed)
 	sm.set_shader_parameter("aspect", w / h)
@@ -600,17 +657,26 @@ static func crt(pivot: Node3D, at: Vector3, mode: int, tint: Color, seed: float)
 		root.add_child(knob)
 
 
-## A wall light panel (w x h) facing the room from a wall at +z.
-static func light_panel(parent: Node3D, w: float, h: float, pos: Vector3, yaw: float, seed: float) -> void:
+## A wall readout (w x h) in its bolted bezel, on a wall that faces +z before
+## `yaw`; `pos` is on the wall.
+static func light_panel(parent: Node3D, w: float, h: float, pos: Vector3, yaw: float, seed: float, tint := Color(0.45, 0.8, 1.0)) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = yaw + PI
+	parent.add_child(holder)
+	var bezel := ShipKit.fitting("BezelTall", Color("5b6878"), tint)
+	bezel.scale = Vector3(w / 0.54, h / 0.72, 1.0)
+	holder.add_child(bezel)
 	var m := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(w, h)
 	m.mesh = qm
-	m.position = pos
-	m.rotation.y = yaw
+	m.position.z = -0.014
+	m.rotation.y = PI
 	var sm := ShaderMaterial.new()
 	sm.shader = _shader("panel", PANEL_SHADER)
 	sm.set_shader_parameter("seed", seed)
-	sm.set_shader_parameter("cells", Vector2(maxf(2.0, roundf(w / 0.09)), maxf(2.0, roundf(h / 0.06))))
+	sm.set_shader_parameter("tint", tint)
+	sm.set_shader_parameter("aspect", w / h)
 	m.material_override = sm
-	parent.add_child(m)
+	holder.add_child(m)
