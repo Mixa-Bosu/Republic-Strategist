@@ -38,3 +38,9 @@ assets/env/**/*.png.import
 # ...and the grass cards (v0.60)
 !assets/env/clutter/grass.png
 !assets/env/clutter/grass.png.import
+
+# Textures Godot pulls out of the orbit stations on import
+assets/space/orbit/*_[0-9].jpg
+assets/space/orbit/*_[0-9][0-9].jpg
+assets/space/orbit/*_[0-9].jpg.import
+assets/space/orbit/*_[0-9][0-9].jpg.import

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.78.1 (Dec 22): Moons, gas giants, worlds and stations to put in orbit
+Casper: "lets look for some planets to put in so its not just the same planet every space battle", then "All of it, deserts too" from the pictures.
+- **13 maps** in `assets/space/orbit/`: five moons (Ganymede, Callisto, Io, Europa, Pluto), three gas giants (Jupiter, Saturn, a violet one) and five worlds (Mars, Venus, Beta Hydri, Afroditi, a tundra world).
+- **6 stations:** a disc on a mast, two rusty rings tied with cables, two wheels on an axle, an open dock frame, a fuel station and the XQ6 platform with its three landing arms.
+- **The moons and gas giants show in battle now:** v0.76 looks for them by name, so Naboo, Mustafar, Mygeeto, Muunilinst and 26 other worlds have them in the sky. The five worlds and the stations are ready to use and come with the next space battle round.
+- For other code: the maps are flat pictures of a whole ball, moons and giants 2048 x 1024, worlds 4096 x 2048, mipmaps on. A station's longest side is 1, so its scale is its size. Every file, its maker and what was changed: [assets/space/orbit/README.md](assets/space/orbit/README.md).
+- Checked: all 19 loaded in Godot and looked at, the balls from both sides and both poles; 48,000 to 62,000 triangles a station.
+
 ## v0.78 (Dec 22): Dinner in the mess hall
 The fourth of the walking clones' five steps, and Casper's "make sure he takes it off if he sits at mess".
 - **They eat.** A clone who wants dinner goes to the counter, takes a tray, a bowl and a mug, and Stew leans over and ladles the stew in. He carries it to a free seat, steps over the bench, and eats it a spoonful at a time, with a drink in between. When he's done it all happens the other way round and the tray goes in the slot at the end of the counter. If somebody is at the counter already he waits his turn.

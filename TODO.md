@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.78.1 stations and found worlds to place**: six stations and five world maps are in `assets/space/orbit/`. The next space round puts them behind the fights; Casper's to say which station belongs over which world.
 - [ ] **v0.77 the story pictures, my picks** (Casper's to change): how each of the fourteen places looks, from the green lab to the red cliffs of Anaxes. Say which one and what (darker, more men, another angle); a new version takes about ten minutes. Admiral Jorgensen's drawn placeholder stands out more now: he could get a uniform like High Command's.
 - [ ] **v0.75 Minks's lines in the battle report, my words** (Casper's to change, `scripts/talk/debrief.gd`).
 - [ ] **v0.71 the space skies, my picks** (Casper's to change): which world stands under which sky (`worlds` in `scripts/space/space_skies.gd`) and how bright each one is in battle (`energy`). Say "brighter", "darker", or name a world and a sky. Ideas: the real Milky Way (NASA and ESO share whole-sky photos) for battles in deep space, a slow flash of lightning inside Mustafar's storm.
