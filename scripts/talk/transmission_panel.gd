@@ -262,7 +262,7 @@ func _show(e: Dictionary) -> void:
 	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
 	_place(36.0)
-	Sfx.play(CHIRP, -20.0, 0.02)
+	Sfx.play(CHIRP, -14.0, 0.02)      # (as loud as it was: Sfx.VOLUME turns radio_b down 6 since v0.79.4)
 	_static_to(STATIC_DB, 0.6)
 	if _tw:
 		_tw.kill()

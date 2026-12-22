@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79.4 (Dec 22): Quieter static
+Casper, after playing: "The static when Hunker contacts bastion is too loud", "same with the static during other scenes".
+- **A scene's static is a channel opening, not a wall of hiss.** A story's `[sfx radio_static]` played the hiss that loops under a transmission, once: 3.6 seconds of it, flat, and weighed as the ear hears it 3 to 11 dB louder than the men talking over it. It is now its own short sound (`radio_open.wav`): a quarter second of static that drops to a third and is gone inside two seconds, with the top of the hiss taken off as a comm channel has it. At a cue's usual level its first rush is 3 dB under a voice (it was 7 over), and after that it is some 20 dB quieter than it was. All fourteen cues in the stories and the holocall's opening get it; nothing in the stories changed.
+- **The radio's key-up is 6 dB quieter** where it was loud: the calls in space battles, the brig, a prize ship, the hub's hail, and the Admiral's all-hands in the sabotage scene. The key-up before a transmission on the holotable was already quiet and is as it was.
+- The faint hiss under a transmission is untouched (it sits 25 dB under a voice).
+- For other code: `Sfx.ONCE` (a name that plays another file when it is played once), `Sfx.VOLUME`; the sound is made by `python3 tools/cine_sfx.py radio_open`.
+- Checked by numbers, not by ear (Claude can't hear): levels weighed the way hearing does, against the clones' voices at their own level; a test plays each cue and reads what comes out. Casper's ear: is the static now too quiet anywhere?
+
 ## v0.79.3 (Dec 22): The game no longer stops after a ground mission
 Casper: "I cant proceed after completing the ground mission i get these errors: Invalid type in function 'on_rig' ... (previously freed)".
 - **What it was.** When a clone's looks change while you're down on a planet (a promotion, new kit, somebody new aboard), the hub swaps his model for a new one. The walking clones still held on to the old model, which was gone by the time you came back, and the game stopped there. They now start fresh on the new one.

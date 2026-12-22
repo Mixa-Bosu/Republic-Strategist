@@ -1194,7 +1194,7 @@ func _radio(kind: String) -> String:
 
 
 func _play_radio() -> String:
-	Sfx.play(TransmissionPanel.CHIRP, -20.0)
+	Sfx.play(TransmissionPanel.CHIRP, -14.0)
 	return "Radio key-up (B) played. Fire a transmission above to hear the static under it."
 
 

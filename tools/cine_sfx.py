@@ -9,6 +9,9 @@ gear_click     kit snapping home: a rifle turned over in the hands, a hand on a 
 comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
 boots_land     a clone in armour landing off a jump (v0.47.1)
 thunder        a crack close by and the roll of it going away over the cloud (v0.55)
+radio_open     a comm channel opening: a short rush of static that dies away to a hiss (v0.79.4)
+
+    python3 tools/cine_sfx.py radio_open     writes that one only
 """
 import os
 import wave
@@ -156,10 +159,41 @@ def thunder():
     save("thunder", out * np.minimum(1.0, (secs - t) / 0.5), 0.85)
 
 
+def radio_open():
+    """What a story's [sfx radio_static] plays (Sfx.ONCE). The looping
+    radio_static.wav is 3.6 s of flat, full-band hiss: fine as a faint bed
+    under a transmission, but played once in a scene it stood well over the
+    voices for all of that time (Casper: "The static when Hunker contacts
+    bastion is too loud"). This is the same kind of hiss with the top taken
+    off, as a comm channel has it: a quarter second of it, then down to a
+    third and away inside two seconds, with the flutter and ticks of a set."""
+    secs = 1.9
+    n = int(RATE * secs)
+    t = np.arange(n) / RATE
+    hiss = shaped_noise(n, lambda f: band(f, 320, 6000, 0.8), 31)
+    floor = 0.26
+    env = np.where(t < 0.2, 1.0, floor + (1.0 - floor) * np.exp(-(t - 0.2) / 0.16))
+    env = env * np.minimum(1.0, t / 0.012)
+    env = env * np.where(t < 1.0, 1.0, 0.5 + 0.5 * np.cos(np.pi * np.clip((t - 1.0) / (secs - 1.0), 0.0, 1.0)))
+    # The set's flutter: the level wanders a little, a dozen times a second.
+    flutter = shaped_noise(n, lambda f: band(f, 3, 14, 0.5), 32)
+    env = env * (1.0 + 0.22 * flutter)
+    rng = np.random.default_rng(33)
+    # A few drop-outs and ticks, as a weak signal has.
+    for at in rng.uniform(0.25, 1.3, 4):
+        k, w = int(at * RATE), int(rng.uniform(0.012, 0.035) * RATE)
+        env[k:k + w] *= 0.3 + 0.7 * np.abs(np.linspace(-1.0, 1.0, len(env[k:k + w])))
+    out = hiss * env
+    for at in rng.uniform(0.05, 1.2, 7):
+        k, w = int(at * RATE), int(rng.uniform(0.002, 0.005) * RATE)
+        out[k:k + w] += shaped_noise(w, lambda f: band(f, 900, 4200), int(at * 1000)) * np.hanning(w) * 0.55 * (floor + (1.0 - floor) * np.exp(-at / 0.5))
+    save("radio_open", out, 0.8)
+
+
+ALL = [thunder, gunship_ride, hyper_exit, gear_click, comlink_off, boots_land, radio_open]
+
 if __name__ == "__main__":
-    thunder()
-    gunship_ride()
-    hyper_exit()
-    gear_click()
-    comlink_off()
-    boots_land()
+    import sys
+    for make in ALL:
+        if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:
+            make()

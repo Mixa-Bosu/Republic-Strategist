@@ -7,7 +7,17 @@ extends RefCounted
 ##   Sfx.loop("room_hum", owner)   looping ambience that lives with owner
 
 const DIR := "res://assets/audio/sfx/"
-const VOLUME := {"ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0}
+## (radio_open, radio_b: v0.79.4. Weighed as the ear hears them, a scene's
+## static stood 3 to 11 dB over the voices and the radio's key-up 3 dB over;
+## now the static's first rush is 3 dB under a voice at a cue's usual -6 and
+## the key-up 3 under. Casper: "The static when Hunker contacts bastion is
+## too loud", "same with the static during other scenes".)
+const VOLUME := {"ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0}
+## Played once, these are another file: radio_static.wav is the flat hiss that
+## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
+## holocall get radio_open.wav, a channel opening (a short rush of static that
+## dies away inside two seconds; tools/cine_sfx.py).
+const ONCE := {"radio_static": "radio_open"}
 
 const MUSIC_DIR := "res://assets/audio/music/"
 ## Your own music for your ears only (Casper, Dec 18): a file named after a
@@ -58,6 +68,7 @@ static func _root() -> Node:
 
 ## Plays a sound once. pitch_jitter makes repeats sound less samey.
 static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
+	name = ONCE.get(name, name)
 	var s := stream(name)
 	var root := _root()
 	if s == null or root == null or muted:
@@ -73,6 +84,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 
 ## Plays a sound from a spot in the 3D world.
 static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
+	name = ONCE.get(name, name)
 	var s := stream(name)
 	if s == null or at == null or not at.is_inside_tree() or muted:
 		return
