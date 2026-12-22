@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ch3nchkayad8k"
-path="res://.godot/imported/hcadm_armor.jpg-6bdb2a3915628d2bd116b700875102b1.ctex"
+uid="uid://cxxrqsth8mi4w"
+path="res://.godot/imported/77_jorgensen_hair.jpg-471c7648fb512ba1a90ab9c032e3af90.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hcadm_armor.jpg"
-dest_files=["res://.godot/imported/hcadm_armor.jpg-6bdb2a3915628d2bd116b700875102b1.ctex"]
+source_file="res://assets/models/77_jorgensen_hair.jpg"
+dest_files=["res://.godot/imported/77_jorgensen_hair.jpg-471c7648fb512ba1a90ab9c032e3af90.ctex"]
 
 [params]
 

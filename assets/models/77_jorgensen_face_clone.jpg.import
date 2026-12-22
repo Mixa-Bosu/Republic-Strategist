@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q32vjiypamww"
-path="res://.godot/imported/hcadm_pauldron.jpg-bc949faba1e9741eb60f77b07a37ae9f.ctex"
+uid="uid://dmbea8kiac755"
+path="res://.godot/imported/77_jorgensen_face_clone.jpg-9a48b9703bce2d494fbe058019f7a1c7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hcadm_pauldron.jpg"
-dest_files=["res://.godot/imported/hcadm_pauldron.jpg-bc949faba1e9741eb60f77b07a37ae9f.ctex"]
+source_file="res://assets/models/77_jorgensen_face_clone.jpg"
+dest_files=["res://.godot/imported/77_jorgensen_face_clone.jpg-9a48b9703bce2d494fbe058019f7a1c7.ctex"]
 
 [params]
 

@@ -86,10 +86,6 @@ const KITS := {
 	# Navy's blue, and the black and gold you wore before you were captured.
 	"hc_army": {"label": "High Command (Army)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "hcarmy_", "like": "arc"},
 	"hc_navy": {"label": "High Command (Navy)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcnavy_", "like": "trooper"},
-	# Admiral Jorgensen (Casper, Dec 22: "give him clone armour and no
-	# helmet"): the Navy's uniform in a deeper blue and gold, four rings on the
-	# cuff. "hcadm_hair" and "hcadm_face_clone" are his grey hair and older face.
-	"hc_admiral": {"label": "High Command (Admiral)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcadm_", "like": "trooper"},
 	"hc_you": {"label": "High Command (you)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcyou_", "like": "trooper"},
 }
 

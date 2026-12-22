@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.95.2 (Dec 22): The Admiral in the 77th's colours
+Casper: "Jorgensen can just wear plain 77th armour".
+- **Admiral Jorgensen wears what his men wear:** the 77th's plain trooper armour, gold stripe and all. He still goes without a helmet and keeps his grey hair and beard. The navy blue set from v0.94.2 is gone.
+- For other code: kit `77_trooper`, paint `jorgensen` (only his hair and face are his own sheets); `hc_admiral` is out.
+- Checked: the opening and the sabotage played from start to end.
+
 ## v0.95.1 (Dec 22): The crew's hands
 Casper, after playing v0.93: "they hold the cup to sip it a bit weird, their hand mangles", "their hands are currently going under" the plate, "he still bends his arm backwards to take his backpack off", Soi's rifle "floating on his back" and him "breaking his arm to do so", the trooper with Minks "just dancing around", and hands "clipping into their forearms instead of crossing".
 - **Why hands looked mangled.** A clone without a rifle never worked out where his palms are, so everything he held sat on his wrist and his hand faced any way it liked. Every clone knows his palms now, which puts every mug, tray, spoon, crate, broom and datapad where it belongs (the datapad used to face the deck).

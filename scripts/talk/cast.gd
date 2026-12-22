@@ -97,11 +97,12 @@ const GUESTS := {
 		"body": {"kama": true, "visor": true},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
 	# The Admiral of the Bastion, whose regiment the 77th is. Casper, Dec 22:
-	# "just give him clone armour and no helmet". Grey, with a beard, so
-	# nobody takes him for Tallis. He only stands in the story scenes.
+	# "clone armour and no helmet", then "just wear plain 77th armour". His own
+	# sheets (77_jorgensen_*) are only grey hair and an older face with grey
+	# brows, ours. He only stands in the story scenes.
 	"jorgensen": {"name": "Admiral Jorgensen", "short": "Adm Jorgensen", "rank": "marshal", "role": "The Bastion · 77th Expeditionary Fleet",
-		"look": "", "kit": "hc_admiral", "col": "d9b25a", "start_rel": 0,
-		"body": {"helmet": false, "shoulder": "pauldron", "kama": true, "face": "fhair_beard"},
+		"look": "", "kit": "77_trooper", "paint": "jorgensen", "col": "d9b25a", "start_rel": 0,
+		"body": {"helmet": false, "face": "fhair_beard"},
 		"bio": "He raised the 77th and commanded the Bastion. Walked her decks at night and knew every trooper's name."},
 	# You, before the capture (Casper, Dec 22: "this is what you wouldve looked
 	# liked when you were able to wear armour"). No rank in words, badge or
