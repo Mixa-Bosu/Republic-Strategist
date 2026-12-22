@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.89.1 (Dec 22): A real scientist to escort
+Casper picked him: "Yes, get him."
+- **The man you walk to the gunship is no longer a bareheaded clone.** He's an old man in a green coat and a blue apron, with robot hands, carbon legs and camera eyes.
+- He walks, runs, crouches behind cover, limps and falls like everyone else: he stands on the clones' skeleton, and his coat goes with his legs.
+- **His hands are empty now.** An unarmed man used to run as if he held a rifle.
+- For other code: a trooper with `"scientist": true` gets the look "scientist" (`TrooperRig.look_for`), and `Fighter.BARE_FOR` lists what an unarmed man plays instead of the rifle clips.
+- Model: "Scientist character" by honky (smartinius), CC BY 4.0, cut from 32 MB to 2 MB. Credit in the README.
+- Checked: ten escort missions played through without pictures, one with, and his moves filmed on Geonosis and Anaxes.
+
 ## v0.89 (Dec 22): Beside the 38th on Christophsis
 Casper picked "Fight beside them once" for how you meet each new regiment. The first one is in: win a fight beside them and their armour is yours for good.
 - **A call for help.** Some turns after Soi's, Pte Bell wants a word: he's had a tank crew on the open band for an hour. Sgt Hatch, Cpl Tread and Pte Gauge of the 38th are stuck beside their dead tank, with droids coming and a recovery ship on its way.

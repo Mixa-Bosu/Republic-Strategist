@@ -314,6 +314,7 @@ assets/                   your art, models and music
   - Tactical droid: ["ST Series Super Tactical Droid"](https://sketchfab.com/3d-models/st-series-super-tactical-droid-a138edbf833248ccade9f5c885b437a4) by Pedro Valim.
   - Commando droid, and the E-5 blaster every droid carries: ["Commando Droid BX Series"](https://sketchfab.com/3d-models/commando-droid-bx-series-a81e788ebf864caa87a678cb49f97744) by DimitriDev.
   - Droideka: ["Droideka"](https://sketchfab.com/3d-models/none-9a1f91e4c4934386820542a7260776d4) by Marcus Olsen.
+- The scientist of the escort mission (`assets/models/scientist.glb`): ["Scientist character"](https://sketchfab.com/3d-models/none-c08ffddf36ea435e898f6493583aad59) by honky ([smartinius](https://sketchfab.com/smartinius)), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/); shrunk, toned down and put on the clones' skeleton by us.
 - Older B1 droid (used only if the rigged ones are missing): ["Star Wars B-1 droid"](https://skfb.ly/pGxED) by 𝖟𝖙𝖗𝖟𝖙𝖗, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - LAAT/i: ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 - V-19: ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).

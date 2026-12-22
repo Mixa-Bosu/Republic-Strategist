@@ -13,6 +13,7 @@ const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://a
 ## are shown and hidden in code (see Bodygroups).
 const UNASSIGNED_ALL := ["res://assets/models/clone_unassigned_all.glb", "res://assets/models/clone_unassigned_all.fbx"]
 const ARF_MODELS := ["res://assets/models/clone_arf.glb", "res://assets/models/clone_arf.fbx"]   # 327th ARF trooper (AussiWozzi)
+const SCIENTIST_MODELS := ["res://assets/models/scientist.glb"]   # the man we escort (honky / smartinius), on the clones' skeleton
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
 
 static var _trooper_cache: PackedScene
@@ -51,6 +52,8 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		scene = find_scene(PILOT_MODELS)
 	elif variant == "arf":
 		scene = find_scene(ARF_MODELS)
+	elif variant == "scientist":
+		scene = find_scene(SCIENTIST_MODELS)
 	elif variant.begins_with("unassigned"):
 		scene = find_scene(UNASSIGNED_MODELS)
 		if variant.contains(":"):

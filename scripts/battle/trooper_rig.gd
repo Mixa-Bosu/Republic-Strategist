@@ -217,6 +217,8 @@ var _muzzle_z := 0.0  # how far ahead of the gun's own middle its muzzle is (-Z)
 ## The 327th model that fits a trooper's role from the tracker.
 static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
+	if t.get("scientist", false):
+		return "scientist"
 	# Regiment kits (v0.24-v0.25): every clone outside the heroes wears a kit
 	# from his regiment (unassigned, or the 327th for the story cast and 327th
 	# units), with his rank's gear and his Armoury choices. One model per kit,
@@ -237,8 +239,8 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	rig.armed = with_gun
 	rig._height = height
 	rig.outfit = look
-	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned"):
-		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned") else "")
+	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf", "scientist"] or look.begins_with("clone_unassigned"):
+		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf", "scientist"] or look.begins_with("clone_unassigned") else "")
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)

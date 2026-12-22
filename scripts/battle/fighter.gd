@@ -21,7 +21,12 @@ const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.
 const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2.01, "walk_backward": 2.01, "walk_left": 2.01, "walk_right": 2.01,
 	"run_backward": 4.4, "run_left": 4.6, "run_right": 4.6, "walk_crouching_forward": 2.13, "walk_crouching_backward": 2.13,
 	"walk_crouching_left": 2.13, "walk_crouching_right": 2.13, "hurt/run": 2.42, "hurt/walk": 1.22,
+	"act/run": 4.7, "act/walk": 1.95,
 	"pistol/run": 4.76, "pistol/walk": 2.0, "pistol/walk_back": 2.0, "pistol/strafe": 2.0}
+## A man with no weapon (the scientist): the rifle clips would have him carry
+## one that isn't there.
+const BARE_FOR := {"idle": "gest/idle_neutral", "run_forward": "act/run", "sprint_forward": "act/run", "walk_forward": "act/walk",
+	"idle_crouching": "melee/haunches", "idle_crouching_aiming": "melee/haunches", "fight/low": "melee/haunches", "fight/low_l": "melee/haunches"}
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const FULL := 40                    # battle.gd's COVER_FULL
 const ACCEL := 15.0
@@ -205,7 +210,7 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("droideka" if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash else ""))
 	var top: float = SPEED[kind] if moves else SPEED.clone
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": "hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward"))),
+		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward")))),
 		"wall": clone and st.kind == HIGH and length > 1.6}
 	var time := 0.0
 	var ds := 0.05
@@ -835,7 +840,15 @@ func _step_clip(go: Vector3, pace: float) -> String:
 		return {"forward": "pistol/walk", "backward": "pistol/walk_back"}.get(way, "pistol/strafe")
 	var low: bool = clone and stance.kind == LOW and target.is_empty()
 	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 else "walk_")) + way
-	return first if rig.has_clip(first) else "walk_forward"
+	return _bare(first if rig.has_clip(first) else "walk_forward")
+
+
+## The same clip for a man with empty hands.
+func _bare(clip: String) -> String:
+	if not clone or (rig as TrooperRig).armed:
+		return clip
+	var c := String(BARE_FOR.get(clip, clip))
+	return c if (rig as TrooperRig).has_clip(c) else clip
 
 
 ## Standing still he turns towards where he should face, not all at once.
@@ -875,7 +888,7 @@ func _dress(blend: float) -> void:
 		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
 	elif clone and (rig as TrooperRig).hurt and not pistol:
 		c = "hurt/idle"
-	_play(c, 1.0, blend)
+	_play(_bare(c), 1.0, blend)
 
 
 func _play(clip: String, speed: float, blend: float) -> void:
