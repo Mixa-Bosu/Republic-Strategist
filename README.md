@@ -281,7 +281,7 @@ scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports
 scripts/vn/               visual novel player and story reader
 scripts/cine/             cutscenes: 3D shots, the loading scene in the hangar, the gunship ride before ground battles, the flight to a prize (cine_breach.gd), the space battle intro
-scripts/muster.gd         what waits at the gunship in the hangar, and who can go (the pick is muster_panel.gd)
+scripts/muster.gd         what waits at the gunship in the hangar, who can go and who leads them aboard (the pick, a row per detachment, is muster_panel.gd)
 scripts/battle_loads.gd   reads a ground battle's files during the gunship ride, and learns which they are
 story/                    story scripts
 data/                     sample army, character list, the files each world's battle reads (battle_loads.json)

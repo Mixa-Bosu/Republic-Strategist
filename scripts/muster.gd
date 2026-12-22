@@ -57,8 +57,13 @@ static func teams() -> Array:
 		"outpost":
 			var ship: Dictionary = Game.mixoo_ship()
 			for sq in ship.get("squads", []):
-				if not (sq.troopers as Array).is_empty():
+				if not (sq.troopers as Array).is_empty() and not sq.get("spare", false):
 					out.append({"sq": sq, "army": ship})
+			# (the reserves go only when there is nobody else)
+			if out.is_empty():
+				for sq in ship.get("squads", []):
+					if not (sq.troopers as Array).is_empty():
+						out.append({"sq": sq, "army": ship})
 		"prize":
 			var d: Dictionary = Game.derelict_by_id(int(prize.id))
 			for p in Game.prize_parties(String(d.pid)):
@@ -70,9 +75,17 @@ static func teams() -> Array:
 	return out
 
 
-## Who rides in her bay for a detachment, most senior first (the men the
-## loading scene shows; the wounded stay aboard).
+## Who rides in her bay for a detachment: its leader first (he is the one
+## who waves the others aboard, whoever he is: Casper, "my squad leader will
+## do what soi does"), then the rest, most senior first. The wounded stay
+## aboard: if its leader is one of them, the next man leads.
 static func riders(sq: Dictionary) -> Array:
 	var men: Array = (sq.troopers as Array).filter(func(t): return not t.get("wounded", false))
-	men.sort_custom(func(x, y): return Game.rank_order(x.rank) < Game.rank_order(y.rank))
+	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	var boss: Dictionary = Game.leader_of(sq)
+	for i in men.size():
+		if is_same(men[i], boss):
+			men.remove_at(i)
+			men.push_front(boss)
+			break
 	return men

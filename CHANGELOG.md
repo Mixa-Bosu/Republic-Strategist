@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.108.3 (Dec 23): Go, go, go! The men run aboard like men
+Casper, on the loading scene: "Soi's hand is wigging out and bending in all the wrong ways", "I want him standing there and pointing at the LAAT, bringing his arm back and stretching his hand out to give direction again, like a 'go, go, go!'", "I want the other troopers to not board with the animation like theyre about to shoot, make them board with different animations, and less clicky about getting into position, make it a smooth transition", "at least allow me to select the dtachment I bring with on the LAAT", "if i selected a different detachment then the animations can be swapped out, like my squad leader will do what soi does".
+- **The leader's arm.** He stands by the door, turned to the men, winds his arm back by his ear and throws it out at the door with his hand flat, once for all of them and again as each man gets to her. His shoulders turn into it and his eyes follow each man in. The hand is laid by its palm now, so it can't twist.
+- **It's whoever commands the detachment you picked.** He rides first and does the pointing. If he is wounded he stays aboard and the next senior man does it.
+- **The men run aboard two ways, neither with the rifle up:** at a sprint with it low in both hands, or at a plain run with it in one hand, muzzle down, swinging with the arm. They bound up into her in their stride, the knee driving up, and come down on her deck still going.
+- **Getting into place.** A man lands at a jog, is down to a walk within half a second, keeps it down the bay and stops over one last step. He starts to come round a step before he's there and is round a moment after, his head going first, and nobody turns faster than 184 degrees a second (it was a spin on the spot). His hand comes up past his chest to the strap. Two men never pass closer than 0.62 m.
+- **The scene opens closer on the leader** and swings back to the door as he throws his arm out.
+- **The pick at the gunship is a list:** a row for every detachment, with the face of the man who takes it down, "Detachment Commander: Corporal Soi", "Squad Size: 6/6 soldiers", and his men's faces. Click a row or press its number, Up and Down move, Enter launches. "Change teams" opens the detachment terminal's screen from there. With the commander wounded the row adds "Acting Commander".
+- The reserves are only offered for the first mission when there's nobody else to send.
+- The gunship scene stays for ground missions. Boardings get a scene of their own with the attack shuttle next.
+
 ## v0.108.2 (Dec 23): Detachments as stats
 Casper: "on the rescue team where it says Soi LLeads, 6 men, make that sound less like a sentence and more like stats: Detachment Commander: Corporal Soi, Squad Size: 6/6 soldiers".
 - **Under a detachment's name** on the Squad management screen: "Detachment Commander: Corporal Soi" and "Squad Size: 6/6 soldiers". The first number is how many can fight, the second how many there are, so with a man wounded it's 5/6 in red, with a line "Wounded: 1".
