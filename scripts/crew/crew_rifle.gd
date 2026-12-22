@@ -18,7 +18,8 @@ const UP := 1.15               # seconds to bring it up before his chest, muzzle
 const PUT := 2.4               # seconds from there to the peg, and his hands off it
 const THERE := 0.54            # how far into that it's on the peg
 const HOLD := 5.0              # how fast his arms come round it as he sets off (1/s)
-const FORE := 0.22             # metres from its grip to his other hand
+const FORE := 0.3              # metres from its grip to his other hand
+const UNDER := -0.012          # and how far under the middle of its grip: the folded stock is there, his hand goes round that and the barrel
 ## Casper (Dec 23): "his hands are clipping through his body". On watch the
 ## muzzle is at the deck, on the rack it's up: turned over between his chest
 ## and the wall it went through him. So he brings it up in front of him while
@@ -26,7 +27,7 @@ const FORE := 0.22             # metres from its grip to his other hand
 ## straight ahead. Each is where its grip is from the middle of his chest, the
 ## way the barrel points and the way its top faces.
 const TURNED := [Vector3(-0.07, -0.16, 0.42), Vector3(0.35, 0.1, 0.93), Vector3(0.0, 1.0, 0.0)]
-const CARRY := [Vector3(-0.13, -0.08, 0.34), Vector3(0.55, 0.82, 0.14), Vector3(0.2, 0.0, -0.95)]
+const CARRY := [Vector3(-0.15, -0.1, 0.34), Vector3(0.74, 0.65, 0.16), Vector3(-0.45, 0.5, -0.74)]
 ## Where his hands come away to, clear of him, before his arms hang again.
 const AWAY := {"r": Vector3(-0.27, -0.22, 0.36), "l": Vector3(0.27, -0.26, 0.34)}
 
@@ -172,12 +173,12 @@ func _hand(s: String, at: Transform3D, off: float, w: float, fore := FORE) -> vo
 	var palm := -gun.x
 	var elbow := Vector3(-0.6, -1.0, -0.2)
 	if s == "l":
-		to += (-gun.z * fore - gun.y * 0.03) * rig.size()
-		fingers = -gun.x
+		to += (-gun.z * fore + gun.y * UNDER) * rig.size()
+		fingers = (gun.x - gun.z * 0.35).normalized()
 		palm = gun.y
 		elbow = Vector3(0.8, -0.8, -0.1)
 	if off > 0.0:
 		to = to.lerp(_chest() * ((AWAY[s] as Vector3) * rig.size()), off)
 		fingers = fingers.slerp(Vector3(0.0, -0.25, 1.0).normalized(), off)
 		palm = palm.slerp(Vector3(0.8 if s == "r" else -0.8, -0.6, 0.0).normalized(), off)
-	rig.lay_hand(s, me * to, b * fingers, b * palm, elbow, lerpf(0.75 if s == "r" else 0.65, 0.2, off), -1.0, w)
+	rig.lay_hand(s, me * to, b * fingers, b * palm, elbow, lerpf(0.75 if s == "r" else 0.5, 0.2, off), -1.0, w)
