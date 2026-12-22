@@ -31,10 +31,8 @@ const FOV_TACTICAL := 45.0
 const FOV_AIM := 47.0
 const FOV_KILL := 44.0
 const LENS := 0.34             # nothing comes closer to the lens than this (metres)
-const AIM_AT := Vector2(0.4, 0.36)     # where the droid sits on screen in the aim view
+const AIM_AT := Vector2(0.48, 0.36)    # where the droid sits on screen in the aim view (the odds stand on the left)
 const KILL_AT := Vector2(0.37, 0.41)   # ...and in the kill shot
-const LABEL_PX := 0.0065       # a name tag's size in the tactical view (BattleView._add_unit)
-const LABEL_FAR := 22.0        # ...seen from about this far; closer tags shrink to match
 const IN_TIME := 0.75
 const OUT_TIME := 0.8
 const SWAP_TIME := 0.6
@@ -242,12 +240,12 @@ func _spent() -> void:
 func _hide_label(v: Dictionary) -> void:
 	_show_label()
 	_hid = v
-	(v.label as Label3D).visible = false
+	(v.label as Node3D).visible = false
 
 
 func _show_label() -> void:
 	if not _hid.is_empty() and is_instance_valid(_hid.label) and not _hid.get("fallen", false):
-		(_hid.label as Label3D).visible = true
+		(_hid.label as Node3D).visible = true
 	_hid = {}
 
 
@@ -320,19 +318,6 @@ func _process(delta: float) -> void:
 				_state = OFF
 				view._overlay.visible = true
 				view._update_camera()
-	_labels()
-
-
-## Name tags are sized for the tactical camera: seen from a shoulder they
-## would fill the screen. They keep the size they have from up there.
-func _labels() -> void:
-	var eye := view.camera.global_position
-	for uid in view._units:
-		var v: Dictionary = view._units[uid]
-		if not is_instance_valid(v.label):
-			continue
-		var d := eye.distance_to((v.label as Label3D).global_position)
-		(v.label as Label3D).pixel_size = LABEL_PX * (1.0 if _state == OFF else clampf(d / LABEL_FAR, 0.12, 1.0))
 
 
 func _kill_step(real: float) -> void:

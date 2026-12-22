@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.65 (Dec 22): Blue hologram glass in ground battles
+The second half of the UI Casper picked, first the ground.
+- **Your squad stands down the left side**, each man as a small blue hologram with his health and his two actions, amber when he's the one you command. Click a man to take over from him.
+- **What you're here to do sits top left**, with how many are left. Lessons and warnings are boxes at the top middle, the last few lines of the fight top right, the whole log behind one button.
+- **The tags over the men are new:** health in blocks (blue for yours, red for theirs), cover as a shield, overwatch, marks, and the turns a downed man has left. No more names and numbers floating over everyone.
+- **The odds are a leaning pane** beside the droid you point at: the chance, the damage, and what adds to it or takes away from it.
+- **Four big buttons** along the bottom (Shoot, Overwatch, Interact, and what his class does), with the picture icons Casper picked and keys 1 to 4. Fire and End turn are amber: they are what is waiting for you.
+- **Aiming clears the screen:** only the droid's brackets, the odds and the Fire button stay.
+- The rings at a man's feet: blue for yours, red for theirs, amber for the one you command.
+- For other code: the panels are all in `battle_hud.gd` (`say`, `lesson`, `refresh`), `squad_pane.gd` and `unit_tags.gd`; a unit's `label` is now only the spot its tag floats at. A fight with a mission can answer `goal_state()` and the goal pane shows it.
+- Checked by test: a battle played from start to end on its own, bleeding out and stabilising, a battle started from the hub and back, every menu opened and closed; pictures of a field, a ship boarding, the tutorial fight and the aiming view looked at.
+
 ## v0.64 (Dec 22): Your ships, simpler: three fittings, bought on the spot
 Casper: "I also want better ship management, let's make it feel more user friendly and less complex", and his pick of the three drafts: "Three fittings, bought on the spot".
 - **One page a ship, no tabs.** She turns in the middle; drag to look at her, the wheel to go closer. Her health, crew and fighters are on the left, her three fittings on the right, each with a line to where it sits on her hull. Q and E go to your next ship.

@@ -278,7 +278,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		if _units[u.t.uid].rig is DroidRig:
 			DroidWreck.cut(_units[u.t.uid].rig)
 
-	_cam_target = Vector3(3.0, 0, 1.0)
+	_cam_target = Vector3(-2.5, 0, 1.0)     # (the squad pane stands on the left)
 	_cam_yaw = 0.0
 	_cam_pitch = 58.0
 	_cam_dist = 28.0
@@ -1229,28 +1229,27 @@ func _add_unit(u: Dictionary) -> void:
 	tor.outer_radius = 0.56
 	ring.mesh = tor
 	ring.position.y = 0.05
-	ring.material_override = Models.glow(team, 0.9)
+	ring.material_override = Models.glow(_ring_of(u.side), 0.9)
 	node.add_child(ring)
-	# Rank tag and health above the head.
-	var label := Label3D.new()
-	label.font = UITheme.font(400)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.font_size = 36
-	label.pixel_size = 0.0065
-	label.outline_size = 10
-	label.position.y = UNIT_HEIGHT + 0.45
+	# Where his health and state float (UnitTags draws them): hidden with this.
+	var label := Node3D.new()
 	node.add_child(label)
 	node.position = cell_pos(u.cell)
 	# Face the other side: Republic deploys on the left (-x).
 	node.rotation.y = PI / 2 if u.side == Game.REPUBLIC else -PI / 2
-	_units[u.t.uid] = {"node": node, "rig": rig, "label": label, "ring": ring, "team": team}
+	_units[u.t.uid] = {"node": node, "rig": rig, "label": label, "ring": ring, "team": _ring_of(u.side)}
 	if not rig is TurretRig:
 		var f := Fighter.new()
 		node.add_child(f)
 		_units[u.t.uid].fighter = f
 		f.setup(self, u, _units[u.t.uid])
 	update_unit(u, false)
+
+
+## The ring at a unit's feet, as on the panes: hologram blue is yours, red is
+## theirs, and the one you command turns amber.
+static func _ring_of(side: String) -> Color:
+	return Color("4fc3ff") if side == Game.REPUBLIC else Color("ff5a48")
 
 
 # ================================================================ coordinates
@@ -1304,28 +1303,11 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty():
 		return
-	var pips := ""
-	for i in u.max_hp:
-		pips += "▮" if i < u.hp else "▯"
-	var tag: String = u.label
-	var st := []
-	if not (u.get("ow", {}) as Dictionary).is_empty():
-		st.append("OVERWATCH")
-	if int(u.get("marked", 0)) > 0:
-		st.append("MARKED")
-	if int(u.get("stunned", 0)) > 0:
-		st.append("STUNNED")
-	if u.get("shield", false):
-		st.append("SHIELD")
-	v.label.text = (tag + "\n" if tag != "" else "") + pips + ("\n" + " ".join(st) if not st.is_empty() else "")
-	v.label.modulate = u.color if tag != "" else Color.WHITE
 	v.ring.material_override = Models.glow(UITheme.GOLD if selected else v.team, 0.95 if selected else 0.7)
 	v.ring.scale = Vector3.ONE * (1.25 if selected else 1.0)
 	# Badly hurt, he limps (v0.53).
 	if v.rig is TrooperRig:
 		(v.rig as TrooperRig).hurt = u.hp > 0 and u.hp * 3 <= int(u.max_hp) and int(u.max_hp) > 1
-	if u.side == Game.REPUBLIC and u.ap <= 0:
-		v.label.modulate = Color(v.label.modulate, 0.45)
 	# The foes may have moved: he turns to them, or takes his cover another way.
 	if v.has("fighter") and u.hp > 0:
 		(v.fighter as Fighter).settle()
@@ -1850,7 +1832,7 @@ func update_down(u: Dictionary) -> void:
 	var d: Dictionary = u.get("down", {})
 	if v.is_empty() or d.is_empty() or not v.get("lying", false) or v.get("gone", false):
 		return
-	var label: Label3D = v.label
+	var label: Node3D = v.label
 	var ring: MeshInstance3D = v.ring
 	if String(d.out) == "dead":
 		v.gone = true
@@ -1860,21 +1842,13 @@ func update_down(u: Dictionary) -> void:
 		_tw().tween_property(v.rig, "position:y", -0.6, 1.4).set_delay(0.8)
 		return
 	label.visible = true
-	label.position.y = 1.15
-	label.font_size = 46        # (bigger than a rank tag: this one matters more)
 	ring.visible = true
 	ring.scale = Vector3(1.9, 1.0, 1.9)
 	if String(d.out) == "wounded":
-		label.text = "WOUNDED"
-		label.modulate = Color("9fb4d0")
 		ring.visible = false
 	elif d.stable:
-		label.text = "STABLE"
-		label.modulate = Color("7dff9a")
 		ring.material_override = Models.glow(Color("7dff9a"), 0.55)
 	else:
-		label.text = "BLEEDING\n%s" % ("LAST TURN" if int(d.turns) <= 1 else "%d turns" % int(d.turns))
-		label.modulate = Color("ff6060")
 		ring.material_override = Models.glow(Color("ff4040"), 0.9)
 		if int(v.get("groaned", 99)) != int(d.turns):
 			# Once a turn you hear him, till somebody gets there.
@@ -2453,7 +2427,7 @@ func set_side(u: Dictionary, side: String) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty():
 		return
-	v.team = Game.FACTION_COLOR[side]
+	v.team = _ring_of(side)
 	_float_text(v.node.position + Vector3(0, 2.4, 0), "OURS NOW", Color("6fd0ff"))
 	if v.rig is TurretRig:
 		(v.rig as TurretRig).set_eye(Color("6fd0ff"))

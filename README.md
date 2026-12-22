@@ -260,6 +260,7 @@ scripts/bodygroups.gd     regiment kits, rank markings and Garry's Mod style bod
 scripts/directives.gd     High Command directives (Cross and Tallis in the hub)
 scripts/space/            space battle map, command wheel, icons
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
+scripts/battle/battle_hud.gd  what's on screen in a ground battle (with squad_pane.gd and unit_tags.gd)
 scripts/battle/aim_cam.gd   the over-the-shoulder aim view and the kill shot (and the tests that keep the camera out of walls)
 scripts/models.gd         loads and prepares your 3D models
 scripts/army_import.gd    reads clone army tracker exports

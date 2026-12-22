@@ -38,16 +38,8 @@ var layout := ""              # a hand-made map for the next battle ("outpost");
 var _goal_word := "Clear the corridor!"
 var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
-var _hint: PanelContainer
-var _hint_label: Label
 var _log_lines: Array = []
 
-var _title: Label
-var _info: RichTextLabel
-var _log: RichTextLabel
-var _end_btn: Button
-var _auto_btn: Button
-var _strike_btn: Button
 
 # Fire support from orbit (space overhaul part 5). Whoever holds the sky
 # alone can shell the ground: you aim yours, theirs is marked a turn ahead.
@@ -343,8 +335,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		view.rules = self
 		view.build_deck(deck, grid, units)
 	view.show()
-	_title.text = title
-	_hint.visible = tutorial
+	hud.begin(title)
+	if not tutorial:
+		hud.lesson("")
 	show()
 	_landing_begin()
 	# XCOM-style: your first clone is already in command.
@@ -394,7 +387,7 @@ func _landing_begin() -> void:
 			bar.anchor_top = 0.0 if top else 1.0 - Cinematic.BAR
 			bar.anchor_bottom = Cinematic.BAR if top else 1.0
 			_landing_cover.add_child(bar)
-		var skip := UITheme.label("CLICK TO SKIP", 13, Color(0.86, 0.9, 0.96, 0.75))
+		var skip := UITheme.label("Click to skip", 13, Color(0.86, 0.9, 0.96, 0.75))
 		skip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		skip.anchor_left = 1.0
 		skip.anchor_right = 1.0
@@ -2396,10 +2389,6 @@ var helm_taken := false
 var withdrew := false
 var _doors := {}              # tile -> index in deck.doors
 var _poi_done := {}
-var _withdraw_btn: Button
-var _help: Label
-const HELP_FIELD := "Click a clone, then a tile: blue = 1 action, yellow = dash (both). 1 Shoot · 2 Overwatch · 3 Interact · 4 Utility. Tab = next clone (or next target), Enter = fire, right-click = cancel."
-const HELP_DECK := "Tab = next clone (the camera follows). F = find their leader. WASD slides along the deck. Doors open for whoever stands next to them. Consoles, the helm and strongboxes: Interact (3) from next to them."
 
 
 func _deck_reset() -> void:
@@ -2908,7 +2897,7 @@ func _objectives() -> Array:
 	return out
 
 
-## The side panel during a boarding: where their leader is and what's left to do.
+## The goal pane during a boarding: where their leader is and what's left to do.
 func _prize_lines() -> Array:
 	var out := []
 	if not leader.is_empty():
@@ -2930,9 +2919,9 @@ func _prize_lines() -> Array:
 	if pods_locked > 0 and leader_state != "pod":
 		out.append("[color=#6fd0ff]Escape pods locked: %d rounds to override[/color]" % pods_locked)
 	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
-		out.append("[color=#8796ab]Security station: Interact (3) at the console to lock the pods[/color]")
+		out.append("[color=#8796ab]Lock the pods at the security console[/color]")
 	if not helm_taken:
-		out.append("[color=#8796ab]Bridge: Interact (3) at the helm to shut the droids down[/color]")
+		out.append("[color=#8796ab]Shut the droids down at the helm[/color]")
 	return out
 
 
@@ -2959,22 +2948,21 @@ func prize_result() -> Dictionary:
 ## [event that moves it on, text, soft]. A soft hint also moves on when the
 ## turn ends (so nobody is stuck on it). Casper's bar is taught here.
 const HINTS := [
-	["move", "The gold ring is the clone you command (Tab or a click on another clone switches). Blue tiles cost one action, yellow tiles are a dash and cost both. The shields on the tile you point at show the cover you'd have there: stop beside rocks and crates.", false],
-	["shoot", "Press 1 (Shoot), or just click a droid, to line up a shot. The panel shows the odds and why. Click the droid again or press FIRE to shoot; Tab or a click on another droid swaps targets.", false],
-	["overwatch", "Overwatch (2) ends a clone's turn but sets a cone: the first droid that moves inside it gets shot. Point the cone where they'll come from and click.", true],
-	["interact", "Chime is our Signaller. The outpost's storeroom is locked: get him next to its door and press Interact (3) to slice it. The computer core in the outpost can be pulled with Interact too.", true],
-	["util", "Every class has a utility (4): Pike's medkit, Tessek marks a droid for the squad, and the riflemen carry a thermal detonator.", true],
-	["end", "When everyone's done, press End turn and the droids move. Red cones are droid officers on overwatch: walking through one draws fire.", false],
+	["move", "You command the clone in amber. Click a tile to move him: blue costs one action, yellow is a dash and costs both. Stop beside rocks and crates, the shields show your cover.", false],
+	["shoot", "Click a droid, or press 1, to line up a shot. The pane shows your odds and why. Press 1 again to fire, or Tab for another droid.", false],
+	["overwatch", "Overwatch (2) watches a cone: the first droid that moves inside it gets shot. Point it where they'll come from and click.", true],
+	["interact", "The outpost's storeroom is locked. Get Chime next to its door and press 3 to slice it. The computer core can be pulled the same way.", true],
+	["util", "Every class carries something of his own (4): Pike's medkit, Tessek's mark, a rifleman's thermal detonator.", true],
+	["end", "When everyone's done, press End turn. Red cones are droid officers on overwatch: don't walk through one.", false],
 	["", "That's the basics. {goal} WASD and Q/E move the camera.", false],
 ]
 
 
 func _hint_next() -> void:
 	if not tutorial or _tutorial_step >= HINTS.size():
-		_hint.visible = false
+		hud.lesson("")
 		return
-	_hint.visible = true
-	_hint_label.text = String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word)
+	hud.lesson(String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word))
 
 
 func _hint_event(kind: String) -> void:
@@ -3300,7 +3288,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif free:
 				_select_next()
 		KEY_1:
-			if free:
+			if free and mode == "shoot":
+				fire()              # 1 lines it up, 1 again fires
+			elif free:
 				begin_shoot()
 		KEY_2:
 			if free:
@@ -3309,7 +3299,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if free:
 				begin_interact()
 		KEY_4:
-			if free:
+			if free and mode == "util":
+				hud._go_pressed()
+			elif free:
 				begin_util()
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			if free and mode in ["shoot", "util"]:
@@ -3332,103 +3324,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-# ================================================================ hit chance label
-
-## A droid you point at (outside shoot mode) shows your odds over its head.
-func _draw() -> void:
-	if not player_turn or busy or selected.is_empty() or selected.ap <= 0:
-		return
-	var font := UITheme.font(500)
-	if mode in ["shoot", "util"] and not target.is_empty() and target.hp > 0:
-		var txt := ""
-		if mode == "shoot":
-			txt = "%d%%" % hit_chance(selected, target)
-		elif String(selected.util) in ["pistol", "stun"]:
-			txt = "%d%%" % int(shot_info(selected, target, Vector2i(-99, -99), false, String(selected.util)).hit)
-		if txt != "":
-			var p := view.unit_screen_pos(target) + Vector2(-30, -14)
-			draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 9, Color.BLACK)
-			draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UITheme.GOLD)
-		return
-	if mode != "move":
-		return
-	var h := unit_at(hover_cell)
-	if h.is_empty() or h.side != Game.CIS or not in_sight(h):
-		return
-	var info := shot_info(selected, h)
-	var text := "%d%%" % int(info.hit) if info.ok else String(info.why)
-	var p2 := view.unit_screen_pos(h) + Vector2(-24, -10)
-	draw_string_outline(font, p2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, Color.BLACK)
-	draw_string(font, p2, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UITheme.GOLD if info.ok else UITheme.MUTED)
-
-
 # ================================================================ UI
 
 func _build_ui() -> void:
-	_hint = PanelContainer.new()
-	_hint.anchor_left = 0.5
-	_hint.anchor_right = 0.5
-	_hint.offset_left = -390
-	_hint.offset_right = 180
-	_hint.offset_top = 70
-	_hint.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.94), UITheme.ORANGE, 10, 14))
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.visible = false
-	add_child(_hint)
-	_hint_label = UITheme.label("", 16, UITheme.TEXT, true)
-	_hint_label.custom_minimum_size = Vector2(540, 0)
-	_hint.add_child(_hint_label)
-
-	_title = UITheme.label("", 24, UITheme.GOLD)
-	_title.position = Vector2(30, 24)
-	_title.size = Vector2(800, 36)
-	add_child(_title)
-
-	var side := PanelContainer.new()
-	side.anchor_left = 1
-	side.anchor_right = 1
-	side.anchor_bottom = 1
-	side.offset_left = -330
-	side.offset_right = -14
-	side.offset_top = 70
-	side.offset_bottom = -14
-	add_child(side)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	side.add_child(col)
-	_info = RichTextLabel.new()
-	_info.bbcode_enabled = true
-	_info.fit_content = true
-	_info.custom_minimum_size = Vector2(0, 150)
-	col.add_child(_info)
-	var buttons := HBoxContainer.new()
-	col.add_child(buttons)
-	_end_btn = UITheme.button("End turn", func():
-		if player_turn and not busy:
-			_enemy_turn())
-	buttons.add_child(_end_btn)
-	_auto_btn = UITheme.button("Auto-resolve", func():
-		if not busy:
-			auto_resolve())
-	buttons.add_child(_auto_btn)
-	_strike_btn = UITheme.button("Fire support", _on_strike)
-	_strike_btn.tooltip_text = "The fleet in orbit shells a 3x3 zone you pick. Centre %d damage, edges %d, your own men included. It flattens crates. One call a round." % [STRIKE_CENTRE, STRIKE_EDGE]
-	_strike_btn.visible = false
-	col.add_child(_strike_btn)
-	_withdraw_btn = UITheme.button("Fall back to the gunship", _on_withdraw)
-	_withdraw_btn.tooltip_text = "Give up the boarding. Everyone still standing gets out, and a leader you already caught comes with you. The ship stays theirs."
-	_withdraw_btn.visible = false
-	col.add_child(_withdraw_btn)
-	_log = RichTextLabel.new()
-	_log.bbcode_enabled = true
-	_log.scroll_following = true
-	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_log.add_theme_font_size_override("normal_font_size", 13)
-	col.add_child(_log)
-	_help = UITheme.label("", 12, UITheme.MUTED, true)
-	col.add_child(_help)
-
-	# Casper's XCOM bar along the bottom.
 	hud = BattleHud.new()
 	hud.battle = self
 	add_child(hud)
@@ -3438,65 +3336,16 @@ func _log_msg(text: String) -> void:
 	_log_lines.append(text)
 	if _log_lines.size() > 60:
 		_log_lines.pop_front()
-	if _log:
-		_log.text = "\n".join(_log_lines)
+	if hud:
+		hud.say(text, _log_lines)
 
 
 func _refresh_ui() -> void:
-	if _info == null:
+	if hud == null:
 		return
 	_bleed_sweep()
-	var lines := ["[b]Round %d[/b] · %s" % [round_no, "Your turn" if player_turn else "[color=#ff6060]Droids moving…[/color]"]]
-	lines.append("Clones %d  ·  Enemies %d" % [fighters(Game.REPUBLIC).size(), fighters(Game.CIS).size()])
-	var hurt := []
-	for u in units:
-		if bleeding(u):
-			hurt.append("%s %d" % [u.t.name, int(u.down.turns)])
-	if not hurt.is_empty():
-		lines.append("[color=#ff6060]BLEEDING: %s[/color]" % ", ".join(hurt))
-	match String(orbit.get("state", "none")):
-		"ours":
-			if orbit.get("shield", false) and strikes <= 0:
-				lines.append("[color=#6fd0ff]SKY: OURS[/color] · [color=#8796ab]their shield blocks the guns[/color]")
-			else:
-				lines.append("[color=#6fd0ff]SKY: OURS[/color] · fire support %d" % strikes)
-		"theirs":
-			lines.append("[color=#ff6060]SKY: THEIRS[/color] · bombardments left %d" % (foe_strikes + (1 if incoming.x >= 0 else 0)))
-		"contested":
-			lines.append("[color=#ffd166]SKY CONTESTED[/color] · no fire support")
-		_:
-			if strikes > 0:
-				lines.append("[color=#6fd0ff]Fire support %d[/color]" % strikes)
-	if not deck.is_empty():
-		lines.append_array(_prize_lines())
-	else:
-		lines.append_array(_compound_lines())
-	if aiming:
-		lines.append("[color=#ffb347]Pick the centre of the strike: 3x3 tiles, your own men too. Right-click to cancel.[/color]")
-	elif incoming.x >= 0 and player_turn:
-		lines.append("[color=#ff6060]INCOMING on the red zone when your turn ends.[/color]")
-	var h := unit_at(hover_cell)
-	if not h.is_empty() and not in_sight(h):
-		h = {}
-	if not h.is_empty() and not is_same(h, selected) and mode == "move":
-		var r := Game.rank_info(h.t.rank)
-		lines.append("")
-		lines.append("[b]%s[/b]  [color=#%s]%s[/color]" % [h.t.name, r.c, r.n if not h.t.get("droid", false) else ""])
-		lines.append("HP %d/%d · Aim %d · Move %d%s" % [h.hp, h.max_hp, h.aim, h.move, _status_text(h)])
-	_info.text = "\n".join(lines)
 	var can_act := player_turn and not busy
-	_end_btn.disabled = not can_act
-	_auto_btn.disabled = busy
-	_strike_btn.visible = strikes > 0 or (orbit.get("state", "") == "ours" and orbit.get("shield", false))
-	_strike_btn.disabled = not can_act or strikes <= 0 or strike_used
-	_strike_btn.text = "Cancel fire support" if aiming else ("Fire support (%d)" % strikes if strikes > 0 else "Fire support: shield in the way")
-	if strikes > 0 and strike_used and not aiming:
-		_strike_btn.text = "Fire support (%d) · next round" % strikes
-	_withdraw_btn.visible = not deck.is_empty()
-	_help.text = HELP_DECK if not deck.is_empty() else HELP_FIELD
-	_withdraw_btn.disabled = not can_act
-	if hud:
-		hud.refresh()
+	hud.refresh()
 	if view and visible:
 		view.draw_overlay(_overlay(can_act))
 		for u in units:
@@ -3517,7 +3366,6 @@ func _refresh_ui() -> void:
 				if u.hp > 0 and u.side == Game.CIS:
 					view.set_seen(u, in_sight(u))
 		_aim_sync()
-	queue_redraw()
 
 
 ## The aim view follows the mode: with a shot lined up the trooper aims and
@@ -3525,7 +3373,6 @@ func _refresh_ui() -> void:
 func _aim_sync() -> void:
 	if not animate:
 		return
-	view.aim.redraw = queue_redraw
 	if mode == "shoot" and player_turn and not busy and not selected.is_empty() and not target.is_empty() \
 			and int(target.hp) > 0 and int(selected.hp) > 0 and not selected.get("turret", false):
 		view.aim.aim(selected, target, grid)
@@ -3633,7 +3480,7 @@ func _status_text(u: Dictionary) -> String:
 	return "" if bits.is_empty() else " · " + ", ".join(bits)
 
 
-## The side panel on an open field: what the compound still holds.
+## The goal pane on an open field: what the compound still holds.
 func _compound_lines() -> Array:
 	var out := []
 	for p in props:
@@ -3641,14 +3488,14 @@ func _compound_lines() -> Array:
 			continue
 		match String(p.kind):
 			"terminal":
-				out.append("[color=#8796ab]%s: Interact from next to it[/color]" % p.name)
+				out.append("[color=#8796ab]%s to slice[/color]" % p.name)
 			"captive":
 				if _vault_open():
-					out.append("[color=#7dff9a]A prisoner in the vault: cut him loose![/color]")
+					out.append("[color=#7dff9a]Cut the prisoner loose[/color]")
 	if doors.any(func(d): return d.vault and d.state == "locked"):
-		out.append("[color=#8796ab]A locked vault: a Signaller can slice it[/color]")
+		out.append("[color=#8796ab]Locked vault: needs a Signaller[/color]")
 	if units.any(func(u): return u.hp > 0 and u.get("turret", false) and u.side == Game.CIS):
-		out.append("[color=#ff8a6a]A droid gun turret covers the compound[/color]")
+		out.append("[color=#ff8a6a]Gun turret covers the compound[/color]")
 	return out
 
 

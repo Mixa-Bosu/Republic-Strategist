@@ -1,0 +1,162 @@
+class_name UnitTags
+extends Control
+## What floats over the men and the droids in a ground battle: health marks,
+## what state they're in, and your odds over every droid the picked clone can
+## hit (amber = the one under the mouse or lined up). While a shot is lined up
+## only the target is marked, with amber brackets and a line to the numbers.
+
+var battle: Node
+var odds := {}                # uid -> "78%"
+var from := Vector2.ZERO      # where the line to the target starts (the aim pane's edge); ZERO = no line
+
+
+func _init() -> void:
+	UITheme.fill(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _process(_delta: float) -> void:
+	if is_visible_in_tree():
+		queue_redraw()
+
+
+## [where his head's tag goes, where his feet are] on the screen, or [].
+func _spots(u: Dictionary) -> Array:
+	var v: Dictionary = battle.view._units.get(u.t.uid, {})
+	if v.is_empty() or not (v.label as Node3D).is_visible_in_tree():
+		return []
+	var cam: Camera3D = battle.view.camera
+	var at: Vector3 = (v.node as Node3D).global_position
+	if cam.is_position_behind(at) or cam.is_position_behind(at + Vector3.UP):
+		return []
+	return [battle.view.unit_screen_pos(u), cam.unproject_position(at)]
+
+
+func _draw() -> void:
+	if battle == null or battle.view == null or battle.view.landing():
+		return
+	var aiming: bool = battle.view.aim.picking()
+	var hover: Dictionary = battle.unit_at(battle.hover_cell)
+	for u in battle.units:
+		if int(u.hp) <= 0:
+			if u.has("down"):
+				_down(u)
+			continue
+		var on: bool = is_same(u, battle.target)
+		if aiming and not on:
+			continue
+		var s := _spots(u)
+		if s.is_empty():
+			continue
+		var head: Vector2 = s[0]
+		var foe: bool = u.side != Game.REPUBLIC
+		if on and battle.mode in ["shoot", "util"]:
+			_brackets(head, s[1], foe)
+		if aiming:
+			continue
+		var y := head.y
+		_health(Vector2(head.x, y), u, foe)
+		y -= 7.0
+		var over := is_same(u, hover)
+		if odds.has(u.t.uid):
+			_chip(Vector2(head.x, y - 11.0), odds[u.t.uid], on or over, 16)
+			y -= 27.0
+		var words := _words(u, over)
+		for i in words.size():
+			var line: Array = words[words.size() - 1 - i]
+			_text(Vector2(head.x, y - 3.0), line[0], line[1], line[2])
+			y -= 18.0
+
+
+## Your odds of hitting every droid in sight, worked out when something
+## changes, not every frame.
+func work_out(show: bool) -> void:
+	odds.clear()
+	var me: Dictionary = battle.selected
+	var wpn := ""
+	if battle.mode == "util":
+		wpn = String(me.get("util", ""))
+		show = show and wpn in ["pistol", "stun"]
+	if not show or not battle.mode in ["move", "shoot", "util"]:
+		return
+	for u in battle.alive(Game.CIS):
+		if battle.in_sight(u):
+			var info: Dictionary = battle.shot_info(me, u, Vector2i(-99, -99), false, wpn)
+			if info.ok:
+				odds[u.t.uid] = "%d%%" % int(info.hit)
+
+
+## [[text, size, colour]]: his name when you point at him, and his state.
+func _words(u: Dictionary, over: bool) -> Array:
+	var out := []
+	var foe: bool = u.side != Game.REPUBLIC
+	if over:
+		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
+		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
+		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)], 12, UITheme.MUTED])
+	elif u.label == "★":
+		out.append([String(u.t.name), 14, UITheme.ACCENT])
+	var st := String(battle._status_text(u)).trim_prefix(" · ")
+	if st != "":
+		out.append([st.capitalize() if not st.contains(",") else st.left(1).to_upper() + st.substr(1), 13, UITheme.GOLD if not foe else UITheme.ACCENT])
+	return out
+
+
+func _health(at: Vector2, u: Dictionary, foe: bool) -> void:
+	var most := int(u.max_hp)
+	var w := clampf(most * 9.0, 38.0, 72.0)
+	var col := UITheme.ACCENT if foe else HealthBar.tone(int(u.hp), most)
+	if not foe and int(u.ap) <= 0 and battle.player_turn:
+		col = Color(col, 0.55)
+	HealthBar.paint(self, Rect2(at.x - w * 0.5, at.y - 5.0, w, 9.0), int(u.hp), most, col)
+
+
+## One of yours on the ground: how long he has, or that he's safe.
+func _down(u: Dictionary) -> void:
+	var d: Dictionary = u.down
+	var v: Dictionary = battle.view._units.get(u.t.uid, {})
+	if v.is_empty() or not v.get("lying", false) or String(d.out) == "dead" or battle.view.aim.picking():
+		return
+	var s := _spots(u)
+	if s.is_empty():
+		return
+	var at := Vector2(s[1].x, lerpf(s[0].y, s[1].y, 0.55))
+	if String(d.out) == "wounded":
+		_text(at, "Wounded", 14, UITheme.MUTED)
+	elif d.stable:
+		_text(at, "Stable", 15, UITheme.GREEN)
+	else:
+		var last: bool = int(d.turns) <= 1
+		_chip(at - Vector2(0, 8), "Bleeding, last turn" if last else "Bleeding, %d turns" % int(d.turns), false, 15, UITheme.ACCENT)
+
+
+func _chip(at: Vector2, text: String, hot: bool, fs: int, edge := UITheme.LINE) -> void:
+	var f := UITheme.font(700)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 14.0
+	var r := Rect2(at - Vector2(w, fs + 8.0) * 0.5, Vector2(w, fs + 8.0))
+	var sb := UITheme.box(Color(UITheme.PANEL, 0.92), UITheme.GOLD if hot else edge, 6)
+	sb.set_border_width_all(2)
+	draw_style_box(sb, r)
+	draw_string(f, Vector2(r.position.x, r.end.y - 6.5), text, HORIZONTAL_ALIGNMENT_CENTER, w, fs, UITheme.AMBER_TEXT if hot else UITheme.TEXT)
+
+
+func _text(at: Vector2, text: String, fs: int, col: Color) -> void:
+	var f := UITheme.font(600)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var p := at - Vector2(w * 0.5, 0)
+	draw_style_box(UITheme.box(Color(0.01, 0.07, 0.13, 0.66), Color.TRANSPARENT, 5), Rect2(p.x - 6.0, p.y - fs + 0.5, w + 12.0, fs + 4.0))
+	draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _brackets(head: Vector2, feet: Vector2, foe: bool) -> void:
+	var tall := maxf(feet.y - head.y, 40.0)
+	var r := Rect2(head.x - tall * 0.3, head.y, tall * 0.6, tall * 1.04)
+	var col := UITheme.GOLD if foe else UITheme.GREEN
+	var arm := clampf(tall * 0.16, 9.0, 34.0)
+	for c in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:
+		var p: Vector2 = c[0]
+		draw_polyline(PackedVector2Array([p + Vector2(arm * c[1], 0), p, p + Vector2(0, arm * c[2])]), col, 2.5)
+	if from != Vector2.ZERO and r.position.x > from.x + 24.0:
+		var to := Vector2(r.position.x - 6.0, r.position.y + r.size.y * 0.4)
+		draw_line(from, to, col, 1.5, true)
+		draw_circle(to, 3.5, col, true, -1.0, true)
