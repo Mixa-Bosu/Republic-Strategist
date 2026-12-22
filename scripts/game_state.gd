@@ -2900,7 +2900,11 @@ func award_xp(t: Dictionary, n: int) -> void:
 	_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
-	if sync_promotions and String(t.get("tracker_id", "")) != "":
+	# (A rank he has held before is no news for the tracker: see demote.)
+	var news: bool = Ranks.order(String(t.rank)) < Ranks.order(String(t.get("best_rank", old)))
+	if news:
+		t.erase("best_rank")
+	if news and sync_promotions and String(t.get("tracker_id", "")) != "":
 		promo_feed.append(promotions[0].duplicate())
 		if promo_feed.size() > 500:
 			promo_feed.pop_front()
@@ -2924,6 +2928,18 @@ func _kit_issued(t: Dictionary, before: Dictionary) -> void:
 		kind = "kit_self"
 		info.who = String(t.cast)
 	_log("%s was issued %s with his promotion to %s." % [t.name, words, rank_info(t.rank).n], kind, info)
+
+
+## One rank down, and he starts earning the next one from nothing (a perk
+## swapped in the Armoury). Not a private: there is nothing under him.
+func demote(t: Dictionary) -> void:
+	if Ranks.order(String(t.rank)) >= Ranks.order("private"):
+		return
+	if not t.has("best_rank"):
+		t.best_rank = String(t.rank)
+	t.rank = Ranks.below(String(t.rank))
+	t.xp = 0
+	_log("%s went back to %s to learn it another way." % [t.name, String(rank_info(t.rank).n).to_lower()])
 
 
 ## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.

@@ -553,13 +553,24 @@ func shells(u: Dictionary, cell: Vector2i, cells: Array, hits: Array) -> float:
 	return t + 1.4
 
 
-func orbital(u: Dictionary, cell: Vector2i, cells: Array, hits: Array) -> float:
+## Their comms go dead: static, and a jolt through every droid one after the other.
+func blackout(u: Dictionary, list: Array) -> float:
 	if not _on():
 		return 0.0
-	word(u, "Direct line")
-	_v.grunt(u, "go")
-	_v.look_at_place(_v.cell_pos(cell), 20.0)
-	return _v.strike(cell, cells, hits, true)
+	word(u, "Blackout")
+	_v.gesture(u, "gest/hard_nod", 1.6)
+	Sfx.play("radio_static", -5.0)
+	_ring(_v.v_of(u).position, BLUE, 34.0, 1.2)
+	var last := 0.0
+	for f in list:
+		_v.set_overwatch(f, false)
+		var at := 0.2 + 0.05 * Vector2(f.cell).distance_to(Vector2(u.cell))      # (as the ring gets to it)
+		last = maxf(last, at)
+		_v.after(at, func():
+			_v.fx.crackle(_v.hit_place(f), 5, 0.7, BLUE)
+			if randf() < 0.4:
+				_v.grunt(f, "zap"))
+	return last + 0.6
 
 
 ## A crate off a gunship's ramp.

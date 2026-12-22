@@ -911,6 +911,8 @@ func _pane_util(u: Dictionary) -> void:
 					rows.append([String(f.t.name), "%d%%" % int(battle.shot_info(u, f, Vector2i(-99, -99), false, "fan").hit), UITheme.TEXT])
 				elif uid == "probe":
 					rows.append([String(f.t.name), "%d tiles off" % roundi(Vector2(f.cell).distance_to(Vector2(u.cell))), UITheme.TEXT])
+				elif uid == "blackout":
+					rows.append([String(f.t.name), "" if (f.get("ow", {}) as Dictionary).is_empty() else "on overwatch", GOOD])
 				else:
 					rows.append([String(f.t.name), "", UITheme.TEXT])
 			if list.size() > 5:
@@ -918,6 +920,7 @@ func _pane_util(u: Dictionary) -> void:
 			var big := str(list.size())
 			var words: String = {"fan": "shot%s, %d damage each." % ["" if list.size() == 1 else "s", dmg],
 				"probe": "droid%s to mark: +%d aim and crit until your next turn." % ["" if list.size() == 1 else "s", int(battle.MARK_AIM)],
+				"blackout": "%s overwatch and one action next turn." % ("enemy loses its" if list.size() == 1 else "enemies lose their"),
 				"fallin": "clone%s with one more move this turn." % ("" if list.size() == 1 else "s")}.get(uid, String(a.desc))
 			_show(name_of, big, words, rows, foot, go, not list.is_empty(), key)
 		_:

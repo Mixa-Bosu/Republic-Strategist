@@ -134,6 +134,7 @@ const TOPICS := [
 		"A clone's class comes from his tracker role (no role means Infantry). Each class has its own perk tree.",
 		"[b]Each promotion offers him two perks, and he takes one.[/b] Lance Corporal and Corporal pick something he's always good at. Sergeant picks a new button for the action bar. Warrant Officer gets the mastery of his class.",
 		"You choose right after the battle he was promoted in, or later on his Perks tab in the lockers. An amber \"Ready for a perk\" under his name means one is waiting. The perk he passed over stays shut.",
+		"[b]Changed your mind?[/b] Click the perk he passed over on his Perks tab. A swap costs 50 to 200 credits, and he goes down a rank: he loses what came with it and picks again once he has earned it back.",
 		"Armoury > Classes shows every tree.",
 	]],
 	["Ground battles", "Turn-based fights on the surface", [

@@ -4,6 +4,7 @@ extends PanelContainer
 ## that takes it. Used beside a clone's perk tree and after a promotion.
 
 signal taken(id: String)
+signal swapped(id: String)
 
 var perk := {}
 var trooper := {}
@@ -67,8 +68,45 @@ func _ready() -> void:
 			col.add_child(UITheme.label("He has this one", 15, UITheme.GREEN))
 		"passed":
 			col.add_child(UITheme.label("He took %s instead" % String(Perks.info(Perks.taken(trooper, int(perk.tier))).name), 15, UITheme.MUTED, true))
+			if not trooper.has("fell"):
+				_offer_swap(col)
 		"rank":
 			col.add_child(UITheme.label("Opens at %s" % String(Ranks.info(Perks.RANKS[int(perk.tier)]).n).to_lower(), 15, UITheme.MUTED))
+
+
+## The way back: the other one of the pair, for credits and a rank (Casper,
+## Dec 22). It says what he loses, and the button wants a second click.
+func _offer_swap(col: VBoxContainer) -> void:
+	var down := Ranks.below(String(trooper.rank))
+	var now := String(Ranks.info(String(trooper.rank)).n).to_lower()
+	var words := "Swapping makes him a %s again." % String(Ranks.info(down).n).to_lower()
+	var gone := Perks.swap_loses(trooper)
+	var mine := Perks.taken(trooper, int(perk.tier))
+	if mine in gone:
+		words += " He picks again when he's back at %s." % now
+	else:
+		var names := gone.map(func(id): return String(Perks.info(String(id)).name))
+		if not names.is_empty():
+			words += " He loses %s, and picks again when he's back at %s." % [" and ".join(names), now]
+	col.add_child(UITheme.label(words, 14, UITheme.TEXT, true))
+	var why := Perks.swap_shut(trooper, String(perk.id))
+	if why != "":
+		col.add_child(UITheme.label(why, 14, UITheme.ACCENT, true))
+		return
+	var ask := "%s, %d credits" % ["Give up %s" % String(Perks.info(mine).name) if mine in gone else "Swap", Perks.swap_cost(trooper)]
+	var b := Button.new()
+	b.text = ask
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.y = 42
+	b.pressed.connect(func():
+		if not b.has_meta("sure"):
+			b.set_meta("sure", true)
+			b.text = "Sure? He goes down to %s" % String(Ranks.info(down).n).to_lower()
+			UITheme.call_to(b)
+			Sfx.play("ui_click")
+			return
+		swapped.emit(String(perk.id)))
+	col.add_child(b)
 
 
 ## It's his now: the button goes and the hexagon fills, with a small pop.

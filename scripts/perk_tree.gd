@@ -227,7 +227,7 @@ class PerkHex extends Button:
 			"passed":
 				back = Color(back, 0.5)
 				ring = Color(UITheme.LINE, 0.16)
-				pic = Color(UITheme.MUTED, 0.22)
+				pic = Color(UITheme.MUTED, 0.34)
 		if is_hovered() or on:
 			ring = Color(ring, 1.0).lightened(0.35)
 			pic = Color(pic, maxf(pic.a, 0.85))

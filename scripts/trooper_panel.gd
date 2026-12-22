@@ -618,6 +618,8 @@ func _fill_perks() -> void:
 	_tree.pointed.connect(_point_perk)
 	_tree.picked.connect(_open_perk)
 	_info.add_child(_tree)
+	if not t.has("fell") and range(3).any(func(i): return Perks.taken(t, i) != ""):
+		_info.add_child(UITheme.label("Wrong pick? Click the other one to swap. It costs credits and a rank.", 14, UITheme.MUTED, true))
 
 
 ## The mouse is on a perk: its words, until it leaves. A clicked one stays.
@@ -639,6 +641,7 @@ func _point_perk(id: String) -> void:
 	_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_card.taken.connect(_take_perk)
+	_card.swapped.connect(_swap_perk)
 	add_child(_card)
 
 
@@ -653,6 +656,16 @@ func _take_perk(id: String) -> void:
 		return
 	Sfx.play("ui_confirm")
 	Game.queue_save()
+	refresh()
+	changed.emit()
+
+
+func _swap_perk(id: String) -> void:
+	if not Perks.swap(_t, id):
+		return
+	Sfx.play("ui_confirm")
+	Game.queue_save()
+	Game.changed.emit()
 	refresh()
 	changed.emit()
 

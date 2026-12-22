@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.92 (Dec 22): Perks, Casper's notes
+Casper: "Medic and spotter are a tad broken", Forward Observer "1 or 2 hits could be better", Range Finder "seems a bit crazy", "Signallers direct line feels a bit too similar to spotters", "Pilot maybe make the strafing runs a bit weak". And on changing a perk later: "Credits and they go down a rank".
+- **Medic, Not on My Watch:** only the first clone to go down in a battle is stable at once. Everybody else bleeds as usual. Deep Pouches is one more medkit, not two.
+- **Spotter:** Forward Observer brings 2 orbital hits, not 3. Range Finder lets the squad shoot at a marked droid from 2 tiles further away, and does nothing else. Target Marked is +5 aim, not +10.
+- **Signaller:** Direct Line is gone. His mastery is **Blackout**: he shuts down their comms, every enemy drops its overwatch and has one action less on its next turn. Once per battle. A signaller who had Direct Line picks it up for free.
+- **Pilot:** a strafing run does 2 damage, not 3 (3 with Rockets Hot).
+- **Swap a perk:** click the one he passed over on his Perks tab in the lockers. It costs 50 to 200 credits, by rank, and he goes down a rank. He loses the perk that came with it and picks again when he has earned it back. The button asks twice.
+- Back on Your Feet and Dust-Off also work on a clone who has already been stabilised.
+- A rank he gets back this way isn't sent to the tracker again.
+- For other code: `Perks.swap(t, id)`, `swap_shut`, `swap_cost`, `swap_loses`, `Game.demote(t)`, `u.cut_off` on a unit under a Blackout, `battle.lies(u)` (down and still on the field).
+- Checked: 159 checks of what the cards promise. Against three stronghold squads, sergeants win 82% to 89% of test fights (86% with the old perks), warrant officers 92% to 94%.
+- Casper's eye: the price of a swap, and whether Blackout is the signaller he had in mind.
+
 ## v0.91 (Dec 22): Real walls on the droid compounds
 Casper: "make EVERYTHING look better!!!!" and "none of these blocky textures". The compounds were plain boxes in one paint, the same on every world.
 - **Each world builds with what it has.** Cracked clay on Geonosis, Tatooine and Anaxes, old stone on Ryloth and Utapau, tree trunks on Kashyyyk, streaked concrete on Coruscant, Mygeeto and at the first outpost, painted steel on Kamino, Christophsis, Felucia and Umbara, rusty plates on Mustafar.

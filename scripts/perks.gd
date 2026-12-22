@@ -46,19 +46,19 @@ const TREES := {
 		[{"id": "medic_stim", "name": "Field Stim", "desc": "His first medkit in a battle heals 3 more, even past full health."},
 		{"id": "medic_prep", "name": "Pre-Battle Check-Up", "desc": "Everyone who lands with him starts with +1 health and takes a turn longer to bleed out."}],
 		[{"id": "medic_reach", "name": "Bacta Spray", "desc": "His medkit reaches a clone up to 4 tiles away, as long as he can see him."},
-		{"id": "medic_pouch", "name": "Deep Pouches", "desc": "Two more medkits, and every one of them heals 1 more."}],
+		{"id": "medic_pouch", "name": "Deep Pouches", "desc": "One more medkit, and every one of them heals 1 more."}],
 		[{"id": "medic_revive", "name": "Back on Your Feet", "gives": "revive"},
 		{"id": "medic_bacta", "name": "Bacta Bomb", "gives": "bacta"}],
-		[{"id": "medic_guardian", "name": "Not on My Watch", "desc": "While he's standing, nobody's bleeding gets any worse. And the first clone who would die in a battle is only wounded."}],
+		[{"id": "medic_guardian", "name": "Not on My Watch", "desc": "The first clone to go down in a battle is stable at once: he won't bleed out."}],
 	],
 	"spotter": [
-		[{"id": "spot_mark", "name": "Target Marked", "desc": "The whole squad gets +10 aim against any droid he can see."},
-		{"id": "spot_range", "name": "Range Finder", "desc": "While he's standing, nobody in the squad loses aim to distance."}],
+		[{"id": "spot_mark", "name": "Target Marked", "desc": "The whole squad gets +5 aim against any droid he can see."},
+		{"id": "spot_range", "name": "Range Finder", "desc": "The squad can shoot at a marked droid from 2 tiles further away."}],
 		[{"id": "spot_weak", "name": "Weak Points", "desc": "Every shot at a marked droid does 1 more damage."},
 		{"id": "spot_quick", "name": "Quick Eyes", "desc": "His first mark each turn costs no action."}],
 		[{"id": "spot_flare", "name": "Flare", "gives": "flare"},
 		{"id": "spot_mission", "name": "Fire Mission", "gives": "firemission"}],
-		[{"id": "spot_barrage", "name": "Forward Observer", "desc": "When you land on their worlds he calls in your ships first: 3 orbital hits on the droids before the fight starts."}],
+		[{"id": "spot_barrage", "name": "Forward Observer", "desc": "When you land on their worlds he calls in your ships first: 2 orbital hits on the droids before the fight starts."}],
 	],
 	"sniper": [
 		[{"id": "snip_steady", "name": "Steady Aim", "desc": "+15 aim if he hasn't moved this turn."},
@@ -76,7 +76,7 @@ const TREES := {
 		{"id": "sig_remote", "name": "Remote Slicer", "desc": "He slices terminals and locked doors from up to 4 tiles away, and a lock only takes him one action."}],
 		[{"id": "sig_slice", "name": "Slice Droid", "gives": "slice"},
 		{"id": "sig_fallin", "name": "On the Double", "gives": "fallin"}],
-		[{"id": "sig_line", "name": "Direct Line", "gives": "directline"}],
+		[{"id": "sig_blackout", "name": "Blackout", "gives": "blackout"}],
 	],
 	"recon": [
 		[{"id": "rec_light", "name": "Light Feet", "desc": "Overwatch shots at him get -25 aim."},
@@ -182,7 +182,11 @@ static func info(id: String) -> Dictionary:
 
 ## His rank opens this many steps.
 static func steps(t: Dictionary) -> int:
-	var order := Ranks.order(String(t.get("rank", "private")))
+	return steps_at(String(t.get("rank", "private")))
+
+
+static func steps_at(rank: String) -> int:
+	var order := Ranks.order(rank)
 	var n := 0
 	for r in RANKS:
 		if order <= Ranks.order(r):
@@ -251,6 +255,52 @@ static func waiting(t: Dictionary) -> int:
 static func next_rank(t: Dictionary) -> String:
 	var n := steps(t)
 	return RANKS[n] if n < RANKS.size() else ""
+
+
+# ---- changing his mind (Casper, Dec 22: "Credits and they go down a rank")
+
+const SWAP_COST := 50        # credits for every step his rank opens
+
+
+static func swap_cost(t: Dictionary) -> int:
+	return SWAP_COST * maxi(1, steps(t))
+
+
+## Can he swap to this perk, the one he passed on? "" if so, or why not.
+static func swap_shut(t: Dictionary, id: String) -> String:
+	if state(t, id) != "passed" or t.get("droid", false) or t.get("hero", false):
+		return "Not one he can swap to."
+	if t.has("fell"):
+		return "He's gone."
+	var cost := swap_cost(t)
+	if int(Game.credits[Game.REPUBLIC]) < cost:
+		return "A swap costs %d credits. You have %d." % [cost, int(Game.credits[Game.REPUBLIC])]
+	return ""
+
+
+## What he can't do any more a rank lower: the perks of the steps it shuts.
+static func swap_loses(t: Dictionary) -> Array:
+	var left := steps_at(Ranks.below(String(t.rank)))
+	var out := []
+	for tier in range(left, RANKS.size()):
+		var id := taken(t, tier)
+		if id != "":
+			out.append(id)
+	return out
+
+
+## The other perk of the pair for the one he has. It costs credits and a rank.
+## What came with that rank goes too: he picks again when he has earned it back
+## (this very perk, if it was the top one).
+static func swap(t: Dictionary, id: String) -> bool:
+	if swap_shut(t, id) != "" or not Game.econ.spend(swap_cost(t), 0):
+		return false
+	t.perks.erase(taken(t, int(info(id).tier)))
+	Game.demote(t)
+	var left := steps(t)
+	t.perks = t.perks.filter(func(x): return info(String(x)).is_empty() or int(info(String(x)).tier) < left)
+	take(t, id)
+	return true
 
 
 ## Picks for a clone nobody chose for (a test battle, a guest): the first of

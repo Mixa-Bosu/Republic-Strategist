@@ -27,6 +27,11 @@ static func order(key: String) -> int:
 	return order("private") if key != "private" else 10
 
 
+## One rank down (a cadet stays a cadet).
+static func below(key: String) -> String:
+	return String(LIST[mini(order(key) + 1, LIST.size() - 1)].k)
+
+
 static func info(key: String) -> Dictionary:
 	return LIST[order(key)]
 

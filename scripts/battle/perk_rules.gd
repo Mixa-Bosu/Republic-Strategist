@@ -18,13 +18,15 @@ const TAUNT := 7.0
 const QUIET := 3
 const JAM := 6.0
 const NET := 5.0
+const TARGET := 5             # Target Marked: aim for the whole squad
+const FURTHER := 2.0          # Range Finder: tiles, against a marked droid
 const FRESH_ROUNDS := 3       # Pathfinder
 const STATION := 2            # Gunship on Station: every so many rounds, and what it does
 const STATION_DMG := 2
 const CHAIN := 2
 
 ## More of what he carries: perk -> [ability, how many].
-const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 2],
+const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 1],
 	"sig_loud": ["rally", 1], "barc_wind": ["sprint", 1], "pil_second": ["strafe", 1]}
 ## Things you can put in a crate (a supply drop brings one more of each).
 const CARRIED := ["grenade", "detonators", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
@@ -130,6 +132,7 @@ func turn_began(side: String) -> float:
 	for u in b.units:
 		u.erase("pinned")
 		u.erase("halt")
+		u.erase("cut_off")
 		if u.side != side or u.hp <= 0:
 			continue
 		for k in ["steps", "legs", "extra"]:
@@ -202,7 +205,7 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 	if u.side == Game.REPUBLIC:
 		var spot: Dictionary = b._ally_perk(Game.REPUBLIC, "spot_mark")
 		if not spot.is_empty() and _far(spot.cell, target.cell) <= float(spot.range) and b.line_of_sight(spot.cell, target.cell):
-			out.append(["Target Marked", 10])
+			out.append(["Target Marked", TARGET])
 		if not near("sig_net", at, NET, u).is_empty():
 			out.append(["Battle Net", 5])
 		if not near("arc_lead", at, 4.0, u).is_empty():
@@ -558,7 +561,7 @@ func state(u: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "why": "Already sprinted this turn."}
 	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
 		return {"ok": false, "why": {"medkit": "Nobody near him is hurt.", "rally": "No clone he can see needs another action.",
-			"revive": "Nobody next to him is bleeding.", "dustoff": "Nobody is bleeding.", "fallin": "No other clone within 6 tiles.",
+			"revive": "Nobody next to him is down.", "dustoff": "Nobody is down.", "fallin": "No other clone within 6 tiles.",
 			"probe": "Every droid is marked."}.get(id, "Nobody in reach.")}
 	return {"ok": true, "why": ""}
 
@@ -587,7 +590,7 @@ func targets(u: Dictionary, id: String) -> Array:
 			out.sort_custom(func(x, y): return _far(x.cell, u.cell) < _far(y.cell, u.cell))
 		"down":
 			for m in b.units:
-				if b.bleeding(m) and m.side == Game.REPUBLIC and (reach > 50.0 or b._cheb(m.cell, u.cell) <= 1):
+				if b.lies(m) and m.side == Game.REPUBLIC and (reach > 50.0 or b._cheb(m.cell, u.cell) <= 1 and b.unit_at(m.cell).is_empty()):
 					out.append(m)
 		"all":
 			match id:
@@ -600,6 +603,8 @@ func targets(u: Dictionary, id: String) -> Array:
 					out = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and b.shot_info(u, f, Vector2i(-99, -99), false, "fan").ok)
 				"probe":
 					out = b.alive(Game.CIS).filter(func(f): return int(f.get("marked", 0)) == 0 and not f.get("thing", false))
+				"blackout":
+					out = b.alive(Game.CIS).filter(func(f): return not f.get("thing", false))
 			if id != "fallin":
 				out.sort_custom(func(x, y): return _far(x.cell, u.cell) < _far(y.cell, u.cell))
 				out = out.slice(0, int(a.get("shots", 99)))
@@ -804,10 +809,13 @@ func use(u: Dictionary, id: String, what) -> float:
 			var hits := explode(u, what, int(a.dmg), int(a.edge))
 			b._log_msg("%s calls it in. \"Shot, over.\" %s" % [who, tally(hits)])
 			return fx.shells(u, what, cells(u, id, what), hits)
-		"directline":
-			var hits := explode(u, what, int(a.dmg), int(a.edge))
-			b._log_msg("[color=#6fd0ff]%s has the fleet on his own line. \"Rounds complete.\"[/color] %s" % [who, tally(hits)])
-			return fx.orbital(u, what, cells(u, id, what), hits)
+		"blackout":
+			var list := targets(u, id)
+			for f in list:
+				f.ow = {}
+				f.cut_off = true
+			b._log_msg("[color=#8fd0ff]%s shuts their comms down: one action less for all %d of them next turn.[/color]" % [who, list.size()])
+			return fx.blackout(u, list)
 		"slice":
 			var foe := _nearest_to(what)
 			b._log_msg("[color=#8fd0ff]%s is in: %s turns on its own side.[/color]" % [who, what.t.name])
@@ -945,7 +953,7 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 	var shot: bool = best.chance >= 45
 	var full: bool = int(u.ap) >= 2
 	match id:
-		"grenade", "detonators", "rocket", "firemission", "directline":
+		"grenade", "detonators", "rocket", "firemission":
 			return _ai_zone(u, id, int(a.dmg), int(a.edge), 3.5 if int(a.cost) >= 2 else 2.5)
 		"popper":
 			return _ai_zone(u, id, 0, 0, 2.0)
@@ -1045,10 +1053,13 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 				return true
 		"revive", "dustoff":
 			for m in targets(u, id):
-				if id == "revive" or int(m.down.turns) <= 1:
+				if id == "revive" or b.bleeding(m) and int(m.down.turns) <= 1:
 					return m
 		"fallin":
 			if targets(u, id).size() >= 3 and not shot:
+				return true
+		"blackout":
+			if foes.filter(func(f): return b.in_sight(f)).size() >= 3:
 				return true
 		"supply":
 			for m in b.alive(Game.REPUBLIC):

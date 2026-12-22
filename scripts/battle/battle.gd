@@ -477,6 +477,8 @@ func _ally_perk(side: String, id: String) -> Dictionary:
 	return {}
 
 
+const BARRAGE := 2           # orbital hits
+
 ## Forward Observer: on a siege landing, ships hit the droids before you move.
 func _opening_barrage(pid: String) -> void:
 	if Game.planets.has(pid) and Game.planets[pid].owner == Game.REPUBLIC:
@@ -485,7 +487,7 @@ func _opening_barrage(pid: String) -> void:
 	if s.is_empty():
 		return
 	var hits := 0
-	for k in 3:
+	for k in BARRAGE:
 		var foes := alive(Game.CIS)
 		if foes.is_empty():
 			break
@@ -1329,6 +1331,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if wpn != "" and float(Abilities.info(wpn).get("range", 0.0)) > 0.0 and wpn != "slice":
 		weapon = "pistol" if wpn == "fan" else wpn
 		reach = float(Abilities.info(wpn).range)
+	elif u.side == Game.REPUBLIC and int(target.get("marked", 0)) > 0 and not _ally_perk(Game.REPUBLIC, "spot_range").is_empty():
+		reach += BattlePerks.FURTHER      # (Range Finder)
 	if dist > reach:
 		out.why = "Out of range"
 		return out
@@ -1339,9 +1343,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	var crits: Array = out.crits
 	aim.append(["Aim", int(u.aim)])
 	var rm := range_mod(weapon, dist)
-	if rm < 0 and u.side == Game.REPUBLIC and not _ally_perk(Game.REPUBLIC, "spot_range").is_empty():
-		aim.append(["Range Finder (spotter)", 0])
-	elif rm != 0:
+	if rm != 0:
 		# Named by how far, not by the sign (a sniper gains at long range).
 		aim.append(["Point blank" if dist <= 1.5 else ("Close range" if dist <= 4.5 else ("Mid range" if dist <= 8.5 else "Long range")), rm])
 	if not lift.is_empty() and float(lift.get(at, 0.0)) - float(lift.get(target.cell, 0.0)) >= HIGH_BY:
@@ -1665,6 +1667,11 @@ func bleeding(u: Dictionary) -> bool:
 	return not u.down.stable and String(u.down.out) == ""
 
 
+## Is he down, bleeding or stable, and still on the field?
+func lies(u: Dictionary) -> bool:
+	return u.hp <= 0 and u.has("down") and String(u.down.out) == "" and not u.t.get("hero", false)
+
+
 ## How many turns a downed clone has: 3, plus perks.
 func bleed_turns() -> int:
 	var n := BLEED_TURNS
@@ -1692,17 +1699,20 @@ func _bleed_sweep() -> void:
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is out cold.[/color] He'll live." % u.t.name)
 			continue
+		var medic := {} if _guard_used else _ally_perk(Game.REPUBLIC, "medic_guardian")
+		if not medic.is_empty():
+			# Not on My Watch: the first one doesn't bleed out.
+			_guard_used = true
+			u.down = {"turns": 0, "stable": true, "out": ""}
+			_log_msg("[color=#7dff9a]%s is down, but not on %s's watch: he's stable.[/color]" % [u.t.name, medic.t.name])
+			perks.fx.word(u, "Stable", 0.8)
+			continue
 		u.down = {"turns": bleed_turns(), "stable": false, "out": ""}
 		_log_msg("[color=#ff6060]%s is down and bleeding out: %d turns to reach him.[/color]" % [u.t.name, int(u.down.turns)])
 
 
 ## The end of your turn: everyone still bleeding loses one.
 func _bleed_tick() -> void:
-	var medic := _ally_perk(Game.REPUBLIC, "medic_guardian")
-	if not medic.is_empty():
-		if units.any(func(u): return bleeding(u)):
-			_log_msg("[color=#7dff9a]%s keeps them going: nobody's bleeding gets worse.[/color]" % medic.t.name)
-		return
 	for u in units:
 		if not bleeding(u):
 			continue
@@ -1718,10 +1728,6 @@ func _bled_out(u: Dictionary) -> void:
 		# The medic's passive: the first time, he pulls through.
 		u.down.out = "wounded"
 		_log_msg("[color=#ffd166]%s pulls through: the medic's work held. Wounded.[/color]" % u.t.name)
-	elif not _guard_used and not _ally_perk(Game.REPUBLIC, "medic_guardian").is_empty():
-		_guard_used = true
-		u.down.out = "wounded"
-		_log_msg("[color=#ffd166]%s nearly didn't make it. Not on the medic's watch.[/color]" % u.t.name)
 	else:
 		u.down.out = "dead"
 		_log_msg("[color=#ff6060]%s has bled out.[/color]" % u.t.name)
@@ -2287,7 +2293,7 @@ func _ai_once(u: Dictionary) -> float:
 		time += move_unit(u, best_cell)
 	if _ending or u.hp <= 0:
 		return time
-	if wheels and int(u.ap) <= 0:
+	if (wheels or u.get("cut_off", false)) and int(u.ap) <= 0:
 		return time
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
@@ -2383,6 +2389,8 @@ func _turn_start(side: String) -> float:
 			u.stunned = int(u.stunned) - 1
 			u.ap = 0
 			_log_msg("[color=#8fd0ff]%s is still locked up from the stun.[/color]" % u.t.name)
+		elif u.get("cut_off", false):
+			u.ap = mini(int(u.ap), 1)      # (Blackout)
 		if animate and view:
 			view.set_overwatch(u, false)
 	return perks.turn_began(side)
@@ -3198,6 +3206,8 @@ func _guard_act(u: Dictionary) -> float:
 	var time := 0.0
 	if best_cell != u.cell:
 		time += move_unit(u, best_cell)
+		if u.get("cut_off", false) and int(u.ap) <= 0:
+			return time
 	var after := _best_target(u, foes)
 	if after.chance > 0:
 		if animate and time > 0:
@@ -3904,6 +3914,8 @@ func _status_text(u: Dictionary) -> String:
 		bits.append("shield up")
 	if u.get("pinned", false):
 		bits.append("pinned down")
+	if u.get("cut_off", false):
+		bits.append("comms down")
 	if u.get("untouch", false):
 		bits.append("untouchable")
 	if int(u.get("ward", 0)) > 0:
