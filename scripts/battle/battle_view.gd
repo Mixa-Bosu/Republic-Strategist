@@ -33,6 +33,7 @@ var _deck := {}               # part 6: door leaves, marks and pod lamps of a sh
 var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
+var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
 var goals: MissionView           # what the mission put on the field (v0.70), or null
@@ -126,6 +127,9 @@ func _clear() -> void:
 	_door_open = []
 	_field_doors = []
 	_props = []
+	if solid != null and is_instance_valid(solid):
+		solid.queue_free()
+	solid = null
 	_outpost = []
 	_rects = []
 	_decks = []
@@ -207,6 +211,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_scenery = Node3D.new()
 	add_child(_scenery)
 	var ground := Terrain.build_ground(_noise, _flat, b, _world)
+	ground.set_meta("ground", true)
 	_scenery.add_child(ground)
 	scars = null
 	if ground.material_override is ShaderMaterial:
@@ -291,6 +296,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		goals = MissionView.new()
 		add_child(goals)
 		goals.build(self, mission)
+	_lay_solid()
 	for u in units:
 		_add_unit(u)
 	for u in units:
@@ -401,6 +407,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	_deck.merge(ShipDeck.dress(d, _scenery, laat))
 	for i in d.doors.size():
 		_door_open.append(false)
+	_lay_solid()
 	for u in units:
 		_add_unit(u)
 	for u in units:
@@ -433,6 +440,8 @@ func set_doors(open: Array, states: Array = []) -> void:
 			continue
 		if i < _door_open.size():
 			_door_open[i] = open[i]
+		solid.let_through(leaves[i].top, open[i])
+		solid.let_through(leaves[i].bottom, open[i])
 		var top: Node3D = leaves[i].top
 		var bottom: Node3D = leaves[i].bottom
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -1493,31 +1502,18 @@ func fire_place(u: Dictionary, target: Dictionary) -> Vector3:
 ## ...and when that foe's bolts reach him.
 func stand_place(u: Dictionary, from: Dictionary) -> Vector3:
 	var f := fighter(u)
-	return f.hit_pos(from) if f != null else _units[u.t.uid].node.position
+	return shot_line(from, u).to if f != null else _units[u.t.uid].node.position
 
 
 ## Clear ground for a body `r` wide? (The rounding off of a path.) `who` is
 ## the one walking.
 func free_at(p: Vector3, r: float, who: Dictionary) -> bool:
 	var c := Vector2i(roundi(p.x / CELL + (cols - 1) / 2.0), roundi(p.z / CELL + (rows - 1) / 2.0))
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			var n := c + Vector2i(dx, dy)
-			if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
-				if dx == 0 and dy == 0:
-					return false
-				continue
-			var thing: bool = int(_grid[n.x][n.y]) != 0 or _prop_cells.has(n) or (rules != null and rules.cover_at(n) > 0)
-			if not thing:
-				continue
-			var at := cell_pos(n)
-			var d := Vector2(absf(p.x - at.x), absf(p.z - at.z))
-			if not _deck.is_empty() or _compound_cells.has(n):
-				var half := CELL * 0.5 if not _deck.is_empty() else 0.62
-				if Vector2(maxf(0.0, d.x - half), maxf(0.0, d.y - half)).length() < r:
-					return false
-			elif d.length() < 0.66 + r:
-				return false
+	if c.x < 0 or c.y < 0 or c.x >= cols or c.y >= rows or int(_grid[c.x][c.y]) != 0 or _prop_cells.has(c) or (rules != null and rules.cover_at(c) > 0):
+		return false
+	p.y = ground_height(p.x, p.z)
+	if solid != null and solid.touches(p, r, 0.3):
+		return false
 	# And not over the edge of a platform.
 	if rules != null and not rules.decks.is_empty():
 		var here := cell_pos(c)
@@ -1533,6 +1529,23 @@ func free_at(p: Vector3, r: float, who: Dictionary) -> bool:
 	return true
 
 
+## Everything on the field a man can't walk or shoot through, as it is drawn.
+func _lay_solid() -> void:
+	solid = Solid.new()
+	add_child(solid)
+	solid.field = AABB(Vector3(-cols * CELL * 0.5, -10, -rows * CELL * 0.5), Vector3(cols * CELL, 40, rows * CELL)).grow(0.5)
+	# A door's leaves come and go (set_doors): each on its own.
+	for d in _field_doors:
+		solid.add(d.left)
+		solid.add(d.right)
+	for d in _deck.get("doors", []):
+		solid.add(d.top)
+		solid.add(d.bottom)
+	for n in _scenery.get_children() + _props + (goals.solids() if goals != null else []):
+		if is_instance_valid(n) and n is Node3D and not n.has_meta("ground"):
+			solid.add(n)
+
+
 ## How high the cover on a tile stands (metres).
 func cover_top(c: Vector2i) -> float:
 	if _compound_cells.has(c) and String(_compound_cells[c]) == "#":
@@ -1544,34 +1557,89 @@ func cover_top(c: Vector2i) -> float:
 
 ## How far it is from the middle of a tile to the face of the cover on the
 ## tile next to it (metres): a man goes that close to it. Rocks come in all
-## widths, so it is read off the mesh, at the height of his body.
+## widths and a wall has posts and buttresses, so it is felt for, at the
+## height of his body.
 func cover_gap(c: Vector2i, d: Vector2i) -> float:
-	var n := c + d
-	if _compound_cells.has(n) and String(_compound_cells[n]) in ["#", "D", "X"]:
-		return CELL - 0.44
-	var thing: Node3D = _cover.get(n, _tall_things.get(n))
-	if thing == null or not is_instance_valid(thing) or not thing.is_inside_tree():
-		return CELL * 0.5 if not _deck.is_empty() else 1.0
-	var key := [n, d]
+	var key := [c, d]
 	if _gaps.has(key):
 		return _gaps[key]
 	var at := cell_pos(c)
 	var way := Vector3(d.x, 0, d.y)
 	var side := Vector3(-d.y, 0, d.x)
 	var gap := INF
-	for mi in thing.find_children("*", "MeshInstance3D", true, false) + ([thing] if thing is MeshInstance3D else []):
-		var m := mi as MeshInstance3D
-		if m.mesh == null or not m.visible:
-			continue
-		var x := m.global_transform
-		for sf in m.mesh.get_surface_count():
-			var vs: PackedVector3Array = m.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
-			for i in range(0, vs.size(), maxi(1, vs.size() / 4000)):
-				var p := x * vs[i] - at
-				if p.y > 0.2 and p.y < 1.5 and absf(p.dot(side)) < 0.42:
-					gap = minf(gap, p.dot(way))
-	_gaps[key] = clampf(gap, 0.35, CELL - 0.2) if gap < INF else 1.0
+	for up in [0.5, 0.95, 1.4]:
+		for k in [-0.25, 0.0, 0.25]:
+			var a: Vector3 = at + side * k + Vector3(0, up, 0)
+			var hit := solid.between(a, a + way * CELL * 1.2) if solid != null else {}
+			if not hit.is_empty():
+				gap = minf(gap, (hit.position as Vector3 - a).dot(way))
+	_gaps[key] = clampf(gap, 0.3, CELL - 0.2) if gap < INF else 1.0
 	return _gaps[key]
+
+
+## The place nearest to `want` where a man fits between the things that stand
+## about: on the way back to `mid` (the middle of his tile), or round it.
+func fit(mid: Vector3, want: Vector3, r := 0.2) -> Vector3:
+	if solid == null:
+		return want
+	for k in 7:
+		var p := want.lerp(mid, k / 6.0)
+		p.y = ground_height(p.x, p.z)
+		if not solid.touches(p, r):
+			return p
+	for far in [0.2, 0.35, 0.5]:
+		var best := want
+		var way := INF
+		for k in 8:
+			var p := mid + Vector3(cos(k * PI / 4), 0, sin(k * PI / 4)) * float(far)
+			p.y = ground_height(p.x, p.z)
+			if p.distance_to(want) < way and not solid.touches(p, r):
+				way = p.distance_to(want)
+				best = p
+		if way < INF:
+			return best
+	return want
+
+
+## Can this man stand here for a moment: in nothing solid, on nobody's toes?
+func has_room(p: Vector3, who: Dictionary) -> bool:
+	if solid != null and solid.touches(p, 0.17):
+		return false
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if uid != who.t.uid and not v.get("fallen", false) and is_instance_valid(v.node) and v.node.visible \
+				and Vector2(p.x - v.node.position.x, p.z - v.node.position.z).length() < 0.5:
+			return false
+	return true
+
+
+## The way a shot between these two goes, as they stand on the field and not
+## on the grid (v0.80.2): {from: the shooter's feet, to: his foe's, up: how high
+## on him it lands, clear}. Whoever stands badly for it shifts a little, or
+## leans out further, until nothing solid is in between.
+func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
+	var f := fighter(u)
+	var tf := fighter(target)
+	var a: Array = f.fire_spots(target) if f != null else [_units[u.t.uid].node.position]
+	var b: Array = tf.hit_spots(u) if tf != null else [_units[target.t.uid].node.position]
+	var high: float = 1.24 * (tf.tall() if tf != null else 0.95 / 1.24)
+	var out := {"from": a[0], "to": b[0], "up": high, "clear": false}
+	if solid == null:
+		return out
+	var still: Vector3 = _units[target.t.uid].node.position
+	for sum in a.size() + b.size() - 1:
+		for j in mini(sum + 1, b.size()):
+			var i: int = sum - j
+			if i >= a.size():
+				continue
+			# Out from behind it he stands up; down behind it, his head shows.
+			for up in ([1.24] if still.distance_to(b[j]) > 0.12 else ([high] if high > 1.0 else [high, 1.02])):
+				if solid.between(a[i] + Vector3(0, GUN_UP, 0), b[j] + Vector3(0, up, 0)).is_empty():
+					return {"from": a[i], "to": b[j], "up": up, "clear": true}
+	return out
+
+
+const GUN_UP := 1.42       # how high a rifle is held to fire
 
 
 ## How long after shoot() the last bolt gets there (and the number shows).
@@ -1601,10 +1669,9 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 		out.gap = 0.12
 	elif u.side == Game.CIS:
 		out.gap = 0.14
-	var from: Vector3 = f.fire_spot(target).pos if f != null else v.node.position
-	var tf := fighter(target)
-	var to: Vector3 = tf.hit_pos(u) if tf != null else _units[target.t.uid].node.position
-	out.fly = clampf(from.distance_to(to) / BOLT_SPEED, 0.03, 0.4)
+	var line := shot_line(u, target)
+	out.up = line.up
+	out.fly = clampf((line.from as Vector3).distance_to(line.to) / BOLT_SPEED, 0.03, 0.4)
 	out.land = out.lead + out.gap * (out.n - 1) + out.fly
 	return out
 
@@ -1650,7 +1717,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 				Sfx.play_at("blaster_clone", v.node, 2.0)
 			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
 			# A hit is the last bolt of the burst; the others may go wide.
-			var to := hit_place(target)
+			var to: Vector3 = tv.node.position + Vector3(0, plan.up * (tv.rig as Node3D).scale.y, 0)
 			var ends := "armour" if target.t.get("droid", false) or target.get("turret", false) else "body"
 			if hit and (i == plan.n - 1 or randf() < 0.6):
 				to += Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
@@ -1693,7 +1760,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 
 
 ## Where a bolt that misses goes: into his cover if he has any that way, or
-## past him and into the ground behind. [place, what is there (BattleFx.bolt)]
+## past him and into whatever stands or lies behind. [place, what is there
+## (BattleFx.bolt)]
 func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3) -> Array:
 	var at := hit_place(target)
 	var way := (at - from).normalized()
@@ -1703,17 +1771,22 @@ func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3) -> Array:
 		var d := Vector3(f.stance.dir.x, 0, f.stance.dir.y)
 		if d.dot(-way) > 0.3:
 			var c: Vector2i = target.cell + f.stance.dir
-			return [cell_pos(c) + d * (CELL - cover_gap(c + f.stance.dir, -f.stance.dir) - 0.05) + side * randf_range(-0.35, 0.35) + Vector3(0, randf_range(0.4, 0.85) * minf(1.0, cover_top(c)), 0), "cover"]
-	# Past his shoulder, or low at his feet; then on until it meets the ground.
+			var into := cell_pos(c) + side * randf_range(-0.35, 0.35) + Vector3(0, randf_range(0.4, 0.85) * minf(1.0, cover_top(c)), 0)
+			var face := solid.between(from, into) if solid != null else {}
+			return [face.position if not face.is_empty() else into - way * 0.4, "cover"]
+	# Past his shoulder, or low at his feet; then on until it meets something.
 	var wide := at + side * (randf_range(0.42, 0.9) * (1.0 if randf() < 0.5 else -1.0)) + Vector3(0, randf_range(-0.9, 0.45), 0)
 	var dir := (wide - from).normalized()
 	var p := wide
+	var ends := "air"
 	for i in 60:
 		p += dir * 0.4
 		if p.y <= ground_height(p.x, p.z):
 			p.y = ground_height(p.x, p.z)
-			return [p, "ground"]
-	return [p, "air"]
+			ends = "ground"
+			break
+	var wall := solid.between(from, p) if solid != null else {}
+	return [wall.position, "cover"] if not wall.is_empty() else [p, ends]
 
 
 ## A clone hit and still standing flinches away from the shot (v0.53, Casper's
@@ -1940,16 +2013,27 @@ func heal(target: Dictionary, u := {}) -> float:
 	var t := 0.0
 	var f := fighter(u) if not u.is_empty() else null
 	if f != null and is_same(u, target):
+		# His own: eyes down on the pouch at his belt.
 		gesture(u, "melee/to_belt", 1.1)
+		var ahead: Vector3 = v.node.global_transform.basis.z.normalized()
+		f.mind(v.node.position + ahead * 0.42 + Vector3(0, 0.95, 0), 1.3, 55.0)
 		t = 0.5
 	elif f != null:
-		t = f.work(hit_place(target) + Vector3(0, -0.1, 0), 0.7, fighter(target) != null and fighter(target).stance.kind == Fighter.LOW) + 0.3
+		t = f.work(hit_place(target) + Vector3(0, -0.1, 0), 0.9, fighter(target) != null and fighter(target).stance.kind == Fighter.LOW, null, true) + 0.3
+		# The other holds still for it and looks at him.
+		var tf := fighter(target)
+		if tf != null and tf.target.is_empty():
+			tf.mind(v_of(u).position + Vector3(0, 1.55, 0), t + 0.8, 40.0)
 	after(t, func():
 		var at := hit_place(target)
 		fx.glow_up(at, Color("7dffb0"))
 		_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f")))
 	grunt(target, "relief", 0.0, t + 0.2)
 	return t + 0.7
+
+
+func v_of(u: Dictionary) -> Node3D:
+	return _units[u.t.uid].node
 
 
 ## Down on a knee beside a man who is bleeding. Returns how long it takes.
@@ -2217,6 +2301,7 @@ func _shatter(at: Vector3, reach: float) -> void:
 		if Vector2(n.position.x - at.x, n.position.z - at.z).length() > reach:
 			continue
 		_doomed.erase(n)
+		solid.drop(n)
 		var away: Vector3 = ((n.position - at) * Vector3(1, 0, 1))
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
 		fx.puff(n.position + Vector3(0, 0.4, 0), 6, Color(fx.dust, 0.7), 1.0, 1.8, 1.2)
@@ -3120,6 +3205,8 @@ func _set_field_doors(open: Array, states: Array) -> void:
 		if d.open == open[i]:
 			continue
 		d.open = open[i]
+		solid.let_through(d.left, open[i])
+		solid.let_through(d.right, open[i])
 		if d.get("blown", false):
 			continue             # its leaves lie on the floor (MissionView.breach)
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

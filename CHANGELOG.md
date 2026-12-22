@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.80.2 (Dec 22): Nobody in the wall, nobody through it
+Casper, after playing: "When moving in ground combat, I can move clone troopers into some of the structures as they get full cover and clip into the wall", "When using the medkit the medics head stays locked front which looks silly", and "Sometimes the clones shoot droids through walls".
+- **Men stand and run by the walls as they are drawn, not by the grid.** Doorways, posts, buttresses and big rocks stick out past their tile, and a man who took cover there stood in them. Now he feels for the real face of the thing, keeps his shoulder off it, and goes round it on his way.
+- **A shot has to have a clear way.** Shots round a corner did cut through the wall: he didn't step out far enough, about one time in four, clones and droids alike. Now whoever fires steps out until nothing is in between, and the one who is hit leans out as far as it takes. Who can shoot whom hasn't changed.
+- **A miss stops at the first thing it meets.** Before, it flew on through every wall behind the man until it came to the ground.
+- **A shot at a man down behind a crate** goes over it, at his head, and not through it.
+- **The medic looks at what he is doing.** His eyes are on the wound, he has both hands on it and his rifle on his back, and the other man turns his head to him. On himself, he looks down at the pouch on his belt.
+- For other code: `BattleView.solid` (`Solid`) knows everything solid on the field as drawn: `between(a, b)` is the first thing in the way, `touches(at)` tells whether a man standing there is inside something. `BattleView.shot_line(u, target)` is where a shot really goes, `fit(mid, want)` the nearest place a man fits. Something new that stands on the field joins it with `solid.add(node)`, and `solid.drop(node)` when it is gone.
+- Checked on eight maps: 6,500 places to stand and 570 runs, none in anything (it was one place in fifty and one run in twelve); 3,700 shots, two of which still graze the edge of a platform. Whole battles, drags and grenades as before.
+
 ## v0.80.1 (Dec 22): Four notes from the mess hall, Soi on watch, and not many beds
 Casper: "droid phases through soup, when he takes his backpack off he fucks up his arm and twists it backwards", "when marker talks to the droid each time hes done he goes back to this weird lean idle animation instead of just standing normally", "can we get rid of the random beeps in the ship"; and from his playtest: "Lcpl Cider in the hub doesn't need the holding rifle animation, give it to someone else, hes a medic" and "Make a text mention of Minks saying he understands there are not many beds".
 - **Stew stays out of the soup.** The pot stands beside him now, and he bends at the waist to it instead of tipping his whole body over: the ladle goes in, he doesn't. He turns to the pot to fill it and to you to pour, with a hand on the rim.

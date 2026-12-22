@@ -30,6 +30,11 @@ func build(v: Node3D, m: Mission) -> void:
 		_guns.append(_gun(g.rect))
 
 
+## The things of the mission nobody walks through (Solid).
+func solids() -> Array:
+	return _guns.map(func(g): return g.node)
+
+
 ## The middle of a rect of tiles, on the ground.
 func _mid(r: Rect2i) -> Vector3:
 	var a: Vector3 = view.cell_pos(r.position)

@@ -103,6 +103,7 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 	if near != Vector2.ZERO:
 		out.yaw = atan2(near.x, near.y)
 	if view.rules == null or b2 and not clone:
+		out.pos = view.fit(at, at)
 		return out
 	# The side of his cover the danger comes from: every foe pulls, the near
 	# ones harder.
@@ -126,14 +127,14 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 			out.dir = d
 			out.wall = k >= FULL
 	if top <= 0.0:
+		out.pos = view.fit(at, at)
 		return out
 	var d2 := Vector2(out.dir)
 	var tall: bool = out.wall and view.cover_top(cell + out.dir) > 1.45
 	out.kind = HIGH if tall else LOW
 	var gap: float = view.cover_gap(cell, out.dir)     # from the tile's middle to the face of the thing
 	var room := (0.34 if tall else 0.50) if moves else BODY
-	out.pos = at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, 0.0, 0.8)
-	out.pos.y = view.ground_height(out.pos.x, out.pos.z)
+	out.pos = view.fit(at, at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, -0.3, 0.8))
 	var wall_yaw := atan2(d2.x, d2.y)
 	if out.wall:
 		out.side = _step_side(cell, out.dir, near)
@@ -191,7 +192,7 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var way := Vector2(end - (path[-2] if path.size() > 1 else end))
 	var st := plan_stance(end, atan2(way.x, way.y) if way != Vector2.ZERO else INF)
 	if going_on:
-		st = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": view.cell_pos(end), "yaw": float(st.yaw), "wall": false}
+		st = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": view.fit(view.cell_pos(end), view.cell_pos(end)), "yaw": float(st.yaw), "wall": false}
 	var pts := _straighten(from, path, st.pos)
 	var curve := _round_off(pts)
 	var length := curve.get_baked_length()
@@ -225,11 +226,12 @@ func _pace(job: Dictionary, s: float) -> float:
 
 ## Get a man in his sights: up over his cover, or out past the side of it.
 ## Returns how long until he can fire.
-func aim(at: Dictionary, step := Vector2i(-99, -99), reach := STEP_OUT) -> float:
+## `out_at`: where he shows himself instead (lean_out).
+func aim(at: Dictionary, out_at = null) -> float:
 	if done:
 		return 0.0
 	var time := aim_time(at)
-	var spot := fire_spot(at, step, reach)
+	var spot := fire_spot(at, out_at)
 	target = at
 	_plan = spot.pos
 	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
@@ -284,28 +286,39 @@ func settle() -> float:
 	return _shift(st.pos, st.yaw, 0.2 + way / 2.6, false)
 
 
-## Where he would fire at a man from, and which way he'd face:
-## {pos, yaw, out: he has to step out from behind something}
-func fire_spot(at: Dictionary, step := Vector2i(-99, -99), reach := STEP_OUT) -> Dictionary:
+## Where he would fire at a man from, and which way he'd face: {pos, yaw}
+func fire_spot(at: Dictionary, out_at = null) -> Dictionary:
+	var pos: Vector3 = out_at if out_at != null else view.shot_line(u, at).from
+	var look := view.hit_place(at) - pos
+	return {"pos": pos, "yaw": atan2(look.x, look.z)}
+
+
+## The places he could fire at a man from, the best first (BattleView.shot_line
+## takes the first with a clear way to him): up over his cover, round the
+## side of it, or a little to one side.
+func fire_spots(at: Dictionary) -> Array:
+	if is_same(target, at):
+		return [_plan]                 # he has him in his sights already
 	var st := stance if stance.has("pos") and view.cell_pos(u.cell).distance_to(stance.pos) < 1.0 else plan_stance(u.cell)
 	var here := view.cell_pos(u.cell)
 	var to := view.hit_place(at) - here
 	var way := Vector2(to.x, to.z).normalized()
-	var pos := here
-	var out := false
 	var line: Dictionary = view.rules.sight_line(u.cell, at.cell) if view.rules != null else {"ok": true, "from": u.cell}
-	if step.x != -99:
-		line = {"ok": true, "from": step}
+	var spots := []
 	if line.ok and line.from != u.cell:
 		# Round the side of it.
 		var o: Vector2i = line.from - u.cell
-		pos = here + Vector3(o.x, 0.0, o.y) * reach
+		var ahead := Vector3.ZERO
 		for d in DIRS4:
 			if view.rules.cover_at(u.cell + d) >= FULL and Vector2(d).dot(way) > 0.3 and d.x * o.x + d.y * o.y == 0:
-				pos += Vector3(d.x, 0.0, d.y) * minf(0.3, maxf(0.0, view.cover_gap(u.cell, d) - 0.4))
+				ahead = Vector3(d.x, 0.0, d.y) * minf(0.3, maxf(0.0, view.cover_gap(u.cell, d) - 0.4))
 				break
-		out = true
-	elif st.dir != Vector2i.ZERO:
+		for reach in [STEP_OUT, 1.25, 1.45, 1.65]:
+			for k in [1.0, 0.0]:
+				spots.append(here + Vector3(o.x, 0.0, o.y) * float(reach) + ahead * float(k))
+		return _standing(spots)
+	var pos := here
+	if st.dir != Vector2i.ZERO:
 		var along := Vector2(st.dir).dot(way)
 		if st.kind == LOW and along > 0.3:
 			pos = here.lerp(st.pos, 0.75)                 # he comes up behind it
@@ -316,39 +329,61 @@ func fire_spot(at: Dictionary, step := Vector2i(-99, -99), reach := STEP_OUT) ->
 			pos = here + Vector3(side.x, 0.0, side.y).normalized() * 0.45 if side.length() > 0.1 else here
 		else:
 			pos = here.lerp(st.pos, 0.4)
-	pos.y = view.ground_height(pos.x, pos.z)
-	var look := view.hit_place(at) - pos
-	return {"pos": pos, "yaw": atan2(look.x, look.z), "out": out}
+	spots = [pos, here]
+	var across := Vector3(way.y, 0.0, -way.x)
+	for k in [0.3, -0.3, 0.6, -0.6, 0.85, -0.85]:
+		spots.append(here + across * float(k))
+	return _standing(spots)
+
+
+## Those of these places a man can stand on (at least one of them).
+func _standing(spots: Array) -> Array:
+	for i in spots.size():
+		spots[i].y = view.ground_height(spots[i].x, spots[i].z)
+	var level: float = view.cell_pos(u.cell).y
+	var out := spots.filter(func(p): return absf(p.y - level) < 0.6 and view.has_room(p, u))
+	return out if not out.is_empty() else [view.fit(view.cell_pos(u.cell), spots[0])]
 
 
 ## Somebody is about to fire at him from there: if a wall stands between them
 ## he is caught leaning out past it (or the bolts would go through the wall).
 func lean_out(from: Dictionary, delay := 0.0) -> void:
-	if done or view.rules == null or not moves:
+	if done or view.rules == null or not moves or held or not target.is_empty():
 		return
-	var line: Dictionary = view.rules.sight_line(from.cell, u.cell)
-	if not line.ok or line.to == u.cell:
+	var to: Vector3 = view.shot_line(from, u).to
+	if Vector2(to.x - node.position.x, to.z - node.position.z).length() < 0.12:
 		return
 	if delay > 0.0:
 		view.after(delay, func(): lean_out(from))
 		return
-	if target.is_empty():
-		aim(from, line.to, LEAN)
-		view.after(1.6, func():
-			if not done and is_same(target, from):
-				stand_down())
+	aim(from, to)
+	view.after(1.6, func():
+		if not done and is_same(target, from):
+			stand_down())
 
 
-## Where he is standing when he is hit, for the bolt and the cameras: ahead of
-## time, his step out included.
-func hit_pos(from: Dictionary) -> Vector3:
-	if done or view.rules == null or not moves:
-		return node.position
+## The places he may be standing when a shot from `from` gets to him, the
+## likeliest first: where he is, or leaning out from behind something.
+func hit_spots(from: Dictionary) -> Array:
+	if done or view.rules == null or not moves or held:
+		return [node.position]
+	if not target.is_empty():
+		return [_plan]
+	if not _job.is_empty() and _job.do == "run":
+		return [node.position]
 	var line: Dictionary = view.rules.sight_line(from.cell, u.cell)
+	var here := view.cell_pos(u.cell)
+	var spots := []
 	if line.ok and line.to != u.cell:
 		var o: Vector2i = line.to - u.cell
-		return view.cell_pos(u.cell) + Vector3(o.x, 0.0, o.y) * (LEAN if target.is_empty() else STEP_OUT)
-	return node.position
+		for reach in [LEAN, 0.85, STEP_OUT, 1.25, 1.45, 1.65]:
+			spots.append(here + Vector3(o.x, 0.0, o.y) * float(reach))
+		return _standing(spots)
+	var to := view.cell_pos(from.cell) - here
+	var across := Vector3(to.z, 0.0, -to.x).normalized()
+	for k in [0.35, -0.35, 0.65, -0.65, 0.85, -0.85]:
+		spots.append(here + across * float(k))
+	return [node.position] + _standing([here] + spots)
 
 
 ## How tall he is standing now: 1 upright, about 0.6 down behind something.
@@ -383,6 +418,7 @@ func throw(to: Vector3, let_go: Callable) -> float:
 			var o := _beside(stance.dir, int(stance.side))
 			if Vector2(way.x, way.z).normalized().dot(Vector2(stance.dir)) > 0.3:
 				pos = here + Vector3(o.x, 0, o.y) * STEP_OUT * 0.9
+	pos = view.fit(here, pos)
 	pos.y = view.ground_height(pos.x, pos.z)
 	var dist := Vector2(pos.x - node.position.x, pos.z - node.position.z).length()
 	var up := _shift(pos, atan2(to.x - pos.x, to.z - pos.z), 0.18 + dist / 2.8, true)
@@ -417,7 +453,7 @@ func hand(s: String) -> Vector3:
 
 ## Hands on something for a while: a terminal, a man on the ground (`low`: he
 ## goes down on a knee to it). Returns how long until he starts on it.
-func work(at: Vector3, seconds: float, low := false, from = null) -> float:
+func work(at: Vector3, seconds: float, low := false, from = null, on_man := false) -> float:
 	if done or not moves:
 		return 0.0
 	var way := at - node.position
@@ -439,11 +475,11 @@ func work(at: Vector3, seconds: float, low := false, from = null) -> float:
 	_dress(0.35)
 	var b: BodyLayer = rig.body
 	# On a wounded man he needs both hands: his rifle goes on its sling.
-	var both: bool = low and clone and not (rig as TrooperRig).sidearm
+	var both: bool = (low or on_man) and clone and not (rig as TrooperRig).sidearm
 	var across := Vector3(cos(yaw), 0.0, -sin(yaw)) * 0.07       # (his left)
-	if low:
-		b.look_down = 62.0
-		eyes_on = at
+	# He looks at what his hands are doing, whoever is out there.
+	b.look_down = 62.0 if low else 48.0
+	eyes_on = at
 	var tw := view._tw()
 	tw.tween_interval(lead + 0.15)
 	tw.tween_method(func(w: float):
@@ -470,6 +506,18 @@ func work(at: Vector3, seconds: float, low := false, from = null) -> float:
 		busy_hands = false
 		settle())
 	return lead + 0.45
+
+
+## He looks at something for a while and nowhere else.
+func mind(at: Vector3, seconds: float, down := 48.0) -> void:
+	if done or not moves or eyes_on != null:
+		return
+	eyes_on = at
+	rig.body.look_down = down
+	view.after(seconds, func():
+		if is_instance_valid(rig) and eyes_on is Vector3 and at.is_equal_approx(eyes_on):
+			eyes_on = null
+			rig.body.look_down = BodyLayer.LOOK_PITCH)
 
 
 ## His free arm out at something: a droid he marks, or a man he sends on
@@ -877,7 +925,7 @@ func _up() -> float:
 func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
 	var all := [from]
 	for i in path.size() - 1:
-		all.append(view.cell_pos(path[i]))
+		all.append(view.fit(view.cell_pos(path[i]), view.cell_pos(path[i]), BODY))
 	all.append(last)
 	var out := [from]
 	var i := 0

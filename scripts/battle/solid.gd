@@ -1,0 +1,100 @@
+class_name Solid
+extends Node3D
+## What a body or a bolt can't go through (v0.80.2): the walls, doors, rocks and
+## crates of a battlefield as they are drawn, not as the grid has them. The
+## fighters ask it where to stand and where to fire from, and a bolt that
+## misses ends in the first thing it meets.
+
+const LAYER := 1 << 11            # (the droid wrecks have 1 << 10)
+const LOW := 0.45                 # nothing lower than this stops anybody
+
+var field := AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)     # nothing outside it counts
+var _of := {}                     # the thing drawn -> its StaticBody3D
+var _shapes := {}                 # Mesh -> its shape: a hundred crates share a few
+var _capsule := CapsuleShape3D.new()
+var _ask := PhysicsShapeQueryParameters3D.new()
+
+
+func _init() -> void:
+	_ask.shape = _capsule
+	_ask.collision_mask = LAYER
+
+
+## Everything drawn under `thing`, but for what was added on its own before.
+## Glass, light and holograms stop nothing.
+func add(thing: Node3D) -> void:
+	if thing == null or _of.has(thing) or not thing.is_inside_tree():
+		return
+	var body: StaticBody3D = null
+	for m in ([thing] if thing is MeshInstance3D else []) + thing.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.mesh == null or _airy(mi):
+			continue
+		var room := mi.global_transform * mi.get_aabb()
+		if room.size.y < LOW or room.size.x > 150.0 or not field.intersects(room) or _left_out(mi, thing):
+			continue
+		if not _shapes.has(mi.mesh):
+			_shapes[mi.mesh] = mi.mesh.create_trimesh_shape()
+		if _shapes[mi.mesh] == null:
+			continue
+		if body == null:
+			body = StaticBody3D.new()
+			body.collision_layer = LAYER
+			body.collision_mask = 0
+			add_child(body)
+			body.set_meta("of", thing)
+			_of[thing] = body
+		var cs := CollisionShape3D.new()
+		cs.shape = _shapes[mi.mesh]
+		body.add_child(cs)
+		cs.global_transform = mi.global_transform
+
+
+## Hidden, or part of something with a body of its own (a door's leaf)?
+func _left_out(n: Node, up_to: Node) -> bool:
+	while n != null:
+		if n is Node3D and not (n as Node3D).visible or n != up_to and _of.has(n):
+			return true
+		if n == up_to:
+			return false
+		n = n.get_parent()
+	return false
+
+
+static func _airy(mi: MeshInstance3D) -> bool:
+	var m := mi.get_active_material(0)
+	return m is BaseMaterial3D and ((m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
+
+
+## It is gone (a crate blown up, a gun wrecked).
+func drop(thing) -> void:
+	if _of.has(thing):
+		if is_instance_valid(_of[thing]):
+			_of[thing].queue_free()
+		_of.erase(thing)
+
+
+## A door's leaves: open, they are inside the wall.
+func let_through(thing, open: bool) -> void:
+	if _of.has(thing) and is_instance_valid(_of[thing]):
+		(_of[thing] as StaticBody3D).collision_layer = 0 if open else LAYER
+
+
+## The first thing between two places: {position, normal}, or {}.
+func between(a: Vector3, b: Vector3) -> Dictionary:
+	if not is_inside_tree() or a.is_equal_approx(b):
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(a, b, LAYER)
+	q.hit_back_faces = true
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## Is a man standing at `at` (his feet) inside something? `r`: how wide he is,
+## `from`..`to`: which part of him.
+func touches(at: Vector3, r := 0.2, from := 0.5, to := 1.6) -> bool:
+	if not is_inside_tree():
+		return false
+	_capsule.radius = r
+	_capsule.height = maxf(to - from, r * 2.0)
+	_ask.transform = Transform3D(Basis(), at + Vector3(0, (from + to) * 0.5, 0))
+	return not get_world_3d().direct_space_state.intersect_shape(_ask, 1).is_empty()
