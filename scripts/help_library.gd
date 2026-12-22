@@ -161,7 +161,7 @@ const TOPICS := [
 		"You always know what's on your own worlds, wherever your troops have landed, and the warships of any world where one of your ships is sitting or fighting.",
 	]],
 	["Space battles", "Ships, the command wheel, escape pods", [
-		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or its picture at the bottom) to open the command wheel and give orders.",
+		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or her row in the fleet list, left) to pick her: her orders sit under the list and her abilities along the bottom, keys 1 to 9. Click her again for the command wheel.",
 		"[b]Camera[/b]: hold the right mouse button and drag to look all the way round, over or under the fight. The wheel zooms, WASD or the middle button slides along, Q and E turn. Home goes back to the start.",
 		"[b]Up close[/b]: double-click any ship to circle her (F or WASD lets go). C starts a film camera that cuts between the best of the fight on its own; any click ends it. H hides everything but the battle.",
 		"[b]Orders[/b]: a short right-click sends the selected ships there, or at the enemy you click.",
@@ -169,7 +169,7 @@ const TOPICS := [
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],
 	["Fighter squadrons", "Flight decks, supplies, bombers", [
-		"Venators (and command ships) carry fighters. Select the carrier in a space battle and the [b]flight deck[/b] opens above the fleet strip. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
+		"Venators (and command ships) carry fighters. Select the carrier in a space battle and the [b]flight deck[/b] opens on the right. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
 		"[b]V-19 Torrents[/b] are cheap and quick to ready. [b]V-wings[/b] are the best dogfighters. [b]ARC-170s[/b] do a bit of everything. [b]Y-wing bombers[/b] wreck big ships and hardpoints, but need a Bomber bay and an escort.",
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
 		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",

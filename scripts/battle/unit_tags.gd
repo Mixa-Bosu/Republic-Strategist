@@ -94,8 +94,13 @@ func _words(u: Dictionary, over: bool) -> Array:
 		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
 		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)], 12, UITheme.MUTED])
+	elif u.get("vip", false) or u.get("thing", false):
+		# Who you came for, or what you have to keep standing: always named.
+		out.append([String(u.t.name), 15, UITheme.GOLD if not foe else UITheme.ACCENT])
 	elif u.label == "★":
 		out.append([String(u.t.name), 14, UITheme.ACCENT])
+	if foe and u.get("idle", false):
+		out.append(["Hasn't seen you", 13, UITheme.MUTED])
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
 	if st != "":
 		out.append([st.capitalize() if not st.contains(",") else st.left(1).to_upper() + st.substr(1), 13, UITheme.GOLD if not foe else UITheme.ACCENT])

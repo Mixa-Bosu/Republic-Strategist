@@ -70,8 +70,6 @@ void fragment() {
 	ALBEDO = vec3(0.35, 0.65, 1.0) * (lines(w.xz, 4.0) * 0.05 + lines(w.xz, 20.0) * 0.05) * far * grain * power;
 }
 """
-const CARD_H := 206.0
-const MINIMAP := Vector2(236, 158)
 ## The planetary shield: a thin shell of light round the world, honeycombed
 ## where you look along it.
 const BUBBLE_CODE := """
@@ -106,10 +104,8 @@ void fragment() {
 static var _dot_tex: GradientTexture2D
 
 var key := ""
-var _call_banner: Button     # Hunker's call waiting (part 5)
-var _tips: HunkerTips        # Hunker's tips in the space tutorial (Prologue)
+var _hud: SpaceHud           # everything on the glass: space_hud.gd
 var _tutorial_key := ""      # the tutorial battle this view is showing
-var _top_panel: PanelContainer   # title and goals, top left (the tips sit beside it)
 var mode := "battle"
 var _preview := {}     # defence mode: a fake battle dict holding your ships
 var _cam: BattleCam
@@ -143,53 +139,9 @@ var _click_ms := 0           # for double clicks
 var _click_uid := -1
 var _ui: CanvasLayer
 var _overlay: Control
-var _title: Label
-var _clock: Label
-var _strength: Control
-var _log: RichTextLabel
-var _log_head: Label
-var _result: PanelContainer
 var _time := 0.0
-var _last_sig := ""
-
-# Bottom-left unit card
-var _card: PanelContainer
-var _card_vp: SubViewport
-var _card_spin: Node3D
-var _card_kind := ""
-var _card_name: Label
-var _card_class: Label
-var _card_bars: Control
-var _card_status: Label
-var _cmd_row: HBoxContainer
-var _ab_panel: PanelContainer
-var _ab_row: HBoxContainer
-var _ab_title: Label
-var _ab_buttons := []      # [{btn, id}]
-var _strip: HBoxContainer
-var _strip_sig := ""
-var _minimap: Control
-var _auto_btn: IconButton
-var _popup: PanelContainer
-var _hint: Label
-var _clock_box: CenterContainer   ## the war's clock, over the ship strip (v0.50)
-var _wheel: CommandWheel
 var _wheel_uid := -1
-var _pick_move := false     # the wheel's MOVE: next left click sets the destination
-var _def_panel: PanelContainer
-var _def_box: VBoxContainer
-var _log_panel: PanelContainer
-var _comm: PanelContainer      # who's talking on the comm, in a box (v0.54: no log, but the lines stay)
-var _comm_pic: Control
-var _comm_who: Label
-var _comm_text: Label
-var _comm_line: Speech       # who is on the comm now: types it, stops for breath, hums (v0.56)
-var _comm_t := 0.0
-var _comm_last := ""
-var _speech := RegEx.create_from_string("([A-Z][A-Za-z.' -]{1,40}?): \"([^\"]+)\"")
-var _tier_lbl: Label
-var _goals: Control          # objectives (custom drawn, rows clickable)
-var _goal_rows := []         # [{rect, kind}] for clicks
+var _pick_move := false     # the wheel's Move: next left click sets the destination
 var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
 var _hover_hp := {}          # the hardpoint under the mouse: {uid, i}
@@ -199,22 +151,9 @@ var _ride: Node3D            # sits on the fighter the film camera chases
 var _ride_of = null
 var _bubble: MeshInstance3D  # the planetary shield around the planet
 var _bubble_on := false
-var _speed_btn: Button       # test battles only: run the fight faster
-# Flight deck (v0.23)
-var _hangar: PanelContainer
-var _hangar_title: Label
-var _hangar_types: HBoxContainer
-var _hangar_sig := ""
-var _hangar_btns := []       # [{btn, kind}]
-var _deck: Control           # the bays, custom drawn and clickable
-var _deck_slots := []        # [{rect, type, i / uid}]
-var _budget_btn: Button
-var _prize_btn: Button       # part 6: "take prizes" standing order
-const HANGAR_H := 168.0
 const ION_COL := Color(0.62, 0.85, 1.0)
 var _terrain := []           # scenery for the battle's terrain zones: [{node, kind}]
 var _ion_seen := {}          # ion cannon unit id -> time of the last shot we drew
-const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
 
 
 func _ready() -> void:
@@ -283,10 +222,6 @@ func _clear() -> void:
 	_pods.clear()
 	_sel.clear()
 	_markers.clear()
-	_strip_sig = ""
-	_last_sig = ""
-	_hangar_sig = ""
-	_close_popup()
 	_follow = -1
 	_hover_hp = {}
 	_hp_spots.clear()
@@ -299,8 +234,6 @@ func _clear() -> void:
 
 
 func open(k: String) -> void:
-	_comm_last = ""
-	_comm_t = 0.0
 	mode = "battle"
 	key = k
 	_clear()
@@ -313,33 +246,15 @@ func open(k: String) -> void:
 		if b.units.any(func(u): return u.kind == "shieldgen" and u.hull > 0.0):
 			_make_bubble()
 	_make_terrain(b.get("terrain", []))
-	_title.text = ("SPACE BATTLE · %s" % b.label).to_upper()
-	var tier: String = b.get("tier", "")
-	_tier_lbl.visible = tier != ""
-	if tier != "":
-		var ti: Dictionary = DefenceTiers.info(tier)
-		_tier_lbl.text = "%s  ·  %s" % [String(ti.name).to_upper(), ti.length]
-		_tier_lbl.add_theme_color_override("font_color", ti.col)
-		_tier_lbl.tooltip_text = String(ti.about)
-	_goals.visible = true
-	_speed_btn.visible = b.get("test", false) or b.get("tutorial", false)
-	_speed_btn.text = "SPEED %dX" % int(b.get("speed", 1.0))
+	_hud.open(b)
 	if b.get("tutorial", false):
-		if _tutorial_key != key or _tips.lesson != String(b.get("lesson", "space")):
-			_tips.reset()
-			_tips.lesson = String(b.get("lesson", "space"))
+		if _tutorial_key != key or _hud.tips.lesson != String(b.get("lesson", "space")):
+			_hud.tips.reset()
+			_hud.tips.lesson = String(b.get("lesson", "space"))
 		_tutorial_key = key
 	else:
 		_tutorial_key = ""
-		_tips.reset()
-	_auto_btn.active = b.get("auto", true)
-	_auto_btn.visible = true
-	_prize_btn.visible = true
-	_show_prize_btn()
-	_def_panel.visible = false
-	# No battle log any more (v0.53, Casper): the ships and the call-outs tell it.
-	_log_panel.visible = false
-	_result.hide()
+		_hud.tips.reset()
 	_show()
 	_first_view(b)
 
@@ -352,20 +267,15 @@ func open_defence(pid: String) -> void:
 	_build_preview()
 	_dress(pid, pid)
 	_make_terrain(_preview.get("terrain", []))
-	_title.text = ("DEFENCE PLAN · %s" % Game.planets[pid].name).to_upper()
-	_tier_lbl.visible = false
-	_goals.visible = false
-	_speed_btn.visible = false
-	_auto_btn.visible = false
-	_prize_btn.visible = false
-	_def_panel.visible = true
-	_log_panel.visible = false
-	_log_head.text = "DEFENCE PLAN"
-	_result.hide()
-	_rebuild_def_panel()
+	_hud.open_plan(String(Game.planets[pid].name))
 	_show()
+	_plan_view()
+
+
+## From behind your line, looking out at where they'll come from.
+func _plan_view() -> void:
 	_cam.home(to_world(Vector2(1500, 1450)))
-	_cam.yaw = 180.0   # from behind your line, looking out at where they'll come from
+	_cam.yaw = 180.0
 	_cam.dist = 36.0
 	_cam.pitch = 38.0
 	_cam.snap()
@@ -429,10 +339,7 @@ func close() -> void:
 	_ui.visible = false
 	_release_mouse()
 	get_viewport().msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
-	_comm_t = 0.0
-	if _comm_line != null:
-		_comm_line.stop()
-	_close_popup()
+	_hud.shut()
 	closed.emit()
 
 
@@ -517,7 +424,7 @@ func _lose(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	_sel.erase(u.id)
 	if _follow == u.id:
 		_follow = -1
-		_last_sig = ""
+		_hud.again()
 	var gone: bool = u.get("gone", false)
 	if v.has("craft"):
 		if gone or u.get("docked", false):
@@ -561,63 +468,13 @@ func is_open() -> bool:
 	return visible and mode == "battle"
 
 
-## Hunker's call (part 5): a gold banner under the strength bars while he
-## waits for an answer, with the time left. Click it to open the call.
-## Hunker talks you through the space tutorial (Prologue).
-func _update_tips(b: Dictionary) -> void:
-	if _tutorial_key == "" or _tutorial_key != key or mode != "battle":
-		_tips.visible = false
-		return
-	if b.is_empty():
-		var res: Dictionary = Game.space_results.get(key, {})
-		if res.get("won", true):
-			_tips.step({"over": true})
-			_place_tips()
-		else:
-			_tips.visible = false
-		return
-	var crippled := false
-	for u in b.units:
-		if u.side != Game.REPUBLIC and u.get("crippled", false):
-			crippled = true
-	_tips.step({"sel": not _sel.is_empty() or _wheel.visible, "deck": _hangar != null and _hangar.visible,
-		"prize": Game.eco.get("prize_fire", false), "crippled": crippled})
-	_place_tips()
-
-
-## Between the goals and the battle log when the window is wide enough, under
-## the goals when it isn't (so he never covers either).
-func _place_tips() -> void:
-	if not _tips.visible:
-		return
-	var left := _top_panel.position.x + _top_panel.size.x + 10.0
-	var right := _log_panel.position.x - 10.0 if _log_panel.visible else get_viewport().get_visible_rect().size.x - 12.0
-	if right - left >= 420.0:
-		_tips.place(Vector2(left, 92), minf(right - left, 640.0))
-	else:
-		_tips.place(Vector2(_top_panel.position.x, _top_panel.position.y + _top_panel.size.y + 8.0), maxf(_top_panel.size.x, 440.0))
-
-
-func _update_call_banner(b: Dictionary) -> void:
-	if _call_banner == null:
-		return
-	var on: bool = mode == "battle" and b.has("call")
-	_call_banner.visible = on
-	if on:
-		var left: float = maxf(0.0, float(b.call.until) - float(b.last))
-		_call_banner.text = "◉ HUNKER NEEDS A CALL  ·  %d:%02d  ·  CLICK TO ANSWER" % [int(left) / 60, int(left) % 60]
-		_call_banner.modulate.a = 0.75 + 0.25 * sin(_time * 5.0)
-
-
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
 	_shown += delta
 	var b := _data()
-	_update_call_banner(b)
-	_update_tips(b)
-	_update_comm(b, delta)
+	_hud.frame(b, delta)
 	# The show runs on the war's clock: it stops when you pause, and hurries a
 	# little (not twenty times over) when the war does.
 	_rate = 1.0
@@ -651,17 +508,17 @@ func _process(delta: float) -> void:
 	for t in _terrain:
 		t.node.rotation.y += dt * (0.006 if t.kind == "asteroids" else 0.012)
 	if not over:
-		if _wheel.visible:
+		if _hud.wheel.visible:
 			var wu: Dictionary = Game.space.unit_by_id(b, _wheel_uid)
 			if wu.is_empty() or wu.hull <= 0.0 or wu.gone:
-				_wheel.close()
+				_hud.wheel.close()
 			else:
-				_wheel.center = _screen(wu)
-				_wheel.items = _wheel_items(b, wu)
+				_hud.wheel.center = _screen(wu)
+				_hud.wheel.items = _wheel_items(b, wu)
 		_sync_pods(b)
 		_update_follow(b)
 		_update_bubble(b)
-		_update_hud(b)
+		_hud.refresh(b)
 	_pan_keys(delta)
 	_cam.frame(delta)
 	var gm: ShaderMaterial = _grid.material_override
@@ -673,13 +530,6 @@ func _process(delta: float) -> void:
 		if m.t > 1.1:
 			_markers.erase(m)
 	_overlay.queue_redraw()
-	if over:
-		return
-	_minimap.queue_redraw()
-	_strength.queue_redraw()
-	_card_bars.queue_redraw()
-	if _card_spin:
-		_card_spin.rotation.y += delta * 0.35
 
 
 ## Every ship and squadron, one frame.
@@ -1056,8 +906,8 @@ func _toggle_film() -> void:
 	if _cam.film:
 		_end_film()
 	elif mode == "battle" and not _data().is_empty():
-		_close_popup()
-		_wheel.close()
+		_hud.close_popup()
+		_hud.wheel.close()
 		_follow = -1
 		_cam.start_film()
 		_ui.visible = false
@@ -1093,7 +943,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_MIDDLE:
 				_panning = event.pressed
 			MOUSE_BUTTON_LEFT:
-				_close_popup()
+				_hud.close_popup()
 				if event.pressed:
 					_drag_from = event.position
 					_drag_last = event.position
@@ -1119,7 +969,7 @@ func _unhandled_input(event: InputEvent) -> void:
 							_select(_drag_from, event.position, event.shift_pressed)
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
-					_close_popup()
+					_hud.close_popup()
 					_rmb = true
 					_rmb_from = event.position
 				elif _rmb:
@@ -1166,14 +1016,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_ui.visible = true
 			elif _pick_move:
 				_pick_move = false
-			elif _popup and _popup.visible:
-				_close_popup()
+			elif _hud.popup_open():
+				_hud.close_popup()
 			else:
 				close()
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
-			var i: int = event.keycode - KEY_1
-			if i < _ab_buttons.size():
-				_fire_ability(_ab_buttons[i].id)
+			_hud.fire_key(event.keycode - KEY_1)
 		elif event.keycode == KEY_TAB:
 			_cycle_selection()
 		elif event.keycode == KEY_F and mode == "battle":
@@ -1185,9 +1033,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_end_film()
 			_ui.visible = not _ui.visible
 		elif event.keycode == KEY_HOME:
-			_follow = -1
-			if mode == "battle" and not _data().is_empty():
-				_first_view(_data())
+			_look_from_start()
+
+
+## Back behind your fleet (Home, or the button by the radar).
+func _look_from_start() -> void:
+	_follow = -1
+	_cam.lock = null
+	if mode == "defence":
+		_plan_view()
+	elif not _data().is_empty():
+		_first_view(_data())
 
 
 ## A second click on the same ship: lock the camera on her.
@@ -1200,7 +1056,7 @@ func _double_click(at: Vector2) -> bool:
 	_click_uid = id
 	_click_ms = now
 	if twice and mode == "battle":
-		_wheel.close()
+		_hud.wheel.close()
 		_lock_on(id)
 		return true
 	return false
@@ -1457,7 +1313,7 @@ func _set_doctrine(d: String) -> void:
 	if any:
 		Game.queue_save()
 		Sfx.play("ui_confirm")
-	_last_sig = ""
+	_hud.again()
 
 
 # ---- command wheel (Zero Company style): orders + abilities around a ship
@@ -1467,11 +1323,11 @@ func _open_wheel(id: int) -> void:
 	var u: Dictionary = Game.space.unit_by_id(b, id)
 	if u.is_empty() or mode != "battle":
 		return
-	_close_popup()
+	_hud.close_popup()
 	_sel.clear()
 	_sel[id] = true
 	_wheel_uid = id
-	_wheel.open_at(_screen(u), String(u.name), _wheel_items(b, u))
+	_hud.wheel.open_at(_screen(u), String(u.name), _wheel_items(b, u))
 	Sfx.play("ui_click")
 
 
@@ -1493,7 +1349,7 @@ func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
 			out.append({"id": "pods", "icon": "pods", "title": "Collect pods", "kind": "Order", "about": "Scoop up drifting escape pods before the enemy takes them prisoner.", "active": o == "rescue"})
 		out.append({"id": "retreat", "icon": "retreat", "title": "Retreat", "kind": "Order", "about": "Jump out of the battle. The ship survives but leaves the fight for good.", "active": o == "retreat"})
 	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
-	out.append({"id": "doctrine", "icon": doc.icon, "title": "Doctrine: %s" % doc.name, "kind": "Tactics", "about": "How this ship picks targets on its own. Click to change. Now: %s" % doc.about})
+	out.append({"id": "doctrine", "icon": "coordinate", "title": "Targets: %s" % String(doc.name).to_lower(), "kind": "Tactics", "about": "How she picks targets on her own. Click to change it. Now: %s" % doc.about})
 	out.append({"id": "focus", "icon": "select", "title": "Focus camera", "kind": "View", "about": "Centre the camera on this ship."})
 	out.append({"id": "follow", "icon": "follow", "title": "Follow", "kind": "View", "about": "Keep the camera on this ship as it moves (F). Pan to stop.", "active": _follow == u.id})
 	var lvl: int = int(u.get("rep_level", 0))
@@ -1536,7 +1392,7 @@ func _wheel_picked(it: Dictionary) -> void:
 		"escort":
 			_order_selected({"type": "escort"})
 		"doctrine":
-			_open_doctrines(_card)
+			_hud.open_doctrines()
 		"follow":
 			_toggle_follow()
 		"focus":
@@ -1560,15 +1416,10 @@ func _fire_ability(id: String) -> void:
 			fired = true
 	if fired:
 		Sfx.play("ui_confirm")
-	_last_sig = ""
+	_hud.again()
 
 
 # ================================================================ HUD
-
-func _panel_style(border := Color(UITheme.LINE, 0.55), pad := 10) -> StyleBoxFlat:
-	var s := UITheme.frame(Color(0.012, 0.03, 0.06, 0.88), border, pad)
-	return s
-
 
 func _build_ui() -> void:
 	_ui = CanvasLayer.new()
@@ -1585,1030 +1436,19 @@ func _build_ui() -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.draw.connect(_draw_overlay)
 	root.add_child(_overlay)
-
-	# ---- top middle: Hunker's call, while one waits (part 5)
-	_call_banner = UITheme.button("", func(): call_requested.emit(key))
-	_call_banner.anchor_left = 0.5
-	_call_banner.anchor_right = 0.5
-	_call_banner.offset_left = -176
-	_call_banner.offset_right = 284
-	_call_banner.offset_top = 78
-	_call_banner.offset_bottom = 116
-	_call_banner.add_theme_color_override("font_color", UITheme.GOLD)
-	_call_banner.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.16), 8))
-	_call_banner.visible = false
-	root.add_child(_call_banner)
-	# ---- top left: where and how long
-	var top := PanelContainer.new()
-	_top_panel = top
-	top.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.7), 12))
-	top.position = Vector2(12, 10)
-	top.custom_minimum_size = Vector2(440, 0)
-	root.add_child(top)
-	var tcol := VBoxContainer.new()
-	tcol.add_theme_constant_override("separation", 0)
-	top.add_child(tcol)
-	_title = UITheme.label("", 22, UITheme.ORANGE)
-	_title.clip_text = true
-	_title.custom_minimum_size.x = 410
-	tcol.add_child(_title)
-	_tier_lbl = UITheme.label("", 13, UITheme.GOLD)
-	_tier_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
-	tcol.add_child(_tier_lbl)
-	_clock = UITheme.label("", 13, UITheme.MUTED, true)
-	_clock.custom_minimum_size.x = 410
-	tcol.add_child(_clock)
-	# Objectives (v0.22): any one of them wins the space stage.
-	_goals = Control.new()
-	_goals.custom_minimum_size = Vector2(410, 60)
-	_goals.mouse_filter = Control.MOUSE_FILTER_STOP
-	_goals.draw.connect(_draw_goals)
-	_goals.gui_input.connect(_goals_input)
-	tcol.add_child(_goals)
-
-	# ---- top centre: strength of each side
-	_strength = Control.new()
-	_strength.anchor_left = 0.5
-	_strength.anchor_right = 0.5
-	_strength.offset_left = -150
-	_strength.offset_right = 150
-	_strength.offset_top = 18
-	_strength.offset_bottom = 66
-	_strength.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strength.draw.connect(_draw_strength)
-	root.add_child(_strength)
-	# The war's clock (v0.48): the battle only moves while it runs. Space
-	# pauses here too. v0.50: down above the ship strip, centred between the
-	# ship card and the minimap (at the top it covered the goals, Hunker's
-	# tips and his call banner).
-	_clock_box = CenterContainer.new()
-	_clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_clock_box.anchor_right = 1
-	_clock_box.anchor_top = 1
-	_clock_box.anchor_bottom = 1
-	_clock_box.offset_left = 12 + 470 + 10
-	_clock_box.offset_right = -12 - MINIMAP.x - 10
-	_place_clock(false)
-	root.add_child(_clock_box)
-	_clock_box.add_child(TimeControls.new())
-
-	# ---- top right: back + auto
-	var tr := HBoxContainer.new()
-	tr.anchor_left = 1
-	tr.anchor_right = 1
-	tr.offset_left = -480
-	tr.offset_right = -12
-	tr.offset_top = 10
-	tr.alignment = BoxContainer.ALIGNMENT_END
-	tr.add_theme_constant_override("separation", 8)
-	root.add_child(tr)
-	_speed_btn = UITheme.button("SPEED 1X", func():
-		var b: Dictionary = Game.battles.get(key, {})
-		if b.is_empty():
-			return
-		# The next step up from where it is (the tutorial's own speed can
-		# sit between two steps), round to the slowest after the fastest.
-		var cur := float(b.get("speed", 1.0))
-		var nxt: float = TEST_SPEEDS[0]
-		for sp in TEST_SPEEDS:
-			if sp > cur + 0.5:
-				nxt = sp
-				break
-		b.speed = nxt
-		b.speed_set = true   # yours now: the tutorial stops adjusting it
-		_speed_btn.text = "SPEED %dX" % int(b.speed))
-	_speed_btn.custom_minimum_size.y = 46
-	_speed_btn.tooltip_text = "Test battles and the space tutorial only: run this fight faster than the war clock (1x, 10x, 60x, 300x)."
-	_speed_btn.visible = false
-	tr.add_child(_speed_btn)
-	_prize_btn = UITheme.button("PRIZES: OFF", func():
-		Game.eco.prize_fire = not Game.eco.get("prize_fire", false)
-		_show_prize_btn()
-		_toast("Take prizes: gunners will cripple their frigates and capital ships so you can board them. Finishing each one takes longer." if Game.eco.prize_fire else "Shoot to kill: about 4 in 10 of their big ships still end up adrift."))
-	_prize_btn.custom_minimum_size.y = 46
-	_prize_btn.tooltip_text = "Standing order for every battle, also while you're away.\nON: your ships shoot to cripple the droid navy's frigates and capital ships. Nine in ten are left adrift to be boarded after a win, but below 30% hull your guns do 30% less damage to them.\nOFF: shoot to kill. About four in ten still end up adrift."
-	tr.add_child(_prize_btn)
-	_auto_btn = IconButton.new("auto", "AUTO on: a commander moves your ships, picks targets and hardpoints and fires abilities. Your own orders still stand.\nAUTO off: hands-on. You move them and pick targets; ships still shoot whatever is in range.\n(Offline, the commander always takes over.)", 46)
-	_auto_btn.caption = "AUTO"
-	_auto_btn.pressed.connect(func():
-		var b: Dictionary = Game.battles.get(key, {})
-		if not b.is_empty():
-			b.auto = not b.get("auto", true)
-			_auto_btn.active = b.auto
-			_toast("AUTO: the commander runs the fleet. Your orders still stand." if b.auto else "Hands-on: movements, targets and abilities are yours."))
-	tr.add_child(_auto_btn)
-	var back := UITheme.button("◀ Holotable", close)
-	back.custom_minimum_size.y = 46
-	tr.add_child(back)
-
-	# ---- right: battle log
-	var logbg := PanelContainer.new()
-	logbg.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.LINE, 0.35), 10))
-	logbg.anchor_left = 1
-	logbg.anchor_right = 1
-	logbg.offset_left = -340
-	logbg.offset_right = -12
-	logbg.offset_top = 66
-	logbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(logbg)
-	var logp := VBoxContainer.new()
-	logp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	logbg.add_child(logp)
-	_log_panel = logbg
-	# The comm box where the log was: the crew's and the enemy's lines.
-	_comm = PanelContainer.new()
-	_comm.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.03, 0.05, 0.94), Color("4f9ae8"), 8, 12))
-	_comm.anchor_left = 1
-	_comm.anchor_right = 1
-	_comm.offset_left = -420
-	_comm.offset_right = -12
-	_comm.offset_top = 66
-	_comm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_comm.visible = false
-	root.add_child(_comm)
-	var comm_row := HBoxContainer.new()
-	comm_row.add_theme_constant_override("separation", 10)
-	_comm.add_child(comm_row)
-	_comm_pic = Control.new()
-	_comm_pic.custom_minimum_size = Vector2(72, 72)
-	comm_row.add_child(_comm_pic)
-	var ccol := VBoxContainer.new()
-	ccol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	comm_row.add_child(ccol)
-	_comm_who = UITheme.label("", 12, Color("4f9ae8"))
-	_comm_who.add_theme_font_override("font", UITheme.kfont())
-	ccol.add_child(_comm_who)
-	_comm_text = UITheme.label("", 15, UITheme.TEXT, true)
-	_comm_text.custom_minimum_size.x = 300
-	ccol.add_child(_comm_text)
-	# Hunker's tips go in last so they draw over the panels around them.
-	_tips = HunkerTips.new()
-	root.add_child(_tips)
-	_log_head = UITheme.label("BATTLE LOG", 15, UITheme.ORANGE)
-	logp.add_child(_log_head)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.ORANGE, 0.5)
-	rule.custom_minimum_size = Vector2(0, 1)
-	logp.add_child(rule)
-	_log = RichTextLabel.new()
-	_log.bbcode_enabled = true
-	_log.fit_content = true
-	_log.scroll_active = false
-	_log.custom_minimum_size.x = 306
-	_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_log.add_theme_font_size_override("normal_font_size", 13)
-	logp.add_child(_log)
-
-	# ---- right: defence planner panel (defence mode only)
-	_def_panel = PanelContainer.new()
-	_def_panel.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.6), 12))
-	_def_panel.anchor_left = 1
-	_def_panel.anchor_right = 1
-	_def_panel.offset_left = -330
-	_def_panel.offset_right = -12
-	_def_panel.offset_top = 66
-	_def_panel.anchor_bottom = 1
-	_def_panel.offset_bottom = -12 - MINIMAP.y - 20
-	_def_panel.visible = false
-	root.add_child(_def_panel)
-	var dscroll := ScrollContainer.new()
-	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_def_panel.add_child(dscroll)
-	_def_box = VBoxContainer.new()
-	_def_box.add_theme_constant_override("separation", 8)
-	_def_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dscroll.add_child(_def_box)
-
-	# ---- bottom left: abilities bar above the unit card
-	_ab_panel = PanelContainer.new()
-	_ab_panel.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.LINE, 0.5), 8))
-	_ab_panel.anchor_top = 1
-	_ab_panel.anchor_bottom = 1
-	_ab_panel.offset_left = 12
-	_ab_panel.offset_top = -12 - CARD_H - 8 - 96
-	_ab_panel.offset_bottom = -12 - CARD_H - 8
-	root.add_child(_ab_panel)
-	var abcol := VBoxContainer.new()
-	abcol.add_theme_constant_override("separation", 4)
-	_ab_panel.add_child(abcol)
-	_ab_title = UITheme.label("ABILITIES", 12, UITheme.ORANGE)
-	abcol.add_child(_ab_title)
-	_ab_row = HBoxContainer.new()
-	_ab_row.add_theme_constant_override("separation", 6)
-	abcol.add_child(_ab_row)
-
-	# ---- flight deck (v0.23): right of the unit card, above the fleet strip.
-	# Shown when one of your carriers is selected.
-	_hangar = PanelContainer.new()
-	_hangar.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.GOLD, 0.6), 8))
-	_hangar.anchor_top = 1
-	_hangar.anchor_bottom = 1
-	_hangar.offset_left = 12 + 470 + 10
-	_hangar.offset_right = 12 + 470 + 10 + 448
-	_hangar.offset_top = -12 - 92 - 28 - HANGAR_H
-	_hangar.offset_bottom = -12 - 92 - 28
-	_hangar.visible = false
-	root.add_child(_hangar)
-	var hcol := VBoxContainer.new()
-	hcol.add_theme_constant_override("separation", 4)
-	_hangar.add_child(hcol)
-	var hhead := HBoxContainer.new()
-	hcol.add_child(hhead)
-	_hangar_title = UITheme.label("FLIGHT DECK", 13, UITheme.GOLD)
-	_hangar_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hangar_title.clip_text = true
-	hhead.add_child(_hangar_title)
-	_budget_btn = UITheme.button("AUTO: 30 SUP", func():
-		var i := SC.AUTO_BUDGETS.find(Game.space.auto_budget())
-		Game.eco.sq_budget = SC.AUTO_BUDGETS[(i + 1) % SC.AUTO_BUDGETS.size()]
-		Game.queue_save()
-		_toast("AUTO may spend up to %d supplies on squadrons in a battle." % Game.space.auto_budget()))
-	_budget_btn.add_theme_font_size_override("font_size", 11)
-	_budget_btn.custom_minimum_size = Vector2(112, 22)
-	_budget_btn.tooltip_text = "How many supplies AUTO (and your captains while you're away) may spend on squadrons and replacement craft in one battle. Click to change: 0, 30, 60 or 120. What you order by hand is up to you."
-	hhead.add_child(_budget_btn)
-	var hrow := HBoxContainer.new()
-	hrow.add_theme_constant_override("separation", 6)
-	hcol.add_child(hrow)
-	_hangar_types = HBoxContainer.new()
-	_hangar_types.add_theme_constant_override("separation", 6)
-	hrow.add_child(_hangar_types)
-	var hhelp := UITheme.label("Pick a squadron to ready. It costs supplies, takes the deck crews a while, then launches as one group you command.", 10, UITheme.MUTED, true)
-	hhelp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hhelp.custom_minimum_size.x = 120
-	hrow.add_child(hhelp)
-	_deck = Control.new()
-	_deck.custom_minimum_size = Vector2(430, 46)
-	_deck.mouse_filter = Control.MOUSE_FILTER_STOP
-	_deck.draw.connect(_draw_deck)
-	_deck.gui_input.connect(_deck_input)
-	hcol.add_child(_deck)
-	hcol.add_child(UITheme.label("Bays · click: select it, or launch the one on deck · right-click: call it back / stand it down", 10, Color(UITheme.MUTED, 0.8)))
-
-	# ---- bottom left: the unit card (3D model, name, bars, orders)
-	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.65), 8))
-	_card.anchor_top = 1
-	_card.anchor_bottom = 1
-	_card.offset_left = 12
-	_card.offset_right = 12 + 470
-	_card.offset_top = -12 - CARD_H
-	_card.offset_bottom = -12
-	root.add_child(_card)
-	var crow := HBoxContainer.new()
-	crow.add_theme_constant_override("separation", 10)
-	_card.add_child(crow)
-	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(176, 176)
-	svc.stretch = true
-	crow.add_child(svc)
-	_card_vp = SubViewport.new()
-	_card_vp.size = Vector2i(176, 176)
-	_card_vp.own_world_3d = true
-	_card_vp.transparent_bg = true
-	svc.add_child(_card_vp)
-	var ccam := Camera3D.new()
-	ccam.position = Vector3(0, 1.3, 2.9)
-	ccam.fov = 38
-	_card_vp.add_child(ccam)
-	ccam.look_at(Vector3.ZERO)
-	var csun := DirectionalLight3D.new()
-	csun.rotation_degrees = Vector3(-40, 30, 0)
-	csun.light_energy = 1.5
-	_card_vp.add_child(csun)
-	var cfill := DirectionalLight3D.new()
-	cfill.rotation_degrees = Vector3(-15, 200, 0)
-	cfill.light_energy = 0.5
-	cfill.light_color = Color(0.5, 0.7, 1.0)
-	_card_vp.add_child(cfill)
-	var grid := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.25
-	disc.bottom_radius = 1.25
-	disc.height = 0.01
-	grid.mesh = disc
-	grid.material_override = Models.glow(Color(0.3, 0.6, 1.0), 0.12)
-	grid.position.y = -0.55
-	_card_vp.add_child(grid)
-	_card_spin = Node3D.new()
-	_card_vp.add_child(_card_spin)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 3)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	crow.add_child(info)
-	_card_name = UITheme.label("", 19, UITheme.TEXT)
-	_card_name.clip_text = true
-	_card_name.custom_minimum_size.x = 260
-	info.add_child(_card_name)
-	_card_class = UITheme.label("", 12, UITheme.GOLD, true)
-	_card_class.custom_minimum_size.x = 260
-	info.add_child(_card_class)
-	_card_bars = Control.new()
-	_card_bars.custom_minimum_size = Vector2(260, 56)
-	_card_bars.draw.connect(_draw_card_bars)
-	info.add_child(_card_bars)
-	_card_status = UITheme.label("", 12, UITheme.MUTED, true)
-	_card_status.custom_minimum_size = Vector2(260, 28)
-	info.add_child(_card_status)
-	var gap := Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_child(gap)
-	_cmd_row = HBoxContainer.new()
-	_cmd_row.add_theme_constant_override("separation", 5)
-	info.add_child(_cmd_row)
-
-	# ---- bottom centre: your ships, one card each
-	var stripp := PanelContainer.new()
-	stripp.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.LINE, 0.4), 6))
-	stripp.anchor_top = 1
-	stripp.anchor_bottom = 1
-	stripp.anchor_right = 1
-	stripp.offset_left = 12 + 470 + 10
-	stripp.offset_right = -12 - MINIMAP.x - 10
-	stripp.offset_top = -12 - 92
-	stripp.offset_bottom = -12
-	root.add_child(stripp)
-	var sscroll := ScrollContainer.new()
-	sscroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stripp.add_child(sscroll)
-	_strip = HBoxContainer.new()
-	_strip.add_theme_constant_override("separation", 6)
-	sscroll.add_child(_strip)
-
-	# ---- bottom right: minimap
-	var mmp := PanelContainer.new()
-	mmp.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.55), 4))
-	mmp.anchor_left = 1
-	mmp.anchor_right = 1
-	mmp.anchor_top = 1
-	mmp.anchor_bottom = 1
-	mmp.offset_left = -12 - MINIMAP.x - 8
-	mmp.offset_right = -12
-	mmp.offset_top = -12 - MINIMAP.y - 8
-	mmp.offset_bottom = -12
-	root.add_child(mmp)
-	_minimap = Control.new()
-	_minimap.custom_minimum_size = MINIMAP
-	_minimap.draw.connect(_draw_minimap)
-	_minimap.gui_input.connect(_minimap_input)
-	mmp.add_child(_minimap)
-
-	_hint = UITheme.label("", 12, Color(UITheme.MUTED, 0.85))
-	_hint.anchor_right = 1
-	_hint.anchor_top = 1
-	_hint.anchor_bottom = 1
-	_hint.offset_left = 12 + 470 + 10
-	_hint.offset_right = -12 - MINIMAP.x - 10
-	_hint.offset_top = -12 - 92 - 24
-	_hint.offset_bottom = -12 - 92 - 6
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(_hint)
-
-	_popup = PanelContainer.new()
-	_popup.add_theme_stylebox_override("panel", _panel_style(Color(UITheme.ORANGE, 0.8), 10))
-	_popup.visible = false
-	root.add_child(_popup)
-
-	_wheel = CommandWheel.new()
-	_wheel.picked.connect(_wheel_picked)
-	root.add_child(_wheel)
-
-	_result = PanelContainer.new()
-	_result.anchor_left = 0.5
-	_result.anchor_right = 0.5
-	_result.anchor_top = 0.35
-	_result.offset_left = -240
-	_result.offset_right = 240
-	_result.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.96), UITheme.ORANGE, 0, 18))
-	_result.hide()
-	root.add_child(_result)
+	_hud = SpaceHud.new(self)
+	root.add_child(_hud)
 	Sfx.wire_buttons(root)
-
-
-func _show_prize_btn() -> void:
-	var on: bool = Game.eco.get("prize_fire", false)
-	_prize_btn.text = "PRIZES: ON" if on else "PRIZES: OFF"
-	_prize_btn.add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
-
-
-## The war's clock sits just over the ship strip's hint line, or over the
-## hangar card while a carrier's is open.
-func _place_clock(over_hangar: bool) -> void:
-	if _clock_box == null:
-		return
-	var bottom := -12.0 - 92.0 - 28.0 - (HANGAR_H + 6.0 if over_hangar else 2.0)
-	_clock_box.offset_bottom = bottom
-	_clock_box.offset_top = bottom - 60.0
 
 
 func _toast(text: String) -> void:
 	Game.message.emit(text)
 
 
-## A new line said on the comm ("Sgt Hunker: \"...\"" in the battle's
-## record) shows in the comm box for a few seconds, the speaker's face beside
-## it when he's one of ours.
-func _update_comm(b: Dictionary, delta: float) -> void:
-	_comm_t = maxf(0.0, _comm_t - delta)
-	_comm.visible = _comm_t > 0.0 and not (_tips and _tips.visible)
-	if _comm_line != null and _comm.visible:
-		_comm_line.tick(delta)
-	if b.is_empty() or (b.get("log", []) as Array).is_empty():
-		return
-	var top: Dictionary = b.log[0]
-	var key := "%s|%s" % [str(top.at), String(top.text)]
-	if key == _comm_last:
-		return
-	var said := []
-	for e in b.log:
-		if "%s|%s" % [str(e.at), String(e.text)] == _comm_last:
-			break
-		var m := _speech.search(String(e.text))
-		if m:
-			said.append([m.get_string(1).strip_edges(), m.get_string(2)])
-	var first := _comm_last == ""
-	_comm_last = key
-	if said.is_empty() or first:
-		return
-	var who: String = said[0][0]
-	var line: String = said[0][1]
-	_comm_who.text = "%s  ·  ON THE COMM" % who.to_upper()
-	for c in _comm_pic.get_children():
-		c.queue_free()
-	var cid := ""
-	for id in Cast.CAST:
-		var n := String(Cast.info(id).get("name", ""))
-		if n != "" and (n == who or n.ends_with(" " + who) or who.ends_with(" " + n.get_slice(" ", n.get_slice_count(" ") - 1))):
-			cid = String(id)
-			break
-	_comm_pic.visible = cid != ""
-	if cid != "":
-		_comm_pic.add_child(CastPortrait.make(cid, 72, false))
-	var voice := cid if cid != "" else who
-	for a in Admirals.LIST:
-		if voice == who and (who.contains(String(a.short)) or String(a.name) == who):
-			voice = "droid" if a.droid else String(a.short)
-	_comm_line = Speech.type_out(_comm_text, voice, line, {"radio": true, "max": 6.0})
-	_comm_t = _comm_line.total + 3.0 + line.length() * 0.02
-	Sfx.play("radio_b", -14.0)
-
-
-func _primary(b: Dictionary) -> Dictionary:
-	for id in _sel:
-		var u: Dictionary = Game.space.unit_by_id(b, id)
-		if not u.is_empty() and u.hull > 0.0 and not u.gone:
-			return u
-	return {}
-
-
-func _update_hud(b: Dictionary) -> void:
-	if mode == "battle":
-		var stage := "STAGE 1 OF 3 · SPACE" if b.kind == "siege" else "DEFENDING" if b.kind == "defence" else "PIRATE RAID" if b.kind == "pirate" else "TEST · NOTHING IS KEPT" if b.get("test", false) else "ENGAGEMENT"
-		_clock.text = "%s  ·  fighting for %s  ·  about %s left" % [stage, GS.duration_text(float(b.last) - float(b.started)), GS.duration_text(Game.space.time_left(b))]
-		if b.get("tutorial", false):
-			# Hunker's sped-up clock: show what it means on yours.
-			var left := Prologue.SPACE_TARGET - float(b.get("tut_real", 0.0))
-			_clock.text = "%s  ·  %dx speed  ·  %s" % ["HOLDING ANAXES" if String(b.get("lesson", "")) == "defence" else "FIRST SPACE BATTLE", int(round(float(b.speed))),
-				"about %d min left" % int(ceil(left / 60.0)) if left > 45.0 else "nearly done"]
-			_speed_btn.text = "SPEED %dX" % int(round(float(b.speed)))
-		var lines := []
-		for l in b.log.slice(0, 7):
-			lines.append(l.text)
-		_log.text = "\n".join(lines)
-		var fu: Dictionary = Game.space.unit_by_id(b, _follow) if _follow != -1 else {}
-		if _pick_move:
-			_hint.text = "MOVE: left-click where the ship should go   ·   Esc: cancel"
-		elif not fu.is_empty():
-			_hint.text = "Circling %s   ·   Hold right mouse: look round   ·   F or WASD: stop" % fu.name
-		else:
-			_hint.text = "Hold right mouse: look round   ·   Right-click: move, attack   ·   Double-click: circle a ship   ·   C: film   ·   H: hide"
-		_goals.queue_redraw()
-	else:
-		var p: Dictionary = Game.planets[key]
-		_clock.text = "Your ships here wait in this layout. When the enemy comes, the battle starts like this."
-		_log.text = ""
-		_hint.text = "Drag selected ships to place them   ·   Right-click: move them   ·   Hold right mouse: look round"
-	var u := _primary(b)
-	var sig := "%s|%s|%d|%s|%d" % [mode, str(u.get("id", -1)), _sel.size(), u.get("doctrine", ""), _follow]
-	if sig != _last_sig:
-		_last_sig = sig
-		_rebuild_card(b, u)
-	_update_card(b, u)
-	_update_abilities(b)
-	_update_strip(b)
-	_update_hangar(b, u)
-
-
-# ---- unit card
-
-func _rebuild_card(b: Dictionary, u: Dictionary) -> void:
-	for c in _cmd_row.get_children():
-		c.queue_free()
-	var kind: String = u.get("kind", "")
-	if kind != _card_kind:
-		_card_kind = kind
-		for c in _card_spin.get_children():
-			c.queue_free()
-		if kind != "":
-			var m := ShipRig.make(kind, 2.2, "")
-			m.engines(true, 0.0)
-			_card_spin.add_child(m)
-	if u.is_empty():
-		_card_name.text = "NO SHIP SELECTED"
-		_card_class.text = "Click one of your ships, or drag a box around several."
-		_card_status.text = ""
-		return
-	if mode == "battle" and SC.is_squadron(u):
-		_cmd(_cmd_row, "attack", "Engage (hunt by doctrine)", func(): _order_selected({"type": "attack"}))
-		_cmd(_cmd_row, "hold", "Hold position", func(): _order_selected({"type": "hold"}))
-		if u.has("carrier"):
-			_cmd(_cmd_row, "escort", "Escort the carrier (or right-click any of your ships)", func(): _order_selected({"type": "escort"}))
-		_cmd(_cmd_row, "dock", "Return to hangar: repair, rearm, replace lost craft (supplies)", _dock_selected)
-	elif mode == "battle" and u.speed > 0.0:
-		_cmd(_cmd_row, "attack", "Attack (engage by doctrine)", func(): _order_selected({"type": "attack"}))
-		_cmd(_cmd_row, "hold", "Hold position", func(): _order_selected({"type": "hold"}))
-		if u.get("rescue", false):
-			_cmd(_cmd_row, "pods", "Collect escape pods", func(): _order_selected({"type": "rescue"}))
-		_cmd(_cmd_row, "retreat", "Retreat: jump out of the battle", func(): _order_selected({"type": "retreat"}))
-	if mode == "battle":
-		var fol := _cmd(_cmd_row, "follow", "Follow this ship with the camera (F)", _toggle_follow)
-		fol.active = _follow == u.id
-	var dbtn := _cmd(_cmd_row, Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest).icon, "Doctrine: how this ship picks targets", Callable())
-	dbtn.pressed.connect(func(): _open_doctrines(dbtn))
-	dbtn.accent = UITheme.GOLD
-	if SC.stats(kind).speed > 0.0 and not SC.stats(kind).get("fighter", false):
-		var fbtn := _cmd(_cmd_row, "formation", "Formation", Callable())
-		fbtn.pressed.connect(func(): _open_formations(fbtn))
-
-
-func _cmd(row: HBoxContainer, icon: String, tip: String, fn: Callable) -> IconButton:
-	var bt := IconButton.new(icon, tip, 38)
-	if fn.is_valid():
-		bt.pressed.connect(fn)
-	row.add_child(bt)
-	return bt
-
-
-func _update_card(b: Dictionary, u: Dictionary) -> void:
-	if u.is_empty():
-		return
-	var n := _sel.size()
-	_card_name.text = (String(u.name) + ("  +%d" % (n - 1) if n > 1 else "")).to_upper()
-	var cls: String = SC.stats(u.kind).name
-	var rep := ""
-	if u.side != Game.REPUBLIC:
-		var el: int = int(u.get("rep_level", 0))
-		rep = "  ·  %s %s crew" % ["★".repeat(el) + "☆".repeat(4 - el), Galaxy.ENEMY_RANKS[el]]
-	elif u.has("army_id"):
-		var a: Dictionary = Game.army_by_id(u.army_id)
-		if not a.is_empty():
-			rep = "  ·  %s %s" % ["★".repeat(Game.ship_rep_level(a)) + "☆".repeat(4 - Game.ship_rep_level(a)), Game.ship_rep_name(a)]
-	if SC.is_squadron(u):
-		var home: Dictionary = Game.space.unit_by_id(b, int(u.get("carrier", -1)))
-		rep = "  ·  %s%s" % [SC.SQUADRONS.get(u.kind, {}).get("role", "Squadron"), ("\nFlying from %s" % home.name) if not home.is_empty() else ""]
-		if u.has("wing"):
-			# The carrier's own squadron: its rank, and your clones in the cockpits.
-			var np: int = int(u.get("wing_pilots", 0))
-			rep += "  ·  %s%s" % [SC.WING_RANKS[int(u.get("wing_lvl", 0))][1], ("  ·  %d of your pilots" % np) if np > 0 else ""]
-			if u.has("callsign"):
-				rep = "  ·  \"%s\"%s" % [u.callsign, rep]
-	elif u.has("admiral"):
-		rep += "\n%s" % Admirals.by_id(u.admiral).name
-	_card_class.text = cls + rep
-	var o: String = {"attack": "Engaging", "hold": "Holding position", "focus": "Focus fire", "move": "Moving", "retreat": "Retreating", "rescue": "Collecting pods",
-		"dock": "Returning to the hangar", "escort": "Escorting"}.get(u.order.type, "")
-	if mode == "defence":
-		o = "On station"
-	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
-	var fx := []
-	for k in u.get("fx", {}):
-		if float(u.fx[k]) > float(b.get("last", 0.0)) and Galaxy.AB.has(k):
-			fx.append(Galaxy.AB[k].name)
-	if SC.is_cluster(u):
-		fx.append("%d of %d left" % [SC.pieces_left(u), int(u.pieces_max)])
-	if mode == "battle":
-		var mods: Dictionary = u.get("fx", {})
-		if float(u.get("ion_until", 0.0)) > float(b.get("last", 0.0)):
-			fx.append("Ion stun: dead in space")
-		if u.get("in_rock", false) and SC.is_big(u.kind):
-			fx.append("In asteroids: deflectors holding" if mods.has("rock_safe") else "In asteroids: slowed, hull taking damage")
-		if u.get("in_neb", false):
-			fx.append("In a nebula: hardened sensors" if mods.has("neb_safe") else "In a nebula: short range, no shield recharge")
-	if u.get("relay", false):
-		fx.append("+%d%% damage for its side while it lives" % int(Orbitals.RELAY_BONUS * 100))
-	_card_status.text = "%s  ·  %s%s" % [o, doc.name, ("\n" + ", ".join(fx)) if not fx.is_empty() else ""]
-
-
-func _draw_card_bars() -> void:
-	var b := _data()
-	var u := _primary(b) if not b.is_empty() else {}
-	if u.is_empty():
-		return
-	var w := _card_bars.size.x
-	var f := UITheme.font()
-	var hf: float = u.hull / u.max_hull
-	if SC.is_squadron(u):
-		# A squadron: one pip per craft, and what it's good at.
-		var left: int = SC.craft_left(u)
-		var full: int = int(u.craft_max)
-		_card_bars.draw_string(f, Vector2(0, 11), "CRAFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
-		for i in full:
-			var pr := Rect2(46 + i * 16, 2, 12, 11)
-			_card_bars.draw_rect(pr, Color("6fd36f") if i < left else Color(0, 0, 0, 0.6))
-			_card_bars.draw_rect(pr, Color(UITheme.LINE, 0.6), false, 1.0)
-		_card_bars.draw_string(f, Vector2(w - 40, 12), "%d/%d" % [left, full], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.TEXT)
-		var st: Dictionary = SC.stats(u.kind)
-		var notes := []
-		if st.get("bomber", false):
-			notes.append("Torpedoes: 2.5x on big ships, half through shields")
-		notes.append("vs fighters x%.1f" % float(st.get("dogfight", 1.0)))
-		if not st.get("bomber", false):
-			notes.append("vs ships x%.1f" % float(st.get("strike", 1.0)))
-		_card_bars.draw_string(f, Vector2(0, 30), "  ·  ".join(notes), HORIZONTAL_ALIGNMENT_LEFT, w, 10, UITheme.GOLD)
-		_card_bars.draw_string(f, Vector2(0, 46), "Big guns can hardly track them. Flak and gunboats can.", HORIZONTAL_ALIGNMENT_LEFT, w, 10, UITheme.MUTED)
-		return
-	_card_bars.draw_string(f, Vector2(0, 11), "HULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
-	_card_bars.draw_rect(Rect2(46, 3, w - 92, 9), Color(0, 0, 0, 0.6))
-	_card_bars.draw_rect(Rect2(46, 3, (w - 92) * hf, 9), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a"))
-	_card_bars.draw_string(f, Vector2(w - 40, 12), "%d%%" % int(hf * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.TEXT)
-	if u.max_shield > 0.0:
-		var sf: float = u.shield / u.max_shield
-		_card_bars.draw_string(f, Vector2(0, 28), "SHIELD", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
-		_card_bars.draw_rect(Rect2(46, 20, w - 92, 9), Color(0, 0, 0, 0.6))
-		_card_bars.draw_rect(Rect2(46, 20, (w - 92) * sf, 9), Color("4fa8ff"))
-		_card_bars.draw_string(f, Vector2(w - 40, 29), "%d%%" % int(sf * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.TEXT)
-		if u.get("no_shield", false):
-			_card_bars.draw_string(f, Vector2(52, 29), "GENERATOR DOWN", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ff8a7a"))
-	# Hardpoints: one little icon each, coloured by how much is left of it.
-	var hps: Array = u.get("hps", [])
-	for i in hps.size():
-		var h: Dictionary = hps[i]
-		var r := Rect2(Vector2(i * 26, 36), Vector2(20, 20))
-		_hp_icon(_card_bars, r, h, false, false)
-
-
-# ---- abilities bar
-
-func _update_abilities(b: Dictionary) -> void:
-	# Every ability among the selected ships, locked ones too (so you can see
-	# what reputation will unlock).
-	var groups := {}
-	var order := []
-	var lvl := 0
-	for id in _sel:
-		var u: Dictionary = Game.space.unit_by_id(b, id)
-		if u.is_empty() or u.hull <= 0.0 or u.side != Game.REPUBLIC:
-			continue
-		lvl = maxi(lvl, int(u.get("rep_level", 0)))
-		for ab in Galaxy.abilities_of(u.kind):
-			if not groups.has(ab.id):
-				groups[ab.id] = {"ab": ab, "ready": [], "wait": INF, "unlocked": false, "active": false}
-				order.append(ab.id)
-			var gp: Dictionary = groups[ab.id]
-			if ab.lvl <= int(u.get("rep_level", 0)):
-				gp.unlocked = true
-				var wait: float = Game.space.ability_wait(b, u, ab) if mode == "battle" else 0.0
-				if wait <= 0.0:
-					gp.ready.append(u)
-				gp.wait = minf(gp.wait, wait)
-				if float(u.get("fx", {}).get(ab.id, 0.0)) > float(b.get("last", 0.0)):
-					gp.active = true
-	# Several ships selected: only what they can actually fire (no locked
-	# clutter). One ship: everything, so you can see what's coming.
-	var mine_sel := 0
-	for id in _sel:
-		var su: Dictionary = Game.space.unit_by_id(b, id)
-		if not su.is_empty() and su.side == Game.REPUBLIC and su.hull > 0.0:
-			mine_sel += 1
-	if mine_sel > 1:
-		order = order.filter(func(k): return groups[k].unlocked)
-	order = order.slice(0, 9)
-	var sig := ",".join(order)
-	if sig != str(_ab_row.get_meta("sig", "")):
-		_ab_row.set_meta("sig", sig)
-		for c in _ab_row.get_children():
-			c.queue_free()
-		_ab_buttons.clear()
-		var i := 0
-		for k in order:
-			var ab: Dictionary = groups[k].ab
-			var bt := IconButton.new(ab.icon, "", 60)
-			bt.hotkey = str(i + 1)
-			bt.pressed.connect(_fire_ability.bind(k))
-			_ab_row.add_child(bt)
-			_ab_buttons.append({"btn": bt, "id": k})
-			i += 1
-	_ab_panel.visible = not order.is_empty()
-	_ab_title.text = "ABILITIES" if mode == "battle" else "ABILITIES (USED IN BATTLE)"
-	for e in _ab_buttons:
-		var gp: Dictionary = groups.get(e.id, {})
-		if gp.is_empty():
-			continue
-		var bt: IconButton = e.btn
-		var ab: Dictionary = gp.ab
-		bt.locked = not gp.unlocked
-		bt.count = gp.ready.size()
-		bt.active = gp.active
-		bt.disabled = bt.locked or gp.ready.is_empty() or mode != "battle"
-		var cd: float = float(ab.cd)
-		bt.cooldown = 0.0 if gp.ready.size() > 0 or bt.locked or mode != "battle" else clampf(gp.wait / cd, 0.0, 1.0)
-		bt.cooldown_text = "" if bt.cooldown <= 0.0 else _short_time(gp.wait)
-		var tip := "%s\n%s" % [ab.name, ab.about]
-		if bt.locked:
-			tip += "\nUnlocks when the ship is %s." % Game.REP_NAMES[ab.lvl]
-		else:
-			tip += "\nCooldown %s." % GS.duration_text(cd)
-		bt.tooltip_text = tip
-
-
 func _short_time(sec: float) -> String:
 	if sec >= 3600.0:
 		return "%dh%02d" % [int(sec / 3600.0), int(fmod(sec, 3600.0) / 60.0)]
 	return "%dm" % maxi(1, int(sec / 60.0))
-
-
-# ---- fleet strip
-
-func _update_strip(b: Dictionary) -> void:
-	# Ships first, then the squadrons that are out.
-	var mine: Array = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not SC.stats(u.kind).get("fighter", false))
-	mine.append_array(Game.space.alive(b, Game.REPUBLIC).filter(func(u): return SC.is_squadron(u)))
-	var sig := ""
-	for u in mine:
-		sig += "%d," % u.id
-	if sig != _strip_sig:
-		_strip_sig = sig
-		for c in _strip.get_children():
-			c.queue_free()
-		for u in mine:
-			# A small 3D model of the ship, not a line icon (Casper, v0.21).
-			var bt := ShipButton.new(String(u.kind), String(u.name), 76)
-			bt.caption = String(u.name).get_slice(" ", u.name.get_slice_count(" ") - 1).left(9)
-			if SC.is_squadron(u):
-				bt.caption = String(u.name).get_slice(" ", 0).left(6)
-			bt.accent = FRIEND
-			var id: int = u.id
-			bt.pressed.connect(func():
-				if not Input.is_key_pressed(KEY_SHIFT):
-					_sel.clear()
-				_sel[id] = true
-				if Input.is_key_pressed(KEY_CTRL) or bt.get_meta("last_click", 0.0) > _time - 0.4:
-					var uu: Dictionary = Game.space.unit_by_id(_data(), id)
-					if not uu.is_empty():
-						_cam.go(to_world(uu.pos))
-				elif not Input.is_key_pressed(KEY_SHIFT) and mode == "battle":
-					_open_wheel(id)
-				bt.set_meta("last_click", _time))
-			bt.set_meta("uid", u.id)
-			_strip.add_child(bt)
-	for bt in _strip.get_children():
-		var u: Dictionary = Game.space.unit_by_id(b, bt.get_meta("uid", -1))
-		if u.is_empty():
-			continue
-		bt.active = _sel.has(u.id)
-		bt.cooldown = 0.0
-		if SC.is_squadron(u):
-			bt.count = SC.craft_left(u)
-			bt.tooltip_text = "%s (%s) · %d of %d craft" % [u.name, SC.SQUADRONS.get(u.kind, {}).get("short", ""), SC.craft_left(u), int(u.craft_max)]
-		else:
-			bt.tooltip_text = "%s · hull %d%%" % [u.name, int(100 * u.hull / u.max_hull)]
-
-
-# ---- popups (doctrine, formation)
-
-func _close_popup() -> void:
-	if _popup:
-		_popup.visible = false
-
-
-func _open_popup(anchor: Control, title: String, items: Array, on_pick: Callable, current: String) -> void:
-	for c in _popup.get_children():
-		c.queue_free()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	_popup.add_child(col)
-	col.add_child(UITheme.label(title, 14, UITheme.ORANGE))
-	for it in items:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		col.add_child(row)
-		var ib := IconButton.new(it.icon, it.about, 40)
-		ib.active = it.id == current
-		ib.pressed.connect(func():
-			on_pick.call(it.id)
-			_close_popup())
-		row.add_child(ib)
-		var txt := VBoxContainer.new()
-		txt.add_theme_constant_override("separation", 0)
-		row.add_child(txt)
-		var nm := UITheme.button(it.name, func():
-			on_pick.call(it.id)
-			_close_popup())
-		nm.flat = true
-		nm.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nm.add_theme_color_override("font_color", UITheme.ORANGE if it.id == current else UITheme.TEXT)
-		txt.add_child(nm)
-		var ab := UITheme.label(it.about, 11, UITheme.MUTED, true)
-		ab.custom_minimum_size.x = 250
-		txt.add_child(ab)
-	_popup.reset_size()
-	_popup.visible = true
-	await get_tree().process_frame
-	var r := anchor.get_global_rect()
-	_popup.reset_size()
-	_popup.position = Vector2(r.position.x, r.position.y - _popup.size.y - 8).clamp(Vector2(8, 8), get_viewport().get_visible_rect().size - _popup.size - Vector2(8, 8))
-
-
-func _open_doctrines(anchor: Control) -> void:
-	var b := _data()
-	var u := _primary(b)
-	var items := []
-	for k in Galaxy.DOCTRINES:
-		var d: Dictionary = Galaxy.DOCTRINES[k]
-		items.append({"id": k, "icon": d.icon, "name": d.name, "about": d.about})
-	_open_popup(anchor, "DOCTRINE", items, _set_doctrine, u.get("doctrine", "nearest"))
-
-
-func _open_formations(anchor: Control) -> void:
-	var items := []
-	var icons := {"line": "move", "wedge": "formation", "column": "retreat", "wall": "shields", "ring": "station"}
-	for k in Galaxy.FORMATIONS:
-		var f: Dictionary = Galaxy.FORMATIONS[k]
-		items.append({"id": k, "icon": icons.get(k, "formation"), "name": f.name, "about": f.about})
-	var cur: String = Game.defence_plan(key).get("formation", "line") if mode == "defence" else ""
-	_open_popup(anchor, "FORMATION" + (" (SELECTED SHIPS)" if not _sel.is_empty() else ""), items, _apply_formation, cur)
-
-
-# ---- defence planner panel
-
-func _rebuild_def_panel() -> void:
-	for c in _def_box.get_children():
-		c.queue_free()
-	var plan: Dictionary = Game.defence_plan(key)
-	var ships: Array = _preview.units.filter(func(u): return u.has("army_id"))
-	var batteries: Array = _preview.units.filter(func(u): return u.kind == "battery")
-	_def_box.add_child(UITheme.label("DEFENCE PLAN", 18, UITheme.ORANGE))
-	_def_box.add_child(UITheme.label("GARRISON FLEET", 14, UITheme.GOLD))
-	if ships.is_empty():
-		_def_box.add_child(UITheme.label("No ships in orbit. Park ships here and they'll defend the world.", 13, UITheme.MUTED, true))
-	for u in ships:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		_def_box.add_child(row)
-		var ib := IconButton.new(SpaceIcons.ship_glyph(u.kind), "Select", 36)
-		ib.accent = FRIEND
-		var id: int = u.id
-		ib.pressed.connect(func():
-			_sel.clear()
-			_sel[id] = true)
-		row.add_child(ib)
-		var txt := VBoxContainer.new()
-		txt.add_theme_constant_override("separation", 0)
-		row.add_child(txt)
-		var nm := UITheme.label(u.name, 14, UITheme.TEXT)
-		nm.clip_text = true
-		nm.custom_minimum_size.x = 230
-		txt.add_child(nm)
-		txt.add_child(UITheme.label(Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest).name, 11, UITheme.GOLD))
-	if not batteries.is_empty():
-		_def_box.add_child(UITheme.label("%d orbital batteries · %s" % [batteries.size(), Galaxy.DOCTRINES.get(plan.get("battery_doctrine", "nearest"), Galaxy.DOCTRINES.nearest).name], 12, UITheme.MUTED, true))
-	var ready: Array = Game.orbitals(key).filter(func(o): return Game.orbital_ready(o))
-	if not ready.is_empty():
-		var built := Orbitals.describe(ready, {})
-		_def_box.add_child(UITheme.label("In orbit: %s. They hold their posts and fight on their own (build more on the world's Orbit tab)." % built, 12, UITheme.MUTED, true))
-	var terr: Array = _preview.get("terrain", [])
-	if not terr.is_empty():
-		_def_box.add_child(UITheme.label("Charts: %s. Keep your big ships out of the rocks unless they carry deflectors." % SpaceTerrain.describe(terr).to_lower() if terr.any(func(z): return z.kind == "asteroids")
-			else "Charts: %s. A ship parked in it is hard to see, but her guns reach less far and her shields don't recharge." % SpaceTerrain.describe(terr).to_lower(), 12, UITheme.MUTED, true))
-	var f: Dictionary = Galaxy.FORMATIONS.get(plan.get("formation", "line"), Galaxy.FORMATIONS.line)
-	_def_box.add_child(UITheme.label("FORMATION", 14, UITheme.GOLD))
-	var frow := HBoxContainer.new()
-	frow.add_theme_constant_override("separation", 6)
-	_def_box.add_child(frow)
-	var icons := {"line": "move", "wedge": "formation", "column": "retreat", "wall": "shields", "ring": "station"}
-	for k in Galaxy.FORMATIONS:
-		var fb := IconButton.new(icons[k], "%s\n%s" % [Galaxy.FORMATIONS[k].name, Galaxy.FORMATIONS[k].about], 48)
-		fb.active = plan.get("formation", "line") == k
-		fb.pressed.connect(func():
-			_sel.clear()
-			_apply_formation(k)
-			_rebuild_def_panel())
-		frow.add_child(fb)
-	_def_box.add_child(UITheme.label("%s: %s" % [f.name, f.about], 12, UITheme.MUTED, true))
-	_def_box.add_child(UITheme.label("Select a ship (or a battery) and use the doctrine button on its card to choose how it fights.", 12, UITheme.MUTED, true))
-
-
-# ---- minimap
-
-func _mm(p: Vector2) -> Vector2:
-	# Map (with a margin for the planet below) -> minimap pixels.
-	var span := Vector2(SC.MAP.x + 400, SC.MAP.y + 900)
-	# (Ahead is up: the planet sits at the top, as you see it from the start.)
-	return Vector2(p.x + 200, span.y - (p.y + 200)) / span * MINIMAP
-
-
-func _draw_minimap() -> void:
-	var r := Rect2(Vector2.ZERO, MINIMAP)
-	_minimap.draw_rect(r, Color(0.02, 0.06, 0.12, 0.95))
-	for k in 6:
-		var x := MINIMAP.x * k / 6.0
-		_minimap.draw_line(Vector2(x, 0), Vector2(x, MINIMAP.y), Color(0.3, 0.6, 1.0, 0.08))
-	for k in 5:
-		var y := MINIMAP.y * k / 5.0
-		_minimap.draw_line(Vector2(0, y), Vector2(MINIMAP.x, y), Color(0.3, 0.6, 1.0, 0.08))
-	var b := _data()
-	if b.is_empty():
-		return
-	if b.get("planet", false):
-		var pc := _mm(SC.PLANET_POS)
-		_minimap.draw_arc(pc, MINIMAP.x * 0.16, 0, PI, 24, Color(0.4, 0.7, 1.0, 0.6), 2.0)
-		_minimap.draw_circle(pc, MINIMAP.x * 0.16, Color(0.2, 0.4, 0.6, 0.25))
-	var field := Rect2(_mm(Vector2.ZERO), _mm(SC.MAP) - _mm(Vector2.ZERO)).abs()
-	_minimap.draw_rect(field, Color(0.4, 0.7, 1.0, 0.25), false, 1.0)
-	if b.get("goals", {}).has("orbit"):
-		var oc := _mm(SC.ORBIT_POS)
-		var orr: float = (_mm(SC.ORBIT_POS + Vector2(SC.ORBIT_R, 0)) - oc).x
-		_minimap.draw_arc(oc, orr, 0, TAU, 32, Color(UITheme.GOLD, 0.55), 1.0)
-	for z in b.get("terrain", []):
-		var zc := _mm(z.pos)
-		var zr: float = (_mm(z.pos + Vector2(float(z.r), 0)) - zc).x
-		var zcol: Color = SpaceTerrain.KINDS[z.kind].col
-		_minimap.draw_circle(zc, zr, Color(zcol, 0.2))
-		_minimap.draw_arc(zc, zr, 0, TAU, 20, Color(zcol, 0.6), 1.0)
-	for w in Game.space.wrecks(b):
-		_minimap.draw_rect(Rect2(_mm(w.pos) - Vector2(2, 2), Vector2(4, 4)), Color(0.6, 0.55, 0.5, 0.8))
-	for pod in b.pods:
-		_minimap.draw_circle(_mm(pod.pos), 1.5, Color(1, 0.95, 0.7))
-	for u in Game.space.alive(b):
-		var col := FRIEND if u.side == Game.REPUBLIC else FOE
-		var sz: float = clampf(SC.stats(u.kind).size * 3.0, 1.5, 5.0)
-		if _sel.has(u.id):
-			_minimap.draw_rect(Rect2(_mm(u.pos) - Vector2(sz + 2, sz + 2), Vector2(sz + 2, sz + 2) * 2), Color.WHITE, false, 1.0)
-		elif u.get("flag", false) or u.get("objective", false):
-			_minimap.draw_rect(Rect2(_mm(u.pos) - Vector2(sz + 2, sz + 2), Vector2(sz + 2, sz + 2) * 2), UITheme.GOLD, false, 1.0)
-		_minimap.draw_rect(Rect2(_mm(u.pos) - Vector2(sz, sz), Vector2(sz, sz) * 2), col)
-	# Where the camera is and which way it looks.
-	var eye := _mm(to_map(_cam.global_position))
-	var fwd := -_cam.global_basis.z
-	var way := (_mm(to_map(_cam.global_position + Vector3(fwd.x, 0, fwd.z) * 10.0)) - eye).normalized()
-	if way != Vector2.ZERO:
-		var half := deg_to_rad(_cam.fov * 0.5) * 1.5
-		var wedge := PackedVector2Array([eye, eye + way.rotated(-half) * 90.0, eye + way.rotated(half) * 90.0])
-		var box := PackedVector2Array([Vector2.ZERO, Vector2(MINIMAP.x, 0), MINIMAP, Vector2(0, MINIMAP.y)])
-		for piece in Geometry2D.intersect_polygons(wedge, box):
-			_minimap.draw_colored_polygon(piece, Color(OURS, 0.13))
-			piece.append(piece[0])
-			_minimap.draw_polyline(piece, Color(OURS, 0.55), 1.0, true)
-
-
-func _minimap_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
-			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		var span := Vector2(SC.MAP.x + 400, SC.MAP.y + 900)
-		var p := Vector2(event.position.x / MINIMAP.x * span.x - 200.0, span.y - event.position.y / MINIMAP.y * span.y - 200.0)
-		_follow = -1
-		_cam.go(to_world(p))
-
-
-# ---- top strength bars
-
-func _strength_of(list: Array) -> float:
-	var hp := 0.0
-	var mx := 0.0
-	for u in list:
-		hp += u.hull + u.shield
-		mx += u.max_hull + u.max_shield
-	return hp / mx if mx > 0.0 else 0.0
-
-
-func _draw_strength() -> void:
-	var b := _data()
-	if b.is_empty() or mode != "battle":
-		return
-	var mine: Array = Game.space.alive(b, Game.REPUBLIC)
-	var theirs: Array = Game.space.alive(b, "enemy")
-	var w := _strength.size.x
-	var f := UITheme.font()
-	var half := w * 0.5 - 22
-	var a := _strength_of(mine)
-	var c := _strength_of(theirs)
-	_strength.draw_rect(Rect2(-10, -4, w + 20, 56), Color(0.015, 0.02, 0.028, 0.82))
-	_strength.draw_line(Vector2(-10, -4), Vector2(w + 10, -4), Color(UITheme.ORANGE, 0.6), 2.0)
-	_strength.draw_rect(Rect2(0, 18, half, 12), Color(0, 0, 0, 0.6))
-	_strength.draw_rect(Rect2(half * (1.0 - a), 18, half * a, 12), Color("4fa8ff"))
-	_strength.draw_rect(Rect2(w - half, 18, half, 12), Color(0, 0, 0, 0.6))
-	_strength.draw_rect(Rect2(w - half, 18, half * c, 12), FOE)
-	_strength.draw_rect(Rect2(0, 18, half, 12), Color(UITheme.LINE, 0.5), false, 1.0)
-	_strength.draw_rect(Rect2(w - half, 18, half, 12), Color(UITheme.LINE, 0.5), false, 1.0)
-	var my_sq: int = mine.filter(func(u): return SC.is_squadron(u)).size()
-	var their_sq: int = theirs.filter(func(u): return SC.is_squadron(u)).size()
-	_strength.draw_string(f, Vector2(0, 12), "REPUBLIC · %d SHIPS%s" % [mine.size() - my_sq, (" +%d SQ" % my_sq) if my_sq > 0 else ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("8cc8ff"))
-	var t := "%d SHIPS%s · ENEMY" % [theirs.size() - their_sq, (" +%d SQ" % their_sq) if their_sq > 0 else ""]
-	_strength.draw_string(f, Vector2(w - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 12), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ff9a8a"))
-	_strength.draw_string(f, Vector2(w * 0.5 - 8, 29), "VS", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.MUTED)
-	_strength.draw_string(f, Vector2(0, 45), "%d%%" % int(a * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.TEXT)
-	var ct := "%d%%" % int(c * 100)
-	_strength.draw_string(f, Vector2(w - f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, 45), ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UITheme.TEXT)
 
 
 # ---- the 3D overlay: badges, bars, rings, markers
@@ -2718,8 +1558,8 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	var flag: bool = u.get("flag", false) or u.get("objective", false)
 	var wing := SC.is_squadron(u)
 	var rad := _radius(u)
+	var ringed: bool = _hud.ring.uid() == int(u.id)   # her shield and hull are the arcs round her
 	if picked:
-		# (The arcs of her shield and hull round her are the interface's.)
 		var foot := Vector3(v.node.position.x, 0, v.node.position.z)
 		_ring(foot, float(v.size) * 0.58, Color(PICKED, 0.85), 2.0, true)
 		_line3d(foot, v.node.position, Color(PICKED, 0.45), false)
@@ -2730,11 +1570,14 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	if fade <= 0.02:
 		return
 	var top := p + Vector2(0, -clampf(rad * 0.42, 5.0, 150.0) - 12.0)
+	if ringed:
+		top.y = _hud.ring.top() + 3.0
 	var sz := 6.0 if wing else 7.0 if not flag else 10.0
 	var mark := PackedVector2Array([top + Vector2(0, -sz), top + Vector2(sz, 0), top + Vector2(0, sz), top + Vector2(-sz, 0)])
 	if wing:
 		mark = PackedVector2Array([top + Vector2(0, -sz), top + Vector2(sz, sz * 0.8), top + Vector2(0, sz * 0.3), top + Vector2(-sz, sz * 0.8)])
-	_overlay.draw_colored_polygon(mark, Color(PICKED if picked or (flag and not mine) else col, 0.92 * fade))
+	if not ringed:
+		_overlay.draw_colored_polygon(mark, Color(PICKED if picked or (flag and not mine) else col, 0.92 * fade))
 	if flag and not picked:
 		_overlay.draw_arc(top, sz + 4.0, 0, TAU, 28, Color(PICKED, 0.75 * fade), 1.5, true)
 	var y := top.y - sz - 6.0
@@ -2750,7 +1593,7 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		parts = int(u.pieces_max)
 		left = SC.pieces_left(u)
 	if parts > 0:
-		if hover or picked or left < parts:
+		if (hover or picked or left < parts) and not ringed:
 			var pw := 5.0
 			var a := Vector2(top.x - parts * pw * 0.5, y - 3.0)
 			for i in parts:
@@ -2768,7 +1611,7 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		y -= 8.0
 	var lines := []
 	if hover or picked or flag or u.kind == "ioncannon":
-		lines.append([String(u.name) if mine or not wing else String(SC.stats(u.kind).name), 15 if flag or picked else 14, Color(1, 1, 1, 0.95 * fade)])
+		lines.append([String(u.name) if mine or not wing else String(SC.stats(u.kind).name), 18 if ringed else 15 if flag or picked else 14, Color(1, 1, 1, 0.95 * fade)])
 	if wing and u.has("callsign"):
 		lines.append(["\"%s\"" % u.callsign, 12, Color(PICKED, 0.95 * fade)])
 	if flag and not mine and (hover or rad > 60.0):
@@ -2819,15 +1662,10 @@ func _dash(a: Vector2, c: Vector2, col: Color) -> void:
 
 
 func _show_result() -> void:
-	if _result.visible or mode != "battle":
+	if _hud.result_open() or mode != "battle":
 		return
 	_end_film()
 	_ui.visible = true
-	for c in _result.get_children():
-		c.queue_free()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	_result.add_child(col)
 	var won := false
 	for u in _units.values():
 		if u.side == Game.REPUBLIC and not u.out:
@@ -2835,16 +1673,9 @@ func _show_result() -> void:
 	var res: Dictionary = Game.space_results.get(key, {})
 	if not res.is_empty():
 		won = res.won
-	col.add_child(UITheme.label("SPACE BATTLE WON" if won else "SPACE BATTLE LOST", 26, UITheme.ORANGE))
-	if won:
+	if won and not _hud.result_open():
 		Sfx.victory_music()
-	for line in res.get("lines", []):
-		var ll := UITheme.label(String(line), 14, UITheme.GOLD, true)
-		ll.custom_minimum_size.x = 440
-		col.add_child(ll)
-	col.add_child(UITheme.label("Check the holotable for what's next." if won else "Survivors are falling back.", 15, UITheme.TEXT, true))
-	col.add_child(UITheme.button("Back to the holotable", close))
-	_result.show()
+	_hud.show_result(won, res.get("lines", []))
 
 
 # ================================================================ v0.22: goals, hardpoints, damage
@@ -2893,9 +1724,9 @@ func _toggle_follow() -> void:
 	if _follow != -1:
 		_follow = -1
 		_cam.lock = null
-		_last_sig = ""
+		_hud.again()
 		return
-	var u := _primary(_data())
+	var u: Dictionary = _hud.primary(_data())
 	if u.is_empty():
 		_toast("Select one of your ships to follow it.")
 		return
@@ -2909,10 +1740,10 @@ func _update_follow(b: Dictionary) -> void:
 	if u.is_empty() or u.hull <= 0.0 or u.gone or not _units.has(_follow):
 		_follow = -1
 		_cam.lock = null
-		_last_sig = ""
+		_hud.again()
 	elif _cam.lock == null and not _cam.film:
 		_follow = -1   # you slid the view away from her
-		_last_sig = ""
+		_hud.again()
 
 
 ## Lock the camera on a ship and circle her (F, or a double click).
@@ -2920,7 +1751,7 @@ func _lock_on(id: int) -> void:
 	if not _units.has(id) or _units[id].out:
 		return
 	_follow = id
-	_last_sig = ""
+	_hud.again()
 	_cam.lock_on(_units[id].node, float(_units[id].size))
 
 
@@ -3374,16 +2205,16 @@ func _draw_orbit_zone(b: Dictionary) -> void:
 	var center := to_world(SC.ORBIT_POS)
 	var r := SC.ORBIT_R * K
 	var col := Color(UITheme.LINE, 0.5)
-	var state := "EMPTY"
+	var state := "empty"
 	if st.a_in and st.d_in:
 		col = Color(UITheme.GOLD, 0.85)
-		state = "CONTESTED"
+		state = "contested"
 	elif st.a_in:
 		col = Color(FRIEND if ours else FOE, 0.9)
-		state = "WE HOLD IT" if ours else "THEY HOLD IT"
+		state = "ours" if ours else "theirs"
 	elif st.d_in:
 		col = Color(FOE if ours else FRIEND, 0.75)
-		state = "THEY HOLD IT" if ours else "WE HOLD IT"
+		state = "theirs" if ours else "ours"
 	var pts := _arc3d(center, r, 0.0, TAU, col, 1.5, 64, true)
 	if pts.size() > 3:
 		_overlay.draw_colored_polygon(pts, Color(col, 0.05))
@@ -3394,10 +2225,12 @@ func _draw_orbit_zone(b: Dictionary) -> void:
 	if _cam.is_position_behind(side_pt):
 		return
 	var p := _cam.unproject_position(side_pt) + Vector2(10, 0)
-	var f := UITheme.font()
-	_overlay.draw_string(f, p + Vector2(0, -4), "ORBIT ZONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(UITheme.GOLD, 0.9))
-	var line := "%s · %s / %s" % [state, _clock_text(float(goals.orbit)), _clock_text(float(goals.orbit_need))]
-	_overlay.draw_string(f, p + Vector2(0, 11), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(col, 1.0))
+	# (How long it has been held is up in the goals.)
+	var f := UITheme.font(600)
+	var t := "Orbit: %s" % state
+	var plate := Rect2(p + Vector2(0, -12), Vector2(f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 18.0, 24))
+	_overlay.draw_style_box(UITheme.box(Color(0.01, 0.07, 0.13, 0.6), Color(col, 0.7), 7), plate)
+	_overlay.draw_string(f, plate.position + Vector2(9, 17), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.95))
 
 
 ## 1:05:09 or 12:30.
@@ -3458,21 +2291,21 @@ func _aimed(b: Dictionary, uid: int, i: int) -> bool:
 func _hp_icon(ci: CanvasItem, r: Rect2, h: Dictionary, hot: bool, aimed: bool) -> void:
 	var f: float = h.hp / maxf(1.0, h.max)
 	var down: bool = h.hp <= 0.0
-	var col := Color("6fd36f") if f > 0.6 else Color("e9b824") if f > 0.3 else Color("e05a5a")
+	var col := UITheme.GREEN if f > 0.6 else Color("ffe2a6") if f > 0.3 else UITheme.ACCENT
 	if down:
-		col = Color(0.55, 0.3, 0.27)
-	ci.draw_rect(r, Color(0, 0, 0, 0.72))
-	ci.draw_rect(r, UITheme.ORANGE if aimed else Color.WHITE if hot else Color(col, 0.8), false, 2.0 if aimed or hot else 1.0)
-	SpaceIcons.draw(ci, SC.HP[h.k].icon, r.grow(-3), col, 1.0)
+		col = Color(UITheme.MUTED, 0.45)
+	ci.draw_style_box(UITheme.box(UITheme.AMBER_DEEP if aimed else Color(UITheme.PANEL, 0.88), UITheme.GOLD if aimed else Color.WHITE if hot else Color(UITheme.BLUE, 0.55), 5), r)
+	SpaceIcons.draw(ci, SC.HP[h.k].icon, r.grow(-3), col, 1.2)
 	if down:
-		ci.draw_line(r.position + Vector2(3, 3), r.end - Vector2(3, 3), Color("ff5a4a"), 1.5)
-		ci.draw_line(Vector2(r.end.x - 3, r.position.y + 3), Vector2(r.position.x + 3, r.end.y - 3), Color("ff5a4a"), 1.5)
+		ci.draw_line(r.position + Vector2(5, 5), r.end - Vector2(5, 5), UITheme.ACCENT, 2.0, true)
+		ci.draw_line(Vector2(r.end.x - 5, r.position.y + 5), Vector2(r.position.x + 5, r.end.y - 5), UITheme.ACCENT, 2.0, true)
 	else:
-		ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y + 1), Vector2(r.size.x, 2)), Color(0, 0, 0, 0.6))
-		ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y + 1), Vector2(r.size.x * f, 2)), col)
+		ci.draw_rect(Rect2(r.position + Vector2(1, r.size.y + 2), Vector2(r.size.x - 2, 3)), Color(0.02, 0.12, 0.2, 0.8))
+		ci.draw_rect(Rect2(r.position + Vector2(1, r.size.y + 2), Vector2((r.size.x - 2) * f, 3)), col)
 
 
 func _draw_hardpoints(b: Dictionary) -> void:
+	var screen := get_viewport().get_visible_rect().grow(30.0)
 	for u in Game.space.alive(b):
 		if not _show_hps(b, u) or _cam.is_position_behind(_units[u.id].node.position):
 			continue
@@ -3480,15 +2313,20 @@ func _draw_hardpoints(b: Dictionary) -> void:
 		var hps: Array = u.hps
 		var placed := []
 		for i in hps.size():
-			var p := _cam.unproject_position(_hp_world(u, i))
+			var there := _hp_world(u, i)
+			if _cam.is_position_behind(there):
+				continue
+			var p := _cam.unproject_position(there)
+			if not screen.has_point(p):
+				continue
 			# Nudge markers apart when the ship is small on screen.
 			for q in placed:
-				if p.distance_to(q) < 18.0:
+				if p.distance_to(q) < 23.0:
 					p += (p - center).normalized() * 12.0 if p.distance_to(center) > 1.0 else Vector2(18, 0)
 			placed.append(p)
 			var hot: bool = _hover_hp.get("uid", -2) == u.id and _hover_hp.get("i", -2) == i
-			var r := Rect2(p - Vector2(8, 8), Vector2(16, 16))
-			_overlay.draw_line(center, p, Color(1, 1, 1, 0.12), 1.0)
+			var r := Rect2(p - Vector2(10, 10), Vector2(20, 20))
+			_overlay.draw_line(center, p, Color(UITheme.LINE, 0.16), 1.0)
 			_hp_icon(_overlay, r, hps[i], hot, _aimed(b, u.id, i))
 			_hp_spots.append({"uid": u.id, "i": i, "p": p, "enemy": u.side != Game.REPUBLIC})
 
@@ -3496,7 +2334,7 @@ func _draw_hardpoints(b: Dictionary) -> void:
 ## The hardpoint marker under a screen position (from the last frame drawn).
 func _hp_at(at: Vector2) -> Dictionary:
 	var best := {}
-	var bd := 11.0
+	var bd := 13.0
 	for s in _hp_spots:
 		var d: float = s.p.distance_to(at)
 		if d < bd:
@@ -3515,184 +2353,26 @@ func _draw_hp_tip(b: Dictionary) -> void:
 	var info: Dictionary = SC.HP[h.k]
 	var f := UITheme.font()
 	var m := get_viewport().get_mouse_position() + Vector2(18, 12)
-	var w := 270.0
+	var w := 290.0
 	var hint := ""
 	if h.hp <= 0.0:
 		hint = "Knocked out."
 	elif _hover_hp.enemy:
-		hint = "Right-click: your selected ships aim here." if not _sel.is_empty() else "Select ships, then right-click here to aim at it."
-	var about_h: float = f.get_multiline_string_size(String(info.about), HORIZONTAL_ALIGNMENT_LEFT, w - 20, 11, 4).y
-	var r := Rect2(m, Vector2(w, 50 + about_h + (18 if hint != "" else 6)))
+		hint = "Right-click to aim at it." if not _sel.is_empty() else "Pick ships, then right-click here to aim at it."
+	var about_h: float = f.get_multiline_string_size(String(info.about), HORIZONTAL_ALIGNMENT_LEFT, w - 28, 14, 5).y
+	var r := Rect2(m, Vector2(w, 60 + about_h + (22 if hint != "" else 4)))
 	r.position = r.position.clamp(Vector2(4, 4), get_viewport().get_visible_rect().size - r.size - Vector2(4, 4))
-	_overlay.draw_rect(r, Color(0.012, 0.03, 0.06, 0.94))
-	_overlay.draw_rect(r, Color(UITheme.ORANGE, 0.8), false, 1.5)
-	var x := r.position.x + 10
+	_overlay.draw_style_box(UITheme.frame(Color(UITheme.PANEL, 0.96), UITheme.LINE, 0), r)
+	var x := r.position.x + 14
 	var y := r.position.y
-	_overlay.draw_string(f, Vector2(x, y + 17), String(info.name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UITheme.ORANGE)
-	_overlay.draw_string(f, Vector2(x, y + 31), String(u.name), HORIZONTAL_ALIGNMENT_LEFT, w - 20, 10, UITheme.MUTED)
 	var fr: float = h.hp / maxf(1.0, h.max)
-	_overlay.draw_rect(Rect2(x, y + 37, w - 20, 5), Color(0, 0, 0, 0.6))
-	_overlay.draw_rect(Rect2(x, y + 37, (w - 20) * fr, 5), Color("6fd36f") if fr > 0.6 else Color("e9b824") if fr > 0.3 else Color("e05a5a"))
-	_overlay.draw_multiline_string(f, Vector2(x, y + 58), String(info.about), HORIZONTAL_ALIGNMENT_LEFT, w - 20, 11, 4, UITheme.TEXT)
+	_overlay.draw_string(UITheme.font(700), Vector2(x, y + 24), String(info.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UITheme.TEXT)
+	_overlay.draw_string(f, Vector2(x, y + 23), "%d%%" % int(ceil(fr * 100)), HORIZONTAL_ALIGNMENT_RIGHT, w - 28, 14, UITheme.MUTED)
+	_overlay.draw_rect(Rect2(x, y + 33, w - 28, 5), Color(UITheme.LINE, 0.18))
+	_overlay.draw_rect(Rect2(x, y + 33, (w - 28) * fr, 5), UITheme.ACCENT if _hover_hp.enemy else UITheme.GREEN)
+	_overlay.draw_multiline_string(f, Vector2(x, y + 56), String(info.about), HORIZONTAL_ALIGNMENT_LEFT, w - 28, 14, 5, UITheme.MUTED)
 	if hint != "":
-		_overlay.draw_string(f, Vector2(x, r.end.y - 8), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(UITheme.GOLD, 0.9))
-
-
-# ---- objectives panel
-
-func _goal_list(b: Dictionary) -> Array:
-	var out := []
-	var goals: Dictionary = b.get("goals", {})
-	if goals.is_empty():
-		return out
-	var defending: bool = goals.get("attacker", "") != Game.REPUBLIC
-	var fid: int = int(goals.get("flagship", -1))
-	if fid != -1:
-		var fl: Dictionary = Game.space.unit_by_id(b, fid)
-		var row := {"kind": "flag", "icon": "flagship", "title": "BREAK THEIR FLAGSHIP", "done": goals.get("flag_down", false), "frac": 0.0}
-		if row.done:
-			row.sub = "Their flagship is out of the fight: the fleet is running."
-			row.frac = 1.0
-		elif fl.is_empty() or fl.gone:
-			row.sub = "Their flagship got away."
-		else:
-			var left: float = fl.hull / maxf(1.0, fl.max_hull)
-			for h in fl.get("hps", []):
-				if h.k == "bridge":
-					left = h.hp / maxf(1.0, h.max)
-			row.sub = "%s: bridge %d%% left" % [SC.stats(fl.kind).name, int(left * 100)]
-			if fl.has("admiral"):
-				row.title = "BREAK %s'S FLAGSHIP" % String(Admirals.by_id(fl.admiral).short).to_upper()
-			if fl.shield > 1.0:
-				row.sub += ", shields up"
-			var scr: float = Game.space.screen(b, fl)
-			if scr > 0.0:
-				row.sub += " · escorts soak %d%%" % int(scr * 100)
-			row.frac = 1.0 - left
-		out.append(row)
-	if goals.has("orbit"):
-		var st := _orbit_state(b)
-		var need: float = float(goals.orbit_need)
-		var have: float = float(goals.orbit)
-		var row := {"kind": "orbit", "icon": "orbit", "frac": clampf(have / maxf(1.0, need), 0.0, 1.0), "done": false}
-		var held := "%s of %s" % [_clock_text(have), _clock_text(need)]
-		if not defending:
-			row.title = "HOLD ORBIT"
-			row.done = goals.get("orbit_won", false)
-			if row.done:
-				row.sub = "Orbit is ours."
-			elif st.a_in and st.d_in:
-				row.sub = "Contested: push their ships out of the zone (%s)" % held
-			elif st.a_in:
-				row.sub = "Holding it alone: %s" % held
-			elif st.d_in:
-				row.sub = "They hold the zone. Move ships in and push them out."
-			else:
-				row.sub = "Get ships into the zone and hold it alone for %s." % GS.duration_text(need)
-		else:
-			row.title = "KEEP YOUR ORBIT"
-			row.bad = true
-			if st.a_in and not st.d_in:
-				row.sub = "They hold it alone: %s. Get ships in there!" % held
-			elif st.a_in:
-				row.sub = "Contested: they can't land while we're in the zone."
-			else:
-				row.sub = "They need %s alone in the zone to land troops." % GS.duration_text(need)
-		out.append(row)
-	var sid: int = int(goals.get("shield", -1))
-	if sid != -1:
-		var sg: Dictionary = Game.space.unit_by_id(b, sid)
-		var left: float = 0.0 if sg.is_empty() else maxf(0.0, sg.hull) / maxf(1.0, sg.max_hull)
-		var row := {"kind": "shield", "icon": "planet_shield", "title": "DROP THE PLANETARY SHIELD", "done": goals.get("shield_down", false), "frac": 1.0 - left}
-		row.sub = "The shield is down: the way to the surface is open." if row.done else "Shield projector: %d%% left. Bring it down to open the surface." % int(left * 100)
-		out.append(row)
-	return out
-
-
-func _draw_goals() -> void:
-	var b := _data()
-	_goal_rows.clear()
-	if b.is_empty() or mode != "battle":
-		return
-	var list := _goal_list(b)
-	var w := _goals.size.x
-	var f := UITheme.font()
-	var want := 12.0 + list.size() * 40.0 + 18.0
-	if absf(_goals.custom_minimum_size.y - want) > 0.5:
-		_goals.custom_minimum_size.y = want
-	_goals.draw_line(Vector2(0, 5), Vector2(w, 5), Color(UITheme.ORANGE, 0.35), 1.0)
-	var mouse := _goals.get_local_mouse_position()
-	var y := 12.0
-	for row in list:
-		var rr := Rect2(0, y, w, 36)
-		if rr.has_point(mouse):
-			_goals.draw_rect(rr, Color(1, 1, 1, 0.05))
-		var done: bool = row.get("done", false)
-		var col: Color = Color("6fe08a") if done else Color("ff8a7a") if row.get("bad", false) else UITheme.ORANGE
-		var ir := Rect2(0, y + 3, 30, 30)
-		_goals.draw_rect(ir, Color(0, 0, 0, 0.55))
-		_goals.draw_rect(ir, Color(col, 0.8), false, 1.5)
-		SpaceIcons.draw(_goals, row.icon, ir.grow(-5), col, 1.4)
-		_goals.draw_string(f, Vector2(38, y + 13), row.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
-		if done:
-			var tw := f.get_string_size(row.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			_goals.draw_string(f, Vector2(46 + tw, y + 13), "DONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("6fe08a"))
-		var sub: String = row.get("sub", "")
-		var fs := 11
-		while fs > 8 and f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40:
-			fs -= 1
-		_goals.draw_string(f, Vector2(38, y + 26), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 38, fs, UITheme.MUTED)
-		var bw := w - 40
-		_goals.draw_rect(Rect2(38, y + 30, bw, 4), Color(0, 0, 0, 0.6))
-		_goals.draw_rect(Rect2(38, y + 30, bw * float(row.frac), 4), col)
-		_goal_rows.append({"rect": rr, "kind": row.kind})
-		y += 40.0
-	var foot := ""
-	var fcol := UITheme.MUTED
-	var goals: Dictionary = b.get("goals", {})
-	if b.has("routed"):
-		var won: bool = b.routed != Game.REPUBLIC
-		foot = "VICTORY · their ships are jumping out" if won else "DEFEAT · our ships are pulling out"
-		fcol = Color("6fe08a") if won else Color("ff8a7a")
-	elif goals.get("attacker", "") != Game.REPUBLIC:
-		foot = "Break their flagship or destroy their fleet to win. Click a goal to look at it."
-	elif goals.has("orbit"):
-		foot = "Any one of these wins the space stage (so does destroying every ship)."
-	else:
-		foot = "Break their flagship or drive them all off. Click a goal to look at it."
-	_goals.draw_string(f, Vector2(0, y + 10), foot, HORIZONTAL_ALIGNMENT_LEFT, w, 11, fcol)
-
-
-func _goals_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		_goals.queue_redraw()
-		return
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-	var b := _data()
-	if b.is_empty():
-		return
-	var goals: Dictionary = b.get("goals", {})
-	for r in _goal_rows:
-		if not r.rect.has_point(event.position):
-			continue
-		var at := Vector2(-1, -1)
-		match r.kind:
-			"flag":
-				var fl: Dictionary = Game.space.unit_by_id(b, int(goals.get("flagship", -1)))
-				if not fl.is_empty() and not fl.gone:
-					at = fl.pos
-			"orbit":
-				at = SC.ORBIT_POS
-			"shield":
-				var sg: Dictionary = Game.space.unit_by_id(b, int(goals.get("shield", -1)))
-				if not sg.is_empty():
-					at = sg.pos
-		if at.x >= 0.0:
-			_follow = -1
-			_cam.go(to_world(at))
-			Sfx.play("ui_click")
-		return
+		_overlay.draw_string(f, Vector2(x, r.end.y - 12), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UITheme.AMBER_TEXT)
 
 
 # ================================================================ v0.23: squadrons and the flight deck
@@ -3718,179 +2398,3 @@ func _dock_selected() -> void:
 		_toast("%s heading back to the hangar to repair and rearm." % ("Squadron" if n == 1 else "%d squadrons" % n))
 	elif nowhere:
 		_toast("No flight deck left to land on.")
-
-
-func _update_hangar(b: Dictionary, u: Dictionary) -> void:
-	var show: bool = mode == "battle" and not u.is_empty() and u.side == Game.REPUBLIC and u.has("hangar") and u.hull > 0.0 and not u.gone
-	_hangar.visible = show
-	_hint.visible = not show
-	_place_clock(show)
-	if not show:
-		_hangar_sig = ""
-		return
-	var h: Dictionary = u.hangar
-	var types: Array = SC.CARRIERS.get(u.kind, {}).get("types", [])
-	var free: bool = b.get("test", false)
-	var sig := "%d|%s|%s" % [u.id, str(h.get("bomber", false)), str(free)]
-	if sig != _hangar_sig:
-		_hangar_sig = sig
-		for c in _hangar_types.get_children():
-			c.queue_free()
-		_hangar_btns.clear()
-		for k in types:
-			var bt := ShipButton.new(String(k), "", 62)
-			bt.accent = UITheme.GOLD
-			bt.pressed.connect(_ready_squadron.bind(String(k)))
-			_hangar_types.add_child(bt)
-			_hangar_btns.append({"btn": bt, "kind": k})
-	var out: int = Game.space.squadrons_out(b, u).size()
-	_hangar_title.text = "FLIGHT DECK · %s · %d OF %d BAYS IN USE" % [String(u.name).to_upper(), out + h.queue.size(), int(h.bays)]
-	if not Game.space.can_launch(u):
-		_hangar_title.text = "FLIGHT DECK · %s · HANGAR WRECKED" % String(u.name).to_upper()
-	for e in _hangar_btns:
-		var kind: String = e.kind
-		var sq: Dictionary = SC.SQUADRONS[kind]
-		var st: Dictionary = SC.stats(kind)
-		var why: String = Game.space.squadron_problem(b, u, kind)
-		var locked: bool = sq.has("needs") and not h.get("bomber", false)
-		var bt: ShipButton = e.btn
-		bt.disabled = why != ""
-		bt.modulate = Color(1, 1, 1, 0.4) if why != "" else Color.WHITE
-		bt.caption = "LOCKED" if locked else "FREE" if free else "%d SUP" % int(sq.supplies)
-		var tip := "%s  ·  %s\n%s\n%d craft  ·  %s  ·  on the deck for %s" % [st.name, sq.role, sq.about, int(st.craft),
-			"free in test battles" if free else "%d supplies" % int(sq.supplies), GS.duration_text(float(sq.prep) / float(h.get("rate", 1.0)))]
-		if why != "":
-			tip += "\n" + why
-		bt.tooltip_text = tip
-	_budget_btn.text = "AUTO: %d SUP" % Game.space.auto_budget()
-	_deck.queue_redraw()
-
-
-func _ready_squadron(kind: String) -> void:
-	var b := _data()
-	var u := _primary(b) if not b.is_empty() else {}
-	if u.is_empty() or not u.has("hangar"):
-		return
-	var why: String = Game.space.order_squadron(b, u, kind)
-	if why != "":
-		_toast(why)
-		Sfx.play("ui_back")
-		return
-	Sfx.play("ui_confirm")
-	var prep: float = float(u.hangar.queue[-1].prep)
-	_toast("%s: readying %s. On the deck for %s." % [u.name, SC._a(SC.stats(kind).name), GS.duration_text(prep)])
-
-
-## The carrier's bays, one box each: a squadron that's out (with its craft),
-## one being readied (with a progress bar), one waiting on the deck, or empty.
-func _deck_list(b: Dictionary, u: Dictionary) -> Array:
-	var out := []
-	for sq in Game.space.squadrons_out(b, u):
-		out.append({"type": "out", "uid": sq.id, "u": sq})
-	var q: Array = u.hangar.queue
-	for i in q.size():
-		out.append({"type": "deck", "i": i, "e": q[i]})
-	while out.size() < int(u.hangar.bays):
-		out.append({"type": "empty"})
-	return out
-
-
-func _draw_deck() -> void:
-	_deck_slots.clear()
-	var b := _data()
-	var u := _primary(b) if not b.is_empty() else {}
-	if u.is_empty() or not u.has("hangar"):
-		return
-	var list := _deck_list(b, u)
-	var f := UITheme.font()
-	var gap := 6.0
-	var w: float = (_deck.size.x - gap * (list.size() - 1)) / maxf(1.0, list.size())
-	var mouse := _deck.get_local_mouse_position()
-	var tip := ""
-	for i in list.size():
-		var it: Dictionary = list[i]
-		var r := Rect2(i * (w + gap), 0, w, _deck.size.y)
-		var hot := r.has_point(mouse)
-		var col := Color(UITheme.LINE, 0.35)
-		var head := "EMPTY BAY"
-		var sub := "Pick a squadron above"
-		var frac := -1.0
-		var pips := [0, 0]
-		match it.type:
-			"out":
-				var sq: Dictionary = it.u
-				col = FRIEND
-				head = "%s · %s" % [String(sq.name).get_slice(" ", 0), SC.SQUADRONS.get(sq.kind, {}).get("short", "")]
-				sub = {"dock": "COMING HOME", "escort": "ESCORTING", "move": "MOVING", "hold": "HOLDING", "focus": "ATTACK RUN"}.get(sq.order.get("type", ""), "ENGAGING")
-				pips = [SC.craft_left(sq), int(sq.craft_max)]
-				tip = "%s: %d of %d craft. Click to select it. Right-click to call it back to the hangar." % [sq.name, pips[0], pips[1]]
-			"deck":
-				var e: Dictionary = it.e
-				var nm := String(e.get("name", "")).get_slice(" ", 0)
-				head = (nm + " · " if nm != "" else "") + String(SC.SQUADRONS[e.kind].short)
-				if float(e.left) <= 0.0:
-					col = UITheme.ORANGE
-					sub = "ON DECK · CLICK TO LAUNCH"
-					tip = "Ready on the deck. It launches when the enemy closes in, or click to launch it now."
-				elif int(it.i) == 0:
-					col = UITheme.GOLD
-					frac = 1.0 - float(e.left) / maxf(1.0, float(e.prep))
-					sub = "%s %s" % ["REARMING" if e.get("rearm", false) else "READY IN", _short_time(float(e.left))]
-					tip = "The deck crews are working on it. Right-click to stand it down (supplies back)."
-				else:
-					col = Color(UITheme.GOLD, 0.6)
-					sub = "WAITING FOR THE DECK"
-					tip = "Next in line. Right-click to stand it down (supplies back)."
-		if hot and it.type != "empty":
-			_deck.tooltip_text = tip
-		_deck.draw_rect(r, Color(0.02, 0.05, 0.09, 0.9))
-		if hot and it.type != "empty":
-			_deck.draw_rect(r, Color(1, 1, 1, 0.06))
-		_deck.draw_rect(r, Color(col, 0.9 if it.type != "empty" else 0.5), false, 1.5 if it.type != "empty" else 1.0)
-		_deck.draw_string(f, r.position + Vector2(6, 14), head, HORIZONTAL_ALIGNMENT_LEFT, w - 10, 12, UITheme.TEXT if it.type != "empty" else Color(UITheme.MUTED, 0.6))
-		_deck.draw_string(f, r.position + Vector2(6, 27), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 10, 10, col if it.type != "empty" else Color(UITheme.MUTED, 0.5))
-		if frac >= 0.0:
-			_deck.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 11), Vector2(w - 12, 5)), Color(0, 0, 0, 0.6))
-			_deck.draw_rect(Rect2(r.position + Vector2(6, r.size.y - 11), Vector2((w - 12) * frac, 5)), UITheme.GOLD)
-		for k in int(pips[1]):
-			_deck.draw_rect(Rect2(r.position + Vector2(6 + k * 9, r.size.y - 12), Vector2(7, 6)), Color(FRIEND, 0.95) if k < int(pips[0]) else Color(0, 0, 0, 0.7))
-		_deck_slots.append({"rect": r, "it": it})
-	if not list.any(func(it): return it.type != "empty") or not Rect2(Vector2.ZERO, _deck.size).has_point(mouse):
-		_deck.tooltip_text = ""
-
-
-func _deck_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		_deck.queue_redraw()
-		return
-	if not (event is InputEventMouseButton and event.pressed):
-		return
-	var b := _data()
-	var u := _primary(b) if not b.is_empty() else {}
-	if u.is_empty() or not u.has("hangar"):
-		return
-	for sl in _deck_slots:
-		if not sl.rect.has_point(event.position):
-			continue
-		var it: Dictionary = sl.it
-		if it.type == "out":
-			var sq: Dictionary = it.u
-			if event.button_index == MOUSE_BUTTON_LEFT:
-				_sel.clear()
-				_sel[sq.id] = true
-				_cam.go(to_world(sq.pos))
-				Sfx.play("ui_click")
-			elif event.button_index == MOUSE_BUTTON_RIGHT:
-				sq.order = {"type": "dock", "player": true}
-				_toast("%s called back to the hangar." % sq.name)
-				Sfx.play("ui_confirm")
-		elif it.type == "deck":
-			var e: Dictionary = it.e
-			if event.button_index == MOUSE_BUTTON_LEFT and float(e.left) <= 0.0:
-				e.erase("free")
-				Sfx.play("ui_confirm")
-			elif event.button_index == MOUSE_BUTTON_RIGHT:
-				var back: int = Game.space.cancel_squadron(b, u, int(it.i))
-				_toast("Stood down.%s" % ((" +%d supplies back." % back) if back > 0 else ""))
-				Sfx.play("ui_back")
-		return

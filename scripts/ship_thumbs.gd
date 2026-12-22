@@ -10,6 +10,7 @@ signal rendered(kind: String)
 const THUMB := Vector2i(160, 90)
 
 static var cache := {}          # ship kind -> Texture2D
+static var _holo := {}         # the same, grey, for the hologram panes
 var _busy := {}
 
 
@@ -39,6 +40,21 @@ func _render(kind: String) -> void:
 	_busy.erase(kind)
 	if cache.has(kind):
 		rendered.emit(kind)
+
+
+## The same still as a blue hologram: grey and bright, tinted by whoever
+## shows it (HoloHeads.BLUE, or red for a ship in trouble).
+func holo(kind: String) -> Texture2D:
+	if _holo.has(kind):
+		return _holo[kind]
+	var t := thumb(kind)
+	if t == null:
+		return null
+	var img := t.get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	img.adjust_bcs(1.7, 1.05, 0.0)
+	_holo[kind] = ImageTexture.create_from_image(img)
+	return _holo[kind]
 
 
 static func model_paths(kind: String) -> Array:

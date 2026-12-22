@@ -296,6 +296,18 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 				ci.draw_line(c + d * s * 0.55, c + d * s * 0.9, col, w)
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.32), P.call(0.24, 0.28), P.call(0, 0.15), P.call(-0.24, 0.28)]), col)
+		"film":
+			# A clapperboard's frame with a play mark.
+			ci.draw_rect(Rect2(P.call(-0.8, -0.6), Vector2(1.6, 1.2) * s), col, false, w)
+			for k in [-0.8, 0.8]:
+				for y in [-0.3, 0.0, 0.3]:
+					ci.draw_line(P.call(k - signf(k) * 0.05, y), P.call(k - signf(k) * 0.22, y), col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.22, -0.32), P.call(0.36, 0.0), P.call(-0.22, 0.32)]), col)
+		"overview":
+			# Your line of ships, seen from behind.
+			for q in [Vector2(0, -0.15), Vector2(-0.6, 0.35), Vector2(0.6, 0.35)]:
+				ci.draw_colored_polygon(PackedVector2Array([P.call(q.x, q.y - 0.32), P.call(q.x + 0.24, q.y + 0.28), P.call(q.x, q.y + 0.14), P.call(q.x - 0.24, q.y + 0.28)]), col)
+			ci.draw_arc(P.call(0, 0.2), s * 0.95, PI * 1.18, PI * 1.82, 18, Color(col, 0.6), w, true)
 		"flagship":
 			# A ship under a command star.
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.1), P.call(0.45, 0.75), P.call(0, 0.55), P.call(-0.45, 0.75)]), col)

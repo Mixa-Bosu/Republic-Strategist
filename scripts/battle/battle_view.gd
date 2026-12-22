@@ -1292,9 +1292,17 @@ func screen_to_grid(screen: Vector2) -> Vector2:
 	return Vector2(p.x / CELL + (cols - 1) / 2.0, p.z / CELL + (rows - 1) / 2.0)
 
 
+## Just over his head on the screen: lower when he's down behind something, and
+## the same small gap however far out the camera is.
 func unit_screen_pos(u: Dictionary) -> Vector2:
-	# (Seen from a shoulder the same gap over a head would be half the screen.)
-	return camera.unproject_position(_units[u.t.uid].node.global_position + Vector3(0, UNIT_HEIGHT + (0.62 if aim.picking() else 0.9), 0))
+	var v: Dictionary = _units[u.t.uid]
+	if aim.picking():
+		return camera.unproject_position(v.node.global_position + Vector3(0, UNIT_HEIGHT + 0.62, 0))
+	var f := fighter(u)
+	var tall := UNIT_HEIGHT * (f.tall() if f != null else 1.0)
+	tall = lerpf(float(v.get("tag_h", tall)), tall, 0.15)
+	v["tag_h"] = tall
+	return camera.unproject_position(v.node.global_position + Vector3(0, tall + 0.18, 0)) - Vector2(0, 11)
 
 
 # ================================================================ units

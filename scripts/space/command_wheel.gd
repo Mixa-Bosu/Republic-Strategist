@@ -13,7 +13,7 @@ signal picked(item: Dictionary)
 const R_IN := [58.0, 104.0]
 const R_OUT := [110.0, 150.0]
 const GAP := 0.045          # radians between segments
-const BLUE := Color(0.35, 0.62, 0.95)
+const BLUE := UITheme.BLUE
 
 var center := Vector2(640, 360)
 var title := ""
@@ -136,7 +136,7 @@ func _draw() -> void:
 	var c := _c()
 	var grow := ease(_open_t, 0.4)
 	# Soft dark disc behind the wheel.
-	draw_circle(c, R_OUT[1] * grow + 16.0, Color(0.0, 0.02, 0.05, 0.45))
+	draw_circle(c, R_OUT[1] * grow + 16.0, Color(0.0, 0.05, 0.1, 0.4))
 	draw_arc(c, R_OUT[1] * grow + 16.0, 0, TAU, 72, Color(BLUE, 0.25), 1.0)
 	for i in items.size():
 		var it: Dictionary = items[i]
@@ -146,33 +146,34 @@ func _draw() -> void:
 		var r1: float = rr[1] * grow
 		var hot := i == _hover
 		var off: bool = it.get("locked", false) or not it.get("ready", true)
-		var fill := Color(0.03, 0.06, 0.11, 0.92)
-		if it.get("active", false):
-			fill = Color(0.12, 0.22, 0.36, 0.95)
+		var on: bool = it.get("active", false)
+		var fill := Color(UITheme.PANEL, 0.9)
+		if on:
+			fill = Color(UITheme.AMBER_DEEP, 0.94)
 		if hot:
-			fill = Color(0.95, 0.55, 0.15, 0.9) if not off else Color(0.25, 0.25, 0.28, 0.95)
+			fill = Color(0.13, 0.46, 0.68, 0.94) if not off else Color(0.1, 0.2, 0.28, 0.94)
 		var poly := _sector(c, r0, r1, sp.x, sp.y)
 		draw_colored_polygon(poly, fill)
 		# Cooldown: a darker sweep over the part still recharging.
 		var w: float = float(it.get("wait", 0.0))
 		if w > 0.0:
-			draw_colored_polygon(_sector(c, r0, r1, sp.x, lerpf(sp.x, sp.y, w)), Color(0, 0, 0, 0.55))
-		var edge := Color(1, 1, 1, 0.85) if hot else Color(BLUE, 0.55)
+			draw_colored_polygon(_sector(c, r0, r1, sp.x, lerpf(sp.x, sp.y, w)), Color(0, 0.03, 0.07, 0.6))
+		var edge := Color(UITheme.TEXT, 0.9) if hot else Color(UITheme.GOLD if on else UITheme.LINE, 0.55)
 		poly.append(poly[0])
 		draw_polyline(poly, edge, 2.0 if hot else 1.2, true)
-		# Chunky outer lip, Empire-at-War style.
-		draw_arc(c, r1 - 2.0, sp.x + 0.02, sp.y - 0.02, 12, Color(BLUE, 0.9) if not hot else Color.WHITE, 3.0)
+		# A brighter outer lip.
+		draw_arc(c, r1 - 2.0, sp.x + 0.02, sp.y - 0.02, 12, Color(UITheme.GOLD if on else UITheme.LINE, 0.9) if not hot else Color.WHITE, 3.0)
 		var mid := (sp.x + sp.y) * 0.5
 		var ic := c + Vector2(cos(mid), sin(mid)) * (r0 + r1) * 0.5
 		var s := 26.0 * grow
-		var col := Color(0.05, 0.05, 0.06) if hot and not off else (Color(1, 1, 1, 0.3) if off else Color(0.88, 0.93, 1.0))
+		var col := Color(UITheme.MUTED, 0.45) if off else UITheme.AMBER_TEXT if on else UITheme.TEXT
 		SpaceIcons.draw(self, "lock" if it.get("locked", false) else String(it.icon), Rect2(ic - Vector2(s, s) * 0.5, Vector2(s, s)), col, 2.0)
 		if it.get("wait_text", "") != "" and not it.get("locked", false):
-			_text(ic + Vector2(0, s * 0.5 + 9), String(it.wait_text), 10, Color(1, 0.85, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 60)
+			_text(ic + Vector2(0, s * 0.5 + 9), String(it.wait_text), 12, UITheme.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 60)
 	# Centre: the ship's name.
-	draw_circle(c, R_IN[0] * grow - 6.0, Color(0.02, 0.04, 0.08, 0.9))
-	draw_arc(c, R_IN[0] * grow - 6.0, 0, TAU, 48, Color(BLUE, 0.7), 2.0)
-	_text(c + Vector2(0, 4), title.to_upper(), 11, UITheme.ORANGE, HORIZONTAL_ALIGNMENT_CENTER, 96)
+	draw_circle(c, R_IN[0] * grow - 6.0, Color(UITheme.PANEL, 0.92))
+	draw_arc(c, R_IN[0] * grow - 6.0, 0, TAU, 48, Color(UITheme.LINE, 0.8), 2.0, true)
+	_text(c + Vector2(0, 5), title, 15, UITheme.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 96)
 	_info_box(c)
 
 
@@ -183,14 +184,9 @@ func _info_box(c: Vector2) -> void:
 	var w := 380.0
 	var pos := Vector2(clampf(c.x - w * 0.5, 8.0, size.x - w - 8.0), minf(c.y + R_OUT[1] + 24.0, size.y - 118.0))
 	var r := Rect2(pos, Vector2(w, 104))
-	draw_rect(r, Color(0.02, 0.035, 0.06, 0.95))
-	draw_rect(Rect2(r.position, Vector2(w, 4)), Color(BLUE, 0.95))
-	draw_rect(r, Color(BLUE, 0.6), false, 1.5)
-	# Icon tile on the left, like a unit card.
-	var tile := Rect2(pos + Vector2(10, 16), Vector2(52, 52))
-	draw_rect(tile, Color(0.06, 0.1, 0.16))
-	draw_rect(tile, Color(BLUE, 0.7), false, 1.0)
-	SpaceIcons.draw(self, String(it.icon), tile.grow(-10), Color(0.9, 0.95, 1.0), 2.0)
+	draw_style_box(UITheme.frame(Color(UITheme.PANEL, 0.95), UITheme.LINE), r)
+	var tile := Rect2(pos + Vector2(12, 14), Vector2(50, 50))
+	SpaceIcons.draw(self, String(it.icon), tile.grow(-6), UITheme.TEXT, 2.0)
 	var sub := String(it.get("kind", "Order"))
 	if it.get("locked", false):
 		sub += " · locked"
@@ -198,10 +194,10 @@ func _info_box(c: Vector2) -> void:
 		sub += " · recharging %s" % it.get("wait_text", "")
 	elif it.get("active", false):
 		sub += " · running"
-	_text(pos + Vector2(74, 30), "%s" % String(it.title).to_upper(), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 84)
-	_text(pos + Vector2(74, 48), sub, 11, UITheme.ORANGE, HORIZONTAL_ALIGNMENT_LEFT, w - 84)
+	_text(pos + Vector2(74, 27), String(it.title), 18, UITheme.TEXT, HORIZONTAL_ALIGNMENT_LEFT, w - 84)
+	_text(pos + Vector2(74, 45), sub, 13, UITheme.GOLD if it.get("active", false) else UITheme.MUTED, HORIZONTAL_ALIGNMENT_LEFT, w - 84)
 	var f := UITheme.font()
-	draw_multiline_string(f, pos + Vector2(74, 66), String(it.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, w - 84, 12, 3, Color(0.8, 0.86, 0.95))
+	draw_multiline_string(f, pos + Vector2(74, 64), String(it.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, w - 84, 14, 3, UITheme.TEXT)
 
 
 func _text(at: Vector2, t: String, sz: int, col: Color, align: HorizontalAlignment, width: float) -> void:

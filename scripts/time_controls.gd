@@ -8,6 +8,7 @@ extends PanelContainer
 ## space battle map.
 
 var plain := false          # set before it's added: no pane of its own (it sits in one)
+var brief := false          # ... and only the buttons: no turn and day (space battles)
 var _turn: Label
 var _day: Label
 var _bar: TextureProgressBar
@@ -15,6 +16,7 @@ var _play: Button
 var _speeds: Array[Button] = []
 var _next: Button
 var _tick := 0.0
+var _held := false
 
 
 func _ready() -> void:
@@ -28,6 +30,7 @@ func _ready() -> void:
 	info.add_theme_constant_override("separation", -1)
 	info.custom_minimum_size.x = 108
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.visible = not brief
 	row.add_child(info)
 	_turn = UITheme.title("Turn 1", 18)
 	info.add_child(_turn)
@@ -52,7 +55,9 @@ func _ready() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		row.add_child(b)
 		_speeds.append(b)
-	_next = UITheme.call_to(_btn("Next turn", func(): Game.next_turn(), "Run the clock fast to the next turn, then pause."))
+	_next = _btn("Next turn", func(): Game.next_turn(), "Run the clock fast to the next turn, then pause.")
+	if not brief:
+		UITheme.call_to(_next)
 	_next.custom_minimum_size = Vector2(96, 38)
 	row.add_child(_next)
 	Game.clock_changed.connect(_refresh)
@@ -86,6 +91,9 @@ func _refresh() -> void:
 	_day.add_theme_color_override("font_color", UITheme.GOLD if Game.is_paused() else UITheme.MUTED)
 	_bar.value = Prologue.wait_progress() if opening else Game.turn_progress()
 	_play.icon = UITheme.line_tex("play" if Game.is_paused() else "pause")
+	if brief and Game.is_paused() != _held:
+		_held = Game.is_paused()   # stopped: it's waiting for you
+		UITheme.call_to(_play, _held)
 	for i in _speeds.size():
 		var on: bool = not Game.is_paused() and Game.speed == i + 1
 		_speeds[i].add_theme_color_override("font_color", UITheme.GOLD if on else (UITheme.TEXT if Game.speed == i + 1 else UITheme.MUTED))

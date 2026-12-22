@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.67 (Dec 22): Blue hologram glass in space battles
+The last big piece of the UI Casper picked. The old boxes round the edge are gone, and the fight has the middle of the screen to itself.
+- **Your fleet stands down the left side:** every ship as a small blue hologram with her shields and hull, the squadrons that are out under them with a mark for each craft. Under the list, the ship you picked: her parts and her orders, the order she is on in amber.
+- **The picked ship wears her own health:** shields as a pale blue arc on her left, hull as a green one on her right.
+- **Her abilities are round buttons** in a shallow curve along the bottom, keys 1 to 9, with the time left on them while they cool down.
+- **Your goals sit at the top** in short words with a bar each, over a line that shows who is winning. Click one to look at it. Hunker's calls hang under them in amber.
+- **The flight deck opens on the right** when you pick a carrier: what she can launch, and a row for each bay. A squadron ready to go is amber.
+- **A round radar** bottom right (your ships point up, theirs down), three camera buttons beside it (film, circle a ship, back to the start) and the war's clock under it.
+- **Whoever is on the comm** stands bottom left as a hologram bust, and so does Hunker in his lessons.
+- **Picking and ordering are two clicks now:** the first picks a ship, the second opens the command wheel. A double click in the list takes you to her.
+- The defence planner has the same screen: your fleet left, the formation right.
+- The keys are no longer listed all the time: a short line shows for the first seconds of a battle, and when a click is waited for.
+- Mission fights on the ground name the man you came for (or the thing you guard), and droids that haven't noticed you say so.
+- On the ground the health bars sit just over each man's head now, lower when he is crouched, at any zoom.
+- For other code: everything on the glass is in `space_hud.gd` (`SpaceHud`), `fleet_pane.gd` and `ship_ring.gd`; `space_view.gd` keeps the ships, the mouse and what is drawn over them. A unit's `group` (a number) shows on her row.
+- Checked by test: 49 checks with real clicks on every button, list and key; the older tests of the 360 view; a battle fought to its end; the ship screen; a ground battle and back; every menu opened and closed; pictures of a battle, the wheel, the lesson, the planner and the end looked at.
+
 ## v0.66 (Dec 22): The clones take the lift
 Step three of the walking clones: the hangar, the reactor and the cockpit.
 - **They ride the lift.** The doors open, he steps in, turns round, they shut, and a few seconds later he walks out on the other deck. One man at a time. If he isn't in it yet you go first, and if you stand in the doorway he squeezes past.
