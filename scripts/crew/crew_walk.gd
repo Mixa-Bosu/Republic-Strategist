@@ -76,6 +76,7 @@ class Man:
 	var beat := 0              # his place in Uro's round of the rooms
 	var pad: Node3D
 	var foot: AudioStreamPlayer3D
+	var away := false          # he was off the ship
 	var via: Array = []        # stops on the way: the mess hall's counter
 	var next := {}             # where he's off to once he's packed up his meal
 	var meal: CrewMeal
@@ -173,6 +174,8 @@ func _find_men() -> void:
 					men.erase(id)
 				else:
 					m.rig = null
+					m.body = null
+					m.away = true
 			continue
 		if m == null:
 			m = Man.new()
@@ -182,16 +185,21 @@ func _find_men() -> void:
 			men[id] = m
 		if m.rig == rig:
 			continue
-		var fresh := m.rig == null or m.post.is_empty()
+		# (his old rig may be long gone: the room swaps them while you're down
+		# on a planet as well, and then its body went with it)
+		var was: CrewBody = m.body if is_instance_valid(m.body) else null
 		m.rig = rig
 		m.lit = 0
 		m.pad = null
 		m.foot = null
-		m.body = CrewBody.on_rig(rig, m.body)
-		if fresh:
+		m.body = CrewBody.on_rig(rig, was)
+		if m.post.is_empty():
 			_learn_post(m)
+		elif m.away:
+			_put(m, m.post)
 		else:
 			_dress(m)
+		m.away = false
 
 
 ## Alive, and not off the ship on an errand.

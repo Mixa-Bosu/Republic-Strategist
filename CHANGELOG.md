@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79.3 (Dec 22): The game no longer stops after a ground mission
+Casper: "I cant proceed after completing the ground mission i get these errors: Invalid type in function 'on_rig' ... (previously freed)".
+- **What it was.** When a clone's looks change while you're down on a planet (a promotion, new kit, somebody new aboard), the hub swaps his model for a new one. The walking clones still held on to the old model, which was gone by the time you came back, and the game stopped there. They now start fresh on the new one.
+- **They keep their own places** when that happens, and a man who has been off the ship goes back to his post first.
+- Checked: ten ground missions one after another (hub, landing, battle, report, hub), with men hurt, promoted and given new kit on the way: no errors, everybody in the right model at his own place, and walking about again after each. The same test on the old version stops with exactly this error.
+
 ## v0.79.2 (Dec 22): A hand on the trigger
 Casper, on the gunship ride: "can they hold the blaster a bit higher though their back hand is just a tad low its not even touching near the trigger".
 - **The trigger hand was low on the grip.** Every clone's fist sat round the middle of the DC-15S's pistol grip, which put his first finger two centimetres under the trigger guard. It now sits at the top of the grip, against the rifle's body: his middle finger under the guard and his first finger level with the trigger. That is every rifle in the game (battles and the ship too), not only the gunship's.
