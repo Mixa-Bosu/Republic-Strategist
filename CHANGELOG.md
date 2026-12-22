@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.93.1 (Dec 22): The medic bends his elbows
+Casper: "With the medic ability, his arms stretch out super straight can we make that look more natural."
+- **He gets close.** He used to stop up to 1.3 metres short of the man and reach for him with both arms locked. Now he steps in beside him, not in front of his rifle, and leans in until his elbows have their bend.
+- **Medkit:** one hand on the man's shoulder, the other goes to the pouch on his belt and puts a bacta patch on the wound. The same when the man crouches behind cover, and on himself.
+- **A man on the ground** (stabilise and Revive): he kneels over him and works with both hands, from a real recording.
+- **Revive:** the man gets up from where he lies. He used to pop up a metre away with his rifle held out in front of him.
+- **A slung rifle has a sling:** a strap over the shoulder, and the rifle hangs straight down from it, also while he drags somebody. An officer's pistol goes in its holster.
+- Pointing at something: the arm is no longer locked either.
+- For other code: `BodyLayer.hands[side]` takes a fourth entry that lays the palm flat on a point, `lean_in` lets his back follow his hands, `Fighter.get_up(view.lies(u))` puts a man back on his feet, `rig.slung = 1.0` hangs the rifle on its strap.
+- Checked: 160 random pairs on four worlds, no arm locked and nobody inside anything; whole fights on Ryloth, Mygeeto and Anaxes without errors.
+
 ## v0.93 (Dec 22): They feel how the war goes
 The last step of the walking clones (Casper: "Build it as drafted"), and his note that they "rotate shifts as we need 3 people awake at all times".
 - **After a win the mess hall fills up,** six men at a time instead of two, and they talk about the fight by name: who tripped over which droid, who made the hole. After a loss they keep to the bunks and say less. A battle in space has its own chat, down in the hangar.

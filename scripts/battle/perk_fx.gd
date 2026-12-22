@@ -696,6 +696,7 @@ func revive(u: Dictionary, what: Dictionary) -> float:
 		var old: Dictionary = _v._units[what.t.uid]
 		var at: Vector3 = old.node.position
 		var yaw: float = atan2(_v.v_of(u).position.x - at.x, _v.v_of(u).position.z - at.z)
+		var lie := _v.lies(what)
 		old.node.queue_free()
 		_v._add_unit(what)
 		var node := _v.v_of(what)
@@ -703,11 +704,13 @@ func revive(u: Dictionary, what: Dictionary) -> float:
 		node.rotation.y = yaw
 		var f := _v.fighter(what)
 		if f != null:
+			# He gets up from where he lies, and then goes back to his place.
 			f.place()
-			f.perform("rescue/pulled_up", 1.25)
-		_v._float_text(at + Vector3(0, 2.4, 0), "Back up", GREEN)
+			if f.get_up(lie) == 0.0:
+				f.perform("rescue/pulled_up", 1.25)
+		_v._float_text(node.position + Vector3(0, 2.4, 0), "Back up", GREEN)
 		_v.grunt(what, "relief", 0.0, 0.3))
-	return t + 1.6
+	return t + 2.4
 
 
 ## Somebody else is in its head for a moment.

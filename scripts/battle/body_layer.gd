@@ -25,8 +25,17 @@ var look_at = null
 
 ## Hands with something to do: "l" or "r" -> [a point in world space, how
 ## far it is there (0 to 1), how much it fidgets]. The rig's free hand types,
-## bandages, reaches out.
+## bandages, reaches out. A fourth entry lays the palm flat on the point
+## (TrooperRig.lay_hand): {fingers, palm: the ways they face (world space),
+## elbow, grip, item: a thing in his palm}.
 var hands := {}
+## 0 to 1: his back goes with his hands when they have far to reach, so that
+## his elbows stay bent (Casper, Dec 22: "his arms stretch out super straight").
+var lean_in := 0.0
+var _lean := 0.0
+var _lean_want := 0.0
+var _lean_way := Vector3.BACK    # where to (the rig's space)
+var _reached := 0.0              # the straighter of the arms at work, 0 to 1
 
 ## How far down he may bend his head to look (degrees; more when he has a man
 ## by the shoulders).
@@ -229,6 +238,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		for e in _back:
 			_turn(sk, e[0], Quaternion.IDENTITY.slerp(q, float(e[1])))
 
+	_lean_step(sk, to_rig, dt)
 	if _head != -1 and _look_w > 0.001 and w < 0.99:
 		if look_at != null:
 			var eye := to_rig * sk.get_bone_global_pose(_head).origin
@@ -262,6 +272,14 @@ func _process_modification_with_delta(delta: float) -> void:
 		var p: Vector3 = h[0]
 		if float(h[2]) > 0.0:
 			p += Vector3(sin(_time * 11.0), sin(_time * 17.0 + 1.0) * 0.7, sin(_time * 13.0 + 2.0)) * 0.03 * float(h[2])
+		if h.size() > 3 and rig is TrooperRig:
+			var how: Dictionary = h[3]
+			(rig as TrooperRig).lay_hand(s, p, how.fingers, how.palm, how.get("elbow", Vector3.ZERO), float(how.get("grip", 0.3)), -1.0, TrooperRig.ease(float(h[1])))
+			if how.get("item") != null and is_instance_valid(how.item):
+				(how.item as Node3D).global_transform = Transform3D(Basis.looking_at(how.palm, how.fingers), (rig as TrooperRig).palm_point(s) + (how.palm as Vector3).normalized() * 0.012)
+			if float(h[1]) > 0.5:
+				_reached = maxf(_reached, _straight(sk, up, fo, ha))
+			continue
 		var from := sk.get_bone_global_pose(ha).origin
 		var to := (sk.global_transform.affine_inverse() * p)
 		arm_to(sk, up, fo, ha, from.lerp(to, TrooperRig.ease(float(h[1]))), false)
@@ -269,6 +287,35 @@ func _process_modification_with_delta(delta: float) -> void:
 		_last.resize(sk.get_bone_count())
 		for i in sk.get_bone_count():
 			_last[i] = sk.get_bone_global_pose(i)
+
+
+const ARM_BENT := 0.84           # how much of an arm's length he likes to reach
+const LEAN_MOST := 0.7           # how far his back goes down (radians)
+
+## See `lean_in`: his back follows how straight his arms came out last time,
+## until the elbows have their bend.
+func _lean_step(sk: Skeleton3D, to_rig: Transform3D, dt: float) -> void:
+	_lean_want = clampf(_lean_want + (_reached - ARM_BENT) * 16.0 * dt, 0.0, LEAN_MOST) if lean_in > 0.2 else 0.0
+	_reached = 0.0
+	_lean = lerpf(_lean, _lean_want * lean_in, 1.0 - exp(-11.0 * dt))
+	if _lean < 0.004:
+		return
+	var way := Vector3.ZERO
+	for s in hands:
+		way += (rig.global_transform.affine_inverse() * (hands[s][0] as Vector3)) * Vector3(1, 0, 1)
+	if way.length() > 0.01:
+		_lean_way = way.normalized()
+	var axis := (to_rig.basis.orthonormalized().inverse() * Vector3.UP.cross(_lean_way)).normalized()
+	for e in _back:
+		_turn(sk, e[0], Quaternion(axis, _lean * float(e[1])))
+
+
+## How straight an arm is: 1 = locked.
+func _straight(sk: Skeleton3D, up: int, fo: int, ha: int) -> float:
+	var a := sk.get_bone_global_pose(up).origin
+	var b := sk.get_bone_global_pose(fo).origin
+	var c := sk.get_bone_global_pose(ha).origin
+	return a.distance_to(c) / maxf(a.distance_to(b) + b.distance_to(c), 0.000001)
 
 
 ## A bone's place in the skeleton as he was last seen (this layer's turns

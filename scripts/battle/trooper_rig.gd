@@ -159,8 +159,9 @@ var gun_rest = null
 ## Both hands are needed for something else: his rifle hangs at his side on
 ## its sling (0 in his hands, 1 on the sling; v0.78.2).
 var slung := 0.0
-const SLUNG_AT := Vector3(-0.22, 0.1, -0.01)       # from his chest: out to his right, up, back
-const SLUNG_WAY := Vector3(0.12, -1.0, -0.05)      # where the barrel points, against his chest
+const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
+const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
+var _sling: Array[MeshInstance3D] = []             # the strap it hangs by, in three straight bits
 ## Ground battles (v0.53): badly hurt, he limps; an officer carries a pistol.
 var hurt := false
 var sidearm := false
@@ -1691,6 +1692,17 @@ func bone_pos(key: String) -> Vector3:
 	return _sk.global_transform * _sk.get_bone_global_pose(_bone[key]).origin
 
 
+## Which way his chest faces (world space): up when he lies on his back.
+func chest_faces() -> Vector3:
+	if _sk == null or not _bone.has("chest"):
+		return global_transform.basis.z.normalized()
+	var i: int = _bone.chest
+	var turn := _sk.get_bone_global_pose(i).basis.orthonormalized() * _sk.get_bone_global_rest(i).basis.orthonormalized().inverse()
+	var b := _sk.global_transform.basis.orthonormalized()
+	var ahead := b.inverse() * global_transform.basis.orthonormalized() * Vector3.BACK
+	return b * (turn * ahead)
+
+
 ## Be in the story pose at once (cutscenes build a scene already under way).
 func snap_pose() -> void:
 	_w.pose = 1.0 if pose != "" else 0.0
@@ -1762,7 +1774,8 @@ func _place_gun() -> void:
 	if not _bone.has(g + "_hand") or not _bone.has(o + "_hand"):
 		return
 	var riding := pose == "strap" or pose == "act"
-	_gun.visible = (_w.pose < 0.5 or riding) and not (pose == "act" and act.get("gun_hide", false))
+	_gun.visible = (_w.pose < 0.5 or riding) and not (pose == "act" and act.get("gun_hide", false)) \
+			and not (sidearm and slung > 0.5)          # (a pistol goes in its holster)
 	if gun_rest != null:
 		_gun.transform = gun_rest
 		return
@@ -1835,12 +1848,43 @@ func _place_gun() -> void:
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		basis = Basis(basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), clampf(one_hand_w, 0.0, 1.0)))
 	_gun.transform = Transform3D(basis, grip - basis * _grip_at)
-	if slung > 0.001 and _bone.has("chest"):
+	if _sling.size() > 0:
+		for bit in _sling:
+			bit.visible = slung > 0.6 and _gun.visible
+	if slung > 0.001 and _bone.has("chest") and _bone.has("r_upper"):
 		var i: int = _bone.chest
 		var chest := (to_rig.basis * _sk.get_bone_global_pose(i).basis).orthonormalized() * (to_rig.basis * _sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
-		var hung := Basis.looking_at(chest * SLUNG_WAY.normalized(), chest * Vector3.LEFT)
-		var there := Transform3D(hung, to_rig * _sk.get_bone_global_pose(i).origin + chest * SLUNG_AT * (_height / 1.8) - hung * _grip_at)
+		# (Only which way he is turned: on its strap it hangs straight down,
+		# it is not glued to his back.)
+		var fore := chest * Vector3.BACK
+		var turned := Basis(Vector3.UP, atan2(fore.x, fore.z))
+		var k := _height / 1.8
+		var sh := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin
+		var hung := Basis.looking_at(turned * SLUNG_WAY.normalized(), turned * Vector3.LEFT)
+		var there := Transform3D(hung, sh + turned * SLUNG_AT * k - hung * _grip_at)
 		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
+		if slung > 0.6 and _gun.visible:
+			var top := sh + chest * Vector3(0.065, 0.095, -0.02) * k
+			_strap([_gun.transform * (_grip_at + Vector3(0, 0.05, 0.16) * k), top, sh + chest * Vector3(0.06, -0.03, 0.115) * k, _gun.transform * (_grip_at + Vector3(0, 0.03, -0.3) * k)])
+
+
+## The strap over his shoulder, through these points (his own space).
+func _strap(by: Array) -> void:
+	while _sling.size() < by.size() - 1:
+		var bit := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.032, 0.006, 1.0)
+		bit.mesh = box
+		bit.material_override = Models.mat(Color(0.07, 0.07, 0.075), 0.0, 0.9)
+		add_child(bit)
+		_sling.append(bit)
+	for i in _sling.size():
+		var a: Vector3 = by[i]
+		var b: Vector3 = by[i + 1]
+		var way := b - a
+		var up := Vector3.UP if absf(way.normalized().y) < 0.9 else Vector3.BACK
+		_sling[i].transform = Transform3D(Basis.looking_at(way, up) * Basis.from_scale(Vector3(1, 1, way.length() + 0.012)), (a + b) * 0.5)
+		_sling[i].visible = true
 
 
 ## Where his rifle would be in his hands, as he's posed now (his own space),

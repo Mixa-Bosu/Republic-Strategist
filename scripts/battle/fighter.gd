@@ -518,6 +518,226 @@ func work(at: Vector3, seconds: float, low := false, from = null, on_man := fals
 	return lead + 0.45
 
 
+const PATCH_FAR := 0.47              # from his feet to the near side of the man he sees to
+const PATCH_AT := 0.8                # when his hand is on the wound, seconds after he has got there
+const PATCH_LONG := 1.75
+
+## He sees to a man who is up, or down on one knee: in close beside him, a
+## hand on his shoulder, the other from the pouch at his belt to the wound
+## with a bacta patch. Returns how long until the patch is on (v0.88.2: his
+## arms used to reach out for the man as stiff as boards).
+func patch(other: Fighter) -> float:
+	if done or not clone or other == null or not (other.rig is TrooperRig):
+		return 0.0
+	var him: Vector3 = other.node.position
+	var low: bool = other.stance.kind == LOW and other.moves
+	var spot := _place_by(other)
+	var gap := Vector2(spot.x - node.position.x, spot.z - node.position.z).length()
+	var way := (him - spot) * Vector3(1, 0, 1)
+	var yaw := atan2(way.x, way.z)
+	var lead := _shift(spot, yaw, 0.35 + gap * 0.35, false)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
+	held = true
+	busy_hands = low
+	_dress(0.35)
+	var b: BodyLayer = rig.body
+	var me := rig as TrooperRig
+	b.look_down = 55.0
+	eyes_on = him + Vector3(0, 0.8 if low else 1.2, 0)
+	var ahead := way.normalized()
+	var left := Vector3(ahead.z, 0.0, -ahead.x)
+	var pad := _bacta()
+	var tw := view._tw()
+	tw.tween_interval(lead)
+	tw.tween_method(func(t: float):
+		if done or not is_instance_valid(other) or not is_instance_valid(other.rig):
+			b.hands.clear()
+			pad.visible = false
+			return
+		var on: TrooperRig = other.rig
+		# The near side of him, wherever he has shifted to.
+		var top := (on.bone_pos("l_upper") + on.bone_pos("r_upper")) * 0.5
+		var hips := on.bone_pos("pelvis")
+		var face := on.global_transform.basis.z.normalized()
+		var deep := 0.17 + 0.06 * absf(face.cross(ahead).y)
+		var off := 1.0 - smoothstep(PATCH_LONG - 0.35, PATCH_LONG, t)
+		var rock := 0.012 * sin((t - PATCH_AT) * 9.0) * smoothstep(PATCH_AT, PATCH_AT + 0.2, t) * off
+		b.lean_in = smoothstep(0.1, 0.5, t) * off
+		me.slung = smoothstep(0.0, 0.3, t) * off
+		# (One of them may stand higher, on a ramp: no reaching up or down for him.)
+		var mine := me.bone_pos("l_upper").y
+		var hold := top - ahead * (deep - 0.015) + left * 0.05 + Vector3(0, 0.085, 0)
+		hold.y = clampf(hold.y, mine - 0.12, mine + 0.14)
+		b.hands["l"] = [hold, smoothstep(0.05, 0.45, t) * off, 0.0,
+			{"fingers": (ahead + Vector3(0, -0.12, 0) - left * 0.2).normalized(), "palm": Vector3(0, -1, 0) + ahead * 0.25, "elbow": Vector3(0.75, -0.55, -0.1), "grip": 0.22}]
+		# The pouch on his right hip first, then the wound.
+		var belt := me.bone_pos("pelvis") - left * 0.2 + ahead * 0.06 + Vector3(0, 0.03, 0)
+		var wound := hips.lerp(top, 0.6) - ahead * (deep + 0.01 - rock) - left * 0.07
+		wound.y = clampf(wound.y, mine - 0.27, mine)
+		var k := smoothstep(0.42, PATCH_AT, t)
+		var at := belt.lerp(wound, k) - ahead * 0.05 * sin(k * PI)
+		var palm := (left * 0.8 + Vector3(0, -0.5, 0)).lerp(ahead, k).normalized()
+		var fingers := (ahead * 0.4 + Vector3(0, -0.9, 0)).lerp(left * 0.75 + Vector3(0, 0.65, 0), k).normalized()
+		b.hands["r"] = [at, smoothstep(0.0, 0.28, t) * off, 0.0,
+			{"fingers": fingers, "palm": palm, "elbow": Vector3(-0.85, -0.4, -0.3), "grip": lerpf(0.55, 0.15, k), "item": pad}]
+		pad.visible = t > 0.36 and t < PATCH_LONG - 0.35, 0.0, PATCH_LONG, PATCH_LONG)
+	tw.tween_callback(_hands_back)
+	return lead + PATCH_AT
+
+
+## He sees to himself: the rifle low in one hand, the other from his pouch to
+## his side with a bacta patch, and he looks at what he is doing.
+func patch_self() -> float:
+	if done or not clone:
+		return 0.3
+	held = true
+	var b: BodyLayer = rig.body
+	var me := rig as TrooperRig
+	var pad := _bacta()
+	b.look_down = 60.0
+	var tw := view._tw()
+	tw.tween_method(func(t: float):
+		if done:
+			b.hands.clear()
+			pad.visible = false
+			return
+		var face := node.global_transform.basis.z.normalized()
+		var left := Vector3(face.z, 0.0, -face.x)
+		var hips := me.bone_pos("pelvis")
+		var chest := me.bone_pos("chest")
+		var off := 1.0 - smoothstep(1.35, 1.7, t)
+		var k := smoothstep(0.4, 0.75, t)
+		var belt := hips + left * 0.17 + face * 0.1 + Vector3(0, 0.04, 0)
+		var wound := hips.lerp(chest, 0.5) + face * (0.165 + 0.01 * sin((t - 0.75) * 9.0) * k * off) - left * 0.06
+		eyes_on = belt.lerp(wound, k) + face * 0.25
+		b.hands["l"] = [belt.lerp(wound, k) + face * 0.06 * sin(k * PI), smoothstep(0.0, 0.3, t) * off, 0.0,
+			{"fingers": (face * 0.3 + Vector3(0, -0.95, 0)).lerp(-left + Vector3(0, 0.1, 0), k).normalized(), "palm": (-left * 0.7 - face * 0.7).lerp(-face, k).normalized(),
+				"elbow": Vector3(0.9, -0.3, 0.1), "grip": lerpf(0.5, 0.15, k), "item": pad}]
+		if not me.sidearm:
+			me.one_hand = Vector3(-0.12, -0.72, 0.6)
+			me.one_hand_w = smoothstep(0.0, 0.25, t) * off
+		pad.visible = t > 0.34 and t < 1.35, 0.0, 1.7, 1.7)
+	tw.tween_callback(func():
+		me.one_hand_w = 0.0
+		_hands_back())
+	return 0.75
+
+
+## Back on his feet from where he lies (BattleView.lies), and then to his
+## place. Returns how long until he stands.
+func get_up(lie: Dictionary) -> float:
+	var clip: String = "rescue/up_from_back" if lie.get("back", true) else "rescue/up_from_front"
+	if lie.is_empty() or done or not clone or not (rig as TrooperRig).has_clip(clip):
+		return 0.0
+	held = true
+	flat = true
+	_job = {}
+	# (His hips are LYING metres ahead of the figure's own middle when either
+	# clip starts; his head lies behind him in the one and ahead in the other.)
+	_yaw = float(lie.head) + (PI if lie.back else -0.17)
+	node.rotation.y = _yaw
+	var at: Vector3 = (lie.hips as Vector3) - Vector3(sin(_yaw), 0, cos(_yaw)) * LYING
+	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	_plan = node.position
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
+	(rig as TrooperRig).gesture(clip, 0.0, UP_SPEED)
+	var time: float = ((rig as TrooperRig)._player.current_animation_length - 0.35) / UP_SPEED
+	view.after(time, func():
+		if flat and not done:
+			flat = false
+			held = false
+			settle())
+	return time
+
+const LYING := 0.08
+
+
+## Where to stand to see to him: near, on the side he comes from, not in
+## front of the man's rifle, and where there is room.
+func _place_by(other: Fighter) -> Vector3:
+	var him: Vector3 = other.node.position
+	var way := (node.position - him) * Vector3(1, 0, 1)
+	var from := atan2(way.x, way.z)
+	var face := other.node.rotation.y
+	var best := node.position
+	var least := INF
+	for i in 16:
+		var a := from + TAU * i / 16.0
+		var side := absf(sin(a - face))
+		var p := him + Vector3(sin(a), 0, cos(a)) * (PATCH_FAR + 0.17 + 0.06 * side)
+		p.y = view.ground_height(p.x, p.z)
+		var cost := absf(angle_difference(from, a)) + 1.6 * maxf(0.0, cos(a - face) - 0.35)
+		if cost >= least or not view.open_ground(p) or view.solid != null and view.solid.touches(p, 0.2):
+			continue
+		if view.solid != null and not view.solid.between(node.position + Vector3(0, 0.9, 0), p + Vector3(0, 0.9, 0)).is_empty():
+			cost += 2.0
+			if cost >= least:
+				continue
+		best = p
+		least = cost
+	return best
+
+
+## A bacta patch, for his palm.
+func _bacta() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.075, 0.1, 0.014)
+	m.mesh = box
+	m.material_override = Models.glow(Color("7dffb0"), 0.7)
+	m.visible = false
+	view._fx.add_child(m)
+	view.after(6.0, func(): if is_instance_valid(m): m.queue_free())
+	return m
+
+
+## Whatever his hands were at is over: his rifle back in them.
+func _hands_back() -> void:
+	if not is_instance_valid(rig):
+		return
+	var b: BodyLayer = rig.body
+	b.hands.clear()
+	b.lean_in = 0.0
+	b.look_down = BodyLayer.LOOK_PITCH
+	if clone:
+		(rig as TrooperRig).slung = 0.0
+	eyes_on = null
+	held = false
+	busy_hands = false
+	settle()
+
+
+const TEND_CLIP := "life/fixing"
+const TEND_FAR := 0.52               # from his feet to the middle of the man on the ground
+
+## Down on a knee over a man on the ground, both hands at work on him.
+## `spot`: where to kneel. Returns how long until he is at it, or -1.0.
+func tend(at: Vector3, spot: Vector3, seconds: float) -> float:
+	if done or not clone or not (rig as TrooperRig).has_clip(TEND_CLIP):
+		return -1.0
+	var yaw := atan2(at.x - spot.x, at.z - spot.z)
+	spot.y = view.ground_height(spot.x, spot.z)
+	var gap := Vector2(spot.x - node.position.x, spot.z - node.position.z).length()
+	var lead := _shift(spot, yaw, 0.3 + gap * 0.35, false)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
+	held = true
+	var me := rig as TrooperRig
+	rig.body.look_down = 60.0
+	eyes_on = at
+	var pace := 1.25
+	var down := 1.1 / pace
+	var tw := view._tw()
+	tw.tween_interval(lead)
+	tw.tween_callback(func(): if not done: me.gesture(TEND_CLIP, 0.22, pace, 0.1, 1.2 + seconds * pace + 0.3))
+	tw.tween_method(func(k: float): me.slung = k, 0.0, 1.0, 0.35)
+	tw.tween_interval(maxf(0.0, down + seconds - 0.35))
+	tw.tween_callback(func(): if not done: me.gesture(TEND_CLIP, 0.25, 1.15, 5.05, 6.1))
+	tw.tween_interval(0.55)
+	tw.tween_method(func(k: float): me.slung = k, 1.0, 0.0, 0.35)
+	tw.tween_callback(_hands_back)
+	return lead + down
+
+
 ## He looks at something for a while and nowhere else.
 func mind(at: Vector3, seconds: float, down := 48.0) -> void:
 	if done or not moves or eyes_on != null:
@@ -551,7 +771,7 @@ func point(at: Vector3, wave := false) -> float:
 		var dir := (at - sh).normalized()
 		if wave:
 			dir = (dir + Vector3(0, 0.55 + 0.5 * sin(t * TAU * 2.0), 0)).normalized()
-		b.hands["l"] = [sh + dir * 0.62, w, 0.0]
+		b.hands["l"] = [sh + dir * 0.52, w, 0.0]
 		(rig as TrooperRig).one_hand = Vector3(-0.1, -0.55, 0.8)
 		(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.95)
 	tw.tween_callback(func():
@@ -872,7 +1092,7 @@ func _dress(blend: float) -> void:
 	var pistol: bool = clone and (rig as TrooperRig).sidearm
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
-		c = "pistol/kneel"
+		c = "pistol/kneel" if pistol else "idle_crouching"
 	elif not target.is_empty():
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif stance.kind == HIGH and clone:

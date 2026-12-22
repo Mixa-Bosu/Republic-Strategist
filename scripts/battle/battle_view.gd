@@ -2191,13 +2191,9 @@ func heal(target: Dictionary, u := {}, n := 3) -> float:
 	var t := 0.0
 	var f := fighter(u) if not u.is_empty() else null
 	if f != null and is_same(u, target):
-		# His own: eyes down on the pouch at his belt.
-		gesture(u, "melee/to_belt", 1.1)
-		var ahead: Vector3 = v.node.global_transform.basis.z.normalized()
-		f.mind(v.node.position + ahead * 0.42 + Vector3(0, 0.95, 0), 1.3, 55.0)
-		t = 0.5
+		t = f.patch_self()
 	elif f != null:
-		t = f.work(hit_place(target) + Vector3(0, -0.1, 0), 0.9, fighter(target) != null and fighter(target).stance.kind == Fighter.LOW, null, true) + 0.3
+		t = f.patch(fighter(target))
 		# The other holds still for it and looks at him.
 		var tf := fighter(target)
 		if tf != null and tf.target.is_empty():
@@ -2207,11 +2203,25 @@ func heal(target: Dictionary, u := {}, n := 3) -> float:
 		fx.glow_up(at, Color("7dffb0"))
 		_float_text(v.node.position + Vector3(0, 2.2, 0), "+%d" % n, Color("6fd36f")))
 	grunt(target, "relief", 0.0, t + 0.2)
-	return t + 0.7
+	return t + 0.9
 
 
 func v_of(u: Dictionary) -> Node3D:
 	return _units[u.t.uid].node
+
+
+## How a man on the ground lies: {hips: on the ground, head: which way it
+## lies (radians), back: on his back}. {} if he has no skeleton to tell by.
+func lies(u: Dictionary) -> Dictionary:
+	var tr := _units[u.t.uid].rig as TrooperRig
+	if tr == null or not tr.is_animated():
+		return {}
+	var limp = tr.body.limp if tr.body != null else null
+	if limp != null:
+		return {"hips": limp.at, "head": float(limp.head), "back": true}
+	var hips := tr.bone_pos("pelvis")
+	var way := tr.bone_pos("head") - hips
+	return {"hips": Vector3(hips.x, ground_height(hips.x, hips.z), hips.z), "head": atan2(way.x, way.z), "back": tr.chest_faces().y > 0.0}
 
 
 ## Down on a knee beside a man who is bleeding. Returns how long it takes.
@@ -2233,13 +2243,15 @@ func tend(u: Dictionary, down: Dictionary) -> float:
 			var belly := hips + way * 0.22
 			var me: Vector3 = _units[u.t.uid].node.position * flat
 			for k in [1.0, -1.0]:
-				var p := belly + Vector3(way.z, 0, -way.x) * 0.66 * float(k)
+				var p := belly + Vector3(way.z, 0, -way.x) * Fighter.TEND_FAR * float(k)
 				if open_ground(p) and (spot == null or p.distance_to(me) < (spot as Vector3).distance_to(me)):
 					spot = p
 			at = belly + Vector3(0, ground_height(belly.x, belly.z) + 0.27, 0)
-	var t := f.work(at, 1.1, true, spot)
-	after(t + 0.7, func(): fx.glow_up(at, Color("7dffb0")))
-	return t + 1.1
+	var t := f.tend(at, spot, 1.5) if spot != null else -1.0
+	if t < 0.0:
+		t = f.work(at, 1.1, true, spot)
+	after(t + 0.9, func(): fx.glow_up(at, Color("7dffb0")))
+	return t + 1.5
 
 
 ## What the mission marks on the field (Mission.marks), its charges, its
