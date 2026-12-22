@@ -1,0 +1,53 @@
+# Your first memory back, right after Cider's full scan (v0.96). Casper (Dec
+# 22): "you will have some experimenting done on you which will jog old
+# memories, your time as a Coruscant Guard trooper beforehand will come back
+# to you and this is how you unlock it" (Military Police), and the one doing
+# the experiments is "Cider, testing the chip". Played by memories.gd. The
+# words are placeholders for Casper to write over.
+[bg mixoo_corridor cut]
+[music stop]
+[sfx room_hum -6]
+[wait 0.6]
+You get as far as the corridor.
+[flash white 0.4]
+[tint red 0.16]
+[shake 5 0.3]
+The pain comes first. Then the corridor doubles, slides apart, and there is rain in it.
+[flash white 0.9]
+[bg memory_street 1.2]
+[zoom 1.12 16 center]
+[wait 0.8]
+A street, a long way down. No sky. Signs humming in the wet.
+Red on your shoulders. Your own hands, years younger, and a crowd that doesn't want to go home.
+"Move along, please. Nothing to see here. Move along."
+You know where to stand so that nobody gets behind you. You know which of them is going to run, before he does.
+He runs.
+[flash white 0.8]
+[bg mixoo_medbay 0.8]
+[wait 0.4]
+[show cider neutral right fade]
+Cider: Sir? Sir. You were in the corridor, telling the wall to move along.
+? What do you tell him?
+- "I was in the Coruscant Guard." -> guard
+- "How long was I gone?" -> long
+
+[label guard]
+[set memory_guard guard]
+Cider: The Guard? Red paint, lower levels, all that? You never said, sir.
+You: I didn't know.
+[jump on]
+
+[label long]
+[set memory_guard long]
+Cider: Half a minute. Long enough to scare Marker. Where were you?
+You: Coruscant. The lower levels. I was in the Guard.
+[jump on]
+
+[label on]
+Cider: That'll be my scanner. The chip's wired into everything you remember, and I've just had a light on all of it. Something's come loose.
+Cider: If any more of it comes back, sir, you tell me first.
+[hide cider fade]
+[zoom 1.06 8 center]
+It hasn't gone away again. How to read a street. How to move a crowd. How to put a man down without hurting him.
+You could teach it.
+[end]

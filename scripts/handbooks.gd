@@ -10,7 +10,8 @@ extends RefCounted
 ## kamino can only be that class".
 ##
 ##   ask      whoever wrote the book gives it to you when you ask him about it
-##            (weave() puts the question into any ordinary talk with him)
+##            (weave() puts the question into any ordinary talk with him). The
+##            91st Headhunters send theirs once you've fought beside them
 ##   hand in  at Pte Vale's research table, Classes tab: he studies one book at
 ##            a time, beside the ship projects, for nothing but time
 ##   known    the crew can train your men in it (Training), and its armour is in
@@ -22,15 +23,16 @@ extends RefCounted
 ## State: Game.handbooks {got: {class: turn}, known: {class: turn},
 ## study: {id, started, ends}} (saved). A book is called by its first class.
 ##
-## Casper's own: Hunker's. Who teaches the rest, their titles and their words
-## are ours, for him to change.
+## Who teaches what is Casper's (Dec 22, his list). The books' titles and
+## everybody's words are ours, for him to change. What no book opens is in
+## OTHERS: your own memories, and the trades nobody can teach yet.
 
 const FREE := ["infantry"]
 ## Best of the best: only a clone of this rank or higher can train for these
 ## ("Only give it to men who've earned their stripes").
 const PICKED_MEN := {"arc": "sergeant", "commando": "sergeant"}
 
-## who: the crew id. opens: the classes. hours: study time on the war's clock.
+## who: the crew id (gift: the regiment that sends it instead). opens: the classes. hours: study time on the war's clock.
 ## after: a gate in ready(): until then he answers with `no` and keeps it, and
 ## the Classes tab says `wait`. vale: what Vale says when you hand it in.
 const BOOKS := {
@@ -54,16 +56,6 @@ const BOOKS := {
 			"Doc Lancet's notes. The Bastion's chief medic. Everything he taught me is in here, and a few things he only wrote down.",
 			"Take it to the research table. I'd sleep better if I wasn't the only one who knows it."],
 		"reply": "\"You won't be, Cider.\""},
-	"spotter": {"who": "finch", "opens": ["spotter"], "hours": 2.0, "title": "Things I Have Seen, Volume Four",
-		"about": "Every droid Finch ever spotted, and what gave it away. Volumes one to three are mostly birds.",
-		"vale": "There's a bird drawn on every page, sir. I'll file those separately.",
-		"topic": "spotting",
-		"ask": "\"How do you spot so well, Finch?\"",
-		"say": ["I write it all down, sir! Every droid, every angle, and what gave it away.",
-			"*He pulls a thick notebook out of his belt pouch. Then another one. Then he puts one back.",
-			"That's volume four. One to three are mostly birds.",
-			"The research table can have it, sir. It'll make a spotter out of anybody with eyes."],
-		"reply": "\"I'll look out for volume five.\""},
 	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 2.0, "title": "Wait",
 		"about": "Marker's notebook. Distances, wind, and what he did wrong. That's the whole title.",
 		"vale": "It's mostly numbers, sir. I like it very much.",
@@ -84,36 +76,16 @@ const BOOKS := {
 			"Every call sign, every channel, and what each beep means. If it beeps, it's in there.",
 			"Drop it at the research table. Tell Vale that page sixty is a stew stain. It's the clanker's fault."],
 		"reply": "\"I'll tell him.\""},
-	"mp": {"who": "vale", "opens": ["mp"], "hours": 2.0, "title": "GAR Regulations, Annotated",
-		"about": "Volume one of six, with two hundred paper tabs. Vale has notes on the notes.",
-		"vale": "Thank you, sir. I'll read it as if for the first time.",
-		"topic": "Military Police",
-		"ask": "\"Do we have any Military Police?\"",
-		"say": ["Not yet, sir. I have been waiting for someone to ask.",
-			"*He takes out a very thick book. It has two hundred paper tabs in it.",
-			"The Regulations, with my notes. Volume one of six.",
-			"Please hand it in at the research table, sir. I know that I am the research table. There is still a form."],
-		"reply": "\"Of course there is.\""},
-	"recon": {"who": "tessek", "opens": ["recon", "arf"], "hours": 3.0, "title": "Scouting, by What's Left of 212th",
-		"about": "Hand-drawn maps from Soi's old platoon, with notes down every edge. Recon on foot, ARF on the walkers.",
+	"recon": {"who": "tessek", "opens": ["recon"], "hours": 3.0, "title": "Scouting, by What's Left of 212th",
+		"about": "Hand-drawn maps from Soi's old platoon, with notes down every edge. How to look, and how to come home.",
 		"vale": "These maps contradict each other in nine places, sir. I'll find out which nine.",
 		"topic": "scouting",
 		"ask": "\"What did your scouts do in the 212th?\"",
 		"say": ["Went ahead of everyone else, sir, and came back. Coming back's the hard part.",
 			"*He hands you a bundle of hand-drawn maps. There are notes down every edge, in a lot of different hands.",
-			"My old platoon's. Recon on foot, ARF on the walkers. We all added to it.",
+			"My old platoon's. Where to lie, what to look for, when to run. We all added to it.",
 			"Let the research table have it, sir. I'd like somebody to use it."],
 		"reply": "\"Somebody will.\""},
-	"riot": {"who": "crowe", "opens": ["riot"], "hours": 2.0, "title": "Stand Behind It",
-		"about": "The whole riot shield manual on one folded leaflet. Crowe added the drawings.",
-		"vale": "It's one page, sir. I'll read it twice.",
-		"topic": "riot shields",
-		"ask": "\"Ever used a riot shield, Crowe?\"",
-		"say": ["Brig duty on the Bastion, sir. Best job I ever had. You stand behind it. Things bounce off.",
-			"*He pulls a folded leaflet out of his boot.",
-			"That's the whole manual, that. I added the drawings. The stick man's me.",
-			"The research table's welcome to it. Took me four months to read."],
-		"reply": "\"It's one page, Crowe.\""},
 	"ordnance": {"who": "torque", "opens": ["ordnance"], "hours": 2.0, "title": "What Goes Bang",
 		"about": "What goes bang, how big, and how far back to stand. The last few pages are missing.",
 		"vale": "It smells of smoke, sir. I'll read it at arm's length.",
@@ -124,16 +96,10 @@ const BOOKS := {
 			"What goes bang, how big, and how far back to stand. Last page is the hatch on your transport.",
 			"Don't mind the missing bit, sir. That was research. The table can have the rest."],
 		"reply": "\"How far back did you stand?\""},
-	"barc": {"who": "looker", "opens": ["barc"], "hours": 3.0, "title": "Speed, and How to Wear It",
-		"about": "The BARC rider's manual, with Looker's notes on cornering, jumping and keeping a kama out of the engine.",
-		"vale": "There are four pictures of Lieutenant Looker in this, sir. The manual starts on page nine.",
-		"topic": "speeder bikes",
-		"ask": "\"Is it true you rode speeder bikes?\"",
-		"say": ["Is it TRUE? Commander, I was the best-looking rider on the whole BARC course.",
-			"*He hands you a slim folder. His own picture is on the front.",
-			"The rider's manual, with my notes. Cornering, jumping, and how to keep your kama out of the engine.",
-			"The research table may borrow it. Tell Vale the picture stays on."],
-		"reply": "\"I'll pass it on, Lieutenant.\""},
+	"arf": {"gift": "91st", "opens": ["arf", "barc"], "hours": 3.0, "title": "Sit Down, Hold On",
+		"about": "The 91st Headhunters' riding manual. Walkers in the front half, speeder bikes in the back.",
+		"wait": "The 91st Headhunters teach it. You haven't met them yet.",
+		"vale": "There is a squashed bug on page twelve, sir. I have logged it."},
 	"arc": {"who": "rook", "opens": ["arc"], "hours": 6.0, "title": "Eleven Hands",
 		"about": "Rook's old squad wrote a part each. Eleven kinds of handwriting. He wants it back.",
 		"vale": "I'll wear gloves, sir. And I'll give it back to the Lieutenant myself.",
@@ -148,21 +114,22 @@ const BOOKS := {
 			"I was going to leave it in my locker till I died.",
 			"...Somebody should use it. Only give it to men who've earned their stripes. And sir. I want it back."],
 		"reply": "\"You'll have it back, Rook.\""},
-	"commando": {"who": "uro", "opens": ["commando"], "hours": 6.0, "title": "Quiet Work",
-		"about": "Captain Uro's black folder. Quiet entries, night drops, and getting out again.",
-		"vale": "Straight under C, sir. ...Not under C, sir.",
-		"topic": "commando training",
-		"after": "uro", "wait": "Capt Uro only hands it to people he has fought beside. Take him along on a mission first.",
-		"ask": "\"Could you train commandos, Captain?\"",
-		"no": ["I could, sir. But I don't hand that to anyone I haven't fought beside.",
-			"Nothing personal. Take me along on something hard. Then ask me again."],
-		"say": ["You kept your head down there, sir. So did the men.",
-			"*He hands you a thin black folder with nothing written on it.",
-			"Quiet entries, night drops, and getting out again. The paratroop drills are at the back.",
-			"Give it to Vale. He'll want to file it under C. Don't let him."],
-		"reply": "\"Understood, Captain.\""},
 }
-const ORDER := ["pilot", "medic", "spotter", "sniper", "signaller", "mp", "ordnance", "riot", "recon", "barc", "arc", "commando"]
+## Classes no book opens. memory: you knew the trade yourself, before the chip
+## (Casper, Dec 22: "your time as a Coruscant Guard trooper beforehand will
+## come back to you and this is how you unlock it"), and it's open the moment
+## you remember it (memories.gd). none: nobody to learn it from yet (Casper on
+## the spotter: "we will find someone else hold on this for now", on the
+## commando: "we will have our commandos join later so leave this blank").
+const OTHERS := {
+	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat",
+		"about": "Coruscant, a long way down, in the rain. How to read a street and move a crowd along."},
+	"riot": {"memory": "shields", "opens": ["riot"], "title": "The line",
+		"about": "Shields locked edge to edge on the Senate steps. How to stand still while things bounce off."},
+	"spotter": {"none": true, "opens": ["spotter"], "title": "Spotter", "about": ""},
+	"commando": {"none": true, "opens": ["commando"], "title": "Commando", "about": ""},
+}
+const ORDER := ["pilot", "medic", "sniper", "signaller", "ordnance", "recon", "arf", "arc", "mp", "riot", "spotter", "commando"]
 
 ## Which class opens a kit and a paint, whatever the regiment. A kit that
 ## isn't here is open to everyone (the trooper's).
@@ -191,12 +158,28 @@ static func known_list() -> Array:
 	return Classes.ORDER.filter(func(c): return known(c))
 
 
-## The book that opens a class ("" = none needed).
-static func book_of(cls: String) -> String:
-	for id in BOOKS:
-		if cls in BOOKS[id].opens:
+## What opens a class: a line of BOOKS or of OTHERS ("" = none needed).
+static func way_of(cls: String) -> String:
+	for id in ORDER:
+		if cls in info(id).opens:
 			return id
 	return ""
+
+
+static func info(id: String) -> Dictionary:
+	return BOOKS.get(id, OTHERS.get(id, {}))
+
+
+## The book that opens a class ("" = no book does).
+static func book_of(cls: String) -> String:
+	var id := way_of(cls)
+	return id if BOOKS.has(id) else ""
+
+
+## Whose book it is: "Sgt Hunker", "the 91st".
+static func owner(id: String) -> String:
+	var b: Dictionary = BOOKS[id]
+	return "the " + String(b.gift) if b.has("gift") else Cast.short_of(b.who)
 
 
 ## You have the book, and it hasn't been handed in.
@@ -205,7 +188,7 @@ static func holding(id: String) -> bool:
 
 
 static func done(id: String) -> bool:
-	return _s().known.has(id)
+	return info(id).opens.all(func(c): return known(c))
 
 
 static func held() -> Array:
@@ -246,8 +229,8 @@ static func armour_words(id: String) -> String:
 			return "the 77th's ARC armour"
 		"recon":
 			return "the 77th's ARF armour"
-		"barc":
-			return "the 77th's BARC armour"
+		"arf":
+			return "the 77th's ARF and BARC armour"
 		"pilot":
 			return "the 77th's pilot armour"
 		"ordnance":
@@ -267,16 +250,13 @@ static func ready(id: String) -> bool:
 		"rook":
 			# Once he has told you about the eleven men he lost (Talks "Eleven names").
 			return Game.story.get("done", {}).has("rook_2")
-		"uro":
-			# Once he has been on a mission with you (Cast.ALONG).
-			return Game.flags.get("uro_along", false) or Game.flags.get("496th", false) or Game.flags.has("ember_captain")
 	return true
 
 
 ## The book this man still has to give ("" = none).
 static func from(who: String) -> String:
-	for id in ORDER:
-		if BOOKS[id].who == who and not _s().got.has(id) and not done(id):
+	for id in BOOKS:
+		if String(BOOKS[id].get("who", "")) == who and not _s().got.has(id) and not done(id):
 			return id
 	return ""
 
@@ -314,19 +294,22 @@ static func weave(talk: Dictionary, who: String) -> Dictionary:
 
 
 static func take(id: String) -> void:
-	if _s().got.has(id) or not BOOKS.has(id):
+	if not BOOKS.has(id) or _s().got.has(id) or done(id):
 		return
 	_s().got[id] = Game.turn
-	Game._log("%s gave you his handbook, \"%s\". Take it to the research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
+	if BOOKS[id].has("gift"):
+		Game._log("The %s sent their handbook along, \"%s\". Take it to the research table." % [BOOKS[id].gift, BOOKS[id].title])
+	else:
+		Game._log("%s gave you his handbook, \"%s\". Take it to the research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
 	Game.queue_save()
 	Game.changed.emit()
 
 
 ## He's gone, and you never asked him: it was in his locker.
 static func _from_lockers() -> bool:
-	for id in ORDER:
-		var who := String(BOOKS[id].who)
-		if not _s().got.has(id) and not done(id) and Game.cast_dead(who):
+	for id in BOOKS:
+		var who := String(BOOKS[id].get("who", ""))
+		if who != "" and not _s().got.has(id) and not done(id) and Game.cast_dead(who):
 			_s().got[id] = Game.turn
 			Game._report("%s's handbook was in his locker: \"%s\". The research table can still use it." % [Cast.info(who).short, BOOKS[id].title],
 				"book_left", {"name": String(Cast.info(who).short), "book": String(BOOKS[id].title)})
@@ -362,7 +345,7 @@ static func problem(id: String) -> String:
 	if studying() == id:
 		return "Vale is reading it."
 	if not _s().got.has(id):
-		return hint(BOOKS[id].opens[0])
+		return hint(info(id).opens.filter(func(c): return not known(c))[0])
 	if studying() != "":
 		return "Vale is still reading \"%s\". One book at a time." % BOOKS[studying()].title
 	return ""
@@ -382,14 +365,20 @@ static func hand_in(id: String) -> String:
 
 ## How to get a class you don't have, in one line.
 static func hint(cls: String) -> String:
-	var id := book_of(cls)
+	var id := way_of(cls)
 	if id == "" or known(cls):
 		return ""
+	if OTHERS.has(id):
+		if OTHERS[id].has("memory"):
+			return Memories.hint(String(OTHERS[id].memory))
+		return "Nobody aboard can teach it yet."
 	var b: Dictionary = BOOKS[id]
 	if holding(id):
 		return "You have the handbook. Hand it in at the research table."
 	if studying() == id:
 		return "Vale is reading the handbook."
+	if b.has("gift"):
+		return String(b.wait)
 	if not Cast.known(b.who):
 		return "Somebody aboard can teach it. Talk to the crew."
 	if not ready(id):
@@ -410,16 +399,37 @@ static func tick(now: float) -> bool:
 
 
 static func names(id: String) -> String:
-	return " and ".join(BOOKS[id].opens.map(func(c): return String(Classes.info(c).name)))
+	return " and ".join(info(id).opens.map(func(c): return String(Classes.info(c).name)))
 
 
 ## The class is yours.
 static func open(id: String, quiet := false) -> void:
-	for c in BOOKS[id].opens:
-		_s().known[c] = Game.turn
-	_s().got[id] = _s().got.get(id, Game.turn)
+	for c in info(id).opens:
+		_s().known[c] = _s().known.get(c, Game.turn)
+	if BOOKS.has(id):
+		_s().got[id] = _s().got.get(id, Game.turn)
 	if quiet:
 		return
 	var wear := armour_words(id)
-	var what := (wear.substr(0, 1).to_upper() + wear.substr(1) + (" is in the lockers." if id != "commando" else " are in the lockers.")) if wear != "" else "The crew can train your men in it now."
+	var what := (wear.substr(0, 1).to_upper() + wear.substr(1) + " is in the lockers.") if wear != "" else "The crew can train your men in it now."
+	if OTHERS.has(id):
+		# (nobody to read it: it's in your own head)
+		Game._report("Class unlocked: %s. %s" % [names(id), what], "class_back", {"cls": names(id), "what": what})
+		return
 	Game._report("Class unlocked: %s. %s" % [names(id), what], "class_open", {"cls": names(id), "book": String(BOOKS[id].title), "what": what})
+
+
+## A campaign was loaded. Until v0.96 Finch, Vale, Crowe, Looker and Uro had
+## books of their own: whoever handed one of those over keeps what was in it.
+static func sync() -> void:
+	var old: String = studying()
+	if old != "" and not BOOKS.has(old):
+		_s().study = {}
+	for id in _s().got.keys():
+		if BOOKS.has(id):
+			continue
+		_s().got.erase(id)
+		if Classes.CLASSES.has(id) and not known(id):
+			_s().known[id] = Game.turn
+	if Game.flags.get(String(Regiments.STORY["91"]), false):
+		take("arf")   # (you met them before they had a book to send)

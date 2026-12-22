@@ -456,7 +456,7 @@ func _branch_tabs() -> void:
 		_branch = "classes"
 		_rebuild())
 	cb.flat = true
-	cb.set_meta("help", "The crew's handbooks. Hand one in, Vale reads it, and you unlock the class and its armour.")
+	cb.set_meta("help", "How to unlock every class. Most come from a handbook: hand it in, Vale reads it, and the class and its armour are yours.")
 	UITheme.tab_style(cb, _branch == "classes")
 	if _branch != "classes" and Handbooks.studying() == "" and not Handbooks.held().is_empty():
 		cb.add_theme_color_override("font_color", UITheme.GOLD)   # (a book to hand in)
@@ -595,13 +595,20 @@ func _classes_page() -> void:
 
 ## [short line, colour] for a book's card.
 func _book_state(id: String) -> Array:
-	var b: Dictionary = Handbooks.BOOKS[id]
+	var b := Handbooks.info(id)
 	if Handbooks.done(id):
-		return ["Unlocked", UITheme.GREEN]
+		return ["Remembered" if b.has("memory") else "Unlocked", UITheme.GREEN]
+	if b.has("none"):
+		return ["Nobody to teach it yet", UITheme.MUTED]
+	if b.has("memory"):
+		var due := Memories.asking() and Handbooks.hint(b.opens[0]) != Memories.hint("guard")
+		return ["Talk to %s" % Cast.short_of(Memories.doctor()) if due else "Something you knew once", UITheme.GOLD if due else UITheme.MUTED]
 	if Handbooks.studying() == id:
 		return ["Vale is reading it", UITheme.GOLD]
 	if Handbooks.holding(id):
 		return ["Ready to hand in", UITheme.GOLD]
+	if b.has("gift"):
+		return ["The %s teach it" % b.gift, UITheme.MUTED]
 	if not Cast.known(b.who):
 		return ["Somebody aboard can teach it", UITheme.MUTED]
 	return [("Ask %s" if Handbooks.ready(id) else "%s isn't ready") % Cast.short_of(b.who), UITheme.TEXT if Handbooks.ready(id) else UITheme.MUTED]
@@ -642,7 +649,7 @@ func _book_card(id: String) -> Button:
 
 
 func _book_detail(id: String) -> void:
-	var b: Dictionary = Handbooks.BOOKS[id]
+	var b := Handbooks.info(id)
 	var have := Handbooks.holding(id) or Handbooks.studying() == id or Handbooks.done(id)
 	var det := _panel(12)
 	det.custom_minimum_size.y = 146
@@ -657,7 +664,7 @@ func _book_detail(id: String) -> void:
 	row.add_child(col)
 	col.add_child(UITheme.label(String(b.title) if have else Handbooks.names(id), 19, UITheme.TEXT))
 	if have:
-		col.add_child(UITheme.label("From %s. %s" % [Cast.short_of(b.who), b.about], 13, UITheme.MUTED, true))
+		col.add_child(UITheme.label(("From %s. %s" % [Handbooks.owner(id), b.about] if Handbooks.BOOKS.has(id) else String(b.about)), 13, UITheme.MUTED, true))
 	var gives := []
 	for c in b.opens:
 		var what := "%s: %s" % [Classes.info(c).name, Classes.info(c).about]
@@ -667,7 +674,7 @@ func _book_detail(id: String) -> void:
 		gives.append(what)
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
-		gives.append("Armour: %s%s." % [wear, {"medic": "", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
+		gives.append("Armour: %s%s." % [wear, {"medic": "", "arf": ", and the plain ones", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
 	if Handbooks.PICKED_MEN.has(id):
 		gives.append("For Sergeants and up.")
 	for g in gives:
@@ -679,7 +686,7 @@ func _book_detail(id: String) -> void:
 	foot.add_theme_constant_override("separation", 14)
 	col.add_child(foot)
 	if Handbooks.done(id):
-		foot.add_child(UITheme.label("✔ Unlocked", 14, UITheme.GREEN))
+		foot.add_child(UITheme.label("✔ Unlocked. You teach it yourself." if b.has("memory") else "✔ Unlocked", 14, UITheme.GREEN))
 		return
 	var why := Handbooks.problem(id)
 	var say_it := UITheme.label(why if why != "" else "Takes Vale %s. It doesn't hold up the ship projects." % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)

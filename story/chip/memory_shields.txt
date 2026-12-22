@@ -1,0 +1,52 @@
+# The second memory (v0.96): Cider puts a small current beside the chip on
+# purpose, a few turns into the patrols. Casper on riot control: "same with
+# the military police". Played by memories.gd. The words are placeholders for
+# Casper to write over.
+[bg mixoo_medbay cut]
+[music stop]
+[sfx room_hum -6]
+[show cider neutral right]
+Cider: Lie back, sir. It's the smallest current this thing can make. I tried it on Stew first.
+You: And?
+Cider: He asked for more salt. Ready? Three. Two.
+[hide cider fade]
+[sfx console_beeps]
+[flash white 0.5]
+[tint red 0.16]
+[shake 6 0.4]
+He never says one.
+[flash white 0.9]
+[bg memory_steps 1.2]
+[zoom 1.12 16 center]
+[wait 0.8]
+Shields. Yours, and the next man's, and the next, locked edge to edge along the top of some steps.
+Below them, more people than you have ever seen in one place, and all of them angry.
+"Hold the line. Nobody hits anybody. We just stand here."
+[sfx explosion -14]
+[flash orange 0.4]
+[shake 10 0.4]
+Something burning comes over the top. The man beside you is looking the wrong way. You're already moving, and your shield is over both of you.
+[flash white 0.8]
+[bg mixoo_medbay 0.8]
+[wait 0.4]
+[show cider neutral right fade]
+Cider: And you're back. You had your arm up the whole time, sir. Like you were carrying a door.
+? What do you say?
+- "Again. Turn it up." -> again
+- "That's enough for today." -> enough
+
+[label again]
+[set memory_shields again]
+Cider: No, sir. That's as far as I go with a chip I don't understand.
+[jump on]
+
+[label enough]
+[set memory_shields enough]
+Cider: Good. I was going to say that if you didn't.
+[jump on]
+
+[label on]
+Cider: It isn't only sleeping in there, sir. It's sitting on things. I'd like to know what else.
+[hide cider fade]
+Your arm still aches. You know exactly how heavy that shield was, and how to stand so it never feels it.
+[end]

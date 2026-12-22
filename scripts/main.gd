@@ -1228,7 +1228,10 @@ func _chip_poll() -> void:
 	_play_story(path, func():
 		ChipStory.after_story(what)
 		Game.queue_save()
-		_enter_room(false))
+		if what == "scan_result" and Memories.due() != "":
+			_chip_poll()   # (your first memory, without a stop in the hub)
+		else:
+			_enter_room(false), ChipStory.stand_in(what))
 
 
 ## The side stories' scenes (Hunker's, Soi's and the calls for help), same rules.

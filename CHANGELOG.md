@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.96 (Dec 22): Who teaches what, and what you remember
+Casper went through the list of teachers. Hunker, Cider, Marker, Starrs, Bell, Soi (Recon) and Rook keep their classes. The rest changed.
+- **Military Police and Riot Control are your own memories.** "Your time as a Coruscant Guard trooper beforehand will come back to you and this is how you unlock it." Cider does the testing. The first memory comes right after his full scan of your head, and the second when he asks for a word a few turns into the patrols and puts a small current beside the chip. Each is a short scene, and the class is yours when it ends, with nothing to hand in. The words are placeholders for Casper.
+- **ARF and BARC come from the 91st Headhunters.** Win their fight on Saleucami and they lend you their riding manual, one book for both.
+- **Spotter and Commando have no teacher for now.** Clones who already have the class keep it.
+- **Captain Uro introduces you to the other regiments.** The 77th is new, so he offers to put in a word for you. The 38th, the 91st, the 100th and the 50th only call once he has.
+- **Nobody dies before his part is done.** Whoever still has something to teach you, a regiment to bring you or a piece of the chip's story is a [C]: he fights as always, and the worst he gets is wounded. After that he is a [CK]. Minks, Rook, Hunker and Chime stay [C] for good.
+- **Captain Uro joins your roster** once you've met every regiment. Until then he only comes along on the missions he did before.
+- The Classes tab says how each class is learned: whom to ask, the 91st, something you knew once, or nobody yet.
+- Old campaigns: a class you had stays open, and if you've met the 91st already their manual is waiting for you.
+- For other code: ask `Cast.tag(id)` for a man's letter, not the table. `Handbooks.OTHERS` has the classes without a book, `Memories` plays the two scenes, `Beside.introduced()` says whether Uro has made his calls. F10 has "Next memory" under CLASSES.
+- Checked: 77 new checks and the older ones for handbooks, calls for help, Looker's team, the armour lock, Emberwake, the hub's alerts, the screens and the opening; both scenes, Uro's talk and the Classes tab looked at in the game.
+- Casper's eye: the words of both memories, and whether the pictures look like his Coruscant.
+
 ## v0.95.3 (Dec 22): No lines through what they say
 - **Fixed:** the thin line under a sign ("Corridor", "Holotable") ran straight through the words of a clone talking in front of it. It stops at the edge of his box now and goes on behind it.
 - Checked: filmed a talk by the holotable, with two signs behind it.

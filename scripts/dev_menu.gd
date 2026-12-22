@@ -187,7 +187,8 @@ func _ready() -> void:
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
 	])
 	_section(body, "CLASSES (v0.86)", [
-		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone. Hand them in at the research table, Classes tab."],
+		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then Riot Control. Close this menu to see it."],
+		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st. Hand them in at the research table, Classes tab."],
 		["Finish reading", func(): return _books("read"), "Vale finishes the handbook he's on."],
 		["Finish training", _trained, "Everyone who is learning a class has learned it."],
 		["Unlock every class", func(): return _books("known"), "Every class and its armour, at once."],
@@ -444,6 +445,7 @@ func _next_call() -> String:
 	var reg := _caller()
 	if reg == "":
 		return "Every regiment has had its fight."
+	Game.sides.intro = "done"   # (no need to wait for Captain Uro's introductions)
 	Beside.state(reg).step = "ask"
 	Game.changed.emit()
 	return "%s has a call from the %s. Talk to him." % [String(Cast.info(Beside.asker(reg)).short), Beside.short(reg)]
@@ -461,6 +463,7 @@ func _relieve_now() -> String:
 			a.path = []
 			for k in ["stance", "waiting", "pending_path", "hop"]:
 				a.erase(k)
+			Game.sides.intro = "done"
 			Beside.state(reg).step = "relief"
 			if Beside.party(a).is_empty():
 				return "Nobody fit to fight aboard %s." % a.name
@@ -487,6 +490,16 @@ func _books(what: String) -> String:
 					Handbooks.open(id, true)
 	Game.changed.emit()
 	return "Unlocked: %s." % ", ".join(Handbooks.known_list().map(func(c): return String(Classes.info(c).name)))
+
+
+func _next_memory() -> String:
+	if not Memories.scanned():
+		return "Not before Cider's full scan."
+	for id in Memories.LIST:
+		if not Memories.had(id):
+			Memories.bring(id)
+			return "Coming back to you. Close this menu."
+	return "You've remembered everything there is so far."
 
 
 func _trained() -> String:

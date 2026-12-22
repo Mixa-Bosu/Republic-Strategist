@@ -9,7 +9,9 @@ extends RefCounted
 ##   which    any class you've unlocked (Handbooks), ARC and Commando only
 ##            from Sergeant up; clones without a tracker role only
 ##   who      whoever wrote the handbook teaches it. If he's dead or in a bed
-##            they learn from the book alone, which takes half as long again
+##            they learn from the book alone, which takes half as long again.
+##            What you remember yourself (Memories) you teach yourself, and
+##            the 91st's book is meant to be learned from
 ##   how long TURNS, on the war's clock. He keeps his old class until then:
 ##            he can fight, travel and be promoted in the meantime
 ##   after    he knows it for good: he can switch between infantry and all
@@ -68,10 +70,9 @@ static func _knows(t: Dictionary, cls: String) -> void:
 
 # ================================================================ lessons
 
-## Who wrote the book on it (crew id).
+## Which of the crew wrote the book on it ("" = none of them did).
 static func author(cls: String) -> String:
-	var id := Handbooks.book_of(cls)
-	return "" if id == "" else String(Handbooks.BOOKS[id].who)
+	return String(Handbooks.info(Handbooks.way_of(cls)).get("who", ""))
 
 
 ## Who can teach it today ("" = nobody, they have to learn from the book).
@@ -82,7 +83,7 @@ static func teacher(cls: String) -> String:
 
 static func turns(cls: String) -> int:
 	var n := int(TURNS.get(cls, BASIC_TURNS))
-	return n if teacher(cls) != "" else ceili(n * FROM_THE_BOOK)
+	return n if author(cls) == "" or teacher(cls) != "" else ceili(n * FROM_THE_BOOK)
 
 
 ## "4 turns with Sgt Hunker"
@@ -92,6 +93,11 @@ static func terms(cls: String) -> String:
 
 ## "with Sgt Hunker", or what's left when he can't
 static func with_whom(cls: String) -> String:
+	var way := Handbooks.info(Handbooks.way_of(cls))
+	if way.has("memory"):
+		return "with you"
+	if way.has("gift"):
+		return "with the %s's handbook" % way.gift
 	var who := teacher(cls)
 	return "with the handbook" if who == "" else "with " + (Cast.short_of(who) if Cast.known(who) else "one of the crew")
 

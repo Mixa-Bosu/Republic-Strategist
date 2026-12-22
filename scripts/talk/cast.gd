@@ -17,7 +17,11 @@ extends RefCounted
 ## "tag" (Casper, Dec 20): "C" = lives in the hub, can't be killed, and only
 ## comes on the missions in ALONG. "CK" = hub and missions; if he dies he
 ## leaves the hub and his story stays unfinished. "N" = no story of his own,
-## can go on missions.
+## can go on missions. tag() is the one to ask: a [CK] who still has something
+## to teach you or to bring you is a [C] until he has (Casper, Dec 22: "The
+## people that teach things or have missions leading to something ... they are
+## [C] and only become [CK] after that part is done and they wont ruin the
+## story if they die then").
 
 const CAST := {
 	"minks": {"tag": "C", "name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
@@ -158,9 +162,11 @@ const BUNK := {
 	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
 	# never both), and the arm antenna Starrs used to have. Casper
 	# (Dec 21, v0.53): a Captain, Minks's 2IC and Dawnbreaker Company's
-	# commander; Minks commands the 77th. A [C] (Casper, Dec 22: "so he cant be
-	# killed only brought on selected missions"): see ALONG.
-	"uro": {"tag": "C", "name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
+	# commander; Minks commands the 77th. He introduces you to the other
+	# regiments. Until you've met them all he is a [C] and only comes on the
+	# missions in ALONG; from then on he's a [CK] on your roster (Casper, Dec
+	# 22; Beside.uro_joins).
+	"uro": {"tag": "CK", "name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
@@ -228,7 +234,7 @@ const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 
 ## The second team, the [CK]s of the bunk room: ready for missions once Anaxes
 ## is free (Prologue.second_team). Looker leads it. Their numbers are ours, and
-## so is Looker's class: he wrote the BARC handbook.
+## so is Looker's class: he rode speeder bikes before he was an officer.
 const LOOKERS_TEAM := [
 	{"id": "looker", "num": "CT-3058", "rank": "lieutenant", "role": "", "cls": "barc"},
 	{"id": "starrs", "num": "CT-5051", "rank": "corporal", "role": "Signaller"},
@@ -269,11 +275,12 @@ const ALLIES := {
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 
-## The [C]s who come along on a mission, and which ones: "relief" (Soi's
+## The men who aren't on your roster but come along on a mission, and which ones: "relief" (Soi's
 ## 496th on Mygeeto), "beside_<regiment>" (the other calls for help) and
 ## "emberwake" (boarding her). He takes one of the
-## places on the field and fights under your orders, but he isn't on your
-## roster: no XP, no record, and if he goes down he is only knocked out.
+## places on the field and fights under your orders, but no XP, no record,
+## and if he goes down he is only knocked out. Once Uro is on your roster you
+## bring him yourself.
 const ALONG := {"uro": ["relief", "beside_38", "beside_50", "emberwake"], "rook": ["beside_100"]}
 const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"],   # (a captain has all four steps, and so has a lieutenant)
 	"rook": ["arc_lead", "arc_ready", "arc_run", "arc_untouch"]}
@@ -286,7 +293,7 @@ const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75,
 static func along(mission: String) -> Array:
 	var out := []
 	for id in ALONG:
-		if mission in ALONG[id]:
+		if mission in ALONG[id] and tag(id) == "C":
 			out.append(guest(id))
 	return out
 
@@ -314,10 +321,21 @@ static func along_line(mission: String) -> String:
 	return "" if names.is_empty() else "%s %s with them." % [" and ".join(names), "goes" if names.size() == 1 else "go"]
 
 
+## Casper's letter for him today: "C", "CK", "N" or "" (not one of the 77th's).
+static func tag(id: String) -> String:
+	var t := String(info(id).get("tag", ""))
+	return "C" if t == "CK" and has_part(id) else t
+
+
+## Has he still got a handbook to give you, a regiment to bring you to, or
+## something to do in the story of the chip?
+static func has_part(id: String) -> bool:
+	return Handbooks.from(id) != "" or Beside.needs(id) or ChipStory.needs(id)
+
+
 ## Is he a [C]? Nothing in the game may kill one.
 static func safe(t: Dictionary) -> bool:
-	var id := String(t.get("cast", ""))
-	return id != "" and String(info(id).get("tag", "")) == "C"
+	return tag(String(t.get("cast", ""))) == "C"
 
 
 static func info(id: String) -> Dictionary:

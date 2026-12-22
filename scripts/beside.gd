@@ -17,6 +17,12 @@ extends RefCounted
 ##   won      story/side/<won>.txt
 ##   done     their armour is in the lockers
 ##
+## Captain Uro comes first (v0.96). Casper: "Uro needs to introduce you to the
+## regiment so you can unlock the other regiment skins". INTRO_AFTER turns into
+## the hunt he wants a word, and until you've had it nobody but Soi's brothers
+## calls. When you've met the last of them his part is done: he goes from a [C]
+## to a [CK], and joins your roster (uro_joins).
+##
 ## A new one: a row here, its men in Cast.ALLIES, two story files, and the
 ## regiment's armour (Bodygroups).
 ##   key      where its state lives in Game.sides ("" = "beside_<reg>")
@@ -88,6 +94,9 @@ const FIGHTS := {
 }
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
+const INTRO_AFTER := 10       # turns into the hunt: Captain Uro has a word with you
+const OWN := ["496"]          # Soi's: nobody has to introduce his brothers
+const URO := {"name": "Uro", "num": "CC-7706", "rank": "captain", "role": "", "cast": "uro", "cls": "infantry"}
 const RANKS := {"OOM": "sergeant", "BX": "corporal", "DDK": "corporal"}
 const MODELS := {"B2": "b2", "BX": "commando", "DDK": "droideka"}
 const NAMES := {"B1": "B1-%03d", "B2": "B2-%02d", "OOM": "OOM-%03d", "BX": "Commando BX-%02d", "DDK": "Droideka %02d"}
@@ -102,6 +111,18 @@ static func state(reg: String) -> Dictionary:
 
 static func step(reg: String) -> String:
 	return String(state(reg).get("step", ""))
+
+
+## Has Captain Uro introduced you to the other regiments?
+static func introduced() -> bool:
+	return String(Game.sides.get("intro", "")) == "done"
+
+
+## Is this man still needed for one of them? (Cast.tag)
+static func needs(id: String) -> bool:
+	if id == "uro":
+		return FIGHTS.keys().any(func(reg): return step(reg) != "done")
+	return FIGHTS.keys().any(func(reg): return String(FIGHTS[reg].who) == id and step(reg) != "done")
 
 
 static func world_name(reg: String) -> String:
@@ -123,6 +144,10 @@ static func asker(reg: String) -> String:
 ## With the war's clock and after every war step (SideStories.tick). into: how
 ## many turns the hunt has been on.
 static func tick(into: int) -> void:
+	if into >= INTRO_AFTER and String(Game.sides.get("intro", "")) == "":
+		Game.sides.intro = "ask"
+		Game._log("Captain Uro knows men in most of the regiments out here. He'd like a word, sir.", "uro_ask", {})
+		Game.changed.emit()
 	var waiting := 0
 	for reg in FIGHTS:
 		if step(reg) in ["ask", "call", "relief"]:
@@ -135,7 +160,7 @@ static func tick(into: int) -> void:
 		var ours: bool = Game.planets[f.world].owner == Game.REPUBLIC
 		match step(reg):
 			"":
-				if into < int(f.after):
+				if into < int(f.after) or not (reg in OWN or introduced()):
 					continue
 				if ours:
 					# You hold their world already: they're your neighbours there.
@@ -196,6 +221,29 @@ static func _met(reg: String) -> void:
 	if reg == "496":
 		state(reg).next_intel = Game.turn + 2   # (SideStories._link_intel)
 	Regiments.meet(reg)
+	if reg == "91":
+		Handbooks.take("arf")   # (Casper: ARF and BARC "will be learned from the headhunters")
+	uro_joins()
+
+
+## Everybody he knows, you know: Captain Uro is one of the men you can send
+## now, and can lose. Aboard the first ship with room for him.
+static func uro_joins() -> void:
+	if Game.phase != "campaign" or Cast.tag("uro") != "CK" or Game.cast_dead("uro") or not Game.cast_trooper("uro").is_empty():
+		return
+	var t := URO.duplicate(true)
+	t.perks = (Cast.ALONG_PERKS.uro as Array).duplicate()
+	var ship := Prologue.berth([t], "Captain Uro")
+	if ship.is_empty():
+		return
+	Game._log("Captain Uro has introduced you to everyone he knows. From now on he goes down with your men, aboard %s." % ship.name, "uro_ready", {"ship": ship.name})
+
+
+## A campaign was loaded: in one from before v0.96 the calls had already begun.
+static func sync() -> void:
+	if not introduced() and FIGHTS.keys().any(func(reg): return not reg in OWN and step(reg) != ""):
+		Game.sides.intro = "done"
+	uro_joins()
 
 
 # ================================================================ the fight
@@ -301,6 +349,8 @@ static func over(reg: String, won: bool) -> void:
 ## Lines for the hub checklist. "act": who to talk to, or the world to show.
 static func objectives() -> Array:
 	var out := []
+	if String(Game.sides.get("intro", "")) == "ask":
+		out.append({"text": "%s wants a word" % (Cast.short_of("uro") if Cast.known("uro") else "One of the crew"), "done": false, "act": "talk_uro"})
 	for reg in FIGHTS:
 		match step(reg):
 			"ask":
@@ -311,8 +361,11 @@ static func objectives() -> Array:
 	return out
 
 
-## The regiment this man has come to you about ("" = none).
+## The regiment this man has come to you about ("" = none, "intro" = Captain
+## Uro, about all of them).
 static func asking(id: String) -> String:
+	if id == "uro" and String(Game.sides.get("intro", "")) == "ask":
+		return "intro"
 	for reg in FIGHTS:
 		if step(reg) == "ask" and asker(reg) == id:
 			return reg
@@ -321,6 +374,11 @@ static func asking(id: String) -> String:
 
 static func talk(id: String) -> Dictionary:
 	var reg := asking(id)
+	if reg == "intro":
+		return {"id": "chat", "title": String(INTRO.title), "nodes": {
+			"start": {"say": INTRO.say, "opts": [["\"Introduce us, Captain.\"", "!side_intro>done", 2], ["\"Another time.\"", "wait", 0]]},
+			"done": {"say": INTRO.done, "opts": [["\"We will.\"", "", 0]]},
+			"wait": {"say": INTRO.wait, "opts": [["\"Soon.\"", "", 0]]}}}
 	var name := Cast.surname(id)
 	var t: Dictionary = ASKS.get(reg, {}) if id == String(FIGHTS[reg].who) else {}
 	if t.is_empty():
@@ -335,6 +393,15 @@ static func talk(id: String) -> Dictionary:
 static func _rank_word(id: String) -> String:
 	return String(Ranks.info(String(Cast.info(id).get("rank", "private"))).get("n", "Trooper"))
 
+
+## Captain Uro, before any of them calls (but Soi's brothers).
+const INTRO := {"title": "Introductions",
+	"say": ["Commander. The 77th is new. Nobody out here knows us yet.",
+		"They know me. I've stood in the mud with most of them. The 38th. The 91st. The 100th. The 50th.",
+		"Let me put a word in for you. When one of them is in trouble, he'll call us."],
+	"done": ["I'll send word round today, sir.",
+		"Stand beside a regiment once and they don't forget it. You'll have their armour in your lockers before they've washed it."],
+	"wait": ["Yes, sir. They'll keep. They're stubborn."]}
 
 ## What each of them says when he comes to you about it.
 const ASKS := {
@@ -363,5 +430,11 @@ const ASKS := {
 
 ## "side_<reg>" from a talk: play what they sent.
 static func act(reg: String) -> void:
+	if reg == "intro":
+		Game.sides.intro = "done"
+		Game._log("Captain Uro has put in a word for you with the 38th, the 91st, the 100th and the 50th.")
+		Game.queue_save()
+		Game.changed.emit()
+		return
 	if step(reg) == "ask":
 		SideStories._set_step(state(reg), "call", true)

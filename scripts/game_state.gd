@@ -2878,6 +2878,8 @@ func load_data(data) -> bool:
 	Prologue.second_team()
 	ChipStory.sync()
 	Regiments.sync()
+	Handbooks.sync()
+	Beside.sync()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_rename_old_modules()

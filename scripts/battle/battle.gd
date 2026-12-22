@@ -239,10 +239,7 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary) -> Array:
 ## The [C]s of the hub who come along on this mission (Cast.ALONG): under your
 ## orders, but not off any of your ships.
 func _guests(fight: String) -> Array:
-	var men := Cast.along(fight)
-	if men.any(func(t): return t.cast == "uro"):
-		Game.flags["uro_along"] = true   # (you've fought beside him: Handbooks)
-	return men.map(func(t): return {"t": t, "army": -3})
+	return Cast.along(fight).map(func(t): return {"t": t, "army": -3})
 
 
 ## Who rides the gunship down (v0.46): the troopers of a pool that _deploy
@@ -2694,7 +2691,7 @@ func _note_report(winner: String) -> void:
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
-			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t)})
+			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t) and u.t.get("ally", false)})   # (a guest: he goes home on his own feet)
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals

@@ -38,7 +38,7 @@ static func list(room_of: Callable) -> Array:
 	if not Prologue.active():
 		var books := Handbooks.held()
 		if not books.is_empty() and Handbooks.studying() == "":
-			out.append(_one("book", "war", "Hand in %s's handbook" % Cast.short_of(Handbooks.BOOKS[books[0]].who), "", false, "vale"))
+			out.append(_one("book", "war", "Hand in %s's handbook" % Handbooks.owner(books[0]), "", false, "vale"))
 		if _desk_free():
 			out.append(_one("research", "war", "Vale can start a project", "", false, "vale"))
 		var fresh := Training.fresh()

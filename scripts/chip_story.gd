@@ -14,12 +14,14 @@ extends RefCounted
 ##   full_scan   its story plays (story/chip/full_scan.txt)
 ##   scanning    SCAN_TURNS turns; the Mixoo-1 has no power to spare: she
 ##               can't leave her world and her med bay patches nobody up
-##   scan_result the results (story/chip/scan_result.txt): origin unknown
+##   scan_result the results (story/chip/scan_result.txt): origin unknown.
+##               Straight after it your first memory comes back (memories.gd)
 ##   patrols_ask Minks has an idea (talk to Minks: "!chip_patrols")
 ##   patrols     its story plays (story/chip/patrols.txt)
 ##   hunt        the checklist: a patrol on Anaxes, something from Chime's
 ##               office, a building, two more worlds, PATROL_TURNS turns of
-##               patrolling
+##               patrolling. A few turns in, Cider wants to try something on
+##               the chip, for the second memory. Nothing waits for that one
 ##   lead_scene  the lead (story/chip/lead.txt)
 ##   lead        someone knows the logo. The story stops here for now.
 ## The patrols themselves are game_state.gd's (set_patrol, _run_patrols).
@@ -61,6 +63,7 @@ static func start() -> void:
 static func sync() -> void:
 	if Game.chip.is_empty() and Game.phase == "campaign" and not Prologue.active() and Game.game_over == "":
 		start()
+	Memories.sync()
 
 
 # ================================================================ timing
@@ -68,6 +71,7 @@ static func sync() -> void:
 ## With the war's clock (game_state.gd), and after every war step.
 static func tick() -> void:
 	var s := state()
+	Memories.tick()
 	match step():
 		"scanning":
 			if Game.turn >= int(s.get("scan_turn", 0)):
@@ -94,16 +98,25 @@ static func take_due() -> String:
 	s.due = ""
 	if d == "" and STORIES.has(step()):
 		d = step()
-	return d
+	return d if d != "" else Memories.due()
 
 
 static func story_path(what: String) -> String:
-	return String(STORIES.get(what, ""))
+	return Memories.story_path(what) if what.begins_with("memory_") else String(STORIES.get(what, ""))
+
+
+## Who says whose lines in it, for a man who has fallen (Beside.stand_in).
+static func stand_in(what: String) -> Dictionary:
+	if what.begins_with("memory_"):
+		return Memories.stand_in()
+	return {"tessek": "chime", "soi": "chime"} if Game.cast_dead("tessek") else {}
 
 
 ## A story has played: the step after it.
 static func after_story(what: String) -> void:
 	var s := state()
+	if what.begins_with("memory_"):
+		Memories.after_story(what)
 	match what:
 		"full_scan":
 			s.step = "scanning"
@@ -115,6 +128,7 @@ static func after_story(what: String) -> void:
 		"scan_result":
 			s.step = "patrols_ask"
 			s.erase("drained")
+			Memories.after_scan()
 			Game._log("The scan is done and the Mixoo-1 has her power back. The chip's maker: unknown.")
 		"patrols":
 			s.step = "hunt"
@@ -186,7 +200,7 @@ static func patrol_turn(pid: String) -> void:
 
 
 static func _hunt_done() -> bool:
-	for o in objectives():
+	for o in steps_left():
 		if not o.done:
 			return false
 	return true
@@ -194,6 +208,11 @@ static func _hunt_done() -> bool:
 
 ## The hub's checklist after the opening (command_room._refresh_mission).
 static func objectives() -> Array:
+	return steps_left() + ([Memories.objective()] if Memories.asking() else [])
+
+
+## What this step of the story waits for.
+static func steps_left() -> Array:
 	var s := state()
 	match step():
 		"scanning":
@@ -251,11 +270,25 @@ static func urgent(id: String) -> bool:
 		"scan":
 			return id == "pike" or id == "cider"   # Cider's hub id is still "pike"
 		"patrols_ask":
-			return id == "minks"
+			if id == "minks":
+				return true
+	return Memories.asking() and id == Memories.doctor()
+
+
+## Has this man still got something to do in it? (Cast.tag) Cider until the
+## last test on the chip, Soi until he has brought you the lead.
+static func needs(id: String) -> bool:
+	match id:
+		"pike":
+			return not Memories.LIST.keys().all(func(m): return Memories.had(m))
+		"tessek":
+			return step() != "lead"
 	return false
 
 
 static func talk(id: String) -> Dictionary:
+	if Memories.asking() and id == Memories.doctor() and step() != "patrols_ask":
+		return Memories.talk()
 	var n := {}
 	if id == "pike" or id == "cider":
 		n.start = {"say": ["Sir. Now nobody's shooting at us, I want that full scan. The Mixoo-1's med bay can see every layer of that chip, not just its outline.",
@@ -284,3 +317,5 @@ static func act(what: String) -> void:
 			_set_due("full_scan")
 		"chip_patrols":
 			_set_due("patrols")
+		"chip_test":
+			Memories.act()

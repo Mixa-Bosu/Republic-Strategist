@@ -1,22 +1,24 @@
 class_name BookCover
 extends Control
 ## One of the crew's handbooks, drawn: cover, spine, pages, and whatever its
-## owner did to it. Before you have it only its outline shows.
+## owner did to it. Before you have it only its outline shows. A class no book
+## opens (Handbooks.OTHERS) is a picture in your head instead: a dim plate with
+## its icon seen double.
 
 ## cover colour, ink colour, line icon, and what's been done to it
 const LOOK := {
 	"pilot": ["2f5d8c", "f2e6c4", "fighter", "tape"],
 	"medic": ["8f2f35", "f4ead8", "med", "scorch"],
-	"spotter": ["3f6b45", "eef0d8", "eye", "tabs1"],
+	"spotter": ["3f6b45", "eef0d8", "eye", "memory"],
 	"sniper": ["4a4f58", "e6e8ec", "", "plain"],
 	"signaller": ["8a6a1f", "fff0c2", "comm", "stain"],
-	"mp": ["274a86", "e8eefc", "book", "tabs"],
+	"mp": ["7a2026", "f6dcd6", "eye", "memory"],
 	"recon": ["6d5a3c", "f3e7cc", "map", "string"],
-	"riot": ["c9c2ae", "39404c", "person", "leaflet"],
+	"riot": ["7a2026", "f6dcd6", "shield", "memory"],
 	"ordnance": ["a34f1d", "ffe6cf", "bomb", "torn"],
-	"barc": ["7d3f2a", "ffe9d6", "star", "photo"],
+	"arf": ["8c2a22", "ffe9d6", "map", "bugs"],
 	"arc": ["6b2126", "f0dcd2", "rifle", "straps"],
-	"commando": ["15181d", "3a4049", "", "plain"],
+	"commando": ["15181d", "8d97a6", "star", "memory"],
 }
 
 var id := ""
@@ -48,23 +50,24 @@ func _draw() -> void:
 		o.set_border_width_all(1)
 		o.set_corner_radius_all(int(3 * u))
 		draw_style_box(o, body)
-		draw_line(Vector2(9 * u, 2 * u), Vector2(9 * u, body.size.y - 2 * u), Color(UITheme.BLUE, 0.3), 1.0)
+		if Handbooks.BOOKS.has(id):
+			draw_line(Vector2(9 * u, 2 * u), Vector2(9 * u, body.size.y - 2 * u), Color(UITheme.BLUE, 0.3), 1.0)
 		var px := 22 * u
 		draw_texture_rect(_icon, Rect2(Vector2(4.5 * u + body.size.x * 0.5 - px * 0.5, (body.size.y - px) * 0.5), Vector2(px, px)), false, Color(UITheme.BLUE, 0.55))
 		return
 	var base := Color(look[0])
 	var ink := Color(look[1])
 	var mark := String(look[3])
+	if mark == "memory":
+		_plate(body, base, ink, u)
+		return
 	# the pages, under the cover
 	if mark == "torn":
 		draw_colored_polygon(_torn(Rect2(3 * u, 3 * u, w - 4 * u, h - 4 * u), u), Color("d9ceb2"))
-	elif mark != "leaflet":
+	else:
 		draw_rect(Rect2(3 * u, 3 * u, w - 4 * u, h - 4 * u), Color("d9ceb2"))
 		for i in 3:
 			draw_line(Vector2(w - (3.2 - i) * u, 4 * u), Vector2(w - (3.2 - i) * u, h - 2 * u), Color("a89b7c"), 0.6 * u)
-	if mark in ["tabs", "tabs1"]:
-		for i in (9 if mark == "tabs" else 3):
-			draw_rect(Rect2(w - 4 * u, (7 + i * 9.0) * u, 4 * u, 5 * u), Color(["d94f4f", "e9b824", "5fb36a", "4f9ae8"][i % 4]))
 	# the cover, a little lighter at the top
 	if mark == "torn":
 		draw_colored_polygon(_torn(body, u), base)
@@ -75,18 +78,13 @@ func _draw() -> void:
 		draw_style_box(cs, body)
 		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(body.size.x, 0), Vector2(body.size.x, body.size.y), Vector2(0, body.size.y)]),
 		PackedColorArray([Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.05), Color(0, 0, 0, 0.2), Color(0, 0, 0, 0.12)]))
-	if mark != "leaflet":
-		draw_rect(Rect2(0, 0, 7 * u, body.size.y), Color(0, 0, 0, 0.24))
-		draw_line(Vector2(7.6 * u, 0), Vector2(7.6 * u, body.size.y), Color(1, 1, 1, 0.12), 0.8 * u)
-	else:
-		draw_line(Vector2(body.size.x * 0.5, 0), Vector2(body.size.x * 0.5, body.size.y), Color(0, 0, 0, 0.18), 1.2 * u)
-		draw_line(Vector2(0, body.size.y * 0.5), Vector2(body.size.x, body.size.y * 0.5), Color(0, 0, 0, 0.12), 1.0 * u)
+	draw_rect(Rect2(0, 0, 7 * u, body.size.y), Color(0, 0, 0, 0.24))
+	draw_line(Vector2(7.6 * u, 0), Vector2(7.6 * u, body.size.y), Color(1, 1, 1, 0.12), 0.8 * u)
 	# title and picture
 	var left := 11 * u
 	var wide := body.size.x - left - 4 * u
-	if id != "commando":
-		_title(String(Handbooks.BOOKS[id].title), left, 13 * u if mark != "photo" else 11 * u, wide, u, ink)
-	if _icon != null and mark != "photo":
+	_title(String(Handbooks.BOOKS[id].title), left, 13 * u, wide, u, ink)
+	if _icon != null:
 		var px := 21 * u
 		draw_texture_rect(_icon, Rect2(Vector2(left + (wide - px) * 0.5, body.size.y - px - 12 * u), Vector2(px, px)), false, Color(ink, 0.9))
 	match mark:
@@ -112,18 +110,34 @@ func _draw() -> void:
 			for x in [22.0, 40.0]:
 				draw_line(Vector2(x * u, 0), Vector2(x * u, body.size.y), Color("e4d3a6", 0.8), 1.1 * u, true)
 			draw_line(Vector2(0, 62 * u), Vector2(body.size.x, 62 * u), Color("e4d3a6", 0.8), 1.1 * u, true)
-		"photo":
-			var r := Rect2(left + 5 * u, 44 * u, wide - 10 * u, 38 * u)
-			draw_rect(r.grow(2 * u), Color("f2ead9"))
-			draw_rect(r, Color("7fb2cf"))
-			var head := r.position + Vector2(r.size.x * 0.5, 15 * u)
-			draw_colored_polygon(PackedVector2Array([r.position + Vector2(5 * u, r.size.y), r.position + Vector2(9 * u, 26 * u), r.position + Vector2(r.size.x - 9 * u, 26 * u), r.position + Vector2(r.size.x - 5 * u, r.size.y)]), Color("e8ecef"))
-			draw_circle(head, 8.5 * u, Color("c79a77"))
-			draw_arc(head - Vector2(0, 1.5 * u), 8.0 * u, PI * 1.02, TAU * 0.99, 16, Color("2b1c14"), 5.0 * u, true)   # (the hair)
+		"bugs":
+			for e in [[24, 36, 2.6], [51, 58, 3.4], [17, 74, 2.0], [55, 27, 1.6]]:
+				var at := Vector2(e[0], e[1]) * u
+				var fat := float(e[2]) * u
+				for k in 7:
+					var way := Vector2.from_angle(TAU * k / 7.0 + float(e[0]))
+					draw_line(at, at + way * fat * (1.5 + 0.7 * (k % 3)), Color(0.16, 0.2, 0.05, 0.6), 0.9 * u, true)
+				draw_circle(at, fat, Color(0.2, 0.24, 0.07, 0.75))
 		"straps":
 			for y in [30.0, 82.0]:
 				_strip(Vector2(-1, y) * u, Vector2(w / u - 3, y) * u, 8 * u, Color("e6e3da"))
 				draw_circle(Vector2(w - 11 * u, y * u), 1.6 * u, Color("6b6b68"))
+
+
+## Something you remember.
+func _plate(r: Rect2, base: Color, ink: Color, u: float) -> void:
+	var o := StyleBoxFlat.new()
+	o.bg_color = Color(base, 0.45)
+	o.border_color = Color(ink, 0.55)
+	o.set_border_width_all(1)
+	o.set_corner_radius_all(int(3 * u))
+	draw_style_box(o, r)
+	if _icon == null:
+		return
+	var px := 34 * u
+	var at := r.get_center() - Vector2.ONE * px * 0.5
+	for e in [[-5.0, 0.35], [5.0, 0.35], [0.0, 0.95]]:
+		draw_texture_rect(_icon, Rect2(at + Vector2(float(e[0]) * u, 0), Vector2(px, px)), false, Color(ink, float(e[1])))
 
 
 ## A page with its bottom corner blown off.

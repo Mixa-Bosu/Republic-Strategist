@@ -80,9 +80,11 @@ const SPEAKERS := {
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
+	"class_back": ["minks", "rook"],   # one you remembered yourself (memories.gd)
 	"book_left": ["minks", "rook"],
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
 	"team_ready": ["looker", "minks"],   # the second team can go on missions (prologue.gd)
+	"uro_ready": ["uro", "minks"],   # and so can the captain (beside.gd)
 	"armour_open": ["rook", "minks"],   # a regiment you've met: its armour is in the lockers (regiments.gd)
 }
 
@@ -514,19 +516,18 @@ const KIT_LINES := {
 		"minks": ["Vale's finished with \"{book}\", sir. Class unlocked: {cls}. {what}"],
 		"*": ["Class unlocked: {cls}. {what}"],
 	},
+	"class_back": {
+		"minks": ["Cider told me, sir. The Coruscant Guard. Whatever you remember, the men can learn. Class unlocked: {cls}. {what}"],
+		"*": ["Class unlocked: {cls}. {what}"],
+	},
 	"trained": {
 		"hunker": ["{men} can fly, sir! Landing was included. Training done: {cls}."],
 		"pike": ["{men} {have} finished with me, sir. Steady hands. Training done: {cls}."],
-		"finch": ["{men} spotted me first, sir. Twice! Training done: {cls}."],
 		"sully": ["{men}. Good at waiting. Training done: {cls}."],
 		"starrs": ["{men} {are} on the net, sir, loud and clear. Training done: {cls}."],
-		"vale": ["{men} passed, sir. I set an exam. It had an appendix. Training done: {cls}."],
 		"torque": ["All ten fingers still there, sir. Training done: {men}, {cls}."],
-		"crowe": ["{men} stood behind it, sir. That's the whole course. Training done: {cls}."],
 		"tessek": ["{men} went out and came back, sir. That's a pass. Training done: {cls}."],
-		"looker": ["{men} can corner like me now, Commander. Almost. Training done: {cls}."],
 		"rook": ["{men}. Training done: {cls}. My squad would have approved."],
-		"uro": ["You didn't hear {men} come in, sir. That's the idea. Training done: {cls}."],
 		"*": ["Training done, sir. {men}: {cls}."],
 	},
 	"book_left": {
@@ -538,6 +539,11 @@ const KIT_LINES := {
 		"looker": ["Commander. My team is ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],
 		"minks": ["Lieutenant Looker's team is ready for missions, sir. Bring them home."],
 		"*": ["Lt Looker's team is ready for missions, sir."],
+	},
+	"uro_ready": {
+		"uro": ["That's all of them introduced, sir. So I've run out of reasons to stay aboard. I'm coming down with the men from now on."],
+		"minks": ["Captain Uro wants to go down with the men from now on, sir. I couldn't talk him out of it. Bring him back."],
+		"*": ["Captain Uro goes down with the men from now on, sir."],
 	},
 	"armour_open": {
 		"rook": ["The {reg} sent a crate over. Their armour. It's in the lockers if you want men in it."],
@@ -569,7 +575,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {

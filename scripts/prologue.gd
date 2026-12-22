@@ -211,23 +211,32 @@ static func sync_roster() -> void:
 static func second_team() -> void:
 	if Game.flags.has("lookers_team") or Game.phase != "campaign" or active():
 		return
-	var ships: Array = [Game.mixoo_ship()] + Game.armies.filter(func(a): return a.faction == Game.REPUBLIC)
-	ships = ships.filter(func(a): return not a.is_empty())
-	if ships.is_empty():
-		return
 	var men := []
 	for c in Cast.LOOKERS_TEAM:
 		var t := {"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role, "cast": c.id}
 		if c.has("cls"):
 			t.cls = c.cls
 		men.append(t)
-	var roomy := ships.filter(func(a): return Game.army_size(a) + men.size() <= Game.ship_capacity(a))
-	var ship: Dictionary = ships[0] if roomy.is_empty() else roomy[0]
-	var squad := {"name": "Looker's team", "troopers": men}
-	Game._tag(squad)
-	ship.squads.append(squad)
+	var ship := berth(men, "Looker's team")
+	if ship.is_empty():
+		return
 	Game.flags["lookers_team"] = true
 	Game._log("Lt Looker's team is ready for missions: Looker, Starrs, Finch, Plasma and Crowe, aboard %s." % ship.name, "team_ready", {"ship": ship.name})
+
+
+## A new squad of these men, aboard the Mixoo-1 or the first ship with room for
+## them. Returns the ship ({} = you haven't got one).
+static func berth(men: Array, squad_name: String) -> Dictionary:
+	var ships: Array = [Game.mixoo_ship()] + Game.armies.filter(func(a): return a.faction == Game.REPUBLIC)
+	ships = ships.filter(func(a): return not a.is_empty())
+	if ships.is_empty():
+		return {}
+	var roomy := ships.filter(func(a): return Game.army_size(a) + men.size() <= Game.ship_capacity(a))
+	var ship: Dictionary = ships[0] if roomy.is_empty() else roomy[0]
+	var squad := {"name": squad_name, "troopers": men}
+	Game._tag(squad)
+	ship.squads.append(squad)
+	return ship
 
 
 ## After a load: a campaign that is already past the resupply (every save from

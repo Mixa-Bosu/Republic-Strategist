@@ -1,5 +1,6 @@
 # Both guns on Saleucami are gone (v0.94). The 91st stand on the holotable in
-# their own paint, and their armour is in your lockers from here on.
+# their own paint, and their armour is in your lockers from here on. Their
+# manual opens ARF and BARC (Casper, Dec 22: "learned from the headhunters").
 [bg mixoo_command cut]
 [music music/music_command]
 [sfx radio_static -6]
@@ -12,6 +13,7 @@ Crash: I felt it in my teeth.
 Mellow: Nice and quiet now.
 Merrick: First transport's landing as we speak. That's down to your lot. We don't forget it.
 Merrick: There's a crate on its way to you. Our armour, every pattern we've got. If you see somebody with red boots going much too fast, that's us.
+Merrick: Our riding manual's in it too. Speeders and walkers. Read it before you sit on anything.
 Crash: Red's good. It hides things.
 [holocall off]
 [show looker neutral left]

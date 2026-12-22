@@ -287,5 +287,6 @@ static func talk(id: String) -> Dictionary:
 	return Beside.talk("tessek" if id == "soi" else id)
 
 
+## "side_<regiment>" and "side_intro".
 static func act(what: String) -> void:
 	Beside.act(what.trim_prefix("side_"))
