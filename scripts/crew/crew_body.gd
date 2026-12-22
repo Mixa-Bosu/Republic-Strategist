@@ -37,7 +37,11 @@ var stride := 1.0             # of his clip's own
 var still := false            # no steps now (his weight's on a seat)
 var gaze := Vector3.INF       # what he looks at (world)
 var bow := 0.0                # degrees he's bent forward
+var over := 0.0               # metres high he lifts his boots: over a bench
 var loose := false            # his arms hang free, to swing as he turns
+var after := Callable()       # what has his hands once he's posed: after.call(delta)
+var head := Transform3D.IDENTITY   # from his model at rest to where his head is now (world)
+var back := Transform3D.IDENTITY   # and his chest, with what's on his back
 
 var _feet: Array = []
 var _hip := Vector3.ZERO      # how far his hips have given, for his legs to reach
@@ -154,6 +158,7 @@ func reset() -> void:
 	_tall = 0.0
 	_centre = 0.0
 	bow = 0.0
+	over = 0.0
 	still = false
 
 
@@ -248,6 +253,20 @@ func _process_modification_with_delta(delta: float) -> void:
 	_bend(sk, me, delta)
 	_legs(sk, me, delta)
 	_fresh = false
+	head = rig.bone_moved("head")
+	back = rig.bone_moved("chest")
+	if after.is_valid():
+		after.call(delta)
+
+
+## Where a thing off his rig (TrooperRig.take_off) is while he wears it.
+func worn(thing: Node3D, part: String) -> Transform3D:
+	return (head if part == "helmet" else back) * Transform3D(Basis.IDENTITY, thing.get_meta("off"))
+
+
+## The same for his helmet before it's a thing by itself: the foot of it.
+func worn_shape(_part: String) -> Transform3D:
+	return head * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0.0))
 
 
 static func _yaw(b: Basis) -> float:
@@ -414,6 +433,8 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var lift := 0.0
 		if f.step >= 0.0:
 			lift = sin(PI * pow(f.step, 0.85)) * f.high
+			if f.high > 0.3:
+				lift = minf(lift * 1.7, f.high)   # (up, across, and down)
 			# (his weight over the other one)
 			give -= Vector3(me.basis.x.x, 0, me.basis.x.z).normalized() * f.side * 0.022 * sin(PI * f.step) * (1.0 - _centre)
 		var low := INF
@@ -542,6 +563,9 @@ func _next_step() -> void:
 	worst.round = false
 	worst.takes = lerpf(0.3, 0.4, far)
 	worst.high = lerpf(0.025, 0.075, far)
+	if over > 0.0 and worst.off.length() > 0.1:
+		worst.takes = 0.56
+		worst.high = over
 	worst.from_off = worst.off
 	worst.from_turn = worst.turn
 

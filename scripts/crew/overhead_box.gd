@@ -15,7 +15,7 @@ const FAR := 13.0            # and seen up to here
 const HOLD := 1.7            # seconds it stays once he's said it
 const CPS := 30.0
 
-var rig: TrooperRig           # whose it is
+var rig: Node3D               # whose it is
 var line: Speech
 var t := 0.0
 var over := true              # nothing to say
@@ -78,7 +78,7 @@ func _init() -> void:
 
 
 ## He says a line. `who` is his id in Cast (and his voice).
-func say(his: TrooperRig, who: String, text: String, high := 1.85) -> void:
+func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	hush()
 	rig = his
 	tall = high

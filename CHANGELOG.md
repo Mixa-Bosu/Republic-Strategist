@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.78 (Dec 22): Dinner in the mess hall
+The fourth of the walking clones' five steps, and Casper's "make sure he takes it off if he sits at mess".
+- **They eat.** A clone who wants dinner goes to the counter, takes a tray, a bowl and a mug, and Stew leans over and ladles the stew in. He carries it to a free seat, steps over the bench, and eats it a spoonful at a time, with a drink in between. When he's done it all happens the other way round and the tray goes in the slot at the end of the counter. If somebody is at the counter already he waits his turn.
+- **Packs and helmets come off.** Bell puts his backpack on the deck behind him and Starrs his comm box; everyone puts his helmet on the table beside his tray. Hunker stays in the cockpit with his on.
+- **Everyone has his own haircut**, for when the helmet is off: Minks a full beard, Rook shaved bald, Uro a moustache, Starrs a topknot, Bell a tail and a beard, and so on. Vale's is the regulation one.
+- **Ten more chats, all in the mess** (40 now), and Stew talks back in most of them. Finch has shot forty of him, Rook won't turn his back on him, and Marker finally asks him what droids dream about. He says hello as you pass the counter too.
+- Starrs heckles Stew only when he is in the room. He used to do it from the bunk room.
+- For other code: `CrewMeal` (scripts/crew/crew_meal.gd) is one man's meal; `TrooperRig.take_off("helmet" or "back")` gives you the thing by itself in his paint, and `wear()` puts it on or off the man; `MessHall` has the counter's stops in `info.mess_line`; `CrewTalk.body(id)` is whoever speaks, a clone or Stew.
+- Checked: a dinner rush with everyone coming and going (nobody stuck, nothing left lying about, everyone gets his own things back), all 40 chats with every answer, and the hub, lift, walking and menu tests.
+- Casper's eye: the haircuts are our picks. Anyone you want different?
 ## v0.77.1 (Dec 22): A blown cannon looks like a wreck
 - **The cannons burn out properly.** One you blow up was left as a plain grey box. Now its shell is torn open on the side you're looking at, with soot over its own plating, glowing edges that cool down, fire inside and bits of armour thrown around it.
 - For other code: `scripts/battle/wreck.gdshader` can do the same to any textured model (`burst` is where it blew out, `reach` how far the holes go).
@@ -19,7 +29,6 @@ Casper: "make EVERYTHING look better!!!!" After the ship (v0.57) and the battle 
 - The clones in them are the 77th, off our own models, and so are the ships, the props and the wrecked droids. The Mixoo-1's hull has panels, streaks and dust on it in the canyon. Nothing new to credit.
 - For other code: a picture `<name>.jpg` in `assets/vn/backgrounds/` can have a `<name>_depth.png` beside it (white = close, black = far away). Without one it stays flat, as before. The light on the men comes from `PLACES` in `scripts/vn/vn_bust.gd`, by the picture's name.
 - Checked by test: every story file played from start to end with its pictures, sprites and text box looked at, holocalls still show the command room behind them, and the hub and menu tests.
-
 ## v0.76.1 (Dec 22): The men in the gunship stop bopping in step
 Casper, on the v0.69.1 ride: "dont make them all bop at the same time" and "make it look less programmed or robotic".
 - **Why they bopped.** Every jolt put every man's knees down by the same amount within a tenth of a second of each other, and the jolts came on a beat, about one every two seconds. Measured through the bay shot and the door shot, their hips rose and fell 68% together.
@@ -49,7 +58,6 @@ Casper: "Yes have Minks say a line".
 - **The report fits a big landing:** more than six men stand three in a row, what you brought home shares a line, and past twelve the list scrolls so the button stays on the screen.
 - For other code: the lines are in `scripts/talk/debrief.gd` (`Debrief`), short lists by how it went. A mission can have its own under `WON_KIND`.
 - Checked by test: every way a fight can go, 52 lines with every name and number filled in; reports with 8, 12 and 18 men; he stops talking when it's shut.
-
 ## v0.74.1 (Dec 22): Clapping and the salute, once more
 Casper, after the second film: "Clapping and saluting are still a little messed up and after the animations at the very end how they slump pack into that idle, that dont seem right".
 - **The salute** (`life/salute`, 2.6 s) reaches his helmet now: straight fingers at the edge of the visor, in one line with his forearm. The hand comes up past his chest instead of elbow first.

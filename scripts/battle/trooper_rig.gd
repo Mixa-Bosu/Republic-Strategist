@@ -180,6 +180,7 @@ var _hang_w := 0.0
 var over := {}
 var over_w := 0.0
 var armed := true             ## carries a blaster
+var outfit := ""              ## the look create() dressed him in
 var _height := 1.8            ## how tall create() made him (sizes his blaster)
 var _model: Node3D
 var _sk: Skeleton3D
@@ -230,6 +231,7 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
 	rig._height = height
+	rig.outfit = look
 	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned"):
 		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf"] or look.begins_with("clone_unassigned") else "")
 	if rig._model == null:
@@ -374,6 +376,92 @@ func copy_setup(from: TrooperRig) -> void:
 
 func skeleton() -> Skeleton3D:
 	return _sk
+
+
+# ---------------------------------------------------------------- what comes off
+
+## His helmet on or off, and whatever he carries on his back, on the model
+## he's already wearing (v0.78: they take them off to eat). It only shows and
+## hides what's there, so it costs nothing.
+func wear(helmet: bool, back := true) -> void:
+	if not outfit.begins_with("clone_unassigned:"):
+		return
+	var b := Bodygroups.decode(outfit.trim_prefix("clone_unassigned:"))
+	b.helmet = helmet
+	if not back:
+		b.back = "none"
+		b.gear = false
+	Bodygroups.apply(_model, b)
+
+
+## Has he anything on his back that comes off (a pack, Starrs's comm box)?
+func has_pack() -> bool:
+	if not outfit.begins_with("clone_unassigned:"):
+		return false
+	var b := Bodygroups.decode(outfit.trim_prefix("clone_unassigned:"))
+	return String(b.back) != "none" or bool(b.gear)
+
+
+## His helmet ("helmet", with all that sits on it) or what's on his back
+## ("back") as a thing by itself, in the paint he has it in, stood on y = 0 at
+## its own origin. `worn_at` says where it is while he wears it.
+func take_off(part: String) -> Node3D:
+	if not outfit.begins_with("clone_unassigned:"):
+		return null
+	var b := Bodygroups.decode(outfit.trim_prefix("clone_unassigned:"))
+	var holder := Node3D.new()
+	var box := AABB()
+	for n in _model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or not Bodygroups.comes_off(mi, b, part):
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = mi.mesh
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i)
+			if m != null:
+				copy.set_surface_override_material(i, m)
+		# Its place in the rig, without the skeleton.
+		var xf := Transform3D.IDENTITY
+		var p: Node = mi
+		while p != null and p != self:
+			if p is Node3D:
+				xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		copy.transform = xf
+		box = xf * mi.get_aabb() if holder.get_child_count() == 0 else box.merge(xf * mi.get_aabb())
+		holder.add_child(copy)
+	if holder.get_child_count() == 0:
+		holder.free()
+		return null
+	var out := Node3D.new()
+	out.name = "Loose" + part.capitalize()
+	out.set_meta("loose_" + part, true)
+	out.add_child(holder)
+	var off := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	holder.position = -off
+	out.set_meta("off", off)
+	out.set_meta("size", box.size)
+	return out
+
+
+## Where a thing from take_off() is while he has it on (world), as his bones are
+## right now: ask from a skeleton modifier.
+func worn_at(thing: Node3D, part: String) -> Transform3D:
+	return bone_moved("head" if part == "helmet" else "chest") * Transform3D(Basis.IDENTITY, thing.get_meta("off"))
+
+
+## From his model as it stands at rest to where a bone has carried it (world).
+func bone_moved(key: String) -> Transform3D:
+	if _sk == null or not _bone.has(key):
+		return global_transform
+	var i: int = _bone[key]
+	return _sk.global_transform * _bone_global(i) * _sk.get_bone_global_rest(i).affine_inverse() * _to_model.affine_inverse()
+
+
+## The clip he's playing now.
+func playing() -> String:
+	return String(_player.current_animation) if _player != null else ""
 
 
 ## Switch the hub clip (crossfaded), `at` so far through it (0 to 1; by
@@ -628,13 +716,7 @@ func nudge(key: String, degrees: float, turn := 0.0, tilt := 0.0) -> void:
 func reach_hand(s: String, target_world: Vector3, fingers_world := Vector3.UP, elbow_hint := Vector3.ZERO, grip := 0.8, weight := 1.0) -> void:
 	if _sk == null or not _side.has(s) or weight <= 0.001:
 		return
-	var keep := {}
-	if weight < 0.999:
-		for key in [s + "_upper", s + "_fore", s + "_hand"]:
-			if _bone.has(key):
-				keep[_bone[key]] = _sk.get_bone_pose_rotation(_bone[key])
-		for i in _fist_shut.get(s, {}):
-			keep[i] = _sk.get_bone_pose_rotation(i)
+	var keep := _arm_as_is(s) if weight < 0.999 else {}
 	_reach(s, target_world, fingers_world, elbow_hint, 0.4)
 	_grip(s, grip)
 	for i in keep:
@@ -646,14 +728,28 @@ func reach_hand(s: String, target_world: Vector3, fingers_world := Vector3.UP, e
 ## a hand on a door's edge, or on a rifle in his lap (v0.55). As reach_hand,
 ## for a rig that plays clips: call it after its AnimationPlayer has run.
 ## `thumb_hook` (0 to 1): the thumb out of the palm, round an edge beside it.
-func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5, thumb_hook := -1.0) -> void:
-	if _sk == null or not _side.has(s):
+func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5, thumb_hook := -1.0, weight := 1.0) -> void:
+	if _sk == null or not _side.has(s) or weight <= 0.001:
 		return
+	var keep := _arm_as_is(s) if weight < 0.999 else {}
 	var to := point_world
 	for pass_i in 4:
 		_reach(s, to, fingers_world, elbow_hint, 0.0, palm_world)
 		to += point_world - palm_point(s)
 	_grip(s, grip, 0.0, thumb_hook)
+	for i in keep:
+		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
+
+
+## His arm's and his fingers' rotations now, to ease away from.
+func _arm_as_is(s: String) -> Dictionary:
+	var keep := {}
+	for key in [s + "_upper", s + "_fore", s + "_hand"]:
+		if _bone.has(key):
+			keep[_bone[key]] = _sk.get_bone_pose_rotation(_bone[key])
+	for i in _fist_shut.get(s, {}):
+		keep[i] = _sk.get_bone_pose_rotation(i)
+	return keep
 
 
 ## How far his lower foot is off the ground he stands on, as he is posed now

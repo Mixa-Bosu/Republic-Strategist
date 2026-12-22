@@ -9,6 +9,10 @@ extends RefCounted
 ## Tessek is Cpl Soi, Pike L/Cpl Cider, Sully Pte Marker and Torque Pte Bell
 ## (the ids stay, so saves and their talks carry over; Casper is rewriting
 ## their stories, so their lines still say the old names).
+##
+## Everyone has a haircut of his own (v0.78), for when his helmet comes off in
+## the mess hall. Vale's is the regulation one, of course. Hunker never takes
+## his off.
 
 const CAST := {
 	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
@@ -16,14 +20,14 @@ const CAST := {
 		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
 		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
 		"kit": "77_trooper", "paint": "minks",
-		"body": {"kama": true, "visor": true, "comms": true},
+		"body": {"kama": true, "visor": true, "comms": true, "hair": "hair5_reference", "face": "fhair_beard"},
 		"bio": "The 77th Expeditionary Fleet's clone commander: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
 		# Lt bars on his pauldron, kama, chest plate and holsters, no pack.
 		"kit": "77_arc", "paint": "rook",
-		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true},
+		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true, "hair": "", "face": "fhair3_reference"},
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
 	"hunker": {"name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
@@ -39,7 +43,7 @@ const CAST := {
 		# gold panels, the winged dagger on his chest, the soy fish on his
 		# left shoulder.
 		"kit": "77_trooper", "paint": "soi",
-		"body": {},
+		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
 	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
@@ -50,23 +54,23 @@ const CAST := {
 		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
 		# Casper's calls): his old centre stripe in gold round the fin, the
 		# bolt on his right shoulder, no sun visor (so no comms either).
-		"kit": "77_trooper", "paint": "chime", "body": {},
+		"kit": "77_trooper", "paint": "chime", "body": {"hair": "hair6_reference"},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
 	"pike": {"name": "Lance Corporal Cider", "short": "L/Cpl Cider", "rank": "lance", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
 		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
 		# 77th medic's armour.
-		"kit": "77_trooper", "paint": "cider", "body": {},
+		"kit": "77_trooper", "paint": "cider", "body": {"hair": "hair4_reference", "face": "fhair1_reference"},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
 	"sully": {"name": "Private Marker", "short": "Pte Marker", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,
-		"kit": "77_trooper", "paint": "marker", "body": {},
+		"kit": "77_trooper", "paint": "marker", "body": {"hair": "hair_spike"},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
 	"torque": {"name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
 		# Casper (Dec 22): a backpack; he takes it off to sit down.
-		"kit": "77_trooper", "paint": "bell", "body": {"back": "pack"},
+		"kit": "77_trooper", "paint": "bell", "body": {"back": "pack", "hair": "hair_tail", "face": "fhair_beard"},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
@@ -119,12 +123,12 @@ const BUNK := {
 	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
 	# given yet.
 	"plasma": {"name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
-		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {}},
+		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {"hair": "hair_long2"}},
 	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
 	# triangle, and the comm box with Gree's aerial on his back (Casper, Dec
 	# 22; the arm antenna he had went to Uro).
 	"starrs": {"name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
-		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true}},
+		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true, "hair": "hair_gree", "face": "fhair2_reference"}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
 	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
@@ -141,12 +145,12 @@ const BUNK := {
 	# commander; Minks commands the 77th.
 	"uro": {"name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
-		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true}},
+		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
 	"halves": {"name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
-		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {}, "joins": "CT-4417"},
+		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {"hair": "hair7_reference"}, "joins": "CT-4417"},
 	"dumpling": {"name": "Private Dumpling", "short": "Pte Dumpling", "rank": "private", "role": "Rifleman",
-		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {}, "joins": "CT-6250"},
+		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {"hair": "clone_hair_party"}, "joins": "CT-6250"},
 }
 
 
@@ -181,6 +185,9 @@ static func look_of(id: String, helmet_on := false) -> String:
 ## Who has his helmet off where you find him (the locker room, v0.54): his
 ## dialogue portrait shows him as he stands. Set by the command room.
 static var bare := {}
+
+## Who has it off to eat, in the mess hall (v0.78). Set by CrewMeal.
+static var eating := {}
 
 ## Who is on duty away from his usual place (id -> where), and talks about
 ## that: Plasma in the reactor room (v0.58.1). Set by the command room.

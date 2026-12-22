@@ -1051,7 +1051,7 @@ func _open_hc() -> void:
 func _refresh_looks() -> void:
 	for id in _crew.keys():
 		var old: TrooperRig = _crew[id]
-		var look := Cast.look_of(String(id))
+		var look := Cast.look_of(String(id), true)   # (helmet off to eat: that's the walker's doing)
 		if String(old.get_meta("look", "")) == look:
 			continue
 		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, old.armed)
@@ -1484,54 +1484,6 @@ func _place_hunker() -> void:
 var _talking_trooper: TrooperRig = null   # who say_trooper's lines belong to (the medbay medic)
 
 
-## A clone's helmet on its own, off a rig (the mesh in its rest pose, the
-## paint it wears), sitting on y = 0 at its own origin.
-func _loose_helmet(look: String) -> Node3D:
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, false)
-	var holder := Node3D.new()
-	var found := false
-	for n in rig.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		var nm := String(mi.name).to_lower().trim_suffix("_smd")
-		# The helmet and what sits on it (Finch's binoculars, Looker's comms).
-		var on_helmet: bool = Bodygroups.MESHES.has(nm) and (Bodygroups.MESHES[nm] as Array).size() > 2 and Bodygroups.MESHES[nm][2] == "*"
-		if not (nm in Bodygroups.HELMETS or on_helmet) or not mi.visible or mi.mesh == null:
-			continue
-		var copy := MeshInstance3D.new()
-		copy.mesh = mi.mesh
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i)
-			if m != null:
-				copy.set_surface_override_material(i, m)
-		# Its place in the rig, without the skeleton.
-		var xf := Transform3D.IDENTITY
-		var p: Node = mi
-		while p != null and p != rig:
-			if p is Node3D:
-				xf = (p as Node3D).transform * xf
-			p = p.get_parent()
-		copy.transform = xf
-		holder.add_child(copy)
-		found = true
-	rig.queue_free()   # free() here spams "material is null" (shared paint)
-	if not found:
-		holder.free()
-		return null
-	# Sit it on the ground: its lowest point on y = 0, centred.
-	var box := AABB()
-	var first := true
-	for c in holder.get_children():
-		var b: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	var out := Node3D.new()
-	out.name = "LooseHelmet"
-	out.set_meta("loose_helmet", true)
-	out.add_child(holder)
-	holder.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
-	return out
-
-
 ## Pte Bell (hub id torque): at his console in the war room aboard the
 ## Bastion, then down in the hangar keeping the gunship ready (v0.54, the
 ## crew spread over the ship so you meet them one at a time).
@@ -1598,6 +1550,8 @@ func _build_bunkers() -> void:
 	for sp in spots:
 		if bool(sp.get("bare", false)) and not _roam.is_out(String(sp.who)):
 			Cast.bare[String(sp.who)] = true
+	for id in _roam.eating_bare():
+		Cast.bare[id] = true
 	var here := []   # [id, his trooper or {}, spot]
 	for sp in spots:
 		var id := String(sp.get("who", ""))
@@ -1616,15 +1570,13 @@ func _build_bunkers() -> void:
 	_bunk_key = key
 	for b in _bunkers:
 		(b.rig as Node3D).queue_free()
-		if b.get("spare") != null:
-			(b.spare as Node3D).queue_free()
 		if b.get("helmet") != null and is_instance_valid(b.helmet):
 			(b.helmet as Node3D).queue_free()
 	_bunkers = []
 	for e in here:
 		var id: String = e[0]
 		var sp: Dictionary = e[2]
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id, true), false)
 		rig.position = sp.at
 		rig.anim_set = "hub"
 		rig.anim = String(sp.anim)
@@ -1637,7 +1589,7 @@ func _build_bunkers() -> void:
 		if bool(sp.get("bare", false)):
 			for h in _dressing.get("lock_spots", {}).get("helmets", []):
 				if String(h[0]) == id:
-					hm = _loose_helmet(Cast.look_of(id, true))
+					hm = rig.take_off("helmet")
 					if hm:
 						add_child(hm)
 						hm.position = h[1]
@@ -1646,8 +1598,9 @@ func _build_bunkers() -> void:
 		var off_out: bool = bool(sp.get("bare", false)) and _roam.is_out(id)
 		if hm != null:
 			hm.visible = not off_out
-		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm, "out": off_out,
-			"spare": _spare_rig(id, not off_out) if bool(sp.get("bare", false)) else null})
+		if bool(sp.get("bare", false)) and not off_out:
+			rig.wear(false)
+		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm, "out": off_out})
 
 
 ## Does he have his helmet off at his post in the locker room?
@@ -1666,42 +1619,9 @@ func helmet_on(id: String, yes: bool) -> void:
 		Cast.bare.erase(id)
 	else:
 		Cast.bare[id] = true
-	var old: TrooperRig = b.rig
-	var rig: TrooperRig = b.spare if b.get("spare") != null else _spare_rig(id, yes)
-	rig.copy_setup(old)
-	rig.transform = old.transform
-	rig.visible = old.visible
-	rig.process_mode = old.process_mode
-	b.rig = rig
-	b.spare = old
-	_put_away(old)
+	(b.rig as TrooperRig).wear(yes)
 	if b.get("helmet") != null and is_instance_valid(b.helmet):
 		(b.helmet as Node3D).visible = not yes
-
-
-## The same clone with his helmet on (or off), waiting out of sight: making
-## him takes a sixtieth of a second, which you'd notice as you walk.
-func _spare_rig(id: String, helmet: bool) -> TrooperRig:
-	var was: bool = Cast.bare.has(id)
-	if helmet:
-		Cast.bare.erase(id)
-	else:
-		Cast.bare[id] = true
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
-	if was:
-		Cast.bare[id] = true
-	else:
-		Cast.bare.erase(id)
-	rig.anim_set = "hub"
-	add_child(rig)
-	_annex_layer(rig)
-	_put_away(rig)
-	return rig
-
-
-func _put_away(rig: TrooperRig) -> void:
-	rig.visible = false
-	rig.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
@@ -1907,6 +1827,12 @@ func crew_rig(id: String) -> TrooperRig:
 		if String(b.id) == id:
 			return b.rig
 	return null
+
+
+## Which room somebody is in now ("mess", "war"...), or "" if he isn't aboard.
+func where_is(id: String) -> String:
+	var who: Node3D = _chat.body(id) if _chat != null else null
+	return CrewLife.room_at(who.position) if who != null and not Game.cast_dead(id) and not Envoy.away(id) else ""
 
 
 ## The first time you come close to someone you haven't met, he gives you a

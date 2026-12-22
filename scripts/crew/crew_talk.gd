@@ -15,6 +15,7 @@ const TOGETHER := 6.5         # metres between men who are talking
 const BETWEEN := Vector2(9.0, 24.0)       # quiet seconds after a chat
 const MEET_WAIT := 45.0       # seconds they have to get there
 const LIFT_WAIT := 60.0       # and more if one of them has to take the lift
+const DISH_WAIT := 40.0       # or fetch himself a meal, or clear one away
 const GREET_AT := 2.6         # metres you pass him at
 const GREET_AGAIN := 210.0    # seconds till the same man greets you again
 const GREET_GAP := 5.0        # and till anybody else does
@@ -116,7 +117,7 @@ func _look_for_one(here: String) -> void:
 			continue
 		var far := 0.0 if c.room == here or (c.room == "any" and here in ["war", "mess", "med"]) else 4.0
 		for id in speakers(c):
-			var at := CrewLife.room_at(room.crew_rig(id).position)
+			var at := CrewLife.room_at(body(id).position)
 			far += 0.0 if at == where else (1.0 if CrewLife.deck_of(at) == room._deck else 2.0)
 		some.append([far, c])
 	some.sort_custom(func(a, b): return a[0] < b[0])
@@ -140,6 +141,11 @@ func _fresh() -> Array:
 	return fit.filter(func(c): return int(heard.get(c.id, 0)) <= least)
 
 
+## Whoever `id` is, as he stands there: a clone, or Stew behind his counter.
+func body(id: String) -> Node3D:
+	return room._cook if id == "stew" else room.crew_rig(id)
+
+
 static func speakers(c: Dictionary) -> Array:
 	var out := []
 	for l in c.say:
@@ -150,17 +156,21 @@ static func speakers(c: Dictionary) -> Array:
 
 
 func _here(id: String) -> bool:
-	return room.crew_rig(id) != null and not Game.cast_dead(id) and not Envoy.away(id) and not Game.cast_wounded(id)
+	return body(id) != null and not Game.cast_dead(id) and not Envoy.away(id) and not Game.cast_wounded(id)
 
 
 ## Nobody says a name before you know it (Casper's rule since v0.53).
 static func _names_known(c: Dictionary) -> bool:
+	var answers := [c.get("again", "")]
+	for y in c.get("you", []):
+		answers.append(y[0])
+		answers.append_array(y[1])
 	for who in Cast.CAST.keys() + Cast.BUNK.keys():
 		if Cast.known(who):
 			continue
 		var full := String(Cast.info(who).name)
 		var called := full.get_slice(" ", full.get_slice_count(" ") - 1)
-		for l in c.say + c.get("cut", []):
+		for l in c.say + c.get("cut", []) + answers:
 			if String(l).contains(called):
 				return false
 	return true
@@ -169,7 +179,7 @@ static func _names_known(c: Dictionary) -> bool:
 func _can_start(c: Dictionary) -> bool:
 	var at := []
 	for id in speakers(c):
-		var rig: TrooperRig = room.crew_rig(id)
+		var rig: Node3D = body(id)
 		if rig == null or not _here(id) or not rig.visible:
 			return false
 		var m: CrewWalk.Man = crew.men.get(id)
@@ -178,9 +188,11 @@ func _can_start(c: Dictionary) -> bool:
 				return false
 			if c.get("walk", false) != (m.doing == CrewWalk.WALK):
 				return false
-			if m.doing in [CrewWalk.RISE, CrewWalk.SETTLE]:
+			if m.doing in [CrewWalk.RISE, CrewWalk.SETTLE, CrewWalk.SERVE]:
 				return false
-		elif c.get("walk", false):
+			if m.meal != null and not m.meal.ready():
+				return false
+		elif c.get("walk", false) or (rig is MessCook and (rig as MessCook).serving()):
 			return false
 		if c.room != "any" and CrewLife.room_at(rig.position) != c.room:
 			return false
@@ -193,7 +205,7 @@ func _can_start(c: Dictionary) -> bool:
 
 ## Near enough to them to hear, and in the same room or just outside it.
 func _ear(c: Dictionary) -> bool:
-	var rig: TrooperRig = room.crew_rig(speakers(c)[0])
+	var rig: Node3D = body(speakers(c)[0])
 	return rig != null and rig.position.distance_to(room._walk.pos) < (EARSHOT if c.room != "hangar" else EARSHOT * 1.6)
 
 
@@ -207,7 +219,7 @@ func _can_meet(c: Dictionary, here: String) -> bool:
 	for id in speakers(c):
 		if not _here(id):
 			return false
-		var rig: TrooperRig = room.crew_rig(id)
+		var rig: Node3D = body(id)
 		if CrewLife.room_at(rig.position) != where and not _movable(id):
 			return false
 	return true
@@ -218,9 +230,9 @@ func _send(c: Dictionary, here: String) -> bool:
 	var where: String = here if c.room == "any" else c.room
 	var ids := speakers(c)
 	# Round whoever can't leave (Chime at his table), or else the first there.
-	ids.sort_custom(func(a, b): return int(_movable(a)) * 2 + int(CrewLife.room_at(room.crew_rig(a).position) != where) \
-		< int(_movable(b)) * 2 + int(CrewLife.room_at(room.crew_rig(b).position) != where))
-	var lead: TrooperRig = room.crew_rig(ids[0])
+	ids.sort_custom(func(a, b): return int(_movable(a)) * 2 + int(CrewLife.room_at(body(a).position) != where) \
+		< int(_movable(b)) * 2 + int(CrewLife.room_at(body(b).position) != where))
+	var lead: Node3D = body(ids[0])
 	var middle := lead.position
 	if CrewLife.room_at(middle) != where:
 		var to := crew.free_near(crew.men[ids[0]], where, room._walk.pos, 2.0)
@@ -228,7 +240,7 @@ func _send(c: Dictionary, here: String) -> bool:
 			return false
 		middle = to.at
 	for i in range(1, ids.size()):
-		var rig: TrooperRig = room.crew_rig(ids[i])
+		var rig: Node3D = body(ids[i])
 		if CrewLife.room_at(rig.position) == where and rig.position.distance_to(middle) < 4.0:
 			continue
 		if not _movable(ids[i]):
@@ -239,12 +251,14 @@ func _send(c: Dictionary, here: String) -> bool:
 		if to.is_empty() or (to.at as Vector3).distance_to(middle) > TOGETHER - 0.5 or not crew.go(crew.men[ids[i]], to):
 			return false
 	var lift := false
+	var dish := false
 	for id in ids:
 		if crew.men.has(id):
 			var m: CrewWalk.Man = crew.men[id]
 			m.busy = true
+			dish = dish or m.meal != null or not m.via.is_empty()
 			lift = lift or m.deck != m.place.deck
-	_meet = {"chat": c, "where": where, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0)}
+	_meet = {"chat": c, "where": where, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0) + (DISH_WAIT if dish else 0.0)}
 	return true
 
 
@@ -271,7 +285,7 @@ func start(c: Dictionary, from := 0) -> void:
 func _go_on(delta: float) -> void:
 	var far := INF
 	for id in speakers(chat):
-		var rig: TrooperRig = room.crew_rig(id)
+		var rig: Node3D = body(id)
 		if rig == null or not _here(id):
 			_end()
 			return
@@ -282,7 +296,7 @@ func _go_on(delta: float) -> void:
 		return
 	if not _box.over:
 		return
-	if not _hi.over and _hi.rig in speakers(chat).map(func(id): return room.crew_rig(id)):
+	if not _hi.over and _hi.rig in speakers(chat).map(func(id): return body(id)):
 		return   # (one of them is saying hello to you)
 	_gap -= delta
 	if _gap > 0.0:
@@ -340,10 +354,10 @@ func mark_heard(id: String) -> void:
 
 ## One of them speaks: the box, his hum, his hands; the others look at him.
 func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
-	var rig: TrooperRig = room.crew_rig(id)
+	var rig: Node3D = body(id)
 	var m: CrewWalk.Man = crew.men.get(id)
 	var low: bool = crew.sitting(id) == 1 or (m == null and room._crew.has(id) and room._crew_height(id) < 1.5)
-	box.say(rig, id, text, 1.42 if low else (1.74 if rig.pose == "lean" else 1.86))
+	box.say(rig, id, text, 1.98 if rig is MessCook else (1.42 if low else (1.74 if rig.pose == "lean" else 1.86)))
 	var next := ""
 	for o in all:
 		var om: CrewWalk.Man = crew.men.get(o)
@@ -357,13 +371,16 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 			if om != null and crew.sitting(o) == 1:
 				crew.sit_quiet(om)
 	if next != "":
-		_look_over(id, room.crew_rig(next).position + Vector3(0, 1.62, 0))
+		_look_over(id, body(next).position + Vector3(0, 1.62, 0))
 	if m != null:
 		if next != "":
-			crew.turn_to(m, room.crew_rig(next).position)
+			crew.turn_to(m, body(next).position)
 		if low:
 			crew.sit_talking(m)
-	if (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
+	if rig is MessCook:
+		if randf() < 0.6:
+			(rig as MessCook).gesture(["nod", "shake", "dismissing"].pick_random())
+	elif (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
 		var g := _move_for(text)
 		if g != "":
 			rig.gesture(g, 0.35)
@@ -372,7 +389,7 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 func _look_over(id: String, at: Vector3) -> void:
 	if id != "hunker":
 		return
-	var rig: TrooperRig = room.crew_rig(id)
+	var rig: Node3D = body(id)
 	if rig == null:
 		return
 	if _pilot == null or not is_instance_valid(_pilot) or _pilot.rig != rig:
@@ -405,7 +422,7 @@ func _greet(delta: float, here: String) -> void:
 	var who := ""
 	var near := GREET_AT
 	for id in CrewChats.GREET:
-		var rig: TrooperRig = room.crew_rig(id)
+		var rig: Node3D = body(id)
 		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id):
 			continue
 		var to := rig.position - you
@@ -458,7 +475,7 @@ func hello(id: String) -> String:
 
 ## Is there a box over his head (so his tag keeps out of its way)?
 func speaking(id: String) -> bool:
-	var rig: TrooperRig = room.crew_rig(id)
+	var rig: Node3D = body(id)
 	return rig != null and ((_box.visible and _box.rig == rig) or (_hi.visible and _hi.rig == rig))
 
 
@@ -509,7 +526,7 @@ func _pick_up() -> void:
 	var c: Dictionary = _cut.chat
 	var from := int(_cut.from)
 	_cut = {}
-	var here := speakers(c).all(func(id): return room.crew_rig(id) != null and _here(id))
+	var here := speakers(c).all(func(id): return body(id) != null and _here(id))
 	if not here or from >= c.say.size():
 		chat = c
 		_heard = 0

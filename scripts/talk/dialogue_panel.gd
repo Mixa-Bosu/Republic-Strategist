@@ -12,6 +12,7 @@ signal line_said(who: String, text: String)   # v0.53: the clone in the hub talk
 
 const WIDTH := 900.0
 
+var where_is := Callable()    # the room somebody is in: where_is.call(id) -> String
 var _id := ""
 var _talk := {}              # the conversation being played ({id, nodes})
 var _node := ""
@@ -269,7 +270,7 @@ func _work_talk(where: String) -> Dictionary:
 
 
 func _small_talk() -> Dictionary:
-	var chat: Array = Talks.CHAT.get(_id, (Talks.LOCKER_CHAT if Cast.bare.has(_id) else Talks.BUNK_CHAT) if Cast.BUNK.has(_id) else ["..."])
+	var chat: Array = Talks.CHAT.get(_id, (Talks.LOCKER_CHAT if Cast.bare.has(_id) and not Cast.eating.has(_id) else Talks.BUNK_CHAT) if Cast.BUNK.has(_id) else ["..."])
 	var asks: Array = Talks.ASK.get(_id, [])
 	# On duty in the reactor room, and the cook (v0.58.1): their own talk.
 	var reactor: bool = _id == "plasma" and Cast.posted.has(_id)
@@ -277,8 +278,8 @@ func _small_talk() -> Dictionary:
 		chat = Talks.REACTOR_CHAT
 		asks = Talks.REACTOR_ASK
 	elif _id == "stew":
-		chat = Talks.STEW_CHAT
-		asks = Talks.STEW_ASK
+		chat = Talks.STEW_CHAT.filter(func(c): return _all_there(c))
+		asks = Talks.STEW_ASK.map(func(q): return [q[0], q[1].filter(func(l): return _all_there([l]))])
 	var opts := []
 	var i := 0
 	for q in asks:
@@ -314,6 +315,16 @@ func _small_talk() -> Dictionary:
 		nodes["ask%d" % i] = {"say": q[1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]], "ask": "%s_%d" % [_id, i]}
 		i += 1
 	return {"id": "chat", "title": "Small talk", "nodes": nodes}
+
+
+## Is everyone who speaks in these lines near enough to say them? (Starrs used
+## to heckle Stew from the bunk room.)
+func _all_there(lines: Array) -> bool:
+	for l in lines:
+		var who := String(l).get_slice("|", 0) if String(l).contains("|") else ""
+		if who != "" and where_is.is_valid() and String(where_is.call(who)) != String(where_is.call(_id)):
+			return false
+	return true
 
 
 ## Who's on the name plate and in the portrait right now.

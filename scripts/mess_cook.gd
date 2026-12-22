@@ -25,6 +25,9 @@ var _t := 0.0
 var _hold := 1.0               # 1 = his hand is on the ladle in the pot
 var _busy := 0.0               # seconds left of a gesture
 var _next := 9.0
+var _bowl := Vector3.ZERO      # the bowl he's filling, in this node's space
+var _serves := -1.0            # seconds into it (-1 = he isn't)
+var _serve_w := 0.0            # how far he leans over the counter for it
 
 
 ## `pot_at`: the stew he stirs, in the cook's own space (he faces +z).
@@ -51,10 +54,32 @@ static func create(pot_at: Vector3) -> MessCook:
 	return c
 
 
+## A ladle of stew into somebody's bowl (world), 2.2 to 2.6 seconds from now.
+func serve(bowl_at: Vector3) -> void:
+	_bowl = to_local(bowl_at)
+	_serves = 0.0
+	if _busy > 0.0 and _player != null:
+		_busy = 0.0
+		_player.play("cook/idle", 0.3)
+
+
+func serving() -> bool:
+	return _serves >= 0.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if _player == null or ladle == null:
 		return
+	if _serves >= 0.0:
+		_serves += delta
+		_next = maxf(_next, 3.0)
+		if _serves > 3.6:
+			_serves = -1.0
+	_serve_w = TrooperRig.ease(_serves, 0.7, 1.5) - TrooperRig.ease(_serves, 2.5, 3.4) if _serves >= 0.0 else 0.0
+	# (his feet are behind the counter: he tips over them)
+	droid.rotation.x = 0.36 * _serve_w
+	droid.position = Vector3(0, -0.04 * _serve_w, 0.1 * _serve_w)
 	if _busy > 0.0:
 		_busy -= delta
 		if _busy <= 0.0:
@@ -69,7 +94,7 @@ func _process(delta: float) -> void:
 
 ## Leave the pot for a moment: a sigh, a shake of the head, a look round.
 func gesture(clip: String) -> void:
-	if _player == null or not _player.has_animation("cook/" + clip):
+	if serving() or _player == null or not _player.has_animation("cook/" + clip):
 		return
 	_player.play("cook/" + clip, 0.35)
 	_busy = minf(_player.get_animation("cook/" + clip).length, 4.0)
@@ -82,6 +107,11 @@ func _pose() -> void:
 	var turn := _t * 1.5
 	var bowl := pot + Vector3(cos(turn) * 0.07, 0.0, sin(turn) * 0.05)
 	var fist := bowl + Vector3(-0.09, LADLE * 0.86, -0.17)
+	if _serves >= 0.0:
+		# Up out of the pot, across to the bowl, tipped into it, and back.
+		var up := TrooperRig.ease(_serves, 0.35, 0.95) - TrooperRig.ease(_serves, 2.9, 3.5)
+		bowl = bowl.lerp(Vector3(_bowl.x, _bowl.y + 0.06, _bowl.z), _serve_w) + Vector3(0, 0.26 * up * (1.0 - _serve_w * 0.85), 0)
+		fist = bowl + Vector3(-0.09, LADLE * 0.86, -0.17).lerp(Vector3(-0.05, LADLE * 0.62, -LADLE * 0.78), _serve_w)
 	var k := smoothstep(0.0, 1.0, _hold)
 	if k > 0.01 and int(_bones.R_UpperArm) >= 0:
 		_reach(to_global(fist), k)

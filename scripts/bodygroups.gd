@@ -678,6 +678,20 @@ static func add_parts(model: Node, b: Dictionary) -> void:
 	gear.skeleton = NodePath("..")
 
 
+## Is this mesh part of his helmet ("helmet": the bucket and what sits on it)
+## or of what's on his back ("back"), in the look b?
+static func comes_off(mi: MeshInstance3D, b: Dictionary, part: String) -> bool:
+	var n := String(mi.name).to_lower().trim_suffix("_smd")
+	if n in HELMETS:
+		return part == "helmet"
+	if not MESHES.has(n):
+		return false
+	var rule: Array = MESHES[n]
+	if b.get(rule[0]) != rule[1]:
+		return false
+	return rule.size() > 2 if part == "helmet" else rule[0] in ["back", "gear"]
+
+
 ## Shows and hides the model's parts.
 static func apply(model: Node, b: Dictionary) -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):

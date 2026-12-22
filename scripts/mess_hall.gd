@@ -13,6 +13,8 @@ const HATCH := Vector2(10.7, 14.7)  # the galley's opening in the right wall
 const HATCH_Y := Vector2(0.92, 2.4)
 const TABLES := [Vector3(-2.85, 0, 10.85), Vector3(0.45, 0, 10.85), Vector3(-2.85, 0, 15.15), Vector3(0.45, 0, 15.15)]
 const SEAT := 0.44
+const TABLE_Y := 0.755
+const RAILS := Vector2(3.53, 0.888)  # x and height of a tray slid along the counter
 
 
 static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
@@ -72,6 +74,7 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 
 	# --- the tables, long side toward the window
 	info.mess_seats = []
+	var laid := []            # seats with somebody's tray still on the table
 	for t in TABLES.size():
 		var at: Vector3 = TABLES[t]
 		ShipKit.prop(root, "mess_table", "Table", at, PI / 2.0, Color(1.35, 1.3, 1.22))
@@ -82,7 +85,8 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 				info.mess_seats.append([Vector3(at.x + side * 0.86, SEAT - 0.42, z), Vector3(at.x, 0, z)])
 				# Someone's left a tray here and there.
 				if (t * 7 + k * 3 + int(side)) % 4 == 0:
-					_meal(root, Vector3(at.x + side * 0.42, 0.755, z), PI / 2.0)
+					laid.append(info.mess_seats.size() - 1)
+					_meal(root, Vector3(at.x + side * 0.42, TABLE_Y, z), -side * PI / 2.0, 0.15 + 0.1 * (k + t % 2))
 	# --- the drinks machine at the back, stores by the door
 	var vend := Vector3(X.y - 0.75, 0, Z.y - 1.15)
 	ShipKit.prop(root, "vending", "Vending", vend, -PI / 2.0, Color(1.25, 1.25, 1.25))
@@ -103,19 +107,21 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 
 	# --- who's in: Starrs telling a story over his stew, and Dumpling, once
 	# he's arrived, across the table from him.
+	# (their trays are theirs to carry once the clones roam: CrewMeal)
 	info.mess_crew = []
+	info.mess_trays = []
 	for e in [["starrs", 8, "sitting_talking"], ["dumpling", 11, "sitting_idle"]]:
 		var s: Array = info.mess_seats[e[1]]
 		info.mess_crew.append({"who": e[0], "at": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[0])).origin,
 			"face": RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, s[1])).origin, "anim": e[2]})
-		_meal(root, Vector3(lerpf(s[0].x, s[1].x, 0.5), 0.755, s[0].z), PI / 2.0)
+		var side := signf(s[0].x - s[1].x)
+		info.mess_trays.append(_meal(root, Vector3(s[1].x + side * 0.42, TABLE_Y, s[0].z), -side * PI / 2.0, 0.6))
 
 	# --- where clones can stand, sit and eat (the walking clones use these)
 	var stops := []
-	for s in info.mess_seats:
-		stops.append([s[0], s[1], "eat", SEAT])
-	stops.append([Vector3(3.0, 0, 11.6), Vector3(4.4, 0, 11.6), "stand", 0.0])
-	stops.append([Vector3(3.0, 0, 13.4), Vector3(4.4, 0, 13.4), "stand", 0.0])
+	for i in info.mess_seats.size():
+		if not i in laid:
+			stops.append([info.mess_seats[i][0], info.mess_seats[i][1], "eat", SEAT])
 	stops.append([vend + Vector3(-1.15, 0, 0), vend, "stand", 0.0])
 	stops.append([Vector3(-1.5, 0, Z.y - 0.75), Vector3(-1.5, 0, Z.y + 3.0), "stand", 0.0])
 	RoomDressing.add_stops(info, pivot, stops)
@@ -206,9 +212,7 @@ static func _galley(root: Node3D, info: Dictionary, pivot: Node3D, steel: Materi
 	RoomDressing._box(root, Vector3(0.24, 0.02, 2.5), Vector3(cx + 0.14, 2.10, 12.78), RoomDressing._emit(Color("ffb060"), 1.8))
 	for z in [11.52, 14.04]:
 		RoomDressing._box(root, Vector3(0.04, 1.2, 0.04), Vector3(cx + 0.14, 1.53, z), steel)
-	# Clean trays at the start of the line.
-	for k in 9:
-		ShipKit.prop(root, "tray", "Tray", Vector3(cx + 0.02, HATCH_Y.x + 0.035 + k * 0.014, 11.05), PI / 2.0 + 0.04 * sin(k * 2.0), Color(2.4, 2.45, 2.5))
+	_line(root, info, pivot, steel, dark)
 	# The frame round the hatch and the board over it.
 	for z in [z0 - 0.04, z1 + 0.04]:
 		RoomDressing._box(root, Vector3(0.34, HATCH_Y.y - HATCH_Y.x + 0.1, 0.12), Vector3(X.y, (HATCH_Y.x + HATCH_Y.y) / 2.0, z), Models.mat(RoomDressing.TRIM, 0.6, 0.45))
@@ -259,24 +263,177 @@ static func _pot(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ste
 		"pot": here.call(at + Vector3(0, 0.25, 0))}
 
 
-## A tray with something on it, and a mug.
-static func _meal(root: Node3D, at: Vector3, yaw: float) -> void:
+## The line at the counter (v0.78), left to right: clean trays, mugs and
+## bowls, the pot where Stew fills them, and at the far end a slot the used
+## trays go into. info.mess_line has it all in room space for the clones who
+## come to eat (CrewMeal): where they stand, and where things are.
+static func _line(root: Node3D, info: Dictionary, pivot: Node3D, steel: Material, dark: Material) -> void:
+	var face := Basis(Vector3.UP, PI / 2.0)          # as a man at the counter has it: x to his left, z ahead
+	var top := HATCH_Y.x + 0.031
+	var pile := Transform3D.IDENTITY
+	for k in 9:
+		pile = Transform3D(face * Basis(Vector3.UP, 0.03 * sin(k * 2.0)), Vector3(RAILS.x, RAILS.y + k * 0.014, 10.82))
+		var t := tray()
+		root.add_child(t)
+		t.transform = pile
+	var mugs: Array[Node3D] = []
+	for k in 6:
+		var m := mug()
+		root.add_child(m)
+		m.transform = Transform3D(face * Basis(Vector3.UP, 0.8 + 0.3 * sin(k * 3.0)), Vector3(3.735 + 0.1 * (k % 2), top, 11.03 + 0.1 * floorf(k / 2.0)))
+		mugs.append(m)
+	var bowls: Array[Node3D] = []
+	for k in 6:
+		var b := bowl()
+		b.get_node("Stew").visible = false
+		b.get_node("Spoon").visible = k == 5
+		root.add_child(b)
+		b.transform = Transform3D(face, Vector3(3.775, top + k * 0.016, 11.52))
+		bowls.append(b)
+	# The slot for used trays, with a flap of dark rubber.
+	var end := Vector3(RAILS.x, RAILS.y, 14.66)
+	RoomDressing._box(root, Vector3(0.36, 0.02, 0.44), end + Vector3(0, 0.235, 0), steel)
+	RoomDressing._box(root, Vector3(0.02, 0.24, 0.44), end + Vector3(-0.17, 0.115, 0), steel)
+	RoomDressing._box(root, Vector3(0.02, 0.24, 0.44), end + Vector3(0.17, 0.115, 0), steel)
+	RoomDressing._box(root, Vector3(0.32, 0.23, 0.02), end + Vector3(0, 0.115, 0.2), dark)
+	RoomDressing._box(root, Vector3(0.32, 0.09, 0.012), end + Vector3(0, 0.18, -0.2), Models.mat(Color("15171b"), 0.0, 0.9))
+	RoomDressing._box(root, Vector3(0.3, 0.012, 0.012), end + Vector3(0, 0.25, -0.215), RoomDressing._emit(Color("ffb060"), 1.2))
+	var here := func(p: Vector3) -> Vector3: return RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
+	var put := func(x: Transform3D) -> Transform3D: return RoomDressing._xf(pivot, x)
+	var stand := func(z: float, what: String) -> Dictionary:
+		return {"name": "the line: " + what, "room": "mess", "deck": "hub", "kind": "line", "what": what, "at": here.call(Vector3(3.2, 0, z)), "face": here.call(Vector3(4.4, 0, z))}
+	info.mess_line = {
+		"stops": [stand.call(11.2, "take"), stand.call(12.47, "serve"), stand.call(13.98, "drop")],
+		"tray": put.call(pile.translated(Vector3(0, 0.014, 0))), "mug": mugs[0], "bowl": bowls[5],
+		"take": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 11.27))),
+		"serve": put.call(Transform3D(face, Vector3(3.735, HATCH_Y.x + 0.034, 12.47))),
+		"drop": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 14.0))),
+		"gone": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 14.67)))}
+
+
+# ---------------------------------------------------------------- what they eat off
+
+static func tray() -> Node3D:
 	var h := Node3D.new()
+	h.name = "Tray"
+	ShipKit.prop(h, "tray", "Tray", Vector3.ZERO, 0.0, Color(2.4, 2.45, 2.5))
+	return h
+
+
+const BOWL_AT := Vector3(-0.045, 0.012, 0.0)    # on a tray (x to his left, z ahead of him)
+const MUG_AT := Vector3(0.13, 0.012, 0.04)
+const SPOON_REST := Vector3(-0.5, 0.62, -0.6)   # from the stew up its handle
+
+static func bowl() -> Node3D:
+	var h := Node3D.new()
+	h.name = "Bowl"
+	h.add_child(_turned("bowl", [[0.0, 0.004], [0.034, 0.0], [0.04, 0.004], [0.064, 0.03], [0.071, 0.052], [0.068, 0.053], [0.06, 0.031], [0.036, 0.008], [0.0, 0.007]], Models.mat(Color("c9c3b4"), 0.05, 0.4)))
+	var stew := MeshInstance3D.new()
+	stew.name = "Stew"
+	var c := CylinderMesh.new()
+	c.top_radius = 1.0
+	c.bottom_radius = 0.9
+	c.height = 0.006
+	c.radial_segments = 24
+	stew.mesh = c
+	stew.material_override = _food(Color("9a5a30"))
+	h.add_child(stew)
+	fill(h, 1.0)
+	var s := spoon()
+	s.position = Vector3(0.012, 0.026, 0.012)
+	s.basis = Basis.looking_at(-SPOON_REST.normalized(), Vector3.UP)
+	h.add_child(s)
+	return h
+
+
+## How much stew is left in a bowl (0 to 1).
+static func fill(b: Node3D, k: float) -> void:
+	var stew := b.get_node("Stew") as Node3D
+	stew.visible = k > 0.02
+	var y := lerpf(0.01, 0.043, k)
+	var r := lerpf(0.036, 0.064, sqrt(k))
+	stew.position.y = y
+	stew.scale = Vector3(r, 1.0, r)
+
+
+static func mug() -> Node3D:
+	var h := Node3D.new()
+	h.name = "Mug"
+	h.add_child(_turned("mug", [[0.0, 0.0], [0.033, 0.0], [0.036, 0.006], [0.038, 0.09], [0.034, 0.09], [0.032, 0.01], [0.0, 0.01]], Models.mat(Color("6f7a86"), 0.4, 0.4)))
+	var caf := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0335
+	c.bottom_radius = 0.0335
+	c.height = 0.002
+	caf.mesh = c
+	caf.material_override = Models.mat(Color("2a1a10"), 0.0, 0.15)
+	caf.position.y = 0.076
+	h.add_child(caf)
+	return h
+
+
+## A spoon, the middle of its bowl at the origin and its handle along +z.
+static func spoon() -> Node3D:
+	var h := Node3D.new()
+	h.name = "Spoon"
+	var steel := Models.mat(Color("a9b0b8"), 0.7, 0.28)
+	var b := MeshInstance3D.new()
+	var m := SphereMesh.new()
+	m.radius = 0.5
+	m.height = 1.0
+	m.radial_segments = 12
+	m.rings = 6
+	b.mesh = m
+	b.scale = Vector3(0.03, 0.009, 0.042)
+	b.material_override = steel
+	h.add_child(b)
+	RoomDressing._box(h, Vector3(0.007, 0.004, 0.125), Vector3(0, 0.002, 0.08), steel)
+	return h
+
+
+## Somebody's tray: a bowl with some stew left in it, and a mug.
+static func _meal(root: Node3D, at: Vector3, yaw: float, left: float) -> Node3D:
+	var h := tray()
 	h.position = at
 	h.rotation.y = yaw
 	root.add_child(h)
-	ShipKit.prop(h, "tray", "Tray", Vector3.ZERO, 0.0, Color(2.4, 2.45, 2.5))
-	RoomDressing._box(h, Vector3(0.13, 0.025, 0.11), Vector3(-0.09, 0.02, 0), Models.mat(Color("8a4a22"), 0.0, 0.8))
-	RoomDressing._box(h, Vector3(0.09, 0.03, 0.07), Vector3(0.06, 0.02, -0.04), Models.mat(Color("d8c49a"), 0.0, 0.85))
-	var mug := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.038
-	cm.bottom_radius = 0.034
-	cm.height = 0.09
-	mug.mesh = cm
-	mug.material_override = Models.mat(Color("6f7a86"), 0.4, 0.4)
-	mug.position = Vector3(0.27, 0.045, -0.04)
-	h.add_child(mug)
+	var b := bowl()
+	b.position = BOWL_AT
+	fill(b, left)
+	h.add_child(b)
+	var m := mug()
+	m.position = MUG_AT
+	h.add_child(m)
+	return h
+
+
+static var _lathe := {}
+
+## Something turned on a wheel: [radius, height] from the middle of its foot
+## round its edge to the middle inside.
+static func _turned(key: String, line: Array, mat: Material) -> MeshInstance3D:
+	if not _lathe.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 24
+		for i in line.size():
+			for j in n + 1:
+				var a := TAU * j / n
+				st.set_smooth_group(0)
+				st.set_uv(Vector2(float(j) / n, float(i) / line.size()))
+				st.add_vertex(Vector3(cos(a) * line[i][0], line[i][1], sin(a) * line[i][0]))
+		for i in line.size() - 1:
+			for j in n:
+				var p := i * (n + 1) + j
+				var q := p + n + 1
+				for v in [p, p + 1, q, q, p + 1, q + 1]:
+					st.add_index(v)
+		st.generate_normals()
+		_lathe[key] = st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _lathe[key]
+	mi.material_override = mat
+	return mi
 
 
 ## A slab from a to b (centre line on the floor), `t` thick, from y0 up to y1.
