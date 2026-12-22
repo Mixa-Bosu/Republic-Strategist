@@ -15,7 +15,7 @@ const WINDOWS := "res://assets/space/hull_windows.jpg"
 ## Ship models whose hulls have no textures of their own: how many times the
 ## plating repeats along the hull, and how brightly the windows burn.
 const PLATED := {
-	"frigate": [2.4, 0.9], "mixoo": [2.4, 0.9], "command": [3.0, 1.2], "recusant": [3.2, 1.4],
+	"frigate": [2.4, 0.9], "mixoo": [2.4, 0.9], "command": [3.0, 1.2],
 	"lucrehulk": [4.5, 1.8], "pirate_frigate": [2.2, 0.8], "corsair": [2.2, 0.8], "corvette": [2.2, 0.8],
 	"dropship": [1.3, 0.0], "shuttle": [1.3, 0.0],
 }

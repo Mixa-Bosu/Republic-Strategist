@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.84.1 (Dec 22): A Recusant that looks like one
+Casper: "yes build your own but make it look actually good not a blocky mess please", then "Put her in".
+- **The Recusant destroyer is our own model.** The flat grey triangle is gone. She has the pointed front shell, the big hump behind it, an open skeleton hull with a gun gallery and pipes underneath, sleds on both sides, the great twin gun under her chest, decks full of masts, a green-lit bridge, a thin neck and three thrusters on struts. Painted in worn Separatist tan with chipped blue bands, soot running aft and small lit windows.
+- **She shows up everywhere a Recusant did:** space battles, their reinforcements and retaliation fleets, and the cutscenes. On the holotable too.
+- **Her weak spots are where they belong.** The guns to aim at are the one on her keel and the two on her sleds, the bridge is at the front of the deck, the engines at the back. Engine glow comes out of her three real nozzles, and she breaks in two like the other ships.
+- About as heavy to draw as a Venator (55,000 triangles).
+- For other code: a ship whose guns, engines and bridge are nowhere near the usual places gets her own list in `SpaceCombat.HP_SPOTS`; those are used exactly as written.
+- Checked: the battle tests (controls, orders, every world), her hit points and engine lights measured on the hull, and pictures of her fighting, dying and close up.
 ## v0.84 (Dec 22): Everybody has a job
 Casper: "clones are NPC's and walk around by themselves to different rooms to do different things", and of the free animations "yeah lets use those animations". So far they walked, stood, talked and ate. Now they get on with things.
 - **In the hangar:** Bell kneels at the gunship and cuts and welds, with sparks and light on the hull, or beats a bent hatch on the fuel cart flat. Looker polishes her nose. Crowe, Finch or Looker carry crates from the wall to her door, and some other time back again. The crates stay where they were put.

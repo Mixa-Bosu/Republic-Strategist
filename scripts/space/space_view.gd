@@ -1684,7 +1684,7 @@ func _hp_local_pos(u: Dictionary, v: Dictionary, i: int) -> Vector3:
 		var at: Vector3 = SC.hp_local(u, i)
 		var best := at
 		var bd := 9.0
-		for p in ShipSkin.points(v.kind):
+		for p in [] if SC.HP_SPOTS.has(v.kind) else ShipSkin.points(v.kind):
 			var d: float = ((p[0] as Vector3) - at).length_squared() - (p[1] as Vector3).y * 0.004
 			if d < bd:
 				bd = d

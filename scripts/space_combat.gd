@@ -151,6 +151,15 @@ const HP := {
 		"about": "Takes out the command crew: the ship is crippled and drifts out of the fight. Kill a flagship's bridge to break their fleet."},
 }
 
+## Ships whose guns, engines and bridge are nowhere near the usual places
+## (same space as HP.at). SpaceView puts these right where they say.
+const HP_SPOTS := {
+	"recusant": {
+		"guns": [Vector3(0, -0.087, 0.33), Vector3(0.068, -0.044, 0.29), Vector3(-0.068, -0.044, 0.29)],
+		"engines": [Vector3(0, 0.065, -0.3)], "bridge": [Vector3(0, 0.006, 0.414)], "shield": [Vector3(0, 0.082, -0.01)],
+	},
+}
+
 ## Squadrons a carrier can ready (Casper, v0.23): pick one, pay supplies, the
 ## deck crews "cook" it (pilots to their ships, fuelling, arming) and it
 ## launches as one cluster. prep = seconds on the deck. needs = the module
@@ -246,7 +255,7 @@ static func hp_local(u: Dictionary, i: int) -> Vector3:
 	for j in i:
 		if hps[j].k == k:
 			nth += 1
-	var spots: Array = HP[k].at
+	var spots: Array = HP_SPOTS.get(u.kind, {}).get(k, HP[k].at)
 	return spots[mini(nth, spots.size() - 1)]
 
 
