@@ -780,6 +780,8 @@ func _step(m: Man, delta: float) -> void:
 		b.afloor = false
 		b.lying = m.rest if m.rest != null and m.rest.down else null
 		b.gaze = _gaze(m)
+	if m.rifle != null:
+		m.rifle.tick(m.doing != STAY and not (m.place == m.post and m.gone >= m.total - 0.1 and m.via.is_empty()), delta)
 	match m.doing:
 		STAY:
 			if m.place.kind == "eat" and m.place.room == "mess" and room._dressing.has("mess_line"):

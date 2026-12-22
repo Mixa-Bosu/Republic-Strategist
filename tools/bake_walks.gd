@@ -77,8 +77,9 @@ const LAID := {
 		"r": [Vector3(-0.03, 0.98, -0.175), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, -0.35), 0.6, "Spine1"]},
 	"hips": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"],
 		"r": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
+	# (his hips are tipped as he stands there: the right one goes lower to be level)
 	"belt": {"l": [Vector3(0.125, 1.16, 0.195), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"],
-		"r": [Vector3(0.125, 1.16, 0.195), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"]},
+		"r": [Vector3(0.155, 1.105, 0.2), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"]},
 	"pad": {"l": [Vector3(0.08, 1.14, 0.37), Vector3(-0.5, 0.25, 0.8), Vector3(0.0, 0.85, -0.5), Vector3(0.45, -1, -0.25), -0.35, "Spine4"]},
 	"chin": {"r": [Vector3(0.01, 1.45, 0.24), Vector3(-0.4, 0.85, 0.1), Vector3(-0.1, 0.2, -1), Vector3(0.25, -1, 0.35), 0.6, "Spine4"],
 		"l": ["elbow", Vector3(-1, 0.05, 0.25), Vector3(0, 1, 0), Vector3(0.4, -1, -0.1), 0.3, "Spine4"]},

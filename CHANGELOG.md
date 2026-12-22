@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.106.1 (Dec 23): Soi hangs his rifle up without putting his hands through himself
+Casper: "Soi putting his rifle back and picking it up, his hands are clipping through his body, it looks pretty awkward. Lookers hands, his right is still above his belt".
+
+- **What was wrong at the rack:** on watch his muzzle points at the deck, on the rack it points up. He turned the rifle over between his chest and the wall, with no room for it. Measured, his left hand went up to 17 cm into his chest hanging it up and his right 15 cm taking it down.
+- **He brings the muzzle up as he sets off,** while he still has the room, and walks to the rack with the rifle across his chest.
+- **At the rack one hand is enough.** His left lets go, his right puts the rifle straight up on its peg and comes away to his side. Taking it down is the same the other way round, and he lowers the muzzle again back at his post.
+- He stands 16 cm further from the rack and squarely in front of the peg, and the peg is a little higher, at his shoulder.
+- **Looker's right hand is on his belt,** level with his left. Rook, Crowe and Dumpling stand like that at times too, so theirs moved as well.
+- Checked: Soi's hands, forearms and rifle against his own body in every frame of hanging it up and taking it down (nothing goes in more than 1.5 cm); Looker's two palms through the whole clip (never more than 3 cm apart in height); the hub test, the walking test and seven minutes of the whole crew coming and going.
 ## v0.106 (Dec 23): Flanking in space battles
 Casper picked "Make flanking matter" for the next round of space battles.
 - **Where a hit lands counts.** Frigates and capital ships are toughest from the front. A hit in the side does 25% more damage, a hit in the stern 50% more, on shields and hull alike, for both fleets. Fighters fly all round a ship, so their hits don't count, and neither do hits on a wreck.
