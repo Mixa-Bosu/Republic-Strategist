@@ -1,432 +1,696 @@
 extends Control
+## Your detachments (v0.107, Casper, Dec 22: "I don't see options where I can
+## build detachments ... you can make it a menu location at a different
+## terminal in the hangar to build detachments with a squad leader"). The
+## detachment stands on the projector in the middle, its leader in front. On
+## the left the others aboard the same ship, on the right the men you can put
+## in it. A click on a man on the projector picks him: make him the leader, or
+## send him to the reserves. The rules are in Game (new_team, move_man,
+## set_leader, disband); whoever goes down in the gunship is picked there
+## (Muster).
+##
+## A second page keeps the list of promotions for the clone army tracker.
 
-const GS := preload("res://scripts/game_state.gd")   # for its static helpers
-## The Army screen, opened from the command room. Two tabs, like the clone
-## army tracker:
-##  ORDER OF BATTLE: every ship and garrison, its detachments, who leads them,
-##                   and who's still on the way in through the docks.
-##  ARMOURY:         a headshot card for every clone you have in the game.
+signal closed(army_id: int, squad_name: String)      ## ... on the detachment that was on show
 
-const CARD := Vector2(150, 222)
-const SHIP_CARD := Vector2(300, 330)
+const LEFT := 292.0
+const RIGHT := 306.0
+const TOP := 104.0
 
-signal ship_requested(id: int)
-signal armoury_requested
-signal ships_requested
+var _army := -1                       ## the ship (or garrison) looked at
+var _sq := {}                         ## the detachment on the projector
+var _man := {}                        ## the man picked on it
+var _page := "teams"
+var _said := ""                       ## why the last thing you tried didn't work
 
-var _tab := "oob"
-var _tabs := {}
-var _body: ScrollContainer
-var _count: Label
+var _head: HBoxContainer
+var _name: LineEdit
+var _sub: Label
+var _stage: TeamStage
+var _left: GlassPane
+var _right: GlassPane
+var _list: VBoxContainer
+var _free: VBoxContainer
+var _free_scroll: ScrollContainer
+var _bar: HBoxContainer
+var _empty: Label
+var _note: Label
+var _promo: GlassPane
+var _promo_col: VBoxContainer
+var _promo_btn: Button
+var _filling := false
 
 
 func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.color = Color(UITheme.BG, 0.9)
-	UITheme.fill(bg)
-	add_child(bg)
+	var dim := ColorRect.new()
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = SystemMenu.BLUR
+	dim.material = sm
+	UITheme.fill(dim)
+	add_child(dim)
 
-	var root := VBoxContainer.new()
-	UITheme.fill(root)
-	root.offset_left = 48
-	root.offset_right = -48
-	root.offset_top = 28
-	root.offset_bottom = -28
-	root.add_theme_constant_override("separation", 14)
-	add_child(root)
+	_stage = TeamStage.new()
+	_stage.anchor_right = 1
+	_stage.anchor_bottom = 1
+	_stage.offset_left = 34 + LEFT + 6
+	_stage.offset_right = -34 - RIGHT - 6
+	_stage.offset_top = 92
+	_stage.offset_bottom = -128
+	add_child(_stage)
+	_stage.picked.connect(func(t: Dictionary):
+		_man = {} if t.is_empty() or is_same(t, _man) else t
+		_said = ""
+		if not t.is_empty():
+			Sfx.play("ui_click")
+		_fill_bar())
 
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 26)
-	root.add_child(head)
-	head.add_child(UITheme.label("Army", 34, UITheme.ORANGE))
-	for k in [["oob", "Order of battle"], ["ships", "Ships"], ["armoury", "Armoury"], ["promos", "Promotions"]]:
-		var b := UITheme.button(k[1], _select.bind(k[0]))
-		b.flat = true
-		head.add_child(b)
-		_tabs[k[0]] = b
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(gap)
-	_count = UITheme.label("", 15, UITheme.MUTED)
-	head.add_child(_count)
-	head.add_child(UITheme.button("✕ Close", close))
+	# ---- over the men: the detachment's name (type over it) and what it is
+	_head = HBoxContainer.new()
+	_head.anchor_right = 1
+	_head.offset_left = 34 + LEFT
+	_head.offset_right = -34 - RIGHT
+	_head.offset_top = 22
+	_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head.add_theme_constant_override("separation", 6)
+	add_child(_head)
+	_name = LineEdit.new()
+	_name.max_length = Game.TEAM_NAME_MAX
+	_name.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.expand_to_text_length = true
+	_name.context_menu_enabled = false
+	_name.custom_minimum_size.x = 60
+	_name.add_theme_font_override("font", UITheme.font(700))
+	_name.add_theme_font_size_override("font_size", 32)
+	_name.add_theme_color_override("font_color", UITheme.TEXT)
+	_name.add_theme_color_override("font_uneditable_color", UITheme.TEXT)
+	for st in ["normal", "read_only"]:
+		_name.add_theme_stylebox_override(st, UITheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 8, 2))
+	_name.add_theme_stylebox_override("focus", UITheme.box(Color(UITheme.BLUE_DEEP, 0.5), UITheme.GOLD, 8, 2))
+	_name.text_submitted.connect(func(_t: String): _name.release_focus())
+	_name.focus_exited.connect(_rename)
+	_head.add_child(_name)
+	var pen := UITheme.icon_button("pen", "", func():
+		_name.grab_focus()
+		_name.select_all(), 18)
+	pen.name = "Pen"
+	pen.flat = true
+	pen.tooltip_text = "Rename them"
+	pen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_head.add_child(pen)
+	_sub = UITheme.label("", 16, UITheme.MUTED)
+	_sub.anchor_right = 1
+	_sub.offset_left = _head.offset_left
+	_sub.offset_right = _head.offset_right
+	_sub.offset_top = 68
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_sub)
+	_empty = UITheme.label("Nobody yet.\nClick the men on the right to add them.", 18, UITheme.MUTED)
+	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UITheme.fill(_empty)
+	_stage.add_child(_empty)
 
-	var rule := ColorRect.new()
-	rule.color = UITheme.LINE
-	rule.custom_minimum_size = Vector2(0, 1)
-	root.add_child(rule)
+	# ---- under them: the man you picked, or what you can do with the lot
+	_bar = HBoxContainer.new()
+	_bar.anchor_right = 1
+	_bar.anchor_top = 1
+	_bar.anchor_bottom = 1
+	_bar.offset_left = 34 + LEFT
+	_bar.offset_right = -34 - RIGHT
+	_bar.offset_top = -118
+	_bar.offset_bottom = -76
+	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.add_theme_constant_override("separation", 10)
+	add_child(_bar)
 
-	_body = ScrollContainer.new()
-	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(_body)
-	root.add_child(UITheme.label("Esc  back", 13, UITheme.MUTED))
+	_left = GlassPane.new(0.05)
+	_left.offset_left = 34
+	_left.offset_right = 34 + LEFT
+	_left.offset_top = TOP - 40
+	add_child(_left)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 7)
+	_left.add_child(_list)
+	_right = GlassPane.new(-0.025)            # (it can be tall: more of a lean and the scroll box cuts its first line)
+	_right.anchor_left = 1
+	_right.anchor_right = 1
+	_right.offset_left = -34 - RIGHT
+	_right.offset_right = -34
+	_right.offset_top = TOP - 40
+	add_child(_right)
+	var rcol := VBoxContainer.new()
+	rcol.add_theme_constant_override("separation", 6)
+	_right.add_child(rcol)
+	rcol.add_child(UITheme.title("Add men", 22))
+	_free_scroll = ScrollContainer.new()
+	_free_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rcol.add_child(_free_scroll)
+	_free = VBoxContainer.new()
+	_free.add_theme_constant_override("separation", 5)
+	_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_free_scroll.add_child(_free)
+
+	# ---- the promotions page
+	_promo = GlassPane.new(0.0, true, 20)
+	_promo.anchor_left = 0.5
+	_promo.anchor_right = 0.5
+	_promo.offset_left = -360
+	_promo.offset_right = 360
+	_promo.offset_top = 60
+	_promo.hide()
+	add_child(_promo)
+	_promo_col = VBoxContainer.new()
+	_promo_col.add_theme_constant_override("separation", 10)
+	_promo.add_child(_promo_col)
+
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 12)
+	foot.anchor_right = 1
+	foot.anchor_top = 1
+	foot.anchor_bottom = 1
+	foot.offset_top = -62
+	foot.offset_bottom = -20
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(foot)
+	var back := UITheme.icon_button("left", "Done", close)
+	back.custom_minimum_size = Vector2(110, 42)
+	foot.add_child(back)
+	_promo_btn = UITheme.icon_button("up", "Promotions", func(): _turn("promos" if _page == "teams" else "teams"))
+	_promo_btn.custom_minimum_size = Vector2(0, 42)
+	foot.add_child(_promo_btn)
+	Sfx.wire_buttons(foot)
+	_note = UITheme.label("", 16, UITheme.ACCENT)
+	_note.anchor_right = 1
+	_note.anchor_top = 1
+	_note.anchor_bottom = 1
+	_note.offset_left = _bar.offset_left
+	_note.offset_right = _bar.offset_right
+	_note.offset_top = -146
+	_note.offset_bottom = -122
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_note)
+	for c in [_list, _free, _bar, _promo_col]:
+		Sfx.wire_buttons(c)            # (and whatever is put in them later)
+	resized.connect(_fit)
 	Game.changed.connect(func():
-		if visible:
-			_rebuild())
+		if visible and not _filling and not _name.has_focus():
+			refresh())
 
 
-func open(tab: String = "") -> void:
-	if tab != "":
-		_tab = tab
+## page: "teams" or "promos". army and team: which detachment to start on.
+func open(page := "teams", army := -1, team := "") -> void:
 	show()
-	_rebuild()
+	_man = {}
+	_said = ""
+	_stage.wake(true)
+	var a := Game.army_by_id(army)
+	if a.is_empty() or a.faction != Game.REPUBLIC:
+		a = Game.army_by_id(_army)
+	if a.is_empty() or not ships().any(func(s): return is_same(s, a)):
+		a = ships()[0] if not ships().is_empty() else {}
+	_army = int(a.get("id", -1))
+	_sq = {}
+	for sq in a.get("squads", []):
+		if _sq.is_empty() or (team != "" and String(sq.name) == team):
+			_sq = sq
+	_turn(page if page == "promos" else "teams")
 
 
 func close() -> void:
+	if not visible:
+		return
+	if _name.has_focus():
+		_name.release_focus()
 	hide()
+	_stage.wake(false)
+	var last := String(_sq.get("name", ""))
+	_sq = {}
+	_man = {}
+	Game.tidy_teams()
+	closed.emit(_army, last)
+
+
+## Put away without a word (a load, or the way back to the title).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _stage != null and not visible:
+		_stage.wake(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		close()
-		get_viewport().set_input_as_handled()
-
-
-func _select(tab: String) -> void:
-	if tab == "armoury":
-		armoury_requested.emit()   # the Armoury is its own big menu now
+	if not visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if tab == "ships":
-		ships_requested.emit()     # Hunker's hangar (the Armoury's Ships tab)
-		return
-	_tab = tab
-	_rebuild()
+	match event.keycode:
+		KEY_ESCAPE:
+			if _page == "promos":
+				_turn("teams")
+			elif not _man.is_empty():
+				_man = {}
+				_fill_bar()
+			else:
+				close()
+		KEY_E:
+			close()
+		KEY_UP, KEY_W, KEY_DOWN, KEY_S:
+			if _page != "teams" or _here().is_empty() or _here().squads.is_empty():
+				return
+			var all: Array = _here().squads
+			var at: int = all.find_custom(func(s): return is_same(s, _sq))
+			_show_team(all[posmod(at + (-1 if event.keycode in [KEY_UP, KEY_W] else 1), all.size())])
+		_:
+			return
+	get_viewport().set_input_as_handled()
 
 
-func _rebuild() -> void:
-	for k in _tabs:
-		var on: bool = k == _tab
-		UITheme.tab_style(_tabs[k], on)
-	for c in _body.get_children():
-		c.queue_free()
-	var troopers := _all_troopers()
-	_count.text = "%d clones in the field · %d inbound" % [troopers.size(), _inbound_count()]
-	if _tab == "oob":
-		_body.add_child(_order_of_battle())
-	elif _tab == "promos":
-		_body.add_child(_promotions())
-	elif _tab == "ships":
-		_body.add_child(_ships())
+func _turn(page: String) -> void:
+	_page = page
+	var teams := page == "teams"
+	for c in [_head, _sub, _stage, _bar, _left, _right, _note]:
+		c.visible = teams
+	_promo.visible = not teams
+	_promo_btn.text = "Promotions" if teams else "Detachments"
+	_promo_btn.icon = UITheme.line_tex("up" if teams else "person")
+	if teams:
+		refresh()
 	else:
-		_body.add_child(_armoury(troopers))
+		_fill_promos()
 
 
 # ================================================================ data
 
-func _republic_armies() -> Array:
-	return Game.armies.filter(func(a): return a.faction == Game.REPUBLIC)
-
-
-func _all_troopers() -> Array:
-	var out := []
-	for a in _republic_armies():
-		for sq in a.squads:
-			for t in sq.troopers:
-				if t.get("hero", false):
-					continue   # the Armoury is for clones: you stay out
-				out.append({"t": t, "squad": sq.name, "army": a.name})
-	out.sort_custom(func(x, y):
-		var rx := Game.rank_order(x.t.rank)
-		var ry := Game.rank_order(y.t.rank)
-		return rx < ry if rx != ry else String(x.t.name) < String(y.t.name))
+## Your ships, and the garrisons with men in them. The Mixoo-1 first.
+static func ships() -> Array:
+	var out := Game.armies.filter(func(a): return a.faction == Game.REPUBLIC and (a.get("ship", "") != "" or a.squads.any(func(s): return not s.troopers.is_empty())))
+	out.sort_custom(func(x, y): return x.get("ship", "") == "mixoo" and y.get("ship", "") != "mixoo")
 	return out
 
 
-func _inbound_count() -> int:
-	var n := Game.arrivals.size()
-	for p in Game.planets.values():
-		for s in p.get("slots", []):
-			if s.kind == "dock" and s.has("current"):
-				n += 1
-	return n
-
-
-## The detachment's leader: the highest rank in it.
+## The detachment's leader: the man you picked, or the highest rank in it.
 static func commanding_officer(sq: Dictionary) -> Dictionary:
-	var best := {}
-	for t in sq.troopers:
-		if t.get("hero", false) and t.get("look", "") == "officer":
-			return t   # wherever you are, you're in charge
-		if best.is_empty() or Ranks.order(t.rank) < Ranks.order(best.rank):
-			best = t
-	return best
+	return Game.leader_of(sq)
+
+
+func _here() -> Dictionary:
+	return Game.army_by_id(_army)
+
+
+## Your other ships and garrisons whose men can come across right now.
+func _near(a: Dictionary) -> Array:
+	return ships().filter(func(o): return not is_same(o, a) and Game.ferry_problem(o, a) == "")
 
 
 func _where(a: Dictionary) -> String:
 	if Game.in_transit(a):
-		var dest: String = a.path[a.path.size() - 1]
-		return "En route to %s · %s" % [Game.planets[dest].name, Game.eta_text(a)]
+		return "On the way to %s" % Game.planets[a.path[a.path.size() - 1]].name
 	if Game.planets.has(a.get("planet", "")):
 		return "At %s" % Game.planets[a.planet].name
-	return "Deep space"
+	return "In deep space"
 
 
-# ================================================================ order of battle
-
-func _order_of_battle() -> Control:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 12)
-	for a in _republic_armies():
-		col.add_child(_army_block(a))
-	col.add_child(_inbound_block())
-	return col
+static func _men(n: int) -> String:
+	return "%d %s" % [n, "man" if n == 1 else "men"]
 
 
-func _army_block(a: Dictionary) -> Control:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.LINE, 0, 12))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	panel.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	col.add_child(head)
-	var kind: String = {"venator": "Venator", "mixoo": "Frigate", "frigate": "Frigate"}.get(a.get("ship", ""), "Garrison")
-	head.add_child(UITheme.label(kind, 13, UITheme.ORANGE))
-	head.add_child(UITheme.label(String(a.name), 20, UITheme.TEXT))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(gap)
-	head.add_child(UITheme.label(_where(a), 14, UITheme.MUTED))
-	if a.squads.is_empty():
-		col.add_child(UITheme.label("No troops aboard.", 14, UITheme.MUTED))
-	for sq in a.squads:
-		col.add_child(_squad_row(sq))
-	return panel
-
-
-func _squad_row(sq: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var co := commanding_officer(sq)
-	if not co.is_empty():
-		var pic := TextureRect.new()
-		pic.texture = Portraits.of(co)
-		pic.custom_minimum_size = Vector2(44, 44)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		row.add_child(pic)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 0)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 10)
-	info.add_child(name_row)
-	name_row.add_child(UITheme.label(sq.name, 17, UITheme.TEXT))
-	var ph: String = sq.get("phase", "")
-	if ph != "":
-		name_row.add_child(_badge("Phase " + ("I" if ph == "p1" else "II"), UITheme.MUTED))
-	if not co.is_empty():
-		var r := Ranks.info(co.rank)
-		var lead := "Commanding officer: %s" % co.name if co.get("hero", false) else "Commanding officer: %s %s" % [r.n, co.name] if co.rank != "private" else "Acting commanding officer: %s" % co.name
-		info.add_child(UITheme.label(lead, 13, Color(r.c).lerp(UITheme.TEXT, 0.35)))
-	var hurt := 0
-	for t in sq.troopers:
-		if t.get("wounded", false):
-			hurt += 1
-	var stats := "%d troopers" % sq.troopers.size()
-	if hurt > 0:
-		stats += " · %d wounded" % hurt
-	row.add_child(UITheme.label(stats, 14, UITheme.ACCENT if hurt > 0 else UITheme.MUTED))
-	return row
-
-
-func _inbound_block() -> Control:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, Color(UITheme.ORANGE, 0.5), 0, 12))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	panel.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	col.add_child(head)
-	head.add_child(UITheme.label("Docks", 13, UITheme.ORANGE))
-	head.add_child(UITheme.label("Inbound", 20, UITheme.TEXT))
-	var docks := Game.dock_count()
-	var any := false
-	for pid in Game.planets:
-		for s in Game.planets[pid].get("slots", []):
-			if s.kind == "dock" and s.has("current"):
-				any = true
-				col.add_child(_inbound_row(s.current, "Docking at %s · %s" % [Game.planets[pid].name, GS.duration_text(Game.seconds_left(s))]))
-	for i in Game.arrivals.size():
-		var t: Dictionary = Game.arrivals[i]
-		var wait := ""
-		if docks > 0:
-			wait = "In the queue · next up is random"
-		else:
-			wait = "Waiting for a Republic Dock"
-		col.add_child(_inbound_row(t, wait))
-		any = true
-	if not any:
-		col.add_child(UITheme.label("Nobody on the way. Add clones in your tracker, export, then Sync tracker.", 14, UITheme.MUTED, true))
-	return panel
-
-
-func _inbound_row(t: Dictionary, status: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var pic := TextureRect.new()
-	pic.texture = Portraits.of(t)
-	pic.custom_minimum_size = Vector2(36, 36)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	row.add_child(pic)
-	var r := Ranks.info(t.get("rank", "private"))
-	var who := UITheme.label(("%s %s" % [r.n, t.name]) if t.get("rank", "private") != "private" else String(t.name), 16, UITheme.TEXT)
-	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(who)
-	if t.get("unit_name", "") != "":
-		row.add_child(UITheme.label(t.unit_name, 13, UITheme.MUTED))
-	row.add_child(UITheme.label(status, 14, UITheme.ORANGE))
-	return row
-
-
-# ================================================================ ships
-
-func _ships() -> Control:
-	var grid := GridContainer.new()
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	var w := get_viewport_rect().size.x - 96
-	grid.columns = maxi(1, int(w / (SHIP_CARD.x + 14)))
-	for a in _republic_armies():
-		if a.get("ship", "") != "":
-			grid.add_child(_ship_card(a))
-	if grid.get_child_count() == 0:
-		return UITheme.label("No ships yet.", 15, UITheme.MUTED)
-	return grid
-
-
-func _ship_card(a: Dictionary) -> Control:
-	return ShipCard.make(a, func(): ship_requested.emit(a.id))
-
-
-# ================================================================ armoury
-
-func _armoury(troopers: Array) -> Control:
-	var grid := GridContainer.new()
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	var w := get_viewport_rect().size.x - 96
-	grid.columns = maxi(1, int(w / (CARD.x + 12)))
-	for e in troopers:
-		grid.add_child(_card(e))
-	return grid
-
-
-func _card(e: Dictionary) -> Control:
-	var t: Dictionary = e.t
-	var r := Ranks.info(t.rank)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = CARD
-	panel.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL, UITheme.LINE, 0, 6))
-	panel.tooltip_text = "%s\n%s · %s" % [t.name, e.squad, e.army]
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	panel.add_child(col)
-	var frame := Control.new()
-	frame.custom_minimum_size = Vector2(CARD.x - 12, CARD.x - 12)
-	col.add_child(frame)
-	var pic := TextureRect.new()
-	pic.texture = Portraits.of(t)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	UITheme.fill(pic)
-	frame.add_child(pic)
+static func _job(t: Dictionary) -> String:
+	var n := String(Classes.info(Classes.of(t)).name)
 	if t.get("wounded", false):
-		pic.modulate = Color(1, 0.6, 0.6)
-		var tag := _badge("Wounded", UITheme.ACCENT)
-		tag.position = Vector2(4, 4)
-		frame.add_child(tag)
-	if t.rank != "private":
-		var badge := _badge(r.short, Color(r.c))
-		badge.anchor_left = 1.0
-		badge.anchor_right = 1.0
-		badge.anchor_top = 1.0
-		badge.anchor_bottom = 1.0
-		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		badge.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		badge.offset_right = -4
-		badge.offset_bottom = -4
-		frame.add_child(badge)
-	var nm_lbl := UITheme.label(t.name, 16, UITheme.TEXT)
-	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nm_lbl.custom_minimum_size.x = CARD.x - 12
-	col.add_child(nm_lbl)
-	var sub := UITheme.label(r.n if t.get("role", "") == "" else "%s · %s" % [r.n, t.role], 12, UITheme.MUTED)
-	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sub.custom_minimum_size.x = CARD.x - 12
-	col.add_child(sub)
-	var xp := Game.xp_progress(t)
-	if xp != "":
-		col.add_child(UITheme.label(xp, 11, UITheme.ORANGE))
-	return panel
+		return "%s, wounded" % n
+	if t.has("learn"):
+		return "%s, in training" % n
+	return n
 
 
-func _badge(text: String, col: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme.box(Color(col, 0.22), col, 0, 3))
-	var l := UITheme.label(text, 11, col.lerp(Color.WHITE, 0.3))
-	p.add_child(l)
-	return p
+# ================================================================ the screen
+
+func refresh() -> void:
+	if _page != "teams":
+		_fill_promos()
+		return
+	_filling = true
+	var a := _here()
+	if a.is_empty():
+		var all := ships()
+		a = all[0] if not all.is_empty() else {}
+		_army = int(a.get("id", -1))
+	if not a.is_empty() and not a.squads.any(func(s): return is_same(s, _sq)):
+		_sq = a.squads[0] if not a.squads.is_empty() else {}
+	if not _man.is_empty() and not _sq.get("troopers", []).any(func(t): return is_same(t, _man)):
+		_man = {}
+	_fill_list(a)
+	_fill_free(a)
+	var men: Array = _sq.get("troopers", []).duplicate()
+	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	var boss := Game.leader_of(_sq)
+	if not boss.is_empty():
+		men.erase(boss)
+		men.push_front(boss)
+	var spare: bool = _sq.get("spare", false)
+	_stage.show_men(men, not spare)
+	_empty.visible = men.is_empty()
+	_empty.text = "Nobody is aboard." if _sq.is_empty() else "Nobody yet.\nClick the men on the right to add them."
+	_head.visible = not _sq.is_empty()
+	if not _name.has_focus():
+		_name.text = String(_sq.get("name", ""))
+	_name.editable = not spare
+	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE if spare else Control.MOUSE_FILTER_STOP
+	_head.get_node("Pen").visible = not spare
+	_sub.text = _about(men, spare)
+	_fill_bar()
+	_fit()
+	_filling = false
+
+
+## One line under the name: who leads, how many, and who can't go.
+func _about(men: Array, spare: bool) -> String:
+	if men.is_empty():
+		return ""
+	var hurt := men.filter(func(t): return t.get("wounded", false)).size()
+	var out := "Not in a detachment" if spare else "%s leads" % men[0].name
+	out += ", %s" % _men(men.size())
+	if hurt > 0:
+		out += ", %d wounded" % hurt
+	elif men.size() > 8 and not spare:
+		out += ". 8 go down to a ground fight"
+	return out
+
+
+## The left pane: the ship, her detachments, and a new one.
+func _fill_list(a: Dictionary) -> void:
+	for c in _list.get_children():
+		_list.remove_child(c)
+		c.queue_free()
+	if a.is_empty():
+		_list.add_child(UITheme.title("No ships yet", 22))
+		return
+	var all := ships()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	_list.add_child(head)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", -2)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(names)
+	var nm := UITheme.title(String(a.name), 22)
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	names.add_child(nm)
+	names.add_child(UITheme.label("%s, %s" % [_where(a), "%d of %d berths" % [Game.army_size(a), Game.ship_capacity(a)] if a.has("ship") else _men(Game.army_size(a))], 15, UITheme.MUTED))
+	if all.size() > 1:
+		for step in [-1, 1]:
+			var b := UITheme.icon_button("left" if step < 0 else "right", "", func():
+				var at: int = all.find_custom(func(s): return is_same(s, a))
+				_army = int(all[posmod(at + step, all.size())].id)
+				_sq = {}
+				_said = ""
+				refresh())
+			b.tooltip_text = "Your other ships"
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			head.add_child(b)
+	for sq in a.squads:
+		if not sq.get("spare", false) or not sq.troopers.is_empty():
+			_list.add_child(_team_row(sq))
+	var add := UITheme.icon_button("plus", "New detachment", func():
+		_said = ""
+		_show_team(Game.new_team(a)))
+	add.name = "New"
+	add.custom_minimum_size.y = 42
+	add.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_list.add_child(add)
+
+
+func _show_team(sq: Dictionary) -> void:
+	_sq = sq
+	_man = {}
+	refresh()
+
+
+func _team_row(sq: Dictionary) -> Button:
+	var on := is_same(sq, _sq)
+	var spare: bool = sq.get("spare", false)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.y = 56
+	b.pressed.connect(func():
+		_said = ""
+		_show_team(sq))
+	UITheme.call_to(b, on)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	UITheme.fill(row)
+	row.offset_left = 7
+	row.offset_right = -10
+	b.add_child(row)
+	var boss := Game.leader_of(sq)
+	if boss.is_empty() or spare:
+		var hold := CenterContainer.new()
+		hold.custom_minimum_size.x = 44
+		hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hold.add_child(UITheme.line_icon("person", 28, UITheme.MUTED))
+		row.add_child(hold)
+	else:
+		var pic := HoloHeads.bust(boss, 44, HoloHeads.HURT if boss.get("wounded", false) else HoloHeads.BLUE)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pic)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", -1)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(col)
+	for e in [UITheme.title(String(sq.name), 18, UITheme.AMBER_TEXT if on else UITheme.TEXT),
+			UITheme.label("Nobody yet" if boss.is_empty() else (_men(sq.troopers.size()) if spare else "%s leads, %s" % [boss.name, _men(sq.troopers.size())]), 14, UITheme.MUTED)]:
+		e.clip_text = true
+		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		col.add_child(e)
+	var hurt: int = sq.troopers.filter(func(t): return t.get("wounded", false)).size()
+	if hurt > 0:
+		row.add_child(UITheme.line_icon("med", 17, UITheme.ACCENT))
+		row.add_child(UITheme.label(str(hurt), 16, UITheme.ACCENT))
+	return b
+
+
+## The right pane: everyone aboard who isn't in this detachment, by the one
+## they're in, then the men of your other ships at the same world.
+func _fill_free(a: Dictionary) -> void:
+	var at := _free_scroll.scroll_vertical
+	for c in _free.get_children():
+		_free.remove_child(c)
+		c.queue_free()
+	if a.is_empty():
+		return
+	_gap(6)
+	var n := 0
+	for o in [a] + _near(a):
+		var groups: Array = o.squads.filter(func(s): return not is_same(s, _sq) and not s.troopers.is_empty())
+		groups.sort_custom(func(x, y): return x.get("spare", false) and not y.get("spare", false))
+		for sq in groups:
+			var where := String(sq.name) if is_same(o, a) else "%s, %s" % [sq.name, o.name]
+			var h := UITheme.label(where, 15, UITheme.MUTED)
+			h.clip_text = true
+			h.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			_free.add_child(h)
+			var men: Array = sq.troopers.duplicate()
+			men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+			for t in men:
+				_free.add_child(_man_row(t, a))
+				n += 1
+	if n == 0:
+		_free.add_child(UITheme.label("Everyone aboard is in this detachment already. Start a new one to split them up." if not _sq.is_empty() else "Nobody is here.", 16, UITheme.MUTED, true))
+	_gap(6)
+	_free_scroll.set_deferred("scroll_vertical", at)
+
+
+func _gap(h: float) -> void:
+	var g := Control.new()
+	g.custom_minimum_size.y = h
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_free.add_child(g)
+
+
+func _man_row(t: Dictionary, a: Dictionary) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.y = 46
+	b.disabled = _sq.is_empty()
+	b.set_meta("uid", int(t.get("uid", 0)))
+	b.tooltip_text = "Add %s to %s" % [t.name, _sq.get("name", "")]
+	b.pressed.connect(func(): _add(t, a))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 9)
+	UITheme.fill(row)
+	row.offset_left = 6
+	row.offset_right = -10
+	b.add_child(row)
+	var hurt: bool = t.get("wounded", false)
+	var pic := HoloHeads.bust(t, 36, HoloHeads.HURT if hurt else HoloHeads.BLUE)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pic)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", -8)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(col)
+	for e in [UITheme.title(String(t.name), 17), UITheme.label(_job(t), 14, UITheme.ACCENT if hurt else UITheme.MUTED)]:
+		e.clip_text = true
+		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		col.add_child(e)
+	if Ranks.icon(String(t.get("rank", "private"))) != null:
+		row.add_child(Ranks.badge(String(t.rank), 22))
+	row.add_child(UITheme.line_icon("plus", 18, UITheme.BLUE))
+	return b
+
+
+func _add(t: Dictionary, a: Dictionary) -> void:
+	_said = Game.move_man(t, a, _sq)
+	if _said == "":
+		Sfx.play("ui_confirm")
+	refresh()
+
+
+## Under the men: whoever you picked and what you can do with him, or what
+## you can do with the whole detachment.
+func _fill_bar() -> void:
+	_stage.chosen = _man
+	_note.text = _said
+	for c in _bar.get_children():
+		_bar.remove_child(c)
+		c.queue_free()
+	var spare: bool = _sq.get("spare", false)
+	if _man.is_empty():
+		if not _sq.is_empty() and not spare:
+			if not _sq.troopers.is_empty():
+				_bar.add_child(UITheme.label("Click a man to make him the leader or take him out", 16, UITheme.MUTED))
+			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Never mind", func():
+				Game.disband(_here(), _sq)
+				_sq = {}
+				refresh()).tooltip_text = "The men wait in the reserves."
+		return
+	var t := _man
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -3)
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bar.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	col.add_child(top)
+	if Ranks.icon(String(t.rank)) != null:
+		top.add_child(Ranks.badge(String(t.rank), 22))
+	top.add_child(UITheme.title(String(t.name), 20))
+	var rec := Game.record_of(t)
+	var did := _job(t)
+	if int(rec.fought) > 0:
+		did += ", %d %s, %d %s" % [rec.fought, "fight" if int(rec.fought) == 1 else "fights", rec.kills, "kill" if int(rec.kills) == 1 else "kills"]
+	col.add_child(UITheme.label(did, 15, UITheme.MUTED))
+	if spare:
+		return
+	if not is_same(Game.leader_of(_sq), t):
+		UITheme.call_to(_btn("Lead", "star", "Make him the leader", func():
+			Game.set_leader(_sq, t)
+			_man = {}
+			Sfx.play("ui_confirm")
+			refresh()))
+	_btn("Out", "down", "To the reserves", func():
+		var a := _here()
+		_said = Game.move_man(t, a, Game.reserves_of(a))
+		_man = {}
+		refresh())
+
+
+func _btn(id: String, icon: String, text: String, on: Callable) -> Button:
+	var b := UITheme.icon_button(icon, text, on)
+	b.name = id
+	b.custom_minimum_size.y = 40
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_bar.add_child(b)
+	return b
+
+
+func _rename() -> void:
+	if _sq.is_empty() or not visible:
+		return
+	_said = Game.rename_team(_here(), _sq, _name.text)
+	_name.text = String(_sq.name)
+	refresh()
+
+
+## The panes are as tall as what's in them, up to the footer.
+func _fit() -> void:
+	var most := size.y - _right.offset_top - 150.0
+	_free_scroll.custom_minimum_size.y = clampf(_free.get_combined_minimum_size().y, 40.0, most)
+	_left.size.y = 0
+	_right.size.y = 0
 
 
 # ================================================================ promotions
 
 ## Who got promoted in the field, newest first, with a button that copies the
 ## list so you can update the clone army tracker.
-func _promotions() -> Control:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 8)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	col.add_child(row)
-	var info := UITheme.label("Clones earn XP in battle: 1 for fighting, 1 for winning, 1 per kill. Enough XP and they go up a rank (up to Captain).", 14, UITheme.MUTED, true)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
+func _fill_promos() -> void:
+	for c in _promo_col.get_children():
+		_promo_col.remove_child(c)
+		c.queue_free()
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_promo_col.add_child(top)
+	var h := UITheme.title("Promotions", 28)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(h)
+	if not Game.promotions.is_empty():
+		if Game.json_led:
+			var copy := UITheme.icon_button("book", "Copy for tracker", Callable())
+			copy.pressed.connect(func():
+				DisplayServer.clipboard_set(Game.promotions_text())
+				copy.text = "Copied")
+			top.add_child(copy)
+		top.add_child(UITheme.icon_button("x", "Clear", func():
+			Game.promotions.clear()
+			Game.queue_save()
+			_fill_promos()))
+	_promo_col.add_child(UITheme.label("Fights, wins and kills earn a man his next rank, up to captain.", 16, UITheme.MUTED))
 	if Game.sync_promotions:
-		var srow := HBoxContainer.new()
-		srow.add_theme_constant_override("separation", 12)
-		col.add_child(srow)
-		var note := UITheme.label("⟳ Tracker sync on: promotions and the fallen go to %s" % Game.promo_file_path(), 14, UITheme.GOLD, true)
-		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		note.set_meta("help", "In the tracker: Barracks > Backup and restore > Import from game, then pick this file. Already-imported promotions are skipped, so import as often as you like.")
-		srow.add_child(note)
-		srow.add_child(UITheme.button("Show file", func():
+		var sync := HBoxContainer.new()
+		sync.add_theme_constant_override("separation", 10)
+		_promo_col.add_child(sync)
+		var l := UITheme.label("The tracker gets them from this file", 16, UITheme.MUTED)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.set_meta("help", "In the tracker: Barracks, Backup and restore, Import from game, then pick this file. Promotions it already has are skipped, so import as often as you like.")
+		sync.add_child(l)
+		sync.add_child(UITheme.icon_button("map", "Show file", func():
 			Game.write_promo_file()
 			OS.shell_show_in_file_manager(Game.promo_file_path())))
 	if Game.promotions.is_empty():
-		col.add_child(UITheme.label("No promotions yet. Get your troops into a fight!", 16, UITheme.TEXT))
-		return col
-	row.add_child(UITheme.button("Copy for tracker", func():
-		DisplayServer.clipboard_set(Game.promotions_text())
-		_count.text = "Copied %d promotions" % Game.promotions.size()))
-	row.add_child(UITheme.button("Clear list", func():
-		Game.promotions.clear()
-		Game.queue_save()
-		_rebuild()))
-	for p in Game.promotions:
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 14)
-		var who := UITheme.label(p.name if p.num == "" else "%s  %s" % [p.num, p.name], 17, UITheme.TEXT)
-		who.custom_minimum_size.x = 320
-		line.add_child(who)
-		var a := Ranks.info(p.from)
-		var b := Ranks.info(p.to)
-		line.add_child(UITheme.label(a.n, 15, Color(a.c)))
-		line.add_child(UITheme.label("▸", 15, UITheme.MUTED))
-		line.add_child(UITheme.label(b.n, 15, Color(b.c)))
-		var gap := Control.new()
-		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(gap)
-		line.add_child(UITheme.label(GS.duration_text(Time.get_unix_time_from_system() - float(p.at)) + " ago", 13, UITheme.MUTED))
-		col.add_child(line)
-	return col
+		_promo_col.add_child(UITheme.label("Nobody yet.", 18))
+	else:
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size.y = clampf(Game.promotions.size() * 42.0, 42.0, 380.0)
+		_promo_col.add_child(scroll)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 6)
+		scroll.add_child(col)
+		for p in Game.promotions:
+			var line := HBoxContainer.new()
+			line.custom_minimum_size.y = 36
+			line.add_theme_constant_override("separation", 12)
+			col.add_child(line)
+			var who := UITheme.title(String(p.name), 19)
+			who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(who)
+			for k in [p.from, "", p.to]:
+				if String(k) == "":
+					line.add_child(UITheme.line_icon("right", 16, UITheme.MUTED))
+					continue
+				if Ranks.icon(String(k)) != null:
+					line.add_child(Ranks.badge(String(k), 26))
+				line.add_child(UITheme.label(String(Ranks.info(String(k)).n), 17, UITheme.TEXT if is_same(k, p.to) else UITheme.MUTED))
+	_promo.size.y = 0

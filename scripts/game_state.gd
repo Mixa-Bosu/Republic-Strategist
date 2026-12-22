@@ -1755,6 +1755,9 @@ func field_squad(pid: String) -> Dictionary:
 			for t in sq.troopers:
 				if not t.get("wounded", false):
 					n += 1
+			# (the reserves only go if there's nobody else)
+			if sq.get("spare", false):
+				n = mini(n, 1)
 			if n > best_n:
 				best_n = n
 				best = {"army": a, "squad": sq}
@@ -4819,7 +4822,11 @@ func prize_parties(pid: String) -> Array:
 				power += _prize_man(t)
 			if fit > 0:
 				out.append({"army": a, "squad": sq, "fit": fit, "power": power})
-	out.sort_custom(func(x, y): return float(x.power) > float(y.power))
+	# (the reserves last: they go if you say so)
+	out.sort_custom(func(x, y):
+		if x.squad.get("spare", false) != y.squad.get("spare", false):
+			return y.squad.get("spare", false)
+		return float(x.power) > float(y.power))
 	return out
 
 
@@ -4851,7 +4858,11 @@ func prize_problem(d: Dictionary) -> String:
 ## as the gunship takes for a ship this size.
 func prize_men(d: Dictionary, sq: Dictionary) -> Array:
 	var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
-	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
+	# (whoever you made their leader goes, whatever the odds say)
+	men.sort_custom(func(x, y):
+		if x.get("lead", false) != y.get("lead", false):
+			return x.get("lead", false)
+		return _prize_man(x) > _prize_man(y))
 	return men.slice(0, int(PRIZE_PARTY[String(d.get("deck", "frigate"))]))
 
 
@@ -5345,6 +5356,167 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 	to.squads.append(sq)
 	changed.emit()
 	return "%s moved to %s." % [sq.name, to.name]
+
+
+# ================================================================ detachments (v0.107)
+# Casper, Dec 22: "I don't see options where I can build detachments ... you
+# can make it a menu location at a different terminal in the hangar to build
+# detachments with a squad leader". A detachment is one of a ship's (or a
+# garrison's) squads. Its leader is the man you picked (t.lead), or else the
+# highest rank in it. Whoever isn't in one waits in the ship's "Reserves"
+# (sq.spare), which works like any other squad, so nobody gets lost.
+
+const RESERVES := "Reserves"
+const TEAM_NAMES := ["Aurek team", "Besh team", "Cresh team", "Dorn team", "Esk team", "Forn team", "Grek team", "Herf team"]
+const TEAM_NAME_MAX := 24
+
+
+## Who leads a detachment ({} if it's empty).
+func leader_of(sq: Dictionary) -> Dictionary:
+	var best := {}
+	for t in sq.get("troopers", []):
+		if t.get("hero", false) and t.get("look", "") == "officer":
+			return t   # wherever you are, you're in charge
+		if best.is_empty() or seniority(t) < seniority(best):
+			best = t
+	return best
+
+
+## The order men go in: the leader you picked, then by rank.
+func seniority(t: Dictionary) -> int:
+	return -1 if t.get("lead", false) else rank_order(String(t.get("rank", "private")))
+
+
+func set_leader(sq: Dictionary, t: Dictionary) -> void:
+	for m in sq.troopers:
+		m.erase("lead")
+	t.lead = true
+	queue_save()
+	changed.emit()
+
+
+func _team_called(a: Dictionary, name: String) -> bool:
+	return a.squads.any(func(s): return String(s.name).to_lower() == name.to_lower())
+
+
+## A new, empty detachment.
+func new_team(a: Dictionary) -> Dictionary:
+	var name := ""
+	for n in TEAM_NAMES:
+		if name == "" and not armies.any(func(o): return o.faction == REPUBLIC and _team_called(o, n)):
+			name = n
+	var k: int = a.squads.size() + 1
+	while name == "" or _team_called(a, name):
+		name = "Team %d" % k
+		k += 1
+	var sq := {"name": name, "troopers": []}
+	a.squads.append(sq)
+	_reserves_last(a)
+	return sq
+
+
+## The men aboard who aren't in a detachment.
+func reserves_of(a: Dictionary) -> Dictionary:
+	for s in a.squads:
+		if s.get("spare", false):
+			return s
+	# (a tracker unit may be called that already)
+	var sq := {"name": RESERVES if not _team_called(a, RESERVES) else "Spare men", "spare": true, "troopers": []}
+	a.squads.append(sq)
+	return sq
+
+
+func _reserves_last(a: Dictionary) -> void:
+	var at: int = a.squads.find_custom(func(s): return s.get("spare", false))
+	if at >= 0:
+		a.squads.append(a.squads.pop_at(at))
+
+
+## A new name for a detachment. "" = done, else why not.
+func rename_team(a: Dictionary, sq: Dictionary, to: String) -> String:
+	var name := to.strip_edges().left(TEAM_NAME_MAX)
+	if name == "" or name == String(sq.name):
+		return ""
+	if name.to_lower() != String(sq.name).to_lower() and _team_called(a, name):
+		return "Another detachment aboard has that name."
+	# Everything that knows a detachment by its name.
+	var was := String(sq.name)
+	if not a.has("ship") and planets.has(a.planet) and String(planets[a.planet].get("patrol", "")) == was:
+		planets[a.planet].patrol = name
+	for pid in landing_choice:
+		if int(landing_choice[pid].army) == int(a.id) and String(landing_choice[pid].squad) == was:
+			landing_choice[pid].squad = name
+	if not Muster.prize.is_empty() and int(Muster.prize.army) == int(a.id) and String(Muster.prize.squad) == was:
+		Muster.prize.squad = name
+	sq.name = name
+	queue_save()
+	changed.emit()
+	return ""
+
+
+## Put a man in a detachment, his own ship's or another's at the same world.
+## "" = done, else why not.
+func move_man(t: Dictionary, to: Dictionary, sq: Dictionary) -> String:
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for s in a.squads:
+			var at: int = s.troopers.find_custom(func(m): return is_same(m, t))
+			if at < 0:
+				continue
+			if is_same(s, sq):
+				return ""
+			if not is_same(a, to):
+				var why := ferry_problem(a, to)
+				if why != "":
+					return why
+				if t.get("in_infirmary", false):
+					return "%s is in the infirmary." % t.name
+				if army_size(to) + 1 > ship_capacity(to):
+					return "%s is full." % to.name
+			s.troopers.remove_at(at)
+			t.erase("lead")
+			sq.troopers.append(t)
+			queue_save()
+			changed.emit()
+			return ""
+	return "He isn't with us any more."
+
+
+## Why men can't cross between two ships right now ("" = they can).
+func ferry_problem(from: Dictionary, to: Dictionary) -> String:
+	if in_transit(from) or in_transit(to) or from.get("planet", "") != to.get("planet", "") or not planets.has(to.get("planet", "")):
+		return "Both ships have to be at the same world."
+	if battles.has(to.planet):
+		return "Not in the middle of a space battle."
+	return ""
+
+
+## The detachment is broken up: its men wait in the reserves.
+func disband(a: Dictionary, sq: Dictionary) -> void:
+	if sq.get("spare", false):
+		return
+	var spare := reserves_of(a)
+	for t in sq.troopers:
+		t.erase("lead")
+	spare.troopers.append_array(sq.troopers)
+	sq.troopers = []
+	tidy_teams()
+
+
+## Detachments nobody is in any more go, and a patrol with them.
+func tidy_teams() -> void:
+	for a in armies:
+		if a.faction != REPUBLIC:
+			continue
+		for s in a.squads:
+			if s.troopers.is_empty() and not a.has("ship") and planets.has(a.planet) and String(planets[a.planet].get("patrol", "")) == String(s.name):
+				planets[a.planet].erase("patrol")
+				planets[a.planet].erase("patrol_turns")
+		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
+		_reserves_last(a)
+	queue_save()
+	changed.emit()
 
 
 ## Research, yard jobs, and med bays patching people up. True if anything changed.

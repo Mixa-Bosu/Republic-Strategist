@@ -209,6 +209,7 @@ const MOUTH_W := 18.0
 const MOUTH_H := 7.4
 const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte Bell by the gunship's tail
 const CONSOLE_AT := Vector3(HG_LIFT_X - 3.2, 0, HG_BACK - 0.7)
+const TEAMS_AT := Vector3(-1.5, 0, HG_BACK - 0.95)   ## the detachment terminal, on the same wall as the console
 
 
 static func build_hangar(parent: Node3D) -> Dictionary:
@@ -361,6 +362,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RoomDressing._box(root, Vector3(1.7, 1.0, 0.05), scr.position + Vector3(0, 0, 0.04), dark)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CONSOLE_AT), Vector3(1.4, 0, 0.9))
 	info.console = root.position + CONSOLE_AT + Vector3(0, 1.0, 0)
+	_teams_terminal(root, info)
 	# The back wall with the lift in it, off to the right.
 	var door_w := 1.5
 	var door_h := 2.3
@@ -408,6 +410,60 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
 	return info
+
+
+## The detachment terminal (v0.107, Casper: "a menu location at a different
+## terminal in the hangar to build detachments with a squad leader"): a round
+## projector with a squad standing on it as little holograms, the leader in
+## front, and a glass pane on the wall behind them.
+static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
+	var pad := Node3D.new()
+	pad.name = "TeamsTerminal"          # (the hangar scenes look for it: CineHangar)
+	pad.position = TEAMS_AT
+	root.add_child(pad)
+	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
+	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
+	for e in [[0.62, 0.7, 0.1, 0.05, dark], [0.3, 0.42, 0.66, 0.43, trim], [0.68, 0.5, 0.16, 0.84, dark], [0.7, 0.7, 0.05, 0.945, trim]]:
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = e[0]
+		cm.bottom_radius = e[1]
+		cm.height = e[2]
+		cm.radial_segments = 40
+		m.mesh = cm
+		m.position.y = e[3]
+		m.material_override = e[4]
+		pad.add_child(m)
+	for e in [[0.605, 0.628, 0.975, 1.2], [0.7, 0.71, 0.13, 0.9]]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = e[0]
+		tm.outer_radius = e[1]
+		tm.rings = 48
+		ring.mesh = tm
+		ring.position.y = e[2]
+		ring.material_override = RoomDressing._emit(RoomDressing.BLUE, e[3])
+		pad.add_child(ring)
+	var glow := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1.24, 1.24)
+	glow.mesh = pm
+	glow.position.y = 0.974
+	var gm := ShaderMaterial.new()
+	gm.shader = RoomScreens._shader("emitter", RoomScreens.EMITTER_SHADER)     # (the holotable's own glow)
+	gm.set_shader_parameter("strength", 0.5)
+	glow.material_override = gm
+	pad.add_child(glow)
+	var men := Node3D.new()
+	men.name = "Men"
+	men.position.y = 0.98
+	pad.add_child(men)
+	info.team_pad = men
+	RoomScreens.glass(root, 1.9, 0.95, TEAMS_AT + Vector3(0, 1.95, 0.62), 1, 33.0)
+	ShipKit.board(root, "Board12", "DETACHMENTS", TEAMS_AT + Vector3(0, 2.86, 0.72), 0.0, Color("ffc85a"), 1.3)
+	ShipKit.lamp(root, TEAMS_AT + Vector3(0, 1.7, -0.1), RoomDressing.BLUE, 1.1, 3.2, false)
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector3(1.45, 0, 1.5))
+	info.teams = root.position + TEAMS_AT + Vector3(0, 1.0, 0)
 
 
 ## The kit over the hangar's slabs (v0.57): deck plates, banded walls below

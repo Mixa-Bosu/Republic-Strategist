@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.107 (Dec 23): A terminal in the hangar for your detachments
+Casper: "with the squad select, I don't see options where I can build detachments and select them here, you can make it a menu location at a different terminal in the hangar to build detachments with a squad leader, but at least allow me to select the dtachment I bring with on the LAAT."
+- **A new terminal in the hangar,** on the back wall between the lift and the reactor room's door, with a sign over it. Your first detachment stands on it as little holograms. Look at it and press E. The deck console's gunship pane ("Change") and the gunship herself open the same screen.
+- **Your detachment stands on the projector,** as holograms in their own armour with their names at their feet, the leader out in front with a star. On the left are the detachments aboard, on the right the men you can add.
+- **New detachment** starts an empty one. Click men on the right to put them in it. They come out of whatever detachment they were in, and the men of another ship or a garrison at the same world can come across too, as long as there's a berth.
+- **You pick the squad leader.** Click a man on the projector, then "Make him the leader". Before, it was always the highest rank. If you pick nobody it still is, and a leader who falls or leaves is replaced the same way. The leader always goes with his detachment, also when more men are in it than fit.
+- **"To the reserves"** takes a man out. The reserves are whoever isn't in a detachment. They only go to a fight if you pick them, or when there's nobody else. "Disband" puts a whole detachment there.
+- **Click the name to change it.** New ones are called Aurek, Besh, Cresh and so on until you do.
+- **What you build is what you can pick at the gunship,** for boardings and for the first mission, and in the list before every landing. The first mission takes only the detachment you picked now (it took everybody aboard before). If you lose it with more than one detachment, you're back in the hangar to pick again.
+- The old Army screen is gone: its list of ships and men is this screen, and its promotions are behind the "Promotions" button.
+- For other code: `Game.new_team`, `move_man`, `set_leader`, `rename_team`, `disband`, `reserves_of` and `tidy_teams` are the rules; `Game.leader_of(sq)` says who leads and `Game.seniority(t)` sorts the leader first. The leader has `lead` on him, the reserves are the squad with `spare`. `battle.first_team` is the detachment the first mission lands. The screen is `scripts/army_screen.gd`, the projector `scripts/team_stage.gd`, the terminal `ShipDecks._teams_terminal` (node `TeamsTerminal`).
+- Checked by machine, clicking the real buttons: build one, name it, pick its leader, wound a man, take him out, disband it, bring a man over from the Venator, save and load, and take a detachment of four through the pick into the first mission.
+
 ## v0.106.1 (Dec 23): Soi hangs his rifle up without putting his hands through himself
 Casper: "Soi putting his rifle back and picking it up, his hands are clipping through his body, it looks pretty awkward. Lookers hands, his right is still above his belt".
 
@@ -12,6 +25,7 @@ Casper: "Soi putting his rifle back and picking it up, his hands are clipping th
 - He stands 16 cm further from the rack and squarely in front of the peg, and the peg is a little higher, at his shoulder.
 - **Looker's right hand is on his belt,** level with his left. Rook, Crowe and Dumpling stand like that at times too, so theirs moved as well.
 - Checked: Soi's hands, forearms and rifle against his own body in every frame of hanging it up and taking it down (nothing goes in more than 1.5 cm); Looker's two palms through the whole clip (never more than 3 cm apart in height); the hub test, the walking test and seven minutes of the whole crew coming and going.
+
 ## v0.106 (Dec 23): Flanking in space battles
 Casper picked "Make flanking matter" for the next round of space battles.
 - **Where a hit lands counts.** Frigates and capital ships are toughest from the front. A hit in the side does 25% more damage, a hit in the stern 50% more, on shields and hull alike, for both fleets. Fighters fly all round a ship, so their hits don't count, and neither do hits on a wreck.

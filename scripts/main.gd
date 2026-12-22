@@ -28,6 +28,7 @@ var muster: MusterPanel     ## the squad pick at the gunship, for a mission that
 var battle: Control
 var planet_view: Control
 var army_screen: Control
+var _pick_waits := false           # the pick at the gunship waits behind the detachment screen
 var space_view: Node
 var ship_view: Control
 var armoury: Control
@@ -151,15 +152,11 @@ func _ready() -> void:
 	army_screen = preload("res://scripts/army_screen.gd").new()
 	army_screen.hide()
 	_ui.add_child(army_screen)
-	army_screen.ship_requested.connect(_open_ship)
+	army_screen.closed.connect(_teams_done)
 
 	armoury = preload("res://scripts/armoury_view.gd").new()
 	armoury.hide()
 	_ui.add_child(armoury)
-	army_screen.armoury_requested.connect(_open_armoury)
-	army_screen.ships_requested.connect(func():
-		army_screen.hide()
-		armoury.open("ships"))
 	armoury.ship_requested.connect(_open_ship)
 	# Pte Vale's research desk (space overhaul, part 3).
 	research = preload("res://scripts/research_view.gd").new()
@@ -316,6 +313,8 @@ func _ready() -> void:
 	muster.door_from = func() -> Vector2: return room.gunship_door
 	muster.closed.connect(func(): room.muster_view(false))
 	muster.launched.connect(_muster_go)
+	if muster.has_signal("teams_requested"):
+		muster.connect("teams_requested", _open_army)
 	room.muster_requested.connect(_open_muster)
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
@@ -468,6 +467,7 @@ func _muster_go(army_id: int, squad_name: String) -> void:
 	room.muster_view(false)
 	match Muster.waiting():
 		"outpost":
+			battle.first_team = squad_name
 			var party: Array = battle.tutorial_party()
 			var look := CineWeather.look_for("anaxes")
 			_embark(party, squad_name, [], CineWeather.look(look).veil, func(): start_tutorial(true))
@@ -948,8 +948,12 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		elif winner == Game.REPUBLIC:
 			_play_story(TUTORIAL_END, _travel)   # saves from before v0.40
 		else:
-			# Nobody stays down in the tutorial: try again.
-			start_tutorial()
+			# Nobody stays down in the tutorial: try again. (With more than one
+			# detachment to choose from, from the pick at the gunship.)
+			if Prologue.step() == "outpost" and Muster.teams().size() > 1:
+				_aboard_for_outpost()
+			else:
+				start_tutorial()
 		return
 	Game.apply_battle(pid, survivors, winner)
 	room.visible = true
@@ -1137,8 +1141,28 @@ func _show_alert(title: String, text: String, buttons: Array) -> void:
 	_alert.show()
 
 
+## The detachments: from their terminal in the hangar, the deck console, the
+## gunship, or the pick at her door.
 func _open_army() -> void:
+	_pick_waits = muster.visible
+	muster.hide()             # (without its "closed": the view stays by the gunship)
 	army_screen.open()
+
+
+## Back from the detachment screen. If the pick at the gunship sent you there
+## it comes back, with the detachments as they are now.
+func _teams_done(army_id: int, squad_name: String) -> void:
+	room.refresh_teams()
+	if not _pick_waits:
+		return
+	_pick_waits = false
+	if Muster.waiting() == "prize" and Muster.teams().any(func(e): return int(e.army.id) == army_id and String(e.sq.name) == squad_name):
+		Muster.prize.army = army_id
+		Muster.prize.squad = squad_name
+	if Muster.waiting() == "":
+		room.muster_view(false)
+	else:
+		muster.open(Muster.teams(), Muster.where())
 
 
 func _open_armoury() -> void:

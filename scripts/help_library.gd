@@ -98,6 +98,7 @@ const TOPICS := [
 	["Your army", "Tracker sync, docks and the Armoury", [
 		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then press Sync tracker in the Esc menu. New clones ship in through your Docks (about 3 turns each).",
 		"Without a tracker your clones come from Kamino: see Clones from Kamino. Nobody is recruited on the spot any more.",
+		"[b]Detachments[/b]: the terminal on the hangar's back wall (the gunship and the deck console open it too). Start a new one, then click men on the right to put them in it. Men of another ship at the same world can come across if there's a berth. Click a man on the projector to make him the squad leader or send him to the reserves, and click the name to change it. Up to 8 go down to a ground fight: the leader first, then by rank.",
 		"The deck console in the hangar shows your teams, ships and who is on the way in. The lockers open the Armoury: every clone with his kit, perks, service record and your notes.",
 	]],
 	["Clones from Kamino", "Chime's long-range array, orders and pick-up", [

@@ -145,6 +145,17 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	_opening_barrage(pid)
 
 
+## The detachment you picked at the gunship for the first fight ("" = everyone).
+var first_team := ""
+
+
+## The Mixoo-1's men who go down to the first fight.
+func _first_squads() -> Array:
+	var all: Array = Game.mixoo_ship().squads
+	var picked := all.filter(func(s): return String(s.name) == first_team and not s.troopers.is_empty())
+	return picked if not picked.is_empty() else all
+
+
 ## The first fight: droids board Mixoo-1. Shows hints step by step.
 func start_tutorial() -> void:
 	tutorial = true
@@ -156,6 +167,8 @@ func start_tutorial() -> void:
 	for s in mixoo.squads:
 		for t in s.troopers:
 			t.wounded = false
+	for s in _first_squads():
+		for t in s.troopers:
 			rep.append({"t": t, "army": mixoo.id})
 	var cis := []
 	# Six clones (the commander stays at the holotable since v0.40.1), so the
@@ -234,7 +247,7 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary) -> Array:
 	for t in sq.troopers:
 		if not t.get("wounded", false):
 			mine.append({"t": t, "army": a.id})
-	mine.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	mine.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var theirs := Beside.men(reg)
 	var guests := _guests(String(Beside.FIGHTS[reg].along))
 	var room := MAX_DEPLOY - theirs.size() - guests.size()
@@ -259,7 +272,7 @@ func _guests(fight: String) -> Array:
 ## will put on the field, officers first.
 func party_of(pool: Array) -> Array:
 	var p := pool.duplicate()
-	p.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	p.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var out := []
 	for i in mini(p.size(), MAX_DEPLOY):
 		out.append(p[i].t)
@@ -274,7 +287,7 @@ func drop_party(pid: String) -> Array:
 ## The clones the opening's outpost fight lands.
 func tutorial_party() -> Array:
 	var pool := []
-	for s in Game.mixoo_ship().squads:
+	for s in _first_squads():
 		for t in s.troopers:
 			pool.append({"t": t, "army": -1})
 	return party_of(pool)
@@ -812,7 +825,7 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 	for p in rep + cis:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
-	rep.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	rep.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells: Array = mission.map.start.filter(func(c): return walkable(c))
 	for i in rep.size():
 		if i < MAX_DEPLOY and i < cells.size():
@@ -1040,7 +1053,7 @@ func _deploy(faction: String, pool: Array) -> void:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
 	# Officers first, the rest stay in reserve (and survive the battle).
-	pool.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	pool.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells := []
 	var xs := [0, 1] if faction == Game.REPUBLIC else [cols - 1, cols - 2]
 	for x in xs:
@@ -3192,7 +3205,7 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 	for p in rep:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
-	rep.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
+	rep.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells: Array = deck.deploy.duplicate()
 	cells.shuffle()
 	# Nearest the hangar door first: nobody wants to start behind the gunship.

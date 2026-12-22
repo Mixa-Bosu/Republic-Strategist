@@ -1383,7 +1383,55 @@ func _set_deck(deck: String) -> void:
 		_walk.floor_at = func(_p: Vector2) -> float: return y
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
+	if deck == "hangar":
+		dress_team_pad()
 	_walk_obstacles()
+
+
+## The little holograms on the detachment terminal (v0.107): the men of your
+## first detachment, their leader in front, standing still.
+func dress_team_pad(team := {}) -> void:
+	var pad: Node3D = (_decks.get("hangar", {}) as Dictionary).get("team_pad")
+	if pad == null:
+		return
+	if team.is_empty():
+		var ship := Game.mixoo_ship()
+		for sq in ship.get("squads", []):
+			if team.is_empty() and not sq.troopers.is_empty():
+				team = sq
+	var men: Array = team.get("troopers", []).duplicate()
+	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	men = men.slice(0, 5)
+	var key := str(men.map(TrooperRig.look_for))
+	if String(pad.get_meta("key", "")) == key:
+		return
+	pad.set_meta("key", key)
+	for c in pad.get_children():
+		c.queue_free()
+	var mat := ShaderMaterial.new()
+	mat.shader = RoomScreens._shader("holo", RoomScreens.HOLO_SHADER)
+	mat.set_shader_parameter("strength", 1.1)
+	const SMALL := 0.27
+	var spots := TeamStage.formation(men.size(), true)
+	for i in men.size():
+		var rig := TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(men[i]), true)
+		rig.anim_set = "loco"
+		rig.scale = Vector3.ONE * SMALL
+		var at: Vector3 = spots[i] * Vector3(SMALL * 0.78, 0, SMALL * 0.8)
+		rig.position = Vector3(-at.x, 0, 0.12 - at.z)       # (they face you, out into the bay)
+		rig.rotation.y = PI
+		pad.add_child(rig)
+		for mi in rig.find_children("*", "MeshInstance3D", true, false):
+			var g := mi as MeshInstance3D
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.visibility_range_end = 11.0
+			if g.mesh != null:
+				for k in g.mesh.get_surface_count():
+					g.set_surface_override_material(k, mat)
+	# (one pose is enough: they cost nothing once they stand)
+	get_tree().create_timer(0.6).timeout.connect(func():
+		for c in pad.get_children():
+			c.process_mode = Node.PROCESS_MODE_DISABLED)
 
 
 ## Take the lift: the doors open, you step in and turn round, they shut, a
@@ -1930,6 +1978,8 @@ func _interact() -> void:
 			open_desk()
 		"engine_desk":
 			hangar_requested.emit()
+		"teams":
+			army_requested.emit()
 		"gunship":
 			# A mission that waits on you here: who goes (Muster). Else your teams.
 			if Muster.waiting() != "":
@@ -1979,6 +2029,15 @@ func open_desk() -> void:
 	_desk.open()
 	_desk_view(true)
 	Sfx.play("ui_confirm")
+
+
+## The detachments have changed: the console and the little men on their
+## terminal show it.
+func refresh_teams() -> void:
+	if _deck == "hangar":
+		dress_team_pad()
+	if _desk != null and _desk.visible:
+		_desk.refresh()
 
 
 ## Is the ship down in the canyon on Anaxes (the opening)? Else she is in space.
@@ -2077,6 +2136,10 @@ func _walk_look() -> void:
 		if tc >= 0.0 and tc < best:
 			best = tc
 			_look_at = "hangar_console"
+		var tt := HubWalk.ray_cylinder(o, d, hg.teams - Vector3(0, 1.0, 0), 0.85, 2.5)
+		if tt >= 0.0 and tt < best:
+			best = tt
+			_look_at = "teams"
 		var te := HubWalk.ray_cylinder(o, d, (hg.engine_desk as Vector3) - Vector3(0, 1.0, 0), 1.3, 2.0) if hg.has("engine_desk") else -1.0
 		if te >= 0.0 and te < best:
 			best = te
@@ -2191,6 +2254,9 @@ func _make_tags() -> Array:
 	elif _look_at == "hangar_console":
 		out.append({"id": "console", "at": (_decks.hangar.console as Vector3) + Vector3(0, 0.45, 0), "lift": 60.0, "title": "Deck console",
 			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use it"]]})
+	elif _look_at == "teams":
+		out.append({"id": "teams", "at": (_decks.hangar.teams as Vector3) + Vector3(0, 0.75, 0), "lift": 40.0, "title": "Detachments",
+			"sub": "Build them, pick who leads", "keys": [["E", "Use it"]]})
 	elif _look_at == "engine_desk":
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
 			"sub": "Your ships and their fittings", "keys": [["E", "Use it"]]})

@@ -8,7 +8,7 @@ extends Control
 signal closed
 signal ships_requested                 # the Armoury's ships page
 signal ship_requested(id: int)
-signal teams_requested                 # the order of battle
+signal teams_requested                 # the detachment screen
 signal supplies_requested
 signal brig_requested
 signal sync_requested
@@ -175,7 +175,8 @@ func _fill_team() -> void:
 				_fill_team())
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			head.add_child(b)
-	var edit := UITheme.icon_button("person", "All teams", func(): teams_requested.emit())
+	var edit := UITheme.icon_button("person", "Change", func(): teams_requested.emit())
+	edit.tooltip_text = "Build your detachments and pick who leads them"
 	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(edit)
 	var row := HBoxContainer.new()

@@ -122,6 +122,7 @@ static func outpost_won() -> void:
 	# Vale and Chime stay in the command hub from now on.
 	for sq in mixoo.squads:
 		sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.HUB_ONLY)
+	Game.tidy_teams()      # (you may have put the two of them in a detachment of their own)
 	Game.phase = "campaign"
 	state().step = "foothold"
 	Game._log("Dawnbreaker Company takes a Separatist outpost in the canyons of Anaxes.")
