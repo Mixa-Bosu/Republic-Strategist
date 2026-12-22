@@ -40,11 +40,16 @@ const VB := "ValveBiped.Bip01_"
 ##   turn       degrees more to his left
 ##   legs       hips and legs from a clip the game has already ("lib/name")
 ##   arms       arms and hands from one, so that a rifle stays in them
+##   top        all of him above the hips from one, his back leaning as it does
+##              there. sway: how much of his own back comes through (0.35)
 ##   over       laid over a clip the game has: only what changes since the first
 ##              frame counts, and the arms go with the chest. more: that much
 ##              stronger in the back and the neck
 ##   hands      his fingers, for cmu: "relax" (default) or "fist", or [left, right]
 ##   air        he leaves the floor; keep the heights as they are
+##   clap       his hands are made to clap that many times in the clip
+## "own/salute" has no recording: nobody's in there was a soldier's. It is
+## worked out in `_salute`.
 const LIBS := {
 	# Battles: the wounded and who comes for them, and what the rifle packs lack.
 	"rescue": {
@@ -71,14 +76,15 @@ const LIBS := {
 		"kneel_by": ["cmu/23_03", {"from": 0.3, "to": 5.4}],
 		"hurt_gut": ["cmu/91_26", {"from": 10.67, "to": 12.07, "loop": true, "go": true}],
 		"hurt_leg": ["cmu/139_19", {"from": 1.03, "to": 2.27, "loop": true, "go": true}],
-		"sneak": ["cmu/143_41", {"from": 1.1, "to": 2.6, "loop": true, "go": true, "arms": "loco/idle"}],
+		"sneak": ["cmu/77_15", {"from": 6.2, "to": 8.5, "loop": true, "go": true, "top": "loco/walk_crouching_forward", "sway": 0.3}],
 		"limp_rifle": ["cmu/139_19", {"from": 1.03, "to": 2.27, "loop": true, "go": true, "arms": "loco/idle"}],
 		"dive_roll": ["cmu/128_10", {"from": 0.0, "to": 3.0, "still": true}],
+		"land": ["m2m/land-three-point", {"air": true, "still": true}],
 	},
 	# Off duty and at work aboard the ship.
 	"life": {
-		"salute": ["m2m/salute"], "thumbs_up": ["m2m/yes"], "confused": ["m2m/confused"],
-		"clapping": ["m2m/clapping", {"loop": true, "ease": 0.0}],
+		"salute": ["own/salute"], "thumbs_up": ["m2m/yes"], "confused": ["m2m/confused"],
+		"clapping": ["m2m/clapping", {"loop": true, "ease": 0.0, "clap": 4}],
 		"folded": ["m2m/idle-foldarms", {"loop": true, "ease": 0.0}],
 		"listening": ["m2m/idle-listening", {"loop": true, "ease": 0.0}],
 		"talking": ["m2m/idle-talking", {"loop": true, "ease": 0.0}],
@@ -121,17 +127,6 @@ const LIBS := {
 		"jumping_jacks": ["m2m/jumping-jacks", {"loop": true, "ease": 0.0}], "burpees": ["m2m/burpee", {"loop": true, "ease": 0.0}],
 		"drunk_walk": ["m2m/drunk-walk", {"loop": true, "ease": 0.0, "treads": true}], "pad_walk": ["m2m/texting-walk", {"loop": true, "ease": 0.0, "treads": true}], "push_crate": ["m2m/push", {"loop": true, "ease": 0.0, "treads": true}],
 		"lift_box": ["cmu/115_06", {"from": 0.3, "to": 2.2, "hands": "fist"}],
-	},
-	# The Jedi: sabre work and the Force.
-	"jedi": {
-		"guard": ["m2m/idle-sword", {"loop": true, "ease": 0.0}],
-		"combo": ["m2m/sword-regular-combo"], "slash_a": ["m2m/sword-regular-a"], "slash_b": ["m2m/sword-regular-b"], "slash_c": ["m2m/sword-regular-c"],
-		"dash": ["m2m/sword-dash-rm", {"still": true}], "block": ["m2m/sword-block"], "slam": ["m2m/two-handed-overhead-slam"],
-		"land": ["m2m/land-three-point", {"air": true, "still": true}],
-		"push": ["m2m/two-hand-blast", {"loop": true, "ease": 0.0}], "push_one": ["m2m/spell-simple-enter+spell-simple-shoot+spell-simple-exit"],
-		"burst": ["m2m/power-burst"], "backflip": ["m2m/backflip", {"air": true}],
-		"twin_combo": ["m2m/dual-wield-combo"], "staff_combo": ["m2m/staff-combo"],
-		"meditate": ["m2m/meditate", {"loop": true, "ease": 0.0}], "float": ["m2m/levitate-idle", {"loop": true, "ease": 0.0, "air": true}],
 	},
 	# Ways of walking, off real people.
 	"stride": {
@@ -436,6 +431,8 @@ func _open_bvh(path: String) -> Src:
 
 func _bake(e: Array) -> Animation:
 	var opt: Dictionary = e[1] if e.size() > 1 else {}
+	if e[0] == "own/salute":
+		return _write(_salute(), false, 0.0)
 	var s := _open(e[0])
 	if s == null:
 		return null
@@ -548,6 +545,13 @@ func _bake(e: Array) -> Animation:
 				var nm := String(other.track_get_path(t)).get_slice(":", 1).trim_prefix(VB)
 				if _is_arm(nm) and other.track_get_type(t) == Animation.TYPE_ROTATION_3D:
 					poses[j][_sk.find_bone(VB + nm)] = other.rotation_track_interpolate(t, 0.0)
+	if opt.has("top"):
+		var other := _clip(opt.top)
+		for j in poses.size():
+			_take_upper(poses[j], other, fmod(j / FPS, other.length), float(opt.get("sway", 0.35)))
+	if opt.has("clap"):
+		for j in poses.size():
+			_clap(poses[j], float(opt.clap) * j / (poses.size() - 1))
 	if opt.get("still", false):
 		for p in poses:
 			p[-1] = Vector3(first.x, p[-1].y, first.z)
@@ -718,6 +722,174 @@ func _write(poses: Array, loop: bool, speed: float) -> Animation:
 	return a
 
 
+# --- Hands put where they belong --------------------------------------------
+
+## Where every bone is and how it is turned, in the world.
+func _stand(p: Dictionary) -> Array:
+	var pos := PackedVector3Array()
+	var rot: Array[Quaternion] = []
+	var tr := _x.basis.orthonormalized().get_rotation_quaternion()
+	var size := _x.basis.get_scale().x
+	for i in _sk.get_bone_count():
+		var u := _parent[i]
+		if _sk.get_bone_name(i) == VB + "Pelvis":
+			pos.append(p[-1])
+		else:
+			pos.append(pos[u] + rot[u] * (_sk.get_bone_rest(i).origin * size) if u != -1 else _x * _sk.get_bone_rest(i).origin)
+		rot.append(((rot[u] if u != -1 else tr) * (p[i] as Quaternion)).normalized())
+	return [pos, rot]
+
+
+## A turn that brings `along` (and, round it, `side`) to `to_along` (`to_side`).
+static func _bring(along: Vector3, side: Vector3, to_along: Vector3, to_side: Vector3) -> Quaternion:
+	var f := func(a: Vector3, b: Vector3) -> Basis:
+		var x := a.normalized()
+		var y := (b - x * b.dot(x)).normalized()
+		return Basis(x, y, x.cross(y))
+	return ((f.call(to_along, to_side) as Basis) * (f.call(along, side) as Basis).inverse()).get_rotation_quaternion()
+
+
+## The hand of the T-pose: which way the fingers go and which way the palm looks.
+func _palm(side: String) -> Array:
+	var along := (_at(VB + side + "Finger2") - _at(VB + side + "Hand")).normalized()
+	var thumb := _at(VB + side + "Finger1") - _at(VB + side + "Finger4")
+	return [along, (along.cross(thumb) if side == "L_" else thumb.cross(along)).normalized()]
+
+
+## Puts his hand at `wrist`, fingers along `along`, palm towards `palm`, with
+## the elbow out towards `elbow`. flat: how straight and shut the fingers are.
+func _reach(p: Dictionary, side: String, wrist: Vector3, along: Vector3, palm: Vector3, elbow: Vector3, flat := 1.0) -> void:
+	var b := {}
+	for nm in ["Clavicle", "UpperArm", "Forearm", "Hand"]:
+		b[nm] = _sk.find_bone(VB + side + nm)
+	var now := _stand(p)
+	var from: Vector3 = now[0][b.UpperArm]
+	var a := _at(VB + side + "UpperArm").distance_to(_at(VB + side + "Forearm"))
+	var c := _at(VB + side + "Forearm").distance_to(_at(VB + side + "Hand"))
+	var way := wrist - from
+	var far := clampf(way.length(), absf(a - c) + 0.01, a + c - 0.004)
+	way = way.normalized()
+	var out := (elbow - way * elbow.dot(way)).normalized()
+	var cosine := (a * a + far * far - c * c) / (2.0 * a * far)
+	var joint := from + way * a * cosine + out * a * sqrt(maxf(0.0, 1.0 - cosine * cosine))
+	var hand := from + way * far
+	# The elbow bends round this; in the T-pose, palms down, it bends forward.
+	var hinge := (joint - from).cross(hand - joint).normalized()
+	var arm0 := _at(VB + side + "Forearm") - _at(VB + side + "UpperArm")
+	var fore0 := _at(VB + side + "Hand") - _at(VB + side + "Forearm")
+	var hinge0 := arm0.cross(_front).normalized()
+	var world := {}
+	world.UpperArm = _bring(arm0, hinge0, joint - from, hinge) * _rest_w[b.UpperArm]
+	var flat0 := _palm(side)
+	world.Hand = _bring(flat0[0], flat0[1], along, palm) * _rest_w[b.Hand]
+	# The forearm turns half of the way with the hand.
+	var fore := _bring(fore0, hinge0, hand - joint, hinge)
+	var turned: Vector3 = _arc(fore * flat0[0], along) * (fore * flat0[1])
+	var twist: float = turned.signed_angle_to(palm - along * palm.dot(along), along)
+	world.Forearm = Quaternion((hand - joint).normalized(), twist * 0.55) * fore * _rest_w[b.Forearm]
+	var up: Quaternion = now[1][b.Clavicle]
+	for nm in ["UpperArm", "Forearm", "Hand"]:
+		p[b[nm]] = (up.inverse() * (world[nm] as Quaternion)).normalized()
+		up = world[nm]
+	var straight := _flat(side)
+	for i in straight:
+		p[i] = (p[i] as Quaternion).slerp(straight[i], flat)
+
+
+## His fingers straight and side by side, the thumb along them.
+func _flat(side: String) -> Dictionary:
+	var out := {}
+	var hand := _sk.find_bone(VB + side + "Hand")
+	var along: Vector3 = _palm(side)[0]
+	for f in 5:
+		var i := _sk.find_bone("%s%sFinger%d" % [VB, side, f])
+		var tip := _sk.find_bone("%s%sFinger%d1" % [VB, side, f])
+		if i == -1 or tip == -1:
+			continue
+		var is_along := (_at(_sk.get_bone_name(tip)) - _at(_sk.get_bone_name(i))).normalized()
+		var to := along if f > 0 else (along * 1.6 + is_along).normalized()
+		out[i] = (_rest_w[hand].inverse() * _arc(is_along, to) * _rest_w[i]).normalized()
+		for k in ["1", "2"]:
+			var j := _sk.find_bone("%s%sFinger%d%s" % [VB, side, f, k])
+			if j != -1:
+				out[j] = _sk.get_bone_rest(j).basis.get_rotation_quaternion()
+	return out
+
+
+## Palm to palm in front of his chest, `at` claps into the clip.
+func _clap(p: Dictionary, at: float) -> void:
+	var left := Vector3.UP.cross(_front)
+	var now := _stand(p)
+	var chest: Vector3 = now[0][_sk.find_bone(VB + "Spine4")]
+	var beat := fposmod(at, 1.0)
+	var big: float = [1.0, 0.82, 0.94, 0.78][int(at) % 4]
+	var gap := pow(sin(PI * beat), 0.75) * big
+	var meet := chest + _front * 0.31 - Vector3.UP * 0.07 + left * 0.02
+	# The left hand mostly holds still, the right one does the clapping.
+	for side in ["L_", "R_"]:
+		var me := left if side == "L_" else -left
+		var along := (_front * 0.62 + Vector3.UP * (0.62 if side == "L_" else 0.78) - me * (0.46 if side == "L_" else 0.3)).normalized()
+		var palm := (-me + _front * -0.35 + Vector3.UP * (0.12 if side == "L_" else -0.12))
+		palm = (palm - along * palm.dot(along)).normalized()
+		palm = (palm + me * gap * 0.12).normalized()
+		var wrist := meet - along * 0.095 - palm * 0.022 + me * gap * (0.055 if side == "L_" else 0.15) + Vector3.UP * gap * (0.0 if side == "L_" else 0.03)
+		_reach(p, side, wrist, along, palm, me * 0.55 - Vector3.UP - _front * 0.25, 0.85)
+
+
+## At attention, right hand flat to the edge of the visor, held, cut away.
+func _salute() -> Array:
+	var left := Vector3.UP.cross(_front)
+	var idle := _clip("gest/idle_neutral")
+	var easy := func(time: float) -> Dictionary:
+		var p := {-1: _at(VB + "Pelvis")}
+		for i in _sk.get_bone_count():
+			p[i] = _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		for t in idle.get_track_count():
+			var i := _sk.find_bone(String(idle.track_get_path(t)).get_slice(":", 1))
+			if i != -1 and idle.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				p[i] = idle.rotation_track_interpolate(t, time)
+			elif i != -1 and idle.track_get_type(t) == Animation.TYPE_POSITION_3D and _sk.get_bone_name(i) == VB + "Pelvis":
+				p[-1] = _x * idle.position_track_interpolate(t, time)
+		return p
+	var poses := []
+	for j in int(2.9 * FPS) + 1:
+		var t := j / FPS
+		# Upright: the T-pose's own legs and back.
+		var p := {-1: _at(VB + "Pelvis")}
+		for i in _sk.get_bone_count():
+			p[i] = _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		var body := _stand(p)
+		var head: Vector3 = body[0][_sk.find_bone(VB + "Head1")]
+		var hip: Vector3 = body[0][_sk.find_bone(VB + "Pelvis")]
+		# Down at his sides, thumbs on the seams.
+		var sides := {}
+		for side in ["L_", "R_"]:
+			var me := left if side == "L_" else -left
+			sides[side] = [hip + me * 0.235 - Vector3.UP * 0.055 + _front * 0.01, -Vector3.UP + _front * 0.08, -me, -_front * 1.0 + me * 0.25]
+		_reach(p, "L_", sides.L_[0], (sides.L_[1] as Vector3).normalized(), sides.L_[2], sides.L_[3])
+		# The right hand: up past his chest to the visor, and straight down again.
+		var up := smoothstep(0.16, 0.5, t) if t < 1.6 else 1.0 - smoothstep(1.95, 2.25, t)
+		var tip := head - left * 0.118 + Vector3.UP * 0.138 + _front * 0.085
+		var along := (left * 0.72 + Vector3.UP * 0.69 + _front * 0.05).normalized()
+		var palm := (-Vector3.UP * 0.75 + left * 0.45 - _front * 0.42)
+		palm = (palm - along * palm.dot(along)).normalized()
+		var there := tip - along * 0.178
+		var low: Array = sides.R_
+		var bow := (_front * 0.17 - left * 0.02) * sin(PI * up)
+		var wrist := (low[0] as Vector3).lerp(there, up) + bow
+		var a := (low[1] as Vector3).normalized().slerp(along, up)
+		var pl := (low[2] as Vector3).normalized().slerp(palm, up)
+		var el := (low[3] as Vector3).normalized().lerp((-left * 0.86 - Vector3.UP * 0.40 + _front * 0.34).normalized(), smoothstep(0.0, 0.7, up))
+		_reach(p, "R_", wrist, a, pl, el)
+		# Out of his ease and back into it.
+		var w := smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(2.25, 2.9, t))
+		var rest: Dictionary = easy.call(fmod(t, idle.length))
+		for i in rest:
+			p[i] = (rest[i] as Vector3).lerp(p[i], w) if i is int and i == -1 else (rest[i] as Quaternion).slerp(p[i], w).normalized()
+		poses.append(p)
+	return poses
+
+
 # --- Clips the game has already ---------------------------------------------
 
 func _clip(path: String) -> Animation:
@@ -751,6 +923,32 @@ func _take_lower(p: Dictionary, a: Animation, time: float) -> void:
 		else:
 			p[_sk.find_bone(nm)] = a.rotation_track_interpolate(t, time)
 	p[back] = ((p[pel] as Quaternion).inverse() * lean).normalized()
+
+
+## Everything over his hips held as in another clip, over his own legs. sway:
+## how much of his own back and neck comes through.
+func _take_upper(p: Dictionary, a: Animation, time: float, sway: float) -> void:
+	var other := {-1: _at(VB + "Pelvis")}
+	for i in _sk.get_bone_count():
+		other[i] = _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+	for t in a.get_track_count():
+		var i := _sk.find_bone(String(a.track_get_path(t)).get_slice(":", 1))
+		if i != -1 and a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			other[i] = a.rotation_track_interpolate(t, time)
+	var mine: Array[Quaternion] = _stand(p)[1]
+	var his: Array[Quaternion] = _stand(other)[1]
+	var now: Array[Quaternion] = []
+	for i in _sk.get_bone_count():
+		var u := _parent[i]
+		var nm := _sk.get_bone_name(i).trim_prefix(VB)
+		var g := mine[i]
+		if nm.begins_with("Spine") or nm in ["Neck1", "Head1"]:
+			g = his[i].slerp(mine[i], sway)
+		elif u != -1 and not LOWER.has(nm):
+			g = now[u] * (other[i] as Quaternion if _is_arm(nm) else p[i] as Quaternion)
+		now.append(g.normalized())
+		if u != -1:
+			p[i] = (now[u].inverse() * now[i]).normalized()
 
 
 func _bake_lib(lib: String) -> void:

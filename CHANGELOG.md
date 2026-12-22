@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.71.1 (Dec 22): The kama is cloth, and three animations redone
+Casper, after the film of the free animations: "sneaking looks fucked up, clapping needs the hands fixed, and all the animations on people who wear kamas look super messed up, the salute does not look real either".
+- **The kama is cloth.** The model has it fixed to his thighs, so it bent like two boards in every pose. Now it hangs from the belt, swings with his step, lies over a raised knee, stays under him when he sits and spreads on the floor when he crawls. That goes for every clone who wears one, in every animation, in the hub, in battle and in the gunship (`scripts/battle/kama_cloth.gd`, on by itself; about 0.09 ms a man).
+- **Sneaking** (`rescue/sneak`) is a real person creeping, low and slow, with the rifle up and ready.
+- **Clapping** (`life/clapping`): flat hands that meet palm to palm in front of his chest.
+- **The salute** (`life/salute`) is made from nothing: he comes to attention, puts a flat hand to the edge of his visor, holds it, cuts it away and stands easy.
+- **The Jedi clips are gone.** `jedi/land`, the three-point landing, is `rescue/land` now. 100 free clips are left: rescue 35, life 56, stride 9.
+- Checked: the cloth from all sides on Rook, Uro, Minks and Looker, at 20, 60 and 144 pictures a second (it never shivers when he is still); all 100 clips; a whole battle; the hub test.
+
 ## v0.71 (Dec 22): New skies for the space battles
 Casper: "search for skybox assets so that the space battles can be a bit more interesting".
 - **Six new skies, one matched to every world**, sharp in every direction as you turn round the battle, and in the arrival scenes too:

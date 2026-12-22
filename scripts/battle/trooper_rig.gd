@@ -63,7 +63,7 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"gest": "res://assets/anims/gest.res", "hurt": "res://assets/anims/hurt.res", "pistol": "res://assets/anims/pistol.res",
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
-	"stride": "res://assets/anims/stride.res", "jedi": "res://assets/anims/jedi.res"}
+	"stride": "res://assets/anims/stride.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -73,10 +73,10 @@ static var _libs := {}
 ## them all under their library names ("gest/nod", "hurt/walk", "pistol/idle",
 ## "act/hard_landing", "melee/react_gut"), beside his own set's clips.
 ## ("walk" is each hub clone's own way of walking: tools/bake_walks.gd.)
-## ("rescue", "life", "stride" and "jedi" are free clips from Mesh2Motion and
+## ("rescue", "life" and "stride" are free clips from Mesh2Motion and
 ## Carnegie Mellon's motion capture: tools/bake_free.gd says which is what. A
 ## walk's speed is its meta "speed", a dive's length its meta "travel".)
-const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "jedi"]
+const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
@@ -291,6 +291,7 @@ func _ready() -> void:
 	_make_fists()
 	if anim_set != "":
 		_setup_player()
+	KamaCloth.dress(self)
 	_ready_done = true
 
 
@@ -496,7 +497,7 @@ func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
 	if not armed or sidearm:
 		return false
-	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "jedi"] and not BOTH_HANDS.has(c))
+	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride"] and not BOTH_HANDS.has(c))
 
 
 func _run_player(delta: float) -> void:
