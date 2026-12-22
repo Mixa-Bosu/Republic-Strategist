@@ -160,10 +160,6 @@ func asleep() -> bool:
 ## to whoever has something to say to him.
 func pose(sk: Skeleton3D, body: CrewBody, delta: float) -> void:
 	_breath += delta * (1.15 if asleep() else 1.7)
-	if m.rig.armed:
-		# His rifle's on the deck beside him, on its side.
-		var on := (place.bed as Transform3D) * (Vector3(-0.64, 0, 0.6) if place.kind == "bunk" else Vector3(-0.85, 0, 0.0))
-		m.rig.gun_put(m.rig.global_transform.affine_inverse() * Transform3D(Basis.looking_at(-place.bed.basis.x, place.bed.basis.z), Vector3(on.x, 0.04, on.z)))
 	var world := sk.global_transform.basis.get_rotation_quaternion()
 	var bed := (place.bed as Transform3D).basis.orthonormalized()
 	if body.chest_bone() >= 0:

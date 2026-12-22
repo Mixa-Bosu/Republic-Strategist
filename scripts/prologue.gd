@@ -221,7 +221,7 @@ static func second_team() -> void:
 	if ship.is_empty():
 		return
 	Game.flags["lookers_team"] = true
-	Game._log("Lt Looker's team is ready for missions: Looker, Starrs, Finch, Plasma and Crowe, aboard %s." % ship.name, "team_ready", {"ship": ship.name})
+	Game._log("Lt. Looker's team is ready for missions: Looker, Starrs, Finch, Plasma and Crowe, aboard %s." % ship.name, "team_ready", {"ship": ship.name})
 
 
 ## A new squad of these men, aboard the Mixoo-1 or the first ship with room for
@@ -609,7 +609,7 @@ static func objectives() -> Array:
 		{"text": "Build on the outpost's pad: open Anaxes and pick a building", "done": bool(s.built), "act": "open_home"},
 	]
 	var ready: bool = bool(s.intel) and bool(s.built)
-	out.append({"text": "Have Pte Chime call the Republic on the outpost's tower (the droids can trace it)" if ready else "Then: call the Republic on the outpost's comms tower",
+	out.append({"text": "Have Pte. Chime call the Republic on the outpost's tower (the droids can trace it)" if ready else "Then: call the Republic on the outpost's comms tower",
 		"done": bool(s.called), "act": "talk_chime" if ready else ""})
 	if st == "foothold":
 		return out

@@ -428,7 +428,7 @@ const LINES := {
 		"chime": ["Sir! I've scrounged enough salvage for that long-range array. Come and find me in the hub when you've a minute.",
 			"Sir, about the long-range array: I've got nearly everything. Come and see me in the hub."],
 		"minks": ["Chime's been hoarding salvage, sir. Says he can build that long-range array now. Worth a word."],
-		"*": ["Pte Chime can build the long-range array now."],
+		"*": ["Pte. Chime can build the long-range array now."],
 	},
 	"kamino_online": {
 		"chime": ["The long-range array is up, sir! Kamino's listening. Clone orders are on the new Kamino page in my office.",
@@ -538,7 +538,7 @@ const KIT_LINES := {
 	"team_ready": {
 		"looker": ["Commander. My team is ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],
 		"minks": ["Lieutenant Looker's team is ready for missions, sir. Bring them home."],
-		"*": ["Lt Looker's team is ready for missions, sir."],
+		"*": ["Lt. Looker's team is ready for missions, sir."],
 	},
 	"uro_ready": {
 		"uro": ["That's all of them introduced, sir. So I've run out of reasons to stay aboard. I'm coming down with the men from now on."],
@@ -552,17 +552,17 @@ const KIT_LINES := {
 	},
 	"kit_self": {
 		"tessek": ["Made {rank}, sir. They handed me {gear}. Still got my macrobinoculars, don't worry.",
-			"{rank} Tessek, reporting. New kit: {gear}. I'll try not to scratch it."],
-		"pike": ["{rank} Pike, sir. They gave me {gear}. Doesn't change how I stitch you lot up.",
+			"{rank} Soi, reporting. New kit: {gear}. I'll try not to scratch it."],
+		"pike": ["{rank} Cider, sir. They gave me {gear}. Doesn't change how I stitch you lot up.",
 			"New rank, new kit: {gear}. Still the one carrying the bacta, though."],
 		"vale": ["{rank} Vale, sir. I checked the issue form twice: {gear}. All regulation.",
 			"Promotion processed, sir: {gear}, as per standing orders."],
 		"chime": ["I got {gear}! Now they HAVE to send me to the field, right sir?",
 			"{rank} Chime! Look at me, {gear}. Bet Vale's jealous."],
 		"sully": ["Got {gear} with the new rank, sir. Feels heavier than it looks.",
-			"{rank} Sully. Thanks, sir. They gave me {gear}. I'll wear it well."],
+			"{rank} Marker. Thanks, sir. They gave me {gear}. I'll wear it well."],
 		"torque": ["Got {gear} with the rank. Already adjusted the straps. They were wrong.",
-			"{rank} Torque. New kit's fine: {gear}. I'd have built it better."],
+			"{rank} Bell. New kit's fine: {gear}. I'd have built it better."],
 		"*": ["{name} here, sir: made {rank}. They issued me {gear}."],
 	},
 }

@@ -31,7 +31,7 @@ const BUILDINGS := {
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
 	"factory": {"name": "Ship Factory", "cost": 300, "about": "Lays down new ships. Once Vale has the plans for the ARC-170, it builds those too: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
 	"ioncannon": {"name": "Planetary Ion Cannon", "cost": 600, "about": "A surface gun that reaches orbit. In a battle over this world it knocks out an attacking capital ship's shields and leaves her dead in space for a minute, every four minutes. One per world. Needs research."},
-	"lab": {"name": "Research Station", "cost": 350, "about": "Pte Vale's research runs 25% faster for every working station (up to four). One station opens the level 2 projects, two open level 3. One per world."},
+	"lab": {"name": "Research Station", "cost": 350, "about": "Pte. Vale's research runs 25% faster for every working station (up to four). One station opens the level 2 projects, two open level 3. One per world."},
 }
 const FACTORY_TURNS := 4
 const FACTORY_MAX := 6
@@ -2662,8 +2662,8 @@ func next_plot(id: String) -> Dictionary:
 	for c in Talks.PLOT.get(id, []):
 		if story.get("done", {}).has(c.id):
 			continue
-		if String(c.get("after", "")) == "bastion" and Prologue.step() in ["rescue", "setup", "sabotage"]:
-			continue   # only once you're aboard the Mixoo-1 (v0.54)
+		if not SoFar.has(String(c.get("after", ""))):
+			continue   # not till that's happened
 		if turn >= int(c.turn) and rel(id) >= int(c.rel):
 			return c
 		return {}
@@ -4925,7 +4925,7 @@ func strip_prize(d: Dictionary, by_hunker := false) -> String:
 	if lab.has_perk("salvage") and randf() < 0.3:
 		var found: String = lab.salvage_plans()
 		if found != "":
-			text += " Pte Vale's team pulled plans out of her: %s." % Galaxy.module_name(found).to_lower()
+			text += " Pte. Vale's team pulled plans out of her: %s." % Galaxy.module_name(found).to_lower()
 	# Hunker only radios it in when he did it himself; your own order is just logged.
 	if by_hunker:
 		_report(text, "prize_stripped", {"ship": prize_title(d), "planet": pname, "credits": int(v.credits)})
@@ -5091,7 +5091,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 		lines.append("The %s is ours: +%d credits, +%d supplies from her holds." % [title, cr, sup])
 		var found: String = lab.salvage_plans()
 		if found != "":
-			lines.append("Pte Vale's team took plans out of her intact: %s." % Galaxy.module_name(found).to_lower())
+			lines.append("Pte. Vale's team took plans out of her intact: %s." % Galaxy.module_name(found).to_lower())
 		var near2 := _prize_intel_world(pid)
 		if near2 != "":
 			var before2 := intel_level(near2)

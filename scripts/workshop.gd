@@ -124,7 +124,7 @@ func research_problem(node_id: String) -> String:
 		return "Already researched."
 	var a := active()
 	if not a.is_empty():
-		return "Pte Vale is busy with %s." % Research.NODES[a.id].name if a.id != node_id else "In progress."
+		return "Pte. Vale is busy with %s." % Research.NODES[a.id].name if a.id != node_id else "In progress."
 	for need in n.needs:
 		if not is_done(need):
 			return "Needs %s first." % Research.NODES[need].name

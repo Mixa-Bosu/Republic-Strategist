@@ -644,8 +644,9 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	# DC-15A rifles on the left, two DC-15S carbines over four DC-17
 	# pistols in the middle, the Z-6 rotary cannon on the right.
 	var face := dist - 0.37
-	for x in [-1.15, -0.74, -0.33]:
+	for x in [-1.15, -0.74]:
 		_mount(pivot, "dc15a", Vector3(x, 1.42, face))
+	_watch_peg(pivot, Vector3(-0.33, 1.42, face), info)
 	for x in [0.12, 0.46]:
 		_mount(pivot, "dc15s", Vector3(x, 1.78, face))
 	for k in 4:
@@ -716,6 +717,26 @@ static func _mount(pivot: Node3D, file: String, at: Vector3) -> void:
 	g.position = Vector3(at.x - c.x, at.y - c.y, at.z - b.end.z)
 	pivot.add_child(g)
 	_box(pivot, Vector3(0.1, 0.03, 0.1), Vector3(at.x, at.y - b.size.y / 2.0 - 0.015, at.z - 0.05), Models.mat(TRIM, 0.6, 0.4))
+
+
+## The peg for the rifle of whoever's on watch (CrewRifle), with a rifle like
+## his on it for while he's off somewhere else.
+static func _watch_peg(pivot: Node3D, at: Vector3, info: Dictionary) -> void:
+	var g := TrooperRig.blaster_model(1.8)
+	if g == null:
+		return
+	g.basis = Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0))
+	var b := Models.bounds(g, Transform3D.IDENTITY)
+	var c := b.get_center()
+	g.position = Vector3(at.x - c.x, at.y - c.y, at.z - b.end.z)
+	g.visible = false
+	pivot.add_child(g)
+	_box(pivot, Vector3(0.1, 0.03, 0.1), Vector3(at.x, at.y - b.size.y / 2.0 - 0.015, at.z - 0.05), Models.mat(TRIM, 0.6, 0.4))
+	var spot := func(p: Vector3) -> Vector3: return _xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
+	var stop := Vector3(at.x + 0.2, 0, at.z - 0.47)
+	info.watch_peg = {"node": g, "at": _xf(pivot, g.transform),
+		"stop": {"name": "the weapons rack", "room": "war", "deck": "hub", "kind": "line", "what": "rifle", "at": spot.call(stop), "face": spot.call(stop + Vector3(0, 0, 1))},
+		"post": spot.call(Vector3(at.x + 1.35, 0, at.z - 1.25)), "way": spot.call(Vector3(at.x + 1.35, 0, 0)) - spot.call(Vector3(at.x + 1.35, 0, at.z))}
 
 
 ## The wall behind the table: a wide window out to space, with a planet.

@@ -54,11 +54,11 @@ const CAST := {
 		"kit": "77_trooper", "paint": "soi",
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
-	"vale": {"tag": "CK", "name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
+	"vale": {"tag": "CK", "name": "Private Vale", "short": "Pte. Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
-	"chime": {"tag": "C", "name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
+	"chime": {"tag": "C", "name": "Private Chime", "short": "Pte. Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
 		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
 		# Casper's calls): his old centre stripe in gold round the fin, the
@@ -71,11 +71,11 @@ const CAST := {
 		# 77th medic's armour.
 		"kit": "77_trooper", "paint": "cider", "body": {"hair": "hair4_reference", "face": "fhair1_reference"},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
-	"sully": {"tag": "CK", "name": "Private Marker", "short": "Pte Marker", "rank": "private", "role": "Rifleman",
+	"sully": {"tag": "CK", "name": "Private Marker", "short": "Pte. Marker", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,
 		"kit": "77_trooper", "paint": "marker", "body": {"hair": "hair_spike"},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
-	"torque": {"tag": "CK", "name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
+	"torque": {"tag": "CK", "name": "Private Bell", "short": "Pte. Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
 		# Casper (Dec 22): a backpack; he takes it off to sit down.
@@ -137,12 +137,12 @@ const GUESTS := {
 const BUNK := {
 	# Pte Crowe (approved Dec 20): crow-black folded wings on both bells,
 	# crow-black lower legs and mouth plate.
-	"crowe": {"tag": "CK", "name": "Private Crowe", "short": "Pte Crowe", "rank": "private", "role": "Rifleman",
+	"crowe": {"tag": "CK", "name": "Private Crowe", "short": "Pte. Crowe", "rank": "private", "role": "Rifleman",
 		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {"hair": "clone_hair_irok", "face": "fhair1_reference"}},
 	# Medic Plasma (xVelken's sheet, v1 Dec 20): blue-grey and gold split
 	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
 	# given yet.
-	"plasma": {"tag": "CK", "name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
+	"plasma": {"tag": "CK", "name": "Private Plasma", "short": "Pte. Plasma", "rank": "private", "role": "Medic",
 		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {"hair": "hair_long2"}},
 	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
 	# triangle, and the comm box with Gree's aerial on his back (Casper, Dec
@@ -156,7 +156,7 @@ const BUNK := {
 	# pauldron or strap. Since Dec 22 he has the antenna, and Uro the sun
 	# visor and helmet comms ("lets make Uro have the visor and helmet comms
 	# and looker have the antenna").
-	"looker": {"tag": "CK", "name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
+	"looker": {"tag": "CK", "name": "Lieutenant Looker", "short": "Lt. Looker", "rank": "lieutenant", "role": "Officer",
 		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "range": "up", "hair": "hair_slick", "face": "fhair_goatee"}},
 	# Captain Uro: his sheet in gold and blue-grey, kama, rank plate, sun
 	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
@@ -170,9 +170,9 @@ const BUNK := {
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
-	"halves": {"tag": "CK", "name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
+	"halves": {"tag": "CK", "name": "Private Halves", "short": "Pte. Halves", "rank": "private", "role": "Rifleman",
 		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {"hair": "hair7_reference"}, "joins": "CT-4417"},
-	"dumpling": {"tag": "CK", "name": "Private Dumpling", "short": "Pte Dumpling", "rank": "private", "role": "Rifleman",
+	"dumpling": {"tag": "CK", "name": "Private Dumpling", "short": "Pte. Dumpling", "rank": "private", "role": "Rifleman",
 		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {"hair": "clone_hair_party"}, "joins": "CT-6250"},
 }
 
@@ -256,22 +256,22 @@ const COMPANY := "Dawnbreaker Company"
 const ALLIES := {
 	"piton": {"name": "Corporal Piton", "short": "Cpl Piton", "rank": "corporal", "role": "496th", "col": "c9d2dc", "kit": "496_brothers",
 		"body": {"binos": "up", "back": "pack"}},
-	"drift": {"name": "Private Drift", "short": "Pte Drift", "rank": "private", "role": "496th", "cls": "sniper", "col": "c9d2dc", "kit": "496_brothers"},
-	"ash": {"name": "Private Ash", "short": "Pte Ash", "rank": "private", "role": "496th", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
+	"drift": {"name": "Private Drift", "short": "Pte. Drift", "rank": "private", "role": "496th", "cls": "sniper", "col": "c9d2dc", "kit": "496_brothers"},
+	"ash": {"name": "Private Ash", "short": "Pte. Ash", "rank": "private", "role": "496th", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
 	"hatch": {"name": "Sergeant Hatch", "short": "Sgt Hatch", "rank": "sergeant", "role": "38th", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
 	"tread": {"name": "Corporal Tread", "short": "Cpl Tread", "rank": "corporal", "role": "38th", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
-	"gauge": {"name": "Private Gauge", "short": "Pte Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
+	"gauge": {"name": "Private Gauge", "short": "Pte. Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
 	# The 91st's, 100th's and 50th's, each painted for Casper by name (Dec 19).
 	"merrick": {"name": "Sergeant Merrick", "short": "Sgt Merrick", "rank": "sergeant", "role": "91st", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
 	"mellow": {"name": "Sergeant Mellow", "short": "Sgt Mellow", "rank": "sergeant", "role": "91st", "cls": "arc", "col": "d6544f", "kit": "91_ace",
 		"body": {"marks": "mellow", "shoulder": "arc", "back": "arc", "kama": true, "chest": true, "holster": true}},
-	"crash": {"name": "Private Crash", "short": "Pte Crash", "rank": "private", "role": "91st", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
+	"crash": {"name": "Private Crash", "short": "Pte. Crash", "rank": "private", "role": "91st", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
 	"deuce": {"name": "Sergeant Deuce", "short": "Sgt Deuce", "rank": "sergeant", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
-	"ante": {"name": "Private Ante", "short": "Pte Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
+	"ante": {"name": "Private Ante", "short": "Pte. Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
 	"mixa": {"name": "Sergeant Mixa", "short": "Sgt Mixa", "rank": "sergeant", "role": "50th", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
 	"whisk": {"name": "Corporal Whisk", "short": "Cpl Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_whisk", "body": {"marks": "whisk", "sash": true}},
 	# (the 50th have a Bell of their own)
-	"bell50": {"name": "Private Bell", "short": "Pte Bell (50th)", "rank": "private", "role": "50th", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
+	"bell50": {"name": "Private Bell", "short": "Pte. Bell (50th)", "rank": "private", "role": "50th", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 

@@ -158,8 +158,9 @@ var one_hand_w := 0.0
 var gun_rest = null
 ## Both hands are needed for something else: his rifle hangs at his side on
 ## its sling (0 in his hands, 1 on the sling; v0.78.2).
+var gun_away := false                              # it's somewhere else: his hands are empty
+var both_hands := false                            # somebody else keeps his arms round it, whatever his clip
 var slung := 0.0
-var slung_up := 0.0                                # metres higher, for a bench under him
 const BENDS := 0.7                                 # metres his meshes may be off where he'd stand up straight
 const SLUNG_AT := Vector3(-0.05, -0.15, -0.12)     # the grip, from his right shoulder: out, down, back
 const SLUNG_WAY := Vector3(0.1, -1.0, 0.04)        # where the barrel points: it hangs, however he bends
@@ -661,7 +662,7 @@ func _loco_clip() -> String:
 ## Does the clip he is playing leave his rifle in one hand?
 func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
-	if not armed or sidearm:
+	if not armed or sidearm or both_hands:
 		return false
 	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride"] and not BOTH_HANDS.has(c))
 
@@ -836,6 +837,37 @@ func _arm_as_is(s: String) -> Dictionary:
 	for i in _fist_shut.get(s, {}):
 		keep[i] = _sk.get_bone_pose_rotation(i)
 	return keep
+
+
+## How his arms and hands are as a clip begins: bone -> rotation.
+func arms_of(clip: String) -> Dictionary:
+	var out := {}
+	if _sk == null or not has_clip(clip):
+		return out
+	var a := _player.get_animation(clip)
+	for i in a.get_track_count():
+		if a.track_get_type(i) != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := _sk.find_bone(String(a.track_get_path(i).get_concatenated_subnames()))
+		if bone >= 0 and _on_an_arm(bone):
+			out[bone] = a.rotation_track_interpolate(i, 0.0)
+	return out
+
+
+func _on_an_arm(bone: int) -> bool:
+	while bone >= 0:
+		if bone == _bone.get("l_upper", -1) or bone == _bone.get("r_upper", -1):
+			return true
+		bone = _sk.get_bone_parent(bone)
+	return false
+
+
+## His arms that way, `w` of it. After his clip has run.
+func arms_to(arms: Dictionary, w: float) -> void:
+	if w <= 0.001:
+		return
+	for bone in arms:
+		_sk.set_bone_pose_rotation(bone, _sk.get_bone_pose_rotation(bone).slerp(arms[bone], w))
 
 
 ## How far his lower foot is off the ground he stands on, as he is posed now
@@ -1823,7 +1855,7 @@ func _place_gun() -> void:
 		return
 	var riding := pose == "strap" or pose == "act"
 	_gun.visible = (_w.pose < 0.5 or riding) and not (pose == "act" and act.get("gun_hide", false)) \
-			and not (sidearm and slung > 0.5)          # (a pistol goes in its holster)
+			and not (sidearm and slung > 0.5) and not gun_away          # (a pistol goes in its holster)
 	if gun_rest != null:
 		_gun.transform = gun_rest
 		return
@@ -1909,7 +1941,7 @@ func _place_gun() -> void:
 		var k := _height / 1.8
 		var sh := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin
 		var hung := Basis.looking_at(turned * SLUNG_WAY.normalized(), turned * Vector3.LEFT)
-		var there := Transform3D(hung, sh + turned * SLUNG_AT * k + Vector3(0, slung_up, 0) - hung * _grip_at)
+		var there := Transform3D(hung, sh + turned * SLUNG_AT * k - hung * _grip_at)
 		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
 		if slung > 0.6 and _gun.visible:
 			var top := sh + chest * Vector3(0.065, 0.095, -0.02) * k

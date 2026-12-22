@@ -21,15 +21,15 @@ const HURT_GAIT := [0.85, 1.6]
 ## gait, pace (m/s), the ways he stands, how much each room draws him, and
 ## how long he stays (seconds). To the hangar, the reactor and the cockpit
 ## they ride the lift (v0.66). Chime (the table) and Hunker (the cockpit)
-## aren't here: they keep to their posts. `watch`: the rooms he stands watch
-## in, with his rifle (CrewRifle; Soi since v0.80.1, Cider before him).
+## aren't here: they keep to their posts. `watch`: he stands watch at his post,
+## with his rifle (CrewRifle; Soi since v0.80.1, Cider before him).
 const MEN := {
 	"minks": {"gait": "officer", "pace": 1.12, "stands": ["walk/at_ease", "walk/folded", "gest/idle_neutral", "walk/chin"],
 		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7, "hangar": 0.5, "cockpit": 0.4}, "stay": [90.0, 200.0], "wakeful": true},
 	"vale": {"gait": "stiff", "pace": 1.24, "stands": ["walk/at_ease", "walk/reading", "melee/idle"],
 		"rooms": {"war": 1.0}, "stay": [150.0, 300.0]},
 	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
-		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "jobs": ["guitar", "stretch"], "stay": [60.0, 150.0], "watch": ["war", "hangar"]},
+		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "jobs": ["guitar", "stretch"], "stay": [60.0, 150.0], "watch": true},
 	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
 		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true, "wakeful": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["walk/reading", "gest/idle_neutral", "melee/idle", "walk/chin"],
@@ -88,7 +88,8 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["crew bank", Vector3(-6.75, 0, 0.75), Vector3(-9, 0, 0.75)],
 			["far console", Vector3(5.0, 0, -5.25), Vector3(6.3, 0, -6.6)],
 			["targeting", Vector3(6.75, 0, 0.6), Vector3(9, 0, 0.6)],
-			["back racks", Vector3(4.75, 0, 5.3), Vector3(6.0, 0, 6.6)],
+			["back racks", Vector3(3.78, 0, 6.26), Vector3(5.0, 0, 7.5)],
+			["by the crew bank", Vector3(-6.3, 0, -1.4), Vector3(0, 0, -1.0)],
 			["table right", Vector3(1.42, y, 0.95), Vector3.ZERO],
 			["table left", Vector3(-1.6, y, 0.6), Vector3.ZERO],
 			["table far", Vector3(0.3, y, -1.72), Vector3.ZERO]]:

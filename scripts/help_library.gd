@@ -8,12 +8,12 @@ const TOPICS := [
 	["The first mission", "The Bastion, the outpost, the call for help, your first space battle", [
 		"Every campaign opens with your story: a High Command officer, a Separatist cell, the chip they put in your head, and the 77th Expeditionary Fleet's rescue. High Command calls you on the Mixoo-1's holotable, and then you're aboard the Venator Bastion: walk around, talk to the crew, and tell Commander Minks when you're ready to begin. The war's clock doesn't start until the opening is over: no credit drops, no Separatist moves, and your ships stay where they are.",
 		"[b]The Bastion is lost[/b] to sabotage, and the Mixoo-1 comes down on Anaxes with what is left of Dawnbreaker Company and no fuel.",
-		"[b]The outpost[/b] is the ground tutorial. After it the hub shows your next step in the bottom left corner, and the holotable shows the same line with a button: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte Chime call the Republic on the outpost's comms tower. It's one call: the droids trace it and the tower burns.",
-		"[b]Help arrives[/b] three turns later: a supply shuttle slips through the blockade with fuel, supplies and two of the 77th's troopers, Pte Halves and Pte Dumpling (in a tracker campaign, a detachment of your own clones), then leaves. The Venator Steadfast waits at the edge of the system. The ship waits for you, not the other way round: press [b]N[/b] (Next turn) and the turns go by.",
+		"[b]The outpost[/b] is the ground tutorial. After it the hub shows your next step in the bottom left corner, and the holotable shows the same line with a button: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte. Chime call the Republic on the outpost's comms tower. It's one call: the droids trace it and the tower burns.",
+		"[b]Help arrives[/b] three turns later: a supply shuttle slips through the blockade with fuel, supplies and two of the 77th's troopers, Pte. Halves and Pte. Dumpling (in a tracker campaign, a detachment of your own clones), then leaves. The Venator Steadfast waits at the edge of the system. The ship waits for you, not the other way round: press [b]N[/b] (Next turn) and the turns go by.",
 		"[b]Taking back the sky[/b]: talk to Sgt Hunker and the Mixoo-1 goes up to meet the Steadfast. He talks you through your first space battle, one tip at a time. Do what a tip says or press Got it for the next one. It runs ten times faster than a real space battle, so it is over in about five minutes, and your ships can't be lost in it.",
 		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from Hunker's call on the comlink with a detachment, let Hunker roll it, or strip her.",
 		"[b]Holding Anaxes[/b]: then the Separatists notice. A fleet gathers at their nearest world and comes back for Anaxes in four turns. Build something in Anaxes' orbit slots (satellites, a minefield) and look over its defence plan, then hold the orbit with Hunker's tips on screen. Once they're beaten, Anaxes is free and the war begins.",
-		"[b]Lt Looker's team[/b] reports for duty then: Looker, Starrs, Finch, Plasma and Crowe, aboard the Mixoo-1. They go on missions like Cpl Soi's team does.",
+		"[b]Lt. Looker's team[/b] reports for duty then: Looker, Starrs, Finch, Plasma and Crowe, aboard the Mixoo-1. They go on missions like Cpl Soi's team does.",
 	]],
 	["The chip and the hunt", "Cider's full scan, patrols, the lead", [
 		"Once the war begins, the line in the bottom left corner follows the chip story. First [b]Cider's full scan[/b]: talk to him and the Mixoo-1's med bay takes every watt she has for two turns. She can't leave her world and her med bay heals nobody else until it's done.",
@@ -29,7 +29,7 @@ const TOPICS := [
 	]],
 	["Around the ship", "Rooms, the comlink, who does what", [
 		"You walk the Mixoo-1 on foot: [b]WASD[/b] to walk, the mouse to look, [b]E[/b] to use or talk, [b]F[/b] for the job of the man in front of you, [b]Esc[/b] for the menu. Tags show who and what is in front of you. An [b]amber[/b] tag needs you.",
-		"[b]Every menu lives in a room.[/b] War room: the holotable (map, orders, High Command), Pte Vale's research and Pte Chime's holonet office. Lockers: the Armoury. Hangar: your ships, the dock, the gunship's teams, supplies and the brig, all at the deck console. Reactor room: your ships. Bunks: crew records with Capt Uro. Cockpit: Sgt Hunker and the space battles. Medbay: Cider and the wounded.",
+		"[b]Every menu lives in a room.[/b] War room: the holotable (map, orders, High Command), Pte. Vale's research and Pte. Chime's holonet office. Lockers: the Armoury. Hangar: your ships, the dock, the gunship's teams, supplies and the brig, all at the deck console. Reactor room: your ships. Bunks: crew records with Capt Uro. Cockpit: Sgt Hunker and the space battles. Medbay: Cider and the wounded.",
 		"[b]Tab opens your comlink[/b]: a plan of the ship. A number on a room means something waits there. Click a room and you're there, no walking needed. Calls that can't wait (Hunker's, a crippled ship, High Command) can be answered from the comlink itself.",
 		"A right click frees the mouse while you walk, another takes it back.",
 	]],
@@ -81,7 +81,7 @@ const TOPICS := [
 		"Worlds like or dislike you. Liked worlds pay more and send gifts. Hated ones protest, sabotage, and may hire droids. Winning them over is Chime's job: see Chime's holonet office.",
 	]],
 	["Chime's holonet office", "Reputation, propaganda and outreach", [
-		"Pte Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Supplies, the Senate number over the map, or with [b]F[/b] when you stand by him in the war room.",
+		"Pte. Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Supplies, the Senate number over the map, or with [b]F[/b] when you stand by him in the war room.",
 		"[b]Worlds[/b]: every world you hold, unhappiest first, with what its mood does: income, prices, supplies, what it tells the Senate and how much trouble to expect.",
 		"[b]Visits[/b]: walk the markets yourself (free, needs a ship in orbit, can go well or badly), meet the officials (supplies) or send a relief convoy (keeps the world quiet for a day). Each has its own wait.",
 		"[b]Holonet campaigns[/b] run for a day on one world: Hearts and minds (+16 reputation), Volunteer drive (+1 supplies every 3 turns) or Stay vigilant (no sabotage, protests or rebels). Chime runs two at once, three once he's a Lance Corporal.",
@@ -102,7 +102,7 @@ const TOPICS := [
 	]],
 	["Clones from Kamino", "Chime's long-range array, orders and pick-up", [
 		"Campaigns without a tracker get their reinforcements from Kamino. There is no Recruit button: every new trooper is ordered, paid for and fetched.",
-		"[b]The array.[/b] Once the war is on and you hold a second world (or after 12 hours), Pte Chime has the salvage for a long-range array on the Mixoo-1: a \"!\" over him in the hub. It costs 150 credits and 30 supplies and takes him 2 hours.",
+		"[b]The array.[/b] Once the war is on and you hold a second world (or after 12 hours), Pte. Chime has the salvage for a long-range array on the Mixoo-1: a \"!\" over him in the hub. It costs 150 credits and 30 supplies and takes him 2 hours.",
 		"[b]Ordering.[/b] The array adds a [b]Kamino[/b] page to Chime's holonet office. Each trooper costs 15 supplies, up to 6 an order, and they are ready on Kamino an hour later. They all arrive as [b]infantry[/b]; the crew trains them in other classes aboard (see Classes and handbooks).",
 		"[b]Fetching them.[/b] Send any ship to Kamino. Whatever is waiting comes aboard, as many as she has room for; the rest wait for the next ship. Kamino is a long way from the front, so plan the trip.",
 		"[b]What they wear.[/b] The 77th's trooper armour, and the armour of their class once they've learned one. You can change their kit in the Armoury.",
@@ -114,7 +114,7 @@ const TOPICS := [
 		"In the lockers, pick a clone. The callouts round him change his helmet, armour, paint, pauldron and backpack. The [b]Kit[/b] tab has every other part, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
 		"Each company in the lockers' list has a [b]Regiment[/b] button that goes through the armour you have. On Auto a clone wears the regiment named in his tracker unit (\"77th\", \"496\", \"38th\", \"91st\", \"100th\", \"50th\"), or plain armour. If that regiment is one you haven't met, he wears the 77th's version of the same kit until you do; nothing you picked for him is lost.",
 		"The story clones of Dawnbreaker Company wear the 77th's armour in their own paint, whatever you have unlocked. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
-		"[b]Who can die.[/b] Most of your clones can. Commander Minks, Lt. Rook, Sgt Hunker and Pte Chime never can: they stay on the ship and only join certain missions. Nor can anyone who still has something to [b]teach you[/b] or a story to [b]bring you[/b], like Cider before he has lent you his handbook or Capt Uro before you've met every regiment. They fight as usual, but the worst they get is wounded. When their part is done they can die like anyone else, and then they're gone from the ship.",
+		"[b]Who can die.[/b] Most of your clones can. Commander Minks, Lt. Rook, Sgt Hunker and Pte. Chime never can: they stay on the ship and only join certain missions. Nor can anyone who still has something to [b]teach you[/b] or a story to [b]bring you[/b], like Cider before he has lent you his handbook or Capt Uro before you've met every regiment. They fight as usual, but the worst they get is wounded. When their part is done they can die like anyone else, and then they're gone from the ship.",
 	]],
 	["High Command", "Directives from Cross and Tallis", [
 		"Two Republic High Command liaisons call in by holo-call: [color=#d64545]General Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals). They aren't part of Dawnbreaker Company, so they never stand in the hub.",
@@ -127,7 +127,7 @@ const TOPICS := [
 		"[b]Ask.[/b] Talk to the crew about what they do. Sgt Hunker has a handbook from pilot school, Cider has a medic's notes, and so on: whoever knows a trade lends you his book the first time you ask. Lt. Rook wants to know you better first. [b]ARF and BARC[/b] are in the 91st Headhunters' manual, so meet them first (see Side stories).",
 		"[b]Remember.[/b] Nobody aboard can teach [b]Military Police[/b] or [b]Riot Control[/b], but you knew both once. The chip in your head sits on what you remember, and Cider's tests jog it loose: the first memory comes with his full scan, the second when he asks for a word later on. A class you remember needs no handbook.",
 		"[b]Spotter[/b] and [b]Commando[/b] have nobody to teach them yet.",
-		"[b]Hand it in.[/b] Press F at Pte Vale and open the [b]Classes[/b] tab. He reads one book at a time, in 2 to 6 hours (faster with Research Stations). It costs nothing and doesn't hold up the ship projects.",
+		"[b]Hand it in.[/b] Press F at Pte. Vale and open the [b]Classes[/b] tab. He reads one book at a time, in 2 to 6 hours (faster with Research Stations). It costs nothing and doesn't hold up the ship projects.",
 		"[b]Train your men.[/b] In the lockers, pick a clone, open his [b]Perks[/b] tab and press [b]Train him[/b]. Whoever wrote the handbook teaches him: 4 turns for most classes, 6 for Recon, ARF and BARC, 12 for ARC, which is for Sergeants and up. He can still fight as what he was in the meantime. If his teacher is dead or wounded he learns from the book alone, which takes half as long again. Whatever he has learned he knows for good: he can switch back and forth. Clones with a role in your tracker keep that class.",
 		"[b]Its armour[/b] is in the lockers as soon as the class is unlocked, for every regiment you've met.",
 	]],
@@ -222,11 +222,11 @@ const TOPICS := [
 		"[b]Weapon[/b]: turbolasers hit harder, ion cannons break shields, torpedoes sink big ships, flak guns clear fighters. Carriers can take a bomber bay (Y-wings) or a bigger flight deck instead.",
 		"[b]Defence[/b]: tougher hull, stronger shields, shields that come back faster, repair crews that mend her in battle, or guns that stop bombers.",
 		"[b]Special[/b]: a med bay, more berths, a recovery bay for escape pods, a faster hyperdrive, better sensors, or gear for asteroid fields, nebulae and ion fire.",
-		"[b]Levels[/b]: the first level needs nothing but credits. Pte Vale's research opens levels 2 and 3 for every ship. What a ship has bought she keeps, so changing back later is free.",
+		"[b]Levels[/b]: the first level needs nothing but credits. Pte. Vale's research opens levels 2 and 3 for every ship. What a ship has bought she keeps, so changing back later is free.",
 		"[b]Plans[/b]: traders, the dark markets at Florrum and the Rodian Trade Post, and pirates sell plans for better fittings without the research. The dark ones also have gear nobody else does.",
 	]],
-	["Research", "Pte Vale's desk", [
-		"Press [b]F[/b] beside Pte Vale in the war room.",
+	["Research", "Pte. Vale's desk", [
+		"Press [b]F[/b] beside Pte. Vale in the war room.",
 		"Five branches (weapons, defence, flight ops, systems, orbital), one project at a time. It costs credits and supplies up front and takes hours on the war's clock. Most projects open a better ship fitting; some help every ship (faster deck crews, more firepower, cheaper fittings).",
 		"[b]Research Stations[/b] are buildings (one per world). Each working station makes research 25% faster, up to four. One station opens the level 2 projects, two open level 3.",
 		"[b]Shortcuts[/b]: buy the plans from a trader or a dark market. With Salvage analysis researched, wrecks you strip after a won battle sometimes give some up.",

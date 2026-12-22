@@ -1382,7 +1382,7 @@ func _ask_no_tracker() -> void:
 		col.add_child(UITheme.label("Play without the tracker?", 24, UITheme.ORANGE))
 		col.add_child(UITheme.label("No clone army tracker export is linked. You can still play the whole campaign, but your army won't be your LEGO clones:", 16, UITheme.TEXT, true))
 		for line in [
-			"Your troopers come from [b]Kamino[/b]. Once Pte Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
+			"Your troopers come from [b]Kamino[/b]. Once Pte. Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
 			"There are no Docks and no tracker sync, and you can't link a tracker to this campaign later. Start a new campaign for that.",
 			"Everything else is the same: the 77th's story, Dawnbreaker Company and the whole war.",
 			"With a tracker linked, your clones are your real figures: a detachment of yours arrives at the start, and every figure you add to the tracker ships in through the Docks.",

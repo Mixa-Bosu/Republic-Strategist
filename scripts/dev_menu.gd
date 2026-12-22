@@ -145,7 +145,7 @@ func _ready() -> void:
 		["Win the sky", _dev_sky, "First mission, with the Steadfast here: the space tutorial over Anaxes is fought out in an instant. Their frigate is left adrift for you to board."],
 		["Retaliation now", _dev_attack, "First mission, after the sky is taken: the fleet from the nearest Separatist world arrives now (the defence lesson)."],
 		["End first mission", _dev_free, "First mission: whatever is adrift is stripped, the blockade is gone and the closing scene plays when you close this menu. The war starts after it."],
-		["Crew paint on/off", _dev_paint, "Vale's V, Chime's stripe and Pike's visor frame, and the talk about them: switch the story flag by hand. Leave and re-enter a room to see the troopers change."],
+		["Crew paint on/off", _dev_paint, "Vale's V, Chime's stripe and Cider's visor frame, and the talk about them: switch the story flag by hand. Leave and re-enter a room to see the troopers change."],
 		["Array online", _dev_array, "No-tracker campaign: Chime's long-range array on the Mixoo-1 is built and online now. Order clones in his holonet office, on the Kamino page."],
 		["Clones ready", _dev_clones, "No-tracker campaign: four fresh troopers are waiting on Kamino now. Send any ship there to pick them up."],
 	])
@@ -200,14 +200,14 @@ func _ready() -> void:
 		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
 		["Space battle chatter", func(): return _radio("battle"), "Sgt Hunker calls in a space battle (just the transmission)."],
-		["Scout report", func(): return _radio("scouted"), "Cpl Tessek reports a finished scouting run (just the transmission)."],
+		["Scout report", func(): return _radio("scouted"), "Cpl Soi reports a finished scouting run (just the transmission)."],
 	])
 	_section(body, "ORDERS & RADIO (v0.20)", [
 		["Ship awaiting orders", _to_edge, "Puts your first ship at the edge of the nearest Separatist world, waiting for orders. Close this menu and click it."],
 		["Catch-up radio", _catch_up, "A few things 'happened' while the map was covered: the team catches you up over the radio once you close this menu."],
 		["Radio sound", _play_radio, "Plays the radio key-up (B, slower, with static) that starts every transmission."],
-		["Dock delivery call", func(): return _radio("delivered"), "Pte Vale radios in a new clone at the dock (just the transmission)."],
-		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
+		["Dock delivery call", func(): return _radio("delivered"), "Pte. Vale radios in a new clone at the dock (just the transmission)."],
+		["Building done call", func(): return _radio("built"), "Pte. Bell radios in a finished building (just the transmission)."],
 	])
 	_section(body, "HIGH COMMAND (v0.28)", [
 		["Army directive now", func(): return _directive("hc_army", "offer"), "General Cross offers a new ground directive right away. Open High Command at the holotable (or click his call) to accept it."],

@@ -344,10 +344,11 @@ func _build_room() -> void:
 	arc.anim = "leaning"
 	if not lock.is_empty():
 		_annex_layer.call_deferred(arc)
-	# Soi's on watch by the crew bank, with his rifle (v0.80.1).
-	var o2 := RoomDressing.wall_out(2)
-	var soi_at := o2 * (R - 2.1) + RoomDressing.wall_along(2) * -1.4
-	var tessek := _hub_rig("tessek", soi_at, Vector3(0, 0, -1.0), true)
+	# Soi's on watch by the weapons rack, with his rifle (v0.80.1; he stood by
+	# the crew bank until he had to have somewhere to leave it).
+	var peg: Dictionary = _dressing.get("watch_peg", {})
+	var soi_at: Vector3 = peg.get("post", RoomDressing.wall_out(5) * (R - 1.7))
+	var tessek := _hub_rig("tessek", soi_at, soi_at + (peg.get("way", -soi_at) as Vector3).normalized() * 4.0, true)
 	tessek.anim_set = "hub"
 	tessek.anim = CrewRifle.WATCH
 	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
@@ -482,7 +483,7 @@ const HELP := {
 	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
 	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
 	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
-	"RESEARCH": "Pte Vale's desk: better ship fittings and help for the whole fleet, one project at a time.",
+	"RESEARCH": "Pte. Vale's desk: better ship fittings and help for the whole fleet, one project at a time.",
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"FOCUS": "Zoom back to your home world.",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",

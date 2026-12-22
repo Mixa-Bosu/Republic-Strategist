@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.102 the kill lines and the new talks, all my words** (Casper's to change: `scripts/battle/kill_lines.gd`, `scripts/talk/talks.gd`, `scripts/crew/crew_chats.gd`): who says what, and that there's a line after nearly every kill. Ideas: something to say when he misses three times running, when a friend goes down, or when Rook and Crowe both want the same droid; Cpl, Sgt and Capt with a dot too.
 - [ ] **v0.100 the new screens, my picks** (Casper's to change): what the pause menu shows (worlds, clones, ships, wounded, fallen, credits), where the ships fly round the planet, the words on the three boarding cards, and every line Hunker says in his reports (`FLY_`, `PRIZE_` and `STRIPPED_` in `scripts/talk/debrief.gd`). Idea: sliders for music and effects in the pause menu.
 - [ ] **v0.99 the ships' hard droids, my picks** (Casper's to change, the numbers at the top of `scripts/battle/deck_droids.gd`): the droideka's shield in a doorway is 6 (4 in the open), the vibrosword hits 85% of the time for 3 or 4, and neither turns up on the first two ships you take. Ideas: the dark ground aboard ships too, a commando clone who parries and hits back.
 - [ ] **v0.99 the first boardings, my numbers** (Casper: "a bit too hard"; `PRIZE_EASE`, `PRIZE_DIFF` and `PRIZE_GREEN` in `scripts/game_state.gd`): 55%, 70% and 85% of the usual crew on the first three ships, 80% to 110% by difficulty, one B2 on the first two.

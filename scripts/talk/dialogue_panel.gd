@@ -156,7 +156,7 @@ func open(char_id: String, where := "") -> void:
 		# Wounded: still around, and he'll tell you all about it.
 		var lines: Array = Talks.HURT.get(char_id, Talks.HURT_ANY)
 		_talk = {"id": "chat", "title": "Wounded", "nodes": {"start": {"say": lines,
-			"opts": [["\"Get some rest. That's an order.\"", "", 1], ["\"Cider will patch you up.\"" if char_id != "pike" else "\"Physician, heal thyself.\"", "", 0]]}}}
+			"opts": [["\"Get some rest. That's an order.\"", "", 1], [("\"Cider will patch you up.\"" if not Game.cast_dead("pike") else "\"We'll get you patched up.\"") if char_id != "pike" else "\"Physician, heal thyself.\"", "", 0]]}}}
 	elif char_id == "minks" and Game.unmourned() != "":
 		var gone := Cast.info(Game.unmourned())
 		_talk = {"id": "mourn_" + Game.unmourned(), "title": "One of ours", "nodes": Talks.memorial(String(gone.name), String(gone.short))}
@@ -263,7 +263,7 @@ func close() -> void:
 
 ## Rook in the Armoury, Hunker in the Hangar: talk about the room's work.
 func _work_talk(where: String) -> Dictionary:
-	var lines: Array = Talks.WORK[_id]
+	var lines: Array = SoFar.open(Talks.WORK[_id])
 	var asks: Array = Talks.WORK_ASK.get(_id, [])
 	var opts := []
 	for i in asks.size():
@@ -277,8 +277,12 @@ func _work_talk(where: String) -> Dictionary:
 
 
 func _small_talk() -> Dictionary:
-	var chat: Array = Talks.CHAT.get(_id, (Talks.LOCKER_CHAT if Cast.bare.has(_id) and not Cast.eating.has(_id) else Talks.BUNK_CHAT) if Cast.BUNK.has(_id) else ["..."])
-	var asks: Array = Talks.ASK.get(_id, [])
+	var chat: Array = SoFar.open(Talks.CHAT.get(_id, []))
+	if Cast.BUNK.has(_id):
+		chat += Talks.LOCKER_CHAT if Cast.bare.has(_id) and not Cast.eating.has(_id) else Talks.BUNK_CHAT
+	elif chat.is_empty():
+		chat = ["..."]
+	var asks: Array = Talks.ASK.get(_id, []).map(_near_only)
 	# On duty in the reactor room, and the cook (v0.58.1): their own talk.
 	var reactor: bool = _id == "plasma" and Cast.posted.has(_id)
 	if reactor:
@@ -286,7 +290,7 @@ func _small_talk() -> Dictionary:
 		asks = Talks.REACTOR_ASK
 	elif _id == "stew":
 		chat = Talks.STEW_CHAT.filter(func(c): return _all_there(c))
-		asks = Talks.STEW_ASK.map(func(q): return [q[0], q[1].filter(func(l): return _all_there([l]))])
+		asks = Talks.STEW_ASK.map(_near_only)
 	var opts := []
 	var i := 0
 	for q in asks:
@@ -322,6 +326,13 @@ func _small_talk() -> Dictionary:
 		nodes["ask%d" % i] = {"say": q[1], "opts": [["\"Something else...\"", "start", 0], ["\"Thanks.\"", "", 0]], "ask": "%s_%d" % [_id, i]}
 		i += 1
 	return {"id": "chat", "title": "Small talk", "nodes": nodes}
+
+
+## A question, with the words of men who are somewhere else left out of the answer.
+func _near_only(q: Array) -> Array:
+	var out := q.duplicate()
+	out[1] = q[1].filter(func(l): return _all_there([l]))
+	return out
 
 
 ## Is everyone who speaks in these lines near enough to say them? (Starrs used

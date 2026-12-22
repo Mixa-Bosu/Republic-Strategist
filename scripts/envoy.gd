@@ -480,7 +480,7 @@ static func act(what: String) -> String:
 		return out
 	if what == "promote":
 		s.promoted = true
-		Game._log("Commander Minks field-promotes Pte Chime to Lance Corporal.")
+		Game._log("Commander Minks field-promotes Pte. Chime to Lance Corporal.")
 		Game.queue_save()
 		Game.changed.emit()
 		return ""

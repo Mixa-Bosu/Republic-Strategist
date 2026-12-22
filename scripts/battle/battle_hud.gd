@@ -18,6 +18,7 @@ const BAD := UITheme.ACCENT
 
 var battle: Node                  # battle.gd (untyped: the two scripts know each other)
 var tags: UnitTags                # what floats over the units
+var talk: KillTalk                # what they say when they put a droid down
 var squad: SquadPane
 
 var _root: Control
@@ -88,11 +89,17 @@ func _ready() -> void:
 	tags = UnitTags.new()
 	tags.battle = battle
 	_root.add_child(tags)
+	talk = KillTalk.new()
+	talk.battle = battle
+	talk.tags = tags
+	_root.add_child(talk)
+	battle.droid_down.connect(talk.fell)
 	_build_top()
 	_build_squad()
 	_build_pane()
 	_build_bottom()
 	_build_turn()
+	talk.around = [_goal, squad, _hint]
 
 
 ## The kill shot is the picture's: nothing over it.
@@ -431,6 +438,7 @@ func begin(place: String) -> void:
 	_pane_key = ""
 	_chips_sig = ""
 	_show_log(false)
+	talk.clear()
 	for c in _feed.get_children():
 		c.queue_free()
 

@@ -78,7 +78,7 @@ static func tick(now: float) -> void:
 		"":
 			if _worlds_held() >= OFFER_WORLDS or Game.turn >= OFFER_TURNS:
 				s.array = "offered"
-				Game._report("Pte Chime has scrounged enough salvage for a long-range array on the Mixoo-1.", "kamino_offer", {})
+				Game._report("Pte. Chime has scrounged enough salvage for a long-range array on the Mixoo-1.", "kamino_offer", {})
 				Game.changed.emit()
 		"building":
 			if now >= float(s.ready_at):
@@ -170,7 +170,7 @@ static func build_array() -> String:
 	var s := state()
 	s.array = "building"
 	s.ready_at = Game._now() + ARRAY_HOURS * 3600.0
-	Game._log("Pte Chime starts rigging a long-range array on the Mixoo-1 (%d credits, %d supplies)." % [ARRAY_CREDITS, ARRAY_SUPPLIES])
+	Game._log("Pte. Chime starts rigging a long-range array on the Mixoo-1 (%d credits, %d supplies)." % [ARRAY_CREDITS, ARRAY_SUPPLIES])
 	Game.queue_save()
 	Game.changed.emit()
 	return "On it, sir! Give me %s and we can talk to Kamino. I'll put a Kamino page in my office." % Game.duration_text(ARRAY_HOURS * 3600.0)

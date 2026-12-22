@@ -13,7 +13,7 @@ signal talk_requested(id: String)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
-const VALE_NAME := "Pte Vale · research"
+const VALE_NAME := "Pte. Vale · research"
 const TIPS := [
 	"Private Vale, sir. Research desk, as per your standing orders. Right-click anything in here and I'll read you the relevant paragraph.",
 	"One project at a time, sir. Regulations. It costs credits and supplies up front and takes hours on the war's clock, and it carries on while you're busy elsewhere.",
@@ -132,7 +132,7 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Pte Vale runs research. Hover him for his name, click to talk.")
+	vpc.set_meta("help", "Pte. Vale runs research. Hover him for his name, click to talk.")
 	vpc.gui_input.connect(_stage_input)
 	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
@@ -521,7 +521,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 		row.add_child(UITheme.label("✔ Researched." if how == "" else "✔ You already hold these plans (%s)." % how, 14, Color("6fd18b")))
 		return
 	if lab.active().get("id", "") == id:
-		row.add_child(UITheme.label("Pte Vale is working on it.", 14, UITheme.GOLD))
+		row.add_child(UITheme.label("Pte. Vale is working on it.", 14, UITheme.GOLD))
 		return
 	var base: float = float(n.hours) * 3600.0
 	var secs: float = lab.research_seconds(id)

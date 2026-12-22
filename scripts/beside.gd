@@ -52,7 +52,7 @@ const FIGHTS := {
 			"goal": "Hold the ground by the tank", "zone_name": "Ground by the tank",
 			"won": "The recovery ship is down. The 38th are going home, tank and all.", "lost": "They've overrun the crew's position. Fall back!"},
 		"call": "38_call", "won": "38_won",
-		"wants": "Pte Bell has a tank crew on the open band, and they're in trouble. He'd like a word, sir.",
+		"wants": "Pte. Bell has a tank crew on the open band, and they're in trouble. He'd like a word, sir.",
 		"goal": "Bell: a crew of the 38th are stuck by their tank on Christophsis. Fly a detachment there and choose Relieve",
 		"card": "Three of the 38th are stuck beside their dead tank, and a recovery ship is on its way.",
 		"title": "Cover the 38th on Christophsis!",
@@ -63,7 +63,7 @@ const FIGHTS := {
 		"own": {"first": 10, "title": "Blow their guns", "brief": "The 91st found both guns. Plant a charge on each, then get clear before it blows.",
 			"won": "Both guns are gone! The 91st can ride again.", "lost": "The guns are still firing. Pull back!"},
 		"call": "91_call", "won": "91_won",
-		"wants": "Lt Looker has riders of another regiment on the net. He'd like a word, sir.",
+		"wants": "Lt. Looker has riders of another regiment on the net. He'd like a word, sir.",
 		"goal": "Looker: the 91st have found two big guns on Saleucami. Fly a detachment there and choose Relieve",
 		"card": "Three riders of the 91st have found two big guns, and have nothing left to blow them with.",
 		"title": "Blow the guns with the 91st on Saleucami!",
@@ -304,7 +304,7 @@ static func _man(reg: String, id: String, uid: int) -> Dictionary:
 	var body: Dictionary = (ci.get("body", {}) as Dictionary).duplicate()
 	body.armour = String(ci.kit)
 	return {"name": Cast.surname(id), "rank": String(ci.rank), "role": "", "cls": String(ci.get("cls", "infantry")),
-		"body": body, "uid": uid, "ally": true, "unit": short(reg)}
+		"body": body, "uid": uid, "ally": true, "unit": short(reg), "id": id}
 
 
 ## The man of theirs in the droids' cell (battle.gd _captive_trooper).

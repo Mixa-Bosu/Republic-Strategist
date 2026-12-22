@@ -153,7 +153,7 @@ func _fresh(here: String) -> Array:
 	var told: Dictionary = Game.story.get("told", {})
 	var hot := []
 	for c in CrewChats.CHATS:
-		if c.get("when", "") in tags and Game.turn - int(told.get(c.id, -100)) > TOLD:
+		if c.get("when", "") in tags and SoFar.has(c.get("after", "")) and Game.turn - int(told.get(c.id, -100)) > TOLD:
 			var now := fill_in(c)
 			if not now.is_empty() and _names_known(now):
 				hot.append(now)
@@ -162,7 +162,7 @@ func _fresh(here: String) -> Array:
 	var by := hot.filter(func(c): return c.room in ["any", here])
 	if not by.is_empty() and randf() < 0.75:
 		return by
-	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and _names_known(c))
+	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and SoFar.has(c.get("after", "")) and _names_known(c))
 	if fit.is_empty():
 		return hot
 	var least := {}   # room -> how often you've heard the ones for there
@@ -257,8 +257,8 @@ static func _names_known(c: Dictionary) -> bool:
 		answers.append(y[0])
 		answers.append_array(y[1])
 	for who in Cast.CAST.keys() + Cast.BUNK.keys():
-		if Cast.known(who):
-			continue
+		if Cast.known(who) and (c.has("when") or not Game.cast_dead(who)):
+			continue   # (and nobody chats about a dead man as if he were next door)
 		var full := String(Cast.info(who).name)
 		var called := full.get_slice(" ", full.get_slice_count(" ") - 1)
 		for l in c.say + c.get("cut", []) + answers:

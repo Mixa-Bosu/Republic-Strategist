@@ -183,6 +183,8 @@ func _find_men() -> void:
 			if m != null:
 				_no_meal(m)
 				_no_job(m)
+				if m.rifle != null:
+					m.rifle.gone()
 				if rig == null:
 					men.erase(id)
 				else:
@@ -206,7 +208,7 @@ func _find_men() -> void:
 		m.pad = null
 		m.foot = null
 		m.body = CrewBody.on_rig(rig, was)
-		m.rifle = CrewRifle.on_rig(rig, m.rifle) if rig.armed else null
+		m.rifle = CrewRifle.on_rig(rig, m.rifle, room._dressing.get("watch_peg", {})) if rig.armed else null
 		if m.post.is_empty():
 			_learn_post(m)
 		elif m.away:
@@ -533,6 +535,12 @@ func go(m: Man, to: Dictionary) -> bool:
 			via = [room._dressing.mess_line.stops[2]]
 	elif dines:
 		via = [room._dressing.mess_line.stops[0], room._dressing.mess_line.stops[1]]
+	if m.rifle != null and not m.rifle.peg.is_empty() and m.rifle.has != (to == m.post):
+		# His rifle stays on the rack, or it's what he goes there for.
+		if m.rifle.has:
+			via.push_front(m.rifle.peg.stop)
+		else:
+			via.append(m.rifle.peg.stop)
 	var stop: Dictionary = to if via.is_empty() else via[0]
 	var ride: bool = stop.deck != m.deck
 	var from := m.pos()
@@ -677,6 +685,11 @@ func scatter() -> void:
 func _put(m: Man, to: Dictionary) -> void:
 	if m.rig == null:
 		return
+	if to != m.post and men.values().any(func(o: Man): return o != m and o.rig != null and o.place == to):
+		# (never two men on the one seat)
+		to = free_near(m, to.room, to.at, 0.0)
+		if to.is_empty():
+			to = m.post
 	_no_meal(m)
 	_no_job(m)
 	_no_rest(m)
@@ -699,6 +712,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.lit = 0
 	if m.body != null:
 		m.body.reset()
+	if m.rifle != null:
+		m.rifle.settle(to == m.post)
 	_settled(m, 0.0)
 	# (he's been here a while: likely as not he's in the middle of something)
 	m.idle = randf_range(1.2, 8.0)
@@ -706,8 +721,6 @@ func _put(m: Man, to: Dictionary) -> void:
 		var some := CrewLife.jobs_at(m.life, to).filter(func(j): return _could(m, to, j))
 		if not some.is_empty():
 			m.job = CrewJob.midway(self, m, some.pick_random())
-	if m.rifle != null:
-		m.rifle.settle(m.rig.anim == CrewRifle.WATCH)
 	if on and to.has("bed"):
 		m.rest = CrewRest.new(self, m)
 		m.rest.lie()
@@ -767,9 +780,6 @@ func _step(m: Man, delta: float) -> void:
 		b.afloor = false
 		b.lying = m.rest if m.rest != null and m.rest.down else null
 		b.gaze = _gaze(m)
-	if m.rifle != null:
-		m.rifle.out = m.rig.anim == CrewRifle.WATCH
-		m.rifle.sat = sits_at(m.place) and m.doing in [STAY, SETTLE]
 	match m.doing:
 		STAY:
 			if m.place.kind == "eat" and m.place.room == "mess" and room._dressing.has("mess_line"):
@@ -786,10 +796,11 @@ func _step(m: Man, delta: float) -> void:
 			_stay(m, delta)
 		SERVE:
 			# At the counter: a tray, his stew, or bringing it back.
-			var done := m.meal == null or m.meal.tick(delta)
-			if b != null and m.meal != null:
-				b.bow = m.meal.lean
-			if done and not m.held:
+			var arms: bool = m.via[0].what == "rifle"
+			var done := m.rifle.serve(delta) if arms else m.meal == null or m.meal.tick(delta)
+			if b != null and (arms or m.meal != null):
+				b.bow = m.rifle.lean() if arms else m.meal.lean
+			if done and (arms or not m.held):
 				if m.via[0].what == "drop":
 					_no_meal(m)
 				m.via.pop_front()
@@ -986,7 +997,7 @@ func _no_job(m: Man) -> void:
 
 ## Is he carrying something in both hands?
 func _hands_full(m: Man) -> bool:
-	return m.meal != null or (m.job != null and m.job.on_the_way)
+	return m.meal != null or (m.job != null and m.job.on_the_way) or (m.rifle != null and m.rifle.has)
 
 
 ## On from the counter: to the pot, to his seat, or wherever he's off to.
@@ -1426,6 +1437,8 @@ func _arrive(m: Man) -> void:
 func _sit_or_stand(m: Man) -> void:
 	if not m.via.is_empty():
 		m.doing = SERVE
+		if m.via[0].what == "rifle":
+			return
 		if m.meal == null:
 			m.meal = CrewMeal.new(self, m)
 		m.meal.at_stop(m.via[0].what)
@@ -1532,7 +1545,7 @@ func _stand_clip(m: Man) -> String:
 	var sad: String = hurt_or_sad(m.id)
 	if sad != "":
 		return sad
-	if m.rifle != null and m.place.kind == "stand" and m.place.room in m.life.get("watch", []):
+	if m.rifle != null and m.place == m.post and (m.rifle.has or not on):
 		return CrewRifle.WATCH
 	var near := _clips_near(m)
 	var ways: Array = m.life.stands

@@ -9,6 +9,7 @@ const SHIELD := Color("8fd8ff")      # a droideka's bubble, over its health
 
 var battle: Node
 var odds := {}                # uid -> "78%"
+var tops := {}                # uid -> how high his tags reach on the screen (KillTalk sits on them)
 var from := Vector2.ZERO      # where the line to the target starts (the aim pane's edge); ZERO = no line
 
 
@@ -37,6 +38,7 @@ func _spots(u: Dictionary) -> Array:
 func _draw() -> void:
 	if battle == null or battle.view == null or battle.view.landing():
 		return
+	tops.clear()
 	var aiming: bool = battle.view.aim.picking()
 	var hover: Dictionary = battle.unit_at(battle.hover_cell)
 	if not aiming:
@@ -80,6 +82,7 @@ func _draw() -> void:
 			var line: Array = words[words.size() - 1 - i]
 			_text(Vector2(head.x, y - 3.0), line[0], line[1], line[2])
 			y -= 18.0
+		tops[u.t.uid] = y
 
 
 ## What nobody sees any more, or has only heard: said when you point at it.

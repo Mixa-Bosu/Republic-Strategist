@@ -2999,7 +2999,7 @@ func _finish(b: Dictionary) -> void:
 			if g.lab.has_perk("salvage") and randf() < minf(0.8, 0.3 * n):
 				var found: String = g.lab.salvage_plans()
 				if found != "":
-					g._report("Pte Vale's team pulled plans out of the wreckage: %s. Every ship can fit it now." % Galaxy.module_name(found).to_lower(), "schematic_found", {"module": Galaxy.module_name(found).to_lower(), "planet": b.label})
+					g._report("Pte. Vale's team pulled plans out of the wreckage: %s. Every ship can fit it now." % Galaxy.module_name(found).to_lower(), "schematic_found", {"module": Galaxy.module_name(found).to_lower(), "planet": b.label})
 		if not adrift.is_empty():
 			var names := []
 			for d in adrift:
