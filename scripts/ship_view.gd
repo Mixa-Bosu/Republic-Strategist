@@ -555,7 +555,7 @@ func _fighter_pane(a: Dictionary) -> void:
 	if w.is_empty() and SC.is_carrier(String(a.get("ship", ""))):
 		# Nothing to fly yet: every type is a project of Vale's.
 		var none := _pane(_left, "Fighters")
-		none.add_child(UITheme.label("Her hangar is empty. Unlock a fighter with Pte Vale and she flies it.", 15, UITheme.MUTED, true))
+		none.add_child(UITheme.label("Her hangar is empty. Unlock a fighter with Pte. Vale and she flies it.", 15, UITheme.MUTED, true))
 		var go := UITheme.icon_button("fighter", "Unlock fighters", func(): research_requested.emit("f_v19"))
 		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		go.custom_minimum_size.y = 42

@@ -803,7 +803,7 @@ func squadron_problem(b: Dictionary, u: Dictionary, kind: String) -> String:
 	if not kind in CARRIERS.get(u.kind, {}).get("types", []):
 		return "%s can't carry those." % stats(u.kind).name
 	if not unlocked(u, kind):
-		return "Just the ARC-170s today." if b.get("loan", false) else "Not unlocked yet. Pte Vale can work on the plans at his desk."
+		return "Just the ARC-170s today." if b.get("loan", false) else "Not unlocked yet. Pte. Vale can work on the plans at his desk."
 	if SQUADRONS[kind].has("needs") and not u.hangar.get("bomber", false):
 		return "Needs an %s fitted (Ships tab)." % Galaxy.module_name(SQUADRONS[kind].needs)
 	if hangar_free(b, u) <= 0:

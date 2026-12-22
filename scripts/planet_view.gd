@@ -615,7 +615,7 @@ func _more_infirmary(s: Dictionary) -> void:
 func _more_factory(s: Dictionary) -> void:
 	var built := int(s.get("built", 0))
 	if not Game.lab.flies("arc170"):
-		_line("flask", "No ARC-170 plans yet: ask Pte Vale", UITheme.MUTED)
+		_line("flask", "No ARC-170 plans yet: ask Pte. Vale", UITheme.MUTED)
 	else:
 		_line("fighter", "%d of %d ARC-170s" % [built, Game.FACTORY_MAX] + ("" if built >= Game.FACTORY_MAX else ", next in %s" % _turns((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)))
 	var job: Dictionary = s.get("job", {})

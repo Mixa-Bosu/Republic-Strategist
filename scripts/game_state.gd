@@ -3555,7 +3555,7 @@ func set_wing_kind(a: Dictionary, kind: String) -> String:
 	if w.is_empty() or not kind in car.get("types", []):
 		return ""
 	if not lab.flies(kind):
-		return "Pte Vale hasn't got the plans for those yet."
+		return "Pte. Vale hasn't got the plans for those yet."
 	var sq: Dictionary = space.SQUADRONS[kind]
 	if sq.has("needs") and not ship_has(a, sq.needs):
 		return "She needs a %s for that." % Galaxy.module_name(sq.needs).to_lower()

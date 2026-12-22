@@ -192,7 +192,7 @@ const TOPICS := [
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],
 	["Fighter squadrons", "Flight decks, supplies, bombers", [
-		"Venators (and command ships) carry fighters, but their hangars start [b]empty[/b]. Unlock each type with Pte Vale, under Flight ops: V-19 Torrents and ARC-170s first, then V-wings and Y-wings.",
+		"Venators (and command ships) carry fighters, but their hangars start [b]empty[/b]. Unlock each type with Pte. Vale, under Flight ops: V-19 Torrents and ARC-170s first, then V-wings and Y-wings.",
 		"Select the carrier in a space battle and the [b]flight deck[/b] opens on the right. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
 		"[b]V-19 Torrents[/b] are cheap and quick to ready. [b]V-wings[/b] are the best dogfighters. [b]ARC-170s[/b] do a bit of everything. [b]Y-wing bombers[/b] wreck big ships and hardpoints, but need a Bomber bay and an escort.",
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",

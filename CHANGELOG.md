@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.102.1 (Dec 22): Two more dots
+- "Pte." with its dot in the new lines about unlocking fighters, too.
+
 ## v0.102 (Dec 22): Longer talks, no spoilers, and a word when a droid goes down
 Casper, after a playthrough: "Lets make some conversations longer, if you wanted a trooper to say more at once, he can just give him multiple textboxes", "Looker holding hsi belt is a bit awkward, check his hands and fix it", "Pte should be Pte. in the names", "make sure some dialogue stays locked until certain events are done", "if a clone kills a droid i want some text above their head as if theyre talking in the hub". And after that: "stop tring to make soi put his rifle on his back, and there are two clones sitting inside each other at the mess".
 - **A clone who puts a droid down says something about it,** in a box over his head with his own voice. 622 lines: every story clone has 20 to 37 of his own (Vale logs it, Bell wants the power cell, Dumpling is hungry), so have the men of the other regiments, and everyone else shares 123. Often it fits what he did: a grenade, a lucky shot, an overwatch shot, his boot, a turret, a droideka, two at once, or being nearly dead himself. One man talks at a time, nothing waits for him, and he keeps quiet while the camera is on the kill. Nobody repeats himself until he's said everything.
