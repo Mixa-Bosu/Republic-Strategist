@@ -298,11 +298,17 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		# (v0.81: yellow blocks on steel feet, where there were black boxes)
 		RoomDressing._box(root, Vector3(0.42, LAAT_LIFT + 0.08, 1.3), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.08) / 2.0 + 0.12, 0), Models.mat(Color("a8842a"), 0.2, 0.6))
 		RoomDressing._box(root, Vector3(0.66, 0.12, 1.6), LAAT_AT + e + Vector3(0, 0.06, 0), Models.mat(Color("6d7783"), 0.35, 0.5))
-	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(LAAT_BODY.x * 2.0 + 0.3, 0, LAAT_BODY.y))
+	# (close in, so the crew can get at her: her hull, and the ball turrets
+	# either side of the doors)
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(3.7, 0, LAAT_BODY.y))
+	for sx in [-1.0, 1.0]:
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, LAAT_AT + Vector3(sx * 3.2, 0, -1.3)), Vector3(2.2, 0, 1.8))
 	# Under her: a fuel line snaking off to a cart.
 	var cart_at := LAAT_AT + Vector3(4.6, 0, 1.0)
-	var cart := RoomDressing._box(root, Vector3(1.0, 0.9, 1.8), cart_at + Vector3(0, 0.55, 0), Models.mat(Color("8a2c22"), 0.4, 0.55))
-	RoomDressing._box(root, Vector3(1.04, 0.12, 1.84), cart_at + Vector3(0, 1.0, 0), trim)
+	var cart := RoomDressing._box(root, Vector3(1.0, 0.76, 1.8), cart_at + Vector3(0, 0.48, 0), Models.mat(Color("8a2c22"), 0.4, 0.55))
+	RoomDressing._box(root, Vector3(1.04, 0.1, 1.84), cart_at + Vector3(0, 0.85, 0), trim)
+	# (a bent hatch on the end of it, that somebody's always beating flat)
+	RoomDressing._box(root, Vector3(0.42, 0.025, 0.3), cart_at + Vector3(0.02, 0.912, 0.7), Models.mat(Color("8e938d"), 0.35, 0.5)).rotation = Vector3(0.05, 0.12, 0.03)
 	for w in [Vector3(-0.5, 0.15, -0.6), Vector3(0.5, 0.15, -0.6), Vector3(-0.5, 0.15, 0.6), Vector3(0.5, 0.15, 0.6)]:
 		RoomDressing._box(root, Vector3(0.1, 0.3, 0.3), cart_at + w, dark)
 	RoomDressing._solid(info, cart.transform, Vector3(1.1, 0, 1.9))

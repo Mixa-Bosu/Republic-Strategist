@@ -38,6 +38,7 @@ var _moves := {}               # gesture -> when somebody last made it
 var _clock := 0.0
 var _heard := 0                # lines of this chat you were near enough to read
 var _cut := {}                 # the chat you walked in on
+var _caught := {}              # who you've caught dancing, and when
 var _tick := 0.0
 
 
@@ -192,7 +193,7 @@ func _can_start(c: Dictionary) -> bool:
 				return false
 			if m.doing in [CrewWalk.RISE, CrewWalk.SETTLE, CrewWalk.SERVE]:
 				return false
-			if m.meal != null and not m.meal.ready():
+			if (m.meal != null and not m.meal.ready()) or m.job != null:
 				return false
 		elif c.get("walk", false) or (rig is MessCook and (rig as MessCook).serving()):
 			return false
@@ -258,7 +259,7 @@ func _send(c: Dictionary, here: String) -> bool:
 		if crew.men.has(id):
 			var m: CrewWalk.Man = crew.men[id]
 			m.busy = true
-			dish = dish or m.meal != null or not m.via.is_empty()
+			dish = dish or m.meal != null or m.job != null or not m.via.is_empty()
 			lift = lift or m.deck != m.place.deck
 	_meet = {"chat": c, "where": where, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0) + (DISH_WAIT if dish else 0.0)}
 	return true
@@ -479,6 +480,17 @@ func _eats_on(id: String) -> void:
 			crew.sit_quiet(m))
 
 
+## You've walked in on him dancing.
+func caught(id: String) -> void:
+	if _clock - float(_caught.get(id, -1000.0)) < 30.0 or body(id) == null:
+		return
+	_caught[id] = _clock
+	_greeted[id] = _clock
+	_greet_wait = GREET_GAP
+	_hi.hush()
+	_say(_hi, id, CrewChats.CAUGHT.pick_random(), [])
+
+
 func _here_even_hurt(id: String) -> bool:
 	return not Game.cast_dead(id) and not Envoy.away(id)
 
@@ -489,6 +501,9 @@ func hello(id: String) -> String:
 		return CrewChats.GREET_HURT.pick_random()
 	if Game.mourning() != "":
 		return CrewChats.GREET_SAD.pick_random()
+	var m: CrewWalk.Man = crew.men.get(id)
+	if m != null and m.job != null and CrewChats.AT_WORK.has(m.job.kind) and randf() < 0.8:
+		return CrewChats.AT_WORK[m.job.kind].pick_random()
 	var by: Array = CrewChats.GREET[id]
 	var r := Game.rel(id)
 	var lines: Array = by[0 if r < 15 else (1 if r < 50 else 2)]

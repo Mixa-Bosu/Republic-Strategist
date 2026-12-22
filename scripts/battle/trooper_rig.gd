@@ -483,6 +483,23 @@ func play_anim(clip: String, blend := 0.5, at := -1.0) -> void:
 			_player.seek(at * _player.current_animation_length)
 
 
+## Only the part of a clip between two moments (seconds), round and round if
+## the clip does. `speed` below 0: backwards. `at`: where in it he starts.
+func play_part(clip: String, from: float, to: float, blend := 0.3, speed := 1.0, at := -1.0) -> void:
+	if _player == null or not _player.has_animation(clip):
+		return
+	anim = clip
+	anim_cycle = []
+	_gesture_left = 0.0
+	_player.speed_scale = absf(speed)
+	if speed < 0.0:
+		_player.play_section_backwards(clip, from, to, blend)
+	else:
+		_player.play_section(clip, from, to, blend)
+	if at >= 0.0:
+		_player.seek(at)
+
+
 ## How far through his clip he is, 0 to 1.
 func clip_phase() -> float:
 	if _player == null or _player.current_animation == "":
@@ -744,6 +761,12 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 	_grip(s, grip, 0.0, thumb_hook)
 	for i in keep:
 		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
+
+
+## Shut a hand round what's in it, 0 (open) to 1. After his clip has run.
+func close_hand(s: String, amount: float) -> void:
+	if _sk != null:
+		_grip(s, amount)
 
 
 ## His arm's and his fingers' rotations now, to ease away from.

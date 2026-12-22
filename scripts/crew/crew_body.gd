@@ -44,6 +44,7 @@ var bow := 0.0                # degrees he's bent forward
 var upright := false          # he's on his feet with nothing to lean on
 var swing := 0.0              # radians his shoulders are turned to his left (after something beside him)
 var dip := 0.0                # and tipped to his left
+var afloor := false           # he's down on the deck, or jumping: his boots go where his clip has them
 var over := 0.0               # metres high he lifts his boots: over a bench
 var loose := false            # his arms hang free, to swing as he turns
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
@@ -406,6 +407,9 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		elif walking and on >= 0 and (at - f.was).length() > maxf(0.5, _vel.length() * 0.7) * delta:
 			on = -1   # (it's low, but it's on its way forward)
 		f.was = at
+		if afloor:
+			on = -1
+			f.step = -1.0
 		if f.step >= 0.0:
 			_take_step(f, delta, me, at)
 			on = -1
@@ -438,7 +442,7 @@ func _legs(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 			f.turn *= fade
 		f.on = on
 		goal.append([at, foot.basis.get_rotation_quaternion(), under])
-	if not walking and not still and not busy:
+	if not walking and not still and not busy and not afloor:
 		if _turn.is_empty():
 			_next_step()
 		else:

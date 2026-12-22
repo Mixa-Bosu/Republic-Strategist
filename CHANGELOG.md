@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.84 (Dec 22): Everybody has a job
+Casper: "clones are NPC's and walk around by themselves to different rooms to do different things", and of the free animations "yeah lets use those animations". So far they walked, stood, talked and ate. Now they get on with things.
+- **In the hangar:** Bell kneels at the gunship and cuts and welds, with sparks and light on the hull, or beats a bent hatch on the fuel cart flat. Looker polishes her nose. Crowe, Finch or Looker carry crates from the wall to her door, and some other time back again. The crates stay where they were put.
+- **In the reactor room:** Plasma and Bell weld at the core's rail.
+- **In the mess hall:** Starrs, Halves and Dumpling take the broom from the wall, sweep up the aisle and back, and put it where it was. Finch dances by the window when nobody's looking. Walk in on him and he stops, and says something about it.
+- **In the locker room and the bunks:** push-ups, jumping jacks and stretching, and a guitar by the rest rota that Soi, Crowe and Starrs take turns with. You hear it from the corridor, faintly once the door is shut.
+- **They stop for you.** Talk to one and he finishes what he can't drop, gets up and puts his tool away first. Pass him by and his greeting is about what he's doing.
+- Nobody plays, dances or does jacks after a death, and a wounded man does none of it.
+- **Five new places at the far end of the bunk room:** on the edge of two bunks, round the second bench and at the lockers.
+- Six small sounds: a broom, a cloth, a crate, a hammer, a welding torch and the guitar (`tools/job_sfx.py`).
+- For other code: `CrewJob` (one man's job, a list of beats), `CrewTools` (the tools and where they live), `CrewHands` (his hands on whatever he holds, shared with `CrewMeal`), `"jobs"` in `CrewLife.MEN` and in the places, `TrooperRig.play_part` and `close_hand`. A rig with the meta `job` does no gestures.
+- Checked: an hour of jobs in four long runs, with you walking up to talk in the middle of them (all begun ones finished, tools back in place, no crate lost, nobody stuck), a dinner rush, the chats, both lifts, a mission and back, and the hub test.
+
 ## v0.83 (Dec 22): Story pictures photographed in the game
 Casper: "lets try make these scenes look less AI generated and more rendered in game", "it is our game just take photos from the game".
 - **Thirteen of the fourteen story backgrounds are photos out of the game itself now** (the Bastion's corridor on red alert stays: Casper named it as the good example). The same rooms, men, droids, ships, lamps and skies you play with, in place of the pictures made outside it. The war room, the medbay and the corridor are the Mixoo-1's own rooms, with their new doors; the canyon and the outpost stand on a battlefield of Anaxes; the Venator's bridge and hangar, the lab, the pods and the convoy's hold are built from the game's own pieces.

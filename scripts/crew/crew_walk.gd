@@ -82,6 +82,8 @@ class Man:
 	var via: Array = []        # stops on the way: the mess hall's counter
 	var next := {}             # where he's off to once he's packed up his meal
 	var meal: CrewMeal
+	var job: CrewJob           # what he's getting on with there
+	var idle := 2.0            # seconds till he starts on it (again)
 
 	func at_post() -> bool:
 		return place == post and doing == STAY
@@ -97,6 +99,7 @@ class Man:
 var room: Node3D               # the command room
 var men := {}                  # id -> Man
 var places: Array = []
+var tools := {}                # what there is to work with (CrewTools.stock)
 var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var _plans := {}               # deck -> CrewPaths
@@ -107,11 +110,13 @@ var _look := 0.0
 var _news := {}                # id -> true: he has something to tell you
 var _ask := 0
 var _held_at := 0
+var _stacked := 0.0            # seconds till somebody moves the crates again
 
 
 func setup(r: Node3D) -> void:
 	room = r
 	places = CrewLife.places(r._dressing, r._decks)
+	tools = CrewTools.stock(r)
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
@@ -148,6 +153,7 @@ func tick(delta: float) -> void:
 		scatter()
 	_last = now
 	_restock(now)
+	_stacked -= delta
 	if on:
 		_ask_one()
 		_send_somebody(delta)
@@ -172,6 +178,7 @@ func _find_men() -> void:
 		if rig == null or not _aboard(id):
 			if m != null:
 				_no_meal(m)
+				_no_job(m)
 				if rig == null:
 					men.erase(id)
 				else:
@@ -310,7 +317,45 @@ func _follow(m: Man) -> void:
 
 func _free_places(m: Man, where: String) -> Array:
 	return places.filter(func(p):
-		return p.room == where and p != m.place and not _taken(p, m))
+		return p.room == where and p != m.place and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+
+
+## Would there be anything for him to do there, once he got there?
+func _could(m: Man, p: Dictionary, what: String) -> bool:
+	if what == "haul":
+		return can_haul(CrewLife.PILES.find(p.name))
+	return CrewJob.can(self, m, what)
+
+
+func place_named(n: String) -> Dictionary:
+	for p in places:
+		if p.name == n:
+			return p
+	return {}
+
+
+## The crates on one of the two piles, the top one last.
+func pile(k: int) -> Array:
+	var on_it: Array = tools.get("crates", []).filter(func(c: Node3D): return int(c.get_meta("pile")) == k)
+	on_it.sort_custom(func(a, b): return int(a.get_meta("slot")) < int(b.get_meta("slot")))
+	return on_it
+
+
+## Anything there to carry over? The crates stay put for a few minutes when
+## they've been moved, or they'd be going back and forth all day.
+func can_haul(k: int) -> bool:
+	return _stacked <= 0.0 and not pile(k).is_empty() and not men.values().any(func(o: Man): return o.job != null and o.job.kind == "haul")
+
+
+func hauled() -> void:
+	_stacked = randf_range(240.0, 480.0)
+
+
+func stack(crate: Node3D, k: int) -> void:
+	var slot := pile(k).size()
+	crate.set_meta("pile", k)
+	crate.set_meta("slot", slot)
+	crate.global_transform = tools.piles[k][mini(slot, 2)]
 
 
 ## Is it somebody's: is he there, or on his way, or is it where he always sits?
@@ -318,7 +363,8 @@ func somebodys(p: Dictionary, by: Man = null) -> bool:
 	for o: Man in men.values():
 		if o == by or o.rig == null:
 			continue
-		if o.place == p or o.next == p or (o.place.at as Vector3).distance_to(p.at) < 0.75 or (o.post.at as Vector3).distance_to(p.at) < 0.75:
+		var room_for := maxf(_room_for(p), _room_for(o.place))
+		if o.place == p or o.next == p or (o.place.at as Vector3).distance_to(p.at) < room_for or (o.post.at as Vector3).distance_to(p.at) < room_for:
 			return true
 	for id in room._crew:
 		var r: Node3D = room._crew[id]
@@ -332,11 +378,16 @@ func _taken(p: Dictionary, by: Man) -> bool:
 	return somebodys(p, by) or room.walking and Vector2(p.at.x - room._walk.pos.x, p.at.z - room._walk.pos.z).length() < 0.9 and room._deck == p.deck
 
 
+## Somebody flat on the deck needs more of it.
+func _room_for(p: Dictionary) -> float:
+	return 1.25 if "push_ups" in p.get("jobs", []) else 0.75
+
+
 ## The free place in a room nearest to a point, but `least` metres off it.
 func free_near(m: Man, where: String, to: Vector3, least: float) -> Dictionary:
 	var best := {}
 	var d := INF
-	var open := _free_places(m, where)
+	var open := _free_places(m, where).filter(func(p): return not p.has("jobs"))
 	if m.post.room == where and m.place != m.post:
 		open.append(m.post)
 	for p in open:
@@ -372,8 +423,12 @@ func _next_place(m: Man) -> Dictionary:
 	for e in weigh:
 		pick -= e[0]
 		if pick <= 0.0:
-			# Home as often as anywhere else put together, in his own room.
-			return m.post if m.post in e[1] and randf() < 0.5 else e[1].pick_random()
+			# Home as often as anywhere else put together, in his own room, and
+			# where there's work for him more often than not.
+			var busy: Array = e[1].filter(func(p): return p.has("jobs"))
+			if m.post in e[1] and randf() < (0.4 if busy.is_empty() else 0.25):
+				return m.post
+			return busy.pick_random() if not busy.is_empty() and randf() < 0.75 else e[1].pick_random()
 	return {}
 
 
@@ -390,6 +445,12 @@ func go(m: Man, to: Dictionary) -> bool:
 		if m.next.is_empty():
 			m.next = to
 			m.meal.pack()
+		return true
+	if m.job != null and not m.job.on_the_way and m.job.doing() != "go" and not (m.job.doing() == "home" and to == m.place):
+		# He puts down what he's doing.
+		if m.next.is_empty():
+			m.next = to
+			m.job.pack()
 		return true
 	var dines: bool = to.kind == "eat" and to.room == "mess"
 	var via := []
@@ -426,6 +487,7 @@ func go(m: Man, to: Dictionary) -> bool:
 	m.stuck = 0.0
 	m.steps = 0.0
 	turn_to(m, Vector3.INF)
+	m.idle = randf_range(1.2, 3.0)
 	if m.at_post():
 		m.hatted = false
 		_wear(m, true)
@@ -489,7 +551,7 @@ func _first_foot(m: Man) -> float:
 func _ready_clip(m: Man) -> String:
 	if Game.cast_wounded(m.id):
 		return "hurt/idle"
-	if m.life.gait in ["officer", "pad"] and m.meal == null:
+	if m.life.gait in ["officer", "pad"] and not _hands_full(m):
 		return "walk/at_ease" if m.life.gait == "officer" else "walk/reading"
 	var near := _clips_near(m)
 	for c in ["gest/idle_neutral", "unarmed_idle", "melee/idle", "gest/idle_happy2"]:
@@ -536,6 +598,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.rig == null:
 		return
 	_no_meal(m)
+	_no_job(m)
 	m.via = []
 	m.next = {}
 	_wear(m, to != m.post)
@@ -556,6 +619,12 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.body != null:
 		m.body.reset()
 	_settled(m, 0.0)
+	# (he's been here a while: likely as not he's in the middle of something)
+	m.idle = randf_range(1.2, 8.0)
+	if on and randf() < 0.8:
+		var some := CrewLife.jobs_at(m.life, to).filter(func(j): return _could(m, to, j))
+		if not some.is_empty():
+			m.job = CrewJob.midway(self, m, some.pick_random())
 	if m.rifle != null:
 		m.rifle.settle(m.rig.anim == CrewRifle.WATCH)
 
@@ -573,6 +642,8 @@ func _dress(m: Man) -> void:
 		_settled(m, 0.0)
 	else:
 		_play(m, c, 0.0)
+	if m.job != null:
+		m.job.dress()
 
 
 static func _yaw_to(from: Vector3, to: Vector3) -> float:
@@ -584,7 +655,7 @@ func _crowd(m: Man) -> Array:
 	var out := []
 	for o: Man in men.values():
 		if o != m and o.rig != null and o.deck == m.deck and o.doing == STAY:
-			out.append([o.pos(), 0.55])
+			out.append([o.pos(), 0.55 if o.job == null else CrewJob.WIDE.get(o.job.kind, 0.55)])
 	for id in room._crew:
 		var r: Node3D = room._crew[id]
 		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
@@ -603,9 +674,11 @@ func _step(m: Man, delta: float) -> void:
 		b.bow = 0.0
 		b.swing = 0.0
 		b.dip = 0.0
-		b.upright = m.doing in [TURN, SERVE, RIDE] or (m.doing == STAY and not sits_at(m.place) and m.place.kind != "lean")
-		b.loose = m.clip in HANGING and m.meal == null
-		b.after = _hands_full.bind(m) if m.meal != null or m.rifle != null else Callable()
+		b.upright = m.doing in [TURN, SERVE, RIDE] or (m.doing == STAY and not sits_at(m.place) and m.place.kind != "lean" \
+			and (m.job == null or not String(m.job.beat().get("clip", "")).begins_with("life/")))
+		b.loose = m.clip in HANGING and not _hands_full(m)
+		b.after = _pose_hands.bind(m) if m.meal != null or m.job != null or m.rifle != null else Callable()
+		b.afloor = false
 		b.gaze = _gaze(m)
 	if m.rifle != null:
 		m.rifle.out = m.rig.anim == CrewRifle.WATCH
@@ -615,6 +688,11 @@ func _step(m: Man, delta: float) -> void:
 				_dine(m, delta)
 				if m.doing != STAY:
 					return
+			if _work(m, delta):
+				if b != null and m.job != null:
+					b.bow = m.job.lean
+					b.afloor = m.job.afloor
+				return
 			_stay(m, delta)
 		SERVE:
 			# At the counter: a tray, his stew, or bringing it back.
@@ -720,9 +798,11 @@ func _over_bench(m: Man, delta: float) -> void:
 
 
 ## What he has in his hands or on his back, once he's posed.
-func _hands_full(delta: float, m: Man) -> void:
+func _pose_hands(delta: float, m: Man) -> void:
 	if m.meal != null:
 		m.meal.pose(delta)
+	elif m.job != null:
+		m.job.pose(delta)
 	if m.rifle != null:
 		m.rifle.pose(delta)
 
@@ -738,7 +818,7 @@ func _dine(m: Man, delta: float) -> void:
 		m.body.bow = m.meal.lean
 		m.body.swing = m.meal.swing
 		m.body.dip = m.meal.dip
-		m.body.after = _hands_full.bind(m)
+		m.body.after = _pose_hands.bind(m)
 	if not m.next.is_empty() and m.meal.packed() and not m.held:
 		var to := m.next
 		m.next = {}
@@ -746,6 +826,55 @@ func _dine(m: Man, delta: float) -> void:
 			m.meal.leaving = false
 			m.meal.sit()
 			m.left = randf_range(6.0, 15.0)
+
+
+## What he gets on with where he is, if he's the man for it. True while it
+## has him.
+func _work(m: Man, delta: float) -> bool:
+	if m.job != null:
+		if m.held or m.busy or not m.next.is_empty():
+			m.job.pack()
+		_look_back(m, delta)
+		if m.job.caught():
+			room._chat.caught(m.id)
+		if not m.job.tick(delta):
+			return true
+		var saw := m.job.caught()
+		m.idle = randf_range(8.0, 20.0) if m.job.kind != "stretch" else randf_range(25.0, 50.0)
+		_no_job(m)
+		if m.next.is_empty():
+			_play(m, _stand_clip(m), 0.6)
+			if saw:
+				m.look = room._walk.pos
+				turn_to(m, Vector3.INF, 3.5)
+	if m.meal == null and not m.next.is_empty() and not m.held:
+		var to := m.next
+		m.next = {}
+		if not go(m, to):
+			m.left = randf_range(6.0, 15.0)
+		return m.doing != STAY
+	if not m.place.has("jobs") or m.held or m.busy or m.look != Vector3.INF or not m.turn.is_empty():
+		return false
+	m.idle -= delta
+	if m.idle > 0.0 or absf(angle_difference(m.yaw, _yaw_to(m.place.at, m.place.face))) > 0.2:
+		return false
+	m.idle = randf_range(8.0, 20.0)
+	var some := CrewLife.jobs_at(m.life, m.place).filter(func(j): return CrewJob.can(self, m, j))
+	if some.is_empty():
+		return false
+	m.job = CrewJob.new(self, m, some.pick_random())
+	return true
+
+
+func _no_job(m: Man) -> void:
+	if m.job != null:
+		m.job.clear()
+		m.job = null
+
+
+## Is he carrying something in both hands?
+func _hands_full(m: Man) -> bool:
+	return m.meal != null or (m.job != null and m.job.on_the_way)
 
 
 ## On from the counter: to the pot, to his seat, or wherever he's off to.
@@ -881,6 +1010,8 @@ func _gaze(m: Man) -> Vector3:
 		return room._walk.pos + eyes
 	if m.meal != null and m.doing in [STAY, SERVE]:
 		return m.meal.gaze()
+	if m.job != null and m.doing == STAY:
+		return m.job.gaze()
 	if m.doing in [STAY, SETTLE]:
 		return m.look + eyes if m.look != Vector3.INF else Vector3.INF
 	if room.walking and room._deck == m.deck:
@@ -1239,11 +1370,16 @@ func turn_to(m: Man, at: Vector3, wait := 0.0) -> void:
 		m.look_in = -1.0
 
 
-func _stay(m: Man, delta: float) -> void:
+## The moment comes to look at something else.
+func _look_back(m: Man, delta: float) -> void:
 	if m.look_in > 0.0 and not m.held:
 		m.look_in -= delta
 		if m.look_in <= 0.0:
 			m.look = m.looks
+
+
+func _stay(m: Man, delta: float) -> void:
+	_look_back(m, delta)
 	if m.hatted and m.place == m.post and not watched(m):
 		m.hatted = false
 		_wear(m, false)
@@ -1302,7 +1438,7 @@ func _gait(m: Man) -> String:
 
 ## (with a tray in his hands nobody reads, or holds them behind his back)
 func _way_he_walks(m: Man) -> String:
-	return "plain" if m.meal != null and m.life.gait in ["officer", "pad"] else String(m.life.gait)
+	return "plain" if _hands_full(m) and m.life.gait in ["officer", "pad"] else String(m.life.gait)
 
 
 func _gait_of(m: Man) -> Array:

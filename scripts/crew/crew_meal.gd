@@ -56,18 +56,7 @@ var _bite := -1.0              # seconds into a mouthful
 var _drink := -1.0             # or a drink
 var _wait := 1.0               # till the next
 var _served := false
-var _hands := {"l": Hand.new(), "r": Hand.new()}
-
-
-## Where a hand is, in his frame, and how it got there.
-class Hand:
-	var key := ""              # what it's on ("" = his clip has it)
-	var k := 1.0               # how far it is on its way there
-	var takes := 0.3
-	var from := []             # [point, fingers, palm, grip]
-	var now := []
-	var w := 0.0               # how much of it isn't his clip's
-	var from_w := 0.0
+var _hands := CrewHands.new()
 
 
 func _init(w: CrewWalk, man: CrewWalk.Man) -> void:
@@ -162,7 +151,6 @@ func tick(delta: float) -> bool:
 			TAKE, SERVE, UP:
 				phase = CARRY
 				t = 0.0
-				_free_hands([])
 				return true
 			DROP:
 				return true
@@ -507,104 +495,66 @@ func pose(delta: float) -> void:
 			_both_on_tray(inv, 0.35)
 		TAKE:
 			if t < 1.2:
-				_on("r", "tray", _edge(inv, -1.0), 0.45)
+				_hands.on("r", "tray", _edge(inv, -1.0), 0.45)
 			elif t < 2.2:
-				_on("r", "bowl", _side(inv * (_took.get("bowl", _bowl.global_transform) if t < 1.62 else _bowl.global_transform), -1.0, 0.07, 0.035), 0.4)
+				_hands.on("r", "bowl", _side(inv * (_took.get("bowl", _bowl.global_transform) if t < 1.62 else _bowl.global_transform), -1.0, 0.07, 0.035), 0.4)
 			else:
-				_on("r", "tray", _edge(inv, -1.0), 0.4)
+				_hands.on("r", "tray", _edge(inv, -1.0), 0.4)
 			if t < 1.32:
-				_on("l", "tray", _edge(inv, 1.0), 0.45)
+				_hands.on("l", "tray", _edge(inv, 1.0), 0.45)
 			elif t < 2.35:
-				_on("l", "mug", _side(inv * (_took.get("mug", _mug.global_transform) if t < 1.78 else _mug.global_transform), 1.0, 0.04, 0.045), 0.42)
+				_hands.on("l", "mug", _side(inv * (_took.get("mug", _mug.global_transform) if t < 1.78 else _mug.global_transform), 1.0, 0.04, 0.045), 0.42)
 			else:
-				_on("l", "tray", _edge(inv, 1.0), 0.4)
+				_hands.on("l", "tray", _edge(inv, 1.0), 0.4)
 		DROP:
 			if t < 0.85:
 				_both_on_tray(inv, 0.3)
 			else:
-				_free_hands(["l", "r"])
+				_hands.free_up(["l", "r"])
 		PACK_OFF:
 			if t < 0.45:
 				_straps(["l", "r"])
 			else:
 				if t < 2.0:
-					_on("r", "pack", _on_pack(), 0.2)
+					_hands.on("r", "pack", _on_pack(), 0.2)
 				else:
-					_on("r", "rest", _rest(-1.0), 0.55)
-				_on("l", "rest", _rest(1.0), 0.6)
+					_hands.on("r", "rest", _rest(-1.0), 0.55)
+				_hands.on("l", "rest", _rest(1.0), 0.6)
 		PACK_ON:
 			if t < PACKED:
-				_on("r", "pack", _on_pack(), 0.45)
+				_hands.on("r", "pack", _on_pack(), 0.45)
 			else:
 				_straps(["r"])
 			if t > 1.6:
 				_straps(["l"])
 			else:
-				_on("l", "rest", _rest(1.0), 0.45)
+				_hands.on("l", "rest", _rest(1.0), 0.45)
 		HAT_OFF, HAT_ON:
 			var with: bool = t < 1.5 if phase == HAT_OFF else t < 1.42
 			for s in ["l", "r"]:
 				if with:
-					_on(s, "hat", _on_hat(inv, 1.0 if s == "l" else -1.0), 0.48)
+					_hands.on(s, "hat", _on_hat(inv, 1.0 if s == "l" else -1.0), 0.48)
 				else:
-					_on(s, "rest", _rest(1.0 if s == "l" else -1.0), 0.45)
+					_hands.on(s, "rest", _rest(1.0 if s == "l" else -1.0), 0.45)
 		EAT:
-			if _bite >= 0.0 or (_wait < 0.55 and _hands.r.key == "spoon" and not _talks()):
-				_on("r", "spoon", _on_spoon(inv), 0.35)
+			if _bite >= 0.0 or (_wait < 0.55 and _hands.holds("r") == "spoon" and not _talks()):
+				_hands.on("r", "spoon", _on_spoon(inv), 0.35)
 			elif _talks():
-				_free_hands(["r"])
+				_hands.free_up(["r"])
 			else:
-				_on("r", "rest", _rest(-1.0), 0.5)
+				_hands.on("r", "rest", _rest(-1.0), 0.5)
 			if _drink >= 0.0 and _drink < 2.35:
-				_on("l", "mug", _side(inv * _mug.global_transform, 1.0, 0.04, 0.045), 0.42)
+				_hands.on("l", "mug", _side(inv * _mug.global_transform, 1.0, 0.04, 0.045), 0.42)
 			elif _talks() and _bite < 0.0:
-				_free_hands(["l"])
+				_hands.free_up(["l"])
 			else:
-				_on("l", "rest", _rest(1.0), 0.5)
-	for s in _hands:
-		var h: Hand = _hands[s]
-		h.k = minf(1.0, h.k + delta / h.takes)
-		var e := TrooperRig.ease(h.k)
-		h.w = lerpf(h.from_w, 0.0 if h.key == "" else 1.0, e)
-		if h.w <= 0.002 or h.now.is_empty():
-			continue
-		var b := me.basis.orthonormalized()
-		var out := 1.0 if s == "l" else -1.0
-		var elbow := Vector3(out * 0.85, -0.45, -0.3)
-		match h.key:
-			"hat": elbow = Vector3(out * 0.9, -0.3, 0.25)
-			"strap": elbow = Vector3(out * 0.45, -1.0, 0.1)
-			"pack": elbow = Vector3(out * 0.55, -0.6, -0.55)
-		m.rig.lay_hand(s, me * (h.now[0] as Vector3), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], -1.0, h.w)
-
-
-## His hand to something, or staying on it as it moves: [point, fingers, palm, grip].
-func _on(s: String, key: String, at: Array, takes: float) -> void:
-	var h: Hand = _hands[s]
-	if h.key != key:
-		h.from = at if h.now.is_empty() or h.key == "" else h.now
-		h.from_w = h.w
-		h.key = key
-		h.k = 0.0
-		h.takes = takes
-	var e := TrooperRig.ease(h.k)
-	h.now = [(h.from[0] as Vector3).lerp(at[0], e), (h.from[1] as Vector3).normalized().slerp((at[1] as Vector3).normalized(), e),
-		(h.from[2] as Vector3).normalized().slerp((at[2] as Vector3).normalized(), e), lerpf(h.from[3], at[3], e)]
-
-
-func _free_hands(which: Array) -> void:
-	for s in which:
-		var h: Hand = _hands[s]
-		if h.key != "":
-			h.key = ""
-			h.from_w = h.w
-			h.k = 0.0
-			h.takes = 0.45
+				_hands.on("l", "rest", _rest(1.0), 0.5)
+	_hands.apply(m.rig, delta, {"hat": Vector3(0.9, -0.3, 0.25), "strap": Vector3(0.45, -1.0, 0.1), "pack": Vector3(0.55, -0.6, -0.55)})
 
 
 func _both_on_tray(inv: Transform3D, takes: float) -> void:
-	_on("l", "tray", _edge(inv, 1.0), takes)
-	_on("r", "tray", _edge(inv, -1.0), takes)
+	_hands.on("l", "tray", _edge(inv, 1.0), takes)
+	_hands.on("r", "tray", _edge(inv, -1.0), takes)
 
 
 ## Under the edge of his tray, side 1 for his left.
@@ -647,4 +597,4 @@ func _on_pack() -> Array:
 func _straps(which: Array) -> void:
 	for s in which:
 		var side := 1.0 if s == "l" else -1.0
-		_on(s, "strap", [Vector3(0.15 * side, 0.9, 0.2), Vector3(-0.35 * side, 0.85, 0.1), Vector3(0, 0, -1), 0.6], 0.4)
+		_hands.on(s, "strap", [Vector3(0.15 * side, 0.9, 0.2), Vector3(-0.35 * side, 0.85, 0.1), Vector3(0, 0, -1), 0.6], 0.4)

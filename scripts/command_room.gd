@@ -1834,7 +1834,7 @@ func crew_says(who: String, text: String) -> void:
 ## a bunk), leaning on a wall or with his hands on the table (the gestures are
 ## all standing ones and would pull him off his prop).
 static func can_gesture(rig: TrooperRig) -> bool:
-	if not rig.hand_targets.is_empty() or rig.pose != "":
+	if not rig.hand_targets.is_empty() or rig.pose != "" or rig.has_meta("job"):
 		return false
 	var clips: Array = [rig.anim]
 	for e in rig.anim_cycle:

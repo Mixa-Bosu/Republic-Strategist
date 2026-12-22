@@ -227,5 +227,18 @@ const GREET := {
 	"dumpling": [["Mmf. Sir."], ["Mmf. Sir.", "Sir. You going to eat that?"], ["Mmf! Commander!", "Sir. Saved you half. ...A third."]],
 	"stew": [["Roger roger."], ["Roger roger. Bowl, sir?", "Sir. It is stew."], ["Sir. I saved you the top of the pot.", "Roger roger. I have made your favourite. It is stew."]],
 }
+## The same, with his hands full (CrewJob).
+const AT_WORK := {
+	"fix": ["Mind your eyes, sir. Sparks.", "Nearly got it, sir. ...Nearly.", "It's supposed to smell like that, sir."],
+	"hammer": ["Technical work, this, sir.", "Sounds worse than it is, sir.", "It started it, sir."],
+	"wipe": ["Nearly see my face in it, sir.", "Careful, sir. That bit's clean."],
+	"sweep": ["Mind the pile, sir.", "Feet, sir. ...Sorry. Commander.", "I swept here an hour ago, sir. Look at it."],
+	"push_ups": ["Forty-one. Sir. Forty-two.", "Can't salute, sir! Busy!", "Join in... any time... sir."],
+	"jacks": ["Sir! Yes! Sir!", "Good! For the! Heart! Sir!"],
+	"stretch": ["Ahh. Morning, sir.", "Armour pinches, sir. Don't get old."],
+	"guitar": ["Any requests, sir?", "I know two songs, sir. This is both of them.", "Six strings, sir. Used to be a ration tin."],
+	"haul": ["Coming through, sir!", "Lift with your knees, they said. Heavy knees, sir."],
+}
+const CAUGHT := ["...", "...You saw nothing, sir.", "I was stretching, sir.", "How long have you been standing there, sir?", "Checking the floor, sir. It's... solid."]
 const GREET_HURT := ["Ngh. Sir.", "Still standing, sir. Mostly.", "Only hurts when I salute, sir."]
 const GREET_SAD := ["Sir.", "...Commander.", "...Sir."]

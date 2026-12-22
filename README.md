@@ -283,6 +283,7 @@ assets/                   your art, models and music
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`, `radio_open`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Cutscene sounds (`assets/audio/sfx/gunship_ride`, `hyper_exit`, `gear_click`, `comlink_off`, `boots_land`, `thunder`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).
 - Mess hall sounds (`tray`, `ladle`, `spoon`, `sip`): made for this game with a small Python synth (`tools/meal_sfx.py`).
+- The clones' work about the ship (`job_broom`, `job_cloth`, `job_crate`, `job_hammer`, `job_torch`, `job_strings`): made for this game with a small Python synth (`tools/job_sfx.py`).
 - Blaster bolt (`blaster_clone`) and ships' guns (`turbolaser`): ["Electrical Tape Pull - Fast"](https://freesound.org/s/361645/) and ["Electrical Tape Pull - Slow"](https://freesound.org/s/361643/) by harveyjnz, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut short; the fast one is soft-clipped to give it body.
 - Gunship and fighter fly-bys (`laat_pass`, `v19_pass`): ["Spaceship flyby"](https://freesound.org/s/703913/) by humanoide9000, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut and faded.
 - Lighter blaster (`blaster_light`): ["Sci Fi Gun Shot"](https://freesound.org/s/317136/) by Bird_man, CC0. A capital ship going by (`cruiser_pass`): ["This_is_explosive"](https://freesound.org/s/73538/) by Snipperbes, CC0, with its bang faded off.

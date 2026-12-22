@@ -1,0 +1,622 @@
+class_name CrewJob
+extends RefCounted
+## What a clone gets on with once he's got where he was going (v0.84). Casper,
+## Dec 22: "walk around by themselves to different rooms to do different
+## things", and of the free animations: "yeah lets use those". Bell cuts and
+## welds under the gunship, Halves sweeps the mess hall, Rook does his
+## push-ups, Soi has six strings in the bunk room, and Finch dances until he
+## sees you.
+##
+## A job is a list of beats, each a clip or a part of one. The last ones are
+## `out`: they get him up again and put his things back, and when he has to
+## go, or you want a word, he skips to those. CrewWalk calls `tick` while he
+## stands there; CrewBody calls `pose` when his clip and his legs are done,
+## for his hands and what's in them.
+
+## Jobs that won't do with somebody dead.
+const CHEERFUL := ["guitar", "dance", "jacks"]
+## And how much room one takes on the deck, when it's more than he does.
+const WIDE := {"push_ups": 1.0, "jacks": 0.8}
+const FUN := 5.0               # metres off when he sees you've seen him dance
+const HELD := Vector3(0, 0.93, 0.4)       # a crate in his arms
+const STRINGS := Vector3(-0.13, 1.0, 0.235)   # the guitar, on his model at rest
+const NECK := Vector3(0.955, 0.27, 0.1)
+const STRUM := -5.0            # dB
+const SEAM := Vector3(0.05, 0.3, 0.92)    # what he's welding
+const SWEEP := 0.17            # m/s he works his way along
+const SWEEP_TO := 1.5          # and how far
+
+var walk: CrewWalk
+var m: CrewWalk.Man
+var kind := ""
+var on_the_way := false        # he's off with it to the other end of his job
+var leaving := false
+var afloor := false            # his boots do what his clip does
+var lean := 0.0
+var beats := []
+var i := -1
+var t := 0.0
+var _tool: Node3D
+var _fire := {}                # the torch's sparks
+var _burst := 0.0              # seconds till they stop or start again
+var _things := {}              # what he's picked up: {node, home}
+var _crate: Node3D
+var _from := Transform3D.IDENTITY
+var _src := 0                  # the pile it's off
+var _to := {}                  # and the one it's for
+var _down := false             # and it's touched the deck
+var _hands := CrewHands.new()
+var _sound: AudioStreamPlayer3D
+var _last := 0.0               # where his clip was a frame ago
+var _seen := false
+var _slid := 0.0
+var _at_it := 0.0              # the broom: at his side (0) or sweeping (1)
+
+
+func _init(w: CrewWalk, man: CrewWalk.Man, what: String) -> void:
+	walk = w
+	m = man
+	kind = what
+	beats = _plan()
+	m.rig.set_meta("job", kind)
+	if m.pad != null:
+		m.pad.visible = false
+
+
+## He's been at it a while: you've only just come in.
+static func midway(w: CrewWalk, man: CrewWalk.Man, what: String) -> CrewJob:
+	var j := CrewJob.new(w, man, what)
+	if man.place.has("work"):
+		man.yaw = CrewWalk._yaw_to(man.place.at, man.place.work)
+		man.rig.rotation = Vector3(0, man.yaw, 0)
+	for k in j.beats.size():
+		if j.beats[k].do == "work":
+			j._start(k, true)
+			return j
+	j._start(0, true)
+	return j
+
+
+## Is there anything here he could do?
+static func can(w: CrewWalk, man: CrewWalk.Man, what: String) -> bool:
+	if Game.cast_wounded(man.id) or (Game.mourning() != "" and what in CHEERFUL):
+		return false
+	match what:
+		"sweep": return w.tools.has("broom")
+		"guitar": return w.tools.has("guitar")
+		"haul":
+			# (one pair of hands at a time, or they'd carry them round in circles)
+			return man.place.name in CrewLife.PILES and w.can_haul(CrewLife.PILES.find(man.place.name))
+	return true
+
+
+func _plan() -> Array:
+	var stand := walk._stand_clip(m)
+	var out := []
+	match kind:
+		"fix":
+			out = [_b("down", "life/fixing", 0.15, 1.5, 0.4), _b("work", "life/fixing", 1.5, 4.9, 0.2, randf_range(16.0, 34.0)),
+				_b("up", "life/fixing", 5.0, 6.35, 0.25)]
+		"hammer":
+			for k in randi_range(2, 4):
+				out.append(_b("work", "life/hammering", 0.0, 1.0, 0.45, float(randi_range(4, 7))))
+				out.append(_b("look", stand, 0.0, 0.0, 0.6, randf_range(2.0, 4.5)))
+			out.append(_b("stow", stand, 0.0, 0.0, 0.5, 0.7))
+		"wipe":
+			for k in randi_range(2, 4):
+				out.append(_b("work", "life/wiping", 0.0, 2.37, 0.5, randf_range(5.0, 9.5)))
+				out.append(_b("look", stand, 0.0, 0.0, 0.6, randf_range(1.8, 3.6)))
+			out.append(_b("stow", stand, 0.0, 0.0, 0.5, 0.7))
+		"sweep":
+			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.5), _b("work", "life/sweeping", 0.0, 5.93, 0.6, 2.0 * SWEEP_TO / SWEEP + 7.0),
+				_b("home", stand, 0.0, 0.0, 0.5, 0.8), _b("put", stand, 0.0, 0.0, 0.5, 1.5)]
+		"guitar":
+			out = [_b("take", stand, 0.0, 0.0, 0.5, 1.6), _b("turn", stand, 0.0, 0.0, 0.5, 1.8), _b("work", "life/guitar", 0.0, 4.0, 0.7, 23.04 * randi_range(1, 2)),
+				_b("home", stand, 0.0, 0.0, 0.6, 1.9), _b("put", stand, 0.0, 0.0, 0.5, 1.7)]
+		"push_ups":
+			out = [_b("down", "life/burpees", 2.3, 3.32, 0.4), _b("work", "life/push_ups", 0.0, 1.57, 0.2, 1.567 * randi_range(9, 18)),
+				_b("up", "life/burpees", 0.0, 1.25, 0.25), _b("after", "life/stretch", 0.0, 5.6, 0.5)]
+		"jacks":
+			out = [_b("work", "life/jumping_jacks", 0.0, 1.3, 0.3, 1.3 * randi_range(8, 15)), _b("look", stand, 0.0, 0.0, 0.5, 2.5),
+				_b("work", "life/jumping_jacks", 0.0, 1.3, 0.3, 1.3 * randi_range(6, 11)), _b("after", "life/stretch", 0.0, 5.6, 0.5)]
+		"stretch":
+			out = [_b("work", "life/stretch", 0.0, 5.6, 0.5)]
+		"dance":
+			out = [_b("work", "life/dance", 0.0, 2.0, 0.4, 2.0 * randi_range(6, 12))]
+		"haul":
+			var way := _pile_here()
+			var trips := mini(walk.pile(way).size(), randi_range(1, 3))
+			for k in trips:
+				out.append_array([_b("lift", "life/lift_box", 0.0, 1.9, 0.35), _b("go", "", 0.0, 0.0, 0.0, 1.0 - way), _b("set", "life/lift_box", 0.0, 1.9, 0.35)])
+				if k < trips - 1:
+					out.append(_b("go", "", 0.0, 0.0, 0.0, way))
+	for b in out:
+		b.out = b.do in ["up", "home", "put", "set", "stow"]
+		b.whole = b.out or b.do in ["down", "take", "lift"]   # (nobody stops halfway down)
+	return out
+
+
+static func _b(what: String, clip: String, from := 0.0, to := 0.0, blend := 0.4, secs := 0.0) -> Dictionary:
+	return {"do": what, "clip": clip, "from": from, "to": to, "blend": blend, "secs": secs if secs > 0.0 or what == "go" else to - from}
+
+
+func beat() -> Dictionary:
+	return beats[i] if i >= 0 and i < beats.size() else {}
+
+
+func doing() -> String:
+	return beat().get("do", "")
+
+
+## Is he on his way somewhere with his arms full?
+func loaded() -> bool:
+	return _crate != null
+
+
+## Time to go, or somebody wants him: he finishes what he can't leave.
+func pack() -> void:
+	leaving = true
+
+
+## A frame of it, while he stands there. True when he's done.
+func tick(delta: float) -> bool:
+	if i < 0:
+		return _start(0)
+	if on_the_way:
+		# Here he is, at the other end.
+		on_the_way = false
+		return _start(i + 1)
+	t += delta
+	var b := beat()
+	_work(b, delta)
+	if leaving and not b.whole:
+		for k in range(i + 1, beats.size()):
+			if beats[k].out and (kind != "haul" or _crate != null):
+				return _start(k)
+		return true
+	if t < float(b.secs) - (0.12 if b.whole and b.clip.begins_with("life/") else 0.0):
+		return false
+	return _start(i + 1)
+
+
+## On to a beat. True if there are none left.
+func _start(k: int, midway := false) -> bool:
+	if doing() == "work":
+		_stop_work()
+	i = k
+	t = 0.0
+	if i >= beats.size() or (leaving and beats[i].do == "after"):
+		return true
+	var b := beat()
+	if b.do == "go" or (b.do == "home" and m.pos().distance_to(Vector2(m.place.at.x, m.place.at.z)) > 0.2):
+		on_the_way = walk.go(m, walk.place_named(CrewLife.PILES[int(b.secs)]) if b.do == "go" else m.place)
+		return not on_the_way
+	afloor = kind in ["push_ups", "jacks"] and b.do in ["down", "work", "up"]
+	_play(b, 0.0 if midway else float(b.blend))
+	match b.do:
+		"down", "work":
+			if _tool == null and kind in ["fix", "hammer", "wipe"]:
+				_take_tool()
+			if b.do == "work":
+				if midway:
+					t = randf() * float(b.secs) * 0.6
+					for key in ["broom", "guitar"]:
+						if key == {"sweep": "broom", "guitar": "guitar"}.get(kind, ""):
+							_things = walk.tools[key]
+							_hands_full(key, 0.01)
+				_start_work()
+		"take":
+			_things = walk.tools["broom" if kind == "sweep" else "guitar"]
+		"lift":
+			var at := walk.pile(_pile_here())
+			if at.is_empty():
+				return true
+			_crate = at[-1]
+			_from = _crate.global_transform
+			_src = _pile_here()
+			_crate.set_meta("pile", -1)
+		"set":
+			_to = {"pile": _pile_here(), "slot": walk.pile(_pile_here()).size()}
+	return false
+
+
+## Which of the two piles he's at.
+func _pile_here() -> int:
+	return maxi(0, CrewLife.PILES.find(m.place.name))
+
+
+func _play(b: Dictionary, blend: float) -> void:
+	m.clip = b.clip
+	if b.do == "set":
+		m.rig.play_part(b.clip, b.from, b.to, blend, -1.0)
+	elif float(b.to) > 0.0:
+		m.rig.play_part(b.clip, b.from, b.to, blend, randf_range(0.95, 1.05) if b.do == "work" and kind != "guitar" else 1.0, 0.65 if kind == "jacks" else -1.0)
+	else:
+		m.rig.clip_speed(1.0)
+		m.rig.play_anim(b.clip, blend)
+
+
+## The same man in a new rig (his look changed).
+func dress() -> void:
+	m.rig.set_meta("job", kind)
+	if _tool != null:
+		_tool = null
+		_fire = {}
+		_take_tool()
+	if not beat().is_empty() and doing() != "go":
+		_play(beat(), 0.0)
+
+
+## It's over: everything's where it was, or left where it is.
+func clear() -> void:
+	_stop_work()
+	if _tool != null and is_instance_valid(_tool):
+		var hold := _tool.get_parent()
+		(hold if hold is BoneAttachment3D else _tool).queue_free()
+	_tool = null
+	if not _things.is_empty():
+		(_things.node as Node3D).global_transform = _things.home
+		_things = {}
+	if _crate != null:
+		# (he was carrying it: it's on the pile it was for)
+		_set_down()
+	if _sound != null and is_instance_valid(_sound):
+		_sound.queue_free()
+	_sound = null
+	if m.rig != null and is_instance_valid(m.rig):
+		m.rig.remove_meta("job")
+		m.rig.clip_speed(1.0)
+
+
+# ---------------------------------------------------------------- at it
+
+func _take_tool() -> void:
+	var s := "l" if kind == "wipe" else "r"
+	var n: Node3D = {"fix": CrewTools.torch, "hammer": CrewTools.hammer, "wipe": CrewTools.rag}[kind].call()
+	_tool = m.rig.hand_prop(n, s, 0.004 if kind == "wipe" else 0.022)
+	if _tool == null:
+		return
+	if kind == "fix":
+		_fire = CrewTools.sparks(_tool, Vector3(0.175, 0, 0))
+		(_fire.light as OmniLight3D).light_cull_mask = m.lit if m.lit != 0 else 1
+	for v in _tool.find_children("*", "VisualInstance3D", true, false):
+		if not v is Light3D:
+			(v as VisualInstance3D).layers = m.lit if m.lit != 0 else 1
+	_tool.visible = doing() == "work"
+
+
+func _start_work() -> void:
+	_burst = randf_range(0.2, 0.8)
+	_last = 0.0
+	_slid = 0.0
+
+
+func _stop_work() -> void:
+	_torch(false)
+	if _sound != null and is_instance_valid(_sound) and _sound.playing and kind in ["guitar", "fix"]:
+		var s := _sound
+		_sound = null
+		var tw := s.create_tween()
+		tw.tween_property(s, "volume_db", -50.0, 0.5 if kind == "guitar" else 0.12)
+		tw.tween_callback(s.queue_free)
+
+
+func _play_sound(file: String, db: float, unit: float, loops := false) -> void:
+	if not m.rig.is_visible_in_tree():
+		return
+	if _sound == null or not is_instance_valid(_sound):
+		_sound = AudioStreamPlayer3D.new()
+		_sound.max_distance = 16.0
+		_sound.attenuation_filter_cutoff_hz = 9000.0
+		m.rig.add_child(_sound)
+		_sound.position = Vector3(0, 1.0, 0.4)
+	var s := Sfx.stream(file)
+	if s == null or Sfx.muted:
+		return
+	if loops and s is AudioStreamWAV and (s as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = int(w.get_length() * w.mix_rate)
+		s = w
+	_sound.stream = s
+	_sound.volume_db = db
+	_sound.unit_size = unit
+	_sound.pitch_scale = 1.0 if loops else randf_range(0.92, 1.08)
+	_sound.play()
+
+
+## The song, from wherever he is in it: faint through a shut door.
+func _strum(delta: float) -> void:
+	var near := m.rig.is_visible_in_tree()
+	if _sound == null or not is_instance_valid(_sound) or not _sound.playing:
+		if not near:
+			return
+		_play_sound("job_strings", -30.0 if t > 1.0 else STRUM, 3.2, true)
+		if _sound != null and is_instance_valid(_sound) and _sound.stream != null:
+			_sound.seek(fmod(t, _sound.stream.get_length()))
+	else:
+		_sound.volume_db = lerpf(_sound.volume_db, STRUM if near else STRUM - 16.0, 1.0 - exp(-3.0 * delta))
+
+
+## The torch on or off, and what flies off it.
+func _torch(yes: bool) -> void:
+	if _fire.is_empty() or not is_instance_valid(_fire.glow):
+		return
+	if (_fire.glow as Node3D).visible == yes:
+		return
+	(_fire.glow as Node3D).visible = yes
+	(_fire.light as OmniLight3D).visible = yes
+	(_fire.sparks as CPUParticles3D).emitting = yes
+	if yes:
+		_play_sound("job_torch", -13.0, 2.2, true)
+	elif _sound != null and is_instance_valid(_sound):
+		_sound.stop()
+
+
+func _work(b: Dictionary, delta: float) -> void:
+	var to := 0.0
+	match kind:
+		"fix":
+			if _tool != null:
+				_tool.visible = b.do == "work" or (t > 0.55 if b.do == "down" else t < 0.8)
+			if b.do == "work":
+				_burst -= delta
+				if _burst <= 0.0:
+					var now: bool = not (_fire.get("glow") != null and (_fire.glow as Node3D).visible)
+					_burst = randf_range(0.7, 2.4) if now else randf_range(0.5, 1.6)
+					_torch(now)
+				if not _fire.is_empty() and (_fire.light as Light3D).visible:
+					var k := randf_range(0.55, 1.0)
+					(_fire.light as OmniLight3D).light_energy = 0.9 * k
+					(_fire.glow as Node3D).scale = Vector3.ONE * (0.7 + 0.6 * k)
+		"hammer", "wipe":
+			if _tool != null:
+				_tool.visible = b.do != "stow" or t < 0.35
+			if b.do == "work":
+				var at := m.rig.clip_phase()
+				var hit := 0.52 if kind == "hammer" else 0.25
+				if at >= hit and _last < hit and t > 0.4:
+					if kind == "hammer":
+						_play_sound("job_hammer", -11.0, 3.5)
+					else:
+						_play_sound("job_cloth", -20.0, 1.6)
+				_last = at
+		"sweep":
+			if b.do == "work":
+				_sweep(delta)
+				to = 7.0
+			elif b.do in ["take", "put"]:
+				to = 4.0
+		"guitar":
+			to = 8.0 if b.do in ["take", "put"] and t < 1.1 else 0.0
+			if b.do in ["turn", "work"]:
+				walk._face(m, CrewWalk._yaw_to(m.place.at, m.place.work), delta)
+			if b.do == "work":
+				_strum(delta)
+			elif b.do == "home":
+				walk._face(m, CrewWalk._yaw_to(m.place.at, m.place.face), delta)
+		"haul":
+			if b.do == "set" and _crate != null:
+				# (here and not in `pose`: nobody poses him behind a shut door)
+				if t > 1.35 and not _down:
+					_down = true
+					_play_sound("job_crate", -13.0, 2.5)
+				if t > 1.5:
+					_set_down()
+			to = 16.0 * sin(PI * clampf(t / 1.2, 0.0, 1.0)) if b.do == "lift" else (16.0 * sin(PI * clampf((t - 0.5) / 1.3, 0.0, 1.0)) if b.do == "set" else 0.0)
+		"dance":
+			if not _seen and walk.room.walking and walk.room._deck == m.deck and m.rig.visible \
+					and m.rig.position.distance_to(walk.room._walk.pos) < FUN and CrewLife.room_at(walk.room._walk.pos) == CrewLife.room_at(m.rig.position):
+				# (it takes him a moment to notice)
+				_seen = true
+				b.secs = t + randf_range(0.7, 1.3)
+	lean = lerpf(lean, to, 1.0 - exp(-6.0 * delta))
+
+
+## The crate's on its pile.
+func _set_down() -> void:
+	if _crate != null:
+		walk.stack(_crate, _to.pile if not _to.is_empty() else _src)
+	_crate = null
+	_to = {}
+	_down = false
+	walk.hauled()
+
+
+## Did you catch him at it?
+func caught() -> bool:
+	return _seen
+
+
+## Up the room and back again, a stroke at a time.
+func _sweep(delta: float) -> void:
+	var ahead := (m.place.work - m.place.at as Vector3)
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var along := SWEEP * maxf(0.0, t - 2.5)
+	var back := along > SWEEP_TO + 0.35
+	var way := ahead if not back else -ahead
+	var off := walk._face(m, atan2(way.x, way.z), delta)
+	if t < 2.5 or off > 0.4:
+		return
+	var goal := minf(along, SWEEP_TO) if not back else maxf(0.0, SWEEP_TO - (along - SWEEP_TO - 0.35) * 1.35)
+	_slid = move_toward(_slid, goal, delta * 0.3)
+	m.rig.position = m.place.at + ahead * _slid
+	# A stroke of the broom, and the sound of it.
+	var u := fmod(t, 1.9) / 1.9
+	if u >= 0.1 and _last < 0.1:
+		_play_sound("job_broom", -19.0, 2.0)
+	_last = u
+
+
+## What he looks at while he does it (world), or Vector3.INF.
+func gaze() -> Vector3:
+	if m.look != Vector3.INF and kind in ["guitar", "sweep", "hammer", "wipe"] and doing() in ["work", "look"]:
+		return m.look + Vector3(0, 1.62, 0)
+	var me := m.rig.global_transform
+	match doing():
+		"take", "put":
+			return (_things.node as Node3D).global_transform * Vector3(0, 0.6 if kind == "sweep" else 0.0, 0) if not _things.is_empty() else Vector3.INF
+		"lift", "set":
+			return _crate.global_position if _crate != null else Vector3.INF
+		"work":
+			match kind:
+				"fix": return _tool.global_position if _tool != null else Vector3.INF
+				"sweep": return me * Vector3(0, 0, 0.9)
+				"guitar":
+					# (his fingers, then nothing in particular)
+					return me * Vector3(0.5, 0.95, 0.7) if fmod(t, 9.0) < 3.5 else me * Vector3(0.4 * sin(t * 0.4), 1.25, 3.0)
+				"hammer": return me * Vector3(-0.1, 1.1, 0.9)
+				"wipe": return me * Vector3(0.35, 1.35, 0.9)
+	return Vector3.INF
+
+
+# ---------------------------------------------------------------- his hands
+
+## Called by his body when everything else about him is posed.
+func pose(delta: float) -> void:
+	if m.rig == null:
+		return
+	var me := m.rig.global_transform
+	var inv := me.affine_inverse()
+	match kind:
+		"fix":
+			if _tool != null and _tool.visible:
+				m.rig.close_hand("r", 0.92)
+				# (its flame's on the seam, whatever his wrist does)
+				var from := m.rig.palm_point("r")
+				var d := from.direction_to(me * SEAM)
+				var side := (me.basis.x - d * d.dot(me.basis.x)).normalized()
+				_tool.global_transform = Transform3D(Basis(d, side.cross(d) * -1.0, side), from + Vector3(0, 0.02, 0)).orthonormalized()
+		"hammer":
+			if _tool != null and _tool.visible:
+				m.rig.close_hand("r", 0.92)
+		"wipe":
+			if _tool != null and _tool.visible:
+				m.rig.close_hand("l", 0.12)
+		"sweep":
+			_with_broom(me, inv, delta)
+		"guitar":
+			_with_guitar(inv)
+		"haul":
+			_with_crate(me, inv)
+	_hands.apply(m.rig, delta, {"broom": Vector3(0.9, -0.6, -0.1), "neck": Vector3(0.5, -1.0, 0.1), "strings": Vector3(0.9, -0.3, -0.35), "crate": Vector3(0.8, -0.6, -0.35)})
+
+
+## From where it stands to where he has it, and back.
+func _between(home: Transform3D, held: Transform3D, from: float, to: float) -> Transform3D:
+	var k := TrooperRig.ease(t, from, to)
+	if doing() == "put":
+		k = 1.0 - k
+	var x := home.interpolate_with(held, k)
+	x.origin.y += 0.05 * sin(PI * k)
+	return x
+
+
+func _hands_full(key: String, takes := 0.45) -> void:
+	for s in ["l", "r"]:
+		_hands.on(s, key, [Vector3(0.2 if s == "l" else -0.2, 1.0, 0.35), Vector3(0, 0, 1), Vector3(-1 if s == "l" else 1, 0, 0), 0.6], takes)
+
+
+func _with_broom(me: Transform3D, inv: Transform3D, delta: float) -> void:
+	if _things.is_empty():
+		return
+	var n: Node3D = _things.node
+	var u := fmod(t, 1.9) / 1.9
+	# The stroke: out to his right, across in front of him, lifted a little on
+	# its way back. Otherwise it's upright at his side.
+	_at_it = move_toward(_at_it, 1.0 if doing() == "work" and t > 0.4 else 0.0, delta / 0.7)
+	var s := -cos(PI * u / 0.62) if u < 0.62 else cos(PI * (u - 0.62) / 0.38)
+	var up := 0.05 * sin(PI * (u - 0.62) / 0.38) if u >= 0.62 else 0.0
+	var foot := Vector3(0.1 + 0.3 * s, up + 0.004, 0.66 - 0.1 * s * s)
+	var top := Vector3(-0.1 - 0.05 * s, 1.18, 0.27 + 0.03 * s)
+	var e := TrooperRig.ease(_at_it)
+	var held := me * CrewTools.along(Vector3(-0.3, 0.05, 0.34).lerp(foot, e), Vector3(-0.27, 1.2, 0.3).lerp(top, e), Vector3(0.35, 0, 1.0))
+	n.global_transform = _between(_things.home, held, 0.45, 1.25) if doing() in ["take", "put"] else held
+	var x := inv * n.global_transform
+	var d := x.basis.y.normalized()
+	var ahead := Vector3(0.25, 0, 1.0)
+	for side in ["r", "l"]:
+		var away := -1.0 if side == "r" else 1.0
+		if (side == "l" and _at_it < 0.05 and doing() != "work") or (doing() == "put" and t > 1.35):
+			_hands.free_up([side])
+			continue
+		var fingers := (ahead * Vector3(-away, 1, 1) - d * d.dot(ahead * Vector3(-away, 1, 1))).normalized()
+		var palm := (Vector3(-away, 0, 0) - d * d.dot(Vector3(-away, 0, 0))).normalized()
+		_hands.on(side, "broom", [x * Vector3(0, 1.13 if side == "r" else 0.82, 0) - palm * 0.013, fingers, palm, 0.9], 0.45)
+
+
+func _with_guitar(inv: Transform3D) -> void:
+	if _things.is_empty():
+		return
+	var n: Node3D = _things.node
+	var chest: Transform3D = m.body.back if m.body != null else m.rig.global_transform
+	var neck := NECK.normalized()
+	var front := (Vector3(-0.1, 0.12, 1.0) - neck * neck.dot(Vector3(-0.1, 0.12, 1.0))).normalized()
+	var held := (chest * Transform3D(Basis(neck, front.cross(neck), front), STRINGS)).orthonormalized()
+	n.global_transform = _between(_things.home, held, 0.45, 1.4) if doing() in ["take", "put"] else held
+	var x := inv * n.global_transform
+	var nx := x.basis.x.normalized()
+	var nz := x.basis.z.normalized()
+	var ny := x.basis.y.normalized()
+	# His left round the neck: a new chord every bar.
+	var bar := int(t / 2.88) if doing() == "work" else 0
+	var fret: float = [0.44, 0.36, 0.5, 0.41, 0.44, 0.36, 0.41, 0.47][bar % 8]
+	if doing() == "put" and t > 1.45:
+		_hands.free_up()
+		return
+	if doing() != "take" or t > 0.05:
+		var slip := smoothstep(0.0, 0.12, fmod(t, 2.88) / 2.88)
+		var was: float = [0.44, 0.36, 0.5, 0.41, 0.44, 0.36, 0.41, 0.47][(bar + 7) % 8]
+		_hands.on("l", "neck", [x * Vector3(lerpf(was, fret, slip), -0.012, 0.018), (ny + nz * 0.25).normalized(), nz, 0.62], 0.42)
+	if doing() == "take" and t < 0.75:
+		_hands.on("r", "body", [x * Vector3(-0.1, -0.1, 0.05), nx, -nz, 0.2], 0.45)
+	elif doing() == "work" and t > 0.5:
+		# And his right over the strings: down with his thumb, up with a finger.
+		var beat_at := fmod(t, 0.72) / 0.72
+		var y := 0.03 * cos(TAU * beat_at)
+		_hands.on("r", "strings", [x * Vector3(0.02, y + 0.012, 0.085), (nx * 0.75 - ny * 0.62).normalized(), (-nz - nx * 0.15).normalized(), 0.38 + 0.12 * sin(TAU * beat_at)], 0.5)
+	else:
+		_hands.on("r", "body", [x * Vector3(-0.12, 0.02, 0.05), (nx * 0.8 - ny * 0.6).normalized(), -nz, 0.15], 0.5)
+
+
+func _with_crate(me: Transform3D, inv: Transform3D) -> void:
+	if _crate == null:
+		if not _hands.holds("l") == "":
+			_hands.free_up()
+		return
+	var held := me * Transform3D(Basis.IDENTITY, HELD)
+	held.basis = held.basis.orthonormalized()
+	match doing():
+		"lift":
+			var k := TrooperRig.ease(t, 0.55, 1.6)
+			_crate.global_transform = _swung(_from, held, k)
+		"set":
+			var home: Transform3D = walk.tools.piles[_to.pile][mini(int(_to.slot), 2)]
+			_crate.global_transform = _swung(held, home, TrooperRig.ease(t, 0.3, 1.35))
+		_:
+			_crate.global_transform = held
+	var x := inv * _crate.global_transform
+	# (whichever way round it is, a hand on each end of it)
+	var long := x.basis.x.normalized() * signf(x.basis.x.x if absf(x.basis.x.x) > 0.01 else 1.0)
+	for s in ["l", "r"]:
+		var side := 1.0 if s == "l" else -1.0
+		if doing() == "lift" and t < 0.05:
+			continue
+		_hands.on(s, "crate", [x.origin + x.basis.y * (CrewTools.CRATE.y * 0.42) + long * side * CrewTools.CRATE.x * 0.5, Vector3(-0.1 * side, -0.35, 0.9), -long * side, 0.3], 0.5)
+
+
+## Up first and then over, as a load goes.
+static func _swung(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
+	var x := Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(_near(a.basis, b.basis), k)), a.origin.lerp(b.origin, k))
+	var up := 1.0 - (1.0 - k) * (1.0 - k) if b.origin.y > a.origin.y else k * k
+	x.origin.y = lerpf(a.origin.y, b.origin.y, up)
+	return x
+
+
+## Which way round a crate is doesn't matter: the shorter way to it.
+static func _near(a: Basis, b: Basis) -> Quaternion:
+	var q := b.get_rotation_quaternion()
+	var other := (b * Basis(Vector3.UP, PI)).get_rotation_quaternion()
+	var from := a.get_rotation_quaternion()
+	return q if absf(from.dot(q)) >= absf(from.dot(other)) else other

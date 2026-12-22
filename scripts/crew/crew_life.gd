@@ -29,7 +29,7 @@ const MEN := {
 	"vale": {"gait": "stiff", "pace": 1.24, "stands": ["walk/at_ease", "walk/reading", "melee/idle"],
 		"rooms": {"war": 1.0}, "stay": [150.0, 300.0]},
 	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
-		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "stay": [60.0, 150.0], "watch": ["war", "hangar"]},
+		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "jobs": ["guitar", "stretch"], "stay": [60.0, 150.0], "watch": ["war", "hangar"]},
 	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
 		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["walk/reading", "gest/idle_neutral", "melee/idle", "walk/chin"],
@@ -37,33 +37,42 @@ const MEN := {
 	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy", "melee/look", "gest/idle_happy2", "walk/hips"],
 		"rooms": {}, "stay": [70.0, 160.0], "follows": "pike"},
 	"rook": {"gait": "prowl", "pace": 1.24, "stands": ["walk/folded", "gest/weight_shift", "melee/look2", "walk/belt"],
-		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6}, "stay": [90.0, 200.0]},
+		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6}, "jobs": ["push_ups", "jacks"], "stay": [90.0, 200.0]},
 	"crowe": {"gait": "slouch", "pace": 1.04, "stands": ["gest/idle_neutral", "walk/folded", "melee/look", "walk/belt"],
-		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8}, "stay": [80.0, 180.0]},
+		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8}, "jobs": ["push_ups", "guitar", "haul"], "stay": [80.0, 180.0]},
 	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "gest/idle_happy", "walk/hips"],
-		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8}, "stay": [40.0, 110.0]},
+		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8}, "jobs": ["dance", "push_ups", "jacks", "haul"], "stay": [40.0, 110.0]},
 	"looker": {"gait": "swagger", "pace": 1.06, "stands": ["walk/hips", "melee/look2", "walk/belt", "walk/chin"],
-		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4}, "stay": [70.0, 170.0]},
+		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4}, "jobs": ["wipe", "stretch", "haul"], "stay": [70.0, 170.0]},
 	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "bored", "gest/weight_shift", "walk/chin"],
-		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0, "reactor": 0.8, "cockpit": 0.4}, "stay": [70.0, 170.0]},
+		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0, "reactor": 0.8, "hangar": 0.8, "cockpit": 0.4}, "jobs": ["hammer", "guitar", "sweep"], "stay": [70.0, 170.0]},
 	"halves": {"gait": "plain", "pace": 1.2, "stands": ["melee/look", "gest/idle_neutral", "unarmed_idle", "walk/folded"],
-		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "stay": [80.0, 180.0]},
+		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "jobs": ["sweep", "jacks", "push_ups"], "stay": [80.0, 180.0]},
 	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "bored", "walk/belt"],
-		"rooms": {"mess": 5.0, "bunk": 1.5}, "stay": [100.0, 220.0]},
+		"rooms": {"mess": 5.0, "bunk": 1.5}, "jobs": ["sweep", "dance", "stretch"], "stay": [100.0, 220.0]},
 	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["bored", "walk/reading", "gest/weight_shift", "walk/chin"],
-		"rooms": {"hangar": 5.0, "reactor": 1.5, "bunk": 0.8, "mess": 0.6}, "stay": [50.0, 120.0]},
+		"rooms": {"hangar": 5.0, "reactor": 1.5, "bunk": 0.8, "mess": 0.6}, "jobs": ["fix", "hammer", "haul", "wipe"], "stay": [50.0, 120.0]},
 	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "gest/idle_happy", "bored"],
-		"rooms": {"reactor": 4.0, "hangar": 0.6, "bunk": 0.8, "med": 0.5, "mess": 0.6}, "stay": [50.0, 130.0]},
+		"rooms": {"reactor": 4.0, "hangar": 0.6, "bunk": 0.8, "med": 0.5, "mess": 0.6}, "jobs": ["fix", "wipe"], "stay": [50.0, 130.0]},
 }
+
+## The two piles of crates in the hangar, one of them by the gunship's door.
+const PILES := ["the crates", "the crates by the gunship"]
 
 ## At most this many of the hub's clones are walking at once.
 const WALKERS := 3
 
 
+## What he'd get on with there (CrewJob), if anything.
+static func jobs_at(life: Dictionary, place: Dictionary) -> Array:
+	return (life.get("jobs", []) as Array).filter(func(j): return j in place.get("jobs", []))
+
+
 ## Every place a clone can go: {name, room, deck, at, face, kind}. kind is
 ## how he is there: "stand", "lean" (his back to a wall), "sit" (a bunk) or
-## "eat" (a mess bench). Most of the seats and the reactor's places come from
-## the rooms themselves (info.stops).
+## "eat" (a mess bench). Some have work to do (`jobs`, and `work`: what he
+## faces while he does it), and nobody goes there but to do it. Most of the
+## seats and the reactor's places come from the rooms themselves (info.stops).
 static func places(hub: Dictionary, decks: Dictionary) -> Array:
 	var out := []
 	var y := RoomDressing.DAIS_H
@@ -83,6 +92,11 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["cards by the bunks", "bunk", 0.05, 12.15, -1.5, 12.6, "stand"],
 			["cards by the shelf", "bunk", -1.0, 11.55, -1.5, 12.6, "stand"],
 			["cards far side", "bunk", -2.45, 11.7, -1.5, 12.6, "stand"],
+			["the bunk lockers", "bunk", -3.3, 11.3, -3.13, 10.2, "stand"],
+			["the far bench", "bunk", -4.35, 12.35, -5.35, 12.75, "stand"],
+			["behind the far bench", "bunk", -6.45, 13.1, -5.35, 12.75, "stand"],
+			["the bunk by the post", "bunk", -5.1, RoomDressing.BUNK_Z.x + 0.98, -5.1, 13.0, "sit"],
+			["the back bunks", "bunk", -4.3, RoomDressing.BUNK_Z.y - 0.98, -4.3, 12.0, "sit"],
 			["the mirror", "lock", 5.55, 11.7, 7.0, 11.9, "stand"],
 			["the open lockers", "lock", 5.45, 14.08, 6.6, 14.5, "stand"],
 			["the bacta tank", "med", 3.95, 19.45, 4.75, 20.6, "stand"],
@@ -91,6 +105,13 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["the medbay desk", "med", 3.2, 16.9, 4.6, 16.4, "stand"]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": annex(float(e[2]), float(e[3])),
 			"face": annex(float(e[4]), float(e[5])), "kind": e[6]})
+	for e in [
+			["the deck by the lockers", "bunk", annex(-0.4, 10.98), annex(-1.8, 10.98), ["push_ups", "jacks", "stretch"]],
+			["the guitar", "bunk", annex(0.13, 13.95), annex(0.65, 14.2), ["guitar"], annex(-1.8, 12.3)],
+			["the deck by the bench", "lock", annex(5.8, 12.05), annex(5.8, 10.5), ["push_ups", "jacks", "stretch", "dance"]],
+			["the broom", "mess", mess(-3.55, 13.0), mess(-4.6, 13.0), ["sweep"], mess(2.0, 13.0)],
+			["the back of the mess", "mess", mess(-1.0, 16.95), mess(-1.0, 14.0), ["dance", "stretch"]]]:
+		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": e[2], "face": e[3], "kind": "stand", "jobs": e[4], "work": e[5] if e.size() > 5 else e[3]})
 	for s in hub.get("stops", []):
 		out.append({"name": "mess %d" % out.size(), "room": "mess", "deck": "hub", "at": s.at, "face": s.face, "kind": "eat" if s.kind == "eat" else "stand"})
 	var hangar: Dictionary = decks.get("hangar", {})
@@ -98,6 +119,16 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 		var hy := float(hangar.y)
 		for s in hangar.get("stops", []):
 			out.append({"name": "reactor %d" % out.size(), "room": "reactor", "deck": "hangar", "at": s.at, "face": s.face, "kind": "console" if s.kind == "console" else "stand"})
+			if s.kind == "work":
+				out[-1].merge({"jobs": ["fix"], "work": s.face})
+		for e in [
+				["under the gunship", Vector3(0.82, hy, -1.9), Vector3(-1.5, hy, -1.9), ["fix"]],
+				["the gunship's side", Vector3(-4.0, hy, -1.4), Vector3(-1.5, hy, -1.4), ["fix"]],
+				["the end of the fuel cart", Vector3(3.1, hy, -2.33), Vector3(3.1, hy, -3.5), ["hammer"]],
+				["the gunship's cheek", Vector3(0.75, hy, -7.9), Vector3(-1.5, hy, -7.9), ["wipe"]],
+				[PILES[0], Vector3(6.85, hy, 0.1), Vector3(8.0, hy, 0.1), ["haul"]],
+				[PILES[1], Vector3(1.29, hy, -3.95), Vector3(0.0, hy, -3.95), ["haul"]]]:
+			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "stand", "jobs": e[3], "work": e[2]})
 		for e in [
 				["gunship nose", Vector3(-1.5, hy, -11.6), Vector3(-1.5, hy, -8)],
 				["gunship door", Vector3(-4.75, hy, -4.5), Vector3(-2, hy, -4.5)],
@@ -130,6 +161,11 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 ## middle of the war room.
 static func annex(x: float, z: float) -> Vector3:
 	return RoomDressing.wall_along(RoomDressing.SIDE_WALL) * x + RoomDressing.wall_out(RoomDressing.SIDE_WALL) * z
+
+
+## And one in the mess hall, the same way.
+static func mess(x: float, z: float) -> Vector3:
+	return RoomDressing.wall_along(RoomDressing.MESS_WALL) * x + RoomDressing.wall_out(RoomDressing.MESS_WALL) * z
 
 
 static func deck_of(where: String) -> String:

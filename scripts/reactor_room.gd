@@ -93,6 +93,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 		[DESK + Vector3(0, 0, -1.05), DESK, "console", 0.0],
 		[Vector3(X.x + 1.9, 0, 13.0), Vector3(X.x, 0, 13.0), "console", 0.0],
 		[CORE + Vector3(-RAIL_R - 0.55, 0, 0), CORE, "stand", 0.0],
+		[CORE + Vector3(-RAIL_R * 0.72 - 0.42, 0, -RAIL_R * 0.72 - 0.42), CORE, "work", 0.0],
 		[CORE + Vector3(0.6, 0, RAIL_R + 0.55), CORE, "lean", 0.0],
 		[CORE + Vector3(-1.4, 0, -RAIL_R - 0.5), CORE, "stand", 0.0]])
 
