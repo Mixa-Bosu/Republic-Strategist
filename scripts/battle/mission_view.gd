@@ -70,7 +70,7 @@ func _gun(r: Rect2i) -> Dictionary:
 	foot.rotation.y = PI / 8
 	foot.position.y = 0.1
 	node.add_child(foot)
-	return {"node": node, "at": at, "charge": null, "wreck": false}
+	return {"node": node, "at": at, "charge": null, "wreck": false, "foot": foot}
 
 
 ## The cannons fire at the fleet now and then: what you came for.
@@ -171,7 +171,9 @@ func blow(i: int, hits: Array) -> float:
 		var turn: Node3D = g.node.get_node_or_null("Turn")
 		if turn != null:
 			# The gun jumps off its mount and comes down crooked, burnt black.
-			EnvProps.tint(turn, Color(0.17, 0.145, 0.13))
+			_gut(turn, eye)
+			_plates(at, eye)
+			(g.foot as MeshInstance3D).material_override = Models.mat(Color("1b1715"), 0.1, 0.95)
 			var tw: Tween = turn.create_tween()
 			tw.tween_property(turn, "position:y", 1.5, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.parallel().tween_property(turn, "rotation:x", randf_range(-0.5, -0.3), 0.5)
@@ -183,6 +185,54 @@ func blow(i: int, hits: Array) -> float:
 		view.fx.explosion(at + eye * 2.0 + Vector3(0.6, 1.8, -0.4), 1.3, Color(1.0, 0.72, 0.38), false)
 		view.fx.sparks(at + eye * 1.5 + Vector3(0, 1.6, 0), Vector3.UP, 40, Color(1.0, 0.7, 0.3), 2.2))
 	return 3.0
+
+
+const WRECK := preload("res://scripts/battle/wreck.gdshader")
+
+## Its shell is blown open towards `eye` (so that you see it) and burnt black.
+func _gut(turn: Node3D, eye: Vector3) -> void:
+	for n in turn.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var size := mi.global_transform.basis.get_scale().x
+		var out := (eye * Vector3(1, 0, 1)).normalized() * 1.5 + Vector3(0.45, 1.75, 0.0)
+		var burst := mi.global_transform.affine_inverse() * (turn.global_position + out)
+		for s in mi.mesh.get_surface_count():
+			var was := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			var m := ShaderMaterial.new()
+			m.shader = WRECK
+			if was != null:
+				m.set_shader_parameter("plating", was.albedo_texture)
+				m.set_shader_parameter("paint", was.albedo_color * Color(0.78, 0.68, 0.55))
+			m.set_shader_parameter("burst", burst)
+			m.set_shader_parameter("reach", 2.1 / size)
+			m.set_shader_parameter("size", size)
+			m.set_shader_parameter("heat", 2.2)
+			mi.set_surface_override_material(s, m)
+			mi.create_tween().tween_property(m, "shader_parameter/heat", 0.55, 7.0).set_trans(Tween.TRANS_SINE)
+
+
+## Torn armour that comes down round it.
+func _plates(at: Vector3, eye: Vector3) -> void:
+	var mat := Models.mat(Color("241f1c"), 0.25, 0.85)
+	for k in 9:
+		var p := MeshInstance3D.new()
+		var q: Mesh = PrismMesh.new() if k % 3 == 0 else BoxMesh.new()
+		q.set("size", Vector3(randf_range(0.25, 0.7), 0.05, randf_range(0.2, 0.55)) if k % 3 != 0 else Vector3(randf_range(0.3, 0.7), randf_range(0.3, 0.6), 0.05))
+		p.mesh = q
+		p.material_override = mat
+		add_child(p)
+		var a := atan2(eye.x, eye.z) + randf_range(-2.0, 2.0)
+		var far := randf_range(2.1, 4.2)
+		var to := at + Vector3(sin(a) * far, 0, cos(a) * far)
+		to.y = view.ground_height(to.x, to.z) + 0.04
+		var from := at + Vector3(sin(a) * 1.2, 1.6, cos(a) * 1.2)
+		var up := randf_range(1.2, 2.6)
+		var spin := Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))
+		var lie := Vector3(PI / 2 if k % 3 == 0 else randf_range(-0.12, 0.12), randf() * TAU, randf_range(-0.12, 0.12))
+		p.position = from
+		p.create_tween().tween_method(func(t: float):
+			p.position = from.lerp(to, t) + Vector3(0, 4.0 * up * t * (1.0 - t), 0)
+			p.rotation = lie + spin * (1.0 - t), 0.0, 1.0, randf_range(0.6, 0.95))
 
 
 ## A wreck this size burns until the fight is over: flames that lick up and a

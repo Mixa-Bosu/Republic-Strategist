@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.77.1 (Dec 22): A blown cannon looks like a wreck
+- **The cannons burn out properly.** One you blow up was left as a plain grey box. Now its shell is torn open on the side you're looking at, with soot over its own plating, glowing edges that cool down, fire inside and bits of armour thrown around it.
+- For other code: `scripts/battle/wreck.gdshader` can do the same to any textured model (`burst` is where it blew out, `reach` how far the holes go).
+- Checked on film, and in a whole cannon mission.
+
 ## v0.77 (Dec 22): Pictures behind the story
 Casper: "make EVERYTHING look better!!!!" After the ship (v0.57) and the battle maps (v0.62), the last part: the story scenes. Every place that used to be a soft light in one colour is a real picture now, fourteen in all.
 - **Your cell** in the Separatist lab, **the stasis pods**, and **the convoy's hold** as the 77th breaks in through the smoke.
