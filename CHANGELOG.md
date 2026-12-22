@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.77 (Dec 22): Pictures behind the story
+Casper: "make EVERYTHING look better!!!!" After the ship (v0.57) and the battle maps (v0.62), the last part: the story scenes. Every place that used to be a soft light in one colour is a real picture now, fourteen in all.
+- **Your cell** in the Separatist lab, **the stasis pods**, and **the convoy's hold** as the 77th breaks in through the smoke.
+- **The Bastion:** her hangar with the gunships, a corridor on red alert, and a Venator's bridge, whole (victory) and wrecked (defeat, the Emberwake).
+- **The Mixoo-1:** the war room, the medbay and the corridor, built out of the same rooms you walk through.
+- **Anaxes:** from orbit (the same planet you see under a space battle), the canyon with the Mixoo-1 down between red cliffs, the outpost after the fight, and its comms room.
+- **The men stand in the light of the place:** red from behind in the alert corridor and on the burning bridge, warm on Anaxes, green in the lab, blue in the war room. They used to have the same blue light everywhere.
+- **They have depth.** As the camera drifts, what stands close slides past what is far away: a man in front of the hangar door, the operating table in front of the wall. Motion off keeps them still.
+- The clones in them are the 77th, off our own models, and so are the ships, the props and the wrecked droids. The Mixoo-1's hull has panels, streaks and dust on it in the canyon. Nothing new to credit.
+- For other code: a picture `<name>.jpg` in `assets/vn/backgrounds/` can have a `<name>_depth.png` beside it (white = close, black = far away). Without one it stays flat, as before. The light on the men comes from `PLACES` in `scripts/vn/vn_bust.gd`, by the picture's name.
+- Checked by test: every story file played from start to end with its pictures, sprites and text box looked at, holocalls still show the command room behind them, and the hub and menu tests.
+
 ## v0.76.1 (Dec 22): The men in the gunship stop bopping in step
 Casper, on the v0.69.1 ride: "dont make them all bop at the same time" and "make it look less programmed or robotic".
 - **Why they bopped.** Every jolt put every man's knees down by the same amount within a tenth of a second of each other, and the jolts came on a beat, about one every two seconds. Measured through the bay shot and the door shot, their hips rose and fell 68% together.

@@ -118,6 +118,7 @@ var _wash_pulse := false    # true for an alarm
 
 var _stage: Control
 var _bg_rect: TextureRect
+var _place_name := ""        # the picture behind the scene, "" when there is none
 var _bg_old: TextureRect
 var _bg_tween: Tween
 var _bg_placeholder: ColorRect
@@ -278,9 +279,46 @@ static func _layer() -> Control:
 	return c
 
 
+## A story picture that comes with a "<name>_depth" picture beside it (white =
+## close, black = far away) has depth: as the camera slides, what stands close
+## slides past what is far away.
+const DEPTH_SHADER := "
+shader_type canvas_item;
+uniform sampler2D depth : hint_default_black, filter_linear;
+uniform vec2 slide = vec2(0.0);
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
+void fragment() {
+	// Whatever stands closest wins: look from close to far for the first thing
+	// that slides onto this spot, then halve the last step until it is exact.
+	float near = 1.0;
+	for (int i = 0; i < 16 && texture(depth, UV - slide * near).r < near; i++) {
+		near -= 0.0625;
+	}
+	float over = near + 0.0625;
+	for (int i = 0; i < 4; i++) {
+		float mid = (near + over) * 0.5;
+		if (texture(depth, UV - slide * mid).r < mid) {
+			over = mid;
+		} else {
+			near = mid;
+		}
+	}
+	COLOR = texture(TEXTURE, UV - slide * clamp(near, 0.0, 1.0)) * tint;
+}
+"
+## How far the closest things slide, as a part of the picture's width and height.
+const DEPTH_SLIDE := Vector2(0.01, 0.004)
+
+
 static func _picture() -> TextureRect:
 	var r := TextureRect.new()
 	_oversize(r)
+	var deep := ShaderMaterial.new()
+	deep.shader = CineKit.shader(DEPTH_SHADER)
+	r.material = deep
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	return r
@@ -554,6 +592,7 @@ func _clear_choices() -> void:
 
 func _set_bg(name: String, time: float = 0.0) -> void:
 	var tex := _find_texture(BG_DIR + name)
+	var deep: Texture2D = _find_texture(BG_DIR + name + "_depth") if tex != null else null
 	# Each missing background gets its own colour so scenes still feel different.
 	var tint := Color.from_hsv(float(hash(name) % 360) / 360.0, 0.4, 0.7) if name != "" else Color("2a3c5c")
 	for m in MOODS:
@@ -562,6 +601,10 @@ func _set_bg(name: String, time: float = 0.0) -> void:
 			break
 	(_bg_placeholder.material as ShaderMaterial).set_shader_parameter("room", 0.0 if OUTDOORS.any(func(w): return name.contains(w)) else 1.0)
 	_bg_label.text = "" if tex or name == "" else "background: %s" % name
+	_place_name = name if tex != null else ""
+	for a in _sprites.values():
+		if (a as Actor).node is VnBust:
+			((a as Actor).node as VnBust).stand_in(_place_name)
 	if name == "black" and tex == null:
 		# Plain darkness needs no picture.
 		tint = Color.BLACK
@@ -571,6 +614,7 @@ func _set_bg(name: String, time: float = 0.0) -> void:
 	# Behind a black curtain, or with nothing on screen, there is nothing to fade.
 	if time <= 0.0 or not is_visible_in_tree() or _curtain.color.a > 0.98:
 		_bg_rect.texture = tex
+		_bg_rect.material.set_shader_parameter("depth", deep)
 		_bg_rect.modulate.a = 1.0
 		_bg_old.texture = null
 		_bg_placeholder.color = tint
@@ -580,7 +624,10 @@ func _set_bg(name: String, time: float = 0.0) -> void:
 		_bg_old.scale = _bg_rect.scale
 		_bg_old.pivot_offset = _bg_rect.pivot_offset
 		_bg_old.modulate.a = 1.0
+		for key in ["depth", "slide"]:
+			_bg_old.material.set_shader_parameter(key, _bg_rect.material.get_shader_parameter(key))
 		_bg_rect.texture = tex
+		_bg_rect.material.set_shader_parameter("depth", deep)
 		_bg_rect.modulate.a = 0.0
 		_bg_tween = create_tween().set_parallel()
 		_bg_tween.tween_property(_bg_rect, "modulate:a", 1.0, time)
@@ -628,6 +675,7 @@ func _set_cine(args: Array) -> bool:
 	var shot := _cine.play(shot_name, opts)
 	if shot == null:
 		return false
+	_place_name = ""
 	_bg_rect.texture = null
 	_bg_old.texture = null
 	_bg_label.text = ""
@@ -674,6 +722,7 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 		if mood != "":
 			bust.rig.anim = mood       # [show id sad]: his mood's idle (v0.53)
 			bust.rig.anim_cycle = []
+		bust.stand_in(_place_name)
 		half = VnBust.HALF_WIDTH
 		top = VnBust.TOP
 	elif tex:
@@ -845,6 +894,10 @@ func _move_stage(delta: float) -> void:
 		wander += Vector2(0.12 * sin(_bg_age * 0.045), 0.08 * sin(_bg_age * 0.031))
 	_bg_rect.pivot_offset = _bg_rect.size * wander
 	_bg_rect.scale = Vector2.ONE * (1.0 + drift)
+	var slide := Vector2.ZERO
+	if _motion:
+		slide = DEPTH_SLIDE * Vector2(sin(_bg_age * 0.16), sin(_bg_age * 0.11))
+	_bg_rect.material.set_shader_parameter("slide", slide)
 	# An alarm pulses slowly (well under one beat a second); a tint is steady.
 	var want := _wash_want
 	if _wash_pulse and _wash_want > 0.0 and _motion:

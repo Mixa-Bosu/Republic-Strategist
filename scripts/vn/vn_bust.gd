@@ -18,8 +18,30 @@ const DISTANCE := 3.3          ## how far back the camera stands
 ## was Sully and Bell was Torque.)
 const ALIAS := {"tallis": "hc_navy", "cross": "hc_army", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque"}
 
+## The light of each story picture on the men in front of it: [the lamp in
+## front, its strength, the light on the far shoulder, its strength, the light
+## all round, its strength]. Any other place gets HOUSE.
+const HOUSE := [Color(1, 1, 1), 1.15, Color(0.4, 0.65, 1.0), 2.6, Color(0.5, 0.58, 0.75), 0.75]
+const PLACES := {
+	"separatist_lab": [Color(0.78, 1.0, 0.88), 0.85, Color(0.25, 1.0, 0.55), 2.6, Color(0.38, 0.6, 0.52), 0.7],
+	"stasis_pod": [Color(0.8, 0.95, 1.0), 0.85, Color(0.35, 0.8, 1.0), 2.8, Color(0.38, 0.52, 0.66), 0.7],
+	"convoy_hold": [Color(0.92, 0.94, 1.0), 0.85, Color(1.0, 0.58, 0.32), 3.6, Color(0.56, 0.5, 0.52), 0.65],
+	"bastion_hangar": [Color(0.86, 0.93, 1.0), 1.1, Color(0.45, 0.68, 1.0), 2.8, Color(0.46, 0.56, 0.76), 0.72],
+	"bastion_corridor": [Color(1.0, 0.74, 0.62), 0.9, Color(1.0, 0.2, 0.1), 4.0, Color(0.64, 0.38, 0.36), 0.7],
+	"mixoo_command": [Color(0.78, 0.89, 1.0), 0.95, Color(0.3, 0.62, 1.0), 3.0, Color(0.38, 0.5, 0.74), 0.7],
+	"mixoo_medbay": [Color(0.95, 1.0, 1.0), 1.15, Color(0.6, 0.9, 1.0), 2.2, Color(0.54, 0.62, 0.7), 0.8],
+	"venator_bridge": [Color(0.76, 0.87, 1.0), 0.9, Color(0.4, 0.65, 1.0), 3.0, Color(0.38, 0.48, 0.72), 0.7],
+	"venator_bridge_damaged": [Color(1.0, 0.8, 0.66), 0.75, Color(1.0, 0.42, 0.14), 3.8, Color(0.5, 0.4, 0.46), 0.65],
+	"anaxes_canyon": [Color(1.0, 0.91, 0.78), 1.35, Color(1.0, 0.68, 0.42), 2.4, Color(0.66, 0.56, 0.48), 0.8],
+	"anaxes_outpost": [Color(1.0, 0.91, 0.78), 1.35, Color(1.0, 0.72, 0.48), 2.4, Color(0.64, 0.57, 0.5), 0.8],
+	"outpost_comms": [Color(1.0, 0.92, 0.82), 0.95, Color(1.0, 0.76, 0.5), 3.0, Color(0.54, 0.49, 0.45), 0.7],
+}
+
 var rig: TrooperRig
 var _vp: SubViewport
+var _env: Environment
+var _key: DirectionalLight3D
+var _rim: OmniLight3D
 
 
 ## The look of a story character's model, or "" when he has none.
@@ -61,23 +83,22 @@ func _build(cid: String, look: String, x: float) -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_CLEAR_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.5, 0.58, 0.75)
-	e.ambient_light_energy = 0.75
 	env.environment = e
 	_vp.add_child(env)
+	_env = e
 	# Lit from the front and above, towards the middle of the screen, with a
-	# cold light on the far shoulder to lift him off the background.
+	# light on the far shoulder to lift him off the background (see stand_in).
 	var side := 1.0 if x < 0.5 else -1.0
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-24, 30.0 * side, 0)
-	key.light_energy = 1.15
 	_vp.add_child(key)
+	_key = key
 	var rim := OmniLight3D.new()
 	rim.position = Vector3(-0.9 * side, 1.9, -0.9)
-	rim.light_color = Color(0.4, 0.65, 1.0)
-	rim.light_energy = 2.6
 	rim.omni_range = 3.2
 	_vp.add_child(rim)
+	_rim = rim
+	stand_in("")
 	rig = TrooperRig.create(1.8, Color.WHITE, look, false)
 	rig.rotation_degrees.y = (0.5 - x) * 60.0 if absf(x - 0.5) > 0.05 else 6.0
 	_vp.add_child(rig)
@@ -91,6 +112,17 @@ func _build(cid: String, look: String, x: float) -> void:
 	var mid := (FROM + TO) * 0.5
 	cam.look_at_from_position(Vector3(0, mid - 0.1, DISTANCE), Vector3(0, mid + 0.012, 0), Vector3.UP)
 	resized.connect(_fit)
+
+
+## Lights him the way the place behind him is lit, by the picture's name.
+func stand_in(place: String) -> void:
+	var l: Array = PLACES.get(place, HOUSE)
+	_key.light_color = l[0]
+	_key.light_energy = l[1]
+	_rim.light_color = l[2]
+	_rim.light_energy = l[3]
+	_env.ambient_light_color = l[4]
+	_env.ambient_light_energy = l[5]
 
 
 func _ready() -> void:
