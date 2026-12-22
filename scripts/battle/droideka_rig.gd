@@ -3,10 +3,15 @@ extends DroidRig
 ## A droideka (Dec 22): "Droideka" by Marcus Olsen, cut into stiff parts on the
 ## B1's bone names, so the body layer, the wrecks and the Fighter treat it as
 ## they do any droid. It scuttles on three legs, and when it has to run it
-## curls up, rolls there and opens again. Its clips are its own
+## curls up where it stands, rolls there and opens again: the Fighter waits
+## for CURL and OPEN, and turns the wheel by the ground it covers (`spin`), so
+## nothing slides. Its clips are its own
 ## (assets/anims/droid_droideka.res). The bubble shield is only the picture:
 ## set_shield() and shield_hit() are for whoever writes the rule.
 
+const CURL := 0.42                     # seconds until it is a wheel (the clip settles a little longer)
+const OPEN := 0.65                     # seconds to get back on its legs
+const AROUND := 5.1                    # the way round the wheel, for hips one metre up
 const FRONT := Vector3(0, -1, 0)       # which way its parts face, in the skeleton's own space
 const SHIELD_R := Vector3(1.12, 1.12, 1.25)
 const SHIELD_SHADER := "
@@ -31,6 +36,8 @@ void fragment() {
 "
 
 static var _shield_shader: Shader
+
+var spin := -1.0                       # turns the wheel has made since it curled up (-1 = still curling)
 
 var _rolled := false                   # curled up (or curling)
 var _muzzles := []
@@ -58,10 +65,17 @@ func _process(delta: float) -> void:
 	var want: String = _drive if _drive != "" else String(CLIP_FOR.get(state, "idle"))
 	var roll := want == "run_forward"
 	var now := String(_player.current_animation)
-	if now in ["roll_in", "roll_out"]:
+	if roll and _rolled and spin >= 0.0:
+		if now != "run_forward":
+			_player.play("run_forward", 0.0)
+		_player.speed_scale = 0.0
+		_player.seek(fposmod(spin, 1.0) * _player.current_animation_length, true)
+	elif now in ["roll_in", "roll_out"]:
 		pass                           # let it finish
 	elif roll != _rolled:
 		_rolled = roll
+		if not roll:
+			spin = -1.0
 		_player.speed_scale = 1.0
 		_player.play("roll_in" if roll else "roll_out", 0.06)
 	else:
@@ -76,6 +90,13 @@ func _process(delta: float) -> void:
 ## Is it a wheel just now? (It can't fire, and it has no shield.)
 func rolled() -> bool:
 	return _rolled
+
+
+## It was one already when it came into sight.
+func be_rolled() -> void:
+	_rolled = true
+	spin = 0.0
+	drive("run_forward")
 
 
 func recoil() -> void:

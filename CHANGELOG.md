@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.104.3 (Dec 22): The droideka's roll
+Casper: "The droideka slides a bit before it does the roll animation".
+- **It curls up where it stands, and only then rolls off.** Before, it set off at once and was still curling for the first metre or so. It also stops before it opens, and opens before it shoots.
+- **The wheel turns by the ground it covers,** so it no longer spins too fast when it starts and brakes. On the way it is faster than before.
+- **A step to the side to get a shot** is a step on its legs now. It was a slide with half a roll in it.
+- A roll through overwatch is one roll: it stays a wheel while it is shot at.
+- Checked: rolls of one to nine tiles, whole and cut short by overwatch. It moves 1 cm while it curls and nothing while it opens.
+
 ## v0.104.2 (Dec 22): The MP badge in the middle of the shoulder
 Casper: "the badge needs to be centered on the shoulder".
 - The badge sat a third of the way round towards the chest. It is in the dead centre of the shoulder now, seen from the side, and a fifth bigger, on the 77th's Military Police and on the red Coruscant Guard of your memories.

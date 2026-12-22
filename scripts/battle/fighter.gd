@@ -15,7 +15,7 @@ enum { OPEN, LOW, HIGH }            # out in the open, behind something low, beh
 
 ## Metres a second. (The run pack was made for 5.0 m/s and the sprint for
 ## 7.5 on a man whose hips are a metre up: see NATURAL.)
-const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.3, "b1_dash": 5.2, "b2": 3.0, "b2_dash": 3.9, "droideka": 4.8, "droideka_dash": 5.4}
+const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.3, "b1_dash": 5.2, "b2": 3.0, "b2_dash": 3.9, "droideka": 7.0, "droideka_dash": 8.0, "droideka_walk": 2.0}
 ## How fast each clip's feet go over the ground, for hips a metre up:
 ## the clip is played faster or slower until they don't slide.
 const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2.01, "walk_backward": 2.01, "walk_left": 2.01, "walk_right": 2.01,
@@ -32,6 +32,8 @@ const FULL := 40                    # battle.gd's COVER_FULL
 const STROLL := 1.9                  # a droid on its beat
 const ACCEL := 15.0
 const BRAKE := 11.0
+const ROLL_ACCEL := 12.0            # (a droideka's wheel)
+const ROLL_BRAKE := 9.0
 const BODY := 0.30                  # half his width
 const STEP_OUT := 1.02              # how far to the side he steps to clear a wall
 const LOW_TURN := 0.98              # how far he sits turned from a crate (radians)
@@ -63,6 +65,10 @@ var _hips := 0.98                   # how high his hips are (metres), for NATURA
 var _clip := ""
 var _plan := Vector3.ZERO           # where he will be once everything he was told is done
 var _job := {}                      # what he is doing: a run or a shift
+var _wheel := 0.0                   # a droideka's turns by the end of what it was told,
+var _wheeling := false              # and whether it is to stay a wheel there and go on
+var _curled := false                # it lies there as a wheel now, waiting for that
+var _wheel_t := 0.0                 # (for how long)
 var _yaw := 0.0
 
 
@@ -211,15 +217,31 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var curve := _round_off(pts)
 	var length := curve.get_baked_length()
 	var hurt: bool = clone and (rig as TrooperRig).hurt
-	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("droideka" if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash else ""))
+	# A droideka scuttles a step or two, and rolls anything further. A walk cut
+	# short by overwatch is one roll, not one for each stretch.
+	var ball: bool = moves and rig is DroidekaRig and (length > 2.6 or u.get("rolling", false) or going_on or _wheeling)
+	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else ((("droideka" if ball else "droideka_walk") if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash and (ball or not rig is DroidekaRig) else ""))
 	var top: float = SPEED[kind] if moves else SPEED.clone
 	var strolls: bool = u.get("strolls", false) and not clone and not rig is DroidekaRig      # (on its beat, with nothing on its mind)
 	if strolls:
 		top = STROLL
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward")))),
-		"wall": clone and st.kind == HIGH and length > 1.6}
-	var time := 0.0
+		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone else "run_forward")))),
+		"wall": clone and st.kind == HIGH and length > 1.6, "ball": ball, "curl": 0.0}
+	if ball:
+		# It curls up first, unless it is rolling already or nobody sees it yet,
+		# and the wheel comes to rest the way it opens from: whole turns.
+		var turns := length / (DroidekaRig.AROUND * _hips)
+		job.seen = node.visible
+		job.curl = 0.0 if _wheeling or not node.visible else DroidekaRig.CURL
+		job.from_turn = _wheel if _wheeling else 0.0
+		var whole := maxf(ceilf(float(job.from_turn) + 0.2), floorf(float(job.from_turn) + turns))
+		if turns / (whole - job.from_turn) > (whole + 1.0 - job.from_turn) / turns:
+			whole += 1.0
+		job.to_turn = job.from_turn + turns if going_on else whole
+		_wheel = job.to_turn
+		_wheeling = going_on
+	var time: float = job.curl
 	var ds := 0.05
 	var s := 0.0
 	while s < length:
@@ -231,12 +253,14 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 		view.after(delay, func(): _begin(job))
 	else:
 		_begin(job)
-	return time + (0.12 if going_on else 0.3)
+	return time + (0.12 if going_on else (DroidekaRig.OPEN + 0.05 if ball else 0.3))
 
 
 ## How fast he goes `s` metres into a run.
 func _pace(job: Dictionary, s: float) -> float:
 	var left := maxf(0.0, float(job.len) - s)
+	if job.ball:
+		return maxf(0.5, minf(float(job.top), minf(sqrt(0.25 + 2.0 * ROLL_ACCEL * s), sqrt(0.25 + 2.0 * ROLL_BRAKE * left))))
 	var arrive := 1.6 if job.wall else 0.9
 	return maxf(0.8, minf(float(job.top), minf(sqrt(0.8 + 2.0 * ACCEL * s), sqrt(arrive * arrive + 2.0 * BRAKE * left))))
 
@@ -250,12 +274,14 @@ func aim(at: Dictionary, out_at = null) -> float:
 	var time := aim_time(at)
 	var spot := fire_spot(at, out_at)
 	target = at
+	_wheeling = false
+	_curled = false
 	_plan = spot.pos
 	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
 		_job.yaw1 = spot.yaw
 	else:
 		var way := Vector2(spot.pos.x - node.position.x, spot.pos.z - node.position.z).length()
-		_shift(spot.pos, spot.yaw, 0.16 + way / 2.9, true)
+		_shift(spot.pos, spot.yaw, 0.16 + way / _stride(2.9), true)
 	return time
 
 
@@ -268,7 +294,7 @@ func aim_time(at: Dictionary) -> float:
 	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
 		time = maxf(0.0, float(_job.time) - float(_job.t))
 	elif way >= 0.05 or absf(angle_difference(_yaw, float(spot.yaw))) >= 0.06:
-		time = 0.16 + way / 2.9
+		time = 0.16 + way / _stride(2.9)
 	return time + (0.2 if _up() < 0.6 else 0.0)
 
 
@@ -287,7 +313,7 @@ func idle() -> bool:
 
 ## Into the best stance his tile has (after a move, or when the foes have moved).
 func settle() -> float:
-	if done or held or not target.is_empty() or not moves or view.landing():
+	if done or held or _wheeling or _curled or not target.is_empty() or not moves or view.landing():
 		return 0.0
 	if not _job.is_empty() and _job.do == "run":
 		return 0.0
@@ -300,7 +326,12 @@ func settle() -> float:
 		return 0.0
 	stance = st
 	_plan = st.pos
-	return _shift(st.pos, st.yaw, 0.2 + way / 2.6, false)
+	return _shift(st.pos, st.yaw, 0.2 + way / _stride(2.6), false)
+
+
+## How fast he takes a step or two (a droideka's legs are short).
+func _stride(pace: float) -> float:
+	return 1.6 if rig is DroidekaRig else pace
 
 
 ## Where he would fire at a man from, and which way he'd face: {pos, yaw}
@@ -939,6 +970,8 @@ func watch(dir) -> void:
 ## Somebody else has put him where he stands now: he starts from there.
 func place() -> void:
 	_job = {}
+	_wheeling = false
+	_curled = false
 	_yaw = node.rotation.y
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
@@ -999,6 +1032,12 @@ func _begin(job: Dictionary) -> void:
 	flat = false
 	_job = job
 	_job.t = 0.0
+	_curled = false
+	if job.ball:
+		if float(job.curl) > 0.0:
+			(rig as DroidekaRig).spin = -1.0
+		elif not job.seen:
+			(rig as DroidekaRig).be_rolled()
 
 
 ## A few steps to a place, turning on the way. Returns how long it takes.
@@ -1029,16 +1068,25 @@ func _process(delta: float) -> void:
 		else:
 			_shifting(delta)
 	else:
+		if _curled:
+			_wheel_t += delta
+			if _wheel_t > 4.0:         # (something has stopped it)
+				_wheeling = false
+				_curled = false
 		_dress(0.24)
-		_face(delta)
+		if not _curled:
+			_face(delta)
 	_eyes()
 
 
 func _run(delta: float) -> void:
 	var j := _job
 	var pace := _pace(j, float(j.s))
-	j.s = minf(float(j.len), float(j.s) + pace * delta)
 	j.t = float(j.t) + delta
+	if float(j.t) >= float(j.curl):       # (a droideka curls up first, where it stands)
+		j.s = minf(float(j.len), float(j.s) + pace * delta)
+	if j.ball and float(j.s) > 0.0:
+		(rig as DroidekaRig).spin = lerpf(j.from_turn, j.to_turn, float(j.s) / maxf(0.01, float(j.len)))
 	var curve: Curve3D = j.curve
 	var at := curve.sample_baked(float(j.s), true)
 	var left := float(j.len) - float(j.s)
@@ -1063,6 +1111,8 @@ func _run(delta: float) -> void:
 		node.position = st.pos
 		stance = st
 		_job = {}
+		_curled = j.ball and j.going_on
+		_wheel_t = 0.0
 		_dress(0.3 if j.wall else 0.2)
 
 
@@ -1077,7 +1127,8 @@ func _shifting(delta: float) -> void:
 	node.rotation.y = _yaw
 	var go := (j.to as Vector3) - (j.from as Vector3)
 	if float(j.way) > 0.22 and x < 0.86:
-		_play(_step_clip(go, float(j.way) / float(j.time)), 1.0, 0.13)
+		var step := _step_clip(go, float(j.way) / float(j.time))
+		_play(step, clampf(float(j.way) / float(j.time) / (float(NATURAL.get(step, 5.0)) * _hips), 0.55, 1.7) if rig is DroidekaRig else 1.0, 0.13)
 	else:
 		_dress(0.16)
 	if x >= 1.0:
@@ -1093,7 +1144,7 @@ func _step_clip(go: Vector3, pace: float) -> String:
 	if clone and (rig as TrooperRig).sidearm:
 		return {"forward": "pistol/walk", "backward": "pistol/walk_back"}.get(way, "pistol/strafe")
 	var low: bool = clone and stance.kind == LOW and target.is_empty()
-	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 else "walk_")) + way
+	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 and not rig is DroidekaRig else "walk_")) + way
 	return _bare(first if rig.has_clip(first) else "walk_forward")
 
 
@@ -1122,6 +1173,9 @@ func _face(delta: float) -> void:
 func _dress(blend: float) -> void:
 	if not moves:
 		rig.state = TrooperRig.AIM if not target.is_empty() else TrooperRig.IDLE
+		return
+	if _curled:
+		_play("run_forward", 1.0, 0.0)         # still a wheel: it goes on in a moment
 		return
 	var pistol: bool = clone and (rig as TrooperRig).sidearm
 	var c := "pistol/idle" if pistol else "idle"
