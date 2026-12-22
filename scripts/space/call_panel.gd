@@ -10,7 +10,6 @@ extends Control
 
 const HK := preload("res://scripts/space/hunker_calls.gd")
 const WIDTH := 900.0
-const TYPE_SPEED := 80.0
 const KEYS_ASK := "↑ ↓  choose   ·   ENTER  answer   ·   ESC  decide later"
 const KEYS_DONE := "ENTER  close"
 
@@ -19,7 +18,7 @@ var _speaker := ""
 var _stage := "ask"          # "ask" or "done" (his reply)
 var _opts: Array = []        # [{label, sub, off}]
 var _pick := 0
-var _typing := 0.0
+var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
 var _call_at := -1.0         # which call the options were built for
 
 var _pic_holder: Control
@@ -88,7 +87,7 @@ func _ready() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_PASS
 	_text.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			_text.visible_ratio = 1.0)
+			_line.finish())
 	col.add_child(_text)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 4)
@@ -149,6 +148,8 @@ func open(k: String = "") -> bool:
 
 func close() -> void:
 	hide()
+	if _line != null:
+		_line.stop()
 	for c in _pic_holder.get_children():
 		c.queue_free()
 	_speaker = ""
@@ -177,9 +178,7 @@ func _set_speaker() -> void:
 
 
 func _say(line: String) -> void:
-	_text.text = line
-	_text.visible_ratio = 0.0
-	_typing = 0.0
+	_line = Speech.type_out(_text, _speaker if _speaker != "" else "comms", line, {"radio": true})
 	Sfx.play("text_blip", -8.0)
 
 
@@ -237,8 +236,8 @@ func _mark() -> void:
 
 
 func _choose(i: int) -> void:
-	if _text.visible_ratio < 1.0:
-		_text.visible_ratio = 1.0   # first press finishes the line
+	if _line != null and _line.typing():
+		_line.finish()   # first press finishes the line
 		return
 	if i < 0 or i >= _opts.size():
 		return
@@ -294,9 +293,8 @@ func _tick() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if _text.visible_ratio < 1.0:
-		_typing += delta * TYPE_SPEED
-		_text.visible_ratio = minf(1.0, _typing / maxf(1.0, _text.get_total_character_count()))
+	if _line != null:
+		_line.tick(delta)
 	_tick()
 
 

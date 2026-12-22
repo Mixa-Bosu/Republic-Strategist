@@ -42,6 +42,7 @@ var lesson := "space"   ## "space" (the first battle) or "defence"
 var done := {}
 var current := ""
 var _text: Label
+var _line: Speech   # he hums it as it types (v0.56)
 var _seen := {}     # moments that have come: "crippled", "over"
 
 
@@ -79,7 +80,14 @@ func reset() -> void:
 	done.clear()
 	_seen.clear()
 	current = ""
+	if _line != null:
+		_line.stop()
 	visible = false
+
+
+func _process(delta: float) -> void:
+	if _line != null and is_visible_in_tree():
+		_line.tick(delta)
 
 
 ## seen: {"sel": bool, "deck": bool, "prize": bool, "crippled": bool, "over": bool}
@@ -110,7 +118,9 @@ func step(seen: Dictionary) -> void:
 		current = pick
 		for t in tips:
 			if t[0] == pick:
-				_text.text = String(t[1]).replace("{speed}", str(int(Prologue.SPACE_SPEED)))
+				_line = Speech.type_out(_text, "hunker", String(t[1]).replace("{speed}", str(int(Prologue.SPACE_SPEED))), {"radio": true})
+		if pick == "" and _line != null:
+			_line.stop()
 		if pick != "":
 			Sfx.play("ui_confirm")
 	visible = current != ""

@@ -83,10 +83,6 @@ const SPEAKERS := {
 	"kit_self": ["minks"],
 }
 
-## Typing-blip pitch per speaker, so each one sounds a bit different.
-const PITCH := {"minks": 0.85, "rook": 0.72, "hunker": 1.18, "tessek": 1.0, "vale": 1.06,
-	"chime": 1.22, "pike": 1.1, "torque": 0.9, "sully": 0.95, "hc_army": 0.66, "hc_navy": 0.92}
-
 ## Lines by kind, then by speaker ("*" = anyone).
 const LINES := {
 	"arrived": {

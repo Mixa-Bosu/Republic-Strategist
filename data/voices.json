@@ -1,0 +1,40 @@
+{
+	"about": "The clones' hums and grunts (scripts/voice.gd plays them, tools/voices.py sings them). hz, size, tense, breath, gravel and open shape the sound: run tools/voices.py again after changing one. pace (syllables a second), swing (how far his voice goes up and down, in semitones) and db (louder or quieter) work straight away. grunts: which of the grunt voices below he fights with.",
+	"who": {
+		"minks":    {"hz": 106, "size": 1.02, "tense": 0.58, "breath": 0.35, "gravel": 0.08, "open": 0.45, "pace": 6.4, "swing": 1.0, "grunts": "warm"},
+		"rook":     {"hz": 88,  "size": 1.04, "tense": 0.70, "breath": 0.20, "gravel": 0.42, "open": 0.35, "pace": 6.0, "swing": 0.5, "grunts": "rough"},
+		"hunker":   {"hz": 130, "size": 0.99, "tense": 0.62, "breath": 0.30, "gravel": 0.10, "open": 0.95, "pace": 8.2, "swing": 2.4, "grunts": "light"},
+		"tessek":   {"hz": 114, "size": 1.00, "tense": 0.52, "breath": 0.60, "gravel": 0.05, "open": 0.30, "pace": 6.6, "swing": 0.8, "grunts": "warm"},
+		"vale":     {"hz": 122, "size": 0.98, "tense": 0.68, "breath": 0.10, "gravel": 0.00, "open": 0.40, "pace": 7.6, "swing": 0.4, "grunts": "clean"},
+		"chime":    {"hz": 146, "size": 0.95, "tense": 0.60, "breath": 0.35, "gravel": 0.00, "open": 0.85, "pace": 8.6, "swing": 2.0, "grunts": "light"},
+		"pike":     {"hz": 118, "size": 1.01, "tense": 0.55, "breath": 0.45, "gravel": 0.05, "open": 0.60, "pace": 7.0, "swing": 1.2, "grunts": "clean"},
+		"sully":    {"hz": 126, "size": 0.98, "tense": 0.60, "breath": 0.30, "gravel": 0.08, "open": 0.75, "pace": 8.4, "swing": 1.3, "grunts": "clean"},
+		"torque":   {"hz": 96,  "size": 1.05, "tense": 0.66, "breath": 0.25, "gravel": 0.30, "open": 0.55, "pace": 6.6, "swing": 0.8, "grunts": "deep"},
+		"crowe":    {"hz": 100, "size": 1.01, "tense": 0.60, "breath": 0.65, "gravel": 0.25, "open": 0.30, "pace": 6.2, "swing": 0.7, "grunts": "rough"},
+		"plasma":   {"hz": 134, "size": 0.97, "tense": 0.64, "breath": 0.20, "gravel": 0.05, "open": 0.70, "pace": 7.8, "swing": 1.4, "grunts": "light"},
+		"starrs":   {"hz": 116, "size": 0.99, "tense": 0.64, "breath": 0.25, "gravel": 0.10, "open": 0.50, "pace": 7.4, "swing": 0.9, "grunts": "warm"},
+		"finch":    {"hz": 140, "size": 0.96, "tense": 0.56, "breath": 0.45, "gravel": 0.00, "open": 0.65, "pace": 8.0, "swing": 1.8, "grunts": "light"},
+		"looker":   {"hz": 110, "size": 1.00, "tense": 0.62, "breath": 0.25, "gravel": 0.05, "open": 0.65, "pace": 6.8, "swing": 1.1, "grunts": "warm"},
+		"uro":      {"hz": 94,  "size": 1.03, "tense": 0.72, "breath": 0.15, "gravel": 0.20, "open": 0.55, "pace": 6.4, "swing": 0.7, "grunts": "deep"},
+		"halves":   {"hz": 120, "size": 0.99, "tense": 0.60, "breath": 0.35, "gravel": 0.18, "open": 0.55, "pace": 7.4, "swing": 1.2, "grunts": "clean"},
+		"dumpling": {"hz": 104, "size": 1.08, "tense": 0.54, "breath": 0.40, "gravel": 0.06, "open": 0.80, "pace": 6.8, "swing": 1.5, "grunts": "deep"},
+		"hc_army":  {"hz": 86,  "size": 1.05, "tense": 0.74, "breath": 0.15, "gravel": 0.35, "open": 0.50, "pace": 6.0, "swing": 0.6, "grunts": "rough"},
+		"hc_navy":  {"hz": 112, "size": 0.99, "tense": 0.66, "breath": 0.15, "gravel": 0.00, "open": 0.45, "pace": 6.8, "swing": 0.6, "grunts": "clean"},
+		"jorgensen": {"hz": 92, "size": 1.07, "tense": 0.56, "breath": 0.50, "gravel": 0.22, "open": 0.60, "pace": 5.8, "swing": 1.0, "grunts": "deep"},
+		"you":      {"hz": 124, "size": 1.00, "tense": 0.50, "breath": 0.55, "gravel": 0.12, "open": 0.40, "pace": 6.6, "swing": 0.9, "grunts": "clean"},
+		"droid":    {"hz": 98,  "size": 1.02, "tense": 0.80, "breath": 0.00, "gravel": 0.00, "open": 0.90, "pace": 7.0, "swing": 0.0, "robot": 0.6, "grunts": "deep"},
+		"computer": {"hz": 176, "size": 0.84, "tense": 0.55, "breath": 0.00, "gravel": 0.00, "open": 0.60, "pace": 7.0, "swing": 0.0, "robot": 0.2, "db": -3, "grunts": "light"},
+		"clone1":   {"hz": 108, "size": 1.01, "tense": 0.62, "breath": 0.30, "gravel": 0.12, "open": 0.50, "pace": 7.0, "swing": 0.9, "grunts": "warm"},
+		"clone2":   {"hz": 119, "size": 0.99, "tense": 0.60, "breath": 0.25, "gravel": 0.05, "open": 0.65, "pace": 7.6, "swing": 1.2, "grunts": "clean"},
+		"clone3":   {"hz": 98,  "size": 1.03, "tense": 0.66, "breath": 0.25, "gravel": 0.28, "open": 0.45, "pace": 6.4, "swing": 0.7, "grunts": "rough"},
+		"clone4":   {"hz": 132, "size": 0.97, "tense": 0.58, "breath": 0.40, "gravel": 0.02, "open": 0.75, "pace": 8.0, "swing": 1.5, "grunts": "light"},
+		"clone5":   {"hz": 102, "size": 1.05, "tense": 0.60, "breath": 0.35, "gravel": 0.10, "open": 0.60, "pace": 6.8, "swing": 1.0, "grunts": "deep"}
+	},
+	"grunts": {
+		"deep":  {"hz": 97,  "size": 1.06, "tense": 0.62, "breath": 0.30, "gravel": 0.15},
+		"rough": {"hz": 94,  "size": 1.03, "tense": 0.68, "breath": 0.25, "gravel": 0.35},
+		"warm":  {"hz": 110, "size": 1.01, "tense": 0.60, "breath": 0.35, "gravel": 0.08},
+		"clean": {"hz": 121, "size": 0.99, "tense": 0.60, "breath": 0.30, "gravel": 0.04},
+		"light": {"hz": 137, "size": 0.96, "tense": 0.58, "breath": 0.35, "gravel": 0.02}
+	}
+}

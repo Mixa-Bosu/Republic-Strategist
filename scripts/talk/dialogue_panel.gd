@@ -11,7 +11,6 @@ signal office_requested   # Chime: "Let's see the holonet office."
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
 const WIDTH := 900.0
-const TYPE_SPEED := 70.0     # characters a second
 
 var _id := ""
 var _talk := {}              # the conversation being played ({id, nodes})
@@ -20,7 +19,7 @@ var _lines: Array = []
 var _line_i := 0
 var _opts: Array = []        # current replies: [text, next, rel]
 var _pick := 0
-var _typing := 0.0
+var _line: Speech            # what he is saying: types the words, stops for breath, hums (v0.56)
 
 var _box: PanelContainer
 var _pic_holder: Control
@@ -226,6 +225,8 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 
 
 func close() -> void:
+	if _line != null:
+		_line.stop()
 	_trooper = {}
 	visible = false
 	for c in _pic_holder.get_children():
@@ -341,19 +342,31 @@ func _show_line() -> void:
 		_speaking = ""
 		_line_i += 1
 		line = _lines[_line_i]
+	var who := _id
+	var words := line
 	if line.begins_with("*"):
-		_text.text = "[i][color=#9fb4d0]%s[/color][/i]" % line.substr(1)
+		# What he does, in italics; "*He nods.* Yes, sir." goes on to what he says.
+		var act := line.substr(1)
+		var says := ""
+		if act.contains("*"):
+			says = act.get_slice("*", 1)
+			act = act.get_slice("*", 0)
+		words = "[i][color=#9fb4d0]%s[/color][/i]%s" % [act, says]
+		if says.strip_edges() != "":
+			_set_speaker(_id)
+			line_said.emit(_id, says.strip_edges())
 	elif line.contains("|") and not Cast.info(line.get_slice("|", 0)).is_empty():
 		# Someone else chimes in: their name and face take the plate (Casper).
-		_set_speaker(line.get_slice("|", 0))
-		_text.text = line.get_slice("|", 1)
-		line_said.emit(_speaking, _text.text)
+		who = line.get_slice("|", 0)
+		words = line.get_slice("|", 1)
+		_set_speaker(who)
+		line_said.emit(_speaking, words)
 	else:
 		_set_speaker(_id)
-		_text.text = line
 		line_said.emit(_id, line)
-	_text.visible_ratio = 0.0
-	_typing = 0.0
+	if who == "" and not _trooper.is_empty():
+		who = Voice.of(_trooper)
+	_line = Speech.type_out(_text, who, words)
 	Sfx.play("text_blip", -8.0)
 	var last := _line_i >= _lines.size() - 1
 	_opts = _talk.nodes[_node].get("opts", []) if last else [["▸ Continue", "__next", 0]]
@@ -391,8 +404,8 @@ func _mark() -> void:
 
 
 func _choose(i: int) -> void:
-	if _text.visible_ratio < 1.0:
-		_text.visible_ratio = 1.0   # first press finishes the line
+	if _line != null and _line.typing():
+		_line.finish()   # first press finishes the line
 		return
 	if i < 0 or i >= _opts.size():
 		return
@@ -453,9 +466,8 @@ func _gain_rel(n: int) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if _text.visible_ratio < 1.0:
-		_typing += delta * TYPE_SPEED
-		_text.visible_ratio = minf(1.0, _typing / maxf(1.0, _text.get_total_character_count()))
+	if _line != null:
+		_line.tick(delta)
 	if _gain_t > 0.0:
 		_gain_t -= delta
 		if _gain_t <= 0.0:

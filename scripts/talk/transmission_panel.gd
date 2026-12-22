@@ -19,6 +19,7 @@ const STATIC_DB := -38.0
 const MAX_WAIT_MS := 120000     # older than this when its turn comes: dropped
 const MAX_QUEUE := 6
 const WIDTH := 540.0
+const LONGEST := 7.0            # seconds: a long message is said faster than this would take
 
 var can_show := Callable()      # -> bool: is the map zoomed in and on screen?
 var can_force := Callable()     # -> bool: is the map on screen at all?
@@ -35,7 +36,7 @@ var _dot: ColorRect
 var _pic_slot: PanelContainer
 var _name: Label
 var _tw: Tween
-var _blip := 0
+var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
 var _view: Label
 var _static: AudioStreamPlayer
 var _stw: Tween
@@ -200,7 +201,7 @@ func _box_input(ev: InputEvent) -> void:
 		# First click finishes the typing; the next one moves on.
 		if _tw:
 			_tw.kill()
-		_text.visible_ratio = 1.0
+		_line.finish()
 		_state = "hold"
 		_hold = 2.0
 		if pid == "":
@@ -227,7 +228,10 @@ func _process(delta: float) -> void:
 				_out(0.12)
 				return
 			if _state == "in":
-				_type_blips()
+				if _shown > 0.15 and not _line.tick(delta):
+					_state = "hold"
+					# Shorter when more messages are waiting behind this one.
+					_hold = (2.4 + _line.plain.length() * 0.024) * (0.6 if _queue.size() >= 2 else 1.0)
 				return
 			_hold -= delta
 			if _hold <= 0.0:
@@ -238,7 +242,6 @@ func _show(e: Dictionary) -> void:
 	_cur = e
 	_state = "in"
 	_shown = 0.0
-	_blip = 0
 	var who: String = e.who
 	for c in _pic_slot.get_children():
 		c.queue_free()
@@ -254,8 +257,7 @@ func _show(e: Dictionary) -> void:
 		_pic_slot.add_child(_CommsIcon.new())
 		_name.text = Transmissions.COMMS.name
 		_name.add_theme_color_override("font_color", Color(Transmissions.COMMS.col))
-	_text.text = e.text
-	_text.visible_ratio = 0.0
+	_line = Speech.type_out(_text, who if who != "" else "comms", e.text, {"radio": true, "max": LONGEST})
 	_view.visible = String(e.get("pid", "")) != ""
 	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
@@ -264,15 +266,9 @@ func _show(e: Dictionary) -> void:
 	_static_to(STATIC_DB, 0.6)
 	if _tw:
 		_tw.kill()
-	var typing := clampf(e.text.length() * 0.028, 0.5, 2.6)
 	_tw = create_tween().set_parallel()
 	_tw.tween_property(self, "modulate:a", 1.0, 0.2)
 	_tw.tween_method(_place, 36.0, 0.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(_text, "visible_ratio", 1.0, typing).set_delay(0.15)
-	_tw.chain().tween_callback(func():
-		_state = "hold"
-		# Shorter when more messages are waiting behind this one.
-		_hold = (2.6 + e.text.length() * 0.035) * (0.6 if _queue.size() >= 2 else 1.0))
 
 
 ## Sits left of the side panel; dx slides it in from the right.
@@ -281,16 +277,10 @@ func _place(dx: float) -> void:
 	offset_left = offset_right - WIDTH
 
 
-## A soft blip every few letters while the line types out.
-func _type_blips() -> void:
-	var shown := int(_text.visible_ratio * _text.get_total_character_count())
-	if shown - _blip >= 4:
-		_blip = shown
-		Sfx.play("text_blip", -4.0, 0.06, float(Transmissions.PITCH.get(String(_cur.get("who", "")), 1.0)))
-
-
 func _out(t: float) -> void:
 	_state = "out"
+	if _line != null:
+		_line.stop()
 	_static_to(-60.0, maxf(t, 0.5))
 	if _tw:
 		_tw.kill()

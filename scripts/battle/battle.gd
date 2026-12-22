@@ -1472,6 +1472,7 @@ func _stabilise(u: Dictionary, m: Dictionary) -> float:
 	if animate and view:
 		view.update_down(m)
 		view.call_out(m, "STABLE")
+		view.grunt(m, "relief", -2.0, 0.3)
 		return 0.4
 	return 0.0
 
@@ -1807,6 +1808,8 @@ func use_util(u: Dictionary, what = null) -> float:
 			_log_msg("[color=#7dff9a]%s on comms: \"%s, you're up!\" One more action.[/color]" % [who, what.t.name])
 			if animate and view:
 				view.call_out(what, "RALLIED")
+				view.grunt(u, "go")
+				view.grunt(what, "ready", 0.0, 0.35)
 			t = 0.4 if animate else 0.0
 		"stun":
 			var sh := shot_info(u, what, Vector2i(-99, -99), false, "stun")
@@ -1838,6 +1841,7 @@ func use_util(u: Dictionary, what = null) -> float:
 			_log_msg("%s plants his riot shield: full cover from every side until his next turn." % who)
 			if animate and view:
 				view.call_out(u, "SHIELD UP")
+				view.grunt(u, "heave", -3.0)
 			t = 0.3 if animate else 0.0
 		"sprint":
 			u.ap = int(u.ap) + 1
@@ -1845,6 +1849,7 @@ func use_util(u: Dictionary, what = null) -> float:
 			_log_msg("%s sprints: one more action this turn." % who)
 			if animate and view:
 				view.call_out(u, "SPRINT")
+				view.grunt(u, "go")
 		"strafe":
 			var cells := util_cells(u, what)
 			t = _strafe(u, cells, int(info.dmg))
@@ -2948,6 +2953,8 @@ func _click(c: Vector2i) -> void:
 		return
 	if reachable(selected).has(c):
 		_hint_event("move")
+		if randf() < 0.75:
+			view.grunt(selected, "go", -3.0)
 		_do(move_unit(selected, c))
 
 
@@ -2982,6 +2989,8 @@ func _do(t: float) -> void:
 
 
 func select(u: Dictionary) -> void:
+	if view and player_turn and not is_same(u, selected):
+		view.grunt(u, "ready", -3.0)      # "Sir?" without the words
 	selected = u
 	mode = "move"
 	target = {}

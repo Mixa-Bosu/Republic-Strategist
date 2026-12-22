@@ -22,7 +22,8 @@ const CHAR_DIR := "res://assets/vn/characters/"
 const AUDIO_DIR := "res://assets/audio/"
 const CHARACTERS_FILE := "res://data/characters.json"
 const SLOTS := {"left": 0.22, "center": 0.5, "right": 0.78}
-const CHARS_PER_SEC := 55.0
+## Voices that come in over the comm even when nobody is on the holotable.
+const ON_THE_RADIO := ["kettle", "greystar"]
 const PREFS := "user://ui.cfg"
 ## The backdrop is this much bigger than the screen on every side, so a shake
 ## never shows an edge.
@@ -92,6 +93,8 @@ var _steps: Array = []
 var _labels := {}
 var _i := 0
 var _typing := false
+var _line: Speech           # what is being said: types it, stops for breath, hums (v0.56)
+var _holo: Array = []       # who is on the holotable ([holocall]): they sound like a comlink
 var _waiting := false
 var _characters := {}
 var _sprites := {}  # character id -> Actor
@@ -401,6 +404,7 @@ func _advance() -> void:
 				Game.credits[Game.REPUBLIC] += int(_arg(step, 0, "0"))
 			"holocall":
 				var ids: Array = Array(step.args).filter(func(w): return w != "off")
+				_holo = ids.map(func(w): return Voice.id_of(String(w)))
 				_see_through(not ids.is_empty())
 				holocall.emit(ids)
 			"end":
@@ -411,6 +415,8 @@ func _advance() -> void:
 
 
 func _finish() -> void:
+	_hush()
+	_holo = []
 	_music.stop()
 	_clear_stage()
 	hide()
@@ -451,7 +457,7 @@ func _on_next() -> void:
 	if _hold > 0.0:
 		_end_hold()
 	elif _typing:
-		_text.visible_ratio = 1.0
+		_line.finish()
 		_typing = false
 	elif _waiting:
 		_advance()
@@ -460,17 +466,11 @@ func _on_next() -> void:
 func _process(delta: float) -> void:
 	_next_hint.visible = _waiting and not _typing
 	if _typing:
-		var total := _text.get_total_character_count()
-		if total == 0:
-			_typing = false
-			return
 		var before := _text.visible_characters
-		_text.visible_characters += max(1, int(CHARS_PER_SEC * delta + 0.5))
-		if before / 3 != _text.visible_characters / 3:
+		_typing = _line.tick(delta)
+		# Nobody says the narration: it keeps its soft typing.
+		if _line.who == "" and _typing and before / 3 != _text.visible_characters / 3:
 			Sfx.play("text_blip", 0.0, 0.1)
-		if _text.visible_characters >= total:
-			_text.visible_ratio = 1.0
-			_typing = false
 	_next_hint.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 	if not visible:
 		return
@@ -502,8 +502,11 @@ func _say(who: String, text: String) -> void:
 	var col := Color(info.get("color", "#e9b824"))
 	_name_plate.add_theme_stylebox_override("panel", UITheme.box(UITheme.PANEL_LIGHT, col, 8, 10))
 	_name_label.add_theme_color_override("font_color", col.lightened(0.25))
-	_text.text = text if display != "" else "[i]%s[/i]" % text
-	_text.visible_characters = 0
+	_hush()
+	if display == "":
+		_line = Speech.type_out(_text, "", "[i]%s[/i]" % text)
+	else:
+		_line = Speech.type_out(_text, who, text, {"radio": Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO})
 	_typing = true
 	_waiting = true
 	_box_on(true)
@@ -516,6 +519,11 @@ func _say(who: String, text: String) -> void:
 		var g := GesturePick.for_line(text)
 		if g != "":
 			(speaker.node as VnBust).rig.gesture(g, 0.35)
+
+
+func _hush() -> void:
+	if _line != null:
+		_line.stop()
 
 
 func _show_choice(step: Dictionary) -> void:

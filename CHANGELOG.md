@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.56 (Dec 22): The clones hum and grunt
+Casper: "lets go all with hummings and grunting for now, can you make that and implement it", and "The typewriting effect when they talk should also be able to do pauses as they would read, like pauses with commas, fullstops, etc".
+- **Everyone hums his lines**, Undertale style. A hum follows the words: its shape comes from each word's first letter, it falls to the end of a sentence, rises on a question, gets louder on a "!" or a word in CAPITALS and trails off on "...". "Ha!" is a laugh, "Hmm" a hum, "Argh" a grunt, and he sighs when the narration says he breathes out.
+- **They are clones, so it is one voice with small changes.** 17 of the 77th have their own: Rook low and gravelly, Uro and Bell deep, Hunker loose and all over the place, Vale flat and exact, Chime light and quick, Crowe breathy, Dumpling from a big barrel chest. So do the High Command officers, Jorgensen, you, the droids and the ship's computer (those two through a machine's speaker). Your other clones share five plain voices, and each man keeps his.
+- **The typing stops for breath**: short at a comma, longer at a full stop, "?" or "!", longest at "...". The hum goes quiet with it. "Lt." and "3.5" are not full stops. The typing is a little slower than before (42 letters a second, was 55 to 70); a click still shows the whole line, and cuts the hum.
+- **Where:** the hub's dialogue box, the story scenes, radio calls on the holotable, the comm box and Hunker's tips in space battles, his calls, the prize and brig panels, and Chime's office. Anyone on the radio sounds like a comlink.
+- **Grunts in ground battles**, from where the man stands: when you pick him, send him off, throw a detonator, swing a sabre, sprint or plant a shield; when he is hit, goes down, lies bleeding (once a turn, till somebody reaches him) or is patched up; now and then after a kill; and the squad cheers a win. Droids stay as they were.
+- **MENU > Clone voices** turns them on, quiet or off.
+- **How they're made:** `tools/voices.py` sings them with a model of a throat, mouth and nose (`tools/tract.py`, a port of Neil Thapen's Pink Trombone, MIT licence). No recordings and no AI voice. Every voice is one line of numbers in `data/voices.json`; pace, swing and loudness there work at once, the rest after running the tool again.
+- For other code: `Speech.new(who, text, {...})` gives a line's timing and hums it (`scripts/talk/speech.gd`), `Voice.grunt(who, "hurt", {"at": node})` a grunt (`scripts/voice.gd`).
+- Fixed on the way: "*He pats the helmet.* Don't ask, sir." showed a stray asterisk and put what he says in italics too.
+- Checked: the pauses, the pace and the clean-up by test, four story scenes played through, and a film of the hub and a battle. The sounds are measured (pitch, formants, loudness on small speakers), not heard: they are Casper's to judge.
+
 ## v0.55 (Dec 22): Every world has its own sky on the gunship ride, and Casper's sounds and new music
 Casper: "Can we make variations of the LAAT scene, I want like depending on the planet, weather effects, nighttime and the lights in the LAAT showing or lighting effects, make it look cool".
 - **Thirteen skies for the ride down.** A clear day (Anaxes and the opening, exactly as before), a sunset, a sunset over a city, a night with a moon and stars, a night over a city, Umbara's shadow, a thunderstorm, a blizzard, a blizzard at night, a sandstorm, a dust haze, ash and embers, and jungle rain. Each one changes the sky, the sun or the moon, the cloud she flies through, the light on the gunship and the men, and the colour the screen goes when the cloud swallows her.

@@ -1311,6 +1311,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			Sfx.play_at("hit", tv.node, -4.0)
 		if killed:
 			die(target)
+			if randf() < 0.35:
+				grunt(u, "cheer", -5.0, 0.45)
 		elif hit and not stun:
 			flinch(target, v.node.position))
 	tw.tween_interval(0.35)
@@ -1330,6 +1332,7 @@ func flinch(target: Dictionary, from: Vector3) -> void:
 	if absf(local.x) > absf(local.z) * 0.8:
 		clip = "melee/react_left" if local.x > 0.0 else "melee/react_right"
 	(tv.rig as TrooperRig).gesture(clip, 0.12)
+	grunt(target, "hurt")
 
 
 ## The fight is won: the clones still standing cheer, each in his own way and
@@ -1349,7 +1352,23 @@ func cheer(units: Array) -> void:
 		after(randf_range(0.0, 0.6), func():
 			if is_instance_valid(rig):
 				rig.state = TrooperRig.IDLE
-				rig.gesture(clip, 0.25))
+				rig.gesture(clip, 0.25)
+				grunt(u, "cheer"))
+
+
+## A clone's voice on the field (v0.56; Casper: "hummings and grunting"): he
+## grunts from where he stands. Droids and turrets have nothing to say.
+## family: ready, go, heave, hurt, down, groan, relief, cheer (voice.gd).
+func grunt(u: Dictionary, family: String, db := 0.0, delay := 0.0) -> void:
+	if delay > 0.0:
+		after(delay, func(): grunt(u, family, db))
+		return
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty() or not (v.rig is TrooperRig):
+		return
+	# (The enemy's living crews aren't clones: lower and rougher.)
+	var ours: bool = u.side == Game.REPUBLIC
+	Voice.grunt(Voice.of(u.t) if ours else "clone3", family, {"at": v.node, "db": db, "shift": 0.0 if ours else -2.5})
 
 
 ## Back to his resting stance: crouched over his rifle if he's on overwatch.
@@ -1379,13 +1398,16 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	tw.tween_callback(func():
 		# A real swing from the melee pack where he has it (v0.53).
 		if not (v.rig is TrooperRig and (v.rig as TrooperRig).gesture(["melee/swing", "melee/chop", "melee/backhand"].pick_random(), 0.12)):
-			v.rig.state = TrooperRig.AIM)
+			v.rig.state = TrooperRig.AIM
+		grunt(u, "heave", -2.0))
 	tw.tween_property(v.node, "position", lunge, 0.18)
 	tw.tween_callback(func():
 		v.rig.recoil()
 		_float_text(tv.node.position + Vector3(0, 2.0, 0), "-%d" % dmg if hit else "Blocked", Color("ff8080") if hit else Color("dde6f2"))
 		if killed:
-			die(target))
+			die(target)
+		elif hit:
+			grunt(target, "hurt"))
 	tw.tween_interval(0.25)
 	tw.tween_property(v.node, "position", home, 0.25)
 	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
@@ -1395,6 +1417,7 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 func heal(target: Dictionary) -> float:
 	var v: Dictionary = _units[target.t.uid]
 	_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f"))
+	grunt(target, "relief", -2.0, 0.25)
 	return 0.6
 
 
@@ -1405,6 +1428,7 @@ func die(u: Dictionary) -> void:
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
 	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
+	grunt(u, "down")
 	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if v.rig is TurretRig:
 		# A turret goes dark and slumps where it stands.
@@ -1462,6 +1486,11 @@ func update_down(u: Dictionary) -> void:
 		label.text = "BLEEDING\n%s" % ("LAST TURN" if int(d.turns) <= 1 else "%d turns" % int(d.turns))
 		label.modulate = Color("ff6060")
 		ring.material_override = Models.glow(Color("ff4040"), 0.9)
+		if int(v.get("groaned", 99)) != int(d.turns):
+			# Once a turn you hear him, till somebody gets there.
+			if v.has("groaned"):
+				grunt(u, "groan", -3.0, randf_range(0.2, 0.9))
+			v.groaned = int(d.turns)
 
 
 ## A crate or rock is blown away (fire support flattens cover).
@@ -1502,7 +1531,9 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 			var v: Dictionary = _units[u.t.uid]
 			_float_text(v.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
 			if h.killed:
-				die(u))
+				die(u)
+			else:
+				grunt(u, "hurt"))
 	var _unused := centre
 	return 0.25 + order.size() * 0.09 + 0.75 + 0.5
 
@@ -2456,6 +2487,7 @@ func free_captive(i: int, u: Dictionary) -> void:
 	var v: Dictionary = _units[u.t.uid]
 	v.node.rotation.y = PI / 2
 	_float_text(v.node.position + Vector3(0, 2.4, 0), "FREED", Color("7dff9a"))
+	grunt(u, "relief", 0.0, 0.3)
 
 
 # ---------------------------------------------------------------- grenades and gunships
@@ -2466,6 +2498,7 @@ func grenade(u: Dictionary, c: Vector2i, cells: Array, hits: Array) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	face(u, c)
 	v.rig.recoil()
+	grunt(u, "heave")
 	var from: Vector3 = v.node.position + Vector3(0, 1.6, 0)
 	var to := cell_pos(c) + Vector3(0, 0.2, 0)
 	var ball := MeshInstance3D.new()
@@ -2496,7 +2529,9 @@ func grenade(u: Dictionary, c: Vector2i, cells: Array, hits: Array) -> float:
 				continue
 			_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
 			if h.killed:
-				die(h.u))
+				die(h.u)
+			else:
+				grunt(h.u, "hurt"))
 	return flight + 1.0
 
 

@@ -42,6 +42,7 @@ var _status: Label
 var _body: VBoxContainer
 var _who: Label
 var _line: RichTextLabel
+var _said: Speech           # Chime talking: types it, stops for breath, hums (v0.56)
 var _view: SubViewport
 var _chime: Node3D
 var _chime_ghost: Node3D      # his hologram, while he's away
@@ -416,6 +417,8 @@ func open_world(pid: String) -> void:
 
 func close() -> void:
 	hide()
+	if _said != null:
+		_said.stop()
 
 
 func _page_open(m: String) -> bool:
@@ -435,6 +438,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if _said != null:
+		_said.tick(delta)
 	if _chime != null:
 		var yaw := 6.0 + sin(Time.get_ticks_msec() * 0.0004) * 4.0
 		_chime.rotation_degrees.y = yaw
@@ -448,7 +453,7 @@ func _process(delta: float) -> void:
 
 
 func say(text: String) -> void:
-	_line.text = text
+	_said = Speech.type_out(_line, Holonet.WHO, text)
 	Sfx.play("text_blip")
 
 
@@ -579,7 +584,10 @@ func _act_button(text: String, why: String, chime: String, on_press: Callable) -
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if chime != "":
 		b.set_meta("help", "Chime: \"%s\"" % chime)
-		b.mouse_entered.connect(func(): _line.text = "[color=#f08a24]Chime:[/color] %s" % chime)
+		b.mouse_entered.connect(func():
+			if _said != null:
+				_said.finish()      # (a look over the buttons is quiet)
+			_line.text = "[color=#f08a24]Chime:[/color] %s" % chime)
 	return b
 
 

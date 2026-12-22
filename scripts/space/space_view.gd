@@ -118,6 +118,7 @@ var _comm: PanelContainer      # who's talking on the comm, in a box (v0.54: no 
 var _comm_pic: Control
 var _comm_who: Label
 var _comm_text: Label
+var _comm_line: Speech       # who is on the comm now: types it, stops for breath, hums (v0.56)
 var _comm_t := 0.0
 var _comm_last := ""
 var _speech := RegEx.create_from_string("([A-Z][A-Za-z.' -]{1,40}?): \"([^\"]+)\"")
@@ -649,6 +650,9 @@ func _build_preview() -> void:
 func close() -> void:
 	visible = false
 	_ui.visible = false
+	_comm_t = 0.0
+	if _comm_line != null:
+		_comm_line.stop()
 	_close_popup()
 	closed.emit()
 
@@ -1838,6 +1842,8 @@ func _toast(text: String) -> void:
 func _update_comm(b: Dictionary, delta: float) -> void:
 	_comm_t = maxf(0.0, _comm_t - delta)
 	_comm.visible = _comm_t > 0.0 and not (_tips and _tips.visible)
+	if _comm_line != null and _comm.visible:
+		_comm_line.tick(delta)
 	if b.is_empty() or (b.get("log", []) as Array).is_empty():
 		return
 	var top: Dictionary = b.log[0]
@@ -1858,7 +1864,6 @@ func _update_comm(b: Dictionary, delta: float) -> void:
 	var who: String = said[0][0]
 	var line: String = said[0][1]
 	_comm_who.text = "%s  ·  ON THE COMM" % who.to_upper()
-	_comm_text.text = line
 	for c in _comm_pic.get_children():
 		c.queue_free()
 	var cid := ""
@@ -1870,7 +1875,12 @@ func _update_comm(b: Dictionary, delta: float) -> void:
 	_comm_pic.visible = cid != ""
 	if cid != "":
 		_comm_pic.add_child(CastPortrait.make(cid, 72, false))
-	_comm_t = 5.0 + line.length() * 0.04
+	var voice := cid if cid != "" else who
+	for a in Admirals.LIST:
+		if voice == who and (who.contains(String(a.short)) or String(a.name) == who):
+			voice = "droid" if a.droid else String(a.short)
+	_comm_line = Speech.type_out(_comm_text, voice, line, {"radio": true, "max": 6.0})
+	_comm_t = _comm_line.total + 3.0 + line.length() * 0.02
 	Sfx.play("radio_b", -14.0)
 
 
