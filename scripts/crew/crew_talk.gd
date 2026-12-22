@@ -8,6 +8,10 @@ extends Node3D
 ## A chat starts when the men it needs are together and you're near enough to
 ## hear it. If none can, two or three of them are sent to meet somewhere near
 ## you. None comes round again until you've heard all the others.
+##
+## Since v0.93 they talk about the war as well (CrewMood): the fight they're
+## back from, a mate in the medbay, the one who isn't coming back. Those chats
+## name no names: `roles` says who may have them, and whoever fits is picked.
 
 const EARSHOT := 7.5          # a chat waits for you to be this near
 const GONE := 15.0            # and gives up when you're this far off
@@ -16,10 +20,13 @@ const BETWEEN := Vector2(9.0, 24.0)       # quiet seconds after a chat
 const MEET_WAIT := 45.0       # seconds they have to get there
 const LIFT_WAIT := 60.0       # and more if one of them has to take the lift
 const DISH_WAIT := 40.0       # or fetch himself a meal, or clear one away
+const LEFT := 6.0             # seconds you're off somewhere else before they don't bother
 const GREET_AT := 2.6         # metres you pass him at
 const GREET_AGAIN := 210.0    # seconds till the same man greets you again
 const GREET_GAP := 5.0        # and till anybody else does
 const SAME_MOVE := 20.0       # nobody makes a gesture somebody made this lately
+const TOLD := 4               # turns till they'd tell you again what they said about a fight
+const ALOOF := ["vale", "sully", "minks", "uro"]   # (men with a way of talking all their own)
 
 var room: Node3D
 var crew: CrewWalk
@@ -91,8 +98,10 @@ func quiet() -> void:
 func _look_for_one(here: String) -> void:
 	if not _meet.is_empty():
 		_meet.left -= 0.5
-		if CrewLife.deck_of(_meet.where) != room._deck:
-			_call_off()   # (you've taken the lift)
+		var off: bool = here != _meet.where and (here != "hall" or (_meet.at as Vector3).distance_to(room._walk.pos) > EARSHOT)
+		_meet.gone = float(_meet.gone) + 0.5 if off else 0.0
+		if float(_meet.gone) > LEFT:
+			_call_off()   # (you've gone somewhere else)
 		elif _can_start(_meet.chat):
 			if _ear(_meet.chat):
 				start(_meet.chat)
@@ -103,22 +112,23 @@ func _look_for_one(here: String) -> void:
 		return
 	if _wait > 0.0:
 		return
-	var fresh := _fresh()
+	var fresh := _fresh(here)
 	fresh.shuffle()
 	var soon := fresh.filter(func(c): return c.get("soon", false) and not (Game.story.get("overheard", {}) as Dictionary).has(c.id))
+	soon = soon.filter(func(c): return c.room in ["any", here])
 	fresh = soon + fresh.filter(func(c): return not c in soon)
 	for c in fresh:
 		if _can_start(c) and _ear(c):
 			start(c)
 			return
-	# Nobody's together: some of them meet, near you if they can, and rather
-	# men who are about already than ones who have to come up in the lift.
+	# Nobody's together: some of them meet where you are, and rather men who
+	# are about already than ones who have to come up in the lift.
 	var some := []
 	for c in fresh:
 		var where: String = here if c.room == "any" else c.room
-		if c.get("walk", false) or CrewLife.deck_of(where) != room._deck or not _can_meet(c, here):
+		if c.get("walk", false) or where != here or not _can_meet(c, here):
 			continue
-		var far := 0.0 if c.room == here or (c.room == "any" and here in ["war", "mess", "med"]) else 4.0
+		var far := 0.0
 		for id in speakers(c):
 			var at := CrewLife.room_at(body(id).position)
 			far += 0.0 if at == where else (1.0 if CrewLife.deck_of(at) == room._deck else 2.0)
@@ -130,18 +140,88 @@ func _look_for_one(here: String) -> void:
 	_wait = 4.0
 
 
-## Chats that fit how things are, the ones you haven't heard (as often) first.
-func _fresh() -> Array:
-	var mood := "mourn" if Game.mourning() != "" else ""
-	var fit := CrewChats.CHATS.filter(func(c): return String(c.get("when", "")) == mood and _names_known(c))
-	if fit.is_empty():
-		return []
+## Chats that fit how things are, the ones you haven't heard (as often) first,
+## for somebody who's in the room `here`.
+func _fresh(here: String) -> Array:
+	var tags := CrewMood.tags(crew)
 	var heard: Dictionary = Game.story.get("overheard", {})
-	var least := 1000000
+	# What's on their minds comes first, mostly, where you can hear it, but each
+	# of those only once.
+	var told: Dictionary = Game.story.get("told", {})
+	var hot := []
+	for c in CrewChats.CHATS:
+		if c.get("when", "") in tags and Game.turn - int(told.get(c.id, -100)) > TOLD:
+			var now := fill_in(c)
+			if not now.is_empty() and _names_known(now):
+				hot.append(now)
+	if "mourn" in tags:
+		return hot
+	var by := hot.filter(func(c): return c.room in ["any", here])
+	if not by.is_empty() and randf() < 0.75:
+		return by
+	var fit := CrewChats.CHATS.filter(func(c): return not c.has("when") and _names_known(c))
+	if fit.is_empty():
+		return hot
+	var least := {}   # room -> how often you've heard the ones for there
 	for c in fit:
 		if speakers(c).all(func(id): return _here(id)):
-			least = mini(least, int(heard.get(c.id, 0)))
-	return fit.filter(func(c): return int(heard.get(c.id, 0)) <= least)
+			least[c.room] = mini(least.get(c.room, 1000000), int(heard.get(c.id, 0)))
+	return fit.filter(func(c): return int(heard.get(c.id, 0)) <= int(least.get(c.room, 0))) + hot
+
+
+## A chat with its roles given to men who are about: "vet" fought in the last
+## fight, "home" didn't, "hurt" is the man in the medbay, "mate" anybody. {}
+## if there aren't enough of them. {place} is where they fought, {dead} whom
+## they lost.
+func fill_in(c: Dictionary, who := {}) -> Dictionary:
+	var roles: Dictionary = c.get("roles", {})
+	var words := {}
+	var f := Game.last_fight()
+	words["{place}"] = String(f.get("place", ""))
+	var dead := Game.mourning()
+	if dead != "":
+		var full := String(Cast.info(dead).name)
+		words["{dead}"] = full.get_slice(" ", full.get_slice_count(" ") - 1)
+	if roles.is_empty() and not c.has("when"):
+		return c
+	who = who.duplicate()
+	for r in roles:
+		if who.has(r):
+			continue
+		var some := _who_could(String(roles[r]), f).filter(func(id): return not id in who.values() and not id in speakers(c))
+		if some.is_empty():
+			return {}
+		# (rather somebody who's in the room already than one who has to come)
+		var where := CrewLife.room_at(room._walk.pos) if c.room == "any" else String(c.room)
+		var by := some.filter(func(id): return CrewLife.room_at(body(id).position) == where)
+		if not by.is_empty():
+			some = by
+		who[r] = some.pick_random()
+	var said := func(l: String) -> String:
+		var by := l.get_slice("|", 0)
+		var text := l.substr(by.length() + 1)
+		for w in words:
+			text = text.replace(w, words[w])
+		return String(who.get(by, by)) + "|" + text
+	var out := c.duplicate(true)
+	out.say = c.say.map(said)
+	if c.has("cut"):
+		out.cut = c.cut.map(said)
+		out.again = said.call(c.again)
+		for y in out.you:
+			y[1] = (y[1] as Array).map(said)
+	if roles.values().has("hurt"):
+		out.hurt = who[roles.find_key("hurt")]
+	return out
+
+
+func _who_could(role: String, f: Dictionary) -> Array:
+	if role == "hurt":
+		var id := crew.patient()
+		return [id] if id != "" else []
+	var men: Dictionary = f.get("men", {})
+	return crew.men.keys().filter(func(id): return not id in ALOOF and _here(id) and crew.abed(id) == null and Cast.known(id) \
+		and (role == "mate" or men.has(id) == (role == "vet")))
 
 
 ## Whoever `id` is, as he stands there: a clone, or Stew behind his counter.
@@ -160,6 +240,11 @@ static func speakers(c: Dictionary) -> Array:
 
 func _here(id: String) -> bool:
 	return body(id) != null and not Game.cast_dead(id) and not Envoy.away(id) and not Game.cast_wounded(id)
+
+
+## The same for this chat: a wounded man is up to a word from his bed.
+func _able(id: String, c: Dictionary) -> bool:
+	return _here(id) or (c.get("hurt", "") == id and crew.patient() == id)
 
 
 ## Nobody says a name before you know it (Casper's rule since v0.53).
@@ -183,11 +268,11 @@ func _can_start(c: Dictionary) -> bool:
 	var at := []
 	for id in speakers(c):
 		var rig: Node3D = body(id)
-		if rig == null or not _here(id) or not rig.visible:
+		if rig == null or not _able(id, c) or not rig.visible:
 			return false
 		var m: CrewWalk.Man = crew.men.get(id)
 		if m != null:
-			if m.held:
+			if m.held or (crew.abed(id) != null and c.get("hurt", "") != id):
 				return false
 			if c.get("walk", false) != (m.doing == CrewWalk.WALK):
 				return false
@@ -214,17 +299,18 @@ func _ear(c: Dictionary) -> bool:
 
 func _movable(id: String) -> bool:
 	var m: CrewWalk.Man = crew.men.get(id)
-	return m != null and m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and not crew._news.get(id, false)
+	return m != null and m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and m.rest == null and not crew._news.get(id, false)
 
 
 func _can_meet(c: Dictionary, here: String) -> bool:
 	var where: String = here if c.room == "any" else c.room
 	for id in speakers(c):
-		if not _here(id):
+		if not _able(id, c):
 			return false
 		var rig: Node3D = body(id)
-		if CrewLife.room_at(rig.position) != where and not _movable(id):
-			return false
+		var m: CrewWalk.Man = crew.men.get(id)
+		if (CrewLife.room_at(rig.position) != where or (m != null and m.doing != CrewWalk.STAY)) and not _movable(id):
+			return false   # (he can't come, or he's only passing through)
 	return true
 
 
@@ -261,7 +347,7 @@ func _send(c: Dictionary, here: String) -> bool:
 			m.busy = true
 			dish = dish or m.meal != null or m.job != null or not m.via.is_empty()
 			lift = lift or m.deck != m.place.deck
-	_meet = {"chat": c, "where": where, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0) + (DISH_WAIT if dish else 0.0)}
+	_meet = {"chat": c, "where": where, "at": middle, "gone": 0.0, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0) + (DISH_WAIT if dish else 0.0)}
 	return true
 
 
@@ -289,7 +375,7 @@ func _go_on(delta: float) -> void:
 	var far := INF
 	for id in speakers(chat):
 		var rig: Node3D = body(id)
-		if rig == null or not _here(id):
+		if rig == null or not _able(id, chat):
 			_end()
 			return
 		far = minf(far, rig.position.distance_to(room._walk.pos))
@@ -353,6 +439,9 @@ func mark_heard(id: String) -> void:
 	if not Game.story.has("overheard"):
 		Game.story.overheard = {}
 	Game.story.overheard[id] = int(Game.story.overheard.get(id, 0)) + 1
+	if not Game.story.has("told"):
+		Game.story.told = {}
+	Game.story.told[id] = Game.turn
 
 
 ## One of them speaks: the box, his hum, his hands; the others look at him.
@@ -361,23 +450,27 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 	var m: CrewWalk.Man = crew.men.get(id)
 	var low: bool = crew.sitting(id) == 1 or (m == null and room._crew.has(id) and room._crew_height(id) < 1.5)
 	box.say(rig, id, text, 1.98 if rig is MessCook else (1.42 if low else (1.74 if rig.pose == "lean" else 1.86)))
+	var bed := crew.abed(id)
+	if bed != null:
+		box.spot = bed.head() + Vector3(0, 0.34, 0)
+	var mine := head_of(id)
 	var next := ""
 	for o in all:
 		var om: CrewWalk.Man = crew.men.get(o)
 		if o != id:
 			if next == "":
 				next = o
-			_look_over(o, rig.position + Vector3(0, 1.62, 0))
+			_look_over(o, mine)
 			if om != null and (om.look_in <= 0.0 or om.looks == Vector3.INF):
 				# (one of them is quicker to look round than the next)
-				crew.turn_to(om, rig.position, randf_range(0.05, 0.35) + (randf_range(0.0, 0.8) if om.look == Vector3.INF else 0.0))
+				crew.turn_to(om, mine - Vector3(0, 1.62, 0), randf_range(0.05, 0.35) + (randf_range(0.0, 0.8) if om.look == Vector3.INF else 0.0))
 			if om != null and crew.sitting(o) == 1:
 				crew.sit_quiet(om)
 	if next != "":
-		_look_over(id, body(next).position + Vector3(0, 1.62, 0))
+		_look_over(id, head_of(next))
 	if m != null:
 		if next != "":
-			crew.turn_to(m, body(next).position)
+			crew.turn_to(m, head_of(next) - Vector3(0, 1.62, 0))
 		if low:
 			crew.sit_talking(m)
 	if rig is MessCook:
@@ -387,6 +480,21 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 		var g := _move_for(text)
 		if g != "":
 			rig.gesture(g, 0.35)
+
+
+## Where his face is, near enough.
+func head_of(id: String) -> Vector3:
+	var bed := crew.abed(id)
+	return bed.head() if bed != null else body(id).position + Vector3(0, 1.62, 0)
+
+
+## You've woken him.
+func mumble(id: String) -> void:
+	if not _hi.over:
+		return
+	_greeted[id] = _clock
+	_greet_wait = GREET_GAP
+	_say(_hi, id, CrewChats.ASLEEP.pick_random(), [])
 
 
 func _look_over(id: String, at: Vector3) -> void:
@@ -427,6 +535,8 @@ func _greet(delta: float, here: String) -> void:
 	for id in CrewChats.GREET:
 		var rig: Node3D = body(id)
 		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id):
+			continue
+		if crew.abed(id) != null and crew.abed(id).asleep():
 			continue
 		var to := rig.position - you
 		var d := Vector2(to.x, to.z).length()
@@ -498,7 +608,7 @@ func _here_even_hurt(id: String) -> bool:
 ## His hello today: by how he is, then by how well he knows you.
 func hello(id: String) -> String:
 	if Game.cast_wounded(id):
-		return CrewChats.GREET_HURT.pick_random()
+		return (CrewChats.GREET_HURT if crew.abed(id) == null else CrewChats.GREET_BED).pick_random()
 	if Game.mourning() != "":
 		return CrewChats.GREET_SAD.pick_random()
 	var m: CrewWalk.Man = crew.men.get(id)
@@ -563,7 +673,7 @@ func _pick_up() -> void:
 	var c: Dictionary = _cut.chat
 	var from := int(_cut.from)
 	_cut = {}
-	var here := speakers(c).all(func(id): return body(id) != null and _here(id))
+	var here := speakers(c).all(func(id): return body(id) != null and _able(id, c))
 	if not here or from >= c.say.size():
 		chat = c
 		_heard = 0

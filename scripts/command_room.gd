@@ -1932,6 +1932,10 @@ func _interact() -> void:
 ## He stops what he's doing and turns to you. In the middle of a chat, it's
 ## the chat you've walked in on (v0.63).
 func _talk_to(id: String) -> void:
+	var bed := _roam.abed(id)
+	if bed != null and bed.asleep() and not Game.has_new_talk(id):
+		_chat.mumble(id)
+		return   # (let him sleep: he's on the next shift)
 	_roam.hold(id)
 	var said := _chat.cut_in(id)
 	if said.is_empty():
@@ -2045,14 +2049,14 @@ func _walk_look() -> void:
 			var rig: Node3D = _crew[id]
 			if not rig.visible:
 				continue
-			var tc := HubWalk.ray_cylinder(o, d, rig.global_position, 0.34, _crew_height(String(id)))
+			var tc := _ray_on(String(id), rig, _crew_height(String(id)), o, d)
 			if tc >= 0.0 and tc < best:
 				best = tc
 				_look_at = String(id)
 	for b in _bunkers:
 		if not (b.rig as Node3D).visible:
 			continue
-		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, _bunker_height(b))
+		var tb := _ray_on(String(b.id), b.rig, _bunker_height(b), o, d)
 		if tb >= 0.0 and tb < best:
 			best = tb
 			_look_at = "bunk:%s" % b.id
@@ -2077,6 +2081,20 @@ func _walk_look() -> void:
 		_look_at = mine[0]
 	_hud.tags.keep_off = _chat.on_screen(_camera)
 	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
+
+
+## How far along your view a clone is: on his feet, sitting, or in his bed.
+func _ray_on(id: String, rig: Node3D, high: float, o: Vector3, d: Vector3) -> float:
+	var bed := _roam.abed(id)
+	if bed != null:
+		return HubWalk.ray_cylinder(o, d, bed.middle() - Vector3(0, 0.15, 0), 0.65, 0.65)
+	return HubWalk.ray_cylinder(o, d, rig.global_position, 0.34, high)
+
+
+## Where his tag hangs.
+func _tag_at(id: String, rig: Node3D, high: float) -> Vector3:
+	var bed := _roam.abed(id)
+	return bed.head() + Vector3(0, 0.22, 0) if bed != null else rig.global_position + Vector3(0, high + 0.08, 0)
 
 
 func _gunship_at() -> Vector3:
@@ -2110,10 +2128,10 @@ func _make_tags() -> Array:
 		var hot := _look_at == String(id)
 		if not hot and (not by_who.has(id) or _chat.speaking(String(id))):
 			continue
-		out.append(_crew_tag(String(id), rig.global_position + Vector3(0, _crew_height(String(id)) + 0.08, 0), hot, by_who.get(id, {})))
+		out.append(_crew_tag(String(id), _tag_at(String(id), rig, _crew_height(String(id))), hot, by_who.get(id, {})))
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
-		out.append(_crew_tag(String(b.id), (b.rig as Node3D).global_position + Vector3(0, _bunker_height(b) + 0.08, 0), true, {}))
+		out.append(_crew_tag(String(b.id), _tag_at(String(b.id), b.rig, _bunker_height(b)), true, {}))
 	elif _look_at.begins_with("meal:"):
 		var tag := _dinner.tag(_look_at)
 		if not tag.is_empty():
@@ -2191,14 +2209,18 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	elif hot and Game.has_new_talk(id):
 		tag.sub = "Has something to say"
 		tag.amber = true
-	if hot:
+	var bed := _roam.abed(id)
+	if hot and bed != null and bed.asleep() and not tag.amber:
+		tag.sub = "Asleep"
+		tag["keys"] = [["E", "Wake him"]]
+	elif hot:
 		tag["keys"] = [["E", "Talk"]]
 		var desk := _desk_of(id)
 		if desk != "":
 			tag.keys.append(["F", desk])
 	if _chat.speaking(id):
 		# (his words are over his head: the tag goes on his chest)
-		tag.at = at - Vector3(0, 1.0, 0)
+		tag.at = at - Vector3(0, 1.0 if bed == null else 0.3, 0)
 		tag.lift = 0.0
 		tag.title = ""
 		tag.sub = ""

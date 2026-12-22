@@ -25,13 +25,13 @@ const HURT_GAIT := [0.85, 1.6]
 ## in, with his rifle (CrewRifle; Soi since v0.80.1, Cider before him).
 const MEN := {
 	"minks": {"gait": "officer", "pace": 1.12, "stands": ["walk/at_ease", "walk/folded", "gest/idle_neutral", "walk/chin"],
-		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7, "hangar": 0.5, "cockpit": 0.4}, "stay": [90.0, 200.0]},
+		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7, "hangar": 0.5, "cockpit": 0.4}, "stay": [90.0, 200.0], "wakeful": true},
 	"vale": {"gait": "stiff", "pace": 1.24, "stands": ["walk/at_ease", "walk/reading", "melee/idle"],
 		"rooms": {"war": 1.0}, "stay": [150.0, 300.0]},
 	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
 		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8, "hangar": 1.2}, "jobs": ["guitar", "stretch"], "stay": [60.0, 150.0], "watch": ["war", "hangar"]},
 	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
-		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true},
+		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true, "wakeful": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["walk/reading", "gest/idle_neutral", "melee/idle", "walk/chin"],
 		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5}, "stay": [70.0, 160.0]},
 	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy", "melee/look", "gest/idle_happy2", "walk/hips"],
@@ -70,7 +70,7 @@ static func jobs_at(life: Dictionary, place: Dictionary) -> Array:
 
 ## Every place a clone can go: {name, room, deck, at, face, kind}. kind is
 ## how he is there: "stand", "lean" (his back to a wall), "sit" (a bunk) or
-## "eat" (a mess bench). Some have work to do (`jobs`, and `work`: what he
+## "eat" (a mess bench), "bunk" and "cot" to lie down in (CrewRest). Some have work to do (`jobs`, and `work`: what he
 ## faces while he does it), and nobody goes there but to do it. Most of the
 ## seats and the reactor's places come from the rooms themselves (info.stops).
 static func places(hub: Dictionary, decks: Dictionary) -> Array:
@@ -93,14 +93,16 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["cards by the shelf", "bunk", -1.0, 11.55, -1.5, 12.6, "stand"],
 			["cards far side", "bunk", -2.45, 11.7, -1.5, 12.6, "stand"],
 			["the bunk lockers", "bunk", -3.3, 11.3, -3.13, 10.2, "stand"],
-			["the far bench", "bunk", -4.35, 12.35, -5.35, 12.75, "stand"],
-			["behind the far bench", "bunk", -6.45, 13.1, -5.35, 12.75, "stand"],
+			["the far bench", "bunk", -4.33, 12.15, -5.35, 12.75, "stand"],
+			["behind the far bench", "bunk", -6.53, 13.22, -5.35, 12.75, "stand"],
 			["the bunk by the post", "bunk", -5.1, RoomDressing.BUNK_Z.x + 0.98, -5.1, 13.0, "sit"],
 			["the back bunks", "bunk", -4.3, RoomDressing.BUNK_Z.y - 0.98, -4.3, 12.0, "sit"],
 			["the mirror", "lock", 5.55, 11.7, 7.0, 11.9, "stand"],
 			["the open lockers", "lock", 5.45, 14.08, 6.6, 14.5, "stand"],
 			["the bacta tank", "med", 3.95, 19.45, 4.75, 20.6, "stand"],
-			["the second bed", "med", 1.45, 18.3, 1.3, 19.7, "stand"],
+			["the second bed", "med", 0.5, 18.6, 0.8, 19.7, "stand"],
+			["the foot of the bed", "med", 2.65, 19.5, 1.6, 19.65, "stand"],
+			["the near bed's end", "med", 2.35, 18.6, 1.3, 19.65, "stand"],
 			["the medicine shelf", "med", 4.1, 18.0, 5.6, 18.4, "stand"],
 			["the medbay desk", "med", 3.2, 16.9, 4.6, 16.4, "stand"]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": annex(float(e[2]), float(e[3])),
@@ -112,6 +114,9 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 			["the broom", "mess", mess(-3.55, 13.0), mess(-4.6, 13.0), ["sweep"], mess(2.0, 13.0)],
 			["the back of the mess", "mess", mess(-1.0, 16.95), mess(-1.0, 14.0), ["dance", "stretch"]]]:
 		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": e[2], "face": e[3], "kind": "stand", "jobs": e[4], "work": e[5] if e.size() > 5 else e[3]})
+	for b in hub.get("beds", []):
+		out.append({"name": "bed %d" % out.size(), "room": b.room, "deck": "hub", "at": b.at, "face": b.face, "kind": "bunk" if b.room == "bunk" else "cot",
+			"bed": b.bed, "hat": b.hat, "pack": b.pack})
 	for s in hub.get("stops", []):
 		out.append({"name": "mess %d" % out.size(), "room": "mess", "deck": "hub", "at": s.at, "face": s.face, "kind": "eat" if s.kind == "eat" else "stand"})
 	var hangar: Dictionary = decks.get("hangar", {})

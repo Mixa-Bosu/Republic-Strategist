@@ -2360,7 +2360,7 @@ func _killed(t: Dictionary, planet_id: String) -> void:
 	if cid != "":
 		if not story.has("dead"):
 			story.dead = {}
-		story.dead[cid] = Time.get_unix_time_from_system()
+		story.dead[cid] = _now()
 	message.emit("KIA: %s fell on %s." % [t.name, place_name(planet_id)])
 	if sync_promotions and String(t.get("tracker_id", "")) != "":
 		write_promo_file()
@@ -2380,11 +2380,34 @@ func log_fight(t: Dictionary, planet_id: String, won: bool, kills: int, downed: 
 	if not t.has("battles"):
 		t.battles = []
 	t.battles.append({"p": place_name(planet_id), "won": won, "kills": kills, "hurt": downed, "at": _now()})
+	var f := _note_fight(place_name(planet_id), won)
+	var cid := String(t.get("cast", ""))
+	if cid != "":
+		f.men[cid] = kills
 	if t.battles.size() > 40:
 		# The oldest fights are only kept as numbers.
 		var past := record_of({"past": t.get("past", {}), "battles": [t.battles[0]]})
 		t.battles.pop_front()
 		t.past = past
+
+
+## The last fight anybody aboard was in, which is what they talk about in the
+## mess hall afterwards (v0.93, CrewMood): {turn, place, won, men: {story clone
+## id: his kills}, space: true}.
+const FIGHT_TALK := 2         # turns till they've talked it over
+
+func _note_fight(place: String, won: bool) -> Dictionary:
+	var f: Dictionary = story.get("fight", {})
+	if f.is_empty() or int(f.turn) != turn or String(f.place) != place or bool(f.won) != won:
+		f = {"turn": turn, "place": place, "won": won, "men": {}}
+		story.fight = f
+	return f
+
+
+## That fight, while it's still fresh, or {}.
+func last_fight() -> Dictionary:
+	var f: Dictionary = story.get("fight", {})
+	return f if not f.is_empty() and turn - int(f.turn) <= FIGHT_TALK else {}
 
 
 ## A clone's service in numbers: {first, fought, won, kills}.
@@ -2405,8 +2428,11 @@ func cast_dead(id: String) -> bool:
 	return story.get("dead", {}).has(id)
 
 
-## The others mourn a fallen story clone for two days (Casper, Dec 17).
-const MOURN_SECS := 48.0 * 3600.0
+## The others mourn a fallen story clone for a while (Casper, Dec 17: two days,
+## when the war ran in real time). v0.93: twelve turns. The war's clock hardly
+## moves in a turn, and his death was noted by the clock on the wall, so
+## nobody ever got over it.
+const MOURN_SECS := 12.0 * TICK_SECONDS
 
 
 ## The story clone the company is mourning right now, or "".
@@ -2827,6 +2853,10 @@ func load_data(data) -> bool:
 	for k in story.get("done", {}).keys():
 		if String(k).begins_with("winks_"):
 			story.done[String(k).replace("winks_", "chime_")] = true
+	# (deaths noted by the clock on the wall, before v0.93: long since mourned)
+	for k in story.get("dead", {}):
+		if float(story.dead[k]) > clock:
+			story.dead[k] = clock - MOURN_SECS
 	difficulty = data.get("difficulty", "warrior")
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
@@ -3619,6 +3649,7 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 		changed.emit()
 		return
 	var pname: String = planets[b.pid].name
+	_note_fight(pname, won).space = true
 	if b.kind == "relief":
 		_relief_over(b, won)
 		changed.emit()

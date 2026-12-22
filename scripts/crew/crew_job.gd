@@ -79,7 +79,7 @@ static func midway(w: CrewWalk, man: CrewWalk.Man, what: String) -> CrewJob:
 
 ## Is there anything here he could do?
 static func can(w: CrewWalk, man: CrewWalk.Man, what: String) -> bool:
-	if Game.cast_wounded(man.id) or (Game.mourning() != "" and what in CHEERFUL):
+	if w.hurt(man.id) or (Game.mourning() != "" and what in CHEERFUL):
 		return false
 	match what:
 		"sweep": return w.tools.has("broom")
@@ -192,6 +192,7 @@ func _start(k: int, midway := false) -> bool:
 		on_the_way = walk.go(m, walk.place_named(CrewLife.PILES[int(b.secs)]) if b.do == "go" else m.place)
 		return not on_the_way
 	afloor = kind in ["push_ups", "jacks"] and b.do in ["down", "work", "up"]
+	m.rig.lies_down(1.4 if afloor and kind == "push_ups" else 0.0)
 	_play(b, 0.0 if midway else float(b.blend))
 	match b.do:
 		"down", "work":
@@ -266,6 +267,7 @@ func clear() -> void:
 	if m.rig != null and is_instance_valid(m.rig):
 		m.rig.remove_meta("job")
 		m.rig.clip_speed(1.0)
+		m.rig.lies_down(0.0)
 
 
 # ---------------------------------------------------------------- at it

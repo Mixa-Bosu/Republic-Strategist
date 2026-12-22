@@ -45,6 +45,7 @@ var upright := false          # he's on his feet with nothing to lean on
 var swing := 0.0              # radians his shoulders are turned to his left (after something beside him)
 var dip := 0.0                # and tipped to his left
 var afloor := false           # he's down on the deck, or jumping: his boots go where his clip has them
+var lying: CrewRest           # he's in bed: that has the last word on him
 var over := 0.0               # metres high he lifts his boots: over a bench
 var loose := false            # his arms hang free, to swing as he turns
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
@@ -236,6 +237,10 @@ func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or _feet.is_empty() or delta <= 0.0:
 		return
+	if lying != null:
+		_fresh = true
+		lying.pose(sk, self, delta)
+		return
 	var me := rig.global_transform
 	if _fresh:
 		_was = me
@@ -283,6 +288,10 @@ func worn(thing: Node3D, part: String) -> Transform3D:
 ## The same for his helmet before it's a thing by itself: the foot of it.
 func worn_shape(_part: String) -> Transform3D:
 	return head * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0.0))
+
+
+func chest_bone() -> int:
+	return _neck[0][0] if not _neck.is_empty() else -1
 
 
 static func _yaw(b: Basis) -> float:

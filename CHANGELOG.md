@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.93 (Dec 22): They feel how the war goes
+The last step of the walking clones (Casper: "Build it as drafted"), and his note that they "rotate shifts as we need 3 people awake at all times".
+- **After a win the mess hall fills up,** six men at a time instead of two, and they talk about the fight by name: who tripped over which droid, who made the hole. After a loss they keep to the bunks and say less. A battle in space has its own chat, down in the hangar.
+- **A wounded man lies in the medbay** till he's healed. He limps there by himself, his helmet and his rifle on the deck beside him. His mates look in on him, and you can talk to him as he lies there. If the table's taken he has a bunk.
+- **Two at a time sleep in the bunks,** helmet and pack beside them, everybody but Minks and Uro in turn. Press E and he mumbles that it isn't his shift. A man with something to tell you gets up for it.
+- **After a death** fewer of them walk about, nobody jokes, and the few things they say are about him.
+- **Aboard the Bastion,** before the first mission, they walk about too, and trade stories about Minks: the bridge, the tank, the grenade. Chime asks him about them.
+- **21 new chats** (62 now), each with its own answers when you walk in on it. Most of them pick whoever was in the fight, whoever stayed home and whoever is hurt.
+- **You hear about twice as many chats.** They used to arrange to meet in a room you had just left, and nobody said a word till they'd given up. Now they meet where you are, and drop it when you go.
+- **Fixed: the crew never stopped mourning.** A death was noted by the clock on the wall and compared with the war's own clock, so it stayed fresh for ever. They mourn for twelve turns now, and old saves are put right.
+- **Fixed:** a man on the floor lost his head when you looked straight down at him.
+- For other code: `CrewRest` (a man in bed), `CrewMood` (what the day does to them), `Game.last_fight()`, `roles` and `when` in `CrewChats`, `info.beds` in the room dressing, `CrewWalk.abed(id)`, `TrooperRig.lies_down`.
+- Checked: twelve minutes aboard in each mood, a wounded man from the fight to his bed and out of it again, every chat with every answer, the dinner rush, the jobs, both lifts, a mission and back, and the hub test.
 ## v0.92 (Dec 22): Perks, Casper's notes
 Casper: "Medic and spotter are a tad broken", Forward Observer "1 or 2 hits could be better", Range Finder "seems a bit crazy", "Signallers direct line feels a bit too similar to spotters", "Pilot maybe make the strafing runs a bit weak". And on changing a perk later: "Credits and they go down a rank".
 - **Medic, Not on My Watch:** only the first clone to go down in a battle is stable at once. Everybody else bleeds as usual. Deep Pouches is one more medkit, not two.

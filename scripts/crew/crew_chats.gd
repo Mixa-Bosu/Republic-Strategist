@@ -12,7 +12,13 @@ extends RefCounted
 ##   cut           what they say when you walk in on it, in the dialogue box
 ##   you           your answers: [reply, what they say to that, friendship]
 ##   again         the second time you cut in on it
-##   when          "mourn" only after a death, "win" only after a won battle
+##   when          only while that's how things are (CrewMood.tags): "mourn"
+##                 after a death, "win", "loss" (and "space_win", "space_loss")
+##                 after a fight, "hurt" while a man's in the medbay, "bastion"
+##                 before the first mission
+##   roles         names in `say` that stand for whoever fits (CrewTalk.fill_in):
+##                 "vet" was in that fight, "home" wasn't, "hurt" is the man in
+##                 bed, "mate" is anybody
 ##   walk          true: they have it on the way somewhere
 ##   soon          true: one of the first you'll hear
 ## Nobody says a name you haven't learned yet: CrewTalk checks that itself.
@@ -197,6 +203,93 @@ const CHATS := [
 		"cut": ["pike|Commander. Are you hurt?", "sully|He's all right, sir. I've got him."],
 		"you": [["\"Marker's right, Cider.\"", ["pike|...Sir. Thank you, sir.", "sully|I'm never right. He must be."], 2], ["\"I'll come back later.\"", ["sully|I'll stay with him, sir."], 0]],
 		"again": "sully|Still with him, sir."},
+	{"id": "roll_call", "room": "war", "when": "mourn", "say": ["uro|I called {dead} at roll this morning. Habit.", "minks|What did they do?", "uro|Somebody said \"here\".", "minks|Who?", "uro|All of them, sir."],
+		"cut": ["uro|Commander. We were on the morning's roll.", "minks|Full house, sir. As good as."],
+		"you": [["\"Read it to me.\"", ["uro|Yes, sir. All of it?", "minks|All of it, Uro."], 2], ["\"Carry on, Captain.\"", ["uro|Sir."], 0]],
+		"again": "minks|Same names, sir. Every morning."},
+	{"id": "said_by_now", "room": "any", "when": "mourn", "roles": {"a": "mate", "b": "mate"}, "say": ["a|{dead} would've said something by now.", "b|He would.", "a|What, d'you think?", "b|...Something better than this."],
+		"cut": ["a|Sir. We were just talking about {dead}.", "b|Trying to, sir."],
+		"you": [["\"Tell me about him.\"", ["b|He'd have hated that, sir.", "a|He'd have loved it. Sit down, sir."], 2], ["\"I miss him too.\"", ["a|Yes, sir.", "b|...Thank you, sir."], 1]],
+		"again": "a|Still nothing better, sir."},
+	# Back from a fight (v0.93). They tell it once each.
+	{"id": "win_fell", "room": "mess", "when": "win", "roles": {"a": "vet", "b": "mate"}, "say": ["a|Did you see me back there, on {place}?", "b|I heard you fell over a droid.", "a|It was already down.", "b|So were you."],
+		"cut": ["a|Sir! I was just telling him how I took cover.", "b|Behind a droid he'd tripped on, sir."],
+		"you": [["\"I saw it. Very brave.\"", ["a|See? Brave.", "b|He said it with a straight face too. Well done, sir."], 1], ["\"Is the droid all right?\"", ["b|Better than his knee, sir.", "a|It's a flesh knee. I mean wound."], 1]],
+		"again": "b|He's up to three droids now, sir."},
+	{"id": "win_hole", "room": "any", "when": "win", "roles": {"a": "home", "b": "vet"}, "say": ["a|So? What was {place} like?", "b|It's got a hole in it now.", "a|Did you make the hole?", "b|...I was near the hole."],
+		"cut": ["a|Commander! He's telling me about {place}.", "b|Just the scenery, sir."],
+		"you": [["\"It was a good hole.\"", ["b|Thank you, sir. I thought so.", "a|So you DID make it."], 1], ["\"Next time you're coming along.\"", ["a|Me? Sir! Yes, sir!", "b|Bring a shovel."], 1]],
+		"again": "b|The hole's got bigger, sir. In the story."},
+	{"id": "win_score", "room": "mess", "when": "win", "roles": {"a": "vet", "b": "vet"}, "say": ["a|How many did you get?", "b|Nine.", "a|I counted four.", "b|You were counting mine?", "a|I'd run out of mine."],
+		"cut": ["b|Sir. A question of numbers, sir.", "a|His are wrong, sir."],
+		"you": [["\"The log says five.\"", ["b|Five! Ha! ...Wait.", "a|That's still not nine."], 1], ["\"We won. That's one.\"", ["a|...Fair, sir.", "b|One each, then."], 0]],
+		"again": "a|He's on eleven now, sir."},
+	{"id": "win_stew", "room": "mess", "when": "win", "roles": {"a": "vet"}, "say": ["stew|Congratulations on your victory. I have made stew.", "a|You always make stew.", "stew|It is victory stew.", "a|What's different about it?", "stew|I said congratulations."],
+		"cut": ["stew|Sir. Congratulations on your victory. I have made stew.", "a|It's the same stew, sir."],
+		"you": [["\"A bowl of victory, please.\"", ["stew|Roger roger. It is hot victory.", "a|...Now I want one."], 1], ["\"What do we get if we lose?\"", ["stew|Stew.", "a|Told you, sir."], 0]],
+		"again": "stew|There is still victory left, sir."},
+	{"id": "win_count", "room": "war", "when": "win", "say": ["uro|They're back aboard, sir. I counted them.", "minks|And?", "uro|Twice.", "minks|So did I."],
+		"cut": ["uro|Commander. Company's back aboard.", "minks|We've counted, sir. Both of us. He won't say so."],
+		"you": [["\"So did I.\"", ["minks|Three times, then.", "uro|Then I'd say they're here, sir."], 2], ["\"Tell them well done.\"", ["uro|I'll tell them they were adequate, sir. They'll know."], 1]],
+		"again": "uro|Three times now, sir."},
+	{"id": "last_turn", "room": "hangar", "when": "space_win", "say": ["hunker|Did you feel that last turn?", "torque|I felt my breakfast.", "hunker|That was a GOOD turn.", "torque|It was a good breakfast."],
+		"cut": ["hunker|Commander! Tell him that was a good turn.", "torque|Tell him what a floor is for, sir."],
+		"you": [["\"It was a very good turn.\"", ["hunker|HA! Commander says!", "torque|You were holding on to the table, sir. I saw."], 1], ["\"Warn us next time.\"", ["hunker|I said \"hold on\", sir! ...Afterwards."], 0]],
+		"again": "torque|He's drawn a picture of the turn, sir."},
+	{"id": "loss_next", "room": "bunk", "when": "loss", "roles": {"a": "vet", "b": "mate"}, "say": ["a|We should have held {place}.", "b|You came back. Start there.", "a|...Yeah.", "b|And eat something."],
+		"cut": ["a|Sir. About {place}, sir. I...", "b|He's all right, sir. He just needs a minute."],
+		"you": [["\"That one's on me, not you.\"", ["a|...No, sir. But thank you.", "b|Go and eat, both of you."], 2], ["\"We'll go back.\"", ["a|Yes, sir. Say when.", "b|After dinner."], 1]],
+		"again": "b|He ate, sir. Half of it."},
+	{"id": "loss_quiet", "room": "war", "when": "loss", "say": ["uro|The lads are quiet, sir.", "minks|Let them be quiet today.", "uro|And tomorrow?", "minks|Tomorrow we're loud."],
+		"cut": ["minks|Sir. We were talking about tomorrow.", "uro|Not about {place}, sir. That's done."],
+		"you": [["\"What did we do wrong?\"", ["minks|Ask me in an hour, sir. I'll have a list.", "uro|He's got a list already."], 1], ["\"Tomorrow, then.\"", ["minks|Good man. ...Sir.", "uro|I'll have them ready."], 1]],
+		"again": "uro|Still today, sir."},
+	{"id": "loss_stew", "room": "mess", "when": "loss", "roles": {"a": "vet"}, "say": ["stew|I am told that you lost.", "a|Careful, clanker.", "stew|I have given you extra.", "a|...Thanks."],
+		"cut": ["a|Nothing, sir. The clanker's being nice. It's horrible.", "stew|I have given him extra, sir."],
+		"you": [["\"Give them all extra.\"", ["stew|Roger roger. I have already done so.", "a|...He's all right, sir. Don't tell him."], 2], ["\"At ease, both of you.\"", ["a|Sir.", "stew|I do not have that setting."], 0]],
+		"again": "stew|He finished it, sir."},
+	{"id": "pulled_left", "room": "hangar", "when": "space_loss", "say": ["hunker|She kept pulling to the left.", "torque|She's got a hole in her left.", "hunker|...That'd do it.", "torque|Hand me the big spanner. We'll close it."],
+		"cut": ["torque|She'll fly, sir. Give me a day.", "hunker|Not her fault, sir. Not his either."],
+		"you": [["\"Not yours either, Hunker.\"", ["hunker|...Appreciate it, Commander.", "torque|He's been saying sorry to the ship, sir."], 2], ["\"Can you fix it?\"", ["torque|I can fix anything but him, sir."], 0]],
+		"again": "hunker|Still a hole, sir. Smaller."},
+	# A mate in the medbay.
+	{"id": "hurt_visit", "room": "med", "when": "hurt", "roles": {"a": "mate", "b": "hurt"}, "say": ["a|You look terrible.", "b|You should see the droid.", "a|I did. It looks fine.", "b|...Get out."],
+		"cut": ["a|Just cheering him up, sir.", "b|He isn't, sir."],
+		"you": [["\"You look fine to me.\"", ["b|Thank you, sir. See? Fine.", "a|He's being polite. You look terrible."], 1], ["\"Rest. That's an order.\"", ["b|Yes, sir. Him too? Somewhere else?", "a|I'm resting. This is me resting."], 1]],
+		"again": "b|He won't leave, sir."},
+	{"id": "hurt_dinner", "room": "med", "when": "hurt", "roles": {"a": "mate", "b": "hurt"}, "say": ["a|I brought you some stew.", "b|Did you? Where is it?", "a|...It's a long corridor.", "b|How was it?", "a|It was stew."],
+		"cut": ["b|Sir. He's eaten my dinner, sir.", "a|I carried it most of the way, sir."],
+		"you": [["\"I'll have some sent up.\"", ["b|You're a good man, sir.", "a|I could carry it."], 2], ["\"Go and get him another.\"", ["a|Yes, sir. Straight back, sir.", "b|I'll never see it, sir."], 1]],
+		"again": "b|That's two dinners now, sir."},
+	{"id": "hurt_bunk", "room": "med", "when": "hurt", "roles": {"a": "mate", "b": "hurt"}, "say": ["b|Is my bunk still there?", "a|We kept it for you.", "b|Nobody's sleeping in it?", "a|...Nobody's in it now."],
+		"cut": ["b|Sir, they've been in my bunk.", "a|We kept it warm, sir."],
+		"you": [["\"It'll be yours again soon.\"", ["b|Thank you, sir.", "a|I'll take my boots out of it."], 1], ["\"You've got the best bed aboard.\"", ["b|It's a table, sir.", "a|It's got a lamp."], 0]],
+		"again": "a|His pillow's better than mine, sir. That's all I'll say."},
+	{"id": "hurt_orders", "room": "med", "when": "hurt", "roles": {"b": "hurt"}, "say": ["b|Can I get up yet?", "pike|No.", "b|Can I sit up?", "pike|You can blink."],
+		"cut": ["b|Sir! Tell him I can get up.", "pike|He can blink, sir. We've agreed on blinking."],
+		"you": [["\"Do as the medic says.\"", ["pike|Thank you, sir.", "b|*blinks*"], 1], ["\"How is he?\"", ["pike|Complaining. That's a good sign, sir.", "b|I can hear you."], 1]],
+		"again": "pike|Up to two blinks, sir."},
+	# Aboard the Bastion, before the first mission: what they say about Minks.
+	{"id": "minks_bridge", "room": "any", "when": "bastion", "soon": true, "say": ["finch|Did you hear about Minks and the bridge? Held it two days. On his own!", "crowe|It was a footbridge.", "finch|Still a bridge!", "crowe|Over a pond, Finch."],
+		"cut": ["finch|Commander! Did you hear about Minks and the bridge?", "crowe|It was a pond, sir."],
+		"you": [["\"Two days is two days.\"", ["finch|That's what I said, sir!", "crowe|It was a nice pond, I'm told."], 1], ["\"I'll ask him.\"", ["finch|Oh. No. Don't do that, sir.", "crowe|Please do that, sir."], 0]],
+		"again": "finch|It's three days now, sir."},
+	{"id": "minks_tank", "room": "any", "when": "bastion", "say": ["starrs|Is it true Minks stared down a tank?", "rook|No.", "starrs|I knew it.", "rook|He just stood there. Tank left."],
+		"cut": ["starrs|Sir. We were talking about Commander Minks and the tank.", "rook|Tank's fault."],
+		"you": [["\"Were you there, Rook?\"", ["rook|Behind him.", "starrs|How far behind?", "rook|...Far."], 1], ["\"I believe it.\"", ["starrs|So do I, sir. That's what worries me."], 1]],
+		"again": "rook|Tank still hasn't come back."},
+	{"id": "minks_medals", "room": "war", "when": "bastion", "say": ["vale|Commander Minks has eleven commendations.", "tessek|Twelve.", "vale|My records say eleven.", "tessek|He gave one back."],
+		"cut": ["vale|Commander. I am correcting a record.", "tessek|He's arguing with it, sir."],
+		"you": [["\"Why did he give it back?\"", ["tessek|Said it was for the wrong man, sir.", "vale|There is no form for that. I have looked."], 1], ["\"Write down twelve.\"", ["vale|Then it is wrong by one, sir. ...Very well. In pencil."], 0]],
+		"again": "vale|Eleven and one half, sir. We have compromised."},
+	{"id": "minks_grenade", "room": "med", "when": "bastion", "say": ["sully|Did you know Minks once caught a grenade and threw it back?", "pike|It was a dud, Marker.", "sully|He didn't know that!", "pike|...No. He didn't."],
+		"cut": ["sully|Commander! Did you know Minks once caught a grenade?", "pike|I treated his hand, sir. It was a bruise."],
+		"you": [["\"Good catch.\"", ["sully|That's what I said!", "pike|That's what HE said, sir. With a cast on."], 1], ["\"Nobody try that.\"", ["pike|Thank you, sir.", "sully|...I've been practising with a ball."], 0]],
+		"again": "sully|I've got one about his boots too, sir."},
+	{"id": "minks_asked", "room": "war", "when": "bastion", "say": ["chime|Sir? Is the one about the bridge true?", "minks|No.", "chime|What about the tank?", "minks|...Which tank?"],
+		"cut": ["chime|Sir! I was asking the Commander about the tank.", "minks|There were several, sir."],
+		"you": [["\"How many tanks, Minks?\"", ["minks|I didn't count tanks, sir. I counted men.", "chime|...Wow."], 2], ["\"Leave him alone, Chime.\"", ["chime|Yes, sir. Sorry, sir.", "minks|He's all right, sir. Keeps the stories short."], 0]],
+		"again": "minks|He's on to the speeder, sir."},
 ]
 
 ## When they start again after you've gone: whoever was talking says one.
@@ -241,4 +334,7 @@ const AT_WORK := {
 }
 const CAUGHT := ["...", "...You saw nothing, sir.", "I was stretching, sir.", "How long have you been standing there, sir?", "Checking the floor, sir. It's... solid."]
 const GREET_HURT := ["Ngh. Sir.", "Still standing, sir. Mostly.", "Only hurts when I salute, sir."]
+const GREET_BED := ["Sir. I'd get up, but he's watching.", "Ngh. Sir. Comfiest table aboard.", "Commander. Only hurts when I laugh, so don't, sir."]
 const GREET_SAD := ["Sir.", "...Commander.", "...Sir."]
+## You've woken him (CrewRest).
+const ASLEEP := ["...five more minutes, sir.", "Mmf. 'S not my shift, sir.", "...I'm up. I'm up. ...Mm.", "Is it droids? ...No? ...Night, sir."]

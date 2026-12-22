@@ -458,6 +458,14 @@ func worn_at(thing: Node3D, part: String) -> Transform3D:
 	return bone_moved("head" if part == "helmet" else "chest") * Transform3D(Basis.IDENTITY, thing.get_meta("off"))
 
 
+## Godot looks for his meshes where they'd be if he stood up straight, and
+## leaves out what isn't in the picture there: a man flat on his back loses his
+## head when you look down at him. `metres` is how far off they may be.
+func lies_down(metres: float) -> void:
+	for mi in _model.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).extra_cull_margin = metres
+
+
 ## From his model as it stands at rest to where a bone has carried it (world).
 func bone_moved(key: String) -> Transform3D:
 	if _sk == null or not _bone.has(key):

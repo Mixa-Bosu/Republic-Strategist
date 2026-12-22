@@ -1191,6 +1191,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(MED_X.x + 0.62, 0, 17.98))), Vector3(0.4, 0, 0.4))
 	ShipKit.prop(root, "surgery", "Table", beds[1], PI / 2.0)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, beds[1])), Vector3(2.0, 0, 0.86))
+	# (its head end is towards the window)
+	_bed(info, _xf(pivot, Transform3D(Basis(Vector3.UP, PI), beds[1])), "med", Vector3(0.1, 1.0, 0.0), Vector3(-0.35, 0, 0.8), Vector3(0.78, 0, 0.12), Vector3(0.8, 0, -0.3))
 	var rig := EnvProps.scene_part("props/ship/surgery.glb", "Rig")
 	if rig:
 		root.add_child(rig)
@@ -1470,6 +1472,17 @@ static func _bunk(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ya
 	for k in 4:
 		_box(b, Vector3(0.3, 0.03, 0.05), Vector3(-0.93, 0.55 + k * 0.32, 0.5), Models.mat(Color("8f979f"), 0.6, 0.4))
 	_solid(info, _xf(pivot, b.transform), Vector3(2.2, 0, 1.0))
+	# Room for a man on the lower mattress, his helmet and his pack beside it.
+	_bed(info, _xf(pivot, b.transform), "bunk", Vector3(0.22, 0.41, 0.02), Vector3(-0.1, 0, 0.48), Vector3(0.68, 0, 0.66), Vector3(0.24, 0, 0.7))
+
+
+## A bed somebody can lie in (CrewRest): `mid` is the middle of its mattress,
+## its pillow towards x+, `at` where he sits down on it (or stands by it), all
+## in the bed's own frame.
+static func _bed(info: Dictionary, x: Transform3D, room: String, mid: Vector3, at: Vector3, hat: Vector3, pack: Vector3) -> void:
+	if not info.has("beds"):
+		info.beds = []
+	info.beds.append({"room": room, "at": x * at, "face": x * (at + Vector3(0, 0, 2.0)), "bed": x * Transform3D(Basis.IDENTITY, mid), "hat": x * hat, "pack": x * pack})
 
 
 ## The lab's yellow tank as a bacta tank: white casing, blue-green liquid.

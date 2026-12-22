@@ -20,6 +20,7 @@ var line: Speech
 var t := 0.0
 var over := true              # nothing to say
 var tall := 1.85
+var spot := Vector3.INF       # where it hangs, for a man who isn't upright
 var _text := ""
 var _dots := false
 var _root: Control
@@ -82,6 +83,7 @@ func say(his: Node3D, who: String, text: String, high := 1.85) -> void:
 	hush()
 	rig = his
 	tall = high
+	spot = Vector3.INF
 	t = 0.0
 	over = false
 	var info := Cast.info(who)
@@ -126,7 +128,7 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 	if t >= stay:
 		hush()
 		return
-	var head := rig.global_position + Vector3(0, tall + 0.05, 0)
+	var head := rig.global_position + Vector3(0, tall + 0.05, 0) if spot == Vector3.INF else spot
 	var far := eye.distance_to(head)
 	visible = rig.is_visible_in_tree() and far < FAR
 	if not visible:
