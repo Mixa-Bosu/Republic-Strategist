@@ -1529,7 +1529,7 @@ func _build_bunkers() -> void:
 	# is locked, so he rests in the bunk room like the others.
 	var duty: Dictionary = (_decks.get("hangar", {}) as Dictionary).get("duty", {})
 	Cast.posted.clear()
-	if not duty.is_empty() and not lift_locked():
+	if not duty.is_empty() and not lift_locked() and not Game.cast_dead(String(duty.who)):
 		spots = spots.filter(func(sp): return String(sp.get("who", "")) != String(duty.who))
 		spots.append(duty)
 		Cast.posted[String(duty.who)] = String(duty.room)
@@ -1545,9 +1545,9 @@ func _build_bunkers() -> void:
 	for sp in spots:
 		var id := String(sp.get("who", ""))
 		var ci := Cast.info(id)
-		if ci.is_empty():
+		if ci.is_empty() or Game.cast_dead(id):
 			continue
-		var t := {}
+		var t: Dictionary = Game.cast_trooper(id)
 		if ci.has("joins"):
 			t = _bunk_joiner(String(ci.joins))
 			if t.is_empty():

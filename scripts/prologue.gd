@@ -204,6 +204,32 @@ static func sync_roster() -> void:
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
 
 
+## Lt Looker's team reports for duty (Casper, Dec 22: Crowe, Plasma, Starrs,
+## Finch and Looker are [CK]): from here on they're troopers like Soi and
+## Cider, aboard the Mixoo-1, or the first ship with room for them. Once per
+## campaign: whoever falls stays fallen.
+static func second_team() -> void:
+	if Game.flags.has("lookers_team") or Game.phase != "campaign" or active():
+		return
+	var ships: Array = [Game.mixoo_ship()] + Game.armies.filter(func(a): return a.faction == Game.REPUBLIC)
+	ships = ships.filter(func(a): return not a.is_empty())
+	if ships.is_empty():
+		return
+	var men := []
+	for c in Cast.LOOKERS_TEAM:
+		var t := {"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role, "cast": c.id}
+		if c.has("cls"):
+			t.cls = c.cls
+		men.append(t)
+	var roomy := ships.filter(func(a): return Game.army_size(a) + men.size() <= Game.ship_capacity(a))
+	var ship: Dictionary = ships[0] if roomy.is_empty() else roomy[0]
+	var squad := {"name": "Looker's team", "troopers": men}
+	Game._tag(squad)
+	ship.squads.append(squad)
+	Game.flags["lookers_team"] = true
+	Game._log("Lt Looker's team is ready for missions: Looker, Starrs, Finch, Plasma and Crowe, aboard %s." % ship.name, "team_ready", {"ship": ship.name})
+
+
 ## After a load: a campaign that is already past the resupply (every save from
 ## before v0.40 too) has the paint.
 static func sync_paint() -> void:
@@ -340,6 +366,7 @@ static func begin_war() -> void:
 		if r.get("ship", "") != "":
 			r.erase("hull")   # the Steadfast's yard crews patch everyone up
 	Game.prologue = {}
+	second_team()
 	ChipStory.start()   # Cider's full scan comes next (v0.51)
 	var now := Game._now()
 	Game.next_tick_at = now + Game.TICK_SECONDS

@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.90 (Dec 22): Lt Looker's team
+Casper on whether Crowe, Plasma, Starrs, Finch and Looker can die: "CK". So they live on the ship, they go on missions, and whoever falls is gone from the hub with his story unfinished.
+- **A second team.** Once Anaxes is free, Lt Looker radios in: his team is ready for missions. Looker (BARC), Cpl Starrs (signaller), Cpl Finch (spotter), Pte Plasma (medic) and Pte Crowe (infantry), each in his own paint. Send them where you like, promote them, change their kit. Finch, Starrs and Looker have perks for you to pick straight away.
+- **If one of them dies** he's gone from the ship: his bunk, his bench in the lockers or his desk in the reactor room stays empty, the others mourn him, and his handbook turns up in his locker.
+- **The Mixoo-1 has 12 berths** instead of 8, so they fit beside Soi's team.
+- Campaigns that are past Anaxes get the team on loading, aboard the Mixoo-1 or the first ship with room.
+- For other code: `Cast.LOOKERS_TEAM`, `Prologue.second_team()`. `Cast.info(id).tag` is there for everyone now.
+- Checked: when they report, their paint and classes, one falling and one wounded, an older campaign with a full Mixoo-1.
+- Casper's eye: their numbers and Looker's class are my picks. Vale is a [CK] too, but he still stays at the research table and goes on no missions.
+
 ## v0.89.2 (Dec 22): The escort mission counts its shots right again
 - Since the new perks (v0.88), every shot in the escort mission was worked out wrong: the scientist's perks were in the wrong form, so perks in the whole fight failed quietly. Fixed. The rescue mission was fine.
 - Checked: twelve escort and rescue missions without pictures and one of each with, no faults.

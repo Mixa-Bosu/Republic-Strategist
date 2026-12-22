@@ -156,7 +156,7 @@ func open(char_id: String, where := "") -> void:
 		# Wounded: still around, and he'll tell you all about it.
 		var lines: Array = Talks.HURT.get(char_id, Talks.HURT_ANY)
 		_talk = {"id": "chat", "title": "Wounded", "nodes": {"start": {"say": lines,
-			"opts": [["\"Get some rest. That's an order.\"", "", 1], ["\"Pike will patch you up.\"" if char_id != "pike" else "\"Physician, heal thyself.\"", "", 0]]}}}
+			"opts": [["\"Get some rest. That's an order.\"", "", 1], ["\"Cider will patch you up.\"" if char_id != "pike" else "\"Physician, heal thyself.\"", "", 0]]}}}
 	elif char_id == "minks" and Game.unmourned() != "":
 		var gone := Cast.info(Game.unmourned())
 		_talk = {"id": "mourn_" + Game.unmourned(), "title": "One of ours", "nodes": Talks.memorial(String(gone.name), String(gone.short))}

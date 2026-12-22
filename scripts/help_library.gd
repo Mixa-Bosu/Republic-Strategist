@@ -13,6 +13,7 @@ const TOPICS := [
 		"[b]Taking back the sky[/b]: talk to Sgt Hunker and the Mixoo-1 goes up to meet the Steadfast. He talks you through your first space battle, one tip at a time. Do what a tip says or press Got it for the next one. It runs ten times faster than a real space battle, so it is over in about five minutes, and your ships can't be lost in it.",
 		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from Hunker's call on the comlink with a detachment, let Hunker roll it, or strip her.",
 		"[b]Holding Anaxes[/b]: then the Separatists notice. A fleet gathers at their nearest world and comes back for Anaxes in four turns. Build something in Anaxes' orbit slots (satellites, a minefield) and look over its defence plan, then hold the orbit with Hunker's tips on screen. Once they're beaten, Anaxes is free and the war begins.",
+		"[b]Lt Looker's team[/b] reports for duty then: Looker, Starrs, Finch, Plasma and Crowe, aboard the Mixoo-1. They go on missions like Cpl Soi's team does.",
 	]],
 	["The chip and the hunt", "Cider's full scan, patrols, the lead", [
 		"Once the war begins, the line in the bottom left corner follows the chip story. First [b]Cider's full scan[/b]: talk to him and the Mixoo-1's med bay takes every watt she has for two turns. She can't leave her world and her med bay heals nobody else until it's done.",
@@ -113,7 +114,7 @@ const TOPICS := [
 		"In the lockers, pick a clone. The callouts round him change his helmet, armour, paint, pauldron and backpack. The [b]Kit[/b] tab has every other part, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
 		"Each company in the lockers' list has a [b]Regiment[/b] button that goes through the armour you have. On Auto a clone wears the regiment named in his tracker unit (\"77th\", \"496\", \"38th\"), or plain armour. If that regiment is one you haven't met, he wears the 77th's version of the same kit until you do; nothing you picked for him is lost.",
 		"The story clones of Dawnbreaker Company wear the 77th's armour in their own paint, whatever you have unlocked. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
-		"[b]Who can die.[/b] Most of your clones can. Commander Minks, Lt. Rook, Sgt Hunker, Pte Chime and Capt Uro can't: they stay on the ship and only join certain missions. If one of them goes down he's knocked out, and he's back on his feet when the fight is over.",
+		"[b]Who can die.[/b] Most of your clones can. Commander Minks, Lt. Rook, Sgt Hunker, Pte Chime and Capt Uro can't: they stay on the ship and only join certain missions. If one of them goes down he's knocked out, and he's back on his feet when the fight is over. Everyone else you know aboard is gone from the ship if he falls.",
 	]],
 	["High Command", "Directives from Cross and Tallis", [
 		"Two Republic High Command liaisons call in by holo-call: [color=#d64545]General Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals). They aren't part of Dawnbreaker Company, so they never stand in the hub.",

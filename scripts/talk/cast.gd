@@ -17,7 +17,7 @@ extends RefCounted
 ## "tag" (Casper, Dec 20): "C" = lives in the hub, can't be killed, and only
 ## comes on the missions in ALONG. "CK" = hub and missions; if he dies he
 ## leaves the hub and his story stays unfinished. "N" = no story of his own,
-## can go on missions. No tag: Casper hasn't said yet.
+## can go on missions.
 
 const CAST := {
 	"minks": {"tag": "C", "name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
@@ -110,7 +110,10 @@ const GUESTS := {
 ## The rest of the 77th's named clones (Casper, Dec 20: "replace the
 ## unassigned troopers in the room with the rest of the named from the 77th").
 ## They rest in the bunk room behind the side door; they're not in the story
-## menu and have no talks yet (Casper writes their stories). "joins" = the
+## menu and have no talks yet (Casper writes their stories). Crowe, Plasma,
+## Starrs, Finch and Looker are [CK] (Casper, Dec 22): once Anaxes is free
+## they're a team you can send (LOOKERS_TEAM), and whoever falls is gone from
+## the ship. "joins" = the
 ## number of the trooper who is him: he only shows once that trooper has
 ## arrived (Halves and Dumpling come with the Steadfast, still under their
 ## old names Vulpes and Husk in the army) and is gone if that trooper falls.
@@ -122,26 +125,26 @@ const GUESTS := {
 const BUNK := {
 	# Pte Crowe (approved Dec 20): crow-black folded wings on both bells,
 	# crow-black lower legs and mouth plate.
-	"crowe": {"name": "Private Crowe", "short": "Pte Crowe", "rank": "private", "role": "Rifleman",
+	"crowe": {"tag": "CK", "name": "Private Crowe", "short": "Pte Crowe", "rank": "private", "role": "Rifleman",
 		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {"hair": "clone_hair_irok", "face": "fhair1_reference"}},
 	# Medic Plasma (xVelken's sheet, v1 Dec 20): blue-grey and gold split
 	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
 	# given yet.
-	"plasma": {"name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
+	"plasma": {"tag": "CK", "name": "Private Plasma", "short": "Pte Plasma", "rank": "private", "role": "Medic",
 		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {"hair": "hair_long2"}},
 	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
 	# triangle, and the comm box with Gree's aerial on his back (Casper, Dec
 	# 22; the arm antenna he had went to Uro).
-	"starrs": {"name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
+	"starrs": {"tag": "CK", "name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
 		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true, "hair": "hair_gree", "face": "fhair2_reference"}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
-	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
+	"finch": {"tag": "CK", "name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
 	# Lt Looker (Casper, Dec 20): Hagen's officer look with his kama, no
 	# pauldron or strap. Since Dec 22 he has the antenna, and Uro the sun
 	# visor and helmet comms ("lets make Uro have the visor and helmet comms
 	# and looker have the antenna").
-	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
+	"looker": {"tag": "CK", "name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
 		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "range": "up", "hair": "hair_slick", "face": "fhair_goatee"}},
 	# Captain Uro: his sheet in gold and blue-grey, kama, rank plate, sun
 	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
@@ -214,6 +217,17 @@ const TUTORIAL := [
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
 ]
 const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
+
+## The second team, the [CK]s of the bunk room: ready for missions once Anaxes
+## is free (Prologue.second_team). Looker leads it. Their numbers are ours, and
+## so is Looker's class: he wrote the BARC handbook.
+const LOOKERS_TEAM := [
+	{"id": "looker", "num": "CT-3058", "rank": "lieutenant", "role": "", "cls": "barc"},
+	{"id": "starrs", "num": "CT-5051", "rank": "corporal", "role": "Signaller"},
+	{"id": "finch", "num": "CT-7135", "rank": "corporal", "role": "Spotter"},
+	{"id": "plasma", "num": "CT-9042", "rank": "private", "role": "Medic"},
+	{"id": "crowe", "num": "CT-1183", "rank": "private", "role": ""},
+]
 
 ## The company they all belong to (we named it; Casper, Dec 18: it's the 5th Fleet Regiment's).
 const COMPANY := "Dawnbreaker Company"

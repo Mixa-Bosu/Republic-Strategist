@@ -2845,6 +2845,7 @@ func load_data(data) -> bool:
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
+	Prologue.second_team()
 	ChipStory.sync()
 	Regiments.sync()
 	lab_state = data.get("lab", {})
@@ -4982,7 +4983,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 
 # ================================================================ ship screen: modules, crew, paint, med bay
 
-const SHIP_CAPACITY := {"mixoo": 8, "frigate": 12, "venator": 40, "shuttle": 6, "dropship": 16, "command": 30}
+const SHIP_CAPACITY := {"mixoo": 12, "frigate": 12, "venator": 40, "shuttle": 6, "dropship": 16, "command": 30}
 
 ## Hulls your Ship Factories can lay down (ARC-170s keep coming on their own).
 const HULLS := {

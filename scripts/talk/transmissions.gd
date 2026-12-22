@@ -82,6 +82,7 @@ const SPEAKERS := {
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
 	"book_left": ["minks", "rook"],
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
+	"team_ready": ["looker", "minks"],   # the second team can go on missions (prologue.gd)
 	"armour_open": ["rook", "minks"],   # a regiment you've met: its armour is in the lockers (regiments.gd)
 }
 
@@ -532,6 +533,11 @@ const KIT_LINES := {
 		"minks": ["We cleared out {name}'s locker, sir. His handbook was in it: \"{book}\". I think he'd want the research table to have it."],
 		"rook": ["{name} left a book in his locker. \"{book}\". Use it, sir. That's what it's for."],
 		"*": ["{name} left a handbook in his locker: \"{book}\"."],
+	},
+	"team_ready": {
+		"looker": ["Commander. My team is ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],
+		"minks": ["Lieutenant Looker's team is ready for missions, sir. Bring them home."],
+		"*": ["Lt Looker's team is ready for missions, sir."],
 	},
 	"armour_open": {
 		"rook": ["The {reg} sent a crate over. Their armour. It's in the lockers if you want men in it."],
