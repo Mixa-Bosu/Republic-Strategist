@@ -36,6 +36,7 @@ var _props := []              # one Node3D per battle prop (terminal, locker, ca
 var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
+var lights: FieldLights          # lamps and flares on a night fight (v0.105), or null
 var eyes: SightView              # what your men see and don't (v0.97), or null: everything shows
 var goals: MissionView           # what the mission put on the field (v0.70), or null
 var _compound_cells := {}     # v0.44.1: its plan (tile -> char; blank tiles are open field)
@@ -146,6 +147,9 @@ func _clear() -> void:
 	if eyes != null and is_instance_valid(eyes):
 		eyes.queue_free()
 	eyes = null
+	if lights != null and is_instance_valid(lights):
+		lights.queue_free()
+	lights = null
 	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
@@ -249,6 +253,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		camera.environment = MapLook.apply(land, _sun)
 	if not indoor and (String(sky_look.weather) != "" or bool(sky_look.lightning)):
 		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
+		_air.told_when = rules != null and rules.air.kind == "thunder"
 		add_child(_air)
 
 	# Cover from the grid. The compound (walls, doors, terminals) builds its own.
@@ -263,6 +268,13 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				prop_at[c] = true
 		for c in FieldMap._cells(mission.map.get("landmark", Rect2i())):
 			prop_at[c] = true
+	if rules != null and rules.air.night() and not indoor:
+		lights = FieldLights.new()
+		add_child(lights)
+		lights.setup(self, rules.air)
+		for l in rules.air.lamps:
+			prop_at[l.cell] = true
+			_stand(lights.lamp(l, rng.randf() * TAU), [l.cell], false)
 	_prop_cells = prop_at
 	if field != null:
 		_lay_cover(rng, grid, built)
@@ -1700,6 +1712,17 @@ func contact(u: Dictionary, who: Array, word: String, delay := 0.0) -> float:
 	return 0.6
 
 
+## Lightning over the field, now.
+func lightning() -> void:
+	if _air != null and is_instance_valid(_air):
+		_air.strike()
+
+
+## How bright the lightning is now (0 to 1).
+func flash() -> float:
+	return _air.flash if _air != null and is_instance_valid(_air) else 0.0
+
+
 ## What your men heard on the droids' turn, on the ground.
 func hear_noises() -> void:
 	if eyes != null:
@@ -1718,6 +1741,8 @@ func face(u: Dictionary, target_cell: Vector2i) -> void:
 
 ## Where a unit is hit: the middle of his chest, lower when he is crouched.
 func hit_place(u: Dictionary) -> Vector3:
+	if u.has("at"):
+		return u.at               # (a lamp: FieldLights)
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty():
 		return cell_pos(u.cell) + Vector3(0, 1.2, 0)
@@ -1853,6 +1878,8 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 	var f := fighter(u)
 	var tf := fighter(target)
 	var a: Array = f.fire_spots(target) if f != null else [_units[u.t.uid].node.position]
+	if target.has("at"):
+		return {"from": a[0], "to": target.at, "up": 0.0, "clear": true}
 	var b: Array = tf.hit_spots(u) if tf != null else [_units[target.t.uid].node.position]
 	var high: float = 1.24 * (tf.tall() if tf != null else 0.95 / 1.24)
 	var out := {"from": a[0], "to": b[0], "up": high, "clear": false}

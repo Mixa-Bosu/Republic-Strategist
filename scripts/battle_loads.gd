@@ -86,6 +86,10 @@ static func ahead(world: String) -> void:
 	_world = world
 	_known = {}
 	_queue = listed(world)
+	# (The list knows the sky of other days: tonight's may be another.)
+	var sky := MapLook.sky_of(world)
+	if sky != "" and not _queue.has(sky):
+		_queue.push_front(sky)
 	for p in _queue:
 		_known[p] = true
 

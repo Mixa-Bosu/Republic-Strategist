@@ -776,6 +776,10 @@ func use(u: Dictionary, id: String, what) -> float:
 			flares.append({"cells": cells(u, id, what)})
 			b._log_msg("[color=#ffd166]%s puts a flare up: no cover for anything in the light until your next turn.[/color]" % who)
 			return fx.flare(u, what)
+		"torch":
+			b.air.throw(cells(u, id, what), what)
+			b._log_msg("%s throws a hand flare: the ground round it is lit for two turns." % who)
+			return b.view.lights.flare(u, b.air.flares[-1]) if b.animate and b.view and b.view.lights != null else 0.0
 		"smoke":
 			clouds.append({"cells": cells(u, id, what), "until": b.round_no + 1})
 			b._log_msg("%s pops smoke: %d aim against anyone in it, for two turns." % [who, SMOKE])

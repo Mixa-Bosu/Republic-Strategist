@@ -322,6 +322,13 @@ func _build_test() -> void:
 	rad.tooltip_text = "One of the B1s carries a long-range radio and calls for more droids unless you stop it. On Clear them out and Take the general."
 	rad.set_meta("help", rad.tooltip_text)
 	rowx.add_child(rad)
+	var skies := ["", "clear", "night", "storm"]
+	var air := UITheme.button("Weather: %s" % ["as it is", "clear", "night", "storm"][skies.find(FieldAir.force)], func():
+		FieldAir.force = skies[(skies.find(FieldAir.force) + 1) % skies.size()]
+		_build_test())
+	air.tooltip_text = "Night: lamps, hand flares, nobody sees far. Storm: what that world gets, sand, snow, ash, thunder or fog. Stays set for real landings too, until you change it back."
+	air.set_meta("help", air.tooltip_text)
+	row2.add_child(air)
 	var kinds := _mission_kinds()
 	_mission_i = _mission_i % kinds.size()
 	var job := UITheme.button("Mission: %s" % (String(Mission.KINDS[kinds[_mission_i]].title) if kinds[_mission_i] != "" else "any"), func():

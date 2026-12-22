@@ -54,6 +54,9 @@ const UTIL := {
 		"desc": "A canister of bacta mist: +3 health to every clone in a 3x3, up to 7 tiles away. Doesn't end his turn. Once per battle."},
 	"flare": {"name": "Flare", "icon": "flare", "uses": 2, "cost": 1, "target": "zone", "range": 10.0, "go": "Light it up",
 		"desc": "Lights up a 3x3: droids in it can't hide and get nothing from their cover until your next turn. Doesn't end his turn. Two per battle."},
+	# ---- everybody has one, at night (FieldAir)
+	"torch": {"name": "Hand Flare", "short": "Flare", "icon": "torch", "uses": 1, "cost": 1, "target": "zone", "size": 2, "range": 8.0, "go": "Throw",
+		"desc": "Lights up a 5x5 for two turns, up to 8 tiles away. Whoever is in it is seen from as far as by day, and is easier to hit. Doesn't end his turn. Everyone carries one at night."},
 	"firemission": {"name": "Fire Mission", "icon": "firemission", "uses": 1, "cost": 2, "target": "zone", "range": 16.0, "dmg": 4, "edge": 2, "go": "Call it in", "open": true,
 		"desc": "Walkers behind your lines shell a 3x3: 4 damage in the middle, 2 around it, your own men included. Blows cover away. Once per battle, not aboard a ship."},
 	"headshot": {"name": "Headshot", "icon": "headshot", "uses": -1, "cool": 3, "cost": 2, "target": "enemy", "range": 0.0, "go": "Take the shot", "aim": -15, "more": 2,

@@ -11,6 +11,7 @@ extends RefCounted
 ## Their side: they only know where your men are if a droid that is awake sees
 ## them or heard them (known, foes, hunt). Until then they go by the mission,
 ## their last word of you, or search the field.
+## At night and in a storm everybody sees less far (FieldAir, battle.air).
 ## Some of the groups on guard walk a beat between the posts (plan_beats, walk).
 ## On some missions they knew you were coming (Mission.known): nobody is caught
 ## off guard, and only what guards the target itself stays at its post.
@@ -109,16 +110,19 @@ class Snap extends RefCounted:
 					return true
 		return false
 
-	## Every tile a man at `a` sees, as one byte a tile (255 = sees it).
-	func mask(a: Vector2i, reach: float) -> PackedByteArray:
+	## Every tile a man at `a` sees, as one byte a tile (255 = sees it). What
+	## is lit (one byte a tile, or empty) he sees from `far` tiles off.
+	func mask(a: Vector2i, reach: float, far := 0.0, lit := PackedByteArray()) -> PackedByteArray:
 		var out := PackedByteArray()
 		out.resize(cols * rows)
 		if not has(a):
 			return out
-		for x in range(maxi(0, a.x - ceili(reach)), mini(cols, a.x + ceili(reach) + 1)):
-			for y in range(maxi(0, a.y - ceili(reach)), mini(rows, a.y + ceili(reach) + 1)):
+		var most := reach if lit.is_empty() else maxf(reach, far)
+		for x in range(maxi(0, a.x - ceili(most)), mini(cols, a.x + ceili(most) + 1)):
+			for y in range(maxi(0, a.y - ceili(most)), mini(rows, a.y + ceili(most) + 1)):
 				var c := Vector2i(x, y)
-				if Vector2(a).distance_to(Vector2(c)) <= reach and sees(a, c):
+				var d := Vector2(a).distance_to(Vector2(c))
+				if d <= most and (d <= reach or lit[at(c)] == 1) and sees(a, c):
 					out[at(c)] = 255
 		return out
 
@@ -135,6 +139,11 @@ func reach(u: Dictionary) -> float:
 
 
 func reach_at(u: Dictionary, c: Vector2i) -> float:
+	return b.air.see(day_at(u, c, not b.air.storm()))
+
+
+## ... by day, and at night into the light.
+func day_at(u: Dictionary, c: Vector2i, hills := true) -> float:
 	var r := MEN
 	if u.side == CIS:
 		r = TACTICAL if u.get("kind", "") == "tactical" else DROID
@@ -142,7 +151,13 @@ func reach_at(u: Dictionary, c: Vector2i) -> float:
 		r = VIP
 	elif Classes.of(u.t) in SCOUT_CLASSES and not u.t.get("droid", false):
 		r = SCOUTS
-	return r + (HIGH if float(b.lift.get(c, 0.0)) >= HIGH_FROM else 0.0)
+	return r + (HIGH if hills and float(b.lift.get(c, 0.0)) >= HIGH_FROM else 0.0)
+
+
+## Standing at `from`, would he see as far as `to`?
+func near_enough(u: Dictionary, from: Vector2i, to: Vector2i) -> bool:
+	var d := Vector2(from).distance_to(Vector2(to))
+	return d <= reach_at(u, from) or (b.air.night() and d <= day_at(u, from) and b.air.lit(to))
 
 
 ## The field as it is now: read again when a wall, a crate or a door has changed.
@@ -190,7 +205,7 @@ func sees(a: Vector2i, c: Vector2i) -> bool:
 
 
 func can_see(m: Dictionary, c: Vector2i) -> bool:
-	return Vector2(m.cell).distance_to(Vector2(c)) <= reach(m) and sees(m.cell, c)
+	return near_enough(m, m.cell, c) and sees(m.cell, c)
 
 
 ## Can any of your men see this tile?
@@ -239,8 +254,7 @@ func first_contact(u: Dictionary, path: Array) -> Dictionary:
 		return {}
 	snap()
 	for i in path.size():
-		var far := reach_at(u, path[i])
-		var who := dark.filter(func(f): return Vector2(f.cell).distance_to(Vector2(path[i])) <= far and sees(path[i], f.cell))
+		var who := dark.filter(func(f): return near_enough(u, path[i], f.cell) and sees(path[i], f.cell))
 		if not who.is_empty():
 			return {"i": i, "who": who}
 	return {}
@@ -407,7 +421,7 @@ func moved_unseen(u: Dictionary) -> void:
 	var near := INF
 	for m in b.alive(REP):
 		near = minf(near, Vector2(m.cell).distance_to(Vector2(u.cell)))
-	if near > HEARD:
+	if near > b.air.hear(HEARD):
 		return
 	for n in noises:
 		if Vector2(n.cell).distance_to(Vector2(u.cell)) <= 3.5:

@@ -96,6 +96,7 @@ var report := {}              # how the last fight went, for the report after it
 var perks: BattlePerks               # what the class perks do in this fight
 var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
 var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
+var air := FieldAir.new(self)        # night and bad weather (v0.105); empty aboard ships and in the tutorial
 var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 
@@ -360,6 +361,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_fixed = {}
 	mission = null
 	sight = null
+	air = FieldAir.new(self)
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC)
 		if not relief.is_empty():
@@ -372,10 +374,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if mission != null and not relief.is_empty():
 		mission.info.merge(Beside.FIGHTS[relief.reg].get("own", {}), true)
 	if mission != null:
+		air = FieldAir.new(self, FieldAir.at(pid))
 		_make_field()
 		_deploy_field(rep, cis)
 		_place_turrets()
 		mission.set_up()
+		air.set_up()
 		sight = FieldSight.new(self)
 		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and DroidRadio.at(pid))
 	elif deck.is_empty():
@@ -386,6 +390,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	else:
 		_deck_setup(rep, cis)
 	perks.landed()
+	air.hand_out()
 	if sight != null:
 		sight.plan_beats()
 		sight.note()
@@ -404,6 +409,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		if sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("The droids keep out of sight until one of your men spots them. Nobody can see into the dark ground. Scouts, spotters and snipers see furthest, so send them first.")
+		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
+			Game.flags["air_told_" + air.kind] = true
+			hud.lesson(air.lesson())
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
 			hud.lesson("They know you're here: %s. They're already coming for you, and nobody will be caught off guard. Find cover first." % mission.known)
@@ -1413,6 +1421,9 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if not sight_line(at, target.cell).ok:
 		out.why = "No line of sight"
 		return out
+	if air.hides(u, at, target):
+		out.why = "Can't see it from here"
+		return out
 	var aim: Array = out.aim
 	var crits: Array = out.crits
 	aim.append(["Aim", int(u.aim)])
@@ -1446,6 +1457,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		aim.append(["Stunned", 20])
 	if sight != null and target.get("idle", false):
 		aim.append(["Hasn't seen us", FieldSight.OFF_GUARD])
+	aim.append_array(air.aim(u, at, target, dist))
 	perks.aim(u, target, dist, aim, at, reaction, cov, wpn)
 	if u.side == Game.CIS and not u.get("turret", false) and units.any(func(a): return a.get("kind", "") == "tactical" and a.hp > 0 and a.side == u.side \
 			and not is_same(a, u) and int(a.get("stunned", 0)) == 0 and Vector2(a.cell).distance_to(Vector2(at)) <= DroidKinds.ORDERS_REACH):
@@ -1996,6 +2008,7 @@ func interactions(u: Dictionary) -> Array:
 				out.append({"kind": "poi", "i": i, "act": id, "label": lbl, "cost": 1, "ok": true, "desc": dsc})
 	if mission != null and not u.get("unarmed", false):
 		out.append_array(mission.options(u))
+		out.append_array(air.options(u))
 	# A clone bleeding out within reach (Casper, Dec 21).
 	for m in units:
 		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
@@ -2082,6 +2095,9 @@ func _terminal_options(u: Dictionary, i: int) -> Array:
 	if sight != null:
 		out.append({"kind": "term", "i": i, "act": "cameras", "label": "Look through their cameras", "cost": 1, "ok": true,
 			"desc": "Every droid on the field shows, wherever it is, until the end of your next turn."})
+	if air.lamps.any(air.burns):
+		out.append({"kind": "term", "i": i, "act": "lights", "label": "Cut the lights", "cost": 1, "ok": true,
+			"desc": "Every lamp on the field goes out, for the rest of the fight. Nobody hears it."})
 	if radio.state in ["ready", "calling"]:
 		out.append({"kind": "term", "i": i, "act": "jam", "label": "Jam their radio", "cost": 1, "ok": true,
 			"desc": "No call for help gets out for the rest of the fight."})
@@ -2109,7 +2125,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 	var t := 0.4 if animate else 0.0
 	var who: String = u.t.name
 	if animate and view:
-		if opt.kind != "down":
+		if opt.kind != "down" and opt.act != "lamp_shot":
 			var at: Vector2i = opt.cell if opt.has("cell") else (doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell)
 			t = view.use_at(u, at, String(opt.act)) if _cheb(u.cell, at) <= 1 or opt.has("cell") else perks.fx.remote(u, at)
 		Sfx.play("ui_click")
@@ -2120,6 +2136,12 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _drag(u, opt.who, opt.to)
 		"plant", "breach":
 			t += mission.use(u, opt)
+		"lamp_off", "lamp_shot":
+			t += air.use(u, opt)
+		"lights":
+			props[opt.i].used = true
+			air.cut()
+			_log_msg("[color=#7dff9a]%s cuts the lights: every lamp on the field is out.[/color]" % who)
 		"force":
 			doors[opt.i].state = "open"
 			_log_msg("%s jams the door open." % who)
@@ -2738,9 +2760,9 @@ func _unseen_turn(u: Dictionary, what: Callable) -> float:
 func _look_round() -> void:
 	if sight == null:
 		return
-	var line := sight.new_round()
-	if line != "":
-		_log_msg("[color=#ffd166]%s[/color]" % line)
+	for line: String in [air.new_round(), sight.new_round()]:
+		if line != "":
+			_log_msg("[color=#ffd166]%s[/color]" % line)
 
 
 ## Let what is being shown play out (nothing to wait for in auto-resolve).
@@ -3267,11 +3289,11 @@ func _awake(u: Dictionary) -> bool:
 	var from := []
 	for m in mine:
 		from.append(m.cell)
-	if int(_walk_field(from).get(u.cell, 999)) <= WAKE_HEAR:
+	if int(_walk_field(from).get(u.cell, 999)) <= air.carry(WAKE_HEAR):
 		_wake_post(u)
 		return true
 	for m in mine:
-		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= (WAKE_SEE if not deck.is_empty() else FIELD_SEE) and line_of_sight(m.cell, u.cell):
+		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, m.cell)) and line_of_sight(m.cell, u.cell):
 			_wake_post(u)
 			return true
 	return false
@@ -3281,8 +3303,8 @@ func _awake(u: Dictionary) -> bool:
 func notices(d: Dictionary, m: Dictionary, at: Vector2i) -> bool:
 	if _perk(m, "rec_quiet"):
 		return _cheb(at, d.cell) <= BattlePerks.QUIET and line_of_sight(at, d.cell)
-	return Vector2(at).distance_to(Vector2(d.cell)) <= (WAKE_SEE if not deck.is_empty() else FIELD_SEE) and line_of_sight(at, d.cell) \
-		or int(_walk_field([at]).get(d.cell, 999)) <= WAKE_HEAR
+	return Vector2(at).distance_to(Vector2(d.cell)) <= (WAKE_SEE if not deck.is_empty() else air.notice(FIELD_SEE, at)) and line_of_sight(at, d.cell) \
+		or int(_walk_field([at]).get(d.cell, 999)) <= air.carry(WAKE_HEAR)
 
 
 var _spotted_at := -10000
@@ -3316,7 +3338,7 @@ func _posted() -> bool:
 ## to either end of it hears it too.
 func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
 	if sight != null and u.side == Game.REPUBLIC and alive(Game.CIS).any(func(o): return is_same(o, target_) \
-			or o.get("awake", true) and Vector2(o.cell).distance_to(Vector2(u.cell)) <= SHOT_HEARD * 2.0):
+			or o.get("awake", true) and Vector2(o.cell).distance_to(Vector2(u.cell)) <= air.carry(SHOT_HEARD) * 2.0):
 		sight.hear_of(u)      # (whoever he shoots at knows where it came from)
 	if not _posted():
 		return
@@ -3324,7 +3346,7 @@ func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
 	if not deck.is_empty():
 		return
 	for o in alive(Game.CIS):
-		if not o.get("awake", false) and minf(Vector2(o.cell).distance_to(Vector2(target_.cell)), Vector2(o.cell).distance_to(Vector2(u.cell))) <= SHOT_HEARD:
+		if not o.get("awake", false) and minf(Vector2(o.cell).distance_to(Vector2(target_.cell)), Vector2(o.cell).distance_to(Vector2(u.cell))) <= air.carry(SHOT_HEARD):
 			_wake_post(o)
 
 
@@ -3333,7 +3355,7 @@ func heard(_u: Dictionary, c: Vector2i) -> void:
 	if not _posted():
 		return
 	for o in alive(Game.CIS):
-		if not o.get("awake", false) and Vector2(o.cell).distance_to(Vector2(c)) <= SHOT_HEARD and (deck.is_empty() or line_of_sight(o.cell, c)):
+		if not o.get("awake", false) and Vector2(o.cell).distance_to(Vector2(c)) <= air.carry(SHOT_HEARD) and (deck.is_empty() or line_of_sight(o.cell, c)):
 			_wake_post(o)
 
 
@@ -4050,7 +4072,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			if free:
 				begin_interact()
-		KEY_4, KEY_5, KEY_6:
+		KEY_4, KEY_5, KEY_6, KEY_7:
 			var ids := perks.abils(selected)
 			if free and mode == "util" and ids.find(selected.util) == k - KEY_4:
 				hud._go_pressed()      # the same key again does it

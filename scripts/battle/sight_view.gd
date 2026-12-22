@@ -32,6 +32,8 @@ var _shown := {}               # uid -> true while it is drawn
 var _gone := {}                # uid -> seconds it has been out of sight
 var _noises: Array = []
 var _strength := 0.0
+var _stormy := false
+var _spots := 0                # the last map of where the shade is thinner
 var _lock := Mutex.new()
 var _done: Array = []          # finished masks, from the worker
 var _jobs: Array = []
@@ -52,6 +54,7 @@ func setup(of: BattleView, rules: FieldSight) -> void:
 	_mat.render_priority = -100          # under the tiles, the smoke and the holograms
 	_fog.material_override = _mat
 	add_child(_fog)
+	_dress()
 	var n: int = view.cols * view.rows
 	_want.resize(n)
 	_now.resize(n)
@@ -64,6 +67,55 @@ func setup(of: BattleView, rules: FieldSight) -> void:
 	for u in view.rules.units:
 		if u.side != Game.REPUBLIC:
 			_draw_unit(u, sight.in_sight(u))
+
+
+## What hides the ground nobody sees: by day a shade, at night the dark, in a
+## storm whatever is blowing.
+const NIGHT_SHADE := Color(0.008, 0.017, 0.042)
+const BLOWN := {        # colour, over unseen ground, over seen ground, wind
+	"thunder": [Color(0.17, 0.22, 0.27), 0.80, 0.13, Vector2(-5.0, 2.2)],
+	"sand": [Color(0.56, 0.36, 0.20), 0.90, 0.30, Vector2(-11.0, 3.2)],
+	"snow": [Color(0.66, 0.73, 0.81), 0.90, 0.17, Vector2(-10.0, 2.8)],
+	"ash": [Color(0.17, 0.085, 0.065), 0.86, 0.18, Vector2(-8.0, 2.6)],
+	"fog": [Color(0.27, 0.27, 0.38), 0.92, 0.36, Vector2(-1.1, 0.4)],
+}
+static var _billows: ImageTexture
+
+func _dress() -> void:
+	var air: FieldAir = view.rules.air
+	if air.night():
+		_mat.set_shader_parameter("shade", _vec(NIGHT_SHADE))
+		_mat.set_shader_parameter("thick", 0.70)
+		_mat.set_shader_parameter("glow", 0.45)
+	if not BLOWN.has(air.kind):
+		return
+	var how: Array = BLOWN[air.kind]
+	var col: Color = how[0]
+	var look := CineWeather.look(CineWeather.look_for(view._planet))
+	if float(look.night) > 0.7 and air.kind != "ash":
+		var k := 0.62 if air.kind == "fog" else 0.36
+		col = Color(col.r * k, col.g * k * 1.08, col.b * k * 1.25)      # (the same storm in the dark)
+	if _billows == null:
+		var f := FastNoiseLite.new()
+		f.seed = 7
+		f.frequency = 0.011
+		f.fractal_octaves = 4
+		var im := f.get_seamless_image(256, 256)
+		im.convert(Image.FORMAT_R8)
+		im.generate_mipmaps()
+		_billows = ImageTexture.create_from_image(im)
+	_mat.set_shader_parameter("shade", _vec(col))
+	_mat.set_shader_parameter("thick", how[1])
+	_mat.set_shader_parameter("veil", how[2])
+	_mat.set_shader_parameter("wind", how[3])
+	_mat.set_shader_parameter("blow", 1.0)
+	_mat.set_shader_parameter("billows", _billows)
+	_mat.set_shader_parameter("glow", 0.5)
+	_stormy = true
+
+
+static func _vec(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
 
 
 func _exit_tree() -> void:
@@ -81,7 +133,7 @@ func _process(delta: float) -> void:
 	for m in view.rules.units:
 		if m.side == Game.REPUBLIC and m.hp > 0 and not m.get("thing", false):
 			var c := drawn_cell(m)
-			men.append([c, sight.reach_at(m, c)])
+			men.append([c, sight.reach_at(m, c), sight.day_at(m, c), m])
 	_droids(men, delta)
 	_shade(men, delta)
 	_age()
@@ -112,7 +164,7 @@ func _droids(men: Array, delta: float) -> void:
 			continue
 		var id = u.t.uid
 		var c := drawn_cell(u)
-		var seen: bool = view.rules._ending or sight.gives_itself_away(u) or men.any(func(m): return Vector2(m[0]).distance_to(Vector2(c)) <= m[1] and sight.sees(m[0], c))
+		var seen: bool = view.rules._ending or sight.gives_itself_away(u) or men.any(func(m): return sight.near_enough(m[3], m[0], c) and sight.sees(m[0], c))
 		if seen:
 			_gone.erase(id)
 			if not _shown.get(id, false):
@@ -158,14 +210,17 @@ func _shade(men: Array, delta: float) -> void:
 			return false
 		return true)
 	var snap := sight.snap()
+	var lit := view.rules.air.light_map(view.cols, view.rows) as PackedByteArray
+	var light := hash(lit)
+	_clear_spots(lit)
 	var keys := []
 	for m in men:
-		keys.append([snap.get_instance_id(), m[0], m[1]])
+		keys.append([snap.get_instance_id(), m[0], m[1], m[2], light])
 	var ready := true
 	for k in keys:
 		if not _masks.has(k):
 			_masks[k] = null
-			_jobs.append(WorkerThreadPool.add_task(_work.bind(snap, k)))
+			_jobs.append(WorkerThreadPool.add_task(_work.bind(snap, k, lit)))
 		if _masks[k] == null:
 			ready = false
 	var key := hash(keys)
@@ -181,8 +236,9 @@ func _shade(men: Array, delta: float) -> void:
 			_masks.clear()
 	var goal := 0.0 if view.landing() or view.rules._ending else (0.45 if view.aim.active() else 1.0)
 	_strength = move_toward(_strength, goal, delta * 1.6)
-	_mat.set_shader_parameter("strength", _strength)
-	_fog.visible = _strength > 0.01
+	# (Lightning tears it open for a moment.)
+	_mat.set_shader_parameter("strength", _strength * (1.0 - 0.75 * view.flash() if _stormy else 1.0))
+	_fog.visible = _strength > 0.01 or _stormy
 	var k := 1.0 - exp(-SHADE_IN * delta)
 	var moved := false
 	for i in _now.size():
@@ -199,20 +255,39 @@ func _shade(men: Array, delta: float) -> void:
 		_map.update(Image.create_from_data(view.cols, view.rows, false, Image.FORMAT_R8, _flip()))
 
 
+## Where the shade is thinner though nobody looks there: round a lamp that is
+## on, and in the dark and in a storm round a droid that shows all the same
+## (hit, marked, struck by lightning).
+func _clear_spots(lit: PackedByteArray) -> void:
+	if view.rules.air.kind == "":
+		return
+	var spots := lit.duplicate()
+	if spots.is_empty():
+		spots.resize(view.cols * view.rows)
+	for u in view.rules.units:
+		if u.side != Game.REPUBLIC and u.hp > 0 and _shown.get(u.t.uid, false):
+			var c := drawn_cell(u)
+			spots[c.x * view.rows + c.y] = 1
+	var now := hash(spots)
+	if now != _spots:
+		_spots = now
+		_mat.set_shader_parameter("lit", ImageTexture.create_from_image(Image.create_from_data(view.cols, view.rows, false, Image.FORMAT_R8, _flip(spots, 255))))
+
+
 ## The map is kept tile by tile down each column; the picture wants rows.
-func _flip() -> PackedByteArray:
+func _flip(from := _bytes, by := 1) -> PackedByteArray:
 	var out := PackedByteArray()
-	out.resize(_bytes.size())
+	out.resize(from.size())
 	var r: int = view.rows
 	var n: int = view.cols
 	for x in n:
 		for y in r:
-			out[y * n + x] = _bytes[x * r + y]
+			out[y * n + x] = from[x * r + y] * by
 	return out
 
 
-func _work(snap: FieldSight.Snap, key: Array) -> void:
-	var mask := snap.mask(key[1], key[2])
+func _work(snap: FieldSight.Snap, key: Array, lit: PackedByteArray) -> void:
+	var mask := snap.mask(key[1], key[2], key[3], lit)
 	_lock.lock()
 	_done.append([key, mask])
 	_lock.unlock()

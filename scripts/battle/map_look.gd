@@ -54,6 +54,33 @@ const LOOKS := {
 	"jungle": {"sky": "towering", "tint": "f4ffe0", "sat": 0.8, "gain": 1.15, "curve": 1.4, "haze": "9fae84", "haze_high": 0.11, "haze_most": 0.8,
 		"sun": "fff0c4", "sun_e": 1.35, "pitch": -42.0, "yaw": 66.0, "ambient": 0.72, "fill": "8fa894", "fill_n": 0.45,
 		"fog": [24.0, 190.0, 0.75], "glow": 0.45},
+	# ---- night over a world that has days, and storms (FieldAir)
+	"dark": {"sky": "stars", "tint": "9fb4e8", "sat": 0.35, "gain": 0.4, "curve": 2.2, "haze": "141c2c", "haze_high": 0.2, "haze_most": 0.85,
+		"sun": "9db9ff", "sun_e": 0.9, "pitch": -44.0, "yaw": 118.0, "ambient": 1.05, "fill": "5470b0", "fill_n": 0.8,
+		"fog": [24.0, 170.0, 0.85], "glow": 0.75, "sat_all": 0.95, "contrast": 1.06},
+	"tempest": {"sky": "storm", "tint": "a8bcd4", "sat": 0.55, "gain": 0.6, "curve": 1.5, "haze": "4c5966", "haze_high": 0.2, "haze_most": 0.9,
+		"sun": "c4d6ee", "sun_e": 0.6, "pitch": -56.0, "yaw": 60.0, "ambient": 0.72, "fill": "6f86a4", "fill_n": 0.6,
+		"fog": [16.0, 110.0, 0.85], "glow": 0.55, "sat_all": 0.9},
+	"city_rain": {"sky": "broken", "tint": "5f6fb0", "sat": 0.45, "gain": 0.4, "curve": 1.7, "haze": "3a3036", "haze_high": 0.25, "haze_most": 0.95,
+		"sun": "a8b8f4", "sun_e": 0.8, "pitch": -46.0, "yaw": 70.0, "ambient": 1.1, "fill": "6c6a92", "fill_n": 0.75, "glow": 0.75, "fog": [18.0, 120.0, 0.88]},
+	"sandstorm": {"sky": "streaks", "tint": "e8b078", "sat": 0.7, "gain": 0.85, "curve": 1.2, "haze": "a87248", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "ffc88c", "sun_e": 0.85, "pitch": -40.0, "yaw": 74.0, "ambient": 0.8, "fill": "b48a68", "fill_n": 0.65,
+		"fog": [12.0, 78.0, 0.92], "glow": 0.5, "sat_all": 0.85, "contrast": 0.98},
+	"blizzard": {"sky": "snowcloud", "tint": "dfe8f6", "sat": 0.7, "gain": 1.0, "curve": 1.1, "haze": "a9b6c6", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "e6ecf6", "sun_e": 0.55, "pitch": -44.0, "yaw": 84.0, "ambient": 0.72, "fill": "93a8c6", "fill_n": 0.65,
+		"fog": [12.0, 74.0, 0.92], "glow": 0.3, "exposure": 1.3, "sat_all": 0.85, "contrast": 0.98},
+	"night_blizzard": {"sky": "stars", "tint": "6f8fd8", "sat": 0.5, "gain": 0.4, "curve": 1.9, "haze": "2c384e", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "b4c8ff", "sun_e": 0.7, "pitch": -44.0, "yaw": 118.0, "ambient": 0.7, "fill": "4c68a0", "fill_n": 0.7,
+		"fog": [12.0, 78.0, 0.92], "glow": 0.55},
+	"ashstorm": {"sky": "storm", "tint": "9a5444", "sat": 0.45, "gain": 0.42, "curve": 1.5, "haze": "3c211a", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "ffa87c", "sun_e": 1.0, "pitch": -48.0, "yaw": 110.0, "ambient": 1.15, "fill": "80645c", "fill_n": 0.8,
+		"fog": [13.0, 84.0, 0.92], "glow": 0.8},
+	"mist": {"sky": "storm", "tint": "8078c0", "sat": 0.3, "gain": 0.5, "curve": 1.4, "haze": "39345a", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "b4acf4", "sun_e": 0.7, "pitch": -54.0, "yaw": 120.0, "ambient": 1.2, "fill": "6a6696", "fill_n": 0.8,
+		"fog": [10.0, 62.0, 0.93], "glow": 0.75, "sat_all": 0.8},
+	"night_mist": {"sky": "stars", "tint": "93a7d6", "sat": 0.3, "gain": 0.4, "curve": 1.8, "haze": "2d3b54", "haze_high": 0.6, "haze_most": 0.97,
+		"sun": "b4c8ff", "sun_e": 0.7, "pitch": -44.0, "yaw": 118.0, "ambient": 1.2, "fill": "5c76aa", "fill_n": 0.8,
+		"fog": [10.0, 62.0, 0.93], "glow": 0.65},
 }
 
 ## below: the ground's colour as it shows under the horizon; "sea" = open water.
@@ -94,6 +121,13 @@ static func row(biome: String, look: String) -> Dictionary:
 static func _rgb(html: String) -> Vector3:
 	var c := Color(html)
 	return Vector3(c.r, c.g, c.b)
+
+
+## The picture of the sky over this world as it is now (a night or a storm has
+## another one than the world's own).
+static func sky_of(pid: String) -> String:
+	var r := row(Terrain.biome_key(pid), CineWeather.look_for(pid))
+	return DIR % String(r.sky) if r.has("sky") else ""
 
 
 static func has(row: Dictionary) -> bool:

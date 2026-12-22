@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.105 (Dec 22): Night and bad weather
+Casper's pick for the next round of ground combat: "Dark or stormy fights where both sides see less far, with flares and lamps."
+- **From your fourth fight on, a world isn't always under its own sky.** About one turn in five it is night there, and one in six there's a storm: sand on Geonosis and Tatooine, a blizzard on Mygeeto, an ash storm on Mustafar, a thunderstorm on Kamino, Onderon and the city worlds, fog on Umbara. The landing screen says so, and the ride down, the landing and the fight all have it. If you don't like it, wait a turn or two.
+- **Nobody sees far in it,** and that goes for both sides: 7 tiles at night instead of 10, 6 in a storm. The ground nobody can see is black at night, and lost in blowing sand, snow or fog in a storm. A shot at somebody the shooter can't see himself loses 15 aim.
+- **Light changes that.** Three to five lamps stand on a night field, mostly by the droids' posts. Whoever is in the light is seen from as far as by day and is easier to hit (+10). Interact switches a lamp off next to you or shoots it out from up to 9 tiles, a blast takes it out, and a terminal cuts them all.
+- **Every man carries one hand flare at night.** He throws it up to 8 tiles, and it lights a 5x5 for two turns.
+- **Storms:** in sand, snow and ash the wind takes 15 aim off every shot past 5 tiles, and steps and shots don't carry as far. In a thunderstorm lightning shows the whole field on every third round, to them as well.
+- **Clones wear a small lamp on their helmets** in the dark. It is only for show.
+- The mission pane says what it's like out there, the first night and the first storm explain themselves, and the help has a page on each.
+- Developer menu, test battles: "Weather" sets night, storm or clear.
+- Checked: 229 rule checks, and 1,400 fights the computer played against itself by day, at night and in each storm. They are about as winnable as by day. One unfair thing came out and is fixed: droids could shoot your relay out of the fog from where none of your men could see them.
+
 ## v0.104.5 (Dec 22): The battle is loaded while the gunship flies
 Casper, after a playthrough: "Lots of stuttering before the troops land, remember you can use the idle time at the end of the gunship animation when its floating in the sky at the side view near the end to load things to make it smoother."
 - **What it was.** The ride said LOADING, but nothing was being loaded: the whole battle was read off the disk and built in one frame after the ride, behind the white. On my test machine that frame lasted 3 seconds, and 2.6 of them went on reading about 290 files (rocks, cliffs, buildings, droid paints, and the gunship herself, who was thrown away as the ride ended and read again for the landing). After that, every part of the landing was drawn for the first time as it came into view, and a first drawing is slow.

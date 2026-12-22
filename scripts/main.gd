@@ -671,6 +671,10 @@ func _next_battle_text(pid: String) -> void:
 		_prompt_text.text += "\nThey know we're coming: %s." % known
 	elif GS.hostile(Game.planets[pid].owner):
 		_prompt_text.text += "\nThey don't know we're coming."
+	# Night or a storm down there (v0.105)
+	var air := FieldAir.told(pid)
+	if air != "":
+		_prompt_text.text += "\n" + air
 	# Who holds the sky decides who gets fire support down there (part 5).
 	if String(sky.line) != "":
 		_prompt_text.text += "\n" + String(sky.line)

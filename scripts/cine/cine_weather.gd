@@ -151,6 +151,24 @@ const LOOKS := {
 		"puff_lit": Color(0.95, 1.0, 0.85), "puff_shade": Color(0.5, 0.66, 0.5),
 		"deck_lit": Color(0.85, 0.95, 0.75), "deck_shade": Color(0.42, 0.58, 0.42),
 		"night": 0.15, "lamp": 0.4, "weather": "rain", "amount": 0.45},
+	# ---- night over a world that has days, and a bad day (FieldAir): the same
+	# skies with everything thrown at you. gust = how much harder it blows
+	# over the field.
+	"dark": {"base": "night"},
+	"tempest": {"base": "storm", "title": "Thunderstorm", "amount": 1.5, "fog": 0.006, "gust": 1.5},
+	"city_rain": {"base": "city_night", "title": "Rain over the city", "stars": 0.0, "disc": 0.0,
+		"fog": 0.005, "weather": "rain", "amount": 1.4, "gust": 1.4, "lightning": true},
+	"sandstorm": {"base": "sand", "title": "Sandstorm", "sun": 0.7, "disc": 0.25,
+		"top": Color(0.4, 0.24, 0.13), "mid": Color(0.62, 0.4, 0.22), "low": Color(0.74, 0.5, 0.28),
+		"haze": Color(0.66, 0.43, 0.24), "veil": Color(0.68, 0.45, 0.26), "fog": 0.012, "night": 0.35, "beam": 0.5,
+		"amount": 1.9, "gust": 2.0},
+	"blizzard": {"base": "snow", "title": "Blizzard", "sun": 0.5, "disc": 0.0, "fog": 0.008, "night": 0.4, "beam": 0.4,
+		"amount": 1.7, "gust": 2.2},
+	"night_blizzard": {"base": "night_snow", "title": "Night blizzard", "disc": 0.0, "fog": 0.009, "amount": 1.7, "gust": 2.2},
+	"ashstorm": {"base": "ash", "title": "Ash storm", "fog": 0.009, "amount": 2.2, "gust": 2.4},
+	"mist": {"base": "umbara", "title": "Thick fog", "fog": 0.011},
+	"night_mist": {"base": "night", "title": "Thick fog", "stars": 0.2, "fog": 0.01,
+		"haze": Color(0.12, 0.15, 0.21), "veil": Color(0.11, 0.14, 0.2)},
 }
 
 ## Which world gets which look. A world that is not here goes by its
@@ -182,10 +200,16 @@ static func names() -> Array:
 	return LOOKS.keys()
 
 
-## The look for a ride down to this world.
+## The look for a ride down to this world, and for the fight there: its own
+## sky, or tonight's, or the storm over it (FieldAir).
 static func look_for(planet_id: String) -> String:
 	if force != "" and LOOKS.has(force):
 		return force
+	return FieldAir.look(planet_id, FieldAir.at(planet_id))
+
+
+## The sky it has on any other day.
+static func own_look(planet_id: String) -> String:
 	if WORLDS.has(planet_id):
 		return String(WORLDS[planet_id])
 	return String(BIOMES.get(Galaxy.biome_of(planet_id), "day"))
@@ -508,6 +532,9 @@ class Field extends Node3D:
 	var _amb_e := 0.45
 	var _next := 0.0
 	var _struck := -10.0
+	var _gust := 1.0
+	var told_when := false     # lightning only on strike(): the rules go by it (FieldAir). In between it thunders far off.
+	var _now := false
 	func _init(the_look: Dictionary, the_sun: DirectionalLight3D, the_env: Environment) -> void:
 		look = the_look
 		sun = the_sun
@@ -515,6 +542,7 @@ class Field extends Node3D:
 		_sun_e = sun.light_energy
 		_amb_e = env.ambient_light_energy
 		var amount := float(look.amount)
+		_gust = float(look.get("gust", 1.0))
 		var near := Vector3(18, 12, 18)
 		var far := Vector3(64, 44, 64)
 		match String(look.weather):
@@ -553,19 +581,29 @@ class Field extends Node3D:
 	func _fall(count: int, box: Vector3, params: Dictionary, add: bool, seed: int) -> void:
 		if count <= 0:
 			return
+		var v: Vector3 = params.vel
+		params.vel = Vector3(v.x * _gust, v.y, v.z * _gust)
 		var f := Fall.new(count, box, params, add, seed)
 		# (no gunship to keep dry here: her box is put a long way off)
 		f.mat.set_shader_parameter("hull", Transform3D(Basis.IDENTITY, Vector3(0, 100000.0, 0)))
 		add_child(f)
 		falls.append(f)
 
+	## Lightning now, and not just when it likes.
+	func strike() -> void:
+		_next = clock
+		_now = true
+
 	func _process(dt: float) -> void:
 		clock += dt
 		if bool(look.lightning):
 			if clock >= _next:
-				_struck = clock
+				var near := _now or not told_when
+				if near:
+					_struck = clock
+				_now = false
 				_next = clock + randf_range(CineWeather.FIELD_STRIKE_EVERY[0], CineWeather.FIELD_STRIKE_EVERY[1])
-				Sfx.play("thunder", CineWeather.FIELD_THUNDER_DB + Sfx.duck(true, true))
+				Sfx.play("thunder", CineWeather.FIELD_THUNDER_DB + (4.0 if near and told_when else (-9.0 if told_when else 0.0)) + Sfx.duck(true, true))
 			flash = CineWeather.flash_shape(clock - _struck)
 			sun.light_energy = _sun_e + flash * 1.1
 			env.ambient_light_energy = _amb_e + flash * 0.5

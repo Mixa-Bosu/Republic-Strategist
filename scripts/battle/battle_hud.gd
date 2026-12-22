@@ -9,8 +9,8 @@ extends Control
 ## only shows them and passes clicks back.
 
 ## The action buttons, in key order: 1, 2, 3...
-const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3"]
-const SLOTS := ["util1", "util2", "util3"]       # what his class and his perks give him
+const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4"]
+const SLOTS := ["util1", "util2", "util3", "util4"]       # what his class and his perks give him, and a flare at night
 const UTIL_KEY := 4                              # the first of them
 const EDGE := 28.0
 const GOOD := UITheme.GREEN
@@ -640,6 +640,8 @@ func _fill_goal() -> void:
 		if int(job.rounds_left) >= 0:
 			more.append("[color=#%s]%s[/color]" % [UITheme.GOLD.to_html(false), "Last round" if int(job.rounds_left) <= 1 else "%d rounds left" % int(job.rounds_left)])
 		more.append("%d droids on the field" % left + ("" if battle.sight == null else ", %d in sight" % battle.fighters(Game.CIS).filter(func(f): return battle.in_sight(f)).size()))
+	if battle.air.kind != "":
+		more.append(battle.air.line())
 	_goal_more.text = "\n".join(more)
 	_goal.reset_size()
 	# A warning over everything else.
@@ -899,6 +901,10 @@ func _pane_util(u: Dictionary) -> void:
 					big = "No cover"
 					words = "for any droid in the light, until your next turn."
 					rows = [droids]
+				"torch":
+					big = "Light"
+					words = "on a 5x5 for two turns: whoever is in it is seen from further off, and easier to hit."
+					rows = [droids, men]
 				"smoke":
 					big = str(BattlePerks.SMOKE)
 					words = "aim against anyone in it, for two turns."
