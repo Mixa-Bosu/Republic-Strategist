@@ -1177,6 +1177,7 @@ func _play_music(name: String) -> void:
 	if name == "stop":
 		_music.stop()
 		return
+	Sfx.victory_over()      # (a battle just won: its fanfare doesn't play over the scene's own music)
 	# A cue the music table gives to one of Luis Humanoide's tracks (data/music.json).
 	var given := Sfx.story_stream(name)
 	if given != null:

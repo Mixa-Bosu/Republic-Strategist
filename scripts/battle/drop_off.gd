@@ -129,6 +129,8 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	for at in CineLaat.NOZZLES:
 		n += 1
 		ship.add_child(CineKit.engine(at, 0.4, Color(0.62, 0.84, 1.0), float(n) * 2.3))
+	# Her own lights, as on the ride down (v0.55): by the world's sky.
+	CineWeather.lights(ship, CineWeather.look(CineWeather.look_for(String(view.get("_planet")))))
 	# The bay's lamp, green: go.
 	_lamp = OmniLight3D.new()
 	_lamp.position = Vector3(0, CineLaat.ROOF - 0.25, 1.2)
@@ -365,6 +367,7 @@ func _apply(t: float) -> void:
 		roll += -16.0 * _ease(w, 0.15, 0.8)
 	ship.position = at + bob
 	ship.rotation = Vector3(deg_to_rad(pitch), 0.0, deg_to_rad(roll))
+	CineWeather.lights_frame(ship, t)
 	if not _said.has("lift") and t >= _t_lift:
 		_said["lift"] = true
 		Sfx.play("laat_pass", -6.0 + Sfx.duck(true))
@@ -450,7 +453,7 @@ func _apply(t: float) -> void:
 				w = 1.0 - TrooperRig.ease(since, ABSORB, ABSORB + RECOVER)
 			if not _said.has(int(m.i)):
 				_said[int(m.i)] = true
-				Sfx.play_at("boots_land", node, -5.0, 0.08)
+				Sfx.play_at("boots_land", node, -12.0 + Sfx.duck(true, true), 0.08)
 		rig.over = pose
 		rig.over_w = w
 		rig.apply_over()

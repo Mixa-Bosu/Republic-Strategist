@@ -35,21 +35,45 @@ const SPARE := [[0.3, 1.2], [-0.25, 2.1], [0.2, 0.3]]
 const SKY_SHADER := "
 shader_type sky;
 // High over the cloud tops: deep blue overhead, pale at the horizon, and the
-// sun. `cloud` = 1 when the camera is inside the cloud (all one white).
+// sun. `cloud` = 1 when the camera is inside the cloud (all one colour).
+// v0.55 (CineWeather's looks): the colours, a moon in place of the sun,
+// stars, and the flash of lightning.
 uniform vec3 top : source_color = vec3(0.13, 0.33, 0.72);
 uniform vec3 mid : source_color = vec3(0.5, 0.71, 0.95);
 uniform vec3 low : source_color = vec3(0.9, 0.94, 0.98);
+uniform vec3 haze : source_color = vec3(0.9, 0.94, 0.98);
 uniform vec3 sun_col : source_color = vec3(1.0, 0.94, 0.82);
 uniform vec3 sun_to = vec3(0.4, 0.6, -0.7);
+uniform float disc = 1.0;
+uniform float moon = 0.0;
+uniform float stars = 0.0;
 uniform float cloud = 0.0;
+uniform float flash = 0.0;
+uniform vec3 flash_to = vec3(0.0, 0.2, -1.0);
+uniform vec3 flash_col : source_color = vec3(0.78, 0.87, 1.0);
+
+float hash(vec3 p) {
+	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
 
 void sky() {
-	float h = EYEDIR.y;
+	vec3 d = normalize(EYEDIR);
+	float h = d.y;
 	vec3 c = mix(mid, top, smoothstep(0.0, 0.75, h));
 	c = mix(c, low, smoothstep(0.3, -0.1, h));
-	float s = max(dot(EYEDIR, normalize(sun_to)), 0.0);
-	c += sun_col * (pow(s, 900.0) * 5.0 + pow(s, 30.0) * 0.3 + pow(s, 5.0) * 0.1);
-	COLOR = mix(c, low, cloud);
+	float s = max(dot(d, normalize(sun_to)), 0.0);
+	// The sun: a hard point in a wide glare. A moon: a pale disc you can look at.
+	vec3 sunl = sun_col * (pow(s, 900.0) * 5.0 + pow(s, 30.0) * 0.3 + pow(s, 5.0) * 0.1);
+	vec3 moonl = sun_col * (smoothstep(0.99952, 0.9997, s) * 1.5 + pow(s, 420.0) * 0.3 + pow(s, 14.0) * 0.06);
+	c += mix(sunl, moonl, moon) * disc;
+	if (stars > 0.0) {
+		vec3 g = d * 170.0;
+		vec3 cell = floor(g);
+		float st = step(0.99, hash(cell)) * smoothstep(0.45, 0.08, length(fract(g) - 0.5));
+		c += vec3(0.86, 0.91, 1.0) * st * (0.35 + 1.3 * hash(cell + 7.0)) * stars * smoothstep(0.02, 0.3, h);
+	}
+	c += flash_col * flash * (0.16 + 0.9 * pow(max(dot(d, normalize(flash_to)), 0.0), 2.0)) * smoothstep(-0.4, 0.15, h);
+	COLOR = mix(c, haze * (1.0 + flash * 0.9), cloud);
 }
 "
 
@@ -64,6 +88,7 @@ uniform vec3 shade : source_color = vec3(0.62, 0.71, 0.85);
 uniform vec2 seed = vec2(0.0);
 uniform float alpha = 1.0;
 uniform float near = 30.0;
+uniform float flash = 0.0;       // lightning: the cloud lights up
 varying float fade;
 
 void vertex() {
@@ -82,8 +107,10 @@ void fragment() {
 	float n = n1 * 0.65 + n2 * 0.35;
 	float r = length(p * vec2(1.0, 1.2));
 	float body = smoothstep(0.98, 0.2, r + (0.5 - n) * 1.2);
+	// (gone by the edge of its card, or a dark sky shows the card's square)
+	body *= smoothstep(1.0, 0.7, max(abs(p.x), abs(p.y)));
 	float top = clamp(0.5 - p.y * 0.6 + (n2 - 0.5) * 0.7, 0.0, 1.0);
-	ALBEDO = mix(shade, lit, smoothstep(0.1, 0.8, top));
+	ALBEDO = mix(shade, lit, smoothstep(0.1, 0.8, top)) + vec3(0.78, 0.87, 1.0) * flash * (0.3 + 0.5 * n);
 	ALPHA = body * alpha * fade;
 }
 "
@@ -95,6 +122,10 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform vec3 lit : source_color = vec3(0.98, 0.99, 1.0);
 uniform vec3 shade : source_color = vec3(0.66, 0.75, 0.88);
+// Light coming up through the cloud from the ground (a city, lava).
+uniform vec3 glow : source_color = vec3(0.0, 0.0, 0.0);
+uniform float glow_n = 0.0;
+uniform float flash = 0.0;
 uniform float slide = 0.0;
 varying vec3 at;
 
@@ -105,7 +136,13 @@ void vertex() {
 void fragment() {
 	vec2 uv = vec2(at.x, at.z - slide);
 	float n = texture(noise, uv * 0.0011).r * 0.6 + texture(noise, uv * 0.0043 + 0.37).r * 0.3 + texture(noise, uv * 0.017).r * 0.1;
-	ALBEDO = mix(shade, lit, smoothstep(0.32, 0.68, n));
+	vec3 c = mix(shade, lit, smoothstep(0.32, 0.68, n));
+	if (glow_n > 0.0) {
+		float g = texture(noise, uv * 0.0026 + 0.61).r;
+		float g2 = texture(noise, uv * 0.021 + 0.13).r;
+		c += glow * glow_n * smoothstep(0.5, 0.78, g) * (0.35 + 0.65 * smoothstep(0.38, 0.7, g2));
+	}
+	ALBEDO = c + vec3(0.78, 0.87, 1.0) * flash * 0.45 * smoothstep(0.3, 0.7, n);
 }
 "
 
@@ -168,8 +205,9 @@ class Clouds extends Node3D:
 	var span := SPAN
 
 	## spread: how far apart everything is (1 = sized for a gunship; a
-	## frigate needs three or four times the room).
-	func _init(spread := 1.0) -> void:
+	## frigate needs three or four times the room). look: CineWeather's row
+	## for the cloud's colours (a clear day when left out).
+	func _init(spread := 1.0, look: Dictionary = CineWeather.DAY) -> void:
 		span = SPAN * spread
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
@@ -192,7 +230,7 @@ class Clouds extends Node3D:
 			m.scale = Vector3(w, w * rng.randf_range(0.5, 0.75), 1.0)
 			var a := rng.randf_range(0.16, 0.3) if near else rng.randf_range(0.7, 0.98)
 			var mat := CineKit.shader_mat(CineLaat.PUFF_SHADER, {"noise": tex, "seed": Vector2(rng.randf(), rng.randf()),
-				"alpha": a, "near": 7.0 * spread if near else w * 0.45})
+				"alpha": a, "near": 7.0 * spread if near else w * 0.45, "lit": look.puff_lit, "shade": look.puff_shade})
 			m.material_override = mat
 			m.extra_cull_margin = w
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -203,9 +241,16 @@ class Clouds extends Node3D:
 		pm.size = Vector2(5000, 5000) * spread
 		deck.mesh = pm
 		deck.position.y = -92.0 * spread
-		deck_mat = CineKit.shader_mat(CineLaat.DECK_SHADER, {"noise": tex})
+		deck_mat = CineKit.shader_mat(CineLaat.DECK_SHADER, {"noise": tex, "lit": look.deck_lit, "shade": look.deck_shade,
+			"glow": look.deck_glow, "glow_n": float(look.deck_glow_n)})
 		deck.material_override = deck_mat
 		add_child(deck)
+
+	## Lightning: every piece of cloud lights up (0-1).
+	func flash(f: float) -> void:
+		for p in puffs:
+			(p[2] as ShaderMaterial).set_shader_parameter("flash", f)
+		deck_mat.set_shader_parameter("flash", f)
 
 	## Where everything is after `travelled` metres of flying.
 	func frame(travelled: float) -> void:
@@ -218,39 +263,43 @@ class Clouds extends Node3D:
 		deck_mat.set_shader_parameter("slide", travelled)
 
 
-## Daylight over the clouds on a shot: the sky, the haze and the sun.
-## Returns the sky's material (set_cloud turns the haze up and down).
-static func sky(s: CineShot) -> ShaderMaterial:
-	var sm := CineKit.shader_mat(SKY_SHADER)
+## The light over the clouds on a shot: the sky, the haze and the sun.
+## look: CineWeather's row (a clear day when left out). Returns the sky's
+## material (set_cloud turns the haze up and down).
+static func sky(s: CineShot, look: Dictionary = CineWeather.DAY) -> ShaderMaterial:
+	var sm := CineKit.shader_mat(SKY_SHADER, {"top": look.top, "mid": look.mid, "low": look.low, "haze": look.haze,
+		"sun_col": look.sun_col, "disc": float(look.disc), "moon": float(look.moon), "stars": float(look.stars)})
 	var sk := Sky.new()
 	sk.sky_material = sm
 	s.env.background_mode = Environment.BG_SKY
 	s.env.sky = sk
 	s.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	s.env.ambient_light_color = Color(0.78, 0.86, 1.0)
-	s.env.ambient_light_energy = 0.85
-	s.env.glow_intensity = 0.35
+	s.env.ambient_light_color = look.ambient
+	s.env.ambient_light_energy = float(look.ambient_e)
+	s.env.glow_intensity = float(look.glow)
 	s.env.glow_bloom = 0.0
-	s.env.glow_hdr_threshold = 1.05
+	s.env.glow_hdr_threshold = float(look.glow_at)
 	s.env.fog_enabled = true
-	s.env.fog_light_color = Color(0.9, 0.94, 0.98)
+	s.env.fog_light_color = look.haze
 	s.env.fog_light_energy = 1.0
 	s.env.fog_sun_scatter = 0.1
-	s.sun.rotation_degrees = Vector3(-42, -128, 0)
-	s.sun.light_energy = 1.55
-	s.sun.light_color = Color(1.0, 0.96, 0.88)
-	s.fill.light_color = Color(0.75, 0.84, 1.0)
-	s.fill.light_energy = 0.5
+	s.sun.rotation_degrees = look.sun_deg
+	s.sun.light_energy = float(look.sun)
+	s.sun.light_color = look.sun_light
+	s.fill.light_color = look.fill
+	s.fill.light_energy = float(look.fill_e)
 	s.fill.rotation_degrees = Vector3(55, 60, 0)
 	sm.set_shader_parameter("sun_to", s.sun.transform.basis.z)
+	s.veil = look.veil
+	s.set_meta("fog", float(look.fog))
 	set_cloud(s, sm, 0.0)
 	return sm
 
 
-## How deep in the cloud the camera is: 0 = clear air, 1 = nothing but white.
+## How deep in the cloud the camera is: 0 = clear air, 1 = nothing but cloud.
 static func set_cloud(s: CineShot, sky_mat: ShaderMaterial, cloud: float) -> void:
 	cloud = clampf(cloud, 0.0, 1.0)
-	s.env.fog_density = lerpf(0.0016, 0.085, cloud * cloud)
+	s.env.fog_density = lerpf(float(s.get_meta("fog", 0.0016)), 0.085, cloud * cloud)
 	s.env.fog_sky_affect = lerpf(0.12, 1.0, cloud)
 	sky_mat.set_shader_parameter("cloud", cloud)
 
@@ -325,6 +374,74 @@ class Straps extends Node3D:
 
 
 const GRIP_RISE := 0.115     ## from the bar in the fist up to where the webbing starts
+
+
+## The man sat in the open door (v0.55; Casper: "holds his rifle over his lap
+## with on hand, and the other one holds the side of the door so it doesnt
+## look like he can just slip out"). His clip sits him with his hands on his
+## knees; this runs after it every frame, lays his rifle across his thighs
+## under his left hand and puts his right hand on the edge of the door
+## beside him.
+class DoorSeat extends Node3D:
+	## The aft door's leading edge, measured on the model (ztest/doorpts):
+	## a slab 9 cm thick whose end face is at z 1.885; it leans in as it
+	## rises, its inner face at x 1.30 at y -0.6 and 0.525 m further in for
+	## every metre up.
+	const EDGE_Z := 1.885
+	const EDGE_X := 1.30
+	const EDGE_Y := -0.6
+	const EDGE_LEAN := 0.525
+	const EDGE_THICK := 0.09
+	const HOLD_Y := -0.64          ## how high on the edge his hand is (about the top of his helmet)
+	const HOLD_TURN := 30.0        ## degrees his fingers are turned in from the line of the edge, to go round its inner corner
+	const HOLD_ELBOW := Vector3(-0.3, -0.5, 0.8)   ## his elbow: out in front of him, so the wrist bends less
+	const HOLD_GRIP := 0.55
+	const LAP_ALONG := 0.42        ## how far down his thighs the rifle lies (0 hip, 1 knee)
+	const LAP_UP := 0.08           ## the rifle's middle above the thigh bones
+	const LAP_ROLL := 70.0         ## degrees it is rolled onto its side, its top to his belly
+	const LAP_HAND := Vector3(0.03, 0.0, -0.16)    ## where his palm is on it, in the rifle's own space
+	const LAP_GRIP := 0.6
+	var ship: Node3D
+	var rig: TrooperRig
+
+	func _init() -> void:
+		process_priority = 10      # after his clip has posed him
+
+	func _process(_delta: float) -> void:
+		if rig == null or ship == null or rig.gun_node() == null:
+			return
+		var S := ship.global_transform
+		var B := S.basis.orthonormalized()
+		# His right hand on the door's edge: the palm flat on its end face,
+		# the fingers up it and in, round the inner corner; thumb outside.
+		var up_edge := Vector3(-EDGE_LEAN, 1.0, 0.0).normalized()           # along the edge, upwards
+		var across := Vector3(1.0, EDGE_LEAN, 0.0).normalized()              # across its end face, outwards
+		var inner := EDGE_X - EDGE_LEAN * (HOLD_Y - EDGE_Y)
+		var at := Vector3(inner + EDGE_THICK * 0.5, HOLD_Y, EDGE_Z - 0.004)
+		var turn := deg_to_rad(HOLD_TURN)
+		var fingers := up_edge * cos(turn) - across * sin(turn)
+		rig.lay_hand("r", S * at, B * fingers, B * Vector3(0, 0, 1), HOLD_ELBOW, HOLD_GRIP)
+		# His rifle across his thighs, muzzle to his left, lying on its side.
+		var lh := rig.bone_pos("l_thigh")
+		var lk := rig.bone_pos("l_calf")
+		var rh := rig.bone_pos("r_thigh")
+		var rk := rig.bone_pos("r_calf")
+		var lm := lh.lerp(lk, LAP_ALONG)
+		var rm := rh.lerp(rk, LAP_ALONG)
+		var barrel := (lm - rm).normalized()                                # his right to his left
+		var fwd := ((lk - lh) + (rk - rh)).normalized()                     # along his thighs, to the knees
+		fwd = (fwd - barrel * fwd.dot(barrel)).normalized()
+		var top := barrel.cross(fwd).normalized()                           # up off his thighs
+		if top.dot(B.y) < 0.0:
+			top = -top
+		var roll := deg_to_rad(LAP_ROLL)
+		var gb := Basis.looking_at(barrel, (top * cos(roll) - fwd * sin(roll)).normalized())
+		var gt := Transform3D(gb, (lm + rm) * 0.5 + top * LAP_UP - gb * Vector3(0.0, 0.0, -0.02))
+		rig.gun_rest = rig.global_transform.affine_inverse() * gt
+		rig.gun_node().transform = rig.gun_rest
+		# His left hand over it, the fingers round its far side.
+		var lf := (fwd * 0.8 - barrel * 0.45 - top * 0.25).normalized()
+		rig.lay_hand("l", gt * LAP_HAND, lf, -top, Vector3(0.7, -0.5, -0.3), LAP_GRIP)
 
 
 ## One strap: a grab bar on a triangle of webbing. Returns {handle, web}.
@@ -404,7 +521,7 @@ static func gunship(party: Array, lively := false) -> Node3D:
 		var spot: Array = SPOTS[i]
 		var t: Dictionary = party[i]
 		var sit := String(spot[4]) == "sit"
-		var rig := TrooperRig.create(CLONE, Color.WHITE, TrooperRig.look_for(t), not sit)
+		var rig := TrooperRig.create(CLONE, Color.WHITE, TrooperRig.look_for(t))
 		rig.position = Vector3(float(spot[0]), FLOOR, float(spot[1]))
 		rig.rotation.y = deg_to_rad(float(spot[2]))
 		if sit:
@@ -412,6 +529,10 @@ static func gunship(party: Array, lively := false) -> Node3D:
 			rig.position.y = FLOOR - SEAT
 			rig.anim_set = "hub"
 			rig.anim = "sitting_idle"
+			var seat := DoorSeat.new()
+			seat.ship = ship
+			seat.rig = rig
+			ship.set_meta("seat", seat)
 		else:
 			rig.pose = "strap"
 			rig.head_turn = float(spot[3])
@@ -439,6 +560,8 @@ static func gunship(party: Array, lively := false) -> Node3D:
 		sp["phase"] = float(i) * 2.4 + 0.7
 		straps.spare.append(sp)
 	ship.add_child(straps)     # after the clones: it follows their hands
+	if ship.has_meta("seat"):
+		ship.add_child(ship.get_meta("seat") as Node)
 	ship.set_meta("straps", straps)
 	ship.set_meta("rigs", rigs)
 	if lively:
@@ -1044,13 +1167,19 @@ static func drop_length(cut := "") -> float:
 
 ## The light in the bay: harder and darker for the close-ups, so the little
 ## lights carry (0 = the open daylight of the other shots, 1 = the close-ups).
-static func _mood(s: CineShot, ship: Node3D, close: float) -> void:
-	s.env.ambient_light_energy = lerpf(0.85, 0.6, close)
-	s.env.glow_intensity = lerpf(0.35, 0.75, close)
-	s.env.glow_hdr_threshold = lerpf(1.05, 0.9, close)
-	s.sun.light_energy = lerpf(1.55, 2.1, close)
-	s.fill.light_energy = lerpf(0.5, 0.2, close)
-	(ship.get_meta("lamp") as OmniLight3D).light_energy = lerpf(0.3, 0.38, close)
+static func _mood(s: CineShot, ship: Node3D, close: float, look: Dictionary = CineWeather.DAY) -> void:
+	s.env.ambient_light_energy = float(look.ambient_e) * lerpf(1.0, 0.7, close)
+	s.env.glow_intensity = float(look.glow) + 0.4 * close
+	s.env.glow_hdr_threshold = float(look.glow_at) - 0.15 * close
+	s.sun.light_energy = float(look.sun) * lerpf(1.0, 1.35, close)
+	s.fill.light_energy = float(look.fill_e) * lerpf(1.0, 0.4, close)
+	# The bay lamp: by day a touch more of it in the close-ups; at night it is
+	# the main light in there, so close up it comes down (or a man is all red)
+	# and the cold strip lights come up to give his armour a second colour.
+	var night := float(look.night)
+	(ship.get_meta("lamp") as OmniLight3D).light_energy = float(look.lamp) * lerpf(1.0, lerpf(1.27, 0.6, night), close)
+	for row in (ship.get_meta("lights", {}) as Dictionary).get("omni", []):
+		(row[0] as OmniLight3D).light_energy = float(row[1]) * lerpf(1.0, 1.7, close)
 	# Hard sunlight through the open doors, and the roof's shadow over the men.
 	s.sun.shadow_enabled = close > 0.5
 	s.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -1070,11 +1199,16 @@ static func drop(opts: Dictionary) -> CineShot:
 	var s := CineShot.new()
 	s.holds = false
 	s.length = end / PACE
-	var sky_mat := sky(s)
-	var clouds := Clouds.new()
+	# What the sky is doing over this world (v0.55): see CineWeather.
+	var look := CineWeather.look(String(opts.get("look", "day")))
+	var sky_mat := sky(s, look)
+	var clouds := Clouds.new(1.0, look)
 	s.add_child(clouds)
 	var ship := gunship(opts.get("party", []), true)
 	s.add_child(ship)
+	CineWeather.lights(ship, look)
+	var air := CineWeather.Air.new(look, ship)
+	s.add_child(air)
 	var kit := Kit.new()
 	ship.add_child(kit)     # after the clones, like the straps
 	s.cam.near = 0.12
@@ -1087,6 +1221,12 @@ static func drop(opts: Dictionary) -> CineShot:
 		[c2 + 0.84, "gear_click", -9.0], [c2 + 1.74, "gear_click", -9.0],
 		[c3 + 0.6, "gear_click", -5.0],
 		[c_end + E_DIVE, "laat_pass", -5.0]]
+	if bool(look.lightning):
+		# (near ones and far ones in turn, or seven claps run into one long roar
+		# over the music)
+		for i in CineWeather.STRIKES.size():
+			s.sounds.append([float(CineWeather.STRIKES[i][0]) + CineWeather.THUNDER_AFTER, "thunder",
+				float(CineWeather.THUNDER_DB[i % CineWeather.THUNDER_DB.size()])])
 	for cue in s.sounds:
 		cue[0] = float(cue[0]) / PACE
 	s.step(func(real: float, _dt: float):
@@ -1096,7 +1236,7 @@ static func drop(opts: Dictionary) -> CineShot:
 		set_lamp(ship, go)
 		var bob := Vector3(0, 0.22 * sin(t * 1.1) + 0.07 * sin(t * 3.1 + 1.0), 0)
 		var close := t >= a_end and t < l_end
-		_mood(s, ship, 1.0 if close else 0.0)
+		_mood(s, ship, 1.0 if close else 0.0, look)
 		if not close:
 			_at_ease(ship, kit)
 		if t < a_end:
@@ -1149,7 +1289,11 @@ static func drop(opts: Dictionary) -> CineShot:
 			s.look(eye, at, lerpf(1.5, -2.0, pull))
 			set_cloud(s, sky_mat, 0.04 + CineKit.ramp(u, 0.3, 0.95) * 0.9)
 			s.white = CineKit.ramp(u, 0.6, 0.98)
-			s.shake = lerpf(0.07, 0.1, pull))
+			s.shake = lerpf(0.07, 0.1, pull)
+		# Her running lights, and last the weather (its lightning goes on
+		# top of the light the shot has just set).
+		CineWeather.lights_frame(ship, t)
+		air.frame(t, s, sky_mat, clouds))
 	return s
 
 

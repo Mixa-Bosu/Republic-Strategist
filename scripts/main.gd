@@ -303,6 +303,10 @@ func _ready() -> void:
 	get_window().files_dropped.connect(func(files: PackedStringArray):
 		if files.size() > 0:
 			_link_tracker(files[0]))
+	# The title's music from the moment the game opens (v0.55: it only
+	# played after "Exit to title screen", so a fresh start was silent).
+	if _title != null and _title.visible:
+		Sfx.scene_music("title", "music_menu")
 
 
 # ================================================================ flow
@@ -461,7 +465,7 @@ func _clock_blocked() -> bool:
 func start_tutorial() -> void:
 	if Prologue.step() == "outpost":
 		# The outpost on Anaxes is a drop from the air: the gunship ride first.
-		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial())
+		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial(), "anaxes")
 		return
 	room.visible = false
 	Sfx.battle_music()
@@ -472,7 +476,8 @@ func start_tutorial() -> void:
 ## the screen goes to white cloud, the LAAT flies out of it with `party`
 ## hanging on in her bay, she sinks back into the cloud, and `begin` builds
 ## the battle behind the white.
-func _drop_in(party: Array, where: String, begin: Callable) -> void:
+## planet_id picks the weather she flies through (v0.55: CineWeather).
+func _drop_in(party: Array, where: String, begin: Callable, planet_id := "") -> void:
 	room.visible = false
 	# The company's theme fades in over the ride (Casper, Dec 22); the battle
 	# takes it down once the gunship has set them down (Sfx.mission_music).
@@ -481,7 +486,7 @@ func _drop_in(party: Array, where: String, begin: Callable) -> void:
 	if not ride:
 		begin.call()
 		return
-	loader.play(party, where, begin)
+	loader.play(party, where, begin, CineWeather.look_for(planet_id))
 
 
 func _travel() -> void:
@@ -625,7 +630,7 @@ func _fight(auto: bool) -> void:
 		_report(pid, winner)
 		_next_battle()
 	else:
-		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid))
+		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid), pid)
 
 
 ## A detachment goes aboard a crippled ship (part 6): the fight on her deck.
@@ -912,7 +917,7 @@ func toggle_dev_menu() -> void:
 
 
 func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -> void:
-	_drop_in(battle.party_of(rep), String(Game.planets[pid].name), func(): battle.start_test(pid, rep, cis, sky))
+	_drop_in(battle.party_of(rep), String(Game.planets[pid].name), func(): battle.start_test(pid, rep, cis, sky), pid)
 
 
 func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
@@ -1154,7 +1159,7 @@ func _start_relief(army_id: int) -> void:
 		room.toast(SideStories.relief_problem(a))
 		return
 	var mine: Array = battle.relief_pool(party.army, party.squad).filter(func(p): return int(p.army) != -3)
-	_drop_in(battle.party_of(mine), String(Game.planets[SideStories.SOI_WORLD].name), func(): battle.start_relief(party.army, party.squad))
+	_drop_in(battle.party_of(mine), String(Game.planets[SideStories.SOI_WORLD].name), func(): battle.start_relief(party.army, party.squad), SideStories.SOI_WORLD)
 
 
 ## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you
@@ -1216,7 +1221,7 @@ func _ask_no_tracker() -> void:
 
 
 func _show_title() -> void:
-	Sfx.music("music_menu")
+	Sfx.scene_music("title", "music_menu")
 	room.visible = false
 	_title.show()
 	_update_title_note()

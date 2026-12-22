@@ -22,6 +22,7 @@ var _cam_pitch := 58.0
 var _cam_dist := 24.0
 var _dragging := false
 var _sun: DirectionalLight3D
+var _air: CineWeather.Field   # v0.55: the weather the gunship came down through, on the field
 var _flyby_timer := -1.0
 var _dress := {}               # Terrain.DRESS for this battle's world
 var _pan := Vector2(20, 15)   # how far the camera may slide from the middle
@@ -110,6 +111,11 @@ func _clear() -> void:
 	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
+	_sun.rotation_degrees = Vector3(-55, 35, 0)
+	if _air != null and is_instance_valid(_air):
+		_air.set_process(false)     # (or its last frame of lightning would light the next field)
+		_air.queue_free()
+	_air = null
 	if drop != null and is_instance_valid(drop):
 		drop.playing = false
 		drop.queue_free()
@@ -169,8 +175,19 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_scenery.add_child(Terrain.build_ground(_noise, _flat, b, _world))
 	var eb := b.duplicate()
 	eb.sky_img = String(_dress.get("sky", ""))
+	# v0.55: the field stands under the sky the gunship came down through
+	# (CineWeather): its time of day, and whatever is falling.
+	var sky_look := CineWeather.look(CineWeather.look_for(planet_id))
+	var grade := CineWeather.grade_field(sky_look, eb)
 	camera.environment = Terrain.make_environment(eb)
-	_sun.light_color = Color(b.sun)
+	_sun.light_color = Color(String(eb.sun))
+	if not grade.is_empty():
+		_sun.light_energy = float(grade.sun_e)
+		_sun.rotation_degrees.x = float(grade.sun_pitch)
+		camera.environment.ambient_light_energy = float(grade.ambient_e)
+	if not indoor and (String(sky_look.weather) != "" or bool(sky_look.lightning)):
+		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
+		add_child(_air)
 
 	# Cover from the grid. The compound (walls, doors, terminals) builds its own.
 	var rock_col := Color(b.rock)
@@ -1273,7 +1290,15 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	for i in (1 if stun else 2):
 		tw.tween_callback(func():
 			v.rig.recoil()
-			Sfx.play_at("blaster_droid" if u.side == Game.CIS else "blaster_clone", v.node)
+			# Casper's sounds (v0.55): a clone's rifle is the blaster bolt; a
+			# droid's E-5 and an officer's pistol are the lighter shot, the
+			# pistol's a little higher.
+			if u.side == Game.CIS:
+				Sfx.play_at("blaster_light", v.node)
+			elif v.rig is TrooperRig and (v.rig as TrooperRig).sidearm:
+				Sfx.play_at("blaster_light", v.node, 0.0, 0.06, 1.25)
+			else:
+				Sfx.play_at("blaster_clone", v.node, 2.0)
 			_bolt(from[0], to[0], bolt_col))
 		tw.tween_interval(0.12)
 	tw.tween_interval(0.15)
@@ -1902,7 +1927,7 @@ func _flyby() -> void:
 	if dir.length() < 0.1:
 		dir = Vector3.RIGHT
 	var side := Vector3(-dir.z, 0, dir.x)
-	Sfx.play("v19_pass", -4.0, 0.1)
+	Sfx.play("v19_pass", -4.0 + Sfx.duck(true), 0.08, 1.2)      # (under the theme while a landing plays)
 	# With ARC-170s from your factories, they take some of the passes.
 	var arc := Game.fighters_total() > 0 and randf() < 0.5
 	for i in 2:

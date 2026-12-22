@@ -133,6 +133,10 @@ var act := {}
 ## and how far it has gone over to that (0 = as the clip holds it).
 var one_hand := Vector3.ZERO
 var one_hand_w := 0.0
+## His rifle is laid somewhere instead of carried (v0.55: across the lap of
+## the man sat in a gunship's door): where, in his own space (a Transform3D,
+## barrel along -Z). null = it is in his hands.
+var gun_rest = null
 ## Ground battles (v0.53): badly hurt, he limps; an officer carries a pistol.
 var hurt := false
 var sidearm := false
@@ -466,6 +470,20 @@ func reach_hand(s: String, target_world: Vector3, fingers_world := Vector3.UP, e
 	_grip(s, grip)
 	for i in keep:
 		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
+
+
+## Lay the middle of a hand's palm on a point (world space), the palm turned
+## to face along `palm_world` and the fingers lying along `fingers_world`:
+## a hand on a door's edge, or on a rifle in his lap (v0.55). As reach_hand,
+## for a rig that plays clips: call it after its AnimationPlayer has run.
+func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5) -> void:
+	if _sk == null or not _side.has(s):
+		return
+	var to := point_world
+	for pass_i in 4:
+		_reach(s, to, fingers_world, elbow_hint, 0.0, palm_world)
+		to += point_world - palm_point(s)
+	_grip(s, grip)
 
 
 ## How far his lower foot is off the ground he stands on, as he is posed now
@@ -1260,6 +1278,9 @@ func _place_gun() -> void:
 		return
 	var riding := pose == "strap" or pose == "act"
 	_gun.visible = (_w.pose < 0.5 or riding) and not (pose == "act" and act.get("gun_hide", false))
+	if gun_rest != null:
+		_gun.transform = gun_rest
+		return
 	# (Animated rigs move their model about, so measure it live.)
 	var to_rig := _to_model if _player == null and not riding else global_transform.affine_inverse() * _sk.global_transform
 	var grip := _fist(g, to_rig)

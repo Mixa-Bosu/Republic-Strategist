@@ -25,8 +25,12 @@ static var muted := false
 
 static func stream(name: String) -> AudioStream:
 	if not _cache.has(name):
-		var path := DIR + name + ".wav"
-		_cache[name] = load(path) if ResourceLoader.exists(path) else null
+		_cache[name] = null
+		# (.ogg: the long recorded loops, the rain and the wind of v0.55)
+		for ext in [".wav", ".ogg"]:
+			if ResourceLoader.exists(DIR + name + ext):
+				_cache[name] = load(DIR + name + ext)
+				break
 	return _cache[name]
 
 
@@ -68,7 +72,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 
 
 ## Plays a sound from a spot in the 3D world.
-static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08) -> void:
+static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
 	var s := stream(name)
 	if s == null or at == null or not at.is_inside_tree() or muted:
 		return
@@ -76,7 +80,7 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.unit_size = 18.0
-	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	at.get_tree().root.add_child(p)
 	p.global_position = at.global_position
 	p.finished.connect(p.queue_free)
@@ -94,6 +98,10 @@ static func loop(name: String, owner: Node, volume_db: float = 0.0) -> AudioStre
 		w.loop_begin = 0
 		w.loop_end = w.data.size() / 2
 		s = w
+	elif s is AudioStreamOggVorbis:
+		var o := (s as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		o.loop = true
+		s = o
 	var p := AudioStreamPlayer.new()
 	p.stream = s
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
@@ -170,6 +178,10 @@ static func reload_music() -> void:
 ## README, which plays where in data/music.json).
 ## fade: seconds the new track takes to come up.
 static func music(name: String, volume_db: float = -10.0, fade: float = 2.0) -> void:
+	if _won != "" and _music_name == _won and _music != null and is_instance_valid(_music) and name != "music_menu":
+		_after = [name, volume_db, fade]      # after the victory track (see victory_music)
+		return
+	_won = ""
 	if name == _music_name and _scene == "":
 		return
 	_scene = ""
@@ -272,13 +284,17 @@ static func music_level(volume_db: float, secs: float = 2.0) -> void:
 ## 2.2 seconds before the motif (41.9 s into his track), so the fade-in ends
 ## as the tune lands.
 const THEME := "music_dawnbreaker"
-const THEME_LOUD := -6.0        # over a loading cutscene (the hub's music plays at -10)
+## Casper, Dec 22, on the gunship ride: "make the music louder and the sound
+## effect quieter". So over a cutscene the music is up 3 dB more (v0.55), the
+## engines step back 12 dB (they did 6) and the other cutscene sounds 5 dB.
+const THEME_LOUD := -3.0        # over a loading cutscene (the hub's music plays at -10)
 const THEME_QUIET := -17.0      # under the mission
 const THEME_IN := 2.2           # seconds to fade in: the motif lands as it gets there
 const THEME_DOWN := 3.5         # seconds to sink once the mission starts
 const THEME_UP := 1.6           # ...and to swell again for a cutscene in mid-battle
 const NEXT_IN := 1.4            # the next track of a scene comes up in this long
-const THEME_DUCK := -6.0        # a cutscene's engines step back this far (dB) while the music is up
+const THEME_DUCK := -12.0       # a cutscene's engines step back this far (dB) while the music is up
+const THEME_DUCK_FX := -5.0     # ...and its other sounds (clicks, the comlink, boots, thunder, rain) this far
 
 ## Which tracks a kind of battle plays (data/music.json; these are the same,
 ## for when that file is missing or broken). lead: plays first, loud over a
@@ -289,9 +305,11 @@ const THEME_DUCK := -6.0        # a cutscene's engines step back this far (dB) w
 const MUSIC_TABLE := "res://data/music.json"
 const MUSIC_DEFAULT := {
 	"scenes": {
-		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march"]},
-		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire"]},
+		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march", "pursuit_and_escape"]},
+		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
 		"boarding": {"lead": "", "tracks": ["dark_ruins_exploration", "the_ancient_sith_temple"], "level": -12.0},
+		"title": {"lead": "", "tracks": ["secrets_of_the_jedi", "trust_only_in_the_force"], "level": -10.0},
+		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0},
 	},
 	"story": {"music/music_battle": "escape_from_the_empire"},
 }
@@ -339,11 +357,49 @@ static func battle_music(cutscene: bool = false, scene: String = "ground") -> vo
 		# The same battle's music is already running: only the level moves.
 		music_level(THEME_LOUD if cutscene else _quiet, THEME_UP if cutscene else THEME_DOWN)
 		return
+	_won = ""
 	_scene = scene
 	_quiet = float(sc.get("level", THEME_QUIET))
 	_queue = list
 	_queue_at = 1
 	_start(String(list[0]), THEME_LOUD if cutscene else _quiet, THEME_IN if cutscene else THEME_DOWN, list.size() == 1)
+
+
+## A scene that isn't a battle but has a list of its own in the table (v0.55:
+## the title screen): its tracks in turn at its level, or `fallback` looped
+## if none of them is on disk.
+static func scene_music(scene: String, fallback: String) -> void:
+	var sc: Dictionary = (music_table().get("scenes", {}) as Dictionary).get(scene, {})
+	for t in [sc.get("lead", "")] + (sc.get("tracks", []) as Array):
+		if has_track(String(t)):
+			battle_music(false, scene)
+			return
+	music(fallback)
+
+
+## A battle is won (v0.55): the victory track plays once through, wherever
+## the game goes next; the music asked for meanwhile (the hub's) waits and
+## follows it. Nothing happens if the table has no victory track on disk.
+static func victory_music() -> void:
+	var sc: Dictionary = (music_table().get("scenes", {}) as Dictionary).get("victory", {})
+	for t in [sc.get("lead", "")] + (sc.get("tracks", []) as Array):
+		if has_track(String(t)):
+			_scene = ""
+			_queue = []
+			_won = String(t)
+			_after = []
+			_start(_won, float(sc.get("level", -10.0)), 0.6, false)
+			return
+
+
+## A story scene starts music of its own: the victory track gives way.
+static func victory_over() -> void:
+	if _won != "":
+		_next_track()
+
+
+static var _won := ""            # the victory track while it plays out
+static var _after: Array = []    # [name, dB, fade]: the music asked for meanwhile
 
 
 ## Loading is done and the mission starts: the music sinks under the fight.
@@ -354,6 +410,13 @@ static func mission_music() -> void:
 
 ## A scene's track has played out: the next one, at the level it is at now.
 static func _next_track() -> void:
+	if _won != "":
+		# The victory has played out: on to the music that was waiting.
+		_won = ""
+		var next := _after if _after.size() == 3 else ["music_hub", -10.0, 2.0]
+		_after = []
+		music(String(next[0]), float(next[1]), float(next[2]))
+		return
 	if _scene == "" or _queue.is_empty():
 		return
 	var name := String(_queue[_queue_at % _queue.size()])
@@ -362,18 +425,24 @@ static func _next_track() -> void:
 
 
 ## Engine sounds: a cutscene plays these lower while the music is up.
-const ENGINES := ["gunship_ride", "laat_pass", "cruiser_pass", "hyper_exit"]
+const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hyper_exit"]
 
 
 ## How far a cutscene's engines step back for the music, in dB (0 or less):
 ## all the way while a battle's music is up at its cutscene level, not at
 ## all once it has sunk under the mission or when there is no such music.
 ## A loop asks every frame and follows the music's own fade, so nothing
-## jumps. settled: for a one-shot, by the level the music is heading for.
-static func duck(settled: bool = false) -> float:
+## jumps. settled: for a one-shot, by the level the music is at or is heading
+## for, whichever is louder: a fly-by as the theme fades in is already held
+## back, and so is one that starts just as it begins to sink (v0.55: thunder
+## and a V-19 pass came in at full as the landing ended, over the theme).
+static func duck(settled: bool = false, fx: bool = false) -> float:
 	if _scene == "" or _music == null or not is_instance_valid(_music) or _quiet > THEME_LOUD - 0.5:
 		return 0.0
-	return THEME_DUCK * clampf(inverse_lerp(_quiet, THEME_LOUD, _music_db if settled else _music.volume_db), 0.0, 1.0)
+	var at := _music.volume_db
+	if settled:
+		at = maxf(at, _music_db)
+	return (THEME_DUCK_FX if fx else THEME_DUCK) * clampf(inverse_lerp(_quiet, THEME_LOUD, at), 0.0, 1.0)
 
 
 ## A story scene's [music ...] cue that the table gives to one of our

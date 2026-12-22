@@ -199,6 +199,7 @@ func _ready() -> void:
 	])
 	_section(body, "CUTSCENES (v0.47)", [
 		["Gunship ride: new / classic", _dev_ride, "Switches the ride before a ground battle. NEW: the clones lock and load on the way down, and on the map they jump out of the gunship and run to their places. CLASSIC: the v0.46.3 ride and fly-over, kept exactly as they were. Your pick is remembered, and this button works any time (the title screen and the opening too).", true],
+		["Ride weather: next", _dev_look, "v0.55: every world has its own sky on the ride down (Kamino a thunderstorm, Mygeeto a blizzard, Christophsis at night...). Each click picks the next one for EVERY world, so you can see them all from one test battle; after the last it goes back to each world's own. Not remembered after you quit.", true],
 	])
 	_section(body, "MUSIC (your own tracks)", [
 		["Open my music folder", _open_music, "Opens the folder in your app data where your own music goes. Name a file like the track it replaces (music_hub, music_menu, music_dawnbreaker, battlefront...), .mp3, .ogg or .wav. It never goes to GitHub."],
@@ -828,6 +829,18 @@ func _dev_ride() -> String:
 	if classic:
 		return "Gunship ride: CLASSIC. The v0.46.3 ride, and the gunship flies over the field as it did."
 	return "Gunship ride: NEW. Lock and load on the way down; on the map the clones jump out and run to their places."
+
+
+## Casper, Dec 22: "variations of the LAAT scene ... depending on the
+## planet". Try any of the skies on any world.
+func _dev_look() -> String:
+	var order: Array = [""] + CineWeather.names()
+	CineWeather.force = String(order[(order.find(CineWeather.force) + 1) % order.size()])
+	if CineWeather.force == "":
+		return "Ride weather: EACH WORLD'S OWN again."
+	var n := order.find(CineWeather.force)
+	return "Ride weather: %s (%d of %d), on every world until you switch back. Start a ground battle or a TEST BATTLE to see it." % [
+		String(CineWeather.look(CineWeather.force).title).to_upper(), n, order.size() - 1]
 
 
 func _open_music() -> String:

@@ -123,8 +123,9 @@ func advance(delta: float) -> void:
 		if time >= float(s[0]) and not _played.has(i):
 			_played[i] = true
 			var db := float(s[2]) if s.size() > 2 else 0.0
-			if Sfx.ENGINES.has(String(s[1])):
-				db += Sfx.duck(true)      # engines step back while a battle's music is up
+			# Engines step back while a battle's music is up, and the other
+			# sounds a little (Casper: "the music louder and the sound effect quieter").
+			db += Sfx.duck(true, not Sfx.ENGINES.has(String(s[1])))
 			Sfx.play(String(s[1]), db)
 	if not _over and time >= shot.length:
 		_over = true
@@ -132,5 +133,5 @@ func advance(delta: float) -> void:
 
 
 func _curtains() -> void:
-	_white.color.a = clampf(shot.white, 0.0, 1.0)
+	_white.color = Color(shot.veil.r, shot.veil.g, shot.veil.b, clampf(shot.white, 0.0, 1.0))
 	_dark.color.a = clampf(shot.dark, 0.0, 1.0)

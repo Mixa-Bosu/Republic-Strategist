@@ -66,6 +66,8 @@ var _units := {}       # unit id -> {node, model, kind, side}
 var _pods := []        # pod nodes
 var _bolts := []       # {node, from, to, t, dur}
 var _fire_cd := {}     # unit id -> seconds to next visible shot
+var _gun_ms := 0       # when a ship's gun was last heard, and a fighter's (real time)
+var _shot_ms := 0
 var _sel := {}         # unit id -> true
 var _markers := []     # {pos: Vector3, t, col, kind}
 var _drag_from := Vector2.ZERO
@@ -913,6 +915,17 @@ func _bolt(from: Vector3, to: Vector3, col: Color, small: bool) -> void:
 	mi.look_at_from_position(from, aim, Vector3.UP)
 	mi.rotate_object_local(Vector3.RIGHT, PI / 2)
 	_bolts.append({"node": mi, "from": from, "to": aim, "t": 0.0, "dur": maxf(0.25, from.distance_to(aim) / 20.0)})
+	# The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
+	# tape pull, a fighter's the blaster bolt. Not every one of them: a fleet
+	# fires ten a second, and faster still when the battle is sped up.
+	var now := Time.get_ticks_msec()
+	if small:
+		if now - _shot_ms > 280:
+			_shot_ms = now
+			Sfx.play("blaster_clone", -20.0, 0.12, 1.15)
+	elif now - _gun_ms > 560:
+		_gun_ms = now
+		Sfx.play("turbolaser", -14.0, 0.1)
 
 
 func _update_bolts(delta: float) -> void:
@@ -2617,6 +2630,8 @@ func _show_result() -> void:
 	if not res.is_empty():
 		won = res.won
 	col.add_child(UITheme.label("SPACE BATTLE WON" if won else "SPACE BATTLE LOST", 26, UITheme.ORANGE))
+	if won:
+		Sfx.victory_music()
 	for line in res.get("lines", []):
 		var ll := UITheme.label(String(line), 14, UITheme.GOLD, true)
 		ll.custom_minimum_size.x = 440

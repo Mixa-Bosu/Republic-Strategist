@@ -26,6 +26,8 @@ var _t := 0.0
 var _party: Array = []
 var _begin := Callable()
 var _wind: AudioStreamPlayer
+var _beds: Array = []          # [player, dB]: the weather outside (rain, wind) on this ride
+var _look := "day"         # CineWeather's look for this ride (the world's weather)
 
 
 func _init() -> void:
@@ -115,10 +117,16 @@ func _label(text: String, px: int, col: Color) -> Label:
 
 
 ## Fly `party` (troopers, most senior first) down to `where`; `begin` starts
-## the battle once the gunship is back in the cloud.
-func play(party: Array, where: String, begin: Callable) -> void:
+## the battle once the gunship is back in the cloud. look: the weather she
+## flies through (CineWeather.look_for(planet)); the classic ride is always
+## a clear day.
+func play(party: Array, where: String, begin: Callable, look := "day") -> void:
 	_party = party
 	_begin = begin
+	_look = look if CineLaat.style() == "full" else "day"
+	# The cloud the screen is lost in has this world's colour (dark at night).
+	var veil: Color = CineWeather.look(_look).veil
+	_white.color = Color(veil.r, veil.g, veil.b, 0.0)
 	_where.text = where.to_upper()
 	_line.text = "GUNSHIP INBOUND  //  %d ABOARD" % mini(party.size(), CineLaat.SPOTS.size())
 	_text.modulate.a = 0.0
@@ -145,8 +153,10 @@ func _process(delta: float) -> void:
 				_t = 0.0
 		"build":
 			if _t > 0.0:
-				stage.play("drop", {"party": _party})
+				stage.play("drop", {"party": _party, "look": _look})
 				_wind = Sfx.loop("gunship_ride", self, -7.0)
+				for bed in CineWeather.beds(CineWeather.look(_look)):
+					_beds.append([Sfx.loop(String(bed[0]), self, -40.0), float(bed[1])])
 				_white.color.a = 0.0      # the shot starts in the white itself
 				_state = "ride"
 				_t = 0.0
@@ -156,6 +166,11 @@ func _process(delta: float) -> void:
 			_load.text = "LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    CLICK TO SKIP"
 			if _wind != null:
 				_wind.volume_db = lerpf(-30.0, -7.0, CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2)) + Sfx.duck()
+			# The weather outside: her rain or her wind (CineWeather.beds).
+			for bed in _beds:
+				if bed[0] != null:
+					(bed[0] as AudioStreamPlayer).volume_db = lerpf(-40.0, CineWeather.RIDE_BED_DB + float(bed[1]),
+						CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2)) + Sfx.duck(false, true)
 		"leave":
 			# Skipped: straight into the cloud.
 			_white.color.a = clampf(_t / 0.25, 0.0, 1.0)
@@ -183,6 +198,10 @@ func _land() -> void:
 	if _wind != null:
 		_wind.queue_free()
 		_wind = null
+	for bed in _beds:
+		if bed[0] != null:
+			(bed[0] as AudioStreamPlayer).queue_free()
+	_beds = []
 	_state = "out"
 	_t = 0.0
 	var begin := _begin

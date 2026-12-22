@@ -5,10 +5,10 @@
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
 hyper_exit     a ship dropping out of hyperspace: the crack, then the boom
-cruiser_pass   a capital ship's engines going by, low and long
 gear_click     kit snapping home: a rifle turned over in the hands, a hand on a strap (v0.47)
 comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
 boots_land     a clone in armour landing off a jump (v0.47.1)
+thunder        a crack close by and the roll of it going away over the cloud (v0.55)
 """
 import os
 import wave
@@ -90,22 +90,6 @@ def hyper_exit():
     save("hyper_exit", out, 0.85)
 
 
-def cruiser_pass():
-    secs = 5.0
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    swell = np.exp(-((t - 2.2) / 1.25) ** 2)       # in, past, away
-    low = shaped_noise(n, lambda f: band(f, 24, 150), 21)
-    mid = shaped_noise(n, lambda f: band(f, 150, 900), 22) * 0.35
-    # Her engines drop in pitch as she goes by.
-    pitch = 74.0 - 9.0 * np.tanh((t - 2.2) * 1.2)
-    phase = 2 * np.pi * np.cumsum(pitch) / RATE
-    hum = sum(np.sin(phase * k) / k ** 1.2 for k in range(1, 6)) * 0.3
-    out = (low + mid + hum) * swell
-    out *= np.clip(t / 0.3, 0, 1) * np.clip((secs - t) / 0.6, 0, 1)
-    save("cruiser_pass", out, 0.8)
-
-
 def _burst(n, lo, hi, decay, seed):
     """A short knock of band-limited noise, dying away over `decay` seconds."""
     t = np.arange(n) / RATE
@@ -157,10 +141,25 @@ def boots_land():
     save("boots_land", out, 0.8)
 
 
+def thunder():
+    secs = 3.6
+    n = int(RATE * secs)
+    t = np.arange(n) / RATE
+    # The crack, a second tear just behind it, then the roll going away.
+    out = _burst(n, 400, 6000, 0.05, 21) * 0.9
+    k = int(0.07 * RATE)
+    out[k:] += _burst(n - k, 200, 3000, 0.09, 22) * 0.6
+    roll = shaped_noise(n, lambda f: band(f, 24, 160), 23)
+    swell = (1 - np.exp(-t / 0.05)) * np.exp(-t / 1.1) * (0.75 + 0.25 * np.sin(2 * np.pi * 2.3 * t + 0.5) * np.exp(-t / 1.5))
+    body = shaped_noise(n, lambda f: band(f, 120, 600), 24) * np.exp(-t / 0.5) * (1 - np.exp(-t / 0.03)) * 0.4
+    out = out + roll * swell * 1.1 + body
+    save("thunder", out * np.minimum(1.0, (secs - t) / 0.5), 0.85)
+
+
 if __name__ == "__main__":
+    thunder()
     gunship_ride()
     hyper_exit()
-    cruiser_pass()
     gear_click()
     comlink_off()
     boots_land()

@@ -14,6 +14,7 @@ var fill: DirectionalLight3D
 var steps: Array[Callable] = []   ## func(t: float, dt: float)
 var caption := ""                 ## a line of small print for the corner of the screen
 var white := 0.0                  ## 0-1: how much of the picture is lost in cloud (the stage whites it out)
+var veil := Color(0.93, 0.95, 0.98)   ## ...and the colour of that cloud (dark at night: see CineWeather)
 var dark := 0.0                   ## 0-1: fade to black
 var shake := 0.0                  ## camera shake, in degrees
 var sounds: Array = []            ## [[seconds, sfx name, dB], ...]: played once each by the stage
