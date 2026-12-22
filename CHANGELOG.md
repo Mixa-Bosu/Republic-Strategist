@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79.2 (Dec 22): A hand on the trigger
+Casper, on the gunship ride: "can they hold the blaster a bit higher though their back hand is just a tad low its not even touching near the trigger".
+- **The trigger hand was low on the grip.** Every clone's fist sat round the middle of the DC-15S's pistol grip, which put his first finger two centimetres under the trigger guard. It now sits at the top of the grip, against the rifle's body: his middle finger under the guard and his first finger level with the trigger. That is every rifle in the game (battles and the ship too), not only the gunship's.
+- **A finger on the trigger.** A man riding the gunship has his first finger through the trigger guard, on the trigger, instead of closed round the grip with the others.
+- **The hanging rifles are carried a little higher.** The men on the straps bend that elbow a bit more, so the rifle sits about three centimetres higher and further in front of the thigh.
+- For other code: `TrooperRig.BLASTER_GRIP` and `BLASTER_RISE` (where the fist sits on the grip), `TRIGGER_AT` and `_trigger_finger()` (riding poses only; a cutscene `act` that sets `point_g` keeps its own finger).
+- Checked: the hand measured in the rifle's own space, square-on pictures of the grip from both sides, all nine close-up moments, the bay shot and the door shot, the hold in a battle, and the ride and landing played in a real battle (9 checks).
+- Casper's eye: if "a bit higher" meant the rifle itself (carried at the hip or across the chest), say so: it is `POSES.strap` in `scripts/battle/trooper_rig.gd`.
+
 ## v0.79.1 (Dec 22): Dragging the wounded, done again, and no more siren
 Casper: "the dragging looks super messed up, his head looks one way", and "lets also remove your siren sound effect".
 - **The man who is dragged is limp now.** He used to slide along frozen in the way he fell, his head cranked over one shoulder. Now he is rolled on his back, sat half up and held under the arms: his legs trail, his head follows every pull, one hand stays on the wound and the other arm drags along. He is let down gently at the end and goes on breathing.

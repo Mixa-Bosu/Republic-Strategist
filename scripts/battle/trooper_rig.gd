@@ -49,7 +49,7 @@ const POSES := {
 	"lean": {"g": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)], "o": [Vector3(0.18, -0.7, 0.7), Vector3(0.1, -0.75, 0.65)]},
 	# Riding a gunship (v0.46): one hand up on a strap (that arm reaches for
 	# hand_targets[0]), the rifle carried low in the other.
-	"strap": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.35, 0.8, 0.35), Vector3(-0.1, 1, 0.1)]},
+	"strap": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.8, 0.6)], "o": [Vector3(0.35, 0.8, 0.35), Vector3(-0.1, 1, 0.1)]},
 	# A cutscene drives the arms itself (v0.47, see `act`); this is what an
 	# arm does when the scene has nothing to say about it.
 	"act": {"g": [Vector3(0.16, -1, 0.06), Vector3(0.04, -0.92, 0.4)], "o": [Vector3(0.12, -1, 0.0), Vector3(0.06, -1, 0.15)]},
@@ -988,6 +988,8 @@ func _process(delta: float) -> void:
 					_reach(hs, act[k + "_to"], fingers, elbow, along, palm)
 	apply_over()
 	_place_gun()
+	if posed > 0.5 and (pose == "strap" or (pose == "act" and act.has("gun") and not act.get("gun_hide", false) and not act.has("point_g"))):
+		_trigger_finger()
 
 
 ## Riding (see `bend`): both boots stay where they stand on the deck,
@@ -1279,11 +1281,22 @@ static var _blaster_mat: StandardMaterial3D
 static var _blaster_checked := false
 
 
-## The middle of the DC-15S's pistol grip, and how far its barrel sits above
-## that: in the file's units, after blaster_model's half turn (so the barrel
-## runs along -Z and the grip is behind the trigger at +Z).
-const BLASTER_GRIP := Vector3(0, -0.045, 0.09)
-const BLASTER_RISE := 0.075
+## Where the gun hand's fist sits on the DC-15S's pistol grip, and how far
+## its barrel sits above that: in the file's units, after blaster_model's
+## half turn (so the barrel runs along -Z and the grip is behind the trigger
+## at +Z). It is the top of the grip: his middle finger lies under the
+## trigger guard and his first finger is level with the trigger. (Until
+## v0.79.2 it was the middle of the grip, (0, -0.045, 0.09) and a rise of
+## 0.075, which put his first finger two centimetres under the guard;
+## Casper: "their back hand is just a tad low its not even touching near the
+## trigger".)
+const BLASTER_GRIP := Vector3(0, -0.022, 0.074)
+const BLASTER_RISE := 0.052
+## A riding man's first finger: along the side of his rifle's grip to the
+## trigger guard, and in through it in front of the trigger. Where its
+## middle joint, its last joint and its tip go: in the rifle's own space and
+## the file's units, for a right hand (a left hand's are mirrored).
+const TRIGGER_AT := [Vector3(0.0103, 0.0118, 0.0284), Vector3(-0.0087, 0.0126, 0.0229), Vector3(-0.0174, 0.0126, 0.0339)]
 ## The DC-17's grip, the same way (v0.53).
 const PISTOL_GRIP := Vector3(0, -0.045, 0.042)
 
@@ -1678,6 +1691,34 @@ func _knuckles(s: String, to_rig: Transform3D) -> Vector3:
 	if low == -1:
 		return Vector3.ZERO
 	return _bone_at(_fingers[s + "_index"], to_rig) - _bone_at(low, to_rig)
+
+
+## His first finger to the trigger of the rifle he holds (a riding man's:
+## see TRIGGER_AT). After the rifle is placed, every frame.
+func _trigger_finger() -> void:
+	var index: Array = _index_chain.get(_gun_side, [])
+	if _gun == null or not _gun.visible or sidearm or gun_rest != null or index.size() < 3 or not _fist_open.has(_gun_side):
+		return
+	var side := 1.0 if _gun_side == "r" else -1.0
+	var k := _height / CLONE_NATIVE
+	var to_sk := _sk.global_transform.affine_inverse() * _gun.global_transform
+	var open: Dictionary = _fist_open[_gun_side]
+	for j in 3:
+		var i: int = index[j]
+		if open.has(i):
+			_sk.set_bone_pose_rotation(i, open[i])
+		var at: Vector3 = TRIGGER_AT[j]
+		var to := to_sk * (Vector3(at.x * side, at.y, at.z) * k)
+		var g := _bone_global(i)
+		var tip := _bone_global(index[j + 1]).origin if j < 2 else g * _tip_local(_gun_side)
+		var cur := tip - g.origin
+		var want := to - g.origin
+		if cur.is_zero_approx() or want.is_zero_approx() or cur.length() < want.length() * 0.01:      # (the skeleton's own units are small: no fixed length here)
+			continue
+		var q := Quaternion(cur.normalized(), want.normalized())
+		var parent := _sk.get_bone_parent(i)
+		var pb := _bone_global(parent).basis.orthonormalized() if parent != -1 else Basis.IDENTITY
+		_sk.set_bone_pose_rotation(i, (pb.inverse() * (Basis(q) * g.basis.orthonormalized())).get_rotation_quaternion())
 
 
 func _place_gun() -> void:
