@@ -297,9 +297,6 @@ func _ready() -> void:
 	# with nothing over it (v0.48; Casper: "not real time").
 	Game.screen_blocked = _clock_blocked
 	Game.fight_blocked = _fight_blocked
-	Game.message.connect(func(t: String):
-		if t.begins_with("⏸") and space_view.is_open():
-			space_view._toast(t))
 	# The crew's lines go in a dialogue box, when the hub is free (v0.54).
 	Game.speak.connect(func(who: String, text: String, title: String):
 		var e := [who, text, title]

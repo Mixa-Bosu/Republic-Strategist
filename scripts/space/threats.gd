@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## "first": threats for a first meeting, one is picked. "again": for one who
 ## got away from you once ({at} is where, {how} the way you beat them, from
-## "how"). "say": your answers and what comes back: "cut" ends the call in the
-## middle of a word. {planet} and {n} (your ships) are filled in.
+## "how"). "say": your answers, what comes back and what it does to the battle
+## (a kind of Parley's): "cut" ends the call in the middle of a word. {planet} and {n} (your ships) are filled in.
 
 const LINES := {
 	"abacus": {
@@ -24,8 +24,8 @@ const LINES := {
 			"guns": "You had more guns than I had shields.",
 		},
 		"say": [
-			["\"You rounded up.\"", "I do not round. ... Three point six."],
-			["\"Run it again. Count the clones this time.\"", "The clones were counted. The clones are the three point seven."],
+			["\"You rounded up.\"", "I do not round. ... Three point six.", "doubt"],
+			["\"Run it again. Count the clones this time.\"", "The clones were counted. The clones are the three point seven.", "cheer"],
 		],
 		"cut": "Ending a transmission does not change the resu-",
 	},
@@ -43,8 +43,8 @@ const LINES := {
 			"guns": "Your guns did that.",
 		},
 		"say": [
-			["\"Want some wreckage to count? Look behind you.\"", "There is nothing behind me. ... Rear sensors. Confirm that there is nothing behind me."],
-			["\"We have a droid at home. It makes the stew.\"", "That unit will be recovered. And melted."],
+			["\"Want some wreckage to count? Look behind you.\"", "There is nothing behind me. ... Rear sensors. Confirm that there is nothing behind me.", "doubt"],
+			["\"We have a droid at home. It makes the stew.\"", "That unit will be recovered. And melted.", "bait"],
 		],
 		"cut": "I was not finished. All batteries, f-",
 	},
@@ -62,8 +62,8 @@ const LINES := {
 			"guns": "Shields, spent. Hull, spent.",
 		},
 		"say": [
-			["\"Put us down as overdue.\"", "Overdue accounts are collected. With interest."],
-			["\"Leave a page free. You'll need it for your own ships.\"", "Page reserved. It will stay empty."],
+			["\"Put us down as overdue.\"", "Overdue accounts are collected. With interest.", "bait"],
+			["\"Leave a page free. You'll need it for your own ships.\"", "Page reserved. It will stay empty.", "cheer"],
 		],
 		"cut": "Noted. Conduct: poor. Entry e-",
 	},
@@ -78,19 +78,36 @@ const HEARD := [
 	["minks", ["Sir, a message from their flagship. It's on an open channel, so every man in the fleet is about to hear it too."]],
 	["", ["A transmission from the enemy flagship. Sent on an open channel."]],
 ]
-## ... and has the last word, once it's over ("cut": you hung up).
+## ... and has the last word, once it's over: what your answer did (by kind of
+## answer, "steady" = you hung up).
 const AFTER := {
-	"hunker": ["You do know the whole fleet heard that, sir? ... Good. They're loading faster.",
-		"Went out to everybody, that did. The gun decks are still laughing, sir."],
-	"rook": ["Every gunner in the fleet heard that, sir. They'd like a word with it."],
-	"minks": ["The crews heard all of it, sir. You as well. That's worth another gun deck."],
-	"": ["Channel closed. All ships report ready."],
-}
-const AFTER_CUT := {
-	"chime": ["Channel's closed, sir. The whole fleet heard you hang up on it."],
-	"rook": ["Cut off. Good. I'd heard enough, and so had the crews."],
-	"minks": ["Channel closed, sir. Let's answer with the guns."],
-	"": ["Channel closed."],
+	"cheer": {
+		"hunker": ["You do know the whole fleet heard that, sir? ... Good. They're loading faster.",
+			"Went out to everybody, that did. The gun decks are still laughing, sir."],
+		"rook": ["Every gunner in the fleet heard that, sir. They'd like a word with it."],
+		"minks": ["The crews heard all of it, sir. You as well. That's worth another gun deck."],
+		"": ["Channel closed. All ships report ready."],
+	},
+	"bait": {
+		"hunker": ["Its flagship's moving, sir! It's left its escorts behind and it's coming straight for us. Somebody's touchy.",
+			"Oh, it did not like that. The flagship's coming out on its own, sir. All guns, get ready."],
+		"rook": ["That got to it. Flagship's left its escorts, sir. It's coming for us."],
+		"minks": ["It took the bait, sir. The flagship's out in front, with nobody covering it."],
+		"": ["Enemy flagship is leaving its escorts."],
+	},
+	"doubt": {
+		"hunker": ["Its guns have gone quiet, sir. I think it's actually checking. Go, go, while it's busy!",
+			"You've got a tactical droid second-guessing itself, sir. A minute, I'd say. Let's use it."],
+		"rook": ["Flagship isn't firing, sir. It's still checking. We should use that."],
+		"minks": ["You've got it doubting, sir. Its guns are quiet. That won't last."],
+		"": ["Enemy flagship is holding fire."],
+	},
+	"steady": {
+		"chime": ["Channel's closed, sir. The whole fleet heard you hang up on it. They sound calmer already."],
+		"rook": ["Cut off. Good. I'd heard enough, and so had the crews. They're steady, sir."],
+		"minks": ["Channel closed, sir. Steady hands on every deck. Let's answer with the guns."],
+		"": ["Channel closed. All crews steady."],
+	},
 }
 
 

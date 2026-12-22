@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.108 (Dec 23): What you tell a droid admiral changes the fight
+Casper picked "Let your answer sway admirals" for the next round of space battles.
+- **Every answer does something now,** and a small line under it says what before you give it:
+  - *Fires up your crews:* your ships do 10% more damage for the whole battle.
+  - *Draws its flagship out:* it leaves its place behind the others and comes for your biggest ship, faster than it normally flies. Its escorts cover only part of it out there, but it hits 15% harder.
+  - *Makes it stop and check:* its flagship holds its fire for about a minute at Normal speed. Tell Cinder to look behind it and it really turns its ship round, with the stern to your guns.
+  - *Cutting the channel steadies your crews:* they take 10% less damage for the whole battle.
+- **You see what it did.** Whoever has the last word (Hunker, Chime, Rook or Minks) says what your answer set off, a line in the battle's top left corner shows it for as long as it lasts, and the report afterwards has it too.
+- Esc still skips the call, and then nothing changes. The same goes for battles you never opened.
+- Only Abacus, Cinder and Ledger call, and admirals only sit over heavy worlds, so loose and medium worlds are exactly as hard as before.
+- **Fixed on the way:** when the game paused itself during a space battle, its message sent itself round in circles about a thousand times (since v0.48). It is sent once now.
+- For other code: `Parley` (`scripts/space/parley.gd`) has the kinds, their words and numbers; the third entry of each answer in `Threats` names its kind; `Game.space.answer(b, kind)` puts it on the battle as `b.answer`.
+- Checked: about 250 test battles over heavy worlds on Auto. All four kinds are worth about the same: your fleet comes out with 40 to 52% of its hull, against about 33% when you say nothing. Every answer to all three droids played in the real game, and skipping. The flanking, controls, fleet orders, ship page, battle screen, report, leaving a battle, stuck save, fighter and whole-game tests pass.
+- Casper's eye: the numbers, and the new last words from the crew (mine).
+
 ## v0.107.2 (Dec 23): The hangar terminal is called Squad management
 Casper: "Rename detachments to squad management in the text sign above."
 - **The sign over the terminal says "Squad management"** now, on a wider board, and so does the little tag you see when you look at it. The groups of men you build there are still called detachments.

@@ -4,7 +4,7 @@ extends Control
 ## open channel. One of yours says who is on the air, the droid stands there as
 ## a blue hologram and threatens the whole fleet, you answer or cut it off, and
 ## one of yours has the last word. The war waits meanwhile. Once for each
-## battle; the words are in Threats.
+## battle; the words are in Threats, what an answer does to the battle in Parley.
 ## Keys: Up/Down (or W/S) pick, Enter/Space goes on, 1-3 answer, Esc skips it.
 
 const WAIT := 0.9            # after the battle's opening has faded
@@ -50,6 +50,7 @@ var _show := 0.0             # how much of the hologram is there
 var _torn := 0.0
 var _line: Speech            # what is being said
 var _cut := false
+var _kind := ""              # what your answer does (Parley)
 var _opts: Array = []
 var _pick := 0
 
@@ -209,10 +210,13 @@ func _droid_says(line: String) -> void:
 
 func _ask() -> void:
 	_opts = []
+	var hints := []
 	for s in Threats.LINES[_id].say:
 		_opts.append(String(s[0]))
+		hints.append(String(Parley.KINDS[s[2]].hint))
 	_opts.append("Cut the channel.")
-	_build(_opts, "↑ ↓  choose   ·   Enter  answer, on the open channel   ·   Esc  skip")
+	hints.append(String(Parley.KINDS.steady.hint))
+	_build(_opts, "↑ ↓  choose   ·   Enter  answer, on the open channel   ·   Esc  skip", hints)
 
 
 func _choose(i: int) -> void:
@@ -230,6 +234,8 @@ func _reply(i: int) -> void:
 	_go("back")
 	var said: Array = Threats.LINES[_id].say
 	_cut = i >= said.size()
+	_kind = "steady" if _cut else String(said[i][2])
+	Game.space.answer(Game.battles.get(key, {}), _kind)
 	_opts = []
 	_build([], "Enter  go on")
 	_head.add_theme_color_override("font_color", UITheme.LINE)
@@ -241,7 +247,7 @@ func _after() -> void:
 	_go("after")
 	_box.hide()
 	_torn = 1.0
-	var lines: Dictionary = Threats.AFTER_CUT if _cut else Threats.AFTER
+	var lines: Dictionary = Threats.AFTER[_kind]
 	_crew_says(Threats.said_by(lines, lines.keys()))
 
 
@@ -266,7 +272,8 @@ func _skip() -> void:
 			close()
 
 
-func _build(opts: Array, keys: String) -> void:
+## hints: what each answer may do, small, under it.
+func _build(opts: Array, keys: String, hints := []) -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
@@ -274,6 +281,16 @@ func _build(opts: Array, keys: String) -> void:
 		var b := UITheme.button("%d   %s" % [i + 1, opts[i]], _choose.bind(i))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
+		if i < hints.size():
+			b.text = ""
+			b.custom_minimum_size.y = 58
+			var said := UITheme.label("%d   %s" % [i + 1, opts[i]], 17, UITheme.TEXT)
+			said.position = Vector2(14, 6)
+			var h := UITheme.label(hints[i], 14, UITheme.LINE)
+			h.position = Vector2(38, 31)
+			for l in [said, h]:
+				l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				b.add_child(l)
 		b.mouse_entered.connect(func():
 			_pick = i
 			_mark())

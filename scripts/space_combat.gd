@@ -1147,6 +1147,16 @@ func _won_how(b: Dictionary) -> String:
 	return "guns"
 
 
+## You have answered their admiral on the open channel (ThreatCall), or hung up.
+func answer(b: Dictionary, kind: String) -> void:
+	var flag: Array = b.units.filter(func(u): return u.has("admiral") and u.hull > 0.0 and not u.gone)
+	Parley.give(b, kind, flag[0] if not flag.is_empty() else {})
+
+
+static func _middle(list: Array, none: Vector2) -> Vector2:
+	return none if list.is_empty() else list.reduce(func(s, u): return s + u.pos, Vector2.ZERO) / list.size()
+
+
 func admiral_of(b: Dictionary) -> Dictionary:
 	return Admirals.by_id(String(b.get("admiral", "")))
 
@@ -1655,6 +1665,12 @@ func step(b: Dictionary, dt: float) -> void:
 		_auto_abilities(b, u, now)
 		if u.has("hangar"):
 			_run_hangar(b, u, dt)
+		if Parley.busy(b, u):
+			# Your answer has it thinking: it sits there, or looks behind it.
+			u.firing = false
+			if speed_of(u) > 0.0:
+				Flanks.turn(u, u.pos, {"pos": u.pos * 2.0 - _middle(alive(b, g.REPUBLIC), u.pos)} if Parley.looks_back(b) else {}, dt)
+			continue
 		var was: Vector2 = u.pos
 		_act(b, u, dt)
 		if float(u.get("ion_until", 0.0)) <= now and speed_of(u) > 0.0:
@@ -1977,6 +1993,7 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 		dmg *= 1.0 - ST.ROCK_COVER
 	if b.get("relay_rep" if u.side == g.REPUBLIC else "relay_foe", false):
 		dmg *= 1.0 + OB.RELAY_BONUS
+	dmg *= Parley.worth(b, u)   # what you told their admiral
 	dmg *= Flanks.shot(b, u, target)   # in the side or the stern it hurts more
 	_hit(b, u, target, dmg, aim, bypass)
 
@@ -1989,9 +2006,11 @@ func screen(b: Dictionary, flag: Dictionary) -> float:
 		if f.id != flag.id and is_big(f.kind) and f.pos.distance_to(flag.pos) < SCREEN_RANGE:
 			n += 1
 	var extra: float = float(b.get("screen_add", 0.0))
+	# (Drawn out by what you said, it has left most of that cover behind.)
+	var part := Parley.LOOSE if Parley.drawn(b, flag) else 1.0
 	if flag.has("admiral") and b.get("adm_trait", "") == "calculating":
-		return minf(0.85, 0.2 * n + extra)
-	return minf(0.6 + extra, SCREEN_PER * n + extra)
+		return minf(0.85, 0.2 * n + extra) * part
+	return minf(0.6 + extra, SCREEN_PER * n + extra) * part
 
 
 ## Damage lands: shields soak it first, what gets through hits the hull and
@@ -2476,6 +2495,15 @@ func _commander_foe(b: Dictionary, now: float) -> void:
 			_log(b, "%s: \"%s\"" % [adm.short, adm.down])
 			_log(b, "%s is running for the jump point! Knock out the flagship's engines to trap them." % adm.name)
 			continue
+		if Parley.drawn(b, u):
+			# Drawn out by what you said: it wants your biggest ship.
+			var prey: Array = mine.filter(func(f): return is_big(f.kind) and not f.get("crippled", false))
+			if not prey.is_empty():
+				prey.sort_custom(func(x, y): return x.max_hull > y.max_hull)
+				u.doctrine = "nearest"
+				if u.order.type != "focus" or not prey.any(func(f): return int(f.id) == int(u.order.target)):
+					u.order = {"type": "focus", "target": prey[0].id}
+				continue
 		# Veterans pick systems to shoot out.
 		var lvl := int(u.get("rep_level", 0))
 		var t := unit_by_id(b, int(u.get("target", -1)))
