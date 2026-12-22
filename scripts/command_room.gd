@@ -29,7 +29,7 @@ signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
-signal relief_requested(army_id: int)       # RELIEVE the 496th on Mygeeto (v0.52)
+signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
 signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
@@ -2937,7 +2937,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "soi_world": "Show"}.get(act, "Go")
+			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show"}.get(act, "Show" if act.begins_with("world_") else "Go")
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2948,6 +2948,9 @@ func _refresh_mission() -> void:
 func _mission_act(act: String) -> void:
 	if act.begins_with("talk_"):
 		_go_talk(act.trim_prefix("talk_"))
+		return
+	if act.begins_with("world_"):
+		fly_to(act.trim_prefix("world_"))
 		return
 	match act:
 		"open_home":
@@ -2964,15 +2967,13 @@ func _mission_act(act: String) -> void:
 			holonet_requested.emit("")
 		"ember_world":
 			fly_to(String(SideStories.ember().get("pid", Game.HOME)))
-		"soi_world":
-			fly_to(SideStories.SOI_WORLD)
 
 
 ## Talk to someone from the checklist: right away if he's in the room with
 ## you, else you're walked to where he is.
 func _go_talk(id: String) -> void:
 	var there := _room_with(id)
-	if there == "" or there == (_room_here() if walking else "war"):
+	if there == "" or there == (_room_here() if walking else "war") or (lift_locked() and there in LIFT_ROOMS):
 		cast_talk_requested.emit(id)
 	else:
 		go_to_room(there, id)
@@ -3087,7 +3088,11 @@ func answer_alert(id: String) -> void:
 ## Which room a crew member is in, "" if he isn't aboard.
 func _room_with(id: String) -> String:
 	var rig := crew_rig(id)
-	if rig == null or not rig.visible:
+	if rig == null or not rig.is_inside_tree():
+		return ""
+	# A man who walks about (_roam) is hidden while you couldn't see him
+	# anyway, on another deck or behind a door: he is still where he is.
+	if not rig.visible and (not _roam.has(id) or Game.cast_dead(id) or Envoy.away(id)):
 		return ""
 	return _room_at(rig.global_position)
 

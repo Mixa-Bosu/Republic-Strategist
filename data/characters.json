@@ -27,5 +27,8 @@
 	"crowe": {"name": "Pte Crowe", "color": "#8a94a6"},
 	"starrs": {"name": "Cpl Starrs", "color": "#6fd07a"},
 	"finch": {"name": "Cpl Finch", "color": "#e9b824"},
-	"plasma": {"name": "Pte Plasma", "color": "#ff7070"}
+	"plasma": {"name": "Pte Plasma", "color": "#ff7070"},
+	"hatch": {"name": "Sgt Hatch", "color": "#c79a78"},
+	"tread": {"name": "Cpl Tread", "color": "#c79a78"},
+	"gauge": {"name": "Pte Gauge", "color": "#c79a78"}
 }

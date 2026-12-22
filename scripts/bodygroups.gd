@@ -63,6 +63,11 @@ const KITS := {
 	# the unassigned model it is painted on. These kits come bare: what a man
 	# carries is in his "body", not from his class or rank.
 	"496_brothers": {"label": "496th (Soi's old squad)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
+	# The 38th Armoured Division (our own paint, Dec 19), in the lockers once
+	# you've fought beside them on Christophsis. Its tank crew are painted one
+	# by one: "marks" in a man's body is his own sheets ("38_hatch_...").
+	"38_trooper": {"label": "38th", "file": "clone_unassigned_officer", "std": true, "reg": "38"},
+	"38_crew": {"label": "38th (tank crew)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "38_", "like": "trooper"},
 	# Republic High Command in our own paint (Casper, Dec 22), a dress
 	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
@@ -86,12 +91,16 @@ const CLASS_KIT := {
 ## onto that helmet where we've made one ("<prefix><helmet material>.jpg",
 ## e.g. 212_spec_helmet.jpg); otherwise the unassigned helmet. A new
 ## regiment only needs a line here and its kits/textures.
+## "bare": no backpack unless he's a medic (Casper's call, regiment by
+## regiment). "adds": parts its officers wear that not every model has
+## (add_parts puts them on). "officer": what a 2nd Lt and up wears.
 const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
 	"5": {"short": "5th", "tex": ["5_"]},
 	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"short": "496th", "tex": ["496_", "unassigned_"]},
+	"38": {"short": "38th", "tex": ["38_", "unassigned_"], "bare": true, "adds": ["straps"], "officer": ["kama", "straps"]},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -191,6 +200,10 @@ const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["a
 ## Novastone Company is the 496th's climbers, charcoal: its ARF, BARC and
 ## heavy troopers are all Novastone's (Casper's list, Dec 19).
 const PAINTS_496 := [["none", "496th grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
+## The 38th's: prefix "38_<value>_", then the 38th's own tan and black ("38_").
+const PAINTS_38 := [["none", "38th tan"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+## Our own regiments' lists. Paint from any other list doesn't fit them.
+const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"]}
@@ -259,9 +272,10 @@ const MESHES := {
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
 const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
-	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"]]
+	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
+	["38", "38th Armoured Division"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496"}
+const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38"}
 
 
 ## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
@@ -414,8 +428,8 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 			return PAINTS_212
 		"5":
 			return PAINTS_5
-		"496":
-			return _open_paints(PAINTS_496, t)
+	if OUR_PAINTS.has(reg_of(kit)):
+		return _open_paints(OUR_PAINTS[reg_of(kit)], t)
 	return MARKS
 
 
@@ -427,13 +441,21 @@ static func _open_paints(list: Array, t: Dictionary) -> Array:
 ## What the kit's model has.
 static func parts(kit: String) -> Dictionary:
 	var info: Dictionary = kits().get(kit, {})
+	var reg := reg_of(kit)
 	if info.has("like"):
 		kit = String(info.like)   # our own paint on an unassigned model
 	elif info.has("fill"):
 		kit = String(info.fill)   # the unassigned model it borrows
 	elif reg_of(kit) == "212" and not KIT_PARTS.has(kit):
 		kit = "327_" + kit.trim_prefix("212_")   # the same meshes as the 327th's
-	return KIT_PARTS.get(kit, KIT_PARTS.trooper)
+	var have: Dictionary = KIT_PARTS.get(kit, KIT_PARTS.trooper)
+	# What add_parts can put on this regiment's models (not under an ARC's
+	# chest plate).
+	for k in REGS.get(reg, {}).get("adds", []):
+		if not have.has(k) and not have.has("chest"):
+			have = have.duplicate()
+			have[k] = 1
+	return have
 
 
 static func file_of(kit: String) -> String:
@@ -443,9 +465,9 @@ static func file_of(kit: String) -> String:
 ## Texture prefixes to try for a look, most specific first.
 static func tex_prefixes(b: Dictionary) -> Array:
 	var info: Dictionary = kits().get(String(b.get("armour", "trooper")), KITS.trooper)
-	if info.has("tex"):
-		return [String(info.tex), "unassigned_"]
 	var marks := String(b.get("marks", "none"))
+	if info.has("tex"):
+		return ([] if marks == "none" else [String(info.tex) + marks + "_"]) + [String(info.tex), "unassigned_"]
 	var reg := String(info.get("reg", ""))
 	if REGS.has(reg):
 		var out := []
@@ -554,8 +576,17 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	elif reg_of(kit) == "496":
 		b.back = "none"
 		b.marks = {"496_arc": "arc", "496_arf": "nova", "496_barc": "nova", "496_heavy": "nova"}.get(kit, "none")
+	elif reg_of(kit) == "38":
+		# Backpacks for the medics only; the commander has a paint of his own.
+		b.marks = "arc" if kit == "38_arc" else ("medic" if Classes.of(t) == "medic" else ("cmd" if r <= Ranks.order("commander") else "none"))
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
+	var our: Dictionary = REGS.get(reg_of(kit), {})
+	if our.get("bare", false) and Classes.of(t) != "medic":
+		b.back = "none"
+	if r <= Ranks.order("2lt"):
+		for k in our.get("officer", []):
+			b[k] = true
 	if r <= Ranks.order("sergeant"):
 		if b.shoulder == "none":
 			b.shoulder = "pauldron"
@@ -573,7 +604,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.comms = true   # comms hang off the sun visor (Casper: never one without it)
 	if r <= Ranks.order("commander"):
 		b.antenna = true
-		if reg_of(kit) != "77" and b.back in ["none", "pack"]:
+		if reg_of(kit) != "77" and not our.get("bare", false) and b.back in ["none", "pack"]:
 			b.back = "cody"
 	if b.visor:
 		b.range = "none"   # the sun visor or the antenna, never both (Casper, Dec 22)
@@ -659,7 +690,7 @@ static func of(t: Dictionary) -> Dictionary:
 		have.erase("helmet")
 	# A paint picked for another regiment's kit doesn't fit the 77th's (the
 	# story cast's old 5th Fleet ones, or a regiment that's locked again).
-	if have.has("marks") and reg_of(kit) in ["77", "496"]:
+	if have.has("marks") and OUR_PAINTS.has(reg_of(kit)):
 		var ok := false
 		for m in marks_list(kit, t):
 			ok = ok or String(m[0]) == String(have.marks)
@@ -700,19 +731,33 @@ static func decode(code: String) -> Dictionary:
 
 
 ## Parts his kit's file doesn't have but he wears: the comm box with the aerial
-## (tools/bake_back_gear.gd takes it out of the 5th Fleet's file; both files
-## have the same skeleton, so it sits and bends the same).
+## (tools/bake_back_gear.gd takes it out of the 5th Fleet's file) and the chest
+## straps (tools/bake_chest_straps.gd, out of the BARC's). All these files
+## have the same skeleton, so they sit and bend the same.
 const BACK_GEAR := "res://assets/models/back_gear.scn"
+const CHEST_STRAPS := "res://assets/models/chest_straps.scn"
 
 static func add_parts(model: Node, b: Dictionary) -> void:
-	if not b.get("gear", false) or not model.find_children("gree_back_gear*", "MeshInstance3D", true, false).is_empty():
-		return
+	if b.get("gear", false) and model.find_children("gree_back_gear*", "MeshInstance3D", true, false).is_empty():
+		_add(model, BACK_GEAR)
+	if b.get("straps", false) and model.find_children("chest_strap*", "MeshInstance3D", true, false).is_empty():
+		_add(model, CHEST_STRAPS)
+
+
+static func _add(model: Node, path: String) -> void:
 	var found := model.find_children("*", "Skeleton3D", true, false)
-	if found.is_empty() or not ResourceLoader.exists(BACK_GEAR):
+	if found.is_empty() or not ResourceLoader.exists(path):
 		return
-	var gear: MeshInstance3D = (load(BACK_GEAR) as PackedScene).instantiate()
-	found[0].add_child(gear)
-	gear.skeleton = NodePath("..")
+	var part: Node = (load(path) as PackedScene).instantiate()
+	var meshes: Array = [part] if part is MeshInstance3D else part.get_children()
+	for mi: MeshInstance3D in meshes:
+		if mi != part:
+			part.remove_child(mi)
+			mi.owner = null
+		found[0].add_child(mi)
+		mi.skeleton = NodePath("..")
+	if not part in meshes:
+		part.free()
 
 
 ## Is this mesh part of his helmet ("helmet": the bucket and what sits on it)

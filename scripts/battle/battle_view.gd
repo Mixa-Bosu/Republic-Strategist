@@ -255,6 +255,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		for g in mission.guns:
 			for c in FieldMap._cells(g.rect):
 				prop_at[c] = true
+		for c in FieldMap._cells(mission.map.get("landmark", Rect2i())):
+			prop_at[c] = true
 	_prop_cells = prop_at
 	if field != null:
 		_lay_cover(rng, grid, built)
@@ -1120,8 +1122,12 @@ func _plan_sets(rng: RandomNumberGenerator) -> void:
 		taken.append(Rect2(o.at - o.half - Vector2(1.5, 1.5), o.half * 2.0 + Vector2(3, 3)))
 	var ours: bool = rules != null and rules.mission != null and String(rules.mission.kind) in ["relay", "escort", "hold"]
 	var pads: Array = _noise.get_meta("pads", [])
+	var own := String(rules.mission.info.get("landmark", "")) if rules != null and rules.mission != null else ""
 	for s in field.sets(ours):
 		var placed := false
+		if s.wreck and own != "":
+			s.node.free()    # (this fight has a wreck of its own, on the field)
+			continue
 		for attempt in 40:
 			var camp: bool = s.ours
 			var far: bool = s.far or rng.randf() < 0.6

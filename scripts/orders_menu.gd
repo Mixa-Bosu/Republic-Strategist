@@ -13,10 +13,11 @@ const ORDERS := ["pass", "scout", "siege", "wait"]
 const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wait": "Wait", "relief": "Relieve"}
 
 
-## The orders on offer for this ship: Soi's 496th add RELIEVE on Mygeeto (v0.52).
+## The orders on offer for this ship: a regiment that called for help adds
+## RELIEVE on its world (Soi's 496th on Mygeeto, v0.52; the rest in beside.gd).
 static func orders_for(a: Dictionary) -> Array:
 	var out: Array = ORDERS.duplicate()
-	if SideStories.relief_here(a):
+	if Beside.here(a) != "":
 		out.insert(3, "relief")
 	return out
 
@@ -60,7 +61,7 @@ static func why_not(a: Dictionary, order: String) -> String:
 			if a.get("pending_path", []).is_empty():
 				return "Its route ends here. Choose Wait, then click a world beyond to plot a course through."
 		"relief":
-			return SideStories.relief_problem(a)
+			return Beside.problem(a)
 		"scout":
 			if not GS.is_small_ship(a):
 				return "Only a small ship (Mixoo, frigate, shuttle or dropship) can fly low enough to scout."
@@ -89,9 +90,7 @@ static func blurb(a: Dictionary, order: String) -> String:
 				fleet = "Their fleet is unknown: scout or buy intel first."
 			return "Attack. Stage 1: space battle. Stage 2: land detachments by LAAT. Stage 3: hold against their counter-attack. %s" % fleet
 		"relief":
-			var party := SideStories.relief_party(a)
-			var who := String(party.squad.name) if not party.is_empty() else "A detachment"
-			return ("Soi's brothers of the 496th are pinned down on a ridge. A gunship slips past their fleet: %s lands beside them. No space battle. %s" % [who, Cast.along_line("relief")]).strip_edges()
+			return Beside.card(a)
 		"wait":
 			return "Hold quietly at the system edge. The ship stops asking for orders; click it any time to decide. It can still be found."
 	return ""

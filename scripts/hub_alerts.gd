@@ -56,7 +56,7 @@ static func _one(id: String, room: String, text: String, clock: String, direct: 
 
 ## Crew with a story talk that can't wait for you to stroll past.
 static func _crew(room_of: Callable, out: Array) -> Array:
-	for id in Cast.CAST:
+	for id in Cast.CAST.keys() + Cast.BUNK.keys():
 		if Directives.is_officer(id):
 			continue
 		if not (Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or Envoy.has_news(id)):

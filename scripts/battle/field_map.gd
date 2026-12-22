@@ -16,6 +16,7 @@ extends RefCounted
 ##   zone               the landing zone (hold, rescue, escort), or an empty Rect2i
 ##   guns               the two gun positions of "cannon": [Rect2i]
 ##   relay              the relay's tile, or (-1, -1)
+##   landmark           a wreck on the field, right by the landing zone (Rect2i), or empty
 ##   posts              where droids stand, in groups: [[tiles]], the goal's own first
 ##   edges              where more droids walk in, by side: {"right": [tiles], ...}
 ##   must               tiles a man has to be able to reach
@@ -24,7 +25,8 @@ extends RefCounted
 ## (battle.gd's can_step). Paved worlds get platforms, the others mostly hills.
 ##
 ## spec: {cols, rows, sites: [[plan names], ...], hills, paved, start ("left" or
-## "zone"), zone ("start", "right", "" for none), guns, relay, posts}
+## "zone"), zone ("start", "right", "" for none), guns, relay, posts,
+## landmark (Vector2i, its size in tiles; needs a zone out on the field)}
 
 const FLOOR := 0
 const CRATE := 1
@@ -64,6 +66,7 @@ var ramps := {}
 var zone := Rect2i()
 var guns: Array = []
 var relay := Vector2i(-1, -1)
+var landmark := Rect2i()
 var start: Array = []
 var must: Array = []
 var _keep := {}               # tiles nothing may be put on
@@ -100,7 +103,10 @@ func _make(spec: Dictionary) -> Dictionary:
 	var mid := rows / 2
 	# Your side: the gunship puts you down on the left, everyone together.
 	var at_y := clampi(mid + _rng.randi_range(-2, 2), 4, rows - 5)
-	_place_zone(String(spec.get("zone", "")), at_y)
+	var mark: Vector2i = spec.get("landmark", Vector2i.ZERO)
+	_place_zone(String(spec.get("zone", "")), maxi(at_y, mark.y + 3))
+	if mark != Vector2i.ZERO:
+		_place_landmark(mark)
 	if String(spec.get("start", "left")) == "zone":
 		start = _cells(zone)
 	else:
@@ -131,7 +137,7 @@ func _make(spec: Dictionary) -> Dictionary:
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
-		"zone": zone, "guns": guns, "relay": relay, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"zone": zone, "guns": guns, "relay": relay, "landmark": landmark, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
 		"edges": _edges(), "must": must}
 
 
@@ -162,6 +168,15 @@ func _place_zone(how: String, at_y: int) -> void:
 		_keep[c] = true
 	if zone.size != Vector2i.ZERO:
 		must.append(zone.get_center())
+
+
+## Along the far side of the zone: a wall to fight from, and in the picture.
+func _place_landmark(size: Vector2i) -> void:
+	landmark = Rect2i(zone.position + Vector2i(_rng.randi_range(0, maxi(0, zone.size.x - size.x)), -size.y), size)
+	for c in _cells(landmark):
+		grid[c.x][c.y] = WALL
+	for c in _cells(landmark.grow(1)):
+		_keep[c] = true
 
 
 func _place_relay(at_y: int) -> void:

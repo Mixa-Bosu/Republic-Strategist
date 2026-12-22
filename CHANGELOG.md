@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.89 (Dec 22): Beside the 38th on Christophsis
+Casper picked "Fight beside them once" for how you meet each new regiment. The first one is in: win a fight beside them and their armour is yours for good.
+- **A call for help.** Some turns after Soi's, Pte Bell wants a word: he's had a tank crew on the open band for an hour. Sgt Hatch, Cpl Tread and Pte Gauge of the 38th are stuck beside their dead tank, with droids coming and a recovery ship on its way.
+- **Hold the ground by their tank.** Fly a ship with a detachment to Christophsis and choose Relieve in its orders. A gunship lands your men beside the crew, with Captain Uro along. Keep the droids off for seven rounds. The wrecked tank lies on the field, right beside you, and you can fight from behind it.
+- **The 38th Armoured Division's armour is in the lockers** once you've won: tan and black on white, every class, with paint for medics, ARCs and commanders. Officers wear a kama and their chest strap, and only the medics carry a pack, as Casper had them painted. The crew wear their own armour in the fight and on the holotable when they thank you.
+- **One call at a time.** The other regiments will come the same way, a few turns apart, never more than two waiting. If you take the whole world instead, that gets them out too. If the man who should tell you has fallen, Minks does.
+- **Soi's rescue is unchanged.** It runs on the same code now.
+- **Fixed: crew who want you.** Someone waiting for you in another room (Bell in the hangar, Rook in the lockers) no longer goes missing from the comlink, and Talk on your checklist takes you to him.
+- Dev menu, "CALLS FOR HELP (v0.89)": the next call now, or straight down beside them. And "Meet the 38th" for the armour alone.
+- For other code: `Beside.FIGHTS` (`scripts/beside.gd`) is one row per regiment: world, who asks, their men (`Cast.ALLIES`), the droids, which mission it is and its own words. A mission can have a wreck on the field (`landmark`). `Bodygroups.REGS` says what a regiment's officers wear and whether it keeps its packs off, and `add_parts` puts the chest strap on any plain model (`tools/bake_chest_straps.gd`).
+- Checked: both regiments from the call to the armour, lost and won, saved and loaded, an older save, the world taken some other way; all fourteen classes in the 38th's armour; 80 fights played by the computer (won 19 in 20, two or three men down).
+- Casper's eye: what everyone says (all mine until you write your own), and whether Bell is the right man to hear a tank crew.
+
 ## v0.88.1 (Dec 22): Kashyyyk's trees, and shields that catch stray bolts
 - **The trees you can stand behind on Kashyyyk** were 60 metres tall by mistake: men walked through their trunks and the leaves hung in front of the camera. They are 7 to 13 metres now and stand in the middle of their tile.
 - **Leaves open up** where they would hide a man, or the tile you point at. On every world with trees.

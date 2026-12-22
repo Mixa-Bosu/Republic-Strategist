@@ -9,6 +9,7 @@ extends PanelContainer
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal prize_test_requested(size: String, rep: Array, organic: bool)   # v0.34: a boarding action on a ship's deck
 signal catch_up_requested
+signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
@@ -174,8 +175,13 @@ func _ready() -> void:
 	])
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet the 496th", func(): return _meet("496"), "The 496th's armour is in the lockers, as if Soi's rescue on Mygeeto were won. (The story itself doesn't move.)"],
+		["Meet the 38th", func(): return _meet("38"), "The 38th's armour is in the lockers, as if you'd covered their tank crew on Christophsis. (The story itself doesn't move.)"],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
+	])
+	_section(body, "CALLS FOR HELP (v0.89)", [
+		["Next call", _next_call, "The next regiment calls for help now: somebody aboard wants a word with you about it."],
+		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
 	])
 	_section(body, "CLASSES (v0.86)", [
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone. Hand them in at the research table, Classes tab."],
@@ -423,6 +429,42 @@ func _meet(reg: String) -> String:
 	for r in (Bodygroups.REGS.keys() if reg == "*" else [reg]):
 		Regiments.meet(r, reg == "*")
 	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(func(r): return String(Bodygroups.REGS[r].short)))
+
+
+## The first regiment you haven't fought beside yet ("" = you've met them all).
+func _caller() -> String:
+	var left := Beside.FIGHTS.keys().filter(func(r): return not Beside.step(r) in ["won", "done"])
+	return "" if left.is_empty() else String(left[0])
+
+
+func _next_call() -> String:
+	var reg := _caller()
+	if reg == "":
+		return "Every regiment has had its fight."
+	Beside.state(reg).step = "ask"
+	Game.changed.emit()
+	return "%s has a call from the %s. Talk to him." % [String(Cast.info(Beside.asker(reg)).short), Beside.short(reg)]
+
+
+func _relieve_now() -> String:
+	var reg := _caller()
+	if reg == "":
+		return "Every regiment has had its fight."
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and not a.squads.is_empty():
+			if a.has("fleet"):
+				Game.leave_fleet(a)
+			a.planet = String(Beside.FIGHTS[reg].world)
+			a.path = []
+			for k in ["stance", "waiting", "pending_path", "hop"]:
+				a.erase(k)
+			Beside.state(reg).step = "relief"
+			if Beside.party(a).is_empty():
+				return "Nobody fit to fight aboard %s." % a.name
+			hide()
+			relief_requested.emit(int(a.id))
+			return ""
+	return "No ship of yours carries a detachment."
 
 
 func _books(what: String) -> String:

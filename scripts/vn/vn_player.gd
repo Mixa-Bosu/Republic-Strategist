@@ -22,8 +22,9 @@ const CHAR_DIR := "res://assets/vn/characters/"
 const AUDIO_DIR := "res://assets/audio/"
 const CHARACTERS_FILE := "res://data/characters.json"
 const SLOTS := {"left": 0.22, "center": 0.5, "right": 0.78}
-## Voices that come in over the comm even when nobody is on the holotable.
-const ON_THE_RADIO := ["piton", "greystar"]
+## Voices that come in over the comm even when nobody is on the holotable
+## (and the men of the other regiments: Cast.ALLIES).
+const ON_THE_RADIO := ["greystar"]
 const PREFS := "user://ui.cfg"
 ## The backdrop is this much bigger than the screen on every side, so a shake
 ## never shows an edge.
@@ -544,7 +545,7 @@ func _say(who: String, text: String) -> void:
 	if display == "":
 		_line = Speech.type_out(_text, "", "[i]%s[/i]" % text)
 	else:
-		_line = Speech.type_out(_text, who, text, {"radio": Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO})
+		_line = Speech.type_out(_text, who, text, {"radio": Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO or Cast.ALLIES.has(who.to_lower())})
 	_typing = true
 	_waiting = true
 	_box_on(true)

@@ -14,6 +14,8 @@ extends RefCounted
 ##   goal_state()    what the goal pane shows
 ## Aboard ships, in the tutorial, against boarders and in the relief of the
 ## 496th there is no mission: battle.mission is null and nothing here runs.
+## A fight beside another regiment (beside.gd) is one of these with words of
+## its own: battle.gd merges its "own" into info.
 
 const REP := "republic"      # Game.REPUBLIC and Game.CIS (checked in _init)
 const CIS := "cis"
@@ -55,6 +57,9 @@ const KINDS := {
 		"brief": "Walk the scientist across to the gunship. No weapon, and the droids know it.",
 		"won": "The scientist is aboard. Let's go!", "lost": "We've lost the scientist. Fall back.", "pay": {"credits": 80, "supplies": 20}},
 }
+## Wrecks a fight can be about (beside.gd), as FieldProps.SETS has them: how
+## many tiles they fill.
+const LANDMARKS := {"dead_tank": Vector2i(4, 3)}
 const HOLD_ROUNDS := 7        # how long the landing zone has to be held
 const SLIP := 2               # rounds in a row the droids may have more men in it
 const BLAST := 2              # tiles round a cannon the charge reaches
@@ -150,7 +155,7 @@ static func done_at(pid: String) -> void:
 
 func _init(k: String, battle: Node, attack: bool) -> void:
 	kind = k if KINDS.has(k) else "clear"
-	info = KINDS[kind]
+	info = KINDS[kind].duplicate(true)
 	b = battle
 	attacking = attack
 	guards = bool(info.get("guards", false)) or (kind == "clear" and attack)
@@ -159,6 +164,7 @@ func _init(k: String, battle: Node, attack: bool) -> void:
 func spec() -> Dictionary:
 	var s: Dictionary = info.duplicate(true)
 	s.paved = MapLand.paved(Terrain.biome_key(b.planet_id))
+	s.landmark = LANDMARKS.get(String(info.get("landmark", "")), Vector2i.ZERO)
 	# Now and then a field with one building instead of two.
 	if kind == "clear" and randf() < 0.35:
 		s.sites = [s.sites[0]]
@@ -377,7 +383,7 @@ func droids_done() -> float:
 		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
 		if theirs > ours:
 			slip += 1
-			b._log_msg("[color=#ff6060]They hold the landing zone![/color] %s" % ("Push them out now, or it's lost." if slip < SLIP else ""))
+			b._log_msg("[color=#ff6060]They hold the %s![/color] %s" % [String(info.get("zone_name", "landing zone")).to_lower(), "Push them out now, or it's lost." if slip < SLIP else ""])
 			if slip >= SLIP:
 				over = CIS
 		else:
@@ -770,7 +776,7 @@ func goal_state() -> Dictionary:
 			lines.append({"text": "Cut the prisoner loose", "done": not vip.is_empty(), "now": 0, "of": 0})
 			lines.append({"text": "Get him back to the gunship", "done": over == REP, "now": 0, "of": 0})
 		"hold":
-			lines.append(_line("Hold the landing zone", held, HOLD_ROUNDS))
+			lines.append(_line(String(info.get("goal", "Hold the landing zone")), held, HOLD_ROUNDS))
 			left = HOLD_ROUNDS - held
 			if slip > 0:
 				warn = "They hold the zone. Push them out this turn!"
@@ -795,7 +801,7 @@ func marks() -> Array:
 	var out := []
 	match kind:
 		"hold":
-			out.append({"kind": "zone", "rect": zone, "col": "red" if slip > 0 else "blue", "text": "Landing zone"})
+			out.append({"kind": "zone", "rect": zone, "col": "red" if slip > 0 else "blue", "text": String(info.get("zone_name", "Landing zone"))})
 		"rescue":
 			if vip.is_empty():
 				var goal := _cell_goal()

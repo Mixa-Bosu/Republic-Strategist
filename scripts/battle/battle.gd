@@ -168,8 +168,8 @@ func start_tutorial() -> void:
 ## comes through the battle untouched).
 ## Pirates storm one of your ships: the crew fights in the corridors.
 var boarding := {}
-## Soi's side story (v0.52): {army, squad} of the detachment that went down
-## to relieve the 496th on Mygeeto, or {}.
+## A fight beside another regiment (beside.gd): {reg, army, squad} of the
+## detachment that went down to relieve them, or {}.
 var relief := {}
 
 func start_boarding(a: Dictionary, e: Dictionary) -> void:
@@ -193,43 +193,45 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	_log_msg("%s's crew is cutting through the hull. Hold the corridors!" % e.captain)
 
 
-## Soi's 496th on Mygeeto (v0.52): one detachment of yours lands beside
-## three of his brothers, pinned down on a ridge, and the droids round them.
-## No space battle first: the gunship slips past their fleet. Nothing about
-## the world changes, win or lose; the 496th fight under your orders but
-## aren't yours (no XP, no records).
-func start_relief(a: Dictionary, sq: Dictionary) -> void:
+## Beside another regiment (Soi's 496th, v0.52; beside.gd): one detachment of
+## yours lands beside three of theirs, and the droids round them. No space
+## battle first: the gunship slips past their fleet. Nothing about the world
+## changes, win or lose; their men fight under your orders but aren't yours
+## (no XP, no records).
+func start_relief(reg: String, a: Dictionary, sq: Dictionary) -> void:
+	var f: Dictionary = Beside.FIGHTS[reg]
 	tutorial = false
 	test = false
 	boarding = {}
 	reserves.clear()
-	relief = {"army": int(a.id), "squad": String(sq.name)}
-	var rep := relief_pool(a, sq)
+	relief = {"reg": reg, "army": int(a.id), "squad": String(sq.name)}
+	next_mission = String(f.mission)
 	var foes := []
-	for t in SideStories.siegers():
+	for t in Beside.droids(reg):
 		foes.append({"t": t, "army": -1})
-	_begin(SideStories.SOI_WORLD, SideStories.SOI_WORLD, "Relieve the 496th on Mygeeto!", rep, foes)
-	_log_msg("Down beside the 496th on Mygeeto. Piton: \"About time, 77th! They're all round the ridge!\"")
+	_begin(f.world, f.world, String(f.title), relief_pool(reg, a, sq), foes)
+	_log_msg(String(f.down))
 
 
-## Who fights the relief: the detachment's fittest (room left for Soi's
-## three brothers), then the brothers. Everyone else of yours stays aboard.
-func relief_pool(a: Dictionary, sq: Dictionary) -> Array:
+## Who fights the relief: the detachment's fittest (room left for the three
+## who called), then those three. Everyone else of yours stays aboard.
+func relief_pool(reg: String, a: Dictionary, sq: Dictionary) -> Array:
 	var mine := []
 	reserves[a.id] = []
 	for t in sq.troopers:
 		if not t.get("wounded", false):
 			mine.append({"t": t, "army": a.id})
 	mine.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
-	var guests := _guests("relief")
-	var room := MAX_DEPLOY - SideStories.BROTHERS.size() - guests.size()
+	var theirs := Beside.men(reg)
+	var guests := _guests(String(Beside.FIGHTS[reg].along))
+	var room := MAX_DEPLOY - theirs.size() - guests.size()
 	var rep := guests
 	for i in mine.size():
 		if i < room:
 			rep.append(mine[i])
 		else:
 			reserves[a.id].append(mine[i].t)
-	for t in SideStories.brothers():
+	for t in theirs:
 		rep.append({"t": t, "army": -3})
 	return rep
 
@@ -349,6 +351,8 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC)
 	next_mission = ""
+	if mission != null and not relief.is_empty():
+		mission.info.merge(Beside.FIGHTS[relief.reg].get("own", {}), true)
 	if mission != null:
 		_make_field()
 		_deploy_field(rep, cis)
@@ -740,6 +744,8 @@ func _make_field() -> void:
 			_fixed[c] = true
 	if m.relay.x >= 0:
 		_fixed[m.relay] = true
+	for c in FieldMap._cells(m.landmark):
+		_fixed[c] = true
 	for i in m.sites.size():
 		var c: Dictionary = m.sites[i]
 		var vault := ""
@@ -2620,7 +2626,7 @@ func _finish(winner: String) -> void:
 		if mission != null and winner == Game.REPUBLIC:
 			mission.pay(spoils)
 		_bring_home()
-	if mission != null and not test:
+	if mission != null and not test and relief.is_empty():
 		Mission.done_at(planet_id)
 	# Service records: every clone who fought gets this battle on his record.
 	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))

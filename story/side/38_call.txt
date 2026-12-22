@@ -1,0 +1,37 @@
+# The 38th Armoured Division's call for help (v0.89, beside.gd). Casper (Dec
+# 22) picked "Fight beside them once" for how you meet each regiment. Hatch,
+# Tread and Gauge are the tank crew painted for him on Dec 19; the words are
+# ours until he writes his own.
+[bg mixoo_command cut]
+[music music/music_command]
+[show bell neutral left]
+Bell: Here, sir. This is them.
+[sfx radio_static -6]
+Hatch: ...so that's the fuel line and the left engine. Lovely. Gauge, hit it again.
+Gauge: I've hit it four times, Sarge.
+Hatch: Any Republic ship on this band. Sergeant Hatch, 38th Armoured, on Christophsis. We had a tank this morning. Now we've got a very expensive wall.
+Tread: And droids, Sarge. Tell them about the droids.
+Hatch: And droids. Three of us, and we're not leaving her for them to strip. Hatch out.
+[sfx radio_static -10]
+Bell: It's a good tank, sir. Well. Most of one.
+[show minks neutral right]
+Minks: The 38th have a recovery ship on the way, General. Somebody has to keep the droids off that crew until she's down.
+Bell: We could, sir.
+? What do you tell him?
+- "We don't leave a crew behind." -> crew
+- "All this for a tank?" -> tank
+
+[label crew]
+[set bell_tank crew]
+Bell: No, sir. We don't.
+[jump plan]
+
+[label tank]
+[set bell_tank tank]
+Bell: For the crew, sir. ...All right. A bit for the tank.
+[jump plan]
+
+[label plan]
+Minks: Send a ship with a detachment aboard to Christophsis, General. When she gets there, don't siege the world. Choose RELIEVE: she drops our men beside the tank.
+Minks: Hold the ground around it. Once the recovery ship is down, it's over.
+[end]

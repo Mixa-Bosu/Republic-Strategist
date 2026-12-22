@@ -25,36 +25,19 @@ extends RefCounted
 ##               then board her (the prize panel, as any ship adrift)
 ##   won         she's taken (finish_prize): story/side/emberwake_won.txt
 ##   done        the Venator Emberwake flies for the 77th
-## Soi steps (sides.soi.step):
-##   ""          not yet. Due SOI_TURNS turns into the hunt
-##   ask         Soi wants a word (talk to him: "!side_soi")
-##   call        story/side/soi_call.txt plays (the 496th's call)
-##   relief      fly a ship with a detachment to Mygeeto and pick RELIEVE in
-##               its orders: a ground fight beside the 496th (battle.start_relief)
-##   won         story/side/soi_won.txt
-##   done        the 496th share what they see (every LINK_TURNS turns)
+## Soi's story is the first of the fights beside another regiment: its steps,
+## and everyone else's, are in beside.gd (Beside, v0.89). This script is still
+## the front door for all of them: what is due, what is said, what plays. What
+## is Soi's alone is the 496th's link: they share what they see every
+## LINK_TURNS turns once they're relieved.
 
 const EMBER_TRACKER_TURNS := 10
-const SOI_TURNS := 6
-const SOI_WORLD := "mygeeto"
 const LINK_TURNS := 8          # the 496th send intel this often
 const LINK_INTEL := 25         # ... this much on one Separatist world
 const EMBER_HULL := 0.3        # what's left of her when she joins
 const EMBER_GARRISON := 0.8    # her droid crew, for the boarding
 const EMBER_CAPTAIN := "Captain Varo Teske"
-const STORIES := {"ember_news": "res://story/side/emberwake_news.txt", "ember_won": "res://story/side/emberwake_won.txt",
-	"soi_call": "res://story/side/soi_call.txt", "soi_won": "res://story/side/soi_won.txt"}
-## Soi's brothers on Mygeeto (our names; the 496th's officers are Casper's).
-## In the 496th's own paint since Dec 22 (Casper): the corporal has his
-## macrobinoculars up and a backpack, the privates are the plain trooper.
-const BROTHERS := [
-	{"name": "Piton", "rank": "corporal", "cls": "infantry", "body": {"binos": "up", "back": "pack"}},
-	{"name": "Drift", "rank": "private", "cls": "sniper"},
-	{"name": "Ash", "rank": "private", "cls": "medic"},
-]
-const BROTHERS_KIT := "496_brothers"
-## What holds them down: droids dug in round their ridge.
-const SIEGERS := [["B1-%03d", 5], ["B2-%02d", 2], ["OOM-%03d", 1]]   # (8: a full field)
+const STORIES := {"ember_news": "res://story/side/emberwake_news.txt", "ember_won": "res://story/side/emberwake_won.txt"}
 
 
 static func state() -> Dictionary:
@@ -105,10 +88,8 @@ static func tick() -> void:
 				ember().pid = pid
 				Game.flags["ember_world"] = String(Game.planets[pid].name)
 				_set_step(ember(), "news", true)
-	# Soi: the 496th's trouble.
-	if soi_step() == "" and into >= SOI_TURNS and Game.planets.has(SOI_WORLD):
-		_set_step(soi(), "ask", false)
-		Game._log("Cpl Soi has been listening to an old frequency all morning. He'd like a word, sir.", "soi_ask", {})
+	# Soi's 496th, and every other regiment's call for help.
+	Beside.tick(into)
 	# The 496th's link: intel now and then.
 	if soi_step() == "done" and Game.turn >= int(soi().get("next_intel", 0)):
 		soi().next_intel = Game.turn + LINK_TURNS
@@ -127,30 +108,15 @@ static func _set_step(s: Dictionary, what: String, due: bool) -> void:
 static func take_due() -> String:
 	if not _open():
 		return ""
-	for s in [ember(), soi()]:
-		var d := String(s.get("due", ""))
-		if d != "":
-			s.due = ""
-			return _story_of(s, d)
-	return ""
-
-
-static func _story_of(s: Dictionary, step: String) -> String:
-	var who := "ember" if s == ember() else "soi"
-	match [who, step]:
-		["ember", "news"]:
-			return "ember_news"
-		["ember", "won"]:
-			return "ember_won"
-		["soi", "call"]:
-			return "soi_call"
-		["soi", "won"]:
-			return "soi_won"
-	return ""
+	var d := String(ember().get("due", ""))
+	if d != "":
+		ember().due = ""
+		return {"news": "ember_news", "won": "ember_won"}.get(d, "")
+	return Beside.take_due()
 
 
 static func story_path(what: String) -> String:
-	return String(STORIES.get(what, ""))
+	return "res://story/side/%s.txt" % what if Beside.is_story(what) else String(STORIES.get(what, ""))
 
 
 ## A story has played: the step after it.
@@ -162,14 +128,8 @@ static func after_story(what: String) -> void:
 			Game._log("Sgt Hunker wants the Emberwake back. She's over %s, behind their lines: cripple her in orbit, then board her." % Game.planets[ember().pid].name)
 		"ember_won":
 			ember().step = "done"
-		"soi_call":
-			soi().step = "relief"
-			Game._log("The 496th are pinned down on Mygeeto. Fly a ship with a detachment there and choose Relieve in its orders.")
-		"soi_won":
-			soi().step = "done"
-			soi().next_intel = Game.turn + 2
-			Game.flags["496th"] = true
-			Regiments.meet("496")
+		_:
+			Beside.after_story(what)
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -280,85 +240,13 @@ static func prize_taken(d: Dictionary, who: String) -> Array:
 	return lines
 
 
-# ================================================================ Soi and the 496th
-
-## Can this ship relieve the 496th? (OrdersMenu's RELIEVE card.)
-static func relief_here(a: Dictionary) -> bool:
-	return soi_step() == "relief" and String(a.get("planet", "")) == SOI_WORLD
-
-
-## Why it can't go now ("" = it can).
-static func relief_problem(a: Dictionary) -> String:
-	if relief_party(a).is_empty():
-		return "Nobody fit to fight aboard. The 496th need a detachment on the ground."
-	return ""
-
-
-## The detachment that goes down: the fittest one aboard this ship (or its
-## fleet at Mygeeto). {army, squad}, or {}.
-static func relief_party(a: Dictionary) -> Dictionary:
-	var best := {}
-	var best_n := 0
-	for m in Game.fleet_members(a):
-		if String(m.get("planet", "")) != SOI_WORLD or Game.in_transit(m):
-			continue
-		for sq in m.get("squads", []):
-			var n := 0
-			for t in sq.troopers:
-				if not t.get("wounded", false):
-					n += 1
-			if n > best_n:
-				best_n = n
-				best = {"army": m, "squad": sq}
-	return best
-
-
-## Soi's brothers, as battle units (they're the 496th's, not yours: no XP,
-## no records, they stay on Mygeeto).
-static func brothers() -> Array:
-	var out := []
-	for i in BROTHERS.size():
-		var b: Dictionary = BROTHERS[i]
-		var body: Dictionary = (b.get("body", {}) as Dictionary).duplicate()
-		body.armour = BROTHERS_KIT
-		out.append({"name": String(b.name), "rank": String(b.rank), "role": "",
-			"cls": String(b.cls), "body": body, "uid": -3000 - i, "ally": true, "unit": "496th"})
-	return out
-
-
-## The droids round their ridge.
-static func siegers() -> Array:
-	var out := []
-	var n := 0
-	for s in SIEGERS:
-		for k in int(s[1]):
-			var kind := String(s[0]).get_slice("-", 0)
-			var t := {"name": String(s[0]) % ((10 + n) if kind == "B2" else (100 + n * 13)), "rank": "sergeant" if kind == "OOM" else "private",
-				"role": "", "droid": true, "uid": -3100 - n}
-			if kind == "B2":
-				t.model = "b2"
-			out.append(t)
-			n += 1
-	return out
-
-
-## The relief fight is over (main.gd).
-static func relief_over(won: bool) -> void:
-	if soi_step() != "relief":
-		return
-	if won:
-		_set_step(soi(), "won", true)
-	else:
-		soi().tries = int(soi().get("tries", 0)) + 1
-		Game._log("The relief force pulled back to the ship. The 496th are still holding on Mygeeto. Try again when you're ready.")
-	Game.changed.emit()
-
+# ================================================================ the 496th's link
 
 ## What the 496th see from Mygeeto: intel on a Separatist world.
 static func _link_intel() -> void:
 	var best := ""
 	var bd := INF
-	var at: Vector2 = Game.planets[SOI_WORLD].pos
+	var at: Vector2 = Game.planets[Beside.FIGHTS["496"].world].pos
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		if p.owner != Game.CIS or Game.is_station(pid) or Game.intel_level(pid) >= 100:
@@ -387,30 +275,17 @@ static func objectives() -> Array:
 				out.append({"text": "Hunker: the Emberwake is adrift over %s. Board her and take her captain" % pname, "done": false, "act": "prizes"})
 			else:
 				out.append({"text": "Hunker: the Emberwake is over %s, behind their lines. Cripple her in orbit, then board her" % pname, "done": false, "act": "ember_world"})
-	match soi_step():
-		"ask":
-			out.append({"text": "Soi: Cpl Soi wants a word", "done": false, "act": "talk_tessek"})
-		"relief":
-			out.append({"text": "Soi: the 496th are pinned down on Mygeeto. Fly a detachment there and choose Relieve", "done": false, "act": "soi_world"})
+	out.append_array(Beside.objectives())
 	return out
 
 
 static func urgent(id: String) -> bool:
-	return soi_step() == "ask" and (id == "tessek" or id == "soi")
+	return Beside.asking("tessek" if id == "soi" else id) != ""
 
 
-static func talk(_id: String) -> Dictionary:
-	var n := {}
-	n.start = {"say": ["Sir. Sorry. I've had the old 212th frequency on all morning, and I've just heard my brothers on it.",
-		"The lads who went to the 496th. They're on Mygeeto, and they're in trouble. Pinned down on a ridge, sir.",
-		"Can I play you what they sent?"],
-		"opts": [["\"Play it, Soi.\"", "!side_soi>", 2], ["\"In a moment, Corporal.\"", "wait", 0]]}
-	n.wait = {"say": ["Yes, sir. They've held this long. They'll hold a bit longer."],
-		"opts": [["\"I won't keep you waiting.\"", "", 0]]}
-	return {"id": "chat", "title": "Soi's brothers", "nodes": n}
+static func talk(id: String) -> Dictionary:
+	return Beside.talk("tessek" if id == "soi" else id)
 
 
 static func act(what: String) -> void:
-	match what:
-		"side_soi":
-			_set_step(soi(), "call", true)
+	Beside.act(what.trim_prefix("side_"))

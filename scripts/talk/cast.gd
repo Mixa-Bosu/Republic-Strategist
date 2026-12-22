@@ -218,11 +218,29 @@ const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 ## The company they all belong to (we named it; Casper, Dec 18: it's the 5th Fleet Regiment's).
 const COMPANY := "Dawnbreaker Company"
 
+## Men of the other regiments you fight beside (beside.gd): who answers the
+## call when you land, and who stands on the holotable to thank you. "cls" =
+## his class in the fight. Soi's brothers are our names, in the 496th's own
+## paint since Dec 22 (Casper): the corporal has his macrobinoculars up and a
+## backpack, the privates are the plain trooper. Hatch, Tread and Gauge are
+## the tank crew Casper had painted for the 38th (Dec 19); "marks" = the
+## sheets of his own ("38_hatch_*.jpg").
+const ALLIES := {
+	"piton": {"name": "Corporal Piton", "short": "Cpl Piton", "rank": "corporal", "role": "496th", "col": "c9d2dc", "kit": "496_brothers",
+		"body": {"binos": "up", "back": "pack"}},
+	"drift": {"name": "Private Drift", "short": "Pte Drift", "rank": "private", "role": "496th", "cls": "sniper", "col": "c9d2dc", "kit": "496_brothers"},
+	"ash": {"name": "Private Ash", "short": "Pte Ash", "rank": "private", "role": "496th", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
+	"hatch": {"name": "Sergeant Hatch", "short": "Sgt Hatch", "rank": "sergeant", "role": "38th", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
+	"tread": {"name": "Corporal Tread", "short": "Cpl Tread", "rank": "corporal", "role": "38th", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
+	"gauge": {"name": "Private Gauge", "short": "Pte Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
+}
+
 ## The [C]s who come along on a mission, and which ones: "relief" (Soi's
-## 496th on Mygeeto) and "emberwake" (boarding her). He takes one of the
+## 496th on Mygeeto), "beside_<regiment>" (the other calls for help) and
+## "emberwake" (boarding her). He takes one of the
 ## places on the field and fights under your orders, but he isn't on your
 ## roster: no XP, no record, and if he goes down he is only knocked out.
-const ALONG := {"uro": ["relief", "emberwake"]}
+const ALONG := {"uro": ["relief", "beside_38", "emberwake"]}
 const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"]}   # (a captain has all four steps)
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
@@ -269,14 +287,14 @@ static func safe(t: Dictionary) -> bool:
 static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
-	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, {}))))
+	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, {})))))
 
 
 ## Do you know his name? (v0.53, Casper: "make them all called Trooper until
 ## you talk to them and find out their name".) Minks gave his in the opening;
 ## High Command call in by name.
 static func known(id: String) -> bool:
-	return id == "minks" or GUESTS.has(id) or Game.met.has("_all") or Game.met.has(id)
+	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) or Game.met.has("_all") or Game.met.has(id)
 
 
 ## His name as you know it: "Trooper" until he (or a mate) has told you.

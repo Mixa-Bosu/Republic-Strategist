@@ -22,6 +22,7 @@ var _spin: Array = []         # marks that bob and turn: [node, height]
 var _pulse: Array = []        # materials that breathe: [material, alpha]
 var _t := 0.0
 var _shot_in := 4.0
+var _landmark: Node3D         # the wreck this fight is about (beside.gd), if it has one
 var _home := false            # won, and the gunship is on its way down
 
 
@@ -30,11 +31,29 @@ func build(v: Node3D, m: Mission) -> void:
 	mission = m
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
+	if (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
+		_wreck_at(m.map.landmark, String(m.info.landmark))
 
 
 ## The things of the mission nobody walks through (Solid).
 func solids() -> Array:
-	return _guns.map(func(g): return g.node)
+	return _guns.map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
+
+
+## The wreck this fight is about, lying along the field and still smoking.
+func _wreck_at(r: Rect2i, what: String) -> void:
+	var d: Dictionary = FieldProps.SETS[what]
+	_landmark = Node3D.new()
+	_landmark.position = _mid(r)
+	_landmark.rotation.y = PI / 2 + randf_range(-0.05, 0.05)
+	for it in d.items:
+		var n := FieldProps.model(String(it[0]), String(it[1]), Color.WHITE)
+		if n != null:
+			n.position = Vector3(it[2], -0.04, it[3])
+			_landmark.add_child(n)
+	add_child(_landmark)
+	view.scar(_landmark.position, 3.6, "scorch")
+	view.fx.smoke_over(_landmark, d.smoke)
 
 
 ## The middle of a rect of tiles, on the ground.
