@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.57 (Dec 22): The Mixoo-1 rebuilt, with a mess hall and a reactor room
+Casper: "lets rebuild the hubs textures and all that, make EVERYTHING look better!!!!" and "we can get to work on the eating area and the reactor room".
+- **Every room aboard is rebuilt.** The walls, floors and ceilings were flat-coloured boxes. They are now panels, deck plates and cable trays with their own bolts and wear, and the lamps cast real shadows.
+- **Medbay:** a padded bed for Marker with a curtain rail and a monitor, an operating table under a ring of robot arms, a scan on the wall, a supplies counter, and a white and blue bacta tank instead of the yellow one.
+- **Bunk room and locker room:** sleeping pods with orange lights, real lockers (two stand open), a rack of rifles by the door.
+- **War room:** panelled walls with cable trays, a plated deck, a round dais, hollow columns and a ribbed ceiling. Still dark, with the holotable the brightest thing in it. The table and the men at it throw shadows across the deck.
+- **New: the mess hall**, behind the door in the war room that used to be sealed. Four long tables, a galley glowing behind a serving hatch, a drinks machine and a window to the stars along the back wall. Starrs eats there now, and Dumpling once he has arrived.
+- **New: the reactor room**, behind the hangar's sealed door. The core stands over a ring of light that breathes, with a railed walkway round it, generators, coolant pipes, a gallery and the engineer's desk (it opens your ships, like the hangar's console).
+- **Cockpit and hangar:** the same panels, real pilot seats, cargo, pipes, and a spot over the gunship so she throws a shadow on her pad.
+- **Kept fast:** a room behind a shut door isn't drawn at all. Even so the rooms ask more of the graphics card than before: the war room about a third more draw calls than v0.54, the corridor (the busiest view) about 1,100.
+- 19 models from Sketchfab (CC BY, everyone credited in the README) and 71 pieces of Quaternius's kit.
+- For other code: `ShipKit` (walls, decks, lamps, props), `MessHall`, `ReactorRoom`, and `info.stops` on each deck's info with places a clone can stand, sit, eat or work.
+- Checked by test: every room can be walked into and out of, nobody gets through a wall, all doors open and shut, the lift goes both ways, everyone in the hub can be talked to, the table view comes back clean, and a ground battle starts and returns to the hub. Not tested: how it runs on a real graphics card.
+
 ## v0.56.1 (Dec 22): Louder grunts in battle
 - Measured in a film of a battle, the quiet grunts (picking a man, sending him off, bleeding out) were no louder than the battle music, so you'd have missed them. They are 6 to 7 dB louder now, and the hits, the falls and the cheer 4 to 6 dB. One number for all of them: `GRUNT_DB` in `scripts/voice.gd`.
 

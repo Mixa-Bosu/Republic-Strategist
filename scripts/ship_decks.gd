@@ -50,6 +50,12 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		# The canopy's side frame: a post where the roof starts and the rake.
 		RoomDressing._box(root, Vector3(0.16, CANOPY_TOP - CANOPY_SILL, 0.16), Vector3(s * HALF_W, (CANOPY_TOP + CANOPY_SILL) / 2.0, ROOF_FROM), trim)
 		RoomDressing._box(root, Vector3(0.18, 0.1, ROOF_FROM - FRONT), Vector3(s * HALF_W, CANOPY_SILL, (ROOF_FROM + FRONT) / 2.0), trim)
+	# v0.57: the kit over the plain slabs, and a floor of plates.
+	ShipKit.deck(root, "Platform_CenterPlate", Vector2(-HALF_W + 0.1, FRONT), Vector2(HALF_W - 0.1, BACK), 0.004, "hall_deck", 1.6)
+	ShipKit.deck(root, "Platform_DarkPlates", Vector2(-HALF_W + 0.1, ROOF_FROM), Vector2(HALF_W - 0.1, BACK), CANOPY_TOP - 0.004, "ceil", 1.6, true)
+	for s in [-1.0, 1.0]:
+		ShipKit.strip(root, "ShortWall_Triangles_Straight", Vector3(s * (HALF_W - 0.1), 0, FRONT), Vector3(s * (HALF_W - 0.1), 0, ROOF_FROM), Vector3(-s, 0, 0), "hall", CANOPY_SILL - 0.05, 1.0, 2.0)
+		ShipKit.strip(root, "ShortWall_Metal2_Straight", Vector3(s * (HALF_W - 0.1), 0, ROOF_FROM), Vector3(s * (HALF_W - 0.1), 0, BACK - 0.1), Vector3(-s, 0, 0), "hall", CANOPY_TOP, 2.0, 2.3)
 	# The canopy: struts down the rake, a cross bar, and faint glass.
 	var rake := Vector2(ROOF_FROM - FRONT, CANOPY_TOP - CANOPY_SILL)
 	var rake_len := rake.length()
@@ -130,16 +136,21 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		RoomDressing._box(root, Vector3(0.6, 0.9, 1.5), Vector3(cx, 0.45, 0.6), dark)
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(cx, 0, 0.6)), Vector3(0.62, 0, 1.5))
 		RoomDressing._box(root, Vector3(0.62, 0.05, 1.52), Vector3(cx, 0.92, 0.6), trim)
+		ShipKit.strip(root, "ShortWall_MetalPlates_Straight", Vector3(cx - s * 0.3, 0, -0.15), Vector3(cx - s * 0.3, 0, 1.35), Vector3(-s, 0, 0), "hangar", 0.9, 1.0, 1.5)
+		for k in 12:
+			var key: Color = [Color("e8eef5"), Color("ffcf6a"), RoomDressing.BLUE, Color("ff4a3a")][(k * 5) % 4]
+			var pip := RoomDressing._box(root, Vector3(0.04, 0.02, 0.06), Vector3(cx - s * (0.02 + 0.13 * (k % 2)), 0.955, 0.0 + k * 0.11), RoomDressing._emit(key, 1.1))
+			info.blinkers.append({"node": pip, "speed": 0.4 + (k * 17 % 7) * 0.3, "phase": k * 1.9})
 		var scr := MeshInstance3D.new()
 		var sq := QuadMesh.new()
 		sq.size = Vector2(1.2, 0.6)
 		scr.mesh = sq
-		scr.position = Vector3(s * (HALF_W - 0.11), 1.55, 0.6)
+		scr.position = Vector3(s * (HALF_W - 0.19), 1.55, 0.6)
 		scr.rotation.y = -s * PI / 2.0
 		scr.material_override = RoomScreens.screen_material(1 if s < 0.0 else 4, Color("6fe39a") if s < 0.0 else RoomDressing.BLUE, 11.0 + s, 2.0)
 		root.add_child(scr)
-		RoomDressing._box(root, Vector3(0.04, 0.7, 1.32), Vector3(s * (HALF_W - 0.09), 1.55, 0.6), dark)
-		RoomScreens.light_panel(root, 0.5, 0.7, Vector3(s * (HALF_W - 0.1), 1.5, 2.2), -s * PI / 2.0, 3.0 + s)
+		RoomDressing._box(root, Vector3(0.04, 0.7, 1.32), Vector3(s * (HALF_W - 0.15), 1.55, 0.6), dark)
+		RoomScreens.light_panel(root, 0.5, 0.7, Vector3(s * (HALF_W - 0.18), 1.5, 2.2), -s * PI / 2.0, 3.0 + s)
 	# The back wall with the lift in it.
 	var door_w := 1.5
 	var door_h := 2.3
@@ -147,6 +158,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	for s in [-1.0, 1.0]:
 		RoomDressing._box(root, Vector3(side_w, CANOPY_TOP, 0.2), Vector3(s * (door_w / 2.0 + side_w / 2.0), CANOPY_TOP / 2.0, BACK), wall)
 		RoomDressing._box(root, Vector3(0.12, door_h + 0.1, 0.26), Vector3(s * (door_w / 2.0 + 0.06), (door_h + 0.1) / 2.0, BACK - 0.02), trim)
+		ShipKit.strip(root, "ShortWall_Metal2_Straight", Vector3(s * (door_w / 2.0 + 0.12), 0, BACK - 0.1), Vector3(s * (HALF_W - 0.1), 0, BACK - 0.1), Vector3.FORWARD, "hall", CANOPY_TOP, 2.0, 1.6)
 	RoomDressing._box(root, Vector3(door_w, CANOPY_TOP - door_h, 0.2), Vector3(0, (CANOPY_TOP + door_h) / 2.0, BACK), wall)
 	RoomDressing._box(root, Vector3(door_w + 0.24, 0.1, 0.26), Vector3(0, door_h + 0.05, BACK - 0.02), trim)
 	RoomDressing._box(root, Vector3(door_w - 0.3, 0.03, 0.03), Vector3(0, door_h + 0.13, BACK - 0.16), RoomDressing._emit(RoomDressing.ORANGE, 1.0))
@@ -171,8 +183,10 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub"}],
 		"car": root.position + car_at, "step": root.position + Vector3(0, 0, BACK - 1.2), "out_yaw": 0.0}
 	# Light: a cool wash from the roof, the dash's glow, a warm lamp over the seats.
-	for e in [[Vector3(0, 2.2, 1.0), Color("a9c2e6"), 0.9, 5.5], [Vector3(0, 1.35, FRONT + 1.1), Color("7fb8ff"), 0.6, 2.6],
-			[Vector3(0, 2.2, -0.9), Color("ffd2a0"), 0.55, 3.0]]:
+	ShipKit.ceiling_panel(root, Vector3(0, CANOPY_TOP - 0.02, 1.3), 0.7, 1.4, Color("cfe0ff"), 1.1)
+	ShipKit.probe(root, Vector3(0, CANOPY_TOP / 2.0, (BACK + FRONT) / 2.0), Vector3(HALF_W * 2.0 + 0.2, CANOPY_TOP + 0.4, depth + 0.4), Color("7a8caa"), 0.55, 0.5)
+	for e in [[Vector3(0, 2.1, 1.3), Color("bcd0ee"), 1.9, 6.0], [Vector3(0, 1.45, FRONT + 1.2), Color("7fb8ff"), 1.3, 3.2],
+			[Vector3(0, 2.2, -0.9), Color("ffd2a0"), 1.2, 3.6]]:
 		var l := OmniLight3D.new()
 		l.position = e[0]
 		l.light_color = e[1]
@@ -216,7 +230,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	root.position = Vector3(0, HANGAR_Y, 0)
 	parent.add_child(root)
 	var info := {"root": root, "y": HANGAR_Y, "boxes": [], "circles": [], "blinkers": [], "spinners": [],
-		"walls": [[Vector2(1, 0), HG_HALF_W - 0.4], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2], [Vector2(0, 1), HG_BACK - 0.4]]}
+		"walls": [[Vector2(1, 0), HG_HALF_W - 0.4], [Vector2(-1, 0), HG_HALF_W - 0.4], [Vector2(0, -1), -HG_FRONT - 1.2]]}
+	# The side walls' half-planes would shut the reactor room behind the back
+	# wall in as well as the hangar: x -11.5 to 0.5 fits between them.
+	info.walls[1][1] = HG_HALF_W + 0.6
 	var wall := Models.mat(Color("1b222c"), 0.55, 0.6)
 	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
 	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
@@ -359,7 +376,16 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var door_w := 1.5
 	var door_h := 2.3
 	var lx := HG_LIFT_X
-	RoomDressing._box(root, Vector3(lx - door_w / 2.0 + HG_HALF_W, HG_H, 0.3), Vector3((lx - door_w / 2.0 - HG_HALF_W) / 2.0, HG_H / 2.0, HG_BACK), wall)
+	# v0.57: split round the reactor room's door as well.
+	var rx0 := ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0
+	var rx1 := ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0
+	RoomDressing._box(root, Vector3(rx0 + HG_HALF_W, HG_H, 0.3), Vector3((rx0 - HG_HALF_W) / 2.0, HG_H / 2.0, HG_BACK), wall)
+	RoomDressing._box(root, Vector3(lx - door_w / 2.0 - rx1, HG_H, 0.3), Vector3((lx - door_w / 2.0 + rx1) / 2.0, HG_H / 2.0, HG_BACK), wall)
+	RoomDressing._box(root, Vector3(ReactorRoom.DOOR_W, HG_H - ReactorRoom.DOOR_H, 0.3), Vector3(ReactorRoom.DOOR_X, (HG_H + ReactorRoom.DOOR_H) / 2.0, HG_BACK), wall)
+	for e in [[-HG_HALF_W - 1.0, rx0], [rx1, HG_HALF_W + 0.6]]:
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3((float(e[0]) + float(e[1])) / 2.0, 0, HG_BACK - 0.05)), Vector3(float(e[1]) - float(e[0]), 0, 0.5))
+	for sx in [-1.0, 1.0]:
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(sx * (HG_HALF_W + 0.1), 0, mid_z)), Vector3(0.9, 0, depth + 0.4))
 	RoomDressing._box(root, Vector3(HG_HALF_W - lx - door_w / 2.0, HG_H, 0.3), Vector3((HG_HALF_W + lx + door_w / 2.0) / 2.0, HG_H / 2.0, HG_BACK), wall)
 	RoomDressing._box(root, Vector3(door_w, HG_H - door_h, 0.3), Vector3(lx, (HG_H + door_h) / 2.0, HG_BACK), wall)
 	for sx in [-1.0, 1.0]:
@@ -395,9 +421,6 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	info.lift = {"leaves": leaves, "open": 0.0,
 		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub"}],
 		"car": root.position + car_at, "step": root.position + Vector3(lx, 0, HG_BACK - 1.2), "out_yaw": 0.0}
-	# The engine room's door on the left of the back wall: sealed for now
-	# (Casper: "Engine room we can plan but block off for now").
-	sealed_door(root, info, Vector3(-6.0, 0, HG_BACK - 0.16), 0.0, "ENGINE ROOM", "SEALED")
 	# Light: big cool lamps under the gantries, a warm one over the pad, the
 	# blue of the shield.
 	for e in [[Vector3(-4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 3.2, 16.0], [Vector3(4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 3.2, 16.0],
@@ -412,10 +435,45 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		l.omni_range = e[3]
 		l.omni_attenuation = 1.0
 		root.add_child(l)
+	_hangar_shell(root, info)
+	ReactorRoom.build(root, HG_BACK, info)
 	info.bell = {"at": root.position + BELL_AT, "face": root.position + LAAT_AT + Vector3(1.0, 0, 3.0)}
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
 	return info
+
+
+## The kit over the hangar's slabs (v0.57): deck plates, banded walls below
+## the catwalks and cable trays above them, real pipes, and a spot over the
+## gunship so she throws a shadow on her pad.
+static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
+	if not ShipKit.ready():
+		return
+	var mid_z := (HG_BACK + HG_FRONT) / 2.0
+	ShipKit.deck(root, "Platform_Metal2", Vector2(-HG_HALF_W, HG_FRONT - 2.0), Vector2(HG_HALF_W, HG_BACK - 0.1), 0.004, "hangar_deck", 3.7)
+	ShipKit.deck(root, "Platform_DarkPlates", Vector2(-HG_HALF_W, HG_FRONT), Vector2(HG_HALF_W, HG_BACK), HG_H - 0.01, "ceil_dark", 3.7, true)
+	for sx in [-1.0, 1.0]:
+		var a := Vector3(sx * HG_HALF_W, 0, HG_FRONT + 0.3)
+		var b := Vector3(sx * HG_HALF_W, 0, HG_BACK - 0.15)
+		var inward := Vector3(-sx, 0, 0)
+		ShipKit.wall(root, "WallBand_Straight", a, b, inward, "hangar", 4.3, 4.2)
+		ShipKit.tops(root, "TopCables_Straight", a, b, inward, "hangar", 4.5, HG_H, 4.2)
+	var z := HG_BACK - 0.15
+	for e in [[-HG_HALF_W, ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0 - 0.2], [ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0 + 0.2, HG_LIFT_X - 0.9], [HG_LIFT_X + 0.9, HG_HALF_W]]:
+		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(e[0], 0, z), Vector3(e[1], 0, z), Vector3.FORWARD, "hangar", 3.9, 4.0)
+	ShipKit.tops(root, "TopCables_Straight", Vector3(-HG_HALF_W, 0, z), Vector3(HG_HALF_W, 0, z), Vector3.FORWARD, "hangar", 3.9, HG_H, 4.4)
+	# Cargo along the walls: sealed crates, ammunition, a couple of cases.
+	for e in [["crate", "Crate", Vector3(9.35, 0, 5.4), 0.1, 1.15], ["crate", "Crate", Vector3(9.25, 1.15, 5.45), 0.5, 0.9], ["crate", "Crate", Vector3(9.4, 0, 3.9), -0.15, 1.15],
+			["case", "Case", Vector3(7.9, 0, 5.6), 1.4, 1.0], ["ammo", "Ammo", Vector3(-7.6, 0, 1.4), 0.3, 1.0], ["ammo", "Ammo", Vector3(-7.55, 0.41, 1.4), 0.12, 1.0],
+			["case", "Case", Vector3(-9.3, 0, -1.2), PI / 2.0, 1.0], ["case", "Case", Vector3(-9.3, 0.8, -1.2), PI / 2.0 + 0.2, 0.9]]:
+		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.15, 1.15, 1.15), e[4])
+		if (e[2] as Vector3).y == 0.0:
+			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.25, 0, 1.25))
+	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 6.6), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -8.0), 0.0, 1.0]]:
+		ShipKit.prop(root, "pipes", e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3])
+	var over := LAAT_AT + Vector3(0.6, HG_H - 0.9, 1.5)
+	ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 5.0, 58.0, 13.0, true).distance_fade_shadow = 24.0
+	ShipKit.probe(root, Vector3(0, HG_H / 2.0, mid_z), Vector3(HG_HALF_W * 2.0 + 0.3, HG_H + 0.2, HG_BACK - HG_FRONT + 0.4), Color("8a9cb4"), 0.45)
 
 
 ## A shut door with a sign over it: a room that's coming later (the engine
@@ -470,6 +528,11 @@ static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
 	s.position = at
 	parent.add_child(s)
 	s.look_at(parent.global_transform * face if parent.is_inside_tree() else parent.position + face, Vector3.UP, true)
+	# v0.57: a real pilot's chair, its foot let into the deck so the cushion
+	# stays at 0.42 m.
+	var chair := ShipKit.prop(s, "seat", "Seat", Vector3(0, -0.128, 0.0), 0.0, Color(0.62, 0.64, 0.7))
+	if chair:
+		return s
 	var frame := Models.mat(Color("2a323d"), 0.7, 0.4)
 	var pad := Models.mat(Color("3c4656"), 0.0, 0.85)
 	var post := MeshInstance3D.new()

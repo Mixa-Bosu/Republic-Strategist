@@ -199,12 +199,18 @@ func _build_room() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("05070c")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("2a3850")
-	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color("34435c")
+	env.ambient_light_energy = 0.9
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.15
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_intensity = 0.8
+	env.glow_bloom = 0.05
+	# v0.57: softer whites under the ceiling panels, and dark creases where
+	# things meet the deck and the walls.
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.35
+	env.ssao_enabled = true
+	env.ssao_radius = 0.8
+	env.ssao_intensity = 2.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -218,9 +224,11 @@ func _build_room() -> void:
 
 	var top := SpotLight3D.new()
 	top.light_color = Color("ffd9b0")
-	top.light_energy = 1.4
-	top.spot_range = 8.0
-	top.spot_angle = 50.0
+	top.light_energy = 2.6
+	top.spot_range = 8.5
+	top.spot_angle = 52.0
+	# v0.57: the table and whoever stands at it throw shadows out across the deck.
+	ShipKit.soften(top, true)
 	top.position = Vector3(0, 5, 0)
 	top.rotation_degrees = Vector3(-90, 0, 0)
 	add_child(top)
@@ -352,9 +360,9 @@ func _build_room() -> void:
 	_set_deck("hub")
 	# The room's lights stay out of the bunk room and corridor behind the
 	# side door: no shadows here, so they'd shine through its walls.
-	var annex: Node3D = _dressing.get("annex")
+	var annexes := _annexes()
 	for l in find_children("*", "Light3D", true, false):
-		if annex == null or not annex.is_ancestor_of(l):
+		if not annexes.any(func(a: Node3D) -> bool: return a.is_ancestor_of(l)):
 			(l as Light3D).light_cull_mask &= ~(1 << (RoomDressing.ANNEX_LAYER - 1))
 	_build_bunkers()
 	_walk_obstacles()
@@ -548,6 +556,8 @@ func _process(delta: float) -> void:
 	RoomDressing.animate(_dressing, _time)
 	if _deck == "cockpit" or _lifting:
 		RoomDressing.animate(_decks.cockpit, _time)
+	if _deck == "hangar":
+		RoomDressing.animate(_decks.hangar, _time)
 	if _toast_time > 0:
 		_toast_time -= delta
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
@@ -1134,11 +1144,13 @@ func _walk_process(delta: float) -> void:
 			Sfx.play("step", -17.0, 0.12, 0.85)
 	_glide(delta)
 	_side_door(delta)
+	_show_rooms(walking or _moving_view)
 	_wave_hello()
 	_hunker_hail()
 	# Off out in the corridor or the bunk room (nobody's looking at it), up
 	# in the cockpit, and while the intel is closed to you.
-	var out := (walking and _walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8) \
+	var out := (walking and (_walk.pos.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS + 0.8 \
+			or _walk.pos.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS + 0.8)) \
 		or (_intel_closed() and _holocall == null) or _deck != "hub"
 	if holo.visible == out:
 		holo.visible = not out
@@ -1168,9 +1180,7 @@ func _apply_view() -> void:
 	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.ANNEX_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.TABLE_LAYER, not on_foot)
-	var annex: Node3D = _dressing.get("annex")
-	if annex and annex.visible != on_foot:
-		annex.visible = on_foot
+	_show_rooms(on_foot)
 
 
 ## Glide the camera from where it is now to where the mode wants it.
@@ -1262,14 +1272,17 @@ func walk_from_door() -> void:
 	_set_mode_ui()
 
 
-## The side door slides open as you walk up to it and shuts behind you.
+## The side doors slide open as you walk up to them and shut behind you: the
+## corridor's, the medbay's, the mess hall's, and down in the hangar the
+## reactor room's (v0.57).
 func _side_door(delta: float) -> void:
-	for key in ["side_door", "med_door"]:
-		var sd: Dictionary = _dressing.get(key, {})
+	for key in ["side_door", "med_door", "mess_door", "engine_door"]:
+		var on := "hangar" if key == "engine_door" else "hub"
+		var sd: Dictionary = (_dressing if on == "hub" else _decks.get("hangar", {}) as Dictionary).get(key, {})
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == "hub"
+		var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
@@ -1603,6 +1616,33 @@ func _bunk_joiner(num: String) -> Dictionary:
 	return {}
 
 
+## The rooms off the war room, each with its own lights: the corridor's and
+## the mess hall (v0.57).
+func _annexes() -> Array:
+	return [_dressing.get("annex"), _dressing.get("med"), _dressing.get("mess")].filter(func(n) -> bool: return n != null)
+
+
+## Only the rooms you're in, or can see into through an open door, are drawn:
+## the rest are behind shut doors and would only cost frames (v0.57).
+func _show_rooms(on_foot: bool) -> void:
+	var p := _walk.pos
+	var out3 := p.dot(RoomDressing.wall_out(3))
+	var hub := on_foot and _deck == "hub"
+	var in_med := hub and out3 > RoomDressing.HALL_END
+	var in_hall := hub and out3 > RoomDressing.RADIUS and not in_med
+	var in_mess := hub and p.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS
+	var ajar := func(info: Dictionary, key: String) -> bool:
+		return on_foot and float((info.get(key, {}) as Dictionary).get("k", 0.0)) > 0.0
+	var side: bool = ajar.call(_dressing, "side_door")
+	var med: bool = ajar.call(_dressing, "med_door")
+	var hangar: Dictionary = _decks.get("hangar", {})
+	for e in [[_dressing.get("annex"), in_hall or side or med], [_dressing.get("med"), in_med or med],
+			[_dressing.get("mess"), in_mess or ajar.call(_dressing, "mess_door")],
+			[hangar.get("reactor"), _deck == "hangar" and (p.z > ShipDecks.HG_BACK or ajar.call(hangar, "engine_door"))]]:
+		if e[0] != null and (e[0] as Node3D).visible != bool(e[1]):
+			(e[0] as Node3D).visible = bool(e[1])
+
+
 ## The bunk room's clones are lit by its own lights only.
 func _annex_layer(n: Node) -> void:
 	if not is_instance_valid(n):
@@ -1764,7 +1804,7 @@ func _interact() -> void:
 			if _look_at == "lockers":
 				armoury_requested.emit()
 				return
-			if _look_at == "hangar_console":
+			if _look_at in ["hangar_console", "engine_desk"]:
 				hangar_requested.emit()
 				return
 			if _look_at == "gunship":
@@ -1812,6 +1852,10 @@ func _walk_look() -> void:
 		if tc >= 0.0 and tc < best:
 			best = tc
 			_look_at = "hangar_console"
+		var te := HubWalk.ray_cylinder(o, d, (hg.engine_desk as Vector3) - Vector3(0, 1.0, 0), 1.3, 2.0) if hg.has("engine_desk") else -1.0
+		if te >= 0.0 and te < best:
+			best = te
+			_look_at = "engine_desk"
 		var gp: Vector3 = hg.root.position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
 		var tg := HubWalk.ray_cylinder(o, d, gp, 2.4, 4.5)
 		if tg >= 0.0 and tg < best + 0.6 and _look_at == "":
@@ -1879,6 +1923,10 @@ func _walk_look() -> void:
 	elif _look_at == "hangar_console":
 		_tag.hide()
 		_walk_prompt_text.text = "HANGAR  ·  YOUR SHIPS"
+		_walk_prompt.show()
+	elif _look_at == "engine_desk":
+		_tag.hide()
+		_walk_prompt_text.text = "REACTOR DESK  ·  YOUR SHIPS"
 		_walk_prompt.show()
 	elif _look_at == "gunship":
 		_tag.hide()

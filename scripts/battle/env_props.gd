@@ -123,6 +123,26 @@ static func named(file: String, piece_name: String, tint := Color.WHITE) -> Node
 	return _hold(root, keep, tint)
 
 
+## A named piece where its file has it (its own origin kept), for parts that
+## are placed by the file's layout: a curtain on its rail, arms on their mount.
+static func scene_part(file: String, piece_name: String) -> Node3D:
+	var ps := _scene(file)
+	if ps == null:
+		return null
+	var root: Node = ps.instantiate()
+	_fix_materials(file, root)
+	var keep := root.get_node_or_null(piece_name)
+	if keep == null:
+		root.free()
+		return null
+	root.remove_child(keep)
+	root.free()
+	(keep as Node3D).position = Vector3.ZERO
+	var holder := Node3D.new()
+	holder.add_child(keep)
+	return holder
+
+
 ## A piece of one of Casper's Sketchfab packs (PROPS key, piece name).
 static func prop(pack: String, piece_name: String, tint := Color.WHITE) -> Node3D:
 	return named(PROPS.get(pack, ""), piece_name, tint)

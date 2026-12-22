@@ -1,0 +1,287 @@
+class_name ReactorRoom
+extends RefCounted
+## The Mixoo-1's reactor room (v0.57, Casper: "we can get to work on ... the
+## reactor room"), behind the hangar's ENGINE ROOM door that used to be
+## sealed: the core in the middle over a glowing pit, a rail and a walkway all
+## round it, the engineer's desk, generators, coolant pipes and a gallery up
+## the walls. Built in the hangar's own space (its deck is y 0), on its own
+## light layer so the hangar's lamps stay out of it.
+
+const X := Vector2(-11.5, 0.5)      # inside walls
+const Z := Vector2(9.4, 21.2)
+const H := 8.0
+const DOOR_X := -6.0
+const DOOR_W := 1.8
+const DOOR_H := 2.6
+const CORE := Vector3(-5.5, 0, 15.6)
+const RAIL_R := 3.25
+const DESK := Vector3(-2.7, 0, 11.2)
+const LAYER := 6
+const GLOW := Color("6fdcff")
+
+
+static func build(deck: Node3D, back: float, info: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "ReactorRoom"
+	deck.add_child(root)
+	info.reactor = root
+	info.pulses = []
+	var wall := Models.mat(Color("1a1c20"), 0.5, 0.6)
+	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
+	var dark := Models.mat(RoomDressing.DARK, 0.6, 0.45)
+	var yellow := Models.mat(Color("b8891f"), 0.2, 0.65)
+	var mid := Vector3((X.x + X.y) / 2.0, 0, (Z.x + Z.y) / 2.0)
+	var w := X.y - X.x
+	var l := Z.y - Z.x
+	_door(deck, root, back, info)
+
+	# --- the shell
+	RoomDressing._box(root, Vector3(w + 0.4, 0.1, l + 0.4), mid + Vector3(0, -0.06, 0), dark)
+	RoomDressing._box(root, Vector3(w + 0.4, 0.1, l + 0.4), mid + Vector3(0, H + 0.06, 0), dark)
+	var d0 := DOOR_X - DOOR_W / 2.0
+	var d1 := DOOR_X + DOOR_W / 2.0
+	for e in [[Vector3((X.x - 0.2 + d0) / 2.0, H / 2.0, Z.x - 0.1), Vector3(d0 - X.x + 0.2, H, 0.2), true],
+			[Vector3((d1 + X.y + 0.2) / 2.0, H / 2.0, Z.x - 0.1), Vector3(X.y + 0.2 - d1, H, 0.2), true],
+			[Vector3(DOOR_X, (H + DOOR_H) / 2.0, Z.x - 0.1), Vector3(DOOR_W, H - DOOR_H, 0.2), false],
+			[Vector3(X.x - 0.1, H / 2.0, mid.z), Vector3(0.2, H, l + 0.4), true],
+			[Vector3(X.y + 0.1, H / 2.0, mid.z), Vector3(0.2, H, l + 0.4), true],
+			[Vector3(mid.x, H / 2.0, Z.y + 0.1), Vector3(w + 0.4, H, 0.2), true]]:
+		RoomDressing._box(root, e[1], e[0], wall)
+		if e[2]:
+			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(e[0].x, 0, e[0].z)), Vector3(e[1].x + 0.1, 0, e[1].z + 0.1))
+	for e in [[Vector3(X.x, 0, Z.x), Vector3(d0 - 0.14, 0, Z.x), Vector3.BACK], [Vector3(d1 + 0.14, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK],
+			[Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD],
+			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
+		ShipKit.wall(root, "WallBand_Straight", e[0], e[1], e[2], "engine", 3.4, 4.0)
+	for e in [[Vector3(X.x, 0, Z.x), Vector3(X.y, 0, Z.x), Vector3.BACK], [Vector3(X.x, 0, Z.y), Vector3(X.y, 0, Z.y), Vector3.FORWARD],
+			[Vector3(X.x, 0, Z.x), Vector3(X.x, 0, Z.y), Vector3.RIGHT], [Vector3(X.y, 0, Z.x), Vector3(X.y, 0, Z.y), Vector3.LEFT]]:
+		ShipKit.tops(root, "TopCables_Straight", e[0], e[1], e[2], "engine", 3.4, 5.6, 4.0)
+		ShipKit.strip(root, "ShortWall_Metal2_Straight", e[0] + Vector3(0, 5.6, 0) + e[2] * 0.05, e[1] + Vector3(0, 5.6, 0) + e[2] * 0.05, e[2], "engine", H - 5.6, 2.0, 4.0)
+	ShipKit.deck(root, "Platform_Metal2", Vector2(X.x, Z.x - 0.4), Vector2(X.y, Z.y), 0.012, "engine_deck", 2.9)
+	ShipKit.deck(root, "Platform_X", Vector2(X.x, Z.x), Vector2(X.y, Z.y), H - 0.01, "ceil_dark", 3.0, true)
+	# Lattice posts in the corners, girders across the roof.
+	for x in [X.x + 0.62, X.y - 0.62]:
+		for z in [Z.x + 0.62, Z.y - 0.62]:
+			ShipKit.put(root, "Column_Pipes", Vector3(x, 0, z), 0.0, Vector3(0.9, H / 5.0, 0.9), "engine")
+			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), Vector3(0.85, 0, 0.85))
+	for z in [CORE.z - 3.4, CORE.z + 3.4]:
+		RoomDressing._box(root, Vector3(w, 0.34, 0.3), Vector3(mid.x, H - 0.2, z), trim)
+	for x in [CORE.x - 3.4, CORE.x + 3.4]:
+		RoomDressing._box(root, Vector3(0.3, 0.34, l), Vector3(x, H - 0.2, mid.z), trim)
+
+	_core(root, info, trim, dark, yellow)
+	_gallery(root, trim, dark)
+	_plant(root, info, dark)
+	_desk(root, deck, info, trim, dark)
+
+	# --- light: the core's own, amber work lamps, a cool one at the door
+	var heart := ShipKit.lamp(root, CORE + Vector3(0, 0.9, 0), GLOW, 2.6, 8.5, false)
+	info.pulses.append({"light": heart, "base": 2.6, "amp": 0.35, "speed": 1.7})
+	ShipKit.lamp(root, CORE + Vector3(0, 7.0, 0), Color("bfe6ff"), 1.8, 8.0, false)
+	for e in [[Vector3(X.x + 1.6, 4.0, Z.x + 2.2), Color("ffb877"), 2.4, 8.5, true], [Vector3(X.y - 1.6, 4.0, Z.y - 2.2), Color("ffb877"), 2.4, 8.5, true],
+			[Vector3(X.x + 1.6, 3.2, Z.y - 2.4), Color("9fc4e8"), 1.3, 6.5, false], [Vector3(X.y - 1.7, 3.0, Z.x + 2.0), Color("dfe9ff"), 1.5, 6.0, false]]:
+		ShipKit.lamp(root, e[0], e[1], e[2], e[3], e[4])
+	for e in [Vector3(X.x + 1.6, H - 0.05, Z.x + 2.2), Vector3(X.y - 1.6, H - 0.05, Z.y - 2.2)]:
+		ShipKit.ceiling_panel(root, e, 1.6, 0.5, Color("ffd2a0"), 1.4)
+	ShipKit.probe(root, mid + Vector3(0, H / 2.0, 0), Vector3(w + 0.2, H + 0.2, l + 0.2), Color("8497b0"), 0.6)
+
+	RoomDressing.add_stops(info, deck, [
+		[DESK + Vector3(0, 0, -1.05), DESK, "console", 0.0],
+		[Vector3(X.x + 1.9, 0, 13.0), Vector3(X.x, 0, 13.0), "console", 0.0],
+		[CORE + Vector3(-RAIL_R - 0.55, 0, 0), CORE, "stand", 0.0],
+		[CORE + Vector3(0.6, 0, RAIL_R + 0.55), CORE, "lean", 0.0],
+		[CORE + Vector3(-1.4, 0, -RAIL_R - 0.5), CORE, "stand", 0.0]])
+
+	RoomDressing._set_layer(root, LAYER)
+	for lt in deck.find_children("*", "Light3D", true, false):
+		var ours := root.is_ancestor_of(lt)
+		if ours:
+			(lt as Light3D).light_cull_mask = 1 << (LAYER - 1)
+		else:
+			(lt as Light3D).light_cull_mask &= ~(1 << (LAYER - 1))
+
+
+## The core on its plinth: a pit of light under it, a hazard ring, the rail.
+static func _core(root: Node3D, info: Dictionary, trim: Material, dark: Material, yellow: Material) -> void:
+	ShipKit.put(root, "Platform_Round1", CORE + Vector3(0, 0.03, 0), 0.0, Vector3(1.02, 1.6, 1.02), "engine_deck")
+	var core := ShipKit.prop(root, "reactor", "Core", CORE + Vector3(0, 0.2, 0), 0.35)
+	if core:
+		for mi in core.find_children("*", "MeshInstance3D", true, false):
+			for s in (mi as MeshInstance3D).mesh.get_surface_count():
+				var m := mi.get_active_material(s) as BaseMaterial3D
+				if m and m.resource_name.begins_with("LIGHT"):
+					var c := m.duplicate() as BaseMaterial3D
+					c.emission_enabled = true
+					c.emission = GLOW
+					c.emission_energy_multiplier = 3.0
+					mi.set_surface_override_material(s, c)
+					info.pulses.append({"mat": c, "base": 3.0, "amp": 1.0, "speed": 1.7})
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CORE), Vector3(RAIL_R * 1.9, 0, RAIL_R * 1.1))
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CORE), Vector3(RAIL_R * 1.1, 0, RAIL_R * 1.9))
+	RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, PI / 4.0), CORE), Vector3(RAIL_R * 1.9, 0, RAIL_R * 1.1))
+	RoomDressing._solid(info, Transform3D(Basis(Vector3.UP, PI / 4.0), CORE), Vector3(RAIL_R * 1.1, 0, RAIL_R * 1.9))
+	# Rings: light round the plinth, a hazard line on the deck, two rails.
+	for e in [[2.42, 2.5, 0.2, _lit(info, GLOW, 2.4, 0.9)], [3.02, 3.1, 0.03, yellow],
+			[RAIL_R - 0.03, RAIL_R + 0.03, 1.05, trim], [RAIL_R - 0.018, RAIL_R + 0.018, 0.58, trim]]:
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = e[0]
+		tm.outer_radius = e[1]
+		tm.rings = 72
+		tm.ring_segments = 10
+		ring.mesh = tm
+		ring.position = CORE + Vector3(0, float(e[2]), 0)
+		if float(e[2]) < 0.1:
+			ring.scale.y = 0.15
+		ring.material_override = e[3]
+		root.add_child(ring)
+	for k in 16:
+		var a := k * TAU / 16.0
+		var at := CORE + Vector3(sin(a), 0, cos(a)) * RAIL_R
+		RoomDressing._box(root, Vector3(0.05, 1.05, 0.05), at + Vector3(0, 0.52, 0), trim).rotation.y = a
+		if k % 2 == 0:
+			RoomDressing._box(root, Vector3(0.16, 0.06, 0.16), at + Vector3(0, 0.03, 0), dark).rotation.y = a
+
+
+## A gallery round three walls at 4.4 m, with its rail: nobody goes up there
+## yet, it's what makes the room look as tall as it is.
+static func _gallery(root: Node3D, trim: Material, dark: Material) -> void:
+	var y := 4.4
+	var mid := Vector3((X.x + X.y) / 2.0, 0, (Z.x + Z.y) / 2.0)
+	var deep := 1.3
+	for e in [[Vector3(X.x + deep / 2.0, y, mid.z), Vector3(deep, 0.1, Z.y - Z.x), 0], [Vector3(X.y - deep / 2.0, y, mid.z), Vector3(deep, 0.1, Z.y - Z.x), 0],
+			[Vector3(mid.x, y, Z.y - deep / 2.0), Vector3(X.y - X.x - deep * 2.0, 0.1, deep), 1]]:
+		RoomDressing._box(root, e[1], e[0], dark)
+	for sx in [0, 1]:
+		var x := X.x + deep if sx == 0 else X.y - deep
+		for k in 2:
+			ShipKit.put(root, "Prop_Rail_4", Vector3(x, y + 0.05, Z.x + 0.3 + 2.6 + k * 5.2), 0.0, Vector3(1, 1.15, 1.28), "engine")
+		RoomDressing._box(root, Vector3(0.04, 0.04, Z.y - Z.x - deep), Vector3(x, y - 0.02, mid.z - deep / 2.0), RoomDressing._emit(RoomDressing.ORANGE, 0.8))
+	for k in 2:
+		ShipKit.put(root, "Prop_Rail_4", Vector3(X.x + deep + 2.35 + k * 4.7, y + 0.05, Z.y - deep), PI / 2.0, Vector3(1, 1.15, 1.17), "engine")
+	RoomDressing._box(root, Vector3(X.y - X.x - deep * 2.0, 0.04, 0.04), Vector3(mid.x, y - 0.02, Z.y - deep), RoomDressing._emit(RoomDressing.ORANGE, 0.8))
+	# Brackets under it.
+	for z in [Z.x + 2.2, mid.z, Z.y - 2.2]:
+		for x in [X.x + deep / 2.0, X.y - deep / 2.0]:
+			RoomDressing._box(root, Vector3(deep, 0.16, 0.12), Vector3(x, y - 0.12, z), trim)
+
+
+## The plant round the walls: two generators, server cabinets, pipes.
+static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
+	for at in [Vector3(X.x + 1.75, 0, Z.y - 1.6), Vector3(X.y - 1.75, 0, Z.y - 1.6)]:
+		ShipKit.prop(root, "generator", "Generator", at, 0.4, Color(1.5, 1.5, 1.5))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(2.0, 0, 2.0))
+		ShipKit.lamp(root, at + Vector3(0, 1.8, -1.3), GLOW, 0.7, 2.6, false)
+	for e in [["ServerA", 12.0], ["ServerB", 14.1]]:
+		var at := Vector3(X.x + 0.62, 0, float(e[1]))
+		ShipKit.prop(root, "servers", String(e[0]), at, PI / 2.0, Color(1.6, 1.6, 1.65))
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(0.75, 0, 2.0))
+	# Coolant: big runs along the walls, from the core's crown to the walls,
+	# and the red feed lines.
+	var pipes := [["RunB", Vector3(X.y - 0.35, 1.1, 15.4), 0.0, 1.0], ["RunA", Vector3(X.x + 0.35, 2.6, 17.2), PI, 0.9],
+		["RunA", Vector3(-8.4, 2.3, Z.y - 0.35), PI / 2.0, 0.9], ["RunC", Vector3(-3.6, 0.4, Z.y - 0.4), PI / 2.0, 1.1],
+		["RedRun", Vector3(X.y - 0.32, 0.5, 12.6), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, 17.6), 0.0, 1.2],
+		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
+	for e in pipes:
+		ShipKit.prop(root, "pipes", String(e[0]), e[1], float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]))
+	for k in 4:
+		var a := k * PI / 2.0 + PI / 4.0
+		var dir := Vector3(sin(a), 0, cos(a))
+		var duct := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.2
+		cm.bottom_radius = 0.2
+		cm.height = 5.2
+		duct.mesh = cm
+		duct.material_override = Models.mat(Color("6d7278") if k % 2 == 0 else Color("7a4430"), 0.5, 0.45)
+		duct.basis = Basis(Quaternion(Vector3.UP, dir))
+		duct.position = CORE + Vector3(0, 6.75, 0) + dir * 3.2
+		root.add_child(duct)
+		for r in [1.1, 2.6, 4.4]:
+			var collar := MeshInstance3D.new()
+			var rm := CylinderMesh.new()
+			rm.top_radius = 0.27
+			rm.bottom_radius = 0.27
+			rm.height = 0.14
+			collar.mesh = rm
+			collar.material_override = dark
+			collar.basis = duct.basis
+			collar.position = CORE + Vector3(0, 6.75, 0) + dir * float(r)
+			root.add_child(collar)
+	# The crown the ducts meet in, up to the roof.
+	var crown := MeshInstance3D.new()
+	var km := CylinderMesh.new()
+	km.top_radius = 1.0
+	km.bottom_radius = 0.62
+	km.height = 1.75
+	crown.mesh = km
+	crown.material_override = Models.mat(Color("3a4048"), 0.5, 0.45)
+	crown.position = CORE + Vector3(0, 7.1, 0)
+	root.add_child(crown)
+	# Tool chest and spares by the door.
+	for e in [["ammo", "Ammo", Vector3(X.x + 2.2, 0, Z.x + 0.75), PI / 2.0, 1.0], ["crate", "Crate", Vector3(X.y - 1.75, 0, 14.2), 0.1, 0.9]]:
+		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.1, 1.1, 1.1), e[4])
+		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.05, 0, 1.0))
+
+
+## The engineer's desk, looking past the rail at the core.
+static func _desk(root: Node3D, deck: Node3D, info: Dictionary, trim: Material, dark: Material) -> void:
+	RoomDressing._box(root, Vector3(2.7, 0.42, 0.7), DESK + Vector3(0, 0.21, 0.1), dark)
+	ShipKit.prop(root, "desk", "Desk", DESK + Vector3(0, 0.42, 0), PI, Color(1.6, 1.6, 1.6))
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, DESK), Vector3(3.0, 0, 1.3))
+	# Two readouts on arms over it.
+	for sx in [-1.0, 1.0]:
+		var scr := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.95, 0.55)
+		scr.mesh = q
+		scr.material_override = RoomScreens.screen_material(1 if sx < 0.0 else 4, GLOW if sx < 0.0 else RoomDressing.ORANGE, 31.0 + sx, 1.7)
+		var h := Node3D.new()
+		h.position = DESK + Vector3(sx * 0.72, 1.62, 0.42)
+		h.rotation = Vector3(0, PI + sx * 0.22, 0)
+		root.add_child(h)
+		h.add_child(scr)
+		RoomDressing._box(h, Vector3(1.03, 0.63, 0.05), Vector3(0, 0, -0.035), dark)
+		RoomDressing._box(h, Vector3(0.05, 0.75, 0.05), Vector3(0, -0.6, -0.06), trim)
+	info.engine_desk = RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, DESK + Vector3(0, 1.0, 0))).origin
+
+
+## The door between hangar and reactor room; its leaf slides left.
+static func _door(deck: Node3D, root: Node3D, back: float, info: Dictionary) -> void:
+	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
+	var stripe := Models.mat(Color("b8741c"), 0.3, 0.6)
+	for side in [[deck, back - 0.12], [root, Z.x - 0.02]]:
+		var p: Node3D = side[0]
+		var z: float = side[1]
+		for sx in [-1.0, 1.0]:
+			RoomDressing._box(p, Vector3(0.18, DOOR_H + 0.18, 0.34), Vector3(DOOR_X + sx * (DOOR_W / 2.0 + 0.09), (DOOR_H + 0.18) / 2.0, z), trim)
+		RoomDressing._box(p, Vector3(DOOR_W + 0.36, 0.18, 0.34), Vector3(DOOR_X, DOOR_H + 0.09, z), trim)
+	for sx in [-1.0, 1.0]:
+		for k in 5:
+			RoomDressing._box(deck, Vector3(0.13, 0.05, 0.02), Vector3(DOOR_X + sx * (DOOR_W / 2.0 + 0.09), 0.3 + k * 0.5, back - 0.3), stripe).rotation.z = 0.5
+	RoomDressing._box(deck, Vector3(DOOR_W - 0.3, 0.035, 0.03), Vector3(DOOR_X, DOOR_H + 0.09, back - 0.3), RoomDressing._emit(GLOW, 1.3))
+	var sign := Label3D.new()
+	sign.text = "REACTOR"
+	sign.font_size = 110
+	sign.pixel_size = 0.005
+	sign.outline_size = 0
+	sign.modulate = Color(0.85, 0.72, 0.3, 0.9)
+	sign.position = Vector3(DOOR_X, DOOR_H + 0.62, back - 0.3)
+	sign.rotation.y = PI
+	deck.add_child(sign)
+	var leaf := Node3D.new()
+	leaf.position = Vector3(DOOR_X, 0, back)
+	deck.add_child(leaf)
+	RoomDressing._box(leaf, Vector3(DOOR_W, DOOR_H, 0.1), Vector3(0, DOOR_H / 2.0, 0), Models.mat(Color("2b3038"), 0.6, 0.45))
+	RoomDressing._box(leaf, Vector3(DOOR_W - 0.3, 0.1, 0.13), Vector3(0, DOOR_H * 0.55, 0), trim)
+	RoomDressing._box(leaf, Vector3(DOOR_W - 0.1, 0.12, 0.12), Vector3(0, 0.45, 0), stripe)
+	RoomDressing._box(leaf, Vector3(0.6, 0.12, 0.13), Vector3(0, 1.7, 0), RoomDressing._emit(GLOW, 0.8))
+	info.engine_door = {"leaf": leaf, "closed": DOOR_X, "open": DOOR_X - DOOR_W + 0.1,
+		"at": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, Vector3(DOOR_X, 0, back))).origin}
+
+
+## A glowing paint that breathes with the core.
+static func _lit(info: Dictionary, col: Color, energy: float, amp: float) -> StandardMaterial3D:
+	var m := RoomDressing._emit(col, energy)
+	info.pulses.append({"mat": m, "base": energy, "amp": amp, "speed": 1.7})
+	return m
