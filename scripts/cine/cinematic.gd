@@ -12,6 +12,7 @@ const FADE := 0.45
 
 var stage: CineStage
 var _curtain: ColorRect
+var _back: ColorRect
 var _bars: Array = []
 var _title: Label
 var _sub: Label
@@ -25,16 +26,17 @@ var _t := 0.0
 var _shot_t := 0.0
 var _total := 0.0
 var _then := Callable()
+var _veil := Color.BLACK   ## what the last shot is lost in (an entry's `veil`: the gunship ride's cloud)
 
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var back := ColorRect.new()
-	back.color = Color.BLACK
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(back)
+	_back = ColorRect.new()
+	_back.color = Color.BLACK
+	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_back)
 	stage = CineStage.new()
 	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stage.running = false       # the sequence moves the shots itself
@@ -98,7 +100,9 @@ func _label(px: int, col: Color, weight: int) -> Label:
 ## `sub` of its own, shown as it starts, and `dip` to come up from black
 ## (the start of a new scene). `title` and `sub` here are for the first
 ## entry, if it has none. `then` runs behind black at the end, and the black
-## then clears onto whatever it has put on screen.
+## then clears onto whatever it has put on screen. The last entry can carry
+## a `veil` (a colour): the end is lost in that instead of black (the white
+## of the cloud the gunship ride starts in).
 func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_then = then
 	if seq.is_empty():
@@ -107,6 +111,7 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 			then.call()
 		return
 	_seq = seq.duplicate(true)
+	_veil = _seq[-1].get("veil", Color.BLACK)
 	if title != "" and String(_seq[0].get("title", "")) == "":
 		_seq[0]["title"] = title
 		_seq[0]["sub"] = sub
@@ -115,7 +120,9 @@ func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
 	_hint.modulate.a = 0.0
-	_curtain.color.a = 1.0
+	_curtain.color = Color(0, 0, 0, 1.0)
+	_back.color = Color.BLACK
+	_bars_to(0.0)
 	_state = "build"
 	_t = 0.0
 	show()
@@ -174,15 +181,24 @@ func _process(delta: float) -> void:
 			stage.advance(dt)
 			if _shot_t >= float(_shots[_i][1]):
 				if _i + 1 >= _shots.size():
+					# (The curtain is closed, in the last shot's veil: it stays so.)
 					_state = "leave"
 					_t = 0.0
+					_curtain.color = Color(_veil.r, _veil.g, _veil.b, 1.0)
+					_bars_to(1.0)
+					return
 				else:
 					_i += 1
 					_shot_t = 0.0
 					stage.show_shot(_shots[_i][0])
 					_words(_i)
 			var left := _total - _t
-			var black := maxf(1.0 - CineKit.ramp(_t, 0.05, 0.05 + FADE), CineKit.ramp(left, FADE, 0.0))
+			var up := 1.0 - CineKit.ramp(_t, 0.05, 0.05 + FADE)
+			var out := CineKit.ramp(left, FADE, 0.0)
+			var black := maxf(up, out)
+			var tint := _veil if out > up else Color.BLACK
+			_curtain.color = Color(tint.r, tint.g, tint.b, _curtain.color.a)
+			_bars_to(out)
 			# A new scene in the sequence: down to black and up again round the cut.
 			if bool(_shots[_i][4]) and _i > 0:
 				black = maxf(black, 1.0 - CineKit.ramp(_shot_t, 0.1, 0.5))
@@ -195,7 +211,11 @@ func _process(delta: float) -> void:
 			_sub.modulate.a = words
 			_hint.modulate.a = CineKit.ramp(_t, 1.2, 1.8) * 0.9
 		"leave":
+			if _curtain.color.a < 0.02:
+				_curtain.color = Color(_veil.r, _veil.g, _veil.b, _curtain.color.a)
 			_curtain.color.a = maxf(_curtain.color.a, clampf(_t / 0.25, 0.0, 1.0))
+			if _curtain.color.r == _veil.r and _curtain.color.g == _veil.g and _curtain.color.b == _veil.b:
+				_bars_to(_curtain.color.a)
 			if _curtain.color.a >= 0.999:
 				_end()
 		"out":
@@ -206,6 +226,13 @@ func _process(delta: float) -> void:
 				modulate.a = 1.0
 				hide()
 				finished.emit()
+
+
+## The black bars go with the last shot into its veil (0 = black, 1 = lost in it).
+func _bars_to(k: float) -> void:
+	var c := Color.BLACK.lerp(_veil, clampf(k, 0.0, 1.0))
+	for bar in _bars:
+		(bar as ColorRect).color = Color(c.r, c.g, c.b, 1.0)
 
 
 ## The words of a shot that has some: they fade in and out again from here.
@@ -220,6 +247,8 @@ func _words(i: int) -> void:
 ## Behind black: the shots go, the next thing is put on screen.
 func _end() -> void:
 	_curtain.color.a = 1.0
+	# (All of it is the veil now, so that the fade out of it has no darker middle.)
+	_back.color = _veil
 	_title.modulate.a = 0.0
 	_sub.modulate.a = 0.0
 	_hint.modulate.a = 0.0

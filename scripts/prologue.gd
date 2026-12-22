@@ -583,7 +583,11 @@ static func objectives() -> Array:
 		var met := ids.filter(func(id): return Cast.known(String(id))).size()
 		return [{"text": "Meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""},
 			{"text": "Tell Commander Minks when you're ready", "done": false, "act": "talk_minks"}]
-	if st in ["", "rescue", "sabotage", "outpost", "free", "noticed"]:
+	if st == "outpost":
+		# The Mixoo-1 is down in the canyon: the gunship waits in her hangar
+		# (v0.105.1; Casper: "go to the hangar to get the squad ready").
+		return [{"text": "Go down to the hangar and send Cpl. Soi's team to the outpost", "done": false, "act": "hangar"}]
+	if st in ["", "rescue", "sabotage", "free", "noticed"]:
 		return []
 	if st in ["dig_in", "defend"]:
 		# The defence lesson (v0.50).

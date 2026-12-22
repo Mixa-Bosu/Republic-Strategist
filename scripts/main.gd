@@ -24,6 +24,7 @@ var room: Node3D
 var vn: Control
 var loader: LaatLoader      ## the gunship ride before a ground battle
 var cinematic: Cinematic    ## the cutscene a space battle opens with
+var muster: MusterPanel     ## the squad pick at the gunship, for a mission that waits there (Muster)
 var battle: Control
 var planet_view: Control
 var army_screen: Control
@@ -101,7 +102,7 @@ func _ready() -> void:
 	room.needs_cursor = func() -> bool:
 		return (_prompt != null and _prompt.visible) or (_alert != null and _alert.visible) or (_no_tracker != null and _no_tracker.visible) \
 			or (_title != null and _title.visible) or (vn != null and vn.visible) or (difficulty_view != null and difficulty_view.visible) \
-			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible)
+			or (loader != null and loader.visible) or (cinematic != null and cinematic.visible) or (muster != null and muster.visible)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -309,6 +310,13 @@ func _ready() -> void:
 			return   # the same line twice (a second click on a locked jump)
 		_speak_q.append(e)
 		_speak_next())
+	# The squad pick at the gunship, when a mission waits there (v0.105.1).
+	muster = MusterPanel.new()
+	_ui.add_child(muster)
+	muster.door_from = func() -> Vector2: return room.gunship_door
+	muster.closed.connect(func(): room.muster_view(false))
+	muster.launched.connect(_muster_go)
+	room.muster_requested.connect(_open_muster)
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -412,6 +420,8 @@ func resume_opening() -> void:
 			_enter_room(true)
 		"sabotage":
 			_play_sabotage()
+		"outpost":
+			_aboard_for_outpost()
 		_:
 			start_tutorial()
 
@@ -425,12 +435,63 @@ func _after_opening() -> void:
 
 
 ## The Bastion is lost, and the Mixoo-1 comes down on Anaxes: the outpost.
+## The hub opens aboard her, the lift is free, and the gunship waits in the
+## hangar (v0.105.1; Casper, Dec 22: "after talking to Minks, unlock the
+## elevator and go to the hangar to get the squad ready").
 func _play_sabotage() -> void:
 	Prologue.state().due = ""
 	_play_story(SABOTAGE, func():
 		Prologue.state().step = "outpost"
 		Game.queue_save()
-		start_tutorial())
+		_aboard_for_outpost())
+
+
+## Aboard the Mixoo-1 in the canyon, on your feet by the war room's door: the
+## gunship waits in the hangar.
+func _aboard_for_outpost() -> void:
+	_enter_room(false)
+	room.walk_from_door()
+
+
+## The squad pick at the gunship (the hub asks, when a mission waits there).
+func _open_muster() -> void:
+	if Muster.waiting() == "" or muster.visible:
+		return
+	room.muster_view(true)
+	muster.open(Muster.teams(), Muster.where())
+	Sfx.play("ui_confirm")
+
+
+## Launch: the detachment runs aboard, the gunship leaves the hangar, and the
+## mission that was waiting begins.
+func _muster_go(army_id: int, squad_name: String) -> void:
+	room.muster_view(false)
+	match Muster.waiting():
+		"outpost":
+			var party: Array = battle.tutorial_party()
+			var look := CineWeather.look_for("anaxes")
+			_embark(party, squad_name, [], CineWeather.look(look).veil, func(): start_tutorial(true))
+		"prize":
+			var job: Dictionary = Muster.prize
+			Muster.prize = {}
+			_board_prize(int(job.id), army_id, squad_name)
+
+
+## The loading scene (v0.105.1; Casper: "the commander of the detachment
+## waving the troopers into the screen where they come running onto the LAAT
+## and the LAAT takes off out of the ship"): `party` in the ship's own
+## hangar, then `more` shots, then `then` behind the last frame. veil: the
+## colour the last shot is lost in (the ride's cloud), or null for black.
+func _embark(party: Array, team: String, more: Array, veil, then: Callable, scene := "ground") -> void:
+	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
+		then.call()
+		return
+	Sfx.battle_music(true, scene)
+	var seq: Array = [{"shot": "embark", "opts": {"party": party, "outside": "canyon" if room.in_canyon() else "space"}}]
+	seq.append_array(more)
+	if veil != null:
+		seq[-1]["veil"] = veil
+	cinematic.play(seq, team, "%d aboard" % mini(party.size(), CineLaat.SPOTS.size()), then)
 
 
 func continue_game() -> void:
@@ -478,6 +539,9 @@ func _close_all() -> void:
 			help_library, dev_menu, brig, calls, threats, prizes, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
+	if muster != null and muster.visible:
+		muster.close()
+	Muster.prize = {}
 	if vn.visible:
 		vn.hide()
 		_after_vn = Callable()
@@ -532,10 +596,11 @@ func _fight_blocked() -> bool:
 	return true
 
 
-func start_tutorial() -> void:
+## whited: the screen is lost in white already (the loading scene ended in it).
+func start_tutorial(whited := false) -> void:
 	if Prologue.step() == "outpost":
 		# The outpost on Anaxes is a drop from the air: the gunship ride first.
-		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial(), "anaxes")
+		_drop_in(battle.tutorial_party(), "Anaxes", func(): battle.start_tutorial(), "anaxes", whited)
 		return
 	room.visible = false
 	Sfx.battle_music()
@@ -547,7 +612,7 @@ func start_tutorial() -> void:
 ## hanging on in her bay, she sinks back into the cloud, and `begin` builds
 ## the battle behind the white.
 ## planet_id picks the weather she flies through (v0.55: CineWeather).
-func _drop_in(party: Array, where: String, begin: Callable, planet_id := "") -> void:
+func _drop_in(party: Array, where: String, begin: Callable, planet_id := "", whited := false) -> void:
 	room.visible = false
 	# The company's theme fades in over the ride (Casper, Dec 22); the battle
 	# takes it down once the gunship has set them down (Sfx.mission_music).
@@ -556,7 +621,7 @@ func _drop_in(party: Array, where: String, begin: Callable, planet_id := "") -> 
 	if not ride:
 		begin.call()
 		return
-	loader.play(party, where, begin, CineWeather.look_for(planet_id), planet_id)
+	loader.play(party, where, begin, CineWeather.look_for(planet_id), planet_id, whited)
 
 
 func _travel() -> void:

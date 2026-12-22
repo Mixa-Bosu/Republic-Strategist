@@ -132,7 +132,9 @@ func _label(text: String, px: int, col: Color) -> Label:
 ## the battle once the gunship is back in the cloud. look: the weather she
 ## flies through (CineWeather.look_for(planet)); the classic ride is always
 ## a clear day. world: the planet's id, for the files its battle reads.
-func play(party: Array, where: String, begin: Callable, look := "day", world := "") -> void:
+## whited: the screen is in the cloud's white already (the loading scene in
+## the hangar ended in it), so the ride starts behind it at once.
+func play(party: Array, where: String, begin: Callable, look := "day", world := "", whited := false) -> void:
 	_party = party
 	_begin = begin
 	_world = world
@@ -143,8 +145,8 @@ func play(party: Array, where: String, begin: Callable, look := "day", world := 
 	_where.text = where.to_upper()
 	_line.text = "GUNSHIP INBOUND  //  %d ABOARD" % mini(party.size(), CineLaat.SPOTS.size())
 	_text.modulate.a = 0.0
-	_white.color.a = 0.0
-	_state = "in"
+	_white.color.a = 1.0 if whited else 0.0
+	_state = "build" if whited else "in"
 	_t = 0.0
 	show()
 

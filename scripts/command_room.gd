@@ -35,6 +35,7 @@ signal prize_requested   # crippled Separatist ships are adrift, waiting to be b
 signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 signal menu_requested      # the game menu: save, load, exit (v0.48)
+signal muster_requested    # a mission waits at the gunship: the squad pick (Muster)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -87,6 +88,8 @@ var _alerts: Array = []         # what wants you, and where (HubAlerts)
 var _comlink: Comlink
 var _desk: HangarDesk           # the hangar's deck console
 var _desk_k := 0.0              # how far the camera is on its way to the desk's view (0..1)
+var mustering := false          # the squad pick is open at the gunship (main's MusterPanel): the same view
+var gunship_door := Vector2.INF # her door on the screen, once that view is there
 var _hud: HubHud                # everything on screen while you're on foot
 var _left: VBoxContainer        # the left side of the map: the checklist, your ships
 var _ships_pane: GlassPane
@@ -876,7 +879,7 @@ func _crate(at: Transform3D) -> void:
 func _refresh_crew() -> void:
 	_refresh_looks()
 	# Down in the canyon on Anaxes, the window shows the outside (v0.53).
-	RoomDressing.set_outside(_dressing, Prologue.step() in ["outpost", "foothold", "runner", "skies"])
+	RoomDressing.set_outside(_dressing, in_canyon())
 	_build_bunkers()
 	_place_hunker()
 	_place_bell()
@@ -1124,7 +1127,7 @@ func _ui_busy() -> bool:
 		return true
 	if needs_cursor.is_valid() and needs_cursor.call():
 		return true
-	return (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
+	return mustering or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
 		or (_hc_menu != null and _hc_menu.visible)
 
 
@@ -1186,7 +1189,8 @@ func _apply_view() -> void:
 			var there := Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
 			_camera.transform = to_xf.interpolate_with(there, k)
 			_camera.fov = lerpf(to_fov, HangarDesk.FOV, k)
-			_desk.set_door(_camera.unproject_position(base + ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)) if k > 0.98 else Vector2.INF)
+			gunship_door = _camera.unproject_position(base + ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)) if k > 0.98 else Vector2.INF
+			_desk.set_door(gunship_door)
 	# The beams and the projector housing only while you're on your feet:
 	# from the table they'd hang between you and the map. The same goes for
 	# the starfield dome, the corridor and the bunk room; the table keeps its
@@ -1231,8 +1235,10 @@ func _glide(delta: float) -> void:
 ## view, from the side of the table you're standing at.
 ## Aboard the Bastion the intel is closed to you (v0.53; Casper: command told
 ## Minks to keep you in the dark for now, just in case, because of the chip).
+## (And aboard the Mixoo-1 until the outpost is taken, v0.105.1: she is down
+## in a canyon with a fight to get to, and the gunship waits in the hangar.)
 func _intel_closed() -> bool:
-	return Prologue.step() == "setup"
+	return Prologue.step() == "setup" or Muster.waiting() == "outpost"
 
 
 func at_table() -> bool:
@@ -1243,7 +1249,10 @@ func enter_table() -> void:
 	if not walking:
 		return
 	if _intel_closed():
-		Game.speak.emit("minks", "Not yet, sir. Command's orders: the intel stays closed to you for now.", "")
+		if Muster.waiting() == "outpost":
+			toast("First the outpost: the gunship is in the hangar")
+		else:
+			Game.speak.emit("minks", "Not yet, sir. Command's orders: the intel stays closed to you for now.", "")
 		return
 	walking = false
 	_free_cursor = false
@@ -1519,6 +1528,8 @@ func _place_bell() -> void:
 func _hunker_hail() -> void:
 	if lift_locked() or bool(Game.flags.get("cockpit_hail", false)) or not walking or _deck != "hub":
 		return
+	if Muster.waiting() == "outpost":
+		return      # (first the outpost: the gunship is waiting in the hangar)
 	Game.flags["cockpit_hail"] = true
 	Sfx.play("radio_b", -10.0)
 	Game.speak.emit("hunker", "I'm up in the cockpit, sir! Come up and say hi. Lift's at the back of the war room.", "on the comm")
@@ -1770,9 +1781,9 @@ func is_walking() -> bool:
 func _sync_panes() -> void:
 	var clear: bool = not (covered.is_valid() and covered.call())
 	_table_ui.visible = clear and not walking and not _moving_view
-	if _walk_ui.visible and not (clear and walking and not _moving_view and not _desk.visible):
+	if _walk_ui.visible and not (clear and walking and not _moving_view and not _desk.visible and not mustering):
 		_raise_toast(0.0)
-	_walk_ui.visible = clear and walking and not _moving_view and not _desk.visible
+	_walk_ui.visible = clear and walking and not _moving_view and not _desk.visible and not mustering
 	_toast.visible = clear
 
 
@@ -1920,7 +1931,11 @@ func _interact() -> void:
 		"engine_desk":
 			hangar_requested.emit()
 		"gunship":
-			army_requested.emit()
+			# A mission that waits on you here: who goes (Muster). Else your teams.
+			if Muster.waiting() != "":
+				muster_requested.emit()
+			else:
+				army_requested.emit()
 		"medic":
 			_talking_trooper = _med_stand_in
 			# The medic who took over from Cider (v0.54): his own box.
@@ -1964,6 +1979,22 @@ func open_desk() -> void:
 	_desk.open()
 	_desk_view(true)
 	Sfx.play("ui_confirm")
+
+
+## Is the ship down in the canyon on Anaxes (the opening)? Else she is in space.
+func in_canyon() -> bool:
+	return Prologue.step() in ["outpost", "foothold", "runner", "skies"]
+
+
+## The squad pick at the gunship (main's MusterPanel): the view stands back
+## as it does for the console.
+func muster_view(on: bool) -> void:
+	if on and (_deck != "hangar" or _desk.visible):
+		return
+	if on == mustering:
+		return
+	mustering = on
+	_desk_view(on)
 
 
 func _desk_view(on: bool) -> void:
@@ -2164,7 +2195,9 @@ func _make_tags() -> Array:
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
 			"sub": "Your ships and their fittings", "keys": [["E", "Use it"]]})
 	elif _look_at == "gunship":
-		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": "Your teams", "keys": [["E", "Load a team"]]})
+		var due := Muster.waiting() != ""
+		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": Muster.where() if due else "Your teams", "amber": due,
+			"keys": [["E", "Pick who goes" if due else "Load a team"]]})
 	elif _look_at.begins_with("lift:"):
 		var to := _look_at.substr(5)
 		for pn in _lift_of(_deck).get("panels", []):
@@ -2999,6 +3032,8 @@ func _mission_act(act: String) -> void:
 				space_requested.emit(Game.HOME)
 		"prizes":
 			prize_requested.emit()
+		"hangar":
+			go_to_room("hangar")
 		"defence_plan":
 			defence_requested.emit(Game.HOME)
 		"patrol_home":
@@ -3244,7 +3279,7 @@ func _stand_in(id: String, who: String) -> void:
 	var look: Vector3
 	if id in ["cockpit", "hangar"]:
 		at = _lift_of(id).step
-		look = _decks.hangar.console if id == "hangar" else at + Vector3(0, 0, -3)
+		look = (_gunship_at() if Muster.waiting() != "" else _decks.hangar.console) if id == "hangar" else at + Vector3(0, 0, -3)
 	elif id == "reactor":
 		var deck: Node3D = _decks.hangar.root
 		at = deck.position + Vector3(ReactorRoom.DOOR_X, 0, ReactorRoom.Z.x + 1.0)

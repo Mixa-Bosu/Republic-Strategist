@@ -290,6 +290,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var laat := Models.load_model(["res://assets/models/laat.glb"])
 	if laat:
 		root.add_child(laat)
+		laat.name = "ParkedGunship"     # (the hangar scenes swap her for one with men in her: CineHangar)
 		laat.position = LAAT_AT + Vector3(0, -LAAT_LOW + LAAT_LIFT, 0)
 	else:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
@@ -303,15 +304,20 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(3.7, 0, LAAT_BODY.y))
 	for sx in [-1.0, 1.0]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, LAAT_AT + Vector3(sx * 3.2, 0, -1.3)), Vector3(2.2, 0, 1.8))
-	# Under her: a fuel line snaking off to a cart.
+	# Under her: a fuel line snaking off to a cart. (The cart is one thing,
+	# with a name: the hangar scenes roll it clear of her door: CineHangar.)
 	var cart_at := LAAT_AT + Vector3(4.6, 0, 1.0)
-	var cart := RoomDressing._box(root, Vector3(1.0, 0.76, 1.8), cart_at + Vector3(0, 0.48, 0), Models.mat(Color("8a2c22"), 0.4, 0.55))
-	RoomDressing._box(root, Vector3(1.04, 0.1, 1.84), cart_at + Vector3(0, 0.85, 0), trim)
+	var cart := Node3D.new()
+	cart.name = "FuelCart"
+	cart.position = cart_at
+	root.add_child(cart)
+	RoomDressing._box(cart, Vector3(1.0, 0.76, 1.8), Vector3(0, 0.48, 0), Models.mat(Color("8a2c22"), 0.4, 0.55))
+	RoomDressing._box(cart, Vector3(1.04, 0.1, 1.84), Vector3(0, 0.85, 0), trim)
 	# (a bent hatch on the end of it, that somebody's always beating flat)
-	RoomDressing._box(root, Vector3(0.42, 0.025, 0.3), cart_at + Vector3(0.02, 0.912, 0.7), Models.mat(Color("8e938d"), 0.35, 0.5)).rotation = Vector3(0.05, 0.12, 0.03)
+	RoomDressing._box(cart, Vector3(0.42, 0.025, 0.3), Vector3(0.02, 0.912, 0.7), Models.mat(Color("8e938d"), 0.35, 0.5)).rotation = Vector3(0.05, 0.12, 0.03)
 	for w in [Vector3(-0.5, 0.15, -0.6), Vector3(0.5, 0.15, -0.6), Vector3(-0.5, 0.15, 0.6), Vector3(0.5, 0.15, 0.6)]:
-		RoomDressing._box(root, Vector3(0.1, 0.3, 0.3), cart_at + w, dark)
-	RoomDressing._solid(info, cart.transform, Vector3(1.1, 0, 1.9))
+		RoomDressing._box(cart, Vector3(0.1, 0.3, 0.3), w, dark)
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, cart_at + Vector3(0, 0.48, 0)), Vector3(1.1, 0, 1.9))
 	var hose_from := cart_at + Vector3(-0.5, 0.05, 0)
 	var hose_to := LAAT_AT + Vector3(LAAT_BODY.x - 0.2, 0.05, 1.5)
 	var hose := MeshInstance3D.new()
@@ -321,9 +327,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	hm.height = hose_from.distance_to(hose_to)
 	hose.mesh = hm
 	hose.material_override = Models.mat(Color("1a1a1a"), 0.0, 0.9)
+	hose.name = "FuelHose"
 	root.add_child(hose)
-	hose.position = (hose_from + hose_to) / 2.0
-	hose.look_at(root.global_transform * hose_to if root.is_inside_tree() else root.position + hose_to, Vector3.UP)
+	# (placed in the deck's own space: the hangar scenes build this room outside the tree)
+	hose.transform = Transform3D(Basis.looking_at(hose_to - hose_from, Vector3.UP), (hose_from + hose_to) / 2.0)
 	hose.rotate_object_local(Vector3.RIGHT, PI / 2.0)
 	# Cargo along the walls (v0.81: the ship's own modelled crates and cases).
 	for e in [["crate", "Crate", Vector3(-9.2, 0, 5.0), 0.2, 1.1], ["crate", "Crate", Vector3(-9.2, 1.1, 5.0), 0.5, 0.9], ["crate", "Crate", Vector3(-9.05, 0, 3.5), -0.1, 1.1],
