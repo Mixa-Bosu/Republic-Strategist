@@ -244,7 +244,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# (up straight quickly, and back to how he stands in his own time)
 	var turns := not still and not walking and (not _turn.is_empty() or absf(_spin) > 0.35)
 	_tall = move_toward(_tall, 1.0 if turns or walking else 0.0, delta * (5.0 if turns or walking else 0.9))
-	_centre = move_toward(_centre, 1.0 if turns else 0.0, delta * (4.0 if turns else (3.0 if walking else 1.4)))
+	_centre = move_toward(_centre, 1.0 if turns else 0.0, delta * (7.0 if turns else (3.0 if walking else 1.4)))
 	_bend(sk, me, delta)
 	_legs(sk, me, delta)
 	_fresh = false
@@ -486,7 +486,7 @@ func _take_step(f: Foot, delta: float, me: Transform3D, at: Vector3) -> void:
 	f.step = minf(1.0, f.step + delta / f.takes)
 	var e := TrooperRig.ease(f.step, 0.06, 0.94)
 	# (a little ahead of him if he's still moving)
-	var lead := _flat(_vel).limit_length(0.8) * 0.17
+	var lead := _flat(_vel).limit_length(0.8) * (0.06 if f.round else 0.17)
 	if f.round:
 		# Round him, not through him: where it'd be if he faced each way between.
 		var way := f.from_way + f.by * e
