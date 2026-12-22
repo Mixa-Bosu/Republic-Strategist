@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.59 (Dec 22): Blue hologram glass, and every menu in its room (first half)
+Casper: "complete UI overhaul", "you can only access the armoury in the armoury area, and the dock in the hangar or something", and his pick of the three looks: blue hologram glass.
+- **One look for everything:** tilted panes of blue glass with fine scan lines, thin line icons, a new narrow font (Saira Condensed) and normal capitals instead of shouting. Amber means one thing only: you picked it, or it needs you.
+- **On foot:** the row of buttons along the top is gone. The room's name and your next job sit in the corners, and tags float over whatever you look at with the key to press. If a clone or a door has something for you, its tag is amber.
+- **Every menu lives somewhere:** the Armoury opens at the lockers. The hangar's console has your ships, the dock's new arrivals, supplies and the brig, and the gunship holds your teams. Research is with Vale, the holonet with Chime, crew records with Uro in the bunk room. Press F on any of them to go straight to their desk.
+- **Tab is your comlink:** a plan of the ship. Click a room and you're standing in it, facing whoever wants you. Rooms with something waiting show a number.
+- **The holotable** has one slim strip on top (credits, supplies, the war, the turn), your next steps and ships on the left, and the world you picked on the right with a line to it on the map.
+- **The Armoury:** the list of clones on the left, the clone himself in the middle with labels on his helmet, pauldron, backpack, armour and paint (click one to change it), and his record, perks, kit and notes on the right.
+- Research, the holonet office, supplies, the order of battle, crew records, talks, transmissions, orders, the brig, the menu, help and the planet screen all wear the same glass. The help library has the new places and keys.
+- Still to come: space battles, ground combat and the aiming view.
+- For other code: `UITheme` has the pieces (`box`, `speech_box`, `icon_button`, `call_to`, `key_cap`, `line_icon`, `bar`, `pips`), `GlassPane` is the tilted pane, `HoloHeads.bust` the blue heads, `HubTags` the floating tags, `Comlink.PLAN` the rooms and `CommandRoom._room_at` says which room a spot is in. In that theme `ORANGE` is now near white and `GOLD` is the amber.
+- Checked by test: the comlink reaches every room, all ten menus open where they live and close with Esc, every crew member, door and desk still answers, the lift lock shuts its rooms, a ground battle starts and returns, and every screen looked at.
+
 ## v0.58.1 (Dec 22): Stew the cook, and Plasma on reactor duty
 Casper, on a B1 cook: "that sounds pretty funny, give him some unique paint and make some of the clones verbally abuse him or something", and on the reactor room: a clone we already have, who "can mention how when we expand hed like to be replaced by an engineer who knows more about this".
 - **Stew**, meal unit 573W, runs the galley: a B1 that Bell stripped of its combat programming. Galley white over his old tan, a red checked bib, sooty arms, a gold 77th stripe, STEW on his cheeks and KICK ME on his back. He stirs the pot behind the hatch and says roger roger to everything, while Starrs heckles him from his table. He comes aboard with the Mixoo-1.

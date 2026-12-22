@@ -49,16 +49,25 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 func _draw() -> void:
-	var font := UITheme.font(400)
-	var h := size.y
-	draw_rect(Rect2(0, 0, size.x, h), Color(0, 0, 0, 0.6))
-	for s in _segments():
-		var col: Color = Game.FACTION_COLOR[s.f] if s.f != "" else Color(0.45, 0.5, 0.58)
+	var font := UITheme.font(500)
+	var h := 9.0
+	var y := 5.0
+	var segs := _segments()
+	for s in segs:
+		var col: Color = Game.FACTION_COLOR[s.f] if s.f != "" else Color(0.45, 0.55, 0.66)
 		var on: bool = s.f == _hover
-		draw_rect(Rect2(s.x, 0, s.w, h), col.lightened(0.25) if on else Color(col, 0.85))
-		if on:
-			var txt := "%s  %d%%" % [String(NAMES[s.f]).to_upper(), s.pct]
-			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			var tx := clampf(s.x + s.w * 0.5 - tw * 0.5, 2.0, size.x - tw - 2.0)
-			draw_string(font, Vector2(tx, h * 0.5 + 4.5), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0, 0.9))
-	draw_rect(Rect2(0, 0, size.x, h), Color(1, 1, 1, 0.3), false, 1.0)
+		draw_rect(Rect2(s.x + 1.0, y, maxf(s.w - 2.0, 1.0), h), col.lightened(0.25) if on else col)
+	# Who's who, under the ends (and under whatever you point at).
+	for s in segs:
+		if s.f == _hover:
+			_say(font, "%s %d%%" % [NAMES[s.f], s.pct], s, UITheme.TEXT)
+			return
+	for s in segs:
+		if s.f != "" and s.w > 34.0 or s.f in ["republic", "cis"]:
+			_say(font, NAMES[s.f], s, UITheme.MUTED)
+
+
+func _say(font: Font, txt: String, s: Dictionary, col: Color) -> void:
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	var at: float = s.x if s.f == "republic" else (s.x + s.w - tw if s.f == "cis" else s.x + (s.w - tw) * 0.5)
+	draw_string(font, Vector2(clampf(at, 0.0, size.x - tw), 29.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)

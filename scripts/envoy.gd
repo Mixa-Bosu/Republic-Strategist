@@ -533,7 +533,7 @@ static func _council() -> Dictionary:
 	n.sent = {"say": ["Done. Chime: pack light, and say please a lot.",
 		"chime|Yes, sir!",
 		"One more thing, General. The Senate only backs commanders the holonews loves. Every world we claim, every building, every world that likes us makes Chime's job easier.",
-		"Keep an eye on our Senate support. It's on the top bar now, and Chime's office has the rest: click it any time."],
+		"Keep an eye on our Senate support. It's over the map now, and Chime's office has the rest: click it any time."],
 		"opts": [["\"Understood.\"", "", 0]]}
 	return {"id": "council", "title": "Who do we send?", "nodes": n}
 

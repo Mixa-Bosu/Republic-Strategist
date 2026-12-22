@@ -2157,13 +2157,13 @@ func odds(pid: String, ships: Array) -> Dictionary:
 	var ratio: float = 9.0 if b_pow <= 0.0 else a_pow / b_pow
 	var out := {"ratio": ratio}
 	if ratio >= ODDS_GOOD:
-		out.merge({"word": "GOOD ODDS", "col": Color("6fd18b"), "text": "We outgun them. Should be ours if nothing goes sideways."})
+		out.merge({"word": "Good odds", "col": Color("6fd18b"), "text": "We outgun them. Should be ours if nothing goes sideways."})
 	elif ratio >= ODDS_EVEN:
-		out.merge({"word": "EVEN FIGHT", "col": Color("e9b824"), "text": "About even. Winnable, but expect to bring her home with holes in her."})
+		out.merge({"word": "Even fight", "col": Color("e9b824"), "text": "About even. Winnable, but expect to bring her home with holes in her."})
 	elif ratio >= ODDS_BAD:
-		out.merge({"word": "OUTGUNNED", "col": Color("ff9a3c"), "text": "They outgun us. Bring more ships, or hit a softer world first."})
+		out.merge({"word": "Outgunned", "col": Color("ff9a3c"), "text": "They outgun us. Bring more ships, or hit a softer world first."})
 	else:
-		out.merge({"word": "BADLY OUTGUNNED", "col": Color("ff5a4a"), "text": "This is a one-way trip, Commander. Don't."})
+		out.merge({"word": "Badly outgunned", "col": Color("ff5a4a"), "text": "This is a one-way trip, Commander. Don't."})
 	return out
 
 

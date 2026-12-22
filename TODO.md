@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.59 which menu lives where, my picks** (Casper's to change): the list is in the changelog. The comlink's click-to-jump is on; say if you'd rather have to walk.
 - [ ] **v0.57 the rebuilt rooms, my picks** (Casper's to change): how dark the war room is, the colours of each room, Starrs and Dumpling eating in the mess hall, the menu board ("ration stew"), the reactor desk opening your ships, and which Sketchfab models went where. Does it run smoothly on his PC? If not, the first things to turn down are the lamp shadows (`ShipKit.soften`) and the ambient shading in `command_room._build_room`.
 - [ ] **v0.58.1 lines, my words** (Casper's to change): Stew's and Plasma's talks and Starrs's heckling (`STEW_CHAT`, `REACTOR_CHAT` in `scripts/talk/talks.gd`). An engineer for the reactor room comes later, when we expand.
 - [ ] **v0.58 the droids' hums, my picks** (I can't hear them): how high the B1s are, how much metal is in the voices, how often they speak up (an order every turn, about every second droid says something as it acts). Say "higher", "more robotic", "less chatter". Ideas: buzz droids and vulture droids chirping in space battles, a B1 noticing the clones cheer, a droideka's rattle if you ever send me one.

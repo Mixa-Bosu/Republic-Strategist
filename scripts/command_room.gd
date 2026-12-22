@@ -73,28 +73,38 @@ var _beep_timer := 5.0
 var _dressing := {}
 
 # HUD
-var _turn_label: Label
+var _strip: PanelContainer     # the slim bar over the map: money, the war, the clock
 var _forecast: ResourceForecast
 var _forecast_hover := false
 var _forecast_out := 0.0
 var _credits_label: Label
-var _supplies_btn: Button
+var _income_label: Label
+var _supplies_label: Label
 var _senate_chip: _SenateChip   # Senate support, after the council (v0.30)
-var _brig_btn: Button
-var _call_btn: Button        # Hunker's call: only there while he waits for an answer
-var _prize_btn: Button       # ships adrift: only there while one is waiting
 var _hc_btn: Button          # High Command: only there while a directive is waiting or running (v0.28.2)
+var _calls_box: HBoxContainer   # calls with a clock running, under the strip
+var _calls_sig := ""
+var _alerts: Array = []         # what wants you, and where (HubAlerts)
+var _comlink: Comlink
+var _desk: HangarDesk           # the hangar's deck console
+var _desk_k := 0.0              # how far the camera is on its way to the desk's view (0..1)
+var _hud: HubHud                # everything on screen while you're on foot
+var _left: VBoxContainer        # the left side of the map: the checklist, your ships
+var _ships_pane: GlassPane
+var _ships_list: VBoxContainer
+var _ships_scroll: ScrollContainer
+var _ships_n: Label
+var _side_scroll: ScrollContainer
+var _lead: Control              # the line from the planet's pane to the planet
+var _link_btn: Button
+var _log_btn: Button
+var _into: VBoxContainer        # where _force_row puts its rows (ships left, garrisons right)
 var _hc_menu: PopupMenu
 var _look_t := 0.0
-var _research_btn: Button
-var _dock_label: Label
-var _top_row: HBoxContainer
-var _tabs: HBoxContainer
 var _panel_title: Label
 var _panel_body: RichTextLabel
 var _army_list: VBoxContainer
 var _open_btn: Button
-var _cancel_btn: Button
 var _hint: Label
 var _toast: Label
 var _side: PanelContainer      # the right-side panel (folds away, v0.29.2)
@@ -105,14 +115,12 @@ var _side_seen := ""            # the selection last seen with the panel out
 var _side_t := 0.0
 const SIDE_PREFS := "user://ui.cfg"
 var _toast_time := 0.0
-var _end_btn: Button        # MENU (v0.48; was PAUSE)
 var _clock_ui: TimeControls
 var _progress: Control
 var _pause_panel: PanelContainer
 var _drag_moved := 0.0
 var _capture_lbl: Label
 var _sec_tick := 0.0
-var _pause_box: VBoxContainer
 var _layer: CanvasLayer
 var _crew := {}            # story clone id -> their TrooperRig in the hub
 var _tag: TalkTag
@@ -130,7 +138,6 @@ var _flashers: Array = []       # side-panel labels that flash gold/blue (awaiti
 var _mission: PanelContainer   # the first mission on Anaxes (Prologue), top left
 var _mission_box: VBoxContainer
 var _mission_sig := ""
-var _sync_btn: Button
 var _crew_open := {}            # army id -> true: crew list unfolded in the ship drop-down
 ## main.gd sets this: true while a full-screen panel covers the room.
 var covered := Callable()
@@ -156,11 +163,6 @@ var _free_cursor := false      # right-clicked to use the buttons
 var _look_at := ""             # "table", a crew id, or ""
 var _busy_frame := -10         # last frame something covered the room
 var _walk_ui: Control
-var _walk_prompt: PanelContainer
-var _walk_prompt_text: Label
-var _walk_hint: Label
-var _walk_note: Label
-var _walk_hint_t := 0.0
 var _table_ui: Control
 var _back_btn: Button
 var _step_cd := 0.0
@@ -469,16 +471,12 @@ const HELP := {
 	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
 	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
 	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
-	"ARMY": "Your order of battle, ships and promotions.",
 	"RESEARCH": "Pte Vale's desk: the research tree, the workshop that builds ship modules, and the fleet stores.",
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"FOCUS": "Zoom back to your home world.",
-	"SYNC": "Re-read your clone army tracker export. New troopers ship in through your Docks.",
-	"MENU": "Save, load, or leave the campaign. (Pause the war with the clock under the war strip, or Space.)",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
 	"STOP SCOUTING": "Pull your scout out before it gets spotted.",
 	"TAKE BOUNTY": "Hunt a target for this station. Pays credits and raises your standing with the traders.",
-	"DEV": "Developer menu: fire events right now to test them (F10).",
 }
 
 
@@ -500,7 +498,7 @@ func _add_help(c: Button) -> void:
 	if c.has_meta("help"):
 		return
 	for k in HELP:
-		if c.text.begins_with(k):
+		if c.text.to_upper().begins_with(k):
 			c.set_meta("help", HELP[k])
 			return
 
@@ -522,18 +520,15 @@ func _process(delta: float) -> void:
 	if _look_t <= 0.0:
 		_look_t = 1.0
 		_refresh_crew()
-	# Hunker's call counts down in the top bar.
-	if _call_btn and (_call_btn.visible or int(_time * 2.0) != int((_time - delta) * 2.0)):
-		var refit := _update_call_btn()
-		refit = _update_prize_btn() or refit
-		if refit:
-			_fit_top_bar()
 	# Now and then the console trooper's station chirps.
 	_beep_timer -= delta
 	if _beep_timer <= 0.0:
 		_beep_timer = randf_range(7.0, 16.0)
 		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
+	_sync_panes()
+	if _table_ui.visible:
+		_lead.queue_redraw()
 	_side_t -= delta
 	if _side_t <= 0.0:
 		_side_t = 0.4
@@ -992,8 +987,8 @@ func _apply_moods() -> void:
 			rig.play_anim(String(base[0]))
 
 
-## The High Command button: shown while either officer has a directive
-## waiting (gold) or running.
+## The High Command key at the table: there while either officer has a
+## directive waiting (amber) or running.
 func _refresh_hc() -> void:
 	if _hc_btn == null:
 		return
@@ -1004,8 +999,7 @@ func _refresh_hc() -> void:
 			"offer": waiting += 1
 			"active": running += 1
 	_hc_btn.visible = Game.phase == "campaign" and waiting + running > 0
-	_hc_btn.text = ("HIGH COMMAND (%d)" % waiting) if waiting > 0 else "HIGH COMMAND"
-	_hc_btn.add_theme_color_override("font_color", UITheme.GOLD if waiting > 0 else UITheme.TEXT)
+	UITheme.call_to(_hc_btn, waiting > 0)
 
 
 ## Open the channel: straight to the one officer with something, or a short
@@ -1024,13 +1018,12 @@ func _open_hc() -> void:
 		var d := Directives.of(id)
 		var what := "nothing right now"
 		if d.state == "offer":
-			what = "NEW: " + Directives.title(d)
+			what = "new: " + Directives.title(d)
 		elif d.state == "active":
 			what = "%s (%s left)" % [Directives.title(d), Game.duration_text(Directives.time_left(d))]
 		_hc_menu.add_item("%s: %s" % [String(Cast.info(id).name), what], i)
 		i += 1
-	var r := _hc_btn.get_global_rect()
-	_hc_menu.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 4), Vector2i.ZERO))
+	_hc_menu.popup_centered()
 
 
 ## The story clones wear what you picked for them in the Armoury (Casper,
@@ -1123,7 +1116,7 @@ func _ui_busy() -> bool:
 		return true
 	if needs_cursor.is_valid() and needs_cursor.call():
 		return true
-	return (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
+	return (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
 		or (_hc_menu != null and _hc_menu.visible)
 
 
@@ -1173,6 +1166,17 @@ func _apply_view() -> void:
 	else:
 		_camera.transform = to_xf
 		_camera.fov = to_fov
+		if _desk_k > 0.0 and _deck == "hangar":
+			# At the deck console: the view stands back so the ship, the bay and
+			# the panes round them all fit.
+			var base: Vector3 = (_decks.hangar.root as Node3D).position
+			var eye := base + HangarDesk.EYE
+			var look := base + HangarDesk.LOOK
+			var k := _desk_k * _desk_k * (3.0 - 2.0 * _desk_k)
+			var there := Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
+			_camera.transform = to_xf.interpolate_with(there, k)
+			_camera.fov = lerpf(to_fov, HangarDesk.FOV, k)
+			_desk.set_door(_camera.unproject_position(base + ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)) if k > 0.98 else Vector2.INF)
 	# The beams and the projector housing only while you're on your feet:
 	# from the table they'd hang between you and the map. The same goes for
 	# the starfield dome, the corridor and the bunk room; the table keeps its
@@ -1314,15 +1318,25 @@ func _deck_y() -> float:
 
 
 func _lift_label(to: String) -> String:
-	if lift_locked():
-		return "LIFT LOCKED"
 	match to:
 		"cockpit":
-			return "LIFT UP  ·  COCKPIT"
+			return "Up to the cockpit"
 		"hangar":
-			return "LIFT DOWN  ·  HANGAR" if _decks.has("hangar") else "HANGAR (SEALED)"
+			return "Down to the hangar"
 		_:
-			return "LIFT UP  ·  WAR ROOM" if _deck_y() < 0.0 else "LIFT DOWN  ·  WAR ROOM"
+			return "Up to the war room" if _deck_y() < 0.0 else "Down to the war room"
+
+
+## Tab: the comlink. (Here, before the buttons get the key.)
+func _input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey) or not event.pressed or event.echo or event.keycode not in [KEY_TAB, KEY_ESCAPE]:
+		return
+	if _comlink != null and _comlink.visible:
+		_comlink.close()
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_TAB and not (get_viewport().gui_get_focus_owner() is LineEdit) and not _ui_busy() and not _moving_view:
+		open_comlink()
+		get_viewport().set_input_as_handled()
 
 
 ## Put the walker on a deck: its floor plan and floor height.
@@ -1362,17 +1376,9 @@ func ride_lift(to: String) -> void:
 		return
 	_lifting = true
 	_tag.hide()
-	_walk_prompt.hide()
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = true
-	if _fade == null:
-		_fade = ColorRect.new()
-		_fade.color = Color.BLACK
-		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_walk_ui.get_parent().add_child(_fade)
-	_fade.modulate.a = 0.0
-	_fade.show()
+	_make_fade()
 	Sfx.play("console_beeps", -12.0)
 	var p0 := _walk.pos
 	var yaw0 := _walk.yaw
@@ -1715,18 +1721,27 @@ func is_walking() -> bool:
 	return walking
 
 
-## Show what belongs to the mode: the side panel and Step back at the table;
-## the prompt and the controls on foot.
+## The map's panes at the table, the tags on foot, and neither while a menu
+## covers the room (they'd show through its glass).
+func _sync_panes() -> void:
+	var clear: bool = not (covered.is_valid() and covered.call())
+	_table_ui.visible = clear and not walking and not _moving_view
+	_walk_ui.visible = clear and walking and not _moving_view and not _desk.visible
+	_toast.visible = clear
+
+
+## Show what belongs to the mode: the map's panes at the table; the tags,
+## the objective and the comlink on foot.
 func _set_mode_ui() -> void:
 	if _walk_ui == null:
 		return
-	_table_ui.visible = not walking and not _moving_view
-	_walk_ui.visible = walking and not _moving_view
+	_sync_panes()
+	_tag.hide()
 	if walking:
-		_walk_hint_t = 12.0
-		_tag.hide()
+		_hud.show_hint(12.0)
 	else:
-		_walk_prompt.hide()
+		_hud.tags.clear()
+		_fit_soon()
 
 
 func _walk_input(event: InputEvent) -> void:
@@ -1744,15 +1759,24 @@ func _walk_input(event: InputEvent) -> void:
 			# Casper: a right click frees the mouse for the buttons, and
 			# another locks it again.
 			_free_cursor = not _free_cursor
-			_walk_hint_t = maxf(_walk_hint_t, 5.0)
+			_hud.show_hint(5.0)
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_LEFT and not _free_cursor:
 			_interact()
 			get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
-		if not busy:
-			_interact()
-			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and not busy:
+		match event.keycode:
+			KEY_E:
+				_interact()
+			KEY_F:
+				_use_desk()
+			KEY_ESCAPE:
+				# (not the Esc that just closed a panel)
+				if Engine.get_process_frames() - _busy_frame > 1:
+					menu_requested.emit()
+			_:
+				return
+		get_viewport().set_input_as_handled()
 
 
 ## The clone you're talking to says a line: he talks with his hands (v0.53).
@@ -1832,41 +1856,92 @@ func _interact() -> void:
 			return
 		"table":
 			enter_table()
+		"lockers":
+			armoury_requested.emit()
+		"hangar_console":
+			open_desk()
+		"engine_desk":
+			hangar_requested.emit()
+		"gunship":
+			army_requested.emit()
+		"medic":
+			_talking_trooper = _med_stand_in
+			# The medic who took over from Cider (v0.54): his own box.
+			medic_talk_requested.emit(_med_stand_in.get_meta("trooper", {}))
 		_:
 			if _look_at.begins_with("lift:"):
 				ride_lift(_look_at.substr(5))
-				return
-			if _look_at == "lockers":
-				armoury_requested.emit()
-				return
-			if _look_at in ["hangar_console", "engine_desk"]:
-				hangar_requested.emit()
-				return
-			if _look_at == "gunship":
-				army_requested.emit()
-				return
-			if _look_at == "medic":
-				_talking_trooper = _med_stand_in
-				# The medic who took over from Cider (v0.54): his own box.
-				medic_talk_requested.emit(_med_stand_in.get_meta("trooper", {}))
-				return
-			if _look_at.begins_with("bunk:"):
+			elif _look_at.begins_with("bunk:"):
 				# A real talk with the bunk room's clones too (v0.53, Casper).
 				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
 					cast_talk_requested.emit(String(b.id))
-				return
-			cast_talk_requested.emit(_look_at)
+			else:
+				cast_talk_requested.emit(_look_at)
 
 
-## What's in the middle of your view and close enough to use: the holotable
-## or one of the crew (Casper: no dot on screen, just the prompt).
+## The deck console in the hangar: the view stands back and the panes open.
+func open_desk() -> void:
+	if _deck != "hangar" or _desk.visible:
+		return
+	_desk.open()
+	_desk_view(true)
+	Sfx.play("ui_confirm", -8.0)
+
+
+func _desk_view(on: bool) -> void:
+	create_tween().tween_property(self, "_desk_k", 1.0 if on else 0.0, 0.5)
+	if not on:
+		_set_mode_ui()
+
+
+## Some of the crew run a desk: F opens it without the small talk. "" = he
+## has none (right now).
+func _desk_of(id: String) -> String:
+	match id:
+		"vale":
+			return "Research"
+		"chime":
+			return "Holonet office" if not Prologue.active() else ""
+		"torque":
+			return "Supplies"
+		"uro":
+			return "Crew records"
+		"rook":
+			return "Armoury"
+		"hunker":
+			return "Space battle" if not Game.battles.is_empty() else ""
+	return ""
+
+
+## F: the desk of whoever you're looking at.
+func _use_desk() -> void:
+	var id := _look_at.trim_prefix("bunk:")
+	if _desk_of(id) == "":
+		return
+	match id:
+		"vale":
+			research_requested.emit()
+		"chime":
+			holonet_requested.emit("")
+		"torque":
+			logistics_requested.emit()
+		"uro":
+			story_requested.emit()
+		"rook":
+			armoury_requested.emit()
+		"hunker":
+			space_requested.emit(String(Game.battles.keys()[0]))
+
+
+## What's in the middle of your view and close enough to use: the holotable,
+## a door, a console or one of the crew (Casper: no dot on screen, just the
+## tag on the thing itself).
 func _walk_look() -> void:
 	_look_at = ""
-	if not walking or _moving_view or _ui_busy():
-		_tag.hide()
-		if _walk_prompt:
-			_walk_prompt.hide()
+	_tag.hide()
+	if not walking or _moving_view or _ui_busy() or _lifting:
+		_hud.tags.show_tags([], _camera, get_process_delta_time())
 		return
 	var o := _camera.global_position
 	var d := -_camera.global_transform.basis.z
@@ -1891,8 +1966,7 @@ func _walk_look() -> void:
 		if te >= 0.0 and te < best:
 			best = te
 			_look_at = "engine_desk"
-		var gp: Vector3 = hg.root.position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
-		var tg := HubWalk.ray_cylinder(o, d, gp, 2.4, 4.5)
+		var tg := HubWalk.ray_cylinder(o, d, _gunship_at(), 2.4, 4.5)
 		if tg >= 0.0 and tg < best + 0.6 and _look_at == "":
 			best = tg
 			_look_at = "gunship"
@@ -1906,8 +1980,7 @@ func _walk_look() -> void:
 				best = tc
 				_look_at = String(id)
 	for b in _bunkers:
-		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
-		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, tall)
+		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, _bunker_height(b))
 		if tb >= 0.0 and tb < best:
 			best = tb
 			_look_at = "bunk:%s" % b.id
@@ -1922,67 +1995,132 @@ func _walk_look() -> void:
 		if tl >= 0.0 and tl < best and _look_at == "":
 			best = tl
 			_look_at = "lockers"
-	if _look_at == "lockers":
-		_tag.hide()
-		_walk_prompt_text.text = "LOCKERS  ·  ARMOURY"
-		_walk_prompt.show()
-		return
 	if _med_stand_in and _deck == "hub" and _crew_talkable():
 		var tm := HubWalk.ray_cylinder(o, d, _med_stand_in.global_position, 0.34, 1.85)
 		if tm >= 0.0 and tm < best:
 			best = tm
 			_look_at = "medic"
-	if _look_at == "medic":
-		var mt: Dictionary = _med_stand_in.get_meta("trooper", {})
-		var rank := String(mt.get("rank", "private"))
-		_walk_prompt.hide()
-		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tag.show_custom("medic", (("%s %s" % [Ranks.info(rank).short, mt.get("name", "Medic")]) if rank != "private" else String(mt.get("name", "Medic"))), "MEDIC  ·  E to talk")
-		_tag.reset_size()
-		var mh := _camera.unproject_position(_med_stand_in.global_position + Vector3(0, 1.97, 0))
-		_tag.position = mh - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
-		return
+	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
+
+
+func _gunship_at() -> Vector3:
+	return (_decks.hangar.root as Node3D).position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
+
+
+func _bunker_height(b: Dictionary) -> float:
+	return 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
+
+
+## The tags floating in the room: what you're looking at with its keys, and
+## whatever in this room (or behind its doors) wants you, in amber.
+func _make_tags() -> Array:
+	var out := []
+	var here := _room_here()
+	var by_who := {}
+	var table_why := ""
+	for a in _alerts:
+		if a.room == here and a.who != "" and not by_who.has(a.who):
+			by_who[a.who] = a
+		elif a.room == "war" and a.who == "" and table_why == "":
+			table_why = a.text
+	if here == "war" and _deck == "hub":
+		var hot := _look_at == "table"
+		var shut := _intel_closed()
+		var tag := {"id": "table", "at": Vector3(0, 1.5, 0), "lift": 74.0, "title": "Holotable", "sub": "Locked" if shut else table_why, "amber": table_why != "" and not shut}
+		if hot and not shut:
+			tag["keys"] = [["E", "Use it"]]
+		out.append(tag)
+		_door_tags(out)
+	for id in _crew:
+		var rig: Node3D = _crew[id]
+		if not rig.visible or _room_at(rig.global_position) != here:
+			continue
+		var hot := _look_at == String(id)
+		if not hot and not by_who.has(id):
+			continue
+		out.append(_crew_tag(String(id), rig.global_position + Vector3(0, _crew_height(String(id)) + 0.08, 0), hot, by_who.get(id, {})))
 	if _look_at.begins_with("bunk:"):
 		var b := _bunker(_look_at.substr(5))
-		_walk_prompt.hide()
-		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tag.show_for(String(b.id), Game.has_new_talk(String(b.id)), "E to talk")
-		_tag.reset_size()
-		var tall := 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
-		var head := _camera.unproject_position((b.rig as Node3D).global_position + Vector3(0, tall + 0.12, 0))
-		_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
-		return
-	if _look_at == "table":
-		_tag.hide()
-		_walk_prompt_text.text = "HOLOTABLE (LOCKED)" if _intel_closed() else "USE THE HOLOTABLE"
-		_walk_prompt.show()
-	elif _look_at.begins_with("lift:"):
-		_tag.hide()
-		_walk_prompt_text.text = _lift_label(_look_at.substr(5))
-		_walk_prompt.show()
+		out.append(_crew_tag(String(b.id), (b.rig as Node3D).global_position + Vector3(0, _bunker_height(b) + 0.08, 0), true, {}))
+	elif _look_at == "stew":
+		out.append(_crew_tag("stew", _cook.global_position + Vector3(0, 2.05, 0), true, {}))
+	elif _look_at == "medic":
+		var mt: Dictionary = _med_stand_in.get_meta("trooper", {})
+		var rank := String(mt.get("rank", "private"))
+		var nm := String(mt.get("name", "Medic"))
+		out.append({"id": "medic", "at": _med_stand_in.global_position + Vector3(0, 1.93, 0), "lift": 26.0,
+			"title": nm if rank == "private" else "%s %s" % [Ranks.info(rank).short, nm], "sub": "Medic", "keys": [["E", "Talk"]]})
+	elif _look_at == "lockers":
+		out.append({"id": "lockers", "at": (_dressing.lock_spots.lockers as Vector3) + Vector3(0, 1.95, 0), "lift": 30.0, "title": "Lockers",
+			"sub": _first_alert("perks"), "amber": _first_alert("perks") != "", "keys": [["E", "Open the Armoury"]]})
 	elif _look_at == "hangar_console":
-		_tag.hide()
-		_walk_prompt_text.text = "HANGAR  ·  YOUR SHIPS"
-		_walk_prompt.show()
+		out.append({"id": "console", "at": (_decks.hangar.console as Vector3) + Vector3(0, 0.45, 0), "lift": 60.0, "title": "Deck console",
+			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use it"]]})
 	elif _look_at == "engine_desk":
-		_tag.hide()
-		_walk_prompt_text.text = "REACTOR DESK  ·  YOUR SHIPS"
-		_walk_prompt.show()
+		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
+			"sub": "Ship power and modules", "keys": [["E", "Use it"]]})
 	elif _look_at == "gunship":
-		_tag.hide()
-		_walk_prompt_text.text = "LAAT/I  ·  YOUR DETACHMENTS"
-		_walk_prompt.show()
-	elif _look_at != "":
-		_walk_prompt.hide()
-		_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_tag.show_for(_look_at, Game.has_new_talk(_look_at), "E to talk")
-		_tag.reset_size()
-		var rig: Node3D = _cook if _look_at == "stew" else _crew[_look_at]
-		var head := _camera.unproject_position(rig.global_position + Vector3(0, (1.95 if _look_at == "stew" else _crew_height(_look_at)) + 0.12, 0))
-		_tag.position = head - Vector2(_tag.size.x * 0.5, _tag.size.y + 10)
-	else:
-		_tag.hide()
-		_walk_prompt.hide()
+		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": "Your teams", "keys": [["E", "Load a team"]]})
+	elif _look_at.begins_with("lift:"):
+		var to := _look_at.substr(5)
+		for pn in _lift_of(_deck).get("panels", []):
+			if String(pn.to) == to:
+				var tag := {"id": "lift", "at": (pn.at as Vector3) + Vector3(0, 0.62, 0), "lift": 40.0, "title": "Lift"}
+				if lift_locked():
+					tag["sub"] = "Locked"
+				else:
+					tag["keys"] = [["E", _lift_label(to)]]
+				out.append(tag)
+	return out
+
+
+func _first_alert(id: String) -> String:
+	for a in _alerts:
+		if a.id == id:
+			return String(a.text)
+	return ""
+
+
+## Somebody (or something) wants you behind the corridor door or up the lift:
+## the door says so.
+func _door_tags(out: Array) -> void:
+	var hall := ""
+	var lift := ""
+	var mess := ""
+	for a in _alerts:
+		if a.room in ["lockers", "medbay", "bunks"] and hall == "":
+			hall = a.text
+		elif a.room in LIFT_ROOMS and lift == "":
+			lift = a.text
+		elif a.room == "mess" and mess == "":
+			mess = a.text
+	if hall != "" and not _dressing.get("side_door", {}).is_empty():
+		out.append({"id": "door", "at": (_dressing.side_door.at as Vector3) + Vector3(0, 2.3, 0), "lift": 24.0, "title": "Corridor", "sub": hall, "amber": true})
+	if mess != "" and not _dressing.get("mess_door", {}).is_empty():
+		out.append({"id": "mess", "at": (_dressing.mess_door.at as Vector3) + Vector3(0, 2.3, 0), "lift": 24.0, "title": "Mess hall", "sub": mess, "amber": true})
+	var panels: Array = _lift_of("hub").get("panels", [])
+	if lift != "" and not panels.is_empty() and not _look_at.begins_with("lift:"):
+		out.append({"id": "lift", "at": (panels[0].at as Vector3) + Vector3(0, 0.62, 0), "lift": 40.0, "title": "Lift", "sub": lift, "amber": true})
+
+
+## A clone's tag: his name, his job (or why he wants you), and the keys while
+## you look at him.
+func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionary:
+	var info := Cast.info(id)
+	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
+	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
+	if not why.is_empty():
+		tag.sub = {"research": "Can start a project"}.get(why.id, "Wants a word")
+		tag.amber = true
+	elif hot and Game.has_new_talk(id):
+		tag.sub = "Has something to say"
+		tag.amber = true
+	if hot:
+		tag["keys"] = [["E", "Talk"]]
+		var desk := _desk_of(id)
+		if desk != "":
+			tag.keys.append(["F", desk])
+	return tag
 
 
 ## How tall a hub clone stands (Marker sits on his crate).
@@ -1995,18 +2133,8 @@ func _crew_height(id: String) -> float:
 func _update_walk_ui(delta: float) -> void:
 	if _walk_ui == null or not _walk_ui.visible:
 		return
-	_walk_hint_t = maxf(0.0, _walk_hint_t - delta)
-	if _free_cursor:
-		_walk_hint.text = "MOUSE FREE  ·  RIGHT CLICK TO WALK AGAIN"
-		_walk_hint.add_theme_color_override("font_color", UITheme.ORANGE)
-		_walk_hint.modulate.a = 1.0
-	else:
-		_walk_hint.text = "WASD  WALK     E  USE     RIGHT CLICK  FREE THE MOUSE"
-		_walk_hint.add_theme_color_override("font_color", UITheme.MUTED)
-		_walk_hint.modulate.a = clampf(_walk_hint_t / 1.5, 0.0, 1.0)
-	var why := _attention(false)
-	_walk_note.text = ("◆  " + why) if why != "" else ""
-	_walk_note.visible = why != ""
+	_hud.set_room(String(Comlink.NAMES.get(_room_here(), "")))
+	_hud.tick(delta, _free_cursor)
 
 
 ## Clicking one of your ships shows who's aboard.
@@ -2108,300 +2236,44 @@ func _build_hud() -> void:
 	_thumbs = ShipThumbs.new()
 	add_child(_thumbs)
 	_thumbs.rendered.connect(func(_k): _refresh_hud())
-
-	# Top bar
-	var bar := PanelContainer.new()
-	bar.anchor_right = 1
-	bar.offset_bottom = 58
-	bar.offset_left = 12
-	bar.offset_right = -12
-	bar.offset_top = 10
-	root.add_child(bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	bar.add_child(row)
-	_top_row = row
-	# ? : the help library (Casper, round 18).
-	var helpb := UITheme.button("?", func(): help_requested.emit())
-	helpb.custom_minimum_size = Vector2(38, 0)
-	helpb.add_theme_color_override("font_color", UITheme.ORANGE)
-	helpb.set_meta("help", "The help library: how every part of the game works.")
-	row.add_child(helpb)
-	# Resources in mm:ss. Hover it for the next 24 hours.
-	var res := HBoxContainer.new()
-	res.add_theme_constant_override("separation", 6)
-	res.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.add_child(res)
-	res.add_child(UITheme.icon("timer", 24))
-	_turn_label = UITheme.label("", 17, UITheme.ORANGE)
-	_turn_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	res.add_child(_turn_label)
-	res.set_meta("help", "When your worlds next pay out. Hover for everything coming in and going out over the next 24 hours.")
-	_forecast = ResourceForecast.new()
-	root.add_child(_forecast)
-	res.mouse_entered.connect(func():
-		_forecast_hover = true
-		_forecast.position = Vector2(res.get_global_rect().position.x - 6, 58)
-		_forecast.fold_out())
-	res.mouse_exited.connect(func(): _forecast_hover = false)
-	_forecast.mouse_entered.connect(func(): _forecast_hover = true)
-	_forecast.mouse_exited.connect(func(): _forecast_hover = false)
-	row.add_child(UITheme.icon("credits", 24))
-	_credits_label = UITheme.label("", 16)
-	row.add_child(_credits_label)
-	row.add_child(UITheme.icon("supplies", 24))
-	_supplies_btn = Button.new()
-	_supplies_btn.flat = true
-	_supplies_btn.focus_mode = Control.FOCUS_NONE
-	_supplies_btn.add_theme_font_size_override("font_size", 16)
-	_supplies_btn.pressed.connect(func(): logistics_requested.emit())
-	_supplies_btn.set_meta("help", "Supplies: your second currency. Click for Logistics: upkeep, branded parts, loans and how your worlds feel about you.")
-	row.add_child(_supplies_btn)
-	# Senate support (Casper's envoy story, Dec 18): shows from the council on.
-	_senate_chip = _SenateChip.new()
-	_senate_chip.pressed.connect(func(): holonet_requested.emit("senate"))
-	_senate_chip.visible = false
-	row.add_child(_senate_chip)
-	_dock_label = UITheme.label("", 14, UITheme.MUTED)
-	row.add_child(_dock_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
-	# The buttons sit a little closer together so the Brig (and later tabs) fit.
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	row.add_child(tabs)
-	_tabs = tabs
-	tabs.add_child(UITheme.button("Army", func(): army_requested.emit()))
-	var st := UITheme.button("Story", func(): story_requested.emit())
-	st.set_meta("help", "Your story clones: how much they like you, how far along their stories are, and how the war is going.")
-	tabs.add_child(st)
-	# Casper (round 18): the Armoury is reachable from Army, so this slot is Logistics now.
-	var logi := UITheme.button("Logistics", func(): logistics_requested.emit())
-	logi.set_meta("help", "Supplies, building upkeep, branded parts, Hutt loans and how your worlds feel about you.")
-	tabs.add_child(logi)
-	# Pte Vale's research desk and workshop (space overhaul, part 3).
-	var res_b := UITheme.button("Research", func(): research_requested.emit())
-	res_b.set_meta("help", "Pte Vale's desk: the research tree, the workshop that builds ship modules, and the fleet stores.")
-	tabs.add_child(res_b)
-	_research_btn = res_b
-	# Only there while an admiral sits in your brig (v0.23.1).
-	_brig_btn = UITheme.button("Brig", func(): brig_requested.emit())
-	_brig_btn.add_theme_color_override("font_color", UITheme.GOLD)
-	_brig_btn.set_meta("help", "A captured Separatist admiral is waiting in your brig. Hand them to Republic Intelligence, or ransom them through the Hutts.")
-	_brig_btn.visible = false
-	tabs.add_child(_brig_btn)
-	# Only there while Sgt Hunker waits for a decision in a space battle (part 5).
-	_call_btn = UITheme.button("Hunker", func(): call_requested.emit())
-	_call_btn.add_theme_color_override("font_color", UITheme.GOLD)
-	_call_btn.set_meta("help", "Sgt Hunker needs a decision in a space battle. You have until the clock runs out; after that he takes the safe choice himself.")
-	_call_btn.visible = false
-	tabs.add_child(_call_btn)
-	# Prizes (part 6): crippled ships waiting to be boarded, with the soonest clock.
-	_prize_btn = UITheme.button("Prizes", func(): prize_requested.emit())
-	_prize_btn.add_theme_color_override("font_color", UITheme.GOLD)
-	_prize_btn.set_meta("help", "A crippled Separatist ship is adrift over a world you won the orbit of. Send a detachment aboard to take her and whoever commands her, let Hunker roll it, or strip her. When the clock runs out the salvage crews strip her.")
-	_prize_btn.visible = false
-	tabs.add_child(_prize_btn)
-	# High Command calls in by holo-call (Casper: they're not in the hub).
-	_hc_btn = UITheme.button("High Command", _open_hc)
-	_hc_btn.set_meta("help", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Gold when a new directive is waiting.")
-	_hc_btn.visible = false
-	tabs.add_child(_hc_btn)
 	_hc_menu = PopupMenu.new()
 	_hc_menu.id_pressed.connect(func(i: int): cast_talk_requested.emit(Directives.OFFICERS.keys()[i]))
 	add_child(_hc_menu)
-	tabs.add_child(UITheme.button("Galaxy", show_galaxy))
-	tabs.add_child(UITheme.button("Focus", focus_home))
-	# Only tracker campaigns sync: the others get their clones from Kamino.
-	_sync_btn = UITheme.button("Sync", func(): import_requested.emit())
-	tabs.add_child(_sync_btn)
-	# (The war-clock speed button moved into the developer menu.)
-	var devm := Button.new()
-	devm.text = "DEV"
-	devm.add_theme_color_override("font_color", Color("ff6b5b"))
-	devm.pressed.connect(func(): dev_requested.emit())
-	devm.tooltip_text = "Developer menu: fire events right now to test them (F10)."
-	tabs.add_child(devm)
-	# The game menu: save, load, exit (v0.48). The pause moved to the war
-	# clock under the war strip (TimeControls) and to the Space key.
-	_end_btn = UITheme.button("Menu", func(): menu_requested.emit())
-	_end_btn.add_theme_color_override("font_color", UITheme.GOLD)
-	tabs.add_child(_end_btn)
-	for c in row.get_children() + tabs.get_children():
-		if c is Button:
-			_add_help(c)
 
-	# Who's winning: its own slim section under the top bar (Casper, round 18).
-	var war := PanelContainer.new()
-	war.anchor_right = 1
-	war.offset_left = 12
-	war.offset_right = -12
-	war.offset_top = 62
-	war.offset_bottom = 84
-	war.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.9), Color(UITheme.LINE, 0.6), 4, 4))
-	root.add_child(war)
-	var wrow := HBoxContainer.new()
-	wrow.add_theme_constant_override("separation", 8)
-	war.add_child(wrow)
-	var wl := UITheme.label("WAR", 11, UITheme.MUTED)
-	wl.set_meta("help", "How much of the galaxy each side holds. Hover a colour to see whose it is.")
-	wl.mouse_filter = Control.MOUSE_FILTER_STOP
-	wrow.add_child(wl)
-	_progress = ProgressStrip.new()
-	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_progress.tooltip_text = " "
-	wrow.add_child(_progress)
-	# Separatist core worlds left (Casper, v0.19): a hexagon and a number.
-	# Hover it for the list.
-	var cb := HBoxContainer.new()
-	cb.add_theme_constant_override("separation", 4)
-	cb.mouse_filter = Control.MOUSE_FILTER_STOP
-	cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	cb.set_meta("help", "Separatist core worlds remaining. Hover for which ones, what they do for the droids, and what taking them costs the Separatists.")
-	wrow.add_child(cb)
-	var ci := CoreWorldsPanel.CoreIcon.new()
-	ci.col = Game.FACTION_COLOR[Game.CIS].lightened(0.3)
-	ci.custom_minimum_size = Vector2(16, 16)
-	ci.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cb.add_child(ci)
-	_core_count = UITheme.label("", 13, Game.FACTION_COLOR[Game.CIS].lightened(0.4))
-	_core_count.add_theme_font_override("font", UITheme.kfont())
-	_core_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cb.add_child(_core_count)
-	_core_badge = cb
-
-	# The war's clock (v0.48): turn, day, pause, speeds, next turn. Under
-	# the war strip, centred in the gap between the mission checklist (left)
-	# and the side panel's tab (v0.50: centred on the screen it ran over the
-	# checklist).
-	var clock_box := CenterContainer.new()
-	clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_box.anchor_right = 1
-	clock_box.offset_left = 392 + 8
-	clock_box.offset_right = -330 - 30 - 8
-	clock_box.offset_top = 90
-	clock_box.offset_bottom = 150
-	root.add_child(clock_box)
-	_clock_ui = TimeControls.new()
-	clock_box.add_child(_clock_ui)
-
-	# The first mission on Anaxes (Prologue): a checklist, top left.
-	_mission = PanelContainer.new()
-	_mission.offset_left = 12
-	_mission.offset_top = 92
-	_mission.offset_right = 392
-	_mission.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.9), Color(UITheme.ORANGE, 0.7), 6, 12))
-	_mission.visible = false
-	root.add_child(_mission)
-	_mission_box = VBoxContainer.new()
-	_mission_box.add_theme_constant_override("separation", 6)
-	_mission.add_child(_mission_box)
-
-	_pause_panel = PanelContainer.new()
-	_pause_panel.anchor_left = 0.5
-	_pause_panel.anchor_right = 0.5
-	_pause_panel.anchor_top = 0.5
-	_pause_panel.anchor_bottom = 0.5
-	_pause_panel.offset_left = -220
-	_pause_panel.offset_right = 220
-	_pause_panel.offset_top = -170
-	_pause_panel.offset_bottom = 170
-	_pause_panel.visible = false
-	_pause_panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.96), UITheme.ORANGE, 0, 14))
-	root.add_child(_pause_panel)
-	_pause_box = VBoxContainer.new()
-	_pause_box.add_theme_constant_override("separation", 8)
-	_pause_panel.add_child(_pause_box)
-
-	# What only shows at the holotable (the side panel, Step back); what only
-	# shows on foot (the use prompt, the controls) is built further down.
+	# Everything that belongs to the holotable. On foot none of it shows:
+	# there each menu lives in its own room (Casper, Dec 22).
 	_table_ui = Control.new()
 	UITheme.fill(_table_ui)
 	_table_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_table_ui)
+	_build_strip(root)
+	_build_ships_pane()
+	_build_planet_pane()
+	_build_table_keys()
 
-	# Side panel
-	var side := PanelContainer.new()
-	side.anchor_left = 1
-	side.anchor_right = 1
-	side.anchor_bottom = 1
-	side.offset_left = -330
-	side.offset_right = -12
-	side.offset_top = 92
-	side.offset_bottom = -12
-	_table_ui.add_child(side)
-	_side = side
-	# Casper: the whole panel folds away to the right with a little arrow tab
-	# on its edge, and comes back the same way. Remembered between sessions.
-	_side_tab = _SideTab.new()
-	_side_tab.anchor_left = 1
-	_side_tab.anchor_right = 1
-	_side_tab.offset_top = 100
-	_side_tab.offset_bottom = 156
-	_side_tab.set_meta("help", "Fold the side panel away for a clear view of the map, or bring it back.")
-	_side_tab.pressed.connect(func(): set_side_open(not _side_open))
-	_table_ui.add_child(_side_tab)
-	var prefs := ConfigFile.new()
-	if prefs.load(SIDE_PREFS) == OK:
-		_side_open = bool(prefs.get_value("hub", "side_open", true))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	side.add_child(col)
-	_panel_title = UITheme.label("", 22, UITheme.ORANGE)
-	col.add_child(_panel_title)
-	_panel_body = RichTextLabel.new()
-	_panel_body.bbcode_enabled = true
-	_panel_body.fit_content = true
-	_panel_body.scroll_active = false
-	col.add_child(_panel_body)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
-	_army_list = VBoxContainer.new()
-	_army_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_army_list)
-	_open_btn = UITheme.button("Open planet ▸", func(): planet_requested.emit(selected_planet))
-	_open_btn.add_theme_color_override("font_color", UITheme.ORANGE)
-	col.add_child(_open_btn)
-	_cancel_btn = UITheme.button("Stop here", func():
-		Game.cancel_move(selected_army)
-		refresh())
-	col.add_child(_cancel_btn)
-	_hint = UITheme.label("", 13, UITheme.MUTED, true)
-	col.add_child(_hint)
-	# The intel feed: a little terminal at the bottom (Casper, v0.19).
-	_console = IntelConsole.new()
-	col.add_child(_console)
+	_pause_panel = PanelContainer.new()
+	_pause_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_panel.visible = false
+	root.add_child(_pause_panel)
 
-	_toast = UITheme.label("", 17, Color.WHITE)
-	_toast.anchor_left = 0
+	_toast = UITheme.label("", 18, Color.WHITE)
 	_toast.anchor_right = 1
 	_toast.anchor_top = 1
 	_toast.anchor_bottom = 1
-	_toast.offset_left = 20
-	_toast.offset_right = -350
-	_toast.offset_top = -56
-	_toast.offset_bottom = -20
+	_toast.offset_left = 300
+	_toast.offset_right = -300
+	_toast.offset_top = -132
+	_toast.offset_bottom = -84
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_toast.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.9))
+	_toast.add_theme_constant_override("shadow_outline_size", 6)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.modulate.a = 0
 	root.add_child(_toast)
 	_place_side(false)
-
-	# Step back from the table and walk round the room (Casper, Dec 20).
-	_back_btn = UITheme.button("◂  STEP BACK", leave_table)
-	_back_btn.anchor_top = 1
-	_back_btn.anchor_bottom = 1
-	_back_btn.offset_left = 12
-	_back_btn.offset_top = -54
-	_back_btn.offset_bottom = -12
-	_back_btn.offset_right = 170
-	_back_btn.set_meta("help", "Step back from the holotable and walk round the war room (Esc). Walk up to the table and press E to use it again.")
-	_table_ui.add_child(_back_btn)
 	_build_walk_ui(root)
-
-	# The controls hint moved into the help library (Casper, round 18).
 
 	# Transmissions from your team, top of the screen (Casper, v0.19).
 	_transmit = TransmissionPanel.new()
@@ -2431,72 +2303,322 @@ func _build_hud() -> void:
 	_orders = OrdersMenu.new()
 	_orders.chosen.connect(_on_order)
 	root.add_child(_orders)
-	cb.mouse_entered.connect(func():
+	_core_badge.mouse_entered.connect(func():
 		_core_hover = true
 		_core_panel.fold_out()
-		_core_panel.position = Vector2(cb.get_global_rect().end.x - _core_panel.size.x, 86))
-	cb.mouse_exited.connect(func(): _core_hover = false)
+		_core_panel.position = Vector2(_core_badge.get_global_rect().end.x - _core_panel.size.x, 84))
+	_core_badge.mouse_exited.connect(func(): _core_hover = false)
 	_core_panel.mouse_entered.connect(func(): _core_hover = true)
 	_core_panel.mouse_exited.connect(func(): _core_hover = false)
 
+	_desk = HangarDesk.new(_thumbs)
+	root.add_child(_desk)
+	_desk.closed.connect(func(): _desk_view(false))
+	_desk.ships_requested.connect(func(): hangar_requested.emit())
+	_desk.ship_requested.connect(func(id: int): ship_requested.emit(id))
+	_desk.teams_requested.connect(func(): army_requested.emit())
+	_desk.supplies_requested.connect(func(): logistics_requested.emit())
+	_desk.brig_requested.connect(func(): brig_requested.emit())
+	_desk.sync_requested.connect(func(): import_requested.emit())
+	_desk.kamino_requested.connect(func(): holonet_requested.emit("kamino"))
+	_comlink = Comlink.new()
+	root.add_child(_comlink)
+	_comlink.go.connect(go_to_room)
+	_comlink.answer.connect(func(id: String):
+		_comlink.close()
+		answer_alert(id))
 
-## On foot: what you can use (a prompt a little under the middle of the
-## screen: Casper wants no dot there), the controls, and a gold line when
-## something waits for you at the table.
+
+## The slim strip over the map: money, who's winning, and the war's clock.
+func _build_strip(root: Control) -> void:
+	var box := CenterContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.anchor_right = 1
+	box.offset_top = 12
+	box.offset_bottom = 74
+	_table_ui.add_child(box)
+	_strip = PanelContainer.new()
+	_strip.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.88), UITheme.LINE, 9))
+	box.add_child(_strip)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	_strip.add_child(row)
+	# Credits and supplies. Hover either for the next 24 hours.
+	var money := HBoxContainer.new()
+	money.add_theme_constant_override("separation", 7)
+	money.mouse_filter = Control.MOUSE_FILTER_STOP
+	money.set_meta("help", "Your credits and supplies, and what your worlds pay. Hover for everything coming in and going out over the next 24 hours. Supplies are handled at the deck console in the hangar.")
+	row.add_child(money)
+	money.add_child(UITheme.line_icon("credit", 24, UITheme.LINE))
+	_credits_label = UITheme.title("", 20)
+	money.add_child(_credits_label)
+	_income_label = UITheme.label("", 15, UITheme.MUTED)
+	money.add_child(_income_label)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 6
+	money.add_child(gap)
+	money.add_child(UITheme.line_icon("crate", 24, UITheme.LINE))
+	_supplies_label = UITheme.title("", 20)
+	money.add_child(_supplies_label)
+	_forecast = ResourceForecast.new()
+	root.add_child(_forecast)
+	money.mouse_entered.connect(func():
+		_forecast_hover = true
+		_forecast.position = Vector2(money.get_global_rect().position.x - 6, 80)
+		_forecast.fold_out())
+	money.mouse_exited.connect(func(): _forecast_hover = false)
+	_forecast.mouse_entered.connect(func(): _forecast_hover = true)
+	_forecast.mouse_exited.connect(func(): _forecast_hover = false)
+	for c in money.get_children():
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Senate support (Casper's envoy story, Dec 18): shows from the council on.
+	_senate_chip = _SenateChip.new()
+	_senate_chip.pressed.connect(func(): holonet_requested.emit("senate"))
+	_senate_chip.visible = false
+	row.add_child(_senate_chip)
+	# Who's winning (Casper, round 18), and the Separatist core worlds left
+	# (Casper, v0.19): hover the hexagon for the list.
+	_progress = ProgressStrip.new()
+	_progress.custom_minimum_size = Vector2(270, 34)
+	_progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_progress.tooltip_text = " "
+	_progress.set_meta("help", "How much of the galaxy each side holds. Hover a colour for the numbers.")
+	row.add_child(_progress)
+	var cb := HBoxContainer.new()
+	cb.add_theme_constant_override("separation", 4)
+	cb.mouse_filter = Control.MOUSE_FILTER_STOP
+	cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	cb.set_meta("help", "Separatist core worlds remaining. Hover for which ones, what they do for the droids, and what taking them costs the Separatists.")
+	row.add_child(cb)
+	var ci := CoreWorldsPanel.CoreIcon.new()
+	ci.col = Game.FACTION_COLOR[Game.CIS].lightened(0.3)
+	ci.custom_minimum_size = Vector2(18, 18)
+	ci.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ci.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cb.add_child(ci)
+	_core_count = UITheme.title("", 17, Game.FACTION_COLOR[Game.CIS].lightened(0.4))
+	_core_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cb.add_child(_core_count)
+	_core_badge = cb
+	_clock_ui = TimeControls.new()
+	_clock_ui.plain = true
+	row.add_child(_clock_ui)
+	# Calls with a clock running sit right under the strip, in amber.
+	_calls_box = HBoxContainer.new()
+	_calls_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_calls_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_calls_box.add_theme_constant_override("separation", 10)
+	_calls_box.anchor_right = 1
+	_calls_box.offset_top = 84
+	_calls_box.offset_bottom = 122
+	_table_ui.add_child(_calls_box)
+
+
+## The left side of the map: what to do next, and your ships.
+func _build_ships_pane() -> void:
+	_left = VBoxContainer.new()
+	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_left.anchor_bottom = 1
+	_left.offset_left = 26
+	_left.offset_right = 26 + 292
+	_left.offset_top = 92
+	_left.offset_bottom = -124
+	_left.add_theme_constant_override("separation", 12)
+	_table_ui.add_child(_left)
+	# The story's checklist (Prologue, ChipStory): what's still open.
+	_mission = PanelContainer.new()
+	_mission.visible = false
+	_left.add_child(_mission)
+	_mission_box = VBoxContainer.new()
+	_mission_box.add_theme_constant_override("separation", 7)
+	_mission.add_child(_mission_box)
+	_ships_pane = GlassPane.new(0.05)
+	_left.add_child(_ships_pane)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	_ships_pane.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var t := UITheme.title("Your ships", 22)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	_ships_n = UITheme.label("", 16, UITheme.MUTED)
+	head.add_child(_ships_n)
+	_ships_scroll = ScrollContainer.new()
+	_ships_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_ships_scroll)
+	_ships_list = VBoxContainer.new()
+	_ships_list.add_theme_constant_override("separation", 7)
+	_ships_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ships_scroll.add_child(_ships_list)
+
+
+## The right side of the map: the world you picked. Nothing picked, no pane.
+func _build_planet_pane() -> void:
+	_lead = Control.new()
+	UITheme.fill(_lead)
+	_lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lead.draw.connect(_draw_lead)
+	_table_ui.add_child(_lead)
+	var side := GlassPane.new(-0.05)
+	side.anchor_left = 1
+	side.anchor_right = 1
+	side.offset_top = 92
+	side.offset_bottom = 300
+	_table_ui.add_child(side)
+	_side = side
+	# Casper: the whole panel folds away to the right with a little arrow tab
+	# on its edge, and comes back the same way. Remembered between sessions.
+	_side_tab = _SideTab.new()
+	_side_tab.anchor_left = 1
+	_side_tab.anchor_right = 1
+	_side_tab.offset_top = 116
+	_side_tab.offset_bottom = 164
+	_side_tab.set_meta("help", "Fold the panel away for a clear view of the map, or bring it back.")
+	_side_tab.pressed.connect(func(): set_side_open(not _side_open))
+	_table_ui.add_child(_side_tab)
+	var prefs := ConfigFile.new()
+	if prefs.load(SIDE_PREFS) == OK:
+		_side_open = bool(prefs.get_value("hub", "side_open", true))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 7)
+	side.add_child(col)
+	_panel_title = UITheme.title("", 26)
+	col.add_child(_panel_title)
+	_panel_body = RichTextLabel.new()
+	_panel_body.bbcode_enabled = true
+	_panel_body.fit_content = true
+	_panel_body.scroll_active = false
+	_panel_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_panel_body)
+	_side_scroll = ScrollContainer.new()
+	_side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_side_scroll)
+	_army_list = VBoxContainer.new()
+	_army_list.add_theme_constant_override("separation", 7)
+	_army_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_scroll.add_child(_army_list)
+	_into = _army_list
+	_hint = UITheme.label("", 14, UITheme.MUTED, true)
+	col.add_child(_hint)
+	_open_btn = UITheme.icon_button("planet", "Open planet", func(): planet_requested.emit(selected_planet))
+	_open_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(_open_btn)
+
+
+## Along the bottom: step back and the comlink on the left; the whole galaxy,
+## home, High Command, the comms log and the help on the right.
+func _build_table_keys() -> void:
+	var lrow := HBoxContainer.new()
+	lrow.add_theme_constant_override("separation", 12)
+	lrow.anchor_top = 1
+	lrow.anchor_bottom = 1
+	lrow.offset_left = 26
+	lrow.offset_top = -70
+	lrow.offset_bottom = -26
+	_table_ui.add_child(lrow)
+	_back_btn = _key_button("Esc", "Step back", leave_table)
+	_back_btn.set_meta("help", "Step back from the holotable and walk round the ship (Esc). Walk up to the table and press E to use it again.")
+	lrow.add_child(_back_btn)
+	_link_btn = _key_button("Tab", "Comlink", open_comlink)
+	_link_btn.set_meta("help", "The ship's deck plan: what's waiting in each room, and one click to get there (Tab).")
+	lrow.add_child(_link_btn)
+	var rrow := HBoxContainer.new()
+	rrow.alignment = BoxContainer.ALIGNMENT_END
+	rrow.add_theme_constant_override("separation", 8)
+	rrow.anchor_left = 1
+	rrow.anchor_right = 1
+	rrow.anchor_top = 1
+	rrow.anchor_bottom = 1
+	rrow.offset_left = -330
+	rrow.offset_right = -26
+	rrow.offset_top = -70
+	rrow.offset_bottom = -26
+	_table_ui.add_child(rrow)
+	# High Command calls in by holo-call (Casper: they're not in the hub).
+	_hc_btn = _small_key(rrow, "comm", "Republic High Command's channel: Marshal Commander Cross (Army) and Commodore Tallis (Navy). Amber when a new directive is waiting.", _open_hc)
+	_hc_btn.visible = false
+	_small_key(rrow, "map", "Zoom the holotable out to the whole galaxy.", show_galaxy)
+	_small_key(rrow, "planet", "Zoom back to your home world.", focus_home)
+	_log_btn = _small_key(rrow, "book", "The comms log: every report from your scouts, spies and fleet.", func(): show_log(not _console.visible))
+	_small_key(rrow, "", "The help library: how every part of the game works.", func(): help_requested.emit()).text = "?"
+	# The intel feed (Casper, v0.19): folded away until you open it.
+	_console = IntelConsole.new()
+	_console.anchor_left = 1
+	_console.anchor_right = 1
+	_console.anchor_top = 1
+	_console.anchor_bottom = 1
+	_console.offset_left = -26 - 300 - 18 - 410
+	_console.offset_right = -26 - 300 - 18
+	_console.offset_top = -26 - 190
+	_console.offset_bottom = -26
+	_console.visible = false
+	_table_ui.add_child(_console)
+
+
+## A button with its key cap in front: [Esc] Step back.
+func _key_button(key: String, text: String, on: Callable) -> Button:
+	var b := UITheme.button("", on)
+	b.focus_mode = Control.FOCUS_NONE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(UITheme.key_cap(key, Color("d8f3ff"), 14))
+	var l := UITheme.label(text, 17)
+	l.add_theme_font_override("font", UITheme.font(600))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(l)
+	b.add_child(row)
+	UITheme.fill(row)
+	row.offset_left = 12
+	b.custom_minimum_size = Vector2(row.get_combined_minimum_size().x + 28, 44)
+	return b
+
+
+func _small_key(row: HBoxContainer, icon: String, help: String, on: Callable) -> Button:
+	var b := UITheme.icon_button(icon, "", on, 24)
+	b.custom_minimum_size = Vector2(48, 44)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_font_size_override("font_size", 20)
+	b.set_meta("help", help)
+	b.tooltip_text = help
+	row.add_child(b)
+	return b
+
+
+func show_log(on: bool) -> void:
+	_console.visible = on
+	UITheme.call_to(_log_btn, on)
+	_toast.offset_top = -286.0 if on else -132.0
+	_toast.offset_bottom = -232.0 if on else -84.0
+	if on:
+		_console.refresh()
+
+
+## A thin line from the pane to the world it's about.
+func _draw_lead() -> void:
+	if not _side.visible or selected_planet == "" or holo == null or _camera == null:
+		return
+	var at := holo.global_transform * holo.planet_pos(selected_planet)
+	if _camera.is_position_behind(at):
+		return
+	var p := _camera.unproject_position(at)
+	var from := Vector2(_side.position.x + 2.0, _side.position.y + 74.0)
+	if p.x > from.x - 30.0 or p.y < 0.0 or p.y > _lead.size.y:
+		return
+	var d := (from - p).normalized()
+	_lead.draw_line(from, p + d * 26.0, Color(UITheme.GOLD, 0.9), 1.6, true)
+	_lead.draw_circle(p + d * 26.0, 3.2, UITheme.GOLD)
+
+
+## On foot: the room's name, one objective, the comlink, and tags on the
+## things themselves (HubHud).
 func _build_walk_ui(root: Control) -> void:
-	_walk_ui = Control.new()
-	UITheme.fill(_walk_ui)
-	_walk_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud = HubHud.new()
+	_walk_ui = _hud
 	_walk_ui.visible = false
 	root.add_child(_walk_ui)
 	root.move_child(_walk_ui, _tag.get_index())   # under the name tag
-	_walk_prompt = PanelContainer.new()
-	_walk_prompt.anchor_left = 0.5
-	_walk_prompt.anchor_right = 0.5
-	_walk_prompt.anchor_top = 0.5
-	_walk_prompt.anchor_bottom = 0.5
-	_walk_prompt.offset_top = 48
-	_walk_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_walk_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_walk_prompt.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.9), UITheme.BLUE, 8))
-	_walk_prompt.hide()
-	_walk_ui.add_child(_walk_prompt)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_walk_prompt.add_child(row)
-	var key := PanelContainer.new()
-	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.ORANGE, 0.16), UITheme.ORANGE, 3, 6))
-	row.add_child(key)
-	var k := UITheme.label("E", 15, UITheme.ORANGE)
-	k.add_theme_font_override("font", UITheme.kfont())
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key.add_child(k)
-	_walk_prompt_text = UITheme.label("", 15, UITheme.TEXT)
-	_walk_prompt_text.add_theme_font_override("font", UITheme.kfont())
-	_walk_prompt_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_walk_prompt_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_walk_prompt_text)
-	_walk_hint = UITheme.label("", 12, UITheme.MUTED)
-	_walk_hint.anchor_top = 1
-	_walk_hint.anchor_bottom = 1
-	_walk_hint.offset_left = 18
-	_walk_hint.offset_top = -40
-	_walk_hint.offset_bottom = -16
-	_walk_hint.offset_right = 900
-	_walk_hint.add_theme_font_override("font", UITheme.kfont())
-	_walk_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_walk_ui.add_child(_walk_hint)
-	_walk_note = UITheme.label("", 14, UITheme.GOLD)
-	_walk_note.anchor_left = 0.5
-	_walk_note.anchor_right = 0.5
-	_walk_note.offset_top = 92
-	_walk_note.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_walk_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_walk_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_walk_note.visible = false
-	_walk_ui.add_child(_walk_note)
 	_set_mode_ui()
 
 
@@ -2515,6 +2637,7 @@ func _update_capture() -> void:
 			_capture_lbl.text += " (paused)"
 
 
+## When the next credits land, while the forecast is out.
 func _update_clock() -> void:
 	_sec_tick += get_process_delta_time()
 	if _sec_tick >= 1.0:
@@ -2522,18 +2645,6 @@ func _update_clock() -> void:
 		_update_capture()
 		if holo != null and Game.phase == "campaign":
 			holo.update_sieges()
-	if _turn_label == null:
-		return
-	if Game.phase != "campaign":
-		_turn_label.text = "ABOARD THE BASTION · THE WAR WAITS" if Prologue.step() == "setup" else "DEEP SPACE"
-		return
-	if Prologue.active():
-		_turn_label.text = "FIRST MISSION · THE WAR WAITS"   # no credit drops or war steps yet
-	else:
-		# On the war's clock (v0.48): game minutes, so it only counts down
-		# while the war runs.
-		var left := int(Game.seconds_to_income())
-		_turn_label.text = "RESOURCES IN %02d:%02d" % [floori(left / 60.0), left % 60]
 	if _forecast and _forecast.visible and not _forecast_hover:
 		_forecast_out += get_process_delta_time()
 		if _forecast_out > 0.25:
@@ -2551,200 +2662,219 @@ func toast(text: String) -> void:
 
 
 func _refresh_hud() -> void:
-	if _turn_label == null:
+	if _credits_label == null:
 		return
 	var campaign := Game.phase == "campaign"
 	_update_clock()
 	_progress.queue_redraw()
-	_credits_label.text = "%d  +%d" % [Game.credits[Game.REPUBLIC], Game.income_of(Game.REPUBLIC)]
-	_credits_label.set_meta("help", "Credits, and what your worlds pay every 3 turns.")
-	_credits_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	if _brig_btn:
-		var held: int = Game.prisoners().size()
-		_brig_btn.visible = held > 0
-		_brig_btn.text = "BRIG (%d)" % held
-	_update_call_btn()
-	_update_prize_btn()
-	if _supplies_btn:
-		var debt: int = Game.econ.debt()
-		_supplies_btn.text = "%d  −%d/day%s" % [Game.econ.supplies(), Game.econ.daily_upkeep(), "  ⚠ %d owed" % debt if debt > 0 else ""]
-		_supplies_btn.add_theme_color_override("font_color", UITheme.ACCENT if int(Game.eco.get("arrears", 0)) > 0 or debt > 0 else UITheme.TEXT)
-	if _senate_chip:
-		_senate_chip.visible = campaign and Envoy.unlocked()
-		_senate_chip.text = "%d" % Senate.support()
-		_senate_chip.set_meta("help", Senate.summary())
-	var docks := Game.dock_count()
-	_sync_btn.visible = Game.json_led
-	if Game.tracker_path == "" or not Game.json_led:
-		_dock_label.text = ""
-	elif docks == 0:
-		_dock_label.text = "%d waiting · build a Dock" % Game.arrivals.size()
-	else:
-		_dock_label.text = "%d inbound" % Game.arrivals.size()
+	_credits_label.text = str(int(Game.credits[Game.REPUBLIC]))
+	_income_label.text = "+%d" % Game.income_of(Game.REPUBLIC)
+	var debt: int = Game.econ.debt()
+	_supplies_label.text = str(int(Game.econ.supplies())) + (" (%d owed)" % debt if debt > 0 else "")
+	_supplies_label.add_theme_color_override("font_color", UITheme.ACCENT if int(Game.eco.get("arrears", 0)) > 0 or debt > 0 else UITheme.TEXT)
+	_senate_chip.visible = campaign and Envoy.unlocked()
+	_senate_chip.text = "%d" % Senate.support()
+	_senate_chip.set_meta("help", Senate.summary())
 	_refresh_mission()
-	_end_btn.text = "MENU"
-	if _clock_ui:
-		_clock_ui.visible = campaign
-	_fit_top_bar()
-
+	_clock_ui.visible = campaign
 	_update_core_badge()
-	if _console:
-		_console.refresh()
-
-	for c in _army_list.get_children():
-		c.queue_free()
+	_console.refresh()
+	_refresh_alerts()
 	_flashers.clear()
+	_ships_overview()
+	_planet_panel()
+	if _desk.visible:
+		_desk.refresh()
+	_fit_soon()
+
+
+## Every ship you have. The one you picked folds out: its orders, its crew,
+## Open ship.
+func _ships_overview() -> void:
+	for c in _ships_list.get_children():
+		_ships_list.remove_child(c)
+		c.queue_free()
+	var ships := Game.armies.filter(func(a): return a.faction == Game.REPUBLIC and a.get("ship", "") != "")
+	_ships_pane.visible = not ships.is_empty()
+	_ships_n.text = str(ships.size())
+	_into = _ships_list
+	for a in ships:
+		_force_row(a, true, true)
+	_into = _army_list
+	_wrap_buttons(_ships_list)
+
+
+## The world you picked: who holds it, the facts, what you can do there.
+func _planet_panel() -> void:
+	for c in _army_list.get_children():
+		_army_list.remove_child(c)
+		c.queue_free()
 	_open_btn.visible = false
-	_cancel_btn.visible = not selected_army.is_empty() and Game.in_transit(selected_army)
 	_hint.text = ""
-	_panel_body.visible = true
-
-	if selected_planet == "" and not selected_army.is_empty():
-		# A ship between worlds, or out in deep space.
-		_panel_title.text = selected_army.name
-		if Game.in_transit(selected_army):
-			var path: Array = selected_army.path
-			_panel_body.text = "In hyperspace to [b]%s[/b]  ·  [color=#e9b824]%s[/color] to go" % [Game.planets[path[-1]].name, Game.eta_text(selected_army)]
-		else:
-			_panel_body.text = "[color=#8796ab]Drifting in deep space.[/color]"
-		_force_row(selected_army, false)
-		if _can_move():
-			_hint.text = "Click another world to change course."
-		return
+	_capture_lbl = null
+	_place_side(false)
 	if selected_planet == "":
-		_panel_title.text = "Holotable"
-		_panel_body.text = "[color=#8796ab]Click a world to see who holds it, or one of your ships to give it orders. Map colours and symbols are in the ? help.[/color]"
-		_fleet_overview()
 		return
-
 	var p: Dictionary = Game.planets[selected_planet]
 	_panel_title.text = p.name
 	if Game.is_station(selected_planet):
 		_station_panel(selected_planet)
 		return
 	# Casper (v0.19): who holds it first, then the facts in neat rows.
-	var owner_col: Color = Game.FACTION_COLOR[p.owner]
-	var status := "[color=#%s][b]%s[/b][/color]" % [(owner_col if p.owner != Game.REPUBLIC else Game.FACTION_COLOR[Game.ALLY]).lightened(0.15).to_html(false), String(STATUS.get(p.owner, "Unclaimed")).to_upper()]
-	if p.owner == Game.REPUBLIC:
-		status += "  [color=#f08a24]·  YOUR COMMAND[/color]"
 	var opening: bool = Prologue.active()
+	var owner_col: Color = (Game.FACTION_COLOR[p.owner] as Color).lightened(0.25)
+	var status := "[color=#%s]%s[/color]" % [owner_col.to_html(false), String(STATUS.get(p.owner, "Unclaimed"))]
+	if p.owner == Game.REPUBLIC:
+		status = "[color=#%s]Yours[/color]" % UITheme.GOLD.to_html(false)
 	if opening and selected_planet == Game.HOME:
 		# The first mission: an outpost behind their lines, not a world yet.
-		var sky := "THE SKY IS OURS" if Prologue.step() in ["board", "noticed", "dig_in", "free"] else "THEY'RE COMING BACK FOR IT" if Prologue.step() == "defend" else "THE DROIDS HOLD THE SKY"
-		status = "[color=#f08a24][b]A FOOTHOLD[/b][/color]  [color=#8796ab]·  %s[/color]" % sky
+		var sky := "the sky is ours" if Prologue.step() in ["board", "noticed", "dig_in", "free"] else "they're coming back for it" if Prologue.step() == "defend" else "the droids hold the sky"
+		status = "[color=#%s]A foothold[/color], %s" % [UITheme.GOLD.to_html(false), sky]
 	_panel_body.text = status
 	_planet_facts(selected_planet)
 	if Game.enemy_siege_seconds_left(selected_planet) >= 0.0:
 		if Game.battles.has(selected_planet):
-			_army_list.add_child(UITheme.label("⚔ Siege on hold: the space battle comes first", 13, UITheme.GOLD, true))
+			_army_list.add_child(UITheme.label("Siege on hold: the space battle comes first", 15, UITheme.GOLD, true))
 		else:
-			_army_list.add_child(UITheme.label("⚔ Under siege: falls in %s" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet)), 13, Color("ff7070"), true))
+			_army_list.add_child(UITheme.label("Under siege: falls in %s" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet)), 15, UITheme.ACCENT, true))
 
 	if Game.battles.has(selected_planet):
 		var bt: Dictionary = Game.battles[selected_planet]
-		var bb := UITheme.button("⚔ Space battle · %s left" % GS.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))
-		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_army_list.add_child(bb)
+		_army_list.add_child(UITheme.call_to(_act_button("fighter", "Space battle, %s left" % GS.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))))
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and (not opening or Prologue.step() in ["dig_in", "defend"]):
-		var db := UITheme.button("◈ Defence plan", func(): defence_requested.emit(selected_planet))
-		db.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		db.tooltip_text = "Place your ships, pick a formation and how each one fights if this world is attacked."
-		_army_list.add_child(db)
+		_army_list.add_child(_act_button("shield", "Defence plan", func(): defence_requested.emit(selected_planet),
+			"Place your ships, pick a formation and how each one fights if this world is attacked."))
 	# Winning worlds over is Chime's job (Casper, Dec 18): his holonet office.
 	if opening:
 		pass   # Chime's holonet work starts once Anaxes is free
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
-		var tb := UITheme.button("◇ Chime: win this world over", func(): talk_requested.emit(selected_planet))
-		tb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		tb.set_meta("help", "Chime's holonet office: visits, holonet campaigns and a local voice for this world, and what its mood does.")
-		_army_list.add_child(tb)
+		if Game.patrol_of(selected_planet).is_empty():
+			_army_list.add_child(UITheme.call_to(_act_button("patrol", "Send a patrol", func(): patrol_requested.emit(selected_planet),
+				"One detachment can patrol a world you hold: it keeps order and fights first if the droids land.")))
+		_army_list.add_child(_act_button("comm", "Win its people over", func(): talk_requested.emit(selected_planet),
+			"Chime's holonet office: visits, holonet campaigns and a local voice for this world, and what its mood does."))
 	elif p.owner == Game.NEUTRAL and Game.phase == "campaign" and p.get("kind", "") != "station":
-		var ob := UITheme.button("◇ Chime: beam the word here", func(): talk_requested.emit(selected_planet))
-		ob.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		ob.set_meta("help", "Chime's holonet office: tell this unclaimed world about the Republic. A sympathetic world joins in half the time.")
-		_army_list.add_child(ob)
+		_army_list.add_child(_act_button("comm", "Beam the word here", func(): talk_requested.emit(selected_planet),
+			"Chime's holonet office: tell this unclaimed world about the Republic. A sympathetic world joins in half the time."))
 	if not p.get("captives", []).is_empty():
 		var n := 0
 		for sq in p.captives:
 			n += sq.troopers.size()
-		_army_list.add_child(UITheme.label("⛓ %d of your troopers are held captive here." % n, 14, UITheme.ACCENT, true))
-	_capture_lbl = null
+		_army_list.add_child(UITheme.label("%d of your troopers are held captive here." % n, 15, UITheme.ACCENT, true))
 	if Game.capture_seconds_left(selected_planet) >= 0.0:
 		_capture_lbl = UITheme.label("", 18, UITheme.GOLD, true)
 		_army_list.add_child(_capture_lbl)
 		_update_capture()
-	var mine := Game.armies_at(selected_planet, Game.REPUBLIC)
 	var theirs := Game.enemies_at(selected_planet)
-	var ships := mine.filter(func(a): return a.get("ship", "") != "")
-	var ground := mine.filter(func(a): return a.get("ship", "") == "")
-	if not ships.is_empty():
-		_section("IN ORBIT")
-		for a in ships:
-			_force_row(a, true)
+	var ground := Game.armies_at(selected_planet, Game.REPUBLIC).filter(func(a): return a.get("ship", "") == "")
 	if not ground.is_empty():
-		_section("ON THE GROUND")
+		_section("On the ground")
 		for a in ground:
 			_force_row(a, true)
 	if GS.hostile(p.owner) and not Game.is_station(selected_planet):
 		_enemy_forces(selected_planet, theirs)
 	elif not theirs.is_empty():
-		_section("ENEMY FORCES")
+		_section("Enemy forces")
 		for a in theirs:
 			var what := "guards" if a.faction == Game.HUTT else "droids"
-			_army_list.add_child(UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3)))
-	if mine.is_empty() and theirs.is_empty() and not GS.hostile(p.owner):
-		_army_list.add_child(UITheme.label("No forces here.", 14, UITheme.MUTED))
-
+			_army_list.add_child(UITheme.label("%s, %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3)))
 	_open_btn.visible = _can_open(selected_planet)
 	if _can_move():
-		_hint.text = "Click any world to send %s there. Gold dashes show the route." % selected_army.name
+		_hint.text = "Click a world to send %s there." % selected_army.name
+	_hint.visible = _hint.text != ""
 
 
-## The first mission's checklist (Prologue.objectives), rebuilt when it changes.
+func _act_button(icon: String, text: String, on: Callable, help := "") -> Button:
+	var b := UITheme.icon_button(icon, text, on)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if help != "":
+		b.tooltip_text = help
+		b.set_meta("help", help)
+	return b
+
+
+## (Once the new rows know how tall they are.)
+func _fit_soon() -> void:
+	_fit_panes.call_deferred()
+	if is_inside_tree():
+		await get_tree().process_frame
+		_fit_panes()
+
+
+## Both panes are only as tall as what's in them, up to the bottom row.
+func _fit_panes() -> void:
+	if _ships_list == null or not is_inside_tree():
+		return
+	var high := _table_ui.size.y - 124.0        # the pane's own bottom edge at most: its disc goes under it
+	var top := _left.position.y + (_mission.get_combined_minimum_size().y + 12.0 if _mission.visible else 0.0)
+	_fit(_ships_pane, _ships_scroll, _ships_list, high - top)
+	_fit(_side, _side_scroll, _army_list, high - _side.offset_top)
+	_side.offset_bottom = _side.offset_top + _side.get_combined_minimum_size().y
+
+
+func _fit(pane: Control, scroll: ScrollContainer, list: Control, room: float) -> void:
+	scroll.custom_minimum_size.y = 0.0
+	var rest := pane.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = clampf(list.get_combined_minimum_size().y, 0.0, maxf(room - rest, 90.0))
+
+
+## The story's checklist (Prologue.objectives, then the chip story's), at the
+## table: what's still open, each with its button. On foot only the first.
 func _refresh_mission() -> void:
-	# The opening's checklist, then the chip story's (v0.51).
 	var chip := not Prologue.active()
 	var list: Array = [] if not visible else (ChipStory.objectives() if chip else Prologue.objectives())
 	if visible and chip:
 		list = list + SideStories.objectives()   # Hunker's and Soi's side stories (v0.52)
-	_mission.visible = not list.is_empty()
-	var sig := str(list)
+	var open := list.filter(func(o): return not o.done)
+	_mission.visible = not open.is_empty()
+	# (Only its heading while a ship is picked: her orders need the room.)
+	var brief := not selected_army.is_empty()
+	var sig := str(list) + str(brief)
 	if sig == _mission_sig:
 		return
 	_mission_sig = sig
+	_hud.set_goals(list)
 	for c in _mission_box.get_children():
+		_mission_box.remove_child(c)
 		c.queue_free()
-	if list.is_empty():
+	if open.is_empty():
 		return
-	var t := UITheme.label(ChipStory.title() if chip else Prologue.title(), 13, UITheme.ORANGE)
-	t.add_theme_font_override("font", UITheme.kfont())
-	_mission_box.add_child(t)
-	for o in list:
+	var head := HBoxContainer.new()
+	_mission_box.add_child(head)
+	var name := ChipStory.title() if chip else Prologue.title()
+	var t := UITheme.title(name.substr(0, 1) + name.substr(1).to_lower().replace("anaxes", "Anaxes").replace("bastion", "Bastion"), 20)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(UITheme.label("%d of %d" % [list.size() - open.size(), list.size()], 15, UITheme.MUTED))
+	var bar := UITheme.bar("gold", 6)
+	bar.max_value = list.size()
+	bar.value = list.size() - open.size()
+	_mission_box.add_child(bar)
+	for o in ([] if brief else open):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		_mission_box.add_child(row)
-		var tick := UITheme.label("✓" if o.done else "○", 16, Color("6fd07a") if o.done else UITheme.GOLD)
-		tick.custom_minimum_size.x = 18
-		tick.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(tick)
-		var l := UITheme.label(String(o.text), 14, UITheme.MUTED if o.done else UITheme.TEXT, true)
+		var l := UITheme.label(String(o.text).get_slice(":", 0) if String(o.text).length() > 52 else String(o.text), 15, UITheme.TEXT, true)
+		l.tooltip_text = String(o.text)
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(l)
 		var act := String(o.act)
-		if o.done or act == "":
+		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
 			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "soi_world": "Show"}.get(act, "Go")
-		var b := UITheme.button(what, func(): _mission_act(act))
-		b.add_theme_color_override("font_color", UITheme.GOLD)
-		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	Sfx.wire_buttons(_mission_box)
 
 
 func _mission_act(act: String) -> void:
 	if act.begins_with("talk_"):
-		cast_talk_requested.emit(act.trim_prefix("talk_"))
+		_go_talk(act.trim_prefix("talk_"))
 		return
 	match act:
 		"open_home":
@@ -2765,6 +2895,16 @@ func _mission_act(act: String) -> void:
 			fly_to(SideStories.SOI_WORLD)
 
 
+## Talk to someone from the checklist: right away if he's in the room with
+## you, else you're walked to where he is.
+func _go_talk(id: String) -> void:
+	var there := _room_with(id)
+	if there == "" or there == (_room_here() if walking else "war"):
+		cast_talk_requested.emit(id)
+	else:
+		go_to_room(there, id)
+
+
 ## Fold the side panel away (false) or bring it back (true).
 func set_side_open(open: bool, animate := true) -> void:
 	if open == _side_open:
@@ -2782,96 +2922,261 @@ func side_open() -> bool:
 
 
 ## Slide the panel (and its tab) to where it belongs; folded = just off the
-## right edge of the screen, with the tab left on the edge.
+## right edge of the screen, with the tab left on the edge. Nothing picked:
+## no panel at all.
 func _place_side(animate: bool) -> void:
-	if _side == null:
+	if _side == null or _toast == null:
 		return
-	var shift := 0.0 if _side_open else 350.0
-	var lo := -330.0 + shift
-	var tab_right := (lo - 4.0) if _side_open else -6.0
-	var toast_right := -350.0 if _side_open else -20.0
+	var some := selected_planet != ""
+	var wide := 300.0
+	var out := _side_open and some
+	var lo := -26.0 - wide + (0.0 if out else wide + 60.0)
+	var tab_right := (lo - 6.0) if out else -8.0
 	_side_tab.open = _side_open
+	_side_tab.visible = some
 	_side_tab.queue_redraw()
-	if _side_open:
+	if out:
 		_side.visible = true
 	if _side_tw and _side_tw.is_valid():
 		_side_tw.kill()
 	if not animate:
 		_side.offset_left = lo
-		_side.offset_right = -12.0 + shift
-		_side_tab.offset_left = tab_right - 26.0
+		_side.offset_right = lo + wide
+		_side_tab.offset_left = tab_right - 28.0
 		_side_tab.offset_right = tab_right
-		_toast.offset_right = toast_right
-		_side.visible = _side_open
+		_side.visible = out
 		return
 	_side_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_side_tw.tween_property(_side, "offset_left", lo, 0.28)
-	_side_tw.tween_property(_side, "offset_right", -12.0 + shift, 0.28)
-	_side_tw.tween_property(_side_tab, "offset_left", tab_right - 26.0, 0.28)
+	_side_tw.tween_property(_side, "offset_right", lo + wide, 0.28)
+	_side_tw.tween_property(_side_tab, "offset_left", tab_right - 28.0, 0.28)
 	_side_tw.tween_property(_side_tab, "offset_right", tab_right, 0.28)
-	_side_tw.tween_property(_toast, "offset_right", toast_right, 0.28)
-	if not _side_open:
+	if not out:
 		_side_tw.chain().tween_callback(func(): _side.visible = false)
 
 
-## Folded away and something wants you (Casper, Dec 18: "yes to the glowing
-## tab"): a ship waiting for orders, a new pick on the map, High Command
-## calling, Chime with news or at the requisition office, a space battle.
+## Folded away while you pick something on the map: the tab glows (Casper,
+## Dec 18: "yes to the glowing tab"). Everything else that wants you shows
+## as an amber call or on the comlink.
 func _side_attention() -> void:
 	if _side_tab == null:
 		return
-	var sel := "%s|%s" % [selected_planet, str(selected_army.get("id", "")) if not selected_army.is_empty() else ""]
 	if _side_open:
-		_side_seen = sel
-		_side_tab.set_glow("")
+		_side_seen = selected_planet
+	_side_tab.set_glow("You picked something on the map: its details are in the panel." if not _side_open and selected_planet not in ["", _side_seen] else "")
+	_refresh_alerts()
+
+
+## What wants you, for the comlink, the amber line on foot and the calls
+## under the strip.
+func _refresh_alerts() -> void:
+	if _hud == null or not visible:
 		return
-	_side_tab.set_glow(_attention(sel != _side_seen and sel != "|"))
+	_alerts = HubAlerts.list(_room_with)
+	if _alerts.is_empty() and not lift_locked() and Game.phase == "campaign" and not bool(Game.flags.get("cockpit_seen", false)):
+		_alerts.append({"id": "talk:hunker", "room": "cockpit", "text": "Hunker's in the cockpit", "clock": "", "direct": false, "who": "hunker"})
+	_hud.set_alerts(_alerts)
+	if _comlink.visible:
+		_comlink.refresh(_room_list(), _alerts)
+	_refresh_hc()
+	(_link_btn.get_child(0).get_child(1) as Label).text = "Comlink" if _alerts.is_empty() else "Comlink  %d" % _alerts.size()
+	UITheme.call_to(_link_btn, _alerts.any(func(a): return not a.direct and a.id not in ["orders", "battle"]))
+	var sig := ""
+	for a in _alerts:
+		if a.direct:
+			sig += String(a.id) + String(a.text)
+	if sig != _calls_sig:
+		_calls_sig = sig
+		for c in _calls_box.get_children():
+			c.queue_free()
+		for a in _alerts:
+			if a.direct:
+				var b := UITheme.call_to(UITheme.icon_button("comm", "", answer_alert.bind(String(a.id))))
+				b.set_meta("alert", a.id)
+				_calls_box.add_child(b)
+	for b in _calls_box.get_children():
+		for a in _alerts:
+			if a.id == b.get_meta("alert"):
+				b.text = String(a.text) + ("  " + String(a.clock) if a.clock != "" else "")
 
 
-## Why the folded side panel's tab glows (and, on foot, the gold line under
-## the top bar): the first thing that wants you.
-func _attention(picked: bool) -> String:
-	for a in Game.armies:
-		if a.faction == Game.REPUBLIC and Game.needs_orders(a):
-			return "%s is waiting for orders." % a.name
-	if picked:
-		return "You picked something on the map: its details are in the panel."
-	for id in Directives.OFFICERS:
-		if String(Directives.of(id).state) == "offer":
-			return "High Command is calling with a directive."
-	if Envoy.has_news(Holonet.WHO) or Envoy.there():
-		return "Chime has something for you."
-	if not Game.battles.is_empty():
-		return "A space battle is on."
-	if not lift_locked() and not bool(Game.flags.get("cockpit_seen", false)):
-		return "Hunker's in the cockpit: take the lift up."
-	# Someone off the war room has a story talk for you: where to find him
-	# (v0.54, the crew spread round the ship).
-	for id in ["rook", "pike", "sully", "hunker", "torque"]:
-		var room := _room_of(id)
-		if room == "":
-			continue
-		if Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id):
-			var who := Cast.short_of(id) if Cast.known(id) else "Someone"
-			return "%s wants you in the %s." % [who, room]
-	return ""
-
-
-## Which room off the war room a crew member is in, or "" (he's here).
-func _room_of(id: String) -> String:
-	if not _crew.has(id):
-		return ""
-	var rig: Node3D = _crew[id]
-	if rig.position.y > 30.0:
-		return "cockpit (lift up)"
-	if rig.position.y < -30.0:
-		return "hangar (lift down)"
+## A call you can take from anywhere aboard.
+func answer_alert(id: String) -> void:
 	match id:
-		"rook":
-			return "locker room, off the corridor" if not _dressing.get("lock_spots", {}).is_empty() else ""
-		"pike", "sully":
-			return "medbay, down the corridor" if not _dressing.get("med_spots", {}).is_empty() else ""
-	return ""
+		"call":
+			call_requested.emit()
+		"prize":
+			prize_requested.emit()
+		"hc":
+			_open_hc()
+
+
+## Which room a crew member is in, "" if he isn't aboard.
+func _room_with(id: String) -> String:
+	var rig := crew_rig(id)
+	if rig == null or not rig.visible:
+		return ""
+	return _room_at(rig.global_position)
+
+
+func _room_here() -> String:
+	return _room_at(_walk.pos)
+
+
+## Which room a spot is in: the cockpit and the hangar by their height, the
+## rest by the floor plan (RoomDressing's annex, in its own frame).
+func _room_at(p: Vector3) -> String:
+	if p.y > 20.0:
+		return "cockpit"
+	if p.y < -20.0:
+		return "reactor" if p.z > ShipDecks.HG_BACK and p.x < ReactorRoom.X.y + 0.3 else "hangar"
+	if _dressing.get("mess") != null and p.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS + 0.3:
+		return "mess"
+	var annex: Node3D = _dressing.get("annex")
+	if annex == null or p.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) < RoomDressing.RADIUS + 0.3:
+		return "war"
+	var l := annex.global_transform.affine_inverse() * p
+	if l.z > RoomDressing.MED_Z.x - 0.1:
+		return "medbay"
+	if l.x > RoomDressing.HALL_X.y + 0.1:
+		return "lockers"
+	if l.x < RoomDressing.HALL_X.x - 0.1:
+		return "bunks"
+	return "hall"
+
+
+## Every room for the comlink: what's in it, whether you can go there.
+func _room_list() -> Dictionary:
+	var here := _room_here() if walking else "war"
+	var shut := lift_locked()
+	var out := {}
+	var hurt := []
+	for id in Cast.CAST:
+		if Game.cast_wounded(id) and Cast.known(id):
+			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
+	var about := {
+		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
+		"lockers": "Armoury", "bunks": "Crew records", "mess": "Food and company", "reactor": "Ship power and modules",
+		"medbay": "Nobody hurt" if hurt.is_empty() else ("%s is hurt" % hurt[0] if hurt.size() == 1 else "%d men hurt" % hurt.size()),
+	}
+	for id in Comlink.PLAN:
+		var open: bool = about.has(id) and not (shut and id in LIFT_ROOMS)
+		var waiting := _alerts.filter(func(a): return a.room == id)
+		var sub := String(about.get(id, "Sealed")) if open else ("Lift locked" if about.has(id) else "Sealed")
+		if open and not waiting.is_empty():
+			sub = String(waiting[0].text)
+		elif id == here:
+			sub = "You are here"
+		out[id] = {"sub": sub, "open": open, "here": id == here, "count": waiting.size() if open else 0}
+	return out
+
+
+## The comlink (Tab): the deck plan.
+func open_comlink() -> void:
+	if _lifting or _ui_busy() or _intro_playing:
+		return
+	_refresh_alerts()
+	_comlink.open(_room_list(), _alerts)
+
+
+## Walk there: a short dip to black and you're standing in the room, in
+## front of whoever wants you. From the holotable too.
+func go_to_room(id: String, who := "") -> void:
+	_comlink.close()
+	if _lifting or (lift_locked() and id in LIFT_ROOMS):
+		return
+	if who == "":
+		for a in _alerts:
+			if a.room == id and a.who != "" and crew_rig(a.who) != null:
+				who = a.who
+				break
+	_lifting = true
+	_hud.tags.clear()
+	_make_fade()
+	Sfx.play("door", -12.0, 0.05)
+	var tw := create_tween()
+	tw.tween_method(func(k: float): _fade.modulate.a = k, 0.0, 1.0, 0.22)
+	tw.tween_callback(func():
+		if not walking:
+			walking = true
+			_moving_view = false
+			_view_p = 1.0
+		_free_cursor = false
+		_stand_in(id, who)
+		if id == "cockpit":
+			Game.flags["cockpit_seen"] = true
+		_apply_view()
+		_set_mode_ui())
+	tw.tween_interval(0.12)
+	tw.tween_method(func(k: float): _fade.modulate.a = 1.0 - k, 0.0, 1.0, 0.3)
+	tw.tween_callback(func():
+		_lifting = false
+		_fade.hide()
+		_set_deck(_deck))
+
+
+## Rooms you need the lift for.
+const LIFT_ROOMS := ["cockpit", "hangar", "reactor"]
+
+
+## Put the walker in a room, looking at what matters there.
+func _stand_in(id: String, who: String) -> void:
+	_set_deck("hangar" if id == "reactor" else (id if id in LIFT_ROOMS else "hub"))
+	var at: Vector3
+	var look: Vector3
+	if id in ["cockpit", "hangar"]:
+		at = _lift_of(id).step
+		look = _decks.hangar.console if id == "hangar" else at + Vector3(0, 0, -3)
+	elif id == "reactor":
+		var deck: Node3D = _decks.hangar.root
+		at = deck.position + Vector3(ReactorRoom.DOOR_X, 0, ReactorRoom.Z.x + 1.0)
+		look = deck.position + ReactorRoom.CORE
+	elif id == "mess" and _dressing.get("mess") != null:
+		var mx: Transform3D = (_dressing.mess as Node3D).global_transform
+		at = mx * Vector3(float(_dressing.mess_door.closed), 0, MessHall.Z.x + 0.9)
+		look = mx * Vector3((MessHall.X.x + MessHall.X.y) * 0.5, 0, MessHall.Z.y)
+	elif id == "war" or _dressing.get("annex") == null:
+		at = _dressing.spawn
+		look = Vector3.ZERO
+	else:
+		var xf: Transform3D = (_dressing.annex as Node3D).global_transform
+		var hall := (RoomDressing.HALL_X.x + RoomDressing.HALL_X.y) * 0.5
+		var spots := {
+			"medbay": [Vector3(hall, 0, RoomDressing.MED_Z.x + 0.9), Vector3((RoomDressing.MED_X.x + hall) * 0.5, 0, RoomDressing.MED_Z.y)],
+			"lockers": [Vector3(RoomDressing.LOCK_X.x + 0.8, 0, (RoomDressing.LOCK_DOOR.x + RoomDressing.LOCK_DOOR.y) * 0.5), Vector3(RoomDressing.LOCK_X.y, 0, RoomDressing.LOCK_Z.y - 1.6)],
+			"bunks": [Vector3(RoomDressing.BUNK_X.y - 0.8, 0, (RoomDressing.BUNK_Z.x + RoomDressing.BUNK_Z.y) * 0.5), Vector3(RoomDressing.BUNK_X.x, 0, (RoomDressing.BUNK_Z.x + RoomDressing.BUNK_Z.y) * 0.5)],
+		}
+		var sp: Array = spots.get(id, [Vector3(hall, 0, 9.0), Vector3(hall, 0, 15.0)])
+		at = xf * (sp[0] as Vector3)
+		look = xf * (sp[1] as Vector3)
+	var rig := crew_rig(who) if who != "" else null
+	if rig != null and _room_with(who) == id:
+		look = rig.global_position
+		# In front of him, or the nearest side of him with room to stand.
+		# (Hunker sits facing the dash: stay by the lift and look at him.)
+		for turn in ([] if id == "cockpit" else [0.0, 0.9, -0.9, 1.8, -1.8, 2.6]):
+			var want := rig.global_position + rig.global_basis.z.normalized().rotated(Vector3.UP, turn) * 1.5
+			var free := _walk.resolve(Vector2(want.x, want.z))
+			if free.distance_to(Vector2(want.x, want.z)) < 0.12 and _room_at(Vector3(free.x, look.y, free.y)) == id:
+				at = Vector3(free.x, at.y, free.y)
+				break
+	var p := _walk.resolve(Vector2(at.x, at.z))
+	_walk.pos = Vector3(p.x, float(_walk.floor_at.call(p)), p.y)
+	var to := Vector2(look.x - p.x, look.z - p.y)
+	_walk.yaw = atan2(-to.x, -to.y) if to.length() > 0.05 else _walk.yaw
+	_walk.pitch = -0.06
+	_walk.vel = Vector3.ZERO
+
+
+func _make_fade() -> void:
+	if _fade == null:
+		_fade = ColorRect.new()
+		_fade.color = Color.BLACK
+		_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_walk_ui.get_parent().add_child(_fade)
+	_fade.modulate.a = 0.0
+	_fade.show()
 
 
 ## The little arrow tab on the side panel's edge: points right to fold the
@@ -2908,15 +3213,13 @@ class _SideTab extends Button:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006) if glow else 0.0
 		if glow:
 			for k in 3:
-				var g := float(3 - k) * 3.0
-				draw_rect(r.grow(g), Color(UITheme.GOLD, (0.08 + 0.12 * pulse) * float(k + 1) / 3.0), false, 3.0)
-		draw_rect(r, Color(0.02, 0.04, 0.07, 0.92).lerp(Color(0.25, 0.18, 0.02, 0.95), pulse * 0.6))
-		var edge: Color = UITheme.ORANGE if hot else (UITheme.GOLD if glow else Color(UITheme.LINE, 0.9))
-		draw_rect(r, edge, false, 2.0)
+				draw_rect(r.grow(float(3 - k) * 3.0), Color(UITheme.GOLD, (0.08 + 0.12 * pulse) * float(k + 1) / 3.0), false, 3.0)
+		var sb := UITheme.hot_box() if glow else (UITheme.hover_box() if hot else UITheme.btn_box())
+		draw_style_box(sb, r)
 		var c := size * 0.5
 		var d := 1.0 if open else -1.0
 		var pts := PackedVector2Array([c + Vector2(-4.0 * d, -8.0), c + Vector2(4.0 * d, 0.0), c + Vector2(-4.0 * d, 8.0)])
-		draw_polyline(pts, UITheme.ORANGE if hot else (UITheme.GOLD.lightened(0.3 * pulse) if glow else UITheme.TEXT), 2.5, true)
+		draw_polyline(pts, UITheme.GOLD if hot else (UITheme.GOLD.lightened(0.3 * pulse) if glow else UITheme.TEXT), 2.5, true)
 
 
 ## Senate support on the top bar: a small drawn Senate dome and the number.
@@ -2949,9 +3252,7 @@ class _SenateChip extends Button:
 
 ## A small heading in the side panel.
 func _section(text: String) -> void:
-	var l := UITheme.label(text, 11, UITheme.BLUE)
-	l.add_theme_font_override("font", UITheme.kfont())
-	_army_list.add_child(l)
+	_army_list.add_child(UITheme.title(text.substr(0, 1) + text.substr(1).to_lower(), 16, UITheme.LINE))
 
 
 ## The world's facts as label / value rows (Casper, v0.19).
@@ -2963,29 +3264,28 @@ func _planet_facts(pid: String) -> void:
 	grid.add_theme_constant_override("v_separation", 3)
 	_army_list.add_child(grid)
 	var row := func(key: String, value: String, col: Color, help := "") -> void:
-		var k := UITheme.label(key, 11, UITheme.MUTED)
-		k.add_theme_font_override("font", UITheme.kfont())
+		var k := UITheme.label(key.substr(0, 1) + key.substr(1).to_lower(), 14, UITheme.MUTED)
 		k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		grid.add_child(k)
-		var v := UITheme.label(value, 14, col, true)
+		var v := UITheme.label(value, 15, col, true)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if help != "":
 			v.set_meta("help", help)
 			v.mouse_filter = Control.MOUSE_FILTER_PASS
 		grid.add_child(v)
-	row.call("REGION", String(p.get("region", "")), UITheme.TEXT)
-	row.call("INCOME", "+%d credits every 3 turns" % Game.income_of_world(p), UITheme.GOLD,
+	row.call("Region", String(p.get("region", "")), UITheme.TEXT)
+	row.call("Income", "+%d credits every 3 turns" % Game.income_of_world(p), UITheme.GOLD,
 		"What this world pays whoever holds it, every 3 turns." if p.owner != Game.REPUBLIC else "What this world pays you every 3 turns (more when its people like you).")
 	if p.owner == Game.REPUBLIC:
-		row.call("SUPPLIES", "+%d every 3 turns  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
+		row.call("Supplies", "+%d every 3 turns  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
 		var rv: int = Game.econ.rep(p)
-		row.call("PEOPLE", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
+		row.call("People", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
 		if not Game.is_station(pid) and not Prologue.active():
 			var pat := Game.patrol_of(pid)
-			row.call("PATROL", String(pat.squad.name) if not pat.is_empty() else "none", UITheme.TEXT if not pat.is_empty() else UITheme.MUTED,
+			row.call("Patrol", String(pat.squad.name) if not pat.is_empty() else "none", UITheme.TEXT if not pat.is_empty() else UITheme.MUTED,
 				"One detachment can patrol a world you hold (open the planet, Patrol tab): it keeps order and fights first if the droids land.")
 	if int(p.get("defence", 0)) > 0:
-		row.call("DEFENCE", str(p.defence), Color("7fd4ff"))
+		row.call("Defence", str(p.defence), Color("7fd4ff"))
 	# Part 4: what the space around the world is like (the charts are no secret),
 	# and what you have built in its orbit.
 	var terr: Array = SpaceTerrain.for_world(pid)
@@ -2996,31 +3296,21 @@ func _planet_facts(pid: String) -> void:
 			if not seen.has(z.kind):
 				seen[z.kind] = true
 				tips.append("%s: %s Ships fitted with %s are protected." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name])
-		row.call("SPACE", SpaceTerrain.describe(terr), Color(SpaceTerrain.KINDS[terr[0].kind].col).lightened(0.15), "\n".join(tips))
+		row.call("Space", SpaceTerrain.describe(terr), Color(SpaceTerrain.KINDS[terr[0].kind].col).lightened(0.15), "\n".join(tips))
 	if p.owner == Game.REPUBLIC:
 		var orb: Array = Game.orbitals(pid)
 		var built := Orbitals.describe(orb, {})
 		if built != "":
-			row.call("ORBIT", built.substr(0, 1).to_upper() + built.substr(1), Color("7fd4ff"),
+			row.call("Orbit", built.substr(0, 1).to_upper() + built.substr(1), Color("7fd4ff"),
 				"Orbital defences fight in the space battle when this world is attacked, even with no fleet of yours here. Build them on the world's Orbit tab.")
 	var core := Galaxy.core_info(pid)
 	if not core.is_empty():
 		var cis: bool = pid in Galaxy.cis_core_ids()
-		row.call("CORE WORLD", "%s · %s" % ["Separatist" if cis else "Republic", core.role],
+		row.call("Core world", "%s · %s" % ["Separatist" if cis else "Republic", core.role],
 			Color("8fb8ff") if cis else Color("ff8a80"),
 			String(core.about) + (("  Taking it: " + String(core.effect)) if cis else ""))
 	elif pid in Galaxy.STRONGHOLDS and p.owner == Game.CIS:
-		row.call("DEFENCES", "Fortified: big garrison, flagship in orbit", Color("ff9a7a"))
-
-
-## Every ship you have, for the holotable view: click one to find it.
-func _fleet_overview() -> void:
-	var ships := Game.armies.filter(func(a): return a.faction == Game.REPUBLIC and a.get("ship", "") != "")
-	if ships.is_empty():
-		return
-	_section("YOUR SHIPS")
-	for a in ships:
-		_force_row(a, true, true)
+		row.call("Defences", "Fortified: big garrison, flagship in orbit", Color("ff9a7a"))
 
 
 ## A ship (or garrison) row: a picture of the ship, its name and what it's
@@ -3047,7 +3337,7 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 			return
 		selected_army = {} if a == selected_army else a
 		refresh())
-	_army_list.add_child(b)
+	_into.add_child(b)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3056,7 +3346,8 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	if tex != null:
 		var tr := TextureRect.new()
 		tr.texture = tex
-		tr.custom_minimum_size = Vector2(64, 36)
+		tr.modulate = Color(0.62, 0.95, 1.35)      # a blue hologram of her
+		tr.custom_minimum_size = Vector2(72, 42)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3074,33 +3365,28 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 	txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(txt)
-	var nm := UITheme.label(String(a.name), 15, UITheme.ORANGE if open else UITheme.TEXT)
+	var nm := UITheme.title(String(a.name), 17, UITheme.AMBER_TEXT if open else UITheme.TEXT)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	txt.add_child(nm)
-	var bits := []
-	bits.append(ShipCard.hull_name(a) if is_ship else "Garrison")
-	bits.append("%d aboard" % Game.army_size(a) if is_ship else "%d clones" % Game.army_size(a))
-	var sub := UITheme.label("  ·  ".join(bits), 11, UITheme.MUTED)
-	sub.clip_text = true
-	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	txt.add_child(sub)
 	var state := _force_state(a, overview)
-	if state != "":
-		var sl := UITheme.label(state, 11, UITheme.GOLD if not a.get("waiting", false) else UITheme.BLUE)
-		sl.clip_text = true
-		sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		txt.add_child(sl)
-		if Game.needs_orders(a):
-			_flashers.append(sl)
-	if foldable and not overview:
-		var chev := UITheme.label("▴" if open else "▾", 14, UITheme.ORANGE if open else UITheme.MUTED)
-		chev.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(chev)
+	if state == "":
+		state = "%d clones" % Game.army_size(a)
+	var calls: bool = Game.needs_orders(a) or a.get("interdicted", false)
+	var sl := UITheme.label(state, 14, UITheme.GOLD if calls else UITheme.MUTED)
+	sl.clip_text = true
+	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	txt.add_child(sl)
+	if calls:
+		_flashers.append(sl)
+	if is_ship and a.has("hull"):
+		var hull := UITheme.bar("red" if float(a.hull) < 0.35 * SpaceStats.max_hull(a) else "blue", 5)
+		hull.max_value = SpaceStats.max_hull(a)
+		hull.value = float(a.hull)
+		hull.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		txt.add_child(hull)
 	if open or not foldable:
 		_force_dropdown(a)
 
@@ -3108,19 +3394,19 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 ## One short line on what a ship is up to.
 func _force_state(a: Dictionary, overview: bool) -> String:
 	if a.get("interdicted", false):
-		return "☠ PULLED OUT OF HYPERSPACE"
+		return "Pulled out of hyperspace!"
 	if Game.needs_orders(a):
-		return "? AWAITING ORDERS"
+		return "Needs orders"
 	if Game.awaiting_orders(a):
-		return "◷ WAITING AT %s" % String(Game.planets[a.planet].name).to_upper()
+		return "Waiting at %s" % Game.planets[a.planet].name
 	if Game.in_transit(a):
-		return "→ %s  ·  %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)]
+		return "To %s, %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)]
 	if a.get("stance", "") == "scout":
-		return "SCOUTING  ·  intel %d%%" % Game.intel_level(a.planet)
+		return "Scouting, intel %d%%" % Game.intel_level(a.planet)
 	if Game.battles.has(a.get("planet", "")) or Game.battles.has("deep_%d" % a.id):
-		return "⚔ IN BATTLE"
+		return "In battle"
 	if overview:
-		return "Orbiting %s" % Game.planets[a.planet].name if Game.planets.has(a.get("planet", "")) else "Deep space"
+		return "Over %s" % Game.planets[a.planet].name if Game.planets.has(a.get("planet", "")) else "Deep space"
 	return ""
 
 
@@ -3129,8 +3415,8 @@ func _force_state(a: Dictionary, overview: bool) -> String:
 func _force_dropdown(a: Dictionary) -> void:
 	var is_ship: bool = a.get("ship", "") != ""
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.9), Color(UITheme.ORANGE, 0.45), 0, 8))
-	_army_list.add_child(box)
+	box.add_theme_stylebox_override("panel", UITheme.box(Color(0.0, 0.05, 0.1, 0.45), Color(UITheme.BLUE, 0.6), 0, 9))
+	_into.add_child(box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	box.add_child(col)
@@ -3149,8 +3435,7 @@ func _force_dropdown(a: Dictionary) -> void:
 	var hr := HBoxContainer.new()
 	hr.add_theme_constant_override("separation", 8)
 	col.add_child(hr)
-	var hk := UITheme.label("HIGHEST RANK ABOARD" if is_ship else "HIGHEST RANK", 11, UITheme.MUTED)
-	hk.add_theme_font_override("font", UITheme.kfont())
+	var hk := UITheme.label("Highest rank", 14, UITheme.MUTED)
 	hk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hr.add_child(hk)
 	if top.is_empty():
@@ -3185,11 +3470,11 @@ func _force_dropdown(a: Dictionary) -> void:
 		var og := _Glyph.new()
 		og.id = "ship_open"
 		og.boxed = false
-		og.col = UITheme.ORANGE
+		og.col = UITheme.LINE
 		og.custom_minimum_size = Vector2(30, 22)
 		og.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		orow.add_child(og)
-		var ol := UITheme.label("OPEN SHIP", 16, UITheme.ORANGE)
+		var ol := UITheme.label("Open ship", 16, UITheme.TEXT)
 		ol.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		orow.add_child(ol)
@@ -3206,7 +3491,7 @@ func _force_dropdown(a: Dictionary) -> void:
 	cb.flat = true
 	cb.focus_mode = Control.FOCUS_NONE
 	cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	cb.text = ("CREW (%d) ▴" if _crew_open.has(a.id) else "CREW (%d) ▾") % n
+	cb.text = ("Crew (%d) ▴" if _crew_open.has(a.id) else "Crew (%d) ▾") % n
 	cb.add_theme_font_size_override("font_size", 13)
 	cb.add_theme_color_override("font_color", UITheme.BLUE)
 	cb.pressed.connect(func():
@@ -3262,9 +3547,11 @@ class _Row extends PanelContainer:
 		if hot:
 			st = UITheme.hot_box(Color(UITheme.ORANGE, 0.08), 6)
 		elif _over:
-			st = UITheme.hot_box(Color(UITheme.ORANGE, 0.05), 6)
+			st = UITheme.hover_box(6)
 		else:
 			st = UITheme.btn_box(6)
+			st.bg_color = Color(UITheme.BLUE_DEEP, 0.4)
+			st.set_border_width_all(1)
 		st.content_margin_top = 5
 		st.content_margin_bottom = 6
 		add_theme_stylebox_override("panel", st)
@@ -3361,7 +3648,7 @@ func _zoomed_in() -> bool:
 func _enemy_forces(pid: String, theirs: Array) -> void:
 	var p: Dictionary = Game.planets[pid]
 	var known := Game.intel_level(pid)
-	_section("ENEMY FORCES")
+	_section("Enemy forces")
 	var ib := HBoxContainer.new()
 	ib.add_theme_constant_override("separation", 8)
 	_army_list.add_child(ib)
@@ -3438,7 +3725,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 		_army_list.add_child(UITheme.label("✦ Weak spots found: +15% damage in space", 14, Color("6fd18b")))
 	if known < 100 and Game.phase == "campaign":
 		var cost := Game.intel_cost(pid)
-		var buy := UITheme.button("BUY INTEL  ·  %d credits  (+%d%%)" % [cost, Game.INTEL_STEP], func():
+		var buy := UITheme.button("Buy intel, %d credits (+%d%%)" % [cost, Game.INTEL_STEP], func():
 			toast(Game.buy_intel(pid))
 			refresh())
 		buy.disabled = Game.credits[Game.REPUBLIC] < cost
@@ -3471,7 +3758,7 @@ func _station_panel(pid: String) -> void:
 	if not bounty.is_empty():
 		var tgt: String = Game.planets[bounty.target].name
 		if bounty.taken:
-			_army_list.add_child(UITheme.label("BOUNTY TAKEN: clear the droids off %s · %d credits" % [tgt, bounty.reward], 14, UITheme.ORANGE, true))
+			_army_list.add_child(UITheme.label("Bounty taken: clear the droids off %s, %d credits" % [tgt, bounty.reward], 14, UITheme.ORANGE, true))
 		else:
 			var bb := UITheme.button("Take bounty: %s · %d" % [tgt, bounty.reward], func():
 				toast(Game.take_bounty(pid))
@@ -3496,7 +3783,7 @@ func _station_panel(pid: String) -> void:
 ## into the fleet stores. The dark markets also sell schematics.
 func _station_modules(pid: String) -> void:
 	var dark: bool = pid in Galaxy.DARK_MARKETS
-	_army_list.add_child(UITheme.label("☠ DARK MARKET: MODULES" if dark else "SHIP MODULES  ·  today's stock", 13, Color("e08a5c") if dark else UITheme.BLUE))
+	_army_list.add_child(UITheme.label("Dark market modules" if dark else "Ship modules, today's stock", 16, Color("e08a5c") if dark else UITheme.BLUE))
 	for it in Game.lab.station_stock(pid):
 		var plan: bool = it.has("schematic")
 		var mid: String = it.schematic if plan else it.id
@@ -3528,7 +3815,7 @@ func _stores_count() -> int:
 func _station_repairs(pid: String, big: bool) -> void:
 	var here: Array = Game.armies_at(pid, Game.REPUBLIC).filter(func(a): return a.has("ship"))
 	if big:
-		_army_list.add_child(UITheme.label("⚒ THE YARD", 13, UITheme.BLUE))
+		_army_list.add_child(UITheme.label("The yard", 16, UITheme.BLUE))
 	var any := false
 	for a in here:
 		if a.has("repair"):
@@ -3589,7 +3876,7 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		var waiting: bool = a.get("waiting", false)
 		into.add_child(UITheme.label("Holding quietly at the edge of %s." % Game.planets[a.planet].name if waiting
 			else "At the edge of %s. Your call, Commander." % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))
-		var go := UITheme.button("GIVE ORDERS", func(): open_orders(a))
+		var go := UITheme.call_to(UITheme.button("Give orders", func(): open_orders(a)))
 		go.set_meta("help", "Pass through, scout, siege, or keep waiting.")
 		into.add_child(go)
 	match a.get("stance", ""):
@@ -3646,52 +3933,6 @@ func _army_text(a: Dictionary) -> String:
 				hurt = " [color=#e05a5a]wounded[/color]"
 			lines.append("   %s%s%s%s" % [tag, t.name, role, hurt])
 	return "\n".join(lines)
-
-
-## Keeps the top bar on the screen. When everything doesn't fit (the Brig
-## button, a dock note, a debt warning), the tabs first use smaller type, then
-## Pause shrinks to its icon.
-## The Hunker button: gold, with the time left to answer. True if it just
-## appeared or went away (the top bar needs fitting again).
-func _update_call_btn() -> bool:
-	if _call_btn == null:
-		return false
-	var key: String = CallPanel.waiting_key() if Game.phase == "campaign" else ""
-	var was := _call_btn.visible
-	_call_btn.visible = key != ""
-	if key != "":
-		_call_btn.text = "HUNKER  %s" % CallPanel.clock(CallPanel.seconds_left(key))
-	return was != _call_btn.visible
-
-
-## The Prizes button: gold, with how many ships are adrift and the soonest
-## clock. True if it just appeared or went away.
-func _update_prize_btn() -> bool:
-	if _prize_btn == null:
-		return false
-	var adrift: Array = Game.derelicts() if Game.phase == "campaign" else []
-	var was := _prize_btn.visible
-	_prize_btn.visible = not adrift.is_empty()
-	if not adrift.is_empty():
-		_prize_btn.text = "PRIZES (%d)  %s" % [adrift.size(), PrizePanel.clock(Game.prize_left(adrift[0]))]
-	return was != _prize_btn.visible
-
-
-func _fit_top_bar() -> void:
-	if _tabs == null or _top_row == null or _top_row.size.x <= 0.0:
-		return
-	for level in 3:
-		_tabs.add_theme_constant_override("separation", 6 if level == 0 else 3)
-		for c in _tabs.get_children():
-			if c is Button:
-				if level == 0:
-					c.remove_theme_font_size_override("font_size")
-				else:
-					c.add_theme_font_size_override("font_size", 14)
-		if level == 2:
-			_end_btn.text = "≡"
-		if _top_row.get_combined_minimum_size().x <= _top_row.size.x:
-			return
 
 
 # ================================================================ materials

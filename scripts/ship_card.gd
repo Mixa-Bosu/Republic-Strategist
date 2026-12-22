@@ -62,7 +62,7 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 			for mi in m.find_children("*", "MeshInstance3D", true, false):
 				mi.material_overlay = over
 		vp.add_child(m)
-	var name := UITheme.label(String(a.name).to_upper(), 18, UITheme.ORANGE)
+	var name := UITheme.label(String(a.name), 18, UITheme.ORANGE)
 	name.clip_text = true
 	col.add_child(name)
 	var lvl: int = Game.ship_rep_level(a)

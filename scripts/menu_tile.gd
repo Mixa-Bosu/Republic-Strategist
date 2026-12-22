@@ -9,7 +9,7 @@ var art := ""      # "continue", "new", "load", "link", "quit", "holo"
 
 static func make(title_text: String, art_kind: String, on_press: Callable) -> MenuTile:
 	var t := MenuTile.new()
-	t.title = title_text.to_upper()
+	t.title = title_text
 	t.art = art_kind
 	t.custom_minimum_size = Vector2(250, 250)
 	t.pressed.connect(on_press)
@@ -20,7 +20,7 @@ static func make(title_text: String, art_kind: String, on_press: Callable) -> Me
 
 func _draw() -> void:
 	var hot := is_hovered() and not disabled
-	var col := UITheme.ORANGE if hot else (UITheme.TEXT if not disabled else UITheme.MUTED.darkened(0.4))
+	var col := UITheme.GOLD if hot else (UITheme.TEXT if not disabled else UITheme.MUTED.darkened(0.4))
 	var font := UITheme.font(400)
 	draw_string(font, Vector2(24, 46), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 24, col)
 	if hot:

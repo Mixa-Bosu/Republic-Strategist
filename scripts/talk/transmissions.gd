@@ -565,7 +565,7 @@ const MANY := {
 }
 
 ## How the plain fleet-comms speaker shows when nobody on the team is left.
-const COMMS := {"name": "FLEET COMMS", "col": "7fd4ff"}
+const COMMS := {"name": "Fleet comms", "col": "7fd4ff"}
 
 
 ## Catch-up transmissions from what happened while you were away.

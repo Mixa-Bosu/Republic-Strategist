@@ -1,89 +1,119 @@
 class_name TrooperPanel
-extends PanelContainer
-## One clone, up close (Casper, Dec 17). Slides in from the right of the
-## Armoury and stops short of Lt. Rook, who keeps talking you through it.
-## Shows: his 3D model (with his LEGO picture in the corner), name, rank and
-## the next one, his role, and his story: the battles he's fought, plus
-## notes you can write yourself.
+extends Control
+## One clone, up close, in the lockers: he stands in the middle in 3D (drag
+## to turn him), callouts with lines onto him change his kit, and a pane on
+## the right holds his record, perks, full kit and your notes. Part of the
+## Armoury, beside its roster.
 
-signal closed
+signal changed                # his kit or perks: the roster redraws his row
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
-const SLIDE := 0.28
+const PANE_W := 372.0
+const CALL_W := 208.0
+const TABS := [["record", "Record"], ["perks", "Perks"], ["kit", "Kit"], ["notes", "Notes"]]
 
+var _e := {}
 var _t := {}
+var _tab := "record"
 var _view: SubViewport
+var _cam: Camera3D
 var _rig: TrooperRig
 var _spin := 0.0
 var _drag := false
+var _model_box: SubViewportContainer
+var _calls: VBoxContainer
+var _lines: Control
+var _pane: GlassPane
+var _head: VBoxContainer
+var _tab_row: HBoxContainer
+var _scroll: ScrollContainer
 var _info: VBoxContainer
 var _lego: TextureRect
 var _lego_box: PanelContainer
-var _model_box: SubViewportContainer
-var _tween: Tween
-var _rest_x := 0.0
+var _in := 0.0                 # the lines draw themselves in after a new clone
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.985), UITheme.BLUE, 14))
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	add_child(row)
-
-	# ---- left: the 3D model, with his LEGO photo in the corner
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# ---- the middle: the clone himself, over the room
 	_model_box = SubViewportContainer.new()
 	_model_box.stretch = true
-	_model_box.custom_minimum_size = Vector2(300, 0)
-	_model_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_model_box.set_meta("help", "His 3D model. Drag to turn him around. The small picture is the LEGO figure from your tracker.")
+	_model_box.set_meta("help", "Your clone. Drag to turn him around.")
 	_model_box.gui_input.connect(_model_input)
-	row.add_child(_model_box)
+	UITheme.fill(_model_box)
+	_model_box.offset_left = CALL_W - 30.0
+	_model_box.offset_right = -PANE_W + 10.0
+	add_child(_model_box)
 	_view = SubViewport.new()
 	_view.own_world_3d = true
+	_view.transparent_bg = true
 	_view.msaa_3d = Viewport.MSAA_2X
 	_model_box.add_child(_view)
 	_build_stage()
+
+	_lines = Control.new()
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UITheme.fill(_lines)
+	_lines.draw.connect(_draw_lines)
+	add_child(_lines)
+
+	# ---- left: callouts for what you change most
+	_calls = VBoxContainer.new()
+	_calls.add_theme_constant_override("separation", 14)
+	_calls.anchor_bottom = 1.0
+	_calls.offset_right = CALL_W
+	_calls.offset_top = 26
+	_calls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_calls)
 	_lego_box = PanelContainer.new()
-	_lego_box.add_theme_stylebox_override("panel", UITheme.kpanel(Color(0.14, 0.26, 0.44), 4))
+	_lego_box.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 5))
 	_lego_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lego_box.position = Vector2(8, 8)
-	_model_box.add_child(_lego_box)
-	var lcol := VBoxContainer.new()
-	lcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lcol.add_theme_constant_override("separation", 0)
-	_lego_box.add_child(lcol)
+	_lego_box.anchor_top = 1.0
+	_lego_box.anchor_bottom = 1.0
+	_lego_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_lego_box)
 	_lego = TextureRect.new()
-	_lego.custom_minimum_size = Vector2(92, 92)
+	_lego.custom_minimum_size = Vector2(84, 84)
 	_lego.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_lego.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_lego.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lcol.add_child(_lego)
-	var cap := UITheme.label("LEGO FIG", 10, UITheme.MUTED)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lcol.add_child(cap)
+	_lego_box.add_child(_lego)
 
 	# ---- right: who he is and what he's done
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	row.add_child(scroll)
+	_pane = GlassPane.new(-0.04, true, 16)
+	_pane.anchor_left = 1.0
+	_pane.anchor_right = 1.0
+	_pane.anchor_bottom = 1.0
+	_pane.offset_left = -PANE_W
+	_pane.offset_bottom = -34
+	add_child(_pane)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_pane.add_child(col)
+	_head = VBoxContainer.new()
+	_head.add_theme_constant_override("separation", 4)
+	col.add_child(_head)
+	_tab_row = HBoxContainer.new()
+	_tab_row.add_theme_constant_override("separation", 6)
+	col.add_child(_tab_row)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(_scroll)
 	_info = VBoxContainer.new()
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.add_theme_constant_override("separation", 8)
-	scroll.add_child(_info)
+	_scroll.add_child(_info)
 
 
 func _build_stage() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.012, 0.025, 0.05)
+	e.background_mode = Environment.BG_CLEAR_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.4, 0.5, 0.7)
-	e.ambient_light_energy = 0.65
+	e.ambient_light_color = Color(0.45, 0.55, 0.75)
+	e.ambient_light_energy = 0.7
 	env.environment = e
 	_view.add_child(env)
 	var key := DirectionalLight3D.new()
@@ -96,67 +126,59 @@ func _build_stage() -> void:
 	rim.light_energy = 3.0
 	rim.omni_range = 5.0
 	_view.add_child(rim)
-	var disc := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.9
-	cm.bottom_radius = 0.9
-	cm.height = 0.04
-	disc.mesh = cm
-	disc.material_override = Models.mat(Color(0.05, 0.07, 0.1), 0.2, 0.6)
-	disc.position.y = -0.02
-	_view.add_child(disc)
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.88
-	tor.outer_radius = 0.93
-	ring.mesh = tor
-	ring.material_override = Models.glow(Color(0.3, 0.6, 1.0), 0.8)
-	_view.add_child(ring)
-	var cam := Camera3D.new()
-	cam.fov = 32
-	_view.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.15, 3.7), Vector3(0, 0.92, 0), Vector3.UP)
+	# The projector he stands on: two rings of light.
+	for r in [0.62, 0.4]:
+		var ring := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = r - 0.008
+		tor.outer_radius = r + 0.008
+		ring.mesh = tor
+		ring.material_override = Models.glow(Color(0.45, 0.8, 1.0), 0.7)
+		_view.add_child(ring)
+	_cam = Camera3D.new()
+	_cam.fov = 32
+	_view.add_child(_cam)
+	_cam.look_at_from_position(Vector3(0, 1.1, 3.75), Vector3(0, 0.9, 0), Vector3.UP)
 
 
 ## Show a clone. e = {"t": trooper, "squad": name, "army": army or {}}.
-func show_trooper(e: Dictionary, rect: Rect2) -> void:
+func show_trooper(e: Dictionary, tab := "") -> void:
+	var same: bool = is_same(_t, e.t) and _rig != null
+	_e = e
 	_t = e.t
-	if _rig:
-		_rig.queue_free()
-	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
-	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
-	_spin = deg_to_rad(15)
-	_rig.rotation.y = _spin
-	_view.add_child(_rig)
+	if tab != "":
+		_tab = tab
+	if not same:
+		_spin = deg_to_rad(15)
+		_in = 0.0
+		_swap_model(false)
 	var pic := String(_t.get("pic", ""))
 	_lego_box.visible = pic != ""
 	_lego.texture = Portraits.of(_t) if pic != "" else null
-	_fill(e)
-	# Slide in from the right edge of the screen.
-	position = Vector2(get_viewport_rect().size.x + 20, rect.position.y)
-	size = rect.size
-	_rest_x = rect.position.x
-	visible = true
-	if _tween:
-		_tween.kill()
-	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "position:x", _rest_x, SLIDE)
-	Sfx.play("text_blip")
+	_scroll.scroll_vertical = 0
+	refresh()
+	show()
 
 
-func close() -> void:
-	if not visible:
-		return
-	if _tween:
-		_tween.kill()
-	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(self, "position:x", get_viewport_rect().size.x + 20, SLIDE * 0.8)
-	_tween.tween_callback(func():
-		visible = false
-		if _rig:
-			_rig.queue_free()
-			_rig = null)
-	closed.emit()
+## Nobody picked (no clones at all).
+func clear() -> void:
+	hide()
+	_t = {}
+	if _rig:
+		_rig.queue_free()
+		_rig = null
+
+
+func refresh() -> void:
+	_fill_head()
+	_fill_tab()
+	_fill_calls()
+
+
+func _process(delta: float) -> void:
+	if is_visible_in_tree():
+		_in = minf(1.0, _in + delta * 2.2)
+		_lines.queue_redraw()
 
 
 func _model_input(event: InputEvent) -> void:
@@ -167,209 +189,382 @@ func _model_input(event: InputEvent) -> void:
 		_rig.rotation.y = _spin
 
 
-func _fill(e: Dictionary) -> void:
-	for c in _info.get_children():
+## Rebuild the 3D model after a kit change, keeping how he's turned.
+func _swap_model(blip := true) -> void:
+	if _rig:
+		_rig.queue_free()
+	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
+	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
+	_rig.rotation.y = _spin
+	_view.add_child(_rig)
+	if blip:
+		Sfx.play("text_blip")
+
+
+# ================================================================ callouts
+
+## What you change most, each with a line to the spot on him: helmet, armour,
+## paint, pauldron, backpack. Everything else is on the Kit tab.
+func _fill_calls() -> void:
+	for c in _calls.get_children():
+		_calls.remove_child(c)
 		c.queue_free()
-	var t: Dictionary = e.t
-	var r := Ranks.info(t.rank)
+	if not _can_dress():
+		return
+	var kit := Bodygroups.kit_of(_t)
+	var parts := Bodygroups.parts(kit)
+	if not Bodygroups.helmet_locked(_t):
+		_calls.add_child(_call("helmet", "Helmet", "helmet", [[true, "On"], [false, "Off"]], "head"))
+	if parts.has("shoulder"):
+		_calls.add_child(_call("shield", "Pauldron", "shoulder", _values(parts.shoulder), "shoulder"))
+	if parts.has("back"):
+		_calls.add_child(_call("crate", "Backpack", "back", _values(parts.back), "back"))
+	_calls.add_child(_call("person", "Armour", "armour", _kits(), "hip"))
+	if not kit.begins_with("hc_"):
+		_calls.add_child(_call("paint", "Paint", "marks", Bodygroups.marks_list(kit, _t), "thigh"))
+
+
+func _can_dress() -> bool:
+	return TrooperRig.look_for(_t).begins_with("clone_unassigned") and not _t.has("fell")
+
+
+func _values(list: Array) -> Array:
+	return list.map(func(v): return [v, String(Bodygroups.VALUE_LABELS.get(v, v))])
+
+
+func _kits() -> Array:
+	var all := Bodygroups.kits()
+	var out := [["", "Auto: " + String(all[Bodygroups.auto_kit(_t)].label)]]
+	for k in all:
+		if all[k].get("pick", true):
+			out.append([k, String(all[k].label)])
+	return out
+
+
+func _value_of(key: String):
+	return Bodygroups.of(_t)[key] if key != "armour" else String(_t.get("body", {}).get("armour", ""))
+
+
+## The name of what he has now in a [value, name] list.
+func _name_in(key: String, list: Array) -> String:
+	var cur = _value_of(key)
+	for v in list:
+		if v[0] == cur:
+			return String(v[1])
+	return "None"
+
+
+func _step(key: String, list: Array, by: int) -> void:
+	var cur = _value_of(key)
+	var at := 0
+	for i in list.size():
+		if list[i][0] == cur:
+			at = i
+	_set_body(key, list[wrapi(at + by, 0, list.size())][0])
+
+
+func _call(icon: String, title: String, key: String, list: Array, spot: String) -> Control:
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = CALL_W
+	p.add_theme_stylebox_override("panel", UITheme.btn_box(8))
+	p.set_meta("spot", spot)
+	p.set_meta("help", "%s: the arrows change it. The Kit tab has the rest." % title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	p.add_child(row)
+	row.add_child(_arrow("left", _step.bind(key, list, -1)))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
 	var top := HBoxContainer.new()
-	_info.add_child(top)
-	var nm := UITheme.label(String(t.name).to_upper(), 34, UITheme.ORANGE)
-	nm.add_theme_font_override("font", UITheme.kfont())
+	top.add_theme_constant_override("separation", 5)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(top)
+	top.add_child(UITheme.line_icon(icon, 16, UITheme.BLUE))
+	top.add_child(UITheme.label(title, 13, UITheme.MUTED))
+	var v := UITheme.title(_name_in(key, list), 17)
+	v.clip_text = true
+	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(v)
+	row.add_child(_arrow("right", _step.bind(key, list, 1)))
+	return p
+
+
+func _arrow(icon: String, on_press: Callable) -> Button:
+	var b := UITheme.icon_button(icon, "", on_press, 16)
+	b.flat = true
+	b.custom_minimum_size = Vector2(26, 38)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
+
+
+## Where each callout points on him: a bone, how far off it, and where that
+## is on a clone whose model hasn't got the bone.
+const SPOTS := {
+	"head": ["head", Vector3(0, 0.12, 0.1), Vector3(0, 1.62, 0)],
+	"shoulder": ["r_upper", Vector3(-0.05, 0.02, 0.04), Vector3(-0.24, 1.42, 0)],
+	"back": ["chest", Vector3(-0.14, -0.08, -0.16), Vector3(0, 1.3, 0)],
+	"hip": ["pelvis", Vector3(-0.1, 0.02, 0.1), Vector3(0, 1.0, 0)],
+	"thigh": ["r_calf", Vector3(-0.03, 0.12, 0.08), Vector3(-0.12, 0.55, 0)],
+}
+
+
+## Where a callout points, in this control's own space.
+func _spot(id: String) -> Vector2:
+	var s: Array = SPOTS[id]
+	var turn := Basis(Vector3.UP, _spin)
+	var p := _rig.bone_at(s[0])
+	if p == Vector3.INF:
+		p = turn * (s[2] as Vector3)
+	return _model_box.position + _cam.unproject_position(p + turn * (s[1] as Vector3))
+
+
+func _draw_lines() -> void:
+	if _rig == null or not _rig.is_inside_tree():
+		return
+	for c in _calls.get_children():
+		var from := _calls.position + (c as Control).position + Vector2((c as Control).size.x, (c as Control).size.y * 0.5)
+		var to := from.lerp(_spot(String(c.get_meta("spot"))), smoothstep(0.0, 1.0, _in))
+		_lines.draw_line(from, to, Color(UITheme.LINE, 0.9), 1.6, true)
+		_lines.draw_circle(to, 4.5, UITheme.LINE)
+
+
+# ================================================================ the pane
+
+func _fill_head() -> void:
+	for c in _head.get_children():
+		_head.remove_child(c)
+		c.queue_free()
+	var t := _t
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_head.add_child(top)
+	var nm := UITheme.title(String(t.name), 32)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(nm)
-	var x := UITheme.button("✕", close)
-	x.set_meta("help", "Back to the roster. Esc does the same.")
-	top.add_child(x)
-	var sub := []
-	if String(t.get("num", "")) != "":
-		sub.append(String(t.num))
-	if e.get("squad", "") != "":
-		sub.append(String(e.squad))
-	if not e.get("army", {}).is_empty():
-		sub.append(String(e.army.name))
-	if not sub.is_empty():
-		_info.add_child(UITheme.label("  ·  ".join(sub), 13, UITheme.MUTED))
+	if Ranks.icon(String(t.rank)) != null:
+		top.add_child(Ranks.badge(String(t.rank), 32))
+	var cls := String(Classes.info(Classes.of(t)).name)
+	var r := Ranks.info(t.rank)
+	_head.add_child(UITheme.label("%s, %s" % [String(r.n), cls.to_lower() if not cls in ["ARC", "ARF", "BARC"] else cls], 16, UITheme.MUTED))
 	if t.has("fell"):
-		_info.add_child(UITheme.label("KILLED IN ACTION  ·  %s" % t.fell.p, 16, UITheme.ACCENT))
-	elif t.get("in_infirmary", false):
-		_info.add_child(UITheme.label("In the infirmary, mending", 14, Color("6fd18b")))
-	elif t.get("wounded", false):
-		_info.add_child(UITheme.label("Wounded: get him to an Infirmary or a med bay", 14, UITheme.ACCENT))
+		_head.add_child(UITheme.label("Killed in action at %s" % t.fell.p, 16, UITheme.ACCENT))
+	else:
+		var hp := HBoxContainer.new()
+		hp.add_theme_constant_override("separation", 8)
+		_head.add_child(hp)
+		var most := health_of(t)
+		var hurt: bool = t.get("wounded", false)
+		hp.add_child(UITheme.label("Health", 15))
+		hp.add_child(UITheme.pips(ceili(most * 0.5) if hurt else most, most, 13))
+		if t.get("in_infirmary", false):
+			_head.add_child(UITheme.label("Mending in the infirmary", 14, UITheme.GREEN))
+		elif hurt:
+			_head.add_child(UITheme.label("Wounded. Needs an infirmary or a med bay", 14, UITheme.ACCENT))
+	for c in _tab_row.get_children():
+		_tab_row.remove_child(c)
+		c.queue_free()
+	var ready := Classes.unspent(t) if not t.has("fell") else 0
+	for tb in TABS:
+		if tb[0] == "kit" and not _can_dress():
+			continue
+		if tb[0] == "perks" and (t.get("hero", false) or t.get("droid", false)):
+			continue
+		var text := String(tb[1])
+		var b := UITheme.button(text, func():
+			_tab = tb[0]
+			_scroll.scroll_vertical = 0
+			_fill_head()
+			_fill_tab())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UITheme.tab_style(b, _tab == tb[0])
+		if tb[0] == "perks" and ready > 0 and _tab != "perks":
+			b.text = "Perks: %d" % ready
+			b.add_theme_color_override("font_color", UITheme.GOLD)
+		_tab_row.add_child(b)
+	if ready > 0 and _tab == "record":
+		var go := UITheme.call_to(UITheme.icon_button("star", "Pick a perk", func():
+			_tab = "perks"
+			_fill_head()
+			_fill_tab()))
+		go.custom_minimum_size.y = 44
+		go.set_meta("help", "He has earned a perk. Pick it on his perk tree.")
+		_head.add_child(go)
 
-	# Rank now and next.
-	var ranks := HBoxContainer.new()
-	ranks.add_theme_constant_override("separation", 12)
-	_info.add_child(ranks)
-	ranks.add_child(_stat("RANK", String(r.n), Color(r.c) if t.rank != "private" else UITheme.TEXT,
-		"His rank now. Promotions come from battle experience.", String(t.rank)))
+
+## How much he can take in a ground battle (as Battle._make_unit counts it).
+static func health_of(t: Dictionary) -> int:
+	var hp := 5 + int(Game.rank_info(t.rank).hp) + int(t.get("armour", 0))
+	if Classes.of(t) in ["arc", "commando"]:
+		hp += 2
+	if Classes.owned(t).has("inf_drilled"):
+		hp += 1
+	return hp
+
+
+func _fill_tab() -> void:
+	for c in _info.get_children():
+		_info.remove_child(c)
+		c.queue_free()
+	if (_tab == "kit" and not _can_dress()) or (_tab == "perks" and (_t.get("hero", false) or _t.get("droid", false))):
+		_tab = "record"
+	match _tab:
+		"perks":
+			_fill_perks()
+		"kit":
+			_fill_kit()
+		"notes":
+			_fill_notes()
+		_:
+			_fill_record()
+
+
+func _fill_record() -> void:
+	var t := _t
 	var nx: Array = Game.next_rank(t) if not t.has("fell") else []
-	var nbox := _stat("NEXT RANK", String(Ranks.info(nx[0]).n) if not nx.is_empty() else "Top of the ladder", UITheme.GOLD,
-		"Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid. Copy promotions into your tracker from the Promotions tab.",
-		String(nx[0]) if not nx.is_empty() else "")
 	if not nx.is_empty():
-		var b := UITheme.bar("gold", 12)
+		var row := HBoxContainer.new()
+		row.set_meta("help", "Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid.")
+		_info.add_child(row)
+		var l := UITheme.label("Next: %s" % String(Ranks.info(nx[0]).n), 15)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		row.add_child(UITheme.label("%d of %d XP" % [nx[1], nx[2]], 15, UITheme.MUTED))
+		var b := UITheme.bar("blue", 8)
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		nbox.get_child(0).add_child(b)
-		nbox.get_child(0).add_child(UITheme.label("XP %d / %d" % [nx[1], nx[2]], 11, UITheme.MUTED))
-	ranks.add_child(nbox)
-	# Role.
-	var role := String(t.get("role", ""))
-	var ci := Classes.info(Classes.of(t))
-	var rbox := _stat("CLASS", String(ci.name), Color(ci.col),
-		"His class, from his role in your tracker (no role = Infantry). See Armoury > Classes for every perk tree.")
-	if role != "" and role.to_lower() != String(ci.name).to_lower():
-		rbox.get_child(0).add_child(UITheme.label(role, 11, UITheme.MUTED))
-	ranks.add_child(rbox)
-
-	# Class and perk tree (Casper, round 15): one perk per rank.
-	if not t.get("hero", false) and not t.get("droid", false):
-		_info.add_child(_heading("CLASS & PERKS"))
-		_info.add_child(_class_section(e))
-
-	# Bodygroups, like inspecting a clone in Garry's Mod (Casper).
-	if TrooperRig.look_for(t).begins_with("clone_unassigned") and not t.has("fell"):
-		_info.add_child(_heading("ARMOUR & BODYGROUPS"))
-		_info.add_child(_bodygroups(t))
-
-	# His story: the battles he's fought, then your notes.
-	_info.add_child(_heading("SERVICE RECORD"))
+		_info.add_child(b)
+	var where := []
+	if String(t.get("num", "")) != "":
+		where.append(String(t.num))
+	if String(_e.get("squad", "")) != "":
+		where.append(String(_e.squad))
+	if not _e.get("army", {}).is_empty():
+		where.append(String(_e.army.name))
+	if not where.is_empty():
+		_info.add_child(UITheme.label("  ·  ".join(where), 14, UITheme.MUTED, true))
 	var hist: Array = t.get("battles", [])
-	_info.add_child(UITheme.label(_summary(t, hist), 15, UITheme.TEXT, true))
+	_info.add_child(UITheme.label(_summary(t, hist), 16, UITheme.TEXT, true))
 	for i in range(hist.size() - 1, maxi(-1, hist.size() - 13), -1):
 		var h: Dictionary = hist[i]
 		var bits := ["Victory" if h.won else "Defeat"]
 		if int(h.get("kills", 0)) > 0:
 			bits.append("%d droid%s down" % [h.kills, "" if int(h.kills) == 1 else "s"])
 		if h.get("kia", false):
-			bits.append("[color=#e05a5a]killed in action[/color]")
+			bits.append("[color=#ff7d6e]killed in action[/color]")
 		elif h.get("hurt", false):
-			bits.append("[color=#e9b824]wounded[/color]")
+			bits.append("[color=#ff7d6e]wounded[/color]")
 		var line := RichTextLabel.new()
 		line.bbcode_enabled = true
 		line.fit_content = true
 		line.scroll_active = false
-		line.add_theme_font_size_override("normal_font_size", 14)
-		line.add_theme_font_size_override("bold_font_size", 14)
-		line.text = "[color=#4f9ae8]▸[/color] [b]%s[/b]  ·  %s  [color=#8d9bb0]%s[/color]" % [h.p, ", ".join(bits), _ago(float(h.get("at", 0.0)))]
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_font_size_override("normal_font_size", 15)
+		line.add_theme_font_size_override("bold_font_size", 15)
+		line.text = "[b]%s[/b]\n%s  [color=#8fb9d6]%s[/color]" % [h.p, ", ".join(bits), _ago(float(h.get("at", 0.0)))]
 		_info.add_child(line)
-	_info.add_child(_heading("YOUR NOTES"))
+
+
+func _fill_perks() -> void:
+	var t := _t
+	var cls := Classes.of(t)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_info.add_child(row)
+	var nm := UITheme.title(String(Classes.info(cls).name), 20)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if Classes.can_pick(t):
+		# Clones without a tracker role: choose their class here.
+		var pick := func(step: int):
+			var i := Classes.READY.find(Classes.of(t))
+			t.cls = Classes.READY[wrapi(i + step, 0, Classes.READY.size())]
+			Game.queue_save()
+			refresh()
+			changed.emit()
+		var help := "Change his class. Perks belong to a class: switching keeps them for if he switches back."
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for it in [["left", -1], ["", 0], ["right", 1]]:
+			if it[0] == "":
+				row.add_child(nm)
+				continue
+			var b := UITheme.icon_button(it[0], "", pick.bind(it[1]), 16)
+			b.set_meta("help", help)
+			row.add_child(b)
+	else:
+		row.add_child(nm)
+	var n := Classes.unspent(t)
+	var note := "%d perk%s ready. Click to unlock." % [n, "" if n == 1 else "s"] if n > 0 \
+		else ("Next perk at %s" % String(Ranks.info(Classes.PERK_RANKS[Classes.owned(t).size()]).n).to_lower() if Classes.is_ready(cls) and Classes.owned(t).size() < 3 and not t.has("fell") else "")
+	if note != "":
+		_info.add_child(UITheme.label(note, 15, UITheme.GOLD if n > 0 else UITheme.MUTED))
+	var tree := PerkTree.make(cls, t, true, true)
+	tree.unlocked.connect(func(_i):
+		refresh()
+		changed.emit())
+	_info.add_child(tree)
+
+
+func _fill_notes() -> void:
+	_info.add_child(UITheme.label("Your own backstory for him. Saved with your campaign.", 14, UITheme.MUTED, true))
 	var notes := TextEdit.new()
-	notes.custom_minimum_size = Vector2(0, 110)
+	notes.custom_minimum_size = Vector2(0, 280)
 	notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	notes.placeholder_text = "Write his backstory here: where he came from, what he's like, the nickname the squad gave him..."
-	notes.text = String(t.get("notes", ""))
-	notes.add_theme_font_size_override("font_size", 14)
-	notes.set_meta("help", "Your own backstory for this clone. Saved with your campaign.")
+	notes.placeholder_text = "Where he came from, what he's like, the nickname the squad gave him..."
+	notes.text = String(_t.get("notes", ""))
+	notes.add_theme_font_size_override("font_size", 16)
+	var t := _t
 	notes.text_changed.connect(func():
 		t.notes = notes.text
 		Game.queue_save())
 	_info.add_child(notes)
 
 
-func _bodygroups(t: Dictionary) -> Control:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	col.set_meta("help", "Change his kit, like the bodygroups in Garry's Mod. Armour picks the model (Auto follows his class); the parts after it are what that model has. Sergeants and up get officer gear by rank. Saved with your campaign; he wears it in battle too.")
-	_fill_bodygroups(col, t)
-	return col
+# ================================================================ the kit
 
-
-## One row: a label, then whatever goes after it.
-func _body_row(col: Control, text: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	col.add_child(row)
-	var l := UITheme.label(text, 13, UITheme.MUTED)
-	l.custom_minimum_size.x = 92
-	row.add_child(l)
-	return row
-
-
-## A "◀ value ▶" cycler through a list of [value, label].
-func _body_cycler(col: Control, t: Dictionary, text: String, key: String, list: Array) -> void:
-	var row := _body_row(col, text)
-	var cyc := func(step: int):
-		var cur = Bodygroups.of(t)[key] if key != "armour" else String(t.get("body", {}).get("armour", ""))
-		var i := 0
-		for k in list.size():
-			if list[k][0] == cur:
-				i = k
-		_set_body(t, key, list[(i + step + list.size()) % list.size()][0], col)
-	row.add_child(UITheme.button("◀", cyc.bind(-1)))
-	var v := UITheme.label("", 14, UITheme.TEXT)
-	v.custom_minimum_size.x = 150 if key == "armour" else 110
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.set_meta("list", [key, list])
-	row.add_child(v)
-	row.add_child(UITheme.button("▶", cyc.bind(1)))
-
-
-func _fill_bodygroups(col: Control, t: Dictionary) -> void:
-	for c in col.get_children():
-		c.queue_free()
+## Every part his armour has, like the bodygroups in Garry's Mod (Casper).
+func _fill_kit() -> void:
+	var t := _t
 	var kit := Bodygroups.kit_of(t)
 	var parts := Bodygroups.parts(kit)
-	# Armour: the kit's model (Auto = the one his class wears).
-	var auto_kit := Bodygroups.auto_kit(t)
-	var all := Bodygroups.kits()
-	var kits := [["", "Auto: " + String(all[auto_kit].label)]]
-	for k in all:
-		if all[k].get("pick", true):
-			kits.append([k, String(all[k].label)])
-	_body_cycler(col, t, "Armour", "armour", kits)
+	var cur := Bodygroups.of(t)
+	_cycler("Armour", "armour", _kits())
 	if not kit.begins_with("hc_"):
-		_body_cycler(col, t, "Markings" if not Bodygroups.has_paints(kit) else "Paint", "marks", Bodygroups.marks_list(kit, t))
-	# Choice rows: buttons for each value.
+		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
-	var locked: bool = Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
-	var rows := [] if locked else [["Helmet", "helmet", [["On", true], ["Off", false]]]]
+	var locked := Bodygroups.helmet_locked(t)
+	var rows := [] if locked else [["Helmet", "helmet", [[true, "On"], [false, "Off"]]]]
 	if parts.has("binos"):
-		rows.append(["Binoculars", "binos", [["None", "none"], ["Down", "down"], ["Up", "up"]]])
+		rows.append(["Binoculars", "binos", [["none", "None"], ["down", "Down"], ["up", "Up"]]])
 	if parts.has("range"):
-		rows.append(["Rangefinder", "range", [["None", "none"], ["Up", "up"], ["Down", "down"]]])
+		rows.append(["Rangefinder", "range", [["none", "None"], ["up", "Up"], ["down", "Down"]]])
 	for key in ["shoulder", "back"]:
 		if parts.has(key):
-			var opts := []
-			for v in parts[key]:
-				opts.append([String(Bodygroups.VALUE_LABELS.get(v, v)), v])
-			rows.append([String(Bodygroups.LABELS[key]), key, opts])
+			rows.append(["Pauldron" if key == "shoulder" else "Backpack", key, _values(parts[key])])
 	for r in rows:
-		var row := _body_row(col, String(r[0]))
+		var flow := _flow(String(r[0]))
 		for opt in r[2]:
-			var b := UITheme.button(String(opt[0]), func(): _set_body(t, String(r[1]), opt[1], col))
-			b.set_meta("opt", [r[1], opt[1]])
-			row.add_child(b)
-	# On/off parts, three to a line.
+			flow.add_child(_choice(String(opt[1]), cur[r[1]] == opt[0], _set_body.bind(r[1], opt[0])))
 	var toggles := []
 	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch", "clip", "sash"]:
 		if parts.has(key):
 			toggles.append(key)
 	if not toggles.is_empty():
-		var row := _body_row(col, "Gear")
-		row.get_child(0).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.get_child(0).custom_minimum_size.y = 34
-		row.get_child(0).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var grid := GridContainer.new()
-		grid.columns = 3
-		grid.add_theme_constant_override("h_separation", 6)
-		grid.add_theme_constant_override("v_separation", 4)
-		row.add_child(grid)
+		var flow := _flow("Gear")
 		for key in toggles:
-			var b := UITheme.button(String(Bodygroups.LABELS[key]), func(): _set_body(t, key, not Bodygroups.of(t)[key], col))
-			b.set_meta("opt", [key, true])
-			grid.add_child(b)
-	# Haircut and facial hair: arrows through the list (helmet off to see them).
-	# The ARC kit only has the regulation cut and no facial hair.
-	var arc := Bodygroups.base_kit(kit) == "arc"
-	var hair: Array = Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]]
+			flow.add_child(_choice(String(Bodygroups.LABELS[key]), bool(cur[key]), _set_body.bind(key, not bool(cur[key]))))
+	# Haircut and facial hair (helmet off to see them). The ARC kit only has
+	# the regulation cut and no facial hair.
 	if not locked:
-		_body_cycler(col, t, "Hair", "hair", hair)
+		var arc := Bodygroups.base_kit(kit) == "arc"
+		_cycler("Hair", "hair", Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]])
 		if not arc:
-			_body_cycler(col, t, "Facial hair", "face", Bodygroups.FACE)
-	var reset := UITheme.button("RESET TO HIS RANK'S KIT", func():
+			_cycler("Facial hair", "face", Bodygroups.FACE)
+	var reset := UITheme.button("Reset to his rank's kit", func():
 		var keep := {}
 		for k in ["hair", "face"]:
 			if t.get("body", {}).has(k):
@@ -377,14 +572,64 @@ func _fill_bodygroups(col: Control, t: Dictionary) -> void:
 		t.body = keep
 		t.erase("kit")
 		Game.queue_save()
-		_swap_model()
-		_fill_bodygroups(col, t))
+		_dressed())
 	reset.set_meta("help", "Back to the parts his class and rank give him (keeps his haircut). Promotions add officer gear automatically.")
-	col.add_child(reset)
-	_refresh_bodygroups(col, t)
+	_info.add_child(reset)
 
 
-func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
+func _row(text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_info.add_child(row)
+	var l := UITheme.label(text, 15, UITheme.MUTED)
+	l.custom_minimum_size = Vector2(88, 34)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(l)
+	return row
+
+
+func _flow(text: String) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 5)
+	_row(text).add_child(flow)
+	return flow
+
+
+func _choice(text: String, on: bool, on_press: Callable) -> Button:
+	var b := UITheme.button(text, on_press)
+	b.add_theme_font_size_override("font_size", 14)
+	UITheme.tab_style(b, on)
+	if not on:
+		b.add_theme_color_override("font_color", UITheme.TEXT)
+	return b
+
+
+func _cycler(text: String, key: String, list: Array) -> void:
+	var row := _row(text)
+	row.add_child(UITheme.icon_button("left", "", _step.bind(key, list, -1), 14))
+	var v := UITheme.title(_name_in(key, list), 16)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	v.clip_text = true
+	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(v)
+	row.add_child(UITheme.icon_button("right", "", _step.bind(key, list, 1), 14))
+
+
+func _dressed() -> void:
+	_swap_model()
+	_fill_calls()
+	if _tab == "kit":
+		_fill_tab()
+	changed.emit()
+
+
+func _set_body(key: String, value) -> void:
+	var t := _t
 	# Only the parts he changed are saved; the rest follow his class and rank.
 	var body: Dictionary = t.get("body", {}).duplicate()
 	body.erase("pack")   # older saves: backpack yes/no (now "back")
@@ -409,41 +654,10 @@ func _set_body(t: Dictionary, key: String, value, col: Control) -> void:
 	t.body = body
 	t.erase("kit")
 	Game.queue_save()
-	_swap_model()
-	if key == "armour":
-		_fill_bodygroups(col, t)
-	else:
-		_refresh_bodygroups(col, t)
+	_dressed()
 
 
-func _refresh_bodygroups(col: Control, t: Dictionary) -> void:
-	var cur := Bodygroups.of(t)
-	for b in col.find_children("*", "Button", true, false):
-		if not b.has_meta("opt"):
-			continue
-		var o: Array = b.get_meta("opt")
-		var on: bool = cur[o[0]] == o[1]
-		b.add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
-		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.12), 8) if on else UITheme.btn_box(8))
-	for l in col.find_children("*", "Label", true, false):
-		if not l.has_meta("list"):
-			continue
-		var m: Array = l.get_meta("list")
-		var v = cur[m[0]] if m[0] != "armour" else String(t.get("body", {}).get("armour", ""))
-		for e in m[1]:
-			if e[0] == v:
-				l.text = String(e[1])
-
-
-## Rebuild the 3D model after a bodygroup change, keeping how he's turned.
-func _swap_model() -> void:
-	if _rig:
-		_rig.queue_free()
-	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
-	_rig.rotation.y = _spin
-	_view.add_child(_rig)
-	Sfx.play("text_blip")
-
+# ================================================================ his story
 
 ## The story his record tells, in a sentence or two.
 func _summary(t: Dictionary, hist: Array) -> String:
@@ -484,122 +698,3 @@ func _ago(at: float) -> String:
 	if d < 86400.0:
 		return "%d h ago" % int(d / 3600.0)
 	return "%d days ago" % int(d / 86400.0)
-
-
-func _class_section(e: Dictionary) -> Control:
-	var t: Dictionary = e.t
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	var cls := Classes.of(t)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	col.add_child(row)
-	if Classes.can_pick(t):
-		# Clones without a tracker role: choose their class here.
-		var pick := func(step: int):
-			var i := Classes.READY.find(Classes.of(t))
-			t.cls = Classes.READY[wrapi(i + step, 0, Classes.READY.size())]
-			Sfx.play("ui_click")
-			Game.queue_save()
-			_fill(e)
-		var l := UITheme.button("◀", func(): pick.call(-1))
-		l.set_meta("help", "Change his class. Perks belong to a class: switching keeps them for if he switches back.")
-		row.add_child(l)
-		var nm := UITheme.label(String(Classes.info(cls).name).to_upper(), 17, Color(Classes.info(cls).col))
-		nm.custom_minimum_size.x = 170
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(nm)
-		var r := UITheme.button("▶", func(): pick.call(1))
-		r.set_meta("help", l.get_meta("help"))
-		row.add_child(r)
-	else:
-		row.add_child(UITheme.label(String(Classes.info(cls).name).to_upper(), 17, Color(Classes.info(cls).col)))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
-	var n := Classes.unspent(t)
-	var note := "%d perk%s ready to unlock" % [n, "" if n == 1 else "s"] if n > 0 \
-		else ("Next perk at %s" % Ranks.info(Classes.PERK_RANKS[Classes.owned(t).size()]).n if Classes.is_ready(cls) and Classes.owned(t).size() < 3 and not t.has("fell") else "")
-	row.add_child(UITheme.label(note, 13, UITheme.GOLD if n > 0 else UITheme.MUTED))
-	var tree := PerkTree.make(cls, t, false)
-	tree.unlocked.connect(func(_i): _fill(e))
-	col.add_child(tree)
-	return col
-
-
-func _heading(text: String) -> Control:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 2)
-	var l := UITheme.label(text, 15, UITheme.BLUE)
-	l.add_theme_font_override("font", UITheme.kfont())
-	col.add_child(l)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.LINE, 0.5)
-	rule.custom_minimum_size = Vector2(0, 1)
-	col.add_child(rule)
-	return col
-
-
-## The biggest font size (max..min) at which the label's text fits its
-## width. Still too long at min (Warrant Officer on a small screen): split
-## onto two lines. Only the text and font size change, never the width
-## (clip_text), so this can't feed back into another resize.
-static func _fit_font(l: Label, max_px: int, min_px: int) -> void:
-	if l.size.x <= 0.0:
-		return
-	var full := String(l.get_meta("full", l.text))
-	l.set_meta("full", full)
-	var f := l.get_theme_font("font")
-	var widest := func(text: String, px: int) -> float:
-		var w := 0.0
-		for line in text.split("\n"):
-			w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
-		return w
-	var text := full
-	var fs := max_px
-	while fs > min_px and widest.call(text, fs) > l.size.x:
-		fs -= 1
-	if widest.call(text, fs) > l.size.x and full.contains(" "):
-		# Two lines, split at the space nearest the middle.
-		var best := -1
-		for i in full.length():
-			if full[i] == " " and (best < 0 or absi(i - full.length() / 2) < absi(best - full.length() / 2)):
-				best = i
-		text = full.substr(0, best) + "\n" + full.substr(best + 1)
-		fs = max_px
-		while fs > min_px and widest.call(text, fs) > l.size.x:
-			fs -= 1
-	if l.text != text:
-		l.text = text
-	if l.get_theme_font_size("font_size") != fs:
-		l.add_theme_font_size_override("font_size", fs)
-
-
-func _stat(title: String, value: String, col: Color, help: String, rank := "") -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.07, 0.13, 0.9), Color(UITheme.LINE, 0.5), 5, 10))
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.set_meta("help", help)
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override("separation", 2)
-	p.add_child(c)
-	c.add_child(UITheme.label(title, 11, UITheme.MUTED))
-	var v := UITheme.label(value, 19, col)
-	v.add_theme_font_override("font", UITheme.kfont())
-	v.clip_text = true
-	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	v.tooltip_text = value
-	# Long names shrink to fit their card instead of getting cut off (v0.21).
-	v.resized.connect(func(): _fit_font(v, 19, 13))
-	# Rank cards get the tracker's insignia beside the name (Casper, v0.21).
-	if rank != "" and Ranks.icon(rank) != null:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		c.add_child(row)
-		row.add_child(Ranks.badge(rank, 26))
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(v)
-	else:
-		c.add_child(v)
-	return p

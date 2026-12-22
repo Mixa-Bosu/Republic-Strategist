@@ -24,7 +24,7 @@ func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(UITheme.BG, 0.985)
+	bg.color = Color(UITheme.BG, 0.9)
 	UITheme.fill(bg)
 	add_child(bg)
 
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 26)
 	root.add_child(head)
-	head.add_child(UITheme.label("ARMY", 34, UITheme.ORANGE))
+	head.add_child(UITheme.label("Army", 34, UITheme.ORANGE))
 	for k in [["oob", "Order of battle"], ["ships", "Ships"], ["armoury", "Armoury"], ["promos", "Promotions"]]:
 		var b := UITheme.button(k[1], _select.bind(k[0]))
 		b.flat = true
@@ -62,7 +62,7 @@ func _ready() -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(_body)
-	root.add_child(UITheme.label("ESC  BACK", 13, UITheme.MUTED))
+	root.add_child(UITheme.label("Esc  back", 13, UITheme.MUTED))
 	Game.changed.connect(func():
 		if visible:
 			_rebuild())
@@ -185,9 +185,9 @@ func _army_block(a: Dictionary) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	col.add_child(head)
-	var kind: String = {"venator": "VENATOR", "mixoo": "FRIGATE", "frigate": "FRIGATE"}.get(a.get("ship", ""), "GARRISON")
+	var kind: String = {"venator": "Venator", "mixoo": "Frigate", "frigate": "Frigate"}.get(a.get("ship", ""), "Garrison")
 	head.add_child(UITheme.label(kind, 13, UITheme.ORANGE))
-	head.add_child(UITheme.label(String(a.name).to_upper(), 20, UITheme.TEXT))
+	head.add_child(UITheme.label(String(a.name), 20, UITheme.TEXT))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
@@ -220,7 +220,7 @@ func _squad_row(sq: Dictionary) -> Control:
 	name_row.add_child(UITheme.label(sq.name, 17, UITheme.TEXT))
 	var ph: String = sq.get("phase", "")
 	if ph != "":
-		name_row.add_child(_badge("PHASE " + ("I" if ph == "p1" else "II"), UITheme.MUTED))
+		name_row.add_child(_badge("Phase " + ("I" if ph == "p1" else "II"), UITheme.MUTED))
 	if not co.is_empty():
 		var r := Ranks.info(co.rank)
 		var lead := "Commanding officer: %s" % co.name if co.get("hero", false) else "Commanding officer: %s %s" % [r.n, co.name] if co.rank != "private" else "Acting commanding officer: %s" % co.name
@@ -245,8 +245,8 @@ func _inbound_block() -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	col.add_child(head)
-	head.add_child(UITheme.label("DOCKS", 13, UITheme.ORANGE))
-	head.add_child(UITheme.label("INBOUND", 20, UITheme.TEXT))
+	head.add_child(UITheme.label("Docks", 13, UITheme.ORANGE))
+	head.add_child(UITheme.label("Inbound", 20, UITheme.TEXT))
 	var docks := Game.dock_count()
 	var any := false
 	for pid in Game.planets:
@@ -342,7 +342,7 @@ func _card(e: Dictionary) -> Control:
 	frame.add_child(pic)
 	if t.get("wounded", false):
 		pic.modulate = Color(1, 0.6, 0.6)
-		var tag := _badge("WOUNDED", UITheme.ACCENT)
+		var tag := _badge("Wounded", UITheme.ACCENT)
 		tag.position = Vector2(4, 4)
 		frame.add_child(tag)
 	if t.rank != "private":

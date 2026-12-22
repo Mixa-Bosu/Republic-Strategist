@@ -1,30 +1,37 @@
 class_name HelpLibrary
 extends Control
 ## The ? help library (Casper, round 18): pick a topic on the left, read how
-## it works on the right. Opened from the ? button at the top left.
+## it works on the right. Opened from the ? button at the holotable
+## or Help in the Esc menu.
 
 const TOPICS := [
 	["The first mission", "The Bastion, the outpost, the call for help, your first space battle", [
 		"Every campaign opens with your story: a High Command general, a Separatist cell, the chip they put in your head, and the 77th Expeditionary Fleet's rescue. High Command calls you on the Mixoo-1's holotable, and then you're aboard the Venator Bastion: walk around, talk to the crew, and tell Commander Minks when you're ready to begin. The war's clock doesn't start until the opening is over: no credit drops, no Separatist moves, and your ships stay where they are.",
 		"[b]The Bastion is lost[/b] to sabotage, and the Mixoo-1 comes down on Anaxes with what is left of Dawnbreaker Company and no fuel.",
-		"[b]The outpost[/b] is the ground tutorial. After it the hub shows a [b]First mission[/b] checklist in the top left, with a button on each open step: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte Chime call the Republic on the outpost's comms tower. It's one call: the droids trace it and the tower burns.",
-		"[b]Help arrives[/b] three turns later: a supply shuttle slips through the blockade with fuel, supplies and two of the 77th's troopers, Pte Halves and Pte Dumpling (in a tracker campaign, a detachment of your own clones), then leaves. The Venator Steadfast waits at the edge of the system. Press NEXT TURN if you don't want to wait.",
+		"[b]The outpost[/b] is the ground tutorial. After it the hub shows your next step in the bottom left corner, and the holotable shows the same line with a button: hear what Lt. Rook found, build on the outpost's pad (Open planet), then have Pte Chime call the Republic on the outpost's comms tower. It's one call: the droids trace it and the tower burns.",
+		"[b]Help arrives[/b] three turns later: a supply shuttle slips through the blockade with fuel, supplies and two of the 77th's troopers, Pte Halves and Pte Dumpling (in a tracker campaign, a detachment of your own clones), then leaves. The Venator Steadfast waits at the edge of the system. Press Next turn if you don't want to wait.",
 		"[b]Taking back the sky[/b]: talk to Sgt Hunker and the Mixoo-1 goes up to meet the Steadfast. He talks you through your first space battle, one tip at a time. Do what a tip says or press Got it for the next one. It runs ten times faster than a real space battle, so it is over in about five minutes, and your ships can't be lost in it.",
-		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from the Prizes button with a detachment, let Hunker roll it, or strip her.",
+		"[b]Your first boarding[/b]: the fight always leaves their frigate crippled. Board her from Hunker's call on the comlink with a detachment, let Hunker roll it, or strip her.",
 		"[b]Holding Anaxes[/b]: then the Separatists notice. A fleet gathers at their nearest world and comes back for Anaxes in four turns. Build something in Anaxes' orbit slots (satellites, a minefield) and look over its defence plan, then hold the orbit with Hunker's tips on screen. Once they're beaten, Anaxes is free and the war begins.",
 	]],
 	["The chip and the hunt", "Cider's full scan, patrols, the lead", [
-		"Once the war begins, the top-left checklist follows the chip story. First [b]Cider's full scan[/b]: talk to him and the Mixoo-1's med bay takes every watt she has for two turns. She can't leave her world and her med bay heals nobody else until it's done.",
-		"Then Commander Minks wants [b]patrols[/b] asking about the logo, and the checklist asks for a patrol on Anaxes, a visit or campaign from Chime's office, a building, two more worlds and twelve turns of patrolling. When it's all done, a lead comes in. The story stops there for now.",
+		"Once the war begins, the line in the bottom left corner follows the chip story. First [b]Cider's full scan[/b]: talk to him and the Mixoo-1's med bay takes every watt she has for two turns. She can't leave her world and her med bay heals nobody else until it's done.",
+		"Then Commander Minks wants [b]patrols[/b] asking about the logo, and he asks for a patrol on Anaxes, a visit or campaign from Chime's office, a building, two more worlds and twelve turns of patrolling. When it's all done, a lead comes in. The story stops there for now.",
 		"[b]Patrols[/b]: open a world you hold and pick the Patrol tab. One detachment at that world walks its streets, and only one per world. On an unhappy world it stops some of the sabotage, theft and protests before they start, and nobody hires droid mercenaries under its nose. The people warm to it, up to Friendly. If droids land there, the patrol is first on the field (you can still send someone else).",
 		"[b]Military Police[/b] are best at it: each fit MP catches more trouble and wins the people over faster, and their perks make them tougher when defending. Stand a patrol down from the same tab: it stays in the world's garrison, or goes back aboard a ship there.",
 	]],
 	["Side stories", "Hunker's Emberwake, Soi's 496th", [
-		"Once the hunt for the logo is under way, two of your crew bring you stories of their own. They show on the top-left checklist under the chip story's lines.",
-		"[b]Hunker's Emberwake[/b]: when Chime's long-range array is online, it picks up news of a stolen Venator flying for the Separatists in Republic colours. Bring a fleet to the world she guards, behind their lines, and win the fight in orbit. She never runs, and she's always left adrift. Then board her from the Prizes board and try to catch her captain. Nobody strips her. Taken, she joins the 77th, badly hurt.",
-		"[b]Soi's 496th[/b]: his old brothers are pinned down on Mygeeto. Fly a ship with a detachment there. In its orders, RELIEVE sends that detachment down beside three of the 496th, with no space battle. Win, and the 496th send you intel on a Separatist world every few turns. Lose, and the men who went down are wounded; you can try again.",
+		"Once the hunt for the logo is under way, two of your crew bring you stories of their own. Your next step in the bottom left corner names them too.",
+		"[b]Hunker's Emberwake[/b]: when Chime's long-range array is online, it picks up news of a stolen Venator flying for the Separatists in Republic colours. Bring a fleet to the world she guards, behind their lines, and win the fight in orbit. She never runs, and she's always left adrift. Then board her from Hunker's call and try to catch her captain. Nobody strips her. Taken, she joins the 77th, badly hurt.",
+		"[b]Soi's 496th[/b]: his old brothers are pinned down on Mygeeto. Fly a ship with a detachment there. In its orders, Relieve sends that detachment down beside three of the 496th, with no space battle. Win, and the 496th send you intel on a Separatist world every few turns. Lose, and the men who went down are wounded; you can try again.",
 	]],
-	["Getting around", "Moving the camera and your ships", [
+	["Around the ship", "Rooms, the comlink, who does what", [
+		"You walk the Mixoo-1 on foot: [b]WASD[/b] to walk, the mouse to look, [b]E[/b] to use or talk, [b]F[/b] for the job of the man in front of you, [b]Esc[/b] for the menu. Tags show who and what is in front of you. An [b]amber[/b] tag needs you.",
+		"[b]Every menu lives in a room.[/b] War room: the holotable (map, orders, High Command), Pte Vale's research and Pte Chime's holonet office. Lockers: the Armoury. Hangar: your ships, the dock, the gunship's teams, supplies and the brig, all at the deck console. Reactor room: ship power and modules. Bunks: crew records with Capt Uro. Cockpit: Sgt Hunker and the space battles. Medbay: Cider and the wounded.",
+		"[b]Tab opens your comlink[/b]: a plan of the ship. A number on a room means something waits there. Click a room and you're there, no walking needed. Calls that can't wait (Hunker's, a crippled ship, High Command) can be answered from the comlink itself.",
+		"A right click frees the mouse while you walk, another takes it back.",
+	]],
+	["The holotable", "Moving the camera and your ships", [
 		"[b]Camera[/b]: WASD or middle-drag to pan. Right-drag or Q/E to turn. Mouse wheel to zoom. Galaxy zooms out to everything, Focus brings you home.",
 		"[b]Moving a ship[/b]: click your ship, then click any world to set a course. The ETA shows on the toast. Click empty space or right-click to let go.",
 		"Ships fly a few turns per hyperlane, on the war's clock. Hostile space is slower, and a ship loaded with modules may get stopped and searched on the way.",
@@ -41,7 +48,7 @@ const TOPICS := [
 		"Every side has worlds its war depends on. For the Republic that's [b]Kamino[/b] (clone production) and [b]Coruscant[/b] (the Senate).",
 		"The Separatists have three: [b]Geonosis[/b] (droid foundries), [b]Raxus[/b] (their Parliament) and [b]Muunilinst[/b] (the Banking Clan's vaults). Take all three to win the war.",
 		"Each one you take hurts them: without Geonosis droid squads cost them half as much again, without Raxus their offensives come a third less often, and without Muunilinst their income drops by a quarter.",
-		"The hexagon and number in the war strip is how many they still hold. Hover it for the list, and click a world there to find it on the map.",
+		"The hexagon and number in the strip over the map is how many they still hold. Hover it for the list, and click a world there to find it on the map.",
 	]],
 	["Transmissions and intel", "Your team on the radio", [
 		"While you're zoomed in on the holotable, your team radios in at the top of the screen: Commander Minks when a ship arrives, Lt. Rook when droids move, Sgt Hunker when there's a space battle, Cpl Tessek when scouting.",
@@ -49,30 +56,30 @@ const TOPICS := [
 		"[b]Click a transmission[/b] to fly the camera to where it happened. Click it while it's still typing to see the whole line first.",
 		"They also call in the small stuff: new clones at a dock, finished buildings, men back from the infirmary, couriers with ship parts, buildings breaking down.",
 		"[b]Back from being away?[/b] Commander Minks welcomes you back and the team catches you up on the big things that happened, a few lines at a time.",
-		"Everything also lands in the [b]intel console[/b] at the bottom of the side panel, with the time it happened.",
+		"Everything also lands in the [b]comms log[/b] (the book button at the holotable), with the time it happened.",
 	]],
 	["Help everywhere", "Right-click anything", [
 		"Right-click any button, label or picture and it tells you what it does. Most panels also explain themselves when you hover them.",
 	]],
 	["Time and resources", "Resources, the clock and pausing", [
 		"The war has its own clock, and it only moves while you play. Nothing happens while the game is closed, and it waits while a story, a ground battle, a conversation or a full-screen panel is up.",
-		"[b]Turns[/b]: one turn is 10 minutes of war. Every turn ships move along their lanes, sieges tick and the Separatists plan. The clock under the war strip shows the turn, the day and how far into the turn you are.",
+		"[b]Turns[/b]: one turn is 10 minutes of war. Every turn ships move along their lanes, sieges tick and the Separatists plan. The clock in the strip over the map shows the turn, the day and how far into the turn you are.",
 		"[b]Pause any time[/b]: the pause button or [b]Space[/b]. Four speeds (the arrows, or the [b]+[/b] and [b]-[/b] keys). [b]Next turn[/b] runs fast to the next turn and pauses there.",
 		"The war pauses itself when something needs you: a ship waiting for orders, a space battle starting, a hail, a call from Hunker.",
 		"Your worlds pay credits and supplies every 3 turns: that's the [b]Resources in mm:ss[/b] timer. Hover it for everything coming in and going out over the next day: income, High Command's daily supply drop, upkeep, loans and arrivals.",
-		"[b]Saving[/b]: MENU in the top bar saves, loads or leaves. Autosaves every 6 turns and at every story beat (the last three are kept). [b]F5[/b] quicksaves, [b]F9[/b] quickloads. Continue on the title screen picks up the newest save.",
+		"[b]Saving[/b]: the Esc menu saves, loads or leaves. Autosaves every 6 turns and at every story beat (the last three are kept). [b]F5[/b] quicksaves, [b]F9[/b] quickloads. Continue on the title screen picks up the newest save.",
 	]],
 	["Credits and supplies", "Your two currencies", [
 		"[b]Credits[/b] pay for buildings, ships and modules.",
 		"[b]Supplies[/b] keep buildings running. Every building eats a few supplies a day. If you can't pay, buildings wear down and finally break.",
-		"Logistics (top bar) shows upkeep, branded parts, Hutt loans and how each world feels about you (click a world's mood to open Chime's office).",
+		"Supplies (Bell in the hangar, or the deck console) shows upkeep, branded parts, Hutt loans and how each world feels about you (click a world's mood to open Chime's office).",
 	]],
 	["Worlds", "Buildings, reputation and rebels", [
 		"Click one of your worlds and Open planet: each world has building slots (Docks, Infirmaries, defences...).",
 		"Worlds like or dislike you. Liked worlds pay more and send gifts. Hated ones protest, sabotage, and may hire droids. Winning them over is Chime's job: see Chime's holonet office.",
 	]],
 	["Chime's holonet office", "Reputation, propaganda and outreach", [
-		"Pte Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Logistics, the Senate number on the top bar, or by talking to him in the hub.",
+		"Pte Chime runs the company's holonet desk. Open his office from the planet panel ([b]◇ Chime: win this world over[/b]), by clicking a world's mood in Supplies, the Senate number over the map, or with [b]F[/b] when you stand by him in the war room.",
 		"[b]Worlds[/b]: every world you hold, unhappiest first, with what its mood does: income, prices, supplies, what it tells the Senate and how much trouble to expect.",
 		"[b]Visits[/b]: walk the markets yourself (free, needs a ship in orbit, can go well or badly), meet the officials (supplies) or send a relief convoy (keeps the world quiet for a day). Each has its own wait.",
 		"[b]Holonet campaigns[/b] run for a day on one world: Hearts and minds (+16 reputation), Volunteer drive (+1 supplies every 3 turns) or Stay vigilant (no sabotage, protests or rebels). Chime runs two at once, three once he's a Lance Corporal.",
@@ -80,16 +87,16 @@ const TOPICS := [
 		"[b]Unclaimed[/b]: worlds nobody holds yet. Beam the word at one before you go. At 30 or more it's sympathetic: claiming it takes half the time, and it keeps the goodwill once it's yours.",
 	]],
 	["Senate support", "Requisitions, standing and broadcasts", [
-		"After your first Venator is lost (or comes back with 30% of her hull or less), Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to Coruscant or Kamino and ask for more. From then on Senate support shows on the top bar (the dome).",
+		"After your first Venator is lost (or comes back with 30% of her hull or less), Commander Minks calls the hub together and field-promotes Chime to Lance Corporal so he can go to Coruscant or Kamino and ask for more. From then on Senate support shows in the strip over the map (the dome).",
 		"You earn it by claiming and taking worlds, building, freeing prisoners, beating generals and admirals, finishing High Command's directives and keeping your worlds happy. Losing worlds and ships costs it, and above 60 it slowly cools off.",
 		"[b]Standing[/b]: Unknown, Noticed, Trusted (requisitions 10% cheaper), Favoured (15%, and the command ship), Hero of the Republic (25%).",
 		"[b]Requisitions[/b]: send Chime on Mixoo-1 (quick, but she leaves the front) or a supply freighter (slower). While he's there, the office sells ships at Coruscant and troops, transports and bacta at Kamino. Each needs a level of support and some use a little up. The first Venator after the one you lost is a cheap replacement.",
 		"[b]Holonet broadcasts[/b] (after Chime's first trip): Heroes of the Republic, Liberation reels and Call to the Outer Rim, which makes every unclaimed world sympathetic for a day.",
 	]],
 	["Your army", "Tracker sync, docks and the Armoury", [
-		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then Sync. New clones ship in through your Docks (about 3 turns each).",
+		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then press Sync tracker in the Esc menu. New clones ship in through your Docks (about 3 turns each).",
 		"Without a tracker your clones come from Kamino: see Clones from Kamino. Nobody is recruited on the spot any more.",
-		"Army shows your order of battle, ships and promotions. The Armoury (from Army) has every clone's panel: model, rank, class, perks, service record and notes.",
+		"The deck console in the hangar shows your teams, ships and who is on the way in. The lockers open the Armoury: every clone with his kit, perks, service record and your notes.",
 	]],
 	["Clones from Kamino", "Chime's long-range array, orders and pick-up", [
 		"Campaigns without a tracker get their reinforcements from Kamino. There is no Recruit button: every new trooper is ordered, paid for and fetched.",
@@ -101,8 +108,8 @@ const TOPICS := [
 	["Armour and kits", "What your clones wear", [
 		"Every clone outside the story cast wears the [b]unassigned regiment[/b]. His class picks the kit: ARC, ARF (also Recon), BARC, Pilot, Engineer (Ordnance Specialist), Heavy (Riot Control), Spec Ops (Commando), or the Standard kit for everyone else. The Paratrooper kit is there to pick by hand.",
 		"[b]Rank shows on the armour[/b]: [color=#43b05c]green[/color] markings for Sergeants, [color=#3d82dc]blue[/color] for Lieutenants, [color=#d64545]red[/color] for Captains and Majors, [color=#e9b824]yellow[/color] for Commanders. Officers also get a pauldron, then holsters and a rangefinder, a kama from Captain, a sun visor with comms from Major, and a jump pack at the top. Comms only ever go on with the sun visor: switch comms on and the visor comes with it. Likewise the ammo pouch hangs off the pauldron: no pauldron, no pouch.",
-		"In the Armoury, click a clone and scroll to [b]Armour & bodygroups[/b]: pick another kit or marking, and switch any part on or off, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
-		"Each company header in the Armoury roster has a [b]Regiment[/b] button: Auto, Unassigned, 327th, 212th or 5th Fleet. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
+		"In the lockers, pick a clone. The callouts round him change his helmet, armour, paint, pauldron and backpack. The [b]Kit[/b] tab has every other part, Garry's Mod style. Only what you change is saved; the rest keeps following his rank, so a promotion shows straight away. [b]Reset to his rank's kit[/b] undoes your changes.",
+		"Each company in the lockers' list has a [b]Regiment[/b] button: Auto, Unassigned, 327th, 212th or 5th Fleet. When a promotion adds something to a clone's armour, Lt. Rook tells you over the radio (story clones tell you themselves).",
 		"The story clones of Dawnbreaker Company wear the [b]5th Fleet Regiment[/b]'s navy blue: Commander Minks the 5th Fleet commander's kit, Lt. Rook the ARC, Sgt Hunker the pilot, Cpl Tessek the ARF, Pte Pike the medic's paint. So do clones Kamino sends to Dawnbreaker, and any clone whose tracker unit has \"5th Fleet\" in its name (or whose company you set to it). The 5th paints its commanders, ARC helmets and medics; its trooper, ARF, BARC and commander kits can also wear Commander Gree's back gear.",
 		"Any clone whose tracker unit has \"327\" in its name (or whose company you set to it) wears the [b]327th Star Corps[/b] kits. The 327th shows its jobs in paint rather than rank colours: medic red crosses, orange bacta medics, K Company red, Tyto orange.",
 		"Clones whose tracker unit has \"212\" in its name (or whose company you set to it) wear the [b]212th Attack Battalion[/b]'s orange. Its companies and jobs show in paint too: Ghost Company, the Ghost Company medic, the 2nd Airborne Company (paratrooper helmets, from a unit with \"Airborne\" in its name), the 2nd Airborne medic, and the ARC helmet on ARC troopers. Boil, Waxer and Cody's own paint can be picked in the Armoury.",
@@ -110,13 +117,13 @@ const TOPICS := [
 	]],
 	["High Command", "Directives from Cross and Tallis", [
 		"Two Republic High Command liaisons call in by holo-call: [color=#d64545]Marshal Commander Cross[/color] for the Army (ground goals) and [color=#4f9ae8]Commodore Tallis[/color] for the Navy (space goals). They aren't part of Dawnbreaker Company, so they never stand in the hub.",
-		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and a gold [b]High Command[/b] button appears in the top bar. Click it (or their call) to hear the directive, ask what it pays, accept or decline. The button stays while a directive is running, so you can check the clock.",
+		"Each offers one [b]directive[/b] at a time: take a world on your border, push the line, free prisoners, win an orbit, bring down a flagship, get intel. They radio you when one is ready and a [b]High Command[/b] button lights up amber at the holotable (and on your comlink). Click it (or their call) to hear the directive, ask what it pays, accept or decline. The button stays while a directive is running, so you can check the clock.",
 		"Accepted directives run on the war's clock (2 to 5 days) that stops while the game is paused. Finish in time for credits and supplies; every third success in a row with the same officer is a [b]commendation[/b] (+50%).",
 		"Run out of time and there's no penalty beyond a frosty call and a longer wait for the next one. Declining is free: they come back with something else a few hours later.",
 	]],
 	["Classes and perks", "One perk per rank", [
 		"A clone's class comes from his tracker role (no role means Infantry). Five classes have perk trees so far: Infantry, Military Police, Medic, Spotter and Sniper.",
-		"Every rank from Lance Corporal up earns one perk point. Unlock perks in order in the clone's panel. A gold PERK tag on a card means one is waiting.",
+		"Every rank from Lance Corporal up earns one perk point. Unlock perks in order on the clone's Perks tab in the lockers. An amber \"Ready for a perk\" under his name means one is waiting.",
 		"Armoury > Classes shows every tree.",
 	]],
 	["Ground battles", "Turn-based fights on the surface", [
@@ -130,7 +137,7 @@ const TOPICS := [
 		"[b]Terminals[/b] give a choice: download intel (+25% on the nearest Separatist world), hold every door open, lock every door, shut their turret down, or (Signallers only) turn the turret on the droids.",
 		"[b]Compounds[/b]: three fields in four have a droid compound. Some have a locked vault with loot or a captured clone. A freed clone fights with you; in a tracker campaign he's flown home to Kamino for a 120 credit bounty, otherwise he joins the squad (wounded). Half of them have a gun turret: it never moves and doesn't count toward winning.",
 		"[b]Utilities[/b]: infantry carry a thermal detonator (3x3 blast, wrecks crates), ordnance two bigger charges, medics a medkit (3 uses), spotters mark a droid (+15 aim and crit for everyone), snipers a sidearm, Signallers rally a clone (one more action), MPs a stun shot, riot troopers a shield, recon and ARF troopers a free sprint, pilots call in a LAAT strafing run.",
-		"[b]Bleeding out[/b]: a clone who drops lies where he fell, BLEEDING, with 3 turns on the tag over him. Get another clone next to him and Interact (3) to [b]stabilise[/b] him: he's out of the fight but goes home wounded. If the timer runs out he dies, unless a medic is still standing and he has never been wounded before. Win the fight and whoever is still bleeding is saved.",
+		"[b]Bleeding out[/b]: a clone who drops lies where he fell, bleeding, with 3 turns on the tag over him. Get another clone next to him and Interact (3) to [b]stabilise[/b] him: he's out of the fight but goes home wounded. If the timer runs out he dies, unless a medic is still standing and he has never been wounded before. Win the fight and whoever is still bleeding is saved.",
 		"Auto-resolve fights it for you. Battles give XP: 1 for fighting, 1 for a win, 1 per kill. Enough XP and a clone is promoted.",
 	]],
 	["Wounds and the fallen", "Infirmaries, med bays, KIA", [
@@ -164,7 +171,7 @@ const TOPICS := [
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
 		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",
 		"A squadron that never launched is refunded in full. Squadrons that survive a won battle give half their supplies back. If the carrier's hangar hardpoint is destroyed, nothing more launches from her.",
-		"With AUTO on (or while you're not watching) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
+		"With Auto on (or while you're not watching) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
 		"[b]Dedicated squadron[/b]: every Venator and command ship has her own named squadron. It launches free at the start of each battle, keeps its name, and earns ranks (Green, Blooded, Veteran, Ace) that make it hit harder and last longer. Choose what it flies on the ship's Tactics page.",
 		"[b]Your own pilots[/b] (optional): clones with the Pilot role in your tracker can be assigned to the dedicated squadron of the ship they're aboard. A full roster adds up to +25%, and they earn XP for flying. The ground rule applies: a pilot who is shot down is wounded the first time, and can be killed after that (15% in a win, 35% in a loss, halved with a med bay aboard).",
 	]],
@@ -173,7 +180,7 @@ const TOPICS := [
 		"Each one fights differently: one makes every ship a veteran, one shields the flagship behind escorts, one runs when the hull gets low, one has a tougher flagship, one comes out to hunt, one floods the sky with fighters.",
 		"Break the flagship and the admiral may go down with it, get away in a pod, or be taken alive if the flagship is only crippled when you win. There's a bounty either way.",
 		"[b]An admiral who gets away remembers how you won.[/b] Next time they bring a counter: extra flak and gunboats if your fighters did the work, a closer escort if you rushed the flagship, a longer orbit hold, a tougher shield projector, or stronger shields all round. The world's panel warns you at 75% intel.",
-		"[b]The brig[/b]: a captured admiral waits for your decision (the Brig button appears in the top bar). Hand them to Republic Intelligence for full intel on a Separatist core world and a good deal on two more, or ransom them through the Hutts for credits. A ransomed admiral goes back to the war holding a grudge.",
+		"[b]The brig[/b]: a captured admiral waits for your decision (the deck console in the hangar). Hand them to Republic Intelligence for full intel on a Separatist core world and a good deal on two more, or ransom them through the Hutts for credits. A ransomed admiral goes back to the war holding a grudge.",
 		"After a win with two or more of your ships, the one that did the most gets [b]ship of the battle[/b]: extra reputation and a mark on her record.",
 	]],
 	["Ships", "Modules, fleets and reputation", [
@@ -187,10 +194,10 @@ const TOPICS := [
 		"[b]Offence[/b]: turbolaser batteries (more firepower), ion cannons (strip shields fast), proton torpedoes (hit frigates and capitals hard, partly through their shields), flak (kills fighters), and for carriers the ordnance bay (Y-wing bombers) and the expanded flight deck.",
 		"[b]Defence[/b]: hull plating, shield boosters, shield regenerators, damage control teams (repair the hull mid-fight and protect hardpoints) and point-defence screens (against fighters and bombers).",
 		"[b]Fleet stores[/b]: modules are things you own. The ship's Modules page shows the stores as cards: click a card to read it and fit it. At a shipyard (your home world, a Ship Factory, a station) it's instant; anywhere else a courier brings it in 2 hours for 40 credits. A module you take out goes back to the stores.",
-		"[b]Getting modules[/b]: Pte Vale's workshop builds them from schematics (Research, top bar). Station traders sell a few finished ones each day, the dark markets at Florrum and the Rodian Trade Post sell illegal gear and schematics, and pirates who hail you will trade if you ask.",
+		"[b]Getting modules[/b]: Pte Vale's workshop builds them from schematics (press F beside him in the war room). Station traders sell a few finished ones each day, the dark markets at Florrum and the Rodian Trade Post sell illegal gear and schematics, and pirates who hail you will trade if you ask.",
 	]],
 	["Research and the workshop", "Pte Vale's desk", [
-		"Open [b]Research[/b] in the top bar. Pte Vale runs three things: the research tree, the workshop and the fleet stores.",
+		"Press [b]F[/b] beside Pte Vale in the war room. He runs three things: the research tree, the workshop and the fleet stores.",
 		"[b]Research[/b]: five branches (weapons, defence, flight ops, systems, orbital). One project at a time. It costs credits and supplies up front and takes hours on the war's clock. Most projects give the schematic for a module; some give a fleet-wide bonus (faster deck crews, more reactor power, a second build line).",
 		"[b]Research Stations[/b] are buildings (one per world). Each working station makes research 25% faster, up to four. One station unlocks the Mk II projects, two unlock Mk III.",
 		"[b]Workshop[/b]: click a schematic you hold and build it: credits, supplies, sometimes a branded part from Logistics, and 30 minutes to 3 hours. It comes off the bench into the fleet stores. Click a job on the bench to cancel it for a full refund.",
@@ -198,7 +205,7 @@ const TOPICS := [
 		"[b]Scrap[/b] a module you don't need in the Fleet stores tab for a few supplies.",
 	]],
 	["Rough space", "Asteroid fields, nebulae and ion cannons", [
-		"The space around a world is always the same: its charts show on the holotable's planet panel (SPACE) and on the world's Orbit tab. About one world in six is open space; the rest have one to three zones. Geonosis sits in its asteroid ring.",
+		"The space around a world is always the same: its charts show on the holotable's planet pane (Space) and on the world's Orbit tab. About one world in six is open space; the rest have one to three zones. Geonosis sits in its asteroid ring.",
 		"[b]Asteroid fields[/b]: frigates and capital ships crawl through at half speed and the rocks chew their hulls (about 0.6% a minute, never below 15%). Anything inside takes 30% less from guns outside. Small ships and fighters fly through freely. Big ships steer around a field on their own unless you order them in.",
 		"[b]Nebulae[/b]: guns inside reach two thirds as far, shields don't recharge, and a ship inside can't be picked out from far away. Hide a hurt ship in one, or spring an ambush from it.",
 		"[b]Planetary ion cannons[/b] guard the Separatists' heaviest worlds. Every four minutes one bolt hits your biggest ship in reach: her shields drop and she is dead in space for a minute. Destroy the cannon, or keep your flagship back until you have.",
@@ -222,7 +229,7 @@ const TOPICS := [
 	]],
 	["Hunker's calls", "Decisions in the middle of a space battle", [
 		"Every 30 to 60 minutes of a space battle, Sgt Hunker radios in with something only you can decide: a hull breach, a gap in their fighter screen, a hyperspace wake, a droid tender with no escort, an engineer who wants to push the reactor, and more.",
-		"[b]How it reaches you[/b]: on the battle map a gold banner appears under the strength bars and the transmission opens. In the hub a gold HUNKER button with a countdown appears in the top bar, and his radio call can be clicked.",
+		"[b]How it reaches you[/b]: on the battle map a gold banner appears under the strength bars and the transmission opens. At the holotable his call shows amber with a countdown, and so does your comlink.",
 		"[b]Two or three choices[/b], each in its own box with what it costs and what it does. Some need supplies, a squadron in the air or a ship in shape to do it; those are greyed out with the reason.",
 		"[b]Ten minutes.[/b] If you don't answer, Hunker takes the one marked as his pick. It is always the safe one and never the best one. That is also what happens while the game is closed.",
 		"Nothing here is a trick: every choice says what it does. The bolder ones pay off more and can cost you more.",
@@ -239,7 +246,7 @@ const TOPICS := [
 	]],
 	["Boarding", "Crippled ships, prize crews and the leader on the bridge", [
 		"[b]Which ships.[/b] A Separatist frigate or capital ship that is crippled (not blown apart) in a space battle you win stays adrift over that world for 4 hours, droids still aboard. Fighters, gunboats and stations are stripped by salvage crews on the spot, as before. The gold [b]Prizes[/b] button in the top bar shows how many are adrift and the soonest clock.",
-		"[b]Getting more of them.[/b] In a space battle, the [b]PRIZES[/b] switch (top right) orders your gunners to disable instead of destroy: big ships that drop under 30% hull take 30% less damage from you, and nearly always end up crippled instead of destroyed. Your fleet fights a little longer for it.",
+		"[b]Getting more of them.[/b] In a space battle, the [b]Prizes[/b] switch (top right) orders your gunners to disable instead of destroy: big ships that drop under 30% hull take 30% less damage from you, and nearly always end up crippled instead of destroyed. Your fleet fights a little longer for it.",
 		"[b]Three things you can do with a ship adrift[/b], all through Sgt Hunker's transmission. [b]Board her[/b]: a detachment in orbit goes across in a gunship and you fight it on her deck. [b]Let Hunker run the boarding[/b]: the same thing by the dice, with the odds shown first. [b]Strip her[/b]: the old salvage, safe and small, and whoever was aboard gets away. If the clock runs out, Hunker strips her so she is not wasted.",
 		"[b]The deck.[/b] A long map from her hangar to her bridge, built from her corridors and rooms: 8 of your men go in on a frigate, 10 on a capital ship, 12 on a battleship. Doors block sight and open for whoever stands next to them, so you never see far ahead. The droids stand at their posts and only wake when they see or hear you, room by room.",
 		"[b]Their leader[/b] (★) is on the bridge. On a flagship that is the named admiral. The leader spends the first rounds wiping the computers (3 on a frigate, 4 on a capital ship, 6 on a battleship; fewer once you are in sight), then runs for the escape pods. Bring the leader down before the pods and you have a prisoner. The side panel always says how many rounds you have, and F moves the camera to the leader.",
@@ -266,7 +273,7 @@ const TOPICS := [
 		"Hover anyone in the hub for their name, click to talk. The Story menu shows how much each clone trusts you and how far their story has got.",
 	]],
 	["Developer menu", "Testing tools (F10)", [
-		"F10 or DEV opens buttons that fire events straight away: raids, space battles, pods, pirates, wounds, XP, time skips. They really happen in your campaign.",
+		"F10 (or Developer in the Esc menu) opens buttons that fire events straight away: raids, space battles, pods, pirates, wounds, XP, time skips. They really happen in your campaign.",
 		"Its Test battle uses throwaway clones, so nothing from it is kept.",
 	]],
 ]
@@ -287,7 +294,7 @@ func _ready() -> void:
 			hide())
 	add_child(shade)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.98), UITheme.BLUE, 16))
+	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
@@ -302,7 +309,7 @@ func _ready() -> void:
 	panel.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var t := UITheme.label("HELP LIBRARY", 26, UITheme.ORANGE)
+	var t := UITheme.label("Help library", 26, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
@@ -323,7 +330,7 @@ func _ready() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text = String(TOPICS[i][0]).to_upper()
+		b.text = String(TOPICS[i][0])
 		b.custom_minimum_size.y = 34
 		b.pressed.connect(_show.bind(i))
 		list.add_child(b)
@@ -351,7 +358,7 @@ func open() -> void:
 
 func _show(i: int) -> void:
 	var tp: Array = TOPICS[i]
-	_title.text = String(tp[1]).to_upper()
+	_title.text = String(tp[1])
 	_body.text = "\n\n".join(tp[2])
 	for k in _btns.size():
 		UITheme.tab_style(_btns[k], k == i)

@@ -318,11 +318,11 @@ static func effects(p: Dictionary) -> Array:
 	var out := []
 	var inc: float = E.income_mult(p)
 	var cost: float = E.cost_mult(p)
-	out.append(["INCOME", "×%.2f" % inc, Color("6fd07a") if inc > 1.0 else (UITheme.ACCENT if inc < 1.0 else UITheme.TEXT)])
-	out.append(["PRICES", "×%.2f" % cost, Color("6fd07a") if cost < 1.0 else (UITheme.ACCENT if cost > 1.0 else UITheme.TEXT)])
-	out.append(["SUPPLIES", "+%d every 3 turns" % E.supply_of(p), UITheme.TEXT])
+	out.append(["Income", "×%.2f" % inc, Color("6fd07a") if inc > 1.0 else (UITheme.ACCENT if inc < 1.0 else UITheme.TEXT)])
+	out.append(["Prices", "×%.2f" % cost, Color("6fd07a") if cost < 1.0 else (UITheme.ACCENT if cost > 1.0 else UITheme.TEXT)])
+	out.append(["Supplies", "+%d every 3 turns" % E.supply_of(p), UITheme.TEXT])
 	var m: float = Senate.MOOD.get(E.rep_name(p), 0.0)
-	out.append(["SENATE", ("%+.1f support every 6 h" % m) if m != 0.0 else "No effect", Color("6fd07a") if m > 0.0 else (UITheme.ACCENT if m < 0.0 else UITheme.MUTED)])
+	out.append(["Senate", ("%+.1f support every 6 h" % m) if m != 0.0 else "No effect", Color("6fd07a") if m > 0.0 else (UITheme.ACCENT if m < 0.0 else UITheme.MUTED)])
 	var r: int = E.rep(p)
 	var unrest := "None"
 	var ucol := UITheme.MUTED
@@ -334,9 +334,9 @@ static func effects(p: Dictionary) -> Array:
 	elif r <= -20:
 		unrest = "Sabotage and protests"
 		ucol = UITheme.GOLD
-	out.append(["UNREST", unrest, ucol])
+	out.append(["Unrest", unrest, ucol])
 	if r >= 60:
-		out.append(["GIFTS", "Merchants sometimes send credits", Color("6fd07a")])
+		out.append(["Gifts", "Merchants sometimes send credits", Color("6fd07a")])
 	return out
 
 

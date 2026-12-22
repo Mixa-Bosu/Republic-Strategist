@@ -1,7 +1,7 @@
 class_name SystemMenu
 extends Control
 ## The game menu (v0.48; Casper, Dec 21: "you can pause whenever you want and
-## save and load, and there are also autosaves"). MENU in the hub's top bar
+## save and load, and there are also autosaves"). Esc on foot
 ## opens it; the title screen's Load tile opens its load page.
 ##
 ## Pages: main (resume, save, load, exit), save (a new named save, or write
@@ -10,6 +10,9 @@ extends Control
 
 signal load_requested(slot: String)
 signal exit_requested           ## back to the title screen
+signal help_requested
+signal sync_requested           ## read the clone army tracker again
+signal dev_requested
 signal closed
 
 var _box: VBoxContainer
@@ -35,7 +38,7 @@ func _ready() -> void:
 	panel.offset_right = 330
 	panel.offset_top = -300
 	panel.offset_bottom = 300
-	panel.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.97), UITheme.ORANGE, 0, 18))
+	panel.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), UITheme.ORANGE, 0, 18))
 	add_child(panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 10)
@@ -93,7 +96,7 @@ func _wide(text: String, on: Callable) -> Button:
 
 
 func _build_main() -> void:
-	_title("MENU")
+	_title("Menu")
 	var where := "%s · Turn %d · %s" % [Game.day_text(), Game.turn, Saves.chapter_text(Game.save_data())] if Game.phase != "new" else ""
 	_box.add_child(UITheme.label(where, 15, UITheme.MUTED))
 	_box.add_child(UITheme.label("The war is paused while this menu is open.", 14, UITheme.MUTED, true))
@@ -107,6 +110,20 @@ func _build_main() -> void:
 	_wide("Load game", func():
 		_page = "load"
 		_build())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_box.add_child(row)
+	var side := [["Help", help_requested], ["Developer", dev_requested]]
+	# Only tracker campaigns sync: the others get their clones from Kamino.
+	if Game.json_led:
+		side.insert(1, ["Sync tracker", sync_requested])
+	for it in side:
+		var b := UITheme.button(it[0], func():
+			close()
+			(it[1] as Signal).emit())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 42
+		row.add_child(b)
 	_wide("Voices: %s" % Voice.LEVELS[Voice.level()], func():
 		Voice.set_level((Voice.level() + 2) % 3)      # on, quiet, off, on...
 		_build()
@@ -122,7 +139,7 @@ func _build_main() -> void:
 
 
 func _build_save() -> void:
-	_title("SAVE GAME")
+	_title("Save game")
 	_box.add_child(UITheme.label("A new save, or pick one of yours to write over it.", 14, UITheme.MUTED, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -151,7 +168,7 @@ func _build_save() -> void:
 
 
 func _build_load() -> void:
-	_title("LOAD GAME")
+	_title("Load game")
 	_box.add_child(UITheme.label("Last played, autosaves, quicksave and your own saves, newest first.", 14, UITheme.MUTED, true))
 	_note = UITheme.label("", 14, UITheme.GOLD)
 	_box.add_child(_note)
@@ -183,7 +200,7 @@ func _slots(list: Array, saving: bool) -> Control:
 		col.add_child(UITheme.label("No saves of your own yet." if saving else "No saves yet.", 15, UITheme.MUTED))
 	for m in list:
 		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.05, 0.08, 0.9), Color(UITheme.LINE, 0.5), 2, 8))
+		row.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.5), 2, 8))
 		col.add_child(row)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)

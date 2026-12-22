@@ -11,7 +11,7 @@ var _tween: Tween
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.97), UITheme.BLUE, 12))
+	add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 12))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size.x = 380
 	_col = VBoxContainer.new()
@@ -50,7 +50,7 @@ func fold_in() -> void:
 func _build() -> void:
 	for c in _col.get_children():
 		c.queue_free()
-	var t := UITheme.label("SEPARATIST CORE WORLDS REMAINING", 15, UITheme.ORANGE)
+	var t := UITheme.label("Separatist core worlds remaining", 15, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	_col.add_child(t)
 	_col.add_child(UITheme.label("The worlds that keep the droid war machine running, like Kamino and Coruscant keep ours. Take them all to win the war.", 12, UITheme.MUTED, true))
@@ -85,13 +85,13 @@ func _build() -> void:
 		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(txt)
-		var nm := UITheme.label("%s  ·  %s" % [Game.planets[pid].name.to_upper(), c.role], 14, UITheme.TEXT if held else UITheme.MUTED)
+		var nm := UITheme.label("%s  ·  %s" % [Game.planets[pid].name, c.role], 14, UITheme.TEXT if held else UITheme.MUTED)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		txt.add_child(nm)
 		var sub := UITheme.label(String(c.about) if held else "Taken: %s" % c.effect, 11, UITheme.MUTED if held else Color("6fd18b"), true)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		txt.add_child(sub)
-		var tag := UITheme.label("HELD" if held else "TAKEN", 12, Game.FACTION_COLOR[Game.CIS].lightened(0.3) if held else Color("6fd18b"))
+		var tag := UITheme.label("Held" if held else "Taken", 12, Game.FACTION_COLOR[Game.CIS].lightened(0.3) if held else Color("6fd18b"))
 		tag.add_theme_font_override("font", UITheme.kfont())
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE

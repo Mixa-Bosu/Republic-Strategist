@@ -5,7 +5,7 @@ extends Button
 ## isn't unlocked yet. Text shows as a tooltip.
 
 var icon_id := ""
-var accent := UITheme.ORANGE
+var accent := UITheme.GOLD
 var cooldown := 0.0          # 0..1 of the cooldown still to go
 var cooldown_text := ""
 var locked := false

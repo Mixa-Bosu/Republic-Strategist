@@ -1,128 +1,187 @@
 class_name UITheme
 extends RefCounted
-## Dark theme for every menu, built in code so it's easy to tweak.
-## Battlefront II menus crossed with Empire at War (Casper, Dec 17): chunky
-## see-through navy panels, thick steel-blue frames with cut (chamfered)
-## corners, tall condensed capitals, and an orange glow under the mouse.
+## The look of every menu, built in code so it's easy to tweak.
+## Blue hologram glass (Casper's pick, Dec 22): see-through blue panes with a
+## thin pale edge, one soft corner and one sharp one, faint scanlines, plain
+## short words in one condensed font. Amber means one thing only: this is
+## picked, or it needs you. Red is the enemy or something wrong.
 
-const BG := Color("04070c")
-const PANEL := Color(0.012, 0.03, 0.06, 0.86)
-const PANEL_LIGHT := Color(0.05, 0.09, 0.15, 0.88)
-const LINE := Color(0.46, 0.66, 0.92, 0.55)
-const BLUE := Color("4f9ae8")
-const BLUE_DEEP := Color(0.04, 0.09, 0.17, 0.9)
-const TEXT := Color("e4e9f0")
-const MUTED := Color("8d9bb0")
-const FONT_PATH := "res://assets/fonts/Oswald.ttf"
-const ACCENT := Color("d64545")
-const GOLD := Color("e9b824")
-const ORANGE := Color("f08a24")
+const BG := Color("04101c")
+const PANEL := Color(0.031, 0.165, 0.29, 0.84)
+const PANEL_LIGHT := Color(0.07, 0.32, 0.51, 0.7)
+const LINE := Color("9fe0ff")                       # a pane's edge
+const BLUE := Color("6fc4ee")                       # a button's edge
+const BLUE_DEEP := Color(0.07, 0.32, 0.51, 0.72)    # a button's face
+const TEXT := Color("eefaff")
+const MUTED := Color("a9d3ea")
+const FONT_PATH := "res://assets/fonts/SairaCondensed-%d.ttf"
+const ACCENT := Color("ff8d7a")
+const GOLD := Color("ffc859")
+const ORANGE := Color("d8f3ff")                     # headings and plain highlights: near white (amber is only for "picked" and "needs you")
+const AMBER_DEEP := Color(0.43, 0.285, 0.035, 0.82) # behind something picked
+const AMBER_TEXT := Color("ffe2a6")
+const GREEN := Color("7df0a8")
+const GLASS := preload("res://scripts/glass.gdshader")
 
 
-static var _font: Font
+static var _fonts := {}
+static var _glass_mat: ShaderMaterial
 
 
-## The condensed menu font (Oswald, SIL Open Font License).
-static func font(weight: int = 400) -> Font:
-	if _font == null and ResourceLoader.exists(FONT_PATH):
-		_font = load(FONT_PATH)
-	if _font == null:
-		return ThemeDB.fallback_font
-	var f := FontVariation.new()
-	f.base_font = _font
-	f.variation_opentype = {"wght": weight}
-	f.spacing_glyph = 1
-	return f
+## The menu font (Saira Condensed, SIL Open Font License), 400 to 700.
+static func font(weight: int = 500) -> Font:
+	var w := clampi(roundi(weight / 100.0) * 100, 400, 700)
+	if not _fonts.has(w):
+		var path := FONT_PATH % w
+		_fonts[w] = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
+	return _fonts[w]
 
 
 static func build() -> Theme:
 	var t := Theme.new()
-	t.default_font = font(400)
+	t.default_font = font(500)
 	t.default_font_size = 16
 
 	t.set_stylebox("panel", "PanelContainer", frame())
 	t.set_stylebox("panel", "Panel", frame())
 
 	t.set_stylebox("normal", "Button", btn_box())
-	t.set_stylebox("hover", "Button", hot_box())
-	t.set_stylebox("pressed", "Button", hot_box(Color(ORANGE, 0.22)))
+	t.set_stylebox("hover", "Button", hover_box())
+	t.set_stylebox("pressed", "Button", hot_box())
+	t.set_stylebox("hover_pressed", "Button", hot_box())
 	var off := btn_box()
-	off.bg_color = Color(0.02, 0.03, 0.05, 0.6)
-	off.border_color = Color(LINE, 0.22)
-	off.border_width_bottom = 2
+	off.bg_color = Color(PANEL, 0.5)
+	off.border_color = Color(BLUE, 0.3)
 	t.set_stylebox("disabled", "Button", off)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_font("font", "Button", font(600))
 	t.set_color("font_color", "Button", TEXT)
-	t.set_color("font_hover_color", "Button", ORANGE)
-	t.set_color("font_pressed_color", "Button", ORANGE.lightened(0.2))
-	t.set_color("font_disabled_color", "Button", MUTED.darkened(0.35))
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_pressed_color", "Button", AMBER_TEXT)
+	t.set_color("font_hover_pressed_color", "Button", AMBER_TEXT)
+	t.set_color("font_disabled_color", "Button", Color(MUTED, 0.6))
 
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("default_color", "RichTextLabel", TEXT)
+	t.set_font("normal_font", "RichTextLabel", font(500))
+	t.set_font("bold_font", "RichTextLabel", font(700))
 
-	t.set_stylebox("panel", "PopupPanel", box(PANEL, ORANGE, 0, 14))
-	t.set_stylebox("panel", "AcceptDialog", box(PANEL, ORANGE, 0, 14))
-	t.set_stylebox("embedded_border", "Window", box(PANEL, ORANGE, 0, 14))
+	var pop := frame(Color(PANEL, 0.96), LINE, 14)
+	t.set_stylebox("panel", "PopupPanel", pop)
+	t.set_stylebox("panel", "PopupMenu", pop)
+	t.set_stylebox("hover", "PopupMenu", hot_box())
+	t.set_stylebox("panel", "AcceptDialog", pop)
+	t.set_stylebox("embedded_border", "Window", pop)
 	t.set_color("title_color", "Window", TEXT)
 
-	t.set_stylebox("scroll", "VScrollBar", box(BG, Color(BLUE, 0.2), 3, 2))
-	t.set_stylebox("grabber", "VScrollBar", box(Color(BLUE, 0.6), BLUE, 3, 2))
-	t.set_stylebox("grabber_highlight", "VScrollBar", box(ORANGE, ORANGE, 3, 2))
-	t.set_stylebox("panel", "TooltipPanel", frame(Color(0.02, 0.04, 0.08, 0.96), Color(BLUE, 0.8), 8))
+	t.set_stylebox("normal", "LineEdit", box(Color(0.02, 0.1, 0.18, 0.85), BLUE, 0, 8))
+	t.set_stylebox("focus", "LineEdit", box(Color(0.02, 0.1, 0.18, 0.85), GOLD, 0, 8))
+	t.set_stylebox("normal", "OptionButton", btn_box())
+	t.set_stylebox("hover", "OptionButton", hover_box())
+	t.set_stylebox("pressed", "OptionButton", hot_box())
+
+	for st in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", st, box(Color(LINE, 0.1), Color.TRANSPARENT, 3, 2))
+		t.set_stylebox("grabber", st, box(Color(BLUE, 0.7), Color.TRANSPARENT, 3, 2))
+		t.set_stylebox("grabber_highlight", st, box(LINE, Color.TRANSPARENT, 3, 2))
+		t.set_stylebox("grabber_pressed", st, box(GOLD, Color.TRANSPARENT, 3, 2))
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(LINE, 0.25)
+	track.set_corner_radius_all(4)
+	var full := StyleBoxFlat.new()
+	full.bg_color = LINE
+	full.set_corner_radius_all(4)
+	t.set_stylebox("background", "ProgressBar", track)
+	t.set_stylebox("fill", "ProgressBar", full)
+	t.set_stylebox("panel", "TooltipPanel", frame(Color(PANEL, 0.96), LINE, 8))
 	t.set_color("font_color", "TooltipLabel", TEXT)
 	return t
 
 
-## A panel with cut corners (corner_detail 1 turns rounded corners into
-## straight 45-degree chamfers, the Empire at War look). radius 0 = 5 px cut.
+## A plain sheet of glass: a small sharp corner top left and bottom right, a
+## soft one top right and bottom left. radius = the soft corner (0 = 10).
 static func box(bg: Color, border: Color, radius: int = 0, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(bg, minf(bg.a, 0.9))
+	s.bg_color = bg
 	s.border_color = border
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(radius if radius > 0 else 5)
-	s.corner_detail = 1
-	s.anti_aliasing = false
+	s.set_border_width_all(1 if border.a > 0.0 else 0)
+	var soft := radius if radius > 0 else 10
+	s.corner_radius_top_left = mini(3, soft)
+	s.corner_radius_bottom_right = mini(3, soft)
+	s.corner_radius_top_right = soft
+	s.corner_radius_bottom_left = soft
+	s.corner_detail = 6
+	s.anti_aliasing = true
 	s.set_content_margin_all(pad)
 	return s
 
 
-## A big chunky frame: thick steel-blue border, heavier along the top, a
-## faint blue glow around it.
+## A pane: thicker pale edge and a big soft corner. Every PanelContainer
+## with this box gets the scanlines by itself (see watch).
 static func frame(bg: Color = PANEL, border: Color = LINE, pad: int = 12) -> StyleBoxFlat:
-	var s := box(bg, border, 9, pad)
+	var s := box(bg, border, 18, pad)
 	s.set_border_width_all(2)
-	s.border_width_top = 4
-	s.shadow_color = Color(BLUE, 0.12)
-	s.shadow_size = 6
+	s.set_meta("glass", true)
 	return s
 
 
-## A normal button: dark navy plate, blue frame, thicker bottom lip.
+## A speech box floating in the ship: the same glass, nearly solid, so the
+## words hold up in the dark bunks and in the white medbay.
+static func speech_box(pad: int = 10) -> StyleBoxFlat:
+	return frame(Color(PANEL, 0.93), LINE, pad)
+
+
+## A normal button: a lighter blue pane.
 static func btn_box(pad: int = 10) -> StyleBoxFlat:
-	var s := box(BLUE_DEEP, Color(BLUE, 0.65), 6, pad)
+	var s := box(BLUE_DEEP, BLUE, 11, pad)
 	s.set_border_width_all(2)
-	s.border_width_bottom = 3
-	s.border_color = Color(BLUE, 0.6)
+	s.content_margin_top = minf(pad, 7)
+	s.content_margin_bottom = minf(pad, 7)
 	return s
 
 
-## The highlighted state: orange outline with a soft glow and a bar on top.
-static func hot_box(bg: Color = Color(ORANGE, 0.1), pad: int = 10) -> StyleBoxFlat:
-	var s := box(bg, ORANGE, 6, pad)
-	s.set_border_width_all(2)
-	s.border_width_top = 4
-	s.shadow_color = Color(ORANGE, 0.35)
-	s.shadow_size = 10
+## Under the mouse: the same button, lit up.
+static func hover_box(pad: int = 10) -> StyleBoxFlat:
+	var s := btn_box(pad)
+	s.bg_color = Color(0.13, 0.46, 0.68, 0.88)
+	s.border_color = Color("d8f3ff")
 	return s
+
+
+## Picked, or the thing to press next: amber glass.
+static func hot_box(bg: Color = AMBER_DEEP, pad: int = 10) -> StyleBoxFlat:
+	var s := btn_box(pad)
+	s.bg_color = Color(AMBER_DEEP, maxf(bg.a, 0.82))
+	s.border_color = GOLD
+	return s
+
+
+## Make a button the amber one: the next thing to do.
+static func call_to(b: Button, on := true) -> Button:
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		if on:
+			var sb := hot_box()
+			if st == "hover":
+				sb.bg_color = Color(0.6, 0.41, 0.07, 0.92)
+			b.add_theme_stylebox_override(st, sb)
+		else:
+			b.remove_theme_stylebox_override(st)
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if on:
+			b.add_theme_color_override(c, AMBER_TEXT if c != "font_hover_color" else Color.WHITE)
+		else:
+			b.remove_theme_color_override(c)
+	return b
 
 
 ## A flat tab button (Armoury, Army, ship sheet). Every state keeps the same
 ## padding, so the text never gets squeezed on hover (Casper, round 18).
 static func tab_style(b: Button, on: bool) -> void:
-	var hot := hot_box(Color(ORANGE, 0.1), 8)
-	var idle := StyleBoxEmpty.new()
-	var faint := box(Color(BLUE, 0.12), Color(BLUE, 0.5), 6, 8)
+	var hot := hot_box(AMBER_DEEP, 8)
+	var idle := btn_box(8)
+	idle.bg_color = Color(BLUE_DEEP, 0.35)
+	idle.border_color = Color(BLUE, 0.45)
+	var faint := hover_box(8)
 	for sb in [hot, idle, faint]:
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
@@ -131,10 +190,30 @@ static func tab_style(b: Button, on: bool) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var use: StyleBox = hot if on else (faint if st in ["hover", "hover_pressed", "pressed"] else idle)
 		b.add_theme_stylebox_override(st, use)
-	b.add_theme_color_override("font_color", ORANGE if on else MUTED)
-	b.add_theme_color_override("font_hover_color", ORANGE if on else TEXT)
-	b.add_theme_color_override("font_pressed_color", ORANGE)
-	b.add_theme_color_override("font_focus_color", ORANGE if on else MUTED)
+	b.add_theme_color_override("font_color", AMBER_TEXT if on else MUTED)
+	b.add_theme_color_override("font_hover_color", AMBER_TEXT if on else TEXT)
+	b.add_theme_color_override("font_pressed_color", AMBER_TEXT)
+	b.add_theme_color_override("font_focus_color", AMBER_TEXT if on else MUTED)
+
+
+## Scanlines on every pane, wherever it's built: main.gd calls this once and
+## each PanelContainer with a glass box picks the shader up as it appears.
+static func watch(tree: SceneTree) -> void:
+	tree.node_added.connect(func(n: Node):
+		if n is PanelContainer:
+			n.ready.connect(_glaze.bind(n), CONNECT_ONE_SHOT))
+
+
+static func _glaze(p: PanelContainer) -> void:
+	if p.material == null and not p.use_parent_material and p.get_theme_stylebox("panel").has_meta("glass"):
+		p.material = glass_material()
+
+
+static func glass_material() -> ShaderMaterial:
+	if _glass_mat == null:
+		_glass_mat = ShaderMaterial.new()
+		_glass_mat.shader = GLASS
+	return _glass_mat
 
 
 ## Our own icons (assets/ui/icons, drawn for the game; Casper picked them).
@@ -144,8 +223,24 @@ static func icon_tex(id: String) -> Texture2D:
 
 
 static func icon(id: String, px: int = 22) -> TextureRect:
+	return _pic(icon_tex(id), px)
+
+
+## The glass look's line icons (assets/ui/glass, white, tinted here).
+static func line_tex(id: String) -> Texture2D:
+	var path := "res://assets/ui/glass/%s.svg" % id
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+static func line_icon(id: String, px: int = 22, col: Color = TEXT) -> TextureRect:
+	var r := _pic(line_tex(id), px)
+	r.modulate = col
+	return r
+
+
+static func _pic(tex: Texture2D, px: int) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = icon_tex(id)
+	r.texture = tex
 	r.custom_minimum_size = Vector2(px, px)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -159,6 +254,8 @@ static func label(text: String, size: int = 15, color: Color = TEXT, wrap: bool 
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	if size >= 20:
+		l.add_theme_font_override("font", font(700))      # headings and big numbers
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
@@ -166,9 +263,63 @@ static func label(text: String, size: int = 15, color: Color = TEXT, wrap: bool 
 
 static func button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
-	b.text = text.to_upper()
+	b.text = text
 	b.pressed.connect(on_press)
 	return b
+
+
+## A button with a line icon in front of its words.
+static func icon_button(id: String, text: String, on_press: Callable, px: int = 20) -> Button:
+	var b := button(text, on_press)
+	b.icon = line_tex(id)
+	b.expand_icon = false
+	b.add_theme_constant_override("icon_max_width", px)
+	b.add_theme_constant_override("h_separation", 8)
+	b.focus_mode = Control.FOCUS_NONE
+	return b
+
+
+## A key cap: which key does this.
+static func key_cap(text: String, col: Color = Color("d8f3ff"), px: int = 15) -> PanelContainer:
+	var p := PanelContainer.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = col
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 7
+	s.content_margin_right = 7
+	s.content_margin_top = 1
+	s.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", s)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var l := label(text, px, Color("06263c"))
+	l.add_theme_font_override("font", font(700))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	return p
+
+
+## A heading: heavier than the text round it.
+static func title(text: String, size: int = 24, col: Color = TEXT) -> Label:
+	var l := label(text, size, col)
+	l.add_theme_font_override("font", font(700))
+	return l
+
+
+## Small square health marks: how many of how many.
+static func pips(now: int, most: int, px: int = 9) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 3)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in most:
+		var c := ColorRect.new()
+		c.custom_minimum_size = Vector2(px, px + 2)
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.color = (ACCENT if now * 5 <= most * 3 else GREEN) if i < now else Color(LINE, 0.25)
+		h.add_child(c)
+	return h
 
 
 # ---- Kenney "UI Pack: Sci-fi" (CC0, kenney.nl) pieces, tinted to fit.
@@ -177,40 +328,51 @@ const KENNEY := "res://assets/ui/kenney/"
 static var _kfont: Font
 
 
-## Kenney Future Narrow: for name plates and big numbers.
+## Name plates and big numbers: the menu font at its heaviest (it was
+## Kenney's until the glass look: one font family now).
 static func kfont() -> Font:
-	if _kfont == null:
-		_kfont = load(KENNEY + "KenneyFutureNarrow.ttf") if ResourceLoader.exists(KENNEY + "KenneyFutureNarrow.ttf") else font(500)
-	return _kfont
+	return font(700)
 
 
-## A glossy progress bar (Kenney): colour "blue", "gold" or "green".
-static func bar(colour: String = "blue", h: float = 18.0) -> TextureProgressBar:
+## A thin progress bar: colour "blue", "gold", "green" or "red".
+static func bar(colour: String = "blue", h: float = 8.0) -> TextureProgressBar:
 	var b := TextureProgressBar.new()
-	b.texture_under = load(KENNEY + "bar_track.png")
-	b.texture_progress = load(KENNEY + "bar_%s.png" % colour)
+	b.texture_under = _pill()
+	b.texture_progress = _pill()
+	b.tint_under = Color(LINE, 0.25)
+	b.tint_progress = {"gold": GOLD, "green": GREEN, "red": ACCENT}.get(colour, LINE)
 	b.nine_patch_stretch = true
-	b.stretch_margin_left = 8
-	b.stretch_margin_right = 8
-	b.stretch_margin_top = 6
-	b.stretch_margin_bottom = 6
-	b.custom_minimum_size = Vector2(80, h)
+	b.stretch_margin_left = 3
+	b.stretch_margin_right = 3
+	b.stretch_margin_top = 3
+	b.stretch_margin_bottom = 3
+	b.custom_minimum_size = Vector2(80, minf(h, 10.0))
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.max_value = 100
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	return b
 
 
-## A notched Kenney panel, tinted (their art is light grey: a tint darkens it).
-static func kpanel(tint: Color, pad: int = 12) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = load(KENNEY + "panel_notches.png")
-	s.modulate_color = tint
-	s.texture_margin_left = 14
-	s.texture_margin_right = 14
-	s.texture_margin_top = 14
-	s.texture_margin_bottom = 14
-	s.set_content_margin_all(pad)
-	return s
+static var _pill_tex: ImageTexture
+
+
+## A small white rounded square the bars stretch.
+static func _pill() -> ImageTexture:
+	if _pill_tex == null:
+		var img := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+		for y in 8:
+			for x in 8:
+				var d := (Vector2(x, y) - Vector2(3.5, 3.5)).abs() - Vector2(1.0, 1.0)
+				var r := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(3.0 - r, 0.0, 1.0)))
+		_pill_tex = ImageTexture.create_from_image(img)
+	return _pill_tex
+
+
+## The frame round a portrait or a talk (it was a Kenney plate). The tint
+## is only kept so old calls read the same.
+static func kpanel(_tint: Color, pad: int = 12) -> StyleBoxFlat:
+	return frame(PANEL, LINE, pad)
 
 
 ## Stretch a control over its whole parent.

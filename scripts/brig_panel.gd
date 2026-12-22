@@ -16,8 +16,8 @@ var _id := ""
 var _speaker := ""
 var _stage := "ask"          # "ask" (choose) or "done" (Rook's answer)
 var _keys: Label
-const KEYS_ASK := "↑ ↓  choose   ·   ENTER  answer   ·   ESC  decide later"
-const KEYS_DONE := "ENTER  continue   ·   ESC  close"
+const KEYS_ASK := "↑ ↓  choose   ·   Enter  answer   ·   Esc  decide later"
+const KEYS_DONE := "Enter  continue   ·   Esc  close"
 var _opts: Array = []        # [{text, sub, act}]
 var _pick := 0
 var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
@@ -46,7 +46,7 @@ func _ready() -> void:
 	box.offset_right = 24 + WIDTH
 	box.offset_top = -404
 	box.offset_bottom = -34
-	box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.96), UITheme.BLUE, 16))
+	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -66,7 +66,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
 	row.add_child(col)
-	col.add_child(UITheme.label("◉ INCOMING TRANSMISSION  ·  THE BRIG", 12, UITheme.GOLD))
+	col.add_child(UITheme.label("◉ Incoming transmission  ·  the brig", 12, UITheme.GOLD))
 	_name = UITheme.label("", 24, UITheme.ORANGE)
 	_name.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(_name)
@@ -128,7 +128,7 @@ func open() -> bool:
 		{"text": "\"Let the Hutts have %s.\"  +%d credits" % ["it" if adm.droid else "them", ransom],
 			"sub": "Credits now. The admiral goes back to the war with a counter to the way you beat them.", "act": "ransom"},
 		{"text": "\"Leave %s in the brig for now.\"" % ("it" if adm.droid else "them"),
-			"sub": "Decide later: the Brig button stays in the top bar.", "act": "later"},
+			"sub": "Decide later: the brig is at the hangar's deck console.", "act": "later"},
 	]
 	_pick = 0
 	_build_opts()
@@ -163,7 +163,7 @@ func _set_speaker() -> void:
 		_name.add_theme_color_override("font_color", Color(String(Transmissions.COMMS.col)))
 		return
 	var info := Cast.info(who)
-	_name.text = String(info.name).to_upper()
+	_name.text = String(info.name)
 	_name.add_theme_color_override("font_color", Color(info.col))
 	_pic_holder.add_child(CastPortrait.make(who, 220, true))
 
@@ -215,7 +215,7 @@ func _mark() -> void:
 			b.add_theme_stylebox_override(st, box)
 		var inner: Node = b.get_child(0)
 		if inner.get_child_count() > 0:
-			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
 func _choose(i: int) -> void:

@@ -15,7 +15,7 @@ var _new := false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.94), UITheme.BLUE, 8))
+	add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 9))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -29,11 +29,10 @@ func _init() -> void:
 	col.add_theme_constant_override("separation", -2)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
-	_name = UITheme.label("", 15, UITheme.ORANGE)
-	_name.add_theme_font_override("font", UITheme.kfont())
+	_name = UITheme.title("", 18)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_name)
-	_role = UITheme.label("", 11, UITheme.MUTED)
+	_role = UITheme.label("", 14, UITheme.MUTED)
 	_role.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_role)
 	gui_input.connect(func(ev):
@@ -47,8 +46,8 @@ func show_for(char_id: String, has_new: bool, hint := "click to talk") -> void:
 	id = char_id
 	_new = has_new
 	var info := Cast.info(char_id)
-	_name.text = Cast.short_of(char_id).to_upper()
-	_role.text = "%s  ·  %s" % ["WOUNDED" if Game.cast_wounded(char_id) else info.get("role", ""), hint]
+	_name.text = Cast.short_of(char_id)
+	_role.text = "%s, %s" % ["Wounded" if Game.cast_wounded(char_id) else info.get("role", ""), hint]
 	_icon.queue_redraw()
 	show()
 
@@ -57,14 +56,14 @@ func show_for(char_id: String, has_new: bool, hint := "click to talk") -> void:
 func show_custom(tag_id: String, title: String, line: String) -> void:
 	id = tag_id
 	_new = false
-	_name.text = title.to_upper()
+	_name.text = title
 	_role.text = line
 	_icon.queue_redraw()
 	show()
 
 
 func _draw_icon() -> void:
-	var c := Color(UITheme.ORANGE) if _new else Color(0.85, 0.92, 1.0)
+	var c := Color(UITheme.GOLD) if _new else Color(0.85, 0.92, 1.0)
 	var r := Rect2(2, 2, 26, 18)
 	_icon.draw_rect(r, Color(c, 0.18))
 	_icon.draw_rect(r, c, false, 2.0)

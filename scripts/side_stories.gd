@@ -161,7 +161,7 @@ static func after_story(what: String) -> void:
 			ember().step = "done"
 		"soi_call":
 			soi().step = "relief"
-			Game._log("The 496th are pinned down on Mygeeto. Fly a ship with a detachment there and choose RELIEVE in its orders.")
+			Game._log("The 496th are pinned down on Mygeeto. Fly a ship with a detachment there and choose Relieve in its orders.")
 		"soi_won":
 			soi().step = "done"
 			soi().next_intel = Game.turn + 2
@@ -385,7 +385,7 @@ static func objectives() -> Array:
 		"ask":
 			out.append({"text": "Soi: Cpl Soi wants a word", "done": false, "act": "talk_tessek"})
 		"relief":
-			out.append({"text": "Soi: the 496th are pinned down on Mygeeto. Fly a detachment there and choose RELIEVE", "done": false, "act": "soi_world"})
+			out.append({"text": "Soi: the 496th are pinned down on Mygeeto. Fly a detachment there and choose Relieve", "done": false, "act": "soi_world"})
 	return out
 
 

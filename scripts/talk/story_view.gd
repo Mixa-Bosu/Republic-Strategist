@@ -28,7 +28,7 @@ func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(UITheme.BG, 0.985)
+	bg.color = Color(UITheme.BG, 0.9)
 	UITheme.fill(bg)
 	add_child(bg)
 	var root := VBoxContainer.new()
@@ -43,8 +43,8 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
-	head.add_child(UITheme.label("STORY", 34, UITheme.ORANGE))
-	head.add_child(UITheme.label(Cast.COMPANY.to_upper() + "  ·  5TH FLEET REGIMENT", 15, UITheme.MUTED))
+	head.add_child(UITheme.label("Story", 34, UITheme.ORANGE))
+	head.add_child(UITheme.label(Cast.COMPANY + "  ·  5th Fleet Regiment", 15, UITheme.MUTED))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
@@ -54,11 +54,11 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	root.add_child(top)
-	var w := _meter("WAR EFFORT", "Half how much of the galaxy the Republic holds, half the Separatist core worlds you've taken (Geonosis, Raxus, Muunilinst). 100% = the sector is won.", "blue")
+	var w := _meter("War effort", "Half how much of the galaxy the Republic holds, half the Separatist core worlds you've taken (Geonosis, Raxus, Muunilinst). 100% = the sector is won.", "blue")
 	_war = w[0]
 	_war_lbl = w[1]
 	top.add_child(w[2])
-	var s := _meter("STORY", "All the story chapters you've played with your clones, together.", "gold")
+	var s := _meter("Story", "All the story chapters you've played with your clones, together.", "gold")
 	_story = s[0]
 	_story_lbl = s[1]
 	top.add_child(s[2])
@@ -76,7 +76,7 @@ func _ready() -> void:
 	_strip.add_theme_constant_override("separation", 12)
 	_scroll.add_child(_strip)
 	body.add_child(_guide())
-	root.add_child(UITheme.label("CLICK SOMEONE FOR THEIR STORY   ·   RIGHT-CLICK ANYTHING: HELP   ·   ESC  BACK", 13, UITheme.MUTED))
+	root.add_child(UITheme.label("Click someone for their story   ·   right-click anything: help   ·   Esc  back", 13, UITheme.MUTED))
 
 
 func _meter(title: String, help: String, colour: String) -> Array:
@@ -171,20 +171,20 @@ func _card(id: String) -> Control:
 		pic.modulate = Color(0.35, 0.35, 0.4)
 	frame.add_child(pic)
 	if dead:
-		var kia := UITheme.label("KILLED IN ACTION", 13, UITheme.ACCENT)
+		var kia := UITheme.label("Killed in action", 13, UITheme.ACCENT)
 		kia.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		kia.size_flags_vertical = Control.SIZE_SHRINK_END
 		kia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		frame.add_child(kia)
 	elif Game.has_new_talk(id):
-		var nw := UITheme.label("!  NEW", 12, UITheme.ORANGE)
+		var nw := UITheme.label("New", 12, UITheme.ORANGE)
 		nw.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(nw)
 	elif Game.cast_wounded(id):
-		var hurt := UITheme.label("WOUNDED", 12, UITheme.ACCENT)
+		var hurt := UITheme.label("Wounded", 12, UITheme.ACCENT)
 		hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(hurt)
-	var nm := UITheme.label(String(info.short).to_upper(), 16, Color(info.col) if not dead else UITheme.MUTED)
+	var nm := UITheme.label(String(info.short), 16, Color(info.col) if not dead else UITheme.MUTED)
 	nm.add_theme_font_override("font", UITheme.kfont())
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nm.clip_text = true
@@ -259,7 +259,7 @@ func _story_panel(id: String) -> Control:
 	var info := Cast.info(id)
 	var p := PanelContainer.new()
 	p.clip_contents = true
-	p.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.97), Color(info.col), 14))
+	p.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), Color(info.col), 14))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
@@ -267,7 +267,7 @@ func _story_panel(id: String) -> Control:
 	col.custom_minimum_size.x = PANEL_W - 34   # fixed width: text doesn't reflow while it slides
 	col.add_theme_constant_override("separation", 8)
 	scroll.add_child(col)
-	var nm := UITheme.label(String(info.name).to_upper(), 22, Color(info.col))
+	var nm := UITheme.label(String(info.name), 22, Color(info.col))
 	nm.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(nm)
 	col.add_child(UITheme.label(String(info.bio), 13, UITheme.MUTED, true))
@@ -278,7 +278,7 @@ func _story_panel(id: String) -> Control:
 			done += 1
 	var pr := HBoxContainer.new()
 	col.add_child(pr)
-	var pl := UITheme.label("STORYLINE", 13, UITheme.TEXT)
+	var pl := UITheme.label("Storyline", 13, UITheme.TEXT)
 	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pr.add_child(pl)
 	pr.add_child(UITheme.label("%d / %d chapters  ·  %d%%" % [done, plot.size(), int(Game.plot_pct(id) * 100.0)], 13, UITheme.GOLD))
@@ -301,13 +301,13 @@ func _story_panel(id: String) -> Control:
 		var title := ""
 		var tcol := UITheme.TEXT
 		if is_done:
-			title = "✓  CHAPTER %d  ·  %s" % [i + 1, c.title]
+			title = "✓  Chapter %d  ·  %s" % [i + 1, c.title]
 			tcol = Color("6fd18b")
 		elif current:
-			title = "▸  CHAPTER %d  ·  %s" % [i + 1, c.title]
-			tcol = UITheme.ORANGE
+			title = "▸  Chapter %d  ·  %s" % [i + 1, c.title]
+			tcol = UITheme.GOLD
 		else:
-			title = "CHAPTER %d  ·  ???" % (i + 1)
+			title = "Chapter %d  ·  ???" % (i + 1)
 			tcol = UITheme.MUTED
 		rc.add_child(UITheme.label(title, 14, tcol))
 		if current:
@@ -350,7 +350,7 @@ func _tip(id: String, c: Dictionary) -> String:
 func _guide() -> Control:
 	var p := PanelContainer.new()
 	p.custom_minimum_size.x = 290
-	p.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.9), UITheme.LINE, 14))
+	p.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 14))
 	p.set_meta("help", "How relationships work with your story clones.")
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -359,7 +359,7 @@ func _guide() -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 8)
 	scroll.add_child(col)
-	var t := UITheme.label("RELATIONSHIPS", 18, UITheme.ORANGE)
+	var t := UITheme.label("Relationships", 18, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(t)
 	col.add_child(UITheme.label("How much a clone trusts you, 0 to 100. Each storyline chapter needs a certain level before he'll open up.", 13, UITheme.TEXT, true))
@@ -377,7 +377,7 @@ func _guide() -> Control:
 		col.add_child(box)
 		var row := HBoxContainer.new()
 		box.add_child(row)
-		var n := UITheme.label(String(e[1]).to_upper(), 13, UITheme.GOLD)
+		var n := UITheme.label(String(e[1]), 13, UITheme.GOLD)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(n)
 		row.add_child(UITheme.label("%d-%d" % [e[0], hi], 12, UITheme.MUTED))
@@ -385,7 +385,7 @@ func _guide() -> Control:
 		b.value = 100.0 * float(hi) / 100.0
 		box.add_child(b)
 		box.add_child(UITheme.label(String(about.get(e[1], "")), 12, UITheme.MUTED, true))
-	var h := UITheme.label("HOW IT GROWS", 14, UITheme.BLUE)
+	var h := UITheme.label("How it grows", 14, UITheme.BLUE)
 	h.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(h)
 	for line in ["Pick your replies: kind, honest answers raise it, cold ones can lower it.",

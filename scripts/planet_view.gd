@@ -114,14 +114,14 @@ func _ready() -> void:
 		_oslots.append(ob)
 	var tabs := HBoxContainer.new()
 	tabs.position = Vector2(32, 98)
-	tabs.add_theme_constant_override("separation", 12)
+	tabs.add_theme_constant_override("separation", 8)
 	add_child(tabs)
 	for id in ["surface", "orbit", "patrol"]:
-		var tb := UITheme.button(id, func():
+		var tb := UITheme.button(String(id).capitalize(), func():
 			_tab = id
 			_popup.visible = false
 			refresh())
-		tb.custom_minimum_size = Vector2(150, 34)
+		tb.custom_minimum_size = Vector2(98, 36)
 		tabs.add_child(tb)
 		_tab_btns[id] = tb
 	_tab_btns.surface.tooltip_text = "What's built on the ground: docks, infirmaries, factories, research."
@@ -199,7 +199,7 @@ func refresh() -> void:
 	if planet_id == "":
 		return
 	var p: Dictionary = Game.planets[planet_id]
-	_title.text = p.name.to_upper()
+	_title.text = p.name
 	_sub.text = "%s  ·  +%d credits / 3 turns  ·  People: %s" % [p.get("region", ""), Game.income_of_world(p), Game.econ.rep_name(p)]   # short (v0.54)
 	var slots: Array = p.get("slots", [])
 	var orbit: bool = _tab == "orbit"
@@ -216,9 +216,9 @@ func refresh() -> void:
 			idle.content_margin_top = 6
 			idle.content_margin_bottom = 6
 			_tab_btns[id].add_theme_stylebox_override("normal", idle)
-	_tab_btns.orbit.text = "ORBIT  %d/%d" % [orbs.filter(func(o): return not o.is_empty()).size(), Orbitals.SLOTS]
+	_tab_btns.orbit.text = "Orbit  %d/%d" % [orbs.filter(func(o): return not o.is_empty()).size(), Orbitals.SLOTS]
 	var pat := Game.patrol_of(planet_id)
-	_tab_btns.patrol.text = "PATROL  ✓" if not pat.is_empty() else "PATROL"
+	_tab_btns.patrol.text = "Patrol  ✓" if not pat.is_empty() else "Patrol"
 	_patrol_btn.visible = _tab == "patrol"
 	_patrol_btn.text = _patrol_text(pat)
 	_patrol_btn.disabled = p.owner != Game.REPUBLIC or Game.is_station(planet_id)
@@ -254,29 +254,29 @@ func _slot_text(s: Dictionary) -> String:
 	match s.kind:
 		"dock":
 			if s.has("current"):
-				return "REPUBLIC DOCK\n%s arriving in %s\n%d more in the queue" % [s.current.name, _clock(Game.seconds_left(s)), Game.arrivals.size()]
-			return "REPUBLIC DOCK\nWaiting for troopers.\nAdd figures in your tracker!"
+				return "Republic dock\n%s arriving in %s\n%d more in the queue" % [s.current.name, _clock(Game.seconds_left(s)), Game.arrivals.size()]
+			return "Republic dock\nWaiting for troopers.\nAdd figures in your tracker!"
 		"factory":
 			var built := int(s.get("built", 0))
 			if built >= Game.FACTORY_MAX and not s.has("job"):
-				return "SHIP FACTORY\n%d ARC-170s built\nHangar full · click for hulls" % built
+				return "Ship factory\n%d ARC-170s built\nHangar full · click for hulls" % built
 			var jb: Dictionary = s.get("job", {})
 			if not jb.is_empty():
-				return "SHIP FACTORY\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, GS.duration_text(float(jb.ready_at) - GS._now())]
-			return "SHIP FACTORY\n%d ARC-170s built\nnext in %s · click for hulls" % [built, GS.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
+				return "Ship factory\nBuilding %s\n%s left" % [Game.HULLS[jb.hull].name, GS.duration_text(float(jb.ready_at) - GS._now())]
+			return "Ship factory\n%d ARC-170s built\nnext in %s · click for hulls" % [built, GS.duration_text((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)]
 		"lab":
 			var act: Dictionary = Game.lab.active()
 			if act.is_empty():
-				return "RESEARCH STATION\nNo project running\nResearch +%d%% faster" % int(round((Game.lab.speed() - 1.0) * 100.0))
-			return "RESEARCH STATION\n%s\n%s left" % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())]
+				return "Research station\nNo project running\nResearch +%d%% faster" % int(round((Game.lab.speed() - 1.0) * 100.0))
+			return "Research station\n%s\n%s left" % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())]
 		"ioncannon":
 			if s.get("broken", false):
-				return "PLANETARY ION CANNON\nKnocked out · click to rebuild"
-			return "PLANETARY ION CANNON\nCovers the whole sky\nStuns attacking capital ships"
+				return "Planetary ion cannon\nKnocked out · click to rebuild"
+			return "Planetary ion cannon\nCovers the whole sky\nStuns attacking capital ships"
 		"infirmary":
 			var pts := Game.infirmary_patients(s)
 			var beds := Game.infirmary_beds(s)
-			var lines := ["INFIRMARY  %d/%d beds" % [pts.size(), beds]]
+			var lines := ["Infirmary  %d/%d beds" % [pts.size(), beds]]
 			for pt in pts.slice(0, 3):
 				var t := Game.trooper_by_uid(pt.uid)
 				lines.append("%s · %s" % [t.get("name", "?"), _clock(maxi(0, int(float(pt.ready_at) - GS._now())))])
@@ -345,7 +345,7 @@ func _on_slot(i: int) -> void:
 		# Condition: buildings wear down when their upkeep isn't paid.
 		var cond := float(s.get("cond", 100.0))
 		if s.get("broken", false):
-			_popup_box.add_child(UITheme.label("⚠ BROKEN: no supplies for its upkeep. It does nothing until rebuilt.", 15, UITheme.ACCENT, true))
+			_popup_box.add_child(UITheme.label("⚠ Broken: no supplies for its upkeep. It does nothing until rebuilt.", 15, UITheme.ACCENT, true))
 			var rc: Array = Game.econ.repair_cost(s.kind, Game.planets[planet_id])
 			_popup_box.add_child(UITheme.button("Rebuild  ·  %d cr · %d supplies" % rc, func():
 				Game.message.emit(Game.econ.repair(planet_id, i))
@@ -362,7 +362,7 @@ func _on_slot(i: int) -> void:
 				_on_slot(i)))
 	match s.kind:
 		"":
-			_popup_box.add_child(UITheme.label("BUILD", 22, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Build", 22, UITheme.ORANGE))
 			for kind in Game.BUILDINGS:
 				var info: Dictionary = Game.BUILDINGS[kind]
 				var need := "%d cr · %d supplies" % [Game.build_cost(planet_id, kind), Game.econ.BUILD_SUPPLIES.get(kind, 0)]
@@ -380,7 +380,7 @@ func _on_slot(i: int) -> void:
 		"infirmary":
 			var beds := Game.infirmary_beds(s)
 			var used := Game.infirmary_patients(s).size()
-			_popup_box.add_child(UITheme.label("INFIRMARY  ·  %d/%d BEDS" % [used, beds], 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Infirmary  ·  %d/%d beds" % [used, beds], 20, UITheme.ORANGE))
 			var wounded := Game.wounded_at(planet_id)
 			if wounded.is_empty():
 				_popup_box.add_child(UITheme.label("Nobody here is hurt right now. 👍", 15, UITheme.TEXT))
@@ -400,14 +400,14 @@ func _on_slot(i: int) -> void:
 				_popup_box.add_child(ub)
 		"lab":
 			var st: int = Game.lab.stations()
-			_popup_box.add_child(UITheme.label("RESEARCH STATION", 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Research station", 20, UITheme.ORANGE))
 			_popup_box.add_child(UITheme.label("Pte Vale's teams work here. You have %d working station%s: research runs %d%% faster. One station unlocks the Mk II projects, two unlock Mk III (up to four count for speed)." % [
 				st, "" if st == 1 else "s", int(round((Game.lab.speed() - 1.0) * 100.0))], 13, UITheme.MUTED, true))
 			var act: Dictionary = Game.lab.active()
 			_popup_box.add_child(UITheme.label("Working on: %s, %s left." % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())] if not act.is_empty()
-				else "No project running. Pick one in Research (top bar of the command room).", 15, UITheme.GOLD if not act.is_empty() else UITheme.TEXT, true))
+				else "No project running. Pick one with Pte Vale in the war room.", 15, UITheme.GOLD if not act.is_empty() else UITheme.TEXT, true))
 		"factory":
-			_popup_box.add_child(UITheme.label("SHIP FACTORY · SLIPWAY", 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Ship factory · slipway", 20, UITheme.ORANGE))
 			_popup_box.add_child(UITheme.label("ARC-170s roll out on their own. Lay down one bigger hull at a time here.", 13, UITheme.MUTED, true))
 			var job: Dictionary = s.get("job", {})
 			if not job.is_empty():
@@ -422,7 +422,7 @@ func _on_slot(i: int) -> void:
 				_popup_box.add_child(hb)
 				_popup_box.add_child(UITheme.label(info.about, 12, UITheme.MUTED, true))
 		"ioncannon":
-			_popup_box.add_child(UITheme.label("PLANETARY ION CANNON", 20, UITheme.ORANGE))
+			_popup_box.add_child(UITheme.label("Planetary ion cannon", 20, UITheme.ORANGE))
 			_popup_box.add_child(UITheme.label("In a battle over this world it fires every %d minutes at the biggest enemy ship in reach: her shields drop and she is dead in space for %d seconds. It does no damage itself, so give it guns to work with. If they destroy it in the battle, it has to be rebuilt." % [
 				int(Orbitals.ION_EVERY / 60.0), int(Orbitals.ION_STUN)], 13, UITheme.MUTED, true))
 		_:
@@ -458,12 +458,12 @@ func _fit_popup() -> void:
 func _patrol_text(pat: Dictionary) -> String:
 	var p: Dictionary = Game.planets[planet_id]
 	if p.owner != Game.REPUBLIC or Game.is_station(planet_id):
-		return "PATROL\nOnly a world you hold can be patrolled"
+		return "Patrol\nOnly a world you hold can be patrolled"
 	if pat.is_empty():
-		return "+ SEND A PATROL\nOne detachment walks the streets: order, goodwill, first to fight"
+		return "+ Send a patrol\nOne detachment walks the streets: order, goodwill, first to fight"
 	var fit: int = pat.squad.troopers.filter(func(t): return not t.get("wounded", false)).size()
 	var mps := Game.patrol_mps(pat.squad)
-	return "ON PATROL · %s\n%d fit · %d Military Police · %d turns on the streets" % [String(pat.squad.name).to_upper(), fit, mps, int(p.get("patrol_turns", 0))]
+	return "On patrol · %s\n%d fit · %d Military Police · %d turns on the streets" % [String(pat.squad.name), fit, mps, int(p.get("patrol_turns", 0))]
 
 
 ## The side panel in the Patrol tab: what a patrol does here.
@@ -502,7 +502,7 @@ func _on_patrol() -> void:
 	var p: Dictionary = Game.planets[planet_id]
 	var pat := Game.patrol_of(planet_id)
 	_popup_clear()
-	_popup_box.add_child(UITheme.label("PATROL · %s" % String(p.name).to_upper(), 22, UITheme.ORANGE))
+	_popup_box.add_child(UITheme.label("Patrol · %s" % String(p.name), 22, UITheme.ORANGE))
 	if not pat.is_empty():
 		_popup_box.add_child(UITheme.label("%s walks the streets of %s." % [pat.squad.name, p.name], 15, UITheme.GOLD, true))
 		_popup_box.add_child(UITheme.button("Stand down (they stay in the garrison)", func():
@@ -559,8 +559,8 @@ func _orbit_text(o: Dictionary) -> String:
 		return "+ Build\nOrbital defence"
 	var t: Dictionary = Orbitals.info(o.kind)
 	if not Game.orbital_ready(o):
-		return "%s\nAssembling · %s left" % [String(t.name).to_upper(), GS.duration_text(Game.orbital_seconds_left(o))]
-	return "%s\nIn service · hull %d%%\n%s" % [String(t.name).to_upper(), int(round(float(o.get("hull", 1.0)) * 100.0)), t.role]
+		return "%s\nAssembling · %s left" % [String(t.name), GS.duration_text(Game.orbital_seconds_left(o))]
+	return "%s\nIn service · hull %d%%\n%s" % [String(t.name), int(round(float(o.get("hull", 1.0)) * 100.0)), t.role]
 
 
 ## The side panel in the Orbit tab: what the space around this world is
@@ -613,7 +613,7 @@ func _on_orbit(i: int) -> void:
 	var o: Dictionary = list[i]
 	_popup_clear()
 	if o.is_empty():
-		_popup_box.add_child(UITheme.label("BUILD IN ORBIT", 22, UITheme.ORANGE))
+		_popup_box.add_child(UITheme.label("Build in orbit", 22, UITheme.ORANGE))
 		for kind in Orbitals.ORDER:
 			var t: Dictionary = Orbitals.info(kind)
 			var b := UITheme.button("%s  ·  %d cr · %d supplies" % [t.name, Game.orbital_cost(planet_id, kind), int(t.supplies)], func():
@@ -627,7 +627,7 @@ func _on_orbit(i: int) -> void:
 				("  [%s]" % why) if why != "" else ""], 12, UITheme.MUTED, true))
 	else:
 		var t: Dictionary = Orbitals.info(o.kind)
-		_popup_box.add_child(UITheme.label(String(t.name).to_upper(), 20, UITheme.ORANGE))
+		_popup_box.add_child(UITheme.label(String(t.name), 20, UITheme.ORANGE))
 		_popup_box.add_child(UITheme.label(("In service · hull %d%%" % int(round(float(o.get("hull", 1.0)) * 100.0))) if Game.orbital_ready(o)
 			else "Crews are assembling it: in service in %s. It can't fight until then." % GS.duration_text(Game.orbital_seconds_left(o)), 15, UITheme.GOLD, true))
 		_popup_box.add_child(UITheme.label("%s  Upkeep: %d supplies a day." % [t.about, int(t.upkeep)], 13, UITheme.MUTED, true))
@@ -667,7 +667,7 @@ func _draw_orbitals(c: Control) -> void:
 				var off := Vector2((k % 3 - 1) * 30.0, (k / 3) * 34.0 - (17.0 if n > 3 else 0.0))
 				_draw_ship3d(c, "orb_" + unit, unit, at + off, heading, shade, 0.3 if SC.SHIPS[unit].get("mine", false) else 0.24)
 		if not Game.orbital_ready(o):
-			c.draw_string(UITheme.font(400), at + Vector2(-60, 44 if ORBIT_DRAW[i].y < 0 else -34), "ASSEMBLING", HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(UITheme.GOLD, 0.85))
+			c.draw_string(UITheme.font(400), at + Vector2(-60, 44 if ORBIT_DRAW[i].y < 0 else -34), "Assembling", HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(UITheme.GOLD, 0.85))
 
 
 # ================================================================ drawing

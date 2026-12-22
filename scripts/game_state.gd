@@ -1205,7 +1205,7 @@ func dock_count() -> int:
 const EPOCH := 1000000.0      ## the clock when a campaign starts (Day 1, 06:00)
 const DAY_START := 6.0 * 3600.0
 const SPEEDS := [0.0, 10.0, 40.0, 120.0, 360.0]   ## game seconds per real second
-const SPEED_NAMES := ["PAUSED", "SLOW", "NORMAL", "FAST", "FASTEST"]
+const SPEED_NAMES := ["Paused", "Slow", "Normal", "Fast", "Fastest"]
 const NEXT_TURN_SPEED := 4    ## "Next turn" runs at this speed, then pauses
 ## Autosave every this many turns (and at every story beat, see Saves).
 const AUTOSAVE_TURNS := 6
@@ -1342,7 +1342,7 @@ static func day_number(at := NAN) -> int:
 static func day_text(at := NAN) -> String:
 	var t := clock if is_nan(at) else at
 	var into := fposmod(t - clock_start + DAY_START, 86400.0)
-	return "DAY %d · %02d:%02d" % [day_number(t), floori(into / 3600.0), floori(fmod(into, 3600.0) / 60.0)]
+	return "Day %d · %02d:%02d" % [day_number(t), floori(into / 3600.0), floori(fmod(into, 3600.0) / 60.0)]
 
 
 ## How far into the current turn the clock is (0..1).
@@ -4177,11 +4177,11 @@ func orbit_state(pid: String) -> Dictionary:
 		theirs += float(STRIKE_CLS.get(space.cls_of(e.kind), 0.0))
 	if battles.has(pid) or (ours > 0.0 and theirs > 0.0):
 		out.state = "contested"
-		out.short = "SKY CONTESTED"
+		out.short = "Sky contested"
 		out.line = "The fleets are fighting overhead: no fire support for anyone."
 	elif ours > 0.0:
 		out.state = "ours"
-		out.short = "SKY: OURS"
+		out.short = "Sky: ours"
 		out.strikes = mini(STRIKE_MAX, ceili(ours))
 		if hostile(p.owner) and p.get("planet_shield", false):
 			out.shield = true
@@ -4192,7 +4192,7 @@ func orbit_state(pid: String) -> Dictionary:
 			out.line = "We hold the orbit: %d fire support call%s from the fleet." % [out.strikes, "" if out.strikes == 1 else "s"]
 	elif theirs > 0.0:
 		out.state = "theirs"
-		out.short = "SKY: THEIRS"
+		out.short = "Sky: theirs"
 		out.foe_strikes = mini(STRIKE_MAX, ceili(theirs))
 		out.line = "They hold the orbit: expect %d bombardment%s from their ships." % [out.foe_strikes, "" if out.foe_strikes == 1 else "s"]
 	return out

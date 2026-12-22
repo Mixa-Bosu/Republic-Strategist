@@ -312,7 +312,7 @@ func _build() -> void:
 			var cl := label.duplicate()
 			cl.font_size = 18
 			var cis: bool = pid in Galaxy.cis_core_ids()
-			cl.text = "SEPARATIST CORE" if cis else "REPUBLIC CORE"
+			cl.text = "Separatist core" if cis else "Republic core"
 			cl.modulate = Color(0.55, 0.78, 1.0, 0.9) if cis else Color(1.0, 0.55, 0.5, 0.9)
 			cl.position = Vector3(0, -0.058, 0)
 			m.add_child(cl)

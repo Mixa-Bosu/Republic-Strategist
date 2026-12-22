@@ -10,8 +10,8 @@ extends Control
 signal board_requested(id: int, army_id: int, squad_name: String)
 
 const WIDTH := 940.0
-const KEYS_ASK := "↑ ↓  choose   ·   ENTER  confirm   ·   ESC  close"
-const KEYS_DONE := "ENTER  continue"
+const KEYS_ASK := "↑ ↓  choose   ·   Enter  confirm   ·   Esc  close"
+const KEYS_DONE := "Enter  continue"
 
 var _stage := "list"         # "list" (which ship), "ask" (what to do), "done" (what happened)
 var _id := -1                # the ship being discussed
@@ -46,7 +46,7 @@ func _ready() -> void:
 	box.offset_right = 24 + WIDTH
 	box.offset_top = -520
 	box.offset_bottom = -34
-	box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.97), UITheme.BLUE, 16))
+	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -65,7 +65,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
 	row.add_child(col)
-	_head = UITheme.label("◉ PRIZES", 12, UITheme.GOLD)
+	_head = UITheme.label("◉ Prizes", 12, UITheme.GOLD)
 	col.add_child(_head)
 	_name = UITheme.label("", 24, UITheme.ORANGE)
 	_name.add_theme_font_override("font", UITheme.kfont())
@@ -146,7 +146,7 @@ func _set_speaker() -> void:
 		_name.add_theme_color_override("font_color", Color(String(Transmissions.COMMS.col)))
 		return
 	var info := Cast.info(who)
-	_name.text = String(info.name).to_upper()
+	_name.text = String(info.name)
 	_name.add_theme_color_override("font_color", Color(info.col))
 	_pic_holder.add_child(CastPortrait.make(who, 220, true))
 
@@ -171,7 +171,7 @@ func _show_list() -> void:
 	_id = -1
 	_keys.text = KEYS_ASK
 	var all: Array = Game.derelicts()
-	_head.text = "◉ PRIZES  ·  %d SHIPS ADRIFT" % all.size()
+	_head.text = "◉ Prizes  ·  %d ships adrift" % all.size()
 	_sub.text = "Each one drifts for four hours. After that the salvage crews strip her."
 	_say("%d of theirs dead in space, sir, droids still aboard every one. Which do you want to look at?" % all.size())
 	_opts = []
@@ -194,7 +194,7 @@ func _ask(id: int) -> void:
 	_id = id
 	_keys.text = KEYS_ASK
 	var pname: String = Game.planets[d.pid].name
-	_head.text = "◉ PRIZE  ·  %s OVER %s" % [Game.prize_title(d).to_upper(), pname.to_upper()]
+	_head.text = "◉ Prize  ·  %s over %s" % [Game.prize_title(d), pname]
 	var lead := ""
 	if d.has("leader") and not d.get("leader_gone", false):
 		lead = " %s is on her bridge, and will run for a pod the moment we're aboard." % String(d.leader.name)
@@ -222,7 +222,7 @@ func _ask(id: int) -> void:
 	_opts.append({"label": "Strip her from outside", "sub": "+%d credits, +%d supplies, nobody hurt. Whoever is aboard gets away." % [int(v.credits), int(v.supplies)], "act": "strip",
 		"off": "Hunker: \"Over my dead body, sir. She's the Emberwake. We take her whole.\"" if d.has("story") else ""})
 	var on: bool = Game.eco.get("prize_board", false)
-	_opts.append({"label": "Standing order: Hunker boards on his own  [%s]" % ("ON" if on else "OFF"),
+	_opts.append({"label": "Standing order: Hunker boards on his own  [%s]" % ("on" if on else "off"),
 		"sub": "ON: he rolls a boarding at once whenever the odds are %d%% or better, also while you're away." % int(Game.PRIZE_AUTO_ODDS * 100.0), "act": "standing"})
 	_opts.append({"label": "Not yet" if Game.derelicts().size() == 1 else "Back to the list", "sub": "", "act": "back"})
 	_pick = 0
@@ -244,7 +244,7 @@ func _result(lines: Array, note: String) -> void:
 ## After a boarding you fought yourself: what came of it.
 func show_result(lines: Array, note: String) -> void:
 	_set_speaker()
-	_head.text = "◉ PRIZES  ·  BOARDING REPORT"
+	_head.text = "◉ Prizes  ·  boarding report"
 	_result(lines, note)
 	show()
 	move_to_front()
@@ -367,7 +367,7 @@ func _mark() -> void:
 			b.add_theme_stylebox_override(st, box)
 		var inner: Node = b.get_child(0)
 		if inner.get_child_count() > 0:
-			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
 ## The clock on the ship being discussed; she may also be gone by now.

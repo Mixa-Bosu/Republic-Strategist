@@ -2,7 +2,7 @@ class_name DevMenu
 extends PanelContainer
 ## Developer menu (Casper, round 16): buttons that fire the game's events
 ## right away so you can test them, instead of waiting for the dice.
-## Open it with F10 or the DEV button in the command room's top bar.
+## Open it with F10 or Developer in the Esc menu.
 ## Everything here really happens in your campaign (it's saved), so test
 ## on a spare save if you care about the one you're on.
 
@@ -82,7 +82,7 @@ func _ready() -> void:
 	scroll.add_child(body)
 
 	_section(body, "TIME", [
-		["Speed: NORMAL", _speed, "Cycle the war clock's speed: slow, normal, fast, fastest (the same as the buttons in the top bar)."],
+		["Speed: NORMAL", _speed, "Cycle the war clock's speed: slow, normal, fast, fastest (the same as the buttons over the map)."],
 		["Skip 1 turn", func(): return _skip(Game.TICK_SECONDS), "Jump the war clock forward one turn (10 minutes)."],
 		["Skip 6 turns", func(): return _skip(6 * Game.TICK_SECONDS), "Six turns (an hour) forward: sieges, docks and upkeep all move on."],
 		["Skip 1 day", func(): return _skip(86400.0), "A whole day (144 turns) forward."],
@@ -183,7 +183,7 @@ func _ready() -> void:
 		["Building done call", func(): return _radio("built"), "Pte Torque radios in a finished building (just the transmission)."],
 	])
 	_section(body, "HIGH COMMAND (v0.28)", [
-		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Open HIGH COMMAND in the top bar (or click his call) to accept it."],
+		["Army directive now", func(): return _directive("hc_army", "offer"), "Marshal Commander Cross offers a new ground directive right away. Open High Command at the holotable (or click his call) to accept it."],
 		["Navy directive now", func(): return _directive("hc_navy", "offer"), "Commodore Tallis offers a new space directive right away."],
 		["Complete directives", func(): return _directive("", "done"), "Every accepted directive counts as done: rewards, radio call and all."],
 		["Run out the clock", func(): return _directive("", "fail"), "Every accepted directive runs out of time (a failed directive)."],
@@ -573,7 +573,7 @@ func _dev_call() -> String:
 		if b.get("kind", "") == "pirate" or String(b.get("over", "")) != "":
 			continue
 		if b.has("call"):
-			return "Hunker is already waiting on a call over %s. The HUNKER button in the top bar opens it." % b.label
+			return "Hunker is already waiting on a call over %s. His call at the holotable (or the comlink) opens it." % b.label
 		for id in HK.ORDER:
 			if id in b.get("calls_done", []):
 				continue
@@ -630,7 +630,7 @@ func _dev_sky() -> String:
 		Game.space._finish(b)
 	Prologue.tick()
 	Game.changed.emit()
-	return "The sky over Anaxes is yours. %s" % ("Their frigate is adrift: press Prizes in the top bar." if Prologue.step() == "board" else "Nothing was left to board.")
+	return "The sky over Anaxes is yours. %s" % ("Their frigate is adrift: answer Hunker's call at the holotable or on the comlink." if Prologue.step() == "board" else "Nothing was left to board.")
 
 
 func _dev_attack() -> String:
@@ -714,7 +714,7 @@ func _dev_derelict(kind: String, with_admiral: bool) -> String:
 	var d: Dictionary = Game.add_derelict({"pid": pid}, {"kind": kind, "flag": with_admiral}, admiral, "guns")
 	Game.changed.emit()
 	Game.prize_adrift.emit(pid)
-	return "The %s is adrift over %s%s. Close this menu: Hunker is on the line (or press Prizes in the top bar)." % [
+	return "The %s is adrift over %s%s. Close this menu: Hunker is on the line (or answer his call at the holotable)." % [
 		Game.prize_title(d), Game.planets[pid].name, ", %s aboard" % String(d.leader.name) if d.has("leader") else ""]
 
 
@@ -883,7 +883,7 @@ func _directive(id: String, what: String) -> String:
 					d.ends_at = Game._now()
 					Directives._fail(o, d)
 	Game.changed.emit()
-	return "\n".join(out) if not out.is_empty() else "No accepted directive. Open HIGH COMMAND in the top bar and accept one first."
+	return "\n".join(out) if not out.is_empty() else "No accepted directive. Open High Command at the holotable and accept one first."
 
 
 func _space_test(tier: String) -> String:

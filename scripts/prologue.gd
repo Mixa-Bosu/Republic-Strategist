@@ -527,10 +527,10 @@ static func objectives() -> Array:
 
 static func title() -> String:
 	if step() == "setup":
-		return "ABOARD THE BASTION"
+		return "Aboard the Bastion"
 	if step() in ["dig_in", "defend"]:
-		return "HOLD ANAXES"
-	return "FIRST MISSION · ANAXES"
+		return "Hold Anaxes"
+	return "First mission · Anaxes"
 
 
 # ================================================================ talks

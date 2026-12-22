@@ -221,10 +221,10 @@ static func objectives() -> Array:
 static func title() -> String:
 	match step():
 		"scan", "scanning":
-			return "THE FULL SCAN"
+			return "The full scan"
 		"lead":
-			return "A LEAD"
-	return "THE LOGO"
+			return "A lead"
+	return "The logo"
 
 
 ## The world the lead comes from: the one your patrols have walked longest

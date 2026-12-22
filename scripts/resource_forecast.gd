@@ -11,7 +11,7 @@ var _tween: Tween
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.06, 0.97), UITheme.BLUE, 12))
+	add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 12))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size.x = 430
 	_col = VBoxContainer.new()
@@ -68,7 +68,7 @@ func _build() -> void:
 	for c in _col.get_children():
 		c.queue_free()
 	var now := GS._now()
-	var t := UITheme.label("NEXT 24 HOURS", 16, UITheme.ORANGE)
+	var t := UITheme.label("Next 24 hours", 16, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	_col.add_child(t)
 	if Game.phase != "campaign":
@@ -82,7 +82,7 @@ func _build() -> void:
 	var cr: int = Game.income_of(Game.REPUBLIC)
 	var sup: int = Game.econ.supply_income()
 
-	_head("INCOME")
+	_head("Income")
 	_row("Credits from your worlds", "+%d" % cr, "every 3 turns · next in %s" % _in(next_pay), UITheme.GOLD)
 	_row("Supplies from your worlds", "+%d" % sup, "every 3 turns · next in %s" % _in(next_pay), Color("6fd18b"))
 	net_c += cr * 48
@@ -93,7 +93,7 @@ func _build() -> void:
 	net_c += Game.DROP_CREDITS
 	net_s += Game.DROP_SUPPLIES
 
-	_head("EXPENSES")
+	_head("Expenses")
 	var up: int = Game.econ.daily_upkeep()
 	var up_at := float(Game.eco.get("next_upkeep_at", 0.0))
 	if up > 0:
@@ -102,7 +102,7 @@ func _build() -> void:
 	for l in Game.eco.get("loans", []):
 		var due := float(l.due) - now
 		var late := due <= 0.0
-		_row("Hutt loan", "−%d cr" % int(l.owed), "OVERDUE: +5%% every 6 h" if late else "due in %s" % _in(due), UITheme.ACCENT)
+		_row("Hutt loan", "−%d cr" % int(l.owed), "Overdue: +5%% every 6 h" if late else "due in %s" % _in(due), UITheme.ACCENT)
 		if due < 86400.0:
 			net_c -= int(l.owed)
 	if up == 0 and Game.eco.get("loans", []).is_empty():
@@ -121,7 +121,7 @@ func _build() -> void:
 					var tr := Game.trooper_by_uid(pt.uid)
 					arr.append([float(pt.ready_at), "%s leaves the infirmary" % tr.get("name", "A clone")])
 	if not arr.is_empty():
-		_head("ARRIVALS")
+		_head("Arrivals")
 		arr.sort_custom(func(x, y): return x[0] < y[0])
 		for a in arr.slice(0, 5):
 			_row(a[1], "", "in %s" % _in(a[0] - now), UITheme.TEXT)

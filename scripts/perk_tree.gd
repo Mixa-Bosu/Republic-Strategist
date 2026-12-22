@@ -1,9 +1,10 @@
 class_name PerkTree
-extends HBoxContainer
+extends BoxContainer
 ## A class's perk tree, drawn as a chain of nodes (Casper, round 15).
 ## With a trooper: shows what he has, what he can unlock now (click it),
 ## and which rank the next one needs. Without one: a plain diagram for the
-## Classes tab. detailed = perk descriptions under each node.
+## Classes tab. detailed = perk descriptions with each node; tall = the
+## chain runs downwards with the words beside the nodes (a clone's own pane).
 
 signal unlocked(i: int)
 
@@ -12,15 +13,18 @@ const NODE := 62.0
 var cls := "infantry"
 var trooper := {}
 var detailed := false
+var tall := false
 var _nodes: Array = []
 var _pulse := 0.0
 
 
-static func make(class_id: String, t: Dictionary, with_desc: bool) -> PerkTree:
+static func make(class_id: String, t: Dictionary, with_desc: bool, downwards := false) -> PerkTree:
 	var p := PerkTree.new()
 	p.cls = class_id
 	p.trooper = t
 	p.detailed = with_desc
+	p.tall = downwards
+	p.vertical = downwards
 	return p
 
 
@@ -45,15 +49,17 @@ func _state(i: int) -> String:
 
 
 func _slot(i: int, perk: Dictionary) -> Control:
+	var side := HORIZONTAL_ALIGNMENT_LEFT if tall else HORIZONTAL_ALIGNMENT_CENTER
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	col.custom_minimum_size.x = 200 if detailed else 120
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL if detailed else Control.SIZE_SHRINK_CENTER
+	col.add_theme_constant_override("separation", 4 if not tall else 0)
+	col.custom_minimum_size.x = 0 if tall else (200 if detailed else 120)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL if detailed or tall else Control.SIZE_SHRINK_CENTER
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(NODE, NODE)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var st := _state(i)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if st == "open" else Control.CURSOR_ARROW
 	b.set_meta("help", "%s: %s\nNeeds %s.%s" % [perk.name, perk.desc, Ranks.info(Classes.PERK_RANKS[i]).n,
@@ -67,22 +73,30 @@ func _slot(i: int, perk: Dictionary) -> Control:
 			unlocked.emit(i))
 	b.mouse_entered.connect(b.queue_redraw)
 	b.mouse_exited.connect(b.queue_redraw)
-	col.add_child(b)
+	if not tall:
+		col.add_child(b)
 	_nodes.append(b)
 	var on := st in ["owned", "plain", "open"]
-	var nm := UITheme.label(String(perk.name).to_upper(), 14, UITheme.ORANGE if st == "owned" else (UITheme.TEXT if on else UITheme.MUTED))
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var nm := UITheme.title(String(perk.name), 17 if tall else 15, UITheme.TEXT if st == "owned" else (UITheme.TEXT if on else UITheme.MUTED))
+	nm.horizontal_alignment = side
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(nm)
-	var need: String = "UNLOCKED" if st == "owned" else ("READY TO UNLOCK" if st == "open" else Ranks.info(Classes.PERK_RANKS[i]).n.to_upper())
-	var rl := UITheme.label(need, 11, UITheme.GOLD if st == "open" else UITheme.MUTED)
-	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var need: String = "Unlocked" if st == "owned" else ("Click to unlock" if st == "open" else "At %s" % String(Ranks.info(Classes.PERK_RANKS[i]).n).to_lower())
+	var rl := UITheme.label(need, 14 if tall else 13, UITheme.GOLD if st == "open" else UITheme.MUTED)
+	rl.horizontal_alignment = side
 	col.add_child(rl)
 	if detailed:
-		var d := UITheme.label(perk.desc, 13, UITheme.TEXT, true)
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var d := UITheme.label(perk.desc, 14, UITheme.TEXT if on else UITheme.MUTED, true)
+		d.horizontal_alignment = side
 		col.add_child(d)
-	return col
+	if not tall:
+		return col
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.custom_minimum_size.y = NODE + 14
+	row.add_child(b)
+	row.add_child(col)
+	return row
 
 
 func _process(delta: float) -> void:
@@ -100,14 +114,18 @@ func _draw() -> void:
 		var b: Control = _nodes[i]
 		var pa := a.get_global_rect().get_center() - get_global_position()
 		var pb := b.get_global_rect().get_center() - get_global_position()
-		pa.x += NODE * 0.5
-		pb.x -= NODE * 0.5
+		var way := Vector2.DOWN if tall else Vector2.RIGHT
+		var across := Vector2(way.y, way.x)
+		pa += way * NODE * 0.5
+		pb -= way * NODE * 0.5
 		var lit := _state(i - 1) in ["owned", "plain"]
-		draw_line(pa, pb, Color(UITheme.ORANGE, 0.85) if lit else Color(UITheme.LINE, 0.6), 3.0 if lit else 2.0)
-		# Arrow head: progression goes left to right.
-		var m := pb - Vector2(4, 0)
-		draw_colored_polygon(PackedVector2Array([m, m + Vector2(-9, -6), m + Vector2(-9, 6)]),
-			Color(UITheme.ORANGE, 0.85) if lit else Color(UITheme.LINE, 0.6))
+		draw_line(pa, pb, Color(UITheme.LINE, 0.95) if lit else Color(UITheme.LINE, 0.6), 3.0 if lit else 2.0)
+		# Arrow head: the way he progresses.
+		var m := pb - way * 4.0
+		if pa.distance_to(pb) < 14.0:
+			continue
+		draw_colored_polygon(PackedVector2Array([m, m - way * 9.0 - across * 6.0, m - way * 9.0 + across * 6.0]),
+			Color(UITheme.LINE, 0.95) if lit else Color(UITheme.LINE, 0.6))
 
 
 func _draw_node(b: Button, i: int) -> void:
@@ -125,7 +143,7 @@ func _draw_node(b: Button, i: int) -> void:
 	match st:
 		"owned", "plain":
 			fill = Color(tint, 0.35)
-			ring = UITheme.ORANGE if st == "owned" else tint
+			ring = UITheme.GREEN if st == "owned" else tint
 			glyph = UITheme.TEXT
 		"open":
 			var p := 0.5 + 0.5 * sin(_pulse * 4.0)

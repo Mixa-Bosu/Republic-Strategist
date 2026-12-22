@@ -92,10 +92,10 @@ class TreeNode extends Button:
 		if state == "active":
 			draw_rect(Rect2(Vector2(c, size.y - 4), Vector2((size.x - 2 * c) * frac, 3)), col)
 		var fade := 0.5 if state == "locked" else 1.0
-		draw_polyline(pts + PackedVector2Array([pts[0]]), UITheme.ORANGE if picked else Color(col, (0.9 if hot else 0.6) * fade), 2.0 if picked else 1.2, true)
+		draw_polyline(pts + PackedVector2Array([pts[0]]), UITheme.GOLD if picked else Color(col, (0.9 if hot else 0.6) * fade), 2.0 if picked else 1.2, true)
 		SpaceIcons.draw(self, icon_id, Rect2(Vector2(10, 12), Vector2(32, 32)), Color(col if state != "open" and state != "short" else UITheme.TEXT, fade), 1.8)
 		var f := UITheme.font()
-		draw_string(f, Vector2(52, 23), String(n.name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, size.x - 60, 13, Color(UITheme.TEXT, fade))
+		draw_string(f, Vector2(52, 23), String(n.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 60, 13, Color(UITheme.TEXT, fade))
 		draw_string(f, Vector2(52, 42), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - 60, 11, Color(UITheme.ACCENT if state == "short" else col, 0.95 * fade))
 
 
@@ -103,7 +103,7 @@ func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 1)
+	bg.color = Color(UITheme.BG, 0.9)
 	UITheme.fill(bg)
 	add_child(bg)
 
@@ -119,7 +119,7 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
-	_title = UITheme.label("RESEARCH", 34, UITheme.ORANGE)
+	_title = UITheme.label("Research", 34, UITheme.ORANGE)
 	_title.custom_minimum_size.x = 190
 	head.add_child(_title)
 	for k in [["research", "Research", "The research tree. One project at a time."], ["workshop", "Workshop", "Build modules from the schematics you hold."],
@@ -162,12 +162,12 @@ func _ready() -> void:
 	vpc.add_child(_stage_tag)
 	_view = SubViewport.new()
 	_view.own_world_3d = true
-	_view.transparent_bg = false
+	_view.transparent_bg = true
 	_view.msaa_3d = Viewport.MSAA_2X
 	vpc.add_child(_view)
 	_build_stage()
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.015, 0.035, 0.07, 0.95), Color(UITheme.BLUE, 0.8), 14))
+	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), Color(UITheme.BLUE, 0.8), 14))
 	box.custom_minimum_size.y = 214
 	left.add_child(box)
 	var bcol := VBoxContainer.new()
@@ -208,8 +208,7 @@ func _ready() -> void:
 func _build_stage() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0, 0, 0)
+	e.background_mode = Environment.BG_CLEAR_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.4, 0.5, 0.7)
 	e.ambient_light_energy = 0.6
@@ -332,7 +331,7 @@ func _rebuild() -> void:
 	_detail = null
 	for c in _body.get_children():
 		c.queue_free()
-	_title.text = {"research": "RESEARCH", "workshop": "WORKSHOP", "stores": "FLEET STORES"}[mode]
+	_title.text = {"research": "Research", "workshop": "Workshop", "stores": "fleet stores"}[mode]
 	for k in _tabs:
 		UITheme.tab_style(_tabs[k], k == mode)
 	var st: int = Game.lab.stations()
@@ -349,7 +348,7 @@ func _rebuild() -> void:
 
 func _panel(pad := 10) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme.box(Color(0.012, 0.022, 0.04, 0.95), Color(UITheme.LINE, 0.45), 0, pad))
+	p.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.45), 0, pad))
 	return p
 
 
@@ -376,7 +375,7 @@ func _research_page() -> void:
 	strip.add_child(srow)
 	var act: Dictionary = lab.active()
 	if act.is_empty():
-		var idle := UITheme.label("NO PROJECT RUNNING.  Pick one below. It costs credits and supplies up front and takes time on the war's clock.", 14, UITheme.MUTED, true)
+		var idle := UITheme.label("No project running. Pick one below. It costs credits and supplies up front and takes time on the war's clock.", 14, UITheme.MUTED, true)
 		idle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		srow.add_child(idle)
 	else:
@@ -387,7 +386,7 @@ func _research_page() -> void:
 		srow.add_child(scol)
 		var top := HBoxContainer.new()
 		scol.add_child(top)
-		var nm := UITheme.label("IN PROGRESS  ·  %s" % String(n.name).to_upper(), 15, UITheme.GOLD)
+		var nm := UITheme.label("In progress  ·  %s" % String(n.name), 15, UITheme.GOLD)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(nm)
 		var left := UITheme.label("", 14, UITheme.TEXT)
@@ -435,7 +434,7 @@ func _research_page() -> void:
 	for t in [1, 2, 3]:
 		var need: int = Research.STATIONS_FOR_TIER[t]
 		var ok: bool = st >= need
-		var hl := UITheme.label("TIER %s%s" % [["", "I", "II", "III"][t], "" if need == 0 else ("  ·  unlocked" if ok else "  ·  needs %d Research Station%s" % [need, "" if need == 1 else "s"])],
+		var hl := UITheme.label("Tier %s%s" % [["", "I", "II", "III"][t], "" if need == 0 else ("  ·  unlocked" if ok else "  ·  needs %d Research Station%s" % [need, "" if need == 1 else "s"])],
 			12, UITheme.MUTED if ok else UITheme.ACCENT)
 		hl.position = Vector2((t - 1) * (NODE.x + COL_GAP), 0)
 		canvas.add_child(hl)
@@ -495,23 +494,23 @@ func _node_state(nb: TreeNode) -> void:
 	if lab.is_done(id):
 		nb.state = "done"
 		var how: String = str(Game.lab_state.get("bought", {}).get(id, ""))
-		nb.sub = "✔ RESEARCHED" if how == "" else "✔ SCHEMATIC FROM %s" % how.to_upper()
+		nb.sub = "✔ Researched" if how == "" else "✔ Schematic from %s" % how
 		return
 	if lab.active().get("id", "") == id:
 		nb.state = "active"
 		nb.frac = lab.research_frac()
-		nb.sub = "IN PROGRESS  ·  %s left" % GS.duration_text(lab.research_left())
+		nb.sub = "In progress  ·  %s left" % GS.duration_text(lab.research_left())
 		return
 	var cost := "%s  ·  %d cr  ·  %d sup" % [GS.duration_text(lab.research_seconds(id)), int(n.credits), int(n.supplies)]
 	for need in n.needs:
 		if not lab.is_done(need):
 			nb.state = "locked"
-			nb.sub = "NEEDS %s" % String(Research.NODES[need].name).to_upper()
+			nb.sub = "Needs %s" % String(Research.NODES[need].name)
 			return
 	var want: int = Research.STATIONS_FOR_TIER[int(n.tier)]
 	if lab.stations() < want:
 		nb.state = "locked"
-		nb.sub = "NEEDS %d RESEARCH STATION%s" % [want, "" if want == 1 else "S"]
+		nb.sub = "Needs %d research station%s" % [want, "" if want == 1 else "S"]
 		return
 	nb.state = "open" if Game.credits[Game.REPUBLIC] >= int(n.credits) and Game.econ.supplies() >= int(n.supplies) else "short"
 	nb.sub = cost
@@ -523,7 +522,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	col.add_child(top)
-	var nm := UITheme.label(String(n.name).to_upper(), 17, UITheme.ORANGE)
+	var nm := UITheme.label(String(n.name), 17, UITheme.ORANGE)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
 	top.add_child(UITheme.label("%s  ·  Tier %s" % [Research.BRANCHES[n.branch].name, ["", "I", "II", "III"][int(n.tier)]], 13, UITheme.MUTED))
@@ -626,7 +625,7 @@ func _workshop_page() -> void:
 	brow.add_theme_constant_override("separation", 10)
 	bench.add_child(brow)
 	var jobs: Array = lab.jobs()
-	var bt := UITheme.label("THE BENCH\n%d build line%s" % [lab.lines(), "" if lab.lines() == 1 else "s"], 13, UITheme.GOLD)
+	var bt := UITheme.label("The bench\n%d build line%s" % [lab.lines(), "" if lab.lines() == 1 else "s"], 13, UITheme.GOLD)
 	bt.custom_minimum_size.x = 96
 	bt.mouse_filter = Control.MOUSE_FILTER_PASS
 	bt.set_meta("help", "The workshop builds one module at a time (two with the Second build line project). Finished modules go into the fleet stores.")
@@ -648,10 +647,10 @@ func _workshop_page() -> void:
 				return
 			var now: float = GS._now()
 			if now < float(j.start):
-				jt.note = "WAITING"
+				jt.note = "Waiting"
 				jt.progress = 0.0
 			else:
-				jt.note = GS.duration_text(float(j.ready_at) - now).to_upper()
+				jt.note = GS.duration_text(float(j.ready_at) - now)
 				jt.progress = clampf((now - float(j.start)) / maxf(1.0, float(j.ready_at) - float(j.start)), 0.0, 1.0)
 			jt.queue_redraw()
 		tick.call()
@@ -673,10 +672,10 @@ func _workshop_page() -> void:
 			# A schematic you hold is never dimmed; a red note says what's short.
 			var part: String = Game.econ.module_part(mid)
 			var short_part: bool = part != "" and Game.econ.parts_of(part) <= 0
-			cards.append({"id": mid, "n": lab.owned(mid), "note": "NEEDS A PART" if short_part else "%d CR" % int(m.cost),
+			cards.append({"id": mid, "n": lab.owned(mid), "note": "Needs a part" if short_part else "%d CR" % int(m.cost),
 				"warn": short_part or Game.credits[Game.REPUBLIC] < int(m.cost)})
 		else:
-			locked.append({"id": mid, "n": 0, "note": "DARK MARKET" if m.get("dark", false) else "NO SCHEMATIC", "dim": true})
+			locked.append({"id": mid, "n": 0, "note": "Dark market" if m.get("dark", false) else "No schematic", "dim": true})
 	var order := {"off": 0, "def": 1, "util": 2}
 	var by_slot := func(x, y):
 		var sx: int = order[Galaxy.module_slot(x.id)]
@@ -715,7 +714,7 @@ func _workshop_detail() -> void:
 	var m: Dictionary = Galaxy.MODULES[id]
 	var top := HBoxContainer.new()
 	_detail.add_child(top)
-	var nm := UITheme.label(String(m.name).to_upper(), 17, ModuleTile.colour_of(id))
+	var nm := UITheme.label(String(m.name), 17, ModuleTile.colour_of(id))
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
 	top.add_child(UITheme.label("%s slot%s  ·  you own %d (%d in stores, %d fitted)" % [Galaxy.SLOT_NAMES[m.slot], "  ·  draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else "",
@@ -785,7 +784,7 @@ func _stores_page() -> void:
 	det.add_child(_detail)
 	_stores_detail()
 	# What every ship carries.
-	_body.add_child(UITheme.label("FITTED ACROSS THE FLEET", 15, UITheme.ORANGE))
+	_body.add_child(UITheme.label("Fitted across the fleet", 15, UITheme.ORANGE))
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.custom_minimum_size.y = 150
@@ -836,7 +835,7 @@ func _stores_detail() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_detail.add_child(row)
-	var nm := UITheme.label("%s   ·   %s slot%s" % [String(m.name).to_upper(), Galaxy.SLOT_NAMES[m.slot], ", draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else ""], 15, ModuleTile.colour_of(id))
+	var nm := UITheme.label("%s   ·   %s slot%s" % [String(m.name), Galaxy.SLOT_NAMES[m.slot], ", draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else ""], 15, ModuleTile.colour_of(id))
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nm)
 	var back: int = lab.scrap_value(id)

@@ -19,8 +19,8 @@ const TIPS := [
 	["select", "Click one of our ships, or her picture along the bottom. The command wheel opens around her: attack, move, hold, and her special abilities.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
 	["deck", "The Steadfast's a carrier. Select her and the flight deck opens over the fleet strip. Ready a squadron for those vulture wings: it costs supplies, and fighters are what kill fighters.", "", "deck"],
-	["prize", "See the Munificent? Don't blow her apart. Flip the PRIZES switch, top right, and our gunners disable her instead of killing her. Then we can board her.", "", "prize"],
-	["auto", "AUTO, next to it, lets your captains fight on their own. Out in the real war that's how a long fight carries on while you run the rest of the map. Pause any time with Space and step in when it matters.", "", ""],
+	["prize", "See the Munificent? Don't blow her apart. Flip the Prizes switch, top right, and our gunners disable her instead of killing her. Then we can board her.", "", "prize"],
+	["auto", "Auto, next to it, lets your captains fight on their own. Out in the real war that's how a long fight carries on while you run the rest of the map. Pause any time with Space and step in when it matters.", "", ""],
 	["crippled", "She's dead in space! Shields down, engines out, droids still aboard. Finish off the rest and she's ours to board.", "crippled", ""],
 	["over", "Sky's ours, sir! Close this and the frigate goes up on the Prizes board. Send a detachment across and catch her captain before he gets to an escape pod.", "over", ""],
 ]
@@ -53,7 +53,7 @@ func _ready() -> void:
 	add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var who := UITheme.label("SGT HUNKER · ON THE COMM", 12, Color("4f9ae8"))
+	var who := UITheme.label("Sgt Hunker · on the comm", 12, Color("4f9ae8"))
 	who.add_theme_font_override("font", UITheme.kfont())
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(who)

@@ -1,0 +1,90 @@
+class_name HubAlerts
+extends RefCounted
+## What wants you aboard, and in which room (the comlink's badges, the amber
+## line on foot, the calls at the holotable). Everything has a room it
+## belongs to; the ones with a clock running can be answered from anywhere.
+
+const CallPanel := preload("res://scripts/space/call_panel.gd")
+const PrizePanel := preload("res://scripts/space/prize_panel.gd")
+
+
+## [{id, room, who: crew id or "", text, clock: "3:12" or "", direct: can be
+## answered from anywhere}], the most urgent first.
+static func list(room_of: Callable) -> Array:
+	var out := []
+	if Game.phase != "campaign":
+		return _crew(room_of, out)
+	var key: String = CallPanel.waiting_key()
+	if key != "":
+		out.append(_one("call", "cockpit", "Hunker needs a decision", CallPanel.clock(CallPanel.seconds_left(key)), true))
+	var adrift: Array = Game.derelicts()
+	if not adrift.is_empty():
+		out.append(_one("prize", "cockpit", "A crippled ship is adrift" if adrift.size() == 1 else "%d crippled ships are adrift" % adrift.size(),
+			PrizePanel.clock(Game.prize_left(adrift[0])), true))
+	for id in Directives.OFFICERS:
+		if String(Directives.of(id).state) == "offer":
+			out.append(_one("hc", "war", "High Command is calling", "", true, String(id)))
+			break
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC and Game.needs_orders(a):
+			out.append(_one("orders", "war", "%s needs orders" % a.name, "", false))
+	if not Game.battles.is_empty():
+		out.append(_one("battle", "war", "A space battle is on", "", false))
+	if not Game.prisoners().is_empty():
+		out.append(_one("brig", "hangar", "An admiral is in the brig", "", false))
+	_crew(room_of, out)
+	if Envoy.there():
+		out.append(_one("envoy", "war", "Chime is at the requisition office", "", false, Holonet.WHO))
+	if not Prologue.active():
+		if _desk_free():
+			out.append(_one("research", "war", "Vale can start a project", "", false, "vale"))
+		var n := _perks()
+		if n != "":
+			out.append(_one("perks", "lockers", n, "", false))
+	return out
+
+
+static func _one(id: String, room: String, text: String, clock: String, direct: bool, who := "") -> Dictionary:
+	return {"id": id, "room": room, "text": text, "clock": clock, "direct": direct, "who": who}
+
+
+## Crew with a story talk that can't wait for you to stroll past.
+static func _crew(room_of: Callable, out: Array) -> Array:
+	for id in Cast.CAST:
+		if Directives.is_officer(id):
+			continue
+		if not (Prologue.urgent(id) or ChipStory.urgent(id) or SideStories.urgent(id) or Kamino.urgent(id) or Envoy.has_news(id)):
+			continue
+		var room := String(room_of.call(id))
+		if room == "":
+			continue
+		var who := Cast.short_of(id) if Cast.known(id) else "Someone"
+		out.append(_one("talk:" + id, room, "%s wants you" % who, "", false, id))
+	return out
+
+
+## Nothing on Vale's desk, and something on the tree you could pay for.
+static func _desk_free() -> bool:
+	if Game.lab == null or not Game.lab.active().is_empty():
+		return false
+	for id in Research.NODES:
+		if Game.lab.research_problem(id) == "":
+			return true
+	return false
+
+
+## "Finch has a perk to pick", or "3 clones have perks to pick".
+static func _perks() -> String:
+	var n := 0
+	var who := ""
+	for a in Game.armies:
+		if a.faction != Game.REPUBLIC:
+			continue
+		for sq in a.squads:
+			for t in sq.troopers:
+				if Classes.unspent(t) > 0:
+					n += 1
+					who = String(t.name)
+	if n == 0:
+		return ""
+	return "%s has a perk to pick" % who if n == 1 else "%d clones have perks to pick" % n

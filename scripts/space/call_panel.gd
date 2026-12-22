@@ -10,8 +10,8 @@ extends Control
 
 const HK := preload("res://scripts/space/hunker_calls.gd")
 const WIDTH := 900.0
-const KEYS_ASK := "↑ ↓  choose   ·   ENTER  answer   ·   ESC  decide later"
-const KEYS_DONE := "ENTER  close"
+const KEYS_ASK := "↑ ↓  choose   ·   Enter  answer   ·   Esc  decide later"
+const KEYS_DONE := "Enter  close"
 
 var key := ""                # the battle
 var _speaker := ""
@@ -47,7 +47,7 @@ func _ready() -> void:
 	box.offset_right = 24 + WIDTH
 	box.offset_top = -424
 	box.offset_bottom = -34
-	box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.97), UITheme.BLUE, 16))
+	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -66,7 +66,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
 	row.add_child(col)
-	_head = UITheme.label("◉ INCOMING TRANSMISSION", 12, UITheme.GOLD)
+	_head = UITheme.label("◉ Incoming transmission", 12, UITheme.GOLD)
 	col.add_child(_head)
 	_name = UITheme.label("", 24, UITheme.ORANGE)
 	_name.add_theme_font_override("font", UITheme.kfont())
@@ -131,7 +131,7 @@ func open(k: String = "") -> bool:
 	_call_at = float(b.call.at)
 	var shown: Dictionary = HK.shown(b.call)
 	_set_speaker()
-	_head.text = "◉ INCOMING TRANSMISSION  ·  SPACE BATTLE OVER %s" % String(b.label).to_upper()
+	_head.text = "◉ Incoming transmission  ·  Space battle over %s" % String(b.label)
 	_say(String(shown.line))
 	_opts = []
 	for i in shown.opts.size():
@@ -172,7 +172,7 @@ func _set_speaker() -> void:
 		_name.add_theme_color_override("font_color", Color(String(Transmissions.COMMS.col)))
 		return
 	var info := Cast.info(who)
-	_name.text = String(info.name).to_upper()
+	_name.text = String(info.name)
 	_name.add_theme_color_override("font_color", Color(info.col))
 	_pic_holder.add_child(CastPortrait.make(who, 220, true))
 
@@ -232,7 +232,7 @@ func _mark() -> void:
 			b.add_theme_stylebox_override(st, box)
 		var inner: Node = b.get_child(0)
 		if inner.get_child_count() > 0:
-			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
 func _choose(i: int) -> void:

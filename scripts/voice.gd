@@ -27,7 +27,7 @@ const PLAIN := ["clone1", "clone2", "clone3", "clone4", "clone5"]
 const ALIAS := {"stew": "b1", "soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque", "vulpes": "halves",
 	"husk": "dumpling", "cross": "hc_army", "tallis": "hc_navy", "kettle": "clone4", "greystar": "clone3"}
 ## The Voices button in the game menu.
-const LEVELS := ["OFF", "QUIET", "ON"]
+const LEVELS := ["Off", "Quiet", "On"]
 const LEVEL_DB := [-80.0, -9.0, 0.0]
 ## At most this many men grunting at once, and nobody twice within GAP seconds.
 const MOUTHS := 6

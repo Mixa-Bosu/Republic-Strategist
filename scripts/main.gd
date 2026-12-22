@@ -62,6 +62,7 @@ var _no_tracker: Control   # "Play without the tracker?" on the title screen
 
 
 func _ready() -> void:
+	UITheme.watch(get_tree())
 	# Kenney sci-fi pointer (CC0, kenney.nl).
 	if ResourceLoader.exists(UITheme.KENNEY + "cursor.png"):
 		Input.set_custom_mouse_cursor(load(UITheme.KENNEY + "cursor.png"))
@@ -257,13 +258,16 @@ func _ready() -> void:
 
 	_build_title()
 	_build_prompt()
-	# The game menu (v0.48): save, load, exit. MENU in the top bar, the
-	# title's Load tile.
+	# The game menu (v0.48): save, load, exit. Esc on foot, the title's
+	# Load tile.
 	system_menu = SystemMenu.new()
 	_ui.add_child(system_menu)
 	system_menu.load_requested.connect(load_slot)
 	system_menu.exit_requested.connect(exit_to_title)
 	room.menu_requested.connect(func(): system_menu.open())
+	system_menu.help_requested.connect(func(): room.help_requested.emit())
+	system_menu.sync_requested.connect(func(): room.import_requested.emit())
+	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
 	# The war's clock only runs while the map or a space battle is on screen
 	# with nothing over it (v0.48; Casper: "not real time").
 	Game.screen_blocked = _clock_blocked
@@ -750,7 +754,7 @@ func _on_space_battle(key: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
-	_show_alert("SPACE BATTLE", "Our ships are engaging over %s. It'll take a while: command it now or let your captains fight." % b.label,
+	_show_alert("Space battle", "Our ships are engaging over %s. It'll take a while: command it now or let your captains fight." % b.label,
 		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
 
 
@@ -868,7 +872,7 @@ func _show_alert(title: String, text: String, buttons: Array) -> void:
 		_alert.offset_left = -260
 		_alert.offset_right = 260
 		_alert.offset_top = 110
-		_alert.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 0.96), UITheme.ORANGE, 0, 16))
+		_alert.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), UITheme.ORANGE, 0, 16))
 		_ui.add_child(_alert)
 	for c in _alert.get_children():
 		c.queue_free()
@@ -1028,13 +1032,13 @@ func _note(text: String) -> void:
 func _show_help(text: String, at: Vector2) -> void:
 	if _help == null:
 		_help = PanelContainer.new()
-		_help.add_theme_stylebox_override("panel", UITheme.frame(Color(0.015, 0.035, 0.07, 0.97), UITheme.BLUE, 12))
+		_help.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 12))
 		_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_help.z_index = 100
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_help.add_child(col)
-		var who := UITheme.label("SGT HUNKER · PILOT", 13, UITheme.ORANGE)
+		var who := UITheme.label("Sgt Hunker · pilot", 13, UITheme.ORANGE)
 		col.add_child(who)
 		_help_text = RichTextLabel.new()
 		_help_text.bbcode_enabled = true
@@ -1183,13 +1187,13 @@ func _ask_no_tracker() -> void:
 		box.offset_top = -250
 		box.offset_bottom = 250
 		box.grow_vertical = Control.GROW_DIRECTION_BOTH
-		box.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.025, 0.03, 1.0), UITheme.ORANGE, 8, 28))
+		box.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), UITheme.ORANGE, 8, 28))
 		_no_tracker.add_child(box)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 12)
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		box.add_child(col)
-		col.add_child(UITheme.label("PLAY WITHOUT THE TRACKER?", 24, UITheme.ORANGE))
+		col.add_child(UITheme.label("Play without the tracker?", 24, UITheme.ORANGE))
 		col.add_child(UITheme.label("No clone army tracker export is linked. You can still play the whole campaign, but your army won't be your LEGO clones:", 16, UITheme.TEXT, true))
 		for line in [
 			"Your troopers come from [b]Kamino[/b]. Once Pte Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
@@ -1277,11 +1281,11 @@ func _build_title() -> void:
 	_ui.add_child(_title)
 	# Battlefront-style front page: title top-left, a row of big tiles,
 	# a key hint along the bottom.
-	var t := UITheme.label("REPUBLIC STRATEGIST", 54, UITheme.ORANGE)
+	var t := UITheme.label("Republic Strategist", 54, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.font(500))
 	t.position = Vector2(96, 56)
 	_title.add_child(t)
-	var sub := UITheme.label("THEY PUT SOMETHING IN YOUR HEAD. FIND OUT WHAT, BEFORE IT WAKES.", 16, UITheme.MUTED)
+	var sub := UITheme.label("They put something in your head. Find out what, before it wakes.", 16, UITheme.MUTED)
 	sub.add_theme_font_override("font", UITheme.font(300))
 	sub.position = Vector2(100, 132)
 	_title.add_child(sub)
@@ -1320,7 +1324,7 @@ func _build_title() -> void:
 	_title_note.offset_right = 1000
 	_title_note.offset_bottom = -90
 	_title.add_child(_title_note)
-	var hint := UITheme.label("|   ◉  SELECT   |", 15, UITheme.TEXT)
+	var hint := UITheme.label("|   ◉  Select   |", 15, UITheme.TEXT)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 96

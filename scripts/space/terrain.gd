@@ -17,11 +17,11 @@ const KINDS := {
 	"asteroids": {"name": "Asteroid field", "short": "Asteroids", "col": Color("c9a66b"), "counter": "deflectors",
 		"about": "Frigates and capital ships crawl through at half speed and the rocks chew their hulls (never below 15%). Anything inside takes 30% less from guns outside. Small ships and fighters fly through freely.",
 		"tip": "Big ships steer around it on their own unless you send them in.",
-		"hud": "BIG SHIPS: HALF SPEED, HULL DAMAGE  ·  COVER FROM FIRE OUTSIDE"},
+		"hud": "Big ships: half speed, hull damage  ·  cover from fire outside"},
 	"nebula": {"name": "Nebula", "short": "Nebula", "col": Color("a98bff"), "counter": "nebsensors",
 		"about": "Sensors are blind in the gas: guns reach two thirds as far, shields don't recharge, and a ship inside can only be seen from close by.",
 		"tip": "Hide a hurt ship in it, or spring an ambush from it.",
-		"hud": "GUNS REACH 2/3  ·  NO SHIELD RECHARGE  ·  HIDDEN FROM AFAR"},
+		"hud": "Guns reach 2/3  ·  no shield recharge  ·  hidden from afar"},
 }
 
 const ROCK_SLOW := 0.5          # a big ship's speed inside an asteroid field

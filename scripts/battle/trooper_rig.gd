@@ -1011,6 +1011,14 @@ func _find_fingers() -> void:
 
 ## A bone's place in the skeleton, worked out from the bones' own poses
 ## (the skeleton's cached answer can lag a frame behind while posing).
+## Where one of his bones is right now, in the world ("head", "l_upper"...),
+## or Vector3.INF if his model hasn't got it.
+func bone_at(key: String) -> Vector3:
+	if _sk == null or not _bone.has(key):
+		return Vector3.INF
+	return _sk.global_transform * _sk.get_bone_global_pose(_bone[key]).origin
+
+
 func _bone_global(i: int) -> Transform3D:
 	var t := _sk.get_bone_pose(i)
 	var p := _sk.get_bone_parent(i)

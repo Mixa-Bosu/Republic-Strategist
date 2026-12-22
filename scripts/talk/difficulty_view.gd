@@ -29,11 +29,11 @@ func _ready() -> void:
 	UITheme.fill(shade)
 	add_child(shade)
 
-	var t := UITheme.label("CHOOSE YOUR DIFFICULTY", 40, UITheme.ORANGE)
+	var t := UITheme.label("Choose your difficulty", 40, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.font(500))
 	t.position = Vector2(64, 40)
 	add_child(t)
-	var sub := UITheme.label("HOW HARD WILL THE SEPARATISTS PUSH BACK?", 15, UITheme.MUTED)
+	var sub := UITheme.label("How hard will the Separatists push back?", 15, UITheme.MUTED)
 	sub.position = Vector2(66, 98)
 	add_child(sub)
 
@@ -54,7 +54,7 @@ func _ready() -> void:
 	panel.offset_right = -40
 	panel.offset_top = 150
 	panel.offset_bottom = 600
-	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.95), UITheme.BLUE, 18))
+	panel.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 18))
 	add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
@@ -93,7 +93,7 @@ func _ready() -> void:
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brow.add_child(_go)
 
-	var hint := UITheme.label("◀ ▶  CHOOSE   ·   ENTER  BEGIN   ·   S  SYNC   ·   ESC  BACK", 14, UITheme.MUTED)
+	var hint := UITheme.label("◀ ▶  Choose   ·   Enter  begin   ·   S  sync   ·   Esc  back", 14, UITheme.MUTED)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 64
@@ -126,8 +126,8 @@ func _option(text: String) -> Button:
 	b.draw.connect(func():
 		var off := b.disabled
 		var hot := b.is_hovered() and not off
-		var col := UITheme.MUTED if off else (UITheme.ORANGE if hot else UITheme.TEXT)
-		b.draw_string(UITheme.font(), Vector2(4, 26), text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
+		var col := UITheme.MUTED if off else (UITheme.GOLD if hot else UITheme.TEXT)
+		b.draw_string(UITheme.font(), Vector2(4, 26), text, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
 		if off:
 			b.draw_string(UITheme.font(), Vector2(4, 40), "Link your tracker on the title screen first", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
 		var r := Rect2(b.size.x - 34, 8, 24, 24)
@@ -165,7 +165,7 @@ func _card(i: int) -> Button:
 func _draw_card(b: Button, i: int) -> void:
 	var d: Dictionary = Game.DIFFICULTY[ORDER[i]]
 	var on := i == _pick
-	var col := UITheme.ORANGE if on else UITheme.TEXT
+	var col := UITheme.GOLD if on else UITheme.TEXT
 	var sz := b.size
 	# Rank emblem: one to four chevrons in a ring.
 	var c := Vector2(sz.x * 0.5, sz.y * 0.48)
@@ -175,8 +175,8 @@ func _draw_card(b: Button, i: int) -> void:
 		var y := c.y + 24 - k * 16
 		b.draw_polyline(PackedVector2Array([Vector2(c.x - 26, y), Vector2(c.x, y - 14), Vector2(c.x + 26, y)]), col, 5.0, true)
 	var f := UITheme.kfont()
-	b.draw_string(f, Vector2(0, 52), String(d.name).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 26, col)
-	b.draw_string(UITheme.font(), Vector2(0, 80), String(d.tag).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 14, UITheme.MUTED)
+	b.draw_string(f, Vector2(0, 52), String(d.name), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 26, col)
+	b.draw_string(UITheme.font(), Vector2(0, 80), String(d.tag), HORIZONTAL_ALIGNMENT_CENTER, sz.x, 14, UITheme.MUTED)
 	if on:
 		b.draw_rect(Rect2(20, 0, sz.x - 40, 5), UITheme.ORANGE)
 
@@ -185,14 +185,14 @@ func _select(i: int) -> void:
 	_pick = clampi(i, 0, ORDER.size() - 1)
 	var id: String = ORDER[_pick]
 	var d: Dictionary = Game.DIFFICULTY[id]
-	_title.text = String(d.name).to_upper()
+	_title.text = String(d.name)
 	_tag.text = "%s difficulty" % d.tag
 	_about.text = d.about
 	for c in _details.get_children():
 		c.queue_free()
 	for line in Game.difficulty_details(id):
 		_details.add_child(UITheme.label("▸ " + line, 14, UITheme.TEXT, true))
-	_go.text = "BEGIN AS %s" % String(d.name).to_upper()
+	_go.text = "Begin as %s" % String(d.name)
 	for k in _cards.size():
 		var on: bool = k == _pick
 		_cards[k].add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.1), 10) if on else UITheme.btn_box())

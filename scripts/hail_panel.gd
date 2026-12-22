@@ -37,12 +37,12 @@ func _ready() -> void:
 	box.offset_right = 330
 	box.offset_top = -170
 	box.offset_bottom = 170
-	box.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.02, 0.02, 0.97), Color("c8643c"), 0, 18))
+	box.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color("c8643c"), 0, 18))
 	add_child(box)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
-	col.add_child(UITheme.label("◉ INCOMING TRANSMISSION · OPEN FREQUENCY", 14, Color("c8643c")))
+	col.add_child(UITheme.label("◉ Incoming transmission · open frequency", 14, Color("c8643c")))
 	_who = UITheme.label("", 24, UITheme.ORANGE)
 	col.add_child(_who)
 	_line = UITheme.label("", 17, UITheme.TEXT, true)

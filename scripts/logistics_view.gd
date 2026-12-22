@@ -16,7 +16,7 @@ func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(UITheme.BG, 0.985)
+	bg.color = Color(UITheme.BG, 0.9)
 	UITheme.fill(bg)
 	add_child(bg)
 	var root := VBoxContainer.new()
@@ -30,7 +30,7 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
-	head.add_child(UITheme.label("LOGISTICS", 34, UITheme.ORANGE))
+	head.add_child(UITheme.label("Logistics", 34, UITheme.ORANGE))
 	_toast = UITheme.label("", 15, UITheme.GOLD)
 	_toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_toast)
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 14)
 	scroll.add_child(_body)
-	root.add_child(UITheme.label("RIGHT-CLICK ANYTHING: HELP   ·   ESC  BACK", 13, UITheme.MUTED))
+	root.add_child(UITheme.label("Right-click anything: help   ·   Esc  back", 13, UITheme.MUTED))
 	Game.changed.connect(func():
 		if visible:
 			_rebuild())
@@ -92,7 +92,7 @@ func _rebuild() -> void:
 	_body.add_child(top)
 
 	# ---- supplies
-	var sup := _panel("SUPPLIES", "Supplies run your worlds. They come in every 3 turns; buildings eat some every day.")
+	var sup := _panel("Supplies", "Supplies run your worlds. They come in every 3 turns; buildings eat some every day.")
 	_body.remove_child(sup.get_parent())
 	top.add_child(sup.get_parent())
 	sup.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -115,7 +115,7 @@ func _rebuild() -> void:
 	sup.add_child(rq)
 
 	# ---- debt
-	var dp := _panel("DEBT", "Loans from the Hutt Cartels. Quick help, but miss the deadline and they send collectors after your ships and depots.")
+	var dp := _panel("Debt", "Loans from the Hutt Cartels. Quick help, but miss the deadline and they send collectors after your ships and depots.")
 	_body.remove_child(dp.get_parent())
 	top.add_child(dp.get_parent())
 	dp.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -123,7 +123,7 @@ func _rebuild() -> void:
 		dp.add_child(UITheme.label("You owe nobody. Keep it that way.", 15, UITheme.MUTED, true))
 	for l in Game.eco.loans:
 		var left: float = float(l.due) - GS._now()
-		var txt := "Owe %s %d credits · due in %s" % [E.LENDER, int(l.owed), GS.duration_text(left)] if left > 0.0 else "⚠ OVERDUE: %d credits to %s. Collectors are hunting you." % [int(l.owed), E.LENDER]
+		var txt := "Owe %s %d credits · due in %s" % [E.LENDER, int(l.owed), GS.duration_text(left)] if left > 0.0 else "⚠ Overdue: %d credits to %s. Collectors are hunting you." % [int(l.owed), E.LENDER]
 		dp.add_child(UITheme.label(txt, 15, UITheme.TEXT if left > 0.0 else UITheme.ACCENT, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -137,7 +137,7 @@ func _rebuild() -> void:
 	row.add_child(pb)
 
 	# ---- parts market
-	var pm := _panel("PARTS MARKET", "Branded parts, bought with credits. Some buildings and ship modules can't be built without one.")
+	var pm := _panel("Parts market", "Branded parts, bought with credits. Some buildings and ship modules can't be built without one.")
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)
@@ -153,7 +153,7 @@ func _rebuild() -> void:
 		var cc := VBoxContainer.new()
 		card.add_child(cc)
 		cc.add_child(UITheme.label(pt.name, 16, UITheme.TEXT))
-		cc.add_child(UITheme.label(pt.brand.to_upper(), 12, UITheme.ORANGE))
+		cc.add_child(UITheme.label(pt.brand, 12, UITheme.ORANGE))
 		cc.add_child(UITheme.label(pt.about, 12, UITheme.MUTED, true))
 		var br := HBoxContainer.new()
 		cc.add_child(br)
@@ -165,7 +165,7 @@ func _rebuild() -> void:
 		br.add_child(bb)
 
 	# ---- worlds
-	var wp := _panel("YOUR WORLDS", "How each world feels about you (click it for Chime's holonet office), what its buildings cost to run and how they're holding up.")
+	var wp := _panel("Your worlds", "How each world feels about you (click it for Chime's holonet office), what its buildings cost to run and how they're holding up.")
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		if p.owner != Game.REPUBLIC or p.get("kind", "") == "station":
@@ -189,7 +189,7 @@ func _rebuild() -> void:
 		var bits := []
 		for s in p.get("slots", []):
 			if E.UPKEEP.has(s.kind):
-				bits.append("%s %s" % [Game.BUILDINGS[s.kind].name, "BROKEN" if s.get("broken", false) else "%d%%" % int(s.get("cond", 100.0))])
+				bits.append("%s %s" % [Game.BUILDINGS[s.kind].name, "Broken" if s.get("broken", false) else "%d%%" % int(s.get("cond", 100.0))])
 		r.add_child(UITheme.label(", ".join(bits) if not bits.is_empty() else "No buildings", 14, UITheme.MUTED))
 
 

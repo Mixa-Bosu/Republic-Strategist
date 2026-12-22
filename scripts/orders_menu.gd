@@ -10,7 +10,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 signal chosen(a: Dictionary, order: String)
 
 const ORDERS := ["pass", "scout", "siege", "wait"]
-const NAMES := {"pass": "PASS THROUGH", "scout": "SCOUT", "siege": "SIEGE", "wait": "WAIT", "relief": "RELIEVE"}
+const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wait": "Wait", "relief": "Relieve"}
 
 
 ## The orders on offer for this ship: Soi's 496th add RELIEVE on Mygeeto (v0.52).
@@ -112,7 +112,7 @@ func _build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(880, 0)
-	var st := UITheme.frame(Color(0.01, 0.02, 0.05, 0.96), Color(UITheme.LINE, 0.95), 18)
+	var st := UITheme.frame(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.95), 18)
 	st.border_width_top = 3
 	st.border_color = UITheme.ORANGE
 	panel.add_theme_stylebox_override("panel", st)
@@ -123,10 +123,10 @@ func _build() -> void:
 
 	var pid: String = army.planet
 	var p: Dictionary = Game.planets[pid]
-	var k := UITheme.label("AWAITING ORDERS", 12, UITheme.GOLD)
+	var k := UITheme.label("Awaiting orders", 12, UITheme.GOLD)
 	k.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(k)
-	var title := UITheme.label("%s  ·  AT THE EDGE OF %s" % [String(army.name).to_upper(), String(p.name).to_upper()], 26, UITheme.TEXT)
+	var title := UITheme.label("%s  ·  at the edge of %s" % [String(army.name), String(p.name)], 26, UITheme.TEXT)
 	title.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(title)
 	var bits := ["%s world" % {Game.CIS: "Separatist", Game.HUTT: "Hutt", Game.PIRATE: "Pirate"}.get(p.owner, "Hostile")]
@@ -154,7 +154,7 @@ func _build() -> void:
 			# Sgt Hunker's read on the fight (v0.30), once their fleet is known.
 			var odds: Dictionary = Game.space.odds(pid, Game.armies_at(pid, Game.REPUBLIC).filter(func(m): return m.get("ship", "") != "" and not Game.in_transit(m)))
 			if not odds.is_empty() and not Game.enemy_ships_at(pid).is_empty():
-				card.note = "HUNKER'S READ: %s\n\"%s\"" % [odds.word, odds.text]
+				card.note = "Hunker's read: %s\n\"%s\"" % [odds.word, odds.text]
 				card.note_col = odds.col
 		card.picked.connect(_pick)
 		row.add_child(card)
@@ -257,11 +257,11 @@ class _Card extends PanelContainer:
 	func _style() -> void:
 		var on := _hover and why == ""
 		var st := UITheme.box(Color(UITheme.ORANGE, 0.1) if on else Color(0.02, 0.04, 0.08, 0.95),
-			UITheme.ORANGE if on else Color(UITheme.LINE, 0.7), 0, 12)
+			UITheme.GOLD if on else Color(UITheme.LINE, 0.7), 0, 12)
 		add_theme_stylebox_override("panel", st)
 		modulate = Color(1, 1, 1, 0.45) if why != "" else Color.WHITE
 		if _icon:
-			_icon.col = UITheme.ORANGE if on else (UITheme.GOLD if order != "wait" else UITheme.BLUE)
+			_icon.col = UITheme.GOLD if on else (UITheme.GOLD if order != "wait" else UITheme.BLUE)
 			_icon.queue_redraw()
 
 	func _gui_input(ev: InputEvent) -> void:

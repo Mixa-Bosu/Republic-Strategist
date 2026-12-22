@@ -61,7 +61,7 @@ func _ready() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_box.gui_input.connect(_box_input)
-	var st := UITheme.frame(Color(0.01, 0.02, 0.04, 0.88), Color(UITheme.LINE, 0.8), 12)
+	var st := UITheme.frame(Color(UITheme.PANEL, 0.88), Color(UITheme.LINE, 0.8), 12)
 	st.border_width_left = 4
 	st.border_color = Color(UITheme.LINE, 0.8)
 	_box.add_theme_stylebox_override("panel", st)
@@ -77,14 +77,14 @@ func _ready() -> void:
 	_dot = ColorRect.new()
 	_dot.custom_minimum_size = Vector2(8, 8)
 	_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_dot.color = UITheme.ORANGE
+	_dot.color = UITheme.GOLD
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hr.add_child(_dot)
-	_head = UITheme.label("INCOMING TRANSMISSION", 11, UITheme.ORANGE)
+	_head = UITheme.label("Incoming transmission", 11, UITheme.ORANGE)
 	_head.add_theme_font_override("font", UITheme.kfont())
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hr.add_child(_head)
-	_view = UITheme.label("▸ VIEW", 11, UITheme.BLUE)
+	_view = UITheme.label("▸ View", 11, UITheme.BLUE)
 	_view.add_theme_font_override("font", UITheme.kfont())
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hr.add_child(_view)
@@ -105,11 +105,11 @@ func _ready() -> void:
 	_pic_slot = PanelContainer.new()
 	_pic_slot.custom_minimum_size = Vector2(96, 96)
 	_pic_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pic_slot.add_theme_stylebox_override("panel", UITheme.box(Color(0.02, 0.05, 0.1, 0.92), Color(UITheme.LINE, 0.9), 0, 0))
+	_pic_slot.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.9), 0, 0))
 	right.add_child(_pic_slot)
 	var plate := PanelContainer.new()
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.add_theme_stylebox_override("panel", UITheme.box(Color(0.01, 0.02, 0.04, 0.95), Color(UITheme.LINE, 0.9), 0, 3))
+	plate.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.9), 0, 3))
 	right.add_child(plate)
 	_name = UITheme.label("", 12, UITheme.TEXT)
 	_name.add_theme_font_override("font", UITheme.kfont())
@@ -251,7 +251,7 @@ func _show(e: Dictionary) -> void:
 		_pic_slot.add_child(pic)
 		var scan := _Scanlines.new()
 		_pic_slot.add_child(scan)
-		_name.text = String(info.get("short", info.get("name", who))).to_upper()
+		_name.text = String(info.get("short", info.get("name", who)))
 		_name.add_theme_color_override("font_color", Color(info.get("col", "e4e9f0")))
 	else:
 		_pic_slot.add_child(_CommsIcon.new())

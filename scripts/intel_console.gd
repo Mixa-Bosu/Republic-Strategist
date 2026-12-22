@@ -37,7 +37,7 @@ static func mono() -> Font:
 func _ready() -> void:
 	custom_minimum_size.y = HEIGHT
 	size_flags_vertical = Control.SIZE_SHRINK_END
-	var st := UITheme.box(Color(0.0, 0.012, 0.022, 0.97), Color(UITheme.LINE, 0.75), 0, 8)
+	var st := UITheme.box(Color(UITheme.PANEL, 0.9), Color(UITheme.LINE, 0.75), 0, 8)
 	st.border_width_top = 2
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
@@ -49,11 +49,11 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	col.add_child(head)
-	var t := UITheme.label("INTEL // COMMS LOG", 11, UITheme.BLUE)
+	var t := UITheme.label("Intel // comms log", 11, UITheme.BLUE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	_live = UITheme.label("● LIVE", 10, Color("6fd18b"))
+	_live = UITheme.label("● Live", 10, Color("6fd18b"))
 	_live.add_theme_font_override("font", mono())
 	head.add_child(_live)
 	var rule := ColorRect.new()

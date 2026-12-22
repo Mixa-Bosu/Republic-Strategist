@@ -125,9 +125,9 @@ func _next() -> void:
 	_rig.rotation_degrees.y = 28
 	_rig.stage(id)   # Casper's idle clips (v0.34; no code poses since v0.36)
 	_vp.add_child(_rig)
-	_name.text = String(info.name).to_upper()
-	_role.text = String(info.role).to_upper() if String(info.role).contains("Company") \
-		else "%s  ·  %s" % [String(info.role).to_upper(), Cast.COMPANY.to_upper()]
+	_name.text = String(info.name)
+	_role.text = String(info.role) if String(info.role).contains("Company") \
+		else "%s  ·  %s" % [String(info.role), Cast.COMPANY]
 	_t = 0.0
 
 

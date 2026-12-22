@@ -49,7 +49,7 @@ func _ready() -> void:
 	_box.offset_right = 24 + WIDTH
 	_box.offset_top = -330
 	_box.offset_bottom = -34
-	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(0.012, 0.03, 0.065, 0.96), UITheme.BLUE, 16))
+	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(_box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -106,7 +106,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 4)
 	col.add_child(_list)
-	var keys := UITheme.label("↑ ↓  choose   ·   ENTER  answer   ·   ESC  leave", 11, Color(UITheme.MUTED, 0.8))
+	var keys := UITheme.label("↑ ↓  choose   ·   Enter  answer   ·   Esc  leave", 11, Color(UITheme.MUTED, 0.8))
 	col.add_child(keys)
 
 
@@ -202,7 +202,7 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	_speaking = "?"
 	var rank := String(t.get("rank", "private"))
 	var nm := String(t.get("name", "Trooper"))
-	_name.text = (("%s %s" % [Ranks.info(rank).n, nm]) if rank != "private" else nm).to_upper()
+	_name.text = (("%s %s" % [Ranks.info(rank).n, nm]) if rank != "private" else nm)
 	_name.add_theme_color_override("font_color", UITheme.TEXT)
 	for c in _pic_holder.get_children():
 		c.queue_free()
@@ -303,7 +303,7 @@ func _set_speaker(who: String) -> void:
 		return
 	_speaking = who
 	var info := Cast.info(who)
-	_name.text = Cast.name_of(who).to_upper()
+	_name.text = Cast.name_of(who)
 	_name.add_theme_color_override("font_color", Color(info.col))
 	for c in _pic_holder.get_children():
 		c.queue_free()
@@ -417,7 +417,7 @@ func _mark() -> void:
 		var b: Button = _list.get_child(i)
 		var on := i == _pick
 		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8))
-		b.add_theme_color_override("font_color", UITheme.ORANGE if on else UITheme.TEXT)
+		b.add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
 
 
 func _choose(i: int) -> void:

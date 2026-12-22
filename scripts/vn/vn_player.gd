@@ -1014,7 +1014,7 @@ func _toggle_motion() -> void:
 
 
 func _motion_label() -> void:
-	_motion_btn.text = "MOTION: ON" if _motion else "MOTION: OFF"
+	_motion_btn.text = "Motion: on" if _motion else "Motion: off"
 
 
 # ---------------------------------------------------------------- particles
