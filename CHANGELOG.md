@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.94.1 (Dec 22): Up on his feet without a slide
+- A man who gets up off the ground (revived, or thrown over by a blast) slid most of a metre back to the ring under him once he stood. The ring goes with him now and he walks back to his place.
+- Checked: 36 men thrown by blasts and 10 dragged, all of them end up where they should; a whole fight on Felucia without errors.
+
 ## v0.94 (Dec 22): Beside the 91st, the 100th and the 50th
 The other three of Casper's "Fight beside them once", so now every regiment we've painted can be met. Each call comes some turns after the last one, each fight is of its own kind, and winning puts that regiment's armour in the lockers for good.
 - **The 91st Headhunters, Saleucami: blow their guns.** Lt Looker has riders on the net. Sgt Merrick, Sgt Mellow and Pte Crash have found the two guns that shoot every transport down, and they're out of charges. Plant one on each and get clear.

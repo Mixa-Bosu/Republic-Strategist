@@ -640,16 +640,41 @@ func get_up(lie: Dictionary) -> float:
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
-	(rig as TrooperRig).gesture(clip, 0.0, UP_SPEED)
-	var time: float = ((rig as TrooperRig)._player.current_animation_length - 0.35) / UP_SPEED
-	view.after(time, func():
+	return _rise(clip, 0.0)
+
+const LYING := 0.08
+## How far a man gets from where he lay while he gets up (metres, his own space).
+const RISE_WAY := {"rescue/up_from_back": Vector3(0.1, 0, 0.76), "rescue/up_from_front": Vector3(0, 0, -0.88)}
+
+
+## Up from the ground. The clip takes him a step away from where he lay: the
+## figure's own middle (and the ring under him) goes along, so that he does not
+## slide back to it afterwards.
+func _rise(clip: String, blend: float) -> float:
+	var me := rig as TrooperRig
+	me.gesture(clip, blend, UP_SPEED)
+	var time: float = (me._player.current_animation_length - 0.35) / UP_SPEED
+	var from := node.position
+	var way: Vector3 = RISE_WAY[clip]
+	var tw := view._tw()
+	tw.tween_method(func(k: float):
+		if done or not flat:
+			return
+		var on := way * smoothstep(0.2, 0.9, k)
+		var p := from + Basis(Vector3.UP, _yaw) * on
+		node.position = Vector3(p.x, view.ground_height(p.x, p.z), p.z)
+		rig.position = Vector3(-on.x, rig.position.y, -on.z), 0.0, 1.0, time)
+	tw.tween_callback(func():
 		if flat and not done:
 			flat = false
 			held = false
 			settle())
+	var last := [Vector3.ZERO]
+	tw.tween_callback(func(): last[0] = rig.position * Vector3(1, 0, 1))
+	tw.tween_method(func(k: float):
+		if not done:
+			rig.position = (last[0] as Vector3) * k + Vector3(0, rig.position.y, 0), 1.0, 0.0, 0.2)
 	return time
-
-const LYING := 0.08
 
 
 ## Where to stand to see to him: near, on the side he comes from, not in
@@ -888,14 +913,8 @@ func knock(push: Vector3) -> float:
 		node.rotation.y = _yaw, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	view.after(0.6, func():
 		if flat and not done:
-			r.gesture("rescue/up_from_back", 0.05, UP_SPEED))
-	var time := 0.6 + (4.3 - 0.35) / UP_SPEED
-	view.after(time, func():
-		if flat:
-			flat = false
-			held = false
-			settle())
-	return time
+			_rise("rescue/up_from_back", 0.05))
+	return 0.6 + (4.3 - 0.35) / UP_SPEED
 
 
 ## Turn to face that way for a while (a terminal, a man he patches up).
