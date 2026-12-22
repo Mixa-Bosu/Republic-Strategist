@@ -64,6 +64,7 @@ var _no_tracker: Control   # "Play without the tracker?" on the title screen
 
 func _ready() -> void:
 	UITheme.watch(get_tree())
+	PlanetGlobe.warm(self)
 	# Kenney sci-fi pointer (CC0, kenney.nl).
 	if ResourceLoader.exists(UITheme.KENNEY + "cursor.png"):
 		Input.set_custom_mouse_cursor(load(UITheme.KENNEY + "cursor.png"))

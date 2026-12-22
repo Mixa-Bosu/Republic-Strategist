@@ -2,26 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-<<<<<<<< Updated upstream:assets/models/77_gree_bodygroups.jpg.import
-uid="uid://ca6vl65nrpubw"
-path="res://.godot/imported/77_gree_bodygroups.jpg-b4198296fd54be72524ed77529c4fead.ctex"
-========
 uid="uid://dgrwobxh6llsv"
 path="res://.godot/imported/door.svg-037e1a084919c4dec2d454e87fc5189e.ctex"
->>>>>>>> Stashed changes:assets/ui/glass/battle/door.svg.import
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-<<<<<<<< Updated upstream:assets/models/77_gree_bodygroups.jpg.import
-source_file="res://assets/models/77_gree_bodygroups.jpg"
-dest_files=["res://.godot/imported/77_gree_bodygroups.jpg-b4198296fd54be72524ed77529c4fead.ctex"]
-========
 source_file="res://assets/ui/glass/battle/door.svg"
 dest_files=["res://.godot/imported/door.svg-037e1a084919c4dec2d454e87fc5189e.ctex"]
->>>>>>>> Stashed changes:assets/ui/glass/battle/door.svg.import
 
 [params]
 

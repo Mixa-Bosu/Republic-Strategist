@@ -195,37 +195,6 @@ void fragment() {
 }
 "
 
-const AIR_SHADER := "
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled;
-// The glow of a planet's air round its edge, brightest on the sunny side.
-uniform vec4 col : source_color = vec4(0.45, 0.7, 1.0, 1.0);
-uniform vec3 sun = vec3(0.0, 0.3, 1.0);
-uniform float power = 1.0;
-uniform float reach = 0.3;
-void fragment() {
-	float nv = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float lit = smoothstep(-0.35, 0.5, dot(wn, normalize(sun)));
-	ALBEDO = col.rgb * pow(smoothstep(0.0, reach, nv), 1.8) * (0.12 + 0.88 * lit) * power;
-}
-"
-
-const HAZE_SHADER := "
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
-// A thin haze over the face of the planet, thickest near the edge.
-uniform vec4 col : source_color = vec4(0.45, 0.7, 1.0, 1.0);
-uniform vec3 sun = vec3(0.0, 0.3, 1.0);
-uniform float power = 1.0;
-void fragment() {
-	float nv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float lit = smoothstep(-0.2, 0.6, dot(wn, normalize(sun)));
-	ALBEDO = col.rgb * pow(1.0 - nv, 3.0) * lit * power * 0.9;
-}
-"
-
 const BOLT_SHADER := "
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
@@ -483,69 +452,6 @@ static func space_sky(env: Environment, sky_name := "galaxy", energy := 1.0, tur
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-
-
-## A planet `radius` across its middle, with air glowing round its edge.
-## kind: "green", "ocean" or "lava" (PlanetView.GLOBE_MODELS); anything else
-## is a plain ball of `col`.
-static func planet(kind: String, radius: float, sun_dir: Vector3, air := Color(0.45, 0.7, 1.0), col := Color("3a6f9a")) -> Node3D:
-	var root := Node3D.new()
-	root.name = "planet"
-	var spin := Node3D.new()
-	spin.name = "spin"
-	root.add_child(spin)
-	var PV := load("res://scripts/planet_view.gd")
-	var models: Dictionary = PV.GLOBE_MODELS
-	var model: Node3D = null
-	if models.has(kind) and ResourceLoader.exists(models[kind]):
-		model = Models.load_model([models[kind]])
-	var placed := false
-	if model != null:
-		# Only the planet itself: some of the files come with moons.
-		var biggest: MeshInstance3D = null
-		var vol := 0.0
-		var meshes := model.find_children("*", "MeshInstance3D", true, false)
-		for mi in meshes:
-			var v: float = (mi as MeshInstance3D).get_aabb().size.length()
-			if v > vol:
-				vol = v
-				biggest = mi
-		if biggest != null:
-			for mi in meshes:
-				if mi != biggest:
-					mi.get_parent().remove_child(mi)
-					mi.free()
-			var xf := Transform3D.IDENTITY
-			var n: Node = biggest
-			while n != null and n != model:
-				xf = (n as Node3D).transform * xf
-				n = n.get_parent()
-			# (Measured in the mesh's own box: a turned box would read too big.)
-			var box: AABB = biggest.mesh.get_aabb()
-			var sc := xf.basis.get_scale().abs()
-			var big: float = maxf(box.size.x * sc.x, maxf(box.size.y * sc.y, box.size.z * sc.z))
-			if big > 0.0:
-				var k := radius * 2.0 / big
-				model.scale = Vector3.ONE * k
-				model.position = -(xf * box.get_center()) * k
-				spin.add_child(model)
-				placed = true
-		if not placed:
-			model.free()
-	if not placed:
-		var ball := MeshInstance3D.new()
-		ball.mesh = _sphere(radius, 96)
-		ball.material_override = Models.mat(col, 0.0, 0.85)
-		spin.add_child(ball)
-	var rim := MeshInstance3D.new()
-	rim.mesh = _sphere(radius * 1.045, 96)
-	rim.material_override = shader_mat(AIR_SHADER, {"col": air, "sun": sun_dir, "reach": 0.29})
-	root.add_child(rim)
-	var haze := MeshInstance3D.new()
-	haze.mesh = _sphere(radius * 1.006, 96)
-	haze.material_override = shader_mat(HAZE_SHADER, {"col": air, "sun": sun_dir})
-	root.add_child(haze)
-	return root
 
 
 static func _sphere(radius: float, segs: int) -> SphereMesh:

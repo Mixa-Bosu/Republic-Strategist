@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.73 (Dec 22): Every world looks like itself from orbit
+Casper: "lets look for some planets to put in so its not just the same planet every space battle".
+- **All 40 worlds have a face of their own** under a space battle: Kamino is ocean and storms, Naboo green with rivers, Coruscant one city from pole to pole with lit highways on its night side, Mustafar black rock and rivers of lava, Umbara dark and glowing, Christophsis blue crystal, Felucia green, orange and purple, Nal Hutta a yellow swamp, and so on. Until now there were three planets to share, and Mustafar showed a black disc.
+- **They hold up close:** mountains cast shadows, seas throw the sun back, clouds drift and shade the ground, and the night side has city lights where people live.
+- **The cutscenes use the same planet**, so the world your fleet flies in to is the one you fight over.
+- For other code: `PlanetGlobe.make(world, radius, way to the camera, way to the sun)` in `scripts/space/planet_globe.gd`. What a world looks like is a line of numbers and colours in `WORLDS`. It is painted by the graphics card when the battle opens (a rough picture at once, the fine one a tile a frame, about a second), so there are no picture files. On a machine without a graphics card it stays rough; `GLOBE_FINE=1` paints it in full for pictures.
+- Gone: `CineKit.planet`, `cine_shots`' "planet_turn", and the old planet shaders in `space_stage.gd`.
+- Checked: all 40 looked at, six of them in battle and six in cutscenes; the battle controls and fleet orders tests.
+- Casper's eye: does the opening of a battle still run smoothly on your PC? Any world that should look different?
+
 ## v0.72 (Dec 22): New battle icons, no more wheel, and a battle report
 Casper: "The icons in the ground combat need reworking, is the wheel in space battles stil neccessary if not lets remove it", "a short battle report after reach fight would be good".
 - **New icons in ground battles:** the orange and blue set is gone. White line drawings with a faint fill like the rest of the glass, each showing the real thing: a B1's head in the brackets for Mark, a thermal detonator, a DC-17, a gunship with its guns going, a Venator firing down for fire support. Amber when picked, grey when he can't.

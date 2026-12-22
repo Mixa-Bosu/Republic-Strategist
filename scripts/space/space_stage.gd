@@ -5,58 +5,12 @@ extends Node3D
 ## drift past the camera so you can feel it move. Built to hold up whichever
 ## way you look.
 
-const PV := preload("res://scripts/planet_view.gd")
 const SUN_ROT := Vector3(-30, 152, 0)
 const PLANET_R := 150.0
 static var PLANET_SUN := Vector3(0.9, 0.32, 0.3).normalized()
 ## From the middle of the battle: down and to the right of the usual view.
 const PLANET_AT := Vector3(-150, -98, 196)
 const DUST_BOX := 26.0
-
-const GLOBE_SHADER := "
-shader_type spatial;
-render_mode unshaded, shadows_disabled, fog_disabled;
-uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec4 tint : source_color = vec4(1.0);
-uniform vec4 air : source_color = vec4(0.45, 0.7, 1.0, 1.0);
-uniform vec3 sun = vec3(0.0, 1.0, 0.0);
-varying vec3 out_way;
-void vertex() {
-	out_way = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-}
-void fragment() {
-	float l = dot(normalize(out_way), sun);
-	float day = smoothstep(-0.12, 0.75, l);
-	vec3 c = texture(tex, UV).rgb * tint.rgb;
-	// Dusk goes warm just before the night side.
-	vec3 dusk = mix(vec3(1.25, 0.72, 0.48), vec3(1.0), smoothstep(0.0, 0.4, l));
-	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
-	ALBEDO = c * (vec3(0.012, 0.016, 0.03) + dusk * day * 0.62) * (1.0 - edge * 0.5) + air.rgb * edge * day * 0.55;
-}
-"
-
-const HALO_SHADER := "
-shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled, fog_disabled;
-// The thin skin of air past the edge of the world, worked out from how near
-// each line of sight passes, so it stays round and soft however close you are.
-uniform vec4 col : source_color = vec4(0.45, 0.7, 1.0, 1.0);
-uniform vec3 sun = vec3(0.0, 0.3, 1.0);
-uniform vec3 mid;
-uniform float rad = 150.0;
-varying vec3 at;
-void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
-	vec3 to = mid - CAMERA_POSITION_WORLD;
-	vec3 near = CAMERA_POSITION_WORLD + ray * dot(to, ray) - mid;
-	float h = (length(near) / rad - 0.995) / 0.05;
-	float lit = smoothstep(-0.25, 0.6, dot(normalize(near), sun));
-	ALBEDO = col.rgb * exp(-max(h, 0.0) * 4.5) * smoothstep(1.0, 0.5, h) * (0.05 + 0.95 * lit) * 0.6;
-}
-"
 
 const DUST_SHADER := "
 shader_type spatial;
@@ -82,8 +36,7 @@ void fragment() {
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var fill := DirectionalLight3D.new()
-var planet: Node3D
-var _spin: Node3D
+var planet: PlanetGlobe
 var _disc: MeshInstance3D
 var _dust: MultiMeshInstance3D
 var _dust_mat: ShaderMaterial
@@ -128,39 +81,11 @@ func dress(where: String, planet_id: String) -> void:
 	if planet != null:
 		planet.queue_free()
 		planet = null
-		_spin = null
 	if planet_id == "":
 		return
-	var kind: String = PV.GLOBE_OF.get(planet_id, "green")
-	planet = CineKit.planet(kind, PLANET_R, sun_dir(), _air(kind))
+	planet = PlanetGlobe.make(planet_id, PLANET_R, -PLANET_AT, PLANET_SUN)
 	planet.position = PLANET_AT
 	add_child(planet)
-	# A world fills half the sky here, so it is lit by a shader of its own,
-	# from the side: a lit edge, a night side, never brighter than the battle.
-	for mi in planet.find_children("*", "MeshInstance3D", true, false):
-		var m := (mi as MeshInstance3D).material_override as ShaderMaterial
-		if m == null:
-			for i in (mi as MeshInstance3D).mesh.get_surface_count():
-				var own := (mi as MeshInstance3D).get_active_material(i) as BaseMaterial3D
-				if own != null and own.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
-					var g := CineKit.shader_mat(GLOBE_SHADER, {"sun": PLANET_SUN, "tint": own.albedo_color, "tex": own.albedo_texture, "air": _air(kind)})
-					(mi as MeshInstance3D).set_surface_override_material(i, g)
-			continue
-		if m.shader == CineKit.shader(CineKit.AIR_SHADER):
-			(mi as MeshInstance3D).scale = Vector3.ONE * 1.06
-			(mi as MeshInstance3D).material_override = CineKit.shader_mat(HALO_SHADER, {"col": _air(kind), "sun": PLANET_SUN, "mid": PLANET_AT, "rad": PLANET_R})
-		else:
-			(mi as MeshInstance3D).visible = false   # (the globe's own shader has the haze)
-	_spin = planet.get_node_or_null("spin")
-	if _spin:
-		_spin.rotation_degrees = Vector3(16, 40.0 + float(absi(hash(planet_id)) % 300), 9)
-
-
-static func _air(kind: String) -> Color:
-	match kind:
-		"lava": return Color(1.0, 0.5, 0.28)
-		"desert", "sand": return Color(1.0, 0.8, 0.55)
-	return Color(0.45, 0.7, 1.0)
 
 
 func _build_dust() -> void:
@@ -185,5 +110,5 @@ func _build_dust() -> void:
 func frame(cam: Camera3D, dt: float) -> void:
 	_disc.global_position = cam.global_position + sun_dir() * 1000.0
 	_dust_mat.set_shader_parameter("cam", cam.global_position)
-	if _spin:
-		_spin.rotate_object_local(Vector3.UP, dt * 0.0022)
+	if planet:
+		planet.drift(dt)

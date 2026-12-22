@@ -15,8 +15,8 @@ extends RefCounted
 ##   descent    a ship comes down through the cloud tops
 ##   drop       the gunship ride down through the clouds (CineLaat)
 ##
-## Every space shot takes: sky (assets/sky name), planet ("green", "ocean",
-## "lava" or "none"), foes (kinds of the other side's ships).
+## Every space shot takes: sky (assets/sky name), planet (a world like "naboo",
+## a kind like "ocean", or "none"), foes (kinds of the other side's ships).
 
 const JUMP := 0.42   ## seconds a ship takes to drop out of hyperspace
 
@@ -50,8 +50,9 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 
 
 ## What every space shot starts from: the sky, a sun, and the world below.
-## opts: sky (a SpaceSkies name), sky_energy, sky_turn, planet (a globe
-## kind such as "green" or "ocean"; "none" for deep space), planet_turn.
+## opts: sky (a SpaceSkies name), sky_energy, sky_turn, planet (a world,
+## "naboo", or a kind such as "green" or "ocean", see PlanetGlobe; "none" for
+## deep space).
 static func _space(opts: Dictionary, sun_deg := Vector3(-24, 150, 0)) -> CineShot:
 	var s := CineShot.new()
 	s.sun.rotation_degrees = sun_deg
@@ -63,12 +64,10 @@ static func _planet(s: CineShot, opts: Dictionary, at: Vector3, radius: float) -
 	var kind := String(opts.get("planet", "green"))
 	if kind == "" or kind == "none":
 		return null
-	var p := CineKit.planet(kind, radius, s.sun.transform.basis.z)
+	var p := PlanetGlobe.make(kind, radius, -at, s.sun.transform.basis.z, 6)
 	p.position = at
 	s.add_child(p)
-	var spin: Node3D = p.get_node("spin")
-	spin.rotation_degrees = Vector3(18, float(opts.get("planet_turn", 40.0)), 8)
-	s.step(func(t: float, _dt: float): spin.rotation.y = deg_to_rad(float(opts.get("planet_turn", 40.0))) + t * 0.004)
+	s.step(func(_t: float, dt: float): p.drift(dt * 4.0))
 	return p
 
 
@@ -523,9 +522,6 @@ static func descent(opts := {}) -> CineShot:
 
 # ---------------------------------------------------------------- real fleets
 
-const PV := preload("res://scripts/planet_view.gd")
-
-
 ## The kinds of your ships at a world, biggest first (for [cine ... ships=fleet]).
 static func fleet_kinds(pid: String) -> Array:
 	var kinds: Array = []
@@ -626,7 +622,7 @@ static func wave_scenes(b: Dictionary, wave: int) -> Array:
 		return []
 	var where := String(b.get("pid", ""))
 	var base := {"sky": SpaceSkies.pick(where if where != "" else String(b.get("key", ""))),
-		"planet": String(PV.GLOBE_OF.get(where, "green")) if b.get("planet", false) else "none",
+		"planet": where if b.get("planet", false) else "none",
 		"foes": (cast.foes as Array).slice(0, 6)}
 	var seq: Array = []
 	var group: Array = ours.slice(0, MAX_FLEET - 3) + wings.slice(0, 3 if ours.size() < 3 else 2)
