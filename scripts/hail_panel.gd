@@ -73,7 +73,7 @@ func _build_buttons() -> void:
 	for c in _buttons.get_children():
 		c.queue_free()
 	if _trading:
-		# Their hold: one ship module, cheaper than a trader's, no questions.
+		# Their hold: one set of ship plans, cheaper than a trader's, no questions.
 		var o: Dictionary = Game.lab.pirate_offer(_e)
 		var buy := UITheme.button("Buy  ·  %d credits" % int(o.price), func():
 			_line.text = Game.lab.buy_from_pirates(_e)
@@ -97,7 +97,7 @@ func _build_buttons() -> void:
 	# Pirates sell what they steal (not the Hutts' collectors: they're on a job).
 	if _e.kind != "collect" and not Game.lab.pirate_offer(_e).get("sold", false):
 		var tb := UITheme.button("Trade?", _trade)
-		tb.set_meta("help", "Ask what's in their hold. Pirates sell stolen ship modules cheaper than any trader, dark-market gear included.")
+		tb.set_meta("help", "Ask what's in their hold. Pirates sell stolen ship plans cheaper than any trader, dark-market gear included.")
 		_buttons.add_child(tb)
 
 
@@ -105,7 +105,7 @@ func _trade() -> void:
 	var o: Dictionary = Game.lab.pirate_offer(_e)
 	var m: Dictionary = Galaxy.MODULES[o.id]
 	_reply.text = "You: \"What's in your hold?\""
-	_line.text = "\"Might have something. Fell off a Separatist freighter: one %s. %d credits, no questions.\"\n%s" % [m.name, int(o.price), m.about]
+	_line.text = "\"Might have something. Fell off a Separatist freighter: plans for %s. %d credits, no questions.\"\n%s" % [String(m.name).to_lower(), int(o.price), m.about]
 	_trading = true
 	_build_buttons()
 

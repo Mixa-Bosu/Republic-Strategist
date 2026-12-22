@@ -2832,11 +2832,11 @@ func _finish(b: Dictionary) -> void:
 			g.credits[g.REPUBLIC] += cr
 			g.econ.add_supplies(sup)
 			g._report("Salvage crews stripped %d drifting wreck%s over %s: +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
-			# Research (salvage analysis): a wreck may give up a schematic.
+			# Research (salvage analysis): a wreck may give up plans.
 			if g.lab.has_perk("salvage") and randf() < minf(0.8, 0.3 * n):
-				var found: String = g.lab.salvage_schematic()
+				var found: String = g.lab.salvage_plans()
 				if found != "":
-					g._report("Pte Vale's team pulled a schematic out of the wreckage: the %s. The workshop can build it now." % Galaxy.module_name(found), "schematic_found", {"module": Galaxy.module_name(found), "planet": b.label})
+					g._report("Pte Vale's team pulled plans out of the wreckage: %s. Every ship can fit it now." % Galaxy.module_name(found).to_lower(), "schematic_found", {"module": Galaxy.module_name(found).to_lower(), "planet": b.label})
 		if not adrift.is_empty():
 			var names := []
 			for d in adrift:

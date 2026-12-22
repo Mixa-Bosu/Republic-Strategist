@@ -268,7 +268,7 @@ func _init() -> void:
 	_fires = Pool.new(FIRE, CineKit.quad(), 320, 1)
 	_shards = Pool.new(SHARD.replace("INSTANCE_HEAT", "tint.a"), _chunk(), 420)
 	_rings = Pool.new(RING, CineKit.quad(), 24, 2)
-	_trails = Pool.new(TRAIL, CineKit.quad(), 1600, 2)
+	_trails = Pool.new(TRAIL, CineKit.quad(), 4800, 2)
 	_bolts = Pool.new(BOLT, CineKit.quad(), 420, 3)
 	_flashes = Pool.new(FLASH, CineKit.quad(), 320, 4)
 	_pools = [_fires, _shards, _rings, _trails, _bolts, _flashes]

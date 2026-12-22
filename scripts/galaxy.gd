@@ -126,13 +126,10 @@ const SHOP := [
 	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "Every clone aboard gets +1 health for good."},
 ]
 
-## Ship modules (reworked in the space overhaul's part 3).
-## Every ship has ONE offence slot, ONE defence slot and a few utility slots.
-## Offence and defence modules draw reactor power (`power`), and a hull's
-## reactor can't feed the best of both: fit a big gun and there's less left
-## for shields, so ships end up brawlers, tanks or something in between.
-##   slot:  "off" / "def" / "util"
-##   tier:  1-3 (Mk I-III); higher tiers need research stations to research
+## Ship fittings (three per ship since v0.64: see fittings.gd for the rules).
+##   slot:  "off" = weapon, "def" = defence, "util" = special
+##   tier:  its level; levels 2 and 3 need research
+##   cost:  what one ship pays for it (credits)
 ##   fx:    what it does in a space battle (read by space_combat.gd):
 ##     dmg +x firepower · hull +x hull · shield +x shields (can be negative)
 ##     regen xN shield recharge · vs_shield xN damage done to shields
@@ -142,88 +139,82 @@ const SHOP := [
 ##     escort screen ignored · repair = hull share repaired per minute
 ##     hp_guard = less damage to own hardpoints · pd = less damage from
 ##     fighters and bombers · ecm = less damage from everything
-##   start: the schematic is known from the first day
+##   start: anyone can fit it from the first day
 ##   dark:  dark-market gear (Florrum Market, Rodian Trade Post, pirates)
 ##   carrier: only ships with a flight deck
-## Modules are things you OWN (Game.lab_state.stores): build them in Pte
-## Vale's workshop from a schematic, or buy them finished from traders.
 const MODULES := {
 	# ---- offence
-	"turbolaser_1": {"name": "Turbolaser battery Mk I", "slot": "off", "tier": 1, "power": 2, "cost": 220, "icon": "guns", "start": true,
+	"turbolaser_1": {"name": "Level 1 turbolasers", "slot": "off", "tier": 1, "cost": 220, "icon": "guns", "start": true,
 		"fx": {"dmg": 0.15}, "about": "+15% firepower."},
-	"turbolaser_2": {"name": "Turbolaser battery Mk II", "slot": "off", "tier": 2, "power": 4, "cost": 380, "icon": "guns",
+	"turbolaser_2": {"name": "Level 2 turbolasers", "slot": "off", "tier": 2, "cost": 380, "icon": "guns",
 		"fx": {"dmg": 0.27}, "about": "+27% firepower."},
-	"turbolaser_3": {"name": "Turbolaser battery Mk III", "slot": "off", "tier": 3, "power": 7, "cost": 640, "icon": "guns",
+	"turbolaser_3": {"name": "Level 3 turbolasers", "slot": "off", "tier": 3, "cost": 640, "icon": "guns",
 		"fx": {"dmg": 0.42}, "about": "+42% firepower."},
-	"ion_1": {"name": "Ion cannon array Mk I", "slot": "off", "tier": 1, "power": 3, "cost": 300, "icon": "ion",
+	"ion_1": {"name": "Level 1 ion cannons", "slot": "off", "tier": 1, "cost": 300, "start": true, "icon": "ion",
 		"fx": {"vs_shield": 1.6, "dmg": 0.05}, "about": "Strips shields 60% faster, +5% firepower."},
-	"ion_2": {"name": "Ion cannon array Mk II", "slot": "off", "tier": 2, "power": 5, "cost": 520, "icon": "ion",
+	"ion_2": {"name": "Level 2 ion cannons", "slot": "off", "tier": 2, "cost": 520, "icon": "ion",
 		"fx": {"vs_shield": 2.2, "dmg": 0.1}, "about": "Strips shields more than twice as fast, +10% firepower."},
-	"torpedo_1": {"name": "Proton torpedo tubes Mk I", "slot": "off", "tier": 2, "power": 3, "cost": 340, "icon": "torpedo",
+	"torpedo_1": {"name": "Level 1 torpedoes", "slot": "off", "tier": 1, "cost": 340, "start": true, "icon": "torpedo",
 		"fx": {"vs_big": 0.3, "bypass": 0.15}, "about": "+30% against frigates, capital ships and stations; 15% of it goes straight through their shields."},
-	"torpedo_2": {"name": "Proton torpedo tubes Mk II", "slot": "off", "tier": 3, "power": 5, "cost": 580, "icon": "torpedo",
+	"torpedo_2": {"name": "Level 2 torpedoes", "slot": "off", "tier": 2, "cost": 580, "icon": "torpedo",
 		"fx": {"vs_big": 0.5, "bypass": 0.25}, "about": "+50% against frigates, capital ships and stations; a quarter of it goes straight through their shields."},
-	"flak_1": {"name": "Flak battery Mk I", "slot": "off", "tier": 1, "power": 2, "cost": 240, "icon": "flak",
+	"flak_1": {"name": "Level 1 flak guns", "slot": "off", "tier": 1, "cost": 240, "start": true, "icon": "flak",
 		"fx": {"anti_fighter": 2.5}, "about": "Guns that can track fighters: 2.5x damage to squadrons."},
-	"flak_2": {"name": "Flak battery Mk II", "slot": "off", "tier": 2, "power": 3, "cost": 400, "icon": "flak",
+	"flak_2": {"name": "Level 2 flak guns", "slot": "off", "tier": 2, "cost": 400, "icon": "flak",
 		"fx": {"anti_fighter": 4.0}, "about": "4x damage to squadrons."},
-	"bomber_bay": {"name": "Ordnance bay", "slot": "off", "tier": 1, "power": 3, "cost": 320, "carrier": true,
+	"bomber_bay": {"name": "Bomber bay", "slot": "off", "tier": 1, "cost": 320, "start": true, "carrier": true,
 		"fx": {}, "about": "Torpedo magazines and loading crews: this carrier can ready Y-wing bomber squadrons."},
-	"flight_deck": {"name": "Expanded flight deck", "slot": "off", "tier": 2, "power": 4, "cost": 380, "carrier": true,
+	"flight_deck": {"name": "Bigger flight deck", "slot": "off", "tier": 2, "cost": 380, "carrier": true,
 		"fx": {}, "about": "One more squadron in space at a time, and squadrons are readied 25% faster."},
-	"slicer_suite": {"name": "Slicer targeting suite", "slot": "off", "tier": 2, "power": 3, "cost": 520, "dark": true, "icon": "scan",
+	"slicer_suite": {"name": "Slicer suite", "slot": "off", "tier": 2, "cost": 520, "dark": true, "icon": "scan",
 		"fx": {"hp_dmg": 0.6, "pierce": 0.5}, "about": "Stolen fire-control codes: +60% against a hardpoint you aim at, and a flagship's escorts soak only half as much of this ship's fire."},
-	"overcharger": {"name": "Reactor overcharger", "slot": "off", "tier": 3, "power": 5, "cost": 600, "dark": true, "icon": "broadside",
+	"overcharger": {"name": "Overcharger", "slot": "off", "tier": 3, "cost": 600, "dark": true, "icon": "broadside",
 		"fx": {"dmg": 0.55, "shield": -0.25}, "about": "Illegal and it shows: +55% firepower, but 25% weaker shields."},
 	# ---- defence
-	"plating_1": {"name": "Hull plating Mk I", "slot": "def", "tier": 1, "power": 2, "cost": 200, "icon": "plating", "start": true,
+	"plating_1": {"name": "Level 1 hull plating", "slot": "def", "tier": 1, "cost": 200, "icon": "plating", "start": true,
 		"fx": {"hull": 0.15}, "about": "+15% hull."},
-	"plating_2": {"name": "Hull plating Mk II", "slot": "def", "tier": 2, "power": 4, "cost": 340, "icon": "plating",
+	"plating_2": {"name": "Level 2 hull plating", "slot": "def", "tier": 2, "cost": 340, "icon": "plating",
 		"fx": {"hull": 0.3}, "about": "+30% hull."},
-	"plating_3": {"name": "Hull plating Mk III", "slot": "def", "tier": 3, "power": 7, "cost": 580, "icon": "plating",
+	"plating_3": {"name": "Level 3 hull plating", "slot": "def", "tier": 3, "cost": 580, "icon": "plating",
 		"fx": {"hull": 0.48}, "about": "+48% hull."},
-	"shield_1": {"name": "Shield booster Mk I", "slot": "def", "tier": 1, "power": 2, "cost": 240, "icon": "shields",
+	"shield_1": {"name": "Level 1 shields", "slot": "def", "tier": 1, "cost": 240, "start": true, "icon": "shields",
 		"fx": {"shield": 0.25}, "about": "+25% shields."},
-	"shield_2": {"name": "Shield booster Mk II", "slot": "def", "tier": 2, "power": 4, "cost": 400, "icon": "shields",
+	"shield_2": {"name": "Level 2 shields", "slot": "def", "tier": 2, "cost": 400, "icon": "shields",
 		"fx": {"shield": 0.45}, "about": "+45% shields."},
-	"shield_3": {"name": "Shield booster Mk III", "slot": "def", "tier": 3, "power": 7, "cost": 660, "icon": "shields",
+	"shield_3": {"name": "Level 3 shields", "slot": "def", "tier": 3, "cost": 660, "icon": "shields",
 		"fx": {"shield": 0.7}, "about": "+70% shields."},
-	"regen_1": {"name": "Shield regenerator Mk I", "slot": "def", "tier": 2, "power": 3, "cost": 300, "icon": "regen",
+	"regen_1": {"name": "Level 1 shield chargers", "slot": "def", "tier": 1, "cost": 300, "start": true, "icon": "regen",
 		"fx": {"regen": 1.7}, "about": "Shields recharge 70% faster."},
-	"regen_2": {"name": "Shield regenerator Mk II", "slot": "def", "tier": 3, "power": 5, "cost": 540, "icon": "regen",
+	"regen_2": {"name": "Level 2 shield chargers", "slot": "def", "tier": 2, "cost": 540, "icon": "regen",
 		"fx": {"regen": 2.5}, "about": "Shields recharge two and a half times as fast."},
-	"dc_1": {"name": "Damage control teams Mk I", "slot": "def", "tier": 1, "power": 2, "cost": 260, "icon": "repairs",
+	"dc_1": {"name": "Level 1 repair crews", "slot": "def", "tier": 1, "cost": 260, "start": true, "icon": "repairs",
 		"fx": {"repair": 0.004, "hp_guard": 0.25}, "about": "Repairs 0.4% of the hull a minute in battle, and hardpoints take 25% less damage."},
-	"dc_2": {"name": "Damage control teams Mk II", "slot": "def", "tier": 2, "power": 4, "cost": 440, "icon": "repairs",
+	"dc_2": {"name": "Level 2 repair crews", "slot": "def", "tier": 2, "cost": 440, "icon": "repairs",
 		"fx": {"repair": 0.007, "hp_guard": 0.4}, "about": "Repairs 0.7% of the hull a minute in battle, and hardpoints take 40% less damage."},
-	"pd_1": {"name": "Point-defence screen Mk I", "slot": "def", "tier": 1, "power": 2, "cost": 240, "icon": "pd",
+	"pd_1": {"name": "Level 1 point defence", "slot": "def", "tier": 1, "cost": 240, "start": true, "icon": "pd",
 		"fx": {"pd": 0.35}, "about": "35% less damage from fighters and bombers."},
-	"pd_2": {"name": "Point-defence screen Mk II", "slot": "def", "tier": 2, "power": 3, "cost": 400, "icon": "pd",
+	"pd_2": {"name": "Level 2 point defence", "slot": "def", "tier": 2, "cost": 400, "icon": "pd",
 		"fx": {"pd": 0.55}, "about": "55% less damage from fighters and bombers."},
-	"ecm": {"name": "ECM jammer", "slot": "def", "tier": 2, "power": 3, "cost": 500, "dark": true, "icon": "jam",
+	"ecm": {"name": "Jammer", "slot": "def", "tier": 2, "cost": 500, "dark": true, "icon": "jam",
 		"fx": {"ecm": 0.18}, "about": "Scrambles their targeting: everything that fires at this ship does 18% less."},
-	# ---- utility (no reactor power)
-	"medbay": {"name": "Med bay", "slot": "util", "tier": 1, "power": 0, "cost": 250, "start": true, "about": "Heals the wounded aboard, one at a time (1 hour each)."},
-	"troop_bay": {"name": "Troop bay", "slot": "util", "tier": 1, "power": 0, "cost": 200, "start": true, "about": "Room for 8 more troopers aboard."},
-	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "power": 0, "cost": 220, "start": true, "about": "Pirates find you half as often."},
-	"hyperdrive": {"name": "Hyperdrive upgrade", "slot": "util", "tier": 1, "power": 0, "cost": 250, "start": true, "about": "25% faster in hyperspace."},
-	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "power": 0, "cost": 260, "start": true, "about": "Lets this ship scoop up escape pods in battle."},
+	# ---- specials
+	"medbay": {"name": "Med bay", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "Heals the wounded aboard, one at a time (1 hour each)."},
+	"troop_bay": {"name": "Troop bay", "slot": "util", "tier": 1, "cost": 200, "start": true, "about": "Room for 8 more troopers aboard."},
+	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "cost": 220, "start": true, "about": "Pirates find you half as often."},
+	"hyperdrive": {"name": "Hyperdrive", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "25% faster in hyperspace."},
+	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "cost": 260, "start": true, "about": "Lets this ship scoop up escape pods in battle."},
 	# Rough space (part 4): each one answers one kind of terrain.
-	"deflectors": {"name": "Particle deflectors", "slot": "util", "tier": 1, "power": 0, "cost": 260, "icon": "deflectors",
+	"deflectors": {"name": "Rock deflectors", "slot": "util", "tier": 1, "cost": 260, "start": true, "icon": "deflectors",
 		"fx": {"rock_safe": 1.0}, "about": "Asteroid fields: no hull damage, and she keeps 85% of her speed instead of half."},
-	"nebsensors": {"name": "Hardened sensors", "slot": "util", "tier": 1, "power": 0, "cost": 240, "icon": "nebsensors",
+	"nebsensors": {"name": "Nebula sensors", "slot": "util", "tier": 1, "cost": 240, "start": true, "icon": "nebsensors",
 		"fx": {"neb_safe": 1.0}, "about": "Nebulae: full gun range, twice the sight, and shields still recharge at half speed."},
-	"hardening": {"name": "Ion-hardened circuits", "slot": "util", "tier": 2, "power": 0, "cost": 340, "icon": "hardening",
+	"hardening": {"name": "Ion shielding", "slot": "util", "tier": 2, "cost": 340, "icon": "hardening",
 		"fx": {"ion_hard": 1.0}, "about": "Ion mines and planetary ion cannons: half the shield loss, and half the time dead in space."},
-	"baffles": {"name": "Sensor baffles", "slot": "util", "tier": 1, "power": 0, "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
-	"ghost": {"name": "Ghost cloak", "slot": "util", "tier": 2, "power": 0, "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
-	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "power": 0, "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
+	"baffles": {"name": "Sensor baffles", "slot": "util", "tier": 1, "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
+	"ghost": {"name": "Ghost cloak", "slot": "util", "tier": 2, "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
+	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
 }
-## Utility slots per hull (on top of the one offence and one defence slot).
-const UTILITY_SLOTS := {"mixoo": 2, "frigate": 2, "venator": 3, "shuttle": 1, "dropship": 2, "command": 3}
-## Reactor power per hull, shared by the offence and defence module.
-const REACTOR := {"mixoo": 5, "frigate": 7, "venator": 10, "shuttle": 4, "dropship": 4, "command": 12}
-const SLOT_NAMES := {"off": "Offence", "def": "Defence", "util": "Utility"}
+const SLOT_NAMES := {"off": "Weapon", "def": "Defence", "util": "Special"}
 ## Modules from before part 3 and what they became.
 const OLD_MODULES := {"guns": "turbolaser_2", "plating": "plating_2"}
 
@@ -362,14 +353,6 @@ static func module_slot(id: String) -> String:
 ## The picture for a module (the tiers of one family share theirs).
 static func module_icon(id: String) -> String:
 	return MODULES.get(id, {}).get("icon", id)
-
-
-## Reactor power a list of fitted modules draws.
-static func power_used(mods: Array) -> int:
-	var n := 0
-	for id in mods:
-		n += int(MODULES.get(id, {}).get("power", 0))
-	return n
 
 
 ## Everything a list of fitted modules does in a space battle, added up.

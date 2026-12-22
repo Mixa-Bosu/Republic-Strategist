@@ -471,14 +471,14 @@ const HELP := {
 	"PASS THROUGH": "Keep flying through this system. Slow in hostile space, and patrols may stop and search an upgraded ship.",
 	"SCOUT": "Small ships only. Fly low and gather intel: the longer you stay, the more you learn, and the likelier you get spotted.",
 	"SIEGE": "Attack the world. Stage 1 is a space battle, stage 2 landing your troops, then you hold it against their counter-attack.",
-	"OPEN SHIP": "Open the ship manager: modules, paint, crew, tactics and reputation.",
+	"OPEN SHIP": "Open the ship's own screen: repairs, crew, fighters and her three fittings.",
 	"FORM FLEET": "Group every ship here into one fleet so they fly and fight together.",
 	"LEAVE FLEET": "Take this ship out of its fleet.",
 	"⚔ BATTLE": "Land a detachment and fight the ground battle for this world.",
 	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
 	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
 	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
-	"RESEARCH": "Pte Vale's desk: the research tree, the workshop that builds ship modules, and the fleet stores.",
+	"RESEARCH": "Pte Vale's desk: better ship fittings and help for the whole fleet, one project at a time.",
 	"GALAXY": "Zoom the holotable out to the whole galaxy.",
 	"FOCUS": "Zoom back to your home world.",
 	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
@@ -2130,7 +2130,7 @@ func _make_tags() -> Array:
 			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use it"]]})
 	elif _look_at == "engine_desk":
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
-			"sub": "Ship power and modules", "keys": [["E", "Use it"]]})
+			"sub": "Your ships and their fittings", "keys": [["E", "Use it"]]})
 	elif _look_at == "gunship":
 		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": "Your teams", "keys": [["E", "Load a team"]]})
 	elif _look_at.begins_with("lift:"):
@@ -3125,7 +3125,7 @@ func _room_list() -> Dictionary:
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
-		"lockers": "Armoury", "bunks": "Crew records", "mess": "Food and company", "reactor": "Ship power and modules",
+		"lockers": "Armoury", "bunks": "Crew records", "mess": "Food and company", "reactor": "Your ships and their fittings",
 		"medbay": "Nobody hurt" if hurt.is_empty() else ("%s is hurt" % hurt[0] if hurt.size() == 1 else "%d men hurt" % hurt.size()),
 	}
 	for id in Comlink.PLAN:
@@ -3364,7 +3364,7 @@ func _planet_facts(pid: String) -> void:
 		for z in terr:
 			if not seen.has(z.kind):
 				seen[z.kind] = true
-				tips.append("%s: %s Ships fitted with %s are protected." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name])
+				tips.append("%s: %s Ships with %s are protected." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, String(Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name).to_lower()])
 		row.call("Space", SpaceTerrain.describe(terr), Color(SpaceTerrain.KINDS[terr[0].kind].col).lightened(0.15), "\n".join(tips))
 	if p.owner == Game.REPUBLIC:
 		var orb: Array = Game.orbitals(pid)
@@ -3528,7 +3528,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		ob.focus_mode = Control.FOCUS_NONE
 		ob.custom_minimum_size = Vector2(0, 38)
 		ob.pressed.connect(func(): ship_requested.emit(a.id))
-		ob.set_meta("help", "Open the ship manager: modules, paint, crew, tactics and reputation.")
+		ob.set_meta("help", "Open her own screen: repairs, crew, fighters and her three fittings.")
 		col.add_child(ob)
 		var orow := HBoxContainer.new()
 		orow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3815,7 +3815,7 @@ func _station_panel(pid: String) -> void:
 	var big: bool = Game.big_docks(pid)
 	_panel_body.text = "[color=#7fd4ff]%s[/color]  ·  %s\n[color=#8796ab]%s[/color]" % [
 		"Large trade outpost" if big else "Space station", Game.planets[pid].get("region", ""),
-		"Its docks take any ship, capitals too, and repair hulls for credits. Small ships can trade." if big else "Small ships only. A shop for gear and upgrades."]
+		"Its docks take any ship, capitals too, and repair hulls for credits. Small ships can trade." if big else "Small ships only. They trade here, and get their hulls repaired."]
 	_station_repairs(pid, big)
 	var ship := Game.docked_ship(pid)
 	if ship.is_empty():
@@ -3848,39 +3848,30 @@ func _station_panel(pid: String) -> void:
 	_station_modules(pid)
 
 
-## Ship modules on the trader's shelves (part 3): finished ones go straight
-## into the fleet stores. The dark markets also sell schematics.
+## Plans on the trader's shelves: each set opens a better ship fitting for
+## every ship. The dark markets have the illegal ones too.
 func _station_modules(pid: String) -> void:
 	var dark: bool = pid in Galaxy.DARK_MARKETS
-	_army_list.add_child(UITheme.label("Dark market modules" if dark else "Ship modules, today's stock", 16, Color("e08a5c") if dark else UITheme.BLUE))
-	for it in Game.lab.station_stock(pid):
-		var plan: bool = it.has("schematic")
-		var mid: String = it.schematic if plan else it.id
-		var m: Dictionary = Galaxy.MODULES[mid]
-		if plan and Game.lab.knows(mid):
-			continue
-		var b := UITheme.button(("Schematic: %s  ·  %d" if plan else "%s  ·  %d") % [m.name, int(it.price)], func():
+	var stock: Array = Game.lab.station_stock(pid)
+	_army_list.add_child(UITheme.label("Ship plans under the counter" if dark else "Ship plans, today's stock", 16, UITheme.BLUE))
+	if stock.is_empty():
+		_army_list.add_child(UITheme.label("Nothing you don't already have.", 12, UITheme.MUTED, true))
+	for it in stock:
+		var m: Dictionary = Galaxy.MODULES[it.plans]
+		var b := UITheme.button("%s  ·  %d" % [m.name, int(it.price)], func():
 			toast(Game.lab.buy_from_station(pid, it))
 			refresh())
 		b.disabled = Game.credits[Game.REPUBLIC] < int(it.price)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
-		b.set_meta("help", "The schematic lets Pte Vale's workshop build this module as often as you like, with no research." if plan
-			else "A finished module: it goes into your fleet stores. Fit it on a ship's Modules page.")
+		b.set_meta("help", "Once you hold the plans, any of your ships can buy this on her own screen. No research needed.")
 		_army_list.add_child(b)
-		_army_list.add_child(UITheme.label("%s%s slot%s. %s" % ["Workshop plans. " if plan else "", Galaxy.SLOT_NAMES[m.slot], ", power %d" % int(m.power) if int(m.get("power", 0)) > 0 else "", m.about], 12, UITheme.MUTED, true))
-	_army_list.add_child(UITheme.label("In your stores: %d module%s. The stock changes every day." % [_stores_count(), "" if _stores_count() == 1 else "s"], 11, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("%s. %s" % [Galaxy.SLOT_NAMES[m.slot], m.about], 12, UITheme.MUTED, true))
+	_army_list.add_child(UITheme.label("The stock changes every day.", 11, UITheme.MUTED, true))
 
 
-func _stores_count() -> int:
-	var n := 0
-	for e in Game.lab.stores_list(""):
-		n += int(e.n)
-	return n
-
-
-## The yard at a large outpost: paid repairs for any ship of yours docked here
-## (Casper, v0.26). Small stations just say where to go.
+## The yard at an outpost: paid repairs for any ship of yours docked here
+## (Casper, v0.26; small outposts too since v0.64).
 func _station_repairs(pid: String, big: bool) -> void:
 	var here: Array = Game.armies_at(pid, Game.REPUBLIC).filter(func(a): return a.has("ship"))
 	if big:
@@ -3892,9 +3883,6 @@ func _station_repairs(pid: String, big: bool) -> void:
 			_army_list.add_child(UITheme.label("%s is in the yard%s: ready in %s." % [a.name, " (rush job)" if a.repair.get("rush", false) else "", GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
 		elif Game.hull_missing(a) >= 0.005:
 			any = true
-			if not big:
-				_army_list.add_child(UITheme.label("%s is damaged, but the docks here are too small for repair work. Large outposts: %s." % [a.name, Game.big_dock_names()], 12, UITheme.MUTED, true))
-				continue
 			var q: Dictionary = Game.repair_quote(a)
 			var b := UITheme.button("Repair %s  ·  %d credits" % [a.name, int(q.cost)], func():
 				toast(Game.buy_repair(a))

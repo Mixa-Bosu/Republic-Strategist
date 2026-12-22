@@ -117,7 +117,7 @@ func _ready() -> void:
 	_terrain_btn = tsec.get_child(1).get_child(4)
 	_sky_btn = tsec.get_child(1).get_child(5)
 	_section(body, "ORBITAL DEFENCES (v0.30)", [
-		["Orbital research", _orbital_research, "Every project in the Orbital branch is researched: all platform types, the planetary ion cannon and the three terrain modules' schematics."],
+		["Orbital research", _orbital_research, "Every project in the Orbital branch is researched: all platform types, the planetary ion cannon and ion shielding."],
 		["Build defences", _orbital_build, "Your home world's orbit slots are filled and in service now: satellites, laser mines, a gun platform and a fire-control relay."],
 		["Ion cannon", _orbital_cannon, "A Planetary Ion Cannon appears in a free building slot on your home world."],
 		["Raid my home", _orbital_raid, "A Separatist raid (two frigates and fighters) drops out over your home world. With defences in orbit you get a space battle even if no ship of yours is there."],
@@ -149,11 +149,10 @@ func _ready() -> void:
 		["Squadron +5 XP", _wing_xp, "Your first carrier's dedicated squadron gains 5 XP. At 30 it makes Ace and earns a callsign."],
 		["Damage my ships", _damage_ships, "Every ship of yours drops to 35% hull, to try repairs: free at your docks, paid at the large trade outposts."],
 	])
-	_section(body, "RESEARCH & MODULES (v0.29)", [
+	_section(body, "RESEARCH & FITTINGS", [
 		["Finish research", _finish_research, "The running project finishes now. With none running, the cheapest open one is completed for free."],
-		["Finish builds", _finish_builds, "Everything on the workshop bench is done now."],
-		["All schematics", _all_schematics, "Every project researched, every schematic known (dark gear too)."],
-		["Stock the stores", _stock_stores, "One of every module lands in the fleet stores."],
+		["All plans", _all_plans, "Every project researched, the plans for every fitting held (dark gear too)."],
+		["Fit out a ship", _fit_out, "Your first ship gets the best weapon, defence and special there is, for free."],
 		["Research Station", _add_lab, "A Research Station appears in a free slot on your home world."],
 	])
 	_section(body, "PIRATES & HUTTS", [
@@ -968,11 +967,8 @@ func _searched() -> String:
 	var a: Dictionary = ships[0]
 	a.hop = int(a.get("hop", 1)) + 6
 	var text := "%s was stopped and searched at %s! An hour lost." % [a.name, Game.planets[a.planet].name]
-	var mods: Array = a.get("modules", [])
-	if not mods.is_empty() and not Game.ship_has(a, "smuggler_hold"):
-		var gone: String = mods[randi() % mods.size()]
-		mods.erase(gone)
-		text += " They confiscated the %s." % Galaxy.module_name(gone)
+	if not a.get("modules", []).is_empty() and not Game.ship_has(a, "smuggler_hold"):
+		text += " They took her %s." % Galaxy.module_name(Game.fittings.confiscate(a)).to_lower()
 	Game._report(text)
 	return text
 
@@ -1057,31 +1053,25 @@ func _finish_research() -> String:
 	return String(Game.intel[0].text)
 
 
-func _finish_builds() -> String:
-	var n: int = Game.lab.jobs().size()
-	for j in Game.lab.jobs():
-		j.ready_at = GS._now() - 1.0
-	Game.lab.tick(GS._now())
-	Game.lab._replan()
-	Game.changed.emit()
-	return "%d module%s came off the bench." % [n, "" if n == 1 else "s"]
-
-
-func _all_schematics() -> String:
+func _all_plans() -> String:
 	for id in Research.NODES:
 		Game.lab_state.done[id] = true
 	for mid in Galaxy.MODULES:
 		Game.lab_state.known[mid] = true
 	Game.lab_state.active = {}
 	Game.changed.emit()
-	return "Every project done, every schematic known."
+	return "Every project done, the plans for everything held."
 
 
-func _stock_stores() -> String:
-	for mid in Galaxy.MODULES:
-		Game.lab.add_to_stores(mid)
+func _fit_out() -> String:
+	var ships := _ships()
+	if ships.is_empty():
+		return "You have no ship."
+	var a: Dictionary = ships[0]
+	for fam in ["turbolaser", "shield", "medbay"]:
+		Game.fittings._put(a, fam, Fittings.levels(fam))
 	Game.changed.emit()
-	return "One of every module is in the fleet stores."
+	return "%s: level 3 turbolasers, level 3 shields and a med bay." % a.name
 
 
 func _add_lab() -> String:

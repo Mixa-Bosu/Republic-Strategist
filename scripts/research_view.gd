@@ -1,29 +1,23 @@
 extends Control
-## Research and the workshop: Pte Vale's desk (Casper, space overhaul part 3).
-##  RESEARCH:  the tree, one branch at a time. Columns are the tiers (Mk I to
-##             Mk III), lines show what needs what. One project runs at a
-##             time, on the real clock.
-##  WORKSHOP:  every schematic you hold as a card. Click one, build it; it
-##             comes off the bench into the fleet stores.
-##  STORES:    the modules you own and haven't fitted, and what each ship
-##             carries. Fitting happens on a ship's Modules page.
+## Research: Pte Vale's desk (Casper, space overhaul part 3). The tree, one
+## branch at a time: columns are the levels, lines show what needs what. One
+## project runs at a time. What it opens is bought on the ships' own screens
+## (the workshop and the fleet stores went in v0.64).
 ## Vale stands on the left like Rook does in the Armoury: tips, and a proper
 ## talk if you click him. Right-click anything and he explains it.
 
 signal talk_requested(id: String)
-signal ship_requested(id: int)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
-const VALE_NAME := "Pte Vale · research & workshop"
+const VALE_NAME := "Pte Vale · research"
 const TIPS := [
-	"Private Vale, sir. Research desk and workshop, as per your standing orders. Right-click anything in here and I'll read you the relevant paragraph.",
+	"Private Vale, sir. Research desk, as per your standing orders. Right-click anything in here and I'll read you the relevant paragraph.",
 	"One project at a time, sir. Regulations. It costs credits and supplies up front and takes hours on the war's clock, and it carries on while you're busy elsewhere.",
-	"A finished project gives the workshop a schematic. The workshop turns schematics into modules, and modules go into the fleet stores until you fit them.",
-	"Every ship has one offence slot, one defence slot and a few utility slots. Her reactor feeds the first two. The best of both never fits, sir. I checked the tables twice.",
-	"Research Stations on your worlds speed me up by a quarter each. One working station unlocks the Mk II projects. Two unlock Mk III.",
-	"The dark markets sell schematics as well as gear, sir. No research, no paperwork. I disapprove. It does save time.",
-	"Fitting is done on the ship's own Modules page. At a shipyard it's instant. Anywhere else a courier brings it from the stores in two hours.",
+	"A finished project counts for the whole fleet, sir. Open any ship's screen and the new level is there to buy.",
+	"One weapon, one defence, one special on every ship. Decide what she's for, sir. Then write it down. I have a form.",
+	"Research Stations on your worlds speed me up by a quarter each. One working station opens the level 2 projects. Two open level 3.",
+	"The dark markets sell plans as well as gear, sir. No research, no paperwork. I disapprove. It does save time.",
 ]
 ## A picture for the projects that give a fleet-wide bonus instead of a module.
 const PERK_ICON := {"deck_crews": "launch", "sar": "pods", "aces": "rally", "power_routing": "ion", "reactor_1": "core", "reactor_2": "core",
@@ -33,14 +27,9 @@ const COL_GAP := 30.0
 const ROW_GAP := 8.0
 const HEAD_H := 24.0
 
-var mode := "research"        # "research", "workshop" or "stores"
 var _branch := "weapons"
 var _node_pick := ""
-var _mod_pick := ""
-var _filter := ""
 var _tip := 0
-var _title: Label
-var _tabs := {}
 var _status: Label
 var _body: VBoxContainer
 var _who: Label
@@ -51,10 +40,6 @@ var _spot: SpotLight3D
 var _stage_tag: TalkTag
 var _live := []               # callables run once a second (progress bars, time left)
 var _clock := 0.0
-var _grid_scroll: ScrollContainer
-var _keep_scroll := 0
-var _detail: VBoxContainer
-var _tiles := []
 
 
 ## One project in the tree.
@@ -119,21 +104,12 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 20)
 	root.add_child(head)
-	_title = UITheme.label("Research", 34, UITheme.ORANGE)
-	_title.custom_minimum_size.x = 190
-	head.add_child(_title)
-	for k in [["research", "Research", "The research tree. One project at a time."], ["workshop", "Workshop", "Build modules from the schematics you hold."],
-			["stores", "Fleet stores", "The modules you own, and what each ship carries."]]:
-		var tb := UITheme.button(k[1], func(): open(k[0]))
-		tb.flat = true
-		tb.set_meta("help", k[2])
-		head.add_child(tb)
-		_tabs[k[0]] = tb
+	head.add_child(UITheme.label("Research", 34, UITheme.ORANGE))
 	_status = UITheme.label("", 13, UITheme.MUTED)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
-	_status.set_meta("help", "Research Stations are buildings on your worlds. Each working one makes research 25% faster (up to four). One unlocks the Mk II projects, two unlock Mk III.")
+	_status.set_meta("help", "Research Stations are buildings on your worlds. Each working one makes research 25% faster (up to four). One opens the level 2 projects, two open level 3.")
 	head.add_child(_status)
 	var close_b := UITheme.button("✕ Close", close)
 	close_b.set_meta("help", "Back to the command room. Esc does the same.")
@@ -152,7 +128,7 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Pte Vale runs research and the workshop. Hover him for his name, click to talk.")
+	vpc.set_meta("help", "Pte Vale runs research. Hover him for his name, click to talk.")
 	vpc.gui_input.connect(_stage_input)
 	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
@@ -230,7 +206,7 @@ func _build_stage() -> void:
 	_spot.spot_range = 6.0
 	_spot.spot_angle = 22.0
 	_view.add_child(_spot)
-	# The same black room with LED strips as the Armoury, in workshop gold.
+	# The same black room with LED strips as the Armoury, in gold.
 	for k in 6:
 		var x: float = [-1.9, -1.25, -0.75, 0.75, 1.25, 1.9][k]
 		var led := MeshInstance3D.new()
@@ -258,13 +234,14 @@ func _build_stage() -> void:
 	_spot.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 
 
-func open(which := "") -> void:
-	if which != "" and which != mode:
-		mode = which
-		_keep_scroll = 0
+## project = jump straight to it in the tree (a ship's screen does that).
+func open(project := "") -> void:
 	var first := not visible
 	show()
 	move_to_front()
+	if Research.NODES.has(project):
+		_branch = Research.NODES[project].branch
+		_node_pick = project
 	_rebuild()
 	if first:
 		say(TIPS[_tip % TIPS.size()])
@@ -272,17 +249,6 @@ func open(which := "") -> void:
 
 func close() -> void:
 	hide()
-
-
-## Jump to a project in the tree (from the workshop's locked cards).
-func show_project(node_id: String) -> void:
-	var n: Dictionary = Research.NODES.get(node_id, {})
-	if n.is_empty():
-		return
-	mode = "research"
-	_branch = n.branch
-	_node_pick = node_id
-	_rebuild()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -323,27 +289,13 @@ func _stage_input(event: InputEvent) -> void:
 # ================================================================ pages
 
 func _rebuild() -> void:
-	if is_instance_valid(_grid_scroll):
-		_keep_scroll = _grid_scroll.scroll_vertical
 	_live.clear()
-	_tiles.clear()
-	_grid_scroll = null
-	_detail = null
 	for c in _body.get_children():
 		c.queue_free()
-	_title.text = {"research": "Research", "workshop": "Workshop", "stores": "fleet stores"}[mode]
-	for k in _tabs:
-		UITheme.tab_style(_tabs[k], k == mode)
 	var st: int = Game.lab.stations()
 	_status.text = "%d Research Station%s  ·  research speed +%d%%  ·  %s" % [st, "" if st == 1 else "s", int(round((Game.lab.speed() - 1.0) * 100.0)),
-		"Mk III unlocked" if st >= 2 else ("Mk II unlocked, Mk III needs 2" if st == 1 else "Mk II needs 1, Mk III needs 2")]
-	match mode:
-		"workshop":
-			_workshop_page()
-		"stores":
-			_stores_page()
-		_:
-			_research_page()
+		"every level open" if st >= 2 else ("level 2 open, level 3 needs 2" if st == 1 else "level 2 needs 1, level 3 needs 2")]
+	_research_page()
 
 
 func _panel(pad := 10) -> PanelContainer:
@@ -421,26 +373,29 @@ func _research_page() -> void:
 		UITheme.tab_style(tb, bid == _branch)
 		tabs.add_child(tb)
 
-	# The tree: tiers left to right, lines for what needs what.
+	# The tree: levels left to right, lines for what needs what. A branch with
+	# no level 1 projects starts at level 2.
 	var ids: Array = Research.branch_nodes(_branch)
 	var rows := 1
+	var low := 3
 	for id in ids:
 		rows = maxi(rows, int(Research.NODES[id].row) + 1)
+		low = mini(low, int(Research.NODES[id].tier))
 	var canvas := Control.new()
 	canvas.custom_minimum_size = Vector2(NODE.x * 3 + COL_GAP * 2, HEAD_H + rows * (NODE.y + ROW_GAP))
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(canvas)
 	var st: int = lab.stations()
-	for t in [1, 2, 3]:
+	for t in range(low, 4):
 		var need: int = Research.STATIONS_FOR_TIER[t]
 		var ok: bool = st >= need
-		var hl := UITheme.label("Tier %s%s" % [["", "I", "II", "III"][t], "" if need == 0 else ("  ·  unlocked" if ok else "  ·  needs %d Research Station%s" % [need, "" if need == 1 else "s"])],
+		var hl := UITheme.label("Level %d%s" % [t, "" if need == 0 else ("  ·  open" if ok else "  ·  needs %d Research Station%s" % [need, "" if need == 1 else "s"])],
 			12, UITheme.MUTED if ok else UITheme.ACCENT)
-		hl.position = Vector2((t - 1) * (NODE.x + COL_GAP), 0)
+		hl.position = Vector2((t - low) * (NODE.x + COL_GAP), 0)
 		canvas.add_child(hl)
 	var spot := func(id: String) -> Vector2:
 		var n: Dictionary = Research.NODES[id]
-		return Vector2((int(n.tier) - 1) * (NODE.x + COL_GAP), HEAD_H + int(n.row) * (NODE.y + ROW_GAP))
+		return Vector2((int(n.tier) - low) * (NODE.x + COL_GAP), HEAD_H + int(n.row) * (NODE.y + ROW_GAP))
 	canvas.draw.connect(func():
 		for id in ids:
 			for need in Research.NODES[id].needs:
@@ -494,7 +449,7 @@ func _node_state(nb: TreeNode) -> void:
 	if lab.is_done(id):
 		nb.state = "done"
 		var how: String = str(Game.lab_state.get("bought", {}).get(id, ""))
-		nb.sub = "✔ Researched" if how == "" else "✔ Schematic from %s" % how
+		nb.sub = "✔ Researched" if how == "" else "✔ Plans from %s" % how
 		return
 	if lab.active().get("id", "") == id:
 		nb.state = "active"
@@ -510,7 +465,7 @@ func _node_state(nb: TreeNode) -> void:
 	var want: int = Research.STATIONS_FOR_TIER[int(n.tier)]
 	if lab.stations() < want:
 		nb.state = "locked"
-		nb.sub = "Needs %d research station%s" % [want, "" if want == 1 else "S"]
+		nb.sub = "Needs %d research station%s" % [want, "" if want == 1 else "s"]
 		return
 	nb.state = "open" if Game.credits[Game.REPUBLIC] >= int(n.credits) and Game.econ.supplies() >= int(n.supplies) else "short"
 	nb.sub = cost
@@ -525,19 +480,19 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	var nm := UITheme.label(String(n.name), 17, UITheme.ORANGE)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nm)
-	top.add_child(UITheme.label("%s  ·  Tier %s" % [Research.BRANCHES[n.branch].name, ["", "I", "II", "III"][int(n.tier)]], 13, UITheme.MUTED))
+	top.add_child(UITheme.label("%s  ·  Level %d" % [Research.BRANCHES[n.branch].name, int(n.tier)], 13, UITheme.MUTED))
 	col.add_child(UITheme.label(n.about, 13, UITheme.TEXT, true))
 	for mid in n.gives:
 		var m: Dictionary = Galaxy.MODULES[mid]
-		col.add_child(UITheme.label("Schematic: %s  (%s slot%s)  ·  %s" % [m.name, Galaxy.SLOT_NAMES[m.slot], ", draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else "", m.about], 13, UITheme.GOLD, true))
+		col.add_child(UITheme.label("Every ship can fit it for %d credits: %s" % [Game.fittings.price(Fittings.family_of(mid), Fittings.level_of(mid)), m.about], 13, UITheme.BLUE, true))
 	if n.has("perk"):
-		col.add_child(UITheme.label("For good: %s." % Research.PERKS[n.perk], 13, UITheme.GOLD, true))
+		col.add_child(UITheme.label("For good: %s." % Research.PERKS[n.perk], 13, UITheme.BLUE, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
 	if lab.is_done(id):
 		var how: String = str(Game.lab_state.get("bought", {}).get(id, ""))
-		row.add_child(UITheme.label("✔ Researched." if how == "" else "✔ You already hold this schematic (%s)." % how, 14, Color("6fd18b")))
+		row.add_child(UITheme.label("✔ Researched." if how == "" else "✔ You already hold these plans (%s)." % how, 14, Color("6fd18b")))
 		return
 	if lab.active().get("id", "") == id:
 		row.add_child(UITheme.label("Pte Vale is working on it.", 14, UITheme.GOLD))
@@ -557,289 +512,3 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	row.add_child(go)
 	if why != "":
 		col.add_child(UITheme.label(why, 12, UITheme.ACCENT, true))
-
-
-# ---------------------------------------------------------------- workshop
-
-func _chips(count_of: Callable) -> HBoxContainer:
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 14)
-	for k in [["", "All"], ["off", "Offence"], ["def", "Defence"], ["util", "Utility"]]:
-		var cb := UITheme.button("%s %d" % [k[1], int(count_of.call(k[0]))], func():
-			_filter = k[0]
-			_mod_pick = ""
-			_keep_scroll = 0
-			_rebuild())
-		cb.flat = true
-		UITheme.tab_style(cb, _filter == k[0])
-		chips.add_child(cb)
-	return chips
-
-
-## A scrolling shelf of module cards. cards: [{id, n, note, dim}].
-func _shelf(cards: Array, height: float, on_pick: Callable, empty_text: String) -> void:
-	var frame := _panel(8)
-	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(frame)
-	_grid_scroll = ScrollContainer.new()
-	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_grid_scroll.custom_minimum_size.y = height
-	frame.add_child(_grid_scroll)
-	var flow := HFlowContainer.new()
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 8)
-	_grid_scroll.add_child(flow)
-	for e in cards:
-		var t := ModuleTile.new(String(e.id), int(e.get("n", 0)), Vector2(108, 112))
-		t.note = String(e.get("note", ""))
-		t.dim = bool(e.get("dim", false))
-		t.warn = bool(e.get("warn", false))
-		t.picked = e.id == _mod_pick
-		t.pressed.connect(func():
-			_mod_pick = String(e.id)
-			for o in _tiles:
-				o.picked = o.module_id == _mod_pick
-				o.queue_redraw()
-			on_pick.call())
-		flow.add_child(t)
-		_tiles.append(t)
-	if cards.is_empty():
-		var none := UITheme.label(empty_text, 13, UITheme.MUTED, true)
-		none.custom_minimum_size.x = 600
-		flow.add_child(none)
-	if _keep_scroll > 0:
-		var keep := _keep_scroll
-		var sc := _grid_scroll
-		get_tree().process_frame.connect(func():
-			if is_instance_valid(sc):
-				sc.scroll_vertical = keep, CONNECT_ONE_SHOT)
-
-
-func _workshop_page() -> void:
-	var lab = Game.lab
-	# The bench: what's being built.
-	var bench := _panel()
-	_body.add_child(bench)
-	var brow := HBoxContainer.new()
-	brow.add_theme_constant_override("separation", 10)
-	bench.add_child(brow)
-	var jobs: Array = lab.jobs()
-	var bt := UITheme.label("The bench\n%d build line%s" % [lab.lines(), "" if lab.lines() == 1 else "s"], 13, UITheme.GOLD)
-	bt.custom_minimum_size.x = 96
-	bt.mouse_filter = Control.MOUSE_FILTER_PASS
-	bt.set_meta("help", "The workshop builds one module at a time (two with the Second build line project). Finished modules go into the fleet stores.")
-	brow.add_child(bt)
-	if jobs.is_empty():
-		var idle := UITheme.label("Nothing on the bench. Click a schematic below and build it: it comes off the bench into the fleet stores.", 13, UITheme.MUTED, true)
-		idle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		idle.custom_minimum_size.y = 64
-		idle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		brow.add_child(idle)
-	for i in jobs.size():
-		var j: Dictionary = jobs[i]
-		var jt := ModuleTile.new(String(j.id), 0, Vector2(92, 96))
-		jt.tooltip_text = "%s\nClick to take it off the bench: everything it cost comes back." % Galaxy.module_name(j.id)
-		jt.pressed.connect(func(): say(_or(lab.cancel_build(i), "")))
-		brow.add_child(jt)
-		var tick := func():
-			if not is_instance_valid(jt):
-				return
-			var now: float = GS._now()
-			if now < float(j.start):
-				jt.note = "Waiting"
-				jt.progress = 0.0
-			else:
-				jt.note = GS.duration_text(float(j.ready_at) - now)
-				jt.progress = clampf((now - float(j.start)) / maxf(1.0, float(j.ready_at) - float(j.start)), 0.0, 1.0)
-			jt.queue_redraw()
-		tick.call()
-		_live.append(tick)
-
-	# Schematics: what you can build, then what you can't yet.
-	var cards := []
-	var counts := {"": 0, "off": 0, "def": 0, "util": 0}
-	var locked := []
-	for mid in Galaxy.MODULES:
-		var m: Dictionary = Galaxy.MODULES[mid]
-		var known: bool = lab.knows(mid)
-		if known:
-			counts[""] += 1
-			counts[m.slot] += 1
-		if _filter != "" and m.slot != _filter:
-			continue
-		if known:
-			# A schematic you hold is never dimmed; a red note says what's short.
-			var part: String = Game.econ.module_part(mid)
-			var short_part: bool = part != "" and Game.econ.parts_of(part) <= 0
-			cards.append({"id": mid, "n": lab.owned(mid), "note": "Needs a part" if short_part else "%d CR" % int(m.cost),
-				"warn": short_part or Game.credits[Game.REPUBLIC] < int(m.cost)})
-		else:
-			locked.append({"id": mid, "n": 0, "note": "Dark market" if m.get("dark", false) else "No schematic", "dim": true})
-	var order := {"off": 0, "def": 1, "util": 2}
-	var by_slot := func(x, y):
-		var sx: int = order[Galaxy.module_slot(x.id)]
-		var sy: int = order[Galaxy.module_slot(y.id)]
-		if sx != sy:
-			return sx < sy
-		return String(Galaxy.MODULES[x.id].name) < String(Galaxy.MODULES[y.id].name)
-	cards.sort_custom(by_slot)
-	locked.sort_custom(by_slot)
-	var crow := _chips(func(k): return counts[k])
-	_body.add_child(crow)
-	var info := UITheme.label("%d schematics held  ·  %d still to find" % [counts[""], Galaxy.MODULES.size() - counts[""]], 13, UITheme.MUTED)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	crow.add_child(info)
-	_shelf(cards + locked, 232, _workshop_detail, "No schematics of that kind yet.")
-	var det := _panel(12)
-	det.custom_minimum_size.y = 128
-	_body.add_child(det)
-	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 4)
-	det.add_child(_detail)
-	_workshop_detail()
-
-
-func _workshop_detail() -> void:
-	if not is_instance_valid(_detail):
-		return
-	for c in _detail.get_children():
-		c.queue_free()
-	var lab = Game.lab
-	if _mod_pick == "" or not Galaxy.MODULES.has(_mod_pick):
-		_detail.add_child(UITheme.label("Click a card. Bright cards are schematics you hold: the workshop can build them. Dim ones still need research, or the dark market.", 13, UITheme.MUTED, true))
-		return
-	var id := _mod_pick
-	var m: Dictionary = Galaxy.MODULES[id]
-	var top := HBoxContainer.new()
-	_detail.add_child(top)
-	var nm := UITheme.label(String(m.name), 17, ModuleTile.colour_of(id))
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(nm)
-	top.add_child(UITheme.label("%s slot%s  ·  you own %d (%d in stores, %d fitted)" % [Galaxy.SLOT_NAMES[m.slot], "  ·  draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else "",
-		lab.owned(id) + lab.fitted(id), lab.owned(id), lab.fitted(id)], 12, UITheme.MUTED))
-	_detail.add_child(UITheme.label(m.about, 13, UITheme.TEXT, true))
-	if not lab.knows(id):
-		var node: String = Research.node_for(id)
-		if node != "":
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 12)
-			_detail.add_child(row)
-			var l := UITheme.label("No schematic yet. Research \"%s\" (%s, Tier %s), or look for it on the dark markets." % [Research.NODES[node].name, Research.BRANCHES[Research.NODES[node].branch].name,
-				["", "I", "II", "III"][int(Research.NODES[node].tier)]], 13, UITheme.ACCENT, true)
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(l)
-			row.add_child(UITheme.button("Show in the tree", func(): show_project(node)))
-		else:
-			_detail.add_child(UITheme.label("Dark-market gear. Florrum Market and the Rodian Trade Post sell it finished, and some pirates do too.", 13, UITheme.ACCENT, true))
-		return
-	var c: Dictionary = lab.build_cost(id)
-	var parts := "%d credits  ·  %d supplies" % [int(c.credits), int(c.supplies)]
-	if String(c.part) != "":
-		var have: int = Game.econ.parts_of(c.part)
-		parts += "  ·  1 %s (%s)" % [Game.econ.PARTS[c.part].name, "have %d" % have if have > 0 else "buy one in Logistics"]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_detail.add_child(row)
-	var cl := UITheme.label("%s  ·  takes %s" % [parts, GS.duration_text(lab.build_seconds(id))], 14, UITheme.TEXT, true)
-	cl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(cl)
-	var why: String = lab.build_problem(id)
-	var go := UITheme.button("Build one", func():
-		var r: String = lab.build(id)
-		say("On the bench, sir. %s" % r.get_slice(". ", 1) if r.contains("on the bench") else r))
-	go.disabled = why != ""
-	go.set_meta("help", "Pays the cost now. The module comes off the bench into the fleet stores; fit it on a ship's Modules page.")
-	row.add_child(go)
-	if why != "":
-		_detail.add_child(UITheme.label(why, 12, UITheme.ACCENT, true))
-
-
-# ---------------------------------------------------------------- stores
-
-func _stores_page() -> void:
-	var lab = Game.lab
-	var everything: Array = lab.stores_list("")
-	var crow := _chips(func(k):
-		var n := 0
-		for e in everything:
-			if k == "" or Galaxy.module_slot(e.id) == k:
-				n += int(e.n)
-		return n)
-	_body.add_child(crow)
-	var info := UITheme.label("Modules you own and haven't fitted. Fit them on a ship's Modules page.", 13, UITheme.MUTED)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	crow.add_child(info)
-	var cards := []
-	for e in lab.stores_list(_filter):
-		cards.append({"id": e.id, "n": e.n})
-	_shelf(cards, 120, _stores_detail, "The stores are empty. Build modules in the Workshop, or buy them from station traders, the dark markets and pirates.")
-	var det := _panel(12)
-	det.custom_minimum_size.y = 92
-	_body.add_child(det)
-	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 4)
-	det.add_child(_detail)
-	_stores_detail()
-	# What every ship carries.
-	_body.add_child(UITheme.label("Fitted across the fleet", 15, UITheme.ORANGE))
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size.y = 150
-	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(sc)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 4)
-	sc.add_child(list)
-	for a in Game.armies:
-		if a.faction != Game.REPUBLIC or not a.has("ship") or Game.module_slots(a) == 0:
-			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		list.add_child(row)
-		var sb := UITheme.button(a.name, func(): ship_requested.emit(int(a.id)))
-		sb.custom_minimum_size.x = 190
-		sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		sb.set_meta("help", "Open this ship's Modules page to fit or swap.")
-		row.add_child(sb)
-		for kind in ["off", "def", "util"]:
-			var want: int = 1 if kind != "util" else Game.utility_slots(a)
-			var have: Array = Game.modules_in(a, kind)
-			for i in want:
-				var ib := IconButton.new(Galaxy.module_icon(have[i]) if i < have.size() else "empty", Galaxy.module_name(have[i]) if i < have.size() else "Empty %s slot" % String(Galaxy.SLOT_NAMES[kind]).to_lower(), 34)
-				ib.accent = ModuleTile.colour_of(have[i]) if i < have.size() else ModuleTile.SLOT_COL[kind]
-				ib.active = i < have.size()
-				ib.mouse_filter = Control.MOUSE_FILTER_PASS
-				ib.disabled = false
-				row.add_child(ib)
-		var pw := UITheme.label("reactor %d / %d" % [Game.power_used(a), Game.reactor(a)], 13, UITheme.MUTED)
-		pw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pw.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(pw)
-
-
-func _stores_detail() -> void:
-	if not is_instance_valid(_detail):
-		return
-	for c in _detail.get_children():
-		c.queue_free()
-	var lab = Game.lab
-	if _mod_pick == "" or lab.owned(_mod_pick) <= 0:
-		_detail.add_child(UITheme.label("Click a card to read it. To fit one, open a ship below and use her Modules page.", 13, UITheme.MUTED, true))
-		return
-	var id := _mod_pick
-	var m: Dictionary = Galaxy.MODULES[id]
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_detail.add_child(row)
-	var nm := UITheme.label("%s   ·   %s slot%s" % [String(m.name), Galaxy.SLOT_NAMES[m.slot], ", draws %d power" % int(m.power) if int(m.get("power", 0)) > 0 else ""], 15, ModuleTile.colour_of(id))
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(nm)
-	var back: int = lab.scrap_value(id)
-	var sb := UITheme.button("Scrap  ·  +%d supplies" % back, func(): say(lab.scrap(id)))
-	sb.set_meta("help", "Break a module you don't need down for supplies. It's gone for good.")
-	row.add_child(sb)
-	_detail.add_child(UITheme.label(m.about, 13, UITheme.TEXT, true))

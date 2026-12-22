@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.64 (Dec 22): Your ships, simpler: three fittings, bought on the spot
+Casper: "I also want better ship management, let's make it feel more user friendly and less complex", and his pick of the three drafts: "Three fittings, bought on the spot".
+- **One page a ship, no tabs.** She turns in the middle; drag to look at her, the wheel to go closer. Her health, crew and fighters are on the left, her three fittings on the right, each with a line to where it sits on her hull. Q and E go to your next ship.
+- **One weapon, one defence, one special.** You pick by what it does: "Hits harder", "Breaks shields", "Sinks big ships", "Clears fighters". Click one and it's paid for and fitted. Click the one she has to take it a level up. Going back to one you paid for before is free.
+- **Gone:** reactor power, the fleet stores, building parts, couriers and the wait for them, and the second and third special slot.
+- **Repairs are one button.** Free at your own docks, for credits over any world you hold and at outposts.
+- **Her name opens the rest:** rename her, paint her, her orders and her record. "Move men" shows who is aboard and who is at the same world.
+- **Vale's desk is research only.** Every ship can have level 1 of the usual fittings from the start; his projects open levels 2 and 3, the bigger flight deck and ion shielding. A lock on her page takes you to the right project.
+- **Traders, dark markets, pirates and salvage** give you plans now, not parts. Plans are for the whole fleet.
+- **Your old saves:** the best parts each ship had are fitted, and everything left over is paid back in credits. A note tells you how much.
+- Balance, my numbers: level 1 is 200 to 340 credits; you pay for each level; the two workshop projects make fittings 15% cheaper each; the reactor projects now give 5% firepower each (and the second one 5% shields).
+- Fighters' trails in space battles stay smooth in tight turns.
+- For other code: `Game.fittings` (`scripts/fittings.gd`: what a ship can have, what it costs, `press` to buy) and `Game.lab` (research and plans). `module_tile.gd`, `Galaxy.UTILITY_SLOTS` and the module parts in `Economy` are gone. `ShipView.open(id)` is the page; `ResearchView.open(project)` opens on a project. New line icons in `assets/ui/glass`: flak, bomb, charge, rock, cloud, jam, ghost, hull.
+- Checked by test: every fitting bought, swapped and taken up on every kind of ship; plans from every seller; customs, repairs and prices everywhere; an old save brought over and paid back once; the whole page clicked through in the running game, saved and loaded.
+
 ## v0.63 (Dec 22): The clones walk the ship, and you overhear them
 Casper: "I want it so the clones are NPC's and walk around by themselves to different rooms to do different things, some stay in certain areas, you can overhear conversation".
 - **They go about their day.** The crew walk from room to room by themselves: to the window, the consoles, a bunk, the locker room bench, the card table, a seat in the mess. Cider keeps to the medbay and Marker trails after him, Uro does his rounds, Vale leaves his console for a minute at most, Bell stays in the hangar and Plasma with his reactor. Chime keeps the holotable and Hunker the cockpit. They open doors, keep right, step round each other and round you, and Crowe, Finch and Looker put their helmets on to go out.

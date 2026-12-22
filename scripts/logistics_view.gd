@@ -137,7 +137,7 @@ func _rebuild() -> void:
 	row.add_child(pb)
 
 	# ---- parts market
-	var pm := _panel("Parts market", "Branded parts, bought with credits. Some buildings and ship modules can't be built without one.")
+	var pm := _panel("Parts market", "Branded parts, bought with credits. Some buildings can't be built without one.")
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 10)

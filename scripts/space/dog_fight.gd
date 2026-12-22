@@ -55,6 +55,7 @@ class Craft:
 	var gun := 0.0
 	var burst := 0
 	var last := Vector3.ZERO    ## where the trail got to
+	var last_way := Vector3.ZERO
 	var last_t := 0.0
 	var spin := 0.0
 	var seed := 0.0
@@ -373,9 +374,19 @@ func _trail(c: Craft, col: Color) -> void:
 	if since < 0.06:
 		return
 	if c.speed > 1.2 and since < 0.5:
-		fx.trail(c.last, c.pos, c.last_t, fx.now, c.size * 0.2, 0.75 if c.state != DYING else 1.6,
-			Color(col, clampf(c.speed / 9.0, 0.12, 0.62)) if c.state != DYING else Color(1.0, 0.45, 0.15, 0.8))
+		# In a turn the stretch is bent into a few short ones, so it stays a
+		# curve when the camera is right behind her.
+		var gap := c.last.distance_to(c.pos)
+		var bends := 1 if c.last_way.dot(c.fwd) > 0.9995 else 4
+		var a := c.last
+		for i in range(1, bends + 1):
+			var f := float(i) / bends
+			var b := c.pos if i == bends else c.last.cubic_interpolate(c.pos, c.pos - c.last_way * gap * 2.0, c.last + c.fwd * gap * 2.0, f)
+			fx.trail(a, b, lerpf(c.last_t, fx.now, f - 1.0 / bends), lerpf(c.last_t, fx.now, f), c.size * 0.2, 0.75 if c.state != DYING else 1.6,
+				Color(col, clampf(c.speed / 9.0, 0.12, 0.62)) if c.state != DYING else Color(1.0, 0.45, 0.15, 0.8))
+			a = b
 	c.last = c.pos
+	c.last_way = c.fwd
 	c.last_t = fx.now
 
 

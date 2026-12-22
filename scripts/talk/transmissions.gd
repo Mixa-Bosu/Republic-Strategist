@@ -36,7 +36,6 @@ const SPEAKERS := {
 	"built": ["torque", "minks", "vale"],
 	"fighters": ["hunker", "minks"],
 	"healed": ["pike", "minks"],
-	"courier": ["hunker", "torque", "minks"],
 	"broke": ["torque", "minks", "vale"],
 	"intel_bought": ["vale", "tessek", "minks"],
 	"welcome": ["minks", "rook", "tessek"],
@@ -54,7 +53,6 @@ const SPEAKERS := {
 	"wing_callsign": ["hunker", "minks"],
 	"ship_repaired": ["hunker", "minks"],
 	"research_done": ["vale", "minks"],
-	"module_built": ["vale", "hunker"],
 	"schematic_found": ["vale", "tessek"],
 	"prisoner_intel": ["rook", "tessek", "minks"],
 	"prisoner_ransom": ["rook", "minks"],
@@ -233,11 +231,6 @@ const LINES := {
 		"pike": ["{name}'s back on his feet, sir. Patched up and grumbling about it.", "Discharged {name}. Good as new. Well, nearly."],
 		"*": ["{name} is back on his feet."],
 	},
-	"courier": {
-		"hunker": ["Courier dropped the {module} off for {ship}. I'll get it bolted in!", "{ship}'s new {module} just arrived. She's gonna love it."],
-		"torque": ["The {module} for {ship} is here. I'll fit it. Don't touch anything."],
-		"*": ["A courier delivered the {module} to {ship}."],
-	},
 	"broke": {
 		"torque": ["The {building} on {planet} just gave up, sir. No supplies, no upkeep. Told you.", "{building} on {planet} is dead in the water. Get me supplies and I'll fix it."],
 		"*": ["The {building} on {planet} broke down."],
@@ -341,18 +334,10 @@ const LINES := {
 		"minks": ["Vale's team has finished {project}, sir. {what}"],
 		"*": ["Research complete: {project}. {what}"],
 	},
-	"module_built": {
-		"vale": [
-			"Workshop, sir. One {module}, built, inspected and signed for. It's in the fleet stores.",
-			"The {module} is off the bench, sir. Fleet stores, shelf three. I labelled it.",
-		],
-		"hunker": ["Vale just wheeled a shiny new {module} into the stores, sir. He wouldn't let me touch it. Which ship gets it?"],
-		"*": ["The workshop finished a {module}. It's in the fleet stores."],
-	},
 	"schematic_found": {
-		"vale": ["Sir, salvage from {planet}: my team recovered the plans for a {module}. The workshop can build it. Strictly speaking it's Separatist property. I've filed that under 'spoils'."],
-		"tessek": ["Spotted something in the wreckage over {planet}, sir: plans for a {module}. Vale's already got them on the bench."],
-		"*": ["Salvage teams recovered a schematic over {planet}: the {module}."],
+		"vale": ["Sir, salvage from {planet}: my team recovered plans for {module}. Any ship of ours can fit it now. Strictly speaking it's Separatist property. I've filed that under 'spoils'."],
+		"tessek": ["Spotted something in the wreckage over {planet}, sir: plans for {module}. Vale's already got them on his desk."],
+		"*": ["Salvage teams recovered plans over {planet}: {module}."],
 	},
 	"prisoner_intel": {
 		"rook": [
@@ -543,7 +528,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "courier", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {

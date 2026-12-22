@@ -80,14 +80,10 @@ static func make(a: Dictionary, on_press: Callable) -> Control:
 	mods.add_theme_constant_override("separation", 4)
 	mods.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(mods)
-	var have: Array = a.get("modules", [])
-	for i in Game.module_slots(a):
-		var ib := IconButton.new(Galaxy.module_icon(have[i]) if i < have.size() else "empty", Galaxy.module_name(have[i]) if i < have.size() else "Empty slot", 30)
-		ib.active = i < have.size()
-		if i < have.size():
-			ib.accent = ModuleTile.colour_of(have[i])
-		ib.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		mods.add_child(ib)
+	for slot in Fittings.SLOTS:
+		var mid: String = Game.fittings.fitted(a, slot)
+		var ic := UITheme.line_icon(Fittings.icon_of(mid) if mid != "" else "plus", 22, UITheme.LINE if mid != "" else Color(UITheme.LINE, 0.3))
+		mods.add_child(ic)
 	return panel
 
 

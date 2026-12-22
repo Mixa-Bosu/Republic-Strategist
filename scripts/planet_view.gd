@@ -401,7 +401,7 @@ func _on_slot(i: int) -> void:
 		"lab":
 			var st: int = Game.lab.stations()
 			_popup_box.add_child(UITheme.label("Research station", 20, UITheme.ORANGE))
-			_popup_box.add_child(UITheme.label("Pte Vale's teams work here. You have %d working station%s: research runs %d%% faster. One station unlocks the Mk II projects, two unlock Mk III (up to four count for speed)." % [
+			_popup_box.add_child(UITheme.label("Pte Vale's teams work here. You have %d working station%s: research runs %d%% faster. One station opens the level 2 projects, two open level 3 (up to four count for speed)." % [
 				st, "" if st == 1 else "s", int(round((Game.lab.speed() - 1.0) * 100.0))], 13, UITheme.MUTED, true))
 			var act: Dictionary = Game.lab.active()
 			_popup_box.add_child(UITheme.label("Working on: %s, %s left." % [Research.NODES[act.id].name, GS.duration_text(Game.lab.research_left())] if not act.is_empty()
@@ -579,7 +579,7 @@ func _orbit_lines() -> Array:
 		var k: Dictionary = SpaceTerrain.KINDS[z.kind]
 		var n: int = terr.filter(func(x): return x.kind == z.kind).size()
 		lines.append("[color=#%s]%s%s[/color]: %s" % [Color(k.col).to_html(false), k.name, " × %d" % n if n > 1 else "", k.about])
-		lines.append("[color=#8796ab]Ships fitted with %s are protected.[/color]" % Galaxy.MODULES[k.counter].name)
+		lines.append("[color=#8796ab]Ships with %s are protected.[/color]" % String(Galaxy.MODULES[k.counter].name).to_lower())
 	lines.append("")
 	lines.append("[b]In orbit[/b]")
 	var any := false

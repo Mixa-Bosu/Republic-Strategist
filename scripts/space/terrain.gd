@@ -2,7 +2,7 @@ class_name SpaceTerrain
 extends RefCounted
 ## Terrain over a world (Casper, space overhaul part 4): asteroid fields and
 ## nebulae. A world's orbit never changes (it's on the star charts), so you
-## can plan around it, and each has a utility module that takes the sting out.
+## can plan around it, and each has a special fitting that takes the sting out.
 ##
 ##   Asteroid field - frigates and capital ships crawl and the rocks chew
 ##                    their hulls; anything inside is harder to hit from

@@ -225,7 +225,7 @@ func _fill_ships() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size.y = 54
 		b.pressed.connect(func(): ship_requested.emit(int(a.id)))
-		b.tooltip_text = "Open her: modules, paint, crew and tactics."
+		b.tooltip_text = "Open her: repairs, crew, fighters and fittings."
 		col.add_child(b)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,7 +264,7 @@ func _fill_ships() -> void:
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if list.size() > 5:
 		col.add_child(UITheme.label("and %d more" % (list.size() - 5), 14, UITheme.MUTED))
-	col.add_child(UITheme.icon_button("wrench", "Ships and modules", func(): ships_requested.emit()))
+	col.add_child(UITheme.icon_button("wrench", "Your ships", func(): ships_requested.emit()))
 	_sit(_ships)
 
 

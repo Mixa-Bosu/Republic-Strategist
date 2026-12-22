@@ -151,19 +151,15 @@ func _ready() -> void:
 		army_screen.hide()
 		armoury.open("ships"))
 	armoury.ship_requested.connect(_open_ship)
-	# Pte Vale's research desk and workshop (space overhaul, part 3).
+	# Pte Vale's research desk (space overhaul, part 3).
 	research = preload("res://scripts/research_view.gd").new()
 	research.hide()
 	_ui.add_child(research)
 	room.research_requested.connect(func(): research.open())
 	research.talk_requested.connect(func(id): talk_to(id, "research"))
-	research.ship_requested.connect(func(id):
-		_open_ship(id)
-		ship_view._page = "modules"
-		ship_view._rebuild())
-	ship_view.research_requested.connect(func():
+	ship_view.research_requested.connect(func(project: String):
 		ship_view.hide()
-		research.open("workshop"))
+		research.open(project))
 	room.armoury_requested.connect(_open_armoury)
 	room.dev_requested.connect(toggle_dev_menu)
 	room.help_requested.connect(func():

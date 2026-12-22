@@ -30,25 +30,13 @@ const REQUISITION := [25, 90]       # 25 supplies for 90 credits
 
 ## Made-up suppliers (no real or canon brands).
 const PARTS := {
-	"hyperdrive_mk1": {"name": "Hyperdrive module MK1", "brand": "Kessar Drive Yards", "cost": 180,
-		"about": "Class-1 hyperdrive core. Needed for the Hyperdrive upgrade."},
 	"reactor_core": {"name": "Novaline reactor core", "brand": "Tessaro Dynamics", "cost": 220,
 		"about": "Power plant for a Ship Factory."},
-	"turbolaser_coils": {"name": "Turbolaser coil set MK1", "brand": "Orrin-Vey Armaments", "cost": 140,
-		"about": "Needed to build a Turbolaser battery (any mark)."},
-	"durasteel_plates": {"name": "Durasteel plate bundle", "brand": "Hallik Foundries", "cost": 120,
-		"about": "Needed to build Hull plating (any mark)."},
-	"sensor_array": {"name": "LR-7 sensor array", "brand": "Sienar-Pell Optics", "cost": 110,
-		"about": "Needed for Long-range sensors."},
 	"medical_suite": {"name": "Celdra bacta suite", "brand": "Celdra Medical", "cost": 160,
-		"about": "Needed to build a Med bay or upgrade an Infirmary."},
+		"about": "Needed to upgrade an Infirmary."},
 }
 ## What needs which part.
 const BUILDING_PARTS := {"factory": "reactor_core"}
-## (The workshop needs these to build the module; every mark of a family
-## needs the same part.)
-const MODULE_PARTS := {"turbolaser": "turbolaser_coils", "plating": "durasteel_plates", "sensors": "sensor_array",
-	"medbay": "medical_suite", "hyperdrive": "hyperdrive_mk1"}
 
 const LOAN := {"supplies": 80, "credits": 300, "interest": 0.25, "days": 3.0}
 const LENDER := "the Hutt Cartels"
@@ -199,13 +187,6 @@ func buy_part(id: String) -> String:
 	g.eco.parts[id] = parts_of(id) + 1
 	g.changed.emit()
 	return "Bought a %s from %s." % [pt.name, pt.brand]
-
-
-## The branded part the workshop needs to build a module ("" if none).
-func module_part(id: String) -> String:
-	if MODULE_PARTS.has(id):
-		return MODULE_PARTS[id]
-	return MODULE_PARTS.get(id.rsplit("_", true, 1)[0], "")
 
 
 func use_part(id: String) -> bool:

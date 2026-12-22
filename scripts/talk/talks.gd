@@ -114,7 +114,7 @@ const PLOT := {
 			"sorry": {"say": ["Thank you! Finally! Someone who understands loss!", "Rook just said 'it was hair'. Monster."], "opts": [["\"A monster.\"", "", 2]]},
 			"what": {"say": ["Reactor vented into the cockpit over Ryloth. I landed it anyway.", "Face didn't come out of it great. Ship did. Priorities, sir."], "opts": [["\"That was brave.\"", "", 3], ["\"That was mad.\"", "", 3]]},
 			"ship": {"say": ["Ooh, you asked the right man. Mixoo-1's a Pelta-pattern frigate with a bad attitude and a worse hyperdrive.",
-				"Get me a Kessar MK1 module and I'll get you anywhere in the sector twenty percent faster. Twenty-five if I'm allowed to do the thing.", "You're not allowed to do the thing."],
+				"Get me a Kessar hyperdrive and I'll get you anywhere in the sector twenty percent faster. Twenty-five if I'm allowed to do the thing.", "You're not allowed to do the thing."],
 				"opts": [["\"What's the thing?\"", "", 2]]},
 		}},
 		{"id": "hunker_2", "title": "Grooming kit", "turn": 30, "rel": 20, "nodes": {
@@ -124,7 +124,7 @@ const PLOT := {
 				"opts": [["\"It'll grow back.\"", "hope", 6], ["\"You could paint one on the helmet.\"", "paint", 8], ["\"How much did that cost?\"", "cost", 0]]},
 			"hope": {"say": ["Cider says no. Cider is a pessimist.", "I'm keeping the comb."], "opts": [["\"Keep the comb.\"", "", 2]]},
 			"paint": {"say": ["...", "General. You are a genius. You are wasted on strategy.", "*By evening, his helmet has a magnificent painted moustache."], "opts": [["\"Looks good.\"", "", 3]]},
-			"cost": {"say": ["Less than a hyperdrive module, more than my dignity. Fair trade."], "opts": [["*Laugh.", "", 2]]},
+			"cost": {"say": ["Less than a hyperdrive, more than my dignity. Fair trade."], "opts": [["*Laugh.", "", 2]]},
 		}},
 		{"id": "hunker_3", "title": "The ship he lost", "turn": 150, "rel": 45, "nodes": {
 			"start": {"say": ["You know the ship from Ryloth? The one I landed on fire?", "They scrapped her. Twelve men walked off that wreck because she held together.",
@@ -328,9 +328,9 @@ const WORK := {
 		"Mind the wet paint, I gave the Venator racing stripes. Kidding. Mostly.",
 		"Every ship in here has a name and a mood. Learn both, sir."],
 	"vale": ["Research desk, sir. Everything is logged in triplicate. Regulations say one project at a time, so one project at a time it is.",
-		"Workshop requisitions go through me, sir. Form 12-C. I've already filled it in for you.",
+		"Refit requests go through me, sir. Form 12-C. I've already filled it in for you.",
 		"Chime keeps asking to 'test' the turbolaser coils. The answer is in the manual, sir. The answer is no.",
-		"The bench is tidy, the stores are counted, and the paperwork is current. In that order, sir."],
+		"The bench is tidy, the plans are filed, and the paperwork is current. In that order, sir."],
 }
 const WORK_ASK := {
 	"rook": [
@@ -344,9 +344,9 @@ const WORK_ASK := {
 		["\"Ever take the helmet off in here?\"", ["In here? With all this shiny hull plating to see myself in?", "Ha. No, sir. Next question."]],
 	],
 	"vale": [
-		["\"How does research work?\"", ["One project at a time, sir. It costs credits and supplies up front and takes real hours.", "Research Stations on your worlds make it quicker and unlock the higher marks. One station for Mk II, two for Mk III. It's all in the manual."]],
-		["\"What should I research first?\"", ["Regulations don't say, sir. Personally: shield boosters or flak batteries. They're quick.", "Then power routing. A reactor with power to spare is waste, and waste is against regulations."]],
-		["\"Why can't a ship have the best of everything?\"", ["The reactor, sir. One offence module and one defence module share it.", "A Mk III battery leaves room for light plating at most. Decide what the ship is for. Then write it down. I have a form."]],
+		["\"How does research work?\"", ["One project at a time, sir. It costs credits and supplies up front and takes real hours.", "Research Stations on your worlds make it quicker and open the higher levels. One station for level 2, two for level 3. It's all in the manual."]],
+		["\"What should I research first?\"", ["Regulations don't say, sir. Personally: workshop tooling. It makes every refit cheaper, and I like cheaper.", "Then a Research Station, sir. Nothing above level 1 moves without one."]],
+		["\"Why can't a ship have the best of everything?\"", ["One weapon, one defence, one special, sir. There's only so much hull to bolt things to.", "Decide what the ship is for. Then write it down. I have a form."]],
 		["\"Ever break a rule, Vale?\"", ["...Once, sir. I filed the report on myself.", "Chime still has a copy pinned over his bunk."]],
 	],
 }
