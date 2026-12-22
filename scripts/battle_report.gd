@@ -187,7 +187,7 @@ func _stats(list: Array) -> Control:
 
 ## r is what battle.gd noted down (Battle.report), read after the campaign has
 ## settled who lived: {place, won, rounds, foes, foes_left, droids, men: [{t,
-## kills, rank}], credits, supplies, intel, freed, what, kind, vip_lost, title,
+## kills, rank, down, ko (a [C]: he was only knocked out)}], credits, supplies, intel, freed, what, kind, vip_lost, title,
 ## lines, test} (what = the mission's name, kind = which one it was, lines =
 ## more to say: [[icon, text]])
 static func ground(r: Dictionary) -> Dictionary:
@@ -206,6 +206,9 @@ static func ground(r: Dictionary) -> Dictionary:
 			row.status = "Killed"
 			row.tone = UITheme.ACCENT
 			dead += 1
+		elif m.get("ko", false) and m.get("down", false):
+			row.status = "Knocked out"
+			row.tone = UITheme.MUTED
 		elif t.get("wounded", false) or m.get("down", false):
 			row.status = "Wounded"
 			row.tone = UITheme.ACCENT

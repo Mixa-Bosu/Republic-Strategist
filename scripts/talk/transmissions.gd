@@ -79,6 +79,7 @@ const SPEAKERS := {
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
+	"armour_open": ["rook", "minks"],   # a regiment you've met: its armour is in the lockers (regiments.gd)
 }
 
 ## Lines by kind, then by speaker ("*" = anyone).
@@ -502,6 +503,11 @@ const KIT_LINES := {
 			"{name}'s a {rank} now. Armoury issued {gear}. Looks the part, at least."],
 		"minks": ["{name} has made {rank}, sir. He's been issued {gear}. Proud of him."],
 		"*": ["{name} was issued {gear} with his promotion to {rank}."],
+	},
+	"armour_open": {
+		"rook": ["The {reg} sent a crate over. Their armour. It's in the lockers if you want men in it."],
+		"minks": ["The {reg} have sent us some of their armour, sir. It's in the lockers."],
+		"*": ["The {reg}'s armour is in the lockers, sir."],
 	},
 	"kit_self": {
 		"tessek": ["Made {rank}, sir. They handed me {gear}. Still got my macrobinoculars, don't worry.",

@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.80 (Dec 22): Armour you unlock, and Captain Uro can't be killed
+Casper: "I want it so that in the armoury you have only unlocked the regular 77th armour or plain armour, and nothing else yet, when you meet the other regiments you can unlock other armour", and "For Captain Uro, I want him to be a [C], so he cant be killed only brought on selected missions."
+- **The lockers hold two sets of armour: plain and the 77th's,** every class of both. The Armour list and each company's Regiment button only show what you have, with a line that says how to get more.
+- **Meet a regiment and its armour is yours for good.** The first is the **496th**: win Soi's fight on Mygeeto and Rook or Minks tells you their armour is in the lockers. All nine kits, with an ARC paint and Novastone Company's.
+- **A clone in armour you haven't unlocked** wears the 77th's version of the same kit (an ARC stays an ARC). What you picked for him is kept, so he has it back the day you meet that regiment. This goes for tracker units with a regiment's number in the name too.
+- **Kamino's clones wear the 77th's armour** instead of the 5th Fleet's blue, in older campaigns too.
+- **Captain Uro is a [C]:** nothing in the game can kill him. He comes along on two story missions, Soi's fight on Mygeeto and boarding the Emberwake, and their orders say so. If he goes down he is out cold, and the report says "Knocked out". The same now goes for Minks, Rook, Hunker and Chime.
+- **The sun visor or the antenna, never both:** majors, commanders, snipers and signallers had both by default. Majors and up have the visor, snipers the antenna.
+- **Cider is called Cider on the roster.** He was "Corporal", because his rank is two words. Older campaigns are put right when they load.
+- The help pages on armour, Kamino and the side stories say what is true now, and who can't die.
+- For other code: `Regiments.meet("496")` opens a regiment where the story introduces it, and `Regiments.unlocked()` asks. `Cast.safe(trooper)` is true for a [C]; `Cast.ALONG` says which missions a [C] joins. Everyone in `Cast` has his `tag`. Dev menu: Meet the 496th, Unlock every regiment, Lock them again, and Captain Uro in the test battle.
+- Checked: the lock, saves from before it, the rescue and the boarding with Uro in them, 60 lost battles, and the ship, screen, report and flow tests. Every class and rank of both regiments looked at.
+- Casper's eye: which missions Uro joins, and how you meet the 38th, 50th, 91st and 100th. The 77th's and 496th's paratrooper and spec ops still have plain white helmets.
+
 ## v0.79.5 (Dec 22): Four new models: two warships, a droid gunboat, a comms mast
 Casper picked the Malevolence and the cartel gunship from the asset hunt, and on the two models by uploaders we don't trust: "Yeah can replace both".
 - **The Subjugator heavy cruiser is a real ship now**, not a box with two discs: a forked bow, the two great ion discs, a bare spine full of machinery, nine engines and a raked bridge tower, with lit windows. The Malevolence Casper downloaded turned out to be a few plain cylinders and cones, so this one is our own.

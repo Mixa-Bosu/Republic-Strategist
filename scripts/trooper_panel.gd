@@ -236,13 +236,20 @@ func _kits() -> Array:
 	var all := Bodygroups.kits()
 	var out := [["", "Auto: " + String(all[Bodygroups.auto_kit(_t)].label)]]
 	for k in all:
-		if all[k].get("pick", true):
+		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)):
 			out.append([k, String(all[k].label)])
 	return out
 
 
 func _value_of(key: String):
-	return Bodygroups.of(_t)[key] if key != "armour" else String(_t.get("body", {}).get("armour", ""))
+	if key != "armour":
+		return Bodygroups.of(_t)[key]
+	var picked := String(_t.get("body", {}).get("armour", ""))
+	# Picked before the lock, from a regiment you haven't met: he wears the
+	# 77th's version until you do (Regiments), so that's what it says.
+	if not Regiments.unlocked(Bodygroups.reg_of(picked)):
+		return "" if String(_t.get("cast", "")) != "" else Bodygroups.kit_of(_t)
+	return picked
 
 
 ## The name of what he has now in a [value, name] list.
@@ -551,6 +558,8 @@ func _fill_kit() -> void:
 	var parts := Bodygroups.parts(kit)
 	var cur := Bodygroups.of(t)
 	_cycler("Armour", "armour", _kits())
+	if Regiments.any_locked():
+		_lock_note("Meet other regiments to unlock their armour.")
 	if not kit.begins_with("hc_"):
 		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
@@ -593,6 +602,14 @@ func _fill_kit() -> void:
 		_dressed())
 	reset.set_meta("help", "Back to the parts his class and rank give him (keeps his haircut). Promotions add officer gear automatically.")
 	_info.add_child(reset)
+
+
+## A small line under a row: a padlock and what opens it.
+func _lock_note(text: String) -> void:
+	var row := _row("")
+	row.get_child(0).custom_minimum_size.y = 0
+	row.add_child(UITheme.line_icon("lock", 14, UITheme.MUTED))
+	row.add_child(UITheme.label(text, 13, UITheme.MUTED))
 
 
 func _row(text: String) -> HBoxContainer:

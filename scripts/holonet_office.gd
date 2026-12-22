@@ -990,7 +990,7 @@ func _kamino_page() -> void:
 	if not Kamino.online():
 		return
 	var od := _section(col, "Order clones", "Each clone costs supplies. They're ready on Kamino an hour later, and each one gets a random class when he's picked up.")
-	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. A random class each: mostly infantry, some medics, spotters, snipers and more. They wear the 5th Fleet's blue." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. A random class each: mostly infantry, some medics, spotters, snipers and more. They wear the 77th's armour." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)

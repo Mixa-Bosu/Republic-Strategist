@@ -52,7 +52,7 @@ const BROTHERS := [
 	{"name": "Drift", "rank": "private", "cls": "sniper"},
 	{"name": "Ash", "rank": "private", "cls": "medic"},
 ]
-const BROTHERS_KIT := "496_trooper"
+const BROTHERS_KIT := "496_brothers"
 ## What holds them down: droids dug in round their ridge.
 const SIEGERS := [["B1-%03d", 5], ["B2-%02d", 2], ["OOM-%03d", 1]]   # (8: a full field)
 
@@ -169,6 +169,7 @@ static func after_story(what: String) -> void:
 			soi().step = "done"
 			soi().next_intel = Game.turn + 2
 			Game.flags["496th"] = true
+			Regiments.meet("496")
 	Game.queue_save()
 	Game.changed.emit()
 

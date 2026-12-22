@@ -218,8 +218,9 @@ func relief_pool(a: Dictionary, sq: Dictionary) -> Array:
 		if not t.get("wounded", false):
 			mine.append({"t": t, "army": a.id})
 	mine.sort_custom(func(x, y): return Game.rank_order(x.t.rank) < Game.rank_order(y.t.rank))
-	var room := MAX_DEPLOY - SideStories.BROTHERS.size()
-	var rep := []
+	var guests := _guests("relief")
+	var room := MAX_DEPLOY - SideStories.BROTHERS.size() - guests.size()
+	var rep := guests
 	for i in mine.size():
 		if i < room:
 			rep.append(mine[i])
@@ -228,6 +229,12 @@ func relief_pool(a: Dictionary, sq: Dictionary) -> Array:
 	for t in SideStories.brothers():
 		rep.append({"t": t, "army": -3})
 	return rep
+
+
+## The [C]s of the hub who come along on this mission (Cast.ALONG): under your
+## orders, but not off any of your ships.
+func _guests(fight: String) -> Array:
+	return Cast.along(fight).map(func(t): return {"t": t, "army": -3})
 
 
 ## Who rides the gunship down (v0.46): the troopers of a pool that _deploy
@@ -1603,7 +1610,7 @@ func heal(u: Dictionary, target: Dictionary) -> float:
 ## him: he goes home wounded. If the timer runs out he dies, unless a medic
 ## is still standing and he has never been wounded before (the medic's
 ## passive: wounded instead). A fight you win saves whoever is still
-## bleeding. Auto-resolve, the tutorial and test battles kill nobody.
+## bleeding. A [C] (Cast "tag") never bleeds: he is only out cold. Auto-resolve, the tutorial and test battles kill nobody.
 const BLEED_TURNS := 3
 const BLEED_PERKS := {"medic_prep": 1}   # a perk on anyone deployed gives the whole squad this many more turns
 const STABILISE_REACH := 1               # tiles, diagonals count
@@ -1643,6 +1650,11 @@ func _bleed_sweep() -> void:
 		if u.t.get("hero", false):
 			u.down = {"turns": 0, "stable": true, "out": ""}
 			_log_msg("[color=#ff6060]%s is down.[/color]" % u.t.name)
+			continue
+		if Cast.safe(u.t) and not tutorial:
+			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
+			u.down = {"turns": 0, "stable": true, "out": ""}
+			_log_msg("[color=#ff6060]%s is out cold.[/color] He'll live." % u.t.name)
 			continue
 		u.down = {"turns": bleed_turns(), "stable": false, "out": ""}
 		_log_msg("[color=#ff6060]%s is down and bleeding out: %d turns to reach him.[/color]" % [u.t.name, int(u.down.turns)])
@@ -2635,7 +2647,7 @@ func _note_report(winner: String) -> void:
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0,
-			"dead": test and u.has("down") and String(u.down.out) == "dead"})
+			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t)})
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
@@ -2725,6 +2737,7 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 	for t in squad.troopers:
 		if not t.get("wounded", false):
 			rep.append({"t": t, "army": a.id})
+	rep.append_array(_guests(String(d.get("story", ""))))
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var plan := ShipDeck.plan(String(d.get("deck", "frigate")), rng)

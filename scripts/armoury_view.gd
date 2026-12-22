@@ -636,18 +636,20 @@ func _ship_line(a: Dictionary) -> String:
 	return "%s. Lovely ship. Let's have a look under the hood." % a.name
 
 
-## Which regiment's armour a company wears (Casper, v0.27; the 212th in v0.35,
-## the 5th Fleet in v0.37): Auto (a "327", "212" or "5th Fleet" in the unit
-## names), Unassigned, the 327th, the 212th or the 5th Fleet. Clones whose
-## armour you picked by hand keep it; the story cast is always the 5th Fleet.
+## Which regiment's armour a company wears (Casper, v0.27): Auto (a number
+## like "77th" in the unit names), plain, the 77th, or any other regiment
+## you've met (Casper, Dec 22; Regiments). Clones whose armour you picked by
+## hand keep it; the story cast always wears the 77th's.
 func _regiment_button(key: String) -> Button:
-	var cur := String(Game.regiments.get(key, ""))
+	var open := Bodygroups.REGIMENTS.filter(func(r): return Regiments.unlocked(String(r[0])))
+	# A regiment set before the lock shows as what the company wears for now.
+	var cur := Regiments.worn(String(Game.regiments.get(key, "")))
 	var label := ""
-	for r in Bodygroups.REGIMENTS:
+	for r in open:
 		if r[0] == cur:
 			label = String(r[1])
 	var b := UITheme.button("Regiment: " + label, func():
-		var ids := Bodygroups.REGIMENTS.map(func(r): return r[0])
+		var ids := open.map(func(r): return r[0])
 		var next: String = ids[(ids.find(cur) + 1) % ids.size()]
 		if next == "":
 			Game.regiments.erase(key)
@@ -657,7 +659,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Which regiment's armour this company wears. Auto: the 327th, the 212th or the 5th Fleet if a unit above them has \"327\", \"212\" or \"5th Fleet\" in its name, else the unassigned regiment (Kamino's clones come in 5th Fleet blue). Clones you gave other armour by hand keep it. The story cast always wears the 5th Fleet.")
+	b.set_meta("help", "Which regiment's armour this company wears. Auto goes by the unit names in your tracker, else plain armour. You start with plain and the 77th's; meet another regiment and theirs is here too. Clones you gave other armour by hand keep it. The story cast always wears the 77th's.")
 	return b
 
 

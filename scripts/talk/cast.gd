@@ -13,23 +13,28 @@ extends RefCounted
 ## Everyone has a haircut of his own (v0.78), for when his helmet comes off in
 ## the mess hall. Vale's is the regulation one, of course. Hunker never takes
 ## his off.
+##
+## "tag" (Casper, Dec 20): "C" = lives in the hub, can't be killed, and only
+## comes on the missions in ALONG. "CK" = hub and missions; if he dies he
+## leaves the hub and his story stays unfinished. "N" = no story of his own,
+## can go on missions. No tag: Casper hasn't said yet.
 
 const CAST := {
-	"minks": {"name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
+	"minks": {"tag": "C", "name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
 		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
 		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
 		"kit": "77_trooper", "paint": "minks",
 		"body": {"kama": true, "visor": true, "comms": true, "hair": "hair5_reference", "face": "fhair_beard"},
 		"bio": "The 77th Expeditionary Fleet's clone commander: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
-	"rook": {"name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
+	"rook": {"tag": "C", "name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
 		# Lt bars on his pauldron, kama, chest plate and holsters, no pack.
 		"kit": "77_arc", "paint": "rook",
 		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true, "hair": "", "face": "fhair3_reference"},
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
-	"hunker": {"name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
+	"hunker": {"tag": "C", "name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
 		"helmet_locked": true,   # never takes it off (the burn)
 		# Casper (Dec 18): no pauldron on Hunker, whatever his rank. His 77th
@@ -37,7 +42,7 @@ const CAST := {
 		"kit": "77_pilot", "paint": "hunker",
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
-	"tessek": {"name": "Corporal Soi", "short": "Cpl Soi", "rank": "corporal", "role": "Spotter",
+	"tessek": {"tag": "CK", "name": "Corporal Soi", "short": "Cpl Soi", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
 		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
 		# gold panels, the winged dagger on his chest, the soy fish on his
@@ -45,28 +50,28 @@ const CAST := {
 		"kit": "77_trooper", "paint": "soi",
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
-	"vale": {"name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
+	"vale": {"tag": "CK", "name": "Private Vale", "short": "Pte Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
-	"chime": {"name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
+	"chime": {"tag": "C", "name": "Private Chime", "short": "Pte Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
 		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
 		# Casper's calls): his old centre stripe in gold round the fin, the
 		# bolt on his right shoulder, no sun visor (so no comms either).
 		"kit": "77_trooper", "paint": "chime", "body": {"hair": "hair6_reference"},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
-	"pike": {"name": "Lance Corporal Cider", "short": "L/Cpl Cider", "rank": "lance", "role": "Medic",
+	"pike": {"tag": "CK", "name": "Lance Corporal Cider", "short": "L/Cpl Cider", "rank": "lance", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
 		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
 		# 77th medic's armour.
 		"kit": "77_trooper", "paint": "cider", "body": {"hair": "hair4_reference", "face": "fhair1_reference"},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
-	"sully": {"name": "Private Marker", "short": "Pte Marker", "rank": "private", "role": "Rifleman",
+	"sully": {"tag": "CK", "name": "Private Marker", "short": "Pte Marker", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,
 		"kit": "77_trooper", "paint": "marker", "body": {"hair": "hair_spike"},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
-	"torque": {"name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
+	"torque": {"tag": "CK", "name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
 		# Casper (Dec 22): a backpack; he takes it off to sit down.
@@ -142,14 +147,15 @@ const BUNK := {
 	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
 	# never both), and the arm antenna Starrs used to have. Casper
 	# (Dec 21, v0.53): a Captain, Minks's 2IC and Dawnbreaker Company's
-	# commander; Minks commands the 77th.
-	"uro": {"name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
+	# commander; Minks commands the 77th. A [C] (Casper, Dec 22: "so he cant be
+	# killed only brought on selected missions"): see ALONG.
+	"uro": {"tag": "C", "name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
-	"halves": {"name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
+	"halves": {"tag": "CK", "name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
 		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {"hair": "hair7_reference"}, "joins": "CT-4417"},
-	"dumpling": {"name": "Private Dumpling", "short": "Pte Dumpling", "rank": "private", "role": "Rifleman",
+	"dumpling": {"tag": "CK", "name": "Private Dumpling", "short": "Pte Dumpling", "rank": "private", "role": "Rifleman",
 		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {"hair": "clone_hair_party"}, "joins": "CT-6250"},
 }
 
@@ -212,7 +218,52 @@ const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
 ## The company they all belong to (we named it; Casper, Dec 18: it's the 5th Fleet Regiment's).
 const COMPANY := "Dawnbreaker Company"
 
+## The [C]s who come along on a mission, and which ones: "relief" (Soi's
+## 496th on Mygeeto) and "emberwake" (boarding her). He takes one of the
+## places on the field and fights under your orders, but he isn't on your
+## roster: no XP, no record, and if he goes down he is only knocked out.
+const ALONG := {"uro": ["relief", "emberwake"]}
+const ALONG_PERKS := {"uro": ["inf_drilled", "inf_shoulder", "inf_hold"]}   # (a captain has all three)
+
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
+
+
+## Who comes along on this mission, as troopers for the battle.
+static func along(mission: String) -> Array:
+	var out := []
+	for id in ALONG:
+		if mission in ALONG[id]:
+			out.append(guest(id))
+	return out
+
+
+## His name without the rank, as it stands on a roster ("Lance Corporal
+## Cider" is "Cider").
+static func surname(id: String) -> String:
+	return _last(String(info(id).get("name", id)))
+
+
+static func _last(full: String) -> String:
+	return full.get_slice(" ", full.get_slice_count(" ") - 1)
+
+
+## A [C] as a trooper for one battle.
+static func guest(id: String) -> Dictionary:
+	var ci := info(id)
+	return {"cast": id, "name": surname(id), "rank": String(ci.rank), "role": "", "cls": "infantry",
+		"perks": ALONG_PERKS.get(id, []).duplicate(), "uid": -3200 - BUNK.keys().find(id), "ally": true, "unit": COMPANY}
+
+
+## "Capt Uro goes with them." for a mission's orders ("" = nobody does).
+static func along_line(mission: String) -> String:
+	var names := along(mission).map(func(t): return String(info(String(t.cast)).short))
+	return "" if names.is_empty() else "%s %s with them." % [" and ".join(names), "goes" if names.size() == 1 else "go"]
+
+
+## Is he a [C]? Nothing in the game may kill one.
+static func safe(t: Dictionary) -> bool:
+	var id := String(t.get("cast", ""))
+	return id != "" and String(info(id).get("tag", "")) == "C"
 
 
 static func info(id: String) -> Dictionary:
@@ -248,10 +299,9 @@ static func meet(ids: Array) -> void:
 ## holonet and requisitions.
 static func _promoted(id: String) -> Dictionary:
 	var d: Dictionary = CAST[id].duplicate()
-	var surname := String(d.name).get_slice(" ", String(d.name).get_slice_count(" ") - 1)
 	d.rank = "lance"
-	d.name = "Lance Corporal " + surname
-	d.short = "L/Cpl " + surname
+	d.name = "Lance Corporal " + _last(String(d.name))
+	d.short = "L/Cpl " + _last(String(d.name))
 	d.role = "Holonet & requisitions"
 	d.bio = String(d.bio) + " Field-promoted by Commander Minks to go and ask Coruscant for ships. Came back running the company's holonet broadcasts."
 	return d

@@ -91,7 +91,7 @@ static func blurb(a: Dictionary, order: String) -> String:
 		"relief":
 			var party := SideStories.relief_party(a)
 			var who := String(party.squad.name) if not party.is_empty() else "A detachment"
-			return "Soi's brothers of the 496th are pinned down on a ridge. A gunship slips past their fleet: %s lands beside them. No space battle." % who
+			return ("Soi's brothers of the 496th are pinned down on a ridge. A gunship slips past their fleet: %s lands beside them. No space battle. %s" % [who, Cast.along_line("relief")]).strip_edges()
 		"wait":
 			return "Hold quietly at the system edge. The ship stops asking for orders; click it any time to decide. It can still be found."
 	return ""

@@ -24,6 +24,7 @@ const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["the
 var _test_box: VBoxContainer
 # XCOM ground combat (v0.42): a Signaller for the locked doors, and the compound.
 var _signaller := true
+var _uro := false             # Captain Uro in the test squad (Cast.guest)
 var _compound := 0
 var _mission_i := 0          # which mission the test fight has (0 = any)
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
@@ -169,6 +170,11 @@ func _ready() -> void:
 		["Heal everyone", _heal, "Every wounded clone is back on his feet."],
 		["Dock arrivals now", _docks, "Docks and infirmaries finish whatever they're working on."],
 	])
+	_section(body, "ARMOUR (v0.80)", [
+		["Meet the 496th", func(): return _meet("496"), "The 496th's armour is in the lockers, as if Soi's rescue on Mygeeto were won. (The story itself doesn't move.)"],
+		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
+		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
+	])
 	_section(body, "COMMS (v0.19)", [
 		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
@@ -271,6 +277,12 @@ func _build_test() -> void:
 	sig.tooltip_text = "Adds one Signaller to the test squad: only he can slice a locked vault door or turn a droid turret from a terminal."
 	sig.set_meta("help", sig.tooltip_text)
 	rowx.add_child(sig)
+	var uro := UITheme.button("Capt Uro: %s" % ("yes" if _uro else "no"), func():
+		_uro = not _uro
+		_build_test())
+	uro.tooltip_text = "Brings Captain Uro along, as he comes on story missions: he can be knocked out but never killed."
+	uro.set_meta("help", uro.tooltip_text)
+	rowx.add_child(uro)
 	var cmp := UITheme.button(String(TEST_COMPOUND[_compound][1]), func():
 		_compound = (_compound + 1) % TEST_COMPOUND.size()
 		_build_test())
@@ -285,7 +297,7 @@ func _build_test() -> void:
 	job.tooltip_text = String(Mission.KINDS[kinds[_mission_i]].brief) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
 	job.set_meta("help", job.tooltip_text)
 	rowx.add_child(job)
-	var n := 1 if _signaller else 0
+	var n := (1 if _signaller else 0) + (1 if _uro else 0)
 	for id in _mix:
 		n += int(_mix[id])
 	var go := UITheme.button("▶ START (%d clones)" % n, _start_test)
@@ -383,6 +395,8 @@ func _test_clones() -> Array:
 		k += 1
 		rep.append({"t": {"name": "Signaller 1", "num": "TEST-%02d" % k, "rank": rank, "role": "Signaller",
 			"uid": -1000 - k, "test": true}, "army": -1})
+	if _uro:
+		rep.append({"t": Cast.guest("uro"), "army": -1})
 	return rep
 
 
@@ -392,6 +406,18 @@ func _start_prize_test() -> void:
 		return
 	hide()
 	prize_test_requested.emit(String(DECKS[_deck_i][0]), _test_clones(), _organic)
+
+
+func _meet(reg: String) -> String:
+	for r in (Bodygroups.REGS.keys() if reg == "*" else [reg]):
+		Regiments.meet(r, reg == "*")
+	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(func(r): return String(Bodygroups.REGS[r].short)))
+
+
+func _lock_armour() -> String:
+	Game.armour_open.clear()
+	Regiments.sync()
+	return _meet("77")
 
 
 func toggle() -> void:

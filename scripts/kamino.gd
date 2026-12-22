@@ -14,7 +14,7 @@ extends RefCounted
 ##    each. They're ready on Kamino READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
 ##    Each one gets a random class (CLASS_ODDS), a nickname and a CT number,
-##    and wears the 5th Fleet's blue: they were ordered for Dawnbreaker.
+##    and wears the 77th's armour: they were ordered for Dawnbreaker.
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
 
@@ -149,7 +149,7 @@ static func fresh_clone() -> Dictionary:
 	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
 	var num := "CT-%04d" % (1000 + randi() % 9000)
 	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num
-	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": _random_class(), "reg": "5", "kamino": true}
+	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": _random_class(), "reg": "77", "kamino": true}
 
 
 static func _random_class() -> String:

@@ -1211,7 +1211,7 @@ func _start_relief(army_id: int) -> void:
 	if party.is_empty():
 		room.toast(SideStories.relief_problem(a))
 		return
-	var mine: Array = battle.relief_pool(party.army, party.squad).filter(func(p): return int(p.army) != -3)
+	var mine: Array = battle.relief_pool(party.army, party.squad).filter(func(p): return int(p.army) != -3 or Cast.safe(p.t))   # (the brothers are down there already)
 	_drop_in(battle.party_of(mine), String(Game.planets[SideStories.SOI_WORLD].name), func(): battle.start_relief(party.army, party.squad), SideStories.SOI_WORLD)
 
 

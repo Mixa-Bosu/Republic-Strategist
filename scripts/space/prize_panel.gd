@@ -207,7 +207,7 @@ func _ask(id: int) -> void:
 		var p: Dictionary = parties[i]
 		var odds: Dictionary = Game.prize_odds(d, p.squad)
 		_opts.append({"label": "Board her with %s (%d fit) from %s" % [String(p.squad.name), int(p.fit), String(p.army.name)],
-			"sub": "You fight it on her deck: %d men against %s." % [int(odds.men), _aboard(d).split("  ·  ")[0].replace(" aboard", "")],
+			"sub": ("You fight it on her deck: %d men against %s. %s" % [int(odds.men), _aboard(d).split("  ·  ")[0].replace(" aboard", ""), Cast.along_line(String(d.get("story", "")))]).strip_edges(),
 			"off": problem, "act": "board", "army": int(p.army.id), "squad": String(p.squad.name)})
 	if parties.is_empty():
 		_opts.append({"label": "Board her", "sub": "", "off": problem if problem != "" else "No detachment in orbit.", "act": "none"})

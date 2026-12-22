@@ -55,11 +55,14 @@ const KITS := {
 	# unassigned files in the 77th's textures ("77_" names); the other classes
 	# come from REGS as fill-ins.
 	"77_trooper": {"label": "77th", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
-	# The 496th Special Environment Battalion (our own paint, Dec 19): Soi's old
-	# squad on Mygeeto (Casper, Dec 22). "tex" = the kit's own sheets, "like" =
+	# The 496th Special Environment Battalion (our own paint, Dec 19), in the
+	# lockers once you've met them on Mygeeto. Like the 77th it is our sheets
+	# on the unassigned files; the other classes come from REGS as fill-ins.
+	"496_trooper": {"label": "496th", "file": "clone_unassigned_officer", "std": true, "reg": "496"},
+	# Soi's old squad (Casper, Dec 22). "tex" = the kit's own sheets, "like" =
 	# the unassigned model it is painted on. These kits come bare: what a man
 	# carries is in his "body", not from his class or rank.
-	"496_trooper": {"label": "496th", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
+	"496_brothers": {"label": "496th (Soi's old squad)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
 	# Republic High Command in our own paint (Casper, Dec 22), a dress
 	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
@@ -88,6 +91,7 @@ const REGS := {
 	"212": {"short": "212th", "tex": ["212_"]},
 	"5": {"short": "5th", "tex": ["5_"]},
 	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
+	"496": {"short": "496th", "tex": ["496_", "unassigned_"]},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -183,6 +187,10 @@ const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "
 ## blue-grey ("77_"). Each story clone also has his own paint, named after
 ## him ("77_minks_helmet.jpg" ...): Cast "paint".
 const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["arc", "ARC helmet"]]
+## The 496th's: prefix "496_<value>_", then the 496th's own light grey ("496_").
+## Novastone Company is the 496th's climbers, charcoal: its ARF, BARC and
+## heavy troopers are all Novastone's (Casper's list, Dec 19).
+const PAINTS_496 := [["none", "496th grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"]}
@@ -250,20 +258,25 @@ const MESHES := {
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := [["", "Auto"], ["unassigned", "Unassigned"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
-	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"]]
+const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
+	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77"}
+const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496"}
 
 
 ## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
 ## the 77th Expeditionary Fleet's now, in our own paint). Otherwise his
 ## company's Armoury setting, else the one he came with (t.reg: Kamino's
-## clones for Dawnbreaker are 5th Fleet), else "327", "212", "5" or "77" when
-## a unit above him has that in its name, else "unassigned".
+## clones for Dawnbreaker are the 77th's), else "327", "212", "5", "77" or
+## "496" when a unit above him has that in its name, else "unassigned". One
+## you haven't met yet gives way to the 77th (Regiments).
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return "77"
+	return Regiments.worn(_own_regiment(t))
+
+
+static func _own_regiment(t: Dictionary) -> String:
 	var set_to := company_setting(t)
 	if set_to != "":
 		return set_to
@@ -301,15 +314,18 @@ static func company_setting(t: Dictionary) -> String:
 
 
 ## His kit: the one picked in the Armoury, else from his class and regiment.
+## Armour from a regiment you haven't met becomes the 77th's (Regiments).
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
 	# A story clone's old 5th Fleet / 327th pick from the Armoury gives way
 	# to his 77th kit (the recast).
 	if String(t.get("cast", "")) != "" and reg_of(picked) in ["5", "327"]:
 		picked = ""
-	if kits().has(picked):
-		return picked
-	return auto_kit(t)
+	if not kits().has(picked):
+		return auto_kit(t)
+	if String(t.get("cast", "")) != "" and not Regiments.unlocked(reg_of(picked)):
+		return auto_kit(t)   # (a story clone goes back to his own)
+	return Regiments.kit(picked)
 
 
 ## Every kit: KITS plus each regiment's fill-ins (see REGS). Use this, not KITS.
@@ -357,7 +373,7 @@ static func is_327(kit: String) -> bool:
 	return reg_of(kit) == "327"
 
 
-## "327", "212" or "" (unassigned and High Command).
+## "327", "212", "5", "77", "496" or "" (unassigned and High Command).
 static func reg_of(kit: String) -> String:
 	return String(kits().get(kit, {}).get("reg", ""))
 
@@ -395,6 +411,8 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 			return PAINTS_212
 		"5":
 			return PAINTS_5
+		"496":
+			return PAINTS_496
 	return MARKS
 
 
@@ -487,7 +505,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"spotter":
 			b.binos = "down"
 		"sniper":
-			b.range = "down"; b.visor = true
+			b.range = "down"
 		"medic", "riot", "ordnance", "commando":
 			b.back = "pack"
 		"mp":
@@ -520,6 +538,14 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.marks = {"5_commander": "com", "5_arc": "arc"}.get(kit, "none")
 		if Classes.of(t) == "medic":
 			b.marks = "medic"
+	elif reg_of(kit) == "77":
+		# Our own regiments show jobs in paint too, and keep their packs off
+		# (Casper, Dec 19).
+		b.back = "none"
+		b.marks = "arc" if kit == "77_arc" else ("medic" if Classes.of(t) == "medic" else "none")
+	elif reg_of(kit) == "496":
+		b.back = "none"
+		b.marks = {"496_arc": "arc", "496_arf": "nova", "496_barc": "nova", "496_heavy": "nova"}.get(kit, "none")
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
 	if r <= Ranks.order("sergeant"):
@@ -539,8 +565,10 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.comms = true   # comms hang off the sun visor (Casper: never one without it)
 	if r <= Ranks.order("commander"):
 		b.antenna = true
-		if b.back == "none" or b.back == "pack":
+		if reg_of(kit) != "77" and b.back in ["none", "pack"]:
 			b.back = "cody"
+	if b.visor:
+		b.range = "none"   # the sun visor or the antenna, never both (Casper, Dec 22)
 	b = _fit_kit(b, kit)
 	# Story clones keep the look they're known by (Cast "body"), on top of rank.
 	if String(t.get("cast", "")) != "":
@@ -621,8 +649,9 @@ static func of(t: Dictionary) -> Dictionary:
 	if helmet_locked(t):
 		have = have.duplicate()
 		have.erase("helmet")
-	# A story clone's old 5th Fleet paint pick doesn't fit his 77th kit.
-	if String(t.get("cast", "")) != "" and have.has("marks") and reg_of(kit) == "77":
+	# A paint picked for another regiment's kit doesn't fit the 77th's (the
+	# story cast's old 5th Fleet ones, or a regiment that's locked again).
+	if have.has("marks") and reg_of(kit) in ["77", "496"]:
 		var ok := false
 		for m in marks_list(kit, t):
 			ok = ok or String(m[0]) == String(have.marks)

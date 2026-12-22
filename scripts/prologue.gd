@@ -198,6 +198,9 @@ static func sync_roster() -> void:
 						and String(t.get("cls", "")) == "sniper" and t.get("perks", []).is_empty():
 					t.erase("cls")
 					t.erase("body")
+				# (his rank has two words: he was saved as "Corporal" up to v0.79)
+				if String(t.get("cast", "")) == "pike" and String(t.get("name", "")) == "Corporal":
+					t.name = Cast.surname("pike")
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
 
 

@@ -119,6 +119,9 @@ var promo_feed: Array = []
 ## Regiment per tracker company (Casper, v0.27): company name -> "unassigned"
 ## or "327" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
 var regiments := {}
+## Regiments met so far, whose armour is in the lockers (scripts/regiments.gd):
+## regiment -> the turn. Plain armour and the 77th's are never in here.
+var armour_open := {}
 const PROMO_FILE := "clone-army-promotions.json"
 var last_drop_day := ""      # the war's day (see day_number) of the last daily supply drop
 var generals_down := {}      # general id -> true once beaten
@@ -235,6 +238,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	promotions.clear()
 	promo_feed.clear()
 	regiments.clear()
+	armour_open.clear()
 	generals_down.clear()
 	admirals.clear()
 	admiral_grudge.clear()
@@ -298,7 +302,7 @@ func make_rescue_team() -> Dictionary:
 	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial for you.
 	for c in Cast.TUTORIAL:
 		var ci := Cast.info(c.id)
-		crew.append({"name": String(ci.name).get_slice(" ", 1), "num": c.num, "rank": c.rank, "role": c.role,
+		crew.append({"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role,
 			"cast": c.id, "look": String(ci.get("look", ""))})
 	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "modules": ["turbolaser_1", "plating_1"], "squads": [{"name": "Rescue team", "troopers": crew}]}
 
@@ -2233,7 +2237,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 						continue   # stood, or was already hurt and sat it out
 					# Casper: the first time a clone goes down he's always just
 					# wounded. Only a clone who's been wounded before can die.
-					if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+					if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
 						if guard:
 							# Medic perk "Not on My Watch": the first one is saved.
 							guard = false
@@ -2324,6 +2328,9 @@ const KIA_LOST := 0.35
 ## battles, v0.53.1): off his squad and onto the memorial, before the usual
 ## rule looks at who else went down.
 func bled_out(t: Dictionary, planet_id: String) -> void:
+	if Cast.safe(t):   # (nothing kills a [C])
+		t.wounded = true
+		return
 	for a in armies:
 		if a.faction != REPUBLIC:
 			continue
@@ -2697,7 +2704,7 @@ func save_data() -> Dictionary:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "admirals": admirals,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
@@ -2821,6 +2828,7 @@ func load_data(data) -> bool:
 	sync_promotions = bool(data.get("sync_promotions", false))
 	promo_feed = data.get("promo_feed", [])
 	regiments = data.get("regiments", {})
+	armour_open = data.get("armour_open", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	directives = data.get("directives", {})
@@ -2834,6 +2842,7 @@ func load_data(data) -> bool:
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	ChipStory.sync()
+	Regiments.sync()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_rename_old_modules()
@@ -3501,7 +3510,7 @@ func wing_after(a: Dictionary, uids: Array, shot: float, won: bool, b: Dictionar
 		var down := randf() < shot
 		log_fight(t, pid, won, 0, down)
 		if down:
-			if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+			if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
 				for o in armies:
 					for sq in o.squads:
 						sq.troopers.erase(t)
@@ -4881,7 +4890,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 	for t in sq.troopers:
 		if standing.has(t.uid) or t.get("wounded", false):
 			continue
-		if not t.get("hero", false) and t.get("scarred", false) and randf() < odds:
+		if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
 			dead.append(t)
 		else:
 			t.wounded = true
