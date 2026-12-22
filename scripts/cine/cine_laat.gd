@@ -609,38 +609,109 @@ static func set_lamp(ship: Node3D, go: float) -> void:
 ## ride's own clock (it starts again after JOLT_LOOP seconds), how hard (0 to
 ## 1), and which way it knocks her over and nose down (-1 to 1). The hard ones
 ## fall where we are in the bay with the men and where we look in at them
-## through her door; the close-ups get light ones. JOLT_DROP, JOLT_ROLL,
+## through her door; the close-ups get light ones. They come at no regular
+## time, and few of them (v0.76.1: a dozen at even gaps set the men bobbing
+## to a beat). JOLT_DROP, JOLT_ROLL,
 ## JOLT_PITCH: how far the hardest drops her (metres) and turns her (degrees).
 ## All of it comes off the shot's clock, so a shot replays the same.
 const JOLTS := [
-	[0.9, 0.45, 0.7, -0.5], [2.9, 0.6, -0.6, 0.3],
-	[4.5, 0.3, 0.4, 0.5], [8.4, 0.35, -0.5, -0.3], [10.4, 0.3, 0.6, 0.2],
-	[12.9, 0.85, -0.7, 0.4], [15.2, 0.4, 0.5, -0.4],
-	[17.7, 0.75, 0.6, -0.4], [19.1, 0.3, -0.4, 0.3],
-	[21.3, 0.5, -0.6, 0.2], [23.6, 0.6, 0.5, -0.5], [25.5, 0.4, -0.3, 0.4],
+	[1.3, 0.5, 0.7, -0.5],
+	[5.2, 0.3, -0.4, 0.5], [9.6, 0.3, 0.6, -0.2],
+	[12.6, 0.85, -0.7, 0.4], [14.1, 0.3, 0.5, -0.4],
+	[18.6, 0.7, 0.6, -0.4],
+	[22.8, 0.5, -0.6, 0.2], [24.0, 0.45, 0.4, -0.5],
 ]
 const JOLT_LOOP := 27.0
-const JOLT_DROP := 0.085
+const JOLT_DROP := 0.06
 const JOLT_ROLL := 1.7
 const JOLT_PITCH := 0.8
-## What the men aboard do about her (degrees): how far a man's legs lean
-## against the deck and how far his back goes on after them (parts of the
-## deck's own tilt), how late his back is (seconds), how far his hips slide
-## when he changes the leg he stands on, his soft knees and how much further
-## the one he is not standing on eases, how far out each boot stands
-## (metres), and what the hardest jolt does to his knees and to his back.
-const BODY_LEGS := 0.42
-const BODY_BACK := 0.34
-const BODY_LATE := 0.32
+## What the men aboard do about her. No two men do the same, or at the
+## same time (v0.76.1; Casper: "dont make them all bop at the same time" and
+## "make it look less programmed or robotic"): every number below is the
+## middle of what each man has of it, and what he does on his own drifts
+## and happens at no regular time (_drift, _stood). Degrees: how far a man's
+## legs lean against the deck and how far his back goes on after them (parts
+## of the deck's own tilt), how late his back is (seconds), how far his hips
+## slide when he changes the leg he stands on, his soft knees and how much
+## further the one he is not standing on eases, how far out each boot stands
+## (metres), and what the hardest jolt does to his knees and to his back (to
+## the one man in a few whose knees take it: most take it in the back).
+const BODY_LEGS := 0.32
+const BODY_BACK := 0.28
+const BODY_LATE := 0.36
 const BODY_SHIFT := 2.8
-const BODY_KNEES := [6.0, 8.0]
+const BODY_KNEES := [5.5, 8.0]
 const BODY_STANCE := 0.045
-const BODY_JOLT := [12.0, 5.0, 4.5]
+const BODY_JOLT := [11.0, 5.0, 4.5]
 
 
 ## A number from 0 to 1 that is a man's (or a jolt's) own.
 static func _own(n: float) -> float:
 	return fposmod(sin(n * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+
+## Smooth noise: a number that wanders between about -1 and 1 and never
+## repeats, changing its mind about once for every 1 of `x`.
+static func _wander(x: float, key: float) -> float:
+	var i := floorf(x)
+	var f := x - i
+	var g0 := _own(i * 1.31 + key * 7.7) * 2.0 - 1.0
+	var g1 := _own((i + 1.0) * 1.31 + key * 7.7) * 2.0 - 1.0
+	var u := f * f * f * (f * (f * 6.0 - 15.0) + 10.0)
+	return lerpf(g0 * f, g1 * (f - 1.0), u) * 4.2
+
+
+## What a man does on his own: it drifts, with no beat to it (two layers of
+## noise). `key`: whose it is, and which of his.
+static func _drift(t: float, key: float) -> float:
+	return tanh(_wander(t + key * 31.7, key) * 0.72 + _wander(t * 2.7 + key * 17.3, key + 5.0) * 0.28)
+
+
+## Which leg a man stands on at `t`, from -1 to 1: he stands as he is for a
+## while and then shifts, now a little and now right over onto the other
+## leg, at no regular time. `every`: seconds from one shift to the next,
+## about. With `legs` false it is any other way he holds himself (how far
+## he slouches, which way his shoulders are turned): held, then changed.
+static func _stood(t: float, key: float, every: float, legs := true) -> float:
+	var x := t / every + key * 3.7
+	var k := floorf(x)
+	var f := x - k
+	var start := 0.08 + 0.5 * _own(k * 1.7 + key * 2.3)
+	var took := minf((0.7 + 1.0 * _own(k * 2.9 + key * 1.1)) / every, 0.97 - start)
+	# (Quicker to start than to settle.)
+	var u := pow(clampf((f - start) / took, 0.0, 1.0), 0.75)
+	var e := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	return lerpf(_stood_on(k - 1.0, key, legs), _stood_on(k, key, legs), e)
+
+
+## (A change of legs is more often than not onto the other one.)
+static func _stood_on(k: float, key: float, legs: bool) -> float:
+	var r := _own(k * 5.3 + key * 9.1)
+	if not legs:
+		return r * 2.0 - 1.0
+	var other := 1.0 if int(k) % 2 == 0 else -1.0
+	return other * (1.0 if _own(k * 3.9 + key * 4.7) < 0.85 else -1.0) * (0.35 + 0.65 * r)
+
+
+## A push that comes on, holds and wears off (0 to 1): a man knocked onto his
+## other leg stays on it a while.
+static func _held(age: float, on: float, hold: float, off: float) -> float:
+	return smoothstep(0.0, on, age) * (1.0 - smoothstep(on + hold, on + hold + off, age))
+
+
+## How a man takes a knock (0 to 1 and back): quick to give, slower to
+## come back, and he does not ring like a spring (v0.76.1: a bounce is what
+## made them look wound up). `peak`: seconds until the most of it. `over`:
+## how far he comes back past where he was before he settles (0 to 0.3).
+static func _took(age: float, peak: float, over := 0.0) -> float:
+	if age <= 0.0:
+		return 0.0
+	var x := age / peak
+	var out := x * x * exp(2.0 * (1.0 - x))
+	if over > 0.0:
+		var y := maxf(age - peak * 1.6, 0.0) / (peak * 1.7)
+		out -= over * y * y * exp(2.0 * (1.0 - y))
+	return out
 
 
 ## A knock that rings and dies: nothing at 0, its most at about a quarter of
@@ -653,27 +724,39 @@ static func _ring(age: float, period: float, fade: float) -> float:
 
 
 ## The jolts still being felt at `t`: [[seconds since, how hard, which way
-## it knocks her over, which way it pitches her], ...].
+## it knocks her over, which way it pitches her, which jolt it is], ...].
 static func _jolts(t: float) -> Array:
 	var out := []
 	var lap := floorf(t / JOLT_LOOP)
 	for back in 2:
-		for j in JOLTS:
+		for n in JOLTS.size():
+			var j: Array = JOLTS[n]
 			var age := t - (float(j[0]) + (lap - float(back)) * JOLT_LOOP)
-			if age > 0.0 and age <= 3.5:
-				out.append([age, j[1], j[2], j[3]])
+			if age > 0.0 and age <= 4.5:
+				out.append([age, j[1], j[2], j[3], float(n) + (lap - float(back)) * 31.0])
 	return out
 
 
 ## How the deck is turned at `t`, before a turn's bank and dive: radians
 ## about x (nose down) and z (over), as one vector.
 static func _deck(t: float) -> Vector3:
-	var roll := 3.2 * sin(t * 0.9 + 0.4) + 1.3 * sin(t * 2.3)
-	var pitch := 1.3 * sin(t * 0.7 + 1.0) + 0.5 * sin(t * 1.9)
+	var roll := _swell(t).z + _chop(t).z
+	var pitch := _swell(t).x + _chop(t).x
 	for j in _jolts(t):
 		roll += JOLT_ROLL * float(j[1]) * float(j[2]) * _ring(float(j[0]), 0.9, 0.32)
 		pitch += JOLT_PITCH * float(j[1]) * float(j[3]) * _ring(float(j[0]), 0.8, 0.3)
 	return Vector3(deg_to_rad(pitch), 0.0, deg_to_rad(roll))
+
+
+## Her long slow roll (degrees: nose down, 0, over): every man aboard leans
+## against it, more or less.
+static func _swell(t: float) -> Vector3:
+	return Vector3(1.3 * sin(t * 0.7 + 1.0), 0.0, 3.2 * sin(t * 0.9 + 0.4))
+
+
+## The quicker rocking on top of it, which gets to each man differently.
+static func _chop(t: float) -> Vector3:
+	return Vector3(0.5 * sin(t * 1.9), 0.0, 1.3 * sin(t * 2.3))
 
 
 ## How far up she is at `t`: her slow bob, and the jolts.
@@ -711,44 +794,68 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 		h["stiff"] = Vector2(rad_to_deg(w.dot(fwd)), rad_to_deg(w.dot(left)))
 		h["stiff_hand"] = X * ((h.hand as Vector3) + Vector3(-w.z, 0, w.x) * 1.1)
 		# A body that gives (v0.69.1). His legs lean against the deck and his
-		# back goes on after them, later; no two men are as late as each other.
-		var late := 0.04 + 0.13 * _own(seed * 1.9)
-		var much := 0.75 + 0.5 * _own(seed * 2.7)
-		var legs := -(_deck(t - late - 0.08) + turn) * BODY_LEGS
-		var back := -(_deck(t - late - 0.08 - BODY_LATE) + turn) * BODY_BACK
-		# He hangs from his strap: his back sways under it, slowly, and
-		# slouches a little (each man as much as he does).
-		back += fwd * deg_to_rad(1.7 * sin(t * 1.25 + seed * 2.1) + 0.5 * sin(t * 3.1 + seed))
-		back += left * deg_to_rad(1.9 * sin(t * 0.95 + seed * 3.3) + 1.0 + 3.0 * _own(seed * 4.3))
-		# He stands on one leg more than the other, and changes legs now and
-		# then: his hips slide over the one that has him, his shoulders stay
-		# where they were and the other knee eases.
-		var side := tanh(2.4 * sin(t * 0.8 + seed * 1.3))
+		# back goes on after them, later. How much, how late and at what
+		# pace is each man's own (v0.76.1).
+		var late := 0.02 + 0.26 * _own(seed * 1.9)
+		var much := 0.7 + 0.6 * _own(seed * 2.7)
+		var pace := 0.75 + 0.55 * _own(seed * 6.1)
+		# He leans against her long roll, now a little behind it and now
+		# catching up; her quicker rocking gets to some men and not others;
+		# and a jolt each man takes his own way, below.
+		var when := t - late - 0.06 + 0.5 * _drift(t * pace * 0.37, seed + 9.0)
+		var holds := 1.0 + 0.45 * _drift(t * pace * 0.24, seed + 10.0)
+		var rough := 0.15 + 1.0 * _own(seed * 9.7)
+		var slack := 0.5 * _own(seed * 10.9)
+		var after := BODY_LATE * (0.6 + 0.9 * _own(seed * 8.9))
+		var legs := -((_swell(when) + _chop(when - slack) * rough) * (PI / 180.0) + turn) * BODY_LEGS * (0.55 + 0.8 * _own(seed * 7.3)) * holds
+		var back := -((_swell(when - after) + _chop(when - slack - after) * rough) * (PI / 180.0) + turn) * BODY_BACK * (0.5 + 0.9 * _own(seed * 3.7)) * holds
+		# He is never quite still on his feet, either.
+		legs += fwd * deg_to_rad(1.5 * _drift(t * pace * 0.31, seed + 7.0)) + left * deg_to_rad(1.2 * _drift(t * pace * 0.27, seed + 8.0))
+		# He hangs from his strap and slouches a little. He holds himself
+		# one way for a while and then another (people do not sway like
+		# reeds: they settle, and shift), and drifts a little about that.
+		var slouch := _stood(t, seed + 11.0, 4.2 + 3.0 * _own(seed * 12.1), false)
+		var turned := _stood(t, seed + 12.0, 5.0 + 3.5 * _own(seed * 13.3), false)
+		back += fwd * deg_to_rad(1.8 * _drift(t * pace * 0.42, seed + 1.0))
+		back += left * deg_to_rad(1.0 + 3.0 * _own(seed * 4.3) + 2.2 * slouch + 1.6 * _drift(t * pace * 0.36, seed + 2.0))
+		var twist := 3.5 * turned + 1.4 * _drift(t * pace * 0.3, seed + 3.0)
+		var arm := Vector2(0.06 * _drift(t * pace * 0.5, seed + 4.0), 0.05 * _drift(t * pace * 0.45, seed + 5.0))
+		var soft := float(BODY_KNEES[0]) * much + 2.0 * _drift(t * pace * 0.33, seed + 6.0)
+		# He stands on one leg more than the other and shifts when he
+		# feels like it (and a jolt can put him on the other one).
+		var side := _stood(t, seed, 3.4 + 3.2 * _own(seed * 5.1))
+		var knee_l := 0.0
+		var knee_r := 0.0
+		var nod := 0.0
+		for j in jolts:
+			# A jolt, as this man takes this one: when, how much of it in
+			# his knees (little, for most), in his back and across his
+			# shoulders, and how fast he gets over it.
+			var mine := seed * 3.3 + float(j[4]) * 7.1
+			var age := float(j[0]) - late - 0.22 * _own(mine)
+			var hard := float(j[1]) * much
+			var quick := 0.8 + 0.6 * _own(mine + 5.0)
+			var give := float(BODY_JOLT[0]) * hard * pow(_own(mine + 1.0), 2.0) * 1.3 * _took(age, 0.27 * quick, 0.25 * _own(mine + 9.0))
+			var uneven := _own(mine + 2.0) - 0.5
+			knee_l += give * (1.0 + uneven)
+			knee_r += give * (1.0 - uneven)
+			var fold := (0.3 + 0.9 * _own(mine + 3.0)) * float(BODY_JOLT[1]) * hard
+			back += left * deg_to_rad(fold * _took(age - 0.07, 0.31 * quick, 0.2 * _own(mine + 10.0)))
+			var whip := Vector3(float(j[3]) * 0.6, 0.0, float(j[2])) * deg_to_rad((0.4 + 0.9 * _own(mine + 4.0)) * float(BODY_JOLT[2]) * hard * _took(age - 0.1, 0.32 * quick, 0.3 * _own(mine + 11.0)))
+			back -= whip
+			legs += whip * 0.3
+			twist += 3.0 * hard * float(j[2]) * (_own(mine + 8.0) - 0.3) * _took(age - 0.15, 0.36 * quick, 0.2)
+			var swing := Vector3(-float(j[2]), 0.0, float(j[3]) * 0.6) * 0.06 * hard * _ring(age - 0.22, 1.4 * quick, 0.6)
+			arm += Vector2(swing.dot(left), swing.dot(fwd))
+			nod += fold * 0.8 * _took(age - 0.18, 0.3 * quick, 0.2)
+			side += (1.0 if _own(mine + 6.0) > 0.5 else -1.0) * hard * 1.3 * _own(mine + 7.0) * _held(age - 0.15, 0.5, 1.2, 2.2)
+		side = clampf(side, -1.0, 1.0)
 		var shift := deg_to_rad(BODY_SHIFT) * side * (0.6 + 0.6 * _own(seed * 5.9))
 		legs += fwd * shift
 		back -= fwd * shift * 0.85
-		var knee_l := float(BODY_KNEES[0]) * much + float(BODY_KNEES[1]) * maxf(side, 0.0)
-		var knee_r := float(BODY_KNEES[0]) * much + float(BODY_KNEES[1]) * maxf(-side, 0.0)
-		var twist := 2.5 * side + 1.5 * sin(t * 0.7 + seed * 1.7)
-		var arm := Vector2(0.05 * sin(t * 1.6 + seed * 2.7), 0.04 * sin(t * 1.25 + seed * 1.1))
-		var nod := 0.0
-		for j in jolts:
-			# A jolt: his knees give under him, he folds a little at the
-			# waist, his shoulders are left behind by the deck and swing
-			# back, and the rifle on his arm swings after all of it.
-			var age := float(j[0]) - late
-			var hard := float(j[1]) * much
-			var give := float(BODY_JOLT[0]) * hard * _ring(age, 1.05, 0.38)
-			knee_l += give
-			knee_r += give
-			back += left * deg_to_rad(float(BODY_JOLT[1]) * hard * _ring(age - 0.07, 1.25, 0.45))
-			var whip := Vector3(float(j[3]) * 0.6, 0.0, float(j[2])) * deg_to_rad(float(BODY_JOLT[2]) * hard * _ring(age - 0.1, 1.2, 0.45))
-			back -= whip
-			legs += whip * 0.3
-			twist += 3.0 * hard * float(j[2]) * _ring(age - 0.15, 1.3, 0.45)
-			var swing := Vector3(-float(j[2]), 0.0, float(j[3]) * 0.6) * 0.06 * hard * _ring(age - 0.22, 1.4, 0.6)
-			arm += Vector2(swing.dot(left), swing.dot(fwd))
-			nod += 4.0 * hard * _ring(age - 0.18, 1.2, 0.4)
+		twist += 2.5 * side
+		knee_l = maxf(knee_l + soft + float(BODY_KNEES[1]) * maxf(side, 0.0), 1.0)
+		knee_r = maxf(knee_r + soft + float(BODY_KNEES[1]) * maxf(-side, 0.0), 1.0)
 		rig.ride = Vector2(rad_to_deg(legs.dot(fwd)), rad_to_deg(legs.dot(left)))
 		rig.bend = Vector2(rad_to_deg(back.dot(fwd)), rad_to_deg(back.dot(left)))
 		rig.twist = twist
@@ -772,16 +879,18 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 		var syaw := srig.rotation.y
 		var sfwd := Vector3(sin(syaw), 0, cos(syaw))
 		var sleft := Vector3(cos(syaw), 0, -sin(syaw))
-		var sback := -(_deck(t - 0.3) + turn) * 0.8
-		sback += sfwd * deg_to_rad(2.0 * sin(t * 1.15 + 0.6)) + sleft * deg_to_rad(2.4 * sin(t * 0.85 + 2.0))
+		var swhen := t - 0.3 + 0.3 * _drift(t * 0.33, 45.0)
+		var sback := -((_swell(swhen) + _chop(swhen - 0.2) * 0.6) * (PI / 180.0) + turn) * 0.8
+		sback += sfwd * deg_to_rad(3.0 * _drift(t * 0.4, 41.0)) + sleft * deg_to_rad(3.4 * _drift(t * 0.34, 42.0))
 		var bounce := 0.0
 		for j in jolts:
 			var age := float(j[0]) - 0.06
-			bounce += float(j[1]) * _ring(age, 1.1, 0.4)
-			sback += sleft * deg_to_rad(6.0 * float(j[1]) * _ring(age - 0.05, 1.2, 0.45))
-			sback -= Vector3(0.0, 0.0, float(j[2])) * deg_to_rad(4.5 * float(j[1]) * _ring(age - 0.1, 1.2, 0.45))
+			var smine := 3.1 + float(j[4]) * 7.1
+			bounce += float(j[1]) * _took(age, 0.26, 0.2)
+			sback += sleft * deg_to_rad(6.0 * float(j[1]) * (0.5 + 0.7 * _own(smine)) * _took(age - 0.05, 0.32, 0.2))
+			sback -= Vector3(0.0, 0.0, float(j[2])) * deg_to_rad(4.5 * float(j[1]) * (0.5 + 0.7 * _own(smine + 1.0)) * _took(age - 0.1, 0.34, 0.3))
 		seat.sway = Vector2(rad_to_deg(sback.dot(sfwd)), rad_to_deg(sback.dot(sleft)))
-		seat.legs = Vector2(-3.0 + 3.0 * sin(t * 1.7 + 0.4) - 5.0 * bounce, -3.0 + 3.0 * sin(t * 1.45 + 2.2) - 4.0 * bounce)
+		seat.legs = Vector2(-3.0 + 3.5 * _drift(t * 0.6, 43.0) - 5.0 * bounce, -3.0 + 3.5 * _drift(t * 0.52, 44.0) - 4.0 * bounce)
 
 
 # ---------------------------------------------------------------- lock and load

@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.76.1 (Dec 22): The men in the gunship stop bopping in step
+Casper, on the v0.69.1 ride: "dont make them all bop at the same time" and "make it look less programmed or robotic".
+- **Why they bopped.** Every jolt put every man's knees down by the same amount within a tenth of a second of each other, and the jolts came on a beat, about one every two seconds. Measured through the bay shot and the door shot, their hips rose and fell 68% together.
+- **Each man takes a jolt his own way.** Most take it in the back and shoulders and their knees hardly give. One man in a few drops at the knees, one knee more than the other. Some are over it quickly and some slowly, and a hard one can put a man onto his other leg, where he stays a while. Their hips now move 13% together.
+- **No more spring.** A man used to bounce back from a knock and wobble to rest like a spring. Now he gives quickly, comes back slowly, and settles.
+- **No more swaying like reeds.** His own sways were even waves, at the same speed for every man. Now he holds himself one way for a few seconds and then shifts: his weight, how far he slouches, which way his shoulders are turned, each at no regular time. What is left in between drifts, and never repeats.
+- **Fewer jolts, at no regular time.** Eight through the ride instead of twelve, and she drops a little less on each. The hard ones are still in the bay shot and the door shot.
+- **They still lean against her slow roll together**, as men on a rolling deck do, but each by his own amount, and a little behind it or catching up.
+- **The man sat in her door** sways the same new way.
+- The four close-ups are as they were, and so are the men's heads (Casper had said the heads were fine).
+- For other code: `CineLaat._drift()` (a wander that never repeats), `_stood()` (a way of standing that is held and then changed, at no regular time), `_took()` (how a man takes a knock). The numbers are still `JOLTS`, `JOLT_` and `BODY_`.
+- Checked: every rider's hips, chest and head measured every tenth of a second, before and now; boots still do not slide; the close-ups side by side with the old ones; and the ride and landing played in a real battle (9 checks).
+
 ## v0.76 (Dec 22): No two battles open on the same view
 - **The world stands somewhere else from battle to battle:** on the right, on the left, right underneath you (Mustafar, Tatooine, Anaxes, Kuat, Umbara), or small and far off. The painted sky moves aside for it, so its best part still shows.
 - **Moons** over most worlds. Mandalore has its big one, Onderon a green one close by, and Nal Hutta hangs huge behind Nar Shaddaa (and the other way round).
@@ -137,7 +150,6 @@ Casper: "They turn around really weirdly it looks super unnatural" and "after th
 - **Chats break up one man at a time.** Somebody goes first, the others follow a second or more apart, and some just stay as they are until they've got somewhere to be. The same after you've talked to them. While they talk, they don't all look at the next speaker in the same instant either.
 - For other code: `CrewBody.turn(by, secs)` plans the steps of a turn, `CrewWalk.turn_to(man, at, wait)` makes a man look at something after a moment.
 - Checked by test: turns filmed frame by frame (half turns, quarter turns, turning to you, arriving), the end of six chats timed, and the walking, lift, hub, menu and chat tests.
-
 
 ## v0.68.3 (Dec 22): New gear for Uro, Looker and Bell
 - **Captain Uro** wears the sun visor and helmet comms, and an antenna on his shoulder.
