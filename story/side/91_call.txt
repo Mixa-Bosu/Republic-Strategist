@@ -1,0 +1,36 @@
+# The 91st Headhunters' call for help (v0.94, beside.gd). Casper (Dec 22)
+# picked "Fight beside them once" for how you meet each regiment. Merrick,
+# Mellow and Crash were painted for him on Dec 19; the words are ours until he
+# writes his own.
+[bg mixoo_command cut]
+[music music/music_command]
+[show looker neutral left]
+Looker: Here, Commander. Mind the engines in the background. Actually, don't. Enjoy them.
+[sfx radio_static -6]
+Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st. We were sent to find out what keeps shooting our transports down. It's two guns. Big ones.
+Crash: I found the first one, Sarge.
+Merrick: Private Crash found the first one. With his bike.
+Mellow: Nobody lands here while they're standing. We'd see to it ourselves. We're out of charges.
+Merrick: So if you've got any to spare, we know where to put them. Merrick out.
+[sfx radio_static -10]
+Looker: 91st, sir. They ride BARCs. The best riders in the army. After me.
+[show minks neutral right]
+Minks: Two guns that size close a whole world to us, General. They've done the hard part. They found them.
+? What do you say?
+- "Then let's bring them some charges." -> charges
+- "How is Crash's bike?" -> bike
+
+[label charges]
+[set looker_guns charges]
+Looker: Splendid. I'll tell them to keep the engines running.
+[jump plan]
+
+[label bike]
+[set looker_guns bike]
+Looker: I asked, sir. He said "which piece?"
+[jump plan]
+
+[label plan]
+Minks: Send a ship with a detachment aboard to Saleucami, General. When she gets there, don't siege the world. Choose RELIEVE: she drops our men beside theirs.
+Minks: Put a charge on both guns, then get clear. The droids won't know we're there until something goes off.
+[end]

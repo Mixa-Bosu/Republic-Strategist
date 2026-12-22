@@ -176,6 +176,9 @@ func _ready() -> void:
 	_section(body, "ARMOUR (v0.80)", [
 		["Meet the 496th", func(): return _meet("496"), "The 496th's armour is in the lockers, as if Soi's rescue on Mygeeto were won. (The story itself doesn't move.)"],
 		["Meet the 38th", func(): return _meet("38"), "The 38th's armour is in the lockers, as if you'd covered their tank crew on Christophsis. (The story itself doesn't move.)"],
+		["Meet the 91st", func(): return _meet("91"), "The 91st's armour is in the lockers, as if you'd blown the guns on Saleucami with them. (The story itself doesn't move.)"],
+		["Meet the 100th", func(): return _meet("100"), "The 100th's armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
+		["Meet the 50th", func(): return _meet("50"), "The 50th's armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
 	])

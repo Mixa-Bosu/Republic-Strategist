@@ -349,9 +349,15 @@ static func _place(c: Control, anchor: Vector2, r: Rect2) -> void:
 
 # ---------------------------------------------------------------- playback
 
-func play(path: String) -> void:
+## stand_in: {who: who says and stands in for him}, for a man who has fallen.
+func play(path: String, stand_in := {}) -> void:
 	var story := Story.load_story(path)
 	_steps = story.steps
+	for st in _steps if not stand_in.is_empty() else []:
+		if st.type == "say" and stand_in.has(Voice.id_of(String(st.who))):
+			st.who = String(stand_in[Voice.id_of(String(st.who))]).capitalize()
+		elif st.type in ["show", "hide", "move"] and not (st.args as Array).is_empty() and stand_in.has(Voice.id_of(String(st.args[0]))):
+			st.args[0] = stand_in[Voice.id_of(String(st.args[0]))]
 	_labels = story.labels
 	_i = 0
 	_clear_stage()

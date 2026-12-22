@@ -22,10 +22,13 @@ extends RefCounted
 ##   key      where its state lives in Game.sides ("" = "beside_<reg>")
 ##   men      Cast.ALLIES ids. They fight under your orders but aren't yours:
 ##            no XP, no records, and nobody loses them for good
-##   droids   [name, how many]: "B1", "B2", "OOM" (an officer), "BX"
+##   droids   [name, how many]: "B1", "B2", "OOM" (an officer), "BX", "DDK"
+##   boss     the tactical droid that leads them, by name (mission "general")
+##   prisoner the one of theirs who sits in the cell (mission "rescue")
 ##   mission  what the fight is about (Mission.KINDS), "" = the plain old one
 ##   own      this fight's own title, brief, goal, won and lost for that
-##            mission, and the wreck it is about (landmark: Mission.LANDMARKS)
+##            mission, the wreck it is about (landmark: Mission.LANDMARKS) and
+##            how many of the droids are there when you land (first)
 
 const FIGHTS := {
 	"496": {"key": "soi", "world": "mygeeto", "after": 6, "who": "tessek", "men": ["piton", "drift", "ash"], "along": "relief",
@@ -49,12 +52,45 @@ const FIGHTS := {
 		"title": "Cover the 38th on Christophsis!",
 		"down": "Down beside the 38th on Christophsis. Hatch: \"Mind the paint, 77th. What's left of it.\"",
 		"holding": "Hatch's crew are still dug in by their tank on Christophsis."},
+	"91": {"world": "saleucami", "after": 24, "who": "looker", "men": ["merrick", "mellow", "crash"], "along": "beside_91",
+		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["DDK", 1]], "mission": "cannon",
+		"own": {"first": 10, "title": "Blow their guns", "brief": "The 91st found both guns. Plant a charge on each, then get clear before it blows.",
+			"won": "Both guns are gone! The 91st can ride again.", "lost": "The guns are still firing. Pull back!"},
+		"call": "91_call", "won": "91_won",
+		"wants": "Lt Looker has riders of another regiment on the net. He'd like a word, sir.",
+		"goal": "Looker: the 91st have found two big guns on Saleucami. Fly a detachment there and choose Relieve",
+		"card": "Three riders of the 91st have found two big guns, and have nothing left to blow them with.",
+		"title": "Blow the guns with the 91st on Saleucami!",
+		"down": "Down beside the 91st on Saleucami. Merrick: \"You brought charges. I like you already.\"",
+		"holding": "Merrick's riders are still watching those guns on Saleucami."},
+	"100": {"world": "umbara", "after": 34, "who": "rook", "men": ["deuce"], "along": "beside_100", "prisoner": "ante",
+		"droids": [["B1", 7], ["B2", 2], ["OOM", 1], ["BX", 3]], "mission": "rescue",
+		"own": {"first": 12, "title": "Get Ante out", "brief": "Open the cell, cut Ante loose, then get him back to the gunship alive.", "prisoner_name": "Ante",
+			"won": "Ante's aboard! Everyone out.", "lost": "We've lost him. Break contact."},
+		"call": "100_call", "won": "100_won",
+		"wants": "Lt. Rook has had a call from the 100th, and he isn't happy about it. He'd like a word, sir.",
+		"goal": "Rook: the droids are holding a man of the 100th on Umbara. Fly a detachment there and choose Relieve",
+		"card": "The droids have Private Ante of the 100th in a cell, and Sgt Deuce is going in after him.",
+		"title": "Get Ante of the 100th off Umbara!",
+		"down": "Down beside Sgt Deuce of the 100th on Umbara. Deuce: \"He's in there. Quietly, if we can.\"",
+		"holding": "Deuce is still watching that cell on Umbara."},
+	"50": {"world": "utapau", "after": 44, "who": "starrs", "men": ["mixa", "whisk", "bell50"], "along": "beside_50",
+		"droids": [["B1", 5], ["B2", 3], ["BX", 1], ["DDK", 1]], "boss": "Tactical droid TX-19", "mission": "general",
+		"own": {"title": "Take down TX-19", "brief": "One tactical droid runs every droid here. Bring it down and the rest shut off.",
+			"won": "TX-19 is scrap! The droids are shutting off.", "lost": "TX-19 is still standing. Pull back!"},
+		"call": "50_call", "won": "50_won",
+		"wants": "Cpl Starrs has a sergeant of the 50th on the net. He'd like a word, sir.",
+		"goal": "Starrs: the 50th want help with a tactical droid on Utapau. Fly a detachment there and choose Relieve",
+		"card": "Three of the 50th have found the tactical droid that runs every droid on Utapau.",
+		"title": "Take down TX-19 with the 50th on Utapau!",
+		"down": "Down beside the 50th on Utapau. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
+		"holding": "Mixa's team are still watching TX-19 on Utapau."},
 }
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
-const RANKS := {"OOM": "sergeant", "BX": "corporal"}
-const MODELS := {"B2": "b2", "BX": "commando"}
-const NAMES := {"B1": "B1-%03d", "B2": "B2-%02d", "OOM": "OOM-%03d", "BX": "Commando BX-%02d"}
+const RANKS := {"OOM": "sergeant", "BX": "corporal", "DDK": "corporal"}
+const MODELS := {"B2": "b2", "BX": "commando", "DDK": "droideka"}
+const NAMES := {"B1": "B1-%03d", "B2": "B2-%02d", "OOM": "OOM-%03d", "BX": "Commando BX-%02d", "DDK": "Droideka %02d"}
 
 
 static func state(reg: String) -> Dictionary:
@@ -134,6 +170,15 @@ static func is_story(what: String) -> bool:
 	return FIGHTS.values().any(func(f): return what in [f.call, f.won])
 
 
+## If the man who picked up the call has fallen since, Chime was at the desk:
+## he says those lines in the story {who: who instead}.
+static func stand_in(what: String) -> Dictionary:
+	for reg in FIGHTS:
+		if what in [FIGHTS[reg].call, FIGHTS[reg].won] and Game.cast_dead(String(FIGHTS[reg].who)):
+			return {String(FIGHTS[reg].who): "chime"}
+	return {}
+
+
 ## A story has played: the step after it.
 static func after_story(what: String) -> void:
 	for reg in FIGHTS:
@@ -202,12 +247,23 @@ static func card(a: Dictionary) -> String:
 static func men(reg: String) -> Array:
 	var out := []
 	for id in FIGHTS[reg].men:
-		var ci := Cast.info(id)
-		var body: Dictionary = (ci.get("body", {}) as Dictionary).duplicate()
-		body.armour = String(ci.kit)
-		out.append({"name": Cast.surname(id), "rank": String(ci.rank), "role": "", "cls": String(ci.get("cls", "infantry")),
-			"body": body, "uid": -3000 - out.size(), "ally": true, "unit": short(reg)})
+		out.append(_man(reg, id, -3000 - out.size()))
 	return out
+
+
+static func _man(reg: String, id: String, uid: int) -> Dictionary:
+	var ci := Cast.info(id)
+	var body: Dictionary = (ci.get("body", {}) as Dictionary).duplicate()
+	body.armour = String(ci.kit)
+	return {"name": Cast.surname(id), "rank": String(ci.rank), "role": "", "cls": String(ci.get("cls", "infantry")),
+		"body": body, "uid": uid, "ally": true, "unit": short(reg)}
+
+
+## The man of theirs in the droids' cell (battle.gd _captive_trooper).
+static func prisoner(reg: String) -> Dictionary:
+	var t := _man(reg, String(FIGHTS[reg].prisoner), -3050)
+	t.captive = true
+	return t
 
 
 ## The droids round them.
@@ -222,6 +278,8 @@ static func droids(reg: String) -> Array:
 			if MODELS.has(kind):
 				t.model = MODELS[kind]
 			out.append(t)
+	if FIGHTS[reg].has("boss"):
+		out.append({"name": String(FIGHTS[reg].boss), "rank": "lieutenant", "role": "", "droid": true, "model": "tactical", "boss": true, "uid": -3199})
 	return out
 
 
@@ -288,6 +346,18 @@ const ASKS := {
 			"They're losing the argument. And there are droids coming.",
 			"You should hear it, sir."],
 		"wait": ["Right, sir. They're not going anywhere. That's sort of the problem."]},
+	"91": {"title": "Riders on Saleucami", "say": ["Commander. I've had riders on the net all morning. You can hear the engines behind them. Lovely.",
+			"The 91st, on Saleucami. They've found something they can't outrun.",
+			"You should hear this."],
+		"wait": ["Of course, Commander. They ride fast. They can wait fast."]},
+	"100": {"title": "The 100th's man", "say": ["The 100th called in. Zero Company. They're on Umbara.",
+			"The droids have one of theirs.",
+			"Listen to it, sir."],
+		"wait": ["Don't take long."]},
+	"50": {"title": "A clear signal", "say": ["Sir! Got a minute? I've a sergeant of the 50th on the net, all the way from Utapau. Clear as anything.",
+			"He'd like some company down there. He's being very polite about it.",
+			"Shall I play it?"],
+		"wait": ["I'll keep the line warm, sir."]},
 }
 
 

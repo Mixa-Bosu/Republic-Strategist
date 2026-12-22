@@ -68,6 +68,19 @@ const KITS := {
 	# by one: "marks" in a man's body is his own sheets ("38_hatch_...").
 	"38_trooper": {"label": "38th", "file": "clone_unassigned_officer", "std": true, "reg": "38"},
 	"38_crew": {"label": "38th (tank crew)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "38_", "like": "trooper"},
+	# The other three regiments you fight beside (v0.94), all our own paint
+	# from Dec 19-20, each with men painted one by one. The 91st Headhunters
+	# (Saleucami), the 100th Clone Company (Umbara) and the 50th Saberjowl
+	# (Utapau). Whisk needs Bly's file for its bandolier.
+	"91_trooper": {"label": "91st", "file": "clone_unassigned_officer", "std": true, "reg": "91"},
+	"91_man": {"label": "91st (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "91_", "like": "trooper"},
+	"91_rider": {"label": "91st (Merrick)", "file": "clone_unassigned_barc", "std": true, "pick": false, "tex": "91_", "like": "barc"},
+	"91_ace": {"label": "91st (Mellow)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "91_", "like": "arc"},
+	"100_trooper": {"label": "100th", "file": "clone_unassigned_officer", "std": true, "reg": "100"},
+	"100_man": {"label": "100th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "100_", "like": "trooper"},
+	"50_trooper": {"label": "50th", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
+	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "77_trooper"},
+	"50_whisk": {"label": "50th (Whisk)", "file": "clone_327_bly", "std": true, "pick": false, "tex": "50_", "like": "327_bly", "launcher": true},
 	# Republic High Command in our own paint (Casper, Dec 22), a dress
 	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
@@ -94,6 +107,9 @@ const CLASS_KIT := {
 ## "bare": no backpack unless he's a medic (Casper's call, regiment by
 ## regiment). "adds": parts its officers wear that not every model has
 ## (add_parts puts them on). "officer": what a 2nd Lt and up wears.
+## "strict": nothing from his rank but what stands here and the pauldron, the
+## way Casper approved each model; "pack": the trooper and engineer models
+## carry one; "commander": what a commander wears on top.
 const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
@@ -101,6 +117,11 @@ const REGS := {
 	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"short": "496th", "tex": ["496_", "unassigned_"]},
 	"38": {"short": "38th", "tex": ["38_", "unassigned_"], "bare": true, "adds": ["straps"], "officer": ["kama", "straps"]},
+	"91": {"short": "91st", "tex": ["91_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama", "visor"]},
+	"100": {"short": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "adds": ["straps"], "officer": ["kama", "straps"],
+		"commander": {"range": "up", "plate": true}},
+	"50": {"short": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
+		"commander": {"visor": true, "comms": true, "pads": true}},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -202,8 +223,15 @@ const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["a
 const PAINTS_496 := [["none", "496th grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
 ## The 38th's: prefix "38_<value>_", then the 38th's own tan and black ("38_").
 const PAINTS_38 := [["none", "38th tan"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+## The 91st's: prefix "91_<value>_", then dark red and grey. Recon and Veteran
+## are the two extra troopers Casper asked for (Dec 19).
+const PAINTS_91 := [["none", "91st red"], ["vet", "Veteran"], ["recon", "Recon"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "BARC commander"]]
+## The 100th's: black on white.
+const PAINTS_100 := [["none", "100th black"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+## The 50th's: olive and brown, a sabre-toothed skull on the shoulder.
+const PAINTS_50 := [["none", "50th olive"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
-const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38}
+const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"]}
@@ -273,9 +301,10 @@ const MESHES := {
 ## a line here.
 const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
 	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
-	["38", "38th Armoured Division"]]
+	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38"}
+const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38", "91st": "91",
+	"100th": "100", "50th": "50"}
 
 
 ## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
@@ -579,11 +608,17 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	elif reg_of(kit) == "38":
 		# Backpacks for the medics only; the commander has a paint of his own.
 		b.marks = "arc" if kit == "38_arc" else ("medic" if Classes.of(t) == "medic" else ("cmd" if r <= Ranks.order("commander") else "none"))
+	elif reg_of(kit) in ["91", "100", "50"]:
+		b.marks = "arc" if base_kit(kit) == "arc" else ("medic" if Classes.of(t) == "medic" else ("cmd" if r <= Ranks.order("commander") else "none"))
+		if kit == "91_trooper" and b.marks == "none" and r > Ranks.order("2lt") and r <= Ranks.order("sergeant"):
+			b.marks = "vet"   # the 91st's sergeants are its veterans
 	else:
 		b.marks = marks_for(String(t.get("rank", "private")))
 	var our: Dictionary = REGS.get(reg_of(kit), {})
 	if our.get("bare", false) and Classes.of(t) != "medic":
-		b.back = "none"
+		b.back = "pack" if our.get("pack", false) and base_kit(kit) in ["trooper", "engineer"] else "none"
+		if our.get("strict", false) and base_kit(kit) == "arc":
+			b.back = "arc"
 	if r <= Ranks.order("2lt"):
 		for k in our.get("officer", []):
 			b[k] = true
@@ -606,6 +641,8 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		b.antenna = true
 		if reg_of(kit) != "77" and not our.get("bare", false) and b.back in ["none", "pack"]:
 			b.back = "cody"
+	if our.get("strict", false):
+		_strict(b, our, Classes.of(t), base_kit(kit), r)
 	if b.visor:
 		b.range = "none"   # the sun visor or the antenna, never both (Casper, Dec 22)
 	b = _fit_kit(b, kit)
@@ -617,6 +654,26 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 				continue   # not painted yet (Casper: after the first mission)
 			b[k] = own[k]
 	return comms_rule(b)
+
+
+## Our own regiments as Casper approved them (REGS "strict"): of what rank
+## and class put on him, his tools and an ARC's holsters stay; the rest is the
+## regiment's own list.
+static func _strict(b: Dictionary, our: Dictionary, cls: String, base: String, r: int) -> void:
+	if base != "arc" and cls != "mp":
+		b.holster = false
+	if cls != "sniper":
+		b.range = "none"
+	if cls != "signaller":
+		b.visor = false
+		b.comms = false
+		b.antenna = false
+	if r <= Ranks.order("2lt"):
+		for k in our.get("officer", []):
+			if not (k == "visor" and base == "barc"):   # (a rider's officer has none)
+				b[k] = true
+	if r <= Ranks.order("commander"):
+		b.merge(our.get("commander", {}), true)
 
 
 ## Keep only what the kit's model has (the rest would never show anyway).
@@ -736,12 +793,15 @@ static func decode(code: String) -> Dictionary:
 ## have the same skeleton, so they sit and bend the same.
 const BACK_GEAR := "res://assets/models/back_gear.scn"
 const CHEST_STRAPS := "res://assets/models/chest_straps.scn"
+const LAUNCHER := "res://assets/models/rps6_back.scn"   # Whisk's RPS-6, up the right side of his back
 
 static func add_parts(model: Node, b: Dictionary) -> void:
 	if b.get("gear", false) and model.find_children("gree_back_gear*", "MeshInstance3D", true, false).is_empty():
 		_add(model, BACK_GEAR)
 	if b.get("straps", false) and model.find_children("chest_strap*", "MeshInstance3D", true, false).is_empty():
 		_add(model, CHEST_STRAPS)
+	if kits().get(String(b.get("armour", "")), {}).get("launcher", false):
+		_add(model, LAUNCHER)
 
 
 static func _add(model: Node, path: String) -> void:

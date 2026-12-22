@@ -1,0 +1,36 @@
+# The 50th Saberjowl's call for help (v0.94, beside.gd). Casper (Dec 22)
+# picked "Fight beside them once" for how you meet each regiment. Mixa, Whisk
+# and the 50th's own Bell were painted for him on Dec 19; the words are ours
+# until he writes his own.
+[bg mixoo_command cut]
+[music music/music_command]
+[show starrs neutral left]
+Starrs: Here we go, sir. Listen to that. Not a crackle on it.
+[sfx radio_static -14]
+Mixa: Republic ship, this is Sergeant Mixa, 50th Saberjowl, from the bottom of a very large hole on Utapau. Hope you're having a nicer day than we are.
+Whisk: Tell them about the brain, Sarge.
+Mixa: There's one tactical droid down here, TX-19. Every droid on Utapau does what it says. Take it down and they all stop.
+Bell50: I've been looking at it for two days, sir. Even its guards have guards.
+Mixa: There are three of us and one rocket launcher. We'd love some company. Mixa out.
+[sfx radio_static -14]
+Starrs: They've got a Bell too, sir. I haven't told ours.
+[show minks neutral right]
+Minks: One droid, and the whole planet goes quiet. That's worth a gunship, General.
+? What do you say?
+- "Let's switch it off." -> off
+- "Two days, with three men?" -> three
+
+[label off]
+[set starrs_mixa off]
+Starrs: I'll tell him, sir! He'll say something polite, I bet.
+[jump plan]
+
+[label three]
+[set starrs_mixa three]
+Starrs: And he still says please on the net, sir.
+[jump plan]
+
+[label plan]
+Minks: Send a ship with a detachment aboard to Utapau, General. When she gets there, choose RELIEVE. Captain Uro goes down with them.
+Minks: Never mind the rest of the droids. Bring TX-19 down and they'll drop where they stand.
+[end]

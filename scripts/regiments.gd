@@ -20,7 +20,7 @@ extends RefCounted
 
 const START := ["", "unassigned", "77"]
 const STAND_IN := "77"
-const STORY := {"496": "496th", "38": "38th"}   # regiment -> the Game.flags key its story sets
+const STORY := {"496": "496th", "38": "38th", "91": "91st", "100": "100th", "50": "50th"}   # regiment -> the Game.flags key its story sets
 
 
 static func unlocked(reg: String) -> bool:

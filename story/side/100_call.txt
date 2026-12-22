@@ -1,0 +1,36 @@
+# The 100th Clone Company's call for help (v0.94, beside.gd). Casper (Dec 22)
+# picked "Fight beside them once" for how you meet each regiment. Deuce and
+# Ante were painted for him on Dec 19; the words are ours until he writes his
+# own.
+[bg mixoo_command cut]
+[music music/music_command]
+[show rook neutral left]
+Rook: This is it.
+[sfx radio_static -6]
+Deuce: This is Sergeant Deuce, 100th. Zero Company. I'm on Umbara, and I'm one man short.
+Deuce: The droids have Ante. He's in a cell in the middle of their post. He's alive. I can hear him. He's trying to teach a battle droid to play cards.
+Deuce: I'm going in for him. I'd sooner not do it alone. Deuce out.
+[sfx radio_static -10]
+[show minks neutral right]
+Minks: One man, in the middle of a droid post.
+Rook: One man is enough. I'm going with them, sir.
+Minks: Lieutenant...
+Rook: Somebody should turn up for once.
+? What do you tell Rook?
+- "Go and get him, Rook." -> go
+- "You're not doing this one alone." -> team
+
+[label go]
+[set rook_ante go]
+Rook: Sir.
+[jump plan]
+
+[label team]
+[set rook_ante team]
+Rook: No. ...Good.
+[jump plan]
+
+[label plan]
+Minks: Send a ship with a detachment aboard to Umbara, General. When she gets there, choose RELIEVE. The Lieutenant goes down with them.
+Minks: Open the cell, cut Ante loose, and walk him back to the gunship. They'll come running once they see it's empty.
+[end]

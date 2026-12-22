@@ -953,6 +953,8 @@ func _add_terminal(c: Vector2i, kind: String) -> void:
 ## The clone the droids are holding: a made-up trooper of a random class.
 ## (In a tracker campaign he can't join: he's flown home, see _finish.)
 func _captive_trooper() -> Dictionary:
+	if not relief.is_empty() and Beside.FIGHTS[relief.reg].has("prisoner"):
+		return Beside.prisoner(relief.reg)   # one of theirs (beside.gd)
 	var classes := ["infantry", "infantry", "infantry", "medic", "spotter", "sniper", "signaller", "ordnance", "recon", "mp"]
 	var cls: String = classes[randi() % classes.size()]
 	return {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": ["private", "private", "lance", "corporal"][randi() % 4],
@@ -2703,7 +2705,7 @@ func _bring_home() -> void:
 	var freed := []
 	var army_id := -1
 	for u in units:
-		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false):
+		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false):
 			freed.append(u.t)
 			army_id = int(u.army)
 	var squad_name := ""

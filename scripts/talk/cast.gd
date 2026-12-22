@@ -247,6 +247,18 @@ const ALLIES := {
 	"hatch": {"name": "Sergeant Hatch", "short": "Sgt Hatch", "rank": "sergeant", "role": "38th", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
 	"tread": {"name": "Corporal Tread", "short": "Cpl Tread", "rank": "corporal", "role": "38th", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
 	"gauge": {"name": "Private Gauge", "short": "Pte Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
+	# The 91st's, 100th's and 50th's, each painted for Casper by name (Dec 19).
+	"merrick": {"name": "Sergeant Merrick", "short": "Sgt Merrick", "rank": "sergeant", "role": "91st", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
+	"mellow": {"name": "Sergeant Mellow", "short": "Sgt Mellow", "rank": "sergeant", "role": "91st", "cls": "arc", "col": "d6544f", "kit": "91_ace",
+		"body": {"marks": "mellow", "shoulder": "arc", "back": "arc", "kama": true, "chest": true, "holster": true}},
+	"crash": {"name": "Private Crash", "short": "Pte Crash", "rank": "private", "role": "91st", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
+	"deuce": {"name": "Sergeant Deuce", "short": "Sgt Deuce", "rank": "sergeant", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
+	"ante": {"name": "Private Ante", "short": "Pte Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
+	"mixa": {"name": "Sergeant Mixa", "short": "Sgt Mixa", "rank": "sergeant", "role": "50th", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
+	"whisk": {"name": "Corporal Whisk", "short": "Cpl Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_whisk", "body": {"marks": "whisk", "sash": true}},
+	# (the 50th have a Bell of their own)
+	"bell50": {"name": "Private Bell", "short": "Pte Bell (50th)", "rank": "private", "role": "50th", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
+		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 
 ## The [C]s who come along on a mission, and which ones: "relief" (Soi's
@@ -254,8 +266,10 @@ const ALLIES := {
 ## "emberwake" (boarding her). He takes one of the
 ## places on the field and fights under your orders, but he isn't on your
 ## roster: no XP, no record, and if he goes down he is only knocked out.
-const ALONG := {"uro": ["relief", "beside_38", "emberwake"]}
-const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"]}   # (a captain has all four steps)
+const ALONG := {"uro": ["relief", "beside_38", "beside_50", "emberwake"], "rook": ["beside_100"]}
+const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"],   # (a captain has all four steps, and so has a lieutenant)
+	"rook": ["arc_lead", "arc_ready", "arc_run", "arc_untouch"]}
+const ALONG_CLASS := {"rook": "arc"}   # everyone else fights as infantry
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
 
@@ -282,7 +296,7 @@ static func _last(full: String) -> String:
 ## A [C] as a trooper for one battle.
 static func guest(id: String) -> Dictionary:
 	var ci := info(id)
-	return {"cast": id, "name": surname(id), "rank": String(ci.rank), "role": "", "cls": "infantry",
+	return {"cast": id, "name": surname(id), "rank": String(ci.rank), "role": "", "cls": String(ALONG_CLASS.get(id, "infantry")),
 		"perks": ALONG_PERKS.get(id, []).duplicate(), "uid": -3200 - BUNK.keys().find(id), "ally": true, "unit": COMPANY}
 
 

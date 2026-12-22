@@ -177,6 +177,8 @@ func spec() -> Dictionary:
 func first(n: int) -> int:
 	strength = n
 	var top: int = b.MAX_DEPLOY
+	if info.has("first"):
+		return mini(n, int(info.first))   # (a fight beside another regiment says so itself)
 	match kind:
 		"hold":
 			return clampi(ceili(n * 0.5), mini(n, 2), top - 2)
@@ -773,7 +775,7 @@ func goal_state() -> Dictionary:
 		"rescue":
 			var locked: bool = b.doors.any(func(d): return d.vault and String(d.state) == "locked")
 			lines.append({"text": "Open the cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
-			lines.append({"text": "Cut the prisoner loose", "done": not vip.is_empty(), "now": 0, "of": 0})
+			lines.append({"text": "Cut %s loose" % info.get("prisoner_name", "the prisoner"), "done": not vip.is_empty(), "now": 0, "of": 0})
 			lines.append({"text": "Get him back to the gunship", "done": over == REP, "now": 0, "of": 0})
 		"hold":
 			lines.append(_line(String(info.get("goal", "Hold the landing zone")), held, HOLD_ROUNDS))

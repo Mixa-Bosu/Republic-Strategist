@@ -1,0 +1,22 @@
+# Ante is out (v0.94). The 100th stand on the holotable in their own paint,
+# and their armour is in your lockers from here on.
+[bg mixoo_command cut]
+[music music/music_command]
+[sfx radio_static -6]
+[fade out 0.4]
+[holocall deuce ante]
+[fade in 0.8]
+[wait 0.6]
+Deuce: General. Sergeant Deuce, 100th. This is what you got out.
+Ante: Private Ante, sir. I was winning.
+Deuce: You were in a cell.
+Ante: I was winning in a cell, Sarge.
+Deuce: The 100th owes you one, General. And your ARC. He never said a word the whole way.
+Deuce: There's a crate coming your way. Our armour. Black on white. We like it simple.
+Ante: I put a pack of cards in.
+[holocall off]
+[show rook neutral left]
+[show minks neutral right]
+Minks: He's a cheerful lad, for a man who's been in a droid cell.
+Rook: He's alive. He can be what he likes.
+[end]

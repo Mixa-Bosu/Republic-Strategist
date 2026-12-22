@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.94 (Dec 22): Beside the 91st, the 100th and the 50th
+The other three of Casper's "Fight beside them once", so now every regiment we've painted can be met. Each call comes some turns after the last one, each fight is of its own kind, and winning puts that regiment's armour in the lockers for good.
+- **The 91st Headhunters, Saleucami: blow their guns.** Lt Looker has riders on the net. Sgt Merrick, Sgt Mellow and Pte Crash have found the two guns that shoot every transport down, and they're out of charges. Plant one on each and get clear.
+- **The 100th Clone Company, Umbara: get Ante out.** The droids have Pte Ante in a cell and Sgt Deuce is going in for him. Lt. Rook isn't asking if he can come. He fights beside you for the first time, as an ARC with all four of his perks. Commando droids stand guard there.
+- **The 50th Saberjowl, Utapau: take down TX-19.** Cpl Starrs has made friends on the net: Sgt Mixa, Cpl Whisk and the 50th's own Pte Bell. One tactical droid runs every droid on the planet. Bring it down and the rest stop. Captain Uro comes along.
+- **Their armour, every class,** the way Casper approved each model: the 91st in dark red and grey with a pack, and Recon and Veteran paint (sergeants wear the Veteran's); the 100th in black on white with chest straps for the officers; the 50th in olive and brown, its commander with the sun visor, helmet pads and comms.
+- **The named men wear their own paint** in the fight and on the holotable: Merrick's straps, Mellow's half red helmet, Crash's cracked one, Deuce's spades, Ante's poker chips, Mixa's box and aerial, Bell's macrobinoculars, and Whisk with his RPS-6 up the side of his back and the bandolier.
+- **If the man who picked up the call has fallen,** Chime says his lines.
+- Dev menu: "Meet the 91st", "the 100th", "the 50th" for the armour alone. "Next call" and "Down beside them" go through all of them in order.
+- For other code: a row in `Beside.FIGHTS` can have a `boss` (a tactical droid by name), a `prisoner` and `first` (how many droids are there when you land). `REGS` "strict" keeps a regiment's men to the gear in its own list, whatever their rank. `Cast.ALONG_CLASS` is what a [C] fights as. `assets/models/rps6_back.scn` is the launcher (`tools/bake_rps6.gd`).
+- Checked: all five regiments from the call to the armour, lost and won, saved and loaded, an older save, the world taken some other way; all fourteen classes in each armour; 220 fights played by the computer (won about 19 in 20, one to three men down).
+- Casper's eye: everything they say, who hears which call, their ranks (Merrick, Mellow and Mixa are sergeants, Whisk a corporal, the rest privates), and what each fight is about.
+
 ## v0.93.1 (Dec 22): The medic bends his elbows
 Casper: "With the medic ability, his arms stretch out super straight can we make that look more natural."
 - **He gets close.** He used to stop up to 1.3 metres short of the man and reach for him with both arms locked. Now he steps in beside him, not in front of his rifle, and leans in until his elbows have their bend.

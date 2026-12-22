@@ -547,10 +547,10 @@ func _enter_room(intro: bool) -> void:
 		room.play_intro()
 
 
-func _play_story(path: String, then: Callable) -> void:
+func _play_story(path: String, then: Callable, stand_in := {}) -> void:
 	_after_vn = then
 	room.visible = false
-	vn.play(path)
+	vn.play(path, stand_in)
 
 
 ## A story's [holocall ...]: the command room shows through the story with
@@ -1244,7 +1244,7 @@ func _side_poll() -> void:
 	_play_story(path, func():
 		SideStories.after_story(what)
 		Game.queue_save()
-		_enter_room(false))
+		_enter_room(false), Beside.stand_in(what))
 
 
 ## RELIEVE (v0.52, beside.gd since v0.89): a detachment lands beside a

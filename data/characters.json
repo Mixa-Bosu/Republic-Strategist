@@ -30,5 +30,13 @@
 	"plasma": {"name": "Pte Plasma", "color": "#ff7070"},
 	"hatch": {"name": "Sgt Hatch", "color": "#c79a78"},
 	"tread": {"name": "Cpl Tread", "color": "#c79a78"},
-	"gauge": {"name": "Pte Gauge", "color": "#c79a78"}
+	"gauge": {"name": "Pte Gauge", "color": "#c79a78"},
+	"merrick": {"name": "Sgt Merrick", "color": "#d6544f"},
+	"mellow": {"name": "Sgt Mellow", "color": "#d6544f"},
+	"crash": {"name": "Pte Crash", "color": "#d6544f"},
+	"deuce": {"name": "Sgt Deuce", "color": "#c9ced6"},
+	"ante": {"name": "Pte Ante", "color": "#c9ced6"},
+	"mixa": {"name": "Sgt Mixa", "color": "#a9b45c"},
+	"whisk": {"name": "Cpl Whisk", "color": "#a9b45c"},
+	"bell50": {"name": "Pte Bell", "color": "#a9b45c"}
 }
