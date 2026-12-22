@@ -108,10 +108,21 @@ static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> f
 		# is {c: centre, half: half size, level}, eased into the hills.
 		for p in noise.get_meta("pads"):
 			var q := Vector2(absf(x - p.c.x), absf(z - p.c.y)) - Vector2(p.half)
-			var w := 1.0 - smoothstep(0.0, 5.0, maxf(q.x, q.y))
+			var w := 1.0 - smoothstep(0.0, float(p.get("ease", 5.0)), maxf(q.x, q.y))
 			if w > 0.0:
 				h = lerpf(h, float(p.level), w)
+	# The hills men fight from on a mission's field (v0.70, FieldMap).
+	if noise.has_meta("mounds"):
+		h += mound(noise, x, z) * FieldMap.HILL_UP
 	return h
+
+
+## How far up a hill of the field this spot lies: 0 on the flat, 1 on top.
+static func mound(noise: FastNoiseLite, x: float, z: float) -> float:
+	var up := 0.0
+	for m in noise.get_meta("mounds", []):
+		up = maxf(up, FieldMap.rise(m, Vector2(x, z)))
+	return up
 
 
 ## key: the biome (BIOMES), which picks the ground textures (GROUND).
@@ -142,6 +153,9 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 				var pw := smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.12, pn)
 				var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
 				var hills := smoothstep(1.05, 2.0, d) * float(g.get("hills", 0.7)) * float(noise.get_meta("hills", 1.0))
+				# The slopes of a hill on the field show some rock too.
+				var up := mound(noise, x, z)
+				hills = maxf(hills, up * (1.0 - up) * 1.7 * float(g.get("hills", 0.7)))
 				hills = clampf(hills + (tint.get_noise_2d(z * 1.7, x * 1.7)) * 0.25 * hills, 0.0, 1.0)
 				st.set_color(Color(lerpf(0.86, 1.08, t), pw, hills))
 			else:

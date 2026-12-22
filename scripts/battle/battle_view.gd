@@ -33,7 +33,9 @@ var _deck := {}               # part 6: door leaves, marks and pod lamps of a sh
 var _door_open := []
 var _field_doors := []        # compound doors on an open field: {left, right, lamp, across_x}
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
-var _compound_rect := Rect2i()   # the droid compound's tiles (v0.44: barricades around it)
+var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
+var _decks: Array = []           # raised platforms in metres (_plan_decks)
+var goals: MissionView           # what the mission put on the field (v0.70), or null
 var _compound_cells := {}     # v0.44.1: its plan (tile -> char; blank tiles are open field)
 var _mast_at := Vector2i(-1, -1)   # the wall corner the comms mast stands on
 var _outpost := []            # v0.44: fort buildings planned around the field (see _plan_outpost)
@@ -125,8 +127,12 @@ func _clear() -> void:
 	_field_doors = []
 	_props = []
 	_outpost = []
-	_compound_rect = Rect2i()
+	_rects = []
+	_decks = []
 	_compound_cells = {}
+	if goals != null and is_instance_valid(goals):
+		goals.queue_free()
+	goals = null
 	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
@@ -173,7 +179,13 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_noise.set_meta("indoor", true)
 	elif MapLand.paved(_world):
 		_noise.set_meta("hills", 0.0)     # a city square, a platform over the sea
-	_compound_rect = compound.get("rect", Rect2i()) if not compound.is_empty() else Rect2i()
+	_rects = compound.get("rects", [compound.get("rect", Rect2i())]) if not compound.is_empty() else []
+	var mission: Mission = rules.mission if rules != null else null
+	if mission != null and not (mission.map.mounds as Array).is_empty():
+		_noise.set_meta("mounds", mission.map.mounds)
+	_decks = []
+	if mission != null:
+		_plan_decks(mission.map.decks)
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
 	# Where the gunship lands the detachment (v0.47): beside the field, level
 	# with their places. Nothing is built or grown on that ground.
@@ -228,6 +240,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	var prop_at := {}
 	for p in props:
 		prop_at[p.cell] = true
+	if mission != null:
+		for g in mission.guns:
+			for c in FieldMap._cells(g.rect):
+				prop_at[c] = true
 	_prop_cells = prop_at
 	for x in cols:
 		for y in rows:
@@ -270,6 +286,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_compound_mast(built)
 	for p in props:
 		_props.append(_make_prop(p))
+	_build_decks()
+	if mission != null:
+		goals = MissionView.new()
+		add_child(goals)
+		goals.build(self, mission)
 	for u in units:
 		_add_unit(u)
 	for u in units:
@@ -279,6 +300,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			DroidWreck.cut(_units[u.t.uid].rig)
 
 	_cam_target = Vector3(-2.5, 0, 1.0)     # (the squad pane stands on the left)
+	if mission != null:
+		# A big field: start on your own men, and let the camera go to its ends.
+		_cam_target = cell_pos(mission.map.start[0]) + Vector3(4.0, 0, 0)
+		_cam_target.y = 0.0
+		_pan = Vector2(cols, rows) * CELL * 0.5 + Vector2(3.0, 3.0)
 	_cam_yaw = 0.0
 	_cam_pitch = 58.0
 	_cam_dist = 28.0
@@ -327,7 +353,8 @@ func skip_landing() -> void:
 
 ## Can a clone run across this tile on his way in from the gunship?
 func _run_free(c: Vector2i) -> bool:
-	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(_grid[c.x][c.y]) == 0 and not _prop_cells.has(c)
+	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(_grid[c.x][c.y]) == 0 and not _prop_cells.has(c) \
+		and not (rules != null and (rules.decks.has(c) or rules.ramps.has(c)))
 
 
 ## Level the ground the gunship hovers over and the detachment runs across.
@@ -445,7 +472,7 @@ func escape(u: Dictionary) -> float:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty():
 		return 0.0
-	_float_text(v.node.position + Vector3(0, 2.4, 0), "POD AWAY", Color("ff6060"))
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "Pod away", Color("ff6060"))
 	_blast(v.node.position + Vector3(0, 0.6, 0), Color("ffb347"))
 	v.node.visible = false
 	return 1.0
@@ -835,9 +862,9 @@ func _fort_tint() -> Color:
 
 ## Within three tiles of the droid compound (and not inside it).
 func _near_compound(c: Vector2i) -> bool:
-	if _compound_rect.size == Vector2i.ZERO or c.x < 0:
+	if c.x < 0 or _compound_cells.has(c):
 		return false
-	return _compound_rect.grow(3).has_point(c) and not _compound_cells.has(c)
+	return _rects.any(func(q: Rect2i): return q.grow(3 if _rects.size() < 2 else 2).has_point(c))
 
 
 ## Half cover by a compound: one of Fort Sunfire's barricades, about waist
@@ -1041,9 +1068,9 @@ func _compound_mast(_cells: Dictionary) -> void:
 
 ## The far-most wall corner of the compound's outline (where the mast goes).
 func _mast_cell(cells: Dictionary) -> Vector2i:
-	if _compound_rect.size == Vector2i.ZERO or not EnvProps.has_prop("pylon"):
+	if _rects.is_empty() or not EnvProps.has_prop("pylon"):
 		return Vector2i(-1, -1)
-	var r := _compound_rect
+	var r: Rect2i = _rects[0]
 	var best := Vector2i(-1, -1)
 	for c in [r.position, Vector2i(r.end.x - 1, r.position.y), Vector2i(r.position.x, r.end.y - 1), r.end - Vector2i.ONE]:
 		if String(cells.get(c, "")) == "#" and (best.x < 0 or c.y < best.y):
@@ -1054,9 +1081,98 @@ func _mast_cell(cells: Dictionary) -> Vector2i:
 ## v0.44.1: the ground under the compound is levelled (the same pads as the
 ## fort buildings around the field), so its floors and walls sit flat.
 func _level_compound() -> void:
-	if _compound_rect.size == Vector2i.ZERO:
+	for r in _rects:
+		if (r as Rect2i).size != Vector2i.ZERO:
+			_level_rect(r)
+
+
+## The platforms of a mission's field (FieldMap.decks), in metres: the ground
+## is levelled under each, and ground_height knows their tops and ramps.
+func _plan_decks(list: Array) -> void:
+	for d in list:
+		var top := _metres(d.top)
+		var all := top
+		var out := {"top": top, "ramps": [], "tiles": d}
+		for r in d.ramps:
+			var q := _metres(r.rect)
+			var way := Vector2(r.way)
+			all = all.merge(q)
+			out.ramps.append({"rect": q, "way": way, "long": absf(way.x) * q.size.x + absf(way.y) * q.size.y,
+				"foot": q.get_center() - way * (q.size * 0.5)})
+		out.all = all
+		var mid := top.get_center()
+		out.level = Terrain.height(_noise, mid.x, mid.y, _flat)
+		var pads: Array = _noise.get_meta("pads", [])
+		pads.append({"c": all.get_center(), "half": all.size * 0.5 + Vector2(0.5, 0.5), "level": out.level, "ease": 2.4})
+		_noise.set_meta("pads", pads)
+		_decks.append(out)
+
+
+## A rect of tiles on the ground, in metres (x, z).
+func _metres(r: Rect2i) -> Rect2:
+	return Rect2((Vector2(r.position) - Vector2(cols, rows) * 0.5) * CELL, Vector2(r.size) * CELL)
+
+
+## Builds them: panelled sides with a lip and corner posts, plates on top,
+## ramps with ridges, and a line of lamps under the edge.
+func _build_decks() -> void:
+	if _decks.is_empty():
 		return
-	var r := _compound_rect
+	var tint := _fort_tint()
+	var fort := EnvProps.has_prop("fort")
+	var wall_mat: Material = EnvProps.fort_paint(tint) if fort else Models.mat(WALL_COL, 0.35, 0.62)
+	var trim_mat: Material = EnvProps.fort_paint(tint.darkened(0.3)) if fort else Models.mat(WALL_COL.darkened(0.3), 0.4, 0.6)
+	var floor_mat: Material = EnvProps.fort_paint(tint.darkened(0.42)) if fort else Models.mat(WALL_COL.darkened(0.5), 0.3, 0.7)
+	var band_mat := Models.mat(Color("4a4740"), 0.45, 0.5)
+	var lamp_mat := Models.glow(Color("9fd8ff"), 0.95)
+	lamp_mat.emission_energy_multiplier = 2.0
+	var bt := _Batch.new()
+	var up := FieldMap.HILL_UP
+	for d in _decks:
+		var t: Rect2 = d.top
+		var y: float = d.level
+		var c := Vector3(t.get_center().x, y, t.get_center().y)
+		var sx := t.size.x
+		var sz := t.size.y
+		bt.box(wall_mat, c + Vector3(0, up * 0.5 - 0.2, 0), Vector3(sx - 0.24, up + 0.28, sz - 0.24))
+		bt.box(trim_mat, c + Vector3(0, 0.06, 0), Vector3(sx + 0.06, 0.3, sz + 0.06))
+		bt.box(trim_mat, c + Vector3(0, up - 0.12, 0), Vector3(sx, 0.2, sz))
+		for q in FieldMap._cells(d.tiles.top):
+			var p := cell_pos(q)
+			bt.box(floor_mat, Vector3(p.x, y + up - 0.02, p.z), Vector3(CELL - 0.05, 0.05, CELL - 0.05))
+		# Ribs down the sides and lamps under the lip.
+		for q in FieldMap._cells(d.tiles.top):
+			for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if (d.tiles.top as Rect2i).has_point(q + way) or rules.ramps.has(q + way):
+					continue
+				var p := cell_pos(q)
+				var o := Vector3(way.x, 0, way.y)
+				var along := Vector3(absf(way.y), 0, absf(way.x))
+				var face := Vector3(p.x, y, p.z) + o * (CELL * 0.5 - 0.1)
+				for s in [-0.5, 0.5]:
+					bt.box(trim_mat, face + along * CELL * s + Vector3(0, up * 0.5 - 0.1, 0), along * 0.2 + o.abs() * 0.24 + Vector3(0, up - 0.2, 0))
+				bt.box(band_mat, face + Vector3(0, up * 0.52, 0), along * (CELL * 0.55) + o.abs() * 0.06 + Vector3(0, 0.36, 0))
+				bt.box(lamp_mat, face + o * 0.05 + Vector3(0, up - 0.28, 0), along * (CELL * 0.6) + o.abs() * 0.05 + Vector3(0, 0.05, 0))
+				# A low kerb, so the edge reads from above.
+				bt.box(trim_mat, face + Vector3(0, up + 0.07, 0), along * CELL + o.abs() * 0.18 + Vector3(0, 0.14, 0))
+		for r in d.ramps:
+			var down := Vector3(-r.way.x, 0, -r.way.y)
+			var q: Rect2 = r.rect
+			var mid := Vector3(q.get_center().x, y, q.get_center().y)
+			var wide: float = absf(r.way.y) * q.size.x + absf(r.way.x) * q.size.y
+			bt.wedge(floor_mat, mid + Vector3(0, up * 0.5, 0), Vector3(float(r.long), up, wide - 0.1), down)
+			var side := Vector3(-r.way.y, 0, r.way.x)
+			var tilt := Basis(down, Vector3.UP, down.cross(Vector3.UP)) * Basis(Vector3(0, 0, 1), -atan2(up, float(r.long)))
+			var slope := sqrt(up * up + float(r.long) * float(r.long))
+			for i in 11:
+				var k := (i + 0.5) / 11.0
+				bt.turned(trim_mat, Vector3(r.foot.x, y, r.foot.y) - down * float(r.long) * k + Vector3(0, up * k + 0.01, 0), Vector3(0.07, 0.05, wide - 0.3), tilt)
+			for s in [-1.0, 1.0]:
+				bt.turned(trim_mat, mid + side * s * (wide * 0.5 - 0.06) + Vector3(0, up * 0.5 + 0.03, 0), Vector3(slope, 0.16, 0.14), tilt)
+	bt.commit(_scenery)
+
+
+func _level_rect(r: Rect2i) -> void:
 	var lo := Vector2((r.position.x - (cols - 1) / 2.0) * CELL, (r.position.y - (rows - 1) / 2.0) * CELL)
 	var hi := Vector2((r.end.x - 1 - (cols - 1) / 2.0) * CELL, (r.end.y - 1 - (rows - 1) / 2.0) * CELL)
 	var mid := (lo + hi) / 2.0
@@ -1064,7 +1180,10 @@ func _level_compound() -> void:
 	for q in [mid, lo, hi, Vector2(lo.x, hi.y), Vector2(hi.x, lo.y)]:
 		sum += Terrain.height(_noise, q.x, q.y, _flat)
 	var pads: Array = _noise.get_meta("pads", [])
-	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0})
+	# (With several on one field the ground eases back sooner, or one would
+	# tilt the floor of the next.)
+	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0,
+		"ease": 5.0 if _rects.size() < 2 else 2.4})
 	_noise.set_meta("pads", pads)
 
 
@@ -1211,10 +1330,12 @@ func _add_unit(u: Dictionary) -> void:
 	var droid: bool = u.t.get("droid", false)
 	var team: Color = Game.FACTION_COLOR[u.side]
 	var rig: Node3D
-	if u.t.get("turret", false):
+	if u.t.get("relay", false):
+		rig = MissionView.RelayRig.new()
+	elif u.t.get("turret", false):
 		rig = TurretRig.new()
 	else:
-		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t))
+		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t), not u.get("unarmed", false))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 		# Officers carry a DC-17 and move with the pistol pack (v0.53).
@@ -1255,7 +1376,17 @@ static func _ring_of(side: String) -> Color:
 # ================================================================ coordinates
 
 func ground_height(x: float, z: float) -> float:
-	return Terrain.height(_noise, x, z, _flat) if _noise else 0.0
+	if _noise == null:
+		return 0.0
+	for d in _decks:
+		if (d.all as Rect2).has_point(Vector2(x, z)):
+			if (d.top as Rect2).has_point(Vector2(x, z)):
+				return float(d.level) + FieldMap.HILL_UP
+			for r in d.ramps:
+				if (r.rect as Rect2).has_point(Vector2(x, z)):
+					var up: float = Vector2(x - r.foot.x, z - r.foot.y).dot(r.way) / float(r.long)
+					return float(d.level) + FieldMap.HILL_UP * clampf(up, 0.0, 1.0)
+	return Terrain.height(_noise, x, z, _flat)
 
 
 func cell_pos(c: Vector2i) -> Vector3:
@@ -1386,6 +1517,12 @@ func free_at(p: Vector3, r: float, who: Dictionary) -> bool:
 				if Vector2(maxf(0.0, d.x - half), maxf(0.0, d.y - half)).length() < r:
 					return false
 			elif d.length() < 0.66 + r:
+				return false
+	# And not over the edge of a platform.
+	if rules != null and not rules.decks.is_empty():
+		var here := cell_pos(c)
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if (p.x - here.x) * d.x + (p.z - here.z) * d.y > CELL * 0.5 - r and not rules.can_step(c, c + d):
 				return false
 	for uid in _units:
 		var v: Dictionary = _units[uid]
@@ -1529,7 +1666,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			tw.tween_interval(plan.gap)
 	tw.tween_interval(plan.fly)
 	tw.tween_callback(func():
-		var txt := ("STUNNED" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
+		var txt := ("Stunned" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
 		if crit and hit:
 			txt = "CRIT -%d" % dmg
 		_float_text(tv.node.position + Vector3(0, 1.9, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
@@ -1696,6 +1833,71 @@ func tend(u: Dictionary, down: Dictionary) -> float:
 	return t + 1.1
 
 
+## What the mission marks on the field (Mission.marks), its charges, its
+## cannons and the gunship at the end: MissionView draws them.
+func set_goals(list: Array) -> void:
+	if goals != null:
+		goals.set_goals(list)
+
+
+func set_charge(i: int, on: bool) -> void:
+	goals.set_charge(i, on)
+
+
+func blow_gun(i: int, hits: Array) -> float:
+	return goals.blow(i, hits)
+
+
+func breach(i: int, by: Dictionary) -> void:
+	goals.breach(_field_doors[i], cell_pos(by.cell))
+
+
+func pick_up() -> float:
+	return goals.pick_up() if goals != null else 0.0
+
+
+## A droid that joins the fight walks in from off the field, `from`.
+func arrive(u: Dictionary, from: Vector2i, delay := 0.0) -> float:
+	_add_unit(u)
+	var v: Dictionary = _units[u.t.uid]
+	(v.node as Node3D).position = cell_pos(from)
+	var f := fighter(u)
+	if f == null:
+		(v.node as Node3D).position = cell_pos(u.cell)
+		return 0.0
+	if delay <= 0.4:
+		look_at_place(cell_pos(u.cell), 19.0, 44.0)
+	f.place()
+	var way := []
+	var step := Vector2i(signi(u.cell.x - from.x), signi(u.cell.y - from.y))
+	var c := from + step
+	while c != u.cell and way.size() < 6:
+		way.append(c)
+		c += step
+	way.append(u.cell)
+	return delay + f.move(way, delay)
+
+
+## The camera goes and looks at a place (a charge going off, droids coming
+## in), no further off than `near` and no steeper than `steep` if you say so.
+func look_at_place(p: Vector3, near := 0.0, steep := 0.0) -> void:
+	if landing() or aim.active():
+		return
+	_follow = {}
+	var to := Vector3(clampf(p.x, -_pan.x, _pan.x), 0.0, clampf(p.z, -_pan.y, _pan.y))
+	var tw := _tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var d0 := _cam_dist
+	var p0 := _cam_pitch
+	var d1 := minf(d0, near) if near > 0.0 else d0
+	var p1 := minf(p0, steep) if steep > 0.0 else p0
+	var from := _cam_target
+	tw.tween_method(func(k: float):
+		_cam_target = from.lerp(to, k)
+		_cam_dist = lerpf(d0, d1, k)
+		_cam_pitch = lerpf(p0, p1, k)
+		_update_camera(), 0.0, 1.0, 0.7)
+
+
 ## At a door's lock, a terminal, a locker: he turns to it and works it.
 func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 	var f := fighter(u)
@@ -1704,7 +1906,7 @@ func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 		return 0.4
 	var way := (cell_pos(c) - (_units[u.t.uid].node as Node3D).position) * Vector3(1, 0, 1)
 	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
-	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off"] else 0.45
+	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant"] else 0.45
 	var t := f.work(at, long)
 	if act in ["slice", "turret_turn"]:
 		after(t + 0.2, func(): fx.crackle(at, 5, 0.3))
@@ -2063,6 +2265,9 @@ func _quad(im: ImmediateMesh, c: Vector2i, half: float, col: Color) -> void:
 	var p := cell_pos(c) + Vector3(0, 0.08, 0)
 	var h := CELL * half
 	var corners := [p + Vector3(-h, 0, -h), p + Vector3(h, 0, -h), p + Vector3(h, 0, h), p + Vector3(-h, 0, h)]
+	if _sloped(c):
+		for i in 4:
+			corners[i].y = ground_height(corners[i].x, corners[i].z) + 0.08
 	for i in [0, 1, 2, 0, 2, 3]:
 		im.surface_set_color(col)
 		im.surface_add_vertex(corners[i])
@@ -2093,7 +2298,17 @@ func _edge(im: ImmediateMesh, c: Vector2i, d: Vector2i, col: Color) -> void:
 	var h := CELL * 0.5
 	var mid := p + Vector3(d.x, 0, d.y) * (h - 0.05)
 	var along := Vector3(-d.y, 0, d.x) * h
-	_strip(im, mid - along, mid + along, 0.09, col)
+	var a := mid - along
+	var b := mid + along
+	if _sloped(c):
+		a.y = ground_height(a.x, a.z)
+		b.y = ground_height(b.x, b.z)
+	_strip(im, a, b, 0.09, col)
+
+
+## Does this tile lie on the side of a hill (its marks have to lean with it)?
+func _sloped(c: Vector2i) -> bool:
+	return rules != null and rules.lift.has(c)
 
 
 func _ring(im: ImmediateMesh, at: Vector3, r: float, col: Color) -> int:
@@ -2403,7 +2618,7 @@ func set_side(u: Dictionary, side: String) -> void:
 	if v.is_empty():
 		return
 	v.team = _ring_of(side)
-	_float_text(v.node.position + Vector3(0, 2.4, 0), "OURS NOW", Color("6fd0ff"))
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "Ours now", Color("6fd0ff"))
 	if v.rig is TurretRig:
 		(v.rig as TurretRig).set_eye(Color("6fd0ff"))
 
@@ -2621,6 +2836,15 @@ class _Batch:
 		var bs := Basis(out, Vector3.UP, out.cross(Vector3.UP))
 		_st(mat).append_from(_meshes[key], 0, Transform3D(bs, at))
 
+	## A box turned any way.
+	func turned(mat: Material, at: Vector3, size: Vector3, way: Basis) -> void:
+		var key := "b%s" % size
+		if not _meshes.has(key):
+			var b := BoxMesh.new()
+			b.size = size
+			_meshes[key] = b
+		_st(mat).append_from(_meshes[key], 0, Transform3D(way, at))
+
 	## A pipe lying along x (ax) or z.
 	func pipe(mat: Material, at: Vector3, length: float, r: float, ax: bool) -> void:
 		var key := "p%s_%s" % [length, r]
@@ -2742,6 +2966,8 @@ func _set_field_doors(open: Array, states: Array) -> void:
 		if d.open == open[i]:
 			continue
 		d.open = open[i]
+		if d.get("blown", false):
+			continue             # its leaves lie on the floor (MissionView.breach)
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		if d.has("slide"):
 			tw.tween_property(d.left, "position:x", float(d.rest_l) - (float(d.slide) if open[i] else 0.0), 0.3)
@@ -2789,7 +3015,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 				screen.position = Vector3(0, 1.1, 0.33)
 				screen.name = "Screen"
 				root.add_child(screen)
-			tag = "COMPUTER CORE" if String(p.get("term", "")) == "core" else "TERMINAL"
+			tag = "Computer core" if String(p.get("term", "")) == "core" else "Terminal"
 		"locker":
 			var k := EnvProps.kit("Prop_Chest")
 			if k != null:
@@ -2799,7 +3025,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 				var b2 := _box(Vector3(1.1, 0.9, 0.7), Models.mat(Color("5b5446"), 0.4, 0.6))
 				b2.position.y = 0.45
 				root.add_child(b2)
-			tag = "LOCKER"
+			tag = "Locker"
 			col = Color("ffd166")
 		"captive":
 			var rig := TrooperRig.create(UNIT_HEIGHT, Game.FACTION_COLOR[Game.REPUBLIC], TrooperRig.look_for(p.t), false)
@@ -2821,7 +3047,7 @@ func _make_prop(p: Dictionary) -> Node3D:
 			cell.position.y = 1.1
 			cell.name = "Cell"
 			root.add_child(cell)
-			tag = "PRISONER"
+			tag = "Prisoner"
 			col = Color("7dff9a")
 	var l := Label3D.new()
 	l.text = tag
@@ -2866,7 +3092,7 @@ func free_captive(i: int, u: Dictionary) -> void:
 	_add_unit(u)
 	var v: Dictionary = _units[u.t.uid]
 	v.node.rotation.y = PI / 2
-	_float_text(v.node.position + Vector3(0, 2.4, 0), "FREED", Color("7dff9a"))
+	_float_text(v.node.position + Vector3(0, 2.4, 0), "Freed", Color("7dff9a"))
 	grunt(u, "relief", 0.0, 0.3)
 
 

@@ -44,6 +44,10 @@ static func paint(on: CanvasItem, r: Rect2, hp: int, of: int, col: Color) -> voi
 	on.draw_colored_polygon(track, Color(0.01, 0.07, 0.13, 0.82))
 	var inner := Rect2(r.position + Vector2(pad + 1.0, pad), Vector2(r.size.x - lean - pad * 2.0 - 2.0, r.size.y - pad * 2.0))
 	var gap := 2.5 if r.size.y >= 12.0 else 1.5
+	# Something with a lot of health (the relay): fewer cells, each worth more.
+	while of > 1 and (inner.size.x + gap) / of - gap < 2.0:
+		hp = ceili(hp / 2.0)
+		of = ceili(of / 2.0)
 	var w := (inner.size.x + gap) / of - gap
 	var slant := inner.size.y * 0.38
 	for i in of:

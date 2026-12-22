@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.70 (Dec 22): Missions, and battlefields two and a half times the size
+Casper's pick for the ground battles: "Bigger maps and missions".
+- **Every ground fight is about something**, and the landing screen says what before anyone goes down. The box at the top left keeps count of it.
+  - Attacking a world: **Blow the cannons** (a charge on both flak cannons, and be gone when it blows), **Rescue the prisoner** (open the cell, get him back to the gunship), **Hold the landing zone** (seven rounds, and the droids keep coming), **Take the general** (he drops, the droids shut off) or **Clear them out**.
+  - Defending one: **Protect the relay** (the droids are after it, not you), **Escort the scientist** (no weapon, the length of the field) or **Clear them out**.
+  - Lose what it was about and the fight is lost, but the men still get out. Winning pays a little on top. The same mission never comes twice in a row, and the first fight of a campaign is the plain one.
+- **Bigger fields:** 18 by 12 to 22 by 14 tiles (it was 14 by 9), with two or three droid buildings and cover in groups that belong together.
+- **High ground:** hills you can climb from any side, and platforms with ramps on paved worlds (some elsewhere). +15 aim at anyone below, and a man up there sees over what lies on the ground.
+- **Droids on guard:** when you come to them, they stand at their posts until one sees you, hears a shot close by or is hit, and then his whole group comes. A charge or a blown door wakes everyone. They pull charges off again if you let them.
+- **To look at:** the cannons fire at the fleet overhead, go up in a fireball and burn with a column of smoke for the rest of the fight. A blown cell door comes off its rails. Droids walk in from the edge of the field with the camera on them. The gunship comes down for the prisoner or the scientist and takes them away.
+- **Words over people's heads** ("Overwatch", "Marked", "Spotted us") are no longer in capitals.
+- The developer menu's test battle has a Mission button.
+- For other code: `scripts/battle/mission.gd` (what each mission is, wins and loses by), `field_map.gd` (lays the field out), `mission_view.gd` (what a mission puts on it). `Mission.for_world(pid)` says what the fight at a world will be, `Mission.force` picks one for tests.
+- Checked: about 1,900 fights without pictures to even the missions out and see that none gets stuck, all seven played through with the camera, the landing in each kind of field (everyone on his tile), the opening's fight, boarding, bleeding out (17 checks), and a battle from the hub and back.
+- Casper's eye: are seven rounds of holding too long? Is the +15 for high ground enough to bother climbing?
+
 ## v0.69.3 (Dec 22): No more Jedi
 Casper: "we arent using a jedi in this game", "take out the jedi model".
 - **Gone:** the blocky Jedi, the lightsaber and its swings, Force Push, the two Jedi ranks, and the Council lending you one when a general falls. A fallen general still pays his bounty.

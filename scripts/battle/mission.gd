@@ -1,0 +1,816 @@
+class_name Mission
+extends RefCounted
+## What a ground battle is about (Casper, Dec 22: he picked "Bigger maps and
+## missions": "New reasons to fight, not only clearing droids"). battle.gd
+## makes one for every fight on a planet and asks it, step by step:
+##   spec()          the map it wants (FieldMap)
+##   set_up()        the people and machines it adds
+##   new_round()     before your turn: charges go off, the clock runs
+##   droids_done()   after theirs: who holds the zone, who walks in
+##   options(u)      what a man next to its things can do (Interact)
+##   act(u)          what a unit on its own does about it (droids, and your
+##                   men in auto-resolve); pull(u) and taste(u, c) steer the rest
+##   result()        who has won, or "" while it goes on
+##   goal_state()    what the goal pane shows
+## Aboard ships, in the tutorial, against boarders and in the relief of the
+## 496th there is no mission: battle.mission is null and nothing here runs.
+
+const REP := "republic"      # Game.REPUBLIC and Game.CIS (checked in _init)
+const CIS := "cis"
+
+## attack / defend: whose world it is fought on. "guards": the droids stand
+## at their posts until they see, hear or are shot at. pay: what winning adds.
+const KINDS := {
+	"clear": {"title": "Clear them out", "on": ["attack", "defend"], "odds": 2,
+		"cols": 18, "rows": 12, "sites": [{"x": [0.35, 1.0]}, {"x": [0.25, 0.8]}], "hills": 2, "posts": 4,
+		"brief": "Destroy every droid on the field.",
+		"won": "The field is clear. Every droid is scrap.", "lost": "We've lost this one, Commander.", "pay": {}},
+	"cannon": {"title": "Blow the cannons", "on": ["attack"], "odds": 3, "guards": true,
+		"cols": 22, "rows": 14, "sites": [{"x": [0.55, 1.0], "plans": ["guard_post", "depot", "command_post", "holding_block"]}, {"x": [0.2, 0.6]}],
+		"hills": 3, "posts": 5, "guns": 2, "guard": "guns",
+		"brief": "Plant a charge on both of their cannons, then get clear before it blows.",
+		"won": "Both cannons are gone! Pull back to the gunships.", "lost": "The cannons are still firing. We're pulling out.",
+		"pay": {"credits": 120}},
+	"rescue": {"title": "Rescue the prisoner", "on": ["attack"], "odds": 3, "guards": true,
+		"cols": 21, "rows": 13, "sites": [{"x": [0.6, 1.0], "plans": ["holding_block", "command_post", "strongroom", "depot"]}, {"x": [0.2, 0.6]}],
+		"hills": 3, "posts": 5, "guard": "site", "zone": "left",
+		"brief": "Open the cell, then get him back to the gunship alive.",
+		"won": "He's aboard! Everyone out.", "lost": "We've lost the prisoner. Break contact.", "pay": {"credits": 60}},
+	"hold": {"title": "Hold the landing zone", "on": ["attack"], "odds": 3,
+		"cols": 19, "rows": 14, "sites": [{"x": [0.6, 1.0]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "start", "start": "zone",
+		"brief": "Keep the droids out of the landing zone until the next gunship is down.",
+		"won": "The next gunship is down. The landing zone is ours!", "lost": "They've taken the landing zone. Fall back!",
+		"pay": {"supplies": 40}},
+	"general": {"title": "Take the general", "on": ["attack"], "odds": 0, "guards": true,
+		"cols": 20, "rows": 13, "sites": [{"x": [0.62, 1.0], "plans": ["command_post", "barracks", "strongroom", "relay_L"]}, {"x": [0.2, 0.62]}],
+		"hills": 2, "posts": 4, "guard": "site",
+		"brief": "Bring their general down and the droids shut off.",
+		"won": "The general is down! The droids are shutting off.", "lost": "The general is still standing. We're pulling out.", "pay": {}},
+	"relay": {"title": "Protect the relay", "on": ["defend"], "odds": 3,
+		"cols": 18, "rows": 13, "sites": [{"x": [0.45, 0.95]}, {"x": [0.4, 1.0]}], "hills": 2, "posts": 3, "relay": true,
+		"brief": "The droids are after the relay, not you. Keep it standing.",
+		"won": "The relay is still up. Good work, all of you.", "lost": "The relay is down. We can't hold here.", "pay": {"credits": 80}},
+	"escort": {"title": "Escort the scientist", "on": ["defend"], "odds": 3, "guards": true,
+		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
+		"brief": "Walk the scientist across to the gunship. No weapon, and the droids know it.",
+		"won": "The scientist is aboard. Let's go!", "lost": "We've lost the scientist. Fall back.", "pay": {"credits": 80, "supplies": 20}},
+}
+const HOLD_ROUNDS := 7        # how long the landing zone has to be held
+const SLIP := 2               # rounds in a row the droids may have more men in it
+const BLAST := 2              # tiles round a cannon the charge reaches
+const BLAST_DMG := 4
+const RELAY_HP := 28
+const VIP_HP := 9
+const LOUD_BY := 5            # the round their alarm goes off by itself
+const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Sena Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ilse Doran"]
+
+static var force := ""       # the dev menu and tests: always this kind (test battles only)
+
+var kind := "clear"
+var info := {}
+var b: Node                  # battle.gd
+var attacking := true
+var guards := false          # droids stand at posts until something wakes them
+var map := {}                # FieldMap.make()
+var zone := Rect2i()
+var guns: Array = []         # [{rect, name, set (the round the charge was set, or -1), blown}]
+var vip := {}                # the prisoner (once free) or the scientist
+var relay := {}              # the relay (a unit that never acts)
+var boss := {}
+var held := 0
+var slip := 0
+var loud := false
+var waves: Array = []        # [{at (round), n, side}]
+var waiting: Array = []      # real droids that didn't fit on the field: they come first
+var strength := 8            # how many droids the world has here
+var over := ""               # set when the mission is decided
+var _made := 0
+var _start_foes := 0
+var _came := 0               # droids that have walked in since
+
+
+# ================================================================ which one
+
+## The mission for a fight at pid, picked once and remembered until the
+## fight is over (the landing screen shows it before you go down).
+static func for_world(pid: String) -> String:
+	if not Game.planets.has(pid):
+		return "clear"
+	var p: Dictionary = Game.planets[pid]
+	var side := "defend" if p.owner == Game.REPUBLIC else "attack"
+	var has_boss := false
+	# The Hutts send enforcers, not an army with a plan: that one is a brawl.
+	if not Game.enemies_at(pid).is_empty() and Game.enemies_at(pid).all(func(a): return a.faction == Game.HUTT):
+		p.mission = "clear"
+		return "clear"
+	for a in Game.enemies_at(pid):
+		for sq in a.squads:
+			for t in sq.troopers:
+				has_boss = has_boss or t.get("boss", false)
+	var was := String(p.get("mission", ""))
+	if KINDS.has(was) and side in KINDS[was].on and (was == "general") == (has_boss and side == "attack"):
+		return was
+	var last: Array = Game.flags.get("missions", [])
+	var kind := pick(side, has_boss, last)
+	p.mission = kind
+	return kind
+
+
+static func pick(side: String, has_boss: bool, last: Array) -> String:
+	if has_boss and side == "attack":
+		return "general"
+	# The very first one is the plain fight.
+	if last.is_empty():
+		return "clear"
+	var pool := []
+	for k in KINDS:
+		if not side in KINDS[k].on:
+			continue
+		# Not the same as last time, and seldom the one before that.
+		var n := int(KINDS[k].odds) * 2
+		if k == String(last[-1]):
+			n = 0
+		elif last.size() > 1 and k == String(last[-2]):
+			n = 1
+		for i in n:
+			pool.append(k)
+	return pool[randi() % pool.size()] if not pool.is_empty() else "clear"
+
+
+## The fight at pid is over: remember what it was, and pick anew next time.
+static func done_at(pid: String) -> void:
+	if not Game.planets.has(pid) or not Game.planets[pid].has("mission"):
+		return
+	var last: Array = Game.flags.get("missions", [])
+	last.append(String(Game.planets[pid].mission))
+	Game.flags["missions"] = last.slice(-3)
+	Game.planets[pid].erase("mission")
+
+
+func _init(k: String, battle: Node, attack: bool) -> void:
+	kind = k if KINDS.has(k) else "clear"
+	info = KINDS[kind]
+	b = battle
+	attacking = attack
+	guards = bool(info.get("guards", false)) or (kind == "clear" and attack)
+
+
+func spec() -> Dictionary:
+	var s: Dictionary = info.duplicate(true)
+	s.paved = MapLand.paved(Terrain.biome_key(b.planet_id))
+	# Now and then a field with one building instead of two.
+	if kind == "clear" and randf() < 0.35:
+		s.sites = [s.sites[0]]
+	return s
+
+
+# ================================================================ setting up
+
+## How many of n droids stand on the field when it starts.
+func first(n: int) -> int:
+	strength = n
+	var top: int = b.MAX_DEPLOY
+	match kind:
+		"hold":
+			return clampi(ceili(n * 0.5), mini(n, 2), top - 2)
+		"clear", "general":
+			return mini(n, top + 2)
+	return mini(n, top)
+
+
+## Everything is placed: add what the mission brings, and plan who comes later.
+func set_up() -> void:
+	zone = map.get("zone", Rect2i())
+	for r in map.get("guns", []):
+		guns.append({"rect": r, "name": "Cannon %d" % (guns.size() + 1), "set": -1, "blown": false})
+	_start_foes = b.fighters(CIS).size()
+	var w := clampi(roundi(strength / 4.0), 1, 3)
+	match kind:
+		"hold":
+			# Nearly as many again as the world holds, a few every round.
+			var left := clampi(roundi(strength * 0.75), 4, 12)
+			for r in range(1, HOLD_ROUNDS - 1):
+				var n := ceili(left / float(HOLD_ROUNDS - 1 - r))
+				left -= n
+				waves.append({"at": r, "n": n, "side": ["right", "top", "bottom"][randi() % 3] if r > 2 else "right"})
+		"relay":
+			waves.append({"at": 2, "n": w, "side": "right"})
+			waves.append({"at": 4, "n": w, "side": ["top", "bottom"][randi() % 2]})
+			var at: Vector2i = map.relay
+			relay = b._make_unit({"name": "Relay", "rank": "private", "role": "", "droid": true, "turret": true, "relay": true, "uid": -6001}, -1, REP, at)
+			relay.merge({"thing": true, "hp": RELAY_HP, "max_hp": RELAY_HP, "ap": 0, "label": "Relay", "color": Color("6fd0ff"), "range": 0}, true)
+			b.units.append(relay)
+		"escort":
+			w = clampi(roundi(strength / 5.0), 1, 3)
+			waves.append({"at": 3, "n": w, "side": "left"})
+			waves.append({"at": 5, "n": w, "side": ["top", "bottom"][randi() % 2]})
+			_add_scientist()
+		"general":
+			for u in b.alive(CIS):
+				if u.t.get("boss", false):
+					boss = u
+			if boss.is_empty():
+				# A test battle, or he was dealt with some other way: their
+				# highest rank leads.
+				var men: Array = b.fighters(CIS)
+				if not men.is_empty():
+					boss = men[0]
+					boss.label = "★"
+					boss.hp += 4
+					boss.max_hp = boss.hp
+			if not boss.is_empty():
+				boss.home = boss.cell
+
+
+func _add_scientist() -> void:
+	var t := {"name": SCIENTISTS[randi() % SCIENTISTS.size()], "rank": "private", "role": "", "cls": "medic", "uid": -6002,
+		"ally": true, "scientist": true, "body": {"helmet": false, "back": "none"}}
+	var at := Vector2i(-1, -1)
+	for c in map.start:
+		if b.walkable(c):
+			at = c
+			break
+	if at.x < 0:
+		return
+	vip = b._make_unit(t, -1, REP, at)
+	vip.merge({"vip": true, "unarmed": true, "hp": VIP_HP, "max_hp": VIP_HP, "util": "", "uses": 0, "range": 0, "move": 4, "label": "VIP",
+		"color": Color("7dff9a"), "perks": {}, "slicer": false}, true)
+	b.units.append(vip)
+
+
+## The prisoner is loose: from here on it is about him.
+func freed(m: Dictionary) -> void:
+	if kind != "rescue":
+		return
+	vip = m
+	m.vip = true
+	m.label = "VIP"
+	m.color = Color("7dff9a")
+	m.hp = maxi(int(m.hp), 5)
+	m.max_hp = maxi(int(m.max_hp), int(m.hp))
+	alarm("They've seen the empty cell!")
+
+
+# ================================================================ alarms and more droids
+
+## The whole field wakes up, and more are on the way.
+func alarm(why := "") -> void:
+	if loud:
+		return
+	loud = true
+	var w := clampi(roundi(strength / 4.0), 1, 3)
+	var now: int = b.round_no
+	match kind:
+		"cannon":
+			for k in [1, 3, 5]:
+				waves.append({"at": now + k, "n": w, "side": ["right", "top", "bottom"][randi() % 3]})
+		"rescue":
+			# Between him and the way home, not behind him.
+			for k in [0, 2, 4]:
+				waves.append({"at": now + k, "n": w, "side": ["top", "bottom"][randi() % 2]})
+		"general":
+			waves.append({"at": now + 2, "n": w, "side": "right"})
+	for u in b.alive(CIS):
+		u.awake = true
+		u.idle = false
+	b._log_msg("[color=#ff6060]Alarm![/color] %s Every droid on the field knows we're here." % why)
+	if b.animate and b.view:
+		Sfx.play("alert", -4.0)
+
+
+## Who still has to come (the field may be empty for a moment).
+func more_coming() -> bool:
+	return waves.any(func(w): return int(w.n) > 0)
+
+
+func _pending() -> int:
+	var n := 0
+	for w in waves:
+		n += int(w.n)
+	return n
+
+
+func _next_wave() -> Dictionary:
+	for w in waves:
+		if int(w.at) <= int(b.round_no) and int(w.n) > 0:
+			return w
+	return {}
+
+
+## Droids walk in from the edge. They act from their next turn.
+func _arrive(w: Dictionary) -> float:
+	var spots := _entry(String(w.side), int(w.n))
+	var t := 0.0
+	var got := 0
+	for e in spots:
+		var p := _recruit()
+		var u: Dictionary = b._make_unit(p.t, int(p.army), CIS, e[0])
+		u.awake = true
+		u.idle = false
+		b.units.append(u)
+		got += 1
+		if b.animate and b.view:
+			t = maxf(t, b.view.arrive(u, e[1], got * 0.35))
+	w.n = 0
+	_came += got
+	if got > 0:
+		b._log_msg("[color=#ff8a6a]%d more droid%s on the field.[/color]" % [got, "" if got == 1 else "s"])
+	return t
+
+
+## The next droid to come: a real one held back, or a made-up B1.
+func _recruit() -> Dictionary:
+	if not waiting.is_empty():
+		var p: Dictionary = waiting.pop_front()
+		if b.reserves.has(p.army):
+			(b.reserves[p.army] as Array).erase(p.t)
+		return p
+	_made += 1
+	return {"t": {"name": "B1-%03d" % (500 + randi() % 400), "rank": "private", "role": "", "droid": true, "uid": -6100 - _made}, "army": -1}
+
+
+## n tiles next to each other on one side, away from your men: [[tile, the
+## tile off the field he comes from]].
+func _entry(side: String, n: int) -> Array:
+	var out_way := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP, "bottom": Vector2i.DOWN}
+	var order := [side]
+	for s in ["right", "top", "bottom", "left"]:
+		if s != side and (s != "left" or kind == "escort"):
+			order.append(s)
+	var mine: Array = b.alive(REP)
+	for s in order:
+		var free := []
+		for c in map.edges.get(s, []):
+			if b.walkable(c) and not mine.any(func(m): return Vector2(m.cell).distance_to(Vector2(c)) < 5.0):
+				free.append(c)
+		if free.size() < n:
+			continue
+		var c0: Vector2i = free[randi() % free.size()]
+		free.sort_custom(func(x, y): return Vector2(x).distance_squared_to(Vector2(c0)) < Vector2(y).distance_squared_to(Vector2(c0)))
+		var out := []
+		for i in n:
+			out.append([free[i], free[i] + out_way[s] * 2])
+		return out
+	return []
+
+
+# ================================================================ the clock
+
+## Your turn is about to start. Returns how long it takes to show.
+func new_round() -> float:
+	var t := 0.0
+	for i in guns.size():
+		if int(guns[i].set) >= 0 and not guns[i].blown:
+			t = maxf(t, _blow(i))
+	if kind == "hold":
+		held += 1
+		if held >= HOLD_ROUNDS:
+			over = REP
+	if guards and not loud and kind in ["cannon"] and int(b.round_no) >= LOUD_BY:
+		alarm("Somebody has counted heads.")
+	return t
+
+
+## The droids have all moved: who holds the zone, and who walks in now.
+func droids_done() -> float:
+	if kind == "hold":
+		var theirs: int = b.fighters(CIS).filter(func(u): return zone.has_point(u.cell)).size()
+		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
+		if theirs > ours:
+			slip += 1
+			b._log_msg("[color=#ff6060]They hold the landing zone![/color] %s" % ("Push them out now, or it's lost." if slip < SLIP else ""))
+			if slip >= SLIP:
+				over = CIS
+		else:
+			slip = 0
+	var t := 0.0
+	var w := _next_wave()
+	# With nobody left on the field the next lot comes at once.
+	if w.is_empty() and b.fighters(CIS).is_empty():
+		for x in waves:
+			if int(x.n) > 0:
+				w = x
+				break
+	if not w.is_empty() and over == "":
+		t = _arrive(w)
+	return t
+
+
+## A charge goes off: the cannon is a wreck, and anyone near it is hit.
+func _blow(i: int) -> float:
+	var g: Dictionary = guns[i]
+	g.blown = true
+	g.set = -1
+	var r: Rect2i = g.rect
+	for c in FieldMap._cells(r):
+		b.grid[c.x][c.y] = b.CRATE     # what is left of it is still something to kneel behind
+	var hits := []
+	for u in b.units:
+		if u.hp <= 0 or not r.grow(BLAST).has_point(u.cell):
+			continue
+		u.hp -= BLAST_DMG
+		if u.hp <= 0:
+			u.ow = {}
+		hits.append({"u": u, "dmg": BLAST_DMG, "killed": u.hp <= 0})
+	b._log_msg("[color=#7dff9a]%s goes up![/color]%s" % [g.name, " %d caught in the blast." % hits.size() if not hits.is_empty() else ""])
+	if guns.all(func(x): return x.blown):
+		over = REP
+	return b.view.blow_gun(i, hits) if b.animate and b.view else 0.0
+
+
+# ================================================================ who has won
+
+func result() -> String:
+	if over != "":
+		return over
+	if b.fighters(REP).filter(func(u): return not u.get("unarmed", false)).is_empty():
+		return CIS
+	if not vip.is_empty():
+		if int(vip.hp) <= 0:
+			return CIS
+		if zone.has_point(vip.cell):
+			return REP
+	if not relay.is_empty() and int(relay.hp) <= 0:
+		return CIS
+	if not boss.is_empty() and int(boss.hp) <= 0:
+		return REP
+	if b.fighters(CIS).is_empty() and not more_coming():
+		return REP
+	return ""
+
+
+func last_word(winner: String) -> String:
+	return String(info.won if winner == REP else info.lost)
+
+
+## Winning pays something on top of the ground you take.
+func pay(spoils: Dictionary) -> void:
+	for k in info.pay:
+		spoils[k] = int(spoils.get(k, 0)) + int(info.pay[k])
+
+
+# ================================================================ what your men can do
+
+func _by_gun(c: Vector2i, g: Dictionary) -> bool:
+	return (g.rect as Rect2i).grow(1).has_point(c)
+
+
+func options(u: Dictionary) -> Array:
+	var out := []
+	for i in guns.size():
+		var g: Dictionary = guns[i]
+		if g.blown or int(g.set) >= 0 or not _by_gun(u.cell, g):
+			continue
+		out.append({"kind": "mission", "i": i, "act": "plant", "label": "Plant the charge", "cost": 1, "ok": true, "cell": _nearest_cell(u.cell, g.rect),
+			"desc": "It goes off when your next turn starts and hits everyone within %d tiles. A droid that reaches it can pull it off." % BLAST})
+	if kind == "rescue":
+		for i in b.doors.size():
+			var d: Dictionary = b.doors[i]
+			if d.vault and String(d.state) == "locked" and b._cheb(u.cell, d.cell) <= 1:
+				out.append({"kind": "mission", "i": i, "act": "breach", "label": "Blow the cell door", "cost": 1, "ok": true, "cell": d.cell,
+					"desc": "Anyone can do it, but it's loud: every droid wakes up. A Signaller can slice it quietly."})
+	return out
+
+
+func _nearest_cell(from: Vector2i, r: Rect2i) -> Vector2i:
+	return Vector2i(clampi(from.x, r.position.x, r.end.x - 1), clampi(from.y, r.position.y, r.end.y - 1))
+
+
+## Does one of options(u). Returns how long it takes to show.
+func use(u: Dictionary, opt: Dictionary) -> float:
+	match String(opt.act):
+		"plant":
+			var g: Dictionary = guns[opt.i]
+			g.set = int(b.round_no)
+			b._log_msg("[color=#ffd166]%s sets the charge on %s.[/color] It goes off at the start of our next turn. Get clear!" % [u.t.name, String(g.name).to_lower()])
+			if b.animate and b.view:
+				b.view.set_charge(opt.i, true)
+				b.view.grunt(u, "go")
+			alarm("They've seen the charge!")
+		"breach":
+			b.doors[opt.i].state = "open"
+			b.doors[opt.i].blown = true
+			b._log_msg("[color=#7dff9a]%s blows the cell door.[/color] %s" % [u.t.name, b._vault_line()])
+			if b.animate and b.view:
+				b.view.breach(opt.i, u)
+			alarm("They heard that!")
+	return 0.3 if b.animate else 0.0
+
+
+# ================================================================ playing it without you
+
+## What this unit does about the mission this turn, or -1.0 to fight on as
+## usual. May take his whole turn, or leave him an action for ai_act.
+func act(u: Dictionary) -> float:
+	if u.get("thing", false):
+		return 0.0
+	if u.side == CIS:
+		return await _droid_act(u)
+	if is_vip(u):
+		return await _vip_act(u)
+	match kind:
+		"cannon":
+			return await _gun_act(u)
+		"rescue":
+			return await _cell_act(u)
+	return -1.0
+
+
+func is_vip(u: Dictionary) -> bool:
+	return not vip.is_empty() and is_same(u, vip)
+
+
+## Droids go for a charge that has been set and pull it off.
+func _droid_act(u: Dictionary) -> float:
+	if u.get("turret", false) or kind != "cannon":
+		return -1.0
+	for i in guns.size():
+		var g: Dictionary = guns[i]
+		if int(g.set) < 0 or g.blown:
+			continue
+		var steps: Dictionary = b.reachable(u, int(u.move))
+		steps[u.cell] = 0
+		var best := Vector2i(-1, -1)
+		for c in steps:
+			if _by_gun(c, g) and (best.x < 0 or int(steps[c]) < int(steps[best])):
+				best = c
+		if best.x < 0:
+			continue
+		var t := 0.0
+		if best != u.cell:
+			t = b.move_unit(u, best)
+		if u.hp <= 0 or int(g.set) < 0:
+			return t
+		await b.pause(t)
+		g.set = -1
+		u.ap = 0
+		b._log_msg("[color=#ff6060]%s pulls our charge off %s![/color]" % [u.t.name, String(g.name).to_lower()])
+		if b.animate and b.view:
+			var w: float = b.view.use_at(u, _nearest_cell(u.cell, g.rect), "plant")
+			b.view.call_out(u, "Charge pulled", w * 0.6)
+			b.view.after(w * 0.6, func(): b.view.set_charge(i, false))
+			return w + 0.4
+		return 0.0
+	return -1.0
+
+
+## Your men on their own: whoever is nearest sets the charge, everyone else
+## keeps clear of one that is burning.
+func _gun_act(u: Dictionary) -> float:
+	for g in guns:
+		if int(g.set) >= 0 and (g.rect as Rect2i).grow(BLAST).has_point(u.cell):
+			var away := _step_clear(u, g.rect)
+			if away != u.cell:
+				var t: float = b.move_unit(u, away)
+				await b.pause(t)
+				return -1.0 if u.hp > 0 and int(u.ap) > 0 else 0.0
+	for i in guns.size():
+		var g: Dictionary = guns[i]
+		if int(g.set) >= 0 or g.blown:
+			continue
+		var steps: Dictionary = b.reachable(u, int(u.move))
+		steps[u.cell] = 0
+		var best := Vector2i(-1, -1)
+		for c in steps:
+			if _by_gun(c, g) and (best.x < 0 or int(steps[c]) < int(steps[best])):
+				best = c
+		if best.x < 0 or int(u.ap) < (1 if best == u.cell else 2):
+			continue
+		if best != u.cell:
+			var t: float = b.move_unit(u, best)
+			await b.pause(t)
+			if u.hp <= 0:
+				return 0.0
+		for o in options(u):
+			if o.act == "plant":
+				var tt: float = b.interact(u, o)
+				await b.pause(tt)
+				break
+		if int(u.ap) > 0:
+			var c := _step_clear(u, g.rect)
+			if c != u.cell:
+				return b.move_unit(u, c)
+		return 0.0
+	return -1.0
+
+
+func _step_clear(u: Dictionary, r: Rect2i) -> Vector2i:
+	var best: Vector2i = u.cell
+	var score := -INF
+	var foes: Array = b.alive(CIS)
+	for c in b.reachable(u, int(u.move)):
+		if r.grow(BLAST).has_point(c):
+			continue
+		var s := 0.0
+		for f in foes:
+			s = maxf(s, float(b.cover(c, f.cell)))
+		s -= Vector2(c).distance_to(Vector2(r.get_center()))
+		if s > score:
+			score = s
+			best = c
+	return best
+
+
+## The prisoner: the door, then the binders.
+func _cell_act(u: Dictionary) -> float:
+	if not vip.is_empty():
+		return -1.0
+	var goal := _cell_goal()
+	if goal.is_empty():
+		return -1.0
+	var steps: Dictionary = b.reachable(u, int(u.move))
+	steps[u.cell] = 0
+	var best := Vector2i(-1, -1)
+	for c in steps:
+		if b._cheb(c, goal.cell) <= 1 and (best.x < 0 or int(steps[c]) < int(steps[best])):
+			best = c
+	if best.x < 0 or int(u.ap) < (1 if best == u.cell else 2):
+		return -1.0
+	if best != u.cell:
+		var t: float = b.move_unit(u, best)
+		await b.pause(t)
+		if u.hp <= 0:
+			return 0.0
+	for o in b.interactions(u):
+		if o.act in ["breach", "free"] and o.ok:
+			var tt: float = b.interact(u, o)
+			await b.pause(tt)
+			return -1.0 if int(u.ap) > 0 else 0.0
+	return -1.0
+
+
+## What has to be reached next to get him out: {cell}.
+func _cell_goal() -> Dictionary:
+	for d in b.doors:
+		if d.vault and String(d.state) == "locked":
+			return {"cell": d.cell}
+	for p in b.props:
+		if p.kind == "captive" and not p.used:
+			return {"cell": p.cell}
+	return {}
+
+
+## He runs for the gunship. The scientist lets the others go ahead.
+func _vip_act(u: Dictionary) -> float:
+	var field: Dictionary = b._walk_field(FieldMap._cells(zone))
+	var foes: Array = b.alive(CIS).filter(func(f): return f.get("awake", true))
+	var others: Array = b.fighters(REP).filter(func(m): return not is_vip(m))
+	var here := int(field.get(u.cell, 999))
+	var steps: Dictionary = b.reachable(u)
+	steps[u.cell] = 0
+	var best: Vector2i = u.cell
+	var score := -INF
+	for c in steps:
+		var s := -float(field.get(c, 999)) * 2.0
+		var seen := 0
+		for f in foes:
+			var near := Vector2(c).distance_to(Vector2(f.cell))
+			if near <= 9.5 and b.line_of_sight(c, f.cell):
+				seen += 1
+				s -= 6.0 - b.cover(c, f.cell) * 0.12
+				if near < 4.0:
+					s -= 8.0
+		if kind == "escort":
+			# Not out in front of everybody.
+			var ahead := others.filter(func(m): return int(field.get(m.cell, 999)) < int(field.get(c, 999))).size()
+			if ahead < mini(2, others.size()) and int(field.get(c, 999)) > 5:
+				s -= 14.0
+		if s > score:
+			score = s
+			best = c
+	if best == u.cell or here >= 999:
+		u.ap = 0
+		return 0.0
+	var t: float = b.move_unit(u, best)
+	u.ap = 0
+	return t
+
+
+## Which tiles this unit wants to get to, for ai_act ([] = the nearest foe).
+func pull(u: Dictionary) -> Array:
+	var ours: bool = u.side == REP
+	match kind:
+		"cannon":
+			if ours:
+				var out := []
+				for g in guns:
+					if not g.blown and int(g.set) < 0:
+						out.append_array(_round(g.rect))
+				return out
+		"rescue":
+			if ours:
+				if not vip.is_empty():
+					return [vip.cell]
+				var goal := _cell_goal()
+				return _round(Rect2i(goal.cell, Vector2i.ONE)) if not goal.is_empty() else []
+			if not vip.is_empty():
+				return [vip.cell]
+		"hold":
+			return FieldMap._cells(zone) + (_round(zone) if ours else [])
+		"general":
+			if ours and not boss.is_empty():
+				return [boss.cell]
+		"relay":
+			return _round(Rect2i(relay.cell, Vector2i.ONE).grow(1)) if ours else _round(Rect2i(relay.cell, Vector2i.ONE))
+		"escort":
+			return FieldMap._cells(zone) if ours else [vip.cell]
+	return []
+
+
+func _round(r: Rect2i) -> Array:
+	return FieldMap._cells(r.grow(1)).filter(func(c): return not r.has_point(c) and b.passable(c))
+
+
+## What a tile is worth to this unit on top of the shot, the cover and the way.
+func taste(u: Dictionary, c: Vector2i) -> float:
+	match kind:
+		"hold":
+			return 10.0 if zone.has_point(c) else 0.0
+		"general":
+			# He stays by his post.
+			if is_same(u, boss):
+				return -6.0 * maxf(0.0, Vector2(c).distance_to(Vector2(u.home)) - 2.0)
+		"cannon":
+			if u.side == REP:
+				for g in guns:
+					if int(g.set) >= 0 and (g.rect as Rect2i).grow(BLAST).has_point(c):
+						return -80.0
+	return 0.0
+
+
+## How much rather a droid shoots at this one.
+func prize(u: Dictionary, f: Dictionary) -> int:
+	if u.side != CIS:
+		return 25 if not boss.is_empty() and is_same(f, boss) else 0
+	return 20 if f.get("thing", false) else (8 if f.get("vip", false) else 0)
+
+
+# ================================================================ what you are shown
+
+## For the goal pane: {title, lines: [{text, done, now, of}], rounds_left, warn}.
+func goal_state() -> Dictionary:
+	var lines := []
+	var left := -1
+	var warn := ""
+	match kind:
+		"clear":
+			lines.append(_line("Destroy the droids", _start_foes - b.fighters(CIS).size(), _start_foes))
+		"cannon":
+			for g in guns:
+				var txt := "Plant a charge on %s" % String(g.name).to_lower()
+				if g.blown:
+					txt = "%s destroyed" % g.name
+				elif int(g.set) >= 0:
+					txt = "%s: charge set, get clear" % g.name
+				lines.append({"text": txt, "done": g.blown, "now": 0, "of": 0})
+			if guns.any(func(g): return int(g.set) >= 0):
+				warn = "Charge goes off when your next turn starts"
+		"rescue":
+			var locked: bool = b.doors.any(func(d): return d.vault and String(d.state) == "locked")
+			lines.append({"text": "Open the cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
+			lines.append({"text": "Cut the prisoner loose", "done": not vip.is_empty(), "now": 0, "of": 0})
+			lines.append({"text": "Get him back to the gunship", "done": over == REP, "now": 0, "of": 0})
+		"hold":
+			lines.append(_line("Hold the landing zone", held, HOLD_ROUNDS))
+			left = HOLD_ROUNDS - held
+			if slip > 0:
+				warn = "They hold the zone. Push them out this turn!"
+		"general":
+			lines.append({"text": "Bring down %s" % (boss.t.name if not boss.is_empty() else "their general"), "done": not boss.is_empty() and boss.hp <= 0, "now": 0, "of": 0})
+		"relay":
+			lines.append({"text": "Keep the relay standing", "done": false, "now": maxi(0, int(relay.get("hp", 0))), "of": RELAY_HP})
+			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
+		"escort":
+			lines.append({"text": "Get %s to the gunship" % (vip.t.name if not vip.is_empty() else "the scientist"), "done": over == REP, "now": 0, "of": 0})
+	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
+		warn = "More droids at the end of this turn"
+	return {"title": String(info.title), "lines": lines, "rounds_left": left, "warn": warn}
+
+
+func _line(text: String, now: int, of: int) -> Dictionary:
+	return {"text": text, "done": of > 0 and now >= of, "now": clampi(now, 0, of), "of": of}
+
+
+## What is marked on the field: [{kind: "zone" | "spot" | "unit", ...}].
+func marks() -> Array:
+	var out := []
+	match kind:
+		"hold":
+			out.append({"kind": "zone", "rect": zone, "col": "red" if slip > 0 else "blue", "text": "Landing zone"})
+		"rescue":
+			if vip.is_empty():
+				var goal := _cell_goal()
+				if not goal.is_empty():
+					out.append({"kind": "spot", "cell": goal.cell, "col": "gold", "text": ""})
+			else:
+				out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Gunship"})
+		"escort":
+			out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Gunship"})
+		"cannon":
+			for g in guns:
+				if not g.blown:
+					out.append({"kind": "gun", "rect": g.rect, "col": "red" if int(g.set) >= 0 else "gold", "text": String(g.name)})
+		"general":
+			if not boss.is_empty() and boss.hp > 0:
+				out.append({"kind": "spot", "cell": boss.cell, "col": "gold", "text": ""})
+	return out

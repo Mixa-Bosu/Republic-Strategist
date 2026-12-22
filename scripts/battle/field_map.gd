@@ -1,0 +1,502 @@
+class_name FieldMap
+extends RefCounted
+## The open fields ground missions are fought on (Casper, Dec 22: "Bigger
+## maps and missions"): up to 22x14 tiles instead of 14x9, with two or three
+## droid buildings, hills you can shoot from, and cover laid out in groups
+## you can move between instead of single crates dropped anywhere.
+##
+## make(spec, rng) returns
+##   cols, rows, grid   the battle grid (battle.gd's FLOOR / CRATE / WALL)
+##   sites              the buildings (Compound.place), the main one first
+##   mounds             the hills in metres, for Terrain: [{c, half, up, ease}]
+##   lift               tile -> 0..1, how far up a hill it lies (flat tiles left out)
+##   decks              raised platforms: [{top: Rect2i, ramps: [{rect, way}]}]: way points up the ramp
+##   ramps              ramp tile -> way
+##   start              where your men go, nearest the middle first
+##   zone               the landing zone (hold, rescue, escort), or an empty Rect2i
+##   guns               the two gun positions of "cannon": [Rect2i]
+##   relay              the relay's tile, or (-1, -1)
+##   posts              where droids stand, in groups: [[tiles]], the goal's own first
+##   edges              where more droids walk in, by side: {"right": [tiles], ...}
+##   must               tiles a man has to be able to reach
+##
+## A hill can be walked up from any side; a platform only by its ramps
+## (battle.gd's can_step). Paved worlds get platforms, the others mostly hills.
+##
+## spec: {cols, rows, sites: [[plan names], ...], hills, paved, start ("left" or
+## "zone"), zone ("start", "right", "" for none), guns, relay, posts}
+
+const FLOOR := 0
+const CRATE := 1
+const WALL := 2
+const CELL := 1.7             # BattleView.CELL
+const HILL_UP := 1.8          # metres: a man up there sees over a man down here
+const HILL_EASE := 3.4        # metres of slope all round (two tiles)
+const DECK_ODDS := 0.3        # a platform instead of a hill, where the ground isn't paved
+const RAMP := 2               # tiles from the ground to a platform's top
+const COVER := 0.19           # how much of the open ground is cover
+const CLOSE := 9.0            # tiles between where you start and the nearest guard
+const START_W := 3            # columns kept clear on your side
+const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+
+## Groups of cover, as [x, y, what]. Turned and mirrored at random; the
+## number is how often each comes up.
+const GROUPS := [
+	[3, [[0, 0, CRATE]]],
+	[4, [[0, 0, CRATE], [1, 0, CRATE]]],
+	[2, [[0, 0, CRATE], [1, 0, CRATE], [2, 0, CRATE]]],
+	[3, [[0, 0, CRATE], [1, 0, CRATE], [1, 1, CRATE]]],
+	[3, [[0, 0, WALL]]],
+	[3, [[0, 0, WALL], [1, 0, WALL]]],
+	[2, [[0, 0, WALL], [1, 0, WALL], [2, 0, CRATE]]],
+	[2, [[0, 0, WALL], [1, 0, WALL], [1, 1, WALL]]],
+	[2, [[0, 0, CRATE], [1, 0, WALL], [2, 0, CRATE]]],
+]
+
+var cols := 18
+var rows := 12
+var grid: Array = []
+var sites: Array = []
+var mounds: Array = []
+var lift := {}
+var decks: Array = []
+var ramps := {}
+var zone := Rect2i()
+var guns: Array = []
+var relay := Vector2i(-1, -1)
+var start: Array = []
+var must: Array = []
+var _keep := {}               # tiles nothing may be put on
+var _taken := {}              # tiles with cover on them, so groups keep apart
+var _rng: RandomNumberGenerator
+
+
+static func make(spec: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	# Not everything fits every time: the fullest of a few tries is taken.
+	var best := {}
+	var most := -1
+	var want: int = spec.get("sites", []).size() + int(spec.get("hills", 0))
+	for i in 10:
+		var m := FieldMap.new()
+		m._rng = rng
+		var out := m._make(spec)
+		var got: int = out.sites.size() + out.mounds.size() + out.decks.size()
+		if got > most:
+			most = got
+			best = out
+		if got >= want:
+			break
+	return best
+
+
+func _make(spec: Dictionary) -> Dictionary:
+	cols = int(spec.get("cols", 18))
+	rows = int(spec.get("rows", 12))
+	for x in cols:
+		var col := []
+		col.resize(rows)
+		col.fill(FLOOR)
+		grid.append(col)
+	var mid := rows / 2
+	# Your side: the gunship puts you down on the left, everyone together.
+	var at_y := clampi(mid + _rng.randi_range(-2, 2), 4, rows - 5)
+	_place_zone(String(spec.get("zone", "")), at_y)
+	if String(spec.get("start", "left")) == "zone":
+		start = _cells(zone)
+	else:
+		start = _cells(Rect2i(0, at_y - 3, 2, 7))
+	start.sort_custom(func(a, b): return absi(a.y - at_y) * 2 + a.x < absi(b.y - at_y) * 2 + b.x)
+	for x in START_W:
+		for y in rows:
+			_keep[Vector2i(x, y)] = true
+	for x in [cols - 2, cols - 1]:
+		for y in rows:
+			_keep[Vector2i(x, y)] = true
+	if bool(spec.get("relay", false)):
+		_place_relay(at_y)
+	if int(spec.get("guns", 0)) > 0:
+		_place_guns()
+	for s in spec.get("sites", []):
+		_place_site(s)
+	for i in int(spec.get("hills", 0)):
+		if bool(spec.get("paved", false)) or _rng.randf() < DECK_ODDS:
+			_place_deck()
+		else:
+			_place_hill()
+	if zone.size != Vector2i.ZERO and String(spec.get("start", "left")) == "zone":
+		_ring_of_cover(zone)
+	if relay.x >= 0:
+		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
+	if String(spec.get("start", "left")) == "left":
+		_first_cover(at_y)
+	_scatter()
+	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
+		"zone": zone, "guns": guns, "relay": relay, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"edges": _edges(), "must": must}
+
+
+# ================================================================ places
+
+static func _cells(r: Rect2i) -> Array:
+	var out := []
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			out.append(Vector2i(x, y))
+	return out
+
+
+func _in(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows
+
+
+func _place_zone(how: String, at_y: int) -> void:
+	match how:
+		"start":
+			# Out on the field: droids can come at it from three sides.
+			zone = Rect2i(4, clampi(at_y - 2, 2, rows - 7), 5, 5)
+		"left":
+			zone = Rect2i(0, clampi(at_y - 2, 0, rows - 5), 3, 5)
+		"right":
+			zone = Rect2i(cols - 3, _rng.randi_range(1, rows - 6), 3, 5)
+	for c in _cells(zone):
+		_keep[c] = true
+	if zone.size != Vector2i.ZERO:
+		must.append(zone.get_center())
+
+
+func _place_relay(at_y: int) -> void:
+	relay = Vector2i(_rng.randi_range(5, 6), clampi(at_y, 3, rows - 4))
+	for c in _cells(Rect2i(relay - Vector2i(2, 2), Vector2i(5, 5))):
+		_keep[c] = true
+	must.append(relay + Vector2i.RIGHT)
+
+
+## Two guns deep on their side, one in the upper half and one in the lower.
+func _place_guns() -> void:
+	var x_lo := cols - 8
+	var x_hi := cols - 5
+	guns.append(Rect2i(_rng.randi_range(x_lo, x_hi), _rng.randi_range(1, 2), 2, 2))
+	guns.append(Rect2i(_rng.randi_range(x_lo, x_hi), _rng.randi_range(rows - 4, rows - 3), 2, 2))
+	for g in guns:
+		for c in _cells(g):
+			grid[c.x][c.y] = WALL
+		for c in _cells(g.grow(1)):
+			_keep[c] = true
+		must.append(g.position + Vector2i(-1, 0))
+
+
+## A building from one of `names`. {"plan", "x": [from, to] as parts of the
+## field's length}. The first site is the main one (the prisoner's, the general's).
+func _place_site(s: Dictionary) -> void:
+	var names: Array = s.get("plans", Compound.PLANS.keys())
+	var span: Array = s.get("x", [0.3, 1.0])
+	for attempt in 60:
+		var plan_name: String = names[_rng.randi() % names.size()]
+		var p: Array = Compound.PLANS[plan_name]
+		var w := String(p[0]).length()
+		var h := p.size()
+		var hi := mini(cols - 2 - w, int(cols * float(span[1])) - w)
+		var lo := maxi(START_W + 2, mini(int(cols * float(span[0])), hi - 2))
+		var y_hi := rows - h - 1
+		if hi < lo or y_hi < 1:
+			continue
+		var r := Rect2i(_rng.randi_range(lo, hi), _rng.randi_range(1, y_hi), w, h)
+		if _cells(r).any(func(c): return _keep.has(c)):
+			continue
+		if sites.any(func(o): return (o.rect as Rect2i).grow(2).intersects(r)):
+			continue
+		var c := Compound.place(p, r.position.x, r.position.y, _rng.randf() < 0.5, _rng.randf() < 0.5, plan_name)
+		sites.append(c)
+		for q in _cells(r.grow(1)):
+			_keep[q] = true
+		return
+
+
+## A hill: a flat top of 2x2 to 4x3 tiles, two tiles of slope all round.
+func _place_hill() -> void:
+	for attempt in 40:
+		var size := Vector2i(_rng.randi_range(2, 4), _rng.randi_range(2, 3))
+		if _rng.randf() < 0.5:
+			size = Vector2i(size.y, size.x)
+		var lo := START_W + 2
+		var hi := cols - 3 - size.x
+		if hi < lo or rows - size.y - 1 < 1:
+			return
+		var top := Rect2i(_rng.randi_range(lo, hi), _rng.randi_range(1, rows - size.y - 1), size.x, size.y)
+		var foot := top.grow(1)
+		if _cells(foot).any(func(c): return _in(c) and (_keep.has(c) and c.x >= START_W and c.x < cols - 2)):
+			continue
+		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(foot)):
+			continue
+		if _cells(foot).any(func(c): return float(lift.get(c, 0.0)) > 0.2):
+			continue
+		var c := (Vector2(top.position) + Vector2(top.size - Vector2i.ONE) / 2.0 - Vector2(cols - 1, rows - 1) / 2.0) * CELL
+		var hill := {"c": c, "half": Vector2(top.size - Vector2i.ONE) / 2.0 * CELL + Vector2(0.75, 0.75), "up": HILL_UP, "ease": HILL_EASE}
+		mounds.append(hill)
+		for q in _cells(top.grow(3)):
+			if not _in(q):
+				continue
+			var w := rise(hill, (Vector2(q) - Vector2(cols - 1, rows - 1) / 2.0) * CELL)
+			if w > 0.04:
+				lift[q] = maxf(w, float(lift.get(q, 0.0)))
+			if w > 0.2:
+				_keep[q] = true
+		# Something to kneel behind up there, along two sides of the top.
+		var rim := []
+		for q in _cells(top):
+			for d in DIRS4:
+				if not top.has_point(q + d) and not rim.has(q):
+					rim.append(q)
+		_shuffle(rim)
+		for k in mini(rim.size() / 2, 1 + size.x * size.y / 4):
+			grid[rim[k].x][rim[k].y] = CRATE
+		for q in _cells(top):
+			if grid[q.x][q.y] == FLOOR:
+				must.append(q)
+				break
+		return
+
+
+## A platform: a flat top of 2x2 to 4x3 tiles with straight sides, and one
+## or two ramps up to it.
+func _place_deck() -> void:
+	for attempt in 60:
+		var size := Vector2i(_rng.randi_range(2, 4), _rng.randi_range(2, 3))
+		var lo := START_W + 2
+		var hi := cols - 3 - size.x
+		if hi < lo or rows - size.y - 1 < 1:
+			return
+		var top := Rect2i(_rng.randi_range(lo, hi), _rng.randi_range(1, rows - size.y - 1), size.x, size.y)
+		var need := _cells(top.grow(1))
+		var ways := DIRS4.duplicate()
+		_shuffle(ways)
+		var got := []
+		for d in ways:
+			if got.size() >= (2 if size.x * size.y > 4 else 1):
+				break
+			var r := _ramp(top, d)
+			# (And a tile to step off onto at its foot.)
+			var foot := r.merge(Rect2i(r.position - d, r.size))
+			if _cells(foot).all(func(c): return _in(c) and (not _keep.has(c) or c.x < START_W) and not lift.has(c)):
+				got.append({"rect": r, "way": -d})
+				need.append_array(_cells(foot))
+		if got.is_empty():
+			continue
+		if need.any(func(c): return _in(c) and ((_keep.has(c) and c.x >= START_W and c.x < cols - 2) or lift.has(c))):
+			continue
+		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(top.grow(1))):
+			continue
+		decks.append({"top": top, "ramps": got})
+		for c in _cells(top):
+			lift[c] = 1.0
+		for g in got:
+			for c in _cells(g.rect):
+				ramps[c] = g.way
+				var far: Vector2i = c + g.way * (RAMP - 1)
+				lift[c] = 1.0 - 0.5 / RAMP if not top.has_point(far) or top.has_point(c + g.way) else 0.5 / RAMP
+		for c in need:
+			_keep[c] = true
+		# Crates along the edge, never in the way of a ramp.
+		var rim := []
+		for q in _cells(top):
+			if not DIRS4.any(func(d): return ramps.has(q + d)) and DIRS4.any(func(d): return not top.has_point(q + d)):
+				rim.append(q)
+		_shuffle(rim)
+		for k in mini(maxi(1, rim.size() / 2), 1 + size.x * size.y / 4):
+			if k < rim.size():
+				grid[rim[k].x][rim[k].y] = CRATE
+		for q in _cells(top):
+			if grid[q.x][q.y] == FLOOR:
+				must.append(q)
+				break
+		return
+
+
+## The tiles of a ramp that runs down from `top` towards d, up to two wide.
+func _ramp(top: Rect2i, d: Vector2i) -> Rect2i:
+	var side := top.size.y if d.x != 0 else top.size.x
+	var wide := mini(2, side)
+	var off := _rng.randi_range(0, side - wide)
+	match d:
+		Vector2i.LEFT:
+			return Rect2i(top.position.x - RAMP, top.position.y + off, RAMP, wide)
+		Vector2i.RIGHT:
+			return Rect2i(top.end.x, top.position.y + off, RAMP, wide)
+		Vector2i.UP:
+			return Rect2i(top.position.x + off, top.position.y - RAMP, wide, RAMP)
+	return Rect2i(top.position.x + off, top.end.y, wide, RAMP)
+
+
+## How far up a hill the point p (metres) lies, 0 to 1. Terrain uses it too.
+static func rise(hill: Dictionary, p: Vector2) -> float:
+	var q := (p - Vector2(hill.c)).abs() - Vector2(hill.half)
+	return 1.0 - smoothstep(0.0, float(hill.ease), q.max(Vector2.ZERO).length())
+
+
+## Crates along the outside of a rect, with gaps to get in and out by.
+func _ring_of_cover(r: Rect2i) -> void:
+	var out := r.grow(1)
+	for x in range(out.position.x, out.end.x):
+		for y in range(out.position.y, out.end.y):
+			var c := Vector2i(x, y)
+			if r.has_point(c) or not _in(c) or lift.has(c) or c.x < 2:
+				continue
+			var corner: bool = (x == out.position.x or x == out.end.x - 1) and (y == out.position.y or y == out.end.y - 1)
+			var along := (x - out.position.x) if (y == out.position.y or y == out.end.y - 1) else (y - out.position.y)
+			if corner or along % 3 == 0 or _rng.randf() < 0.2:
+				continue
+			if grid[x][y] == FLOOR:
+				grid[x][y] = CRATE
+	for c in _cells(out.grow(1)):
+		_keep[c] = true
+
+
+## Something to run to on the first move: short lines of crates a few steps
+## out from where the gunship puts you down.
+func _first_cover(at_y: int) -> void:
+	var y := at_y - 4 + _rng.randi() % 2
+	while y <= at_y + 4:
+		var x := START_W + _rng.randi() % 2
+		for k in 1 + _rng.randi() % 2:
+			var c := Vector2i(x, y + k)
+			if _in(c) and grid[c.x][c.y] == FLOOR and not lift.has(c) and not (c.x >= START_W and _keep.has(c)):
+				grid[c.x][c.y] = CRATE
+				_taken[c] = true
+		y += 3
+
+
+## Cover over the rest of the field, in groups with room between them.
+func _scatter() -> void:
+	var open := 0
+	for x in range(START_W, cols - 2):
+		for y in rows:
+			if not _keep.has(Vector2i(x, y)):
+				open += 1
+	var want := int(open * COVER)
+	var weights := 0
+	for g in GROUPS:
+		weights += int(g[0])
+	var tries := 0
+	while want > 0 and tries < 600:
+		tries += 1
+		var roll := _rng.randi() % weights
+		var shape: Array = []
+		for g in GROUPS:
+			roll -= int(g[0])
+			if roll < 0:
+				shape = g[1]
+				break
+		var turn := _rng.randi() % 4
+		var at := Vector2i(_rng.randi_range(START_W, cols - 3), _rng.randi() % rows)
+		var cells := []
+		var fits := true
+		for s in shape:
+			var o := Vector2i(int(s[0]), int(s[1]))
+			for k in turn:
+				o = Vector2i(-o.y, o.x)
+			var c := at + o
+			# Early on groups keep two tiles apart, later one will do.
+			var gap := 2 if tries < 300 else 1
+			if not _in(c) or c.x < START_W or c.x > cols - 3 or _keep.has(c) or grid[c.x][c.y] != FLOOR:
+				fits = false
+				break
+			for dx in range(-gap, gap + 1):
+				for dy in range(-gap, gap + 1):
+					if _taken.has(c + Vector2i(dx, dy)):
+						fits = false
+			if not fits:
+				break
+			cells.append([c, int(s[2])])
+		if not fits:
+			continue
+		for k in cells:
+			grid[k[0].x][k[0].y] = k[1]
+			_taken[k[0]] = true
+		want -= cells.size()
+
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := _rng.randi() % (i + 1)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
+# ================================================================ who stands where
+
+func _free(c: Vector2i) -> bool:
+	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay:
+		return false
+	for s in sites:
+		if s.cells.has(c) and not (s.inside as Array).has(c):
+			return false
+	return true
+
+
+func _near(c: Vector2i, reach: int) -> Array:
+	var out := _cells(Rect2i(c - Vector2i(reach, reach), Vector2i(reach * 2 + 1, reach * 2 + 1))).filter(func(q): return _free(q))
+	_shuffle(out)
+	return out
+
+
+## n groups of tiles for the droids. guard: what the first ones look after
+## ("guns", "site", "zone", "" = nothing). None close to where you start.
+func _posts(n: int, guard: String) -> Array:
+	var out := []
+	var from := Vector2.ZERO
+	for c in start:
+		from += Vector2(c)
+	from /= maxf(1.0, start.size())
+	match guard:
+		"guns":
+			for g in guns:
+				out.append(_near(g.position, 2))
+		"site":
+			if not sites.is_empty():
+				out.append(sites[0].inside.filter(func(c): return _free(c)))
+				out.append(_near((sites[0].rect as Rect2i).get_center(), 5).filter(func(c): return not sites[0].cells.has(c)))
+		"zone":
+			out.append(_near(zone.get_center(), 3))
+	# Then buildings, hilltops and open ground, the far ones first.
+	var spots := []
+	for i in sites.size():
+		if i == 0 and guard == "site":
+			continue
+		var inside: Array = sites[i].inside.filter(func(c): return _free(c))
+		_shuffle(inside)
+		if not inside.is_empty():
+			spots.append(inside + _near((sites[i].rect as Rect2i).get_center(), 4))
+	for h in mounds:
+		var top := Vector2i((Vector2(h.c) / CELL + Vector2(cols - 1, rows - 1) / 2.0).round())
+		spots.append(_near(top, 1) + _near(top, 3))
+	for d in decks:
+		var up := _cells(d.top).filter(func(c): return _free(c))
+		_shuffle(up)
+		spots.append(up + _near((d.top as Rect2i).get_center(), 4))
+	_shuffle(spots)
+	for tries in 30:
+		if spots.size() >= n:
+			break
+		var c := Vector2i(_rng.randi_range(cols / 2, cols - 2), _rng.randi_range(1, rows - 2))
+		spots.append(_near(c, 2))
+	for s in spots:
+		if out.size() >= n:
+			break
+		out.append(s)
+	# Nobody stands where he would see you jump out.
+	return out.map(func(s): return s.filter(func(c): return Vector2(c).distance_to(from) >= CLOSE)).filter(func(s): return not s.is_empty())
+
+
+## Where more droids can walk in, by side of the field.
+func _edges() -> Dictionary:
+	var out := {"right": [], "top": [], "bottom": [], "left": []}
+	for y in rows:
+		for c in [Vector2i(cols - 1, y), Vector2i(0, y)]:
+			if _free(c):
+				out["right" if c.x > 0 else "left"].append(c)
+	for x in range(cols / 2, cols):
+		for c in [Vector2i(x, 0), Vector2i(x, rows - 1)]:
+			if _free(c) and not lift.has(c):
+				out["top" if c.y == 0 else "bottom"].append(c)
+	return out

@@ -1,0 +1,533 @@
+class_name MissionView
+extends Node3D
+## What a mission puts on the field (v0.70): their two cannons and the
+## charges on them, the relay, the landing zones, the marks over what you are
+## after, and the gunship that comes for you at the end. battle_view.gd makes
+## one for every fight that has a mission; battle.gd's mission.marks() says
+## what is marked right now.
+
+const COLS := {"blue": Color(0.45, 0.8, 1.0), "gold": Color(1.0, 0.78, 0.25), "red": Color(1.0, 0.32, 0.22)}
+const GUN_W := 3.5            # metres across, on 2x2 tiles
+const GUN_SUNK := 3.2         # how much of the model's lower half stays in sight (its own units)
+const RELAY_H := 3.1
+
+var view: Node3D              # the BattleView
+var mission: Mission
+var _guns: Array = []         # [{node, at, charge, wreck}]
+var _marks: Node3D
+var _sig := ""
+var _spin: Array = []         # marks that bob and turn: [node, height]
+var _pulse: Array = []        # materials that breathe: [material, alpha]
+var _t := 0.0
+var _shot_in := 4.0
+var _home := false            # won, and the gunship is on its way down
+
+
+func build(v: Node3D, m: Mission) -> void:
+	view = v
+	mission = m
+	for g in m.guns:
+		_guns.append(_gun(g.rect))
+
+
+## The middle of a rect of tiles, on the ground.
+func _mid(r: Rect2i) -> Vector3:
+	var a: Vector3 = view.cell_pos(r.position)
+	var c: Vector3 = view.cell_pos(r.end - Vector2i.ONE)
+	var p := (a + c) / 2.0
+	p.y = view.ground_height(p.x, p.z)
+	return p
+
+
+# ================================================================ the cannons
+
+## Their flak cannon: the upper half of an orbital gun platform, dug in.
+func _gun(r: Rect2i) -> Dictionary:
+	var at := _mid(r)
+	var node := Node3D.new()
+	node.position = at
+	add_child(node)
+	var m := Models.load_model(["res://assets/models/platform.glb"])
+	if m != null:
+		var k := GUN_W / 16.0
+		m.scale = Vector3.ONE * k
+		m.position.y = GUN_SUNK * k
+		EnvProps.tint(m, Color(0.78, 0.68, 0.55))
+		var turn := Node3D.new()
+		turn.name = "Turn"
+		turn.rotation.y = randf_range(-0.6, 0.6)
+		turn.add_child(m)
+		node.add_child(turn)
+	# A footing, so it stands on something.
+	var foot := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 1.95
+	cy.bottom_radius = 2.15
+	cy.height = 0.5
+	cy.radial_segments = 8
+	foot.mesh = cy
+	foot.material_override = Models.mat(Color("4d4940"), 0.3, 0.75)
+	foot.rotation.y = PI / 8
+	foot.position.y = 0.1
+	node.add_child(foot)
+	return {"node": node, "at": at, "charge": null, "wreck": false}
+
+
+## The cannons fire at the fleet now and then: what you came for.
+func _fire(g: Dictionary) -> void:
+	var from: Vector3 = g.at + Vector3(0, 3.0, 0)
+	var to := from + Vector3(randf_range(-14, 14), 60, randf_range(-26, -8))
+	var way := (to - from).normalized()
+	for i in 2:
+		view.after(i * 0.16, func():
+			if g.wreck:
+				return
+			view.fx.muzzle(from + Vector3(0.3 * (i * 2 - 1), 0.2, 0), way, Color("ff5a3a"), 2.2)
+			var b := MeshInstance3D.new()
+			var cap := CapsuleMesh.new()
+			cap.radius = 0.13
+			cap.height = 2.6
+			b.mesh = cap
+			b.material_override = Models.glow(Color("ff5a3a"), 1.0)
+			b.material_override.emission_energy_multiplier = 5.0
+			add_child(b)
+			b.look_at_from_position(from, to, Vector3.RIGHT)
+			b.rotate_object_local(Vector3.RIGHT, PI / 2)
+			var tw := b.create_tween()
+			tw.tween_property(b, "position", to, 0.8)
+			tw.tween_callback(b.queue_free))
+	Sfx.play_at("turbolaser", g.node, -12.0, 0.1, 0.8)
+
+
+## A charge sits on a cannon and blinks (or has been pulled off).
+func set_charge(i: int, on: bool) -> void:
+	var g: Dictionary = _guns[i]
+	if g.charge != null and is_instance_valid(g.charge):
+		g.charge.queue_free()
+	g.charge = null
+	if not on:
+		return
+	var c := Node3D.new()
+	var box := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.42, 0.3, 0.2)
+	box.mesh = bm
+	box.material_override = Models.mat(Color("2d2f33"), 0.5, 0.5)
+	c.add_child(box)
+	var lamp := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.07
+	sp.height = 0.14
+	lamp.mesh = sp
+	lamp.material_override = Models.glow(COLS.red, 1.0)
+	lamp.position = Vector3(0, 0.19, 0.05)
+	c.add_child(lamp)
+	var light := OmniLight3D.new()
+	light.light_color = COLS.red
+	light.omni_range = 4.0
+	light.position = Vector3(0, 0.5, 0.4)
+	c.add_child(light)
+	var side := -1.0 if g.at.x > 0.0 else 1.0
+	c.position = g.at + Vector3(side * 1.75, 0.9, 0.3)
+	c.rotation.y = PI / 2
+	add_child(c)
+	g.charge = c
+	var tw := c.create_tween().set_loops()
+	tw.tween_callback(func():
+		lamp.visible = true
+		light.light_energy = 2.2
+		Sfx.play_at("ui_click", c, -14.0, 0.0, 2.2))
+	tw.tween_interval(0.12)
+	tw.tween_callback(func():
+		lamp.visible = false
+		light.light_energy = 0.0)
+	tw.tween_interval(0.68)
+
+
+## The charge goes off. Returns how long it is worth watching.
+func blow(i: int, hits: Array) -> float:
+	var g: Dictionary = _guns[i]
+	var at: Vector3 = g.at
+	view.look_at_place(at, 21.0, 42.0)
+	view.after(0.9, func():
+		set_charge(i, false)
+		g.wreck = true
+		# Round the gun rather than inside it, where nobody would see it.
+		var eye: Vector3 = (view.camera.global_position - at).normalized()
+		view.fx.explosion(at + eye * 2.6 + Vector3(0, 0.4, 0), 1.9)
+		view.fx.flash(at + Vector3(0, 2.0, 0), Color(1.0, 0.8, 0.5), 14.0, 22.0, 0.5)
+		for k in 7:
+			var a := TAU * k / 7.0
+			var off := Vector3(cos(a) * 1.7, randf_range(0.6, 3.0), sin(a) * 1.7)
+			view.after(randf() * 0.25, func():
+				view.fx._pop("fire", at + off + eye * 1.4, Color(1.0, randf_range(0.45, 0.75), 0.25, 1.0), 1.6, randf_range(4.0, 6.0), randf_range(0.4, 0.7)))
+		for k in 4:
+			view.after(0.15 + k * 0.3, func():
+				view.fx.puff(at + Vector3(0, 1.4 + k * 0.7, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.4, 3.4, 2.8))
+		Sfx.play_at("explosion", g.node, 2.0, 0.1, 0.8)
+		view._blown(at, hits)
+		view._shatter(at, 4.0)
+		view.scar(at, 5.5, "crater")
+		var turn: Node3D = g.node.get_node_or_null("Turn")
+		if turn != null:
+			# The gun jumps off its mount and comes down crooked, burnt black.
+			EnvProps.tint(turn, Color(0.17, 0.145, 0.13))
+			var tw: Tween = turn.create_tween()
+			tw.tween_property(turn, "position:y", 1.5, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(turn, "rotation:x", randf_range(-0.5, -0.3), 0.5)
+			tw.parallel().tween_property(turn, "rotation:z", randf_range(-0.4, 0.4), 0.5)
+			tw.tween_property(turn, "position:y", -0.75, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_burn(g.node))
+	view.after(1.3, func():
+		var eye: Vector3 = (view.camera.global_position - at).normalized()
+		view.fx.explosion(at + eye * 2.0 + Vector3(0.6, 1.8, -0.4), 1.3)
+		view.fx.sparks(at + eye * 1.5 + Vector3(0, 1.6, 0), Vector3.UP, 40, Color(1.0, 0.7, 0.3), 2.2))
+	return 3.0
+
+
+## A wreck this size burns until the fight is over: flames that lick up and a
+## column of black smoke you can see from the other end of the field.
+func _burn(on: Node3D) -> void:
+	for k in 2:
+		var p := CPUParticles3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * (0.9 if k == 0 else 1.7)
+		p.mesh = q
+		var mat: StandardMaterial3D = view.fx.paint("fire" if k == 0 else "smoke_b", Color(1.0, 0.62, 0.28, 1.0) if k == 0 else Color(0.07, 0.07, 0.07, 1.0), k == 0)
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.vertex_color_use_as_albedo = true
+		p.material_override = mat
+		p.amount = 10 if k == 0 else 22
+		p.lifetime = 0.8 if k == 0 else 4.2
+		p.local_coords = false
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(1.0, 0.15, 1.0)
+		p.direction = Vector3.UP
+		p.spread = 8.0
+		p.gravity = Vector3.ZERO if k == 0 else Vector3(0.35, 0.25, 0.0)
+		p.initial_velocity_min = 0.8
+		p.initial_velocity_max = 1.5
+		p.angle_max = 360.0 if k == 1 else 25.0
+		var grow := Curve.new()
+		grow.max_value = 2.0
+		grow.add_point(Vector2(0, 0.5 if k == 1 else 1.0))
+		grow.add_point(Vector2(1, 1.9 if k == 1 else 0.3))
+		p.scale_amount_curve = grow
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 0.0))
+		fade.set_color(1, Color(1, 1, 1, 0.0))
+		fade.add_point(0.18, Color(1, 1, 1, 0.85 if k == 0 else 0.55))
+		p.color_ramp = fade
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.position = Vector3(0, 1.7 if k == 0 else 2.2, 0)
+		on.add_child(p)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.55, 0.25)
+	glow.omni_range = 7.0
+	glow.light_energy = 1.6
+	glow.position = Vector3(0, 3.0, 0)
+	on.add_child(glow)
+	var tw := glow.create_tween().set_loops()
+	for e in [2.1, 1.2, 1.8, 1.4]:
+		tw.tween_property(glow, "light_energy", e, 0.13)
+
+
+## The cell door is blown in: both leaves come off and land inside.
+func breach(d: Dictionary, from: Vector3) -> void:
+	var mid: Vector3 = ((d.left as Node3D).global_position + (d.right as Node3D).global_position) / 2.0
+	var at := Vector3(mid.x, view.ground_height(mid.x, mid.z) + 1.1, mid.z)
+	d.blown = true
+	var way := (at - from) * Vector3(1, 0, 1)
+	# (Straight through the door, whichever side he stands on.)
+	var through: Vector3 = (d.left as Node3D).global_transform.basis.z.normalized()
+	if through.dot(way) < 0.0:
+		through = -through
+	view.after(0.35, func():
+		view.fx.explosion(at - through * 0.35, 0.8)
+		for k in 2:
+			var leaf: Node3D = d.left if k == 0 else d.right
+			var to := leaf.global_position + through * randf_range(0.8, 1.2)
+			to.y = view.ground_height(to.x, to.z) + 0.12 + 0.07 * k
+			var spin := leaf.global_transform.basis.x.normalized()
+			var lie := Basis(spin, (PI / 2) * (1.0 if through.dot(leaf.global_transform.basis.z) > 0.0 else -1.0)) * leaf.global_transform.basis.orthonormalized()
+			lie = Basis(Vector3.UP, randf_range(-0.5, 0.5)) * lie
+			var tw := leaf.create_tween().set_parallel(true)
+			tw.tween_property(leaf, "global_position", to, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(leaf, "quaternion", ((leaf.get_parent() as Node3D).global_transform.basis.orthonormalized().inverse() * lie).get_rotation_quaternion(), 0.42)
+		view.fx.crackle(at, 5, 0.5)
+		var ear := Node3D.new()
+		add_child(ear)
+		ear.position = at
+		Sfx.play_at("explosion", ear, -4.0, 0.15, 1.3)
+		view.after(3.0, ear.queue_free))
+
+
+# ================================================================ marks
+
+## Shows mission.marks(): only built anew when something about them changed.
+func set_goals(list: Array) -> void:
+	var sig := str(list)
+	if sig == _sig:
+		return
+	_sig = sig
+	if _marks != null:
+		_marks.queue_free()
+	_marks = Node3D.new()
+	add_child(_marks)
+	_spin.clear()
+	_pulse.clear()
+	for m in list:
+		var col: Color = COLS.get(String(m.col), COLS.blue)
+		match String(m.kind):
+			"zone":
+				_zone(m.rect, col, String(m.text))
+			"gun":
+				_pointer(_mid(m.rect) + Vector3(0, 4.6, 0), col, String(m.text))
+			"spot":
+				_pointer(view.cell_pos(m.cell) + Vector3(0, 3.6, 0), col, String(m.text))
+
+
+## A landing zone: its edge drawn on the ground, corner lamps, and a thin
+## column of light over the middle you can find from anywhere.
+func _zone(r: Rect2i, col: Color, text: String) -> void:
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h: float = view.CELL * 0.5
+	var a: Vector3 = view.cell_pos(r.position)
+	var b: Vector3 = view.cell_pos(r.end - Vector2i.ONE)
+	var x0 := a.x - h + 0.08
+	var x1 := b.x + h - 0.08
+	var z0 := a.z - h + 0.08
+	var z1 := b.z + h - 0.08
+	var w := 0.16
+	_band(im, Vector2(x0, z0), Vector2(x1, z0), w, Color(col, 0.9))
+	_band(im, Vector2(x0, z1), Vector2(x1, z1), w, Color(col, 0.9))
+	_band(im, Vector2(x0, z0), Vector2(x0, z1), w, Color(col, 0.9))
+	_band(im, Vector2(x1, z0), Vector2(x1, z1), w, Color(col, 0.9))
+	# Slanted stripes just inside the edge, like a pad's.
+	var n := int((x1 - x0) / 0.85)
+	for i in n:
+		var x := lerpf(x0, x1, (i + 0.25) / n)
+		for z in [z0 + 0.42, z1 - 0.42]:
+			_band(im, Vector2(x, z - 0.2), Vector2(x + 0.34, z + 0.2), 0.14, Color(col, 0.4))
+	im.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = im
+	var mat := _flat_mat()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marks.add_child(mi)
+	_pulse.append([mat, 1.0])
+	for p in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x0, z1), Vector2(x1, z1)]:
+		var lamp := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.1
+		cy.bottom_radius = 0.14
+		cy.height = 0.22
+		lamp.mesh = cy
+		var lm := Models.glow(col, 1.0)
+		lm.emission_energy_multiplier = 3.0
+		lamp.material_override = lm
+		lamp.position = Vector3(p.x, view.ground_height(p.x, p.y) + 0.11, p.y)
+		_marks.add_child(lamp)
+	var mid := _mid(r)
+	_beam(mid, col)
+	_label(mid + Vector3(0, 3.4, 0), text, col)
+
+
+func _flat_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## A strip along the ground from a to b (x, z), w wide, that follows it.
+func _band(im: ImmediateMesh, a: Vector2, b: Vector2, w: float, col: Color) -> void:
+	var side := (b - a).normalized().orthogonal() * w * 0.5
+	var n := maxi(1, int((b - a).length() / 0.8))
+	for i in n:
+		var p := a.lerp(b, float(i) / n)
+		var q := a.lerp(b, float(i + 1) / n)
+		var v := []
+		for c in [p - side, p + side, q + side, q - side]:
+			v.append(Vector3(c.x, view.ground_height(c.x, c.y) + 0.07, c.y))
+		for k in [0, 1, 2, 0, 2, 3]:
+			im.surface_set_color(col)
+			im.surface_add_vertex(v[k])
+
+
+func _beam(at: Vector3, col: Color) -> void:
+	var b := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.05
+	cy.bottom_radius = 0.13
+	cy.height = 16.0
+	cy.radial_segments = 12
+	cy.cap_top = false
+	cy.cap_bottom = false
+	b.mesh = cy
+	var g := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 0.0))
+	gr.set_color(1, Color(1, 1, 1, 0.7))
+	g.gradient = gr
+	g.fill_from = Vector2(0, 0)
+	g.fill_to = Vector2(0, 0.5)     # (a cylinder's side uses the upper half of its picture)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(col, 0.4)
+	m.albedo_texture = g
+	b.material_override = m
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.position = at + Vector3(0, 8.0, 0)
+	_marks.add_child(b)
+	_pulse.append([m, 0.4])
+
+
+## A turning diamond over what you are after.
+func _pointer(at: Vector3, col: Color, text: String) -> void:
+	var d := MeshInstance3D.new()
+	var pm := SphereMesh.new()
+	pm.radius = 0.26
+	pm.height = 0.8
+	pm.radial_segments = 4
+	pm.rings = 1
+	d.mesh = pm
+	var m := Models.glow(col, 1.0)
+	m.emission_energy_multiplier = 1.8
+	m.no_depth_test = true
+	d.material_override = m
+	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.position = at
+	_marks.add_child(d)
+	_spin.append([d, at.y])
+	if text != "":
+		_label(at + Vector3(0, 0.75, 0), text, col)
+
+
+func _label(at: Vector3, text: String, col: Color) -> void:
+	var l := Label3D.new()
+	l.font = UITheme.font(600)
+	l.text = text
+	l.font_size = 40
+	l.pixel_size = 0.0075
+	l.outline_size = 10
+	l.modulate = col.lightened(0.25)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.position = at
+	_marks.add_child(l)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var breath := 0.75 + 0.25 * sin(_t * 2.6)
+	for p in _pulse:
+		(p[0] as StandardMaterial3D).albedo_color.a = float(p[1]) * breath
+	for s in _spin:
+		if is_instance_valid(s[0]):
+			s[0].rotation.y = _t * 1.6
+			s[0].position.y = float(s[1]) + sin(_t * 2.2) * 0.12
+	# In the aim view and during the landing the marks would be in the way.
+	if _marks != null:
+		_marks.visible = not view.aim.active() and not view.landing() and not _home
+	if view.landing():
+		return
+	_shot_in -= delta
+	if _shot_in <= 0.0:
+		_shot_in = randf_range(5.0, 11.0)
+		var up := _guns.filter(func(g): return not g.wreck)
+		if not up.is_empty():
+			_fire(up.pick_random())
+
+
+# ================================================================ the way home
+
+## The mission is won: the gunship comes down on the zone. Returns how much
+## longer that is worth watching than the usual cheer.
+func pick_up() -> float:
+	if mission.zone.size == Vector2i.ZERO:
+		return 0.0
+	var at := _mid(mission.zone)
+	_home = true
+	view.look_at_place(at, 21.0, 30.0)
+	var laat: Node3D = view._air_model(view.LAAT_MODELS, 10.5, view.LAAT_TURN)
+	if laat == null:
+		return 0.0
+	add_child(laat)
+	var side := -1.0 if at.x < 0.0 else 1.0
+	var hover := at + Vector3(0, 2.7, 0)
+	laat.position = hover + Vector3(side * 46.0, 20.0, -20.0)
+	laat.look_at(Vector3(hover.x, laat.position.y - 4.0, hover.z), Vector3.UP, true)
+	Sfx.play("laat_pass", -4.0)
+	var way := laat.rotation.y
+	var tw := laat.create_tween()
+	tw.tween_property(laat, "position", hover + Vector3(0, 5.0, 0), 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(laat, "rotation:x", deg_to_rad(-9.0), 1.6)
+	tw.tween_property(laat, "position", hover, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(laat, "rotation", Vector3(0, way, 0), 1.0)
+	for k in 10:
+		view.after(1.6 + k * 0.28, func():
+			var a := randf() * TAU
+			view.fx.puff(at + Vector3(cos(a) * 2.4, 0.15, sin(a) * 2.4), 3, Color(view.fx.dust.lightened(0.15), 0.45), 1.5, 0.5, 1.2))
+	# Whoever this was all about climbs aboard, and off they go.
+	var who: Dictionary = mission.vip
+	if who.is_empty() or not view._units.has(who.t.uid):
+		return 2.6
+	view.after(3.3, func():
+		var f: Fighter = view.fighter(who)
+		var node: Node3D = view._units[who.t.uid].node
+		if f == null or not is_instance_valid(laat):
+			return
+		var c: Vector2i = mission.zone.get_center()
+		var t := 0.1
+		if c != who.cell:
+			t = f.move([c], 0.0, true)
+		view.after(maxf(0.1, t - 0.25), func():
+			node.visible = false
+			var up := laat.create_tween()
+			up.tween_property(laat, "position", hover + Vector3(0, 3.0, 0), 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			up.parallel().tween_property(laat, "rotation:x", deg_to_rad(7.0), 1.0)
+			up.tween_property(laat, "position", hover + Vector3(-side * 34.0, 24.0, -26.0), 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)))
+	return 4.8
+
+
+# ================================================================ the relay
+
+## The machine the droids are after: a unit like any other to the rules
+## (Mission.set_up), a power relay to look at.
+class RelayRig extends BattleView.TurretRig:
+	var _lamp: OmniLight3D
+
+	func _ready() -> void:
+		var m := EnvProps.scene_part("props/ship/reactor.glb", "Core") if EnvProps.has("props/ship/reactor.glb") else null
+		if m != null:
+			m.scale = Vector3.ONE * (RELAY_H / 6.0)
+			add_child(m)
+		else:
+			super()
+		_eye = MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.12
+		sp.height = 0.24
+		_eye.mesh = sp
+		_eye.position = Vector3(0, RELAY_H + 0.1, 0)
+		_eye.material_override = Models.glow(Color("6fd0ff"), 1.0)
+		add_child(_eye)
+		_lamp = OmniLight3D.new()
+		_lamp.light_color = Color("6fd0ff")
+		_lamp.omni_range = 6.0
+		_lamp.light_energy = 1.2
+		_lamp.position = Vector3(0, RELAY_H + 0.2, 0)
+		add_child(_lamp)
+
+	func set_eye(c: Color) -> void:
+		super(c)
+		_lamp.light_color = c
+		_lamp.light_energy = 0.2 if c.v < 0.3 else 1.2

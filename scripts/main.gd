@@ -591,8 +591,11 @@ func _next_battle_text(pid: String) -> void:
 	var guns := Game.ground_guns(pid)
 	var sky: Dictionary = Game.orbit_state(pid)
 	_fill_landing(pid)
-	_prompt_text.text = "%s at %s!\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name, rep,
-		foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	# What this fight is about (v0.70), known before anyone goes down.
+	var job: Dictionary = Mission.KINDS[Mission.for_world(pid)]
+	var title := String(job.title)
+	_prompt_text.text = "%s at %s: %s\n%s\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name,
+		title.left(1).to_lower() + title.substr(1), job.brief, rep, foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
 	# Who holds the sky decides who gets fire support down there (part 5).
 	if String(sky.line) != "":
 		_prompt_text.text += "\n" + String(sky.line)
@@ -628,6 +631,7 @@ func _fight(auto: bool) -> void:
 	var pid: String = _prompt.get_meta("planet")
 	if auto:
 		var winner := Game.auto_resolve(pid)
+		Mission.done_at(pid)
 		_report(pid, winner)
 		_next_battle()
 	else:

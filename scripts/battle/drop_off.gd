@@ -226,7 +226,7 @@ func _route(land: Vector3, to: Vector2i, edge: float, free: Callable) -> Curve3D
 			break
 		for d in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0)]:
 			var nb: Vector2i = c + d
-			if nb.x < 0 or nb.x > 3 or came.has(nb) or not free.call(nb):
+			if nb.x < 0 or nb.x > 9 or came.has(nb) or not free.call(nb):
 				continue
 			came[nb] = c
 			queue.append(nb)

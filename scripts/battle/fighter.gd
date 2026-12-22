@@ -491,12 +491,17 @@ func watch(dir) -> void:
 	settle()
 
 
-## The gunship has set him down: into cover, not all at the same moment.
-func landed() -> void:
-	_job = {}               # (nothing he was told while he was still aboard)
+## Somebody else has put him where he stands now: he starts from there.
+func place() -> void:
+	_job = {}
 	_yaw = node.rotation.y
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
+
+
+## The gunship has set him down: into cover, not all at the same moment.
+func landed() -> void:
+	place()                 # (nothing he was told while he was still aboard)
 	if not moves:
 		return
 	_dress(0.25)

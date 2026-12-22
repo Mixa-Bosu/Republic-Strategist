@@ -25,6 +25,7 @@ var _test_box: VBoxContainer
 # XCOM ground combat (v0.42): a Signaller for the locked doors, and the compound.
 var _signaller := true
 var _compound := 0
+var _mission_i := 0          # which mission the test fight has (0 = any)
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
 const DECKS := [["frigate", "Deck: frigate (short)"], ["capital", "Deck: capital ship"], ["super", "Deck: battleship (long)"]]
 var _deck_i := 0
@@ -276,6 +277,14 @@ func _build_test() -> void:
 	cmp.tooltip_text = "The droid compound on the field: doors, a terminal, sometimes a locked vault with loot or a captured clone, and its gun turret."
 	cmp.set_meta("help", cmp.tooltip_text)
 	rowx.add_child(cmp)
+	var kinds := _mission_kinds()
+	_mission_i = _mission_i % kinds.size()
+	var job := UITheme.button("Mission: %s" % (String(Mission.KINDS[kinds[_mission_i]].title) if kinds[_mission_i] != "" else "any"), func():
+		_mission_i += 1
+		_build_test())
+	job.tooltip_text = String(Mission.KINDS[kinds[_mission_i]].brief) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
+	job.set_meta("help", job.tooltip_text)
+	rowx.add_child(job)
 	var n := 1 if _signaller else 0
 	for id in _mix:
 		n += int(_mix[id])
@@ -305,6 +314,12 @@ func _build_test() -> void:
 	board.disabled = n == 0
 	row3.add_child(board)
 	Sfx.wire_buttons(_test_box)
+
+
+## The missions a test fight can have on this side ("" = whatever comes up).
+func _mission_kinds() -> Array:
+	var side := "defend" if _defend else "attack"
+	return [""] + Mission.KINDS.keys().filter(func(k): return side in Mission.KINDS[k].on)
 
 
 func _step(fn: Callable, text: String) -> Button:
@@ -344,6 +359,7 @@ func _start_test() -> void:
 			cis.append({"t": t, "army": -1})
 	hide()
 	Compound.force = String(TEST_COMPOUND[_compound][0])
+	Mission.force = _mission_kinds()[_mission_i % _mission_kinds().size()]
 	test_requested.emit(pid, rep, cis, String(TEST_SKY[_sky][0]))
 
 
