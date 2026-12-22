@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.83 (Dec 22): Story pictures photographed in the game
+Casper: "lets try make these scenes look less AI generated and more rendered in game", "it is our game just take photos from the game".
+- **Thirteen of the fourteen story backgrounds are photos out of the game itself now** (the Bastion's corridor on red alert stays: Casper named it as the good example). The same rooms, men, droids, ships, lamps and skies you play with, in place of the pictures made outside it. The war room, the medbay and the corridor are the Mixoo-1's own rooms, with their new doors; the canyon and the outpost stand on a battlefield of Anaxes; the Venator's bridge and hangar, the lab, the pods and the convoy's hold are built from the game's own pieces.
+- **The stasis pods hold captured clones without helmets,** hands and feet in cuffs.
+- **The rescue:** the blank man at the back is gone, you hang in your pod side on and no longer look into the camera.
+- **The ship in the canyon** stands clear of the cliffs.
+- **Droids hold their blasters with both hands,** in the pictures and in every battle: the right hand round the grip, the left under the barrel, the butt in the shoulder when they aim. Their E-5 is a new model too.
+- The light on the men in front matches each new photo, and near things still slide past far ones.
+- For other code: `DroidRig.E5_GRIP`, `E5_FORE`, `E5_BUTT` say where the hands and the shoulder sit on the blaster.
+- Checked: all 18 story files played through with a photo of every picture, and a battle with droids standing, running, aiming and shooting.
+
 ## v0.82.1 (Dec 22): Real things on the battlefields
 Casper: "lets also deedicate some mini pekora claudes to search for some assets, textures, etc so that the maps can be bigger, more detailed, etc". This is what they found, on the maps.
 - **Cover is made of real things now, and each world has its own.** Sandbags, supply crates, road barriers, slabs, pipes, drums, cargo under a tarp, containers, blast shields, silos, tall rocks and broken walls, 40 kinds. Some are two tiles long; a grenade takes half of one and leaves the rest standing.

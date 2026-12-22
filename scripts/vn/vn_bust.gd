@@ -23,7 +23,7 @@ const ALIAS := {"tallis": "hc_navy", "cross": "hc_army", "soi": "tessek", "cider
 ## all round, its strength]. Any other place gets HOUSE.
 const HOUSE := [Color(1, 1, 1), 1.15, Color(0.4, 0.65, 1.0), 2.6, Color(0.5, 0.58, 0.75), 0.75]
 const PLACES := {
-	"separatist_lab": [Color(0.78, 1.0, 0.88), 0.85, Color(0.25, 1.0, 0.55), 2.6, Color(0.38, 0.6, 0.52), 0.7],
+	"separatist_lab": [Color(0.82, 1.0, 0.86), 0.85, Color(1.0, 0.34, 0.2), 3.0, Color(0.42, 0.54, 0.44), 0.7],
 	"stasis_pod": [Color(0.8, 0.95, 1.0), 0.85, Color(0.35, 0.8, 1.0), 2.8, Color(0.38, 0.52, 0.66), 0.7],
 	"convoy_hold": [Color(0.92, 0.94, 1.0), 0.85, Color(1.0, 0.58, 0.32), 3.6, Color(0.56, 0.5, 0.52), 0.65],
 	"bastion_hangar": [Color(0.86, 0.93, 1.0), 1.1, Color(0.45, 0.68, 1.0), 2.8, Color(0.46, 0.56, 0.76), 0.72],
@@ -32,8 +32,8 @@ const PLACES := {
 	"mixoo_medbay": [Color(0.95, 1.0, 1.0), 1.15, Color(0.6, 0.9, 1.0), 2.2, Color(0.54, 0.62, 0.7), 0.8],
 	"venator_bridge": [Color(0.76, 0.87, 1.0), 0.9, Color(0.4, 0.65, 1.0), 3.0, Color(0.38, 0.48, 0.72), 0.7],
 	"venator_bridge_damaged": [Color(1.0, 0.8, 0.66), 0.75, Color(1.0, 0.42, 0.14), 3.8, Color(0.5, 0.4, 0.46), 0.65],
-	"anaxes_canyon": [Color(1.0, 0.91, 0.78), 1.35, Color(1.0, 0.68, 0.42), 2.4, Color(0.66, 0.56, 0.48), 0.8],
-	"anaxes_outpost": [Color(1.0, 0.91, 0.78), 1.35, Color(1.0, 0.72, 0.48), 2.4, Color(0.64, 0.57, 0.5), 0.8],
+	"anaxes_canyon": [Color(1.0, 0.95, 0.86), 1.4, Color(1.0, 0.76, 0.54), 2.2, Color(0.62, 0.62, 0.66), 0.85],
+	"anaxes_outpost": [Color(1.0, 0.95, 0.86), 1.4, Color(1.0, 0.8, 0.6), 2.2, Color(0.62, 0.62, 0.66), 0.85],
 	"outpost_comms": [Color(1.0, 0.92, 0.82), 0.95, Color(1.0, 0.76, 0.5), 3.0, Color(0.54, 0.49, 0.45), 0.7],
 }
 

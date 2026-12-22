@@ -233,18 +233,49 @@ func _paint(mi: MeshInstance3D, droid_kind: String, commander: bool, variant: St
 
 
 ## An E-5 blaster, from boxes, held in the right hand.
+## Its E-5, muzzle towards -Z: one little mesh every droid shares.
+const E5_GRIP := Vector3(0, -0.068, 0.048)     # the middle of the pistol grip
+const E5_FORE := Vector3(0, -0.026, -0.25)     # under the barrel shroud, where the other hand goes
+const E5_BUTT := Vector3(0, 0.0, 0.24)
+static var _e5_mesh: ArrayMesh
 func _e5() -> Node3D:
-	var gun := Node3D.new()
-	for part in [[Vector3(0.05, 0.07, 0.46), Vector3(0, 0, -0.12), "2a2621"], [Vector3(0.03, 0.03, 0.22), Vector3(0, 0.01, -0.44), "1d1b18"],
-			[Vector3(0.03, 0.1, 0.05), Vector3(0, -0.06, 0.02), "2a2621"], [Vector3(0.035, 0.05, 0.14), Vector3(0, -0.01, 0.17), "3a352d"]]:
-		var gm := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = part[0]
-		gm.mesh = bm
-		gm.position = part[1]
-		gm.material_override = Models.mat(Color(String(part[2])), 0.5, 0.5)
-		gun.add_child(gm)
+	if _e5_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# [size, middle, colour, tilt]: the receiver, its rail, the power cell, grip, guard, stock
+		for e in [[Vector3(0.046, 0.074, 0.26), Vector3(0, 0.004, -0.02), "2b2825", 0.0], [Vector3(0.022, 0.016, 0.24), Vector3(0, 0.048, -0.03), "191715", 0.0],
+				[Vector3(0.026, 0.05, 0.075), Vector3(0.032, -0.004, -0.085), "4a4034", 0.0], [Vector3(0.030, 0.108, 0.042), Vector3(0, -0.075, 0.05), "191715", 16.0],
+				[Vector3(0.010, 0.006, 0.07), Vector3(0, -0.062, -0.01), "191715", 0.0], [Vector3(0.012, 0.014, 0.036), Vector3(0, 0.06, 0.02), "191715", 0.0], [Vector3(0.012, 0.014, 0.036), Vector3(0, 0.06, -0.06), "191715", 0.0],
+				[Vector3(0.016, 0.018, 0.13), Vector3(0, 0.022, 0.168), "191715", 0.0], [Vector3(0.012, 0.012, 0.13), Vector3(0, -0.018, 0.165), "191715", -10.0], [Vector3(0.028, 0.092, 0.018), Vector3(0, -0.004, 0.233), "2b2825", 0.0]]:
+			var bm := BoxMesh.new()
+			bm.size = e[0]
+			_e5_part(st, bm, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-float(e[3]))), e[1]), e[2])
+		# [radius, length, middle, colour]: shroud and its rings, barrel, muzzle, sight
+		for e in [[0.025, 0.23, Vector3(0, 0.006, -0.265), "36322d"], [0.012, 0.16, Vector3(0, 0.006, -0.455), "191715"], [0.019, 0.045, Vector3(0, 0.006, -0.538), "2b2825"], [0.015, 0.12, Vector3(0, 0.08, -0.02), "2b2825"],
+				[0.030, 0.014, Vector3(0, 0.006, -0.17), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.218), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.312), "191715"], [0.030, 0.014, Vector3(0, 0.006, -0.36), "191715"]]:
+			var cm := CylinderMesh.new()
+			cm.top_radius = e[0]
+			cm.bottom_radius = e[0]
+			cm.height = e[1]
+			cm.radial_segments = 10
+			cm.rings = 1
+			_e5_part(st, cm, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), e[2]), e[3])
+		_e5_mesh = st.commit()
+		var m := Models.mat(Color.WHITE, 0.45, 0.48)
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		_e5_mesh.surface_set_material(0, m)
+	var gun := MeshInstance3D.new()
+	gun.mesh = _e5_mesh
 	return gun
+
+
+static func _e5_part(st: SurfaceTool, part: PrimitiveMesh, at: Transform3D, col: String) -> void:
+	var a := part.get_mesh_arrays()
+	st.set_color(Color(col))
+	for i in a[Mesh.ARRAY_INDEX]:
+		st.set_normal(at.basis * a[Mesh.ARRAY_NORMAL][i])
+		st.add_vertex(at * a[Mesh.ARRAY_VERTEX][i])
 
 
 func _play_state(blend: float) -> void:
@@ -282,7 +313,6 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	if _dying or _hand_r == -1 or _hand_l == -1:
 		return
 	var to_rig := global_transform.affine_inverse() * _sk.global_transform
-	var back := to_rig.affine_inverse()
 	var k := layer.kicked()
 	if _gun == null:
 		if w > 0.001:
@@ -291,30 +321,83 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 			var ha := to_rig * _sk.get_bone_global_pose(_hand_r).origin
 			var reach := sh.distance_to(el) + el.distance_to(ha)
 			var out := sh + (aim + Vector3(0, 0.1 * k, 0)).normalized() * reach * (0.97 - 0.1 * k)
-			BodyLayer.arm_to(_sk, _arm_r[0], _arm_r[1], _hand_r, back * ha.lerp(out, w), false)
+			BodyLayer.arm_to(_sk, _arm_r[0], _arm_r[1], _hand_r, to_rig.affine_inverse() * ha.lerp(out, w), false)
 		return
 	if not _gun.visible:
 		return
-	_place_gun()
+	# Low and ready the way the clip carries it; aiming, its butt is in the
+	# right shoulder and it lies along the aim. Then both hands go to it.
+	var g := _carried(to_rig)
 	if w > 0.001 or k > 0.004:
-		var t := _gun.transform
-		var b := t.basis.orthonormalized()
 		var up := Vector3.UP - aim * aim.y
 		if up.length() > 0.05:
-			b = Basis(b.get_rotation_quaternion().slerp(Basis.looking_at(aim, up).get_rotation_quaternion(), w))
-		b = Basis(b.x.normalized(), deg_to_rad(5.0 * k)) * b
-		_gun.transform = Transform3D(b, t.origin + b.z * 0.05 * k)
-	var lh := to_rig * _sk.get_bone_global_pose(_hand_l).origin
-	var ahead := -_gun.transform.basis.z
-	var want := _gun.transform.origin + ahead * clampf((lh - _gun.transform.origin).dot(ahead), 0.18, 0.34) - _gun.transform.basis.y * 0.03
-	if want.distance_to(lh) < 0.5:
-		BodyLayer.arm_to(_sk, _arm_l[0], _arm_l[1], _hand_l, back * want)
+			var b := Basis.looking_at(aim, up)
+			var butt := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin + SHOULDER
+			var there := Transform3D(b, butt - b * E5_BUTT)
+			g = Transform3D(Basis(g.basis.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), w)), g.origin.lerp(there.origin, w))
+		g.basis = Basis(g.basis.x.normalized(), deg_to_rad(5.0 * k)) * g.basis
+		g.origin += g.basis.z * 0.05 * k
+	_gun.transform = g
+	# The right hand round the pistol grip from behind, the left one under the
+	# barrel shroud from its own side.
+	var gb := g.basis
+	_grasp(to_rig, _arm_r, _hand_r, g * E5_GRIP, Basis(-gb.z * 0.97 - gb.y * 0.24, gb.x, Vector3.ZERO), "R", [[18.0, 62.0, 70.0], [55.0, 130.0, 200.0]])
+	_grasp(to_rig, _arm_l, _hand_l, g * E5_FORE, Basis(gb.x * 0.72 - gb.z * 0.66 + gb.y * 0.10, -gb.y, Vector3.ZERO), "L", [[42.0, 100.0, 165.0], [42.0, 100.0, 165.0]])
+
+
+## Where the butt sits, from its shoulder joint: a touch in, down and forward.
+const SHOULDER := Vector3(-0.015, -0.03, 0.05)
+## From its wrist to the middle of its palm, along the fingers and out of the palm.
+const PALM := Vector3(0.082, -0.026, 0.0)
+
+
+## The blaster as its clip carries it: in the right palm, pointing past the left hand.
+func _carried(to_rig: Transform3D) -> Transform3D:
+	var hr := to_rig * _sk.get_bone_global_pose(_hand_r)
+	var gp := hr.origin
+	var dir := to_rig * _sk.get_bone_global_pose(_hand_l).origin - gp
+	if dir.length() < 0.05:
+		dir = Vector3(0, 0, 1)
+	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.35).normalized()
+	var b := Basis.looking_at(dir, Vector3.UP)
+	return Transform3D(b, gp + dir * 0.08 - b * E5_GRIP)
+
+
+## A hand closes on a thing at `at` (its own space). way.x: which way its
+## fingers run, way.y: out of the back of its hand. bends: how far each
+## finger's joints curl, in degrees (the index finger first).
+func _grasp(to_rig: Transform3D, arm: Array, hand: int, at: Vector3, way: Basis, side: String, bends: Array) -> void:
+	var x := way.x.normalized()
+	var y := (way.y - x * way.y.dot(x)).normalized()
+	var b := Basis(x, y, x.cross(y))
+	var back := to_rig.affine_inverse()
+	BodyLayer.arm_to(_sk, arm[0], arm[1], hand, back * (at - b * PALM), false)
+	var turn := back.basis.orthonormalized() * b
+	BodyLayer._set_global(_sk, hand, turn.get_rotation_quaternion())
+	for f in 2:
+		var chain: Array = _fingers(side)[f]
+		for i in 3:
+			var from := _sk.get_bone_global_pose(chain[i]).origin
+			var to := _sk.get_bone_global_pose(chain[i + 1]).origin
+			var a := deg_to_rad(float(bends[f][i]))
+			BodyLayer._turn(_sk, chain[i], BodyLayer._arc(to - from, turn * Vector3(cos(a), -sin(a), 0)))
+
+
+## Its two long fingers' bones, knuckle to tip: [index, the other].
+var _finger_bones := {}
+func _fingers(side: String) -> Array:
+	if not _finger_bones.has(side):
+		var out := []
+		for f in ["Finger1", "Finger2"]:
+			out.append(["", "1", "2", "2_end"].map(func(e): return _sk.find_bone("ValveBiped.Bip01_%s_%s%s" % [side, f, e])))
+		_finger_bones[side] = out
+	return _finger_bones[side]
 
 
 ## Where its muzzle is, in world space (a B2 fires from its wrist).
 func muzzle() -> Vector3:
 	if _gun != null and _gun.is_inside_tree():
-		return _gun.global_transform * Vector3(0, 0.01, -0.56)
+		return _gun.global_transform * Vector3(0, 0.006, -0.56)
 	if _sk != null and _hand_r != -1:
 		return _sk.global_transform * _sk.get_bone_global_pose(_hand_r).origin
 	return global_transform * Vector3(-0.2, 1.3, 0.5)
@@ -336,20 +419,6 @@ func play_death() -> bool:
 
 func is_animated() -> bool:
 	return _player != null
-
-
-## The E-5 sits in the right hand, pointing past the left one.
-func _place_gun() -> void:
-	if _gun == null or _hand_r == -1 or _hand_l == -1 or not _gun.visible:
-		return
-	var to_rig := global_transform.affine_inverse() * _sk.global_transform
-	var gp := to_rig * _sk.get_bone_global_pose(_hand_r).origin
-	var op := to_rig * _sk.get_bone_global_pose(_hand_l).origin
-	var dir := op - gp
-	if dir.length() < 0.05:
-		dir = Vector3(0, 0, 1)
-	dir = dir.normalized().lerp(Vector3(0, -0.1, 1).normalized(), 0.35).normalized()
-	_gun.transform = Transform3D(Basis.looking_at(dir, Vector3.UP), gp + Vector3(0, 0.02, 0))
 
 
 ## The model file holds two droids side by side: keep the first one.
