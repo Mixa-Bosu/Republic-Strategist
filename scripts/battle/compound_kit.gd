@@ -1,0 +1,405 @@
+class_name CompoundKit
+extends RefCounted
+## How a droid compound looks (v0.91): battered walls between heavy posts, a
+## steel cap with a lit groove under it, struts, vents and pipes, plated
+## floors, awnings over the doors. Each world builds with what it has: clay,
+## old stone, tree trunks, cast concrete or steel (SKINS).
+## Compound has the plans; BattleView hands over the tiles. The plan's
+## measures are kept: a wall fills its tile's middle and stands as tall as
+## cover_top says, because men lean on it and shoot past its corners.
+
+const CELL := 1.7                       # BattleView.CELL
+const GROUND := "res://assets/ground/"
+
+## wall / trim / floor: [photo in assets/ground, metres per tile, tint, desaturate,
+## roughness times, metal, brightness]; worn: bare edges of the wall; paint: the band under
+## the cap; top: [colour, how much] of what lies on the upper faces.
+const STEEL := ["blue_metal_plate", 3.0, "a8a298", 0.8, 1.7, 0.2, 1.35]
+const RUST := ["metal_plates_013", 4.0, "c4b8ac", 0.35, 1.2, 0.2, 1.25]
+const PLATE := ["metal_plates_015", 1.75, "b0a494", 0.2, 1.0, 0.1, 1.0]
+## Over the doors' paint (scuff), and how much lighter the paint has to be under it.
+const SCUFF := "blue_metal_plate"
+const SCUFF_LIFT := 2.0
+const SKINS := {
+	"geonosis": {"wall": ["clay_block_wall", 3.0, "e4c0aa", 0.5, 1.0, 0.0, 1.15], "trim": RUST, "floor": ["metal_plates_015", 1.75, "c4a08a", 0.1, 1.0, 0.1, 1.0], "worn": "e0b498", "paint": "4e5666", "top": ["b8683c", 0.5]},
+	"tatooine": {"wall": ["clay_block_wall", 3.0, "fff0d8", 0.55, 1.0, 0.0, 1.25], "trim": RUST, "floor": PLATE, "worn": "f0dcb8", "paint": "5a6474", "top": ["d4b888", 0.6]},
+	"ryloth": {"wall": ["old_stone_wall", 3.0, "fff0d8", 0.1, 1.0, 0.0, 1.0], "trim": STEEL, "floor": PLATE, "worn": "e4d4b0", "paint": "505c70", "top": ["c0a878", 0.45]},
+	"utapau": {"wall": ["old_stone_wall", 3.0, "f4ece4", 0.45, 1.0, 0.0, 1.1], "trim": RUST, "floor": PLATE, "worn": "dcd4c4", "paint": "505c70", "top": ["b8a890", 0.45]},
+	"kashyyyk": {"wall": ["wood_trunk_wall", 2.6, "f4e4d0", 0.15, 1.0, 0.0, 1.35], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c8878", 0.2, 1.0, 0.1, 1.0], "worn": "b09878", "paint": "4a5a48", "top": ["4e6230", 0.75]},
+	"felucia": {"wall": ["blue_metal_plate", 3.0, "c4ccb0", 0.8, 1.6, 0.15, 1.6], "trim": RUST, "floor": ["metal_plates_015", 1.75, "98a084", 0.2, 1.0, 0.1, 1.0], "worn": "c8ccb8", "paint": "6e4c62", "top": ["567a34", 0.8]},
+	"outpost": {"wall": ["concrete_wall_004", 3.5, "f4dcc0", 0.2, 1.0, 0.0, 1.15], "trim": RUST, "floor": PLATE, "worn": "e4d0b8", "paint": "505c70", "top": ["b8886a", 0.4]},
+	"coruscant": {"wall": ["concrete_wall_004", 3.5, "dcdce4", 0.6, 1.0, 0.0, 1.1], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "a0a0a8", 0.4, 1.0, 0.1, 1.0], "worn": "dcdcdc", "paint": "7a463c", "top": ["808080", 0.0]},
+	"kamino": {"wall": ["blue_metal_plate", 3.0, "eceef0", 1.0, 0.9, 0.1, 2.0], "trim": ["blue_metal_plate", 3.0, "a0a4a8", 0.95, 0.9, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "a8b4c4", 0.3, 0.7, 0.1, 1.1], "worn": "e8f0f8", "paint": "4c6c88", "top": ["808890", 0.0]},
+	"christophsis": {"wall": ["blue_metal_plate", 3.0, "c0cce0", 0.5, 1.3, 0.15, 1.7], "trim": STEEL, "floor": ["metal_plates_015", 1.75, "8c9cb8", 0.2, 1.0, 0.1, 1.0], "worn": "d0dcf0", "paint": "8a6444", "top": ["8898b0", 0.2]},
+	"mygeeto": {"wall": ["concrete_wall_004", 3.5, "d4e0f0", 0.5, 1.0, 0.0, 1.1], "trim": ["blue_metal_plate", 3.0, "98a4b4", 0.5, 1.5, 0.2, 1.4], "floor": ["metal_plates_015", 1.75, "a0acbc", 0.3, 1.0, 0.1, 1.0], "worn": "e8f0f8", "paint": "505c70", "top": ["f0f6ff", 1.0]},
+	"umbara": {"wall": ["blue_metal_plate", 3.0, "a49ec0", 0.6, 1.2, 0.2, 1.8], "trim": ["metal_plates_013", 4.0, "8c88a4", 0.7, 1.0, 0.25, 1.3], "floor": ["metal_plates_015", 1.75, "706c88", 0.4, 1.0, 0.1, 1.2], "worn": "b0a8cc", "paint": "3c6a74", "top": ["4a4660", 0.3]},
+	"mustafar": {"wall": ["metal_plates_013", 4.0, "b8a498", 0.15, 1.0, 0.2, 1.3], "trim": ["blue_metal_plate", 3.0, "7c7068", 0.8, 1.6, 0.25, 1.4], "floor": ["metal_plates_015", 1.75, "786a62", 0.3, 1.0, 0.1, 1.1], "worn": "c0a898", "paint": "7a4030", "top": ["2c2420", 0.6]},
+}
+
+static var _mats := {}
+
+
+static func skin(key: String) -> Dictionary:
+	return SKINS.get(key, SKINS.outpost)
+
+
+## Years of scrapes and rust over a door's clean paint. The leaves keep their
+## own seams; the photo lies over them and slides with them.
+static func scuff(leaf: Node, paint := Color.WHITE) -> void:
+	for mi: MeshInstance3D in leaf.find_children("*", "MeshInstance3D", true, false) + ([leaf] if leaf is MeshInstance3D else []):
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var base := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if base == null or base.emission_enabled:
+				continue
+			var id := "scuff_%d_%s" % [base.get_instance_id(), paint.to_html()]
+			if not _mats.has(id):
+				var m := base.duplicate() as BaseMaterial3D
+				m.albedo_color = base.albedo_color * paint * SCUFF_LIFT
+				m.detail_enabled = true
+				m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+				m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+				m.detail_albedo = load(GROUND + SCUFF + "_albedo.jpg")
+				m.detail_normal = load(GROUND + SCUFF + "_normal.jpg")
+				m.uv2_triplanar = true
+				m.uv2_scale = Vector3.ONE * 0.45
+				_mats[id] = m
+			mi.set_surface_override_material(i, _mats[id])
+
+
+## A material of this world's compound: "wall", "trim", "floor", or "frame" (the
+## trim's steel for a model that is not built here: a door's frame).
+static func mat(key: String, which: String) -> ShaderMaterial:
+	var id := key + which
+	if _mats.has(id):
+		return _mats[id]
+	var s := skin(key)
+	var p: Array = s["trim" if which == "frame" else which]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/battle/compound.gdshader")
+	if which == "frame":                # (some of the pack's faces look inwards)
+		m.shader = CineKit.shader((m.shader as Shader).code.replace("render_mode ", "render_mode cull_disabled, "))
+	for k in ["albedo", "normal", "rh"]:
+		m.set_shader_parameter("wall_" + k, load("%s%s_%s.jpg" % [GROUND, p[0], k]))
+	m.set_shader_parameter("grime_runs", load(GROUND + "decal_grime_runs.png"))
+	m.set_shader_parameter("size", float(p[1]))
+	m.set_shader_parameter("tint", _v(p[2]) * float(p[6]))
+	m.set_shader_parameter("plain", 1.0 if which == "frame" else 0.0)
+	m.set_shader_parameter("desat", float(p[3]))
+	m.set_shader_parameter("shine", float(p[4]))
+	m.set_shader_parameter("metal", float(p[5]))
+	m.set_shader_parameter("worn", _v(s.worn) if which == "wall" else Vector3(0.62, 0.60, 0.57))
+	m.set_shader_parameter("wear", 0.45 if which == "wall" else 0.7)
+	m.set_shader_parameter("paint", _v(s.paint))
+	var g: Array = Terrain.BIOMES.get(key, Terrain.BIOMES.outpost).ground
+	m.set_shader_parameter("earth", _v(g[0]))
+	m.set_shader_parameter("foot", 0.35 if key in ["kamino", "coruscant"] else 0.8)
+	m.set_shader_parameter("top_col", _v(s.top[0]))
+	m.set_shader_parameter("top_much", float(s.top[1]) * (0.55 if which == "floor" else 1.0))
+	_mats[id] = m
+	return m
+
+
+static func _v(c: String) -> Vector3:
+	var k := Color(c)
+	return Vector3(k.r, k.g, k.b)
+
+
+static func _lamp(c: Color, power: float) -> StandardMaterial3D:
+	var id := "lamp%s%s" % [c, power]
+	if not _mats.has(id):
+		_mats[id] = CineLaat.glow_mat(c, power)
+	return _mats[id]
+
+
+## The whole building into `scenery`. cells: tile -> char (Compound.place);
+## doors: [{cell, vault}].
+static func build(view: BattleView, scenery: Node3D, key: String, cells: Dictionary, doors: Array) -> void:
+	var wall := mat(key, "wall")
+	var trim := mat(key, "trim")
+	var plate := mat(key, "floor")
+	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
+	var lamp := _lamp(Color("ff8c32"), 0.9)
+	var k := Kit.new()
+	var mast: Vector2i = view._mast_cell(cells)
+
+	for c in cells:
+		if String(cells[c]) in [".", "c", "T", "V", "D", "X"]:
+			var at := view.cell_pos(c)
+			k.level(at.y, at.y + 3.0)
+			k.box(plate, at + Vector3(0, 0.005, 0), Vector3(CELL, 0.06, CELL))
+			if String(cells[c]) in ["D", "X"]:
+				var ax := Compound.door_across_x(cells, c)
+				k.box(trim, at + Vector3(0, 0.025, 0), Vector3(CELL, 0.06, 0.5) if ax else Vector3(0.5, 0.06, CELL), 0.8)
+
+	for c in cells:
+		if String(cells[c]) != "#":
+			continue
+		var h: float = view._wall_h(cells, c)
+		var tall := h > 2.0
+		var at := view.cell_pos(c)
+		k.level(at.y, at.y + h)
+		var conn := []
+		var by_door := false
+		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
+			var n := String(cells.get(c + d, ""))
+			if n in ["#", "D", "X"]:
+				conn.append(d)
+			if n in ["D", "X"]:
+				by_door = true
+		var straight: bool = conn.size() == 2 and conn[0] + conn[1] == Vector2i.ZERO
+		if c == mast:
+			k.post(at, [[0.36, 0.36, 0.0, trim, 0.3, 0.0], [0.36, 0.36, 0.3, trim, 1.0, 0.0], [0.31, 0.31, 0.38, wall, 0.0, 0.0],
+				[0.3, 0.3, h - 0.16, trim, 0.5, 0.0], [0.33, 0.33, h - 0.12, trim, 0.4, 0.0], [0.33, 0.33, h, trim, 0.0, 0.0]], 0.07)
+		elif straight and not by_door:
+			_middle(k, c, at, h, conn, _outside(view, cells, c, conn[0]), wall, trim, dark)
+		else:
+			_pillar(k, at, h, conn, by_door, wall, trim, lamp)
+
+		# The wall itself, right and down (each run once), and half runs into doors.
+		for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
+			var nb: Vector2i = c + d
+			var what := String(cells.get(nb, ""))
+			if what == "#" and (d == Vector2i.LEFT or d == Vector2i(0, -1)):
+				continue
+			if not what in ["#", "D", "X"]:
+				continue
+			var long := CELL if what == "#" else CELL * 0.5
+			var hh: float = minf(h, view._wall_h(cells, nb)) if what == "#" else h
+			var way := Vector3(d.x, 0, d.y)
+			var mid := at + way * (long / 2.0)
+			k.level(at.y, at.y + hh)
+			if hh > 2.0:
+				k.run(mid, way, long, [[0.30, 0.0, trim, 0.2, 0.0], [0.30, 0.24, trim, 1.0, 0.0], [0.21, 0.34, wall, 0.0, 0.0], [0.19, hh - 0.66, wall, 0.0, 1.0],
+					[0.185, hh - 0.44, trim, 0.6, 0.0], [0.185, hh - 0.38, dark, 0.0, 0.0], [0.13, hh - 0.36, dark, 0.0, 0.0], [0.13, hh - 0.24, dark, 0.0, 0.0],
+					[0.22, hh - 0.22, trim, 0.4, 0.0], [0.22, hh - 0.05, trim, 1.0, 0.0], [0.17, hh, trim, 0.0, 0.0]])
+				if what == "#" and (c.x + c.y) % 2 == 0:
+					for s in [-1.0, 1.0]:
+						k.box(lamp, mid + Vector3(way.z, 0, way.x).abs() * s * 0.135 + Vector3(0, hh - 0.3, 0), way.abs() * 0.7 + Vector3(way.z, 0, way.x).abs() * 0.03 + Vector3(0, 0.05, 0))
+				var o := _outside(view, cells, c, d)
+				if what == "#" and o != Vector3.ZERO and (c.x + 2 * c.y) % 3 != 0:
+					_pipes(k, mid + o * 0.27, way, long, trim, dark)
+			else:
+				k.run(mid, way, long, [[0.30, 0.0, trim, 0.2, 0.0], [0.30, 0.2, trim, 1.0, 0.0], [0.21, 0.29, wall, 0.0, 0.0],
+					[0.195, hh - 0.18, trim, 0.4, 0.0], [0.235, hh - 0.15, trim, 0.3, 0.0], [0.235, hh - 0.05, trim, 1.0, 0.0], [0.19, hh, trim, 0.0, 0.0]])
+
+	for d in doors:
+		if not d.vault:
+			_awning(k, view, cells, d.cell, trim, dark)
+	k.commit(scenery)
+
+
+## Which way lies the open country, for a wall that runs along `d`?
+static func _outside(view: BattleView, cells: Dictionary, c: Vector2i, d: Vector2i) -> Vector3:
+	var side := Vector2i(d.y, d.x)
+	var a := not view._room_tile(cells, c + side)
+	var b := not view._room_tile(cells, c - side)
+	if a == b:
+		return Vector3.ZERO
+	return Vector3(side.x, 0, side.y) * (1.0 if a else -1.0)
+
+
+## The post at a corner, an end or beside a door.
+static func _pillar(k: Kit, at: Vector3, h: float, conn: Array, by_door: bool, wall: Material, trim: Material, lamp: Material) -> void:
+	var tall := h > 2.0
+	var ph := h + (0.3 if tall else 0.12)
+	k.level(at.y, at.y + ph)
+	if not tall:
+		k.post(at, [[0.45, 0.45, 0.0, trim, 0.2, 0.0], [0.45, 0.45, 0.24, trim, 1.0, 0.0], [0.35, 0.35, 0.35, wall, 0.0, 0.0], [0.33, 0.33, ph - 0.24, trim, 0.4, 0.0],
+			[0.39, 0.39, ph - 0.2, trim, 0.3, 0.0], [0.39, 0.39, ph - 0.07, trim, 1.0, 0.0], [0.30, 0.30, ph, trim, 0.0, 0.0]], 0.09)
+		return
+	k.post(at, [[0.46, 0.46, 0.0, trim, 0.2, 0.0], [0.46, 0.46, 0.3, trim, 1.0, 0.0], [0.36, 0.36, 0.42, wall, 0.0, 0.0], [0.33, 0.33, ph - 0.98, wall, 0.0, 1.0],
+		[0.325, 0.325, ph - 0.72, wall, 0.0, 0.0], [0.32, 0.32, ph - 0.36, trim, 0.4, 0.0], [0.40, 0.40, ph - 0.3, trim, 0.3, 0.0],
+		[0.40, 0.40, ph - 0.1, trim, 1.0, 0.0], [0.28, 0.28, ph, trim, 0.0, 0.0]], 0.1)
+	for d in [Vector2i.RIGHT, Vector2i(0, 1), Vector2i.LEFT, Vector2i(0, -1)]:
+		if d in conn:
+			continue
+		var o := Vector3(d.x, 0, d.y)
+		var across := Vector3(absf(o.z), 0, absf(o.x))
+		# A steel plate bolted down the free faces, a lamp in it beside a door.
+		k.box(trim, at + o * 0.34 + Vector3(0, 1.12, 0), across * 0.34 + o.abs() * 0.08 + Vector3(0, 1.1, 0), 0.5)
+		if by_door:
+			k.box(lamp, at + o * 0.378 + Vector3(0, 1.2, 0), across * 0.07 + o.abs() * 0.02 + Vector3(0, 0.62, 0))
+
+
+## Halfway along a wall: a steel rib, and outside a strut or a vent.
+static func _middle(k: Kit, c: Vector2i, at: Vector3, h: float, conn: Array, out: Vector3, wall: Material, trim: Material, dark: Material) -> void:
+	var along := Vector3(absf(conn[0].x), 0, absf(conn[0].y))
+	var tall := h > 2.0
+	var hx := func(a: float, o: float) -> Array: return [a, o] if along.x > 0.5 else [o, a]
+	var foot: Array = hx.call(0.17, 0.34)
+	var body: Array = hx.call(0.10, 0.245)
+	k.post(at, [[foot[0], foot[1], 0.0, trim, 0.3, 0.0], [foot[0], foot[1], 0.28, trim, 1.0, 0.0], [body[0], body[1], 0.38, trim, 0.35, 0.0],
+		[body[0], body[1], h - 0.02, trim, 1.0, 0.0], [body[0] - 0.03, body[1] - 0.03, h + 0.03, trim, 0.0, 0.0]], 0.035)
+	if out == Vector3.ZERO:
+		return
+	if (c.x + c.y) % 2 == 0:
+		k.strut(trim, at + out * 0.2, out, 0.4, h * 0.66, 0.14)
+	elif tall:
+		# A vent with its slats, beside the rib.
+		var v := at + along * 0.42 + out * 0.2 + Vector3(0, 0.98, 0)
+		k.box(trim, v, along * 0.5 + out.abs() * 0.06 + Vector3(0, 0.4, 0), 0.8)
+		k.box(dark, v + out * 0.03, along * 0.42 + out.abs() * 0.02 + Vector3(0, 0.32, 0))
+		for i in 4:
+			k.box(trim, v + out * 0.04 + Vector3(0, -0.12 + i * 0.08, 0), along * 0.42 + out.abs() * 0.03 + Vector3(0, 0.025, 0), 0.4)
+
+
+## Two pipes along the outside, on brackets.
+static func _pipes(k: Kit, mid: Vector3, way: Vector3, long: float, trim: Material, dark: Material) -> void:
+	var a := mid - way * long * 0.5
+	var b := mid + way * long * 0.5
+	k.pipe(trim, a + Vector3(0, 1.62, 0), b + Vector3(0, 1.62, 0), 0.055)
+	k.pipe(dark, a + Vector3(0, 1.49, 0), b + Vector3(0, 1.49, 0), 0.03)
+	var across := Vector3(absf(way.z), 0, absf(way.x))
+	k.box(trim, mid + Vector3(0, 1.57, 0), way.abs() * 0.07 + across * 0.16 + Vector3(0, 0.3, 0), 0.6)
+
+
+## A steel awning over an outside door, but not on the camera's side.
+static func _awning(k: Kit, view: BattleView, cells: Dictionary, c: Vector2i, trim: Material, dark: Material) -> void:
+	var o := Vector2i.ZERO
+	for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i(0, -1), Vector2i(0, 1)]:
+		if not cells.has(c + s) and view._room_tile(cells, c - s):
+			o = s
+	if o == Vector2i.ZERO or o == Vector2i(0, 1):
+		return
+	var out := Vector3(o.x, 0, o.y)
+	var along := Vector3(absf(out.z), 0, absf(out.x))
+	var at := view.cell_pos(c)
+	k.level(at.y, at.y + 2.9)
+	var tilt := Basis(out.cross(Vector3.UP).normalized(), deg_to_rad(-9.0))
+	var mid := at + out * 0.62 + Vector3(0, 2.8, 0)
+	k.box(trim, mid, along * CELL * 1.08 + out.abs() * 0.95 + Vector3(0, 0.07, 0), 0.7, tilt)
+	k.box(trim, mid + out * 0.47 + Vector3(0, -0.11, 0), along * CELL * 1.08 + out.abs() * 0.05 + Vector3(0, 0.16, 0), 0.9)
+	k.box(_lamp(Color("ff9c48"), 1.1), mid + Vector3(0, -0.07, 0), along * CELL * 0.6 + out.abs() * 0.09 + Vector3(0, 0.04, 0), 0.0, tilt)
+	for s in [-1.0, 1.0]:
+		k.pipe(dark, at + along * s * CELL * 0.5 + out * 0.3 + Vector3(0, 2.25, 0), at + along * s * CELL * 0.5 + out * 1.0 + Vector3(0, 2.7, 0), 0.035)
+
+
+## Boxes, runs, posts and pipes gathered into one mesh a material.
+class Kit:
+	class Part:                  # what is made of one material
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var places := PackedVector2Array()
+		var colors := PackedColorArray()
+
+	var _parts := {}             # Material -> Part
+	var _low := 0.0
+	var _top := 1.0
+
+	## From where to where the thing being built stands (for the dirt on it).
+	func level(low: float, top: float) -> void:
+		_low = low
+		_top = top
+
+	func _of(m: Material) -> Part:
+		if not _parts.has(m):
+			_parts[m] = Part.new()
+		return _parts[m]
+
+	## Corners anticlockwise as seen from outside.
+	func quad(m: Material, a: Vector3, b: Vector3, c: Vector3, d: Vector3, wear := 0.0, paint := 0.0) -> void:
+		tri(m, a, b, c, wear, paint)
+		tri(m, a, c, d, wear, paint)
+
+	func tri(m: Material, a: Vector3, b: Vector3, c: Vector3, wear := 0.0, paint := 0.0) -> void:
+		var n := (b - a).cross(c - a)
+		if n.length_squared() < 1e-10:
+			return
+		n = n.normalized()
+		var s := _of(m)
+		var col := Color(wear, paint, 0)
+		for p in [a, c, b]:                 # (the engine's front faces run clockwise)
+			s.points.append(p)
+			s.normals.append(n)
+			s.places.append(Vector2(p.y - _low, _top - p.y))
+			s.colors.append(col)
+
+	func box(m: Material, at: Vector3, size: Vector3, wear := 0.0, turn := Basis.IDENTITY) -> void:
+		var h := size * 0.5
+		for f in [[Vector3.RIGHT, Vector3.BACK, Vector3.UP], [Vector3.LEFT, Vector3.FORWARD, Vector3.UP], [Vector3.BACK, Vector3.LEFT, Vector3.UP],
+				[Vector3.FORWARD, Vector3.RIGHT, Vector3.UP], [Vector3.UP, Vector3.LEFT, Vector3.BACK * -1.0], [Vector3.DOWN, Vector3.RIGHT, Vector3.FORWARD]]:
+			var o: Vector3 = f[0] * h
+			var up: Vector3 = f[2] * h
+			var right: Vector3 = (f[2] as Vector3).cross(f[0]) * h
+			quad(m, at + turn * (o - right - up), at + turn * (o + right - up), at + turn * (o + right + up), at + turn * (o - right + up), wear)
+
+	## A wall along `way`: the same outline on both sides. shape: [how far out,
+	## how high, material, wear, paint] from the foot up, each up to the next.
+	func run(mid: Vector3, way: Vector3, long: float, shape: Array) -> void:
+		for s in [1.0, -1.0]:
+			var out: Vector3 = Vector3(-way.z, 0, way.x) * s
+			var right: Vector3 = Vector3.UP.cross(out) * long * 0.5
+			for i in shape.size() - 1:
+				var a: Vector3 = mid + out * float(shape[i][0]) + Vector3(0, shape[i][1], 0)
+				var b: Vector3 = mid + out * float(shape[i + 1][0]) + Vector3(0, shape[i + 1][1], 0)
+				quad(shape[i][2], a - right, a + right, b + right, b - right, shape[i][3], shape[i][4])
+		var last: Array = shape[-1]
+		var o := Vector3(-way.z, 0, way.x) * float(last[0])
+		var r := Vector3.UP.cross(o).normalized() * long * 0.5
+		var t := mid + Vector3(0, last[1], 0)
+		quad(last[2], t + o - r, t + o + r, t - o + r, t - o - r, last[3], last[4])
+
+	## A post with its corners cut: [half x, half z, height, material, wear, paint]
+	## from the foot up.
+	func post(at: Vector3, shape: Array, cut: float) -> void:
+		var rings := []
+		for l in shape:
+			var x: float = l[0]
+			var z: float = l[1]
+			var ring := []
+			for p in [Vector2(-x + cut, z), Vector2(x - cut, z), Vector2(x, z - cut), Vector2(x, -z + cut), Vector2(x - cut, -z), Vector2(-x + cut, -z), Vector2(-x, -z + cut), Vector2(-x, z - cut)]:
+				ring.append(at + Vector3(p.x, l[2], p.y))
+			rings.append(ring)
+		for i in rings.size() - 1:
+			for j in 8:
+				var q := (j + 1) % 8
+				quad(shape[i][3], rings[i][j], rings[i][q], rings[i + 1][q], rings[i + 1][j], maxf(shape[i][4], 0.75 * (j % 2)), shape[i][5])
+		var t: Array = rings[-1]
+		var m: Material = shape[-1][3]
+		quad(m, t[0], t[1], t[2], t[7])
+		quad(m, t[7], t[2], t[3], t[6])
+		quad(m, t[6], t[3], t[4], t[5])
+
+	## A sloping plate against a wall: `at` is the foot of the wall's face.
+	func strut(m: Material, at: Vector3, out: Vector3, deep: float, high: float, wide: float) -> void:
+		var r := Vector3.UP.cross(out) * wide * 0.5
+		var toe := at + out * deep
+		var lip := toe + Vector3(0, 0.12, 0)
+		var top := at + Vector3(0, high, 0)
+		quad(m, toe - r, toe + r, lip + r, lip - r, 0.6)
+		quad(m, lip - r, lip + r, top + r, top - r, 0.8)
+		for s in [1.0, -1.0]:
+			var e: Vector3 = r * s
+			if s > 0.0:
+				quad(m, toe + e, at + e, top + e, lip + e, 0.2)
+			else:
+				quad(m, at + e, toe + e, lip + e, top + e, 0.2)
+
+	func pipe(m: Material, a: Vector3, b: Vector3, r: float) -> void:
+		var way := (b - a).normalized()
+		var u := way.cross(Vector3.UP).normalized() * r
+		var v := way.cross(u).normalized() * r
+		for i in 8:
+			var p := u * cos(TAU * i / 8.0) + v * sin(TAU * i / 8.0)
+			var q := u * cos(TAU * (i + 1) / 8.0) + v * sin(TAU * (i + 1) / 8.0)
+			quad(m, a + q, a + p, b + p, b + q, 0.3)
+
+	func commit(parent: Node3D) -> void:
+		for m in _parts:
+			var s: Part = _parts[m]
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = s.points
+			arr[Mesh.ARRAY_NORMAL] = s.normals
+			arr[Mesh.ARRAY_TEX_UV2] = s.places
+			arr[Mesh.ARRAY_COLOR] = s.colors
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			var mi := MeshInstance3D.new()
+			mi.name = "Compound"
+			mi.mesh = mesh
+			mi.material_override = m
+			mi.set_meta("aim_skip", true)       # merged walls: the aim camera reads the grid for those
+			parent.add_child(mi)

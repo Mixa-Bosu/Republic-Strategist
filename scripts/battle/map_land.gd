@@ -1185,7 +1185,10 @@ static func _heroes(root: Node3D, key: String, c: Array, noise: FastNoiseLite, f
 	var got := _scan(String(c[0]))
 	if got.is_empty():
 		return
-	for i in int(c[1]):
+	var left := int(c[1])
+	for tries in left * 2:
+		if left == 0:
+			break
 		var mesh: Mesh = got[rng.randi() % got.size()]
 		var s := rng.randf_range(float(c[2]), float(c[3]))
 		var size := mesh.get_aabb().size * s
@@ -1214,6 +1217,12 @@ static func _heroes(root: Node3D, key: String, c: Array, noise: FastNoiseLite, f
 			foot = minf(foot, Terrain.height(noise, at.x, at.z, flat))
 		p.y = foot - 0.06 * size.y if not tree else p.y - 0.3
 		m.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), p)
+		if not tree:                   # nothing of it over the field itself
+			var box := m.transform * mesh.get_aabb()
+			if Rect2(-inner, inner * 2.0).grow(0.4).intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+				m.free()
+				continue
+		left -= 1
 		if size.y > 9.0 and _sunward(p, sun):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(m)

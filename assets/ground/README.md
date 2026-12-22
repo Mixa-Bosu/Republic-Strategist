@@ -32,6 +32,20 @@ Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
 | `decal_pitted` | Concrete044B by ambientCG (Lennart Demes) |
 | `decal_stripes` | RoadLines022B by ambientCG (Lennart Demes) |
 
+Since v0.91 the droid compounds' walls, posts and floors, all CC0 too
+(`CompoundKit.SKINS` says which world has which):
+
+| Set | Photo by |
+| --- | --- |
+| `clay_block_wall` | clay_block_wall by Amal Kumar, Poly Haven |
+| `old_stone_wall` | old_stone_wall by Charlotte Baglioni, Poly Haven |
+| `wood_trunk_wall` | wood_trunk_wall by Amal Kumar, Poly Haven |
+| `concrete_wall_004` | concrete_wall_004 by Dario Barresi, Charlotte Baglioni, Poly Haven |
+| `blue_metal_plate` | blue_metal_plate by Rob Tuytel, Poly Haven |
+| `metal_plates_013` | MetalPlates013 by ambientCG (Lennart Demes) |
+| `metal_plates_015` | MetalPlates015A by ambientCG (Lennart Demes) |
+| `decal_grime_runs` | Leaking001 by ambientCG (Lennart Demes) |
+
 The `decal_*` pictures (a puddle, a crack, worn concrete, painted stripes) were
 cut out of those sets by us; `MapLand._marks` lays them over the ground.
 

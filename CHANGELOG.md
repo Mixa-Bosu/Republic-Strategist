@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.91 (Dec 22): Real walls on the droid compounds
+Casper: "make EVERYTHING look better!!!!" and "none of these blocky textures". The compounds were plain boxes in one paint, the same on every world.
+- **Each world builds with what it has.** Cracked clay on Geonosis, Tatooine and Anaxes, old stone on Ryloth and Utapau, tree trunks on Kashyyyk, streaked concrete on Coruscant, Mygeeto and at the first outpost, painted steel on Kamino, Christophsis, Felucia and Umbara, rusty plates on Mustafar.
+- **They're built, not boxed.** Walls lean in from a wide foot between heavy pillars with sloped caps. There are ribs and struts, vents under the cap with a lamp behind them, pipes up the outside and an awning over each door.
+- **They've been standing there a while.** Rust and rain run down from the caps, the ground's own dust climbs up the foot, edges are worn bare, snow lies on top on Mygeeto and moss on Felucia and Kashyyyk.
+- Steel plate floors inside, and scraped steel doors in a frame of the building's own metal. A vault's door is still the red one.
+- Nothing changes in how they play: walls are where they were and as high as they were.
+- **Fixed:** a big root arch or rock beside the field could reach in over its edge, where men and bolts met it.
+- For other code: `CompoundKit` (`scripts/battle/compound_kit.gd`) builds the whole thing as one mesh with four materials; `SKINS` has a row per world. `CompoundKit.mat(world, "wall")` gives you the same wall for something else.
+- Credits: `assets/ground/README.md`.
+- Checked: compounds photographed on all thirteen worlds; on eighteen maps nobody stands in a wall or walks through one; whole fights on Kashyyyk, Kamino, Ryloth and Coruscant. It draws about as much as the old one.
+- Casper's eye: is a wall too dark or too dirty on any world?
+
 ## v0.90 (Dec 22): Lt Looker's team
 Casper on whether Crowe, Plasma, Starrs, Finch and Looker can die: "CK". So they live on the ship, they go on missions, and whoever falls is gone from the hub with his story unfinished.
 - **A second team.** Once Anaxes is free, Lt Looker radios in: his team is ready for missions. Looker (BARC), Cpl Starrs (signaller), Cpl Finch (spotter), Pte Plasma (medic) and Pte Crowe (infantry), each in his own paint. Send them where you like, promote them, change their kit. Finch, Starrs and Looker have perks for you to pick straight away.
