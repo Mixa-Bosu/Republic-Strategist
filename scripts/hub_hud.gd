@@ -10,6 +10,8 @@ var _room: Label
 var _day: Label
 var _goal: PanelContainer
 var _goal_text: Label
+var _wait: HBoxContainer
+var _wait_text: Label
 var _goal_bar: TextureProgressBar
 var _goal_n: Label
 var _link: PanelContainer
@@ -62,6 +64,14 @@ func _ready() -> void:
 	row.add_child(col)
 	_goal_text = UITheme.label("", 16, UITheme.TEXT, true)
 	col.add_child(_goal_text)
+	# Nothing to do but wait (the supply shuttle): the key that brings it in.
+	_wait = HBoxContainer.new()
+	_wait.add_theme_constant_override("separation", 9)
+	col.add_child(_wait)
+	_wait.add_child(UITheme.key_cap("N", UITheme.GOLD, 15))
+	_wait_text = UITheme.label("Next turn", 17, UITheme.AMBER_TEXT)
+	_wait_text.add_theme_font_override("font", UITheme.font(600))
+	_wait.add_child(_wait_text)
 	var brow := HBoxContainer.new()
 	brow.add_theme_constant_override("separation", 8)
 	col.add_child(brow)
@@ -122,16 +132,22 @@ func set_room(title: String) -> void:
 	_room.text = title
 
 
-## The first objective still open, and how many of the list are done.
+## The first objective still open, and how many of the list are done. When
+## that one is only a wait ("wait": how long), it says how to pass the time
+## (Casper, Dec 22: "while youre waiting for the supply ship to come you need
+## to click next turn").
 func set_goals(list: Array) -> void:
 	_goal.visible = false
 	var done := 0
 	var next := ""
+	var wait := false
 	for o in list:
 		if o.done:
 			done += 1
 		elif next == "":
 			next = String(o.text)
+			wait = o.has("wait")
+	_wait.visible = wait
 	if next == "":
 		return
 	_goal.visible = true
@@ -152,6 +168,10 @@ func set_alerts(alerts: Array) -> void:
 
 
 func tick(free_mouse: bool) -> void:
+	if _wait.visible:
+		var go := Game.running_next_turn()
+		_wait_text.text = "Time is passing" if go else "Next turn"
+		_wait.modulate.a = 1.0 if go else 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.005)
 	_day.text = ("Turn %d, %s" % [Game.turn, Game.day_text().get_slice(" ·", 0).to_lower()] if Game.phase == "campaign" and not Prologue.active() else "") \
 		+ ("  ·  paused" if Game.phase == "campaign" and Game.is_paused() else "")
 	_free.visible = free_mouse and not lesson.visible

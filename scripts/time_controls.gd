@@ -55,13 +55,18 @@ func _ready() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		row.add_child(b)
 		_speeds.append(b)
-	_next = _btn("Next turn", func(): Game.next_turn(), "Run the clock fast to the next turn, then pause.")
+	_next = _btn("Next turn", func(): Game.next_turn(), "Run the clock fast to the next turn, then pause (N)." if not brief else "Run the clock fast to the next turn, then pause.")
 	if not brief:
 		UITheme.call_to(_next)
 	_next.custom_minimum_size = Vector2(96, 38)
 	row.add_child(_next)
 	Game.clock_changed.connect(_refresh)
 	_refresh()
+
+
+## Where its Next turn button is on the screen (the hint points at it).
+func next_rect() -> Rect2:
+	return _next.get_global_rect()
 
 
 func _btn(text: String, on: Callable, tip: String) -> Button:

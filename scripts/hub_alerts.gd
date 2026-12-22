@@ -5,7 +5,6 @@ extends RefCounted
 ## belongs to; the ones with a clock running can be answered from anywhere.
 
 const CallPanel := preload("res://scripts/space/call_panel.gd")
-const PrizePanel := preload("res://scripts/space/prize_panel.gd")
 
 
 ## [{id, room, who: crew id or "", text, clock: "3:12" or "", direct: can be
@@ -20,7 +19,7 @@ static func list(room_of: Callable) -> Array:
 	var adrift: Array = Game.derelicts()
 	if not adrift.is_empty():
 		out.append(_one("prize", "cockpit", "A crippled ship is adrift" if adrift.size() == 1 else "%d crippled ships are adrift" % adrift.size(),
-			PrizePanel.clock(Game.prize_left(adrift[0])), true))
+			Prologue.turns_until(float(adrift[0].until)), true))
 	for id in Directives.OFFICERS:
 		if String(Directives.of(id).state) == "offer":
 			out.append(_one("hc", "war", "High Command is calling", "", true, String(id)))

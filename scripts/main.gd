@@ -215,6 +215,7 @@ func _ready() -> void:
 	_ui.add_child(prizes)
 	room.prize_requested.connect(func(): prizes.open())
 	prizes.board_requested.connect(_board_prize)
+	prizes.settled.connect(func(card): _show_report(card, _more_prizes))
 	Game.prize_adrift.connect(func(_pid: String):
 		Game.auto_pause("a crippled ship is adrift, waiting to be boarded.")
 		# Pops up over the command room, or as soon as you leave the space
@@ -715,26 +716,31 @@ func _board_prize(id: int, army_id: int, squad_name: String) -> void:
 			return
 
 
+## Any more of them adrift? Straight on to the next.
+func _more_prizes() -> void:
+	if room.visible and not Game.derelicts().is_empty():
+		prizes.open()
+
+
 ## The boarding is over: the ground rule for the men who went down, then
-## the rewards, read out by Hunker.
+## Hunker's report.
 func _prize_finished(survivors: Dictionary) -> void:
 	var d: Dictionary = battle.prize
 	var res: Dictionary = battle.prize_result()
 	var a := Game.army_by_id(int(battle.prize_party.get("army", -1)))
-	var lines := []
 	if not a.is_empty() and not Game.derelict_by_id(int(d.get("id", -1))).is_empty():
 		var standing := {}
 		for t in survivors.get(a.id, []):
 			standing[t.uid] = true
 		for sq in a.get("squads", []):
 			if String(sq.name) == String(battle.prize_party.get("squad", "")):
-				var note := "%s boarded the %s." % [String(sq.name), Game.prize_title(d)]
-				lines = Game.finish_prize(d, a, sq, standing, res)
+				var lines: Array = Game.finish_prize(d, a, sq, standing, res)
+				var card := BattleReport.prize(battle.report if battle.report.has("men") else {"men": []}, d, bool(res.get("taken", false)), String(battle.prize_party.squad), lines)
 				Sfx.music("music_hub")
 				room.visible = true
 				room.make_camera_current()
 				room.refresh()
-				prizes.show_result(lines, note)
+				_show_report(card, _more_prizes)
 				return
 	Sfx.music("music_hub")
 	room.visible = true
@@ -1071,7 +1077,8 @@ func _input(event: InputEvent) -> void:
 
 
 ## The war's clock and saves from the keyboard (v0.48): Space pauses, + and -
-## change speed, F5 quicksaves, F9 quickloads. Only over the map or a space
+## change speed, N goes to the next turn (at the table, or anywhere aboard
+## while the story waits on time), F5 quicksaves, F9 quickloads. Only over the map or a space
 ## battle, never while a panel that uses those keys is up or you're typing.
 func _time_keys(event: InputEventKey) -> bool:
 	if Game.phase != "campaign" or _title.visible:
@@ -1086,6 +1093,12 @@ func _time_keys(event: InputEventKey) -> bool:
 				return false
 			Game.toggle_pause()
 			_clock_note()
+			return true
+		KEY_N:
+			if not room.visible or space_view.is_open() or not (room.at_table() or room.waits_on != "") or _clock_blocked() or not Game.can_next_turn():
+				return false
+			Game.next_turn()
+			_note("On to the next turn.")
 			return true
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
 			if not map_up:

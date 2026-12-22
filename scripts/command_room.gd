@@ -2,7 +2,6 @@ extends Node3D
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 const CallPanel := preload("res://scripts/space/call_panel.gd")
-const PrizePanel := preload("res://scripts/space/prize_panel.gd")
 ## The command room: you stand at a holotable that projects the galaxy
 ## (see holo_map.gd). Click one of your ships, then any world to set a course;
 ## fleets take a few turns to get there. Click one of your worlds to open its
@@ -116,6 +115,8 @@ var _side_t := 0.0
 const SIDE_PREFS := "user://ui.cfg"
 var _toast_time := 0.0
 var _clock_ui: TimeControls
+var _turn_hint: TurnHint
+var waits_on := ""             ## the story only waits for time to pass: what for ("" = it doesn't)
 var _progress: Control
 var _pause_panel: PanelContainer
 var _drag_moved := 0.0
@@ -187,6 +188,7 @@ func _ready() -> void:
 	add_child(holo)
 	_build_hud()
 	Game.changed.connect(refresh)
+	Game.clock_changed.connect(_refresh_mission)
 	Game.message.connect(toast)
 	Game.radio.connect(_on_radio)
 	visibility_changed.connect(func():
@@ -529,10 +531,13 @@ func _process(delta: float) -> void:
 	if _look_t <= 0.0:
 		_look_t = 1.0
 		_refresh_crew()
+		if waits_on != "":
+			_refresh_mission()        # it counts the turns down
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
 	_sync_panes()
 	if _table_ui.visible:
 		_lead.queue_redraw()
+		_turn_hint.point(waits_on, _clock_ui.next_rect(), not _side.visible, delta)
 	_side_t -= delta
 	if _side_t <= 0.0:
 		_side_t = 0.4
@@ -1227,6 +1232,10 @@ func _glide(delta: float) -> void:
 ## Minks to keep you in the dark for now, just in case, because of the chip).
 func _intel_closed() -> bool:
 	return Prologue.step() == "setup"
+
+
+func at_table() -> bool:
+	return _table_ui.visible
 
 
 func enter_table() -> void:
@@ -2517,6 +2526,8 @@ func _build_strip(root: Control) -> void:
 	_clock_ui = TimeControls.new()
 	_clock_ui.plain = true
 	row.add_child(_clock_ui)
+	_turn_hint = TurnHint.new()
+	_table_ui.add_child(_turn_hint)
 	# Calls with a clock running sit right under the strip, in amber.
 	_calls_box = HBoxContainer.new()
 	_calls_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2929,6 +2940,7 @@ func _refresh_mission() -> void:
 		return
 	_mission_sig = sig
 	_hud.set_goals(list)
+	waits_on = String(open[0].text) if not open.is_empty() and open[0].has("wait") else ""
 	for c in _mission_box.get_children():
 		_mission_box.remove_child(c)
 		c.queue_free()
@@ -2959,7 +2971,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show"}.get(act, "Show" if act.begins_with("world_") else "Go")
+			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else "Go")
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2977,6 +2989,8 @@ func _mission_act(act: String) -> void:
 	match act:
 		"open_home":
 			planet_requested.emit(Game.HOME)
+		"next_turn":
+			Game.next_turn()
 		"watch":
 			space_requested.emit(Game.HOME)
 		"prizes":

@@ -3,18 +3,21 @@ extends Control
 ## The short report after a fight, on the ground or in space (Casper: "a short
 ## battle report after each fight would be good"). How it went, four numbers,
 ## every man or ship with how they came out of it, and what you brought home.
-## ground() and space() put the words together, open() shows them.
+## ground(), space(), prize() and stripped() put the words together, open()
+## shows them.
 ##
 ## A card: {won, title, sub, stats: [[number, word, colour]], rows: [{t or ship,
 ## name, status, tone, hp (0 to 1, ships), kills, note, best}], gains: [[icon,
-## text]], next, say (Minks's word on it, talk/debrief.gd)}
+## text]], next, say (his word on it, talk/debrief.gd), who (whose: "minks", or
+## "hunker" for ships), radio}
 
 signal closed
 
 const WIDE := 640.0       # two men side by side
 const WIDER := 860.0      # three, when there are more than MANY
 const MANY := 6
-const SPEAK := 0.7        # seconds before Minks says his piece
+const SPEAK := 0.7        # seconds before he says his piece ...
+const BREATH := 0.6       # ... and after somebody else has finished talking
 const ROW := 50.0
 const GUARD := 500        # ms before a key shuts it (you may still be hammering one)
 
@@ -25,7 +28,7 @@ var _pane: PanelContainer
 var _done := Callable()
 var _at := 0
 var _thumbs := ShipThumbs.new()
-var _minks: HoloSpeaker
+var _speaker: HoloSpeaker
 var _line: Speech
 var _wait := 0.0          # until he starts
 
@@ -105,11 +108,12 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	if String(card.get("next", "")) != "":
 		col.add_child(UITheme.label(String(card.next), 16, UITheme.MUTED, true))
 	if String(card.get("say", "")) != "":
-		_minks = HoloSpeaker.new(wide)
-		_minks.who.text = "Commander Minks"
-		_minks.show_face("minks")
-		col.add_child(_minks)
-		_line = Speech.type_out(_minks.text, "minks", String(card.say), {"radio": bool(card.get("radio", false))})
+		var who := String(card.get("who", "minks"))
+		_speaker = HoloSpeaker.new(wide)
+		_speaker.who.text = String(Cast.info(who).name)
+		_speaker.show_face(who)
+		col.add_child(_speaker)
+		_line = Speech.type_out(_speaker.text, who, String(card.say), {"radio": bool(card.get("radio", false))})
 		_wait = SPEAK
 	var b := UITheme.call_to(UITheme.button(ok, close))
 	b.custom_minimum_size.y = 46
@@ -128,6 +132,10 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 
 func _process(delta: float) -> void:
 	if _line == null or not is_visible_in_tree():
+		return
+	# One at a time: he lets whoever is still talking finish first.
+	if _wait > 0.0 and Speech.others(_line):
+		_wait = maxf(_wait, BREATH)
 		return
 	_wait -= delta
 	if _wait <= 0.0:
@@ -191,14 +199,109 @@ func _stats(list: Array) -> Control:
 ## lines, test} (what = the mission's name, kind = which one it was, lines =
 ## more to say: [[icon, text]])
 static func ground(r: Dictionary) -> Dictionary:
+	var c := _men(r.men)
+	var rows: Array = c.rows
+	var hurt: int = c.hurt
+	var gains := []
+	if int(r.get("credits", 0)) > 0:
+		gains.append(["credit", "%d credits" % int(r.credits)])
+	if int(r.get("supplies", 0)) > 0:
+		gains.append(["crate", "%d supplies" % int(r.supplies)])
+	if int(r.get("intel", 0)) > 0:
+		gains.append(["comm", "Intel on a droid world nearby"])
+	for nm in r.get("freed", []):
+		gains.append(["person", "%s is free" % nm])
+	gains.append_array(r.get("lines", []))
+	var next := ""
+	if r.get("test", false):
+		next = "A test battle. Nothing is kept."
+	elif hurt > 0:
+		gains.append(_beds(hurt))
+	var foe: String = "droids" if r.get("droids", true) else "enemies"
+	var sub := String(r.get("what", "")) if String(r.get("what", "")) != "" else "Ground battle"
+	if int(r.get("rounds", 0)) > 0:
+		sub += ", " + _rounds(int(r.rounds))
+	if not r.won and int(r.foes_left) > 0:
+		sub += ". %d %s still hold the field" % [int(r.foes_left), foe]
+	return {"won": r.won, "title": String(r.get("title", "")) if String(r.get("title", "")) != "" else ("Victory on %s" if r.won else "Beaten on %s") % r.place, "sub": sub,
+		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies down", UITheme.TEXT]] + _toll(c),
+		"rows": rows, "gains": gains, "next": next, "say": Debrief.ground(r, rows) if not Game.cast_dead("minks") else ""}
+
+
+## A crippled ship was boarded, on her deck or by the dice; read after
+## Game.finish_prize has settled who lived. r: battle.report, or just {men}
+## when Hunker ran it. title: the ship's. lines: what finish_prize says.
+static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, lines: Array) -> Dictionary:
+	var c := _men(r.men)
+	var gains := []
+	var leader := ""
+	for l in lines:
+		var icon := "star"
+		for k in PRIZE_ICONS:
+			if String(l).contains(k[0]):
+				icon = k[1]
+				break
+		if icon == "":
+			continue       # (the men have their own rows)
+		if icon == "x":
+			leader = "escaped"
+		elif icon in ["lock", "droid"]:
+			leader = "caught"
+		# (Who holds her is in the title already.)
+		gains.append([icon, String(l).get_slice(" is ours: ", 1) if icon == "credit" else (String(l).get_slice(" is still theirs. ", 1) if icon == "ship" else String(l))])
+	if c.hurt > 0:
+		gains.append(_beds(c.hurt))
+	var fought: bool = r.has("foes")
+	var stats := [[int(r.foes), "Droids destroyed", UITheme.TEXT]] if fought else []
+	var place := String(Game.planets[d.pid].name)
+	return {"won": taken, "title": ("The %s is ours" if taken else "The %s held out") % String(d.name),
+		"sub": "%s boarded her over %s%s" % [squad, place, ", " + _rounds(int(r.rounds)) if fought and int(r.get("rounds", 0)) > 0 else ""],
+		"stats": stats + _toll(c), "rows": c.rows, "gains": gains, "next": "",
+		"say": Debrief.prize(taken, c.rows, leader, String(d.get("leader", {}).get("name", ""))) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
+
+
+## Salvage crews stripped a crippled ship from outside. got: Game.strip_value.
+static func stripped(d: Dictionary, got: Dictionary, plans: String) -> Dictionary:
+	var gains := []
+	var gone := ""
+	if d.has("leader") and String(d.leader.name) != "":
+		gone = String(d.leader.name)
+		gains.append(["x", "%s got away before the crews were in" % gone])
+	if plans != "":
+		gains.append(["flask", plans])
+	return {"won": true, "title": "The %s is stripped" % String(d.name), "sub": "Salvage crews over %s" % Game.planets[d.pid].name,
+		"stats": [["+%d" % int(got.credits), "Credits", UITheme.TEXT], ["+%d" % int(got.supplies), "Supplies", UITheme.TEXT]],
+		"rows": [], "gains": gains, "next": "", "say": Debrief.stripped(gone) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
+
+
+## The icon for each thing Game.finish_prize can tell ("" = leave it out).
+const PRIZE_ICONS := [[" wounded", ""], ["in your brig", "lock"], ["in binders", "lock"], ["workbench", "droid"], ["escape pod", "x"], ["is ours: ", "credit"],
+	["plans out of her", "flask"], ["nav computer", "map"], ["Senate", "star"], ["still theirs", "ship"]]
+
+
+static func _rounds(n: int) -> String:
+	return "%d round%s" % [n, "" if n == 1 else "s"]
+
+
+static func _beds(hurt: int) -> Array:
+	return ["med", "The wounded need a med bay or an Infirmary" if hurt > 1 else "The wounded man needs a med bay or an Infirmary"]
+
+
+static func _toll(c: Dictionary) -> Array:
+	return [[c.fit, "Fit", UITheme.GREEN if c.fit > 0 else UITheme.MUTED], [c.hurt, "Wounded", UITheme.ACCENT if c.hurt > 0 else UITheme.MUTED],
+		[c.dead, "Killed", UITheme.ACCENT if c.dead > 0 else UITheme.MUTED]]
+
+
+## Every man and how he came out of it: {rows, fit, hurt, dead}.
+static func _men(men: Array) -> Dictionary:
 	var fit := 0
 	var hurt := 0
 	var dead := 0
 	var rows := []
 	var best := 0
-	for m in r.men:
+	for m in men:
 		best = maxi(best, int(m.kills))
-	for m in r.men:
+	for m in men:
 		var t: Dictionary = m.t
 		var row := {"t": t, "name": String(t.name), "kills": int(m.kills), "status": "Fit", "tone": UITheme.GREEN, "note": "",
 			"best": best > 0 and int(m.kills) == best and rows.all(func(o): return not o.best)}
@@ -219,32 +322,7 @@ static func ground(r: Dictionary) -> Dictionary:
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
 			row.was = String(m.rank)     # (PromotionView: he may have a perk to pick)
 		rows.append(row)
-	var gains := []
-	if int(r.get("credits", 0)) > 0:
-		gains.append(["credit", "%d credits" % int(r.credits)])
-	if int(r.get("supplies", 0)) > 0:
-		gains.append(["crate", "%d supplies" % int(r.supplies)])
-	if int(r.get("intel", 0)) > 0:
-		gains.append(["comm", "Intel on a droid world nearby"])
-	for nm in r.get("freed", []):
-		gains.append(["person", "%s is free" % nm])
-	gains.append_array(r.get("lines", []))
-	var next := ""
-	if r.get("test", false):
-		next = "A test battle. Nothing is kept."
-	elif hurt > 0:
-		gains.append(["med", "The wounded need a med bay or an Infirmary" if hurt > 1 else "The wounded man needs a med bay or an Infirmary"])
-	var foe: String = "droids" if r.get("droids", true) else "enemies"
-	var sub := String(r.get("what", "")) if String(r.get("what", "")) != "" else "Ground battle"
-	if int(r.get("rounds", 0)) > 0:
-		sub += ", %d round%s" % [int(r.rounds), "" if int(r.rounds) == 1 else "s"]
-	if not r.won and int(r.foes_left) > 0:
-		sub += ". %d %s still hold the field" % [int(r.foes_left), foe]
-	return {"won": r.won, "title": String(r.get("title", "")) if String(r.get("title", "")) != "" else ("Victory on %s" if r.won else "Beaten on %s") % r.place, "sub": sub,
-		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies down", UITheme.TEXT],
-			[fit, "Fit", UITheme.GREEN if fit > 0 else UITheme.MUTED], [hurt, "Wounded", UITheme.ACCENT if hurt > 0 else UITheme.MUTED],
-			[dead, "Killed", UITheme.ACCENT if dead > 0 else UITheme.MUTED]],
-		"rows": rows, "gains": gains, "next": next, "say": Debrief.ground(r, rows) if not Game.cast_dead("minks") else ""}
+	return {"rows": rows, "fit": fit, "hurt": hurt, "dead": dead}
 
 
 ## A space battle b that has just ended (space_combat.gd calls this while the
@@ -307,7 +385,7 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 		"sub": "Fought for %s" % GS.duration_text(maxf(60.0, float(b.last) - float(b.started))),
 		"stats": [[beaten, "Ships beaten", UITheme.TEXT], [lost, "Ships lost", UITheme.ACCENT if lost > 0 else UITheme.MUTED],
 			[shot, "Fighters shot down", UITheme.TEXT], [craft, "Fighters lost", UITheme.ACCENT if craft > 0 else UITheme.MUTED]],
-		"rows": rows, "gains": gains, "next": next, "say": Debrief.space(String(b.kind), result.won, rows) if not Game.cast_dead("minks") else "", "radio": true}
+		"rows": rows, "gains": gains, "next": next, "say": Debrief.space(String(b.kind), result.won, rows) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
 
 
 ## One man or ship.

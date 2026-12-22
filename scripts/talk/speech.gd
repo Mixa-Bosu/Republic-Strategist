@@ -28,6 +28,7 @@ const PAUSE := {",": 0.18, ";": 0.26, ":": 0.26, "-": 0.2, "–": 0.24, "—": 0
 const DOT := 0.12          # each dot of "..."
 const DOTS := 0.4          # and after the last one
 const LINE := 0.45         # a new line
+const STALE := 500         # ms: a line nobody has moved on for this long isn't being said
 ## A full stop after these is part of the word.
 const SHORT := ["lt", "sgt", "cpl", "pte", "capt", "cmdr", "cmdre", "mshl", "dr", "mr", "vs"]
 const CLOSERS := "\"')”’"
@@ -49,6 +50,8 @@ static var _tag := RegEx.create_from_string("\\[(/?)([a-z_]+)[^\\]]*\\]")
 static var _word := RegEx.create_from_string("[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*")
 static var _vowels := RegEx.create_from_string("(?i)[aeiouyàâäéèêëîïôöùûü]+")
 
+static var _typed: Array = []  # weakrefs to the lines on labels (see others)
+
 var who := ""
 var plain := ""                # the words with their tags off
 var total := 0.0               # seconds until he is done
@@ -60,6 +63,7 @@ var _next := 0
 var _mouth: Node = null
 var _label: Control = null
 var _clock := 0.0
+var _went := 0                 # when it last typed a letter (ms)
 var _info := {}
 
 
@@ -82,7 +86,22 @@ static func type_out(label: Control, who_: String, text: String, opts := {}) -> 
 	label.set("visible_characters", 0)
 	var s := Speech.new(who_, text, opts)
 	s._label = label
+	s._went = Time.get_ticks_msec()
+	_typed = _typed.filter(func(w): return w.get_ref() != null)
+	_typed.append(weakref(s))
 	return s
+
+
+## Is somebody else in the middle of a line on screen? Whoever has to wait
+## his turn asks this first (Casper, Dec 22: "let's make Minks wait until
+## hunker is done"). A line on a hidden or stopped panel doesn't count.
+static func others(me: Speech) -> bool:
+	for w in _typed:
+		var s: Speech = w.get_ref()
+		if s != null and s != me and s.who != "" and s.typing() and Time.get_ticks_msec() - s._went < STALE \
+				and s._label.is_visible_in_tree():
+			return true
+	return false
 
 
 # --------------------------------------------------------------- while it runs
@@ -108,6 +127,7 @@ func tick(delta: float) -> bool:
 	if _label == null or not is_instance_valid(_label) or not typing():
 		return false
 	_clock += delta
+	_went = Time.get_ticks_msec()
 	var n := at(_clock)
 	_label.set("visible_characters", n if n < plain.length() else -1)
 	return typing()

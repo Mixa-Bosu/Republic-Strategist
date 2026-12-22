@@ -541,7 +541,8 @@ static func objectives() -> Array:
 			{"text": "Look over Anaxes' defence plan: formation and where each ship waits", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
 		]
 		if st == "dig_in":
-			d.append({"text": "Hold Anaxes: the fleet from %s arrives in %s" % [where, turns_until(float(s.get("attack_at", 0.0)))], "done": false, "act": ""})
+			var left := turns_until(float(s.get("attack_at", 0.0)))
+			d.append({"text": "The fleet from %s arrives in %s" % [where, left], "done": false, "act": "next_turn", "wait": left})
 		else:
 			d.append({"text": "Hold Anaxes against the fleet from %s" % where, "done": false, "act": "watch"})
 		return d
@@ -555,7 +556,8 @@ static func objectives() -> Array:
 	if st == "foothold":
 		return out
 	if st == "runner":
-		out.append({"text": "A supply shuttle is slipping through the blockade: here in %s" % turns_until(float(s.get("runner_at", 0.0))), "done": false, "act": ""})
+		var left := turns_until(float(s.get("runner_at", 0.0)))
+		out.append({"text": "Supply shuttle here in %s" % left, "done": false, "act": "next_turn", "wait": left})
 		return out
 	out.append({"text": "Supplies and two troopers are in", "done": true, "act": ""})
 	out.append({"text": "Board the Mixoo-1 with Sgt Hunker, meet the Steadfast and take back the sky", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})

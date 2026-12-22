@@ -1,32 +1,61 @@
 extends Control
 ## Prizes (Casper, space overhaul part 6): the crippled Separatist ships left
-## adrift after a battle you won, and what to do with each one. Played as a
-## transmission from Sgt Hunker, in the same box as his calls and the brig.
-##   Board her     a detachment of yours fights its way along her deck
-##   Hunker's dice the same boarding, rolled (for when you'd rather not)
-##   Strip her     the old salvage: quick, safe, and whoever is aboard gets away
-## Keys: Up/Down (or W/S) pick, Enter/Space confirms, 1-6 pick directly, Esc closes.
+## adrift after a battle you won, and what to do with each one. Redone on
+## Dec 22 ("lets make those options look a lot better, having them just as
+## reponses to him makes it feel a bit awkward"): the ship herself as a
+## hologram, with her fires burning, and three cards under her:
+##   Board her           you fight your way along her deck
+##   Send Hunker's team  the same boarding by the dice, with the odds on it
+##   Strip her           quick, safe, and whoever is aboard gets away
+## Hunker only comments from the corner. What came of it is a BattleReport.
+## Keys: Left/Right pick a card, Enter does it, 1 to 3 do it straight away,
+## Up/Down go through the detachments, Tab goes to the next ship, Esc closes.
 
 signal board_requested(id: int, army_id: int, squad_name: String)
+signal settled(card: Dictionary)          ## the dice or the cutters are done: the report to show
 
-const WIDTH := 940.0
-const KEYS_ASK := "↑ ↓  choose   ·   Enter  confirm   ·   Esc  close"
-const KEYS_DONE := "Enter  continue"
+const GUARD := 400                        ## ms before a key counts (you may still be hammering one)
+const HOLO := "
+shader_type canvas_item;
+render_mode blend_add;
+// Light on the air: her hull in blue with scanlines, and what burns stays hot.
+void fragment() {
+	float t = floor(TIME * 11.0);
+	float slip = step(0.965, fract(sin(t * 12.9898) * 43758.5453)) * step(0.5, fract(UV.y * 7.0 + t * 0.37)) * 0.012;
+	vec3 c = texture(TEXTURE, UV + vec2(slip, 0.0)).rgb;
+	float light = dot(c, vec3(0.35, 0.5, 0.15));
+	float hot = smoothstep(0.2, 0.45, c.r - c.b) * smoothstep(0.1, 0.3, c.r);
+	float lines = 0.78 + 0.22 * sin(UV.y * 560.0 - TIME * 5.0);
+	vec3 blue = mix(vec3(0.02, 0.16, 0.34), vec3(0.72, 0.94, 1.0), smoothstep(0.03, 0.75, light)) * smoothstep(0.004, 0.07, light);
+	COLOR = vec4(mix(blue * lines, vec3(1.0, 0.5, 0.15) * (0.5 + light), hot), 1.0);
+}
+"
 
-var _stage := "list"         # "list" (which ship), "ask" (what to do), "done" (what happened)
-var _id := -1                # the ship being discussed
-var _opts: Array = []        # [{label, sub, off, act}]
-var _pick := 0
-var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
-var _speaker := ""
+var _id := -1                             ## the ship being looked at
+var _party := 0                           ## which detachment would go (Game.prize_parties)
+var _pick := 0                            ## the card the keys are on
+var _cards: Array = []                    ## [{act, off, button}]
+var _line: Speech
+var _at := 0
+var _spoke := ""
+var _shape := -1                          ## the ship the hologram shows
+var _t := 0.0
 
-var _pic_holder: Control
-var _head: Label
+var _class: Label
 var _name: Label
-var _sub: Label
-var _text: RichTextLabel
-var _list: VBoxContainer
-var _keys: Label
+var _facts: HBoxContainer
+var _clock: Label
+var _worth: HBoxContainer
+var _view: TextureRect
+var _vp: SubViewport
+var _rig: ShipRig
+var _disc: Control
+var _arrows: Array[Button] = []
+var _count: Label
+var _team: HBoxContainer
+var _row: HBoxContainer
+var _speaker: HoloSpeaker
+var _standing: Button
 
 
 func _ready() -> void:
@@ -34,89 +63,161 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0.01, 0.03, 0.45)
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = SystemMenu.BLUR
+	dim.material = sm
 	UITheme.fill(dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
+	_disc = Control.new()
+	UITheme.fill(_disc)
+	_disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_disc.draw.connect(func():
+		var c := Vector2(_disc.size.x * 0.5, 306)
+		GlassPane.draw_disc(_disc, c, 230.0)
+		_disc.draw_colored_polygon([c + Vector2(-150, 0), c + Vector2(150, 0), c + Vector2(290, -165), c + Vector2(-290, -165)], Color(UITheme.BLUE, 0.06)))
+	add_child(_disc)
+	_view = TextureRect.new()
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_view.anchor_left = 0.5
+	_view.anchor_right = 0.5
+	_view.offset_left = -330
+	_view.offset_right = 330
+	_view.offset_top = 104
+	_view.offset_bottom = 332
+	var hm := ShaderMaterial.new()                        # (dressed before it goes on, or it never shows)
+	hm.shader = Shader.new()
+	hm.shader.code = HOLO
+	_view.material = hm
+	add_child(_view)
+	_build_stage()
 
-	var box := PanelContainer.new()
-	box.anchor_top = 1.0
-	box.anchor_bottom = 1.0
-	box.offset_left = 24
-	box.offset_right = 24 + WIDTH
-	box.offset_top = -520
-	box.offset_bottom = -34
-	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
-	add_child(box)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	box.add_child(row)
+	var head := VBoxContainer.new()
+	head.anchor_right = 1
+	head.offset_top = 26
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", -3)
+	add_child(head)
+	_class = UITheme.label("", 16, UITheme.MUTED)
+	_class.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(_class)
+	_name = UITheme.title("", 36)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(_name)
+	_facts = _strip(24)
+	head.add_child(_facts)
+	for i in 2:
+		var by := -1 if i == 0 else 1
+		var b := UITheme.icon_button("left" if i == 0 else "right", "", func(): _next(by), 24)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.anchor_left = 0.5
+		b.anchor_right = 0.5
+		b.offset_left = -430 if i == 0 else 378
+		b.offset_right = b.offset_left + 52
+		b.offset_top = 192
+		b.offset_bottom = 244
+		b.tooltip_text = "The other ships adrift (Tab)"
+		add_child(b)
+		_arrows.append(b)
+	_count = UITheme.label("", 15, UITheme.MUTED)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.anchor_left = 0.5
+	_count.anchor_right = 0.5
+	_count.offset_left = 354
+	_count.offset_right = 454
+	_count.offset_top = 248
+	add_child(_count)
 
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UITheme.kpanel(Color(0.16, 0.3, 0.5), 8))
-	frame.custom_minimum_size = Vector2(236, 236)
-	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	row.add_child(frame)
-	_pic_holder = Control.new()
-	_pic_holder.custom_minimum_size = Vector2(220, 220)
-	frame.add_child(_pic_holder)
+	var low := VBoxContainer.new()
+	low.anchor_right = 1
+	low.offset_top = 340
+	low.offset_left = 40
+	low.offset_right = -40
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	low.add_theme_constant_override("separation", 9)
+	add_child(low)
+	_worth = _strip(18)
+	low.add_child(_worth)
+	_row = _strip(16)
+	low.add_child(_row)
 
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
-	row.add_child(col)
-	_head = UITheme.label("◉ Prizes", 12, UITheme.GOLD)
-	col.add_child(_head)
-	_name = UITheme.label("", 24, UITheme.ORANGE)
-	_name.add_theme_font_override("font", UITheme.kfont())
-	col.add_child(_name)
-	_sub = UITheme.label("", 13, UITheme.MUTED)
-	_sub.clip_text = true
-	col.add_child(_sub)
-	var rule := ColorRect.new()
-	rule.color = Color(UITheme.BLUE, 0.45)
-	rule.custom_minimum_size.y = 2
-	col.add_child(rule)
-	_text = RichTextLabel.new()
-	_text.bbcode_enabled = true
-	_text.fit_content = true
-	_text.scroll_active = false
-	_text.custom_minimum_size.y = 64
-	_text.add_theme_font_size_override("normal_font_size", 16)
-	_text.mouse_filter = Control.MOUSE_FILTER_PASS
-	_text.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			_line.finish())
-	col.add_child(_text)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 4)
-	col.add_child(_list)
-	_keys = UITheme.label(KEYS_ASK, 11, Color(UITheme.MUTED, 0.8))
-	col.add_child(_keys)
+	_speaker = HoloSpeaker.new(520.0)
+	add_child(_speaker)
+	var foot := HBoxContainer.new()
+	foot.anchor_left = 1
+	foot.anchor_right = 1
+	foot.anchor_top = 1
+	foot.anchor_bottom = 1
+	foot.offset_right = -46
+	foot.offset_top = -66
+	foot.offset_bottom = -22
+	foot.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	foot.add_theme_constant_override("separation", 12)
+	add_child(foot)
+	_team = _strip(10)
+	foot.add_child(_team)
+	_standing = UITheme.icon_button("check", "", func():
+		Game.eco.prize_board = not Game.eco.get("prize_board", false)
+		_show_standing())
+	_standing.tooltip_text = "Standing order: Hunker's team boards a ship at once whenever the odds are %d%% or better, also while you're away." % int(Game.PRIZE_AUTO_ODDS * 100.0)
+	_standing.custom_minimum_size.y = 44
+	foot.add_child(_standing)
+	foot.add_child(UITheme.key_button("Esc", "Not yet", close))
+	Sfx.wire_buttons(self)
 
 
-static func clock(sec: float) -> String:
-	var m := int(sec / 60.0)
-	return "%d:%02d" % [m / 60, m % 60]
+static func _strip(gap: int) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", gap)
+	return h
 
 
-## Opens on the ships adrift (straight on the ship if there is only one, or
-## on the one with this id). False if nothing is adrift.
+func _build_stage() -> void:
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.size = Vector2i(1320, 456)
+	_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	_view.add_child(_vp)
+	_view.texture = _vp.get_texture()
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color.BLACK        # (black adds nothing: see HOLO)
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.5, 0.6, 0.8)
+	we.environment.ambient_light_energy = 0.5
+	_vp.add_child(we)
+	for l in [[Vector3(-42, 30, 0), 1.7], [Vector3(-10, 200, 0), 0.9]]:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = l[0]
+		sun.light_energy = l[1]
+		_vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 24
+	_vp.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 0.95, 3.6), Vector3(0, -0.02, 0))
+
+
+# ================================================================ open, close, next
+
+## Opens on the ship with this id, or on the one that drifts off soonest.
+## False if nothing is adrift.
 func open(id := -1) -> bool:
 	var all: Array = Game.derelicts()
 	if all.is_empty():
 		close()
 		return false
-	_set_speaker()
-	if id >= 0 and not Game.derelict_by_id(id).is_empty():
-		_ask(id)
-	elif all.size() == 1:
-		_ask(int(all[0].id))
-	else:
-		_show_list()
+	if not visible:
+		_at = Time.get_ticks_msec()
+		Sfx.play("radio_b", -10.0)
+	_show(id if not Game.derelict_by_id(id).is_empty() else int(all[0].id))
 	show()
 	move_to_front()
-	Sfx.play("radio_b", -10.0)
 	return true
 
 
@@ -124,295 +225,388 @@ func close() -> void:
 	hide()
 	if _line != null:
 		_line.stop()
-	for c in _pic_holder.get_children():
-		c.queue_free()
-	_speaker = ""
+		_line = null
 	_id = -1
+	_spoke = ""
 
 
-## Hunker runs the prize crews; Minks if Hunker has fallen; fleet comms if both have.
-func _set_speaker() -> void:
-	var who := ""
-	for id in ["hunker", "minks"]:
-		if who == "" and not Game.cast_dead(id):
-			who = id
-	if who == _speaker and _pic_holder.get_child_count() > 0:
-		return
-	_speaker = who
-	for c in _pic_holder.get_children():
-		c.queue_free()
-	if who == "":
-		_name.text = String(Transmissions.COMMS.name)
-		_name.add_theme_color_override("font_color", Color(String(Transmissions.COMMS.col)))
-		return
-	var info := Cast.info(who)
-	_name.text = String(info.name)
-	_name.add_theme_color_override("font_color", Color(info.col))
-	_pic_holder.add_child(CastPortrait.make(who, 220, true))
-
-
-func _say(line: String) -> void:
-	_line = Speech.type_out(_text, _speaker if _speaker != "" else "comms", line, {"radio": true})
-	Sfx.play("text_blip", -8.0)
-
-
-func _aboard(d: Dictionary) -> String:
-	var n := int(round(Game.prize_crew(d)))
-	var s := "about %d droids aboard" % n
-	if d.has("leader") and not d.get("leader_gone", false):
-		s += "  ·  ★ %s" % String(d.leader.name)
-	return s
-
-
-# ---------------------------------------------------------------- which ship
-
-func _show_list() -> void:
-	_stage = "list"
-	_id = -1
-	_keys.text = KEYS_ASK
+func _next(by: int) -> void:
 	var all: Array = Game.derelicts()
-	_head.text = "◉ Prizes  ·  %d ships adrift" % all.size()
-	_sub.text = "Each one drifts for four hours. After that the salvage crews strip her."
-	_say("%d of theirs dead in space, sir, droids still aboard every one. Which do you want to look at?" % all.size())
-	_opts = []
-	for d in all.slice(0, 5):
-		_opts.append({"label": "%s  ·  over %s" % [Game.prize_title(d), Game.planets[d.pid].name],
-			"sub": ("Hunker's story: she waits for you  ·  %s" % _aboard(d)) if d.has("story") else "Drifts for %s more  ·  %s" % [clock(Game.prize_left(d)), _aboard(d)], "act": "ask", "id": int(d.id)})
-	_opts.append({"label": "Close", "sub": "", "act": "close"})
-	_pick = 0
-	_build_opts()
+	for i in all.size():
+		if int(all[i].id) == _id:
+			_show(int(all[posmod(i + by, all.size())].id))
+			return
 
 
-# ---------------------------------------------------------------- what to do with her
-
-func _ask(id: int) -> void:
-	var d: Dictionary = Game.derelict_by_id(id)
-	if d.is_empty():
-		_show_list() if not Game.derelicts().is_empty() else close()
-		return
-	_stage = "ask"
+func _show(id: int) -> void:
 	_id = id
-	_keys.text = KEYS_ASK
-	var pname: String = Game.planets[d.pid].name
-	_head.text = "◉ Prize  ·  %s over %s" % [Game.prize_title(d), pname]
-	var lead := ""
-	if d.has("leader") and not d.get("leader_gone", false):
-		lead = " %s is on her bridge, and will run for a pod the moment we're aboard." % String(d.leader.name)
-	var again := " Second go at her, mind: they know we're coming." if int(d.get("tried", 0)) > 0 else ""
-	_say("The %s is dead in space over %s, sir.%s%s Say the word and I'll put a gunship in her hangar." % [Game.prize_title(d), pname, lead, again])
-	var problem: String = Game.prize_problem(d)
-	var parties: Array = Game.prize_parties(String(d.pid))
-	_opts = []
-	for i in mini(2, parties.size()):
-		var p: Dictionary = parties[i]
-		var odds: Dictionary = Game.prize_odds(d, p.squad)
-		_opts.append({"label": "Board her with %s (%d fit) from %s" % [String(p.squad.name), int(p.fit), String(p.army.name)],
-			"sub": ("You fight it on her deck: %d men against %s. %s" % [int(odds.men), _aboard(d).split("  ·  ")[0].replace(" aboard", ""), Cast.along_line(String(d.get("story", "")))]).strip_edges(),
-			"off": problem, "act": "board", "army": int(p.army.id), "squad": String(p.squad.name)})
-	if parties.is_empty():
-		_opts.append({"label": "Board her", "sub": "", "off": problem if problem != "" else "No detachment in orbit.", "act": "none"})
-	else:
-		var best: Dictionary = parties[0]
-		var o2: Dictionary = Game.prize_odds(d, best.squad)
-		var catch := ", %d%% to catch %s" % [int(round(float(o2.catch) * 100.0)), "her leader"] if float(o2.catch) > 0.0 else ""
-		_opts.append({"label": "Let Hunker run the boarding with %s" % String(best.squad.name),
-			"sub": "By the dice: %d%% to take her%s. About %d in 10 of the party get hit." % [int(round(float(o2.take) * 100.0)), catch, int(round(float(o2.down) * 10.0))],
-			"off": problem, "act": "dice", "army": int(best.army.id), "squad": String(best.squad.name)})
-	var v: Dictionary = Game.strip_value(d)
-	_opts.append({"label": "Strip her from outside", "sub": "+%d credits, +%d supplies, nobody hurt. Whoever is aboard gets away." % [int(v.credits), int(v.supplies)], "act": "strip",
-		"off": "Hunker: \"Over my dead body, sir. She's the Emberwake. We take her whole.\"" if d.has("story") else ""})
-	var on: bool = Game.eco.get("prize_board", false)
-	_opts.append({"label": "Standing order: Hunker boards on his own  [%s]" % ("on" if on else "off"),
-		"sub": "ON: he rolls a boarding at once whenever the odds are %d%% or better, also while you're away." % int(Game.PRIZE_AUTO_ODDS * 100.0), "act": "standing"})
-	_opts.append({"label": "Not yet" if Game.derelicts().size() == 1 else "Back to the list", "sub": "", "act": "back"})
+	_party = 0
 	_pick = 0
-	_build_opts()
+	_fill()
+
+
+func _fill() -> void:
+	var d: Dictionary = Game.derelict_by_id(_id)
+	if d.is_empty():
+		return
+	var all: Array = Game.derelicts()
+	for b in _arrows:
+		b.visible = all.size() > 1
+	_count.visible = all.size() > 1
+	_count.text = "%d of %d" % [all.find(d) + 1, all.size()]
+	_class.text = String(d.get("class", "Ship"))
+	_name.text = String(d.name)
+	_clear(_facts)
+	_facts.add_child(_chip("planet", "Over %s" % Game.planets[d.pid].name))
+	var left := _chip("ff", "")
+	_clock = left.get_child(1)
+	_facts.add_child(left)
+	_facts.add_child(_chip("droid", "About %d droids aboard" % roundi(Game.prize_crew(d))))
+	if _leader(d) != "":
+		_facts.add_child(_chip("star", _leader(d), UITheme.GOLD))
+	var w: Dictionary = Game.prize_worth(d)
+	_clear(_worth)
+	_worth.add_child(UITheme.label("Take her and you get", 16, UITheme.MUTED))
+	_worth.add_child(_chip("credit", str(w.credits)))
+	_worth.add_child(_chip("crate", str(w.supplies)))
+	if int(w.senate) > 0:
+		_worth.add_child(_chip("star", "%d Senate support" % int(w.senate)))
+	_worth.add_child(_chip("map", "Her maps"))
+	_show_ship(d)
+	_fill_cards(d)
+	_show_standing()
+	_speak(d)
 	_tick()
 
 
-func _result(lines: Array, note: String) -> void:
-	_stage = "done"
-	_keys.text = KEYS_DONE
-	_sub.text = note
-	_sub.add_theme_color_override("font_color", UITheme.MUTED)
-	_say("\n".join(lines) if not lines.is_empty() else "Done, sir.")
-	_opts = [{"label": "▸ Close" if Game.derelicts().is_empty() else "▸ Next ship", "sub": "", "act": "next"}]
-	_pick = 0
-	_build_opts()
+static func _leader(d: Dictionary) -> String:
+	return String(d.leader.name) if d.has("leader") and not d.get("leader_gone", false) else ""
 
 
-## After a boarding you fought yourself: what came of it.
-func show_result(lines: Array, note: String) -> void:
-	_set_speaker()
-	_head.text = "◉ Prizes  ·  boarding report"
-	_result(lines, note)
-	show()
-	move_to_front()
-	Sfx.play("radio_b", -10.0)
-
-
-func _find(army_id: int, squad_name: String) -> Dictionary:
-	var a: Dictionary = Game.army_by_id(army_id)
-	if a.is_empty():
-		return {}
-	for sq in a.get("squads", []):
-		if String(sq.name) == squad_name:
-			return {"army": a, "squad": sq}
-	return {}
-
-
-func _choose(i: int) -> void:
-	if _line != null and _line.typing():
-		_line.finish()   # first press finishes the line
+## Her hologram: dead in space, tipped over and on fire.
+func _show_ship(d: Dictionary) -> void:
+	if _shape == int(d.id) and _rig != null:
 		return
-	if i < 0 or i >= _opts.size():
-		return
-	var o: Dictionary = _opts[i]
-	if String(o.get("off", "")) != "":
-		Sfx.play("ui_hover", -4.0)
-		return
-	Sfx.play("ui_click")
-	var d: Dictionary = Game.derelict_by_id(_id)
-	match String(o.get("act", "")):
-		"close":
-			close()
-		"ask":
-			_ask(int(o.id))
-		"back":
-			if Game.derelicts().size() > 1:
-				_show_list()
-			else:
-				close()
-		"next":
-			if Game.derelicts().is_empty():
-				close()
-			elif Game.derelicts().size() == 1:
-				_ask(int(Game.derelicts()[0].id))
-			else:
-				_show_list()
-		"standing":
-			Game.eco.prize_board = not Game.eco.get("prize_board", false)
-			var keep := _pick
-			_ask(_id)
-			_line.finish()
-			_pick = keep
-			_mark()
-		"strip":
-			if d.is_empty():
-				_ask(_id)
-				return
-			var text: String = Game.strip_prize(d)
-			_result([text], "Your call: strip her.")
-		"dice":
-			var who := _find(int(o.army), String(o.squad))
-			if d.is_empty() or who.is_empty():
-				_ask(_id)
-				return
-			var title: String = Game.prize_title(d)
-			var lines: Array = Game.board_prize_dice(d, who.army, who.squad)
-			_result(lines, "Hunker ran the boarding of the %s with %s." % [title, String(o.squad)])
-		"board":
-			if d.is_empty() or _find(int(o.army), String(o.squad)).is_empty():
-				_ask(_id)
-				return
-			var id := _id
-			close()
-			board_requested.emit(id, int(o.army), String(o.squad))
+	_shape = int(d.id)
+	if _rig != null:
+		_rig.queue_free()
+	_rig = ShipRig.make(String(d.kind), 2.3, "cis")
+	_rig.engines(false, 0.0)
+	_vp.add_child(_rig)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(d.id) * 77 + 5
+	_rig.rotation = Vector3(rng.randf_range(-0.12, 0.05), rng.randf_range(0.7, 1.15) * (1 if rng.randf() < 0.5 else -1), rng.randf_range(0.14, 0.26) * (1 if rng.randf() < 0.5 else -1))
+	for i in 9:
+		_rig.burn(ShipSkin.pick(_rig.kind))
 
 
-func _build_opts() -> void:
-	for c in _list.get_children():
-		_list.remove_child(c)
-		c.queue_free()
-	for i in _opts.size():
-		var o: Dictionary = _opts[i]
-		var off: String = String(o.get("off", ""))
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size.y = 44 if String(o.get("sub", "")) != "" or off != "" else 28
-		b.mouse_entered.connect(func():
-			_pick = i
-			_mark())
-		b.pressed.connect(func(): _choose(i))
-		var inner := VBoxContainer.new()
-		UITheme.fill(inner)
-		inner.offset_left = 10
-		inner.offset_right = -10
-		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_theme_constant_override("separation", 0)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(inner)
-		var t := UITheme.label("%d   %s" % [i + 1, o.label] if _stage != "done" else String(o.label), 15, UITheme.TEXT)
-		t.clip_text = true
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(t)
-		var sub: String = off if off != "" else String(o.get("sub", ""))
-		if sub != "":
-			var sl := UITheme.label("      " + sub, 11, Color("ff8a80") if off != "" else UITheme.MUTED)
-			sl.clip_text = true
-			sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			inner.add_child(sl)
-		if off != "":
-			b.modulate = Color(1, 1, 1, 0.55)
-		_list.add_child(b)
+func _speak(d: Dictionary) -> void:
+	var who := Debrief.flier()
+	var line := "She's dead in space and full of droids, sir. Say the word and I'll put a gunship in her hangar."
+	if d.has("story"):
+		line = "There she is, sir. The Emberwake. We take her whole."
+	elif int(d.get("tried", 0)) > 0:
+		line = "Second go at her, sir. They know we're coming this time."
+	elif Game.prize_problem(d) != "":
+		line = "She's ours for the taking, sir, but I've got nobody to take over there."
+	elif _leader(d) != "":
+		line = "%s is on her bridge, sir, and will run for a pod the moment we're aboard. So we'll be quick." % _leader(d)
+	if who == "minks":
+		line = "She's dead in space, sir. Your call what we do with her."
+	_speaker.visible = who != ""
+	if who == "" or line == _spoke:
+		return
+	_spoke = line
+	_speaker.who.text = String(Cast.info(who).name)
+	_speaker.show_face(who)
+	if _line != null:
+		_line.stop()
+	_line = Speech.type_out(_speaker.text, who, line, {"radio": true})
+
+
+func _show_standing() -> void:
+	var on: bool = Game.eco.get("prize_board", false)
+	_standing.text = "Hunker boards on his own" if on else "Hunker waits for my word"
+	_standing.icon = UITheme.line_tex("check" if on else "pause")
+	UITheme.tab_style(_standing, on)
+
+
+# ================================================================ the three cards
+
+func _fill_cards(d: Dictionary) -> void:
+	_clear(_row)
+	_cards.clear()
+	var problem: String = Game.prize_problem(d)
+	var parties: Array = Game.prize_parties(String(d.pid))
+	_party = posmod(_party, maxi(1, parties.size()))
+	var p: Dictionary = parties[_party] if not parties.is_empty() else {}
+	var odds: Dictionary = Game.prize_odds(d, p.squad) if not p.is_empty() else {}
+	var crew := roundi(Game.prize_crew(d))
+	var name := _leader(d)
+	_fill_team(parties)
+
+	var c := _card("board", "door", "Board her", "You lead the fight on her deck.", problem)
+	if not odds.is_empty():
+		c.add_child(_versus(int(odds.men), crew))
+		c.add_child(_chip("person", String(p.squad.name), UITheme.MUTED, 15))
+		if name != "":
+			c.add_child(_chip("star", "%s can be caught" % name, UITheme.MUTED, 15))
+		var along := Cast.along_line(String(d.get("story", "")))
+		if along != "":
+			c.add_child(_chip("plus", along.trim_suffix("."), UITheme.MUTED, 15))
+
+	c = _card("dice", "fighter", "Send Hunker's team", "He runs it. You get the report.", problem)
+	if not odds.is_empty():
+		var take := roundi(float(odds.take) * 100.0)
+		var good := UITheme.GREEN if take >= 65 else (UITheme.TEXT if take >= 40 else UITheme.ACCENT)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		c.add_child(h)
+		h.add_child(UITheme.title("%d%%" % take, 32, good))
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		v.add_theme_constant_override("separation", 2)
+		h.add_child(v)
+		v.add_child(UITheme.label("to take her", 15, UITheme.MUTED))
+		var bar := UITheme.bar("green" if take >= 65 else ("blue" if take >= 40 else "red"), 6)
+		bar.value = take
+		v.add_child(bar)
+		if float(odds.catch) > 0.0:
+			c.add_child(_chip("star", "%d%% to catch %s" % [roundi(float(odds.take) * float(odds.catch) * 100.0), "her commander" if not bool(d.leader.get("droid", false)) else "her tactical droid"], UITheme.MUTED, 15))
+		c.add_child(_chip("med", "About %d of %d men get hit" % [roundi(float(odds.down) * int(odds.men)), int(odds.men)], UITheme.MUTED, 15))
+
+	var v2: Dictionary = Game.strip_value(d)
+	c = _card("strip", "wrench", "Strip her", "Cutters take her apart from outside.", "Hunker wants her whole. She's the Emberwake." if d.has("story") else "")
+	var gets := HBoxContainer.new()
+	gets.add_theme_constant_override("separation", 18)
+	c.add_child(gets)
+	for g in [["credit", int(v2.credits)], ["crate", int(v2.supplies)]]:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		h.add_child(UITheme.line_icon(g[0], 24, UITheme.LINE))
+		h.add_child(UITheme.title("+%d" % int(g[1]), 28))
+		gets.add_child(h)
+	c.add_child(_chip("check", "Nobody gets hurt", UITheme.MUTED, 15))
+	if name != "":
+		c.add_child(_chip("x", "%s gets away" % name, UITheme.MUTED, 15))
+	for k in _cards:
+		_quiet(k.button.get_child(0))
+	Sfx.wire_buttons(_row)
+	while _pick < 2 and _cards[_pick].off != "":
+		_pick += 1
 	_mark()
 
 
+## Men against droids, in big numbers.
+func _versus(men: int, droids: int) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(UITheme.line_icon("helmet", 26, UITheme.LINE))
+	h.add_child(UITheme.title(str(men), 32))
+	h.add_child(UITheme.label("against", 15, UITheme.MUTED))
+	h.add_child(UITheme.title(str(droids), 32, UITheme.ACCENT if droids > men * 2 else UITheme.TEXT))
+	h.add_child(UITheme.line_icon("droid", 26, UITheme.ACCENT if droids > men * 2 else UITheme.LINE))
+	return h
+
+
+## Returns the box its lines go in.
+func _card(act: String, icon: String, text: String, sub: String, off: String) -> VBoxContainer:
+	var i := _cards.size()
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(342, 204)
+	b.disabled = off != ""
+	b.mouse_entered.connect(func():
+		if off == "":
+			_pick = i
+			_mark())
+	b.pressed.connect(func(): _do(i))
+	_row.add_child(b)
+	var pad := MarginContainer.new()
+	UITheme.fill(pad)
+	for k in [["left", 18], ["right", 16], ["top", 11], ["bottom", 10]]:
+		pad.add_theme_constant_override("margin_" + k[0], k[1])
+	b.add_child(pad)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	pad.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
+	var pic := UITheme.line_icon(icon, 36, UITheme.LINE)
+	h.add_child(pic)
+	var t := UITheme.title(text, 24)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	h.add_child(UITheme.key_cap(str(i + 1), Color("d8f3ff"), 14))
+	v.add_child(UITheme.label(sub, 15, UITheme.MUTED))
+	var more := VBoxContainer.new()
+	more.add_theme_constant_override("separation", 2)
+	more.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(more)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 1
+	more.add_child(gap)
+	if off != "":
+		h.modulate.a = 0.55
+		more.modulate.a = 0.6
+		var why := UITheme.label(off, 15, UITheme.ACCENT.lightened(0.2), true)
+		v.add_child(why)
+	_cards.append({"act": act, "off": off, "button": b, "icon": pic, "title": t})
+	return more
+
+
+## Which detachment would go: only worth asking with more than one here.
+func _fill_team(parties: Array) -> void:
+	_clear(_team)
+	_team.visible = parties.size() > 1
+	if parties.size() < 2:
+		return
+	var p: Dictionary = parties[_party]
+	_team.add_child(UITheme.icon_button("left", "", func(): _swap(-1), 18))
+	var l := UITheme.label("%s goes, %d fit" % [String(p.squad.name), int(p.fit)], 16)
+	l.custom_minimum_size.x = 170
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.tooltip_text = "Aboard %s now" % String(p.army.name)
+	_team.add_child(l)
+	_team.add_child(UITheme.icon_button("right", "", func(): _swap(1), 18))
+
+
+func _swap(by: int) -> void:
+	var d: Dictionary = Game.derelict_by_id(_id)
+	if d.is_empty():
+		return
+	_party += by
+	_fill_cards(d)
+
+
 func _mark() -> void:
-	for i in _list.get_child_count():
-		var b: Button = _list.get_child(i)
-		var on := i == _pick
-		var box: StyleBox = UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8)
-		for st in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(st, box)
-		var inner: Node = b.get_child(0)
-		if inner.get_child_count() > 0:
-			(inner.get_child(0) as Label).add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
+	for i in _cards.size():
+		var c: Dictionary = _cards[i]
+		var on: bool = i == _pick and c.off == ""
+		var sb: StyleBoxFlat = UITheme.hot_box() if on else UITheme.btn_box()
+		sb.corner_radius_top_right = 18
+		sb.corner_radius_bottom_left = 18
+		if not on:
+			sb.bg_color = Color(UITheme.PANEL, 0.72 if c.off == "" else 0.4)
+			sb.border_color = Color(UITheme.LINE, 0.75 if c.off == "" else 0.3)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			(c.button as Button).add_theme_stylebox_override(st, sb)
+		(c.icon as TextureRect).modulate = UITheme.AMBER_TEXT if on else UITheme.LINE
+		(c.title as Label).add_theme_color_override("font_color", UITheme.AMBER_TEXT if on else UITheme.TEXT)
 
 
-## The clock on the ship being discussed; she may also be gone by now.
-func _tick() -> void:
-	if _stage != "ask":
+func _do(i: int) -> void:
+	if i < 0 or i >= _cards.size() or _cards[i].off != "":
+		Sfx.play("ui_hover", -4.0)
 		return
 	var d: Dictionary = Game.derelict_by_id(_id)
 	if d.is_empty():
-		_result(["She's gone, sir. Somebody else dealt with her while we were talking."], "")
+		return
+	var parties: Array = Game.prize_parties(String(d.pid))
+	var p: Dictionary = parties[clampi(_party, 0, parties.size() - 1)] if not parties.is_empty() else {}
+	match String(_cards[i].act):
+		"board":
+			if p.is_empty():
+				return
+			var id := _id
+			close()
+			board_requested.emit(id, int(p.army.id), String(p.squad.name))
+		"dice":
+			if p.is_empty():
+				return
+			var men: Array = Game.prize_men(d, p.squad).map(func(t): return {"t": t, "kills": 0, "rank": t.rank, "down": false})
+			var team := String(p.squad.name)
+			var lines: Array = Game.board_prize_dice(d, p.army, p.squad)
+			var taken: bool = Game.derelict_by_id(int(d.id)).is_empty()
+			close()
+			settled.emit(BattleReport.prize({"men": men}, d, taken, team, lines))
+		"strip":
+			var got: Dictionary = Game.strip_value(d)
+			var card := BattleReport.stripped(d, got, "")      # (before she's gone, and her leader with her)
+			var text: String = Game.strip_prize(d)
+			if text.contains("pulled plans out of her: "):
+				card.gains.append(["flask", "Vale's team found plans: %s" % text.get_slice("pulled plans out of her: ", 1).trim_suffix(".")])
+			close()
+			settled.emit(card)
+
+
+# ================================================================ every frame
+
+## Her time runs out while you look, and somebody else may deal with her.
+func _tick() -> void:
+	var d: Dictionary = Game.derelict_by_id(_id)
+	if d.is_empty():
+		if visible and not open():
+			close()
 		return
 	var left: float = Game.prize_left(d)
-	_sub.text = "Drifts for %s more, then the salvage crews strip her  ·  %s" % [clock(left), _aboard(d)]
-	if d.has("story"):
-		_sub.text = "Hunker's men keep her from getting under way: she waits for you  ·  %s" % _aboard(d)
-	_sub.add_theme_color_override("font_color", Color("ff8a80") if left < 900.0 else UITheme.MUTED)
+	_clock.text = "She waits for you" if d.has("story") else "Drifts for %s" % Prologue.turns_until(float(d.until))
+	_clock.add_theme_color_override("font_color", UITheme.ACCENT if left < 900.0 and not d.has("story") else UITheme.TEXT)
 
 
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_t += delta
 	if _line != null:
 		_line.tick(delta)
+	_speaker.stand_at(Vector2(34, size.y - 20.0))
+	if _rig != null:
+		_rig.rotate_y(delta * 0.16)
+		_rig.frame(_t, delta)
 	_tick()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey) or not event.pressed:
 		return
-	match event.keycode:
-		KEY_UP, KEY_W:
-			_pick = (_pick - 1 + _opts.size()) % _opts.size()
-			_mark()
-		KEY_DOWN, KEY_S:
-			_pick = (_pick + 1) % _opts.size()
-			_mark()
-		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-			_choose(_pick)
-		KEY_ESCAPE:
-			close()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
-			var i: int = event.keycode - KEY_1
-			if i < _opts.size():
-				_pick = i
-				_mark()
-				_choose(i)
-		_:
-			return
+	if not event.keycode in [KEY_ESCAPE, KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D, KEY_UP, KEY_W, KEY_DOWN, KEY_S, KEY_TAB, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_1, KEY_2, KEY_3]:
+		return
 	get_viewport().set_input_as_handled()
+	if event.keycode == KEY_ESCAPE:
+		close()
+		return
+	if event.echo or Time.get_ticks_msec() - _at < GUARD:
+		return
+	match event.keycode:
+		KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D:
+			var by := -1 if event.keycode in [KEY_LEFT, KEY_A] else 1
+			for k in 3:
+				_pick = posmod(_pick + by, _cards.size())
+				if _cards[_pick].off == "":
+					break
+			_mark()
+		KEY_UP, KEY_W:
+			_swap(-1)
+		KEY_DOWN, KEY_S:
+			_swap(1)
+		KEY_TAB:
+			_next(1)
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			_do(_pick)
+		KEY_1, KEY_2, KEY_3:
+			_do(event.keycode - KEY_1)
+
+
+# ================================================================ small things
+
+func _chip(icon: String, text: String, col := UITheme.TEXT, px := 17) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 7)
+	h.add_child(UITheme.line_icon(icon, px + 3, col if col == UITheme.GOLD else UITheme.LINE))
+	h.add_child(UITheme.label(text, px, col if col != UITheme.GOLD else UITheme.AMBER_TEXT))
+	return h
+
+
+static func _quiet(top: Control) -> void:
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for c in top.find_children("*", "Control", true, false):
+		(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+static func _clear(box: Control) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()

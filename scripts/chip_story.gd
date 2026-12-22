@@ -217,7 +217,8 @@ static func steps_left() -> Array:
 	match step():
 		"scanning":
 			var n := maxi(0, int(s.get("scan_turn", 0)) - Game.turn)
-			return [{"text": "Cider's full scan is running: results in %s. The Mixoo-1 can't move until then" % ("1 turn" if n <= 1 else "%d turns" % n), "done": false, "act": ""}]
+			var left := "1 turn" if n <= 1 else "%d turns" % n
+			return [{"text": "Results of Cider's scan in %s. The Mixoo-1 stays put until then" % left, "done": false, "act": "next_turn", "wait": left}]
 		"scan":
 			return [{"text": "Cider wants you in the Mixoo-1's med bay for the full scan", "done": false, "act": "talk_pike"}]
 		"patrols_ask":

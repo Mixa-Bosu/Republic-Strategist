@@ -1,8 +1,10 @@
 class_name Debrief
 extends RefCounted
-## What Commander Minks says at the bottom of the battle report (Casper: "Yes
-## have Minks say a line"). He looks at how it went before he opens his mouth:
-## the dead come first, then a beating, then whatever is worth a smile.
+## What's said at the bottom of a battle report. Commander Minks does the fights
+## on the ground (Casper: "Yes have Minks say a line"), Sergeant Hunker the ones
+## in space and aboard crippled ships ("hunker can handle the space ones").
+## They look at how it went before they open their mouths: the dead come first,
+## then a beating, then whatever is worth a smile.
 ##
 ## {name} a man or ship, {n} how many, {k} kills, {rank} what he was made.
 
@@ -60,10 +62,43 @@ const SKY_LOST_MANY := ["We lost {n} ships, sir. We're still picking up pods. I'
 const PIRATES_WON := ["Pirates. They'll think twice before they try us again."]
 const PIRATES_LOST := ["Beaten by pirates. Let's not tell Rook, sir."]
 
+# Hunker's. (Minks has the SKY_ lines above for when Hunker is gone.)
+const FLY_WON := ["Every ship home, sir! I'd do a victory roll, but Minks has banned those.",
+	"That's how it's done, sir. Nobody tell Rook I closed my eyes for some of it.",
+	"Clean sweep! There's a rattle in my cockpit, but it was there before we left."]
+const FLY_WON_HURT := ["The {name}'s got more holes than my socks, sir. She'll fly. Just don't sneeze near her.",
+	"The {name} needs a dock, sir. I can hear her rattling from here."]
+const FLY_WON_LOST := ["We got them, sir. We lost the {name} doing it. I'm going to need a minute.",
+	"Sky's ours, but the {name} isn't coming home with us. I knew her pilots, sir."]
+const FLY_WON_LOST_MANY := ["We won, sir, and there are {n} gaps in the formation. I haven't got a joke for that."]
+const FLY_BEST := ["The {name} did the heavy lifting up there, sir. I'd buy her a drink if I knew where to pour it."]
+const FLY_LOST := ["Every ship we took out, we brought back, sir. I've had worse days. Shorter ones, too."]
+const FLY_LOST_SHIPS := ["The {name}'s gone, sir. I'm out looking for pods now. I'll call when I've got names."]
+const FLY_LOST_MANY := ["That's {n} ships, sir. I'm not landing till we've checked every pod."]
+const RAID_WON := ["Pirates, sir. All shouting, no flying. They won't be back this week."]
+const RAID_LOST := ["Beaten by pirates. If anyone asks, sir, there were fifty of them."]
+const PRIZE_WON := ["She's ours, sir! Dibs on the pilot's chair.",
+	"One warship, hardly used, sir. Well, used. And a bit on fire.",
+	"I've parked her, sir. Don't look too hard at the paint on her left side."]
+const PRIZE_CAUGHT := ["She's ours, sir, and I've got {name} in the back of the gunship. Not a fan of my flying."]
+const PRIZE_FLED := ["She's ours, sir. {name} got to a pod before we did. I'd have given chase, but somebody had to hold the door."]
+const PRIZE_DEAD := ["She's ours, sir, but {name} didn't make it off her. I'm bringing him home myself."]
+const PRIZE_DEAD_MANY := ["She's ours, sir. {n} of ours didn't make it off her. I'll fly slow."]
+const PRIZE_LOST := ["They threw us out, sir. Rude. She's still drifting if you want another go.",
+	"Too many droids in too small a corridor, sir. There are fewer of them now, though."]
+const PRIZE_LOST_DEAD := ["We had to leave her, sir, and we left with {n} fewer than we took in. Give me an hour before we try again."]
+const PRIZE_STRIPPED := ["All packed up, sir. It's not stealing if they left it floating.",
+	"Cutters are done, sir. I kept a door handle. For luck."]
+const STRIPPED_FLED := ["All packed up, sir. {name} was long gone by the time we got the lid off."]
+# ... and Minks for him.
+const PRIZE_WON_M := ["She's ours, sir. Hunker would have called dibs on the pilot's chair."]
+const PRIZE_LOST_M := ["They held on to her, sir. We'll look at it again when everyone's patched up."]
+const STRIPPED_M := ["The cutters are done, sir. It's not much, but nobody got hurt for it."]
+
 const HERO_KILLS := 4         # this many and he gets a mention
 const WORDS := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 
-static var _said := []        # what he said lately, so he doesn't repeat himself
+static var _said := []        # what they said lately, so they don't repeat themselves
 
 
 ## r: battle.report. rows: the card's (name, status, kills, note, t).
@@ -76,8 +111,8 @@ static func ground(r: Dictionary, rows: Array) -> String:
 		return _say(BOARD_WON if r.won else BOARD_LOST)
 	if dead.size() > 0:
 		var lines: Array = (WON_DEAD if dead.size() == 1 else WON_DEAD_MANY) if r.won else (LOST_DEAD if dead.size() == 1 else LOST_DEAD_MANY)
-		if aboard:         # (no field to speak of)
-			lines = lines.filter(func(l): return not l.contains("field"))
+		if aboard:
+			lines = _no_field(lines)
 		return _say(lines, dead[0], dead.size())
 	if not r.won:
 		if r.get("vip_lost", false) and LOST_THEM.has(kind):
@@ -103,8 +138,15 @@ static func ground(r: Dictionary, rows: Array) -> String:
 	return pick.pick_random().call()
 
 
+## Who does the talking about ships: Hunker, Minks if he's gone, "" if both are.
+static func flier() -> String:
+	return "hunker" if not Game.cast_dead("hunker") else ("minks" if not Game.cast_dead("minks") else "")
+
+
 ## The same for a battle in space; rows: the ships.
 static func space(kind: String, won: bool, rows: Array) -> String:
+	if flier() == "hunker":
+		return _flown(kind, won, rows)
 	var lost := _names(rows, "Lost")
 	if kind == "pirate" and (won and lost.is_empty() or not won):
 		return _say(PIRATES_WON if won else PIRATES_LOST)
@@ -121,6 +163,56 @@ static func space(kind: String, won: bool, rows: Array) -> String:
 	if not best.is_empty() and randf() < 0.5:
 		return _say(SKY_BEST, best[0].name)
 	return _say(SKY_WON)
+
+
+## Hunker on a battle he flew in.
+static func _flown(kind: String, won: bool, rows: Array) -> String:
+	var lost := _names(rows, "Lost")
+	if kind == "pirate" and (won and lost.is_empty() or not won):
+		return _say(RAID_WON if won else RAID_LOST)
+	if not won:
+		if lost.is_empty():
+			return _say(FLY_LOST)
+		return _say(FLY_LOST_SHIPS if lost.size() == 1 else FLY_LOST_MANY, lost[0], lost.size())
+	if not lost.is_empty():
+		return _say(FLY_WON_LOST if lost.size() == 1 else FLY_WON_LOST_MANY, lost[0], lost.size())
+	for row in rows:
+		if row.status == "Crippled" or float(row.get("hp", 1.0)) < 0.35:
+			return _say(FLY_WON_HURT, row.name)
+	var best := rows.filter(func(row): return row.best)
+	if not best.is_empty() and randf() < 0.4:
+		return _say(FLY_BEST, best[0].name)
+	return _say(FLY_WON)
+
+
+## A crippled ship was boarded. leader: "caught", "escaped" or ""; name: his.
+static func prize(taken: bool, rows: Array, leader: String, name: String) -> String:
+	var dead := _names(rows, "Killed")
+	if flier() == "minks":
+		if not dead.is_empty():
+			return _say(_no_field((WON_DEAD if dead.size() == 1 else WON_DEAD_MANY) if taken else (LOST_DEAD if dead.size() == 1 else LOST_DEAD_MANY)), dead[0], dead.size())
+		return _say(PRIZE_WON_M if taken else PRIZE_LOST_M)
+	if not taken:
+		return _say(PRIZE_LOST if dead.is_empty() else PRIZE_LOST_DEAD, "", dead.size())
+	if not dead.is_empty():
+		return _say(PRIZE_DEAD if dead.size() == 1 else PRIZE_DEAD_MANY, dead[0], dead.size())
+	if leader == "caught":
+		return _say(PRIZE_CAUGHT, name)
+	if leader == "escaped" and randf() < 0.6:
+		return _say(PRIZE_FLED, name)
+	return _say(PRIZE_WON)
+
+
+## Salvage crews took her apart from outside. name: her leader, if one got away.
+static func stripped(name: String) -> String:
+	if flier() == "minks":
+		return _say(STRIPPED_M)
+	return _say(STRIPPED_FLED, name) if name != "" and randf() < 0.5 else _say(PRIZE_STRIPPED)
+
+
+## (No field to speak of aboard a ship.)
+static func _no_field(lines: Array) -> Array:
+	return lines.filter(func(l): return not l.contains("field"))
 
 
 ## "three", or "Three" at the head of a sentence.

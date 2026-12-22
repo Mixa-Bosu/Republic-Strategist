@@ -497,11 +497,7 @@ func _update_tips(b: Dictionary) -> void:
 		tips.visible = false
 		return
 	if b.is_empty():
-		var res: Dictionary = Game.space_results.get(view.key, {})
-		if res.get("won", true):
-			tips.step({"over": true})
-		else:
-			tips.visible = false
+		tips.visible = false       # (his last word is on the report: show_result)
 	else:
 		var crippled := false
 		for u in b.units:
@@ -1348,5 +1344,8 @@ func show_result(card: Dictionary) -> void:
 	ring.set_abilities([])
 	_hint.hide()
 	_deck_pane.hide()
+	# In his lessons Hunker's last word is what comes next.
+	if card.won and view._tutorial_key != "" and view._tutorial_key == view.key and not Game.cast_dead("hunker"):
+		card = card.merged({"say": tips.last_word(), "who": "hunker"}, true)
+	tips.hide()
 	_result.open(card, "Back to the holotable", func(): view.close())
-	tips.move_to_front()       # (Hunker's last word in his lessons)

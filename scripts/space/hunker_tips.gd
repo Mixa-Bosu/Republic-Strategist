@@ -76,6 +76,14 @@ func _process(delta: float) -> void:
 		_line.tick(delta)
 
 
+## His last word in a lesson, for the battle report: it's over.
+func last_word() -> String:
+	for t in (DEFENCE_TIPS if lesson == "defence" else TIPS):
+		if String(t[0]) == "over":
+			return String(t[1])
+	return ""
+
+
 ## seen: {"sel": bool, "deck": bool, "prize": bool, "crippled": bool, "over": bool}
 func step(seen: Dictionary) -> void:
 	for k in ["crippled", "over"]:

@@ -4789,17 +4789,26 @@ func prize_problem(d: Dictionary) -> String:
 	return ""
 
 
+## The men of a detachment who'd go aboard: the fit ones, best first, as many
+## as the gunship takes for a ship this size.
+func prize_men(d: Dictionary, sq: Dictionary) -> Array:
+	var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
+	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
+	return men.slice(0, int(PRIZE_PARTY[String(d.get("deck", "frigate"))]))
+
+
+## What she's worth if you take her: {credits, supplies, senate}.
+func prize_worth(d: Dictionary) -> Dictionary:
+	return {"credits": int(PRIZE_CREDITS * float(d.size)), "supplies": int(PRIZE_SUPPLIES * float(d.size)),
+		"senate": 0 if d.has("story") else int(PRIZE_SENATE[String(d.get("deck", "frigate"))])}
+
+
 ## Hunker's read of a boarding by this detachment: {take, catch, down, word, text}.
 ## take: odds of taking the ship. catch: odds of also getting her leader.
 ## down: share of the party likely to be hit doing it.
 func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
 	var deck := String(d.get("deck", "frigate"))
-	var men := []
-	for t in sq.troopers:
-		if not t.get("wounded", false):
-			men.append(t)
-	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
-	men = men.slice(0, int(PRIZE_PARTY[deck]))
+	var men := prize_men(d, sq)
 	var power := 0.0
 	var fast := false
 	var tech := false
@@ -4929,12 +4938,7 @@ func _prizes_retaken(pid: String) -> void:
 ## order). Returns what happened, as lines.
 func board_prize_dice(d: Dictionary, a: Dictionary, sq: Dictionary, by_hunker := false) -> Array:
 	var odds := prize_odds(d, sq)
-	var men := []
-	for t in sq.troopers:
-		if not t.get("wounded", false):
-			men.append(t)
-	men.sort_custom(func(x, y): return _prize_man(x) > _prize_man(y))
-	men = men.slice(0, int(PRIZE_PARTY[String(d.get("deck", "frigate"))]))
+	var men := prize_men(d, sq)
 	var taken: bool = randf() < float(odds.take)
 	var who := "aboard"
 	if d.has("leader") and not d.get("leader_gone", false):
@@ -5060,7 +5064,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 		d.tried = int(d.get("tried", 0)) + 1
 		# What the party shot up stays shot up for the next try.
 		d.garrison = maxf(0.25, float(d.get("garrison", 1.0)) * (0.5 + 0.5 * clampf(float(res.get("left", 1.0)), 0.0, 1.0)))
-		lines.append("The %s is still theirs. She drifts for another %s." % [title, duration_text(prize_left(d))])
+		lines.append("The %s is still theirs. She drifts off in %s." % [title, Prologue.turns_until(float(d.until))])
 		var told2 := "The boarding of the %s over %s failed.%s" % [title, pname, " The party fell back to the gunship." if res.get("withdrew", false) else ""]
 		if res.get("by_hunker", false):
 			_report(told2, "prize_failed", {"ship": title, "planet": pname, "squad": String(sq.name)})
