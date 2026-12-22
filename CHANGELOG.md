@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.110.1 (Dec 23): Metal plates in the base's yard
+- The yard and the landing pad have the same floor plates as the buildings now. They came out as white speckled stone, worst on Christophsis and Cato Neimoidia.
+
 ## v0.110 (Dec 23): Base raids: three jobs, three detachments
 Casper: "lets say you need to infiltrate a base, you may have a team whos job is to slice the door, then the next det deploys to secure the area and the last det deploys to capture the landing docks to prevent him from escaping". And: "Yes a failed job makes the next one harder", "build mine first then reuse the setup for the rest".
 

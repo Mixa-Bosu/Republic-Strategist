@@ -96,7 +96,10 @@ func _slab(r: Rect2i, up: float) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(r.size.x * BattleView.CELL, 0.12, r.size.y * BattleView.CELL)
 	slab.mesh = box
-	slab.material_override = CompoundKit.mat(view._world, "floor")
+	# (A plain box has none of the kit's colours, and white would mean worn bare all over.)
+	var plates: ShaderMaterial = CompoundKit.mat(view._world, "floor").duplicate()
+	plates.set_shader_parameter("plain", 1.0)
+	slab.material_override = plates
 	slab.position = Vector3(_mid(r).x, view.cell_pos(r.get_center()).y + up - 0.06, _mid(r).z)
 	add_child(slab)
 
