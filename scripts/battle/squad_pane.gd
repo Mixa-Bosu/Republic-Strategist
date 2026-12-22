@@ -83,11 +83,17 @@ class _Man extends Button:
 		var tall := size.y >= 46.0
 		var ink := UITheme.AMBER_TEXT if _on else (Color(UITheme.MUTED, 0.7) if disabled else UITheme.TEXT)
 		var y := size.y * 0.5 - (8.0 if tall else 4.0)
-		draw_string(UITheme.font(600), Vector2(x, y + 2.0), String(u.t.name), HORIZONTAL_ALIGNMENT_LEFT, w - 24.0, 15 if tall else 14, ink)
-		# Actions left: two small diamonds by his name.
+		var legs := mini(1, int(u.get("legs", 0))) if not disabled else 0
+		var pips := maxi(2, int(u.ap))
+		draw_string(UITheme.font(600), Vector2(x, y + 2.0), String(u.t.name), HORIZONTAL_ALIGNMENT_LEFT, w - 2.0 - 11.0 * (pips + legs), 15 if tall else 14, ink)
+		# Actions left: small diamonds by his name, and an arrow for a move he has to spare.
 		if not disabled:
-			for i in 2:
-				var c := Vector2(size.x - 20.0 + i * 11.0, y - 3.0)
+			var left := size.x + 2.0 - 11.0 * (pips + legs)
+			if legs > 0:
+				var a := Vector2(left + pips * 11.0, y - 3.0)
+				draw_polyline(PackedVector2Array([a + Vector2(-3, -4.5), a + Vector2(2.5, 0), a + Vector2(-3, 4.5)]), UITheme.GOLD, 2.0, true)
+			for i in pips:
+				var c := Vector2(left + i * 11.0, y - 3.0)
 				var d := PackedVector2Array([c + Vector2(0, -4.5), c + Vector2(4.5, 0), c + Vector2(0, 4.5), c + Vector2(-4.5, 0)])
 				draw_colored_polygon(d, UITheme.GOLD if i < int(u.ap) else Color(UITheme.LINE, 0.22))
 		var most := int(u.max_hp)

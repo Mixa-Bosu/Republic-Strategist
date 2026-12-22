@@ -1,7 +1,7 @@
 class_name BattleHud
 extends Control
 ## The hologram HUD of a ground battle (Casper's blue glass, Dec 22). Out on
-## the field: what you're there to do (top left), your men (left), four action
+## the field: what you're there to do (top left), your men (left), the action
 ## buttons with their keys (bottom), the round, fire support and End turn
 ## (bottom right). Pick an action and the men make room for one leaning pane
 ## with the odds, big, and what goes into them; the droids you can hit sit in
@@ -9,7 +9,9 @@ extends Control
 ## only shows them and passes clicks back.
 
 ## The action buttons, in key order: 1, 2, 3...
-const ACTIONS := ["shoot", "overwatch", "interact", "util"]
+const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3"]
+const SLOTS := ["util1", "util2", "util3"]       # what his class and his perks give him
+const UTIL_KEY := 4                              # the first of them
 const EDGE := 28.0
 const GOOD := UITheme.GREEN
 const BAD := UITheme.ACCENT
@@ -43,7 +45,7 @@ var _choices: GridContainer
 var _choice_text: Label
 var _chips: HFlowContainer
 var _acts: HBoxContainer
-var _act := {}                    # id -> {btn, icon, name, cap}
+var _act := {}                    # id -> {btn, icon, name, cap, left}
 var _act_info := {}               # id -> {title, desc, why}: what pointing at it shows
 var _hover := ""
 var _go: Button                   # Fire / Set / Throw
@@ -249,8 +251,8 @@ func _build_bottom() -> void:
 	stack.anchor_right = 0.5
 	stack.anchor_top = 1
 	stack.anchor_bottom = 1
-	stack.offset_left = -330
-	stack.offset_right = 330
+	stack.offset_left = -360
+	stack.offset_right = 360
 	stack.offset_bottom = -10
 	stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	stack.alignment = BoxContainer.ALIGNMENT_END
@@ -358,7 +360,15 @@ func _action_button(id: String, key: String) -> Button:
 	var cap := UITheme.key_cap(key, Color("d8f3ff"), 14)
 	cap.position = Vector2(-5, -8)
 	b.add_child(cap)
-	_act[id] = {"btn": b, "icon": icon, "name": nm, "cap": cap}
+	# How many he has left, or the turns until it's ready again.
+	var left := UITheme.label("", 15, UITheme.MUTED)
+	left.add_theme_font_override("font", UITheme.font(600))
+	left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	left.position = Vector2(58, 3)
+	left.size = Vector2(41, 20)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(left)
+	_act[id] = {"btn": b, "icon": icon, "name": nm, "cap": cap, "left": left}
 	return b
 
 
@@ -465,7 +475,7 @@ func _show_log(on: bool) -> void:
 # ================================================================ clicks
 
 func _pressed(id: String) -> void:
-	if battle.mode == id:
+	if battle.mode == id or _armed() == id:
 		battle.cancel_mode()
 		return
 	match id:
@@ -475,8 +485,8 @@ func _pressed(id: String) -> void:
 			battle.begin_overwatch()
 		"interact":
 			battle.begin_interact()
-		"util":
-			battle.begin_util()
+		_:
+			battle.begin_util(SLOTS.find(id))
 
 
 func _go_pressed() -> void:
@@ -486,17 +496,30 @@ func _go_pressed() -> void:
 		"overwatch":
 			battle.begin_overwatch()   # a second press sets the cone
 		"util":
-			if _util_kind(battle.selected) in ["zone", "line"]:
-				if battle.util_cell_ok(battle.selected, battle.hover_cell):
-					battle._do(battle.use_util(battle.selected, battle.hover_cell))
-			else:
-				battle.fire()
+			match _util_kind(battle.selected):
+				"zone", "line", "tile":
+					if battle.util_cell_ok(battle.selected, battle.hover_cell):
+						battle._do(battle.use_util(battle.selected, battle.hover_cell))
+				"cone":
+					battle._do(battle.use_util(battle.selected, battle.ow_angle))
+				"all":
+					battle._do(battle.use_util(battle.selected))
+				_:
+					battle.fire()
 		_:
 			battle.cancel_mode()
 
 
 static func _util_kind(u: Dictionary) -> String:
 	return String(Abilities.info(String(u.get("util", ""))).get("target", ""))
+
+
+## The button of the ability he is aiming, or "".
+func _armed() -> String:
+	if battle.mode != "util" or battle.selected.is_empty():
+		return ""
+	var i: int = battle.perks.abils(battle.selected).find(String(battle.selected.util))
+	return SLOTS[i] if i >= 0 and i < SLOTS.size() else ""
 
 
 # ================================================================ refresh
@@ -506,7 +529,7 @@ func refresh() -> void:
 		return
 	var u: Dictionary = battle.selected
 	var mine: bool = battle.player_turn
-	var act: bool = mine and not battle.busy and not u.is_empty() and int(u.get("ap", 0)) > 0 and int(u.get("hp", 0)) > 0
+	var act: bool = mine and not battle.busy and not u.is_empty() and battle.can_act(u)
 	var mode := String(battle.mode) if act else "move"
 	var aimed := mode in ["shoot", "overwatch", "util"]
 	_fill_goal()
@@ -544,7 +567,8 @@ func _key_help(mode: String, mine: bool, u: Dictionary) -> String:
 		"overwatch":
 			return "Point the cone, click to set it"
 		"util":
-			return "Click the tile" if _util_kind(u) in ["zone", "line"] else "Tab  next one"
+			return {"zone": "Click the tile", "line": "Click the tile", "tile": "Click the tile", "cone": "Point the cone, click to set it",
+				"all": ""}.get(_util_kind(u), "Tab  next one")
 		"interact":
 			return ""
 	if battle.aiming:
@@ -566,6 +590,8 @@ func _man_status(u: Dictionary) -> String:
 			return "Killed"
 		if String(d.out) == "wounded":
 			return "Wounded"
+		if String(d.out) == "lifted":
+			return "Lifted out"
 		return "Stable" if d.stable else ("Bleeding, last turn" if int(d.turns) <= 1 else "Bleeding, %d turns" % int(d.turns))
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
 	return st.left(1).to_upper() + st.substr(1)
@@ -648,14 +674,19 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 		("In reach: " + ", ".join(opts.map(func(o): return String(o.label))) + ".") if not opts.is_empty() else "",
 		"Nothing in reach. Stand next to a door, a terminal, a locker or a man down." if act else "No actions left.")
 	_glow(_act.interact.btn, opts.any(func(o): return o.ok))
-	var uid := String(u.get("util", ""))
-	if uid == "":
-		_set_act("util", "", "", false, "Nothing extra", "This one carries no utility.", "")
-	else:
-		var info := Abilities.info(uid)
-		var st: Dictionary = battle.util_state(u)
-		var n := int(u.get("uses", -1))
-		_set_act("util", String(info.icon), String(info.get("short", info.name)) + ("" if n < 0 else "  %d" % n), act and st.ok, String(info.name), String(info.desc), String(st.why))
+	var ids: Array = battle.perks.abils(u)
+	for i in SLOTS.size():
+		var slot: String = SLOTS[i]
+		(_act[slot].btn as Button).visible = i < ids.size()
+		if i >= ids.size():
+			_act_info.erase(slot)
+			continue
+		var info := Abilities.info(ids[i])
+		var st: Dictionary = battle.util_state(u, ids[i])
+		_set_act(slot, String(info.icon), String(info.get("short", info.name)), act and st.ok, String(info.name), String(info.desc), String(st.why))
+		var n: int = battle.perks.left(u, ids[i])
+		var wait: int = battle.perks.wait(u, ids[i])
+		(_act[slot].left as Label).text = "in %d" % wait if wait > 0 else ("" if n < 0 else "x%d" % n)
 	if _hover != "" and _act_info.has(_hover) and battle.mode == "move" and _acts.visible:
 		var h: Dictionary = _act_info[_hover]
 		_tip_title.text = h.title
@@ -683,7 +714,7 @@ func _reach_icon(opts: Array) -> String:
 
 func _set_act(id: String, icon: String, short: String, enabled: bool, title: String, desc: String, why: String) -> void:
 	var a: Dictionary = _act[id]
-	var on: bool = battle.mode == id
+	var on: bool = battle.mode == id or _armed() == id
 	(a.btn as Button).disabled = not enabled
 	(a.icon as AbilityIcon).set_look(icon, 1 if on else (0 if enabled else 2))
 	(a.name as Label).text = short
@@ -696,10 +727,8 @@ func _set_act(id: String, icon: String, short: String, enabled: bool, title: Str
 # ================================================================ the leaning pane
 
 func _weapon(u: Dictionary, wpn: String) -> String:
-	if wpn == "pistol":
-		return "Sidearm"
-	if wpn == "stun":
-		return "Stun shot"
+	if wpn != "":
+		return String(Abilities.info(wpn).name)
 	if u.get("turret", false):
 		return "Gun turret"
 	return {"sniper": "Sniper rifle", "pistol": "Pistol"}.get(String(u.get("weapon", "rifle")), "DC-15S")
@@ -778,53 +807,172 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	if DroidKinds.shielded(t) and info.ok:
 		var near := maxi(absi(u.cell.x - t.cell.x), absi(u.cell.y - t.cell.y)) <= 1
 		rows.append(["Inside its shield", "", GOOD] if near else ["Its shield stops", "%d damage" % int(t.bubble), BAD])
-	var base := int(Abilities.info("pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
-	var foot := [["%d-%d" % [base, base + 1], "damage"]] if wpn != "stun" else [["1", "turn stunned"]]
+	var base := int(battle.perks.ability(u, "pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
+	var foot := [["%d-%d" % [base, base + 1], "damage"]]
+	match wpn:
+		"stun":
+			foot = [["1" if battle.perks.stun_turns(u) == 1 else "2", "turn stunned" if battle.perks.stun_turns(u) == 1 else "turns stunned"]]
+		"double":
+			foot = [["2 x %d-%d" % [base, base + 1], "damage"]]
+		"headshot":
+			base += int(Abilities.info(wpn).more) + int(battle.CRIT_DMG)
+			foot = [["%d-%d" % [base, base + 1], "damage"]]
 	if info.ok:
 		foot.append(["%d%%" % int(info.crit), "crit"])
-	var go := "Stun" if wpn == "stun" else "Fire"
-	_show(String(t.t.name) + where, "%d%%" % int(info.hit) if info.ok else "-", "" if info.ok else String(info.why), rows, foot, go, info.ok, key)
+	var go := "Stun" if wpn == "stun" else String(Abilities.info(wpn).get("go", "Fire"))
+	var who := String(t.t.name) + where
+	if wpn in ["double", "headshot"]:
+		who = "%s, %s" % [Abilities.info(wpn).name, who]
+	_show(who, "%d%%" % int(info.hit) if info.ok else "-", "" if info.ok else String(info.why), rows, foot, go, info.ok, key)
 	_foot.tooltip_text = "On a crit: +%d damage" % int(battle.CRIT_DMG)
 	for p in info.crits:
 		_foot.tooltip_text += "\n%s %s" % [p[0], _signed(int(p[1]))]
 
 
+## The rest: what it does, in one number and one line, and who it reaches.
 func _pane_util(u: Dictionary) -> void:
 	var uid := String(u.get("util", ""))
-	var a := Abilities.info(uid)
+	var perks: BattlePerks = battle.perks
+	var a := perks.ability(u, uid)
 	var t: Dictionary = battle.target
-	if uid in ["pistol", "stun"]:
-		_pane_shot(u, t, uid, "4")
+	var key := str(UTIL_KEY + maxi(0, perks.abils(u).find(uid)))
+	if uid in ["pistol", "stun", "double", "headshot"]:
+		_pane_shot(u, t, uid, key)
 		return
-	var n := int(u.get("uses", -1))
-	var left := [] if n < 0 else [[str(n), "left"]]
+	var n := perks.left(u, uid)
+	var foot := [] if n < 0 else [[str(n), "left"]]
+	if int(a.get("cool", 0)) > 0:
+		foot.append([str(int(a.cool)), "turns between uses"])
 	var name_of := String(a.name)
+	var go := String(a.get("go", {"zone": "Throw", "line": "Call it in"}.get(a.target, "Use")))
+	var dmg := int(a.get("dmg", 0))
 	match String(a.get("target", "")):
-		"zone":
-			var ok: bool = battle.util_cell_ok(u, battle.hover_cell)
-			var hit := 0
-			if ok:
-				for c in battle.util_cells(u, battle.hover_cell):
-					var w: Dictionary = battle.unit_at(c)
-					if not w.is_empty() and int(w.hp) > 0:
-						hit += 1
-			_show(name_of, str(int(a.dmg)), "damage in the middle, %d at the edge. It wrecks cover." % int(a.edge),
-				[["Caught in it", str(hit), UITheme.GOLD if hit > 0 else UITheme.MUTED], ["Range", "%d tiles" % int(a.range), UITheme.TEXT]], left, "Throw", ok, "4")
-		"line":
-			_show(name_of, str(int(a.dmg)), "damage to everyone on a row of 5 tiles.", [], left, "Call it in", battle.util_cell_ok(u, battle.hover_cell), "4")
+		"zone", "line", "tile":
+			var cell: Vector2i = battle.hover_cell
+			var ok: bool = battle.util_cell_ok(u, cell)
+			var foes := 0
+			var ours := 0
+			for c in (battle.util_cells(u, cell) if ok else []):
+				var w: Dictionary = battle.unit_at(c)
+				if not w.is_empty() and int(w.hp) > 0:
+					foes += 1 if w.side == Game.CIS else 0
+					ours += 1 if w.side == Game.REPUBLIC else 0
+			var droids := ["Droids in it", str(foes), UITheme.GOLD if foes > 0 else UITheme.MUTED]
+			var men := ["Our men in it", str(ours), BAD if ours > 0 else UITheme.MUTED]
+			var helped := ["Our men in it", str(ours), GOOD if ours > 0 else UITheme.MUTED]
+			var rows := []
+			var big := str(dmg)
+			var words := ""
+			match uid:
+				"strafe":
+					words = "damage to everyone on a row of %d tiles." % (7 if perks.has(u, "pil_long") else 5)
+					rows = [droids, men]
+				"popper":
+					big = str(foes)
+					words = "%s next turn. Harmless to clones." % ("droid skips its" if foes == 1 else "droids skip their")
+				"bacta":
+					big = "+%d" % int(a.heal)
+					words = "health for every clone in it."
+					rows = [helped]
+				"flare":
+					big = "No cover"
+					words = "for any droid in the light, until your next turn."
+					rows = [droids]
+				"smoke":
+					big = str(BattlePerks.SMOKE)
+					words = "aim against anyone in it, for two turns."
+					rows = [helped]
+				"dart":
+					big = "+%d" % int(battle.MARK_AIM)
+					words = "aim and crit against the droids it marks, until your next turn."
+					rows = [droids]
+				"supply":
+					big = "+%d" % int(a.heal)
+					words = "health for every clone next to it, and one more of everything he carries."
+				"mine":
+					words = "damage to the first droid that comes within a tile of it, and it stops there."
+				_:
+					words = "damage in the middle, %d at the edge. It wrecks cover." % int(a.edge)
+					if perks.has(u, "ord_safe"):
+						men = ["Our men in it", "safe" if ours > 0 else "0", GOOD if ours > 0 else UITheme.MUTED]
+					rows = [droids, men]
+			if a.has("range") and float(a.range) < 30.0:
+				rows.append(["Range", "%d tiles" % int(a.range), UITheme.TEXT])
+			_show(name_of, big, words, rows, foot, go, ok, key)
+		"cone":
+			var c: Dictionary = perks.wide_cone(u, battle.ow_angle)
+			_show(name_of, "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "Up to %d shots at droids that move inside the cone." % int(c.shots), [],
+				[["%d" % roundi(float(c.range)), "tiles"], [_signed(perks.reaction_aim(u)), "aim"]], go, true, key)
+		"all":
+			var list: Array = battle.util_targets(u)
+			var rows := []
+			for f in list.slice(0, 5):
+				if uid == "fan":
+					rows.append([String(f.t.name), "%d%%" % int(battle.shot_info(u, f, Vector2i(-99, -99), false, "fan").hit), UITheme.TEXT])
+				elif uid == "probe":
+					rows.append([String(f.t.name), "%d tiles off" % roundi(Vector2(f.cell).distance_to(Vector2(u.cell))), UITheme.TEXT])
+				else:
+					rows.append([String(f.t.name), "", UITheme.TEXT])
+			if list.size() > 5:
+				rows.append(["and %d more" % (list.size() - 5), "", UITheme.MUTED])
+			var big := str(list.size())
+			var words: String = {"fan": "shot%s, %d damage each." % ["" if list.size() == 1 else "s", dmg],
+				"probe": "droid%s to mark: +%d aim and crit until your next turn." % ["" if list.size() == 1 else "s", int(battle.MARK_AIM)],
+				"fallin": "clone%s with one more move this turn." % ("" if list.size() == 1 else "s")}.get(uid, String(a.desc))
+			_show(name_of, big, words, rows, foot, go, not list.is_empty(), key)
 		_:
-			var who := String(t.t.name) if not t.is_empty() else ""
-			var none := "" if who != "" else "Nobody in reach."
-			var cap := name_of if who == "" else "%s on %s" % [String(a.get("short", name_of)), who]
+			var got := not t.is_empty()
+			var cap := "%s on %s" % [String(a.get("short", name_of)), t.t.name] if got else name_of
+			var rows := []
+			if got and t.side == Game.CIS:
+				rows = [["Its health", "%d of %d" % [int(t.hp), int(t.max_hp)], UITheme.TEXT]]
+			var big := str(dmg)
+			var words := ""
+			var turns := "its next turn" if perks.stun_turns(u) == 1 else "its next two turns"
 			match uid:
 				"medkit":
-					_show(cap, "+%d" % int(a.heal), none if none != "" else "health", [["His health", "%d of %d" % [int(t.hp), int(t.max_hp)], BAD if int(t.hp) * 5 <= int(t.max_hp) * 3 else GOOD]] if who != "" else [], left, "Heal", who != "", "4")
+					big = "+%d" % (int(a.heal) + (3 if int(u.get("stims", 0)) > 0 else 0))
+					words = "health"
+					go = "Heal"
+					if got:
+						rows = [["His health", "%d of %d" % [int(t.hp), int(t.max_hp)], BAD if int(t.hp) * 5 <= int(t.max_hp) * 3 else GOOD]]
 				"mark":
-					_show(cap, "+%d" % int(battle.MARK_AIM), none if none != "" else "aim and crit for the whole squad, until your next turn.", [], left, "Mark", who != "", "4")
+					big = "+%d" % int(battle.MARK_AIM)
+					words = "aim and crit for the whole squad, until your next turn."
+					go = "Mark"
 				"rally":
-					_show(cap, "+1", none if none != "" else "action, right now.", [["He has", str(int(t.get("ap", 0))), UITheme.GOLD]] if who != "" else [], left, "Rally", who != "", "4")
+					big = "+1"
+					words = "action, right now."
+					go = "Rally"
+					if got:
+						rows = [["He has", str(int(t.get("ap", 0))), UITheme.GOLD]]
+				"suppress":
+					big = str(BattlePerks.PIN)
+					words = "aim for it until your next turn, and he fires if it moves."
+				"baton":
+					words = "damage, and it skips %s. Never misses." % turns
+				"bash":
+					words = "damage, and it's knocked back %d tiles. Double if it slams into something." % int(a.push)
+				"cable":
+					big = str(perks._drag_path(t, u.cell, int(a.pull)).size()) if got else str(int(a.pull))
+					words = "tiles closer, out of its cover."
+				"sticky":
+					words = "damage when your turn ends, %d to everyone beside it." % int(a.edge)
+				"antiarmour":
+					words = "damage, straight through any shield. %d to the droids next to it." % int(a.edge)
+				"slice":
+					var foe: Dictionary = perks._nearest_to(t) if got else {}
+					big = "%d%%" % int(battle.shot_info(t, foe, Vector2i(-99, -99), false, "slice").hit) if not foe.is_empty() else "-"
+					words = "to hit %s. Then it skips %s." % [foe.t.name, turns] if not foe.is_empty() else ""
+				"revive":
+					big = "+%d" % int(a.heal)
+					words = "health, and he's back in the fight."
+				"dustoff":
+					big = "Safe"
+					words = "He's lifted out and patched up. Not even wounded."
 				_:
-					_show(cap, "-", none if none != "" else String(a.desc), [], left, "Use", who != "", "4")
+					words = String(a.desc)
+			_show(cap, big if got else "-", words if got else "Nobody in reach.", rows, foot, go, got, key)
 
 
 # ================================================================ interact's choices
@@ -865,7 +1013,7 @@ func _fill_chips(u: Dictionary, mode: String) -> void:
 	var list: Array = []
 	if mode == "shoot":
 		list = battle.shootable(u)
-	elif mode == "util" and _util_kind(u) in ["ally", "near", "enemy"]:
+	elif mode == "util" and _util_kind(u) in ["ally", "near", "enemy", "down"]:
 		list = battle.util_targets(u)
 	_chips.visible = not list.is_empty()
 	var words := []
@@ -900,8 +1048,9 @@ func _fill_chips(u: Dictionary, mode: String) -> void:
 func _animate(mode: String) -> void:
 	if mode != _mode_key:
 		_mode_key = mode
-		if _act.has(mode) and _acts.visible:
-			_bounce(_act[mode].btn, 0.88)
+		var btn := _armed() if mode == "util" else mode
+		if _act.has(btn) and _acts.visible:
+			_bounce(_act[btn].btn, 0.88)
 		if _go.visible:
 			_bounce(_go, 0.8)
 	var key := mode if _pane.visible else ""

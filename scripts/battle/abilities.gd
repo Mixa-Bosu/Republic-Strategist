@@ -5,11 +5,17 @@ extends RefCounted
 ##   2 Overwatch  a cone: the first enemy who moves inside it gets shot
 ##   3 Interact   doors, terminals, lockers, captives, consoles
 ##   4 Utility    one per class (Casper: the grenade goes to infantry)
+##   5, 6         what his perks added (Casper, Dec 22; scripts/perks.gd "gives")
 ## Every number a player sees in the bar comes from here or battle.gd.
 
 ## cost: actions it takes (2 = the whole turn). uses: per battle (-1 = no limit).
-## target: "zone" (a 3x3 you aim), "line" (a strafing run), "ally" (a clone
-## you can see, or next to him for "near"), "enemy" (a droid in sight), "self".
+## cool: turns before he can do it again (0 = straight away).
+## target: "zone" (a square you aim, "size" tiles out from the middle, 1 =
+## 3x3), "line" (a strafing run), "ally" (a clone you can see, or next to him
+## for "near"), "enemy" (a droid in sight), "down" (a clone bleeding out),
+## "tile" (one free tile), "cone" (aimed like overwatch), "all" (everyone it
+## reaches at once: see BattlePerks.targets), "self".
+## go: the word on the amber button.
 const UTIL := {
 	"grenade": {"name": "Thermal Detonator", "short": "Detonator", "icon": "grenade", "uses": 1, "cost": 2, "target": "zone", "range": 7.0,
 		"dmg": 3, "edge": 2,
@@ -33,6 +39,65 @@ const UTIL := {
 		"desc": "+1 action this turn, free. Once per battle."},
 	"strafe": {"name": "LAAT Strafing Run", "short": "LAAT Run", "icon": "strafe", "uses": 1, "cost": 2, "target": "line", "dmg": 3,
 		"desc": "He talks a gunship onto a line of 5 tiles across the field: 3 damage to everyone on it. Once per battle, and not while they hold the sky."},
+	# ---- from the sergeant's step of the perk trees (Casper, Dec 22)
+	"suppress": {"name": "Suppressing Fire", "short": "Suppress", "icon": "suppress", "uses": -1, "cool": 2, "cost": 2, "target": "enemy", "range": 0.0, "go": "Pin it",
+		"desc": "Pins a droid down until your next turn: -40 aim for it, and he fires if it moves. Ready again after 2 turns."},
+	"double": {"name": "Double Tap", "icon": "double", "uses": -1, "cool": 3, "cost": 2, "target": "enemy", "range": 0.0, "go": "Fire twice", "aim": -10,
+		"desc": "Two shots at the same droid, each at -10 aim. Ready again after 3 turns."},
+	"checkpoint": {"name": "Checkpoint", "icon": "checkpoint", "uses": -1, "cool": 2, "cost": 2, "target": "self", "reach": 6.0, "shots": 2,
+		"desc": "He watches every way at once, 6 tiles round: the first two droids to move there get shot. Ready again after 2 turns."},
+	"baton": {"name": "Stun Baton", "icon": "baton", "uses": -1, "cool": 2, "cost": 1, "target": "enemy", "range": 1.5, "dmg": 2, "go": "Hit it",
+		"desc": "A droid right next to him takes 2 damage and skips its next turn. Never misses, and doesn't end his turn. Ready again after 2 turns."},
+	"revive": {"name": "Back on Your Feet", "short": "Revive", "icon": "revive", "uses": 1, "cost": 1, "target": "down", "range": 1.5, "heal": 3, "go": "Get him up",
+		"desc": "A clone bleeding out next to him stands up again with 3 health, fit to fight. Once per battle."},
+	"bacta": {"name": "Bacta Bomb", "icon": "bacta", "uses": 1, "cost": 1, "target": "zone", "range": 7.0, "heal": 3, "go": "Throw",
+		"desc": "A canister of bacta mist: +3 health to every clone in a 3x3, up to 7 tiles away. Doesn't end his turn. Once per battle."},
+	"flare": {"name": "Flare", "icon": "flare", "uses": 2, "cost": 1, "target": "zone", "range": 10.0, "go": "Light it up",
+		"desc": "Lights up a 3x3: droids in it get nothing from their cover until your next turn. Doesn't end his turn. Two per battle."},
+	"firemission": {"name": "Fire Mission", "icon": "firemission", "uses": 1, "cost": 2, "target": "zone", "range": 16.0, "dmg": 4, "edge": 2, "go": "Call it in", "open": true,
+		"desc": "Walkers behind your lines shell a 3x3: 4 damage in the middle, 2 around it, your own men included. Blows cover away. Once per battle, not aboard a ship."},
+	"headshot": {"name": "Headshot", "icon": "headshot", "uses": -1, "cool": 3, "cost": 2, "target": "enemy", "range": 0.0, "go": "Take the shot", "aim": -15, "more": 2,
+		"desc": "One careful shot at -15 aim. If it hits it's always a crit, with 2 more damage on top. Ready again after 3 turns."},
+	"killzone": {"name": "Kill Zone", "icon": "killzone", "uses": -1, "cool": 4, "cost": 2, "target": "cone", "shots": 3, "go": "Set it",
+		"desc": "A cone twice as wide as his overwatch, and he shoots at every droid that moves in it, up to three. Ready again after 4 turns."},
+	"slice": {"name": "Slice Droid", "short": "Slice", "icon": "slice", "uses": 1, "cost": 2, "target": "enemy", "range": 8.0, "go": "Slice it",
+		"desc": "A droid turns on its own side: it shoots the droid nearest to it, then locks up for a turn. Doesn't work on their leaders. Once per battle."},
+	"fallin": {"name": "On the Double", "short": "Double", "icon": "fallin", "uses": 1, "cost": 1, "target": "all", "range": 6.0, "go": "Move out",
+		"desc": "Every other clone within 6 tiles gets one more move this turn. Once per battle."},
+	"directline": {"name": "Direct Line", "icon": "directline", "uses": 1, "cost": 1, "target": "zone", "range": 40.0, "dmg": 4, "edge": 2, "go": "Call it in", "open": true,
+		"desc": "One orbital strike on any 3x3 on the field, whoever holds the sky: 4 damage in the middle, 2 around it, your own men included. Doesn't end his turn. Once per battle, not aboard a ship."},
+	"smoke": {"name": "Smoke", "icon": "smoke", "uses": 2, "cost": 1, "target": "zone", "range": 7.0, "go": "Throw",
+		"desc": "A cloud over a 3x3 for two turns: shots at anyone inside get -25 aim. Doesn't end his turn. Two per battle."},
+	"dart": {"name": "Sensor Dart", "short": "Dart", "icon": "dart", "uses": -1, "cool": 3, "cost": 1, "target": "zone", "size": 2, "range": 10.0, "go": "Fire it",
+		"desc": "Marks every droid in a 5x5: +15 aim and crit chance against them until your next turn. Doesn't end his turn. Ready again after 3 turns."},
+	"supply": {"name": "Supply Drop", "icon": "supply", "uses": 1, "cost": 2, "target": "tile", "range": 8.0, "heal": 2, "go": "Drop it", "open": true, "sky": true,
+		"desc": "A gunship drops a crate up to 8 tiles away. Every clone next to it heals 2 and gets one more of everything he carries, and the crate is cover from then on. Once per battle, not while they hold the sky."},
+	"dustoff": {"name": "Dust-Off", "icon": "dustoff", "uses": 1, "cost": 1, "target": "down", "range": 99.0, "go": "Lift him out", "open": true, "sky": true,
+		"desc": "A gunship lifts out a clone who's bleeding, wherever he lies. He's patched up on the way home and isn't even wounded. Once per battle, not while they hold the sky."},
+	"bash": {"name": "Shield Bash", "short": "Bash", "icon": "bash", "uses": -1, "cool": 2, "cost": 1, "target": "enemy", "range": 1.5, "dmg": 2, "push": 2, "go": "Hit it",
+		"desc": "Knocks a droid right next to him back 2 tiles, out of its cover: 2 damage, and 2 more if it slams into something. Never misses, and doesn't end his turn. Ready again after 2 turns."},
+	"phalanx": {"name": "Phalanx", "icon": "phalanx", "uses": 2, "cost": 2, "target": "self",
+		"desc": "Shield up for everyone: he and every clone next to him are in full cover from every side until your next turn. Ends his turn. Two per battle."},
+	"popper": {"name": "Droid Popper", "short": "Popper", "icon": "popper", "uses": 2, "cost": 2, "target": "zone", "range": 7.0, "go": "Throw",
+		"desc": "An electro-pulse grenade: every droid in a 3x3 skips its next turn, and a droideka's shield goes down. Harmless to clones. Two per battle."},
+	"rocket": {"name": "Rocket", "icon": "rocket", "uses": 1, "cost": 2, "target": "zone", "range": 13.0, "dmg": 6, "edge": 3, "go": "Fire",
+		"desc": "One rocket, up to 13 tiles: 6 damage in the middle of the 3x3, 3 around it, your own men included. Blows cover away. Once per battle."},
+	"rungun": {"name": "Run and Gun", "icon": "rungun", "uses": -1, "cool": 3, "cost": 0, "target": "self", "crit": 20,
+		"desc": "One more action this turn, free, and +20 crit chance: dash up to them and still shoot. Ready again after 3 turns."},
+	"fan": {"name": "Fan the Pistols", "short": "Fan", "icon": "fan", "uses": -1, "cool": 3, "cost": 2, "target": "all", "range": 7.0, "dmg": 2, "shots": 3, "go": "Fire",
+		"desc": "A pistol in each hand: a shot at each of the three nearest droids within 7 tiles, 2 damage each. Ready again after 3 turns."},
+	"probe": {"name": "Recon Probe", "short": "Probe", "icon": "probe", "uses": 2, "cost": 1, "target": "all", "range": 99.0, "shots": 3, "go": "Send it",
+		"desc": "A probe finds and marks the three nearest droids, wherever they are: +15 aim and crit chance against them until your next turn. Doesn't end his turn. Two per battle."},
+	"mine": {"name": "Snare Mine", "short": "Mine", "icon": "mine", "uses": 2, "cost": 1, "target": "tile", "range": 5.0, "dmg": 4, "go": "Lay it",
+		"desc": "On a free tile up to 5 away. The first droid to step within a tile of it takes 4 damage and stops there. Doesn't end his turn. Two per battle."},
+	"cable": {"name": "Tow Cable", "short": "Cable", "icon": "cable", "uses": -1, "cool": 3, "cost": 1, "target": "enemy", "range": 8.0, "pull": 3, "go": "Reel it in",
+		"desc": "Hooks a droid up to 8 tiles away and drags it 3 tiles closer, out of its cover. Doesn't work on turrets. Doesn't end his turn. Ready again after 3 turns."},
+	"sticky": {"name": "Sticky Charge", "short": "Charge", "icon": "sticky", "uses": 2, "cost": 1, "target": "enemy", "range": 1.5, "dmg": 5, "edge": 2, "go": "Stick it on",
+		"desc": "Slaps a charge on a droid right next to him. When your turn ends it goes off: 5 damage to that droid, 2 to everyone beside it. Doesn't end his turn. Two per battle."},
+	"antiarmour": {"name": "Anti-Armour Round", "short": "Anti-Armour", "icon": "antiarmour", "uses": 1, "cost": 2, "target": "enemy", "range": 12.0, "dmg": 7, "edge": 2, "go": "Fire",
+		"desc": "One round that can't miss: 7 damage to one droid, straight through any shield, 2 to the droids next to it. Once per battle."},
+	"loud": {"name": "Go Loud", "icon": "loud", "uses": 1, "cost": 0, "target": "self",
+		"desc": "One more action, free, and until the turn ends every shot costs him one action, not all of them. Once per battle."},
 }
 
 ## Each class's utility (Casper, Dec 18: infantry gets the grenade, the rest
@@ -78,19 +143,19 @@ static func cone(u: Dictionary) -> Array:
 	return CONE.get(String(u.get("weapon", "rifle")), CONE.rifle)
 
 
-## The 3x3 a grenade lands on.
-static func blast_cells(c: Vector2i) -> Array:
+## The square a grenade lands on (3x3; size 2 = 5x5).
+static func blast_cells(c: Vector2i, size := 1) -> Array:
 	var out := []
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
+	for dx in range(-size, size + 1):
+		for dy in range(-size, size + 1):
 			out.append(c + Vector2i(dx, dy))
 	return out
 
 
 ## The 5 tiles a strafing run covers: across the field (the gunship comes in
-## from the flank, along a row).
-static func strafe_cells(c: Vector2i) -> Array:
+## from the flank, along a row). half 3 = 7 tiles.
+static func strafe_cells(c: Vector2i, half := 2) -> Array:
 	var out := []
-	for dx in range(-2, 3):
+	for dx in range(-half, half + 1):
 		out.append(c + Vector2i(dx, 0))
 	return out

@@ -32,6 +32,8 @@ var _scroll: ScrollContainer
 var _info: VBoxContainer
 var _lego: TextureRect
 var _lego_box: PanelContainer
+var _tree: PerkTree
+var _card: PerkCard             # the words of the perk under the mouse, or clicked
 var _in := 0.0                 # the lines draw themselves in after a new clone
 
 
@@ -383,7 +385,7 @@ func _fill_head() -> void:
 	for c in _tab_row.get_children():
 		_tab_row.remove_child(c)
 		c.queue_free()
-	var ready := Classes.unspent(t) if not t.has("fell") else 0
+	var ready := Perks.waiting(t) if not t.has("fell") else 0
 	for tb in TABS:
 		if tb[0] == "kit" and not _can_dress():
 			continue
@@ -416,12 +418,13 @@ static func health_of(t: Dictionary) -> int:
 	var hp := 5 + int(Game.rank_info(t.rank).hp) + int(t.get("armour", 0))
 	if Classes.of(t) in ["arc", "commando"]:
 		hp += 2
-	if Classes.owned(t).has("inf_drilled"):
-		hp += 1
+	for id in Perks.owned(t):
+		hp += int(Perks.HEALTH.get(id, 0))
 	return hp
 
 
 func _fill_tab() -> void:
+	_drop_card()
 	for c in _info.get_children():
 		_info.remove_child(c)
 		c.queue_free()
@@ -602,16 +605,62 @@ func _fill_perks() -> void:
 	var cls := Classes.of(t)
 	if _fill_class(t, cls):
 		return
-	var n := Classes.unspent(t)
-	var note := "%d perk%s ready. Click to unlock." % [n, "" if n == 1 else "s"] if n > 0 \
-		else ("Next perk at %s" % String(Ranks.info(Classes.PERK_RANKS[Classes.owned(t).size()]).n).to_lower() if Classes.is_ready(cls) and Classes.owned(t).size() < 3 and not t.has("fell") else "")
+	var n := Perks.waiting(t)
+	var next := Perks.next_rank(t)
+	var note := ""
+	if n > 0:
+		note = "%d perk%s to pick. Click one to read it." % [n, "" if n == 1 else "s"]
+	elif next != "" and not t.has("fell"):
+		note = "Next perk at %s" % String(Ranks.info(next).n).to_lower()
 	if note != "":
 		_info.add_child(UITheme.label(note, 15, UITheme.GOLD if n > 0 else UITheme.MUTED))
-	var tree := PerkTree.make(cls, t, true, true)
-	tree.unlocked.connect(func(_i):
-		refresh()
-		changed.emit())
-	_info.add_child(tree)
+	_tree = PerkTree.make(cls, t)
+	_tree.pointed.connect(_point_perk)
+	_tree.picked.connect(_open_perk)
+	_info.add_child(_tree)
+
+
+## The mouse is on a perk: its words, until it leaves. A clicked one stays.
+func _point_perk(id: String) -> void:
+	var show := id if id != "" else _tree.chosen
+	if _card != null and String(_card.perk.id) == show:
+		return
+	_drop_card()
+	if show == "":
+		return
+	_card = PerkCard.make(show, _t)
+	_card.custom_minimum_size.x = 300
+	_card.anchor_left = 1.0
+	_card.anchor_right = 1.0
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.offset_right = -PANE_W - 12.0
+	_card.offset_left = _card.offset_right - 300.0
+	_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_card.taken.connect(_take_perk)
+	add_child(_card)
+
+
+func _open_perk(id: String) -> void:
+	_tree.choose("" if _tree.chosen == id else id)
+	_point_perk(id)
+	Sfx.play("text_blip")
+
+
+func _take_perk(id: String) -> void:
+	if not Perks.take(_t, id):
+		return
+	Sfx.play("ui_confirm")
+	Game.queue_save()
+	refresh()
+	changed.emit()
+
+
+func _drop_card() -> void:
+	if _card != null:
+		_card.queue_free()
+		_card = null
 
 
 func _fill_notes() -> void:

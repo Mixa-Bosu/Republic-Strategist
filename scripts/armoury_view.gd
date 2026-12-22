@@ -481,7 +481,7 @@ func _name_row(e: Dictionary) -> Button:
 	elif hurt:
 		sub = "Wounded"
 		tone = UITheme.ACCENT
-	elif Classes.unspent(t) > 0:
+	elif Perks.waiting(t) > 0:
 		sub = "Ready for a perk"
 		tone = UITheme.GOLD
 	elif Training.learning(t) != "":
@@ -496,7 +496,7 @@ func _name_row(e: Dictionary) -> Button:
 
 
 ## Classes (Casper, round 15): what each class does, its perk tree, and
-## the clones in it. Five classes have trees so far; the rest come later.
+## the clones in it.
 var _cls_pick := "infantry"
 
 func _rebuild_classes() -> void:
@@ -507,9 +507,8 @@ func _rebuild_classes() -> void:
 	_list.add_child(chips)
 	for id in Classes.ORDER:
 		var ci := Classes.info(id)
-		var has_tree := Classes.is_ready(id)
 		var open := Handbooks.known(id)
-		var b := UITheme.button(String(ci.name) + ("" if has_tree or not open else "  ·  soon"), func():
+		var b := UITheme.button(String(ci.name), func():
 			_cls_pick = id
 			say(_class_line(id), "arc")
 			_rebuild())
@@ -517,14 +516,14 @@ func _rebuild_classes() -> void:
 		if id == _cls_pick:
 			b.add_theme_stylebox_override("normal", UITheme.hot_box(UITheme.AMBER_DEEP, 8))
 			b.add_theme_color_override("font_color", UITheme.GOLD)
-		elif not has_tree or not open:
+		elif not open:
 			b.add_theme_color_override("font_color", UITheme.MUTED)
 		if not open:
 			b.icon = UITheme.line_tex("lock")   # (no handbook yet: Handbooks)
 			b.expand_icon = false
 			b.add_theme_constant_override("icon_max_width", 13)
 			b.add_theme_constant_override("h_separation", 6)
-		b.set_meta("help", String(ci.about) + ("" if has_tree else "\nPerk tree coming in a later update."))
+		b.set_meta("help", String(ci.about))
 		chips.add_child(b)
 	var ci := Classes.info(_cls_pick)
 	var card := PanelContainer.new()
@@ -545,8 +544,7 @@ func _rebuild_classes() -> void:
 		how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lock.add_child(how)
 		col.add_child(lock)
-	if Classes.is_ready(_cls_pick):
-		col.add_child(UITheme.label("One perk per rank: lance corporal ▸ corporal ▸ sergeant. Unlock them in order from a clone's panel.", 12, UITheme.MUTED, true))
+	col.add_child(UITheme.label("One of two at each promotion, then the mastery. Pick them on a clone's Perks tab.", 14, UITheme.MUTED, true))
 	col.add_child(PerkTree.make(_cls_pick, {}, true))
 	# Who's learning it.
 	var pupils := _troopers().filter(func(e): return Training.learning(e.t) == _cls_pick)
@@ -580,10 +578,8 @@ func _show_clone(e: Dictionary) -> void:
 
 
 func _class_line(id: String) -> String:
-	if not Classes.is_ready(id):
-		return "%s. No perk tree for them yet, sir. It's on the list." % Classes.info(id).name
-	var p: Array = Classes.info(id).perks
-	return "%s. Their tree: [b]%s[/b], then [b]%s[/b], then [b]%s[/b]. One per rank, earned in the field." % [Classes.info(id).name, p[0].name, p[1].name, p[2].name]
+	var last: Dictionary = Perks.tree(id)[-1][0]
+	return "%s. One of two at every promotion, and at warrant officer [b]%s[/b]. All of it earned in the field." % [Classes.info(id).name, last.name]
 
 
 ## The Memorial (Casper): every clone killed in action, newest first.
@@ -764,7 +760,7 @@ func _card(e: Dictionary) -> Control:
 		ins.position = Vector2(CARD.x - 12 - 28, CARD.x - 12 - 28)
 		ins.size = Vector2(24, 24)
 		pic.add_child(ins)
-	if Classes.unspent(t) > 0:
+	if Perks.waiting(t) > 0:
 		var perk := UITheme.label("★ Perk", 11, UITheme.GOLD)
 		perk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		perk.position = Vector2(CARD.x - 12 - 56, 4)

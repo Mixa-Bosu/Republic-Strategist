@@ -88,7 +88,7 @@ static func _perks() -> String:
 			continue
 		for sq in a.squads:
 			for t in sq.troopers:
-				if Classes.unspent(t) > 0:
+				if Perks.waiting(t) > 0:
 					n += 1
 					who = String(t.name)
 	if n == 0:

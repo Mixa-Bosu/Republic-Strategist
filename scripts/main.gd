@@ -45,6 +45,7 @@ var brig: Control
 var calls: Control           # Hunker's call (space overhaul part 5)
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
 var report: BattleReport      # the short report after a fight
+var promotion: PromotionView  # and whoever moved up a rank in it
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
@@ -90,7 +91,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -232,6 +233,8 @@ func _ready() -> void:
 	# hub is free).
 	report = BattleReport.new()
 	_ui.add_child(report)
+	promotion = PromotionView.new()
+	_ui.add_child(promotion)
 	Game.space_ended.connect(func(k: String):
 		if not (space_view.is_open() and space_view.key == k):
 			_reports.append(Game.space_results[k].report))
@@ -799,8 +802,7 @@ func _show_report(card: Dictionary, done := Callable()) -> void:
 		if card.won:
 			Sfx.music("music_hub")
 		room.refresh()
-		if done.is_valid():
-			done.call())
+		promotion.open(PromotionView.from_report(card), done))
 
 
 ## Auto-resolve: the dice decide, and the report says what came of it.
@@ -1318,6 +1320,7 @@ func _ask_no_tracker() -> void:
 func _show_title() -> void:
 	_reports.clear()
 	report.hide()
+	promotion.hide()
 	Sfx.scene_music("title", "music_menu")
 	room.visible = false
 	_title.show()

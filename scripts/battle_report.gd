@@ -217,6 +217,7 @@ static func ground(r: Dictionary) -> Dictionary:
 			fit += 1
 		if String(t.rank) != String(m.rank):
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
+			row.was = String(m.rank)     # (PromotionView: he may have a perk to pick)
 		rows.append(row)
 	var gains := []
 	if int(r.get("credits", 0)) > 0:

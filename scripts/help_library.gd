@@ -128,15 +128,16 @@ const TOPICS := [
 		"[b]Its armour[/b] is in the lockers as soon as the class is unlocked, for every regiment you've met.",
 		"If a man falls before you've asked him, his handbook turns up in his locker.",
 	]],
-	["Classes and perks", "One perk per rank", [
-		"A clone's class comes from his tracker role (no role means Infantry). Five classes have perk trees so far: Infantry, Military Police, Medic, Spotter and Sniper.",
-		"Every rank from Lance Corporal up earns one perk point. Unlock perks in order on the clone's Perks tab in the lockers. An amber \"Ready for a perk\" under his name means one is waiting.",
+	["Classes and perks", "One of two at each promotion", [
+		"A clone's class comes from his tracker role (no role means Infantry). Each class has its own perk tree.",
+		"[b]Each promotion offers him two perks, and he takes one.[/b] Lance Corporal and Corporal pick something he's always good at. Sergeant picks a new button for the action bar. Warrant Officer gets the mastery of his class.",
+		"You choose right after the battle he was promoted in, or later on his Perks tab in the lockers. An amber \"Ready for a perk\" under his name means one is waiting. The perk he passed over stays shut.",
 		"Armoury > Classes shows every tree.",
 	]],
 	["Ground battles", "Turn-based fights on the surface", [
 		"[b]The mission[/b] is on the landing screen and in the box at the top left. Attacking a world: blow their two cannons, rescue a prisoner, hold the landing zone, take their general, or clear them out. Defending one: protect a relay, escort a scientist, or clear them out. Lose what the mission is about and the fight is lost, but your men still get out.",
 		"One detachment lands at a time (up to 8 clones). Each clone has [b]two actions[/b]. Blue tiles are a move (one action); yellow tiles are a [b]dash[/b] that uses both. Shooting ends his turn (a sniper's sidearm doesn't).",
-		"[b]The bar along the bottom[/b]: 1 Shoot, 2 Overwatch, 3 Interact, 4 his class utility (point at an icon to see what it does). Picking one opens a box on the bar: HIT, DAMAGE and CRIT, with every modifier in its side panels. Clicking a droid lines up the shot without firing. Click it again or FIRE to shoot; Tab or another click swaps targets. Right-click or Esc cancels.",
+		"[b]The bar along the bottom[/b]: 1 Shoot, 2 Overwatch, 3 Interact, 4 his class utility, 5 and 6 what his perks added (point at an icon to see what it does). The corner of a button says how many he has left, or how many turns until it's ready again. Picking one opens a box on the bar: HIT, DAMAGE and CRIT, with every modifier in its side panels. Clicking a droid lines up the shot without firing. Click it again or FIRE to shoot; Tab or another click swaps targets. Right-click or Esc cancels.",
 		"[b]Lining up a shot[/b] brings the camera down over the trooper's shoulder as he aims. Tab swings it round to the next droid. A shot that kills cuts to the droid in slow motion; a click or any key skips it. The camera never sits inside a wall, a crate or another trooper: where there's no room behind him it goes higher, and if there's none at all it stays where it was.",
 		"[b]The odds[/b]: clones aim 70, B1s 45, B2s 50. Close in and it gets easier (rifles +30 next to him, about +12 at five tiles, nothing at nine). Cover only counts on the side you shoot from: half cover -20, full -40, and only half that when you're right on top of him. A droid with no cover toward you is [b]flanked[/b]: +40 crit. A crit does +2 damage.",
 		"[b]Cover shields[/b] show on the tile you point at: a solid shield is full cover (walls, outpost blocks), a half shield is half cover (crates, rocks).",

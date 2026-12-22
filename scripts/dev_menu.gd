@@ -12,10 +12,10 @@ signal catch_up_requested
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
-const TEST_RANKS := ["private", "lance", "corporal", "sergeant"]
+const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant"]
 
 # Test battle setup (Casper, round 17).
-var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1}
+var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1, "signaller": 1}
 var _rank_i := 3
 var _droids := 2
 var _special := 0
@@ -23,8 +23,8 @@ var _defend := true
 var _sky := 0
 const TEST_SKY := [["", "Sky: as it is"], ["ours", "Sky: ours (2 calls)"], ["theirs", "Sky: theirs (2 salvos)"], ["contested", "Sky: contested"]]
 var _test_box: VBoxContainer
-# XCOM ground combat (v0.42): a Signaller for the locked doors, and the compound.
-var _signaller := true
+# The perks they come with, who else comes, and the compound.
+var _lean := 0                  # which of each pair of perks the test clones get
 var _uro := false             # Captain Uro in the test squad (Cast.guest)
 var _compound := 0
 var _mission_i := 0          # which mission the test fight has (0 = any)
@@ -239,14 +239,14 @@ func _build_test() -> void:
 	row.add_theme_constant_override("h_separation", 14)
 	row.add_theme_constant_override("v_separation", 6)
 	_test_box.add_child(row)
-	for id in Classes.READY:
+	for id in Classes.ORDER:
 		var box := HBoxContainer.new()
 		box.add_theme_constant_override("separation", 4)
 		row.add_child(box)
 		var l := UITheme.label(String(Classes.info(id).name), 14, Color(Classes.info(id).col))
 		box.add_child(l)
 		box.add_child(_step(func(): _set_mix(id, -1), "−"))
-		box.add_child(UITheme.label(str(_mix[id]), 16, UITheme.TEXT))
+		box.add_child(UITheme.label(str(int(_mix.get(id, 0))), 16, UITheme.TEXT))
 		box.add_child(_step(func(): _set_mix(id, 1), "+"))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 10)
@@ -254,7 +254,7 @@ func _build_test() -> void:
 	var rk := UITheme.button("Rank: %s" % Ranks.info(TEST_RANKS[_rank_i]).n, func():
 		_rank_i = (_rank_i + 1) % TEST_RANKS.size()
 		_build_test())
-	rk.tooltip_text = "Their rank decides their perks: Lance Cpl 1, Corporal 2, Sergeant all 3."
+	rk.tooltip_text = "Their rank decides their perks: one at lance corporal, corporal and sergeant, the mastery at warrant officer."
 	rk.set_meta("help", rk.tooltip_text)
 	row2.add_child(rk)
 	row2.add_child(UITheme.label("Droid squads", 14, UITheme.TEXT))
@@ -280,12 +280,12 @@ func _build_test() -> void:
 	var rowx := HBoxContainer.new()
 	rowx.add_theme_constant_override("separation", 10)
 	_test_box.add_child(rowx)
-	var sig := UITheme.button("Signaller: %s" % ("yes" if _signaller else "no"), func():
-		_signaller = not _signaller
+	var lean := UITheme.button("Perks: %s of each pair" % ("second" if _lean else "first"), func():
+		_lean = 1 - _lean
 		_build_test())
-	sig.tooltip_text = "Adds one Signaller to the test squad: only he can slice a locked vault door or turn a droid turret from a terminal."
-	sig.set_meta("help", sig.tooltip_text)
-	rowx.add_child(sig)
+	lean.tooltip_text = "Every rank offers two perks. The test clones all take the first one or all take the second one."
+	lean.set_meta("help", lean.tooltip_text)
+	rowx.add_child(lean)
 	var uro := UITheme.button("Capt Uro: %s" % ("yes" if _uro else "no"), func():
 		_uro = not _uro
 		_build_test())
@@ -312,7 +312,7 @@ func _build_test() -> void:
 	job.tooltip_text = String(Mission.KINDS[kinds[_mission_i]].brief) if kinds[_mission_i] != "" else "What the fight is about. Attacking and defending have different ones."
 	job.set_meta("help", job.tooltip_text)
 	rowx.add_child(job)
-	var n := (1 if _signaller else 0) + (1 if _uro else 0)
+	var n := 1 if _uro else 0
 	for id in _mix:
 		n += int(_mix[id])
 	var go := UITheme.button("▶ START (%d clones)" % n, _start_test)
@@ -362,7 +362,7 @@ func _set_mix(id: String, d: int) -> void:
 	if d > 0 and n >= 8:
 		_status.text = "8 clones max on the field."
 		return
-	_mix[id] = clampi(int(_mix[id]) + d, 0, 8)
+	_mix[id] = clampi(int(_mix.get(id, 0)) + d, 0, 8)
 	_build_test()
 
 
@@ -404,14 +404,8 @@ func _test_clones() -> Array:
 				"role": String(Classes.info(id).role), "uid": -1000 - k, "test": true}
 			if id == "infantry":
 				t.role = ""
-			for j in Classes.points(t):
-				Classes.unlock(t, j)
+			Perks.fill(t, _lean)
 			rep.append({"t": t, "army": -1})
-	if _signaller:
-		# No perk tree for the Signaller yet: he just carries the slicer kit.
-		k += 1
-		rep.append({"t": {"name": "Signaller 1", "num": "TEST-%02d" % k, "rank": rank, "role": "Signaller",
-			"uid": -1000 - k, "test": true}, "army": -1})
 	if _uro:
 		rep.append({"t": Cast.guest("uro"), "army": -1})
 	return rep

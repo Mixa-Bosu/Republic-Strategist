@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.88 the perks, my picks** (Casper picked "Pick one of two each rank"; the rest is his to change, `TREES` in `scripts/perks.gd`, `UTIL` in `scripts/battle/abilities.gd`): what each of the 98 perks is and is called, how often each button can be used. Can a clone change a perk later? For now a pick is for good. Ideas: a second mastery to choose from at the higher ranks, a perk only the named men have (Hunker, Rook, Uro).
 - [ ] **v0.87 the land round the battles, my picks** (Casper's to change): how close and how high the cliffs stand, what grows where, how worn the tracks are (`WORLDS` in `scripts/battle/map_land.gd`, `GROUND` in `scripts/battle/terrain.gd`). Idea: a second time of day per world, so the same planet does not always look the same.
 - [ ] **v0.81 the ship's rooms, my picks** (Casper's to change): the doors' look and lamp colours, the rest rota's hours (0000, 0800, 1600) and how long the loading note takes on his PC. Ideas: names on the bunks, a few personal things per man (a photo, a trophy droid head), a memorial wall for the fallen.
 - [ ] **v0.86 the crew's handbooks, my picks** (Casper's to change, `BOOKS` in `scripts/handbooks.gd`): who teaches what besides Hunker (Cider medic, Finch spotter, Marker sniper, Starrs signaller, Vale Military Police, Bell ordnance, Crowe riot control, Soi recon and ARF, Looker BARC, Rook ARC, Captain Uro commando), the books' titles and every word they say about them, 2 hours of reading for most books, 3 for recon and BARC, 6 for ARC and commando.
@@ -88,7 +89,7 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] v0.51: Cider's full scan (the Mixoo-1 held 2 turns), patrols (one detachment per world, first on the field, MPs best), the hunt checklist and the lead: someone knows the logo.
   - [x] v0.52: side stories. Hunker's stolen Venator *Emberwake* (after the long-range comms are built: take her commander, reclaim her for the 77th). Soi's 496th brothers on Mygeeto (help opens links with the 496th). The crew's memorial paint after the supplies.
 - [ ] **Casper's Dec 21 animation packs** (`strategist/anims/dec21/` in the project files): gestures, injured, rifle and pistol locomotion, action adventure, melee, and single idles (happy, sad, neutral, rifle, laying). They're on the Mixamo skeleton and need retargeting to the clones' before use. My plan: gestures on the story busts as they speak, crew moods in the hub, wounded crew limping or lying in their bunks, deaths and cover moves in ground battles.
-- [ ] **Classes and perk trees, part 2:** v0.15 has Infantry, Military Police, Medic, Spotter and Sniper. Still to come: Signaller, Recon, Pilot, Riot Control, Ordnance Specialist, ARC, ARF, BARC, Commando. Urban maps and fog of war will make Close Quarters and Home Territory do more.
+- [x] **Classes and perk trees, part 2:** all 14 classes have a tree as of v0.88, one of two at each rank. Fog of war would make Close Quarters and Home Territory do more.
 - [ ] **More ship types** from the Ship Factory (only ARC-170s so far). Carriers ready V-19s, V-wings and Y-wings in battle as of v0.23; the factory's own ARC-170s still defend the world they were built on.
 - [ ] **Ship Management Rework:** I want the management of your ships crew, boarding, etc to be much more user friendly and well designed.
 - [ ] **Pirate ships:** all CR120 for now. More hulls later.
@@ -176,4 +177,4 @@ What's still open for Republic Strategist. Ticked items move to
 - [ ] Supplies: ~48 a day per world against 3-6 upkeep per building.
 - [ ] Hutt loans: 25% interest over 3 days.
 - [ ] Death odds: 15% if you win, 35% if you lose, halved with a medic standing (only after a first wound). Casper OK'd these.
-- [ ] Perk numbers (Steadfast +50% HP, Close Quarters +25% damage, Deadeye 25% double damage, and the rest). Casper approved the perks; tune the numbers with the dev menu's test battle.
+- [ ] Perk numbers: see v0.88 at the top; tune them with the dev menu's test battle.

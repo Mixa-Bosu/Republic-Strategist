@@ -2163,8 +2163,8 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 
 
 ## A medkit: he goes down beside the man (or sees to himself), a hand on the
-## wound. Returns how long it takes.
-func heal(target: Dictionary, u := {}) -> float:
+## wound. n: the health it gave him. Returns how long it takes.
+func heal(target: Dictionary, u := {}, n := 3) -> float:
 	var v: Dictionary = _units[target.t.uid]
 	var t := 0.0
 	var f := fighter(u) if not u.is_empty() else null
@@ -2183,7 +2183,7 @@ func heal(target: Dictionary, u := {}) -> float:
 	after(t, func():
 		var at := hit_place(target)
 		fx.glow_up(at, Color("7dffb0"))
-		_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f")))
+		_float_text(v.node.position + Vector3(0, 2.2, 0), "+%d" % n, Color("6fd36f")))
 	grunt(target, "relief", 0.0, t + 0.2)
 	return t + 0.7
 
@@ -2282,6 +2282,18 @@ func look_at_place(p: Vector3, near := 0.0, steep := 0.0) -> void:
 		_cam_target = from.lerp(to, k)
 		_cam_dist = lerpf(d0, d1, k)
 		_cam_pitch = lerpf(p0, p1, k)
+		_update_camera(), 0.0, 1.0, 0.7)
+
+
+## Back to how far off and how steep the player had it.
+func look_from(dist: float, pitch: float) -> void:
+	if landing() or aim.active():
+		return
+	var d0 := _cam_dist
+	var p0 := _cam_pitch
+	_tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_method(func(k: float):
+		_cam_dist = lerpf(d0, dist, k)
+		_cam_pitch = lerpf(p0, pitch, k)
 		_update_camera(), 0.0, 1.0, 0.7)
 
 
@@ -2405,6 +2417,10 @@ func update_down(u: Dictionary) -> void:
 		return
 	var label: Node3D = v.label
 	var ring: MeshInstance3D = v.ring
+	if String(d.out) == "lifted":
+		label.visible = false      # (PerkFx.dustoff takes him away)
+		ring.visible = false
+		return
 	if String(d.out) == "dead":
 		v.gone = true
 		label.visible = false

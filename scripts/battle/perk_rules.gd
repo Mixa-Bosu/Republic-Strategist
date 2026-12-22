@@ -1,0 +1,1095 @@
+class_name BattlePerks
+extends RefCounted
+## What the class perks (scripts/perks.gd) and the buttons they give
+## (Abilities.UTIL) do in a ground battle. battle.gd makes one of these for
+## every fight and asks it at the right moments: when a unit is made, when a
+## shot is worked out, when somebody is hurt or moves, when a turn begins and
+## ends. What it looks like is in perk_fx.gd (PerkFx).
+##
+## Notes it keeps on a unit: abils (his buttons), left {ability: uses},
+## cool {ability: the round it is ready again}, legs (extra moves, no good for
+## anything else), steps (tiles he moved this turn), fired, quick (free uses
+## spent this turn), plates, ward, loud, rush, untouch, pinned (on a droid).
+
+const REMOTE := 4             # tiles a Remote Slicer works from
+const SMOKE := -25
+const PIN := -40
+const TAUNT := 7.0
+const QUIET := 3
+const JAM := 6.0
+const NET := 5.0
+const FRESH_ROUNDS := 3       # Pathfinder
+const STATION := 2            # Gunship on Station: every so many rounds, and what it does
+const STATION_DMG := 2
+const CHAIN := 2
+
+## More of what he carries: perk -> [ability, how many].
+const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 2],
+	"sig_loud": ["rally", 1], "barc_wind": ["sprint", 1], "pil_second": ["strafe", 1]}
+## Things you can put in a crate (a supply drop brings one more of each).
+const CARRIED := ["grenade", "detonators", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
+	"antiarmour", "probe"]
+const THROWN := ["grenade", "detonators", "popper", "smoke", "bacta"]
+
+var b                         # battle.gd (untyped: the two scripts know each other)
+var fx: PerkFx
+var clouds := []              # smoke: [{cells, until (the last round it hangs there)}]
+var flares := []              # [{cells}], gone when your next turn begins
+var mines := []               # [{cell, by}]
+var charges := []             # sticky charges: [{on, by}]
+
+
+func _init(battle) -> void:
+	b = battle
+	fx = PerkFx.new(battle)
+
+
+func has(u: Dictionary, id: String) -> bool:
+	return (u.get("perks", []) as Array).has(id)
+
+
+## One of yours who is standing and has it, within `reach` tiles of `at`, or {}.
+func near(id: String, at: Vector2i, reach: float, but := {}) -> Dictionary:
+	for a in b.units:
+		if a.hp > 0 and a.side == Game.REPUBLIC and has(a, id) and not is_same(a, but) and _far(a.cell, at) <= reach:
+			return a
+	return {}
+
+
+static func _far(a: Vector2i, c: Vector2i) -> float:
+	return Vector2(a).distance_to(Vector2(c))
+
+
+## A droid, whatever its side (not a pirate or one of the Hutts' men).
+static func is_droid(u: Dictionary) -> bool:
+	return u.t.get("droid", false) and not u.t.get("hutt", false) and (not u.t.get("pirate", false) or String(u.t.name) == "Pirate Droid") \
+		and not u.get("thing", false)
+
+
+## The ones who give the orders: nobody turns or drags those.
+func leads(u: Dictionary) -> bool:
+	return u.t.get("boss", false) or is_same(u, b.leader) or u.get("kind", "") == "tactical" or String(u.t.get("look", "")) == "officer" \
+		or Ranks.order(String(u.t.get("rank", "private"))) <= Ranks.order("sergeant")
+
+
+# ================================================================ the start
+
+## A clone of yours gets what his perks give him (battle.gd _make_unit).
+func arm(u: Dictionary, home: bool) -> void:
+	u.perks = Perks.owned(u.t)
+	for id in u.perks:
+		u.hp += int(Perks.HEALTH.get(id, 0))
+	if home and has(u, "mp_steadfast"):
+		u.hp = ceili(u.hp * 1.5)
+	if home and has(u, "mp_home"):
+		u.range += 3
+		u.move += 1
+	if has(u, "medic_stim"):
+		u.stims = 1
+	if has(u, "riot_plate"):
+		u.plates = 2
+	if has(u, "cmdo_shield"):
+		u.ward = 3
+	u.abils = Perks.abilities(u.t)
+	u.util = String(u.abils[0])
+	u.cool = {}
+	u.left = {}
+	for id in u.abils:
+		u.left[id] = int(Abilities.info(id).uses)
+	for id in u.perks:
+		if MORE.has(id) and u.left.has(MORE[id][0]):
+			u.left[MORE[id][0]] = int(u.left[MORE[id][0]]) + int(MORE[id][1])
+
+
+## Everyone is on the field: the perks that help the whole squad.
+func landed() -> void:
+	var medic: Dictionary = b._ally_perk(Game.REPUBLIC, "medic_prep")
+	if not medic.is_empty():
+		for u in b.alive(Game.REPUBLIC):
+			u.hp += 1
+			u.max_hp += 1
+		b._log_msg("%s checked everyone over before the drop: +1 health each." % medic.t.name)
+	var scout: Dictionary = b._ally_perk(Game.REPUBLIC, "rec_path")
+	if not scout.is_empty():
+		for u in b.alive(Game.REPUBLIC):
+			if int(u.move) > 0:
+				u.move = int(u.move) + 1
+				u.fresh = true
+		b._log_msg("%s scouted the way in: +1 move for everyone for %d turns." % [scout.t.name, FRESH_ROUNDS])
+
+
+# ================================================================ turns
+
+## `side`'s turn begins. Returns how long it takes to show.
+func turn_began(side: String) -> float:
+	if side != Game.REPUBLIC:
+		return 0.0
+	flares.clear()
+	clouds = clouds.filter(func(c): return int(c.until) >= b.round_no)
+	fx.clear_field(clouds, mines)
+	for u in b.units:
+		u.erase("pinned")
+		u.erase("halt")
+		if u.side != side or u.hp <= 0:
+			continue
+		for k in ["steps", "legs", "extra"]:
+			u[k] = 0
+		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted"]:
+			u.erase(k)
+		u.quick = []
+		if u.get("third", false) and int(u.ap) > 0:
+			u.ap = 3
+			b._log_msg("%s is still on his feet, and angry: three actions." % u.t.name)
+		u.erase("third")
+		if u.get("fresh", false) and b.round_no > FRESH_ROUNDS:
+			u.fresh = false
+			u.move = int(u.move) - 1
+	return _on_station()
+
+
+## Gunship on Station: every second round one of theirs gets it from above.
+func _on_station() -> float:
+	var pilot: Dictionary = b._ally_perk(Game.REPUBLIC, "pil_station")
+	if pilot.is_empty() or b.round_no % STATION != 0 or sky_shut() != "":
+		return 0.0
+	var foes: Array = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and not f.get("idle", false))
+	if foes.is_empty():
+		return 0.0
+	foes.sort_custom(func(x, y): return _far(x.cell, pilot.cell) < _far(y.cell, pilot.cell))
+	var f: Dictionary = foes[0]
+	for o in foes:
+		if o.hp <= STATION_DMG:      # (one it can finish off, sooner than the nearest)
+			f = o
+			break
+	var hits := [_hit(pilot, f, STATION_DMG, false)]
+	b._log_msg("[color=#6fd0ff]%s's gunship makes a pass: %s hit.[/color]" % [pilot.t.name, f.t.name])
+	return b.view.strafe([f.cell], hits) if b.animate and b.view else 0.0
+
+
+## Your turn is over: charges go off, and an ARC who held his fire watches.
+func turn_over() -> float:
+	var t := 0.0
+	var list := charges.duplicate()
+	charges.clear()
+	for c in list:
+		t += _charge_blows(c, t)
+	for u in b.alive(Game.REPUBLIC):
+		if has(u, "arc_ready") and not u.get("fired", false) and (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0:
+			u.ow = b.cone_for(u, b.ow_default(u))
+			b._log_msg("%s has a round left for whoever moves." % u.t.name)
+			if b.animate and b.view:
+				b.view.set_overwatch(u, true, float(u.ow.dir))
+	return t
+
+
+## "" if a gunship can get through, or why not.
+func sky_shut() -> String:
+	if not b.deck.is_empty() or b.tutorial and not Game.planets.has(b.planet_id):
+		return "No gunship can reach us in here."
+	match String(b.orbit.get("state", "none")):
+		"theirs":
+			return "They hold the sky: no gunship will get through."
+		"contested":
+			return "The sky is contested: the gunships are grounded."
+	return ""
+
+
+# ================================================================ shots
+
+## What perks, smoke and fire do to the aim of a shot: [label, n] each.
+## cov: the cover the target has against it.
+func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2i, reaction: bool, cov: int, wpn: String) -> void:
+	if u.side == Game.REPUBLIC:
+		var spot: Dictionary = b._ally_perk(Game.REPUBLIC, "spot_mark")
+		if not spot.is_empty() and _far(spot.cell, target.cell) <= float(spot.range) and b.line_of_sight(spot.cell, target.cell):
+			out.append(["Target Marked", 10])
+		if not near("sig_net", at, NET, u).is_empty():
+			out.append(["Battle Net", 5])
+		if not near("arc_lead", at, 4.0, u).is_empty():
+			out.append(["Lead from the Front", 5])
+		if has(u, "snip_steady") and int(u.get("steps", 0)) == 0 and at == u.cell and not reaction:
+			out.append(["Steady Aim", 15])
+		if has(u, "inf_shoulder") and b.alive(Game.REPUBLIC).any(func(a): return not is_same(a, u) and _far(a.cell, at) <= 1.5):
+			out.append(["Shoulder to Shoulder", 10])
+		if has(u, "rec_flank") and cov == 0:
+			out.append(["Outflank", 15])
+		if has(u, "arc_close") and dist <= 4.0:
+			out.append(["Close Assault", 10])
+		if has(u, "arf_track") and (int(target.get("marked", 0)) > 0 or target.hp < int(target.max_hp)):
+			out.append(["Tracker", 15])
+		if has(u, "barc_momentum") and int(u.get("steps", 0)) > 0:
+			out.append(["Momentum", mini(15, 3 * int(u.steps))])
+		if has(u, "cmdo_alone") and _alone(u, at):
+			out.append(["Squad of One", 15])
+	else:
+		if not near("sig_jam", at, JAM).is_empty():
+			out.append(["Jammed", -10])
+	if u.get("pinned", false):
+		out.append(["Pinned down", PIN])
+	var n := int(Abilities.info(wpn).get("aim", 0)) if wpn != "" else 0
+	if n != 0:
+		out.append([String(Abilities.info(wpn).name), n])
+	if in_smoke(target.cell):
+		out.append(["Smoke", SMOKE])
+	if has(target, "snip_ghost") and dist >= 8.0:
+		out.append(["Ghost", -20])
+	if has(target, "arf_camo") and dist >= 6.0:
+		out.append(["Camouflage", -15])
+	if has(target, "arc_evade") and int(target.get("steps", 0)) >= 4:
+		out.append(["Hard to Pin", -15])
+	if has(target, "cmdo_hard"):
+		out.append(["Hard Target", -10])
+	if reaction and has(target, "rec_light"):
+		out.append(["Light Feet", -25])
+
+
+## The same for crits.
+func crits(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2i) -> void:
+	if u.side != Game.REPUBLIC:
+		return
+	if not near("sig_net", at, NET, u).is_empty():
+		out.append(["Battle Net", 5])
+	if not near("arc_lead", at, 4.0, u).is_empty():
+		out.append(["Lead from the Front", 10])
+	if has(u, "arc_close") and dist <= 4.0:
+		out.append(["Close Assault", 20])
+	if has(u, "cmdo_alone") and _alone(u, at):
+		out.append(["Squad of One", 10])
+	if u.get("rush", false):
+		out.append(["Run and Gun", int(Abilities.info("rungun").crit)])
+	for a in b.alive(Game.REPUBLIC):
+		if has(a, "arf_eyes") and _far(a.cell, target.cell) <= 14.0 and b.line_of_sight(a.cell, target.cell):
+			out.append(["Eyes of the Legion", 15])
+			break
+
+
+## He can't be critted, whatever the odds say.
+func no_crit(target: Dictionary) -> bool:
+	return has(target, "cmdo_hard") or (has(target, "riot_rock") and target.get("shield", false))
+
+
+func _alone(u: Dictionary, at: Vector2i) -> bool:
+	return not b.alive(Game.REPUBLIC).any(func(a): return not is_same(a, u) and not a.get("turret", false) and _far(a.cell, at) <= 4.0)
+
+
+## What cover a man has, once shields beside him and flares are counted.
+func cover_of(target: Dictionary, cov: int) -> int:
+	if target.side == Game.CIS and flares.any(func(f): return (f.cells as Array).has(target.cell)):
+		return 0
+	if target.side == Game.REPUBLIC and cov < b.COVER_HALF:
+		for a in b.alive(Game.REPUBLIC):
+			if not is_same(a, target) and a.get("shield", false) and has(a, "riot_wall") and _far(a.cell, target.cell) <= 1.5:
+				return b.COVER_HALF
+	return cov
+
+
+func in_smoke(c: Vector2i) -> bool:
+	return clouds.any(func(s): return (s.cells as Array).has(c))
+
+
+## What an overwatch shot loses.
+func reaction_aim(w: Dictionary) -> int:
+	return 0 if has(w, "mp_nobody") or has(w, "arf_ambush") else int(b.REACTION_AIM)
+
+
+## His first rifle shot of the fight (First Strike).
+func first_strike(u: Dictionary, wpn: String, reaction: bool) -> bool:
+	return has(u, "rec_first") and wpn == "" and not reaction and not u.get("struck", false)
+
+
+## Luck he has made himself: this shot at him misses, whatever the odds.
+func dodges(target: Dictionary, reaction: bool) -> bool:
+	if reaction and has(target, "barc_slip") and not target.get("slipped", false):
+		target.slipped = true
+		b._log_msg("%s is already past it." % target.t.name)
+		return true
+	if target.get("untouch", false):
+		target.erase("untouch")
+		b._log_msg("Nothing touches %s." % target.t.name)
+		return true
+	return false
+
+
+## More damage for a shot that hit.
+func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, reaction: bool) -> int:
+	if u.side != Game.REPUBLIC:
+		return dmg
+	if has(u, "mp_cq") and _far(u.cell, target.cell) <= 4.0:
+		dmg += 1
+	if has(u, "cmdo_cells"):
+		dmg += 1
+	if has(u, "rec_flank") and cov == 0:
+		dmg += 1
+	if int(target.get("marked", 0)) > 0 and not b._ally_perk(Game.REPUBLIC, "spot_weak").is_empty():
+		dmg += 1
+	dmg += int(Abilities.info(wpn).get("more", 0)) if wpn != "" else 0
+	if first_strike(u, wpn, reaction):
+		dmg *= 2
+		b._log_msg("First strike! %s was waiting for that one." % u.t.name)
+	elif has(u, "snip_deadeye") and wpn != "pistol" and randf() < 0.25:
+		dmg *= 2
+		b._log_msg("Deadeye! %s lines up the perfect shot." % u.t.name)
+	return dmg
+
+
+## Takes `dmg` off somebody, through whatever protects him. Returns what got
+## through; what his shield took is in v.warded.
+func hurt(v: Dictionary, dmg: int, blast := false) -> int:
+	v.warded = 0
+	if dmg <= 0:
+		return 0
+	if int(v.get("plates", 0)) > 0:
+		v.plates = int(v.plates) - 1
+		dmg = mini(dmg, 1)
+	if has(v, "riot_rock") and v.get("shield", false):
+		dmg = maxi(0, dmg - 1)
+	if blast and has(v, "pil_suit"):
+		dmg = ceili(dmg * 0.5)
+	if int(v.get("ward", 0)) > 0:
+		v.warded = mini(int(v.ward), dmg)
+		v.ward = int(v.ward) - int(v.warded)
+		dmg -= int(v.warded)
+	v.hp -= dmg
+	if v.hp <= 0 and has(v, "inf_hold") and not v.get("held", false):
+		v.held = true
+		v.hp = 1
+		v.third = true
+		b._log_msg("[color=#7dff9a]%s takes the hit and holds the line![/color]" % v.t.name)
+	if v.hp <= 0:
+		v.ow = {}
+	return dmg
+
+
+## A shot has been fired. had: the actions he had before it.
+func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wpn: String, had: int) -> void:
+	if not reaction:
+		u.fired = true
+		if wpn == "":
+			u.struck = true
+	if u.side != Game.REPUBLIC:
+		return
+	if hit and target.hp > 0:
+		if has(u, "arf_tell"):
+			target.marked = 1
+		if reaction and has(u, "mp_nobody"):
+			target.halt = true
+	if target.hp <= 0:
+		if has(u, "arc_untouch"):
+			u.untouch = true
+		if not reaction:
+			if has(u, "barc_drive") and not u.get("drove", false):
+				u.drove = true
+				u.legs = int(u.get("legs", 0)) + 1
+				b._log_msg("%s is off again: one more move." % u.t.name)
+			if has(u, "snip_one") and wpn != "pistol" and int(u.get("extra", 0)) < 2:
+				u.extra = int(u.get("extra", 0)) + 1
+				u.ap = int(u.ap) + 1
+				b._log_msg("One shot, one kill: %s has another action." % u.t.name)
+	if not reaction and wpn != "pistol" and had >= 2 and has(u, "inf_fire_move"):
+		u.legs = 1
+
+
+## What a shot with his own weapon costs: 0 = everything he has left.
+func shot_cost(u: Dictionary) -> int:
+	return 1 if has(u, "cmdo_clear") or u.get("loud", false) else 0
+
+
+## One hit from something that isn't a shot, with what it does to the shield
+## and the kill put down to whoever did it. An entry for BattleView._blown.
+func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true) -> Dictionary:
+	var was: bool = v.hp > 0
+	var soaked: int = 0 if blast else DroidKinds.soak(v, dmg, false)
+	var got := hurt(v, dmg - soaked, blast)
+	if was and v.hp <= 0 and not u.is_empty() and v.side != u.side:
+		u.kills = int(u.get("kills", 0)) + 1
+	return {"u": v, "dmg": got, "soaked": soaked + int(v.warded), "killed": v.hp <= 0}
+
+
+## An explosion over a 3x3: everyone in it is hurt, crates and rocks go (cover),
+## droids near enough wake up. Returns the hits, chain reactions included.
+## o: {cover: false = it leaves cover standing, alone: true = only the middle
+## tile and droids beside it}
+func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Array:
+	var hits := []
+	var safe := has(u, "ord_safe")
+	for x in Abilities.blast_cells(c):
+		if not b.in_bounds(x):
+			continue
+		if o.get("cover", true) and b.grid[x.x][x.y] == b.CRATE and not b.props.any(func(p): return p.cell == x):
+			b.grid[x.x][x.y] = b.FLOOR
+			if b.animate and b.view:
+				b.view.clear_cover(x)
+		var v: Dictionary = b.unit_at(x)
+		if v.is_empty() or (safe and v.side == u.side) or (o.get("alone", false) and v.side == u.side):
+			continue
+		var dmg := centre if x == c else edge
+		if dmg <= 0:
+			continue
+		if has(u, "ord_shaped") and DroidKinds.armoured(v):
+			dmg += 2
+		hits.append(_hit(u, v, dmg))
+	if has(u, "ord_chain"):
+		var i := 0
+		while i < hits.size():
+			var h: Dictionary = hits[i]
+			i += 1
+			if not h.killed or not is_droid(h.u) or h.u.get("chained", false):
+				continue
+			h.u.chained = true
+			for f in b.alive(Game.CIS):
+				if _far(f.cell, h.u.cell) <= 1.5:
+					hits.append(_hit(u, f, CHAIN))
+	b.heard(u, c)
+	return hits
+
+
+## "3 hit, 1 droid down. 1 of ours caught in it."
+func tally(hits: Array) -> String:
+	var who := {}
+	for h in hits:
+		who[h.u.t.uid] = h.u
+	var down: int = who.values().filter(func(v): return v.hp <= 0 and v.side == Game.CIS).size()
+	var ours: int = who.values().filter(func(v): return v.side == Game.REPUBLIC).size()
+	return "%d hit, %d droid%s down.%s" % [who.size(), down, "" if down == 1 else "s",
+		" [color=#ff8080]%d of ours caught in it.[/color]" % ours if ours > 0 else ""]
+
+
+# ================================================================ moving
+
+## A mine this one sets off by standing on that tile, or {}.
+func mine_near(u: Dictionary, c: Vector2i) -> Dictionary:
+	if u.side != Game.CIS:
+		return {}
+	for m in mines:
+		if maxi(absi(m.cell.x - c.x), absi(m.cell.y - c.y)) <= 1:
+			return m
+	return {}
+
+
+## It goes off under him, and he goes no further.
+func mine_blows(m: Dictionary, u: Dictionary, delay: float) -> float:
+	mines.erase(m)
+	var h := _hit(m.by, u, int(Abilities.info("mine").dmg))
+	if u.hp > 0:
+		u.halt = true
+	b._log_msg("[color=#ffd166]%s walks into %s's snare mine: %d damage%s.[/color]" % [u.t.name, m.by.t.name, int(h.dmg), "" if u.hp > 0 else ", and it's scrap"])
+	return fx.mine_blows(m, [h], delay)
+
+
+func _charge_blows(c: Dictionary, delay: float) -> float:
+	var on: Dictionary = c.on
+	var a := Abilities.info("sticky")
+	var hits := explode(c.by, on.cell, int(a.dmg), int(a.edge), {"cover": false})
+	b._log_msg("[color=#ffd166]%s's charge goes off:[/color] %s" % [c.by.t.name, tally(hits)])
+	return fx.charge_blows(c, hits, delay)
+
+
+# ================================================================ his buttons
+
+func abils(u: Dictionary) -> Array:
+	if u.is_empty() or u.side != Game.REPUBLIC or u.get("turret", false) or u.get("unarmed", false):
+		return []
+	return u.get("abils", [])
+
+
+## An ability as he does it: his perks change the numbers.
+func ability(u: Dictionary, id: String) -> Dictionary:
+	var a := Abilities.info(id)
+	if a.is_empty() or (u.get("perks", []) as Array).is_empty():
+		return a
+	a = a.duplicate()
+	if id in THROWN and has(u, "ord_arm"):
+		a.range += 3.0
+	match id:
+		"medkit":
+			if has(u, "medic_reach"):
+				a.range = 4.0
+			if has(u, "medic_pouch"):
+				a.heal += 1
+		"pistol":
+			if has(u, "snip_draw"):
+				a.dmg += 1
+				if not "pistol" in u.get("quick", []):
+					a.cost = 0
+		"mark":
+			if has(u, "spot_quick") and not "mark" in u.get("quick", []):
+				a.cost = 0
+		"shield":
+			if has(u, "riot_quick"):
+				a.cost = 1
+		"strafe":
+			if has(u, "pil_rockets"):
+				a.dmg += 1
+		"antiarmour":
+			if shot_cost(u) == 1:
+				a.cost = 1
+	return a
+
+
+## How many he has left (-1: as many as he likes).
+func left(u: Dictionary, id: String) -> int:
+	return int((u.get("left", {}) as Dictionary).get(id, -1))
+
+
+## Turns until it is ready again.
+func wait(u: Dictionary, id: String) -> int:
+	return maxi(0, int((u.get("cool", {}) as Dictionary).get(id, 0)) - b.round_no)
+
+
+## Can he do it now? {ok, why}
+func state(u: Dictionary, id: String) -> Dictionary:
+	if id == "" or not id in abils(u):
+		return {"ok": false, "why": ""}
+	var a := ability(u, id)
+	if left(u, id) == 0:
+		return {"ok": false, "why": "None left this battle."}
+	var w := wait(u, id)
+	if w > 0:
+		return {"ok": false, "why": "Ready again next turn." if w == 1 else "Ready again in %d turns." % w}
+	if int(u.ap) < maxi(1, int(a.cost)):
+		return {"ok": false, "why": "No actions left." if int(u.ap) <= 0 else "Needs %d actions." % int(a.cost)}
+	if a.get("open", false) and not b.deck.is_empty():
+		return {"ok": false, "why": "Not aboard a ship."}
+	if id == "strafe" or a.get("sky", false):
+		var shut := sky_shut()
+		if shut != "":
+			return {"ok": false, "why": shut}
+	if id == "sprint" and u.get("sprinted", false):
+		return {"ok": false, "why": "Already sprinted this turn."}
+	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
+		return {"ok": false, "why": {"medkit": "Nobody near him is hurt.", "rally": "No clone he can see needs another action.",
+			"revive": "Nobody next to him is bleeding.", "dustoff": "Nobody is bleeding.", "fallin": "No other clone within 6 tiles.",
+			"probe": "Every droid is marked."}.get(id, "Nobody in reach.")}
+	return {"ok": true, "why": ""}
+
+
+## Who it can be used on, or (target "all") whom it will reach.
+func targets(u: Dictionary, id: String) -> Array:
+	var a := ability(u, id)
+	var out := []
+	var reach := float(a.get("range", 0.0))
+	match String(a.get("target", "")):
+		"near":
+			for m in b.alive(Game.REPUBLIC):
+				var close: bool = b._cheb(m.cell, u.cell) <= 1 or (reach > 1.5 and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell))
+				if close and not m.get("turret", false) and not m.get("thing", false) and (m.hp < m.max_hp or int(u.get("stims", 0)) > 0):
+					out.append(m)
+		"ally":
+			for m in b.alive(Game.REPUBLIC):
+				if not is_same(m, u) and not m.get("turret", false) and not m.get("thing", false) and int(m.ap) < 2 and int(m.get("stunned", 0)) == 0 \
+						and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell):
+					out.append(m)
+		"enemy":
+			for f in b.alive(Game.CIS):
+				if not b.in_sight(f) or not _can_hit(u, f, id, reach):
+					continue
+				out.append(f)
+			out.sort_custom(func(x, y): return _far(x.cell, u.cell) < _far(y.cell, u.cell))
+		"down":
+			for m in b.units:
+				if b.bleeding(m) and m.side == Game.REPUBLIC and (reach > 50.0 or b._cheb(m.cell, u.cell) <= 1):
+					out.append(m)
+		"all":
+			match id:
+				"fallin":
+					for m in b.alive(Game.REPUBLIC):
+						if not is_same(m, u) and int(m.move) > 0 and not m.get("turret", false) and not m.get("thing", false) and int(m.get("stunned", 0)) == 0 \
+								and _far(m.cell, u.cell) <= reach:
+							out.append(m)
+				"fan":
+					out = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and b.shot_info(u, f, Vector2i(-99, -99), false, "fan").ok)
+				"probe":
+					out = b.alive(Game.CIS).filter(func(f): return int(f.get("marked", 0)) == 0 and not f.get("thing", false))
+			if id != "fallin":
+				out.sort_custom(func(x, y): return _far(x.cell, u.cell) < _far(y.cell, u.cell))
+				out = out.slice(0, int(a.get("shots", 99)))
+	return out
+
+
+func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
+	var d := _far(f.cell, u.cell)
+	match id:
+		"suppress", "double", "headshot":
+			return b.shot_info(u, f, Vector2i(-99, -99), false, id if id != "suppress" else "").ok and (id != "suppress" or not f.get("thing", false))
+		"baton", "bash", "sticky":
+			return b._cheb(f.cell, u.cell) <= 1 and not (id == "bash" and f.get("thing", false)) \
+				and not (id == "sticky" and charges.any(func(c): return is_same(c.on, f)))
+		"slice":
+			return d <= reach and is_droid(f) and not leads(f) and b.line_of_sight(u.cell, f.cell) and not _nearest_to(f).is_empty()
+		"cable":
+			return d <= reach and d > 1.5 and int(f.move) > 0 and not f.get("turret", false) and not f.get("thing", false) and b.line_of_sight(u.cell, f.cell) \
+				and not _drag_path(f, u.cell, int(Abilities.info("cable").pull)).is_empty()
+		"antiarmour":
+			return d <= reach and b.sight_line(u.cell, f.cell).ok
+		"mark":
+			return d <= reach and int(f.get("marked", 0)) <= 0 and b.line_of_sight(u.cell, f.cell)
+	return d <= reach and b.line_of_sight(u.cell, f.cell)
+
+
+## The droid a sliced one would turn on: the nearest it can see, or {}.
+func _nearest_to(f: Dictionary) -> Dictionary:
+	var best := {}
+	for o in b.alive(Game.CIS):
+		if is_same(o, f) or not b.sight_line(f.cell, o.cell).ok or _far(o.cell, f.cell) > float(f.range):
+			continue
+		if best.is_empty() or _far(o.cell, f.cell) < _far(best.cell, f.cell):
+			best = o
+	return best
+
+
+## Can he aim it at this tile (zones, lines, single tiles)?
+func cell_ok(u: Dictionary, id: String, c: Vector2i) -> bool:
+	if not b.in_bounds(c):
+		return false
+	var a := ability(u, id)
+	match String(a.get("target", "")):
+		"zone":
+			return _far(c, u.cell) <= float(a.range) and (id != "rocket" or c != u.cell and b.sight_line(u.cell, c).ok)
+		"line":
+			return true
+		"tile":
+			return _far(c, u.cell) <= float(a.range) and b.walkable(c) and not mines.any(func(m): return m.cell == c) \
+				and not b._doors.has(c) and not b.ramps.has(c) and (b.deck.is_empty() or b.line_of_sight(u.cell, c))
+	return false
+
+
+## The tiles it would cover, aimed there.
+func cells(u: Dictionary, id: String, c: Vector2i) -> Array:
+	var a := ability(u, id)
+	var raw := [c]
+	match String(a.get("target", "")):
+		"zone":
+			raw = Abilities.blast_cells(c, int(a.get("size", 1)))
+		"line":
+			raw = Abilities.strafe_cells(c, 3 if has(u, "pil_long") else 2)
+		"tile":
+			if id == "mine":
+				raw = Abilities.blast_cells(c)
+	return raw.filter(func(x): return b.in_bounds(x))
+
+
+## A wide watch for Kill Zone, pointing at `dir`.
+func wide_cone(u: Dictionary, dir: float) -> Dictionary:
+	var o: Dictionary = b.cone_for(u, dir)
+	o.half = float(o.half) * 2.0
+	o.shots = int(Abilities.info("killzone").shots)
+	return o
+
+
+## Pays for it: one use, its cooldown and its actions.
+func spend(u: Dictionary, id: String) -> void:
+	var a := ability(u, id)
+	if left(u, id) > 0:
+		u.left[id] = left(u, id) - 1
+	if int(a.get("cool", 0)) > 0:
+		u.cool[id] = b.round_no + int(a.cool)
+	var cost := int(a.cost)
+	u.ap = 0 if cost >= 2 else maxi(0, int(u.ap) - cost)
+	if cost > 0:
+		u.ow = {}
+	if not u.has("quick"):
+		u.quick = []
+	u.quick.append(id)
+
+
+## The buttons from the perk trees. what: a unit, a tile, an angle (cone) or
+## nothing. battle.gd use_util has already made sure of it and paid for it.
+## Returns how long it takes to show.
+func use(u: Dictionary, id: String, what) -> float:
+	var a := ability(u, id)
+	var who: String = u.t.name
+	match id:
+		"suppress":
+			what.pinned = true
+			u.ow = {"dir": Vector2(what.cell - u.cell).angle(), "half": PI, "range": float(u.range), "only": what}
+			u.fired = true
+			b._shot_heard(u, what)
+			b._log_msg("[color=#ffd166]%s pins %s down: %d aim for it, and he fires if it moves.[/color]" % [who, what.t.name, PIN])
+			return fx.pin(u, what)
+		"double":
+			var t: float = b.shoot(u, what, false, 0.0, "double")
+			if what.hp > 0:
+				t += b.shoot(u, what, false, t, "double")
+			return t
+		"headshot":
+			return b.shoot(u, what, false, 0.0, "headshot")
+		"checkpoint":
+			u.ow = {"dir": 0.0, "half": PI, "range": float(a.reach), "shots": int(a.shots)}
+			b._log_msg("%s sets up a checkpoint: the first two droids to move near him get shot." % who)
+			return fx.call_self(u, "Checkpoint", b.ow_default(u))
+		"killzone":
+			u.ow = wide_cone(u, float(what))
+			b._log_msg("%s has the whole lane covered: up to three shots." % who)
+			return fx.call_self(u, "Kill zone", float(what))
+		"baton":
+			var h := _hit(u, what, int(a.dmg))
+			b.heard(u, what.cell)
+			_stun(u, what)
+			b._log_msg("[color=#8fd0ff]%s brings the baton down on %s: %d damage%s[/color]" % [who, what.t.name, int(h.dmg), ", and it locks up." if what.hp > 0 else ". Scrap."])
+			return fx.baton(u, what, h)
+		"bash":
+			return _bash(u, what, a)
+		"cable":
+			var path := _drag_path(what, u.cell, int(a.pull))
+			what.cell = path[-1]
+			what.ow = {}
+			b.heard(u, what.cell)
+			b._log_msg("%s hooks %s and reels it in %d tile%s." % [who, what.t.name, path.size(), "" if path.size() == 1 else "s"])
+			return fx.cable(u, what, path)
+		"revive":
+			what.erase("down")
+			what.hp = mini(int(a.heal), int(what.max_hp))
+			what.ap = 0
+			b._log_msg("[color=#7dff9a]%s gets %s back on his feet.[/color]" % [who, what.t.name])
+			return fx.revive(u, what)
+		"dustoff":
+			what.down.stable = true
+			what.down.out = "lifted"
+			b._log_msg("[color=#7dff9a]A gunship lifts %s out. He'll be fine.[/color]" % what.t.name)
+			return fx.dustoff(u, what)
+		"bacta":
+			var helped := []
+			for x in cells(u, id, what):
+				var m: Dictionary = b.unit_at(x)
+				if not m.is_empty() and m.side == Game.REPUBLIC and not m.get("turret", false) and not m.get("thing", false):
+					var n := mini(int(a.heal), int(m.max_hp) - int(m.hp))
+					if n > 0:
+						m.hp += n
+						helped.append([m, n])
+			b._log_msg("[color=#7dff9a]%s throws a bacta bomb: %d clone%s patched up.[/color]" % [who, helped.size(), "" if helped.size() == 1 else "s"])
+			return fx.bacta(u, what, helped)
+		"flare":
+			flares.append({"cells": cells(u, id, what)})
+			b._log_msg("[color=#ffd166]%s puts a flare up: no cover for anything in the light until your next turn.[/color]" % who)
+			return fx.flare(u, what)
+		"smoke":
+			clouds.append({"cells": cells(u, id, what), "until": b.round_no + 1})
+			b._log_msg("%s pops smoke: %d aim against anyone in it, for two turns." % [who, SMOKE])
+			return fx.smoke(u, what, clouds[-1])
+		"dart", "probe":
+			var found: Array = targets(u, id) if id == "probe" else []
+			if id == "dart":
+				for x in cells(u, id, what):
+					var f: Dictionary = b.unit_at(x)
+					if not f.is_empty() and f.side == Game.CIS:
+						found.append(f)
+			for f in found:
+				f.marked = 1
+			b._log_msg("[color=#ffd166]%s marks %d droid%s: +%d aim and crit against them until your next turn.[/color]" % [who, found.size(), "" if found.size() == 1 else "s", int(b.MARK_AIM)])
+			return fx.dart(u, what, found) if id == "dart" else fx.probe(u, found)
+		"popper":
+			var zapped := []
+			for x in cells(u, id, what):
+				var f: Dictionary = b.unit_at(x)
+				if not f.is_empty() and f.side == Game.CIS and is_droid(f):
+					_stun(u, f)
+					zapped.append(f)
+			b.heard(u, what)
+			b._log_msg("[color=#8fd0ff]%s throws a droid popper: %d droid%s locked up.[/color]" % [who, zapped.size(), "" if zapped.size() == 1 else "s"])
+			return fx.popper(u, what, zapped)
+		"rocket":
+			var hits := explode(u, what, int(a.dmg), int(a.edge))
+			b._log_msg("%s fires a rocket: %s" % [who, tally(hits)])
+			return fx.rocket(u, what, hits)
+		"antiarmour":
+			var hits := [_hit(u, what, int(a.dmg))]
+			for f in b.alive(Game.CIS):
+				if not is_same(f, what) and _far(f.cell, what.cell) <= 1.5:
+					hits.append(_hit(u, f, int(a.edge)))
+			u.fired = true
+			b.heard(u, what.cell)
+			b._log_msg("%s puts an anti-armour round into %s: %s" % [who, what.t.name, tally(hits)])
+			return fx.rocket(u, what.cell, hits, true)
+		"firemission":
+			var hits := explode(u, what, int(a.dmg), int(a.edge))
+			b._log_msg("%s calls it in. \"Shot, over.\" %s" % [who, tally(hits)])
+			return fx.shells(u, what, cells(u, id, what), hits)
+		"directline":
+			var hits := explode(u, what, int(a.dmg), int(a.edge))
+			b._log_msg("[color=#6fd0ff]%s has the fleet on his own line. \"Rounds complete.\"[/color] %s" % [who, tally(hits)])
+			return fx.orbital(u, what, cells(u, id, what), hits)
+		"slice":
+			var foe := _nearest_to(what)
+			b._log_msg("[color=#8fd0ff]%s is in: %s turns on its own side.[/color]" % [who, what.t.name])
+			var t := fx.sliced(u, what)
+			var kills := int(what.get("kills", 0))
+			if not foe.is_empty():
+				t += b.shoot(what, foe, false, t, "slice")
+			u.kills = int(u.get("kills", 0)) + int(what.get("kills", 0)) - kills
+			what.kills = kills
+			_stun(u, what)
+			return t
+		"fallin":
+			for m in targets(u, id):
+				m.legs = int(m.get("legs", 0)) + 1
+				fx.word(m, "Move")
+			b._log_msg("[color=#7dff9a]%s: \"On the double!\" One more move for everyone near him.[/color]" % who)
+			return fx.shout(u)
+		"supply":
+			b.grid[what.x][what.y] = b.CRATE
+			for m in b.alive(Game.REPUBLIC):
+				if b._cheb(m.cell, what) <= 1 and not m.get("turret", false) and not m.get("thing", false):
+					m.hp = mini(int(m.max_hp), int(m.hp) + int(a.heal))
+					for k in m.get("left", {}):
+						if k in CARRIED:
+							m.left[k] = int(m.left[k]) + 1
+					fx.word(m, "Resupplied", 2.4)
+			b._log_msg("[color=#7dff9a]%s gets a supply crate dropped in.[/color]" % who)
+			return fx.supply(u, what)
+		"mine":
+			mines.append({"cell": what, "by": u})
+			b._log_msg("%s lays a snare mine." % who)
+			return fx.lay_mine(u, mines[-1])
+		"sticky":
+			charges.append({"on": what, "by": u})
+			b.heard(u, what.cell)
+			b._log_msg("[color=#ffd166]%s slaps a charge on %s. It blows when your turn ends.[/color]" % [who, what.t.name])
+			return fx.stick(u, charges[-1])
+		"fan":
+			var t := 0.0
+			for f in targets(u, id):
+				if f.hp > 0:
+					t += b.shoot(u, f, false, t, "fan") * 0.7
+			return t + 0.3
+		"phalanx":
+			for m in b.alive(Game.REPUBLIC):
+				if _far(m.cell, u.cell) <= 1.5 and not m.get("turret", false) and not m.get("thing", false):
+					m.shield = true
+			b._log_msg("%s: \"On me!\" Full cover for him and everyone beside him." % who)
+			return fx.shield_up(u)
+		"rungun":
+			u.ap = int(u.ap) + 1
+			u.rush = true
+			b._log_msg("%s breaks cover: one more action, and +%d crit chance." % [who, int(a.crit)])
+			return fx.go(u, "Run and gun")
+		"loud":
+			u.ap = int(u.ap) + 1
+			u.loud = true
+			b._log_msg("%s goes loud: one more action, and shooting only costs him one." % who)
+			return fx.go(u, "Going loud")
+	return 0.0
+
+
+## It skips its next turn (two of them, if a man with Restraining Bolt did it).
+func _stun(u: Dictionary, f: Dictionary) -> void:
+	f.stunned = stun_turns(u)
+	f.ow = {}
+	DroidKinds.pop(f)
+
+
+func stun_turns(u: Dictionary) -> int:
+	return 2 if has(u, "mp_bolt") else 1
+
+
+## The way a droid goes when it is hauled towards a tile: at most n tiles,
+## never onto somebody or through anything.
+func _drag_path(f: Dictionary, to: Vector2i, n: int) -> Array:
+	var out := []
+	var at: Vector2i = f.cell
+	for i in n:
+		var best := at
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var c: Vector2i = at + d
+			if _far(c, to) < _far(best, to) - 0.01 and c != to and b.walkable(c) and b.can_step(at, c):
+				best = c
+		if best == at:
+			break
+		at = best
+		out.append(at)
+	return out
+
+
+## Shield Bash: back two tiles, away from him. Whatever stops it hurts it more.
+func _bash(u: Dictionary, f: Dictionary, a: Dictionary) -> float:
+	var way: Vector2i = f.cell - u.cell
+	var path := []
+	var slam := false
+	if int(f.move) > 0 and not f.get("turret", false):
+		var at: Vector2i = f.cell
+		for i in int(a.push):
+			var c := at + way
+			if not b.walkable(c) or (way.x != 0 and way.y != 0 and not (b.passable(at + Vector2i(way.x, 0)) or b.passable(at + Vector2i(0, way.y)))) \
+					or (way.x == 0 or way.y == 0) and not b.can_step(at, c):
+				slam = true
+				break
+			at = c
+			path.append(at)
+	else:
+		slam = true
+	if not path.is_empty():
+		f.cell = path[-1]
+		f.ow = {}
+	var h := _hit(u, f, int(a.dmg) * (2 if slam else 1))
+	b.heard(u, f.cell)
+	b._log_msg("%s puts his shield into %s: %d damage%s." % [u.t.name, f.t.name, int(h.dmg), ", and it slams into something" if slam else ""])
+	return fx.bash(u, f, path, h)
+
+
+# ================================================================ your men on their own (auto-resolve)
+
+## What he does with his buttons when nobody is telling him: one thing that is
+## clearly worth it, or -1.0. best is his best shot {chance, target}.
+func ai(u: Dictionary, foes: Array, best: Dictionary) -> float:
+	for id in abils(u):
+		if not state(u, id).ok:
+			continue
+		var what = _ai_pick(u, id, foes, best)
+		if what != null:
+			return b.use_util(u, what if not what is bool else null, id)
+	return -1.0
+
+
+## The target or tile he'd use it on (true for himself), or null: not now.
+func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
+	var a := ability(u, id)
+	var shot: bool = best.chance >= 45
+	var full: bool = int(u.ap) >= 2
+	match id:
+		"grenade", "detonators", "rocket", "firemission", "directline":
+			return _ai_zone(u, id, int(a.dmg), int(a.edge), 3.5 if int(a.cost) >= 2 else 2.5)
+		"popper":
+			return _ai_zone(u, id, 0, 0, 2.0)
+		"strafe":
+			var top := 1
+			var at = null
+			for f in foes:
+				var n := 0
+				for x in cells(u, id, f.cell):
+					var v: Dictionary = b.unit_at(x)
+					if not v.is_empty():
+						n += 1 if v.side == Game.CIS else -2
+				if n > top:
+					top = n
+					at = f.cell
+			return at
+		"medkit":
+			var low = null
+			for m in targets(u, id):
+				if int(m.max_hp) - int(m.hp) >= 3 and (low == null or m.hp < low.hp):
+					low = m
+			return low
+		"bacta":
+			for m in b.alive(Game.REPUBLIC):
+				if cell_ok(u, id, m.cell) and cells(u, id, m.cell).filter(func(x):
+						var v: Dictionary = b.unit_at(x)
+						return not v.is_empty() and v.side == Game.REPUBLIC and int(v.max_hp) - int(v.hp) >= 2).size() >= 2:
+					return m.cell
+		"mark":
+			if best.chance > 0 and (full or int(a.cost) == 0) and int(best.target.get("marked", 0)) == 0 and best.target.hp > 2 and targets(u, id).has(best.target):
+				return best.target
+		"pistol":
+			if full or int(a.cost) == 0:
+				for f in targets(u, id):
+					if int(b.shot_info(u, f, Vector2i(-99, -99), false, "pistol").hit) >= 65:
+						return f
+		"rally":
+			for m in targets(u, id):
+				if int(m.ap) == 0 and b._best_target(m, foes).chance >= 55:
+					return m
+		"stun":
+			for f in targets(u, id):
+				if f.hp >= 4 and int(f.get("stunned", 0)) == 0 and int(b.shot_info(u, f, Vector2i(-99, -99), false, "stun").hit) >= 60:
+					return f
+		"suppress":
+			if not shot and best.chance > 0 and targets(u, id).has(best.target):
+				return best.target
+		"double":
+			if best.chance >= 60 and best.target.hp > 2 and targets(u, id).has(best.target):
+				return best.target
+		"headshot":
+			if best.chance >= 60 and best.target.hp >= 3 and targets(u, id).has(best.target):
+				return best.target
+		"baton", "bash":
+			var list := targets(u, id)
+			return list[0] if not list.is_empty() else null
+		"sticky":
+			for f in targets(u, id):
+				if f.hp >= 3:
+					return f
+		"cable":
+			for f in targets(u, id):
+				if full and b.cover(f.cell, u.cell) > 0:
+					return f
+		"antiarmour":
+			for f in targets(u, id):
+				if f.hp >= 5 or DroidKinds.shielded(f):
+					return f
+		"slice":
+			for f in targets(u, id):
+				if f.hp >= 3 and int(f.get("stunned", 0)) == 0:
+					return f
+		"fan":
+			if targets(u, id).size() >= 2:
+				return true
+		"probe", "dart":
+			if full and shot and foes.size() >= 2:
+				return true if id == "probe" else (best.target.cell if cell_ok(u, id, best.target.cell) else null)
+		"flare":
+			if full and best.chance > 0 and cover_of(best.target, b.cover(best.target.cell, u.cell)) >= b.COVER_HALF and cell_ok(u, id, best.target.cell):
+				return best.target.cell
+		"smoke":
+			if full and not shot and _seen_by(u, foes) >= 2:
+				return u.cell
+		"shield", "phalanx":
+			if not shot and _seen_by(u, foes) >= 2:
+				return true
+		"checkpoint", "killzone":
+			var far := float(a.reach) + 2.0 if id == "checkpoint" else 9.0
+			if not shot and foes.any(func(f): return _far(f.cell, u.cell) <= far):
+				return true if id == "checkpoint" else b.ow_default(u)
+		"sprint", "rungun":
+			if not shot and full:
+				return true
+		"loud":
+			if shot and full:
+				return true
+		"revive", "dustoff":
+			for m in targets(u, id):
+				if id == "revive" or int(m.down.turns) <= 1:
+					return m
+		"fallin":
+			if targets(u, id).size() >= 3 and not shot:
+				return true
+		"supply":
+			for m in b.alive(Game.REPUBLIC):
+				if int(m.max_hp) - int(m.hp) >= 3:
+					for d in b.DIRS4:
+						if cell_ok(u, id, m.cell + d):
+							return m.cell + d
+	return null
+
+
+func _seen_by(u: Dictionary, foes: Array) -> int:
+	return foes.filter(func(f): return _far(f.cell, u.cell) <= float(f.range) and b.sight_line(f.cell, u.cell).ok).size()
+
+
+## The best place to throw something, if it is good enough.
+func _ai_zone(u: Dictionary, id: String, centre: int, edge: int, enough: float):
+	var top := enough
+	var at = null
+	var tried := {}
+	for f in b.alive(Game.CIS):
+		if not b.in_sight(f):
+			continue
+		for c in Abilities.blast_cells(f.cell):
+			if tried.has(c) or not cell_ok(u, id, c):
+				continue
+			tried[c] = true
+			var score := 0.0
+			for x in cells(u, id, c):
+				var v: Dictionary = b.unit_at(x)
+				if v.is_empty():
+					continue
+				if id == "popper":
+					if v.side == Game.CIS and is_droid(v) and int(v.get("stunned", 0)) == 0:
+						score += 1.0 + (1.0 if v.hp >= 5 else 0.0)
+					continue
+				var dmg := centre if x == c else edge
+				if v.side == Game.CIS:
+					score += mini(dmg, int(v.hp)) + (1.0 if dmg >= v.hp else 0.0)
+				elif not has(u, "ord_safe"):
+					score -= 2.5 * dmg
+			if score >= top:
+				top = score + 0.01
+				at = c
+	return at

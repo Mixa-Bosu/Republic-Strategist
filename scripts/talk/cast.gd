@@ -223,7 +223,7 @@ const COMPANY := "Dawnbreaker Company"
 ## places on the field and fights under your orders, but he isn't on your
 ## roster: no XP, no record, and if he goes down he is only knocked out.
 const ALONG := {"uro": ["relief", "emberwake"]}
-const ALONG_PERKS := {"uro": ["inf_drilled", "inf_shoulder", "inf_hold"]}   # (a captain has all three)
+const ALONG_PERKS := {"uro": ["inf_drilled", "inf_fire_move", "inf_suppress", "inf_hold"]}   # (a captain has all four steps)
 
 const REL_NAMES := [[0, "Stranger"], [20, "Acquaintance"], [45, "Trusted"], [75, "Brother-in-arms"]]
 

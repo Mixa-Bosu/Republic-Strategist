@@ -39,7 +39,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 - **High Command:** General Cross (Army, red) and Commodore Tallis (Navy, blue) call in by holo-call. Each offers one **directive** at a time over the radio: take a world on your border, free prisoners, win an orbit, bring down a flagship, get intel. Click their call, or the gold **High Command** button in the top bar, to accept or decline. Accepted ones run on a real-time clock (2 to 5 days, stopped while the war is paused) and pay credits and supplies; every third in a row is a commendation (+50%). Failing costs nothing but their patience.
 - **Developer menu:** press F10 (or DEV in the top bar) to fire events on the spot: raids, space battles, escape pods, pirates, wounds, XP, time skips and more. They really happen in your campaign. Its **Test battle** drops you into a ground fight with the class mix, rank and droid count you choose, and nothing from it is kept. **Space test** does the same in space: pick a loose, medium or heavy world and a small, standard or big fleet, and use **SPEED** on the battle map (up to 300x) to watch a whole fight in a minute or two.
 - **Unlocking classes:** you start with Infantry. Every other class comes from one of the crew: ask him about his trade, he lends you his handbook (Hunker's is from pilot school), you hand it in at Vale's research table (Classes tab), and once he has read it the class and its armour are yours (`scripts/handbooks.gd`). Then **train your men aboard**: pick a clone in the Armoury, Perks tab, Train him. Whoever wrote the handbook teaches him over a few turns (`scripts/training.gd`). Clones who already have a class keep it.
-- **Classes and perks:** each clone's class comes from his tracker role (no role = Infantry). Every rank from Lance Corporal up unlocks one perk in his class's tree (trooper panel). Armoury > Classes shows every tree. Infantry, Military Police, Medic, Spotter and Sniper have trees so far.
+- **Classes and perks:** each clone's class comes from his tracker role (no role = Infantry). Lance corporal, corporal and sergeant each offer him two perks and he takes one; a sergeant's is a new button in battle, and warrant officer brings his class's mastery (Armoury, Perks tab, or right after the battle). Armoury > Classes shows all 14 trees. The perks are in `scripts/perks.gd`.
 - **Daily supply drop:** the first time you play each day you get free credits. Come back on days in a row for more (up to a 7-day streak).
 - **Separatist generals:** General Kalvex Dorn, Tactical Droid TX-94, Admiral Rhazz Vell and Overseer Sabrax guard their worlds (Geonosis, Muunilinst, Serenno, Mustafar). After the first day they sometimes lead an attack in person. They're big, tough and accurate. Beat one for a 400 credit bounty.
 - **Station bounties:** each station's board offers a job clearing droids off a nearby world. Finishing jobs raises your standing with the traders (Stranger, Known face, Trusted, Partner), which unlocks better gear: hyperdrive tune-up and turbolasers, then shields, then prototype armour (+1 health for every clone aboard).
@@ -254,6 +254,7 @@ scripts/talk/             story clones (cast.gd), their conversations (talks.gd)
 scripts/crew/             the hub's clones walking the ship, their chats and greetings
 scripts/armoury_view.gd   the Armoury (Rook) and Hangar (Hunker)
 scripts/trooper_panel.gd  one clone up close (slides in from the right)
+scripts/perks.gd          every class's perks, one of two at each rank (with perk_tree.gd and perk_card.gd)
 scripts/ship_card.gd      a ship card (Army screen, Hangar)
 scripts/ship_thumbs.gd    ship pictures and the spinning 3D ship in the side panel
 scripts/intel_console.gd  the intel console at the bottom of the side panel
@@ -268,6 +269,7 @@ scripts/space/            space battle map, orders, icons
 scripts/space/space_hud.gd  what's on screen in a space battle (with fleet_pane.gd and ship_ring.gd)
 scripts/battle/           battle rules, 3D view, terrain, trooper + droid animation
 scripts/battle_report.gd  the report after every battle, ground and space
+scripts/battle/perk_rules.gd  what each perk and class button does (numbers in abilities.gd, looks in perk_fx.gd)
 scripts/battle/battle_hud.gd  what's on screen in a ground battle (with squad_pane.gd and unit_tags.gd)
 scripts/battle/aim_cam.gd   the over-the-shoulder aim view and the kill shot (and the tests that keep the camera out of walls)
 scripts/models.gd         loads and prepares your 3D models
@@ -282,7 +284,7 @@ assets/                   your art, models and music
 ## Credits
 
 - **Music by Luis Humanoide** ([his channel](https://www.youtube.com/channel/UCp7r4PJY4f81hQPAu_ghbjQ)), used with credit, as he asks for games: "Star Wars: Special Operations Theme" (Dawnbreaker Company's theme, `music_dawnbreaker.ogg`, cut to start just before its main motif), "Battlefront", "Troopers March", "The Chase", "Chase Scherzo", "Escape from the Empire", "Dark Ruins Exploration", "The Ancient Sith Temple", "Pursuit and Escape", "Millenium Falcon Chase", "Space Adventures" (a battle won), "Secrets of the Jedi" and "Trust Only in the Force" (the title screen). They are in `assets/audio/music/`, converted to OGG and set to one loudness, otherwise untouched. The music is his, not ours: ask him before using it anywhere else, and before any sold version of this game.
-- Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. They are in `assets/ui/icons`; the ground-battle ones are SVGs in `assets/ui/glass/battle`, redrawn with `tools/battle_icons.py`.
+- Top bar icons (credits, supplies, timer, pause), the perk-tree nodes and the ground-battle ability icons: drawn for this game by Claude (Anthropic's AI), picked by Casper. They are in `assets/ui/icons`; the ground-battle ones are SVGs in `assets/ui/glass/battle`, redrawn with `tools/battle_icons.py`, and the perks' in `assets/ui/glass/perks`, redrawn with `tools/perk_icons.py`.
 - Radio key-up and static (`assets/audio/sfx/radio_b`, `radio_static`, `radio_open`): made for this game by Claude (Anthropic's AI) with a small Python synth.
 - Cutscene sounds (`assets/audio/sfx/gunship_ride`, `hyper_exit`, `gear_click`, `comlink_off`, `boots_land`, `thunder`): made for this game by Claude (Anthropic's AI) with a small Python synth (`tools/cine_sfx.py`).
 - Mess hall sounds (`tray`, `ladle`, `spoon`, `sip`): made for this game with a small Python synth (`tools/meal_sfx.py`).

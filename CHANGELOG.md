@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.88 (Dec 22): Pick your perks
+Casper: "Flesh out the perk system for each class a little more, improve on the icons and abilities and make them rewarding", and of three ways to do it he picked "Pick one of two each rank".
+- **One of two at each promotion.** Lance corporal, corporal and sergeant each offer two perks and a clone takes one, so your two medics need not be the same medic. Warrant officer brings the **mastery**, the one big thing only his class can do. All 14 classes have a full tree now: 98 perks. Until today only five had one, with 15 perks between them.
+- **A sergeant's perk is a new button in battle.** 29 of them, two for each class and one from a mastery. Infantry pin a droid down or fire twice. The medic gets a man who's bleeding out back on his feet, or throws a bacta bomb. The spotter puts up a flare, or calls in the fleet's guns. Recon throws smoke, the sniper goes for the head, the pilot has a gunship winch a wounded man out, riot control bashes a droid into a wall, ordnance fires a rocket or a droid popper, the BARC trooper hauls a droid in on a cable, the ARF lays snare mines, the ARC fans both pistols.
+- **Every button is something to see:** the smoke hangs and thins out, the flare burns over the field, the supply crate drops on the ground and stays there as cover, the mine blinks until something treads near it.
+- **The battle bar has room for them.** Up to three class buttons (4, 5 and 6), each with a small tag: how many are left, or how many turns until it's ready again. Point at one and the pane says what it will do right now, to whom, and whether your own men are in it.
+- **Being promoted is a moment.** The Armoury shows his tree as rank badges with two medals each; gold ones are waiting for you. Click one to read it, once more to give it to him. The roster says "Ready for a perk", and after a battle the promotion screen offers the choice there and then.
+- **New icons:** 69 for the perks and 29 for the buttons, all in the same white line on the hologram glass.
+- **The droids don't get off lightly:** when the computer fights a battle for you, it uses the perks and the buttons too.
+- **Your clones keep what they have.** Perks from before still count, one per rank. Where a man had two that are now a choice, he keeps the first and picks another for free.
+- Dev menu, test battle: "Perks: first of each pair" or "second of each pair", ranks up to warrant officer, and all 14 classes.
+- For other code: `Perks` (`scripts/perks.gd`: `TREES`, `owned(t)`, `waiting(t)`, `take(t, id)`, `fill(t)`), `PerkTree` and `PerkCard` (the pictures), `BattlePerks` (`scripts/battle/perk_rules.gd`, what each one does), `PerkFx` (`scripts/battle/perk_fx.gd`, what each one looks like), `Abilities.UTIL` (the buttons' numbers), `tools/perk_icons.py` (the icons).
+- Checked: 138 checks that every perk does what its card says; 224 fights with each class at both ends of its tree; the odds against three droid squads: rookies as before (about 80%), sergeants 91% to 97% where it was 86%; every button looked at on the field; older saves; the tests for the Armoury, handbooks, reports, bleeding out and the tutorial.
+- Casper's eye: the perks themselves and their names (all my picks but the "one of two"), and whether a clone may change his mind later.
+
 ## v0.87 (Dec 22): Cliffs, trees, tracks and new ground on the battle maps
 Casper: "make EVERYTHING look better!!!!" This is the land round and under the fights.
 - **Cliffs close the fields in.** Scanned rock faces stand round the back of eleven worlds in each world's own rock: red on Geonosis and Anaxes, pale on Utapau and Ryloth, snow on their tops on Mygeeto. They stay low enough to see the mountains behind them. Rock arches up to 38 metres wide stand among them.

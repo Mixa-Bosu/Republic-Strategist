@@ -82,7 +82,7 @@ func work_out(show: bool) -> void:
 	var wpn := ""
 	if battle.mode == "util":
 		wpn = String(me.get("util", ""))
-		show = show and wpn in ["pistol", "stun"]
+		show = show and wpn in ["pistol", "stun", "double", "headshot", "fan"]
 	if not show or not battle.mode in ["move", "shoot", "util"]:
 		return
 	for u in battle.alive(Game.CIS):
@@ -120,7 +120,7 @@ func _health(at: Vector2, u: Dictionary, foe: bool) -> void:
 	var most := int(u.max_hp)
 	var w := clampf(most * 9.0, 38.0, 72.0)
 	var col := UITheme.ACCENT if foe else HealthBar.tone(int(u.hp), most)
-	if not foe and int(u.ap) <= 0 and battle.player_turn:
+	if not foe and not battle.can_act(u) and battle.player_turn:
 		col = Color(col, 0.55)
 	HealthBar.paint(self, Rect2(at.x - w * 0.5, at.y - 5.0, w, 9.0), int(u.hp), most, col)
 
@@ -129,7 +129,7 @@ func _health(at: Vector2, u: Dictionary, foe: bool) -> void:
 func _down(u: Dictionary) -> void:
 	var d: Dictionary = u.down
 	var v: Dictionary = battle.view._units.get(u.t.uid, {})
-	if v.is_empty() or not v.get("lying", false) or String(d.out) == "dead" or battle.view.aim.picking():
+	if v.is_empty() or not v.get("lying", false) or String(d.out) in ["dead", "lifted"] or battle.view.aim.picking():
 		return
 	var s := _spots(u)
 	if s.is_empty():
