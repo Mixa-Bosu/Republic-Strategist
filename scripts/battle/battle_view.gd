@@ -1312,7 +1312,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		if killed:
 			die(target)
 			if randf() < 0.35:
-				grunt(u, "cheer", -5.0, 0.45)
+				grunt(u, "cheer", -3.0, 0.45)
 		elif hit and not stun:
 			flinch(target, v.node.position))
 	tw.tween_interval(0.35)
@@ -1399,7 +1399,7 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		# A real swing from the melee pack where he has it (v0.53).
 		if not (v.rig is TrooperRig and (v.rig as TrooperRig).gesture(["melee/swing", "melee/chop", "melee/backhand"].pick_random(), 0.12)):
 			v.rig.state = TrooperRig.AIM
-		grunt(u, "heave", -2.0))
+		grunt(u, "heave"))
 	tw.tween_property(v.node, "position", lunge, 0.18)
 	tw.tween_callback(func():
 		v.rig.recoil()
@@ -1417,7 +1417,7 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 func heal(target: Dictionary) -> float:
 	var v: Dictionary = _units[target.t.uid]
 	_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f"))
-	grunt(target, "relief", -2.0, 0.25)
+	grunt(target, "relief", 0.0, 0.25)
 	return 0.6
 
 
@@ -1489,7 +1489,7 @@ func update_down(u: Dictionary) -> void:
 		if int(v.get("groaned", 99)) != int(d.turns):
 			# Once a turn you hear him, till somebody gets there.
 			if v.has("groaned"):
-				grunt(u, "groan", -3.0, randf_range(0.2, 0.9))
+				grunt(u, "groan", 0.0, randf_range(0.2, 0.9))
 			v.groaned = int(d.turns)
 
 

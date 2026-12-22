@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.56.1 (Dec 22): Louder grunts in battle
+- Measured in a film of a battle, the quiet grunts (picking a man, sending him off, bleeding out) were no louder than the battle music, so you'd have missed them. They are 6 to 7 dB louder now, and the hits, the falls and the cheer 4 to 6 dB. One number for all of them: `GRUNT_DB` in `scripts/voice.gd`.
+
 ## v0.56 (Dec 22): The clones hum and grunt
 Casper: "lets go all with hummings and grunting for now, can you make that and implement it", and "The typewriting effect when they talk should also be able to do pauses as they would read, like pauses with commas, fullstops, etc".
 - **Everyone hums his lines**, Undertale style. A hum follows the words: its shape comes from each word's first letter, it falls to the end of a sentence, rises on a question, gets louder on a "!" or a word in CAPITALS and trails off on "...". "Ha!" is a laugh, "Hmm" a hum, "Argh" a grunt, and he sighs when the narration says he breathes out.

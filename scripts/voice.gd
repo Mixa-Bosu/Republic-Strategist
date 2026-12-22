@@ -21,7 +21,7 @@ const DIR := "res://assets/audio/voice/"
 const TABLE := "res://data/voices.json"
 const PREFS := "user://ui.cfg"
 const HUM_DB := -7.0
-const GRUNT_DB := -5.0
+const GRUNT_DB := -1.0          # (v0.56.1: -5 was lost under the battle music)
 const PLAIN := ["clone1", "clone2", "clone3", "clone4", "clone5"]
 ## Names the story scripts use for the same people.
 const ALIAS := {"soi": "tessek", "cider": "pike", "marker": "sully", "bell": "torque", "vulpes": "halves",
