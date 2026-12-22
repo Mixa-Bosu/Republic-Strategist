@@ -3,6 +3,11 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.68.3 (Dec 22): New gear for Uro, Looker and Bell
+- **Captain Uro** wears the sun visor and helmet comms, and an antenna on his shoulder.
+- **Lieutenant Looker** has the helmet antenna now, without visor or comms.
+- **Private Bell** carries a backpack in 77th colours.
+
 ## v0.68.2 (Dec 22): 116 free animations, ready to use
 Casper: "search for free animations we can use in the game to make things look even better". Nothing in the game plays them yet; the battles, the ship and the cutscenes pick theirs next.
 - **For battles** (`rescue`, 34): reloading a rifle or a pistol, being hit with the rifle still in both hands (standing, aiming, down on a knee), blown off his feet and getting up again, crawling, limping with the rifle, grabbing and dragging a wounded man, calling for help, kicking in a door, ladders, sliding, sneaking.

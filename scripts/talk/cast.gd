@@ -65,7 +65,8 @@ const CAST := {
 	"torque": {"name": "Private Bell", "short": "Pte Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
-		"kit": "77_trooper", "paint": "bell", "body": {},
+		# Casper (Dec 22): a backpack; he takes it off to sit down.
+		"kit": "77_trooper", "paint": "bell", "body": {"back": "pack"},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
@@ -125,17 +126,20 @@ const BUNK := {
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
 	"finch": {"name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
-	# Lt Looker (Casper, Dec 20): Hagen's officer look with helmet comms and
-	# his kama; no rangefinder, pauldron or strap.
+	# Lt Looker (Casper, Dec 20): Hagen's officer look with his kama, no
+	# pauldron or strap. Since Dec 22 he has the antenna, and Uro the sun
+	# visor and helmet comms ("lets make Uro have the visor and helmet comms
+	# and looker have the antenna").
 	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
-		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true, "hair": "hair_slick", "face": "fhair_goatee"}},
-	# Captain Uro: his sheet in gold and blue-grey, kama, rangefinder up, rank
-	# plate, no sun visor (Casper, Dec 22: "just ... the antenna and not the
-	# visor as well"). Casper (Dec 21, v0.53): a Captain, Minks's 2IC and
-	# Dawnbreaker Company's commander; Minks commands the 77th.
+		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "range": "up", "hair": "hair_slick", "face": "fhair_goatee"}},
+	# Captain Uro: his sheet in gold and blue-grey, kama, rank plate, sun
+	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
+	# never both), and the arm antenna Starrs used to have. Casper
+	# (Dec 21, v0.53): a Captain, Minks's 2IC and Dawnbreaker Company's
+	# commander; Minks commands the 77th.
 	"uro": {"name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
-		"body": {"kama": true, "range": "up", "plate": true}},
+		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
 	"halves": {"name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
 		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {}, "joins": "CT-4417"},
