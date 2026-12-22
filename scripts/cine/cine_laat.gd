@@ -383,22 +383,24 @@ const GRIP_RISE := 0.115     ## from the bar in the fist up to where the webbing
 ## under his left hand and puts his right hand on the edge of the door
 ## beside him.
 class DoorSeat extends Node3D:
-	## The aft door's leading edge, measured on the model (ztest/doorpts):
-	## a slab 9 cm thick whose end face is at z 1.885; it leans in as it
-	## rises, its inner face at x 1.30 at y -0.6 and 0.525 m further in for
-	## every metre up.
-	const EDGE_Z := 1.885
+	## The aft door's leading edge, measured on the model (ztest/doorpts,
+	## ztest/doorprof): a slab 9 cm thick whose end face is at z 1.883; it
+	## leans in as it rises, its inner face at x 1.30 at y -0.6 and 0.525 m
+	## further in for every metre up. The first 12 cm of the inner face are
+	## flat.
+	const EDGE_Z := 1.883
 	const EDGE_X := 1.30
 	const EDGE_Y := -0.6
 	const EDGE_LEAN := 0.525
-	const EDGE_THICK := 0.09
-	const HOLD_Y := -0.64          ## how high on the edge his hand is (about the top of his helmet)
-	const HOLD_TURN := 30.0        ## degrees his fingers are turned in from the line of the edge, to go round its inner corner
-	const HOLD_ELBOW := Vector3(-0.3, -0.5, 0.8)   ## his elbow: out in front of him, so the wrist bends less
-	const HOLD_GRIP := 0.55
+	const HOLD_Y := -0.70          ## how high on the door the middle of his palm is (about the top of his helmet)
+	const HOLD_IN := 0.025         ## how far aft of the door's edge the middle of his palm is: his thumb is clear of the edge
+	const HOLD_OFF := 0.004        ## his palm's skin off the face
+	const HOLD_TILT := 25.0        ## degrees his fingers lean aft of straight up the door, in line with his forearm
+	const HOLD_ELBOW := Vector3(-0.3, -0.5, 0.8)   ## his elbow: down and out in front of him
+	const HOLD_GRIP := 0.2         ## his fingers lie almost flat on the door
+	const HOLD_THUMB := 1.0        ## his thumb hooks round its edge
 	const LAP_ALONG := 0.42        ## how far down his thighs the rifle lies (0 hip, 1 knee)
-	const LAP_UP := 0.08           ## the rifle's middle above the thigh bones
-	const LAP_ROLL := 70.0         ## degrees it is rolled onto its side, its top to his belly
+	const LAP_UP := 0.115          ## the rifle's middle above the thigh bones: on top of his armour, not in it
 	const LAP_HAND := Vector3(0.03, 0.0, -0.16)    ## where his palm is on it, in the rifle's own space
 	const LAP_GRIP := 0.6
 	var ship: Node3D
@@ -412,16 +414,23 @@ class DoorSeat extends Node3D:
 			return
 		var S := ship.global_transform
 		var B := S.basis.orthonormalized()
-		# His right hand on the door's edge: the palm flat on its end face,
-		# the fingers up it and in, round the inner corner; thumb outside.
-		var up_edge := Vector3(-EDGE_LEAN, 1.0, 0.0).normalized()           # along the edge, upwards
-		var across := Vector3(1.0, EDGE_LEAN, 0.0).normalized()              # across its end face, outwards
-		var inner := EDGE_X - EDGE_LEAN * (HOLD_Y - EDGE_Y)
-		var at := Vector3(inner + EDGE_THICK * 0.5, HOLD_Y, EDGE_Z - 0.004)
-		var turn := deg_to_rad(HOLD_TURN)
-		var fingers := up_edge * cos(turn) - across * sin(turn)
-		rig.lay_hand("r", S * at, B * fingers, B * Vector3(0, 0, 1), HOLD_ELBOW, HOLD_GRIP)
-		# His rifle across his thighs, muzzle to his left, lying on its side.
+		# His right hand on the door beside him, the way a man holds a door
+		# frame: the palm forward on its inner face, the fingers up it, the
+		# thumb hooked round its edge. (v0.59.1. The palm used to be turned
+		# sideways onto the edge's end, which bent the wrist 56 degrees.
+		# Casper: "crooked in a weird way".)
+		var up_edge := Vector3(-EDGE_LEAN, 1.0, 0.0).normalized()           # up the door's face
+		var palm := Vector3(1.0, EDGE_LEAN, 0.0).normalized()                # out through the door, from its inner face
+		var corner := Vector3(EDGE_X - EDGE_LEAN * (HOLD_Y - EDGE_Y), HOLD_Y, EDGE_Z)   # the edge's inner corner at his hand's height
+		var tilt := deg_to_rad(HOLD_TILT)
+		var fingers := up_edge * cos(tilt) + Vector3(0.0, 0.0, 1.0) * sin(tilt)
+		var thumb_side := fingers.cross(palm).normalized()
+		var at := corner - thumb_side * HOLD_IN - palm * HOLD_OFF
+		rig.lay_hand("r", S * at, B * fingers, B * palm, HOLD_ELBOW, HOLD_GRIP, HOLD_THUMB)
+		# His rifle across his thighs, muzzle to his left, flat on its side
+		# with its top to his belly, so the grip lies along the top of his
+		# right thigh. (It was rolled 70 degrees and 3.5 cm lower. Casper:
+		# "the handle of his gun is inside his leg".)
 		var lh := rig.bone_pos("l_thigh")
 		var lk := rig.bone_pos("l_calf")
 		var rh := rig.bone_pos("r_thigh")
@@ -434,8 +443,7 @@ class DoorSeat extends Node3D:
 		var top := barrel.cross(fwd).normalized()                           # up off his thighs
 		if top.dot(B.y) < 0.0:
 			top = -top
-		var roll := deg_to_rad(LAP_ROLL)
-		var gb := Basis.looking_at(barrel, (top * cos(roll) - fwd * sin(roll)).normalized())
+		var gb := Basis.looking_at(barrel, -fwd)
 		var gt := Transform3D(gb, (lm + rm) * 0.5 + top * LAP_UP - gb * Vector3(0.0, 0.0, -0.02))
 		rig.gun_rest = rig.global_transform.affine_inverse() * gt
 		rig.gun_node().transform = rig.gun_rest

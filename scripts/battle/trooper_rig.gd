@@ -476,14 +476,15 @@ func reach_hand(s: String, target_world: Vector3, fingers_world := Vector3.UP, e
 ## to face along `palm_world` and the fingers lying along `fingers_world`:
 ## a hand on a door's edge, or on a rifle in his lap (v0.55). As reach_hand,
 ## for a rig that plays clips: call it after its AnimationPlayer has run.
-func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5) -> void:
+## `thumb_hook` (0 to 1): the thumb out of the palm, round an edge beside it.
+func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_world: Vector3, elbow_hint := Vector3.ZERO, grip := 0.5, thumb_hook := -1.0) -> void:
 	if _sk == null or not _side.has(s):
 		return
 	var to := point_world
 	for pass_i in 4:
 		_reach(s, to, fingers_world, elbow_hint, 0.0, palm_world)
 		to += point_world - palm_point(s)
-	_grip(s, grip)
+	_grip(s, grip, 0.0, thumb_hook)
 
 
 ## How far his lower foot is off the ground he stands on, as he is posed now
@@ -915,6 +916,7 @@ var _fingers := {}                # "r_mid1"... -> bone, for the fists
 var _fist_open := {}              # "l"/"r" -> {bone: rotation} as the model holds its fingers
 var _fist_shut := {}              # "l"/"r" -> {bone: rotation} closed round a grip
 var _index_chain := {}            # "l"/"r" -> the index finger's three bones
+var _thumb_hook := {}             # "l"/"r" -> {thumb bone: its rotation when hooked round an edge}
 
 
 ## The DC-15S, turned so its barrel runs along -Z, at a clone's size.
@@ -1084,6 +1086,21 @@ func _make_fists() -> void:
 				var pb := _bone_global(_sk.get_bone_parent(i)).basis.orthonormalized()
 				_sk.set_bone_pose_rotation(i, (pb.inverse() * (Basis(q) * g)).get_rotation_quaternion())
 				shut[i] = _sk.get_bone_pose_rotation(i)
+			# And hooked: straight out of the palm, to lie across the end of
+			# a door or a wall the palm is flat beside (v0.55.1).
+			for i in thumb:
+				_sk.set_bone_pose_rotation(i, open[i])
+			var hooked := {}
+			var hook_ways := [n * 0.85 + k * 0.25 - f * 0.2, n * 0.9 - k * 0.25 - f * 0.3, n * 0.7 - k * 0.6 - f * 0.3]
+			for j in 3:
+				var i: int = thumb[j]
+				var g := _bone_global(i).basis.orthonormalized()
+				var kid: Vector3 = (_bone_global(thumb[j + 1]).origin - _bone_global(i).origin).normalized() if j < 2 else g.x
+				var q := Quaternion(kid, (hook_ways[j] as Vector3).normalized())
+				var pb := _bone_global(_sk.get_bone_parent(i)).basis.orthonormalized()
+				_sk.set_bone_pose_rotation(i, (pb.inverse() * (Basis(q) * g)).get_rotation_quaternion())
+				hooked[i] = _sk.get_bone_pose_rotation(i)
+			_thumb_hook[s] = hooked
 		for chain in chains:
 			var bend := [62.0, 84.0, 58.0]
 			for j in 3:
@@ -1100,11 +1117,17 @@ func _make_fists() -> void:
 
 ## Close a hand round something: 0 = as the model holds it, 1 = a fist.
 ## `point` holds the index finger out of it (1 = straight), to press a button.
-func _grip(s: String, amount: float, point := 0.0) -> void:
+## `hook` (0 to 1) swings the thumb out of the palm instead of closing it
+## with the fingers: a hand flat on a door, its thumb round the door's edge.
+func _grip(s: String, amount: float, point := 0.0, hook := -1.0) -> void:
 	if not _fist_shut.has(s):
 		return
 	var index: Array = _index_chain.get(s, [])
+	var hooked: Dictionary = _thumb_hook.get(s, {})
 	for i in _fist_shut[s]:
+		if hook >= 0.0 and hooked.has(i):
+			_sk.set_bone_pose_rotation(i, (_fist_open[s][i] as Quaternion).slerp(hooked[i], clampf(hook, 0.0, 1.0)))
+			continue
 		var a := clampf(amount, 0.0, 1.0)
 		if point > 0.0 and index.has(i):
 			a *= 1.0 - clampf(point, 0.0, 1.0)

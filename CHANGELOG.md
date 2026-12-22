@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.59.1 (Dec 22): The man in the gunship's door, fixed
+Casper, on v0.55: "the hand holding the door is crooked in a weird way, and the handle of his gun is inside his leg, otherwise looks good".
+- **His door hand.** His palm was turned sideways onto the end of the door's edge with the forearm upright under it, which bent the wrist 56 degrees. He now holds the door the way a man holds a door frame: palm forward on the door's inner face, fingers up it, thumb hooked across the edge, forearm in line (wrist bend 12 degrees). From outside you see his arm go up to the door and his thumb round its edge; his fingers are behind the door.
+- **His rifle.** It lay rolled part way over, so the grip pointed down into his right thigh. It now lies flat on its side, 3.5 cm higher, with the grip along the top of his thigh.
+- Hands can now hook a thumb round an edge on its own, while the fingers stay flat (`lay_hand`'s `thumb_hook`).
+
 ## v0.59 (Dec 22): Blue hologram glass, and every menu in its room (first half)
 Casper: "complete UI overhaul", "you can only access the armoury in the armoury area, and the dock in the hangar or something", and his pick of the three looks: blue hologram glass.
 - **One look for everything:** tilted panes of blue glass with fine scan lines, thin line icons, a new narrow font (Saira Condensed) and normal capitals instead of shouting. Amber means one thing only: you picked it, or it needs you.
