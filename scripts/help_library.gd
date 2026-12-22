@@ -168,7 +168,7 @@ const TOPICS := [
 		"A ship that reaches the edge of an enemy system stops and waits for you. It flashes gold and blue on the map. Click it and the [b]orders menu[/b] opens: the ship won't move on until you pick one. Keys 1 to 4 pick, Esc is Wait.",
 		"[b]Pass through[/b]: keep going to where you were headed. Hostile space is slow, and ships carrying upgrades or cargo may be stopped and searched. Only works when the route goes past this world.",
 		"[b]Scout[/b]: one small ship (Mixoo, frigate, shuttle or dropship) flies low and watches. Intel builds up the longer it stays, and so does the chance it gets spotted. See Scouting and intel.",
-		"[b]Siege[/b]: take the world. Stage 1 is a slow space battle on the war's clock against their warships (hours of war, longer with big fleets). Stage 2: land your detachments by LAAT, one at a time, for the ground battle. Stage 3: they counter-attack, space first then ground. Lose both and you're pushed back.",
+		"[b]Siege[/b]: take the world. Stage 1 is a space battle against their warships, a few minutes long. Stage 2: land your detachments by LAAT, one at a time, for the ground battle. Stage 3: they counter-attack, space first then ground. Lose both and you're pushed back.",
 		"[b]Wait[/b]: the ship holds quietly at the system edge and Commander Minks confirms over the radio. It stops flashing and asking; click it any time and press Give orders. A waiting ship can still be found by the enemy, so don't leave it there forever.",
 	]],
 	["Scouting and intel", "Finding out what's there", [
@@ -179,7 +179,9 @@ const TOPICS := [
 		"You always know what's on your own worlds, wherever your troops have landed, and the warships of any world where one of your ships is sitting or fighting.",
 	]],
 	["Space battles", "Ships, orders, escape pods", [
-		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or her row in the fleet list, left) to pick her: her orders sit under the list and her abilities along the bottom, keys 1 to 9.",
+		"Space battles run on the war's clock. They carry on while you watch the map, walk about the ship or talk to the crew: leave one with Esc, your captains take over, and Sgt Hunker calls you back to the holotable when it's done.",
+		"A battle is over in [b]15 minutes at the very most[/b], pauses aside. One that runs long speeds up by itself, and then the side that is losing breaks off.",
+		"Click a ship (or her row in the fleet list, left) to pick her: her orders sit under the list and her abilities along the bottom, keys 1 to 9.",
 		"[b]Camera[/b]: hold the right mouse button and drag to look all the way round, over or under the fight. The wheel zooms, WASD or the middle button slides along, Q and E turn. Home goes back to the start.",
 		"[b]Up close[/b]: double-click any ship to circle her (F or WASD lets go). C starts a film camera that cuts between the best of the fight on its own; any click ends it. H hides everything but the battle.",
 		"[b]Orders[/b]: a short right-click sends the selected ships there, or at the enemy you click. It works on the radar too.",
@@ -190,13 +192,14 @@ const TOPICS := [
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],
 	["Fighter squadrons", "Flight decks, supplies, bombers", [
-		"Venators (and command ships) carry fighters. Select the carrier in a space battle and the [b]flight deck[/b] opens on the right. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
+		"Venators (and command ships) carry fighters, but their hangars start [b]empty[/b]. Unlock each type with Pte Vale, under Flight ops: V-19 Torrents and ARC-170s first, then V-wings and Y-wings.",
+		"Select the carrier in a space battle and the [b]flight deck[/b] opens on the right. Pick a squadron: it costs [b]supplies[/b], the deck crews ready it for a few minutes, then it launches as one group you command like any ship.",
 		"[b]V-19 Torrents[/b] are cheap and quick to ready. [b]V-wings[/b] are the best dogfighters. [b]ARC-170s[/b] do a bit of everything. [b]Y-wing bombers[/b] wreck big ships and hardpoints, but need a Bomber bay and an escort.",
 		"Every craft shot down disappears from the group and from its row of pips. Big guns can hardly track fighters: gunboats, flak and other fighters are what kill them.",
 		"[b]Return to hangar[/b] brings a squadron home to be repaired and topped up. Replacement craft cost supplies. Right-click one of your ships with a squadron selected to [b]escort[/b] it.",
 		"A squadron that never launched is refunded in full. Squadrons that survive a won battle give half their supplies back. If the carrier's hangar hardpoint is destroyed, nothing more launches from her.",
 		"With Auto on (or while you're not watching) your flight officers choose squadrons themselves, inside the supply budget you set on the flight deck: 0, 30, 60 or 120 a battle.",
-		"[b]Dedicated squadron[/b]: every Venator and command ship has her own named squadron. It launches free at the start of each battle, keeps its name, and earns ranks (Green, Blooded, Veteran, Ace) that make it hit harder and last longer. Choose what it flies on the ship's own page, under Fighters.",
+		"[b]Dedicated squadron[/b]: once you have a fighter unlocked, every Venator and command ship has her own named squadron. It launches free at the start of each battle, keeps its name, and earns ranks (Green, Blooded, Veteran, Ace) that make it hit harder and last longer. Choose what it flies on the ship's own page, under Fighters.",
 		"[b]Your own pilots[/b] (optional): clones with the Pilot role in your tracker can be assigned to the dedicated squadron of the ship they're aboard. A full roster adds up to +25%, and they earn XP for flying. The ground rule applies: a pilot who is shot down is wounded the first time, and can be killed after that (15% in a win, 35% in a loss, halved with a med bay aboard).",
 	]],
 	["Enemy admirals", "Named flagships and what they do", [

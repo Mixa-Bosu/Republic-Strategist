@@ -24,7 +24,7 @@ const ICON := {"dock": "helmet", "infirmary": "med", "factory": "wrench", "ionca
 const SHORT := {
 	"dock": "Clones from your tracker land here, one every 3 turns.",
 	"infirmary": "Heals 3 wounded men at a time.",
-	"factory": "Builds ARC-170 fighters, and bigger ships when you order one.",
+	"factory": "Builds bigger ships, and ARC-170s once you've unlocked them.",
 	"ioncannon": "Stuns an attacking warship every four minutes.",
 	"lab": "Vale's research runs 25% faster.",
 	"sat": "Three satellites that shoot down fighters.",
@@ -34,7 +34,7 @@ const SHORT := {
 	"comsat": "Your ships here do 15% more damage.",
 	"shuttle": "Small, fast and hard to spot. Good for scouting.",
 	"dropship": "Carries 16. Picks up escape pods in battle.",
-	"venator": "Carries 40, heavy guns, three fighter squadrons.",
+	"venator": "Carries 40, heavy guns, room for three fighter squadrons.",
 	"command": "The toughest hull. Sharpens the whole fleet's aim.",
 }
 const LEFT := 300.0
@@ -432,7 +432,8 @@ func _pad_row(s: Dictionary, i: int) -> Dictionary:
 				row["warn"] = true
 		"factory":
 			var job: Dictionary = s.get("job", {})
-			row.sub = "%s in %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())] if not job.is_empty() else "%d of %d ARC-170s built" % [int(s.get("built", 0)), Game.FACTORY_MAX]
+			row.sub = "%s in %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())] if not job.is_empty() \
+				else ("%d of %d ARC-170s built" % [int(s.get("built", 0)), Game.FACTORY_MAX] if Game.lab.flies("arc170") else "No ARC-170 plans yet")
 		"lab":
 			var act: Dictionary = Game.lab.active()
 			row.sub = "No project running" if act.is_empty() else String(Research.NODES[act.id].name)
@@ -613,7 +614,10 @@ func _more_infirmary(s: Dictionary) -> void:
 
 func _more_factory(s: Dictionary) -> void:
 	var built := int(s.get("built", 0))
-	_line("fighter", "%d of %d ARC-170s" % [built, Game.FACTORY_MAX] + ("" if built >= Game.FACTORY_MAX else ", next in %s" % _turns((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)))
+	if not Game.lab.flies("arc170"):
+		_line("flask", "No ARC-170 plans yet: ask Pte Vale", UITheme.MUTED)
+	else:
+		_line("fighter", "%d of %d ARC-170s" % [built, Game.FACTORY_MAX] + ("" if built >= Game.FACTORY_MAX else ", next in %s" % _turns((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)))
 	var job: Dictionary = s.get("job", {})
 	if not job.is_empty():
 		_line("wrench", "%s, ready in %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())], UITheme.GOLD)

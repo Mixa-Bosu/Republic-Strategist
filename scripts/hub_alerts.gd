@@ -16,6 +16,10 @@ static func list(room_of: Callable) -> Array:
 	var key: String = CallPanel.waiting_key()
 	if key != "":
 		out.append(_one("call", "cockpit", "Hunker needs a decision", CallPanel.clock(CallPanel.seconds_left(key)), true))
+	if Game.reports_waiting > 0:
+		out.append(_one("report", "war", "Hunker has your battle report", "", false))
+	if String(Prologue.state().get("due", "")) == "attack":
+		out.append(_one("report", "war", "Their fleet is here", "", false))
 	var adrift: Array = Game.derelicts()
 	if not adrift.is_empty():
 		out.append(_one("prize", "cockpit", "A crippled ship is adrift" if adrift.size() == 1 else "%d crippled ships are adrift" % adrift.size(),

@@ -131,6 +131,10 @@ func _ready() -> void:
 
 	space_view = preload("res://scripts/space/space_view.gd").new()
 	space_view.closed.connect(_close_space)
+	# Hunker's "go and see the crew": back in the war room, on your feet.
+	space_view.leave_requested.connect(func():
+		space_view.close()
+		room.leave_table())
 	add_child(space_view)
 
 	ship_view = preload("res://scripts/ship_view.gd").new()
@@ -220,9 +224,10 @@ func _ready() -> void:
 		Game.auto_pause("a crippled ship is adrift, waiting to be boarded.")
 		# Pops up over the command room, or as soon as you leave the space
 		# battle you were watching; otherwise the Prizes button waits.
-		if room.visible and not room.covered.call() and not space_view.is_open():
+		# On foot, it's part of what Hunker calls you back to the table for.
+		if room.visible and not room.covered.call() and not space_view.is_open() and not room.is_walking():
 			prizes.open()
-		elif space_view.is_open():
+		else:
 			_prize_fresh = true)
 	# The orbit over a landing is lost: a ground fight on screen is broken off.
 	Game.relief_lost.connect(func(pid: String):
@@ -243,7 +248,8 @@ func _ready() -> void:
 	_ui.add_child(promotion)
 	Game.space_ended.connect(func(k: String):
 		if not (space_view.is_open() and space_view.key == k):
-			_reports.append(Game.space_results[k].report))
+			_reports.append(Game.space_results[k].report)
+			Game.reports_waiting = _reports.size())
 
 	story_view = preload("res://scripts/talk/story_view.gd").new()
 	story_view.hide()
@@ -292,6 +298,7 @@ func _ready() -> void:
 	# The war's clock only runs while the map or a space battle is on screen
 	# with nothing over it (v0.48; Casper: "not real time").
 	Game.screen_blocked = _clock_blocked
+	Game.fight_blocked = _fight_blocked
 	Game.message.connect(func(t: String):
 		if t.begins_with("⏸") and space_view.is_open():
 			space_view._toast(t))
@@ -503,6 +510,25 @@ func _clock_blocked() -> bool:
 		return false
 	if room.visible:
 		return room.covered.call()
+	return true
+
+
+## Space battles wait for less than the war does: they carry on behind a
+## conversation or a screen of the ship (Hunker's "talk to the guys, or check
+## out some stuff on the ship").
+func _fight_blocked() -> bool:
+	if not _clock_blocked():
+		return false
+	if _title.visible or vn.visible or battle.visible or space_view.is_open():
+		return true
+	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, dev_menu]:
+		if c != null and is_instance_valid(c) and c.visible:
+			return true
+	if _warm != null and _warm.busy:
+		return true
+	for c in [room, army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, help_library, brig]:
+		if c != null and is_instance_valid(c) and c.visible:
+			return false
 	return true
 
 
@@ -948,8 +974,10 @@ func _close_space() -> void:
 	Sfx.music("music_hub")
 	room.visible = true
 	room.make_camera_current()
+	if space_view.mode == "battle" and Prologue.step() != "setup":
+		room._table_now()   # "Esc  Holotable" means the holotable, wherever you took the battle from
 	room.refresh()
-	if _prize_fresh:
+	if _prize_fresh and _reports.is_empty():
 		_prize_fresh = false
 		prizes.open()
 
@@ -1179,9 +1207,30 @@ func _report_next() -> bool:
 		return false
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
 		return false
+	if room.is_walking():
+		var card: Dictionary = _reports[0]
+		_call_to_table("report", "That's that, sir! Sky's ours. Come back to the holotable and I'll show you how it went." if card.won
+			else "It's over, sir, and not how I'd have liked. Come back to the holotable and I'll show you.")
+		return false
+	_called = ""
 	Game.auto_pause()
 	report.open(_reports.pop_front())
+	Game.reports_waiting = _reports.size()
 	return true
+
+
+## Hunker on the comm, once: something is waiting for you at the holotable
+## (Casper: "get called back over to the table to progress the mission once
+## done"). It's on the objective line too until you go (HubAlerts).
+var _called := ""
+
+
+func _call_to_table(why: String, line: String) -> void:
+	if _called == why:
+		return
+	_called = why
+	Game.speak.emit("hunker", line, "on the comm")
+	room.refresh()
 
 
 ## Show the next crew line waiting, if the hub is free. True if it did.
@@ -1203,6 +1252,15 @@ func _prologue_poll() -> void:
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return
+	if not _reports.is_empty():
+		return   # the story waits till you've heard how the battle went
+	if _prize_fresh:
+		_prize_fresh = false
+		prizes.open()
+		return
+	if String(Prologue.state().get("due", "")) == "attack" and room.is_walking():
+		_call_to_table("attack", "They're here, sir! The whole fleet. Get back to the holotable!")
 		return
 	if not Prologue.active():
 		_chip_poll()
@@ -1227,6 +1285,7 @@ func _prologue_poll() -> void:
 				Game.queue_save()
 				_enter_room(false))
 		"attack":
+			_called = ""
 			var key := Prologue.start_defence()
 			if key != "":
 				_open_space(key)
@@ -1353,6 +1412,9 @@ func _ask_no_tracker() -> void:
 
 func _show_title() -> void:
 	_reports.clear()
+	Game.reports_waiting = 0
+	_called = ""
+	_prize_fresh = false
 	report.hide()
 	promotion.hide()
 	Sfx.scene_music("title", "music_menu")

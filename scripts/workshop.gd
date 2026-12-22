@@ -13,6 +13,7 @@ extends RefCounted
 ##   done{project: true}  bought{project: how}  known{fitting id: true}
 ##   active{id, started, ends, credits, supplies}
 ##   fittings = true once the save is on the v0.64 rules (Fittings.migrate)
+##   fighters = true once it is on the v0.101 rules (sync_fighters)
 
 var g   # the Game autoload
 
@@ -23,7 +24,7 @@ func _init(game) -> void:
 
 
 static func fresh() -> Dictionary:
-	return {"done": {}, "bought": {}, "known": {}, "active": {}, "fittings": true}
+	return {"done": {}, "bought": {}, "known": {}, "active": {}, "fittings": true, "fighters": true}
 
 
 func _s() -> Dictionary:
@@ -51,6 +52,28 @@ func has_perk(perk: String) -> bool:
 		if Research.NODES.get(id, {}).get("perk", "") == perk:
 			return true
 	return false
+
+
+## Can your carriers fly this kind of squadron yet? The hangars start empty:
+## every type is a project of Pte Vale's.
+func flies(kind: String) -> bool:
+	return has_perk("fly_" + kind)
+
+
+## A war from before the fighters had to be unlocked keeps the ones it had. One
+## that is still in its opening starts with none, like a new one.
+func sync_fighters() -> void:
+	var s := _s()
+	if s.get("fighters", false):
+		return
+	s.fighters = true
+	if Prologue.active() or g.phase != "campaign":
+		return
+	for id in Research.NODES:
+		if String(Research.NODES[id].get("perk", "")).begins_with("fly_"):
+			s.done[id] = true
+			for mid in Research.NODES[id].gives:
+				s.known[mid] = true
 
 
 ## Working Research Stations on your worlds.
@@ -150,7 +173,7 @@ func _finish_research() -> void:
 	for mid in n.gives:
 		s.known[mid] = true
 	var got := ""
-	if not n.gives.is_empty():
+	if not n.gives.is_empty() and not n.has("perk"):
 		got = "Every ship can fit it now."
 	else:
 		got = "%s." % Research.PERKS.get(n.get("perk", ""), n.about)

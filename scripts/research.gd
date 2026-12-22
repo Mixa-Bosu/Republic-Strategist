@@ -15,7 +15,7 @@ extends RefCounted
 const BRANCHES := {
 	"weapons": {"name": "Weapons", "icon": "guns", "about": "Better levels of every weapon."},
 	"defence": {"name": "Defence", "icon": "shields", "about": "Better levels of every defence."},
-	"flight": {"name": "Flight ops", "icon": "launch", "about": "Bigger flight decks and better deck crews."},
+	"flight": {"name": "Flight ops", "icon": "launch", "about": "The fighters your carriers can fly, bigger flight decks and better deck crews."},
 	"systems": {"name": "Systems", "icon": "scan", "about": "Things that help every ship, and salvage."},
 	"orbital": {"name": "Orbital", "icon": "orbit", "about": "Defence platforms for your worlds, and ion shielding for your ships."},
 }
@@ -66,6 +66,17 @@ const NODES := {
 		"needs": ["f_crews"], "gives": [], "perk": "sar", "about": "Downed pilots are picked up: replacement craft cost half the supplies."},
 	"f_aces": {"name": "Ace instructors", "branch": "flight", "tier": 3, "row": 1, "hours": 8.0, "credits": 560, "supplies": 50,
 		"needs": ["f_sar"], "gives": [], "perk": "aces", "about": "Dedicated squadrons earn experience half as fast again."},
+	# Which fighters a carrier can fly (Casper, Dec 22: "you have to unlock the
+	# other ships, including the arc-170 ... so the ship starts off with
+	# nothing"). Workshop.flies() reads the perk.
+	"f_v19": {"name": "V-19 Torrents", "branch": "flight", "tier": 1, "row": 2, "hours": 1.0, "credits": 120, "supplies": 10,
+		"needs": [], "gives": [], "perk": "fly_v19", "about": "Your carriers can fly V-19 Torrents: six cheap interceptors, quick to ready."},
+	"f_vwing": {"name": "V-wings", "branch": "flight", "tier": 2, "row": 2, "hours": 3.0, "credits": 260, "supplies": 24,
+		"needs": ["f_v19"], "gives": [], "perk": "fly_vwing", "about": "Your carriers can fly V-wings: eight very fast dogfighters."},
+	"f_arc": {"name": "ARC-170s", "branch": "flight", "tier": 1, "row": 3, "hours": 1.5, "credits": 200, "supplies": 16,
+		"needs": [], "gives": [], "perk": "fly_arc170", "about": "Your carriers can fly ARC-170s, tough all-rounders, and your Ship Factories build them."},
+	"f_ywing": {"name": "Y-wing bombers", "branch": "flight", "tier": 2, "row": 3, "hours": 4.0, "credits": 320, "supplies": 30,
+		"needs": ["f_arc"], "gives": ["bomber_bay"], "perk": "fly_ywing", "about": "Opens the bomber bay: a carrier that has one can fly Y-wings, and they wreck big ships."},
 	# ---- systems
 	"s_power": {"name": "Power routing", "branch": "systems", "tier": 1, "row": 0, "hours": 2.0, "credits": 180, "supplies": 15,
 		"needs": [], "gives": [], "perk": "power_routing", "about": "Every ship's shields recharge 15% faster."},
@@ -97,6 +108,10 @@ const NODES := {
 }
 
 const PERKS := {
+	"fly_v19": "Every carrier can fly V-19 Torrents",
+	"fly_vwing": "Every carrier can fly V-wings",
+	"fly_arc170": "Every carrier can fly ARC-170s",
+	"fly_ywing": "Every carrier with a bomber bay can fly Y-wings",
 	"deck_crews": "Squadrons readied 15% faster",
 	"sar": "Replacement craft cost half",
 	"aces": "Dedicated squadrons learn 50% faster",
@@ -124,6 +139,14 @@ static func perk_project(perk: String) -> String:
 		if NODES[id].get("perk", "") == perk:
 			return NODES[id].name
 	return perk
+
+
+## The project that lets your carriers fly this kind of squadron.
+static func fighter_project(kind: String) -> String:
+	for id in NODES:
+		if NODES[id].get("perk", "") == "fly_" + kind:
+			return id
+	return ""
 
 
 static func node(id: String) -> Dictionary:

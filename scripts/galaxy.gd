@@ -162,7 +162,7 @@ const MODULES := {
 		"fx": {"anti_fighter": 2.5}, "about": "Guns that can track fighters: 2.5x damage to squadrons."},
 	"flak_2": {"name": "Level 2 flak guns", "slot": "off", "tier": 2, "cost": 400, "icon": "flak",
 		"fx": {"anti_fighter": 4.0}, "about": "4x damage to squadrons."},
-	"bomber_bay": {"name": "Bomber bay", "slot": "off", "tier": 1, "cost": 320, "start": true, "carrier": true,
+	"bomber_bay": {"name": "Bomber bay", "slot": "off", "tier": 1, "cost": 320, "carrier": true,
 		"fx": {}, "about": "Torpedo magazines and loading crews: this carrier can ready Y-wing bomber squadrons."},
 	"flight_deck": {"name": "Bigger flight deck", "slot": "off", "tier": 2, "cost": 380, "carrier": true,
 		"fx": {}, "about": "One more squadron in space at a time, and squadrons are readied 25% faster."},

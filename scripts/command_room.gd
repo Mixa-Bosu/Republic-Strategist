@@ -2846,7 +2846,7 @@ func _planet_panel() -> void:
 
 	if Game.battles.has(selected_planet):
 		var bt: Dictionary = Game.battles[selected_planet]
-		_army_list.add_child(UITheme.call_to(_act_button("fighter", "Space battle, %s left" % GS.duration_text(Game.space.time_left(bt)), func(): space_requested.emit(selected_planet))))
+		_army_list.add_child(UITheme.call_to(_act_button("fighter", "Space battle, %s" % Game.space.left_text(bt).to_lower(), func(): space_requested.emit(selected_planet))))
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and (not opening or Prologue.step() in ["dig_in", "defend"]):
 		_army_list.add_child(_act_button("shield", "Defence plan", func(): defence_requested.emit(selected_planet),
 			"Place your ships, pick a formation and how each one fights if this world is attacked."))
@@ -2970,7 +2970,7 @@ func _refresh_mission() -> void:
 		var act := String(o.act)
 		if act == "":
 			continue
-		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "prizes": "Prizes", "defence_plan": "Plan",
+		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
 			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else "Go")
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
@@ -2993,6 +2993,9 @@ func _mission_act(act: String) -> void:
 			Game.next_turn()
 		"watch":
 			space_requested.emit(Game.HOME)
+		"platform":
+			if Prologue.start_platform() != "":
+				space_requested.emit(Game.HOME)
 		"prizes":
 			prize_requested.emit()
 		"defence_plan":
@@ -3795,7 +3798,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 		var tier := Game.defence_tier(pid)
 		if tier != "" and p.owner == Game.CIS:
 			var ti: Dictionary = DefenceTiers.info(tier)
-			var tl := UITheme.label("▲ %s  ·  space battle %s" % [ti.name, ti.length], 14, ti.col)
+			var tl := UITheme.label("▲ %s, a fight of %s" % [ti.name, ti.length], 14, ti.col)
 			tl.set_meta("help", "%s\n%s" % [ti.about, Game.tier_reason(pid)])
 			tl.mouse_filter = Control.MOUSE_FILTER_PASS
 			_army_list.add_child(tl)

@@ -344,6 +344,8 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 				shot += gone
 			continue
 		if float(st.get("speed", 0.0)) <= 0.0:
+			if u.has("ship_slot") and u.hull <= 0.0:
+				beaten += 1    # (their gun platform over Anaxes was all there was)
 			continue       # (platforms and mines)
 		if not mine:
 			beaten += 1 if u.hull <= 0.0 or u.get("crippled", false) or u.get("disabled", false) else 0
@@ -376,13 +378,15 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 	var next := ""
 	if b.get("test", false):
 		next = "A test battle. Nothing is kept."
+	elif String(b.get("lesson", "")) == "platform":
+		next = "The sky over Anaxes is ours." if result.won else "The platform is still up there."
 	elif b.kind == "siege":
 		next = "The sky is ours. Now land your troops." if result.won else "The survivors are falling back for repairs."
 	elif b.kind == "defence":
 		next = "They're running." if result.won else "Their troops are landing."
 	var place := String(b.label).trim_prefix("Test · ")
 	return {"won": result.won, "title": ("Space battle won over %s" if result.won else "Space battle lost over %s") % place if b.kind != "pirate" else ("Pirates driven off" if result.won else "The pirates won"),
-		"sub": "Fought for %s" % GS.duration_text(maxf(60.0, float(b.last) - float(b.started))),
+		"sub": "Fought for %s" % GS.duration_text(maxf(60.0, float(b.get("real", 0.0)) if b.has("real") else float(b.last) - float(b.started))),
 		"stats": [[beaten, "Ships beaten", UITheme.TEXT], [lost, "Ships lost", UITheme.ACCENT if lost > 0 else UITheme.MUTED],
 			[shot, "Fighters shot down", UITheme.TEXT], [craft, "Fighters lost", UITheme.ACCENT if craft > 0 else UITheme.MUTED]],
 		"rows": rows, "gains": gains, "next": next, "say": Debrief.space(String(b.kind), result.won, rows) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}

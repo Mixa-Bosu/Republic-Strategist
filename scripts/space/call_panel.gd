@@ -109,7 +109,7 @@ static func seconds_left(k: String) -> float:
 	var b: Dictionary = Game.battles.get(k, {})
 	if not b.has("call"):
 		return 0.0
-	return maxf(0.0, float(b.call.until) - float(b.last))
+	return maxf(0.0, float(b.call.until) - float(b.last)) / maxf(1.0, Game.space.pace_of(b))
 
 
 static func clock(sec: float) -> String:
@@ -287,7 +287,7 @@ func _tick() -> void:
 		return
 	var left := seconds_left(key)
 	_sub.text = "%s  ·  answer in %s, or he takes the safe choice" % [String(HK.shown(b.call).title), clock(left)]
-	_sub.add_theme_color_override("font_color", Color("ff8a80") if left < 120.0 else UITheme.MUTED)
+	_sub.add_theme_color_override("font_color", Color("ff8a80") if left < 15.0 else UITheme.MUTED)
 
 
 func _process(delta: float) -> void:

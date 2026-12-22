@@ -58,7 +58,7 @@ const RESUPPLY_CREDITS := 150
 const RUNNER_TURNS := 3
 const RETALIATE_TURNS := 4
 ## What they send: heavier than the blockade.
-const RETALIATION := ["recusant", "munificent", "vulture", "vulture"]
+const RETALIATION := ["recusant", "munificent", "vulture"]
 ## The space tutorial runs this much faster than the war's clock (Casper,
 ## Dec 18: "lets let the space battle take only about 5 minutes"). With AUTO
 ## on, the fight is about 45 minutes of game time, so 10x is four and a half
@@ -251,6 +251,9 @@ static func sync_paint() -> void:
 static func start_space() -> String:
 	if Game.battles.has(HOME):
 		return HOME
+	if platform_left():
+		state().step = "board"   # (the lesson is behind you already)
+		return start_platform()
 	var a := _blockade()
 	if a.is_empty():
 		var ships := []
@@ -268,6 +271,7 @@ static func start_space() -> String:
 	b.no_relief = true
 	b.speed = SPACE_SPEED
 	b.seen = Game.play_secs
+	Game.space.lend_fighters(b)
 	Game.space._log(b, "Sgt Hunker: \"Steadfast, Mixoo-1, weapons free. Let's take back our sky!\"")
 	state().step = "space"
 	Game.changed.emit()
@@ -281,15 +285,58 @@ static func _blockade() -> Dictionary:
 	return {}
 
 
+## Their ships still over Anaxes (their gun platform doesn't count: it can't
+## run, so it is still up there when the lesson is won).
+static func _blockade_ships() -> int:
+	return _blockade().get("ships", []).filter(func(e): return not Game.space.is_station(e.kind)).size()
+
+
+## Their gun platform is up there on its own.
+static func platform_left() -> bool:
+	return not _blockade().is_empty() and _blockade_ships() == 0
+
+
+## Knocking it out: a fight at the war's own pace, with little to steer
+## (Casper: "the one that is not sped up, where you are attacking the gun
+## platform"). Hunker says to go and see the crew meanwhile (HunkerTips) and
+## calls you back to the table when it is done. Returns the battle key.
+static func start_platform() -> String:
+	if Game.battles.has(HOME) or not platform_left():
+		return HOME if Game.battles.has(HOME) else ""
+	for r in Game.armies_at(HOME, Game.REPUBLIC):
+		if r.get("ship", "") != "":
+			r.path = []
+	var b: Dictionary = Game.space.start_at(HOME, "siege")
+	_platform_rules(b)
+	Game.space._log(b, "Sgt Hunker: \"That platform can't run, sir. Let's go and switch it off.\"")
+	Game.changed.emit()
+	return HOME
+
+
+static func _platform_rules(b: Dictionary) -> void:
+	b.lesson = "platform"
+	b.goals = {}             # nothing to win but the platform itself
+	b.intro_seen = true      # (your ships are up there already: no arrival to show)
+	b.floor = SPACE_FLOOR
+	b.no_calls = true
+	b.no_relief = true
+
+
 ## Every second while the opening runs (Game._process): moves it on.
 static func tick() -> void:
 	var s := state()
+	if Game.battles.has(HOME) and platform_left() and not Game.battles[HOME].has("lesson") and not Game.battles[HOME].get("tutorial", false):
+		_platform_rules(Game.battles[HOME])   # (a save from before this was a mission)
 	match step():
 		"runner":
 			if Game._now() >= float(s.get("runner_at", 0.0)):
 				_set_due("runner")
 		"dig_in":
-			if Game._now() >= float(s.get("attack_at", 0.0)):
+			if Game.battles.has(HOME):
+				# Still busy up there (their gun platform): they come a turn
+				# after that is over, never on top of it.
+				s.attack_at = maxf(float(s.get("attack_at", 0.0)), Game._now() + Game.TICK_SECONDS)
+			elif Game._now() >= float(s.get("attack_at", 0.0)):
 				_set_due("attack")
 		"defend":
 			if Game.battles.has(HOME):
@@ -310,13 +357,11 @@ static func tick() -> void:
 		"space":
 			if Game.battles.has(HOME):
 				return
-			if not Game.derelicts(HOME).is_empty():
+			if _blockade_ships() == 0:
 				for d in Game.derelicts(HOME):
 					d.garrison = minf(float(d.get("garrison", 1.0)), PRIZE_GARRISON)
 				s.step = "board"
 				Game.changed.emit()
-			elif _blockade().is_empty():
-				_set_due("noticed")
 			else:
 				# Somehow they held on (can't really happen: your ships can't
 				# go under SPACE_FLOOR). Patch up and go again.
@@ -324,7 +369,7 @@ static func tick() -> void:
 				Game.speak.emit("hunker", "We got knocked about, sir. Patch up and we go again.", "on the comm")
 				Game.changed.emit()
 		"board":
-			if Game.derelicts(HOME).is_empty():
+			if Game.derelicts(HOME).is_empty() and _blockade().is_empty() and not Game.battles.has(HOME):
 				_set_due("noticed")
 
 
@@ -434,7 +479,14 @@ static func _retaliation() -> Dictionary:
 ## battle key.
 static func start_defence() -> String:
 	if Game.battles.has(HOME):
-		return HOME
+		if step() == "defend":
+			return HOME
+		state().attack_at = Game._now() + Game.TICK_SECONDS   # one fight at a time
+		return ""
+	# Nobody went for their gun platform: the shipyard's batteries did.
+	if platform_left():
+		Game.armies.erase(_blockade())
+		Game._log("The batteries over Anaxes have finished off the droids' gun platform.")
 	var a := _retaliation()
 	if a.is_empty():
 		dig_in()
@@ -519,7 +571,8 @@ static func stay_say() -> Array:
 
 
 ## The first mission's checklist in the hub: [{text, done, act}] where act
-## is "" or one of talk_rook, talk_chime, talk_hunker, open_home, watch, prizes.
+## is "" or one of talk_rook, talk_chime, talk_hunker, open_home, watch,
+## platform, prizes.
 static func objectives() -> Array:
 	var s := state()
 	var st := step()
@@ -540,7 +593,12 @@ static func objectives() -> Array:
 			{"text": "Build a defence in Anaxes' orbit: open Anaxes and pick satellites or a minefield", "done": orbit_built(), "act": "open_home"},
 			{"text": "Look over Anaxes' defence plan: formation and where each ship waits", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
 		]
-		if st == "dig_in":
+		if _platform_goal():
+			d.append({"text": "Knock out their gun platform", "done": false, "act": "platform"})
+		if st == "dig_in" and Game.battles.has(HOME):
+			# (It waits until the fight for the platform is over: tick().)
+			d.append({"text": "The fleet from %s is on its way" % where, "done": false, "act": ""})
+		elif st == "dig_in":
 			var left := turns_until(float(s.get("attack_at", 0.0)))
 			d.append({"text": "The fleet from %s arrives in %s" % [where, left], "done": false, "act": "next_turn", "wait": left})
 		else:
@@ -563,8 +621,16 @@ static func objectives() -> Array:
 	out.append({"text": "Board the Mixoo-1 with Sgt Hunker, meet the Steadfast and take back the sky", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
 
 	if st == "board":
-		out.append({"text": "Board the crippled frigate (or have her stripped)", "done": false, "act": "prizes"})
+		if not Game.derelicts(HOME).is_empty():
+			out.append({"text": "Board the crippled frigate (or have her stripped)", "done": false, "act": "prizes"})
+		if _platform_goal():
+			out.append({"text": "Knock out their gun platform", "done": false, "act": "platform"})
 	return out
+
+
+## Their platform is still up, or the fight for it is on.
+static func _platform_goal() -> bool:
+	return platform_left() or (Game.battles.has(HOME) and String(Game.battles[HOME].get("lesson", "")) == "platform")
 
 
 static func title() -> String:

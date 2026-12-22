@@ -29,7 +29,7 @@ const INFIRMARY_MINUTES := 20.0  # minutes on the war's clock to patch up one wo
 const BUILDINGS := {
 	"dock": {"name": "Republic Dock", "cost": 200, "about": "Troopers you add in your clone army tracker ship in here, one every 3 turns."},
 	"infirmary": {"name": "Infirmary", "cost": 150, "about": "Heals up to 3 wounded troopers at once (5 when upgraded), %d minutes each." % INFIRMARY_MINUTES},
-	"factory": {"name": "Ship Factory", "cost": 300, "about": "Builds ARC-170 starfighters: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
+	"factory": {"name": "Ship Factory", "cost": 300, "about": "Lays down new ships. Once Vale has the plans for the ARC-170, it builds those too: one every 2 hours, up to %d per factory. They fly cover in battles." % FACTORY_MAX},
 	"ioncannon": {"name": "Planetary Ion Cannon", "cost": 600, "about": "A surface gun that reaches orbit. In a battle over this world it knocks out an attacking capital ship's shields and leaves her dead in space for a minute, every four minutes. One per world. Needs research."},
 	"lab": {"name": "Research Station", "cost": 350, "about": "Pte Vale's research runs 25% faster for every working station (up to four). One station opens the level 2 projects, two open level 3. One per world."},
 }
@@ -1215,14 +1215,20 @@ const AUTOSAVE_TURNS := 6
 
 static var clock := EPOCH     ## the war's clock, in game seconds
 static var clock_start := EPOCH   ## where this campaign's Day 1 began
-## Real seconds of play while the clock ran. Test battles and the space
-## tutorial keep time on this (they run at their own pace, not the war's).
+## Real seconds of play while a space battle could run. Test battles and the
+## space tutorial keep time on this (they run at their own pace, not the war's).
 static var play_secs := 0.0
 var speed := 2                ## the speed you picked (1-4); kept while paused
 var paused := false
 ## main.gd: true while a screen the war must wait for is up (a story scene,
 ## a ground battle, the title, a conversation...).
 var screen_blocked := Callable()
+## The same for space battles. They carry on while you talk to the crew or look
+## something up aboard (Casper: "use this time to talk to the guys or check
+## out some stuff on the ship"), when the war itself waits.
+var fight_blocked := Callable()
+## Battle reports waiting for you at the holotable (main.gd, HubAlerts).
+var reports_waiting := 0
 var _turn_target := 0         ## "Next turn": pause once `turn` reaches this
 ## ... or, in the opening on Anaxes (no war turns yet, v0.50), once the clock
 ## reaches this: the shuttle and the Separatist fleet are turns away.
@@ -1242,6 +1248,16 @@ func clock_running() -> bool:
 	if phase != "campaign" or game_over != "" or paused or hold:
 		return false
 	return not (screen_blocked.is_valid() and bool(screen_blocked.call()))
+
+
+## Do the space battles move this frame? Whenever the war does, and behind a
+## conversation or a screen of the ship too.
+func fights_running() -> bool:
+	if clock_running():
+		return true
+	if phase != "campaign" or game_over != "" or paused or hold or not fight_blocked.is_valid():
+		return false
+	return not bool(fight_blocked.call())
 
 
 func is_paused() -> bool:
@@ -1360,9 +1376,12 @@ func skip_clock(secs: float) -> void:
 
 func _process(delta: float) -> void:
 	var run := clock_running()
+	var fights := run or (not battles.is_empty() and fights_running())
+	if fights:
+		play_secs += delta
+		space.count_time(delta, float(SPEEDS[speed]), run)
 	if run:
 		clock += delta * float(SPEEDS[speed])
-		play_secs += delta
 		if _clock_target > 0.0 and clock >= _clock_target:
 			# The opening's NEXT TURN: one turn on, then stop (Prologue
 			# sees the new time before the pause).
@@ -1375,7 +1394,7 @@ func _process(delta: float) -> void:
 	_space_tick += delta
 	if _space_tick >= 0.25 and not battles.is_empty() and phase == "campaign":
 		_space_tick = 0.0
-		if run:
+		if fights:
 			space.advance_all(_now())
 	_clock_tick += delta
 	if _clock_tick >= 0.25:
@@ -1755,6 +1774,8 @@ func _run_factories() -> void:
 			if not job.is_empty() and _now() >= float(job.ready_at):
 				s.erase("job")
 				_launch_hull(pid, job.hull)
+			if not lab.flies("arc170"):
+				continue   # (nobody has the plans yet)
 			s.progress = int(s.get("progress", 0)) + 1
 			if s.progress >= FACTORY_TURNS and int(s.get("built", 0)) < FACTORY_MAX:
 				s.progress = 0
@@ -2885,6 +2906,8 @@ func load_data(data) -> bool:
 	if not data.has("lab"):
 		_rename_old_modules()
 	fittings.migrate()
+	lab.sync_fighters()
+	_thin_skies()
 	space_results.clear()
 	for pid in planets:
 		# Saves from before v0.22: give Separatist worlds a tier and a fresh
@@ -3283,6 +3306,21 @@ func _soften_frontier() -> int:
 	return n
 
 
+## A save from before v0.101: the guard fleets over Separatist worlds come down
+## to what a new campaign has. Once, and never under a battle.
+func _thin_skies() -> void:
+	if flags.get("thin_skies", false):
+		return
+	flags["thin_skies"] = true
+	for pid in planets:
+		var p: Dictionary = planets[pid]
+		if p.owner != CIS or battles.has(pid) or not p.has("tier"):
+			continue
+		for k in ["fleet_plan", "fleet"]:
+			if p.has(k):
+				p[k] = DefenceTiers.thin(String(p.tier), p[k], _tier_extra())
+
+
 func _tier_extra() -> int:
 	match difficulty:
 		"acolyte":
@@ -3412,12 +3450,29 @@ func prisoner_ransom(id: String) -> String:
 
 # ---------------------------------------------------------------- dedicated squadrons (v0.23.1)
 
+## What this carrier can fly today: the types Pte Vale has the plans for
+## (and, for Y-wings, the bay to load them in).
+func fighter_kinds(a: Dictionary) -> Array:
+	var out := []
+	for k in space.CARRIERS.get(a.get("ship", ""), {}).get("types", []):
+		var needs := String(space.SQUADRONS[k].get("needs", ""))
+		if lab.flies(k) and (needs == "" or ship_has(a, needs)):
+			out.append(k)
+	return out
+
+
 ## A carrier's own squadron: {kind, name, xp, battles, kills, pilots[uid]}.
-## Made the first time it's asked for. Empty for ships without a flight deck.
+## Made the first time it's asked for. Empty for ships without a flight deck,
+## and for every ship until you have unlocked a fighter.
 func wing_of(a: Dictionary) -> Dictionary:
 	var car: Dictionary = space.CARRIERS.get(a.get("ship", ""), {})
 	if car.is_empty() or a.get("faction", REPUBLIC) != REPUBLIC:
 		return {}
+	var can := fighter_kinds(a)
+	if can.is_empty():
+		return {}
+	if a.has("wing") and not a.wing.kind in can:
+		a.wing.kind = can[0]
 	if not a.has("wing"):
 		var names: Array = space.WING_NAMES
 		var used := {}
@@ -3431,7 +3486,7 @@ func wing_of(a: Dictionary) -> Dictionary:
 				break
 		if nm == "":
 			nm = "%s Squadron %d" % [names[int(a.id) % names.size()], int(a.id)]
-		a.wing = {"kind": car.get("ready", car.types[0]), "name": nm, "xp": 0, "battles": 0, "kills": 0, "pilots": []}
+		a.wing = {"kind": car.ready if car.get("ready", "") in can else can[0], "name": nm, "xp": 0, "battles": 0, "kills": 0, "pilots": []}
 	return a.wing
 
 
@@ -3499,6 +3554,8 @@ func set_wing_kind(a: Dictionary, kind: String) -> String:
 	var car: Dictionary = space.CARRIERS.get(a.get("ship", ""), {})
 	if w.is_empty() or not kind in car.get("types", []):
 		return ""
+	if not lab.flies(kind):
+		return "Pte Vale hasn't got the plans for those yet."
 	var sq: Dictionary = space.SQUADRONS[kind]
 	if sq.has("needs") and not ship_has(a, sq.needs):
 		return "She needs a %s for that." % Galaxy.module_name(sq.needs).to_lower()
@@ -3980,7 +4037,8 @@ func set_stance(a: Dictionary, stance: String) -> String:
 func awaiting_orders(a: Dictionary) -> bool:
 	return a.faction == REPUBLIC and a.has("ship") and not in_transit(a) and a.get("stance", "") == "" \
 		and planets.has(a.planet) and (hostile(planets[a.planet].owner) or not enemy_ships_at(a.planet).is_empty()) \
-		and not is_station(a.planet) and not battles.has(a.planet)
+		and not is_station(a.planet) and not battles.has(a.planet) \
+		and not (Prologue.active() and a.planet == HOME)   # (what is up there is on the opening's checklist)
 
 
 ## Awaiting orders and not told to Wait: flashes, and clicking it opens the

@@ -24,7 +24,7 @@ const TIPS := [
 	"The dark markets sell plans as well as gear, sir. No research, no paperwork. I disapprove. It does save time.",
 ]
 ## A picture for the projects that give a fleet-wide bonus instead of a module.
-const PERK_ICON := {"deck_crews": "launch", "sar": "pods", "aces": "rally", "power_routing": "ion", "reactor_1": "core", "reactor_2": "core",
+const PERK_ICON := {"fly_v19": "fighter", "fly_vwing": "fighter", "fly_arc170": "fighter", "deck_crews": "launch", "sar": "pods", "aces": "rally", "power_routing": "ion", "reactor_1": "core", "reactor_2": "core",
 	"fab_1": "repairs", "fab_2": "repairs", "salvage": "tractor"}
 const NODE := Vector2(262, 56)
 const COL_GAP := 30.0

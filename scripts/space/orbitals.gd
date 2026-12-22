@@ -93,24 +93,23 @@ static func roll_enemy(tier: String, core: bool, fortress: bool, extra: int = 0)
 			pass
 		"heavy":
 			out.append({"kind": "platform"})
-			out.append({"kind": "platform"})
 			if core:
 				out.append({"kind": "platform"})
 			out.append({"kind": "sat"})
 			out.append({"kind": "mines"})
-			if core or randf() < 0.5:
+			if core or randf() < 0.3:
 				out.append({"kind": "ionmines"})
 			if core or fortress:
 				out.append({"kind": "comsat"})
 				out.append({"kind": "ioncannon"})
 		_:
-			if randf() < 0.55:
+			if randf() < 0.4:
 				out.append({"kind": "sat"})
-			if randf() < 0.35:
+			if randf() < 0.25:
 				out.append({"kind": "mines"})
-			if randf() < 0.2:
+			if randf() < 0.1:
 				out.append({"kind": "platform"})
-			if randf() < 0.15:
+			if randf() < 0.1:
 				out.append({"kind": "ionmines"})
 	if extra > 0 and tier != "loose":
 		out.append({"kind": "mines" if tier == "medium" else "platform"})

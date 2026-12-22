@@ -333,6 +333,7 @@ func _build_words() -> void:
 	_comm.hide()
 	add_child(_comm)
 	tips = HunkerTips.new()
+	tips.go.connect(func(): view.leave_requested.emit())
 	add_child(tips)
 
 
@@ -348,7 +349,7 @@ func open(b: Dictionary) -> void:
 		var ti: Dictionary = DefenceTiers.info(tier)
 		_tier.text = String(ti.name)
 		_tier.add_theme_color_override("font_color", ti.col)
-		_tier.tooltip_text = "%s\nA fight like this takes %s." % [ti.about, ti.length]
+		_tier.tooltip_text = "%s\nAt normal speed a fight like this takes %s." % [ti.about, ti.length]
 	_goal_box.show()
 	_switches.show()
 	_speed_btn.visible = b.get("test", false) or b.get("tutorial", false)
@@ -444,8 +445,12 @@ func deck_open() -> bool:
 
 func _update_head(b: Dictionary) -> void:
 	_what.text = "Space battle, stage 1 of 3" if b.kind == "siege" else "Defending" if b.kind == "defence" else "Pirate raid" if b.kind == "pirate" else "Test battle, nothing is kept" if b.get("test", false) else "Space battle"
-	_clock.text = "About %s left" % GS.duration_text(Game.space.time_left(b))
-	_clock.tooltip_text = "Fighting for %s." % GS.duration_text(float(b.last) - float(b.started))
+	if String(b.get("lesson", "")) == "platform":
+		_what.text = "Their gun platform"
+	_clock.text = Game.space.left_text(b)
+	if Game.space.hurried(b):
+		_clock.text += ", speeding up"
+	_clock.tooltip_text = "Space battles are over in a quarter of an hour at most. One that runs long speeds up by itself."
 	if b.get("tutorial", false):
 		# Hunker's sped-up clock: show what it means on yours.
 		var left := Prologue.SPACE_TARGET - float(b.get("tut_real", 0.0))
@@ -484,7 +489,7 @@ func _update_call(b: Dictionary) -> void:
 	var on: bool = view.mode == "battle" and b.has("call")
 	_call.visible = on
 	if on:
-		var left: float = maxf(0.0, float(b.call.until) - float(b.last))
+		var left: float = maxf(0.0, float(b.call.until) - float(b.last)) / maxf(1.0, Game.space.pace_of(b))
 		_call.text = "Hunker needs a call   %d:%02d" % [int(left) / 60, int(left) % 60]
 		_call.modulate.a = 0.8 + 0.2 * sin(_time * 5.0)
 
@@ -493,6 +498,17 @@ func _update_call(b: Dictionary) -> void:
 
 ## Hunker talks you through the first space battles (Prologue).
 func _update_tips(b: Dictionary) -> void:
+	if view.mode == "battle" and _slow_going(b):
+		tips.offer("platform" if String(b.get("lesson", "")) == "platform" else "lull")
+		b.offered = true
+		_hint_t = 0.0     # (the line about the mouse makes room for him)
+	if tips.offering():
+		if b.is_empty() or b.has("routed") or view.mode != "battle":
+			tips.reset()
+		else:
+			tips.visible = true
+			tips.stand_at(_corner())
+		return
 	if view._tutorial_key == "" or view._tutorial_key != view.key or view.mode != "battle":
 		tips.visible = false
 		return
@@ -507,6 +523,23 @@ func _update_tips(b: Dictionary) -> void:
 			"prize": Game.eco.get("prize_fire", false), "crippled": crippled})
 	if tips.visible:
 		tips.stand_at(_corner())
+
+
+## Is this the moment for Hunker to send you off to see the crew (Casper: "if
+## space battles seem to be going on for a while and you've got it on auto, or
+## where theres not much to manage")? Once a battle, with a while still to go,
+## while your captains run it and you've not touched anything for a bit.
+func _slow_going(b: Dictionary) -> bool:
+	if b.is_empty() or b.get("offered", false) or b.get("test", false) or b.get("tutorial", false):
+		return false
+	if not b.get("auto", true) or b.has("call") or b.has("routed") or result_open() or not Game.fights_running():
+		return false
+	if String(b.get("lesson", "")) == "platform":
+		return view._shown > 14.0
+	if Game.space.real_left(b) < 75.0:
+		return false
+	var ships: int = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not Game.space.is_squadron(u) and u.has("army_id")).size()
+	return view._idle > (30.0 if ships <= 2 else 60.0)
 
 
 ## Where whoever is talking stands: bottom left.
@@ -584,6 +617,12 @@ static func _count(list: Array) -> String:
 func _goal_list(b: Dictionary) -> Array:
 	var out := []
 	var goals: Dictionary = b.get("goals", {})
+	if String(b.get("lesson", "")) == "platform":
+		for u in b.units:
+			if u.kind == "platform" and u.side != Game.REPUBLIC:
+				var left: float = maxf(0.0, u.hull + u.shield) / maxf(1.0, u.max_hull + u.max_shield)
+				out.append({"kind": "platform", "icon": "flagship", "title": "Knock out their gun platform", "done": u.hull <= 0.0, "bar": left,
+					"note": "%d%%" % ceili(left * 100.0), "col": UITheme.ACCENT, "tip": "It can't run and it can't call for help."})
 	if goals.is_empty():
 		return out
 	var defending: bool = goals.get("attacker", "") != Game.REPUBLIC
@@ -620,7 +659,7 @@ func _goal_list(b: Dictionary) -> Array:
 		var need: float = float(goals.orbit_need)
 		var have: float = float(goals.orbit)
 		var row := {"kind": "orbit", "icon": "orbit", "bar": clampf(have / maxf(1.0, need), 0.0, 1.0), "done": false, "col": view.OURS}
-		row.note = "%s / %s" % [view._clock_text(have), view._clock_text(need)]
+		row.note = "%d%%" % int(100.0 * have / maxf(1.0, need))
 		if not defending:
 			row.title = "Hold their orbit"
 			row.done = goals.get("orbit_won", false)
@@ -635,7 +674,7 @@ func _goal_list(b: Dictionary) -> Array:
 			elif st.d_in:
 				row.tip = "They hold the zone. Move ships in and push them out."
 			else:
-				row.tip = "Get ships into the zone and hold it alone for %s." % GS.duration_text(need)
+				row.tip = "Get ships into the zone and hold it alone for %s." % Game.space.real_text(b, need)
 		else:
 			row.title = "Keep your orbit"
 			row.col = UITheme.ACCENT
@@ -647,7 +686,7 @@ func _goal_list(b: Dictionary) -> Array:
 				row.title = "Orbit: push them out"
 				row.tip = "They can't land while we're in the zone too."
 			else:
-				row.tip = "They need %s alone in the zone to land troops." % GS.duration_text(need)
+				row.tip = "They need %s alone in the zone to land troops." % Game.space.real_text(b, need)
 		out.append(row)
 	var sid: int = int(goals.get("shield", -1))
 	if sid != -1:
@@ -728,6 +767,10 @@ func _goals_input(event: InputEvent) -> void:
 					at = fl.pos
 			"orbit":
 				at = SC.ORBIT_POS
+			"platform":
+				for u in b.units:
+					if u.kind == "platform" and u.side != Game.REPUBLIC:
+						at = u.pos
 			"shield":
 				var sg: Dictionary = Game.space.unit_by_id(b, int(goals.get("shield", -1)))
 				if not sg.is_empty():
@@ -942,7 +985,7 @@ func _abilities(b: Dictionary) -> Array:
 		var cool: float = 0.0 if gp.ready > 0 or not gp.unlocked else clampf(gp.wait / float(ab.cd), 0.0, 1.0)
 		out.append({"id": ab.id, "icon": ab.icon, "locked": not gp.unlocked, "count": gp.ready, "active": gp.active,
 			"disabled": not gp.unlocked or gp.ready == 0, "cooldown": cool, "cooldown_text": view._short_time(gp.wait) if cool > 0.0 else "",
-			"tip": "%s\n%s\n%s" % [ab.name, ab.about, ("Cooldown %s." % GS.duration_text(float(ab.cd))) if gp.unlocked else "Unlocks when the ship is %s." % String(Game.REP_NAMES[ab.lvl]).to_lower()]})
+			"tip": "%s\n%s\n%s" % [ab.name, ab.about, ("Ready again after %s." % Game.space.real_text(b, float(ab.cd))) if gp.unlocked else "Unlocks when the ship is %s." % String(Game.REP_NAMES[ab.lvl]).to_lower()]})
 	return out
 
 
@@ -1020,13 +1063,15 @@ func open_formations() -> void:
 
 func _update_deck(b: Dictionary, u: Dictionary) -> void:
 	var on: bool = view.mode == "battle" and not u.is_empty() and u.side == Game.REPUBLIC and u.has("hangar") and u.hull > 0.0 and not u.gone
+	if on and u.hangar.has("types") and u.hangar.types.is_empty() and Game.space.squadrons_out(b, u).is_empty():
+		on = false   # no fighters unlocked yet: nothing to show
 	_deck_pane.visible = on
 	if not on:
 		_deck_sig = ""
 		return
 	var h: Dictionary = u.hangar
 	var types: Array = SC.CARRIERS.get(u.kind, {}).get("types", [])
-	var free: bool = b.get("test", false)
+	var free: bool = b.get("test", false) or b.get("loan", false)
 	var sig := "%d|%s|%s" % [u.id, str(h.get("bomber", false)), str(free)]
 	if sig != _deck_sig:
 		_deck_sig = sig
@@ -1047,13 +1092,13 @@ func _update_deck(b: Dictionary, u: Dictionary) -> void:
 		var sq: Dictionary = SC.SQUADRONS[kind]
 		var st: Dictionary = SC.stats(kind)
 		var why: String = Game.space.squadron_problem(b, u, kind)
-		var locked: bool = sq.has("needs") and not h.get("bomber", false)
+		var locked: bool = not Game.space.unlocked(u, kind) or (sq.has("needs") and not h.get("bomber", false))
 		var bt: ShipButton = e.btn
 		bt.disabled = why != ""
 		bt.modulate = Color(1, 1, 1, 0.75) if why != "" else Color.WHITE
 		bt.caption = "Locked" if locked else "Free" if free else str(int(sq.supplies))
 		var tip := "%s, %s\n%s\n%d craft, %s, on the deck for %s" % [st.name, String(sq.role).to_lower(), sq.about, int(st.craft),
-			"free in test battles" if free else "%d supplies" % int(sq.supplies), GS.duration_text(float(sq.prep) / float(h.get("rate", 1.0)))]
+			"on loan for this battle" if b.get("loan", false) else "free in test battles" if free else "%d supplies" % int(sq.supplies), Game.space.real_text(b, float(sq.prep) / float(h.get("rate", 1.0)))]
 		if why != "":
 			tip += "\n" + why
 		bt.tooltip_text = tip
@@ -1074,7 +1119,7 @@ func _ready_squadron(kind: String) -> void:
 		return
 	Sfx.play("ui_confirm")
 	var prep: float = float(u.hangar.queue[-1].prep)
-	view._toast("%s: readying %s. On the deck for %s." % [u.name, SC._a(SC.stats(kind).name), GS.duration_text(prep)])
+	view._toast("%s: readying %s. On the deck for %s." % [u.name, SC._a(SC.stats(kind).name), Game.space.real_text(b, prep)])
 
 
 ## The carrier's bays, one row each: a squadron that's out (with its craft),

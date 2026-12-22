@@ -366,6 +366,9 @@ func _enemy_layout(list: Array, top: bool) -> void:
 	var rows := {"fighter": [], "small": [], "medium": [], "capital": []}
 	for u in list:
 		if is_station(u.kind):
+			# A gun platform towed along (the blockade of Anaxes): far off to
+			# one side, out of reach of the fight for the middle.
+			u.pos = Vector2(MAP.x * 0.5 + 1080.0, MAP.y - 1690.0 if top else 1690.0)
 			continue
 		rows.get(u.cls, rows.medium).append(u)
 	var ys := {"fighter": 1060.0, "small": 1170.0, "medium": 1340.0, "capital": 1610.0}
@@ -730,6 +733,7 @@ func _fit_hangar(u: Dictionary, a: Dictionary = {}) -> void:
 		h.reserve = int(c.reserve)
 	if not a.is_empty():
 		h.bomber = g.ship_has(a, "bomber_bay")
+		h.types = g.fighter_kinds(a)
 		if g.ship_has(a, "flight_deck"):
 			h.bays += 1
 			h.rate = 1.25
@@ -739,10 +743,7 @@ func _fit_hangar(u: Dictionary, a: Dictionary = {}) -> void:
 		# name, rank and pilots between battles.
 		var w: Dictionary = g.wing_of(a)
 		if not w.is_empty():
-			var wk: String = w.kind
-			if not wk in c.types or (SQUADRONS[wk].has("needs") and not h.bomber):
-				wk = c.get("ready", c.types[0])
-			h.queue.append({"kind": wk, "left": 0.0, "prep": 1.0, "paid": 0, "free": true, "wing": true, "name": w.name})
+			h.queue.append({"kind": String(w.kind), "left": 0.0, "prep": 1.0, "paid": 0, "free": true, "wing": true, "name": w.name})
 	elif c.has("ready"):
 		# The ship's ready flight: on the deck, no charge.
 		h.queue.append({"kind": c.ready, "left": 0.0, "prep": 1.0, "paid": 0, "free": true})
@@ -768,9 +769,25 @@ func hangar_free(b: Dictionary, u: Dictionary) -> int:
 	return int(u.hangar.bays) - squadrons_out(b, u).size() - u.hangar.queue.size()
 
 
-## Supplies a squadron costs to ready (nothing in test battles).
+## The hangar as it is for Hunker's lesson: ARC-170s on loan, and nothing to
+## pay for them (Casper: "keep the ARC-170s in the first mission just for
+## information purposes and hunker teaching you about it").
+func lend_fighters(b: Dictionary) -> void:
+	b.loan = true
+	for u in b.units:
+		if u.side == g.REPUBLIC and u.has("hangar") and u.kind == "venator":
+			u.hangar.types = ["arc170"]
+			u.hangar.queue = [{"kind": "arc170", "left": 0.0, "prep": 1.0, "paid": 0, "free": true}]
+
+
+## Has your side unlocked this squadron for this carrier?
+func unlocked(u: Dictionary, kind: String) -> bool:
+	return u.side != g.REPUBLIC or kind in u.hangar.get("types", CARRIERS[u.kind].types) or (SQUADRONS[kind].has("needs") and g.lab.flies(kind))
+
+
+## Supplies a squadron costs to ready (nothing in test battles, or on loan).
 func squadron_cost(b: Dictionary, u: Dictionary, kind: String) -> int:
-	if u.side != g.REPUBLIC or b.get("test", false):
+	if u.side != g.REPUBLIC or b.get("test", false) or b.get("loan", false):
 		return 0
 	return int(SQUADRONS.get(kind, {}).get("supplies", 0))
 
@@ -785,6 +802,8 @@ func squadron_problem(b: Dictionary, u: Dictionary, kind: String) -> String:
 		return "Her hangar bay is wrecked."
 	if not kind in CARRIERS.get(u.kind, {}).get("types", []):
 		return "%s can't carry those." % stats(u.kind).name
+	if not unlocked(u, kind):
+		return "Just the ARC-170s today." if b.get("loan", false) else "Not unlocked yet. Pte Vale can work on the plans at his desk."
 	if SQUADRONS[kind].has("needs") and not u.hangar.get("bomber", false):
 		return "Needs an %s fitted (Ships tab)." % Galaxy.module_name(SQUADRONS[kind].needs)
 	if hangar_free(b, u) <= 0:
@@ -929,6 +948,8 @@ func _dock(b: Dictionary, u: Dictionary, home: Dictionary) -> void:
 	var fresh := full - left
 	var cost := 0
 	var per: float = float(SQUADRONS.get(u.kind, {}).get("supplies", 0)) / float(full)
+	if b.get("loan", false):
+		per = 0.0
 	if u.side == g.REPUBLIC and g.lab.has_perk("sar"):
 		per *= 0.5   # research: search and rescue flights bring the pilots home
 	if u.side == g.REPUBLIC and per > 0.0 and fresh > 0:
@@ -1026,6 +1047,7 @@ func _hangar_ai(b: Dictionary, u: Dictionary) -> void:
 		want = ["vwing", "v19", "arc170"]
 	elif foe_big > 0 and my_b < 2 and h.get("bomber", false):
 		want = ["ywing", "arc170", "v19"]
+	want.append_array(["arc170", "v19", "vwing"].filter(func(k): return not k in want))   # (whatever you have)
 	for k in want:
 		if not k in types:
 			continue
@@ -1248,13 +1270,99 @@ func _rout(b: Dictionary, side: String, why: String) -> void:
 
 # ================================================================ running
 
+## A battle lasts a quarter of an hour at the very most, in real minutes on
+## your clock (Casper: "these space battles take too long, lets make them last
+## a maximum of 15 minutes"). Most are over in three to eight. One that runs
+## long speeds up by itself, however slow the war is set, and at LIMIT the
+## side that is losing breaks off. A paused battle doesn't count.
+const LIMIT := 14.0 * 60.0
+## [real seconds into the battle, game seconds a second it runs at, at least].
+const PACE := [[240.0, 0.0], [360.0, 40.0], [600.0, 40.0], [720.0, 70.0]]
+
+
+## `real` seconds of fighting have gone by. war: the war's clock moved too, at
+## `rate`; the battles keep their own lead on it when they run without it, or
+## faster.
+func count_time(real: float, rate: float, war: bool) -> void:
+	for b in g.battles.values():
+		b.real = float(b.get("real", 0.0)) + real
+		if b.get("test", false) or b.get("tutorial", false):
+			continue   # (on their own clock: advance_all)
+		b.lead = float(b.get("lead", 0.0)) + real * (pace_of(b, rate) - (rate if war else 0.0))
+
+
+## Game seconds this battle runs through in a real second.
+func pace_of(b: Dictionary, rate := -1.0) -> float:
+	if b.get("test", false):
+		return float(b.get("speed", 1.0))
+	if rate < 0.0:
+		rate = float(g.SPEEDS[g.speed])
+	if b.get("tutorial", false):
+		rate = float(b.get("speed", 1.0))
+	var real: float = float(b.get("real", 0.0))
+	var least := 0.0
+	for i in PACE.size():
+		if real >= float(PACE[i][0]):
+			least = float(PACE[i][1])
+			if i + 1 < PACE.size():
+				least = lerpf(least, float(PACE[i + 1][1]), (real - float(PACE[i][0])) / (float(PACE[i + 1][0]) - float(PACE[i][0])))
+	return maxf(rate, minf(least, 70.0))
+
+
+## Has the battle sped up by itself, past the speed you picked?
+func hurried(b: Dictionary) -> bool:
+	return not b.get("test", false) and not b.get("tutorial", false) and pace_of(b) > float(g.SPEEDS[g.speed]) + 1.0
+
+
+## About how long is left, in real seconds at the speed it runs at.
+func real_left(b: Dictionary) -> float:
+	var left := time_left(b) / maxf(1.0, pace_of(b))
+	if not b.get("test", false):
+		left = minf(left, LIMIT + 20.0 - float(b.get("real", 0.0)))
+	return maxf(0.0, left)
+
+
+## "About 4 min left".
+func left_text(b: Dictionary) -> String:
+	var left := real_left(b)
+	return "Nearly done" if left < 45.0 or b.has("routed") else "About %d min left" % maxi(1, roundi(left / 60.0))
+
+
+## Some seconds of this battle's time as you'll live them: "25 s", "2 min".
+func real_text(b: Dictionary, sec: float) -> String:
+	var s := sec / maxf(1.0, pace_of(b))
+	return "%d s" % maxi(1, ceili(s)) if s < 90.0 else "%d min" % roundi(s / 60.0)
+
+
+## The quarter of an hour is up: whoever is worse off breaks off.
+func _time_up(b: Dictionary) -> void:
+	var worth := [0.0, 0.0]
+	for i in 2:
+		var hp := 0.0
+		var guns := 0.0
+		for u in alive(b, g.REPUBLIC if i == 0 else "enemy"):
+			hp += u.hull + u.shield
+			guns += dph_of(u)
+		worth[i] = sqrt(hp * guns)
+	b.timed_out = true
+	b.reinforce.clear()
+	if worth[0] >= worth[1] * 0.8:
+		_rout(b, "enemy", "They've had enough! Their fleet breaks off.")
+		for u in alive(b, "enemy"):
+			if u.has("story"):
+				# (The Emberwake never runs: she's out of fight, and adrift.)
+				_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
+	else:
+		_rout(b, g.REPUBLIC, "Our guns are running dry, sir. We're breaking off!")
+
+
 ## Runs every battle forward to `until` (unix time), in chunks.
 func advance_all(until: float) -> void:
 	for key in g.battles.keys():
 		var b: Dictionary = g.battles[key]
 		if int(b.get("v", 0)) < 23:
 			migrate(b)
-		var goal := until
+		var goal: float = until + float(b.get("lead", 0.0))
 		if b.get("test", false) or b.get("tutorial", false):
 			# Developer test battles keep their own clock, and it can run
 			# faster than the war clock (the SPEED button on the battle map).
@@ -1273,8 +1381,10 @@ func advance_all(until: float) -> void:
 					b.speed = Prologue.space_speed(float(b.tut_real))
 					if was <= Prologue.SPACE_HURRY and float(b.tut_real) > Prologue.SPACE_HURRY:
 						_log(b, "Sgt Hunker: \"Bit more time manipulation, sir. Let's wrap this one up.\"")
-			goal = float(b.last) + real * float(b.get("speed", 1.0))
+			goal = float(b.last) + real * pace_of(b)
 			b.seen = maxf(seen, now_real)
+		if float(b.get("real", 0.0)) >= LIMIT and not b.has("routed") and b.over == "" and not b.get("test", false):
+			_time_up(b)
 		while b.over == "" and b.last < goal:
 			var dt := minf(STEP, goal - b.last)
 			step(b, dt)
@@ -1915,7 +2025,7 @@ func _hit(b: Dictionary, src: Dictionary, target: Dictionary, dmg: float, aim: i
 		return
 	target.hull -= through
 	# The space tutorial (Prologue): your ships take a beating but stay in it.
-	var spared: bool = b.get("tutorial", false) and target.side == g.REPUBLIC and not is_squadron(target)
+	var spared: bool = (b.get("tutorial", false) or b.has("floor")) and target.side == g.REPUBLIC and not is_squadron(target)
 	if spared:
 		target.hull = maxf(target.hull, float(target.max_hull) * Prologue.SPACE_FLOOR)
 	if target.hull <= 0.0 and not stats(target.kind).get("fighter", false):

@@ -552,6 +552,15 @@ func _seat(t: Dictionary, px: int) -> Control:
 
 func _fighter_pane(a: Dictionary) -> void:
 	var w: Dictionary = Game.wing_of(a)
+	if w.is_empty() and SC.is_carrier(String(a.get("ship", ""))):
+		# Nothing to fly yet: every type is a project of Vale's.
+		var none := _pane(_left, "Fighters")
+		none.add_child(UITheme.label("Her hangar is empty. Unlock a fighter with Pte Vale and she flies it.", 15, UITheme.MUTED, true))
+		var go := UITheme.icon_button("fighter", "Unlock fighters", func(): research_requested.emit("f_v19"))
+		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		go.custom_minimum_size.y = 42
+		go.add_theme_font_size_override("font_size", 18)
+		none.add_child(go)
 	if w.is_empty():
 		return
 	var col := _pane(_left, "Fighters")
@@ -1061,12 +1070,17 @@ func _fighter_sheet(a: Dictionary) -> void:
 	var row := _flow()
 	for k in car.types:
 		var sq: Dictionary = SC.SQUADRONS[k]
-		var locked: bool = sq.has("needs") and not Game.ship_has(a, sq.needs)
-		var b := UITheme.button("", func(): _say(Game.set_wing_kind(a, String(k))))
+		var plans: bool = Game.lab.flies(k)
+		var locked: bool = plans and sq.has("needs") and not Game.ship_has(a, sq.needs)
+		var b := UITheme.button("", func():
+			if plans:
+				_say(Game.set_wing_kind(a, String(k)))
+			else:
+				research_requested.emit(Research.fighter_project(String(k))))
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(142, 92)
 		b.disabled = locked
-		b.tooltip_text = String(sq.about) + ("\nShe needs a bomber bay for these." if locked else "")
+		b.tooltip_text = String(sq.about) + ("\nShe needs a bomber bay for these." if locked else "" if plans else "\nVale can work on the plans: click to see it at his desk.")
 		if k == w.kind:
 			UITheme.call_to(b)
 		row.add_child(b)
@@ -1077,9 +1091,9 @@ func _fighter_sheet(a: Dictionary) -> void:
 		UITheme.fill(v)
 		b.add_child(v)
 		var pic := _craft(String(k), Vector2(90, 48))
-		pic.modulate.a = 0.4 if locked else 1.0
+		pic.modulate.a = 0.4 if locked or not plans else 1.0
 		v.add_child(pic)
-		for l in [UITheme.title(sq.short, 16, UITheme.AMBER_TEXT if k == w.kind else UITheme.TEXT), UITheme.label("Needs a bomber bay" if locked else sq.role, 13, UITheme.MUTED)]:
+		for l in [UITheme.title(sq.short, 16, UITheme.AMBER_TEXT if k == w.kind else UITheme.TEXT), UITheme.label("Needs a bomber bay" if locked else sq.role if plans else "Unlock", 13, UITheme.MUTED)]:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			v.add_child(l)

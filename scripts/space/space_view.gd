@@ -34,6 +34,7 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ## hangar. Heavy flagships carry a named admiral.
 
 signal closed
+signal leave_requested          # Hunker's "go and see the crew": you walk off, your captains fight on
 signal call_requested(key: String)   # the Hunker banner was clicked (part 5)
 
 const K := 0.02                       # world units per map unit
@@ -105,6 +106,7 @@ static var _dot_tex: GradientTexture2D
 
 var key := ""
 var _hud: SpaceHud           # everything on the glass: space_hud.gd
+var _idle := 0.0             # seconds since you last pressed anything (Hunker's hint)
 var _tutorial_key := ""      # the tutorial battle this view is showing
 var mode := "battle"
 var _preview := {}     # defence mode: a fake battle dict holding your ships
@@ -247,6 +249,8 @@ func open(k: String) -> void:
 		if b.units.any(func(u): return u.kind == "shieldgen" and u.hull > 0.0):
 			_make_bubble()
 	_make_terrain(b.get("terrain", []))
+	_take_back(b)
+	_idle = 0.0
 	_hud.open(b)
 	if b.get("tutorial", false):
 		if _tutorial_key != key or _hud.tips.lesson != String(b.get("lesson", "space")):
@@ -336,12 +340,28 @@ func _build_preview() -> void:
 
 
 func close() -> void:
+	_hand_over()
 	visible = false
 	_ui.visible = false
 	_release_mouse()
 	get_viewport().msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
 	_hud.shut()
 	closed.emit()
+
+
+## Your captains take the fight while you're away, and hand it back when you
+## come to look again (if you were running it yourself).
+func _hand_over() -> void:
+	var b: Dictionary = Game.battles.get(key, {}) if mode == "battle" else {}
+	if not b.is_empty() and not b.get("auto", true):
+		b.auto = true
+		b.hands_on = true
+
+
+func _take_back(b: Dictionary) -> void:
+	if b.get("hands_on", false):
+		b.auto = false
+	b.erase("hands_on")
 
 
 # ================================================================ ship models
@@ -470,21 +490,27 @@ func is_open() -> bool:
 	return visible and mode == "battle"
 
 
+func _input(event: InputEvent) -> void:
+	if visible and (event is InputEventMouseButton or event is InputEventKey) and event.pressed:
+		_idle = 0.0
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
 	_shown += delta
+	_idle += delta if Game.fights_running() else 0.0
 	var b := _data()
 	_hud.frame(b, delta)
 	# The show runs on the war's clock: it stops when you pause, and hurries a
 	# little (not twenty times over) when the war does.
 	_rate = 1.0
 	if mode == "battle" and not b.is_empty():
-		if not Game.clock_running():
+		if not Game.fights_running():
 			_rate = 0.0
 		elif not (b.get("test", false) or b.get("tutorial", false)):
-			_rate = clampf(pow(float(GS.SPEEDS[Game.speed]) / 40.0, 0.35), 0.7, 2.0)
+			_rate = clampf(pow(Game.space.pace_of(b) / 40.0, 0.35), 0.7, 2.0)
 	var dt := minf(delta, 0.1) * _rate
 	_fx.frame(dt)
 	_stage.frame(_cam, dt)
@@ -1010,6 +1036,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _hud.popup_open():
 				_hud.close_popup()
 			else:
+				# (or the same key opens the game menu behind it)
+				get_viewport().set_input_as_handled()
 				close()
 		elif (event.ctrl_pressed or event.shift_pressed) and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_9:
 			if mode == "battle":
@@ -1348,10 +1376,9 @@ func _toast(text: String) -> void:
 	Game.message.emit(text)
 
 
+## Some seconds of the battle's time, short, as you'll live them: "25s", "2m".
 func _short_time(sec: float) -> String:
-	if sec >= 3600.0:
-		return "%dh%02d" % [int(sec / 3600.0), int(fmod(sec, 3600.0) / 60.0)]
-	return "%dm" % maxi(1, int(sec / 60.0))
+	return Game.space.real_text(_data(), sec).replace(" ", "").replace("min", "m")
 
 
 # ---- the 3D overlay: badges, bars, rings, markers
@@ -1527,10 +1554,10 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		if scr > 0.0:
 			lines.append(["Escorts soak %d%%" % int(scr * 100), 12, Color(col, 0.95 * fade)])
 	if mode == "battle" and stun > 0.0:
-		lines.append(["Ion stun %s" % _clock_text(stun), 12, ION_COL])
+		lines.append(["Ion stun %s" % Game.space.real_text(b, stun), 12, ION_COL])
 	if mode == "battle" and u.has("ion_next") and not b.has("routed"):
 		var wait: float = maxf(0.0, float(u.ion_next) - float(b.get("last", 0.0)))
-		lines.append(["Next shot %s" % _clock_text(wait), 12, ION_COL if wait > 20.0 else PICKED])
+		lines.append(["Next shot %s" % Game.space.real_text(b, wait), 12, ION_COL if wait > 20.0 else PICKED])
 	for i in range(lines.size() - 1, -1, -1):
 		var l: Array = lines[i]
 		_overlay.draw_string_outline(f, Vector2(top.x - 130, y), l[0], HORIZONTAL_ALIGNMENT_CENTER, 260, l[1], 4, Color(0, 0.03, 0.06, 0.7 * fade))

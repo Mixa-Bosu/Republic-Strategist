@@ -14,16 +14,17 @@ extends HoloSpeaker
 ## id, text, when (the moment it shows), auto (what finishes it on its own).
 ## when: "" = straight away, "crippled", "over". auto: "", "sel", "deck", "prize".
 const TIPS := [
-	["hello", "Sgt Hunker on the comm, sir! Up here a fight runs on the war's clock, turn after turn, and a real one like this lasts hours. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
+	["hello", "Sgt Hunker on the comm, sir! Up here a fight runs on the war's clock, and a real one can take you ten minutes or more. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
 	["view", "Hold the right mouse button to look all the way round, wheel to zoom, WASD to slide along. Have a look about, sir.", "", ""],
 	["select", "Click one of our ships, or her picture on the left, to pick her. Her orders sit under the list, and her special abilities along the bottom, on the number keys.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
 	["routes", "Hold Shift and keep right-clicking, and they'll fly a route, stop by stop. Good for going round those rocks. Shift and 1 picks our big ships, Shift and 2 the escorts.", "", ""],
-	["deck", "The Steadfast's a carrier. Select her and the flight deck opens on the right. Ready a squadron for those vulture wings: it costs supplies, and fighters are what kill fighters.", "", "deck"],
+	["deck", "The Steadfast's a carrier. Select her and the flight deck opens on the right. We've got ARC-170s on loan, just for today: ready a squadron for those vulture wings. Fighters are what kill fighters.", "", "deck"],
+	["loan", "Tomorrow those ARCs fly home, and her hangar's empty. You'll have to unlock every fighter for yourself, ARC-170s too. Vale works out the plans at his desk: have a look under Flight ops when we're back.", "", ""],
 	["prize", "See the Munificent? Don't blow her apart. Flip the Prizes switch, top right, and our gunners disable her instead of killing her. Then we can board her.", "", "prize"],
 	["auto", "Auto, next to it, lets your captains fight on their own. Out in the real war that's how a long fight carries on while you run the rest of the map. Pause any time with Space and step in when it matters.", "", ""],
 	["crippled", "She's dead in space! Shields down, engines out, droids still aboard. Finish off the rest and she's ours to board.", "crippled", ""],
-	["over", "Sky's ours, sir! Close this and the frigate goes up on the Prizes board. Send a detachment across and catch her captain before he gets to an escape pod.", "over", ""],
+	["over", "Sky's ours, sir! All but their gun platform, and that's not going anywhere. Close this and the frigate goes up on the Prizes board. Send a detachment across and catch her captain before he gets to an escape pod.", "over", ""],
 ]
 
 ## The defence lesson (v0.50; Casper: "the separatist take notice, and
@@ -39,10 +40,21 @@ const DEFENCE_TIPS := [
 	["over", "They're running, sir! Anaxes is ours, and now every droid in the sector knows it.", "over", ""],
 ]
 
+## Not a lesson: a fight that runs itself (space_hud._slow_going). He sends you
+## off to see the crew, and calls you back to the holotable when it's over.
+const OFFERS := {
+	"platform": "That platform can't run and it can't call for help, so this is slow work and there's not much to steer. Use the time, sir: talk to the guys, or check out some stuff on the ship. I'll call you back to the table when it's done.",
+	"lull": "Your captains have got this one, sir, and it'll be a few minutes yet. Use the time: talk to the guys, or check out some stuff on the ship. I'll call you back to the table when it's done.",
+}
+
+signal go   ## "Leave it to them"
+
 var lesson := "space"   ## "space" (the first battle) or "defence"
 var done := {}
 var current := ""
 var _line: Speech   # he hums it as it types (v0.56)
+var _ok: Button
+var _offer_row: HBoxContainer
 var _seen := {}     # moments that have come: "crippled", "over"
 
 
@@ -59,7 +71,34 @@ func _ready() -> void:
 			current = ""))
 	ok.focus_mode = Control.FOCUS_NONE
 	extra.add_child(ok)
+	_ok = ok
+	_offer_row = HBoxContainer.new()
+	_offer_row.add_theme_constant_override("separation", 8)
+	_offer_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.get_parent().add_child(_offer_row)
+	var walk := UITheme.call_to(UITheme.button("Leave it to them", func():
+		reset()
+		go.emit()))
+	var stay := UITheme.button("I'll stay", reset)
+	for b in [walk, stay]:
+		b.focus_mode = Control.FOCUS_NONE
+		_offer_row.add_child(b)
+	_offer_row.hide()
 	visible = false
+
+
+## He says it's a good time to leave this fight to your captains.
+func offer(id: String) -> void:
+	current = "offer"
+	_ok.hide()
+	_offer_row.show()
+	_line = Speech.type_out(text, "hunker", String(OFFERS[id]), {"radio": true})
+	Sfx.play("ui_confirm")
+	visible = true
+
+
+func offering() -> bool:
+	return current == "offer"
 
 
 func reset() -> void:
@@ -68,6 +107,8 @@ func reset() -> void:
 	current = ""
 	if _line != null:
 		_line.stop()
+	_ok.show()
+	_offer_row.hide()
 	visible = false
 
 
