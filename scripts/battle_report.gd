@@ -54,7 +54,7 @@ func _init() -> void:
 
 
 ## done is called when it is closed; ok is what the button says.
-func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
+func open(card: Dictionary, ok := "Continue", done := Callable()) -> void:
 	for c in _pane.get_children():
 		_pane.remove_child(c)
 		c.queue_free()
@@ -253,13 +253,13 @@ static func ground(r: Dictionary) -> Dictionary:
 	if int(r.get("supplies", 0)) > 0:
 		gains.append(["crate", "%d supplies" % int(r.supplies)])
 	if int(r.get("intel", 0)) > 0:
-		gains.append(["comm", "Intel on a droid world nearby"])
+		gains.append(["comm", "Intel on a nearby droid world"])
 	for nm in r.get("freed", []):
-		gains.append(["person", "%s is free" % nm])
+		gains.append(["person", "Freed: %s" % nm])
 	gains.append_array(r.get("lines", []))
 	var next := ""
 	if r.get("test", false):
-		next = "A test battle. Nothing is kept."
+		next = "Test battle: nothing saved"
 	elif hurt > 0:
 		gains.append(_beds(hurt))
 	var foe: String = "droids" if r.get("droids", true) else "enemies"
@@ -267,9 +267,9 @@ static func ground(r: Dictionary) -> Dictionary:
 	if int(r.get("rounds", 0)) > 0:
 		sub += ", " + _rounds(int(r.rounds))
 	if not r.won and int(r.foes_left) > 0:
-		sub += ". %d %s still hold the field" % [int(r.foes_left), foe]
-	return {"won": r.won, "title": String(r.get("title", "")) if String(r.get("title", "")) != "" else ("Victory on %s" if r.won else "Beaten on %s") % r.place, "sub": sub,
-		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies down", UITheme.TEXT]] + _toll(c),
+		sub += ". Hostiles left: %d %s" % [int(r.foes_left), foe]
+	return {"won": r.won, "title": String(r.get("title", "")) if String(r.get("title", "")) != "" else ("Victory on %s" if r.won else "Defeat on %s") % r.place, "sub": sub,
+		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies defeated", UITheme.TEXT]] + _toll(c),
 		"rows": rows, "gains": gains, "next": next, "say": Debrief.ground(r, rows) if not Game.cast_dead("minks") else ""}
 
 
@@ -293,15 +293,15 @@ static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, line
 		elif icon in ["lock", "droid"]:
 			leader = "caught"
 		# (Who holds her is in the title already.)
-		gains.append([icon, String(l).get_slice(" is ours: ", 1) if icon == "credit" else (String(l).get_slice(" is still theirs. ", 1) if icon == "ship" else String(l))])
+		gains.append([icon, String(l).get_slice(" captured: ", 1) if icon == "credit" else (String(l).get_slice(" not captured. ", 1) if icon == "ship" else String(l))])
 	gains.append_array(r.get("lines", []))      # (who took over, who moved up)
 	if c.hurt > 0:
 		gains.append(_beds(c.hurt))
 	var fought: bool = r.has("foes")
 	var stats := [[int(r.foes), "Droids destroyed", UITheme.TEXT]] if fought else []
 	var place := String(Game.planets[d.pid].name)
-	return {"won": taken, "title": ("The %s is ours" if taken else "The %s held out") % String(d.name),
-		"sub": "%s boarded her over %s%s" % [squad, place, ", " + _rounds(int(r.rounds)) if fought and int(r.get("rounds", 0)) > 0 else ""],
+	return {"won": taken, "title": ("Captured: %s" if taken else "Boarding failed: %s") % String(d.name),
+		"sub": "%s, over %s%s" % [squad, place, ", " + _rounds(int(r.rounds)) if fought and int(r.get("rounds", 0)) > 0 else ""],
 		"stats": stats + _toll(c), "rows": c.rows, "gains": gains, "next": "",
 		"say": Debrief.prize(taken, c.rows, leader, String(d.get("leader", {}).get("name", ""))) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
 
@@ -312,17 +312,17 @@ static func stripped(d: Dictionary, got: Dictionary, plans: String) -> Dictionar
 	var gone := ""
 	if d.has("leader") and String(d.leader.name) != "":
 		gone = String(d.leader.name)
-		gains.append(["x", "%s got away before the crews were in" % gone])
+		gains.append(["x", "Escaped: %s" % gone])
 	if plans != "":
 		gains.append(["flask", plans])
-	return {"won": true, "title": "The %s is stripped" % String(d.name), "sub": "Salvage crews over %s" % Game.planets[d.pid].name,
+	return {"won": true, "title": "Stripped: %s" % String(d.name), "sub": "Location: %s" % Game.planets[d.pid].name,
 		"stats": [["+%d" % int(got.credits), "Credits", UITheme.TEXT], ["+%d" % int(got.supplies), "Supplies", UITheme.TEXT]],
 		"rows": [], "gains": gains, "next": "", "say": Debrief.stripped(gone) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
 
 
 ## The icon for each thing Game.finish_prize can tell ("" = leave it out).
-const PRIZE_ICONS := [[" wounded", ""], ["in your brig", "lock"], ["in binders", "lock"], ["workbench", "droid"], ["escape pod", "x"], ["is ours: ", "credit"],
-	["plans out of her", "flask"], ["nav computer", "map"], ["Senate", "star"], ["still theirs", "ship"]]
+const PRIZE_ICONS := [["Wounded: ", ""], ["In the brig", "lock"], ["captured alive", "lock"], ["memory core", "droid"], ["escaped by pod", "x"], [" captured: ", "credit"],
+	["Plans found", "flask"], ["Navigation data", "map"], ["Senate", "star"], [" not captured. ", "ship"]]
 
 
 static func _rounds(n: int) -> String:
@@ -330,7 +330,7 @@ static func _rounds(n: int) -> String:
 
 
 static func _beds(hurt: int) -> Array:
-	return ["med", "The wounded need a med bay or an Infirmary" if hurt > 1 else "The wounded man needs a med bay or an Infirmary"]
+	return ["med", "Wounded: %d. Needs: Infirmary or med bay." % hurt]
 
 
 static func _toll(c: Dictionary) -> Array:
@@ -368,7 +368,7 @@ static func _men(men: Array) -> Dictionary:
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
 			row.was = String(m.rank)     # (PromotionView: he may have a perk to pick)
 		elif row.status != "Killed" and RankRules.waits(t):
-			row.note = "Waits for a seat"
+			row.note = "Waiting for a free rank"
 		rows.append(row)
 	return {"rows": rows, "fit": fit, "hurt": hurt, "dead": dead}
 
@@ -414,28 +414,28 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 			row.tone = UITheme.MUTED
 		if String(result.get("award", "")) == String(u.name):
 			row.best = true
-			row.note = "Ship of the battle"
+			row.note = "Best ship"
 		rows.append(row)
 	var gains := []
 	var pay: Array = result.get("salvage", [0, 0])
 	if int(pay[0]) > 0 or int(pay[1]) > 0:
-		gains.append(["wrench", "Salvage: %d credits and %d supplies" % [int(pay[0]), int(pay[1])]])
+		gains.append(["wrench", "Salvage: %d credits, %d supplies" % [int(pay[0]), int(pay[1])]])
 	for l in result.get("lines", []):
 		if not String(l).begins_with("Ship of the battle"):
 			gains.append(["star", String(l)])
 	var next := ""
 	if b.get("test", false):
-		next = "A test battle. Nothing is kept."
+		next = "Test battle: nothing saved"
 	elif String(b.get("lesson", "")) == "platform":
-		next = "The sky over Anaxes is ours." if result.won else "The platform is still up there."
+		next = "Anaxes orbit: ours" if result.won else "Gun platform still active"
 	elif b.kind == "siege":
-		next = "The sky is ours. Now land your troops." if result.won else "The survivors are falling back for repairs."
+		next = "Orbit: ours. Next: land troops." if result.won else "Fleet falling back for repairs"
 	elif b.kind == "defence":
-		next = "They're running." if result.won else "Their troops are landing."
+		next = "Enemy fleet retreating" if result.won else "Enemy troops landing"
 	var place := String(b.label).trim_prefix("Test · ")
-	return {"won": result.won, "title": ("Space battle won over %s" if result.won else "Space battle lost over %s") % place if b.kind != "pirate" else ("Pirates driven off" if result.won else "The pirates won"),
-		"sub": "Fought for %s" % GS.duration_text(maxf(60.0, float(b.get("real", 0.0)) if b.has("real") else float(b.last) - float(b.started))),
-		"stats": [[beaten, "Ships beaten", UITheme.TEXT], [lost, "Ships lost", UITheme.ACCENT if lost > 0 else UITheme.MUTED],
+	return {"won": result.won, "title": ("Space battle won: %s" if result.won else "Space battle lost: %s") % place if b.kind != "pirate" else ("Pirates defeated" if result.won else "Pirates won"),
+		"sub": "Duration: %s" % GS.duration_text(maxf(60.0, float(b.get("real", 0.0)) if b.has("real") else float(b.last) - float(b.started))),
+		"stats": [[beaten, "Ships destroyed", UITheme.TEXT], [lost, "Ships lost", UITheme.ACCENT if lost > 0 else UITheme.MUTED],
 			[shot, "Fighters shot down", UITheme.TEXT], [craft, "Fighters lost", UITheme.ACCENT if craft > 0 else UITheme.MUTED]],
 		"rows": rows, "gains": gains, "next": next, "say": Debrief.space(String(b.kind), result.won, rows) if Debrief.flier() != "" else "", "who": Debrief.flier(), "radio": true}
 

@@ -25,39 +25,39 @@ const CIS := "cis"
 ## attack / defend: whose world it is fought on. "guards": the droids stand
 ## at their posts until they see, hear or are shot at. pay: what winning adds.
 const KINDS := {
-	"clear": {"title": "Clear them out", "on": ["attack", "defend"], "odds": 2,
+	"clear": {"title": "Area clearance", "on": ["attack", "defend"], "odds": 2,
 		"cols": 18, "rows": 12, "sites": [{"x": [0.35, 1.0]}, {"x": [0.25, 0.8]}], "hills": 2, "posts": 4,
-		"brief": "Destroy every droid on the field.",
-		"won": "The field is clear. Every droid is scrap.", "lost": "We've lost this one, Commander.", "pay": {}},
-	"cannon": {"title": "Blow the cannons", "on": ["attack"], "odds": 3, "guards": true,
+		"brief": "Objective: destroy all droids",
+		"won": "Area clear", "lost": "Attack failed", "pay": {}},
+	"cannon": {"title": "Cannon demolition", "on": ["attack"], "odds": 3, "guards": true,
 		"cols": 22, "rows": 14, "sites": [{"x": [0.55, 1.0], "plans": ["guard_post", "depot", "command_post", "holding_block"]}, {"x": [0.2, 0.6]}],
 		"hills": 3, "posts": 5, "guns": 2, "guard": "guns",
-		"brief": "Plant a charge on both of their cannons, then get clear before it blows.",
-		"won": "Both cannons are gone! Pull back to the gunships.", "lost": "The cannons are still firing. We're pulling out.",
+		"brief": "Objective: destroy both cannons with charges",
+		"won": "Cannons destroyed", "lost": "Cannons still firing. Fall back.",
 		"pay": {"credits": 120}},
-	"rescue": {"title": "Rescue the prisoner", "on": ["attack"], "odds": 3, "guards": true,
+	"rescue": {"title": "Prisoner rescue", "on": ["attack"], "odds": 3, "guards": true,
 		"cols": 21, "rows": 13, "sites": [{"x": [0.6, 1.0], "plans": ["holding_block", "command_post", "strongroom", "depot"]}, {"x": [0.2, 0.6]}],
 		"hills": 3, "posts": 5, "guard": "site", "zone": "left",
-		"brief": "Open the cell, then get him back to the gunship alive.",
-		"won": "He's aboard! Everyone out.", "lost": "We've lost the prisoner. Break contact.", "pay": {"credits": 60}},
-	"hold": {"title": "Hold the landing zone", "on": ["attack"], "odds": 3,
+		"brief": "Objective: free the prisoner, extract to the LAAT",
+		"won": "Prisoner extracted", "lost": "Prisoner lost. Fall back.", "pay": {"credits": 60}},
+	"hold": {"title": "Landing zone defence", "on": ["attack"], "odds": 3,
 		"cols": 19, "rows": 14, "sites": [{"x": [0.6, 1.0]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "start", "start": "zone",
-		"brief": "Keep the droids out of the landing zone until the next gunship is down.",
-		"won": "The next gunship is down. The landing zone is ours!", "lost": "They've taken the landing zone. Fall back!",
+		"brief": "Objective: hold the landing zone until reinforcements land",
+		"won": "Landing zone secured", "lost": "Landing zone lost. Fall back.",
 		"pay": {"supplies": 40}},
-	"general": {"title": "Take the general", "on": ["attack"], "odds": 0, "guards": true,
+	"general": {"title": "Eliminate general", "on": ["attack"], "odds": 0, "guards": true,
 		"cols": 20, "rows": 13, "sites": [{"x": [0.62, 1.0], "plans": ["command_post", "barracks", "strongroom", "relay_L"]}, {"x": [0.2, 0.62]}],
 		"hills": 2, "posts": 4, "guard": "site",
-		"brief": "Bring their general down and the droids shut off.",
-		"won": "The general is down! The droids are shutting off.", "lost": "The general is still standing. We're pulling out.", "pay": {}},
-	"relay": {"title": "Protect the relay", "on": ["defend"], "odds": 3,
+		"brief": "Objective: eliminate the general. All droids shut down.",
+		"won": "General eliminated. Droids shutting down.", "lost": "General still active. Fall back.", "pay": {}},
+	"relay": {"title": "Relay defence", "on": ["defend"], "odds": 3,
 		"cols": 18, "rows": 13, "sites": [{"x": [0.45, 0.95]}, {"x": [0.4, 1.0]}], "hills": 2, "posts": 3, "relay": true,
-		"brief": "The droids are after the relay, not you. Keep it standing.",
-		"won": "The relay is still up. Good work, all of you.", "lost": "The relay is down. We can't hold here.", "pay": {"credits": 80}},
-	"escort": {"title": "Escort the scientist", "on": ["defend"], "odds": 3, "guards": true,
+		"brief": "Objective: protect the relay until the droids are destroyed",
+		"won": "Relay secured", "lost": "Relay destroyed. Fall back.", "pay": {"credits": 80}},
+	"escort": {"title": "Scientist escort", "on": ["defend"], "odds": 3, "guards": true,
 		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
-		"brief": "Walk the scientist across to the gunship. No weapon, and the droids know it.",
-		"won": "The scientist is aboard. Let's go!", "lost": "We've lost the scientist. Fall back.", "pay": {"credits": 80, "supplies": 20}},
+		"brief": "Objective: escort the scientist to the LAAT. Unarmed.",
+		"won": "Scientist extracted", "lost": "Scientist lost. Fall back.", "pay": {"credits": 80, "supplies": 20}},
 	# The jobs of a mission with several detachments (operation.gd). They never
 	# come up by themselves.
 	"slice": {"title": "Gate breach", "on": [], "odds": 0, "guards": true, "quiet": true,
@@ -79,7 +79,7 @@ const KINDS := {
 }
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
-const KNOWN_BY := {"hold": "nobody misses a landing this big", "relay_ours": "they've come for the relay", "clear_ours": "it's their attack"}
+const KNOWN_BY := {"hold": "large landing", "relay_ours": "relay is their target", "clear_ours": "droid attack"}
 ## Wrecks a fight can be about (beside.gd), as FieldProps.SETS has them: how
 ## many tiles they fill.
 const LANDMARKS := {"dead_tank": Vector2i(4, 3)}
@@ -177,11 +177,11 @@ static func expected(pid: String) -> String:
 	if p.owner == Game.REPUBLIC:
 		return KNOWN_BY.get(k + "_ours", "")
 	if p.get("beat_us", false):
-		return "they beat us back here before"
+		return "lost here before"
 	if String(Game.orbit_state(pid).get("state", "")) == "theirs":
-		return "their ships see every landing"
+		return "enemy ships in orbit"
 	if p.get("tipped", false):
-		return "their listening post has picked us up"
+		return "listening post"
 	return KNOWN_BY.get(k, "")
 
 
@@ -349,7 +349,7 @@ func freed(m: Dictionary) -> void:
 	m.color = Color("7dff9a")
 	m.hp = maxi(int(m.hp), 5)
 	m.max_hp = maxi(int(m.max_hp), int(m.hp))
-	alarm("They've seen the empty cell!")
+	alarm("Empty cell found.")
 
 
 # ================================================================ alarms and more droids
@@ -380,7 +380,7 @@ func alarm(why := "") -> void:
 	for u in b.alive(CIS):
 		u.awake = true
 		u.idle = false
-	b._log_msg("[color=#ff6060]Alarm![/color] %s Every droid on the field knows we're here." % why)
+	b._log_msg("[color=#ff6060]Alarm![/color] %s All droids alerted." % why)
 
 
 ## Who still has to come (the field may be empty for a moment).
@@ -422,7 +422,7 @@ func _arrive(w: Dictionary) -> float:
 	w.n = 0
 	_came += got
 	if got > 0:
-		b._log_msg("[color=#ff8a6a]%d more droid%s on the field, from the %s.[/color]" % [got, "" if got == 1 else "s", FROM[side]])
+		b._log_msg("[color=#ff8a6a]Enemy reinforcements: %d (%s)[/color]" % [got, FROM[side]])
 	return t
 
 
@@ -481,7 +481,7 @@ func new_round() -> float:
 		if held >= HOLD_ROUNDS:
 			over = REP
 	if guards and not loud and kind in ["cannon"] and int(b.round_no) >= LOUD_BY:
-		alarm("Somebody has counted heads.")
+		alarm("Patrol missing.")
 	return t
 
 
@@ -500,7 +500,7 @@ func droids_done() -> float:
 		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
 		if theirs > ours:
 			slip += 1
-			b._log_msg("[color=#ff6060]They hold the %s![/color] %s" % [String(info.get("zone_name", "landing zone")).to_lower(), "Push them out now, or it's lost." if slip < SLIP else ""])
+			b._log_msg("[color=#ff6060]Enemy holds the %s.[/color] %s" % [String(info.get("zone_name", "landing zone")).to_lower(), "Lost next round unless cleared." if slip < SLIP else ""])
 			if slip >= SLIP:
 				over = CIS
 		else:
@@ -658,7 +658,7 @@ func _blow(i: int) -> float:
 		if u.hp <= 0:
 			u.ow = {}
 		hits.append({"u": u, "dmg": BLAST_DMG, "killed": u.hp <= 0})
-	b._log_msg("[color=#7dff9a]%s goes up![/color]%s" % [g.name, " %d caught in the blast." % hits.size() if not hits.is_empty() else ""])
+	b._log_msg("[color=#7dff9a]Destroyed: %s[/color]%s" % [g.name, " Units hit by the blast: %d" % hits.size() if not hits.is_empty() else ""])
 	if guns.all(func(x): return x.blown):
 		over = REP
 	return b.view.blow_gun(i, hits) if b.animate and b.view else 0.0
@@ -708,14 +708,14 @@ func options(u: Dictionary) -> Array:
 		var g: Dictionary = guns[i]
 		if g.blown or int(g.set) >= 0 or not _by_gun(u.cell, g):
 			continue
-		out.append({"kind": "mission", "i": i, "act": "plant", "label": "Plant the charge", "cost": 1, "ok": true, "cell": _nearest_cell(u.cell, g.rect),
-			"desc": "It goes off when your next turn starts and hits everyone within %d tiles. A droid that reaches it can pull it off." % BLAST})
+		out.append({"kind": "mission", "i": i, "act": "plant", "label": "Plant charge", "cost": 1, "ok": true, "cell": _nearest_cell(u.cell, g.rect),
+			"desc": "Detonates: start of your next turn\nBlast radius: %d tiles\nRisk: droids can remove it" % BLAST})
 	if kind == "rescue":
 		for i in b.doors.size():
 			var d: Dictionary = b.doors[i]
 			if d.vault and String(d.state) == "locked" and b._cheb(u.cell, d.cell) <= 1:
-				out.append({"kind": "mission", "i": i, "act": "breach", "label": "Blow the cell door", "cost": 1, "ok": true, "cell": d.cell,
-					"desc": "Anyone can do it, but it's loud: every droid wakes up. A Signaller can slice it quietly."})
+				out.append({"kind": "mission", "i": i, "act": "breach", "label": "Breach cell door", "cost": 1, "ok": true, "cell": d.cell,
+					"desc": "Cost: 1 action\nNoise: alerts all droids\nQuiet option: Signaller slices the lock"})
 	if not gate.is_empty() and over == "" and b._cheb(u.cell, gate.cell) <= (BattlePerks.REMOTE if b._perk(u, "sig_remote") else 1):
 		var by := 2 if u.get("slicer", false) else 1
 		out.append({"kind": "mission", "i": gate.i, "act": "cut", "label": "Slice gate lock (%d/%d)" % [gate.cut, LOCK], "cost": 1, "ok": true, "cell": gate.cell,
@@ -735,18 +735,18 @@ func use(u: Dictionary, opt: Dictionary) -> float:
 		"plant":
 			var g: Dictionary = guns[opt.i]
 			g.set = int(b.round_no)
-			b._log_msg("[color=#ffd166]%s sets the charge on %s.[/color] It goes off at the start of our next turn. Get clear!" % [u.t.name, String(g.name).to_lower()])
+			b._log_msg("[color=#ffd166]%s planted a charge: %s[/color] Detonates next turn. Get clear." % [u.t.name, String(g.name).to_lower()])
 			if b.animate and b.view:
 				b.view.set_charge(opt.i, true)
 				b.view.grunt(u, "go")
-			alarm("They've seen the charge!")
+			alarm("Charge spotted.")
 		"breach":
 			b.doors[opt.i].state = "open"
 			b.doors[opt.i].blown = true
-			b._log_msg("[color=#7dff9a]%s blows the cell door.[/color] %s" % [u.t.name, b._vault_line()])
+			b._log_msg("[color=#7dff9a]%s breached the cell door[/color] %s" % [u.t.name, b._vault_line()])
 			if b.animate and b.view:
 				b.view.breach(opt.i, u)
-			alarm("They heard that!")
+			alarm("Explosion heard.")
 		"cut":
 			gate.cut = int(gate.cut) + (2 if u.get("slicer", false) else 1)
 			if int(gate.cut) < LOCK:
@@ -840,7 +840,7 @@ func _droid_act(u: Dictionary) -> float:
 		await b.pause(t)
 		g.set = -1
 		u.ap = 0
-		b._log_msg("[color=#ff6060]%s pulls our charge off %s![/color]" % [u.t.name, String(g.name).to_lower()])
+		b._log_msg("[color=#ff6060]%s removed the charge: %s[/color]" % [u.t.name, String(g.name).to_lower()])
 		if b.animate and b.view:
 			var w: float = b.view.use_at(u, _nearest_cell(u.cell, g.rect), "plant")
 			b.view.call_out(u, "Charge pulled", w * 0.6)
@@ -1090,41 +1090,45 @@ func prize(u: Dictionary, f: Dictionary) -> int:
 
 # ================================================================ what you are shown
 
-## For the goal pane: {title, lines: [{text, done, now, of}], rounds_left, warn}.
+## For the goal pane: {title, lines: [{text, done, now, of}], stats: ["Label: value"],
+## rounds_left, warn}. A step is two or three words, verb first (Casper, Dec 22:
+## "less like a sentence and more like stats").
 func goal_state() -> Dictionary:
 	var lines := []
+	var stats := []
 	var left := -1
 	var warn := ""
 	match kind:
 		"clear":
-			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
+			lines.append(_all_foes())
 		"cannon":
 			for g in guns:
-				var txt := "Plant a charge on %s" % String(g.name).to_lower()
+				var txt := "Plant charge: %s" % String(g.name).to_lower()
 				if g.blown:
 					txt = "%s destroyed" % g.name
 				elif int(g.set) >= 0:
 					txt = "%s: charge set, get clear" % g.name
 				lines.append({"text": txt, "done": g.blown, "now": 0, "of": 0})
 			if guns.any(func(g): return int(g.set) >= 0):
-				warn = "Charge goes off when your next turn starts"
+				warn = "Charge detonates next turn. Get clear."
 		"rescue":
 			var locked: bool = b.doors.any(func(d): return d.vault and String(d.state) == "locked")
-			lines.append({"text": "Open the cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
-			lines.append({"text": "Cut %s loose" % info.get("prisoner_name", "the prisoner"), "done": not vip.is_empty(), "now": 0, "of": 0})
-			lines.append({"text": "Get him back to the gunship", "done": over == REP, "now": 0, "of": 0})
+			lines.append({"text": "Breach cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
+			lines.append({"text": "Free %s" % info.get("prisoner_name", "prisoner"), "done": not vip.is_empty(), "now": 0, "of": 0})
+			lines.append({"text": "Extract to LAAT", "done": over == REP, "now": 0, "of": 0})
 		"hold":
-			lines.append(_line(String(info.get("goal", "Hold the landing zone")), held, HOLD_ROUNDS))
+			lines.append({"text": String(info.get("goal", "Hold landing zone")), "done": held >= HOLD_ROUNDS, "now": 0, "of": 0})
 			left = HOLD_ROUNDS - held
 			if slip > 0:
-				warn = "They hold the zone. Push them out this turn!"
+				warn = "Landing zone contested. Lost at end of turn."
 		"general":
-			lines.append({"text": "Bring down %s" % (boss.t.name if not boss.is_empty() else "their general"), "done": not boss.is_empty() and boss.hp <= 0, "now": 0, "of": 0})
+			lines.append({"text": "Eliminate %s" % (boss.t.name if not boss.is_empty() else "general"), "done": not boss.is_empty() and boss.hp <= 0, "now": 0, "of": 0})
 		"relay":
-			lines.append({"text": "Keep the relay standing", "done": false, "now": maxi(0, int(relay.get("hp", 0))), "of": RELAY_HP})
-			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
+			lines.append({"text": "Protect relay", "done": false, "now": 0, "of": 0})
+			lines.append(_all_foes())
+			stats.append("Relay health: %d/%d" % [maxi(0, int(relay.get("hp", 0))), RELAY_HP])
 		"escort":
-			lines.append({"text": "Get %s to the gunship" % (vip.t.name if not vip.is_empty() else "the scientist"), "done": over == REP, "now": 0, "of": 0})
+			lines.append({"text": "Extract %s to LAAT" % (vip.t.name if not vip.is_empty() else "scientist"), "done": over == REP, "now": 0, "of": 0})
 		"slice":
 			lines.append(_line("Slice gate lock", LOCK if over == REP else int(gate.cut), LOCK))
 			if loud:
@@ -1146,17 +1150,23 @@ func goal_state() -> Dictionary:
 				if zone.has_point(boss.cell) and int(boss.hp) > 0:
 					warn = "Lift-off: end of this turn" if engines == ENGINES - 1 else "Commander on landing pad"
 	if warn == "" and known != "" and int(b.round_no) == 1:
-		warn = "They know we're here"
+		warn = "Droids alerted"
 	if b.radio.on_air():
-		lines.append({"text": "Stop the call for help", "done": false, "now": 0, "of": 0})
+		lines.append({"text": "Stop distress call", "done": false, "now": 0, "of": 0})
 		warn = b.radio.warning() if warn == "" else warn
 	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
-		warn = "More droids at the end of this turn"
-	return {"title": String(info.title), "lines": lines, "rounds_left": left, "warn": warn}
+		warn = "Enemy reinforcements: end of this turn"
+	return {"title": String(info.title), "lines": lines, "stats": stats, "rounds_left": left, "warn": warn}
 
 
 static func _short(name: String) -> String:
 	return name.replace("Tactical droid ", "").replace("Tactical Droid ", "")
+
+
+## No count on this one: how many are left is the pane's own line, and only if
+## you have intel.
+func _all_foes() -> Dictionary:
+	return {"text": "Destroy all droids", "done": b.fighters(CIS).is_empty() and _pending() == 0, "now": 0, "of": 0}
 
 
 func _line(text: String, now: int, of: int) -> Dictionary:

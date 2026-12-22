@@ -113,10 +113,10 @@ func _ready() -> void:
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
-	_status.set_meta("help", "Research Stations are buildings on your worlds. Each working one makes research 25% faster (up to four). One opens the level 2 projects, two open level 3.")
+	_status.set_meta("help", "Research Stations: +25% speed each (max 4). 1 station: level 2 projects. 2 stations: level 3.")
 	head.add_child(_status)
 	var close_b := UITheme.button("✕ Close", close)
-	close_b.set_meta("help", "Back to the command room. Esc does the same.")
+	close_b.set_meta("help", "Back (Esc)")
 	head.add_child(close_b)
 
 	var cols := HBoxContainer.new()
@@ -132,7 +132,7 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Pte. Vale runs research. Hover him for his name, click to talk.")
+	vpc.set_meta("help", "Pte. Vale, research. Click: talk")
 	vpc.gui_input.connect(_stage_input)
 	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
@@ -167,10 +167,10 @@ func _ready() -> void:
 	brow.add_theme_constant_override("separation", 8)
 	bcol.add_child(brow)
 	var nb := UITheme.button("Next tip ▸", _next_tip)
-	nb.set_meta("help", "Hear the next tip.")
+	nb.set_meta("help", "Next tip")
 	brow.add_child(nb)
 	var tk := UITheme.button("Talk to Vale", func(): talk_requested.emit("vale"))
-	tk.set_meta("help", "A proper conversation: his story, and whatever you want to ask.")
+	tk.set_meta("help", "Talk")
 	brow.add_child(tk)
 
 	# ---- right: the page
@@ -300,8 +300,8 @@ func _rebuild() -> void:
 	for c in _body.get_children():
 		c.queue_free()
 	var st: int = Game.lab.stations()
-	_status.text = "%d Research Station%s  ·  research speed +%d%%  ·  %s" % [st, "" if st == 1 else "s", int(round((Game.lab.speed() - 1.0) * 100.0)),
-		"every level open" if st >= 2 else ("level 2 open, level 3 needs 2" if st == 1 else "level 2 needs 1, level 3 needs 2")]
+	_status.text = "Stations: %d  ·  Speed: +%d%%  ·  %s" % [st, int(round((Game.lab.speed() - 1.0) * 100.0)),
+		"All levels: open" if st >= 2 else ("Level 2: open. Level 3: 2 stations" if st == 1 else "Level 2: 1 station. Level 3: 2 stations")]
 	_research_page()
 
 
@@ -339,7 +339,7 @@ func _research_page() -> void:
 	strip.add_child(srow)
 	var act: Dictionary = lab.active()
 	if act.is_empty():
-		var idle := UITheme.label("No project running. Pick one below. It costs credits and supplies up front and takes time on the war's clock.", 14, UITheme.MUTED, true)
+		var idle := UITheme.label("Project: none. Pick one below.", 14, UITheme.MUTED, true)
 		idle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		srow.add_child(idle)
 	else:
@@ -365,8 +365,8 @@ func _research_page() -> void:
 			left.text = "%s left" % GS.duration_text(lab.research_left())
 		tick.call()
 		_live.append(tick)
-		var shelve := UITheme.button("Shelve", func(): say(_or(lab.cancel_research(), "Nothing to shelve, sir.")))
-		shelve.set_meta("help", "Drop this project. Half of what it cost comes back.")
+		var shelve := UITheme.button("Shelve", func(): say(_or(lab.cancel_research(), "No project to cancel")))
+		shelve.set_meta("help", "Cancel project. Refund: 50%.")
 		srow.add_child(shelve)
 
 	_branch_tabs()
@@ -430,7 +430,7 @@ func _research_page() -> void:
 	dcol.add_theme_constant_override("separation", 4)
 	det.add_child(dcol)
 	if _node_pick == "" or not Research.NODES.has(_node_pick):
-		dcol.add_child(UITheme.label("Click a project to see what it gives and what it costs. Green: researched. Gold: in progress. Grey: something is still missing.", 13, UITheme.MUTED, true))
+		dcol.add_child(UITheme.label("Click a project for cost and effect. Green: done. Gold: in progress. Grey: locked.", 13, UITheme.MUTED, true))
 		return
 	_node_detail(dcol, _node_pick)
 
@@ -456,7 +456,7 @@ func _branch_tabs() -> void:
 		_branch = "classes"
 		_rebuild())
 	cb.flat = true
-	cb.set_meta("help", "How to unlock every class. Most come from a handbook: hand it in, Vale reads it, and the class and its armour are yours.")
+	cb.set_meta("help", "Classes: most unlock with a handbook from the crew")
 	UITheme.tab_style(cb, _branch == "classes")
 	if _branch != "classes" and Handbooks.studying() == "" and not Handbooks.held().is_empty():
 		cb.add_theme_color_override("font_color", UITheme.GOLD)   # (a book to hand in)
@@ -510,7 +510,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	col.add_child(UITheme.label(n.about, 13, UITheme.TEXT, true))
 	for mid in n.gives:
 		var m: Dictionary = Galaxy.MODULES[mid]
-		col.add_child(UITheme.label("Every ship can fit it for %d credits: %s" % [Game.fittings.price(Fittings.family_of(mid), Fittings.level_of(mid)), m.about], 13, UITheme.BLUE, true))
+		col.add_child(UITheme.label("Cost per ship: %d credits. %s" % [Game.fittings.price(Fittings.family_of(mid), Fittings.level_of(mid)), m.about], 13, UITheme.BLUE, true))
 	if n.has("perk"):
 		col.add_child(UITheme.label("For good: %s." % Research.PERKS[n.perk], 13, UITheme.BLUE, true))
 	var row := HBoxContainer.new()
@@ -518,10 +518,10 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	col.add_child(row)
 	if lab.is_done(id):
 		var how: String = str(Game.lab_state.get("bought", {}).get(id, ""))
-		row.add_child(UITheme.label("✔ Researched." if how == "" else "✔ You already hold these plans (%s)." % how, 14, Color("6fd18b")))
+		row.add_child(UITheme.label("✔ Researched." if how == "" else "✔ Plans owned (%s)" % how, 14, Color("6fd18b")))
 		return
 	if lab.active().get("id", "") == id:
-		row.add_child(UITheme.label("Pte. Vale is working on it.", 14, UITheme.GOLD))
+		row.add_child(UITheme.label("Status: in progress", 14, UITheme.GOLD))
 		return
 	var base: float = float(n.hours) * 3600.0
 	var secs: float = lab.research_seconds(id)
@@ -534,7 +534,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 		var r: String = lab.start_research(id)
 		say("Logged, sir. %s" % r if r.begins_with("Research started") else r))
 	go.disabled = why != ""
-	go.set_meta("help", "Pays the cost now and starts the clock. One project at a time.")
+	go.set_meta("help", "Pay and start. Limit: 1 project at a time.")
 	row.add_child(go)
 	if why != "":
 		col.add_child(UITheme.label(why, 12, UITheme.ACCENT, true))
@@ -553,8 +553,8 @@ func _study_strip() -> void:
 	var id := Handbooks.studying()
 	if id == "":
 		var held := Handbooks.held()
-		strip.add_child(UITheme.label("Ask the crew about what they do. Some of them have a handbook to lend you, and Vale learns the class from it." if held.is_empty()
-			else ("You have a handbook. Hand it in below." if held.size() == 1 else "You have %d handbooks. Hand one in below." % held.size()),
+		strip.add_child(UITheme.label("Handbooks: ask the crew" if held.is_empty()
+			else ("Handbooks ready: 1. Hand in below." if held.size() == 1 else "Handbooks ready: %d. Hand in below." % held.size()),
 			14, UITheme.MUTED if held.is_empty() else UITheme.GOLD, true))
 		return
 	var col := VBoxContainer.new()
@@ -599,18 +599,18 @@ func _book_state(id: String) -> Array:
 	if Handbooks.done(id):
 		return ["Remembered" if b.has("memory") else "Unlocked", UITheme.GREEN]
 	if b.has("none"):
-		return ["Nobody to teach it yet", UITheme.MUTED]
+		return ["Teacher: none yet", UITheme.MUTED]
 	if b.has("memory"):
 		var due := Memories.asking() and Handbooks.hint(b.opens[0]) != Memories.hint("guard")
-		return ["Talk to %s" % Cast.short_of(Memories.doctor()) if due else "Something you knew once", UITheme.GOLD if due else UITheme.MUTED]
+		return ["Talk to %s" % Cast.short_of(Memories.doctor()) if due else "From your memory", UITheme.GOLD if due else UITheme.MUTED]
 	if Handbooks.studying() == id:
-		return ["Vale is reading it", UITheme.GOLD]
+		return ["Status: being read", UITheme.GOLD]
 	if Handbooks.holding(id):
-		return ["Ready to hand in", UITheme.GOLD]
+		return ["Status: ready to hand in", UITheme.GOLD]
 	if b.has("gift"):
 		return ["The %s teach it" % b.gift, UITheme.MUTED]
 	if not Cast.known(b.who):
-		return ["Somebody aboard can teach it", UITheme.MUTED]
+		return ["Teacher: aboard", UITheme.MUTED]
 	return [("Ask %s" if Handbooks.ready(id) else "%s isn't ready") % Cast.short_of(b.who), UITheme.TEXT if Handbooks.ready(id) else UITheme.MUTED]
 
 
@@ -674,9 +674,9 @@ func _book_detail(id: String) -> void:
 		gives.append(what)
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
-		gives.append("Armour: %s%s." % [wear, {"medic": "", "mp": "", "arf": ", and the plain ones", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
+		gives.append("Armour: %s%s." % [wear, {"medic": "", "mp": "", "arf": ", plain", "commando": ", plain"}.get(id, ", plain")])
 	if Handbooks.PICKED_MEN.has(id):
-		gives.append("For Sergeants and up.")
+		gives.append("Needs: Sergeant or higher")
 	for g in gives:
 		col.add_child(UITheme.label(g, 13, UITheme.BLUE, true))
 	var fill := Control.new()
@@ -686,10 +686,10 @@ func _book_detail(id: String) -> void:
 	foot.add_theme_constant_override("separation", 14)
 	col.add_child(foot)
 	if Handbooks.done(id):
-		foot.add_child(UITheme.label("✔ Unlocked. You teach it yourself." if b.has("memory") else "✔ Unlocked", 14, UITheme.GREEN))
+		foot.add_child(UITheme.label("✔ Unlocked. Teacher: you." if b.has("memory") else "✔ Unlocked", 14, UITheme.GREEN))
 		return
 	var why := Handbooks.problem(id)
-	var say_it := UITheme.label(why if why != "" else "Takes Vale %s. It doesn't hold up the ship projects." % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)
+	var say_it := UITheme.label(why if why != "" else "Reading time: %s. Runs next to ship projects." % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)
 	say_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(say_it)
 	if Handbooks.holding(id):

@@ -165,7 +165,7 @@ func _fill() -> void:
 		change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(change)
 	if _teams.is_empty():
-		names.add_child(UITheme.label("Nobody fit to go", 15, UITheme.MUTED))
+		names.add_child(UITheme.label("No one fit for duty", 15, UITheme.MUTED))
 		Sfx.wire_buttons(_pane)
 		return
 	_pick = posmod(_pick, _teams.size())

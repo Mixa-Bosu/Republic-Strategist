@@ -121,7 +121,7 @@ func _ready() -> void:
 	_title = UITheme.title("Armoury", 32)
 	_title.custom_minimum_size.x = 150
 	head.add_child(_title)
-	for k in [["troops", "Troopers", "Your clones and their kit, with Lt. Rook."], ["classes", "Classes", "Every class and its perk tree."], ["memorial", "Memorial", "The clones who didn't come back."]]:
+	for k in [["troops", "Troopers", "Clones, kit, perks (Lt. Rook)"], ["classes", "Classes", "Every class and perk tree"], ["memorial", "Memorial", "Killed in action"]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.set_meta("help", k[2])
 		tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -180,18 +180,18 @@ func _build_strip() -> void:
 	_line.add_theme_font_size_override("bold_font_size", 16)
 	col.add_child(_line)
 	var nb := UITheme.icon_button("right", "", _next_tip, 18)
-	nb.set_meta("help", "Hear the next tip.")
+	nb.set_meta("help", "Next tip")
 	nb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(nb)
 	_talk_btn = UITheme.button("Talk", _talk)
 	_talk_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_talk_btn.set_meta("help", "A proper conversation: his story, and whatever you want to ask.")
+	_talk_btn.set_meta("help", "Talk")
 	row.add_child(_talk_btn)
 	var out := Button.new()
 	out.focus_mode = Control.FOCUS_NONE
 	out.pressed.connect(close)
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	out.set_meta("help", "Back to the room. Esc does the same.")
+	out.set_meta("help", "Back (Esc)")
 	foot.add_child(out)
 	var orow := HBoxContainer.new()
 	orow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -199,7 +199,7 @@ func _build_strip() -> void:
 	out.add_child(orow)
 	orow.position = Vector2(10, 8)
 	orow.add_child(UITheme.key_cap("Esc"))
-	_esc = UITheme.label("Close the lockers", 16)
+	_esc = UITheme.label("Close lockers", 16)
 	orow.add_child(_esc)
 	orow.resized.connect(func(): out.custom_minimum_size = orow.size + Vector2(22, 16))
 
@@ -221,7 +221,7 @@ func open(which := "") -> void:
 	# The lockers stay in sight behind the clones; the lists need it darker.
 	_bg.color = Color(UITheme.BG, 0.45 if lockers else 0.86)
 	_title.text = "Your ships" if ships else "Armoury"
-	_esc.text = "Back" if ships else "Close the lockers"
+	_esc.text = "Back" if ships else "Close lockers"
 	for k in _tabs:
 		(_tabs[k] as Button).visible = not ships
 		UITheme.tab_style(_tabs[k], k == mode)
@@ -286,7 +286,7 @@ func _set_guide(who: String) -> void:
 		_guide_face.queue_free()
 	_guide_face = HoloHeads.bust({"cast": "hunker" if who == "pilot" else "rook"}, 48)
 	_guide.add_child(_guide_face)
-	_guide.set_meta("help", "%s is on duty here. Click to talk to him." % (PILOT_NAME if who == "pilot" else ARC_NAME))
+	_guide.set_meta("help", "On duty: %s. Click: talk" % (PILOT_NAME if who == "pilot" else ARC_NAME))
 
 
 # ================================================================ roster
@@ -409,14 +409,14 @@ func _rebuild_roster() -> void:
 	if now.is_empty() or (now.army.is_empty() and not now.t.has("fell")):
 		now = first
 	if now.is_empty():
-		_name_list.add_child(UITheme.label("No clones aboard yet.", 16, UITheme.MUTED, true))
+		_name_list.add_child(UITheme.label("Clones aboard: none", 16, UITheme.MUTED, true))
 		_panel.clear()
 		return
 	_pick(now, false)
 	(func(): _names.scroll_vertical = keep).call_deferred()
 
 
-const UNLISTED := "Not in your tracker"
+const UNLISTED := "Not in the tracker"
 
 
 ## Put a clone in the middle.
@@ -476,13 +476,13 @@ func _name_row(e: Dictionary) -> Button:
 	var sub := String(t.get("role", "")) if String(t.get("role", "")) != "" else String(Classes.info(Classes.of(t)).name)
 	var tone := UITheme.MUTED
 	if dead:
-		sub = "Fell at %s" % t.fell.p
+		sub = "Killed in action: %s" % t.fell.p
 		tone = UITheme.ACCENT
 	elif hurt:
 		sub = "Wounded"
 		tone = UITheme.ACCENT
 	elif Perks.waiting(t) > 0:
-		sub = "Ready for a perk"
+		sub = "Perk ready"
 		tone = UITheme.GOLD
 	elif Training.learning(t) != "":
 		sub = "Training as %s" % TrooperPanel._plain(Training.learning(t))
@@ -544,7 +544,7 @@ func _rebuild_classes() -> void:
 		how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lock.add_child(how)
 		col.add_child(lock)
-	col.add_child(UITheme.label("One of two at each promotion, then the mastery. Pick them on a clone's Perks tab.", 14, UITheme.MUTED, true))
+	col.add_child(UITheme.label("Per promotion: pick 1 of 2. Last tier: mastery. Pick on the clone's Perks tab.", 14, UITheme.MUTED, true))
 	col.add_child(PerkTree.make(_cls_pick, {}, true))
 	# Who's learning it.
 	var pupils := _troopers().filter(func(e): return Training.learning(e.t) == _cls_pick)
@@ -552,14 +552,14 @@ func _rebuild_classes() -> void:
 		col.add_child(UITheme.label("In training: %s." % ", ".join(pupils.map(func(e): return "%s (%s)" % [e.t.name, Training.left_words(e.t)])), 14, UITheme.TEXT, true))
 	# Who's in it.
 	var mine := _troopers().filter(func(e): return Classes.of(e.t) == _cls_pick)
-	_list.add_child(_header("Your clones in this class", "%d" % mine.size(), 0,
-		"Clones in this class. A star means he has a perk to pick."))
+	_list.add_child(_header("Clones in this class", "%d" % mine.size(), 0,
+		"Clones in this class. Star: perk ready."))
 	if mine.is_empty():
-		var how_to := "None yet."
+		var how_to := "None yet"
 		if Handbooks.known(_cls_pick):
-			how_to += " Train one: pick a trooper and open his Perks tab."
+			how_to += " Training: trooper > Perks tab."
 		if Game.json_led:
-			how_to += " Clones with this role in your tracker show up here too."
+			how_to += " Tracker roles show here too."
 		_list.add_child(UITheme.label(how_to, 14, UITheme.MUTED, true))
 		return
 	var flow := HFlowContainer.new()
@@ -579,16 +579,16 @@ func _show_clone(e: Dictionary) -> void:
 
 func _class_line(id: String) -> String:
 	var last: Dictionary = Perks.tree(id)[-1][0]
-	return "%s. One of two at every promotion, and at warrant officer [b]%s[/b]. All of it earned in the field." % [Classes.info(id).name, last.name]
+	return "%s. Per promotion: pick 1 of 2. At warrant officer: [b]%s[/b]." % [Classes.info(id).name, last.name]
 
 
 ## The Memorial (Casper): every clone killed in action, newest first.
 func _rebuild_memorial() -> void:
 	_count.text = "%d fallen" % Game.fallen.size()
 	if Game.fallen.is_empty():
-		_list.add_child(UITheme.label("Nobody on the wall yet. Keep it that way, sir.", 15, UITheme.MUTED))
+		_list.add_child(UITheme.label("Fallen: none", 15, UITheme.MUTED))
 		return
-	_list.add_child(UITheme.label("They didn't come back. Remember them.", 15, UITheme.ACCENT))
+	_list.add_child(UITheme.label("Fallen clones", 15, UITheme.ACCENT))
 	for t in Game.fallen:
 		var e := {"t": t, "squad": "", "army": {}}
 		var b := Button.new()
@@ -596,7 +596,7 @@ func _rebuild_memorial() -> void:
 		b.custom_minimum_size = Vector2(0, 84)
 		b.add_theme_stylebox_override("normal", UITheme.box(Color(0.16, 0.03, 0.04, 0.85), Color(UITheme.ACCENT, 0.8), 4, 8))
 		b.add_theme_stylebox_override("hover", UITheme.box(Color(0.24, 0.05, 0.06, 0.95), UITheme.ACCENT, 4, 8))
-		b.set_meta("help", "Click for his full service record.")
+		b.set_meta("help", "Click: service record")
 		b.pressed.connect(func():
 			_show_clone(e))
 		var row := HBoxContainer.new()
@@ -624,7 +624,7 @@ func _rebuild_memorial() -> void:
 		col.add_child(nm)
 		var fell: Dictionary = t.get("fell", {})
 		var rec := Game.record_of(t)
-		var sub := UITheme.label("Fell at %s, %s  ·  Battles %d  ·  Won %d  ·  Kills %d" % [fell.get("p", "?"),
+		var sub := UITheme.label("KIA: %s, %s  ·  Battles: %d  ·  Won: %d  ·  Kills: %d" % [fell.get("p", "?"),
 			Time.get_date_string_from_unix_time(int(fell.get("at", 0))), int(rec.fought), int(rec.won), int(rec.kills)], 14, UITheme.ACCENT)
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(sub)
@@ -682,7 +682,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Which regiment's armour this company wears. Auto goes by the unit names in your tracker, else plain armour. You start with plain and the 77th's; meet another regiment and theirs is here too. Clones you gave other armour by hand keep it. The story cast always wears the 77th's.")
+	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th. Others: meet the regiment. Armour set by hand stays. Story clones: always 77th.")
 	return b
 
 
@@ -807,12 +807,12 @@ func _about(e: Dictionary) -> String:
 	var where := String(e.army.get("name", ""))
 	if Game.planets.has(e.army.get("planet", "")):
 		where += " at %s" % Game.planets[e.army.planet].name
-	bits.append("With %s, aboard %s." % [e.squad, where])
+	bits.append("Detachment: %s. Ship: %s." % [e.squad, where])
 	var xp := Game.xp_progress(t)
 	if xp != "":
 		bits.append(xp + ".")
 	if t.get("wounded", false):
-		bits.append("[color=#ff7070]Wounded: get them to an Infirmary or a med bay.[/color]")
+		bits.append("[color=#ff7070]Wounded. Needs an Infirmary or med bay.[/color]")
 	if int(t.get("kills", 0)) > 0:
-		bits.append("%d droids down." % int(t.kills))
+		bits.append("Droids destroyed: %d." % int(t.kills))
 	return " ".join(bits)

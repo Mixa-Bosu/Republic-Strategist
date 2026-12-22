@@ -54,11 +54,11 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	root.add_child(top)
-	var w := _meter("War effort", "Half how much of the galaxy the Republic holds, half the Separatist core worlds you've taken (Geonosis, Raxus, Muunilinst). 100% = the sector is won.", "blue")
+	var w := _meter("War effort", "Half: share of the galaxy held. Half: core worlds captured (Geonosis, Raxus, Muunilinst). 100% = victory.", "blue")
 	_war = w[0]
 	_war_lbl = w[1]
 	top.add_child(w[2])
-	var s := _meter("Story", "All the story chapters you've played with your clones, together.", "gold")
+	var s := _meter("Story", "Story chapters played, all clones", "gold")
 	_story = s[0]
 	_story_lbl = s[1]
 	top.add_child(s[2])
@@ -76,7 +76,7 @@ func _ready() -> void:
 	_strip.add_theme_constant_override("separation", 12)
 	_scroll.add_child(_strip)
 	body.add_child(_guide())
-	root.add_child(UITheme.label("Click someone for their story   ·   right-click anything: help   ·   Esc  back", 13, UITheme.MUTED))
+	root.add_child(UITheme.label("Click: story   ·   Right-click: help   ·   Esc: back", 13, UITheme.MUTED))
 
 
 func _meter(title: String, help: String, colour: String) -> Array:
@@ -315,15 +315,15 @@ func _story_panel(id: String) -> Control:
 	if plot.is_empty():
 		col.add_child(UITheme.label("No storyline yet.", 13, UITheme.MUTED))
 	elif done >= plot.size():
-		col.add_child(UITheme.label("Story complete. He'll still talk to you.", 13, Color("6fd18b"), true))
+		col.add_child(UITheme.label("Story complete. Can still talk.", 13, Color("6fd18b"), true))
 	# Talking happens from here now, not by clicking the card.
 	if dead:
 		var gone := Game.fallen.filter(func(t): return String(t.get("cast", "")) == id)
 		var where: String = gone[0].fell.p if not gone.is_empty() else "in battle"
-		col.add_child(UITheme.label("Killed in action at %s. His story ends here." % where, 14, UITheme.ACCENT, true))
+		col.add_child(UITheme.label("Killed in action: %s. Story over." % where, 14, UITheme.ACCENT, true))
 	else:
 		var tb := UITheme.button("Talk to %s" % info.short, func(): talk_requested.emit(id))
-		tb.set_meta("help", "Start a conversation. If a chapter is ready, that's what you'll talk about.")
+		tb.set_meta("help", "Talk. Ready chapters play first.")
 		col.add_child(tb)
 	return p
 
@@ -332,16 +332,16 @@ func _story_panel(id: String) -> Control:
 func _tip(id: String, c: Dictionary) -> String:
 	var info := Cast.info(id)
 	if Game.cast_dead(id):
-		return "He fell before this chapter."
+		return "Missed: killed in action"
 	if not Game.next_plot(id).is_empty():
-		return "Ready now: interact with %s." % info.name
+		return "Ready. Talk to %s." % info.name
 	var need: int = int(c.rel)
 	if Game.rel(id) < need:
-		return "Needs a better relationship: %s (%d, you're at %d). Talk with him, ask him things, pick answers he'll like." % [Cast.rel_name(need), need, Game.rel(id)]
+		return "Needs relationship: %s (%d). Now: %d. Raise it by talking." % [Cast.rel_name(need), need, Game.rel(id)]
 	var wait := float(int(c.turn) - Game.turn) * Game.TICK_SECONDS
 	if Game.phase != "campaign":
-		return "Opens once you've taken command at Anaxes."
-	return "Opens later in the war: about %s from now. Then interact with %s." % [GS.duration_text(maxf(wait, 60.0)), info.name]
+		return "Opens after Anaxes is captured"
+	return "Opens in %s. Then talk to %s." % [GS.duration_text(maxf(wait, 60.0)), info.name]
 
 
 # ================================================================ the guide
@@ -351,7 +351,7 @@ func _guide() -> Control:
 	var p := PanelContainer.new()
 	p.custom_minimum_size.x = 290
 	p.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.LINE, 14))
-	p.set_meta("help", "How relationships work with your story clones.")
+	p.set_meta("help", "Relationships")
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	p.add_child(scroll)
@@ -362,12 +362,12 @@ func _guide() -> Control:
 	var t := UITheme.label("Relationships", 18, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(t)
-	col.add_child(UITheme.label("How much a clone trusts you, 0 to 100. Each storyline chapter needs a certain level before he'll open up.", 13, UITheme.TEXT, true))
+	col.add_child(UITheme.label("Trust, 0 to 100. Chapters unlock at set levels.", 13, UITheme.TEXT, true))
 	var about := {
-		"Stranger": "Knows your rank, not you. Short answers.",
-		"Acquaintance": "Talks about more than the war. Early chapters open.",
-		"Trusted": "Tells you things he tells no one else. Later chapters open.",
-		"Brother-in-arms": "Would follow you anywhere. The last chapters.",
+		"Stranger": "Short answers only",
+		"Acquaintance": "Unlocks: early chapters",
+		"Trusted": "Unlocks: later chapters",
+		"Brother-in-arms": "Unlocks: last chapters",
 	}
 	for i in Cast.REL_NAMES.size():
 		var e: Array = Cast.REL_NAMES[i]
@@ -388,9 +388,9 @@ func _guide() -> Control:
 	var h := UITheme.label("How it grows", 14, UITheme.BLUE)
 	h.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(h)
-	for line in ["Pick your replies: kind, honest answers raise it, cold ones can lower it.",
-			"Ask each question once for +1.",
-			"Finish chapters: most end with a boost.",
-			"Minks checks in on you every 6 hours. Let him."]:
+	for line in ["Kind, honest answers: up. Cold answers: down.",
+			"New question: +1 each",
+			"Chapter finished: bonus",
+			"Minks' check-ins: every 6 hours"]:
 		col.add_child(UITheme.label("▸ " + line, 12, UITheme.TEXT, true))
 	return p

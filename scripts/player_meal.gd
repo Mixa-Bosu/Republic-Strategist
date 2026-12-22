@@ -312,7 +312,7 @@ func tick(delta: float, input: Vector2) -> bool:
 		var carried: bool = phase in [TAKE, CARRY] and room.walking and not room._lifting
 		clear()
 		if carried:
-			room.toast("Trays stay in the mess hall. You leave yours by the door.")
+			room.toast("Tray: leave it by the door")
 		return false
 	t += delta
 	_yaw = lerp_angle(_yaw, w.yaw, 1.0 - exp(-16.0 * delta))
@@ -452,7 +452,7 @@ func _finished() -> void:
 			names.append(Cast.short_of(id))
 	Game.story.dinner = had
 	if not names.is_empty():
-		room.toast("You had dinner with %s. That goes a long way." % (names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]))
+		room.toast("Dinner with %s: friendship up" % (names[0] if names.size() == 1 else ", ".join(names.slice(0, -1)) + " and " + names[-1]))
 
 
 # ---------------------------------------------------------------- where it all is

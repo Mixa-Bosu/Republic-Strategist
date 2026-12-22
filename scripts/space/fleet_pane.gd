@@ -107,12 +107,12 @@ func refresh(ships: Array, wings: Array, picked: Dictionary, room: float) -> voi
 			_list.add_child(r)
 			_rows[id] = r
 		_n.text = str(ships.size()) if wings.is_empty() else "%d  +%d" % [ships.size(), wings.size()]
-		_n.tooltip_text = "Ships, and squadrons out."
+		_n.tooltip_text = "Ships and active squadrons"
 	for u in ships + wings:
 		var r: _Row = _rows[int(u.id)]
 		r.u = u
 		r.picked = picked.has(u.id)
-		r.tooltip_text = "%s: hull %d%%" % [u.name, int(100.0 * u.hull / maxf(1.0, u.max_hull))] + (". They're hitting her side or stern" if flanked.has(u.id) else "")
+		r.tooltip_text = "%s: hull %d%%" % [u.name, int(100.0 * u.hull / maxf(1.0, u.max_hull))] + (". Flanked" if flanked.has(u.id) else "")
 		r.queue_redraw()
 	_detail.visible = who.text != ""
 	var want := ships.size() * (ROW + 4.0) + wings.size() * (WING_ROW + 4.0)

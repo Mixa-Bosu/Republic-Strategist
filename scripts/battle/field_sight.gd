@@ -387,7 +387,7 @@ func new_round() -> String:
 			b._wake_post(f)
 		if not seen:
 			tell_all()
-			return "The last of them know they're beaten. They're coming for us."
+			return "Last hostiles: attacking"
 	if quiet >= QUIET:
 		quiet = 0
 		# Nobody has seen anybody for a while: the gunship overhead helps out,
@@ -404,7 +404,7 @@ func new_round() -> String:
 		give_away(near)
 		if closing or left.any(func(f): return f.get("awake", true)):
 			tell_all()
-		return "The gunship has a fix on one of them."
+		return "Gunship: last hostile located"
 	return ""
 
 

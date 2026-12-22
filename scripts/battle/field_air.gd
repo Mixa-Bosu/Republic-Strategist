@@ -27,25 +27,25 @@ const CIS := "cis"
 ## shows the field on every so many-th round.
 const KINDS := {
 	"night": {"name": "Night", "see": 0.7, "hear": 14.0,
-		"told": "It's dark down there. Nobody sees far, except into the light.",
-		"lesson": "It's dark, and nobody sees far except into the light. Keep out of the lamps yourself, or put them out: Interact switches one off, or shoots it out from further away. Every man has one hand flare to light up the ground where you want to look."},
+		"told": "Visibility: low (night)",
+		"lesson": "Visibility: low. Lit areas: visible.\nLamps: Interact to switch off, or shoot out.\nHand flares: 1 per soldier."},
 	"thunder": {"name": "Thunderstorm", "see": 0.65, "hear": 7.0, "carry": 0.7, "flash": 3,
-		"told": "There's a thunderstorm. Nobody sees far, until lightning strikes.",
-		"lesson": "In this rain nobody sees or hears far. On every third round lightning lights up the whole field: you see all of them, and they see all of you."},
+		"told": "Visibility: low (thunderstorm)",
+		"lesson": "Visibility: low. Noise: masked.\nLightning every 3rd round: everyone visible."},
 	"sand": {"name": "Sandstorm", "see": 0.6, "hear": 6.0, "carry": 0.6, "wind": -15,
-		"told": "There's a sandstorm. Nobody sees far, and long shots go wide.",
+		"told": "Visibility: low (sandstorm). Long shots: less aim.",
 		"lesson": STORMY % "sandstorm"},
 	"snow": {"name": "Blizzard", "see": 0.6, "hear": 6.0, "carry": 0.6, "wind": -15,
-		"told": "There's a blizzard. Nobody sees far, and long shots go wide.",
+		"told": "Visibility: low (blizzard). Long shots: less aim.",
 		"lesson": STORMY % "blizzard"},
 	"ash": {"name": "Ash storm", "see": 0.6, "hear": 6.0, "carry": 0.6, "wind": -15,
-		"told": "There's an ash storm. Nobody sees far, and long shots go wide.",
+		"told": "Visibility: low (ash storm). Long shots: less aim.",
 		"lesson": STORMY % "storm"},
 	"fog": {"name": "Thick fog", "see": 0.6, "hear": 12.0,
-		"told": "There's thick fog. Nobody sees far.",
-		"lesson": "In this fog nobody sees far, but you still hear them move. Take it slowly and keep the squad together."},
+		"told": "Visibility: low (fog)",
+		"lesson": "Visibility: low. Noise: normal."},
 }
-const STORMY := "In this %s nobody sees or hears far. The wind takes 15 aim off every shot past 5 tiles, theirs too, so get in close."
+const STORMY := "Weather: %s.\nVisibility and noise: low. Shots past 5 tiles: -15 aim, both sides."
 const WIND_FROM := 5.0
 const NIGHT_ODDS := 0.20      # how many turns in a hundred it is night over a world,
 const STORM_ODDS := 0.16      # or storming
@@ -133,7 +133,7 @@ func line() -> String:
 		return out + ", %d aim past %d tiles" % [int(KINDS[kind].wind), int(WIND_FROM)]
 	if night():
 		var n := lamps.filter(burns).size()
-		return out + (", %d lamp%s on" % [n, "" if n == 1 else "s"] if n > 0 else ", every lamp is out")
+		return out + (", %d lamp%s on" % [n, "" if n == 1 else "s"] if n > 0 else ", all lamps out")
 	return out
 
 
@@ -184,7 +184,7 @@ func aim(u: Dictionary, from: Vector2i, target_: Dictionary, dist: float) -> Arr
 	if in_light and not target_.get("thing", false):
 		out.append(["In the light", IN_LIGHT])
 	elif not target_.get("thing", false) and not b.sight.near_enough(u, from, target_.cell):
-		out.append(["Too dark to see him well" if night() else "Can hardly see him", BLIND])
+		out.append(["Dark: harder to see" if night() else "Visibility: very low", BLIND])
 	if KINDS[kind].has("wind") and dist > WIND_FROM:
 		out.append(["Wind", int(KINDS[kind].wind)])
 	return out
@@ -202,7 +202,7 @@ func new_round() -> String:
 		b.sight.tell_all()
 	if b.animate and b.view:
 		b.view.lightning()
-	return "Lightning! For a moment everyone sees everyone."
+	return "Lightning: everyone visible"
 
 
 # ================================================================ light
@@ -350,16 +350,16 @@ func options(u: Dictionary) -> Array:
 			continue
 		var c: Vector2i = lamps[i].cell
 		if b._cheb(u.cell, c) <= 1:
-			return [{"kind": "air", "i": i, "act": "lamp_off", "label": "Switch off the lamp", "cost": 1, "ok": true, "cell": c,
-				"desc": "Quietly. It's dark round here from then on."}]
+			return [{"kind": "air", "i": i, "act": "lamp_off", "label": "Switch off lamp", "cost": 1, "ok": true, "cell": c,
+				"desc": "Silent. The area goes dark."}]
 		var d := Vector2(u.cell).distance_to(Vector2(c))
 		if d < far and b.sight_line(u.cell, c).ok:
 			far = d
 			best = i
 	if best < 0:
 		return []
-	return [{"kind": "air", "i": best, "act": "lamp_shot", "label": "Shoot out the lamp", "cost": 1, "ok": true, "cell": lamps[best].cell,
-		"desc": "The nearest one, %d tiles off. He won't miss, but droids near him or near the lamp hear it." % roundi(far)}]
+	return [{"kind": "air", "i": best, "act": "lamp_shot", "label": "Shoot out lamp", "cost": 1, "ok": true, "cell": lamps[best].cell,
+		"desc": "Distance: %d tiles. Always hits. Nearby droids hear it." % roundi(far)}]
 
 
 ## Does one of them. Returns how long it takes to show.

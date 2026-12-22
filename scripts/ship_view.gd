@@ -84,7 +84,7 @@ func _ready() -> void:
 	_name.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_name.add_theme_font_override("font", UITheme.font(700))
 	_name.add_theme_font_size_override("font_size", 38)
-	_name.tooltip_text = "Rename her, paint her, her record, how she fights."
+	_name.tooltip_text = "Name, paint, record, tactics"
 	for st in ["normal", "hover", "pressed", "focus"]:
 		var sb: StyleBoxFlat = UITheme.box(Color(UITheme.BLUE_DEEP, 0.0 if st == "normal" else 0.5), Color.TRANSPARENT, 8, 2)
 		sb.content_margin_left = 8
@@ -108,13 +108,13 @@ func _ready() -> void:
 	add_child(head)
 	var purse := HBoxContainer.new()
 	purse.add_theme_constant_override("separation", 6)
-	purse.tooltip_text = "Your credits."
+	purse.tooltip_text = "Credits"
 	_credits = UITheme.title("", 22)
 	purse.add_child(_credits)
 	purse.add_child(UITheme.line_icon("credit", 22, UITheme.LINE))
 	head.add_child(purse)
 	head.add_child(_gap(8))
-	for d in [["left", -1, "The ship before her (Q)."], ["right", 1, "The next ship (E)."]]:
+	for d in [["left", -1, "Previous ship (Q)"], ["right", 1, "Next ship (E)"]]:
 		var b := UITheme.icon_button(d[0], "", func(): _flip(d[1]), 20)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.custom_minimum_size = Vector2(46, 44)
@@ -391,7 +391,7 @@ func _rebuild() -> void:
 func _place(a: Dictionary) -> String:
 	if Game.in_transit(a):
 		var to: String = a.path[a.path.size() - 1]
-		return "on her way to %s" % Game.planets[to].name
+		return "in transit to %s" % Game.planets[to].name
 	return "at %s" % Game.planets[a.planet].name if Game.planets.has(a.planet) else "in deep space"
 
 
@@ -463,10 +463,10 @@ func _fill_health(a: Dictionary) -> void:
 		old.queue_free()
 	_health.add_child(HealthBar.make(ceili(pct / 5.0), 20, 16))
 	if pct >= 100 and not a.has("repair"):
-		_health.add_child(UITheme.label("Not a scratch on her.", 15, UITheme.MUTED))
+		_health.add_child(UITheme.label("Hull: no damage", 15, UITheme.MUTED))
 		return
 	if a.has("repair"):
-		_health.add_child(UITheme.label("In for repairs. Ready in %s." % GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now())), 15, UITheme.TEXT, true))
+		_health.add_child(UITheme.label("Repairs: %s left" % GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now())), 15, UITheme.TEXT, true))
 		return
 	if not Game.in_transit(a) and Game.has_dry_dock(a.planet) and not Game.battles.has(a.planet):
 		_health.add_child(UITheme.label(Game.repair_line(a), 15, UITheme.TEXT, true))
@@ -480,7 +480,7 @@ func _fill_health(a: Dictionary) -> void:
 		_say(Game.buy_repair(a))
 		Sfx.play("ui_confirm"))
 	b.disabled = why != ""
-	b.tooltip_text = why if why != "" else "Done in %s. She has to stay here until then." % GS.duration_text(float(q.seconds))
+	b.tooltip_text = why if why != "" else "Repair time: %s. The ship can't leave until done." % GS.duration_text(float(q.seconds))
 	if why == "":
 		UITheme.call_to(b)
 	_health.add_child(b)
@@ -512,7 +512,7 @@ func _crew_pane(a: Dictionary) -> void:
 		men.append_array(sq.troopers)
 	var col := _pane(_left, "Crew", "%d of %d" % [men.size(), Game.ship_capacity(a)])
 	if men.is_empty():
-		col.add_child(UITheme.label("Nobody aboard.", 15, UITheme.MUTED))
+		col.add_child(UITheme.label("No one aboard", 15, UITheme.MUTED))
 	else:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
@@ -537,7 +537,7 @@ func _bay_line(a: Dictionary) -> String:
 	if bay.is_empty() or not Game.ship_has(a, "medbay"):
 		return ""
 	var t: Dictionary = Game.trooper_by_uid(bay.uid)
-	return "" if t.is_empty() else "%s is in the med bay, %s to go." % [t.name, GS.duration_text(maxf(0.0, float(bay.ready_at) - GS._now()))]
+	return "" if t.is_empty() else "Med bay: %s, %s left" % [t.name, GS.duration_text(maxf(0.0, float(bay.ready_at) - GS._now()))]
 
 
 func _seat(t: Dictionary, px: int) -> Control:
@@ -555,7 +555,7 @@ func _fighter_pane(a: Dictionary) -> void:
 	if w.is_empty() and SC.is_carrier(String(a.get("ship", ""))):
 		# Nothing to fly yet: every type is a project of Vale's.
 		var none := _pane(_left, "Fighters")
-		none.add_child(UITheme.label("Her hangar is empty. Unlock a fighter with Pte. Vale and she flies it.", 15, UITheme.MUTED, true))
+		none.add_child(UITheme.label("Hangar: empty. Unlock fighters: Pte. Vale", 15, UITheme.MUTED, true))
 		var go := UITheme.icon_button("fighter", "Unlock fighters", func(): research_requested.emit("f_v19"))
 		go.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		go.custom_minimum_size.y = 42
@@ -655,7 +655,7 @@ func _shut_pane(a: Dictionary, slot: String) -> void:
 	b.add_child(row)
 	row.add_child(_coin(Fittings.icon_of(mid) if fam != "" else "plus", 48, UITheme.LINE))
 	var txt := _two(Fittings.SLOT_TITLES[slot] if fam == "" else "%s: %s" % [Fittings.SLOT_TITLES[slot], Fittings.gives(fam, Fittings.level_of(mid)).to_lower()],
-		Fittings.FAMILIES[fam].name if fam != "" else "Nothing yet", 14, 21, true)
+		Fittings.FAMILIES[fam].name if fam != "" else "Empty", 14, 21, true)
 	row.add_child(txt)
 	if fam != "":
 		row.add_child(_marks(Fittings.level_of(mid), Fittings.levels(fam), UITheme.LINE))
@@ -758,15 +758,15 @@ func _offer_button(a: Dictionary, fam: String, o: Dictionary, on: bool) -> Butto
 	match o.act:
 		"use":
 			b.text = "Fit"
-			b.tooltip_text = "She already has it. Changing over is free."
+			b.tooltip_text = "Owned. Swap: free"
 		"ask":
 			var pid: String = Game.fittings.project(a, fam)
 			b.text = "Level %d" % int(o.level) if Fittings.levels(fam) > 1 else "Research"
 			b.icon = UITheme.line_tex("lock")
-			b.tooltip_text = "%s. Needs Vale's research: click to see it at his desk." % gives
+			b.tooltip_text = "%s. Needs research (click: open)" % gives
 			if pid != "" and Game.lab.active().get("id", "") == pid:
 				b.icon = UITheme.line_tex("flask")
-				b.tooltip_text = "%s. Vale is working on it: %s to go." % [gives, GS.duration_text(Game.lab.research_left())]
+				b.tooltip_text = "%s. Research: %s left" % [gives, GS.duration_text(Game.lab.research_left())]
 			b.pressed.connect(func(): research_requested.emit(pid))
 			_slim(b, false)
 			return b
@@ -929,22 +929,22 @@ func _her_sheet(a: Dictionary) -> void:
 		bar.max_value = float(Game.REP_LEVELS[lvl + 1] - Game.REP_LEVELS[lvl])
 		bar.value = float(rep - Game.REP_LEVELS[lvl])
 		_page.add_child(bar)
-	var line := "+%d%% firepower for her name." % (15 * lvl) if lvl > 0 else "Win space battles and her name starts to count: +15% firepower each step."
+	var line := "Reputation bonus: +%d%% firepower." % (15 * lvl) if lvl > 0 else "Reputation bonus: none. Win space battles for +15% firepower per level."
 	if lvl < Game.REP_LEVELS.size() - 1:
-		line += " %d more to %s." % [int(Game.REP_LEVELS[lvl + 1]) - rep, Game.REP_NAMES[lvl + 1]]
+		line += " Next level: %d to %s." % [int(Game.REP_LEVELS[lvl + 1]) - rep, Game.REP_NAMES[lvl + 1]]
 	if int(a.get("awards", 0)) > 0:
-		line += " Ship of the battle %s." % ("once" if int(a.awards) == 1 else "%d times" % int(a.awards))
+		line += " Ship of the battle: %s." % ("once" if int(a.awards) == 1 else "%d times" % int(a.awards))
 	_page.add_child(UITheme.label(line, 15, UITheme.TEXT, true))
 
 	# ---- how she fights
 	if not Galaxy.abilities_of(a.ship).is_empty():
-		_head("What she can do in battle")
+		_head("Battle abilities")
 		var abs := _flow()
 		for ab in Galaxy.abilities_of(a.ship):
 			var got: bool = ab.lvl <= lvl
 			var chip := PanelContainer.new()
 			chip.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.BLUE_DEEP, 0.5 if got else 0.2), Color(UITheme.BLUE, 0.7 if got else 0.3), 8, 7))
-			chip.tooltip_text = "%s%s" % [ab.about, "" if got else "\nShe learns it once she's %s." % Game.REP_NAMES[ab.lvl]]
+			chip.tooltip_text = "%s%s" % [ab.about, "" if got else "\nUnlocks at: %s" % Game.REP_NAMES[ab.lvl]]
 			var cr := HBoxContainer.new()
 			cr.add_theme_constant_override("separation", 6)
 			chip.add_child(cr)
@@ -953,7 +953,7 @@ func _her_sheet(a: Dictionary) -> void:
 			cr.add_child(UITheme.label(ab.name, 15, UITheme.TEXT if got else UITheme.MUTED))
 			abs.add_child(chip)
 	var cur: String = a.get("doctrine", "nearest")
-	_head("Left to her captain, she goes for")
+	_head("Target priority (auto)")
 	var doc := _flow()
 	for k in Galaxy.DOCTRINES:
 		var tb := UITheme.button(Galaxy.DOCTRINES[k].name, func(): Game.set_doctrine(a, k))
@@ -987,7 +987,7 @@ func _crew_sheet(a: Dictionary) -> void:
 	for sq in a.squads:
 		_squad(a, sq, others, true)
 	if others.is_empty():
-		_page.add_child(UITheme.label("To move men, she has to be at the same world as another ship or a garrison of yours.", 15, UITheme.MUTED, true))
+		_page.add_child(UITheme.label("Needs another ship or garrison at the same world.", 15, UITheme.MUTED, true))
 		return
 	var any := false
 	for o in others:
@@ -1056,17 +1056,17 @@ func _fighter_sheet(a: Dictionary) -> void:
 		var row := _type_in(w.callsign, func(text: String):
 			Game.rename_wing(a, w.name, text)
 			_rebuild())
-		row.tooltip_text = "Their callsign."
-	_page.add_child(UITheme.label("Her own squadron. They launch at the start of every battle, for free.  %s, %d battle%s, %d kill%s." % [
-		SC.WING_RANKS[lvl][1], int(w.get("battles", 0)), "" if int(w.get("battles", 0)) == 1 else "s", int(w.get("kills", 0)), "" if int(w.get("kills", 0)) == 1 else "s"], 15, UITheme.TEXT, true))
+		row.tooltip_text = "Callsign"
+	_page.add_child(UITheme.label("Rank: %s\nBattles: %d\nKills: %d\nLaunch cost: free" % [
+		SC.WING_RANKS[lvl][1], int(w.get("battles", 0)), int(w.get("kills", 0))], 15, UITheme.TEXT, true))
 	if lvl < SC.WING_RANKS.size() - 1:
 		var bar := UITheme.bar("blue", 7)
 		bar.max_value = float(int(SC.WING_RANKS[lvl + 1][0]) - int(SC.WING_RANKS[lvl][0]))
 		bar.value = float(xp - int(SC.WING_RANKS[lvl][0]))
-		bar.tooltip_text = "%d more experience to %s." % [int(SC.WING_RANKS[lvl + 1][0]) - xp, SC.WING_RANKS[lvl + 1][1]]
+		bar.tooltip_text = "Next rank: %d XP to %s" % [int(SC.WING_RANKS[lvl + 1][0]) - xp, SC.WING_RANKS[lvl + 1][1]]
 		_page.add_child(bar)
 
-	_head("They fly")
+	_head("Aircraft")
 	var row := _flow()
 	for k in car.types:
 		var sq: Dictionary = SC.SQUADRONS[k]
@@ -1080,7 +1080,7 @@ func _fighter_sheet(a: Dictionary) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(142, 92)
 		b.disabled = locked
-		b.tooltip_text = String(sq.about) + ("\nShe needs a bomber bay for these." if locked else "" if plans else "\nVale can work on the plans: click to see it at his desk.")
+		b.tooltip_text = String(sq.about) + ("\nNeeds a bomber bay" if locked else "" if plans else "\nNeeds research (click: open)")
 		if k == w.kind:
 			UITheme.call_to(b)
 		row.add_child(b)
@@ -1101,12 +1101,12 @@ func _fighter_sheet(a: Dictionary) -> void:
 	var seats: int = Game.wing_seats(a)
 	var assigned: Array = Game.wing_pilots(a)
 	var spare: Array = Game.pilot_candidates(a)
-	_head("Pilots", "%d of %d cockpits, the rest are flight school men" % [assigned.size(), seats])
+	_head("Pilots", "Clone pilots: %d of %d" % [assigned.size(), seats])
 	var flow: HFlowContainer = null if assigned.is_empty() and (spare.is_empty() or seats == 0) else _flow()
 	for t in assigned:
 		var s := _seat(t, 44)
 		s.mouse_filter = Control.MOUSE_FILTER_STOP
-		s.tooltip_text = "%s. Click to stand him down." % t.name
+		s.tooltip_text = "%s. Click: remove" % t.name
 		s.gui_input.connect(func(ev: InputEvent):
 			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 				Game.unassign_pilot(a, int(t.uid)))
@@ -1115,11 +1115,11 @@ func _fighter_sheet(a: Dictionary) -> void:
 		for t in spare:
 			flow.add_child(UITheme.icon_button("plus", String(t.name), func(): _say(Game.assign_pilot(a, int(t.uid))), 16))
 	if assigned.is_empty() and spare.is_empty():
-		_page.add_child(UITheme.label("Pilot clones aboard this ship can fly with them. None here now.", 15, UITheme.MUTED, true))
+		_page.add_child(UITheme.label("Pilots aboard: none", 15, UITheme.MUTED, true))
 	else:
-		_page.add_child(UITheme.label("Your own pilots make them hit harder, up to %d%% with every cockpit filled." % int(SC.WING_PILOTS * 100.0), 15, UITheme.MUTED, true))
+		_page.add_child(UITheme.label("Pilot bonus: up to +%d%% damage with full cockpits" % int(SC.WING_PILOTS * 100.0), 15, UITheme.MUTED, true))
 
-	_head("More squadrons in battle", "launched for supplies")
+	_head("Extra squadrons", "launched for supplies")
 	var brow := _flow()
 	var cur: int = Game.space.auto_budget()
 	for n in SC.AUTO_BUDGETS:
@@ -1128,6 +1128,6 @@ func _fighter_sheet(a: Dictionary) -> void:
 			Game.queue_save()
 			_rebuild())
 		tb.focus_mode = Control.FOCUS_NONE
-		tb.tooltip_text = "What your captains may spend on their own in one battle, across the fleet."
+		tb.tooltip_text = "Captains' spending limit per battle, whole fleet"
 		UITheme.tab_style(tb, n == cur)
 		brow.add_child(tb)

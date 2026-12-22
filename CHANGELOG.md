@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.112 (Dec 23): Every text reads like stats
+Casper: "Say all these things that you do less like a sentence and more like stats or more human sounding", and on the mission box: "no need to say how many visible", "only say hostiles if intel has been provided", "say remaining hostiles: unknown or 6".
+
+- **The mission box** is a title, tick boxes and numbers: "Prisoner rescue", then Breach cell, Free prisoner, Extract to LAAT, then "Remaining hostiles: 6". Without intel on that world it says "Remaining hostiles: Unknown". Intel means 25% on the world, one of your own worlds, or a clone reading it off a console during the fight. All seven missions work this way, and boarding fights too.
+- **The landing screen** says Mission, Location, Objective, Squad size and Hostiles, with the same rule.
+- **Hints, hover texts, descriptions, buttons, reports and log lines** in the whole game are "Label: value" or two or three words, starting with the verb: ranks, squads, ships, planets, the dock, research, logistics, orders, the armoury, the holonet office, the Senate, space battles, perks and classes.
+- **The help library** is a third as long: same 42 topics, 3,500 words where there were 10,600.
+- **What people say is as it was.** Only the text around them changed.
+- The aiming card in a ground fight sits under the mission box now, however many lines that has.
+- A long goal in the goal list is shortened at its bracket now, where it was cut at the first colon.
+- For other code: `Battle.foes_known()` says if the number may be shown (`counted` is set by a console), `Mission.goal_state()` gives `steps` and `stats`, and long goals put their extra words in brackets at the end.
+
 ## v0.111 (Dec 23): One detachment can do the whole raid
 Casper: "if you dont have enough detachments or decide not to fill it for whatever reason, you can still run the mission but your one or two teams will be brought from their previous mission via LAAT to the next, and ones who were bleeding out are sent back to the medbay and dont come along to the next stage".
 

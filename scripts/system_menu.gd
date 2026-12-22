@@ -170,10 +170,10 @@ func _build_menu() -> void:
 	_row("left", "Title screen", func():
 		Game.save_game()
 		hide()
-		exit_requested.emit()).tooltip_text = "Saves first."
+		exit_requested.emit()).tooltip_text = "Saves first"
 	_row("x", "Quit game", func():
 		Game.save_game()
-		get_tree().quit()).tooltip_text = "Saves first."
+		get_tree().quit()).tooltip_text = "Saves first"
 	_mark()
 
 
@@ -261,7 +261,7 @@ func _head(text: String, sub: String) -> void:
 ## How the war stands, in numbers.
 func _build_war() -> void:
 	if Game.phase == "new":
-		_head("No campaign yet", "Start one from the title screen.")
+		_head("No campaign yet", "Start one from the title screen")
 	else:
 		_head(Saves.chapter_text(Game.save_data()), "Turn %d, %s" % [Game.turn, Game.day_text().to_lower().replace(" · ", ", ")])
 	var men := 0
@@ -289,7 +289,7 @@ func _build_war() -> void:
 	if next != "":
 		_line("target", next)
 	var last := Saves.newest()
-	_line("check" if not last.is_empty() else "flag", "Last saved %s" % Saves.when_text(float(last.saved_at)) if not last.is_empty() else "Nothing saved yet")
+	_line("check" if not last.is_empty() else "flag", "Last saved %s" % Saves.when_text(float(last.saved_at)) if not last.is_empty() else "No save yet")
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_box.add_child(push)
@@ -369,7 +369,7 @@ func _voices() -> Control:
 
 
 func _build_save() -> void:
-	_head("Save game", "A new one, or pick one of yours to write over.")
+	_head("Save game", "New save, or overwrite one")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_box.add_child(row)
@@ -393,7 +393,7 @@ func _build_save() -> void:
 
 
 func _build_load() -> void:
-	_head("Load game", "Newest first.")
+	_head("Load game", "Newest first")
 	_box.add_child(_slots(Saves.list(), false))
 	if not _in_game:
 		var b := UITheme.icon_button("left", "Back", close)
@@ -419,7 +419,7 @@ func _slots(list: Array, saving: bool) -> Control:
 	col.add_theme_constant_override("separation", 7)
 	scroll.add_child(col)
 	if list.is_empty():
-		col.add_child(UITheme.label("No saves of your own yet." if saving else "No saves yet.", 16, UITheme.MUTED))
+		col.add_child(UITheme.label("No saves yet" if saving else "No saves yet", 16, UITheme.MUTED))
 	for m in list:
 		col.add_child(_slot(m, saving))
 	return scroll
@@ -457,9 +457,9 @@ func _slot(m: Dictionary, saving: bool) -> Control:
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(name_l)
-	v.add_child(UITheme.label("Turn %d, %s" % [int(m.get("turn", 0)), m.get("chapter", "")] if m.ok else "From an old version, can't be loaded", 14, UITheme.MUTED))
+	v.add_child(UITheme.label("Turn %d, %s" % [int(m.get("turn", 0)), m.get("chapter", "")] if m.ok else "Old version, can't be loaded", 14, UITheme.MUTED))
 	var ask := saving and _sure == "over " + slot
-	var when := UITheme.label("Write over it?" if ask else Saves.when_text(float(m.saved_at)), 15, UITheme.GOLD if ask else UITheme.MUTED)
+	var when := UITheme.label("Overwrite?" if ask else Saves.when_text(float(m.saved_at)), 15, UITheme.GOLD if ask else UITheme.MUTED)
 	h.add_child(when)
 	if ask:
 		UITheme.call_to(b)
@@ -487,7 +487,7 @@ func _slot(m: Dictionary, saving: bool) -> Control:
 				Saves.delete(slot)
 			_build())
 		x.focus_mode = Control.FOCUS_NONE
-		x.tooltip_text = "Delete this save."
+		x.tooltip_text = "Delete save"
 		x.custom_minimum_size = Vector2(78 if sure else 44, 56)
 		if sure:
 			UITheme.call_to(x)

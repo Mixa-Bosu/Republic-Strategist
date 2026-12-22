@@ -15,17 +15,17 @@ const MAX := 100.0
 
 ## Radio events (Game._log kinds) that move support: [points, why].
 const EVENTS := {
-	"captured": [8, "Took {planet} from the Separatists"],
-	"captured_core": [20, "Took {planet}, a Separatist core world"],
+	"captured": [8, "Captured {planet}"],
+	"captured_core": [20, "Captured {planet} (core world)"],
 	"lost": [-8, "Lost {planet}"],
 	"built": [1, "Built on {planet}"],
-	"freed": [3, "Freed prisoners on {planet}"],
-	"space_won": [2, "Won the orbit over {planet}"],
+	"freed": [3, "Freed prisoners: {planet}"],
+	"space_won": [2, "Won the orbit: {planet}"],
 	"general": [6, "Brought down {general}"],
 	"admiral_taken": [5, "Captured {admiral}"],
-	"directive_done": [4, "Finished a High Command directive"],
+	"directive_done": [4, "Directive completed"],
 	"directive_commend": [8, "High Command commendation"],
-	"directive_failed": [-3, "Failed a High Command directive"],
+	"directive_failed": [-3, "Directive failed"],
 }
 ## Claiming an unclaimed world (no fight) counts less than taking one.
 const CLAIM := 5
@@ -38,24 +38,24 @@ const COOL_ABOVE := 60.0
 ## Holonet broadcasts, run by L/Cpl Chime once he's back from his first trip.
 const BROADCASTS := {
 	"heroes": {"name": "Heroes of the Republic", "credits": 120, "supplies": 0, "support": 6, "rep_all": 3, "cd": 12.0,
-		"about": "A holonet special on your troops. +6 Senate support, +3 reputation on every world you hold.",
+		"about": "Senate support: +6. Reputation: +3 on all your worlds.",
 		"chime": "A whole special on the lads. Rook said no cameras. I'll point them at Hunker instead, he'll love it."},
 	"liberation": {"name": "Liberation reels", "credits": 80, "supplies": 10, "support": 3, "rep_new": 10, "cd": 12.0,
-		"about": "Footage from the worlds you freed in the last 3 days: +10 reputation on each of them, +3 Senate support.",
+		"about": "Senate support: +3. Reputation: +10 on worlds captured in the last 3 days.",
 		"chime": "Real footage from the worlds we freed. Families, open markets, no droids. Doesn't need much editing."},
 	"outer_rim": {"name": "Call to the Outer Rim", "credits": 100, "supplies": 0, "support": 2, "cd": 24.0,
-		"about": "Tells every unclaimed world the Republic is coming. For 24 hours they're all sympathetic: claiming one takes half the time and starts it Friendly.",
+		"about": "Neutral worlds: sympathetic for 24 hours. Claim time: half. Starts Friendly.",
 		"chime": "We tell the unclaimed worlds we're coming, and that we're the good guys. Then we'd better turn up."},
 }
 const SYMPATHY_SECS := 24.0 * 3600.0
 
 ## Where you stand with the Senate: [from, name, requisition discount, what it means].
 const STANDING := [
-	[0, "Unknown", 0.0, "Nobody on Coruscant knows your name yet."],
-	[20, "Noticed", 0.0, "A few senators have heard of Dawnbreaker Company."],
-	[40, "Trusted", 0.10, "The Admiralty takes your requests seriously: requisitions cost 10% fewer credits."],
-	[60, "Favoured", 0.15, "Senators quote you in speeches: requisitions cost 15% fewer credits, and the command ship is on offer."],
-	[80, "Hero of the Republic", 0.25, "Your face is on recruitment posters: requisitions cost 25% fewer credits."],
+	[0, "Unknown", 0.0, "No bonus yet"],
+	[20, "Noticed", 0.0, "Next standing: cheaper requisitions"],
+	[40, "Trusted", 0.10, "Requisitions: -10% credits"],
+	[60, "Favoured", 0.15, "Requisitions: -15% credits. Unlocks: command ship."],
+	[80, "Hero of the Republic", 0.25, "Requisitions: -25% credits"],
 ]
 
 
@@ -127,7 +127,7 @@ static func on_event(kind: String, info: Dictionary) -> void:
 	var why := String(e[1])
 	if kind == "captured" and String(info.get("was", "cis")) in [Game.NEUTRAL, "neutral"]:
 		n = CLAIM
-		why = "Claimed {planet} for the Republic"
+		why = "Claimed {planet}"
 		_sympathetic_claim(String(info.get("planet", "")))
 	for k in info:
 		why = why.replace("{%s}" % k, str(info[k]))
@@ -159,9 +159,9 @@ static func tick(now: float, paused: bool) -> void:
 		if p.owner == Game.REPUBLIC and p.get("kind", "") != "station":
 			mood += float(MOOD.get(Game.econ.rep_name(p), 0.0))
 	if mood != 0.0:
-		add(mood, "How your worlds feel about you")
+		add(mood, "Mood on your worlds")
 	if float(s.support) > COOL_ABOVE:
-		add(-1.0, "The Senate has a short memory")
+		add(-1.0, "Slow decay")
 
 
 ## The war was paused: the 6-hour clock waits too.
@@ -198,7 +198,7 @@ static func broadcast(id: String) -> String:
 	if why != "":
 		return why + "."
 	if not Game.econ.spend(int(b.credits), int(b.supplies)):
-		return "Not enough credits or supplies."
+		return "Not enough credits or supplies"
 	var s := state()
 	if not s.has("cd"):
 		s.cd = {}
@@ -222,18 +222,18 @@ static func broadcast(id: String) -> String:
 	Game.changed.emit()
 	match id:
 		"heroes":
-			return "%s goes out on every channel. Senate support +%d, and %d world%s like you a little more." % [b.name, int(b.support), touched, "" if touched == 1 else "s"]
+			return "Broadcast: %s. Senate support: +%d. Reputation up on %d world%s." % [b.name, int(b.support), touched, "" if touched == 1 else "s"]
 		"liberation":
-			return "The %s air. %s Senate support +%d." % [b.name, ("%d freed world%s cheer%s." % [touched, "" if touched == 1 else "s", "" if touched != 1 else "s"]) if touched > 0 else "No world taken in the last 3 days, but the Senate liked it.", int(b.support)]
+			return "Broadcast: %s. %s Senate support: +%d." % [b.name, ("Worlds reached: %d." % touched) if touched > 0 else "No worlds captured in the last 3 days.", int(b.support)]
 		_:
-			return "The call goes out to the Outer Rim. For 24 hours, unclaimed worlds take half the time to claim and start Friendly."
+			return "Broadcast: Call to the Outer Rim. Next 24 hours: neutral worlds claimed in half the time, start Friendly."
 
 
 ## The hover list for the top bar.
 static func summary() -> String:
 	var s := state()
 	var lines := ["SENATE SUPPORT %d / %d: %s" % [support(), int(MAX), standing()],
-		"What the Senate thinks of your command. L/Cpl Chime spends it on ships and troops. Click for his holonet office."]
+		"Senate support. Spent on ships and troops. Click: holonet office"]
 	if sympathy():
 		lines.append("Call to the Outer Rim: %s left" % Game.duration_text(float(s.sympathy_until) - Game._now()))
 	for e in s.get("log", []):

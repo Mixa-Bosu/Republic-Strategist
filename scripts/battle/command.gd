@@ -170,7 +170,7 @@ func check() -> void:
 	for id in orders(was.t):
 		(was.abils as Array).erase(id)      # (if he gets up again he fights on as one of the men)
 	_give(boss)
-	b._log_msg("[color=#ffd166]%s is down. %s takes over![/color]" % [was.t.name, boss.t.name])
+	b._log_msg("[color=#ffd166]%s is down. New commander: %s[/color]" % [was.t.name, boss.t.name])
 	b.perks.fx.word(boss, "Taking over", 0.6)
 	if b.animate and b.view:
 		b.view.grunt(boss, "go", 0.0, 0.7)
@@ -281,7 +281,7 @@ func use(u: Dictionary, id: String, what) -> float:
 		"order_move":
 			what.ap = int(what.ap) + 1
 			again.append(what)
-			b._log_msg("[color=#7dff9a]%s: \"%s, move it!\" One more action.[/color]" % [who, what.t.name])
+			b._log_msg("[color=#7dff9a]%s: \"%s, move it!\" Actions: +1[/color]" % [who, what.t.name])
 			fx.word(what, "One more", 0.35)
 			if b.animate and b.view:
 				b.view.grunt(u, "go")
@@ -306,7 +306,7 @@ func use(u: Dictionary, id: String, what) -> float:
 				m.ap = 0
 				got += 1
 				t = maxf(t, fx.back_up(u, m, 0.4 + 0.35 * got))
-			b._log_msg("[color=#7dff9a]%s: \"Everybody up!\" %s[/color]" % [who, "%d back on %s feet." % [got, "his" if got == 1 else "their"] if got > 0 else "They pull themselves together."])
+			b._log_msg("[color=#7dff9a]%s: \"Everybody up!\" %s[/color]" % [who, "Back in the fight: %d." % got if got > 0 else "Suppression and fear: removed."])
 			return t
 		"order_charge":
 			for m in _men():
@@ -314,14 +314,14 @@ func use(u: Dictionary, id: String, what) -> float:
 				m.legs = int(m.get("legs", 0)) + 1
 				if not is_same(m, u):
 					fx.word(m, "Charge", 0.3)
-			b._log_msg("[color=#7dff9a]%s: \"Charge!\" One more move and +%d aim for everyone this turn.[/color]" % [who, CHARGE_AIM])
+			b._log_msg("[color=#7dff9a]%s: \"Charge!\" Squad: +1 move, +%d aim this turn[/color]" % [who, CHARGE_AIM])
 			return fx.shout(u)
 		"order_dig":
 			for m in _men():
 				m.dug = true
 				if not is_same(m, u):
 					fx.word(m, "Dug in", 0.3)
-			b._log_msg("[color=#7dff9a]%s: \"Dig in!\" %d aim against all of us until your next turn.[/color]" % [who, DUG_IN])
+			b._log_msg("[color=#7dff9a]%s: \"Dig in!\" Enemy aim: %d until next turn[/color]" % [who, DUG_IN])
 			return fx.shout(u)
 		"order_kit":
 			for m in targets(u, id):
@@ -329,14 +329,14 @@ func use(u: Dictionary, id: String, what) -> float:
 					if k in BattlePerks.CARRIED:
 						m.left[k] = int(m.left[k]) + 1
 				fx.word(m, "Resupplied", 0.3)
-			b._log_msg("[color=#7dff9a]%s hands out the spares: one more of everything we carry.[/color]" % who)
+			b._log_msg("[color=#7dff9a]%s: \"Take the spares!\" Items: +1 of each[/color]" % who)
 			return fx.go(u, "Resupply")
 		"order_watch":
 			for m in _men():
 				m.sector = true
 				if not is_same(m, u):
 					fx.word(m, "Watching", 0.3)
-			b._log_msg("[color=#7dff9a]%s: \"Watch your sectors!\" Everyone goes on overwatch when your turn ends, even if he has fired.[/color]" % who)
+			b._log_msg("[color=#7dff9a]%s: \"Watch your sectors!\" Squad: overwatch at end of turn[/color]" % who)
 			return fx.shout(u)
 	return 0.0
 

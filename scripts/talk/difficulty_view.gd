@@ -33,7 +33,7 @@ func _ready() -> void:
 	t.add_theme_font_override("font", UITheme.font(500))
 	t.position = Vector2(64, 40)
 	add_child(t)
-	var sub := UITheme.label("How hard will the Separatists push back?", 15, UITheme.MUTED)
+	var sub := UITheme.label("Pick a difficulty", 15, UITheme.MUTED)
 	sub.position = Vector2(66, 98)
 	add_child(sub)
 
@@ -93,7 +93,7 @@ func _ready() -> void:
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brow.add_child(_go)
 
-	var hint := UITheme.label("◀ ▶  Choose   ·   Enter  begin   ·   S  sync   ·   Esc  back", 14, UITheme.MUTED)
+	var hint := UITheme.label("◀ ▶: choose   ·   Enter: start   ·   S: sync   ·   Esc: back", 14, UITheme.MUTED)
 	hint.anchor_top = 1.0
 	hint.anchor_bottom = 1.0
 	hint.offset_left = 64
@@ -129,7 +129,7 @@ func _option(text: String) -> Button:
 		var col := UITheme.MUTED if off else (UITheme.GOLD if hot else UITheme.TEXT)
 		b.draw_string(UITheme.font(), Vector2(4, 26), text, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 50, 18, col)
 		if off:
-			b.draw_string(UITheme.font(), Vector2(4, 40), "Link your tracker on the title screen first", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
+			b.draw_string(UITheme.font(), Vector2(4, 40), "Needs a linked tracker (title screen)", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.MUTED)
 		var r := Rect2(b.size.x - 34, 8, 24, 24)
 		b.draw_rect(r, Color(0, 0.02, 0.05, 0.9))
 		b.draw_rect(r, col, false, 2.0)
@@ -142,8 +142,8 @@ func _option(text: String) -> Button:
 
 func _sync_help() -> String:
 	if Game.tracker_path == "":
-		return "Link your clone army tracker first (Link tracker on the title screen)."
-	return "Every time one of your tracker clones is promoted or killed in action, the game writes it to %s.\nIn the tracker: Barracks > Backup and restore > Import from game, and pick that file." % Game.promo_file_path()
+		return "Needs a linked tracker (title screen)"
+	return "Promotions and deaths get saved to %s.\nTracker: Barracks > Backup and restore > Import from game." % Game.promo_file_path()
 
 
 func _card(i: int) -> Button:

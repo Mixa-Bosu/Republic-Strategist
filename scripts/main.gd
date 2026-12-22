@@ -65,7 +65,7 @@ var _prompt_plan: Button     # back to the plan, where there is one
 var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
-var _no_tracker: Control   # "Play without the tracker?" on the title screen
+var _no_tracker: Control   # "Play without a tracker?" on the title screen
 var _warm: RoomWarm        # the note while the ship is got ready (v0.81)
 
 
@@ -221,7 +221,7 @@ func _ready() -> void:
 	prizes.board_requested.connect(_board_prize)
 	prizes.settled.connect(func(card): _show_report(card, _more_prizes))
 	Game.prize_adrift.connect(func(_pid: String):
-		Game.auto_pause("a crippled ship is adrift, waiting to be boarded.")
+		Game.auto_pause("ship adrift, ready to board")
 		# Pops up over the command room, or as soon as you leave the space
 		# battle you were watching; otherwise the Prizes button waits.
 		# On foot, it's part of what Hunker calls you back to the table for.
@@ -234,7 +234,7 @@ func _ready() -> void:
 		if battle != null and battle.visible and battle.planet_id == pid:
 			battle.pull_out())
 	Game.hunker_call.connect(func(k: String):
-		Game.auto_pause("Sgt Hunker needs a decision.")
+		Game.auto_pause("decision needed (Sgt Hunker)")
 		# Pops up if you're watching that battle; otherwise the Hunker
 		# button in the top bar (and his radio call) waits for you.
 		if space_view.is_open() and space_view.key == k:
@@ -273,7 +273,7 @@ func _ready() -> void:
 	dialogue.office_requested.connect(func(): office.open())
 	dialogue.book_taken.connect(func(id):
 		Sfx.play("ui_click")
-		room.toast("%s's handbook. Take it to the research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
+		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
 	dialogue.line_said.connect(room.crew_says)
 	dialogue.where_is = room.where_is
 	story_view.talk_requested.connect(talk_to)
@@ -510,7 +510,7 @@ func _embark(party: Array, team: String, more: Array, veil, then: Callable, scen
 func continue_game() -> void:
 	var newest := Saves.newest()
 	if newest.is_empty():
-		_title_note.text = "No save to continue. Start a new campaign?"
+		_title_note.text = "No save yet. Start a new campaign?"
 		return
 	load_slot(String(newest.slot))
 
@@ -541,7 +541,7 @@ func _go_aboard(slot: String) -> void:
 			_travel()
 		_:
 			_enter_room(true)
-			room.toast("Loaded: %s. The war is paused: press ▶ or Space when you're ready." % Saves.read_meta(slot).get("name", "save"))
+			room.toast("Loaded: %s. War paused. Space: play." % Saves.read_meta(slot).get("name", "save"))
 
 
 ## Everything that can be open over the map closes (before a load or an exit).
@@ -751,15 +751,15 @@ func _next_battle_text(pid: String) -> void:
 	# What this fight is about (v0.70), known before anyone goes down.
 	var job: Dictionary = Mission.KINDS[Mission.for_world(pid)]
 	var title := String(job.title)
-	_prompt_text.text = "%s at %s: %s\n%s\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name,
-		title.left(1).to_lower() + title.substr(1), job.brief, rep, foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, job.brief, rep,
+		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
 	_prompt_plan.visible = _op_here(pid)
 	# Do they know? (v0.99)
 	var known := Mission.expected(pid)
 	if known != "":
-		_prompt_text.text += "\nThey know we're coming: %s." % known
+		_prompt_text.text += "\nDroids: alerted (%s)" % known
 	elif GS.hostile(Game.planets[pid].owner):
-		_prompt_text.text += "\nThey don't know we're coming."
+		_prompt_text.text += "\nDroids: not alerted"
 	# Night or a storm down there (v0.105)
 	var air := FieldAir.told(pid)
 	if air != "":
@@ -768,21 +768,21 @@ func _next_battle_text(pid: String) -> void:
 	if String(sky.line) != "":
 		_prompt_text.text += "\n" + String(sky.line)
 	if boss != "":
-		_prompt_text.text += "\n★ %s is here!" % boss
+		_prompt_text.text += "\n★ Enemy commander: %s" % boss
 	# What else is down there, and what to know about a kind you haven't met.
 	var them := _droids_at(pid)
-	var sighted := DroidKinds.sighted(them)
+	var sighted := DroidKinds.sighted(them, Game.knows_ground(pid))
 	if sighted != "":
-		_prompt_text.text += "\nSighted: %s." % sighted
+		_prompt_text.text += "\nSighted: %s" % sighted
 	if DroidRadio.at(pid):
-		_prompt_text.text += "\nOne of them carries a long-range radio. Don't let it call for help."
+		_prompt_text.text += "\nLong-range radio: 1 droid can call for help"
 	var tip := DroidKinds.tip_for(them)
 	if tip != "":
 		_prompt_text.text += "\n" + tip
 	# The world's patrol answers first (v0.51).
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
-		_prompt_text.text += "\nFirst on the field: %s, the patrol." % pat.squad.name
+		_prompt_text.text += "\nFirst in: %s (patrol)" % pat.squad.name
 
 
 ## Everyone they have on the ground there.
@@ -1013,7 +1013,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		room.make_camera_current()
 		_autosave_soon("After %s" % Beside.world_name(reg))
 		RankRules.home(battle.report)
-		battle.report.title = "The %s are relieved" % Beside.short(reg) if winner == Game.REPUBLIC else "The relief force pulled back"
+		battle.report.title = "Relieved: %s" % Beside.short(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
 		_show_report(BattleReport.ground(battle.report))
 		return
 	if pid == "boarding":
@@ -1032,7 +1032,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		room.make_camera_current()
 		RankRules.home(battle.report)
 		battle.report.kind = "boarding"
-		battle.report.title = "Boarders beaten off" if winner == Game.REPUBLIC else "The boarders won"
+		battle.report.title = "Boarders repelled" if winner == Game.REPUBLIC else "Ship overrun"
 		_show_report(BattleReport.ground(battle.report))
 		return
 	if pid == "tutorial":
@@ -1096,7 +1096,7 @@ func _on_space_battle(key: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
-	_show_alert("Space battle", "Our ships are engaging over %s. It'll take a while: command it now or let your captains fight." % b.label,
+	_show_alert("Space battle", "Location: %s. Captains fight on their own unless you take command." % b.label,
 		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
 
 
@@ -1105,7 +1105,7 @@ func _on_arrived_hostile(id: int) -> void:
 	if a.is_empty():
 		return
 	# A ship waits for orders at a hostile world: the war stops for you (v0.48).
-	Game.auto_pause("%s is waiting for orders at %s." % [a.name, Game.place_name(a.planet)])
+	Game.auto_pause("%s at %s: waiting for orders" % [a.name, Game.place_name(a.planet)])
 	if not room.visible:
 		return
 	room.selected_army = a
@@ -1129,7 +1129,7 @@ func _board_fight(e: Dictionary) -> void:
 
 func _open_space(key: String) -> void:
 	if not Game.battles.has(key):
-		room.toast("That battle is already over.")
+		room.toast("That battle is over")
 		return
 	room.visible = false
 	if _alert:
@@ -1374,7 +1374,7 @@ func _time_keys(event: InputEventKey) -> bool:
 			if not room.visible or space_view.is_open() or not (room.at_table() or room.waits_on != "") or _clock_blocked() or not Game.can_next_turn():
 				return false
 			Game.next_turn()
-			_note("On to the next turn.")
+			_note("Next turn")
 			return true
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
 			if not map_up:
@@ -1627,13 +1627,13 @@ func _ask_no_tracker() -> void:
 		col.add_theme_constant_override("separation", 12)
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		box.add_child(col)
-		col.add_child(UITheme.label("Play without the tracker?", 24, UITheme.ORANGE))
-		col.add_child(UITheme.label("No clone army tracker export is linked. You can still play the whole campaign, but your army won't be your LEGO clones:", 16, UITheme.TEXT, true))
+		col.add_child(UITheme.label("Play without a tracker?", 24, UITheme.ORANGE))
+		col.add_child(UITheme.label("No tracker file linked. The campaign works without it, but your clones won't match your LEGO figures.", 16, UITheme.TEXT, true))
 		for line in [
-			"Your troopers come from [b]Kamino[/b]. Once Pte. Chime rigs a long-range array on the Mixoo-1, you order fresh clones with supplies and send a ship (any size) to Kamino to fetch them. Each one gets a random class.",
-			"There are no Docks and no tracker sync, and you can't link a tracker to this campaign later. Start a new campaign for that.",
-			"Everything else is the same: the 77th's story, Dawnbreaker Company and the whole war.",
-			"With a tracker linked, your clones are your real figures: a detachment of yours arrives at the start, and every figure you add to the tracker ships in through the Docks.",
+			"New clones: from [b]Kamino[/b]. Needs: Pte. Chime's long-range array. Cost: supplies. Pickup: any ship. Class: random.",
+			"Not available: Docks, tracker sync. Can't be linked later in the same campaign.",
+			"Story and war: the same.",
+			"With a tracker: your clones are your real figures. New figures arrive through the Docks.",
 		]:
 			var l := RichTextLabel.new()
 			l.bbcode_enabled = true
@@ -1692,11 +1692,11 @@ func _link_tracker(path: String) -> void:
 	if not result.ok:
 		text = result.error
 	elif Game.phase != "campaign":
-		text = "Tracker linked: %d troopers. They'll ship to your docks once you take command." % result.total
+		text = "Tracker linked: %d troopers. Arrival: docks, once you take command." % result.total
 	else:
-		text = "Tracker synced: %d new troopers heading for your docks." % result.added
+		text = "Tracker synced: %d new troopers on the way to your docks" % result.added
 		if Game.dock_count() == 0:
-			text += " Build a Republic Dock to receive them!"
+			text += ". Needs: a Republic Dock."
 	if room.visible:
 		room.toast(text)
 	if planet_view.visible:
@@ -1710,7 +1710,7 @@ func _resync_tracker() -> void:
 	if Game.tracker_path != "" and FileAccess.file_exists(Game.tracker_path):
 		var r := Game.sync_tracker(Game.tracker_path)
 		if r.ok and r.added > 0:
-			Game.message.emit("%d new troopers from your tracker are heading for the docks." % r.added)
+			Game.message.emit("New troopers from the tracker: %d. Arrival: docks." % r.added)
 
 
 # ================================================================ screens
@@ -1780,7 +1780,7 @@ func _update_title_note() -> void:
 		_load_btn.visible = not Saves.list().is_empty()
 	if _title_note:
 		_title_note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if Game.tracker_path != "" \
-			else "Tip: export your army from the clone army tracker and drop the file on this window."
+			else "Tip: drop your clone army tracker export on this window"
 
 
 func _build_prompt() -> void:
@@ -1818,5 +1818,5 @@ func _build_prompt() -> void:
 		_prompt.hide()
 		plan.open(_prompt.get_meta("planet"), Operation.offer(_prompt.get_meta("planet"))))
 	row.add_child(_prompt_plan)
-	row.add_child(UITheme.button("Fight it ⚔", func(): _fight(false)))
+	row.add_child(UITheme.button("Fight ⚔", func(): _fight(false)))
 	row.add_child(UITheme.button("Auto-resolve", func(): _fight(true)))

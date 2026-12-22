@@ -21,31 +21,31 @@ const SLOT_ICONS := {"off": "aim", "def": "shield", "util": "star"}
 ## what each level gives, in a few words (none = the same as does).
 ## carrier = needs a flight deck, dark = hidden until you hold the plans.
 const FAMILIES := {
-	"turbolaser": {"slot": "off", "name": "Turbolasers", "does": "Hits harder", "icon": "aim", "levels": ["turbolaser_1", "turbolaser_2", "turbolaser_3"], "now": ["15% more firepower", "27% more firepower", "42% more firepower"]},
-	"ion": {"slot": "off", "name": "Ion cannons", "does": "Breaks shields", "icon": "bolt", "levels": ["ion_1", "ion_2"], "now": ["Shields drop 60% faster", "Shields drop twice as fast"]},
-	"torpedo": {"slot": "off", "name": "Torpedoes", "does": "Sinks big ships", "icon": "target", "levels": ["torpedo_1", "torpedo_2"], "now": ["30% more against big ships", "50% more against big ships"]},
-	"flak": {"slot": "off", "name": "Flak guns", "does": "Clears fighters", "icon": "flak", "levels": ["flak_1", "flak_2"], "now": ["2.5 times the damage to fighters", "4 times the damage to fighters"]},
-	"bombers": {"slot": "off", "name": "Bomber bay", "does": "Flies Y-wing bombers", "icon": "bomb", "levels": ["bomber_bay"], "carrier": true, "now": ["Can fly Y-wings"]},
-	"deck": {"slot": "off", "name": "Bigger flight deck", "does": "One more squadron", "icon": "fighter", "levels": ["flight_deck"], "carrier": true, "now": ["One more squadron out"]},
-	"slicer": {"slot": "off", "name": "Slicer suite", "does": "Cracks weak spots", "icon": "comm", "levels": ["slicer_suite"], "dark": true, "now": ["60% more on a weak spot"]},
-	"overcharger": {"slot": "off", "name": "Overcharger", "does": "Raw power, thin shields", "icon": "fire", "levels": ["overcharger"], "dark": true, "now": ["55% more firepower"]},
-	"plating": {"slot": "def", "name": "Hull plating", "does": "Tougher hull", "icon": "hull", "levels": ["plating_1", "plating_2", "plating_3"], "now": ["15% tougher", "30% tougher", "48% tougher"]},
-	"shield": {"slot": "def", "name": "Shields", "does": "Stronger shields", "icon": "shield", "levels": ["shield_1", "shield_2", "shield_3"], "now": ["25% stronger", "45% stronger", "70% stronger"]},
-	"regen": {"slot": "def", "name": "Shield chargers", "does": "Recharges shields", "icon": "charge", "levels": ["regen_1", "regen_2"], "now": ["Recharge 70% faster", "Recharge 2.5 times as fast"]},
-	"dc": {"slot": "def", "name": "Repair crews", "does": "Mends her in battle", "icon": "wrench", "levels": ["dc_1", "dc_2"], "now": ["Mends her in battle", "Mends her nearly twice as fast"]},
-	"pd": {"slot": "def", "name": "Point defence", "does": "Stops bombers", "icon": "flak", "levels": ["pd_1", "pd_2"], "now": ["35% less from bombers", "55% less from bombers"]},
-	"ecm": {"slot": "def", "name": "Jammer", "does": "Harder to hit", "icon": "jam", "levels": ["ecm"], "dark": true, "now": ["Takes 18% less damage"]},
-	"medbay": {"slot": "util", "name": "Med bay", "does": "Heals the wounded", "icon": "med", "levels": ["medbay"]},
-	"troop_bay": {"slot": "util", "name": "Troop bay", "does": "8 more berths", "icon": "bed", "levels": ["troop_bay"]},
-	"recovery": {"slot": "util", "name": "Recovery bay", "does": "Picks up escape pods", "icon": "lift", "levels": ["recovery"]},
-	"hyperdrive": {"slot": "util", "name": "Hyperdrive", "does": "Travels 25% faster", "icon": "ff", "levels": ["hyperdrive"]},
-	"sensors": {"slot": "util", "name": "Long-range sensors", "does": "Fewer pirates find her", "icon": "eye", "levels": ["sensors"]},
-	"deflectors": {"slot": "util", "name": "Rock deflectors", "does": "Safe in asteroid fields", "icon": "rock", "levels": ["deflectors"]},
-	"nebsensors": {"slot": "util", "name": "Nebula sensors", "does": "Sees through nebulae", "icon": "cloud", "levels": ["nebsensors"]},
-	"hardening": {"slot": "util", "name": "Ion shielding", "does": "Shrugs off ion fire", "icon": "bolt", "levels": ["hardening"]},
-	"baffles": {"slot": "util", "name": "Sensor baffles", "does": "Harder to spot", "icon": "eye", "levels": ["baffles"], "dark": true},
-	"ghost": {"slot": "util", "name": "Ghost cloak", "does": "Invisible 1 hour a day", "icon": "ghost", "levels": ["ghost"], "dark": true},
-	"smuggler_hold": {"slot": "util", "name": "Smuggler's hold", "does": "Searches find nothing", "icon": "lock", "levels": ["smuggler_hold"], "dark": true},
+	"turbolaser": {"slot": "off", "name": "Turbolasers", "does": "Firepower", "icon": "aim", "levels": ["turbolaser_1", "turbolaser_2", "turbolaser_3"], "now": ["Firepower: +15%", "Firepower: +27%", "Firepower: +42%"]},
+	"ion": {"slot": "off", "name": "Ion cannons", "does": "Anti-shield", "icon": "bolt", "levels": ["ion_1", "ion_2"], "now": ["Shield damage: +60%", "Shield damage: x2"]},
+	"torpedo": {"slot": "off", "name": "Torpedoes", "does": "Anti-capital ship", "icon": "target", "levels": ["torpedo_1", "torpedo_2"], "now": ["Big ships: +30% damage", "Big ships: +50% damage"]},
+	"flak": {"slot": "off", "name": "Flak guns", "does": "Anti-fighter", "icon": "flak", "levels": ["flak_1", "flak_2"], "now": ["Fighters: x2.5 damage", "Fighters: x4 damage"]},
+	"bombers": {"slot": "off", "name": "Bomber bay", "does": "Carries Y-wings", "icon": "bomb", "levels": ["bomber_bay"], "carrier": true, "now": ["Y-wings: unlocked"]},
+	"deck": {"slot": "off", "name": "Bigger flight deck", "does": "Squadrons: +1", "icon": "fighter", "levels": ["flight_deck"], "carrier": true, "now": ["Squadrons: +1"]},
+	"slicer": {"slot": "off", "name": "Slicer suite", "does": "Weak spot damage", "icon": "comm", "levels": ["slicer_suite"], "dark": true, "now": ["Weak spots: +60% damage"]},
+	"overcharger": {"slot": "off", "name": "Overcharger", "does": "More damage, weaker shields", "icon": "fire", "levels": ["overcharger"], "dark": true, "now": ["Firepower: +55%"]},
+	"plating": {"slot": "def", "name": "Hull plating", "does": "Hull strength", "icon": "hull", "levels": ["plating_1", "plating_2", "plating_3"], "now": ["15% tougher", "30% tougher", "48% tougher"]},
+	"shield": {"slot": "def", "name": "Shields", "does": "Shield strength", "icon": "shield", "levels": ["shield_1", "shield_2", "shield_3"], "now": ["25% stronger", "45% stronger", "70% stronger"]},
+	"regen": {"slot": "def", "name": "Shield chargers", "does": "Shield recharge", "icon": "charge", "levels": ["regen_1", "regen_2"], "now": ["Shield recharge: +70%", "Shield recharge: x2.5"]},
+	"dc": {"slot": "def", "name": "Repair crews", "does": "Repairs hull in battle", "icon": "wrench", "levels": ["dc_1", "dc_2"], "now": ["Repairs hull in battle", "Hull repair: almost x2"]},
+	"pd": {"slot": "def", "name": "Point defence", "does": "Anti-bomber", "icon": "flak", "levels": ["pd_1", "pd_2"], "now": ["Bomber damage: -35%", "Bomber damage: -55%"]},
+	"ecm": {"slot": "def", "name": "Jammer", "does": "Evasion", "icon": "jam", "levels": ["ecm"], "dark": true, "now": ["Damage taken: -18%"]},
+	"medbay": {"slot": "util", "name": "Med bay", "does": "Heals wounded", "icon": "med", "levels": ["medbay"]},
+	"troop_bay": {"slot": "util", "name": "Troop bay", "does": "Berths: +8", "icon": "bed", "levels": ["troop_bay"]},
+	"recovery": {"slot": "util", "name": "Recovery bay", "does": "Collects escape pods", "icon": "lift", "levels": ["recovery"]},
+	"hyperdrive": {"slot": "util", "name": "Hyperdrive", "does": "Travel speed: +25%", "icon": "ff", "levels": ["hyperdrive"]},
+	"sensors": {"slot": "util", "name": "Long-range sensors", "does": "Pirate attacks: fewer", "icon": "eye", "levels": ["sensors"]},
+	"deflectors": {"slot": "util", "name": "Rock deflectors", "does": "Asteroid damage: none", "icon": "rock", "levels": ["deflectors"]},
+	"nebsensors": {"slot": "util", "name": "Nebula sensors", "does": "Nebula range: normal", "icon": "cloud", "levels": ["nebsensors"]},
+	"hardening": {"slot": "util", "name": "Ion shielding", "does": "Ion damage: resisted", "icon": "bolt", "levels": ["hardening"]},
+	"baffles": {"slot": "util", "name": "Sensor baffles", "does": "Stealth", "icon": "eye", "levels": ["baffles"], "dark": true},
+	"ghost": {"slot": "util", "name": "Ghost cloak", "does": "Invisible: 1 hour a day", "icon": "ghost", "levels": ["ghost"], "dark": true},
+	"smuggler_hold": {"slot": "util", "name": "Smuggler's hold", "does": "Hidden from searches", "icon": "lock", "levels": ["smuggler_hold"], "dark": true},
 }
 
 ## Branded parts that only ship modules used (gone in v0.64): paid back.
@@ -179,21 +179,21 @@ func project(a: Dictionary, fam: String) -> String:
 ## Why that button can't be pressed right now ("" = it can).
 func problem(a: Dictionary, fam: String) -> String:
 	if not takes(a) or not FAMILIES.has(fam):
-		return "She can't take that."
+		return "Doesn't fit this ship"
 	if FAMILIES[fam].get("carrier", false) and not g.space.is_carrier(a.get("ship", "")):
-		return "Only ships with a flight deck can fit that."
+		return "Needs a flight deck"
 	if g.ship_fighting(a):
-		return "Not in the middle of a battle."
+		return "Not during a battle"
 	var o := offer(a, fam)
 	if o.act == "done":
-		return "Nothing left to improve."
+		return "Fully upgraded"
 	if o.act == "ask":
-		return "Level %d needs research." % int(o.level)
+		return "Level %d: needs research" % int(o.level)
 	if g.credits[g.REPUBLIC] < int(o.price):
-		return "Costs %d credits. You have %d." % [int(o.price), g.credits[g.REPUBLIC]]
+		return "Cost: %d credits. You have %d" % [int(o.price), g.credits[g.REPUBLIC]]
 	var out := fitted(a, FAMILIES[fam].slot)
 	if out == "troop_bay" and fam != "troop_bay" and g.army_size(a) > g.ship_capacity(a) - 8:
-		return "Her berths are full. Move %d men off first." % (g.army_size(a) - g.ship_capacity(a) + 8)
+		return "Berths full. Move %d soldiers off first" % (g.army_size(a) - g.ship_capacity(a) + 8)
 	return ""
 
 
@@ -209,10 +209,10 @@ func press(a: Dictionary, fam: String) -> String:
 	var nm: String = FAMILIES[fam].name
 	match o.act:
 		"use":
-			return "%s back on %s." % [nm, a.name]
+			return "Refitted: %s on %s" % [nm, a.name]
 		"upgrade":
-			return "%s on %s: now level %d." % [nm, a.name, int(o.level)]
-	return "%s fitted to %s." % [nm, a.name]
+			return "%s on %s: level %d" % [nm, a.name, int(o.level)]
+	return "Fitted: %s on %s" % [nm, a.name]
 
 
 ## The fitting goes on, whatever sat in its slot comes off (she keeps it). The
@@ -331,5 +331,5 @@ func migrate() -> void:
 	g.credits[g.REPUBLIC] += back
 	g.econ.add_supplies(sup)
 	if back > 0 or given > 0:
-		g._log("New refit rules: every ship has one weapon, one defence and one special now, bought right on her screen. The fleet stores are closed: %s%d credits paid back." % [
-			"%d part%s fitted to ships that had room, " % [given, "" if given == 1 else "s"] if given > 0 else "", back])
+		g._log("New refit rules: 1 weapon, 1 defence, 1 special per ship. Fleet stores closed. %sRefund: %d credits" % [
+			"Parts fitted: %d. " % given if given > 0 else "", back])

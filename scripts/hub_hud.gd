@@ -114,7 +114,7 @@ func _ready() -> void:
 	_why.add_theme_color_override("font_shadow_color", Color(0, 0.02, 0.05, 0.8))
 	_why.add_theme_constant_override("shadow_outline_size", 5)
 	add_child(_why)
-	_free = UITheme.label("Mouse free. Right click to walk again", 15, UITheme.GOLD)
+	_free = UITheme.label("Mouse free. Right-click: walk", 15, UITheme.GOLD)
 	_free.anchor_right = 1
 	_free.anchor_top = 1
 	_free.anchor_bottom = 1
@@ -151,7 +151,7 @@ func set_goals(list: Array) -> void:
 	if next == "":
 		return
 	_goal.visible = true
-	_goal_text.text = next.get_slice(":", 0) if next.length() > 60 and next.contains(":") else next
+	_goal_text.text = next.get_slice(" (", 0) if next.length() > 60 else next
 	_goal_bar.get_parent().visible = list.size() > 1
 	_goal_bar.max_value = list.size()
 	_goal_bar.value = done

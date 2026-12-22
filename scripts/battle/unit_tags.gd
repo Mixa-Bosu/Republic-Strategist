@@ -49,7 +49,7 @@ func _draw() -> void:
 		if battle.cut_at > 0 and battle.mode == "move":
 			var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
 			if not battle.view.camera.is_position_behind(at):
-				_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "The sword can reach him here", 14, UITheme.ACCENT)
+				_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "In sword range", 14, UITheme.ACCENT)
 	for u in battle.units:
 		if int(u.hp) <= 0:
 			if u.has("down"):
@@ -109,11 +109,11 @@ func _dark() -> void:
 		var at: Vector3 = g.at + Vector3(0, 2.2, 0)
 		if not cam.is_position_behind(at):
 			var ago: int = int(battle.round_no) - int(g.round)
-			_text(cam.unproject_position(at), "Last seen here" if ago <= 0 else "Last seen %d turn%s ago" % [ago, "" if ago == 1 else "s"], 14, UITheme.ACCENT)
+			_text(cam.unproject_position(at), "Last seen here" if ago <= 0 else "Last seen: %d turn%s ago" % [ago, "" if ago == 1 else "s"], 14, UITheme.ACCENT)
 	if battle.noticed_by > 0 and battle.mode == "move":
 		var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
 		if not cam.is_position_behind(at):
-			_text(cam.unproject_position(at) + Vector2(0, 34), "They'd notice him here", 14, UITheme.ACCENT)
+			_text(cam.unproject_position(at) + Vector2(0, 34), "Droids will notice", 14, UITheme.ACCENT)
 	for n in battle.sight.noises:
 		var at: Vector3 = battle.view.cell_pos(n.cell) + Vector3(0, 0.5, 0)
 		if not cam.is_position_behind(at):
@@ -146,7 +146,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
 		if battle.chain.leads(u):
-			out.append(["Leads" if not BattleCommand.steadies(u.t) else "Leads. +%d aim within %d tiles" % [BattleCommand.STEADY, int(BattleCommand.NEAR)], 13, UITheme.LINE])
+			out.append(["Leads" if not BattleCommand.steadies(u.t) else "Commander: +%d aim, %d tiles" % [BattleCommand.STEADY, int(BattleCommand.NEAR)], 13, UITheme.LINE])
 		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)] + ("  Sees %d" % int(battle.sight.reach(u)) if battle.sight != null and not foe else ""), 12, UITheme.MUTED])
 		if foe and u.has("kind"):
 			if u.has("holds"):

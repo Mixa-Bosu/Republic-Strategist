@@ -118,11 +118,11 @@ func refresh() -> void:
 	for t in men:
 		_cards.add_child(_card(t))
 	var why := Officers.problem(_ship)
-	_sub.text = "He waits in the reserves of %s, and you can put him in any detachment." % _ship.get("name", "your ship") if not _ship.is_empty() else ""
+	_sub.text = "Joins: %s, reserves" % _ship.get("name", "your ship") if not _ship.is_empty() else ""
 	_go.disabled = why != "" or _one.is_empty()
 	_go.text = "%s, %d credits" % ["Recruit %s" % _one.name if not _one.is_empty() else "Recruit", Officers.COST]
 	UITheme.call_to(_go, not _go.disabled)
-	_why.text = why if why != "" else ("Click the one you want." if _one.is_empty() else "")
+	_why.text = why if why != "" else ("Pick an officer" if _one.is_empty() else "")
 	_why.add_theme_color_override("font_color", UITheme.ACCENT if why != "" else UITheme.MUTED)
 
 

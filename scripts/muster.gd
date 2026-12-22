@@ -44,9 +44,9 @@ static func where() -> String:
 static func alert() -> String:
 	match waiting():
 		"outpost":
-			return "The gunship is ready in the hangar"
+			return "Gunship ready: hangar"
 		"prize":
-			return "The boarding party musters in the hangar"
+			return "Boarding party: hangar"
 	return ""
 
 

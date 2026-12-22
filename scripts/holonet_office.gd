@@ -205,11 +205,11 @@ func _ready() -> void:
 	_title = UITheme.label("Holonet", 34, UITheme.ORANGE)
 	_title.custom_minimum_size.x = 190
 	head.add_child(_title)
-	for k in [["worlds", "Worlds", "Your worlds: how each one feels about you, and what Chime can do about it."],
-			["outreach", "Unclaimed", "Worlds nobody holds yet. Beam the word before you go and they open their gates faster."],
-			["senate", "Senate", "Senate support: your standing on Coruscant, what moves it, and holonet broadcasts."],
-			["requisitions", "Requisitions", "Send Chime to Coruscant or Kamino for ships, transports and bacta."],
-			["kamino", "Kamino", "The long-range array: order fresh clones from Kamino with supplies, then send a ship to fetch them."]]:
+	for k in [["worlds", "Worlds", "Reputation and campaigns per world"],
+			["outreach", "Unclaimed", "Neutral worlds. Broadcast first: faster to claim."],
+			["senate", "Senate", "Senate support and holonet broadcasts"],
+			["requisitions", "Requisitions", "Requisitions: ships, transports, bacta. Chime travels to Coruscant or Kamino."],
+			["kamino", "Kamino", "Clone orders from Kamino. Cost: supplies. Pickup: any ship."]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.flat = true
 		tb.set_meta("help", k[2])
@@ -221,7 +221,7 @@ func _ready() -> void:
 	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	head.add_child(_status)
 	var close_b := UITheme.button("✕ Close", close)
-	close_b.set_meta("help", "Back to the command room. Esc does the same.")
+	close_b.set_meta("help", "Back (Esc)")
 	head.add_child(close_b)
 
 	var cols := HBoxContainer.new()
@@ -237,7 +237,7 @@ func _ready() -> void:
 	var vpc := SubViewportContainer.new()
 	vpc.stretch = true
 	vpc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vpc.set_meta("help", "Chime runs the holonet desk. Click him to talk. While he's away on a trip he's here by hologram.")
+	vpc.set_meta("help", "Chime, holonet desk. Click: talk. Away: hologram.")
 	vpc.gui_input.connect(_stage_input)
 	vpc.mouse_exited.connect(func(): _stage_tag.hide())
 	left.add_child(vpc)
@@ -277,10 +277,10 @@ func _ready() -> void:
 	brow.add_theme_constant_override("separation", 8)
 	bcol.add_child(brow)
 	var nb := UITheme.button("Next tip ▸", _next_tip)
-	nb.set_meta("help", "Hear the next tip.")
+	nb.set_meta("help", "Next tip")
 	brow.add_child(nb)
 	var tk := UITheme.button("Talk to Chime", func(): talk_requested.emit(Holonet.WHO))
-	tk.set_meta("help", "A proper conversation: his story, and whatever you want to ask.")
+	tk.set_meta("help", "Talk")
 	brow.add_child(tk)
 
 	# ---- right: the page
@@ -495,7 +495,7 @@ func _rebuild() -> void:
 	_place_chime()
 	var info := Cast.info(Holonet.WHO)
 	_who.text = "%s · %s" % [String(info.get("short", "Chime")), String(info.get("role", "Holonet desk")).to_lower()]
-	_stage_note.text = ("Away: %s. Here by hologram." % _where_text()) if Envoy.away(Holonet.WHO) else ""
+	_stage_note.text = ("Away: %s (hologram)" % _where_text()) if Envoy.away(Holonet.WHO) else ""
 	_title.text = {"worlds": "Worlds", "outreach": "Unclaimed", "senate": "Senate", "requisitions": "Requisitions", "kamino": "Kamino"}[mode]
 	for k in _tabs:
 		var tb: Button = _tabs[k]
@@ -608,7 +608,7 @@ func _ago(at: float) -> String:
 func _worlds_page() -> void:
 	var ids: Array = Holonet.mine()
 	if ids.is_empty():
-		_body.add_child(UITheme.label("You hold no worlds right now. Claim one and Chime gets to work.", 16, UITheme.MUTED, true))
+		_body.add_child(UITheme.label("Worlds held: none", 16, UITheme.MUTED, true))
 		return
 	ids.sort_custom(func(a, b): return Game.econ.rep(Game.planets[a]) < Game.econ.rep(Game.planets[b]))
 	if _pick == "" or not _pick in ids:
@@ -622,14 +622,14 @@ func _worlds_page() -> void:
 	left.custom_minimum_size.x = 330
 	left.add_theme_constant_override("separation", 6)
 	cols.add_child(left)
-	left.add_child(UITheme.label("%d worlds · campaigns %d / %d" % [ids.size(), Holonet.running().size(), Holonet.slots()], 13, UITheme.MUTED))
+	left.add_child(UITheme.label("Worlds: %d · Campaigns: %d/%d" % [ids.size(), Holonet.running().size(), Holonet.slots()], 13, UITheme.MUTED))
 	var list := _scroller("world_list", left)
 	list.add_theme_constant_override("separation", 6)
 	for pid in ids:
 		var row := WorldRow.new()
 		row.pid = pid
 		row.picked = pid == _pick
-		row.set_meta("help", "%s: %s. Click for what Chime can do here." % [Game.planets[pid].name, mood_name(Game.planets[pid])])
+		row.set_meta("help", "%s: %s. Click: options" % [Game.planets[pid].name, mood_name(Game.planets[pid])])
 		row.pressed.connect(func():
 			_pick = pid
 			say("%s, sir. %s" % [Game.planets[pid].name, Holonet.opener(Game.planets[pid])])
@@ -653,15 +653,15 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 	md.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(md)
 	var fb := UITheme.button("Show on map", func(): focus_requested.emit(pid))
-	fb.set_meta("help", "Close the office and fly the holotable camera to this world.")
+	fb.set_meta("help", "Show this world on the holotable")
 	head.add_child(fb)
 	var bar := RepBar.new()
 	bar.value = r
-	bar.set_meta("help", "Reputation from -100 to +100. Rebellious below -50, Hostile below -20, Uneasy, Calm from 10, Friendly from 40, Loyal from 70.")
+	bar.set_meta("help", "Reputation: -100 to +100. Rebellious: under -50. Hostile: under -20. Uneasy: under 10. Calm: 10+. Friendly: 40+. Loyal: 70+.")
 	into.add_child(bar)
 
 	# what it does
-	var fx := _section(into, "What their mood does", "Liked worlds pay more, sell cheaper and send more supplies. Hated ones protest, sabotage and hire droids.")
+	var fx := _section(into, "Reputation effects", "High: more income, lower prices, more supplies. Low: protests, sabotage, droid attacks.")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
@@ -672,7 +672,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 		_key_value(grid, e[0], e[1], e[2])
 
 	# campaigns
-	var cs := _section(into, "Holonet campaign", "A day of work on one world. Chime runs %d at once (one more once he's a Lance Corporal)." % Holonet.SLOTS)
+	var cs := _section(into, "Holonet campaign", "Length: 1 day. Target: 1 world. At once: %d (+1 when Chime is Lance Corporal)." % Holonet.SLOTS)
 	var c := Holonet.campaign_of(p)
 	if not c.is_empty():
 		var info: Dictionary = Holonet.CAMPAIGNS[c.id]
@@ -689,7 +689,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 			var total := float(info.hours) * 3600.0
 			var left := maxf(0.0, float(c.until) - GS._now())
 			pb.value = 100.0 * (1.0 - left / total)
-			tl.text = "Reputation +%d so far  ·  %s left" % [int(c.get("got", 0)), GS.duration_text(left)]
+			tl.text = "Reputation: +%d so far  ·  %s left" % [int(c.get("got", 0)), GS.duration_text(left)]
 		upd.call()
 		_live.append(upd)
 	else:
@@ -714,7 +714,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 			cc.add_child(b)
 
 	# visits
-	var vs := _section(into, "Visits", "One-off things to do on this world. Each has its own wait before you can do it again.")
+	var vs := _section(into, "Visits", "One-time actions. Each has its own cooldown.")
 	for id in Holonet.ACTIONS:
 		var t: Dictionary = Holonet.ACTIONS[id]
 		var why := Holonet.action_problem(pid, id)
@@ -722,18 +722,18 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 		vs.add_child(_act_button(text, why, String(t.chime), func(): _do(Holonet.act(pid, id))))
 
 	# local voice
-	var lv := _section(into, "Local voice", "Someone from the world who speaks up for you. Once per world: its mood settles at Friendly instead of Calm.")
+	var lv := _section(into, "Local voice", "Local voice. Resting mood: Friendly, not Calm. Limit: 1 per world.")
 	if p.get("voice", false):
-		lv.add_child(UITheme.label("%s speaks for the Republic here. The mood settles at Friendly." % Holonet.voice_name(pid), 15, Color("6fd07a"), true))
+		lv.add_child(UITheme.label("Local voice: %s. Resting mood: Friendly." % Holonet.voice_name(pid), 15, Color("6fd07a"), true))
 	else:
-		lv.add_child(_act_button("Hire %s as a local voice · %d cr" % [Holonet.voice_name(pid), int(Holonet.VOICE.credits)], Holonet.voice_problem(pid),
+		lv.add_child(_act_button("Hire local voice: %s · %d cr" % [Holonet.voice_name(pid), int(Holonet.VOICE.credits)], Holonet.voice_problem(pid),
 			"%s runs a cantina on %s and everybody listens to her. Or him. The file's smudged. Either way, people listen." % [Holonet.voice_name(pid), p.name],
 			func(): _do(Holonet.hire_voice(pid))))
 
 	# recent
 	var log: Array = p.get("rep_log", [])
 	if not log.is_empty():
-		var rs := _section(into, "Recently", "What changed this world's mood lately.")
+		var rs := _section(into, "Recently", "Latest reputation changes")
 		for e in log:
 			var n := int(e.n)
 			rs.add_child(UITheme.label("%+d  %s  ·  %s" % [n, String(e.why), _ago(float(e.at))], 14, Color("6fd07a") if n > 0 else UITheme.ACCENT))
@@ -743,21 +743,21 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 
 func _outreach_page() -> void:
 	var col := _scroller("outreach", _body)
-	var intro := _section(col, "Why bother", "Unclaimed worlds: the cheap way to grow.")
-	intro.add_child(UITheme.label("Unclaimed worlds have no fleets to beat. Park a ship there and set it to siege, and it's yours: +%d Senate support for every world you claim, more for every building you put on it. Beam the word first and a sympathetic world (%d or more) opens its gates in half the time, and remembers you kindly." % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
+	var intro := _section(col, "Expansion", "Neutral worlds")
+	intro.add_child(UITheme.label("Enemy fleets: none. How to claim: park a ship, set it to siege. Senate support: +%d per world, more per building. Opinion %d or more: half the claim time, starts Friendly." % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
 	if Senate.sympathy():
 		var left := float(Senate.state().get("sympathy_until", 0.0)) - GS._now()
-		intro.add_child(UITheme.label("Call to the Outer Rim is on the air: every unclaimed world is sympathetic for %s more." % GS.duration_text(left), 14, UITheme.GOLD, true))
+		intro.add_child(UITheme.label("Call to the Outer Rim: active. All neutral worlds sympathetic. Time left: %s." % GS.duration_text(left), 14, UITheme.GOLD, true))
 	var ids: Array = Holonet.unclaimed()
 	if ids.is_empty():
-		col.add_child(UITheme.label("No unclaimed worlds left in reach. Everything out there belongs to someone.", 15, UITheme.MUTED, true))
+		col.add_child(UITheme.label("Neutral worlds in reach: none", 15, UITheme.MUTED, true))
 		return
 	var lanes := {}
 	for pid in ids:
 		var rt: Dictionary = Game.find_route(Game.HOME, pid, true)
 		lanes[pid] = rt.get("path", []).size() if not rt.is_empty() else 99
 	ids.sort_custom(func(a, b): return int(lanes[a]) < int(lanes[b]))
-	var list := _section(col, "Worlds nobody holds (%d)" % ids.size(), "Nearest first. Opinion is what they think of the Republic: Unaware, Wary, Curious, Sympathetic.")
+	var list := _section(col, "Worlds nobody holds (%d)" % ids.size(), "Sorted by distance. Opinion: Unaware, Wary, Curious, Sympathetic.")
 	for pid in ids:
 		var p: Dictionary = Game.planets[pid]
 		var r: int = Game.econ.rep(p)
@@ -786,7 +786,7 @@ func _outreach_page() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 		var fb := UITheme.button("Map", func(): focus_requested.emit(pid))
-		fb.set_meta("help", "Close the office and fly the holotable camera to %s." % p.name)
+		fb.set_meta("help", "Show %s on the holotable" % p.name)
 		row.add_child(fb)
 
 
@@ -794,7 +794,7 @@ func _outreach_page() -> void:
 
 func _senate_page() -> void:
 	var col := _scroller("senate", _body)
-	var top := _section(col, "Senate support", "What the Senate thinks of your command. Chime spends it on requisitions; your standing takes credits off them.")
+	var top := _section(col, "Senate support", "Senate support. Pays for requisitions. High standing: lower prices.")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	top.add_child(row)
@@ -815,7 +815,7 @@ func _senate_page() -> void:
 	var two := HBoxContainer.new()
 	two.add_theme_constant_override("separation", 12)
 	col.add_child(two)
-	var how := _section(two, "What moves it", "Events that change Senate support.")
+	var how := _section(two, "What moves it", "What changes Senate support")
 	how.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var g := GridContainer.new()
 	g.columns = 2
@@ -823,19 +823,19 @@ func _senate_page() -> void:
 	g.add_theme_constant_override("v_separation", 2)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	how.add_child(g)
-	var rows := [["+%d" % Senate.CLAIM, "Claim an unclaimed world"]]
+	var rows := [["+%d" % Senate.CLAIM, "Claim a neutral world"]]
 	for k in Senate.EVENTS:
 		var e: Array = Senate.EVENTS[k]
 		rows.append(["%+d" % int(e[0]), String(e[1]).replace("{planet}", "a world").replace("{general}", "a Separatist general").replace("{admiral}", "an admiral")])
-	rows.append(["±1", "Every 6 hours: Loyal worlds +1, Friendly +½, Hostile −½, Rebellious −1"])
+	rows.append(["±1", "Every 6 hours: Loyal +1, Friendly +½, Hostile −½, Rebellious −1"])
 	rows.append(["−5", "Lose a Venator"])
-	rows.append(["−1", "Every 6 hours above %d: the Senate has a short memory" % int(Senate.COOL_ABOVE)])
+	rows.append(["−1", "Every 6 hours above %d: slow decay" % int(Senate.COOL_ABOVE)])
 	for rr in rows:
 		g.add_child(UITheme.label(rr[0], 14, Color("6fd07a") if not String(rr[0]).begins_with("-") and not String(rr[0]).begins_with("−") else UITheme.ACCENT))
 		var wl := UITheme.label(rr[1], 13, UITheme.TEXT, true)
 		wl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(wl)
-	var rec := _section(two, "Recently", "The last changes to your Senate support.")
+	var rec := _section(two, "Recently", "Latest Senate support changes")
 	rec.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var log: Array = Senate.state().get("log", [])
 	if log.is_empty():
@@ -845,9 +845,9 @@ func _senate_page() -> void:
 		rec.add_child(UITheme.label("%s%s  %s  ·  %s" % ["+" if n >= 0.0 else "", ("%d" % int(round(n))) if absf(n) >= 1.0 else ("%.1f" % n), String(e.why), _ago(float(e.at))], 13,
 			Color("6fd07a") if n >= 0.0 else UITheme.ACCENT, true))
 
-	var bc := _section(col, "Holonet broadcasts", "Sector-wide broadcasts Chime puts on the air for the Senate's Information Office.")
+	var bc := _section(col, "Holonet broadcasts", "Broadcasts. Range: whole sector.")
 	if not Envoy.propaganda():
-		bc.add_child(UITheme.label("The Senate's Information Office hasn't heard of Dawnbreaker Company yet. Chime will sort that out on his first trip to Coruscant or Kamino.", 14, UITheme.MUTED, true))
+		bc.add_child(UITheme.label("Locked: needs Chime's first trip to Coruscant or Kamino", 14, UITheme.MUTED, true))
 		return
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 8)
@@ -876,21 +876,21 @@ func _where_text() -> String:
 	match String(s.state):
 		"out":
 			if int(s.get("ship_id", -1)) >= 0:
-				return "on Mixoo-1, heading for %s" % w
-			return "on a freighter to %s, %s to go" % [w, GS.duration_text(maxf(0.0, float(s.get("arrive_at", 0.0)) - GS._now()))]
+				return "on Mixoo-1, destination %s" % w
+			return "on a freighter to %s, %s left" % [w, GS.duration_text(maxf(0.0, float(s.get("arrive_at", 0.0)) - GS._now()))]
 		"there":
-			return "at the requisition office on %s" % w
+			return "requisition office, %s" % w
 		"back":
 			if int(s.get("ship_id", -1)) >= 0:
-				return "on Mixoo-1, coming home from %s" % w
-			return "on a freighter home from %s, %s to go" % [w, GS.duration_text(maxf(0.0, float(s.get("back_at", 0.0)) - GS._now()))]
+				return "on Mixoo-1, returning from %s" % w
+			return "on a freighter from %s, %s left" % [w, GS.duration_text(maxf(0.0, float(s.get("back_at", 0.0)) - GS._now()))]
 	return "in the hub"
 
 
 func _requisitions_page() -> void:
 	var col := _scroller("requisitions", _body)
 	var s := Envoy.state()
-	var st := _section(col, "Where's Chime", "Chime goes in person: a private can't speak for you, a lance corporal can.")
+	var st := _section(col, "Where's Chime", "Locked: needs Chime as Lance Corporal")
 	var wl := UITheme.label("L/Cpl Chime is %s." % _where_text(), 18, UITheme.GOLD if Envoy.there() else UITheme.TEXT, true)
 	st.add_child(wl)
 	if String(s.state) in ["out", "back"]:
@@ -899,7 +899,7 @@ func _requisitions_page() -> void:
 				wl.text = "L/Cpl Chime is %s." % _where_text())
 	match String(s.state):
 		"home":
-			st.add_child(UITheme.label("Send him to Coruscant for warships or to Kamino for transports and bacta. Mixoo-1 is quick but leaves the front while he's away; a supply freighter is slower.", 14, UITheme.MUTED, true))
+			st.add_child(UITheme.label("Coruscant: warships. Kamino: transports, bacta. Mixoo-1: fast, leaves the front. Freighter: slow.", 14, UITheme.MUTED, true))
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			st.add_child(row)
@@ -919,13 +919,13 @@ func _requisitions_page() -> void:
 				var m := Game.mixoo_ship()
 				var mb := _act_button("Send on Mixoo-1", "" if not m.is_empty() else "Mixoo-1 isn't free", "", func(): _do(Envoy.send(w, "ship")))
 				cc.add_child(mb)
-				cc.add_child(_act_button("Send by freighter · about %s" % GS.duration_text(Envoy.freighter_secs(w)), "", "", func(): _do(Envoy.send(w, "freighter"))))
+				cc.add_child(_act_button("Send by freighter · %s" % GS.duration_text(Envoy.freighter_secs(w)), "", "", func(): _do(Envoy.send(w, "freighter"))))
 		"there":
 			var dest := Envoy.dest()
 			var offs := _section(col, "The %s requisition office" % String(Game.planets[dest].name),
-				"Credits and supplies pay for it; Senate support decides whether they'll say yes (need) and some of it gets used up (uses).")
+				"Cost: credits, supplies. Need: Senate support to unlock. Uses: Senate support spent.")
 			if Senate.discount() > 0.0:
-				offs.add_child(UITheme.label("Your standing (%s) takes %d%% off the credits." % [Senate.standing(), int(round(Senate.discount() * 100.0))], 13, UITheme.GOLD))
+				offs.add_child(UITheme.label("Standing: %s. Discount: %d%% credits." % [Senate.standing(), int(round(Senate.discount() * 100.0))], 13, UITheme.GOLD))
 			var grid := GridContainer.new()
 			grid.columns = 2
 			grid.add_theme_constant_override("h_separation", 8)
@@ -949,13 +949,13 @@ func _requisitions_page() -> void:
 				cc.add_child(UITheme.label(terms, 13, UITheme.TEXT, true))
 				var oid := String(o.id)
 				cc.add_child(_act_button("Requisition", Envoy.problem(o), "", func(): _do(Envoy.buy(oid))))
-			var hb := _act_button("Done here: bring Chime home", "", "", func(): _do(Envoy.come_home()))
+			var hb := _act_button("Bring Chime home", "", "", func(): _do(Envoy.come_home()))
 			col.add_child(hb)
 		_:
 			pass
 	var orders: Array = s.get("orders", [])
 	if not orders.is_empty():
-		var os := _section(col, "On order", "What you've requisitioned and when it's ready. Ships wait at the world they came from; troops go to your home garrison.")
+		var os := _section(col, "On order", "Orders. Ships: pick up where they were built. Troops: sent to your home garrison.")
 		for o in orders:
 			var l := UITheme.label("", 14, UITheme.TEXT)
 			os.add_child(l)
@@ -972,26 +972,26 @@ func _requisitions_page() -> void:
 ## from Kamino with supplies; any ship of yours at Kamino picks them up.
 func _kamino_page() -> void:
 	var col := _scroller("kamino", _body)
-	var arr := _section(col, "Long-range array", "Chime's array on the Mixoo-1: the only way to reach Kamino from the front.")
+	var arr := _section(col, "Long-range array", "Long-range array: opens clone orders from Kamino")
 	match Kamino.array():
 		"offered":
-			arr.add_child(UITheme.label("Chime has the salvage for it. The rest is %s, and about %s of work." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.duration_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+			arr.add_child(UITheme.label("Cost: %s. Build time: %s." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.duration_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
 			arr.add_child(_act_button("Build the array", Kamino.build_problem(), "Up a ladder with a hydrospanner. My favourite.", func(): _do(Kamino.build_array())))
 		"building":
 			var l := UITheme.label("", 14, UITheme.GOLD, true)
 			arr.add_child(l)
 			var upd := func() -> void:
 				if is_instance_valid(l):
-					l.text = "Chime is rigging it now: online in %s." % GS.duration_text(maxf(0.0, float(Kamino.state().ready_at) - GS._now()))
+					l.text = "Under construction. Ready in %s." % GS.duration_text(maxf(0.0, float(Kamino.state().ready_at) - GS._now()))
 			upd.call()
 			_live.append(upd)
 		"online":
-			arr.add_child(UITheme.label("Online. Kamino is listening.", 14, Color("6fd07a")))
+			arr.add_child(UITheme.label("Status: online", 14, Color("6fd07a")))
 	if not Kamino.online():
 		return
-	var od := _section(col, "Order clones", "Each clone costs supplies. They're ready on Kamino an hour later, and they all come aboard as infantry.")
-	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. They all arrive as infantry in the 77th's armour." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
-	od.add_child(UITheme.label("Once they're aboard, the crew can train them in any class you've unlocked: the Perks tab in the lockers." if Training.any_open() else "The crew can train them in other classes once you've unlocked some. Ask around for handbooks.", 14, UITheme.MUTED, true))
+	var od := _section(col, "Order clones", "Price per clone in supplies. Class: infantry. Time: 1 hour.")
+	od.add_child(UITheme.label("Price: %d supplies per clone. Time: %s. Class: infantry, 77th armour." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	od.add_child(UITheme.label("Training: lockers, Perks tab" if Training.any_open() else "Training: no classes unlocked. Handbooks: ask the crew.", 14, UITheme.MUTED, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)
@@ -1000,17 +1000,17 @@ func _kamino_page() -> void:
 		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.price()], Kamino.order_problem(k), "", func(): _do(Kamino.order(k)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
-	var wait := _section(col, "At Kamino", "Fresh troopers wait at Kamino until one of your ships comes for them. Any ship will do; she takes as many as she has room for.")
+	var wait := _section(col, "At Kamino", "Pickup: any ship with free berths")
 	for o in Kamino.state().orders:
 		var l := UITheme.label("", 14, UITheme.TEXT)
 		wait.add_child(l)
 		var upd := func() -> void:
 			if is_instance_valid(l):
-				l.text = "%d on order  ·  ready in %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))]
+				l.text = "On order: %d  ·  ready in %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))]
 		upd.call()
 		_live.append(upd)
 	if Kamino.waiting() > 0:
-		wait.add_child(UITheme.label("%d ready and waiting for a ship." % Kamino.waiting(), 15, UITheme.GOLD))
+		wait.add_child(UITheme.label("Waiting for pickup: %d" % Kamino.waiting(), 15, UITheme.GOLD))
 		wait.add_child(_act_button("Show Kamino on the holotable", "", "", func(): focus_requested.emit(Kamino.WORLD)))
 	elif Kamino.state().orders.is_empty():
 		wait.add_child(UITheme.label("Nobody waiting.", 14, UITheme.MUTED))

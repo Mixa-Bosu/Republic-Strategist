@@ -46,21 +46,21 @@ const LIST := [
 
 ## What each trait does in a space battle (see space_combat.gd).
 const TRAITS := {
-	"veteran": {"name": "Old hand", "about": "Every crew under this admiral fights one rank better."},
-	"calculating": {"name": "Calculating", "about": "Escorts keep perfect station: each soaks 20% of the hits on the flagship (up to 80%)."},
-	"coward": {"name": "Runs when it turns", "about": "Jumps out when the flagship drops under 35% hull. The fleet breaks, but the admiral gets away. Kill the engines first to trap them."},
-	"iron": {"name": "Iron wall", "about": "The flagship has 25% more shields and hull, and every ship's shields recharge twice as fast."},
-	"butcher": {"name": "Butcher", "about": "+15% firepower across the fleet, and the flagship comes at you instead of guarding the orbit."},
-	"swarm": {"name": "Swarm doctrine", "about": "Carriers ready squadrons 40% faster and hold 3 more in reserve."},
+	"veteran": {"name": "Old hand", "about": "Enemy crews: +1 rank"},
+	"calculating": {"name": "Calculating", "about": "Each escort absorbs 20% of flagship damage (max 80%)"},
+	"coward": {"name": "Coward", "about": "Escapes at 35% flagship hull. Counter: destroy the engines first."},
+	"iron": {"name": "Iron wall", "about": "Flagship: +25% shields and hull. Fleet: x2 shield recharge."},
+	"butcher": {"name": "Butcher", "about": "Fleet: +15% damage. Flagship attacks."},
+	"swarm": {"name": "Swarm doctrine", "about": "Carriers: +3 squadrons, 40% faster to ready"},
 }
 
 ## How an admiral who got away answers the way you beat them (Casper, v0.23.1).
 const COUNTERS := {
-	"fighters": {"name": "Flak screen", "about": "every ship carries extra flak, and two more gunboats fly escort."},
-	"flagship": {"name": "Close escort", "about": "another frigate guards the flagship, and its escorts soak more of the hits."},
-	"orbit": {"name": "Orbit denial", "about": "holding orbit takes half as long again."},
-	"shield": {"name": "Hardened projector", "about": "the shield projector is twice as tough."},
-	"guns": {"name": "Reinforced shields", "about": "every ship has 20% more shields."},
+	"fighters": {"name": "Flak screen", "about": "extra flak, +2 gunboats"},
+	"flagship": {"name": "Close escort", "about": "+1 frigate, stronger escorts"},
+	"orbit": {"name": "Orbit denial", "about": "orbit capture +50% time"},
+	"shield": {"name": "Hardened projector", "about": "shield projector x2 health"},
+	"guns": {"name": "Reinforced shields", "about": "all ships +20% shields"},
 }
 ## What the Hutts pay for a prisoner (a droid's memory core is worth less).
 const RANSOM := 800

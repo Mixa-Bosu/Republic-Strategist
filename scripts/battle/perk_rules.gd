@@ -110,14 +110,14 @@ func landed() -> void:
 		for u in b.alive(Game.REPUBLIC):
 			u.hp += 1
 			u.max_hp += 1
-		b._log_msg("%s checked everyone over before the drop: +1 health each." % medic.t.name)
+		b._log_msg("%s: pre-battle check-up, squad +1 health" % medic.t.name)
 	var scout: Dictionary = b._ally_perk(Game.REPUBLIC, "rec_path")
 	if not scout.is_empty():
 		for u in b.alive(Game.REPUBLIC):
 			if int(u.move) > 0:
 				u.move = int(u.move) + 1
 				u.fresh = true
-		b._log_msg("%s scouted the way in: +1 move for everyone for %d turns." % [scout.t.name, FRESH_ROUNDS])
+		b._log_msg("%s: scouted ahead, squad +1 move for %d turns" % [scout.t.name, FRESH_ROUNDS])
 
 
 # ================================================================ turns
@@ -142,7 +142,7 @@ func turn_began(side: String) -> float:
 		u.quick = []
 		if u.get("third", false) and int(u.ap) > 0:
 			u.ap = 3
-			b._log_msg("%s is still on his feet, and angry: three actions." % u.t.name)
+			b._log_msg("%s: still standing, 3 actions" % u.t.name)
 		u.erase("third")
 		if u.get("fresh", false) and b.round_no > FRESH_ROUNDS:
 			u.fresh = false
@@ -165,7 +165,7 @@ func _on_station() -> float:
 			f = o
 			break
 	var hits := [_hit(pilot, f, STATION_DMG, false)]
-	b._log_msg("[color=#6fd0ff]%s's gunship makes a pass: %s hit.[/color]" % [pilot.t.name, f.t.name])
+	b._log_msg("[color=#6fd0ff]%s: gunship attack, %s hit[/color]" % [pilot.t.name, f.t.name])
 	return b.view.strafe([f.cell], hits) if b.animate and b.view else 0.0
 
 
@@ -179,7 +179,7 @@ func turn_over() -> float:
 	for u in b.alive(Game.REPUBLIC):
 		if has(u, "arc_ready") and not u.get("fired", false) and (u.ow as Dictionary).is_empty() and int(u.get("stunned", 0)) == 0:
 			u.ow = b.cone_for(u, b.ow_default(u))
-			b._log_msg("%s has a round left for whoever moves." % u.t.name)
+			b._log_msg("%s: 1 overwatch shot left" % u.t.name)
 			if b.animate and b.view:
 				b.view.set_overwatch(u, true, float(u.ow.dir))
 	return t
@@ -188,12 +188,12 @@ func turn_over() -> float:
 ## "" if a gunship can get through, or why not.
 func sky_shut() -> String:
 	if not b.deck.is_empty() or b.tutorial and not Game.planets.has(b.planet_id):
-		return "No gunship can reach us in here."
+		return "No air support indoors"
 	match String(b.orbit.get("state", "none")):
 		"theirs":
-			return "They hold the sky: no gunship will get through."
+			return "Enemy airspace: no air support"
 		"contested":
-			return "The sky is contested: the gunships are grounded."
+			return "Contested airspace: no air support"
 	return ""
 
 
@@ -310,11 +310,11 @@ func first_strike(u: Dictionary, wpn: String, reaction: bool) -> bool:
 func dodges(target: Dictionary, reaction: bool) -> bool:
 	if reaction and has(target, "barc_slip") and not target.get("slipped", false):
 		target.slipped = true
-		b._log_msg("%s is already past it." % target.t.name)
+		b._log_msg("%s: resisted" % target.t.name)
 		return true
 	if target.get("untouch", false):
 		target.erase("untouch")
-		b._log_msg("Nothing touches %s." % target.t.name)
+		b._log_msg("%s: no damage taken" % target.t.name)
 		return true
 	return false
 
@@ -334,10 +334,10 @@ func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, 
 	dmg += int(Abilities.info(wpn).get("more", 0)) if wpn != "" else 0
 	if first_strike(u, wpn, reaction):
 		dmg *= 2
-		b._log_msg("First strike! %s was waiting for that one." % u.t.name)
+		b._log_msg("First strike: %s" % u.t.name)
 	elif has(u, "snip_deadeye") and wpn != "pistol" and randf() < 0.25:
 		dmg *= 2
-		b._log_msg("Deadeye! %s lines up the perfect shot." % u.t.name)
+		b._log_msg("Deadeye: %s, guaranteed hit" % u.t.name)
 	return dmg
 
 
@@ -363,7 +363,7 @@ func hurt(v: Dictionary, dmg: int, blast := false) -> int:
 		v.held = true
 		v.hp = 1
 		v.third = true
-		b._log_msg("[color=#7dff9a]%s takes the hit and holds the line![/color]" % v.t.name)
+		b._log_msg("[color=#7dff9a]%s: survives with 1 health[/color]" % v.t.name)
 	if v.hp <= 0:
 		v.ow = {}
 	return dmg
@@ -389,11 +389,11 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 			if has(u, "barc_drive") and not u.get("drove", false):
 				u.drove = true
 				u.legs = int(u.get("legs", 0)) + 1
-				b._log_msg("%s is off again: one more move." % u.t.name)
+				b._log_msg("%s: +1 move" % u.t.name)
 			if has(u, "snip_one") and wpn != "pistol" and int(u.get("extra", 0)) < 2:
 				u.extra = int(u.get("extra", 0)) + 1
 				u.ap = int(u.ap) + 1
-				b._log_msg("One shot, one kill: %s has another action." % u.t.name)
+				b._log_msg("One shot, one kill: %s, +1 action" % u.t.name)
 	if not reaction and wpn != "pistol" and had >= 2 and has(u, "inf_fire_move"):
 		u.legs = int(u.get("legs", 0)) + 1
 
@@ -462,8 +462,8 @@ func tally(hits: Array) -> String:
 		who[h.u.t.uid] = h.u
 	var down: int = who.values().filter(func(v): return v.hp <= 0 and v.side == Game.CIS).size()
 	var ours: int = who.values().filter(func(v): return v.side == Game.REPUBLIC).size()
-	return "%d hit, %d droid%s down.%s" % [who.size(), down, "" if down == 1 else "s",
-		" [color=#ff8080]%d of ours caught in it.[/color]" % ours if ours > 0 else ""]
+	return "%d hit, %d droid%s destroyed.%s" % [who.size(), down, "" if down == 1 else "s",
+		" [color=#ff8080]Friendly fire: %d hit.[/color]" % ours if ours > 0 else ""]
 
 
 # ================================================================ moving
@@ -484,7 +484,7 @@ func mine_blows(m: Dictionary, u: Dictionary, delay: float) -> float:
 	var h := _hit(m.by, u, int(Abilities.info("mine").dmg))
 	if u.hp > 0:
 		u.halt = true
-	b._log_msg("[color=#ffd166]%s walks into %s's snare mine: %d damage%s.[/color]" % [u.t.name, m.by.t.name, int(h.dmg), "" if u.hp > 0 else ", and it's scrap"])
+	b._log_msg("[color=#ffd166]%s: hit %s's snare mine, %d damage%s[/color]" % [u.t.name, m.by.t.name, int(h.dmg), "" if u.hp > 0 else ", destroyed"])
 	return fx.mine_blows(m, [h], delay)
 
 
@@ -492,7 +492,7 @@ func _charge_blows(c: Dictionary, delay: float) -> float:
 	var on: Dictionary = c.on
 	var a := Abilities.info("sticky")
 	var hits := explode(c.by, on.cell, int(a.dmg), int(a.edge), {"cover": false})
-	b._log_msg("[color=#ffd166]%s's charge goes off:[/color] %s" % [c.by.t.name, tally(hits)])
+	b._log_msg("[color=#ffd166]%s: charge detonated.[/color] %s" % [c.by.t.name, tally(hits)])
 	return fx.charge_blows(c, hits, delay)
 
 
@@ -554,27 +554,27 @@ func state(u: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "why": ""}
 	var a := ability(u, id)
 	if left(u, id) == 0:
-		return {"ok": false, "why": "None left this battle."}
+		return {"ok": false, "why": "Uses left: 0"}
 	var w := wait(u, id)
 	if w > 0:
-		return {"ok": false, "why": "Ready again next turn." if w == 1 else "Ready again in %d turns." % w}
+		return {"ok": false, "why": "Cooldown: 1 turn" if w == 1 else "Cooldown: %d turns" % w}
 	if int(u.ap) < maxi(1, int(a.cost)):
-		return {"ok": false, "why": "No actions left." if int(u.ap) <= 0 else "Needs %d actions." % int(a.cost)}
+		return {"ok": false, "why": "Actions left: 0" if int(u.ap) <= 0 else "Needs: %d actions" % int(a.cost)}
 	if a.get("open", false) and not b.deck.is_empty():
-		return {"ok": false, "why": "Not aboard a ship."}
+		return {"ok": false, "why": "Outdoors only"}
 	if id == "strafe" or a.get("sky", false):
 		var shut := sky_shut()
 		if shut != "":
 			return {"ok": false, "why": shut}
 	if id == "sprint" and u.get("sprinted", false):
-		return {"ok": false, "why": "Already sprinted this turn."}
+		return {"ok": false, "why": "Used this turn"}
 	if b.chain.in_force(u, id):
-		return {"ok": false, "why": "They heard you: that one still counts."}
+		return {"ok": false, "why": "Order already active"}
 	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
-		return {"ok": false, "why": {"medkit": "Nobody near him is hurt.", "rally": "No clone he can see needs another action.",
-			"revive": "Nobody next to him is down.", "dustoff": "Nobody is down.", "fallin": "No other clone within 6 tiles.",
-			"probe": "Every droid is marked.", "order_move": "Everyone else still has both actions.", "order_up": "Everyone is up, and nobody is hurt.",
-			"order_kit": "Nobody carries anything you could give him more of."}.get(id, "Nobody in reach.")}
+		return {"ok": false, "why": {"medkit": "No wounded in range", "rally": "No target in sight",
+			"revive": "No downed clone in range", "dustoff": "No clones down", "fallin": "No clones within 6 tiles",
+			"probe": "All droids are marked", "order_move": "Everyone has full actions", "order_up": "No one is down or wounded",
+			"order_kit": "No items to refill"}.get(id, "No one in range")}
 	return {"ok": true, "why": ""}
 
 
@@ -726,7 +726,7 @@ func use(u: Dictionary, id: String, what) -> float:
 			u.ow = {"dir": Vector2(what.cell - u.cell).angle(), "half": PI, "range": float(u.range), "only": what}
 			u.fired = true
 			b._shot_heard(u, what)
-			b._log_msg("[color=#ffd166]%s pins %s down: %d aim for it, and he fires if it moves.[/color]" % [who, what.t.name, PIN])
+			b._log_msg("[color=#ffd166]%s: suppressing %s, %d aim, shot at if it moves[/color]" % [who, what.t.name, PIN])
 			return fx.pin(u, what)
 		"double":
 			var t: float = b.shoot(u, what, false, 0.0, "double")
@@ -737,17 +737,17 @@ func use(u: Dictionary, id: String, what) -> float:
 			return b.shoot(u, what, false, 0.0, "headshot")
 		"checkpoint":
 			u.ow = {"dir": 0.0, "half": PI, "range": float(a.reach), "shots": int(a.shots)}
-			b._log_msg("%s sets up a checkpoint: the first two droids to move near him get shot." % who)
+			b._log_msg("%s: checkpoint, 2 overwatch shots" % who)
 			return fx.call_self(u, "Checkpoint", b.ow_default(u))
 		"killzone":
 			u.ow = wide_cone(u, float(what))
-			b._log_msg("%s has the whole lane covered: up to three shots." % who)
+			b._log_msg("%s: wide overwatch, 3 shots" % who)
 			return fx.call_self(u, "Kill zone", float(what))
 		"baton":
 			var h := _hit(u, what, int(a.dmg), true, "melee")
 			b.heard(u, what.cell)
 			_stun(u, what)
-			b._log_msg("[color=#8fd0ff]%s brings the baton down on %s: %d damage%s[/color]" % [who, what.t.name, int(h.dmg), ", and it locks up." if what.hp > 0 else ". Scrap."])
+			b._log_msg("[color=#8fd0ff]%s: baton on %s, %d damage%s[/color]" % [who, what.t.name, int(h.dmg), ", stunned" if what.hp > 0 else ", destroyed"])
 			return fx.baton(u, what, h)
 		"bash":
 			return _bash(u, what, a)
@@ -756,18 +756,18 @@ func use(u: Dictionary, id: String, what) -> float:
 			what.cell = path[-1]
 			what.ow = {}
 			b.heard(u, what.cell)
-			b._log_msg("%s hooks %s and reels it in %d tile%s." % [who, what.t.name, path.size(), "" if path.size() == 1 else "s"])
+			b._log_msg("%s: pulled %s %d tile%s closer" % [who, what.t.name, path.size(), "" if path.size() == 1 else "s"])
 			return fx.cable(u, what, path)
 		"revive":
 			what.erase("down")
 			what.hp = mini(int(a.heal), int(what.max_hp))
 			what.ap = 0
-			b._log_msg("[color=#7dff9a]%s gets %s back on his feet.[/color]" % [who, what.t.name])
+			b._log_msg("[color=#7dff9a]%s: revived %s[/color]" % [who, what.t.name])
 			return fx.revive(u, what)
 		"dustoff":
 			what.down.stable = true
 			what.down.out = "lifted"
-			b._log_msg("[color=#7dff9a]A gunship lifts %s out. He'll be fine.[/color]" % what.t.name)
+			b._log_msg("[color=#7dff9a]%s: evacuated by gunship[/color]" % what.t.name)
 			return fx.dustoff(u, what)
 		"bacta":
 			var helped := []
@@ -778,19 +778,19 @@ func use(u: Dictionary, id: String, what) -> float:
 					if n > 0:
 						m.hp += n
 						helped.append([m, n])
-			b._log_msg("[color=#7dff9a]%s throws a bacta bomb: %d clone%s patched up.[/color]" % [who, helped.size(), "" if helped.size() == 1 else "s"])
+			b._log_msg("[color=#7dff9a]%s: bacta bomb, %d clone%s healed[/color]" % [who, helped.size(), "" if helped.size() == 1 else "s"])
 			return fx.bacta(u, what, helped)
 		"flare":
 			flares.append({"cells": cells(u, id, what)})
-			b._log_msg("[color=#ffd166]%s puts a flare up: no cover for anything in the light until your next turn.[/color]" % who)
+			b._log_msg("[color=#ffd166]%s: flare, no enemy cover in the area, 1 turn[/color]" % who)
 			return fx.flare(u, what)
 		"torch":
 			b.air.throw(cells(u, id, what), what)
-			b._log_msg("%s throws a hand flare: the ground round it is lit for two turns." % who)
+			b._log_msg("%s: hand flare, area lit for 2 turns" % who)
 			return b.view.lights.flare(u, b.air.flares[-1]) if b.animate and b.view and b.view.lights != null else 0.0
 		"smoke":
 			clouds.append({"cells": cells(u, id, what), "until": b.round_no + 1})
-			b._log_msg("%s pops smoke: %d aim against anyone in it, for two turns." % [who, SMOKE])
+			b._log_msg("%s: smoke, %d aim against anyone inside, 2 turns" % [who, SMOKE])
 			return fx.smoke(u, what, clouds[-1])
 		"dart", "probe":
 			var found: Array = targets(u, id) if id == "probe" else []
@@ -801,7 +801,7 @@ func use(u: Dictionary, id: String, what) -> float:
 						found.append(f)
 			for f in found:
 				f.marked = 1
-			b._log_msg("[color=#ffd166]%s marks %d droid%s: +%d aim and crit against them until your next turn.[/color]" % [who, found.size(), "" if found.size() == 1 else "s", int(b.MARK_AIM)])
+			b._log_msg("[color=#ffd166]%s: %d droid%s marked, +%d aim and crit, 1 turn[/color]" % [who, found.size(), "" if found.size() == 1 else "s", int(b.MARK_AIM)])
 			return fx.dart(u, what, found) if id == "dart" else fx.probe(u, found)
 		"popper":
 			var zapped := []
@@ -811,11 +811,11 @@ func use(u: Dictionary, id: String, what) -> float:
 					_stun(u, f)
 					zapped.append(f)
 			b.heard(u, what)
-			b._log_msg("[color=#8fd0ff]%s throws a droid popper: %d droid%s locked up.[/color]" % [who, zapped.size(), "" if zapped.size() == 1 else "s"])
+			b._log_msg("[color=#8fd0ff]%s: droid popper, %d droid%s stunned[/color]" % [who, zapped.size(), "" if zapped.size() == 1 else "s"])
 			return fx.popper(u, what, zapped)
 		"rocket":
 			var hits := explode(u, what, int(a.dmg), int(a.edge))
-			b._log_msg("%s fires a rocket: %s" % [who, tally(hits)])
+			b._log_msg("%s: rocket. %s" % [who, tally(hits)])
 			return fx.rocket(u, what, hits)
 		"antiarmour":
 			var hits := [_hit(u, what, int(a.dmg))]
@@ -824,22 +824,22 @@ func use(u: Dictionary, id: String, what) -> float:
 					hits.append(_hit(u, f, int(a.edge)))
 			u.fired = true
 			b.heard(u, what.cell)
-			b._log_msg("%s puts an anti-armour round into %s: %s" % [who, what.t.name, tally(hits)])
+			b._log_msg("%s: anti-armour round on %s, %s" % [who, what.t.name, tally(hits)])
 			return fx.rocket(u, what.cell, hits, true)
 		"firemission":
 			var hits := explode(u, what, int(a.dmg), int(a.edge))
-			b._log_msg("%s calls it in. \"Shot, over.\" %s" % [who, tally(hits)])
+			b._log_msg("%s: artillery strike. %s" % [who, tally(hits)])
 			return fx.shells(u, what, cells(u, id, what), hits)
 		"blackout":
 			var list := targets(u, id)
 			for f in list:
 				f.ow = {}
 				f.cut_off = true
-			b._log_msg("[color=#8fd0ff]%s shuts their comms down: one action less for all %d of them next turn.[/color]" % [who, list.size()])
+			b._log_msg("[color=#8fd0ff]%s: enemy comms down, -1 action for %d droids next turn[/color]" % [who, list.size()])
 			return fx.blackout(u, list)
 		"slice":
 			var foe := _nearest_to(what)
-			b._log_msg("[color=#8fd0ff]%s is in: %s turns on its own side.[/color]" % [who, what.t.name])
+			b._log_msg("[color=#8fd0ff]%s: hacked %s[/color]" % [who, what.t.name])
 			var t := fx.sliced(u, what)
 			var kills := int(what.get("kills", 0))
 			if not foe.is_empty():
@@ -852,7 +852,7 @@ func use(u: Dictionary, id: String, what) -> float:
 			for m in targets(u, id):
 				m.legs = int(m.get("legs", 0)) + 1
 				fx.word(m, "Move")
-			b._log_msg("[color=#7dff9a]%s: \"On the double!\" One more move for everyone near him.[/color]" % who)
+			b._log_msg("[color=#7dff9a]%s: \"On the double!\" Nearby clones: +1 move.[/color]" % who)
 			return fx.shout(u)
 		"supply":
 			b.grid[what.x][what.y] = b.CRATE
@@ -863,16 +863,16 @@ func use(u: Dictionary, id: String, what) -> float:
 						if k in CARRIED:
 							m.left[k] = int(m.left[k]) + 1
 					fx.word(m, "Resupplied", 2.4)
-			b._log_msg("[color=#7dff9a]%s gets a supply crate dropped in.[/color]" % who)
+			b._log_msg("[color=#7dff9a]%s: supply crate dropped[/color]" % who)
 			return fx.supply(u, what)
 		"mine":
 			mines.append({"cell": what, "by": u})
-			b._log_msg("%s lays a snare mine." % who)
+			b._log_msg("%s placed a snare mine" % who)
 			return fx.lay_mine(u, mines[-1])
 		"sticky":
 			charges.append({"on": what, "by": u})
 			b.heard(u, what.cell)
-			b._log_msg("[color=#ffd166]%s slaps a charge on %s. It blows when your turn ends.[/color]" % [who, what.t.name])
+			b._log_msg("[color=#ffd166]%s: charge set on %s, detonates at end of turn[/color]" % [who, what.t.name])
 			return fx.stick(u, charges[-1])
 		"fan":
 			var t := 0.0
@@ -884,17 +884,17 @@ func use(u: Dictionary, id: String, what) -> float:
 			for m in b.alive(Game.REPUBLIC):
 				if _far(m.cell, u.cell) <= 1.5 and not m.get("turret", false) and not m.get("thing", false):
 					m.shield = true
-			b._log_msg("%s: \"On me!\" Full cover for him and everyone beside him." % who)
+			b._log_msg("%s: \"On me!\" Adjacent clones: full cover." % who)
 			return fx.shield_up(u)
 		"rungun":
 			u.ap = int(u.ap) + 1
 			u.rush = true
-			b._log_msg("%s breaks cover: one more action, and +%d crit chance." % [who, int(a.crit)])
+			b._log_msg("%s: +1 action, +%d crit" % [who, int(a.crit)])
 			return fx.go(u, "Run and gun")
 		"loud":
 			u.ap = int(u.ap) + 1
 			u.loud = true
-			b._log_msg("%s goes loud: one more action, and shooting only costs him one." % who)
+			b._log_msg("%s: +1 action, shots cost 1 action" % who)
 			return fx.go(u, "Going loud")
 	return 0.0
 
@@ -950,7 +950,7 @@ func _bash(u: Dictionary, f: Dictionary, a: Dictionary) -> float:
 		f.ow = {}
 	var h := _hit(u, f, int(a.dmg) * (2 if slam else 1), true, "melee")
 	b.heard(u, f.cell)
-	b._log_msg("%s puts his shield into %s: %d damage%s." % [u.t.name, f.t.name, int(h.dmg), ", and it slams into something" if slam else ""])
+	b._log_msg("%s: shield bash on %s, %d damage%s" % [u.t.name, f.t.name, int(h.dmg), ", impact" if slam else ""])
 	return fx.bash(u, f, path, h)
 
 

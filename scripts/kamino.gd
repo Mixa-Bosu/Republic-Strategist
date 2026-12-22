@@ -78,12 +78,12 @@ static func tick(now: float) -> void:
 		"":
 			if _worlds_held() >= OFFER_WORLDS or Game.turn >= OFFER_TURNS:
 				s.array = "offered"
-				Game._report("Pte. Chime has scrounged enough salvage for a long-range array on the Mixoo-1.", "kamino_offer", {})
+				Game._report("Parts found: long-range array (Pte. Chime)", "kamino_offer", {})
 				Game.changed.emit()
 		"building":
 			if now >= float(s.ready_at):
 				s.array = "online"
-				Game._report("The Mixoo-1's long-range array is online: you can order clones from Kamino in Chime's holonet office.", "kamino_online", {})
+				Game._report("Long-range array online. Kamino orders: Chime's holonet office.", "kamino_online", {})
 				Game.changed.emit()
 	var done := 0
 	for o in s.orders.duplicate():
@@ -92,7 +92,7 @@ static func tick(now: float) -> void:
 			done += int(o.n)
 	if done > 0:
 		s.waiting = waiting() + done
-		Game._report("%d fresh troopers are ready on Kamino. Send any ship to pick them up." % done, "kamino_ready", {"n": done, "planet": "Kamino"})
+		Game._report("Ready on Kamino: %d clones. Send any ship." % done, "kamino_ready", {"n": done, "planet": "Kamino"})
 		Game.changed.emit()
 	if waiting() > 0:
 		_pick_up()
@@ -126,7 +126,7 @@ static func _pick_up() -> void:
 		Game._tag(squad)
 		s.waiting = waiting() - n
 		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
-		Game._report("%s took %d fresh trooper%s aboard at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " The crew can train them in the lockers." if Training.any_open() else ""],
+		Game._report("%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""],
 			"kamino_aboard", {"n": n, "ship": a.name, "planet": "Kamino"})
 		Game.changed.emit()
 	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
@@ -153,7 +153,7 @@ static func fresh_clone() -> Dictionary:
 ## Why the array can't be built right now ("" = it can).
 static func build_problem() -> String:
 	if array() != "offered":
-		return "Already built." if array() != "" else "Chime hasn't found the parts yet."
+		return "Already built." if array() != "" else "Parts: not found yet"
 	if Game.credits[Game.REPUBLIC] < ARRAY_CREDITS:
 		return "Needs %d credits." % ARRAY_CREDITS
 	if Game.econ.supplies() < ARRAY_SUPPLIES:
@@ -170,7 +170,7 @@ static func build_array() -> String:
 	var s := state()
 	s.array = "building"
 	s.ready_at = Game._now() + ARRAY_HOURS * 3600.0
-	Game._log("Pte. Chime starts rigging a long-range array on the Mixoo-1 (%d credits, %d supplies)." % [ARRAY_CREDITS, ARRAY_SUPPLIES])
+	Game._log("Long-range array: construction started (%d credits, %d supplies)" % [ARRAY_CREDITS, ARRAY_SUPPLIES])
 	Game.queue_save()
 	Game.changed.emit()
 	return "On it, sir! Give me %s and we can talk to Kamino. I'll put a Kamino page in my office." % Game.duration_text(ARRAY_HOURS * 3600.0)
@@ -178,7 +178,7 @@ static func build_array() -> String:
 
 static func order_problem(n: int) -> String:
 	if not online():
-		return "The array isn't up yet."
+		return "Needs the long-range array"
 	if n < 1 or n > MAX_ORDER:
 		return "1 to %d at a time." % MAX_ORDER
 	if Game.econ.supplies() < n * price():
@@ -198,7 +198,7 @@ static func order(n: int) -> String:
 	var cost := n * price()
 	Game.econ.add_supplies(-cost)
 	state().orders.append({"n": n, "ready_at": Game._now() + READY_HOURS * 3600.0})
-	Game._log("Ordered %d clones from Kamino (%d supplies). Ready in %s." % [n, cost, Game.duration_text(READY_HOURS * 3600.0)])
+	Game._log("Ordered: %d clones from Kamino (%d supplies). Ready in %s." % [n, cost, Game.duration_text(READY_HOURS * 3600.0)])
 	Game.queue_save()
 	Game.changed.emit()
 	return "Sent, sir. Kamino says %d fresh troopers in %s. Then somebody has to go and fetch them." % [n, Game.duration_text(READY_HOURS * 3600.0)]

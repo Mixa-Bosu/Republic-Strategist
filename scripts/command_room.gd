@@ -476,22 +476,22 @@ func refresh() -> void:
 
 ## What the pilot says when you right-click these buttons (by label start).
 const HELP := {
-	"PASS THROUGH": "Keep flying through this system. Slow in hostile space, and patrols may stop and search an upgraded ship.",
-	"SCOUT": "Small ships only. Fly low and gather intel: the longer you stay, the more you learn, and the likelier you get spotted.",
-	"SIEGE": "Attack the world. Stage 1 is a space battle, stage 2 landing your troops, then you hold it against their counter-attack.",
-	"OPEN SHIP": "Open the ship's own screen: repairs, crew, fighters and her three fittings.",
-	"FORM FLEET": "Group every ship here into one fleet so they fly and fight together.",
-	"LEAVE FLEET": "Take this ship out of its fleet.",
-	"⚔ BATTLE": "Land a detachment and fight the ground battle for this world.",
-	"⚔ SPACE BATTLE": "Open the space battle map. It keeps running even when you're not watching.",
-	"◈ DEFENCE PLAN": "Set where your ships wait, their formation and what your orbital batteries shoot when this world is attacked.",
-	"OPEN PLANET": "Open the world view: buildings, slots, upkeep and how the people feel about you.",
-	"RESEARCH": "Pte. Vale's desk: better ship fittings and help for the whole fleet, one project at a time.",
-	"GALAXY": "Zoom the holotable out to the whole galaxy.",
-	"FOCUS": "Zoom back to your home world.",
-	"GHOST CLOAK": "Dark-market cloak: invisible to every scope for an hour, once a day.",
-	"STOP SCOUTING": "Pull your scout out before it gets spotted.",
-	"TAKE BOUNTY": "Hunt a target for this station. Pays credits and raises your standing with the traders.",
+	"PASS THROUGH": "Continue through this system\nHostile space: slow, risk of customs search",
+	"SCOUT": "Gathers intel every turn\nRisk of detection: grows each turn\nNeeds: small ship",
+	"SIEGE": "Stage 1: space battle\nStage 2: land troops\nStage 3: hold against counter-attack",
+	"OPEN SHIP": "Repairs, crew, fighters, fittings",
+	"FORM FLEET": "Combines all ships here into one fleet",
+	"LEAVE FLEET": "Takes this ship out of its fleet",
+	"⚔ BATTLE": "Lands a detachment. Starts the ground battle.",
+	"⚔ SPACE BATTLE": "Opens the space battle. Runs on its own when closed.",
+	"◈ DEFENCE PLAN": "Ship positions, formation, orbital battery targets",
+	"OPEN PLANET": "Buildings, slots, upkeep, reputation",
+	"RESEARCH": "Ship upgrades and fleet bonuses. 1 project at a time.",
+	"GALAXY": "Zoom out: galaxy",
+	"FOCUS": "Zoom in: home world",
+	"GHOST CLOAK": "Invisible to all scanners for 1 hour\nLimit: once a day",
+	"STOP SCOUTING": "Pulls the scout out",
+	"TAKE BOUNTY": "Reward: credits, trader standing",
 }
 
 
@@ -1250,7 +1250,7 @@ func enter_table() -> void:
 		return
 	if _intel_closed():
 		if Muster.waiting() == "outpost":
-			toast("First the outpost: the gunship is in the hangar")
+			toast("First: the outpost. Gunship: hangar.")
 		else:
 			Game.speak.emit("minks", "Not yet, sir. Command's orders: the intel stays closed to you for now.", "")
 		return
@@ -1349,11 +1349,11 @@ func _deck_y() -> float:
 func _lift_label(to: String) -> String:
 	match to:
 		"cockpit":
-			return "Up to the cockpit"
+			return "Up: cockpit"
 		"hangar":
-			return "Down to the hangar"
+			return "Down: hangar"
 		_:
-			return "Up to the war room" if _deck_y() < 0.0 else "Down to the war room"
+			return "Up: war room" if _deck_y() < 0.0 else "Down: war room"
 
 
 ## Tab: the comlink. (Here, before the buttons get the key.)
@@ -1441,11 +1441,11 @@ func ride_lift(to: String) -> void:
 		return
 	if lift_locked():
 		Sfx.play("ui_click")
-		toast("Lift locked: the Bastion's crew are running checks.")
+		toast("Lift locked: system check")
 		return
 	if not _decks.has(to) and to != "hub":
 		Sfx.play("ui_click")
-		toast("Hangar deck sealed for now.")
+		toast("Hangar deck: locked")
 		return
 	var from: Dictionary = _lift_of(_deck)
 	var dest: Dictionary = _lift_of(to)
@@ -1453,7 +1453,7 @@ func ride_lift(to: String) -> void:
 		return
 	if not _roam.give_lift(_deck, to):
 		Sfx.play("ui_click")
-		toast("%s has the lift. Give him a second." % Cast.short_of(_roam.lift_rider()))
+		toast("Lift in use: %s" % Cast.short_of(_roam.lift_rider()))
 		return
 	_lifting = true
 	_tag.hide()
@@ -2079,7 +2079,7 @@ func _desk_of(id: String) -> String:
 		"hunker":
 			return "Space battle" if not Game.battles.is_empty() else ""
 		"stew":
-			return "Grab a meal" if _dinner.phase == PlayerMeal.NONE else ""
+			return "Eat" if _dinner.phase == PlayerMeal.NONE else ""
 	return ""
 
 
@@ -2222,7 +2222,7 @@ func _make_tags() -> Array:
 		var shut := _intel_closed()
 		var tag := {"id": "table", "at": Vector3(0, 1.5, 0), "lift": 74.0, "title": "Holotable", "sub": "Locked" if shut else table_why, "amber": table_why != "" and not shut}
 		if hot and not shut:
-			tag["keys"] = [["E", "Use it"]]
+			tag["keys"] = [["E", "Use"]]
 		out.append(tag)
 		_door_tags(out)
 	for id in _crew:
@@ -2253,17 +2253,17 @@ func _make_tags() -> Array:
 			"sub": _first_alert("perks"), "amber": _first_alert("perks") != "", "keys": [["E", "Open the Armoury"]]})
 	elif _look_at == "hangar_console":
 		out.append({"id": "console", "at": (_decks.hangar.console as Vector3) + Vector3(0, 0.45, 0), "lift": 60.0, "title": "Deck console",
-			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use it"]]})
+			"sub": _first_alert("brig") if _first_alert("brig") != "" else "Ships, dock, supplies", "amber": _first_alert("brig") != "", "keys": [["E", "Use"]]})
 	elif _look_at == "teams":
 		out.append({"id": "teams", "at": (_decks.hangar.teams as Vector3) + Vector3(0, 0.75, 0), "lift": 6.0, "title": "Manage your detachments",
-			"sub": _first_alert("officer"), "amber": _first_alert("officer") != "", "keys": [["E", "Use it"]]})
+			"sub": _first_alert("officer"), "amber": _first_alert("officer") != "", "keys": [["E", "Use"]]})
 	elif _look_at == "engine_desk":
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
-			"sub": "Your ships and their fittings", "keys": [["E", "Use it"]]})
+			"sub": "Ships and fittings", "keys": [["E", "Use"]]})
 	elif _look_at == "gunship":
 		var due := Muster.waiting() != ""
-		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": Muster.where() if due else "Your teams", "amber": due,
-			"keys": [["E", "Pick who goes" if due else "Load a team"]]})
+		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": Muster.where() if due else "Detachments", "amber": due,
+			"keys": [["E", "Pick a detachment" if due else "Load a detachment"]]})
 	elif _look_at.begins_with("lift:"):
 		var to := _look_at.substr(5)
 		for pn in _lift_of(_deck).get("panels", []):
@@ -2313,15 +2313,15 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
 	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
 	if not why.is_empty():
-		tag.sub = {"research": "Can start a project", "book": "Can read a handbook"}.get(why.id, "Wants a word")
+		tag.sub = {"research": "No project running", "book": "Handbook to hand in"}.get(why.id, "New topic")
 		tag.amber = true
 	elif hot and Game.has_new_talk(id):
-		tag.sub = "Has something to say"
+		tag.sub = "New topic"
 		tag.amber = true
 	var bed := _roam.abed(id)
 	if hot and bed != null and bed.asleep() and not tag.amber:
 		tag.sub = "Asleep"
-		tag["keys"] = [["E", "Wake him"]]
+		tag["keys"] = [["E", "Wake up"]]
 	elif hot:
 		tag["keys"] = [["E", "Talk"]]
 		var desk := _desk_of(id)
@@ -2415,7 +2415,7 @@ func fly_to(pid: String) -> void:
 func click_planet(pid: String) -> void:
 	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
-			toast("%s: course set for %s, ETA %s." % [selected_army.name, Game.planets[pid].name, Game.eta_text(selected_army)])
+			toast("%s: course to %s. ETA: %s." % [selected_army.name, Game.planets[pid].name, Game.eta_text(selected_army)])
 			# Done with this ship: the next click on a world just selects it.
 			selected_army = {}
 			selected_planet = pid
@@ -2570,7 +2570,7 @@ func _build_strip(root: Control) -> void:
 	var money := HBoxContainer.new()
 	money.add_theme_constant_override("separation", 7)
 	money.mouse_filter = Control.MOUSE_FILTER_STOP
-	money.set_meta("help", "Your credits and supplies, and what your worlds pay. Hover for everything coming in and going out over the next 24 hours. Supplies are handled at the deck console in the hangar.")
+	money.set_meta("help", "Credits and supplies. Hover: income and costs, next 24 hours. Supply desk: hangar.")
 	row.add_child(money)
 	money.add_child(UITheme.line_icon("credit", 24, UITheme.LINE))
 	_credits_label = UITheme.title("", 20)
@@ -2605,13 +2605,13 @@ func _build_strip(root: Control) -> void:
 	_progress.custom_minimum_size = Vector2(270, 34)
 	_progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_progress.tooltip_text = " "
-	_progress.set_meta("help", "How much of the galaxy each side holds. Hover a colour for the numbers.")
+	_progress.set_meta("help", "Share of the galaxy. Hover a colour: numbers.")
 	row.add_child(_progress)
 	var cb := HBoxContainer.new()
 	cb.add_theme_constant_override("separation", 4)
 	cb.mouse_filter = Control.MOUSE_FILTER_STOP
 	cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	cb.set_meta("help", "Separatist core worlds remaining. Hover for which ones, what they do for the droids, and what taking them costs the Separatists.")
+	cb.set_meta("help", "Separatist core worlds left. Hover: list and effects.")
 	row.add_child(cb)
 	var ci := CoreWorldsPanel.CoreIcon.new()
 	ci.col = Game.FACTION_COLOR[Game.CIS].lightened(0.3)
@@ -2699,7 +2699,7 @@ func _build_planet_pane() -> void:
 	_side_tab.anchor_right = 1
 	_side_tab.offset_top = 116
 	_side_tab.offset_bottom = 164
-	_side_tab.set_meta("help", "Fold the panel away for a clear view of the map, or bring it back.")
+	_side_tab.set_meta("help", "Hide or show the panel")
 	_side_tab.pressed.connect(func(): set_side_open(not _side_open))
 	_table_ui.add_child(_side_tab)
 	var prefs := ConfigFile.new()
@@ -2743,10 +2743,10 @@ func _build_table_keys() -> void:
 	lrow.offset_bottom = -26
 	_table_ui.add_child(lrow)
 	_back_btn = UITheme.key_button("Esc", "Step back", leave_table)
-	_back_btn.set_meta("help", "Step back from the holotable and walk round the ship (Esc). Walk up to the table and press E to use it again.")
+	_back_btn.set_meta("help", "Leave the holotable (Esc). Back: E at the table.")
 	lrow.add_child(_back_btn)
 	_link_btn = UITheme.key_button("Tab", "Comlink", open_comlink)
-	_link_btn.set_meta("help", "The ship's deck plan: what's waiting in each room, and one click to get there (Tab).")
+	_link_btn.set_meta("help", "Deck plan (Tab). Click a room: go there.")
 	lrow.add_child(_link_btn)
 	var rrow := HBoxContainer.new()
 	rrow.alignment = BoxContainer.ALIGNMENT_END
@@ -2761,12 +2761,12 @@ func _build_table_keys() -> void:
 	rrow.offset_bottom = -26
 	_table_ui.add_child(rrow)
 	# High Command calls in by holo-call (Casper: they're not in the hub).
-	_hc_btn = _small_key(rrow, "comm", "Republic High Command's channel: General Cross (Army) and Commodore Tallis (Navy). Amber when a new directive is waiting.", _open_hc)
+	_hc_btn = _small_key(rrow, "comm", "Republic High Command. Amber: new directive.", _open_hc)
 	_hc_btn.visible = false
-	_small_key(rrow, "map", "Zoom the holotable out to the whole galaxy.", show_galaxy)
-	_small_key(rrow, "planet", "Zoom back to your home world.", focus_home)
-	_log_btn = _small_key(rrow, "book", "The comms log: every report from your scouts, spies and fleet.", func(): show_log(not _console.visible))
-	_small_key(rrow, "", "The help library: how every part of the game works.", func(): help_requested.emit()).text = "?"
+	_small_key(rrow, "map", "Zoom out: galaxy", show_galaxy)
+	_small_key(rrow, "planet", "Zoom in: home world", focus_home)
+	_log_btn = _small_key(rrow, "book", "Comms log: all reports", func(): show_log(not _console.visible))
+	_small_key(rrow, "", "Help library", func(): help_requested.emit()).text = "?"
 	# The intel feed (Casper, v0.19): folded away until you open it.
 	_console = IntelConsole.new()
 	_console.anchor_left = 1
@@ -2836,9 +2836,9 @@ func _update_capture() -> void:
 	if left < 0.0:
 		_capture_lbl.text = ""
 	elif not Game.enemies_at(selected_planet).is_empty():
-		_capture_lbl.text = "⚔ Fighting on the ground. The capture clock waits until it's clear."
+		_capture_lbl.text = "⚔ Ground battle in progress. Capture clock: paused."
 	else:
-		_capture_lbl.text = "⚑ Yours in %s" % GS.clock_text(left)
+		_capture_lbl.text = "⚑ Captured in %s" % GS.clock_text(left)
 		if Game.is_paused():
 			_capture_lbl.text += " (paused)"
 
@@ -2934,39 +2934,39 @@ func _planet_panel() -> void:
 		status = "[color=#%s]Yours[/color]" % UITheme.GOLD.to_html(false)
 	if opening and selected_planet == Game.HOME:
 		# The first mission: an outpost behind their lines, not a world yet.
-		var sky := "the sky is ours" if Prologue.step() in ["board", "noticed", "dig_in", "free"] else "they're coming back for it" if Prologue.step() == "defend" else "the droids hold the sky"
+		var sky := "orbit: ours" if Prologue.step() in ["board", "noticed", "dig_in", "free"] else "droid fleet returning" if Prologue.step() == "defend" else "orbit: droids"
 		status = "[color=#%s]A foothold[/color], %s" % [UITheme.GOLD.to_html(false), sky]
 	_panel_body.text = status
 	_planet_facts(selected_planet)
 	if Game.enemy_siege_seconds_left(selected_planet) >= 0.0:
 		if Game.battles.has(selected_planet):
-			_army_list.add_child(UITheme.label("Siege on hold: the space battle comes first", 15, UITheme.GOLD, true))
+			_army_list.add_child(UITheme.label("Siege paused: space battle first", 15, UITheme.GOLD, true))
 		else:
-			_army_list.add_child(UITheme.label("Under siege: falls in %s" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet)), 15, UITheme.ACCENT, true))
+			_army_list.add_child(UITheme.label("Under siege. Falls in: %s" % GS.clock_text(Game.enemy_siege_seconds_left(selected_planet)), 15, UITheme.ACCENT, true))
 
 	if Game.battles.has(selected_planet):
 		var bt: Dictionary = Game.battles[selected_planet]
 		_army_list.add_child(UITheme.call_to(_act_button("fighter", "Space battle, %s" % Game.space.left_text(bt).to_lower(), func(): space_requested.emit(selected_planet))))
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and (not opening or Prologue.step() in ["dig_in", "defend"]):
 		_army_list.add_child(_act_button("shield", "Defence plan", func(): defence_requested.emit(selected_planet),
-			"Place your ships, pick a formation and how each one fights if this world is attacked."))
+			"Ship positions, formation, fire orders"))
 	# Winning worlds over is Chime's job (Casper, Dec 18): his holonet office.
 	if opening:
 		pass   # Chime's holonet work starts once Anaxes is free
 	elif p.owner == Game.REPUBLIC and Game.phase == "campaign" and p.get("kind", "") != "station":
 		if Game.patrol_of(selected_planet).is_empty():
-			_army_list.add_child(UITheme.call_to(_act_button("patrol", "Send a patrol", func(): patrol_requested.emit(selected_planet),
-				"One detachment can patrol a world you hold: it keeps order and fights first if the droids land.")))
-		_army_list.add_child(_act_button("comm", "Win its people over", func(): talk_requested.emit(selected_planet),
-			"Chime's holonet office: visits, holonet campaigns and a local voice for this world, and what its mood does."))
+			_army_list.add_child(UITheme.call_to(_act_button("patrol", "Send patrol", func(): patrol_requested.emit(selected_planet),
+				"Patrol: keeps order, fights first in a droid landing. Limit: 1 detachment per world.")))
+		_army_list.add_child(_act_button("comm", "Improve reputation", func(): talk_requested.emit(selected_planet),
+			"Chime's holonet office: campaigns, visits, local voice"))
 	elif p.owner == Game.NEUTRAL and Game.phase == "campaign" and p.get("kind", "") != "station":
-		_army_list.add_child(_act_button("comm", "Beam the word here", func(): talk_requested.emit(selected_planet),
-			"Chime's holonet office: tell this unclaimed world about the Republic. A sympathetic world joins in half the time."))
+		_army_list.add_child(_act_button("comm", "Send broadcast", func(): talk_requested.emit(selected_planet),
+			"Chime's holonet office. Sympathetic worlds: half the claim time."))
 	if not p.get("captives", []).is_empty():
 		var n := 0
 		for sq in p.captives:
 			n += sq.troopers.size()
-		_army_list.add_child(UITheme.label("%d of your troopers are held captive here." % n, 15, UITheme.ACCENT, true))
+		_army_list.add_child(UITheme.label("Captured troopers here: %d" % n, 15, UITheme.ACCENT, true))
 	if Game.capture_seconds_left(selected_planet) >= 0.0:
 		_capture_lbl = UITheme.label("", 18, UITheme.GOLD, true)
 		_army_list.add_child(_capture_lbl)
@@ -2986,7 +2986,7 @@ func _planet_panel() -> void:
 			_army_list.add_child(UITheme.label("%s, %d %s" % [a.name, Game.army_size(a), what], 15, Game.FACTION_COLOR[a.faction].lightened(0.3)))
 	_open_btn.visible = _can_open(selected_planet)
 	if _can_move():
-		_hint.text = "Click a world to send %s there." % selected_army.name
+		_hint.text = "Pick a destination for %s" % selected_army.name
 	_hint.visible = _hint.text != ""
 
 
@@ -3061,7 +3061,7 @@ func _refresh_mission() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		_mission_box.add_child(row)
-		var l := UITheme.label(String(o.text).get_slice(":", 0) if String(o.text).length() > 52 else String(o.text), 15, UITheme.TEXT, true)
+		var l := UITheme.label(String(o.text).get_slice(" (", 0) if String(o.text).length() > 52 else String(o.text), 15, UITheme.TEXT, true)
 		l.tooltip_text = String(o.text)
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3178,7 +3178,7 @@ func _side_attention() -> void:
 		return
 	if _side_open:
 		_side_seen = selected_planet
-	_side_tab.set_glow("You picked something on the map: its details are in the panel." if not _side_open and selected_planet not in ["", _side_seen] else "")
+	_side_tab.set_glow("Selected. Details: panel." if not _side_open and selected_planet not in ["", _side_seen] else "")
 	_refresh_alerts()
 
 
@@ -3189,7 +3189,7 @@ func _refresh_alerts() -> void:
 		return
 	_alerts = HubAlerts.list(_room_with)
 	if _alerts.is_empty() and not lift_locked() and Game.phase == "campaign" and not bool(Game.flags.get("cockpit_seen", false)):
-		_alerts.append({"id": "talk:hunker", "room": "cockpit", "text": "Hunker's in the cockpit", "clock": "", "direct": false, "who": "hunker"})
+		_alerts.append({"id": "talk:hunker", "room": "cockpit", "text": "Hunker: cockpit", "clock": "", "direct": false, "who": "hunker"})
 	_hud.set_alerts(_alerts)
 	if _comlink.visible:
 		_comlink.refresh(_room_list(), _alerts)
@@ -3275,8 +3275,8 @@ func _room_list() -> Dictionary:
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
-		"lockers": "Armoury", "bunks": "Crew records", "mess": "Food and company", "reactor": "Your ships and their fittings",
-		"medbay": "Nobody hurt" if hurt.is_empty() else ("%s is hurt" % hurt[0] if hurt.size() == 1 else "%d men hurt" % hurt.size()),
+		"lockers": "Armoury", "bunks": "Crew records", "mess": "Meals", "reactor": "Ships and fittings",
+		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
 	for id in Comlink.PLAN:
 		var open: bool = about.has(id) and not (shut and id in LIFT_ROOMS)
@@ -3494,15 +3494,15 @@ func _planet_facts(pid: String) -> void:
 		grid.add_child(v)
 	row.call("Region", String(p.get("region", "")), UITheme.TEXT)
 	row.call("Income", "+%d credits every 3 turns" % Game.income_of_world(p), UITheme.GOLD,
-		"What this world pays whoever holds it, every 3 turns." if p.owner != Game.REPUBLIC else "What this world pays you every 3 turns (more when its people like you).")
+		"World income, every 3 turns" if p.owner != Game.REPUBLIC else "Your income here, every 3 turns. Rises with reputation.")
 	if p.owner == Game.REPUBLIC:
-		row.call("Supplies", "+%d every 3 turns  ·  upkeep %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
+		row.call("Supplies", "+%d every 3 turns  ·  upkeep: %d/day" % [Game.econ.supply_of(p), Game.econ.upkeep_of(p)], Color("6fd18b"))
 		var rv: int = Game.econ.rep(p)
 		row.call("People", "%s (%+d)" % [Game.econ.rep_name(p), rv], LogisticsView._rep_col(rv))
 		if not Game.is_station(pid) and not Prologue.active():
 			var pat := Game.patrol_of(pid)
 			row.call("Patrol", String(pat.squad.name) if not pat.is_empty() else "none", UITheme.TEXT if not pat.is_empty() else UITheme.MUTED,
-				"One detachment can patrol a world you hold (open the planet, Patrol tab): it keeps order and fights first if the droids land.")
+				"Patrol: keeps order, fights first in a droid landing. Limit: 1 detachment. Set in: Open planet > Patrol.")
 	if int(p.get("defence", 0)) > 0:
 		row.call("Defence", str(p.defence), Color("7fd4ff"))
 	# Part 4: what the space around the world is like (the charts are no secret),
@@ -3514,22 +3514,22 @@ func _planet_facts(pid: String) -> void:
 		for z in terr:
 			if not seen.has(z.kind):
 				seen[z.kind] = true
-				tips.append("%s: %s Ships with %s are protected." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, String(Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name).to_lower()])
+				tips.append("%s: %s Protected by: %s." % [SpaceTerrain.KINDS[z.kind].name, SpaceTerrain.KINDS[z.kind].about, String(Galaxy.MODULES[SpaceTerrain.KINDS[z.kind].counter].name).to_lower()])
 		row.call("Space", SpaceTerrain.describe(terr), Color(SpaceTerrain.KINDS[terr[0].kind].col).lightened(0.15), "\n".join(tips))
 	if p.owner == Game.REPUBLIC:
 		var orb: Array = Game.orbitals(pid)
 		var built := Orbitals.describe(orb, {})
 		if built != "":
 			row.call("Orbit", built.substr(0, 1).to_upper() + built.substr(1), Color("7fd4ff"),
-				"Orbital defences fight in the space battle when this world is attacked, even with no fleet of yours here. Build them on the world's Orbit tab.")
+				"Fight in every space battle over this world. Build: Orbit tab.")
 	var core := Galaxy.core_info(pid)
 	if not core.is_empty():
 		var cis: bool = pid in Galaxy.cis_core_ids()
 		row.call("Core world", "%s · %s" % ["Separatist" if cis else "Republic", core.role],
 			Color("8fb8ff") if cis else Color("ff8a80"),
-			String(core.about) + (("  Taking it: " + String(core.effect)) if cis else ""))
+			String(core.about) + (("  Capture effect: " + String(core.effect)) if cis else ""))
 	elif pid in Galaxy.STRONGHOLDS and p.owner == Game.CIS:
-		row.call("Defences", "Fortified: big garrison, flagship in orbit", Color("ff9a7a"))
+		row.call("Defences", "Fortified: large garrison, flagship in orbit", Color("ff9a7a"))
 
 
 ## A ship (or garrison) row: a picture of the ship, its name and what it's
@@ -3613,9 +3613,9 @@ func _force_row(a: Dictionary, foldable: bool, overview := false) -> void:
 ## One short line on what a ship is up to.
 func _force_state(a: Dictionary, overview: bool) -> String:
 	if a.get("interdicted", false):
-		return "Pulled out of hyperspace!"
+		return "Pulled out of hyperspace"
 	if Game.needs_orders(a):
-		return "Needs orders"
+		return "Waiting for orders"
 	if Game.awaiting_orders(a):
 		return "Waiting at %s" % Game.planets[a.planet].name
 	if Game.in_transit(a):
@@ -3658,7 +3658,7 @@ func _force_dropdown(a: Dictionary) -> void:
 	hk.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hr.add_child(hk)
 	if top.is_empty():
-		hr.add_child(UITheme.label("No one aboard", 14, UITheme.MUTED))
+		hr.add_child(UITheme.label("Crew: none", 14, UITheme.MUTED))
 	else:
 		var r := Game.rank_info(String(top.get("rank", "private")))
 		if Ranks.icon(String(top.get("rank", "private"))) != null:
@@ -3678,7 +3678,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		ob.focus_mode = Control.FOCUS_NONE
 		ob.custom_minimum_size = Vector2(0, 38)
 		ob.pressed.connect(func(): ship_requested.emit(a.id))
-		ob.set_meta("help", "Open her own screen: repairs, crew, fighters and her three fittings.")
+		ob.set_meta("help", "Repairs, crew, fighters, fittings")
 		col.add_child(ob)
 		var orow := HBoxContainer.new()
 		orow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3698,7 +3698,7 @@ func _force_dropdown(a: Dictionary) -> void:
 		ol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		orow.add_child(ol)
 	if Game.in_transit(a) and selected_planet != "":
-		col.add_child(UITheme.label("Heading for %s, %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)], 13, UITheme.GOLD))
+		col.add_child(UITheme.label("To %s, %s" % [Game.planets[a.path[-1]].name, Game.eta_text(a)], 13, UITheme.GOLD))
 	if is_ship and a.faction == Game.REPUBLIC and not orders_first:
 		var orders := VBoxContainer.new()
 		orders.add_theme_constant_override("separation", 6)
@@ -3789,7 +3789,7 @@ class _IntelBar extends Control:
 	func _ready() -> void:
 		custom_minimum_size = Vector2(0, 10)
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		set_meta("help", "Intel on this world. 25%: ground forces. 50%: warships. 75%: their commander. 100%: weak spots (+15% damage in space).")
+		set_meta("help", "Intel. 25%: ground forces. 50%: warships. 75%: commander. 100%: weak spots (+15% damage in space).")
 
 	func _draw() -> void:
 		var r := Rect2(Vector2(0, 2), Vector2(size.x, 6))
@@ -3900,7 +3900,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			var nm: String = Game.space.stats(e.kind).name
 			ships[nm] = ships.get(nm, 0) + 1
 		if ships.is_empty():
-			_army_list.add_child(UITheme.label("◆ No warships in orbit", 14, UITheme.MUTED))
+			_army_list.add_child(UITheme.label("◆ Warships in orbit: none", 14, UITheme.MUTED))
 		for k in ships:
 			_army_list.add_child(UITheme.label("◆ %d× %s" % [ships[k], k], 15, col))
 		# How well the world is defended, and why (v0.22 space overhaul).
@@ -3917,13 +3917,13 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			# What they have built in orbit (part 4).
 			var orb := Orbitals.describe(Game.orbitals(pid), {})
 			var ol := UITheme.label("⬢ In orbit: %s" % orb if orb != "" else "⬢ No orbital defences", 13, col if orb != "" else UITheme.MUTED, true)
-			ol.set_meta("help", "Mines sit out in front, satellites hunt fighters, gun platforms ring the orbit zone and a fire-control relay makes all of them hit harder. A planetary ion cannon leaves your biggest ship dead in space for a minute, every four minutes: kill it early or fit Ion-hardened circuits. What you destroy stays destroyed until they rebuild.")
+			ol.set_meta("help", "Mines: front line. Satellites: anti-fighter. Gun platforms: ring around the orbit zone. Fire-control relay: boosts all of them. Ion cannon: disables your biggest ship for 1 minute, every 4 minutes (counter: Ion-hardened circuits). Destroyed defences stay down until rebuilt.")
 			ol.mouse_filter = Control.MOUSE_FILTER_PASS
 			_army_list.add_child(ol)
 	else:
 		_army_list.add_child(_unknown_line("Warships", 50))
 		if p.owner == Game.CIS:
-			_army_list.add_child(_unknown_line("How well it's defended", 50))
+			_army_list.add_child(_unknown_line("Defence level", 50))
 	if known >= 75:
 		var boss := ""
 		for a in theirs:
@@ -3944,25 +3944,25 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			var gr: Dictionary = Game.admiral_grudge.get(adm.id, {})
 			if not gr.is_empty():
 				var cn: Dictionary = Admirals.COUNTERS.get(gr.get("how", "guns"), Admirals.COUNTERS.guns)
-				_army_list.add_child(UITheme.label("Has met you before (%s). %s: %s" % [gr.get("at", "?"), cn.name, cn.about], 11, UITheme.ACCENT, true))
+				_army_list.add_child(UITheme.label("Fought before: %s. %s: %s" % [gr.get("at", "?"), cn.name, cn.about], 11, UITheme.ACCENT, true))
 	else:
 		_army_list.add_child(_unknown_line("Commander", 75))
 	if known >= 100:
-		_army_list.add_child(UITheme.label("✦ Weak spots found: +15% damage in space", 14, Color("6fd18b")))
+		_army_list.add_child(UITheme.label("✦ Weak spots: +15% damage in space", 14, Color("6fd18b")))
 	if known < 100 and Game.phase == "campaign":
 		var cost := Game.intel_cost(pid)
 		var buy := UITheme.button("Buy intel, %d credits (+%d%%)" % [cost, Game.INTEL_STEP], func():
 			toast(Game.buy_intel(pid))
 			refresh())
 		buy.disabled = Game.credits[Game.REPUBLIC] < cost
-		buy.set_meta("help", "Bothan spies sell what they know about this world: +%d%% intel right away. Or send a small ship to scout it." % Game.INTEL_STEP)
+		buy.set_meta("help", "Bothan spies: +%d%% intel now. Or: scout with a small ship." % Game.INTEL_STEP)
 		_army_list.add_child(buy)
-		_army_list.add_child(UITheme.label("Or send a small ship to scout it. See ? Help: Scouting and intel.", 11, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("Or: scout with a small ship. Help: Scouting and intel.", 11, UITheme.MUTED, true))
 
 
 func _unknown_line(what: String, at: int) -> Label:
 	var l := UITheme.label("◇ %s: unknown  ·  %d%% intel" % [what, at], 14, UITheme.MUTED)
-	l.set_meta("help", "You don't know yet. Scout this world with a small ship, or buy intel, to reach %d%%." % at)
+	l.set_meta("help", "Unknown. Needs: %d%% intel. Scout with a small ship or buy intel." % at)
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	return l
 
@@ -3972,26 +3972,26 @@ func _station_panel(pid: String) -> void:
 	var big: bool = Game.big_docks(pid)
 	_panel_body.text = "[color=#7fd4ff]%s[/color]  ·  %s\n[color=#8796ab]%s[/color]" % [
 		"Large trade outpost" if big else "Space station", Game.planets[pid].get("region", ""),
-		"Its docks take any ship, capitals too, and repair hulls for credits. Small ships can trade." if big else "Small ships only. They trade here, and get their hulls repaired."]
+		"Docking: all ships. Hull repairs: credits. Trade: small ships." if big else "Docking: small ships only. Trade, hull repairs."]
 	_station_repairs(pid, big)
 	var ship := Game.docked_ship(pid)
 	if ship.is_empty():
-		_army_list.add_child(UITheme.label("Send a small ship like Mixoo-1 here to trade.", 14, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("To trade: send a small ship (Mixoo-1)", 14, UITheme.MUTED, true))
 		return
-	_army_list.add_child(UITheme.label("%s is docked.  Standing: %s" % [ship.name, Game.standing_name()], 15, UITheme.GOLD))
+	_army_list.add_child(UITheme.label("Docked: %s.  Standing: %s" % [ship.name, Game.standing_name()], 15, UITheme.GOLD))
 	# Bounty board: clear a nearby world, earn credits and the traders' trust.
 	var bounty := Game.bounty_at(pid)
 	if not bounty.is_empty():
 		var tgt: String = Game.planets[bounty.target].name
 		if bounty.taken:
-			_army_list.add_child(UITheme.label("Bounty taken: clear the droids off %s, %d credits" % [tgt, bounty.reward], 14, UITheme.ORANGE, true))
+			_army_list.add_child(UITheme.label("Bounty: clear %s. Reward: %d credits" % [tgt, bounty.reward], 14, UITheme.ORANGE, true))
 		else:
 			var bb := UITheme.button("Take bounty: %s · %d" % [tgt, bounty.reward], func():
 				toast(Game.take_bounty(pid))
 				refresh())
 			bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			_army_list.add_child(bb)
-			_army_list.add_child(UITheme.label("Clear the droids off %s. Pays credits and raises your standing." % tgt, 12, UITheme.MUTED, true))
+			_army_list.add_child(UITheme.label("Target: %s. Reward: credits, standing." % tgt, 12, UITheme.MUTED, true))
 	for it in Galaxy.SHOP:
 		var need := int(it.get("standing", 0))
 		var locked := Game.standing < need
@@ -4010,9 +4010,9 @@ func _station_panel(pid: String) -> void:
 func _station_modules(pid: String) -> void:
 	var dark: bool = pid in Galaxy.DARK_MARKETS
 	var stock: Array = Game.lab.station_stock(pid)
-	_army_list.add_child(UITheme.label("Ship plans under the counter" if dark else "Ship plans, today's stock", 16, UITheme.BLUE))
+	_army_list.add_child(UITheme.label("Ship plans (dark market)" if dark else "Ship plans, today", 16, UITheme.BLUE))
 	if stock.is_empty():
-		_army_list.add_child(UITheme.label("Nothing you don't already have.", 12, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("Nothing new today", 12, UITheme.MUTED, true))
 	for it in stock:
 		var m: Dictionary = Galaxy.MODULES[it.plans]
 		var b := UITheme.button("%s  ·  %d" % [m.name, int(it.price)], func():
@@ -4021,10 +4021,10 @@ func _station_modules(pid: String) -> void:
 		b.disabled = Game.credits[Game.REPUBLIC] < int(it.price)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
-		b.set_meta("help", "Once you hold the plans, any of your ships can buy this on her own screen. No research needed.")
+		b.set_meta("help", "Plans unlock the fitting for all your ships. Research: not needed.")
 		_army_list.add_child(b)
 		_army_list.add_child(UITheme.label("%s. %s" % [Galaxy.SLOT_NAMES[m.slot], m.about], 12, UITheme.MUTED, true))
-	_army_list.add_child(UITheme.label("The stock changes every day.", 11, UITheme.MUTED, true))
+	_army_list.add_child(UITheme.label("Stock changes daily", 11, UITheme.MUTED, true))
 
 
 ## The yard at an outpost: paid repairs for any ship of yours docked here
@@ -4032,12 +4032,12 @@ func _station_modules(pid: String) -> void:
 func _station_repairs(pid: String, big: bool) -> void:
 	var here: Array = Game.armies_at(pid, Game.REPUBLIC).filter(func(a): return a.has("ship"))
 	if big:
-		_army_list.add_child(UITheme.label("The yard", 16, UITheme.BLUE))
+		_army_list.add_child(UITheme.label("Shipyard", 16, UITheme.BLUE))
 	var any := false
 	for a in here:
 		if a.has("repair"):
 			any = true
-			_army_list.add_child(UITheme.label("%s is in the yard%s: ready in %s." % [a.name, " (rush job)" if a.repair.get("rush", false) else "", GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
+			_army_list.add_child(UITheme.label("In the yard: %s%s. Ready in %s." % [a.name, " (rush job)" if a.repair.get("rush", false) else "", GS.duration_text(maxf(0.0, float(a.repair.until) - GS._now()))], 14, UITheme.GOLD, true))
 		elif Game.hull_missing(a) >= 0.005:
 			any = true
 			var q: Dictionary = Game.repair_quote(a)
@@ -4046,10 +4046,10 @@ func _station_repairs(pid: String, big: bool) -> void:
 				refresh())
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.disabled = Game.credits[Game.REPUBLIC] < int(q.cost)
-			b.set_meta("help", "The outpost's yard makes the hull whole again. She has to stay docked until it's done. Your own Republic Docks and Ship Factories do this for free.")
+			b.set_meta("help", "Full hull repair. Ship stays docked. Free at your own Republic Docks and Ship Factories.")
 			_army_list.add_child(b)
-			_army_list.add_child(UITheme.label("Hull %d%%  ·  takes %s  ·  she must stay docked%s" % [int(round(100.0 * (1.0 - Game.hull_missing(a)))), GS.duration_text(float(q.seconds)),
-				"  ·  %d%% off for your standing" % int(Game.standing * Game.REPAIR_STANDING * 100.0) if Game.standing > 0 else ""], 12, UITheme.MUTED, true))
+			_army_list.add_child(UITheme.label("Hull: %d%%  ·  Time: %s  ·  Stays docked%s" % [int(round(100.0 * (1.0 - Game.hull_missing(a)))), GS.duration_text(float(q.seconds)),
+				"  ·  Discount: %d%% (standing)" % int(Game.standing * Game.REPAIR_STANDING * 100.0) if Game.standing > 0 else ""], 12, UITheme.MUTED, true))
 			# A rush job: every crew in the yard on her (Casper).
 			var qr: Dictionary = Game.repair_quote(a, true)
 			var rb := UITheme.button("Rush job  ·  %d credits  ·  %s" % [int(qr.cost), GS.duration_text(float(qr.seconds))], func():
@@ -4057,11 +4057,11 @@ func _station_repairs(pid: String, big: bool) -> void:
 				refresh())
 			rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			rb.disabled = Game.credits[Game.REPUBLIC] < int(qr.cost)
-			rb.set_meta("help", "Double the price, half the time: the yard puts every crew on her.")
+			rb.set_meta("help", "Price: x2. Time: half.")
 			_army_list.add_child(rb)
 	if big and not any:
-		_army_list.add_child(UITheme.label("No damaged ship of yours is docked. Bring one here, a capital ship too, and the yard will repair it for credits." if here.is_empty()
-			else "Your ships here are in good shape. Nothing for the yard to do.", 12, UITheme.MUTED, true))
+		_army_list.add_child(UITheme.label("Damaged ships docked: none. Repairs cost credits, all ship sizes." if here.is_empty()
+			else "Damaged ships docked: none", 12, UITheme.MUTED, true))
 
 
 ## Orders for one of your ships: what to do at a hostile world, fleets, cloak.
@@ -4076,22 +4076,22 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 	if a.has("fleet"):
 		into.add_child(UITheme.label("In %s (%d ships)" % [Game.fleet_name(a), Game.fleet_members(a).size()], 13, UITheme.GOLD))
 	if a.get("interdicted", false):
-		into.add_child(UITheme.label("⚠ Pulled out of hyperspace by pirates!", 14, UITheme.ACCENT, true))
+		into.add_child(UITheme.label("⚠ Pulled out of hyperspace: pirates", 14, UITheme.ACCENT, true))
 	if a.has("recall"):
 		var left := maxf(0.0, float(a.recall.at) - GS._now())
-		into.add_child(UITheme.label("Regrouping: jumps out for %s in %s. Still fighting until then." % [Game.planets[a.recall.to].name, GS.duration_text(left)], 14, UITheme.GOLD, true))
+		into.add_child(UITheme.label("Regrouping. Jump to %s in %s. Still in the battle." % [Game.planets[a.recall.to].name, GS.duration_text(left)], 14, UITheme.GOLD, true))
 		var stay := UITheme.button("Stay and fight", func():
 			Game.cancel_move(a)
 			refresh())
-		stay.set_meta("help", "Cancel the jump: the ship stays in the battle.")
+		stay.set_meta("help", "Cancel the jump. Ship stays in the battle.")
 		into.add_child(stay)
 	if Game.awaiting_orders(a):
 		# The choice itself is in the big orders menu (Casper, v0.20).
 		var waiting: bool = a.get("waiting", false)
-		into.add_child(UITheme.label("Holding quietly at the edge of %s." % Game.planets[a.planet].name if waiting
-			else "At the edge of %s. Your call, Commander." % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))
+		into.add_child(UITheme.label("Holding at %s" % Game.planets[a.planet].name if waiting
+			else "Arriving at %s. Orders?" % Game.planets[a.planet].name, 14, UITheme.BLUE if waiting else UITheme.ORANGE, true))
 		var go := UITheme.call_to(UITheme.button("Give orders", func(): open_orders(a)))
-		go.set_meta("help", "Pass through, scout, siege, or keep waiting.")
+		go.set_meta("help", "Pass through, scout, siege or wait")
 		into.add_child(go)
 	match a.get("stance", ""):
 		"scout":
@@ -4107,7 +4107,7 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		var cb := UITheme.button("Ghost cloak (1 hour)" if not Game.cloaked(a) else "Cloaked: %s left" % GS.duration_text(float(a.cloak_until) - GS._now()), func():
 			a.cloak_until = GS._now() + 3600.0
 			a.cloak_ready = GS._now() + 86400.0
-			toast("%s vanishes from every scope for an hour." % a.name)
+			toast("%s cloaked for 1 hour" % a.name)
 			refresh())
 		cb.disabled = not cloak_ok or Game.cloaked(a)
 		into.add_child(cb)

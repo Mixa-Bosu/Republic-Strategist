@@ -25,23 +25,23 @@ const FREIGHTER_LANE := 25.0 * 60.0    # a supply freighter: 25 minutes a lane, 
 const OFFERS := {
 	"coruscant": [
 		{"id": "venator", "name": "Venator Star Destroyer", "hull": "venator", "credits": 900, "supplies": 60, "need": 25, "cost": 20, "hours": 8.0,
-			"about": "The backbone of the fleet: 40 troopers, heavy guns, three fighter squadrons."},
+			"about": "Capital ship. Berths: 40. Heavy guns. Squadrons: 3."},
 		{"id": "frigate", "name": "Republic frigate", "hull": "frigate", "credits": 450, "supplies": 30, "need": 15, "cost": 10, "hours": 4.0,
-			"about": "A light warship: 12 troopers, quick, two utility slots. Good escort for a Venator."},
+			"about": "Light warship. Berths: 12. Fast. Utility slots: 2."},
 		{"id": "command", "name": "Inexpugnable command ship", "hull": "command", "credits": 1600, "supplies": 100, "need": 60, "cost": 40, "hours": 16.0,
-			"about": "The toughest hull the Navy has. Only for commanders the Senate trusts."},
+			"about": "Strongest hull in the Navy. Needs high Senate standing."},
 		{"id": "shuttle", "name": "Ministry-class shuttle", "hull": "shuttle", "credits": 200, "supplies": 0, "need": 5, "cost": 0, "hours": 1.0,
-			"about": "Small, fast and hard to spot. Docks at stations."},
+			"about": "Small, fast, hard to detect. Docks at stations."},
 	],
 	"kamino": [
 		# (The "Clone squad" offer is gone, Dec 18: fresh clones come through
 		# Chime's long-range array now and need a ship to fetch them, kamino.gd.)
 		{"id": "express", "name": "Express transport", "kind": "express", "credits": 80, "supplies": 0, "need": 5, "cost": 0, "hours": 0.0, "tracker": true,
-			"about": "Kamino's fast couriers: every one of your Docks delivers its next clone right now."},
+			"about": "Every Dock delivers its next clone now"},
 		{"id": "bacta", "name": "Bacta shipment", "kind": "bacta", "credits": 120, "supplies": 0, "need": 5, "cost": 2, "hours": 0.0,
-			"about": "A full bacta shipment: every wounded clone of yours is back on his feet."},
+			"about": "Heals every wounded clone now"},
 		{"id": "dropship", "name": "Republic dropship", "hull": "dropship", "credits": 350, "supplies": 25, "need": 10, "cost": 5, "hours": 3.0,
-			"about": "A troop carrier for 16, with a recovery bay that hunts down escape pods."},
+			"about": "Troop carrier. Berths: 16. Recovery bay: collects escape pods."},
 	],
 }
 ## A Venator this badly hurt (30% hull or less, where she breaks off an
@@ -184,7 +184,7 @@ static func _venator_lost(s: Dictionary, ship: String) -> void:
 		s.council = "due"
 		s.lost_ship = ship
 		s.hurt = false
-		Game._log("We lost the %s. Commander Minks wants everyone in the hub." % ship, "council", {"who": "minks", "ship": ship})
+		Game._log("%s lost. Meeting in the hub: Commander Minks." % ship, "council", {"who": "minks", "ship": ship})
 		Game.changed.emit()
 
 
@@ -194,7 +194,7 @@ static func _venator_hurt(s: Dictionary, ship: String) -> void:
 	s.council = "due"
 	s.lost_ship = ship
 	s.hurt = true
-	Game._log("The %s is badly hurt. Commander Minks wants everyone in the hub." % ship, "council_hurt", {"who": "minks", "ship": ship})
+	Game._log("%s badly damaged. Meeting in the hub: Commander Minks." % ship, "council_hurt", {"who": "minks", "ship": ship})
 	Game.changed.emit()
 
 
@@ -217,7 +217,7 @@ static func _carrier(s: Dictionary) -> Dictionary:
 static func _arrive(s: Dictionary) -> void:
 	s.state = "there"
 	var w := String(Game.planets[s.dest].name)
-	Game._log("L/Cpl Chime has reached %s: the requisition office is open." % w, "envoy_there", {"who": WHO, "world": w, "pid": s.dest})
+	Game._log("Chime arrived: %s. Requisition office: open." % w, "envoy_there", {"who": WHO, "world": w, "pid": s.dest})
 	Game.changed.emit()
 
 
@@ -231,7 +231,7 @@ static func _home(s: Dictionary) -> void:
 	if not bool(s.get("propaganda", false)):
 		s.propaganda = true
 		s.news = true      # he has the Information Office's brief for you
-	Game._log("L/Cpl Chime is back in the hub.", "envoy_home", {"who": WHO})
+	Game._log("Chime is back in the hub", "envoy_home", {"who": WHO})
 	Game.changed.emit()
 
 
@@ -240,7 +240,7 @@ static func _stranded(s: Dictionary) -> void:
 	s.ship_id = -1
 	s.state = "back"
 	s.back_at = Game._now() + 2.0 * 3600.0
-	Game._log("L/Cpl Chime lost his ride and is hitching home on a freighter.")
+	Game._log("Chime lost his ship. Returning by freighter.")
 
 
 # ================================================================ sending him
@@ -256,9 +256,9 @@ static func freighter_secs(world: String) -> float:
 static func send(world: String, how: String) -> String:
 	var s := state()
 	if String(s.state) != "home":
-		return "Chime is already away."
+		return "Chime is away"
 	if not world in WORLDS:
-		return "Chime can only go to Coruscant or Kamino."
+		return "Destinations: Coruscant or Kamino only"
 	s.dest = world
 	s.ship_id = -1
 	var wname := String(Game.planets[world].name)
@@ -272,22 +272,22 @@ static func send(world: String, how: String) -> String:
 				m.envoy = WHO
 				s.state = "out"
 				_say_off(wname)
-				return "Mixoo-1 is already at %s." % wname
+				return "Mixoo-1 is already at %s" % wname
 			if Game.move_army(m, world):
 				s.ship_id = int(m.id)
 				m.envoy = WHO
 				s.state = "out"
 				_say_off(wname)
-				return "Mixoo-1 sets course for %s with L/Cpl Chime aboard." % wname
+				return "Mixoo-1 departing for %s. Aboard: Chime." % wname
 		how = "freighter"
 	s.state = "out"
 	s.arrive_at = Game._now() + freighter_secs(world)
 	_say_off(wname)
-	return "L/Cpl Chime boards a supply freighter for %s: about %s." % [wname, Game.duration_text(freighter_secs(world))]
+	return "Chime departing for %s by freighter. Time: %s." % [wname, Game.duration_text(freighter_secs(world))]
 
 
 static func _say_off(wname: String) -> void:
-	Game._log("L/Cpl Chime is off to %s." % wname, "envoy_off", {"who": WHO, "world": wname})
+	Game._log("Chime departing for %s" % wname, "envoy_off", {"who": WHO, "world": wname})
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -302,11 +302,11 @@ static func come_home() -> String:
 		Game.move_army(a, Game.HOME)
 		s.state = "back"
 		Game.changed.emit()
-		return "Mixoo-1 heads home with L/Cpl Chime."
+		return "Mixoo-1 returning. Aboard: Chime."
 	s.state = "back"
 	s.back_at = Game._now() + freighter_secs(String(s.dest))
 	Game.changed.emit()
-	return "L/Cpl Chime catches the next freighter home: about %s." % Game.duration_text(freighter_secs(String(s.dest)))
+	return "Chime returning by freighter. Time: %s." % Game.duration_text(freighter_secs(String(s.dest)))
 
 
 # ================================================================ the office
@@ -323,9 +323,9 @@ static func offers(world: String) -> Array:
 			e.merge(REPLACEMENT, true)
 			e.replacement = true
 			if bool(state().get("hurt", false)):
-				e.about = "A second Venator while the %s is in the dock. The Admiralty does this just once, at a fraction of the price." % String(state().get("lost_ship", "Venator"))
+				e.about = "One-time offer: a second Venator while the %s is in the dock. Low price." % String(state().get("lost_ship", "Venator"))
 			else:
-				e.about = "The Admiralty replaces the %s you lost. Just this once, at a fraction of the price." % String(state().get("lost_ship", "Venator"))
+				e.about = "One-time offer: replacement for the %s. Low price." % String(state().get("lost_ship", "Venator"))
 		# Senate standing: Trusted and up pay fewer credits.
 		e.full = int(e.credits)
 		e.credits = int(round(float(e.credits) * (1.0 - Senate.discount())))
@@ -353,12 +353,12 @@ static func buy(id: String) -> String:
 		if e.id == id:
 			o = e
 	if o.is_empty():
-		return "Not on offer here."
+		return "Not available here"
 	var why := problem(o)
 	if why != "":
 		return why + "."
 	if not Game.econ.spend(int(o.credits), int(o.supplies)):
-		return "Not enough credits or supplies."
+		return "Not enough credits or supplies"
 	if int(o.cost) > 0:
 		Senate.add(-int(o.cost), "Requisitioned: %s" % o.name)
 	if o.get("replacement", false):
@@ -367,9 +367,9 @@ static func buy(id: String) -> String:
 	match String(o.get("kind", "ship")):
 		"bacta":
 			var healed := _heal_all()
-			return "Bacta shipment delivered: %d clone%s back on their feet." % [healed, "" if healed == 1 else "s"]
+			return "Bacta delivered. Clones healed: %d." % healed
 		"express":
-			return "Kamino's couriers are on it: %d of your Docks deliver their next clone now." % _express()
+			return "Kamino couriers: %d Docks deliver their next clone now" % _express()
 	var ready := Game._now() + float(o.hours) * 3600.0
 	var orders: Array = s.get("orders", [])
 	orders.append({"id": o.id, "name": o.name, "hull": o.get("hull", ""), "kind": o.get("kind", "ship"), "at": dest(), "ready_at": ready})
@@ -377,8 +377,8 @@ static func buy(id: String) -> String:
 	Game.queue_save()
 	Game.changed.emit()
 	if o.get("kind", "ship") == "squad":
-		return "%s ordered. They ship out to %s in %s." % [o.name, Game.planets[Game.HOME].name, Game.duration_text(float(o.hours) * 3600.0)]
-	return "%s ordered. Ready at %s in %s." % [o.name, wname, Game.duration_text(float(o.hours) * 3600.0)]
+		return "Ordered: %s. Ships out to %s in %s." % [o.name, Game.planets[Game.HOME].name, Game.duration_text(float(o.hours) * 3600.0)]
+	return "Ordered: %s. Ready at %s in %s." % [o.name, wname, Game.duration_text(float(o.hours) * 3600.0)]
 
 
 static func _run_orders(s: Dictionary, now: float) -> void:
@@ -398,14 +398,14 @@ static func _deliver(o: Dictionary) -> void:
 		var sq: Dictionary = Game.make_clone_squad()
 		Game._tag(sq)
 		g.squads.append(sq)
-		Game._log("A fresh clone squad from Kamino has reached %s." % Game.planets[Game.HOME].name, "envoy_ready",
+		Game._log("Clone squad from Kamino arrived: %s" % Game.planets[Game.HOME].name, "envoy_ready",
 			{"who": WHO, "name": "The clone squad", "world": Game.planets[Game.HOME].name})
 	else:
 		var names: Array = SHIP_NAMES.get(String(o.hull), ["New Ship"])
 		var a := Game.add_army({"name": names[randi() % names.size()], "ship": String(o.hull), "squads": []}, Game.REPUBLIC, String(o.at))
 		if String(o.hull) == "dropship":
 			a.modules = ["recovery"]
-		Game._log("%s (%s) is ready for you at %s." % [a.name, o.name, wname], "envoy_ready", {"who": WHO, "name": a.name, "world": wname, "pid": String(o.at)})
+		Game._log("Ready: %s (%s) at %s" % [a.name, o.name, wname], "envoy_ready", {"who": WHO, "name": a.name, "world": wname, "pid": String(o.at)})
 	Game.changed.emit()
 
 
@@ -480,7 +480,7 @@ static func act(what: String) -> String:
 		return out
 	if what == "promote":
 		s.promoted = true
-		Game._log("Commander Minks field-promotes Pte. Chime to Lance Corporal.")
+		Game._log("Promoted: Chime, Lance Corporal")
 		Game.queue_save()
 		Game.changed.emit()
 		return ""

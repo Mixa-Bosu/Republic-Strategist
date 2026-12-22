@@ -96,14 +96,14 @@ func _broken() -> bool:
 
 ## "Calling for help, 2 turns".
 func word() -> String:
-	return "Calling for help, last turn" if left <= 1 else "Calling for help, %d turns" % left
+	return "Reinforcements called: last turn" if left <= 1 else "Reinforcements called: %d turns" % left
 
 
 ## For the warning at the top of the screen ("" = nothing).
 func warning() -> String:
 	if not on_air():
 		return ""
-	return "A droid is radioing for help. %s" % ("Last turn to stop it!" if left <= 1 else "%d turns to stop it" % left)
+	return "Radio droid: calling reinforcements. %s" % ("Last turn to stop it" if left <= 1 else "Turns left: %d" % left)
 
 
 # ================================================================ its turn
@@ -135,7 +135,7 @@ func act(u: Dictionary) -> float:
 	u.ap = 0
 	u.ow = {}
 	_show_up()
-	b._log_msg("[color=%s]A droid is radioing for help![/color] Hit it or stun it before %d of our turns are over, or more of them come." % [RED, TURNS])
+	b._log_msg("[color=%s]Radio droid: calling reinforcements.[/color] Hit or stun it within %d turns." % [RED, TURNS])
 	return _tell("start", CALLS)
 
 
@@ -188,11 +188,11 @@ func check() -> void:
 	if int(who.hp) <= 0:
 		var was := state
 		state = "gone"
-		b._log_msg("[color=#7dff9a]That was their radio.[/color] %s" % ("The call never got out." if was == "calling" else "Nobody can call for help now."))
+		b._log_msg("[color=#7dff9a]Radio droid destroyed.[/color] %s" % ("Call stopped." if was == "calling" else "No more reinforcement calls."))
 		return
 	if state == "calling" and _broken():
 		state = "ready"
-		b._log_msg("[color=#7dff9a]The call is cut off.[/color] It has to start again.")
+		b._log_msg("[color=#7dff9a]Call interrupted.[/color] It starts over.")
 		_tell("cut", LOST)
 
 
@@ -217,7 +217,7 @@ func _through() -> float:
 	if open != "":
 		side = open
 	b.mission.waves.append({"at": int(b.round_no) + 1, "n": n, "side": side, "called": true})
-	b._log_msg("[color=%s]The call got through.[/color] %d droids will be here from the %s at the end of our next turn." % [RED, n, Mission.FROM[side]])
+	b._log_msg("[color=%s]Reinforcements incoming:[/color] %d droids, from the %s, end of next turn." % [RED, n, Mission.FROM[side]])
 	return _tell("through", THROUGH)
 
 
@@ -229,5 +229,5 @@ func _tell(what: String, lines: Array) -> float:
 	said = 0.0
 	if what == "start" and not b.test and not Game.flags.get("radio_told", false):
 		Game.flags["radio_told"] = true
-		b.hud.lesson("That droid has a long-range radio. Any hit, a stun round or a Blackout breaks the call off. Leave it alone for two turns, and more droids walk in.")
+		b.hud.lesson("Radio droid: calls reinforcements in 2 turns. Stop it: any hit, stun round or Blackout.")
 	return b.view.radio(who, what)

@@ -48,7 +48,7 @@ func _ready() -> void:
 	var nm := UITheme.title(String(perk.name), 26 if big else 20)
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(nm)
-	var kind := UITheme.label("New button on his action bar" if perk.has("gives") else ("%s mastery, always on" % Classes.info(String(perk.cls)).name if int(perk.tier) == 3 else "Always on"), 14, UITheme.MUTED)
+	var kind := UITheme.label("Battle ability" if perk.has("gives") else ("%s mastery, always on" % Classes.info(String(perk.cls)).name if int(perk.tier) == 3 else "Always on"), 14, UITheme.MUTED)
 	words.add_child(kind)
 	if big:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -60,18 +60,18 @@ func _ready() -> void:
 	col.add_child(d)
 	match st:
 		"open":
-			_go = UITheme.call_to(UITheme.button("Take it", func(): taken.emit(String(perk.id))))
+			_go = UITheme.call_to(UITheme.button("Choose", func(): taken.emit(String(perk.id))))
 			_go.focus_mode = Control.FOCUS_NONE
 			_go.custom_minimum_size.y = 46
 			col.add_child(_go)
 		"owned":
-			col.add_child(UITheme.label("He has this one", 15, UITheme.GREEN))
+			col.add_child(UITheme.label("Current perk", 15, UITheme.GREEN))
 		"passed":
-			col.add_child(UITheme.label("He took %s instead" % String(Perks.info(Perks.taken(trooper, int(perk.tier))).name), 15, UITheme.MUTED, true))
+			col.add_child(UITheme.label("Already picked: %s" % String(Perks.info(Perks.taken(trooper, int(perk.tier))).name), 15, UITheme.MUTED, true))
 			if not trooper.has("fell"):
 				_offer_swap(col)
 		"rank":
-			col.add_child(UITheme.label("Opens at %s" % String(Ranks.info(Perks.rank_for(trooper, int(perk.tier))).n).to_lower(), 15, UITheme.MUTED))
+			col.add_child(UITheme.label("Unlocks at: %s" % String(Ranks.info(Perks.rank_for(trooper, int(perk.tier))).n).to_lower(), 15, UITheme.MUTED))
 
 
 ## The way back: the other one of the pair, for credits and a rank (Casper,
@@ -80,15 +80,15 @@ func _offer_swap(col: VBoxContainer) -> void:
 	var down := RankRules.below(trooper)
 	var stays := down == String(trooper.rank)      # (a second lieutenant: he only loses his XP)
 	var now := String(Ranks.info(String(trooper.rank)).n).to_lower()
-	var words := "Swapping makes him a %s again." % String(Ranks.info(down).n).to_lower() if not stays else "Swapping costs him all his XP."
+	var words := "Rank after swap: %s" % String(Ranks.info(down).n).to_lower() if not stays else "XP after swap: 0"
 	var gone := Perks.swap_loses(trooper)
 	var mine := Perks.taken(trooper, int(perk.tier))
 	if mine in gone:
-		words += " He picks again when he's back at %s." % now
+		words += "\nPick again at: %s" % now
 	else:
 		var names := gone.map(func(id): return String(Perks.info(String(id)).name))
 		if not names.is_empty():
-			words += " He loses %s, and picks again when he's back at %s." % [" and ".join(names), now]
+			words += "\nLost: %s\nPick again at: %s" % [", ".join(names), now]
 	col.add_child(UITheme.label(words, 14, UITheme.TEXT, true))
 	var why := Perks.swap_shut(trooper, String(perk.id))
 	if why != "":
@@ -102,7 +102,7 @@ func _offer_swap(col: VBoxContainer) -> void:
 	b.pressed.connect(func():
 		if not b.has_meta("sure"):
 			b.set_meta("sure", true)
-			b.text = "Sure? He goes down to %s" % String(Ranks.info(down).n).to_lower() if not stays else "Sure? He starts his XP over"
+			b.text = "Confirm? Rank drops to %s" % String(Ranks.info(down).n).to_lower() if not stays else "Confirm? XP drops to 0"
 			UITheme.call_to(b)
 			Sfx.play("ui_click")
 			return

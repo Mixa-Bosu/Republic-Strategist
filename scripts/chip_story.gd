@@ -218,23 +218,23 @@ static func steps_left() -> Array:
 		"scanning":
 			var n := maxi(0, int(s.get("scan_turn", 0)) - Game.turn)
 			var left := "1 turn" if n <= 1 else "%d turns" % n
-			return [{"text": "Results of Cider's scan in %s. The Mixoo-1 stays put until then" % left, "done": false, "act": "next_turn", "wait": left}]
+			return [{"text": "Cider's scan: results in %s (Mixoo-1 can't move until then)" % left, "done": false, "act": "next_turn", "wait": left}]
 		"scan":
-			return [{"text": "Cider wants you in the Mixoo-1's med bay for the full scan", "done": false, "act": "talk_pike"}]
+			return [{"text": "Talk to Cider (full scan, Mixoo-1 med bay)", "done": false, "act": "talk_pike"}]
 		"patrols_ask":
-			return [{"text": "The scan found nothing anyone knows. Commander Minks has an idea", "done": false, "act": "talk_minks"}]
+			return [{"text": "Talk to Commander Minks (scan results)", "done": false, "act": "talk_minks"}]
 		"hunt":
 			var worlds := new_worlds()
 			var turns := int(s.get("patrol_turns", 0))
 			return [
-				{"text": "Put a patrol on Anaxes: open Anaxes, Patrol tab. Military Police are best at it", "done": bool(s.get("patrol_home", false)) or not Game.patrol_of(Game.HOME).is_empty(), "act": "patrol_home"},
-				{"text": "Win the people over: a visit or a holonet campaign from Chime's office", "done": bool(s.get("propaganda", false)), "act": "office"},
-				{"text": "Build something on one of your worlds", "done": bool(s.get("built", false)), "act": "open_home"},
-				{"text": "Take %d more worlds (%d/%d)" % [NEW_WORLDS, mini(worlds, NEW_WORLDS), NEW_WORLDS], "done": worlds >= NEW_WORLDS, "act": ""},
-				{"text": "Keep your patrols asking about the logo: %d/%d turns on patrol" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
+				{"text": "Send a patrol to Anaxes (Open planet > Patrol, best: Military Police)", "done": bool(s.get("patrol_home", false)) or not Game.patrol_of(Game.HOME).is_empty(), "act": "patrol_home"},
+				{"text": "Improve reputation (visit or campaign, Chime's office)", "done": bool(s.get("propaganda", false)), "act": "office"},
+				{"text": "Construct 1 building", "done": bool(s.get("built", false)), "act": "open_home"},
+				{"text": "New worlds captured: %d/%d" % [mini(worlds, NEW_WORLDS), NEW_WORLDS], "done": worlds >= NEW_WORLDS, "act": ""},
+				{"text": "Patrol turns: %d/%d (asking about the logo)" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
 			]
 		"lead":
-			return [{"text": "Someone on %s knows the logo. (The story goes on in a later update.)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
+			return [{"text": "Lead found on %s (story continues in a later update)" % String(Game.flags.get("lead_world", "Anaxes")), "done": false, "act": ""}]
 	return []
 
 

@@ -68,7 +68,7 @@ func _ready() -> void:
 	foot.offset_bottom = -26
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
-	var back := UITheme.icon_button("left", "Leave the console", close)
+	var back := UITheme.icon_button("left", "Leave console", close)
 	back.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(back)
 	var sup := UITheme.icon_button("crate", "Supplies", func(): supplies_requested.emit())
@@ -227,7 +227,7 @@ func _fill_ships() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size.y = 54
 		b.pressed.connect(func(): ship_requested.emit(int(a.id)))
-		b.tooltip_text = "Open her: repairs, crew, fighters and fittings."
+		b.tooltip_text = "Repairs, crew, fighters, fittings"
 		col.add_child(b)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -256,7 +256,7 @@ func _fill_ships() -> void:
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		txt.add_child(nm)
 		var fixing: bool = a.has("repair")
-		txt.add_child(UITheme.label("In for repairs" if fixing else ("In battle" if Game.battles.has(a.get("planet", "")) else "Ready"), 14, UITheme.GOLD if fixing else UITheme.MUTED))
+		txt.add_child(UITheme.label("In repairs" if fixing else ("In battle" if Game.battles.has(a.get("planet", "")) else "Ready"), 14, UITheme.GOLD if fixing else UITheme.MUTED))
 		if a.has("hull"):
 			var hull := UITheme.bar("blue", 5)
 			hull.max_value = SpaceStats.max_hull(a)
@@ -283,22 +283,22 @@ func _fill_dock() -> void:
 				col.add_child(_man(s.current, "%s, %s" % [Game.planets[pid].name, GS.duration_text(Game.seconds_left(s))]))
 	if Game.json_led:
 		if not Game.arrivals.is_empty():
-			col.add_child(UITheme.label("%d more waiting%s" % [Game.arrivals.size(), "" if Game.dock_count() > 0 else ": build a Dock on one of your worlds"], 15, UITheme.TEXT, true))
+			col.add_child(UITheme.label("%d more waiting%s" % [Game.arrivals.size(), "" if Game.dock_count() > 0 else ": needs a Dock on one of your worlds"], 15, UITheme.TEXT, true))
 		elif rows == 0:
-			col.add_child(UITheme.label("Nobody on the way.", 15, UITheme.TEXT))
-		col.add_child(UITheme.icon_button("person", "Read the tracker again", func(): sync_requested.emit()))
+			col.add_child(UITheme.label("Incoming: none", 15, UITheme.TEXT))
+		col.add_child(UITheme.icon_button("person", "Sync with the tracker", func(): sync_requested.emit()))
 	else:
 		if Kamino.waiting() > 0:
-			col.add_child(UITheme.label("%d men are ready on Kamino. Send a ship to fetch them." % Kamino.waiting(), 15, UITheme.GOLD, true))
+			col.add_child(UITheme.label("Ready on Kamino: %d clones. Send a ship." % Kamino.waiting(), 15, UITheme.GOLD, true))
 		for o in Kamino.state().orders:
-			col.add_child(UITheme.label("%d men from Kamino, ready in %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))], 15, UITheme.TEXT, true))
+			col.add_child(UITheme.label("From Kamino: %d clones, %s" % [int(o.n), GS.duration_text(maxf(0.0, float(o.ready_at) - GS._now()))], 15, UITheme.TEXT, true))
 			rows += 1
 		if rows == 0 and Kamino.waiting() == 0:
-			col.add_child(UITheme.label("Nobody on the way.", 15, UITheme.TEXT))
+			col.add_child(UITheme.label("Incoming: none", 15, UITheme.TEXT))
 		if Kamino.online():
 			col.add_child(UITheme.icon_button("comm", "Order from Kamino", func(): kamino_requested.emit()))
 		else:
-			col.add_child(UITheme.label("Chime can order men from Kamino once his long range array is up.", 14, UITheme.MUTED, true))
+			col.add_child(UITheme.label("Kamino orders: need Chime's long range array", 14, UITheme.MUTED, true))
 	_sit(_dock)
 
 

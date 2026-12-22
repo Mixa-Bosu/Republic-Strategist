@@ -37,7 +37,7 @@ const PICKED_MEN := {"arc": "sergeant", "commando": "sergeant"}
 ## the Classes tab says `wait`. vale: what Vale says when you hand it in.
 const BOOKS := {
 	"pilot": {"who": "hunker", "opens": ["pilot"], "hours": 2.0, "title": "How to Fly, and Mostly Land",
-		"about": "Made in pilot school, because theirs was boring. One chapter on flying, eight on landing.",
+		"about": "Topics: flying, landing",
 		"vale": "Chapters two to nine are all called \"Landing\", sir. I'll read them in order.",
 		"topic": "being a pilot",
 		"ask": "\"What's it like, being a pilot?\"",
@@ -47,7 +47,7 @@ const BOOKS := {
 			"Give it to the research table. Anyone who can read that can fly. Nearly."],
 		"reply": "\"I'll keep it in one piece.\""},
 	"medic": {"who": "pike", "opens": ["medic"], "hours": 2.0, "title": "Doc Lancet's Field Notes",
-		"about": "The Bastion's chief medic wrote it. Cider kept it dry. The corners are scorched.",
+		"about": "Topics: field medicine",
 		"vale": "Doc Lancet's handwriting is terrible, sir. I'll take great care with it.",
 		"topic": "training medics",
 		"ask": "\"Could you teach somebody else to be a medic?\"",
@@ -57,7 +57,7 @@ const BOOKS := {
 			"Take it to the research table. I'd sleep better if I wasn't the only one who knows it."],
 		"reply": "\"You won't be, Cider.\""},
 	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 2.0, "title": "Wait",
-		"about": "Marker's notebook. Distances, wind, and what he did wrong. That's the whole title.",
+		"about": "Topics: range, wind, mistakes",
 		"vale": "It's mostly numbers, sir. I like it very much.",
 		"topic": "shooting",
 		"ask": "\"Where did you learn to shoot like that?\"",
@@ -67,7 +67,7 @@ const BOOKS := {
 			"The research table can copy it. Shooting's easy, sir. It's the waiting."],
 		"reply": "\"Thank you, Marker.\""},
 	"signaller": {"who": "starrs", "opens": ["signaller"], "hours": 2.0, "title": "If It Beeps",
-		"about": "Every call sign, every channel, and what each beep means. Page sixty is a stew stain.",
+		"about": "Topics: channels, call signs, codes",
 		"vale": "Page sixty is stuck to page sixty-one, sir. Logged.",
 		"topic": "signals",
 		"ask": "\"What does it take to be a signaller?\"",
@@ -77,7 +77,7 @@ const BOOKS := {
 			"Drop it at the research table. Tell Vale that page sixty is a stew stain. It's the clanker's fault."],
 		"reply": "\"I'll tell him.\""},
 	"recon": {"who": "tessek", "opens": ["recon"], "hours": 3.0, "title": "Scouting, by What's Left of 212th",
-		"about": "Hand-drawn maps from Soi's old platoon, with notes down every edge. How to look, and how to come home.",
+		"about": "Topics: scouting, map reading",
 		"vale": "These maps contradict each other in nine places, sir. I'll find out which nine.",
 		"topic": "scouting",
 		"ask": "\"What did your scouts do in the 212th?\"",
@@ -87,7 +87,7 @@ const BOOKS := {
 			"Let the research table have it, sir. I'd like somebody to use it."],
 		"reply": "\"Somebody will.\""},
 	"ordnance": {"who": "torque", "opens": ["ordnance"], "hours": 2.0, "title": "What Goes Bang",
-		"about": "What goes bang, how big, and how far back to stand. The last few pages are missing.",
+		"about": "Topics: charges, safe distance",
 		"vale": "It smells of smoke, sir. I'll read it at arm's length.",
 		"topic": "explosives",
 		"ask": "\"How do you know how much charge to use?\"",
@@ -97,14 +97,14 @@ const BOOKS := {
 			"Don't mind the missing bit, sir. That was research. The table can have the rest."],
 		"reply": "\"How far back did you stand?\""},
 	"arf": {"gift": "91st", "opens": ["arf", "barc"], "hours": 3.0, "title": "Sit Down, Hold On",
-		"about": "The 91st Headhunters' riding manual. Walkers in the front half, speeder bikes in the back.",
-		"wait": "The 91st Headhunters teach it. You haven't met them yet.",
+		"about": "Topics: walkers, speeder bikes",
+		"wait": "From the 91st Headhunters (not met yet)",
 		"vale": "There is a squashed bug on page twelve, sir. I have logged it."},
 	"arc": {"who": "rook", "opens": ["arc"], "hours": 6.0, "title": "Eleven Hands",
-		"about": "Rook's old squad wrote a part each. Eleven kinds of handwriting. He wants it back.",
+		"about": "Topics: ARC training. By: Rook's old squad",
 		"vale": "I'll wear gloves, sir. And I'll give it back to the Lieutenant myself.",
 		"topic": "ARC training",
-		"after": "rook", "wait": "Lt. Rook isn't ready to talk about it. Get to know him first.",
+		"after": "rook", "wait": "Needs a better friendship with Lt. Rook",
 		"ask": "\"Could you train more ARCs?\"",
 		"no": ["You don't train ARCs, sir. You find them.",
 			"*He looks like he's about to say something else.",
@@ -123,9 +123,9 @@ const BOOKS := {
 ## commando: "we will have our commandos join later so leave this blank").
 const OTHERS := {
 	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat",
-		"about": "Coruscant, a long way down, in the rain. How to read a street and move a crowd along."},
+		"about": "Memory: Coruscant Guard patrols"},
 	"riot": {"memory": "shields", "opens": ["riot"], "title": "The line",
-		"about": "Shields locked edge to edge on the Senate steps. How to stand still while things bounce off."},
+		"about": "Memory: the Senate shield line"},
 	"spotter": {"none": true, "opens": ["spotter"], "title": "Spotter", "about": ""},
 	"commando": {"none": true, "opens": ["commando"], "title": "Commando", "about": ""},
 }
@@ -300,9 +300,9 @@ static func take(id: String) -> void:
 		return
 	_s().got[id] = Game.turn
 	if BOOKS[id].has("gift"):
-		Game._log("The %s sent their handbook along, \"%s\". Take it to the research table." % [BOOKS[id].gift, BOOKS[id].title])
+		Game._log("New handbook from the %s: \"%s\". Hand in: research table." % [BOOKS[id].gift, BOOKS[id].title])
 	else:
-		Game._log("%s gave you his handbook, \"%s\". Take it to the research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
+		Game._log("New handbook from %s: \"%s\". Hand in: research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -313,7 +313,7 @@ static func _from_lockers() -> bool:
 		var who := String(BOOKS[id].get("who", ""))
 		if who != "" and not _s().got.has(id) and not done(id) and Game.cast_dead(who):
 			_s().got[id] = Game.turn
-			Game._report("%s's handbook was in his locker: \"%s\". The research table can still use it." % [Cast.info(who).short, BOOKS[id].title],
+			Game._report("Handbook from %s's locker: \"%s\". Hand in: research table." % [Cast.info(who).short, BOOKS[id].title],
 				"book_left", {"name": String(Cast.info(who).short), "book": String(BOOKS[id].title)})
 			return true
 	return false
@@ -345,11 +345,11 @@ static func problem(id: String) -> String:
 	if done(id):
 		return "Already unlocked."
 	if studying() == id:
-		return "Vale is reading it."
+		return "Status: Vale is reading it"
 	if not _s().got.has(id):
 		return hint(info(id).opens.filter(func(c): return not known(c))[0])
 	if studying() != "":
-		return "Vale is still reading \"%s\". One book at a time." % BOOKS[studying()].title
+		return "Vale is busy with \"%s\"" % BOOKS[studying()].title
 	return ""
 
 
@@ -373,16 +373,16 @@ static func hint(cls: String) -> String:
 	if OTHERS.has(id):
 		if OTHERS[id].has("memory"):
 			return Memories.hint(String(OTHERS[id].memory))
-		return "Nobody aboard can teach it yet."
+		return "Teacher: none aboard"
 	var b: Dictionary = BOOKS[id]
 	if holding(id):
-		return "You have the handbook. Hand it in at the research table."
+		return "Handbook ready. Hand in: research table"
 	if studying() == id:
-		return "Vale is reading the handbook."
+		return "Status: Vale is reading it"
 	if b.has("gift"):
 		return String(b.wait)
 	if not Cast.known(b.who):
-		return "Somebody aboard can teach it. Talk to the crew."
+		return "Teacher aboard: ask the crew"
 	if not ready(id):
 		return String(b.wait)
 	return "Ask %s about %s." % [Cast.short_of(b.who), b.topic]
@@ -413,7 +413,7 @@ static func open(id: String, quiet := false) -> void:
 	if quiet:
 		return
 	var wear := armour_words(id)
-	var what := (wear.substr(0, 1).to_upper() + wear.substr(1) + " is in the lockers.") if wear != "" else "The crew can train your men in it now."
+	var what := "Armour in the lockers: %s." % wear.trim_prefix("the ") if wear != "" else "Training: ask the crew."
 	if OTHERS.has(id):
 		# (nobody to read it: it's in your own head)
 		Game._report("Class unlocked: %s. %s" % [names(id), what], "class_back", {"cls": names(id), "what": what})

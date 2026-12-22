@@ -140,15 +140,15 @@ const SHIPS := {
 ## z along the ship, in ship lengths; +z is the bow).
 const HP := {
 	"shield": {"name": "Shield generator", "icon": "hp_shield", "frac": 0.18, "at": [Vector3(0, 0.16, 0.05)],
-		"about": "Knock it out and the ship's shields drop and never come back."},
+		"about": "If destroyed: shields gone for good"},
 	"hangar": {"name": "Hangar bay", "icon": "hp_hangar", "frac": 0.15, "at": [Vector3(0, 0.02, 0.28), Vector3(0, 0.02, 0.0)],
-		"about": "No more fighters launch from a wrecked hangar."},
+		"about": "If destroyed: no more fighters"},
 	"guns": {"name": "Turbolaser battery", "icon": "hp_guns", "frac": 0.14, "at": [Vector3(-0.22, 0.06, 0.08), Vector3(0.22, 0.06, 0.08), Vector3(0, 0.08, 0.36)],
-		"about": "Each battery lost takes a share of the ship's firepower."},
+		"about": "Each one destroyed: less firepower"},
 	"engines": {"name": "Engines", "icon": "hp_engines", "frac": 0.18, "at": [Vector3(0, 0.03, -0.47)],
-		"about": "Dead in space: the ship can't move or run."},
+		"about": "If destroyed: ship can't move"},
 	"bridge": {"name": "Bridge", "icon": "hp_bridge", "frac": 0.3, "at": [Vector3(0, 0.22, -0.26)],
-		"about": "Takes out the command crew: the ship is crippled and drifts out of the fight. Kill a flagship's bridge to break their fleet."},
+		"about": "If destroyed: ship disabled. Flagship: fleet retreats."},
 }
 
 ## Ships whose guns, engines and bridge are nowhere near the usual places
@@ -166,16 +166,16 @@ const HP_SPOTS := {
 ## the carrier must have fitted.
 const SQUADRONS := {
 	"arc170": {"short": "ARC-170", "role": "Heavy fighter", "supplies": 8, "prep": 600.0,
-		"about": "Four tough all-rounders with tail gunners. They hold their own against fighters and ships alike."},
+		"about": "Craft: 4. All-round, tail gunners."},
 	"v19": {"short": "V-19 Torrent", "role": "Interceptor", "supplies": 5, "prep": 360.0,
-		"about": "Six cheap interceptors, quick to ready. Good against droid fighters, light against ships."},
+		"about": "Craft: 6. Cheap, fast to ready. Strong vs fighters, weak vs ships."},
 	"vwing": {"short": "V-wing", "role": "Fast interceptor", "supplies": 7, "prep": 480.0,
-		"about": "Eight tiny, very fast fighters. The best fighter killers you have, but they barely scratch big ships."},
+		"about": "Craft: 8. Fastest. Best vs fighters, very weak vs big ships."},
 	"ywing": {"short": "Y-wing", "role": "Bomber", "supplies": 12, "prep": 900.0, "needs": "bomber_bay",
-		"about": "Four slow bombers. Their torpedoes hit frigates and capital ships 2.5x as hard and half of it goes straight through shields. Easy prey for fighters: escort them."},
-	"vulture": {"short": "Vulture", "role": "Droid fighter", "supplies": 0, "prep": 540.0, "about": "A swarm of eight droid fighters."},
-	"trifighter": {"short": "Tri-fighter", "role": "Droid interceptor", "supplies": 0, "prep": 660.0, "about": "Six droid interceptors that hunt your squadrons."},
-	"hyena": {"short": "Hyena", "role": "Droid bomber", "supplies": 0, "prep": 840.0, "about": "Four droid bombers. Their torpedoes go through shields."},
+		"about": "Craft: 4. Torpedoes: x2.5 vs big ships, half ignores shields. Weak vs fighters."},
+	"vulture": {"short": "Vulture", "role": "Droid fighter", "supplies": 0, "prep": 540.0, "about": "Craft: 8 droid fighters"},
+	"trifighter": {"short": "Tri-fighter", "role": "Droid interceptor", "supplies": 0, "prep": 660.0, "about": "Craft: 6 droid interceptors. Target: squadrons."},
+	"hyena": {"short": "Hyena", "role": "Droid bomber", "supplies": 0, "prep": 840.0, "about": "Craft: 4 droid bombers. Torpedoes ignore shields."},
 }
 ## Ships with a flight deck. bays = squadrons in space (or on the deck) at
 ## once; types = what they can ready; ready = the flight that starts on the
@@ -481,7 +481,7 @@ func start_at(pid: String, kind: String, only_army: Dictionary = {}) -> Dictiona
 	_setup_goals(b, defending)
 	_log(b, "Battle begins over %s." % p.name)
 	if relief:
-		_log(b, "A Separatist relief fleet has come to take the orbit back. Hold it: the troops on the ground are counting on you.")
+		_log(b, "Separatist relief fleet in orbit. Hold the orbit for the ground troops.")
 	if tier != "":
 		_log(b, "%s: %s" % [DT.info(tier).name, DT.info(tier).about])
 	if not b.terrain.is_empty():
@@ -626,7 +626,7 @@ func start_test(pid: String, rep_kinds: Array, tier: String, terrain := "world")
 	b.rep_top = true
 	b.v = 23
 	_setup_goals(b, false)
-	_log(b, "Test battle against %s. Nothing here is kept. Squadrons are free." % DT.info(tier).name.to_lower())
+	_log(b, "Test battle: %s. Nothing is saved. Squadrons: free." % DT.info(tier).name.to_lower())
 	_apply_admiral(b, adm)
 	g.battles[key] = b
 	return b
@@ -646,7 +646,7 @@ func join(b: Dictionary, a: Dictionary) -> void:
 		u.wave = wave
 		b.units.append(u)
 	if not fresh.is_empty():
-		_log(b, "Reinforcements! %s drops out of hyperspace and joins the fight." % a.name)
+		_log(b, "Reinforcements: %s has arrived" % a.name)
 
 
 func _venators(list: Array) -> int:
@@ -668,7 +668,7 @@ func start_pirates(a: Dictionary, enc: Dictionary) -> Dictionary:
 		b.units.append(_enemy_unit(g.PIRATE, enc.ships[i], Vector2(1000 + i * 350, 1300 + (i % 2) * 120), int(enc.get("xp", 0)), {"flag": i == 0 and enc.ships.size() > 1}))
 	b.v = 23
 	_setup_goals(b, false)
-	_log(b, "%s's raiders close in." % enc.captain)
+	_log(b, "%s's raiders incoming" % enc.captain)
 	g.battles[key] = b
 	return b
 
@@ -797,20 +797,20 @@ func squadron_problem(b: Dictionary, u: Dictionary, kind: String) -> String:
 	if not u.has("hangar") or not SQUADRONS.has(kind):
 		return "No flight deck."
 	if u.hull <= 0.0 or u.gone or u.get("crippled", false):
-		return "She's out of the fight."
+		return "Ship disabled"
 	if not can_launch(u):
-		return "Her hangar bay is wrecked."
+		return "Hangar destroyed"
 	if not kind in CARRIERS.get(u.kind, {}).get("types", []):
-		return "%s can't carry those." % stats(u.kind).name
+		return "%s: wrong ship type" % stats(u.kind).name
 	if not unlocked(u, kind):
-		return "Just the ARC-170s today." if b.get("loan", false) else "Not unlocked yet. Pte. Vale can work on the plans at his desk."
+		return "ARC-170s only (this battle)" if b.get("loan", false) else "Locked. Research: Pte. Vale"
 	if SQUADRONS[kind].has("needs") and not u.hangar.get("bomber", false):
-		return "Needs an %s fitted (Ships tab)." % Galaxy.module_name(SQUADRONS[kind].needs)
+		return "Needs: %s (Ships tab)" % Galaxy.module_name(SQUADRONS[kind].needs)
 	if hangar_free(b, u) <= 0:
-		return "All %d bays are in use. Call a squadron back, or stand one down." % int(u.hangar.bays)
+		return "Bays: %d, all in use" % int(u.hangar.bays)
 	var cost := squadron_cost(b, u, kind)
 	if cost > 0 and g.econ.supplies() < cost:
-		return "Needs %d supplies (you have %d)." % [cost, g.econ.supplies()]
+		return "Needs %d supplies (you have %d)" % [cost, g.econ.supplies()]
 	return ""
 
 
@@ -825,7 +825,7 @@ func order_squadron(b: Dictionary, u: Dictionary, kind: String) -> String:
 	var prep: float = float(SQUADRONS[kind].prep) / float(u.hangar.get("rate", 1.0))
 	u.hangar.queue.append({"kind": kind, "left": prep, "prep": prep, "paid": cost})
 	if u.side == g.REPUBLIC:
-		_log(b, "%s: pilots to their ships! Readying %s." % [u.name, _a(stats(kind).name)])
+		_log(b, "%s: preparing %s" % [u.name, _a(stats(kind).name)])
 	return ""
 
 
@@ -982,7 +982,7 @@ func _dock(b: Dictionary, u: Dictionary, home: Dictionary) -> void:
 		var add := ""
 		if fresh > 0:
 			add = " %d replacement craft%s." % [fresh, (" for %d supplies" % cost) if cost > 0 else ""]
-		_log(b, "%s is back aboard %s with %d of %d craft.%s Rearming: %s." % [u.name, home.name, left, full, add, g.duration_text(rearm)])
+		_log(b, "%s landed on %s. Craft: %d of %d.%s Rearming: %s." % [u.name, home.name, left, full, add, g.duration_text(rearm)])
 
 
 ## Supplies back for what's left of a squadron that leaves the fight.
@@ -1130,7 +1130,7 @@ func _apply_grudge(b: Dictionary, adm: Dictionary, flag: Dictionary) -> void:
 					u.shield = u.max_shield
 	b.adm_counter = how
 	var c: Dictionary = Admirals.COUNTERS[how]
-	_log(b, "%s has met you before, at %s. %s: %s" % [adm.short, gr.get("at", "another world"), c.name, c.about])
+	_log(b, "Known enemy: %s, last met at %s. %s: %s" % [adm.short, gr.get("at", "another world"), c.name, c.about])
 
 
 ## How you beat them, for an admiral who lives to remember it.
@@ -1212,14 +1212,14 @@ func _check_goals(b: Dictionary, dt: float) -> void:
 			var adm := admiral_of(b)
 			if not adm.is_empty():
 				_log(b, "%s: \"%s\"" % [adm.short, adm.down])
-			_rout(b, "enemy", "Their flagship is %s! The %s fleet breaks and runs." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
+			_rout(b, "enemy", "Flagship destroyed: %s. The %s fleet is retreating." % [how, "droid" if f.get("side", "") == g.CIS else "enemy"])
 			_radio(b, "flagship_down")
 			return
 		if f.gone and f.get("escaped", false):
 			# Their flagship ran: the rest lose heart and follow it out.
 			goals.flag_fled = true
 			var adm2 := admiral_of(b)
-			_rout(b, "enemy", "%s has run for it! Their fleet breaks and follows." % (adm2.name if not adm2.is_empty() else "Their flagship"))
+			_rout(b, "enemy", "%s has fled. Enemy fleet retreating." % (adm2.name if not adm2.is_empty() else "Their flagship"))
 			_radio(b, "flagship_down")
 			return
 	if goals.has("orbit"):
@@ -1242,17 +1242,17 @@ func _check_goals(b: Dictionary, dt: float) -> void:
 		if float(goals.orbit) >= float(goals.orbit_need):
 			goals.orbit_won = true
 			if attacker == g.REPUBLIC:
-				_rout(b, "enemy", "We hold orbit over %s! Their ships pull back." % b.label)
+				_rout(b, "enemy", "Orbit secured: %s. Enemy fleet retreating." % b.label)
 				_radio(b, "orbit_held")
 			else:
-				_rout(b, g.REPUBLIC, "They hold our orbit! Their landing craft are going down.")
+				_rout(b, g.REPUBLIC, "Orbit lost. Enemy landing in progress.")
 			return
 	var sid: int = int(goals.get("shield", -1))
 	if sid != -1:
 		var s := unit_by_id(b, sid)
 		if s.is_empty() or s.hull <= 0.0:
 			goals.shield_down = true
-			_rout(b, "enemy", "The planetary shield is down: the way to the surface is open! Their fleet pulls back.")
+			_rout(b, "enemy", "Planetary shield down. Landing: open. Enemy fleet retreating.")
 			_radio(b, "shield_down")
 
 
@@ -1357,13 +1357,13 @@ func _time_up(b: Dictionary) -> void:
 	b.timed_out = true
 	b.reinforce.clear()
 	if worth[0] >= worth[1] * 0.8:
-		_rout(b, "enemy", "They've had enough! Their fleet breaks off.")
+		_rout(b, "enemy", "Enemy fleet retreating")
 		for u in alive(b, "enemy"):
 			if u.has("story"):
 				# (The Emberwake never runs: she's out of fight, and adrift.)
-				_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
+				_cripple(b, u, "%s: disabled, adrift" % u.name)
 	else:
-		_rout(b, g.REPUBLIC, "Our guns are running dry, sir. We're breaking off!")
+		_rout(b, g.REPUBLIC, "Out of ammunition. Fleet retreating.")
 
 
 ## Runs every battle forward to `until` (unix time), in chunks.
@@ -1625,7 +1625,7 @@ func step(b: Dictionary, dt: float) -> void:
 			ru.hull = float(ru.hull) * float(r.get("hull", 1.0))
 			ru.shield = float(ru.shield) * float(r.get("shield", 1.0))
 			b.units.append(ru)
-			_log(b, "Enemy reinforcements: a %s drops out of hyperspace." % stats(r.kind).name)
+			_log(b, "Enemy reinforcements: %s" % stats(r.kind).name)
 	for u in b.units:
 		if u.gone or u.hull <= 0.0:
 			continue
@@ -1655,7 +1655,7 @@ func step(b: Dictionary, dt: float) -> void:
 				u.recalled = true
 				a.hull = maxf(1.0, u.hull)
 				a.shield = u.shield
-				_log(b, "%s regrouped and jumped out." % u.name)
+				_log(b, "%s: regrouped, jumped out" % u.name)
 				g.recall_now(a)
 				continue
 		if u.has("call_back") and now >= float(u.call_back):
@@ -1719,7 +1719,7 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		u.hull = maxf(u.max_hull * ST.ROCK_FLOOR, u.hull - u.max_hull * ST.ROCK_DMG * dt / 60.0)
 		if not u.get("rock_warned", false):
 			u.rock_warned = true
-			_log(b, "%s is in the asteroid field: the rocks are chewing her hull." % u.name)
+			_log(b, "%s: in asteroids, hull damage" % u.name)
 	if stunned:
 		u.firing = false   # an ion bolt: dead in space until her systems restart
 		return
@@ -1771,7 +1771,7 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		if u.pos.distance_to(edge) < 20.0 and not u.has("jump_at"):
 			u.gone = true
 			u.escaped = u.side != g.REPUBLIC
-			_log(b, "%s jumped clear of the battle." % u.name)
+			_log(b, "%s: left the battle" % u.name)
 		_fire(b, u, foes, dt)
 		return
 	if order.type == "rescue" and not b.pods.is_empty():
@@ -1895,7 +1895,7 @@ func _ion_cannon(b: Dictionary, u: Dictionary) -> void:
 		b.ion_skip = int(b.ion_skip) - 1
 		u.ion_shot = {"at": b.last, "target": -1}
 		u.last_shot = b.last
-		_log(b, "Their ion cannon fires wide. Hunker: \"And jink! %s.\"" % ("That's the last one I can call" if int(b.ion_skip) == 0 else "Beautiful"))
+		_log(b, "Their ion cannon fires wide. Hunker: \"And jink! %s.\"" % ("last one this battle" if int(b.ion_skip) == 0 else "Beautiful"))
 		return
 	var hard: bool = best.get("fx", {}).has("ion_hard")
 	best.shield = float(best.shield) * OB.ION_HARD if hard else 0.0
@@ -1909,9 +1909,9 @@ func _ion_cannon(b: Dictionary, u: Dictionary) -> void:
 	u.last_shot = b.last
 	var whose := "Our" if u.side == g.REPUBLIC else "Their"
 	if hard:
-		_log(b, "%s planetary ion cannon hits %s. Her hardened circuits shrug off half of it." % [whose, best.name])
+		_log(b, "%s ion cannon hit %s. Resisted: 50%%." % [whose, best.name])
 	else:
-		_log(b, "%s planetary ion cannon hits %s: shields down, dead in space for a minute!" % [whose, best.name])
+		_log(b, "%s ion cannon hit %s: shields down, disabled 1 minute" % [whose, best.name])
 
 
 func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
@@ -2087,16 +2087,16 @@ func _hardpoint_down(b: Dictionary, u: Dictionary, h: Dictionary) -> void:
 		"shield":
 			u.shield = 0.0
 			u.no_shield = true
-			_log(b, "%s's shield generator is down: her shields are gone for good!" % who)
+			_log(b, "%s: shield generator destroyed" % who)
 		"hangar":
-			_log(b, "%s's hangar bay is wrecked: no more fighters from her." % who)
+			_log(b, "%s: hangar destroyed" % who)
 		"guns":
-			_log(b, "One of %s's turbolaser batteries is knocked out." % who)
+			_log(b, "%s: turbolaser battery destroyed" % who)
 		"engines":
-			_log(b, "%s's engines are out: she's dead in space!" % who)
+			_log(b, "%s: engines destroyed" % who)
 		"bridge":
 			if u.hull > 0.0 and not u.get("crippled", false):
-				_cripple(b, u, "Direct hit on %s's bridge! She's crippled and adrift." % who)
+				_cripple(b, u, "%s: bridge destroyed, ship disabled" % who)
 
 
 ## Is the "take prizes" order on, and is this a ship it applies to?
@@ -2124,7 +2124,7 @@ func _cripple(b: Dictionary, u: Dictionary, why: String) -> void:
 	if u.side == g.REPUBLIC and u.has("army_id") and g.army_by_id(u.army_id).get("ship", "") == "mixoo":
 		u.gone = true
 		u.disabled = true
-		_log(b, "Mixoo-1 is crippled and limps out of the fight.")
+		_log(b, "Mixoo-1: disabled, out of the battle")
 
 
 ## Hull at zero. Big Separatist ships sometimes stay in one piece, adrift.
@@ -2136,7 +2136,7 @@ func _downed(b: Dictionary, u: Dictionary) -> void:
 		odds = 1.0   # the Emberwake is there to be boarded (v0.52)
 	if u.side != g.REPUBLIC and is_big(u.kind) and not u.get("crippled", false) and randf() < odds:
 		u.hull = u.max_hull * 0.04
-		_cripple(b, u, "%s is out of the fight, drifting and burning!" % u.name)
+		_cripple(b, u, "%s: disabled, adrift" % u.name)
 		return
 	_destroyed(b, u)
 
@@ -2154,7 +2154,7 @@ func _destroyed(b: Dictionary, u: Dictionary) -> void:
 		u.hull = 1.0
 		u.gone = true
 		u.disabled = true
-		_log(b, "Mixoo-1 is crippled and limps out of the fight.")
+		_log(b, "Mixoo-1: disabled, out of the battle")
 		return
 	_abandon(b, u, a)
 
@@ -2167,7 +2167,7 @@ func _abandon(b: Dictionary, u: Dictionary, a: Dictionary) -> void:
 		b.pods.append({"pos": u.pos + Vector2(randf_range(-40, 40), randf_range(-40, 40)), "squad": sq.name,
 			"troopers": sq.troopers.duplicate(), "phase": sq.get("phase", "")})
 	if not a.squads.is_empty():
-		_log(b, "Escape pods away from %s!" % u.name)
+		_log(b, "Escape pods launched: %s" % u.name)
 	a.squads = []
 	a.lost_in_battle = true
 
@@ -2222,7 +2222,7 @@ func _move_pods(b: Dictionary, dt: float) -> void:
 				if not a.is_empty():
 					a.squads.append({"name": pod.squad, "phase": pod.phase, "troopers": pod.troopers})
 					b.pods.erase(pod)
-					_log(b, "%s picked up an escape pod: %s." % [u.name, pod.squad])
+					_log(b, "%s: escape pod recovered (%s)" % [u.name, pod.squad])
 					break
 		if b.pods.has(pod) and pod.pos.distance_to(dest) < 140.0:
 			b.pods.erase(pod)
@@ -2343,20 +2343,20 @@ func odds(pid: String, ships: Array) -> Dictionary:
 	var ratio: float = 9.0 if b_pow <= 0.0 else a_pow / b_pow
 	var out := {"ratio": ratio}
 	if ratio >= ODDS_GOOD:
-		out.merge({"word": "Good odds", "col": Color("6fd18b"), "text": "We outgun them. Should be ours if nothing goes sideways."})
+		out.merge({"word": "Good odds", "col": Color("6fd18b"), "text": "Odds: good"})
 	elif ratio >= ODDS_EVEN:
-		out.merge({"word": "Even fight", "col": Color("e9b824"), "text": "About even. Winnable, but expect to bring her home with holes in her."})
+		out.merge({"word": "Even fight", "col": Color("e9b824"), "text": "Odds: even. Expect damage."})
 	elif ratio >= ODDS_BAD:
-		out.merge({"word": "Outgunned", "col": Color("ff9a3c"), "text": "They outgun us. Bring more ships, or hit a softer world first."})
+		out.merge({"word": "Outgunned", "col": Color("ff9a3c"), "text": "Odds: bad. Bring more ships."})
 	else:
-		out.merge({"word": "Badly outgunned", "col": Color("ff5a4a"), "text": "This is a one-way trip, Commander. Don't."})
+		out.merge({"word": "Badly outgunned", "col": Color("ff5a4a"), "text": "Odds: hopeless"})
 	return out
 
 
 ## The attack is lost: every Republic ship that can still move heads for the
 ## jump point, squadrons back to their decks first.
 func _break_off(b: Dictionary, mine: Array, lead: Dictionary) -> void:
-	_log(b, "%s is badly hurt with no one to cover her. The fleet is %s." % [lead.name, "giving up the orbit" if b.get("kind", "") == "relief" else "breaking off the attack"])
+	_log(b, "%s: critical, no cover. Fleet: %s" % [lead.name, "leaving orbit" if b.get("kind", "") == "relief" else "retreating"])
 	b.broke_off = true
 	for u in mine:
 		if is_squadron(u):
@@ -2419,7 +2419,7 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 		if u.hull < u.max_hull * PULL_OUT and big.size() > 1 and u.has("army_id"):
 			if o != "retreat":
 				u.order = {"type": "retreat"}
-				_log(b, "%s is badly hurt and pulls out of the line." % u.name)
+				_log(b, "%s: critical, falling back" % u.name)
 			continue
 		# The last big ship of an attack doesn't fight to the death: she
 		# breaks off while she can still make the jump, and the fleet goes
@@ -2493,7 +2493,7 @@ func _commander_foe(b: Dictionary, now: float) -> void:
 			var adm := admiral_of(b)
 			u.order = {"type": "retreat"}
 			_log(b, "%s: \"%s\"" % [adm.short, adm.down])
-			_log(b, "%s is running for the jump point! Knock out the flagship's engines to trap them." % adm.name)
+			_log(b, "%s: fleeing. Destroy the flagship's engines to stop the fleet." % adm.name)
 			continue
 		if Parley.drawn(b, u):
 			# Drawn out by what you said: it wants your biggest ship.
@@ -2634,9 +2634,9 @@ func raise_call(b: Dictionary, id: String) -> bool:
 	b.calls_done.append(id)
 	b.erase("call_said")
 	var title: String = HK.shown(b.call).title
-	_log(b, "Sgt Hunker needs a call: %s. Ten minutes to answer." % title)
+	_log(b, "Hunker needs a decision: %s. Time: 10 minutes." % title)
 	if not b.get("test", false):
-		g._log("Sgt Hunker needs a call over %s: %s." % [b.label, title], "hunker_call", {"planet": b.label, "title": title})
+		g._log("Hunker needs a decision, %s: %s" % [b.label, title], "hunker_call", {"planet": b.label, "title": title})
 	if not g._quiet:
 		g.hunker_call.emit(String(b.key))
 	return true
@@ -2768,11 +2768,11 @@ func call_problem(b: Dictionary, i: int) -> String:
 		return "No such choice."
 	var o: Dictionary = c.opts[i]
 	if o.has("supplies") and not b.get("test", false) and g.econ.supplies() < int(o.supplies):
-		return "Needs %d supplies (you have %d)." % [int(o.supplies), g.econ.supplies()]
+		return "Needs %d supplies (you have %d)" % [int(o.supplies), g.econ.supplies()]
 	if o.get("squadron", false):
 		var sq := unit_by_id(b, int(b.call.data.get("sq_id", -1)))
 		if sq.is_empty() or sq.hull <= 0.0 or sq.gone:
-			return "Needs a squadron in the air."
+			return "Needs: 1 active squadron"
 	return ""
 
 
@@ -2791,9 +2791,9 @@ func answer_call(b: Dictionary, i: int, by_hunker := false) -> String:
 	var say := HK.fill(_call_effect(b, call, i), call.data)
 	var label: String = String(shown.opts[i].label).replace("\"", "")
 	if by_hunker:
-		_log(b, "No word from the bridge, so Hunker made the call: %s" % label)
+		_log(b, "No answer. Hunker chose: %s" % label)
 		if not b.get("test", false):
-			g._log("No word from you over %s, so Hunker made the call (%s): %s" % [b.label, String(shown.title).to_lower(), label], "hunker_auto",
+			g._log("No answer, %s. Hunker chose (%s): %s" % [b.label, String(shown.title).to_lower(), label], "hunker_auto",
 				{"planet": b.label, "title": shown.title, "pick": label})
 	else:
 		_log(b, "Your call: %s" % label)
@@ -2843,7 +2843,7 @@ func _call_effect(b: Dictionary, call: Dictionary, i: int) -> String:
 						var h: Dictionary = live[randi() % live.size()]
 						h.hp = 0.0
 						_hardpoint_down(b, u, h)
-						say = "She held her breath. Something aft didn't. Check the log, it isn't pretty."
+						say = "Cloak failed. Details: log."
 			else:
 				var back: float = 160.0 if b.get("rep_top", true) else MAP.y - 160.0
 				u.order = {"type": "move", "point": Vector2(u.pos.x, back)}
@@ -2905,11 +2905,11 @@ func _call_effect(b: Dictionary, call: Dictionary, i: int) -> String:
 				return say
 			if i == 0:
 				b.goals.flag_fled = true
-				_rout(b, String(foe.side), "Their fleet takes the offer and jumps out. The orbit is yours.")
+				_rout(b, String(foe.side), "Enemy fleet accepted and left. Orbit: yours.")
 			elif i == 1:
 				if randf() < 0.5:
 					say = c.opts[1].good
-					_cripple(b, foe, "%s strikes her colours and powers down!" % foe.name)
+					_cripple(b, foe, "%s has surrendered" % foe.name)
 				else:
 					say = c.opts[1].bad
 					_ev_side(b, false, "out", 1.2, 600.0)
@@ -2955,7 +2955,7 @@ func _call_effect(b: Dictionary, call: Dictionary, i: int) -> String:
 					var before: int = g.intel_level(near)
 					g.scouting[near] = mini(100, before + 30)
 					g._intel_reveals(near, before)
-					say += " First thing out of her logs: %s. Intel on it is at %d%% now." % [g.planets[near].name, g.intel_level(near)]
+					say += " Intel found: %s, now %d%%." % [g.planets[near].name, g.intel_level(near)]
 			elif i == 1 and not test:
 				g.credits[g.REPUBLIC] += 60
 				g.econ.add_supplies(10)
@@ -3047,19 +3047,19 @@ func _finish(b: Dictionary) -> void:
 			g.credits[g.REPUBLIC] += cr
 			g.econ.add_supplies(sup)
 			result.salvage = [cr, sup]
-			g._report("Salvage crews stripped %d drifting wreck%s over %s: +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
+			g._report("Salvage: %d wreck%s over %s. +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
 			# Research (salvage analysis): a wreck may give up plans.
 			if g.lab.has_perk("salvage") and randf() < minf(0.8, 0.3 * n):
 				var found: String = g.lab.salvage_plans()
 				if found != "":
-					g._report("Pte. Vale's team pulled plans out of the wreckage: %s. Every ship can fit it now." % Galaxy.module_name(found).to_lower(), "schematic_found", {"module": Galaxy.module_name(found).to_lower(), "planet": b.label})
+					g._report("Plans recovered: %s. Available for every ship." % Galaxy.module_name(found).to_lower(), "schematic_found", {"module": Galaxy.module_name(found).to_lower(), "planet": b.label})
 		if not adrift.is_empty():
 			var names := []
 			for d in adrift:
 				names.append(g.prize_title(d))
-			result.lines.append("Adrift and boardable for %s: %s." % [g.duration_text(g.PRIZE_SECS), ", ".join(names)])
+			result.lines.append("Adrift, can be boarded for %s: %s" % [g.duration_text(g.PRIZE_SECS), ", ".join(names)])
 			result.adrift = adrift.size()
-			g._report("%s %s dead in space over %s with %s droids still aboard. Send a detachment across, or have her stripped." % [
+			g._report("%s %s adrift over %s, %s droids aboard. Options: board or strip." % [
 				", ".join(names), "is" if names.size() == 1 else "are", b.label, "her" if names.size() == 1 else "their"],
 				"prize_adrift", {"ship": names[0], "n": names.size(), "planet": b.label})
 			g.prize_adrift.emit(b.pid)
@@ -3137,13 +3137,13 @@ func _award(b: Dictionary, won: bool, result: Dictionary) -> void:
 	var a: Dictionary = g.army_by_id(best.army_id)
 	var share := int(round(100.0 * float(best.dealt) / total))
 	var kills := int(best.get("kills", 0))
-	var why := "%d%% of the fleet's damage" % share
+	var why := "%d%% of fleet damage" % share
 	if kills > 0:
-		why += " and %d ship%s put out of action" % [kills, "" if kills == 1 else "s"]
+		why += ", ships disabled: %d%s" % [kills, "" if kills == 1 else "s"]
 	a.awards = int(a.get("awards", 0)) + 1
 	result.award = a.name
-	result.lines.append("Ship of the battle: %s (%s). +2 reputation." % [a.name, why])
-	g._report("Ship of the battle over %s: %s, with %s." % [b.label, a.name, why], "ship_award", {"ship": a.name, "planet": b.label})
+	result.lines.append("Ship of the battle: %s (%s). Reputation: +2." % [a.name, why])
+	g._report("Ship of the battle, %s: %s, %s" % [b.label, a.name, why], "ship_award", {"ship": a.name, "planet": b.label})
 	g.ship_rep_gain(a, 2)
 
 
@@ -3170,7 +3170,7 @@ func _wings_home(b: Dictionary, won: bool, result: Dictionary) -> void:
 		if left <= 0:
 			# Wiped out: the name lives on, but it's rebuilt around replacements.
 			w.xp = int(int(w.get("xp", 0)) * 0.75)
-			result.lines.append("%s was wiped out. It will be rebuilt around replacements." % w.name)
+			result.lines.append("%s: destroyed. Rebuilding with new pilots." % w.name)
 		else:
 			var learnt: int = 1 + (2 if won else 0) + mini(3, int(rec.kills))
 			if g.lab.has_perk("aces"):
@@ -3181,7 +3181,7 @@ func _wings_home(b: Dictionary, won: bool, result: Dictionary) -> void:
 		var now := wing_level(int(w.xp))
 		if now > before:
 			result.lines.append("%s is now %s." % [w.name, WING_RANKS[now][1]])
-			g._report("%s, flying from %s, has earned the rank of %s." % [w.name, a.name, WING_RANKS[now][1]], "wing_rank", {"squadron": w.name, "ship": a.name, "rank": WING_RANKS[now][1]})
+			g._report("%s (%s): promoted to %s" % [w.name, a.name, WING_RANKS[now][1]], "wing_rank", {"squadron": w.name, "ship": a.name, "rank": WING_RANKS[now][1]})
 		var cs: String = g.wing_callsign_check(a)
 		if cs != "":
 			result.lines.append("%s has earned a callsign: \"%s\"." % [w.name, cs])
@@ -3203,22 +3203,22 @@ func _admiral_fate(b: Dictionary, won: bool, result: Dictionary) -> void:
 	if f.hull <= 0.0:
 		# Went up with the ship. People sometimes make it to a pod; droids don't.
 		if not adm.droid and randf() < 0.4:
-			result.lines.append("%s got away in an escape pod." % adm.name)
+			result.lines.append("%s escaped in a pod" % adm.name)
 			g.admiral_fate(adm.id, "fled", b, _won_how(b) if won else "")
 		else:
-			result.lines.append("%s went down with the flagship. Bounty: +%d credits." % [adm.name, Admirals.BOUNTY])
+			result.lines.append("%s killed with the flagship. Bounty: +%d credits." % [adm.name, Admirals.BOUNTY])
 			g.admiral_fate(adm.id, "dead", b)
 	elif f.get("crippled", false) and won and _prize_ok(b, f):
 		# Still aboard the drifting flagship: yours if a boarding party gets to
 		# the bridge before the escape pods are away (part 6).
 		f.admiral_aboard = true
-		result.lines.append("%s is still aboard the crippled flagship. Board her before the escape pods are away." % adm.name)
+		result.lines.append("%s is still aboard the flagship. Board before the pods launch." % adm.name)
 	elif f.get("crippled", false) and won:
-		var what := "Her memory core is ours" if adm.droid else "Taken alive"
-		result.lines.append("%s: %s was aboard the crippled flagship. +%d credits." % [what, adm.name, Admirals.CAPTURE_BOUNTY])
+		var what := "Memory core recovered" if adm.droid else "Taken alive"
+		result.lines.append("%s: %s captured on the flagship. +%d credits." % [what, adm.name, Admirals.CAPTURE_BOUNTY])
 		g.admiral_fate(adm.id, "captured", b, _won_how(b))
 	elif f.get("escaped", false) or b.get("goals", {}).get("flag_fled", false):
-		result.lines.append("%s got away with the flagship." % adm.name)
+		result.lines.append("%s escaped with the flagship" % adm.name)
 		g.admiral_fate(adm.id, "fled", b, _won_how(b) if won else "")
 
 
@@ -3271,39 +3271,39 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 	match id:
 		"scramble":
 			u.hangar.queue[0].left = 0.0
-			_log(b, "%s scrambles! Every pilot to the deck." % u.name)
+			_log(b, "%s: all squadrons launching" % u.name)
 		"coordinate":
 			_set_side_fx(b, u.side, "coordinate", b.last + ab.dur)
-			_log(b, "%s coordinates the fleet's fire: +25%% damage." % u.name)
+			_log(b, "%s: fleet damage +25%%" % u.name)
 		"spot":
 			_set_side_fx(b, u.side, "spot", b.last + ab.dur)
-			_log(b, "%s is spotting for the fleet." % u.name)
+			_log(b, "%s: spotting for the fleet" % u.name)
 		"jam":
 			_set_side_fx(b, "enemy" if u.side == g.REPUBLIC else g.REPUBLIC, "jammed", b.last + ab.dur)
 			_set_side_fx(b, g.CIS if u.side == g.REPUBLIC else g.REPUBLIC, "jammed", b.last + ab.dur)
-			_log(b, "%s jams the enemy's targeting." % u.name)
+			_log(b, "%s: enemy targeting jammed" % u.name)
 		"scan":
 			if not target.has("fx"):
 				target.fx = {}
 			target.fx.scan = b.last + ab.dur
-			_log(b, "%s marks %s: weak points found." % [u.name, target.name])
+			_log(b, "%s: target marked, %s" % [u.name, target.name])
 		"ion":
 			target.shield *= 0.4
-			_log(b, "%s hits %s with an ion volley: shields failing!" % [u.name, target.name])
+			_log(b, "%s: ion volley on %s" % [u.name, target.name])
 		"rally":
 			for f in friends:
 				if not f.get("no_shield", false):
 					f.shield = minf(f.max_shield, f.shield + f.max_shield * 0.3)
-			_log(b, "%s rallies the fleet: shields back up." % u.name)
+			_log(b, "%s: fleet shields restored" % u.name)
 		"repairs":
 			for f in friends:
 				f.hull = minf(f.max_hull, f.hull + f.max_hull * 0.12)
 				_patch_hardpoints(f, 0.12)
-			_log(b, "%s sends repair teams across the fleet." % u.name)
+			_log(b, "%s: fleet repairs" % u.name)
 		"repair":
 			u.hull = minf(u.max_hull, u.hull + u.max_hull * 0.2)
 			_patch_hardpoints(u, 0.25)
-			_log(b, "%s's damage control teams patch the hull." % u.name)
+			_log(b, "%s: hull repairs" % u.name)
 		"tractor":
 			var got := 0
 			var a: Dictionary = g.army_by_id(u.get("army_id", -1))
@@ -3312,15 +3312,15 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 					a.squads.append({"name": pod.squad, "phase": pod.phase, "troopers": pod.troopers})
 					b.pods.erase(pod)
 					got += 1
-			_log(b, "%s's tractor beam pulls in %d escape pod%s." % [u.name, got, "" if got == 1 else "s"])
+			_log(b, "%s: tractor beam, %d pod%s recovered" % [u.name, got, "" if got == 1 else "s"])
 		"shields":
-			_log(b, "%s diverts power to the shields." % u.name)
+			_log(b, "%s: power to shields" % u.name)
 		"broadside":
-			_log(b, "%s opens up with a full broadside!" % u.name)
+			_log(b, "%s: full broadside" % u.name)
 		"evade":
-			_log(b, "%s breaks into evasive manoeuvres." % u.name)
+			_log(b, "%s: evasive manoeuvres" % u.name)
 		"flak":
-			_log(b, "%s fills the sky with point-defence fire." % u.name)
+			_log(b, "%s: point defence fire" % u.name)
 		"ghost":
 			_log(b, "%s goes dark." % u.name)
 	return true

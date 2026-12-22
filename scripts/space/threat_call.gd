@@ -191,10 +191,10 @@ func _threat() -> void:
 		_fig.add_child(_bust)
 	_fig.show()
 	_head.add_theme_color_override("font_color", UITheme.ACCENT)
-	_head.text = "◉ Open channel  ·  no code  ·  every ship over %s can hear this" % _place()
+	_head.text = "◉ Open channel  ·  no code  ·  heard by every ship over %s" % _place()
 	_name.text = String(adm.name)
 	_opts = []
-	_build([], "Enter  go on   ·   Esc  skip")
+	_build([], "Enter: next   ·   Esc: skip")
 	_box.show()
 	var mine: int = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not Game.space.is_squadron(u) and not Game.space.is_station(u.kind)).size()
 	_droid_says(Threats.threat(_id, _place(), maxi(1, mine), Game.admiral_grudge.get(_id, {})))
@@ -213,7 +213,7 @@ func _ask() -> void:
 	for s in Threats.LINES[_id].say:
 		_opts.append(String(s[0]))
 	_opts.append("Cut the channel.")
-	_build(_opts, "↑ ↓  choose   ·   Enter  answer, on the open channel   ·   Esc  skip")
+	_build(_opts, "↑ ↓: choose   ·   Enter: answer   ·   Esc: skip")
 
 
 func _choose(i: int) -> void:

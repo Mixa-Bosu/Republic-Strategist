@@ -125,7 +125,7 @@ static func outpost_won() -> void:
 	Game.tidy_teams()      # (you may have put the two of them in a detachment of their own)
 	Game.phase = "campaign"
 	state().step = "foothold"
-	Game._log("Dawnbreaker Company takes a Separatist outpost in the canyons of Anaxes.")
+	Game._log("Outpost captured: Anaxes canyons (Dawnbreaker Company)")
 	Game.changed.emit()
 
 
@@ -134,7 +134,7 @@ static func call_made() -> void:
 	var s := state()
 	s.step = "runner"
 	s.runner_at = Game._now() + RUNNER_TURNS * Game.TICK_SECONDS
-	Game._log("The outpost's tower reached the Republic before the droids traced it. A supply shuttle is on her way.")
+	Game._log("Call received by the Republic. Supply shuttle inbound.")
 	Game.changed.emit()
 
 
@@ -162,7 +162,7 @@ static func arrivals() -> void:
 	Game.credits[Game.REPUBLIC] += RESUPPLY_CREDITS
 	state().step = "skies"
 	repaint()
-	Game._log("A supply shuttle slips through to Anaxes with fuel, supplies and two troopers: +%d supplies, +%d credits. The Venator Steadfast waits at the edge of the system." % [RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
+	Game._log("Supply shuttle arrived: 2 troopers, +%d supplies, +%d credits. Venator Steadfast: waiting at the edge of the system." % [RESUPPLY_SUPPLIES, RESUPPLY_CREDITS])
 	Game.changed.emit()
 
 
@@ -222,7 +222,7 @@ static func second_team() -> void:
 	if ship.is_empty():
 		return
 	Game.flags["lookers_team"] = true
-	Game._log("Lt. Looker's team is ready for missions: Looker, Starrs, Finch, Plasma and Crowe, aboard %s." % ship.name, "team_ready", {"ship": ship.name})
+	Game._log("New detachment aboard %s: Looker, Starrs, Finch, Plasma, Crowe" % ship.name, "team_ready", {"ship": ship.name})
 
 
 ## A new squad of these men, aboard the Mixoo-1 or the first ship with room for
@@ -427,7 +427,7 @@ static func begin_war() -> void:
 	Game.next_tick_at = now + Game.TICK_SECONDS
 	Game.next_income_at = now + Game.INCOME_SECONDS
 	Game.story.checkin_at = now + 3600.0
-	Game._log("Anaxes is free. The war for the Outer Rim begins.")
+	Game._log("Anaxes captured. The Outer Rim campaign begins.")
 	Game.changed.emit()
 
 
@@ -449,7 +449,7 @@ static func dig_in() -> void:
 	s.step = "dig_in"
 	s.attack_at = Game._now() + RETALIATE_TURNS * Game.TICK_SECONDS
 	if from != "":
-		Game._log("A Separatist fleet is gathering at %s to take Anaxes back." % Game.planets[from].name)
+		Game._log("Separatist fleet gathering at %s. Target: Anaxes." % Game.planets[from].name)
 	Game.changed.emit()
 
 
@@ -487,7 +487,7 @@ static func start_defence() -> String:
 	# Nobody went for their gun platform: the shipyard's batteries did.
 	if platform_left():
 		Game.armies.erase(_blockade())
-		Game._log("The batteries over Anaxes have finished off the droids' gun platform.")
+		Game._log("Droid gun platform destroyed by the Anaxes batteries")
 	var a := _retaliation()
 	if a.is_empty():
 		dig_in()
@@ -583,11 +583,11 @@ static func objectives() -> Array:
 		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "" and not Cast.STAFF.has(id))
 		var met := ids.filter(func(id): return Cast.known(String(id))).size()
 		return [{"text": "Meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""},
-			{"text": "Tell Commander Minks when you're ready", "done": false, "act": "talk_minks"}]
+			{"text": "Talk to Commander Minks", "done": false, "act": "talk_minks"}]
 	if st == "outpost":
 		# The Mixoo-1 is down in the canyon: the gunship waits in her hangar
 		# (v0.105.1; Casper: "go to the hangar to get the squad ready").
-		return [{"text": "Go down to the hangar and send Cpl. Soi's team to the outpost", "done": false, "act": "hangar"}]
+		return [{"text": "Hangar: send Cpl. Soi's team to the outpost", "done": false, "act": "hangar"}]
 	if st in ["", "rescue", "sabotage", "free", "noticed"]:
 		return []
 	if st in ["dig_in", "defend"]:
@@ -595,41 +595,41 @@ static func objectives() -> Array:
 		var from := String(s.get("from", ""))
 		var where: String = Game.planets[from].name if Game.planets.has(from) else "their nearest world"
 		var d := [
-			{"text": "Build a defence in Anaxes' orbit: open Anaxes and pick satellites or a minefield", "done": orbit_built(), "act": "open_home"},
-			{"text": "Look over Anaxes' defence plan: formation and where each ship waits", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
+			{"text": "Anaxes: build an orbital defence (satellites or minefield)", "done": orbit_built(), "act": "open_home"},
+			{"text": "Anaxes: check the defence plan", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
 		]
 		if _platform_goal():
-			d.append({"text": "Knock out their gun platform", "done": false, "act": "platform"})
+			d.append({"text": "Destroy the gun platform", "done": false, "act": "platform"})
 		if st == "dig_in" and Game.battles.has(HOME):
 			# (It waits until the fight for the platform is over: tick().)
-			d.append({"text": "The fleet from %s is on its way" % where, "done": false, "act": ""})
+			d.append({"text": "Enemy fleet inbound from %s" % where, "done": false, "act": ""})
 		elif st == "dig_in":
 			var left := turns_until(float(s.get("attack_at", 0.0)))
-			d.append({"text": "The fleet from %s arrives in %s" % [where, left], "done": false, "act": "next_turn", "wait": left})
+			d.append({"text": "Enemy fleet from %s: arrives in %s" % [where, left], "done": false, "act": "next_turn", "wait": left})
 		else:
-			d.append({"text": "Hold Anaxes against the fleet from %s" % where, "done": false, "act": "watch"})
+			d.append({"text": "Defend Anaxes. Enemy fleet: from %s." % where, "done": false, "act": "watch"})
 		return d
 	var out := [
-		{"text": "Hear what Lt. Rook found in the outpost's computer core", "done": bool(s.intel), "act": "talk_rook"},
-		{"text": "Build on the outpost's pad: open Anaxes and pick a building", "done": bool(s.built), "act": "open_home"},
+		{"text": "Talk to Lt. Rook: outpost computer core", "done": bool(s.intel), "act": "talk_rook"},
+		{"text": "Anaxes: build something on the outpost", "done": bool(s.built), "act": "open_home"},
 	]
 	var ready: bool = bool(s.intel) and bool(s.built)
-	out.append({"text": "Have Pte. Chime call the Republic on the outpost's tower (the droids can trace it)" if ready else "Then: call the Republic on the outpost's comms tower",
+	out.append({"text": "Pte. Chime: call the Republic (risk: droids trace the call)" if ready else "Next: call the Republic",
 		"done": bool(s.called), "act": "talk_chime" if ready else ""})
 	if st == "foothold":
 		return out
 	if st == "runner":
 		var left := turns_until(float(s.get("runner_at", 0.0)))
-		out.append({"text": "Supply shuttle here in %s" % left, "done": false, "act": "next_turn", "wait": left})
+		out.append({"text": "Supply shuttle: %s" % left, "done": false, "act": "next_turn", "wait": left})
 		return out
-	out.append({"text": "Supplies and two troopers are in", "done": true, "act": ""})
-	out.append({"text": "Board the Mixoo-1 with Sgt Hunker, meet the Steadfast and take back the sky", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
+	out.append({"text": "Supply shuttle arrived. Troopers: +2.", "done": true, "act": ""})
+	out.append({"text": "Retake the orbit (board the Mixoo-1, meet the Steadfast)", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
 
 	if st == "board":
 		if not Game.derelicts(HOME).is_empty():
-			out.append({"text": "Board the crippled frigate (or have her stripped)", "done": false, "act": "prizes"})
+			out.append({"text": "Board or strip the crippled frigate", "done": false, "act": "prizes"})
 		if _platform_goal():
-			out.append({"text": "Knock out their gun platform", "done": false, "act": "platform"})
+			out.append({"text": "Destroy the gun platform", "done": false, "act": "platform"})
 	return out
 
 

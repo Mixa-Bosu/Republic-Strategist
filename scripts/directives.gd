@@ -17,25 +17,25 @@ const OFFICERS := {"hc_army": "army", "hc_navy": "navy"}
 ## target = "enemy" picks a Separatist world next to yours (info.planet must
 ## match); need = how many; hours = deadline; credits / supplies = reward.
 const TYPES := {
-	"take_world": {"by": "hc_army", "title": "Take {target}", "target": "enemy", "events": ["captured", "captured_core"],
+	"take_world": {"by": "hc_army", "title": "Capture {target}", "target": "enemy", "events": ["captured", "captured_core"],
 		"need": 1, "hours": 72, "credits": 600, "supplies": 40,
 		"brief": "High Command wants {target}. It sits right on your border and the droids use it to stage raids. Take it within {time}."},
-	"take_two": {"by": "hc_army", "title": "Push the line", "events": ["captured", "captured_core"],
+	"take_two": {"by": "hc_army", "title": "Capture 2 worlds", "events": ["captured", "captured_core"],
 		"need": 2, "hours": 120, "credits": 900, "supplies": 60,
 		"brief": "The Senate wants to see the map move. Take any two Separatist worlds within {time}."},
-	"free_pows": {"by": "hc_army", "title": "Bring them home", "events": ["freed"],
+	"free_pows": {"by": "hc_army", "title": "Free prisoners", "events": ["freed"],
 		"need": 1, "hours": 96, "credits": 400, "supplies": 30,
 		"brief": "Clones are sitting in Separatist holding cells. Free a group of prisoners within {time}. We don't leave our brothers behind."},
-	"win_space": {"by": "hc_navy", "title": "Clear the skies over {target}", "target": "enemy", "events": ["space_won"],
+	"win_space": {"by": "hc_navy", "title": "Win the orbit: {target}", "target": "enemy", "events": ["space_won"],
 		"need": 1, "hours": 72, "credits": 550, "supplies": 40,
 		"brief": "The Navy needs the orbit over {target}. Win the space battle there within {time}."},
-	"flagship": {"by": "hc_navy", "title": "Break their command", "events": ["flagship_down"],
+	"flagship": {"by": "hc_navy", "title": "Destroy a flagship", "events": ["flagship_down"],
 		"need": 1, "hours": 120, "credits": 800, "supplies": 50,
 		"brief": "Separatist fleets fall apart without their flagships. Bring one down within {time}. Any one will do."},
-	"hold_skies": {"by": "hc_navy", "title": "Hold the line", "events": ["space_held", "orbit_held"],
+	"hold_skies": {"by": "hc_navy", "title": "Hold an orbit", "events": ["space_held", "orbit_held"],
 		"need": 1, "hours": 96, "credits": 450, "supplies": 30,
 		"brief": "Show the Admiralty our fleets can hold what they take. Win and hold an orbit, or beat off a raid on one of ours, within {time}."},
-	"intel": {"by": "hc_navy", "title": "Eyes on {target}", "target": "enemy", "events": ["intel_bought", "scouted"],
+	"intel": {"by": "hc_navy", "title": "Get intel: {target}", "target": "enemy", "events": ["intel_bought", "scouted"],
 		"need": 1, "hours": 48, "credits": 300, "supplies": 20,
 		"brief": "Naval Intelligence has nothing current on {target}. Scout it, or buy what the Bothans have, within {time}."},
 }
@@ -144,7 +144,7 @@ static func _offer(id: String, d: Dictionary) -> void:
 		d.target = String(Game.planets[target].name) if target != "" else ""
 		d.have = 0
 		d.need = int(TYPES[k].need)
-		Game._log("%s has a High Command directive for you: %s." % [String(Cast.info(id).name), title(d)],
+		Game._log("High Command directive (%s): %s" % [String(Cast.info(id).name), title(d)],
 			"directive_offer", {"who": id, "title": title(d)})
 		Game.changed.emit()
 		return

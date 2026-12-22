@@ -14,7 +14,7 @@ const TILE := 50.0
 const SHOWN := 14                     ## men of one rank; the rest are a number
 const WORDS := {"officer": "Officers", "warrant": "Warrant officers", "sergeant": "Sergeants", "corporal": "Corporals"}
 ## What they do for the men they lead in a fight (command.gd).
-const DOES := {"officer": "Shout an order of their own", "warrant": "Get everyone back up", "sergeant": "Give one man another action", "corporal": "Steady the men near them"}
+const DOES := {"officer": "Order: once per battle", "warrant": "Order: squad back up", "sergeant": "Order: +1 action, 1 soldier", "corporal": "+5 aim, 4 tiles"}
 
 var _col: VBoxContainer
 
@@ -50,7 +50,15 @@ func refresh() -> void:
 	_officers()
 	for rank in RankRules.SEATS:
 		_rank(rank)
-	_col.add_child(UITheme.label("Fights, wins and kills earn a man his next rank. If every seat is taken he waits for one. Privates and lance corporals have no limit.", 15, UITheme.MUTED, true))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 28)
+	_col.add_child(foot)
+	for e in [["Promoted by", "battles, wins, kills"], ["No free seat", "waiting line"], ["No limit", "privates, lance corporals"]]:
+		var stat := HBoxContainer.new()
+		stat.add_theme_constant_override("separation", 6)
+		foot.add_child(stat)
+		stat.add_child(UITheme.label("%s:" % e[0], 15, UITheme.MUTED))
+		stat.add_child(UITheme.label(e[1], 15, UITheme.TEXT))
 	_shrink()
 
 
@@ -94,7 +102,7 @@ func _officers() -> void:
 		row.add_child(b)
 	else:
 		var need := Officers.short_of_next()
-		var l := UITheme.label("One for every %d soldiers.\n%d more for the next one." % [RankRules.MEN_PER_OFFICER, need], 15, UITheme.MUTED)
+		var l := UITheme.label("1 per %d soldiers\nNext: %d more soldiers" % [RankRules.MEN_PER_OFFICER, need], 15, UITheme.MUTED)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(l)
@@ -126,7 +134,7 @@ func _rank(rank: String) -> void:
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.add_child(t)
 	elif RankRules.room(rank) <= 0:
-		row.tooltip_text = "Every seat is taken."
+		row.tooltip_text = "Seats: full"
 
 
 ## The frame of a row: badge, name, how many, what they can lead. Returns the
@@ -179,7 +187,7 @@ func _seat(t: Dictionary, open := false) -> Control:
 		for st in ["normal", "disabled", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, sb)
 		if open:
-			b.tooltip_text = "Pick an officer for this post"
+			b.tooltip_text = "Recruit an officer"
 			b.pressed.connect(func(): recruit.emit())
 			var hold := CenterContainer.new()
 			hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -191,13 +199,13 @@ func _seat(t: Dictionary, open := false) -> Control:
 	var plain := UITheme.box(Color(UITheme.BLUE_DEEP, 0.4), Color(UITheme.BLUE, 0.7), 8, 2)
 	b.add_theme_stylebox_override("normal", plain)
 	var had := RankRules.seat_of(t) != String(t.rank)
-	var what := String(Ranks.info(String(t.rank)).n).to_lower()
+	var what := "%s %s" % [Ranks.info(String(t.rank)).n, t.name]
 	if had:
-		what += " for now, his seat is kept"
+		what += " (seat kept)"
 	elif RankRules.is_officer(t):
-		what += ". %s: %s" % [Officers.info(Officers.style(t)).name, Officers.ship_words(t)]
+		what += "\n%s officer\n%s" % [Officers.info(Officers.style(t)).name, Officers.ship_words(t)]
 	var gone := not RankRules.men().any(func(m): return is_same(m, t))
-	b.tooltip_text = "%s, %s. %s" % [t.name, what, "He isn't with us right now, his seat is kept." if gone else "Click to see his detachment."]
+	b.tooltip_text = "%s\n%s" % [what, "Status: away, seat kept" if gone else "Click: show detachment"]
 	b.pressed.connect(func(): picked.emit(t))
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -17,8 +17,8 @@ const RADAR := 168.0                  # across
 const RADAR_MID := Vector2(1500, 1150)   # the map point in the middle of it
 const RADAR_REACH := 1500.0           # map units from there to its rim
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
-const FLANK_TIP := "Go round behind whoever she's shooting at. Side hits do 25% more, stern hits 50% more. Works best while another ship keeps her busy. Alt and right-click an enemy does the same."
-const SWEEP_TIP := "Click where to. They head there, and stop to fight whatever comes into reach. Ctrl and right-click does the same."
+const FLANK_TIP := "Circles behind the target. Side hits: +25% damage. Stern hits: +50%. Shortcut: Alt + right-click an enemy."
+const SWEEP_TIP := "Moves to a point and fights on the way. Shortcut: Ctrl + right-click."
 const FORMATION_ICONS := {"line": "move", "wedge": "formation", "column": "retreat", "wall": "shields", "ring": "station"}
 
 var view: Node3D                      # the space view
@@ -170,19 +170,19 @@ func _build_switches() -> void:
 	_switches.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_switches)
 	_speed_btn = _switch("1x speed", _next_speed)
-	_speed_btn.tooltip_text = "Test battles and Hunker's lesson only: run this fight faster than the war's clock."
+	_speed_btn.tooltip_text = "Test speed (test battles only)"
 	_prize_btn = _switch("Prizes", func():
 		Game.eco.prize_fire = not Game.eco.get("prize_fire", false)
 		_show_prizes()
-		view._toast("Taking prizes: your gunners cripple their big ships so you can board them. Finishing each one takes longer." if Game.eco.prize_fire else "Shooting to kill: about 4 in 10 of their big ships still end up adrift."))
-	_prize_btn.tooltip_text = "Standing order for every battle, also while you're away.\nOn: your ships shoot to cripple frigates and capital ships. Nine in ten are left adrift to board after a win, but below 30% hull your guns do 30% less damage to them.\nOff: shoot to kill. About four in ten still end up adrift."
+		view._toast("Prizes: on. Big enemy ships get disabled for boarding. Kills take longer." if Game.eco.prize_fire else "Prizes: off. About 40% of big enemy ships still end up adrift."))
+	_prize_btn.tooltip_text = "Applies to every battle, also when away.\nOn: 90% of big enemy ships left adrift, -30% damage to them below 30% hull.\nOff: about 40% left adrift, full damage."
 	_auto_btn = _switch("Auto", func():
 		var b: Dictionary = Game.battles.get(view.key, {})
 		if not b.is_empty():
 			b.auto = not b.get("auto", true)
 			UITheme.call_to(_auto_btn, b.auto)
-			view._toast("Your captains run the fight. Your own orders still stand." if b.auto else "Hands-on: movements, targets and abilities are yours."))
-	_auto_btn.tooltip_text = "On: your captains move the ships, pick targets and fire abilities. Your own orders still stand.\nOff: you do all that; ships still shoot whatever is in range.\n(While you're away your captains always take over.)"
+			view._toast("Auto: on. Your own orders have priority." if b.auto else "Auto: off. You control moves, targets, abilities."))
+	_auto_btn.tooltip_text = "On: captains move, pick targets and use abilities.\nOff: you do. Ships still fire at anything in range.\nAlways on when you're away."
 
 
 func _switch(text: String, on: Callable) -> Button:
@@ -253,9 +253,9 @@ func _build_deck() -> void:
 		var i := SC.AUTO_BUDGETS.find(Game.space.auto_budget())
 		Game.eco.sq_budget = SC.AUTO_BUDGETS[(i + 1) % SC.AUTO_BUDGETS.size()]
 		Game.queue_save()
-		view._toast("Your captains may spend up to %d supplies on squadrons in a battle." % Game.space.auto_budget()))
+		view._toast("Squadron budget (auto): %d supplies per battle" % Game.space.auto_budget()))
 	_budget_btn.add_theme_font_size_override("font_size", 14)
-	_budget_btn.tooltip_text = "How many supplies Auto (and your captains while you're away) may spend on squadrons and new craft in one battle. Click to change it: 0, 30, 60 or 120. What you order by hand is up to you."
+	_budget_btn.tooltip_text = "Supplies Auto can spend on squadrons per battle. Click: 0, 30, 60, 120. Your own orders don't count."
 	col.add_child(_budget_btn)
 
 
@@ -277,7 +277,7 @@ func _build_radar() -> void:
 	_radar.offset_right = -EDGE
 	_radar.offset_top = -100 - RADAR
 	_radar.offset_bottom = -100
-	_radar.tooltip_text = "Click to look somewhere."
+	_radar.tooltip_text = "Click: move camera"
 	_radar.draw.connect(_draw_radar)
 	_radar.gui_input.connect(_radar_input)
 	add_child(_radar)
@@ -293,13 +293,13 @@ func _build_radar() -> void:
 	cams.offset_bottom = -100 - RADAR * 0.5 + 63
 	cams.add_theme_constant_override("separation", 6)
 	add_child(cams)
-	var film := IconButton.new("film", "Film: the camera follows the action on its own (C)", 38)
+	var film := IconButton.new("film", "Cinematic camera (C)", 38)
 	film.pressed.connect(func(): view._toggle_film())
 	cams.add_child(film)
-	orbit_btn = IconButton.new("follow", "Circle the ship you picked (F)", 38)
+	orbit_btn = IconButton.new("follow", "Orbit selected ship (F)", 38)
 	orbit_btn.pressed.connect(func(): view._toggle_follow())
 	cams.add_child(orbit_btn)
-	var start := IconButton.new("overview", "Back behind your fleet (Home)", 38)
+	var start := IconButton.new("overview", "Back to your fleet (Home)", 38)
 	start.pressed.connect(func(): view._look_from_start())
 	cams.add_child(start)
 	# The war's clock (v0.48): the battle only moves while it runs.
@@ -350,7 +350,7 @@ func open(b: Dictionary) -> void:
 		var ti: Dictionary = DefenceTiers.info(tier)
 		_tier.text = String(ti.name)
 		_tier.add_theme_color_override("font_color", ti.col)
-		_tier.tooltip_text = "%s\nAt normal speed a fight like this takes %s." % [ti.about, ti.length]
+		_tier.tooltip_text = "%s\nBattle length at normal speed: %s" % [ti.about, ti.length]
 	_goal_box.show()
 	_switches.show()
 	_speed_btn.visible = b.get("test", false) or b.get("tutorial", false)
@@ -364,7 +364,7 @@ func open(b: Dictionary) -> void:
 	var adm := Admirals.by_id(String(b.get("admiral", "")))
 	if not adm.is_empty() and not adm.droid and not b.get("threat_heard", false):
 		b.threat_heard = true
-		say("%s, on an open channel" % String(adm.name), String(adm.taunt))
+		say("%s, open channel" % String(adm.name), String(adm.taunt))
 
 
 ## The defence planner for one of your worlds.
@@ -373,7 +373,7 @@ func open_plan(world: String) -> void:
 	_what.text = "Defence plan"
 	_where.text = world
 	_tier.hide()
-	_clock.text = "Your ships wait like this when the enemy comes."
+	_clock.text = "Starting positions"
 	_clock.tooltip_text = ""
 	_goal_box.hide()
 	_switches.hide()
@@ -445,18 +445,18 @@ func deck_open() -> bool:
 
 
 func _update_head(b: Dictionary) -> void:
-	_what.text = "Space battle, stage 1 of 3" if b.kind == "siege" else "Defending" if b.kind == "defence" else "Pirate raid" if b.kind == "pirate" else "Test battle, nothing is kept" if b.get("test", false) else "Space battle"
+	_what.text = "Space battle, stage 1 of 3" if b.kind == "siege" else "Defending" if b.kind == "defence" else "Pirate raid" if b.kind == "pirate" else "Test battle: nothing is saved" if b.get("test", false) else "Space battle"
 	if String(b.get("lesson", "")) == "platform":
 		_what.text = "Their gun platform"
 	_clock.text = Game.space.left_text(b)
 	if Game.space.hurried(b):
 		_clock.text += ", speeding up"
-	_clock.tooltip_text = "Space battles are over in a quarter of an hour at most. One that runs long speeds up by itself."
+	_clock.tooltip_text = "Time limit: 15 minutes. Long battles speed up automatically."
 	if b.get("tutorial", false):
 		# Hunker's sped-up clock: show what it means on yours.
 		var left := Prologue.SPACE_TARGET - float(b.get("tut_real", 0.0))
-		_what.text = "Holding the line" if String(b.get("lesson", "")) == "defence" else "First space battle"
-		_clock.text = "About %d min left" % int(ceil(left / 60.0)) if left > 45.0 else "Nearly done"
+		_what.text = "Defence" if String(b.get("lesson", "")) == "defence" else "First space battle"
+		_clock.text = "Time left: %d min" % int(ceil(left / 60.0)) if left > 45.0 else "Ending soon"
 		_speed_btn.text = "%dx speed" % int(round(float(b.speed)))
 
 
@@ -464,15 +464,15 @@ func _update_hint(b: Dictionary) -> void:
 	var t := ""
 	var fu: Dictionary = Game.space.unit_by_id(b, view._follow) if view._follow != -1 else {}
 	if view._pick_move:
-		t = "%s Shift adds a stop, Esc cancels." % ("Click where to. They fight on the way." if view._pick_sweep else "Click where she should go.")
+		t = "%s Shift: add stop. Esc: cancel." % ("Click a destination. Ships fight on the way." if view._pick_sweep else "Click a destination")
 	elif not fu.is_empty():
-		t = "Circling %s. F to stop." % fu.name
+		t = "Orbiting %s. F: stop" % fu.name
 	elif view.mode == "battle" and Input.is_key_pressed(KEY_CTRL) and not view._sel.is_empty():
-		t = "Right-click: fight on the way there. Ctrl and a number: make them that group."
+		t = "Right-click: attack move. Ctrl + number: save group."
 	elif view.mode == "battle" and Input.is_key_pressed(KEY_SHIFT):
-		t = "Right-click: add a stop. Shift and a number: pick that group."
+		t = "Right-click: add stop. Shift + number: select group."
 	elif _hint_t > 0.0:
-		t = "Right-click to move or attack. Hold it to look round. Shift for routes and groups." if view.mode == "battle" else "Drag your ships where they should wait. Hold the right button to look round."
+		t = "Right-click: move or attack. Hold: look around. Shift: routes and groups." if view.mode == "battle" else "Drag ships into position. Hold right button: look around."
 	_hint.visible = t != ""
 	if t == "":
 		return
@@ -491,7 +491,7 @@ func _update_call(b: Dictionary) -> void:
 	_call.visible = on
 	if on:
 		var left: float = maxf(0.0, float(b.call.until) - float(b.last)) / maxf(1.0, Game.space.pace_of(b))
-		_call.text = "Hunker needs a call   %d:%02d" % [int(left) / 60, int(left) % 60]
+		_call.text = "Decision needed   %d:%02d" % [int(left) / 60, int(left) % 60]
 		_call.modulate.a = 0.8 + 0.2 * sin(_time * 5.0)
 
 
@@ -637,20 +637,20 @@ func _goal_list(b: Dictionary) -> Array:
 		for u in b.units:
 			if u.kind == "platform" and u.side != Game.REPUBLIC:
 				var left: float = maxf(0.0, u.hull + u.shield) / maxf(1.0, u.max_hull + u.max_shield)
-				out.append({"kind": "platform", "icon": "flagship", "title": "Knock out their gun platform", "done": u.hull <= 0.0, "bar": left,
-					"note": "%d%%" % ceili(left * 100.0), "col": UITheme.ACCENT, "tip": "It can't run and it can't call for help."})
+				out.append({"kind": "platform", "icon": "flagship", "title": "Destroy gun platform", "done": u.hull <= 0.0, "bar": left,
+					"note": "%d%%" % ceili(left * 100.0), "col": UITheme.ACCENT, "tip": "Can't move, no reinforcements"})
 	if goals.is_empty():
 		return out
 	var defending: bool = goals.get("attacker", "") != Game.REPUBLIC
 	var fid: int = int(goals.get("flagship", -1))
 	if fid != -1:
 		var fl: Dictionary = Game.space.unit_by_id(b, fid)
-		var row := {"kind": "flag", "icon": "flagship", "title": "Break their flagship", "done": goals.get("flag_down", false), "bar": 0.0, "note": "", "col": UITheme.ACCENT}
+		var row := {"kind": "flag", "icon": "flagship", "title": "Destroy flagship", "done": goals.get("flag_down", false), "bar": 0.0, "note": "", "col": UITheme.ACCENT}
 		if row.done:
-			row.tip = "Their flagship is out of the fight: the fleet is running."
+			row.tip = "Flagship destroyed. Enemy fleet retreating."
 		elif fl.is_empty() or fl.gone:
-			row.note = "Got away"
-			row.tip = "Their flagship got away."
+			row.note = "Escaped"
+			row.tip = "Flagship escaped"
 		else:
 			var left: float = fl.hull / maxf(1.0, fl.max_hull)
 			for h in fl.get("hps", []):
@@ -660,15 +660,15 @@ func _goal_list(b: Dictionary) -> Array:
 			row.note = "Bridge %d%%" % int(ceil(left * 100))
 			row.tip = "%s." % SC.stats(fl.kind).name
 			if fl.has("admiral"):
-				row.title = "Break %s's flagship" % String(Admirals.by_id(fl.admiral).short)
+				row.title = "Destroy flagship: %s" % String(Admirals.by_id(fl.admiral).short)
 				var adm: Dictionary = Admirals.by_id(fl.admiral)
-				row.tip = "%s, under %s." % [SC.stats(fl.kind).name, adm.name]
+				row.tip = "%s, Admiral: %s." % [SC.stats(fl.kind).name, adm.name]
 			if fl.shield > 1.0:
 				row.note = "Shields up"
-				row.tip += " Her shields are up."
+				row.tip += " Shields: up."
 			var scr: float = Game.space.screen(b, fl)
 			if scr > 0.0:
-				row.tip += " Her escorts soak up %d%% of the damage." % int(scr * 100)
+				row.tip += " Escort protection: %d%%." % int(scr * 100)
 		out.append(row)
 	if goals.has("orbit"):
 		var st: Dictionary = view._orbit_state(b)
@@ -677,39 +677,39 @@ func _goal_list(b: Dictionary) -> Array:
 		var row := {"kind": "orbit", "icon": "orbit", "bar": clampf(have / maxf(1.0, need), 0.0, 1.0), "done": false, "col": view.OURS}
 		row.note = "%d%%" % int(100.0 * have / maxf(1.0, need))
 		if not defending:
-			row.title = "Hold their orbit"
+			row.title = "Take orbit"
 			row.done = goals.get("orbit_won", false)
 			if row.done:
-				row.tip = "Orbit is ours."
+				row.tip = "Orbit: secured"
 			elif st.a_in and st.d_in:
-				row.title = "Orbit: push them out"
-				row.tip = "Both sides have ships in the zone. Push theirs out to start the clock again."
+				row.title = "Orbit: contested"
+				row.tip = "Both sides in the zone. Timer paused."
 			elif st.a_in:
-				row.title = "Holding their orbit"
-				row.tip = "We hold the zone alone. Keep it that way."
+				row.title = "Taking orbit"
+				row.tip = "Zone: ours. Keep enemies out."
 			elif st.d_in:
-				row.tip = "They hold the zone. Move ships in and push them out."
+				row.tip = "Zone: enemy. Move ships in."
 			else:
-				row.tip = "Get ships into the zone and hold it alone for %s." % Game.space.real_text(b, need)
+				row.tip = "Hold the zone for %s" % Game.space.real_text(b, need)
 		else:
-			row.title = "Keep your orbit"
+			row.title = "Defend orbit"
 			row.col = UITheme.ACCENT
 			row.bad = st.a_in
 			if st.a_in and not st.d_in:
-				row.title = "They hold your orbit"
-				row.tip = "They're in the zone alone. Get ships in there!"
+				row.title = "Orbit: enemy control"
+				row.tip = "Zone: enemy only. Move ships in."
 			elif st.a_in:
-				row.title = "Orbit: push them out"
-				row.tip = "They can't land while we're in the zone too."
+				row.title = "Orbit: contested"
+				row.tip = "Enemy landing: blocked"
 			else:
-				row.tip = "They need %s alone in the zone to land troops." % Game.space.real_text(b, need)
+				row.tip = "Enemy landing in %s (zone uncontested)" % Game.space.real_text(b, need)
 		out.append(row)
 	var sid: int = int(goals.get("shield", -1))
 	if sid != -1:
 		var sg: Dictionary = Game.space.unit_by_id(b, sid)
 		var left: float = 0.0 if sg.is_empty() else maxf(0.0, sg.hull) / maxf(1.0, sg.max_hull)
-		out.append({"kind": "shield", "icon": "planet_shield", "title": "Drop the planet's shield", "done": goals.get("shield_down", false), "bar": left, "note": "%d%%" % int(ceil(left * 100)), "col": UITheme.ACCENT,
-			"tip": "The way to the surface is open." if goals.get("shield_down", false) else "Bring the shield projector down to open the surface."})
+		out.append({"kind": "shield", "icon": "planet_shield", "title": "Disable planetary shield", "done": goals.get("shield_down", false), "bar": left, "note": "%d%%" % int(ceil(left * 100)), "col": UITheme.ACCENT,
+			"tip": "Shield down. Landing: open." if goals.get("shield_down", false) else "Target: shield projector"})
 	return out
 
 
@@ -729,7 +729,7 @@ func _draw_goals() -> void:
 	# the right.
 	if b.has("routed"):
 		var won: bool = b.routed != Game.REPUBLIC
-		_goals.draw_string(f, Vector2(0, 15), "Their ships are running" if won else "Our ships are pulling out", HORIZONTAL_ALIGNMENT_CENTER, w, 17, UITheme.GREEN if won else UITheme.ACCENT)
+		_goals.draw_string(f, Vector2(0, 15), "Enemy fleet retreating" if won else "Our fleet retreating", HORIZONTAL_ALIGNMENT_CENTER, w, 17, UITheme.GREEN if won else UITheme.ACCENT)
 	else:
 		var mine: Array = Game.space.alive(b, Game.REPUBLIC)
 		var theirs: Array = Game.space.alive(b, "enemy")
@@ -760,10 +760,10 @@ func _draw_goals() -> void:
 
 func _goals_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var tip := "Destroying every one of their ships wins it too."
+		var tip := "Or: destroy every enemy ship"
 		for r in _goal_rows:
 			if r.rect.has_point(event.position):
-				tip = r.tip + "\nClick to look at it."
+				tip = r.tip + "\nClick: show"
 		_goals.tooltip_text = tip
 		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
@@ -857,25 +857,25 @@ func _build_orders(_b: Dictionary, u: Dictionary) -> void:
 	if u.is_empty():
 		return
 	if view.mode == "battle" and SC.is_squadron(u):
-		_order("attack", "Engage", "Hunt on their own.", _tell.bind("attack"), "attack")
+		_order("attack", "Engage", "Attack freely", _tell.bind("attack"), "attack")
 		_order("sweep", "Fight there", SWEEP_TIP, func(): view.pick_spot(true), "sweep")
-		_order("hold", "Hold", "Circle here, and shoot whatever comes into range.", _tell.bind("hold"), "hold")
+		_order("hold", "Hold", "Hold position, fire at anything in range", _tell.bind("hold"), "hold")
 		if u.has("carrier"):
-			_order("escort", "Escort", "Stay with their carrier. Right-click any of your ships to escort that one.", _tell.bind("escort"), "escort")
-		_order("dock", "Hangar", "Land to repair and rearm. Lost craft are replaced for supplies.", func(): view._dock_selected(), "dock")
+			_order("escort", "Escort", "Escort the carrier. Another ship: right-click it.", _tell.bind("escort"), "escort")
+		_order("dock", "Hangar", "Land: repair and rearm. Replacing lost craft costs supplies.", func(): view._dock_selected(), "dock")
 	elif view.mode == "battle" and u.speed > 0.0:
-		_order("attack", "Engage", "Fight on her own.", _tell.bind("attack"), "attack")
+		_order("attack", "Engage", "Attack freely", _tell.bind("attack"), "attack")
 		_order("sweep", "Fight there", SWEEP_TIP, func(): view.pick_spot(true), "sweep")
 		if Flanks.turns(u):
 			_order("flank", "Get behind", FLANK_TIP, func(): view.go_round(), "flank")
-		_order("hold", "Hold", "Stop here, and shoot whatever comes into range.", _tell.bind("hold"), "hold")
+		_order("hold", "Hold", "Hold position, fire at anything in range", _tell.bind("hold"), "hold")
 		if u.get("rescue", false):
-			_order("pods", "Pods", "Scoop up drifting escape pods before the enemy does.", _tell.bind("rescue"), "rescue")
-		_order("retreat", "Retreat", "Jump out. She survives, but she's out of this fight for good.", _tell.bind("retreat"), "retreat")
+			_order("pods", "Pods", "Collect escape pods", _tell.bind("rescue"), "rescue")
+		_order("retreat", "Retreat", "Leave the battle. Can't return.", _tell.bind("retreat"), "retreat")
 	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
-	_order("coordinate", "Targets", "How she picks targets on her own. Now: %s." % String(doc.name).to_lower(), open_doctrines)
+	_order("coordinate", "Targets", "Target priority: %s" % String(doc.name).to_lower(), open_doctrines)
 	if SC.stats(u.kind).speed > 0.0 and not SC.stats(u.kind).get("fighter", false):
-		_order("formation", "Formation", "How the ships you picked line up.", open_formations)
+		_order("formation", "Formation", "Formation of selected ships", open_formations)
 
 
 func _tell(type: String) -> void:
@@ -912,7 +912,7 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 				what += ", %d of your pilots" % np
 		var home: Dictionary = Game.space.unit_by_id(b, int(u.get("carrier", -1)))
 		if not home.is_empty():
-			what += ". Flies from %s" % home.name
+			what += ". Carrier: %s" % home.name
 	elif u.has("army_id"):
 		var a: Dictionary = Game.army_by_id(u.army_id)
 		if not a.is_empty():
@@ -922,7 +922,7 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 	fleet.kind.text = "" if SC.is_squadron(u) else String(SC.stats(u.kind).name)
 	# (What she was told to do is the amber button.)
 	var prey: Dictionary = Game.space.unit_by_id(b, int(u.order.get("target", -1))) if u.order.get("flank", false) else {}
-	var o: String = ("Behind her" if Flanks.weak(prey) and Flanks.behind(u.pos, prey, Game.space.reach(u)) else "Going round behind her") if not prey.is_empty() else {"focus": "Focus fire", "move": "Moving", "sweep": "Fighting the way there", "dock": "Going back to the hangar"}.get(u.order.type, "")
+	var o: String = ("Behind target" if Flanks.weak(prey) and Flanks.behind(u.pos, prey, Game.space.reach(u)) else "Flanking") if not prey.is_empty() else {"focus": "Focus fire", "move": "Moving", "sweep": "Attack move", "dock": "Returning to hangar"}.get(u.order.type, "")
 	var more: int = u.order.get("then", []).size()
 	if more > 0:
 		o += ", %d more stop%s" % [more, "" if more == 1 else "s"]
@@ -931,23 +931,23 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 		if float(u.fx[k]) > float(b.get("last", 0.0)) and Galaxy.AB.has(k):
 			fx.append(String(Galaxy.AB[k].name))
 	if SC.is_cluster(u):
-		fx.append("%d of %d left" % [SC.pieces_left(u), int(u.pieces_max)])
+		fx.append("%d/%d left" % [SC.pieces_left(u), int(u.pieces_max)])
 	if view.mode == "battle":
 		var mods: Dictionary = u.get("fx", {})
 		if float(u.get("ion_until", 0.0)) > float(b.get("last", 0.0)):
-			fx.append("Dead in space (ion)")
+			fx.append("Disabled (ion)")
 		if u.get("no_shield", false):
 			fx.append("Shield generator down")
 		var part := Flanks.hit_part(b, u)
 		if part != Flanks.BOW:
 			var by: Dictionary = Game.space.unit_by_id(b, int(u.flanked.by))
-			fx.append("%s by a %s" % ["Hit from behind" if part == Flanks.ASTERN else "Hit in the side", String(SC.stats(by.kind).name).to_lower() if not by.is_empty() else "droid ship"])
+			fx.append("%s by a %s" % ["Hit from behind" if part == Flanks.ASTERN else "Flanked: side", String(SC.stats(by.kind).name).to_lower() if not by.is_empty() else "droid ship"])
 		if u.get("in_rock", false) and SC.is_big(u.kind):
-			fx.append("In asteroids, deflectors holding" if mods.has("rock_safe") else "In asteroids: slow, taking damage")
+			fx.append("Asteroids: no damage (deflectors)" if mods.has("rock_safe") else "Asteroids: slow, hull damage")
 		if u.get("in_neb", false):
-			fx.append("In a nebula, sensors holding" if mods.has("neb_safe") else "In a nebula: short range, no shields")
+			fx.append("Nebula: no penalty (sensors)" if mods.has("neb_safe") else "Nebula: short range, no shield recharge")
 	if u.get("relay", false):
-		fx.append("+%d%% damage for our side while she lives" % int(Orbitals.RELAY_BONUS * 100))
+		fx.append("Fleet bonus while alive: +%d%% damage" % int(Orbitals.RELAY_BONUS * 100))
 	fleet.doing.text = ". ".join(fx)
 	for l in [fleet.what, fleet.doing]:
 		l.visible = l.text != ""
@@ -1012,7 +1012,7 @@ func _abilities(b: Dictionary) -> Array:
 		var cool: float = 0.0 if gp.ready > 0 or not gp.unlocked else clampf(gp.wait / float(ab.cd), 0.0, 1.0)
 		out.append({"id": ab.id, "icon": ab.icon, "locked": not gp.unlocked, "count": gp.ready, "active": gp.active,
 			"disabled": not gp.unlocked or gp.ready == 0, "cooldown": cool, "cooldown_text": view._short_time(gp.wait) if cool > 0.0 else "",
-			"tip": "%s\n%s\n%s" % [ab.name, ab.about, ("Ready again after %s." % Game.space.real_text(b, float(ab.cd))) if gp.unlocked else "Unlocks when the ship is %s." % String(Game.REP_NAMES[ab.lvl]).to_lower()]})
+			"tip": "%s\n%s\n%s" % [ab.name, ab.about, ("Cooldown: %s" % Game.space.real_text(b, float(ab.cd))) if gp.unlocked else "Unlocks at: %s" % String(Game.REP_NAMES[ab.lvl]).to_lower()]})
 	return out
 
 
@@ -1074,7 +1074,7 @@ func open_doctrines() -> void:
 	for k in Galaxy.DOCTRINES:
 		var d: Dictionary = Galaxy.DOCTRINES[k]
 		items.append({"id": k, "icon": d.icon, "name": d.name, "about": d.about})
-	_open_popup("How she picks targets", items, func(d: String): view._set_doctrine(d), u.get("doctrine", "nearest"))
+	_open_popup("Target priority", items, func(d: String): view._set_doctrine(d), u.get("doctrine", "nearest"))
 
 
 func open_formations() -> void:
@@ -1124,12 +1124,12 @@ func _update_deck(b: Dictionary, u: Dictionary) -> void:
 		bt.disabled = why != ""
 		bt.modulate = Color(1, 1, 1, 0.75) if why != "" else Color.WHITE
 		bt.caption = "Locked" if locked else "Free" if free else str(int(sq.supplies))
-		var tip := "%s, %s\n%s\n%d craft, %s, on the deck for %s" % [st.name, String(sq.role).to_lower(), sq.about, int(st.craft),
-			"on loan for this battle" if b.get("loan", false) else "free in test battles" if free else "%d supplies" % int(sq.supplies), Game.space.real_text(b, float(sq.prep) / float(h.get("rate", 1.0)))]
+		var tip := "%s, %s\n%s\nCraft: %d. Cost: %s. Ready in: %s" % [st.name, String(sq.role).to_lower(), sq.about, int(st.craft),
+			"free (this battle)" if b.get("loan", false) else "free (test battle)" if free else "%d supplies" % int(sq.supplies), Game.space.real_text(b, float(sq.prep) / float(h.get("rate", 1.0)))]
 		if why != "":
 			tip += "\n" + why
 		bt.tooltip_text = tip
-	_budget_btn.text = "Auto may spend %d supplies" % Game.space.auto_budget()
+	_budget_btn.text = "Auto budget: %d supplies" % Game.space.auto_budget()
 	_deck.queue_redraw()
 	_deck_pane.reset_size()
 
@@ -1146,7 +1146,7 @@ func _ready_squadron(kind: String) -> void:
 		return
 	Sfx.play("ui_confirm")
 	var prep: float = float(u.hangar.queue[-1].prep)
-	view._toast("%s: readying %s. On the deck for %s." % [u.name, SC._a(SC.stats(kind).name), Game.space.real_text(b, prep)])
+	view._toast("%s: preparing %s, ready in %s" % [u.name, SC._a(SC.stats(kind).name), Game.space.real_text(b, prep)])
 
 
 ## The carrier's bays, one row each: a squadron that's out (with its craft),
@@ -1195,9 +1195,9 @@ func _draw_deck() -> void:
 				var sq: Dictionary = it.u
 				col = UITheme.TEXT
 				head = String(sq.name).get_slice(" ", 0)
-				sub = {"dock": "Coming home", "escort": "Escorting", "move": "Moving", "hold": "Holding", "focus": "Attack run"}.get(sq.order.get("type", ""), "Engaging")
+				sub = {"dock": "Returning", "escort": "Escorting", "move": "Moving", "hold": "Holding", "focus": "Attack run"}.get(sq.order.get("type", ""), "Engaging")
 				marks = [SC.craft_left(sq), int(sq.craft_max)]
-				say_tip = "%s: %d of %d craft. Click to pick it, right-click to call it back to the hangar." % [sq.name, marks[0], marks[1]]
+				say_tip = "%s: %d of %d craft. Click: select. Right-click: recall." % [sq.name, marks[0], marks[1]]
 			"deck":
 				var e: Dictionary = it.e
 				var nm := String(e.get("name", "")).get_slice(" ", 0)
@@ -1206,14 +1206,14 @@ func _draw_deck() -> void:
 				if float(e.left) <= 0.0:
 					amber = true
 					sub = "Click to launch"
-					say_tip = "Ready on the deck. It launches when the enemy closes in, or when you click."
+					say_tip = "Ready. Launches on contact or on click."
 				elif int(it.i) == 0:
 					frac = 1.0 - float(e.left) / maxf(1.0, float(e.prep))
 					sub = "%s %s" % ["Rearming," if e.get("rearm", false) else "Ready in", view._short_time(float(e.left))]
-					say_tip = "The deck crews are working on it. Right-click to stand it down (supplies back)."
+					say_tip = "In preparation. Right-click: cancel (refund)."
 				else:
 					sub = "Waiting"
-					say_tip = "Next in line. Right-click to stand it down (supplies back)."
+					say_tip = "Queued. Right-click: cancel (refund)."
 		if hot:
 			tip = say_tip
 		if amber:
@@ -1255,7 +1255,7 @@ func _deck_input(event: InputEvent) -> void:
 				Sfx.play("ui_click")
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				sq.order = {"type": "dock", "player": true}
-				view._toast("%s called back to the hangar." % sq.name)
+				view._toast("Recalled: %s" % sq.name)
 				Sfx.play("ui_confirm")
 		elif it.type == "deck":
 			var e: Dictionary = it.e
@@ -1264,7 +1264,7 @@ func _deck_input(event: InputEvent) -> void:
 				Sfx.play("ui_confirm")
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				var back: int = Game.space.cancel_squadron(b, u, int(it.i))
-				view._toast("Stood down.%s" % ((" +%d supplies back." % back) if back > 0 else ""))
+				view._toast("Cancelled.%s" % ((" Refund: %d supplies." % back) if back > 0 else ""))
 				Sfx.play("ui_back")
 		return
 
@@ -1294,17 +1294,17 @@ func refresh_plan() -> void:
 		row.add_child(fb)
 	_plan_text("%s. %s" % [f.name, f.about], UITheme.TEXT)
 	if not units.any(func(u): return u.has("army_id")):
-		_plan_text("No ships in orbit. Park ships here and they'll defend the world.", UITheme.GOLD)
+		_plan_text("Defenders: none. Ships parked in orbit defend the world.", UITheme.GOLD)
 	if batteries > 0:
-		_plan_text("%d orbital batter%s." % [batteries, "y" if batteries == 1 else "ies"])
+		_plan_text("Orbital batteries: %d" % batteries)
 	var ready: Array = Game.orbitals(pid).filter(func(o): return Game.orbital_ready(o))
 	if not ready.is_empty():
-		_plan_text("In orbit: %s. They fight on their own." % Orbitals.describe(ready, {}))
+		_plan_text("In orbit: %s. Automatic." % Orbitals.describe(ready, {}))
 	var terr: Array = view._preview.get("terrain", [])
 	if not terr.is_empty():
-		_plan_text("%s. %s" % [SpaceTerrain.describe(terr), "Keep big ships out of the rocks unless they carry deflectors." if terr.any(func(z): return z.kind == "asteroids")
-			else "A ship in it is hard to see, but shoots less far and gets no shields back."])
-	_plan_text("Pick a ship to choose what she shoots first.")
+		_plan_text("%s. %s" % [SpaceTerrain.describe(terr), "Big ships: avoid without deflectors" if terr.any(func(z): return z.kind == "asteroids")
+			else "Ships inside: hidden, shorter range, no shield recharge"])
+	_plan_text("Select a ship to set its target priority")
 	_plan_pane.reset_size()
 
 
@@ -1420,4 +1420,4 @@ func show_result(card: Dictionary) -> void:
 	if card.won and view._tutorial_key != "" and view._tutorial_key == view.key and not Game.cast_dead("hunker"):
 		card = card.merged({"say": tips.last_word(), "who": "hunker"}, true)
 	tips.hide()
-	_result.open(card, "Back to the holotable", func(): view.close())
+	_result.open(card, "Back to holotable", func(): view.close())

@@ -18,26 +18,26 @@ extends RefCounted
 
 const TIERS := {
 	"loose": {"name": "Loose defences", "short": "Loose", "col": Color("6fd18b"),
-		"about": "Thinly guarded: often one frigate and some small fry, rarely a capital ship.",
+		"about": "Expect: 1 frigate, small ships",
 		"hold": 2700.0, "length": "a few minutes"},
 	"medium": {"name": "Medium defences", "short": "Medium", "col": Color("e9b824"),
-		"about": "A capital ship or two, usually a frigate, and some small fry.",
+		"about": "Expect: 1 to 2 capital ships, 1 frigate, small ships",
 		"hold": 4500.0, "length": "about 5 minutes"},
 	"heavy": {"name": "Heavy defences", "short": "Heavy", "col": Color("ff5a4a"),
-		"about": "A fortress fleet: three or four capital ships around a flagship, a planetary shield and reinforcements on call.",
+		"about": "Expect: flagship, 3 to 4 capital ships, planetary shield, reinforcements",
 		"hold": 7200.0, "length": "5 to 10 minutes"},
 }
 
 ## Why a world is at its tier (shown once you have the intel).
 const REASONS := {
-	"captured": "Recently captured: they haven't dug in yet.",
-	"drawn_away": "Their fleet was drawn away to prepare an offensive.",
-	"thin": "Still being fortified: most of its fleet hasn't arrived.",
-	"frontier": "A frontier post: the Separatists haven't dug in this close to your lines yet.",
-	"far": "Far from the Separatist core: slow to stock up.",
-	"building": "In the middle of building up its defences.",
-	"core": "A Separatist core world: they will not give it up easily.",
-	"fortress": "One of Count Dooku's fortress worlds.",
+	"captured": "Recently captured",
+	"drawn_away": "Fleet moved to an offensive",
+	"thin": "Still being fortified",
+	"frontier": "Frontier post near your lines",
+	"far": "Far from the Separatist core",
+	"building": "Defences under construction",
+	"core": "Separatist core world",
+	"fortress": "Dooku fortress world",
 }
 
 ## Ship pools per class. Capitals: Providence carriers (and the big flagships

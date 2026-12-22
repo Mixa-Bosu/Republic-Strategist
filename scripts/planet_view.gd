@@ -13,29 +13,29 @@ signal import_requested
 
 const TABS := [["surface", "Surface", "planet"], ["orbit", "Orbit", "shield"], ["patrol", "Patrol", "patrol"], ["ships", "Ships", "ship"]]
 const TAB_HELP := {
-	"surface": "What's built on the ground: docks, infirmaries, factories, research.",
-	"orbit": "What guards the sky: satellites, mines and gun platforms that fight in the space battle when this world is attacked.",
-	"patrol": "One detachment can patrol a world you hold: it keeps order, wins the people over and is first to fight if the droids land. Military Police are best at it.",
-	"ships": "Your ships over this world, and who's aboard.",
+	"surface": "Docks, infirmaries, factories, research",
+	"orbit": "Satellites, mines, gun platforms",
+	"patrol": "Patrol: 1 detachment. Keeps order, first to fight. Best: Military Police",
+	"ships": "Ships in orbit and their crews",
 }
 const ICON := {"dock": "helmet", "infirmary": "med", "factory": "wrench", "ioncannon": "bolt", "lab": "flask",
 	"sat": "comm", "mines": "bomb", "ionmines": "jam", "platform": "target", "comsat": "broad"}
 ## What each thing does, in one line. (The long version is its tooltip.)
 const SHORT := {
-	"dock": "Clones from your tracker land here, one every 3 turns.",
-	"infirmary": "Heals 3 wounded men at a time.",
-	"factory": "Builds bigger ships, and ARC-170s once you've unlocked them.",
-	"ioncannon": "Stuns an attacking warship every four minutes.",
-	"lab": "Vale's research runs 25% faster.",
-	"sat": "Three satellites that shoot down fighters.",
-	"mines": "Six laser mines across the approach.",
-	"ionmines": "Four mines that strip shields.",
-	"platform": "Heavy guns that hold off frigates and up.",
-	"comsat": "Your ships here do 15% more damage.",
-	"shuttle": "Small, fast and hard to spot. Good for scouting.",
-	"dropship": "Carries 16. Picks up escape pods in battle.",
-	"venator": "Carries 40, heavy guns, room for three fighter squadrons.",
-	"command": "The toughest hull. Sharpens the whole fleet's aim.",
+	"dock": "Tracker clones: 1 every 3 turns",
+	"infirmary": "Heals: 3 soldiers at a time",
+	"factory": "Builds: big ships, ARC-170s (if unlocked)",
+	"ioncannon": "Stuns 1 warship every 4 minutes",
+	"lab": "Research speed: +25%",
+	"sat": "3 satellites, anti-fighter",
+	"mines": "6 laser mines",
+	"ionmines": "4 mines, anti-shield",
+	"platform": "Heavy guns, anti-frigate and up",
+	"comsat": "Ships here: +15% damage",
+	"shuttle": "Small, fast, hard to detect",
+	"dropship": "Berths: 16. Collects escape pods",
+	"venator": "Berths: 40. Heavy guns, 3 fighter squadrons",
+	"command": "Best hull. Fleet aim bonus",
 }
 const LEFT := 300.0
 const RIGHT := 330.0
@@ -144,7 +144,7 @@ func _ready() -> void:
 	foot.offset_bottom = -22
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(foot)
-	foot.add_child(UITheme.key_button("Esc", "Back to the holotable", close))
+	foot.add_child(UITheme.key_button("Esc", "Back to holotable", close))
 	_sync = UITheme.icon_button("person", "Sync tracker", func(): import_requested.emit())
 	_sync.custom_minimum_size = Vector2(0, 44)
 	foot.add_child(_sync)
@@ -337,7 +337,7 @@ func _build_why() -> Array:
 
 func _facts_list() -> Array:
 	var p: Dictionary = Game.planets[planet_id]
-	return [["map", String(p.get("region", ""))], ["credit", "+%d every 3 turns" % Game.income_of_world(p)], ["person", String(Game.econ.rep_name(p))]]
+	return [["map", String(p.get("region", ""))], ["credit", "+%d per 3 turns" % Game.income_of_world(p)], ["person", String(Game.econ.rep_name(p))]]
 
 
 func _fill_facts() -> void:
@@ -371,51 +371,51 @@ func _rows() -> Array:
 					continue
 				out.append(_pad_row(s, i))
 			if shut > 0:
-				out.append({"icon": "lock", "name": "%d more pad%s, still locked" % [shut, "" if shut == 1 else "s"], "note": true})
+				out.append({"icon": "lock", "name": "Locked pads: %d" % shut, "note": true})
 		"orbit":
 			var orbs := _orbitals()
 			for i in orbs.size():
 				var o: Dictionary = orbs[i]
 				if o.is_empty():
-					out.append({"icon": "plus", "name": "Free slot", "sub": "Pick what guards it", "on": i == _orbit, "i": i, "free": true})
+					out.append({"icon": "plus", "name": "Free slot", "sub": "Pick a defence", "on": i == _orbit, "i": i, "free": true})
 					continue
 				var ready: bool = Game.orbital_ready(o)
 				var hull := roundi(float(o.get("hull", 1.0)) * 100.0)
 				out.append({"icon": ICON.get(o.kind, "target"), "name": String(Orbitals.info(o.kind).name), "on": i == _orbit, "i": i,
-					"sub": "Ready, hull %d%%" % hull if ready else "In service in %s" % _turns(Game.orbital_seconds_left(o)),
+					"sub": "Hull: %d%%" % hull if ready else "In service in %s" % _turns(Game.orbital_seconds_left(o)),
 					"bar": hull if ready and hull < 100 else -1, "warn": false})
 			for k in _sky():
 				out.append({"icon": "rock" if k.kind == "asteroids" else "cloud", "name": k.name, "note": true})
 			if orbs.is_empty():
-				out.append({"icon": "lock", "name": "Only a world you hold has orbit slots", "note": true})
+				out.append({"icon": "lock", "name": "Orbit slots: need to hold this world", "note": true})
 		"patrol":
 			var pat := Game.patrol_of(planet_id)
 			if pat.is_empty():
-				out.append({"icon": "patrol", "name": "No patrol", "sub": "Pick who goes" if _can_patrol() else "Only a world you hold", "on": true, "i": 0, "free": true})
+				out.append({"icon": "patrol", "name": "No patrol", "sub": "Pick a detachment" if _can_patrol() else "Not your world", "on": true, "i": 0, "free": true})
 			else:
-				out.append({"icon": "patrol", "name": String(pat.squad.name), "sub": "%s, %d turns out" % [TeamStats.soldiers(pat.squad), int(p.get("patrol_turns", 0))], "on": true, "i": 0})
-				out.append({"icon": "eye", "name": "Stops trouble %d%% of the time" % roundi(Game.patrol_catch(pat.squad) * 100.0), "note": true})
-				out.append({"icon": "person", "name": "People like us more every %d turns" % maxi(2, Game.PATROL_REP_EVERY - 2 * Game.patrol_mps(pat.squad)), "note": true})
+				out.append({"icon": "patrol", "name": String(pat.squad.name), "sub": "%s, on patrol: %d turns" % [TeamStats.soldiers(pat.squad), int(p.get("patrol_turns", 0))], "on": true, "i": 0})
+				out.append({"icon": "eye", "name": "Trouble stopped: %d%%" % roundi(Game.patrol_catch(pat.squad) * 100.0), "note": true})
+				out.append({"icon": "person", "name": "Reputation: +1 every %d turns" % maxi(2, Game.PATROL_REP_EVERY - 2 * Game.patrol_mps(pat.squad)), "note": true})
 		"ships":
 			for a in Game.armies_at(planet_id, Game.REPUBLIC):
 				var cap := Game.ship_capacity(a)
 				out.append({"icon": "ship" if a.has("ship") else "helmet", "name": String(a.name), "on": int(a.id) == _ship, "i": int(a.id),
-					"sub": ("%d of %d aboard" % [Game.army_size(a), cap]) if cap < 999 else "%d men" % Game.army_size(a)})
+					"sub": ("Aboard: %d/%d" % [Game.army_size(a), cap]) if cap < 999 else "%d men" % Game.army_size(a)})
 			var n := Game.fighters_at(planet_id)
 			if n > 0:
-				out.append({"icon": "fighter", "name": "%d ARC-170%s from the factory" % [n, "" if n == 1 else "s"], "note": true})
+				out.append({"icon": "fighter", "name": "ARC-170s: %d" % n, "note": true})
 			if out.is_empty():
-				out.append({"icon": "ship", "name": "No ship of yours is here", "note": true})
+				out.append({"icon": "ship", "name": "No ships here", "note": true})
 	return out
 
 
 func _pad_row(s: Dictionary, i: int) -> Dictionary:
-	var row := {"i": i, "on": i == _slot, "icon": ICON.get(s.kind, "plus"), "name": "Free pad", "sub": "Pick what to build", "free": s.kind == ""}
+	var row := {"i": i, "on": i == _slot, "icon": ICON.get(s.kind, "plus"), "name": "Free pad", "sub": "Empty", "free": s.kind == ""}
 	if s.kind == "":
 		return row
 	row.name = String(Game.BUILDINGS[s.kind].name)
 	if s.get("broken", false):
-		row.sub = "Broken, needs a rebuild"
+		row.sub = "Broken down"
 		row["warn"] = true
 		return row
 	var cond := float(s.get("cond", 100.0))
@@ -423,22 +423,22 @@ func _pad_row(s: Dictionary, i: int) -> Dictionary:
 		row["bar"] = roundi(cond)
 	match s.kind:
 		"dock":
-			row.sub = "%s lands in %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Waiting for men"
+			row.sub = "%s: %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Incoming: none"
 		"infirmary":
-			row.sub = "%d of %d beds taken" % [Game.infirmary_patients(s).size(), Game.infirmary_beds(s)]
+			row.sub = "Beds: %d/%d" % [Game.infirmary_patients(s).size(), Game.infirmary_beds(s)]
 			var n := Game.wounded_at(planet_id).size()
 			if n > 0 and Game.infirmary_patients(s).size() < Game.infirmary_beds(s):
-				row.sub = "%d wounded waiting" % n
+				row.sub = "Waiting: %d wounded" % n
 				row["warn"] = true
 		"factory":
 			var job: Dictionary = s.get("job", {})
 			row.sub = "%s in %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())] if not job.is_empty() \
-				else ("%d of %d ARC-170s built" % [int(s.get("built", 0)), Game.FACTORY_MAX] if Game.lab.flies("arc170") else "No ARC-170 plans yet")
+				else ("ARC-170s: %d/%d" % [int(s.get("built", 0)), Game.FACTORY_MAX] if Game.lab.flies("arc170") else "Locked: ARC-170 plans")
 		"lab":
 			var act: Dictionary = Game.lab.active()
-			row.sub = "No project running" if act.is_empty() else String(Research.NODES[act.id].name)
+			row.sub = "Project: none" if act.is_empty() else String(Research.NODES[act.id].name)
 		"ioncannon":
-			row.sub = "Covers the whole sky"
+			row.sub = "Covers the whole orbit"
 	return row
 
 
@@ -535,7 +535,7 @@ func _choose(tab: String, i: int) -> void:
 func _more_surface() -> void:
 	var s := _pad(_slot)
 	if not s.unlocked or not _mine():
-		_head("lock", "Nothing here", "Build here once the world is yours.")
+		_head("lock", "Nothing here", "Needs control of this world")
 		return
 	if s.kind == "":
 		_head("plus", "Build on this pad", "")
@@ -548,22 +548,22 @@ func _more_surface() -> void:
 				costs.append(["core", String(Game.econ.PARTS[part].name).get_slice(" ", 1).capitalize() + " core"])
 			_card(ICON[kind], Game.BUILDINGS[kind].name, SHORT[kind], costs, Game.build_problem(planet_id, kind), func():
 				Game.build(planet_id, _slot, kind)
-				refresh(), String(Game.BUILDINGS[kind].about) + " Upkeep: %d supplies a day." % Game.econ.UPKEEP.get(kind, 0))
+				refresh(), String(Game.BUILDINGS[kind].about) + " Upkeep: %d supplies per day" % Game.econ.UPKEEP.get(kind, 0))
 		return
 	_head(ICON[s.kind], Game.BUILDINGS[s.kind].name, SHORT[s.kind])
 	var cond := float(s.get("cond", 100.0))
 	if s.get("broken", false):
 		var rc: Array = Game.econ.repair_cost(s.kind, Game.planets[planet_id])
-		_line("mark", "No supplies for its upkeep, so it broke down. It does nothing until it's rebuilt.", UITheme.GOLD)
-		_card("wrench", "Rebuild it", "", [["credit", str(rc[0])], ["crate", str(rc[1])]], "", _repair)
+		_line("mark", "Status: broken down (no upkeep). Rebuild to use.", UITheme.GOLD)
+		_card("wrench", "Rebuild", "", [["credit", str(rc[0])], ["crate", str(rc[1])]], "", _repair)
 		return
 	if cond < 100.0:
-		_card("wrench", "Patch it up", "At %d%%: its upkeep was missed." % roundi(cond), [["crate", str(ceili((100.0 - cond) / 10.0))]], "", _repair)
+		_card("wrench", "Repair", "Condition: %d%% (missed upkeep)" % roundi(cond), [["crate", str(ceili((100.0 - cond) / 10.0))]], "", _repair)
 	match s.kind:
 		"dock":
-			_line("helmet", "%s lands in %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Nobody on the way. Add figures in your tracker!")
+			_line("helmet", "%s: %s" % [s.current.name, _turns(Game.seconds_left(s))] if s.has("current") else "Incoming: none. Add figures in the tracker.")
 			if not Game.arrivals.is_empty():
-				_line("person", "%d more waiting to ship" % Game.arrivals.size())
+				_line("person", "Waiting to ship: %d" % Game.arrivals.size())
 		"infirmary":
 			_more_infirmary(s)
 		"factory":
@@ -571,14 +571,14 @@ func _more_surface() -> void:
 		"lab":
 			var st: int = Game.lab.stations()
 			var act: Dictionary = Game.lab.active()
-			_line("ff", "Research runs %d%% faster" % roundi((Game.lab.speed() - 1.0) * 100.0))
-			_line("flask", "%d station%s: level %d projects open" % [st, "" if st == 1 else "s", 3 if st >= 2 else 2])
-			_line("play", "%s, %s left" % [Research.NODES[act.id].name, _turns(Game.lab.research_left())] if not act.is_empty() else "No project running. Vale has the list, in the war room.")
+			_line("ff", "Research speed: +%d%%" % roundi((Game.lab.speed() - 1.0) * 100.0))
+			_line("flask", "Stations: %d. Project level: %d" % [st, 3 if st >= 2 else 2])
+			_line("play", "%s, %s left" % [Research.NODES[act.id].name, _turns(Game.lab.research_left())] if not act.is_empty() else "Project: none. Start one with Vale, war room.")
 		"ioncannon":
-			_line("bolt", "Fires every %d minutes at the biggest ship in reach" % int(Orbitals.ION_EVERY / 60.0))
-			_line("shield", "Her shields drop and she's dead in space for %d seconds" % int(Orbitals.ION_STUN))
-			_line("target", "It does no damage itself. Give it guns to work with!")
-	_line("crate", "Upkeep: %d supplies a day" % Game.econ.UPKEEP.get(s.kind, 0), UITheme.MUTED)
+			_line("bolt", "Fires every: %d minutes. Target: biggest ship" % int(Orbitals.ION_EVERY / 60.0))
+			_line("shield", "Effect: shields down, stunned %d seconds" % int(Orbitals.ION_STUN))
+			_line("target", "Damage: none")
+	_line("crate", "Upkeep: %d supplies per day" % Game.econ.UPKEEP.get(s.kind, 0), UITheme.MUTED)
 
 
 func _repair() -> void:
@@ -591,19 +591,19 @@ func _more_infirmary(s: Dictionary) -> void:
 	var used := Game.infirmary_patients(s)
 	for pt in used:
 		var t := Game.trooper_by_uid(pt.uid)
-		_line("bed", "%s, back in %s" % [t.get("name", "?"), _turns(float(pt.ready_at) - GS._now())])
+		_line("bed", "%s: %s" % [t.get("name", "?"), _turns(float(pt.ready_at) - GS._now())])
 	for i in beds - used.size():
 		_line("bed", "Free bed", UITheme.MUTED)
 	var hurt := Game.wounded_at(planet_id)
 	if hurt.is_empty():
-		_line("check", "Nobody here is hurt", UITheme.GREEN)
+		_line("check", "Wounded: none", UITheme.GREEN)
 	for t in hurt:
-		_card("med", "Admit %s" % t.name, "", [], "No bed free" if used.size() >= beds else "", func():
+		_card("med", "Admit %s" % t.name, "", [], "No free bed" if used.size() >= beds else "", func():
 			Game.admit(planet_id, _slot, t.uid)
 			refresh())
 	if beds < 5:
-		var why := "Not enough credits." if Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE else ("Needs a %s." % Game.econ.PARTS.medical_suite.name if Game.econ.parts_of("medical_suite") <= 0 else "")
-		_card("up", "Upgrade to 5 beds", "", [["credit", str(Game.INFIRMARY_UPGRADE)], ["core", "Bacta suite"]], why, func():
+		var why := "Not enough credits" if Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE else ("Needs a %s." % Game.econ.PARTS.medical_suite.name if Game.econ.parts_of("medical_suite") <= 0 else "")
+		_card("up", "Upgrade: 5 beds", "", [["credit", str(Game.INFIRMARY_UPGRADE)], ["core", "Bacta suite"]], why, func():
 			Game.upgrade_infirmary(planet_id, _slot)
 			refresh())
 
@@ -611,16 +611,16 @@ func _more_infirmary(s: Dictionary) -> void:
 func _more_factory(s: Dictionary) -> void:
 	var built := int(s.get("built", 0))
 	if not Game.lab.flies("arc170"):
-		_line("flask", "No ARC-170 plans yet: ask Pte. Vale", UITheme.MUTED)
+		_line("flask", "Locked: ARC-170 plans (Pte. Vale)", UITheme.MUTED)
 	else:
-		_line("fighter", "%d of %d ARC-170s" % [built, Game.FACTORY_MAX] + ("" if built >= Game.FACTORY_MAX else ", next in %s" % _turns((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)))
+		_line("fighter", "ARC-170s: %d/%d" % [built, Game.FACTORY_MAX] + ("" if built >= Game.FACTORY_MAX else ", next: %s" % _turns((Game.FACTORY_TURNS - int(s.get("progress", 0))) * Game.INCOME_SECONDS)))
 	var job: Dictionary = s.get("job", {})
 	if not job.is_empty():
-		_line("wrench", "%s, ready in %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())], UITheme.GOLD)
+		_line("wrench", "%s: %s" % [Game.HULLS[job.hull].name, _turns(float(job.ready_at) - GS._now())], UITheme.GOLD)
 	for h in Game.HULLS:
 		var info: Dictionary = Game.HULLS[h]
 		_card("ship", info.name, SHORT[h], [["credit", str(info.cost)], ["ff", _turns(info.hours * 3600.0)]],
-			"The slipway is busy." if not job.is_empty() else ("Not enough credits." if Game.credits[Game.REPUBLIC] < info.cost else ""), func():
+			"Slipway in use" if not job.is_empty() else ("Not enough credits" if Game.credits[Game.REPUBLIC] < info.cost else ""), func():
 				Game.message.emit(Game.order_hull(planet_id, _slot, h))
 				refresh(), info.about)
 
@@ -628,7 +628,7 @@ func _more_factory(s: Dictionary) -> void:
 func _more_orbit() -> void:
 	var list := _orbitals()
 	if _orbit >= list.size():
-		_head("lock", "Nothing in orbit", "Take the world first.")
+		_head("lock", "Orbit: empty", "Not your world")
 		return
 	var o: Dictionary = list[_orbit]
 	if o.is_empty():
@@ -638,52 +638,52 @@ func _more_orbit() -> void:
 			_card(ICON.get(kind, "target"), t.name, SHORT[kind], [["credit", str(Game.orbital_cost(planet_id, kind))], ["crate", str(int(t.supplies))], ["ff", _turns(Game.orbital_minutes(kind) * 60.0)]],
 				Game.orbital_problem(planet_id, kind), func():
 					Game.build_orbital(planet_id, _orbit, kind)
-					refresh(), "%s Upkeep: %d supplies a day." % [t.about, int(t.upkeep)])
+					refresh(), "%s Upkeep: %d supplies per day" % [t.about, int(t.upkeep)])
 	else:
 		var t: Dictionary = Orbitals.info(o.kind)
 		_head(ICON.get(o.kind, "target"), t.name, SHORT[o.kind])
 		if Game.orbital_ready(o):
-			_line("hull", "Hull at %d%%" % roundi(float(o.get("hull", 1.0)) * 100.0))
+			_line("hull", "Hull: %d%%" % roundi(float(o.get("hull", 1.0)) * 100.0))
 		else:
-			_line("wrench", "Crews are on it: in service in %s" % _turns(Game.orbital_seconds_left(o)), UITheme.GOLD)
-		_line("crate", "Upkeep: %d supplies a day" % int(t.upkeep), UITheme.MUTED)
+			_line("wrench", "In service in %s" % _turns(Game.orbital_seconds_left(o)), UITheme.GOLD)
+		_line("crate", "Upkeep: %d supplies per day" % int(t.upkeep), UITheme.MUTED)
 		var back := roundi(int(t.supplies) * Orbitals.SCRAP_BACK * clampf(float(o.get("hull", 1.0)), 0.0, 1.0))
-		_card("x", "Take it down", "%d supplies back." % back, [], "Not while there's a battle overhead." if Game.battles.has(planet_id) else "", func():
+		_card("x", "Remove", "Refund: %d supplies" % back, [], "Not during a battle" if Game.battles.has(planet_id) else "", func():
 			var got: int = Game.scrap_orbital(planet_id, _orbit)
 			if got >= 0:
-				Game.message.emit("%s over %s taken down: %d supplies recovered." % [t.name, Game.planets[planet_id].name, got])
+				Game.message.emit("%s over %s removed. Refund: %d supplies" % [t.name, Game.planets[planet_id].name, got])
 			refresh())
 	if Game.orbital_guard(planet_id):
-		_line("check", "This world fights off raiders on its own", UITheme.GREEN)
+		_line("check", "Raider defence: active", UITheme.GREEN)
 	else:
-		_line("shield", "With guns up here, this world fights off raiders without a fleet", UITheme.MUTED)
+		_line("shield", "Raider defence: none. Build guns.", UITheme.MUTED)
 	for k in _sky():
-		var l := _line("rock" if k.kind == "asteroids" else "cloud", "%s. Ships with %s are safe in it" % [k.name, k.counter.to_lower()], UITheme.MUTED)
+		var l := _line("rock" if k.kind == "asteroids" else "cloud", "%s. Safe with: %s" % [k.name, k.counter.to_lower()], UITheme.MUTED)
 		l.tooltip_text = k.about
 
 
 func _more_patrol() -> void:
 	var p: Dictionary = Game.planets[planet_id]
 	if not _can_patrol():
-		_head("patrol", "No patrol", "Only a world you hold can be patrolled.")
+		_head("patrol", "No patrol", "Not your world")
 		return
 	var pat := Game.patrol_of(planet_id)
 	if pat.is_empty():
-		_head("patrol", "Send a patrol", "They keep order, win the people over and fight first if the droids land.")
+		_head("patrol", "Send a patrol", "Keeps order, raises reputation, first to fight")
 	else:
-		_head("patrol", pat.squad.name, "On the streets of %s." % p.name)
+		_head("patrol", pat.squad.name, "Patrolling: %s" % p.name)
 		_men(pat.squad)
-		_card("bed", "Stand down", "They stay in the garrison.", [], "", func():
+		_card("bed", "Stand down", "Returns to the garrison", [], "", func():
 			Game.message.emit(Game.end_patrol(planet_id))
 			refresh())
 		for a in Game.armies_at(planet_id, Game.REPUBLIC):
 			if not a.has("ship") or Game.in_transit(a):
 				continue
-			_card("ship", "Back aboard %s" % a.name, "", [], "No room aboard." if Game.ship_capacity(a) - Game.army_size(a) < pat.squad.troopers.size() else "", func():
+			_card("ship", "Back aboard %s" % a.name, "", [], "Ship full" if Game.ship_capacity(a) - Game.army_size(a) < pat.squad.troopers.size() else "", func():
 				Game.message.emit(Game.end_patrol(planet_id, a))
 				refresh())
 	if ChipStory.step() == "hunt":
-		_line("eye", "They also ask everyone about the logo on your chip", UITheme.GOLD)
+		_line("eye", "Also asking about: the logo on your chip", UITheme.GOLD)
 	var any := false
 	for a in Game.armies_at(planet_id, Game.REPUBLIC):
 		if Game.in_transit(a):
@@ -694,25 +694,25 @@ func _more_patrol() -> void:
 			any = true
 			var mps := Game.patrol_mps(sq)
 			var why := Game.patrol_problem(planet_id, a, sq, not pat.is_empty())
-			_card("person", ("Send %s" if pat.is_empty() else "Swap in %s") % sq.name, "Squad Size: %s%s, from %s" % [TeamStats.soldiers(sq), (", %d Military Police" % mps) if mps > 0 else "", a.name],
+			_card("person", ("Send %s" if pat.is_empty() else "Swap for %s") % sq.name, "Squad Size: %s%s, from %s" % [TeamStats.soldiers(sq), (", %d Military Police" % mps) if mps > 0 else "", a.name],
 				[], why, func():
 					if not Game.patrol_of(planet_id).is_empty():
 						Game.end_patrol(planet_id)
 					Game.message.emit(Game.set_patrol(planet_id, a, sq))
 					refresh())
 	if not any and pat.is_empty():
-		_line("ship", "Nobody is here to send. Bring a ship with men aboard.")
-	_line("star", "Military Police are best at it", UITheme.MUTED)
+		_line("ship", "No detachments here")
+	_line("star", "Best: Military Police", UITheme.MUTED)
 
 
 func _more_ships() -> void:
 	var a := Game.army_by_id(_ship)
 	if a.is_empty() or a.planet != planet_id:
-		_head("ship", "Ships in orbit", "Pick one to see who's aboard.")
+		_head("ship", "Ships in orbit", "Pick a ship")
 		if Game.json_led and not Game.arrivals.is_empty():
-			_line("person", "%d men from your tracker are waiting to ship" % Game.arrivals.size())
+			_line("person", "Tracker clones waiting: %d" % Game.arrivals.size())
 		return
-	_head("ship", a.name, "%d aboard" % Game.army_size(a) if not a.squads.is_empty() else "Only her crew aboard")
+	_head("ship", a.name, "%d aboard" % Game.army_size(a) if not a.squads.is_empty() else "Crew only")
 	if a.has("ship") and not HoloMap.SHIP_MODELS.get(a.ship, []).is_empty():
 		var view := ShipThumbs.spinning(a, Vector2i(int(RIGHT) - 48, 130))
 		_more.add_child(view)
@@ -860,7 +860,7 @@ func _draw_tags() -> void:
 	for a in here:
 		var at := _stage.spot(_stage.ship_at(a.id))
 		if at != Vector2.INF:
-			_name(at + Vector2(0, 30), at, String(a.name), "%d aboard" % Game.army_size(a) if Game.army_size(a) > 0 else "Only her crew", _tab == "ships" and int(a.id) == _ship, "ships", int(a.id))
+			_name(at + Vector2(0, 30), at, String(a.name), "%d aboard" % Game.army_size(a) if Game.army_size(a) > 0 else "Crew only", _tab == "ships" and int(a.id) == _ship, "ships", int(a.id))
 	if not _mine():
 		return
 	for i in Game.SLOT_COUNT:
@@ -877,7 +877,7 @@ func _draw_tags() -> void:
 			if _tab == "orbit":
 				_free_spot(at, on, i)
 		else:
-			_name(at + Vector2(0, 40), at, String(Orbitals.info(orbs[i].kind).name), "" if Game.orbital_ready(orbs[i]) else "Going up", on, "orbit", i)
+			_name(at + Vector2(0, 40), at, String(Orbitals.info(orbs[i].kind).name), "" if Game.orbital_ready(orbs[i]) else "Under construction", on, "orbit", i)
 
 
 func _col(on: bool, tab: String, i: int) -> Color:

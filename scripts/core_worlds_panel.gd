@@ -50,10 +50,10 @@ func fold_in() -> void:
 func _build() -> void:
 	for c in _col.get_children():
 		c.queue_free()
-	var t := UITheme.label("Separatist core worlds remaining", 15, UITheme.ORANGE)
+	var t := UITheme.label("Separatist core worlds left", 15, UITheme.ORANGE)
 	t.add_theme_font_override("font", UITheme.kfont())
 	_col.add_child(t)
-	_col.add_child(UITheme.label("The worlds that keep the droid war machine running, like Kamino and Coruscant keep ours. Take them all to win the war.", 12, UITheme.MUTED, true))
+	_col.add_child(UITheme.label("Capture all of them to win the war", 12, UITheme.MUTED, true))
 	for c in Galaxy.CIS_CORE:
 		var pid: String = c.id
 		if not Game.planets.has(pid):
@@ -65,7 +65,7 @@ func _build() -> void:
 		b.custom_minimum_size.y = 52
 		b.add_theme_stylebox_override("hover", UITheme.box(Color(UITheme.ORANGE, 0.08), Color(UITheme.ORANGE, 0.6), 0, 4))
 		b.pressed.connect(func(): focus_requested.emit(pid))
-		b.tooltip_text = "Find %s on the holotable." % Game.planets[pid].name
+		b.tooltip_text = "Show %s on the holotable" % Game.planets[pid].name
 		_col.add_child(b)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -97,7 +97,7 @@ func _build() -> void:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(tag)
 	if Game.core_left() == 0:
-		_col.add_child(UITheme.label("All of them are ours. The Separatists are finished.", 13, UITheme.GOLD, true))
+		_col.add_child(UITheme.label("All captured. War won.", 13, UITheme.GOLD, true))
 
 
 ## The hexagon core-world icon (SpaceIcons "core").

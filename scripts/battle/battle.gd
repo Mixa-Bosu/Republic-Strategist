@@ -40,7 +40,7 @@ var animate := true           # false while auto-resolving
 var _ending := false
 var tutorial := false
 var layout := ""              # a hand-made map for the next battle ("outpost"); used once
-var _goal_word := "Clear the corridor!"
+var _goal_word := "Objective: clear the corridor."
 var test := false             # a dev-menu test battle (throwaway clones, no results kept)
 var _tutorial_step := 0
 var _log_lines: Array = []
@@ -102,6 +102,7 @@ var radio := DroidRadio.new(self)    # the droid that calls for help, if one doe
 var air := FieldAir.new(self)        # night and bad weather (v0.105); empty aboard ships and in the tutorial
 var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
+var counted := false                 # a terminal has given away how many droids there are
 
 
 func _ready() -> void:
@@ -121,9 +122,9 @@ func start(pid: String) -> void:
 	next_mission = Mission.for_world(pid)
 	DroidKinds.call_up(pid)
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
-	_log_msg("Troops on the ground at %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
+	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
 	if mission.known != "":
-		_log_msg("[color=#ff8a6a]They know we're here:[/color] %s." % mission.known)
+		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	_orbit_setup(pid, "")
 	_defence_volley(pid)
 	_opening_barrage(pid)
@@ -142,7 +143,7 @@ func start_job(job: Dictionary) -> void:
 	_begin(String(job.pid), String(job.pid), String(job.title), job.men, job.foes)
 	_log_msg("%s. %s" % [String(mission.info.title), String(mission.info.brief)])
 	if mission.known != "":
-		_log_msg("[color=#ff8a6a]They know we're here:[/color] %s." % mission.known)
+		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	if job.quiet:
 		return               # (a gun from orbit isn't quiet)
 	_orbit_setup(String(job.pid), String(job.sky))
@@ -166,7 +167,7 @@ func start_test(pid: String, rep: Array, cis: Array, sky := "") -> void:
 	var defending: bool = Game.planets[pid].owner == Game.REPUBLIC
 	next_mission = Mission.force if Mission.force != "" else Mission.pick("defend" if defending else "attack", false, ["", ""])
 	_begin(pid, pid, "Test battle: %s (%s)" % [Game.planets[pid].name, "defence" if defending else "siege"], rep, cis)
-	_log_msg("Test battle. Nothing that happens here is kept. %s" % String(mission.info.brief))
+	_log_msg("Test battle: no XP, no losses. %s" % String(mission.info.brief))
 	_orbit_setup(pid, sky)
 	_opening_barrage(pid)
 
@@ -208,10 +209,10 @@ func start_tutorial() -> void:
 		# The 5th Fleet opening (Casper, Dec 18): a droid outpost in the
 		# canyons of Anaxes, the survivors of the Bastion against its guard.
 		layout = "outpost"
-		_goal_word = "Take that outpost!"
-		_begin("tutorial", "outpost", "Take the droid outpost!", rep, cis)
+		_goal_word = "Objective: capture the outpost."
+		_begin("tutorial", "outpost", "Capture the droid outpost!", rep, cis)
 	else:
-		_goal_word = "Clear the corridor!"
+		_goal_word = "Objective: clear the corridor."
 		_begin("tutorial", "ship", "Droids aboard Mixoo-1!", rep, cis)
 	_hint_next()
 
@@ -242,7 +243,7 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 		foes.append({"t": {"name": names[i % names.size()], "rank": "corporal" if i == 0 else "private", "role": "",
 			"droid": true, "pirate": true, "uid": -100 - i}, "army": -1})
 	_begin("boarding", "ship", "Boarders aboard %s!" % a.name, rep, foes)
-	_log_msg("%s's crew is cutting through the hull. Hold the corridors!" % e.captain)
+	_log_msg("Boarders: %s's crew. Objective: hold the corridors." % e.captain)
 
 
 ## Beside another regiment (Soi's 496th, v0.52; beside.gd): one detachment of
@@ -361,7 +362,7 @@ func _defence_volley(pid: String) -> void:
 		if u.hp <= 0 and view != null:
 			view.die(u)
 	if hits > 0:
-		_log_msg("The planet's guns open up: %d hits on the attackers." % hits)
+		_log_msg("Planet guns: %d hits on the attackers" % hits)
 		_refresh_ui()
 		if fighters(Game.CIS).is_empty():
 			_check_end(true)
@@ -394,6 +395,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	compound = {}
 	rescued = []
 	spoils = {"credits": 0, "supplies": 0, "intel": []}
+	counted = false
 	_guard_used = false
 	lift = {}
 	ramps = {}
@@ -407,7 +409,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
 		if not relief.is_empty():
-			mission.known = "the fight was on before we landed"
+			mission.known = "attack already under way"
 		elif not op.is_empty():
 			mission.edge = op.edge
 			mission.known = String(op.edge.get("known", ""))
@@ -454,13 +456,13 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		hud.lesson("")
 		if sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
-			hud.lesson("The droids keep out of sight until one of your men spots them. Nobody can see into the dark ground. Scouts, spotters and snipers see furthest, so send them first.")
+			hud.lesson("Droids stay hidden until a clone spots them. Best sight: scouts, spotters, snipers. Send them first.")
 		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
 			Game.flags["air_told_" + air.kind] = true
 			hud.lesson(air.lesson())
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
-			hud.lesson("They know you're here: %s. They're already coming for you, and nobody will be caught off guard. Find cover first." % mission.known)
+			hud.lesson("Droids alerted: %s. No surprise bonus. Find cover first." % mission.known)
 	show()
 	_landing_begin()
 	# XCOM-style: your first clone is already in command.
@@ -579,7 +581,7 @@ func _opening_barrage(pid: String) -> void:
 		hits += 1
 		if u.hp <= 0 and view != null:
 			view.die(u)
-	_log_msg("%s calls in the fleet: %d orbital hits on the droids." % [s.t.name, hits])
+	_log_msg("%s: fleet fire support. Droids hit: %d." % [s.t.name, hits])
 	_refresh_ui()
 	if fighters(Game.CIS).is_empty():
 		_check_end(true)
@@ -592,11 +594,11 @@ func _orbit_setup(pid: String, sky: String) -> void:
 	orbit = Game.orbit_state(pid)
 	match sky:
 		"ours":
-			orbit = {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "We hold the orbit: 2 fire support calls from the fleet."}
+			orbit = {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "Orbit: ours. Fire support: 2 strikes."}
 		"theirs":
-			orbit = {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "They hold the orbit: expect 2 bombardments from their ships."}
+			orbit = {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "Orbit: enemy. Expect 2 bombardments."}
 		"contested":
-			orbit = {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "The fleets are fighting overhead: no fire support for anyone."}
+			orbit = {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "Orbit: contested. No fire support for either side."}
 		"none":
 			orbit = {"state": "none", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "", "line": ""}
 	strikes = int(orbit.get("strikes", 0))
@@ -608,7 +610,7 @@ func _orbit_setup(pid: String, sky: String) -> void:
 		var bonus: Dictionary = Game.take_ground_bonus(pid)
 		if int(bonus.strikes) > 0:
 			strikes += int(bonus.strikes)
-			_log_msg("Hunker kept a battery laid on the landing zone: +%d fire support." % int(bonus.strikes))
+			_log_msg("Fire support from Hunker: +%d" % int(bonus.strikes))
 		if bonus.strafe:
 			_strafing_run()
 	_refresh_ui()
@@ -627,7 +629,7 @@ func _strafing_run() -> void:
 		if u.hp <= 0 and view != null:
 			view.die(u)
 	if hits > 0:
-		_log_msg("ARC-170s strafe the droid lines ahead of the landing: %d hits." % hits)
+		_log_msg("ARC-170 strafing run. Droids hit: %d." % hits)
 	if fighters(Game.CIS).is_empty():
 		_check_end(true)
 
@@ -695,15 +697,15 @@ func _strike(c: Vector2i, by: String) -> float:
 			down[u.side] += 1
 		hits.append({"u": u, "dmg": dmg, "killed": u.hp <= 0})
 	var ours: bool = by == Game.REPUBLIC
-	var text := "Fire support lands" if ours else "Their bombardment lands"
+	var text := "Fire support" if ours else "Enemy strike"
 	if hits.is_empty():
-		text += " on empty ground."
+		text += ": no hits."
 	else:
 		var parts := []
 		if hurt[Game.CIS] > 0:
-			parts.append("%d droid%s hit, %d destroyed" % [hurt[Game.CIS], "" if hurt[Game.CIS] == 1 else "s", down[Game.CIS]])
+			parts.append("droids hit: %d, destroyed: %d" % [hurt[Game.CIS], down[Game.CIS]])
 		if hurt[Game.REPUBLIC] > 0:
-			parts.append("[color=#ff8080]%d of ours caught in it, %d down[/color]" % [hurt[Game.REPUBLIC], down[Game.REPUBLIC]])
+			parts.append("[color=#ff8080]clones hit: %d, down: %d[/color]" % [hurt[Game.REPUBLIC], down[Game.REPUBLIC]])
 		text += ": " + ", ".join(parts) + "."
 	_log_msg(text)
 	if not animate or view == null:
@@ -722,7 +724,7 @@ func _sky_check() -> void:
 	strikes = 0
 	foe_strikes = 0
 	aiming = false
-	_log_msg("[color=#ffd166]The fleets are fighting overhead now: no more fire support until the sky is settled.[/color]")
+	_log_msg("[color=#ffd166]Orbit: contested. Fire support stopped.[/color]")
 
 
 func _on_strike() -> void:
@@ -753,7 +755,7 @@ func _mark_incoming() -> void:
 		return
 	foe_strikes -= 1
 	incoming = z.cell
-	_log_msg("[color=#ff6060]INCOMING![/color] Their ships are ranging on the red zone. It lands when your turn ends: get your men clear.")
+	_log_msg("[color=#ff6060]Incoming![/color] Enemy strike on the red zone at the end of your turn. Move out.")
 
 
 ## The droid outpost on Anaxes: a wall with a gate on their side, crates
@@ -1477,7 +1479,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		out.why = "No line of sight"
 		return out
 	if air.hides(u, at, target):
-		out.why = "Can't see it from here"
+		out.why = "Hidden by darkness or weather"
 		return out
 	var aim: Array = out.aim
 	var crits: Array = out.crits
@@ -1503,26 +1505,26 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if cov > 0:
 		var pen := cov / 2 if adjacent and not shield else cov
 		var nm := "Riot shield" if shield else ("Full cover" if cov >= COVER_FULL else "Half cover")
-		aim.append([nm + (" (right on top of him: half)" if pen < cov else ""), -pen])
+		aim.append([nm + (" (point blank: half)" if pen < cov else ""), -pen])
 	out.cover = cov
 	out.flanked = cov == 0
 	if int(target.get("marked", 0)) > 0:
-		aim.append(["Marked by a spotter", MARK_AIM])
+		aim.append(["Marked", MARK_AIM])
 	if int(target.get("stunned", 0)) > 0:
 		aim.append(["Stunned", 20])
 	if sight != null and target.get("idle", false):
-		aim.append(["Hasn't seen us", FieldSight.OFF_GUARD])
+		aim.append(["Target unaware", FieldSight.OFF_GUARD])
 	aim.append_array(air.aim(u, at, target, dist))
 	perks.aim(u, target, dist, aim, at, reaction, cov, wpn)
 	if u.side == Game.CIS and not u.get("turret", false) and units.any(func(a): return a.get("kind", "") == "tactical" and a.hp > 0 and a.side == u.side \
 			and not is_same(a, u) and int(a.get("stunned", 0)) == 0 and Vector2(a.cell).distance_to(Vector2(at)) <= DroidKinds.ORDERS_REACH):
-		aim.append(["Tactical droid's orders", DroidKinds.ORDERS])
+		aim.append(["Tactical droid bonus", DroidKinds.ORDERS])
 	if reaction:
 		var slow := perks.reaction_aim(u)
 		if slow != 0:
 			aim.append(["Reaction shot", slow])
 		if target.get("kind", "") == "commando":
-			aim.append(["Too quick", DroidKinds.SLIP])
+			aim.append(["Fast target", DroidKinds.SLIP])
 	var hit := 0
 	for p in aim:
 		hit += int(p[1])
@@ -1538,7 +1540,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		if out.flanked and not target.get("thing", false):
 			crits.append(["Flanked" if _has_cover_near(target.cell) else "In the open", FLANK_CRIT])
 		if int(target.get("marked", 0)) > 0:
-			crits.append(["Marked by a spotter", MARK_AIM])
+			crits.append(["Marked", MARK_AIM])
 		perks.crits(u, target, dist, crits, at)
 		if wpn == "headshot":
 			crits.append(["Headshot", 100])
@@ -1662,8 +1664,8 @@ func _contact(u: Dictionary, who: Array, t: float) -> float:
 			word = {"droideka": "Droideka!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
 			break
 	var left := int(u.get("strides", 0))
-	var line := "[color=#ff8a6a]Contact![/color] %s spots %s.%s" % [u.t.name, who[0].t.name if who.size() == 1 else "%d of them" % who.size(),
-		" He stops: %d step%s left." % [left, "" if left == 1 else "s"] if left > 0 else ""]
+	var line := "[color=#ff8a6a]Contact![/color] %s spotted %s.%s" % [u.t.name, who[0].t.name if who.size() == 1 else "%d of them" % who.size(),
+		" Steps left: %d." % left if left > 0 else ""]
 	view.after(t, func(): _log_msg(line))
 	return view.contact(u, who, word, t)
 
@@ -1706,7 +1708,7 @@ func overwatch(u: Dictionary, dir: float) -> float:
 	u.ap = 0
 	u.strides = 0
 	if u.side == Game.REPUBLIC:
-		_log_msg("%s is on overwatch." % u.t.name)
+		_log_msg("%s: overwatch." % u.t.name)
 	if animate and view:
 		view.set_overwatch(u, true, dir)
 	return 0.35 if animate else 0.0
@@ -1733,7 +1735,7 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 		w.ow.shots = int(w.ow.shots) - 1
 	else:
 		w.ow = {}
-	_log_msg("[color=#ffd166]Overwatch![/color] %s fires on %s as %s moves." % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
+	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s moved)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
 	if animate and view:
 		view.call_out(w, "Overwatch", delay)
 		if (w.ow as Dictionary).is_empty():
@@ -1776,16 +1778,16 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		dmg = perks.hurt(target, dmg - soaked)
 		if target.hp <= 0 and is_same(target, leader):
 			u.kills = int(u.get("kills", 0)) + 1
-			_leader_caught("%s puts %s down! (%s)" % [who, target.t.name, tag])
+			_leader_caught("%s downed %s (%s)" % [who, target.t.name, tag])
 		elif target.hp <= 0:
 			u.kills = int(u.get("kills", 0)) + 1
-			_log_msg("%s drops %s! (%s)" % [who, target.t.name, tag])
+			_log_msg("%s destroyed %s (%s)" % [who, target.t.name, tag])
 		elif soaked > 0:
-			_log_msg("[color=#8fd0ff]%s's shield takes the shot%s.[/color] (%s)" % [target.t.name, ", and goes down" if int(target.bubble) <= 0 else "", tag])
+			_log_msg("[color=#8fd0ff]%s: shield hit%s[/color] (%s)" % [target.t.name, ", shield down" if int(target.bubble) <= 0 else "", tag])
 		else:
-			_log_msg("%s hits %s for %d. (%s)" % [who, target.t.name, dmg, tag])
+			_log_msg("%s hit %s: %d damage (%s)" % [who, target.t.name, dmg, tag])
 	else:
-		_log_msg("%s misses %s. (%d%%)" % [who, target.t.name, chance])
+		_log_msg("%s missed %s (%d%%)" % [who, target.t.name, chance])
 	perks.shot_fired(u, target, hit, reaction, wpn, had)
 	if hit and int(target.get("warded", 0)) > 0 and animate:
 		perks.fx.word(target, "Shield -%d" % int(target.warded), delay + 0.9)
@@ -1837,9 +1839,9 @@ func heal(u: Dictionary, target: Dictionary) -> float:
 		u.stims = 0
 		target.hp += 3
 		n = maxi(0, n) + 3
-		_log_msg("%s jabs a stim into %s: +%d health." % [u.t.name, "himself" if is_same(u, target) else target.t.name, n])
+		_log_msg("Stim: %s to %s. Health: +%d." % [u.t.name, "himself" if is_same(u, target) else target.t.name, n])
 	else:
-		_log_msg("%s patches up %s." % [u.t.name, "himself" if is_same(u, target) else target.t.name])
+		_log_msg("%s healed %s." % [u.t.name, "himself" if is_same(u, target) else target.t.name])
 	if not animate:
 		return 0.0
 	return perks.fx.spray(u, target, n) if _cheb(u.cell, target.cell) > 1 else view.heal(target, u, n)
@@ -1906,23 +1908,23 @@ func _bleed_sweep() -> void:
 			continue
 		if u.t.get("hero", false):
 			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#ff6060]%s is down.[/color]" % u.t.name)
+			_log_msg("[color=#ff6060]%s is down[/color]" % u.t.name)
 			continue
 		if Cast.safe(u.t) and not tutorial:
 			# A [C] (Casper, Dec 22): he can't be killed. Out of this fight, no more.
 			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#ff6060]%s is out cold.[/color] He'll live." % u.t.name)
+			_log_msg("[color=#ff6060]%s is unconscious.[/color] Survives." % u.t.name)
 			continue
 		var medic := {} if _guard_used else _ally_perk(Game.REPUBLIC, "medic_guardian")
 		if not medic.is_empty():
 			# Not on My Watch: the first one doesn't bleed out.
 			_guard_used = true
 			u.down = {"turns": 0, "stable": true, "out": ""}
-			_log_msg("[color=#7dff9a]%s is down, but not on %s's watch: he's stable.[/color]" % [u.t.name, medic.t.name])
+			_log_msg("[color=#7dff9a]%s is down. Stabilised by %s.[/color]" % [u.t.name, medic.t.name])
 			perks.fx.word(u, "Stable", 0.8)
 			continue
 		u.down = {"turns": bleed_turns(u), "stable": false, "out": ""}
-		_log_msg("[color=#ff6060]%s is down and bleeding out: %d turns to reach him.[/color]" % [u.t.name, int(u.down.turns)])
+		_log_msg("[color=#ff6060]%s is bleeding out. Turns left: %d.[/color]" % [u.t.name, int(u.down.turns)])
 
 
 ## The end of your turn: everyone still bleeding loses one.
@@ -1941,10 +1943,10 @@ func _bled_out(u: Dictionary) -> void:
 	if tutorial or (medic and not u.t.get("scarred", false)):
 		# The medic's passive: the first time, he pulls through.
 		u.down.out = "wounded"
-		_log_msg("[color=#ffd166]%s pulls through: the medic's work held. Wounded.[/color]" % u.t.name)
+		_log_msg("[color=#ffd166]%s survives, wounded (medic aboard).[/color]" % u.t.name)
 	else:
 		u.down.out = "dead"
-		_log_msg("[color=#ff6060]%s has bled out.[/color]" % u.t.name)
+		_log_msg("[color=#ff6060]%s bled out.[/color]" % u.t.name)
 	if animate and view:
 		view.update_down(u)
 
@@ -1957,7 +1959,7 @@ static func _lifted(u: Dictionary) -> bool:
 ## Interact, next to a bleeding clone: the bleeding stops.
 func _stabilise(u: Dictionary, m: Dictionary) -> float:
 	m.down.stable = true
-	_log_msg("[color=#7dff9a]%s stabilises %s.[/color]" % [u.t.name, m.t.name])
+	_log_msg("[color=#7dff9a]%s stabilised %s[/color]" % [u.t.name, m.t.name])
 	if animate and view:
 		view.update_down(m)
 		var t := view.tend(u, m)
@@ -2002,7 +2004,7 @@ func _bleed_stops() -> void:
 			if animate and view:
 				view.update_down(u)
 	if some:
-		_log_msg("[color=#7dff9a]The medics have everyone who was still bleeding. They'll live.[/color]")
+		_log_msg("[color=#7dff9a]All bleeding clones stabilised by the medics[/color]")
 
 
 # ================================================================ interact (Casper, Dec 18)
@@ -2029,16 +2031,16 @@ func interactions(u: Dictionary) -> Array:
 		var what := "vault door" if d.vault else "door"
 		match String(d.state):
 			"auto":
-				out.append({"kind": "door", "i": i, "act": "force", "label": "Force the %s open" % what, "cost": 1, "ok": true,
-					"desc": "Jam it open: it stays open even when everyone backs off (and anyone can see and shoot through it)."})
+				out.append({"kind": "door", "i": i, "act": "force", "label": "Force %s open" % what, "cost": 1, "ok": true,
+					"desc": "Door stays open. Open line of sight."})
 			"open":
-				out.append({"kind": "door", "i": i, "act": "release", "label": "Let the %s close" % what, "cost": 1, "ok": true,
-					"desc": "Back to automatic: it shuts when nobody's next to it, and blocks sight again."})
+				out.append({"kind": "door", "i": i, "act": "release", "label": "Reset %s" % what, "cost": 1, "ok": true,
+					"desc": "Door closes on its own. Blocks line of sight."})
 			"locked":
 				var ok: bool = u.get("slicer", false)
-				out.append({"kind": "door", "i": i, "act": "slice", "label": "Slice the lock" if d.vault else "Slice the door", "cost": 2 if far == 1 else 1, "ok": ok,
-					"desc": "Takes his whole turn. Once it's open it stays open." if far == 1 else "One action, from here. Once it's open it stays open.",
-					"why": "" if ok else "Locked. It needs a Signaller to slice it."})
+				out.append({"kind": "door", "i": i, "act": "slice", "label": "Slice lock" if d.vault else "Slice door", "cost": 2 if far == 1 else 1, "ok": ok,
+					"desc": "Cost: full turn\nDoor: stays open" if far == 1 else "Cost: 1 action\nDoor: stays open",
+					"why": "" if ok else "Needs: Signaller"})
 	for i in props.size():
 		var p: Dictionary = props[i]
 		if p.used or _cheb(u.cell, p.cell) > (far if String(p.kind) == "terminal" else 1):
@@ -2047,19 +2049,19 @@ func interactions(u: Dictionary) -> Array:
 			"terminal":
 				out.append_array(_terminal_options(u, i))
 			"locker":
-				out.append({"kind": "prop", "i": i, "act": "loot", "label": "Open the supply locker", "cost": 1, "ok": true,
-					"desc": "Whatever the droids kept in here comes home with the squad."})
+				out.append({"kind": "prop", "i": i, "act": "loot", "label": "Open supply locker", "cost": 1, "ok": true,
+					"desc": "Loot: kept after the mission"})
 			"captive":
-				out.append({"kind": "prop", "i": i, "act": "free", "label": "Cut the prisoner loose", "cost": 1, "ok": true,
-					"desc": "He's hurt, but he can hold a blaster. He fights with you from your next turn."})
+				out.append({"kind": "prop", "i": i, "act": "free", "label": "Free prisoner", "cost": 1, "ok": true,
+					"desc": "Joins your squad next turn. Health: half."})
 			"poi":
 				var id := String(p.poi)
 				if id == "console" and not aboard.shielded().is_empty():
-					out.append({"kind": "poi", "i": i, "act": "drain", "label": "Cut the droideka's shield", "cost": 1, "ok": true,
-						"desc": "From the security console: no more power for its shield, for good. The console only does one of the two."})
-				var lbl: String = {"console": "Lock the escape pods", "helm": "Take the helm"}.get(id, "Crack the strongbox")
-				var dsc: String = {"console": "From the security console: their leader has to override the lock at the hatch before he can run.",
-					"helm": "Cut the droid control signal: every droid aboard drops."}.get(id, "Whatever's inside comes home with us.")
+					out.append({"kind": "poi", "i": i, "act": "drain", "label": "Disable droideka shield", "cost": 1, "ok": true,
+						"desc": "Shield: off for good\nConsole: single use"})
+				var lbl: String = {"console": "Lock escape pods", "helm": "Take helm"}.get(id, "Open strongbox")
+				var dsc: String = {"console": "Delays the escape of their leader\nConsole: single use",
+					"helm": "Shuts down every droid aboard"}.get(id, "Loot: kept after the mission")
 				out.append({"kind": "poi", "i": i, "act": id, "label": lbl, "cost": 1, "ok": true, "desc": dsc})
 	if mission != null and not u.get("unarmed", false):
 		out.append_array(mission.options(u))
@@ -2068,11 +2070,11 @@ func interactions(u: Dictionary) -> Array:
 	for m in units:
 		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
 			out.append({"kind": "down", "who": m, "act": "stabilise", "label": "Stabilise %s" % m.t.name, "cost": 1, "ok": true,
-				"desc": "Stop the bleeding. He's out of this fight, but he goes home wounded."})
+				"desc": "Stops the bleeding\nAfter the battle: wounded"})
 			var to := drag_spot(u, m)
 			if to.x >= 0:
 				out.append({"kind": "down", "who": m, "act": "drag", "to": to, "label": "Drag %s to cover" % m.t.name, "cost": 1, "ok": true,
-					"desc": "Take him under the arms and pull him up to %d tiles, out of their line of fire. He still needs stabilising." % DRAG})
+					"desc": "Distance: up to %d tiles, into cover\nStill needs stabilising" % DRAG})
 	return out
 
 
@@ -2118,7 +2120,7 @@ func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
 			break
 	u.erase("shield")
 	var all := [m.cell, u.cell] + path
-	_log_msg("[color=#7dff9a]%s drags %s out of the line of fire.[/color]" % [u.t.name, m.t.name])
+	_log_msg("[color=#7dff9a]%s dragged %s into cover[/color]" % [u.t.name, m.t.name])
 	u.cell = path[-1]
 	m.cell = all[-2]
 	var t := 0.0
@@ -2136,34 +2138,34 @@ func _terminal_options(u: Dictionary, i: int) -> Array:
 	var p: Dictionary = props[i]
 	var out := []
 	if String(p.term) == "core":
-		out.append({"kind": "term", "i": i, "act": "core", "label": "Pull the computer core", "cost": 1, "ok": true,
-			"desc": "Everything the outpost knows. Lt. Rook will want to read this."})
+		out.append({"kind": "term", "i": i, "act": "core", "label": "Take computer core", "cost": 1, "ok": true,
+			"desc": "Outpost data for Lt. Rook\nShows: hostiles left"})
 		return out
-	out.append({"kind": "term", "i": i, "act": "intel", "label": "Download their intel", "cost": 1, "ok": true,
-		"desc": "Troop movements and codes: +%d%% intel on the nearest Separatist world after the battle." % TERMINAL_INTEL})
+	out.append({"kind": "term", "i": i, "act": "intel", "label": "Download intel", "cost": 1, "ok": true,
+		"desc": "Intel: +%d%% on the nearest Separatist world\nShows: hostiles left" % TERMINAL_INTEL})
 	var plain := doors.filter(func(d): return not d.vault)
 	if not plain.is_empty():
-		out.append({"kind": "term", "i": i, "act": "doors_open", "label": "Hold every door open", "cost": 1, "ok": true,
-			"desc": "The compound's doors jam open: clear sight lines through the building, for both sides."})
-		out.append({"kind": "term", "i": i, "act": "doors_lock", "label": "Lock every door", "cost": 1, "ok": true,
-			"desc": "The compound's doors lock shut. Nobody walks through (a Signaller can slice one open again)."})
+		out.append({"kind": "term", "i": i, "act": "doors_open", "label": "Open all doors", "cost": 1, "ok": true,
+			"desc": "Doors: open for both sides"})
+		out.append({"kind": "term", "i": i, "act": "doors_lock", "label": "Lock all doors", "cost": 1, "ok": true,
+			"desc": "Doors: locked for both sides\nSignallers can still open them"})
 	if sight != null:
-		out.append({"kind": "term", "i": i, "act": "cameras", "label": "Look through their cameras", "cost": 1, "ok": true,
-			"desc": "Every droid on the field shows, wherever it is, until the end of your next turn."})
+		out.append({"kind": "term", "i": i, "act": "cameras", "label": "Use their cameras", "cost": 1, "ok": true,
+			"desc": "Shows all droids until the end of your next turn"})
 	if air.lamps.any(air.burns):
-		out.append({"kind": "term", "i": i, "act": "lights", "label": "Cut the lights", "cost": 1, "ok": true,
-			"desc": "Every lamp on the field goes out, for the rest of the fight. Nobody hears it."})
+		out.append({"kind": "term", "i": i, "act": "lights", "label": "Cut lights", "cost": 1, "ok": true,
+			"desc": "Lamps: off for the whole mission\nNoise: none"})
 	if radio.state in ["ready", "calling"]:
-		out.append({"kind": "term", "i": i, "act": "jam", "label": "Jam their radio", "cost": 1, "ok": true,
-			"desc": "No call for help gets out for the rest of the fight."})
+		out.append({"kind": "term", "i": i, "act": "jam", "label": "Jam radio", "cost": 1, "ok": true,
+			"desc": "Droid distress calls: blocked for the whole mission"})
 	var turrets := units.filter(func(t): return t.hp > 0 and t.get("turret", false) and t.side == Game.CIS)
 	if not turrets.is_empty():
-		out.append({"kind": "term", "i": i, "act": "turret_off", "label": "Shut the turret down", "cost": 1, "ok": true,
-			"desc": "Their gun turret powers down for the rest of the fight."})
+		out.append({"kind": "term", "i": i, "act": "turret_off", "label": "Shut down turret", "cost": 1, "ok": true,
+			"desc": "Turret: off for the whole mission"})
 		var ok: bool = u.get("slicer", false)
-		out.append({"kind": "term", "i": i, "act": "turret_turn", "label": "Turn the turret on the droids", "cost": 2, "ok": ok,
-			"desc": "It's yours: it shoots droids and can go on overwatch, but never moves. Takes his whole turn.",
-			"why": "" if ok else "Only a Signaller can rewrite its targeting."})
+		out.append({"kind": "term", "i": i, "act": "turret_turn", "label": "Hack turret", "cost": 2, "ok": ok,
+			"desc": "Turret fights for you. Can't move.\nCost: full turn",
+			"why": "" if ok else "Needs: Signaller"})
 	return out
 
 
@@ -2196,20 +2198,20 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		"lights":
 			props[opt.i].used = true
 			air.cut()
-			_log_msg("[color=#7dff9a]%s cuts the lights: every lamp on the field is out.[/color]" % who)
+			_log_msg("[color=#7dff9a]%s cut the lights[/color]" % who)
 		"force":
 			doors[opt.i].state = "open"
-			_log_msg("%s jams the door open." % who)
+			_log_msg("%s opened a door (stays open)" % who)
 		"release":
 			doors[opt.i].state = "auto"
-			_log_msg("%s lets the door go back to automatic." % who)
+			_log_msg("%s reset a door" % who)
 		"slice":
 			var d: Dictionary = doors[opt.i]
 			d.state = "open"
 			if d.vault:
-				_log_msg("[color=#7dff9a]%s slices the vault lock. It's open.[/color] %s" % [who, _vault_line()])
+				_log_msg("[color=#7dff9a]%s opened the vault[/color] %s" % [who, _vault_line()])
 			else:
-				_log_msg("[color=#7dff9a]%s slices the door open.[/color]" % who)
+				_log_msg("[color=#7dff9a]%s opened a door[/color]" % who)
 			t += 0.4 if animate else 0.0
 		"loot":
 			t += _open_locker(u, props[opt.i])
@@ -2218,27 +2220,30 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		"core":
 			props[opt.i].used = true
 			spoils.intel.append("core")
-			_log_msg("[color=#7dff9a]%s pulls the outpost's computer core. Every droid order, every patrol route: Lt. Rook will want this.[/color]" % who)
+			counted = true
+			_log_msg("[color=#7dff9a]%s took the computer core[/color]" % who)
 		"intel":
 			props[opt.i].used = true
 			spoils.intel.append("terminal")
-			_log_msg("[color=#7dff9a]%s downloads their intel: troop movements and codes. +%d%% intel on the nearest Separatist world when we're out.[/color]" % [who, TERMINAL_INTEL])
+			counted = true
+			_log_msg("[color=#7dff9a]%s downloaded intel: +%d%% on the nearest Separatist world[/color]" % [who, TERMINAL_INTEL])
 		"doors_open", "doors_lock":
 			props[opt.i].used = true
 			var lock: bool = opt.act == "doors_lock"
 			for d in doors:
 				if not d.vault:
 					d.state = "locked" if lock else "open"
-			_log_msg("%s %s." % [who, "locks every door in the compound" if lock else "jams every door in the compound open"])
+			_log_msg("%s %s." % [who, "locked all doors" if lock else "opened all doors"])
 		"cameras":
 			props[opt.i].used = true
+			counted = true
 			for d in alive(Game.CIS):
 				d.shown = round_no + 1
-			_log_msg("[color=#7dff9a]%s is in their cameras: every droid on the field shows until our next turn is over.[/color]" % who)
+			_log_msg("[color=#7dff9a]%s hacked the cameras. All droids visible until the end of your next turn.[/color]" % who)
 		"jam":
 			props[opt.i].used = true
 			radio.jam()
-			_log_msg("[color=#7dff9a]%s jams their radio: no call for help gets out.[/color]" % who)
+			_log_msg("[color=#7dff9a]%s jammed their radio[/color]" % who)
 		"turret_off":
 			props[opt.i].used = true
 			for tu in units:
@@ -2247,7 +2252,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 					tu.ow = {}
 					if animate and view:
 						view.die(tu)
-			_log_msg("[color=#7dff9a]%s shuts their turret down.[/color]" % who)
+			_log_msg("[color=#7dff9a]%s shut down the turret[/color]" % who)
 		"turret_turn":
 			props[opt.i].used = true
 			for tu in units:
@@ -2260,7 +2265,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 					tu.color = Color("6fd0ff")
 					if animate and view:
 						view.set_side(tu, Game.REPUBLIC)
-			_log_msg("[color=#7dff9a]%s rewrites the turret's targeting. It's ours now.[/color]" % who)
+			_log_msg("[color=#7dff9a]%s hacked the turret[/color]" % who)
 		_:
 			# A console, the helm or a strongbox aboard their ship.
 			t += _use_poi(u, String(opt.act))
@@ -2271,7 +2276,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 func _vault_line() -> String:
 	for p in props:
 		if not p.used and _in_vault(p.cell):
-			return "There's a prisoner in there!" if p.kind == "captive" else "A supply locker inside."
+			return "Inside: a prisoner." if p.kind == "captive" else "Inside: supply locker."
 	return ""
 
 
@@ -2285,13 +2290,13 @@ func _open_locker(u: Dictionary, p: Dictionary) -> float:
 		var sup := 15 + randi() % 21
 		spoils.credits += cr
 		spoils.supplies += sup
-		parts.append("%d credits and %d supplies for the company" % [cr, sup])
+		parts.append("+%d credits, +%d supplies" % [cr, sup])
 	if tutorial or randf() < 0.5:
 		var kit: Array = perks.abils(u).filter(func(id): return perks.left(u, id) >= 0 and not String(id).begins_with("order_"))
 		if not kit.is_empty():
 			u.left[kit[0]] = perks.left(u, kit[0]) + 1
-			parts.append("spare kit: %s gets one more %s" % [u.t.name, Abilities.info(kit[0]).name])
-	_log_msg("[color=#7dff9a]%s opens the supply locker: %s.[/color]" % [u.t.name, ", and ".join(parts) if not parts.is_empty() else "empty"])
+			parts.append("%s: +1 %s" % [u.t.name, Abilities.info(kit[0]).name])
+	_log_msg("[color=#7dff9a]%s opened the locker: %s[/color]" % [u.t.name, ", ".join(parts) if not parts.is_empty() else "empty"])
 	if animate and view:
 		view.prop_used(props.find(p))
 	return 0.3 if animate else 0.0
@@ -2308,7 +2313,7 @@ func _free_captive(u: Dictionary, p: Dictionary) -> float:
 	rescued.append(t)
 	if mission != null:
 		mission.freed(m)
-	_log_msg("[color=#7dff9a]%s cuts %s loose. \"Took you long enough.\" He's in the fight from next turn.[/color]" % [u.t.name, t.name])
+	_log_msg("[color=#7dff9a]%s freed %s.[/color] Joins the fight next turn." % [u.t.name, t.name])
 	if animate and view:
 		view.free_captive(props.find(p), m, u)
 	return 0.5 if animate else 0.0
@@ -2355,7 +2360,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 			t = heal(u, what)
 		"mark":
 			what.marked = 1
-			_log_msg("[color=#ffd166]%s marks %s: +%d aim and crit against it until your next turn.[/color]" % [who, what.t.name, MARK_AIM])
+			_log_msg("[color=#ffd166]%s marked %s: +%d aim and crit until your next turn[/color]" % [who, what.t.name, MARK_AIM])
 			if animate and view:
 				t = view.point_out(u, what)
 				view.call_out(what, "Marked", 0.35)
@@ -2363,7 +2368,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 			t = shoot(u, what, false, 0.0, "pistol")
 		"rally":
 			what.ap = int(what.ap) + 1
-			_log_msg("[color=#7dff9a]%s on comms: \"%s, you're up!\" One more action.[/color]" % [who, what.t.name])
+			_log_msg("[color=#7dff9a]%s: \"%s, you're up!\" Actions: +1[/color]" % [who, what.t.name])
 			if animate and view:
 				t = view.point_out(u, what, true)
 				view.call_out(what, "Rallied", 0.35)
@@ -2376,16 +2381,16 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 				what.stunned = perks.stun_turns(u)
 				what.ow = {}
 				DroidKinds.pop(what)
-				_log_msg("[color=#8fd0ff]%s's stun round locks %s up: it skips its next %s. (%d%%)[/color]" % [who, what.t.name, "turn" if int(what.stunned) == 1 else "two turns", sh.hit])
+				_log_msg("[color=#8fd0ff]%s stunned %s. Skips: next %s. (%d%%)[/color]" % [who, what.t.name, "turn" if int(what.stunned) == 1 else "two turns", sh.hit])
 				if animate and view:
 					view.call_out(what, "Stunned")
 			else:
-				_log_msg("%s's stun round misses %s. (%d%%)" % [who, what.t.name, sh.hit])
+				_log_msg("%s: stun missed %s (%d%%)" % [who, what.t.name, sh.hit])
 			if animate and view:
 				t = view.shoot(u, what, hit, 0, false, false, 0.0, true)
 		"shield":
 			u.shield = true
-			_log_msg("%s plants his riot shield: full cover from every side until his next turn." % who)
+			_log_msg("%s: riot shield up. Full cover until next turn." % who)
 			if animate and view:
 				view.call_out(u, "Shield up")
 				view.grunt(u, "heave")
@@ -2394,7 +2399,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 		"sprint":
 			u.ap = int(u.ap) + 1
 			u.sprinted = true
-			_log_msg("%s sprints: one more action this turn." % who)
+			_log_msg("%s sprints: +1 action" % who)
 			if animate and view:
 				view.call_out(u, "Sprint")
 				view.grunt(u, "go")
@@ -2410,7 +2415,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 ## and rocks away (not walls, terminals or lockers).
 func _blast(u: Dictionary, c: Vector2i, centre: int, edge: int) -> float:
 	var hits := perks.explode(u, c, centre, edge)
-	_log_msg("%s throws a thermal detonator: %s" % [u.t.name, perks.tally(hits)])
+	_log_msg("%s: thermal detonator. %s" % [u.t.name, perks.tally(hits)])
 	if not animate or view == null:
 		return 0.0
 	return view.grenade(u, c, [], hits)
@@ -2429,7 +2434,7 @@ func _strafe(u: Dictionary, cells: Array, dmg: int) -> float:
 			continue
 		hits.append(perks._hit(u, v, dmg, false))
 		heard(u, x)
-	_log_msg("[color=#6fd0ff]%s talks a LAAT onto the line: \"Cleared hot!\"[/color] %d hit." % [u.t.name, hits.size()])
+	_log_msg("[color=#6fd0ff]%s: LAAT strike. \"Cleared hot!\"[/color] Droids hit: %d" % [u.t.name, hits.size()])
 	if not animate or view == null:
 		return 0.0
 	return view.strafe(cells, hits)
@@ -2680,7 +2685,7 @@ func _turn_start(side: String) -> float:
 		if int(u.get("stunned", 0)) > 0:
 			u.stunned = int(u.stunned) - 1
 			u.ap = 0
-			_log_msg("[color=#8fd0ff]%s is still locked up from the stun.[/color]" % u.t.name)
+			_log_msg("[color=#8fd0ff]%s is stunned: turn skipped[/color]" % u.t.name)
 		elif u.get("cut_off", false):
 			u.ap = mini(int(u.ap), 1)      # (Blackout)
 		if animate and view:
@@ -2793,7 +2798,7 @@ func _enemy_turn() -> void:
 	player_turn = true
 	busy = false
 	strike_used = false
-	_log_msg("Round %d. Your move." % round_no)
+	_log_msg("Round %d: your turn" % round_no)
 	_sky_check()
 	_mark_incoming()
 	if selected.is_empty():
@@ -2918,7 +2923,7 @@ func pull_out() -> void:
 			u.t.scarred = true
 	if not op.is_empty():
 		Operation.live.off = true
-	_log_msg("[color=#ff6060]The fleet has lost the orbit. Break contact: the gunships are coming in to lift you out![/color]")
+	_log_msg("[color=#ff6060]Orbit lost. Emergency extraction: all squads.[/color]")
 	_finish(Game.CIS)
 
 
@@ -2959,11 +2964,11 @@ func _check_end(force: bool = false) -> bool:
 
 func _finish(winner: String) -> void:
 	if not deck.is_empty():
-		_log_msg("[b]%s[/b]" % ("She's ours, Commander. Prize crew coming aboard." if winner == Game.REPUBLIC else ("We're clear of her. She's still theirs." if withdrew else "The boarding party is down. We've lost this one.")))
+		_log_msg("[b]%s[/b]" % ("Ship captured" if winner == Game.REPUBLIC else ("Withdrawn. Ship still in enemy hands." if withdrew else "Boarding failed")))
 	elif mission != null:
 		_log_msg("[b]%s[/b]" % mission.last_word(winner))
 	else:
-		_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
+		_log_msg("[b]%s[/b]" % ("Victory! All droids destroyed." if winner == Game.REPUBLIC else "Defeat"))
 	if not tutorial:
 		_bleed_stops()
 	var longer := 0.0
@@ -3171,22 +3176,22 @@ func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0, 
 	rng.randomize()
 	var plan := ShipDeck.plan(size, rng)
 	_begin("prize", "ship", "Test boarding: %s deck" % size, rep, garrison(plan, d, rng), plan, d)
-	_log_msg("Test boarding. Nothing that happens here is kept.")
+	_log_msg("Test boarding: no XP, no losses")
 	_prize_brief()
 
 
 func _prize_brief() -> void:
 	if leader.is_empty():
 		return
-	_log_msg("The gunship is down in her hangar. %s is on the bridge, wiping the computers: when that's done %s for the escape pods." % [
-		leader.t.name, "it will make" if leader.t.get("droid", false) else "they'll run"])
+	_log_msg("Landed in the hangar. %s: on the bridge, wiping the computers. After that: %s for the escape pods." % [
+		leader.t.name, "it heads" if leader.t.get("droid", false) else "they run"])
 	var line := aboard.warning()
 	if line != "":
 		_log_msg("[color=#ffd166]%s[/color]" % line)
 		if not Game.flags.get("deck_told", false) and not test:
 			Game.flags["deck_told"] = true
 			hud.lesson(line)
-	_log_msg("[color=#8796ab]Catch %s, or take the helm on the bridge to shut the droids down. The security station can lock the pods for a while.[/color]" % (
+	_log_msg("[color=#8796ab]Options: capture %s, take the helm (shuts down droids), or lock the pods (security console).[/color]" % (
 		"it" if leader.t.get("droid", false) else "them"))
 	_refresh_ui()
 
@@ -3434,6 +3439,16 @@ func goal_state() -> Dictionary:
 	return mission.goal_state() if mission != null else {}
 
 
+## Do you know how many of them there are? (Casper, Dec 22: "only say hostiles
+## if intel has been provided", else "unknown".) On your own ground and ships,
+## on a prize (her card counts them), with 25% intel on the world as on the
+## landing screen, or once a terminal in the field has told you.
+func foes_known() -> bool:
+	if not deck.is_empty() or not boarding.is_empty() or planet_id == "ship" or counted:
+		return true
+	return Game.planets.has(planet_id) and Game.knows_ground(planet_id)
+
+
 ## Can your men see this unit right now? (Droids behind shut doors and round
 ## corners are not drawn; their leader is tracked by the gunship's scanner.)
 func in_sight(u: Dictionary) -> bool:
@@ -3513,7 +3528,7 @@ func _leader_turn() -> float:
 			return 0.0
 		leader_wait = 0
 		leader_state = "run"
-		_log_msg("[color=#ff6060]%s has left the bridge and is making for the escape pods![/color]" % name_)
+		_log_msg("[color=#ff6060]%s left the bridge. Heading for the escape pods.[/color]" % name_)
 		if animate:
 			view.focus(u.cell, true)
 		for g in alive(Game.CIS):
@@ -3526,21 +3541,21 @@ func _leader_turn() -> float:
 			u.ap = 0
 			pods_locked -= 1
 			if pods_locked > 0:
-				_log_msg("%s is overriding the lock on the pods: %d more round%s." % [name_, pods_locked, "" if pods_locked == 1 else "s"])
+				_log_msg("%s: overriding the pod lock. Left: %d round%s." % [name_, pods_locked, "" if pods_locked == 1 else "s"])
 			else:
-				_log_msg("[color=#ff6060]%s has the pod hatch open. One round and it launches![/color]" % name_)
+				_log_msg("[color=#ff6060]%s: pod open. Launch: next round.[/color]" % name_)
 			return 0.0
 		if leader_state == "pod":
 			return _leader_escapes()
 		leader_state = "pod"
 		u.ap = 0
-		_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
+		_log_msg("[color=#ff6060]%s: in an escape pod. Launch: next round.[/color]" % name_)
 		return 0.0
 	var path := _route(u.cell, pods)
 	if path.is_empty():
 		# No way through your men: fight it out where he stands.
 		if leader_state != "cornered":
-			_log_msg("[color=#ffd166]%s is cut off from the pods.[/color]" % name_)
+			_log_msg("[color=#ffd166]%s: cut off from the pods[/color]" % name_)
 		leader_state = "cornered"
 		var t0: float = await ai_act(u)
 		u.ap = 0
@@ -3561,9 +3576,9 @@ func _leader_turn() -> float:
 	if pods.has(u.cell):
 		leader_state = "pod"
 		if pods_locked > 0:
-			_log_msg("[color=#ffd166]%s has reached the pods, but they're locked. Overriding it will take %d round%s.[/color]" % [name_, pods_locked, "" if pods_locked == 1 else "s"])
+			_log_msg("[color=#ffd166]%s: at the locked pods. Override: %d round%s.[/color]" % [name_, pods_locked, "" if pods_locked == 1 else "s"])
 		else:
-			_log_msg("[color=#ff6060]%s is climbing into an escape pod. One round and it launches![/color]" % name_)
+			_log_msg("[color=#ff6060]%s: in an escape pod. Launch: next round.[/color]" % name_)
 	return time
 
 
@@ -3573,7 +3588,7 @@ func _leader_escapes() -> float:
 	leader_round = round_no
 	u.hp = 0
 	u.escaped = true
-	_log_msg("[color=#ff6060]An escape pod blasts clear of the hull. %s got away.[/color]" % u.t.name)
+	_log_msg("[color=#ff6060]Escaped by pod: %s[/color]" % u.t.name)
 	if animate:
 		return view.escape(u)
 	return 0.0
@@ -3583,7 +3598,7 @@ func _leader_caught(text: String) -> void:
 	leader_state = "caught"
 	leader_round = round_no
 	var droid: bool = leader.t.get("droid", false)
-	_log_msg("[color=#7dff9a]%s %s[/color]" % [text, "Pull the memory core: it's ours." if droid else "Stunned and in binders. Ours."])
+	_log_msg("[color=#7dff9a]%s %s[/color]" % [text, "destroyed. Memory core recovered." if droid else "captured alive"])
 	if animate:
 		Sfx.play("ui_click")
 
@@ -3663,14 +3678,14 @@ func _use_poi(u: Dictionary, id: String) -> float:
 		var tech: bool = "comms" in role or bool(u.get("slicer", false))
 		pods_locked = POD_LOCK_TECH if tech else POD_LOCK
 		console_used = true
-		_log_msg("[color=#7dff9a]%s is into the security console: escape pods locked. Overriding that at the hatch will cost their leader %d rounds.[/color]%s" % [u.t.name, pods_locked, " A specialist's touch." if tech else ""])
+		_log_msg("[color=#7dff9a]%s locked the escape pods. Override: %d rounds.[/color]%s" % [u.t.name, pods_locked, " A specialist's touch." if tech else ""])
 		if animate:
 			Sfx.play("ui_click")
 	elif id == "helm":
 		return _take_helm(u)
 	elif String(id).begins_with("loot"):
 		loot_found += 1
-		_log_msg("[color=#7dff9a]%s cracks a strongbox in the stores. That comes home with us.[/color]" % u.t.name)
+		_log_msg("[color=#7dff9a]%s opened a strongbox. Loot secured.[/color]" % u.t.name)
 	return 0.0
 
 
@@ -3678,7 +3693,7 @@ func _use_poi(u: Dictionary, id: String) -> float:
 ## drops, and whoever was leading them has nowhere left to go.
 func _take_helm(u: Dictionary) -> float:
 	helm_taken = true
-	_log_msg("[color=#7dff9a]%s has the helm. Droid control signal cut: every droid aboard shuts down.[/color]" % u.t.name)
+	_log_msg("[color=#7dff9a]%s took the helm. All droids shut down.[/color]" % u.t.name)
 	var time := 0.0
 	for o in alive(Game.CIS):
 		if is_same(o, leader):
@@ -3689,7 +3704,7 @@ func _take_helm(u: Dictionary) -> float:
 			time = 1.2
 	if not leader.is_empty() and leader.hp > 0 and leader_state != "escaped":
 		leader.hp = 0
-		_leader_caught("%s has nowhere left to run." % leader.t.name)
+		_leader_caught("%s has no way out" % leader.t.name)
 		if animate and view:
 			view.die(leader)
 	return time
@@ -3703,7 +3718,7 @@ func _on_withdraw() -> void:
 	withdrew = true
 	_ending = true
 	busy = true
-	_log_msg("[color=#ffd166]Fall back to the gunship! We're leaving her to drift.[/color]")
+	_log_msg("[color=#ffd166]Withdrawing to the gunship[/color]")
 	_finish(Game.CIS)
 
 
@@ -3728,23 +3743,23 @@ func _prize_lines() -> Array:
 		var eta := leader_eta()
 		match leader_state:
 			"wipe":
-				out.append("[color=#ffd166]★ %s[/color] is wiping the computers: runs in %d round%s" % [nm, leader_wait, "" if leader_wait == 1 else "s"])
+				out.append("[color=#ffd166]★ %s:[/color] wiping computers. Leaves in %d round%s" % [nm, leader_wait, "" if leader_wait == 1 else "s"])
 			"run":
-				out.append("[color=#ff6060]★ %s is making for the pods[/color]%s" % [nm, ": away in about %d rounds" % eta if eta > 0 else ""])
+				out.append("[color=#ff6060]★ %s: heading for the pods[/color]%s" % [nm, ". Arrives in %d rounds" % eta if eta > 0 else ""])
 			"pod":
-				out.append("[color=#ff6060]★ %s is at the pods%s[/color]" % [nm, ": overriding the lock, %d round%s" % [pods_locked, "" if pods_locked == 1 else "s"] if pods_locked > 0 else ": launches next round!"])
+				out.append("[color=#ff6060]★ %s: at the pods%s[/color]" % [nm, ". Lock: %d round%s" % [pods_locked, "" if pods_locked == 1 else "s"] if pods_locked > 0 else ". Launch: next round"])
 			"cornered":
-				out.append("[color=#ffd166]★ %s is cut off from the pods[/color]" % nm)
+				out.append("[color=#ffd166]★ %s: cut off from the pods[/color]" % nm)
 			"caught":
-				out.append("[color=#7dff9a]★ %s: caught[/color]" % nm)
+				out.append("[color=#7dff9a]★ Captured: %s[/color]" % nm)
 			"escaped":
-				out.append("[color=#8796ab]★ %s got away in a pod[/color]" % nm)
+				out.append("[color=#8796ab]★ Escaped: %s[/color]" % nm)
 	if pods_locked > 0 and leader_state != "pod":
-		out.append("[color=#6fd0ff]Escape pods locked: %d rounds to override[/color]" % pods_locked)
+		out.append("[color=#6fd0ff]Escape pods: locked, %d rounds[/color]" % pods_locked)
 	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
-		out.append("[color=#8796ab]Lock the pods at the security console[/color]")
+		out.append("[color=#8796ab]Optional: lock pods (security console)[/color]")
 	if not helm_taken:
-		out.append("[color=#8796ab]Shut the droids down at the helm[/color]")
+		out.append("[color=#8796ab]Optional: shut down droids (helm)[/color]")
 	return out
 
 
@@ -3771,13 +3786,13 @@ func prize_result() -> Dictionary:
 ## [event that moves it on, text, soft]. A soft hint also moves on when the
 ## turn ends (so nobody is stuck on it). Casper's bar is taught here.
 const HINTS := [
-	["move", "You command the clone in amber. Click a tile to move him: blue costs one action, yellow is a dash and costs both. Stop beside rocks and crates, the shields show your cover.", false],
-	["shoot", "Click a droid, or press 1, to line up a shot. The pane shows your odds and why. Press 1 again to fire, or Tab for another droid.", false],
-	["overwatch", "Overwatch (2) watches a cone: the first droid that moves inside it gets shot. Point it where they'll come from and click.", true],
-	["interact", "The outpost's storeroom is locked. Get Chime next to its door and press 3 to slice it. The computer core can be pulled the same way.", true],
-	["util", "Every class carries something of his own (4): Pike's medkit, Tessek's mark, a rifleman's thermal detonator.", true],
-	["end", "When everyone's done, press End turn. Red cones are droid officers on overwatch: don't walk through one.", false],
-	["", "That's the basics. {goal} WASD and Q/E move the camera.", false],
+	["move", "Amber: selected clone\nClick a tile: move\nBlue tiles: 1 action. Yellow tiles: dash, 2 actions.\nShield icons: cover", false],
+	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
+	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
+	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
+	["util", "4: class ability\nPike: medkit. Tessek: mark. Riflemen: thermal detonator.", true],
+	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
+	["", "{goal}\nCamera: WASD, Q and E", false],
 ]
 
 
@@ -4371,14 +4386,14 @@ func _compound_lines() -> Array:
 			continue
 		match String(p.kind):
 			"terminal":
-				out.append("[color=#8796ab]%s to slice[/color]" % p.name)
+				out.append("[color=#8796ab]Optional: slice %s[/color]" % p.name)
 			"captive":
 				if _vault_open():
-					out.append("[color=#7dff9a]Cut the prisoner loose[/color]")
+					out.append("[color=#7dff9a]Optional: free prisoner[/color]")
 	if doors.any(func(d): return d.vault and d.state == "locked"):
-		out.append("[color=#8796ab]Locked vault: needs a Signaller[/color]")
+		out.append("[color=#8796ab]Vault: locked. Needs: Signaller[/color]")
 	if units.any(func(u): return u.hp > 0 and u.get("turret", false) and u.side == Game.CIS):
-		out.append("[color=#ff8a6a]Gun turret covers the compound[/color]")
+		out.append("[color=#ff8a6a]Enemy turret active[/color]")
 	return out
 
 

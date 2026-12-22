@@ -42,7 +42,7 @@ func _ready() -> void:
 	st.content_margin_top = 6
 	st.content_margin_bottom = 6
 	add_theme_stylebox_override("panel", st)
-	set_meta("help", "The intel console: every report from your scouts, spies and fleet, newest at the bottom.")
+	set_meta("help", "All reports: scouts, spies, fleet. Newest at the bottom.")
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 3)
 	add_child(col)
@@ -93,7 +93,7 @@ func refresh() -> void:
 	for e in entries:
 		lines.append("[color=#%s][%s][/color] [color=#%s]%s[/color]" % [C_TIME, _stamp(float(e.get("at", 0.0))), _col(e), _clean(String(e.get("text", "")))])
 	if lines.is_empty():
-		lines.append("[color=#%s]No intel yet. Scouts, spies and your fleet report in here.[/color]" % C_TIME)
+		lines.append("[color=#%s]Reports: none yet[/color]" % C_TIME)
 	var newest: float = float(Game.intel[0].get("at", 0.0)) if not Game.intel.is_empty() else 0.0
 	var before := _log.get_total_character_count()
 	var grew := _newest >= 0.0 and newest > _newest

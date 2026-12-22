@@ -31,9 +31,9 @@ const REQUISITION := [25, 90]       # 25 supplies for 90 credits
 ## Made-up suppliers (no real or canon brands).
 const PARTS := {
 	"reactor_core": {"name": "Novaline reactor core", "brand": "Tessaro Dynamics", "cost": 220,
-		"about": "Power plant for a Ship Factory."},
+		"about": "For: Ship Factory"},
 	"medical_suite": {"name": "Celdra bacta suite", "brand": "Celdra Medical", "cost": 160,
-		"about": "Needed to upgrade an Infirmary."},
+		"about": "For: Infirmary upgrade"},
 }
 ## What needs which part.
 const BUILDING_PARTS := {"factory": "reactor_core"}
@@ -150,14 +150,14 @@ func _pay_upkeep(offline: bool) -> void:
 			s.cond = maxf(0.0, float(s.get("cond", 100.0)) - WEAR_PER_DAY * clampf(share * 1.5, 0.35, 1.0))
 			if s.cond <= 0.0:
 				s.broken = true
-				g._report("⚠ The %s on %s broke down: no supplies for its upkeep." % [g.BUILDINGS[s.kind].name, p.name], "broke", {"building": g.BUILDINGS[s.kind].name, "planet": p.name})
+				g._report("⚠ %s on %s: broken down (no upkeep)" % [g.BUILDINGS[s.kind].name, p.name], "broke", {"building": g.BUILDINGS[s.kind].name, "planet": p.name})
 		# Platforms in orbit go unserviced too (never below a fifth).
 		if g.orbital_upkeep(p) > 0:
 			for o in p.get("orbitals", []):
 				if o.get("kind", "") != "":
 					var h := float(o.get("hull", 1.0))
 					o.hull = minf(h, maxf(0.2, h - 0.2 * clampf(share * 1.5, 0.35, 1.0)))
-	g._report("⚠ Short %d supplies for upkeep. Buildings are wearing down." % short)
+	g._report("⚠ Upkeep short by %d supplies. Buildings are losing condition." % short)
 
 
 ## A well-liked world sometimes chips in extra credits.
@@ -167,7 +167,7 @@ func _bonus_income(offline: bool) -> void:
 			var gift := 20 + randi() % 40
 			g.credits[g.REPUBLIC] += gift
 			if not offline:
-				g.message.emit("%s's merchants send a gift: +%d credits." % [p.name, gift])
+				g.message.emit("Gift from %s: +%d credits" % [p.name, gift])
 
 
 # ================================================================ parts
@@ -204,7 +204,7 @@ func requisition() -> String:
 	g.credits[g.REPUBLIC] -= REQUISITION[1]
 	add_supplies(REQUISITION[0])
 	g.changed.emit()
-	return "Requisitioned %d supplies for %d credits." % REQUISITION
+	return "Bought: %d supplies for %d credits" % REQUISITION
 
 
 ## Prices you pay across the war (worst-liked world sets the market mood).
@@ -227,11 +227,11 @@ func repair(pid: String, slot: int) -> String:
 		return "Nothing to fix."
 	var c := repair_cost(s.kind, p) if s.get("broken", false) else [0, int(ceil((100.0 - float(s.get("cond", 100.0))) / 10.0))]
 	if not spend(c[0], c[1]):
-		return "Needs %d credits and %d supplies." % c
+		return "Cost: %d credits, %d supplies" % c
 	s.cond = 100.0
 	s.erase("broken")
 	g.changed.emit()
-	return "%s on %s back in working order." % [g.BUILDINGS[s.kind].name, p.name]
+	return "Repaired: %s on %s" % [g.BUILDINGS[s.kind].name, p.name]
 
 
 # ================================================================ loans
@@ -245,30 +245,30 @@ func debt() -> int:
 
 func take_loan() -> String:
 	if g.eco.loans.size() >= 2:
-		return "%s won't lend more until you pay up." % LENDER.capitalize()
+		return "%s: no new loan until you repay" % LENDER.capitalize()
 	var owed := int((LOAN.credits + LOAN.supplies * 4) * (1.0 + LOAN.interest))
 	g.eco.loans.append({"owed": owed, "due": g._now() + LOAN.days * 86400.0, "late": 0})
 	g.credits[g.REPUBLIC] += LOAN.credits
 	add_supplies(LOAN.supplies)
 	g.changed.emit()
-	return "%s lend you %d credits and %d supplies. You owe %d credits in %d days." % [LENDER.capitalize(), LOAN.credits, LOAN.supplies, owed, int(LOAN.days)]
+	return "Loan from %s: %d credits, %d supplies. Repay: %d credits in %d days." % [LENDER.capitalize(), LOAN.credits, LOAN.supplies, owed, int(LOAN.days)]
 
 
 func repay() -> String:
 	if g.eco.loans.is_empty():
-		return "You don't owe anyone."
+		return "Debt: none"
 	var l: Dictionary = g.eco.loans[0]
 	var pay := mini(int(l.owed), g.credits[g.REPUBLIC])
 	if pay <= 0:
-		return "No credits to pay with."
+		return "Not enough credits"
 	g.credits[g.REPUBLIC] -= pay
 	l.owed = int(l.owed) - pay
 	if l.owed <= 0:
 		g.eco.loans.remove_at(0)
 		g.changed.emit()
-		return "Debt paid off. %s nod and go back to their business." % LENDER.capitalize()
+		return "Debt to %s: paid off" % LENDER.capitalize()
 	g.changed.emit()
-	return "Paid %d credits. Still owing %d." % [pay, l.owed]
+	return "Paid: %d credits. Still owed: %d." % [pay, l.owed]
 
 
 ## Late loans: interest grows and the Hutts send collectors (pirates who hail
@@ -289,7 +289,7 @@ func _collectors(offline: bool) -> void:
 	if not ships.is_empty() and randf() < 0.6:
 		var a: Dictionary = ships[randi() % ships.size()]
 		g._new_encounter(a, "collect")
-		g._report("Hutt debt collectors found %s. Mercenaries are hailing." % a.name)
+		g._report("Hutt debt collectors have found %s" % a.name)
 		return
 	# Or thieves hit one of your worlds.
 	var worlds: Array = g.planets.values().filter(func(p): return p.owner == g.REPUBLIC and p.get("kind", "") != "station")
@@ -300,7 +300,7 @@ func _collectors(offline: bool) -> void:
 	var took_s := mini(supplies(), 10 + randi() % 20)
 	g.credits[g.REPUBLIC] -= took_c
 	add_supplies(-took_s)
-	g._report("Hutt thugs raided the depots on %s: -%d credits, -%d supplies. Pay your debts!" % [p.name, took_c, took_s])
+	g._report("Hutt raid on %s: -%d credits, -%d supplies. Reason: unpaid debt." % [p.name, took_c, took_s])
 
 
 # ================================================================ world reputation
@@ -392,13 +392,13 @@ func _rebels(offline: bool) -> void:
 		var patrol: Dictionary = g.patrol_of(pid)
 		if randf() < 0.05:
 			if not patrol.is_empty() and randf() < g.patrol_catch(patrol.squad):
-				g._log("The patrol on %s caught saboteurs before they could do any harm." % p.name, "patrol", {"planet": p.name})
+				g._log("Patrol on %s: sabotage stopped" % p.name, "patrol", {"planet": p.name})
 			else:
 				_trouble(p)
 		if r <= -50 and patrol.is_empty() and randf() < 0.04 and g.enemies_at(pid).is_empty() and pid != g.HOME:
 			var droids: Dictionary = g.add_army(g.make_droid_army(2 + randi() % 2), g.CIS, pid)
 			droids.name = "Rebel-hired droids"
-			g._report("⚠ Rebels on %s hired droid mercenaries! They're attacking your garrison." % p.name)
+			g._report("⚠ Rebel attack on %s: droid mercenaries" % p.name)
 
 
 func _trouble(p: Dictionary) -> void:
@@ -407,14 +407,14 @@ func _trouble(p: Dictionary) -> void:
 			var s := _random_building(p)
 			if not s.is_empty():
 				s.cond = maxf(0.0, float(s.get("cond", 100.0)) - 30.0)
-				g._report("Sabotage on %s: the %s was damaged." % [p.name, g.BUILDINGS[s.kind].name])
+				g._report("Sabotage on %s: %s damaged" % [p.name, g.BUILDINGS[s.kind].name])
 		1:
 			var took := mini(supplies(), 5 + randi() % 10)
 			add_supplies(-took)
-			g._report("A supply convoy on %s went missing: -%d supplies." % [p.name, took])
+			g._report("Supply convoy lost: %s, -%d supplies" % [p.name, took])
 		2:
-			g._report("Protesters block the spaceport on %s. Prices there are going up." % p.name)
-			add_rep(p, -2, "Protests at the spaceport")
+			g._report("Protest on %s: spaceport blocked, prices up" % p.name)
+			add_rep(p, -2, "Protest at the spaceport")
 
 
 func _random_building(p: Dictionary) -> Dictionary:

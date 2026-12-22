@@ -99,18 +99,18 @@ static func with_whom(cls: String) -> String:
 	if way.has("gift"):
 		return "with the %s's handbook" % way.gift
 	var who := teacher(cls)
-	return "with the handbook" if who == "" else "with " + (Cast.short_of(who) if Cast.known(who) else "one of the crew")
+	return "with the handbook" if who == "" else "with " + (Cast.short_of(who) if Cast.known(who) else "a crew member")
 
 
 ## "" = he has started.
 static func start(t: Dictionary, cls: String) -> String:
 	if not Classes.can_pick(t):
-		return "His class comes from your tracker."
+		return "Class set by the tracker"
 	if not cls in open_to(t):
-		return Handbooks.hint(cls) if not Handbooks.known(cls) else "He can't train for that."
+		return Handbooks.hint(cls) if not Handbooks.known(cls) else "Not available for this clone"
 	var now := Game._now()
 	t.learn = {"cls": cls, "started": now, "ends": now + turns(cls) * Game.TICK_SECONDS}
-	Game._log("%s starts training as %s, %s." % [t.name, Classes.info(cls).name, terms(cls)])
+	Game._log("Training: %s as %s, %s" % [t.name, Classes.info(cls).name, terms(cls)])
 	Game.queue_save()
 	Game.changed.emit()
 	return ""
@@ -167,6 +167,6 @@ static func tick(now: float) -> bool:
 		var many := names.size() > 1
 		var who := names[0] as String if not many else ", ".join(names.slice(0, -1)) + " and " + String(names[-1])
 		var kind := String(Classes.info(cls).name)
-		Game._report("%s finished training: %s." % [who, kind], "trained", {"who": teacher(cls), "men": who,
+		Game._report("Training done: %s, %s" % [who, kind], "trained", {"who": teacher(cls), "men": who,
 			"have": "have" if many else "has", "are": "are" if many else "is", "cls": kind})
 	return not out.is_empty()

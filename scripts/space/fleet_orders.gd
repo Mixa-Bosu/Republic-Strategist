@@ -176,7 +176,7 @@ func make_group(n: int) -> void:
 		return
 	var picked: Array = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return view._sel.has(u.id) and u.has("group"))
 	if picked.is_empty():
-		view._toast("Select the ships first, then Ctrl+%d makes them group %d." % [n, n])
+		view._toast("Select ships first. Ctrl+%d saves them as group %d." % [n, n])
 		return
 	for u in group(b, n):
 		u.group = 0
@@ -193,7 +193,7 @@ func pick_group(n: int) -> void:
 		return
 	var list := group(b, n)
 	if list.is_empty():
-		view._toast("Nobody is in group %d. Select ships and press Ctrl+%d." % [n, n])
+		view._toast("Group %d: empty. Select ships, then Ctrl+%d." % [n, n])
 		return
 	var same: bool = list.size() == view._sel.size() and list.all(func(u): return view._sel.has(u.id))
 	view._sel.clear()

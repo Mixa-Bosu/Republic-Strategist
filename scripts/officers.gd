@@ -25,17 +25,17 @@ const COST := 200                    # credits
 ## CHEAPER and XP under here.
 const STYLES := {
 	"bold": {"name": "Bold", "icon": "battle/order_charge", "order": "order_charge",
-		"about": "Hits first and hits hard.", "ship": "+%d aim for his ship's men when they attack",
-		"shout": "One more move and +10 aim for everyone"},
+		"about": "Style: attack", "ship": "Whole ship: +%d aim when attacking",
+		"shout": "Order: +1 move and +10 aim, everyone"},
 	"careful": {"name": "Careful", "icon": "battle/order_dig", "order": "order_dig",
-		"about": "Wants every man home for supper.", "ship": "His ship's men take %d turn longer to bleed out",
-		"shout": "The enemy gets -15 aim for a turn"},
+		"about": "Style: defence", "ship": "Whole ship: +%d turn to bleed out",
+		"shout": "Order: enemy -15 aim, 1 turn"},
 	"thrifty": {"name": "Thrifty", "icon": "battle/order_kit", "order": "order_kit",
-		"about": "Knows a man in every supply depot.", "ship": "Clones from Kamino cost %d supplies less",
-		"shout": "One more of everything they carry"},
+		"about": "Style: supply", "ship": "Kamino clones: %d supplies cheaper",
+		"shout": "Order: +1 of every item, everyone"},
 	"teacher": {"name": "Teacher", "icon": "battle/order_watch", "order": "order_watch",
-		"about": "Goes over every fight twice.", "ship": "+%d XP a fight for his ship's men",
-		"shout": "Everyone goes on overwatch, even after firing"},
+		"about": "Style: training", "ship": "Whole ship: +%d XP per battle",
+		"shout": "Order: overwatch, everyone, even after firing"},
 }
 const AIM := 5
 const BLEED := 1
@@ -93,7 +93,7 @@ static func tick() -> void:
 	if posts() > int(s.get("seen", 0)):
 		s.seen = posts()
 		if open_posts() > 0:
-			Game._report("You have %d soldiers: High Command has an officer for you. Pick one at the Squad management terminal in the hangar." % soldiers(), "officer_post", {"n": soldiers()})
+			Game._report("Officer post open (%d soldiers). Recruit: Squad management terminal, hangar." % soldiers(), "officer_post", {"n": soldiers()})
 
 
 # ================================================================ recruiting
@@ -120,15 +120,15 @@ static func pool() -> Array:
 ## Why he can't come aboard this ship now ("" = he can).
 static func problem(a: Dictionary) -> String:
 	if not used():
-		return "Your officers come from the tracker."
+		return "Officers come from the tracker"
 	if open_posts() <= 0:
-		return "One officer for every %d soldiers. You need %d more." % [RankRules.MEN_PER_OFFICER, short_of_next()]
+		return "1 officer per %d soldiers. Needed: %d more" % [RankRules.MEN_PER_OFFICER, short_of_next()]
 	if a.is_empty() or not Game.armies.any(func(o): return is_same(o, a)):
-		return "There's no ship for him to come to."
+		return "No ship available"
 	if a.has("ship") and Game.army_size(a) + 1 > Game.ship_capacity(a):
-		return "%s is full." % a.name
+		return "%s: full" % a.name
 	if int(Game.credits[Game.REPUBLIC]) < COST:
-		return "It costs %d credits. You have %d." % [COST, int(Game.credits[Game.REPUBLIC])]
+		return "Cost: %d credits. You have %d" % [COST, int(Game.credits[Game.REPUBLIC])]
 	return ""
 
 
@@ -146,7 +146,7 @@ static func recruit(t: Dictionary, a: Dictionary) -> String:
 	if why != "":
 		return why
 	if not pool().any(func(o): return is_same(o, t)):
-		return "He's been posted somewhere else."
+		return "No longer available"
 	Game.econ.spend(COST, 0)
 	state().pool = []
 	t.erase("uid")
@@ -154,7 +154,7 @@ static func recruit(t: Dictionary, a: Dictionary) -> String:
 	sq.troopers.append(t)
 	Game._tag(sq)
 	Game._reserves_last(a)
-	Game._log("2nd Lt %s reports aboard %s." % [t.name, a.name])
+	Game._log("New officer: 2nd Lt %s, aboard %s" % [t.name, a.name])
 	Game.queue_save()
 	Game.changed.emit()
 	return ""
@@ -185,7 +185,7 @@ static func ship_words(t: Dictionary) -> String:
 		return ""
 	var n: int = AMOUNT[id] * weight(t)
 	var out: String = STYLES[id].ship % n
-	return out.replace("%d turn longer" % n, "%d turns longer" % n) if n != 1 else out
+	return out.replace("%d more turn" % n, "%d more turns" % n) if n != 1 else out
 
 
 ## The officers aboard who can do their job.

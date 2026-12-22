@@ -20,38 +20,38 @@ static func list(room_of: Callable) -> Array:
 	if key != "":
 		out.append(_one("call", "cockpit", "Hunker needs a decision", CallPanel.clock(CallPanel.seconds_left(key)), true))
 	if Game.reports_waiting > 0:
-		out.append(_one("report", "war", "Hunker has your battle report", "", false))
+		out.append(_one("report", "war", "New battle report (Hunker)", "", false))
 	if String(Prologue.state().get("due", "")) == "attack":
-		out.append(_one("report", "war", "Their fleet is here", "", false))
+		out.append(_one("report", "war", "Enemy fleet in orbit", "", false))
 	var adrift: Array = Game.derelicts()
 	if not adrift.is_empty():
-		out.append(_one("prize", "cockpit", "A crippled ship is adrift" if adrift.size() == 1 else "%d crippled ships are adrift" % adrift.size(),
+		out.append(_one("prize", "cockpit", "Ships adrift: 1" if adrift.size() == 1 else "Ships adrift: %d" % adrift.size(),
 			Prologue.turns_until(float(adrift[0].until)), true))
 	for id in Directives.OFFICERS:
 		if String(Directives.of(id).state) == "offer":
-			out.append(_one("hc", "war", "High Command is calling", "", true, String(id)))
+			out.append(_one("hc", "war", "Call from High Command", "", true, String(id)))
 			break
 	for a in Game.armies:
 		if a.faction == Game.REPUBLIC and Game.needs_orders(a):
 			out.append(_one("orders", "war", "%s needs orders" % a.name, "", false))
 	if not Game.battles.is_empty():
-		out.append(_one("battle", "war", "A space battle is on", "", false))
+		out.append(_one("battle", "war", "Space battle in progress", "", false))
 	if Officers.open_posts() > 0:
-		out.append(_one("officer", "hangar", "An officer can join you", "", false))
+		out.append(_one("officer", "hangar", "Officer post open", "", false))
 	if not Game.prisoners().is_empty():
-		out.append(_one("brig", "hangar", "An admiral is in the brig", "", false))
+		out.append(_one("brig", "hangar", "Admiral in the brig", "", false))
 	_crew(room_of, out)
 	if Envoy.there():
-		out.append(_one("envoy", "war", "Chime is at the requisition office", "", false, Holonet.WHO))
+		out.append(_one("envoy", "war", "Chime: requisition office open", "", false, Holonet.WHO))
 	if not Prologue.active():
 		var books := Handbooks.held()
 		if not books.is_empty() and Handbooks.studying() == "":
-			out.append(_one("book", "war", "Hand in %s's handbook" % Handbooks.owner(books[0]), "", false, "vale"))
+			out.append(_one("book", "war", "Hand in: %s's handbook" % Handbooks.owner(books[0]), "", false, "vale"))
 		if _desk_free():
-			out.append(_one("research", "war", "Vale can start a project", "", false, "vale"))
+			out.append(_one("research", "war", "Research: no project", "", false, "vale"))
 		var fresh := Training.fresh()
 		if fresh > 0:
-			out.append(_one("train", "lockers", "%d new trooper%s to train" % [fresh, "" if fresh == 1 else "s"], "", false))
+			out.append(_one("train", "lockers", "Untrained troopers: %d" % fresh, "", false))
 		var n := _perks()
 		if n != "":
 			out.append(_one("perks", "lockers", n, "", false))
@@ -101,4 +101,4 @@ static func _perks() -> String:
 					who = String(t.name)
 	if n == 0:
 		return ""
-	return "%s has a perk to pick" % who if n == 1 else "%d clones have perks to pick" % n
+	return "%s: perk ready" % who if n == 1 else "Perks ready: %d clones" % n

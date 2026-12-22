@@ -22,7 +22,7 @@ var _held := false
 func _ready() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new() if plain else UITheme.frame(Color(UITheme.PANEL, 0.88), UITheme.LINE, 9))
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_meta("help", "The war's clock. It only moves while you play: Space pauses, + and - change speed, Next turn runs to the next turn and stops there. One turn is 10 minutes of war; ships take a few turns to cross a hyperlane.")
+	set_meta("help", "1 turn = 10 minutes of war. Space: pause. + and -: speed. N: next turn. The clock stops when you quit.")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 5)
 	add_child(row)
@@ -41,7 +41,7 @@ func _ready() -> void:
 	_bar.max_value = 1.0
 	_bar.step = 0.0
 	info.add_child(_bar)
-	_play = _btn("", func(): Game.toggle_pause(), "Pause or play the war (Space).")
+	_play = _btn("", func(): Game.toggle_pause(), "Pause or play (Space)")
 	_play.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_play.add_theme_constant_override("icon_max_width", 20)
 	_play.custom_minimum_size = Vector2(44, 38)
@@ -55,7 +55,7 @@ func _ready() -> void:
 			b.add_theme_stylebox_override(st, sb)
 		row.add_child(b)
 		_speeds.append(b)
-	_next = _btn("Next turn", func(): Game.next_turn(), "Run the clock fast to the next turn, then pause (N)." if not brief else "Run the clock fast to the next turn, then pause.")
+	_next = _btn("Next turn", func(): Game.next_turn(), "Skip to next turn (N)" if not brief else "Skip to next turn")
 	if not brief:
 		UITheme.call_to(_next)
 	_next.custom_minimum_size = Vector2(96, 38)

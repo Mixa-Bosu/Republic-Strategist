@@ -20,19 +20,19 @@ const SLOTS := 4
 const TYPES := {
 	"sat": {"name": "Defence satellites", "unit": "sat", "cost": 160, "supplies": 15, "upkeep": 1, "minutes": 20, "needs": "",
 		"role": "Anti-fighter screen",
-		"about": "Three LD-12 laser satellites. Quick guns that track fighters, bombers and gunboats. Light against big ships."},
+		"about": "3 laser satellites. Strong vs fighters, bombers, gunboats. Weak vs big ships."},
 	"mines": {"name": "Laser minefield", "unit": "mines", "cost": 140, "supplies": 15, "upkeep": 1, "minutes": 20, "needs": "",
 		"role": "Forward mines",
-		"about": "Six cannon mines sown across the approach. Whatever closes with them gets chewed up, but they don't last under fire."},
+		"about": "6 cannon mines. Short range, high damage, low health."},
 	"ionmines": {"name": "Ion minefield", "unit": "ionmines", "cost": 200, "supplies": 20, "upkeep": 1, "minutes": 30, "needs": "orb_ion",
 		"role": "Shield strippers",
-		"about": "Four ion mines. They can't scratch a hull, but they strip shields three times as fast as guns, so everything behind them hits bare metal."},
+		"about": "4 ion mines. Shield damage: x3. Hull damage: none."},
 	"platform": {"name": "Gun platform", "unit": "platform", "cost": 380, "supplies": 40, "upkeep": 3, "minutes": 60, "needs": "orb_platform",
 		"role": "Heavy guns",
-		"about": "A shielded gun emplacement with twin heavy cannon towers. It holds your orbit against frigates and capital ships."},
+		"about": "Twin heavy cannons, shielded. Strong vs frigates and capital ships."},
 	"comsat": {"name": "Fire-control relay", "unit": "comsat", "cost": 220, "supplies": 20, "upkeep": 2, "minutes": 30, "needs": "orb_relay", "one": true,
 		"role": "Targeting satellite",
-		"about": "Every ship and platform of yours over this world does 15% more damage while it lives. Unarmed and fragile. One per world."},
+		"about": "Allied ships and platforms: +15% damage. Unarmed, low health. Limit: 1 per world."},
 }
 const ORDER := ["sat", "mines", "ionmines", "platform", "comsat"]
 ## The ones that can kill a ship on their own (a world with any of these

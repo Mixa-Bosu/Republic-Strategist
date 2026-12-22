@@ -118,7 +118,7 @@ func _ready() -> void:
 		b.offset_right = b.offset_left + 52
 		b.offset_top = 192
 		b.offset_bottom = 244
-		b.tooltip_text = "The other ships adrift (Tab)"
+		b.tooltip_text = "Other ships adrift (Tab)"
 		add_child(b)
 		_arrows.append(b)
 	_count = UITheme.label("", 15, UITheme.MUTED)
@@ -161,7 +161,7 @@ func _ready() -> void:
 	_standing = UITheme.icon_button("check", "", func():
 		Game.eco.prize_board = not Game.eco.get("prize_board", false)
 		_show_standing())
-	_standing.tooltip_text = "Standing order: Hunker's team boards a ship at once whenever the odds are %d%% or better, also while you're away." % int(Game.PRIZE_AUTO_ODDS * 100.0)
+	_standing.tooltip_text = "Hunker boards ships automatically at %d%% odds or better, also when you're away" % int(Game.PRIZE_AUTO_ODDS * 100.0)
 	_standing.custom_minimum_size.y = 44
 	foot.add_child(_standing)
 	foot.add_child(UITheme.key_button("Esc", "Not yet", close))
@@ -261,17 +261,17 @@ func _fill() -> void:
 	var left := _chip("ff", "")
 	_clock = left.get_child(1)
 	_facts.add_child(left)
-	_facts.add_child(_chip("droid", "About %d droids aboard" % roundi(Game.prize_crew(d))))
+	_facts.add_child(_chip("droid", "Droids aboard: %d" % roundi(Game.prize_crew(d))))
 	if _leader(d) != "":
 		_facts.add_child(_chip("star", _leader(d), UITheme.GOLD))
 	var w: Dictionary = Game.prize_worth(d)
 	_clear(_worth)
-	_worth.add_child(UITheme.label("Take her and you get", 16, UITheme.MUTED))
+	_worth.add_child(UITheme.label("Rewards for capture", 16, UITheme.MUTED))
 	_worth.add_child(_chip("credit", str(w.credits)))
 	_worth.add_child(_chip("crate", str(w.supplies)))
 	if int(w.senate) > 0:
 		_worth.add_child(_chip("star", "%d Senate support" % int(w.senate)))
-	_worth.add_child(_chip("map", "Her maps"))
+	_worth.add_child(_chip("map", "Star maps"))
 	_show_ship(d)
 	_fill_cards(d)
 	_show_standing()
@@ -326,7 +326,7 @@ func _speak(d: Dictionary) -> void:
 
 func _show_standing() -> void:
 	var on: bool = Game.eco.get("prize_board", false)
-	_standing.text = "Hunker boards on his own" if on else "Hunker waits for my word"
+	_standing.text = "Auto-boarding: on" if on else "Auto-boarding: off"
 	_standing.icon = UITheme.line_tex("check" if on else "pause")
 	UITheme.tab_style(_standing, on)
 
@@ -345,17 +345,17 @@ func _fill_cards(d: Dictionary) -> void:
 	var name := _leader(d)
 	_fill_team(parties)
 
-	var c := _card("board", "door", "Board her", "You lead the fight on her deck.", problem)
+	var c := _card("board", "door", "Board", "You command the squad", problem)
 	if not odds.is_empty():
 		c.add_child(_versus(int(odds.men), crew))
 		c.add_child(_chip("person", String(p.squad.name), UITheme.MUTED, 15))
 		if name != "":
-			c.add_child(_chip("star", "%s can be caught" % name, UITheme.MUTED, 15))
+			c.add_child(_chip("star", "Can be captured: %s" % name, UITheme.MUTED, 15))
 		var along := Cast.along_line(String(d.get("story", "")))
 		if along != "":
 			c.add_child(_chip("plus", along.trim_suffix("."), UITheme.MUTED, 15))
 
-	c = _card("dice", "fighter", "Send Hunker's team", "He runs it. You get the report.", problem)
+	c = _card("dice", "fighter", "Send Hunker", "Automatic. Result: report.", problem)
 	if not odds.is_empty():
 		var take := roundi(float(odds.take) * 100.0)
 		var good := UITheme.GREEN if take >= 65 else (UITheme.TEXT if take >= 40 else UITheme.ACCENT)
@@ -368,16 +368,16 @@ func _fill_cards(d: Dictionary) -> void:
 		v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		v.add_theme_constant_override("separation", 2)
 		h.add_child(v)
-		v.add_child(UITheme.label("to take her", 15, UITheme.MUTED))
+		v.add_child(UITheme.label("success chance", 15, UITheme.MUTED))
 		var bar := UITheme.bar("green" if take >= 65 else ("blue" if take >= 40 else "red"), 6)
 		bar.value = take
 		v.add_child(bar)
 		if float(odds.catch) > 0.0:
-			c.add_child(_chip("star", "%d%% to catch %s" % [roundi(float(odds.take) * float(odds.catch) * 100.0), "her commander" if not bool(d.leader.get("droid", false)) else "her tactical droid"], UITheme.MUTED, 15))
-		c.add_child(_chip("med", "About %d of %d men get hit" % [roundi(float(odds.down) * int(odds.men)), int(odds.men)], UITheme.MUTED, 15))
+			c.add_child(_chip("star", "%d%%: capture %s" % [roundi(float(odds.take) * float(odds.catch) * 100.0), "commander" if not bool(d.leader.get("droid", false)) else "tactical droid"], UITheme.MUTED, 15))
+		c.add_child(_chip("med", "Expected casualties: %d of %d" % [roundi(float(odds.down) * int(odds.men)), int(odds.men)], UITheme.MUTED, 15))
 
 	var v2: Dictionary = Game.strip_value(d)
-	c = _card("strip", "wrench", "Strip her", "Cutters take her apart from outside.", "Hunker wants her whole. She's the Emberwake." if d.has("story") else "")
+	c = _card("strip", "wrench", "Strip for parts", "Salvaged from outside", "Not available: story ship" if d.has("story") else "")
 	var gets := HBoxContainer.new()
 	gets.add_theme_constant_override("separation", 18)
 	c.add_child(gets)
@@ -387,9 +387,9 @@ func _fill_cards(d: Dictionary) -> void:
 		h.add_child(UITheme.line_icon(g[0], 24, UITheme.LINE))
 		h.add_child(UITheme.title("+%d" % int(g[1]), 28))
 		gets.add_child(h)
-	c.add_child(_chip("check", "Nobody gets hurt", UITheme.MUTED, 15))
+	c.add_child(_chip("check", "Risk: none", UITheme.MUTED, 15))
 	if name != "":
-		c.add_child(_chip("x", "%s gets away" % name, UITheme.MUTED, 15))
+		c.add_child(_chip("x", "%s escapes" % name, UITheme.MUTED, 15))
 	for k in _cards:
 		_quiet(k.button.get_child(0))
 	Sfx.wire_buttons(_row)
@@ -468,7 +468,7 @@ func _fill_team(parties: Array) -> void:
 	var l := UITheme.label("%s: %s" % [String(p.squad.name), TeamStats.soldiers(p.squad)], 16)
 	l.custom_minimum_size.x = 170
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.tooltip_text = "Aboard %s now" % String(p.army.name)
+	l.tooltip_text = "Ship: %s" % String(p.army.name)
 	_team.add_child(l)
 	_team.add_child(UITheme.icon_button("right", "", func(): _swap(1), 18))
 
@@ -526,8 +526,8 @@ func _do(i: int) -> void:
 			var got: Dictionary = Game.strip_value(d)
 			var card := BattleReport.stripped(d, got, "")      # (before she's gone, and her leader with her)
 			var text: String = Game.strip_prize(d)
-			if text.contains("pulled plans out of her: "):
-				card.gains.append(["flask", "Vale's team found plans: %s" % text.get_slice("pulled plans out of her: ", 1).trim_suffix(".")])
+			if text.contains("Plans found: "):
+				card.gains.append(["flask", "Plans recovered: %s" % text.get_slice("Plans found: ", 1).trim_suffix(".")])
 			close()
 			settled.emit(card)
 
@@ -542,7 +542,7 @@ func _tick() -> void:
 			close()
 		return
 	var left: float = Game.prize_left(d)
-	_clock.text = "She waits for you" if d.has("story") else "Drifts for %s" % Prologue.turns_until(float(d.until))
+	_clock.text = "No time limit" if d.has("story") else "Time left: %s" % Prologue.turns_until(float(d.until))
 	_clock.add_theme_color_override("font_color", UITheme.ACCENT if left < 900.0 and not d.has("story") else UITheme.TEXT)
 
 

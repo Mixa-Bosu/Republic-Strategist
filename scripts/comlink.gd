@@ -96,7 +96,7 @@ func refresh(rooms: Dictionary, alerts: Array) -> void:
 	var t := UITheme.title("Comlink", 26)
 	t.position = Vector2(30, 20)
 	_plan.add_child(t)
-	var tip := UITheme.label("Click a room to go there", 16, UITheme.MUTED)
+	var tip := UITheme.label("Click a room: go there", 16, UITheme.MUTED)
 	tip.position = Vector2(SIZE.x - 220, 28)
 	tip.size.x = 190
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

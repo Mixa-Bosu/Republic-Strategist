@@ -104,7 +104,7 @@ func _ready() -> void:
 		_name.select_all(), 18)
 	pen.name = "Pen"
 	pen.flat = true
-	pen.tooltip_text = "Rename them"
+	pen.tooltip_text = "Rename"
 	pen.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_head.add_child(pen)
 	_sub = VBoxContainer.new()
@@ -115,7 +115,7 @@ func _ready() -> void:
 	_sub.offset_right = _head.offset_right
 	_sub.offset_top = 68
 	add_child(_sub)
-	_empty = UITheme.label("Nobody yet.\nClick the men on the right to add them.", 18, UITheme.MUTED)
+	_empty = UITheme.label("Empty\nClick a clone on the right: add", 18, UITheme.MUTED)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -154,7 +154,7 @@ func _ready() -> void:
 	var rcol := VBoxContainer.new()
 	rcol.add_theme_constant_override("separation", 6)
 	_right.add_child(rcol)
-	rcol.add_child(UITheme.title("Add men", 22))
+	rcol.add_child(UITheme.title("Add soldiers", 22))
 	_free_scroll = ScrollContainer.new()
 	_free_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rcol.add_child(_free_scroll)
@@ -359,7 +359,7 @@ func _near(a: Dictionary) -> Array:
 
 func _where(a: Dictionary) -> String:
 	if Game.in_transit(a):
-		return "On the way to %s" % Game.planets[a.path[a.path.size() - 1]].name
+		return "In transit to %s" % Game.planets[a.path[a.path.size() - 1]].name
 	if Game.planets.has(a.get("planet", "")):
 		return "At %s" % Game.planets[a.planet].name
 	return "In deep space"
@@ -414,7 +414,7 @@ func refresh() -> void:
 	var spare: bool = _sq.get("spare", false)
 	_stage.show_men(men, not spare)
 	_empty.visible = men.is_empty()
-	_empty.text = "Nobody is aboard." if _sq.is_empty() else "Nobody yet.\nClick the men on the right to add them."
+	_empty.text = "No one aboard" if _sq.is_empty() else "Empty\nAdd soldiers from the list on the right"
 	_head.visible = not _sq.is_empty()
 	if not _name.has_focus():
 		_name.text = String(_sq.get("name", ""))
@@ -519,7 +519,7 @@ func _team_row(sq: Dictionary) -> Button:
 	if who.length() > 29:              # (a long rank needs the whole line)
 		who = TeamStats.commander(sq)
 	for e in [UITheme.title(String(sq.name), 18, UITheme.AMBER_TEXT if on else UITheme.TEXT),
-			UITheme.label("Nobody yet" if boss.is_empty() else ("Not in a detachment" if spare else who), 14, UITheme.MUTED)]:
+			UITheme.label("Empty" if boss.is_empty() else ("Not in a detachment" if spare else who), 14, UITheme.MUTED)]:
 		e.clip_text = true
 		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(e)
@@ -555,7 +555,7 @@ func _fill_free(a: Dictionary) -> void:
 				_free.add_child(_man_row(t, a))
 				n += 1
 	if n == 0:
-		_free.add_child(UITheme.label("Everyone aboard is in this detachment already. Start a new one to split them up." if not _sq.is_empty() else "Nobody is here.", 16, UITheme.MUTED, true))
+		_free.add_child(UITheme.label("No one left to add" if not _sq.is_empty() else "No one aboard", 16, UITheme.MUTED, true))
 	_gap(6)
 	_free_scroll.set_deferred("scroll_vertical", at)
 
@@ -616,7 +616,7 @@ func _fill_bar() -> void:
 	_note.text = _said
 	_note.add_theme_color_override("font_color", UITheme.ACCENT)
 	if _said == "" and not _man.is_empty() and RankRules.waits(_man):
-		_note.text = "He has earned %s, %s" % [String(Ranks.info(RankRules.next(_man)).n).to_lower(), RankRules.wait_words(_man)]
+		_note.text = "Promotion: %s, %s" % [String(Ranks.info(RankRules.next(_man)).n).to_lower(), RankRules.wait_words(_man)]
 		_note.add_theme_color_override("font_color", UITheme.TEXT)
 	for c in _bar.get_children():
 		_bar.remove_child(c)
@@ -625,11 +625,11 @@ func _fill_bar() -> void:
 	if _man.is_empty():
 		if not _sq.is_empty() and not spare:
 			if not _sq.troopers.is_empty():
-				_bar.add_child(UITheme.label("Click a man to put him in command or take him out", 16, UITheme.MUTED))
-			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Never mind", func():
+				_bar.add_child(UITheme.label("Click a soldier: command or reserves", 16, UITheme.MUTED))
+			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Cancel", func():
 				Game.disband(_here(), _sq)
 				_sq = {}
-				refresh()).tooltip_text = "The men wait in the reserves."
+				refresh()).tooltip_text = "Reserves: not in a detachment"
 		return
 	var t := _man
 	var col := VBoxContainer.new()
@@ -650,7 +650,7 @@ func _fill_bar() -> void:
 	if spare:
 		return
 	if not is_same(Game.leader_of(_sq), t):
-		UITheme.call_to(_btn("Lead", "star", "Put him in command", func():
+		UITheme.call_to(_btn("Lead", "star", "Make commander", func():
 			Game.set_leader(_sq, t)
 			_man = {}
 			Sfx.play("ui_confirm")
@@ -712,20 +712,20 @@ func _fill_promos() -> void:
 			Game.promotions.clear()
 			Game.queue_save()
 			_fill_promos()))
-	_promo_col.add_child(UITheme.label("Fights, wins and kills earn a man his next rank%s." % (", up to captain" if Game.json_led else ""), 16, UITheme.MUTED))
+	_promo_col.add_child(UITheme.label("Promoted by: battles, wins, kills%s" % (", up to captain" if Game.json_led else ""), 16, UITheme.MUTED))
 	if Game.sync_promotions:
 		var sync := HBoxContainer.new()
 		sync.add_theme_constant_override("separation", 10)
 		_promo_col.add_child(sync)
-		var l := UITheme.label("The tracker gets them from this file", 16, UITheme.MUTED)
+		var l := UITheme.label("Tracker file:", 16, UITheme.MUTED)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.set_meta("help", "In the tracker: Barracks, Backup and restore, Import from game, then pick this file. Promotions it already has are skipped, so import as often as you like.")
+		l.set_meta("help", "Tracker > Barracks > Backup and restore > Import from game. Old promotions are skipped.")
 		sync.add_child(l)
 		sync.add_child(UITheme.icon_button("map", "Show file", func():
 			Game.write_promo_file()
 			OS.shell_show_in_file_manager(Game.promo_file_path())))
 	if Game.promotions.is_empty():
-		_promo_col.add_child(UITheme.label("Nobody yet.", 18))
+		_promo_col.add_child(UITheme.label("No promotions yet", 18))
 	else:
 		var scroll := ScrollContainer.new()
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

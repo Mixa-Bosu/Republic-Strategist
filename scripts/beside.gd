@@ -41,56 +41,56 @@ const FIGHTS := {
 		"droids": [["B1", 5], ["B2", 2], ["OOM", 1]], "mission": "",
 		"call": "soi_call", "won": "soi_won",
 		"wants": "Cpl Soi has been listening to an old frequency all morning. He'd like a word, sir.",
-		"goal": "Soi: the 496th are pinned down on Mygeeto. Fly a detachment there and choose Relieve",
-		"card": "Soi's brothers of the 496th are pinned down on a ridge.",
-		"title": "Relieve the 496th on Mygeeto!",
-		"down": "Down beside the 496th on Mygeeto. Piton: \"About time, 77th! They're all round the ridge!\"",
-		"holding": "The 496th are still holding on Mygeeto."},
+		"goal": "Soi: help the 496th on Mygeeto (send a detachment, order: Relieve)",
+		"card": "Allies: 496th, pinned down on a ridge",
+		"title": "Relieve the 496th: Mygeeto",
+		"down": "Landed: Mygeeto, 496th. Piton: \"About time, 77th! They're all round the ridge!\"",
+		"holding": "496th on Mygeeto: still holding"},
 	"38": {"world": "christophsis", "after": 14, "who": "torque", "men": ["hatch", "tread", "gauge"], "along": "beside_38",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["BX", 2]], "mission": "hold",
-		"own": {"landmark": "dead_tank", "title": "Cover the tank crew", "brief": "Keep the droids off the crew until the recovery ship is down.",
-			"goal": "Hold the ground by the tank", "zone_name": "Ground by the tank",
-			"won": "The recovery ship is down. The 38th are going home, tank and all.", "lost": "They've overrun the crew's position. Fall back!"},
+		"own": {"landmark": "dead_tank", "title": "Defend the tank crew", "brief": "Hold until the recovery ship lands",
+			"goal": "Hold the tank position", "zone_name": "Tank position",
+			"won": "Recovery ship landed. 38th crew and tank: safe.", "lost": "Position overrun. Fall back."},
 		"call": "38_call", "won": "38_won",
 		"wants": "Pte. Bell has a tank crew on the open band, and they're in trouble. He'd like a word, sir.",
-		"goal": "Bell: a crew of the 38th are stuck by their tank on Christophsis. Fly a detachment there and choose Relieve",
-		"card": "Three of the 38th are stuck beside their dead tank, and a recovery ship is on its way.",
-		"title": "Cover the 38th on Christophsis!",
-		"down": "Down beside the 38th on Christophsis. Hatch: \"Mind the paint, 77th. What's left of it.\"",
-		"holding": "Hatch's crew are still dug in by their tank on Christophsis."},
+		"goal": "Bell: help the 38th on Christophsis (send a detachment, order: Relieve)",
+		"card": "Allies: 3 men of the 38th, tank disabled. Recovery ship: inbound.",
+		"title": "Cover the 38th: Christophsis",
+		"down": "Landed: Christophsis, 38th. Hatch: \"Mind the paint, 77th. What's left of it.\"",
+		"holding": "38th on Christophsis: still holding"},
 	"91": {"world": "saleucami", "after": 24, "who": "looker", "men": ["merrick", "mellow", "crash"], "along": "beside_91",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["DDK", 1]], "mission": "cannon",
-		"own": {"first": 10, "title": "Blow their guns", "brief": "The 91st found both guns. Plant a charge on each, then get clear before it blows.",
-			"won": "Both guns are gone! The 91st can ride again.", "lost": "The guns are still firing. Pull back!"},
+		"own": {"first": 10, "title": "Blow their guns", "brief": "Plant a charge on each gun. Clear the blast.",
+			"won": "Both guns destroyed", "lost": "Guns still firing. Fall back."},
 		"call": "91_call", "won": "91_won",
 		"wants": "Lt. Looker has riders of another regiment on the net. He'd like a word, sir.",
-		"goal": "Looker: the 91st have found two big guns on Saleucami. Fly a detachment there and choose Relieve",
-		"card": "Three riders of the 91st have found two big guns, and have nothing left to blow them with.",
-		"title": "Blow the guns with the 91st on Saleucami!",
-		"down": "Down beside the 91st on Saleucami. Merrick: \"You brought charges. I like you already.\"",
-		"holding": "Merrick's riders are still watching those guns on Saleucami."},
+		"goal": "Looker: help the 91st on Saleucami (send a detachment, order: Relieve)",
+		"card": "Allies: 3 riders of the 91st. Targets: 2 heavy guns.",
+		"title": "Destroy the guns with the 91st: Saleucami",
+		"down": "Landed: Saleucami, 91st. Merrick: \"You brought charges. I like you already.\"",
+		"holding": "91st on Saleucami: still watching the guns"},
 	"100": {"world": "umbara", "after": 34, "who": "rook", "men": ["deuce"], "along": "beside_100", "prisoner": "ante",
 		"droids": [["B1", 7], ["B2", 2], ["OOM", 1], ["BX", 3]], "mission": "rescue",
-		"own": {"first": 12, "title": "Get Ante out", "brief": "Open the cell, cut Ante loose, then get him back to the gunship alive.", "prisoner_name": "Ante",
-			"won": "Ante's aboard! Everyone out.", "lost": "We've lost him. Break contact."},
+		"own": {"first": 12, "title": "Get Ante out", "brief": "Breach the cell. Free Ante. Extract to the LAAT.", "prisoner_name": "Ante",
+			"won": "Ante extracted", "lost": "Ante lost. Fall back."},
 		"call": "100_call", "won": "100_won",
 		"wants": "Lt. Rook has had a call from the 100th, and he isn't happy about it. He'd like a word, sir.",
-		"goal": "Rook: the droids are holding a man of the 100th on Umbara. Fly a detachment there and choose Relieve",
-		"card": "The droids have Private Ante of the 100th in a cell, and Sgt Deuce is going in after him.",
-		"title": "Get Ante of the 100th off Umbara!",
-		"down": "Down beside Sgt Deuce of the 100th on Umbara. Deuce: \"He's in there. Quietly, if we can.\"",
-		"holding": "Deuce is still watching that cell on Umbara."},
+		"goal": "Rook: help the 100th on Umbara (send a detachment, order: Relieve)",
+		"card": "Prisoner: Pte. Ante, 100th. Ally: Sgt. Deuce.",
+		"title": "Rescue Ante, 100th: Umbara",
+		"down": "Landed: Umbara, 100th. Deuce: \"He's in there. Quietly, if we can.\"",
+		"holding": "100th on Umbara: still watching the cell"},
 	"50": {"world": "utapau", "after": 44, "who": "starrs", "men": ["mixa", "whisk", "bell50"], "along": "beside_50",
 		"droids": [["B1", 5], ["B2", 3], ["BX", 1], ["DDK", 1]], "boss": "Tactical droid TX-19", "mission": "general",
-		"own": {"title": "Take down TX-19", "brief": "One tactical droid runs every droid here. Bring it down and the rest shut off.",
-			"won": "TX-19 is scrap! The droids are shutting off.", "lost": "TX-19 is still standing. Pull back!"},
+		"own": {"title": "Take down TX-19", "brief": "Destroy the tactical droid. All other droids shut down.",
+			"won": "TX-19 destroyed. Droids shutting down.", "lost": "TX-19 still active. Fall back."},
 		"call": "50_call", "won": "50_won",
 		"wants": "Cpl Starrs has a sergeant of the 50th on the net. He'd like a word, sir.",
-		"goal": "Starrs: the 50th want help with a tactical droid on Utapau. Fly a detachment there and choose Relieve",
-		"card": "Three of the 50th have found the tactical droid that runs every droid on Utapau.",
-		"title": "Take down TX-19 with the 50th on Utapau!",
-		"down": "Down beside the 50th on Utapau. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
-		"holding": "Mixa's team are still watching TX-19 on Utapau."},
+		"goal": "Starrs: help the 50th on Utapau (send a detachment, order: Relieve)",
+		"card": "Allies: 3 men of the 50th. Target: tactical droid.",
+		"title": "Destroy TX-19 with the 50th: Utapau",
+		"down": "Landed: Utapau, 50th. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
+		"holding": "50th on Utapau: still watching TX-19"},
 }
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
@@ -165,7 +165,7 @@ static func tick(into: int) -> void:
 				if ours:
 					# You hold their world already: they're your neighbours there.
 					s.step = "done"
-					Game._log("The %s are on %s with your men, and they've come by to say hello." % [short(reg), world_name(reg)])
+					Game._log("Visiting: %s, on %s" % [short(reg), world_name(reg)])
 					_met(reg)
 					continue
 				if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
@@ -210,7 +210,7 @@ static func after_story(what: String) -> void:
 		var f: Dictionary = FIGHTS[reg]
 		if what == String(f.call):
 			state(reg).step = "relief"
-			Game._log("%s Fly a ship with a detachment to %s and choose Relieve in its orders." % [f.card, world_name(reg)])
+			Game._log("%s Send a detachment to %s, order Relieve." % [f.card, world_name(reg)])
 		elif what == String(f.won):
 			state(reg).step = "done"
 			_met(reg)
@@ -236,7 +236,7 @@ static func uro_joins() -> void:
 	var ship := Prologue.berth([t], "Captain Uro")
 	if ship.is_empty():
 		return
-	Game._log("Captain Uro has introduced you to everyone he knows. From now on he goes down with your men, aboard %s." % ship.name, "uro_ready", {"ship": ship.name})
+	Game._log("Captain Uro now joins your ground missions. Ship: %s." % ship.name, "uro_ready", {"ship": ship.name})
 
 
 ## A campaign was loaded: in one from before v0.96 the calls had already begun.
@@ -260,7 +260,7 @@ static func here(a: Dictionary) -> String:
 static func problem(a: Dictionary) -> String:
 	var reg := here(a)
 	if reg != "" and party(a).is_empty():
-		return "Nobody fit to fight aboard. The %s need a detachment on the ground." % short(reg)
+		return "No fit soldiers aboard. The %s need a detachment." % short(reg)
 	return ""
 
 
@@ -288,7 +288,7 @@ static func card(a: Dictionary) -> String:
 	var f: Dictionary = FIGHTS[here(a)]
 	var p := party(a)
 	var who := String(p.squad.name) if not p.is_empty() else "A detachment"
-	return ("%s A gunship slips past their fleet: %s lands beside them. No space battle. %s" % [f.card, who, Cast.along_line(String(f.along))]).strip_edges()
+	return ("%s Landing: %s. Space battle: none. %s" % [f.card, who, Cast.along_line(String(f.along))]).strip_edges()
 
 
 ## Their men, as battle units.
@@ -340,7 +340,7 @@ static func over(reg: String, won: bool) -> void:
 		SideStories._set_step(s, "won", true)
 	else:
 		s.tries = int(s.get("tries", 0)) + 1
-		Game._log("The relief force pulled back to the ship. %s Try again when you're ready." % FIGHTS[reg].holding)
+		Game._log("Relief force back aboard. %s Can be tried again." % FIGHTS[reg].holding)
 	Game.changed.emit()
 
 
@@ -350,12 +350,12 @@ static func over(reg: String, won: bool) -> void:
 static func objectives() -> Array:
 	var out := []
 	if String(Game.sides.get("intro", "")) == "ask":
-		out.append({"text": "%s wants a word" % (Cast.short_of("uro") if Cast.known("uro") else "One of the crew"), "done": false, "act": "talk_uro"})
+		out.append({"text": "Talk to %s" % (Cast.short_of("uro") if Cast.known("uro") else "a crew member"), "done": false, "act": "talk_uro"})
 	for reg in FIGHTS:
 		match step(reg):
 			"ask":
 				var who := asker(reg)
-				out.append({"text": "%s wants a word" % (Cast.short_of(who) if Cast.known(who) else "One of the crew"), "done": false, "act": "talk_" + who})
+				out.append({"text": "Talk to %s" % (Cast.short_of(who) if Cast.known(who) else "a crew member"), "done": false, "act": "talk_" + who})
 			"relief":
 				out.append({"text": String(FIGHTS[reg].goal), "done": false, "act": "world_" + String(FIGHTS[reg].world)})
 	return out
@@ -432,7 +432,7 @@ const ASKS := {
 static func act(reg: String) -> void:
 	if reg == "intro":
 		Game.sides.intro = "done"
-		Game._log("Captain Uro has put in a word for you with the 38th, the 91st, the 100th and the 50th.")
+		Game._log("Captain Uro contacted the 38th, 91st, 100th and 50th")
 		Game.queue_save()
 		Game.changed.emit()
 		return

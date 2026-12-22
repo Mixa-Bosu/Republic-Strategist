@@ -124,13 +124,13 @@ func research_problem(node_id: String) -> String:
 		return "Already researched."
 	var a := active()
 	if not a.is_empty():
-		return "Pte. Vale is busy with %s." % Research.NODES[a.id].name if a.id != node_id else "In progress."
+		return "Vale is busy: %s" % Research.NODES[a.id].name if a.id != node_id else "In progress."
 	for need in n.needs:
 		if not is_done(need):
 			return "Needs %s first." % Research.NODES[need].name
 	var want: int = Research.STATIONS_FOR_TIER[int(n.tier)]
 	if stations() < want:
-		return "%s projects need %d working Research Station%s (you have %d). Build one on a world you hold." % [
+		return "Level %s: needs %d Research Station%s (you have %d)" % [
 			Research.tier_name(int(n.tier)), want, "" if want == 1 else "s", stations()]
 	if g.credits[g.REPUBLIC] < int(n.credits):
 		return "Needs %d credits." % int(n.credits)
@@ -148,7 +148,7 @@ func start_research(node_id: String) -> String:
 	var now: float = g._now()
 	_s().active = {"id": node_id, "started": now, "ends": now + research_seconds(node_id), "credits": int(n.credits), "supplies": int(n.supplies)}
 	g.changed.emit()
-	return "Research started: %s. Ready in %s." % [n.name, g.duration_text(research_seconds(node_id))]
+	return "Research started: %s. Time: %s." % [n.name, g.duration_text(research_seconds(node_id))]
 
 
 ## Drop the current project: half of what it cost comes back.
@@ -161,7 +161,7 @@ func cancel_research() -> String:
 	var nm: String = Research.NODES[a.id].name
 	_s().active = {}
 	g.changed.emit()
-	return "%s shelved. Half the cost came back." % nm
+	return "Research cancelled: %s. Refund: half." % nm
 
 
 func _finish_research() -> void:
@@ -174,7 +174,7 @@ func _finish_research() -> void:
 		s.known[mid] = true
 	var got := ""
 	if not n.gives.is_empty() and not n.has("perk"):
-		got = "Every ship can fit it now."
+		got = "Available for every ship."
 	else:
 		got = "%s." % Research.PERKS.get(n.get("perk", ""), n.about)
 	g._report("Research complete: %s. %s" % [n.name, got], "research_done", {"project": n.name, "what": got})
@@ -271,16 +271,16 @@ func plans_price(mid: String) -> int:
 ## entry of station_stock().
 func buy_from_station(sid: String, item: Dictionary) -> String:
 	if g.docked_ship(sid).is_empty():
-		return "Dock a small ship here first."
+		return "Dock a small ship first"
 	var mid: String = item.plans
 	if knows(mid):
-		return "You already have those plans."
+		return "Plans already owned"
 	if g.credits[g.REPUBLIC] < int(item.price):
 		return "Not enough credits."
 	g.credits[g.REPUBLIC] -= int(item.price)
 	learn(mid, "dark market" if sid in Galaxy.DARK_MARKETS else "a trader")
 	g.changed.emit()
-	return "Plans bought: %s. Every ship can fit it now." % Galaxy.module_name(mid)
+	return "Plans bought: %s. Available for every ship." % Galaxy.module_name(mid)
 
 
 ## The plans a pirate crew has in the hold when you ask (kept on the
@@ -307,7 +307,7 @@ func buy_from_pirates(e: Dictionary) -> String:
 	learn(String(o.id), "pirates")
 	o.sold = true
 	g.changed.emit()
-	return "\"Pleasure doing business.\" Plans: %s. Every ship can fit it now." % Galaxy.module_name(String(o.id))
+	return "\"Pleasure doing business.\" Plans: %s. Available for every ship." % Galaxy.module_name(String(o.id))
 
 
 ## Salvage analysis (research): a wreck gives up plans you don't have.

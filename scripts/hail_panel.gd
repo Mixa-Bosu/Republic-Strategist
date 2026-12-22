@@ -42,7 +42,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
-	col.add_child(UITheme.label("◉ Incoming transmission · open frequency", 14, Color("c8643c")))
+	col.add_child(UITheme.label("◉ Incoming transmission · open channel", 14, Color("c8643c")))
 	_who = UITheme.label("", 24, UITheme.ORANGE)
 	col.add_child(_who)
 	_line = UITheme.label("", 17, UITheme.TEXT, true)
@@ -57,9 +57,9 @@ func _ready() -> void:
 func open(e: Dictionary) -> void:
 	_e = e
 	var a := Game.army_by_id(e.army_id)
-	var where := "dragged %s out of hyperspace" % a.get("name", "your ship") if e.kind == "interdict" else "is closing on %s to board" % a.get("name", "your ship")
+	var where := "pulled %s out of hyperspace" % a.get("name", "your ship") if e.kind == "interdict" else "is about to board %s" % a.get("name", "your ship")
 	if e.kind == "collect":
-		where = "(hired by the Hutts to collect your debt) is closing on %s" % a.get("name", "your ship")
+		where = "(Hutt debt collectors) is closing on %s" % a.get("name", "your ship")
 	_who.text = "%s %s" % [e.captain, where]
 	_line.text = TAUNTS[randi() % TAUNTS.size()] + "\n\"%d credits and you fly away in one piece.\"" % e.toll
 	_reply.text = ""
@@ -96,7 +96,7 @@ func _build_buttons() -> void:
 	# Pirates sell what they steal (not the Hutts' collectors: they're on a job).
 	if _e.kind != "collect" and not Game.lab.pirate_offer(_e).get("sold", false):
 		var tb := UITheme.button("Trade?", _trade)
-		tb.set_meta("help", "Ask what's in their hold. Pirates sell stolen ship plans cheaper than any trader, dark-market gear included.")
+		tb.set_meta("help", "Pirates sell ship plans cheap, dark-market gear too")
 		_buttons.add_child(tb)
 
 

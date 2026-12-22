@@ -120,6 +120,8 @@ func _process(_delta: float) -> void:
 				elif c.has_meta("alpha"):
 					c.modulate.a = float(c.get_meta("alpha"))
 	if _pane.visible:
+		# Under the mission box, however many lines that has.
+		_pane.position.y = clampf(630.0 - _pane.size.y, 146.0, maxf(146.0, _goal.position.y + _goal.size.y + 16.0))
 		tags.from = Vector2(_pane.position.x + _pane.size.x, _pane.position.y + _pane.size.y * 0.34)
 	else:
 		tags.from = Vector2.ZERO
@@ -206,7 +208,7 @@ func _build_top() -> void:
 	_root.add_child(right)
 	_log_btn = UITheme.icon_button("book", "Log", func(): _show_log(not _log_pane.visible))
 	_log_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_log_btn.tooltip_text = "Everything that happened in this fight."
+	_log_btn.tooltip_text = "Battle log"
 	right.add_child(_log_btn)
 	_log_pane = _box(right)
 	_log_pane.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -323,7 +325,7 @@ func _build_bottom() -> void:
 	_go.focus_mode = Control.FOCUS_NONE
 	_go.custom_minimum_size = Vector2(176, 50)
 	_go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_go.tooltip_text = "Or click the target again, or press Enter. Right-click or Esc goes back."
+	_go.tooltip_text = "Confirm: click target or Enter. Back: right-click or Esc."
 	var grow := HBoxContainer.new()
 	grow.alignment = BoxContainer.ALIGNMENT_CENTER
 	grow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -423,16 +425,16 @@ func _build_turn() -> void:
 		words.add_child(l)
 	_strike = UITheme.icon_button("battle/strike", "Fire support", func(): battle._on_strike())
 	_strike.custom_minimum_size.y = 42
-	_strike.tooltip_text = "The fleet in orbit shells a 3x3 zone you pick. Centre %d damage, edges %d, your own men included. It flattens crates. One call a round." % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
+	_strike.tooltip_text = "Orbital strike\nDamage: %d (edge %d)\nArea: 3x3, hits allies\nDestroys cover\nUses: 1 per round" % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
 	col.add_child(_strike)
 	_leave = UITheme.icon_button("left", "Fall back", func(): battle._on_withdraw())
-	_leave.tooltip_text = "Give up the boarding. Everyone still standing gets out, and a leader you already caught comes with you. The ship stays theirs."
+	_leave.tooltip_text = "Leave the ship. Squad and captives get out. Ship: lost."
 	col.add_child(_leave)
 	_auto = UITheme.button("Auto-resolve", func():
 		if not battle.busy:
 			battle.auto_resolve())
 	_auto.focus_mode = Control.FOCUS_NONE
-	_auto.tooltip_text = "Let your officers finish this fight."
+	_auto.tooltip_text = "Finish the battle automatically"
 	col.add_child(_auto)
 	_end = UITheme.call_to(UITheme.button("End turn", func():
 		if battle.player_turn and not battle.busy:
@@ -581,24 +583,24 @@ func refresh() -> void:
 
 func _key_help(mode: String, mine: bool, u: Dictionary) -> String:
 	if not mine:
-		return "The droids are moving"
+		return "Enemy turn"
 	match mode:
 		"shoot":
-			return "Tab  next target"
+			return "Tab: next target"
 		"overwatch":
-			return "Point the cone, click to set it"
+			return "Aim the cone, click to confirm"
 		"util":
-			return {"zone": "Click the tile", "line": "Click the tile", "tile": "Click the tile", "cone": "Point the cone, click to set it",
-				"all": ""}.get(_util_kind(u), "Tab  next one")
+			return {"zone": "Click the tile", "line": "Click the tile", "tile": "Click the tile", "cone": "Aim the cone, click to confirm",
+				"all": ""}.get(_util_kind(u), "Tab: next")
 		"interact":
 			return ""
 	if battle.aiming:
-		return "Click the middle of the strike"
+		return "Click the target area"
 	if u.is_empty():
-		return "Click a clone to command him"
-	var out := "Click a tile to move    Tab  next clone"
+		return "Click a clone to select"
+	var out := "Click a tile: move    Tab: next clone"
 	if not battle.deck.is_empty() and not battle.leader.is_empty() and int(battle.leader.hp) > 0:
-		out += "    F  find their leader"
+		out += "    F: find their leader"
 	return out
 
 
@@ -612,44 +614,50 @@ func _man_status(u: Dictionary) -> String:
 		if String(d.out) == "wounded":
 			return "Wounded"
 		if String(d.out) == "lifted":
-			return "Lifted out"
+			return "Evacuated"
 		return "Stable" if d.stable else ("Bleeding, last turn" if int(d.turns) <= 1 else "Bleeding, %d turns" % int(d.turns))
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
 	return st.left(1).to_upper() + st.substr(1)
 
 
+## The box at the top left, as Casper settled it (Dec 22): the mission's name,
+## its steps with a tick box each, then "Label: value" lines. "Remaining
+## hostiles" is always there: a number with intel, else "Unknown".
 func _fill_goal() -> void:
-	var left: int = battle.fighters(Game.CIS).size()
-	var more: Array = []
-	if not battle.deck.is_empty():
-		_goal_text.text = "Take the ship"
-		more = battle._prize_lines()
-	else:
-		_goal_text.text = "Clear the droids" if battle.fighters(Game.CIS).all(func(w): return w.t.get("droid", false)) else "Clear the field"
-		more = battle._compound_lines()
-	more.push_front("%d left" % left)
+	var title := "Boarding action" if not battle.deck.is_empty() else ("Repel boarders" if not battle.boarding.is_empty() else "Capture outpost")
+	var steps: Array = []
+	var stats: Array = []
 	# A fight with a mission of its own says what to do and how far along it is:
-	# {title, lines: [{text, done, now, of}], rounds_left (-1: no limit), warn}
+	# {title, lines: [{text, done, now, of}], stats, rounds_left (-1: no limit), warn}
 	var job: Dictionary = battle.goal_state() if battle.has_method("goal_state") else {}
 	if not job.is_empty():
-		_goal_text.text = String(job.title)
-		more = []
-		for l in job.lines:
-			var count := "  %d of %d" % [int(l.now), int(l.of)] if int(l.of) > 1 and not l.done else ""
-			more.append("[color=#%s]%s%s[/color]" % [(UITheme.GREEN if l.done else UITheme.TEXT).to_html(false), l.text, "  done" if l.done else count])
+		title = String(job.title)
+		steps = job.lines
 		if int(job.rounds_left) >= 0:
-			more.append("[color=#%s]%s[/color]" % [UITheme.GOLD.to_html(false), "Last round" if int(job.rounds_left) <= 1 else "%d rounds left" % int(job.rounds_left)])
-		more.append("%d droids on the field" % left + ("" if battle.sight == null else ", %d in sight" % battle.fighters(Game.CIS).filter(func(f): return battle.in_sight(f)).size()))
+			stats.append("[color=#%s]Rounds left: %d[/color]" % [UITheme.GOLD.to_html(false), maxi(1, int(job.rounds_left))])
+		stats.append_array(job.get("stats", []))
+	else:
+		var foes: Array = battle.fighters(Game.CIS)
+		steps = [{"text": "Destroy all droids" if foes.all(func(w): return w.t.get("droid", false) and not w.t.get("pirate", false)) else "Defeat all enemies", "done": foes.is_empty()}]
+		stats = battle._prize_lines() if not battle.deck.is_empty() else battle._compound_lines()
+	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
 	if battle.air.kind != "":
-		more.append(battle.air.line())
-	_goal_more.text = "\n".join(more)
+		stats.append(battle.air.line())
+	_goal_text.text = title
+	_goal_more.clear()
+	for l in steps:
+		var tint: Color = UITheme.GREEN if l.done else UITheme.TEXT
+		var count := ": %d/%d" % [int(l.now), int(l.of)] if int(l.get("of", 0)) > 1 and not l.done else ""
+		_goal_more.add_image(UITheme.line_tex("done" if l.done else "todo"), 13, 13, tint, INLINE_ALIGNMENT_CENTER)
+		_goal_more.append_text(" [color=#%s]%s%s[/color]\n" % [tint.to_html(false), l.text, count])
+	_goal_more.append_text("\n".join(stats))
 	_goal.reset_size()
 	# A warning over everything else.
 	var bad := ""
 	if battle.aiming:
-		bad = "Pick the centre of the strike. It hits 3x3 tiles, your own men too."
+		bad = "Orbital strike: pick a target. Area: 3x3, hits allies."
 	elif battle.incoming.x >= 0 and battle.player_turn:
-		bad = "Incoming on the red zone when your turn ends!"
+		bad = "Enemy strike: red zone, end of this turn"
 	elif String(job.get("warn", "")) != "":
 		bad = String(job.warn)
 	_warn.visible = bad != ""
@@ -658,19 +666,19 @@ func _fill_goal() -> void:
 
 func _fill_turn(_act_now: bool) -> void:
 	var free: bool = battle.player_turn and not battle.busy
-	_round.text = "Round %d" % battle.round_no if battle.player_turn else "Droids' turn"
+	_round.text = "Round %d" % battle.round_no if battle.player_turn else "Droid turn"
 	var orbit: Dictionary = battle.orbit
 	var state := String(orbit.get("state", "none"))
 	var shut: bool = state == "ours" and orbit.get("shield", false) and battle.strikes <= 0
 	match state:
 		"ours":
-			_sky.text = "Our sky" if not shut else "Our sky, their shield is up"
+			_sky.text = "Orbit: ours" if not shut else "Orbit: ours (planetary shield up)"
 			_sky.add_theme_color_override("font_color", UITheme.LINE)
 		"theirs":
-			_sky.text = "Their sky, %d strikes left" % (battle.foe_strikes + (1 if battle.incoming.x >= 0 else 0))
+			_sky.text = "Orbit: enemy. Strikes left: %d" % (battle.foe_strikes + (1 if battle.incoming.x >= 0 else 0))
 			_sky.add_theme_color_override("font_color", BAD)
 		"contested":
-			_sky.text = "Contested sky"
+			_sky.text = "Orbit: contested"
 			_sky.add_theme_color_override("font_color", UITheme.GOLD)
 	_sky.visible = state in ["ours", "theirs", "contested"]
 	_strike.visible = battle.strikes > 0
@@ -685,17 +693,17 @@ func _fill_turn(_act_now: bool) -> void:
 func _fill_actions(u: Dictionary, act: bool) -> void:
 	var shots: Array = battle.shootable(u) if act else []
 	_set_act("shoot", "shoot", "Shoot", act and not shots.is_empty(),
-		_weapon(u, ""), "Line up a shot and see the odds. Ends his turn.",
-		"No droid in range and in sight." if act else "No actions left.")
+		_weapon(u, ""), "Shows hit chance. Cost: full turn.",
+		"No target in range" if act else "Actions left: 0")
 	var ow_ok: bool = act and battle.can_overwatch(u)
 	var cone: Dictionary = battle.cone_for(u, 0.0)
 	_set_act("overwatch", "overwatch", "Overwatch", ow_ok, "Overwatch",
-		"Watch a %d° cone: the first droid that moves in it draws a shot. Ends his turn." % roundi(rad_to_deg(float(cone.get("half", 0.7))) * 2.0),
-		"No actions left.")
+		"Target: first droid that moves in the cone. Cone: %d°. Cost: full turn." % roundi(rad_to_deg(float(cone.get("half", 0.7))) * 2.0),
+		"Actions left: 0")
 	var opts: Array = battle.interactions(u) if act else []
 	_set_act("interact", _reach_icon(opts), "Interact", act and not opts.is_empty(), "Interact",
-		("In reach: " + ", ".join(opts.map(func(o): return String(o.label))) + ".") if not opts.is_empty() else "",
-		"Nothing in reach. Stand next to a door, a terminal, a locker or a man down." if act else "No actions left.")
+		("In range: " + ", ".join(opts.map(func(o): return String(o.label))) + ".") if not opts.is_empty() else "",
+		"Nothing in reach. Works on: doors, terminals, lockers, downed clones." if act else "Actions left: 0")
 	_glow(_act.interact.btn, opts.any(func(o): return o.ok))
 	var ids: Array = battle.perks.abils(u)
 	_acts.add_theme_constant_override("separation", 12 if ids.size() < SLOTS.size() else 3)
@@ -807,15 +815,15 @@ func _fill_pane(u: Dictionary, mode: String) -> void:
 			_pane_shot(u, battle.target, "", "1")
 		"overwatch":
 			var c: Dictionary = battle.cone_for(u, battle.ow_angle)
-			_show("Overwatch", "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "The first droid to move inside the cone draws a shot.", [],
-				[["%d" % roundi(float(c.range)), "tiles"], [_signed(int(battle.REACTION_AIM)), "aim"]], "Set it", true, "2")
+			_show("Overwatch", "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "Target: first droid that moves in the cone", [],
+				[["%d" % roundi(float(c.range)), "tiles"], [_signed(int(battle.REACTION_AIM)), "aim"]], "Confirm", true, "2")
 		"util":
 			_pane_util(u)
 
 
 func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	if t.is_empty():
-		_show(_weapon(u, wpn), "-", "No droid in range and in sight.", [], [], "Fire", false, key)
+		_show(_weapon(u, wpn), "-", "No target in range", [], [], "Fire", false, key)
 		return
 	var info: Dictionary = battle.shot_info(u, t, Vector2i(-99, -99), false, wpn)
 	var where := ""
@@ -825,12 +833,12 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	for p in info.aim:
 		var n := int(p[1])
 		if String(p[0]) == "Aim":
-			rows.append(["His aim" if not u.get("turret", false) else "Aim", str(n), UITheme.TEXT])
+			rows.append(["Aim" if not u.get("turret", false) else "Aim", str(n), UITheme.TEXT])
 		else:
 			rows.append([String(p[0]), _signed(n), GOOD if n > 0 else (BAD if n < 0 else UITheme.MUTED)])
 	if DroidKinds.shielded(t) and info.ok:
 		var near := maxi(absi(u.cell.x - t.cell.x), absi(u.cell.y - t.cell.y)) <= 1
-		rows.append(["Inside its shield", "", GOOD] if near else ["Its shield stops", "%d damage" % int(t.bubble), BAD])
+		rows.append(["Inside shield", "", GOOD] if near else ["Shield absorbs", "%d damage" % int(t.bubble), BAD])
 	var base := int(battle.perks.ability(u, "pistol").dmg) if wpn == "pistol" else int(u.get("dmg", 3))
 	var foot := [["%d-%d" % [base, base + 1], "damage"]]
 	match wpn:
@@ -868,7 +876,7 @@ func _pane_util(u: Dictionary) -> void:
 	if int(a.get("cool", 0)) > 0:
 		foot.append([str(int(a.cool)), "turns between uses"])
 	var name_of := String(a.name)
-	var go := String(a.get("go", {"zone": "Throw", "line": "Call it in"}.get(a.target, "Use")))
+	var go := String(a.get("go", {"zone": "Throw", "line": "Call strike"}.get(a.target, "Use")))
 	var dmg := int(a.get("dmg", 0))
 	match String(a.get("target", "")):
 		"zone", "line", "tile":
@@ -881,55 +889,55 @@ func _pane_util(u: Dictionary) -> void:
 				if not w.is_empty() and int(w.hp) > 0:
 					foes += 1 if w.side == Game.CIS else 0
 					ours += 1 if w.side == Game.REPUBLIC else 0
-			var droids := ["Droids in it", str(foes), UITheme.GOLD if foes > 0 else UITheme.MUTED]
-			var men := ["Our men in it", str(ours), BAD if ours > 0 else UITheme.MUTED]
-			var helped := ["Our men in it", str(ours), GOOD if ours > 0 else UITheme.MUTED]
+			var droids := ["Droids in area", str(foes), UITheme.GOLD if foes > 0 else UITheme.MUTED]
+			var men := ["Clones in area", str(ours), BAD if ours > 0 else UITheme.MUTED]
+			var helped := ["Clones in area", str(ours), GOOD if ours > 0 else UITheme.MUTED]
 			var rows := []
 			var big := str(dmg)
 			var words := ""
 			match uid:
 				"strafe":
-					words = "damage to everyone on a row of %d tiles." % (7 if perks.has(u, "pil_long") else 5)
+					words = "damage, line of %d tiles" % (7 if perks.has(u, "pil_long") else 5)
 					rows = [droids, men]
 				"popper":
 					big = str(foes)
-					words = "%s next turn. Harmless to clones." % ("droid skips its" if foes == 1 else "droids skip their")
+					words = "%s next turn. Clones: no effect." % ("droid skips its" if foes == 1 else "droids skip their")
 				"bacta":
 					big = "+%d" % int(a.heal)
-					words = "health for every clone in it."
+					words = "health, everyone in the area"
 					rows = [helped]
 				"flare":
 					big = "No cover"
-					words = "for any droid in the light, until your next turn."
+					words = "Droids in the light, 1 turn"
 					rows = [droids]
 				"torch":
 					big = "Light"
-					words = "on a 5x5 for two turns: whoever is in it is seen from further off, and easier to hit."
+					words = "5x5, 2 turns. Units inside: easier to spot and hit."
 					rows = [droids, men]
 				"smoke":
 					big = str(BattlePerks.SMOKE)
-					words = "aim against anyone in it, for two turns."
+					words = "aim against anyone inside, 2 turns"
 					rows = [helped]
 				"dart":
 					big = "+%d" % int(battle.MARK_AIM)
-					words = "aim and crit against the droids it marks, until your next turn."
+					words = "aim and crit vs marked droids, 1 turn"
 					rows = [droids]
 				"supply":
 					big = "+%d" % int(a.heal)
-					words = "health for every clone next to it, and one more of everything he carries."
+					words = "health and 1 of each item, adjacent clones"
 				"mine":
-					words = "damage to the first droid that comes within a tile of it, and it stops there."
+					words = "damage, first droid within 1 tile. Stops it."
 				_:
-					words = "damage in the middle, %d at the edge. It wrecks cover." % int(a.edge)
+					words = "damage (edge %d). Destroys cover." % int(a.edge)
 					if perks.has(u, "ord_safe"):
-						men = ["Our men in it", "safe" if ours > 0 else "0", GOOD if ours > 0 else UITheme.MUTED]
+						men = ["Clones in area", "safe" if ours > 0 else "0", GOOD if ours > 0 else UITheme.MUTED]
 					rows = [droids, men]
 			if a.has("range") and float(a.range) < 30.0:
 				rows.append(["Range", "%d tiles" % int(a.range), UITheme.TEXT])
 			_show(name_of, big, words, rows, foot, go, ok, key)
 		"cone":
 			var c: Dictionary = perks.wide_cone(u, battle.ow_angle)
-			_show(name_of, "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "Up to %d shots at droids that move inside the cone." % int(c.shots), [],
+			_show(name_of, "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "Shots: up to %d, at droids moving in the cone" % int(c.shots), [],
 				[["%d" % roundi(float(c.range)), "tiles"], [_signed(perks.reaction_aim(u)), "aim"]], go, true, key)
 		"all":
 			var list: Array = battle.util_targets(u)
@@ -947,18 +955,18 @@ func _pane_util(u: Dictionary) -> void:
 				rows.append(["and %d more" % (list.size() - 5), "", UITheme.MUTED])
 			var big := str(list.size())
 			var words: String = {"fan": "shot%s, %d damage each." % ["" if list.size() == 1 else "s", dmg],
-				"probe": "droid%s to mark: +%d aim and crit until your next turn." % ["" if list.size() == 1 else "s", int(battle.MARK_AIM)],
-				"blackout": "%s overwatch and one action next turn." % ("enemy loses its" if list.size() == 1 else "enemies lose their"),
-				"fallin": "clone%s with one more move this turn." % ("" if list.size() == 1 else "s"),
-				"order_charge": "%s one more move and +%d aim until the turn ends." % ["man gets" if list.size() == 1 else "men get", BattleCommand.CHARGE_AIM],
-				"order_dig": "%s: %d aim against them until your next turn." % ["man digs in" if list.size() == 1 else "men dig in", BattleCommand.DUG_IN],
-				"order_kit": "%s one more of everything he carries." % ("man gets" if list.size() == 1 else "men each get"),
-				"order_watch": "%s on overwatch when your turn ends, fired or not." % ("man goes" if list.size() == 1 else "men go")}.get(uid, String(a.desc))
+				"probe": "droid%s marked: +%d aim and crit, 1 turn" % ["" if list.size() == 1 else "s", int(battle.MARK_AIM)],
+				"blackout": "%s overwatch and 1 action next turn" % ("enemy loses its" if list.size() == 1 else "enemies lose their"),
+				"fallin": "clone%s: +1 move this turn" % ("" if list.size() == 1 else "s"),
+				"order_charge": "%s +1 move and +%d aim this turn" % ["man gets" if list.size() == 1 else "men get", BattleCommand.CHARGE_AIM],
+				"order_dig": "%s: enemies get %d aim, 1 turn" % ["man digs in" if list.size() == 1 else "men dig in", BattleCommand.DUG_IN],
+				"order_kit": "%s +1 of each item" % ("man gets" if list.size() == 1 else "men each get"),
+				"order_watch": "%s on overwatch at end of turn, even after firing" % ("man goes" if list.size() == 1 else "men go")}.get(uid, String(a.desc))
 			if uid == "order_up":
 				var fallen: Array = battle.chain.fallen()
 				big = str(fallen.size()) if not fallen.is_empty() else "+%d" % BattleCommand.PATCH
-				words = "back on %s feet with %d health. +%d for the rest." % ["his" if fallen.size() == 1 else "their", int(a.heal), BattleCommand.PATCH] if not fallen.is_empty() \
-					else "health for everyone who's hurt. Nobody is down yet: you could save it."
+				words = "Back on %s feet: %d health. Others: +%d." % ["his" if fallen.size() == 1 else "their", int(a.heal), BattleCommand.PATCH] if not fallen.is_empty() \
+					else "health for the wounded. No one is down yet."
 				rows = fallen.slice(0, 4).map(func(m): return [String(m.t.name), "down", BAD])
 			elif uid.begins_with("order_"):
 				rows = []      # (everybody: no need to name them)
@@ -968,55 +976,55 @@ func _pane_util(u: Dictionary) -> void:
 			var cap := "%s on %s" % [String(a.get("short", name_of)), t.t.name] if got else name_of
 			var rows := []
 			if got and t.side == Game.CIS:
-				rows = [["Its health", "%d of %d" % [int(t.hp), int(t.max_hp)], UITheme.TEXT]]
+				rows = [["Target health", "%d of %d" % [int(t.hp), int(t.max_hp)], UITheme.TEXT]]
 			var big := str(dmg)
 			var words := ""
-			var turns := "its next turn" if perks.stun_turns(u) == 1 else "its next two turns"
+			var turns := "1 turn" if perks.stun_turns(u) == 1 else "2 turns"
 			match uid:
 				"medkit":
 					big = "+%d" % (int(a.heal) + (3 if int(u.get("stims", 0)) > 0 else 0))
 					words = "health"
 					go = "Heal"
 					if got:
-						rows = [["His health", "%d of %d" % [int(t.hp), int(t.max_hp)], BAD if int(t.hp) * 5 <= int(t.max_hp) * 3 else GOOD]]
+						rows = [["Health", "%d of %d" % [int(t.hp), int(t.max_hp)], BAD if int(t.hp) * 5 <= int(t.max_hp) * 3 else GOOD]]
 				"mark":
 					big = "+%d" % int(battle.MARK_AIM)
-					words = "aim and crit for the whole squad, until your next turn."
+					words = "aim and crit for the squad, 1 turn"
 					go = "Mark"
 				"rally", "order_move":
 					big = "+1"
-					words = "action, right now."
+					words = "action, this turn"
 					if uid == "rally":
 						go = "Rally"
 					if got:
-						rows = [["He has", str(int(t.get("ap", 0))), UITheme.GOLD]]
+						rows = [["Actions left", str(int(t.get("ap", 0))), UITheme.GOLD]]
 				"suppress":
 					big = str(BattlePerks.PIN)
-					words = "aim for it until your next turn, and he fires if it moves."
+					words = "aim for the target, 1 turn. Shot at if it moves."
 				"baton":
-					words = "damage, and it skips %s. Never misses." % turns
+					words = "damage, skips %s. Always hits." % turns
 				"bash":
-					words = "damage, and it's knocked back %d tiles. Double if it slams into something." % int(a.push)
+					words = "damage, pushed %d tiles. Double on impact." % int(a.push)
 				"cable":
 					big = str(perks._drag_path(t, u.cell, int(a.pull)).size()) if got else str(int(a.pull))
-					words = "tiles closer, out of its cover."
+					words = "tiles closer, out of cover"
 				"sticky":
-					words = "damage when your turn ends, %d to everyone beside it." % int(a.edge)
+					words = "damage at end of turn. Adjacent: %d." % int(a.edge)
 				"antiarmour":
-					words = "damage, straight through any shield. %d to the droids next to it." % int(a.edge)
+					words = "damage, ignores shields. Adjacent: %d." % int(a.edge)
 				"slice":
 					var foe: Dictionary = perks._nearest_to(t) if got else {}
 					big = "%d%%" % int(battle.shot_info(t, foe, Vector2i(-99, -99), false, "slice").hit) if not foe.is_empty() else "-"
-					words = "to hit %s. Then it skips %s." % [foe.t.name, turns] if not foe.is_empty() else ""
+					words = "to hit %s. Effect: skips %s." % [foe.t.name, turns] if not foe.is_empty() else ""
 				"revive":
 					big = "+%d" % int(a.heal)
-					words = "health, and he's back in the fight."
+					words = "health, back in the fight"
 				"dustoff":
 					big = "Safe"
-					words = "He's lifted out and patched up. Not even wounded."
+					words = "Evacuated, no wound"
 				_:
 					words = String(a.desc)
-			_show(cap, big if got else "-", words if got else "Nobody in reach.", rows, foot, go, got, key)
+			_show(cap, big if got else "-", words if got else "No one in range", rows, foot, go, got, key)
 
 
 # ================================================================ interact's choices

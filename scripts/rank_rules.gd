@@ -173,7 +173,7 @@ static func nth(n: int) -> String:
 ## "waiting for a seat, 2nd in line"
 static func wait_words(t: Dictionary) -> String:
 	var n := place(t)
-	return "waiting for a seat, %s in line" % ("first" if n == 1 else nth(n)) if n > 0 else ""
+	return "waiting for a free rank, %s in line" % ("first" if n == 1 else nth(n)) if n > 0 else ""
 
 
 # ================================================================ promotions
@@ -201,7 +201,7 @@ static func settle() -> Dictionary:
 				out.up.append([t, was])
 	for t in out.wait:
 		var to := String(Ranks.info(next(t)).n).to_lower()
-		Game._log("%s has earned %s, but all %d seats are taken. He's %s." % [t.name, to, SEATS[next(t)], wait_words(t)])
+		Game._log("%s qualifies for %s. Seats: %d, all taken. Status: %s." % [t.name, to, SEATS[next(t)], wait_words(t)])
 	return out
 
 
@@ -226,26 +226,26 @@ static func home(r: Dictionary) -> void:
 	if not act.is_empty():
 		var who: Dictionary = act.t
 		if lost or act.get("down", false) or who.get("ally", false):
-			say.append(["star", "%s took over when %s went down" % [who.name, act.after]])
+			say.append(["star", "Acting Commander: %s (replaced %s)" % [who.name, act.after]])
 		else:
 			var to := next(who)
 			commend(who)
-			say.append(["star", "%s took over when %s went down, and brought everyone home%s" % [who.name, act.after,
-				"" if to == "" else ". He has earned %s" % String(Ranks.info(to).n).to_lower()]])
+			say.append(["star", "Acting Commander: %s (replaced %s), no losses%s" % [who.name, act.after,
+				"" if to == "" else ". Promotion earned: %s" % String(Ranks.info(to).n).to_lower()]])
 			if not limited(who) and to != "":
 				Game.promote(who)
 	_aboard_learn(r)
 	var got := settle()
 	for t in got.wait:
-		say.append(["lock", "%s has earned %s. Every seat is taken, he's %s in line" % [t.name, String(Ranks.info(next(t)).n).to_lower(), "first" if place(t) == 1 else nth(place(t))]])
+		say.append(["lock", "Promotion waiting: %s to %s, %s in line" % [t.name, String(Ranks.info(next(t)).n).to_lower(), "first" if place(t) == 1 else nth(place(t))]])
 	for e in got.up:
 		if not r.get("men", []).any(func(m): return is_same(m.t, e[0])):
-			say.append(["up", "%s moves up to %s" % [e[0].name, String(Ranks.info(String(e[0].rank)).n).to_lower()]])
+			say.append(["up", "Promoted: %s to %s" % [e[0].name, String(Ranks.info(String(e[0].rank)).n).to_lower()]])
 	for e in got.up:
 		if String(e[0].rank) == "corporal":
 			var sq := team_of(e[0])
 			if crowded(sq) > 0:
-				say.append(["person", "%s has %d corporals now, and room for %d. Move one at the Squad management terminal" % [sq.name, CORPORALS_IN_TEAM + crowded(sq), CORPORALS_IN_TEAM]])
+				say.append(["person", "%s: %d corporals, limit %d. Move one: Squad management" % [sq.name, CORPORALS_IN_TEAM + crowded(sq), CORPORALS_IN_TEAM]])
 	if not say.is_empty():
 		r.lines = r.get("lines", []) + say
 
@@ -280,7 +280,7 @@ static func team_problem(t: Dictionary, sq: Dictionary) -> String:
 	if sq.get("spare", false) or not limited(t) or String(t.rank) != "corporal":
 		return ""
 	var n: int = sq.get("troopers", []).filter(func(m): return String(m.rank) == "corporal" and not is_same(m, t)).size()
-	return "%s has %d corporals already, and room for %d." % [sq.name, n, CORPORALS_IN_TEAM] if n >= CORPORALS_IN_TEAM else ""
+	return "%s: %d corporals already, limit %d" % [sq.name, n, CORPORALS_IN_TEAM] if n >= CORPORALS_IN_TEAM else ""
 
 
 ## Corporals too many in this detachment: somebody in it was promoted.
@@ -314,15 +314,15 @@ static func mission_problem(teams: Array) -> String:
 	var t := leader_for(teams)
 	if t.is_empty() or leads(t) >= teams.size():
 		return ""
-	return "%d detachments need %s to lead them." % [teams.size(), "a sergeant" if teams.size() == 2 else ("a warrant officer or an officer" if teams.size() == 3 else "an officer")]
+	return "%d detachments, leader needed: %s" % [teams.size(), "a sergeant" if teams.size() == 2 else ("warrant officer or officer" if teams.size() == 3 else "an officer")]
 
 
 ## What a leader of this rank gives his men in a fight, as a stat.
 static func gives(t: Dictionary) -> String:
 	var rank := String(t.get("rank", "private"))
 	if Ranks.order(rank) > Ranks.order("corporal"):
-		return "None until he's a corporal"
-	var out := "+%d aim near him" % BattleCommand.STEADY
+		return "None (corporal and up)"
+	var out := "+%d aim (4 tiles)" % BattleCommand.STEADY
 	for id in BattleCommand.orders(t):
 		out += ", %s" % Abilities.info(id).name + (" x%d" % BattleCommand.uses(t) if BattleCommand.uses(t) > 1 else "")
 	return out

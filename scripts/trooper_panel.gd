@@ -42,7 +42,7 @@ func _ready() -> void:
 	# ---- the middle: the clone himself, over the room
 	_model_box = SubViewportContainer.new()
 	_model_box.stretch = true
-	_model_box.set_meta("help", "Your clone. Drag to turn him around.")
+	_model_box.set_meta("help", "Drag: turn")
 	_model_box.gui_input.connect(_model_input)
 	UITheme.fill(_model_box)
 	_model_box.offset_left = CALL_W - 30.0
@@ -280,7 +280,7 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 	p.custom_minimum_size.x = CALL_W
 	p.add_theme_stylebox_override("panel", UITheme.btn_box(8))
 	p.set_meta("spot", spot)
-	p.set_meta("help", "%s: the arrows change it. The Kit tab has the rest." % title)
+	p.set_meta("help", "%s (arrows: change)" % title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	p.add_child(row)
@@ -364,7 +364,7 @@ func _fill_head() -> void:
 	var r := Ranks.info(t.rank)
 	_head.add_child(UITheme.label("%s, %s" % [String(r.n), _plain(Classes.of(t))], 16, UITheme.MUTED))
 	if t.has("fell"):
-		_head.add_child(UITheme.label("Killed in action at %s" % t.fell.p, 16, UITheme.ACCENT))
+		_head.add_child(UITheme.label("Killed in action: %s" % t.fell.p, 16, UITheme.ACCENT))
 	else:
 		var hp := HBoxContainer.new()
 		hp.add_theme_constant_override("separation", 9)
@@ -379,9 +379,9 @@ func _fill_head() -> void:
 		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hp.add_child(n)
 		if t.get("in_infirmary", false):
-			_head.add_child(UITheme.label("Mending in the infirmary", 14, UITheme.GREEN))
+			_head.add_child(UITheme.label("Status: in the infirmary", 14, UITheme.GREEN))
 		elif hurt:
-			_head.add_child(UITheme.label("Wounded. Needs an infirmary or a med bay", 14, UITheme.ACCENT))
+			_head.add_child(UITheme.label("Status: wounded. Needs an infirmary or med bay", 14, UITheme.ACCENT))
 	for c in _tab_row.get_children():
 		_tab_row.remove_child(c)
 		c.queue_free()
@@ -409,7 +409,7 @@ func _fill_head() -> void:
 			_fill_head()
 			_fill_tab()))
 		go.custom_minimum_size.y = 44
-		go.set_meta("help", "He has earned a perk. Pick it on his perk tree.")
+		go.set_meta("help", "Perk ready to pick")
 		_head.add_child(go)
 
 
@@ -446,7 +446,7 @@ func _fill_record() -> void:
 	var nx: Array = Game.next_rank(t) if not t.has("fell") else []
 	if not nx.is_empty():
 		var row := HBoxContainer.new()
-		row.set_meta("help", "Earn XP in ground battles: 1 for fighting, 1 for a win, 1 per droid.")
+		row.set_meta("help", "XP: 1 per battle, 1 per win, 1 per droid")
 		_info.add_child(row)
 		var l := UITheme.label("Next: %s" % String(Ranks.info(nx[0]).n), 15)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -532,17 +532,17 @@ func _fill_class(t: Dictionary, cls: String) -> bool:
 	var later := Training.too_junior(t)
 	if knows.is_empty() and open.is_empty() and later.is_empty():
 		_teach = false
-		_info.add_child(_locked("The crew can teach him more. Ask them for their handbooks."))
+		_info.add_child(_locked("More perks: crew handbooks"))
 		return false
-	var b := UITheme.button("Back" if _teach else ("Train him" if knows.is_empty() else "Change class"), func():
+	var b := UITheme.button("Back" if _teach else ("Train" if knows.is_empty() else "Change class"), func():
 		_teach = not _teach
 		_fill_tab())
-	b.set_meta("help", "Perks belong to a class: he keeps them for if he switches back.")
+	b.set_meta("help", "Perks are saved per class")
 	row.add_child(b)
 	if not _teach:
 		return false
 	if not knows.is_empty():
-		_info.add_child(UITheme.label("He knows these. He can switch right away.", 14, UITheme.MUTED, true))
+		_info.add_child(UITheme.label("Known classes: switch any time", 14, UITheme.MUTED, true))
 		var flow := HFlowContainer.new()
 		flow.add_theme_constant_override("h_separation", 6)
 		flow.add_theme_constant_override("v_separation", 6)
@@ -553,7 +553,7 @@ func _fill_class(t: Dictionary, cls: String) -> bool:
 				_teach = false
 				redo.call()))
 	if not open.is_empty():
-		_info.add_child(UITheme.label("The crew can teach him. He can still fight as %s while he learns." % _plain(cls), 14, UITheme.MUTED, true))
+		_info.add_child(UITheme.label("New classes: taught by the crew. Fights as %s until trained." % _plain(cls), 14, UITheme.MUTED, true))
 	for c in open:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
@@ -587,7 +587,7 @@ func _lesson(t: Dictionary, redo: Callable) -> void:
 	var stop := _choice("Stop", false, func():
 		Training.stop(t)
 		redo.call())
-	stop.set_meta("help", "He stays what he is. If he starts again, he starts from the beginning.")
+	stop.set_meta("help", "Training is lost. Class stays the same.")
 	row.add_child(stop)
 
 
@@ -616,7 +616,7 @@ func _fill_perks() -> void:
 	var next := Perks.next_rank(t)
 	var note := ""
 	if n > 0:
-		note = "%d perk%s to pick. Click one to read it." % [n, "" if n == 1 else "s"]
+		note = "Perks to pick: %d" % n
 	elif next != "" and not t.has("fell"):
 		note = "Next perk at %s" % String(Ranks.info(next).n).to_lower()
 	if note != "":
@@ -626,7 +626,7 @@ func _fill_perks() -> void:
 	_tree.picked.connect(_open_perk)
 	_info.add_child(_tree)
 	if not t.has("fell") and range(3).any(func(i): return Perks.taken(t, i) != ""):
-		_info.add_child(UITheme.label("Wrong pick? Click the other one to swap. It costs credits and a rank.", 14, UITheme.MUTED, true))
+		_info.add_child(UITheme.label("Swap: click the other perk. Cost: credits and 1 rank", 14, UITheme.MUTED, true))
 
 
 ## The mouse is on a perk: its words, until it leaves. A clicked one stays.
@@ -684,11 +684,11 @@ func _drop_card() -> void:
 
 
 func _fill_notes() -> void:
-	_info.add_child(UITheme.label("Your own backstory for him. Saved with your campaign.", 14, UITheme.MUTED, true))
+	_info.add_child(UITheme.label("Backstory: saved with your campaign", 14, UITheme.MUTED, true))
 	var notes := TextEdit.new()
 	notes.custom_minimum_size = Vector2(0, 280)
 	notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	notes.placeholder_text = "Where he came from, what he's like, the nickname the squad gave him..."
+	notes.placeholder_text = "Backstory, personality, nickname..."
 	notes.text = String(_t.get("notes", ""))
 	notes.add_theme_font_size_override("font_size", 16)
 	var t := _t
@@ -708,7 +708,7 @@ func _fill_kit() -> void:
 	var cur := Bodygroups.of(t)
 	_cycler("Armour", "armour", _kits())
 	if Regiments.any_locked():
-		_lock_note("Learn classes and meet regiments to unlock more.")
+		_lock_note("Unlock more: learn classes, meet regiments")
 	if not kit.begins_with("hc_"):
 		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.
@@ -740,7 +740,7 @@ func _fill_kit() -> void:
 		_cycler("Hair", "hair", Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]])
 		if not arc:
 			_cycler("Facial hair", "face", Bodygroups.FACE)
-	var reset := UITheme.button("Reset to his rank's kit", func():
+	var reset := UITheme.button("Reset to rank kit", func():
 		var keep := {}
 		for k in ["hair", "face"]:
 			if t.get("body", {}).has(k):
@@ -749,7 +749,7 @@ func _fill_kit() -> void:
 		t.erase("kit")
 		Game.queue_save()
 		_dressed())
-	reset.set_meta("help", "Back to the parts his class and rank give him (keeps his haircut). Promotions add officer gear automatically.")
+	reset.set_meta("help", "Resets parts to class and rank. Haircut stays.")
 	_info.add_child(reset)
 
 

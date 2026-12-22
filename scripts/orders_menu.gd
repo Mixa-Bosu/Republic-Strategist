@@ -59,14 +59,14 @@ static func why_not(a: Dictionary, order: String) -> String:
 	match order:
 		"pass":
 			if a.get("pending_path", []).is_empty():
-				return "Its route ends here. Choose Wait, then click a world beyond to plot a course through."
+				return "End of the route. Wait, then click a world to continue."
 		"relief":
 			return Beside.problem(a)
 		"scout":
 			if not GS.is_small_ship(a):
-				return "Only a small ship (Mixoo, frigate, shuttle or dropship) can fly low enough to scout."
+				return "Needs a small ship: Mixoo, frigate, shuttle or dropship"
 			if a.has("fleet") and Game.fleet_members(a).filter(func(m): return m.planet == a.planet and not Game.in_transit(m)).size() > 1:
-				return "A whole fleet can't sneak around. Leave the fleet to scout alone."
+				return "Only a single ship can scout"
 	return ""
 
 
@@ -78,21 +78,21 @@ static func blurb(a: Dictionary, order: String) -> String:
 		"pass":
 			var onward: Array = a.get("pending_path", [])
 			var to := String(Game.planets[onward[-1]].name) if not onward.is_empty() else "your next world"
-			return "Keep going to %s. Hostile space is slow going, and ships with upgrades or cargo may be stopped and searched." % to
+			return "Continue to %s. Slow in hostile space. Risk: customs search." % to
 		"scout":
-			return "Fly low over %s and watch. Intel grows the longer you stay: troops, then warships, their commander and weak spots. So does the chance of being spotted." % pname
+			return "Scout %s. Intel grows each turn. Risk: detection, also growing." % pname
 		"siege":
 			var fleet := ""
 			if Game.knows_ships(pid):
 				var n := Game.enemy_ships_at(pid).size()
-				fleet = "No warships guard it: straight to landings." if n == 0 else "%d enemy warship%s in orbit." % [n, "" if n == 1 else "s"]
+				fleet = "Warships: none. Landing: open." if n == 0 else "Warships: %d in orbit." % n
 			else:
-				fleet = "Their fleet is unknown: scout or buy intel first."
-			return "Attack. Stage 1: space battle. Stage 2: land detachments by LAAT. Stage 3: hold against their counter-attack. %s" % fleet
+				fleet = "Warships: unknown. Scout or buy intel."
+			return "Attack. 1: space battle. 2: landing. 3: hold against counter-attack. %s" % fleet
 		"relief":
 			return Beside.card(a)
 		"wait":
-			return "Hold quietly at the system edge. The ship stops asking for orders; click it any time to decide. It can still be found."
+			return "Hold position. No more order alerts. Can still be detected."
 	return ""
 
 
@@ -125,7 +125,7 @@ func _build() -> void:
 	var k := UITheme.label("Awaiting orders", 12, UITheme.GOLD)
 	k.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(k)
-	var title := UITheme.label("%s  ·  at the edge of %s" % [String(army.name), String(p.name)], 26, UITheme.TEXT)
+	var title := UITheme.label("%s  ·  arriving at %s" % [String(army.name), String(p.name)], 26, UITheme.TEXT)
 	title.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(title)
 	var bits := ["%s world" % {Game.CIS: "Separatist", Game.HUTT: "Hutt", Game.PIRATE: "Pirate"}.get(p.owner, "Hostile")]
@@ -158,7 +158,7 @@ func _build() -> void:
 		card.picked.connect(_pick)
 		row.add_child(card)
 		_cards[o] = card
-	var foot := UITheme.label("The ship won't move on until you decide.   1-%d to pick  ·  Esc = Wait" % orders.size(), 13, UITheme.MUTED)
+	var foot := UITheme.label("Ship waiting for orders   ·   1-%d: pick   ·   Esc: wait" % orders.size(), 13, UITheme.MUTED)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(foot)
 

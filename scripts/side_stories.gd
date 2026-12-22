@@ -125,7 +125,7 @@ static func after_story(what: String) -> void:
 		"ember_news":
 			ember().step = "hunt"
 			_spawn_ember()
-			Game._log("Sgt Hunker wants the Emberwake back. She's over %s, behind their lines: cripple her in orbit, then board her." % Game.planets[ember().pid].name)
+			Game._log("Side quest: recover the Emberwake over %s. 1: disable her in orbit. 2: board her." % Game.planets[ember().pid].name)
 		"ember_won":
 			ember().step = "done"
 		_:
@@ -209,7 +209,7 @@ static func dress_prize(d: Dictionary) -> void:
 	d.garrison = EMBER_GARRISON
 	d.leader = {"name": EMBER_CAPTAIN, "droid": false}
 	ember().adrift = true
-	Game._log("The Emberwake is adrift over %s. Hunker: \"Get a detachment aboard her before they tow her off, sir. And I want her captain.\"" % Game.planets[d.pid].name)
+	Game._log("The Emberwake: adrift over %s. Board her, capture the captain." % Game.planets[d.pid].name)
 
 
 ## Nobody guarded her: the droids towed her back to their yards. She'll be
@@ -217,7 +217,7 @@ static func dress_prize(d: Dictionary) -> void:
 static func prize_lost(d: Dictionary) -> void:
 	ember().erase("adrift")
 	_spawn_ember()
-	Game._report("The Separatists towed the Emberwake back into their yards at %s. She'll be on station again, patched up. Hunker is not pleased." % Game.planets[String(d.pid)].name, "ember_lost", {})
+	Game._report("The Emberwake was towed to the Separatist yards at %s. She returns repaired." % Game.planets[String(d.pid)].name, "ember_lost", {})
 
 
 ## She's ours (Game.finish_prize). who: what became of her captain
@@ -232,11 +232,11 @@ static func prize_taken(d: Dictionary, who: String) -> Array:
 	e.captain = "caught" if who == "caught" else "gone"
 	Game.flags["ember_captain"] = "caught" if who == "caught" else "gone"
 	_set_step(e, "won", true)
-	var lines := ["The Emberwake flies for the 77th again. She's badly hurt (%d%% hull): get her to a dock of yours." % int(EMBER_HULL * 100.0)]
+	var lines := ["Emberwake recovered. Hull: %d%%. Needs a dock." % int(EMBER_HULL * 100.0)]
 	if who == "caught":
-		lines.append("%s is in your brig. Hunker wants five minutes with him." % EMBER_CAPTAIN)
+		lines.append("In the brig: %s. Hunker wants to talk to him." % EMBER_CAPTAIN)
 	else:
-		lines.append("%s got away. Hunker: \"Next time.\"" % EMBER_CAPTAIN)
+		lines.append("Escaped: %s. Hunker: \"Next time.\"" % EMBER_CAPTAIN)
 	return lines
 
 
@@ -260,7 +260,7 @@ static func _link_intel() -> void:
 	var before := Game.intel_level(best)
 	Game.scouting[best] = mini(100, before + LINK_INTEL)
 	Game._intel_reveals(best, before)
-	Game._log("The 496th sent what they've seen of %s: intel %d%%." % [Game.planets[best].name, Game.intel_level(best)], "link_496", {"planet": Game.planets[best].name})
+	Game._log("Intel from the 496th: %s, %d%%" % [Game.planets[best].name, Game.intel_level(best)], "link_496", {"planet": Game.planets[best].name})
 
 
 # ================================================================ the hub
@@ -272,9 +272,9 @@ static func objectives() -> Array:
 		"hunt":
 			var pname := String(Game.flags.get("ember_world", "their world"))
 			if ember().get("adrift", false):
-				out.append({"text": "Hunker: the Emberwake is adrift over %s. Board her and take her captain" % pname, "done": false, "act": "prizes"})
+				out.append({"text": "Hunker: board the Emberwake over %s (capture the captain)" % pname, "done": false, "act": "prizes"})
 			else:
-				out.append({"text": "Hunker: the Emberwake is over %s, behind their lines. Cripple her in orbit, then board her" % pname, "done": false, "act": "ember_world"})
+				out.append({"text": "Hunker: find the Emberwake over %s (disable her, then board)" % pname, "done": false, "act": "ember_world"})
 	out.append_array(Beside.objectives())
 	return out
 

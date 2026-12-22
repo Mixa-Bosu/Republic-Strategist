@@ -118,12 +118,12 @@ const STATIONS := [
 
 ## What the stations sell. kind: what happens when you buy it.
 const SHOP := [
-	{"id": "bacta", "name": "Bacta crate", "cost": 80, "about": "Heals every wounded trooper aboard your ship."},
-	{"id": "slicer", "name": "Slicer intel", "cost": 100, "about": "A slicer digs up the Separatists' next target."},
-	{"id": "hyperdrive", "name": "Hyperdrive tune-up", "cost": 220, "standing": 1, "about": "All your ships fly 25% faster. One-off."},
-	{"id": "turbolaser", "name": "Turbolaser battery", "cost": 260, "standing": 1, "about": "+1 defence at your closest world: it fires on attackers before the fight."},
-	{"id": "shield", "name": "Shield generator", "cost": 420, "standing": 2, "about": "+2 defence at your closest world."},
-	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "Every clone aboard gets +1 health for good."},
+	{"id": "bacta", "name": "Bacta crate", "cost": 80, "about": "Heals all wounded aboard"},
+	{"id": "slicer", "name": "Slicer intel", "cost": 100, "about": "Reveals the next Separatist target"},
+	{"id": "hyperdrive", "name": "Hyperdrive tune-up", "cost": 220, "standing": 1, "about": "Travel speed: +25%, all ships, one time"},
+	{"id": "turbolaser", "name": "Turbolaser battery", "cost": 260, "standing": 1, "about": "Nearest world: +1 defence"},
+	{"id": "shield", "name": "Shield generator", "cost": 420, "standing": 2, "about": "Nearest world: +2 defence"},
+	{"id": "armour", "name": "Prototype armour", "cost": 350, "standing": 3, "about": "All clones aboard: +1 health, permanent"},
 ]
 
 ## Ship fittings (three per ship since v0.64: see fittings.gd for the rules).
@@ -151,25 +151,25 @@ const MODULES := {
 	"turbolaser_3": {"name": "Level 3 turbolasers", "slot": "off", "tier": 3, "cost": 640, "icon": "guns",
 		"fx": {"dmg": 0.42}, "about": "+42% firepower."},
 	"ion_1": {"name": "Level 1 ion cannons", "slot": "off", "tier": 1, "cost": 300, "start": true, "icon": "ion",
-		"fx": {"vs_shield": 1.6, "dmg": 0.05}, "about": "Strips shields 60% faster, +5% firepower."},
+		"fx": {"vs_shield": 1.6, "dmg": 0.05}, "about": "Shield damage: +60%. Firepower: +5%."},
 	"ion_2": {"name": "Level 2 ion cannons", "slot": "off", "tier": 2, "cost": 520, "icon": "ion",
-		"fx": {"vs_shield": 2.2, "dmg": 0.1}, "about": "Strips shields more than twice as fast, +10% firepower."},
+		"fx": {"vs_shield": 2.2, "dmg": 0.1}, "about": "Shield damage: over x2. Firepower: +10%."},
 	"torpedo_1": {"name": "Level 1 torpedoes", "slot": "off", "tier": 1, "cost": 340, "start": true, "icon": "torpedo",
-		"fx": {"vs_big": 0.3, "bypass": 0.15}, "about": "+30% against frigates, capital ships and stations; 15% of it goes straight through their shields."},
+		"fx": {"vs_big": 0.3, "bypass": 0.15}, "about": "Vs big ships and stations: +30%. Ignores shields: 15%."},
 	"torpedo_2": {"name": "Level 2 torpedoes", "slot": "off", "tier": 2, "cost": 580, "icon": "torpedo",
-		"fx": {"vs_big": 0.5, "bypass": 0.25}, "about": "+50% against frigates, capital ships and stations; a quarter of it goes straight through their shields."},
+		"fx": {"vs_big": 0.5, "bypass": 0.25}, "about": "Vs big ships and stations: +50%. Ignores shields: 25%."},
 	"flak_1": {"name": "Level 1 flak guns", "slot": "off", "tier": 1, "cost": 240, "start": true, "icon": "flak",
-		"fx": {"anti_fighter": 2.5}, "about": "Guns that can track fighters: 2.5x damage to squadrons."},
+		"fx": {"anti_fighter": 2.5}, "about": "Vs squadrons: x2.5 damage"},
 	"flak_2": {"name": "Level 2 flak guns", "slot": "off", "tier": 2, "cost": 400, "icon": "flak",
 		"fx": {"anti_fighter": 4.0}, "about": "4x damage to squadrons."},
 	"bomber_bay": {"name": "Bomber bay", "slot": "off", "tier": 1, "cost": 320, "carrier": true,
-		"fx": {}, "about": "Torpedo magazines and loading crews: this carrier can ready Y-wing bomber squadrons."},
+		"fx": {}, "about": "Unlocks: Y-wing bombers on this ship"},
 	"flight_deck": {"name": "Bigger flight deck", "slot": "off", "tier": 2, "cost": 380, "carrier": true,
-		"fx": {}, "about": "One more squadron in space at a time, and squadrons are readied 25% faster."},
+		"fx": {}, "about": "Active squadrons: +1. Prep time: -25%."},
 	"slicer_suite": {"name": "Slicer suite", "slot": "off", "tier": 2, "cost": 520, "dark": true, "icon": "scan",
-		"fx": {"hp_dmg": 0.6, "pierce": 0.5}, "about": "Stolen fire-control codes: +60% against a hardpoint you aim at, and a flagship's escorts soak only half as much of this ship's fire."},
+		"fx": {"hp_dmg": 0.6, "pierce": 0.5}, "about": "Vs weak spots: +60%. Flagship escort protection: halved."},
 	"overcharger": {"name": "Overcharger", "slot": "off", "tier": 3, "cost": 600, "dark": true, "icon": "broadside",
-		"fx": {"dmg": 0.55, "shield": -0.25}, "about": "Illegal and it shows: +55% firepower, but 25% weaker shields."},
+		"fx": {"dmg": 0.55, "shield": -0.25}, "about": "Illegal. Firepower: +55%. Shields: -25%."},
 	# ---- defence
 	"plating_1": {"name": "Level 1 hull plating", "slot": "def", "tier": 1, "cost": 200, "icon": "plating", "start": true,
 		"fx": {"hull": 0.15}, "about": "+15% hull."},
@@ -186,33 +186,33 @@ const MODULES := {
 	"regen_1": {"name": "Level 1 shield chargers", "slot": "def", "tier": 1, "cost": 300, "start": true, "icon": "regen",
 		"fx": {"regen": 1.7}, "about": "Shields recharge 70% faster."},
 	"regen_2": {"name": "Level 2 shield chargers", "slot": "def", "tier": 2, "cost": 540, "icon": "regen",
-		"fx": {"regen": 2.5}, "about": "Shields recharge two and a half times as fast."},
+		"fx": {"regen": 2.5}, "about": "Shield recharge: x2.5"},
 	"dc_1": {"name": "Level 1 repair crews", "slot": "def", "tier": 1, "cost": 260, "start": true, "icon": "repairs",
-		"fx": {"repair": 0.004, "hp_guard": 0.25}, "about": "Repairs 0.4% of the hull a minute in battle, and hardpoints take 25% less damage."},
+		"fx": {"repair": 0.004, "hp_guard": 0.25}, "about": "Hull repair: 0.4% per minute. Weak spot damage taken: -25%."},
 	"dc_2": {"name": "Level 2 repair crews", "slot": "def", "tier": 2, "cost": 440, "icon": "repairs",
-		"fx": {"repair": 0.007, "hp_guard": 0.4}, "about": "Repairs 0.7% of the hull a minute in battle, and hardpoints take 40% less damage."},
+		"fx": {"repair": 0.007, "hp_guard": 0.4}, "about": "Hull repair: 0.7% per minute. Weak spot damage taken: -40%."},
 	"pd_1": {"name": "Level 1 point defence", "slot": "def", "tier": 1, "cost": 240, "start": true, "icon": "pd",
-		"fx": {"pd": 0.35}, "about": "35% less damage from fighters and bombers."},
+		"fx": {"pd": 0.35}, "about": "Fighter and bomber damage taken: -35%"},
 	"pd_2": {"name": "Level 2 point defence", "slot": "def", "tier": 2, "cost": 400, "icon": "pd",
-		"fx": {"pd": 0.55}, "about": "55% less damage from fighters and bombers."},
+		"fx": {"pd": 0.55}, "about": "Fighter and bomber damage taken: -55%"},
 	"ecm": {"name": "Jammer", "slot": "def", "tier": 2, "cost": 500, "dark": true, "icon": "jam",
-		"fx": {"ecm": 0.18}, "about": "Scrambles their targeting: everything that fires at this ship does 18% less."},
+		"fx": {"ecm": 0.18}, "about": "Damage taken: -18%"},
 	# ---- specials
-	"medbay": {"name": "Med bay", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "Heals the wounded aboard, one at a time (1 hour each)."},
-	"troop_bay": {"name": "Troop bay", "slot": "util", "tier": 1, "cost": 200, "start": true, "about": "Room for 8 more troopers aboard."},
-	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "cost": 220, "start": true, "about": "Pirates find you half as often."},
+	"medbay": {"name": "Med bay", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "Heals wounded: 1 at a time, 1 hour each"},
+	"troop_bay": {"name": "Troop bay", "slot": "util", "tier": 1, "cost": 200, "start": true, "about": "Berths: +8"},
+	"sensors": {"name": "Long-range sensors", "slot": "util", "tier": 1, "cost": 220, "start": true, "about": "Pirate attacks: half"},
 	"hyperdrive": {"name": "Hyperdrive", "slot": "util", "tier": 1, "cost": 250, "start": true, "about": "25% faster in hyperspace."},
-	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "cost": 260, "start": true, "about": "Lets this ship scoop up escape pods in battle."},
+	"recovery": {"name": "Recovery bay", "slot": "util", "tier": 1, "cost": 260, "start": true, "about": "Collects escape pods in battle"},
 	# Rough space (part 4): each one answers one kind of terrain.
 	"deflectors": {"name": "Rock deflectors", "slot": "util", "tier": 1, "cost": 260, "start": true, "icon": "deflectors",
-		"fx": {"rock_safe": 1.0}, "about": "Asteroid fields: no hull damage, and she keeps 85% of her speed instead of half."},
+		"fx": {"rock_safe": 1.0}, "about": "Asteroid fields: no damage, 85% speed"},
 	"nebsensors": {"name": "Nebula sensors", "slot": "util", "tier": 1, "cost": 240, "start": true, "icon": "nebsensors",
-		"fx": {"neb_safe": 1.0}, "about": "Nebulae: full gun range, twice the sight, and shields still recharge at half speed."},
+		"fx": {"neb_safe": 1.0}, "about": "Nebulae: full range, x2 sight, half shield recharge"},
 	"hardening": {"name": "Ion shielding", "slot": "util", "tier": 2, "cost": 340, "icon": "hardening",
-		"fx": {"ion_hard": 1.0}, "about": "Ion mines and planetary ion cannons: half the shield loss, and half the time dead in space."},
-	"baffles": {"name": "Sensor baffles", "slot": "util", "tier": 1, "cost": 300, "dark": true, "about": "Much harder to spot when scouting or slipping through."},
-	"ghost": {"name": "Ghost cloak", "slot": "util", "tier": 2, "cost": 600, "dark": true, "about": "Once a day: completely invisible for 1 hour."},
-	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "cost": 250, "dark": true, "about": "Customs searches never find your upgrades."},
+		"fx": {"ion_hard": 1.0}, "about": "Ion attacks: half shield loss, half stun time"},
+	"baffles": {"name": "Sensor baffles", "slot": "util", "tier": 1, "cost": 300, "dark": true, "about": "Stealth: much harder to detect"},
+	"ghost": {"name": "Ghost cloak", "slot": "util", "tier": 2, "cost": 600, "dark": true, "about": "Invisible: 1 hour, once a day"},
+	"smuggler_hold": {"name": "Smuggler's hold", "slot": "util", "tier": 1, "cost": 250, "dark": true, "about": "Customs searches: find nothing"},
 }
 const SLOT_NAMES := {"off": "Weapon", "def": "Defence", "util": "Special"}
 ## Modules from before part 3 and what they became.
@@ -224,21 +224,21 @@ const OLD_MODULES := {"guns": "turbolaser_2", "plating": "plating_2"}
 ## reputation level that unlocks it (0 Unknown, 1 Known, 2 Respected,
 ## 3 Feared, 4 Legendary), icon = the picture on its button.
 const AB := {
-	"scramble": {"name": "Scramble!", "icon": "launch", "cd": 5400.0, "about": "Every pilot to the deck: the squadron being readied launches at once."},
-	"shields": {"name": "Double front shields", "icon": "shields", "cd": 3600.0, "dur": 1800.0, "about": "Shields recharge 4x as fast for 30 min, guns at 70%."},
-	"broadside": {"name": "Full broadside", "icon": "broadside", "cd": 5400.0, "dur": 1200.0, "about": "Every turbolaser on one target: +60% damage for 20 min."},
-	"ion": {"name": "Ion volley", "icon": "ion", "cd": 7200.0, "about": "Knocks out 60% of the current target's shields at once."},
-	"rally": {"name": "Rally the fleet", "icon": "rally", "cd": 14400.0, "about": "Every ship of yours gets 30% of its shields back."},
-	"coordinate": {"name": "Coordinate fire", "icon": "coordinate", "cd": 7200.0, "dur": 1800.0, "about": "Every ship of yours deals +25% for 30 min."},
-	"jam": {"name": "Jam their targeting", "icon": "jam", "cd": 7200.0, "dur": 1800.0, "about": "Enemy ships deal 30% less damage for 30 min."},
-	"scan": {"name": "Tactical scan", "icon": "scan", "cd": 5400.0, "dur": 2400.0, "about": "Marks the current target: it takes +40% damage from everyone for 40 min."},
-	"repairs": {"name": "Fleet repair teams", "icon": "repairs", "cd": 14400.0, "about": "Every ship of yours patches up 12% of its hull."},
-	"evade": {"name": "Evasive manoeuvres", "icon": "evade", "cd": 5400.0, "dur": 1200.0, "about": "Takes half damage for 20 min."},
-	"repair": {"name": "Damage control", "icon": "repair", "cd": 7200.0, "about": "Repairs 20% of this ship's hull."},
-	"flak": {"name": "Point defence", "icon": "flak", "cd": 5400.0, "dur": 1800.0, "about": "Shreds fighters: double damage against them for 30 min."},
-	"ghost": {"name": "Run silent", "icon": "ghost", "cd": 7200.0, "dur": 900.0, "about": "Goes dark: the enemy can't target this ship for 15 min."},
-	"spot": {"name": "Spot for the fleet", "icon": "spot", "cd": 5400.0, "dur": 1800.0, "about": "Feeds targeting data: your fleet deals +15% for 30 min."},
-	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Pulls in every escape pod within long range."},
+	"scramble": {"name": "Scramble!", "icon": "launch", "cd": 5400.0, "about": "Launches the next squadron now"},
+	"shields": {"name": "Double front shields", "icon": "shields", "cd": 3600.0, "dur": 1800.0, "about": "Shield recharge: x4. Firepower: 70%. Time: 30 min."},
+	"broadside": {"name": "Full broadside", "icon": "broadside", "cd": 5400.0, "dur": 1200.0, "about": "Damage vs 1 target: +60%. Time: 20 min."},
+	"ion": {"name": "Ion volley", "icon": "ion", "cd": 7200.0, "about": "Target's shields: -60%"},
+	"rally": {"name": "Rally the fleet", "icon": "rally", "cd": 14400.0, "about": "All ships: +30% shields"},
+	"coordinate": {"name": "Coordinate fire", "icon": "coordinate", "cd": 7200.0, "dur": 1800.0, "about": "All ships: +25% damage. Time: 30 min."},
+	"jam": {"name": "Jam their targeting", "icon": "jam", "cd": 7200.0, "dur": 1800.0, "about": "Enemy damage: -30%. Time: 30 min."},
+	"scan": {"name": "Tactical scan", "icon": "scan", "cd": 5400.0, "dur": 2400.0, "about": "Target takes +40% damage. Time: 40 min."},
+	"repairs": {"name": "Fleet repair teams", "icon": "repairs", "cd": 14400.0, "about": "All ships: +12% hull"},
+	"evade": {"name": "Evasive manoeuvres", "icon": "evade", "cd": 5400.0, "dur": 1200.0, "about": "Damage taken: half. Time: 20 min."},
+	"repair": {"name": "Damage control", "icon": "repair", "cd": 7200.0, "about": "This ship: +20% hull"},
+	"flak": {"name": "Point defence", "icon": "flak", "cd": 5400.0, "dur": 1800.0, "about": "Vs fighters: x2 damage. Time: 30 min."},
+	"ghost": {"name": "Run silent", "icon": "ghost", "cd": 7200.0, "dur": 900.0, "about": "Can't be targeted. Time: 15 min."},
+	"spot": {"name": "Spot for the fleet", "icon": "spot", "cd": 5400.0, "dur": 1800.0, "about": "All ships: +15% damage. Time: 30 min."},
+	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Collects all escape pods in long range"},
 }
 ## Enemy veterancy names, by level (same xp steps as your ship reputation).
 const ENEMY_RANKS := ["Green", "Blooded", "Veteran", "Elite", "Ace"]
@@ -282,22 +282,22 @@ static func abilities_of(kind: String) -> Array:
 
 ## Space battle doctrines: how a ship picks its targets on its own.
 const DOCTRINES := {
-	"nearest": {"name": "Engage nearest", "icon": "attack", "about": "Fight whatever is closest. Solid all-round choice."},
-	"strongest": {"name": "Biggest threat first", "icon": "threat", "about": "Go after the enemy with the most hull left."},
-	"weakest": {"name": "Finish the wounded", "icon": "weak", "about": "Pick off the most damaged enemy to thin their numbers fast."},
-	"capitals": {"name": "Capital ships first", "icon": "capital", "about": "Ignore fighters, hunt their cruisers and carriers."},
-	"fighters": {"name": "Screen fighters", "icon": "flak", "about": "Clear vulture swarms and gunboats before anything else."},
-	"guard": {"name": "Guard position", "icon": "hold", "about": "Hold the line and only shoot what comes into range."},
+	"nearest": {"name": "Engage nearest", "icon": "attack", "about": "Target: closest enemy"},
+	"strongest": {"name": "Biggest threat first", "icon": "threat", "about": "Target: most hull left"},
+	"weakest": {"name": "Finish the wounded", "icon": "weak", "about": "Target: most damaged"},
+	"capitals": {"name": "Capital ships first", "icon": "capital", "about": "Target: cruisers and carriers"},
+	"fighters": {"name": "Screen fighters", "icon": "flak", "about": "Target: fighters and gunboats"},
+	"guard": {"name": "Guard position", "icon": "hold", "about": "Holds position. Target: anything in range"},
 }
 
 ## Formation layouts: offsets (map units) for ship N in a group. The first
 ## ship sits at the anchor, facing the enemy (+y is towards their side).
 const FORMATIONS := {
-	"line": {"name": "Battle line", "about": "Side by side. Every gun can fire."},
-	"wedge": {"name": "Wedge", "about": "Spearhead: the lead ship takes the heat, the wings flank."},
-	"column": {"name": "Column", "about": "Nose to tail. A narrow target that punches through."},
-	"wall": {"name": "Shield wall", "about": "Two staggered rows: big ships in front, small ones behind."},
-	"ring": {"name": "Defensive ring", "about": "Circle around the middle, covering every side."},
+	"line": {"name": "Battle line", "about": "Side by side. All guns can fire."},
+	"wedge": {"name": "Wedge", "about": "Lead ship in front, wings behind"},
+	"column": {"name": "Column", "about": "Single file. Small target."},
+	"wall": {"name": "Shield wall", "about": "Two rows: big ships front, small ones back"},
+	"ring": {"name": "Defensive ring", "about": "Ring. Covers all sides."},
 }
 
 
@@ -372,18 +372,18 @@ static func module_fx(mods: Array) -> Dictionary:
 ## machine running, the way Kamino (clones) and Coruscant (the Senate) keep the
 ## Republic's. Take all of them to win the war. Each one you take hurts them.
 const CIS_CORE := [
-	{"id": "geonosis", "role": "Droid foundries", "short": "droid foundries", "about": "Where the droid armies are built.",
-		"effect": "Droid squads cost them half as much again."},
-	{"id": "raxus", "role": "Separatist Parliament", "short": "Parliament", "about": "The Confederacy's capital. It rallies their worlds and plans their offensives.",
-		"effect": "Their offensives come a third less often."},
-	{"id": "muunilinst", "role": "Banking Clan vaults", "short": "Banking Clan vaults", "about": "The InterGalactic Banking Clan bankrolls the war.",
-		"effect": "Their income drops by a quarter."},
+	{"id": "geonosis", "role": "Droid foundries", "short": "droid foundries", "about": "Role: droid production",
+		"effect": "If captured: droid squads cost +50%"},
+	{"id": "raxus", "role": "Separatist Parliament", "short": "Parliament", "about": "Role: Separatist capital",
+		"effect": "If captured: 33% fewer offensives"},
+	{"id": "muunilinst", "role": "Banking Clan vaults", "short": "Banking Clan vaults", "about": "Role: Banking Clan funding",
+		"effect": "If captured: enemy income -25%"},
 ]
 
 ## The Republic's own core worlds (shown on the planet panel).
 const REPUBLIC_CORE := [
-	{"id": "kamino", "role": "Clone production", "about": "Every clone in your army started out here."},
-	{"id": "coruscant", "role": "The Senate", "about": "Diplomacy, and the Republic's capital."},
+	{"id": "kamino", "role": "Clone production", "about": "Role: clone production"},
+	{"id": "coruscant", "role": "The Senate", "about": "Role: Republic capital, diplomacy"},
 ]
 
 ## Worlds the Separatists guard hardest: bigger garrisons and a flagship in

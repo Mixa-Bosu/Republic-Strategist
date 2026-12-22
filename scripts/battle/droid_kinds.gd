@@ -15,15 +15,15 @@ extends RefCounted
 
 const KINDS := {
 	"commando": {"name": "Commando BX-%02d", "one": "commando droid", "rank": "corporal", "hp": 4, "aim": 5, "move": 6, "dmg": 2, "label": "BX",
-		"tip": "Fast. Hard to hit on overwatch."},
+		"tip": "Fast. Overwatch: harder to hit."},
 	"droideka": {"name": "Droideka %02d", "one": "droideka", "rank": "corporal", "hp": 5, "aim": 0, "move": 8, "dmg": 3, "label": "DDK", "shield": 4,
-		"tip": "Its shield stops bolts. Detonators and point blank shots go through it."},
+		"tip": "Shield blocks bolts. Weak to: detonators, point blank shots."},
 	"blade": {"name": "Commando BX-%02d", "one": "commando droid with a vibrosword", "rank": "corporal", "hp": 5, "aim": 0, "move": 6, "dmg": 3, "label": "BX",
-		"tip": "Vibrosword. Runs at you and cuts. A riot shield stops it."},
+		"tip": "Vibrosword, melee only. Blocked by riot shields."},
 	"radio": {"name": "B1-%03d", "one": "B1 with a long-range radio", "rank": "private", "hp": 3, "aim": 0, "move": 4, "dmg": 2, "label": "COM",
-		"tip": "Radios for more droids. Any hit breaks the call off."},
+		"tip": "Calls reinforcements. Any hit cancels the call."},
 	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 6, "aim": 8, "move": 4, "dmg": 2, "label": "T",
-		"tip": "Droids near him shoot better."},
+		"tip": "Better aim for nearby droids."},
 }
 const SLIP := -25             # an overwatch shot at a commando droid
 const ORDERS := 10            # aim, for every droid this near a tactical droid
@@ -203,12 +203,10 @@ static func told(troopers: Array) -> void:
 
 
 ## "2 commando droids and a droideka", or "".
-static func sighted(troopers: Array) -> String:
+static func sighted(troopers: Array, counted := true) -> String:
 	var bits := []
 	for k in ["tactical", "commando", "droideka"]:
 		var n := troopers.filter(func(t): return not of(t).is_empty() and DroidRig.kind_for(t) == k and not t.get("boss", false)).size()
 		if n > 0:
-			bits.append(("a " if n == 1 else "%d " % n) + String(KINDS[k].one) + ("" if n == 1 else "s"))
-	if bits.size() > 1:
-		return ", ".join(bits.slice(0, -1)) + " and " + bits[-1]
-	return bits[0] if not bits.is_empty() else ""
+			bits.append(("%d " % n if counted else "") + String(KINDS[k].one) + ("" if n == 1 and counted else "s"))
+	return ", ".join(bits)

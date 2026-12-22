@@ -75,7 +75,7 @@ func _build() -> void:
 		_col.add_child(UITheme.label("Start a campaign first.", 14, UITheme.MUTED))
 		return
 	if Game.is_paused():
-		_col.add_child(UITheme.label("The war is paused. Nothing comes in or goes out until you press play.", 13, UITheme.GOLD, true))
+		_col.add_child(UITheme.label("War paused: no income, no upkeep", 13, UITheme.GOLD, true))
 	var net_c := 0
 	var net_s := 0
 	var next_pay := Game.seconds_to_income()
@@ -83,8 +83,8 @@ func _build() -> void:
 	var sup: int = Game.econ.supply_income()
 
 	_head("Income")
-	_row("Credits from your worlds", "+%d" % cr, "every 3 turns · next in %s" % _in(next_pay), UITheme.GOLD)
-	_row("Supplies from your worlds", "+%d" % sup, "every 3 turns · next in %s" % _in(next_pay), Color("6fd18b"))
+	_row("Credits (worlds)", "+%d" % cr, "every 3 turns · next: %s" % _in(next_pay), UITheme.GOLD)
+	_row("Supplies (worlds)", "+%d" % sup, "every 3 turns · next: %s" % _in(next_pay), Color("6fd18b"))
 	net_c += cr * 48
 	net_s += sup * 48
 	# High Command's supply drop: at midnight on the war's clock.
@@ -126,7 +126,7 @@ func _build() -> void:
 		for a in arr.slice(0, 5):
 			_row(a[1], "", "in %s" % _in(a[0] - now), UITheme.TEXT)
 		if Game.arrivals.size() > 0:
-			_col.add_child(UITheme.label("%d more clones waiting for a dock." % Game.arrivals.size(), 12, UITheme.MUTED))
+			_col.add_child(UITheme.label("Waiting for a dock: %d clones" % Game.arrivals.size(), 12, UITheme.MUTED))
 
 	var rule := ColorRect.new()
 	rule.color = Color(UITheme.LINE, 0.6)

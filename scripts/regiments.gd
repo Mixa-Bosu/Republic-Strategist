@@ -34,7 +34,7 @@ static func meet(reg: String, quiet := false) -> void:
 	Game.armour_open[reg] = Game.turn
 	if not quiet:
 		var short := String(Bodygroups.REGS[reg].short)
-		Game._log("The %s's armour is in the lockers." % short, "armour_open", {"reg": short})
+		Game._log("Armour unlocked: %s" % short, "armour_open", {"reg": short})
 	Game.queue_save()
 	Game.changed.emit()
 

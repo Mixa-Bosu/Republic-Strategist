@@ -16,8 +16,8 @@ var _id := ""
 var _speaker := ""
 var _stage := "ask"          # "ask" (choose) or "done" (Rook's answer)
 var _keys: Label
-const KEYS_ASK := "↑ ↓  choose   ·   Enter  answer   ·   Esc  decide later"
-const KEYS_DONE := "Enter  continue   ·   Esc  close"
+const KEYS_ASK := "↑ ↓: choose   ·   Enter: answer   ·   Esc: later"
+const KEYS_DONE := "Enter: continue   ·   Esc: close"
 var _opts: Array = []        # [{text, sub, act}]
 var _pick := 0
 var _line: Speech      # what is being said: types it, stops for breath, hums (v0.56)
@@ -66,7 +66,7 @@ func _ready() -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 6)
 	row.add_child(col)
-	col.add_child(UITheme.label("◉ Incoming transmission  ·  the brig", 12, UITheme.GOLD))
+	col.add_child(UITheme.label("◉ Incoming transmission  ·  Brig", 12, UITheme.GOLD))
 	_name = UITheme.label("", 24, UITheme.ORANGE)
 	_name.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(_name)
@@ -108,7 +108,7 @@ func open() -> bool:
 	var tr: Dictionary = Admirals.TRAITS[adm.trait]
 	var ransom: int = Admirals.RANSOM_DROID if adm.droid else Admirals.RANSOM
 	_set_speaker()
-	_sub.text = "Prisoner: %s  ·  %s  ·  %s%s" % [adm.name, adm.who, tr.name, ("  ·  %d more in the brig" % (list.size() - 1)) if list.size() > 1 else ""]
+	_sub.text = "Prisoner: %s  ·  %s  ·  %s%s" % [adm.name, adm.who, tr.name, ("  ·  In the brig: %d more" % (list.size() - 1)) if list.size() > 1 else ""]
 	var line := ""
 	if _speaker == "rook":
 		if adm.droid:
@@ -124,11 +124,11 @@ func open() -> bool:
 	_say(line)
 	_opts = [
 		{"text": "\"Hand %s to Republic Intelligence.\"" % ("it" if adm.droid else "them"),
-			"sub": "Full intel on the stronghold you know least about, +50% on two more. Never returns to the war.", "act": "intel"},
+			"sub": "Intel: 100% on 1 stronghold, +50% on 2 worlds. Admiral: gone for good.", "act": "intel"},
 		{"text": "\"Let the Hutts have %s.\"  +%d credits" % ["it" if adm.droid else "them", ransom],
-			"sub": "Credits now. The admiral goes back to the war with a counter to the way you beat them.", "act": "ransom"},
+			"sub": "Credits now. Admiral: returns, with a counter to your tactics.", "act": "ransom"},
 		{"text": "\"Leave %s in the brig for now.\"" % ("it" if adm.droid else "them"),
-			"sub": "Decide later: the brig is at the hangar's deck console.", "act": "later"},
+			"sub": "Later: hangar, deck console", "act": "later"},
 	]
 	_pick = 0
 	_build_opts()

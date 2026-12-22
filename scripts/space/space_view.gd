@@ -1240,10 +1240,10 @@ func _command(at: Vector2, add := false, sweep := false) -> void:
 		_markers.append({"pos": _units[foe].node.position, "t": 0.0, "col": FOE, "kind": "attack", "unit": foe})
 		_order_selected({"type": "focus", "target": fu.id, "finish": fu.get("crippled", false), "flank": Input.is_key_pressed(KEY_ALT)}, add)
 		if fu.get("crippled", false):
-			_toast("Finishing off %s (no salvage from her after the battle)." % fu.name)
+			_toast("Finishing off: %s (no salvage)" % fu.name)
 		return
 	if hit == null:
-		_toast("Point at the grid to send them there.")
+		_toast("Point at the grid")
 		return
 	_orders.send(to_map(hit), add, sweep)
 
@@ -1351,7 +1351,7 @@ func go_round() -> void:
 	if any:
 		Sfx.play("ui_confirm")
 	else:
-		_toast("Only frigates and bigger have a weak side, and there are none left.")
+		_toast("No enemy ships left to flank")
 
 
 ## The next left click says where the picked ships go (sweep = they fight
@@ -1582,7 +1582,7 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		if scr > 0.0:
 			lines.append(["Escorts soak %d%%" % int(scr * 100), 12, Color(col, 0.95 * fade)])
 	if mode == "battle" and mine and Flanks.hit_part(b, u) != Flanks.BOW:
-		lines.append(["Hit from behind" if Flanks.hit_part(b, u) == Flanks.ASTERN else "Hit in the side", 13, Color(FOE, 0.95)])
+		lines.append(["Hit from behind" if Flanks.hit_part(b, u) == Flanks.ASTERN else "Side hit", 13, Color(FOE, 0.95)])
 	if mode == "battle" and stun > 0.0:
 		lines.append(["Ion stun %s" % Game.space.real_text(b, stun), 12, ION_COL])
 	if mode == "battle" and u.has("ion_next") and not b.has("routed"):
@@ -1684,7 +1684,7 @@ func _toggle_follow() -> void:
 		return
 	var u: Dictionary = _hud.primary(_data())
 	if u.is_empty():
-		_toast("Select one of your ships to follow it.")
+		_toast("Select a ship first")
 		return
 	_lock_on(u.id)
 
@@ -2193,7 +2193,7 @@ func _draw_wrecks(b: Dictionary) -> void:
 		_overlay.draw_string_outline(f, top + Vector2(-120, 0), "Adrift", HORIZONTAL_ALIGNMENT_CENTER, 240, 14, 4, Color(0, 0.03, 0.06, 0.7))
 		_overlay.draw_string(f, top + Vector2(-120, 0), "Adrift", HORIZONTAL_ALIGNMENT_CENTER, 240, 14, Color(PICKED, blink))
 		if _hover_uid == u.id or _hover_mine == u.id:
-			_overlay.draw_string(f, top + Vector2(-160, -16), String(u.name) + ("" if u.side == Game.REPUBLIC else ". Right-click to finish her"), HORIZONTAL_ALIGNMENT_CENTER, 320, 13, Color(1, 1, 1, 0.9))
+			_overlay.draw_string(f, top + Vector2(-160, -16), String(u.name) + ("" if u.side == Game.REPUBLIC else ". Right-click: finish off"), HORIZONTAL_ALIGNMENT_CENTER, 320, 13, Color(1, 1, 1, 0.9))
 
 
 # ---- hardpoints
@@ -2297,7 +2297,7 @@ func _draw_hp_tip(b: Dictionary) -> void:
 	if h.hp <= 0.0:
 		hint = "Knocked out."
 	elif _hover_hp.enemy:
-		hint = "Right-click to aim at it." if not _sel.is_empty() else "Pick ships, then right-click here to aim at it."
+		hint = "Right-click: target" if not _sel.is_empty() else "Select ships, then right-click: target"
 	var about_h: float = f.get_multiline_string_size(String(info.about), HORIZONTAL_ALIGNMENT_LEFT, w - 28, 14, 5).y
 	var r := Rect2(m, Vector2(w, 60 + about_h + (22 if hint != "" else 4)))
 	r.position = r.position.clamp(Vector2(4, 4), get_viewport().get_visible_rect().size - r.size - Vector2(4, 4))
@@ -2334,6 +2334,6 @@ func _dock_selected() -> void:
 		n += 1
 	if n > 0:
 		Sfx.play("ui_confirm")
-		_toast("%s heading back to the hangar to repair and rearm." % ("Squadron" if n == 1 else "%d squadrons" % n))
+		_toast("%s: returning for repairs and ammo" % ("Squadron" if n == 1 else "%d squadrons" % n))
 	elif nowhere:
-		_toast("No flight deck left to land on.")
+		_toast("No flight deck left")

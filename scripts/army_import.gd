@@ -23,12 +23,12 @@ static func load_file(path: String) -> Dictionary:
 static func parse(text: String) -> Dictionary:
 	var data = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:
-		return {"ok": false, "error": "That file isn't tracker JSON.", "armies": []}
+		return {"ok": false, "error": "Not a tracker file", "armies": []}
 	var troopers := _collection(data, "troopers")
 	var units := _collection(data, "units")
 	var vehicles := _collection(data, "vehicles")
 	if troopers.is_empty():
-		return {"ok": false, "error": "No troopers found in that file.", "armies": []}
+		return {"ok": false, "error": "No troopers in this file", "armies": []}
 
 	# Squad per unit that directly holds troopers.
 	var squads := {}  # unit id -> squad
@@ -75,11 +75,11 @@ static func load_troopers(path: String) -> Dictionary:
 		return {"ok": false, "error": "Couldn't read %s" % path.get_file()}
 	var data = JSON.parse_string(text)
 	if typeof(data) != TYPE_DICTIONARY:
-		return {"ok": false, "error": "That file isn't a tracker export."}
+		return {"ok": false, "error": "Not a tracker export"}
 	var troopers := _collection(data, "troopers")
 	var units := _collection(data, "units")
 	if troopers.is_empty():
-		return {"ok": false, "error": "No troopers found in that file."}
+		return {"ok": false, "error": "No troopers in this file"}
 	var out := []
 	for tid in troopers:
 		var t: Dictionary = troopers[tid]

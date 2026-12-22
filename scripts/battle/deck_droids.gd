@@ -97,11 +97,11 @@ func warning() -> String:
 	var kinds: Array = b.alive(Game.CIS).map(func(u): return "holds" if u.has("holds") else String(u.get("kind", "")))
 	var out := []
 	if kinds.has("holds"):
-		out.append("A droideka holds the last doorway before the bridge. A detonator, a shot from the next tile or the security station gets past its shield.")
+		out.append("Droideka: last doorway before the bridge. Weak to: detonators, point blank shots, security station.")
 	var swords := kinds.count("blade")
 	if swords > 0:
-		out.append("A commando droid aboard has a vibrosword. Shoot it before it reaches you." if swords == 1 \
-			else "%d commando droids aboard have vibroswords. Shoot them before they reach you." % swords)
+		out.append("Commando droid aboard: vibrosword, melee only." if swords == 1 \
+			else "Commando droids aboard: %d. Vibroswords, melee only." % swords)
 	return " ".join(out)
 
 
@@ -123,7 +123,7 @@ func _hold(u: Dictionary) -> float:
 		if next.x >= 0:
 			u.fell_back = true
 			u.erase("holds")
-			b._log_msg("[color=#ffd166]%s's shield is gone. It rolls back to the next door![/color]" % u.t.name)
+			b._log_msg("[color=#ffd166]%s: shield down, falling back to the next door[/color]" % u.t.name)
 			var t: float = b.move_unit(u, next)
 			if u.hp > 0:
 				u.holds = u.cell
@@ -282,7 +282,7 @@ func cut(u: Dictionary, who: Dictionary) -> float:
 	var out := {"hit": false, "dmg": 0, "blocked": who.get("shield", false), "killed": false}
 	var name_: String = u.t.name
 	if out.blocked:
-		b._log_msg("[color=#8fd0ff]%s takes the blade on his shield.[/color]" % who.t.name)
+		b._log_msg("[color=#8fd0ff]%s: sword blocked by shield[/color]" % who.t.name)
 	elif randi() % 100 < HIT and not b.perks.dodges(who, false):
 		out.hit = true
 		out.dmg = b.perks.hurt(who, int(u.dmg) + randi() % 2)
@@ -293,7 +293,7 @@ func cut(u: Dictionary, who: Dictionary) -> float:
 		else:
 			b._log_msg("%s cuts %s for %d." % [name_, who.t.name, int(out.dmg)])
 	else:
-		b._log_msg("%s swings at %s and misses." % [name_, who.t.name])
+		b._log_msg("%s: sword attack on %s, missed" % [name_, who.t.name])
 	if not b.animate or b.view == null:
 		return 0.0
 	b.view.show_pair(u, who, 0.0)
@@ -317,6 +317,6 @@ func drain(who: String) -> void:
 			u.drained = true
 			u.bubble = 0
 			u.bubble_hit = true
-			b._log_msg("[color=#7dff9a]%s cuts the droideka's power: no more shield for %s.[/color]" % [who, u.t.name])
+			b._log_msg("[color=#7dff9a]%s: droideka power cut, shield offline (%s)[/color]" % [who, u.t.name])
 			if b.animate and b.view:
 				b.view.shield_cut(u)

@@ -85,7 +85,7 @@ func _ready() -> void:
 	_rel_bar = UITheme.bar("gold", 14)
 	_rel_bar.custom_minimum_size.x = 120
 	_rel_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_rel_bar.set_meta("help", "How much they like you. Goes up (or down) with what you say.")
+	_rel_bar.set_meta("help", "Friendship. Changes with your answers.")
 	plate.add_child(_rel_bar)
 	_sub = UITheme.label("", 13, UITheme.MUTED)
 	col.add_child(_sub)
@@ -108,7 +108,7 @@ func _ready() -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 4)
 	col.add_child(_list)
-	var keys := UITheme.label("↑ ↓  choose   ·   Enter  answer   ·   Esc  leave", 11, Color(UITheme.MUTED, 0.8))
+	var keys := UITheme.label("↑ ↓: choose   ·   Enter: answer   ·   Esc: leave", 11, Color(UITheme.MUTED, 0.8))
 	col.add_child(keys)
 
 

@@ -10,7 +10,7 @@ extends Control
 
 const HK := preload("res://scripts/space/hunker_calls.gd")
 const WIDTH := 900.0
-const KEYS_ASK := "↑ ↓  choose   ·   Enter  answer   ·   Esc  decide later"
+const KEYS_ASK := "↑ ↓: choose   ·   Enter: answer   ·   Esc: later"
 const KEYS_DONE := "Enter  close"
 
 var key := ""                # the battle
@@ -131,7 +131,7 @@ func open(k: String = "") -> bool:
 	_call_at = float(b.call.at)
 	var shown: Dictionary = HK.shown(b.call)
 	_set_speaker()
-	_head.text = "◉ Incoming transmission  ·  Space battle over %s" % String(b.label)
+	_head.text = "◉ Incoming transmission  ·  Space battle: %s" % String(b.label)
 	_say(String(shown.line))
 	_opts = []
 	for i in shown.opts.size():
@@ -211,7 +211,7 @@ func _build_opts() -> void:
 		if off != "":
 			sub = off
 		elif o.get("def", false):
-			sub += "  (Hunker's pick if you don't answer.)"
+			sub += "  (default)"
 		if sub != "":
 			var sl := UITheme.label("      " + sub, 11, Color("ff8a80") if off != "" else UITheme.MUTED)
 			sl.clip_text = true
@@ -275,7 +275,7 @@ func _too_late(b: Dictionary) -> void:
 	if said.is_empty():
 		close()
 		return
-	_answer(String(said.say), "Too late: Hunker made the call himself. %s" % String(said.pick))
+	_answer(String(said.say), "Time's up. Hunker chose: %s" % String(said.pick))
 
 
 func _tick() -> void:
@@ -286,7 +286,7 @@ func _tick() -> void:
 		_too_late(b)
 		return
 	var left := seconds_left(key)
-	_sub.text = "%s  ·  answer in %s, or he takes the safe choice" % [String(HK.shown(b.call).title), clock(left)]
+	_sub.text = "%s  ·  time left: %s (default: safe choice)" % [String(HK.shown(b.call).title), clock(left)]
 	_sub.add_theme_color_override("font_color", Color("ff8a80") if left < 15.0 else UITheme.MUTED)
 
 

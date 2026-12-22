@@ -22,27 +22,27 @@ const WHO := "chime"
 
 ## One-off things to do on a world you hold. cd in hours.
 const ACTIONS := {
-	"markets": {"name": "Walk the markets yourself", "credits": 0, "supplies": 0, "rep": 5, "cd": 6.0, "risky": true, "ship": true,
+	"markets": {"name": "Market walk", "credits": 0, "supplies": 0, "rep": 5, "cd": 6.0, "risky": true, "ship": true,
 		"chime": "People like seeing who's in charge, sir. I'll set up the visit and Tessek goes with you. You might get heckled.",
-		"done": "You spend the afternoon in the markets of %s, listening."},
-	"officials": {"name": "Meet the local officials", "credits": 0, "supplies": 15, "rep": 12, "cd": 24.0,
+		"done": "Market walk on %s."},
+	"officials": {"name": "Meet the officials", "credits": 0, "supplies": 15, "rep": 12, "cd": 24.0,
 		"chime": "The governor's office wants a meeting. Bring a crate of supplies for their hospitals and they'll remember it.",
-		"done": "The governor of %s shakes your hand for the holonews."},
-	"relief": {"name": "Send a relief convoy", "credits": 40, "supplies": 25, "rep": 10, "cd": 24.0, "calm": 24.0,
+		"done": "Meeting with the governor of %s."},
+	"relief": {"name": "Relief convoy", "credits": 40, "supplies": 25, "rep": 10, "cd": 24.0, "calm": 24.0,
 		"chime": "Food, medpacs, water filters. Nobody sabotages the people who fixed their water. Quiet for a day, at least.",
-		"done": "A relief convoy lands on %s. The queues are long and the mood is good. No unrest there for 24 hours."},
+		"done": "Relief convoy arrived on %s. Unrest: none for 24 hours."},
 }
 
 ## Holonet campaigns: a day of work on one world. rep lands a bit at a time.
 const CAMPAIGNS := {
 	"hearts": {"name": "Hearts and minds", "credits": 90, "rep": 16, "hours": 24.0,
-		"about": "+16 reputation over 24 hours.",
+		"about": "Reputation: +16. Time: 24 hours.",
 		"chime": "Posters, broadcasts, the lads helping out in town. Slow, but it sticks."},
 	"volunteers": {"name": "Volunteer drive", "credits": 60, "rep": 6, "hours": 24.0, "supplies": 1,
-		"about": "+6 reputation, and the world sends +1 supplies every 3 turns while it runs.",
+		"about": "Reputation: +6. Supplies: +1 every 3 turns. Time: 24 hours.",
 		"chime": "We ask people to pitch in. They bring crates to the depot and feel part of it. Hunker says we should ask for caf."},
 	"vigilance": {"name": "Stay vigilant", "credits": 70, "rep": 6, "hours": 24.0, "calm": true,
-		"about": "+6 reputation, and no sabotage, protests or rebel hires there while it runs.",
+		"about": "Reputation: +6. Unrest: none. Time: 24 hours.",
 		"chime": "Wanted posters for saboteurs, a tip line, patrols where people can see them. Keeps the troublemakers quiet."},
 }
 const CAMPAIGN_STEP := 3.0 * 3600.0     # the reputation lands in 8 steps
@@ -53,7 +53,7 @@ const VOICE := {"credits": 150, "floor": 40}
 const VOICES := ["Mira Toll", "Dovan Reik", "Essa Quill", "Baro Venn", "Lisle Durran", "Jory Halde", "Nell Arvo", "Pash Orrin"]
 
 ## Outreach to an unclaimed world.
-const OUTREACH := {"name": "Beam the word", "credits": 50, "rep": 15, "cd": 12.0, "cap": 60,
+const OUTREACH := {"name": "Broadcast", "credits": 50, "rep": 15, "cd": 12.0, "cap": 60,
 	"chime": "We point the holonet at them: what life looks like under the Republic. If they like what they see, they'll open the gates."}
 const SYMPATHETIC := 30     # an unclaimed world this keen joins in half the time
 
@@ -93,11 +93,11 @@ static func action_problem(pid: String, id: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	var t: Dictionary = ACTIONS[id]
 	if p.owner != Game.REPUBLIC:
-		return "Only worlds under your command"
+		return "Your own worlds only"
 	if wait(p, id) > 0.0:
 		return "Again in %s" % Game.duration_text(wait(p, id))
 	if t.get("ship", false) and Game.republic_ships_at(pid).is_empty():
-		return "Needs one of your ships in orbit"
+		return "Needs: a ship in orbit"
 	if int(Game.credits[Game.REPUBLIC]) < Game.econ.price(int(t.credits), p) or Game.econ.supplies() < int(t.supplies):
 		return "Not enough credits or supplies"
 	return ""
@@ -111,7 +111,7 @@ static func act(pid: String, id: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	var t: Dictionary = ACTIONS[id]
 	if not Game.econ.spend(Game.econ.price(int(t.credits), p), int(t.supplies)):
-		return "Not enough credits or supplies."
+		return "Not enough credits or supplies"
 	_cool(p, id, float(t.cd))
 	var gain := int(t.rep)
 	var line: String = t.done % p.name
@@ -119,10 +119,10 @@ static func act(pid: String, id: String) -> String:
 		var roll := randf()
 		if roll < 0.2:
 			gain = -2
-			line += " Someone throws a ration bar at you. Not everyone's convinced."
+			line += " Reaction: hostile."
 		elif roll > 0.8:
 			gain = 12
-			line += " A crowd gathers and cheers. Word spreads fast."
+			line += " Reaction: cheering crowd."
 	if t.has("calm"):
 		p.calm_until = maxf(float(p.get("calm_until", 0.0)), Game._now() + float(t.calm) * 3600.0)
 	Game.econ.add_rep(p, gain, t.name)
@@ -154,11 +154,11 @@ static func campaign_problem(pid: String, id: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	var c: Dictionary = CAMPAIGNS[id]
 	if p.owner != Game.REPUBLIC:
-		return "Only worlds under your command"
+		return "Your own worlds only"
 	if not campaign_of(p).is_empty():
-		return "A campaign is already running here"
+		return "Campaign already running"
 	if running().size() >= slots():
-		return "Chime is running %d already (his limit)" % slots()
+		return "Campaigns running: %d (max)" % slots()
 	if int(Game.credits[Game.REPUBLIC]) < Game.econ.price(int(c.credits), p):
 		return "Not enough credits"
 	return ""
@@ -177,7 +177,7 @@ static func start_campaign(pid: String, id: String) -> String:
 	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
-	return "%s starts on %s. It runs for %s." % [c.name, p.name, Game.duration_text(float(c.hours) * 3600.0)]
+	return "Campaign started: %s, %s. Time: %s." % [c.name, p.name, Game.duration_text(float(c.hours) * 3600.0)]
 
 
 ## A campaign's running effects (economy.gd asks).
@@ -220,7 +220,7 @@ static func tick(now: float, paused: bool) -> void:
 				Game.econ.add_rep(p, int(c.left), String(info.name))
 				c.got = int(c.get("got", 0)) + int(c.left)
 			p.erase("campaign")
-			Game._log("%s on %s has wrapped up: reputation +%d (%s)." % [info.name, p.name, int(c.got), Game.econ.rep_name(p)],
+			Game._log("Campaign finished: %s, %s. Reputation: +%d (%s)." % [info.name, p.name, int(c.got), Game.econ.rep_name(p)],
 				"campaign_done", {"who": WHO, "name": info.name, "planet": p.name, "pid": pid})
 			Game.changed.emit()
 
@@ -245,11 +245,11 @@ static func voice_name(pid: String) -> String:
 static func voice_problem(pid: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	if p.owner != Game.REPUBLIC:
-		return "Only worlds under your command"
+		return "Your own worlds only"
 	if p.get("voice", false):
-		return "Already speaks for you"
+		return "Already hired"
 	if Game.econ.rep(p) < -20:
-		return "Nobody here will speak for us yet (needs Uneasy or better)"
+		return "Needs: Uneasy or better"
 	if int(Game.credits[Game.REPUBLIC]) < int(VOICE.credits):
 		return "Not enough credits"
 	return ""
@@ -267,7 +267,7 @@ static func hire_voice(pid: String) -> String:
 	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
-	return "%s will speak for the Republic on %s. Its mood will settle at Friendly from now on." % [voice_name(pid), p.name]
+	return "Local voice hired: %s, %s. Resting mood: Friendly." % [voice_name(pid), p.name]
 
 
 # ================================================================ outreach
@@ -284,7 +284,7 @@ static func outreach_problem(pid: String) -> String:
 	if wait(p, "outreach") > 0.0:
 		return "Again in %s" % Game.duration_text(wait(p, "outreach"))
 	if Game.econ.rep(p) >= int(OUTREACH.cap):
-		return "They've heard all we can tell them: go and claim it"
+		return "Opinion at maximum. Ready to claim."
 	if int(Game.credits[Game.REPUBLIC]) < int(OUTREACH.credits):
 		return "Not enough credits"
 	return ""
@@ -304,9 +304,9 @@ static func outreach(pid: String) -> String:
 	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
-	var out := "The holonet reaches %s: opinion of the Republic %+d (%s)." % [p.name, gain, Game.econ.rep_name(p)]
+	var out := "Broadcast to %s. Opinion: %+d (%s)." % [p.name, gain, Game.econ.rep_name(p)]
 	if sympathetic(p) and not was:
-		out += " They're sympathetic now: claim it in half the time, and they'll stay friendly."
+		out += " Sympathetic: half the claim time."
 	return out
 
 
@@ -327,16 +327,16 @@ static func effects(p: Dictionary) -> Array:
 	var unrest := "None"
 	var ucol := UITheme.MUTED
 	if calm(p):
-		unrest = "Calm for now (Chime's work)"
+		unrest = "None (Chime's campaign)"
 	elif r <= -50:
-		unrest = "Sabotage, and rebels may hire droids"
+		unrest = "Sabotage, rebel attacks"
 		ucol = UITheme.ACCENT
 	elif r <= -20:
 		unrest = "Sabotage and protests"
 		ucol = UITheme.GOLD
 	out.append(["Unrest", unrest, ucol])
 	if r >= 60:
-		out.append(["Gifts", "Merchants sometimes send credits", Color("6fd07a")])
+		out.append(["Gifts", "Credits from merchants", Color("6fd07a")])
 	return out
 
 

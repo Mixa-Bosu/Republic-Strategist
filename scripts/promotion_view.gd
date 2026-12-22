@@ -106,7 +106,7 @@ func _show(t: Dictionary, was: String) -> void:
 	before.rank = was
 	got.append_array(Bodygroups.gained(Bodygroups.of(before), Bodygroups.of(t)))
 	if not got.is_empty():
-		words.add_child(UITheme.label("He gets %s." % Bodygroups.list_words(got), 16, UITheme.TEXT))
+		words.add_child(UITheme.label("Unlocked: %s" % Bodygroups.list_words(got), 16, UITheme.TEXT))
 	var badges := HBoxContainer.new()
 	badges.add_theme_constant_override("separation", 10)
 	badges.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -149,9 +149,9 @@ func _show(t: Dictionary, was: String) -> void:
 	var left := UITheme.label("%d of %d" % [_of - _men.size() + 1, _of] if _of > 1 else "", 15, UITheme.MUTED)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(left)
-	var later := UITheme.button("Decide later", _later)
+	var later := UITheme.button("Later", _later)
 	later.focus_mode = Control.FOCUS_NONE
-	later.set_meta("help", "Pick it whenever you like on his Perks tab in the Armoury.")
+	later.set_meta("help", "Or later: Armoury, Perks tab")
 	foot.add_child(later)
 	show()
 	move_to_front()
