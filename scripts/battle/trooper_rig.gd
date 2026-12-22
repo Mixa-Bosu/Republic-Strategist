@@ -703,8 +703,8 @@ func _run_player(delta: float) -> void:
 
 ## Ground battles: a death from the pack instead of a stiff topple.
 ## Returns false if this rig has no locomotion clips.
-## way: which of DEATHS ("" = any).
-func play_death(way := "") -> bool:
+## way: which of DEATHS ("" = any); from: how far into it he starts (seconds).
+func play_death(way := "", from := 0.0, pace := 1.0) -> bool:
 	if _player == null or anim_set != "loco":
 		return false
 	_dying = true
@@ -714,7 +714,9 @@ func play_death(way := "") -> bool:
 		body.aim_at = null
 		body.look_at = null
 	if way != "" and _player.has_animation(way):
-		_player.play(way, 0.1)
+		_player.play(way, 0.1, pace)
+		if from > 0.0:
+			_player.seek(from)
 		if _gun:
 			_gun.visible = false
 		return true

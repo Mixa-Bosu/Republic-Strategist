@@ -41,6 +41,10 @@ func _draw() -> void:
 	var hover: Dictionary = battle.unit_at(battle.hover_cell)
 	if not aiming:
 		_dark()
+		if battle.cut_at > 0 and battle.mode == "move":
+			var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
+			if not battle.view.camera.is_position_behind(at):
+				_text(battle.view.camera.unproject_position(at) + Vector2(0, 34), "The sword can reach him here", 14, UITheme.ACCENT)
 	for u in battle.units:
 		if int(u.hp) <= 0:
 			if u.has("down"):
@@ -129,6 +133,8 @@ func _words(u: Dictionary, over: bool) -> Array:
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
 		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)] + ("  Sees %d" % int(battle.sight.reach(u)) if battle.sight != null and not foe else ""), 12, UITheme.MUTED])
 		if foe and u.has("kind"):
+			if u.has("holds"):
+				out.append(["Holds the door", 12, UITheme.MUTED])
 			for line in String(DroidKinds.KINDS[u.kind].tip).trim_suffix(".").split(". "):
 				out.append([line, 12, UITheme.MUTED])
 	elif u.get("vip", false) or u.get("thing", false):

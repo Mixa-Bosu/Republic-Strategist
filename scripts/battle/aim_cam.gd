@@ -13,6 +13,9 @@ extends Node
 ##                          the shot goes off from the aim view; a kill cuts to
 ##                          the droid in slow motion. Returns the extra seconds
 ##                          the action takes.
+##   duel(u, who, land, secs, killed)
+##                          close combat (v0.99): in beside the two of them
+##                          until it is over
 ##   skip()                 a click or a key ends the kill shot at once
 ##   pick(screen)           the unit under the mouse while the camera is down here
 ##
@@ -25,7 +28,7 @@ extends Node
 ## is tested too (a blocked way becomes a hard cut). If no spot passes, the
 ## tactical camera simply stays where it is.
 
-enum { OFF, IN, HOLD, SHOT, KILL, OUT }
+enum { OFF, IN, HOLD, SHOT, KILL, OUT, DUEL }
 
 const FOV_TACTICAL := 45.0
 const FOV_AIM := 47.0
@@ -55,6 +58,15 @@ const KILL_SPOTS := [
 	[32.0, 2.9, 1.9], [-32.0, 2.9, 1.9], [80.0, 3.3, 1.6], [-80.0, 3.3, 1.6],
 	[40.0, 3.4, 2.6], [-40.0, 3.4, 2.6], [120.0, 3.3, 1.7], [-120.0, 3.3, 1.7],
 ]
+## Beside two men at close quarters: [degrees off the line between them, metres
+## out from the middle, height]. Across them first, then more from behind one.
+const DUEL_SPOTS := [
+	[90.0, 3.1, 1.35], [-90.0, 3.1, 1.35], [65.0, 3.2, 1.45], [-65.0, 3.2, 1.45], [115.0, 3.2, 1.45], [-115.0, 3.2, 1.45],
+	[90.0, 2.5, 1.7], [-90.0, 2.5, 1.7], [45.0, 3.2, 1.8], [-45.0, 3.2, 1.8], [135.0, 3.2, 1.8], [-135.0, 3.2, 1.8],
+	[84.0, 3.4, 2.3], [-84.0, 3.4, 2.3], [84.0, 2.8, 2.7], [-84.0, 2.8, 2.7], [90.0, 2.2, 3.4], [-90.0, 2.2, 3.4],
+]
+const DUEL_AT := Vector2(0.5, 0.46)
+const DUEL_IN := 0.32
 ## The kill shot's clock, in game seconds either side of the moment the droid
 ## is hit (death_at): the cut to the droid, slow motion until just after the
 ## hit, back up to full speed, then home.
@@ -87,6 +99,9 @@ var _clock := 0.0              # real seconds in this state
 var _g := 0.0                  # game seconds since the trigger was pulled
 var _death := 0.0              # when the droid is hit, on that clock
 var _cut_done := false
+var _ends := 0.0               # a duel: when the camera goes home
+var _mortal := false           # ... and whether somebody dies of it
+var _bare: Array = []          # ... and whose tags and rings are away until then
 var _kill_pose := {}           # where the kill shot looks from
 var _kill_drift := Vector3.ZERO
 var _turn := {}                # the shooter turning to face: {node, from, to, t}
@@ -106,7 +121,7 @@ func active() -> bool:
 
 ## Is a shot playing (nothing may take the camera away meanwhile)?
 func playing() -> bool:
-	return _state in [SHOT, KILL]
+	return _state in [SHOT, KILL, DUEL]
 
 
 func cinematic() -> bool:
@@ -115,7 +130,7 @@ func cinematic() -> bool:
 
 ## A new field: forget everything.
 func reset() -> void:
-	if _state == KILL:
+	if _state in [KILL, DUEL]:
 		Engine.time_scale = 1.0
 	_state = OFF
 	_u = {}
@@ -126,10 +141,11 @@ func reset() -> void:
 	_boxed = false
 	_turn = {}
 	_hid = {}
+	_bare = []
 
 
 func _exit_tree() -> void:
-	if _state == KILL:
+	if _state in [KILL, DUEL]:
 		Engine.time_scale = 1.0
 
 
@@ -244,6 +260,10 @@ func _hide_label(v: Dictionary) -> void:
 
 
 func _show_label() -> void:
+	for b in _bare:
+		if is_instance_valid(b[1]) and not b[0].get("fallen", false):
+			(b[1] as Node3D).visible = true
+	_bare = []
 	if not _hid.is_empty() and is_instance_valid(_hid.label) and not _hid.get("fallen", false):
 		(_hid.label as Node3D).visible = true
 	_hid = {}
@@ -269,9 +289,82 @@ func fired(u: Dictionary, target: Dictionary, killed: bool, death_at: float) -> 
 	return 0.0
 
 
+## In close: across the two of them from where he will stand when it lands.
+## land: when that is; secs: when it is all over (game seconds from now). False
+## if there is no clear spot: the tactical camera stays where it is.
+func duel(u: Dictionary, who: Dictionary, a: Vector3, land: float, secs: float, killed: bool) -> bool:
+	if _state != OFF or not kill_shots or view.landing():
+		return false
+	_grid = view._grid
+	var b: Vector3 = view.v_of(who).position
+	var line := (a - b) * Vector3(1, 0, 1)
+	if line.length() < 0.05:
+		return false
+	line = line.normalized()
+	var mid := (a + b) * 0.5
+	# (A killing blow comes out of the air: a little more room for that.)
+	var wide := 1.22 if killed else 1.0
+	var look := mid + Vector3(0.0, 1.05 if killed else 0.95, 0.0)
+	var skip_ := {u.t.uid: true, who.t.uid: true}
+	# (The side the tactical camera is on already, if it is as good as the other.)
+	var here := (view.camera.global_position - mid).dot(line.rotated(Vector3.UP, PI * 0.5)) >= 0.0
+	for s: Array in DUEL_SPOTS:
+		var ang := deg_to_rad(float(s[0])) * (1.0 if here else -1.0)
+		var out := line.rotated(Vector3.UP, ang)
+		var pos: Vector3 = mid + out * float(s[1]) * wide + Vector3(0.0, float(s[2]), 0.0)
+		if not _spot_ok(pos, look, look, skip_) or not _sees(pos, look, true):
+			continue
+		var side := out.cross(Vector3.UP) * (-1.0 if ang > 0.0 else 1.0)
+		_kill_drift = side * 0.35
+		if blocked(pos + _kill_drift, LENS, skip_):
+			_kill_drift = Vector3.ZERO
+		_from = _now()
+		_to = _pose(pos, look, FOV_KILL, DUEL_AT)
+		_bend = (_from.pos as Vector3).lerp(pos, 0.5) + Vector3.UP * 0.6
+		_round = {}
+		_t = 0.0
+		_dur = DUEL_IN
+		_g = 0.0
+		_clock = 0.0
+		_death = land
+		_ends = secs
+		_mortal = killed
+		_state = DUEL
+		for one in [u, who]:
+			var v: Dictionary = view._units[one.t.uid]
+			for n in [v.label, v.ring]:
+				if is_instance_valid(n) and (n as Node3D).visible:
+					(n as Node3D).visible = false
+					_bare.append([v, n])
+		return true
+	return false
+
+
+func _duel_step(real: float) -> void:
+	if _t < _dur:
+		_move(real)
+	else:
+		var p := _to.duplicate()
+		p.pos = (p.pos as Vector3) + _kill_drift * TrooperRig.ease(_clock, _dur, _dur + 2.4)
+		p.quat = _looking(p.pos as Vector3, p.look as Vector3, FOV_KILL, DUEL_AT)
+		_put(_alive(p, _clock, 0.5))
+	# Slow for a moment as it lands, longer if it is the last of him.
+	var at := _g - _death
+	var slow := KILL_SLOW if _mortal else 0.55
+	if at < -0.16 or at > KILL_FULL:
+		Engine.time_scale = 1.0
+	elif at < 0.06:
+		Engine.time_scale = slow
+	else:
+		Engine.time_scale = lerpf(slow, 1.0, TrooperRig.ease(at, 0.06, KILL_FULL))
+	if _g >= _ends:
+		Engine.time_scale = 1.0
+		_spent()
+
+
 ## A click or a key during the kill shot: straight home.
 func skip() -> void:
-	if _state != KILL:
+	if not _state in [KILL, DUEL]:
 		return
 	Engine.time_scale = 1.0
 	_spent()
@@ -311,6 +404,9 @@ func _process(delta: float) -> void:
 		KILL:
 			_g += delta
 			_kill_step(real)
+		DUEL:
+			_g += delta
+			_duel_step(real)
 		OUT:
 			_to = _tactical()
 			_move(real)

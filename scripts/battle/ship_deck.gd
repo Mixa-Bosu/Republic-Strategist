@@ -109,7 +109,7 @@ static func plan(size: String, rng: RandomNumberGenerator) -> Dictionary:
 				d.pieces.append({"name": "Hall_Door_End", "mi": mi, "mj": 1, "rot": -90})
 				grid[x0 + 3][4] = WALL
 				grid[x0 + 3][6] = WALL
-				d.doors.append({"cell": Vector2i(x0 + 3, 5), "out": Vector2i(1, 0), "open": false})
+				d.doors.append({"cell": Vector2i(x0 + 3, 5), "out": Vector2i(1, 0), "open": false, "bulkhead": true})
 			"t", "x":
 				var sides := [-1 if flip else 1]
 				if parts[0] == "x":
@@ -156,7 +156,7 @@ static func plan(size: String, rng: RandomNumberGenerator) -> Dictionary:
 				grid[x][y] = FLOOR
 				bridge.append(Vector2i(x, y))
 	d.pieces.append({"name": "Room_Big_Round", "mi": bi, "mj": 1, "rot": -90})
-	d.doors.append({"cell": Vector2i(bx - 1, 5), "out": Vector2i(-1, 0), "open": false})
+	d.doors.append({"cell": Vector2i(bx - 1, 5), "out": Vector2i(-1, 0), "open": false, "bridge": true})
 	d.rooms.append({"kind": "bridge", "cells": bridge, "door": Vector2i(bx - 1, 5), "name": ROOM_NAMES.bridge})
 	d.poi["helm"] = Vector2i(bx + 9, 5)
 	d.leader = Vector2i(bx + 8, 5)

@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.99 (Dec 22): Boarding: gentler at first, nastier later
+Casper, after a playthrough: "First boarding mission is also a bit too hard", "one B2 battle droid as well please", "The overseer in the boarding mission lets change to a tactical droid", "if we finish a mission while people are bleeding out, they live". On v0.97: "lets keep in mind some missions the enemy might already know youre there". And B of his three ideas: tougher droids aboard ships.
+- **Your first boarding is much easier:** about five droids instead of eight, one B2, and all of them shaken up (-10 aim). The next two ships have smaller crews too, and every difficulty has its own share.
+- **A tactical droid commands every ship** that has no named admiral aboard. The made-up captains and overseers are gone, also in old saves.
+- **Whoever is still bleeding when a fight ends lives,** won, lost or fallen back. Only a man whose three turns ran out is gone. The result of a boarding counts them now, too.
+- **Some droids know you're coming.** Always when it's their attack, when you hold the landing zone, under their ships, or where they beat you before; now and then before you strike at cannons, a general or a garrison. The landing screen says so. Nobody is off guard there, and they come for you.
+- **The droideka in the doorway** (from your third ship on): it stands in the last door before the bridge behind a thicker shield and never leaves it. A detonator, a shot from the next tile or the security station gets past it. Shoot the shield down and it rolls back one door.
+- **The commando with a vibrosword:** no blaster, a humming blade. It waits out of sight until someone is close enough, then runs in and cuts him, cover or not. Pointing at a tile says whether it could reach your man there. A raised riot shield stops it.
+- **Close combat with a camera of its own:** the camera goes in beside the two of them. Clones duck, parry, block and double over, a killing blow is a leap in slow motion, and the blade leaves a trail of light. A clone who finishes a droid from the next tile aboard a ship puts his boot into it first.
+- **Fixed:** several groups noticing you at once wrote "Spotted us" on top of each other.
+- For other code: `battle.droid_down(by, droid, delay, how)` tells you when a clone has put a droid down. `battle.aboard` (`DeckDroids`) has the rules, `view.close` (`CloseFx`) the moves, `AimCam.duel()` the camera, `BladeRig` the swordsman (clips: `tools/bake_anims.gd -- blade`, sounds: `tools/blade_sfx.py`). `Game.prize_strength(d)` and `prize_crew(d)` say how many are aboard. `Mission.expected(pid)` says why they know, or "".
+- Checked: 60 first boardings with the four men of the rescue team, played by the computer: all won with 0.7 men down (before: 18 of 30, 2.5 down). Boardings won, lost and broken off with men bleeding. 132 auto-played missions with the droids knowing and 132 without: 127 and 126 won, with about as many men down. Whole boardings with all their pictures on every size of deck, without errors.
+- Casper's eye: whether the first boarding feels right, how strong the droideka's shield is, and the sword fights.
+
 ## v0.98 (Dec 22): Threats on an open channel
 Casper, on droid admirals calling before a space battle: "Yeah that sounds good", "Say they sent it on an open channel".
 - **The droid admirals call you before the shooting starts:** Abacus over Geonosis, Cinder over Mustafar, and Ledger, who is sent out wherever they have lost an admiral. The tactical droid stands over his disc as a blue hologram and threatens your whole fleet.

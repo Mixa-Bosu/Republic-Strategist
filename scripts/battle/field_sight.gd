@@ -12,6 +12,8 @@ extends RefCounted
 ## them or heard them (known, foes, hunt). Until then they go by the mission,
 ## their last word of you, or search the field.
 ## Some of the groups on guard walk a beat between the posts (plan_beats, walk).
+## On some missions they knew you were coming (Mission.known): nobody is caught
+## off guard, and only what guards the target itself stays at its post.
 
 const REP := "republic"
 const CIS := "cis"
@@ -421,6 +423,9 @@ func moved_unseen(u: Dictionary) -> void:
 ## one of them walks, with five two.
 func plan_beats() -> void:
 	beats.clear()
+	if b.mission.known != "":
+		tell_all()        # (they saw you land: they know where to start looking)
+		return
 	if not b.mission.guards:
 		return
 	var groups := {}

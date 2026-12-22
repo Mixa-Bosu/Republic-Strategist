@@ -638,6 +638,12 @@ func _next_battle_text(pid: String) -> void:
 	var title := String(job.title)
 	_prompt_text.text = "%s at %s: %s\n%s\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name,
 		title.left(1).to_lower() + title.substr(1), job.brief, rep, foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	# Do they know? (v0.99)
+	var known := Mission.expected(pid)
+	if known != "":
+		_prompt_text.text += "\nThey know we're coming: %s." % known
+	elif GS.hostile(Game.planets[pid].owner):
+		_prompt_text.text += "\nThey don't know we're coming."
 	# Who holds the sky decides who gets fire support down there (part 5).
 	if String(sky.line) != "":
 		_prompt_text.text += "\n" + String(sky.line)

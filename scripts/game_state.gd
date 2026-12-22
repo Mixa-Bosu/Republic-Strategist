@@ -2875,6 +2875,7 @@ func load_data(data) -> bool:
 	kamino = data.get("kamino", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
+	_sync_prizes()
 	Prologue.second_team()
 	ChipStory.sync()
 	Regiments.sync()
@@ -4634,8 +4635,12 @@ const PRIZE_AUTO_ODDS := 0.6              # Hunker only boards on his own with o
 const PRIZE_NAMES := ["Iron Tithe", "Ledger of Ruin", "Quiet Dividend", "Ninth Collateral", "Lawful Seizure", "Compound Interest",
 	"Foreclosure", "Guild's Patience", "Cold Arithmetic", "Writ of Passage", "Margin Call", "Unpaid Debt", "Silent Partner",
 	"Hostile Tender", "Final Audit", "Bonded Cargo", "Open Account", "Sum of Parts", "Dead Reckoner", "Price of Peace"]
-const PRIZE_CAPTAINS := ["Captain Vel Sarrow", "Captain Dorn Kesh", "Overseer Lott Ruune", "Captain Brask Ulem",
-	"Commander Sev Tarkuul", "Captain Ini Vosk", "Overseer Gal Durr", "Captain Tamsin Okk"]
+## Your first boardings are easier (Casper, Dec 22: "First boarding mission is
+## also a bit too hard"): the share of her crew still working, by how many
+## ships you have taken so far, and by difficulty.
+const PRIZE_EASE := [0.55, 0.7, 0.85]
+const PRIZE_DIFF := {"acolyte": 0.8, "warrior": 0.9, "master": 1.0, "lord": 1.1}
+const PRIZE_GREEN := 2                    # ... and for this many she has one B2, and nothing nastier
 
 
 ## Can this kind of ship be boarded at all? Frigates and capital ships of the
@@ -4664,16 +4669,46 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 	var adm: Dictionary = Admirals.by_id(admiral)
 	if not adm.is_empty():
 		d.leader = {"name": String(adm.name), "droid": bool(adm.droid)}
-	elif randf() < 0.35:
-		d.leader = {"name": String(PRIZE_CAPTAINS[randi() % PRIZE_CAPTAINS.size()]), "droid": false}
 	else:
-		d.leader = {"name": "Tactical droid T%s-%02d" % [["X", "A", "J"][randi() % 3], randi_range(10, 99)], "droid": true}
+		d.leader = _tactical_droid()
 	if String(u.get("story", "")) != "":
 		SideStories.dress_prize(d)   # Hunker's Emberwake (v0.52)
 	if not p.has("derelicts"):
 		p.derelicts = []
 	p.derelicts.append(d)
 	return d
+
+
+## Whoever commands a ship with no named admiral aboard is a tactical droid
+## (Casper, Dec 22; before v0.99 some had a made-up captain or overseer).
+func _tactical_droid() -> Dictionary:
+	return {"name": "Tactical droid T%s-%02d" % [["X", "A", "J"][randi() % 3], randi_range(10, 99)], "droid": true}
+
+
+## Ships from an older save get theirs too.
+func _sync_prizes() -> void:
+	for d in derelicts():
+		if d.has("leader") and not d.leader.get("droid", true) and String(d.get("admiral", "")) == "" and not d.has("story"):
+			d.leader = _tactical_droid()
+
+
+## How many droids are left aboard, as a share of a full crew.
+func prize_strength(d: Dictionary) -> float:
+	var g := float(d.get("garrison", 1.0))
+	if d.get("test", false) or d.has("story"):
+		return g
+	var n := int(flags.get("boardings", 0))
+	return g * float(PRIZE_DIFF.get(difficulty, 1.0)) * (float(PRIZE_EASE[n]) if n < PRIZE_EASE.size() else 1.0)
+
+
+## ... and as a number: the bridge guard is always at its post.
+func prize_crew(d: Dictionary) -> float:
+	return (1.0 if prize_green(d) else 2.0) + (float(PRIZE_CREW[String(d.get("deck", "frigate"))]) - 2.0) * prize_strength(d)
+
+
+## Is this one of your first boardings?
+func prize_green(d: Dictionary) -> bool:
+	return d.get("green", false) or (not d.get("test", false) and not d.has("story") and int(flags.get("boardings", 0)) < PRIZE_GREEN)
 
 
 ## Ships adrift: over one world, or everywhere (soonest gone first).
@@ -4773,7 +4808,7 @@ func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
 		var role := String(t.get("role", "")).to_lower()
 		fast = fast or "recon" in role or "barc" in role or "arf" in role
 		tech = tech or "engineer" in role or "slicer" in role or "tech" in role or "comms" in role
-	var need: float = float(PRIZE_CREW[deck]) * float(d.get("garrison", 1.0))
+	var need: float = prize_crew(d)
 	# Fitted to the real fight (AI on both sides, 14 to 24 boardings a point):
 	# about 1 man to 2 droids is nearly safe, 2 to 5 is a coin toss, 1 to 3 is 1 in 4.
 	var ratio: float = power / maxf(1.0, need)
@@ -4955,8 +4990,11 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 		_killed(t, "ship:the " + String(d.name))
 	if a.has("squads"):
 		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
-	if hurt > 0 or not dead.is_empty():
-		lines.append("%d wounded%s." % [hurt, ", %d killed" % dead.size() if not dead.is_empty() else ""])
+	# (Whoever bled on her deck has been seen to already: battle.gd's _bleed_resolve.)
+	hurt += int(res.get("hurt", 0))
+	var lost := dead.size() + int(res.get("dead", 0))
+	if hurt > 0 or lost > 0:
+		lines.append("%d wounded%s." % [hurt, ", %d killed" % lost if lost > 0 else ""])
 	# ---- their leader
 	var who := String(res.get("leader", "aboard"))
 	var has_leader: bool = d.has("leader") and not d.get("leader_gone", false)
@@ -4982,6 +5020,8 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 		_leader_slips(d, "in an escape pod")
 	# ---- the ship
 	if taken:
+		if not res.get("dice", false):
+			flags["boardings"] = int(flags.get("boardings", 0)) + 1
 		var cr := int(PRIZE_CREDITS * float(d.size)) + PRIZE_LOOT * int(res.get("loot", 0))
 		var sup := int(PRIZE_SUPPLIES * float(d.size))
 		credits[REPUBLIC] += cr
@@ -5019,7 +5059,7 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 	else:
 		d.tried = int(d.get("tried", 0)) + 1
 		# What the party shot up stays shot up for the next try.
-		d.garrison = maxf(0.4, float(d.get("garrison", 1.0)) * (0.5 + 0.5 * clampf(float(res.get("left", 1.0)), 0.0, 1.0)))
+		d.garrison = maxf(0.25, float(d.get("garrison", 1.0)) * (0.5 + 0.5 * clampf(float(res.get("left", 1.0)), 0.0, 1.0)))
 		lines.append("The %s is still theirs. She drifts for another %s." % [title, duration_text(prize_left(d))])
 		var told2 := "The boarding of the %s over %s failed.%s" % [title, pname, " The party fell back to the gunship." if res.get("withdrew", false) else ""]
 		if res.get("by_hunker", false):

@@ -63,6 +63,14 @@ const COOK := {
 const OFFICER := {
 	"stand": ["hub:standing", true], "shake": ["gest:shake", false], "forward": ["gest:hands_forward", false],
 }
+## A commando droid with a vibrosword (the boarding fights'), beside the clips it
+## has already. Run: ... -s res://tools/bake_anims.gd -- blade
+const BLADE := {
+	"idle": ["melee:idle", true], "run": ["melee:run", true], "walk": ["melee:walk", true],
+	"swing": ["melee:swing", false], "chop": ["melee:chop", false], "backhand": ["melee:backhand", false],
+	"leap": ["melee:leap", false], "block": ["melee:block", false], "cry": ["melee:battlecry", false],
+	"react_left": ["melee:react_left", false], "react_right": ["melee:react_right", false], "react_gut": ["melee:react_gut", false],
+}
 const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
 const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
 const FPS := 30.0
@@ -80,6 +88,8 @@ func _init() -> void:
 		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_cook.res", COOK)
 	if only.is_empty() or only.has("officer"):
 		_bake_droid("res://assets/models/droid_tactical.glb", "res://assets/anims/droid_officer.res", OFFICER)
+	if only.is_empty() or only.has("blade"):
+		_bake_droid("res://assets/models/droid_commando.glb", "res://assets/anims/droid_blade.res", BLADE)
 	quit()
 
 

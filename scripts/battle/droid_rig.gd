@@ -30,6 +30,7 @@ const RIGGED := {
 	# The new droids (Dec 22): on the B1's bones, with their own paint.
 	"tactical": {"model": "res://assets/models/droid_tactical.glb", "anims": "res://assets/anims/droid_tactical.res", "height": 1.95, "own_paint": true, "gun": true},
 	"commando": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true, "gun": true},
+	"blade": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true},
 	"droideka": {"model": "res://assets/models/droid_droideka.glb", "anims": "res://assets/anims/droid_droideka.res", "height": 1.71, "own_paint": true},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
@@ -113,8 +114,8 @@ static func variant_for(t: Dictionary, world: String, planet: String = "") -> St
 	return ""
 
 
-## What a droid unit is: "b2" for super battle droids, "commando", "droideka"
-## or "tactical" (see DroidKinds), else "b1". Their generals are tactical droids.
+## What a droid unit is: "b2" for super battle droids, "commando", "blade" (one
+## with a vibrosword), "droideka" or "tactical" (see DroidKinds), else "b1". Their generals are tactical droids.
 static func kind_for(t: Dictionary) -> String:
 	if String(t.get("model", "")) != "":
 		return String(t.model)
@@ -124,7 +125,7 @@ static func kind_for(t: Dictionary) -> String:
 
 
 static func create(commander: bool, hutt: bool = false, pirate: bool = false, droid_kind: String = "b1", variant: String = "") -> DroidRig:
-	var d: DroidRig = DroidekaRig.new() if droid_kind == "droideka" else DroidRig.new()
+	var d: DroidRig = DroidekaRig.new() if droid_kind == "droideka" else (BladeRig.new() if droid_kind == "blade" else DroidRig.new())
 	if not d._build_rigged(droid_kind, commander, variant):
 		if not d._build_model(commander):
 			d._build(commander)

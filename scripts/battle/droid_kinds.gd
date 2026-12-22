@@ -9,12 +9,15 @@ extends RefCounted
 ##   shot down; it is off while it rolls. A blast, or a shot from the next
 ##   tile, goes through it. Left alone for a turn, it is whole again.
 ## Tactical droid: droids near it shoot better for as long as it stands.
+## Commando with a vibrosword: aboard ships only (DeckDroids).
 
 const KINDS := {
 	"commando": {"name": "Commando BX-%02d", "one": "commando droid", "rank": "corporal", "hp": 4, "aim": 5, "move": 6, "dmg": 2, "label": "BX",
 		"tip": "Fast. Hard to hit on overwatch."},
 	"droideka": {"name": "Droideka %02d", "one": "droideka", "rank": "corporal", "hp": 5, "aim": 0, "move": 8, "dmg": 3, "label": "DDK", "shield": 4,
 		"tip": "Its shield stops bolts. Detonators and point blank shots go through it."},
+	"blade": {"name": "Commando BX-%02d", "one": "commando droid with a vibrosword", "rank": "corporal", "hp": 5, "aim": 0, "move": 6, "dmg": 3, "label": "BX",
+		"tip": "Vibrosword. Runs at you and cuts. A riot shield stops it."},
 	"tactical": {"name": "Tactical droid T-%02d", "one": "tactical droid", "rank": "lieutenant", "hp": 6, "aim": 8, "move": 4, "dmg": 2, "label": "T",
 		"tip": "Droids near him shoot better."},
 }
@@ -52,6 +55,9 @@ static func arm(u: Dictionary) -> void:
 	if k.has("shield"):
 		u.bubble = int(k.shield)
 		u.bubble_max = int(k.shield)
+	if u.kind == "blade":
+		u.range = 1
+		u.unarmed = true         # (nothing to shoot with, and no overwatch)
 
 
 # ---------------------------------------------------------------- the shield
@@ -59,11 +65,12 @@ static func arm(u: Dictionary) -> void:
 ## How much of a bolt's damage a droideka's shield takes off it. near: fired
 ## from the next tile, inside the bubble.
 static func soak(u: Dictionary, dmg: int, near: bool) -> int:
+	if u.has("bubble_max") and dmg > 0:
+		u.bubble_hit = true      # (shot at while it is down counts too)
 	if near or not shielded(u):
 		return 0
 	var n := mini(int(u.bubble), dmg)
 	u.bubble = int(u.bubble) - n
-	u.bubble_hit = true
 	return n
 
 
@@ -86,7 +93,7 @@ static func armoured(u: Dictionary) -> bool:
 ## Its side's turn begins: a shield nobody has touched since last time is
 ## whole again.
 static func recharge(u: Dictionary) -> void:
-	if not u.has("bubble_max"):
+	if not u.has("bubble_max") or u.get("drained", false):
 		return
 	if not u.get("bubble_hit", false):
 		u.bubble = int(u.bubble_max)

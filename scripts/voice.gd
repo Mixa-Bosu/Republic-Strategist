@@ -89,7 +89,7 @@ static func of(t: Dictionary) -> String:
 		match DroidRig.kind_for(t):
 			"b2":
 				return "b2"
-			"tactical", "commando":
+			"tactical", "commando", "blade":
 				return "droid"
 			"droideka":
 				return "turret"

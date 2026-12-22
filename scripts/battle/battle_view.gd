@@ -52,6 +52,7 @@ var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the 
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
 var _grid: Array = []
 var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
+var close: CloseFx            # v0.99: a vibrosword's cuts, a boot into a droid
 var rules: Node               # v0.61: battle.gd, for what is cover and who can see whom
 var _tall_things := {}        # grid cell -> the rock, tree or slab standing on it (_cover has the low ones)
 var field: FieldProps         # what this world's cover is made of, and what stands beside the field (v0.78)
@@ -95,6 +96,7 @@ func _ready() -> void:
 	_fx = Node3D.new()
 	add_child(_fx)
 	fx = BattleFx.new()
+	close = CloseFx.new(self)
 	add_child(fx)
 	aim = AimCam.new()
 	aim.view = self
@@ -1557,6 +1559,17 @@ func _set_bubble(u: Dictionary, share: float) -> void:
 	rig.set_shield(0.0 if share <= 0.0 or int(u.hp) <= 0 or int(u.get("stunned", 0)) > 0 else lerpf(0.45, 1.0, share))
 
 
+## Somebody has cut its power: the bubble gives out.
+func shield_cut(u: Dictionary) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty():
+		return
+	_set_bubble(u, 0.0)
+	fx.crackle(hit_place(u), 12)
+	Sfx.play_at("droid_down", v.node, -4.0, 0.0, 1.4)
+	call_out(u, "Shield off")
+
+
 ## Who moves this unit's figure (v0.61), or null for a turret.
 func fighter(u: Dictionary) -> Fighter:
 	return _units.get(u.t.uid, {}).get("fighter")
@@ -1825,6 +1838,8 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 		out.gap = 0.12
 	elif u.side == Game.CIS:
 		out.gap = 0.14
+	out.boot = close.boot_time(u, target) if close.boots(u, target) and not stun else 0.0
+	out.lead += out.boot
 	var line := shot_line(u, target)
 	out.up = line.up
 	out.fly = clampf((line.from as Vector3).distance_to(line.to) / BOLT_SPEED, 0.03, 0.4)
@@ -1854,6 +1869,9 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	var tw := _tw()
 	if delay > 0.0:
 		tw.tween_interval(delay)
+	if plan.boot > 0.0:
+		tw.tween_callback(func(): close.boot(u, target))
+		tw.tween_interval(plan.boot)
 	tw.tween_callback(func():
 		if f != null:
 			f.aim(target)
@@ -1862,7 +1880,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			v.rig.state = TrooperRig.AIM
 		if tf != null:
 			tf.lean_out(u))
-	tw.tween_interval(plan.lead)
+	tw.tween_interval(plan.lead - plan.boot)
 	for i in plan.n:
 		tw.tween_callback(func():
 			if not is_instance_valid(v.rig) or not is_instance_valid(tv.node):
@@ -2412,6 +2430,8 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		return
 	if push == Vector3.ZERO:
 		push = -(v.node as Node3D).global_transform.basis.z * 1.6 + Vector3(0, 0.6, 0)
+	if v.rig is BladeRig:
+		(v.rig as BladeRig).drop(_fx, push, ground_height((v.node as Node3D).position.x, (v.node as Node3D).position.z))
 	# A droid comes to pieces, and the pieces stay on the field (v0.61).
 	if v.rig is DroidRig and (v.rig as DroidRig).body != null:
 		var things := []

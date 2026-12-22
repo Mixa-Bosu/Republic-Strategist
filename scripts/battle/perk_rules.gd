@@ -404,7 +404,7 @@ func shot_cost(u: Dictionary) -> int:
 
 ## One hit from something that isn't a shot, with what it does to the shield
 ## and the kill put down to whoever did it. An entry for BattleView._blown.
-func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true) -> Dictionary:
+func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast") -> Dictionary:
 	var was: bool = v.hp > 0
 	if b.sight != null:
 		b.sight.give_away(v)
@@ -412,6 +412,7 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true) -> Dictionary:
 	var got := hurt(v, dmg - soaked, blast)
 	if was and v.hp <= 0 and not u.is_empty() and v.side != u.side:
 		u.kills = int(u.get("kills", 0)) + 1
+		b.note_kill(u, v, how)
 	return {"u": v, "dmg": got, "soaked": soaked + int(v.warded), "killed": v.hp <= 0}
 
 
@@ -735,7 +736,7 @@ func use(u: Dictionary, id: String, what) -> float:
 			b._log_msg("%s has the whole lane covered: up to three shots." % who)
 			return fx.call_self(u, "Kill zone", float(what))
 		"baton":
-			var h := _hit(u, what, int(a.dmg))
+			var h := _hit(u, what, int(a.dmg), true, "melee")
 			b.heard(u, what.cell)
 			_stun(u, what)
 			b._log_msg("[color=#8fd0ff]%s brings the baton down on %s: %d damage%s[/color]" % [who, what.t.name, int(h.dmg), ", and it locks up." if what.hp > 0 else ". Scrap."])
@@ -935,7 +936,7 @@ func _bash(u: Dictionary, f: Dictionary, a: Dictionary) -> float:
 	if not path.is_empty():
 		f.cell = path[-1]
 		f.ow = {}
-	var h := _hit(u, f, int(a.dmg) * (2 if slam else 1))
+	var h := _hit(u, f, int(a.dmg) * (2 if slam else 1), true, "melee")
 	b.heard(u, f.cell)
 	b._log_msg("%s puts his shield into %s: %d damage%s." % [u.t.name, f.t.name, int(h.dmg), ", and it slams into something" if slam else ""])
 	return fx.bash(u, f, path, h)

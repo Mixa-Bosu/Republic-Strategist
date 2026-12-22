@@ -157,7 +157,7 @@ func _say(line: String) -> void:
 
 
 func _aboard(d: Dictionary) -> String:
-	var n := int(round(float(Game.PRIZE_CREW[String(d.deck)]) * float(d.get("garrison", 1.0))))
+	var n := int(round(Game.prize_crew(d)))
 	var s := "about %d droids aboard" % n
 	if d.has("leader") and not d.get("leader_gone", false):
 		s += "  ·  ★ %s" % String(d.leader.name)

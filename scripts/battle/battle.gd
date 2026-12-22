@@ -11,6 +11,11 @@ extends Control
 
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
 signal test_finished(winner: String)   # dev menu test battles: nothing is applied to the campaign
+## One of your clones has put a droid down (v0.99). delay: seconds from now
+## until you see it fall. how: "shot", "crit", "watch" (overwatch), "blast",
+## "melee" (a kick or a shield) or "turret" (a gun turret fell). Never in
+## auto-resolve; a kill by a turret of yours has nobody to speak of.
+signal droid_down(by: Dictionary, droid: Dictionary, delay: float, how: String)
 
 const FIELD_COLS := 14
 const FIELD_ROWS := 9
@@ -85,9 +90,11 @@ var ramps := {}                      # ramp tile -> the way up it (FieldMap)
 var decks := {}                      # tiles on top of a platform
 var _fixed := {}                     # tiles of the mission's own things: never cleared for a path
 var noticed_by := 0                  # guards in sight who would notice him on the tile you point at
+var cut_at := 0                      # swords in sight that could reach him there
 var rescued: Array = []              # troopers freed from a droid cell this battle
 var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var perks: BattlePerks               # what the class perks do in this fight
+var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
 var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 
@@ -110,6 +117,8 @@ func start(pid: String) -> void:
 	DroidKinds.call_up(pid)
 	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
 	_log_msg("Troops on the ground at %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
+	if mission.known != "":
+		_log_msg("[color=#ff8a6a]They know we're here:[/color] %s." % mission.known)
 	_orbit_setup(pid, "")
 	_defence_volley(pid)
 	_opening_barrage(pid)
@@ -324,6 +333,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_deck_reset()
 	units.clear()
 	perks = BattlePerks.new(self)
+	aboard = DeckDroids.new(self)
 	selected = {}
 	_log_lines.clear()
 	round_no = 1
@@ -350,6 +360,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	sight = null
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC)
+		if not relief.is_empty():
+			mission.known = "the fight was on before we landed"
+		elif test:
+			mission.known = Mission.KNOWN_BY.get(next_mission + ("" if mission.attacking else "_ours"), "")
+		else:
+			mission.known = Mission.expected(pid)
 	next_mission = ""
 	if mission != null and not relief.is_empty():
 		mission.info.merge(Beside.FIGHTS[relief.reg].get("own", {}), true)
@@ -385,6 +401,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		if sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
 			hud.lesson("The droids keep out of sight until one of your men spots them. Nobody can see into the dark ground. Scouts, spotters and snipers see furthest, so send them first.")
+		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
+			Game.flags["known_told"] = true
+			hud.lesson("They know you're here: %s. They're already coming for you, and nobody will be caught off guard. Find cover first." % mission.known)
 	show()
 	_landing_begin()
 	# XCOM-style: your first clone is already in command.
@@ -825,8 +844,8 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 			continue
 		var u := _make_unit(cis[i].t, cis[i].army, Game.CIS, at)
 		u.post = g
-		u.awake = not mission.guards
-		u.idle = mission.guards
+		u.awake = not mission.guards or mission.known != "" and (g > 0 or not mission.info.has("guard"))
+		u.idle = mission.guards and mission.known == ""
 		units.append(u)
 
 
@@ -1711,7 +1730,32 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		more = view.aim.fired(u, target, target.hp <= 0, view.shot_lands(u, target, delay))
 	if target.hp <= 0:
 		_droid_panic(target, more + delay + 1.5)
+		if _speaks(u, target):
+			droid_down.emit(u, target, view.shot_lands(u, target, delay), "turret" if target.get("turret", false) \
+				else ("melee" if view.close.boots(u, target) else ("watch" if reaction else ("crit" if crit else "shot"))))
 	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay, false, soaked)
+
+
+## Is this a kill one of your clones could say something about?
+func _speaks(by: Dictionary, fell: Dictionary) -> bool:
+	return animate and view != null and _bleeds(by) and fell.side != Game.REPUBLIC
+
+
+## Killed by something that isn't a shot (PerkRules._hit): it is told once
+## _do() knows how long the whole thing takes to watch.
+func note_kill(by: Dictionary, fell: Dictionary, how: String) -> void:
+	if not _speaks(by, fell):
+		return
+	if _felled.is_empty():
+		_tell_felled.call_deferred(2.0)
+	_felled.append([by, fell, "turret" if fell.get("turret", false) else how])
+
+
+func _tell_felled(t: float) -> void:
+	var all := _felled
+	_felled = []
+	for k in all:
+		droid_down.emit(k[0], k[1], maxf(0.3, t - 0.9), k[2])
 
 
 ## Medkit: +3 health (Field Stim: +3 more on the first, even past full health).
@@ -1744,12 +1788,15 @@ func heal(u: Dictionary, target: Dictionary) -> float:
 ## turns. A clone next to him (STABILISE_REACH) can Interact to stabilise
 ## him: he goes home wounded. If the timer runs out he dies, unless a medic
 ## is still standing and he has never been wounded before (the medic's
-## passive: wounded instead). A fight you win saves whoever is still
-## bleeding. A [C] (Cast "tag") never bleeds: he is only out cold. Auto-resolve, the tutorial and test battles kill nobody.
+## passive: wounded instead). Whoever is still bleeding when the fight ends
+## lives, however it ends (Casper, Dec 22: "if we finish a mission while
+## people are bleeding out, they live"). A [C] (Cast "tag") never bleeds: he is only out cold. Auto-resolve, the tutorial and test battles kill nobody.
 const BLEED_TURNS := 3
 const BLEED_PERKS := {"medic_prep": 1}   # a perk on anyone deployed gives the whole squad this many more turns
 const STABILISE_REACH := 1               # tiles, diagonals count
 var _guard_used := false                 # "Not on My Watch" saved someone on the field
+var _bled := {"hurt": 0, "dead": 0}      # what it came to in the end (for a boarding's result)
+var _felled: Array = []                  # droids put down by something that isn't a shot: [by, who, how]
 
 
 ## Can this one bleed out (one of yours, flesh and blood)?
@@ -1851,25 +1898,41 @@ func _stabilise(u: Dictionary, m: Dictionary) -> float:
 
 
 ## The fight is over: what bleeding out did, before the campaign's own rule
-## looks at who is not standing. Stabilised (or still bleeding on a field
-## you won): wounded. Bled out: gone. Still bleeding in a lost fight: the
-## campaign's rule decides, as it always did.
-func _bleed_resolve(winner: String, where: String) -> void:
+## looks at who is not standing. Stabilised, or still bleeding when it ended,
+## won or lost: wounded. Bled out: gone.
+func _bleed_resolve(where: String) -> void:
+	_bled = {"hurt": 0, "dead": 0}
 	if test or tutorial:
 		return
 	for u in units:
-		if not u.has("down") or u.t.get("ally", false) or u.t.get("captive", false) or u.t.get("hero", false):
+		if u.t.get("ally", false) or u.t.get("captive", false) or u.t.get("hero", false):
 			continue
-		var how := String(u.down.out)
-		if how == "" and (u.down.stable or winner == Game.REPUBLIC):
-			how = "wounded"
-		if how == "wounded":
+		# (The shot that ended it may have put him down: no time for u.down.)
+		if not u.has("down") and not (animate and u.hp <= 0 and _bleeds(u)):
+			continue
+		var how: String = String(u.down.out) if u.has("down") else ""
+		if how in ["", "wounded"]:
 			u.t.wounded = true
 			u.t.scarred = true
+			_bled.hurt += 1
 		elif how == "lifted":
 			u.t.erase("wounded")
 		elif how == "dead":
+			_bled.dead += 1
 			Game.bled_out(u.t, where)
+
+
+## It's over: nobody out there is bleeding any more.
+func _bleed_stops() -> void:
+	var some := false
+	for u in units:
+		if bleeding(u):
+			some = true
+			u.down.stable = true
+			if animate and view:
+				view.update_down(u)
+	if some:
+		_log_msg("[color=#7dff9a]The medics have everyone who was still bleeding. They'll live.[/color]")
 
 
 # ================================================================ interact (Casper, Dec 18)
@@ -1921,6 +1984,9 @@ func interactions(u: Dictionary) -> Array:
 					"desc": "He's hurt, but he can hold a blaster. He fights with you from your next turn."})
 			"poi":
 				var id := String(p.poi)
+				if id == "console" and not aboard.shielded().is_empty():
+					out.append({"kind": "poi", "i": i, "act": "drain", "label": "Cut the droideka's shield", "cost": 1, "ok": true,
+						"desc": "From the security console: no more power for its shield, for good. The console only does one of the two."})
 				var lbl: String = {"console": "Lock the escape pods", "helm": "Take the helm"}.get(id, "Crack the strongbox")
 				var dsc: String = {"console": "From the security console: their leader has to override the lock at the hatch before he can run.",
 					"helm": "Cut the droid control signal: every droid aboard drops."}.get(id, "Whatever's inside comes home with us.")
@@ -2300,6 +2366,8 @@ func ai_act(u: Dictionary) -> float:
 
 
 func _ai_once(u: Dictionary) -> float:
+	if aboard.leads(u):
+		return await aboard.act(u)
 	var goals := []
 	if mission != null:
 		var mt: float = await mission.act(u)
@@ -2792,6 +2860,8 @@ func _finish(winner: String) -> void:
 		_log_msg("[b]%s[/b]" % mission.last_word(winner))
 	else:
 		_log_msg("[b]%s[/b]" % ("Victory! The droids are scrap." if winner == Game.REPUBLIC else "We've lost this one, Commander."))
+	if not tutorial:
+		_bleed_stops()
 	var longer := 0.0
 	if animate and view and mission != null and winner == Game.REPUBLIC:
 		longer = view.pick_up()
@@ -2820,6 +2890,10 @@ func _finish(winner: String) -> void:
 			mission.pay(spoils)
 		_bring_home()
 	if mission != null and not test and relief.is_empty():
+		if winner == Game.CIS and mission.attacking:
+			Game.planets[planet_id].beat_us = true
+		else:
+			Game.planets[planet_id].erase("beat_us")
 		Mission.done_at(planet_id)
 	# Service records: every clone who fought gets this battle on his record.
 	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))
@@ -2834,7 +2908,7 @@ func _finish(winner: String) -> void:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
-	_bleed_resolve(winner, where)
+	_bleed_resolve(where)
 	# Medic perk "Not on My Watch": tell the campaign which armies it covers.
 	var guard := {}
 	for u in units:
@@ -2919,6 +2993,7 @@ const WAKE_SEE := 10.0        # ... or see them this far
 const FIELD_SEE := 8.0        # ... and on open ground, droids standing guard see them this far
 const SHOT_HEARD := 5.0       # ... and hear a shot fired or landing this near
 const SIGHT := 14.0           # how far your men make out droids aboard
+const GREEN_AIM := 10         # your first boardings: whatever crippled her shook her droids up too
 const LEADER_HP := {"frigate": 7, "capital": 9, "super": 11}
 const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "B2-%02d"]   # line droid, post officer, bridge guard (a B2 super battle droid)
 
@@ -2977,13 +3052,13 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 
 
 ## Dev menu: a boarding action with made-up clones. Nothing is kept.
-func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0) -> void:
+func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0, green := false) -> void:
 	tutorial = false
 	relief = {}
 	test = true
 	boarding = {}
 	reserves.clear()
-	var d := {"name": "Test Prize", "deck": size, "garrison": strength, "test": true,
+	var d := {"name": "Test Prize", "deck": size, "garrison": strength, "test": true, "green": green,
 		"leader": {"name": "Captain Vel Sarrow" if organic else "Tactical droid TX-88", "droid": not organic}}
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -2998,6 +3073,12 @@ func _prize_brief() -> void:
 		return
 	_log_msg("The gunship is down in her hangar. %s is on the bridge, wiping the computers: when that's done %s for the escape pods." % [
 		leader.t.name, "it will make" if leader.t.get("droid", false) else "they'll run"])
+	var line := aboard.warning()
+	if line != "":
+		_log_msg("[color=#ffd166]%s[/color]" % line)
+		if not Game.flags.get("deck_told", false) and not test:
+			Game.flags["deck_told"] = true
+			hud.lesson(line)
 	_log_msg("[color=#8796ab]Catch %s, or take the helm on the bridge to shut the droids down. The security station can lock the pods for a while.[/color]" % (
 		"it" if leader.t.get("droid", false) else "them"))
 	_refresh_ui()
@@ -3007,7 +3088,10 @@ func _prize_brief() -> void:
 ## Each entry is a pool entry with the tile it starts on.
 func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var out := []
-	var strength: float = clampf(float(d.get("garrison", 1.0)), 0.3, 1.5) * float(plan.get("crew", 1.0))
+	var strength: float = clampf(Game.prize_strength(d), 0.15, 1.5) * float(plan.get("crew", 1.0))
+	var green: bool = Game.prize_green(d)      # (one of your first: one B2 and no officers)
+	plan.green = green
+	var due := rng.randf()
 	var n := 0
 	for i in plan.posts.size():
 		var post: Dictionary = plan.posts[i]
@@ -3019,17 +3103,26 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 			cells[j] = tmp
 		var guard: bool = post.get("guard", false)
 		var want := float(post.n) * (1.0 if guard else strength)
-		var count := int(want) + (1 if rng.randf() < want - int(want) else 0)
+		if guard and green:
+			want = 1.0
+		var count := int(want)
+		if not guard:
+			# (What is left over goes to the next post, so the number aboard is
+			# the one Hunker gives, give or take one.)
+			due += want
+			count = mini(int(due), cells.size())
+			due -= count
 		for k in mini(count, cells.size()):
 			n += 1
 			var officer: bool = guard or (k == 0 and String(post.room) == "barracks")
 			var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
-			var dt := {"name": nm, "rank": "sergeant" if officer else "private", "role": "", "droid": true, "uid": -1 - n}
+			var dt := {"name": nm, "rank": "sergeant" if officer and not green else "private", "role": "", "droid": true, "uid": -1 - n}
 			if guard:
 				dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
 			elif not officer and n % int({"capital": 7, "super": 5}.get(String(plan.size), 1000)) == 0:
 				DroidKinds.become(dt, "commando")      # (the big ships carry a few, v0.85)
 			out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
+	DeckDroids.post(plan, d, rng, out)
 	# Nobody in command any more: he got away on an earlier try.
 	if not d.has("leader") or d.get("leader_gone", false):
 		return out
@@ -3058,7 +3151,7 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 		if at is Vector2i and (id in ["console", "helm"] or String(id).begins_with("loot")):
 			props.append({"kind": "poi", "poi": id, "cell": at, "used": false,
 				"name": {"console": "Security console", "helm": "The helm"}.get(id, "Strongbox")})
-	leader_wait = int(deck.get("wait", 2))
+	leader_wait = int(deck.get("wait", 2)) + (1 if deck.get("green", false) or cis.any(func(e): return e.has("holds")) else 0)      # (he counts on that door)
 	for p in rep:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
@@ -3080,22 +3173,27 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 		var u := _make_unit(e.t, -1, Game.CIS, e.cell)
 		u.post = int(e.get("post", -1))
 		u.awake = false
+		if e.has("holds"):
+			DeckDroids.settle_in(u, e.holds)
 		if e.get("guard", false):
 			u.guard = true
-			u.hp += 2
-			u.max_hp = u.hp
-			u.aim += 5
+			if not deck.get("green", false):
+				u.hp += 2
+				u.max_hp = u.hp
+				u.aim += 5
 		if not e.get("leader", false):
 			_droids_start += 1
 		if e.get("leader", false):
-			u.hp = int(LEADER_HP.get(String(deck.size), 7))
+			u.hp = int(LEADER_HP.get(String(deck.size), 7)) - (2 if deck.get("green", false) else 0)
 			u.max_hp = u.hp
 			u.move = 3
-			u.aim = 60
+			u.aim = 50 if deck.get("green", false) else 60
 			u.label = "★"
 			u.color = Color("ffd166")
 			leader = u
 			leader_state = "wipe"
+		if deck.get("green", false):
+			u.aim -= GREEN_AIM
 		units.append(u)
 
 
@@ -3172,13 +3270,17 @@ func notices(d: Dictionary, m: Dictionary, at: Vector2i) -> bool:
 		or int(_walk_field([at]).get(d.cell, 999)) <= WAKE_HEAR
 
 
+var _spotted_at := -10000
+
 func _wake_post(u: Dictionary) -> void:
 	if u.side != Game.CIS or u.get("awake", false):
 		return
 	u.awake = true
 	u.idle = false
 	_bark(u, "spot", 1.0, 0.3)
-	if deck.is_empty() and animate and view and in_sight(u):
+	# (Once, if several groups notice at the same moment.)
+	if deck.is_empty() and animate and view and in_sight(u) and Time.get_ticks_msec() - _spotted_at > 900:
+		_spotted_at = Time.get_ticks_msec()
 		view.call_out(u, "Spotted us")
 	var post: int = int(u.get("post", -1))
 	if post < 0:
@@ -3432,6 +3534,10 @@ func _stepped_on(u: Dictionary) -> float:
 
 ## A clone uses a console, the helm or a strongbox aboard their ship.
 func _use_poi(u: Dictionary, id: String) -> float:
+	# (On their own your men take the droideka's shield first: it is in the way.)
+	var drains: bool = id == "drain" or id == "console" and not animate and not aboard.shielded().is_empty()
+	if id == "drain":
+		id = "console"
 	if _poi_done.has(id):
 		return 0.0
 	_poi_done[id] = true
@@ -3440,7 +3546,12 @@ func _use_poi(u: Dictionary, id: String) -> float:
 			p.used = true
 	if animate and view:
 		view.poi_used(id)
-	if id == "console":
+	if drains:
+		console_used = true
+		aboard.drain(u.t.name)
+		if animate:
+			Sfx.play("ui_click")
+	elif id == "console":
 		var role := String(u.t.get("role", "")).to_lower()
 		var tech: bool = "comms" in role or bool(u.get("slicer", false))
 		pods_locked = POD_LOCK_TECH if tech else POD_LOCK
@@ -3545,7 +3656,7 @@ func prize_result() -> Dictionary:
 		if not is_same(u, leader):
 			droids += 1
 	return {"taken": taken, "leader": who, "loot": loot_found if standing else 0, "helm": helm_taken, "console": console_used,
-		"withdrew": withdrew, "rounds": round_no, "left": float(droids) / float(maxi(1, _droids_start))}
+		"withdrew": withdrew, "rounds": round_no, "hurt": int(_bled.hurt), "dead": int(_bled.dead), "left": float(droids) / float(maxi(1, _droids_start))}
 
 
 # ================================================================ tutorial hints
@@ -3709,6 +3820,7 @@ func _click_util(c: Vector2i, u: Dictionary) -> void:
 func _do(t: float) -> void:
 	if t < 0.0:
 		return
+	_tell_felled(t)
 	mode = "move"
 	target = {}
 	_play_then_continue(t)
@@ -4018,6 +4130,7 @@ func _overlay(can_act: bool) -> Dictionary:
 	var me := selected
 	var active := can_act and self.can_act(me)
 	noticed_by = 0
+	cut_at = 0
 	# Every cone on the field, yours blue, theirs red.
 	for w in units:
 		if w.hp > 0 and not (w.ow as Dictionary).is_empty() and not w.ow.has("only") and (w.side == Game.REPUBLIC or in_sight(w)):
@@ -4051,6 +4164,10 @@ func _overlay(can_act: bool) -> Dictionary:
 							if d.get("idle", false) and in_sight(d) and notices(d, me, hover_cell):
 								o.notice.append(d.cell)
 						noticed_by = o.notice.size()
+					# A sword that could be on him there before he moves again.
+					if not deck.is_empty() and not o.path.is_empty():
+						o.notice = aboard.in_reach(hover_cell, me)
+						cut_at = o.notice.size()
 			var hh := unit_at(hover_cell)
 			if not hh.is_empty() and hh.side == Game.CIS and in_sight(hh) and int(me.ap) > 0:
 				o.aim = [me.cell, hh.cell]

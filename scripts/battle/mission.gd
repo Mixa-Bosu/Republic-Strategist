@@ -57,6 +57,9 @@ const KINDS := {
 		"brief": "Walk the scientist across to the gunship. No weapon, and the droids know it.",
 		"won": "The scientist is aboard. Let's go!", "lost": "We've lost the scientist. Fall back.", "pay": {"credits": 80, "supplies": 20}},
 }
+const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
+const TIP_ODDS := 0.34
+const KNOWN_BY := {"hold": "nobody misses a landing this big", "relay_ours": "they've come for the relay", "clear_ours": "it's their attack"}
 ## Wrecks a fight can be about (beside.gd), as FieldProps.SETS has them: how
 ## many tiles they fill.
 const LANDMARKS := {"dead_tank": Vector2i(4, 3)}
@@ -76,6 +79,7 @@ var info := {}
 var b: Node                  # battle.gd
 var attacking := true
 var guards := false          # droids stand at posts until something wakes them
+var known := ""              # why they knew you were coming ("" = they didn't)
 var map := {}                # FieldMap.make()
 var zone := Rect2i()
 var guns: Array = []         # [{rect, name, set (the round the charge was set, or -1), blown}]
@@ -118,7 +122,31 @@ static func for_world(pid: String) -> String:
 	var last: Array = Game.flags.get("missions", [])
 	var kind := pick(side, has_boss, last)
 	p.mission = kind
+	p.erase("tipped")
+	if kind in TIPPED and side == "attack" and int(Game.flags.get("fights", last.size())) >= DroidKinds.QUIET and randf() < TIP_ODDS:
+		p.tipped = true
 	return kind
+
+
+## Do they know you're coming, and how? "" = they don't (Casper, Dec 22: "lets
+## keep in mind some missions the enemy might already know youre there").
+## Always: when it is their attack, or a landing nobody could miss, under their
+## own ships, or where they have beaten you before. Now and then: word got out.
+## Never: a prisoner's rescue and the scientist's walk, unless one of those is so.
+static func expected(pid: String) -> String:
+	if not Game.planets.has(pid):
+		return ""
+	var p: Dictionary = Game.planets[pid]
+	var k := for_world(pid)
+	if p.owner == Game.REPUBLIC:
+		return KNOWN_BY.get(k + "_ours", "")
+	if p.get("beat_us", false):
+		return "they beat us back here before"
+	if String(Game.orbit_state(pid).get("state", "")) == "theirs":
+		return "their ships see every landing"
+	if p.get("tipped", false):
+		return "their listening post has picked us up"
+	return KNOWN_BY.get(k, "")
 
 
 static func pick(side: String, has_boss: bool, last: Array) -> String:
@@ -812,6 +840,8 @@ func goal_state() -> Dictionary:
 			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
 		"escort":
 			lines.append({"text": "Get %s to the gunship" % (vip.t.name if not vip.is_empty() else "the scientist"), "done": over == REP, "now": 0, "of": 0})
+	if warn == "" and known != "" and int(b.round_no) == 1:
+		warn = "They know we're here"
 	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
 		warn = "More droids at the end of this turn"
 	return {"title": String(info.title), "lines": lines, "rounds_left": left, "warn": warn}
