@@ -42,7 +42,7 @@ const PROPS := {
 	# "Star Wars Genesis - kitchen_assets_kit" by Leonard_Doye / Leoskateman:
 	# tables, benches, stools, a chair and three cookers, real size.
 	"kitchen": "props/kitchen.glb",
-	# "Pylonne Star-Wars Moss" by michael50: Tower (53 m comms mast; its foot
+	# Our own comms mast (v0.79.5): Tower (53 m, dishes and a lattice top; its foot
 	# sinks 2.4 m into the pad) and Pad (24 m landing ring).
 	"pylon": "props/pylon.glb",
 	# "Star Wars Outlaws Fort Sunfire (Ext) Assets" by honky: buildings,

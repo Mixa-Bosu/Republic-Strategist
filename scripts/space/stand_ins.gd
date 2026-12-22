@@ -1,15 +1,15 @@
 class_name StandIns
 extends RefCounted
 ## Stand-in ships built from shapes, for the kinds we have no model of yet:
-## the Subjugator, the Hutts' ships, the orbital battery, the planetary
-## shield projector and the planetary ion cannon. Bow along +Z.
+## the Hutt cruiser, the orbital battery, the planetary shield projector and
+## the planetary ion cannon. Bow along +Z.
 
 static func build(kind: String, size: float) -> Node3D:
 	var root := Node3D.new()
 	var hull_col := Color("5b5f66")
 	var accent := Color("ff4a3a")
 	match kind:
-		"hutt_cruiser", "gunship":
+		"hutt_cruiser":
 			hull_col = Color("6b5a3e")
 			accent = Color("b86cff")
 		"corsair", "pirate_frigate":
@@ -18,8 +18,6 @@ static func build(kind: String, size: float) -> Node3D:
 		"battery":
 			hull_col = Color("8a8f96")
 			accent = Color("4fa8ff")
-		"subjugator":
-			hull_col = Color("6a655c")
 		"shieldgen":
 			hull_col = Color("6e6a62")
 			accent = Color("7fd8ff")
@@ -60,39 +58,6 @@ static func build(kind: String, size: float) -> Node3D:
 			root.add_child(c)
 			_box(root, Vector3(size * 0.6, size * 0.05, size * 0.25), Vector3(0, 0, -size * 0.2), mat)
 			_box(root, Vector3(size * 0.05, size * 0.05, size * 0.3), Vector3(0, size * 0.2, 0), glow)
-		"subjugator":
-			# Stand-in heavy cruiser (until we have a model): a long armoured
-			# spine, a hammerhead bow, a tall tower and the great round ion
-			# cannon on either side.
-			_box(root, Vector3(size * 0.12, size * 0.11, size * 0.94), Vector3.ZERO, mat)
-			_box(root, Vector3(size * 0.085, size * 0.17, size * 0.6), Vector3(0, 0, -size * 0.1), mat)
-			_box(root, Vector3(size * 0.2, size * 0.07, size * 0.14), Vector3(0, 0, size * 0.43), mat)
-			_box(root, Vector3(size * 0.07, size * 0.05, size * 0.12), Vector3(0, -size * 0.02, size * 0.53), mat)
-			_box(root, Vector3(size * 0.05, size * 0.19, size * 0.09), Vector3(0, size * 0.15, -size * 0.32), mat)
-			_box(root, Vector3(size * 0.15, size * 0.035, size * 0.06), Vector3(0, size * 0.25, -size * 0.31), mat)
-			for sx in [-1.0, 1.0]:
-				_box(root, Vector3(size * 0.09, size * 0.06, size * 0.3), Vector3(sx * size * 0.09, 0, size * 0.02), mat)
-				var dish := MeshInstance3D.new()
-				var dm := CylinderMesh.new()
-				dm.top_radius = size * 0.13
-				dm.bottom_radius = size * 0.16
-				dm.height = size * 0.05
-				dish.mesh = dm
-				dish.rotation_degrees.z = -90.0 * sx
-				dish.position = Vector3(sx * size * 0.15, 0, size * 0.05)
-				dish.material_override = mat
-				root.add_child(dish)
-				var eye := MeshInstance3D.new()
-				var em := CylinderMesh.new()
-				em.top_radius = size * 0.085
-				em.bottom_radius = size * 0.085
-				em.height = size * 0.056
-				eye.mesh = em
-				eye.rotation_degrees.z = -90.0 * sx
-				eye.position = dish.position
-				eye.material_override = Models.glow(Color(0.7, 0.55, 1.0), 0.8)
-				root.add_child(eye)
-				_box(root, Vector3(size * 0.045, size * 0.05, size * 0.24), Vector3(sx * size * 0.085, 0, -size * 0.4), mat)
 		"shieldgen":
 			# The planetary shield projector: a hub, a slowly glowing ring and
 			# three emitter arms, with a beam down to the planet.

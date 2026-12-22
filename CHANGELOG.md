@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.79.5 (Dec 22): Four new models: two warships, a droid gunboat, a comms mast
+Casper picked the Malevolence and the cartel gunship from the asset hunt, and on the two models by uploaders we don't trust: "Yeah can replace both".
+- **The Subjugator heavy cruiser is a real ship now**, not a box with two discs: a forked bow, the two great ion discs, a bare spine full of machinery, nine engines and a raked bridge tower, with lit windows. The Malevolence Casper downloaded turned out to be a few plain cylinders and cones, so this one is our own.
+- **The cartel gunship** is the Predator by Gwyvern.
+- **The droid gunboat is our own model:** a domed disc on a forked head with red eyes, twin guns on the chin and both arms, and rockets under the belly. The old one's uploader had posted other people's work, so it is gone.
+- **The comms masts are our own too,** on droid compounds and the skyline, for the same reason: cans and pipes, a walkway, two dishes, a lattice top with a red lamp, and a round landing pad with lights.
+- For other code: `subjugator` and `gunship` are in `HoloMap.SHIP_MODELS` and `CineKit.SHIPS` like every other ship, so their stand-in shapes are gone. `data/ship_points.json` was baked again for those two and the gunboat only.
+- Checked: a battle over Geonosis with all three (they fly, take hits and burn, and the Subjugator breaks in two), a ground map with the mast on a compound and one on the skyline, and the space tests.
+
 ## v0.79.4 (Dec 22): Quieter static
 Casper, after playing: "The static when Hunker contacts bastion is too loud", "same with the static during other scenes".
 - **A scene's static is a channel opening, not a wall of hiss.** A story's `[sfx radio_static]` played the hiss that loops under a transmission, once: 3.6 seconds of it, flat, and weighed as the ear hears it 3 to 11 dB louder than the men talking over it. It is now its own short sound (`radio_open.wav`): a quarter second of static that drops to a third and is gone inside two seconds, with the top of the hiss taken off as a comm channel has it. At a cue's usual level its first rush is 3 dB under a voice (it was 7 over), and after that it is some 20 dB quieter than it was. All fourteen cues in the stories and the holocall's opening get it; nothing in the stories changed.

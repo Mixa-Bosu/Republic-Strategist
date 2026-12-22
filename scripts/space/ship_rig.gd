@@ -107,9 +107,7 @@ const MAX_BURNS := 36
 ## Engines of the ships that have no model yet: x, y, how far aft, radius
 ## (ship lengths) and colour.
 const STAND_IN_ENGINES := {
-	"subjugator": [[0.0, 0.0, 0.475, 0.04, Color(0.86, 0.7, 1.0)], [-0.085, 0.0, 0.525, 0.024, Color(0.86, 0.7, 1.0)], [0.085, 0.0, 0.525, 0.024, Color(0.86, 0.7, 1.0)]],
 	"hutt_cruiser": [[-0.1, 0.0, 0.47, 0.045, Color(1.0, 0.75, 0.5)], [0.1, 0.0, 0.47, 0.045, Color(1.0, 0.75, 0.5)]],
-	"gunship": [[-0.12, 0.0, 0.5, 0.05, Color(1.0, 0.75, 0.5)], [0.12, 0.0, 0.5, 0.05, Color(1.0, 0.75, 0.5)]],
 }
 
 var kind := ""

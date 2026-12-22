@@ -38,7 +38,6 @@
   | `props/turret_df9.glb` | ["Star Wars - DF.9 Turret Battle of Hoth"](https://skfb.ly/puAH9) by judpro | Turret (Base, Head) |
   | `props/lab.glb` | ["Sci Fi Science Lab"](https://skfb.ly/pArrF) by Desant_Art | Terminal, Door (Frame, LeafL, LeafR), Tank |
   | `props/kitchen.glb` | ["Star Wars Genesis - kitchen_assets_kit"](https://skfb.ly/pQLx7) by Léonard_Doye / Leoskateman | 13 benches, tables, stools, chair, cookers |
-  | `props/pylon.glb` | ["Pylonne Star-Wars Moss"](https://skfb.ly/pIFOD) by michael50 | Tower, Pad |
   | `props/sunfire.glb` | ["Star Wars Outlaws Fort Sunfire (Ext) Assets"](https://skfb.ly/pKwr7) by honky | 25 buildings, walls, barricades, fences |
 
   Fort Sunfire came with a black base colour only, so its pieces wear our own

@@ -959,7 +959,7 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 			var holder := Node3D.new()
 			pad.scale = Vector3.ONE * k
 			tower.scale = Vector3.ONE * k
-			# The mast's foot sinks 2.4 m into the pad (as Casper's pack has it).
+			# The mast's foot sinks 2.4 m into the pad (or its feet would stand on tiptoe).
 			tower.position.y = -2.4 * k
 			holder.add_child(pad)
 			holder.add_child(tower)
@@ -1052,7 +1052,7 @@ func _lab_scenery(rng: RandomNumberGenerator) -> void:
 		_scenery.add_child(tank)
 
 
-## A comms mast (the Moss pylon's tower) rising from the far corner of the
+## A comms mast (props/pylon.glb's tower) rising from the far corner of the
 ## droid compound's wall: you can spot the compound from anywhere.
 func _compound_mast(_cells: Dictionary) -> void:
 	if _mast_at.x < 0 or not EnvProps.has_prop("pylon"):

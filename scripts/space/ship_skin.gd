@@ -19,7 +19,7 @@ const PLATED := {
 	"lucrehulk": [4.5, 1.8], "pirate_frigate": [2.2, 0.8], "corsair": [2.2, 0.8], "corvette": [2.2, 0.8],
 	"dropship": [1.3, 0.0], "shuttle": [1.3, 0.0],
 	# (Stand-ins built from shapes.)
-	"subjugator": [4.0, 1.8], "hutt_cruiser": [2.6, 1.0], "gunship": [1.4, 0.0], "battery": [1.2, 0.6],
+	"hutt_cruiser": [2.6, 1.0], "battery": [1.2, 0.6],
 	"shieldgen": [1.8, 0.9], "ioncannon": [1.8, 0.7],
 }
 

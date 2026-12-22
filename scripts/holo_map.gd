@@ -28,6 +28,8 @@ const SHIP_MODELS := {
 	"trifighter": ["res://assets/models/trifighter.glb"],
 	"hyena": ["res://assets/models/hyena.glb"],
 	"gunboat": ["res://assets/models/gunboat.glb"],
+	"subjugator": ["res://assets/models/subjugator.glb"],
+	"gunship": ["res://assets/models/predator.glb"],
 	"ywing": ["res://assets/models/ywing.glb"],
 	"vwing": ["res://assets/models/vwing.glb"],
 	"v19": ["res://assets/models/v19_torrent.glb"],
