@@ -22,6 +22,12 @@ extends Node3D
 ## differently"): three ways of carrying a rifle on the run to their tiles
 ## (CARRY), each at its own pace, and every one has it up as he stops.
 ##
+## v0.104.1 (Casper: "I also mean from when they are in the ship to jumping
+## out, at the start when they're all on the ship too"): they ride her down
+## six ways (ABOARD: four of them on a strap from her roof, the rifle hanging
+## or upright in the other hand), each turned his own way and at his own
+## place in his standing clip, and two jump with it in one hand still (SOLO).
+##
 ## It runs after the clones' AnimationPlayers, so it can read how each is
 ## posed this frame. Everything is placed from the clock, so skipping is
 ## jumping to the end.
@@ -68,6 +74,36 @@ const CARRIES := {
 ## little ahead of him), and how far it swings with his arm.
 const TRAIL := Vector3(0.05, -0.9, 0.38)
 const TRAIL_SWING := 0.9
+## How each rides her down, before his turn to go (v0.104.1; Casper: "from
+## when they are in the ship to jumping out, at the start when they're all on
+## the ship too"):
+##   post    at the forward door post with a hand on its handle (STYLES)
+##   kneel   the first out: on a knee at the sill, rifle up over the ground
+##   ready   on his feet, rifle in both hands at his chest
+##   easy    on his feet, rifle held low in front of him
+##   low     a hand on a strap, the rifle hanging in the other, muzzle at the deck
+##   high    a hand on a strap, the rifle upright at his shoulder
+## A hand leaves its strap as he sets off, and the rifle comes into both.
+const ABOARD := ["post", "kneel", "ready", "low", "high", "low", "easy", "high"]
+## What each stands in meanwhile (a man on a strap stands upright, not braced).
+const WAITS := {"easy": "hub/rifle_idle", "low": "hub/unarmed_idle", "high": "hub/unarmed_idle"}
+## Who goes out with it in the one hand still, his other arm out for balance.
+const SOLO := [false, false, false, false, true, false, false, true]
+## How far each is turned from square to her door as he waits (degrees, to
+## his left), and how far into the standing clip he is: no two alike.
+const FACE := [0.0, 0.0, -12.0, 16.0, 9.0, -20.0, 24.0, -7.0]
+## A hand on a strap: where the fist is from his feet (his own space: x his
+## left, z ahead). The strap hangs from her roof straight above it.
+const STRAP_HAND := Vector3(0.28, 1.74, 0.26)
+## His gun hand from that shoulder, and which way the rifle points in it.
+const LOW_HAND := Vector3(-0.01, -0.5, 0.17)
+const LOW_WAY := Vector3(0.03, -0.82, 0.57)
+const HIGH_HAND := Vector3(-0.07, -0.2, 0.22)
+const HIGH_WAY := Vector3(-0.12, 0.88, 0.45)
+## The free arm of a man who jumps with his rifle in one hand: down at his
+## side while he is aboard, out from his shoulder in the air.
+const FREE_DOWN := Vector3(0.1, -0.5, 0.1)
+const FREE_OUT := Vector3(0.28, -0.27, 0.2)
 ## When each leaves the sill, seconds after she is down: two at a time.
 const GO := [0.62, 0.3, 1.05, 1.36, 1.9, 2.12, 2.72, 2.98]
 ## For each: how hard he pushes off upward and outward (metres a second), how
@@ -328,6 +364,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 		e.label.visible = false
 		e.ring.visible = false
 	mid /= float(_men.size())
+	_hang_straps()
 	_t_lift = last_land + 0.3
 	_t_rise = maxf(last_land + 0.7, last_arrive - 1.0)
 	length = maxf(_t_rise + CAM_RISE, last_arrive + 0.9)
@@ -351,6 +388,36 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 	return true
 
 
+## The straps in her bay, as on the ride down (CineLaat.Straps keeps each in
+## the fist of the man who holds it): one over every place, held or not.
+func _hang_straps() -> void:
+	var straps := CineLaat.Straps.new()
+	straps.ship = ship
+	var held := {}
+	for m in _men:
+		held[int(m.slot)] = true
+		if String(m.aboard) in ["low", "high"]:
+			var st := CineLaat._strap(straps)
+			var hand: Vector3 = m.strap_at
+			st["rig"] = (m.v as Dictionary).rig
+			st["anchor"] = Vector3(hand.x, CineLaat.ROOF, hand.z)
+			st["hand"] = hand
+			straps.holds.append(st)
+			m["strap"] = st
+	for i in SPOTS.size():
+		if held.has(i) and String(ABOARD[i]) in ["low", "high"]:
+			continue
+		if STYLES[i] == "post":
+			continue
+		var at := Vector3(float(SPOTS[i][0]), 0.0, float(SPOTS[i][1])) + Basis(Vector3.UP, PI / 2 + deg_to_rad(float(FACE[i]))) * STRAP_HAND
+		var sp := CineLaat._strap(straps)
+		sp["anchor"] = Vector3(at.x, CineLaat.ROOF, at.z)
+		sp["phase"] = float(i) * 2.4 + 0.7
+		sp["len"] = CineLaat.ROOF - CineLaat.FLOOR - STRAP_HAND.y      # (as long as the ones in a hand)
+		straps.spare.append(sp)
+	ship.add_child(straps)      # (after us in the tree: it follows their hands)
+
+
 ## One man's part worked out: how he leaves her, where he comes down, his run
 ## to his tile. `wait` holds him back at the door that long; `avoid` is tiles
 ## he has to run round (a man is already kneeling there).
@@ -362,7 +429,13 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 	var kh := (e.rig as TrooperRig).height() / 1.8
 	m["style"] = style
 	m["kh"] = kh
+	m["slot"] = slot
 	m["spot"] = Vector3(float(spot[0]), CineLaat.FLOOR, float(spot[1]))
+	# (An officer has a pistol: he waits as he did.)
+	m["aboard"] = String(ABOARD[slot]) if not (e.rig as TrooperRig).sidearm else ("post" if style == "post" else "ready")
+	m["solo"] = bool(SOLO[slot]) and not (e.rig as TrooperRig).sidearm
+	m["face"] = deg_to_rad(float(FACE[slot]))
+	m["strap_at"] = (m.spot as Vector3) + Basis(Vector3.UP, PI / 2 + float(m.face)) * (STRAP_HAND * kh)
 	# (The forward end of the door is kept for the man with a hand on its post.)
 	m["sill"] = Vector3(DOOR_X, CineLaat.FLOOR, clampf(float(spot[1]), float(DOOR_Z[0]) + 0.55, float(DOOR_Z[1])))
 	if style == "post":
@@ -1089,7 +1162,8 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		var at: Vector3 = m.sill
 		if t < t_move:
 			at = m.spot
-			rig.drive(_clip(rig, "idle"), 1.0, 0.3)
+			var waits := String(WAITS.get(m.aboard, "idle"))
+			rig.drive_to(waits if rig.has_clip(waits) else _clip(rig, "idle"), t + 0.3 + 1.37 * float(m.slot), 1.0, 0.3, 0.2)
 		elif style == "leap":
 			# From a stand to the pace he leaves at, and off the edge without a check.
 			var u := (t - t_move) / maxf(t_out - t_move, 0.01)
@@ -1137,6 +1211,8 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			rig.drive(_clip(rig, "idle_crouching") if t >= t_out - KNEEL else _clip(rig, "idle"), 1.0, 0.38)
 		if style == "vault":
 			yaw += 0.42 * twist               # turned to the hand he has down
+		# (Waiting, no two stand square to her door.)
+		yaw += float(m.face) * (1.0 - TrooperRig.ease(t, t_move - 0.5, t_move + 0.15))
 		if style == "leap":
 			# (Running, his boots are both off her deck for a moment in each stride.)
 			pin = 1.0 - TrooperRig.ease(t, t_move, t_move + 0.2) * (1.0 - TrooperRig.ease(t, t_out - 0.2, t_out - 0.08))
@@ -1299,6 +1375,38 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 
 	# ---- his hands and his eyes
 	var way := Vector3(0.04, -0.1, 1.0)
+	var B := Basis(Vector3.UP, yaw)       # his own space (x his left, z ahead) in the world's
+	var kh := float(m.kh)
+	var ab := String(m.aboard)
+	var grab := 0.0              # his left hand on a strap
+	var arm := 0.0               # his gun arm where the hold has it, not the clip
+	var free := 0.0              # his left arm his own (the rifle is in the other hand)
+	var out := 0.0               # ... and thrown out for balance (in the air)
+	if ab == "low" or ab == "high":
+		# He rides her down on a strap. His hand leaves it as he sets off,
+		# and the rifle comes into both, unless he keeps it in the one.
+		var let := t_move - 0.12
+		grab = 1.0 - TrooperRig.ease(t, let - 0.34, let)
+		if m.solo:
+			var back := t_land + (0.05 if style == "leap" else 0.14)
+			arm = 1.0 - TrooperRig.ease(t, back, back + 0.34)
+			single = maxf(single, arm)
+			free = (1.0 - grab) * (1.0 - TrooperRig.ease(t, back, back + 0.3))
+			out = TrooperRig.ease(t, t_out - 0.22, t_out + 0.08)
+			way = HIGH_WAY if ab == "high" else LOW_WAY
+		elif m.held == "trail":
+			# (It stays in that hand all the way: see below.)
+			arm = 1.0 - TrooperRig.ease(t, let - 0.1, let + 0.3)
+			single = maxf(single, 1.0 - TrooperRig.ease(t, t_out - KNEEL, t_out - 0.42) if style == "vault" else 1.0)
+			way = way.lerp(LOW_WAY if ab == "low" else HIGH_WAY, arm)
+		else:
+			arm = 1.0 - TrooperRig.ease(t, let - 0.2, let + 0.22)
+			single = maxf(single, 1.0 - TrooperRig.ease(t, let - 0.06, let + 0.3))
+			way = HIGH_WAY if ab == "high" else LOW_WAY
+		if ab == "low" and not m.solo:
+			arm = 0.0      # (the clip he stands in has that arm hanging already)
+		if m.has("strap"):
+			(m.strap as Dictionary)["free"] = grab < 0.96
 	if m.held == "trail":
 		# His rifle stays in the one hand from the door to his last boot:
 		# its muzzle goes down beside him as he drops, it swings with his
@@ -1308,10 +1416,21 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			single = 1.0 - TrooperRig.ease(t, t_stop + 0.06, t_stop + 0.06 + float(m.end))
 		elif style == "hop" or style == "leap":
 			single = TrooperRig.ease(t, t_out - 0.3, t_out)
-		var arm := node.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
-		way = way.lerp(TRAIL + Vector3(0.0, 0.0, TRAIL_SWING * arm.z), TrooperRig.ease(t, t_out + 0.08, t_land + 0.2))
+		var reach := node.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
+		way = way.lerp(TRAIL + Vector3(0.0, 0.0, TRAIL_SWING * reach.z), TrooperRig.ease(t, t_out + 0.08, t_land + 0.2))
 	rig.one_hand = way
 	rig.one_hand_w = single
+	if grab > 0.0:
+		rig.reach_hand("l", X * (m.strap_at as Vector3), X.basis * Vector3.UP, B * Vector3(0.85, 0.0, 0.5), 1.0, grab)
+	if arm > 0.0:
+		var hand: Vector3 = (HIGH_HAND if ab == "high" else LOW_HAND) * kh
+		var fingers: Vector3 = Vector3(-0.04, 0.8, 0.6) if ab == "high" else Vector3(0.04, -0.8, 0.6)
+		var elbow: Vector3 = Vector3(-0.25, -0.9, -0.35) if ab == "high" else Vector3(-0.3, -0.4, -0.85)
+		rig.reach_hand("r", rig.bone_pos("r_upper") + B * hand, B * fingers, B * elbow, 1.0, arm)
+		rig.regrip()
+	if free > 0.0:
+		rig.reach_hand("l", rig.bone_pos("l_upper") + B * FREE_DOWN.lerp(FREE_OUT, out) * kh,
+			B * Vector3(0.2, -1.0, 0.25).lerp(Vector3(0.9, -0.25, 0.3), out), B * Vector3(0.5, -0.4, -0.75), 0.35, free)
 	if hold > 0.0:
 		if style == "post":
 			rig.reach_hand("l", X * POST, Vector3(0.25, 1.0, 0.0), Vector3(0.0, -0.6, -0.7), 0.8, hold)

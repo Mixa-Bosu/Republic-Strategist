@@ -822,6 +822,12 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 		_sk.set_bone_pose_rotation(i, (keep[i] as Quaternion).slerp(_sk.get_bone_pose_rotation(i), weight))
 
 
+## His gun arm was put somewhere after his clip ran (reach_hand): the rifle
+## goes with the hand.
+func regrip() -> void:
+	_place_gun()
+
+
 ## Shut a hand round what's in it, 0 (open) to 1. After his clip has run.
 func close_hand(s: String, amount: float) -> void:
 	if _sk != null:

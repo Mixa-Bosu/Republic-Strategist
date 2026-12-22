@@ -311,7 +311,7 @@ static func set_cloud(s: CineShot, sky_mat: ShaderMaterial, cloud: float) -> voi
 class Straps extends Node3D:
 	var ship: Node3D
 	var holds: Array = []      # [{rig, anchor (ship space), handle, web}]
-	var spare: Array = []      # [{anchor, handle, web, phase}]
+	var spare: Array = []      # [{anchor, handle, web, phase, len (how far it hangs: 0.62 if left out)}]
 	var lean := Vector3.ZERO   # which way loose things hang, in ship space (radians about x and z)
 	var _t := 0.0
 
@@ -340,7 +340,7 @@ class Straps extends Node3D:
 			# An empty strap swings a little on its own, and with the ship.
 			var a: Vector3 = sp.anchor
 			var sw := Vector3(sin(_t * 2.1 + sp.phase) * 0.05 - lean.z, 0.0, sin(_t * 1.7 + sp.phase * 2.0) * 0.04 + lean.x)
-			var fist := a + Vector3(sw.x, -1.0, sw.z).normalized() * 0.62
+			var fist := a + Vector3(sw.x, -1.0, sw.z).normalized() * float(sp.get("len", 0.62))
 			_hang(sp, fist, Vector3(cos(sp.phase), 0.0, sin(sp.phase)))
 
 	## Where a man's strap hangs when he isn't holding it, in ship space:
