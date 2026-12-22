@@ -21,28 +21,28 @@ const SHIPS := {
 		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
 	"frigate": {"metres": 139.0, "bow": 1, "lamps": "mixoo", "glow": Color(0.62, 0.82, 1.0),
 		"engines": [[-0.22, -0.015, 0.5, 0.075], [0.0, -0.015, 0.5, 0.075], [0.22, -0.015, 0.5, 0.075]]},
-	"command": {"metres": 900.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0), "engines": [[0.0, 0.0, 0.48, 0.06]]},
+	"command": {"metres": 900.0, "bow": 1, "glow": Color(0.55, 0.78, 1.0), "engines": [[-0.194, 0.117, 0.45, 0.028], [0.194, 0.117, 0.45, 0.028], [-0.238, 0.234, 0.342, 0.022], [0.238, 0.234, 0.342, 0.022], [0.0, 0.254, 0.36, 0.022]]},
 	"munificent": {"metres": 825.0, "bow": -1, "roll": 14.0, "glow": Color(0.86, 0.7, 1.0),
 		"engines": [[0.0, -0.035, 0.47, 0.03], [-0.04, -0.03, 0.46, 0.02], [0.04, -0.03, 0.46, 0.02]]},
-	"providence": {"metres": 1088.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
-	"recusant": {"metres": 1187.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.03]]},
-	"lucrehulk": {"metres": 3170.0, "bow": -1, "glow": Color(0.86, 0.7, 1.0), "engines": []},
-	"pirate_frigate": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.49, 0.04]]},
-	"corsair": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"providence": {"metres": 1088.0, "bow": 1, "glow": Color(0.86, 0.7, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"recusant": {"metres": 1187.0, "bow": 1, "glow": Color(0.5, 0.86, 1.0), "engines": [[-0.164, -0.008, 0.485, 0.03], [-0.055, -0.008, 0.485, 0.03], [0.055, -0.008, 0.485, 0.03], [0.164, -0.008, 0.485, 0.03]]},
+	"lucrehulk": {"metres": 3170.0, "bow": 1, "glow": Color(0.5, 0.86, 1.0), "engines": [[-0.11, -0.006, 0.466, 0.026], [0.0, -0.006, 0.466, 0.026], [0.11, -0.006, 0.466, 0.026], [-0.157, -0.018, 0.433, 0.014], [0.157, -0.018, 0.433, 0.014]]},
+	"pirate_frigate": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[-0.125, 0.088, 0.492, 0.03], [0.125, 0.088, 0.492, 0.03], [-0.125, -0.087, 0.492, 0.03], [0.125, -0.087, 0.492, 0.03]]},
+	"corsair": {"metres": 150.0, "bow": 1, "glow": Color(1.0, 0.75, 0.5), "engines": [[-0.125, 0.088, 0.492, 0.03], [0.125, 0.088, 0.492, 0.03], [-0.125, -0.087, 0.492, 0.03], [0.125, -0.087, 0.492, 0.03]]},
 	# The same hull in Republic service (the corvette of the opening).
-	"corvette": {"metres": 150.0, "model": "corsair", "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.49, 0.04]]},
+	"corvette": {"metres": 150.0, "model": "corsair", "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.125, 0.088, 0.492, 0.03], [0.125, 0.088, 0.492, 0.03], [-0.125, -0.087, 0.492, 0.03], [0.125, -0.087, 0.492, 0.03]]},
 	"platform": {"metres": 420.0, "bow": 1, "engines": []},
 	# Fighters are drawn three times their size, or they would be specks.
-	"arc170": {"metres": 44.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.2, 0.02, 0.42, 0.07], [0.2, 0.02, 0.42, 0.07]]},
-	"v19": {"metres": 28.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.45, 0.1]]},
-	"ywing": {"metres": 60.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.18, 0.0, 0.48, 0.06], [0.18, 0.0, 0.48, 0.06]]},
-	"vwing": {"metres": 26.0, "bow": -1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.45, 0.1]]},
-	"vulture": {"metres": 26.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.3, 0.07]]},
-	"trifighter": {"metres": 22.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.4, 0.1]]},
+	"arc170": {"metres": 44.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.14, -0.007, 0.395, 0.045], [0.14, -0.007, 0.395, 0.045]]},
+	"v19": {"metres": 28.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.32, 0.35, 0.5, 0.05], [0.32, 0.35, 0.5, 0.05]]},
+	"ywing": {"metres": 60.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.2, 0.0, 0.25, 0.04], [0.2, 0.0, 0.25, 0.04]]},
+	"vwing": {"metres": 26.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.165, 0.0, 0.44, 0.045], [0.165, 0.0, 0.44, 0.045]]},
+	"vulture": {"metres": 26.0, "bow": -1, "yaw": -90.0, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.14, 0.05]]},
+	"trifighter": {"metres": 22.0, "bow": 1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.44, 0.07]]},
 	"hyena": {"metres": 40.0, "bow": -1, "glow": Color(1.0, 0.45, 0.35), "engines": [[0.0, 0.0, 0.4, 0.08]]},
 	"gunboat": {"metres": 60.0, "bow": -1, "glow": Color(1.0, 0.75, 0.5), "engines": [[0.0, 0.0, 0.45, 0.08]]},
-	"dropship": {"metres": 70.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
-	"shuttle": {"metres": 40.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[0.0, 0.0, 0.48, 0.08]]},
+	"dropship": {"metres": 70.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.047, 0.071, 0.3, 0.035], [0.047, 0.071, 0.3, 0.035]]},
+	"shuttle": {"metres": 40.0, "bow": 1, "glow": Color(0.62, 0.82, 1.0), "engines": [[-0.042, -0.022, 0.495, 0.03], [0.042, -0.022, 0.495, 0.03]]},
 }
 
 ## Where a ship carries her running lights (v0.46.1), in ship lengths from
@@ -300,12 +300,14 @@ static func ship(kind: String, length := 0.0, engines := true, lights := true) -
 	holder.add_child(turn)
 	if model != null:
 		var b := Models.bounds(model, Transform3D.IDENTITY)
-		var k: float = length / maxf(b.size.z, 0.0001)
+		var k: float = length / maxf(b.size.x if absf(float(si.get("yaw", 0.0))) == 90.0 else b.size.z, 0.0001)
 		model.scale = model.scale * k
 		model.position = -b.get_center() * k
 		turn.add_child(model)
 		if int(si.get("bow", 1)) > 0:
 			turn.rotation.y = PI
+		if si.has("yaw"):
+			turn.rotation.y = deg_to_rad(float(si.yaw))   # (a file that faces sideways)
 		turn.rotation.z = deg_to_rad(float(si.get("roll", 0.0)))
 	else:
 		var hull := MeshInstance3D.new()

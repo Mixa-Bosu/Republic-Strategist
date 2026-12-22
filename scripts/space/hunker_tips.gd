@@ -15,7 +15,7 @@ extends PanelContainer
 ## when: "" = straight away, "crippled", "over". auto: "", "sel", "deck", "prize".
 const TIPS := [
 	["hello", "Sgt Hunker on the comm, sir! Up here a fight runs on the war's clock, turn after turn, and a real one like this lasts hours. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
-	["view", "WASD or the middle mouse button moves the view, and the wheel zooms. Have a look around, sir.", "", ""],
+	["view", "Hold the right mouse button to look all the way round, wheel to zoom, WASD to slide along. Have a look about, sir.", "", ""],
 	["select", "Click one of our ships, or her picture along the bottom. The command wheel opens around her: attack, move, hold, and her special abilities.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
 	["deck", "The Steadfast's a carrier. Select her and the flight deck opens over the fleet strip. Ready a squadron for those vulture wings: it costs supplies, and fighters are what kill fighters.", "", "deck"],

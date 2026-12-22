@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.60 (Dec 22): Space battles in full 360, rebuilt from the ships up
+Casper: "lets also add 360 view to the space battles ... we will massively overhaul these so that theyre perfect".
+- **Look anywhere.** Hold the right mouse button and drag to turn all the way round, over the top or under the fight. The wheel zooms towards the mouse, from the whole battle down to a gun turret. WASD or the middle button slides along, Q and E turn, Home goes back. A short right-click is still an order.
+- **Double-click a ship** to circle her. **C** is a film camera: it cuts between chases, broadsides, fighters and burning ships on its own until you click.
+- **The ships.** The Consular, the Mixoo-1, the command ship, the Recusant, the Lucrehulk, the pirates and the corvettes came in flat colours; they now have hull plates, seams and lit windows. Several flew backwards or had their engines in the wrong place; not any more. Engines are lit bells you can look into, and they turn up and down with her speed. Ships bank, climb and settle.
+- **Damage you can see.** Shots land on the plating or on the shield, which lights up where it was hit and collapses when it runs out. Burns stay where they were made. Hurt ships vent fire and pop.
+- **Big ships break in two**, with burning edges, and drift apart as they go. They used to vanish.
+- **Fighters fly.** Every fighter in a squadron is a craft of its own that dives, chases, breaks off and leaves a trail. They used to circle.
+- **The place.** The planet has a lit side, a night side and real air at its edge. Its shield is a honeycomb. Asteroids are cratered rock. Stars, sun and drifting dust hold up whichever way you look.
+- **Clearer to read.** A small mark over every ship in her side's colour; the name and the bars only when you point at her, she's hurt or she's the flagship. The radar has ahead at the top and shows where you're looking. What an asteroid field or a nebula does shows when you point at it.
+- Light stays soft: a flash is dimmer the more of the screen it would fill.
+- For other code: `ShipRig` (a ship with plating, engines, shield and burns), `ShipSkin` (points on every hull, `data/ship_points.json` from `tools/bake_ship_points.gd`), `SpaceFx` (bolts, fire, rings, wreckage), `DogFight`, `ShipDeath`, `BattleCam`, `SpaceStage`, `StandIns`. The plating is ours (`tools/hull_panels.py`).
+- Checked by test: orders land under the mouse after any amount of turning, selecting, boxes, the radar, locking on, the film camera, opening a fight halfway through, a battle fought to its end and the defence planner.
+
 ## v0.59.1 (Dec 22): The man in the gunship's door, fixed
 Casper, on v0.55: "the hand holding the door is crooked in a weird way, and the handle of his gun is inside his leg, otherwise looks good".
 - **His door hand.** His palm was turned sideways onto the end of the door's edge with the forearm upright under it, which bent the wrist 56 degrees. He now holds the door the way a man holds a door frame: palm forward on the door's inner face, fingers up it, thumb hooked across the edge, forearm in line (wrist bend 12 degrees). From outside you see his arm go up to the door and his thumb round its edge; his fingers are behind the door.

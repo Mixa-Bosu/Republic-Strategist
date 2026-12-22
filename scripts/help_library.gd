@@ -162,6 +162,9 @@ const TOPICS := [
 	]],
 	["Space battles", "Ships, the command wheel, escape pods", [
 		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or its picture at the bottom) to open the command wheel and give orders.",
+		"[b]Camera[/b]: hold the right mouse button and drag to look all the way round, over or under the fight. The wheel zooms, WASD or the middle button slides along, Q and E turn. Home goes back to the start.",
+		"[b]Up close[/b]: double-click any ship to circle her (F or WASD lets go). C starts a film camera that cuts between the best of the fight on its own; any click ends it. H hides everything but the battle.",
+		"[b]Orders[/b]: a short right-click sends the selected ships there, or at the enemy you click.",
 		"A destroyed ship's crew bails out in escape pods. A recovery bay (or a dropship) can pick them up; otherwise they land on the nearest world, and droid worlds capture them.",
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",
 	]],

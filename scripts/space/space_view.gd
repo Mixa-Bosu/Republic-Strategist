@@ -11,8 +11,16 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 ##             a formation and each ship's doctrine for when the enemy comes.
 ##
 ## Left-click or drag a box to select your ships. Right-click an enemy to focus
-## fire, right-click space to move (a marker shows where). WASD / middle-drag
-## to pan, wheel to zoom, 1-5 fire abilities, Esc closes.
+## fire, right-click space to move (a marker shows where). Hold the right
+## button and drag to look round, all 360 degrees (BattleCam has the rest of
+## the camera's keys). 1-5 fire abilities, Esc closes.
+##
+## v0.60 (Casper: "lets also add 360 view to the space battles ... we will
+## massively overhaul these so that theyre perfect"): the rules still work on
+## a flat map, but nothing you see is flat any more. Each ship flies at her
+## own height (_height) and is a ShipRig; fighters are flown one by one by
+## DogFight; bolts, fire and wreckage are SpaceFx; a big ship breaks up in
+## ShipDeath; sky, sun, planet and dust are SpaceStage.
 ##
 ## v0.22 (space overhaul): the objectives panel under the title (flagship,
 ## orbit zone, planetary shield), hardpoint markers on big ships (right-click
@@ -28,25 +36,71 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 signal closed
 signal call_requested(key: String)   # the Hunker banner was clicked (part 5)
 
-const K := 0.01                       # world metres per map unit
-const PV := preload("res://scripts/planet_view.gd")
+const K := 0.02                       # world units per map unit
+const SHIP_LEN := 3.6                 # a ship's length on screen, from her size in SpaceCombat.SHIPS
+const CRAFT_LEN := 2.1                # ... and a fighter's
 const SC := preload("res://scripts/space_combat.gd")
 const SIDE_COL := {"republic": Color("4fa8ff"), "cis": Color("ff4a3a"), "hutt": Color("b86cff"), "pirate": Color("ff8a2a")}
 const FRIEND := Color("5fe08a")
 const FOE := Color("ff5a4a")
+# What is drawn on the ships themselves (the blue glass look).
+const OURS := Color("9fe0ff")
+const THEIRS := Color("ff8d7a")
+const PICKED := Color("ffc859")
+const GOOD := Color("7df0a8")
+## Bolt colours: the Republic's blue, the Separatists' red.
+const BOLT_COL := {"republic": Color(0.25, 0.55, 1.0), "cis": Color(1.0, 0.2, 0.12), "hutt": Color(0.72, 0.35, 1.0), "pirate": Color(1.0, 0.5, 0.15)}
+## A faint grid on the battle plane round where you look, so up stays up.
+const GRID_CODE := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 mid;
+uniform float reach = 30.0;
+uniform float power = 1.0;
+varying vec3 w;
+void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float lines(vec2 p, float every) {
+	vec2 q = p / every;
+	vec2 d = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(0.0001));
+	return 1.0 - min(min(d.x, d.y), 1.0);
+}
+void fragment() {
+	float far = 1.0 - smoothstep(reach * 0.25, reach, distance(w.xz, mid.xz));
+	float grain = clamp(1.0 - max(fwidth(w.x), fwidth(w.z)) * 0.8, 0.0, 1.0);
+	ALBEDO = vec3(0.35, 0.65, 1.0) * (lines(w.xz, 4.0) * 0.05 + lines(w.xz, 20.0) * 0.05) * far * grain * power;
+}
+"""
 const CARD_H := 206.0
 const MINIMAP := Vector2(236, 158)
-## The planetary shield: a soft glowing rim, brighter at the edges.
+## The planetary shield: a thin shell of light round the world, honeycombed
+## where you look along it.
 const BUBBLE_CODE := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_back, depth_draw_never;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
 uniform vec4 tint : source_color = vec4(0.35, 0.75, 1.0, 1.0);
 uniform float strength = 1.0;
+uniform vec3 mid;
+uniform float rad = 150.0;
+varying vec3 at;
+void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float comb(vec2 p) {
+	p.x *= 1.1547;
+	p.y += mod(floor(p.x), 2.0) * 0.5;
+	p = abs(mod(p, 1.0) - 0.5);
+	return abs(max(p.x * 1.5 + p.y, p.y * 2.0) - 1.0);
+}
 void fragment() {
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
-	float bands = 0.5 + 0.5 * sin(UV.y * 220.0 - TIME * 1.3);
-	ALBEDO = tint.rgb;
-	ALPHA = clamp((rim * 0.85 + 0.04 + bands * rim * 0.25) * strength, 0.0, 1.0);
+	// How near this line of sight passes to the middle: 1 = along the edge.
+	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 to = mid - CAMERA_POSITION_WORLD;
+	float b = length(ray * dot(to, ray) - to) / rad;
+	float rim = smoothstep(0.86, 0.985, b);
+	float edge = 1.0 - smoothstep(0.985, 0.997, b);
+	vec3 n = normalize(at - mid);
+	vec2 uv = vec2(atan(n.x, n.z) * 26.0, n.y * 30.0);
+	float cells = 1.0 - smoothstep(0.02, 0.09, comb(uv));
+	float wave = 0.5 + 0.5 * sin(n.y * 9.0 - TIME * 0.5);
+	ALBEDO = tint.rgb * (rim * rim * 0.4 + cells * (0.05 + rim * 0.22) * (0.35 + 0.65 * wave) + 0.012) * edge * strength;
 }
 """
 static var _dot_tex: GradientTexture2D
@@ -58,14 +112,21 @@ var _tutorial_key := ""      # the tutorial battle this view is showing
 var _top_panel: PanelContainer   # title and goals, top left (the tips sit beside it)
 var mode := "battle"
 var _preview := {}     # defence mode: a fake battle dict holding your ships
-var _cam: Camera3D
-var _focus := Vector3(0, 0, -4)
-var _dist := 24.0
-var _pitch := 40.0
+var _cam: BattleCam
+var cam: BattleCam:
+	get: return _cam
+var _stage: SpaceStage
+var _fx: SpaceFx
+var _wings: DogFight
+var _deaths: Array = []      # ShipDeaths still playing
+var _hits: Array = []        # shots on their way: {at (SpaceFx time), uid, from, aim, big, torp}
+var _grid: MeshInstance3D
+var _last_b := {}            # the battle as last seen: it ends before its last ship has blown up
+var _over_t := 0.0
+var _rate := 1.0             # how fast the show runs (0 while the war is paused)
+var _shown := 0.0            # seconds since the map was opened
 var _units := {}       # unit id -> {node, model, kind, side}
 var _pods := []        # pod nodes
-var _bolts := []       # {node, from, to, t, dur}
-var _fire_cd := {}     # unit id -> seconds to next visible shot
 var _gun_ms := 0       # when a ship's gun was last heard, and a fighter's (real time)
 var _shot_ms := 0
 var _sel := {}         # unit id -> true
@@ -75,6 +136,11 @@ var _dragging := false
 var _drag_units := false   # defence mode: dragging selected ships around
 var _drag_last := Vector2.ZERO
 var _panning := false
+var _rmb := false            # right button held: a click gives an order, a drag turns the view
+var _rmb_from := Vector2.ZERO
+var _turning := false
+var _click_ms := 0           # for double clicks
+var _click_uid := -1
 var _ui: CanvasLayer
 var _overlay: Control
 var _title: Label
@@ -83,7 +149,6 @@ var _strength: Control
 var _log: RichTextLabel
 var _log_head: Label
 var _result: PanelContainer
-var _planet: Node3D
 var _time := 0.0
 var _last_sig := ""
 
@@ -129,6 +194,9 @@ var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
 var _hover_hp := {}          # the hardpoint under the mouse: {uid, i}
 var _hover_uid := -1         # the enemy ship under the mouse
+var _hover_mine := -1        # ... and yours
+var _ride: Node3D            # sits on the fighter the film camera chases
+var _ride_of = null
 var _bubble: MeshInstance3D  # the planetary shield around the planet
 var _bubble_on := false
 var _speed_btn: Button       # test battles only: run the fight faster
@@ -146,130 +214,34 @@ const HANGAR_H := 168.0
 const ION_COL := Color(0.62, 0.85, 1.0)
 var _terrain := []           # scenery for the battle's terrain zones: [{node, kind}]
 var _ion_seen := {}          # ion cannon unit id -> time of the last shot we drew
-## Where each craft sits in its squadron's formation (across, back), in craft lengths.
-const SLOTS := [Vector2(0, 0), Vector2(-1, -1), Vector2(1, -1), Vector2(0, -2), Vector2(-2, -2), Vector2(2, -2), Vector2(-1, -3), Vector2(1, -3)]
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
-
-
-## The map's environment: open() and open_defence() put a painted sky on it
-## (SpaceSkies, v0.34).
-var _env: Environment
 
 
 func _ready() -> void:
 	visible = false
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.004, 0.005, 0.012)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.36, 0.38, 0.46)
-	e.ambient_light_energy = 0.75
-	e.glow_enabled = true
-	e.glow_intensity = 0.9
-	e.glow_bloom = 0.08
-	env.environment = e
-	_env = e
-	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, 150, 0)
-	sun.light_energy = 1.45
-	sun.light_color = Color(1.0, 0.95, 0.88)
-	add_child(sun)
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-15, -20, 0)
-	rim.light_energy = 0.45
-	rim.light_color = Color(0.45, 0.6, 1.0)
-	add_child(rim)
-	_stars()
-	_nebula()
-	_sun_flare()
-	_cam = Camera3D.new()
-	_cam.fov = 50
-	_cam.far = 600
+	_stage = SpaceStage.new()
+	add_child(_stage)
+	_grid = MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(160, 160)
+	_grid.mesh = pm
+	_grid.material_override = CineKit.shader_mat(GRID_CODE)
+	_grid.position.y = -0.02
+	add_child(_grid)
+	_fx = SpaceFx.new()
+	add_child(_fx)
+	_wings = DogFight.new()
+	_wings.fx = _fx
+	_wings.on_hit = func(uid: int, from: Vector3, at: Vector3, lands: float, torp: bool):
+		if _units.has(uid) and _units[uid].has("rig"):
+			_hits.append({"at": lands, "uid": uid, "from": from, "aim": _units[uid].rig.to_local(at), "big": false, "torp": torp})
+	add_child(_wings)
+	_cam = BattleCam.new()
+	_cam.environment = _stage.env
+	_cam.subjects = _film_subjects
 	add_child(_cam)
 	_build_ui()
-	_update_cam()
-
-
-## A distant star glowing at the edge of the field.
-func _sun_flare() -> void:
-	var q := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(70, 70)
-	q.mesh = qm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	var g := GradientTexture2D.new()
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(0.5, 0.5)
-	g.fill_to = Vector2(1.0, 0.5)
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.85, 0.6, 0.9))
-	grad.add_point(0.08, Color(1.0, 0.7, 0.4, 0.45))
-	grad.set_color(grad.get_point_count() - 1, Color(1.0, 0.5, 0.2, 0.0))
-	g.gradient = grad
-	m.albedo_texture = g
-	q.material_override = m
-	q.position = Vector3(-70, 10, 90)
-	add_child(q)
-
-
-func _nebula() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	for i in 7:
-		var q := MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = Vector2.ONE * rng.randf_range(30, 60)
-		q.mesh = qm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		var g := GradientTexture2D.new()
-		g.fill = GradientTexture2D.FILL_RADIAL
-		g.fill_from = Vector2(0.5, 0.5)
-		g.fill_to = Vector2(1.0, 0.5)
-		var grad := Gradient.new()
-		var c: Color = [Color(0.25, 0.1, 0.4), Color(0.05, 0.2, 0.4), Color(0.4, 0.12, 0.08)][i % 3]
-		grad.set_color(0, Color(c, 0.22))
-		grad.set_color(1, Color(c, 0.0))
-		g.gradient = grad
-		m.albedo_texture = g
-		q.material_override = m
-		q.rotation_degrees.x = -90
-		q.position = Vector3(rng.randf_range(-60, 60), -20, rng.randf_range(-40, 70))
-		add_child(q)
-
-
-func _stars() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.instance_count = 1400
-	var q := QuadMesh.new()
-	q.size = Vector2(0.08, 0.08)
-	mm.mesh = q
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in mm.instance_count:
-		var p := Vector3(rng.randf_range(-90, 90), rng.randf_range(-40, -8), rng.randf_range(-70, 90))
-		var xf := Transform3D(Basis().rotated(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * rng.randf_range(0.5, 2.2)), p)
-		mm.set_instance_transform(i, xf)
-		var c := Color(1, 1, 1).lerp(Color(0.6, 0.75, 1.0), rng.randf()) * rng.randf_range(0.4, 1.0)
-		mm.set_instance_color(i, c)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mmi.material_override = m
-	add_child(mmi)
+	_cam.snap()
 
 
 static func to_world(p: Vector2) -> Vector3:
@@ -278,244 +250,6 @@ static func to_world(p: Vector2) -> Vector3:
 
 static func to_map(w: Vector3) -> Vector2:
 	return Vector2(1500.0 - w.x / K, w.z / K + 1000.0)
-
-
-func _make_planet(pid: String) -> void:
-	_planet = Node3D.new()
-	add_child(_planet)
-	var kind: String = PV.GLOBE_OF.get(pid, "green")
-	var model: Node3D = null
-	if PV.GLOBE_MODELS.has(kind) and ResourceLoader.exists(PV.GLOBE_MODELS[kind]):
-		model = Models.load_model([PV.GLOBE_MODELS[kind]])
-	var r := 26.0
-	if model != null:
-		# Keep only the planet itself (some models come with moons).
-		var meshes := model.find_children("*", "MeshInstance3D", true, false)
-		var biggest: MeshInstance3D = null
-		var vol := 0.0
-		for mi in meshes:
-			var v: float = mi.get_aabb().size.length()
-			if v > vol:
-				vol = v
-				biggest = mi
-		for mi in meshes:
-			if mi != biggest:
-				mi.queue_free()
-		var xf := Transform3D.IDENTITY
-		var chain := []
-		var n: Node = biggest
-		while n != null and n != model:
-			chain.push_front(n)
-			n = n.get_parent()
-		for c in chain:
-			xf = xf * c.transform
-		var bx: AABB = xf * biggest.mesh.get_aabb()
-		var big: float = maxf(bx.size.x, maxf(bx.size.y, bx.size.z))
-		_planet.add_child(model)
-		if big > 0.0:
-			var k := r * 2.0 / big
-			model.scale = Vector3.ONE * k
-			model.position = -bx.get_center() * k
-	else:
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = r
-		sm.height = r * 2.0
-		mi.mesh = sm
-		mi.material_override = Models.mat(Color("3a6f9a"), 0.0, 0.8)
-		_planet.add_child(mi)
-	_planet.position = to_world(SC.PLANET_POS) + Vector3(-30.0, -22.0, 34.0)
-	_planet.rotation_degrees.y = 40.0
-
-
-func _ship_model(kind: String, size: float) -> Node3D:
-	var paths: Dictionary = HoloMap.SHIP_MODELS
-	if paths.has(kind):
-		var m := Models.load_model(paths[kind])
-		if m != null:
-			var root := Node3D.new()
-			var bx := Models.bounds(m, Transform3D.IDENTITY)
-			var longest: float = maxf(bx.size.x, bx.size.z)
-			if longest > 0.0:
-				m.scale = Vector3.ONE * (size / longest)
-				m.position = -bx.get_center() * m.scale.x
-			root.add_child(m)
-			return root
-	return _proc_ship(kind, size)
-
-
-## Stand-in enemy ships built from shapes (until we have models for them).
-func _proc_ship(kind: String, size: float) -> Node3D:
-	var root := Node3D.new()
-	var hull_col := Color("5b5f66")
-	var accent := Color("ff4a3a")
-	match kind:
-		"hutt_cruiser", "gunship":
-			hull_col = Color("6b5a3e")
-			accent = Color("b86cff")
-		"corsair", "pirate_frigate":
-			hull_col = Color("4a3a30")
-			accent = Color("ff8a2a")
-		"battery":
-			hull_col = Color("8a8f96")
-			accent = Color("4fa8ff")
-		"subjugator":
-			hull_col = Color("6a655c")
-		"shieldgen":
-			hull_col = Color("6e6a62")
-			accent = Color("7fd8ff")
-		"ioncannon":
-			hull_col = Color("7a7f88")
-			accent = Color("8fd0ff")
-	var mat := Models.mat(hull_col, 0.6, 0.45)
-	var glow := Models.glow(accent, 0.9)
-	match kind:
-		"munificent":
-			_box(root, Vector3(size * 0.22, size * 0.16, size), Vector3.ZERO, mat)
-			_box(root, Vector3(size * 0.08, size * 0.75, size * 0.22), Vector3(0, 0, -size * 0.1), mat)
-			_box(root, Vector3(size * 0.3, size * 0.05, size * 0.12), Vector3(0, 0, size * 0.46), mat)
-			_box(root, Vector3(size * 0.04, size * 0.04, size * 0.9), Vector3(0, size * 0.1, 0), glow)
-		"providence":
-			var w := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(size * 0.45, size, size * 0.18)
-			w.mesh = pm
-			w.rotation_degrees.x = 90
-			w.material_override = mat
-			root.add_child(w)
-			_box(root, Vector3(size * 0.1, size * 0.22, size * 0.2), Vector3(0, size * 0.14, -size * 0.25), mat)
-			_box(root, Vector3(size * 0.3, size * 0.03, size * 0.03), Vector3(0, size * 0.1, -size * 0.35), glow)
-		"vulture", "arc170_fake":
-			for i in 5:
-				var a := float(i) / 5.0 * TAU
-				_box(root, Vector3(size * 0.35, size * 0.06, size * 0.18), Vector3(cos(a), 0.1 * i, sin(a)) * size * 0.9, mat)
-				_box(root, Vector3(size * 0.08, size * 0.08, size * 0.08), Vector3(cos(a), 0.1 * i + 0.05, sin(a)) * size * 0.9, glow)
-		"hutt_cruiser":
-			var c := MeshInstance3D.new()
-			var cm := CapsuleMesh.new()
-			cm.radius = size * 0.2
-			cm.height = size
-			c.mesh = cm
-			c.rotation_degrees.x = 90
-			c.material_override = mat
-			root.add_child(c)
-			_box(root, Vector3(size * 0.6, size * 0.05, size * 0.25), Vector3(0, 0, -size * 0.2), mat)
-			_box(root, Vector3(size * 0.05, size * 0.05, size * 0.3), Vector3(0, size * 0.2, 0), glow)
-		"subjugator":
-			# Stand-in heavy cruiser: a long armoured spine with two wide
-			# battle wings, a tall command tower and a glowing keel.
-			_box(root, Vector3(size * 0.16, size * 0.14, size), Vector3.ZERO, mat)
-			for sx in [-1.0, 1.0]:
-				var wing := MeshInstance3D.new()
-				var pm := PrismMesh.new()
-				pm.size = Vector3(size * 0.32, size * 0.62, size * 0.06)
-				wing.mesh = pm
-				wing.rotation_degrees = Vector3(90, 0, 0)
-				wing.position = Vector3(sx * size * 0.2, 0, -size * 0.06)
-				wing.material_override = mat
-				root.add_child(wing)
-				_box(root, Vector3(size * 0.05, size * 0.09, size * 0.5), Vector3(sx * size * 0.32, size * 0.02, -size * 0.12), mat)
-				_box(root, Vector3(size * 0.02, size * 0.02, size * 0.42), Vector3(sx * size * 0.32, size * 0.08, -size * 0.12), glow)
-			_box(root, Vector3(size * 0.08, size * 0.2, size * 0.14), Vector3(0, size * 0.15, -size * 0.3), mat)
-			_box(root, Vector3(size * 0.22, size * 0.03, size * 0.05), Vector3(0, size * 0.25, -size * 0.3), mat)
-			_box(root, Vector3(size * 0.03, size * 0.03, size * 0.8), Vector3(0, -size * 0.08, 0), glow)
-		"shieldgen":
-			# The planetary shield projector: a hub, a slowly glowing ring and
-			# three emitter arms, with a beam down to the planet.
-			var hub := MeshInstance3D.new()
-			var hc := CylinderMesh.new()
-			hc.top_radius = size * 0.14
-			hc.bottom_radius = size * 0.2
-			hc.height = size * 0.34
-			hub.mesh = hc
-			hub.material_override = mat
-			root.add_child(hub)
-			var ring := MeshInstance3D.new()
-			var tm := TorusMesh.new()
-			tm.inner_radius = size * 0.4
-			tm.outer_radius = size * 0.47
-			ring.mesh = tm
-			ring.material_override = mat
-			root.add_child(ring)
-			var core := MeshInstance3D.new()
-			var cs := SphereMesh.new()
-			cs.radius = size * 0.12
-			cs.height = size * 0.24
-			core.mesh = cs
-			core.position.y = size * 0.24
-			core.material_override = glow
-			root.add_child(core)
-			for k in 3:
-				var a := TAU * k / 3.0
-				var arm := Vector3(cos(a), 0, sin(a))
-				_box(root, Vector3(size * 0.05, size * 0.05, size * 0.3), arm * size * 0.3, mat)
-				root.get_child(root.get_child_count() - 1).rotation.y = atan2(arm.x, arm.z)
-				_box(root, Vector3(size * 0.07, size * 0.07, size * 0.07), arm * size * 0.44 + Vector3(0, size * 0.04, 0), glow)
-			var beam := MeshInstance3D.new()
-			var bc := CylinderMesh.new()
-			bc.top_radius = size * 0.03
-			bc.bottom_radius = size * 0.08
-			bc.height = size * 6.0
-			beam.mesh = bc
-			beam.material_override = Models.glow(accent, 0.35)
-			beam.rotation_degrees.x = 120   # its axis points down and back, at the planet
-			beam.position = Vector3(0, -size * 1.4, size * 2.6)
-			root.add_child(beam)
-		"ioncannon":
-			# Stand-in planetary ion cannon: a ball turret in a cradle with a
-			# long barrel raised towards the fight (models face +Z).
-			var base := MeshInstance3D.new()
-			var bc := CylinderMesh.new()
-			bc.top_radius = size * 0.3
-			bc.bottom_radius = size * 0.42
-			bc.height = size * 0.16
-			base.mesh = bc
-			base.position.y = -size * 0.2
-			base.material_override = mat
-			root.add_child(base)
-			var ball := MeshInstance3D.new()
-			var bs := SphereMesh.new()
-			bs.radius = size * 0.27
-			bs.height = size * 0.54
-			ball.mesh = bs
-			ball.material_override = mat
-			root.add_child(ball)
-			var gun := Node3D.new()
-			gun.rotation_degrees.x = -24
-			root.add_child(gun)
-			_box(gun, Vector3(size * 0.1, size * 0.1, size * 0.62), Vector3(0, 0, size * 0.46), mat)
-			_box(gun, Vector3(size * 0.15, size * 0.15, size * 0.1), Vector3(0, 0, size * 0.2), mat)
-			_box(gun, Vector3(size * 0.06, size * 0.06, size * 0.1), Vector3(0, 0, size * 0.8), glow)
-			for sx in [-1.0, 1.0]:
-				_box(root, Vector3(size * 0.06, size * 0.3, size * 0.3), Vector3(sx * size * 0.3, -size * 0.06, 0), mat)
-				_box(gun, Vector3(size * 0.02, size * 0.02, size * 0.5), Vector3(sx * size * 0.07, 0, size * 0.45), glow)
-		"battery":
-			var c := MeshInstance3D.new()
-			var cy := CylinderMesh.new()
-			cy.top_radius = size * 0.4
-			cy.bottom_radius = size * 0.5
-			cy.height = size * 0.25
-			c.mesh = cy
-			c.material_override = mat
-			root.add_child(c)
-			_box(root, Vector3(size * 0.1, size * 0.1, size * 0.6), Vector3(0, size * 0.2, size * 0.2), glow)
-		_:
-			_box(root, Vector3(size * 0.4, size * 0.12, size), Vector3.ZERO, mat)
-			_box(root, Vector3(size * 0.9, size * 0.04, size * 0.25), Vector3(0, 0, -size * 0.2), mat)
-			_box(root, Vector3(size * 0.06, size * 0.06, size * 0.3), Vector3(0, size * 0.08, size * 0.3), glow)
-	return root
-
-
-func _box(root: Node3D, sz: Vector3, pos: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	root.add_child(mi)
-
-
 
 
 # ================================================================ open / close
@@ -529,8 +263,21 @@ func _data() -> Dictionary:
 
 func _clear() -> void:
 	for id in _units:
-		_units[id].node.queue_free()
+		if is_instance_valid(_units[id].node):
+			_units[id].node.queue_free()
 	_units.clear()
+	for d in _deaths:
+		if is_instance_valid(d):
+			d.queue_free()
+	_deaths.clear()
+	_hits.clear()
+	_wings.clear()
+	_fx.clear()
+	_last_b = {}
+	_over_t = 0.0
+	_shown = 0.0
+	_cam.lock = null
+	_cam.film = false
 	for p in _pods:
 		p.queue_free()
 	_pods.clear()
@@ -549,9 +296,6 @@ func _clear() -> void:
 		t.node.queue_free()
 	_terrain.clear()
 	_ion_seen.clear()
-	if _planet:
-		_planet.queue_free()
-		_planet = null
 
 
 func open(k: String) -> void:
@@ -563,9 +307,9 @@ func open(k: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
-	_cam.environment = SpaceSkies.backdrop(self, String(b.get("pid", "")) if String(b.get("pid", "")) != "" else key, _env)
+	var pid := String(b.get("pid", ""))
+	_dress(pid if pid != "" else key, pid if b.planet else "")
 	if b.planet:
-		_make_planet(b.pid)
 		if b.units.any(func(u): return u.kind == "shieldgen" and u.hull > 0.0):
 			_make_bubble()
 	_make_terrain(b.get("terrain", []))
@@ -597,10 +341,7 @@ func open(k: String) -> void:
 	_log_panel.visible = false
 	_result.hide()
 	_show()
-	var mine: Array = Game.space.alive(b, Game.REPUBLIC)
-	if not mine.is_empty():
-		_focus = to_world(mine[0].pos) + Vector3(0, 0, 4)
-	_update_cam()
+	_first_view(b)
 
 
 ## The defence planner for one of your worlds.
@@ -609,8 +350,7 @@ func open_defence(pid: String) -> void:
 	key = pid
 	_clear()
 	_build_preview()
-	_cam.environment = SpaceSkies.backdrop(self, pid, _env)
-	_make_planet(pid)
+	_dress(pid, pid)
 	_make_terrain(_preview.get("terrain", []))
 	_title.text = ("DEFENCE PLAN · %s" % Game.planets[pid].name).to_upper()
 	_tier_lbl.visible = false
@@ -624,13 +364,50 @@ func open_defence(pid: String) -> void:
 	_result.hide()
 	_rebuild_def_panel()
 	_show()
-	_focus = to_world(Vector2(1500, 1400))
-	_update_cam()
+	_cam.home(to_world(Vector2(1500, 1450)))
+	_cam.yaw = 180.0   # from behind your line, looking out at where they'll come from
+	_cam.dist = 36.0
+	_cam.pitch = 38.0
+	_cam.snap()
+
+
+## The sky and the world this battle is fought over.
+func _dress(where: String, planet_id: String) -> void:
+	_stage.dress(where, planet_id)
+	_cam.avoid = SpaceStage.PLANET_AT
+	_cam.avoid_r = SpaceStage.PLANET_R if planet_id != "" else 0.0
+
+
+## Behind your fleet, looking at theirs, far enough back to see everyone.
+func _first_view(b: Dictionary) -> void:
+	var a := Vector3.ZERO
+	var c := Vector3.ZERO
+	var mine := []
+	var theirs := []
+	for u in Game.space.alive(b, Game.REPUBLIC):
+		mine.append(to_world(u.pos) + Vector3.UP * _height(u))
+		a += mine[-1]
+	for u in Game.space.alive(b, "enemy"):
+		theirs.append(to_world(u.pos) + Vector3.UP * _height(u))
+		c += theirs[-1]
+	a /= maxf(1.0, mine.size())
+	c /= maxf(1.0, theirs.size())
+	if mine.is_empty() or theirs.is_empty():
+		_cam.home(a + c)
+	else:
+		_cam.home(a.lerp(c, 0.42))
+		var way := c - a
+		if way.length() > 1.0:
+			_cam.yaw = rad_to_deg(atan2(way.x, way.z)) + 14.0
+	_cam.focus.y = 0.0
+	_cam.dist = clampf(maxf(_cam.dist_for(mine), minf(_cam.dist_for(theirs), 58.0)), 22.0, 76.0)
+	_cam.snap()
 
 
 func _show() -> void:
 	visible = true
 	_ui.visible = true
+	get_viewport().msaa_3d = Viewport.MSAA_4X   # thin hulls against black: every edge shows
 	_cam.make_current()
 
 
@@ -650,6 +427,8 @@ func _build_preview() -> void:
 func close() -> void:
 	visible = false
 	_ui.visible = false
+	_release_mouse()
+	get_viewport().msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
 	_comm_t = 0.0
 	if _comm_line != null:
 		_comm_line.stop()
@@ -659,38 +438,120 @@ func close() -> void:
 
 # ================================================================ ship models
 
+## How high above (or below) the battle plane a ship flies. Only for show:
+## the rules, and every order you give, stay on the plane.
+func _height(u: Dictionary) -> float:
+	if u.kind == "shieldgen":
+		return 0.0
+	var h := hash("%s %s" % [int(u.id), u.kind])
+	var up := float(absi(h) % 1000) / 999.0
+	var side := 1.0 if (absi(h) / 1000) % 2 == 0 else -1.0
+	match SC.cls_of(u.kind):
+		"capital": return side * lerpf(0.5, 1.9, up)
+		"medium": return side * lerpf(0.6, 2.4, up)
+		"small": return side * lerpf(0.6, 3.0, up)
+		"fighter": return side * lerpf(0.4, 2.6, up)
+	return side * lerpf(0.2, 1.4, up)
+
+
 func _make_unit(u: Dictionary) -> Dictionary:
 	if SC.is_squadron(u):
-		return _make_cluster(u)
+		return _make_wing(u)
 	if SC.is_cluster(u):
 		return _make_static(u)
+	var size: float = SC.stats(u.kind).size * SHIP_LEN
+	var rig := ShipRig.make(u.kind, size, u.side)
+	add_child(rig)
+	var high := _height(u)
+	rig.position = to_world(u.pos) + Vector3.UP * high
+	# Which way she faces to begin with: at the other side.
+	var yaw := 0.0 if rig.position.z < 0.0 else PI
+	if SC.stats(u.kind).speed <= 0.0:
+		yaw = PI   # orbital defences hold the bottom of the map: guns face up it
+	if mode == "defence":
+		yaw = PI
+	rig.rotation.y = yaw
+	rig.engines(SC.stats(u.kind).speed > 0.0, 0.2)
+	var beam := rig.find_child("beam", true, false) as MeshInstance3D
+	if beam:
+		# The shield projector's beam runs down to the planet.
+		var way := (SpaceStage.PLANET_AT - rig.position).normalized()
+		var x := way.cross(Vector3.UP).normalized()
+		var long: float = (beam.mesh as CylinderMesh).height
+		beam.global_transform = Transform3D(Basis(x, way, x.cross(way)), rig.position + way * long * 0.5)
+	var v := {"node": rig, "rig": rig, "model": rig.tilt, "side": u.side, "kind": u.kind, "size": size, "box": rig.box, "high": high,
+		"fires": [], "breaches": 0, "hp_fx": {}, "hp_at": {}, "fresh": true, "roll": [-1.0, 1.0].pick_random(), "out": false,
+		"vel": Vector3.ZERO, "yaw": yaw, "bank": 0.0, "gun": randf_range(0.0, 1.2), "shield": float(u.get("shield", 0.0)), "heat": 0.0, "jump": -1.0}
+	if mode == "battle" and _shown > 0.6 and SC.stats(u.kind).speed > 0.0:
+		v.jump = 0.0   # she has only just dropped out of hyperspace
+		rig.visible = false
+	return v
+
+
+## A squadron's craft are DogFight's; `node` only marks the middle of them.
+func _make_wing(u: Dictionary) -> Dictionary:
 	var node := Node3D.new()
 	add_child(node)
-	var size: float = SC.stats(u.kind).size * 3.0
-	var model := _ship_model(u.kind, size)
-	node.add_child(model)
-	if u.kind in ["platform", "comsat", "ioncannon"]:
-		node.rotation.y = PI   # the defender holds the bottom of the map: guns face up it
-	# Engine glow at the stern.
-	var eg: MeshInstance3D = null
-	if SC.stats(u.kind).speed > 0.0:
-		eg = MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = clampf(size * 0.03, 0.04, 0.09)
-		sm.height = sm.radius * 2.0
-		eg.mesh = sm
-		var col: Color = Color(0.5, 0.75, 1.0) if u.side == Game.REPUBLIC else Color(1.0, 0.55, 0.3)
-		eg.material_override = Models.glow(col, 0.7)
-		eg.scale = Vector3(1.6, 0.8, 1.0)
-		eg.position = Vector3(0, 0, -size * 0.5)
-		node.add_child(eg)
-	node.position = to_world(u.pos)
-	# The hull's box (for placing fires and hardpoint markers on it).
-	var box := Models.bounds(model, Transform3D.IDENTITY)
-	var cube := AABB(-Vector3.ONE * size * 0.5, Vector3.ONE * size)
-	box = box.intersection(cube) if box.size != Vector3.ZERO and box.intersects(cube) else AABB(Vector3(-0.15, -0.05, -0.5) * size, Vector3(0.3, 0.12, 1.0) * size)
-	return {"node": node, "model": model, "side": u.side, "kind": u.kind, "size": size, "box": box,
-		"fires": [], "breaches": 0, "hp_fx": {}, "fresh": true, "roll": [-1.0, 1.0].pick_random(), "engine": eg}
+	var csize: float = float(SC.stats(u.kind).size) * CRAFT_LEN
+	var high := _height(u)
+	node.position = to_world(u.pos) + Vector3.UP * high
+	var from := node.position
+	var launching := false
+	var b := _data()
+	if u.has("carrier") and _units.has(int(u.carrier)) and _units[int(u.carrier)].has("rig") and float(b.get("last", 0.0)) - float(u.get("launched", -9999.0)) < 90.0:
+		var rig: ShipRig = _units[int(u.carrier)].rig
+		from = rig.to_world(rig.on_hull(SC.HP.hangar.at[0]))
+		launching = true
+	var head := Vector3.BACK if node.position.z < 0.0 else Vector3.FORWARD
+	if mode == "defence":
+		head = Vector3.FORWARD
+	var craft := _wings.add(u.kind, u.side, SC.craft_left(u), csize, node.position, head, launching, from)
+	return {"node": node, "model": node, "side": u.side, "kind": u.kind, "size": csize * 4.0, "csize": csize, "high": high,
+		"box": AABB(-Vector3.ONE * csize * 2.0, Vector3.ONE * csize * 4.0), "fires": [], "breaches": 0, "hp_fx": {}, "hp_at": {},
+		"fresh": true, "roll": 1.0, "out": false, "craft": craft, "vel": Vector3.ZERO, "head": head, "anchor": node.position, "heat": 0.0}
+
+
+## Out of the battle: destroyed, jumped away, or landed.
+func _lose(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
+	v.out = true
+	_sel.erase(u.id)
+	if _follow == u.id:
+		_follow = -1
+		_last_sig = ""
+	var gone: bool = u.get("gone", false)
+	if v.has("craft"):
+		if gone or u.get("docked", false):
+			_wings.leave(v.craft, not u.get("docked", false))
+		else:
+			for c in v.craft:
+				_wings.kill(c)
+			v.craft.clear()
+			_bang(v.node.position, -14.0)
+		return
+	if v.has("pieces"):
+		for c in v.pieces:
+			_fx.pop(c.node.global_position, float(v.csize) * 0.8)
+			c.node.visible = false
+		v.pieces.clear()
+		_bang(v.node.position, -12.0)
+		return
+	var rig: ShipRig = v.rig
+	if gone:
+		v.leaving = 0.0   # to hyperspace: see _jump_out
+		return
+	if rig.size > 2.4 or SC.is_big(u.kind):
+		var d := ShipDeath.begin(rig, _fx, _cam, v.vel)
+		_deaths.append(d)
+		_cam.film_cut(rig, rig.size)
+	else:
+		_fx.blast(rig.position, rig.size * 0.55, v.vel * 0.5, 0.0, rig.size > 1.6)
+		_cam.shake(0.35, rig.position)
+		rig.visible = false
+		_bang(rig.position, -5.0)
+
+
+func _bang(at: Vector3, loud: float) -> void:
+	Sfx.play("explosion", loud - clampf(_cam.global_position.distance_to(at) * 0.16, 0.0, 9.0))
 
 
 # ================================================================ every frame
@@ -752,15 +613,82 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_time += delta
+	_shown += delta
 	var b := _data()
 	_update_call_banner(b)
 	_update_tips(b)
 	_update_comm(b, delta)
-	if b.is_empty():
-		_show_result()
-		_update_bolts(delta)
-		_overlay.queue_redraw()
+	# The show runs on the war's clock: it stops when you pause, and hurries a
+	# little (not twenty times over) when the war does.
+	_rate = 1.0
+	if mode == "battle" and not b.is_empty():
+		if not Game.clock_running():
+			_rate = 0.0
+		elif not (b.get("test", false) or b.get("tutorial", false)):
+			_rate = clampf(pow(float(GS.SPEEDS[Game.speed]) / 40.0, 0.35), 0.7, 2.0)
+	var dt := minf(delta, 0.1) * _rate
+	_fx.frame(dt)
+	_stage.frame(_cam, dt)
+	var over := b.is_empty()
+	if over:
+		# The battle is off the books the moment its last ship is lost, but
+		# she still has to blow up.
+		_over_t += delta
+		if not _last_b.is_empty():
+			_move_units(_last_b, dt)
+		_land_hits(_last_b)
+		if _over_t > (3.6 if not _deaths.is_empty() else 1.2):
+			_show_result()
+	else:
+		_last_b = b if mode == "battle" else {}
+		_move_units(b, dt)
+		_land_hits(b)
+	_wings.frame(dt)
+	for d in _deaths.duplicate():
+		if d.done():
+			_deaths.erase(d)
+		d.frame(dt)
+	for t in _terrain:
+		t.node.rotation.y += dt * (0.006 if t.kind == "asteroids" else 0.012)
+	if not over:
+		if _wheel.visible:
+			var wu: Dictionary = Game.space.unit_by_id(b, _wheel_uid)
+			if wu.is_empty() or wu.hull <= 0.0 or wu.gone:
+				_wheel.close()
+			else:
+				_wheel.center = _screen(wu)
+				_wheel.items = _wheel_items(b, wu)
+		_sync_pods(b)
+		_update_follow(b)
+		_update_bubble(b)
+		_update_hud(b)
+	_pan_keys(delta)
+	_cam.frame(delta)
+	var gm: ShaderMaterial = _grid.material_override
+	gm.set_shader_parameter("mid", _cam.focus)
+	gm.set_shader_parameter("reach", clampf(_cam.dist * 1.5, 18.0, 70.0))
+	_grid.visible = _ui.visible and not _cam.film
+	for m in _markers.duplicate():
+		m.t += delta
+		if m.t > 1.1:
+			_markers.erase(m)
+	_overlay.queue_redraw()
+	if over:
 		return
+	_minimap.queue_redraw()
+	_strength.queue_redraw()
+	_card_bars.queue_redraw()
+	if _card_spin:
+		_card_spin.rotation.y += delta * 0.35
+
+
+## Every ship and squadron, one frame.
+func _move_units(b: Dictionary, dt: float) -> void:
+	_wings.hulls.clear()
+	for id in _units:
+		var v: Dictionary = _units[id]
+		if v.has("rig") and not v.out:
+			_wings.hulls.append([v.node.position, float(v.size) * 0.3])
 	for u in b.units:
 		var alive: bool = u.hull > 0.0 and not u.gone
 		if not _units.has(u.id):
@@ -769,125 +697,221 @@ func _process(delta: float) -> void:
 			_units[u.id] = _make_unit(u)
 		var v: Dictionary = _units[u.id]
 		if not alive:
-			if v.node.visible:
-				if v.has("craft"):
-					# A squadron: landed (no bang), jumped out, or its last craft went.
-					for c in v.craft:
-						if u.get("docked", false):
-							continue
-						_craft_boom(c.node.global_position, v.csize, u.get("gone", false))
-				elif v.has("pieces"):
-					for c in v.pieces:
-						_craft_boom(c.node.global_position, v.csize, false)
-				else:
-					_explode(v.node.position, u.get("gone", false), v.size)
-				v.node.visible = false
-				_sel.erase(u.id)
+			if not v.out:
+				_lose(b, u, v)
+			if v.has("leaving"):
+				_jump_out(v, dt)
 			continue
-		var target := to_world(u.pos)
-		var old: Vector3 = v.node.position
-		v.node.position = old.lerp(target, clampf(delta * (12.0 if mode == "defence" else 4.0), 0.0, 1.0))
-		v.node.position.y = sin(_time * 0.7 + u.id) * 0.08
-		_sync_damage(u, v)
-		if u.get("crippled", false):
-			# Adrift: listing over and turning slowly, fires burning.
-			v.node.position.y -= 0.12
-			v.model.rotation.z = lerpf(v.model.rotation.z, 0.38 * v.roll, clampf(delta * 0.25, 0.0, 1.0))
-			v.node.rotation.y += delta * 0.03 * v.roll
+		if v.out:
 			continue
-		var look := Vector3.ZERO
+		v.heat = maxf(0.0, float(v.heat) - dt * 0.25)
 		var tgt: Dictionary = Game.space.unit_by_id(b, u.get("target", -1)) if mode == "battle" else {}
-		if not tgt.is_empty():
-			look = to_world(tgt.pos) - v.node.position
-		var moved: Vector3 = target - old
-		if moved.length() > 0.002:
-			look = moved
-		if mode == "defence":
-			look = Vector3(0, 0, -1)   # face out, towards where they'll come from
-		if look.length() > 0.01 and SC.stats(u.kind).speed > 0.0:
-			v.node.rotation.y = lerp_angle(v.node.rotation.y, atan2(look.x, look.z), clampf(delta * (2.6 if v.has("craft") else 1.5), 0.0, 1.0))
-		elif u.kind == "platform" and not tgt.is_empty():
-			# A gun platform swings its towers round to what it's shooting at.
-			var aim: Vector3 = to_world(tgt.pos) - v.node.position
-			v.node.rotation.y = lerp_angle(v.node.rotation.y, atan2(aim.x, aim.z), clampf(delta * 0.6, 0.0, 1.0))
+		if not tgt.is_empty() and (not _units.has(tgt.id) or _units[tgt.id].out):
+			tgt = {}
 		if v.has("craft"):
-			_update_cluster(u, v, delta, u.get("firing", false) and not tgt.is_empty())
+			_move_wing(b, u, v, tgt, dt)
 		elif v.has("pieces"):
-			_update_static(u, v, delta, tgt)
+			_update_static(u, v, dt, tgt)
+		else:
+			_move_ship(b, u, v, tgt, dt)
 		if u.has("ion_shot") and mode == "battle":
 			_ion_fx(b, u, v)
-		# Visible shots: a bolt every so often while the ship is firing.
-		if u.get("firing", false) and not tgt.is_empty():
-			_fire_cd[u.id] = _fire_cd.get(u.id, randf()) - delta
-			if _fire_cd[u.id] <= 0.0:
-				var fighter: bool = SC.stats(u.kind).get("fighter", false)
-				_fire_cd[u.id] = randf_range(0.4, 1.3) if not fighter else randf_range(0.15, 0.4)
-				var hot: bool = float(u.get("fx", {}).get("broadside", 0.0)) > b.last
-				var from: Vector3 = v.node.position
-				if v.has("craft") and not v.craft.is_empty():
-					from = v.craft.pick_random().node.global_position
-				elif v.has("pieces") and not v.pieces.is_empty():
-					from = v.pieces.pick_random().node.global_position
-				var bolt_col: Color = ION_COL if SC.stats(u.kind).get("ion", false) else SIDE_COL.get(u.side, Color.WHITE)
-				_bolt(from, to_world(tgt.pos), bolt_col, fighter or v.has("pieces"))
-				if hot:
-					_bolt(v.node.position + Vector3(0.3, 0, 0), to_world(tgt.pos), SIDE_COL.get(u.side, Color.WHITE), false)
-	if _wheel.visible:
-		var wu: Dictionary = Game.space.unit_by_id(b, _wheel_uid)
-		if wu.is_empty() or wu.hull <= 0.0 or wu.gone:
-			_wheel.close()
+
+
+## A smooth chase after a place that jumps along in steps (the rules move
+## ships four times a second).
+func _ease(v: Dictionary, at: Vector3, goal: Vector3, time: float, dt: float) -> Vector3:
+	if dt <= 0.0:
+		return at
+	var om := 2.0 / time
+	var x := om * dt
+	var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var off := at - goal
+	var tmp: Vector3 = ((v.vel as Vector3) + off * om) * dt
+	v.vel = ((v.vel as Vector3) - tmp * om) * e
+	return goal + (off + tmp) * e
+
+
+func _move_ship(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt: float) -> void:
+	var rig: ShipRig = v.rig
+	var goal := to_world(u.pos) + Vector3.UP * float(v.high)
+	if mode == "defence":
+		dt = maxf(dt, 0.001)
+		rig.position = rig.position.lerp(goal, 1.0 - exp(-dt * 12.0))
+		rig.frame(_fx.now, dt)
+		return
+	if float(v.jump) >= 0.0:
+		_jump_in(v, goal, dt)
+		rig.frame(_fx.now, dt)
+		return
+	rig.position = _ease(v, rig.position, goal, 0.55, dt)
+	_sync_damage(u, v, dt)
+	var vel: Vector3 = v.vel
+	if u.get("crippled", false):
+		# Adrift: listing over and turning slowly, fires burning, no lights.
+		v.high = float(v.high) - dt * 0.012
+		rig.engines(false, 0.0)
+		if rig.lamps and rig.lamps.off_at == INF:
+			rig.lamps.off_at = _fx.now
+		rig.tilt.rotation.z = lerpf(rig.tilt.rotation.z, 0.42 * v.roll, 1.0 - exp(-dt * 0.12))
+		rig.tilt.rotation.x = lerpf(rig.tilt.rotation.x, 0.16, 1.0 - exp(-dt * 0.08))
+		rig.rotation.y += dt * 0.022 * v.roll
+		rig.frame(_fx.now, dt)
+		return
+	var cls := SC.cls_of(u.kind)
+	var speed: float = SC.stats(u.kind).speed
+	# Which way to point: where she is going, or, in a fight, nearly side on
+	# to whoever she is shooting at, so her batteries bear.
+	var want := float(v.yaw)
+	if speed > 0.0 and Vector2(vel.x, vel.z).length() > 0.22:
+		want = atan2(vel.x, vel.z)
+	elif not tgt.is_empty():
+		var to: Vector3 = _units[tgt.id].node.position - rig.position
+		want = atan2(to.x, to.z)
+		if speed > 0.0:
+			want += v.roll * (0.62 if cls == "capital" else 0.4 if cls == "medium" else 0.15)
+	if speed > 0.0 or u.kind == "platform":
+		var most := (0.2 if cls == "capital" else 0.34 if cls == "medium" else 0.9 if cls == "small" else 0.3) * dt
+		var by := clampf(angle_difference(v.yaw, want) * (1.0 - exp(-dt * 1.1)), -most, most)
+		v.yaw = wrapf(float(v.yaw) + by, -PI, PI)
+		v.bank = lerpf(float(v.bank), clampf(-by / maxf(dt, 0.0001) * 0.7, -0.3, 0.3), 1.0 - exp(-dt * 1.2)) if dt > 0.0 else v.bank
+	rig.rotation.y = v.yaw
+	rig.tilt.rotation.z = float(v.bank) + sin(_fx.now * 0.5 + float(u.id)) * 0.012
+	rig.tilt.rotation.x = sin(_fx.now * 0.37 + float(u.id) * 2.0) * 0.008
+	rig.engines(speed > 0.0 and not (Game.space.hp_total(u, "engines") > 0 and Game.space.hp_down(u, "engines")), clampf(vel.length() / 1.6, 0.0, 1.0))
+	if float(u.get("ion_until", 0.0)) > float(b.get("last", 0.0)):
+		# Hit by an ion cannon: dead in space, crackling.
+		rig.engines(false, 0.0)
+		if randf() < dt * 9.0:
+			var p := ShipSkin.pick(rig.kind)
+			_fx.flash(rig.to_world(rig.on_hull(p[0])), rig.size * randf_range(0.08, 0.2), Color(0.5, 0.75, 1.0), 0.16, 0.9)
+	rig.frame(_fx.now, dt)
+	if u.get("firing", false) and not tgt.is_empty():
+		_fire(b, u, v, tgt, dt)
+
+
+func _move_wing(_b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt: float) -> void:
+	var craft: Array = v.craft
+	var left: int = SC.craft_left(u)
+	while craft.size() > left and not craft.is_empty():
+		_wings.kill(craft.pop_at(randi() % craft.size()))
+		_bang(v.node.position, -17.0)
+	var high: float = v.high
+	var foe := {}
+	if not tgt.is_empty():
+		var tv: Dictionary = _units[tgt.id]
+		high = float(tv.high) + float(v.high) * 0.3
+		if u.get("firing", false):
+			foe = {"uid": tgt.id, "at": tv.node.position, "size": tv.size, "hot": true}
+			if tv.has("craft"):
+				foe.craft = tv.craft
+			elif tv.has("rig"):
+				var rig: ShipRig = tv.rig
+				foe.point = func(from: Vector3) -> Vector3: return rig.hit_point(from + Vector3(randfn(0, 2), randfn(1, 2), randfn(0, 2)))[0]
+			else:
+				var pieces: Array = tv.pieces
+				foe.point = func(_from: Vector3) -> Vector3: return pieces.pick_random().node.global_position if not pieces.is_empty() else tv.node.position
+			v.heat = minf(1.0, float(v.heat) + dt)
+	var goal := to_world(u.pos)
+	goal.y = lerpf((v.anchor as Vector3).y, high, 1.0 - exp(-dt * 0.9))
+	if mode == "defence":
+		v.anchor = goal
+	else:
+		v.anchor = _ease(v, v.anchor, goal, 0.45, dt)
+	var way: Vector3 = v.vel
+	way.y *= 0.4
+	if way.length() < 0.5 and not tgt.is_empty():
+		way = _units[tgt.id].node.position - v.anchor
+	if way.length() > 0.1:
+		v.head = (v.head as Vector3).slerp(way.normalized(), 1.0 - exp(-dt * 2.5)).normalized()
+	_wings.fly(craft, v.anchor, v.head, foe, SC.stats(u.kind).get("bomber", false), BOLT_COL.get(u.side, Color.WHITE), dt)
+	v.node.position = DogFight.middle(craft, v.anchor)
+	if not foe.is_empty() and dt > 0.0:
+		_gun_sound(true)
+
+
+## Out of hyperspace: a streak that slams to a stop where she belongs.
+func _jump_in(v: Dictionary, goal: Vector3, dt: float) -> void:
+	var rig: ShipRig = v.rig
+	v.jump = float(v.jump) + dt
+	var u := clampf((float(v.jump) - 0.25) / 0.5, 0.0, 1.0)
+	var fwd := Vector3(sin(v.yaw), 0, cos(v.yaw))
+	rig.visible = u > 0.0
+	var left := pow(1.0 - u, 3.0)
+	rig.position = goal - fwd * left * rig.size * 26.0
+	rig.scale = Vector3(1, 1, 1.0 + left * 14.0)
+	rig.engines(true, 1.0)
+	if u >= 1.0:
+		v.jump = -1.0
+		v.vel = fwd * 0.8
+		rig.scale = Vector3.ONE
+		_fx.flash(goal - fwd * rig.size * 0.3, rig.size * 1.8, Color(0.7, 0.85, 1.0), 0.6)
+		_bang(goal, -16.0)
+
+
+func _jump_out(v: Dictionary, dt: float) -> void:
+	var rig: ShipRig = v.rig
+	if not is_instance_valid(rig) or not rig.visible:
+		return
+	var was := float(v.leaving)
+	v.leaving = was + dt
+	var u := clampf((float(v.leaving) - 0.7) / 0.35, 0.0, 1.0)
+	var fwd := rig.global_basis.z.normalized()
+	rig.engines(true, 2.0)
+	rig.frame(_fx.now, dt)
+	rig.position += fwd * dt * (0.6 + 420.0 * u * u * u)
+	rig.scale = Vector3(1, 1, 1.0 + u * u * 16.0)
+	if u >= 1.0:
+		rig.visible = false
+		_fx.flash(rig.position - fwd * 2.0, rig.size * 1.4, Color(0.7, 0.85, 1.0), 0.45)
+
+
+## What the film camera can point at.
+func _film_subjects() -> Array:
+	var out := []
+	for id in _units:
+		var v: Dictionary = _units[id]
+		if v.out or not is_instance_valid(v.node) or (v.has("rig") and not v.rig.visible) or v.has("pieces"):
+			continue
+		if v.has("craft"):
+			var up: Array = v.craft.filter(func(c): return c.state != DogFight.HANGAR)
+			if up.is_empty() or float(v.heat) <= 0.0:
+				continue
+			# Ride with one craft of the squadron.
+			var ride := _rider(up.pick_random())
+			out.append({"node": ride, "size": v.csize, "foe": v.side != Game.REPUBLIC, "fighter": true, "heat": v.heat, "at": ride.global_position})
 		else:
-			_wheel.center = _screen(wu)
-			_wheel.items = _wheel_items(b, wu)
-	for t in _terrain:
-		t.node.rotation.y += delta * (0.012 if t.kind == "asteroids" else 0.02)
-	_sync_pods(b)
-	_update_bolts(delta)
-	_update_follow(b, delta)
-	_update_bubble(b)
-	_update_hud(b)
-	for m in _markers.duplicate():
-		m.t += delta
-		if m.t > 1.1:
-			_markers.erase(m)
-	_overlay.queue_redraw()
-	_minimap.queue_redraw()
-	_strength.queue_redraw()
-	_card_bars.queue_redraw()
-	_pan_keys(delta)
-	if _card_spin:
-		_card_spin.rotation.y += delta * 0.35
+			out.append({"node": v.node, "size": v.size, "foe": v.side != Game.REPUBLIC, "fighter": false, "heat": float(v.heat) + v.fires.size() * 0.2, "at": v.node.global_position})
+	return out
+
+
+## A node that sits on one fighter, for the camera to chase.
+func _rider(c) -> Node3D:
+	if _ride == null:
+		_ride = Node3D.new()
+		add_child(_ride)
+	_ride_of = c
+	_ride.global_transform = Transform3D(c.basis(), c.pos)
+	return _ride
 
 
 func _pan_keys(delta: float) -> void:
+	if _ride_of != null and _ride != null:
+		_ride.visible = not _ride_of.gone
+		_ride.global_transform = Transform3D(_ride_of.basis(), _ride_of.pos)
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
-	var dir := Vector3.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		dir.z += 1
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		dir.z -= 1
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		dir.x += 1
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		dir.x -= 1
-	if dir != Vector3.ZERO:
-		_follow = -1
-		_focus += dir.normalized() * delta * _dist * 0.6
-		_clamp_focus()
-		_update_cam()
-
-
-func _clamp_focus() -> void:
-	_focus.x = clampf(_focus.x, -16, 16)
-	_focus.z = clampf(_focus.z, -12, 14)
-
-
-func _update_cam() -> void:
-	# Lower and closer when zoomed in, more top-down when zoomed out.
-	var pitch := deg_to_rad(lerpf(30.0, 58.0, clampf((_dist - 10.0) / 40.0, 0.0, 1.0)))
-	_cam.position = _focus + Vector3(0, sin(pitch), -cos(pitch)) * _dist
-	_cam.look_at(_focus)
+	var dir := Vector2.ZERO
+	dir.y += float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)) - float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))
+	dir.x += float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var spin := Vector2(float(Input.is_key_pressed(KEY_E)) - float(Input.is_key_pressed(KEY_Q)), float(Input.is_key_pressed(KEY_Z)) - float(Input.is_key_pressed(KEY_X)))
+	if dir == Vector2.ZERO and spin == Vector2.ZERO:
+		return
+	_end_film()
+	if dir != Vector2.ZERO:
+		_cam.pan(dir.normalized(), delta)
+	if spin != Vector2.ZERO:
+		_cam.turn(Vector2(spin.x, spin.y * 0.8) * delta * 330.0)
 
 
 func _sync_pods(b: Dictionary) -> void:
@@ -907,92 +931,165 @@ func _sync_pods(b: Dictionary) -> void:
 		_pods[i].visible = fmod(_time * 2.0 + i, 1.0) < 0.75
 
 
-func _bolt(from: Vector3, to: Vector3, col: Color, small: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.025 if small else 0.045
-	cm.height = 0.35 if small else 0.7
-	mi.mesh = cm
-	mi.material_override = Models.glow(col.lightened(0.35), 1.0)
-	add_child(mi)
-	var aim := to + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))
-	mi.look_at_from_position(from, aim, Vector3.UP)
-	mi.rotate_object_local(Vector3.RIGHT, PI / 2)
-	_bolts.append({"node": mi, "from": from, "to": aim, "t": 0.0, "dur": maxf(0.25, from.distance_to(aim) / 20.0)})
-	# The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
-	# tape pull, a fighter's the blaster bolt. Not every one of them: a fleet
-	# fires ten a second, and faster still when the battle is sped up.
+# ---------------------------------------------------------------- guns
+
+## A ship's batteries: every so often a volley from guns along the side that
+## faces her target, one after another.
+func _fire(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt: float) -> void:
+	v.heat = minf(1.0, float(v.heat) + dt * 0.6)
+	v.gun = float(v.gun) - dt
+	if float(v.gun) > 0.0 or dt <= 0.0:
+		return
+	var rig: ShipRig = v.rig
+	var tv: Dictionary = _units[tgt.id]
+	var st: Dictionary = SC.stats(u.kind)
+	var cls := SC.cls_of(u.kind)
+	var hot: bool = float(u.get("fx", {}).get("broadside", 0.0)) > float(b.get("last", 0.0))
+	var many := {"capital": 6, "medium": 4, "station": 4}.get(cls, 2) as int
+	var wide := {"capital": 0.085, "medium": 0.065, "station": 0.07}.get(cls, 0.045) as float
+	var col: Color = BOLT_COL.get(u.side, Color.WHITE)
+	if st.get("ion", false):
+		col = Color(0.45, 0.7, 1.0)
+	v.gun = randf_range(1.0, 2.1) * (0.55 if hot else 1.0)
+	if hot:
+		many += 5
+		wide *= 1.25
+	var at_fighters: bool = tv.has("craft")
+	for i in many:
+		var wait := i * randf_range(0.05, 0.13)
+		var there: Vector3 = tv.node.position
+		var from: Array = rig.hit_point(there)
+		var muzzle: Vector3 = from[0]
+		if at_fighters:
+			# Flak: thrown up in front of whichever craft is nearest the gun.
+			if tv.craft.is_empty():
+				return
+			var c = tv.craft.pick_random()
+			var spot: Vector3 = c.pos + c.fwd * c.speed * 0.3 + Vector3(randfn(0, 0.4), randfn(0, 0.4), randfn(0, 0.4))
+			var lands := _fx.bolt(muzzle, spot, col, wide * 0.6, 0.6, 28.0, wait)
+			_fx.flash(spot, 0.45, Color(1.0, 0.75, 0.45), 0.18, 0.7, 0.5, lands - _fx.now)
+			_fx.fire(spot, 0.4, 0.6, Vector3.ZERO, lands - _fx.now, 0.0, 0.7)
+		else:
+			there = _aim_at(tgt, tv, muzzle)
+			var lands := _fx.bolt(muzzle, there, col, wide, wide * 13.0, 23.0, wait)
+			if tv.has("rig"):
+				_hits.append({"at": lands, "uid": tgt.id, "from": muzzle, "aim": tv.rig.to_local(there), "big": cls != "small", "torp": false})
+			else:
+				_fx.flash(there, 0.35, Color(1.0, 0.75, 0.45), 0.2, 0.8, 0.4, lands - _fx.now)
+		_fx.flash(muzzle, wide * 4.5, col.lightened(0.3), 0.14, 0.8, 0.2, wait, v.vel)
+	_gun_sound(false, muzzle_dist(rig.position))
+
+
+func muzzle_dist(at: Vector3) -> float:
+	return _cam.global_position.distance_to(at)
+
+
+## Where a shot from `from` meets her: her shield while it holds, else hull.
+func _aim_at(u: Dictionary, v: Dictionary, from: Vector3) -> Vector3:
+	if v.has("rig"):
+		var rig: ShipRig = v.rig
+		var p: Vector3 = rig.hit_point(from)[0]
+		return rig.shield_point(from, p) if float(u.get("shield", 0.0)) > 0.0 else p
+	if v.has("pieces") and not v.pieces.is_empty():
+		return v.pieces.pick_random().node.global_position
+	return v.node.position
+
+
+## Shots that have arrived: a ripple on her shield, or fire on her plating.
+func _land_hits(b: Dictionary) -> void:
+	if _hits.is_empty():
+		return
+	var still := []
+	for h in _hits:
+		if float(h.at) > _fx.now:
+			still.append(h)
+			continue
+		if not _units.has(h.uid):
+			continue
+		var v: Dictionary = _units[h.uid]
+		if v.out or not v.has("rig"):
+			continue
+		var rig: ShipRig = v.rig
+		var u: Dictionary = Game.space.unit_by_id(b, h.uid) if not b.is_empty() else {}
+		var at: Vector3 = rig.to_global(h.aim)
+		var k := 1.0 if h.big else 0.45
+		if float(u.get("shield", 0.0)) > 0.0 and not h.torp:
+			rig.shield_hit(at)
+			_fx.flash(at, 0.55 * k + 0.1, rig.shield_col(), 0.22, 0.55)
+			continue
+		_fx.flash(at, 0.6 * k + 0.12, Color(1.0, 0.7, 0.4), 0.2, 0.8)
+		if h.torp:
+			_fx.pop(at, 0.4, v.vel)
+			rig.burn(rig.near(at))
+		elif randf() < 0.55 * k + 0.1:
+			_fx.fire(at, 0.42 * k + 0.12, randf_range(0.4, 0.8), v.vel)
+			if randf() < 0.45:
+				rig.burn(rig.near(at))
+				_fx.shards(at, 3, 0.05, 1.4, 1.2, v.vel, (at - rig.global_position).normalized())
+	_hits = still
+
+
+## The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
+## tape pull, a fighter's the blaster bolt. Not every one of them: a fleet
+## fires ten a second. The further off, the quieter (v0.60).
+func _gun_sound(small: bool, far := 20.0) -> void:
 	var now := Time.get_ticks_msec()
 	if small:
-		if now - _shot_ms > 280:
+		if now - _shot_ms > 320 and randf() < 0.3:
 			_shot_ms = now
-			Sfx.play("blaster_clone", -20.0, 0.12, 1.15)
+			Sfx.play("blaster_clone", -21.0, 0.12, 1.15)
 	elif now - _gun_ms > 560:
 		_gun_ms = now
-		Sfx.play("turbolaser", -14.0, 0.1)
-
-
-func _update_bolts(delta: float) -> void:
-	for bl in _bolts.duplicate():
-		bl.t += delta
-		var f: float = bl.t / bl.dur
-		if f >= 1.0:
-			bl.node.queue_free()
-			_bolts.erase(bl)
-			if randf() < 0.35:
-				_spark(bl.to)
-			continue
-		bl.node.position = bl.from.lerp(bl.to, f)
-
-
-## A little flash where a bolt hits.
-func _spark(at: Vector3) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.12
-	sm.height = 0.24
-	mi.mesh = sm
-	mi.material_override = Models.glow(Color(1.0, 0.85, 0.55), 0.9)
-	mi.position = at
-	add_child(mi)
-	var tw := create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25)
-	tw.parallel().tween_property(mi, "transparency", 1.0, 0.25)
-	tw.tween_callback(mi.queue_free)
-
-
-func _explode(at: Vector3, jumped: bool, size: float) -> void:
-	for k in (1 if jumped else 3):
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.4 * maxf(1.0, size * 0.5)
-		sm.height = sm.radius * 2.0
-		mi.mesh = sm
-		mi.material_override = Models.glow(Color(0.6, 0.85, 1.0) if jumped else [Color(1.0, 0.6, 0.2), Color(1.0, 0.9, 0.6), Color(0.9, 0.3, 0.1)][k], 0.9)
-		mi.position = at + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)) * size
-		add_child(mi)
-		var tw := create_tween()
-		tw.tween_interval(k * 0.15)
-		tw.tween_property(mi, "scale", Vector3.ONE * (0.3 if jumped else 3.5 - k * 0.6), 0.9)
-		tw.parallel().tween_property(mi, "transparency", 1.0, 0.9)
-		tw.tween_callback(mi.queue_free)
-	if not jumped:
-		Sfx.play("explosion")
+		Sfx.play("turbolaser", -12.0 - clampf(far * 0.14, 0.0, 8.0), 0.1)
 
 
 # ================================================================ input
+
+## The film camera goes back to being yours on the first key, click or wheel.
+func _end_film() -> void:
+	if _cam.film:
+		_cam.stop_film()
+		_ui.visible = true
+
+
+func _toggle_film() -> void:
+	if _cam.film:
+		_end_film()
+	elif mode == "battle" and not _data().is_empty():
+		_close_popup()
+		_wheel.close()
+		_follow = -1
+		_cam.start_film()
+		_ui.visible = false
+
+
+func _release_mouse() -> void:
+	if _turning:
+		_turning = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().warp_mouse(_rmb_from)
+	_rmb = false
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventMouseButton:
+		if event.pressed:
+			if _cam.film:
+				_end_film()
+				if event.button_index == MOUSE_BUTTON_LEFT:
+					return
+			elif not _ui.visible and event.button_index == MOUSE_BUTTON_LEFT:
+				_ui.visible = true   # (hidden with H)
+				return
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				_dist = maxf(8.0, _dist * 0.9)
-				_update_cam()
+				if event.pressed:
+					_cam.zoom(maxf(event.factor, 1.0) if event.factor > 0.0 else 1.0, _ground(event.position))
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_dist = minf(52.0, _dist / 0.9)
-				_update_cam()
+				if event.pressed:
+					_cam.zoom(-(maxf(event.factor, 1.0) if event.factor > 0.0 else 1.0))
 			MOUSE_BUTTON_MIDDLE:
 				_panning = event.pressed
 			MOUSE_BUTTON_LEFT:
@@ -1012,7 +1109,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						if _drag_from.distance_to(event.position) < 8.0:
 							_move_to(event.position)
 					else:
-						var clicked := _unit_at(event.position, true) if _drag_from.distance_to(event.position) < 8.0 else -1
+						var still: bool = _drag_from.distance_to(event.position) < 8.0
+						if still and _double_click(event.position):
+							return
+						var clicked := _unit_at(event.position, true) if still else -1
 						if mode == "battle" and clicked != -1 and _sel.has(clicked) and _sel.size() == 1 and not event.shift_pressed:
 							_open_wheel(clicked)
 						else:
@@ -1020,15 +1120,30 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_close_popup()
-					_command(event.position)
+					_rmb = true
+					_rmb_from = event.position
+				elif _rmb:
+					var turned := _turning
+					_release_mouse()
+					if not turned:
+						_command(event.position)
 	elif event is InputEventMouseMotion:
+		if _rmb:
+			# Held and dragged: look round. The mouse stays put meanwhile, so
+			# it never runs into the edge of the screen.
+			if not _turning and event.position.distance_to(_rmb_from) > 6.0:
+				_turning = true
+				_end_film()
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if _turning:
+				_cam.turn(event.relative)
+			return
 		_hover_hp = _hp_at(event.position)
 		_hover_uid = _unit_at(event.position, false) if mode == "battle" else -1
+		_hover_mine = _unit_at(event.position, true)
 		if _panning:
 			_follow = -1
-			_focus += Vector3(event.relative.x, 0, event.relative.y) * 0.0025 * _dist
-			_clamp_focus()
-			_update_cam()
+			_cam.drag(event.relative)
 		elif _dragging and _drag_units:
 			var a = _ground(_drag_last)
 			var c = _ground(event.position)
@@ -1039,9 +1154,17 @@ func _unhandled_input(event: InputEvent) -> void:
 					var u: Dictionary = Game.space.unit_by_id(_preview, id)
 					if not u.is_empty() and SC.stats(u.kind).speed > 0.0:
 						u.pos = (u.pos + d).clamp(Vector2(60, 60), SC.MAP - Vector2(60, 60))
+	elif event is InputEventMagnifyGesture:
+		_cam.zoom(log(event.factor) / log(1.0 / 0.88), _ground(event.position))
+	elif event is InputEventPanGesture:
+		_cam.turn(event.delta * 9.0)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			if _pick_move:
+			if _cam.film:
+				_end_film()
+			elif not _ui.visible:
+				_ui.visible = true
+			elif _pick_move:
 				_pick_move = false
 			elif _popup and _popup.visible:
 				_close_popup()
@@ -1054,20 +1177,63 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_TAB:
 			_cycle_selection()
 		elif event.keycode == KEY_F and mode == "battle":
+			_end_film()
 			_toggle_follow()
+		elif event.keycode == KEY_C:
+			_toggle_film()
+		elif event.keycode == KEY_H:
+			_end_film()
+			_ui.visible = not _ui.visible
+		elif event.keycode == KEY_HOME:
+			_follow = -1
+			if mode == "battle" and not _data().is_empty():
+				_first_view(_data())
 
 
+## A second click on the same ship: lock the camera on her.
+func _double_click(at: Vector2) -> bool:
+	var id := _unit_at(at, true)
+	if id == -1 and mode == "battle":
+		id = _unit_at(at, false)
+	var now := Time.get_ticks_msec()
+	var twice: bool = id != -1 and id == _click_uid and now - _click_ms < 380
+	_click_uid = id
+	_click_ms = now
+	if twice and mode == "battle":
+		_wheel.close()
+		_lock_on(id)
+		return true
+	return false
+
+
+## Where a ship is on screen (far off it when she is behind you).
 func _screen(u: Dictionary) -> Vector2:
-	return _cam.unproject_position(_units[u.id].node.position) if _units.has(u.id) else Vector2(-999, -999)
+	if not _units.has(u.id) or not is_instance_valid(_units[u.id].node):
+		return Vector2(-9999, -9999)
+	var at: Vector3 = _units[u.id].node.global_position
+	return _cam.unproject_position(at) if not _cam.is_position_behind(at) else Vector2(-9999, -9999)
 
 
-## World point on the battle plane under a screen position (or null).
+## Roughly how big she is on screen: half her length, in pixels.
+func _radius(u: Dictionary) -> float:
+	if not _units.has(u.id) or not is_instance_valid(_units[u.id].node):
+		return 0.0
+	var v: Dictionary = _units[u.id]
+	var far := maxf(0.2, _cam.global_position.distance_to(v.node.global_position))
+	return float(v.size) * 0.5 / (far * tan(deg_to_rad(_cam.fov) * 0.5)) * get_viewport().get_visible_rect().size.y * 0.5
+
+
+## World point on the battle plane under a screen position (or null, when you
+## are looking past it into space).
 func _ground(at: Vector2):
 	var from := _cam.project_ray_origin(at)
 	var dir := _cam.project_ray_normal(at)
-	if absf(dir.y) < 0.001:
+	if absf(dir.y) < 0.0005:
 		return null
-	return from + dir * (-from.y / dir.y)
+	var far := -from.y / dir.y
+	if far <= 0.0 or far > 420.0:
+		return null
+	return from + dir * far
 
 
 func _unit_at(at: Vector2, mine: bool) -> int:
@@ -1075,12 +1241,16 @@ func _unit_at(at: Vector2, mine: bool) -> int:
 	if b.is_empty():
 		return -1
 	var best := -1
-	var bd := 42.0
+	var bd := 26.0
 	var pool: Array = Game.space.alive(b, Game.REPUBLIC if mine else "enemy")
 	if not mine and mode == "battle":
 		pool.append_array(Game.space.wrecks(b).filter(func(w): return w.side != Game.REPUBLIC))
 	for u in pool:
-		var d := _screen(u).distance_to(at)
+		# Anywhere on a big ship counts, and so does the mark over her.
+		var p := _screen(u)
+		var rad := _radius(u)
+		var d := maxf(0.0, p.distance_to(at) - minf(rad * 0.45, 120.0))
+		d = minf(d, (p + Vector2(0, -clampf(rad * 0.42, 5.0, 150.0) - 12.0)).distance_to(at))
 		if d < bd:
 			bd = d
 			best = u.id
@@ -1122,9 +1292,7 @@ func _cycle_selection() -> void:
 	_sel.clear()
 	var u: Dictionary = mine[(cur + 1) % mine.size()]
 	_sel[u.id] = true
-	_focus = to_world(u.pos) + Vector3(0, 0, 3)
-	_clamp_focus()
-	_update_cam()
+	_cam.go(to_world(u.pos))
 
 
 func _command(at: Vector2) -> void:
@@ -1132,7 +1300,7 @@ func _command(at: Vector2) -> void:
 	if b.is_empty() or _sel.is_empty():
 		return
 	var hit = _ground(at)
-	if hit == null:
+	if hit == null and mode == "defence":
 		return
 	if mode == "defence":
 		# Move the selected group so its middle lands where you clicked.
@@ -1187,6 +1355,9 @@ func _command(at: Vector2) -> void:
 		_order_selected({"type": "focus", "target": fu.id})
 		if fu.get("crippled", false):
 			_toast("Finishing off %s (no salvage from her after the battle)." % fu.name)
+		return
+	if hit == null:
+		_toast("Point at the grid to send them there.")
 		return
 	var p := to_map(hit).clamp(Vector2.ZERO, SC.MAP)
 	# Keep the group's shape: each ship moves by the same offset.
@@ -1371,9 +1542,7 @@ func _wheel_picked(it: Dictionary) -> void:
 		"focus":
 			var u: Dictionary = Game.space.unit_by_id(_data(), _wheel_uid)
 			if not u.is_empty():
-				_focus = to_world(u.pos) + Vector3(0, 0, 3)
-				_clamp_focus()
-				_update_cam()
+				_cam.go(to_world(u.pos))
 
 
 func _move_to(at: Vector2) -> void:
@@ -1910,15 +2079,15 @@ func _update_hud(b: Dictionary) -> void:
 		if _pick_move:
 			_hint.text = "MOVE: left-click where the ship should go   ·   Esc: cancel"
 		elif not fu.is_empty():
-			_hint.text = "Following %s   ·   F or pan to stop" % fu.name
+			_hint.text = "Circling %s   ·   Hold right mouse: look round   ·   F or WASD: stop" % fu.name
 		else:
-			_hint.text = "Click a ship: orders   ·   Right-click: move / attack / aim   ·   F: follow   ·   Tab: next"
+			_hint.text = "Hold right mouse: look round   ·   Right-click: move, attack   ·   Double-click: circle a ship   ·   C: film   ·   H: hide"
 		_goals.queue_redraw()
 	else:
 		var p: Dictionary = Game.planets[key]
 		_clock.text = "Your ships here wait in this layout. When the enemy comes, the battle starts like this."
 		_log.text = ""
-		_hint.text = "Drag selected ships to place them   ·   Right-click: move them"
+		_hint.text = "Drag selected ships to place them   ·   Right-click: move them   ·   Hold right mouse: look round"
 	var u := _primary(b)
 	var sig := "%s|%s|%d|%s|%d" % [mode, str(u.get("id", -1)), _sel.size(), u.get("doctrine", ""), _follow]
 	if sig != _last_sig:
@@ -1941,7 +2110,8 @@ func _rebuild_card(b: Dictionary, u: Dictionary) -> void:
 		for c in _card_spin.get_children():
 			c.queue_free()
 		if kind != "":
-			var m := _ship_model(kind, 2.2)
+			var m := ShipRig.make(kind, 2.2, "")
+			m.engines(true, 0.0)
 			_card_spin.add_child(m)
 	if u.is_empty():
 		_card_name.text = "NO SHIP SELECTED"
@@ -2185,9 +2355,7 @@ func _update_strip(b: Dictionary) -> void:
 				if Input.is_key_pressed(KEY_CTRL) or bt.get_meta("last_click", 0.0) > _time - 0.4:
 					var uu: Dictionary = Game.space.unit_by_id(_data(), id)
 					if not uu.is_empty():
-						_focus = to_world(uu.pos) + Vector3(0, 0, 3)
-						_clamp_focus()
-						_update_cam()
+						_cam.go(to_world(uu.pos))
 				elif not Input.is_key_pressed(KEY_SHIFT) and mode == "battle":
 					_open_wheel(id)
 				bt.set_meta("last_click", _time))
@@ -2335,7 +2503,8 @@ func _rebuild_def_panel() -> void:
 func _mm(p: Vector2) -> Vector2:
 	# Map (with a margin for the planet below) -> minimap pixels.
 	var span := Vector2(SC.MAP.x + 400, SC.MAP.y + 900)
-	return (p + Vector2(200, 200)) / span * MINIMAP
+	# (Ahead is up: the planet sits at the top, as you see it from the start.)
+	return Vector2(p.x + 200, span.y - (p.y + 200)) / span * MINIMAP
 
 
 func _draw_minimap() -> void:
@@ -2352,9 +2521,9 @@ func _draw_minimap() -> void:
 		return
 	if b.get("planet", false):
 		var pc := _mm(SC.PLANET_POS)
-		_minimap.draw_arc(pc, MINIMAP.x * 0.16, PI, TAU, 24, Color(0.4, 0.7, 1.0, 0.6), 2.0)
+		_minimap.draw_arc(pc, MINIMAP.x * 0.16, 0, PI, 24, Color(0.4, 0.7, 1.0, 0.6), 2.0)
 		_minimap.draw_circle(pc, MINIMAP.x * 0.16, Color(0.2, 0.4, 0.6, 0.25))
-	var field := Rect2(_mm(Vector2.ZERO), _mm(SC.MAP) - _mm(Vector2.ZERO))
+	var field := Rect2(_mm(Vector2.ZERO), _mm(SC.MAP) - _mm(Vector2.ZERO)).abs()
 	_minimap.draw_rect(field, Color(0.4, 0.7, 1.0, 0.25), false, 1.0)
 	if b.get("goals", {}).has("orbit"):
 		var oc := _mm(SC.ORBIT_POS)
@@ -2378,29 +2547,27 @@ func _draw_minimap() -> void:
 		elif u.get("flag", false) or u.get("objective", false):
 			_minimap.draw_rect(Rect2(_mm(u.pos) - Vector2(sz + 2, sz + 2), Vector2(sz + 2, sz + 2) * 2), UITheme.GOLD, false, 1.0)
 		_minimap.draw_rect(Rect2(_mm(u.pos) - Vector2(sz, sz), Vector2(sz, sz) * 2), col)
-	# The camera's view on the battle plane.
-	var vs := get_viewport().get_visible_rect().size
-	var corners := []
-	for c in [Vector2(0, 0), Vector2(vs.x, 0), vs, Vector2(0, vs.y)]:
-		var hit = _ground(c)
-		if hit == null:
-			return
-		corners.append(_mm(to_map(hit)))
-	corners.append(corners[0])
-	var box := PackedVector2Array([Vector2.ZERO, Vector2(MINIMAP.x, 0), MINIMAP, Vector2(0, MINIMAP.y)])
-	for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array(corners), box):
-		_minimap.draw_polyline(piece, Color(1, 1, 1, 0.75), 1.0)
+	# Where the camera is and which way it looks.
+	var eye := _mm(to_map(_cam.global_position))
+	var fwd := -_cam.global_basis.z
+	var way := (_mm(to_map(_cam.global_position + Vector3(fwd.x, 0, fwd.z) * 10.0)) - eye).normalized()
+	if way != Vector2.ZERO:
+		var half := deg_to_rad(_cam.fov * 0.5) * 1.5
+		var wedge := PackedVector2Array([eye, eye + way.rotated(-half) * 90.0, eye + way.rotated(half) * 90.0])
+		var box := PackedVector2Array([Vector2.ZERO, Vector2(MINIMAP.x, 0), MINIMAP, Vector2(0, MINIMAP.y)])
+		for piece in Geometry2D.intersect_polygons(wedge, box):
+			_minimap.draw_colored_polygon(piece, Color(OURS, 0.13))
+			piece.append(piece[0])
+			_minimap.draw_polyline(piece, Color(OURS, 0.55), 1.0, true)
 
 
 func _minimap_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			or event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		var span := Vector2(SC.MAP.x + 400, SC.MAP.y + 900)
-		var p: Vector2 = event.position / MINIMAP * span - Vector2(200, 200)
+		var p := Vector2(event.position.x / MINIMAP.x * span.x - 200.0, span.y - event.position.y / MINIMAP.y * span.y - 200.0)
 		_follow = -1
-		_focus = to_world(p)
-		_clamp_focus()
-		_update_cam()
+		_cam.go(to_world(p))
 
 
 # ---- top strength bars
@@ -2495,116 +2662,22 @@ func _draw_overlay() -> void:
 		return
 	_draw_orbit_zone(b)
 	_draw_terrain(b)
-	# Target lines from your selected ships.
+	# Where your selected ships are going, and who they are shooting at.
 	if mode == "battle":
 		for id in _sel:
 			var u: Dictionary = Game.space.unit_by_id(b, id)
-			if u.is_empty() or not _units.has(u.id):
+			if u.is_empty() or not _units.has(u.id) or _units[u.id].out:
 				continue
 			var t: Dictionary = Game.space.unit_by_id(b, u.get("target", -1))
+			var at: Vector3 = _units[u.id].node.position
 			if u.order.type == "move":
-				var to := to_world(u.order.point)
-				if not _cam.is_position_behind(to):
-					_dash(_screen(u), _cam.unproject_position(to), Color(FRIEND, 0.5))
-			elif not t.is_empty() and t.hull > 0.0 and _units.has(t.id):
-				_dash(_screen(u), _screen(t), Color(FOE, 0.45))
+				_line3d(Vector3(at.x, 0, at.z), to_world(u.order.point), Color(OURS, 0.6), true)
+				_ring(to_world(u.order.point), 0.35, Color(OURS, 0.7), 1.5, false)
+			elif not t.is_empty() and t.hull > 0.0 and _units.has(t.id) and not _units[t.id].out:
+				_line3d(at, _units[t.id].node.position, Color(THEIRS, 0.4), true)
 	for u in Game.space.alive(b):
-		if not _units.has(u.id) or _cam.is_position_behind(_units[u.id].node.position):
-			continue
-		var v: Dictionary = _units[u.id]
-		var mine: bool = u.side == Game.REPUBLIC
-		var col := FRIEND if mine else FOE
-		var fighter: bool = SC.stats(u.kind).get("fighter", false)
-		if _sel.has(u.id):
-			_ring(v.node.position, v.size * 0.6, Color(col, 0.95), 2.0, true)
-		var p := _screen(u)
-		var flag: bool = u.get("flag", false)
-		# Badge + bars float above the ship.
-		var lift := 26.0 + clampf(v.size * 140.0 / _dist, 0.0, 70.0)
-		var bsz := 18.0 if not fighter else 13.0
-		if flag or u.get("objective", false):
-			bsz = 22.0
-		var bp := p + Vector2(-bsz * 0.5, -lift - bsz)
-		_overlay.draw_rect(Rect2(bp, Vector2(bsz, bsz)), Color(0, 0, 0, 0.65))
-		var border: Color = UITheme.GOLD if flag or u.get("objective", false) else Color(col, 0.95 if _sel.has(u.id) else 0.7)
-		_overlay.draw_rect(Rect2(bp, Vector2(bsz, bsz)), border, false, 2.0 if flag else 1.5)
-		SpaceIcons.draw(_overlay, "flagship" if flag else SpaceIcons.ship_glyph(u.kind), Rect2(bp + Vector2(2, 2), Vector2(bsz - 4, bsz - 4)), col, 1.2)
-		var bw := 36.0 if not fighter else 20.0
-		var hf: float = u.hull / u.max_hull
-		var top := p + Vector2(-bw * 0.5, -lift + 4)
-		if SC.is_squadron(u):
-			# One pip per craft: they go dark as the squadron loses them.
-			var full: int = int(u.craft_max)
-			var left: int = SC.craft_left(u)
-			var pw := 5.0
-			top = p + Vector2(-(full * pw) * 0.5, -lift + 4)
-			for i in full:
-				_overlay.draw_rect(Rect2(top + Vector2(i * pw, 0), Vector2(pw - 1, 4)), Color(col, 0.95) if i < left else Color(0, 0, 0, 0.7))
-			if _sel.has(u.id) or _hover_uid == u.id:
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 11), "%s  %d/%d" % [u.name if mine else SC.stats(u.kind).name, left, full], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.9))
-			if u.has("callsign"):
-				# An Ace squadron flies under its callsign, always shown.
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 23 if (_sel.has(u.id) or _hover_uid == u.id) else 11), "\"%s\"" % u.callsign, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(UITheme.GOLD, 0.95))
-			continue
-		if SC.is_cluster(u):
-			# Satellites and mines: one pip per piece still out there.
-			var all: int = int(u.pieces_max)
-			var out: int = SC.pieces_left(u)
-			var pw2 := 6.0
-			top = p + Vector2(-(all * pw2) * 0.5, -lift + 4)
-			for i in all:
-				_overlay.draw_rect(Rect2(top + Vector2(i * pw2, 0), Vector2(pw2 - 1, 4)), Color(col, 0.95) if i < out else Color(0, 0, 0, 0.7))
-			if _sel.has(u.id) or _hover_uid == u.id or (not mine and _dist < 16.0):
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 12), "%s  %d/%d" % [u.name, out, all], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.9))
-			continue
-		_overlay.draw_rect(Rect2(top, Vector2(bw, 4)), Color(0, 0, 0, 0.7))
-		_overlay.draw_rect(Rect2(top, Vector2(bw * hf, 4)), Color("6fd36f") if hf > 0.6 else Color("e9b824") if hf > 0.3 else Color("e05a5a"))
-		if u.max_shield > 0.0:
-			_overlay.draw_rect(Rect2(top + Vector2(0, 5), Vector2(bw, 3)), Color(0, 0, 0, 0.7))
-			_overlay.draw_rect(Rect2(top + Vector2(0, 5), Vector2(bw * u.shield / u.max_shield, 3)), Color("4fa8ff"))
-		if (_sel.has(u.id) or flag or u.get("objective", false) or u.kind == "ioncannon" or (not mine and _dist < 16.0)) and not fighter:
-			_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 13), u.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(UITheme.GOLD, 0.95) if flag else Color(1, 1, 1, 0.9))
-		if flag and not mine:
-			var line_y := 26.0
-			if u.has("admiral"):
-				var adm: Dictionary = Admirals.by_id(u.admiral)
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, line_y), "%s · %s" % [String(adm.name).to_upper(), Admirals.TRAITS[adm.trait].name], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(UITheme.GOLD, 0.9))
-				line_y += 12.0
-			var scr: float = Game.space.screen(b, u)
-			if scr > 0.0:
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, line_y), "ESCORTED · %d%% OF HITS SOAKED" % int(scr * 100), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffcf7a"))
-		# A carrier readying a squadron: a little progress tick under its bars.
-		var q: Array = u.get("hangar", {}).get("queue", [])
-		if mine and not q.is_empty() and float(q[0].left) > 0.0:
-			var fr: float = 1.0 - float(q[0].left) / maxf(1.0, float(q[0].prep))
-			_overlay.draw_rect(Rect2(top + Vector2(0, 10), Vector2(bw, 2)), Color(0, 0, 0, 0.7))
-			_overlay.draw_rect(Rect2(top + Vector2(0, 10), Vector2(bw * fr, 2)), UITheme.GOLD)
-		# Running effects get little pips under the bars.
-		var pip := 0
-		for k in u.get("fx", {}):
-			if float(u.fx[k]) > float(b.get("last", 0.0)) and Galaxy.AB.has(k):
-				SpaceIcons.draw(_overlay, Galaxy.AB[k].icon, Rect2(top + Vector2(pip * 13, 11), Vector2(11, 11)), UITheme.GOLD, 1.0)
-				pip += 1
-		# Terrain she's sitting in (only where it does something to her).
-		if mode == "battle":
-			var ufx: Dictionary = u.get("fx", {})
-			if u.get("in_rock", false) and SC.is_big(u.kind):
-				SpaceIcons.draw(_overlay, "asteroids", Rect2(top + Vector2(pip * 13, 11), Vector2(11, 11)), Color(SpaceTerrain.KINDS.asteroids.col, 0.5 if ufx.has("rock_safe") else 1.0), 1.0)
-				pip += 1
-			if u.get("in_neb", false):
-				SpaceIcons.draw(_overlay, "nebula", Rect2(top + Vector2(pip * 13, 11), Vector2(11, 11)), Color(SpaceTerrain.KINDS.nebula.col, 0.5 if ufx.has("neb_safe") else 1.0), 1.0)
-				pip += 1
-			# Hit by an ion cannon: dead in space, crackling.
-			var stun: float = float(u.get("ion_until", 0.0)) - float(b.get("last", 0.0))
-			if stun > 0.0:
-				_overlay.draw_string(UITheme.font(), top + Vector2(-20, 34), "ION STUN %s" % _clock_text(stun), HORIZONTAL_ALIGNMENT_CENTER, bw + 40, 11, ION_COL)
-				for k in 3:
-					var a0 := randf() * TAU
-					_arc3d(v.node.position, v.size * randf_range(0.25, 0.5), a0, a0 + randf_range(0.5, 1.3), Color(ION_COL, 0.9), 1.5, 5, false)
-			# A planetary ion cannon: when it fires next.
-			if u.has("ion_next") and not b.has("routed"):
-				var left: float = maxf(0.0, float(u.ion_next) - float(b.get("last", 0.0)))
-				_overlay.draw_string(UITheme.font(), bp + Vector2(bsz + 5, 26), "NEXT SHOT %s" % _clock_text(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, ION_COL if left > 20.0 else UITheme.GOLD)
+		if _units.has(u.id) and not _units[u.id].out:
+			_draw_tag(b, u, _units[u.id])
 	_draw_wrecks(b)
 	_draw_hardpoints(b)
 	_draw_hp_tip(b)
@@ -2614,6 +2687,127 @@ func _draw_overlay() -> void:
 		if r.size.length() > 8.0:
 			_overlay.draw_rect(r, Color(FRIEND, 0.1))
 			_overlay.draw_rect(r, Color(FRIEND, 0.8), false, 1.0)
+
+
+## Lines from a ship to where she is going, and down to the battle plane.
+func _line3d(a: Vector3, c: Vector3, col: Color, dashed: bool) -> void:
+	if _cam.is_position_behind(a) or _cam.is_position_behind(c):
+		return
+	var p := _cam.unproject_position(a)
+	var q := _cam.unproject_position(c)
+	if p.length() > 9000.0 or q.length() > 9000.0:
+		return
+	if dashed:
+		_dash(p, q, col)
+	else:
+		_overlay.draw_line(p, q, col, 1.0, true)
+
+
+## What floats over one ship: a small mark in her side's colour, her name and
+## bars only when they matter (you point at her, she is hurt, or she is the
+## flagship), and nothing in the way when you are close enough to just look.
+func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
+	var p := _screen(u)
+	if p.x < -900.0:
+		return
+	var f := UITheme.font()
+	var mine: bool = u.side == Game.REPUBLIC
+	var col := OURS if mine else THEIRS
+	var picked := _sel.has(u.id)
+	var hover: bool = _hover_uid == u.id or _hover_mine == u.id
+	var flag: bool = u.get("flag", false) or u.get("objective", false)
+	var wing := SC.is_squadron(u)
+	var rad := _radius(u)
+	if picked:
+		# (The arcs of her shield and hull round her are the interface's.)
+		var foot := Vector3(v.node.position.x, 0, v.node.position.z)
+		_ring(foot, float(v.size) * 0.58, Color(PICKED, 0.85), 2.0, true)
+		_line3d(foot, v.node.position, Color(PICKED, 0.45), false)
+	elif hover:
+		_line3d(Vector3(v.node.position.x, 0, v.node.position.z), v.node.position, Color(col, 0.35), false)
+	# Up close the ship speaks for herself.
+	var fade := 1.0 if picked or hover else clampf(1.5 - rad / 170.0, 0.0, 1.0)
+	if fade <= 0.02:
+		return
+	var top := p + Vector2(0, -clampf(rad * 0.42, 5.0, 150.0) - 12.0)
+	var sz := 6.0 if wing else 7.0 if not flag else 10.0
+	var mark := PackedVector2Array([top + Vector2(0, -sz), top + Vector2(sz, 0), top + Vector2(0, sz), top + Vector2(-sz, 0)])
+	if wing:
+		mark = PackedVector2Array([top + Vector2(0, -sz), top + Vector2(sz, sz * 0.8), top + Vector2(0, sz * 0.3), top + Vector2(-sz, sz * 0.8)])
+	_overlay.draw_colored_polygon(mark, Color(PICKED if picked or (flag and not mine) else col, 0.92 * fade))
+	if flag and not picked:
+		_overlay.draw_arc(top, sz + 4.0, 0, TAU, 28, Color(PICKED, 0.75 * fade), 1.5, true)
+	var y := top.y - sz - 6.0
+	var hf: float = u.hull / u.max_hull
+	var stun: float = float(u.get("ion_until", 0.0)) - float(b.get("last", 0.0))
+	# Bars: squadrons and clusters count what is left of them.
+	var parts := 0
+	var left := 0
+	if wing:
+		parts = int(u.craft_max)
+		left = SC.craft_left(u)
+	elif SC.is_cluster(u):
+		parts = int(u.pieces_max)
+		left = SC.pieces_left(u)
+	if parts > 0:
+		if hover or picked or left < parts:
+			var pw := 5.0
+			var a := Vector2(top.x - parts * pw * 0.5, y - 3.0)
+			for i in parts:
+				_overlay.draw_rect(Rect2(a + Vector2(i * pw, 0), Vector2(pw - 1.0, 4.0)), Color(col, 0.95 * fade) if i < left else Color(0.3, 0.45, 0.55, 0.4 * fade))
+			y -= 8.0
+	elif not picked and (hover or hf < 0.985 or (u.max_shield > 0.0 and u.shield < u.max_shield * 0.98)):
+		var bw := clampf(rad * 0.7, 30.0, 74.0)
+		var a := Vector2(top.x - bw * 0.5, y - 4.0)
+		_overlay.draw_rect(Rect2(a, Vector2(bw, 3)), Color(0.03, 0.12, 0.2, 0.75 * fade))
+		_overlay.draw_rect(Rect2(a, Vector2(bw * hf, 3)), Color(GOOD if hf > 0.5 else PICKED if hf > 0.25 else THEIRS, 0.95 * fade))
+		if u.max_shield > 0.0:
+			_overlay.draw_rect(Rect2(a - Vector2(0, 4), Vector2(bw, 2)), Color(0.03, 0.12, 0.2, 0.75 * fade))
+			_overlay.draw_rect(Rect2(a - Vector2(0, 4), Vector2(bw * u.shield / u.max_shield, 2)), Color(OURS, 0.95 * fade))
+			y -= 4.0
+		y -= 8.0
+	var lines := []
+	if hover or picked or flag or u.kind == "ioncannon":
+		lines.append([String(u.name) if mine or not wing else String(SC.stats(u.kind).name), 15 if flag or picked else 14, Color(1, 1, 1, 0.95 * fade)])
+	if wing and u.has("callsign"):
+		lines.append(["\"%s\"" % u.callsign, 12, Color(PICKED, 0.95 * fade)])
+	if flag and not mine and (hover or rad > 60.0):
+		if u.has("admiral"):
+			var adm: Dictionary = Admirals.by_id(u.admiral)
+			lines.append(["%s, %s" % [String(adm.name), String(Admirals.TRAITS[adm.trait].name).to_lower()], 12, Color(PICKED, 0.9 * fade)])
+		var scr: float = Game.space.screen(b, u)
+		if scr > 0.0:
+			lines.append(["Escorts soak %d%%" % int(scr * 100), 12, Color(col, 0.95 * fade)])
+	if mode == "battle" and stun > 0.0:
+		lines.append(["Ion stun %s" % _clock_text(stun), 12, ION_COL])
+	if mode == "battle" and u.has("ion_next") and not b.has("routed"):
+		var wait: float = maxf(0.0, float(u.ion_next) - float(b.get("last", 0.0)))
+		lines.append(["Next shot %s" % _clock_text(wait), 12, ION_COL if wait > 20.0 else PICKED])
+	for i in range(lines.size() - 1, -1, -1):
+		var l: Array = lines[i]
+		_overlay.draw_string_outline(f, Vector2(top.x - 130, y), l[0], HORIZONTAL_ALIGNMENT_CENTER, 260, l[1], 4, Color(0, 0.03, 0.06, 0.7 * fade))
+		_overlay.draw_string(f, Vector2(top.x - 130, y), l[0], HORIZONTAL_ALIGNMENT_CENTER, 260, l[1], l[2])
+		y -= float(l[1]) + 2.0
+	# Beside the mark: a squadron being readied, running effects, and the
+	# terrain she is sitting in.
+	var x := top.x + sz + 6.0
+	var q: Array = u.get("hangar", {}).get("queue", [])
+	if mine and not q.is_empty() and float(q[0].left) > 0.0:
+		var fr: float = 1.0 - float(q[0].left) / maxf(1.0, float(q[0].prep))
+		_overlay.draw_arc(Vector2(x + 5, top.y), 5.0, 0, TAU, 20, Color(PICKED, 0.25 * fade), 2.0, true)
+		_overlay.draw_arc(Vector2(x + 5, top.y), 5.0, -PI / 2, -PI / 2 + TAU * fr, 20, Color(PICKED, fade), 2.0, true)
+		x += 16.0
+	for k in u.get("fx", {}):
+		if float(u.fx[k]) > float(b.get("last", 0.0)) and Galaxy.AB.has(k):
+			SpaceIcons.draw(_overlay, Galaxy.AB[k].icon, Rect2(Vector2(x, top.y - 6), Vector2(12, 12)), Color(PICKED, fade), 1.0)
+			x += 14.0
+	if mode == "battle":
+		var ufx: Dictionary = u.get("fx", {})
+		if u.get("in_rock", false) and SC.is_big(u.kind):
+			SpaceIcons.draw(_overlay, "asteroids", Rect2(Vector2(x, top.y - 6), Vector2(12, 12)), Color(SpaceTerrain.KINDS.asteroids.col, (0.5 if ufx.has("rock_safe") else 1.0) * fade), 1.0)
+			x += 14.0
+		if u.get("in_neb", false):
+			SpaceIcons.draw(_overlay, "nebula", Rect2(Vector2(x, top.y - 6), Vector2(12, 12)), Color(SpaceTerrain.KINDS.nebula.col, (0.5 if ufx.has("neb_safe") else 1.0) * fade), 1.0)
 
 
 func _dash(a: Vector2, c: Vector2, col: Color) -> void:
@@ -2627,6 +2821,8 @@ func _dash(a: Vector2, c: Vector2, col: Color) -> void:
 func _show_result() -> void:
 	if _result.visible or mode != "battle":
 		return
+	_end_film()
+	_ui.visible = true
 	for c in _result.get_children():
 		c.queue_free()
 	var col := VBoxContainer.new()
@@ -2634,7 +2830,7 @@ func _show_result() -> void:
 	_result.add_child(col)
 	var won := false
 	for u in _units.values():
-		if u.side == Game.REPUBLIC and u.node.visible:
+		if u.side == Game.REPUBLIC and not u.out:
 			won = true
 	var res: Dictionary = Game.space_results.get(key, {})
 	if not res.is_empty():
@@ -2655,22 +2851,24 @@ func _show_result() -> void:
 
 ## The planetary shield bubble around the planet (while its projector lives).
 func _make_bubble() -> void:
-	if _planet == null:
+	if _stage.planet == null:
 		return
 	_bubble = MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 27.8
-	sm.height = 55.6
-	sm.radial_segments = 48
-	sm.rings = 24
+	sm.radius = SpaceStage.PLANET_R * 1.035
+	sm.height = sm.radius * 2.0
+	sm.radial_segments = 128
+	sm.rings = 64
 	_bubble.mesh = sm
 	var sh := Shader.new()
 	sh.code = BUBBLE_CODE
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.set_shader_parameter("strength", 1.0)
+	mat.set_shader_parameter("mid", SpaceStage.PLANET_AT)
+	mat.set_shader_parameter("rad", sm.radius)
 	_bubble.material_override = mat
-	_planet.add_child(_bubble)
+	_stage.planet.add_child(_bubble)
 	_bubble_on = true
 
 
@@ -2684,8 +2882,8 @@ func _update_bubble(b: Dictionary) -> void:
 	var mat: ShaderMaterial = _bubble.material_override
 	var bub := _bubble
 	var tw := create_tween()
-	tw.tween_method(func(x: float): mat.set_shader_parameter("strength", x), 1.0, 3.5, 0.3)
-	tw.tween_method(func(x: float): mat.set_shader_parameter("strength", x), 3.5, 0.0, 1.8)
+	tw.tween_method(func(x: float): mat.set_shader_parameter("strength", x), 1.0, 2.2, 0.5)
+	tw.tween_method(func(x: float): mat.set_shader_parameter("strength", x), 2.2, 0.0, 2.4)
 	tw.tween_callback(func(): if is_instance_valid(bub): bub.hide())
 
 
@@ -2694,28 +2892,36 @@ func _update_bubble(b: Dictionary) -> void:
 func _toggle_follow() -> void:
 	if _follow != -1:
 		_follow = -1
+		_cam.lock = null
 		_last_sig = ""
 		return
 	var u := _primary(_data())
 	if u.is_empty():
 		_toast("Select one of your ships to follow it.")
 		return
-	_follow = u.id
-	_last_sig = ""
+	_lock_on(u.id)
 
 
-func _update_follow(b: Dictionary, delta: float) -> void:
+func _update_follow(b: Dictionary) -> void:
 	if _follow == -1:
 		return
 	var u: Dictionary = Game.space.unit_by_id(b, _follow)
 	if u.is_empty() or u.hull <= 0.0 or u.gone or not _units.has(_follow):
 		_follow = -1
+		_cam.lock = null
 		_last_sig = ""
+	elif _cam.lock == null and not _cam.film:
+		_follow = -1   # you slid the view away from her
+		_last_sig = ""
+
+
+## Lock the camera on a ship and circle her (F, or a double click).
+func _lock_on(id: int) -> void:
+	if not _units.has(id) or _units[id].out:
 		return
-	var to: Vector3 = _units[_follow].node.position + Vector3(0, 0, 1.5)
-	to.y = 0.0
-	_focus = _focus.lerp(to, clampf(delta * 3.0, 0.0, 1.0))
-	_update_cam()
+	_follow = id
+	_last_sig = ""
+	_cam.lock_on(_units[id].node, float(_units[id].size))
 
 
 # ---- fires, breaches and smoke
@@ -2736,17 +2942,25 @@ static func _dot() -> GradientTexture2D:
 	return _dot_tex
 
 
-## A random spot on top of the hull (ship-local).
+## A random spot on her plating, on the upper side if there is one (ship-local).
 func _hull_spot(v: Dictionary) -> Vector3:
-	var bx: AABB = v.box
-	return bx.position + bx.size * Vector3(randf_range(0.3, 0.7), randf_range(0.7, 0.95), randf_range(0.12, 0.88))
+	return ShipSkin.pick(v.kind, Vector3.ZERO, 0.0)[0] * float(v.size)
 
 
-## Where hardpoint i sits on this ship's model (ship-local), kept on the hull.
+## Where hardpoint i sits on this ship's model (ship-local): the bit of her
+## plating nearest to where SpaceCombat.HP puts it.
 func _hp_local_pos(u: Dictionary, v: Dictionary, i: int) -> Vector3:
-	var at: Vector3 = SC.hp_local(u, i) * float(v.size)
-	var bx: AABB = v.box
-	return Vector3(clampf(at.x, bx.position.x, bx.end.x), clampf(at.y, bx.position.y, bx.end.y), clampf(at.z, bx.position.z, bx.end.z))
+	if not v.hp_at.has(i):
+		var at: Vector3 = SC.hp_local(u, i)
+		var best := at
+		var bd := 9.0
+		for p in ShipSkin.points(v.kind):
+			var d: float = ((p[0] as Vector3) - at).length_squared() - (p[1] as Vector3).y * 0.004
+			if d < bd:
+				bd = d
+				best = p[0]
+		v.hp_at[i] = best * float(v.size)
+	return v.hp_at[i]
 
 
 func _hp_world(u: Dictionary, i: int) -> Vector3:
@@ -2759,13 +2973,19 @@ func _hp_world(u: Dictionary, i: int) -> Vector3:
 ## Fires as the hull goes (more the worse it gets), one on every knocked-out
 ## hardpoint, a glowing breach and a shower of sparks each time the hull drops
 ## past another quarter, and smoke pouring off crippled ships.
-func _sync_damage(u: Dictionary, v: Dictionary) -> void:
-	if SC.stats(u.kind).get("fighter", false) or mode != "battle" or v.has("pieces"):
+func _sync_damage(u: Dictionary, v: Dictionary, dt: float) -> void:
+	if mode != "battle" or not v.has("rig"):
 		return
-	if v.engine != null:
-		# Dead engines (or a crippled ship) go dark.
-		v.engine.visible = not u.get("crippled", false) and not (Game.space.hp_total(u, "engines") > 0 and Game.space.hp_down(u, "engines"))
+	var rig: ShipRig = v.rig
 	var hf: float = u.hull / maxf(1.0, u.max_hull)
+	if v.fresh:
+		# Opened in the middle of a fight: she wears what she has been through.
+		for i in int((1.0 - hf) * 26.0):
+			rig.burn(ShipSkin.pick(rig.kind), false)
+	var sh := float(u.get("shield", 0.0))
+	if float(v.shield) > 0.0 and sh <= 0.0 and not v.fresh:
+		rig.shield_down()
+	v.shield = sh
 	var marks: int = int(hf < 0.75) + int(hf < 0.5) + int(hf < 0.25)
 	while v.breaches < marks:
 		v.breaches += 1
@@ -2787,7 +3007,24 @@ func _sync_damage(u: Dictionary, v: Dictionary) -> void:
 		elif not down and v.hp_fx.has(i):
 			v.hp_fx[i].queue_free()   # patched up by repair crews
 			v.hp_fx.erase(i)
+	for p in v.fires + v.hp_fx.values():
+		p.speed_scale = _rate
+	# A badly hurt ship pops and crackles.
+	if hf < 0.4 and dt > 0.0 and randf() < dt * (0.9 if u.get("crippled", false) else 0.5):
+		var q := ShipSkin.pick(rig.kind)
+		_fx.pop(rig.to_world(rig.on_hull(q[0])), rig.size * randf_range(0.02, 0.05), v.vel)
 	v.fresh = false
+
+
+## A hull breach: a burst of fire and torn plating, and a burn that stays.
+func _breach(v: Dictionary, at: Vector3, burst: bool) -> void:
+	var rig: ShipRig = v.rig
+	var gp: Vector3 = v.model.global_transform * at
+	rig.burn(rig.near(gp), burst)
+	if burst:
+		var out: Vector3 = (gp - rig.global_position).normalized()
+		_fx.pop(gp, rig.size * 0.1, v.vel + out * 0.4)
+		_fx.shards(gp, 8, rig.size * 0.022, 2.2, 2.4, v.vel, out)
 
 
 func _fire_fx(v: Dictionary, at: Vector3, smoke: bool) -> CPUParticles3D:
@@ -2838,23 +3075,6 @@ func _fire_fx(v: Dictionary, at: Vector3, smoke: bool) -> CPUParticles3D:
 	return p
 
 
-## A hull breach: a glowing scar that stays, and a burst of sparks.
-func _breach(v: Dictionary, at: Vector3, burst: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = clampf(float(v.size) * 0.014, 0.022, 0.07)
-	sm.height = sm.radius * 2.0
-	mi.mesh = sm
-	mi.material_override = Models.glow(Color(0.95, 0.32, 0.08), 0.85)
-	mi.scale = Vector3(1.7, 0.45, 1.0)
-	mi.position = at
-	v.model.add_child(mi)
-	if burst:
-		var gp: Vector3 = v.model.global_transform * at
-		for k in 3:
-			_spark(gp + Vector3(randf_range(-0.2, 0.2), 0.05, randf_range(-0.2, 0.2)))
-
-
 # ---- orbit zone
 
 # ================================================================ terrain and orbital defences (part 4)
@@ -2874,24 +3094,35 @@ func _make_terrain(list: Array) -> void:
 		_terrain.append({"node": root, "kind": z.kind})
 
 
-## A lumpy rock: a coarse ball with its points pushed in and out, flat shaded.
-func _rock_mesh(rng: RandomNumberGenerator) -> ArrayMesh:
+## A cratered, lumpy rock.
+func _rock_mesh(rng: RandomNumberGenerator, segs: int) -> ArrayMesh:
 	var sm := SphereMesh.new()
 	sm.radius = 1.0
 	sm.height = 2.0
-	sm.radial_segments = 7
-	sm.rings = 4
+	sm.radial_segments = segs
+	sm.rings = segs / 2
 	var arr := sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var squash := Vector3(rng.randf_range(0.7, 1.2), rng.randf_range(0.5, 0.9), rng.randf_range(0.7, 1.2))
-	var ph := Vector3(rng.randf() * 9.0, rng.randf() * 9.0, rng.randf() * 9.0)
+	var lumps := FastNoiseLite.new()
+	lumps.seed = rng.randi()
+	lumps.frequency = 0.75
+	lumps.fractal_octaves = 4
+	var pits := []
+	for i in 7:
+		pits.append([Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf_range(0.18, 0.55)])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
 	for i in idx:
-		var p: Vector3 = verts[i]
-		# The bump depends only on where the point is, so the seam stays shut.
-		var bump := 1.0 + 0.2 * sin(p.x * 3.1 + ph.x) * cos(p.y * 2.7 + ph.y) + 0.16 * sin(p.z * 4.3 + ph.z) + 0.1 * sin((p.x + p.y) * 6.0 + ph.x)
+		var p: Vector3 = verts[i].normalized()
+		# (The bump depends only on where the point is, so the seam stays shut.)
+		var bump := 1.0 + 0.5 * lumps.get_noise_3dv(p * 1.6)
+		for c in pits:
+			var d: float = p.distance_to(c[0]) / float(c[1])
+			if d < 1.25:
+				bump += float(c[1]) * (0.3 * (d * d - 1.0) if d < 1.0 else 0.16 * (1.25 - d))
 		st.add_vertex(p * bump * squash)
 	st.generate_normals()
 	return st.commit()
@@ -2899,52 +3130,60 @@ func _rock_mesh(rng: RandomNumberGenerator) -> ArrayMesh:
 
 func _rocks(root: Node3D, r: float, rng: RandomNumberGenerator) -> void:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 1, 1)
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0
 	mat.metallic = 0.0
-	var per := int(clampf(r * r * 3.6, 18.0, 60.0))
+	mat.albedo_texture = load("res://assets/ground/dark_rock_albedo.jpg")
+	mat.normal_enabled = true
+	mat.normal_texture = load("res://assets/ground/dark_rock_normal.jpg")
+	mat.normal_scale = 1.4
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 0.45
+	var per := int(clampf(r * r * 1.4, 40.0, 130.0))
 	for kind in 3:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = _rock_mesh(rng)
+		mm.mesh = _rock_mesh(rng, 26)
 		mm.instance_count = per
 		for i in per:
 			var a := rng.randf() * TAU
 			var d := sqrt(rng.randf()) * r * 0.97
-			# Mostly gravel, a few boulders. The boulders sit under the
-			# battle plane so the ships stay readable.
-			var big: bool = rng.randf() < 0.14
-			var sc: float = rng.randf_range(0.22, 0.42) if big else rng.randf_range(0.04, 0.13)
-			var y: float = rng.randf_range(-0.75, -0.3) if big else rng.randf_range(-0.3, 0.22)
+			# Mostly gravel, a few boulders: a thick drift of them above and
+			# below the battle, thinner where the ships fight.
+			var big: bool = rng.randf() < 0.13
+			var sc: float = rng.randf_range(0.45, 1.15) if big else rng.randf_range(0.06, 0.24)
+			var y: float = rng.randfn(0.0, 1.0) * r * (0.24 if big else 0.2) * (1.0 - 0.5 * d / r)
+			if big and absf(y) < 2.0:
+				y = 2.0 * signf(y) + y * 0.5
 			var bas := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3.ONE * sc)
 			mm.set_instance_transform(i, Transform3D(bas, Vector3(cos(a) * d, y, sin(a) * d)))
-			var shade := rng.randf_range(0.3, 0.52)
-			mm.set_instance_color(i, Color(shade * 1.08, shade, shade * 0.9))
+			var shade := rng.randf_range(0.75, 1.15)
+			mm.set_instance_color(i, Color(shade * 1.05, shade, shade * 0.92))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = mat
 		root.add_child(mi)
 	# A haze of dust so the field reads from far out.
-	_puff(root, Vector3(0, -0.5, 0), r * 2.3, Color(0.75, 0.62, 0.45, 0.07), false)
+	for i in 7:
+		var a := TAU * i / 7.0
+		_puff(root, Vector3(cos(a), rng.randf_range(-0.2, 0.2), sin(a)) * r * 0.45, r * 1.5, Color(0.75, 0.62, 0.45, 0.035), true)
 
 
 func _gas(root: Node3D, r: float, rng: RandomNumberGenerator) -> void:
 	var cols := [Color(0.5, 0.28, 0.95), Color(0.85, 0.3, 0.75), Color(0.25, 0.45, 0.95)]
-	# The body of the cloud is painted over what's behind it (so it still
-	# reads in front of a bright planet); only the knots glow.
-	_puff(root, Vector3(0, -0.6, 0), r * 2.5, Color(cols[0].darkened(0.35), 0.5), false, false)
-	for i in 20:
+	# Painted over what is behind it (so it still reads in front of a bright
+	# planet), and as thick as it is wide, so it is a cloud from every side.
+	for i in 26:
 		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r * 0.72
+		var d := sqrt(rng.randf()) * r * 0.75
 		var c: Color = cols[i % 3]
-		_puff(root, Vector3(cos(a) * d, rng.randf_range(-0.5, 0.3), sin(a) * d), r * rng.randf_range(0.55, 1.0), Color(c.darkened(0.15), rng.randf_range(0.26, 0.4)), true, false)
+		_puff(root, Vector3(cos(a) * d, rng.randfn(0.0, 0.16) * r, sin(a) * d), r * rng.randf_range(0.6, 1.1), Color(c.darkened(0.25), rng.randf_range(0.13, 0.22)), true, false)
 	# Bright knots where the gas is thickest.
 	for i in 4:
 		var a := rng.randf() * TAU
 		var d := rng.randf() * r * 0.5
-		_puff(root, Vector3(cos(a) * d, rng.randf_range(-0.2, 0.2), sin(a) * d), r * 0.3, Color(0.8, 0.7, 1.0, 0.22), true)
+		_puff(root, Vector3(cos(a) * d, rng.randf_range(-0.12, 0.12) * r, sin(a) * d), r * 0.35, Color(0.8, 0.7, 1.0, 0.16), true)
 
 
 ## One soft glowing blob (flat on the battle plane, or always facing the camera).
@@ -2991,8 +3230,16 @@ func _draw_terrain(b: Dictionary) -> void:
 		for p in pts:
 			if p.y < top.y:
 				top = p
-		_overlay.draw_string(f, top + Vector2(-150, -16), String(info.name).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 300, 12, Color(col, 0.95))
-		_overlay.draw_string(f, top + Vector2(-220, -4), String(info.hud), HORIZONTAL_ALIGNMENT_CENTER, 440, 10, Color(col, 0.7))
+		# The name is always there; what it does shows when you point at it.
+		var spot = _ground(_overlay.get_local_mouse_position())
+		var asked: bool = spot != null and SpaceTerrain.inside(z, to_map(spot)) and not _dragging
+		var rows := [String(info.name)]
+		if asked:
+			rows.append_array(Array(String(info.hud).split("  ·  ")).map(func(t): return String(t).substr(0, 1) + String(t).substr(1).to_lower()))
+		for i in rows.size():
+			var at := top + Vector2(-150, -10.0 - (rows.size() - 1 - i) * 17.0)
+			_overlay.draw_string_outline(f, at, rows[i], HORIZONTAL_ALIGNMENT_CENTER, 300, 14, 4, Color(0, 0.03, 0.06, 0.7))
+			_overlay.draw_string(f, at, rows[i], HORIZONTAL_ALIGNMENT_CENTER, 300, 14, Color(col, 0.95) if i == 0 else Color(1, 1, 1, 0.85))
 
 
 ## Satellites and mines: ONE unit drawn as several pieces spread round its
@@ -3000,52 +3247,69 @@ func _draw_terrain(b: Dictionary) -> void:
 func _make_static(u: Dictionary) -> Dictionary:
 	var node := Node3D.new()
 	add_child(node)
-	node.position = to_world(u.pos)
-	var holder := Node3D.new()
-	node.add_child(holder)
+	var high := _height(u)
+	node.position = to_world(u.pos) + Vector3.UP * high
 	var n: int = int(u.pieces_max)
-	var csize: float = float(SC.stats(u.kind).size) * 2.2
-	var spread: float = csize * (1.0 + 0.42 * n)
+	var csize: float = float(SC.stats(u.kind).size) * 2.6
+	var spread: float = csize * (1.2 + 0.6 * n)
 	var mine: bool = SC.stats(u.kind).get("mine", false)
 	var pieces := []
 	for i in n:
-		var c := Node3D.new()
-		c.add_child(_ship_model(u.kind, csize))
-		holder.add_child(c)
-		# Mines in a staggered line across the approach, satellites in a ring.
+		var c := ShipRig.make(u.kind, csize, u.side)
+		node.add_child(c)
+		# Mines in a loose belt across the approach, satellites in a ring.
 		var at := Vector3.ZERO
 		if mine:
-			at = Vector3((float(i) - (n - 1) * 0.5) * spread / n * 1.5, 0.0, (0.22 if i % 2 == 0 else -0.22) * spread)
+			at = Vector3((float(i) - (n - 1) * 0.5) * spread / n * 1.5, sin(i * 2.4) * csize * 1.1, (0.22 if i % 2 == 0 else -0.22) * spread)
 		else:
 			var a := TAU * i / n + 0.5
-			at = Vector3(cos(a), 0.0, sin(a)) * spread * 0.42
+			at = Vector3(cos(a), 0.35 * sin(i * 2.1), sin(a)) * spread * 0.42
 		c.position = at
 		c.rotation.y = PI
 		pieces.append({"node": c, "ph": randf() * TAU, "base": at})
-	return {"node": node, "model": holder, "side": u.side, "kind": u.kind, "size": spread, "csize": csize,
-		"box": AABB(-Vector3.ONE * spread * 0.5, Vector3.ONE * spread), "fires": [], "breaches": 0, "hp_fx": {},
-		"fresh": true, "roll": 1.0, "engine": null, "pieces": pieces}
+	return {"node": node, "model": node, "side": u.side, "kind": u.kind, "size": spread, "csize": csize, "high": high,
+		"box": AABB(-Vector3.ONE * spread * 0.5, Vector3.ONE * spread), "fires": [], "breaches": 0, "hp_fx": {}, "hp_at": {},
+		"fresh": true, "roll": 1.0, "out": false, "vel": Vector3.ZERO, "gun": randf(), "heat": 0.0, "pieces": pieces}
 
 
-func _update_static(u: Dictionary, v: Dictionary, delta: float, tgt: Dictionary) -> void:
+func _update_static(u: Dictionary, v: Dictionary, dt: float, tgt: Dictionary) -> void:
 	var pieces: Array = v.pieces
 	var left: int = SC.pieces_left(u) if mode == "battle" else pieces.size()
+	v.node.position = to_world(u.pos) + Vector3.UP * float(v.high)
 	while pieces.size() > left and not pieces.is_empty():
 		var gone: Dictionary = pieces.pop_at(randi() % pieces.size())
-		_craft_boom(gone.node.global_position, v.csize, false)
+		_fx.pop(gone.node.global_position, float(v.csize) * 0.8)
+		_bang(gone.node.global_position, -14.0)
 		gone.node.queue_free()
 	for c in pieces:
-		var n: Node3D = c.node
-		n.position.y = float(c.base.y) + sin(_time * 0.6 + float(c.ph)) * 0.05
+		var n: ShipRig = c.node
+		n.position.y = float(c.base.y) + sin(_fx.now * 0.6 + float(c.ph)) * 0.06
 		if SC.stats(u.kind).get("mine", false):
-			n.rotation.y += delta * 0.25   # mines turn slowly on their axis
+			n.rotation.y += dt * 0.25   # mines turn slowly on their axis
 		elif not tgt.is_empty():
-			var aim := to_world(tgt.pos) - n.global_position
-			n.rotation.y = lerp_angle(n.rotation.y, atan2(aim.x, aim.z), clampf(delta * 1.5, 0.0, 1.0))
+			var aim: Vector3 = _units[tgt.id].node.position - n.global_position
+			n.rotation.y = lerp_angle(n.rotation.y, atan2(aim.x, aim.z), 1.0 - exp(-dt * 1.5))
+	if not u.get("firing", false) or tgt.is_empty() or pieces.is_empty() or dt <= 0.0:
+		return
+	v.gun = float(v.gun) - dt
+	if float(v.gun) <= 0.0:
+		v.gun = randf_range(0.3, 0.8)
+		var from: Vector3 = pieces.pick_random().node.global_position
+		var tv: Dictionary = _units[tgt.id]
+		var at: Vector3 = _aim_at(tgt, tv, from)
+		if tv.has("craft") and not tv.craft.is_empty():
+			var c = tv.craft.pick_random()
+			at = c.pos + c.fwd * c.speed * 0.25
+		var col: Color = ION_COL if SC.stats(u.kind).get("ion", false) else BOLT_COL.get(u.side, Color.WHITE)
+		var lands := _fx.bolt(from, at, col, 0.045, 0.6, 24.0)
+		_fx.flash(from, 0.25, col, 0.14, 0.8)
+		if tv.has("rig"):
+			_hits.append({"at": lands, "uid": tgt.id, "from": from, "aim": tv.rig.to_local(at), "big": false, "torp": false})
+		_gun_sound(true)
 
 
-## A planetary ion cannon just fired: one fat bolt up to its target and a
-## ring of light where it lands.
+## A planetary ion cannon just fired: one fat bolt up to its target, and
+## blue fire crawling over her where it lands.
 func _ion_fx(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	var at: float = float(u.ion_shot.at)
 	if float(_ion_seen.get(u.id, -1.0)) == at:
@@ -3055,33 +3319,18 @@ func _ion_fx(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	if first and float(b.get("last", 0.0)) - at > 8.0:
 		return   # an old shot from before you opened the screen
 	var t: Dictionary = Game.space.unit_by_id(b, int(u.ion_shot.target))
-	if t.is_empty():
+	if t.is_empty() or not _units.has(t.id):
 		return
-	var from: Vector3 = v.node.position + Vector3(0, 0.5, 0)
-	var to: Vector3 = to_world(t.pos)
-	var mi := MeshInstance3D.new()
-	var cm := CapsuleMesh.new()
-	cm.radius = 0.11
-	cm.height = 2.2
-	mi.mesh = cm
-	mi.material_override = Models.glow(Color(0.75, 0.92, 1.0), 1.6)
-	add_child(mi)
-	mi.look_at_from_position(from, to, Vector3.UP)
-	mi.rotate_object_local(Vector3.RIGHT, PI / 2)
-	_bolts.append({"node": mi, "from": from, "to": to, "t": 0.0, "dur": maxf(0.35, from.distance_to(to) / 26.0)})
-	_markers.append({"pos": to, "t": 0.0, "col": ION_COL, "kind": "ion", "unit": t.id})
-	var muzzle := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.35
-	sm.height = 0.7
-	muzzle.mesh = sm
-	muzzle.material_override = Models.glow(Color(0.75, 0.92, 1.0), 1.4)
-	muzzle.position = from
-	add_child(muzzle)
-	var tw := create_tween()
-	tw.tween_property(muzzle, "scale", Vector3.ONE * 2.4, 0.4)
-	tw.parallel().tween_property(muzzle, "transparency", 1.0, 0.4)
-	tw.tween_callback(muzzle.queue_free)
+	var tv: Dictionary = _units[t.id]
+	var from: Vector3 = v.node.position + Vector3(0, float(v.size) * 0.3, 0)
+	var to: Vector3 = tv.node.position
+	var size: float = tv.size
+	var lands := _fx.bolt(from, to, Color(0.45, 0.72, 1.0), 0.5, 5.0, 38.0) - _fx.now
+	_fx.flash(from, 3.0, Color(0.55, 0.8, 1.0), 0.5, 1.0)
+	_fx.flash(to, size * 1.5, Color(0.55, 0.8, 1.0), 0.6, 1.0, 0.6, lands)
+	_fx.ring(to, size * 1.3, 1.1, Color(0.5, 0.75, 1.0, 0.8), Vector3.UP, lands)
+	for i in 6:
+		_fx.fire(to + SpaceFx._rnd(size * 0.35), size * randf_range(0.2, 0.4), randf_range(0.8, 1.5), tv.vel, lands + i * 0.05, 1.0)
 	Sfx.play("alert", -8.0)
 
 
@@ -3164,20 +3413,15 @@ func _clock_text(sec: float) -> String:
 func _draw_wrecks(b: Dictionary) -> void:
 	var f := UITheme.font()
 	for u in Game.space.wrecks(b):
-		if not _units.has(u.id) or _cam.is_position_behind(_units[u.id].node.position):
-			continue
-		var v: Dictionary = _units[u.id]
 		var p := _screen(u)
-		var lift := 26.0 + clampf(v.size * 140.0 / _dist, 0.0, 70.0)
-		var mine: bool = u.side == Game.REPUBLIC
-		var bp := p + Vector2(-9, -lift - 18)
-		_overlay.draw_rect(Rect2(bp, Vector2(18, 18)), Color(0, 0, 0, 0.65))
-		_overlay.draw_rect(Rect2(bp, Vector2(18, 18)), Color(0.6, 0.55, 0.5, 0.8), false, 1.5)
-		SpaceIcons.draw(_overlay, SpaceIcons.ship_glyph(u.kind), Rect2(bp + Vector2(2, 2), Vector2(14, 14)), Color(0.6, 0.55, 0.5), 1.2)
-		var blink := 0.55 + 0.45 * sin(_time * 3.0)
-		_overlay.draw_string(f, bp + Vector2(23, 13), "ADRIFT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.7, 0.3, blink))
-		if _dist < 22.0 or _hover_uid == u.id:
-			_overlay.draw_string(f, bp + Vector2(23, 26), String(u.name) + ("" if mine else " · right-click to finish her"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.8, 0.78, 0.74, 0.85))
+		if p.x < -900.0 or _units[u.id].out:
+			continue
+		var top := p + Vector2(0, -clampf(_radius(u) * 0.42, 5.0, 150.0) - 14.0)
+		var blink := 0.6 + 0.4 * sin(_time * 2.4)
+		_overlay.draw_string_outline(f, top + Vector2(-120, 0), "Adrift", HORIZONTAL_ALIGNMENT_CENTER, 240, 14, 4, Color(0, 0.03, 0.06, 0.7))
+		_overlay.draw_string(f, top + Vector2(-120, 0), "Adrift", HORIZONTAL_ALIGNMENT_CENTER, 240, 14, Color(PICKED, blink))
+		if _hover_uid == u.id or _hover_mine == u.id:
+			_overlay.draw_string(f, top + Vector2(-160, -16), String(u.name) + ("" if u.side == Game.REPUBLIC else ". Right-click to finish her"), HORIZONTAL_ALIGNMENT_CENTER, 320, 13, Color(1, 1, 1, 0.9))
 
 
 # ---- hardpoints
@@ -3188,12 +3432,12 @@ func _show_hps(b: Dictionary, u: Dictionary) -> bool:
 	if not SC.is_big(u.kind) or u.get("hps", []).is_empty() or not _units.has(u.id) or u.get("crippled", false):
 		return false
 	if u.side == Game.REPUBLIC:
-		return _sel.has(u.id) and _dist < 14.0 and not u.get("crippled", false)
+		return _sel.has(u.id) and _radius(u) > 90.0
 	if _hover_uid == u.id or _hover_hp.get("uid", -2) == u.id:
 		return true
-	if _dist > 34.0:
+	if _radius(u) < 26.0:
 		return false
-	if u.get("flag", false) and _dist < 20.0:
+	if u.get("flag", false) and _radius(u) > 70.0:
 		return true
 	for id in _sel:
 		var s: Dictionary = Game.space.unit_by_id(b, id)
@@ -3446,100 +3690,12 @@ func _goals_input(event: InputEvent) -> void:
 					at = sg.pos
 		if at.x >= 0.0:
 			_follow = -1
-			_focus = to_world(at) + Vector3(0, 0, 2)
-			_clamp_focus()
-			_update_cam()
+			_cam.go(to_world(at))
 			Sfx.play("ui_click")
 		return
 
 
 # ================================================================ v0.23: squadrons and the flight deck
-
-## A squadron: one small model per craft, flying in formation. They fan out
-## of the hangar one after another when the squadron has just launched.
-func _make_cluster(u: Dictionary) -> Dictionary:
-	var node := Node3D.new()
-	add_child(node)
-	node.position = to_world(u.pos)
-	var holder := Node3D.new()
-	node.add_child(holder)
-	var csize: float = float(SC.stats(u.kind).size) * 2.3
-	var from := Vector3.ZERO
-	var launching := false
-	var b := _data()
-	if u.has("carrier") and _units.has(int(u.carrier)) and float(b.get("last", 0.0)) - float(u.get("launched", -9999.0)) < 90.0:
-		from = _units[int(u.carrier)].node.position - node.position
-		launching = true
-	var craft := []
-	for i in SC.craft_left(u):
-		var c := Node3D.new()
-		c.add_child(_ship_model(u.kind, csize))
-		holder.add_child(c)
-		var sl: Vector2 = SLOTS[i % SLOTS.size()]
-		var slot := Vector3(sl.x * csize * 1.05, (i % 3 - 1) * csize * 0.18, sl.y * csize * 0.9 + csize)
-		c.position = from if launching else slot
-		c.visible = not launching
-		craft.append({"node": c, "slot": slot, "ph": randf() * TAU, "sp": randf_range(0.75, 1.25), "wait": i * 0.45 if launching else 0.0})
-	var spread: float = csize * 3.2
-	return {"node": node, "model": holder, "side": u.side, "kind": u.kind, "size": spread, "csize": csize,
-		"box": AABB(-Vector3.ONE * spread * 0.5, Vector3.ONE * spread), "fires": [], "breaches": 0, "hp_fx": {},
-		"fresh": true, "roll": 1.0, "engine": null, "craft": craft}
-
-
-## Each frame: lost craft blow up and leave the formation; in a fight the
-## rest break and weave around the target, otherwise they hold their slots.
-func _update_cluster(u: Dictionary, v: Dictionary, delta: float, fighting: bool) -> void:
-	var craft: Array = v.craft
-	var left: int = SC.craft_left(u)
-	while craft.size() > left and not craft.is_empty():
-		var gone: Dictionary = craft.pop_at(randi() % craft.size())
-		if gone.node.visible:
-			_craft_boom(gone.node.global_position, v.csize, false)
-		gone.node.queue_free()
-	var k: float = v.csize
-	for c in craft:
-		var n: Node3D = c.node
-		if float(c.wait) > 0.0:
-			c.wait = float(c.wait) - delta
-			if float(c.wait) > 0.0:
-				continue
-			n.visible = true
-		var goal: Vector3 = c.slot
-		if fighting:
-			var t: float = _time * 0.85 * float(c.sp) + float(c.ph)
-			goal = Vector3(sin(t) * 2.6, sin(t * 1.7) * 0.6, sin(t * 2.0 + float(c.ph)) * 2.4 + 1.2) * k
-		var old: Vector3 = n.position
-		n.position = old.lerp(goal, clampf(delta * (1.6 if fighting else 2.4), 0.0, 1.0))
-		var vel: Vector3 = (n.position - old) / maxf(delta, 0.001)
-		if vel.length() > k * 0.5:
-			# Nose along its path, banking into the turn.
-			var yaw := atan2(vel.x, vel.z)
-			var turn := angle_difference(n.rotation.y, yaw)
-			n.rotation.y = lerp_angle(n.rotation.y, yaw, clampf(delta * 5.0, 0.0, 1.0))
-			n.rotation.z = lerpf(n.rotation.z, clampf(-turn * 1.4, -1.0, 1.0), clampf(delta * 4.0, 0.0, 1.0))
-		else:
-			n.rotation.y = lerp_angle(n.rotation.y, 0.0, clampf(delta * 3.0, 0.0, 1.0))
-			n.rotation.z = lerpf(n.rotation.z, sin(_time * 0.8 + float(c.ph)) * 0.08, clampf(delta * 3.0, 0.0, 1.0))
-
-
-## One fighter goes up (or winks out, when the squadron jumps).
-func _craft_boom(at: Vector3, csize: float, jumped: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = csize * 0.45
-	sm.height = sm.radius * 2.0
-	mi.mesh = sm
-	mi.material_override = Models.glow(Color(0.6, 0.85, 1.0) if jumped else Color(1.0, 0.72, 0.3), 0.95)
-	mi.position = at
-	add_child(mi)
-	var tw := create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * (0.3 if jumped else 3.0), 0.55)
-	tw.parallel().tween_property(mi, "transparency", 1.0, 0.55)
-	tw.tween_callback(mi.queue_free)
-	if not jumped:
-		_spark(at + Vector3(randf_range(-0.1, 0.1), 0.0, randf_range(-0.1, 0.1)))
-		Sfx.play("explosion", -14.0)
-
 
 ## Send the selected squadrons home to repair and rearm.
 func _dock_selected() -> void:
@@ -3722,9 +3878,7 @@ func _deck_input(event: InputEvent) -> void:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				_sel.clear()
 				_sel[sq.id] = true
-				_focus = to_world(sq.pos) + Vector3(0, 0, 2)
-				_clamp_focus()
-				_update_cam()
+				_cam.go(to_world(sq.pos))
 				Sfx.play("ui_click")
 			elif event.button_index == MOUSE_BUTTON_RIGHT:
 				sq.order = {"type": "dock", "player": true}
