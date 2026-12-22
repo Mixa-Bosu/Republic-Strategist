@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.65.1 (Dec 22): High Command in our own paint, and the 496th in theirs
+Casper: "repaint the two republic high command ... so give them some paint of your own and put them back in there", "paint a third republic high command officer, this is what you wouldve looked liked when you were able to wear armour", "for pte drift and sois old squad, give them 496th models".
+- **High Command's uniform:** a general's dress uniform done as armour. The dome is painted like an officer's cap with the Republic's cog for a badge, the chest is a tunic with a white front, piping and two rows of buttons, the cuffs carry rank rings, a stripe runs down the outside of each thigh and the shins are dark riding boots.
+  - Marshal Commander Cross (Army): crimson and silver, an ARC pauldron with four bars, an upright sword on his left shoulder.
+  - Commodore Tallis (Navy): navy blue and silver, a warship on his left shoulder, and a dark sun visor like the peak of his cap with the badge on it. The visor only: no antenna and no comms.
+  - You, before the capture: black and gold, two stars on the pauldron, a rank plate, holsters. Painted and in the game's files; no scene shows him yet.
+- The old High Command model and its two paints are gone from the game.
+- **Soi's old squad** wears the 496th's own armour. Corporal Kettle is Corporal **Piton** now, with macrobinoculars up and a backpack. Drift and Ash are the plain 496th trooper with nothing added.
+- **Captain Uro** has the antenna only, no sun visor.
+- For other code: kits with their own sheets (`"tex"` in `Bodygroups.KITS`) come bare and wear only what the man's `body` says; `"like"` names the unassigned model they are painted on. Kits `496_trooper`, `hc_army`, `hc_navy` and `hc_you`; `Cast.GUESTS.hc_you` is you in armour.
+- Checked by test: every named clone's kit and sheets, the holocall, both side story scenes and the fight on Mygeeto.
+
 ## v0.65 (Dec 22): Blue hologram glass in ground battles
 The second half of the UI Casper picked, first the ground.
 - **Your squad stands down the left side**, each man as a small blue hologram with his health and his two actions, amber when he's the one you command. Click a man to take over from him.

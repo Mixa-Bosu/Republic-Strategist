@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dymv7wg52nl10"
-path="res://.godot/imported/hc_red_arc_pauldron.jpg-71e24e19ca7bef0b68caa69f75cb0d8f.ctex"
+uid="uid://cw7wblowqau5m"
+path="res://.godot/imported/hcyou_pauldron.jpg-151b78cdd90471f39755afc615878cbe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_red_arc_pauldron.jpg"
-dest_files=["res://.godot/imported/hc_red_arc_pauldron.jpg-71e24e19ca7bef0b68caa69f75cb0d8f.ctex"]
+source_file="res://assets/models/hcyou_pauldron.jpg"
+dest_files=["res://.godot/imported/hcyou_pauldron.jpg-151b78cdd90471f39755afc615878cbe.ctex"]
 
 [params]
 

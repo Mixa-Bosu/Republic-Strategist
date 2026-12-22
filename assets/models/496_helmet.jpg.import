@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds1ah1wa1ule3"
-path="res://.godot/imported/hc_blue_arc_pauldron.jpg-4843017f2d4f8ed40bf26d930938c31b.ctex"
+uid="uid://cnmv4g3fpofcy"
+path="res://.godot/imported/496_helmet.jpg-5215bb21bd5870eb692cff1eef700afd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_blue_arc_pauldron.jpg"
-dest_files=["res://.godot/imported/hc_blue_arc_pauldron.jpg-4843017f2d4f8ed40bf26d930938c31b.ctex"]
+source_file="res://assets/models/496_helmet.jpg"
+dest_files=["res://.godot/imported/496_helmet.jpg-5215bb21bd5870eb692cff1eef700afd.ctex"]
 
 [params]
 

@@ -72,15 +72,27 @@ const CAST := {
 ## Visitors in the hub who aren't Dawnbreaker Company (not in the story menu):
 ## the High Command liaison officers (Casper picked directives, Dec 18).
 ## Names are placeholders until Casper renames them.
+## Their armour is our own paint (Casper, Dec 22: "give them some paint of
+## your own"), a general's dress uniform: cap-coloured dome with the
+## Republic's cog, tunic with a white front and buttons, rank rings on the
+## cuffs, a stripe down the thighs, riding boots. Tallis has the sun visor and
+## no antenna (Casper: "either the visor or the antenna, not both").
 const GUESTS := {
 	"hc_army": {"name": "Marshal Commander Cross", "short": "Mshl Cmdr Cross", "rank": "marshal", "role": "High Command · Army",
-		"look": "hc_red", "col": "d64545", "start_rel": 0,
-		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "range": "none", "visor": false, "antenna": false},
+		"look": "", "kit": "hc_army", "col": "d64545", "start_rel": 0,
+		"body": {"shoulder": "arc", "kama": true, "holster": true},
 		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
 	"hc_navy": {"name": "Commodore Tallis", "short": "Cmdre Tallis", "rank": "commander", "role": "High Command · Navy",
-		"look": "hc_blue", "col": "4f9ae8", "start_rel": 0,
-		"body": {"shoulder": "arc", "kama": true, "holster": true, "back": "none", "comms": true, "visor": true, "range": "up", "antenna": false},
+		"look": "", "kit": "hc_navy", "col": "4f9ae8", "start_rel": 0,
+		"body": {"kama": true, "visor": true},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
+	# You, before the capture (Casper, Dec 22: "this is what you wouldve looked
+	# liked when you were able to wear armour"). Painted and ready; no scene
+	# shows him yet.
+	"hc_you": {"name": "The General", "short": "You", "rank": "marshal", "role": "High Command, before the capture",
+		"look": "", "kit": "hc_you", "col": "e9b824", "start_rel": 0,
+		"body": {"shoulder": "pauldron", "kama": true, "holster": true, "plate": true},
+		"bio": "You, as you were: a general of the Grand Army, in your own armour."},
 }
 
 
@@ -117,12 +129,13 @@ const BUNK := {
 	# his kama; no rangefinder, pauldron or strap.
 	"looker": {"name": "Lieutenant Looker", "short": "Lt Looker", "rank": "lieutenant", "role": "Officer",
 		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "visor": true, "comms": true, "hair": "hair_slick", "face": "fhair_goatee"}},
-	# Captain Uro: his sheet in gold and blue-grey, kama, dark visor,
-	# rangefinder up, rank plate. Casper (Dec 21, v0.53): a Captain, Minks's
-	# 2IC and Dawnbreaker Company's commander; Minks commands the 77th.
+	# Captain Uro: his sheet in gold and blue-grey, kama, rangefinder up, rank
+	# plate, no sun visor (Casper, Dec 22: "just ... the antenna and not the
+	# visor as well"). Casper (Dec 21, v0.53): a Captain, Minks's 2IC and
+	# Dawnbreaker Company's commander; Minks commands the 77th.
 	"uro": {"name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
-		"body": {"kama": true, "visor": true, "range": "up", "plate": true}},
+		"body": {"kama": true, "range": "up", "plate": true}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
 	"halves": {"name": "Private Halves", "short": "Pte Halves", "rank": "private", "role": "Rifleman",
 		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {}, "joins": "CT-4417"},

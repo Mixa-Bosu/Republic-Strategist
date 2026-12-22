@@ -5,11 +5,11 @@
 [bg mixoo_command cut]
 [music music/music_command]
 [show soi neutral left]
-Soi: They're all up, sir. Kettle, Drift, Ash, the lot. Ash is patching up whoever's left to patch.
+Soi: They're all up, sir. Piton, Drift, Ash, the lot. Ash is patching up whoever's left to patch.
 [sfx radio_static -6]
-Kettle: 77th. Wherever you lot came from, thank you. I owe you a drink. Actually, I owe you about forty.
+Piton: 77th. Wherever you lot came from, thank you. I owe you a drink. Actually, I owe you about forty.
 Soi: You owe me one. And I'm collecting.
-Kettle: Ha. Same old Soi.
+Piton: Ha. Same old Soi.
 [sfx radio_static -8]
 Greystar: This is Commander Greystar, 496th. My men tell me a ship of the 77th came a very long way to dig them out.
 Greystar: The 496th doesn't forget that, General. We see a great deal from up here. From now on, what we see, you see.

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csmk2op14bju2"
-path="res://.godot/imported/hc_red_armor.jpg-f7d4fc0eb8415d5a928c26ef055752d2.ctex"
+uid="uid://dvmsifyxkmolm"
+path="res://.godot/imported/hcyou_clone_attachments.jpg-f04b7882cc685f793ea92c344340bd44.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_red_armor.jpg"
-dest_files=["res://.godot/imported/hc_red_armor.jpg-f7d4fc0eb8415d5a928c26ef055752d2.ctex"]
+source_file="res://assets/models/hcyou_clone_attachments.jpg"
+dest_files=["res://.godot/imported/hcyou_clone_attachments.jpg-f04b7882cc685f793ea92c344340bd44.ctex"]
 
 [params]
 

@@ -45,11 +45,14 @@ const EMBER_CAPTAIN := "Captain Varo Teske"
 const STORIES := {"ember_news": "res://story/side/emberwake_news.txt", "ember_won": "res://story/side/emberwake_won.txt",
 	"soi_call": "res://story/side/soi_call.txt", "soi_won": "res://story/side/soi_won.txt"}
 ## Soi's brothers on Mygeeto (our names; the 496th's officers are Casper's).
+## In the 496th's own paint since Dec 22 (Casper): the corporal has his
+## macrobinoculars up and a backpack, the privates are the plain trooper.
 const BROTHERS := [
-	{"name": "Kettle", "rank": "corporal", "cls": "infantry"},
+	{"name": "Piton", "rank": "corporal", "cls": "infantry", "body": {"binos": "up", "back": "pack"}},
 	{"name": "Drift", "rank": "private", "cls": "sniper"},
 	{"name": "Ash", "rank": "private", "cls": "medic"},
 ]
+const BROTHERS_KIT := "496_trooper"
 ## What holds them down: droids dug in round their ridge.
 const SIEGERS := [["B1-%03d", 5], ["B2-%02d", 2], ["OOM-%03d", 1]]   # (8: a full field)
 
@@ -315,8 +318,10 @@ static func brothers() -> Array:
 	var out := []
 	for i in BROTHERS.size():
 		var b: Dictionary = BROTHERS[i]
+		var body: Dictionary = (b.get("body", {}) as Dictionary).duplicate()
+		body.armour = BROTHERS_KIT
 		out.append({"name": String(b.name), "rank": String(b.rank), "role": "",
-			"cls": String(b.cls), "reg": "unassigned", "uid": -3000 - i, "ally": true, "unit": "496th"})
+			"cls": String(b.cls), "body": body, "uid": -3000 - i, "ally": true, "unit": "496th"})
 	return out
 
 

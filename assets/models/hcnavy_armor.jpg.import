@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bce4xm3kqtaow"
-path="res://.godot/imported/hc_blue_clone_attachments.jpg-cb92491ee31c0fe37fcddf24ab08acee.ctex"
+uid="uid://tr38hjny6eed"
+path="res://.godot/imported/hcnavy_armor.jpg-9065cf75bc2fb03021f9afd2935e2d71.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_blue_clone_attachments.jpg"
-dest_files=["res://.godot/imported/hc_blue_clone_attachments.jpg-cb92491ee31c0fe37fcddf24ab08acee.ctex"]
+source_file="res://assets/models/hcnavy_armor.jpg"
+dest_files=["res://.godot/imported/hcnavy_armor.jpg-9065cf75bc2fb03021f9afd2935e2d71.ctex"]
 
 [params]
 

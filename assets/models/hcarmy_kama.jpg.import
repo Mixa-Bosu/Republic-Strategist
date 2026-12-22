@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctny352owaown"
-path="res://.godot/imported/hc_red_helmet.jpg-ab110caacb479d1ebdaeba4b0b87bc55.ctex"
+uid="uid://chok8db4t3rrh"
+path="res://.godot/imported/hcarmy_kama.jpg-4c733abbfc1f07059739ac95894a646e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_red_helmet.jpg"
-dest_files=["res://.godot/imported/hc_red_helmet.jpg-ab110caacb479d1ebdaeba4b0b87bc55.ctex"]
+source_file="res://assets/models/hcarmy_kama.jpg"
+dest_files=["res://.godot/imported/hcarmy_kama.jpg-4c733abbfc1f07059739ac95894a646e.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh00x4652jwsf"
-path="res://.godot/imported/hc_blue_helmet.jpg-ae0e0ef85b684216223f5c7ce3486f15.ctex"
+uid="uid://byyrdrcbl1pyf"
+path="res://.godot/imported/496_armor.jpg-06dac755aeed22d1694a0e4a457f6c17.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_blue_helmet.jpg"
-dest_files=["res://.godot/imported/hc_blue_helmet.jpg-ae0e0ef85b684216223f5c7ce3486f15.ctex"]
+source_file="res://assets/models/496_armor.jpg"
+dest_files=["res://.godot/imported/496_armor.jpg-06dac755aeed22d1694a0e4a457f6c17.ctex"]
 
 [params]
 

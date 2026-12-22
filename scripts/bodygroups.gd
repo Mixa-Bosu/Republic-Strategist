@@ -55,9 +55,17 @@ const KITS := {
 	# unassigned files in the 77th's textures ("77_" names); the other classes
 	# come from REGS as fill-ins.
 	"77_trooper": {"label": "77th", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
-	# Republic High Command (two colours of one model). Not for the regiment.
-	"hc_blue": {"label": "High Command (blue)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_blue_"},
-	"hc_red": {"label": "High Command (red)", "file": "clone_high_command", "std": true, "pick": false, "tex": "hc_red_"},
+	# The 496th Special Environment Battalion (our own paint, Dec 19): Soi's old
+	# squad on Mygeeto (Casper, Dec 22). "tex" = the kit's own sheets, "like" =
+	# the unassigned model it is painted on. These kits come bare: what a man
+	# carries is in his "body", not from his class or rank.
+	"496_trooper": {"label": "496th", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
+	# Republic High Command in our own paint (Casper, Dec 22), a general's
+	# dress uniform in three colours: the Army's crimson on the ARC model, the
+	# Navy's blue, and the black and gold you wore before you were captured.
+	"hc_army": {"label": "High Command (Army)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "hcarmy_", "like": "arc"},
+	"hc_navy": {"label": "High Command (Navy)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcnavy_", "like": "trooper"},
+	"hc_you": {"label": "High Command (you)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "hcyou_", "like": "trooper"},
 }
 
 ## The kit each class wears unless the player picks another (Casper can change these).
@@ -120,8 +128,6 @@ const KIT_PARTS := {
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "sash": 1},
 	"212_para": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
 		"visor": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "pouch": 1, "clip": 1},
-	"hc_blue": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
 	# The 5th Fleet's own files (v0.37). "gear" = Commander Gree's back gear.
 	"5_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
 		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
@@ -200,8 +206,7 @@ const PAINT_5_BASE := {"medicvisor": ["5_markvisor_", "5_medic_"]}
 ## The story cast's kits (from the model each one wore before v0.25).
 ## Since v0.37 (Casper: Dawnbreaker Company is the 5th Fleet's) they wear the
 ## 5th Fleet: Minks the commander, Rook the ARC, Hunker the pilot.
-const CAST_KIT := {"clone_officer": "5_commander", "clone_arc": "5_arc", "clone_pilot": "5_pilot", "clone_arf": "5_arf",
-	"hc_red": "hc_red", "hc_blue": "hc_blue"}
+const CAST_KIT := {"clone_officer": "5_commander", "clone_arc": "5_arc", "clone_pilot": "5_pilot", "clone_arf": "5_arf"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
 const HAIR := [
@@ -389,11 +394,11 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 	return MARKS
 
 
-## What the kit's model has (High Command colours share one list).
+## What the kit's model has.
 static func parts(kit: String) -> Dictionary:
 	var info: Dictionary = kits().get(kit, {})
-	if kit.begins_with("hc_"):
-		kit = "hc_blue"
+	if info.has("like"):
+		kit = String(info.like)   # our own paint on an unassigned model
 	elif info.has("fill"):
 		kit = String(info.fill)   # the unassigned model it borrows
 	elif reg_of(kit) == "212" and not KIT_PARTS.has(kit):
@@ -451,6 +456,12 @@ static func marks_for(rank: String) -> String:
 static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	var b := DEFAULT.duplicate()
 	b.armour = kit
+	# The 496th and High Command: a bare kit and what his "body" says.
+	if kits().get(kit, {}).has("tex"):
+		var own_tex: Dictionary = Cast.info(String(t.get("cast", ""))).get("body", {})
+		for k in own_tex:
+			b[k] = own_tex[k]
+		return comms_rule(_fit_kit(b, kit))
 	# The story cast in the 77th (Dec 20): each wears exactly the look Casper
 	# approved (Cast "body" over a bare kit, his own "paint"), not his class's
 	# or rank's gear. The 77th keeps its backpacks off.

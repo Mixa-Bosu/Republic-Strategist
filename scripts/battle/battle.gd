@@ -197,7 +197,7 @@ func start_relief(a: Dictionary, sq: Dictionary) -> void:
 	for t in SideStories.siegers():
 		foes.append({"t": t, "army": -1})
 	_begin(SideStories.SOI_WORLD, SideStories.SOI_WORLD, "Relieve the 496th on Mygeeto!", rep, foes)
-	_log_msg("Down beside the 496th on Mygeeto. Kettle: \"About time, 77th! They're all round the ridge!\"")
+	_log_msg("Down beside the 496th on Mygeeto. Piton: \"About time, 77th! They're all round the ridge!\"")
 
 
 ## Who fights the relief: the detachment's fittest (room left for Soi's

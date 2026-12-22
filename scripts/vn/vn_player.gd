@@ -23,7 +23,7 @@ const AUDIO_DIR := "res://assets/audio/"
 const CHARACTERS_FILE := "res://data/characters.json"
 const SLOTS := {"left": 0.22, "center": 0.5, "right": 0.78}
 ## Voices that come in over the comm even when nobody is on the holotable.
-const ON_THE_RADIO := ["kettle", "greystar"]
+const ON_THE_RADIO := ["piton", "greystar"]
 const PREFS := "user://ui.cfg"
 ## The backdrop is this much bigger than the screen on every side, so a shake
 ## never shows an edge.

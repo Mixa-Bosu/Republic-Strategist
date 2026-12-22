@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3xbjlp7pj5kn"
-path="res://.godot/imported/hc_blue_armor.jpg-75d82d475d87b2e575487733a7c8cee1.ctex"
+uid="uid://y5614iuvjtmb"
+path="res://.godot/imported/hcarmy_arc_gear.jpg-e7d6f5691cf2ffe2b44f23a829cf87bd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/hc_blue_armor.jpg"
-dest_files=["res://.godot/imported/hc_blue_armor.jpg-75d82d475d87b2e575487733a7c8cee1.ctex"]
+source_file="res://assets/models/hcarmy_arc_gear.jpg"
+dest_files=["res://.godot/imported/hcarmy_arc_gear.jpg-e7d6f5691cf2ffe2b44f23a829cf87bd.ctex"]
 
 [params]
 

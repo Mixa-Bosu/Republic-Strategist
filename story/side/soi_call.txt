@@ -8,11 +8,11 @@
 [show soi neutral left]
 Soi: It came in on the old 212th band, sir. They still use it when nobody's meant to be listening.
 [sfx radio_static -6]
-Kettle: ...anyone on this band. Anyone. This is Corporal Kettle, 496th, on Mygeeto. We're on the ridge above the crystal works. Droids all round us.
-Kettle: Our lift never came. The fleet's busy up top with the city shields and nobody's coming down for six men on a hill. Three of us still on our feet.
-Kettle: If any of the old 212th hear this... we could use a hand. Kettle out.
+Piton: ...anyone on this band. Anyone. This is Corporal Piton, 496th, on Mygeeto. We're on the ridge above the crystal works. Droids all round us.
+Piton: Our lift never came. The fleet's busy up top with the city shields and nobody's coming down for six men on a hill. Three of us still on our feet.
+Piton: If any of the old 212th hear this... we could use a hand. Piton out.
 [sfx radio_static -10]
-Soi: Kettle was my squad leader before they split us up. Drift's with him. And Ash, our medic. Half the lads I came up with.
+Soi: Piton was my squad leader before they split us up. Drift's with him. And Ash, our medic. Half the lads I came up with.
 [show chime neutral right]
 Chime: I've checked, sir. The 496th's fleet is tied up over the city. Nobody's tasked to that ridge, and nobody will be for days.
 Chime: But a gunship could get down past their pickets. Their ships are watching the shields, not the hills.
@@ -22,7 +22,7 @@ Minks: Mygeeto is deep in their space, General. It's a long trip, and a ship the
 Soi: I know, Commander. I'd still ask.
 ? What do you tell him?
 - "We're going to get them, Soi." -> go
-- "Tell Kettle to hold on." -> hold
+- "Tell Piton to hold on." -> hold
 
 [label go]
 [set soi_order go]
@@ -36,5 +36,5 @@ Soi: I will, sir. He's good at holding on. It's the only thing the 212th ever ta
 
 [label plan]
 Minks: Send a ship with a detachment aboard to Mygeeto, General. When she gets there, don't siege the world. Choose RELIEVE: she drops our men beside the 496th's.
-Soi: Kettle's got the high ground, sir. Get us down to him and we'll do the rest together.
+Soi: Piton's got the high ground, sir. Get us down to him and we'll do the rest together.
 [end]
