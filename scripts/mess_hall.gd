@@ -259,7 +259,8 @@ static func _pot(root: Node3D, info: Dictionary, pivot: Node3D, at: Vector3, ste
 	for s in [-1.0, 1.0]:
 		RoomDressing._box(root, Vector3(0.12, 0.02, 0.05), at + Vector3(0, 0.2, s * 0.25), steel)
 	var here := func(p: Vector3) -> Vector3: return RoomDressing._xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
-	info.cook = {"at": here.call(Vector3(at.x + 0.52, 0, at.z)), "face": here.call(Vector3(at.x - 3.0, 0, at.z)),
+	# (beside it rather than behind it: he leans over the counter to serve)
+	info.cook = {"at": here.call(Vector3(at.x + 0.52, 0, at.z - 0.42)), "face": here.call(Vector3(at.x - 3.0, 0, at.z - 0.42)),
 		"pot": here.call(at + Vector3(0, 0.25, 0))}
 
 
@@ -303,10 +304,10 @@ static func _line(root: Node3D, info: Dictionary, pivot: Node3D, steel: Material
 	var stand := func(z: float, what: String) -> Dictionary:
 		return {"name": "the line: " + what, "room": "mess", "deck": "hub", "kind": "line", "what": what, "at": here.call(Vector3(3.2, 0, z)), "face": here.call(Vector3(4.4, 0, z))}
 	info.mess_line = {
-		"stops": [stand.call(11.2, "take"), stand.call(12.47, "serve"), stand.call(13.98, "drop")],
+		"stops": [stand.call(11.2, "take"), stand.call(12.05, "serve"), stand.call(13.98, "drop")],
 		"tray": put.call(pile.translated(Vector3(0, 0.014, 0))), "mug": mugs[0], "bowl": bowls[5],
 		"take": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 11.27))),
-		"serve": put.call(Transform3D(face, Vector3(3.735, HATCH_Y.x + 0.034, 12.47))),
+		"serve": put.call(Transform3D(face, Vector3(3.745, HATCH_Y.x + 0.034, 12.05))),
 		"drop": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 14.0))),
 		"gone": put.call(Transform3D(face, Vector3(RAILS.x, RAILS.y, 14.67)))}
 

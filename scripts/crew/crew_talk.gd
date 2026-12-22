@@ -104,6 +104,8 @@ func _look_for_one(here: String) -> void:
 		return
 	var fresh := _fresh()
 	fresh.shuffle()
+	var soon := fresh.filter(func(c): return c.get("soon", false) and not (Game.story.get("overheard", {}) as Dictionary).has(c.id))
+	fresh = soon + fresh.filter(func(c): return not c in soon)
 	for c in fresh:
 		if _can_start(c) and _ear(c):
 			start(c)
@@ -119,7 +121,7 @@ func _look_for_one(here: String) -> void:
 		for id in speakers(c):
 			var at := CrewLife.room_at(body(id).position)
 			far += 0.0 if at == where else (1.0 if CrewLife.deck_of(at) == room._deck else 2.0)
-		some.append([far, c])
+		some.append([far if not c in soon else -1.0, c])
 	some.sort_custom(func(a, b): return a[0] < b[0])
 	for e in some.slice(0, 3):
 		if _send(e[1], here):

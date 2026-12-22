@@ -32,6 +32,7 @@ const RIDE_TIME := 3.4        # seconds between the war room and either deck
 const DOORS := 0.7            # and for the lift's doors to open
 const AWAY := 25000           # ms gone from the ship: they've all moved on when you're back
 const CONSOLE := "walk/console"
+const READS := ["walk/pad", "walk/reading"]   # with a datapad in his hand
 const HANGING := ["gest/idle_neutral", "gest/idle_happy", "gest/idle_happy2", "gest/idle_sad", "gest/weight_shift", "unarmed_idle", "bored", "melee/idle", "melee/look", "melee/look2"]   # his arms hang free
 const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "cockpit": 1}
 
@@ -59,6 +60,7 @@ class Man:
 	var vel := Vector2.ZERO    # m/s he still had when he got there
 	var hatted := false        # back at his post with his helmet still on, as you were looking
 	var body: CrewBody
+	var rifle: CrewRifle       # if he has one
 	var leg := ""              # the lift: "in", then "turn", "shut", "away", "open", "out"
 	var off := 0.0             # metres of his way that are inside the lift
 	var stuck := 0.0
@@ -193,6 +195,7 @@ func _find_men() -> void:
 		m.pad = null
 		m.foot = null
 		m.body = CrewBody.on_rig(rig, was)
+		m.rifle = CrewRifle.on_rig(rig, m.rifle) if rig.armed else null
 		if m.post.is_empty():
 			_learn_post(m)
 		elif m.away:
@@ -230,6 +233,7 @@ func _learn_post(m: Man) -> void:
 	m.doing = STAY
 	m.clip = ""
 	m.yaw = atan2(ahead.x, ahead.z)
+	_hold_pad(m, anim in READS)
 
 
 static func _is_sitting(r: TrooperRig) -> bool:
@@ -547,6 +551,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.body != null:
 		m.body.reset()
 	_settled(m, 0.0)
+	if m.rifle != null:
+		m.rifle.settle(m.rig.anim == CrewRifle.WATCH)
 
 
 ## A new rig (his look changed): as the old one was.
@@ -590,9 +596,14 @@ func _step(m: Man, delta: float) -> void:
 		b.in_step = not Game.cast_wounded(m.id)
 		b.still = false
 		b.bow = 0.0
+		b.swing = 0.0
+		b.dip = 0.0
+		b.upright = m.doing in [TURN, SERVE, RIDE] or (m.doing == STAY and not sits_at(m.place) and m.place.kind != "lean")
 		b.loose = m.clip in HANGING and m.meal == null
-		b.after = m.meal.pose if m.meal != null else Callable()
+		b.after = _hands_full.bind(m) if m.meal != null or m.rifle != null else Callable()
 		b.gaze = _gaze(m)
+	if m.rifle != null:
+		m.rifle.out = m.rig.anim == CrewRifle.WATCH
 	match m.doing:
 		STAY:
 			if m.place.kind == "eat" and m.place.room == "mess" and room._dressing.has("mess_line"):
@@ -703,6 +714,14 @@ func _over_bench(m: Man, delta: float) -> void:
 		m.doing = TURN
 
 
+## What he has in his hands or on his back, once he's posed.
+func _hands_full(delta: float, m: Man) -> void:
+	if m.meal != null:
+		m.meal.pose(delta)
+	if m.rifle != null:
+		m.rifle.pose(delta)
+
+
 ## Sat in the mess hall with his meal, or getting up from it.
 func _dine(m: Man, delta: float) -> void:
 	if m.meal == null:
@@ -712,7 +731,9 @@ func _dine(m: Man, delta: float) -> void:
 	m.meal.tick(delta)
 	if m.body != null:
 		m.body.bow = m.meal.lean
-		m.body.after = m.meal.pose
+		m.body.swing = m.meal.swing
+		m.body.dip = m.meal.dip
+		m.body.after = _hands_full.bind(m)
 	if not m.next.is_empty() and m.meal.packed() and not m.held:
 		var to := m.next
 		m.next = {}
@@ -1178,7 +1199,7 @@ func _settled(m: Man, blend: float) -> void:
 				m.rig.play_anim(m.post.anim, blend)
 			else:
 				m.rig.play_cycle(m.post.cycle, blend)
-			_hold_pad(m, false)
+			_hold_pad(m, m.post.anim in READS)
 			return
 	match m.place.kind:
 		"eat":
@@ -1246,6 +1267,8 @@ func _stand_clip(m: Man) -> String:
 	var sad: String = room._mood_clip(m.id)
 	if sad != "":
 		return sad
+	if m.rifle != null and m.place.kind == "stand" and m.place.room in m.life.get("watch", []):
+		return CrewRifle.WATCH
 	var near := _clips_near(m)
 	var mine: Array = m.life.stands.filter(func(c): return c != m.clip and not near.has(c))
 	if mine.is_empty():
@@ -1292,7 +1315,7 @@ func _play(m: Man, clip: String, blend: float, at := -1.0) -> void:
 	if not CrewLife.GAITS.has(clip.trim_prefix("walk/")):
 		m.rig.clip_speed(randf_range(0.92, 1.06))
 	m.rig.play_anim(clip, blend, at)
-	_hold_pad(m, clip in ["walk/pad", "walk/reading"])
+	_hold_pad(m, clip in READS)
 
 
 ## The datapad he reads from, in his left hand.

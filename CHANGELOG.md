@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.80.1 (Dec 22): Four notes from the mess hall, Soi on watch, and not many beds
+Casper: "droid phases through soup, when he takes his backpack off he fucks up his arm and twists it backwards", "when marker talks to the droid each time hes done he goes back to this weird lean idle animation instead of just standing normally", "can we get rid of the random beeps in the ship"; and from his playtest: "Lcpl Cider in the hub doesn't need the holding rifle animation, give it to someone else, hes a medic" and "Make a text mention of Minks saying he understands there are not many beds".
+- **Stew stays out of the soup.** The pot stands beside him now, and he bends at the waist to it instead of tipping his whole body over: the ladle goes in, he doesn't. He turns to the pot to fill it and to you to pour, with a hand on the rim.
+- **Taking a pack off** goes round his right side: his shoulders turn after it and the arm stays in front of them, all the way down to the deck behind the bench. Putting it on again is the same in reverse.
+- **Everybody stands up straight.** Every standing clip leans back 11 to 17 degrees; it is 4 to 7 now, hips over boots, whenever a man in the hub stands on his own feet. Before, that was only taken out while he turned, so he slumped again after every line.
+- **The random beeps are gone.** The lift still beeps when you press it.
+- **Soi has the rifle now.** He stands watch with it in the war room and in the hangar. When he walks off, eats or sits down he swings it up over his shoulder onto his back, and he reaches back for it when he's on watch again. Cider reads his patients' notes; a medic who stands in for him has no rifle either.
+- **Not many beds.** Finch brings it up with Minks, one of the first talks you'll overhear in the war room: find a spot, or rotate shifts, three men awake at all times to man everything. You can cut in on it, and you can ask Minks yourself.
+- For other code: `CrewRifle` (the rifle's way from his hands to his back; `watch` in `CrewLife.MEN` says in which rooms), `TrooperRig.gun_held/gun_put/gun_grip/fist/chest`, `CrewBody.upright`, and `soon` on a chat.
+- Checked: pictures of Stew, the pack and the rifle from several sides; a five minute dinner rush; every chat and answer; the hub test.
 ## v0.80 (Dec 22): Armour you unlock, and Captain Uro can't be killed
 Casper: "I want it so that in the armoury you have only unlocked the regular 77th armour or plain armour, and nothing else yet, when you meet the other regiments you can unlock other armour", and "For Captain Uro, I want him to be a [C], so he cant be killed only brought on selected missions."
 - **The lockers hold two sets of armour: plain and the 77th's,** every class of both. The Armour list and each company's Regiment button only show what you have, with a line that says how to get more.

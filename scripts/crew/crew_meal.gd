@@ -15,13 +15,18 @@ extends RefCounted
 
 enum {TAKE, SERVE, CARRY, DROP, DOWN, PACK_OFF, HAT_OFF, EAT, HAT_ON, PACK_ON, UP}
 
-const SECS := {TAKE: 3.4, SERVE: 3.9, DROP: 1.4, DOWN: 0.8, PACK_OFF: 1.8, HAT_OFF: 1.8, HAT_ON: 1.6, PACK_ON: 1.8, UP: 0.85}
+const SECS := {TAKE: 3.4, SERVE: 3.9, DROP: 1.4, DOWN: 0.8, PACK_OFF: 2.7, HAT_OFF: 1.8, HAT_ON: 1.6, PACK_ON: 2.7, UP: 0.85}
 const HELD := Vector3(0, 1.03, 0.36)         # a tray in both hands, standing
 const HELD_LOW := Vector3(0, 0.84, 0.4)      # and sitting
 const TRAY_OUT := 0.44                       # how far ahead of him it is on the table
 const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his tray
-const PACK_SIDE := Vector3(-0.42, 0.6, -0.2) # his pack on its way past his elbow
-const PACK_AT := Vector3(-0.3, 0, -0.47)     # and on the deck behind him
+# His hand with the pack hung from it (v0.80.1, Casper: "when he takes his
+# backpack off he fucks up his arm and twists it backwards"): from the strap on
+# his chest out in front of him, round past his right side and down behind the
+# bench, his shoulders turning after it so his arm never goes behind them.
+const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.48, 1.04, 0.32), Vector3(-0.64, 0.74, 0.02), Vector3(-0.45, 0.5, -0.36)]
+const PACK_AT := Vector3(-0.45, 0, -0.44)    # and where it stands on the deck
+const PACKED := 2.1                          # seconds until it's on his back again
 const MOUTH := Vector3(0, 1.595, 0.125)      # as his model stands at rest
 const BITES := 14.0
 const BITE := 2.3
@@ -32,6 +37,8 @@ var m: CrewWalk.Man
 var phase := TAKE
 var t := 0.0
 var lean := 0.0                # degrees he bends forward for it
+var swing := 0.0               # radians his shoulders turn to his left
+var dip := 0.0                 # and tip that way
 var bare := false              # his helmet is off
 var unpacked := false          # and whatever he has on his back
 var leaving := false
@@ -188,11 +195,15 @@ func tick(delta: float) -> bool:
 			if not unpacked and t > 0.5:
 				_unpack()
 		PACK_ON:
-			if unpacked and t > 1.56:
+			if unpacked and t > PACKED:
 				_packed_up()
 	var to: float = {TAKE: 17.0, SERVE: 13.0 if t < 0.7 or t > 3.0 else 5.0, DROP: 13.0 if t < 1.0 else 0.0, CARRY: 0.0, DOWN: 15.0,
-		PACK_OFF: 13.0 if t < 1.5 else 8.0, PACK_ON: 10.0, HAT_OFF: 5.0, HAT_ON: 3.0, UP: 13.0, EAT: 9.0 + (6.0 if _bite > 0.3 and _bite < 2.1 else 0.0) - (6.0 if _drink > 0.8 else 0.0)}[phase]
+		PACK_OFF: 9.0, PACK_ON: 9.0, HAT_OFF: 5.0, HAT_ON: 3.0, UP: 13.0, EAT: 9.0 + (6.0 if _bite > 0.3 and _bite < 2.1 else 0.0) - (6.0 if _drink > 0.8 else 0.0)}[phase]
 	lean = lerpf(lean, to, 1.0 - exp(-5.0 * delta))
+	var p := _off() if phase in [PACK_OFF, PACK_ON] else 0.0
+	var after := smoothstep(0.25, 0.85, p) * (1.0 - smoothstep(2.05, 2.6, t) if phase == PACK_OFF else smoothstep(0.0, 0.5, t))
+	swing = -0.62 * after
+	dip = -0.2 * after * smoothstep(0.55, 1.0, p)
 	if m.rig != null and not m.rig.is_visible_in_tree():
 		_things(m.rig.global_transform)   # (nobody's bones move behind a shut door)
 	return false
@@ -218,7 +229,7 @@ func gaze() -> Vector3:
 		HAT_ON:
 			return _hat.global_position if _hat != null and t < 0.8 else Vector3.INF
 		PACK_OFF, PACK_ON:
-			return me * Vector3(-0.8, 0.4, 0.3)
+			return me * Vector3(-0.8, 0.4, 0.3) if _off() > 0.15 or (phase == PACK_ON and t < 1.0) else Vector3.INF
 		EAT:
 			if _bite >= 0.0 and _bite < 0.95:
 				return _bowl.global_position
@@ -455,13 +466,24 @@ func _pack_at(me: Transform3D) -> Transform3D:
 	var b := me.basis.orthonormalized()
 	var down := Transform3D(b * Basis(Vector3.UP, 0.3), me * PACK_AT)
 	down.origin.y = 0.012
-	var side := Transform3D(b * Basis(Vector3.UP, -0.5), me * PACK_SIDE - Vector3(0, _grip_y() * 0.6, 0))
-	if phase == PACK_OFF:
-		return _mix(_mix(_off_from, side, _ease(t, 0.5, 1.05)), down, _ease(t, 0.95, 1.55))
-	if phase == PACK_ON:
-		var worn: Transform3D = m.body.worn(_pack, "back") if m.body != null else m.rig.worn_at(_pack, "back")
-		return _mix(_mix(down, side, _ease(t, 0.45, 1.1)), worn, _ease(t, 1.05, 1.56))
-	return down
+	if not phase in [PACK_OFF, PACK_ON]:
+		return down
+	var p := _off()
+	var worn: Transform3D = m.body.worn(_pack, "back") if m.body != null else m.rig.worn_at(_pack, "back")
+	var hung := Transform3D(b * Basis(Vector3.UP, lerpf(-0.7, 0.3, p)), me * _way(p) - Vector3(0, _grip_y(), 0))
+	var k := smoothstep(0.0, 0.5, p)
+	var x := worn.interpolate_with(hung, k)
+	x.origin += b * Vector3(-0.16, 0.0, -0.13) * sin(PI * k)   # (round his ribs, not through them)
+	return x.interpolate_with(down, smoothstep(0.88, 1.0, p))
+
+
+## How far off his back his pack is: 0 still on it, 1 on the deck.
+func _off() -> float:
+	return smoothstep(0.5, 2.05, t) if phase == PACK_OFF else 1.0 - smoothstep(0.5, PACKED, t)
+
+
+static func _way(p: float) -> Vector3:
+	return (PACK_WAY[0] as Vector3).bezier_interpolate(PACK_WAY[1], PACK_WAY[2], PACK_WAY[3], p)
 
 
 ## How high up his pack he has hold of it.
@@ -502,19 +524,20 @@ func pose(delta: float) -> void:
 			else:
 				_free_hands(["l", "r"])
 		PACK_OFF:
-			if t < 0.55:
+			if t < 0.45:
 				_straps(["l", "r"])
-			elif t < 1.6:
-				_on("r", "pack", _on_pack(inv), 0.22)
-				_on("l", "rest", _rest(1.0), 0.6)
 			else:
-				_on("r", "rest", _rest(-1.0), 0.45)
+				if t < 2.0:
+					_on("r", "pack", _on_pack(), 0.2)
+				else:
+					_on("r", "rest", _rest(-1.0), 0.55)
+				_on("l", "rest", _rest(1.0), 0.6)
 		PACK_ON:
-			if t < 1.35:
-				_on("r", "pack", _on_pack(inv), 0.42)
+			if t < PACKED:
+				_on("r", "pack", _on_pack(), 0.45)
 			else:
 				_straps(["r"])
-			if t > 1.0:
+			if t > 1.6:
 				_straps(["l"])
 			else:
 				_on("l", "rest", _rest(1.0), 0.45)
@@ -551,6 +574,7 @@ func pose(delta: float) -> void:
 		match h.key:
 			"hat": elbow = Vector3(out * 0.9, -0.3, 0.25)
 			"strap": elbow = Vector3(out * 0.45, -1.0, 0.1)
+			"pack": elbow = Vector3(out * 0.55, -0.6, -0.55)
 		m.rig.lay_hand(s, me * (h.now[0] as Vector3), b * (h.now[1] as Vector3), b * (h.now[2] as Vector3), elbow, h.now[3], -1.0, h.w)
 
 
@@ -613,9 +637,11 @@ func _on_hat(inv: Transform3D, side: float) -> Array:
 	return [x * Vector3(size.x * 0.47 * side, size.y * 0.4, 0.02), Vector3(-0.1 * side, 0.6, 0.55), Vector3(-1.0 * side, 0, 0), 0.12]
 
 
-func _on_pack(inv: Transform3D) -> Array:
-	var x := inv * _pack.global_transform if _pack != null else Transform3D(Basis.IDENTITY, PACK_SIDE)
-	return [x.origin + Vector3(0, _grip_y() if _pack != null else 0.3, 0), Vector3(-0.25, -0.25, -0.9), Vector3(0.15, -1, 0), 0.75]
+## His fist round the strap of it, his palm to his side all the way.
+func _on_pack() -> Array:
+	var p := _off()
+	var k := smoothstep(0.1, 0.8, p)
+	return [_way(p), Vector3(-0.1, lerpf(0.75, -1.0, k), lerpf(0.45, -0.2, k) + 0.45 * sin(PI * k)).normalized(), Vector3(1, 0, -0.35).normalized(), 0.75]
 
 
 func _straps(which: Array) -> void:

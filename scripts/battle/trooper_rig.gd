@@ -1810,6 +1810,43 @@ func _place_gun() -> void:
 		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
 
 
+## Where his rifle would be in his hands, as he's posed now (his own space),
+## and where its grip is in the rifle's.
+func gun_held() -> Transform3D:
+	_place_gun()
+	return _gun.transform if _gun != null else Transform3D.IDENTITY
+
+
+func gun_grip() -> Vector3:
+	return _grip_at
+
+
+## How big he is next to a man of 1.8 m.
+func size() -> float:
+	return _height / 1.8
+
+
+## Somewhere else instead (his own space), until he's next posed.
+func gun_put(at: Transform3D) -> void:
+	if _gun != null:
+		_gun.transform = at
+
+
+## The middle of a closed hand, in his own space.
+func fist(s: String) -> Vector3:
+	return _fist(s, global_transform.affine_inverse() * _sk.global_transform)
+
+
+## His chest, in his own space: where it is, and how it's turned from the
+## way it stands at rest.
+func chest() -> Transform3D:
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var i: int = _bone.chest
+	var now := _sk.get_bone_global_pose(i)
+	var turned := (to_rig.basis * now.basis).orthonormalized() * (to_rig.basis * _sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
+	return Transform3D(turned, to_rig * now.origin)
+
+
 ## For his BodyLayer: where his weapon's grip is and which way this clip
 ## points it, in his own space.
 func barrel(to_rig: Transform3D) -> Array:

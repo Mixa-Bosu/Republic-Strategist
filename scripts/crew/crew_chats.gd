@@ -14,6 +14,7 @@ extends RefCounted
 ##   again         the second time you cut in on it
 ##   when          "mourn" only after a death, "win" only after a won battle
 ##   walk          true: they have it on the way somewhere
+##   soon          true: one of the first you'll hear
 ## Nobody says a name you haven't learned yet: CrewTalk checks that itself.
 
 const CHATS := [
@@ -42,6 +43,14 @@ const CHATS := [
 		"you": [["\"Everyone accounted for?\"", ["minks|Every one. That's a good day, sir. I'll take it."], 1],
 			["\"As you were.\"", ["minks|Sir."], 0]],
 		"again": "minks|Same number, sir. Best kind of number."},
+	# (Casper, Dec 22: "Minks saying he understands there are not many beds so
+	# others just find a spot or rotate shifts as we need 3 people awake at
+	# all times to man everything")
+	{"id": "beds", "room": "war", "soon": true, "say": ["finch|Sir, there's more of us than there are beds.", "minks|I know, lad. Find yourself a spot, or take a bunk when a shift comes off.", "finch|And if they're all on shift, sir?", "minks|They're not. Three men awake at all times, to man everything. The rest of you sleep."],
+		"cut": ["minks|Commander. We don't have many beds, so the lads find a spot or sleep in shifts. The rota's up by the bunks.", "finch|I've got a good one behind the lockers, sir. It hums."],
+		"you": [["\"Who's awake right now?\"", ["minks|Three men at least, sir. One on the consoles, one on the reactor, one on watch.", "finch|And him. He never counts himself."], 1],
+			["\"You need sleep too, Minks.\"", ["minks|When my shift's up, sir.", "finch|It was up yesterday, sir."], 1]],
+		"again": "minks|Three awake, sir. The rest are wherever they fit."},
 	{"id": "gundark", "room": "any", "say": ["sully|Commander, did you know a gundark's got four ears?", "minks|I did, Marker.", "sully|Did you know it can only hear out of two?", "minks|...No.", "sully|Me neither. I made that one up."],
 		"cut": ["sully|Sir! Did you know a gundark's got four ears?", "minks|Don't say no, sir. It only makes him stronger."],
 		"you": [["\"Four? Go on.\"", ["sully|Two for hearing, two for show. Probably.", "minks|You've done it now, sir."], 1],

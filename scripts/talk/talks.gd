@@ -236,6 +236,8 @@ const ASK := {
 			"Dawnbreaker was the first company he raised, and the biggest. Now it's what fits aboard the Mixoo-1.", "That's the whole story, sir. For now."]],
 		["\"Tell me about Admiral Jorgensen.\"", ["He walked the decks at night. Knew every trooper's name. Asked about our days like the answer mattered to him.",
 			"When the reactor went, he didn't run for the hangar. He took a squad down to deck nine to save her, and sent the rest of us to you.", "*Minks is quiet for a moment.", "Nobody's heard from him since. That's who he was, sir. Is. Is, sir."]],
+		["\"Where does everybody sleep?\"", ["There aren't many beds aboard, sir. I understand that, and so do the lads. Some of them just find a spot.",
+			"The rest rotate shifts. We need three men awake at all times to man everything, so there's always a warm bunk coming free."]],
 		["\"Why 'Dawnbreaker'?\"", ["Ask Rook. He was there when it started. I only gave it the name.", "*Minks looks away for a moment.", "He won't like you asking. Ask him anyway, sir. It's good for him."]],
 		["\"The crew have been painting.\"", ["The paint came in with the shuttle, sir. Bastion stock: gold and blue-grey, ordered before she went and never delivered.",
 			"A month ago the 77th was a fleet. A Venator, a thousand men, the Admiral. Now it's us, and the Mixoo-1.",
@@ -422,7 +424,8 @@ const BUNK_CHAT := ["Evening, sir.", "Sir. Anything you need?", "Don't mind the 
 
 const CHAT := {
 	"minks": ["Keep your chin up, sir.", "Rook's been eating standing up again. I'll have words.", "Good work today.",
-		"Counted heads at mess again. Still short of the Bastion's crew. ...Sorry, sir. Habit now, the counting."],
+		"Counted heads at mess again. Still short of the Bastion's crew. ...Sorry, sir. Habit now, the counting.",
+		"Not many beds aboard, sir. The lads find a spot or rotate shifts, and three of us stay awake to man everything."],
 	"rook": ["Sir.", "Droids don't sleep. Neither do I.", "If this is small talk, I'm busy."],
 	"hunker": ["Is it me or does the Venator smell like a moustache shop today?", "Want to hear about the time I flew through an asteroid? Twice?", "Sir! Lovely day for a hyperspace jump."],
 	"vale": ["All logs current, sir.", "Regulation 3-4 suggests a ten-minute break every four hours. I've scheduled yours."],

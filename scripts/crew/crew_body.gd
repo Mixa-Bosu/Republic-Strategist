@@ -15,7 +15,10 @@ extends SkeletonModifier3D
 ##   his feet, his arms a moment behind;
 ## - and he stays upright over his own two boots all the way round (v0.73.1,
 ##   Casper: "he still leans into that turn a crazy amount"): standing clips
-##   lean back with the hips pushed out, which only looks right stood still;
+##   lean back with the hips pushed out. Since v0.80.1 he doesn't slump into
+##   them when he's stood still or has just said something either (Casper:
+##   "goes back to this weird lean idle animation instead of just standing
+##   normally"), only a man on a seat or against a wall may;
 ## - no boot goes through the deck;
 ## - he looks where he's going before he turns there, and at whoever's
 ##   talking to him, with his eyes, neck and shoulders;
@@ -28,7 +31,8 @@ const ROUND := 0.5            # and radians
 const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
-const TALL := [-4.0, 3.0, 2.0]   # degrees his back leans as he turns: back, forward, to a side
+const TALL := [-4.0, 3.0, 2.0]   # degrees his back may lean on his feet: back, forward, to a side
+const STOOD := 0.62           # how much his hips keep over his boots when he only stands there
 
 var rig: TrooperRig
 var walking := false          # his clip takes the steps
@@ -37,6 +41,9 @@ var stride := 1.0             # of his clip's own
 var still := false            # no steps now (his weight's on a seat)
 var gaze := Vector3.INF       # what he looks at (world)
 var bow := 0.0                # degrees he's bent forward
+var upright := false          # he's on his feet with nothing to lean on
+var swing := 0.0              # radians his shoulders are turned to his left (after something beside him)
+var dip := 0.0                # and tipped to his left
 var over := 0.0               # metres high he lifts his boots: over a bench
 var loose := false            # his arms hang free, to swing as he turns
 var after := Callable()       # what has his hands once he's posed: after.call(delta)
@@ -60,6 +67,7 @@ var _drag := 0.0              # and his arms behind them
 var _drag_v := 0.0
 var _tall := 0.0              # how upright he's holding himself, 0 to 1
 var _centre := 0.0            # and how much his hips keep over his boots
+var _give := 0.0              # how much of a lean his clip may keep past that (a gesture's)
 var _over := Vector3.ZERO     # the place over his boots (world)
 var _turn := {}               # the turn he's in: {by, secs, t, steps}
 
@@ -158,6 +166,8 @@ func reset() -> void:
 	_tall = 0.0
 	_centre = 0.0
 	bow = 0.0
+	swing = 0.0
+	dip = 0.0
 	over = 0.0
 	still = false
 
@@ -248,8 +258,13 @@ func _process_modification_with_delta(delta: float) -> void:
 	_calm = _calm + delta if _vel.length() < 0.05 and absf(_spin) < 0.12 else 0.0
 	# (up straight quickly, and back to how he stands in his own time)
 	var turns := not still and not walking and (not _turn.is_empty() or absf(_spin) > 0.35)
-	_tall = move_toward(_tall, 1.0 if turns or walking else 0.0, delta * (5.0 if turns or walking else 0.9))
-	_centre = move_toward(_centre, 1.0 if turns else 0.0, delta * (7.0 if turns else (3.0 if walking else 1.4)))
+	var stands := upright and not still and not walking
+	_tall = move_toward(_tall, 1.0 if turns or walking or stands else 0.0, delta * (5.0 if turns or walking else 0.9))
+	_centre = move_toward(_centre, 1.0 if turns else (STOOD if stands else 0.0), delta * (7.0 if turns else (3.0 if walking else 1.4)))
+	_give = move_toward(_give, 0.0 if turns or walking else 0.22, delta)
+	if _fresh and stands:
+		_tall = 1.0
+		_centre = STOOD
 	_bend(sk, me, delta)
 	_legs(sk, me, delta)
 	_fresh = false
@@ -291,6 +306,11 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 	_straighten(sk, world, me)
 	if absf(bow) > 0.1 and _back >= 0:
 		_twist(sk, world, _back, Quaternion(me.basis.x.normalized(), deg_to_rad(bow)))
+	if absf(swing) + absf(dip) > 0.004 and _neck.size() > 1:
+		var part := Quaternion(me.basis.z.normalized(), -dip / 3.0) * Quaternion(Vector3.UP, swing / 3.0)
+		for b in [_back, _neck[0][0], _neck[1][0]]:
+			if b >= 0:
+				_twist(sk, world, b, part)
 	_shoulders(sk, world, me, delta)
 	var want := Vector2.ZERO
 	if gaze != Vector3.INF and not _neck.is_empty():
@@ -298,7 +318,7 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		var to := me.basis.orthonormalized().inverse() * (gaze - head)
 		var yaw := atan2(to.x, to.z)
 		if _flat(to).length() > 0.25 and absf(yaw) < 2.3:
-			want = Vector2(clampf(yaw - _lead, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
+			want = Vector2(clampf(yaw - _lead - swing, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
 	_look = _look.lerp(want, 1.0 - exp(-4.5 * delta))
 	var nod := _look.y - deg_to_rad(bow) * 0.55
 	if absf(_look.x) + absf(nod) < 0.01:
@@ -318,6 +338,7 @@ func _straighten(sk: Skeleton3D, world: Quaternion, me: Transform3D) -> void:
 	var ahead := atan2(up.z, up.y)
 	var aside := atan2(up.x, up.y)
 	var k := smoothstep(0.0, 1.0, _tall) * 1.6   # (it bends above his hips, so a little more)
+	k *= 1.0 - _give
 	var by := Quaternion(me.basis.x.normalized(), (clampf(ahead, deg_to_rad(TALL[0]), deg_to_rad(TALL[1])) - ahead) * k) \
 			* Quaternion(me.basis.z.normalized(), (aside - clampf(aside, -deg_to_rad(TALL[2]), deg_to_rad(TALL[2]))) * k)
 	if by.get_angle() < 0.004:

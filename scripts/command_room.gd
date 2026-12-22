@@ -70,7 +70,6 @@ var _dragging := false
 var _panning := false
 var _time := 0.0
 var _hum: AudioStreamPlayer
-var _beep_timer := 5.0
 var _dressing := {}
 
 # HUD
@@ -287,9 +286,10 @@ func _build_room() -> void:
 		_crew[e[0]] = tech
 		if e[0] == "torque":
 			_bell_hub = tech.transform   # his console, aboard the Bastion
-	# Cider by the supply corner with his rifle idle and, since v0.40.1, the
-	# DC-15S to go with it (Casper: "hes holding air right now"), and Marker
-	# on a crate beside him: sitting, and now and then turning to talk to him.
+	# Cider by the supply corner and Marker on a crate beside him: sitting,
+	# and now and then turning to talk to him. (Cider had a rifle until
+	# v0.80.1; Casper: "give it to someone else, hes a medic". Soi has it, and
+	# Cider reads his patients' notes.)
 	# v0.54 (Casper): they've moved to the medbay at the end of the corridor,
 	# Cider "chilling" between the beds and Marker on the first bed's edge
 	# yapping at him ("theyre buddies and marker yaps to cider a ton").
@@ -298,9 +298,9 @@ func _build_room() -> void:
 	var l3 := RoomDressing.wall_along(3)
 	var sully_at: Vector3 = med.sully.at if not med.is_empty() else o3 * (R - 2.35) + l3 * -0.55
 	var pike_at: Vector3 = med.pike.at if not med.is_empty() else o3 * (R - 2.15) + l3 * 0.45
-	var medic := _hub_rig("pike", pike_at, sully_at, true)
+	var medic := _hub_rig("pike", pike_at, sully_at)
 	medic.anim_set = "hub"
-	medic.anim = "rifle_idle"
+	medic.anim = "walk/reading"
 	var sully := _hub_rig("sully", sully_at, med.sully.face if not med.is_empty() else pike_at)
 	sully.anim_set = "hub"
 	sully.anim_cycle = MARKER_CHATTY.duplicate(true)
@@ -341,12 +341,12 @@ func _build_room() -> void:
 	arc.anim = "leaning"
 	if not lock.is_empty():
 		_annex_layer.call_deferred(arc)
-	# Soi: the one with nothing to do, by the crew bank.
+	# Soi's on watch by the crew bank, with his rifle (v0.80.1).
 	var o2 := RoomDressing.wall_out(2)
 	var soi_at := o2 * (R - 2.1) + RoomDressing.wall_along(2) * -1.4
-	var tessek := _hub_rig("tessek", soi_at, Vector3(0, 0, -1.0))
+	var tessek := _hub_rig("tessek", soi_at, Vector3(0, 0, -1.0), true)
 	tessek.anim_set = "hub"
-	tessek.anim = "unarmed_idle"
+	tessek.anim = CrewRifle.WATCH
 	# High Command (v0.28) isn't in the hub (Casper, Dec 18): Cross and Tallis
 	# call in by holo-call, and the High Command button opens the channel.
 	for id in _crew:
@@ -527,11 +527,6 @@ func _process(delta: float) -> void:
 	if _look_t <= 0.0:
 		_look_t = 1.0
 		_refresh_crew()
-	# Now and then the console trooper's station chirps.
-	_beep_timer -= delta
-	if _beep_timer <= 0.0:
-		_beep_timer = randf_range(7.0, 16.0)
-		Sfx.play("console_beeps", -12.0, 0.15)
 	holo.position.y = HOLO_Y + sin(_time * 1.3) * 0.004
 	_sync_panes()
 	if _table_ui.visible:
@@ -930,10 +925,10 @@ func _refresh_medbay() -> void:
 		_med_stand_in = null
 	if t.is_empty():
 		return
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, TrooperRig.look_for(t), true)
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, TrooperRig.look_for(t), false)
 	rig.position = med.pike.at
 	rig.anim_set = "hub"
-	rig.anim = "rifle_idle"
+	rig.anim = "gest/idle_neutral"
 	add_child(rig)
 	var face: Vector3 = med.sully.at
 	rig.look_at(Vector3(face.x, rig.position.y, face.z), Vector3.UP, true)
