@@ -190,6 +190,8 @@ const TOPICS := [
 		"[b]Orders[/b]: a short right-click sends the selected ships there, or at the enemy you click. It works on the radar too.",
 		"[b]Routes[/b]: hold Shift while you right-click to add more stops, up to eight. Lead your ships round an asteroid field, or line up one enemy after another. A plain right-click starts over.",
 		"[b]Fight on the way[/b]: Ctrl and right-click, or press Fight there and click a spot. They head there, but stop for every warship that comes into reach.",
+		"[b]Flanking[/b]: frigates and capital ships are toughest from the front. Hits in the side do 25% more damage, hits in the stern 50% more. A ship keeps her bow on whoever she's shooting at and turns slowly, so let one ship hold her attention and send another round.",
+		"[b]Get behind[/b]: the order that does it, or Alt and right-click an enemy. The quicker your ship, the better she is at it. Your own ships show red where they're being flanked: shoot at the one doing it and they turn to face it. Fighters fly all round a ship, so their hits don't count.",
 		"[b]Groups[/b]: Shift+1 picks your capital ships, Shift+2 their escorts, Shift+3 the squadrons. Press it again and the camera goes there. Ctrl and a number makes the selected ships that group instead. Ctrl+A picks every ship.",
 		"A destroyed ship's crew bails out in escape pods. A recovery bay (or a dropship) can pick them up; otherwise they land on the nearest world, and droid worlds capture them.",
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",

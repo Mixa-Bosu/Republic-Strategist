@@ -92,6 +92,10 @@ static func draw(ci: CanvasItem, id: String, r: Rect2, col: Color, w: float = 2.
 			ci.draw_colored_polygon(PackedVector2Array([P.call(0.85, -0.85), P.call(0.75, -0.25), P.call(0.25, -0.75)]), col)
 			ci.draw_arc(P.call(-0.12, 0.12), s * 0.32, 0, TAU, 20, col, w)
 			ci.draw_circle(P.call(-0.12, 0.12), s * 0.09, col)
+		"flank":   # round behind a ship
+			ci.draw_colored_polygon(PackedVector2Array([P.call(0, -0.62), P.call(0.24, 0.1), P.call(0, -0.02), P.call(-0.24, 0.1)]), Color(col, 0.75))
+			ci.draw_arc(c + Vector2(0, -s * 0.12), s * 0.74, -PI * 0.28, PI * 0.42, 18, col, w)
+			ci.draw_colored_polygon(PackedVector2Array([P.call(-0.12, 0.66), P.call(0.3, 0.32), P.call(0.36, 0.86)]), col)
 		"pods":
 			ci.draw_arc(c + Vector2(0, s * 0.1), s * 0.38, 0, TAU, 20, col, w * 1.3)
 			ci.draw_circle(c + Vector2(0, s * 0.1), s * 0.14, col)

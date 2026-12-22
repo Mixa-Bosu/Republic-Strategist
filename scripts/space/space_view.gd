@@ -145,6 +145,7 @@ var _time := 0.0
 var _pick_move := false     # the next left click says where to
 var _pick_sweep := false    # ... and they fight on the way (the "Fight there" button)
 var _orders := FleetOrders.new(self)   # routes and groups (v0.68)
+var _flanks := FlankMarks.new(self)
 var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
 var _hover_hp := {}          # the hardpoint under the mouse: {uid, i}
@@ -394,6 +395,8 @@ func _make_unit(u: Dictionary) -> Dictionary:
 	rig.position = to_world(u.pos) + Vector3.UP * high
 	# Which way she faces to begin with: at the other side.
 	var yaw := 0.0 if rig.position.z < 0.0 else PI
+	if u.has("face"):
+		yaw = PI * 0.5 - float(u.face)
 	if SC.stats(u.kind).speed <= 0.0:
 		yaw = PI   # orbital defences hold the bottom of the map: guns face up it
 	if mode == "defence":
@@ -631,19 +634,18 @@ func _move_ship(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt
 		return
 	var cls := SC.cls_of(u.kind)
 	var speed: float = SC.stats(u.kind).speed
-	# Which way to point: where she is going, or, in a fight, nearly side on
-	# to whoever she is shooting at, so her batteries bear.
+	# Which way to point: the rules say (u.face, Flanks): where she is going, or
+	# her bow on whoever she is shooting at. A platform turns its guns.
 	var want := float(v.yaw)
-	if speed > 0.0 and Vector2(vel.x, vel.z).length() > 0.22:
-		want = atan2(vel.x, vel.z)
+	if u.has("face"):
+		want = PI * 0.5 - float(u.face)
 	elif not tgt.is_empty():
 		var to: Vector3 = _units[tgt.id].node.position - rig.position
 		want = atan2(to.x, to.z)
-		if speed > 0.0:
-			want += v.roll * (0.62 if cls == "capital" else 0.4 if cls == "medium" else 0.15)
 	if speed > 0.0 or u.kind == "platform":
-		var most := (0.2 if cls == "capital" else 0.34 if cls == "medium" else 0.9 if cls == "small" else 0.3) * dt
-		var by := clampf(angle_difference(v.yaw, want) * (1.0 - exp(-dt * 1.1)), -most, most)
+		# (Never slower than the rules turn her, however fast the clock runs.)
+		var most := maxf(0.3, float(Flanks.TURN.get(cls, 0.0)) * Game.space.pace_of(b) * 1.6 if speed > 0.0 else 0.0) * dt
+		var by := clampf(angle_difference(v.yaw, want) * (1.0 - exp(-dt * 2.2)), -most, most)
 		v.yaw = wrapf(float(v.yaw) + by, -PI, PI)
 		v.bank = lerpf(float(v.bank), clampf(-by / maxf(dt, 0.0001) * 0.7, -0.3, 0.3), 1.0 - exp(-dt * 1.2)) if dt > 0.0 else v.bank
 	rig.rotation.y = v.yaw
@@ -1236,7 +1238,7 @@ func _command(at: Vector2, add := false, sweep := false) -> void:
 	if foe != -1:
 		var fu: Dictionary = Game.space.unit_by_id(b, foe)
 		_markers.append({"pos": _units[foe].node.position, "t": 0.0, "col": FOE, "kind": "attack", "unit": foe})
-		_order_selected({"type": "focus", "target": fu.id, "finish": fu.get("crippled", false)}, add)
+		_order_selected({"type": "focus", "target": fu.id, "finish": fu.get("crippled", false), "flank": Input.is_key_pressed(KEY_ALT)}, add)
 		if fu.get("crippled", false):
 			_toast("Finishing off %s (no salvage from her after the battle)." % fu.name)
 		return
@@ -1325,6 +1327,31 @@ func _set_doctrine(d: String) -> void:
 		Game.queue_save()
 		Sfx.play("ui_confirm")
 	_hud.again()
+
+
+## The picked ships go round behind whoever they are shooting at (or the
+## nearest big ship), and stay behind her.
+func go_round() -> void:
+	var b := _data()
+	if b.is_empty() or mode != "battle":
+		return
+	var any := false
+	var prey: Array = Game.space.alive(b, "enemy").filter(func(f): return Flanks.weak(f))
+	for id in _sel:
+		var u: Dictionary = Game.space.unit_by_id(b, id)
+		if u.is_empty() or not Flanks.turns(u) or prey.is_empty():
+			continue
+		var t: Dictionary = Game.space.unit_by_id(b, int(u.get("target", -1)))
+		if not prey.has(t):
+			t = Game.space._nearest(u.pos, prey)
+		var hp: int = int(u.order.get("hp", -1)) if u.order.type == "focus" and int(u.order.get("target", -1)) == int(t.id) else -1
+		_orders.give(u, {"type": "focus", "target": t.id, "hp": hp, "flank": true})
+		_markers.append({"pos": _units[t.id].node.position, "t": 0.0, "col": FOE, "kind": "attack", "unit": t.id})
+		any = true
+	if any:
+		Sfx.play("ui_confirm")
+	else:
+		_toast("Only frigates and bigger have a weak side, and there are none left.")
 
 
 ## The next left click says where the picked ships go (sweep = they fight
@@ -1443,8 +1470,9 @@ func _draw_overlay() -> void:
 			var at: Vector3 = _units[u.id].node.position
 			if u.order.type in ["move", "sweep"] or not u.order.get("then", []).is_empty():
 				going.append(u)
-			elif not t.is_empty() and t.hull > 0.0 and _units.has(t.id) and not _units[t.id].out:
+			elif not u.order.get("flank", false) and not t.is_empty() and t.hull > 0.0 and _units.has(t.id) and not _units[t.id].out:
 				_line3d(at, _units[t.id].node.position, Color(THEIRS, 0.4), true)
+		_flanks.draw(b, get_process_delta_time())
 		_orders.draw_routes(b, going)
 		_orders.draw_next_stop(b)
 	for u in Game.space.alive(b):
@@ -1553,6 +1581,8 @@ func _draw_tag(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		var scr: float = Game.space.screen(b, u)
 		if scr > 0.0:
 			lines.append(["Escorts soak %d%%" % int(scr * 100), 12, Color(col, 0.95 * fade)])
+	if mode == "battle" and mine and Flanks.hit_part(b, u) != Flanks.BOW:
+		lines.append(["Hit from behind" if Flanks.hit_part(b, u) == Flanks.ASTERN else "Hit in the side", 13, Color(FOE, 0.95)])
 	if mode == "battle" and stun > 0.0:
 		lines.append(["Ion stun %s" % Game.space.real_text(b, stun), 12, ION_COL])
 	if mode == "battle" and u.has("ion_next") and not b.has("routed"):

@@ -47,6 +47,11 @@ const OFFERS := {
 	"lull": "Your captains have got this one, sir, and it'll be a few minutes yet. Use the time: talk to the guys, or check out some stuff on the ship. I'll call you back to the table when it's done.",
 }
 
+## Said once, outside the lessons, when it first matters (space_hud).
+const NOTES := {
+	"flank": "Word of advice, sir: big ships are weak at the sides, and worst at the back. Let one of ours keep her busy, then pick another and press Get behind. They'll try the same on us, so watch for red on our own ships.",
+}
+
 signal go   ## "Leave it to them"
 
 var lesson := "space"   ## "space" (the first battle) or "defence"
@@ -97,8 +102,19 @@ func offer(id: String) -> void:
 	visible = true
 
 
+## One thing worth knowing. It stays up until you press Got it.
+func note(id: String) -> void:
+	current = "note"
+	_ok.show()
+	_offer_row.hide()
+	_line = Speech.type_out(text, "hunker", String(NOTES[id]), {"radio": true})
+	Sfx.play("ui_confirm")
+	visible = true
+
+
+## Is he in the middle of either?
 func offering() -> bool:
-	return current == "offer"
+	return current in ["offer", "note"]
 
 
 func reset() -> void:

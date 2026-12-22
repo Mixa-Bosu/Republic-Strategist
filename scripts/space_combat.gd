@@ -1655,7 +1655,10 @@ func step(b: Dictionary, dt: float) -> void:
 		_auto_abilities(b, u, now)
 		if u.has("hangar"):
 			_run_hangar(b, u, dt)
+		var was: Vector2 = u.pos
 		_act(b, u, dt)
+		if float(u.get("ion_until", 0.0)) <= now and speed_of(u) > 0.0:
+			Flanks.turn(u, was, unit_by_id(b, int(u.get("target", -1))) if u.get("firing", false) else {}, dt)
 	_separate(b, dt)
 	if not b.has("routed"):
 		_commander_rep(b, now)
@@ -1812,7 +1815,11 @@ func _act(b: Dictionary, u: Dictionary, dt: float) -> void:
 		return
 	u.target = target.id
 	var d: float = u.pos.distance_to(target.pos)
-	if order.type != "hold" and u.get("doctrine", "") != "guard" and d > reach(u) * 0.85:
+	if order.get("flank", false) and Flanks.weak(target):
+		# Round behind her, and stay there.
+		if not Flanks.behind(u.pos, target, reach(u)):
+			_move_toward(b, u, Flanks.way_round(u.pos, target, reach(u)), dt)
+	elif order.type != "hold" and u.get("doctrine", "") != "guard" and d > reach(u) * 0.85:
 		_move_toward(b, u, target.pos, dt)
 	_fire(b, u, foes, dt)
 
@@ -1970,6 +1977,7 @@ func _fire(b: Dictionary, u: Dictionary, foes: Array, dt: float) -> void:
 		dmg *= 1.0 - ST.ROCK_COVER
 	if b.get("relay_rep" if u.side == g.REPUBLIC else "relay_foe", false):
 		dmg *= 1.0 + OB.RELAY_BONUS
+	dmg *= Flanks.shot(b, u, target)   # in the side or the stern it hurts more
 	_hit(b, u, target, dmg, aim, bypass)
 
 
@@ -2416,7 +2424,7 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 				if not escorts.is_empty():
 					tgt = _nearest(u.pos, escorts)
 			var aim := _hp_index(tgt, "bridge")
-			u.order = {"type": "focus", "target": tgt.id, "hp": aim}
+			u.order = {"type": "focus", "target": tgt.id, "hp": aim, "flank": _goes_round(b, u, tgt)}
 			continue
 		if attacking and goals.has("orbit"):
 			if not shield_gen.is_empty() and goals.get("holding", false):
@@ -2428,6 +2436,18 @@ func _commander_rep(b: Dictionary, now: float) -> void:
 				continue
 		if o != "attack" and o != "hold":
 			u.order = {"type": "attack"}
+
+
+## Would a captain take her round behind this one? Only something quicker on
+## her feet than the prey and in good shape, and only while the prey has her
+## bow on somebody else.
+func _goes_round(b: Dictionary, u: Dictionary, prey: Dictionary) -> bool:
+	if b.get("no_flank", false) or cls_of(u.kind) == "capital" or stats(u.kind).get("fighter", false) or not Flanks.weak(prey):
+		return false
+	if u.hull < u.max_hull * 0.5 or speed_of(u) <= speed_of(prey):
+		return false
+	var busy := unit_by_id(b, int(prey.get("target", -1)))
+	return prey.get("firing", false) and not busy.is_empty() and busy.id != u.id and not is_squadron(busy)
 
 
 ## The droid admirals: the flagship guards the orbit from the back, the rest
@@ -2477,6 +2497,10 @@ func _commander_foe(b: Dictionary, now: float) -> void:
 			continue
 		if u.order.type == "move" and u.pos.distance_to(u.order.point) < 20.0:
 			u.order = {"type": "attack"}
+		elif u.order.type in ["attack", "focus"] and b.get("tier", "") in ["medium", "heavy"] and not b.get("tutorial", false) and not u.get("flag", false):
+			# Seasoned crews go round whoever is busy with somebody else. (The
+			# ones over a loose world haven't learned that yet.)
+			u.order = {"type": "focus", "target": t.id, "flank": true} if not t.is_empty() and _goes_round(b, u, t) else {"type": "attack"}
 		elif u.order.type == "hold" and (not u.get("flag", false) or idle):
 			u.order = {"type": "attack"}
 			u.doctrine = "nearest"

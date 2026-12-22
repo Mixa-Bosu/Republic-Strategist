@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.106 (Dec 23): Flanking in space battles
+Casper picked "Make flanking matter" for the next round of space battles.
+- **Where a hit lands counts.** Frigates and capital ships are toughest from the front. A hit in the side does 25% more damage, a hit in the stern 50% more, on shields and hull alike, for both fleets. Fighters fly all round a ship, so their hits don't count, and neither do hits on a wreck.
+- **Ships point somewhere now.** A ship flies bow first, and in a fight she keeps her bow on whoever she is shooting at. She turns slowly: about 16 seconds for a capital ship to come right about at Normal speed, 9 for a frigate. So one ship can hold an enemy's attention while another goes round.
+- **"Get behind"** is a new order under the fleet list: she circles round behind whoever she's shooting at and stays there. A dashed line shows the way she'll take. Alt and right-click an enemy does the same.
+- **You can see it.** Point at a big enemy, or shoot at her, and arcs show her front (faint blue), her sides (+25%) and her stern (red, +50%). A ship of yours that is hit in the side or from behind gets a red arc on that side and a red mark in the fleet list. Shoot at the one doing it and she turns to face it.
+- **Captains use it too.** On Auto your frigates go round an enemy that is busy with somebody else, if they're in good shape. So do the droids over medium and heavy worlds. The ones over loose worlds, the raiders and the pirates haven't learned it.
+- **Sgt Hunker says so once**, in the first real battle with two big ships of yours against at least one of theirs.
+- For other code: `Flanks` (`scripts/space/flanks.gd`) has the rules and the numbers; `u.face` is where a ship points (an angle on the map), `u.flanked` who last hit her where it hurts; an order with `"flank": true` goes round; `FlankMarks` draws; `HunkerTips.note()` says one thing with a Got it button. `b.no_flank` turns it off, for balance sims.
+- Checked: medium worlds are as hard as they were on Auto (23 of 48 test battles won with flanking and 23 without), loose ones 23 of 24 both ways, the defence of Anaxes 8 of 8. Giving "Get behind" orders won 10 of 20 medium battles where the same orders without it won 5. The new flanking test and the controls, fleet orders, ship page, leaving a battle, stuck save and whole-game tests pass.
+- Casper's eye: the two numbers (25% and 50%), and Hunker's line (mine).
+
 ## v0.105.2 (Dec 22): The boarding party flies to the wreck
 Casper, after a playthrough: "when I board with rescue team or something, I want a new animation, one of the ship that we turned to a prize burning and floating in space, and I want the same thing of us being told to go to the hangar and prepare a boarding party, I select the detachment, then the animation of them boarding the LAAT plays, and then a new animation of the LAAT, its doors closed this time (if possible), flying toward the ruined ship. And make mention that we blasted or hacked its blaster doors open so the LAAT can enter, otherwise it would make no sense to use an LAAT."
 - **Board, on a prize's card, first shows her adrift.** Eight seconds of the ship you crippled: turning slowly over the world, fires all along her hull, small blasts, her own wreckage round her, and your ship small in the distance. Her name is under it. The boarding theme starts here.

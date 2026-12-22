@@ -19,6 +19,7 @@ var doing: Label
 var parts: Control      # her hardpoints, or a squadron's marks (the space view draws them)
 var orders: GridContainer
 var thumbs := ShipThumbs.new()
+var flanked := {}       # unit id -> true: being hit in the side or from behind
 var _title: Label
 var _n: Label
 var _scroll: ScrollContainer
@@ -111,12 +112,12 @@ func refresh(ships: Array, wings: Array, picked: Dictionary, room: float) -> voi
 		var r: _Row = _rows[int(u.id)]
 		r.u = u
 		r.picked = picked.has(u.id)
-		r.tooltip_text = "%s: hull %d%%" % [u.name, int(100.0 * u.hull / maxf(1.0, u.max_hull))]
+		r.tooltip_text = "%s: hull %d%%" % [u.name, int(100.0 * u.hull / maxf(1.0, u.max_hull))] + (". They're hitting her side or stern" if flanked.has(u.id) else "")
 		r.queue_redraw()
 	_detail.visible = who.text != ""
 	var want := ships.size() * (ROW + 4.0) + wings.size() * (WING_ROW + 4.0)
 	var used := 24.0 + 34.0 + (_detail.get_combined_minimum_size().y + 6.0 if _detail.visible else 0.0)
-	_scroll.custom_minimum_size = Vector2(WIDE - 24.0, clampf(want, 30.0, maxf(ROW * 2.0, room - used)))
+	_scroll.custom_minimum_size = Vector2(WIDE - 24.0, clampf(want, 30.0, maxf(ROW + 4.0, room - used)))
 	size = Vector2(WIDE, 0)
 
 
@@ -163,7 +164,10 @@ class _Row extends Button:
 		_group(Vector2(5, 4))
 		var x := 76.0
 		var w := size.x - x - 10.0
-		draw_string(f, Vector2(x, 17), String(u.name), HORIZONTAL_ALIGNMENT_LEFT, w, 15, ink)
+		var hit: bool = pane.flanked.has(u.id)
+		draw_string(f, Vector2(x, 17), String(u.name), HORIZONTAL_ALIGNMENT_LEFT, w - (20.0 if hit else 0.0), 15, ink)
+		if hit:
+			SpaceIcons.draw(self, "flank", Rect2(size.x - 27, 3, 17, 17), UITheme.ACCENT, 1.4)
 		var y := 24.0
 		if float(u.max_shield) > 0.0:
 			_bar(x, y, w, float(u.shield) / float(u.max_shield), ShipRing.SHIELD)

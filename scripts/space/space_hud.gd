@@ -17,6 +17,7 @@ const RADAR := 168.0                  # across
 const RADAR_MID := Vector2(1500, 1150)   # the map point in the middle of it
 const RADAR_REACH := 1500.0           # map units from there to its rim
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
+const FLANK_TIP := "Go round behind whoever she's shooting at. Side hits do 25% more, stern hits 50% more. Works best while another ship keeps her busy. Alt and right-click an enemy does the same."
 const SWEEP_TIP := "Click where to. They head there, and stop to fight whatever comes into reach. Ctrl and right-click does the same."
 const FORMATION_ICONS := {"line": "move", "wedge": "formation", "column": "retreat", "wall": "shields", "ring": "station"}
 
@@ -502,6 +503,10 @@ func _update_tips(b: Dictionary) -> void:
 		tips.offer("platform" if String(b.get("lesson", "")) == "platform" else "lull")
 		b.offered = true
 		_hint_t = 0.0     # (the line about the mouse makes room for him)
+	if view.mode == "battle" and _time_to_teach(b):
+		Game.eco.flank_told = true
+		tips.note("flank")
+		_hint_t = 0.0
 	if tips.offering():
 		if b.is_empty() or b.has("routed") or view.mode != "battle":
 			tips.reset()
@@ -530,7 +535,7 @@ func _update_tips(b: Dictionary) -> void:
 ## where theres not much to manage")? Once a battle, with a while still to go,
 ## while your captains run it and you've not touched anything for a bit.
 func _slow_going(b: Dictionary) -> bool:
-	if b.is_empty() or b.get("offered", false) or b.get("test", false) or b.get("tutorial", false):
+	if b.is_empty() or b.get("offered", false) or b.get("test", false) or b.get("tutorial", false) or tips.offering():
 		return false
 	if not b.get("auto", true) or b.has("call") or b.has("routed") or result_open() or not Game.fights_running():
 		return false
@@ -540,6 +545,17 @@ func _slow_going(b: Dictionary) -> bool:
 		return false
 	var ships: int = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not Game.space.is_squadron(u) and u.has("army_id")).size()
 	return view._idle > (30.0 if ships <= 2 else 60.0)
+
+
+## The first real battle where it matters: two big ships of yours against at
+## least one of theirs. Hunker says, once, that a ship has a weak side.
+func _time_to_teach(b: Dictionary) -> bool:
+	if Game.eco.get("flank_told", false) or b.is_empty() or b.get("test", false) or b.get("tutorial", false) or b.has("lesson"):
+		return false
+	if view._shown < 8.0 or b.has("call") or b.has("routed") or result_open() or tips.offering() or Game.cast_dead("hunker"):
+		return false
+	return Game.space.alive(b, Game.REPUBLIC).filter(func(u): return Flanks.weak(u)).size() > 1 \
+		and Game.space.alive(b, "enemy").any(func(u): return Flanks.weak(u))
 
 
 ## Where whoever is talking stands: bottom left.
@@ -805,6 +821,10 @@ func _update_fleet(b: Dictionary, u: Dictionary) -> void:
 	for s in [tips, _comm]:
 		if s.visible:
 			talk = maxf(talk, s.size.y + 4.0)
+	fleet.flanked.clear()
+	for s in ships:
+		if view.mode == "battle" and Flanks.hit_part(b, s) != Flanks.BOW:
+			fleet.flanked[s.id] = true
 	fleet.refresh(ships, wings, view._sel, size.y - fleet.position.y - talk - 44.0)
 
 
@@ -846,6 +866,8 @@ func _build_orders(_b: Dictionary, u: Dictionary) -> void:
 	elif view.mode == "battle" and u.speed > 0.0:
 		_order("attack", "Engage", "Fight on her own.", _tell.bind("attack"), "attack")
 		_order("sweep", "Fight there", SWEEP_TIP, func(): view.pick_spot(true), "sweep")
+		if Flanks.turns(u):
+			_order("flank", "Get behind", FLANK_TIP, func(): view.go_round(), "flank")
 		_order("hold", "Hold", "Stop here, and shoot whatever comes into range.", _tell.bind("hold"), "hold")
 		if u.get("rescue", false):
 			_order("pods", "Pods", "Scoop up drifting escape pods before the enemy does.", _tell.bind("rescue"), "rescue")
@@ -899,7 +921,8 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 	fleet.what.text = what
 	fleet.kind.text = "" if SC.is_squadron(u) else String(SC.stats(u.kind).name)
 	# (What she was told to do is the amber button.)
-	var o: String = {"focus": "Focus fire", "move": "Moving", "sweep": "Fighting the way there", "dock": "Going back to the hangar"}.get(u.order.type, "")
+	var prey: Dictionary = Game.space.unit_by_id(b, int(u.order.get("target", -1))) if u.order.get("flank", false) else {}
+	var o: String = ("Behind her" if Flanks.weak(prey) and Flanks.behind(u.pos, prey, Game.space.reach(u)) else "Going round behind her") if not prey.is_empty() else {"focus": "Focus fire", "move": "Moving", "sweep": "Fighting the way there", "dock": "Going back to the hangar"}.get(u.order.type, "")
 	var more: int = u.order.get("then", []).size()
 	if more > 0:
 		o += ", %d more stop%s" % [more, "" if more == 1 else "s"]
@@ -915,6 +938,10 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 			fx.append("Dead in space (ion)")
 		if u.get("no_shield", false):
 			fx.append("Shield generator down")
+		var part := Flanks.hit_part(b, u)
+		if part != Flanks.BOW:
+			var by: Dictionary = Game.space.unit_by_id(b, int(u.flanked.by))
+			fx.append("%s by a %s" % ["Hit from behind" if part == Flanks.ASTERN else "Hit in the side", String(SC.stats(by.kind).name).to_lower() if not by.is_empty() else "droid ship"])
 		if u.get("in_rock", false) and SC.is_big(u.kind):
 			fx.append("In asteroids, deflectors holding" if mods.has("rock_safe") else "In asteroids: slow, taking damage")
 		if u.get("in_neb", false):
@@ -925,7 +952,7 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 	for l in [fleet.what, fleet.doing]:
 		l.visible = l.text != ""
 	for bt in fleet.orders.get_children():
-		bt.active = view.mode == "battle" and bt.get_meta("order", "-") == ("sweep" if view._pick_move and view._pick_sweep else String(u.order.type))
+		bt.active = view.mode == "battle" and bt.get_meta("order", "-") == ("sweep" if view._pick_move and view._pick_sweep else "flank" if u.order.get("flank", false) else String(u.order.type))
 	parts.visible = not (u.get("hps", []) as Array).is_empty()
 	parts.queue_redraw()
 
