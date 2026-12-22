@@ -153,7 +153,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 				out.append(["Holds the door", 12, UITheme.MUTED])
 			for line in String(DroidKinds.KINDS[u.kind].tip).trim_suffix(".").split(". "):
 				out.append([line, 12, UITheme.MUTED])
-	elif u.get("vip", false) or u.get("thing", false):
+	elif u.get("vip", false) or u.get("thing", false) or u.get("aground", false):
 		# Who you came for, or what you have to keep standing: always named.
 		out.append([String(u.t.name), 15, UITheme.GOLD if not foe else UITheme.ACCENT])
 	elif u.label == "★":

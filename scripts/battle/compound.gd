@@ -79,6 +79,24 @@ const PLANS := {
 	],
 }
 
+## Buildings a mission asks for by name; they never turn up by themselves.
+const ONLY := {
+	# The droids' prison (v0.112): a row of cells, each with a lock of its own.
+	"prison": [
+		"#########",
+		"#V#V#V#T#",
+		"#X#X#X#.#",
+		"D.......D",
+		"#.c...c.#",
+		"####D####",
+	],
+}
+
+
+static func plan(plan_name: String) -> Array:
+	return ONLY[plan_name] if ONLY.has(plan_name) else PLANS[plan_name]
+
+
 ## The tutorial's own: the outpost's storeroom (its vault) in the south-east
 ## corner behind the outpost wall, and the computer core in the north-east.
 ## Placed at (11, 6); the outpost wall at x 10 closes it on the left, the
@@ -92,11 +110,12 @@ const OUTPOST_STORE := [
 
 ## A plan as rows of characters, flipped, at (x0, y0):
 ## {"cells": {tile: char}, "doors": [{cell, vault}], "terminal", "vault",
-##  "inside": [floor tiles], "vault_room": [tiles], "name"}.
+##  "vaults" (all of them: a prison has a row), "inside": [floor tiles],
+##  "vault_room": [tiles], "name"}.
 static func place(rows_: Array, x0: int, y0: int, flip_x := false, flip_y := false, plan_name := "") -> Dictionary:
 	var h := rows_.size()
 	var w := String(rows_[0]).length()
-	var out := {"cells": {}, "doors": [], "terminal": Vector2i(-1, -1), "vault": Vector2i(-1, -1), "inside": [],
+	var out := {"cells": {}, "doors": [], "terminal": Vector2i(-1, -1), "vault": Vector2i(-1, -1), "vaults": [], "inside": [],
 		"vault_room": [], "name": plan_name, "rect": Rect2i(x0, y0, w, h)}
 	for j in h:
 		var line := String(rows_[j])
@@ -117,12 +136,15 @@ static func place(rows_: Array, x0: int, y0: int, flip_x := false, flip_y := fal
 					out.terminal = c
 				"V":
 					out.vault = c
+					out.vaults.append(c)
 				".", "c":
 					out.inside.append(c)
 	# The vault room: the floor you can only reach through the vault door.
 	if out.vault.x >= 0:
-		var seen := {out.vault: true}
-		var queue: Array = [out.vault]
+		var seen := {}
+		for v in out.vaults:
+			seen[v] = true
+		var queue: Array = out.vaults.duplicate()
 		while not queue.is_empty():
 			var c: Vector2i = queue.pop_front()
 			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:

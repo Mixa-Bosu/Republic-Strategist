@@ -2211,7 +2211,7 @@ func _ai_recruit() -> void:
 	while credits[CIS] >= squad_cost(CIS) and guard < 6:
 		guard += 1
 		var pid := ""
-		if not ai_op.is_empty() and planets[ai_op.staging].owner == CIS:
+		if not ai_op.is_empty() and planets[ai_op.staging].owner == CIS and not _beaten_at(ai_op.staging):
 			pid = ai_op.staging
 		else:
 			pid = _ai_weakest_world()
@@ -2219,11 +2219,17 @@ func _ai_recruit() -> void:
 			break
 
 
+## Your men have beaten every droid on pid and are taking it: nothing new is
+## built there under their noses (v0.112). Getting it back takes a relief fleet.
+func _beaten_at(pid: String) -> bool:
+	return enemies_at(pid).is_empty() and not armies_at(pid, REPUBLIC).is_empty()
+
+
 func _ai_weakest_world() -> String:
 	var best := ""
 	var best_score := INF
 	for pid in planets:
-		if planets[pid].owner != CIS:
+		if planets[pid].owner != CIS or _beaten_at(pid):
 			continue
 		var score := 0.0
 		for a in armies_at(pid, CIS):

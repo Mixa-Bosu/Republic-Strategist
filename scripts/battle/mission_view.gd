@@ -16,6 +16,7 @@ const GENERATOR := 0.8        # the relay's generator is 2.9 m from foot to foot
 var view: Node3D              # the BattleView
 var mission: Mission
 var _guns: Array = []         # [{node, at, charge, wreck}]
+var _gens: Array = []         # the generators: [{node, at, ring, core, lamp, glow, on, spin}]
 var _marks: Node3D
 var _sig := ""
 var _spin: Array = []         # marks that bob and turn: [node, height]
@@ -31,6 +32,8 @@ func build(v: Node3D, m: Mission) -> void:
 	mission = m
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
+	for r in m.map.gens:
+		_gens.append(_generator(r))
 	if not m.map.wall.is_empty():
 		_wall_goes_on(m.map.wall.cells)
 	for r in m.map.plates:
@@ -46,7 +49,7 @@ func build(v: Node3D, m: Mission) -> void:
 
 ## The things of the mission nobody walks through (Solid).
 func solids() -> Array:
-	return _guns.map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
+	return (_guns + _gens).map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
 
 
 ## The wreck this fight is about, lying along the field and still smoking.
@@ -213,6 +216,69 @@ func _mid(r: Rect2i) -> Vector3:
 	var p := (a + c) / 2.0
 	p.y = view.ground_height(p.x, p.z)
 	return p
+
+
+# ================================================================ the power station
+
+const BIG_GEN := 1.12         # the same machine as the relay's, bigger, on 2x2 tiles
+const RUNS := Color("ff9a4a")
+const STANDS := Color("2a3442")
+
+func _generator(r: Rect2i) -> Dictionary:
+	var at := _mid(r)
+	var node := Node3D.new()
+	node.position = at
+	node.rotation.y = randf() * TAU
+	add_child(node)
+	var out := {"node": node, "at": at, "ring": null, "core": null, "on": true, "spin": 1.0}
+	var g := EnvProps.scene_part("field/generator.glb", "generator")
+	if g != null:
+		g.scale = Vector3.ONE * BIG_GEN
+		node.add_child(g)
+		out.ring = g.find_child("Ring", true, false)
+		out.core = g.find_child("Core", true, false)
+	else:
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.6, 2.4, 2.6)
+		box.mesh = bm
+		box.position.y = 1.2
+		box.material_override = Models.mat(Color("4d4940"), 0.3, 0.7)
+		node.add_child(box)
+	var eye := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.16
+	sp.height = 0.32
+	eye.mesh = sp
+	eye.position.y = 3.06 * BIG_GEN
+	out.glow = Models.glow(RUNS, 1.0)
+	eye.material_override = out.glow
+	node.add_child(eye)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = RUNS
+	lamp.omni_range = 7.5
+	lamp.light_energy = 1.5
+	lamp.position.y = 3.2 * BIG_GEN
+	node.add_child(lamp)
+	out.lamp = lamp
+	return out
+
+
+## One is shut down, wrecked, or running again.
+func gen_state(i: int, off: bool, wrecked: bool) -> void:
+	var g: Dictionary = _gens[i]
+	g.on = not off
+	var col := RUNS if not off else STANDS
+	(g.glow as StandardMaterial3D).albedo_color = col
+	(g.glow as StandardMaterial3D).emission = col
+	(g.lamp as OmniLight3D).create_tween().tween_property(g.lamp, "light_energy", 0.0 if off else 1.5, 0.7)
+	Sfx.play_at("door" if off else "ui_click", g.node, -4.0, 0.0, 0.6 if off else 0.8)
+	if wrecked:
+		var eye: Vector3 = (view.camera.global_position - g.at).normalized()
+		view.fx.sparks(g.at + eye * 1.4 + Vector3(0, 1.5, 0), Vector3.UP, 40, Color(1.0, 0.75, 0.35), 2.0)
+		view.fx.explosion(g.at + eye * 1.5 + Vector3(0, 1.3, 0), 0.8, Color(1.0, 0.72, 0.38), false)
+		Sfx.play_at("explosion", g.node, -8.0, 0.1, 1.3)
+		view.fx.smoke_over(g.node, Vector3(0, 2.2, 0))
 
 
 # ================================================================ the cannons
@@ -763,6 +829,11 @@ func _process(delta: float) -> void:
 	var breath := 0.75 + 0.25 * sin(_t * 2.6)
 	for p in _pulse:
 		(p[0] as StandardMaterial3D).albedo_color.a = float(p[1]) * breath
+	for g in _gens:
+		g.spin = move_toward(float(g.spin), 1.0 if g.on else 0.0, delta * 0.5)
+		if g.ring != null:
+			(g.ring as Node3D).rotation.y += delta * 0.8 * float(g.spin)
+			(g.core as Node3D).rotation.y -= delta * 2.2 * float(g.spin)
 	for s in _spin:
 		if is_instance_valid(s[0]):
 			s[0].rotation.y = _t * 1.6
@@ -785,7 +856,7 @@ func _process(delta: float) -> void:
 ## The mission is won: the gunship comes down on the zone. Returns how much
 ## longer that is worth watching than the usual cheer.
 func pick_up() -> float:
-	if mission.zone.size == Vector2i.ZERO:
+	if mission.zone.size == Vector2i.ZERO or mission.kind == "cells":     # (they still have a landing zone to get to)
 		return 0.0
 	var at := _mid(mission.zone)
 	_home = true

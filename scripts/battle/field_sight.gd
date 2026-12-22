@@ -139,7 +139,7 @@ func reach(u: Dictionary) -> float:
 
 
 func reach_at(u: Dictionary, c: Vector2i) -> float:
-	return b.air.see(day_at(u, c, not b.air.storm()))
+	return b.air.see(day_at(u, c, not b.air.storm())) * (FieldAir.POWER_OUT if u.side == CIS and b.air.blackout else 1.0)
 
 
 ## ... by day, and at night into the light.

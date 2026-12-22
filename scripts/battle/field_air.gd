@@ -55,6 +55,7 @@ const LAMPS := 5              # on the field, at most
 const LAMP_REACH := 2.3       # tiles round a lamp that are lit
 const LAMP_SHOT := 9.0        # how far a man can shoot one out
 const LAMP_CLEAR := 7.0       # none this near where you land
+const POWER_OUT := 0.6        # how far droids still see with the power cut
 const FLARE := "torch"        # the hand flare's button (Abilities)
 const FLARE_ROUNDS := 2       # how many of your turns it burns
 
@@ -71,6 +72,7 @@ static var force := ""        # the dev menu and tests: "night", "storm" or "cle
 var b: Node                   # battle.gd
 var kind := ""                # "" = an ordinary day
 var struck := false            # lightning this round
+var blackout := false         # the power to this place is cut (Mission.edge.dark): their eyes are half as good
 var lamps: Array = []         # [{"cell", "on"}]
 var flares: Array = []        # [{"cell", "cells", "until" (round)}]
 
@@ -123,6 +125,12 @@ func _init(battle: Node, what := "") -> void:
 
 ## For the pane with the mission on it ("" = nothing to say).
 func line() -> String:
+	var cut := "Power out: droid sight -%d%%" % roundi(100.0 - POWER_OUT * 100.0) if blackout else ""
+	var own := _sky_line()
+	return cut if own == "" else (own if cut == "" else "%s\n%s" % [cut, own])
+
+
+func _sky_line() -> String:
 	if kind == "":
 		return ""
 	var out := String(KINDS[kind].name)
@@ -166,6 +174,8 @@ func carry(tiles: float) -> float:
 
 ## How near a guard notices somebody on that tile.
 func notice(tiles: float, at_: Vector2i) -> float:
+	if blackout:
+		tiles *= POWER_OUT
 	return tiles if kind == "" or (night() and lit(at_)) else tiles * float(KINDS[kind].see)
 
 
@@ -240,7 +250,7 @@ func light_map(cols: int, rows: int) -> PackedByteArray:
 ## landing.
 func set_up() -> void:
 	lamps.clear()
-	if not night():
+	if not night() or blackout:
 		return
 	var start: Array = b.mission.map.get("start", [])
 	var taken := {}

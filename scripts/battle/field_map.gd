@@ -15,6 +15,7 @@ extends RefCounted
 ##   start              where your men go, nearest the middle first
 ##   zone               the landing zone (hold, rescue, escort), or an empty Rect2i
 ##   guns               the two gun positions of "cannon": [Rect2i]
+##   gens               the generators of a power station: [Rect2i]
 ##   relay              the relay's tile, or (-1, -1)
 ##   landmark           a wreck on the field, right by the landing zone, or the shuttle on the docks (Rect2i), or empty
 ##   wall               the base's own wall (Compound.place), or {}: see spec.wall
@@ -28,7 +29,7 @@ extends RefCounted
 ## (battle.gd's can_step). Paved worlds get platforms, the others mostly hills.
 ##
 ## spec: {cols, rows, sites: [[plan names], ...], hills, paved, start ("left" or
-## "zone"), zone ("start", "right", "" for none), guns, relay, posts,
+## "zone"), zone ("start", "right", "" for none), guns, gens, relay, posts,
 ## landmark (Vector2i, its size in tiles; needs a zone out on the field),
 ## wall ("gate": their base's outer wall down the far side, with one locked
 ## gate in it; "north": along the top, you are inside it already)}. zone can be
@@ -73,6 +74,7 @@ var decks: Array = []
 var ramps := {}
 var zone := Rect2i()
 var guns: Array = []
+var gens: Array = []
 var relay := Vector2i(-1, -1)
 var landmark := Rect2i()
 var wall := {}
@@ -138,6 +140,8 @@ func _make(spec: Dictionary) -> Dictionary:
 		_place_relay(at_y)
 	if int(spec.get("guns", 0)) > 0:
 		_place_guns()
+	if int(spec.get("gens", 0)) > 0:
+		_place_gens()
 	for s in spec.get("sites", []):
 		_place_site(s)
 	for i in int(spec.get("hills", 0)):
@@ -155,7 +159,7 @@ func _make(spec: Dictionary) -> Dictionary:
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
-		"zone": zone, "guns": guns, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"zone": zone, "guns": guns, "gens": gens, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
 		"edges": _edges(), "must": must}
 
 
@@ -253,11 +257,25 @@ func _place_guns() -> void:
 	guns.append(Rect2i(_rng.randi_range(x_lo, x_hi), _rng.randi_range(1, 2), 2, 2))
 	guns.append(Rect2i(_rng.randi_range(x_lo, x_hi), _rng.randi_range(rows - 4, rows - 3), 2, 2))
 	for g in guns:
-		for c in _cells(g):
-			grid[c.x][c.y] = WALL
-		for c in _cells(g.grow(1)):
-			_keep[c] = true
-		must.append(g.position + Vector2i(-1, 0))
+		_stand_on(g)
+
+
+## Something of theirs, 2x2 tiles, with room to walk all the way round it.
+func _stand_on(g: Rect2i) -> void:
+	for c in _cells(g):
+		grid[c.x][c.y] = WALL
+	for c in _cells(g.grow(1)):
+		_keep[c] = true
+	must.append(g.position + Vector2i(-1, 0))
+
+
+## Three generators, too far apart for one man: the middle one nearest to you.
+func _place_gens() -> void:
+	gens.append(Rect2i(_rng.randi_range(cols - 9, cols - 6), _rng.randi_range(1, 2), 2, 2))
+	gens.append(Rect2i(_rng.randi_range(cols - 12, cols - 10), _rng.randi_range(rows / 2 - 2, rows / 2), 2, 2))
+	gens.append(Rect2i(_rng.randi_range(cols - 9, cols - 6), _rng.randi_range(rows - 4, rows - 3), 2, 2))
+	for g in gens:
+		_stand_on(g)
 
 
 ## A building from one of `names`. {"plan", "x": [from, to] as parts of the
@@ -267,7 +285,7 @@ func _place_site(s: Dictionary) -> void:
 	var span: Array = s.get("x", [0.3, 1.0])
 	for attempt in 60:
 		var plan_name: String = names[_rng.randi() % names.size()]
-		var p: Array = Compound.PLANS[plan_name]
+		var p: Array = Compound.plan(plan_name)
 		var w := String(p[0]).length()
 		var h := p.size()
 		var hi := mini(cols - 2 - w, int(cols * float(span[1])) - w)
@@ -280,7 +298,7 @@ func _place_site(s: Dictionary) -> void:
 			continue
 		if sites.any(func(o): return (o.rect as Rect2i).grow(2).intersects(r)):
 			continue
-		var c := Compound.place(p, r.position.x, r.position.y, _rng.randf() < 0.5, _rng.randf() < 0.5, plan_name)
+		var c := Compound.place(p, r.position.x, r.position.y, _rng.randf() < 0.5, _rng.randf() < 0.5 and not Compound.ONLY.has(plan_name), plan_name)
 		sites.append(c)
 		for q in _cells(r.grow(1)):
 			_keep[q] = true
@@ -516,7 +534,7 @@ func _near(c: Vector2i, reach: int) -> Array:
 
 
 ## n groups of tiles for the droids. guard: what the first ones look after
-## ("guns", "site", "sites" for every building, "gate", "zone", "" = nothing).
+## ("guns", "gens", "site", "sites" for every building, "gate", "zone", "" = nothing).
 ## None close to where you start.
 func _posts(n: int, guard: String) -> Array:
 	var out := []
@@ -527,6 +545,9 @@ func _posts(n: int, guard: String) -> Array:
 	match guard:
 		"guns":
 			for g in guns:
+				out.append(_near(g.position, 2))
+		"gens":
+			for g in gens:
 				out.append(_near(g.position, 2))
 		"site":
 			if not sites.is_empty():

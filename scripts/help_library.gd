@@ -160,6 +160,14 @@ const TOPICS := [
 		"[b]Unassigned jobs[/b]\nDone by: a detachment from an earlier job, flown in by LAAT\nWho goes: the detachment with the longest rest\nBleeding out in the last job: sent to the medbay, misses the next one\nEveryone else: full health, utilities refilled",
 		"[b]Escaped commander[/b]\nReturns: 30 to 60 turns later, on another droid base\nHealth: +2 per escape",
 	]],
+	["Prison breaks", "Three jobs, one to three detachments", [
+		"[b]Location[/b]: droid worlds marked \"Prison\" on the planet panel (25% intel). Any world that holds captured men of yours is one\n[b]Detachments[/b] and [b]unassigned jobs[/b]: same as a base raid",
+		"[b]1. Power cut[/b]\nObjective: shut down 3 generators, all off at once\nShut down: silent, 1 action. Droids can restart it unless a soldier stands beside it\nShut down by a Signaller: locked out, no restart\nWreck: permanent, raises the alarm\nAlarm: 4 rounds in enemy sight\nBackup power: 5 rounds after the alarm",
+		"[b]2. Cell block[/b]\nObjective: free 3 prisoners, bring everyone still standing to the exit\nCell doors: a Signaller slices them, anyone can blow them (raises the alarm)\nSuccess: wins the world",
+		"[b]3. Extraction[/b]\nObjective: hold landing zone, 6 rounds\nFreed prisoners: armed, fight beside you\nLost landing zone: all prisoners recaptured",
+		"[b]Effects on the next job[/b]\nPower out: cells unlocked, droid sight -40%, no turrets\nPower out with an alarm: same, guards alerted\nPower still on: cells locked, guards alerted, 1 reinforcement in round 1\nAll prisoners out quietly or within 9 rounds: no pursuit\nPrisoners out late, or one lost: 2 droids in pursuit\nCell block lost: 1 prisoner reaches the landing zone, 3 droids in pursuit",
+		"[b]Prisoners[/b]\nYour own captured men first, then clones from other regiments\nAfter: they join your smallest detachment on the mission (up to 8 soldiers), then the reserves\nTracker campaign: strangers fly home, 120 credits each\nMission ended before the extraction: half get out",
+	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [
 		"[b]Fought by you[/b]\nDown: bleeding out, 3 turns (see Ground battles)",
 		"[b]Auto-resolve[/b]\nFirst time down: wounded\nWounded before: 15% death after a win, 35% after a loss. Medic standing: half",

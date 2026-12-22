@@ -641,7 +641,7 @@ func _fill_goal() -> void:
 		steps = [{"text": "Destroy all droids" if foes.all(func(w): return w.t.get("droid", false) and not w.t.get("pirate", false)) else "Defeat all enemies", "done": foes.is_empty()}]
 		stats = battle._prize_lines() if not battle.deck.is_empty() else battle._compound_lines()
 	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
-	if battle.air.kind != "":
+	if battle.air.line() != "":
 		stats.append(battle.air.line())
 	_goal_text.text = title
 	_goal_more.clear()

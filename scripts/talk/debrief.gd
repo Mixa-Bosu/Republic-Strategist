@@ -47,7 +47,10 @@ const WON_KIND := {"cannon": ["Both guns are scrap. The gunship pilots owe you a
 	"raid": ["The whole base, and {name} with it. That's a good day's work, sir.",
 		"{name} was ten steps from his shuttle, sir. Ten steps. The lads won't stop telling it."],
 	"raid_away": ["The base is ours, sir. {name} got off the ground, but he left everything else behind.",
-		"{name} slipped away, sir. Let him run. We know what he looks like now."]}
+		"{name} slipped away, sir. Let him run. We know what he looks like now."],
+	"prison": ["They walked out of there on their own feet, sir. One of them asked if we had any caf.",
+		"I've had a look at the lads from the cells, sir. Thin, tired, and already asking for a rifle."],
+	"prison_lost": ["The prison's ours, sir. The cells are empty, and not the way I wanted."]}
 
 const BOARD_WON := ["Off our ship, every last one of them. Nicely done, sir."]
 const BOARD_LOST := ["They got what they came for, sir. Next time we'll be waiting at the door."]

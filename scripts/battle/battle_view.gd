@@ -3493,6 +3493,9 @@ func _make_prop(p: Dictionary) -> Node3D:
 			if cage != null:
 				cage.name = "Cage"
 				root.add_child(cage)
+				var bars := cage.find_child("Lasers", true, false) as Node3D
+				if bars != null and dark_place():
+					bars.visible = false
 			# (No model: a glow in the shape of one.)
 			var cell := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
@@ -3539,6 +3542,12 @@ func prop_used(i: int) -> void:
 		sc.material_override = Models.glow(Color("33404f"), 0.9)
 
 
+## Has the job before this one cut the power here (Operation)? No lamps then, and
+## no lasers.
+func dark_place() -> bool:
+	return rules != null and rules.air != null and rules.air.blackout
+
+
 ## The prisoner is cut loose: his cell drops and he becomes one of your units.
 func free_captive(i: int, u: Dictionary, by := {}) -> void:
 	if i >= 0 and i < _props.size() and _props[i] != null:
@@ -3550,7 +3559,7 @@ func free_captive(i: int, u: Dictionary, by := {}) -> void:
 			cage.reparent(_scenery)
 			var bars := cage.find_child("Lasers", true, false) as Node3D
 			var off := _tw()
-			for k in 3:
+			for k in 0 if dark_place() else 3:
 				off.tween_callback(func(): bars.visible = false).set_delay(0.09)
 				off.tween_callback(func(): bars.visible = true).set_delay(0.06)
 			off.tween_callback(func():

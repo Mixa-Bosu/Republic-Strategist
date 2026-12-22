@@ -420,8 +420,11 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	next_mission = ""
 	if mission != null and not relief.is_empty():
 		mission.info.merge(Beside.FIGHTS[relief.reg].get("own", {}), true)
+	elif mission != null and not op.is_empty():
+		mission.info.merge(op.get("own", {}), true)
 	if mission != null:
 		air = FieldAir.new(self, FieldAir.at(pid))
+		air.blackout = bool(mission.edge.get("dark", false))
 		_make_field()
 		_deploy_field(rep, cis)
 		_place_turrets()
@@ -821,13 +824,13 @@ func _make_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()
 	var spec: Dictionary = mission.spec()
-	if test and Compound.force == "none" and not mission.kind in ["rescue", "secure"]:     # (he has to be locked up somewhere)
+	if test and Compound.force == "none" and not mission.kind in ["rescue", "secure", "cells"]:     # (he has to be locked up somewhere)
 		spec.sites = []
 	elif test and Compound.force_plan != "" and not spec.sites.is_empty():
 		spec.sites[0].plans = [Compound.force_plan]
 	var m := FieldMap.make(spec, rng)
-	for i in (14 if mission.kind == "secure" else 0):
-		# (A base with one building isn't much of a base.)
+	for i in (14 if mission.kind in ["secure", "cells"] else 0):
+		# (A base with one building isn't much of a base, and a prison needs its cells.)
 		if m.sites.size() >= spec.sites.size():
 			break
 		var other := FieldMap.make(spec, rng)
@@ -845,6 +848,9 @@ func _make_field() -> void:
 	for g in m.guns:
 		for c in FieldMap._cells(g):
 			_fixed[c] = true
+	for g in m.gens:
+		for c in FieldMap._cells(g):
+			_fixed[c] = true
 	if m.relay.x >= 0:
 		_fixed[m.relay] = true
 	for c in FieldMap._cells(m.landmark):
@@ -853,10 +859,12 @@ func _make_field() -> void:
 		var c: Dictionary = m.sites[i]
 		var vault := ""
 		if c.vault.x >= 0:
-			if mission.kind == "rescue" and i == 0:
+			if mission.kind == "cells" and i == 0:
+				vault = "cells"
+			elif mission.kind == "rescue" and i == 0:
 				vault = "captive"
 			else:
-				vault = "loot" if mission.kind == "rescue" or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
+				vault = "loot" if mission.kind in ["rescue", "cells", "power"] or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
 		_build_compound(c, vault)
 	if not m.wall.is_empty():
 		_build_compound(m.wall, "")
@@ -1043,6 +1051,12 @@ func _build_compound(c: Dictionary, vault: String) -> void:
 			props.append({"kind": "locker", "cell": c.vault, "used": false, "name": "Supply locker"})
 		elif vault == "captive":
 			props.append({"kind": "captive", "cell": c.vault, "used": false, "name": "Captured clone", "t": _captive_trooper()})
+		elif vault == "cells":
+			# (A cell for everyone they hold: Operation.live.held.)
+			var held: Array = mission.edge.get("held", [])
+			for i in c.vaults.size():
+				var t: Dictionary = held[i] if i < held.size() else _captive_trooper()
+				props.append({"kind": "captive", "cell": c.vaults[i], "used": false, "name": "Captured clone", "t": t})
 
 
 ## A terminal standing on a tile (half cover; you use it from next to it).
@@ -1069,7 +1083,7 @@ func _captive_trooper() -> Dictionary:
 ## never moves; a terminal can shut it down, or a Signaller can turn it.
 func _place_turrets() -> void:
 	var odds := 1.0 if test and Compound.force == "always" else TURRET_ODDS
-	if compound.is_empty() or randf() >= odds or tutorial or (mission != null and mission.info.get("quiet", false)):
+	if compound.is_empty() or randf() >= odds or tutorial or air.blackout or (mission != null and mission.info.get("quiet", false)):
 		return
 	var spots := []
 	var r: Rect2i = compound.rect
@@ -2053,7 +2067,7 @@ func interactions(u: Dictionary) -> Array:
 					"desc": "Loot: kept after the mission"})
 			"captive":
 				out.append({"kind": "prop", "i": i, "act": "free", "label": "Free prisoner", "cost": 1, "ok": true,
-					"desc": "Joins your squad next turn. Health: half."})
+					"desc": "Joins your squad next turn. Health: %s" % ("half." if mission == null or mission.kind != "cells" else "%d." % Mission.CELL_HP)})
 			"poi":
 				var id := String(p.poi)
 				if id == "console" and not aboard.shielded().is_empty():
@@ -2191,7 +2205,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _stabilise(u, opt.who)
 		"drag":
 			t += _drag(u, opt.who, opt.to)
-		"plant", "breach", "cut", "blow":
+		"plant", "breach", "cut", "blow", "off", "wreck":
 			t += mission.use(u, opt)
 		"lamp_off", "lamp_shot":
 			t += air.use(u, opt)
@@ -3074,7 +3088,7 @@ func _bring_home() -> void:
 	var freed := []
 	var army_id := -1
 	for u in units:
-		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false):
+		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false) and not Operation.keeps(u.t):
 			freed.append(u.t)
 			army_id = int(u.army)
 	var squad_name := ""

@@ -291,7 +291,7 @@ func begin(v: Node3D, units: Array, lz: Dictionary, free: Callable) -> bool:
 		return false
 	var mine := []
 	for u in units:
-		if u.side != Game.REPUBLIC:
+		if u.side != Game.REPUBLIC or u.get("aground", false):     # (who was down there already)
 			continue
 		var e: Dictionary = view._units.get(u.t.uid, {})
 		if e.is_empty() or not (e.rig is TrooperRig):

@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.113 (Dec 23): Prison breaks: cut the power, free the prisoners, hold the landing zone
+Casper: "build mine first then reuse the setup for the rest", and "Yes a failed job makes the next one harder". This is the second mission with several jobs. It plays like a base raid: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
+
+- **Power cut:** three generators around a station, and all three have to be off at the same moment. Shutting one down is silent, but any droid that reaches it switches it back on, unless one of yours stands beside it or a Signaller locked them out. Or wreck it: that is for good, and everyone hears it. Five rounds after the alarm their backup power comes on and the job is lost.
+- **Cell block:** a prison against the base's back wall with three cells in a row. Get all three men out and bring them to the exit. With the power cut, the cells stand open, the lasers and the wall lamps are dark, the turrets are off and droids see 40% less far. Without it every door has to be sliced or blown.
+- **Extraction:** hold the landing zone for six rounds until the gunship is there. The men you freed fight beside you with borrowed blasters. How many of them there are, and how many droids come after them, depends on the cell block.
+- **Who is in the cells:** your own men first, if that world holds any (a world with your captives on it is always a prison), then clones of other regiments. They join your smallest detachment on the mission, up to eight men, then the reserves. In a tracker campaign strangers are flown home for 120 credits each.
+- **You can stop after the cell block:** the button says how many get out without anyone to hold the landing zone (half).
+- **Where:** a droid world that has a mission with several jobs is a base or a prison now, never the same twice in a row. A Separatist general always has a base.
+- How hard it is (both sides played by the computer, a squad of seven): veterans take the prison nearly always, new clones about 5 times in 6, and one to two of the three prisoners get home.
+- **Fixed: no new garrison on a world you have just won.** The droid factories sent fresh squads to their emptiest world, and that was often the one your men were standing on, waiting for it to change hands. Counter-attacks, holdouts and relief fleets still come.
+- For other code: a job in `Operation.JOBS` can have `own` (its own words, rounds and pay over the `Mission.KINDS` row it uses), a mission in `OPS` has `held` (prisoners) and `chief` (their commander), `edge.dark` is a place without power (`BattleView.dark_place()`), and a unit with `aground` is down there already and doesn't jump out of the gunship.
+
 ## v0.112 (Dec 23): Every text reads like stats
 Casper: "Say all these things that you do less like a sentence and more like stats or more human sounding", and on the mission box: "no need to say how many visible", "only say hostiles if intel has been provided", "say remaining hostiles: unknown or 6".
 

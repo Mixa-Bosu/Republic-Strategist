@@ -157,7 +157,7 @@ static func build(view: BattleView, scenery: Node3D, key: String, cells: Diction
 	var trim := mat(key, "trim")
 	var plate := mat(key, "floor")
 	var dark := Models.mat(Color("26241f"), 0.3, 0.7)
-	var lamp := _lamp(Color("ff8c32"), 0.9)
+	var lamp: Material = Models.mat(Color("3a332c"), 0.1, 0.6) if view.dark_place() else _lamp(Color("ff8c32"), 0.9)
 	var k := Kit.new()
 	var mast: Vector2i = view._mast_cell(cells)
 

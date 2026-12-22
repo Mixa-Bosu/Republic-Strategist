@@ -25,6 +25,11 @@ extends RefCounted
 ##   finish()   what came of all of it
 ##   tick()     a commander who got away turns up again somewhere else
 ##
+## A mission: title, icon, main (the job that wins the world), jobs, panel (the
+## line on the planet's screen), help, won, failed and aborted (the last card's
+## headline), chief (their commander tries to get away), held (how many
+## prisoners they have: they go from job to job in live.held and live.free).
+##
 ## A job: id, kind (Mission.KINDS), name, icon, facts (what the plan says about
 ## it, as stats: [what, how much]), best (who is good at it: that fact turns
 ## green), foes (how many droids, before the world's own strength), quiet (no
@@ -45,7 +50,12 @@ const CIS := "cis"
 const OPS := {
 	"raid": {"title": "Base raid", "icon": "door", "main": "base", "jobs": ["door", "base", "docks"],
 		"panel": "Walled base: 1 to 3 detachments",
-		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher"},
+		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"won": "Base captured", "failed": "Raid failed", "aborted": "Raid aborted", "chief": true},
+	"prison": {"title": "Prison break", "icon": "lock", "main": "cells", "jobs": ["power", "cells", "lift"], "held": 3,
+		"panel": "Prison: 1 to 3 detachments",
+		"help": "Mission: Prison break\nJobs: Power cut, Cell block, Extraction\nPrisoners: 3\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"won": "Prison captured", "failed": "Prison break failed", "aborted": "Prison break aborted"},
 }
 
 const JOBS := {
@@ -76,16 +86,47 @@ const JOBS := {
 			"clean": {"title": "Commander eliminated"},
 			"messy": {"title": "Commander eliminated", "state": "Heavy losses"},
 			"lost": {"title": "Commander escaped"}}},
+
+	"power": {"kind": "power", "name": "Power cut", "icon": "bolt", "foes": 9, "quiet": true,
+		"facts": [["Objective", "Shut down 3 generators"], ["Best class", "Signaller (no restart)"]], "best": "signaller",
+		"then": {
+			"clean": {"title": "Power out", "open": true, "dark": true, "word": "Cells: unlocked. Droid sight: -40%. Guards: unaware",
+				"heard": "Lights are out. Every cell door just popped open.", "says": "Got that, lads? Quiet and quick."},
+			"messy": {"title": "Power out, alarm raised", "state": "Alarm raised", "open": true, "dark": true, "known": "power cut", "word": "Cells: unlocked. Droid sight: -40%. Guards: alerted",
+				"heard": "Lights are out, but they know why. Watch yourselves.", "says": "Got that, lads? Weapons up."},
+			"lost": {"title": "Power still on", "known": "attack on the power station", "rush": 1, "word": "Cells: locked. Guards: alerted. Reinforcements: 1, round 1",
+				"heard": "The power's still on. They're all awake in there.", "says": "Got that, lads? We do it the loud way."}}},
+	"cells": {"kind": "cells", "name": "Cell block", "icon": "lock", "foes": 10,
+		"facts": [["Objective", "Free 3 prisoners"], ["Priority", "Required for victory"]], "best": "",
+		"again": "That was Command. We're going in for the prisoners ourselves.",
+		"then": {
+			"clean": {"title": "Prisoners freed: {n}/{of}", "word": "Prisoners at landing zone: {n}. Pursuit: none",
+				"heard": "We've got them all. They're on their way to you.", "says": "Got that, lads? Nobody touches them."},
+			"messy": {"title": "Prisoners freed: {n}/{of}", "state": "Pursued", "rush": 2, "word": "Prisoners at landing zone: {n}. Pursuit: 2 droids, round 1",
+				"heard": "They're out, and half the prison's behind them.", "says": "Got that, lads? Nobody touches them."},
+			"lost": {"title": "Cell block lost", "known": "prison break", "rush": 3, "word": "Prisoners at landing zone: {n}. Pursuit: 3 droids, round 1",
+				"heard": "We're pinned. One of them ran for it, he's coming your way!", "says": "Got that, lads? We get that man home."}}},
+	"lift": {"kind": "hold", "name": "Extraction", "icon": "ship", "foes": 9,
+		"own": {"title": "Extraction", "rounds": 6, "brief": "Objective: hold landing zone", "goal": "Hold landing zone",
+			"won": "Prisoners extracted", "lost": "Landing zone lost", "pay": {"supplies": 30}},
+		"facts": [["Objective", "Hold landing zone 6 rounds"], ["Protect", "Freed prisoners"]], "best": "",
+		"again": "That was Command. The gunship needs a landing zone, and we're it.",
+		"then": {
+			"clean": {"title": "Prisoners extracted: {n}/{of}"},
+			"messy": {"title": "Prisoners extracted: {n}/{of}", "state": "Prisoners lost"},
+			"lost": {"title": "Landing zone lost", "state": "Prisoners recaptured"}}},
 }
 
 const ODDS := {"loose": 0.25, "medium": 0.5, "heavy": 1.0}     # how often a world is one of these
 const CHIEFS := ["TK-88", "TX-41", "TA-17", "TV-09", "TR-35", "TS-62", "TB-54", "TH-21"]
+const FULL := 8                # men in a detachment before the ones who are freed go to the reserves
 const BOUNTY := 150            # for a commander who isn't one of the Separatist generals
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere
 const TALLY := {"clean": "check", "messy": "check", "lost": "x", "skip": "x"}
 const STATE := {"clean": "Complete", "messy": "Complete", "lost": "Failed", "skip": "Skipped"}
 
 static var live := {}         # the one that is on, or {}
+static var force := ""        # tests: every world has this one
 static var level := -1        # tests: how hard the world is held (0 to 3), -1 = as it is
 
 
@@ -102,13 +143,30 @@ static func offer(pid: String) -> String:
 	var fights := maxi(int(Game.flags.get("fights", 0)), (Game.flags.get("missions", []) as Array).size())
 	if fights < DroidKinds.QUIET:
 		return ""
-	if not p.has("op"):
+	if force != "":
+		p.op = force
+	if not p.has("op") or p.op == "prison" and _general_at(pid):
 		var odds := float(ODDS.get(Game.defence_tier(pid), 0.5))
 		var none: bool = int(Game.flags.get("ops", 0)) == 0 and not Game.planets.values().any(func(o): return String(o.get("op", "")) != "")
 		if pid in Galaxy.STRONGHOLDS or pid in Galaxy.cis_core_ids() or none:
 			odds = 1.0          # (and the first world that could have one has one)
-		p.op = OPS.keys().pick_random() if randf() < odds else ""
+		p.op = _pick(pid) if randf() < odds or not p.get("captives", []).is_empty() else ""
 	return String(p.op) if OPS.has(p.op) else ""
+
+
+## Which one: not the same as last time. A general makes a run for it, so his
+## world is a base; and a world that holds men of yours is a prison.
+static func _pick(pid: String) -> String:
+	if _general_at(pid):
+		return "raid"
+	if not Game.planets[pid].get("captives", []).is_empty():
+		return "prison"
+	var pool := OPS.keys().filter(func(k): return k != String(Game.flags.get("op_last", "")))
+	return pool.pick_random()
+
+
+static func _general_at(pid: String) -> bool:
+	return Game.enemies_at(pid).any(func(a): return a.squads.any(func(s): return s.troopers.any(func(t): return t.get("boss", false))))
 
 
 ## The detachments at pid with anyone fit to go: [{army, sq, fit, men, boss}],
@@ -236,7 +294,7 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	var test := bool(how.get("test", false))
 	live = {"pid": pid, "kind": kind, "test": test, "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
 		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
-		"teams": sent(plan), "out": []}
+		"teams": sent(plan), "out": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
 	var who := crew(kind, plan)
 	for id in op.jobs:
 		live.jobs.append({"id": id, "foes": [], "went": ""})
@@ -298,7 +356,7 @@ static func _call_droids() -> void:
 						live.chief = {"t": t, "army": a.id}
 					else:
 						real.append({"t": t, "army": a.id})
-	if live.chief.is_empty():
+	if live.chief.is_empty() and OPS[live.kind].get("chief", false):
 		live.chief = {"t": _new_chief(), "army": -1}
 	real.shuffle()
 	var hard := _hard(pid, live.test)
@@ -418,8 +476,11 @@ static func next() -> Dictionary:
 			edge.alert = 1       # (they expect somebody: a round less before the alarm)
 		elif i == 0:
 			edge.known = live.known
-	edge.chief = live.chief.t
-	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "quiet": d.get("quiet", false), "last": coming() < 0, "strikes": live.strikes,
+	if not live.chief.is_empty():
+		edge.chief = live.chief.t
+	edge.held = live.held
+	edge.freed = live.free
+	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": d.get("quiet", false), "last": coming() < 0, "strikes": live.strikes,
 		"title": "%s %d/%d: %s" % [OPS[live.kind].title, on.find(j) + 1, on.size(), d.name],
 		"men": j.men.map(func(t): return {"t": t, "army": j.army}), "foes": j.foes, "edge": edge}
 
@@ -467,6 +528,16 @@ static func job_done(b, winner: String) -> void:
 		live.strikes = int(b.strikes)
 	if b.mission != null and not b.mission.boss.is_empty():
 		live.caught = int(b.mission.boss.hp) <= 0
+	if not live.held.is_empty():
+		var out: Array = b.mission.free.filter(func(u): return int(u.hp) > 0).map(func(u): return u.t)
+		if j.id == "cells" and winner == REP:
+			# (With no droid left the ones still in a cell just walk out.)
+			for p in b.props:
+				if p.kind == "captive" and not p.used and keeps(p.t):
+					out.append(p.t)
+		var dead: Array = b.mission.free.filter(func(u): return int(u.hp) <= 0).map(func(u): return u.t)
+		_free_men(j.id, out, winner == REP, dead)
+		b.report.freed = []
 	_settle(j, ("clean" if b.mission.clean(winner) else "messy") if winner == REP else "lost", up, fell, b.report)
 	if live.off:
 		call_off()              # (the gunships had to pull them all out)
@@ -500,6 +571,48 @@ static func _add_up(m: Dictionary) -> void:
 					o[k] = true
 			return
 	live.men.append(m.duplicate())
+
+
+## Who of the prisoners is out after this job. From a lost cell block one of
+## them still makes a run for it; a lost landing zone gives them all back.
+static func _free_men(id: String, out: Array, ok: bool, dead := []) -> void:
+	if id == "cells":
+		if not ok and out.is_empty():
+			out = live.held.filter(func(t): return not dead.any(func(d): return is_same(d, t))).slice(0, 1)
+		live.free = out
+		if out.is_empty():
+			# (Nobody left to fly out: no landing zone to hold.)
+			for j in live.jobs.slice(int(live.at) + 1):
+				j.went = "skip"
+	elif id == "lift":
+		live.free = out if ok else []
+
+
+## Is he one of the prisoners this mission is about? (battle.gd: he isn't home
+## before the last job is done.)
+static func keeps(t: Dictionary) -> bool:
+	return not live.is_empty() and live.held.any(func(h): return is_same(h, t))
+
+
+## The ones in the cells: men of yours they took (escape pods that came down
+## there), and clones of other regiments.
+static func _prisoners(pid: String, n: int, test: bool) -> Array:
+	var out := []
+	if n > 0 and not test:
+		for sq in Game.planets[pid].get("captives", []):
+			for t in sq.troopers:
+				if out.size() < n:
+					t.captive = true
+					out.append(t)
+	while out.size() < n:
+		out.append({"name": "CT-%04d" % randi_range(1000, 9999), "rank": ["private", "private", "lance", "corporal"].pick_random(), "role": "",
+			"cls": ["infantry", "infantry", "infantry", "medic", "spotter", "signaller", "recon", "mp"].pick_random(), "uid": -6400 - out.size(), "captive": true})
+	return out
+
+
+## The numbers in a card's words.
+static func _say(words: String) -> String:
+	return words.format({"n": live.free.size(), "of": live.held.size()})
 
 
 ## You call it off between two jobs: whoever hasn't gone yet stays aboard.
@@ -559,9 +672,17 @@ static func dice() -> void:
 	var ok := not ours.is_empty() and (theirs.is_empty() or sure)
 	if j.id == "docks":
 		live.caught = ok
+	if j.id == "cells":
+		_free_men("cells", live.held.slice(0, live.held.size() - (0 if sure else randi() % 2)) if ok else [], ok)
+	var lost_one := false
+	if j.id == "lift":
+		lost_one = live.free.size() > 1 and not sure and randi() % 2 == 0
+		_free_men("lift", live.free.slice(0, live.free.size() - (1 if lost_one else 0)), ok)
 	var up: Array = ours.map(func(u): return u.t)
 	live.out.append_array(j.men.filter(func(t): return not up.has(t)))
 	var went := "lost" if not ok else ("clean" if sure and ours.size() * 3 >= before * 2 else "messy")
+	if j.id == "lift" and ok:
+		went = "messy" if lost_one else "clean"      # (it's about the prisoners: Mission.clean)
 	var men: Array = j.men.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
 	if not live.test:
 		for t in j.men:
@@ -587,7 +708,7 @@ static func steps() -> Array:
 		if s == "":
 			s = "next" if i == now else "later"
 		out.append({"icon": JOBS[j.id].icon, "name": JOBS[j.id].name, "state": s,
-			"word": String(JOBS[j.id].then.get(s, {}).get("state", STATE.get(s, j.sq.get("name", ""))))})
+			"word": _say(String(JOBS[j.id].then.get(s, {}).get("state", STATE.get(s, j.sq.get("name", "")))))})
 	return out
 
 
@@ -596,7 +717,7 @@ static func between() -> Dictionary:
 	var j: Dictionary = live.jobs[live.at]
 	var card := BattleReport.ground(j.report)
 	var row: Dictionary = JOBS[j.id].then[j.went]
-	card.title = String(row.title)
+	card.title = _say(String(row.title))
 	card.sub = "%s: %s, %s" % [OPS[live.kind].title, Game.planets[live.pid].name, String(j.sq.get("name", ""))]
 	card.steps = steps()
 	j.told = true
@@ -609,7 +730,7 @@ static func between() -> Dictionary:
 		var n: Dictionary = live.jobs[i]
 		var from := _last_of(i)
 		card.next = "Next up: %s%s. %s" % [n.sq.get("name", ""), " (%d/%d men, LAAT from: %s)" % [n.men.size(), n.team.men.size(), JOBS[from.id].name] if not from.is_empty() else "",
-			String(_left_by(i).get("word", ""))]
+			_say(String(_left_by(i).get("word", "")))]
 	return card
 
 
@@ -619,29 +740,38 @@ static func go_word() -> String:
 
 
 static func stop_word() -> String:
+	if won() and not live.free.is_empty():
+		return "End mission (extract %d of %d)" % [_unheld(), live.free.size()]
 	return "End mission" if won() else "Abort mission"
 
 
+## With nobody to hold the landing zone only half of the prisoners get away.
+static func _unheld() -> int:
+	return live.free.size() / 2
+
+
 ## It's over: the world changes hands (or doesn't), and what became of their
-## commander. Returns the card for all of it.
+## commander or the prisoners. Returns the card for all of it.
 static func finish() -> Dictionary:
 	var pid: String = live.pid
+	var op: Dictionary = OPS[live.kind]
 	var place := String(Game.planets[pid].name)
 	var ok := won()
-	var out: bool = live.off and job(OPS[live.kind].main).went == "skip"      # (called off before the job that counts)
-	var caught: bool = live.get("caught", false) and job("docks").get("went", "skip") != "skip"
-	var chief: Dictionary = live.chief.t
+	var out: bool = live.off and job(op.main).went == "skip"      # (called off before the job that counts)
 	var lines := []
+	var kind := ""               # (what Minks has to say about it: Debrief.WON_KIND)
+	var name := ""
+	if op.get("chief", false):
+		var caught := _settle_chief(ok, lines)
+		name = chief_name()
+		if ok:
+			kind = "raid" if caught else "raid_away"
+	if not live.held.is_empty():
+		_settle_prisoners(lines)
+		if ok:
+			kind = "prison" if not live.free.is_empty() else "prison_lost"
 	if not live.test:
 		var p: Dictionary = Game.planets[pid]
-		var real := int(live.chief.army) >= 0
-		if caught:
-			Game.droids_gone(pid, [chief])
-			live.bounty = Game._general_down(chief)
-		elif ok:
-			if real:
-				Game.droids_gone(pid, [chief])
-			_got_away(chief, pid)
 		var keep := {}
 		for a in Game.armies_at(pid):
 			keep[a.id] = []
@@ -649,18 +779,15 @@ static func finish() -> Dictionary:
 				if a.faction == REP or not ok:
 					keep[a.id].append_array(sq.troopers)
 		p.erase("op")
-		p.mission = JOBS[OPS[live.kind].main].kind
+		p.mission = JOBS[op.main].kind
 		Mission.done_at(pid)
 		Game.flags["ops"] = int(Game.flags.get("ops", 0)) + 1
+		Game.flags["op_last"] = live.kind
 		Game.apply_battle(pid, keep, REP if ok else CIS)
 		if ok:
 			p.erase("beat_us")
 		else:
 			p.beat_us = true
-	if caught:
-		lines.append(["star", "%s eliminated%s" % [chief_name(), ": +%d credits" % int(live.bounty) if int(live.bounty) > 0 else ""]])
-	elif ok:
-		lines.append(["ship", "%s escaped" % chief_name()])
 	var spoils := {"credits": 0, "supplies": 0}
 	for j in live.jobs:
 		if not j.get("told", false):       # (who took over, who moved up: RankRules.home)
@@ -668,12 +795,87 @@ static func finish() -> Dictionary:
 		for k in spoils:
 			spoils[k] += int(j.get("report", {}).get(k, 0))
 	var card := BattleReport.ground({"won": ok, "place": place, "foes": live.foes, "foes_left": 0, "droids": true, "men": live.men, "test": live.test, "lines": lines,
-		"credits": spoils.credits, "supplies": spoils.supplies, "kind": ("raid" if caught else "raid_away") if ok else "", "name": chief_name(),
-		"title": ("Base captured: %s" if ok else ("Raid aborted: %s" if out else "Raid failed: %s")) % place})
+		"credits": spoils.credits, "supplies": spoils.supplies, "kind": kind, "name": name,
+		"title": "%s: %s" % [op.won if ok else (op.aborted if out else op.failed), place]})
 	card.steps = steps()
-	card.sub = OPS[live.kind].title
+	card.sub = op.title
 	live = {}
 	return card
+
+
+## Their commander: caught, away, or still in charge. True if he was caught.
+static func _settle_chief(ok: bool, lines: Array) -> bool:
+	var caught: bool = live.get("caught", false) and job("docks").get("went", "skip") != "skip"
+	var chief: Dictionary = live.chief.t
+	if not live.test:
+		if caught:
+			Game.droids_gone(live.pid, [chief])
+			live.bounty = Game._general_down(chief)
+		elif ok:
+			if int(live.chief.army) >= 0:
+				Game.droids_gone(live.pid, [chief])
+			_got_away(chief, live.pid)
+	if caught:
+		lines.append(["star", "%s eliminated%s" % [chief_name(), ": +%d credits" % int(live.bounty) if int(live.bounty) > 0 else ""]])
+	elif ok:
+		lines.append(["ship", "%s escaped" % chief_name()])
+	return caught
+
+
+## The prisoners who made it join you (in a tracker campaign strangers are
+## flown home instead: Game.battle_spoils).
+static func _settle_prisoners(lines: Array) -> void:
+	if job("lift").went == "skip":
+		live.free = live.free.slice(0, _unheld())
+	if live.held.size() > 0 and job(OPS[live.kind].main).went != "skip":
+		lines.append(["person" if not live.free.is_empty() else "x", "Prisoners extracted: %d/%d" % [live.free.size(), live.held.size()]])
+	if live.test:
+		return
+	var home := {}
+	for e in live.teams:
+		if home.is_empty() or int(e.men.size()) < int(home.men.size()):
+			home = e
+	var a := Game.army_by_id(int(home.army))
+	var p: Dictionary = Game.planets[live.pid]
+	var back := []               # your own, by name
+	var joined := {}             # {detachment: how many strangers}
+	for t in live.held:
+		var ours: bool = p.get("captives", []).any(func(sq): return sq.troopers.any(func(o): return is_same(o, t)))
+		t.erase("captive")
+		if not live.free.any(func(f): return is_same(f, t)):
+			continue
+		if not ours:
+			var where := _room_for(a, home.sq)
+			Game.battle_spoils(live.pid, {}, [t], int(home.army), where)
+			joined[where] = int(joined.get(where, 0)) + 1
+			continue
+		back.append(String(t.name))
+		for sq in p.captives:
+			sq.troopers = sq.troopers.filter(func(o): return not is_same(o, t))
+		p.captives = p.captives.filter(func(sq): return not sq.troopers.is_empty())
+		if not a.is_empty():
+			var to := _room_for(a, home.sq)
+			for sq in a.squads:
+				if String(sq.name) == to:
+					sq.troopers.append(t)
+					Game._log("Prisoner returned: %s, %s (held on %s)" % [t.name, to, p.name])
+					break
+	if not back.is_empty():
+		lines.append(["star", "Returned: %s" % ", ".join(back)])
+	for sq in joined:
+		if Game.json_led:
+			lines.append(["credit", "Rescue bounty: %d credits" % (int(joined[sq]) * Game.RESCUE_BOUNTY)])
+		elif sq != "":
+			lines.append(["star", "Joined %s: %d" % [sq, joined[sq]]])
+
+
+## The name of the detachment a freed man goes to: this one if it has room.
+static func _room_for(a: Dictionary, sq: Dictionary) -> String:
+	if a.is_empty():
+		return ""
+	if a.squads.any(func(s): return is_same(s, sq)) and sq.troopers.size() < FULL:
+		return String(sq.name)
+	return String(Game.reserves_of(a).name)
 
 
 # ================================================================ the one who got away
