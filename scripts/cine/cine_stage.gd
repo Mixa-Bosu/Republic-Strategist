@@ -17,6 +17,7 @@ var _vp: SubViewport
 var _rect: TextureRect
 var _white: ColorRect
 var _dark: ColorRect
+var _say: CineSay
 var _over := false
 var _played := {}
 
@@ -38,6 +39,8 @@ func _init() -> void:
 	_rect.texture = _vp.get_texture()
 	_rect.visible = false
 	add_child(_rect)
+	_say = CineSay.new()      # (under the white: a line is lost in the cloud with the picture)
+	add_child(_say)
 	_white = _sheet(Color(0.93, 0.95, 0.98, 0.0))
 	_dark = _sheet(Color(0, 0, 0, 0))
 
@@ -93,6 +96,7 @@ func clear() -> void:
 		_vp.remove_child(shot)
 		shot.queue_free()
 	shot = null
+	_say.clear()
 	_rect.visible = false
 	_white.color.a = 0.0
 	_dark.color.a = 0.0
@@ -117,6 +121,7 @@ func advance(delta: float) -> void:
 	time += delta
 	var t := time if shot.holds else minf(time, shot.length)
 	shot.frame(t, delta)
+	_say.frame(shot, time, Vector2(_vp.size))
 	_curtains()
 	for i in shot.sounds.size():
 		var s: Array = shot.sounds[i]

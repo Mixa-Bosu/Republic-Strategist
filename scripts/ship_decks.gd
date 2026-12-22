@@ -197,7 +197,7 @@ const HANGAR_Y := -40.0
 const HG_HALF_W := 11.0         ## side walls (x)
 const HG_FRONT := -16.0         ## the open mouth (z)
 const HG_BACK := 9.0            ## the lift wall (z)
-const HG_H := 9.0
+const HG_H := 12.0             ## (9 until v0.110.2: the attack shuttle stands 9.8 m with her wings up)
 const HG_LIFT_X := 5.5          ## the lift sits off to the right of the back wall
 const LAAT_AT := Vector3(-1.5, 0.0, -4.5)
 const LAAT_LIFT := 0.3          ## she sits on her skids this far off the deck
@@ -206,7 +206,7 @@ const LAAT_LOW := -1.74
 const LAAT_BODY := Vector2(2.1, 15.0)   ## fuselage half-width, length
 const LAAT_Z := Vector2(-5.93, 9.04)
 const MOUTH_W := 18.0
-const MOUTH_H := 7.4
+const MOUTH_H := 10.5
 const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte Bell by the gunship's tail
 const CONSOLE_AT := Vector3(HG_LIFT_X - 3.2, 0, HG_BACK - 0.7)
 const TEAMS_AT := Vector3(-1.5, 0, HG_BACK - 0.95)   ## the detachment terminal, on the same wall as the console
@@ -392,8 +392,10 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		"car": root.position + car_at, "step": root.position + Vector3(lx, 0, HG_BACK - 1.2), "out_yaw": 0.0}
 	# Light: big cool lamps under the gantries, a warm one over the pad, the
 	# blue of the shield.
-	for e in [[Vector3(-4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 3.2, 16.0], [Vector3(4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 3.2, 16.0],
-			[Vector3(-4.0, HG_H - 1.2, 1.0), Color("dce8ff"), 3.2, 16.0], [Vector3(4.0, HG_H - 1.2, 1.0), Color("dce8ff"), 3.2, 16.0],
+	# (v0.110.2: the roof went up 3 m, so the big lamps are stronger and
+	# reach further: the deck is as bright as it was.)
+	for e in [[Vector3(-4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 4.7, 20.0], [Vector3(4.0, HG_H - 1.2, -10.0), Color("dce8ff"), 4.7, 20.0],
+			[Vector3(-4.0, HG_H - 1.2, 1.0), Color("dce8ff"), 4.7, 20.0], [Vector3(4.0, HG_H - 1.2, 1.0), Color("dce8ff"), 4.7, 20.0],
 			[pc + Vector3(0, 7.0, 0), Color("ffd7a8"), 1.6, 11.0], [Vector3(0, 3.5, HG_FRONT + 1.5), Color("7fb8ff"), 1.5, 10.0],
 			[Vector3(-6.0, 5.0, HG_BACK - 2.5), Color("dce8ff"), 1.8, 9.0], [Vector3(HG_LIFT_X - 1.5, 5.0, HG_BACK - 2.5), Color("dce8ff"), 1.8, 9.0],
 			[Vector3(-9.0, 3.0, -3.0), Color("c8d8f0"), 1.2, 8.0], [Vector3(9.0, 3.0, -3.0), Color("c8d8f0"), 1.2, 8.0]]:
@@ -499,7 +501,7 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 6.6), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -8.0), 0.0, 1.0]]:
 		ShipKit.prop(root, "pipes", e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3])
 	var over := LAAT_AT + Vector3(0.6, HG_H - 0.9, 1.5)
-	ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 5.0, 58.0, 13.0, true).distance_fade_shadow = 24.0
+	ShipKit.spot(root, over, LAAT_AT + Vector3(0, 0, 1.5), Color("ffe6c4"), 6.6, 46.0, 16.0, true).distance_fade_shadow = 24.0
 	ShipKit.probe(root, Vector3(0, HG_H / 2.0, mid_z), Vector3(HG_HALF_W * 2.0 + 0.3, HG_H + 0.2, HG_BACK - HG_FRONT + 0.4), Color("8a9cb4"), 0.45)
 
 

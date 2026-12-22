@@ -41,6 +41,13 @@ var _drop: DropOff         # the landing, held behind the white while it is rehe
 var _warm := 0
 var _rides := 0
 
+## What the next ride is told on top of who is aboard: how many gunships fly
+## (`ships`, `others`), and whether it starts at the leader shutting his
+## comlink off (`from`, `heard`, `heard_from`, `says`). CineLaat.drop() has
+## the list. Whoever starts the ride sets it just before play(); it is
+## forgotten when that ride is over.
+var handover := {}
+
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -143,7 +150,12 @@ func play(party: Array, where: String, begin: Callable, look := "day", world := 
 	var veil: Color = CineWeather.look(_look).veil
 	_white.color = Color(veil.r, veil.g, veil.b, 0.0)
 	_where.text = where.to_upper()
-	_line.text = "GUNSHIP INBOUND  //  %d ABOARD" % mini(party.size(), CineLaat.SPOTS.size())
+	var ships := clampi(int(handover.get("ships", 1)), 1, 1 + CineLaat.WING_A.size())
+	var aboard := mini(party.size(), CineLaat.SPOTS.size())
+	for k in ships - 1:
+		var others: Array = handover.get("others", [])
+		aboard += mini((others[k] as Array).size(), CineLaat.SPOTS.size()) if k < others.size() else 0
+	_line.text = ("GUNSHIP INBOUND  //  %d ABOARD" % aboard) if ships == 1 else ("%d GUNSHIPS INBOUND  //  %d ABOARD" % [ships, aboard])
 	_text.modulate.a = 0.0
 	_white.color.a = 1.0 if whited else 0.0
 	_state = "build" if whited else "in"
@@ -168,7 +180,7 @@ func _process(delta: float) -> void:
 				_t = 0.0
 		"build":
 			if _t > 0.0:
-				stage.play("drop", {"party": _party, "look": _look})
+				stage.play("drop", {"party": _party, "look": _look, "handover": handover})
 				_wind = Sfx.loop("gunship_ride", self, -7.0)
 				for bed in CineWeather.beds(CineWeather.look(_look)):
 					_beds.append([Sfx.loop(String(bed[0]), self, -40.0), float(bed[1])])
@@ -235,6 +247,7 @@ func _land() -> void:
 	var begin := _begin
 	_begin = Callable()
 	_party = []
+	handover = {}
 	BattleLoads.stop()
 	BattleLoads.listen()
 	if begin.is_valid():

@@ -912,6 +912,7 @@ const WRIST_GREEN := Color(0.3, 1.0, 0.45)
 const WRIST_AMBER := Color(1.0, 0.62, 0.18)
 const TAP_AT := 1.02          ## seconds into the comlink close-up that the button goes down
 const TAP_SLANT := 0.66       ## how steeply his finger comes down on the button (radians off the pad's face)
+const LOOK_UP := [1.5, 2.3]   ## ...and when he looks up from it to his men, if he has something to say to them
 
 
 ## The lights of the comlink close-up: a green one on the small square of
@@ -1076,19 +1077,24 @@ static func _keys(t: float, times: Array, values: Array) -> Variant:
 
 
 ## The close-ups, `tl` seconds in (`t` is the whole shot's clock).
-static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: float) -> void:
+## `cuts`: when each close-up ends (LOAD_CUTS, or longer ones: see drop()).
+## `lead`: seconds the comlink close-up waits with the set lit before his
+## hand comes over (a line is coming in over it), `looks`: he looks up at his
+## men once it is off (he has something to say), `boss`: the man on the
+## comlink is the one who leads them.
+static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: float, cuts: Array = LOAD_CUTS, lead := 0.0, looks := false, boss := false) -> void:
 	ride(ship, t)
 	_at_ease(ship, kit)
 	var straps: Straps = ship.get_meta("straps")
 	if straps.holds.is_empty():
 		return
 	var beat := 0
-	while beat < LOAD_CUTS.size() - 1 and tl >= float(LOAD_CUTS[beat]):
+	while beat < cuts.size() - 1 and tl >= float(cuts[beat]):
 		beat += 1
-	var from := 0.0 if beat == 0 else float(LOAD_CUTS[beat - 1])
+	var from := 0.0 if beat == 0 else float(cuts[beat - 1])
 	var tb := tl - from                 # seconds into this close-up
-	var u := clampf(tb / (float(LOAD_CUTS[beat]) - from), 0.0, 1.0)
-	var h: Dictionary = _actor(straps, LOAD_CAST[beat])
+	var u := clampf(tb / (float(cuts[beat]) - from), 0.0, 1.0)
+	var h: Dictionary = _actor(straps, [0] if boss and beat == 1 else LOAD_CAST[beat])
 	var rig: TrooperRig = h.rig
 	var X := ship.global_transform if ship.is_inside_tree() else ship.transform
 	var L := X * rig.transform        # his own space (x to his left, z the way he faces) to the world
@@ -1119,9 +1125,16 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			# A wrist comlink (the model's own, on his right forearm): that arm
 			# is up across his chest with the set lit; his other hand comes
 			# over and one finger presses a button and shuts it off.
+			# (With a line coming in over the set he waits it out first, the arm
+			# up and the set lit: everything below runs `lead` later.)
+			tb -= lead
 			var pa := "o" if rig.off_hand() == Kit.ARM else "g"            # the arm with the set on it
 			var ta := "g" if pa == "o" else "o"                             # the hand that taps
 			var up := lerpf(0.8, 1.0, TrooperRig.ease(tb, 0.0, 0.45))     # (the cut lands with the arm nearly there)
+			# Then, if he has something to say, the arm comes half down and
+			# his head comes up and round to his men, the camera with it.
+			var said := TrooperRig.ease(tb, LOOK_UP[0], LOOK_UP[1]) if looks else 0.0
+			up *= 1.0 - 0.45 * said
 			var a_up := Vector3(0.12, -1.0, 0.0).lerp(Vector3(0.35, -0.8, 0.45), up)
 			var a_fo := Vector3(0.06, -1.0, 0.15).lerp(Vector3(-0.85, 0.5, 0.25), up)
 			var over := TrooperRig.ease(tb, 0.16, TAP_AT - 0.12)         # his hand comes over the set
@@ -1153,14 +1166,16 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			rig.over_w = 0.0
 			h["free"] = true
 			var off := TrooperRig.ease(tb, TAP_AT - 0.02, TAP_AT + 0.14)
-			rig.head_nod = float(_track(tb, [[0.0, 14.0], [0.5, 23.0], [TAP_AT + 0.25, 23.0], [1.9, 12.0]]))
-			rig.head_turn = float(_track(tb, [[0.0, -6.0], [0.6, -10.0], [TAP_AT + 0.3, -10.0], [1.9, -2.0]]))
-			rig.chest_lean = 3.0
+			var up_head := TrooperRig.ease(tb, LOOK_UP[0] + 0.08, LOOK_UP[1] + 0.2) if looks else 0.0     # (his head a beat behind)
+			rig.head_nod = lerpf(float(_track(tb, [[0.0, 14.0], [0.5, 23.0], [TAP_AT + 0.25, 23.0], [1.9, 12.0]])), -4.0, up_head)
+			rig.head_turn = lerpf(float(_track(tb, [[0.0, -6.0], [0.6, -10.0], [TAP_AT + 0.3, -10.0], [1.9, -2.0]])), -24.0, up_head)
+			rig.chest_turn = -6.0 * said
+			rig.chest_lean = 3.0 * (1.0 - said)
 			kit.wrist.visible = true
 			kit.state(1.0 - off, push, t)
-			var eye := L * Vector3(lerpf(-0.5, -0.45, u), 1.44, lerpf(0.86, 0.81, u))
-			s.cam.fov = 27.0
-			s.look(eye + Vector3(0, bob, 0), L * Vector3(-0.06, 1.3, 0.2), -3.0)
+			var eye := L * Vector3(lerpf(-0.5, -0.45, u), 1.44, lerpf(0.86, 0.81, u)).lerp(Vector3(-0.4, 1.6, 0.84), said)
+			s.cam.fov = lerpf(27.0, 31.0, said)
+			s.look(eye + Vector3(0, bob, 0), L * Vector3(-0.06, 1.3, 0.2).lerp(Vector3(0.02, 1.62, 0.04), said), -3.0)
 		2:
 			# His rifle: one move brings it up from the ready to his visor and
 			# over onto its side as it comes (v0.47.2; Casper: "he raises it and
@@ -1483,16 +1498,73 @@ static func _mood(s: CineShot, ship: Node3D, close: float, look: Dictionary = Ci
 	s.sun.shadow_blur = 1.6
 
 
+## The other gunships of a flight (Casper, Dec 23: "if i bring two dets I
+## want two LAAT's to appear, dont need the close ups of locking and loading
+## for both of them, just one, but id like to see the other LAAT's flying").
+## Where each one flies off ours, in her space (x to her starboard, z aft),
+## shot by shot: behind her as she comes out of the cloud (A), off her beams
+## ahead of her beams where the open doors show them from the back of the
+## bay (C, and the close-ups), and for the last shot (E) first where the
+## camera, looking in through her starboard door, sees one past the men
+## (WING_E), then, as it pulls back and she fills the frame, up over her roof
+## in a line (WING_OVER). Three at most: the fourth gunship and on are lost
+## in the cloud.
+const WING_A := [Vector3(-24.0, 4.0, 30.0), Vector3(27.0, -2.0, 52.0), Vector3(-6.0, 8.0, 78.0)]
+const WING_C := [Vector3(-14.0, 1.0, -32.0), Vector3(15.0, 2.5, -36.0), Vector3(-26.0, 5.0, -52.0)]
+const WING_E := [Vector3(-32.0, -1.3, -13.0), Vector3(-46.0, 7.5, 22.0), Vector3(-60.0, 8.6, -20.0)]
+const WING_OVER := [Vector3(-30.0, 6.4, 2.0), Vector3(-46.0, 7.5, 22.0), Vector3(-60.0, 8.6, -20.0)]
+const WING_MEN := 6           ## how many of each one's men are built (they are specks out there)
+const WING_LATE := 0.09       ## each peels off this much of the dive after the one before
+const WING_OWN := 7.3         ## seconds between their clocks: no two ride the same air
+
+## A line over the comlink close-up (see drop()'s "handover"): when it shows
+## after the cut, how long the picture waits on it once it is all there, and
+## the same for what the leader says to his men once the set is off.
+const HEARD_AFTER := 0.3
+const HEARD_HOLD := 0.9
+const SAYS_AFTER := 0.4
+const SAYS_HOLD := 1.2
+
+
+## opts.handover (all of it optional; LaatLoader.handover passes it on, the
+## missions with more than one detachment fill it in):
+##   ships    how many gunships are in the air, ours included (1)
+##   others   the parties of the other ones ([[trooper, ...], ...]; a missing
+##            one is filled with our own men's look)
+##   from     "comlink": the ride starts at the close-up of the leader shutting
+##            his comlink off, as if they had heard it all (Casper, Dec 23:
+##            "start that scene from the commlink instead to make it seem like
+##            they heard everything")
+##   heard, heard_from   a line that comes in over the set first, and the
+##            trooper who says it ({}: nobody is named)
+##   says     what the leader says to his men once it is off, over his head
+##   went     how the job before went ("clean", "loud", "lost"): not used yet
 static func drop(opts: Dictionary) -> CineShot:
 	if String(opts.get("cut", style())) == "classic":
 		return _drop_classic(opts)
+	var hand: Dictionary = opts.get("handover", {})
+	var party: Array = opts.get("party", [])
+	var from_tap := String(hand.get("from", "")) == "comlink" and not party.is_empty()
+	var heard := String(hand.get("heard", "")) if from_tap else ""
+	var says := String(hand.get("says", "")) if from_tap else ""
+	# The comlink close-up waits for the line that comes in, and stays on him
+	# for the one he says: both as long as the words take.
+	var lead := 0.0
+	var more := 0.0
+	if heard != "":
+		lead = (HEARD_AFTER + Speech.new("", heard, {"cps": CineSay.CPS}).total + HEARD_HOLD) * PACE
+	if says != "":
+		more = maxf((SAYS_AFTER + Speech.new("", says, {"cps": CineSay.CPS}).total + SAYS_HOLD) * PACE - (float(LOAD_CUTS[1]) - float(LOAD_CUTS[0]) - TAP_AT), 0.9)
+	var cuts := [float(LOAD_CUTS[0]), float(LOAD_CUTS[1]) + lead + more, float(LOAD_CUTS[2]) + lead + more, float(LOAD_CUTS[3]) + lead + more]
 	var a_end := float(FULL_CUTS[0])
-	var l_end := a_end + float(LOAD_CUTS[-1])
+	var l_end := a_end + float(cuts[-1])
 	var c_end := l_end + float(FULL_CUTS[1])
 	var end := c_end + float(FULL_CUTS[2])
+	# (Starting at the comlink: the ride's clock starts there too.)
+	var skip := a_end + float(cuts[0]) if from_tap else 0.0
 	var s := CineShot.new()
 	s.holds = false
-	s.length = end / PACE
+	s.length = (end - skip) / PACE
 	# What the sky is doing over this world (v0.55): see CineWeather.
 	var look := CineWeather.look(String(opts.get("look", "day")))
 	var sky_mat := sky(s, look)
@@ -1505,13 +1577,32 @@ static func drop(opts: Dictionary) -> CineShot:
 	s.add_child(air)
 	var kit := Kit.new()
 	ship.add_child(kit)     # after the clones, like the straps
+	# The rest of the flight.
+	var wing: Array = []
+	var others: Array = hand.get("others", [])
+	for k in clampi(int(hand.get("ships", 1)) - 1, 0, WING_A.size()):
+		var men: Array = others[k] if k < others.size() and not (others[k] as Array).is_empty() else party
+		var w := gunship(men.slice(0, WING_MEN), true)
+		s.add_child(w)
+		CineWeather.lights(w, look)
+		(w.get_meta("lamp") as OmniLight3D).light_energy = float(look.lamp)
+		wing.append(w)
 	s.cam.near = 0.12
 	s.cam.far = 6000.0
-	var c1 := a_end + float(LOAD_CUTS[0])
-	var c2 := a_end + float(LOAD_CUTS[1])
-	var c3 := a_end + float(LOAD_CUTS[2])
+	var c1 := a_end + float(cuts[0])
+	var c2 := a_end + float(cuts[1])
+	var c3 := a_end + float(cuts[2])
+	# What is said over the comlink close-up.
+	if heard != "":
+		s.says.append({"at": (c1 + HEARD_AFTER * PACE - skip) / PACE, "text": heard, "by": hand.get("heard_from", {}), "radio": true, "hold": 30.0,
+			"point": func(): return kit.place(Kit.BUTTON_AT).origin})
+		s.says.append({"at": (c1 + lead + TAP_AT - skip) / PACE, "text": "", "point": func(): return Vector3.ZERO})
+	if says != "":
+		var boss: TrooperRig = (ship.get_meta("rigs") as Array)[0]
+		s.says.append({"at": (c1 + lead + TAP_AT - skip) / PACE + SAYS_AFTER, "text": says, "by": party[0], "hold": SAYS_HOLD - 0.15,
+			"point": func(): return boss.bone_pos("head") + Vector3(0.0, 0.2, 0.0)})
 	s.sounds = [[0.0, "laat_pass", -2.0],
-		[c1 + TAP_AT - 0.03, "comlink_off", -8.0],
+		[c1 + lead + TAP_AT - 0.03, "comlink_off", -8.0],
 		[c2 + 0.84, "gear_click", -9.0], [c2 + 1.74, "gear_click", -9.0],
 		[c3 + 0.6, "gear_click", -5.0],
 		[c_end + E_DIVE, "laat_pass", -5.0]]
@@ -1521,10 +1612,11 @@ static func drop(opts: Dictionary) -> CineShot:
 		for i in CineWeather.STRIKES.size():
 			s.sounds.append([float(CineWeather.STRIKES[i][0]) + CineWeather.THUNDER_AFTER, "thunder",
 				float(CineWeather.THUNDER_DB[i % CineWeather.THUNDER_DB.size()])])
+	s.sounds = s.sounds.filter(func(cue): return float(cue[0]) >= skip)
 	for cue in s.sounds:
-		cue[0] = float(cue[0]) / PACE
+		cue[0] = (float(cue[0]) - skip) / PACE
 	s.step(func(real: float, _dt: float):
-		var t := real * PACE
+		var t := real * PACE + skip
 		clouds.frame(t * SPEED)
 		var go := CineKit.ramp(t, c_end + E_GREEN, c_end + E_GREEN + 0.2)
 		set_lamp(ship, go)
@@ -1548,8 +1640,8 @@ static func drop(opts: Dictionary) -> CineShot:
 		elif t < l_end:
 			# L: lock and load, in four close-ups.
 			set_cloud(s, sky_mat, 0.04)
-			s.white = 0.0
-			_lock_and_load(s, ship, kit, t - a_end, t)
+			s.white = 1.0 - CineKit.ramp(t - skip, 0.0, 0.6) if from_tap else 0.0
+			_lock_and_load(s, ship, kit, t - a_end, t, cuts, lead, says != "", from_tap)
 		elif t < c_end:
 			# C: in the bay with them, from the back, moving up it towards the officer.
 			ride(ship, t)
@@ -1584,6 +1676,19 @@ static func drop(opts: Dictionary) -> CineShot:
 			set_cloud(s, sky_mat, 0.04 + CineKit.ramp(u, 0.3, 0.95) * 0.9)
 			s.white = CineKit.ramp(u, 0.6, 0.98)
 			s.shake = lerpf(0.07, 0.1, pull)
+		# The others of the flight, each a little behind her in what she
+		# does and in air of its own.
+		for k in wing.size():
+			var w: Node3D = wing[k]
+			var mine := t + WING_OWN * float(k + 1)
+			var slot: Vector3 = WING_A[k] if t < a_end else (WING_C[k] if t < c_end else
+				(WING_E[k] as Vector3).lerp(WING_OVER[k], TrooperRig.ease(t - c_end, float(E_PULL[0]) - 0.6, float(E_PULL[1]))))
+			var uk := clampf((t - c_end - E_DIVE) / (end - c_end - E_DIVE) - WING_LATE * float(k + 1), 0.0, 1.0)
+			ride(w, mine, slot + Vector3(10.0 * uk * uk, -30.0 * uk * uk, -150.0 * uk * uk - 12.0 * uk),
+				-24.0 * TrooperRig.ease(uk, 0.0, 0.7), -9.0 * TrooperRig.ease(uk, 0.1, 0.8))
+			_bay_life(w, mine, t - (c_end + E_GREEN) if t >= c_end else -1000.0)
+			set_lamp(w, go)
+			CineWeather.lights_frame(w, mine)
 		# Her running lights, and last the weather (its lightning goes on
 		# top of the light the shot has just set).
 		CineWeather.lights_frame(ship, t)

@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.110.2 (Dec 23): A gunship for every detachment, "Got that, lads?", a taller hangar
+Casper: "if i bring two dets I want two LAAT's to appear, dont need the close ups of locking and loading for both of them, just one, but id like to see the other LAAT's flying", and for the next team of a base raid: "a cutscene when we switch over to the next team doing their job of them closing the commlink like they do in the LAAT, and then the rest of that scene playing from there. But just start that scene from the commlink instead to make it seem like they heard everything, if you wanted include some overhead text saying 'Got that lads?' or something".
+- **The flight has as many gunships as there are detachments still to land** (up to four in sight). They come out of the cloud behind yours, show through her open doors from inside the bay, sit past the men when the camera looks in at them, line up over her roof as it pulls back, and peel off after her into the dive, each in air of its own. The lock and load close-ups stay in yours.
+- **The ride of a raid's second and third detachment starts at the comlink.** The picture clears from the cloud onto the leader's forearm with the set lit, the last team's word comes in over it in a box of its own ("on the comm"), he taps it off, looks up at his men and says his line over his head, typed and hummed like a line in a fight. Then the rifle check, the strap and the rest of the ride as before. The first detachment's ride is the whole one.
+- The words are the raid's own (`Operation`, per job and how it went). With the last team's leader down, nothing comes in over the set.
+- The ride's line counts everyone: "3 GUNSHIPS INBOUND // 21 ABOARD".
+- **The Mixoo-1's hangar is 12 m high inside with a 10.5 m mouth** (it was 9 and 7.4), for the attack shuttle, which stands 9.8 m with her wings folded. The big lamps are stronger so the deck is as bright as it was.
+- For other code: a shot can say lines (`CineShot.says`, drawn by `CineSay`); `LaatLoader.handover` and `CineLaat.drop()`'s "handover" have the list of what a ride can be told.
+
 ## v0.110.1 (Dec 23): Metal plates in the base's yard
 - The yard and the landing pad have the same floor plates as the buildings now. They came out as white speckled stone, worst on Christophsis and Cato Neimoidia.
 
