@@ -79,6 +79,9 @@ const SPEAKERS := {
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
+	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
+	"book_left": ["minks", "rook"],
+	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
 	"armour_open": ["rook", "minks"],   # a regiment you've met: its armour is in the lockers (regiments.gd)
 }
 
@@ -438,7 +441,7 @@ const LINES := {
 	},
 	"kamino_aboard": {
 		"minks": ["{n} new troopers from Kamino are aboard the {ship}. Welcome to Dawnbreaker Company, lads.",
-			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Blue paint still wet."],
+			"The {ship} has {n} fresh troopers from Kamino aboard, sir. Paint still wet."],
 		"hunker": ["{n} shinies aboard the {ship}, sir! They keep asking if the food's always like this. I haven't told them."],
 		"*": ["The {ship} picked up {n} troopers at Kamino."],
 	},
@@ -504,6 +507,32 @@ const KIT_LINES := {
 		"minks": ["{name} has made {rank}, sir. He's been issued {gear}. Proud of him."],
 		"*": ["{name} was issued {gear} with his promotion to {rank}."],
 	},
+	"class_open": {
+		"vale": ["Sir, I have read \"{book}\" twice. Class unlocked: {cls}. {what}",
+			"\"{book}\" is read, indexed and filed, sir. We can train clones as {cls} now. {what}"],
+		"minks": ["Vale's finished with \"{book}\", sir. Class unlocked: {cls}. {what}"],
+		"*": ["Class unlocked: {cls}. {what}"],
+	},
+	"trained": {
+		"hunker": ["{men} can fly, sir! Landing was included. Training done: {cls}."],
+		"pike": ["{men} {have} finished with me, sir. Steady hands. Training done: {cls}."],
+		"finch": ["{men} spotted me first, sir. Twice! Training done: {cls}."],
+		"sully": ["{men}. Good at waiting. Training done: {cls}."],
+		"starrs": ["{men} {are} on the net, sir, loud and clear. Training done: {cls}."],
+		"vale": ["{men} passed, sir. I set an exam. It had an appendix. Training done: {cls}."],
+		"torque": ["All ten fingers still there, sir. Training done: {men}, {cls}."],
+		"crowe": ["{men} stood behind it, sir. That's the whole course. Training done: {cls}."],
+		"tessek": ["{men} went out and came back, sir. That's a pass. Training done: {cls}."],
+		"looker": ["{men} can corner like me now, Commander. Almost. Training done: {cls}."],
+		"rook": ["{men}. Training done: {cls}. My squad would have approved."],
+		"uro": ["You didn't hear {men} come in, sir. That's the idea. Training done: {cls}."],
+		"*": ["Training done, sir. {men}: {cls}."],
+	},
+	"book_left": {
+		"minks": ["We cleared out {name}'s locker, sir. His handbook was in it: \"{book}\". I think he'd want the research table to have it."],
+		"rook": ["{name} left a book in his locker. \"{book}\". Use it, sir. That's what it's for."],
+		"*": ["{name} left a handbook in his locker: \"{book}\"."],
+	},
 	"armour_open": {
 		"rook": ["The {reg} sent a crate over. Their armour. It's in the lockers if you want men in it."],
 		"minks": ["The {reg} have sent us some of their armour, sir. It's in the lockers."],
@@ -534,7 +563,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {
@@ -544,6 +573,7 @@ const MANY := {
 	"delivered": "{n} new clones came in through the docks while you were away, sir. All logged.",
 	"arrived": "{n} of our ships reached their destinations while you were away, sir.",
 	"healed": "{n} of the lads got patched up while you were gone. Back on their feet.",
+	"trained": "{n} lots of training finished while you were away, sir. They're in the lockers.",
 	"massing": "The droids massed for an attack {n} times while you were gone. It's all in the intel log.",
 	"captured": "We took {n} worlds while you were away, sir. Good work all round.",
 	"lost": "We lost {n} worlds while you were away, sir. I'm sorry.",

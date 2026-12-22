@@ -5,6 +5,9 @@ extends Control
 ## (the workshop and the fleet stores went in v0.64).
 ## Vale stands on the left like Rook does in the Armoury: tips, and a proper
 ## talk if you click him. Right-click anything and he explains it.
+##
+## The Classes tab (v0.86) is where the crew's handbooks go: hand one in, Vale
+## reads it, and the class and its armour are unlocked (handbooks.gd).
 
 signal talk_requested(id: String)
 
@@ -17,6 +20,7 @@ const TIPS := [
 	"A finished project counts for the whole fleet, sir. Open any ship's screen and the new level is there to buy.",
 	"One weapon, one defence, one special on every ship. Decide what she's for, sir. Then write it down. I have a form.",
 	"Research Stations on your worlds speed me up by a quarter each. One working station opens the level 2 projects. Two open level 3.",
+	"The crew's own handbooks go in the Classes tab, sir. I read one at a time, and it doesn't hold up the ship projects.",
 	"The dark markets sell plans as well as gear, sir. No research, no paperwork. I disapprove. It does save time.",
 ]
 ## A picture for the projects that give a fleet-wide bonus instead of a module.
@@ -242,6 +246,9 @@ func open(project := "") -> void:
 	if Research.NODES.has(project):
 		_branch = Research.NODES[project].branch
 		_node_pick = project
+	elif first and Handbooks.studying() == "" and not Handbooks.held().is_empty():
+		_branch = "classes"   # (you've got a book for him)
+		_book_pick = Handbooks.held()[0]
 	_rebuild()
 	if first:
 		say(TIPS[_tip % TIPS.size()])
@@ -318,6 +325,11 @@ func _bar(col: Color) -> Control:
 # ---------------------------------------------------------------- research
 
 func _research_page() -> void:
+	if _branch == "classes":
+		_study_strip()
+		_branch_tabs()
+		_classes_page()
+		return
 	var lab = Game.lab
 	# What Vale is working on right now.
 	var strip := _panel()
@@ -357,21 +369,7 @@ func _research_page() -> void:
 		shelve.set_meta("help", "Drop this project. Half of what it cost comes back.")
 		srow.add_child(shelve)
 
-	# Branches.
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 18)
-	_body.add_child(tabs)
-	for bid in Research.BRANCH_ORDER:
-		var ids: Array = Research.branch_nodes(bid)
-		var done: int = ids.filter(func(x): return lab.is_done(x)).size()
-		var tb := UITheme.button("%s  %d/%d" % [Research.BRANCHES[bid].name, done, ids.size()], func():
-			_branch = bid
-			_node_pick = ""
-			_rebuild())
-		tb.flat = true
-		tb.set_meta("help", Research.BRANCHES[bid].about)
-		UITheme.tab_style(tb, bid == _branch)
-		tabs.add_child(tb)
+	_branch_tabs()
 
 	# The tree: levels left to right, lines for what needs what. A branch with
 	# no level 1 projects starts at level 2.
@@ -435,6 +433,34 @@ func _research_page() -> void:
 		dcol.add_child(UITheme.label("Click a project to see what it gives and what it costs. Green: researched. Gold: in progress. Grey: something is still missing.", 13, UITheme.MUTED, true))
 		return
 	_node_detail(dcol, _node_pick)
+
+
+func _branch_tabs() -> void:
+	var lab = Game.lab
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 18)
+	_body.add_child(tabs)
+	for bid in Research.BRANCH_ORDER:
+		var ids: Array = Research.branch_nodes(bid)
+		var done: int = ids.filter(func(x): return lab.is_done(x)).size()
+		var tb := UITheme.button("%s  %d/%d" % [Research.BRANCHES[bid].name, done, ids.size()], func():
+			_branch = bid
+			_node_pick = ""
+			_rebuild())
+		tb.flat = true
+		tb.set_meta("help", Research.BRANCHES[bid].about)
+		UITheme.tab_style(tb, bid == _branch)
+		tabs.add_child(tb)
+	var open: int = Handbooks.ORDER.filter(func(b): return Handbooks.done(b)).size()
+	var cb := UITheme.button("Classes  %d/%d" % [open, Handbooks.ORDER.size()], func():
+		_branch = "classes"
+		_rebuild())
+	cb.flat = true
+	cb.set_meta("help", "The crew's handbooks. Hand one in, Vale reads it, and you unlock the class and its armour.")
+	UITheme.tab_style(cb, _branch == "classes")
+	if _branch != "classes" and Handbooks.studying() == "" and not Handbooks.held().is_empty():
+		cb.add_theme_color_override("font_color", UITheme.GOLD)   # (a book to hand in)
+	tabs.add_child(cb)
 
 
 func _or(text: String, fallback: String) -> String:
@@ -512,3 +538,157 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	row.add_child(go)
 	if why != "":
 		col.add_child(UITheme.label(why, 12, UITheme.ACCENT, true))
+
+
+# ---------------------------------------------------------------- classes
+
+const BOOK_CARD := Vector2(212, 96)
+var _book_pick := ""
+
+
+## What he's reading.
+func _study_strip() -> void:
+	var strip := _panel()
+	_body.add_child(strip)
+	var id := Handbooks.studying()
+	if id == "":
+		var held := Handbooks.held()
+		strip.add_child(UITheme.label("Ask the crew about what they do. Some of them have a handbook to lend you, and Vale learns the class from it." if held.is_empty()
+			else ("You have a handbook. Hand it in below." if held.size() == 1 else "You have %d handbooks. Hand one in below." % held.size()),
+			14, UITheme.MUTED if held.is_empty() else UITheme.GOLD, true))
+		return
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	strip.add_child(col)
+	var top := HBoxContainer.new()
+	col.add_child(top)
+	var nm := UITheme.label("Vale is reading  ·  %s" % String(Handbooks.BOOKS[id].title), 15, UITheme.GOLD)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(nm)
+	var left := UITheme.label("", 14, UITheme.TEXT)
+	top.add_child(left)
+	var bar := _bar(UITheme.GOLD)
+	col.add_child(bar)
+	var tick := func():
+		if is_instance_valid(bar):
+			bar.set_meta("frac", Handbooks.study_frac())
+			bar.queue_redraw()
+			left.text = "%s left" % GS.duration_text(Handbooks.study_left())
+	tick.call()
+	_live.append(tick)
+
+
+func _classes_page() -> void:
+	if _book_pick == "":
+		var held := Handbooks.held()
+		_book_pick = Handbooks.studying() if Handbooks.studying() != "" else (String(held[0]) if not held.is_empty() else String(Handbooks.ORDER[0]))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(grid)
+	for id in Handbooks.ORDER:
+		grid.add_child(_book_card(id))
+	_book_detail(_book_pick)
+
+
+## [short line, colour] for a book's card.
+func _book_state(id: String) -> Array:
+	var b: Dictionary = Handbooks.BOOKS[id]
+	if Handbooks.done(id):
+		return ["Unlocked", UITheme.GREEN]
+	if Handbooks.studying() == id:
+		return ["Vale is reading it", UITheme.GOLD]
+	if Handbooks.holding(id):
+		return ["Ready to hand in", UITheme.GOLD]
+	if not Cast.known(b.who):
+		return ["Somebody aboard can teach it", UITheme.MUTED]
+	return [("Ask %s" if Handbooks.ready(id) else "%s isn't ready") % Cast.short_of(b.who), UITheme.TEXT if Handbooks.ready(id) else UITheme.MUTED]
+
+
+func _book_card(id: String) -> Button:
+	var card := Button.new()
+	card.custom_minimum_size = BOOK_CARD
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		card.add_theme_stylebox_override(st, UITheme.hot_box(UITheme.AMBER_DEEP, 8) if id == _book_pick else (UITheme.btn_box(8) if st == "normal" else UITheme.hover_box(8)))
+	card.pressed.connect(func():
+		_book_pick = id
+		_rebuild())
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	UITheme.fill(row)
+	for side in ["left", "top", "right", "bottom"]:
+		row.set("offset_" + side, 9.0 if side in ["left", "top"] else -9.0)
+	card.add_child(row)
+	var have := Handbooks.holding(id) or Handbooks.studying() == id or Handbooks.done(id)
+	row.add_child(BookCover.make(id, have, Vector2(55, 78)))
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	row.add_child(col)
+	var nm := UITheme.label(Handbooks.names(id), 17, UITheme.TEXT, true)
+	var st := _book_state(id)
+	var sub := UITheme.label(String(st[0]), 13, st[1], true)
+	for l in [nm, sub]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(l)
+	return card
+
+
+func _book_detail(id: String) -> void:
+	var b: Dictionary = Handbooks.BOOKS[id]
+	var have := Handbooks.holding(id) or Handbooks.studying() == id or Handbooks.done(id)
+	var det := _panel(12)
+	det.custom_minimum_size.y = 146
+	_body.add_child(det)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	det.add_child(row)
+	row.add_child(BookCover.make(id, have, Vector2(85, 120)))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 4)
+	row.add_child(col)
+	col.add_child(UITheme.label(String(b.title) if have else Handbooks.names(id), 19, UITheme.TEXT))
+	if have:
+		col.add_child(UITheme.label("From %s. %s" % [Cast.short_of(b.who), b.about], 13, UITheme.MUTED, true))
+	var gives := []
+	for c in b.opens:
+		var what := "%s: %s" % [Classes.info(c).name, Classes.info(c).about]
+		var util: Dictionary = Abilities.info(String(Abilities.FOR_CLASS.get(c, "")))
+		if not util.is_empty():
+			what += " In battle: %s." % util.name
+		gives.append(what)
+	var wear := Handbooks.armour_words(id)
+	if wear != "":
+		gives.append("Armour: %s%s." % [wear, {"medic": "", "commando": ", and the plain ones"}.get(id, ", and the plain one")])
+	if Handbooks.PICKED_MEN.has(id):
+		gives.append("For Sergeants and up.")
+	for g in gives:
+		col.add_child(UITheme.label(g, 13, UITheme.BLUE, true))
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(fill)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 14)
+	col.add_child(foot)
+	if Handbooks.done(id):
+		foot.add_child(UITheme.label("✔ Unlocked", 14, UITheme.GREEN))
+		return
+	var why := Handbooks.problem(id)
+	var say_it := UITheme.label(why if why != "" else "Takes Vale %s. It doesn't hold up the ship projects." % GS.duration_text(Handbooks.study_seconds(id)), 14, UITheme.TEXT, true)
+	say_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(say_it)
+	if Handbooks.holding(id):
+		var go := UITheme.button("Hand it in", func():
+			var no := Handbooks.hand_in(id)
+			Sfx.play("ui_confirm" if no == "" else "ui_click")
+			say(no if no != "" else String(b.vale)))
+		go.disabled = why != ""
+		foot.add_child(go)

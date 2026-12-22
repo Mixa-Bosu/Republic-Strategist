@@ -235,7 +235,10 @@ func relief_pool(a: Dictionary, sq: Dictionary) -> Array:
 ## The [C]s of the hub who come along on this mission (Cast.ALONG): under your
 ## orders, but not off any of your ships.
 func _guests(fight: String) -> Array:
-	return Cast.along(fight).map(func(t): return {"t": t, "army": -3})
+	var men := Cast.along(fight)
+	if men.any(func(t): return t.cast == "uro"):
+		Game.flags["uro_along"] = true   # (you've fought beside him: Handbooks)
+	return men.map(func(t): return {"t": t, "army": -3})
 
 
 ## Who rides the gunship down (v0.46): the troopers of a pool that _deploy

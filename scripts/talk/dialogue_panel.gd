@@ -7,6 +7,7 @@ extends Control
 ## directly, Esc leaves. Clicking works too.
 
 signal closed
+signal book_taken(id: String)   # one of the crew gave you his handbook (Handbooks)
 signal office_requested   # Chime: "Let's see the holonet office."
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
@@ -136,8 +137,9 @@ func open(char_id: String, where := "") -> void:
 	var plot: Dictionary = Game.next_plot(char_id)
 	if Game.cast_dead(char_id):
 		return
+	var idle := false   # an ordinary talk: room to ask him about his handbook
 	if Greetings.pending(char_id) and not story_due:
-		_talk = Greetings.talk(char_id)    # your first word with him (v0.53)
+		_talk = Handbooks.weave(Greetings.talk(char_id), char_id)    # your first word with him (v0.53)
 	elif Prologue.urgent(char_id):
 		_talk = Prologue.talk(char_id)     # the first mission on Anaxes
 	elif ChipStory.urgent(char_id):
@@ -160,12 +162,17 @@ func open(char_id: String, where := "") -> void:
 		_talk = {"id": "mourn_" + Game.unmourned(), "title": "One of ours", "nodes": Talks.memorial(String(gone.name), String(gone.short))}
 	elif not plot.is_empty():
 		_talk = plot
+		idle = true
 	elif char_id == "minks" and Game.has_new_talk("minks"):
 		_talk = {"id": "checkin", "title": "Checking in", "nodes": Talks.CHECKIN.nodes}
 	elif where != "" and Talks.WORK.has(char_id):
 		_talk = _work_talk(where)
+		idle = true
 	else:
 		_talk = _small_talk()
+		idle = true
+	if idle:
+		_talk = Handbooks.weave(_talk, char_id)
 	_refresh_plate()
 	visible = true
 	move_to_front()
@@ -473,7 +480,10 @@ func _choose(i: int) -> void:
 		if what == "talk":
 			open(_id)
 			return
-		if what.begins_with("pro_"):
+		if what.begins_with("book_"):
+			Handbooks.take(what.trim_prefix("book_"))
+			book_taken.emit(what.trim_prefix("book_"))
+		elif what.begins_with("pro_"):
 			Prologue.act(what)
 		elif what.begins_with("chip_"):
 			ChipStory.act(what)
@@ -538,7 +548,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_advance()
 		KEY_ESCAPE:
 			close()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 			var i: int = event.keycode - KEY_1
 			if i < _opts.size():
 				_pick = i

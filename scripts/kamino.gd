@@ -13,8 +13,9 @@ extends RefCounted
 ## 2. Online: the Kamino page in his holonet office orders clones, supplies
 ##    each. They're ready on Kamino READY_HOURS later.
 ## 3. Any ship of yours at Kamino takes aboard as many as she has room for.
-##    Each one gets a random class (CLASS_ODDS), a nickname and a CT number,
-##    and wears the 77th's armour: they were ordered for Dawnbreaker.
+##    Each gets a nickname and a CT number, and wears the 77th's armour: they
+##    were ordered for Dawnbreaker. They're all infantry (Casper, Dec 22: he
+##    picked "All infantry, train aboard"): the crew trains them (Training).
 ## Tracker campaigns don't use it: their clones are your real ones, through
 ## the docks. State lives in Game.kamino (saved).
 
@@ -27,9 +28,6 @@ const MAX_ORDER := 6
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
 const OFFER_TURNS := 72           # ...or after 12 hours of war (10-minute war steps)
-## A fresh clone's class, by weight.
-const CLASS_ODDS := {"infantry": 34, "medic": 12, "spotter": 12, "sniper": 12, "mp": 10,
-	"signaller": 6, "recon": 4, "ordnance": 4, "riot": 3, "pilot": 3}
 const NICKNAMES := ["Brick", "Tally", "Flint", "Echo", "Rivet", "Patch", "Sparks", "Lucky", "Dice", "Ridge",
 	"Mosk", "Kestrel", "Bolt", "Grit", "Static", "Tumble", "Quill", "Dex", "Hatch", "Rumble",
 	"Vane", "Cinder", "Pebble", "Notch", "Drift", "Scrap", "Haze", "Comet", "Knuckles", "Sprocket",
@@ -122,22 +120,20 @@ static func _pick_up() -> void:
 			continue
 		s.drafts = int(s.get("drafts", 0)) + 1
 		var squad := {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
-		var kinds := []
+		a.squads.append(squad)   # (first, so no two of them get the same name)
 		for i in n:
-			var t := fresh_clone()
-			squad.troopers.append(t)
-			kinds.append(Classes.info(String(t.cls)).name)
+			squad.troopers.append(fresh_clone())
 		Game._tag(squad)
-		a.squads.append(squad)
 		s.waiting = waiting() - n
-		Game._report("%s took %d fresh troopers aboard at Kamino: %s." % [a.name, n, ", ".join(kinds)],
+		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
+		Game._report("%s took %d fresh trooper%s aboard at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " The crew can train them in the lockers." if Training.any_open() else ""],
 			"kamino_aboard", {"n": n, "ship": a.name, "planet": "Kamino"})
 		Game.changed.emit()
 	if waiting() > 0 and not Game.armies_at(WORLD, Game.REPUBLIC).filter(func(a): return a.get("ship", "") != "" and not Game.in_transit(a)).is_empty():
 		pass   # (full ships: the rest wait for the next one)
 
 
-## A new trooper off the Kamino line, with a random class.
+## A new trooper off the Kamino line. Infantry, until somebody trains him.
 static func fresh_clone() -> Dictionary:
 	var used_names := {}
 	for a in Game.armies:
@@ -149,19 +145,7 @@ static func fresh_clone() -> Dictionary:
 	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
 	var num := "CT-%04d" % (1000 + randi() % 9000)
 	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num
-	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": _random_class(), "reg": "77", "kamino": true}
-
-
-static func _random_class() -> String:
-	var total := 0
-	for k in CLASS_ODDS:
-		total += int(CLASS_ODDS[k])
-	var r := randi() % total
-	for k in CLASS_ODDS:
-		r -= int(CLASS_ODDS[k])
-		if r < 0:
-			return k
-	return "infantry"
+	return {"name": nick, "num": num, "rank": "private", "role": "", "cls": "infantry", "reg": "77", "kamino": true}
 
 
 # ================================================================ actions

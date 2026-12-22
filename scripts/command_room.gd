@@ -2186,7 +2186,7 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
 	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
 	if not why.is_empty():
-		tag.sub = {"research": "Can start a project"}.get(why.id, "Wants a word")
+		tag.sub = {"research": "Can start a project", "book": "Can read a handbook"}.get(why.id, "Wants a word")
 		tag.amber = true
 	elif hot and Game.has_new_talk(id):
 		tag.sub = "Has something to say"

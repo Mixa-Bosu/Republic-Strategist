@@ -210,6 +210,8 @@ func open(which := "") -> void:
 	show()
 	move_to_front()
 	_units = {}
+	if mode != "ships" and Training.any_open():
+		Game.kamino.erase("fresh")   # (you've seen the new men: HubAlerts)
 	if Game.tracker_path != "":
 		var r := ArmyImport.load_troopers(Game.tracker_path)
 		if r.ok:
@@ -482,6 +484,8 @@ func _name_row(e: Dictionary) -> Button:
 	elif Classes.unspent(t) > 0:
 		sub = "Ready for a perk"
 		tone = UITheme.GOLD
+	elif Training.learning(t) != "":
+		sub = "Training as %s" % TrooperPanel._plain(Training.learning(t))
 	var sl := UITheme.label(sub, 14, tone)
 	sl.clip_text = true
 	sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -504,7 +508,8 @@ func _rebuild_classes() -> void:
 	for id in Classes.ORDER:
 		var ci := Classes.info(id)
 		var has_tree := Classes.is_ready(id)
-		var b := UITheme.button(String(ci.name) + ("" if has_tree else "  ·  soon"), func():
+		var open := Handbooks.known(id)
+		var b := UITheme.button(String(ci.name) + ("" if has_tree or not open else "  ·  soon"), func():
 			_cls_pick = id
 			say(_class_line(id), "arc")
 			_rebuild())
@@ -512,8 +517,13 @@ func _rebuild_classes() -> void:
 		if id == _cls_pick:
 			b.add_theme_stylebox_override("normal", UITheme.hot_box(UITheme.AMBER_DEEP, 8))
 			b.add_theme_color_override("font_color", UITheme.GOLD)
-		elif not has_tree:
+		elif not has_tree or not open:
 			b.add_theme_color_override("font_color", UITheme.MUTED)
+		if not open:
+			b.icon = UITheme.line_tex("lock")   # (no handbook yet: Handbooks)
+			b.expand_icon = false
+			b.add_theme_constant_override("icon_max_width", 13)
+			b.add_theme_constant_override("h_separation", 6)
 		b.set_meta("help", String(ci.about) + ("" if has_tree else "\nPerk tree coming in a later update."))
 		chips.add_child(b)
 	var ci := Classes.info(_cls_pick)
@@ -527,15 +537,32 @@ func _rebuild_classes() -> void:
 	nm.add_theme_font_override("font", UITheme.kfont())
 	col.add_child(nm)
 	col.add_child(UITheme.label(String(ci.about), 15, UITheme.TEXT, true))
+	if not Handbooks.known(_cls_pick):
+		var lock := HBoxContainer.new()
+		lock.add_theme_constant_override("separation", 6)
+		lock.add_child(UITheme.line_icon("lock", 15, UITheme.MUTED))
+		var how := UITheme.label("Locked. " + Handbooks.hint(_cls_pick), 14, UITheme.MUTED, true)
+		how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lock.add_child(how)
+		col.add_child(lock)
 	if Classes.is_ready(_cls_pick):
 		col.add_child(UITheme.label("One perk per rank: lance corporal ▸ corporal ▸ sergeant. Unlock them in order from a clone's panel.", 12, UITheme.MUTED, true))
 	col.add_child(PerkTree.make(_cls_pick, {}, true))
+	# Who's learning it.
+	var pupils := _troopers().filter(func(e): return Training.learning(e.t) == _cls_pick)
+	if not pupils.is_empty():
+		col.add_child(UITheme.label("In training: %s." % ", ".join(pupils.map(func(e): return "%s (%s)" % [e.t.name, Training.left_words(e.t)])), 14, UITheme.TEXT, true))
 	# Who's in it.
 	var mine := _troopers().filter(func(e): return Classes.of(e.t) == _cls_pick)
 	_list.add_child(_header("Your clones in this class", "%d" % mine.size(), 0,
 		"Clones in this class. A star means he has a perk to pick."))
 	if mine.is_empty():
-		_list.add_child(UITheme.label("None yet. Give clones this role in your tracker%s." % (", or pick it in a clone's panel" if Classes.is_ready(_cls_pick) else ""), 14, UITheme.MUTED, true))
+		var how_to := "None yet."
+		if Handbooks.known(_cls_pick):
+			how_to += " Train one: pick a trooper and open his Perks tab."
+		if Game.json_led:
+			how_to += " Clones with this role in your tracker show up here too."
+		_list.add_child(UITheme.label(how_to, 14, UITheme.MUTED, true))
 		return
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 10)

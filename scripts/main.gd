@@ -250,6 +250,9 @@ func _ready() -> void:
 		dialogue.say_trooper(t, lines, "medbay"))
 	office.talk_requested.connect(func(id): talk_to(id))
 	dialogue.office_requested.connect(func(): office.open())
+	dialogue.book_taken.connect(func(id):
+		Sfx.play("ui_click")
+		room.toast("%s's handbook. Take it to the research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
 	dialogue.line_said.connect(room.crew_says)
 	dialogue.where_is = room.where_is
 	story_view.talk_requested.connect(talk_to)

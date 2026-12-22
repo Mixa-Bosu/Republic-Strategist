@@ -314,7 +314,8 @@ static func company_setting(t: Dictionary) -> String:
 
 
 ## His kit: the one picked in the Armoury, else from his class and regiment.
-## Armour from a regiment you haven't met becomes the 77th's (Regiments).
+## Armour from a regiment you haven't met becomes the 77th's (Regiments), and
+## a class kit you haven't unlocked the trooper's (Handbooks).
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
 	# A story clone's old 5th Fleet / 327th pick from the Armoury gives way
@@ -325,7 +326,9 @@ static func kit_of(t: Dictionary) -> String:
 		return auto_kit(t)
 	if String(t.get("cast", "")) != "" and not Regiments.unlocked(reg_of(picked)):
 		return auto_kit(t)   # (a story clone goes back to his own)
-	return Regiments.kit(picked)
+	if String(t.get("cast", "")) != "" and not Handbooks.kit_ok(picked, t):
+		return auto_kit(t)
+	return Handbooks.kit(Regiments.kit(picked), t)
 
 
 ## Every kit: KITS plus each regiment's fill-ins (see REGS). Use this, not KITS.
@@ -400,7 +403,7 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		var paint := String(Cast.info(cast).get("paint", "")) if cast != "" else ""
 		if MEMORIAL_77.has(paint) and not painted():
 			paint = ""   # (not painted yet: the supplies haven't come in)
-		return PAINTS_77 + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
+		return _open_paints(PAINTS_77, t) + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
 	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
 	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
 		return PAINTS_5 + [[own, MARKINGS_5[own]]]
@@ -412,8 +415,13 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		"5":
 			return PAINTS_5
 		"496":
-			return PAINTS_496
+			return _open_paints(PAINTS_496, t)
 	return MARKS
+
+
+## Without the paints of a class he hasn't got (Handbooks).
+static func _open_paints(list: Array, t: Dictionary) -> Array:
+	return list.filter(func(m): return Handbooks.paint_ok(String(m[0]), t))
 
 
 ## What the kit's model has.

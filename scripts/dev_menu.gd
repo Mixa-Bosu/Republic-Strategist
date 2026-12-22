@@ -177,6 +177,13 @@ func _ready() -> void:
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
 	])
+	_section(body, "CLASSES (v0.86)", [
+		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone. Hand them in at the research table, Classes tab."],
+		["Finish reading", func(): return _books("read"), "Vale finishes the handbook he's on."],
+		["Finish training", _trained, "Everyone who is learning a class has learned it."],
+		["Unlock every class", func(): return _books("known"), "Every class and its armour, at once."],
+		["Forget them again", func(): return _books(""), "Back to infantry only, and nobody has given you a book."],
+	])
 	_section(body, "COMMS (v0.19)", [
 		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
@@ -422,6 +429,38 @@ func _meet(reg: String) -> String:
 	for r in (Bodygroups.REGS.keys() if reg == "*" else [reg]):
 		Regiments.meet(r, reg == "*")
 	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(func(r): return String(Bodygroups.REGS[r].short)))
+
+
+func _books(what: String) -> String:
+	match what:
+		"":
+			Game.handbooks = {}
+		"read":
+			if Handbooks.studying() == "":
+				return "Vale isn't reading anything."
+			Game.handbooks.study.ends = GS._now()
+			Handbooks.tick(GS._now())
+		_:
+			for id in Handbooks.ORDER:
+				if what == "got":
+					Handbooks.take(id)
+				else:
+					Handbooks.open(id, true)
+	Game.changed.emit()
+	return "Unlocked: %s." % ", ".join(Handbooks.known_list().map(func(c): return String(Classes.info(c).name)))
+
+
+func _trained() -> String:
+	var n := 0
+	for a in Game.armies:
+		for s in a.squads:
+			for t in s.troopers:
+				if t.has("learn"):
+					t.learn.ends = GS._now()
+					n += 1
+	Training.tick(GS._now())
+	Game.changed.emit()
+	return "%d done." % n
 
 
 func _lock_armour() -> String:

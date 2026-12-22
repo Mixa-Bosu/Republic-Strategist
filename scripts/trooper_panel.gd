@@ -16,6 +16,7 @@ const TABS := [["record", "Record"], ["perks", "Perks"], ["kit", "Kit"], ["notes
 var _e := {}
 var _t := {}
 var _tab := "record"
+var _teach := false   ## the list of classes he could learn is open (Perks tab)
 var _view: SubViewport
 var _cam: Camera3D
 var _rig: TrooperRig
@@ -149,6 +150,7 @@ func show_trooper(e: Dictionary, tab := "") -> void:
 	if tab != "":
 		_tab = tab
 	if not same:
+		_teach = false
 		_spin = deg_to_rad(15)
 		_in = 0.0
 		_swap_model(false)
@@ -236,7 +238,7 @@ func _kits() -> Array:
 	var all := Bodygroups.kits()
 	var out := [["", "Auto: " + String(all[Bodygroups.auto_kit(_t)].label)]]
 	for k in all:
-		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)):
+		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)) and Handbooks.kit_ok(k, _t):
 			out.append([k, String(all[k].label)])
 	return out
 
@@ -246,8 +248,9 @@ func _value_of(key: String):
 		return Bodygroups.of(_t)[key]
 	var picked := String(_t.get("body", {}).get("armour", ""))
 	# Picked before the lock, from a regiment you haven't met: he wears the
-	# 77th's version until you do (Regiments), so that's what it says.
-	if not Regiments.unlocked(Bodygroups.reg_of(picked)):
+	# 77th's version until you do (Regiments), so that's what it says. The same
+	# goes for the kit of a class you haven't unlocked (Handbooks).
+	if not Regiments.unlocked(Bodygroups.reg_of(picked)) or not Handbooks.kit_ok(picked, _t):
 		return "" if String(_t.get("cast", "")) != "" else Bodygroups.kit_of(_t)
 	return picked
 
@@ -356,9 +359,8 @@ func _fill_head() -> void:
 	top.add_child(nm)
 	if Ranks.icon(String(t.rank)) != null:
 		top.add_child(Ranks.badge(String(t.rank), 32))
-	var cls := String(Classes.info(Classes.of(t)).name)
 	var r := Ranks.info(t.rank)
-	_head.add_child(UITheme.label("%s, %s" % [String(r.n), cls.to_lower() if not cls in ["ARC", "ARF", "BARC"] else cls], 16, UITheme.MUTED))
+	_head.add_child(UITheme.label("%s, %s" % [String(r.n), _plain(Classes.of(t))], 16, UITheme.MUTED))
 	if t.has("fell"):
 		_head.add_child(UITheme.label("Killed in action at %s" % t.fell.p, 16, UITheme.ACCENT))
 	else:
@@ -495,33 +497,111 @@ func _fill_stats(rec: Dictionary) -> void:
 		row.add_child(tile)
 
 
-func _fill_perks() -> void:
-	var t := _t
-	var cls := Classes.of(t)
+## His class, and the way to another one (Training): the lesson he's on, or a
+## button that opens the list of what he knows and what the crew can teach him.
+## True while that list is open (it takes the perk tree's place).
+func _fill_class(t: Dictionary, cls: String) -> bool:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_info.add_child(row)
 	var nm := UITheme.title(String(Classes.info(cls).name), 20)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if Classes.can_pick(t):
-		# Clones without a tracker role: choose their class here.
-		var pick := func(step: int):
-			var i := Classes.READY.find(Classes.of(t))
-			t.cls = Classes.READY[wrapi(i + step, 0, Classes.READY.size())]
-			Game.queue_save()
-			refresh()
-			changed.emit()
-		var help := "Change his class. Perks belong to a class: switching keeps them for if he switches back."
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		for it in [["left", -1], ["", 0], ["right", 1]]:
-			if it[0] == "":
-				row.add_child(nm)
-				continue
-			var b := UITheme.icon_button(it[0], "", pick.bind(it[1]), 16)
-			b.set_meta("help", help)
-			row.add_child(b)
-	else:
-		row.add_child(nm)
+	row.add_child(nm)
+	if not Classes.can_pick(t):
+		return false   # (his role in the tracker)
+	var redo := func():
+		Game.queue_save()
+		refresh()
+		changed.emit()
+	if Training.learning(t) != "":
+		_teach = false
+		_lesson(t, redo)
+		return false
+	var knows := Training.ready(t).filter(func(c): return c != cls)
+	var open := Training.open_to(t)
+	var later := Training.too_junior(t)
+	if knows.is_empty() and open.is_empty() and later.is_empty():
+		_teach = false
+		_info.add_child(_locked("The crew can teach him more. Ask them for their handbooks."))
+		return false
+	var b := UITheme.button("Back" if _teach else ("Train him" if knows.is_empty() else "Change class"), func():
+		_teach = not _teach
+		_fill_tab())
+	b.set_meta("help", "Perks belong to a class: he keeps them for if he switches back.")
+	row.add_child(b)
+	if not _teach:
+		return false
+	if not knows.is_empty():
+		_info.add_child(UITheme.label("He knows these. He can switch right away.", 14, UITheme.MUTED, true))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		_info.add_child(flow)
+		for c in knows:
+			flow.add_child(_choice(String(Classes.info(c).name), false, func():
+				Training.set_class(t, c)
+				_teach = false
+				redo.call()))
+	if not open.is_empty():
+		_info.add_child(UITheme.label("The crew can teach him. He can still fight as %s while he learns." % _plain(cls), 14, UITheme.MUTED, true))
+	for c in open:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		_info.add_child(line)
+		var go := _choice(String(Classes.info(c).name), false, func():
+			Training.start(t, c)
+			_teach = false
+			Sfx.play("ui_confirm")
+			redo.call())
+		go.custom_minimum_size.x = 150
+		go.set_meta("help", String(Classes.info(c).about))
+		line.add_child(go)
+		line.add_child(UITheme.label(Training.terms(c), 14, UITheme.TEXT))
+	if not later.is_empty():
+		_info.add_child(_locked("%s: from Sergeant up." % " and ".join(later.map(func(c): return String(Classes.info(c).name)))))
+	return true
+
+
+## What he's learning, from whom, and how far he is.
+func _lesson(t: Dictionary, redo: Callable) -> void:
+	var c := Training.learning(t)
+	_info.add_child(UITheme.label("Training as %s %s" % [_plain(c), Training.with_whom(c)], 15, UITheme.TEXT, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_info.add_child(row)
+	var bar := UITheme.bar("blue", 8)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.value = Training.frac(t) * 100.0
+	row.add_child(bar)
+	row.add_child(UITheme.label(Training.left_words(t), 14, UITheme.TEXT))
+	var stop := _choice("Stop", false, func():
+		Training.stop(t)
+		redo.call())
+	stop.set_meta("help", "He stays what he is. If he starts again, he starts from the beginning.")
+	row.add_child(stop)
+
+
+func _locked(text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(UITheme.line_icon("lock", 14, UITheme.MUTED))
+	var l := UITheme.label(text, 14, UITheme.MUTED, true)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	return row
+
+
+## A class in the middle of a sentence: "medic", but "ARC".
+static func _plain(cls: String) -> String:
+	var n := String(Classes.info(cls).name)
+	return n if n == n.to_upper() else n.to_lower()
+
+
+func _fill_perks() -> void:
+	var t := _t
+	var cls := Classes.of(t)
+	if _fill_class(t, cls):
+		return
 	var n := Classes.unspent(t)
 	var note := "%d perk%s ready. Click to unlock." % [n, "" if n == 1 else "s"] if n > 0 \
 		else ("Next perk at %s" % String(Ranks.info(Classes.PERK_RANKS[Classes.owned(t).size()]).n).to_lower() if Classes.is_ready(cls) and Classes.owned(t).size() < 3 and not t.has("fell") else "")
@@ -559,7 +639,7 @@ func _fill_kit() -> void:
 	var cur := Bodygroups.of(t)
 	_cycler("Armour", "armour", _kits())
 	if Regiments.any_locked():
-		_lock_note("Meet other regiments to unlock their armour.")
+		_lock_note("Learn classes and meet regiments to unlock more.")
 	if not kit.begins_with("hc_"):
 		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.

@@ -122,6 +122,8 @@ var regiments := {}
 ## Regiments met so far, whose armour is in the lockers (scripts/regiments.gd):
 ## regiment -> the turn. Plain armour and the 77th's are never in here.
 var armour_open := {}
+## Classes unlocked through the crew's handbooks (Handbooks): got, known, study.
+var handbooks := {}
 const PROMO_FILE := "clone-army-promotions.json"
 var last_drop_day := ""      # the war's day (see day_number) of the last daily supply drop
 var generals_down := {}      # general id -> true once beaten
@@ -239,6 +241,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	promo_feed.clear()
 	regiments.clear()
 	armour_open.clear()
+	handbooks = {}
 	generals_down.clear()
 	admirals.clear()
 	admiral_grudge.clear()
@@ -2704,7 +2707,7 @@ func save_data() -> Dictionary:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "admirals": admirals,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
@@ -2829,6 +2832,7 @@ func load_data(data) -> bool:
 	promo_feed = data.get("promo_feed", [])
 	regiments = data.get("regiments", {})
 	armour_open = data.get("armour_open", {})
+	handbooks = data.get("handbooks", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	directives = data.get("directives", {})
@@ -5195,6 +5199,10 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 func _run_ships(now: float) -> bool:
 	var did := false
 	if lab.tick(now):
+		did = true
+	if Handbooks.tick(now):
+		did = true
+	if Training.tick(now):
 		did = true
 	for a in armies:
 		if a.faction != REPUBLIC:

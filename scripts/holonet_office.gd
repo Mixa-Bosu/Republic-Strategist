@@ -989,8 +989,9 @@ func _kamino_page() -> void:
 			arr.add_child(UITheme.label("Online. Kamino is listening.", 14, Color("6fd07a")))
 	if not Kamino.online():
 		return
-	var od := _section(col, "Order clones", "Each clone costs supplies. They're ready on Kamino an hour later, and each one gets a random class when he's picked up.")
-	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. A random class each: mostly infantry, some medics, spotters, snipers and more. They wear the 77th's armour." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	var od := _section(col, "Order clones", "Each clone costs supplies. They're ready on Kamino an hour later, and they all come aboard as infantry.")
+	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. They all arrive as infantry in the 77th's armour." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	od.add_child(UITheme.label("Once they're aboard, the crew can train them in any class you've unlocked: the Perks tab in the lockers." if Training.any_open() else "The crew can train them in other classes once you've unlocked some. Ask around for handbooks.", 14, UITheme.MUTED, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)

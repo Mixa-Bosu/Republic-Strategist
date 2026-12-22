@@ -36,8 +36,14 @@ static func list(room_of: Callable) -> Array:
 	if Envoy.there():
 		out.append(_one("envoy", "war", "Chime is at the requisition office", "", false, Holonet.WHO))
 	if not Prologue.active():
+		var books := Handbooks.held()
+		if not books.is_empty() and Handbooks.studying() == "":
+			out.append(_one("book", "war", "Hand in %s's handbook" % Cast.short_of(Handbooks.BOOKS[books[0]].who), "", false, "vale"))
 		if _desk_free():
 			out.append(_one("research", "war", "Vale can start a project", "", false, "vale"))
+		var fresh := Training.fresh()
+		if fresh > 0:
+			out.append(_one("train", "lockers", "%d new trooper%s to train" % [fresh, "" if fresh == 1 else "s"], "", false))
 		var n := _perks()
 		if n != "":
 			out.append(_one("perks", "lockers", n, "", false))

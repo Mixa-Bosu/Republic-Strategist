@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.86 (Dec 22): The crew's handbooks
+Casper: "I don't want it to be that you have every 77th armour from the start and meeting and researching different roles gives different armour and classes", "by talking to hunker for the first time and asking him about being a pilot he can give you the handbook he crafted up when he was in pilot school, you can give this to the research table in a classes tab and this is how you unlock a pilot class", "At the start let's have just the basic class of infantry unlocked, people with existing classes keep theirs".
+- **You start with infantry.** The other thirteen classes come from your crew. Clones who already have a class keep it, with its armour, whether you've unlocked it or not.
+- **Ask about their trade.** Talk to Hunker and there's a new thing to say: "What's it like, being a pilot?". He gives you his handbook, "How to Fly, and Mostly Land". Eleven others have one too: Cider (medic), Finch (spotter), Marker (sniper), Starrs (signaller), Vale (Military Police), Bell (ordnance), Crowe (riot control), Soi (recon and ARF), Looker (BARC), Rook (ARC) and Captain Uro (commando).
+- **ARC and commando are earned** (his pick). Rook has to have told you about the eleven men he lost, and Uro has to have fought beside you. Both classes are for Sergeants and up.
+- **Hand it in at the research table.** Vale's desk has a **Classes** tab with every book on it, each with its own cover. He reads one at a time, beside the ship projects, for nothing but time: 2 to 6 hours, less with Research Stations.
+- **Then the class and its armour are yours:** the 77th's, the plain one, and that of every regiment you've met. From the start only the trooper's armour is open.
+- **Kamino sends infantry, and the crew trains them aboard** (his pick). In the lockers, open a clone's Perks tab and press **Train him**. Whoever wrote the handbook teaches him, over 4 turns for most classes. He can still fight as infantry while he learns, and his teacher calls in when he's done. What a man has learned he knows for good: he can switch back and forth.
+- **If a man falls before you asked him,** his handbook turns up in his locker, and without a teacher your men learn from the book alone, which takes half as long again.
+- The comlink says when there's a book to hand in and when new men are waiting to be trained. The Armoury shows a padlock on locked classes and says who to ask. New page in the help: Classes and handbooks.
+- Dev menu, "CLASSES (v0.86)": get every handbook, finish reading, finish training, unlock everything, or forget it all.
+- For other code: `Handbooks.known(class)`, `known_list()`, `hint(class)` (how to get it), `kit_ok` and `paint_ok` (what a man may wear); `Training.ready(t)`, `open_to(t)`, `start(t, class)`, `learning(t)`.
+- Checked: every man asked and every book handed over, read and filed; armour lists before and after; training start to finish, saved and loaded halfway; an older save; a new campaign after a finished one.
+- Casper's eye: who teaches what (only Hunker is yours, the rest are my picks), the books' titles, and what they say.
 ## v0.85 (Dec 22): Droidekas, commando droids and tactical droids
 Casper asked for a tactical droid "and any other assets we might be missing". Three new kinds of droid, with rules of their own.
 - **Droideka.** It rolls or it fires, never both in one turn. Rolling, it is a wheel with no shield, and quick (8 tiles). Then it opens up, and its bubble stops the next 4 points of bolts, whoever fires them. Three ways through: shoot the shield down together, throw a detonator, or fire from the tile next to it, inside the bubble. An overwatch shot that catches it rolling finds no shield either, and a stun round knocks the shield out. Leave it alone for a turn and the shield is whole again. It never uses cover.
