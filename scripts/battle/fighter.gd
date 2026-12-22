@@ -1127,6 +1127,8 @@ func _dress(blend: float) -> void:
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
 		c = "pistol/kneel" if pistol else "idle_crouching"
+	elif rig is RadioRig and (rig as RadioRig).calling:
+		c = "idle_crouching"
 	elif not target.is_empty():
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif stance.kind == HIGH and clone:

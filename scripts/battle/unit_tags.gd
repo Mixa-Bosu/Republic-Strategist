@@ -18,7 +18,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if battle != null and battle.radio != null:
+		battle.radio.said += delta
 	if is_visible_in_tree():
 		queue_redraw()
 
@@ -74,6 +76,8 @@ func _draw() -> void:
 			HealthBar.paint(self, Rect2(head.x - w * 0.5, y - 9.0, w, 8.0), int(u.bubble), int(u.bubble_max), SHIELD)
 			y -= 10.0
 		var over := is_same(u, hover)
+		if battle.radio != null and battle.radio.carries(u):
+			y = _radio(Vector2(head.x, y), u, over)
 		if odds.has(u.t.uid):
 			_chip(Vector2(head.x, y - 11.0), odds[u.t.uid], on or over, 16)
 			y -= 27.0
@@ -83,6 +87,8 @@ func _draw() -> void:
 			_text(Vector2(head.x, y - 3.0), line[0], line[1], line[2])
 			y -= 18.0
 		tops[u.t.uid] = y
+	if not aiming:
+		_says()
 
 
 ## What nobody sees any more, or has only heard: said when you point at it.
@@ -160,6 +166,42 @@ func _health(at: Vector2, u: Dictionary, foe: bool) -> void:
 	if not foe and not battle.can_act(u) and battle.player_turn:
 		col = Color(col, 0.55)
 	HealthBar.paint(self, Rect2(at.x - w * 0.5, at.y - 5.0, w, 9.0), int(u.hp), most, col)
+
+
+## The droid with the radio: that it has one, how long its call still takes,
+## and what it says into it. Returns where the next line goes.
+func _radio(at: Vector2, _u: Dictionary, over: bool) -> float:
+	var r: DroidRadio = battle.radio
+	if r.on_air():
+		_chip(at - Vector2(0, 12), r.word(), false, 15, UITheme.ACCENT)
+		return at.y - 29.0
+	if not over:
+		_text(at - Vector2(0, 4), "Radio", 13, UITheme.ACCENT)
+		return at.y - 20.0
+	return at.y
+
+
+## What a droid says into its radio, letter by letter, for as long as it takes to read.
+func _says() -> void:
+	var r: DroidRadio = battle.radio
+	if r == null or r.says == "" or r.who.is_empty():
+		return
+	var t := r.said - 0.35
+	var stay := r.says.length() * 0.035 + 1.6
+	if t < 0.0 or t > stay:
+		return
+	var s := _spots(r.who)
+	if s.is_empty():
+		return
+	var text := r.says.left(int(t / 0.035) + 1)
+	var f := UITheme.font(600)
+	var w := f.get_string_size(r.says, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 24.0
+	var box := Rect2(clampf(s[0].x - w * 0.5, 8.0, maxf(8.0, size.x - w - 8.0)), maxf(8.0, s[0].y - 86.0), w, 32.0)
+	var fade := minf(1.0, (stay - t) / 0.3)
+	var sb := UITheme.box(Color(UITheme.PANEL, 0.94 * fade), Color(UITheme.ACCENT, fade), 7)
+	sb.set_border_width_all(1)
+	draw_style_box(sb, box)
+	draw_string(f, Vector2(box.position.x + 12.0, box.end.y - 10.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UITheme.TEXT, fade))
 
 
 ## One of yours on the ground: how long he has, or that he's safe.

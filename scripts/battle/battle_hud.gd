@@ -17,6 +17,7 @@ const GOOD := UITheme.GREEN
 const BAD := UITheme.ACCENT
 
 var battle: Node                  # battle.gd (untyped: the two scripts know each other)
+var _only_tags := false
 var tags: UnitTags                # what floats over the units
 var talk: KillTalk                # what they say when they put a droid down
 var squad: SquadPane
@@ -105,7 +106,19 @@ func _ready() -> void:
 ## The kill shot is the picture's: nothing over it.
 func _process(_delta: float) -> void:
 	if battle != null and battle.view != null:
-		_root.visible = not battle.view.aim.cinematic()
+		var aim: AimCam = battle.view.aim
+		_root.visible = not aim.cinematic() or aim.watching()
+		if aim.watching() != _only_tags:
+			# (A droid at its radio: only what it says stays.)
+			_only_tags = aim.watching()
+			for c: CanvasItem in _root.get_children():
+				if c == tags:
+					continue
+				if _only_tags:
+					c.set_meta("alpha", c.modulate.a)
+					c.modulate.a = 0.0
+				elif c.has_meta("alpha"):
+					c.modulate.a = float(c.get_meta("alpha"))
 	if _pane.visible:
 		tags.from = Vector2(_pane.position.x + _pane.size.x, _pane.position.y + _pane.size.y * 0.34)
 	else:

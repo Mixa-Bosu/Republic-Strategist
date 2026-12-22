@@ -416,7 +416,9 @@ func set_goals(list: Array) -> void:
 			"gun":
 				_pointer(_mid(m.rect) + Vector3(0, 4.6, 0), col, String(m.text))
 			"spot":
-				_pointer(view.cell_pos(m.cell) + Vector3(0, 3.6, 0), col, String(m.text))
+				_pointer(view.cell_pos(m.cell) + Vector3(0, 3.6 + float(m.get("up", 0.0)), 0), col, String(m.text))
+			"edge":
+				_edge(String(m.side), col, String(m.text))
 
 
 ## A landing zone: its edge drawn on the ground, corner lamps, and a thin
@@ -465,6 +467,55 @@ func _zone(r: Rect2i, col: Color, text: String) -> void:
 	var mid := _mid(r)
 	_beam(mid, col)
 	_label(mid + Vector3(0, 3.4, 0), text, col)
+
+
+## Droids are on their way in from this side: a row of arrows along it, pointing
+## onto the field.
+func _edge(side: String, col: Color, text: String) -> void:
+	var c: int = view._grid.size()
+	var r: int = view._grid[0].size()
+	var a: Vector3
+	var b: Vector3
+	var way: Vector2
+	match side:
+		"left":
+			a = view.cell_pos(Vector2i(0, 0))
+			b = view.cell_pos(Vector2i(0, r - 1))
+			way = Vector2(1, 0)
+		"top":
+			a = view.cell_pos(Vector2i(0, 0))
+			b = view.cell_pos(Vector2i(c - 1, 0))
+			way = Vector2(0, 1)
+		"bottom":
+			a = view.cell_pos(Vector2i(0, r - 1))
+			b = view.cell_pos(Vector2i(c - 1, r - 1))
+			way = Vector2(0, -1)
+		_:
+			a = view.cell_pos(Vector2i(c - 1, 0))
+			b = view.cell_pos(Vector2i(c - 1, r - 1))
+			way = Vector2(-1, 0)
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := maxi(3, int(a.distance_to(b) / 3.4))
+	var along := way.orthogonal()
+	for i in n:
+		var p := a.lerp(b, (i + 0.5) / n)
+		var tip := Vector2(p.x, p.z) + way * 0.35
+		for back: float in [0.0, 0.55]:
+			var at := tip - way * back
+			var k := 0.95 if back == 0.0 else 0.5
+			_band(im, at, at - way * 0.6 + along * 0.6, 0.2, Color(col, k))
+			_band(im, at, at - way * 0.6 - along * 0.6, 0.2, Color(col, k))
+	im.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = im
+	var mat := _flat_mat()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marks.add_child(mi)
+	_pulse.append([mat, 1.0])
+	var mid := (a + b) * 0.5
+	_label(Vector3(mid.x, view.ground_height(mid.x, mid.z) + 2.6, mid.z), text, col)
 
 
 func _flat_mat() -> StandardMaterial3D:

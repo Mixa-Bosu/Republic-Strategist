@@ -1434,7 +1434,7 @@ func _add_unit(u: Dictionary) -> void:
 	elif u.t.get("turret", false):
 		rig = TurretRig.new()
 	else:
-		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t), not u.get("unarmed", false))
+		rig = DroidRig.create(u.t.rank != "private", u.t.get("hutt", false), u.t.get("pirate", false), "radio" if u.get("kind", "") == "radio" else DroidRig.kind_for(u.t), DroidRig.variant_for(u.t, _world, _planet)) if droid else TrooperRig.create(UNIT_HEIGHT, team, TrooperRig.look_for(u.t), not u.get("unarmed", false))
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 		# Officers carry a DC-17 and move with the pistol pack (v0.53).
@@ -1568,6 +1568,69 @@ func shield_cut(u: Dictionary) -> void:
 	fx.crackle(hit_place(u), 12)
 	Sfx.play_at("droid_down", v.node, -4.0, 0.0, 1.4)
 	call_out(u, "Shield off")
+
+
+## A droid's call for help (DroidRadio): it goes down with the handset
+## ("start"), goes on ("still"), gets through, is cut off ("cut"), or somebody
+## is in its radio for good ("jam", "off"). Returns how long to watch it.
+func radio(u: Dictionary, what: String) -> float:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty() or not v.rig is RadioRig or v.get("fallen", false):
+		return 0.0
+	var rig := v.rig as RadioRig
+	var f := v.get("fighter") as Fighter
+	match what:
+		"start", "still":
+			if eyes != null:
+				eyes.reveal(u)
+			if what == "still":
+				_look_in(cell_pos(u.cell), 12.0, 2.1)
+			elif f != null and f.idle() and aim.watch(u, 3.1):
+				_follow = {}
+				_cam_target = Vector3(clampf(v.node.position.x, -_pan.x, _pan.x), 0.0, clampf(v.node.position.z, -_pan.y, _pan.y))
+			else:
+				_look_in(cell_pos(u.cell), 10.0, 2.9)
+			after(0.15 if what == "start" else 0.0, func():
+				rig.call_up(true)
+				if f != null:
+					f.settle()
+				Sfx.play_at("droid_radio_call", v.node, 0.0, 0.03)
+				grunt(u, "panic" if what == "start" else "chat", 0.0, 0.35))
+			return 3.4 if what == "start" else 2.3
+		"through":
+			_look_in(cell_pos(u.cell), 12.0, 2.3)
+			Sfx.play_at("droid_radio_answer", v.node, 2.0)
+			grunt(u, "order", 0.0, 0.7)
+			after(1.5, func():
+				rig.call_up(false)
+				if f != null:
+					f.settle())
+			return 2.5
+	rig.call_cut(what in ["jam", "off"])
+	fx.crackle(rig.pack.top(), 6, 0.35)
+	Sfx.play_at("droid_radio_cut", v.node, 0.0)
+	if what != "off":
+		grunt(u, "panic", 0.0, 0.5)
+	if f != null:
+		f.settle()
+	return 0.9
+
+
+## The camera goes in on a place for a while, low enough to see who is there,
+## and back out to how you had it.
+func _look_in(p: Vector3, near: float, seconds: float) -> void:
+	if landing() or aim.active():
+		return
+	var dist := _cam_dist if _was.is_empty() else float(_was.dist)
+	var steep := _cam_pitch
+	var low := 31.0
+	for deg in [31.0, 42.0, 54.0]:
+		low = deg
+		var a := deg_to_rad(deg)
+		if aim.clear_to(p + Vector3(sin(_cam_yaw) * cos(a), sin(a), cos(_cam_yaw) * cos(a)) * near, p + Vector3(0, 1.2, 0)):
+			break
+	look_at_place(p, near, low)
+	after(seconds, func(): look_from(dist, steep))
 
 
 ## Who moves this unit's figure (v0.61), or null for a turret.
@@ -2430,6 +2493,9 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		return
 	if push == Vector3.ZERO:
 		push = -(v.node as Node3D).global_transform.basis.z * 1.6 + Vector3(0, 0.6, 0)
+	if v.rig is RadioRig:
+		(v.rig as RadioRig).call_cut(true)
+		Sfx.play_at("droid_radio_cut", v.node, -2.0)
 	if v.rig is BladeRig:
 		(v.rig as BladeRig).drop(_fx, push, ground_height((v.node as Node3D).position.x, (v.node as Node3D).position.z))
 	# A droid comes to pieces, and the pieces stay on the field (v0.61).
@@ -2445,6 +2511,8 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 			(v.rig as DroidRig).visible = false
 			v.rig.process_mode = Node.PROCESS_MODE_DISABLED
 			v.wreck = wreck
+			if v.rig is RadioRig:
+				(v.rig as RadioRig).leave_pack(wreck.body())
 			var at := hit_place(u)
 			fx.sparks(at, push.normalized(), 22, Color(1.0, 0.75, 0.35), 1.3)
 			fx.puff(at, 4, Color(0.12, 0.12, 0.12, 0.6), 0.6, 1.0, 1.1)

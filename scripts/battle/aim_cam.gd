@@ -16,6 +16,8 @@ extends Node
 ##   duel(u, who, land, secs, killed)
 ##                          close combat (v0.99): in beside the two of them
 ##                          until it is over
+##   watch(u, secs)         in front of one droid that is up to something
+##                          (DroidRadio's call for help)
 ##   skip()                 a click or a key ends the kill shot at once
 ##   pick(screen)           the unit under the mouse while the camera is down here
 ##
@@ -66,6 +68,13 @@ const DUEL_SPOTS := [
 	[84.0, 3.4, 2.3], [-84.0, 3.4, 2.3], [84.0, 2.8, 2.7], [-84.0, 2.8, 2.7], [90.0, 2.2, 3.4], [-90.0, 2.2, 3.4],
 ]
 const DUEL_AT := Vector2(0.5, 0.46)
+## In front of one of them: [degrees round from the way he faces (+ = his left),
+## metres out, height].
+const WATCH_SPOTS := [
+	[38.0, 3.5, 1.25], [62.0, 3.5, 1.3], [15.0, 3.6, 1.3], [-20.0, 3.6, 1.3], [88.0, 3.4, 1.4], [-50.0, 3.5, 1.4],
+	[115.0, 3.4, 1.5], [-85.0, 3.4, 1.5], [150.0, 3.4, 1.6], [-125.0, 3.4, 1.6], [45.0, 3.2, 2.3], [-45.0, 3.2, 2.3],
+	[90.0, 3.0, 2.6], [-90.0, 3.0, 2.6], [170.0, 3.0, 2.6], [30.0, 2.4, 3.2], [-60.0, 2.4, 3.2],
+]
 const DUEL_IN := 0.32
 ## The kill shot's clock, in game seconds either side of the moment the droid
 ## is hit (death_at): the cut to the droid, slow motion until just after the
@@ -101,6 +110,7 @@ var _death := 0.0              # when the droid is hit, on that clock
 var _cut_done := false
 var _ends := 0.0               # a duel: when the camera goes home
 var _mortal := false           # ... and whether somebody dies of it
+var _alone := false            # one droid, not two men: watch()
 var _bare: Array = []          # ... and whose tags and rings are away until then
 var _kill_pose := {}           # where the kill shot looks from
 var _kill_drift := Vector3.ZERO
@@ -125,7 +135,12 @@ func playing() -> bool:
 
 
 func cinematic() -> bool:
-	return _state == KILL
+	return _state == KILL or watching()
+
+
+## In front of one droid that is up to something (watch)?
+func watching() -> bool:
+	return _state == DUEL and _alone
 
 
 ## A new field: forget everything.
@@ -330,6 +345,7 @@ func duel(u: Dictionary, who: Dictionary, a: Vector3, land: float, secs: float, 
 		_ends = secs
 		_mortal = killed
 		_state = DUEL
+		_alone = false
 		for one in [u, who]:
 			var v: Dictionary = view._units[one.t.uid]
 			for n in [v.label, v.ring]:
@@ -338,6 +354,57 @@ func duel(u: Dictionary, who: Dictionary, a: Vector3, land: float, secs: float, 
 					_bare.append([v, n])
 		return true
 	return false
+
+
+## In front of one droid for `secs`, near enough to see what it is doing. False
+## if there is no clear spot.
+func watch(u: Dictionary, secs: float) -> bool:
+	if _state != OFF or not kill_shots or view.landing():
+		return false
+	_grid = view._grid
+	var v: Dictionary = view._units[u.t.uid]
+	var n: Node3D = v.node
+	var front := n.global_basis.z * Vector3(1, 0, 1)
+	front = front.normalized() if front.length() > 0.05 else Vector3.BACK
+	var look := n.global_position + Vector3(0, 1.4, 0)
+	var skip_ := {u.t.uid: true}
+	# (All of it in the clear, or if there is no such spot, the middle of it.)
+	for i in WATCH_SPOTS.size() * 2:
+		var s: Array = WATCH_SPOTS[i % WATCH_SPOTS.size()]
+		var out := front.rotated(Vector3.UP, deg_to_rad(float(s[0])))
+		var pos := n.global_position + out * float(s[1]) + Vector3(0, float(s[2]), 0)
+		if not _spot_ok(pos, look, look, skip_) or not _sees(pos, look, true):
+			continue
+		var wide := out.cross(Vector3.UP) * 0.75
+		if i < WATCH_SPOTS.size() and not (_sees(pos, look + wide - Vector3(0, 0.5, 0), true) and _sees(pos, look - wide - Vector3(0, 0.5, 0), true)):
+			continue
+		_kill_drift = out.cross(Vector3.UP) * 0.3
+		if blocked(pos + _kill_drift, LENS, skip_):
+			_kill_drift = Vector3.ZERO
+		_from = _now()
+		_to = _pose(pos, look, FOV_KILL, DUEL_AT)
+		_bend = (_from.pos as Vector3).lerp(pos, 0.5) + Vector3.UP * 0.6
+		_round = {}
+		_t = 0.0
+		_dur = 0.55
+		_g = 0.0
+		_clock = 0.0
+		_death = INF                  # (nothing lands: no slow motion)
+		_ends = secs
+		_mortal = false
+		_state = DUEL
+		_alone = true
+		if is_instance_valid(v.ring) and (v.ring as Node3D).visible:
+			(v.ring as Node3D).visible = false
+			_bare.append([v, v.ring])
+		return true
+	return false
+
+
+## Can a camera there see that point over the walls?
+func clear_to(pos: Vector3, point: Vector3) -> bool:
+	_grid = view._grid
+	return not blocked(pos, LENS) and _sees(pos, point, true)
 
 
 func _duel_step(real: float) -> void:

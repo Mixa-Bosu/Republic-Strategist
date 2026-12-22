@@ -31,6 +31,7 @@ const RIGGED := {
 	"tactical": {"model": "res://assets/models/droid_tactical.glb", "anims": "res://assets/anims/droid_tactical.res", "height": 1.95, "own_paint": true, "gun": true},
 	"commando": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true, "gun": true},
 	"blade": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true},
+	"radio": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91, "gun": true},
 	"droideka": {"model": "res://assets/models/droid_droideka.glb", "anims": "res://assets/anims/droid_droideka.res", "height": 1.71, "own_paint": true},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
@@ -42,8 +43,9 @@ const PAINT := {
 	"b1_body": ["c7ae84", 0.25, 0.55], "b1_head": ["c7ae84", 0.25, 0.55], "b1_backpack": ["a8916a", 0.25, 0.6],
 	"b2_battledroid": ["6d7682", 0.45, 0.45],
 }
-## B2 bodygroups: the plain hand (the cannon arm is a variant).
-const HIDE := {"b2": ["cgi_b2_cannon"]}
+## B2 bodygroups: the plain hand (the cannon arm is a variant). A radio droid
+## has its set where a B1's backpack goes.
+const HIDE := {"b2": ["cgi_b2_cannon"], "radio": ["b1_backpack"]}
 
 static var _anim_libs := {}
 var kind := ""                 ## "b1" or "b2" when rigged
@@ -125,7 +127,16 @@ static func kind_for(t: Dictionary) -> String:
 
 
 static func create(commander: bool, hutt: bool = false, pirate: bool = false, droid_kind: String = "b1", variant: String = "") -> DroidRig:
-	var d: DroidRig = DroidekaRig.new() if droid_kind == "droideka" else (BladeRig.new() if droid_kind == "blade" else DroidRig.new())
+	var d: DroidRig
+	match droid_kind:
+		"droideka":
+			d = DroidekaRig.new()
+		"blade":
+			d = BladeRig.new()
+		"radio":
+			d = RadioRig.new()
+		_:
+			d = DroidRig.new()
 	if not d._build_rigged(droid_kind, commander, variant):
 		if not d._build_model(commander):
 			d._build(commander)

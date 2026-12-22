@@ -95,6 +95,7 @@ var rescued: Array = []              # troopers freed from a droid cell this bat
 var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var perks: BattlePerks               # what the class perks do in this fight
 var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
+var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
 var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 
@@ -334,6 +335,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	units.clear()
 	perks = BattlePerks.new(self)
 	aboard = DeckDroids.new(self)
+	radio = DroidRadio.new(self)
 	selected = {}
 	_log_lines.clear()
 	round_no = 1
@@ -375,6 +377,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_place_turrets()
 		mission.set_up()
 		sight = FieldSight.new(self)
+		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and DroidRadio.at(pid))
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -2079,6 +2082,9 @@ func _terminal_options(u: Dictionary, i: int) -> Array:
 	if sight != null:
 		out.append({"kind": "term", "i": i, "act": "cameras", "label": "Look through their cameras", "cost": 1, "ok": true,
 			"desc": "Every droid on the field shows, wherever it is, until the end of your next turn."})
+	if radio.state in ["ready", "calling"]:
+		out.append({"kind": "term", "i": i, "act": "jam", "label": "Jam their radio", "cost": 1, "ok": true,
+			"desc": "No call for help gets out for the rest of the fight."})
 	var turrets := units.filter(func(t): return t.hp > 0 and t.get("turret", false) and t.side == Game.CIS)
 	if not turrets.is_empty():
 		out.append({"kind": "term", "i": i, "act": "turret_off", "label": "Shut the turret down", "cost": 1, "ok": true,
@@ -2152,6 +2158,10 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			for d in alive(Game.CIS):
 				d.shown = round_no + 1
 			_log_msg("[color=#7dff9a]%s is in their cameras: every droid on the field shows until our next turn is over.[/color]" % who)
+		"jam":
+			props[opt.i].used = true
+			radio.jam()
+			_log_msg("[color=#7dff9a]%s jams their radio: no call for help gets out.[/color]" % who)
 		"turret_off":
 			props[opt.i].used = true
 			for tu in units:
@@ -2368,6 +2378,9 @@ func ai_act(u: Dictionary) -> float:
 func _ai_once(u: Dictionary) -> float:
 	if aboard.leads(u):
 		return await aboard.act(u)
+	var call: float = await radio.act(u)
+	if call >= 0.0:
+		return call
 	var goals := []
 	if mission != null:
 		var mt: float = await mission.act(u)
@@ -2571,6 +2584,8 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 ## stunned droids sit it out, and the marks it put on the other side fade.
 ## Returns how long it takes to show (a gunship on station).
 func _turn_start(side: String) -> float:
+	if side == Game.CIS:
+		radio.check()
 	for u in units:
 		if u.hp <= 0:
 			continue
@@ -3990,6 +4005,7 @@ func _play_then_continue(t: float) -> void:
 func _after_action() -> void:
 	if _check_end():
 		return
+	radio.check()
 	if not selected.is_empty() and not can_act(selected):
 		selected = {}
 		# Hand over to the next clone who can still act.

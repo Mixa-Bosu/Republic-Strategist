@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.103 (Dec 22): Droids that call for help
+C of Casper's three ideas ("lets work on A first, then B, then C"): "a droid radios for more unless you stop it".
+- **One B1 carries a long-range radio** on some Clear them out and Take the general missions: a set the size of its chest, with a mast that runs up and a dish on top. The landing screen says when there is one, and over its head it says "Radio".
+- **It calls for help** once the droids know where you are: down on a knee, the handset at its head, telling Command all about its clone problem. That takes two of your turns, it does nothing else meanwhile, and its signal shows you where it is, even in the dark.
+- **You stop it** by shooting it down, which ends their radio for good. Any hit, a stun round or a Blackout breaks the call off and it has to start again. A terminal can jam it.
+- **If it gets through,** two or three droids walk in at the end of your next turn. Red arrows show from which side. Once a fight at most.
+- **Not too often:** never in your first three fights, never two fights running, and about every second to fourth time otherwise, by how hard the world is held. Hold, relay, escort, cannon and rescue missions never have one, because more droids come there anyway.
+- **A camera of its own** when the call starts: right in front of the droid, with only its words on the screen. A click skips it.
+- Developer menu: "Radio droid: yes" puts one into a test battle.
+- For other code: `battle.radio` (`DroidRadio`) has the rules and its numbers at the top, `RadioRig` and `RadioPack` the droid and its set (built in code), `view.radio()` what is shown, `AimCam.watch(u, seconds)` a close look at one droid. Sounds: `tools/droid_radio_sfx.py`.
+- Checked: every way a call can end, 60 checks. 40 hard fights played by the computer with the radio and the same 40 without: 25 and 26 won. Whole fights with all their pictures on five worlds, without errors.
+- Casper's eye: whether two turns are enough to stop it, how often it turns up, and what it says.
+
 ## v0.102.1 (Dec 22): Two more dots
 - "Pte." with its dot in the new lines about unlocking fighters, too.
 
@@ -18,6 +31,7 @@ Casper, after a playthrough: "Lets make some conversations longer, if you wanted
 - For other code: a line about something in the story needs an "after" (`scripts/talk/so_far.gd`, `SoFar`), in talks, chats and kill lines alike. The kill lines are in `scripts/battle/kill_lines.gd` (one row per man, by his id in `Cast`), `KillTalk` says them.
 - Checked: every line read out at every step of the opening against what hasn't happened yet, all 76 chats, seven minutes of dinner rush with nobody in anybody's seat, eight minutes of jobs, walking, the medbay, a mission there and back, and kill lines in fights on five worlds with story clones, plain clones and another regiment's men.
 - Casper's eye: whether a line after every kill is too much (`_say` in `scripts/battle/kill_talk.gd`), and any line that doesn't sound like its man.
+
 ## v0.101 (Dec 22): Space battles: fifteen minutes at most, an empty hangar, and leaving one for the crew
 Casper's playthrough notes: "i cant esc to holotable either, it forces me back in the mission, allow this and get called back over to the table to progress the mission once done", "make it so you have to unlock the other ships, including the arc-170 ... in exchange lets make the defences in the sky a little lighter", "these space battles take too long, lets make them last a maximum of 15 minutes", and Hunker saying "use this time to talk to the guys or check out some stuff on the ship".
 - **What dragged you back.** The droids' gun platform can't run, so it was still over Anaxes after Hunker's lesson, and going for it started a second battle. When the Separatist fleet was due in the middle of that one, the game opened it again every second. Now the fleet waits until a turn after that fight is over.
@@ -159,6 +173,7 @@ Casper, after playing v0.93: "they hold the cup to sip it a bit weird, their han
 - For other code: a place for a hand in `CrewHands` can say how far the thumb is hooked round an edge, `TrooperRig.lay_hand` takes a grip below 0 for a flat hand, `CrewLife.CALM` are the ways to stand in a talk, and `LAID` in `tools/bake_walks.gd` lays baked hands with the same reach the game uses.
 - Checked: close-up pictures of every hold on men with and without a rifle, a pack and a datapad, a dinner rush, nine minutes of jobs, all 62 chats, beds, the hub before and after a mission.
 - Casper's eye: the backpack and the rifle, in motion.
+
 ## v0.95 (Dec 22): The slabs, forts and platforms get the same treatment
 "Make EVERYTHING look better!!!!", continued. The sloped slabs, barricades, big fort buildings and raised platforms wore one cloudy grey paint on every world.
 - **Weathered concrete or steel** that fits each world: sandy on the deserts, bluish on Mygeeto, mossy at the foot on Kashyyyk and Felucia, rusty plates on Mustafar.
@@ -238,6 +253,7 @@ The last step of the walking clones (Casper: "Build it as drafted"), and his not
 - **Fixed:** a man on the floor lost his head when you looked straight down at him.
 - For other code: `CrewRest` (a man in bed), `CrewMood` (what the day does to them), `Game.last_fight()`, `roles` and `when` in `CrewChats`, `info.beds` in the room dressing, `CrewWalk.abed(id)`, `TrooperRig.lies_down`.
 - Checked: twelve minutes aboard in each mood, a wounded man from the fight to his bed and out of it again, every chat with every answer, the dinner rush, the jobs, both lifts, a mission and back, and the hub test.
+
 ## v0.92 (Dec 22): Perks, Casper's notes
 Casper: "Medic and spotter are a tad broken", Forward Observer "1 or 2 hits could be better", Range Finder "seems a bit crazy", "Signallers direct line feels a bit too similar to spotters", "Pilot maybe make the strafing runs a bit weak". And on changing a perk later: "Credits and they go down a rank".
 - **Medic, Not on My Watch:** only the first clone to go down in a battle is stable at once. Everybody else bleeds as usual. Deep Pouches is one more medkit, not two.
@@ -353,6 +369,7 @@ Casper: "I don't want it to be that you have every 77th armour from the start an
 - For other code: `Handbooks.known(class)`, `known_list()`, `hint(class)` (how to get it), `kit_ok` and `paint_ok` (what a man may wear); `Training.ready(t)`, `open_to(t)`, `start(t, class)`, `learning(t)`.
 - Checked: every man asked and every book handed over, read and filed; armour lists before and after; training start to finish, saved and loaded halfway; an older save; a new campaign after a finished one.
 - Casper's eye: who teaches what (only Hunker is yours, the rest are my picks), the books' titles, and what they say.
+
 ## v0.85 (Dec 22): Droidekas, commando droids and tactical droids
 Casper asked for a tactical droid "and any other assets we might be missing". Three new kinds of droid, with rules of their own.
 - **Droideka.** It rolls or it fires, never both in one turn. Rolling, it is a wheel with no shield, and quick (8 tiles). Then it opens up, and its bubble stops the next 4 points of bolts, whoever fires them. Three ways through: shoot the shield down together, throw a detonator, or fire from the tile next to it, inside the bubble. An overwatch shot that catches it rolling finds no shield either, and a stun round knocks the shield out. Leave it alone for a turn and the shield is whole again. It never uses cover.
@@ -375,6 +392,7 @@ Casper: "yes build your own but make it look actually good not a blocky mess ple
 - About as heavy to draw as a Venator (55,000 triangles).
 - For other code: a ship whose guns, engines and bridge are nowhere near the usual places gets her own list in `SpaceCombat.HP_SPOTS`; those are used exactly as written.
 - Checked: the battle tests (controls, orders, every world), her hit points and engine lights measured on the hull, and pictures of her fighting, dying and close up.
+
 ## v0.84 (Dec 22): Everybody has a job
 Casper: "clones are NPC's and walk around by themselves to different rooms to do different things", and of the free animations "yeah lets use those animations". So far they walked, stood, talked and ate. Now they get on with things.
 - **In the hangar:** Bell kneels at the gunship and cuts and welds, with sparks and light on the hull, or beats a bent hatch on the fuel cart flat. Looker polishes her nose. Crowe, Finch or Looker carry crates from the wall to her door, and some other time back again. The crates stay where they were put.
@@ -424,6 +442,7 @@ Casper: "I'd like to be able to grab a meal and sit down".
 - A clone who greets you from his seat goes back to his stew afterwards.
 - For other code: `PlayerMeal` (what you look at, use and hold), `HubWalk.tall` (how high your eyes are), `CrewTalk.remark(id, text)` (a man says one thing over his head), `CrewWalk.somebodys` and `at_counter`.
 - Checked: the whole dinner played by looking and pressing keys, with the seat, the counter and the way out; a seven minute dinner rush; the chats; the hub test.
+
 ## v0.81.1 (Dec 22): The last plain shapes in space are gone
 From Casper's "any other assets we might be missing": four things in space battles were still boxes and balls. All four are our own models now.
 - **The Hutt cruiser** is a fat golden beetle of a ship: overlapping shells with gold seams, two claws that curl round the bow, a violet palace dome with minarets, gun domes and six amber engines.
@@ -466,6 +485,7 @@ Casper: "droid phases through soup, when he takes his backpack off he fucks up h
 - **Not many beds.** Finch brings it up with Minks, one of the first talks you'll overhear in the war room: find a spot, or rotate shifts, three men awake at all times to man everything. You can cut in on it, and you can ask Minks yourself.
 - For other code: `CrewRifle` (the rifle's way from his hands to his back; `watch` in `CrewLife.MEN` says in which rooms), `TrooperRig.gun_held/gun_put/gun_grip/fist/chest`, `CrewBody.upright`, and `soon` on a chat.
 - Checked: pictures of Stew, the pack and the rifle from several sides; a five minute dinner rush; every chat and answer; the hub test.
+
 ## v0.80 (Dec 22): Armour you unlock, and Captain Uro can't be killed
 Casper: "I want it so that in the armoury you have only unlocked the regular 77th armour or plain armour, and nothing else yet, when you meet the other regiments you can unlock other armour", and "For Captain Uro, I want him to be a [C], so he cant be killed only brought on selected missions."
 - **The lockers hold two sets of armour: plain and the 77th's,** every class of both. The Armour list and each company's Regiment button only show what you have, with a line that says how to get more.
@@ -548,6 +568,7 @@ The fourth of the walking clones' five steps, and Casper's "make sure he takes i
 - For other code: `CrewMeal` (scripts/crew/crew_meal.gd) is one man's meal; `TrooperRig.take_off("helmet" or "back")` gives you the thing by itself in his paint, and `wear()` puts it on or off the man; `MessHall` has the counter's stops in `info.mess_line`; `CrewTalk.body(id)` is whoever speaks, a clone or Stew.
 - Checked: a dinner rush with everyone coming and going (nobody stuck, nothing left lying about, everyone gets his own things back), all 40 chats with every answer, and the hub, lift, walking and menu tests.
 - Casper's eye: the haircuts are our picks. Anyone you want different?
+
 ## v0.77.1 (Dec 22): A blown cannon looks like a wreck
 - **The cannons burn out properly.** One you blow up was left as a plain grey box. Now its shell is torn open on the side you're looking at, with soot over its own plating, glowing edges that cool down, fire inside and bits of armour thrown around it.
 - For other code: `scripts/battle/wreck.gdshader` can do the same to any textured model (`burst` is where it blew out, `reach` how far the holes go).
@@ -564,6 +585,7 @@ Casper: "make EVERYTHING look better!!!!" After the ship (v0.57) and the battle 
 - The clones in them are the 77th, off our own models, and so are the ships, the props and the wrecked droids. The Mixoo-1's hull has panels, streaks and dust on it in the canyon. Nothing new to credit.
 - For other code: a picture `<name>.jpg` in `assets/vn/backgrounds/` can have a `<name>_depth.png` beside it (white = close, black = far away). Without one it stays flat, as before. The light on the men comes from `PLACES` in `scripts/vn/vn_bust.gd`, by the picture's name.
 - Checked by test: every story file played from start to end with its pictures, sprites and text box looked at, holocalls still show the command room behind them, and the hub and menu tests.
+
 ## v0.76.1 (Dec 22): The men in the gunship stop bopping in step
 Casper, on the v0.69.1 ride: "dont make them all bop at the same time" and "make it look less programmed or robotic".
 - **Why they bopped.** Every jolt put every man's knees down by the same amount within a tenth of a second of each other, and the jolts came on a beat, about one every two seconds. Measured through the bay shot and the door shot, their hips rose and fell 68% together.
@@ -593,6 +615,7 @@ Casper: "Yes have Minks say a line".
 - **The report fits a big landing:** more than six men stand three in a row, what you brought home shares a line, and past twelve the list scrolls so the button stays on the screen.
 - For other code: the lines are in `scripts/talk/debrief.gd` (`Debrief`), short lists by how it went. A mission can have its own under `WON_KIND`.
 - Checked by test: every way a fight can go, 52 lines with every name and number filled in; reports with 8, 12 and 18 men; he stops talking when it's shut.
+
 ## v0.74.1 (Dec 22): Clapping and the salute, once more
 Casper, after the second film: "Clapping and saluting are still a little messed up and after the animations at the very end how they slump pack into that idle, that dont seem right".
 - **The salute** (`life/salute`, 2.6 s) reaches his helmet now: straight fingers at the edge of the visor, in one line with his forearm. The hand comes up past his chest instead of elbow first.
@@ -1463,8 +1486,10 @@ Casper rewrote how the campaign starts and where clones come from: "You are an o
 
 ## v0.38.2 (Dec 18): No floating ammo pouch
 - Casper: Cpl Tessek's ammo pouch floated on his bare shoulder. The pouch hangs off the pauldron, so now nobody wears one without a pauldron (like comms without the sun visor). Switching the pouch on in the Armoury puts the pauldron on too.
+
 ## v0.38.1 (Dec 18): Hunker without a pauldron
 - Casper: Sgt Hunker no longer wears a pauldron, whatever his rank. (You can still give him one in the Armoury.)
+
 ## v0.38 (Dec 18): The 5th Fleet Regiment
 Casper rebranded the story cast's company: Dawnbreaker Company now belongs to the **5th Fleet Regiment**, not the 327th, and sent the 5th Fleet's models and materials.
 - **The cast in navy blue.** Commander Minks wears the 5th Fleet commander, Lt. Rook the ARC (with the 5th's ARC helmet paint), Sgt Hunker the pilot, Cpl Tessek the ARF, Pte Pike the medic paint, and Vale, Chime, Sully and Torque the 5th Fleet trooper. It shows everywhere they appear: hub, Armoury, title screen, portraits and battles.
@@ -1473,6 +1498,7 @@ Casper rebranded the story cast's company: Dawnbreaker Company now belongs to th
 - **Commander Gree's back gear:** the 5th's trooper, ARF, BARC and commander have a back unit with its own aerial. It's a new part in the Armoury ("Back gear"); Signallers wear it by default. The commander also has a bigger comms set ("Big comms").
 - **Small download:** the 5th's ARC and pilot are the same meshes as the 327th's, and its medic is the 327th trooper's, so only four new model files (trooper, ARF, BARC, commander) and 17 textures.
 - The Story menu, help pages and Minks's bio say 5th Fleet Regiment now.
+
 ## v0.37 (Dec 18): Space overhaul, part 6: boarding
 The last part of Casper's space overhaul: "your real clones capture crippled ships... only for capital or large ships... a long map where you can send a detachment... the map is the ship... grab the leader before he gets to an escape pod."
 - **Crippled ships stay adrift.** A Separatist frigate or capital ship (Munificent, Recusant, Providence, Subjugator, Lucrehulk) that is crippled in a space battle you win is no longer stripped on the spot. She drifts over that world for **4 hours** with her droids still aboard, under a made-up name ("Iron Tithe", "Margin Call"...). Fighters, gunboats and stations are salvaged as before.
@@ -1564,6 +1590,7 @@ Part 5 of Casper's space overhaul. Sgt Hunker radios in with decisions during a 
 - **Developer menu:** a new **HUNKER'S CALLS & ORBIT** section (Hunker call now, Relief fleet now, Cut their shield), and the test battle has a **Sky** switch (as it is, ours, theirs, contested).
 - **Help library:** new topics "Hunker's calls" and "Orbital support".
 - Merged on top of v0.31 (Chime's holonet office) and v0.32 (the hub crew's animations), which landed while this was being built.
+
 ## v0.32 (Dec 18): the hub crew comes alive, rifle locomotion in ground battles
 Casper sent nine of his own animations (already fitted to the clone skeleton) and said who gets what.
 - **The hub crew now play real animations** instead of poses bent in code:
@@ -1616,6 +1643,7 @@ Casper's plan for getting new ships, plus two follow-ups: everything about how w
 - **The side panel's tab glows** (Casper: yes to the idea). Folded away, the arrow tab pulses gold when a ship is waiting for orders, when you pick something on the map, when High Command is calling, when Chime has news or is at the office, or when a space battle is on. Hover it to see why.
 - **Developer menu:** a new **CHIME, SENATE & ENVOY** section: lose a Venator (council), Senate support +20, Chime arrives now, orders ready now, Chime home now, finish campaigns now.
 - **Help library:** new topics "Chime's holonet office" and "Senate support".
+
 ## v0.30 (Dec 18): Space overhaul, part 4: rough space, orbital defences, and a balance pass
 Part 4 of Casper's space overhaul, plus three things he asked for after playing: ships that keep their distance, weaker vulture swarms, and Separatists that don't flatten you in the first hour.
 - **Rough space.** Most worlds now have terrain on their battle map, always the same for that world (38 of the 46 have some).
@@ -1757,6 +1785,7 @@ Casper sent the whole unassigned regiment (19 models) and its textures. Every cl
 - **Helmetless clones have real faces and hair now** (Casper's shared textures).
 - The story cast (Dawnbreaker Company) keeps the 327th armour and textures, unchanged.
 - **Old saves:** a backpack picked before this version carries over.
+
 ## v0.23.1 (Dec 18): Dedicated squadrons, admirals with a grudge, the brig
 Three ideas Casper approved on top of part 2.
 - **Dedicated squadron:** every Venator and command ship now has her own named squadron (Dawn Squadron, Ember Squadron, ...). It replaces the plain ready flight: it launches free at the start of every battle, keeps its name from battle to battle and earns ranks: **Green, Blooded, Veteran, Ace**, each worth +12% firepower and toughness. On the ship's **Tactics** page you can rename it and choose what it flies (ARC-170s, V-19s, V-wings, or Y-wings with an Ordnance bay).

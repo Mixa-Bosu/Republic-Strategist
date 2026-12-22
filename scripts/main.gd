@@ -681,6 +681,8 @@ func _next_battle_text(pid: String) -> void:
 	var sighted := DroidKinds.sighted(them)
 	if sighted != "":
 		_prompt_text.text += "\nSighted: %s." % sighted
+	if DroidRadio.at(pid):
+		_prompt_text.text += "\nOne of them carries a long-range radio. Don't let it call for help."
 	var tip := DroidKinds.tip_for(them)
 	if tip != "":
 		_prompt_text.text += "\n" + tip

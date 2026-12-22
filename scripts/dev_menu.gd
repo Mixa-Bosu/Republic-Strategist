@@ -316,6 +316,12 @@ func _build_test() -> void:
 	spc.tooltip_text = "Commando droids, droidekas with a shield, and on a stronghold a tactical droid. They take the place of plain B1s."
 	spc.set_meta("help", spc.tooltip_text)
 	rowx.add_child(spc)
+	var rad := UITheme.button("Radio droid: %s" % ("yes" if DroidRadio.force == 1 else "no"), func():
+		DroidRadio.force = -1 if DroidRadio.force == 1 else 1
+		_build_test())
+	rad.tooltip_text = "One of the B1s carries a long-range radio and calls for more droids unless you stop it. On Clear them out and Take the general."
+	rad.set_meta("help", rad.tooltip_text)
+	rowx.add_child(rad)
 	var kinds := _mission_kinds()
 	_mission_i = _mission_i % kinds.size()
 	var job := UITheme.button("Mission: %s" % (String(Mission.KINDS[kinds[_mission_i]].title) if kinds[_mission_i] != "" else "any"), func():

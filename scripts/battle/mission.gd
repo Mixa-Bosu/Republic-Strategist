@@ -63,6 +63,7 @@ const KNOWN_BY := {"hold": "nobody misses a landing this big", "relay_ours": "th
 ## Wrecks a fight can be about (beside.gd), as FieldProps.SETS has them: how
 ## many tiles they fill.
 const LANDMARKS := {"dead_tank": Vector2i(4, 3)}
+const FROM := {"right": "east", "left": "west", "top": "north", "bottom": "south"}
 const HOLD_ROUNDS := 7        # how long the landing zone has to be held
 const SLIP := 2               # rounds in a row the droids may have more men in it
 const BLAST := 2              # tiles round a cannon the charge reaches
@@ -125,6 +126,7 @@ static func for_world(pid: String) -> String:
 	p.erase("tipped")
 	if kind in TIPPED and side == "attack" and int(Game.flags.get("fights", last.size())) >= DroidKinds.QUIET and randf() < TIP_ODDS:
 		p.tipped = true
+	p.radio = DroidRadio.roll(pid, kind)
 	return kind
 
 
@@ -175,7 +177,11 @@ static func done_at(pid: String) -> void:
 	if not Game.planets.has(pid) or not Game.planets[pid].has("mission"):
 		return
 	var last: Array = Game.flags.get("missions", [])
-	Game.flags["fights"] = maxi(int(Game.flags.get("fights", 0)), last.size()) + 1
+	var fights := maxi(int(Game.flags.get("fights", 0)), last.size())
+	if DroidRadio.at(pid):
+		Game.flags["radio_last"] = fights
+	Game.planets[pid].erase("radio")
+	Game.flags["fights"] = fights + 1
 	last.append(String(Game.planets[pid].mission))
 	Game.flags["missions"] = last.slice(-3)
 	Game.planets[pid].erase("mission")
@@ -351,7 +357,7 @@ func _arrive(w: Dictionary) -> float:
 	w.n = 0
 	_came += got
 	if got > 0:
-		var from: String = {"right": "east", "left": "west", "top": "north", "bottom": "south"}[_side_of(spots[0][0])]
+		var from: String = FROM[_side_of(spots[0][0])]
 		b._log_msg("[color=#ff8a6a]%d more droid%s on the field, from the %s.[/color]" % [got, "" if got == 1 else "s", from])
 	return t
 
@@ -734,6 +740,8 @@ func _vip_act(u: Dictionary) -> float:
 ## Which tiles this unit wants to get to, for ai_act ([] = the nearest foe).
 func pull(u: Dictionary) -> Array:
 	var ours: bool = u.side == REP
+	if ours and b.radio.on_air() and kind == "clear" and Vector2(u.cell).distance_to(Vector2(b.radio.who.cell)) <= 13.0:
+		return [b.radio.who.cell]
 	match kind:
 		"cannon":
 			if ours:
@@ -799,6 +807,8 @@ func taste(u: Dictionary, c: Vector2i) -> float:
 ## How much rather a droid shoots at this one.
 func prize(u: Dictionary, f: Dictionary) -> int:
 	if u.side != CIS:
+		if b.radio.on_air() and is_same(f, b.radio.who):
+			return 30
 		return 25 if not boss.is_empty() and is_same(f, boss) else 0
 	return 20 if f.get("thing", false) else (8 if f.get("vip", false) else 0)
 
@@ -812,7 +822,7 @@ func goal_state() -> Dictionary:
 	var warn := ""
 	match kind:
 		"clear":
-			lines.append(_line("Destroy the droids", _start_foes - b.fighters(CIS).size(), _start_foes))
+			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
 		"cannon":
 			for g in guns:
 				var txt := "Plant a charge on %s" % String(g.name).to_lower()
@@ -842,6 +852,9 @@ func goal_state() -> Dictionary:
 			lines.append({"text": "Get %s to the gunship" % (vip.t.name if not vip.is_empty() else "the scientist"), "done": over == REP, "now": 0, "of": 0})
 	if warn == "" and known != "" and int(b.round_no) == 1:
 		warn = "They know we're here"
+	if b.radio.on_air():
+		lines.append({"text": "Stop the call for help", "done": false, "now": 0, "of": 0})
+		warn = b.radio.warning() if warn == "" else warn
 	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
 		warn = "More droids at the end of this turn"
 	return {"title": String(info.title), "lines": lines, "rounds_left": left, "warn": warn}
@@ -873,4 +886,9 @@ func marks() -> Array:
 		"general":
 			if not boss.is_empty() and boss.hp > 0:
 				out.append({"kind": "spot", "cell": boss_place(), "col": "gold", "text": ""})
+	if b.radio.on_air():
+		out.append({"kind": "spot", "cell": b.radio.who.cell, "col": "red", "text": "", "up": 1.5})
+	for w in waves:
+		if w.get("called", false) and int(w.n) > 0:
+			out.append({"kind": "edge", "side": String(w.side), "col": "red", "text": "%d droids" % int(w.n)})
 	return out
