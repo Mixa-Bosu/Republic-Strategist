@@ -2622,9 +2622,11 @@ func _note_report(winner: String) -> void:
 	report = {"won": winner == Game.REPUBLIC, "place": place, "rounds": round_no, "test": test, "men": [], "freed": [],
 		"foes": foes.filter(func(u): return u.hp <= 0).size(), "foes_left": foes.filter(func(u): return u.hp > 0).size(),
 		"droids": foes.all(func(u): return u.t.get("droid", false)),
-		"credits": int(got.credits), "supplies": int(got.supplies), "intel": (got.intel as Array).size(), "title": "", "lines": [], "what": ""}
+		"credits": int(got.credits), "supplies": int(got.supplies), "intel": (got.intel as Array).size(), "title": "", "lines": [], "what": "", "kind": "", "vip_lost": false}
 	if mission != null:
 		report.what = String(mission.info.title)
+		report.kind = String(mission.kind)
+		report.vip_lost = not mission.vip.is_empty() and int(mission.vip.hp) <= 0
 		if mission.kind != "clear":
 			report.lines.append(["flag", mission.last_word(winner)])
 	for u in units:

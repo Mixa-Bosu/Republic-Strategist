@@ -725,6 +725,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
 		room.visible = true
 		room.make_camera_current()
+		battle.report.kind = "boarding"
 		battle.report.title = "Boarders beaten off" if winner == Game.REPUBLIC else "The boarders won"
 		_show_report(BattleReport.ground(battle.report))
 		return

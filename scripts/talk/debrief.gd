@@ -1,0 +1,153 @@
+class_name Debrief
+extends RefCounted
+## What Commander Minks says at the bottom of the battle report (Casper: "Yes
+## have Minks say a line"). He looks at how it went before he opens his mouth:
+## the dead come first, then a beating, then whatever is worth a smile.
+##
+## {name} a man or ship, {n} how many, {k} kills, {rank} what he was made.
+
+const WON_DEAD := ["We won it, sir. {name} didn't see it. I'll write his line tonight.",
+	"The field's ours, and {name}'s gone. I'll go and sit with the lads.",
+	"There's a bunk empty tonight, sir. {name} was a good one."]
+const WON_DEAD_MANY := ["We won, and I've got {n} lines to write tonight. Give me an hour, sir.",
+	"That's {n} of ours for one field, sir. Let's make sure it was worth it."]
+const LOST_DEAD := ["We lost the field and we lost {name}. Don't carry that by yourself, sir.",
+	"{name} held on as long as he could, sir. So did the rest of them."]
+const LOST_DEAD_MANY := ["We lost {n} men, sir. The field can wait. They come first tonight.",
+	"I don't have the words yet, sir. {n} of them. Ask me tomorrow."]
+const LOST_HURT := ["We got beaten, sir. But they're all still breathing, and that's the part I care about.",
+	"The field will still be there when they can walk again, sir.",
+	"I've had worse days, sir. So have you. We'll get them patched up and go again."]
+const LOST_FIT := ["Everyone walked back aboard, sir. I'll take that over the field any day.",
+	"No shame in it. Nobody's hurt, and we know what they've got now."]
+const LOST_THEM := {"rescue": ["We didn't get him out, sir. That's on all of us, not just you."],
+	"escort": ["We'd promised that scientist a ride home. I'll make the call to the family, sir."]}
+
+const WON_FIT := ["Not a scratch on them, sir. I could get used to that.",
+	"Everyone home, nobody hurt. Best kind of report there is.",
+	"Clean as you like. Rook will say it was too easy. Ignore him."]
+const WON_ONE := ["We've got it, sir. I'll look in on {name} before lights out.",
+	"Good work. {name} needs the med bay, and he'll tell you he doesn't.",
+	"{name} took a hit, but he was telling jokes on the stretcher. He'll be fine."]
+const WON_SOME := ["Good work, sir. {n} of them need patching up. I'll do the rounds.",
+	"We took some knocks, but they're all coming home. Well done, sir."]
+const WON_HARD := ["We did it, but they made us pay. I'll be in the med bay if you need me, sir.",
+	"That was close, sir. {n} on stretchers. I'd like the next one quieter."]
+const HERO := ["{name} dropped {k} of them, sir. I'd buy him a drink if we had any.",
+	"Did you see {name} out there? {k} of them. He'll be unbearable at mess."]
+const RANK := ["{name} made {rank} today. About time, sir."]
+const WON_KIND := {"cannon": ["Both guns are scrap. The gunship pilots owe you a drink, sir."],
+	"rescue": ["{freed}'s eating like he's never seen food before. Good to have him back, sir."],
+	"hold": ["They didn't give up that landing zone, sir. Not one step."],
+	"general": ["Their general's down. Rook wanted to keep the head. I said no."],
+	"relay": ["The relay's still up. Chime says thank you, sir. Twice."],
+	"escort": ["The scientist's aboard and hasn't stopped talking. Vale's taking notes."]}
+
+const BOARD_WON := ["Off our ship, every last one of them. Nicely done, sir."]
+const BOARD_LOST := ["They got what they came for, sir. Next time we'll be waiting at the door."]
+
+const SKY_WON := ["Every ship home, sir. Hunker's already telling it like he did it all himself.",
+	"The whole fleet's still flying. You're getting good at this, sir."]
+const SKY_WON_HURT := ["The {name}'s held together by paint and swearing, sir. Let's get her to a dock."]
+const SKY_WON_LOST := ["The sky's ours, but the {name} is gone. She had a good crew.",
+	"We won, sir. I'm still waiting to hear who got off the {name}."]
+const SKY_WON_LOST_MANY := ["We won, and we lost {n} ships doing it. I don't want to do that sum again, sir."]
+const SKY_BEST := ["The {name} did most of the work up there. Her crew should hear it from you, sir."]
+const SKY_LOST := ["We broke off in one piece, sir. We can fix ships."]
+const SKY_LOST_SHIPS := ["We lost the {name}, sir. We're picking up everyone we can reach.",
+	"Come away from the table, sir. There's nothing more you can do for the {name} from here."]
+const SKY_LOST_MANY := ["We lost {n} ships, sir. We're still picking up pods. I'll come to you when we have names."]
+const PIRATES_WON := ["Pirates. They'll think twice before they try us again."]
+const PIRATES_LOST := ["Beaten by pirates. Let's not tell Rook, sir."]
+
+const HERO_KILLS := 4         # this many and he gets a mention
+const WORDS := ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+
+static var _said := []        # what he said lately, so he doesn't repeat himself
+
+
+## r: battle.report. rows: the card's (name, status, kills, note, t).
+static func ground(r: Dictionary, rows: Array) -> String:
+	var dead := _names(rows, "Killed")
+	var hurt := _names(rows, "Wounded")
+	var kind := String(r.get("kind", ""))
+	var aboard := kind == "boarding"
+	if dead.is_empty() and aboard and (not r.won or hurt.size() * 2 < rows.size()):
+		return _say(BOARD_WON if r.won else BOARD_LOST)
+	if dead.size() > 0:
+		var lines: Array = (WON_DEAD if dead.size() == 1 else WON_DEAD_MANY) if r.won else (LOST_DEAD if dead.size() == 1 else LOST_DEAD_MANY)
+		if aboard:         # (no field to speak of)
+			lines = lines.filter(func(l): return not l.contains("field"))
+		return _say(lines, dead[0], dead.size())
+	if not r.won:
+		if r.get("vip_lost", false) and LOST_THEM.has(kind):
+			return _say(LOST_THEM[kind])
+		return _say(LOST_HURT if hurt.size() > 0 else LOST_FIT)
+	if hurt.size() > 2 and hurt.size() * 2 >= rows.size():
+		return _say(WON_HARD, "", hurt.size())
+	# Nothing to be sad about: one of the things worth a word.
+	var pick := []
+	if hurt.is_empty():
+		pick.append(func(): return _say(WON_FIT))
+	elif hurt.size() == 1:
+		pick.append(func(): return _say(WON_ONE, hurt[0]))
+	else:
+		pick.append(func(): return _say(WON_SOME, "", hurt.size()))
+	if WON_KIND.has(kind) and (kind != "rescue" or not r.get("freed", []).is_empty()):
+		pick.append(func(): return _say(WON_KIND[kind]).replace("{freed}", String((r.get("freed", []) + [""])[0])))
+	for row in rows:
+		if row.best and int(row.kills) >= HERO_KILLS:
+			pick.append(func(): return _say(HERO, row.name, 0, {"k": int(row.kills)}))
+		if String(row.note).begins_with("Now "):
+			pick.append(func(): return _say(RANK, row.name, 0, {"rank": String(row.note).trim_prefix("Now ")}))
+	return pick.pick_random().call()
+
+
+## The same for a battle in space; rows: the ships.
+static func space(kind: String, won: bool, rows: Array) -> String:
+	var lost := _names(rows, "Lost")
+	if kind == "pirate" and (won and lost.is_empty() or not won):
+		return _say(PIRATES_WON if won else PIRATES_LOST)
+	if not won:
+		if lost.is_empty():
+			return _say(SKY_LOST)
+		return _say(SKY_LOST_SHIPS if lost.size() == 1 else SKY_LOST_MANY, lost[0], lost.size())
+	if not lost.is_empty():
+		return _say(SKY_WON_LOST if lost.size() == 1 else SKY_WON_LOST_MANY, lost[0], lost.size())
+	for row in rows:
+		if row.status == "Crippled" or float(row.get("hp", 1.0)) < 0.35:
+			return _say(SKY_WON_HURT, row.name)
+	var best := rows.filter(func(row): return row.best)
+	if not best.is_empty() and randf() < 0.5:
+		return _say(SKY_BEST, best[0].name)
+	return _say(SKY_WON)
+
+
+## "three", or "Three" at the head of a sentence.
+static func count(n: int, first := false) -> String:
+	var w: String = WORDS[n] if n < WORDS.size() else str(n)
+	return w.capitalize() if first else w
+
+
+static func _names(rows: Array, status: String) -> Array:
+	return rows.filter(func(r): return r.status == status).map(func(r): return String(r.name))
+
+
+static func _say(lines: Array, name := "", n := 0, more := {}) -> String:
+	var fresh := lines.filter(func(l): return not l in _said)
+	var l: String = (fresh if not fresh.is_empty() else lines).pick_random()
+	_said.append(l)
+	if _said.size() > 12:
+		_said.pop_front()
+	return _fill(l, {"name": name, "n": n}.merged(more))
+
+
+## Numbers in words, with a capital where a sentence starts.
+static func _fill(l: String, with: Dictionary) -> String:
+	for k in with:
+		var tag := "{%s}" % k
+		while l.contains(tag):
+			var at := l.find(tag)
+			var v := String(with[k]) if with[k] is String else count(int(with[k]), at == 0 or l.substr(at - 2, 2) in [". ", "? ", "! "])
+			l = l.substr(0, at) + v + l.substr(at + tag.length())
+	return l

@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.75 (Dec 22): Minks has a word after every battle
+Casper: "Yes have Minks say a line".
+- **Commander Minks** is at the bottom of every battle report with a line on how it went, typed out and hummed like the rest of his talk. The dead come first, by name. Then a beating, then the wounded. When it went well he picks something worth a smile: the man with the most kills, a promotion, the prisoner you got out, a fleet that came home whole. Space battles, pirates and boarders have their own lines, and he doesn't repeat himself for a dozen battles.
+- **The report fits a big landing:** more than six men stand three in a row, what you brought home shares a line, and past twelve the list scrolls so the button stays on the screen.
+- For other code: the lines are in `scripts/talk/debrief.gd` (`Debrief`), short lists by how it went. A mission can have its own under `WON_KIND`.
+- Checked by test: every way a fight can go, 52 lines with every name and number filled in; reports with 8, 12 and 18 men; he stops talking when it's shut.
+
 ## v0.74.1 (Dec 22): Clapping and the salute, once more
 Casper, after the second film: "Clapping and saluting are still a little messed up and after the animations at the very end how they slump pack into that idle, that dont seem right".
 - **The salute** (`life/salute`, 2.6 s) reaches his helmet now: straight fingers at the edge of the visor, in one line with his forearm. The hand comes up past his chest instead of elbow first.

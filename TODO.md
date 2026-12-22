@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.75 Minks's lines in the battle report, my words** (Casper's to change, `scripts/talk/debrief.gd`).
 - [ ] **v0.71 the space skies, my picks** (Casper's to change): which world stands under which sky (`worlds` in `scripts/space/space_skies.gd`) and how bright each one is in battle (`energy`). Say "brighter", "darker", or name a world and a sky. Ideas: the real Milky Way (NASA and ESO share whole-sky photos) for battles in deep space, a slow flash of lightning inside Mustafar's storm.
 - [ ] **v0.72 icons and battle report, my picks** (Casper's to change): what each icon shows, the words on the orders in space ("Fight there" is Ctrl and right-click), and what the report lists. After a boarding Hunker still reads the result out himself.
 - [ ] **v0.65 and v0.67 the battle screens, my picks** (Casper's to change): where each pane sits, that the first click picks a ship and the second opens the wheel, that the keys only show for the first seconds, and that a ground battle's names only show when you point at a man.

@@ -7,11 +7,14 @@ extends Control
 ##
 ## A card: {won, title, sub, stats: [[number, word, colour]], rows: [{t or ship,
 ## name, status, tone, hp (0 to 1, ships), kills, note, best}], gains: [[icon,
-## text]], next}
+## text]], next, say (Minks's word on it, talk/debrief.gd)}
 
 signal closed
 
-const WIDE := 640.0
+const WIDE := 640.0       # two men side by side
+const WIDER := 860.0      # three, when there are more than MANY
+const MANY := 6
+const SPEAK := 0.7        # seconds before Minks says his piece
 const ROW := 50.0
 const GUARD := 500        # ms before a key shuts it (you may still be hammering one)
 
@@ -22,6 +25,9 @@ var _pane: PanelContainer
 var _done := Callable()
 var _at := 0
 var _thumbs := ShipThumbs.new()
+var _minks: HoloSpeaker
+var _line: Speech
+var _wait := 0.0          # until he starts
 
 
 func _init() -> void:
@@ -48,10 +54,13 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	for c in _pane.get_children():
 		_pane.remove_child(c)
 		c.queue_free()
+	_hush()
 	_done = done
 	_at = Time.get_ticks_msec()
+	var many: bool = card.rows.size() > MANY
+	var wide := WIDER if many else WIDE
 	var col := VBoxContainer.new()
-	col.custom_minimum_size.x = WIDE
+	col.custom_minimum_size.x = wide
 	col.add_theme_constant_override("separation", 14)
 	_pane.add_child(col)
 	var top := VBoxContainer.new()
@@ -60,40 +69,48 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	top.add_child(UITheme.title(String(card.title), 32, UITheme.GREEN if card.won else UITheme.ACCENT))
 	top.add_child(UITheme.label(String(card.sub), 16, UITheme.MUTED))
 	col.add_child(_stats(card.stats))
+	var men: ScrollContainer = null
 	if not card.rows.is_empty():
 		var grid := GridContainer.new()
-		grid.columns = 2
+		grid.columns = 3 if many else 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_theme_constant_override("h_separation", 10)
 		grid.add_theme_constant_override("v_separation", 6)
 		for r in card.rows:
 			var row := _Row.new()
-			row.setup(r, _thumbs)
+			row.setup(r, _thumbs, (wide - 10.0 * (grid.columns - 1)) / grid.columns)
 			grid.add_child(row)
-		if card.rows.size() > 12:
-			var sc := ScrollContainer.new()
-			sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-			sc.custom_minimum_size.y = 6.0 * (ROW + 6.0)
-			grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			sc.add_child(grid)
-			col.add_child(sc)
-		else:
-			col.add_child(grid)
+		men = ScrollContainer.new()
+		men.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		men.custom_minimum_size.y = ceilf(float(card.rows.size()) / grid.columns) * (ROW + 6.0) - 6.0
+		men.add_child(grid)
+		col.add_child(men)
 	if not card.gains.is_empty():
-		var got := VBoxContainer.new()
-		got.add_theme_constant_override("separation", 5)
+		var got := HFlowContainer.new()       # (short ones share a line)
+		got.add_theme_constant_override("h_separation", 26)
+		got.add_theme_constant_override("v_separation", 5)
 		col.add_child(got)
 		for g in card.gains:
 			var h := HBoxContainer.new()
-			h.add_theme_constant_override("separation", 10)
+			h.add_theme_constant_override("separation", 8)
 			var pic := UITheme.line_icon(String(g[0]), 20, UITheme.LINE)
-			pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			var long := String(g[1]).length() > 60
+			pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if long else Control.SIZE_SHRINK_CENTER
 			h.add_child(pic)
-			var l := UITheme.label(String(g[1]), 16, UITheme.TEXT, true)
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var l := UITheme.label(String(g[1]), 16, UITheme.TEXT, long)
+			if long:
+				l.custom_minimum_size.x = wide - 28.0
 			h.add_child(l)
 			got.add_child(h)
 	if String(card.get("next", "")) != "":
 		col.add_child(UITheme.label(String(card.next), 16, UITheme.MUTED, true))
+	if String(card.get("say", "")) != "":
+		_minks = HoloSpeaker.new(wide)
+		_minks.who.text = "Commander Minks"
+		_minks.show_face("minks")
+		col.add_child(_minks)
+		_line = Speech.type_out(_minks.text, "minks", String(card.say), {"radio": bool(card.get("radio", false))})
+		_wait = SPEAK
 	var b := UITheme.call_to(UITheme.button(ok, close))
 	b.custom_minimum_size.y = 46
 	col.add_child(b)
@@ -101,12 +118,33 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	move_to_front()
 	_pane.modulate.a = 0.0
 	create_tween().tween_property(_pane, "modulate:a", 1.0, 0.25)
+	# With a big crowd the men scroll, so that the button stays on the screen.
+	await get_tree().process_frame
+	if men != null and is_instance_valid(men):
+		var over := _pane.get_combined_minimum_size().y - (get_viewport_rect().size.y - 24.0)
+		if over > 0.0:
+			men.custom_minimum_size.y = maxf(ROW * 1.5, men.custom_minimum_size.y - over)
+
+
+func _process(delta: float) -> void:
+	if _line == null or not is_visible_in_tree():
+		return
+	_wait -= delta
+	if _wait <= 0.0:
+		_line.tick(delta)
+
+
+func _hush() -> void:
+	if _line != null:
+		_line.stop()
+	_line = null
 
 
 func close() -> void:
 	if not visible:
 		return
 	hide()
+	_hush()
 	var f := _done
 	_done = Callable()
 	closed.emit()
@@ -149,8 +187,9 @@ func _stats(list: Array) -> Control:
 
 ## r is what battle.gd noted down (Battle.report), read after the campaign has
 ## settled who lived: {place, won, rounds, foes, foes_left, droids, men: [{t,
-## kills, rank}], credits, supplies, intel, freed, what, title, lines, test}
-## (what = the mission's name, lines = more to say: [[icon, text]])
+## kills, rank}], credits, supplies, intel, freed, what, kind, vip_lost, title,
+## lines, test} (what = the mission's name, kind = which one it was, lines =
+## more to say: [[icon, text]])
 static func ground(r: Dictionary) -> Dictionary:
 	var fit := 0
 	var hurt := 0
@@ -190,7 +229,7 @@ static func ground(r: Dictionary) -> Dictionary:
 	if r.get("test", false):
 		next = "A test battle. Nothing is kept."
 	elif hurt > 0:
-		next = "%s to a med bay or an Infirmary." % ("The wounded need to get" if hurt > 1 else "The wounded man needs to get")
+		gains.append(["med", "The wounded need a med bay or an Infirmary" if hurt > 1 else "The wounded man needs a med bay or an Infirmary"])
 	var foe: String = "droids" if r.get("droids", true) else "enemies"
 	var sub := String(r.get("what", "")) if String(r.get("what", "")) != "" else "Ground battle"
 	if int(r.get("rounds", 0)) > 0:
@@ -201,7 +240,7 @@ static func ground(r: Dictionary) -> Dictionary:
 		"stats": [[int(r.foes), "%s destroyed" % foe.capitalize() if r.get("droids", true) else "Enemies down", UITheme.TEXT],
 			[fit, "Fit", UITheme.GREEN if fit > 0 else UITheme.MUTED], [hurt, "Wounded", UITheme.ACCENT if hurt > 0 else UITheme.MUTED],
 			[dead, "Killed", UITheme.ACCENT if dead > 0 else UITheme.MUTED]],
-		"rows": rows, "gains": gains, "next": next}
+		"rows": rows, "gains": gains, "next": next, "say": Debrief.ground(r, rows) if not Game.cast_dead("minks") else ""}
 
 
 ## A space battle b that has just ended (space_combat.gd calls this while the
@@ -264,7 +303,7 @@ static func space(b: Dictionary, result: Dictionary) -> Dictionary:
 		"sub": "Fought for %s" % GS.duration_text(maxf(60.0, float(b.last) - float(b.started))),
 		"stats": [[beaten, "Ships beaten", UITheme.TEXT], [lost, "Ships lost", UITheme.ACCENT if lost > 0 else UITheme.MUTED],
 			[shot, "Fighters shot down", UITheme.TEXT], [craft, "Fighters lost", UITheme.ACCENT if craft > 0 else UITheme.MUTED]],
-		"rows": rows, "gains": gains, "next": next}
+		"rows": rows, "gains": gains, "next": next, "say": Debrief.space(String(b.kind), result.won, rows) if not Game.cast_dead("minks") else "", "radio": true}
 
 
 ## One man or ship.
@@ -274,9 +313,9 @@ class _Row extends Control:
 	var _thumbs: ShipThumbs
 	var _aim := UITheme.line_tex("aim")      # (held here, or it's gone before it is painted)
 
-	func setup(row: Dictionary, thumbs: ShipThumbs) -> void:
+	func setup(row: Dictionary, thumbs: ShipThumbs, wide: float) -> void:
 		r = row
-		custom_minimum_size = Vector2((WIDE - 10.0) * 0.5, ROW)
+		custom_minimum_size = Vector2(wide, ROW)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var out: bool = r.status in ["Killed", "Lost"]
 		if r.has("t"):
