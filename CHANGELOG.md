@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.76 (Dec 22): No two battles open on the same view
+- **The world stands somewhere else from battle to battle:** on the right, on the left, right underneath you (Mustafar, Tatooine, Anaxes, Kuat, Umbara), or small and far off. The painted sky moves aside for it, so its best part still shows.
+- **Moons** over most worlds. Mandalore has its big one, Onderon a green one close by, and Nal Hutta hangs huge behind Nar Shaddaa (and the other way round).
+- **Rings** round Geonosis, Christophsis, Saleucami and Muunilinst. On the first two they sweep past underneath the battle.
+- **Tatooine has two suns.**
+- The shield projector's beam reaches all the way down to the planet.
+- For other code: `scripts/space/world_sights.gd` has where each world stands (`SEAT_OF`), its moons (`SIGHTS`) and rings (`RINGS`). A flat map of a moon or a gas giant put in `assets/space/orbit/` under the name used there takes the place of the painted one. The planet's place is `stage.planet_at` and `planet_r` now, not a constant.
+- Checked: the opening view of 38 worlds, the battle controls and fleet orders tests.
+- Casper's eye: is a bright world right under the ships (Tatooine) still easy to read?
+
 ## v0.75 (Dec 22): Minks has a word after every battle
 Casper: "Yes have Minks say a line".
 - **Commander Minks** is at the bottom of every battle report with a line on how it went, typed out and hummed like the rest of his talk. The dead come first, by name. Then a beating, then the wounded. When it went well he picks something worth a smile: the man with the most kills, a promotion, the prisoner you got out, a fleet that came home whole. Space battles, pirates and boarders have their own lines, and he doesn't repeat himself for a dozen battles.

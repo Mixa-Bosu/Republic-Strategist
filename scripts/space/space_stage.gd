@@ -6,10 +6,6 @@ extends Node3D
 ## way you look.
 
 const SUN_ROT := Vector3(-30, 152, 0)
-const PLANET_R := 150.0
-static var PLANET_SUN := Vector3(0.9, 0.32, 0.3).normalized()
-## From the middle of the battle: down and to the right of the usual view.
-const PLANET_AT := Vector3(-150, -98, 196)
 const DUST_BOX := 26.0
 
 const DUST_SHADER := "
@@ -37,7 +33,11 @@ var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var fill := DirectionalLight3D.new()
 var planet: PlanetGlobe
+var planet_at := Vector3.ZERO       ## its middle, from the middle of the battle (WorldSights.SEATS)
+var planet_r := 0.0                ## 0: deep space
+var _sights: Node3D
 var _disc: MeshInstance3D
+var _twin: MeshInstance3D          ## Tatooine's second sun
 var _dust: MultiMeshInstance3D
 var _dust_mat: ShaderMaterial
 
@@ -78,14 +78,28 @@ func sun_dir() -> Vector3:
 func dress(where: String, planet_id: String) -> void:
 	var sky := SpaceSkies.pick(where)
 	CineKit.space_sky(env, sky, float(SpaceSkies.SKIES[sky].energy) * 0.8, float(SpaceSkies.SKIES[sky].rot.y))
-	if planet != null:
-		planet.queue_free()
-		planet = null
+	for old in [planet, _sights, _twin]:
+		if old != null:
+			old.queue_free()
+	planet = null
+	_sights = null
+	_twin = null
+	planet_r = 0.0
 	if planet_id == "":
 		return
-	planet = PlanetGlobe.make(planet_id, PLANET_R, -PLANET_AT, PLANET_SUN)
-	planet.position = PLANET_AT
+	var seat := WorldSights.seat(planet_id)
+	SpaceSkies.fit(env.sky.sky_material, sky, seat.sky)
+	planet_at = seat.at
+	planet_r = seat.r
+	planet = PlanetGlobe.make(planet_id, planet_r, -planet_at, seat.sun)
+	planet.position = planet_at
 	add_child(planet)
+	if planet_id == "tatooine":
+		_twin = CineKit.glow(105.0, Color(1.0, 0.62, 0.38), 1.3)
+		_twin.extra_cull_margin = 2000.0
+		add_child(_twin)
+	_sights = WorldSights.make(planet_id)
+	add_child(_sights)
 
 
 func _build_dust() -> void:
@@ -109,6 +123,8 @@ func _build_dust() -> void:
 
 func frame(cam: Camera3D, dt: float) -> void:
 	_disc.global_position = cam.global_position + sun_dir() * 1000.0
+	if _twin:
+		_twin.global_position = cam.global_position + sun_dir().rotated(Vector3.UP, 0.13) * 990.0 + Vector3.DOWN * 45.0
 	_dust_mat.set_shader_parameter("cam", cam.global_position)
 	if planet:
 		planet.drift(dt)

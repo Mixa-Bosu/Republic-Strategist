@@ -285,8 +285,8 @@ func _plan_view() -> void:
 ## The sky and the world this battle is fought over.
 func _dress(where: String, planet_id: String) -> void:
 	_stage.dress(where, planet_id)
-	_cam.avoid = SpaceStage.PLANET_AT
-	_cam.avoid_r = SpaceStage.PLANET_R if planet_id != "" else 0.0
+	_cam.avoid = _stage.planet_at
+	_cam.avoid_r = _stage.planet_r
 
 
 ## Behind your fleet, looking at theirs, far enough back to see everyone.
@@ -383,10 +383,11 @@ func _make_unit(u: Dictionary) -> Dictionary:
 	var beam := rig.find_child("beam", true, false) as MeshInstance3D
 	if beam:
 		# The shield projector's beam runs down to the planet.
-		var way := (SpaceStage.PLANET_AT - rig.position).normalized()
+		var way := (_stage.planet_at - rig.position).normalized()
 		var x := way.cross(Vector3.UP).normalized()
 		var long: float = (beam.mesh as CylinderMesh).height
-		beam.global_transform = Transform3D(Basis(x, way, x.cross(way)), rig.position + way * long * 0.5)
+		var reach := maxf(long, rig.position.distance_to(_stage.planet_at) - _stage.planet_r)
+		beam.global_transform = Transform3D(Basis(x, way * reach / long, x.cross(way)), rig.position + way * reach * 0.5)
 	var v := {"node": rig, "rig": rig, "model": rig.tilt, "side": u.side, "kind": u.kind, "size": size, "box": rig.box, "high": high,
 		"fires": [], "breaches": 0, "hp_fx": {}, "hp_at": {}, "fresh": true, "roll": [-1.0, 1.0].pick_random(), "out": false,
 		"vel": Vector3.ZERO, "yaw": yaw, "bank": 0.0, "gun": randf_range(0.0, 1.2), "shield": float(u.get("shield", 0.0)), "heat": 0.0, "jump": -1.0}
@@ -1584,7 +1585,7 @@ func _make_bubble() -> void:
 		return
 	_bubble = MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = SpaceStage.PLANET_R * 1.035
+	sm.radius = _stage.planet_r * 1.035
 	sm.height = sm.radius * 2.0
 	sm.radial_segments = 128
 	sm.rings = 64
@@ -1594,7 +1595,7 @@ func _make_bubble() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.set_shader_parameter("strength", 1.0)
-	mat.set_shader_parameter("mid", SpaceStage.PLANET_AT)
+	mat.set_shader_parameter("mid", _stage.planet_at)
 	mat.set_shader_parameter("rad", sm.radius)
 	_bubble.material_override = mat
 	_stage.planet.add_child(_bubble)
@@ -1819,7 +1820,7 @@ func _make_terrain(list: Array) -> void:
 		if z.kind == "asteroids":
 			_rocks(root, float(z.r) * K, rng)
 		else:
-			root.add_child(GasCloud.make(float(z.r) * K, SpaceStage.PLANET_SUN, rng.randi()))
+			root.add_child(GasCloud.make(float(z.r) * K, _stage.sun_dir(), rng.randi()))
 		_terrain.append({"node": root, "kind": z.kind})
 
 

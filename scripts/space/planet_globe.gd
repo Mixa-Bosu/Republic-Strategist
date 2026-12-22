@@ -12,7 +12,6 @@ extends Node3D
 signal painted   # the fine picture is on
 
 const SURFACE_PX := 4096
-const CLOUD_PX := 3072
 const TILE := 512              # painted one tile a frame, so nothing stalls
 ## How far round the globe each picture reaches from the point below us.
 const SURFACE_ARC := 1.48      # 85 degrees
@@ -27,8 +26,13 @@ const DRIFT_MAX := 0.38
 ##   cities  lights at night                    lava, glow   shine by themselves
 ##   cracks  crevasses in the ice
 ##   cover, swirl, bands: its clouds            haze    how thick the air looks
+##   great   1 = one great storm that always faces us
+##   roll    any word: rolls the dice again for its lands and clouds
 ##   glint   how much its seas throw the sun back (1 unless told)
 const KINDS := {
+	"moon": {"size": 1.6, "sea": 0.0, "rough": 0.35, "ice": 0.0, "patchy": 0.5, "pits": 1.0,
+		"deep": "303234", "shoal": "505254", "low": "8e8c88", "low2": "6a6866", "high": "9c9a96", "peak": "c4c2be",
+		"light": "ffffff", "cover": 0.0, "swirl": 0.0, "bands": 0.0, "cloud": "ffffff", "air": "303438", "haze": 0.05},
 	"green": {"size": 1.5, "sea": 0.56, "rough": 0.55, "ice": 0.10, "patchy": 0.45, "cities": 0.18,
 		"deep": "0a2340", "shoal": "1f5f78", "low": "3d5a2a", "low2": "6f7a3c", "high": "7a6a4c", "peak": "d9dde0",
 		"light": "ffcf8a", "cover": 0.50, "swirl": 0.45, "bands": 0.3, "cloud": "ffffff", "air": "73b2ff", "haze": 0.55},
@@ -78,7 +82,7 @@ const WORLDS := {
 	"nal_hutta": {"kind": "jungle", "sea": 0.42, "deep": "24301a", "shoal": "4c5a2a", "low": "5a5a2c", "low2": "46502a", "high": "6a5a38", "cloud": "d8d4a0", "air": "c0c878", "haze": 0.95, "cover": 0.6},
 	"ylesia": {"kind": "ocean", "sea": 0.72, "low": "3c6a34", "low2": "5c7a3c", "cover": 0.5, "swirl": 0.5},
 	"toydaria": {"kind": "jungle", "sea": 0.38, "deep": "1c2c28", "low": "50583a", "low2": "3c4a34", "air": "b4cca0"},
-	"kamino": {"kind": "ocean", "sea": 1.0, "cover": 0.92},
+	"kamino": {"kind": "ocean", "sea": 1.0, "cover": 0.92, "great": 1.0},
 	"tatooine": {"kind": "desert", "cover": 0.12},
 	"geonosis": {"kind": "desert", "low": "a85a34", "low2": "8a4426", "high": "6c3420", "peak": "c88a5c", "mesas": 0.38, "cloud": "f0c8a4", "air": "ff9a68", "cover": 0.24},
 	"florrum": {"kind": "desert", "low": "9a8a5a", "low2": "7a6a44", "high": "5e5038", "peak": "b0a47c", "pits": 0.4, "air": "e0d0a0"},
@@ -86,14 +90,14 @@ const WORLDS := {
 	"saleucami": {"kind": "rock", "low": "8c6e78", "low2": "a08a78", "high": "6a5460", "pits": 0.9, "sea": 0.15, "air": "d8b8d0"},
 	"utapau": {"kind": "rock", "low": "8c8470", "low2": "a49a80", "high": "6c6252", "pits": 0.8, "mesas": 0.3, "sea": 0.05},
 	"ord_mantell": {"kind": "rock", "sea": 0.34, "low": "7c6c4c", "low2": "5c6442", "cities": 0.2},
-	"mandalore": {"kind": "rock", "low": "a49a84", "low2": "8a8674", "high": "7a7264", "peak": "d0c8b8", "cover": 0.3, "sea": 0.04, "pits": 0.5, "cities": 0.12, "air": "c4d0d8"},
+	"mandalore": {"kind": "rock", "low": "8c8472", "low2": "726e60", "high": "686054", "peak": "b0a898", "cover": 0.3, "sea": 0.04, "pits": 0.5, "cities": 0.12, "air": "c4d0d8"},
 	"bothawui": {"kind": "green", "sea": 0.4, "low": "5c7034", "low2": "8a7a44", "cities": 0.35},
 	"brentaal": {"kind": "rock", "sea": 0.3, "cities": 0.5, "low": "7a7456"},
 	"ilum": {"kind": "ice"},
 	"mygeeto": {"kind": "ice", "glow": 0.5, "light": "a8d8ff", "low": "9ab0c0", "low2": "7a90a8", "cities": 0.2, "cover": 0.5},
 	"muunilinst": {"kind": "green", "sea": 0.62, "low": "4c5c44", "low2": "6c7460", "cities": 0.4, "air": "90b8d8"},
 	"christophsis": {"kind": "ice", "ice": 0.05, "deep": "0c2c4c", "shoal": "3a84a8", "low": "4c7c94", "low2": "6a98a8", "high": "84b4c0", "peak": "c8f0f4", "glow": 0.8, "light": "7ff0ff", "sea": 0.3, "cover": 0.36, "air": "80e0f0"},
-	"umbara": {"kind": "dark"},
+	"umbara": {"kind": "dark", "roll": "b"},
 	"dathomir": {"kind": "dark", "low": "4a201c", "low2": "2e1a1a", "high": "5c3028", "peak": "8a5a48", "shoal": "2c2024", "light": "ff6a40", "glow": 0.25, "cloud": "b08a80", "air": "e07050"},
 	"raxus": {"kind": "green", "sea": 0.46, "low": "4a5c34", "low2": "7a7444", "cities": 0.3, "air": "a0b8f0"},
 	"cato_neimoidia": {"kind": "jungle", "rough": 0.9, "sea": 0.3, "cities": 0.2, "cover": 0.78, "swirl": 0.25, "low": "4a5a3a", "low2": "6a6a4c", "air": "c8d4c0", "haze": 0.9},
@@ -200,6 +204,8 @@ uniform vec3 sun;
 const CLOUDS := "
 uniform float cover = 0.5;       // how much of it is under cloud
 uniform float swirl = 0.5;       // calm streaks to great storms
+uniform float great = 0.0;       // 1: one great storm always faces us
+uniform vec2 great_at = vec2(0.06, 0.08);
 uniform float bands = 0.3;       // drawn out along the wind
 float cloud_at(vec3 n, int fine) {
 	vec3 p = n + seed * 1.7;
@@ -210,6 +216,7 @@ float cloud_at(vec3 n, int fine) {
 	for (int i = 0; i < 7; i++) {
 		float k = float(i);
 		vec3 eye = normalize(vec3(sin(seed.x * 13.0 + k * 2.4), sin(seed.y * 11.0 + k * 1.7) * 0.8, cos(seed.z * 17.0 + k * 2.9)));
+		if (i == 0 && great > 0.0) { eye = normalize(mid_way + side_way * great_at.x + top_way * great_at.y); }
 		float tight = 34.0 + 12.0 * float((i * 5) % 7);
 		float d = distance(q, eye);
 		float a = swirl * 4.0 * exp(-d * d * tight) * (dot(eye, axis) > 0.0 ? 1.0 : -1.0);
@@ -333,7 +340,7 @@ void fragment() {
 	}
 	float up = h + 0.10 * fbm(p * 15.0, 4);
 	c = mix(c, high.rgb, smoothstep(0.24, 0.55, up + steep * 0.18));
-	c = mix(c, peak.rgb, smoothstep(0.62, 0.78, up));
+	c = mix(c, peak.rgb, smoothstep(0.60, 1.0, up + 0.35 * fbm(p * 6.0 + 9.0, 6)));
 	if (mesas > 0.0) { c *= 1.0 + mesas * 0.12 * sin(h * 60.0 + fbm(p * 5.0, 3) * 4.0); }
 	float water = 0.0;
 	if (wet) {
@@ -342,7 +349,7 @@ void fragment() {
 		water = 1.0;
 	}
 	// Ice at the poles, ragged at the edge.
-	float cold = smoothstep(1.0 - ice, 1.0 - ice + 0.05, lat + 0.10 * fbm(p * 5.0, 6) + clamp(h, 0.0, 0.5) * 0.12);
+	float cold = step(0.001, ice) * smoothstep(1.0 - ice, 1.0 - ice + 0.05, lat + 0.10 * fbm(p * 5.0, 6) + clamp(h, 0.0, 0.5) * 0.12);
 	c = mix(c, vec3(0.80, 0.87, 0.93) * (0.88 + 0.2 * fbm(p * 26.0, 4)), cold);
 	water *= 1.0 - cold;
 	if (cracks > 0.0) {
@@ -517,17 +524,21 @@ static func look_of(pid: String) -> Dictionary:
 	return out
 
 
-## `lanes`: how many bits of the fine picture get painted at a time.
-static func make(pid: String, radius: float, to_us: Vector3, to_sun: Vector3, lanes := 2) -> PlanetGlobe:
+## `lanes`: how many bits of the fine picture get painted at a time. `px`: how
+## big that picture is (less will do for something far away).
+static func make(pid: String, radius: float, to_us: Vector3, to_sun: Vector3, lanes := 2, px := SURFACE_PX) -> PlanetGlobe:
 	var g := PlanetGlobe.new()
 	g.name = "planet"
 	g.look = look_of(pid)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("world " + pid)
+	rng.seed = hash("world " + pid + String(g.look.get("roll", "")))
 	var mid := to_us.normalized()
 	var side := Vector3.UP.cross(mid).normalized()
+	# Leaning over, so we look at its waist and not down on a pole.
+	var axis := Vector3(rng.randf_range(-0.35, 0.35), 1.0, rng.randf_range(-0.35, 0.35)).normalized()
+	axis = (axis - mid * axis.dot(mid) * 0.7).normalized()
 	var frame := {"mid_way": mid, "side_way": side, "top_way": mid.cross(side), "sun": to_sun.normalized(),
-		"axis": (Vector3(rng.randf_range(-0.35, 0.35), 1.0, rng.randf_range(-0.35, 0.35))).normalized(),
+		"axis": axis,
 		"seed": Vector3(rng.randf(), rng.randf(), rng.randf()) * 19.0}
 	var ball := MeshInstance3D.new()
 	ball.mesh = CineKit._sphere(radius, 160)
@@ -549,7 +560,7 @@ static func make(pid: String, radius: float, to_us: Vector3, to_sun: Vector3, la
 	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	skin.material_override = CineKit.shader_mat(HALO, {"col": g.air(), "sun": to_sun.normalized(), "rad": radius})
 	g.add_child(skin)
-	g._paint(frame, lanes)
+	g._paint(frame, lanes, px)
 	return g
 
 
@@ -564,22 +575,22 @@ func drift(dt: float) -> void:
 
 
 ## Paints the world: a small picture at once, then the fine one bit by bit.
-func _paint(frame: Dictionary, lanes: int) -> void:
+func _paint(frame: Dictionary, lanes: int, px: int) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var a := _canvas(PAINT_SURFACE, 1024, SURFACE_ARC, frame)
-	var c := _canvas(PAINT_CLOUDS, 768, CLOUD_ARC, frame)
+	var a := _canvas(PAINT_SURFACE, mini(px, 1024), SURFACE_ARC, frame)
+	var c := _canvas(PAINT_CLOUDS, mini(px, 1024) * 3 / 4, CLOUD_ARC, frame)
 	_mat.set_shader_parameter("surface", a.get_texture())
 	_mat.set_shader_parameter("clouds", c.get_texture())
-	await _paint_fine("surface", PAINT_SURFACE, SURFACE_PX, SURFACE_ARC, frame, lanes)
-	await _paint_fine("clouds", PAINT_CLOUDS, CLOUD_PX, CLOUD_ARC, frame, lanes)
+	await _paint_fine("surface", PAINT_SURFACE, px, SURFACE_ARC, frame, lanes)
+	await _paint_fine("clouds", PAINT_CLOUDS, px * 3 / 4, CLOUD_ARC, frame, lanes)
 	a.queue_free()
 	c.queue_free()
 	painted.emit()
 
 
 func _paint_fine(what: String, code: String, px: int, arc: float, frame: Dictionary, lanes: int) -> void:
-	if RenderingServer.get_video_adapter_name().contains("llvmpipe") and OS.get_environment("GLOBE_FINE") == "":
+	if px > 1024 and RenderingServer.get_video_adapter_name().contains("llvmpipe") and OS.get_environment("GLOBE_FINE") == "":
 		px /= 4   # no graphics card: this would take half a minute
 	var t := TILE if px % TILE == 0 else px
 	var n := px / t
@@ -619,7 +630,7 @@ func _canvas(code: String, px: int, arc: float, frame: Dictionary) -> SubViewpor
 	r.material = CineKit.shader_mat(code, frame)
 	r.material.set_shader_parameter("arc", arc)
 	for k in look:
-		if not k in ["kind", "air", "cloud", "haze", "glint"]:
+		if not k in ["kind", "air", "cloud", "haze", "glint", "roll"]:
 			r.material.set_shader_parameter(k, Color(String(look[k])) if look[k] is String else look[k])
 	vp.add_child(r)
 	add_child(vp)

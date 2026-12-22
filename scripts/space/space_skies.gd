@@ -58,8 +58,9 @@ static func pick(where: String) -> String:
 	return names[absi(hash(where)) % names.size()]
 
 
-## Turns a sky's best spot to where a battle opens, on CineKit's sky material.
-static func fit(m: ShaderMaterial, sky: String) -> void:
+## Turns a sky's best spot to where a battle opens, on CineKit's sky material,
+## `by` degrees off it where the planet would hide it (WorldSights.SEATS).
+static func fit(m: ShaderMaterial, sky: String, by := Vector2.ZERO) -> void:
 	var s: Dictionary = SKIES.get(sky, {})
 	var b := Basis.IDENTITY
 	if s.has("at"):
@@ -67,6 +68,8 @@ static func fit(m: ShaderMaterial, sky: String) -> void:
 		var down: float = s.at.y * PI
 		var from := Vector3(sin(lon) * sin(down), cos(down), -cos(lon) * sin(down))
 		var show: Vector2 = s.get("to", SHOW)
+		if show != SUN:
+			show += by
 		var left := deg_to_rad(show.x)
 		var up := deg_to_rad(show.y)
 		var to := Vector3(sin(left) * cos(up), sin(up), cos(left) * cos(up))
