@@ -318,11 +318,21 @@ func _arrive(w: Dictionary) -> float:
 		got += 1
 		if b.animate and b.view:
 			t = maxf(t, b.view.arrive(u, e[1], got * 0.35))
+		if b.sight != null and not b.in_sight(u):
+			b.sight.moved_unseen(u)
 	w.n = 0
 	_came += got
 	if got > 0:
-		b._log_msg("[color=#ff8a6a]%d more droid%s on the field.[/color]" % [got, "" if got == 1 else "s"])
+		var from: String = {"right": "east", "left": "west", "top": "north", "bottom": "south"}[_side_of(spots[0][0])]
+		b._log_msg("[color=#ff8a6a]%d more droid%s on the field, from the %s.[/color]" % [got, "" if got == 1 else "s", from])
 	return t
+
+
+func _side_of(c: Vector2i) -> String:
+	for s in ["right", "left", "top", "bottom"]:
+		if (map.edges.get(s, []) as Array).has(c):
+			return s
+	return "right"
 
 
 ## The next droid to come: a real one held back, or a made-up B1.
@@ -660,7 +670,7 @@ func _cell_goal() -> Dictionary:
 ## He runs for the gunship. The scientist lets the others go ahead.
 func _vip_act(u: Dictionary) -> float:
 	var field: Dictionary = b._walk_field(FieldMap._cells(zone))
-	var foes: Array = b.alive(CIS).filter(func(f): return f.get("awake", true))
+	var foes: Array = b.alive(CIS).filter(func(f): return f.get("awake", true) and b.in_sight(f))
 	var others: Array = b.fighters(REP).filter(func(m): return not is_vip(m))
 	var here := int(field.get(u.cell, 999))
 	var steps: Dictionary = b.reachable(u)
@@ -711,17 +721,30 @@ func pull(u: Dictionary) -> Array:
 				var goal := _cell_goal()
 				return _round(Rect2i(goal.cell, Vector2i.ONE)) if not goal.is_empty() else []
 			if not vip.is_empty():
-				return [vip.cell]
+				return _word_of(vip)
 		"hold":
 			return FieldMap._cells(zone) + (_round(zone) if ours else [])
 		"general":
 			if ours and not boss.is_empty():
-				return [boss.cell]
+				return [boss_place()]
 		"relay":
 			return _round(Rect2i(relay.cell, Vector2i.ONE).grow(1)) if ours else _round(Rect2i(relay.cell, Vector2i.ONE))
 		"escort":
-			return FieldMap._cells(zone) if ours else [vip.cell]
+			return FieldMap._cells(zone) if ours else _word_of(vip)
 	return []
+
+
+## Where the droids think that one is ([] = no idea: they fight and search).
+func _word_of(m: Dictionary) -> Array:
+	if b.sight == null:
+		return [m.cell]
+	return [b.sight.known[m.t.uid].cell] if b.sight.known.has(m.t.uid) else []
+
+
+## Where their general is, as far as you know: where he was last seen, else
+## at the post the briefing gave you.
+func boss_place() -> Vector2i:
+	return boss.cell if b.in_sight(boss) else Vector2i(boss.get("last_cell", boss.get("home", boss.cell)))
 
 
 func _round(r: Rect2i) -> Array:
@@ -819,5 +842,5 @@ func marks() -> Array:
 					out.append({"kind": "gun", "rect": g.rect, "col": "red" if int(g.set) >= 0 else "gold", "text": String(g.name)})
 		"general":
 			if not boss.is_empty() and boss.hp > 0:
-				out.append({"kind": "spot", "cell": boss.cell, "col": "gold", "text": ""})
+				out.append({"kind": "spot", "cell": boss_place(), "col": "gold", "text": ""})
 	return out

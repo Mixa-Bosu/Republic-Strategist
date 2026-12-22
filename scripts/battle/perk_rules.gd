@@ -275,9 +275,14 @@ func _alone(u: Dictionary, at: Vector2i) -> bool:
 	return not b.alive(Game.REPUBLIC).any(func(a): return not is_same(a, u) and not a.get("turret", false) and _far(a.cell, at) <= 4.0)
 
 
+## Is this tile in the light of a flare?
+func lit(c: Vector2i) -> bool:
+	return flares.any(func(f): return (f.cells as Array).has(c))
+
+
 ## What cover a man has, once shields beside him and flares are counted.
 func cover_of(target: Dictionary, cov: int) -> int:
-	if target.side == Game.CIS and flares.any(func(f): return (f.cells as Array).has(target.cell)):
+	if target.side == Game.CIS and lit(target.cell):
 		return 0
 	if target.side == Game.REPUBLIC and cov < b.COVER_HALF:
 		for a in b.alive(Game.REPUBLIC):
@@ -401,6 +406,8 @@ func shot_cost(u: Dictionary) -> int:
 ## and the kill put down to whoever did it. An entry for BattleView._blown.
 func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true) -> Dictionary:
 	var was: bool = v.hp > 0
+	if b.sight != null:
+		b.sight.give_away(v)
 	var soaked: int = 0 if blast else DroidKinds.soak(v, dmg, false)
 	var got := hurt(v, dmg - soaked, blast)
 	if was and v.hp <= 0 and not u.is_empty() and v.side != u.side:
@@ -692,6 +699,7 @@ func spend(u: Dictionary, id: String) -> void:
 	u.ap = 0 if cost >= 2 else maxi(0, int(u.ap) - cost)
 	if cost > 0:
 		u.ow = {}
+		u.strides = 0
 	if not u.has("quick"):
 		u.quick = []
 	u.quick.append(id)

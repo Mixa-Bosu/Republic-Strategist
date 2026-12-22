@@ -39,6 +39,8 @@ func _draw() -> void:
 		return
 	var aiming: bool = battle.view.aim.picking()
 	var hover: Dictionary = battle.unit_at(battle.hover_cell)
+	if not aiming:
+		_dark()
 	for u in battle.units:
 		if int(u.hp) <= 0:
 			if u.has("down"):
@@ -51,6 +53,8 @@ func _draw() -> void:
 		if s.is_empty():
 			continue
 		var head: Vector2 = s[0]
+		if not Rect2(Vector2(-300, -300), size + Vector2(600, 600)).has_point(head):
+			continue
 		var foe: bool = u.side != Game.REPUBLIC
 		if on and battle.mode in ["shoot", "util"]:
 			_brackets(head, s[1], foe)
@@ -74,6 +78,30 @@ func _draw() -> void:
 			y -= 18.0
 
 
+## What nobody sees any more, or has only heard: said when you point at it.
+func _dark() -> void:
+	var eyes: SightView = battle.view.eyes
+	if eyes == null or battle.sight == null:
+		return
+	var cam: Camera3D = battle.view.camera
+	for id in eyes.ghosts:
+		var g: Dictionary = eyes.ghosts[id]
+		if g.cell != battle.hover_cell:
+			continue
+		var at: Vector3 = g.at + Vector3(0, 2.2, 0)
+		if not cam.is_position_behind(at):
+			var ago: int = int(battle.round_no) - int(g.round)
+			_text(cam.unproject_position(at), "Last seen here" if ago <= 0 else "Last seen %d turn%s ago" % [ago, "" if ago == 1 else "s"], 14, UITheme.ACCENT)
+	if battle.noticed_by > 0 and battle.mode == "move":
+		var at: Vector3 = battle.view.cell_pos(battle.hover_cell) + Vector3(0, 0.3, 0)
+		if not cam.is_position_behind(at):
+			_text(cam.unproject_position(at) + Vector2(0, 34), "They'd notice him here", 14, UITheme.ACCENT)
+	for n in battle.sight.noises:
+		var at: Vector3 = battle.view.cell_pos(n.cell) + Vector3(0, 0.5, 0)
+		if not cam.is_position_behind(at):
+			_text(cam.unproject_position(at), "Movement", 13, UITheme.ACCENT)
+
+
 ## Your odds of hitting every droid in sight, worked out when something
 ## changes, not every frame.
 func work_out(show: bool) -> void:
@@ -83,7 +111,7 @@ func work_out(show: bool) -> void:
 	if battle.mode == "util":
 		wpn = String(me.get("util", ""))
 		show = show and wpn in ["pistol", "stun", "double", "headshot", "fan"]
-	if not show or not battle.mode in ["move", "shoot", "util"]:
+	if not show or int(me.get("ap", 0)) <= 0 or not battle.mode in ["move", "shoot", "util"]:
 		return
 	for u in battle.alive(Game.CIS):
 		if battle.in_sight(u):
@@ -99,7 +127,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 	if over:
 		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
-		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)], 12, UITheme.MUTED])
+		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)] + ("  Sees %d" % int(battle.sight.reach(u)) if battle.sight != null and not foe else ""), 12, UITheme.MUTED])
 		if foe and u.has("kind"):
 			for line in String(DroidKinds.KINDS[u.kind].tip).trim_suffix(".").split(". "):
 				out.append([line, 12, UITheme.MUTED])
@@ -112,7 +140,7 @@ func _words(u: Dictionary, over: bool) -> Array:
 		out.append(["Hasn't seen you", 13, UITheme.MUTED])
 	var st := String(battle._status_text(u)).trim_prefix(" · ")
 	if st != "":
-		out.append([st.capitalize() if not st.contains(",") else st.left(1).to_upper() + st.substr(1), 13, UITheme.GOLD if not foe else UITheme.ACCENT])
+		out.append([st.left(1).to_upper() + st.substr(1), 13, UITheme.GOLD if not foe else UITheme.ACCENT])
 	return out
 
 

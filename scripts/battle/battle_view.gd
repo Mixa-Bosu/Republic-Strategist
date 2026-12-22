@@ -36,6 +36,7 @@ var _props := []              # one Node3D per battle prop (terminal, locker, ca
 var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
+var eyes: SightView              # what your men see and don't (v0.97), or null: everything shows
 var goals: MissionView           # what the mission put on the field (v0.70), or null
 var _compound_cells := {}     # v0.44.1: its plan (tile -> char; blank tiles are open field)
 var _mast_at := Vector2i(-1, -1)   # the wall corner the comms mast stands on
@@ -140,6 +141,9 @@ func _clear() -> void:
 	if goals != null and is_instance_valid(goals):
 		goals.queue_free()
 	goals = null
+	if eyes != null and is_instance_valid(eyes):
+		eyes.queue_free()
+	eyes = null
 	_mast_at = Vector2i(-1, -1)
 	_pan = Vector2(20, 15)
 	_sun.light_energy = 0.9
@@ -314,6 +318,10 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			fighter(u).snap()
 		if _units[u.t.uid].rig is DroidRig:
 			DroidWreck.cut(_units[u.t.uid].rig)
+	if rules != null and rules.sight != null:
+		eyes = SightView.new()
+		add_child(eyes)
+		eyes.setup(self, rules.sight)
 
 	_cam_target = Vector3(-2.5, 0, 1.0)     # (the squad pane stands on the left)
 	if mission != null:
@@ -1562,6 +1570,66 @@ func move_unit(u: Dictionary, path: Array, delay := 0.0, dash := false, going_on
 	return f.move(path, delay, dash, going_on) if f != null else 0.0
 
 
+## A droid's walk where your men don't see all of it (v0.97): seen[i] says
+## whether it shows on path[i]. It starts one tile before it comes out and
+## goes on for one more once it is out of sight; the rest it just is there.
+## The camera gets to it before it steps out.
+func walk_in_dark(u: Dictionary, path: Array, seen: Array, delay := 0.0, dash := false, going_on := false) -> float:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	var f := fighter(u)
+	if v.is_empty() or f == null:
+		return 0.0
+	var out: bool = (v.node as Node3D).visible
+	var first := seen.find(true)
+	if first < 0 and not out:
+		f.put(path[-1])
+		return 0.0
+	var a := 0 if out else maxi(0, first - 1)
+	var z := path.size() - 1
+	while z > a and not seen[z] and not seen[z - 1]:
+		z -= 1
+	var wait := 0.0
+	if not out:
+		if a > 0:
+			f.put(path[a - 1])
+		wait = clampf(Vector2(cell_pos(path[a]).x - _cam_target.x, cell_pos(path[a]).z - _cam_target.z).length() * 0.07, 0.0, 0.7)
+		after(delay, func(): follow(u))
+	var t := f.move(path.slice(a, z + 1), delay + wait, dash, going_on or z < path.size() - 1)
+	if z < path.size() - 1:
+		var end: Vector2i = path[-1]
+		after(delay + wait + t + SightView.HOLD, func(): if u.hp > 0 and u.cell == end: f.put(end))
+	return wait + t
+
+
+## One of yours has just spotted somebody: he says so, and the camera takes
+## them both in.
+func contact(u: Dictionary, who: Array, word: String, delay := 0.0) -> float:
+	call_out(u, word, delay)
+	grunt(u, "spot", 2.0, delay)
+	after(delay, func():
+		var near: Dictionary = who[0]
+		for w in who:
+			if Vector2(w.cell).distance_to(Vector2(u.cell)) < Vector2(near.cell).distance_to(Vector2(u.cell)):
+				near = w
+		var a := cell_pos(u.cell)
+		var b := cell_pos(near.cell)
+		var mid := a.lerp(b, 0.5) + camera.global_transform.basis.x * _cam_dist * PANEL_SHIFT * 0.5
+		var far := Vector2(mid.x - _cam_target.x, mid.z - _cam_target.z).length()
+		if far > 4.0:
+			_was = {}
+			var from := _cam_target
+			_tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_method(func(k: float):
+				_cam_target = from.lerp(Vector3(mid.x, 0.0, mid.z), k)
+				_update_camera(), 0.0, 1.0, 0.55))
+	return 0.6
+
+
+## What your men heard on the droids' turn, on the ground.
+func hear_noises() -> void:
+	if eyes != null:
+		eyes.hear()
+
+
 func face(u: Dictionary, target_cell: Vector2i) -> void:
 	var v: Dictionary = _units[u.t.uid]
 	var dir: Vector3 = cell_pos(target_cell) - v.node.position
@@ -2227,6 +2295,10 @@ func pick_up() -> float:
 func arrive(u: Dictionary, from: Vector2i, delay := 0.0) -> float:
 	_add_unit(u)
 	var v: Dictionary = _units[u.t.uid]
+	if eyes != null:
+		eyes.added(u)
+		if not (v.node as Node3D).visible:
+			return 0.0          # (nobody sees it come: battle.gd says what your men hear)
 	(v.node as Node3D).position = cell_pos(from)
 	var f := fighter(u)
 	if f == null:
@@ -2322,6 +2394,8 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	if v.get("fallen", false):
 		return
 	v.fallen = true
+	if eyes != null:
+		eyes.reveal(u)
 	v.label.visible = false
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
@@ -2602,6 +2676,7 @@ func _float_text(p: Vector3, text: String, col: Color, big := 1.0) -> void:
 	var tw := l.create_tween().set_parallel(true)
 	tw.tween_property(l, "position:y", p.y + 1.2, 1.1)
 	tw.tween_property(l, "modulate:a", 0.0, 1.1).set_delay(0.4)
+	tw.tween_property(l, "outline_modulate:a", 0.0, 1.1).set_delay(0.4)
 	tw.chain().tween_callback(l.queue_free)
 
 
@@ -2665,6 +2740,14 @@ func draw_overlay(o: Dictionary) -> void:
 		n += _ring(im, cell_pos(path[-1]), 0.45, Color(col, 1.0))
 		for c in o.get("trip", []):
 			n += _cross(im, cell_pos(c), 0.32, Color(1.0, 0.2, 0.15, 1.0))
+		# A guard who would notice him there: a dashed look from its eyes to him.
+		for c in o.get("notice", []):
+			var eye: Vector3 = cell_pos(c) + Vector3(0, 1.6, 0)
+			var him := cell_pos(path[-1]) + Vector3(0, 1.0, 0)
+			var bits := maxi(3, roundi(eye.distance_to(him) / 0.7))
+			for i in bits:
+				_strip(im, eye.lerp(him, (i + 0.2) / bits), eye.lerp(him, (i + 0.75) / bits), 0.06, Color(1.0, 0.36, 0.28, 0.9))
+			n += 1
 	var hover: Vector2i = o.get("hover", Vector2i(-1, -1))
 	_pointed = hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < cols and hover.y < rows:
@@ -3025,7 +3108,7 @@ func after(delay: float, f: Callable) -> void:
 func call_out(u: Dictionary, text: String, delay := 0.0) -> void:
 	after(delay, func():
 		var v: Dictionary = _units.get(u.t.uid, {})
-		if not v.is_empty():
+		if not v.is_empty() and (v.node as Node3D).visible:
 			_float_text(v.node.position + Vector3(0, UNIT_HEIGHT + 1.0, 0), text, Color("ffd166")))
 
 

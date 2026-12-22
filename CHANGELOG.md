@@ -3,6 +3,24 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.97 (Dec 22): Droids stay hidden until you spot them
+Casper picked three ideas, "but lets work on A first, then B, then C". This is A.
+- **You see what your men see.** A clone sees 10 tiles, the scouts (Recon, Spotter, ARF, BARC) and snipers 13, everyone two more from high ground. Walls and hills are in the way. Ground nobody sees lies in a blue shade.
+- **"Contact!"** A man who spots a droid on the way stops, and keeps the steps he had left. Walking on with them is free, so nobody runs blind into a whole squad.
+- **Last seen here.** A droid that slips away leaves a red hologram of itself for three rounds.
+- **Movement.** Droids on the move within 12 tiles are heard: rings on the ground, and droid chatter out in the shade.
+- **The droids play fair too.** They used to know where all your men were. Now they go by what they saw or heard, look where they last saw you, and lose you after three rounds.
+- **Patrols.** With three groups or more on guard, some walk a beat (three tiles a turn, all together, and never through your landing).
+- **Getting the jump on them.** A droid that hasn't seen you is easier to hit (+15, "Hasn't seen us"). Point at a tile and a dashed red line shows which guard would notice your man there. A patrol that walks into you takes cover that turn and doesn't shoot.
+- **Nobody can shoot you unseen.** Whoever fires at you shows himself.
+- **No hunting for the last one.** The last two droids come looking for you, and after three quiet rounds the gunship tells you where to look.
+- **More to scout with:** flares and scouting darts show droids in the shade, and a terminal has a new choice, "Look through their cameras".
+- **Fixed:** a health bar near the edge of the screen filled the log with errors, and the hit chance stayed over a droid when the man had no actions left.
+- The tutorial and boarding fights play as before. Auto-resolve keeps to the same rules.
+- For other code: `battle.sight` (`FieldSight`, null aboard ships and in the tutorial) says who sees what: ask `battle.in_sight(u)`, and `sight.give_away(u)` shows one. `view.eyes` (`SightView`) draws it.
+- Checked: 714 pairs of men and droids for shots from the dark (none), whole fights played with all their pictures on eight worlds (no errors), and 280 auto-played fights: 194 won, 190 before. Against six squads it is a little harder than it was (69 of 96 won, 80 before).
+- Casper's eye: how dark the shade is, how far a clone sees, and whether the droids find you too soon or too late.
+
 ## v0.96.1 (Dec 22): The tactical droid in the story
 Casper: "didnt you find a tactical droid model, he isnt replaced in the cutscenes". He was only in the battles. The story still drew a brown paper stand-in.
 - **The tactical droid is the real one in the opening:** over the ambush and in your cell, the same model as the battles' generals, lit by the scene behind him.

@@ -29,6 +29,7 @@ const BARE_FOR := {"idle": "gest/idle_neutral", "run_forward": "act/run", "sprin
 	"idle_crouching": "melee/haunches", "idle_crouching_aiming": "melee/haunches", "fight/low": "melee/haunches", "fight/low_l": "melee/haunches"}
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const FULL := 40                    # battle.gd's COVER_FULL
+const STROLL := 1.9                  # a droid on its beat
 const ACCEL := 15.0
 const BRAKE := 11.0
 const BODY := 0.30                  # half his width
@@ -182,7 +183,10 @@ func _foes() -> Array:
 	if view.rules == null:
 		return []
 	var out := []
-	for f in view.rules.units:
+	if u.get("idle", false):
+		return out                 # (a guard who hasn't noticed anybody doesn't stare at them)
+	var list: Array = view.rules.units if view.rules.sight == null or u.side == Game.REPUBLIC else view.rules.sight.foes()
+	for f in list:
 		if f.side != u.side and f.hp > 0 and view.rules.in_sight(f):
 			out.append(f)
 	return out
@@ -209,8 +213,11 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var hurt: bool = clone and (rig as TrooperRig).hurt
 	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("droideka" if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash else ""))
 	var top: float = SPEED[kind] if moves else SPEED.clone
+	var strolls: bool = u.get("strolls", false) and not clone and not rig is DroidekaRig      # (on its beat, with nothing on its mind)
+	if strolls:
+		top = STROLL
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward")))),
+		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not (rig is DroidekaRig and (length > 2.6 or u.get("rolling", false))) else ("sprint_forward" if dash and clone else "run_forward")))),
 		"wall": clone and st.kind == HIGH and length > 1.6}
 	var time := 0.0
 	var ds := 0.05
@@ -935,6 +942,14 @@ func place() -> void:
 	_yaw = node.rotation.y
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
+
+
+## Nobody is looking: he is simply on that tile now.
+func put(c: Vector2i) -> void:
+	if done:
+		return
+	node.position = view.cell_pos(c)
+	place()
 
 
 ## The gunship has set him down: into cover, not all at the same moment.

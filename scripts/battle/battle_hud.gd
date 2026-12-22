@@ -618,7 +618,7 @@ func _fill_goal() -> void:
 			more.append("[color=#%s]%s%s[/color]" % [(UITheme.GREEN if l.done else UITheme.TEXT).to_html(false), l.text, "  done" if l.done else count])
 		if int(job.rounds_left) >= 0:
 			more.append("[color=#%s]%s[/color]" % [UITheme.GOLD.to_html(false), "Last round" if int(job.rounds_left) <= 1 else "%d rounds left" % int(job.rounds_left)])
-		more.append("%d droids on the field" % left)
+		more.append("%d droids on the field" % left + ("" if battle.sight == null else ", %d in sight" % battle.fighters(Game.CIS).filter(func(f): return battle.in_sight(f)).size()))
 	_goal_more.text = "\n".join(more)
 	_goal.reset_size()
 	# A warning over everything else.

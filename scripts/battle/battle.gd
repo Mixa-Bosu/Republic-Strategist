@@ -84,9 +84,11 @@ var lift := {}                       # tile -> 0..1, how far up a hill it lies (
 var ramps := {}                      # ramp tile -> the way up it (FieldMap)
 var decks := {}                      # tiles on top of a platform
 var _fixed := {}                     # tiles of the mission's own things: never cleared for a path
+var noticed_by := 0                  # guards in sight who would notice him on the tile you point at
 var rescued: Array = []              # troopers freed from a droid cell this battle
 var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var perks: BattlePerks               # what the class perks do in this fight
+var sight: FieldSight = null         # who sees what (v0.97: droids are hidden until spotted), or null: everybody sees everybody
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 
 
@@ -345,6 +347,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	decks = {}
 	_fixed = {}
 	mission = null
+	sight = null
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC)
 	next_mission = ""
@@ -355,6 +358,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		_deploy_field(rep, cis)
 		_place_turrets()
 		mission.set_up()
+		sight = FieldSight.new(self)
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -363,6 +367,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	else:
 		_deck_setup(rep, cis)
 	perks.landed()
+	if sight != null:
+		sight.plan_beats()
+		sight.note()
 	animate = true
 	_ending = false
 	if deck.is_empty():
@@ -375,6 +382,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	hud.begin(title)
 	if not tutorial:
 		hud.lesson("")
+		if sight != null and not test and not Game.flags.get("dark_told", false):
+			Game.flags["dark_told"] = true
+			hud.lesson("The droids keep out of sight until one of your men spots them. Nobody can see into the dark ground. Scouts, spotters and snipers see furthest, so send them first.")
 	show()
 	_landing_begin()
 	# XCOM-style: your first clone is already in command.
@@ -567,7 +577,7 @@ func _best_zone(side: String) -> Dictionary:
 			var score := 0
 			for t in strike_cells(c):
 				var u := unit_at(t)
-				if u.is_empty():
+				if u.is_empty() or u.side != side and not _reckons_with(side, u):
 					continue
 				if u.side == side:
 					score -= 3
@@ -576,6 +586,13 @@ func _best_zone(side: String) -> Dictionary:
 			if score > int(best.score):
 				best = {"cell": c, "score": score}
 	return best
+
+
+## Does that side know this one is there (so it can plan by it)?
+func _reckons_with(side: String, u: Dictionary) -> bool:
+	if sight == null:
+		return true
+	return in_sight(u) if side == Game.REPUBLIC else sight.foes().any(func(m): return is_same(m, u))
 
 
 ## A salvo from orbit lands on the 3x3 around c. It doesn't care whose side
@@ -594,6 +611,8 @@ func _strike(c: Vector2i, by: String) -> float:
 		var u := unit_at(t)
 		if u.is_empty():
 			continue
+		if sight != null:
+			sight.give_away(u)
 		var dmg := perks.hurt(u, STRIKE_CENTRE if t == c else STRIKE_EDGE, true)
 		hurt[u.side] += 1
 		if u.hp <= 0:
@@ -1123,18 +1142,30 @@ func reachable(u: Dictionary, budget := -1) -> Dictionary:
 		budget = int(u.move) * clampi(int(u.ap) + int(u.get("legs", 0)), 0, 2)
 		if int(u.ap) > 0 and _perk(u, "barc_throttle"):
 			budget = int(u.move) * 2
+		budget += int(u.get("strides", 0))
 	var dist := {u.cell: 0}
 	var queue := [u.cell]
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_front()
 		for d in DIRS4:
 			var n: Vector2i = c + d
-			if dist.has(n) or not walkable(n) or dist[c] + 1 > budget or not can_step(c, n):
+			if dist.has(n) or not _way_free(u, n) or dist[c] + 1 > budget or not can_step(c, n):
 				continue
 			dist[n] = dist[c] + 1
 			queue.append(n)
 	dist.erase(u.cell)
 	return dist
+
+
+## Can he walk there as far as anyone knows? A droid you can't see doesn't
+## show up as a hole in the tiles he can reach (he stops when he sees it).
+func _way_free(u: Dictionary, c: Vector2i) -> bool:
+	if not passable(c):
+		return false
+	var o := unit_at(c)
+	if o.is_empty():
+		return true
+	return sight != null and animate and player_turn and u.side == Game.REPUBLIC and o.side == Game.CIS and not in_sight(o) and o.get("last_cell", Vector2i(-9, -9)) != c
 
 
 ## Can a man walk straight from one tile to the next? Up and down a platform
@@ -1159,23 +1190,45 @@ func can_step(a: Vector2i, c: Vector2i) -> bool:
 	return true
 
 
-## Actions a move of `steps` costs: 1 inside his move, 2 for a dash.
+## Actions a move of `steps` costs: 1 inside his move, 2 for a dash. Steps he
+## has left from a move he stopped short (strides) are free.
 func move_cost(u: Dictionary, steps: int) -> int:
-	return 1 if steps <= int(u.move) or _perk(u, "barc_throttle") else 2
+	var more := steps - int(u.get("strides", 0))
+	if more <= 0:
+		return 0
+	return 1 if more <= int(u.move) or _perk(u, "barc_throttle") else 2
 
 
-## Pays for a move: a move he was given (legs) goes before his actions.
-func _pay_move(u: Dictionary, cost: int, dash: bool) -> void:
+## Pays for a move: steps he has left first, then a move he was given (legs),
+## then his actions. Returns what it took: {steps, cost, legs, ap, strides}.
+func _pay_move(u: Dictionary, steps: int, dash: bool) -> Dictionary:
+	var cost := move_cost(u, steps)
 	var legs := mini(int(u.get("legs", 0)), cost)
 	if dash and cost == 1 and int(u.ap) > 0:
 		legs = 0        # (Full Throttle: that is an action. The free move stays a short one)
+	var bill := {"steps": steps, "cost": cost, "legs": legs, "ap": mini(int(u.ap), cost - legs), "strides": int(u.get("strides", 0))}
 	u.legs = int(u.get("legs", 0)) - legs
 	u.ap = maxi(0, int(u.ap) - (cost - legs))
+	u.strides = maxi(0, int(bill.strides) - steps) if cost == 0 else 0
+	return bill
+
+
+## He stopped after `walked` steps of the move he paid for: an action he
+## didn't get to use comes back, and the steps he had left are still his.
+func _cut_short(u: Dictionary, bill: Dictionary, walked: int) -> void:
+	u.strides = int(bill.strides)
+	var cost := move_cost(u, walked)
+	var back := int(bill.cost) - cost
+	var ap := mini(back, int(bill.ap))
+	u.ap = int(u.ap) + ap
+	u.legs = int(u.get("legs", 0)) + mini(back - ap, int(bill.legs))
+	var paid := int(bill.strides) + cost * int(u.move) * (2 if _perk(u, "barc_throttle") else 1)
+	u.strides = clampi(paid - walked, 0, int(bill.steps) - walked)
 
 
 ## Can he still do anything this turn, if only walk?
 func can_act(u: Dictionary) -> bool:
-	return not u.is_empty() and int(u.get("hp", 0)) > 0 and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0)
+	return not u.is_empty() and int(u.get("hp", 0)) > 0 and (int(u.get("ap", 0)) > 0 or int(u.get("legs", 0)) > 0 or int(u.get("strides", 0)) > 0)
 
 
 func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
@@ -1369,6 +1422,8 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 		aim.append(["Marked by a spotter", MARK_AIM])
 	if int(target.get("stunned", 0)) > 0:
 		aim.append(["Stunned", 20])
+	if sight != null and target.get("idle", false):
+		aim.append(["Hasn't seen us", FieldSight.OFF_GUARD])
 	perks.aim(u, target, dist, aim, at, reaction, cov, wpn)
 	if u.side == Game.CIS and not u.get("turret", false) and units.any(func(a): return a.get("kind", "") == "tactical" and a.hp > 0 and a.side == u.side \
 			and not is_same(a, u) and int(a.get("stunned", 0)) == 0 and Vector2(a.cell).distance_to(Vector2(at)) <= DroidKinds.ORDERS_REACH):
@@ -1438,8 +1493,15 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	if path.is_empty():
 		return 0.0
 	var dash := path.size() > int(u.move)
-	_pay_move(u, move_cost(u, path.size()), dash)
+	var bill := _pay_move(u, path.size(), dash)
 	u.ow = {}
+	# Yours, on your orders: he stops where he first sees a droid nobody had
+	# seen (v0.97).
+	var contact := sight.first_contact(u, path) if sight != null and animate and player_turn and u.side == Game.REPUBLIC else {}
+	if not contact.is_empty() and int(contact.i) < path.size() - 1:
+		path = path.slice(0, int(contact.i) + 1)
+		dash = path.size() > int(u.move)
+		_cut_short(u, bill, path.size())
 	u.erase("shield")
 	# A droideka curls up and rolls: no shield on the way, no shot after it.
 	var rolls: bool = u.has("bubble_max") and path.size() > 1
@@ -1461,7 +1523,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		u.cell = cell
 		u.steps = int(u.get("steps", 0)) + i + 1 - from_i
 		if animate:
-			t += view.move_unit(u, path.slice(from_i, i + 1), t, dash, true)
+			t += _show_walk(u, path.slice(from_i, i + 1), t, dash, true)
 		from_i = i + 1
 		for w in shooters:
 			watchers.erase(w)
@@ -1477,14 +1539,44 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 			u.erase("rolling")
 			return t
 	u.steps = int(u.get("steps", 0)) + path.size() - from_i
-	u.cell = c
+	u.cell = path[-1]
+	if sight != null and u.side == Game.CIS:
+		sight.track(u, path)
 	if animate and from_i < path.size():
-		t += view.move_unit(u, path.slice(from_i), t, dash)
+		t += _show_walk(u, path.slice(from_i), t, dash)
 	u.erase("rolling")
+	if not contact.is_empty() and u.hp > 0:
+		t += _contact(u, contact.who, t)
 	if not deck.is_empty() and not animate:
 		# Auto-resolve: your men use what they walk onto (consoles, the helm).
 		t += _stepped_on(u)
 	return t
+
+
+## The part of a walk there is to see. A droid only shows on the tiles your
+## men have in sight; the rest of its way takes no time at all.
+func _show_walk(u: Dictionary, part: Array, t: float, dash: bool, going_on := false) -> float:
+	if sight == null or u.side == Game.REPUBLIC:
+		return view.move_unit(u, part, t, dash, going_on)
+	return view.walk_in_dark(u, part, part.map(func(c): return sight.tile_seen(u, c)), t, dash, going_on)
+
+
+## "Contact!" One of yours has just seen something nobody had seen before.
+func _contact(u: Dictionary, who: Array, t: float) -> float:
+	sight.note()
+	var what := {}
+	for f in who:
+		what[String(f.get("kind", "turret" if f.get("turret", false) else ""))] = f
+	var word := "Contact!"
+	for k in ["droideka", "commando", "tactical", "turret"]:
+		if what.has(k):
+			word = {"droideka": "Droideka!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
+			break
+	var left := int(u.get("strides", 0))
+	var line := "[color=#ff8a6a]Contact![/color] %s spots %s.%s" % [u.t.name, who[0].t.name if who.size() == 1 else "%d of them" % who.size(),
+		" He stops: %d step%s left." % [left, "" if left == 1 else "s"] if left > 0 else ""]
+	view.after(t, func(): _log_msg(line))
+	return view.contact(u, who, word, t)
 
 
 # ================================================================ overwatch (cones)
@@ -1523,6 +1615,7 @@ func can_overwatch(u: Dictionary) -> bool:
 func overwatch(u: Dictionary, dir: float) -> float:
 	u.ow = cone_for(u, dir)
 	u.ap = 0
+	u.strides = 0
 	if u.side == Game.REPUBLIC:
 		_log_msg("%s is on overwatch." % u.t.name)
 	if animate and view:
@@ -1568,6 +1661,7 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 	var chance: int = info.hit
 	var had := int(u.ap)
 	if not reaction:
+		u.strides = 0
 		if wpn == "":
 			u.ap = 0 if perks.shot_cost(u) == 0 else maxi(0, had - perks.shot_cost(u))
 		else:
@@ -1584,7 +1678,11 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 	var tag := "%d%%" % chance + (", CRIT" if crit else "")
 	_shot_heard(u, target)
 	var soaked := 0
+	if sight != null and u.side == Game.CIS:
+		sight.give_away(u)
 	if hit:
+		if sight != null:
+			sight.give_away(target)
 		soaked = DroidKinds.soak(target, dmg, maxi(absi(u.cell.x - target.cell.x), absi(u.cell.y - target.cell.y)) <= 1)
 		dmg = perks.hurt(target, dmg - soaked)
 		if target.hp <= 0 and is_same(target, leader):
@@ -1912,6 +2010,9 @@ func _terminal_options(u: Dictionary, i: int) -> Array:
 			"desc": "The compound's doors jam open: clear sight lines through the building, for both sides."})
 		out.append({"kind": "term", "i": i, "act": "doors_lock", "label": "Lock every door", "cost": 1, "ok": true,
 			"desc": "The compound's doors lock shut. Nobody walks through (a Signaller can slice one open again)."})
+	if sight != null:
+		out.append({"kind": "term", "i": i, "act": "cameras", "label": "Look through their cameras", "cost": 1, "ok": true,
+			"desc": "Every droid on the field shows, wherever it is, until the end of your next turn."})
 	var turrets := units.filter(func(t): return t.hp > 0 and t.get("turret", false) and t.side == Game.CIS)
 	if not turrets.is_empty():
 		out.append({"kind": "term", "i": i, "act": "turret_off", "label": "Shut the turret down", "cost": 1, "ok": true,
@@ -1932,6 +2033,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		return -1.0
 	u.ap = maxi(0, int(u.ap) - int(opt.cost))
 	u.ow = {}
+	u.strides = 0
 	var t := 0.4 if animate else 0.0
 	var who: String = u.t.name
 	if animate and view:
@@ -1979,6 +2081,11 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 				if not d.vault:
 					d.state = "locked" if lock else "open"
 			_log_msg("%s %s." % [who, "locks every door in the compound" if lock else "jams every door in the compound open"])
+		"cameras":
+			props[opt.i].used = true
+			for d in alive(Game.CIS):
+				d.shown = round_no + 1
+			_log_msg("[color=#7dff9a]%s is in their cameras: every droid on the field shows until our next turn is over.[/color]" % who)
 		"turret_off":
 			props[opt.i].used = true
 			for tu in units:
@@ -2200,9 +2307,20 @@ func _ai_once(u: Dictionary) -> float:
 			return maxf(mt, 0.0)
 		goals = mission.pull(u)
 	var foes := alive(Game.REPUBLIC if u.side == Game.CIS else Game.CIS)
+	if sight != null and not foes.is_empty():
+		# Nobody goes by what he can't know (v0.97).
+		if u.side == Game.CIS:
+			sight.droids_look()
+			foes = sight.foes()
+		else:
+			foes = sight.our_foes()
+		if foes.is_empty() and goals.is_empty():
+			goals = sight.hunt(u) if u.side == Game.CIS else sight.our_hunt(u)
 	if foes.is_empty() and goals.is_empty():
 		return 0.0
-	var best := _best_target(u, foes)
+	# (A patrol that has just walked into you gets under cover, and that is it.)
+	var startled: bool = int(u.get("startled", -1)) == round_no
+	var best := _best_target(u, foes) if not startled else {"chance": 0, "target": {}}
 	# Your own men use what they carry, when it is worth more than a shot.
 	if not perks.abils(u).is_empty():
 		for i in 3:
@@ -2247,7 +2365,7 @@ func _ai_once(u: Dictionary) -> float:
 		field = _walk_field(goals)
 	# Move to the reachable tile that gives the best shot, with cover, closer in.
 	var options := reachable(u, int(u.move))
-	var cones := watchers_of(u)
+	var cones := watchers_of(u).filter(func(w): return _reckons_with(u.side, w))
 	var best_cell: Vector2i = u.cell
 	var best_score := -INF
 	_los.clear()
@@ -2269,7 +2387,9 @@ func _ai_once(u: Dictionary) -> float:
 			if deck.is_empty() or (Vector2(c).distance_to(Vector2(f.cell)) <= SIGHT and line_of_sight(c, f.cell)):
 				cov = max(cov, cover(c, f.cell))
 		var score: float = shot.chance + cov * 0.6 - near * 2.0
-		if wheels:
+		if startled:
+			score = cov - near * 0.2
+		elif wheels:
 			# Cover is nothing to it, and anyone beside it is inside its shield.
 			score = shot.chance - near * 2.0 - (45.0 if near <= 2.0 else 0.0)
 		elif u.get("kind", "") == "tactical":
@@ -2294,6 +2414,16 @@ func _ai_once(u: Dictionary) -> float:
 		return time
 	if (wheels or u.get("cut_off", false)) and int(u.ap) <= 0:
 		return time
+	if startled:
+		u.ap = 0
+		return time
+	if sight != null:
+		# He sees more (or less) from where he stands now.
+		if u.side == Game.CIS:
+			sight.droids_look()
+			foes = sight.foes()
+		else:
+			foes = sight.our_foes()
 	foes = foes.filter(func(f): return f.hp > 0)
 	var after := _best_target(u, foes)
 	if after.chance > 0:
@@ -2321,7 +2451,7 @@ func _bark(u: Dictionary, family: String, chance := 1.0, delay := 0.0) -> void:
 func _droid_orders() -> void:
 	if not animate or view == null:
 		return
-	var here := alive(Game.CIS).filter(func(u): return not u.get("turret", false) and not u.get("idle", false) and (deck.is_empty() or in_sight(u)))
+	var here := alive(Game.CIS).filter(func(u): return not u.get("turret", false) and not u.get("idle", false) and in_sight(u))
 	var ranks := here.filter(func(u): return String(u.t.get("rank", "private")) != "private")
 	var line := here.filter(func(u): return String(u.t.get("rank", "private")) == "private")
 	if ranks.is_empty():
@@ -2381,6 +2511,7 @@ func _turn_start(side: String) -> float:
 				u.marked = 0
 			continue
 		u.ow = {}
+		u.strides = 0
 		u.erase("shield")
 		DroidKinds.recharge(u)
 		u.ap = 2 if not u.get("thing", false) else 0
@@ -2420,7 +2551,13 @@ func _enemy_turn() -> void:
 			return
 	_turn_start(Game.CIS)
 	_droid_orders()
+	if sight != null:
+		if not tutorial:
+			hud.lesson("")
+		sight.noises.clear()
+		view.hear_noises()
 	_refresh_ui()
+	var began := Time.get_ticks_msec()
 	if not deck.is_empty():
 		var lt: float = await _leader_turn()
 		_refresh_ui()
@@ -2433,9 +2570,18 @@ func _enemy_turn() -> void:
 			return
 		if u.hp <= 0 or u.ap <= 0:
 			continue
-		if _posted() and not _awake(u):
-			continue
 		var t := 0.0
+		if _posted() and not _awake(u):
+			if not u.has("beat"):
+				continue
+			t = await _unseen_turn(u, sight.walk)
+			_refresh_ui()
+			if t > 0.0:
+				await get_tree().create_timer(t + 0.2).timeout
+			if not visible:
+				return
+			continue
+		var dark := sight != null and not in_sight(u)
 		if in_sight(u):
 			var wait := view.way_to(u)
 			view.follow(u)
@@ -2444,20 +2590,31 @@ func _enemy_turn() -> void:
 				return
 		if u.get("guard", false) and leader_state in ["run", "pod"]:
 			t = await _guard_act(u)
+		elif dark:
+			t = await _unseen_turn(u, ai_act)
 		else:
 			t = await ai_act(u)
 		_refresh_ui()
-		await get_tree().create_timer(t + 0.2).timeout
+		if not dark or t > 0.0:
+			await get_tree().create_timer(t + 0.2).timeout
 		if not visible:
 			return
 	if _check_end():
 		return
+	if sight != null:
+		view.hear_noises()
+		# (A turn nobody saw anything of still takes a moment.)
+		if Time.get_ticks_msec() - began < 1100:
+			await get_tree().create_timer(1.1).timeout
+			if not visible:
+				return
 	if mission != null:
 		await pause(mission.droids_done())
 		_refresh_ui()
 		if not visible or _check_end():
 			return
 	round_no += 1
+	_look_round()
 	if mission != null:
 		await pause(mission.new_round())
 		_refresh_ui()
@@ -2479,6 +2636,28 @@ func _enemy_turn() -> void:
 	if selected.is_empty():
 		_select_next()
 	_refresh_ui()
+
+
+## The turn of a droid nobody has in sight: no camera and no waiting, unless
+## it comes out where it can be seen. What it did may still be heard.
+func _unseen_turn(u: Dictionary, what: Callable) -> float:
+	var was: Vector2i = u.cell
+	var t: float = await what.call(u)
+	if t <= 0.0:
+		await get_tree().process_frame      # (a dozen of them thinking in one frame is a hitch)
+	if u.hp > 0 and u.cell != was and not in_sight(u):
+		sight.moved_unseen(u)
+	return t
+
+
+## Your turn begins: who is in sight, and a hint if nobody has seen anybody
+## for a while.
+func _look_round() -> void:
+	if sight == null:
+		return
+	var line := sight.new_round()
+	if line != "":
+		_log_msg("[color=#ffd166]%s[/color]" % line)
 
 
 ## Let what is being shown play out (nothing to wait for in auto-resolve).
@@ -2525,7 +2704,11 @@ func auto_resolve() -> void:
 			for u in alive(side):
 				if _ending:
 					return
-				if u.hp <= 0 or u.ap <= 0 or (side == Game.CIS and _posted() and not _awake(u)):
+				if u.hp <= 0 or u.ap <= 0:
+					continue
+				if side == Game.CIS and _posted() and not _awake(u):
+					if u.has("beat"):
+						sight.walk(u)
 					continue
 				if mission != null and _decided():
 					break
@@ -2535,6 +2718,8 @@ func auto_resolve() -> void:
 					await ai_act(u)
 			if side == Game.REPUBLIC:
 				perks.turn_over()
+			if sight != null:
+				sight.note()
 		if _ending:
 			return
 		if mission != null and not _decided():
@@ -2542,6 +2727,7 @@ func auto_resolve() -> void:
 		if _decided():
 			break
 		round_no += 1
+		_look_round()
 		if mission != null:
 			mission.new_round()
 	_check_end(true)
@@ -2978,13 +3164,21 @@ func _awake(u: Dictionary) -> bool:
 	return false
 
 
+## Would this guard notice him on that tile when the droids' turn comes?
+func notices(d: Dictionary, m: Dictionary, at: Vector2i) -> bool:
+	if _perk(m, "rec_quiet"):
+		return _cheb(at, d.cell) <= BattlePerks.QUIET and line_of_sight(at, d.cell)
+	return Vector2(at).distance_to(Vector2(d.cell)) <= (WAKE_SEE if not deck.is_empty() else FIELD_SEE) and line_of_sight(at, d.cell) \
+		or int(_walk_field([at]).get(d.cell, 999)) <= WAKE_HEAR
+
+
 func _wake_post(u: Dictionary) -> void:
 	if u.side != Game.CIS or u.get("awake", false):
 		return
 	u.awake = true
 	u.idle = false
 	_bark(u, "spot", 1.0, 0.3)
-	if deck.is_empty() and animate and view:
+	if deck.is_empty() and animate and view and in_sight(u):
 		view.call_out(u, "Spotted us")
 	var post: int = int(u.get("post", -1))
 	if post < 0:
@@ -3004,6 +3198,9 @@ func _posted() -> bool:
 ## A shot wakes whoever it is aimed at; on open ground everyone near enough
 ## to either end of it hears it too.
 func _shot_heard(u: Dictionary, target_: Dictionary) -> void:
+	if sight != null and u.side == Game.REPUBLIC and alive(Game.CIS).any(func(o): return is_same(o, target_) \
+			or o.get("awake", true) and Vector2(o.cell).distance_to(Vector2(u.cell)) <= SHOT_HEARD * 2.0):
+		sight.hear_of(u)      # (whoever he shoots at knows where it came from)
 	if not _posted():
 		return
 	_wake_post(target_)
@@ -3031,7 +3228,11 @@ func goal_state() -> Dictionary:
 ## Can your men see this unit right now? (Droids behind shut doors and round
 ## corners are not drawn; their leader is tracked by the gunship's scanner.)
 func in_sight(u: Dictionary) -> bool:
-	if deck.is_empty() or u.side == Game.REPUBLIC or is_same(u, leader):
+	if u.side == Game.REPUBLIC or is_same(u, leader):
+		return true
+	if sight != null:
+		return sight.in_sight(u)
+	if deck.is_empty():
 		return true
 	for m in alive(Game.REPUBLIC):
 		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= SIGHT and line_of_sight(m.cell, u.cell):
@@ -3816,6 +4017,7 @@ func _overlay(can_act: bool) -> Dictionary:
 		"path": [], "shields": {}, "trip": [], "aim": [], "zone": [], "zone_col": "orange", "danger": [], "marks": [], "picks": []}
 	var me := selected
 	var active := can_act and self.can_act(me)
+	noticed_by = 0
 	# Every cone on the field, yours blue, theirs red.
 	for w in units:
 		if w.hp > 0 and not (w.ow as Dictionary).is_empty() and not w.ow.has("only") and (w.side == Game.REPUBLIC or in_sight(w)):
@@ -3832,16 +4034,23 @@ func _overlay(can_act: bool) -> Dictionary:
 		"move":
 			if not me.get("turret", false):
 				o.moves = reachable(me)
-				o.move = int(me.move) * (2 if int(me.ap) > 0 and _perk(me, "barc_throttle") else 1)
+				o.move = int(me.get("strides", 0)) + (int(me.move) * (2 if int(me.ap) > 0 and _perk(me, "barc_throttle") else 1) if int(me.ap) + int(me.get("legs", 0)) > 0 else 0)
 				if o.moves.has(hover_cell):
 					o.path = path_to(me, hover_cell)
 					o.shields = _shields(hover_cell)
-					var foes := watchers_of(me)
+					var foes := watchers_of(me).filter(func(w): return in_sight(w))
 					for c in o.path:
 						for w in foes:
 							if in_cone(w, c):
 								o.trip.append(c)
 								break
+					# Guards who don't know he's here, but would from there.
+					o.notice = []
+					if _posted() and not o.path.is_empty():
+						for d in alive(Game.CIS):
+							if d.get("idle", false) and in_sight(d) and notices(d, me, hover_cell):
+								o.notice.append(d.cell)
+						noticed_by = o.notice.size()
 			var hh := unit_at(hover_cell)
 			if not hh.is_empty() and hh.side == Game.CIS and in_sight(hh) and int(me.ap) > 0:
 				o.aim = [me.cell, hh.cell]
@@ -3903,6 +4112,8 @@ func _shields(c: Vector2i) -> Dictionary:
 ## OW / MARKED / STUNNED / SHIELD for a unit.
 func _status_text(u: Dictionary) -> String:
 	var bits := []
+	if int(u.get("strides", 0)) > 0 and not busy:
+		bits.append("%d step%s left" % [int(u.strides), "" if int(u.strides) == 1 else "s"])
 	if not (u.get("ow", {}) as Dictionary).is_empty():
 		bits.append("on overwatch")
 	if int(u.get("marked", 0)) > 0:
