@@ -575,6 +575,46 @@ func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
 	_drive_blend = blend
 
 
+## How long a driven clip takes to make up a small drift from its clock.
+const CATCH_UP := 0.1
+
+## The same, on somebody else's clock (v0.94.3, the jump out of a gunship: a
+## man has to leave the sill and meet the ground at set moments): he plays
+## `clip` and is `at` seconds into it NOW. Called every frame. The clip is
+## started there if he isn't in it, eased back onto it when he is a little off,
+## and put right at once if he has drifted more than `slack` seconds (a dropped
+## frame). A clip that loops takes any `at`.
+func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07) -> void:
+	drive(clip, speed, blend)
+	if _drive == "" or _player == null or _dying:
+		return
+	var a := _player.get_animation(clip)
+	var loops := a.loop_mode != Animation.LOOP_NONE
+	at = fposmod(at, a.length) if loops else clampf(at, 0.0, a.length - 0.001)
+	if String(_player.current_animation) != clip:
+		_gesture_left = 0.0
+		_gesture = ""
+		_loco_state = state
+		_player.speed_scale = speed
+		_player.play(clip, blend)
+		_player.seek(at)
+		return
+	var gap := at - _player.current_animation_position
+	if loops:
+		gap = fposmod(gap + a.length * 0.5, a.length) - a.length * 0.5
+	if absf(gap) > slack:
+		_player.seek(at)
+	else:
+		# (A little off: he makes it up over the next few frames. Left to
+		# add up it would come back all at once, as a twitch.)
+		_drive_speed = maxf(speed + gap / CATCH_UP, 0.0)
+
+
+## How tall he was made (metres): what a clip's measurements scale by.
+func height() -> float:
+	return _height
+
+
 ## Let go of a one-off move early (he has to be somewhere).
 func end_gesture() -> void:
 	if _gesture_left > 0.0:
