@@ -16,7 +16,7 @@ extends HoloSpeaker
 const TIPS := [
 	["hello", "Sgt Hunker on the comm, sir! Up here a fight runs on the war's clock, turn after turn, and a real one like this lasts hours. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
 	["view", "Hold the right mouse button to look all the way round, wheel to zoom, WASD to slide along. Have a look about, sir.", "", ""],
-	["select", "Click one of our ships, or her picture on the left, to pick her. Click her again and the command wheel opens: attack, move, hold, and her special abilities.", "", "sel"],
+	["select", "Click one of our ships, or her picture on the left, to pick her. Her orders sit under the list, and her special abilities along the bottom, on the number keys.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
 	["routes", "Hold Shift and keep right-clicking, and they'll fly a route, stop by stop. Good for going round those rocks. Shift and 1 picks our big ships, Shift and 2 the escorts.", "", ""],
 	["deck", "The Steadfast's a carrier. Select her and the flight deck opens on the right. Ready a squadron for those vulture wings: it costs supplies, and fighters are what kill fighters.", "", "deck"],

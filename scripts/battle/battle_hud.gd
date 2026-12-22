@@ -329,8 +329,7 @@ func _build_bottom() -> void:
 	_back.hide()
 
 
-## Icon, name, and the key in the corner. The icons are the ones Casper
-## picked for v0.42.
+## Icon, name, and the key in the corner.
 func _action_button(id: String, key: String) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(106, 78)
@@ -345,8 +344,8 @@ func _action_button(id: String, key: String) -> Button:
 			refresh())
 	var icon := AbilityIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.position = Vector2(33, 8)
-	icon.size = Vector2(40, 40)
+	icon.position = Vector2(32, 7)
+	icon.size = Vector2(42, 42)
 	b.add_child(icon)
 	var nm := UITheme.label("", 16)
 	nm.add_theme_font_override("font", UITheme.font(600))
@@ -392,7 +391,7 @@ func _build_turn() -> void:
 	for l in [_round, _sky]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		words.add_child(l)
-	_strike = UITheme.icon_button("broad", "Fire support", func(): battle._on_strike())
+	_strike = UITheme.icon_button("battle/strike", "Fire support", func(): battle._on_strike())
 	_strike.custom_minimum_size.y = 42
 	_strike.tooltip_text = "The fleet in orbit shells a 3x3 zone you pick. Centre %d damage, edges %d, your own men included. It flattens crates. One call a round." % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
 	col.add_child(_strike)
@@ -645,7 +644,7 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 		"Watch a %d° cone: the first droid that moves in it draws a shot. Ends his turn." % roundi(rad_to_deg(float(cone.get("half", 0.7))) * 2.0),
 		"No actions left.")
 	var opts: Array = battle.interactions(u) if act else []
-	_set_act("interact", "interact", "Interact", act and not opts.is_empty(), "Interact",
+	_set_act("interact", _reach_icon(opts), "Interact", act and not opts.is_empty(), "Interact",
 		("In reach: " + ", ".join(opts.map(func(o): return String(o.label))) + ".") if not opts.is_empty() else "",
 		"Nothing in reach. Stand next to a door, a terminal, a locker or a man down." if act else "No actions left.")
 	_glow(_act.interact.btn, opts.any(func(o): return o.ok))
@@ -662,6 +661,24 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 		_tip_title.text = h.title
 		_tip_text.text = h.desc if h.why == "" else (h.why if h.desc == "" else "%s\n%s" % [h.desc, h.why])
 		_tip.show()
+
+
+## What he can reach: the door, the locker, the man down. A hand when there's
+## nothing, or more than one kind of thing.
+func _reach_icon(opts: Array) -> String:
+	var out := ""
+	for o in opts:
+		var pic: String = {"door": "door", "term": "terminal", "down": "patch", "poi": "crate"}.get(o.kind, "interact")
+		if o.act == "loot":
+			pic = "crate"
+		elif o.act in ["console", "helm"]:
+			pic = "terminal"
+		elif o.act in ["plant", "breach"]:
+			pic = "charge"
+		if out != "" and out != pic:
+			return "interact"
+		out = pic
+	return out if out != "" else "interact"
 
 
 func _set_act(id: String, icon: String, short: String, enabled: bool, title: String, desc: String, why: String) -> void:
@@ -923,43 +940,28 @@ func _glow(btn: Button, on: bool) -> void:
 		_glow_tw.tween_property(btn, "modulate", Color.WHITE, 0.55)
 # ================================================================ icons
 
-## Ability icons: PNGs in assets/ui/icons/battle, drawn in the style of the
-## hub's top bar icons by tools/battle_icons.py. A greyed-out ability shows its
-## icon in grey (a small shader), the picked one a touch brighter.
+## The action icons (assets/ui/glass/battle, drawn by tools/battle_icons.py):
+## white lines with a faint fill, tinted here. Pale when he can do it, amber
+## when it's picked, grey when he can't.
 class AbilityIcon extends Control:
 	var id := ""
 	var state := 0                       # 0 ready, 1 picked, 2 can't be used
 	static var _tex := {}
-	static var _grey: ShaderMaterial
 
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	static func tex(icon_id: String) -> Texture2D:
 		if not _tex.has(icon_id):
-			var path := "res://assets/ui/icons/battle/%s.png" % icon_id
+			var path := "res://assets/ui/glass/battle/%s.svg" % icon_id
 			_tex[icon_id] = load(path) if icon_id != "" and ResourceLoader.exists(path) else null
 		return _tex[icon_id]
-
-	static func grey_material() -> ShaderMaterial:
-		if _grey == null:
-			var sh := Shader.new()
-			sh.code = """shader_type canvas_item;
-void fragment() {
-	float l = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
-	COLOR = vec4(vec3(l) * vec3(0.62, 0.68, 0.78), COLOR.a * 0.6);
-}"""
-			_grey = ShaderMaterial.new()
-			_grey.shader = sh
-		return _grey
 
 	func set_look(icon_id: String, st: int) -> void:
 		if icon_id == id and st == state:
 			return
 		id = icon_id
 		state = st
-		material = grey_material() if st == 2 else null
-		self_modulate = Color(1.12, 1.1, 1.05) if st == 1 else Color.WHITE
 		queue_redraw()
 
 	func _draw() -> void:
@@ -967,4 +969,5 @@ void fragment() {
 		if t == null:
 			return
 		var side := minf(size.x, size.y)
-		draw_texture_rect(t, Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side)), false)
+		var col: Color = [Color("dff4ff"), UITheme.GOLD, Color(UITheme.MUTED, 0.5)][state]
+		draw_texture_rect(t, Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side)), false, col)

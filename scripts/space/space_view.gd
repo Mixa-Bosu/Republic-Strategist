@@ -140,9 +140,8 @@ var _click_uid := -1
 var _ui: CanvasLayer
 var _overlay: Control
 var _time := 0.0
-var _wheel_uid := -1
-var _pick_move := false     # the wheel's Move: next left click sets the destination
-var _pick_sweep := false    # ... and they fight on the way (the wheel's other way to go)
+var _pick_move := false     # the next left click says where to
+var _pick_sweep := false    # ... and they fight on the way (the "Fight there" button)
 var _orders := FleetOrders.new(self)   # routes and groups (v0.68)
 var _follow := -1            # unit id the camera follows (-1: none)
 var _hp_spots := []          # hardpoint markers drawn this frame: [{uid, i, p}]
@@ -510,13 +509,6 @@ func _process(delta: float) -> void:
 	for t in _terrain:
 		t.node.rotation.y += dt * (0.006 if t.kind == "asteroids" else 0.012)
 	if not over:
-		if _hud.wheel.visible:
-			var wu: Dictionary = Game.space.unit_by_id(b, _wheel_uid)
-			if wu.is_empty() or wu.hull <= 0.0 or wu.gone:
-				_hud.wheel.close()
-			else:
-				_hud.wheel.center = _screen(wu)
-				_hud.wheel.items = _wheel_items(b, wu)
 		_sync_pods(b)
 		_update_follow(b)
 		_update_bubble(b)
@@ -909,7 +901,6 @@ func _toggle_film() -> void:
 		_end_film()
 	elif mode == "battle" and not _data().is_empty():
 		_hud.close_popup()
-		_hud.wheel.close()
 		_follow = -1
 		_cam.start_film()
 		_ui.visible = false
@@ -965,11 +956,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						var still: bool = _drag_from.distance_to(event.position) < 8.0
 						if still and _double_click(event.position):
 							return
-						var clicked := _unit_at(event.position, true) if still else -1
-						if mode == "battle" and clicked != -1 and _sel.has(clicked) and _sel.size() == 1 and not event.shift_pressed:
-							_open_wheel(clicked)
-						else:
-							_select(_drag_from, event.position, event.shift_pressed)
+						_select(_drag_from, event.position, event.shift_pressed)
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_hud.close_popup()
@@ -1067,7 +1054,6 @@ func _double_click(at: Vector2) -> bool:
 	_click_uid = id
 	_click_ms = now
 	if twice and mode == "battle":
-		_hud.wheel.close()
 		_lock_on(id)
 		return true
 	return false
@@ -1312,96 +1298,13 @@ func _set_doctrine(d: String) -> void:
 	_hud.again()
 
 
-# ---- command wheel (Zero Company style): orders + abilities around a ship
-
-func _open_wheel(id: int) -> void:
-	var b := _data()
-	var u: Dictionary = Game.space.unit_by_id(b, id)
-	if u.is_empty() or mode != "battle":
+## The next left click says where the picked ships go (sweep = they fight
+## whatever they meet on the way).
+func pick_spot(sweep: bool) -> void:
+	if mode != "battle" or _sel.is_empty():
 		return
-	_hud.close_popup()
-	_sel.clear()
-	_sel[id] = true
-	_wheel_uid = id
-	_hud.wheel.open_at(_screen(u), String(u.name), _wheel_items(b, u))
-	Sfx.play("ui_click")
-
-
-func _wheel_items(b: Dictionary, u: Dictionary) -> Array:
-	var out := []
-	var o: String = u.order.get("type", "attack")
-	if SC.is_squadron(u):
-		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The squadron flies there and holds, firing at anything in range. Hold Shift to click out a route.", "active": o == "move"})
-		out.append(_sweep_item(o))
-		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Hunt on their own, picking targets by their doctrine.", "active": o == "attack"})
-		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Circle here. Still shoots whatever comes into range.", "active": o == "hold"})
-		if u.has("carrier"):
-			out.append({"id": "escort", "icon": "escort", "title": "Escort the carrier", "kind": "Order", "about": "Stay with their carrier and jump anything that comes near her. Right-click any of your ships to escort that one instead.", "active": o == "escort"})
-		out.append({"id": "dock", "icon": "dock", "title": "Return to hangar", "kind": "Order", "about": "Land to repair and rearm. Lost craft are replaced from the carrier's spares for supplies, then the squadron launches again.", "active": o == "dock"})
-	elif u.speed > 0.0:
-		out.append({"id": "move", "icon": "move", "title": "Move", "kind": "Order", "about": "Pick a spot on the map. The ship flies there and holds, firing at anything in range. Hold Shift to click out a route.", "active": o == "move"})
-		out.append(_sweep_item(o))
-		out.append({"id": "attack", "icon": "attack", "title": "Engage", "kind": "Order", "about": "Fight on its own, picking targets by its doctrine.", "active": o == "attack"})
-		out.append({"id": "hold", "icon": "hold", "title": "Hold position", "kind": "Order", "about": "Stop and hold here. Still shoots whatever comes into range.", "active": o == "hold"})
-		if u.get("rescue", false):
-			out.append({"id": "pods", "icon": "pods", "title": "Collect pods", "kind": "Order", "about": "Scoop up drifting escape pods before the enemy takes them prisoner.", "active": o == "rescue"})
-		out.append({"id": "retreat", "icon": "retreat", "title": "Retreat", "kind": "Order", "about": "Jump out of the battle. The ship survives but leaves the fight for good.", "active": o == "retreat"})
-	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
-	out.append({"id": "doctrine", "icon": "coordinate", "title": "Targets: %s" % String(doc.name).to_lower(), "kind": "Tactics", "about": "How she picks targets on her own. Click to change it. Now: %s" % doc.about})
-	out.append({"id": "focus", "icon": "select", "title": "Focus camera", "kind": "View", "about": "Centre the camera on this ship."})
-	out.append({"id": "follow", "icon": "follow", "title": "Follow", "kind": "View", "about": "Keep the camera on this ship as it moves (F). Pan to stop.", "active": _follow == u.id})
-	var lvl: int = int(u.get("rep_level", 0))
-	for e in Galaxy.SHIP_ABILITIES.get(u.kind, []):
-		var ab: Dictionary = Galaxy.AB[e[0]]
-		var locked: bool = int(e[1]) > lvl
-		var it := {"id": "ab:" + String(e[0]), "icon": ab.icon, "title": ab.name, "kind": "Ability", "about": ab.about, "ring": 1, "locked": locked}
-		if locked:
-			it.about += "\nUnlocks when the ship is %s." % Game.REP_NAMES[int(e[1])]
-		else:
-			var abd := {"id": e[0]}
-			abd.merge(ab)
-			var wait: float = Game.space.ability_wait(b, u, abd)
-			it.ready = wait <= 0.0
-			it.wait = wait / float(ab.cd) if wait > 0.0 else 0.0
-			it.wait_text = _short_time(wait) if wait > 0.0 else ""
-			it.active = float(u.get("fx", {}).get(e[0], 0.0)) > b.last
-		out.append(it)
-	return out
-
-
-func _sweep_item(o: String) -> Dictionary:
-	return {"id": "sweep", "icon": "sweep", "title": "Fight on the way", "kind": "Order", "about": "Pick a spot on the map. They head there, but stop to fight whatever comes into reach. Ctrl and right-click does the same.", "active": o == "sweep"}
-
-
-func _wheel_picked(it: Dictionary) -> void:
-	var id := String(it.id)
-	if id.begins_with("ab:"):
-		_fire_ability(id.substr(3))
-		return
-	match id:
-		"move", "sweep":
-			_pick_move = true
-			_pick_sweep = id == "sweep"
-		"attack":
-			_order_selected({"type": "attack"})
-		"hold":
-			_order_selected({"type": "hold"})
-		"pods":
-			_order_selected({"type": "rescue"})
-		"retreat":
-			_order_selected({"type": "retreat"})
-		"dock":
-			_dock_selected()
-		"escort":
-			_order_selected({"type": "escort"})
-		"doctrine":
-			_hud.open_doctrines()
-		"follow":
-			_toggle_follow()
-		"focus":
-			var u: Dictionary = Game.space.unit_by_id(_data(), _wheel_uid)
-			if not u.is_empty():
-				_cam.go(to_world(u.pos))
+	_pick_move = true
+	_pick_sweep = sweep
 
 
 func _fire_ability(id: String) -> void:
@@ -1663,20 +1566,14 @@ func _dash(a: Vector2, c: Vector2, col: Color) -> void:
 
 
 func _show_result() -> void:
-	if _hud.result_open() or mode != "battle":
+	var res: Dictionary = Game.space_results.get(key, {})
+	if _hud.result_open() or mode != "battle" or not res.has("report"):
 		return
 	_end_film()
 	_ui.visible = true
-	var won := false
-	for u in _units.values():
-		if u.side == Game.REPUBLIC and not u.out:
-			won = true
-	var res: Dictionary = Game.space_results.get(key, {})
-	if not res.is_empty():
-		won = res.won
-	if won and not _hud.result_open():
+	if res.won:
 		Sfx.victory_music()
-	_hud.show_result(won, res.get("lines", []))
+	_hud.show_result(res.report)
 
 
 # ================================================================ v0.22: goals, hardpoints, damage

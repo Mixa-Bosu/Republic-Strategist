@@ -251,7 +251,7 @@ const ASK := {
 		["\"Who sabotaged the Bastion?\"", ["Don't know. Yet.", "Reactors don't fail by themselves, and droids don't stroll onto a Venator. Somebody let them in. Somebody aboard.",
 			"I'll find him, sir. And when I do, you won't want to be in the room."]]],
 	"hunker": [["\"Best ship you've flown?\"", ["Venator, obviously. Turns like a moon, hits like ten.", "Second best: a stolen Hutt yacht. Long story. Different moustache era."]],
-		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and click a ship to open the command wheel. Saves so much shouting."]],
+		["\"Tips for space battles?\"", ["Put your big ships in front, let the small ones flank, and never, ever park next to a Lucrehulk.", "Oh, and right-click where you want them. Hold Shift and they'll fly you a whole route. Saves so much shouting."]],
 		["\"How did the Mixoo-1 get clear?\"", ["Luck, mostly. And me. Mostly me.", "Bastion's reactor was going, the hangar was on fire, and I took her out through the gap sideways.",
 			"The Admiral was down on deck nine with the reactor squad. Whatever he did down there bought us the minutes.", "...Next question, sir."]]],
 	"vale": [["\"Anything to report?\"", ["Supplies are logged, the dock schedule is posted and Chime has been told twice to stop drawing on the holotable."]],

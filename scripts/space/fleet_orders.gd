@@ -196,7 +196,6 @@ func pick_group(n: int) -> void:
 		view._toast("Nobody is in group %d. Select ships and press Ctrl+%d." % [n, n])
 		return
 	var same: bool = list.size() == view._sel.size() and list.all(func(u): return view._sel.has(u.id))
-	view._hud.wheel.close()
 	view._sel.clear()
 	var mid := Vector2.ZERO
 	for u in list:
@@ -214,7 +213,6 @@ func select_all() -> void:
 	var b: Dictionary = view._data()
 	if b.is_empty():
 		return
-	view._hud.wheel.close()
 	view._sel.clear()
 	for u in Game.space.alive(b, Game.REPUBLIC):
 		if SC.stats(u.kind).speed > 0.0 and not SC.stats(u.kind).get("fighter", false):

@@ -1,245 +1,52 @@
-"""Draws the ground-battle ability icons in the style of the hub's top bar icons
-(flat, thick strokes, chamfered shapes, orange / blue / gold).
+"""Draws the ground battle's icons for the glass look: white lines with a faint
+fill, on a 48 grid. The game tints them (pale blue ready, amber picked, grey when
+they can't be used), so one white drawing is all each needs.
 
-    python3 tools/battle_icons.py [out_dir]     (default assets/ui/icons/battle)
-
-Each icon is drawn at 512 px and scaled down to 128 px. The bar greys them out
-itself when an ability can't be used, so only the full-colour version is saved.
+    python3 tools/battle_icons.py [out_dir]     (default assets/ui/glass/battle)
 """
 import math, os, sys
-from PIL import Image, ImageDraw
 
-S = 512
-OUT = 128
-OR = (240, 138, 36, 255)
-BL = (79, 154, 232, 255)
-GO = (233, 184, 36, 255)
-TX = (226, 232, 240, 255)
-DK = (10, 20, 36, 255)
-CLEAR = (0, 0, 0, 0)
+out = sys.argv[1] if len(sys.argv) > 1 else "assets/ui/glass/battle"
+os.makedirs(out, exist_ok=True)
+
+F = 'fill="#ffffff" fill-opacity="0.24"'
+S = 'fill="#ffffff" stroke="none"'
 
 
-def W(v):
-    """256-unit design space -> drawing pixels."""
-    return v * S / 256.0
-
-
-def P(pts):
-    return [(W(x), W(y)) for x, y in pts]
-
-
-def canvas():
-    im = Image.new("RGBA", (S, S), CLEAR)
-    return im, ImageDraw.Draw(im)
-
-
-def ngon(r, cx, cy, n, rot=0.0):
-    return [(cx + r * math.cos(rot + k * 2 * math.pi / n), cy + r * math.sin(rot + k * 2 * math.pi / n)) for k in range(n)]
-
-
-def cham(x0, y0, x1, y1, c):
-    return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
-
-
-def outline(d, pts, col, w):
-    """A closed outline with mitred corners: the polygon is drawn as a fat
-    band (outer polygon minus the inner one), so corners stay sharp."""
-    d.polygon(P(pts), outline=col, width=int(W(w)))
-
-
-def bar(d, a, b, col, w):
-    """A straight bar with square ends."""
-    (x0, y0), (x1, y1) = a, b
-    dx, dy = x1 - x0, y1 - y0
-    n = math.hypot(dx, dy) or 1.0
-    nx, ny = -dy / n * w / 2, dx / n * w / 2
-    d.polygon(P([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]), fill=col)
-
-
-def chevron(d, cx, cy, half, h, col, w, up=True):
-    """An inverted-V chevron (like the perk nodes) with a flat, even width."""
-    s = -1 if up else 1
-    tip = (cx, cy + s * h / 2)
-    l = (cx - half, cy - s * h / 2)
-    r = (cx + half, cy - s * h / 2)
-    # Outer and inner edges, offset straight down/up by w.
-    d.polygon(P([l, tip, r, (r[0], r[1] - s * w), tip[:1] + (tip[1] - s * w,), (l[0], l[1] - s * w)]), fill=col)
-
-
-def chevron_r(d, cx, cy, h, depth, col, w):
-    """A chevron pointing right (>)."""
-    top = (cx - depth / 2, cy - h / 2)
-    tip = (cx + depth / 2, cy)
-    bot = (cx - depth / 2, cy + h / 2)
-    d.polygon(P([top, tip, bot, (bot[0] - w, bot[1]), (tip[0] - w, tip[1]), (top[0] - w, top[1])]), fill=col)
-
-
-def diamond(r, cx, cy):
-    return [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
-
-
-# ---------------------------------------------------------------- the icons
-
-def shoot():
-    im, d = canvas()
-    outline(d, ngon(92, 128, 128, 8, math.pi / 8), BL, 20)
-    for a in range(4):
-        ang = a * math.pi / 2
-        c, s = math.cos(ang), math.sin(ang)
-        bar(d, (128 + c * 52, 128 + s * 52), (128 + c * 124, 128 + s * 124), OR, 22)
-    d.polygon(P(diamond(20, 128, 128)), fill=OR)
-    return im
-
-
-def overwatch():
-    im, d = canvas()
-    eye = [(10, 128), (70, 70), (186, 70), (246, 128), (186, 186), (70, 186)]
-    d.polygon(P(eye), fill=DK)
-    outline(d, eye, BL, 20)
-    d.polygon(P(ngon(46, 128, 128, 6, math.pi / 6)), fill=OR)
-    d.polygon(P(diamond(17, 128, 128)), fill=DK)
-    return im
-
-
-def interact():
-    im, d = canvas()
-    # A gauntlet pressing a key: index finger up, the rest folded into the fist.
-    d.polygon(P(cham(98, 24, 136, 140, 10)), fill=OR)                  # index finger
-    d.polygon(P(cham(132, 96, 210, 150, 10)), fill=OR)                 # folded fingers
-    d.polygon(P([(98, 124), (60, 96), (46, 116), (90, 166)]), fill=OR)  # thumb
-    d.polygon(P(cham(88, 124, 210, 206, 16)), fill=OR)                 # back of the hand
-    for x in (150, 176):                                                # knuckle gaps
-        bar(d, (x, 100), (x, 140), DK, 6)
-    d.polygon(P(cham(84, 206, 214, 242, 6)), fill=BL)                  # cuff
-    return im
-
-
-def grenade():
-    im, d = canvas()
-    body = ngon(90, 128, 142, 8, math.pi / 8)
-    d.polygon(P(body), fill=DK)
-    d.polygon(P(cham(104, 28, 152, 60, 6)), fill=GO)                   # the arming cap
-    # The band round the middle, clipped to the body.
-    band = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(band).polygon(P(body), fill=255)
-    strip = Image.new("RGBA", (S, S), CLEAR)
-    ImageDraw.Draw(strip).rectangle([0, W(124), S, W(160)], fill=BL)
-    im.paste(strip, (0, 0), Image.composite(band, Image.new("L", (S, S), 0), strip.split()[3]))
-    d = ImageDraw.Draw(im)
-    for x in (92, 128, 164):                                            # lights on the band
-        d.polygon(P(diamond(9, x, 142)), fill=GO)
-    outline(d, body, OR, 20)
-    return im
-
-
-def medkit():
-    im, d = canvas()
-    outline(d, [(96, 36), (160, 36), (160, 64), (96, 64)], BL, 14)     # handle
-    case = cham(24, 60, 232, 222, 20)
-    d.polygon(P(case), fill=DK)
-    outline(d, case, BL, 20)
-    d.polygon(P([(110, 90), (146, 90), (146, 124), (180, 124), (180, 158), (146, 158), (146, 192), (110, 192),
-                 (110, 158), (76, 158), (76, 124), (110, 124)]), fill=OR)
-    return im
-
-
-def mark():
-    im, d = canvas()
-    a, b, L, w = 28, 228, 64, 20
-    for (x, y, sx, sy) in [(a, a, 1, 1), (b, a, -1, 1), (a, b, 1, -1), (b, b, -1, -1)]:
-        d.polygon(P([(x, y), (x + sx * L, y), (x + sx * L, y + sy * w), (x + sx * w, y + sy * w),
-                     (x + sx * w, y + sy * L), (x, y + sy * L)]), fill=BL)
-    outline(d, diamond(58, 128, 128), OR, 18)
-    d.polygon(P(diamond(20, 128, 128)), fill=OR)
-    return im
-
-
-def pistol():
-    im, d = canvas()
-    d.polygon(P([(26, 74), (196, 74), (196, 122), (132, 122), (120, 210), (70, 210), (80, 122), (26, 122)]), fill=OR)
-    d.polygon(P(cham(196, 86, 240, 110, 4)), fill=BL)                  # barrel
-    bar(d, (44, 98), (178, 98), DK, 8)                                  # a line down the body
-    d.polygon(P([(132, 122), (160, 122), (160, 150), (126, 150)]), fill=BL)  # trigger guard
-    return im
-
-
-def rally():
-    im, d = canvas()
-    chevron(d, 128, 74, 96, 60, GO, 26)
-    chevron(d, 128, 136, 96, 60, OR, 26)
-    chevron(d, 128, 198, 96, 60, OR, 26)
-    return im
-
-
-def stun():
-    im, d = canvas()
-    d.polygon(P([(150, 14), (62, 140), (120, 140), (100, 242), (196, 104), (138, 104), (170, 14)]), fill=OR)
-    for (a, b) in [((34, 60), (66, 82)), ((26, 104), (56, 108)), ((222, 152), (190, 172)), ((230, 196), (200, 196))]:
-        bar(d, a, b, BL, 16)
-    return im
-
-
-def shield():
-    im, d = canvas()
-    sh = [(40, 24), (216, 24), (216, 148), (128, 236), (40, 148)]
-    d.polygon(P(sh), fill=DK)
-    outline(d, sh, BL, 20)
-    d.polygon(P(cham(78, 56, 178, 84, 6)), fill=OR)                    # the viewport
-    d.polygon(P([(78, 110), (178, 110), (178, 150), (128, 200), (78, 150)]), fill=OR)  # the crest
-    return im
-
-
-def sprint():
-    im, d = canvas()
-    chevron_r(d, 112, 128, 168, 80, OR, 34)
-    chevron_r(d, 196, 128, 168, 80, OR, 34)
-    for y, x0 in [(86, 14), (128, 4), (170, 14)]:
-        bar(d, (x0, y), (x0 + 46, y), BL, 14)
-    return im
-
-
-def strafe():
-    im, d = canvas()
-    d.polygon(P([(244, 112), (100, 36), (128, 112)]), fill=OR)         # top wing
-    d.polygon(P([(244, 112), (128, 112), (100, 188)]), fill=OR)        # bottom wing
-    for x0, x1, y in [(10, 86, 86), (24, 98, 112), (10, 86, 138)]:
-        bar(d, (x0, y), (x1, y), BL, 14)
-    for x in (60, 112, 164, 216):                                       # the run's hits on the ground
-        d.polygon(P(cham(x - 16, 214, x + 16, 238, 6)), fill=GO)
-    return im
-
-
-def force():
-    im, d = canvas()
-    d.polygon(P(cham(20, 96, 72, 160, 12)), fill=OR)                   # the open palm
-    for k, r in enumerate((70, 116, 162)):
-        pts_o = [(40 + r * math.cos(a), 128 + r * math.sin(a)) for a in [x * 0.07 for x in range(-11, 12)]]
-        pts_i = [(40 + (r - 22) * math.cos(a), 128 + (r - 22) * math.sin(a)) for a in [x * 0.07 for x in range(11, -12, -1)]]
-        d.polygon(P(pts_o + pts_i), fill=BL if k < 2 else OR)
-    return im
-
-
-def saber():
-    im, d = canvas()
-    bar(d, (60, 196), (228, 28), (150, 205, 255, 255), 30)              # the blade
-    bar(d, (66, 190), (222, 34), (235, 248, 255, 255), 12)              # its white core
-    bar(d, (24, 232), (74, 182), TX, 34)                                # the hilt
-    bar(d, (70, 186), (82, 174), OR, 44)                                # the emitter guard
-    for t in (0.3, 0.6):
-        x, y = 24 + (74 - 24) * t, 232 + (182 - 232) * t
-        bar(d, (x - 6, y - 6), (x + 6, y + 6), OR, 34)
-    return im
+def arcs(cx, cy, r, spans):
+    d = ''
+    for a, b in spans:
+        def p(t):
+            return cx + r * math.cos(math.radians(t)), cy + r * math.sin(math.radians(t))
+        x, y = p(a)
+        u, v = p(b)
+        d += 'M%.2f %.2fA%s %s 0 0 1 %.2f %.2f' % (x, y, r, r, u, v)
+    return d
 
 
 ICONS = {
-    "shoot": shoot, "overwatch": overwatch, "interact": interact, "grenade": grenade,
-    "medkit": medkit, "mark": mark, "pistol": pistol, "rally": rally, "stun": stun,
-    "shield": shield, "sprint": sprint, "strafe": strafe, "force": force, "saber": saber,
+    'shoot': f'<circle cx="24" cy="24" r="13" stroke="none" {F}/><path d="{arcs(24,24,14,[(18,72),(108,162),(198,252),(288,342)])}"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12"/><circle cx="24" cy="24" r="2.8" {S}/>',
+    'overwatch': f'<path d="M4 25C10 15 17 11 24 11s14 4 20 14C38 35 31 39 24 39S10 35 4 25z" {F}/><circle cx="24" cy="25" r="7"/><circle cx="24" cy="25" r="2.8" {S}/><path d="M24 2v4M11 5l2 3.5M37 5l-2 3.5"/>',
+    'interact': f'<path d="M19 29V13a3.5 3.5 0 0 1 7 0v10a3.3 3.3 0 0 1 6.5.6v1.2a3.3 3.3 0 0 1 6.5.7V32c0 8-4.5 13-11.5 13H25c-5 0-7.5-2.2-10-6l-5-7.5c-2-3.5 2.2-6.2 4.8-3.7z" {F}/><path d="M12.5 17a10.5 10.5 0 1 1 20 0"/>',
+    'mark': f'<path d="M4 13V4h9M35 4h9v9M44 35v9h-9M13 44H4v-9"/><g transform="translate(7.5 7.5) scale(.68)" stroke-width="4.2"><path d="M15 9c5-5 13-4.5 16.5 1l3 8 6 17.5c.8 2.5-.8 4.5-3.5 4.5h-5.5L20 25h-5c-4-3-4.5-11 0-16z" {F}/><circle cx="25.5" cy="16" r="3.6" {S}/><path d="M31 30l5 -1.5"/></g>',
+    'medkit': f'<rect x="5" y="14" width="38" height="28" rx="4" {F}/><path d="M16 14v-4a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v4"/><path d="M24 20.5v15M16.5 28h15" stroke-width="5"/>',
+    'grenade': f'<circle cx="24" cy="28" r="15" {F}/><path d="M10 23.5h28M10 32.5h28"/><rect x="19.5" y="25.5" width="9" height="5" {S}/><path d="M19 13V6h10v7M29 6.5l7 5"/>',
+    'pistol': f'<path d="M5 13h30v3h8v5h-8v6H25l-2.5 6H18l-2 9H7l3-15H5z" {F}/><path d="M12 19.5h15"/>',
+    'rally': f'<path d="M7 21L24 8l17 13v7L24 15 7 28z" {F}/><path d="M7 38l17-13 17 13M7 45.5L24 33l17 12.5"/>',
+    'stun': f'<path d="{arcs(24,24,19,[(-60,60),(120,240)])}"/><path d="M28 5L13.5 26h9L19.5 43 35 21h-9.5z" {F}/>',
+    'shield': f'<path d="M13 4h22l4 6v20L31 44H17L9 30V10z" {F}/><path d="M16 13h16v6H16z"/><path d="M24 26v11"/>',
+    'sprint': '<circle cx="31" cy="8" r="4.2" fill="#ffffff" stroke="none"/><path d="M28 17l-7 12 8 6-2 10M21 29l-5 7H7M28 17H18l-5 7M28.5 18l5 6h7" stroke-width="4"/><path d="M4 12h9M3 20h5"/>',
+    'strafe': f'<path d="M4 23c1.5-6 6-9 12-9h14l5-6h9l-4 9v5l-7 5H10c-4 0-6.5-1.5-6-4z" {F}/><path d="M13 14l5-7h13M11 14.5V21H4.5M19 20h10v7"/><path d="M13 34l-4 9M23 34l-4 9M33 34l-4 9"/>',
+    'strike': f'<path d="M5 6h38L29 17H19z" {F}/><path d="M19 6V2.5M29 6V2.5M16 22v9M24 22v13M32 22v9"/><path d="M9 37.5c-3 1-4.5 2-4.5 3.3C4.5 43.5 13 46 24 46s19.5-2.5 19.5-5.2c0-1.3-1.5-2.3-4.5-3.3"/>',
+    'droid': f'<path d="M15 9c5-5 13-4.5 16.5 1l3 8 6 17.5c.8 2.5-.8 4.5-3.5 4.5h-5.5L20 25h-5c-4-3-4.5-11 0-16z" {F}/><circle cx="25" cy="15.5" r="3" {S}/><path d="M29.5 30l6-2M14.5 25L12 44M21 27l1 17"/>',
+    'door': f'<path d="M7 44V8l5-4h24l5 4v36z" {F}/><path d="M24 5v38M18 21v7M30 21v7M3 44h42"/>',
+    'terminal': f'<path d="M5 6h38v25H5z" {F}/><path d="M13 14l5 4.5-5 4.5M23 24h10M24 31v7M12 43l3-5h18l3 5z"/>',
+    'crate': f'<path d="M5 17l5-9h28l5 9v24H5z" {F}/><path d="M5 17h38M19 17v8h10v-8M12 34h6"/>',
+    'patch': '<path d="M4 32h9l7-5h8a3.5 3.5 0 0 1 0 7h-6M31 31.5l8-4.5c3.5-1.5 6 2 3 4.5L30 41H4"/><path d="M25 4v14M18 11h14" stroke-width="4.5"/>',
+    'charge': f'<path d="M8 20h32v22H8z" {F}/><path d="M18 20v22M30 20v22M24 20v-7c0-5 5-7 9-5M39 3v4M44 8h-4M38 11l3 3"/>',
 }
 
-if __name__ == "__main__":
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "assets", "ui", "icons", "battle")
-    os.makedirs(out, exist_ok=True)
-    for name, fn in ICONS.items():
-        fn().resize((OUT, OUT), Image.LANCZOS).save(os.path.join(out, name + ".png"))
-    print("wrote", len(ICONS), "icons to", out)
+for k, v in ICONS.items():
+    # (The droid's head is in the general set: the goal and the squad use it too.)
+    open(f'{out}/{"../" if k == "droid" else ""}{k}.svg', 'w').write('<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 48 48" fill="none" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'+v+'</svg>\n')
+print(' '.join(ICONS))

@@ -17,10 +17,10 @@ const RADAR := 168.0                  # across
 const RADAR_MID := Vector2(1500, 1150)   # the map point in the middle of it
 const RADAR_REACH := 1500.0           # map units from there to its rim
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
+const SWEEP_TIP := "Click where to. They head there, and stop to fight whatever comes into reach. Ctrl and right-click does the same."
 const FORMATION_ICONS := {"line": "move", "wedge": "formation", "column": "retreat", "wall": "shields", "ring": "station"}
 
 var view: Node3D                      # the space view
-var wheel: CommandWheel
 var tips: HunkerTips                  # Hunker's lessons (Prologue)
 var fleet: FleetPane
 var ring: ShipRing
@@ -55,7 +55,7 @@ var _clock_ctl: TimeControls
 var _hint: Label
 var _hint_t := 0.0                    # how long the controls stay up
 var _popup: PanelContainer
-var _result: PanelContainer
+var _result: BattleReport
 var _comm: HoloSpeaker                # who's talking (v0.54: no log, but the lines stay)
 var _comm_line: Speech                # types it, stops for breath, hums (v0.56)
 var _comm_t := 0.0
@@ -90,17 +90,7 @@ func _ready() -> void:
 	_popup.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.96), UITheme.LINE, 12))
 	_popup.hide()
 	add_child(_popup)
-	wheel = CommandWheel.new()
-	wheel.picked.connect(func(it: Dictionary): view._wheel_picked(it))
-	add_child(wheel)
-	_result = PanelContainer.new()
-	_result.anchor_left = 0.5
-	_result.anchor_right = 0.5
-	_result.anchor_top = 0.32
-	_result.offset_left = -240
-	_result.offset_right = 240
-	_result.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.96), UITheme.LINE, 22))
-	_result.hide()
+	_result = BattleReport.new()
 	add_child(_result)
 
 
@@ -393,7 +383,6 @@ func _reset() -> void:
 	_result.hide()
 	_call.hide()
 	close_popup()
-	wheel.close()
 	ring.track({})
 	ring.set_abilities([])
 
@@ -470,7 +459,7 @@ func _update_hint(b: Dictionary) -> void:
 		t = "Right-click: fight on the way there. Ctrl and a number: make them that group."
 	elif view.mode == "battle" and Input.is_key_pressed(KEY_SHIFT):
 		t = "Right-click: add a stop. Shift and a number: pick that group."
-	elif _hint_t > 0.0 and not wheel.visible:
+	elif _hint_t > 0.0:
 		t = "Right-click to move or attack. Hold it to look round. Shift for routes and groups." if view.mode == "battle" else "Drag your ships where they should wait. Hold the right button to look round."
 	_hint.visible = t != ""
 	if t == "":
@@ -512,7 +501,7 @@ func _update_tips(b: Dictionary) -> void:
 		for u in b.units:
 			if u.side != Game.REPUBLIC and u.get("crippled", false):
 				crippled = true
-		tips.step({"sel": not view._sel.is_empty() or wheel.visible, "deck": deck_open(),
+		tips.step({"sel": not view._sel.is_empty(), "deck": deck_open(),
 			"prize": Game.eco.get("prize_fire", false), "crippled": crippled})
 	if tips.visible:
 		tips.stand_at(_corner())
@@ -766,7 +755,7 @@ func _update_fleet(b: Dictionary, u: Dictionary) -> void:
 		_build_orders(b, u)
 	_describe(b, u)
 	fleet.position = Vector2(EDGE, _head.position.y + _head.size.y + 12.0)
-	var talk := 104.0
+	var talk := 60.0
 	for s in [tips, _comm]:
 		if s.visible:
 			talk = maxf(talk, s.size.y + 4.0)
@@ -792,38 +781,44 @@ func _fleet_clicked(id: int) -> void:
 	view._sel.clear()
 	view._sel[id] = true
 	if already and again_quick:
-		wheel.close()
 		_look(u.pos)
-	elif already and view.mode == "battle":
-		view._open_wheel(id)
 
 
-## Her orders, as small buttons under her name.
+## Her orders, under her name.
 func _build_orders(_b: Dictionary, u: Dictionary) -> void:
 	for c in fleet.orders.get_children():
 		c.queue_free()
 	if u.is_empty():
 		return
 	if view.mode == "battle" and SC.is_squadron(u):
-		_order("attack", "Engage: hunt on their own", func(): view._order_selected({"type": "attack"}), "attack")
-		_order("hold", "Hold position", func(): view._order_selected({"type": "hold"}), "hold")
+		_order("attack", "Engage", "Hunt on their own.", _tell.bind("attack"), "attack")
+		_order("sweep", "Fight there", SWEEP_TIP, func(): view.pick_spot(true), "sweep")
+		_order("hold", "Hold", "Circle here, and shoot whatever comes into range.", _tell.bind("hold"), "hold")
 		if u.has("carrier"):
-			_order("escort", "Escort the carrier (or right-click any of your ships)", func(): view._order_selected({"type": "escort"}), "escort")
-		_order("dock", "Back to the hangar: repair, rearm, replace lost craft (supplies)", func(): view._dock_selected(), "dock")
+			_order("escort", "Escort", "Stay with their carrier. Right-click any of your ships to escort that one.", _tell.bind("escort"), "escort")
+		_order("dock", "Hangar", "Land to repair and rearm. Lost craft are replaced for supplies.", func(): view._dock_selected(), "dock")
 	elif view.mode == "battle" and u.speed > 0.0:
-		_order("attack", "Engage: fight on her own", func(): view._order_selected({"type": "attack"}), "attack")
-		_order("hold", "Hold position", func(): view._order_selected({"type": "hold"}), "hold")
+		_order("attack", "Engage", "Fight on her own.", _tell.bind("attack"), "attack")
+		_order("sweep", "Fight there", SWEEP_TIP, func(): view.pick_spot(true), "sweep")
+		_order("hold", "Hold", "Stop here, and shoot whatever comes into range.", _tell.bind("hold"), "hold")
 		if u.get("rescue", false):
-			_order("pods", "Collect escape pods", func(): view._order_selected({"type": "rescue"}), "rescue")
-		_order("retreat", "Retreat: jump out of the battle", func(): view._order_selected({"type": "retreat"}), "retreat")
+			_order("pods", "Pods", "Scoop up drifting escape pods before the enemy does.", _tell.bind("rescue"), "rescue")
+		_order("retreat", "Retreat", "Jump out. She survives, but she's out of this fight for good.", _tell.bind("retreat"), "retreat")
 	var doc: Dictionary = Galaxy.DOCTRINES.get(u.get("doctrine", "nearest"), Galaxy.DOCTRINES.nearest)
-	_order("coordinate", "How she picks targets: %s" % String(doc.name).to_lower(), open_doctrines)
+	_order("coordinate", "Targets", "How she picks targets on her own. Now: %s." % String(doc.name).to_lower(), open_doctrines)
 	if SC.stats(u.kind).speed > 0.0 and not SC.stats(u.kind).get("fighter", false):
-		_order("formation", "Formation", open_formations)
+		_order("formation", "Formation", "How the ships you picked line up.", open_formations)
 
 
-func _order(icon: String, tip: String, fn: Callable, type := "-") -> void:
-	var bt := IconButton.new(icon, tip, 32)
+func _tell(type: String) -> void:
+	view._order_selected({"type": type})
+
+
+func _order(icon: String, word: String, tip: String, fn: Callable, type := "-") -> void:
+	var bt := IconButton.new(icon, tip, 28)
+	bt.word = word
+	bt.custom_minimum_size = Vector2(0, 28)
+	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bt.set_meta("order", type)
 	bt.pressed.connect(fn)
 	fleet.orders.add_child(bt)
@@ -884,7 +879,7 @@ func _describe(b: Dictionary, u: Dictionary) -> void:
 	for l in [fleet.what, fleet.doing]:
 		l.visible = l.text != ""
 	for bt in fleet.orders.get_children():
-		bt.active = view.mode == "battle" and bt.get_meta("order", "-") == String(u.order.type)
+		bt.active = view.mode == "battle" and bt.get_meta("order", "-") == ("sweep" if view._pick_move and view._pick_sweep else String(u.order.type))
 	parts.visible = not (u.get("hps", []) as Array).is_empty()
 	parts.queue_redraw()
 
@@ -911,7 +906,7 @@ func _update_ring(b: Dictionary, u: Dictionary) -> void:
 	else:
 		ring.track({"id": u.id, "foe": false, "hull": u.hull / maxf(1.0, u.max_hull),
 			"shield": u.shield / u.max_shield if u.max_shield > 0.0 else -1.0}, at, view._radius(u))
-	ring.set_abilities([] if wheel.visible or view.mode != "battle" else _abilities(b))
+	ring.set_abilities([] if view.mode != "battle" else _abilities(b))
 
 
 ## Every ability among the picked ships. One ship: her locked ones too, so
@@ -1337,30 +1332,14 @@ func result_open() -> bool:
 	return _result.visible
 
 
-func show_result(won: bool, lines: Array) -> void:
+## card: BattleReport.space(), made the moment the fight ended.
+func show_result(card: Dictionary) -> void:
 	if _result.visible:
 		return
-	for c in _result.get_children():
-		c.queue_free()
 	close_popup()
-	wheel.close()
 	ring.track({})
 	ring.set_abilities([])
 	_hint.hide()
 	_deck_pane.hide()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	_result.add_child(col)
-	col.add_child(UITheme.title("Space battle won" if won else "Space battle lost", 30, UITheme.GREEN if won else UITheme.ACCENT))
-	for line in lines:
-		var ll := UITheme.label(String(line), 16, UITheme.TEXT, true)
-		ll.custom_minimum_size.x = 430
-		col.add_child(ll)
-	col.add_child(UITheme.label("The holotable shows what's next." if won else "Survivors are falling back.", 16, UITheme.MUTED, true))
-	var ok := UITheme.call_to(UITheme.button("Back to the holotable", func(): view.close()))
-	ok.custom_minimum_size.y = 46
-	col.add_child(ok)
-	_result.show()
-	# (The lines only know how tall they are once they have been laid out.)
-	await get_tree().process_frame
-	_result.reset_size()
+	_result.open(card, "Back to the holotable", func(): view.close())
+	tips.move_to_front()       # (Hunker's last word in his lessons)

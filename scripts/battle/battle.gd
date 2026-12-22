@@ -84,6 +84,7 @@ var ramps := {}                      # ramp tile -> the way up it (FieldMap)
 var decks := {}                      # tiles on top of a platform
 var _fixed := {}                     # tiles of the mission's own things: never cleared for a path
 var rescued: Array = []              # troopers freed from a droid cell this battle
+var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var spoils := {"credits": 0, "supplies": 0, "intel": []}   # what the squad picked up for the campaign
 
 
@@ -2503,6 +2504,7 @@ func _finish(winner: String) -> void:
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2 + longer).timeout
+	_note_report(winner)
 	if test:
 		test = false
 		hide()
@@ -2547,6 +2549,33 @@ func _finish(winner: String) -> void:
 		for u in units:
 			u.t.erase("wounded")
 	finished.emit("relief" if not relief.is_empty() else planet_id, survivors, winner)
+
+
+## What the report after the fight needs, noted down while everyone is still
+## here (their ranks too, from before this fight's experience).
+func _note_report(winner: String) -> void:
+	var foes := units.filter(func(u): return u.side != Game.REPUBLIC and not u.get("turret", false) and not u.get("thing", false))
+	var got := spoils.duplicate(true)
+	if mission != null and winner == Game.REPUBLIC:
+		mission.pay(got)
+	var place := String(Game.planets[planet_id].name) if Game.planets.has(planet_id) else ""
+	report = {"won": winner == Game.REPUBLIC, "place": place, "rounds": round_no, "test": test, "men": [], "freed": [],
+		"foes": foes.filter(func(u): return u.hp <= 0).size(), "foes_left": foes.filter(func(u): return u.hp > 0).size(),
+		"droids": foes.all(func(u): return u.t.get("droid", false)),
+		"credits": int(got.credits), "supplies": int(got.supplies), "intel": (got.intel as Array).size(), "title": "", "lines": [], "what": ""}
+	if mission != null:
+		report.what = String(mission.info.title)
+		if mission.kind != "clear":
+			report.lines.append(["flag", mission.last_word(winner)])
+	for u in units:
+		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false):
+			continue
+		if u.t.get("captive", false):
+			if u.hp > 0:
+				report.freed.append(String(u.t.name))
+			continue
+		report.men.append({"t": u.t, "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0,
+			"dead": test and u.has("down") and String(u.down.out) == "dead"})
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals

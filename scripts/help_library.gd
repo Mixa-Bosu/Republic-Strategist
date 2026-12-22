@@ -163,13 +163,13 @@ const TOPICS := [
 		"[b]Buying intel[/b]: Bothan spies sell +50% on any enemy world from its side panel (150 credits, double for strongholds). Pricey, but nobody gets shot at.",
 		"You always know what's on your own worlds, wherever your troops have landed, and the warships of any world where one of your ships is sitting or fighting.",
 	]],
-	["Space battles", "Ships, the command wheel, escape pods", [
-		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or her row in the fleet list, left) to pick her: her orders sit under the list and her abilities along the bottom, keys 1 to 9. Click her again for the command wheel.",
+	["Space battles", "Ships, orders, escape pods", [
+		"Space battles run slowly on the war's clock, and carry on while you watch the map. Click a ship (or her row in the fleet list, left) to pick her: her orders sit under the list and her abilities along the bottom, keys 1 to 9.",
 		"[b]Camera[/b]: hold the right mouse button and drag to look all the way round, over or under the fight. The wheel zooms, WASD or the middle button slides along, Q and E turn. Home goes back to the start.",
 		"[b]Up close[/b]: double-click any ship to circle her (F or WASD lets go). C starts a film camera that cuts between the best of the fight on its own; any click ends it. H hides everything but the battle.",
 		"[b]Orders[/b]: a short right-click sends the selected ships there, or at the enemy you click. It works on the radar too.",
 		"[b]Routes[/b]: hold Shift while you right-click to add more stops, up to eight. Lead your ships round an asteroid field, or line up one enemy after another. A plain right-click starts over.",
-		"[b]Fight on the way[/b]: Ctrl and right-click (or the order in the command wheel). They head there, but stop for every warship that comes into reach.",
+		"[b]Fight on the way[/b]: Ctrl and right-click, or press Fight there and click a spot. They head there, but stop for every warship that comes into reach.",
 		"[b]Groups[/b]: Shift+1 picks your capital ships, Shift+2 their escorts, Shift+3 the squadrons. Press it again and the camera goes there. Ctrl and a number makes the selected ships that group instead. Ctrl+A picks every ship.",
 		"A destroyed ship's crew bails out in escape pods. A recovery bay (or a dropship) can pick them up; otherwise they land on the nearest world, and droid worlds capture them.",
 		"A ship can be recalled from a battle: it regroups for 15 minutes, then jumps out.",

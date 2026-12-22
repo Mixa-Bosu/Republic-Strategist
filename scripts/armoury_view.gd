@@ -25,7 +25,7 @@ const PILOT_TIPS := [
 	"Click a ship for its full sheet: paint, crew, hardpoints, med bay. Hover the little icons for what's bolted on.",
 	"Pulling a ship out of a siege? She needs about fifteen minutes to regroup before she jumps. She keeps shooting till then.",
 	"Ships level up by winning fights, and every level unlocks an ability. The clankers' crews level up too. Don't let their veterans get away, sir.",
-	"Space battle tip: click a ship or its picture at the bottom and the command wheel pops open. Hover a slice and it tells you what it does. Saves so much shouting.",
+	"Space battle tip: click a ship and her orders pop up under the fleet list. Hold the mouse over one and it tells you what it does. Saves so much shouting.",
 	"Supplies keep the lights on. Every building eats a little each day. Skip it and things break, and if you borrowed from the Hutts... they send friends.",
 	"Want a world to like you? Talk to Minks on the planet panel. Liked worlds pay more. Hated ones hire droids. Ask me how I know. Don't ask me how I know.",
 ]

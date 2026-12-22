@@ -18,6 +18,7 @@ var count := 0
 var hotkey := ""
 var active := false          # effect currently running (glows)
 var caption := ""            # small text under the icon
+var word := ""               # or its name beside the icon (the orders under the fleet)
 var round_one := false
 
 
@@ -70,9 +71,14 @@ func _draw() -> void:
 	var icon_r := Rect2(Vector2(size.x * 0.2, size.y * (0.18 if caption == "" else 0.1)), Vector2(size.x * 0.6, size.y * (0.64 if caption == "" else 0.54)))
 	if round_one:
 		icon_r = r.grow(-px * 0.24)
+	if word != "":
+		var tall := size.y * 0.6
+		icon_r = Rect2(Vector2(7, (size.y - tall) * 0.5), Vector2(tall, tall))
 	if icon_id != "" and not (locked and round_one):
-		SpaceIcons.draw(self, icon_id, icon_r, col, maxf(1.5, px / 30.0))
+		SpaceIcons.draw(self, icon_id, icon_r, col, maxf(1.5, icon_r.size.x / 18.0))
 	var f := UITheme.font(600)
+	if word != "":
+		draw_string(f, Vector2(icon_r.end.x + 7, size.y * 0.5 + 5), word, HORIZONTAL_ALIGNMENT_LEFT, size.x - icon_r.end.x - 10, 14, col)
 	if caption != "":
 		var fs := int(clampf(size.x / 5.5, 11, 14))
 		draw_string(f, Vector2(2, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x - 4, fs, col)

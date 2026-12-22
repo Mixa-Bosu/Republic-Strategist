@@ -44,6 +44,7 @@ var hail: Control
 var brig: Control
 var calls: Control           # Hunker's call (space overhaul part 5)
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
+var report: BattleReport      # the short report after a fight
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
@@ -87,7 +88,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -224,6 +225,14 @@ func _ready() -> void:
 		# button in the top bar (and his radio call) waits for you.
 		if space_view.is_open() and space_view.key == k:
 			calls.open(k))
+
+	# The short report after a fight (one you weren't watching waits until the
+	# hub is free).
+	report = BattleReport.new()
+	_ui.add_child(report)
+	Game.space_ended.connect(func(k: String):
+		if not (space_view.is_open() and space_view.key == k):
+			_reports.append(Game.space_results[k].report))
 
 	story_view = preload("res://scripts/talk/story_view.gd").new()
 	story_view.hide()
@@ -630,10 +639,7 @@ func _fight(auto: bool) -> void:
 	_prompt.hide()
 	var pid: String = _prompt.get_meta("planet")
 	if auto:
-		var winner := Game.auto_resolve(pid)
-		Mission.done_at(pid)
-		_report(pid, winner)
-		_next_battle()
+		_auto_fight(pid)
 	else:
 		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid), pid)
 
@@ -698,12 +704,11 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 							t.wounded = true
 		battle.relief = {}
 		SideStories.relief_over(winner == Game.REPUBLIC)
-		Sfx.music("music_hub")
 		room.visible = true
 		room.make_camera_current()
-		room.refresh()
-		room.toast("The 496th are relieved! 🎉" if winner == Game.REPUBLIC else "The relief force pulled back. The 496th are still holding.")
 		_autosave_soon("After Mygeeto")
+		battle.report.title = "The 496th are relieved" if winner == Game.REPUBLIC else "The relief force pulled back"
+		_show_report(BattleReport.ground(battle.report))
 		return
 	if pid == "boarding":
 		var e: Dictionary = battle.boarding
@@ -717,10 +722,10 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 					if not keep.has(t.uid):
 						t.wounded = true
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
-		Sfx.music("music_hub")
 		room.visible = true
 		room.make_camera_current()
-		room.refresh()
+		battle.report.title = "Boarders beaten off" if winner == Game.REPUBLIC else "The boarders won"
+		_show_report(BattleReport.ground(battle.report))
 		return
 	if pid == "tutorial":
 		if winner == Game.REPUBLIC and Prologue.step() == "outpost":
@@ -736,17 +741,39 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 			start_tutorial()
 		return
 	Game.apply_battle(pid, survivors, winner)
-	Sfx.music("music_hub")
 	room.visible = true
 	room.make_camera_current()
-	_report(pid, winner)
-	_next_battle()
 	_autosave_soon("After %s" % Game.place_name(pid))
+	_show_report(BattleReport.ground(battle.report), _next_battle)
 
 
-func _report(pid: String, winner: String) -> void:
-	var nm_lbl: String = Game.planets[pid].name
-	room.toast("Victory at %s! 🎉" % nm_lbl if winner == Game.REPUBLIC else "We lost the fight at %s… the wounded need an Infirmary." % nm_lbl)
+## The report after a ground fight. The victory tune plays on until it's shut.
+func _show_report(card: Dictionary, done := Callable()) -> void:
+	if not card.won:
+		Sfx.music("music_hub")
+	report.open(card, "Carry on", func():
+		if card.won:
+			Sfx.music("music_hub")
+		room.refresh()
+		if done.is_valid():
+			done.call())
+
+
+## Auto-resolve: the dice decide, and the report says what came of it.
+func _auto_fight(pid: String) -> void:
+	var foes := func() -> int: return Game.enemies_at(pid).reduce(func(n, a): return n + Game.army_size(a), 0)
+	var men := []
+	var field := Game.field_squad(pid)
+	if not field.is_empty():
+		for t in field.squad.troopers:
+			if not t.get("wounded", false):
+				men.append({"t": t, "kills": 0, "rank": String(t.rank)})
+	var before: int = foes.call()
+	var droids: bool = Game.enemies_at(pid).all(func(a): return a.faction != Game.HUTT)
+	var won: bool = Game.auto_resolve(pid) == Game.REPUBLIC
+	Mission.done_at(pid)
+	var left: int = 0 if won else foes.call()
+	_show_report(BattleReport.ground({"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}), _next_battle)
 
 
 # ================================================================ space, ships, pirates
@@ -931,12 +958,16 @@ func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
 	battle.start_prize_test(size, rep, organic)
 
 
-func _on_test_finished(winner: String) -> void:
+func _on_test_finished(_winner: String) -> void:
 	room.visible = true
-	Sfx.music("music_hub")
-	Game.message.emit("Test battle over: %s. Nothing was kept." % ("victory" if winner == Game.REPUBLIC else "defeat"))
-	if dev_menu:
-		dev_menu.toggle()
+	room.make_camera_current()
+	var after := func():
+		if dev_menu:
+			dev_menu.toggle()
+	if battle.report.is_empty():
+		after.call()
+	else:
+		_show_report(BattleReport.ground(battle.report), after)
 
 
 func _input(event: InputEvent) -> void:
@@ -1063,6 +1094,20 @@ func _show_help(text: String, at: Vector2) -> void:
 var _speak_q := []   # [who, text, title] waiting for the hub to be free
 
 
+var _reports := []   # reports of space battles you weren't watching, waiting for the hub
+
+
+## Show the next of them, if the hub is free. True if it did.
+func _report_next() -> bool:
+	if _reports.is_empty() or not room.visible or room.covered.call() or vn.visible or _title.visible:
+		return false
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return false
+	Game.auto_pause()
+	report.open(_reports.pop_front())
+	return true
+
+
 ## Show the next crew line waiting, if the hub is free. True if it did.
 func _speak_next() -> bool:
 	if _speak_q.is_empty() or dialogue.visible:
@@ -1077,7 +1122,7 @@ func _speak_next() -> bool:
 
 
 func _prologue_poll() -> void:
-	if _speak_next():
+	if _report_next() or _speak_next():
 		return
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return
@@ -1226,6 +1271,8 @@ func _ask_no_tracker() -> void:
 
 
 func _show_title() -> void:
+	_reports.clear()
+	report.hide()
 	Sfx.scene_music("title", "music_menu")
 	room.visible = false
 	_title.show()

@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.72 (Dec 22): New battle icons, no more wheel, and a battle report
+Casper: "The icons in the ground combat need reworking, is the wheel in space battles stil neccessary if not lets remove it", "a short battle report after reach fight would be good".
+- **New icons in ground battles:** the orange and blue set is gone. White line drawings with a faint fill like the rest of the glass, each showing the real thing: a B1's head in the brackets for Mark, a thermal detonator, a DC-17, a gunship with its guns going, a Venator firing down for fire support. Amber when picked, grey when he can't.
+- **Interact shows what's in reach:** a door, a terminal, a crate, a hand for a man down, a charge. Just a pointing hand when it could be several things.
+- **The command wheel is gone** from space battles. Everything on it had another way already. Her orders are buttons with words under the fleet list (Engage, Fight there, Hold, Pods, Retreat, Targets, Formation; Escort and Hangar for squadrons). "Fight there" is the one that only had a key before: press it and click a spot.
+- **A battle report after every fight,** on the ground and in space: how it went, four numbers, every man (fit, wounded or killed, his kills, a promotion) or ship (her hull, or lost), who did the most, and what you brought home. Also after auto-resolve, and for a space battle you weren't watching, once you're free in the hub. Enter, Space, E or Esc shuts it.
+- For other code: `BattleReport` (`scripts/battle_report.gd`) shows a card; `ground()` reads `battle.report`, `space()` is made as the battle ends and kept in `Game.space_results[key].report`, and `Game.space_ended` says one is over. More to say goes in `battle.report.lines` as `[icon, text]`. The icons are SVGs in `assets/ui/glass/battle`, drawn by `tools/battle_icons.py`.
+- Checked by test: the report after a real ground battle, an auto-resolve, a space battle won and one lost, and one watched to the end; 50 checks with real clicks in the space battle; every menu opened and closed; pictures of each looked at.
+
 ## v0.71.1 (Dec 22): The kama is cloth, and three animations redone
 Casper, after the film of the free animations: "sneaking looks fucked up, clapping needs the hands fixed, and all the animations on people who wear kamas look super messed up, the salute does not look real either".
 - **The kama is cloth.** The model has it fixed to his thighs, so it bent like two boards in every pose. Now it hangs from the belt, swings with his step, lies over a raised knee, stays under him when he sits and spreads on the floor when he crawls. That goes for every clone who wears one, in every animation, in the hub, in battle and in the gunship (`scripts/battle/kama_cloth.gd`, on by itself; about 0.09 ms a man).

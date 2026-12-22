@@ -2798,6 +2798,9 @@ func _finish(b: Dictionary) -> void:
 	var won: bool = b.over == g.REPUBLIC
 	if b.get("test", false):
 		g.message.emit("Test battle %s." % ("won" if won else "lost"))
+		var tr := {"won": won, "lines": []}
+		tr.report = BattleReport.space(b, tr)
+		g.space_results[b.key] = tr
 		g.space_battle_over(b, won)
 		return
 	# Your ships: keep their damage, lose the destroyed ones.
@@ -2871,6 +2874,7 @@ func _finish(b: Dictionary) -> void:
 		if n > 0:
 			g.credits[g.REPUBLIC] += cr
 			g.econ.add_supplies(sup)
+			result.salvage = [cr, sup]
 			g._report("Salvage crews stripped %d drifting wreck%s over %s: +%d credits, +%d supplies." % [n, "" if n == 1 else "s", b.label, cr, sup])
 			# Research (salvage analysis): a wreck may give up plans.
 			if g.lab.has_perk("salvage") and randf() < minf(0.8, 0.3 * n):
@@ -2932,7 +2936,10 @@ func _finish(b: Dictionary) -> void:
 				# Their transports are gone: the droids aboard go down with them.
 				g.armies.erase(a)
 		g.orbitals_after(b)
+	result.report = BattleReport.space(b, result)
 	g.space_battle_over(b, won)
+	if not g._quiet:
+		g.space_ended.emit(b.key)
 
 
 

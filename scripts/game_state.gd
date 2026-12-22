@@ -7,6 +7,7 @@ signal changed
 signal message(text: String)
 signal speak(who: String, text: String, title: String)   # a line from one of the crew, shown in a dialogue box (v0.54)
 signal space_battle(key: String)       # a space battle started (live)
+signal space_ended(key: String)        # one is over: space_results[key].report says how it went
 signal encounter(e: Dictionary)        # pirates are hailing one of your ships (live)
 signal arrived_hostile(army_id: int)   # your ship reached a hostile world and waits for orders
 ## Your team radios in (v0.19, Casper): kind picks who talks and their lines
@@ -3583,6 +3584,8 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 			var loot := 120 + randi() % 120
 			credits[REPUBLIC] += loot
 			_report("Pirates driven off! Their wrecks held %d credits." % loot)
+			if space_results.has(b.key):
+				space_results[b.key].report.gains.push_front(["credit", "%d credits from their wrecks" % loot])
 		else:
 			_report("The pirates won the fight in deep space.")
 		changed.emit()

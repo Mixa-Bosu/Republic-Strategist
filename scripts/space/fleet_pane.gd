@@ -4,8 +4,7 @@ extends GlassPane
 ## blue hologram with her shields and hull, amber when she's picked, the
 ## squadrons that are out under them, one mark a craft. Below that, the ship
 ## you picked: what she is, what she's doing, her parts and her orders.
-## Click to pick (Shift adds), click her again for the order wheel, double
-## click to go to her.
+## Click to pick (Shift adds), double click to go to her.
 
 signal clicked(id: int)
 
@@ -18,7 +17,7 @@ var kind: Label
 var what: Label
 var doing: Label
 var parts: Control      # her hardpoints, or a squadron's marks (the space view draws them)
-var orders: HBoxContainer
+var orders: GridContainer
 var thumbs := ShipThumbs.new()
 var _title: Label
 var _n: Label
@@ -76,10 +75,13 @@ func _ready() -> void:
 		l.custom_minimum_size.x = WIDE - 28.0
 		_detail.add_child(l)
 	parts = Control.new()
-	parts.custom_minimum_size = Vector2(WIDE - 28.0, 26)
+	parts.custom_minimum_size = Vector2(WIDE - 28.0, 32)
 	_detail.add_child(parts)
-	orders = HBoxContainer.new()
-	orders.add_theme_constant_override("separation", 4)
+	orders = GridContainer.new()
+	orders.columns = 2
+	orders.custom_minimum_size.x = WIDE - 28.0
+	orders.add_theme_constant_override("h_separation", 5)
+	orders.add_theme_constant_override("v_separation", 5)
 	_detail.add_child(orders)
 
 
