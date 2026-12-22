@@ -1314,7 +1314,9 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			if randf() < 0.35:
 				grunt(u, "cheer", -3.0, 0.45)
 		elif hit and not stun:
-			flinch(target, v.node.position))
+			flinch(target, v.node.position)
+		elif hit:
+			grunt(target, "zap"))
 	tw.tween_interval(0.35)
 	tw.tween_callback(func(): _rest(u))
 	return 1.3
@@ -1324,7 +1326,10 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 ## melee pack reactions), then goes back to what he was doing.
 func flinch(target: Dictionary, from: Vector3) -> void:
 	var tv: Dictionary = _units.get(target.t.uid, {})
-	if tv.is_empty() or not (tv.rig is TrooperRig) or target.hp <= 0:
+	if tv.is_empty() or target.hp <= 0:
+		return
+	if not (tv.rig is TrooperRig):
+		grunt(target, "hurt")          # (a droid has no flinch, but he does complain)
 		return
 	var node: Node3D = tv.node
 	var local := node.global_transform.basis.inverse() * (from - node.global_position)
@@ -1356,19 +1361,39 @@ func cheer(units: Array) -> void:
 				grunt(u, "cheer"))
 
 
-## A clone's voice on the field (v0.56; Casper: "hummings and grunting"): he
-## grunts from where he stands. Droids and turrets have nothing to say.
-## family: ready, go, heave, hurt, down, groan, relief, cheer (voice.gd).
+## The droids have won it: a few of those left standing gloat (v0.58).
+func gloat(units: Array) -> void:
+	var left := units.filter(func(u): return u.side == Game.CIS and u.hp > 0 and _heard(u))
+	left.shuffle()
+	for i in mini(3, left.size()):
+		grunt(left[i], "cheer", 0.0, 0.3 + 0.55 * i)
+
+
+## Someone speaks up on the field, from where he stands: a clone grunts
+## (v0.56; Casper: "hummings and grunting") and a droid hums in its own metal
+## voice (v0.58; Casper: "give them robot humms and that for in combat").
+## family: ready, go, heave, hurt, down, groan, relief, cheer (voice.gd);
+## droids also have order, spot, panic, zap and chat. Asking for a noise his
+## kind doesn't make is fine: nothing is heard.
 func grunt(u: Dictionary, family: String, db := 0.0, delay := 0.0) -> void:
 	if delay > 0.0:
 		after(delay, func(): grunt(u, family, db))
 		return
-	var v: Dictionary = _units.get(u.t.uid, {})
-	if v.is_empty() or not (v.rig is TrooperRig):
+	if not _heard(u):
 		return
-	# (The enemy's living crews aren't clones: lower and rougher.)
-	var ours: bool = u.side == Game.REPUBLIC
-	Voice.grunt(Voice.of(u.t) if ours else "clone3", family, {"at": v.node, "db": db, "shift": 0.0 if ours else -2.5})
+	var who := Voice.of(u.t)
+	var shift := Voice.offset(u.t)
+	if u.side != Game.REPUBLIC and not u.t.get("droid", false):
+		who = "clone3"          # (the enemy's living crews aren't clones: lower and rougher)
+		shift = -2.5
+	Voice.grunt(who, family, {"at": _units[u.t.uid].node, "db": db, "shift": shift})
+
+
+## Is he on the field, where your men can see him? (A droid behind a shut
+## door doesn't give itself away.)
+func _heard(u: Dictionary) -> bool:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	return not v.is_empty() and is_instance_valid(v.node) and (v.node as Node3D).visible
 
 
 ## Back to his resting stance: crouched over his rifle if he's on overwatch.

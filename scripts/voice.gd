@@ -64,8 +64,35 @@ static func id_of(who: String) -> String:
 	return PLAIN[absi(hash(id)) % PLAIN.size()]
 
 
+## How far off his kind's pitch this one is (semitones), so that a squad of
+## B1s isn't one B1 five times. The Hutts' and pirates' men are lower than your clones.
+static func offset(t: Dictionary) -> float:
+	if not t.get("droid", false):
+		return 0.0
+	var own := float(absi(hash(String(t.get("name", "")) + str(t.get("uid", 0)))) % 100) / 100.0
+	if info(of(t)).has("robot"):
+		return lerpf(-1.6, 1.6, own)
+	return -1.0 if t.get("boss", false) else lerpf(-5.0, -1.5, own)
+
+
 ## A trooper's voice: the story clone he is, or a plain clone's by his number.
+## Droids (v0.58) speak by their kind: b1, oom (the yellow officer), b2, droid
+## (tactical droids) and turret. The Hutts' and the pirates' men only stand in
+## for droids on the field: they are living, and grunt like it.
 static func of(t: Dictionary) -> String:
+	if t.get("droid", false):
+		var called := String(t.get("name", "")).to_lower()
+		if t.get("turret", false):
+			return "turret"
+		if (t.get("hutt", false) or t.get("pirate", false)) and not called.contains("droid"):
+			return "clone3"
+		if t.get("boss", false):
+			return "droid" if called.contains("droid") else "hc_army"
+		if DroidRig.kind_for(t) == "b2":
+			return "b2"
+		if called.contains("tactical"):
+			return "droid"
+		return "oom" if String(t.get("rank", "private")) != "private" else "b1"
 	var c := String(t.get("cast", ""))
 	if c != "":
 		return id_of(c)
@@ -118,6 +145,8 @@ static func pick(who: String, family: String) -> Array:
 	if names.is_empty():
 		names = [_last.get(family, family)]
 	var name: String = names.pick_random()
+	if not (_cuts.get("grunt_" + kind, {}) as Dictionary).has(name):
+		return []            # not a noise his kind makes
 	var s := sound("grunt_" + kind, name)
 	if s == null:
 		return []

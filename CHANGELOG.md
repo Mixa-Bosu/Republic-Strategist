@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.58 (Dec 22): The droids hum too
+Casper: "Lets also make some humms for the droids as well, give them robot humms and that for in combat!"
+- **Every kind of droid has its own metal voice.** B1s are high and nasal and hum in flat steps, one note a syllable: the one you'll hear most is "roger, roger". Their yellow officers are a little lower. Super battle droids are a slow growl. Tactical droids are level and in no hurry. The gun turret has no voice, only chirps. No two B1s are at quite the same pitch.
+- **What they do with it:** the officer gives an order as their turn starts and a B1 answers him; with no officer left they mutter among themselves. They speak up now and then as they walk off, see you or go on watch, and always when they fire from overwatch or a post wakes up aboard a ship. Hit, they yelp and stick; a stun round scrambles them; destroyed, the voice runs down like a tape, and the one standing next to them may go "uh-oh". They laugh when they get someone, and gloat if they win.
+- A droid you can't see (behind a shut door aboard a ship) stays quiet.
+- **Hutt guards, pirates and living generals** aren't droids, so they grunt, lower and rougher than your clones. They were silent before.
+- The tactical droid's new voice is also what the droid admirals and the droid in the opening speak with.
+- **MENU > Voices** (it was "Clone voices") turns them all on, quiet or off.
+- **How they're made:** the same throat model as the clones', put through a buzz and a metal box (`tools/voices.py`; the phrases are the `DROIDS` table there, one line of notes each). For other code: `view.grunt(u, "spot")` works for anyone on the field, and `Voice.of(t)` gives a droid's voice by his kind.
+- Checked: every kind makes every noise asked of it, six droid turns in a row, and a film of a battle. The sounds are measured, not heard.
+
 ## v0.57 (Dec 22): The Mixoo-1 rebuilt, with a mess hall and a reactor room
 Casper: "lets rebuild the hubs textures and all that, make EVERYTHING look better!!!!" and "we can get to work on the eating area and the reactor room".
 - **Every room aboard is rebuilt.** The walls, floors and ceilings were flat-coloured boxes. They are now panels, deck plates and cable trays with their own bolts and wear, and the lamps cast real shadows.

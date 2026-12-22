@@ -250,6 +250,7 @@ func _compose() -> void:
 			mark[s.sentence] = s.end
 	var swing := float(_info.get("swing", 1.0))
 	var open := lerpf(0.15, 0.9, float(_info.get("open", 0.5)))
+	var notes: Array = _info.get("notes", [])
 	var last_sound := ""
 	var n := 0
 	var cur := -1
@@ -276,6 +277,9 @@ func _compose() -> void:
 			"~":
 				semis -= 0.7
 				db -= 3.0
+		if notes.size() > 0:
+			# A droid doesn't slide about: each syllable is one of a few notes.
+			semis = float(notes.pick_random()) + (2.0 if tone == "!" else 0.0)
 		var name := ""
 		var shout: bool = word.length() > 1 and word == word.to_upper() and word != word.to_lower() and not (word.length() < 5 and tone != "!" and tone != "?")
 		if s.end == ".":

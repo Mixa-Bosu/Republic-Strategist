@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The clones' voices: hums for talking and grunts for fighting (v0.56).
+"""The clones' voices: hums for talking and grunts for fighting (v0.56), and
+the droids' (v0.58).
 
     pip install numpy scipy numba
     python3 tools/voices.py              all of them into assets/audio/voice/
@@ -15,6 +16,8 @@ the same man with small changes (data/voices.json, "who"):
     breath  how much air gets through
     gravel  0 clean, 0.5 a voice that has shouted for years
     robot   0 to 1: a machine's voice, for the droids and the ship's computer
+    buzz    how fast a droid's voice chops, in Hz (47 a B1's rattle, 31 a B2's growl)
+    box     the metal box it rings in, in thousandths of a second (more is bigger)
     open    how far he opens his mouth: 0 hums it all, 1 mumbles with it open
 
 pace, swing, soft and db in the same table are read by the game, not here
@@ -23,7 +26,9 @@ pace, swing, soft and db in the same table are read by the game, not here
     hum_<who>.wav     his syllables, one after the other (HUMS below)
     grunt_<set>.wav   battle grunts, laughs and sighs (GRUNTS below), sung by
                       each man of "grunts" in the table; the game shifts them
-                      to the pitch of whoever grunts
+                      to the pitch of whoever grunts. A set with "robot" is a
+                      kind of droid and hums the phrases of DROIDS instead; the
+                      gun turret has no voice and only chirps (turret() below)
 
 and assets/audio/voice/cuts.json says where each sound starts and ends.
 """
@@ -216,6 +221,185 @@ def _laugh(m, seed, beats, lips, mouth):
     return np.concatenate(out)
 
 
+# ---------------------------------------------------------------- the droids
+
+# The droids' syllables. A droid doesn't glide from note to note as a man does:
+# each syllable is one flat note, and the next one is another. Times are parts
+# of the syllable (0 to 1).
+DROID_SYLS = {
+    "mm": dict(lips=SHUT, nose=NOSE, mouth=OH),
+    "ro": dict(lips=[(0, .22), (.35, .4), (.7, .9), (1, .7)], nose=.05, mouth=[(0, OO), (.3, OO), (.75, OH)]),     # "ro-jer" is "roger"
+    "jer": dict(tip=[(0, 0), (.2, 0), (.42, .7), (1, .55)], lips=.6, nose=.06, mouth=[(0, EH), (.4, EH), (1, UH)]),
+    "ah": dict(lips=1.3, nose=.03, mouth=AH),
+    "oh": dict(lips=[(0, .8), (1, .35)], nose=.05, mouth=[(0, UH), (1, OH)]),
+    "uh": dict(lips=.9, nose=.08, mouth=UH),
+    "eh": dict(lips=1.0, nose=.06, mouth=EH),
+    "wah": dict(lips=[(0, .15), (.2, .2), (.5, 1.3), (1, 1.1)], nose=.03, mouth=[(0, OO), (.2, OO), (.55, AH)]),
+    "buh": dict(lips=[(0, 0), (.22, 0), (.35, .9), (1, .7)], nose=.06, mouth=UH),
+    "duh": dict(tip=[(0, 0), (.22, 0), (.38, WIDE)], lips=.8, nose=.06, mouth=UH),
+    "nah": dict(tip=[(0, 0), (.3, 0), (.45, WIDE)], lips=1.0, nose=[(0, NOSE), (.3, NOSE), (.5, .06)], mouth=AH),
+}
+
+# What they hum: name -> [(syllable, note in semitones, seconds), ...]. A
+# number on its own is a silence. After the list, "stop": the voice runs down
+# like a tape being held (he's scrap); "skip": it sticks on its first beat.
+# go: off he walks. order: an officer's bark. spot: he's seen you. ready: on
+# watch. hurt, zap (a stun round), down. panic: the one beside him just fell
+# over. cheer: he got one. chat: to nobody in particular.
+DROIDS = {
+    "b1": {
+        "go1": [("ro", 3, .13), ("jer", 0, .12), .035, ("ro", 3, .13), ("jer", -1, .15)],                 # "roger, roger"
+        "go2": [("ro", 2, .14), ("jer", -2, .17)],                                                       # "roger"
+        "go3": [("mm", 0, .11), .02, ("mm", 4, .15)],                                                    # "mm-hm"
+        "order1": [("ah", 2, .12), ("duh", 0, .10), ("ah", 5, .20)],                                     # "at-tack them!"
+        "order2": [("buh", 3, .13), ("uh", 0, .10), ("duh", 0, .10), ("ah", 3, .18)],                    # "blast those clones"
+        "order3": [("eh", 0, .10), .03, ("wah", 4, .14), ("nah", 0, .17)],                               # "you, forward"
+        "spot1": [("duh", 0, .10), ("eh", 2, .10), ("ah", 7, .22)],                                      # "there they are!"
+        "spot2": [("eh", 6, .16)],                                                                       # "hey!"
+        "spot3": [("buh", 5, .15), ("uh", 1, .12)],                                                      # "blast 'em"
+        "ready1": [("mm", -2, .13), .05, ("mm", -2, .15)],
+        "ready2": [("oh", -3, .12), ("jer", 0, .10), ("nah", -3, .16)],                                  # "holding position"
+        "hurt1": [("ah", 9, .19), "skip"],
+        "hurt2": [("ah", 7, .10), ("oh", 2, .14)],                                                       # "ow-oh"
+        "hurt3": [("eh", 4, .17), "skip"],
+        "zap1": [("ah", 0, .15), ("eh", 8, .13), ("uh", -4, .22), "skip", "stop"],
+        "down1": [("wah", 9, .20), ("ah", 7, .30), ("oh", 4, .28), "stop"],
+        "down2": [("ro", 4, .15), ("jer", 1, .15), .02, ("ro", 3, .20), ("oh", 0, .26), "stop"],         # "roger, ro..."
+        "down3": [("uh", 5, .12), ("oh", 1, .45), "stop"],
+        "panic1": [("uh", 4, .13), .06, ("oh", 0, .24)],                                                 # "uh-oh"
+        "panic2": [("wah", 7, .11), ("ah", 9, .10), ("ah", 7, .10), ("ah", 10, .16)],
+        "panic3": [("nah", 5, .11), ("nah", 5, .11), ("nah", 3, .15)],                                   # "not me, not me"
+        "cheer1": [("uh", 2, .09), .03, ("uh", 2, .09), .03, ("uh", 0, .12)],                            # "heh heh heh"
+        "cheer2": [("eh", 0, .10), ("ah", 4, .11), ("ah", 7, .20)],                                      # "got him!"
+        "chat1": [("duh", 0, .10), ("uh", 0, .09), ("nah", 3, .12), ("buh", 0, .10), ("oh", -2, .16)],
+        "chat2": [("wah", 2, .12), ("duh", 0, .09), ("eh", 0, .09), ("jer", 5, .18)],
+        "chat3": [("oh", 0, .13), .04, ("nah", -1, .11), ("jer", -1, .10), ("ro", 2, .11), ("uh", -3, .15)],
+        "chat4": [("mm", 0, .12), ("eh", 3, .10), ("mm", 0, .16)],
+    },
+    # Super battle droids don't chat.
+    "b2": {
+        "go1": [("oh", 0, .26)],
+        "go2": [("uh", 1, .15), .02, ("oh", -2, .24)],
+        "order1": [("wah", 0, .20), ("ah", 3, .26)],
+        "spot1": [("ah", 4, .30)],
+        "spot2": [("uh", 0, .13), ("ah", 3, .25)],
+        "ready1": [("mm", -2, .34)],
+        "ready2": [("mm", 0, .16), .04, ("mm", -3, .22)],
+        "hurt1": [("uh", 3, .20), "skip"],
+        "hurt2": [("oh", 1, .26)],
+        "zap1": [("uh", 0, .18), ("ah", 5, .18), ("oh", -4, .26), "skip", "stop"],
+        "down1": [("ah", 4, .40), ("oh", 1, .60), "stop"],
+        "down2": [("uh", 2, .25), ("oh", 0, .65), "stop"],
+        "panic1": [("mm", -3, .30)],
+        "cheer1": [("oh", 1, .14), .04, ("oh", 1, .14), .04, ("oh", -2, .20)],
+    },
+    # Tactical droids and generals of metal: level, in no hurry.
+    "tac": {
+        "go1": [("nah", 0, .14), ("eh", 0, .12), ("oh", -2, .22)],
+        "go2": [("mm", 0, .22)],
+        "order1": [("ah", 2, .15), ("duh", 0, .12), ("nah", 0, .13), ("oh", -3, .24)],
+        "order2": [("eh", 0, .13), ("wah", 3, .16), ("uh", 0, .12), .04, ("nah", -2, .22)],
+        "spot1": [("ah", 3, .16), ("eh", 0, .20)],
+        "spot2": [("duh", 0, .12), ("ah", 4, .24)],
+        "ready1": [("mm", -2, .18), ("oh", -2, .20)],
+        "hurt1": [("eh", 5, .20), "skip"],
+        "hurt2": [("uh", 3, .16), ("oh", 0, .18)],
+        "zap1": [("ah", 0, .16), ("eh", 6, .16), ("oh", -5, .24), "skip", "stop"],
+        "down1": [("nah", 3, .20), ("eh", 2, .20), ("oh", 0, .60), "stop"],
+        "panic1": [("mm", 2, .13), ("mm", -1, .20)],
+        "cheer1": [("uh", 0, .13), .05, ("uh", 0, .13), .05, ("uh", -2, .16)],
+        "chat1": [("eh", 0, .12), ("nah", 2, .13), ("uh", 0, .12), ("oh", -2, .20)],
+    },
+}
+DROIDS["oom"] = DROIDS["b1"]        # the yellow officer: a B1 who has been promoted
+
+
+def droid(kind, m):
+    """name -> samples: every phrase of one kind of droid."""
+    d = {}
+    for i, (name, line) in enumerate(DROIDS[kind].items()):
+        parts = []
+        for j, beat in enumerate(line):
+            if isinstance(beat, str):
+                continue
+            if not isinstance(beat, tuple):
+                parts.append(np.zeros(int(beat * RATE)))
+                continue
+            syl, note, secs = beat
+            keys = {k: [(a * secs, b) for a, b in v] if isinstance(v, list) else v for k, v in DROID_SYLS[syl].items()}
+            parts.append(sing(m, secs, m["seed"] + 20 * i + j, note, [(0, 0), (.010, 1), (secs - .022, .9), (secs - .004, 0)], **keys))
+        x = np.concatenate(parts)
+        if "skip" in line:
+            n = int(.045 * RATE)
+            bit = x[int(.02 * RATE):int(.02 * RATE) + n] * np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / 60)
+            x = np.concatenate([bit, bit, bit, x])
+        x = machine(x, m)
+        d[name] = run_down(x, m["seed"] + i) if "stop" in line else x
+    return d
+
+
+def machine(x, m):
+    """A droid's vocoder: the voice chopped by a buzz, crushed to a few
+    thousand samples a second and ringing in a metal box."""
+    how, buzz, box = m["robot"], m.get("buzz", 47), m.get("box", 2.4)
+    x = x / (np.abs(x).max() + 1e-9)
+    t = np.arange(len(x)) / RATE
+    chop = .5 + .5 * np.tanh(4 * np.sin(2 * np.pi * buzz * t))
+    y = x * (1 - .5 * how * (1 - chop))                         # (deeper than this and the buzz is louder than his notes)
+    held = np.repeat(y[::3], 3)[:len(y)]                       # 8000 samples a second, unsmoothed
+    y = y * (1 - .5 * how) + held * .5 * how
+    y = np.concatenate([y, np.zeros(int(.03 * RATE))])         # room for the ringing
+    for ms, back in [(box, .42), (box * 1.71, .28)]:
+        n = int(ms / 1000 * RATE)
+        a = np.zeros(n + 1)
+        a[0], a[n] = 1, -back * how
+        y = signal.lfilter([1], a, y)
+    y = y / (np.abs(y).max() + 1e-9)
+    return np.tanh(y * 1.6)
+
+
+def run_down(x, seed):
+    """The power goes: slower and lower to a stop, with a few bad contacts."""
+    n = int(len(x) * 1.35)
+    pace = np.linspace(1, 0, n) ** .8 * .9 + .1
+    at = np.cumsum(pace)
+    at = at / at[-1] * (len(x) - 1)
+    # the first third keeps its own speed: you hear who it is before he goes
+    y = np.interp(at, np.arange(len(x)), x)
+    rng = np.random.default_rng(seed)
+    for _ in range(5):
+        a = int(rng.uniform(.35, .95) * n)
+        y[a:a + int(rng.uniform(.006, .02) * RATE)] *= .08
+    return y * np.linspace(1, .35, n)
+
+
+def turret():
+    """The gun turret's chirps: tones and nothing else."""
+    def tone(keys, secs, amp=1.0, wob=0.0):
+        t = np.arange(int(secs * RATE)) / RATE
+        f = 2 ** curve([(a * secs, np.log2(b)) for a, b in keys], t)
+        ph = 2 * np.pi * np.cumsum(f * (1 + wob * np.sin(2 * np.pi * 23 * t))) / RATE
+        x = np.tanh(2.2 * np.sin(ph) + .6 * np.sin(2.01 * ph))
+        edge = np.minimum(1, np.minimum(t, secs - t) / .006)
+        return x * edge * amp
+
+    def gap(secs):
+        return np.zeros(int(secs * RATE))
+    d = {
+        "go1": [tone([(0, 520), (1, 780)], .09), gap(.03), tone([(0, 780), (1, 780)], .08)],
+        "ready1": [tone([(0, 640), (1, 640)], .06), gap(.05), tone([(0, 640), (1, 640)], .06)],
+        "ready2": [tone([(0, 480), (1, 720)], .16)],
+        "spot1": [tone([(0, 940), (1, 940)], .05), gap(.03), tone([(0, 940), (1, 940)], .05), gap(.03), tone([(0, 1250), (1, 1250)], .11)],
+        "spot2": [tone([(0, 700), (1, 1300)], .14), gap(.02), tone([(0, 1300), (1, 1300)], .06)],
+        "hurt1": [tone([(0, 1400), (.4, 500), (1, 900)], .16, wob=.12)],
+        "hurt2": [tone([(0, 900), (1, 420)], .12, wob=.2), gap(.02), tone([(0, 900), (1, 600)], .07, wob=.2)],
+        "zap1": [tone([(0, 1500), (.5, 300), (1, 200)], .4, wob=.35)],
+        "down1": [tone([(0, 820), (.3, 600), (1, 70)], .95, wob=.05)],
+        "cheer1": [tone([(0, 600), (1, 600)], .05), gap(.03), tone([(0, 900), (1, 900)], .08)],
+    }
+    return {k: np.concatenate(v) * .6 for k, v in d.items()}
+
+
 # ------------------------------------------------------------- out to a file
 
 def _shelf(hz, db):
@@ -232,7 +416,7 @@ def _shelf(hz, db):
 # A shut mouth keeps nearly all of its sound under 300 Hz, which a laptop's
 # speakers can't play. So the hums are tilted up: less boom, more nose.
 _HP = signal.butter(2, 130, "highpass", fs=RATE, output="sos")
-_TILT = {"hum": _shelf(480, 13), "grunt": _shelf(600, 7)}
+_TILT = {"hum": _shelf(480, 13), "grunt": _shelf(600, 7), "droid": _shelf(800, 9)}
 _EAR = signal.butter(2, [260, 4200], "bandpass", fs=RATE, output="sos")
 
 
@@ -257,7 +441,7 @@ def finish(x, level, tilt):
 
 
 def robot(x, how):
-    """Through a droid's speaker: chopped by a buzz, ringing in a metal box."""
+    """The ship's computer: a voice through a small speaker, only a little chopped."""
     t = np.arange(len(x)) / RATE
     y = x * (1 - how + how * np.sign(np.sin(2 * np.pi * 62 * t)))
     d = int(.0031 * RATE)
@@ -265,14 +449,12 @@ def robot(x, how):
     return y
 
 
-def write(name, sounds, level, soft, how=0.0):
-    """All of one man's sounds in one file. Returns {sound: [start, samples]}.
-    how: 0 for a man, up to 1 for how much of a machine he is."""
+def write(name, sounds, level, soft, tilt=""):
+    """All of one man's sounds in one file. Returns {sound: [start, samples]}."""
     cuts, parts, at = {}, [], 0
     gap = np.zeros(int(GAP * RATE))
     for k, x in sounds.items():
-        x = robot(np.asarray(x), how) if how else np.asarray(x)
-        x = finish(x, level * soft.get(k, 1.0), _TILT[name.split("_")[0]])
+        x = finish(np.asarray(x), level * soft.get(k, 1.0), _TILT[tilt or name.split("_")[0]])
         cuts[k] = [at, len(x)]
         parts += [x, gap]
         at += len(x) + len(gap)
@@ -290,6 +472,9 @@ HUM_SOFT = {"low": .8, "hey": 1.2, "huh": 1.15}
 GRUNT_SOFT = {"ready1": .5, "ready2": .5, "ready3": .55, "go1": .7, "go2": .65, "groan1": .55, "groan2": .5, "relief1": .5,
               "laugh1": .6, "laugh2": .5, "sigh1": .4, "hmph1": .55, "think1": .45, "down1": 1.1, "cheer1": 1.05, "cheer3": 1.05}
 
+DROID_SOFT = {"go3": .75, "ready1": .7, "ready2": .75, "chat1": .6, "chat2": .6, "chat3": .6, "chat4": .55, "cheer1": .8,
+              "spot1": 1.1, "spot2": 1.1, "down1": 1.1}
+
 
 def main():
     table = json.load(open(TABLE))
@@ -300,15 +485,23 @@ def main():
     for i, (who, m) in enumerate(table["who"].items()):
         m = {"size": 1.0, "tense": .6, "breath": .3, "gravel": .05, "open": .5, **m}
         m["seed"] = 1000 + 50 * i
-        if want and who not in want:
+        if (want and who not in want) or who == "turret":        # (it only chirps)
             continue
-        cuts["hum_" + who] = write("hum_" + who, hums(m), .20, HUM_SOFT, m.get("robot", 0.0))
+        said = hums(m)
+        if "robot" in m:
+            said = {k: machine(x, m) if "buzz" in m else robot(x, m["robot"]) for k, x in said.items()}
+        cuts["hum_" + who] = write("hum_" + who, said, .20, HUM_SOFT)
     for i, (who, m) in enumerate(table["grunts"].items()):
         m = {"size": 1.0, "tense": .6, "breath": .3, "gravel": .05, "open": .7, **m}
         m["seed"] = 9000 + 200 * i
         if want and who not in want:
             continue
-        cuts["grunt_" + who] = write("grunt_" + who, grunts(m), .24, GRUNT_SOFT)
+        if who == "turret":
+            cuts["grunt_turret"] = write("grunt_turret", turret(), .09, {})
+        elif "robot" in m:
+            cuts["grunt_" + who] = write("grunt_" + who, droid(who, m), .15, DROID_SOFT, "droid")
+        else:
+            cuts["grunt_" + who] = write("grunt_" + who, grunts(m), .24, GRUNT_SOFT)
     with open(path, "w") as f:
         f.write(json.dumps(cuts).replace("}, ", "},\n") + "\n")
     print("wrote", len(cuts), "files,", sum(c[1] for v in cuts.values() for c in v.values()) // RATE, "seconds")

@@ -152,7 +152,7 @@ Drop files into these folders with the right names and the game picks them up. A
 | Ships on the holotable | `assets/models/venator.glb`, `assets/models/mixoo.glb` | Any size, scaled to fit. Nose pointing +Z |
 | Music | `assets/audio/music/<name>.ogg`; which track a ground, space or ship-deck battle plays is in `data/music.json` | OGG |
 | Your own music (never uploaded) | `local_music/music_hub.mp3` (hub), `music_menu.mp3` (title), or a file named like any track in `assets/audio/music/`, or the folder **DEV > Open my music folder** opens | MP3, OGG or WAV. Plays instead of ours. The folder is in `.gitignore`, so copyrighted tracks stay on your PC |
-| The clones' hums and grunts | `data/voices.json` (one line a man: how deep, how gravelly, how quick), then `python3 tools/voices.py` | The WAVs in `assets/audio/voice/` are made by that tool; keep their import on PCM (uncompressed) |
+| The clones' and droids' hums and grunts | `data/voices.json` (one line a man or a kind of droid: how deep, how gravelly, how quick), then `python3 tools/voices.py` | The WAVs in `assets/audio/voice/` are made by that tool; keep their import on PCM (uncompressed) |
 
 Character names and colours live in `data/characters.json`.
 
@@ -275,7 +275,7 @@ assets/                   your art, models and music
 - Gunship and fighter fly-bys (`laat_pass`, `v19_pass`): ["Spaceship flyby"](https://freesound.org/s/703913/) by humanoide9000, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut and faded.
 - Lighter blaster (`blaster_light`): ["Sci Fi Gun Shot"](https://freesound.org/s/317136/) by Bird_man, CC0. A capital ship going by (`cruiser_pass`): ["This_is_explosive"](https://freesound.org/s/73538/) by Snipperbes, CC0, with its bang faded off.
 - Rain (`rain_loop`, `rain_heavy`): rain recordings by Stock Media and Sound Max (YouTube). Wind (`wind_loop`): a howling wind by Krotos (YouTube). All three were sent by Casper and cut into short seamless loops.
-- The clones' hums and grunts (`assets/audio/voice/`): made for this game by Claude (Anthropic's AI) with a voice model in `tools/tract.py`, a port of [Pink Trombone](https://dood.al/pinktrombone) by Neil Thapen (MIT licence, in that file). No recordings and no AI voices.
+- The clones' and droids' hums and grunts (`assets/audio/voice/`): made for this game by Claude (Anthropic's AI) with a voice model in `tools/tract.py`, a port of [Pink Trombone](https://dood.al/pinktrombone) by Neil Thapen (MIT licence, in that file). No recordings and no AI voices.
 - Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!

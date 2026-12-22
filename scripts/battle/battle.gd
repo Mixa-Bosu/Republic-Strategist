@@ -1305,6 +1305,7 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 	if animate and view:
 		view.call_out(w, "OVERWATCH", delay)
 		view.set_overwatch(w, false, 0.0, delay + 1.4)
+		_bark(w, "spot", 1.0, delay)
 	return 0.25 + shoot(w, u, true, delay + 0.25)
 
 
@@ -1360,6 +1361,8 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 	var more := 0.0
 	if not reaction and u.side == Game.REPUBLIC:
 		more = view.aim.fired(u, target, target.hp <= 0, 0.18 if u.get("melee", false) else 0.74)
+	if target.hp <= 0:
+		_droid_panic(target, more + delay + 1.5)
 	if u.get("melee", false):
 		return more + view.slash(u, target, hit, dmg, target.hp <= 0, delay)
 	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay)
@@ -1917,9 +1920,11 @@ func ai_act(u: Dictionary) -> float:
 		return 0.0
 	var best := _best_target(u, foes)
 	if best.chance >= 45 or (u.get("turret", false) and best.chance > 0):
+		_bark(u, "spot", 0.4)
 		return shoot(u, best.target)
 	var smart := _smart(u)
 	if u.get("turret", false):
+		_bark(u, "ready", 0.8)
 		return overwatch(u, ow_default(u))
 	# Aboard a ship "closer" means by the corridors, not through the walls.
 	var field := {}
@@ -1968,6 +1973,7 @@ func ai_act(u: Dictionary) -> float:
 			best_cell = c
 	var time := 0.0
 	if best_cell != u.cell:
+		_bark(u, "go", 0.45)
 		time += move_unit(u, best_cell)
 	if _ending or u.hp <= 0:
 		return time
@@ -1977,12 +1983,47 @@ func ai_act(u: Dictionary) -> float:
 		if animate and time > 0:
 			# Let the walk finish before the shot starts.
 			await get_tree().create_timer(time).timeout
+		_bark(u, "spot", 0.4)
 		time = shoot(u, after.target)
 	elif smart and can_overwatch(u):
+		_bark(u, "ready", 0.8, time)
 		time += overwatch(u, ow_default(u))
 	else:
 		u.ap = 0
 	return time
+
+
+## A droid speaks up now and then (v0.58): what, how often, and how far off.
+func _bark(u: Dictionary, family: String, chance := 1.0, delay := 0.0) -> void:
+	if animate and view and u.side == Game.CIS and randf() < chance:
+		view.grunt(u, family, 0.0, delay)
+
+
+## The droids' turn starts with their officer giving an order and a B1 saying
+## the droid for "yes, sir". With no officer left they mutter among themselves.
+func _droid_orders() -> void:
+	if not animate or view == null:
+		return
+	var here := alive(Game.CIS).filter(func(u): return not u.get("turret", false) and (deck.is_empty() or in_sight(u)))
+	var ranks := here.filter(func(u): return String(u.t.get("rank", "private")) != "private")
+	var line := here.filter(func(u): return String(u.t.get("rank", "private")) == "private")
+	if ranks.is_empty():
+		if not line.is_empty():
+			_bark(line.pick_random(), "chat", 0.6)
+		return
+	_bark(ranks.pick_random(), "order")
+	if not line.is_empty():
+		_bark(line.pick_random(), "go", 0.8, 0.8)
+
+
+## One of theirs just fell: whoever stood beside him takes it badly.
+func _droid_panic(dead: Dictionary, delay: float) -> void:
+	if dead.side != Game.CIS or dead.get("turret", false):
+		return
+	for u in alive(Game.CIS):
+		if not u.get("turret", false) and Vector2(u.cell).distance_to(Vector2(dead.cell)) <= 4.0:
+			_bark(u, "panic", 0.5, delay)
+			return
 
 
 ## Droids who think: anything above a plain B1 (officers, B2s, turrets).
@@ -2041,6 +2082,7 @@ func _enemy_turn() -> void:
 		if not visible or _check_end():
 			return
 	_turn_start(Game.CIS)
+	_droid_orders()
 	_refresh_ui()
 	if not deck.is_empty():
 		var lt: float = await _leader_turn()
@@ -2177,6 +2219,8 @@ func _finish(winner: String) -> void:
 		view.cheer(units)
 		if not tutorial:        # (the opening's fight goes straight into its story scene)
 			Sfx.victory_music()
+	elif animate and view:
+		view.gloat(units)
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2).timeout
@@ -2501,6 +2545,7 @@ func _wake_post(u: Dictionary) -> void:
 	if u.side != Game.CIS or u.get("awake", false):
 		return
 	u.awake = true
+	_bark(u, "spot", 1.0, 0.3)
 	var post: int = int(u.get("post", -1))
 	if post < 0:
 		return

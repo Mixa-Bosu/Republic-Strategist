@@ -107,7 +107,7 @@ func _build_main() -> void:
 	_wide("Load game", func():
 		_page = "load"
 		_build())
-	_wide("Clone voices: %s" % Voice.LEVELS[Voice.level()], func():
+	_wide("Voices: %s" % Voice.LEVELS[Voice.level()], func():
 		Voice.set_level((Voice.level() + 2) % 3)      # on, quiet, off, on...
 		_build()
 		Voice.grunt("minks", "ready"))
