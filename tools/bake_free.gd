@@ -1,0 +1,765 @@
+extends SceneTree
+## Free animations from two open libraries, fitted onto the clones' ValveBiped
+## skeleton and written to assets/anims/<lib>.res, beside Casper's own packs:
+##
+##   m2m  Mesh2Motion's human clips (github.com/Mesh2Motion/mesh2motion-app,
+##        static/assets/human/animations, CC0). GLB, 24 fps, with fingers.
+##        Theirs are packed with meshopt; unpack them first (unpack.mjs, there).
+##   cmu  the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, free
+##        for any use; the BVH conversion is Bruce Hahne's). Real people at
+##        120 fps, no fingers. The first frame of each file is a T-pose.
+##
+## How: every frame, each clone bone takes the world turn its source bone made
+## away from the source's reference pose, applied to the clone's T-pose with
+## its arms and legs first laid along the source's. The hips travel as the
+## source's do, scaled by leg length, and the clip is set down on the floor by
+## the lowest part of the body.
+##
+## The sources stay out of git (anim_src/ is ignored): copies are in the
+## project files, strategist/anims/free/. Put them in anim_src/free/m2m and
+## anim_src/free/cmu, and Casper's loco/idle.fbx in anim_src/loco, then:
+##   godot --headless --path . -s res://tools/bake_free.gd [-- lib ...]
+
+const SRC := "res://anim_src/free/"
+const TPOSE := "res://anim_src/loco/idle.fbx"   # ValveBiped, its rest is the T-pose
+const FPS := 30.0
+const SETTLE := 10                               # frames, see "over"
+const VB := "ValveBiped.Bip01_"
+
+## clip -> what it is made of. The first entry is the source file, or several
+## that follow on ("m2m/a:0.5+b+c", the first half second of a, then b and c).
+##   from, to   the part that is used, in seconds (to 0 = the end)
+##   loop       it repeats; ease: the last bit is run into what came before
+##              `from`, so that it has no seam (seconds)
+##   go         he travels: the way he goes is taken out (the game moves him),
+##              the sway stays. The speed of his feet is printed.
+##   treads     he walks on the spot: how fast is read off his feet
+##   still      he travels, but not steadily: all of his way is taken out. The
+##              clip's meta "travel" says how far he should be moved meanwhile.
+##   face       "start" (default), "end" or "mean": which moment faces ahead
+##   turn       degrees more to his left
+##   legs       hips and legs from a clip the game has already ("lib/name")
+##   arms       arms and hands from one, so that a rifle stays in them
+##   over       laid over a clip the game has: only what changes since the first
+##              frame counts, and the arms go with the chest. more: that much
+##              stronger in the back and the neck
+##   hands      his fingers, for cmu: "relax" (default) or "fist", or [left, right]
+##   air        he leaves the floor; keep the heights as they are
+const LIBS := {
+	# Battles: the wounded and who comes for them, and what the rifle packs lack.
+	"rescue": {
+		"reload": ["m2m/rifle-reload"],
+		"reload_pistol": ["m2m/pistol-reload"],
+		"hit_chest": ["m2m/hit-chest", {"over": "loco/idle", "more": 1.8}], "hit_head": ["m2m/hit-head", {"over": "loco/idle", "more": 3.2}],
+		"hit_chest_aim": ["m2m/hit-chest", {"over": "loco/idle_aiming", "more": 1.8}], "hit_low": ["m2m/hit-chest", {"over": "loco/idle_crouching", "more": 1.8}],
+		"knocked_back": ["m2m/hit-knockback-rm", {"still": true}], "dazed": ["m2m/dizzy", {"loop": true, "ease": 0.0}],
+		"dodge_left": ["m2m/dodge-left"], "dodge_right": ["m2m/dodge-right"], "dodge_back": ["m2m/dodge-back"],
+		"winded": ["m2m/tired-hunched", {"loop": true, "ease": 0.0}], "on_one_knee": ["m2m/tired-kneeling", {"loop": true, "ease": 0.0}],
+		"grenade": ["m2m/grenade-throw"], "pick_up": ["m2m/pick-up"], "use_panel": ["m2m/interact"],
+		"freefall": ["m2m/freefall", {"loop": true, "ease": 0.0, "air": true}],
+		"crawl": ["m2m/crawl-rm", {"loop": true, "ease": 0.0, "go": true}],
+		"call_help": ["m2m/help-one-arm", {"loop": true, "ease": 0.0}],
+		"kick_door": ["m2m/kick-breach"],
+		"climb_ladder": ["m2m/climb-ladder", {"loop": true, "ease": 0.0}],
+		"climb_up": ["m2m/climbup-1m-rm"],
+		"slide": ["m2m/slide-start:0.55+slide:0.55+slide-exit"],
+		"grab_man": ["cmu/81_08", {"from": 0.8, "to": 5.0, "hands": "fist"}],
+		"drag_man": ["cmu/81_08", {"from": 8.17, "to": 10.2, "loop": true, "go": true, "hands": "fist"}],
+		"up_from_back": ["cmu/140_09", {"from": 0.9, "to": 5.2, "face": "end"}],
+		"up_from_front": ["cmu/140_01", {"from": 0.9, "to": 5.0, "face": "end"}],
+		"pulled_up": ["cmu/23_01", {"face": "end", "from": 1.9, "to": 5.0, "hands": ["relax", "fist"]}],
+		"kneel_by": ["cmu/23_03", {"from": 0.3, "to": 5.4}],
+		"hurt_gut": ["cmu/91_26", {"from": 10.67, "to": 12.07, "loop": true, "go": true}],
+		"hurt_leg": ["cmu/139_19", {"from": 1.03, "to": 2.27, "loop": true, "go": true}],
+		"sneak": ["cmu/143_41", {"from": 1.1, "to": 2.6, "loop": true, "go": true, "arms": "loco/idle"}],
+		"limp_rifle": ["cmu/139_19", {"from": 1.03, "to": 2.27, "loop": true, "go": true, "arms": "loco/idle"}],
+		"dive_roll": ["cmu/128_10", {"from": 0.0, "to": 3.0, "still": true}],
+	},
+	# Off duty and at work aboard the ship.
+	"life": {
+		"salute": ["m2m/salute"], "thumbs_up": ["m2m/yes"], "confused": ["m2m/confused"],
+		"clapping": ["m2m/clapping", {"loop": true, "ease": 0.0}],
+		"folded": ["m2m/idle-foldarms", {"loop": true, "ease": 0.0}],
+		"listening": ["m2m/idle-listening", {"loop": true, "ease": 0.0}],
+		"talking": ["m2m/idle-talking", {"loop": true, "ease": 0.0}],
+		"at_rail": ["m2m/idle-rail", {"loop": true, "ease": 0.0}],
+		"sit_down": ["m2m/sitting-enter"], "stand_up": ["m2m/sitting-exit"],
+		"writing": ["m2m/sitting-writing", {"loop": true, "ease": 0.0}],
+		"sleeping": ["m2m/sleeping", {"loop": true, "ease": 0.0}],
+		"push_ups": ["m2m/pushup", {"loop": true, "ease": 0.0}],
+		"guitar": ["m2m/guitar-playing", {"loop": true, "ease": 0.0}],
+		"fixing": ["m2m/fixing-kneeling", {"loop": true, "ease": 0.0}],
+		"hammering": ["m2m/hammering", {"loop": true, "ease": 0.0}],
+		"open_door": ["m2m/open-door"], "knock": ["m2m/knock"],
+		"carry": ["m2m/walk-carry", {"loop": true, "ease": 0.0, "treads": true}],
+		"soup": ["cmu/80_33", {"from": 5.3, "to": 12.17, "loop": true, "legs": "hub/sitting_idle", "hands": ["relax", "fist"]}],
+		"eating": ["cmu/80_24", {"from": 3.87, "to": 10.07, "loop": true, "legs": "hub/sitting_idle", "hands": "fist"}],
+		"drink": ["cmu/79_38", {"from": 0.7, "to": 4.3, "hands": ["relax", "fist"]}],
+		"sip": ["cmu/79_41", {"from": 3.3, "to": 5.8, "loop": true, "hands": ["relax", "fist"]}],
+		"brew_caf": ["cmu/80_31", {"from": 3.43, "to": 9.5, "loop": true, "hands": "fist"}],
+		"sweeping": ["cmu/80_61", {"from": 2.5, "to": 8.43, "loop": true, "hands": "fist"}],
+		"wiping": ["cmu/143_26", {"from": 1.5, "to": 3.87, "loop": true}],
+		"wrench": ["cmu/62_01", {"from": 2.97, "to": 7.0, "loop": true, "hands": ["relax", "fist"]}],
+		"screwdriver": ["cmu/62_04", {"from": 4.33, "to": 8.37, "loop": true, "hands": ["relax", "fist"]}],
+		"weights": ["cmu/79_93", {"from": 6.13, "to": 8.33, "loop": true, "hands": "fist"}],
+		"datapad": ["cmu/79_80", {"from": 2.57, "to": 6.33, "loop": true}],
+		"typing": ["cmu/79_85", {"from": 2.7, "to": 5.23, "loop": true}],
+		"laughing": ["cmu/79_70", {"from": 0.8, "to": 5.9}],
+		"arguing": ["cmu/80_48", {"from": 1.6, "to": 8.4}],
+		"briefing": ["cmu/80_14", {"from": 5.7, "to": 11.77, "loop": true}],
+		"handshake": ["cmu/80_01", {"from": 0.5, "to": 6.6}],
+		"stretch": ["cmu/111_32"],
+		"cold": ["cmu/80_41", {"from": 2.0, "to": 5.33, "loop": true}],
+		"waiting": ["cmu/137_28", {"from": 7.07, "to": 15.8, "loop": true}],
+		"on_floor": ["cmu/82_05", {"from": 0.4, "to": 12.37, "loop": true}],
+		"head_in_hands": ["cmu/22_03", {"from": 0.4, "to": 5.4, "loop": true}],
+		"sit_chat": ["cmu/18_12", {"from": 4.53, "to": 9.13, "loop": true}],
+		"lie_down": ["cmu/113_08", {"from": 0.6, "to": 6.4}],
+		"cheer": ["m2m/cheer-two-arms"], "fist_pump": ["m2m/victory-fist-pump"], "wave": ["m2m/greeting"],
+		"comlink": ["m2m/idle-talkingphone", {"loop": true, "ease": 0.0}], "kneel": ["m2m/kneel"], "sad_floor": ["m2m/sit-ground-crying", {"loop": true, "ease": 0.0}],
+		"drumming": ["m2m/drumming", {"loop": true, "ease": 0.25}], "dance": ["m2m/dance-arm-pump", {"loop": true, "ease": 0.0}],
+		"jumping_jacks": ["m2m/jumping-jacks", {"loop": true, "ease": 0.0}], "burpees": ["m2m/burpee", {"loop": true, "ease": 0.0}],
+		"drunk_walk": ["m2m/drunk-walk", {"loop": true, "ease": 0.0, "treads": true}], "pad_walk": ["m2m/texting-walk", {"loop": true, "ease": 0.0, "treads": true}], "push_crate": ["m2m/push", {"loop": true, "ease": 0.0, "treads": true}],
+		"lift_box": ["cmu/115_06", {"from": 0.3, "to": 2.2, "hands": "fist"}],
+	},
+	# The Jedi: sabre work and the Force.
+	"jedi": {
+		"guard": ["m2m/idle-sword", {"loop": true, "ease": 0.0}],
+		"combo": ["m2m/sword-regular-combo"], "slash_a": ["m2m/sword-regular-a"], "slash_b": ["m2m/sword-regular-b"], "slash_c": ["m2m/sword-regular-c"],
+		"dash": ["m2m/sword-dash-rm", {"still": true}], "block": ["m2m/sword-block"], "slam": ["m2m/two-handed-overhead-slam"],
+		"land": ["m2m/land-three-point", {"air": true, "still": true}],
+		"push": ["m2m/two-hand-blast", {"loop": true, "ease": 0.0}], "push_one": ["m2m/spell-simple-enter+spell-simple-shoot+spell-simple-exit"],
+		"burst": ["m2m/power-burst"], "backflip": ["m2m/backflip", {"air": true}],
+		"twin_combo": ["m2m/dual-wield-combo"], "staff_combo": ["m2m/staff-combo"],
+		"meditate": ["m2m/meditate", {"loop": true, "ease": 0.0}], "float": ["m2m/levitate-idle", {"loop": true, "ease": 0.0, "air": true}],
+	},
+	# Ways of walking, off real people.
+	"stride": {
+		"easy": ["cmu/104_19", {"from": 2.97, "to": 4.17, "loop": true, "go": true}],
+		"plain": ["cmu/136_21", {"from": 0.9, "to": 2.1, "loop": true, "go": true}],
+		"slow": ["cmu/104_35", {"from": 4.13, "to": 5.7, "loop": true, "go": true}],
+		"stern": ["cmu/104_28", {"from": 1.83, "to": 2.77, "loop": true, "go": true}],
+		"swagger": ["cmu/132_42", {"from": 2.77, "to": 4.27, "loop": true, "go": true}],
+		"cool": ["cmu/91_23", {"from": 6.1, "to": 7.47, "loop": true, "go": true}],
+		"macho": ["cmu/91_33", {"from": 14.07, "to": 15.73, "loop": true, "go": true}],
+		"big": ["cmu/137_42", {"from": 9.07, "to": 10.93, "loop": true, "go": true}],
+		"carrying": ["cmu/113_26", {"from": 6.47, "to": 7.73, "loop": true, "go": true, "hands": "fist"}],
+	},
+}
+
+const M2M := {
+	"pelvis": ["Pelvis"], "spine_01": ["Spine"], "spine_02": ["Spine1"], "spine_03": ["Spine2", "Spine4"], "neck_01": ["Neck1"], "head": ["Head1"],
+	"clavicle_l": ["L_Clavicle"], "upperarm_l": ["L_UpperArm"], "lowerarm_l": ["L_Forearm"], "hand_l": ["L_Hand"],
+	"clavicle_r": ["R_Clavicle"], "upperarm_r": ["R_UpperArm"], "lowerarm_r": ["R_Forearm"], "hand_r": ["R_Hand"],
+	"thigh_l": ["L_Thigh"], "calf_l": ["L_Calf"], "foot_l": ["L_Foot"], "ball_l": ["L_Toe0"],
+	"thigh_r": ["R_Thigh"], "calf_r": ["R_Calf"], "foot_r": ["R_Foot"], "ball_r": ["R_Toe0"],
+}
+const CMU := {
+	"Hips": ["Pelvis"], "LowerBack": ["Spine"], "Spine": ["Spine1"], "Spine1": ["Spine2", "Spine4"], "Neck1": ["Neck1"], "Head": ["Head1"],
+	"LeftShoulder": ["L_Clavicle"], "LeftArm": ["L_UpperArm"], "LeftForeArm": ["L_Forearm"], "LeftHand": ["L_Hand"],
+	"RightShoulder": ["R_Clavicle"], "RightArm": ["R_UpperArm"], "RightForeArm": ["R_Forearm"], "RightHand": ["R_Hand"],
+	"LeftUpLeg": ["L_Thigh"], "LeftLeg": ["L_Calf"], "LeftFoot": ["L_Foot"], "LeftToeBase": ["L_Toe0"],
+	"RightUpLeg": ["R_Thigh"], "RightLeg": ["R_Calf"], "RightFoot": ["R_Foot"], "RightToeBase": ["R_Toe0"],
+}
+## Limbs whose rest is laid along the source's: bone -> the joint it points at.
+const LIMBS := {"UpperArm": "Forearm", "Forearm": "Hand", "Thigh": "Calf", "Calf": "Foot"}
+## How thick he is at each joint, so that whatever he lies, sits or kneels on
+## rests on the floor and not in it (metres; feet stand as they do at rest).
+const THICK := {"Pelvis": 0.13, "Spine2": 0.15, "Head1": 0.1, "L_Hand": 0.04, "R_Hand": 0.04, "L_Calf": 0.07, "R_Calf": 0.07,
+	"L_Forearm": 0.06, "R_Forearm": 0.06, "L_UpperArm": 0.09, "R_UpperArm": 0.09}
+const LOWER := ["Pelvis", "L_Thigh", "R_Thigh", "L_Calf", "R_Calf", "L_Foot", "R_Foot", "L_Toe0", "R_Toe0"]
+
+var _sk: Skeleton3D          # the clone's T-pose
+var _x: Transform3D          # his skeleton's place in the world
+var _rest_w: Array[Quaternion] = []
+var _parent := PackedInt32Array()
+var _front: Vector3
+var _libs := {}
+var _fingers := {}           # "relax"/"fist" -> {bone index: local turn}
+
+
+## A source clip: its reference pose and every frame, in world space.
+class Src:
+	var names: PackedStringArray
+	var parent := PackedInt32Array()
+	var length := 0.0
+	var ref_rot: Array[Quaternion] = []
+	var ref_pos: PackedVector3Array
+	var rot := []                       # frame -> Array[Quaternion]
+	var hips: PackedVector3Array
+	var map: Dictionary
+
+	func find(n: String) -> int:
+		return names.find(n)
+
+
+func _init() -> void:
+	var tn: Node = (load(TPOSE) as PackedScene).instantiate()
+	_sk = tn.find_children("*", "Skeleton3D", true, false)[0]
+	var cur: Node = _sk
+	while cur != null:
+		if cur is Node3D:
+			_x = (cur as Node3D).transform * _x
+		cur = cur.get_parent()
+	for i in _sk.get_bone_count():
+		_parent.append(_sk.get_bone_parent(i))
+		_rest_w.append((_x.basis.orthonormalized() * _sk.get_bone_global_rest(i).basis.orthonormalized()).get_rotation_quaternion())
+	_front = -_frame(_at(VB + "Pelvis"), _at(VB + "Head1"), _at(VB + "L_UpperArm"), _at(VB + "R_UpperArm")).z
+	_fingers = {"relax": _finger_pose("gest/idle_neutral"), "fist": _finger_pose("hurt/walk")}
+	var args := OS.get_cmdline_user_args()
+	for lib in LIBS:
+		if args.is_empty() or args.has(lib):
+			_bake_lib(lib)
+	tn.free()
+	quit()
+
+
+func _at(bone: String) -> Vector3:
+	return _x * _sk.get_bone_global_rest(_sk.find_bone(bone)).origin
+
+
+## x from his left shoulder to his right, y up his spine, z behind him.
+static func _frame(hips: Vector3, head: Vector3, l: Vector3, r: Vector3) -> Basis:
+	var up := (head - hips).normalized()
+	var across := r - l
+	across = (across - up * across.dot(up)).normalized()
+	return Basis(across, up, across.cross(up)).orthonormalized()
+
+
+static func _arc(a: Vector3, b: Vector3) -> Quaternion:
+	return Quaternion(a.normalized(), b.normalized())
+
+
+# --- The sources ------------------------------------------------------------
+
+func _open(file: String) -> Src:
+	if file.begins_with("cmu/"):
+		return _open_bvh(SRC + file + ".bvh")
+	var all: Src = null
+	for part in file.trim_prefix("m2m/").split("+"):
+		var s := _open_glb(SRC + "m2m/" + part.get_slice(":", 0) + ".glb")
+		if s != null and part.contains(":"):
+			s.length = float(part.get_slice(":", 1))
+			s.rot = s.rot.slice(0, int(s.length * FPS) + 1)
+			s.hips = s.hips.slice(0, int(s.length * FPS) + 1)
+		if all == null or s == null:
+			all = s
+			continue
+		all.rot.append_array(s.rot.slice(1))
+		all.hips.append_array(s.hips.slice(1))
+		all.length += s.length
+	return all
+
+
+func _open_glb(path: String) -> Src:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("missing " + path)
+		return null
+	f.seek(12)
+	var n := f.get_32()
+	f.get_32()
+	var js: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
+	var bin_len := f.get_32()
+	f.get_32()
+	var bin := f.get_buffer(bin_len)
+	var read := func(i: int) -> PackedFloat32Array:
+		var a: Dictionary = js.accessors[i]
+		var bv: Dictionary = js.bufferViews[a.bufferView]
+		var width: int = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[a.type]
+		var short := int(a.componentType) == 5122
+		var stride := int(bv.get("byteStride", width * (2 if short else 4)))
+		var at := int(bv.get("byteOffset", 0)) + int(a.get("byteOffset", 0))
+		var out := PackedFloat32Array()
+		for k in int(a.count):
+			for c in width:
+				var p := at + k * stride + c * (2 if short else 4)
+				out.append(maxf(bin.decode_s16(p) / 32767.0, -1.0) if short else bin.decode_float(p))
+		return out
+	var s := Src.new()
+	s.map = _m2m_map()
+	# The nodes, parents first.
+	var up := {}
+	for i in js.nodes.size():
+		for c in js.nodes[i].get("children", []):
+			up[int(c)] = i
+	var order := []
+	var add := func(i: int, again: Callable) -> void:
+		if order.has(i):
+			return
+		if up.has(i):
+			again.call(up[i], again)
+		order.append(i)
+	for i in js.nodes.size():
+		add.call(i, add)
+	var rest_q: Array[Quaternion] = []
+	var rest_p := PackedVector3Array()
+	for i in order:
+		var nd: Dictionary = js.nodes[i]
+		s.names.append(String(nd.get("name", "")))
+		s.parent.append(order.find(up[i]) if up.has(i) else -1)
+		var r: Array = nd.get("rotation", [0, 0, 0, 1])
+		var t: Array = nd.get("translation", [0, 0, 0])
+		rest_q.append(Quaternion(r[0], r[1], r[2], r[3]).normalized())
+		rest_p.append(Vector3(t[0], t[1], t[2]))
+	var turn := {}
+	var move := {}
+	var an: Dictionary = js.animations[0]
+	for ch in an.channels:
+		var smp: Dictionary = an.samplers[ch.sampler]
+		var at := order.find(int(ch.target.node))
+		if ch.target.path == "rotation":
+			turn[at] = [read.call(int(smp.input)), read.call(int(smp.output))]
+		elif ch.target.path == "translation":
+			move[at] = [read.call(int(smp.input)), read.call(int(smp.output))]
+		if ch.target.path in ["rotation", "translation"]:
+			var times: PackedFloat32Array = read.call(int(smp.input))
+			s.length = maxf(s.length, times[-1])
+	var pose := func(time: float, moving: bool) -> Array:
+		var q: Array[Quaternion] = []
+		var p := PackedVector3Array()
+		for i in order.size():
+			var lq := rest_q[i]
+			var lp := rest_p[i]
+			if moving and turn.has(i):
+				var k := _key(turn[i][0], time)
+				var v: PackedFloat32Array = turn[i][1]
+				var a := Quaternion(v[k[0] * 4], v[k[0] * 4 + 1], v[k[0] * 4 + 2], v[k[0] * 4 + 3]).normalized()
+				lq = a.slerp(Quaternion(v[k[1] * 4], v[k[1] * 4 + 1], v[k[1] * 4 + 2], v[k[1] * 4 + 3]).normalized(), k[2])
+			if moving and move.has(i):
+				var k := _key(move[i][0], time)
+				var v: PackedFloat32Array = move[i][1]
+				lp = Vector3(v[k[0] * 3], v[k[0] * 3 + 1], v[k[0] * 3 + 2]).lerp(Vector3(v[k[1] * 3], v[k[1] * 3 + 1], v[k[1] * 3 + 2]), k[2])
+			var u := s.parent[i]
+			q.append((q[u] * lq).normalized() if u != -1 else lq)
+			p.append(p[u] + q[u] * lp if u != -1 else lp)
+		return [q, p]
+	var ref: Array = pose.call(0.0, false)
+	s.ref_rot = ref[0]
+	s.ref_pos = ref[1]
+	var hips := s.find("pelvis")
+	for fr in int(round(s.length * FPS)) + 1:
+		var now: Array = pose.call(minf(fr / FPS, s.length), true)
+		s.rot.append(now[0])
+		s.hips.append(now[1][hips])
+	return s
+
+
+static func _key(times: PackedFloat32Array, t: float) -> Array:
+	var i := times.bsearch(t)
+	if i >= times.size():
+		return [times.size() - 1, times.size() - 1, 0.0]
+	if i == 0 or times[i] == t:
+		return [i, i, 0.0]
+	return [i - 1, i, (t - times[i - 1]) / (times[i] - times[i - 1])]
+
+
+static func _m2m_map() -> Dictionary:
+	var m := M2M.duplicate()
+	var fingers := ["thumb", "index", "middle", "ring", "pinky"]
+	for side in ["l", "r"]:
+		for f in 5:
+			for k in 3:
+				m["%s_0%d_%s" % [fingers[f], k + 1, side]] = ["%s_Finger%d%s" % [side.to_upper(), f, "" if k == 0 else str(k)]]
+	return m
+
+
+func _open_bvh(path: String) -> Src:
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		push_error("missing " + path)
+		return null
+	var s := Src.new()
+	s.map = CMU
+	var off := PackedVector3Array()
+	var order: Array[PackedStringArray] = []
+	var stack := []
+	var cur := -1
+	var head := text.substr(0, text.find("MOTION"))
+	for line in head.split("\n"):
+		var w := line.strip_edges().split(" ", false)
+		if w.is_empty():
+			continue
+		match w[0]:
+			"ROOT", "JOINT":
+				s.names.append(w[1])
+				s.parent.append(stack[-1] if not stack.is_empty() else -1)
+				off.append(Vector3.ZERO)
+				order.append(PackedStringArray())
+				cur = s.names.size() - 1
+			"End":
+				cur = -2
+			"{":
+				stack.append(cur)
+			"}":
+				stack.pop_back()
+			"OFFSET":
+				if stack[-1] >= 0:
+					off[stack[-1]] = Vector3(float(w[1]), float(w[2]), float(w[3]))
+			"CHANNELS":
+				order[stack[-1]] = w.slice(2)
+	var body := text.substr(text.find("MOTION")).split("\n", false)
+	var step := float(body[2].get_slice(":", 1))
+	var frames := body.size() - 3
+	s.length = (frames - 2) * step          # the first one is the T-pose
+	var pose := func(line: String) -> Array:
+		var v := line.split_floats(" ", false)
+		var q: Array[Quaternion] = []
+		var p := PackedVector3Array()
+		var c := 0
+		for i in s.names.size():
+			var lb := Basis.IDENTITY
+			var lp := off[i]
+			for ch in order[i]:
+				var axis: int = "XYZ".find(ch[0])
+				if ch.ends_with("position"):
+					lp[axis] += v[c]
+				else:
+					lb *= Basis([Vector3.RIGHT, Vector3.UP, Vector3.BACK][axis], deg_to_rad(v[c]))
+				c += 1
+			var u := s.parent[i]
+			var lq := lb.get_rotation_quaternion()
+			q.append((q[u] * lq).normalized() if u != -1 else lq)
+			p.append(p[u] + q[u] * lp if u != -1 else lp)
+		return [q, p]
+	var ref: Array = pose.call(body[3].strip_edges())
+	s.ref_rot = ref[0]
+	s.ref_pos = ref[1]
+	for fr in int(s.length * FPS) + 1:
+		var now: Array = pose.call(body[4 + mini(int(round(fr / FPS / step)), frames - 2)].strip_edges())
+		s.rot.append(now[0])
+		s.hips.append(now[1][0])
+	return s
+
+
+# --- Onto the clone ---------------------------------------------------------
+
+func _bake(e: Array) -> Animation:
+	var opt: Dictionary = e[1] if e.size() > 1 else {}
+	var s := _open(e[0])
+	if s == null:
+		return null
+	var bone_of := {}            # clone bone -> source bone
+	for nm in s.map:
+		for vb in s.map[nm]:
+			var i := _sk.find_bone(VB + vb)
+			if i != -1 and s.find(nm) != -1:
+				bone_of[i] = s.find(nm)
+	var src_of := func(vb: String) -> int: return bone_of[_sk.find_bone(VB + vb)]
+	var at := func(vb: String) -> Vector3: return s.ref_pos[src_of.call(vb)]
+	# Line the two T-poses up.
+	var f_src := _frame(at.call("Pelvis"), at.call("Head1"), at.call("L_UpperArm"), at.call("R_UpperArm"))
+	var f_tgt := _frame(_at(VB + "Pelvis"), _at(VB + "Head1"), _at(VB + "L_UpperArm"), _at(VB + "R_UpperArm"))
+	var align := (f_tgt * f_src.inverse()).get_rotation_quaternion()
+	align = _arc(align * Vector3.UP, Vector3.UP) * align
+	# His own rest, arms and legs laid along the source's.
+	var rest := _rest_w.duplicate()
+	for side in ["L_", "R_"]:
+		var arm := Quaternion.IDENTITY
+		for limb in LIMBS:
+			var i := _sk.find_bone(VB + side + limb)
+			var mine: Vector3 = _at(VB + side + LIMBS[limb]) - _at(VB + side + limb)
+			var his: Vector3 = align * (at.call(side + LIMBS[limb]) - at.call(side + limb))
+			var arc := _arc(mine, his)
+			rest[i] = arc * _rest_w[i]
+			if limb == "Forearm":
+				arm = arc
+		for i in _sk.get_bone_count():
+			var nm := _sk.get_bone_name(i)
+			if nm == VB + side + "Hand" or nm.begins_with(VB + side + "Finger"):
+				rest[i] = arm * _rest_w[i]
+	# Every frame of it, turned to face ahead.
+	var from := int(round(float(opt.get("from", 0.0)) * FPS))
+	var to := int(round(float(opt.get("to", 0.0)) * FPS))
+	if to == 0 or to > s.rot.size() - 1:
+		to = s.rot.size() - 1
+	var hips_i: int = src_of.call("Pelvis")
+	var heading := func(f: int) -> float:
+		var d: Vector3 = align * ((s.rot[f][hips_i] as Quaternion) * s.ref_rot[hips_i].inverse()) * align.inverse() * _front
+		return atan2(d.x, d.z)
+	var want := atan2(_front.x, _front.z)
+	var ahead: float = heading.call(to if String(opt.get("face", "start")) == "end" else from)
+	if String(opt.get("face", "start")) == "mean" or opt.get("go", false):
+		var sum := Vector2.ZERO
+		for f in range(from, to + 1):
+			sum += Vector2.from_angle(heading.call(f))
+		ahead = sum.angle()
+	var yaw := Quaternion(Vector3.UP, want - ahead + deg_to_rad(float(opt.get("turn", 0.0))))
+	var pel := _sk.find_bone(VB + "Pelvis")
+	var k: float = (_at(VB + "L_Thigh").y - _at(VB + "L_Foot").y) / ((at.call("L_Thigh") as Vector3).distance_to(at.call("L_Calf")) + (at.call("L_Calf") as Vector3).distance_to(at.call("L_Foot")))
+	var tr := _x.basis.orthonormalized().get_rotation_quaternion()
+	var hands = opt.get("hands", "relax")
+	if hands is String:
+		hands = [hands, hands]
+	var pose := func(f: int) -> Dictionary:
+		var out := {}
+		var glob: Array[Quaternion] = []
+		for i in _sk.get_bone_count():
+			var g: Quaternion
+			var nm := _sk.get_bone_name(i)
+			var u := _parent[i]
+			if bone_of.has(i):
+				var si: int = bone_of[i]
+				var d: Quaternion = yaw * align * (s.rot[f][si] as Quaternion) * s.ref_rot[si].inverse() * align.inverse()
+				g = tr.inverse() * (d * rest[i])
+			else:
+				var l := _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+				if nm.contains("_Finger"):
+					l = _fingers[hands[0] if nm.begins_with(VB + "L_") else hands[1]].get(i, l)
+				g = (glob[u] if u != -1 else Quaternion.IDENTITY) * l
+			g = g.normalized()
+			glob.append(g)
+			out[i] = ((glob[u].inverse() if u != -1 else Quaternion.IDENTITY) * g).normalized()
+		out[-1] = yaw * align * s.hips[f] * k
+		return out
+	if opt.has("over"):
+		return _write(_laid_over(s, bone_of, yaw * align, hips_i, from, to, k, _clip(opt.over), float(opt.get("more", 1.0))), false, 0.0)
+	var poses := []
+	for f in range(from, to + 1):
+		poses.append(pose.call(f))
+	# The way he goes, out of it.
+	var first: Vector3 = poses[0][-1]
+	var gone: Vector3 = poses[-1][-1] - first
+	gone.y = 0.0
+	if opt.get("go", false):
+		var mean := Vector3.ZERO
+		for j in poses.size():
+			poses[j][-1] -= gone * j / (poses.size() - 1)
+			mean += poses[j][-1] / poses.size()
+		first = mean
+	# No seam: the end runs into what came before the start.
+	if opt.get("loop", false):
+		var n := mini(int(float(opt.get("ease", 0.3)) * FPS), poses.size() - 2)
+		var lead := from - n >= 0
+		for j in (n + 1 if n > 0 else 0):
+			var w := smoothstep(0.0, 1.0, float(j) / n)
+			var a: Dictionary = poses[poses.size() - 1 - n + j]
+			var b: Dictionary = (pose.call(from - n + j) as Dictionary) if lead else poses[0]
+			if lead and opt.get("go", false):
+				b[-1] += gone * (n - j) / (poses.size() - 1)
+			for i in a:
+				a[i] = (a[i] as Vector3).lerp(b[i], w) if i is int and i == -1 else (a[i] as Quaternion).slerp(b[i], w)
+		if n <= 0:
+			poses.append((poses[0] as Dictionary).duplicate())      # theirs stop a frame before they are round
+	if opt.has("arms"):
+		var other := _clip(opt.arms)
+		for j in poses.size():
+			for t in other.get_track_count():
+				var nm := String(other.track_get_path(t)).get_slice(":", 1).trim_prefix(VB)
+				if _is_arm(nm) and other.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+					poses[j][_sk.find_bone(VB + nm)] = other.rotation_track_interpolate(t, 0.0)
+	if opt.get("still", false):
+		for p in poses:
+			p[-1] = Vector3(first.x, p[-1].y, first.z)
+	if opt.has("legs"):
+		var other := _clip(opt.legs)
+		for j in poses.size():
+			_take_lower(poses[j], other, fmod(j / FPS, other.length))
+	elif opt.get("air", false):
+		var stand: Vector3 = align * s.ref_pos[hips_i] * k
+		for p in poses:
+			p[-1] = Vector3(p[-1].x - first.x, p[-1].y - stand.y, p[-1].z - first.z) + _at(VB + "Pelvis")
+	else:
+		for p in poses:
+			p[-1] = Vector3(p[-1].x - first.x, p[-1].y, p[-1].z - first.z) + Vector3(_at(VB + "Pelvis").x, 0, _at(VB + "Pelvis").z)
+		var low := []
+		for p in poses:
+			low.append(_lowest(p))
+		low.sort()
+		var drop: float = low[int(low.size() * 0.06)]
+		for p in poses:
+			p[-1].y -= drop
+	var a := _write(poses, opt.get("loop", false), gone.length() / maxf(poses.size() - 1, 1) * FPS if opt.get("go", false) else 0.0)
+	if opt.get("still", false):
+		a.set_meta("travel", snappedf(gone.length(), 0.01))
+	if opt.get("treads", false):
+		a.set_meta("speed", snappedf(_tread(poses), 0.01))
+	return a
+
+
+static func _is_arm(nm: String) -> bool:
+	for part in ["Clavicle", "UpperArm", "Forearm", "Hand", "Finger"]:
+		if nm.contains(part):
+			return true
+	return false
+
+
+## A clip the game has, moved the way the source moves away from its first
+## frame. His arms go with his chest, so whatever is in his hands stays there.
+func _laid_over(s: Src, bone_of: Dictionary, turn: Quaternion, hips_i: int, from: int, to: int, k: float, base: Animation, more: float) -> Array:
+	var tr := _x.basis.orthonormalized().get_rotation_quaternion()
+	var pel := _sk.find_bone(VB + "Pelvis")
+	var poses := []
+	# Where the source stops short, he comes back to the clip by himself.
+	for j in range(to - from + 1 + SETTLE):
+		var f := mini(from + j, to)
+		var left := 1.0 - smoothstep(0.0, 1.0, float(j - (to - from)) / SETTLE)
+		var p := {-1: _at(VB + "Pelvis")}
+		for i in _sk.get_bone_count():
+			p[i] = _sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		var time := fmod(j / FPS, base.length)
+		for t in base.get_track_count():
+			var i := _sk.find_bone(String(base.track_get_path(t)).get_slice(":", 1))
+			if i == -1:
+				continue
+			if base.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				p[i] = base.rotation_track_interpolate(t, time)
+			elif base.track_get_type(t) == Animation.TYPE_POSITION_3D and i == pel:
+				p[-1] = _x * base.position_track_interpolate(t, time)
+		var was: Array[Quaternion] = []
+		var now: Array[Quaternion] = []
+		for i in _sk.get_bone_count():
+			var u := _parent[i]
+			was.append(((was[u] if u != -1 else tr) * (p[i] as Quaternion)).normalized())
+			var g := was[i]
+			var nm := _sk.get_bone_name(i).trim_prefix(VB)
+			if bone_of.has(i) and not _is_arm(nm):
+				var si: int = bone_of[i]
+				var d: Quaternion = (turn * (s.rot[f][si] as Quaternion) * (s.rot[from][si] as Quaternion).inverse() * turn.inverse()).normalized()
+				if d.w < 0.0:
+					d = -d
+				if nm.begins_with("Spine") or nm in ["Neck1", "Head1"]:
+					d = Quaternion.IDENTITY.slerpni(d, more)
+				g = Quaternion.IDENTITY.slerpni(d, left) * was[i]
+			elif u != -1:
+				g = now[u] * (p[i] as Quaternion)
+			now.append(g.normalized())
+			p[i] = (((now[u] if u != -1 else tr).inverse()) * now[i]).normalized()
+		p[-1] += turn * (s.hips[f] - s.hips[from]) * k * left
+		poses.append(p)
+	return poses
+
+
+## How fast the foot he stands on goes back under him (m/s).
+func _tread(poses: Array) -> float:
+	var went := []
+	var was := []
+	for p in poses:
+		var now := []
+		for side in ["L_", "R_"]:
+			now.append(_where(p, side + "Toe0"))
+		if not was.is_empty():
+			var low := 0 if now[0].y < now[1].y else 1
+			var step: Vector3 = now[low] - was[low]
+			went.append(-step.dot(_front) * FPS)
+		was = now
+	went.sort()
+	return went[went.size() / 2]
+
+
+func _where(p: Dictionary, bone: String) -> Vector3:
+	var i := _sk.find_bone(VB + bone)
+	var at := Vector3.ZERO
+	while _sk.get_bone_name(i) != VB + "Pelvis":
+		at = _sk.get_bone_rest(i).origin + (p[i] as Quaternion) * at
+		i = _parent[i]
+	return _x * (_x.affine_inverse() * (p[-1] as Vector3) + (p[i] as Quaternion) * at)
+
+
+## How far off the floor the lowest part of him is.
+func _lowest(p: Dictionary) -> float:
+	var pos := PackedVector3Array()
+	var rot: Array[Quaternion] = []
+	var low := INF
+	var inv := _x.affine_inverse()
+	for i in _sk.get_bone_count():
+		var u := _parent[i]
+		var rp := _sk.get_bone_rest(i).origin
+		var q: Quaternion = p[i]
+		if _sk.get_bone_name(i) == VB + "Pelvis":
+			pos.append(inv * (p[-1] as Vector3))
+		else:
+			pos.append(pos[u] + rot[u] * rp if u != -1 else rp)
+		rot.append((rot[u] * q).normalized() if u != -1 else q)
+		var nm := _sk.get_bone_name(i).trim_prefix(VB)
+		var y := (_x * pos[i]).y
+		if nm in ["L_Foot", "R_Foot", "L_Toe0", "R_Toe0"]:
+			low = minf(low, y - _at(VB + nm).y)
+		elif THICK.has(nm):
+			low = minf(low, y - float(THICK[nm]))
+	return low
+
+
+func _write(poses: Array, loop: bool, speed: float) -> Animation:
+	var a := Animation.new()
+	a.length = (poses.size() - 1) / FPS
+	a.step = 1.0 / FPS
+	a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	var pt := a.add_track(Animation.TYPE_POSITION_3D)
+	a.track_set_path(pt, NodePath(".:" + VB + "Pelvis"))
+	var inv := _x.affine_inverse()
+	for j in poses.size():
+		a.position_track_insert_key(pt, j / FPS, inv * (poses[j][-1] as Vector3))
+	for i in _sk.get_bone_count():
+		var nm := _sk.get_bone_name(i)
+		if nm.ends_with("_end"):
+			continue
+		var t := a.add_track(Animation.TYPE_ROTATION_3D)
+		a.track_set_path(t, NodePath(".:" + nm))
+		# A bone that holds still needs a key at each end of it, not one a frame.
+		var last := Quaternion.IDENTITY
+		var before := Quaternion.IDENTITY
+		var held := false
+		for j in poses.size():
+			var q: Quaternion = poses[j][i]
+			if j > 0 and q.dot(before) < 0.0:
+				q = -q
+			if j == 0 or j == poses.size() - 1 or q.angle_to(last) > 0.0004:
+				if held:
+					a.rotation_track_insert_key(t, (j - 1) / FPS, before)
+				a.rotation_track_insert_key(t, j / FPS, q)
+				last = q
+				held = false
+			else:
+				held = true
+			before = q
+	if speed > 0.0:
+		a.set_meta("speed", snappedf(speed, 0.01))
+	return a
+
+
+# --- Clips the game has already ---------------------------------------------
+
+func _clip(path: String) -> Animation:
+	var lib := path.get_slice("/", 0)
+	if not _libs.has(lib):
+		_libs[lib] = load("res://assets/anims/%s.res" % lib)
+	return (_libs[lib] as AnimationLibrary).get_animation(path.get_slice("/", 1))
+
+
+func _finger_pose(path: String) -> Dictionary:
+	var a := _clip(path)
+	var out := {}
+	for t in a.get_track_count():
+		var nm := String(a.track_get_path(t)).get_slice(":", 1)
+		if nm.contains("_Finger") and a.track_get_type(t) == Animation.TYPE_ROTATION_3D and _sk.find_bone(nm) != -1:
+			out[_sk.find_bone(nm)] = a.rotation_track_interpolate(t, 0.0)
+	return out
+
+
+## His back keeps the way it leans in the world, whatever the hips under it do.
+func _take_lower(p: Dictionary, a: Animation, time: float) -> void:
+	var pel := _sk.find_bone(VB + "Pelvis")
+	var back := _sk.find_bone(VB + "Spine")
+	var lean: Quaternion = (p[pel] as Quaternion) * (p[back] as Quaternion)
+	for t in a.get_track_count():
+		var nm := String(a.track_get_path(t)).get_slice(":", 1)
+		if not LOWER.has(nm.trim_prefix(VB)):
+			continue
+		if a.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			p[-1] = _x * a.position_track_interpolate(t, time)
+		else:
+			p[_sk.find_bone(nm)] = a.rotation_track_interpolate(t, time)
+	p[back] = ((p[pel] as Quaternion).inverse() * lean).normalized()
+
+
+func _bake_lib(lib: String) -> void:
+	var out := AnimationLibrary.new()
+	for key in LIBS[lib]:
+		var a := _bake(LIBS[lib][key])
+		if a == null:
+			continue
+		out.add_animation(key, a)
+		print("%s/%s %.2f s%s" % [lib, key, a.length, "  %.2f m/s" % a.get_meta("speed") if a.has_meta("speed") else "  travels %.2f m" % a.get_meta("travel") if a.has_meta("travel") else ""])
+	var err := ResourceSaver.save(out, "res://assets/anims/%s.res" % lib, ResourceSaver.FLAG_COMPRESS)
+	print("saved assets/anims/%s.res err=%d clips=%d" % [lib, err, out.get_animation_list().size()])

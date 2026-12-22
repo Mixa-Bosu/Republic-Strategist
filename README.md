@@ -285,6 +285,8 @@ assets/                   your art, models and music
 - Rain (`rain_loop`, `rain_heavy`): rain recordings by Stock Media and Sound Max (YouTube). Wind (`wind_loop`): a howling wind by Krotos (YouTube). All three were sent by Casper and cut into short seamless loops.
 - The clones' and droids' hums and grunts (`assets/audio/voice/`): made for this game by Claude (Anthropic's AI) with a voice model in `tools/tract.py`, a port of [Pink Trombone](https://dood.al/pinktrombone) by Neil Thapen (MIT licence, in that file). No recordings and no AI voices.
 - Character animations (hub idles, leaning, sitting, the rifle locomotion pack): Mixamo clips picked and fitted to the clone skeleton by Casper, baked into `assets/anims`.
+- More character animations (reloads, hits, crawling, dragging a wounded man, life aboard the ship, sabre work; `rescue`, `life`, `jedi` in `assets/anims`): [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app), CC0, fitted to the clone skeleton by `tools/bake_free.gd`. Thanks Mesh2Motion!
+- Real people's movements (`stride` and parts of `rescue` and `life`): the data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne.
 - Rank insignia: the same designs as Casper's clone army tracker (drawn from its SVGs in `scripts/ranks.gd`).
 - Muzzle flashes, smoke, fire, sparks and burn marks in ground battles (`assets/fx`): ["Particle Pack"](https://kenney.nl/assets/particle-pack) by Kenney (www.kenney.nl), CC0.
 - UI pieces (bars, notched panels, pointer) and the Kenney Future Narrow font: "UI Pack: Sci-fi" by Kenney (www.kenney.nl), CC0. Thanks Kenney!

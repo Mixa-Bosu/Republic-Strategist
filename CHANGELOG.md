@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.68.2 (Dec 22): 116 free animations, ready to use
+Casper: "search for free animations we can use in the game to make things look even better". Nothing in the game plays them yet; the battles, the ship and the cutscenes pick theirs next.
+- **For battles** (`rescue`, 34): reloading a rifle or a pistol, being hit with the rifle still in both hands (standing, aiming, down on a knee), blown off his feet and getting up again, crawling, limping with the rifle, grabbing and dragging a wounded man, calling for help, kicking in a door, ladders, sliding, sneaking.
+- **For life aboard** (`life`, 56): eating, drinking, laughing, arguing, a salute, dancing, push-ups, fixing things, sweeping, carrying a crate, sitting on the floor, taking a knee, grieving.
+- **Ways of walking** (`stride`, 9): off real people, from stern to swagger.
+- **For the Jedi** (`jedi`, 17): sabre work, a Force push, meditating. They need a Jedi with a real skeleton first; ours is still built out of blocks.
+- Sources: Mesh2Motion (CC0) and Carnegie Mellon University's motion capture (free for any use); credits in the README.
+- For other code: every clone's rig has them as "rescue/crawl", "life/eating" and so on. A walk's own speed is the clip's meta `speed`, and how far to move him during a dive, a dash or a fall is its meta `travel`. `TrooperRig.BOTH_HANDS` lists the clips that keep the rifle in both hands. `tools/bake_free.gd` makes them and says which recording each one is.
+- Checked by test: every clip on a clone (bones, feet on the floor, loops without a jump), a whole battle, bleeding out, and the hub.
+
 ## v0.68.1 (Dec 22): Clones stay where the gunship put them
 - **Fixed:** after the gunship landing the whole squad jumped back to where she had come from and slid in over the ground for the first seconds of the fight. They now stand on their tiles from the moment they get there, also when you skip the landing.
 ## v0.68 (Dec 22): Easier fleet orders, and nebulae you can fly into
