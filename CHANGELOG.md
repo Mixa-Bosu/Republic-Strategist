@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.107.2 (Dec 23): The hangar terminal is called Squad management
+Casper: "Rename detachments to squad management in the text sign above."
+- **The sign over the terminal says "Squad management"** now, on a wider board, and so does the little tag you see when you look at it. The groups of men you build there are still called detachments.
+
 ## v0.107.1 (Dec 23): Soi's front hand holds his rifle
 Casper: "Sois back hand is fine but his front hand is still really wonky".
 
@@ -12,6 +16,7 @@ Casper: "Sois back hand is fine but his front hand is still really wonky".
 - **The butt lies in front of his right forearm** while he carries it, not in it.
 - On its way up and down that hand slides along the barrel from where it is on watch.
 - Checked: his hands, forearms and rifle against his own body in every frame at the rack and every other frame of the way there and back (nothing goes in more than 1.5 cm), close-ups from the front and his left all the way there and back, and the hub test.
+
 ## v0.107 (Dec 23): A terminal in the hangar for your detachments
 Casper: "with the squad select, I don't see options where I can build detachments and select them here, you can make it a menu location at a different terminal in the hangar to build detachments with a squad leader, but at least allow me to select the dtachment I bring with on the LAAT."
 - **A new terminal in the hangar,** on the back wall between the lift and the reactor room's door, with a sign over it. Your first detachment stands on it as little holograms. Look at it and press E. The deck console's gunship pane ("Change") and the gunship herself open the same screen.

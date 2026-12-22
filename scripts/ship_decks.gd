@@ -460,7 +460,11 @@ static func _teams_terminal(root: Node3D, info: Dictionary) -> void:
 	pad.add_child(men)
 	info.team_pad = men
 	RoomScreens.glass(root, 1.9, 0.95, TEAMS_AT + Vector3(0, 1.95, 0.62), 1, 33.0)
-	ShipKit.board(root, "Board12", "DETACHMENTS", TEAMS_AT + Vector3(0, 2.86, 0.72), 0.0, Color("ffc85a"), 1.3)
+	var board := ShipKit.board(root, "Board12", "SQUAD MANAGEMENT", TEAMS_AT + Vector3(0, 2.86, 0.72), 0.0, Color("ffc85a"), 1.3)
+	board.scale.x *= 1.4               # (a long name: a wider board, with its letters kept in shape)
+	for l in board.get_children():
+		if l is Label3D:
+			l.scale.x /= 1.4
 	ShipKit.lamp(root, TEAMS_AT + Vector3(0, 1.7, -0.1), RoomDressing.BLUE, 1.1, 3.2, false)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, TEAMS_AT), Vector3(1.45, 0, 1.5))
 	info.teams = root.position + TEAMS_AT + Vector3(0, 1.0, 0)
