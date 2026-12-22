@@ -34,6 +34,8 @@ static func parse(text: String) -> Dictionary:
 	var squads := {}  # unit id -> squad
 	for tid in troopers:
 		var t: Dictionary = troopers[tid]
+		if str(t.get("rank", "")).begins_with("jedi"):
+			continue   # no Jedi in this game
 		var uid := str(t.get("unit", ""))
 		if not units.has(uid):
 			uid = ""
@@ -83,6 +85,8 @@ static func load_troopers(path: String) -> Dictionary:
 		var t: Dictionary = troopers[tid]
 		if typeof(t.get("kia")) == TYPE_DICTIONARY:
 			continue   # marked KIA in the tracker: he doesn't come back
+		if str(t.get("rank", "")).begins_with("jedi"):
+			continue   # no Jedi in this game
 		var u: Dictionary = units.get(str(t.get("unit", "")), {})
 		var row := _trooper(t, u)
 		row.tracker_id = str(tid)

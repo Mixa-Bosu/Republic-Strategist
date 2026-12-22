@@ -58,7 +58,7 @@ static func make_look(look: String, px: int) -> CastPortrait:
 ## Armoury's 3D headshots (one viewport per model, shared by every card).
 static func stage(vp: SubViewport, look: String, framing := "head") -> TrooperRig:
 	_studio(vp)
-	var rig := TrooperRig.create(1.8, Color("3fb8a8") if look == "jedi" else Color.WHITE, look, false)
+	var rig := TrooperRig.create(1.8, Color.WHITE, look, false)
 	rig.rotation_degrees.y = 12
 	vp.add_child(rig)
 	var cam := Camera3D.new()

@@ -33,12 +33,10 @@ const UTIL := {
 		"desc": "+1 action this turn, free. Once per battle."},
 	"strafe": {"name": "LAAT Strafing Run", "short": "LAAT Run", "icon": "strafe", "uses": 1, "cost": 2, "target": "line", "dmg": 3,
 		"desc": "He talks a gunship onto a line of 5 tiles across the field: 3 damage to everyone on it. Once per battle, and not while they hold the sky."},
-	"force": {"name": "Force Push", "short": "Push", "icon": "force", "uses": 2, "cost": 1, "target": "enemy", "range": 4.0, "dmg": 2,
-		"desc": "2 damage to a droid within 4 tiles, and it skips its next turn. Never misses."},
 }
 
 ## Each class's utility (Casper, Dec 18: infantry gets the grenade, the rest
-## as proposed). Jedi (look "jedi") get the Force push.
+## as proposed).
 const FOR_CLASS := {
 	"infantry": "grenade", "ordnance": "detonators", "medic": "medkit", "spotter": "mark", "sniper": "pistol",
 	"signaller": "rally", "mp": "stun", "riot": "shield", "recon": "sprint", "arf": "sprint", "barc": "sprint",
@@ -55,8 +53,6 @@ static func can_slice(t: Dictionary) -> bool:
 
 
 static func for_trooper(t: Dictionary) -> String:
-	if String(t.get("look", "")) == "jedi":
-		return "force"
 	return String(FOR_CLASS.get(Classes.of(t), "grenade"))
 
 

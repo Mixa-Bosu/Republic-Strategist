@@ -479,23 +479,6 @@ func point(at: Vector3, wave := false) -> float:
 	return lead + 0.8
 
 
-## In at him with a blade: a few quick steps and the swing. Returns when it
-## lands; settle() takes him back.
-func lunge(at: Vector3, clip: String) -> float:
-	if done or not clone:
-		return 0.18
-	var way := (at - node.position) * Vector3(1, 0, 1)
-	var spot := node.position + way.normalized() * maxf(0.0, way.length() - 1.05)
-	spot.y = view.ground_height(spot.x, spot.z)
-	var yaw := atan2(way.x, way.z)
-	var lead := _shift(spot, yaw, 0.2 + way.length() * 0.06, false)
-	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
-	held = true
-	view.after(lead * 0.5, func(): (rig as TrooperRig).gesture(clip, 0.1, 1.25))
-	view.after(lead + 0.75, func(): held = false)
-	return lead * 0.5 + 0.38
-
-
 ## Turn to face that way for a while (a terminal, a man he patches up).
 func face(yaw: float) -> void:
 	stance.yaw = yaw

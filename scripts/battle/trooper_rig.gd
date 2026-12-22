@@ -206,8 +206,7 @@ var _muzzle_z := 0.0  # how far ahead of the gun's own middle its muzzle is (-Z)
 
 
 ## look: "" for a clone (your model), "clone_officer" / "clone_medic" /
-## "clone_arc" / "clone_pilot" / "clone_arf" for the 327th specialists, "jedi" or "officer"
-## for story characters.
+## "clone_arc" / "clone_pilot" / "clone_arf" for the 327th specialists, "officer" for you.
 
 ## The 327th model that fits a trooper's role from the tracker.
 static func look_for(t: Dictionary) -> String:

@@ -75,12 +75,6 @@ const GENERALS := [
 	{"id": "sabrax", "name": "Overseer Sabrax", "home": "mustafar"},
 ]
 const GENERAL_BOUNTY := 400
-const LOAN_JEDI := [
-	{"name": "Jedi Master Oren Talvi", "rank": "jedi-general"},
-	{"name": "Jedi Knight Sela Marr", "rank": "jedi-commander"},
-	{"name": "Jedi Knight Dov Kesh", "rank": "jedi-commander"},
-]
-const JEDI_LOAN_SECONDS := 2.0 * 86400.0   # the Council wants them back after 2 days
 const STANDING_NAMES := ["Stranger", "Known face", "Trusted", "Partner"]
 const HOME_SIEGE_STEPS := 18         # turns to take your home world (3 hours on the war's clock)
 
@@ -1567,7 +1561,6 @@ func _income_step() -> void:
 	_run_factories()
 	_ai_recruit()
 	_repair_ships()
-	_end_jedi_loans()
 	econ.income_step(false)
 	message.emit("+%d credits from your worlds." % gain)
 
@@ -2472,7 +2465,7 @@ func auto_resolve(planet_id: String) -> String:
 		for t in field.squad.troopers:
 			if not t.get("wounded", false):
 				fought.append(t)
-				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0)) + (3 if t.get("look", "") == "jedi" else 0)})
+				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0))})
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
 			for t in sq.troopers:
@@ -2749,6 +2742,19 @@ func load_slot(slot: String) -> bool:
 	return load_data(data)
 
 
+## There are no Jedi in the game any more (Casper, Dec 22). A save from before
+## that may have one on loan, or a Jedi figure from the tracker: they go home.
+func _drop_jedi() -> void:
+	var is_one := func(t): return String(t.get("look", "")) == "jedi" or t.has("loan_until") or String(t.get("rank", "")).begins_with("jedi")
+	for a in armies:
+		for sq in a.squads.duplicate():
+			var before: int = sq.troopers.size()
+			sq.troopers = sq.troopers.filter(func(t): return not is_one.call(t))
+			if sq.troopers.is_empty() and before > 0:
+				a.squads.erase(sq)
+	arrivals = arrivals.filter(func(t): return not is_one.call(t))
+
+
 ## Why this save can't be loaded ("" = it can).
 static func save_problem(data) -> String:
 	if typeof(data) != TYPE_DICTIONARY:
@@ -2778,6 +2784,7 @@ func load_data(data) -> bool:
 	game_over = data.game_over
 	flags = data.flags
 	arrivals = data.arrivals
+	_drop_jedi()
 	tracker_seen = data.tracker_seen
 	tracker_path = data.tracker_path
 	_next_id = data.next_id
@@ -3005,42 +3012,6 @@ func _general_down(t: Dictionary) -> void:
 	generals_down[t.get("general", t.name)] = true
 	credits[REPUBLIC] += GENERAL_BOUNTY
 	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, GENERAL_BOUNTY], "general", {"general": t.name})
-	_lend_jedi()
-
-
-## The Republic can't spare many Jedi. After a general falls the Council may
-## lend you one for two days, and only ever one at a time.
-func _lend_jedi() -> void:
-	for a in armies:
-		for sq in a.squads:
-			for t in sq.troopers:
-				if t.has("loan_until"):
-					return
-	if randf() > 0.5:
-		return
-	var pick: Dictionary = LOAN_JEDI[randi() % LOAN_JEDI.size()]
-	var ven := {}
-	for a in armies:
-		if a.faction == REPUBLIC and a.get("ship", "") == "venator" and not a.squads.is_empty():
-			ven = a
-			break
-	if ven.is_empty():
-		return
-	var squad: Dictionary = ven.squads[0]
-	squad.troopers.append({"name": pick.name, "rank": pick.rank, "role": "Jedi", "look": "jedi", "hero": true,
-		"loan_until": _now() + JEDI_LOAN_SECONDS})
-	_tag(squad)
-	_report("The Jedi Council sends %s to join %s for two days." % [pick.name, squad.name])
-
-
-func _end_jedi_loans() -> void:
-	var now := _now()
-	for a in armies:
-		for sq in a.squads:
-			for t in sq.troopers.duplicate():
-				if t.has("loan_until") and now >= float(t.loan_until):
-					sq.troopers.erase(t)
-					_report("%s has been recalled to Coruscant." % t.name)
 
 
 func standing_name() -> String:
@@ -4706,8 +4677,6 @@ func _prize_man(t: Dictionary) -> float:
 		v *= 1.25
 	elif "sniper" in role:
 		v *= 1.1
-	if String(t.get("look", "")) == "jedi":
-		v *= 2.0
 	return v
 
 

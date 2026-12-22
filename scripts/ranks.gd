@@ -2,11 +2,9 @@ class_name Ranks
 extends RefCounted
 ## Rank table shared by the whole game.
 
-## Same ranks as the clone army tracker, top to bottom.
+## Same ranks as the clone army tracker (without its Jedi), top to bottom.
 ## short = label drawn on the battle map, bonus = aim bonus in battle.
 const LIST := [
-	{"k": "jedi-general", "n": "Jedi General", "short": "JG", "c": "5fb3ff", "bonus": 20, "hp": 4},
-	{"k": "jedi-commander", "n": "Jedi Commander", "short": "JC", "c": "6fd36f", "bonus": 15, "hp": 3},
 	{"k": "marshal", "n": "Marshal Commander", "short": "MC", "c": "e9b824", "bonus": 15, "hp": 2},
 	{"k": "commander", "n": "Commander", "short": "CDR", "c": "e9b824", "bonus": 12, "hp": 2},
 	{"k": "major", "n": "Major", "short": "MAJ", "c": "e0772e", "bonus": 10, "hp": 1},
@@ -26,7 +24,7 @@ static func order(key: String) -> int:
 	for i in LIST.size():
 		if LIST[i].k == key:
 			return i
-	return order("private") if key != "private" else 12
+	return order("private") if key != "private" else 10
 
 
 static func info(key: String) -> Dictionary:
@@ -113,8 +111,6 @@ static func insignia_svg(key: String) -> String:
 		"captain": g = _bars(3, c)
 		"major": g = _squares([2, 2], c, c)
 		"commander": g = _squares([3, 3], c, "#d64545")
-		"jedi-general": g = '<rect x="7" y="14.5" width="4" height="3" rx=".6" fill="#c9d2dc" transform="rotate(-45 12 12)"/><path d="M9.5 14.5 L18 6" stroke="%s" stroke-width="2.4" stroke-linecap="round"/><path d="M9.5 14.5 L18 6" stroke="#fff" stroke-width=".8" stroke-linecap="round"/>' % c
-		"jedi-commander": g = '<path d="M8 16 L15.5 8.5" stroke="%s" stroke-width="2.4" stroke-linecap="round"/><path d="M8 16 L15.5 8.5" stroke="#fff" stroke-width=".8" stroke-linecap="round"/><circle cx="7.2" cy="16.8" r="1.6" fill="#c9d2dc"/>' % c
 		"marshal": g = '<path d="M12 4.6l2.1 4.6 5 .5-3.8 3.4 1.1 4.9L12 15.5 7.6 18l1.1-4.9L4.9 9.7l5-.5z" fill="%s"/>' % c
 	var dash := ' stroke-dasharray="2 1.2"' if key == "marshal" else ""
 	return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="11" fill="#0b1017" stroke="%s" stroke-width="1.4"%s/>%s</svg>' % [c, dash, g]

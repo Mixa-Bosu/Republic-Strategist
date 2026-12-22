@@ -636,15 +636,14 @@ func _fill_turn(_act_now: bool) -> void:
 
 func _fill_actions(u: Dictionary, act: bool) -> void:
 	var shots: Array = battle.shootable(u) if act else []
-	var melee: bool = u.get("melee", false)
-	_set_act("shoot", "saber" if melee else "shoot", "Strike" if melee else "Shoot", act and not shots.is_empty(),
+	_set_act("shoot", "shoot", "Shoot", act and not shots.is_empty(),
 		_weapon(u, ""), "Line up a shot and see the odds. Ends his turn.",
 		"No droid in range and in sight." if act else "No actions left.")
 	var ow_ok: bool = act and battle.can_overwatch(u)
 	var cone: Dictionary = battle.cone_for(u, 0.0)
 	_set_act("overwatch", "overwatch", "Overwatch", ow_ok, "Overwatch",
 		"Watch a %d° cone: the first droid that moves in it draws a shot. Ends his turn." % roundi(rad_to_deg(float(cone.get("half", 0.7))) * 2.0),
-		"A blade can't watch a cone." if melee else "No actions left.")
+		"No actions left.")
 	var opts: Array = battle.interactions(u) if act else []
 	_set_act("interact", "interact", "Interact", act and not opts.is_empty(), "Interact",
 		("In reach: " + ", ".join(opts.map(func(o): return String(o.label))) + ".") if not opts.is_empty() else "",
@@ -686,7 +685,7 @@ func _weapon(u: Dictionary, wpn: String) -> String:
 		return "Stun shot"
 	if u.get("turret", false):
 		return "Gun turret"
-	return {"sniper": "Sniper rifle", "blade": "Lightsaber", "pistol": "Pistol"}.get(String(u.get("weapon", "rifle")), "DC-15S")
+	return {"sniper": "Sniper rifle", "pistol": "Pistol"}.get(String(u.get("weapon", "rifle")), "DC-15S")
 
 
 static func _signed(n: int) -> String:
@@ -763,7 +762,7 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	var foot := [["%d-%d" % [base, base + 1], "damage"]] if wpn != "stun" else [["1", "turn stunned"]]
 	if info.ok:
 		foot.append(["%d%%" % int(info.crit), "crit"])
-	var go := "Strike" if String(u.get("weapon", "")) == "blade" and wpn == "" else ("Stun" if wpn == "stun" else "Fire")
+	var go := "Stun" if wpn == "stun" else "Fire"
 	_show(String(t.t.name) + where, "%d%%" % int(info.hit) if info.ok else "-", "" if info.ok else String(info.why), rows, foot, go, info.ok, key)
 	_foot.tooltip_text = "On a crit: +%d damage" % int(battle.CRIT_DMG)
 	for p in info.crits:
@@ -804,8 +803,6 @@ func _pane_util(u: Dictionary) -> void:
 					_show(cap, "+%d" % int(battle.MARK_AIM), none if none != "" else "aim and crit for the whole squad, until your next turn.", [], left, "Mark", who != "", "4")
 				"rally":
 					_show(cap, "+1", none if none != "" else "action, right now.", [["He has", str(int(t.get("ap", 0))), UITheme.GOLD]] if who != "" else [], left, "Rally", who != "", "4")
-				"force":
-					_show(cap, str(int(a.dmg)), none if none != "" else "damage, never misses, stuns for a turn.", [], left, "Push", who != "", "4")
 				_:
 					_show(cap, "-", none if none != "" else String(a.desc), [], left, "Use", who != "", "4")
 

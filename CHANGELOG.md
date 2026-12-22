@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.69.3 (Dec 22): No more Jedi
+Casper: "we arent using a jedi in this game", "take out the jedi model".
+- **Gone:** the blocky Jedi, the lightsaber and its swings, Force Push, the two Jedi ranks, and the Council lending you one when a general falls. A fallen general still pays his bounty.
+- **Older saves load.** A Jedi in one goes home, and so does a squad that had nobody else in it.
+- A Jedi in a tracker file is skipped, and everyone else in it comes along.
+- Checked: a save with a Jedi in a squad, one alone and one on his way loads with all three gone and nobody else touched; a tracker file with one; the bleeding out rules (17 checks), a whole fight, and a battle from the hub and back.
+
 ## v0.69.2 (Dec 22): Starrs's aerial, General Cross
 - **Corporal Starrs** carries a comm box with a tall aerial on his back (the one Commander Gree has), painted in 77th blue-grey with a gold handle and a red lamp. His arm antenna went to Captain Uro.
 - **Cross is General Cross** everywhere: on his calls, in the help and at the holotable.

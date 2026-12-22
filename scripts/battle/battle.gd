@@ -928,15 +928,6 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		u.label = "TURRET"
 		u.turret = true
 	match t.get("look", ""):
-		"jedi":
-			# Lightsaber: has to get close, but hits hard and rarely misses.
-			u.melee = true
-			u.weapon = "blade"
-			u.range = 1.6
-			u.dmg = 4
-			u.aim += 20
-			u.move += 2
-			u.hp += 3
 		"officer":
 			u.aim += 10
 			u.hp += 2
@@ -1124,9 +1115,8 @@ const RANGE_MOD := {
 	"rifle": [30, 30, 25, 20, 16, 12, 9, 6, 3, 0, -3, -6, -9, -12],
 	"sniper": [-10, -10, -5, 0, 3, 6, 9, 12, 12, 12, 12, 10, 8, 6, 4],
 	"pistol": [30, 30, 22, 15, 8, 0, -8, -16, -24],
-	"blade": [10, 10, 0],
 }
-const CRIT_BASE := {"rifle": 0, "sniper": 10, "pistol": 0, "blade": 10}
+const CRIT_BASE := {"rifle": 0, "sniper": 10, "pistol": 0}
 const COVER_HALF := 20
 const COVER_FULL := 40
 const FLANK_CRIT := 40
@@ -1325,7 +1315,7 @@ func cone_for(u: Dictionary, dir: float) -> Dictionary:
 
 ## Can he go on overwatch? (Lightsabers can't.)
 func can_overwatch(u: Dictionary) -> bool:
-	return u.hp > 0 and int(u.ap) > 0 and String(u.get("weapon", "rifle")) != "blade"
+	return u.hp > 0 and int(u.ap) > 0
 
 
 ## Sets his cone and ends his turn.
@@ -1416,11 +1406,9 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 	# Fired from the aim view: the camera stays on it, and a kill gets its shot.
 	var more := 0.0
 	if not reaction and u.side == Game.REPUBLIC:
-		more = view.aim.fired(u, target, target.hp <= 0, 0.18 if u.get("melee", false) else view.shot_lands(u, target, delay))
+		more = view.aim.fired(u, target, target.hp <= 0, view.shot_lands(u, target, delay))
 	if target.hp <= 0:
 		_droid_panic(target, more + delay + 1.5)
-	if u.get("melee", false):
-		return more + view.slash(u, target, hit, dmg, target.hp <= 0, delay)
 	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay)
 
 
@@ -1785,7 +1773,7 @@ func util_state(u: Dictionary) -> Dictionary:
 		return {"ok": false, "why": "Already sprinted this turn."}
 	if id == "medkit" and util_targets(u).is_empty():
 		return {"ok": false, "why": "Nobody next to him is hurt."}
-	if id in ["mark", "pistol", "stun", "force", "rally"] and util_targets(u).is_empty():
+	if id in ["mark", "pistol", "stun", "rally"] and util_targets(u).is_empty():
 		return {"ok": false, "why": "Nobody in reach." if id != "rally" else "No clone he can see needs another action."}
 	return {"ok": true, "why": ""}
 
@@ -1883,19 +1871,6 @@ func use_util(u: Dictionary, what = null) -> float:
 				_log_msg("%s's stun round misses %s. (%d%%)" % [who, what.t.name, sh.hit])
 			if animate and view:
 				t = view.shoot(u, what, int(what.get("stunned", 0)) > 0, 0, false, false, 0.0, true)
-		"force":
-			what.hp -= int(info.dmg)
-			what.stunned = 1
-			what.ow = {}
-			_log_msg("[color=#8fd0ff]%s hurls %s across the ground with the Force: %d damage, and it's down for a turn.[/color]" % [who, what.t.name, int(info.dmg)])
-			if what.hp <= 0:
-				u.kills = int(u.get("kills", 0)) + 1
-			if animate and view:
-				view.face_cell(u, what.cell)
-				view.call_out(what, "-%d" % int(info.dmg))
-				if what.hp <= 0:
-					view.die(what)
-			t = 0.6 if animate else 0.0
 		"shield":
 			u.shield = true
 			_log_msg("%s plants his riot shield: full cover from every side until his next turn." % who)

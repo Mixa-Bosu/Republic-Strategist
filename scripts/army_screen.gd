@@ -126,7 +126,7 @@ func _all_troopers() -> Array:
 		for sq in a.squads:
 			for t in sq.troopers:
 				if t.get("hero", false):
-					continue   # the Armoury is for clones: you and the Jedi stay out
+					continue   # the Armoury is for clones: you stay out
 				out.append({"t": t, "squad": sq.name, "army": a.name})
 	out.sort_custom(func(x, y):
 		var rx := Game.rank_order(x.t.rank)

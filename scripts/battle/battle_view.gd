@@ -1666,39 +1666,6 @@ func _rest(u: Dictionary) -> void:
 		v.rig.state = TrooperRig.IDLE
 
 
-## Lightsaber attack: dash in, swing, step back.
-func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, delay := 0.0) -> float:
-	if delay > 0.0:
-		var tw0 := _tw()
-		tw0.tween_interval(delay)
-		tw0.tween_callback(func(): slash(u, target, hit, dmg, killed))
-		return 0.9
-	var v: Dictionary = _units[u.t.uid]
-	var tv: Dictionary = _units[target.t.uid]
-	var home: Vector3 = v.node.position
-	var f := fighter(u)
-	var reach := 0.18
-	if f != null:
-		reach = f.lunge(tv.node.position, ["melee/swing", "melee/chop", "melee/backhand"].pick_random())
-	else:
-		face(u, target.cell)
-		v.rig.state = TrooperRig.AIM
-	grunt(u, "heave")
-	var tw := _tw()
-	tw.tween_interval(reach)
-	tw.tween_callback(func():
-		if hit:
-			fx.sparks(hit_place(target), (home - tv.node.position).normalized(), 14, Color("bfe4ff"))
-		_float_text(tv.node.position + Vector3(0, 2.0, 0), "-%d" % dmg if hit else "Blocked", Color("ff8080") if hit else Color("dde6f2"))
-		if killed:
-			die(target, (tv.node.position - home).normalized() * 2.6 + Vector3(0, 0.8, 0))
-		elif hit:
-			grunt(target, "hurt"))
-	tw.tween_interval(0.45)
-	tw.tween_callback(func(): _rest(u))
-	return reach + 1.0
-
-
 ## A medkit: he goes down beside the man (or sees to himself), a hand on the
 ## wound. Returns how long it takes.
 func heal(target: Dictionary, u := {}) -> float:
