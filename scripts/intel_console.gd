@@ -9,7 +9,7 @@ const MONO_PATH := "res://assets/fonts/ShareTechMono.ttf"
 const HEIGHT := 150.0
 
 ## Colours by what the line is about.
-const BAD := ["massing", "launch", "counter", "ambush", "lost", "space_lost", "spotted", "battle", "hostile", "broke", "admiral_fled", "orbital_lost", "relief", "relief_lost", "hunker_call", "prize_failed", "prize_lost"]
+const BAD := ["massing", "launch", "counter", "ambush", "lost", "space_lost", "spotted", "runaway", "battle", "hostile", "broke", "admiral_fled", "orbital_lost", "relief", "relief_lost", "hunker_call", "prize_failed", "prize_lost"]
 const GOOD := ["captured", "captured_core", "space_won", "space_held", "freed", "general", "scouted", "new_ship", "ship_rep", "delivered", "built", "healed", "fighters", "intel_bought",
 	"ship_award", "admiral_down", "admiral_taken", "wing_rank", "wing_callsign", "ship_repaired", "research_done", "schematic_found", "prisoner_intel", "prisoner_ransom", "orbital_ready", "prize_adrift", "prize_taken", "prize_stripped", "kamino_online", "kamino_ready", "kamino_aboard", "officer_post"]
 const C_TIME := "4f6a8a"

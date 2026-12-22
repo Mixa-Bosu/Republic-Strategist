@@ -12,6 +12,8 @@ extends RefCounted
 ##                   men in auto-resolve); pull(u) and taste(u, c) steer the rest
 ##   result()        who has won, or "" while it goes on
 ##   goal_state()    what the goal pane shows
+## A mission with several detachments (operation.gd) is a row of these, one
+## for each detachment, and `edge` is what the last one did to this one.
 ## Aboard ships, in the tutorial, against boarders and in the relief of the
 ## 496th there is no mission: battle.mission is null and nothing here runs.
 ## A fight beside another regiment (beside.gd) is one of these with words of
@@ -56,6 +58,24 @@ const KINDS := {
 		"cols": 21, "rows": 12, "sites": [{"x": [0.3, 0.65]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "right", "guard": "zone",
 		"brief": "Walk the scientist across to the gunship. No weapon, and the droids know it.",
 		"won": "The scientist is aboard. Let's go!", "lost": "We've lost the scientist. Fall back.", "pay": {"credits": 80, "supplies": 20}},
+	# The jobs of a mission with several detachments (operation.gd). They never
+	# come up by themselves.
+	"slice": {"title": "Gate breach", "on": [], "odds": 0, "guards": true, "quiet": true,
+		"cols": 20, "rows": 12, "sites": [{"x": [0.3, 0.78], "plans": ["guard_post", "depot", "signal_station"]}],
+		"hills": 2, "posts": 4, "wall": "gate", "guard": "gate",
+		"brief": "Objective: slice gate lock before the alarm",
+		"won": "Gate open", "lost": "Gate sealed", "pay": {}},
+	"secure": {"title": "Base assault", "on": [], "odds": 0, "guards": true,
+		"cols": 22, "rows": 14, "sites": [{"x": [0.62, 1.0], "plans": ["command_post"]}, {"x": [0.25, 0.7], "plans": ["barracks", "signal_station", "relay_L"]},
+			{"x": [0.25, 0.95], "plans": ["depot", "guard_post", "holding_block"]}],
+		"hills": 0, "posts": 4, "wall": "north", "guard": "sites",
+		"brief": "Objective: capture all 3 buildings",
+		"won": "Base captured", "lost": "Base assault failed", "pay": {"credits": 60, "supplies": 30}},
+	"docks": {"title": "Dock capture", "on": [], "odds": 0, "guards": true,
+		"cols": 20, "rows": 14, "sites": [{"x": [0.25, 0.7], "plans": ["guard_post", "depot", "signal_station", "relay_L"]}],
+		"hills": 2, "posts": 4, "zone": "docks", "guard": "zone",
+		"brief": "Objective: eliminate commander before lift-off",
+		"won": "Commander eliminated", "lost": "Commander escaped", "pay": {"credits": 60}},
 }
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
@@ -71,6 +91,13 @@ const BLAST_DMG := 4
 const RELAY_HP := 28
 const VIP_HP := 9
 const LOUD_BY := 5            # the round their alarm goes off by itself
+const LOCK := 4               # what the gate's lock takes: one for an action, a Signaller does two
+const ALERT := 3              # rounds they can have you in sight before the alarm goes
+const SHUT := 5               # rounds after the alarm until the gate is locked down for good
+const QUICK := 8              # a base taken in this many rounds is taken before anyone gets away
+const HEAD := 4               # the round their commander comes out of the base, unless the last job changes it
+const ENGINES := 2            # rounds he needs on the pad, with none of ours there, to lift off
+const CHIEF_HP := 14
 const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Soren Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ivo Doran"]
 
 static var force := ""       # the dev menu and tests: always this kind (test battles only)
@@ -90,6 +117,13 @@ var boss := {}
 var held := 0
 var slip := 0
 var loud := false
+var edge := {}               # what the job before this one did to it (Operation.edge): {known, rush, alert, head, escort, chief}
+var gate := {}               # the base's gate: {cell, i (its door), cut}
+var alert := 0               # rounds they have had you in sight (slice)
+var shut_at := 0             # the round the gate is locked down for good (0 = it isn't)
+var rooms: Array = []        # the base's buildings: [{rect, name, cells, ours}]
+var engines := 0             # rounds the commander has had the pad to himself
+var away := false            # he got away
 var waves: Array = []        # [{at (round), n, side}]
 var waiting: Array = []      # real droids that didn't fit on the field: they come first
 var strength := 8            # how many droids the world has here
@@ -216,7 +250,7 @@ func first(n: int) -> int:
 	match kind:
 		"hold":
 			return clampi(ceili(n * 0.5), mini(n, 2), top - 2)
-		"clear", "general":
+		"clear", "general", "secure":
 			return mini(n, top + 2)
 	return mini(n, top)
 
@@ -263,6 +297,30 @@ func set_up() -> void:
 					boss.max_hp = boss.hp
 			if not boss.is_empty():
 				boss.home = boss.cell
+		"slice":
+			gate = {"cell": map.gate, "i": b._doors.get(map.gate, -1), "cut": 0}
+			alert = int(edge.get("alert", 0))
+		"secure":
+			for s in map.sites:
+				rooms.append({"rect": s.rect, "name": String(ROOMS.get(s.name, "Building")), "ours": false,
+					"cells": (s.cells as Dictionary).keys().filter(func(c): return s.cells[c] != "#" and s.cells[c] != "T")})
+			if known != "":
+				_send_for_more(2)
+	# What the job before this one left them (see Operation): more of them on
+	# the way in from the first round.
+	if int(edge.get("rush", 0)) > 0:
+		waves.append({"at": 1, "n": int(edge.rush), "side": ["top", "bottom", "right"][randi() % 3]})
+
+
+const ROOMS := {"command_post": "Command post", "barracks": "Barracks", "signal_station": "Signal station", "relay_L": "Relay station",
+	"depot": "Depot", "guard_post": "Guard post", "holding_block": "Cell block", "strongroom": "Strongroom"}
+
+
+## Two more groups, the first in `soon` rounds.
+func _send_for_more(soon: int) -> void:
+	var w := clampi(roundi(strength / 4.0), 1, 3)
+	for k in [soon, soon + 2]:
+		waves.append({"at": int(b.round_no) + k, "n": w, "side": ["right", "bottom"][randi() % 2]})
 
 
 func _add_scientist() -> void:
@@ -313,6 +371,12 @@ func alarm(why := "") -> void:
 				waves.append({"at": now + k, "n": w, "side": ["top", "bottom"][randi() % 2]})
 		"general":
 			waves.append({"at": now + 2, "n": w, "side": "right"})
+		"secure":
+			_send_for_more(2)
+		"slice":
+			shut_at = now + SHUT
+			for k in [1, 3]:
+				waves.append({"at": now + k, "n": w, "side": ["top", "bottom"][randi() % 2]})
 	for u in b.alive(CIS):
 		u.awake = true
 		u.idle = false
@@ -423,6 +487,14 @@ func new_round() -> float:
 
 ## The droids have all moved: who holds the zone, and who walks in now.
 func droids_done() -> float:
+	var shown := 0.0
+	match kind:
+		"slice":
+			_watch_gate()
+		"secure":
+			_watch_rooms()
+		"docks":
+			shown = _watch_pad()
 	if kind == "hold":
 		var theirs: int = b.fighters(CIS).filter(func(u): return zone.has_point(u.cell)).size()
 		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
@@ -443,7 +515,131 @@ func droids_done() -> float:
 				break
 	if not w.is_empty() and over == "":
 		t = _arrive(w)
-	return t
+	return maxf(t, shown)
+
+
+## Any droid that has seen you and is still standing calls it in, and three
+## rounds of that is an alarm. After it the gate is locked down for good.
+func _watch_gate() -> void:
+	if loud:
+		if int(b.round_no) >= shut_at:
+			over = CIS
+		return
+	# (Awake is not enough: one of them has to have had a man in sight this round.)
+	var up: Array = b.fighters(CIS).filter(func(u): return u.get("awake", true))
+	if up.is_empty() or b.sight != null and not b.sight.known.values().any(func(k): return int(k.round) == int(b.round_no)):
+		return
+	alert += 1
+	if alert >= ALERT:
+		alarm("Alarm raised.")
+	else:
+		b._log_msg("[color=#ff8a6a]Alarm: %d/%d[/color] (%s)" % [alert, ALERT, up[0].t.name])
+
+
+## A building is ours once the droids' turn is over with a man of ours in it
+## and none of theirs. It stays ours.
+func _watch_rooms() -> void:
+	if not loud and known == "" and b.fighters(CIS).any(func(u): return u.get("awake", true)):
+		alarm("Alarm raised.")
+	for r in rooms:
+		if r.ours:
+			continue
+		var there := func(side: String) -> bool: return b.fighters(side).any(func(u): return r.cells.has(u.cell))
+		if there.call(REP) and not there.call(CIS):
+			r.ours = true
+			b._log_msg("[color=#7dff9a]%s captured[/color]" % r.name)
+	if rooms.all(func(r): return r.ours):
+		over = REP
+
+
+## The commander: when he comes, and whether he gets off.
+func _watch_pad() -> float:
+	if boss.is_empty():
+		# With nobody left to wait for he comes at once.
+		if int(b.round_no) >= int(edge.get("head", HEAD)) or b.fighters(CIS).is_empty():
+			return _chief_comes()
+		return 0.0
+	if int(boss.hp) <= 0 or not zone.has_point(boss.cell):
+		return 0.0
+	if b.fighters(REP).any(func(u): return zone.has_point(u.cell)):
+		b._log_msg("[color=#ffd166]Lift-off blocked: pad occupied[/color]")
+		return 0.0
+	engines += 1
+	if engines < ENGINES:
+		b._log_msg("[color=#ff6060]%s at the shuttle. Lift-off: next round[/color]" % boss.t.name)
+		return b.view.goals.shuttle_warm() if b.animate and b.view else 0.0
+	over = CIS
+	away = true
+	b._log_msg("[color=#ff6060]%s escaped[/color]" % boss.t.name)
+	return b.view.goals.shuttle_off(boss) if b.animate and b.view else 0.0
+
+
+## Out of the base he comes, from the side that is furthest from his shuttle.
+func _chief_comes() -> float:
+	var t: Dictionary = edge.get("chief", {})
+	if t.is_empty():
+		t = {"name": "Tactical Droid TX-41", "rank": "lieutenant", "role": "", "droid": true, "boss": true}
+	var best := ""
+	var far := -1.0
+	for side in ["top", "bottom"]:
+		var open := _open_edge(side)
+		if open.size() < 2:
+			continue
+		for c in open:
+			var d := Vector2(c).distance_to(Vector2(zone.get_center()))
+			if d > far:
+				far = d
+				best = side
+	if best == "":
+		best = way_in("right", 2)
+	if best == "":
+		return 0.0
+	var out: Vector2i = OUT[best]
+	var open := _open_edge(best)
+	open.sort_custom(func(p, q): return Vector2(p).distance_squared_to(Vector2(zone.get_center())) > Vector2(q).distance_squared_to(Vector2(zone.get_center())))
+	var shown := 0.0
+	for i in mini(open.size(), 1 + int(edge.get("escort", 2))):
+		var p := {"t": t, "army": -1}
+		if i > 0:
+			p = _recruit()
+		elif not t.has("uid"):
+			t.uid = -6003
+		var u: Dictionary = b._make_unit(p.t, int(p.army), CIS, open[i])
+		u.awake = true
+		u.idle = false
+		if i == 0:
+			u.hp = CHIEF_HP + 2 * int(t.get("fled", 0))      # (each time he gets away he comes back tougher)
+			u.max_hp = u.hp
+			u.label = "★"
+			u.shown = 9999        # (the gunship has him on its scanner)
+			boss = u
+		else:
+			_came += 1
+		b.units.append(u)
+		if b.animate and b.view:
+			shown = maxf(shown, b.view.arrive(u, open[i] + out * 2, i * 0.35))
+	b._log_msg("[color=#ff8a6a]%s spotted, heading for the shuttle[/color]" % t.name)
+	return shown
+
+
+const OUT := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP, "bottom": Vector2i.DOWN}
+
+
+## Went as it should? A job of an operation that is won "clean" gives the next
+## team a better start (Operation).
+func clean(winner: String) -> bool:
+	if winner != REP:
+		return false
+	match kind:
+		"slice":
+			return not loud
+		"secure":
+			return int(b.round_no) <= QUICK
+		"cannon", "rescue":
+			return int(b.round_no) <= QUICK + 1
+		"hold":
+			return slip == 0
+	return b.fighters(REP).size() * 2 > b.units.filter(func(u): return u.side == REP).size()
 
 
 ## A charge goes off: the cannon is a wreck, and anyone near it is hit.
@@ -484,7 +680,8 @@ func result() -> String:
 		return CIS
 	if not boss.is_empty() and int(boss.hp) <= 0:
 		return REP
-	if b.fighters(CIS).is_empty() and not more_coming():
+	if b.fighters(CIS).is_empty() and not more_coming() and (kind != "docks" or not boss.is_empty()):
+		# (With nobody left to stop them, somebody just walks up to the gate.)
 		return REP
 	return ""
 
@@ -519,6 +716,12 @@ func options(u: Dictionary) -> Array:
 			if d.vault and String(d.state) == "locked" and b._cheb(u.cell, d.cell) <= 1:
 				out.append({"kind": "mission", "i": i, "act": "breach", "label": "Blow the cell door", "cost": 1, "ok": true, "cell": d.cell,
 					"desc": "Anyone can do it, but it's loud: every droid wakes up. A Signaller can slice it quietly."})
+	if not gate.is_empty() and over == "" and b._cheb(u.cell, gate.cell) <= (BattlePerks.REMOTE if b._perk(u, "sig_remote") else 1):
+		var by := 2 if u.get("slicer", false) else 1
+		out.append({"kind": "mission", "i": gate.i, "act": "cut", "label": "Slice gate lock (%d/%d)" % [gate.cut, LOCK], "cost": 1, "ok": true, "cell": gate.cell,
+			"desc": "Noise: none\nProgress: +%d per action%s" % [by, "" if by == 2 else " (Signaller: +2)"]})
+		out.append({"kind": "mission", "i": gate.i, "act": "blow", "label": "Blow gate", "cost": 1, "ok": b._cheb(u.cell, gate.cell) <= 1, "cell": gate.cell,
+			"desc": "Gate: opens now%s" % ("" if loud else "\nNoise: raises the alarm"), "why": "Range: 1 tile"})
 	return out
 
 
@@ -544,6 +747,22 @@ func use(u: Dictionary, opt: Dictionary) -> float:
 			if b.animate and b.view:
 				b.view.breach(opt.i, u)
 			alarm("They heard that!")
+		"cut":
+			gate.cut = int(gate.cut) + (2 if u.get("slicer", false) else 1)
+			if int(gate.cut) < LOCK:
+				b._log_msg("%s slices the gate lock: %d/%d" % [u.t.name, gate.cut, LOCK])
+			else:
+				b.doors[gate.i].state = "open"
+				b._log_msg("[color=#7dff9a]%s slices the gate lock. Gate open.[/color]" % u.t.name)
+				over = REP
+		"blow":
+			b.doors[gate.i].state = "open"
+			b.doors[gate.i].blown = true
+			b._log_msg("[color=#7dff9a]%s blows the gate.[/color]" % u.t.name)
+			if b.animate and b.view:
+				b.view.breach(gate.i, u)
+			alarm("Alarm raised.")
+			over = REP
 	return 0.3 if b.animate else 0.0
 
 
@@ -563,7 +782,34 @@ func act(u: Dictionary) -> float:
 			return await _gun_act(u)
 		"rescue":
 			return await _cell_act(u)
+		"slice":
+			return await _gate_act(u)
 	return -1.0
+
+
+## Whoever can get to the gate works on it, with everything he has left. Once
+## the alarm has gone there is nothing to be quiet for.
+func _gate_act(u: Dictionary) -> float:
+	var steps: Dictionary = b.reachable(u, int(u.move))
+	steps[u.cell] = 0
+	var best := Vector2i(-1, -1)
+	for c in steps:
+		if b._cheb(c, gate.cell) <= 1 and (best.x < 0 or int(steps[c]) < int(steps[best])):
+			best = c
+	if best.x < 0 or int(u.ap) < (1 if best == u.cell else 2):
+		return -1.0
+	if best != u.cell:
+		var t: float = b.move_unit(u, best)
+		await b.pause(t)
+		if u.hp <= 0:
+			return 0.0
+	while int(u.ap) > 0 and over == "":
+		var act := "blow" if loud else "cut"
+		var pick: Array = options(u).filter(func(o): return o.act == act and o.ok)
+		if pick.is_empty():
+			break
+		await b.pause(b.interact(u, pick[0]))
+	return 0.0
 
 
 func is_vip(u: Dictionary) -> bool:
@@ -762,6 +1008,24 @@ func pull(u: Dictionary) -> Array:
 		"general":
 			if ours and not boss.is_empty():
 				return [boss_place()]
+		"slice":
+			if ours:
+				return _round(Rect2i(gate.cell, Vector2i.ONE))
+		"secure":
+			if ours:
+				var in_one: Array = rooms.filter(func(r): return not r.ours and r.cells.has(u.cell))
+				if not in_one.is_empty():
+					return in_one[0].cells
+				var out := []
+				for r in rooms:
+					if not r.ours:
+						out.append_array(r.cells.filter(func(c): return b.passable(c)))
+				return out
+		"docks":
+			if is_same(u, boss):
+				return FieldMap._cells(zone)
+			if ours:
+				return [boss.cell] if not boss.is_empty() else FieldMap._cells(zone)
 		"relay":
 			return _round(Rect2i(relay.cell, Vector2i.ONE).grow(1)) if ours else _round(Rect2i(relay.cell, Vector2i.ONE))
 		"escort":
@@ -795,6 +1059,18 @@ func taste(u: Dictionary, c: Vector2i) -> float:
 			# He stays by his post.
 			if is_same(u, boss):
 				return -6.0 * maxf(0.0, Vector2(c).distance_to(Vector2(u.home)) - 2.0)
+		"docks":
+			# He wants his shuttle, whatever is shot at him on the way.
+			if is_same(u, boss):
+				return 60.0 if zone.has_point(c) else -7.0 * Vector2(c).distance_to(Vector2(zone.get_center()))
+			return 8.0 if u.side == REP and zone.has_point(c) else 0.0
+		"secure":
+			if u.side == REP and rooms.any(func(r): return not r.ours and r.cells.has(c)):
+				return 14.0
+		"slice":
+			# Out of their sight, as long as they don't know.
+			if u.side == REP and not loud and alert == 0:
+				return -10.0 * b.alive(CIS).filter(func(d): return b.in_sight(d) and not d.get("awake", true) and b.notices(d, u, c)).size()
 		"cannon":
 			if u.side == REP:
 				for g in guns:
@@ -849,6 +1125,26 @@ func goal_state() -> Dictionary:
 			lines.append(_line("Destroy the droids", _start_foes + _came - b.fighters(CIS).size(), _start_foes + _came + _pending()))
 		"escort":
 			lines.append({"text": "Get %s to the gunship" % (vip.t.name if not vip.is_empty() else "the scientist"), "done": over == REP, "now": 0, "of": 0})
+		"slice":
+			lines.append(_line("Slice gate lock", LOCK if over == REP else int(gate.cut), LOCK))
+			if loud:
+				left = maxi(0, shut_at - int(b.round_no) + 1)
+				warn = "Gate lockdown: %d round%s" % [left, "" if left == 1 else "s"]
+			elif alert > 0:
+				warn = "Alarm: %d/%d" % [alert, ALERT]
+		"secure":
+			for r in rooms:
+				lines.append({"text": "Capture %s" % String(r.name).to_lower(), "done": r.ours, "now": 0, "of": 0})
+		"docks":
+			if boss.is_empty():
+				lines.append({"text": "Reach landing pad", "done": b.fighters(REP).any(func(u): return zone.has_point(u.cell)), "now": 0, "of": 0})
+				lines.append({"text": "Eliminate %s" % _short(edge.get("chief", {}).get("name", "commander")), "done": false, "now": 0, "of": 0})
+				if known == "" or int(b.round_no) > 1:
+					warn = "Commander arrives: round %d" % maxi(int(b.round_no), int(edge.get("head", HEAD)))
+			else:
+				lines.append({"text": "Eliminate %s" % _short(boss.t.name), "done": int(boss.hp) <= 0, "now": 0, "of": 0})
+				if zone.has_point(boss.cell) and int(boss.hp) > 0:
+					warn = "Lift-off: end of this turn" if engines == ENGINES - 1 else "Commander on landing pad"
 	if warn == "" and known != "" and int(b.round_no) == 1:
 		warn = "They know we're here"
 	if b.radio.on_air():
@@ -857,6 +1153,10 @@ func goal_state() -> Dictionary:
 	if warn == "" and waves.any(func(w): return int(w.n) > 0 and int(w.at) <= int(b.round_no)):
 		warn = "More droids at the end of this turn"
 	return {"title": String(info.title), "lines": lines, "rounds_left": left, "warn": warn}
+
+
+static func _short(name: String) -> String:
+	return name.replace("Tactical droid ", "").replace("Tactical Droid ", "")
 
 
 func _line(text: String, now: int, of: int) -> Dictionary:
@@ -885,6 +1185,15 @@ func marks() -> Array:
 		"general":
 			if not boss.is_empty() and boss.hp > 0:
 				out.append({"kind": "spot", "cell": boss_place(), "col": "gold", "text": ""})
+		"slice":
+			out.append({"kind": "spot", "cell": gate.cell, "col": "red" if loud else "gold", "text": "Gate"})
+		"secure":
+			for r in rooms:
+				out.append({"kind": "spot", "cell": (r.rect as Rect2i).get_center(), "col": "blue" if r.ours else "gold", "text": String(r.name), "up": 0.8})
+		"docks":
+			out.append({"kind": "zone", "rect": zone, "col": "red" if engines > 0 else "blue", "text": "Landing pad"})
+			if not boss.is_empty() and boss.hp > 0:
+				out.append({"kind": "spot", "cell": boss.cell, "col": "gold", "text": ""})
 	if b.radio.on_air():
 		out.append({"kind": "spot", "cell": b.radio.who.cell, "col": "red", "text": "", "up": 1.5})
 	for w in waves:

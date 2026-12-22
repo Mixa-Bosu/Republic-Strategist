@@ -31,7 +31,16 @@ func build(v: Node3D, m: Mission) -> void:
 	mission = m
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
-	if (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
+	if not m.map.wall.is_empty():
+		_wall_goes_on(m.map.wall.cells)
+	for r in m.map.plates:
+		if m.kind == "docks":
+			_pad(r)
+		else:
+			_slab(r, 0.015)
+	if m.kind == "docks":
+		_shuttle_at(m.map.landmark)
+	elif (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
 		_wreck_at(m.map.landmark, String(m.info.landmark))
 
 
@@ -54,6 +63,144 @@ func _wreck_at(r: Rect2i, what: String) -> void:
 	add_child(_landmark)
 	view.scar(_landmark.position, 3.6, "scorch")
 	view.fx.smoke_over(_landmark, d.smoke)
+
+
+## The base's own wall doesn't stop where the field does: it runs on into the
+## country at both ends.
+const WALL_ON := 9            # tiles
+
+func _wall_goes_on(cells: Dictionary) -> void:
+	var r := Rect2i(0, 0, mission.map.cols, mission.map.rows)
+	var more := {}
+	for c in cells:
+		if String(cells[c]) != "#":
+			continue
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			# (Only where the wall runs straight at the edge.)
+			if r.has_point(c + d) or String(cells.get(c - d, "")) != "#" and String(cells.get(c - d, "")) != "X":
+				continue
+			if d.y != 0 and mission.kind == "slice" and c.x != mission.map.gate.x:
+				continue
+			for k in WALL_ON + 1:
+				more[c + d * k] = "#"
+	if more.is_empty():
+		return
+	var far := Node3D.new()
+	add_child(far)
+	CompoundKit.build(view, far, view._world, more, [])
+
+
+## Plated ground, its top `up` over the field.
+func _slab(r: Rect2i, up: float) -> void:
+	var slab := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(r.size.x * BattleView.CELL, 0.12, r.size.y * BattleView.CELL)
+	slab.mesh = box
+	slab.material_override = CompoundKit.mat(view._world, "floor")
+	slab.position = Vector3(_mid(r).x, view.cell_pos(r.get_center()).y + up - 0.06, _mid(r).z)
+	add_child(slab)
+
+
+# ================================================================ the docks
+
+## The landing pad: plated ground with a lit edge, under the shuttle and in
+## front of its ramp.
+func _pad(r: Rect2i) -> void:
+	var size := Vector2(r.size) * BattleView.CELL
+	var at: Vector3 = _mid(r)
+	at.y = view.cell_pos(r.get_center()).y
+	_slab(r, 0.03)
+	var edge := Color("ffc04a")
+	for s in [-1.0, 1.0]:
+		for way in [Vector3(size.x - 0.5, 0.012, 0.09), Vector3(0.09, 0.012, size.y - 0.5)]:
+			var line := MeshInstance3D.new()
+			var strip := BoxMesh.new()
+			strip.size = way
+			line.mesh = strip
+			line.material_override = CineLaat.glow_mat(edge, 0.55)
+			line.position = at + Vector3(0 if way.x > way.z else s * (size.x * 0.5 - 0.25), 0.034, s * (size.y * 0.5 - 0.25) if way.x > way.z else 0)
+			add_child(line)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var lamp := MeshInstance3D.new()
+			var post := CylinderMesh.new()
+			post.top_radius = 0.07
+			post.bottom_radius = 0.1
+			post.height = 0.34
+			post.radial_segments = 10
+			lamp.mesh = post
+			lamp.material_override = CineLaat.glow_mat(edge, 1.4)
+			lamp.position = at + Vector3(x * (size.x * 0.5 - 0.1), 0.2, z * (size.y * 0.5 - 0.1))
+			add_child(lamp)
+
+
+const SHUTTLE_LONG := 8.6     # metres, nose to tail
+const SHUTTLE_PAINT := Color(0.74, 0.6, 0.46)      # (a hull of theirs: the colour of their droids)
+var _shuttle: Node3D
+var _engine: OmniLight3D
+
+## Their commander's shuttle on its pad, nose up the field. It stands still
+## until he is aboard.
+func _shuttle_at(r: Rect2i) -> void:
+	_landmark = Node3D.new()
+	_landmark.position = _mid(r)
+	add_child(_landmark)
+	_shuttle = Node3D.new()
+	_landmark.add_child(_shuttle)
+	var m := Models.load_model(["res://assets/models/ministry_shuttle.glb"])
+	if m != null:
+		var box := Models.bounds(m, Transform3D.IDENTITY)
+		var k := SHUTTLE_LONG / maxf(box.size.x, box.size.z)
+		m.scale = Vector3.ONE * k
+		m.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z) * k
+		EnvProps.tint(m, SHUTTLE_PAINT)
+		var turn := Node3D.new()
+		turn.rotation.y = 0.0 if box.size.z >= box.size.x else PI / 2
+		turn.add_child(m)
+		_shuttle.add_child(turn)
+	_engine = OmniLight3D.new()
+	_engine.light_color = Color(0.55, 0.8, 1.0)
+	_engine.omni_range = 9.0
+	_engine.light_energy = 0.0
+	_engine.position = Vector3(0, 1.4, SHUTTLE_LONG * 0.5)
+	_shuttle.add_child(_engine)
+
+
+## He is aboard: the engines come up and blow the dust off the pad.
+func shuttle_warm() -> float:
+	if _shuttle == null:
+		return 0.0
+	view.look_at_place(_landmark.position, 21.0, 34.0)
+	_engine.create_tween().tween_property(_engine, "light_energy", 3.0, 1.2)
+	Sfx.play_at("laat_pass", _landmark, -6.0, 0.05, 0.8)
+	_dust_ring(8, 0.2)
+	return 2.2
+
+
+## Gone: up, round and away over the edge of the field, with him aboard.
+func shuttle_off(u: Dictionary) -> float:
+	if _shuttle == null:
+		return 0.0
+	_home = true
+	view.look_at_place(_landmark.position, 23.0, 26.0)
+	if view._units.has(u.t.get("uid", 0)):
+		(view._units[u.t.uid].node as Node3D).visible = false
+	_engine.light_energy = 4.0
+	Sfx.play("laat_pass", -3.0)
+	_dust_ring(12, 0.16)
+	var tw := _shuttle.create_tween()
+	tw.tween_property(_shuttle, "position", Vector3(0, 4.5, 0), 1.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(_shuttle, "rotation", Vector3(deg_to_rad(-6.0), -0.5, deg_to_rad(8.0)), 1.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_shuttle, "position", Vector3(34.0, 30.0, -46.0), 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(_shuttle.hide)
+	return 3.9
+
+
+func _dust_ring(n: int, every: float) -> void:
+	for k in n:
+		view.after(0.2 + k * every, func():
+			var a := randf() * TAU
+			view.fx.puff(_landmark.position + Vector3(cos(a) * 2.8, 0.15, sin(a) * 4.4), 3, Color(view.fx.dust.lightened(0.15), 0.45), 1.6, 0.6, 1.3))
 
 
 ## The middle of a rect of tiles, on the ground.

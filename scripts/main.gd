@@ -49,6 +49,7 @@ var threats: ThreatCall      # a droid admiral's threat before a space battle (v
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
 var report: BattleReport      # the short report after a fight
 var promotion: PromotionView  # and whoever moved up a rank in it
+var plan: OpPlan              # who does which job in a mission with several detachments
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
 var _landing_pick: OptionButton
@@ -60,6 +61,7 @@ var _continue_btn: Button
 var _load_btn: Button
 var _prompt: PanelContainer
 var _prompt_text: Label
+var _prompt_plan: Button     # back to the plan, where there is one
 var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
@@ -94,7 +96,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, plan, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -244,6 +246,12 @@ func _ready() -> void:
 	_ui.add_child(report)
 	promotion = PromotionView.new()
 	_ui.add_child(promotion)
+	plan = OpPlan.new()
+	_ui.add_child(plan)
+	plan.go.connect(_start_op)
+	plan.alone.connect(func():
+		_next_battle_text(plan.pid)
+		_prompt.show())
 	Game.space_ended.connect(func(k: String):
 		if not (space_view.is_open() and space_view.key == k):
 			_reports.append(Game.space_results[k].report)
@@ -541,9 +549,10 @@ func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
 	for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, threats, prizes, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
+	Operation.live = {}
 	if muster != null and muster.visible:
 		muster.close()
 	Muster.prize = {}
@@ -590,7 +599,7 @@ func _fight_blocked() -> bool:
 		return false
 	if _title.visible or vn.visible or battle.visible or space_view.is_open():
 		return true
-	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, dev_menu]:
+	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, plan, dev_menu]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return true
 	if _warm != null and _warm.busy:
@@ -685,7 +694,7 @@ func _on_contact(pids: Array) -> void:
 	for pid in pids:
 		if not _battle_queue.has(pid):
 			_battle_queue.append(pid)
-	if not _prompt.visible and not battle.visible:
+	if not _prompt.visible and not battle.visible and not plan.visible and Operation.live.is_empty():
 		_next_battle()
 
 
@@ -704,8 +713,20 @@ func _next_battle() -> void:
 		return
 	var pid: String = _battle_queue.pop_front()
 	_prompt.set_meta("planet", pid)
+	# A mission with several detachments, if you have them here (v0.109).
+	if _op_here(pid):
+		plan.open(pid, Operation.offer(pid))
+		return
 	_next_battle_text(pid)
 	_prompt.show()
+
+
+## Can they fight pid as a mission with several detachments?
+func _op_here(pid: String) -> bool:
+	if Operation.offer(pid) == "":
+		return false
+	var all := Operation.teams(pid)
+	return all.size() >= 2 and Operation.most(all) >= 2
 
 
 func _next_battle_text(pid: String) -> void:
@@ -735,6 +756,10 @@ func _next_battle_text(pid: String) -> void:
 	var title := String(job.title)
 	_prompt_text.text = "%s at %s: %s\n%s\n%d troopers on the field vs %d %s.%s" % ["Landing" if GS.hostile(Game.planets[pid].owner) else "Contact", Game.planets[pid].name,
 		title.left(1).to_lower() + title.substr(1), job.brief, rep, foes, "Hutt enforcers" if hutts else "droids", "\nPlanet guns: %d" % guns if guns > 0 else ""]
+	var op := Operation.offer(pid)
+	_prompt_plan.visible = _op_here(pid)
+	if op != "" and not _prompt_plan.visible:
+		_prompt_text.text += "\n%s available: requires %s" % [Operation.OPS[op].title, "2 detachments" if Operation.teams(pid).size() < 2 else "a Sergeant or higher"]
 	# Do they know? (v0.99)
 	var known := Mission.expected(pid)
 	if known != "":
@@ -892,7 +917,85 @@ func _prize_finished(survivors: Dictionary) -> void:
 	room.refresh()
 
 
+# ---------------------------------------------------------------- several detachments (Operation)
+
+func _start_op(who: Dictionary, dice: bool) -> void:
+	var how := {"test": true, "sky": _op_sky} if plan.test else {}
+	Operation.begin(plan.pid, plan.kind, who, how)
+	if not plan.test:
+		DroidKinds.told(_droids_at(plan.pid))
+	if dice:
+		while Operation.coming() >= 0:
+			Operation.dice()
+			_men_home()
+		_op_over()
+		return
+	_next_job()
+
+
+## The next detachment goes down. After the first one the ride starts as its
+## leader shuts his commlink: he has heard how the last job went.
+func _next_job() -> void:
+	var job := Operation.next()
+	if job.is_empty():
+		_op_over()
+		return
+	if loader != null and "handover" in loader:
+		loader.set("handover", Operation.handover())
+	_drop_in(battle.party_of(job.men), String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
+
+
+## One job is over: who's hurt, and what is waiting for the next team.
+func _job_over(winner: String) -> void:
+	Operation.job_done(battle, winner)
+	_men_home()
+	room.visible = true
+	room.make_camera_current()
+	room.refresh()
+	if Operation.coming() < 0:
+		_op_over()
+		return
+	var card := Operation.between()
+	card.stop = [Operation.stop_word(), func():
+		Operation.call_off()
+		_op_over()]
+	Sfx.music("music_hub")
+	report.open(card, Operation.go_word(), _next_job)
+
+
+func _op_over() -> void:
+	var was_test: bool = Operation.live.test
+	var place := String(Operation.live.pid)
+	var card := Operation.finish()
+	room.visible = true
+	room.make_camera_current()
+	if was_test:
+		_show_report(card, func():
+			if dev_menu:
+				dev_menu.toggle())
+		return
+	_autosave_soon("After %s" % Game.place_name(place))
+	_show_report(card, _next_battle)
+
+
+## The dead and wounded of a job are settled: promotions may open or close.
+func _men_home() -> void:
+	if not Operation.live.test:
+		RankRules.home(Operation.live.jobs[Operation.live.at].report)
+
+
+var _op_sky := ""
+
+## The dev menu's test raid: made-up detachments, nothing is kept.
+func _start_op_test(pid: String, op: String, who: Array, sky: String) -> void:
+	_op_sky = sky
+	plan.open(pid, op, who, true)
+
+
 func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> void:
+	if not Operation.live.is_empty():
+		_job_over(winner)
+		return
 	if pid == "prize":
 		_prize_finished(survivors)
 		return
@@ -1186,6 +1289,7 @@ func toggle_dev_menu() -> void:
 		_ui.add_child(dev_menu)
 		dev_menu.test_requested.connect(_start_test_battle)
 		dev_menu.prize_test_requested.connect(_start_prize_test)
+		dev_menu.op_test_requested.connect(_start_op_test)
 		dev_menu.catch_up_requested.connect(func(): room.play_catch_up())
 		dev_menu.relief_requested.connect(_start_relief)
 		dev_menu.space_test_requested.connect(func(): _open_space("test"))
@@ -1202,7 +1306,10 @@ func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
 	battle.start_prize_test(size, rep, organic)
 
 
-func _on_test_finished(_winner: String) -> void:
+func _on_test_finished(winner: String) -> void:
+	if not Operation.live.is_empty():
+		_job_over(winner)
+		return
 	room.visible = true
 	room.make_camera_current()
 	var after := func():
@@ -1713,5 +1820,9 @@ func _build_prompt() -> void:
 		Game.landing_choice[pid] = m
 		_next_battle_text(pid))
 	col.add_child(_landing_pick)
+	_prompt_plan = UITheme.button("Plan raid", func():
+		_prompt.hide()
+		plan.open(_prompt.get_meta("planet"), Operation.offer(_prompt.get_meta("planet"))))
+	row.add_child(_prompt_plan)
 	row.add_child(UITheme.button("Fight it ⚔", func(): _fight(false)))
 	row.add_child(UITheme.button("Auto-resolve", func(): _fight(true)))

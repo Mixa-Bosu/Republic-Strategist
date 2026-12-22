@@ -3885,6 +3885,13 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 			_army_list.add_child(UITheme.label("◆ No ground forces", 14, UITheme.MUTED))
 		for a in ground:
 			_army_list.add_child(UITheme.label("◆ %s  ·  %d %s" % [a.name, Game.army_size(a), what], 15, col))
+		# A mission for several detachments: say so before you fly there with one.
+		var op := Operation.offer(pid)
+		if op != "":
+			var ol := UITheme.label("◆ " + String(Operation.OPS[op].panel), 14, col)
+			ol.set_meta("help", String(Operation.OPS[op].help))
+			ol.mouse_filter = Control.MOUSE_FILTER_PASS
+			_army_list.add_child(ol)
 	else:
 		_army_list.add_child(_unknown_line("Ground forces", 25))
 	if Game.knows_ships(pid):

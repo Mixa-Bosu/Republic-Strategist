@@ -30,6 +30,7 @@ const SPEAKERS := {
 	"new_ship": ["hunker", "minks"],
 	"scouted": ["tessek", "rook", "minks"],
 	"spotted": ["tessek", "rook", "minks"],
+	"runaway": ["rook", "tessek", "minks"],   # a commander who got away turns up again (operation.gd)
 	# v0.20
 	"wait": ["minks", "tessek", "rook"],
 	"delivered": ["vale", "chime", "minks"],
@@ -210,6 +211,12 @@ const LINES := {
 	"spotted": {
 		"tessek": ["They spotted {ship} over {planet}! Pulling back!", "We've been made at {planet}, sir. {ship} is exposed!"],
 		"*": ["{ship} was spotted scouting {planet}!"],
+	},
+	"runaway": {
+		"rook": ["Sir, remember {name}? He got away from us on {from}. He's running the droid base on {planet} now.", "We've found {name}, sir. He's dug in on {planet}. This time we take the docks first."],
+		"tessek": ["{name}'s signal just came up on {planet}, sir. The one who ran from {from}."],
+		"minks": ["{name}'s back, sir. He has the droid base on {planet}. The lads have a bone to pick with him."],
+		"*": ["{name}, who got away on {from}, has taken over the droid base on {planet}."],
 	},
 	# ---- v0.20
 	"wait": {
@@ -578,7 +585,7 @@ const KIT_LINES := {
 ## Catch-up after you've been away (v0.20): the order things are told in,
 ## and what's said when the same thing happened more than once.
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
-	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
+	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "runaway", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",

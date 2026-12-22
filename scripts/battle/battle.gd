@@ -85,6 +85,8 @@ var props: Array = []                # {kind, cell, used, name, ...}: terminals,
 var compound := {}                   # Compound.place() for this field, or {} (with "rects": every building on it)
 var mission: Mission = null          # what this fight is about (v0.70), or null: decks, the tutorial, boarders
 var next_mission := ""               # the kind the next _begin makes
+var op := {}                         # the job of a mission with several detachments this fight is (Operation.next), or {}
+var next_op := {}                    # ... for the next _begin
 var lift := {}                       # tile -> 0..1, how far up a hill it lies (FieldMap)
 var ramps := {}                      # ramp tile -> the way up it (FieldMap)
 var decks := {}                      # tiles on top of a platform
@@ -125,6 +127,29 @@ func start(pid: String) -> void:
 	_orbit_setup(pid, "")
 	_defence_volley(pid)
 	_opening_barrage(pid)
+
+
+## One job of a mission with several detachments (Operation): its own team,
+## its own droids, and what the job before it left them.
+func start_job(job: Dictionary) -> void:
+	tutorial = false
+	test = job.test
+	boarding = {}
+	relief = {}
+	reserves.clear()
+	next_mission = String(job.kind)
+	next_op = job
+	_begin(String(job.pid), String(job.pid), String(job.title), job.men, job.foes)
+	_log_msg("%s. %s" % [String(mission.info.title), String(mission.info.brief)])
+	if mission.known != "":
+		_log_msg("[color=#ff8a6a]They know we're here:[/color] %s." % mission.known)
+	if job.quiet:
+		return               # (a gun from orbit isn't quiet)
+	_orbit_setup(String(job.pid), String(job.sky))
+	if int(job.strikes) >= 0:
+		strikes = mini(strikes, int(job.strikes))      # (what the team before left of the fire support)
+	_opening_barrage(String(job.pid))
+	_refresh_ui()
 
 
 ## Dev menu test battle (Casper, round 17): made-up clones of the classes
@@ -376,11 +401,16 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_fixed = {}
 	mission = null
 	sight = null
+	op = next_op
+	next_op = {}
 	air = FieldAir.new(self)
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
-		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC)
+		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
 		if not relief.is_empty():
 			mission.known = "the fight was on before we landed"
+		elif not op.is_empty():
+			mission.edge = op.edge
+			mission.known = String(op.edge.get("known", ""))
 		elif test:
 			mission.known = Mission.KNOWN_BY.get(next_mission + ("" if mission.attacking else "_ours"), "")
 		else:
@@ -396,7 +426,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		mission.set_up()
 		air.set_up()
 		sight = FieldSight.new(self)
-		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and DroidRadio.at(pid))
+		radio.pick(DroidRadio.force == 1 if test else relief.is_empty() and op.is_empty() and DroidRadio.at(pid))
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
@@ -789,11 +819,18 @@ func _make_field() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()
 	var spec: Dictionary = mission.spec()
-	if test and Compound.force == "none" and mission.kind != "rescue":     # (he has to be locked up somewhere)
+	if test and Compound.force == "none" and not mission.kind in ["rescue", "secure"]:     # (he has to be locked up somewhere)
 		spec.sites = []
 	elif test and Compound.force_plan != "" and not spec.sites.is_empty():
 		spec.sites[0].plans = [Compound.force_plan]
 	var m := FieldMap.make(spec, rng)
+	for i in (14 if mission.kind == "secure" else 0):
+		# (A base with one building isn't much of a base.)
+		if m.sites.size() >= spec.sites.size():
+			break
+		var other := FieldMap.make(spec, rng)
+		if other.sites.size() > m.sites.size():
+			m = other
 	mission.map = m
 	cols = m.cols
 	rows = m.rows
@@ -819,6 +856,8 @@ func _make_field() -> void:
 			else:
 				vault = "loot" if mission.kind == "rescue" or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
 		_build_compound(c, vault)
+	if not m.wall.is_empty():
+		_build_compound(m.wall, "")
 	_open_ways()
 
 
@@ -986,7 +1025,7 @@ func _build_compound(c: Dictionary, vault: String) -> void:
 				grid[cell.x][cell.y] = FLOOR
 	for d in c.doors:
 		doors.append({"cell": d.cell, "state": "locked" if d.vault else "auto", "vault": d.vault,
-			"across_x": Compound.door_across_x(c.cells, d.cell)})
+			"across_x": Compound.door_across_x(c.cells, d.cell), "gate": d.get("gate", false)})
 		# Keep the way in clear: no crate right outside a door.
 		for k in DIRS4:
 			var o: Vector2i = d.cell + k
@@ -1028,7 +1067,7 @@ func _captive_trooper() -> Dictionary:
 ## never moves; a terminal can shut it down, or a Signaller can turn it.
 func _place_turrets() -> void:
 	var odds := 1.0 if test and Compound.force == "always" else TURRET_ODDS
-	if compound.is_empty() or randf() >= odds or tutorial:
+	if compound.is_empty() or randf() >= odds or tutorial or (mission != null and mission.info.get("quiet", false)):
 		return
 	var spots := []
 	var r: Rect2i = compound.rect
@@ -1985,8 +2024,8 @@ func interactions(u: Dictionary) -> Array:
 		var d: Dictionary = doors[i]
 		if _cheb(u.cell, d.cell) > (far if String(d.state) == "locked" else 1) or d.cell == u.cell:
 			continue
-		if d.get("blown", false):
-			continue
+		if d.get("blown", false) or d.get("gate", false):
+			continue             # (the base's gate is the mission's own: Mission.options)
 		var what := "vault door" if d.vault else "door"
 		match String(d.state):
 			"auto":
@@ -2150,7 +2189,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _stabilise(u, opt.who)
 		"drag":
 			t += _drag(u, opt.who, opt.to)
-		"plant", "breach":
+		"plant", "breach", "cut", "blow":
 			t += mission.use(u, opt)
 		"lamp_off", "lamp_shot":
 			t += air.use(u, opt)
@@ -2877,6 +2916,8 @@ func pull_out() -> void:
 		if u.side == Game.REPUBLIC and u.hp <= 0 and not u.t.get("hero", false):
 			u.t.wounded = true
 			u.t.scarred = true
+	if not op.is_empty():
+		Operation.live.off = true
 	_log_msg("[color=#ff6060]The fleet has lost the orbit. Break contact: the gunships are coming in to lift you out![/color]")
 	_finish(Game.CIS)
 
@@ -2930,7 +2971,7 @@ func _finish(winner: String) -> void:
 		longer = view.pick_up()
 	if animate and view and winner == Game.REPUBLIC:
 		view.cheer(units)
-		if not tutorial:        # (the opening's fight goes straight into its story scene)
+		if not tutorial and op.get("last", true):        # (the opening's fight goes straight into its story scene, a job into the next one)
 			Sfx.victory_music()
 	elif animate and view:
 		view.gloat(units)
@@ -2953,7 +2994,7 @@ func _finish(winner: String) -> void:
 		if mission != null and winner == Game.REPUBLIC:
 			mission.pay(spoils)
 		_bring_home()
-	if mission != null and not test and relief.is_empty():
+	if mission != null and not test and relief.is_empty() and op.is_empty():
 		if winner == Game.CIS and mission.attacking:
 			Game.planets[planet_id].beat_us = true
 		else:

@@ -43,7 +43,11 @@ const WON_KIND := {"cannon": ["Both guns are scrap. The gunship pilots owe you a
 	"hold": ["They didn't give up that landing zone, sir. Not one step."],
 	"general": ["Their general's down. Rook wanted to keep the head. I said no."],
 	"relay": ["The relay's still up. Chime says thank you, sir. Twice."],
-	"escort": ["The scientist's aboard and hasn't stopped talking. Vale's taking notes."]}
+	"escort": ["The scientist's aboard and hasn't stopped talking. Vale's taking notes."],
+	"raid": ["The whole base, and {name} with it. That's a good day's work, sir.",
+		"{name} was ten steps from his shuttle, sir. Ten steps. The lads won't stop telling it."],
+	"raid_away": ["The base is ours, sir. {name} got off the ground, but he left everything else behind.",
+		"{name} slipped away, sir. Let him run. We know what he looks like now."]}
 
 const BOARD_WON := ["Off our ship, every last one of them. Nicely done, sir."]
 const BOARD_LOST := ["They got what they came for, sir. Next time we'll be waiting at the door."]
@@ -129,7 +133,7 @@ static func ground(r: Dictionary, rows: Array) -> String:
 	else:
 		pick.append(func(): return _say(WON_SOME, "", hurt.size()))
 	if WON_KIND.has(kind) and (kind != "rescue" or not r.get("freed", []).is_empty()):
-		pick.append(func(): return _say(WON_KIND[kind]).replace("{freed}", String((r.get("freed", []) + [""])[0])))
+		pick.append(func(): return _say(WON_KIND[kind], String(r.get("name", ""))).replace("{freed}", String((r.get("freed", []) + [""])[0])))
 	for row in rows:
 		if row.best and int(row.kills) >= HERO_KILLS:
 			pick.append(func(): return _say(HERO, row.name, 0, {"k": int(row.kills)}))

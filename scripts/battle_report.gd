@@ -9,7 +9,8 @@ extends Control
 ## A card: {won, title, sub, stats: [[number, word, colour]], rows: [{t or ship,
 ## name, status, tone, hp (0 to 1, ships), kills, note, best}], gains: [[icon,
 ## text]], next, say (his word on it, talk/debrief.gd), who (whose: "minks", or
-## "hunker" for ships), radio}
+## "hunker" for ships), radio, steps (the jobs of a mission with several
+## detachments: Operation.steps()), stop: [words, what to do] for a second button}
 
 signal closed
 
@@ -60,7 +61,7 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	_hush()
 	_done = done
 	_at = Time.get_ticks_msec()
-	var many: bool = card.rows.size() > MANY
+	var many: bool = card.rows.size() > MANY or card.has("steps")
 	var wide := WIDER if many else WIDE
 	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = wide
@@ -71,6 +72,8 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 	col.add_child(top)
 	top.add_child(UITheme.title(String(card.title), 32, UITheme.GREEN if card.won else UITheme.ACCENT))
 	top.add_child(UITheme.label(String(card.sub), 16, UITheme.MUTED))
+	if card.has("steps"):
+		col.add_child(_steps(card.steps))
 	col.add_child(_stats(card.stats))
 	var men: ScrollContainer = null
 	if not card.rows.is_empty():
@@ -106,7 +109,7 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 			h.add_child(l)
 			got.add_child(h)
 	if String(card.get("next", "")) != "":
-		col.add_child(UITheme.label(String(card.next), 16, UITheme.MUTED, true))
+		col.add_child(UITheme.label(String(card.next), 17 if card.has("steps") else 16, UITheme.TEXT if card.has("steps") else UITheme.MUTED, true))
 	if String(card.get("say", "")) != "":
 		var who := String(card.get("who", "minks"))
 		_speaker = HoloSpeaker.new(wide)
@@ -117,7 +120,19 @@ func open(card: Dictionary, ok := "Carry on", done := Callable()) -> void:
 		_wait = SPEAK
 	var b := UITheme.call_to(UITheme.button(ok, close))
 	b.custom_minimum_size.y = 46
-	col.add_child(b)
+	if card.has("stop"):
+		var foot := HBoxContainer.new()
+		foot.add_theme_constant_override("separation", 12)
+		col.add_child(foot)
+		var no := UITheme.button(String(card.stop[0]), func():
+			_done = card.stop[1]
+			close())
+		no.custom_minimum_size = Vector2(170, 46)
+		foot.add_child(no)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		foot.add_child(b)
+	else:
+		col.add_child(b)
 	show()
 	move_to_front()
 	_pane.modulate.a = 0.0
@@ -169,6 +184,36 @@ func _input(event: InputEvent) -> void:
 	if not event.echo and event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E, KEY_ESCAPE] and Time.get_ticks_msec() - _at > GUARD:
 		Sfx.play("ui_click")
 		close()
+
+
+## The jobs of a mission with several detachments, in a row: how each went, and
+## who does the next one.
+func _steps(list: Array) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	for i in list.size():
+		var s: Dictionary = list[i]
+		if i > 0:
+			h.add_child(UITheme.line_icon("right", 18, UITheme.MUTED))
+		var next: bool = s.state == "next"
+		var tone: Color = {"clean": UITheme.GREEN, "messy": UITheme.GREEN, "lost": UITheme.ACCENT, "next": UITheme.GOLD}.get(s.state, UITheme.MUTED)
+		var p := PanelContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.AMBER_DEEP, 0.5) if next else Color(UITheme.BLUE_DEEP, 0.45), Color(tone, 0.9 if next else 0.5), 9, 9))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 9)
+		p.add_child(row)
+		row.add_child(UITheme.line_icon(String(Operation.TALLY.get(s.state, s.icon)), 22, tone))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", -3)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for l in [UITheme.title(String(s.name), 17, UITheme.AMBER_TEXT if next else UITheme.TEXT), UITheme.label(String(s.word), 14, tone)]:
+			l.clip_text = true
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			v.add_child(l)
+		row.add_child(v)
+		h.add_child(p)
+	return h
 
 
 func _stats(list: Array) -> Control:

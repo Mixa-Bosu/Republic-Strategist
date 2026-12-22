@@ -8,6 +8,7 @@ extends PanelContainer
 
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
 signal prize_test_requested(size: String, rep: Array, organic: bool)   # v0.34: a boarding action on a ship's deck
+signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
@@ -365,6 +366,14 @@ func _build_test() -> void:
 	board.add_theme_color_override("font_color", UITheme.ORANGE)
 	board.disabled = n == 0
 	row3.add_child(board)
+	# A mission with several detachments (v0.109): three of these squads.
+	for id in Operation.OPS:
+		var raid := UITheme.button("▶ %s (3 × %d clones)" % [Operation.OPS[id].title.to_upper(), n], _start_op_test.bind(id))
+		raid.add_theme_color_override("font_color", UITheme.ORANGE)
+		raid.disabled = n == 0
+		raid.tooltip_text = "Detachments: 3, size as above"
+		raid.set_meta("help", raid.tooltip_text)
+		row3.add_child(raid)
 	Sfx.wire_buttons(_test_box)
 
 
@@ -442,6 +451,34 @@ func _start_prize_test() -> void:
 		return
 	hide()
 	prize_test_requested.emit(String(DECKS[_deck_i][0]), _test_clones(), _organic)
+
+
+## Three made-up detachments and a droid world for the test of a mission with
+## several of them. The first one brings a Signaller.
+func _start_op_test(op: String) -> void:
+	var worlds := Game.planets.keys().filter(func(p): return Game.planets[p].owner == Game.CIS)
+	if Game.phase != "campaign" or worlds.is_empty():
+		_status.text = "Needs a running campaign, and a droid world."
+		return
+	hide()
+	Compound.force = ""
+	op_test_requested.emit(worlds.pick_random(), op, test_teams(3), String(TEST_SKY[_sky][0]))
+
+
+func test_teams(n: int) -> Array:
+	var out := []
+	for i in n:
+		var men: Array = _test_clones().map(func(e): return e.t).filter(func(t): return i == 0 or not t.has("cast"))
+		for t in men:
+			if t.has("num"):
+				t.uid = int(t.uid) - 100 * (i + 1)
+				t.name = "%s %d" % [String(t.name).rsplit(" ", true, 1)[0], men.find(t) + 1 + i * men.size()]
+		if i == 0 and not men.any(func(t): return Abilities.can_slice(t)):
+			men[-1].role = String(Classes.info("signaller").role)
+			Perks.fill(men[-1], _lean)
+		men[0].rank = "warrant" if i == 0 else String(men[0].rank)
+		out.append({"army": -1, "sq": {"name": String(Game.TEAM_NAMES[i]), "troopers": men}, "fit": men.size(), "men": men, "boss": men[0]})
+	return out
 
 
 func _meet(reg: String) -> String:

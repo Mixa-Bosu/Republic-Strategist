@@ -3,6 +3,28 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.110 (Dec 23): Base raids: three jobs, three detachments
+Casper: "lets say you need to infiltrate a base, you may have a team whos job is to slice the door, then the next det deploys to secure the area and the last det deploys to capture the landing docks to prevent him from escaping". And: "Yes a failed job makes the next one harder", "build mine first then reuse the setup for the rest".
+
+- **A base raid is one mission with three jobs,** each fought by a detachment of its own on a map of its own:
+  - *Gate breach:* a wall right across the field with a locked gate in it. Get a man there and open the lock before they call it in. A Signaller does it twice as fast. Too loud, and the gate is locked down for good after five more rounds.
+  - *Base assault:* the yard behind that wall, with a command post and two more buildings. A man inside and no droid in there at the end of the round, and it's yours. This job wins the world.
+  - *Dock capture:* their commander runs for his shuttle, with guards. He needs two rounds alone on the pad to lift off, and he can't with one of yours standing on it.
+- **You pick who does what.** The plan opens when two or more detachments are over a walled base: the three jobs side by side, your detachments below. It starts with a plan that makes sense (a Signaller at the door, the biggest team in the base), so Launch is one click away. Auto-resolve does the whole raid, and "Single detachment" is the ordinary mission.
+- **Who leads:** a sergeant can take two detachments, a warrant officer or an officer three (the rank rules of v0.109). With two you leave the door or the docks empty, and the card says what that costs.
+- **How one job goes changes the next:**
+  - The gate opened quietly: the base doesn't know. With the alarm: they're up and waiting. Not at all: they're waiting, and two more walk in from the first round.
+  - The base taken fast: their commander is only just leaving, with two guards. Slowly: a round earlier, with three. Lost: earlier still, with four, and more on the way. The last team can still get him.
+- **Between two jobs** a card shows who's hurt, how each job went and what is waiting for the next team. You can call it off there: whoever hasn't gone yet stays aboard.
+- **Their commander** is worth 150 credits (one of the Separatist generals still 400). If he gets away he takes over another droid base 30 to 60 turns later, tougher every time, and your team radios in that he's back.
+- **Where:** a quarter of the lightly held droid worlds, half of the medium ones, and every heavy one, core world and stronghold, from your fourth fight on. With 25% intel the planet's panel says "Walled base: 2 to 3 detachments", so you know before you fly there. The first one turns up early.
+- **All its texts are stats,** after Casper's "less like a sentence and more like stats": "Objective: Capture 3 buildings", "Squad Size: 6/6 soldiers", "Next up: Hammer Platoon. Base: unaware". A job's "Hostiles" is a number with intel on that world and "Unknown" without (his rule). What the clones say to each other stays talk.
+- The men of each job are settled as soon as it's over: wounds, XP, seats and promotions, and the droids they shot are gone from that world for good, also when the raid fails.
+- F10 has a test raid (▶ BASE RAID) with three made-up detachments.
+- For other code: `Operation` (`scripts/battle/operation.gd`) has the raid as a table: `OPS` is a row of jobs, `JOBS` says what each is and what it does to the next. The prison break, the big gun and the city will be new rows. `Operation.handover()` is what the gunship ride needs for the hand-over by commlink, which comes with the next cutscene update. New battle kinds `slice`, `secure` and `docks` in `Mission.KINDS`.
+- Checked: about 800 raids by the computer, 180 of them fought out. With new clones the base is lost 15% of the time after a quiet gate, 25% after the alarm and 75% after a failed gate, and about one raid in four fails. Whole raids through the game's own screens with every job lost in turn, two detachments, calling it off and Auto-resolve. The seven old missions, night and storms, hidden droids, the call for help, the first boarding, the gunship pick, both hangar scenes, the reports, the ranks and the terminal pass as before.
+- Not mine: the shuttle on the pad is the ministry shuttle in droid colours, until there is a Separatist one.
+
 ## v0.109 (Dec 23): Ranks with seats, officers to recruit, and leaders who lead
 Casper: "I want you to be able to recruit officers, these guys follow the officer ranks, you can have 1 officer every 32 soldiers. Recruiting troopers; they climb ranks but you can only have a maximum of 3 warrant officers, 5 sergeants, and 14 corporals." And: "LEGO Tracker ignores this and can do whatever they want." "Officers can fight on the ground if they wanted to."
 

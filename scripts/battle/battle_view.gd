@@ -35,6 +35,7 @@ var _field_doors := []        # compound doors on an open field: {left, right, l
 var _props := []              # one Node3D per battle prop (terminal, locker, captive), or null
 var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
+var _plated := NAN               # how high the plated ground of a mission's field lies (FieldMap.plates)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
 var lights: FieldLights          # lamps and flares on a night fight (v0.105), or null
 var eyes: SightView              # what your men see and don't (v0.97), or null: everything shows
@@ -201,7 +202,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	if mission != null and not (mission.map.mounds as Array).is_empty():
 		_noise.set_meta("mounds", mission.map.mounds)
 	_decks = []
+	_plated = NAN
 	if mission != null:
+		for r in mission.map.get("plates", []):
+			_level_rect(r)
+			_plated = float(_noise.get_meta("pads")[-1].level)      # (all that is built near it stands level with it)
 		_plan_decks(mission.map.decks)
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
 	# Where the gunship lands the detachment (v0.47): beside the field, level
@@ -223,6 +228,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	if not indoor:
 		_level_compound()
 		_level_lz()
+		if mission != null:
+			for r in mission.map.get("plates", []):
+				_level_rect(r)      # (last again: whatever else was levelled near it mustn't tilt it)
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
@@ -1265,7 +1273,7 @@ func _plan_decks(list: Array) -> void:
 				"foot": q.get_center() - way * (q.size * 0.5)})
 		out.all = all
 		var mid := top.get_center()
-		out.level = Terrain.height(_noise, mid.x, mid.y, _flat)
+		out.level = Terrain.height(_noise, mid.x, mid.y, _flat) if is_nan(_plated) else _plated
 		var pads: Array = _noise.get_meta("pads", [])
 		pads.append({"c": all.get_center(), "half": all.size * 0.5 + Vector2(0.5, 0.5), "level": out.level, "ease": 2.4})
 		_noise.set_meta("pads", pads)
@@ -1293,7 +1301,7 @@ func _level_rect(r: Rect2i) -> void:
 	var pads: Array = _noise.get_meta("pads", [])
 	# (With several on one field the ground eases back sooner, or one would
 	# tilt the floor of the next.)
-	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0,
+	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0 if is_nan(_plated) else _plated,
 		"ease": 5.0 if _rects.size() < 2 else 2.4})
 	_noise.set_meta("pads", pads)
 

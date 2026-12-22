@@ -1576,6 +1576,7 @@ func _war_step() -> Array:
 	turn += 1
 	RankRules.settle()      # (a seat somebody left open since)
 	Officers.tick()
+	Operation.tick()
 	ChipStory.tick()
 	SideStories.tick()
 	_check_victory()
@@ -2254,33 +2255,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 		for t in alive:
 			keep[t.uid] = true
 		if a.faction == REPUBLIC:
-			# Downed clones are mostly just wounded. Some don't make it
-			# (Casper, Dec 17). A medic still standing halves the odds.
-			var won_here: bool = winner == REPUBLIC
-			var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
-			var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0) * (0.7 if Officers.bonus(a, "careful") > 0 else 1.0)
-			var dead := []
-			var guard: bool = survivors.get("_guard", {}).has(a.id)
-			for s in a.squads:
-				for t in s.troopers:
-					if keep.has(t.uid) or t.get("wounded", false):
-						continue   # stood, or was already hurt and sat it out
-					# Casper: the first time a clone goes down he's always just
-					# wounded. Only a clone who's been wounded before can die.
-					if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
-						if guard:
-							# Medic perk "Not on My Watch": the first one is saved.
-							guard = false
-							t.wounded = true
-							message.emit("%s nearly didn't make it. The medic got to him in time." % t.name)
-							continue
-						dead.append([s, t])
-					else:
-						t.wounded = true
-						t.scarred = true
-			for d in dead:
-				d[0].troopers.erase(d[1])
-				_killed(d[1], planet_id)
+			_toll(a, a.squads, alive, winner == REPUBLIC, survivors.get("_guard", {}).has(a.id), planet_id)
 			a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
 		else:
 			for s in a.squads:
@@ -2297,6 +2272,65 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			_retreat(a)
 	if winner == REPUBLIC:
 		_pay_bounties(planet_id)
+	changed.emit()
+
+
+## Who went down in a ground fight: everybody in these squads who isn't in
+## `alive` and wasn't hurt already. Downed clones are mostly just wounded. Some
+## don't make it (Casper, Dec 17). A medic still standing halves the odds.
+func _toll(a: Dictionary, squads: Array, alive: Array, won_here: bool, guard: bool, planet_id: String) -> void:
+	var keep := {}
+	for t in alive:
+		keep[t.uid] = true
+	var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
+	var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0) * (0.7 if not a.is_empty() and Officers.bonus(a, "careful") > 0 else 1.0)
+	var dead := []
+	for s in squads:
+		for t in s.troopers:
+			if keep.has(t.uid) or t.get("wounded", false):
+				continue   # stood, or was already hurt and sat it out
+			# Casper: the first time a clone goes down he's always just
+			# wounded. Only a clone who's been wounded before can die.
+			if not t.get("hero", false) and not Cast.safe(t) and t.get("scarred", false) and randf() < odds:
+				if guard:
+					# Medic perk "Not on My Watch": the first one is saved.
+					guard = false
+					t.wounded = true
+					message.emit("%s nearly didn't make it. The medic got to him in time." % t.name)
+					continue
+				dead.append([s, t])
+			else:
+				t.wounded = true
+				t.scarred = true
+	for d in dead:
+		d[0].troopers.erase(d[1])
+		_killed(d[1], planet_id)
+
+
+## One detachment comes back from its job in a mission with several
+## (Operation): the same rule for the men who went down, for this team alone.
+func squad_home(army_id: int, sq: Dictionary, up: Array, won_here: bool, planet_id: String, guard := false) -> void:
+	var a := army_by_id(army_id)
+	_toll(a, [sq], up, won_here, guard, planet_id)
+	if not a.is_empty():
+		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
+	changed.emit()
+
+
+## Droids that were shot in one of its jobs are off the world for good.
+func droids_gone(pid: String, down: Array) -> void:
+	for a in enemies_at(pid):
+		for s in a.squads:
+			s.troopers = s.troopers.filter(func(t): return not down.any(func(d): return is_same(d, t)))
+		a.squads = a.squads.filter(func(s): return not s.troopers.is_empty())
+		if a.squads.is_empty():
+			armies.erase(a)
+
+
+## A squad joins an army that is somewhere already.
+func enlist(a: Dictionary, sq: Dictionary) -> void:
+	_tag(sq)
+	a.squads.append(sq)
 	changed.emit()
 
 
@@ -3115,10 +3149,12 @@ func _maybe_general_leads(fleet: Dictionary) -> void:
 					return
 
 
-func _general_down(t: Dictionary) -> void:
+func _general_down(t: Dictionary) -> int:
 	generals_down[t.get("general", t.name)] = true
-	credits[REPUBLIC] += GENERAL_BOUNTY
-	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, GENERAL_BOUNTY], "general", {"general": t.name})
+	var pay := int(t.get("bounty", GENERAL_BOUNTY))      # (an ordinary droid commander is worth less: Operation)
+	credits[REPUBLIC] += pay
+	_report("%s has fallen! The Republic pays a %d credit bounty." % [t.name, pay], "general", {"general": t.name})
+	return pay
 
 
 func standing_name() -> String:

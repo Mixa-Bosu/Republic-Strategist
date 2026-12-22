@@ -170,6 +170,15 @@ const TOPICS := [
 		"[b]Bleeding out[/b]: a clone who drops lies where he fell, bleeding, with 3 turns on the tag over him. Get another clone next to him and Interact (3) to [b]stabilise[/b] him: he's out of the fight but goes home wounded. If droids can see the two of them, Interact also offers to [b]drag[/b] him to cover, up to two tiles. If the timer runs out he dies, unless a medic is still standing and he has never been wounded before. When the fight ends, won or lost, whoever is still bleeding is saved.",
 		"Auto-resolve fights it for you. Battles give XP: 1 for fighting, 1 for a win, 1 per kill. Enough XP and a clone is promoted, if there's a seat for him (see Ranks and leaders).",
 	]],
+	["Base raids", "Three jobs, two or three detachments", [
+		"[b]Location[/b]: droid worlds marked \"Walled base\" on the planet panel (25% intel)\n[b]Detachments[/b]: 2 to 3, aboard any ships over that world\n[b]Mission Commander[/b]: Sergeant for 2 detachments, Warrant Officer or higher for 3\n[b]Unlocks[/b]: after 3 ground battles",
+		"[b]1. Gate breach[/b]\nObjective: slice gate lock\nLock: 4 points, +1 per action, +2 for a Signaller\nAlarm: 3 rounds in enemy sight\nLockdown: 5 rounds after the alarm\nOrbital strikes: none",
+		"[b]2. Base assault[/b]\nObjective: capture 3 buildings\nCapture: 1 soldier inside, 0 droids inside, end of round\nSuccess: wins the world",
+		"[b]3. Dock capture[/b]\nObjective: eliminate commander\nLift-off: 2 rounds on the pad\nBlock lift-off: 1 soldier on the pad\nReward: 150 credits, 400 for a Separatist general",
+		"[b]Effects on the next job[/b]\nGate breached unseen: base unaware\nAlarm raised: base alerted\nGate breach failed: base alerted, 2 reinforcements in round 1\nBase captured within 8 rounds: commander arrives round 4 with 2 guards\nBase captured later: round 3 with 3 guards\nBase assault failed: round 2 with 4 guards, 2 reinforcements",
+		"[b]Skipped jobs[/b]\nGate breach: base alerted, 1 reinforcement in round 1\nDock capture: commander escapes",
+		"[b]Escaped commander[/b]\nReturns: 30 to 60 turns later, on another droid base\nHealth: +2 per escape",
+	]],
 	["Wounds and the fallen", "Infirmaries, med bays, KIA", [
 		"In a ground battle you fight yourself, a clone who drops [b]bleeds out[/b] over 3 turns (see Ground battles): stabilised or still bleeding when it ends, he's wounded; bled out, he's gone. The rules below are for a fight you auto-resolved.",
 		"The first time a clone goes down, he's only wounded. Send him to an Infirmary (or a ship's med bay) to recover.",

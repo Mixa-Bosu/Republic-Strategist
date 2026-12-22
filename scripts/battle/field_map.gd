@@ -16,7 +16,10 @@ extends RefCounted
 ##   zone               the landing zone (hold, rescue, escort), or an empty Rect2i
 ##   guns               the two gun positions of "cannon": [Rect2i]
 ##   relay              the relay's tile, or (-1, -1)
-##   landmark           a wreck on the field, right by the landing zone (Rect2i), or empty
+##   landmark           a wreck on the field, right by the landing zone, or the shuttle on the docks (Rect2i), or empty
+##   wall               the base's own wall (Compound.place), or {}: see spec.wall
+##   gate               the locked gate in it, or (-1, -1)
+##   plates             plated ground: their base's yard, the pad on the docks ([Rect2i])
 ##   posts              where droids stand, in groups: [[tiles]], the goal's own first
 ##   edges              where more droids walk in, by side: {"right": [tiles], ...}
 ##   must               tiles a man has to be able to reach
@@ -26,7 +29,10 @@ extends RefCounted
 ##
 ## spec: {cols, rows, sites: [[plan names], ...], hills, paved, start ("left" or
 ## "zone"), zone ("start", "right", "" for none), guns, relay, posts,
-## landmark (Vector2i, its size in tiles; needs a zone out on the field)}
+## landmark (Vector2i, its size in tiles; needs a zone out on the field),
+## wall ("gate": their base's outer wall down the far side, with one locked
+## gate in it; "north": along the top, you are inside it already)}. zone can be
+## "docks" too: the pad beside their commander's shuttle.
 
 const FLOOR := 0
 const CRATE := 1
@@ -39,6 +45,8 @@ const RAMP := 2               # tiles from the ground to a platform's top
 const COVER := 0.19           # how much of the open ground is cover
 const CLOSE := 9.0            # tiles between where you start and the nearest guard
 const START_W := 3            # columns kept clear on your side
+const YARD := 4               # columns the base's wall takes up, with what you see of the yard behind it
+const SHUTTLE := Vector2i(3, 5)     # tiles the commander's shuttle stands on
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 ## Groups of cover, as [x, y, what]. Turned and mirrored at random; the
@@ -67,6 +75,9 @@ var zone := Rect2i()
 var guns: Array = []
 var relay := Vector2i(-1, -1)
 var landmark := Rect2i()
+var wall := {}
+var gate := Vector2i(-1, -1)
+var plates: Array = []
 var start: Array = []
 var must: Array = []
 var _keep := {}               # tiles nothing may be put on
@@ -118,6 +129,11 @@ func _make(spec: Dictionary) -> Dictionary:
 	for x in [cols - 2, cols - 1]:
 		for y in rows:
 			_keep[Vector2i(x, y)] = true
+	match String(spec.get("wall", "")):
+		"gate":
+			_place_gate()
+		"north":
+			_place_wall()
 	if bool(spec.get("relay", false)):
 		_place_relay(at_y)
 	if int(spec.get("guns", 0)) > 0:
@@ -133,11 +149,13 @@ func _make(spec: Dictionary) -> Dictionary:
 		_ring_of_cover(zone)
 	if relay.x >= 0:
 		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
+	if String(spec.get("zone", "")) == "docks":
+		_ring_of_cover(zone)
 	if String(spec.get("start", "left")) == "left":
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
-		"zone": zone, "guns": guns, "relay": relay, "landmark": landmark, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"zone": zone, "guns": guns, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
 		"edges": _edges(), "must": must}
 
 
@@ -164,6 +182,16 @@ func _place_zone(how: String, at_y: int) -> void:
 			zone = Rect2i(0, clampi(at_y - 2, 0, rows - 5), 3, 5)
 		"right":
 			zone = Rect2i(cols - 3, _rng.randi_range(1, rows - 6), 3, 5)
+		"docks":
+			# The shuttle stands at the far edge, the pad in front of its ramp.
+			var y := _rng.randi_range(3, rows - 8)
+			landmark = Rect2i(cols - SHUTTLE.x, y, SHUTTLE.x, SHUTTLE.y)
+			zone = Rect2i(cols - SHUTTLE.x - 3, y, 3, SHUTTLE.y)
+			plates.append(zone.merge(landmark))
+			for c in _cells(landmark):
+				grid[c.x][c.y] = WALL
+			for c in _cells(landmark.grow(1)):
+				_keep[c] = true
 	for c in _cells(zone):
 		_keep[c] = true
 	if zone.size != Vector2i.ZERO:
@@ -176,6 +204,38 @@ func _place_landmark(size: Vector2i) -> void:
 	for c in _cells(landmark):
 		grid[c.x][c.y] = WALL
 	for c in _cells(landmark.grow(1)):
+		_keep[c] = true
+
+
+## Their base's outer wall, down the far side from edge to edge, with one
+## locked gate in it and a strip of the yard to be seen behind it.
+func _place_gate() -> void:
+	var x := cols - YARD
+	var y := _rng.randi_range(3, rows - 4)
+	var plan := []
+	for j in rows:
+		if j == 0 or j == rows - 1:
+			plan.append("#".repeat(YARD))
+			continue
+		var line := "X" if j == y else "#"
+		for i in YARD - 1:
+			line += "c" if absi(j - y) > 1 and _rng.randf() < 0.14 else "."
+		plan.append(line)
+	wall = Compound.place(plan, x, 0, false, false, "yard")
+	wall.doors[0].gate = true
+	gate = Vector2i(x, y)
+	for c in _cells(Rect2i(x - 1, 0, YARD + 1, rows)):
+		_keep[c] = true
+	for c in _cells(Rect2i(x - 3, y - 1, 3, 3)):
+		_keep[c] = true
+	must.append(gate + Vector2i.LEFT)
+
+
+## Inside the base: its wall runs along the top of the field.
+func _place_wall() -> void:
+	wall = Compound.place(["#".repeat(cols)], 0, 0, false, false, "yard")
+	plates.append(Rect2i(START_W + 1, 0, cols - START_W - 1, rows - 1))
+	for c in _cells(Rect2i(0, 0, cols, 2)):
 		_keep[c] = true
 
 
@@ -241,7 +301,7 @@ func _place_hill() -> void:
 		var foot := top.grow(1)
 		if _cells(foot).any(func(c): return _in(c) and (_keep.has(c) and c.x >= START_W and c.x < cols - 2)):
 			continue
-		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(foot)):
+		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(foot)) or plates.any(func(o): return (o as Rect2i).grow(2).intersects(foot)):
 			continue
 		if _cells(foot).any(func(c): return float(lift.get(c, 0.0)) > 0.2):
 			continue
@@ -441,7 +501,7 @@ func _shuffle(a: Array) -> void:
 # ================================================================ who stands where
 
 func _free(c: Vector2i) -> bool:
-	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay:
+	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay or wall.get("cells", {}).has(c):
 		return false
 	for s in sites:
 		if s.cells.has(c) and not (s.inside as Array).has(c):
@@ -456,7 +516,8 @@ func _near(c: Vector2i, reach: int) -> Array:
 
 
 ## n groups of tiles for the droids. guard: what the first ones look after
-## ("guns", "site", "zone", "" = nothing). None close to where you start.
+## ("guns", "site", "sites" for every building, "gate", "zone", "" = nothing).
+## None close to where you start.
 func _posts(n: int, guard: String) -> Array:
 	var out := []
 	var from := Vector2.ZERO
@@ -471,12 +532,19 @@ func _posts(n: int, guard: String) -> Array:
 			if not sites.is_empty():
 				out.append(sites[0].inside.filter(func(c): return _free(c)))
 				out.append(_near((sites[0].rect as Rect2i).get_center(), 5).filter(func(c): return not sites[0].cells.has(c)))
+		"sites":
+			for s in sites:
+				var room: Array = s.inside.filter(func(c): return _free(c))
+				_shuffle(room)
+				out.append(room + _near((s.rect as Rect2i).get_center(), 4).filter(func(c): return not s.cells.has(c)))
+		"gate":
+			out.append(_near(gate + Vector2i(-2, 0), 2))
 		"zone":
 			out.append(_near(zone.get_center(), 3))
 	# Then buildings, hilltops and open ground, the far ones first.
 	var spots := []
 	for i in sites.size():
-		if i == 0 and guard == "site":
+		if i == 0 and guard == "site" or guard == "sites":
 			continue
 		var inside: Array = sites[i].inside.filter(func(c): return _free(c))
 		_shuffle(inside)
