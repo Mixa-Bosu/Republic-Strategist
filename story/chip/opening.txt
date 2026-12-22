@@ -19,9 +19,9 @@ Droid: The officer is aboard. Take him alive. He is worth more than the ship.
 [tint cold 0.12]
 [fade in 1.4]
 [zoom 1.1 16]
+[show droid neutral right]
 A cell. A table. A tactical droid asking the same questions, day after day.
 You gave them nothing. Not a name, not a number. Your mind would not bend, however hard they leaned on it.
-[show droid neutral right]
 Droid: The subject does not break. Very well. We will build something that does not need him to.
 [hide droid]
 So they built it for you. A chip, no bigger than a fingernail.

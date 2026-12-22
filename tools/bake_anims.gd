@@ -58,6 +58,11 @@ const COOK := {
 	"shake": ["gest:shake", false], "sigh": ["gest:sigh", false], "dismissing": ["gest:dismissing", false],
 	"nod": ["gest:nod", false],
 }
+## A tactical droid with no blaster in his hands (the story's), as the cook's.
+## Run: ... -s res://tools/bake_anims.gd -- officer
+const OFFICER := {
+	"stand": ["hub:standing", true], "shake": ["gest:shake", false], "forward": ["gest:hands_forward", false],
+}
 const CLONE_MODEL := "res://assets/models/clone_unassigned.fbx"
 const DROID_MODELS := {"droid_b1": "res://assets/models/droid_b1.fbx", "droid_b2": "res://assets/models/droid_b2.fbx"}
 const FPS := 30.0
@@ -73,6 +78,8 @@ func _init() -> void:
 			_bake_droid(DROID_MODELS[key], "res://assets/anims/%s.res" % key)
 	if only.is_empty() or only.has("cook"):
 		_bake_droid(DROID_MODELS.droid_b1, "res://assets/anims/droid_cook.res", COOK)
+	if only.is_empty() or only.has("officer"):
+		_bake_droid("res://assets/models/droid_tactical.glb", "res://assets/anims/droid_officer.res", OFFICER)
 	quit()
 
 

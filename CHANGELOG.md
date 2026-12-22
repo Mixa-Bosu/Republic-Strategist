@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.96.1 (Dec 22): The tactical droid in the story
+Casper: "didnt you find a tactical droid model, he isnt replaced in the cutscenes". He was only in the battles. The story still drew a brown paper stand-in.
+- **The tactical droid is the real one in the opening:** over the ambush and in your cell, the same model as the battles' generals, lit by the scene behind him.
+- **He stands like an officer:** no blaster, his hands folded, dead still, with a head that turns in short, quick steps. He holds out his hands for an order and shakes his head for a no.
+- He stands in the cell from its first line now ("A tactical droid asking the same questions"), not only when he speaks.
+- Every character in the story has a model of his own now. Nobody is a drawn stand-in any more.
+- **Fixed:** Stew the cook stood braced for a gunfight, and never sighed, shook his head or looked round the way he was made to. He stands at his pot like a cook now.
+- For other code: `VnDroid` (`scripts/vn/vn_droid.gd`) is a tactical droid with no blaster for a scene or a call. `VnBust.say(line)` and `VnBust.mood(clip)` work for clones and the droid alike. To play a clip on a `DroidRig` use `drive()`: `set_process(false)` before it is in the tree does nothing. His clips: `tools/bake_anims.gd -- officer`.
+- Checked: the opening, the sabotage and the arrival played from start to end, a mission there and back, and Stew at his pot.
+
 ## v0.96 (Dec 22): Who teaches what, and what you remember
 Casper went through the list of teachers. Hunker, Cider, Marker, Starrs, Bell, Soi (Recon) and Rook keep their classes. The rest changed.
 - **Military Police and Riot Control are your own memories.** "Your time as a Coruscant Guard trooper beforehand will come back to you and this is how you unlock it." Cider does the testing. The first memory comes right after his full scan of your head, and the second when he asks for a word a few turns into the patrols and puts a small current beside the chip. Each is a short scene, and the class is yours when it ends, with nothing to hand in. The words are placeholders for Casper.

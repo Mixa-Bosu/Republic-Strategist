@@ -41,7 +41,6 @@ static func create(pot_at: Vector3) -> MessCook:
 	c._player = c.droid.find_children("*", "AnimationPlayer", true, false).front()
 	if c._player == null or not ResourceLoader.exists(LIB):
 		return c      # (the plain droid with his rifle: no rigged model here)
-	c.droid.set_process(false)
 	if c.droid._gun:
 		c.droid._gun.visible = false
 	c._sk = c._player.get_parent()
@@ -49,7 +48,7 @@ static func create(pot_at: Vector3) -> MessCook:
 		c._bones[b] = c._sk.find_bone(BONE + b)
 	c._grip = c._sk.find_bone("ValveBiped.Anim_Attachment_RH")
 	c._player.add_animation_library("cook", load(LIB))
-	c._player.play("cook/idle")
+	c.droid.drive("cook/idle")
 	c._player.seek(randf() * 3.0, true)
 	c._player.mixer_applied.connect(c._pose)
 	c.ladle = c._ladle()
@@ -63,7 +62,7 @@ func serve(bowl_at: Vector3) -> void:
 	_serves = 0.0
 	if _busy > 0.0 and _player != null:
 		_busy = 0.0
-		_player.play("cook/idle", 0.3)
+		droid.drive("cook/idle", 1.0, 0.3)
 
 
 func serving() -> bool:
@@ -86,7 +85,7 @@ func _process(delta: float) -> void:
 	if _busy > 0.0:
 		_busy -= delta
 		if _busy <= 0.0:
-			_player.play("cook/idle", 0.4)
+			droid.drive("cook/idle", 1.0, 0.4)
 	else:
 		_next -= delta
 		if _next <= 0.0:
@@ -99,7 +98,7 @@ func _process(delta: float) -> void:
 func gesture(clip: String) -> void:
 	if serving() or _player == null or not _player.has_animation("cook/" + clip):
 		return
-	_player.play("cook/" + clip, 0.35)
+	droid.drive("cook/" + clip, 1.0, 0.35)
 	_busy = minf(_player.get_animation("cook/" + clip).length, 4.0)
 
 

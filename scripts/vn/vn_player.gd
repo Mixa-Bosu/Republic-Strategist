@@ -561,9 +561,7 @@ func _say(who: String, text: String) -> void:
 	# ... and talks with his hands (v0.53, Casper's Gestures Pack).
 	var speaker: Actor = _sprites.get(who.to_lower())
 	if speaker != null and speaker.node is VnBust and _motion:
-		var g := GesturePick.for_line(text)
-		if g != "":
-			(speaker.node as VnBust).rig.gesture(g, 0.35)
+		(speaker.node as VnBust).say(text)
 
 
 func _hush() -> void:
@@ -725,12 +723,9 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 	var bust := VnBust.make(id, at)
 	if bust != null:
 		node = bust
-		var mood := GesturePick.mood_idle(expression)
-		if mood != "":
-			bust.rig.anim = mood       # [show id sad]: his mood's idle (v0.53)
-			bust.rig.anim_cycle = []
+		bust.mood(GesturePick.mood_idle(expression))   # [show id sad] (v0.53)
 		bust.stand_in(_place_name)
-		half = VnBust.HALF_WIDTH
+		half = bust.half()
 		top = VnBust.TOP
 	elif tex:
 		half = VnBust.HALF_WIDTH
