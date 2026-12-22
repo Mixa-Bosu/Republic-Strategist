@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.74.1 (Dec 22): Clapping and the salute, once more
+Casper, after the second film: "Clapping and saluting are still a little messed up and after the animations at the very end how they slump pack into that idle, that dont seem right".
+- **The salute** (`life/salute`, 2.6 s) reaches his helmet now: straight fingers at the edge of the visor, in one line with his forearm. The hand comes up past his chest instead of elbow first.
+- **No more slump.** The leaning, hip-out stance at its end was part of the animation itself, so it would have been in the game as well. He ends standing straight and goes from there into whatever he was doing, and his boots stay where they are.
+- **Clapping** (`life/clapping`): the palms lie flat against each other and the fingers no longer go through one another. Every clap lands; three out of four used to stop just short.
+- Checked: both the way the game plays them, on seven men, with and without a kama and with a visor; all 100 clips; the hub test.
+
 ## v0.74 (Dec 22): New moves in the ground battles
 Casper, on the free animations: "yeah lets use those animations".
 - **Drag a man to cover.** A clone next to one who is bleeding can pull him out of the line of fire: Interact, "Drag ... to cover", one action. He goes round to the man's head, takes him under the arms and walks backwards with him, up to two tiles, to the safest spot in reach. It is only offered when that spot really is safer. Droids on overwatch still get their shot. He keeps bleeding, so stabilise him next.
