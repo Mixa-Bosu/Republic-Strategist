@@ -14,6 +14,7 @@ const GONE := 15.0            # and gives up when you're this far off
 const TOGETHER := 6.5         # metres between men who are talking
 const BETWEEN := Vector2(9.0, 24.0)       # quiet seconds after a chat
 const MEET_WAIT := 45.0       # seconds they have to get there
+const LIFT_WAIT := 60.0       # and more if one of them has to take the lift
 const GREET_AT := 2.6         # metres you pass him at
 const GREET_AGAIN := 210.0    # seconds till the same man greets you again
 const GREET_GAP := 5.0        # and till anybody else does
@@ -31,6 +32,7 @@ var _wait := 6.0
 var _meet := {}                # {chat, left} while they're on their way to it
 var _greeted := {}             # id -> when
 var _greet_wait := 3.0
+var _pilot: CrewBody          # Hunker never walks, but he looks at whoever he talks to
 var _moves := {}               # gesture -> when somebody last made it
 var _clock := 0.0
 var _heard := 0                # lines of this chat you were near enough to read
@@ -87,7 +89,9 @@ func quiet() -> void:
 func _look_for_one(here: String) -> void:
 	if not _meet.is_empty():
 		_meet.left -= 0.5
-		if _can_start(_meet.chat):
+		if CrewLife.deck_of(_meet.where) != room._deck:
+			_call_off()   # (you've taken the lift)
+		elif _can_start(_meet.chat):
 			if _ear(_meet.chat):
 				start(_meet.chat)
 			elif float(_meet.left) < -40.0:
@@ -103,16 +107,23 @@ func _look_for_one(here: String) -> void:
 		if _can_start(c) and _ear(c):
 			start(c)
 			return
-	# Nobody's together: some of them meet, near you if they can.
-	var best := {}
+	# Nobody's together: some of them meet, near you if they can, and rather
+	# men who are about already than ones who have to come up in the lift.
+	var some := []
 	for c in fresh:
-		var near: bool = c.room == here or (c.room == "any" and here in ["war", "mess", "med"])
-		if not c.get("walk", false) and (best.is_empty() or near) and _can_meet(c, here):
-			best = c
-			if near:
-				break
-	if best.is_empty() or not _send(best, here):
-		_wait = 4.0
+		var where: String = here if c.room == "any" else c.room
+		if c.get("walk", false) or CrewLife.deck_of(where) != room._deck or not _can_meet(c, here):
+			continue
+		var far := 0.0 if c.room == here or (c.room == "any" and here in ["war", "mess", "med"]) else 4.0
+		for id in speakers(c):
+			var at := CrewLife.room_at(room.crew_rig(id).position)
+			far += 0.0 if at == where else (1.0 if CrewLife.deck_of(at) == room._deck else 2.0)
+		some.append([far, c])
+	some.sort_custom(func(a, b): return a[0] < b[0])
+	for e in some.slice(0, 3):
+		if _send(e[1], here):
+			return
+	_wait = 4.0
 
 
 ## Chats that fit how things are, the ones you haven't heard (as often) first.
@@ -183,12 +194,12 @@ func _can_start(c: Dictionary) -> bool:
 ## Near enough to them to hear, and in the same room or just outside it.
 func _ear(c: Dictionary) -> bool:
 	var rig: TrooperRig = room.crew_rig(speakers(c)[0])
-	return rig != null and rig.position.distance_to(room._walk.pos) < EARSHOT
+	return rig != null and rig.position.distance_to(room._walk.pos) < (EARSHOT if c.room != "hangar" else EARSHOT * 1.6)
 
 
 func _movable(id: String) -> bool:
 	var m: CrewWalk.Man = crew.men.get(id)
-	return m != null and m.rig != null and m.deck == "hub" and m.doing == CrewWalk.STAY and not m.held and not m.busy and not crew._news.get(id, false)
+	return m != null and m.rig != null and m.doing == CrewWalk.STAY and not m.held and not m.busy and not crew._news.get(id, false)
 
 
 func _can_meet(c: Dictionary, here: String) -> bool:
@@ -227,10 +238,13 @@ func _send(c: Dictionary, here: String) -> bool:
 		var to := crew.free_near(crew.men[ids[i]], where, middle, 0.8)
 		if to.is_empty() or (to.at as Vector3).distance_to(middle) > TOGETHER - 0.5 or not crew.go(crew.men[ids[i]], to):
 			return false
+	var lift := false
 	for id in ids:
 		if crew.men.has(id):
-			(crew.men[id] as CrewWalk.Man).busy = true
-	_meet = {"chat": c, "left": MEET_WAIT}
+			var m: CrewWalk.Man = crew.men[id]
+			m.busy = true
+			lift = lift or m.deck != m.place.deck
+	_meet = {"chat": c, "where": where, "left": MEET_WAIT + (LIFT_WAIT if lift else 0.0)}
 	return true
 
 
@@ -291,6 +305,7 @@ func _end() -> void:
 			mark_heard(chat.id)
 		for id in speakers(chat):
 			var m: CrewWalk.Man = crew.men.get(id)
+			_look_over(id, Vector3.INF)
 			if m != null:
 				m.busy = false
 				m.look = Vector3.INF
@@ -320,10 +335,13 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 		if o != id:
 			if next == "":
 				next = o
+			_look_over(o, rig.position + Vector3(0, 1.62, 0))
 			if om != null:
 				om.look = rig.position
 			if om != null and crew.sitting(o) == 1:
 				crew.sit_quiet(om)
+	if next != "":
+		_look_over(id, room.crew_rig(next).position + Vector3(0, 1.62, 0))
 	if m != null:
 		if next != "":
 			m.look = room.crew_rig(next).position
@@ -333,6 +351,19 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 		var g := _move_for(text)
 		if g != "":
 			rig.gesture(g, 0.35)
+
+
+func _look_over(id: String, at: Vector3) -> void:
+	if id != "hunker":
+		return
+	var rig: TrooperRig = room.crew_rig(id)
+	if rig == null:
+		return
+	if _pilot == null or not is_instance_valid(_pilot) or _pilot.rig != rig:
+		_pilot = CrewBody.on_rig(rig)
+	if _pilot != null:
+		_pilot.still = true
+		_pilot.gaze = at
 
 
 ## Hands for the words, never the move somebody made a moment ago.
@@ -389,6 +420,11 @@ func _greet(delta: float, here: String) -> void:
 		t.timeout.connect(func():
 			if m.look == you:
 				m.look = Vector3.INF)
+	elif who == "hunker" and not talking:
+		_look_over(who, you + Vector3(0, HubWalk.EYE, 0))
+		get_tree().create_timer(3.5).timeout.connect(func():
+			if chat.is_empty():
+				_look_over(who, Vector3.INF))
 
 
 func _here_even_hurt(id: String) -> bool:
@@ -411,6 +447,16 @@ func hello(id: String) -> String:
 func speaking(id: String) -> bool:
 	var rig: TrooperRig = room.crew_rig(id)
 	return rig != null and ((_box.visible and _box.rig == rig) or (_hi.visible and _hi.rig == rig))
+
+
+## Where their words are on the screen: the room's tags keep off them.
+func on_screen(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for b: OverheadBox in [_box, _hi]:
+		var r := b.on_screen(cam)
+		if r.has_area():
+			out.append(r)
+	return out
 
 
 # ---------------------------------------------------------------- you walk in on one

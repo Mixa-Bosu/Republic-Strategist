@@ -19,39 +19,40 @@ const HURT_WALK := "hurt/walk"
 const HURT_GAIT := [0.85, 1.6]
 
 ## gait, pace (m/s), the ways he stands, how much each room draws him, and
-## how long he stays (seconds). Chime (the table) and Hunker (the cockpit)
+## how long he stays (seconds). To the hangar, the reactor and the cockpit
+## they ride the lift (v0.66). Chime (the table) and Hunker (the cockpit)
 ## aren't here: they keep to their posts.
 const MEN := {
 	"minks": {"gait": "officer", "pace": 1.12, "stands": ["walk/at_ease", "walk/folded", "gest/idle_neutral", "walk/chin"],
-		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7}, "stay": [90.0, 200.0]},
+		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7, "hangar": 0.5, "cockpit": 0.4}, "stay": [90.0, 200.0]},
 	"vale": {"gait": "stiff", "pace": 1.24, "stands": ["walk/at_ease", "walk/reading", "melee/idle"],
 		"rooms": {"war": 1.0}, "stay": [150.0, 300.0]},
 	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
-		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4}, "stay": [60.0, 150.0]},
+		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4, "cockpit": 0.8}, "stay": [60.0, 150.0]},
 	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
-		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true},
+		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "hangar": 1.0, "cockpit": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true},
 	"pike": {"gait": "pad", "pace": 1.12, "stands": ["rifle_idle", "walk/reading", "gest/idle_neutral", "melee/idle"],
 		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5}, "stay": [70.0, 160.0]},
 	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy", "melee/look", "gest/idle_happy2", "walk/hips"],
 		"rooms": {}, "stay": [70.0, 160.0], "follows": "pike"},
 	"rook": {"gait": "prowl", "pace": 1.24, "stands": ["walk/folded", "gest/weight_shift", "melee/look2", "walk/belt"],
-		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8}, "stay": [90.0, 200.0]},
+		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8, "hangar": 0.6}, "stay": [90.0, 200.0]},
 	"crowe": {"gait": "slouch", "pace": 1.04, "stands": ["gest/idle_neutral", "walk/folded", "melee/look", "walk/belt"],
-		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5}, "stay": [80.0, 180.0]},
+		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5, "hangar": 0.8}, "stay": [80.0, 180.0]},
 	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "gest/idle_happy", "walk/hips"],
-		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0}, "stay": [40.0, 110.0]},
+		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0, "hangar": 1.0, "cockpit": 0.8}, "stay": [40.0, 110.0]},
 	"looker": {"gait": "swagger", "pace": 1.06, "stands": ["walk/hips", "melee/look2", "walk/belt", "walk/chin"],
-		"rooms": {"lock": 3.0, "war": 1.5, "mess": 1.0, "med": 0.4}, "stay": [70.0, 170.0]},
+		"rooms": {"lock": 2.5, "hangar": 2.0, "war": 1.2, "mess": 1.0, "med": 0.4}, "stay": [70.0, 170.0]},
 	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "bored", "gest/weight_shift", "walk/chin"],
-		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0}, "stay": [70.0, 170.0]},
+		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0, "reactor": 0.8, "cockpit": 0.4}, "stay": [70.0, 170.0]},
 	"halves": {"gait": "plain", "pace": 1.2, "stands": ["melee/look", "gest/idle_neutral", "unarmed_idle", "walk/folded"],
 		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "stay": [80.0, 180.0]},
 	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "bored", "walk/belt"],
 		"rooms": {"mess": 5.0, "bunk": 1.5}, "stay": [100.0, 220.0]},
 	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["bored", "walk/reading", "gest/weight_shift", "walk/chin"],
-		"rooms": {"hangar": 1.0}, "stay": [50.0, 120.0]},
+		"rooms": {"hangar": 5.0, "reactor": 1.5, "bunk": 0.8, "mess": 0.6}, "stay": [50.0, 120.0]},
 	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "gest/idle_happy", "bored"],
-		"rooms": {"reactor": 1.0}, "stay": [50.0, 130.0]},
+		"rooms": {"reactor": 4.0, "hangar": 0.6, "bunk": 0.8, "med": 0.5, "mess": 0.6}, "stay": [50.0, 130.0]},
 }
 
 ## At most this many of the hub's clones are walking at once.
@@ -102,8 +103,25 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 				["tool cart", Vector3(3.1, hy, -1.75), Vector3(3.1, hy, -3.5)],
 				["crates", Vector3(7.6, hy, 1.0), Vector3(9.2, hy, 1.0)],
 				["hangar console", Vector3(2.3, hy, 7.1), Vector3(2.3, hy, 8.3)],
-				["hangar mouth", Vector3(4.2, hy, -12.6), Vector3(3.0, hy, -18)]]:
+				["hangar mouth", Vector3(4.2, hy, -12.6), Vector3(3.0, hy, -18)],
+				# (and beside each, for whoever comes to talk)
+				["by the nose", Vector3(0.1, hy, -11.9), Vector3(-1.2, hy, -8)],
+				["by the door", Vector3(-5.0, hy, -2.9), Vector3(-2, hy, -3.4)],
+				["by the tool cart", Vector3(1.7, hy, -1.3), Vector3(3.0, hy, -3.2)],
+				["by the crates", Vector3(7.3, hy, 2.4), Vector3(9.2, hy, 1.4)],
+				["by the console", Vector3(3.8, hy, 6.7), Vector3(2.6, hy, 8.3)],
+				["by the mouth", Vector3(5.7, hy, -12.2), Vector3(4.4, hy, -18)]]:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
+	var cockpit: Dictionary = decks.get("cockpit", {})
+	if not cockpit.is_empty():
+		# (nobody sits in the co-pilot's seat)
+		var cy := float(cockpit.y)
+		for e in [
+				["behind Hunker", Vector3(-0.72, cy, -0.62), Vector3(-0.72, cy, -4.0)],
+				["behind the empty seat", Vector3(0.78, cy, -0.62), Vector3(0.78, cy, -4.0)],
+				["the nav station", Vector3(-1.32, cy, 0.62), Vector3(-2.2, cy, 0.62)],
+				["the systems panel", Vector3(1.32, cy, 0.62), Vector3(2.2, cy, 0.62)]]:
+			out.append({"name": e[0], "room": "cockpit", "deck": "cockpit", "at": e[1], "face": e[2], "kind": "console" if String(e[0]).begins_with("the ") else "stand"})
 	return out
 
 
@@ -111,6 +129,10 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 ## middle of the war room.
 static func annex(x: float, z: float) -> Vector3:
 	return RoomDressing.wall_along(RoomDressing.SIDE_WALL) * x + RoomDressing.wall_out(RoomDressing.SIDE_WALL) * z
+
+
+static func deck_of(where: String) -> String:
+	return {"cockpit": "cockpit", "hangar": "hangar", "reactor": "hangar"}.get(where, "hub")
 
 
 ## Which room a point is in: "war", "hall", "bunk", "lock", "med", "mess",

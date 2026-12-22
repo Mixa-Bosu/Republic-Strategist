@@ -8,6 +8,7 @@ extends Control
 const FADE := 6.0            # how fast a tag comes and goes (per second)
 const EDGE := 14.0           # never closer to the edge of the screen
 
+var keep_off: Array[Rect2] = []   # what no tag may cover (what a clone is saying)
 var _tags := {}              # id -> _Tag
 
 
@@ -47,7 +48,7 @@ func show_tags(list: Array, cam: Camera3D, delta: float) -> void:
 
 ## Two tags on top of each other: the farther one (added later) moves up.
 func _keep_apart() -> void:
-	var done: Array[Rect2] = []
+	var done := keep_off.duplicate()
 	for id in _tags:
 		var tag: _Tag = _tags[id]
 		var r := Rect2(tag.position, tag.size)

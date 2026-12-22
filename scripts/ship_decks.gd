@@ -399,7 +399,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	lbl.pixel_size = 0.006
 	lbl.modulate = Color(0.85, 0.72, 0.3, 0.85)
 	lbl.outline_size = 0
-	lbl.position = Vector3(lx, door_h + 1.0, HG_BACK - 0.17)
+	lbl.position = Vector3(lx, door_h + 1.0, HG_BACK - 0.34)
 	lbl.rotation.y = PI
 	root.add_child(lbl)
 	var leaves := []

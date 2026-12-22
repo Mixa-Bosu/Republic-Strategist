@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.66 (Dec 22): The clones take the lift
+Step three of the walking clones: the hangar, the reactor and the cockpit.
+- **They ride the lift.** The doors open, he steps in, turns round, they shut, and a few seconds later he walks out on the other deck. One man at a time. If he isn't in it yet you go first, and if you stand in the doorway he squeezes past.
+- **Visits below and above.** Looker comes down to look at the gunship, Uro has the hangar and the cockpit on his rounds, Crowe and Finch go down for the view, Starrs drops in on the reactor, Finch and Soi go up to bother Hunker. Bell and Plasma come up for cards or a bite. Nobody sits in Wick's seat.
+- **Nine more chats:** the card table (Starrs, Plasma and Bell), the reactor's good noise, the scratch on the gunship, looking down out of a gunship, the button Hunker says not to press. Hunker looks at whoever he talks to.
+- Signs float clear of what a clone is saying.
+- No more tiny hitch when Crowe, Finch or Looker puts his helmet on. The "HANGAR 1" sign isn't buried in the wall any more.
+- For other code: a place's `deck` can be any of the three, `CrewWalk.go` takes him there; `CrewWalk.give_lift(deck, to)` before you move the lift yourself; `HubTags.keep_off` = screen areas no tag may cover.
+- Checked by test: an hour and a half of the ship at speed on all three decks (nobody stuck in the lift, no doors left open), you and a clone wanting the lift at the same moment in every order, all 30 chats with every answer, the hub and menu tests.
+
 ## v0.65.1 (Dec 22): High Command in our own paint, and the 496th in theirs
 Casper: "repaint the two republic high command ... so give them some paint of your own and put them back in there", "paint a third republic high command officer, this is what you wouldve looked liked when you were able to wear armour", "for pte drift and sois old squad, give them 496th models".
 - **High Command's uniform:** a general's dress uniform done as armour. The dome is painted like an officer's cap with the Republic's cog for a badge, the chest is a tunic with a white front, piping and two rows of buttons, the cuffs carry rank rings, a stripe runs down the outside of each thigh and the shins are dark riding boots.

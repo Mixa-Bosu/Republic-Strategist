@@ -6,7 +6,8 @@ extends Node
 ## where and how he walks, CrewPaths finds the way; this moves them, a step a
 ## frame: he gets up, turns to where he's off to, walks, steps aside for you
 ## and for each other, turns to face what he came for and stands about in his
-## own way. CrewBody keeps his boots on the deck through all of it.
+## own way. CrewBody keeps his boots on the deck through all of it. To another
+## deck he takes the lift, one man at a time (v0.66).
 ##
 ## The command room still makes the clones (its _crew and _bunkers) and puts
 ## each at his post. That's where he lives: he waits there when he has
@@ -14,7 +15,7 @@ extends Node
 ## changes. Turned off (aboard the Bastion, or in the opening) everyone
 ## stays at his post.
 
-enum {STAY, RISE, TURN, WALK, SETTLE}
+enum {STAY, RISE, TURN, WALK, SETTLE, RIDE}
 
 const RISE_TIME := 1.15       # getting up off a bench
 const SETTLE_TIME := 1.1      # and down onto one
@@ -24,6 +25,8 @@ const PUSH := 1.5             # m/s2 he gets going with
 const BRAKE := 1.0            # and slows with, coming up to where he stops
 const ASIDE := 0.42           # how far he steps out of somebody's way
 const PATIENCE := 1.8         # seconds behind something before he tries another way
+const RIDE_TIME := 3.4        # seconds between the war room and either deck
+const DOORS := 0.7            # and for the lift's doors to open
 const AWAY := 25000           # ms gone from the ship: they've all moved on when you're back
 const CONSOLE := "walk/console"
 const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "cockpit": 1}
@@ -50,6 +53,8 @@ class Man:
 	var spin := 0.0            # rad/s he's turning at
 	var hatted := false        # back at his post with his helmet still on, as you were looking
 	var body: CrewBody
+	var leg := ""              # the lift: "in", then "turn", "shut", "away", "open", "out"
+	var off := 0.0             # metres of his way that are inside the lift
 	var stuck := 0.0
 	var brave := 0.0           # seconds he walks on past the others regardless
 	var steps := 0.0
@@ -77,6 +82,8 @@ var places: Array = []
 var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
 var _plans := {}               # deck -> CrewPaths
+var _rider: Man                # who has the lift, till its doors shut behind him
+var _mine := {}                # deck -> true: its doors are open for one of them
 var _last := 0
 var _look := 0.0
 var _news := {}                # id -> true: he has something to tell you
@@ -91,6 +98,9 @@ func setup(r: Node3D) -> void:
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
 		_plans["hangar"] = CrewPaths.new(h.boxes, h.walls, [])
+	if r._decks.has("cockpit"):
+		var c: Dictionary = r._decks.cockpit
+		_plans["cockpit"] = CrewPaths.new(c.boxes, c.walls, [])
 
 
 ## Are they free to roam? Not aboard the Bastion, nor before the campaign.
@@ -120,6 +130,7 @@ func tick(delta: float) -> void:
 	if on:
 		_ask_one()
 		_send_somebody(delta)
+	_doors(delta)
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
@@ -218,7 +229,7 @@ func _ask_one() -> void:
 func _walking() -> int:
 	var n := 0
 	for m: Man in men.values():
-		if m.doing in [RISE, TURN, WALK]:
+		if m.doing in [RISE, TURN, WALK, RIDE]:
 			n += 1
 	return n
 
@@ -267,7 +278,7 @@ func _follow(m: Man) -> void:
 
 func _free_places(m: Man, where: String) -> Array:
 	return places.filter(func(p):
-		return p.room == where and p.deck == m.deck and p != m.place and not _taken(p, m))
+		return p.room == where and p != m.place and not _taken(p, m))
 
 
 ## Somebody is there, or on his way, or it's where he always sits.
@@ -334,16 +345,17 @@ func _next_place(m: Man) -> Dictionary:
 ## Send him to a place. False if he can't get there.
 func go(m: Man, to: Dictionary) -> bool:
 	var plan: CrewPaths = _plans.get(m.deck)
-	if plan == null or to.deck != m.deck:
+	if plan == null or not _plans.has(to.deck) or m.leg != "":
 		return false
+	var ride: bool = to.deck != m.deck
 	var seated := sits_at(m.place) and m.doing in [STAY, SETTLE]
 	var from := m.pos()
 	if seated:
 		# (he stands up over his own feet, if there's room there)
 		var up := m.body.over_feet() if m.body != null else m.rig.position
 		from = Vector2(up.x, up.z)
-	var end := Vector2(to.at.x, to.at.z)
-	if sits_at(to):
+	var end := _flat(room._lift_of(m.deck).step) if ride else Vector2(to.at.x, to.at.z)
+	if sits_at(to) and not ride:
 		end = _before_seat(plan, to)
 	var way := plan.way(from, end, _crowd(m))
 	if way.is_empty():
@@ -353,9 +365,7 @@ func go(m: Man, to: Dictionary) -> bool:
 		way[0] = from
 	if from.distance_to(way[0]) > 0.05:
 		way.insert(0, from)
-	m.way = way
-	m.total = CrewPaths.length(way)
-	m.gone = 0.0
+	_take_way(m, way)
 	m.speed = 0.0
 	m.side = 0.0
 	m.drift = 0.0
@@ -378,6 +388,16 @@ func go(m: Man, to: Dictionary) -> bool:
 	else:
 		_set_off(m)
 	return true
+
+
+func _take_way(m: Man, way: PackedVector2Array) -> void:
+	m.way = way
+	m.total = CrewPaths.length(way)
+	m.gone = 0.0
+
+
+static func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 static func sits_at(p: Dictionary) -> bool:
@@ -431,8 +451,8 @@ func _wear(m: Man, helmet: bool) -> void:
 	r.transform = m.rig.transform
 	m.rig = r
 	m.lit = 0
-	m.pad = null
-	m.foot = null
+	m.pad = r.get_meta("pad") if r.has_meta("pad") else null
+	m.foot = r.get_meta("foot") if r.has_meta("foot") else null
 	m.body = CrewBody.on_rig(r, m.body)
 
 
@@ -471,6 +491,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	_wear(m, to != m.post)
 	m.hatted = false
 	m.place = to
+	m.deck = to.deck
+	m.leg = ""
 	m.doing = STAY
 	m.speed = 0.0
 	m.spin = 0.0
@@ -556,6 +578,8 @@ func _step(m: Man, delta: float) -> void:
 				_sit_or_stand(m)
 		WALK:
 			_walk(m, delta)
+		RIDE:
+			_ride(m, delta)
 		SETTLE:
 			m.t += delta / SETTLE_TIME
 			var e := _ease(m.t / 0.85)
@@ -601,7 +625,9 @@ func _gaze(m: Man) -> Vector3:
 		var you := Vector2(room._walk.pos.x, room._walk.pos.z) - m.pos()
 		if you.length() < 2.6 and you.normalized().dot(Vector2(sin(m.yaw), cos(m.yaw))) > 0.45:
 			return room._walk.pos + eyes
-	if m.gone >= m.total - 0.35:
+	if m.doing == RIDE:
+		return Vector3.INF
+	if m.gone >= m.total - 0.35 and m.place.deck == m.deck:
 		return m.place.face * Vector3(1, 0, 1) + Vector3(0, m.rig.position.y + 1.3, 0)
 	var on := CrewPaths.at(m.way, minf(m.gone + 1.9, m.total))
 	return Vector3(on.x, m.rig.position.y + 1.45, on.y)
@@ -644,7 +670,8 @@ func _walk(m: Man, delta: float) -> void:
 			if plan.room_beside(here, right * s * ASIDE) < 0.5:
 				s = -s
 			aside = s * ASIDE * plan.room_beside(here, right * s * ASIDE)
-		if ahead > 0.0 and absf(beside) < clear * 0.8 and (e[2] or m.brave <= 0.0):
+		# (stood in the lift's doorway, you get squeezed past after a moment)
+		if ahead > 0.0 and absf(beside) < clear * 0.8 and (m.brave <= 0.0 or (e[2] and m.leg == "")):
 			want = minf(want, pace * clampf((ahead - 0.72) / 0.6, 0.0, 1.0))
 	if aside != 0.0 or m.side != 0.0:
 		aside *= plan.room_beside(here, right * aside)
@@ -656,6 +683,9 @@ func _walk(m: Man, delta: float) -> void:
 	m.drift += (12.0 * (aside - m.side) - 7.0 * m.drift) * minf(delta, 0.05)
 	m.side += m.drift * delta
 	if m.held:
+		want = 0.0
+	var waits := _at_lift(m)
+	if waits:
 		want = 0.0
 
 	m.speed = move_toward(m.speed, want, PUSH * delta * (2.0 if want < m.speed else 1.0))
@@ -675,7 +705,7 @@ func _walk(m: Man, delta: float) -> void:
 		m.stuck += delta
 		if m.clip == _gait(m):
 			_play(m, _ready_clip(m), 0.45)
-		if m.stuck > PATIENCE and not m.held:
+		if m.stuck > PATIENCE and not m.held and not waits:
 			m.stuck = 0.0
 			m.brave = 2.5
 			_think_again(m)
@@ -700,15 +730,138 @@ func _walk(m: Man, delta: float) -> void:
 
 ## Stood behind somebody for too long: another way there, or another place.
 func _think_again(m: Man) -> void:
+	if m.leg != "":
+		return
 	var plan: CrewPaths = _plans[m.deck]
-	var way := plan.way(m.pos(), Vector2(m.place.at.x, m.place.at.z), _crowd(m))
+	var way := plan.way(m.pos(), _flat(m.place.at if m.place.deck == m.deck else room._lift_of(m.deck).step), _crowd(m))
 	if way.is_empty():
 		return
 	way.insert(0, m.pos())
-	m.way = way
-	m.total = CrewPaths.length(way)
-	m.gone = 0.0
+	_take_way(m, way)
 	m.side = 0.0
+
+
+# ---------------------------------------------------------------- the lift
+
+## The last steps to the lift, or the first out of it. True while he has to
+## wait: for whoever has it (you, too), or for the doors.
+func _at_lift(m: Man) -> bool:
+	var lift: Dictionary = room._lift_of(m.deck)
+	if m.leg == "out":
+		if m.gone > m.off + 0.35:
+			m.leg = ""   # (and the doors shut behind him)
+			_rider = null
+		return false
+	var left := m.total - m.gone
+	if m.leg == "in":
+		return left > m.off + 0.12 and left < m.off + 0.5 and float(lift.open) < 0.85
+	if m.place.deck == m.deck or left > 2.2:
+		return false
+	if _rider == null and not room._lifting and not m.held:
+		_rider = m
+		m.leg = "in"
+		m.off = _flat(lift.step).distance_to(_flat(lift.car))
+		var on := m.way
+		on.append(_flat(lift.car))
+		m.way = on
+		m.total += m.off
+		return false
+	return left < 1.3
+
+
+## In the lift: he turns round, the doors shut, and a moment later they open
+## on the other deck.
+func _ride(m: Man, delta: float) -> void:
+	var lift: Dictionary = room._lift_of(m.deck)
+	if m.held and room.walking and m.leg in ["turn", "shut"]:
+		m.leg = "turn"   # (you've caught him in the doorway)
+		m.t = 0.0
+		_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+		return
+	match m.leg:
+		"turn":
+			m.t += delta
+			if _turn_to(m, float(lift.out_yaw) + PI, delta, SPIN) < 0.5 and m.t > 0.5:
+				m.leg = "shut"
+		"shut":
+			_turn_to(m, float(lift.out_yaw) + PI, delta, SPIN)
+			if float(lift.open) <= 0.0:
+				m.leg = "away"
+				m.t = 0.0
+		"away":
+			m.t += delta
+			if m.t < RIDE_TIME * (2.0 if "hub" not in [m.deck, m.place.deck] else 1.0) or room._lifting:
+				return
+			var there: Dictionary = room._lift_of(m.place.deck)
+			var plan: CrewPaths = _plans[m.place.deck]
+			m.deck = m.place.deck
+			var way := plan.way(_flat(there.step), _before_seat(plan, m.place) if sits_at(m.place) else _flat(m.place.at), _crowd(m))
+			if way.is_empty():
+				way = PackedVector2Array([_flat(there.step)])
+			way.insert(0, _flat(there.car))
+			_take_way(m, way)
+			m.off = way[0].distance_to(way[1])
+			m.rig.position = Vector3(there.car.x, 0.0 if m.deck == "hub" else float(room._decks[m.deck].y), there.car.z)
+			m.yaw = wrapf(float(there.out_yaw) + PI, -PI, PI)
+			m.spin = 0.0
+			m.rig.rotation = Vector3(0, m.yaw, 0)
+			if m.body != null:
+				m.body.reset()
+			m.leg = "open"
+		"open":
+			if float(lift.open) > 0.85 and not m.held:
+				m.leg = "out"
+				_set_off(m)
+
+
+## The doors of the lift he's at. (The ones you ride move by themselves.)
+func _doors(delta: float) -> void:
+	if _rider != null and (_rider.rig == null or _rider.leg == "" or men.get(_rider.id) != _rider):
+		_rider = null
+	if _rider != null and not _mine.has(_rider.deck) and _rider.leg != "away":
+		_mine[_rider.deck] = false
+	for deck in _mine.keys():
+		var lift: Dictionary = room._lift_of(deck)
+		if room._lifting:
+			continue
+		var yes: bool = _rider != null and _rider.deck == deck and _rider.leg in ["in", "turn", "open", "out"]
+		if _mine[deck] != yes:
+			_mine[deck] = yes
+			_door_sound(lift.car)
+		var k := move_toward(float(lift.open), 1.0 if yes else 0.0, delta / DOORS)
+		ShipDecks.set_doors(lift, k)
+		if not yes and k <= 0.0:
+			_mine.erase(deck)
+
+
+func _door_sound(at: Vector3) -> void:
+	var far: float = room._camera.global_position.distance_to(at) if room._camera != null else 0.0
+	if far < 14.0:
+		Sfx.play("door", -14.0 - maxf(0.0, far - 2.5) * 1.6, 0.08)
+
+
+## You want the lift. False if one of them is stepping in or out of it just
+## now where you are; if he's between decks he's there already.
+func give_lift(deck: String, to: String) -> bool:
+	if _rider == null:
+		return true
+	if _rider.leg == "in" and _rider.deck == deck and _rider.gone < _rider.total - _rider.off + 0.1:
+		# He's not in it yet: after you, sir.
+		_rider.way = _rider.way.slice(0, -1)
+		_rider.total -= _rider.off
+		_rider.leg = ""
+		_rider = null
+		return true
+	if _rider.leg != "away":
+		return _rider.deck != deck and _rider.deck != to
+	_put(_rider, _rider.place)
+	_rider = null
+	return true
+
+
+## Who's in the way of the lift doors.
+func lift_rider() -> String:
+	return "" if _rider == null else _rider.id
 
 
 ## Everyone else on his deck: [where, velocity, is it you].
@@ -732,6 +885,16 @@ func _others(m: Man) -> Array:
 func _arrive(m: Man) -> void:
 	m.speed = 0.0
 	m.gone = m.total
+	if m.leg == "in":
+		m.leg = "turn"
+		m.t = 0.0
+		m.doing = RIDE
+		m.rig.clip_speed(1.0)
+		_play(m, _ready_clip(m), 0.5)
+		return
+	if m.leg == "out":
+		m.leg = ""
+		_rider = null
 	m.doing = TURN
 	m.rig.clip_speed(1.0)
 	if m.place == m.post:
@@ -866,6 +1029,7 @@ func _play(m: Man, clip: String, blend: float, at := -1.0) -> void:
 func _hold_pad(m: Man, yes: bool) -> void:
 	if m.pad == null and yes:
 		m.pad = m.rig.hand_prop(_datapad())
+		m.rig.set_meta("pad", m.pad)
 	if m.pad != null:
 		m.pad.visible = yes
 
@@ -966,7 +1130,9 @@ func watched(m: Man) -> bool:
 ## Drawn only where you can see him, and lit by the room he's in.
 func _show(m: Man) -> void:
 	var where := CrewLife.room_at(m.rig.position)
-	var seen := true
+	if m.leg != "":
+		where = "war" if m.deck == "hub" else m.deck   # (in the lift)
+	var seen := m.leg != "away"
 	match where:
 		"hall", "bunk", "lock":
 			seen = _open("annex")
@@ -974,7 +1140,9 @@ func _show(m: Man) -> void:
 			seen = _open(where)
 		"hangar", "reactor":
 			var h: Dictionary = room._decks.hangar
-			seen = (h.root as Node3D).visible and (where == "hangar" or (h.reactor as Node3D).visible)
+			seen = seen and (h.root as Node3D).visible and (where == "hangar" or (h.reactor as Node3D).visible)
+		"cockpit":
+			seen = seen and (room._decks.cockpit.root as Node3D).visible
 	if seen and not room.walking and room._deck == "hub" and room._camera.global_position.distance_to(m.rig.position + Vector3(0, 1.4, 0)) < 0.9:
 		seen = false   # (he's walked in front of the holotable's camera)
 	if m.rig.visible != seen:
@@ -1008,6 +1176,7 @@ func _footfall(m: Man) -> void:
 		m.foot.max_distance = 10.0
 		m.foot.max_polyphony = 2
 		m.rig.add_child(m.foot)
+		m.rig.set_meta("foot", m.foot)
 	if Sfx.muted or m.foot.stream == null:
 		return
 	m.foot.pitch_scale = 0.8 * randf_range(0.9, 1.12)

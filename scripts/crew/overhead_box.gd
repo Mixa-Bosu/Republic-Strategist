@@ -23,6 +23,7 @@ var tall := 1.85
 var _text := ""
 var _dots := false
 var _root: Control
+var _box: PanelContainer
 var _name: Label
 var _words: Label
 var _view: SubViewport
@@ -50,6 +51,7 @@ func _init() -> void:
 	box.offset_bottom = -22
 	box.offset_top = -22
 	_root.add_child(box)
+	_box = box
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	box.add_child(col)
@@ -145,3 +147,12 @@ func tick(delta: float, eye: Vector3, clear: bool) -> void:
 ## All the words are out (he may still be holding the box up).
 func said() -> bool:
 	return over or t >= line.total
+
+
+## Where his words are on the screen.
+func on_screen(cam: Camera3D) -> Rect2:
+	if not visible or cam.is_position_behind(global_position):
+		return Rect2()
+	var p := cam.unproject_position(global_position)
+	var k := p.distance_to(cam.unproject_position(global_position + cam.global_basis.y * pixel_size * 2.0))
+	return Rect2(p - Vector2(_box.size.x * 0.5, _box.size.y + 13.0) * k, _box.size * k)

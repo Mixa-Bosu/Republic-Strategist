@@ -1395,6 +1395,10 @@ func ride_lift(to: String) -> void:
 	var dest: Dictionary = _lift_of(to)
 	if from.is_empty() or dest.is_empty():
 		return
+	if not _roam.give_lift(_deck, to):
+		Sfx.play("ui_click", -8.0)
+		toast("%s has the lift. Give him a second." % Cast.short_of(_roam.lift_rider()))
+		return
 	_lifting = true
 	_tag.hide()
 	for k in _decks:
@@ -1612,6 +1616,8 @@ func _build_bunkers() -> void:
 	_bunk_key = key
 	for b in _bunkers:
 		(b.rig as Node3D).queue_free()
+		if b.get("spare") != null:
+			(b.spare as Node3D).queue_free()
 		if b.get("helmet") != null and is_instance_valid(b.helmet):
 			(b.helmet as Node3D).queue_free()
 	_bunkers = []
@@ -1640,7 +1646,8 @@ func _build_bunkers() -> void:
 		var off_out: bool = bool(sp.get("bare", false)) and _roam.is_out(id)
 		if hm != null:
 			hm.visible = not off_out
-		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm, "out": off_out})
+		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm, "out": off_out,
+			"spare": _spare_rig(id, not off_out) if bool(sp.get("bare", false)) else null})
 
 
 ## Does he have his helmet off at his post in the locker room?
@@ -1660,16 +1667,41 @@ func helmet_on(id: String, yes: bool) -> void:
 	else:
 		Cast.bare[id] = true
 	var old: TrooperRig = b.rig
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+	var rig: TrooperRig = b.spare if b.get("spare") != null else _spare_rig(id, yes)
 	rig.copy_setup(old)
 	rig.transform = old.transform
 	rig.visible = old.visible
-	add_child(rig)
-	_annex_layer(rig)
+	rig.process_mode = old.process_mode
 	b.rig = rig
-	old.queue_free()
+	b.spare = old
+	_put_away(old)
 	if b.get("helmet") != null and is_instance_valid(b.helmet):
 		(b.helmet as Node3D).visible = not yes
+
+
+## The same clone with his helmet on (or off), waiting out of sight: making
+## him takes a sixtieth of a second, which you'd notice as you walk.
+func _spare_rig(id: String, helmet: bool) -> TrooperRig:
+	var was: bool = Cast.bare.has(id)
+	if helmet:
+		Cast.bare.erase(id)
+	else:
+		Cast.bare[id] = true
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+	if was:
+		Cast.bare[id] = true
+	else:
+		Cast.bare.erase(id)
+	rig.anim_set = "hub"
+	add_child(rig)
+	_annex_layer(rig)
+	_put_away(rig)
+	return rig
+
+
+func _put_away(rig: TrooperRig) -> void:
+	rig.visible = false
+	rig.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 ## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
@@ -2076,6 +2108,7 @@ func _walk_look() -> void:
 		if tm >= 0.0 and tm < best:
 			best = tm
 			_look_at = "medic"
+	_hud.tags.keep_off = _chat.on_screen(_camera)
 	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
 
 

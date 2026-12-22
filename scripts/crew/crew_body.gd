@@ -81,6 +81,9 @@ static func on_rig(r: TrooperRig, old: CrewBody = null) -> CrewBody:
 		b._look = old._look
 		b._fresh = old._fresh
 		b.walking = old.walking
+	for c in sk.get_children():
+		if c is CrewBody:
+			c.free()   # (he's worn this helmet before)
 	sk.add_child(b)
 	return b
 
