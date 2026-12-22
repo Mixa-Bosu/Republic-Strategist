@@ -41,6 +41,9 @@ var done := false                   # he is down
 var hunkered := false
 var held := false                   # in the middle of a move that nothing may cut short
 var busy_hands := false             # down on a knee with something to do
+var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
+var flat := false                   # on his back, or getting up from it
+var _shots := 0                     # since he last changed his power pack
 
 ## Where he has settled: {kind, dir (tile direction to the cover), side (+1 =
 ## he'd step out to his left, -1 his right, 0 nowhere), pos, yaw, wall}
@@ -68,6 +71,8 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 	if rig is TrooperRig:
 		moves = (rig as TrooperRig).is_animated()
 		clone = moves
+		if clone and not (rig as TrooperRig).sidearm:
+			free = (rig as TrooperRig).has_clip("rescue/hit_chest")
 	elif rig is DroidRig:
 		moves = (rig as DroidRig).is_animated()
 		b2 = (rig as DroidRig).kind == "b2"
@@ -253,6 +258,11 @@ func stand_down() -> float:
 	if done:
 		return 0.0
 	return settle()
+
+
+## Is he in the middle of something of his own, or free to do as he's told?
+func idle() -> bool:
+	return not done and not held and target.is_empty() and _job.is_empty()
 
 
 ## Into the best stance his tile has (after a move, or when the foes have moved).
@@ -479,6 +489,122 @@ func point(at: Vector3, wave := false) -> float:
 	return lead + 0.8
 
 
+# ================================================================ the free clips (v0.71)
+
+## He is hit and stays up: it goes through him with the rifle still in both
+## hands. False if there is no clip for how he is standing just now.
+func take() -> bool:
+	if not free or done or held or (not _job.is_empty() and _job.do == "run"):
+		return false
+	var c := ""
+	if not target.is_empty():
+		c = "rescue/hit_chest_aim"
+	elif stance.kind == LOW and not hunkered:
+		c = "rescue/hit_low"
+	elif stance.kind == OPEN:
+		c = ["rescue/hit_chest", "rescue/hit_head"].pick_random()
+	return c != "" and (rig as TrooperRig).gesture(c, 0.07)
+
+
+const RELOAD_EVERY := 3
+
+## He has fired. Every third time he changes his power pack, once he is back
+## behind his cover and nobody wants anything else of him.
+func fired() -> void:
+	if not free or done:
+		return
+	_shots += 1
+	if _shots < RELOAD_EVERY:
+		return
+	view.after(0.75, func():
+		if done or held or not target.is_empty() or not _job.is_empty() or watch_dir != null or (rig as TrooperRig).is_gesturing():
+			return
+		var c := "rescue/reload_low" if stance.kind == LOW else "rescue/reload"
+		if (rig as TrooperRig).gesture(c, 0.25, 1.15):
+			_shots = 0)
+
+
+const KICK_AT := 0.8                 # when his boot lands, in seconds of the clip
+const KICK_SPEED := 1.3
+
+## He puts his boot to a door. Returns when it lands, or -1.0 if he can't.
+func kick(at: Vector3) -> float:
+	if not free or done or not (rig as TrooperRig).has_clip("rescue/kick_door"):
+		return -1.0
+	var way := (at - node.position) * Vector3(1, 0, 1)
+	var yaw := atan2(way.x, way.z)
+	var gap := way.length() - 0.95
+	var spot := node.position + way.normalized() * gap
+	spot.y = view.ground_height(spot.x, spot.z)
+	var lead := _shift(spot, yaw, 0.3 + absf(gap) * 0.35, false)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
+	held = true
+	view.after(lead, func(): (rig as TrooperRig).gesture("rescue/kick_door", 0.14, KICK_SPEED))
+	view.after(lead + 1.8 / KICK_SPEED, func():
+		held = false
+		settle())
+	return lead + KICK_AT / KICK_SPEED
+
+
+## One clip from start to end where he stands, and nothing cuts it short.
+func perform(clip: String, speed := 1.0) -> float:
+	if not free or done or not (rig as TrooperRig).gesture(clip, 0.1, speed):
+		return 0.0
+	held = true
+	var time: float = (rig as TrooperRig)._player.current_animation_length / speed - 0.3
+	view.after(time, func():
+		held = false
+		settle())
+	return time
+
+
+const UP_SPEED := 1.6
+
+## A blast throws him on his back, and he picks himself up again. Returns how
+## long that takes (0 = he only rocks).
+func knock(push: Vector3) -> float:
+	if not free or done or held or not (rig as TrooperRig).has_clip("rescue/knocked_back"):
+		return 0.0
+	var way := (push * Vector3(1, 0, 1)).normalized()
+	if way == Vector3.ZERO:
+		return 0.0
+	var from := node.position
+	var to := from
+	for i in 6:
+		var p := to + way * 0.25
+		if not view.open_ground(p):
+			break
+		to = p
+	held = true
+	flat = true
+	target = {}
+	_job = {}
+	var yaw0 := _yaw
+	var yaw1 := atan2(-way.x, -way.z)     # (he goes over backwards, away from it)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": to, "yaw": yaw1, "wall": false}
+	_plan = to
+	var r := rig as TrooperRig
+	r.gesture("rescue/knocked_back", 0.05, 1.0, 0.0, 0.63)
+	var tw := view._tw()
+	tw.tween_method(func(k: float):
+		if not flat or done:
+			return
+		var p := from.lerp(to, k)
+		node.position = Vector3(p.x, view.ground_height(p.x, p.z), p.z)
+		_yaw = lerp_angle(yaw0, yaw1, minf(1.0, k * 2.5))
+		node.rotation.y = _yaw, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	view.after(0.6, func():
+		if flat and not done:
+			r.gesture("rescue/up_from_back", 0.05, UP_SPEED))
+	var time := 0.6 + (4.3 - 0.35) / UP_SPEED
+	view.after(time, func():
+		if flat:
+			flat = false
+			held = false
+			settle())
+	return time
+
+
 ## Turn to face that way for a while (a terminal, a man he patches up).
 func face(yaw: float) -> void:
 	stance.yaw = yaw
@@ -543,6 +669,7 @@ func _begin(job: Dictionary) -> void:
 	if clone:
 		(rig as TrooperRig).end_gesture()
 	target = {}
+	flat = false
 	_job = job
 	_job.t = 0.0
 
@@ -696,6 +823,10 @@ func _eyes() -> void:
 	if not moves or rig.body == null:
 		return
 	var b: BodyLayer = rig.body
+	if flat:
+		b.aim_at = null
+		b.look_at = null
+		return
 	if not target.is_empty() and target.get("hp", 0) > 0 or not target.is_empty() and b.aim_at != null:
 		b.look_at = null
 		if _job.is_empty() or float(_job.get("t", 0.0)) > float(_job.get("time", 0.0)) * 0.45:

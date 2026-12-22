@@ -78,7 +78,7 @@ static var _libs := {}
 ## walk's speed is its meta "speed", a dive's length its meta "travel".)
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
-const BOTH_HANDS := ["rescue/reload", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle"]
+const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -556,6 +556,16 @@ func play_death(way := "") -> bool:
 	_player.play(clip, 0.1)
 	if _gun:
 		_gun.visible = false
+	return true
+
+
+## Down for good, he lies in the first frame of a clip: a man who is dragged
+## (rescue/up_from_back begins flat on the back, as he was found).
+func lie(clip: String, blend := 0.35) -> bool:
+	if _player == null or not _player.has_animation(clip):
+		return false
+	_player.speed_scale = 1.0
+	_player.play(clip, blend, 0.0001)
 	return true
 
 

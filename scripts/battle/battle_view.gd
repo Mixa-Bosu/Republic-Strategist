@@ -1685,7 +1685,10 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			fx.crackle(hit_place(target), 7)
 			grunt(target, "zap"))
 	tw.tween_interval(0.4)
-	tw.tween_callback(func(): _rest(u))
+	tw.tween_callback(func():
+		_rest(u)
+		if f != null:
+			f.fired())
 	return plan.land + 0.75
 
 
@@ -1729,7 +1732,9 @@ func flinch(target: Dictionary, from: Vector3) -> void:
 		clip = "melee/react_left" if local.x > 0.0 else "melee/react_right"
 	# (Down behind something he only rocks: the clips are for a man on his feet.)
 	var f := fighter(target)
-	if f == null or f.stance.kind == Fighter.OPEN or not f.target.is_empty():
+	if f != null and f.take():
+		pass
+	elif f == null or f.stance.kind == Fighter.OPEN or not f.target.is_empty():
 		(tv.rig as TrooperRig).gesture(clip, 0.12)
 	elif f != null:
 		f.rock((node.global_position - from).normalized(), 1.4)
@@ -1801,6 +1806,95 @@ func _rest(u: Dictionary) -> void:
 		(v.fighter as Fighter).stand_down()
 	else:
 		v.rig.state = TrooperRig.IDLE
+
+
+## Is there room for a man here: on the field, on the floor, not in anything?
+func open_ground(p: Vector3) -> bool:
+	var c := Vector2i(roundi(p.x / CELL + (cols - 1) / 2.0), roundi(p.z / CELL + (rows - 1) / 2.0))
+	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows and int(_grid[c.x][c.y]) == 0
+
+
+const DRAG_PACE := 1.0          # metres a second, in a hurry
+const DRAG_REACH := 1.05        # from the middle of the man on the ground to the heels of the one who has him
+const DRAG_OWN := 0.3           # the clip's own pace
+
+## u has hold of m and pulls him along `path` (tiles, from the one m lies on),
+## walking backwards, and lets go one tile short of his own. Returns how long
+## it takes.
+func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
+	var f := fighter(u)
+	var v: Dictionary = _units[u.t.uid]
+	var mv: Dictionary = _units[m.t.uid]
+	var pts := []
+	for c in path:
+		pts.append(cell_pos(c))
+	pts[0] = (mv.node as Node3D).position
+	if f == null or not f.clone or not (mv.rig is TrooperRig):
+		(mv.node as Node3D).position = pts[-2]
+		return move_unit(u, path.slice(1), 0.0)
+	var tr: TrooperRig = mv.rig
+	var r: TrooperRig = v.rig
+	var mn: Node3D = mv.node
+	# Where the man's hips and head are is read off his bones, so it doesn't
+	# matter how he fell.
+	var flat := Vector3(1, 0, 1)
+	var hips0: Vector3 = tr.bone_pos("pelvis") * flat
+	var head0: Vector3 = tr.bone_pos("head") * flat - hips0
+	pts[0] = hips0 + Vector3(0, (pts[0] as Vector3).y, 0)
+	var way := Curve3D.new()
+	for p in pts:
+		way.add_point(p)
+	var stop := way.get_baked_length() - CELL         # (how far the man himself goes)
+	var pull := stop / DRAG_PACE
+	var ahead: Vector3 = (way.sample_baked(DRAG_REACH) - hips0) * flat
+	var a0 := atan2(head0.x, head0.z)                 # which way his head lies...
+	var a1 := a0                                      # ...and where it has to be to pull him
+	if not open_ground(hips0 + head0.normalized() * DRAG_REACH) or absf(angle_difference(a0, atan2(ahead.x, ahead.z))) > 1.9:
+		a1 = atan2(ahead.x, ahead.z)
+	# He goes round to the man's head and takes him under the arms...
+	var first := hips0 + Vector3(sin(a1), 0, cos(a1)) * DRAG_REACH
+	first.y = ground_height(first.x, first.z)
+	f.held = true
+	var lead := f._shift(first, a1 + PI, 0.35 + 0.3 * ((v.node as Node3D).position - first).length(), false)
+	f.stance = {"kind": Fighter.OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": first, "yaw": a1 + PI, "wall": false}
+	tr.lie("rescue/up_from_back", 0.6)
+	var grip := 0.75
+	var free: bool = f.free
+	after(lead, func():
+		if free:
+			r.gesture("rescue/drag_man", 0.3, DRAG_PACE / DRAG_OWN * 0.9, 0.0, (grip + pull) * DRAG_PACE / DRAG_OWN * 0.9)
+		else:
+			r.gesture("walk_crouching_backward", 0.3, 0.8, 0.0, (grip + pull) * 0.8))
+	# ...and they go.
+	var lay := func(at: Vector3, a: float):           # his hips there, his head that way
+		var inv := mn.global_transform.affine_inverse()
+		var hips: Vector3 = inv * tr.bone_pos("pelvis")
+		var head: Vector3 = inv * tr.bone_pos("head") - hips
+		mn.rotation.y = a - atan2(head.x, head.z)
+		var p: Vector3 = at - Basis(Vector3.UP, mn.rotation.y) * (hips * flat)
+		mn.position = Vector3(p.x, ground_height(p.x, p.z), p.z)
+	var step := func(s: float):
+		var at: Vector3 = way.sample_baked(s)
+		var dir: Vector3 = (way.sample_baked(s + DRAG_REACH) - at) * flat
+		var a := lerp_angle(a1, atan2(dir.x, dir.z), smoothstep(0.0, 1.1, s))
+		lay.call(at, a)
+		var q := at + Vector3(sin(a), 0, cos(a)) * DRAG_REACH
+		q.y = ground_height(q.x, q.z)
+		v.node.position = q
+		f._yaw = a + PI
+		v.node.rotation.y = f._yaw
+		f.stance.pos = q
+		f.stance.yaw = f._yaw
+	var tw := _tw()
+	tw.tween_method(func(k: float): lay.call(hips0, lerp_angle(a0, a1, k)), 0.0, 1.0, lead + grip).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(step, 0.0, stop, pull)
+	tw.tween_callback(func():
+		f._plan = v.node.position
+		f.held = false
+		f.settle())
+	grunt(u, "heave", 0.0, lead + 0.2)
+	grunt(m, "groan", 0.0, lead + 0.9)
+	return lead + grip + pull + 0.4
 
 
 ## A medkit: he goes down beside the man (or sees to himself), a hand on the
@@ -1905,6 +1999,13 @@ func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 		face_cell(u, c)
 		return 0.4
 	var way := (cell_pos(c) - (_units[u.t.uid].node as Node3D).position) * Vector3(1, 0, 1)
+	if act == "force":
+		var boot := f.kick(cell_pos(c))
+		if boot >= 0.0:
+			after(boot, func():
+				Sfx.play_at("hit", _units[u.t.uid].node, 0.0, 0.1, 0.6)
+				fx.puff(cell_pos(c) + Vector3(0, 0.4, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.7, 0.4))
+			return boot
 	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
 	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant"] else 0.45
 	var t := f.work(at, long)
@@ -2161,7 +2262,7 @@ func _blown(at: Vector3, hits: Array) -> void:
 		if h.killed:
 			die(h.u, push, true)
 		else:
-			if hv.has("fighter"):
+			if hv.has("fighter") and (hv.fighter as Fighter).knock(push) <= 0.0:
 				(hv.fighter as Fighter).rock(push.normalized(), 1.8)
 			grunt(h.u, "hurt")
 
@@ -3078,7 +3179,7 @@ func prop_used(i: int) -> void:
 
 
 ## The prisoner is cut loose: his cell drops and he becomes one of your units.
-func free_captive(i: int, u: Dictionary) -> void:
+func free_captive(i: int, u: Dictionary, by := {}) -> void:
 	if i >= 0 and i < _props.size() and _props[i] != null:
 		var n: Node3D = _props[i]
 		var cell := n.get_node_or_null("Cell") as MeshInstance3D
@@ -3092,6 +3193,12 @@ func free_captive(i: int, u: Dictionary) -> void:
 	_add_unit(u)
 	var v: Dictionary = _units[u.t.uid]
 	v.node.rotation.y = PI / 2
+	if _units.has(by.get("t", {}).get("uid")):
+		var way: Vector3 = _units[by.t.uid].node.position - v.node.position
+		v.node.rotation.y = atan2(way.x, way.z)
+	if fighter(u) != null:
+		fighter(u).place()
+		fighter(u).perform("rescue/pulled_up", 1.25)      # they haul him to his feet
 	_float_text(v.node.position + Vector3(0, 2.4, 0), "Freed", Color("7dff9a"))
 	grunt(u, "relief", 0.0, 0.3)
 

@@ -154,7 +154,7 @@ func blow(i: int, hits: Array) -> float:
 		g.wreck = true
 		# Round the gun rather than inside it, where nobody would see it.
 		var eye: Vector3 = (view.camera.global_position - at).normalized()
-		view.fx.explosion(at + eye * 2.6 + Vector3(0, 0.4, 0), 1.9)
+		view.fx.explosion(at + eye * 2.6 + Vector3(0, 0.4, 0), 1.9, Color(1.0, 0.72, 0.38), false)
 		view.fx.flash(at + Vector3(0, 2.0, 0), Color(1.0, 0.8, 0.5), 14.0, 22.0, 0.5)
 		for k in 7:
 			var a := TAU * k / 7.0
@@ -180,7 +180,7 @@ func blow(i: int, hits: Array) -> float:
 		_burn(g.node))
 	view.after(1.3, func():
 		var eye: Vector3 = (view.camera.global_position - at).normalized()
-		view.fx.explosion(at + eye * 2.0 + Vector3(0.6, 1.8, -0.4), 1.3)
+		view.fx.explosion(at + eye * 2.0 + Vector3(0.6, 1.8, -0.4), 1.3, Color(1.0, 0.72, 0.38), false)
 		view.fx.sparks(at + eye * 1.5 + Vector3(0, 1.6, 0), Vector3.UP, 40, Color(1.0, 0.7, 0.3), 2.2))
 	return 3.0
 
@@ -243,7 +243,7 @@ func breach(d: Dictionary, from: Vector3) -> void:
 	if through.dot(way) < 0.0:
 		through = -through
 	view.after(0.35, func():
-		view.fx.explosion(at - through * 0.35, 0.8)
+		view.fx.explosion(at - through * 0.35, 0.8, Color(1.0, 0.72, 0.38), false)
 		for k in 2:
 			var leaf: Node3D = d.left if k == 0 else d.right
 			var to := leaf.global_position + through * randf_range(0.8, 1.2)

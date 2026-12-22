@@ -352,7 +352,8 @@ func mark(at: Vector3, out: Vector3, size: float, col := Color.TRANSPARENT) -> v
 
 
 ## A thermal detonator, a grenade, a shell. size 1 fills about a tile and a half.
-func explosion(at: Vector3, size := 1.0, tint := Color(1.0, 0.72, 0.38)) -> void:
+## soot: the burn it leaves on the ground under it (not for one up in the air).
+func explosion(at: Vector3, size := 1.0, tint := Color(1.0, 0.72, 0.38), soot := true) -> void:
 	_pop("flare", at + Vector3(0, 0.4, 0), Color(1.0, 0.95, 0.85, 1.0), 3.0 * size, 5.0 * size, 0.16)
 	for i in 5:
 		var off := Vector3(randf_range(-0.5, 0.5), randf_range(0.2, 0.9), randf_range(-0.5, 0.5)) * size
@@ -375,7 +376,8 @@ func explosion(at: Vector3, size := 1.0, tint := Color(1.0, 0.72, 0.38)) -> void
 	dirt(at + Vector3(0, 0.1, 0), int(22 * size), 1.0)
 	puff(at + Vector3(0, 0.3, 0), 9, Color(dust.darkened(0.25), 0.75), 1.5 * size, 2.4, 1.5)
 	puff(at + Vector3(0, 0.6, 0), 6, Color(0.13, 0.12, 0.12, 0.7), 1.3 * size, 3.2, 2.2)
-	mark(at, Vector3.UP, 2.6 * size)
+	if soot:
+		mark(at, Vector3.UP, 2.6 * size)
 	flash(at + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.45), 7.0 * size, 9.0 * size, 0.35)
 	shake = maxf(shake, 0.55 * size)
 

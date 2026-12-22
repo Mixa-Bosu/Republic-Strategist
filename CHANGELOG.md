@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.74 (Dec 22): New moves in the ground battles
+Casper, on the free animations: "yeah lets use those animations".
+- **Drag a man to cover.** A clone next to one who is bleeding can pull him out of the line of fire: Interact, "Drag ... to cover", one action. He goes round to the man's head, takes him under the arms and walks backwards with him, up to two tiles, to the safest spot in reach. It is only offered when that spot really is safer. Droids on overwatch still get their shot. He keeps bleeding, so stabilise him next.
+- **A hit goes through him.** A clone who is shot and stays up rocks back with the rifle still in his hands, standing, aiming or on one knee.
+- **A blast throws him on his back.** Whoever survives a detonator or a cannon going up is thrown clear, lands on his back, gets up and goes back to his cover. It costs him nothing.
+- **He changes his power pack** after every third shot, standing or on one knee, once nobody needs him.
+- **Doors get kicked in:** forcing a door is a boot now. A freed prisoner is hauled to his feet by the man who cut him loose.
+- Fixed: a way worked out over a platform could go through its side instead of up the ramp; the black star that hung over a burning cannon is gone.
+- For other code: `Fighter.take / fired / knock / kick / perform`, `BattleView.drag`, `battle.drag_spot`; `rescue/reload_low` is a new clip (`tools/bake_free.gd`).
+- Checked: 35 drags and 168 blasts on four worlds, everyone ended up where he should; every mission fought ten times without pictures and three whole battles with; the bleeding rules; each move looked at on film.
+
 ## v0.73.1 (Dec 22): Clones turn round standing up straight
 Casper, after the clip of v0.69: "he still leans into that turn a crazy amount".
 - **Why he leaned.** The standing animations lean back with the hips pushed out in front, which looks fine on a man who is standing still. Turning, he kept that lean while his boots were somewhere else, so his back tipped 15 degrees and his hips were up to 24 cm off his feet.

@@ -53,7 +53,7 @@ const VB := "ValveBiped.Bip01_"
 const LIBS := {
 	# Battles: the wounded and who comes for them, and what the rifle packs lack.
 	"rescue": {
-		"reload": ["m2m/rifle-reload"],
+		"reload": ["m2m/rifle-reload"], "reload_low": ["m2m/rifle-reload", {"legs": "loco/idle_crouching"}],
 		"reload_pistol": ["m2m/pistol-reload"],
 		"hit_chest": ["m2m/hit-chest", {"over": "loco/idle", "more": 1.8}], "hit_head": ["m2m/hit-head", {"over": "loco/idle", "more": 3.2}],
 		"hit_chest_aim": ["m2m/hit-chest", {"over": "loco/idle_aiming", "more": 1.8}], "hit_low": ["m2m/hit-chest", {"over": "loco/idle_crouching", "more": 1.8}],

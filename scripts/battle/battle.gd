@@ -1406,7 +1406,7 @@ func path_to(u: Dictionary, goal: Vector2i, budget := -1) -> Array:
 	while dist.get(c, 0) > 1:
 		for d in DIRS4:
 			var n: Vector2i = c + d
-			if dist.get(n, -1) == dist[c] - 1:
+			if dist.get(n, -1) == dist[c] - 1 and can_step(n, c):
 				c = n
 				break
 		path.push_front(c)
@@ -1769,7 +1769,65 @@ func interactions(u: Dictionary) -> Array:
 		if bleeding(m) and _cheb(u.cell, m.cell) <= STABILISE_REACH:
 			out.append({"kind": "down", "who": m, "act": "stabilise", "label": "Stabilise %s" % m.t.name, "cost": 1, "ok": true,
 				"desc": "Stop the bleeding. He's out of this fight, but he goes home wounded."})
+			var to := drag_spot(u, m)
+			if to.x >= 0:
+				out.append({"kind": "down", "who": m, "act": "drag", "to": to, "label": "Drag %s to cover" % m.t.name, "cost": 1, "ok": true,
+					"desc": "Take him under the arms and pull him up to %d tiles, out of their line of fire. He still needs stabilising." % DRAG})
 	return out
+
+
+const DRAG := 2              # tiles a man can be pulled in one go
+
+## Where u would pull a bleeding man to: the best covered tile a step or two
+## away, if it is clearly safer than where he is now. (-1, -1) if there's none.
+func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
+	var foes := alive(Game.CIS).filter(func(f): return in_sight(f))
+	if foes.is_empty() or u.get("unarmed", false):
+		return Vector2i(-1, -1)
+	var risk := func(c: Vector2i) -> float:
+		var r := 0.0
+		for f in foes:
+			if Vector2(f.cell).distance_to(Vector2(c)) <= float(f.range) + 4.0 and sight_line(f.cell, c).ok:
+				r += 60.0 - cover(c, f.cell)
+		return r
+	var now: float = risk.call(u.cell)
+	var best := Vector2i(-1, -1)
+	var low := now - 15.0
+	var dist := reachable(u, DRAG)
+	for c in dist:
+		if c == u.cell or c == m.cell:
+			continue
+		var r: float = risk.call(c) + 2.0 * int(dist[c])
+		if r < low:
+			low = r
+			best = c
+	return best
+
+
+## He pulls a bleeding man along behind him. Droids on overwatch fire at him
+## as they would at anyone who moves past them.
+func _drag(u: Dictionary, m: Dictionary, c: Vector2i) -> float:
+	var path := path_to(u, c, DRAG)
+	if path.is_empty():
+		return 0.0
+	var shooters := []
+	for i in path.size():
+		shooters = watchers_of(u).filter(func(w): return in_cone(w, path[i]))
+		if not shooters.is_empty():
+			path = path.slice(0, i + 1)
+			break
+	u.erase("shield")
+	var all := [m.cell, u.cell] + path
+	_log_msg("[color=#7dff9a]%s drags %s out of the line of fire.[/color]" % [u.t.name, m.t.name])
+	u.cell = path[-1]
+	m.cell = all[-2]
+	var t := 0.0
+	if animate and view:
+		t = view.drag(u, m, all)
+	for w in shooters:
+		if u.hp > 0:
+			t += _reaction(w, u, t)
+	return t
 
 
 ## What a terminal offers (one choice per terminal: Casper, "you can get a
@@ -1818,6 +1876,8 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 	match String(opt.act):
 		"stabilise":
 			t += _stabilise(u, opt.who)
+		"drag":
+			t += _drag(u, opt.who, opt.to)
 		"plant", "breach":
 			t += mission.use(u, opt)
 		"force":
@@ -1922,7 +1982,7 @@ func _free_captive(u: Dictionary, p: Dictionary) -> float:
 		mission.freed(m)
 	_log_msg("[color=#7dff9a]%s cuts %s loose. \"Took you long enough.\" He's in the fight from next turn.[/color]" % [u.t.name, t.name])
 	if animate and view:
-		view.free_captive(props.find(p), m)
+		view.free_captive(props.find(p), m, u)
 	return 0.5 if animate else 0.0
 
 
