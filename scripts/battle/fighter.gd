@@ -257,7 +257,7 @@ func stand_down() -> float:
 
 ## Into the best stance his tile has (after a move, or when the foes have moved).
 func settle() -> float:
-	if done or held or not target.is_empty() or not moves:
+	if done or held or not target.is_empty() or not moves or view.landing():
 		return 0.0
 	if not _job.is_empty() and _job.do == "run":
 		return 0.0
@@ -510,6 +510,7 @@ func watch(dir) -> void:
 
 ## The gunship has set him down: into cover, not all at the same moment.
 func landed() -> void:
+	_job = {}               # (nothing he was told while he was still aboard)
 	_yaw = node.rotation.y
 	_plan = node.position
 	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}

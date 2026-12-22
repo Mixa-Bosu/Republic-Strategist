@@ -3,6 +3,8 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.68.1 (Dec 22): Clones stay where the gunship put them
+- **Fixed:** after the gunship landing the whole squad jumped back to where she had come from and slid in over the ground for the first seconds of the fight. They now stand on their tiles from the moment they get there, also when you skip the landing.
 ## v0.68 (Dec 22): Easier fleet orders, and nebulae you can fly into
 Casper's pick for the space battles: "Easier fleet orders".
 - **Routes.** Hold Shift while you right-click to add stops, up to eight, and mix in enemies to go for. Lead your ships round an asteroid field instead of through it. The route is drawn with its stops numbered, and while you hold Shift you see where the next one would join on, and the line at the bottom tells you what Shift and Ctrl do. A plain right-click starts over.
