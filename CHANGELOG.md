@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.94.4 (Dec 22): Names that fit the scientist
+- Two of the scientist's five possible names in the escort mission are new (Soren Marsk, Ivo Doran), to go with the old man he is now.
+
 ## v0.94.3 (Dec 22): Out of the gunship like men, not mannequins
 Casper, after playing: "Lets improve the animations drastically for everyone jumping / climbing out the LAAT when it lands". (Earlier, on the same scene: "they jump out, some drop, one grabs the door to assist him", and "floating and walking on air".)
 - **What it was.** Every man left the door standing up and came down through the air in the same upright pose, his rifle fixed at his shoulder. The whole landing is rebuilt on the rifle set's real jump clips.

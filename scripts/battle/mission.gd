@@ -67,7 +67,7 @@ const BLAST_DMG := 4
 const RELAY_HP := 28
 const VIP_HP := 9
 const LOUD_BY := 5            # the round their alarm goes off by itself
-const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Sena Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ilse Doran"]
+const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Soren Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ivo Doran"]
 
 static var force := ""       # the dev menu and tests: always this kind (test battles only)
 
