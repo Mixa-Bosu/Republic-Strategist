@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.114 (Dec 23): Moves for the boarding scenes
+Casper: "You can find more animations/recording if you need them added to assist with animations". Fifteen new clips for the gunship's and the shuttle's scenes, in `assets/anims/shuttle.res`. The scenes themselves come next and use them.
+
+- **Off recordings of real people** (Carnegie Mellon 127_04 and 127_05): a walk that breaks into a run, and a run that ends on one knee with the rifle up.
+- **Worked out by hand**, because nobody has recorded them: the man in the gunship's door shifting over and watching his troopers climb in (two clips), a rifle snatched off the wall, a helmet put on with both hands, a hand up to the handle, two fingers on the comlink, the rifle looked over standing or walking, a walk with it low in both hands, and four for a pilot (hands on the sticks, his switches overhead and ahead, one button, the throttle).
+- For other code: a clip says in its metas when a hand is on something, where the rifle or the helmet is, where every button is and how far he goes. `CineMoves` (`scripts/cine/cine_moves.gd`) reads them: `helmet()`, `rifle()`, `note()`; `CineSteps.root_at()` the last. `tools/bake_moves.gd` makes the clips, through `tools/bake_free.gd -- shuttle`.
+
 ## v0.113.1 (Dec 23): Recorded moves for the cutscenes: the tools
 Nothing new to see yet. This is what the gunship loading scene is being rebuilt on (Casper on the last one: "Sois lower half does not move in the slightest", "The soldiers jump in and turn super weirdly").
 

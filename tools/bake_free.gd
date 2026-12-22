@@ -58,7 +58,7 @@ const VB := "ValveBiped.Bip01_"
 ##              (CineSteps.root_at), so his boots stay where they tread, and
 ##              he ends where the recording ends: a step up, a turn about
 ## "own/salute" has no recording: nobody's in there was a soldier's. It is
-## worked out in `_salute`.
+## worked out in `_salute`. The other "own/<name>" are tools/bake_moves.gd's.
 const LIBS := {
 	# Battles: the wounded and who comes for them, and what the rifle packs lack.
 	"rescue": {
@@ -155,6 +155,14 @@ const LIBS := {
 		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true}],
 		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true}],
 		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true}],
+	},
+	# Boarding the attack shuttle, the ride in her and out of her again.
+	"shuttle": {
+		"seat_over": ["own/seat_over"], "seat_watch": ["own/seat_watch", {"loop": true}],
+		"handle_up": ["own/handle_up"], "helmet_on": ["own/helmet_on"], "comm_press": ["own/comm_press"],
+		"rack_grab": ["own/rack_grab"], "check_rifle": ["own/check_rifle"], "check_walk": ["own/check_walk"], "walk_rifle": ["own/walk_rifle", {"loop": true}],
+		"pilot_idle": ["own/pilot_idle", {"loop": true}], "pilot_switches": ["own/pilot_switches"], "pilot_press": ["own/pilot_press"], "pilot_go": ["own/pilot_go"],
+		"walk_to_run": ["own/walk_to_run"], "run_to_knee": ["own/run_to_knee"],
 	},
 	# Ways of walking, off real people.
 	"stride": {
@@ -465,6 +473,12 @@ func _bake(e: Array) -> Animation:
 	var opt: Dictionary = e[1] if e.size() > 1 else {}
 	if e[0] == "own/salute":
 		return _write(_salute(), false, 0.0)
+	if String(e[0]).begins_with("own/"):
+		var moves = load("res://tools/bake_moves.gd").new(self)
+		var made := _write(moves.call(String(e[0]).trim_prefix("own/")), opt.get("loop", false), 0.0)
+		for note in moves.notes:
+			made.set_meta(note, moves.notes[note])
+		return made
 	var s := _open(e[0])
 	if s == null:
 		return null

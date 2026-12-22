@@ -79,11 +79,12 @@ static var _libs := {}
 ## walk's speed is its meta "speed", a dive's length its meta "travel".)
 ## ("board" is getting aboard a gunship, for the cutscenes: the same tool.
 ## Its clips carry where the man goes beside them: CineSteps. "shuttle" is
-## the moves nobody recorded, worked out by hand for the cutscenes: the man
-## sat in a gunship's door who shifts over and looks round.)
+## the moves hardly anybody recorded, worked out by hand for the cutscenes:
+## tools/bake_moves.gd, and CineMoves for what goes with them.)
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
-const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2"]
+const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
+	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
