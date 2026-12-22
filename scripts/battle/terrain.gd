@@ -16,6 +16,9 @@ const BIOMES := {
 	"utapau": {"ground": ["9c8c74", "b5a68c", "7a6c58"], "rock": "8a7a62", "sky": "b8a688", "horizon": "dccaa8", "sun": "fff0d8", "tall": "spire"},
 	"kamino": {"ground": ["3c4650", "56626c", "2c343c"], "rock": "6d7780", "sky": "3a444e", "horizon": "7a8692", "sun": "c8d6e4", "tall": "block"},
 	"ship": {"ground": ["3a3f47", "454b55", "2c3036"], "rock": "6b7480", "sky": "05070c", "horizon": "141a24", "sun": "c8d4ff", "tall": "block", "indoor": true},
+	# Worlds of their own among the red ones (v0.62).
+	"mustafar": {"ground": ["2a2422", "3a302c", "191514"], "rock": "3a2e2a", "sky": "3a1510", "horizon": "8a3a20", "sun": "ffb084", "tall": "spire"},
+	"tatooine": {"ground": ["c8aa78", "dcc090", "a08458"], "rock": "a88a62", "sky": "a9bccb", "horizon": "e8d4ac", "sun": "fff0c8", "tall": "spire"},
 	"coruscant": {"ground": ["4a4f57", "5d636c", "3a3e44"], "rock": "6e747d", "sky": "c98a5a", "horizon": "f0b27a", "sun": "ffe0b0", "tall": "block"},
 	# The droid outpost in the canyons of Anaxes (the 5th Fleet opening).
 	"outpost": {"ground": ["7d6c5a", "93816b", "5f5245"], "rock": "857462", "sky": "a9b4bc", "horizon": "e0d6c4", "sun": "fff0d8", "tall": "block"},
@@ -24,18 +27,20 @@ const BIOMES := {
 ## How each world is dressed with Casper's environment packs (v0.33, see
 ## EnvProps). tint: the scanned rocks' colour for that world; cover: scanned
 ## rocks or the sci-fi kit's crates; pillars: tall cover is a standing rock;
-## plants / trees: what grows there; sky: a skybox panorama (assets/sky)
-## instead of the painted sky.
+## plants / trees: what grows there. The sky and the light are MapLook's, the
+## far country and the landmarks MapLand's (v0.62).
 ## v0.44, Casper's Sketchfab packs: base = how many Fort Sunfire buildings
 ## stand around the field (on levelled ground), pylon = the odds of the
 ## Moss comms mast on the skyline, lab = Kamino's cloning tanks and lab
 ## consoles, cafe = the Genesis kitchen's benches and tables as city cover.
 const DRESS := {
-	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "sky": "gloomy", "base": 4, "pylon": 0.5},
+	"geonosis": {"tint": "f0a070", "cover": "rock", "pillars": true, "plants": [], "base": 4, "pylon": 0.5},
+	"mustafar": {"tint": "6a5a54", "cover": "rock", "pillars": true, "plants": [], "base": 3, "pylon": 0.5},
+	"tatooine": {"tint": "f0dcb8", "cover": "rock", "pillars": true, "plants": ["succulent"], "base": 3, "pylon": 0.3},
 	"ryloth": {"tint": "f4e2bc", "cover": "rock", "pillars": true, "plants": ["succulent", "shrub"], "base": 3, "pylon": 0.35},
 	"utapau": {"tint": "e8dcc4", "cover": "rock", "pillars": true, "plants": ["succulent"], "base": 3, "pylon": 0.4},
-	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots", "succulent"], "trees": ["fir_tree"], "base": 2, "pylon": 0.25},
-	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub", "succulent"], "base": 2, "pylon": 0.25},
+	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots"], "trees": ["fir_tree"], "base": 2, "pylon": 0.25},
+	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub"], "base": 2, "pylon": 0.25},
 	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
 	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
 	"umbara": {"tint": "9a90b4", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
@@ -61,11 +66,13 @@ const GROUND := {
 	"kashyyyk": {"base": ["grass_ground", 6.0, "ffffff", 0.0], "patch": ["rocky_terrain_02", 7.0, "e8f0d8", 0.1], "slope": ["rocky_terrain", 10.0, "ffffff", 0.1], "patches": 0.5, "hills": 0.55},
 	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["farm_soil", 6.0, "b4a890", 0.1], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "patches": 0.4, "hills": 0.5},
 	"christophsis": {"base": ["rocky_terrain", 8.0, "b4c4e0", 0.9], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rocky_terrain", 11.0, "a8b8d8", 0.9], "patches": 0.35, "hills": 0.7},
-	"umbara": {"base": ["gravelly_sand", 7.0, "d0c4ff", 0.8], "patch": ["rocky_terrain_02", 7.0, "b4aaf0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "patches": 0.4, "hills": 0.8},
+	"umbara": {"base": ["gravelly_sand", 7.0, "9c96b8", 0.8], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "patches": 0.4, "hills": 0.8},
+	"mustafar": {"base": ["dark_rock", 8.0, "fff0e8", 0.5], "patch": ["gravelly_sand", 7.0, "8a7a74", 0.85], "slope": ["dark_rock", 10.0, "a89890", 0.6], "patches": 0.35, "hills": 0.8, "lava": 1.0},
+	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["gravelly_sand", 7.0, "f4dcb0", 0.35], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "patches": 0.3, "hills": 0.6},
 	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
-	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_wall_006", 6.0, "c8d0d8", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.35, "hills": 0.9, "wet": 0.6},
-	"coruscant": {"base": ["asphalt_02", 7.0, "ffffff", 0.0], "patch": ["hangar_concrete_floor", 7.0, "ffffff", 0.0], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.4, "hills": 0.9},
-	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["snow_04", 7.0, "f4f8ff", 0.0, 0.45], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "patches": 0.3, "hills": 0.9},
+	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_wall_006", 6.0, "c8d0d8", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.25, "hills": 0.9, "wet": 0.6, "paving": 2},
+	"coruscant": {"base": ["concrete_wall_006", 6.0, "b4b6be", 0.7], "patch": ["hangar_concrete_floor", 7.0, "ffffff", 0.5], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.4, "hills": 0.9, "paving": 1},
+	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["snow_field_aerial", 17.0, "eef4ff", 0.0, 0.45], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "patches": 0.3, "hills": 0.9},
 }
 const GROUND_DIR := "res://assets/ground/"
 
@@ -94,7 +101,7 @@ static func height(noise: FastNoiseLite, x: float, z: float, flat: Vector2) -> f
 	if noise.has_meta("indoor"):
 		return 0.0
 	var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
-	var hills := smoothstep(1.0, 2.2, d)
+	var hills := smoothstep(1.0, 2.2, d) * float(noise.get_meta("hills", 1.0))
 	var h := noise.get_noise_2d(x, z) * (0.25 + hills * 9.0) + hills * 2.5
 	if noise.has_meta("pads"):
 		# Level ground under the buildings around the field (v0.44): each pad
@@ -134,7 +141,7 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 				var amount: float = g.get("patches", 0.4)
 				var pw := smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.12, pn)
 				var d := Vector2(absf(x) / flat.x, absf(z) / flat.y).length()
-				var hills := smoothstep(1.05, 2.0, d) * float(g.get("hills", 0.7))
+				var hills := smoothstep(1.05, 2.0, d) * float(g.get("hills", 0.7)) * float(noise.get_meta("hills", 1.0))
 				hills = clampf(hills + (tint.get_noise_2d(z * 1.7, x * 1.7)) * 0.25 * hills, 0.0, 1.0)
 				st.set_color(Color(lerpf(0.86, 1.08, t), pw, hills))
 			else:
@@ -211,6 +218,8 @@ static func ground_material(g: Dictionary) -> ShaderMaterial:
 		if layer == "patch" and l.size() > 4:
 			mat.set_shader_parameter("patch_angle", float(l[4]))
 	mat.set_shader_parameter("wet", float(g.get("wet", 0.0)))
+	mat.set_shader_parameter("paving", int(g.get("paving", 0)))
+	mat.set_shader_parameter("lava", float(g.get("lava", 0.0)))
 	_ground_mats[key] = mat
 	return mat
 
@@ -334,6 +343,8 @@ static func make_tall(kind: String, rng: RandomNumberGenerator, col: Color, h: f
 	return root
 
 
+## The plain environment: aboard a ship, and outdoors only when a sky photo is
+## missing (MapLook has the real ones since v0.62).
 static func make_environment(b: Dictionary) -> Environment:
 	if b.get("indoor", false):
 		var e := Environment.new()
@@ -347,19 +358,12 @@ static func make_environment(b: Dictionary) -> Environment:
 		e.glow_intensity = 0.8
 		return e
 	var sky := Sky.new()
-	var pano := String(b.get("sky_img", ""))
-	if pano != "" and ResourceLoader.exists("res://assets/sky/%s.jpg" % pano):
-		var pm := PanoramaSkyMaterial.new()
-		pm.panorama = load("res://assets/sky/%s.jpg" % pano)
-		pm.energy_multiplier = 1.1
-		sky.sky_material = pm
-	else:
-		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(b.sky)
-		sky_mat.sky_horizon_color = Color(b.horizon)
-		sky_mat.ground_horizon_color = Color(b.horizon)
-		sky_mat.ground_bottom_color = Color(b.ground[2])
-		sky.sky_material = sky_mat
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(b.sky)
+	sky_mat.sky_horizon_color = Color(b.horizon)
+	sky_mat.ground_horizon_color = Color(b.horizon)
+	sky_mat.ground_bottom_color = Color(b.ground[2])
+	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky

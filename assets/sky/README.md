@@ -2,7 +2,7 @@
 
 Panoramas (2048 x 1024, equirectangular) made from cube-face skyboxes on
 [OpenGameArt](https://opengameart.org). Used by `scripts/space/space_skies.gd`
-(space battles) and `scripts/battle/terrain.gd` (Geonosis ground battles).
+(space battles; `gloomy.jpg` was Geonosis's sky until v0.62 and is spare now).
 
 | File | Skybox | Author | Licence |
 | --- | --- | --- | --- |
@@ -18,3 +18,26 @@ Panoramas (2048 x 1024, equirectangular) made from cube-face skyboxes on
   Gloomy's empty lower half was filled with a dusty brown fading in below
   the horizon. These panoramas of the CC BY-SA skies are shared under
   CC BY-SA 3.0, like the originals.
+
+## Battlefield skies (v0.62)
+
+Sky photos from [Poly Haven](https://polyhaven.com),
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/), used by
+`scripts/battle/map_look.gd` over the ground battles (4096 x 1024):
+
+| File | Poly Haven asset |
+| --- | --- |
+| `map_cumulus.jpg` | Kloofendal 48d Partly Cloudy (Pure Sky) |
+| `map_streaks.jpg` | Scythian Tombs (Pure Sky) |
+| `map_storm.jpg` | Overcast Soil (Pure Sky) |
+| `map_snowcloud.jpg` | Kloofendal Overcast (Pure Sky) |
+| `map_sunset.jpg` | Belfast Sunset (Pure Sky) |
+| `map_pinkclouds.jpg` | Citrus Orchard Road (Pure Sky) |
+| `map_stars.jpg` | Kloppenheim 02 (Pure Sky) |
+| `map_broken.jpg` | Kloppenheim 07 (Pure Sky) |
+| `map_towering.jpg` | Table Mountain 2 (Pure Sky) |
+| `map_evening.jpg` | Evening Road 01 (Pure Sky) |
+
+- Changes: the upper half of the 4k HDR only, the sun turned to the middle
+  column, the brightest parts rolled off so it fits in a JPEG. Each world
+  colours its own in the shader.

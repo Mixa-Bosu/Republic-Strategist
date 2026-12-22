@@ -24,6 +24,7 @@ var _dragging := false
 var _sun: DirectionalLight3D
 var _air: CineWeather.Field   # v0.55: the weather the gunship came down through, on the field
 var _flyby_timer := -1.0
+var scars: GroundScars         # craters and burns in the ground (null on a ship)
 var _dress := {}               # Terrain.DRESS for this battle's world
 var _pan := Vector2(20, 15)   # how far the camera may slide from the middle
 var _world := ""              # the battle's biome key: droids dress for it (v0.39.2)
@@ -56,6 +57,7 @@ var _gaps := {}               # how close a man can get to each piece of cover (
 var _prop_cells := {}
 const PANEL_SHIFT := 0.09
 const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
+const PILLAR_SUNK := 0.22      # how much of a standing rock is in the ground
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -169,6 +171,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_noise.fractal_octaves = 4
 	if indoor:
 		_noise.set_meta("indoor", true)
+	elif MapLand.paved(_world):
+		_noise.set_meta("hills", 0.0)     # a city square, a platform over the sea
 	_compound_rect = compound.get("rect", Rect2i()) if not compound.is_empty() else Rect2i()
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
 	# Where the gunship lands the detachment (v0.47): beside the field, level
@@ -190,19 +194,30 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
-	_scenery.add_child(Terrain.build_ground(_noise, _flat, b, _world))
-	var eb := b.duplicate()
-	eb.sky_img = String(_dress.get("sky", ""))
+	var ground := Terrain.build_ground(_noise, _flat, b, _world)
+	_scenery.add_child(ground)
+	scars = null
+	if ground.material_override is ShaderMaterial:
+		# v0.62: a field that has seen fighting before. scar() adds to it.
+		scars = GroundScars.new()
+		var g: Dictionary = MapLand.WORLDS.get(_world, {})
+		var n: Array = g.get("war", [13, 9, 3])
+		scars.old_war(rng, Vector2(cols, rows) * CELL * 0.5, n[0], n[1], n[2])
+		var gm := ground.material_override as ShaderMaterial
+		gm.set_shader_parameter("scars", scars.texture())
+		gm.set_shader_parameter("scars_wide", GroundScars.WIDE)
+		gm.set_shader_parameter("lava_from", Vector2(cols, rows) * CELL * 0.62)
 	# v0.55: the field stands under the sky the gunship came down through
-	# (CineWeather): its time of day, and whatever is falling.
-	var sky_look := CineWeather.look(CineWeather.look_for(planet_id))
-	var grade := CineWeather.grade_field(sky_look, eb)
-	camera.environment = Terrain.make_environment(eb)
-	_sun.light_color = Color(String(eb.sun))
-	if not grade.is_empty():
-		_sun.light_energy = float(grade.sun_e)
-		_sun.rotation_degrees.x = float(grade.sun_pitch)
-		camera.environment.ambient_light_energy = float(grade.ambient_e)
+	# (CineWeather): its time of day, and whatever is falling. v0.59: a real
+	# sky with the world's own light and haze (MapLook).
+	var look_name := CineWeather.look_for(planet_id)
+	var sky_look := CineWeather.look(look_name)
+	var land := MapLook.row(_world, look_name)
+	if indoor or not MapLook.has(land):
+		camera.environment = Terrain.make_environment(b)
+		_sun.light_color = Color(String(b.sun))
+	else:
+		camera.environment = MapLook.apply(land, _sun)
 	if not indoor and (String(sky_look.weather) != "" or bool(sky_look.lightning)):
 		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
 		add_child(_air)
@@ -249,8 +264,6 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_dress_field(grid, rng)
 		if _dress.get("lab", false):
 			_lab_scenery(rng)
-		if planet_id_biome_cold(b):
-			_snow_cliffs(rng)
 
 	if not built.is_empty():
 		_build_compound(built, doors)
@@ -438,6 +451,14 @@ func escape(u: Dictionary) -> float:
 	return 1.0
 
 
+## Leave a mark on the ground at a point (v0.62): "scorch" for a grenade or
+## a blaster burn, "crater" for a shell; size in metres. Nothing happens
+## aboard a ship.
+func scar(at: Vector3, size := 1.6, kind := "scorch") -> void:
+	if scars != null:
+		scars.stamp(at, size, kind)
+
+
 ## Slide the camera over to a tile (the deck is far wider than the screen).
 func focus(c: Vector2i, force := false) -> void:
 	var to := cell_pos(c)
@@ -525,9 +546,16 @@ func _follow_step(delta: float) -> void:
 	_update_camera()
 
 
-## Scenery around the edges.
+## Scenery around the edges. v0.62: the country out to the horizon and the
+## world's landmarks are MapLand's; here are the trees and boulders between.
 func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) -> void:
 	var trees: Array = _dress.get("trees", [])
+	var land := MapLand.has(_world)
+	if land:
+		MapLand.build(_scenery, _world, _noise, _flat, Vector2(cols, rows) * CELL * 0.5, rng,
+			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room), _sun.rotation_degrees.y)
+		if MapLand.paved(_world):
+			return
 	for i in 70:
 		var ang := rng.randf() * TAU
 		var dist := rng.randf_range(1.45, 3.4)
@@ -550,8 +578,10 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 				EnvProps.fit_height(n, clampf(big * 1.4, 9.0, 19.0))
 				n.rotation.y = rng.randf() * TAU
 				p.y += 0.25
-			elif _dress.get("pillars", false):
+			elif _dress.get("pillars", false) and not land:
 				n = _pillar(rng, big)
+			if n == null and land:
+				continue
 			if n == null:
 				n = Terrain.make_tall(b.tall, rng, rock_col.darkened(rng.randf() * 0.2), big)
 				n.scale = Vector3.ONE * (1.0 + big / 8.0)
@@ -573,40 +603,19 @@ func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
 		return
 	var inner := Vector2(cols * CELL * 0.55, rows * CELL * 0.55)
 	# Outcrops and big rock fields, low and flat: they read as the land itself.
-	for i in 16:
+	for i in 9:
 		var kind: String = ["outcrop_a", "outcrop_b", "outcrop_c", "rock_c"][i % 4]
 		var n := _rock(rng, [kind], 0.0)
 		var ang := rng.randf() * TAU
 		var p := Vector3(cos(ang) * _flat.x * rng.randf_range(1.2, 2.4), 0, sin(ang) * _flat.y * rng.randf_range(1.2, 2.4))
-		if (absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0) or _on_pad(p, 4.0) or DropOff.keep_clear(_lz, p, 5.0):
+		if (absf(p.x) < inner.x + 3.0 and absf(p.z) < inner.y + 3.0) or p.z > -inner.y or _on_pad(p, 4.0) or DropOff.keep_clear(_lz, p, 5.0):
 			n.free()
 			continue
 		if kind == "rock_c":
 			EnvProps.fit_width(n, rng.randf_range(4.0, 9.0))
 		else:
-			n.scale = Vector3.ONE * rng.randf_range(0.7, 1.5)
-		if p.z > 0.0:
-			n.scale.y *= 0.6    # flatter on the camera side
+			n.scale = Vector3.ONE * rng.randf_range(0.5, 0.9)
 		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.25, 0)
-		_scenery.add_child(n)
-	for i in 4:
-		var n := _rock(rng, ["field_a", "field_b"], 0.0)
-		n.scale = Vector3.ONE * rng.randf_range(0.45, 0.8)
-		var ang := rng.randf() * TAU
-		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
-		if _on_pad(p, 8.0) or DropOff.keep_clear(_lz, p, 8.0):
-			n.free()
-			continue
-		n.position = p + Vector3(0, ground_height(p.x, p.z) - 0.6, 0)
-		_scenery.add_child(n)
-	# Pebble patches on the field itself (too low to hide anyone).
-	for i in 7:
-		var c := Vector2i(rng.randi() % cols, rng.randi() % rows)
-		if grid[c.x][c.y] != 0:
-			continue
-		var n := _rock(rng, ["scatter_a"], 0.0)
-		n.scale = Vector3(1, 0.55, 1) * rng.randf_range(0.3, 0.45)
-		n.position = cell_pos(c) + Vector3(rng.randf_range(-0.6, 0.6), -0.04, rng.randf_range(-0.6, 0.6))
 		_scenery.add_child(n)
 	# What grows here.
 	var plants: Array = _dress.get("plants", [])
@@ -678,6 +687,7 @@ func _rock(rng: RandomNumberGenerator, kinds: Array, size: float) -> Node3D:
 	if file == "" or not EnvProps.has(file):
 		return null
 	var n := EnvProps.piece(file, -1, rng, _tint())
+	MapLand.dress_rock(_world, n)
 	if size > 0.0:
 		var s := EnvProps.size_of(n)
 		n.scale = Vector3.ONE * minf(size / maxf(s.y, 0.01), size * 2.0 / maxf(maxf(s.x, s.z), 0.01))
@@ -689,17 +699,19 @@ func _tint() -> Color:
 	return Color(String(_dress.get("tint", "ffffff"))) * 1.15
 
 
-## A standing rock: the long boulder stood on its end, h metres tall.
+## A standing rock: the long boulder stood on its end, h metres tall. It
+## stands straight, sunk to where it is wide, so a man can put his back to it.
 func _pillar(rng: RandomNumberGenerator, h: float) -> Node3D:
 	if not EnvProps.has(EnvProps.ROCKS.boulder_b):
 		return null
 	var rock := EnvProps.piece(EnvProps.ROCKS.boulder_b, -1, rng, _tint())
+	MapLand.dress_rock(_world, rock)
 	var outer := Node3D.new()
 	outer.add_child(rock)
-	rock.rotation = Vector3(PI / 2 + rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.1, 0.1))
+	rock.rotation = Vector3(PI / 2 + rng.randf_range(-0.04, 0.04), 0, rng.randf_range(-0.04, 0.04))
 	var box := Models.bounds(rock, Transform3D.IDENTITY)
-	rock.position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
-	outer.scale = Vector3.ONE * (h / maxf(box.size.y, 0.01))
+	rock.position -= Vector3(box.get_center().x, box.position.y + box.size.y * PILLAR_SUNK, box.get_center().z)
+	outer.scale = Vector3.ONE * (h / maxf(box.size.y * (1.0 - PILLAR_SUNK), 0.01))
 	outer.rotation.y = rng.randf() * TAU
 	return outer
 
@@ -806,6 +818,10 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 			return t
 	if _dress.get("pillars", false):
 		return _pillar(rng, h)
+	if b.tall == "crystal":
+		return MapLand.crystal("christophsis" if _world == "umbara" else _world, h, rng)
+	if b.tall == "tree":
+		return MapLand.fungus(h, rng, true)
 	return null
 
 
@@ -1050,30 +1066,6 @@ func _level_compound() -> void:
 	var pads: Array = _noise.get_meta("pads", [])
 	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0})
 	_noise.set_meta("pads", pads)
-
-
-func planet_id_biome_cold(b: Dictionary) -> bool:
-	return b.get("cold", false)
-
-
-## Icy worlds get real rock-and-snow cliffs around the battlefield.
-func _snow_cliffs(rng: RandomNumberGenerator) -> void:
-	for i in 5:
-		var m := Models.load_model(["res://assets/models/snow_rocks.glb"])
-		if m == null:
-			return
-		var bx := Models.bounds(m, Transform3D.IDENTITY)
-		var big: float = maxf(bx.size.x, bx.size.z)
-		var k := 26.0 / maxf(big, 0.01)
-		m.scale = Vector3.ONE * k
-		var ang := PI * 1.1 + i * 0.32 + rng.randf_range(-0.08, 0.08)   # the far side, away from the camera
-		var p := Vector3(cos(ang) * _flat.x * 2.6, 0, sin(ang) * _flat.y * 2.6)
-		if DropOff.keep_clear(_lz, p, 14.0):
-			m.free()
-			continue
-		m.position = p - Vector3(bx.get_center().x, bx.position.y, bx.get_center().z) * k + Vector3(0, ground_height(p.x, p.z) - 1.5, 0)
-		m.rotation.y = rng.randf() * TAU
-		_scenery.add_child(m)
 
 
 ## Ship interior from Quaternius's sci-fi kit (v0.33): deck plates, bulkheads
@@ -1989,6 +1981,7 @@ func _heavy_bolt(from: Vector3, to: Vector3, col: Color) -> void:
 	tw.tween_property(m, "position", to, 0.42)
 	tw.tween_callback(func():
 		_blast(to, col)
+		scar(to, randf_range(2.6, 3.6), "crater")
 		m.queue_free())
 
 

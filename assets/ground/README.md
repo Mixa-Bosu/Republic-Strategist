@@ -5,6 +5,12 @@ Ground textures from [Poly Haven](https://polyhaven.com),
 Dense Sand, Gravelly Sand, Grass Ground, Rocky Terrain, Rocky Terrain 02,
 Snow 02, Snow 04, Snow Field Aerial, Farm Soil, Dark Rock, Dirty Concrete,
 Concrete Wall 006, Concrete Slab Wall, Hangar Concrete Floor and Asphalt 02.
+Since v0.62 also Cliff Side, Marble Cliff 03 and Bark Brown 02 (colour and
+normal map only) for the cliffs, spires and great trees round the field
+(`scripts/battle/land_rock.gdshader`).
+
+`scars.png` is ours: craters, burns and tread marks for `GroundScars`
+(red = burnt, green = height, blue = fresh earth, alpha = how much covers).
 
 Each set is three 1024 px JPEGs:
 

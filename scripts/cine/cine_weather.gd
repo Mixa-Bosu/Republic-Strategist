@@ -38,14 +38,6 @@ const DAY := {
 	"night": 0.0, "lamp": 0.3, "beam": 0.0,
 	# What falls: "" | "rain" | "snow" | "sand" | "ash", and how much (1 = full).
 	"weather": "", "amount": 1.0, "lightning": false,
-	# What the battlefield takes from the look, so she does not come down
-	# through a night sky onto a field at noon: its sky's two colours (sky,
-	# horizon), the sun's colour (sun), how strong it is (sun_e, 0.9 = a
-	# normal day), how high it stands (sun_pitch, degrees: -55 = a normal
-	# day), how strong the sky's own light is (ambient_e, 0.45 = a normal
-	# day), and "dark": true = leave a field alone that is already dark.
-	# {} = the field stays as its world dresses it.
-	"field": {},
 }
 
 const LOOKS := {
@@ -60,13 +52,11 @@ const LOOKS := {
 		"haze": Color(0.98, 0.7, 0.5), "veil": Color(0.97, 0.72, 0.54), "fog": 0.002,
 		"puff_lit": Color(1.0, 0.72, 0.5), "puff_shade": Color(0.42, 0.3, 0.5),
 		"deck_lit": Color(1.0, 0.7, 0.48), "deck_shade": Color(0.38, 0.27, 0.46),
-		"glow": 0.5, "glow_at": 1.0, "night": 0.4, "lamp": 0.62, "beam": 0.12,
-		"field": {"sky": Color(0.27, 0.28, 0.5), "horizon": Color(0.9, 0.68, 0.54), "sun": Color(1.0, 0.83, 0.66),
-			"sun_e": 0.9, "sun_pitch": -24.0}},
+		"glow": 0.5, "glow_at": 1.0, "night": 0.4, "lamp": 0.62, "beam": 0.12},
 	# Sunset over a city world: its lights show up through the cloud.
 	# (The city worlds' battlefields already stand under an evening sky.)
 	"city_dusk": {"base": "dusk", "title": "Sunset over the city",
-		"deck_glow": Color(1.0, 0.8, 0.45), "deck_glow_n": 0.55, "field": {}},
+		"deck_glow": Color(1.0, 0.8, 0.45), "deck_glow_n": 0.55},
 	# A clear night: stars, a moon, moonlit cloud tops. Her bay is lit red.
 	"night": {"title": "Night",
 		"top": Color(0.008, 0.016, 0.05), "mid": Color(0.025, 0.05, 0.12), "low": Color(0.06, 0.1, 0.19),
@@ -76,15 +66,11 @@ const LOOKS := {
 		"haze": Color(0.05, 0.07, 0.12), "veil": Color(0.04, 0.055, 0.1), "fog": 0.0022,
 		"puff_lit": Color(0.34, 0.42, 0.6), "puff_shade": Color(0.035, 0.055, 0.11),
 		"deck_lit": Color(0.28, 0.36, 0.54), "deck_shade": Color(0.03, 0.045, 0.1),
-		"glow": 0.8, "glow_at": 0.85, "night": 1.0, "lamp": 1.3, "beam": 0.5,
-		"field": {"sky": Color(0.02, 0.035, 0.09), "horizon": Color(0.1, 0.15, 0.28), "sun": Color(0.76, 0.83, 1.0),
-			"sun_e": 0.85, "ambient_e": 0.62, "dark": true}},
+		"glow": 0.8, "glow_at": 0.85, "night": 1.0, "lamp": 1.3, "beam": 0.5},
 	# Night over a city that never sleeps: its glow comes up through the cloud.
 	"city_night": {"base": "night", "title": "Night over the city", "stars": 0.5,
 		"haze": Color(0.075, 0.065, 0.1), "veil": Color(0.06, 0.055, 0.09),
-		"deck_glow": Color(1.0, 0.72, 0.36), "deck_glow_n": 0.95,
-		"field": {"sky": Color(0.03, 0.035, 0.08), "horizon": Color(0.32, 0.2, 0.13), "sun": Color(0.78, 0.84, 1.0),
-			"sun_e": 0.85, "ambient_e": 0.62, "dark": true}},
+		"deck_glow": Color(1.0, 0.72, 0.36), "deck_glow_n": 0.95},
 	# Umbara, the shadow world: no stars, no moon, violet mist, and a cold
 	# glow from whatever grows down there.
 	"umbara": {"base": "night", "title": "Shadow world",
@@ -154,9 +140,7 @@ const LOOKS := {
 		"puff_lit": Color(0.13, 0.1, 0.1), "puff_shade": Color(0.6, 0.2, 0.08),
 		"deck_lit": Color(0.24, 0.1, 0.06), "deck_shade": Color(0.045, 0.028, 0.028),
 		"deck_glow": Color(1.0, 0.36, 0.08), "deck_glow_n": 1.25,
-		"glow": 0.9, "glow_at": 0.82, "night": 0.85, "lamp": 1.3, "beam": 0.5, "weather": "ash",
-		"field": {"sky": Color(0.07, 0.03, 0.03), "horizon": Color(0.42, 0.2, 0.12), "sun": Color(1.0, 0.8, 0.62),
-			"sun_e": 0.85, "ambient_e": 0.55, "dark": true}},
+		"glow": 0.9, "glow_at": 0.82, "night": 0.85, "lamp": 1.3, "beam": 0.5, "weather": "ash"},
 	# Felucia, Rodia: warm rain over the jungle, everything a little green.
 	"jungle": {"title": "Jungle rain",
 		"top": Color(0.24, 0.44, 0.4), "mid": Color(0.54, 0.72, 0.5), "low": Color(0.82, 0.9, 0.66),
@@ -508,24 +492,6 @@ class Air extends Node3D:
 
 
 # ---------------------------------------------------------------- the battlefield
-
-## Give a battlefield the look's time of day. `b` is the field's own palette
-## (Terrain.biome: "sky", "horizon", "sun" as html colours), changed in
-## place; what comes back is for the sun and the sky's light: {} when the
-## field stays as it is, else {sun_e, sun_pitch, ambient_e}.
-static func grade_field(L: Dictionary, b: Dictionary) -> Dictionary:
-	var f: Dictionary = L.get("field", {})
-	if f.is_empty() or b.get("indoor", false):
-		return {}
-	if bool(f.get("dark", false)) and Color(String(b.sky)).get_luminance() < 0.2:
-		return {}
-	b["sky"] = (f.sky as Color).to_html(false)
-	b["horizon"] = (f.horizon as Color).to_html(false)
-	b["sun"] = (f.sun as Color).to_html(false)
-	b["sky_img"] = ""          # (a painted panorama would be the wrong time of day)
-	return {"sun_e": float(f.get("sun_e", 0.9)), "sun_pitch": float(f.get("sun_pitch", -55.0)),
-		"ambient_e": float(f.get("ambient_e", 0.45))}
-
 
 ## The same weather on the battlefield, once she has set them down. It
 ## falls as it does for someone standing in it (no gunship's speed), round

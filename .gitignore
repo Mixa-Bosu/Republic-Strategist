@@ -35,3 +35,6 @@ assets/env/**/*.png.import
 # ...but not our own cut-out pine roots (v0.43.1)
 !assets/env/plants/*_cut.png
 !assets/env/plants/*_cut.png.import
+# ...and the grass cards (v0.60)
+!assets/env/clutter/grass.png
+!assets/env/clutter/grass.png.import

@@ -47,8 +47,29 @@ uniform float wet = 0.0;
 // away) moves the colour, to hide the tiling.
 uniform float macro = 0.45;
 
+// Craters, burns and tread marks (v0.62, GroundScars).
+uniform sampler2D scars : filter_linear, repeat_disable, hint_default_black;
+uniform float scars_wide = 0.0;          // metres it covers; 0 = none
+uniform vec3 earth = vec3(0.42, 0.34, 0.27);   // what a shell throws up
+// Paving (v0.62): 1 = Coruscant's square, 2 = Kamino's landing platform.
+uniform int paving = 0;
+// Glowing cracks in black rock (v0.62, Mustafar): how much, and where the
+// field ends (they only open outside it).
+uniform float lava = 0.0;
+uniform vec2 lava_from = vec2(24.0, 18.0);
+
 varying vec3 v_world;
 varying vec3 v_wnormal;
+
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// A line w metres wide where d = 0, smoothed to a pixel.
+float line(float d, float w, float px) { return 1.0 - smoothstep(w * 0.5 - px * 0.5, w * 0.5 + px, abs(d)); }
 
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -117,9 +138,87 @@ void fragment() {
 	float wash = dot(far, vec3(0.333)) / max(dot(avg, vec3(0.333)), 1e-3);
 	alb *= mix(1.0, wash, macro) * COLOR.r * albedo_scale;
 
+	float rough = rh.r;
+	float metal = 0.0;
+	vec3 glow = vec3(0.0);
+
+	if (paving > 0) {
+		float px = max(fwidth(p.x), fwidth(p.y));
+		float cell = paving == 1 ? 3.4 : 5.1;
+		vec2 g = p / cell;
+		vec2 id = floor(g);
+		// Slabs laid in a bond, each a shade of its own.
+		g.x += mod(id.y, 2.0) * 0.5;
+		id = floor(g);
+		vec2 e = (0.5 - abs(fract(g) - 0.5)) * cell;
+		float seam = line(min(e.x, e.y), 0.07, px);
+		float shade = 0.86 + 0.24 * hash2(id) + 0.1 * step(0.82, hash2(id + 3.7));
+		alb = mix(alb, vec3(dot(alb, vec3(0.333))), 0.35) * shade;
+		alb *= 1.0 - 0.6 * seam;
+		rough = mix(rough * mix(0.8, 1.0, hash2(id + 1.3)), 0.95, seam);
+		nrm = mix(nrm, vec3(0.5, 0.5, 1.0), 0.55);
+		// Painted lines, worn through in places.
+		float worn = smoothstep(0.25, 0.55, noise2(p * 1.9) * 0.6 + noise2(p * 7.0) * 0.4);
+		vec3 paint = paving == 1 ? vec3(0.62, 0.44, 0.13) : vec3(0.5, 0.6, 0.66);
+		float r = length(p - vec2(0.0, 0.0));
+		float mark = 0.0;
+		if (paving == 1) {
+			vec2 q = abs(p);
+			mark = max(line(q.y - 21.5, 0.26, px), line(q.y - 22.4, 0.12, px));
+			mark = max(mark, line(q.x - 27.5, 0.26, px));
+			mark *= step(q.x, 27.63) * step(q.y, 22.46);
+			float inlay = max(line(r - 12.0, 0.5, px), line(r - 7.4, 0.2, px));
+			alb *= 1.0 + 0.32 * inlay;
+		} else {
+			mark = max(line(r - 14.0, 0.32, px), line(r - 13.3, 0.12, px));
+			float a = atan(p.y, p.x);
+			mark = max(mark, line(r - 17.0, 1.2, px) * step(0.5, fract(a * 24.0 / 6.2831853)));
+			mark = max(mark, line(abs(p.x) - 30.0, 0.3, px));
+		}
+		alb = mix(alb, paint, mark * worn * 0.75);
+	}
+
+	float ember = 0.0;
+	if (lava > 0.0) {
+		vec2 q = p * 0.16;
+		q += 0.7 * vec2(noise2(p * 0.23 + 4.0), noise2(p * 0.23 + 19.0));
+		float n1 = abs(noise2(q) - 0.5);
+		float n2 = abs(noise2(q * 2.7 + 7.0) - 0.5);
+		float out_there = smoothstep(1.0, 1.55, length(p / lava_from));
+		float open = 0.001 + 0.058 * out_there;
+		float river = smoothstep(open, open * 0.35, n1) * out_there;
+		float vein = smoothstep(0.03, 0.004, n2) * smoothstep(0.22, 0.06, n1) * (0.12 + 0.88 * out_there);
+		float flow = 0.65 + 0.35 * noise2(p * 0.9 + vec2(TIME * 0.35, -TIME * 0.22));
+		ember = clamp(river + vein * 0.75, 0.0, 1.0);
+		vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.55, 0.14), river * flow);
+		glow = hot * ember * flow * 2.2 * lava;
+		glow += vec3(1.0, 0.2, 0.03) * smoothstep(0.2, 0.0, n1) * 0.10 * out_there * lava;
+		alb *= 1.0 - 0.7 * ember;
+	}
+
+	if (scars_wide > 0.0) {
+		vec2 suv = p / scars_wide + 0.5;
+		if (all(greaterThan(suv, vec2(0.0))) && all(lessThan(suv, vec2(1.0)))) {
+			vec4 sc = texture(scars, suv);
+			float one = 1.0 / 1024.0;
+			float hx = texture(scars, suv + vec2(one, 0.0)).g - texture(scars, suv - vec2(one, 0.0)).g;
+			float hz = texture(scars, suv + vec2(0.0, one)).g - texture(scars, suv - vec2(0.0, one)).g;
+			float grit = 0.65 + 0.7 * noise2(p * 9.0);
+			float hard = paving > 0 ? 0.25 : 1.0;      // stone takes the burn, not the hole
+			alb = mix(alb, earth * (0.5 + 0.6 * dot(alb, vec3(0.333)) / 0.3) * grit, sc.b * 0.55 * hard);
+			alb *= 1.0 - 0.42 * clamp((0.5 - sc.g) * 2.0, 0.0, 1.0) * hard;
+			float burn = clamp(sc.r * (0.75 + 0.5 * grit), 0.0, 1.0);
+			alb = mix(alb, vec3(0.018, 0.016, 0.015), burn * 0.8);
+			rough = mix(rough, 1.0, burn);
+			nrm.xy += vec2(-hx, hz) * 2.6 * hard;
+			glow *= 1.0 - burn * 0.5;
+		}
+	}
+
 	ALBEDO = alb * (1.0 - 0.3 * wet);
-	ROUGHNESS = mix(rh.r, rh.r * 0.3, wet);
+	ROUGHNESS = mix(rough, rough * 0.3, wet);
 	SPECULAR = 0.35;
-	NORMAL_MAP = nrm;
+	EMISSION = glow;
+	NORMAL_MAP = clamp(nrm, 0.0, 1.0);
 	NORMAL_MAP_DEPTH = normal_strength;
 }

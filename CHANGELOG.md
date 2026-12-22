@@ -3,6 +3,26 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.62 (Dec 22): Battle maps rebuilt, from the ground to the horizon
+Casper: "make EVERYTHING look better!!!!" (the maps were next after the ship).
+- **Real skies.** Ten sky photos instead of a two-colour fade, one for each kind of weather, coloured for the world. The sun stands where the sky shows it, low on the evening worlds so shadows run long. The haze takes the sky's colour, so far things sink into it.
+- **The land goes on.** The map used to end 45 metres out. Now there is country to the horizon, and every world has its own:
+  - Geonosis: red mesas with rock laid in beds, and thin spires.
+  - Ryloth, Utapau, Tatooine, Anaxes: buttes and cliffs in their own stone.
+  - Christophsis: whole fields of clear blue crystal, some of it 60 metres tall. Mygeeto has ice, and mountains behind it.
+  - Felucia: giant mushrooms, shelf fungus and glowing pitcher plants, small ones up to 17 metre ones.
+  - Kashyyyk: great trees with roots you could hide a gunship behind, and more of them away into the haze.
+  - Umbara: black thorns of rock, and lantern plants that light the ground round them.
+  - Coruscant: a paved square, a skyline with its lights on, and speeders in their lanes overhead.
+  - Kamino: a landing platform over a moving sea, with Tipoca City's domes out in the rain.
+  - Mustafar is its own world now, black rock with rivers of lava. Tatooine too, in pale sand.
+- **Ground that has seen fighting:** shell craters, burns and tread marks. Fire from orbit adds craters of its own, and they stay for the battle.
+- **Standing rocks stand straight** and are wide at the foot, so a man in cover has his back against the stone.
+- **What lies about:** grass and ferns that move in the wind, broad leaves, bushes, stones, driftwood and logs. None of it is cover.
+- **Fewer things to draw than before:** on the five worlds measured, from the battle camera, about 15 to 50% fewer triangles and 20 to 45% fewer draw calls. Not tested on a real graphics card.
+- For other code: `BattleView.scar(at, size, kind)` marks the ground ("scorch", "crater", "treads"), `MapLook` has each hour and weather's sky and light, `MapLand.WORLDS` each world's land, `GroundScars` the marks. Colours go into shaders as they are written: this renderer works in display values.
+- Checked by test: a battle on every world is built and photographed from two cameras, the landing plays, a battle starts and returns to the hub, and the hub test still passes.
+
 ## v0.61 (Dec 22): Ground combat rebuilt around how soldiers move (round one)
 Casper: "new animations to the ground combat ... we will massively overhaul these so that theyre perfect".
 - **They use their cover.** Behind something low they go down on a knee and come up to shoot. Behind something tall they stand with their back to it, step out, fire and step back in. They run up to their cover and slow down into it instead of sliding from tile to tile, turn on the spot with their feet, and dash when you spend both actions.

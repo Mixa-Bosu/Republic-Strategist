@@ -1,5 +1,12 @@
 # Battle environment models
 
+- `clutter/` (v0.62): what lies about on the battlefields, from
+  [Poly Haven](https://polyhaven.com), [CC0](https://creativecommons.org/publicdomain/zero/1.0/),
+  cut down to a few hundred triangles a piece with 512 px textures:
+  `fern.glb` (Fern 02), `broadleaf.glb` (Anthurium Botany 01), `bush.glb` (Wild
+  Rooibos Bush), `branch.glb` (Dry Branches Medium 01), `driftwood.glb` (Dead
+  Quiver Branch 01), `stones.glb` (Namaqualand Stones 01), `log.glb` (Dead Tree
+  Trunk), and `grass.png`, four tufts off the sheet of Grass Medium 01.
 - `rocks/` and `plants/`: photo-scanned models from [Poly Haven](https://polyhaven.com),
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Photography and processing
   by Rob Tuytel, cleanup by Rico Cilliers.
