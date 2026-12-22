@@ -10,6 +10,7 @@ const SHIELD := Color("8fd8ff")      # a droideka's bubble, over its health
 var battle: Node
 var odds := {}                # uid -> "78%"
 var tops := {}                # uid -> how high his tags reach on the screen (KillTalk sits on them)
+var _star := UITheme.line_tex("star")     # over the man who leads
 var from := Vector2.ZERO      # where the line to the target starts (the aim pane's edge); ZERO = no line
 
 
@@ -70,6 +71,10 @@ func _draw() -> void:
 			continue
 		var y := head.y
 		_health(Vector2(head.x, y), u, foe)
+		if battle.chain.leads(u):
+			var wide := clampf(int(u.max_hp) * 9.0, 38.0, 72.0)
+			draw_circle(Vector2(head.x - wide * 0.5 - 9.0, y), 8.5, Color(0.01, 0.07, 0.13, 0.8))
+			draw_texture_rect(_star, Rect2(head.x - wide * 0.5 - 16.0, y - 7.0, 14, 14), false, UITheme.TEXT)
 		y -= 7.0
 		if u.has("bubble_max"):
 			var w := int(u.bubble_max) * 11.0
@@ -140,6 +145,8 @@ func _words(u: Dictionary, over: bool) -> Array:
 	if over:
 		var rank: String = Game.rank_info(String(u.t.rank)).n if not u.t.get("droid", false) else ""
 		out.append(["%s%s" % [u.t.name, ", " + rank if rank != "" and foe == false else ""], 15, Color("ffd9d2") if foe else UITheme.TEXT])
+		if battle.chain.leads(u):
+			out.append(["Leads" if not BattleCommand.steadies(u.t) else "Leads. +%d aim within %d tiles" % [BattleCommand.STEADY, int(BattleCommand.NEAR)], 13, UITheme.LINE])
 		out.append(["Aim %d  Move %d" % [int(u.aim), int(u.move)] + ("  Sees %d" % int(battle.sight.reach(u)) if battle.sight != null and not foe else ""), 12, UITheme.MUTED])
 		if foe and u.has("kind"):
 			if u.has("holds"):

@@ -180,9 +180,25 @@ static func info(id: String) -> Dictionary:
 
 # ---------------------------------------------------------------- a clone's own
 
+## An officer you recruited (Officers) didn't come up through the ranks: the
+## ranks that open his steps. The others have all four by the time they're one.
+const OFFICER_RANKS := ["2lt", "2lt", "lieutenant", "captain"]
+
+
+## The rank a step takes, for him.
+static func rank_for(t: Dictionary, tier: int) -> String:
+	return String(OFFICER_RANKS[tier] if t.get("officer", false) else RANKS[tier])
+
+
 ## His rank opens this many steps.
 static func steps(t: Dictionary) -> int:
-	return steps_at(String(t.get("rank", "private")))
+	return _steps_as(t, String(t.get("rank", "private")))
+
+
+static func _steps_as(t: Dictionary, rank: String) -> int:
+	if not t.get("officer", false):
+		return steps_at(rank)
+	return OFFICER_RANKS.filter(func(r): return Ranks.order(rank) <= Ranks.order(r)).size()
 
 
 static func steps_at(rank: String) -> int:
@@ -254,7 +270,7 @@ static func waiting(t: Dictionary) -> int:
 ## The next rank that opens a step for him ("" when he has them all).
 static func next_rank(t: Dictionary) -> String:
 	var n := steps(t)
-	return RANKS[n] if n < RANKS.size() else ""
+	return rank_for(t, n) if n < RANKS.size() else ""
 
 
 # ---- changing his mind (Casper, Dec 22: "Credits and they go down a rank")
@@ -280,7 +296,7 @@ static func swap_shut(t: Dictionary, id: String) -> String:
 
 ## What he can't do any more a rank lower: the perks of the steps it shuts.
 static func swap_loses(t: Dictionary) -> Array:
-	var left := steps_at(Ranks.below(String(t.rank)))
+	var left := _steps_as(t, RankRules.below(t))
 	var out := []
 	for tier in range(left, RANKS.size()):
 		var id := taken(t, tier)

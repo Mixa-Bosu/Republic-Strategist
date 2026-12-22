@@ -31,6 +31,7 @@ const DOWN := 0.27                    ## how far the camera looks down on them (
 const WAYS := [["loco", ""], ["hub", "rifle_idle"], ["hub", "gest/idle_rifle"]]
 
 var led := true                       ## the first man leads (not in the reserves)
+var apart := APART                    ## metres between two men of a row, if they need more room
 var chosen := {}                      ## the man you picked
 var more := 0                         ## men who didn't fit on the projector
 
@@ -121,7 +122,7 @@ func show_men(list: Array, has_leader := true) -> void:
 			m.rig.queue_free()
 	_men = next
 	_coming = _men.filter(func(m): return m.rig == null)
-	var spots := formation(_men.size(), led)
+	var spots := formation(_men.size(), led, apart)
 	var half := tan(deg_to_rad(FOV * 0.5))
 	var across := half * size.x / maxf(1.0, size.y)
 	_d = 1.42 / half
@@ -138,7 +139,7 @@ func show_men(list: Array, has_leader := true) -> void:
 
 ## Where n men stand: the leader in front, then rows of four and five, each
 ## in the gaps of the one before it.
-static func formation(n: int, lead: bool) -> Array:
+static func formation(n: int, lead: bool, gap := APART) -> Array:
 	var out := []
 	var row := 0
 	if lead and n > 0:
@@ -151,7 +152,7 @@ static func formation(n: int, lead: bool) -> Array:
 		if not lead and n <= most:
 			from = range(here).map(func(i): return i - (here - 1) * 0.5)
 		for i in here:
-			out.append(Vector3(float(from[i]) * APART, 0, -DEEP * (row + (0.55 if lead else 0.0))))
+			out.append(Vector3(float(from[i]) * gap, 0, -DEEP * (row + (0.55 if lead else 0.0))))
 		row += 1
 	return out
 
@@ -261,7 +262,7 @@ func _plate(m: Dictionary) -> void:
 	var font := UITheme.font(600)
 	var px := 19 if lead else 16
 	var name := String(t.name)
-	var room := _on_screen(m.rig.position + Vector3(APART * 1.25, 0, 0)).x - _on_screen(m.rig.position).x - 40.0
+	var room := _on_screen(m.rig.position + Vector3(apart * 1.25, 0, 0)).x - _on_screen(m.rig.position).x - 40.0
 	while name.length() > 4 and font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > maxf(room, 60.0) and not hot and not is_same(t, _over):
 		name = name.left(-2).strip_edges() + "…"
 	var wide := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

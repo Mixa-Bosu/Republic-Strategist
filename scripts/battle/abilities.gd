@@ -6,6 +6,7 @@ extends RefCounted
 ##   3 Interact   doors, terminals, lockers, captives, consoles
 ##   4 Utility    one per class (Casper: the grenade goes to infantry)
 ##   5, 6         what his perks added (Casper, Dec 22; scripts/perks.gd "gives")
+##   the last     the leader's order (scripts/battle/command.gd)
 ## Every number a player sees in the bar comes from here or battle.gd.
 
 ## cost: actions it takes (2 = the whole turn). uses: per battle (-1 = no limit).
@@ -99,6 +100,19 @@ const UTIL := {
 		"desc": "Slaps a charge on a droid right next to him. When your turn ends it goes off: 5 damage to that droid, 2 to everyone beside it. Doesn't end his turn. Two per battle."},
 	"antiarmour": {"name": "Anti-Armour Round", "short": "Anti-Armour", "icon": "antiarmour", "uses": 1, "cost": 2, "target": "enemy", "range": 12.0, "dmg": 7, "edge": 2, "go": "Fire",
 		"desc": "One round that can't miss: 7 damage to one droid, straight through any shield, 2 to the droids next to it. Once per battle."},
+	# ---- what the leader can shout (Casper, Dec 22: the rank system; BattleCommand)
+	"order_move": {"name": "Move It", "icon": "order_move", "uses": 1, "cost": 0, "target": "ally", "range": 99.0, "go": "Shout it",
+		"desc": "Sergeant's order: one of the others gets one more action, wherever he is. Costs the sergeant nothing. Once per battle."},
+	"order_up": {"name": "Everybody Up", "short": "All up", "icon": "order_up", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "heal": 3, "go": "Shout it",
+		"desc": "Warrant officer's order: everyone who's down gets back on his feet with 3 health, and the rest get 2 back. Costs him nothing. Once per battle."},
+	"order_charge": {"name": "Charge", "icon": "order_charge", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "go": "Shout it",
+		"desc": "A bold officer's order: one more move and +10 aim for everyone until the turn ends. Costs him nothing. Once per battle, twice for a lieutenant or higher."},
+	"order_dig": {"name": "Dig In", "icon": "order_dig", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "go": "Shout it",
+		"desc": "A careful officer's order: -15 aim for anyone who shoots at any of you, until your next turn. Costs him nothing. Once per battle, twice for a lieutenant or higher."},
+	"order_kit": {"name": "Resupply", "icon": "order_kit", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "go": "Hand it out",
+		"desc": "A thrifty officer always brings spares: everyone gets one more of everything he carries, like detonators and medkits. Costs him nothing. Once per battle, twice for a lieutenant or higher."},
+	"order_watch": {"name": "Watch Your Sectors", "short": "Sectors", "icon": "order_watch", "uses": 1, "cost": 0, "target": "all", "range": 99.0, "go": "Shout it",
+		"desc": "A teacher's order: everyone goes on overwatch when your turn ends, even the ones who have fired. Costs him nothing. Once per battle, twice for a lieutenant or higher."},
 	"loud": {"name": "Go Loud", "icon": "loud", "uses": 1, "cost": 0, "target": "self",
 		"desc": "One more action, free, and until the turn ends every shot costs him one action, not all of them. Once per battle."},
 }

@@ -2,8 +2,8 @@ class_name SquadPane
 extends GlassPane
 ## The detachment down the left side of a ground battle: a blue hologram bust,
 ## his name, his health and the actions he has left. Amber = the one you
-## command, red = hurt or bleeding, grey = out of the fight. Click a man to
-## take him over.
+## command, red = hurt or bleeding, grey = out of the fight, a star = the man
+## who leads them. Click a man to take him over.
 
 signal picked(u: Dictionary)
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(_col)
 
 
-func refresh(men: Array, selected: Dictionary, status: Callable) -> void:
+func refresh(men: Array, selected: Dictionary, status: Callable, boss := {}) -> void:
 	var sig := ",".join(men.map(func(u): return str(u.t.get("uid", ""))))
 	if sig != _sig:
 		_sig = sig
@@ -41,7 +41,7 @@ func refresh(men: Array, selected: Dictionary, status: Callable) -> void:
 			_rows.append(m)
 		size = Vector2(WIDE, 0)
 	for i in _rows.size():
-		_rows[i].show_state(is_same(men[i], selected), String(status.call(men[i])))
+		_rows[i].show_state(is_same(men[i], selected), String(status.call(men[i])), not boss.is_empty() and is_same(men[i], boss))
 
 
 class _Man extends Button:
@@ -49,6 +49,8 @@ class _Man extends Button:
 	var _bust: TextureRect
 	var _on := false
 	var _status := ""
+	var _lead := false
+	var _star := UITheme.line_tex("star")      # (held here, or it's gone before it is painted)
 
 	func _init(who: Dictionary, h: float) -> void:
 		u = who
@@ -65,8 +67,11 @@ class _Man extends Button:
 		_bust.size = Vector2(px, px)
 		add_child(_bust)
 
-	func show_state(on: bool, status: String) -> void:
+	func show_state(on: bool, status: String, lead := false) -> void:
 		_on = on
+		if lead != _lead:
+			_lead = lead
+			tooltip_text = "%s leads" % u.t.name if lead else ""
 		_status = status
 		disabled = int(u.hp) <= 0
 		_bust.modulate = HoloHeads.DOWN if disabled and _status == "" else (HoloHeads.HURT if int(u.hp) * 5 <= int(u.max_hp) * 2 else HoloHeads.BLUE)
@@ -86,6 +91,11 @@ class _Man extends Button:
 		var legs := mini(1, int(u.get("legs", 0))) if not disabled else 0
 		var pips := maxi(2, int(u.ap))
 		draw_string(UITheme.font(600), Vector2(x, y + 2.0), String(u.t.name), HORIZONTAL_ALIGNMENT_LEFT, w - 2.0 - 11.0 * (pips + legs), 15 if tall else 14, ink)
+		if _lead:
+			# (On the corner of his picture, so that a long name keeps its room.)
+			var at := Vector2(_bust.position.x + _bust.size.x - 9.0, _bust.position.y + 7.0)
+			draw_circle(at, 9.0, Color(0.02, 0.1, 0.18, 0.92))
+			draw_texture_rect(_star, Rect2(at - Vector2(7, 7), Vector2(14, 14)), false, UITheme.TEXT)
 		# Actions left: small diamonds by his name, and an arrow for a move he has to spare.
 		if not disabled:
 			var left := size.x + 2.0 - 11.0 * (pips + legs)

@@ -990,14 +990,14 @@ func _kamino_page() -> void:
 	if not Kamino.online():
 		return
 	var od := _section(col, "Order clones", "Each clone costs supplies. They're ready on Kamino an hour later, and they all come aboard as infantry.")
-	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. They all arrive as infantry in the 77th's armour." % [Kamino.CLONE_SUPPLIES, GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
+	od.add_child(UITheme.label("%d supplies a trooper, ready on Kamino %s after you order. They all arrive as infantry in the 77th's armour." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
 	od.add_child(UITheme.label("Once they're aboard, the crew can train them in any class you've unlocked: the Perks tab in the lockers." if Training.any_open() else "The crew can train them in other classes once you've unlocked some. Ask around for handbooks.", 14, UITheme.MUTED, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)
 	for n in [1, 2, 4, Kamino.MAX_ORDER]:
 		var k: int = n
-		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.CLONE_SUPPLIES], Kamino.order_problem(k), "", func(): _do(Kamino.order(k)))
+		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.price()], Kamino.order_problem(k), "", func(): _do(Kamino.order(k)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	var wait := _section(col, "At Kamino", "Fresh troopers wait at Kamino until one of your ships comes for them. Any ship will do; she takes as many as she has room for.")

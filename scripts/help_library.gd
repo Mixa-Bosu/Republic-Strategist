@@ -98,8 +98,16 @@ const TOPICS := [
 	["Your army", "Tracker sync, docks and the Armoury", [
 		"In a tracker campaign your army is your real LEGO clones. Export from the clone army tracker, then press Sync tracker in the Esc menu. New clones ship in through your Docks (about 3 turns each).",
 		"Without a tracker your clones come from Kamino: see Clones from Kamino. Nobody is recruited on the spot any more.",
-		"[b]Detachments[/b]: the Squad management terminal on the hangar's back wall (the gunship and the deck console open it too). Start a new one, then click men on the right to put them in it. Men of another ship at the same world can come across if there's a berth. Click a man on the projector to put him in command or send him to the reserves, and click the name to change it. Up to 8 go down to a ground fight: the commander first, then by rank.",
+		"[b]Detachments[/b]: the Squad management terminal on the hangar's back wall (the gunship and the deck console open it too). Start a new one, then click men on the right to put them in it. Men of another ship at the same world can come across if there's a berth. Click a man on the projector to put him in command or send him to the reserves, and click the name to change it. Up to 8 go down to a ground fight: the commander first, then by rank. A detachment has room for two corporals. Who can hold which rank is under Ranks and leaders.",
 		"The deck console in the hangar shows your teams, ships and who is on the way in. The lockers open the Armoury: every clone with his kit, perks, service record and your notes.",
+	]],
+	["Ranks and leaders", "Seats, officers and who leads", [
+		"[b]Seats.[/b] There is room for 14 corporals, 5 sergeants and 3 warrant officers. Privates and lance corporals have no limit. A clone who has earned a rank with no seat left waits until one opens, because somebody moved up or fell. He keeps earning XP, and whoever has the most is next. Everybody who holds a rank, and who waits for one, is on the [b]Ranks[/b] page of the Squad management terminal.",
+		"[b]Officers[/b] are recruited. Every 32 soldiers you have, on all your ships and worlds, open a post. High Command then offers you three second lieutenants on the Ranks page, for 200 credits. They climb to lieutenant and captain, and they can go down to the ground like anyone else.",
+		"[b]An officer's style[/b] helps everyone aboard his ship, even when he stays up there. Bold: +5 aim when they attack. Careful: a turn longer before they bleed out. Thrifty: clones from Kamino cost 3 supplies less. Teacher: +1 XP a fight. A captain gives double. Two of the same style don't add up.",
+		"[b]In a fight[/b] whoever leads the detachment wears a star. A corporal or higher steadies the men within 4 tiles of him: +5 aim. A sergeant can give one man an extra action, once a battle. A warrant officer can get everyone who's down back on his feet, once a battle. An officer shouts the order of his style, twice from lieutenant up. An order costs him nothing, as long as he has an action left.",
+		"[b]If the leader goes down[/b] the next man in rank takes over on the spot, with whatever his own rank can do. If he then brings everyone home he has earned his next rank and goes to the front of the line.",
+		"The clones of a LEGO tracker have no limits: they climb from cadet to captain, as many as you like.",
 	]],
 	["Clones from Kamino", "Chime's long-range array, orders and pick-up", [
 		"Campaigns without a tracker get their reinforcements from Kamino. There is no Recruit button: every new trooper is ordered, paid for and fetched.",
@@ -134,9 +142,9 @@ const TOPICS := [
 	]],
 	["Classes and perks", "One of two at each promotion", [
 		"A clone's class comes from his tracker role (no role means Infantry). Each class has its own perk tree.",
-		"[b]Each promotion offers him two perks, and he takes one.[/b] Lance Corporal and Corporal pick something he's always good at. Sergeant picks a new button for the action bar. Warrant Officer gets the mastery of his class.",
+		"[b]Each promotion offers him two perks, and he takes one.[/b] Lance Corporal and Corporal pick something he's always good at. Sergeant picks a new button for the action bar. Warrant Officer gets the mastery of his class. An officer has the first two from the start, and gets the others at Lieutenant and Captain.",
 		"You choose right after the battle he was promoted in, or later on his Perks tab in the lockers. An amber \"Ready for a perk\" under his name means one is waiting. The perk he passed over stays shut.",
-		"[b]Changed your mind?[/b] Click the perk he passed over on his Perks tab. A swap costs 50 to 200 credits, and he goes down a rank: he loses what came with it and picks again once he has earned it back.",
+		"[b]Changed your mind?[/b] Click the perk he passed over on his Perks tab. A swap costs 50 to 200 credits, and he goes down a rank: he loses what came with it and picks again once he has earned it back. His seat is kept for him.",
 		"Armoury > Classes shows every tree.",
 	]],
 	["Ground battles", "Turn-based fights on the surface", [
@@ -160,7 +168,7 @@ const TOPICS := [
 		"[b]Compounds[/b]: most fields have two or three droid buildings. Some have a locked vault with loot or a captured clone. A freed clone fights with you; in a tracker campaign he's flown home to Kamino for a 120 credit bounty, otherwise he joins the squad (wounded). Half of them have a gun turret: it never moves and doesn't count toward winning.",
 		"[b]Utilities[/b]: infantry carry a thermal detonator (3x3 blast, wrecks crates), ordnance two bigger charges, medics a medkit (3 uses), spotters mark a droid (+15 aim and crit for everyone), snipers a sidearm, Signallers rally a clone (one more action), MPs a stun shot, riot troopers a shield, recon and ARF troopers a free sprint, pilots call in a LAAT strafing run.",
 		"[b]Bleeding out[/b]: a clone who drops lies where he fell, bleeding, with 3 turns on the tag over him. Get another clone next to him and Interact (3) to [b]stabilise[/b] him: he's out of the fight but goes home wounded. If droids can see the two of them, Interact also offers to [b]drag[/b] him to cover, up to two tiles. If the timer runs out he dies, unless a medic is still standing and he has never been wounded before. When the fight ends, won or lost, whoever is still bleeding is saved.",
-		"Auto-resolve fights it for you. Battles give XP: 1 for fighting, 1 for a win, 1 per kill. Enough XP and a clone is promoted.",
+		"Auto-resolve fights it for you. Battles give XP: 1 for fighting, 1 for a win, 1 per kill. Enough XP and a clone is promoted, if there's a seat for him (see Ranks and leaders).",
 	]],
 	["Wounds and the fallen", "Infirmaries, med bays, KIA", [
 		"In a ground battle you fight yourself, a clone who drops [b]bleeds out[/b] over 3 turns (see Ground battles): stabilised or still bleeding when it ends, he's wounded; bled out, he's gone. The rules below are for a fight you auto-resolved.",

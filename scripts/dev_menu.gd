@@ -13,7 +13,7 @@ signal relief_requested(army_id: int)   # v0.89: down beside the regiment that c
 signal space_test_requested   # v0.22: open the battle map on Game.battles["test"]
 
 const GS := preload("res://scripts/game_state.gd")
-const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant"]
+const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
 
 # Test battle setup (Casper, round 17).
 var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1, "signaller": 1}
@@ -266,7 +266,7 @@ func _build_test() -> void:
 	var rk := UITheme.button("Rank: %s" % Ranks.info(TEST_RANKS[_rank_i]).n, func():
 		_rank_i = (_rank_i + 1) % TEST_RANKS.size()
 		_build_test())
-	rk.tooltip_text = "Their rank decides their perks: one at lance corporal, corporal and sergeant, the mastery at warrant officer."
+	rk.tooltip_text = "Their rank decides their perks (one at lance corporal, corporal and sergeant, the mastery at warrant officer) and what their leader can do for them."
 	rk.set_meta("help", rk.tooltip_text)
 	row2.add_child(rk)
 	row2.add_child(UITheme.label("Droid squads", 14, UITheme.TEXT))
@@ -1152,8 +1152,9 @@ func _searched() -> String:
 func _xp() -> String:
 	var n := 0
 	for c in _clones():
-		Game.award_xp(c.t, 5)
+		Game.award_xp(c.t, 5, true)
 		n += 1
+	RankRules.settle()
 	return "%d clones got 5 XP." % n
 
 

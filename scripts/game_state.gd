@@ -68,7 +68,6 @@ const TICK_SECONDS := 600.0          # one turn (war step) is 10 minutes on the 
 const INCOME_SECONDS := 1800.0       # credits every 3 turns
 const HUTT_GARRISON := 6             # squads guarding each Hutt world
 const HUTT_EXPAND_CHANCE := 0.004    # per tick: they almost never expand
-const PROMO_LADDER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
 const GENERALS := [
 	{"id": "dorn", "name": "General Kalvex Dorn", "home": "geonosis"},
 	{"id": "tx94", "name": "Tactical Droid TX-94", "home": "muunilinst"},
@@ -144,6 +143,7 @@ var sides := {}              # Hunker's and Soi's side stories (scripts/side_sto
 ## talked to him). id -> true; "_all" = every name (saves from before).
 var met := {}
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
+var officers := {}           # the officers High Command has put up for a post (scripts/officers.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
@@ -253,6 +253,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	sides = {}
 	met = {}
 	kamino = {}
+	officers = {}
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -1573,6 +1574,8 @@ func _war_step() -> Array:
 	_run_hutts()
 	_advance_fleets()
 	turn += 1
+	RankRules.settle()      # (a seat somebody left open since)
+	Officers.tick()
 	ChipStory.tick()
 	SideStories.tick()
 	_check_victory()
@@ -2255,7 +2258,7 @@ func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> v
 			# (Casper, Dec 17). A medic still standing halves the odds.
 			var won_here: bool = winner == REPUBLIC
 			var medic := alive.any(func(t): return "medic" in String(t.get("role", "")).to_lower() and not t.get("wounded", false))
-			var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0)
+			var odds := (KIA_WON if won_here else KIA_LOST) * (0.5 if medic else 1.0) * (0.7 if Officers.bonus(a, "careful") > 0 else 1.0)
 			var dead := []
 			var guard: bool = survivors.get("_guard", {}).has(a.id)
 			for s in a.squads:
@@ -2552,7 +2555,7 @@ func auto_resolve(planet_id: String) -> String:
 			for u in sides[f]:
 				if foes.is_empty():
 					break
-				var aim: int = (65 if f == REPUBLIC else 55) + rank_info(u.t.rank).bonus
+				var aim: int = (65 + (Officers.bonus(field.army, "bold") if planets[planet_id].owner != REPUBLIC else 0) if f == REPUBLIC else 55) + rank_info(u.t.rank).bonus
 				if randi() % 100 < aim - 15:
 					var target: Dictionary = foes[randi() % foes.size()]
 					target.hp -= 2
@@ -2565,7 +2568,7 @@ func auto_resolve(planet_id: String) -> String:
 	# Everyone who stood on the field and made it learned something.
 	if not field.is_empty():
 		for u in sides[REPUBLIC]:
-			award_xp(u.t, 2 if sides[CIS].is_empty() else 1)
+			award_xp(u.t, (2 if sides[CIS].is_empty() else 1) + Officers.bonus(field.army, "teacher"), true)
 		var still_up: Array = sides[REPUBLIC].map(func(u): return u.t)
 		for t in fought:
 			log_fight(t, planet_id, sides[CIS].is_empty(), 0, not still_up.has(t))
@@ -2761,7 +2764,7 @@ func save_data() -> Dictionary:
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
-		"met": met,
+		"met": met, "officers": officers,
 	}
 
 
@@ -2897,6 +2900,7 @@ func load_data(data) -> bool:
 	sides = data.get("sides", {})
 	met = data.get("met", {"_all": true})
 	kamino = data.get("kamino", {})
+	officers = data.get("officers", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	_sync_prizes()
@@ -2926,6 +2930,7 @@ func load_data(data) -> bool:
 		flags.frontier30 = true
 		if _soften_frontier() > 0:
 			_log("Intel: the Separatist worlds nearest your lines are only thinly held. Now is the time to strike.")
+	_bring_in_stranded()
 	hold = false
 	_run_buildings()
 	changed.emit()
@@ -2938,24 +2943,36 @@ static func _turns(n: int) -> String:
 
 # ================================================================ veterans, supply drops, generals, bounties
 
-func _promo_need(rank: String) -> int:
-	return 3 + 2 * maxi(0, PROMO_LADDER.find(rank))
-
-
-## Battle experience. Enough of it and a trooper goes up a rank (up to Captain).
-func award_xp(t: Dictionary, n: int) -> void:
+## Battle experience. Enough of it and a trooper goes up a rank, if there's a
+## seat for him there (RankRules: how many of each rank you can have). later:
+## not before the campaign has settled who lived through this fight
+## (RankRules.home does it then). The LEGO tracker's clones have no limits and
+## go up at once.
+func award_xp(t: Dictionary, n: int, later := false) -> void:
 	if t.get("droid", false) or t.get("hero", false) or n <= 0:
 		return
 	t.xp = int(t.get("xp", 0)) + n
-	var i := PROMO_LADDER.find(t.rank)
-	if i == -1 or i >= PROMO_LADDER.size() - 1:
+	if not RankRules.limited(t):
+		if RankRules.earned(t):
+			promote(t)
+	elif not later:
+		RankRules.settle()
+
+
+## One rank up, for a man who has earned it.
+func promote(t: Dictionary) -> void:
+	var to := RankRules.next(t)
+	if to == "":
 		return
-	if t.xp < _promo_need(t.rank):
-		return
-	t.xp -= _promo_need(t.rank)
 	var old: String = t.rank
+	t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need(old))
 	var kit_before := Bodygroups.of(t)
-	t.rank = PROMO_LADDER[i + 1]
+	t.rank = to
+	t.erase("due")
+	t.erase("star")
+	if RankRules.limited(t) and RankRules.next(t) != "":
+		# (Whatever he learned while he waited counts, but not for two ranks.)
+		t.xp = mini(int(t.xp), RankRules.need(to) - 1)
 	_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
@@ -2994,26 +3011,28 @@ func _kit_issued(t: Dictionary, before: Dictionary) -> void:
 func demote(t: Dictionary) -> void:
 	if Ranks.order(String(t.rank)) >= Ranks.order("private"):
 		return
-	if not t.has("best_rank"):
-		t.best_rank = String(t.rank)
-	t.rank = Ranks.below(String(t.rank))
+	var down := RankRules.below(t)
 	t.xp = 0
+	t.erase("due")
+	t.erase("star")
+	if down == String(t.rank):
+		_log("%s starts over as a %s to learn it another way." % [t.name, String(rank_info(t.rank).n).to_lower()])
+		return
+	if not t.has("best_rank"):
+		t.best_rank = String(t.rank)      # (his seat is kept for him)
+	t.rank = down
 	_log("%s went back to %s to learn it another way." % [t.name, String(rank_info(t.rank).n).to_lower()])
 
 
 ## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.
 func next_rank(t: Dictionary) -> Array:
-	var i := PROMO_LADDER.find(String(t.rank))
-	if i == -1 or i >= PROMO_LADDER.size() - 1:
-		return []
-	return [PROMO_LADDER[i + 1], int(t.get("xp", 0)), _promo_need(t.rank)]
+	var to := RankRules.next(t)
+	return [] if to == "" else [to, mini(int(t.get("xp", 0)), RankRules.need(t.rank)), RankRules.need(t.rank)]
 
 
 func xp_progress(t: Dictionary) -> String:
-	var i := PROMO_LADDER.find(t.rank)
-	if i == -1 or i >= PROMO_LADDER.size() - 1:
-		return ""
-	return "XP %d/%d" % [int(t.get("xp", 0)), _promo_need(t.rank)]
+	var nx := next_rank(t)
+	return "" if nx.is_empty() else ("XP %d/%d" % [nx[1], nx[2]] if not RankRules.waits(t) else "Waiting for a seat")
 
 
 ## Where the promotions file goes: beside the tracker export (so it's in the
@@ -3636,7 +3655,7 @@ func wing_after(a: Dictionary, uids: Array, shot: float, won: bool, b: Dictionar
 			t.wounded = true
 			t.scarred = true
 			lines.append("%s was shot down and picked up wounded." % t.name)
-		award_xp(t, 1 + (1 if won else 0))
+		award_xp(t, 1 + (1 if won else 0), true)      # (promotions: when the pods are down, SpaceCombat._finish)
 	if flew > 0:
 		lines.push_front("%d of your pilots flew with %s: +%d XP each." % [flew, w.get("name", "the squadron"), 1 + (1 if won else 0)])
 	return lines
@@ -3748,10 +3767,29 @@ func pods_landed(b: Dictionary, pod: Dictionary) -> void:
 			p.captives = []
 		p.captives.append(sq)
 		_report("Escape pods (%s, %d troopers) came down on %s and were captured. Liberate it to get them back." % [pod.squad, pod.troopers.size(), p.name])
+	elif not json_led and _closest_owned(pid) != "":
+		# (Only tracker campaigns have docks to come home through.)
+		var to := _closest_owned(pid)
+		_garrison(to).squads.append(sq)
+		_report("Locals on %s picked up escape pods from %s and flew them to %s." % [p.name, pod.squad, planets[to].name])
 	else:
 		for t in pod.troopers:
 			arrivals.append(t)
 		_report("Locals on %s picked up escape pods from %s. They're on their way home through the docks." % [p.name, pod.squad])
+
+
+## Saves from before v0.109: men the locals sent home by way of docks, in a
+## campaign that can't build any. They turn up at a garrison after all.
+func _bring_in_stranded() -> void:
+	if json_led:
+		return
+	var men := arrivals.filter(func(t): return String(t.get("tracker_id", "")) == "")
+	var to := _closest_owned(HOME)
+	if men.is_empty() or to == "":
+		return
+	arrivals = arrivals.filter(func(t): return String(t.get("tracker_id", "")) != "")
+	_garrison(to).squads.append({"name": "Found again", "troopers": men})
+	_log("%d men from the escape pods have made it to %s." % [men.size(), planets[to].name])
 
 
 func _garrison(pid: String) -> Dictionary:
@@ -5027,9 +5065,11 @@ func board_prize_dice(d: Dictionary, a: Dictionary, sq: Dictionary, by_hunker :=
 		if not men.has(t):
 			standing[t.uid] = true
 	for t in men:
-		award_xp(t, (1 if standing.has(t.uid) else 0) + (1 if taken and standing.has(t.uid) else 0))
+		award_xp(t, (1 if standing.has(t.uid) else 0) + (1 if taken and standing.has(t.uid) else 0), true)
 		log_fight(t, "ship:the " + String(d.name), taken, 0, not standing.has(t.uid))
-	return finish_prize(d, a, sq, standing, {"taken": taken, "leader": who, "loot": 0, "left": 0.5, "dice": true, "by_hunker": by_hunker})
+	var lines := finish_prize(d, a, sq, standing, {"taken": taken, "leader": who, "loot": 0, "left": 0.5, "dice": true, "by_hunker": by_hunker})
+	RankRules.settle()
+	return lines
 
 
 ## A boarding is over (fought on her deck or rolled). standing: uid -> true
@@ -5387,6 +5427,11 @@ func seniority(t: Dictionary) -> int:
 	return -1 if t.get("lead", false) else rank_order(String(t.get("rank", "private")))
 
 
+## How many detachments he can lead in one mission.
+func leads(t: Dictionary) -> int:
+	return RankRules.leads(t)
+
+
 func set_leader(sq: Dictionary, t: Dictionary) -> void:
 	for m in sq.troopers:
 		m.erase("lead")
@@ -5466,6 +5511,9 @@ func move_man(t: Dictionary, to: Dictionary, sq: Dictionary) -> String:
 				continue
 			if is_same(s, sq):
 				return ""
+			var no := RankRules.team_problem(t, sq)
+			if no != "":
+				return no
 			if not is_same(a, to):
 				var why := ferry_problem(a, to)
 				if why != "":

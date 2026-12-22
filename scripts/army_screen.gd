@@ -9,7 +9,10 @@ extends Control
 ## set_leader, disband); whoever goes down in the gunship is picked there
 ## (Muster).
 ##
-## A second page keeps the list of promotions for the clone army tracker.
+## A second page shows every rank and who holds it (RanksPage), with the
+## officers up for an open post behind it (OfficerPick). The clones of a LEGO
+## tracker have no such limits: there the second page is the list of
+## promotions to copy into the tracker.
 
 signal closed(army_id: int, squad_name: String)      ## ... on the detachment that was on show
 
@@ -38,6 +41,9 @@ var _note: Label
 var _promo: GlassPane
 var _promo_col: VBoxContainer
 var _promo_btn: Button
+var _news_btn: Button                 ## the last promotions, from the ranks page
+var _ranks: RanksPage
+var _pick: OfficerPick
 var _filling := false
 
 
@@ -170,6 +176,20 @@ func _ready() -> void:
 	_promo_col.add_theme_constant_override("separation", 10)
 	_promo.add_child(_promo_col)
 
+	# ---- the ranks page, and the officers you can pick from
+	_ranks = RanksPage.new()
+	_ranks.hide()
+	add_child(_ranks)
+	_ranks.picked.connect(_find)
+	_ranks.recruit.connect(func(): _turn("officers"))
+	_pick = OfficerPick.new()
+	_pick.hide()
+	add_child(_pick)
+	_pick.done.connect(func(t: Dictionary):
+		_turn("ranks")
+		if not t.is_empty():
+			_find(t))
+
 	var foot := HBoxContainer.new()
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	foot.add_theme_constant_override("separation", 12)
@@ -183,9 +203,14 @@ func _ready() -> void:
 	var back := UITheme.icon_button("left", "Done", close)
 	back.custom_minimum_size = Vector2(110, 42)
 	foot.add_child(back)
-	_promo_btn = UITheme.icon_button("up", "Promotions", func(): _turn("promos" if _page == "teams" else "teams"))
+	_promo_btn = UITheme.icon_button("up", "Promotions", func(): _turn(_up()))
+	_promo_btn.name = "Second"
 	_promo_btn.custom_minimum_size = Vector2(0, 42)
 	foot.add_child(_promo_btn)
+	_news_btn = UITheme.icon_button("up", "Last promotions", func(): _turn("promos"))
+	_news_btn.name = "News"
+	_news_btn.custom_minimum_size = Vector2(0, 42)
+	foot.add_child(_news_btn)
 	Sfx.wire_buttons(foot)
 	_note = UITheme.label("", 16, UITheme.ACCENT)
 	_note.anchor_right = 1
@@ -205,7 +230,7 @@ func _ready() -> void:
 			refresh())
 
 
-## page: "teams" or "promos". army and team: which detachment to start on.
+## page: "teams", "ranks" or "promos". army and team: which detachment to start on.
 func open(page := "teams", army := -1, team := "") -> void:
 	show()
 	_man = {}
@@ -221,7 +246,7 @@ func open(page := "teams", army := -1, team := "") -> void:
 	for sq in a.get("squads", []):
 		if _sq.is_empty() or (team != "" and String(sq.name) == team):
 			_sq = sq
-	_turn(page if page == "promos" else "teams")
+	_turn(page if page in ["promos", "ranks"] else "teams")
 
 
 func close() -> void:
@@ -249,8 +274,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_ESCAPE:
-			if _page == "promos":
-				_turn("teams")
+			if _page != "teams":
+				_turn(_up())
 			elif not _man.is_empty():
 				_man = {}
 				_fill_bar()
@@ -269,18 +294,44 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Where the second button goes from here.
+func _up() -> String:
+	if Game.json_led:
+		return "promos" if _page == "teams" else "teams"
+	return {"teams": "ranks", "ranks": "teams"}.get(_page, "ranks")
+
+
 func _turn(page: String) -> void:
 	_page = page
 	var teams := page == "teams"
 	for c in [_head, _sub, _stage, _bar, _left, _right, _note]:
 		c.visible = teams
-	_promo.visible = not teams
-	_promo_btn.text = "Promotions" if teams else "Detachments"
-	_promo_btn.icon = UITheme.line_tex("up" if teams else "person")
-	if teams:
-		refresh()
+	_promo.visible = page == "promos"
+	_ranks.visible = page == "ranks"
+	_pick.visible = page == "officers"
+	_stage.wake(teams)
+	var to: Array = {"promos": ["Promotions", "up"], "ranks": ["Ranks", "star"], "teams": ["Detachments", "person"]}[_up()]
+	_promo_btn.text = to[0]
+	_promo_btn.icon = UITheme.line_tex(to[1])
+	UITheme.call_to(_promo_btn, teams and Officers.open_posts() > 0)
+	_news_btn.visible = page == "ranks" and not Game.promotions.is_empty()
+	if page == "officers":
+		_pick.open(_here())
 	else:
-		_fill_promos()
+		refresh()
+
+
+## Show this man, in his detachment.
+func _find(t: Dictionary) -> void:
+	for a in ships():
+		for sq in a.squads:
+			if sq.troopers.any(func(m): return is_same(m, t)):
+				_army = int(a.id)
+				_sq = sq
+				_man = t
+				_said = ""
+				_turn("teams")
+				return
 
 
 # ================================================================ data
@@ -320,6 +371,8 @@ static func _men(n: int) -> String:
 
 static func _job(t: Dictionary) -> String:
 	var n := String(Classes.info(Classes.of(t)).name)
+	if RankRules.limited(t) and Officers.style(t) != "":
+		n += ", %s officer" % String(Officers.info(Officers.style(t)).name).to_lower()
 	if t.get("wounded", false):
 		return "%s, wounded" % n
 	if t.has("learn"):
@@ -330,9 +383,16 @@ static func _job(t: Dictionary) -> String:
 # ================================================================ the screen
 
 func refresh() -> void:
-	if _page != "teams":
-		_fill_promos()
-		return
+	match _page:
+		"promos":
+			_fill_promos()
+			return
+		"ranks":
+			_ranks.refresh()
+			return
+		"officers":
+			_pick.refresh()
+			return
 	_filling = true
 	var a := _here()
 	if a.is_empty():
@@ -365,7 +425,7 @@ func refresh() -> void:
 		_sub.remove_child(c)
 		c.queue_free()
 	if not men.is_empty():
-		_sub.add_child(TeamStats.block(_sq, 17, true))
+		_sub.add_child(TeamStats.block(_sq, 17, true, true))
 	_fill_bar()
 	_fit()
 	_filling = false
@@ -554,6 +614,10 @@ func _add(t: Dictionary, a: Dictionary) -> void:
 func _fill_bar() -> void:
 	_stage.chosen = _man
 	_note.text = _said
+	_note.add_theme_color_override("font_color", UITheme.ACCENT)
+	if _said == "" and not _man.is_empty() and RankRules.waits(_man):
+		_note.text = "He has earned %s, %s" % [String(Ranks.info(RankRules.next(_man)).n).to_lower(), RankRules.wait_words(_man)]
+		_note.add_theme_color_override("font_color", UITheme.TEXT)
 	for c in _bar.get_children():
 		_bar.remove_child(c)
 		c.queue_free()
@@ -648,7 +712,7 @@ func _fill_promos() -> void:
 			Game.promotions.clear()
 			Game.queue_save()
 			_fill_promos()))
-	_promo_col.add_child(UITheme.label("Fights, wins and kills earn a man his next rank, up to captain.", 16, UITheme.MUTED))
+	_promo_col.add_child(UITheme.label("Fights, wins and kills earn a man his next rank%s." % (", up to captain" if Game.json_led else ""), 16, UITheme.MUTED))
 	if Game.sync_promotions:
 		var sync := HBoxContainer.new()
 		sync.add_theme_constant_override("separation", 10)

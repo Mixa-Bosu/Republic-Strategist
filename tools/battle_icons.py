@@ -43,6 +43,13 @@ ICONS = {
     'terminal': f'<path d="M5 6h38v25H5z" {F}/><path d="M13 14l5 4.5-5 4.5M23 24h10M24 31v7M12 43l3-5h18l3 5z"/>',
     'crate': f'<path d="M5 17l5-9h28l5 9v24H5z" {F}/><path d="M5 17h38M19 17v8h10v-8M12 34h6"/>',
     'patch': '<path d="M4 32h9l7-5h8a3.5 3.5 0 0 1 0 7h-6M31 31.5l8-4.5c3.5-1.5 6 2 3 4.5L30 41H4"/><path d="M25 4v14M18 11h14" stroke-width="4.5"/>',
+    # What the leader can shout (BattleCommand): sergeant, warrant officer, then the officers by their style.
+    'order_move': '<path d="M7 9l12 15L7 39M19 9l12 15-12 15M31 9l12 15-12 15" stroke-width="4"/>',
+    'order_up': f'<path d="M24 5L36 19h-7v15H19V19h-7z" {F}/><path d="M8 34V23M4 27.5l4-5 4 5M40 34V23M36 27.5l4-5 4 5M4 43h40"/>',
+    'order_charge': f'<path d="M12 45L22.5 4"/><path d="M21.5 7c6-4 11 3 21-1l-4 17c-9 4-14-3-21 1z" {F}/><path d="M4 14h8M3 22h7M4 30h4"/>',
+    'order_dig': f'<path d="M14 19c0-7 4.5-12 10-12s10 5 10 12z" {F}/><path d="M11 19h26"/><rect x="10" y="24" width="14" height="9" rx="4.5" {F}/><rect x="24" y="24" width="14" height="9" rx="4.5" {F}/><rect x="3" y="33" width="14" height="9" rx="4.5"/><rect x="17" y="33" width="14" height="9" rx="4.5"/><rect x="31" y="33" width="14" height="9" rx="4.5"/>',
+    'order_kit': f'<path d="M7 25h34v18H7z" {F}/><path d="M7 25l-4-7M41 25l4-7M24 4v15M17 13l7 7 7-7M19 34h10"/>',
+    'order_watch': f'<circle cx="24" cy="29" r="3.4" {S}/><path d="M24 22L15 4h18zM17 31L3 22v20zM31 31l14-9v20z" {F}/>',
     'charge': f'<path d="M8 20h32v22H8z" {F}/><path d="M18 20v22M30 20v22M24 20v-7c0-5 5-7 9-5M39 3v4M44 8h-4M38 11l3 3"/>',
 }
 

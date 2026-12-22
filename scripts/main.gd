@@ -878,6 +878,7 @@ func _prize_finished(survivors: Dictionary) -> void:
 		for sq in a.get("squads", []):
 			if String(sq.name) == String(battle.prize_party.get("squad", "")):
 				var lines: Array = Game.finish_prize(d, a, sq, standing, res)
+				RankRules.home(battle.report)
 				var card := BattleReport.prize(battle.report if battle.report.has("men") else {"men": []}, d, bool(res.get("taken", false)), String(battle.prize_party.squad), lines)
 				Sfx.music("music_hub")
 				room.visible = true
@@ -914,6 +915,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		room.visible = true
 		room.make_camera_current()
 		_autosave_soon("After %s" % Beside.world_name(reg))
+		RankRules.home(battle.report)
 		battle.report.title = "The %s are relieved" % Beside.short(reg) if winner == Game.REPUBLIC else "The relief force pulled back"
 		_show_report(BattleReport.ground(battle.report))
 		return
@@ -931,6 +933,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
 		room.visible = true
 		room.make_camera_current()
+		RankRules.home(battle.report)
 		battle.report.kind = "boarding"
 		battle.report.title = "Boarders beaten off" if winner == Game.REPUBLIC else "The boarders won"
 		_show_report(BattleReport.ground(battle.report))
@@ -953,6 +956,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 				start_tutorial()
 		return
 	Game.apply_battle(pid, survivors, winner)
+	RankRules.home(battle.report)
 	room.visible = true
 	room.make_camera_current()
 	_autosave_soon("After %s" % Game.place_name(pid))
@@ -978,13 +982,15 @@ func _auto_fight(pid: String) -> void:
 	if not field.is_empty():
 		for t in field.squad.troopers:
 			if not t.get("wounded", false):
-				men.append({"t": t, "kills": 0, "rank": String(t.rank)})
+				men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": String(t.rank)})
 	var before: int = foes.call()
 	var droids: bool = Game.enemies_at(pid).all(func(a): return a.faction != Game.HUTT)
 	var won: bool = Game.auto_resolve(pid) == Game.REPUBLIC
 	Mission.done_at(pid)
 	var left: int = 0 if won else foes.call()
-	_show_report(BattleReport.ground({"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}), _next_battle)
+	var r := {"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}
+	RankRules.home(r)
+	_show_report(BattleReport.ground(r), _next_battle)
 
 
 # ================================================================ space, ships, pirates

@@ -94,6 +94,7 @@ var cut_at := 0                      # swords in sight that could reach him ther
 var rescued: Array = []              # troopers freed from a droid cell this battle
 var report := {}              # how the last fight went, for the report after it (BattleReport.ground)
 var perks: BattlePerks               # what the class perks do in this fight
+var chain := BattleCommand.new(self)         # who leads them, and what he does for them (command.gd)
 var aboard: DeckDroids               # the hard ones on a ship: a droideka in a doorway, a vibrosword (v0.99)
 var radio := DroidRadio.new(self)    # the droid that calls for help, if one does
 var air := FieldAir.new(self)        # night and bad weather (v0.105); empty aboard ships and in the tutorial
@@ -348,6 +349,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	_deck_reset()
 	units.clear()
 	perks = BattlePerks.new(self)
+	chain = BattleCommand.new(self)
 	aboard = DeckDroids.new(self)
 	radio = DroidRadio.new(self)
 	selected = {}
@@ -403,6 +405,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	else:
 		_deck_setup(rep, cis)
 	perks.landed()
+	chain.landed()
 	air.hand_out()
 	if sight != null:
 		sight.plan_beats()
@@ -1844,9 +1847,9 @@ func lies(u: Dictionary) -> bool:
 	return u.hp <= 0 and u.has("down") and String(u.down.out) == "" and not u.t.get("hero", false)
 
 
-## How many turns a downed clone has: 3, plus perks.
-func bleed_turns() -> int:
-	var n := BLEED_TURNS
+## How many turns a downed clone has: 3, plus perks and a careful officer.
+func bleed_turns(who := {}) -> int:
+	var n: int = BLEED_TURNS + chain.more_turns(who)
 	for id in BLEED_PERKS:
 		if units.any(func(m): return m.side == Game.REPUBLIC and _perk(m, id)):
 			n += int(BLEED_PERKS[id])
@@ -1879,7 +1882,7 @@ func _bleed_sweep() -> void:
 			_log_msg("[color=#7dff9a]%s is down, but not on %s's watch: he's stable.[/color]" % [u.t.name, medic.t.name])
 			perks.fx.word(u, "Stable", 0.8)
 			continue
-		u.down = {"turns": bleed_turns(), "stable": false, "out": ""}
+		u.down = {"turns": bleed_turns(u), "stable": false, "out": ""}
 		_log_msg("[color=#ff6060]%s is down and bleeding out: %d turns to reach him.[/color]" % [u.t.name, int(u.down.turns)])
 
 
@@ -2245,7 +2248,7 @@ func _open_locker(u: Dictionary, p: Dictionary) -> float:
 		spoils.supplies += sup
 		parts.append("%d credits and %d supplies for the company" % [cr, sup])
 	if tutorial or randf() < 0.5:
-		var kit: Array = perks.abils(u).filter(func(id): return perks.left(u, id) >= 0)
+		var kit: Array = perks.abils(u).filter(func(id): return perks.left(u, id) >= 0 and not String(id).begins_with("order_"))
 		if not kit.is_empty():
 			u.left[kit[0]] = perks.left(u, kit[0]) + 1
 			parts.append("spare kit: %s gets one more %s" % [u.t.name, Abilities.info(kit[0]).name])
@@ -2621,6 +2624,8 @@ func _best_target(u: Dictionary, foes: Array) -> Dictionary:
 func _turn_start(side: String) -> float:
 	if side == Game.CIS:
 		radio.check()
+	chain.check()
+	chain.turn_began(side)
 	for u in units:
 		if u.hp <= 0:
 			continue
@@ -2652,6 +2657,7 @@ func _enemy_turn() -> void:
 	selected = {}
 	mode = "move"
 	target = {}
+	chain.turn_over()
 	var over := perks.turn_over()
 	_refresh_ui()
 	if over > 0.0:
@@ -2819,7 +2825,7 @@ func auto_resolve() -> void:
 			_turn_start(side)
 			if side == Game.CIS and not deck.is_empty():
 				await _leader_turn()
-			for u in alive(side):
+			for u in chain.in_turn(alive(side), side):
 				if _ending:
 					return
 				if u.hp <= 0 or u.ap <= 0:
@@ -2835,6 +2841,13 @@ func auto_resolve() -> void:
 				else:
 					await ai_act(u)
 			if side == Game.REPUBLIC:
+				# (Move It: he goes again, though his turn had passed.)
+				for u in chain.take_again():
+					if u.hp > 0 and int(u.ap) > 0 and not _ending:
+						await ai_act(u)
+				if _ending:
+					return
+				chain.turn_over()
 				perks.turn_over()
 			if sight != null:
 				sight.note()
@@ -2935,7 +2948,8 @@ func _finish(winner: String) -> void:
 		# Experience: 1 for fighting, +1 for a win, +1 per kill.
 		for u in units:
 			if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("ally", false):
-				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)))
+				# (Nobody moves up before the campaign knows who lived: RankRules.home.)
+				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)) + chain.lesson(u), true)
 		if mission != null and winner == Game.REPUBLIC:
 			mission.pay(spoils)
 		_bring_home()
@@ -2987,6 +3001,8 @@ func _note_report(winner: String) -> void:
 		"foes": foes.filter(func(u): return u.hp <= 0).size(), "foes_left": foes.filter(func(u): return u.hp > 0).size(),
 		"droids": foes.all(func(u): return u.t.get("droid", false)),
 		"credits": int(got.credits), "supplies": int(got.supplies), "intel": (got.intel as Array).size(), "title": "", "lines": [], "what": "", "kind": "", "vip_lost": false}
+	if not chain.note().is_empty():
+		report.acting = chain.note()
 	if mission != null:
 		report.what = String(mission.info.title)
 		report.kind = String(mission.kind)
@@ -3000,7 +3016,7 @@ func _note_report(winner: String) -> void:
 			if u.hp > 0:
 				report.freed.append(String(u.t.name))
 			continue
-		report.men.append({"t": u.t, "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
+		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t) and u.t.get("ally", false)})   # (a guest: he goes home on his own feet)
 
 
@@ -4085,7 +4101,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			if free:
 				begin_interact()
-		KEY_4, KEY_5, KEY_6, KEY_7:
+		KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 			var ids := perks.abils(selected)
 			if free and mode == "util" and ids.find(selected.util) == k - KEY_4:
 				hud._go_pressed()      # the same key again does it
@@ -4136,6 +4152,7 @@ func _refresh_ui() -> void:
 	if hud == null:
 		return
 	_bleed_sweep()
+	chain.check()
 	var can_act := player_turn and not busy
 	hud.refresh()
 	if view and visible:

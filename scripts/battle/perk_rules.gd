@@ -227,6 +227,7 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 	else:
 		if not near("sig_jam", at, JAM).is_empty():
 			out.append(["Jammed", -10])
+	b.chain.aim(u, target, at, out)
 	if u.get("pinned", false):
 		out.append(["Pinned down", PIN])
 	var n := int(Abilities.info(wpn).get("aim", 0)) if wpn != "" else 0
@@ -394,7 +395,7 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 				u.ap = int(u.ap) + 1
 				b._log_msg("One shot, one kill: %s has another action." % u.t.name)
 	if not reaction and wpn != "pistol" and had >= 2 and has(u, "inf_fire_move"):
-		u.legs = 1
+		u.legs = int(u.get("legs", 0)) + 1
 
 
 ## What a shot with his own weapon costs: 0 = everything he has left.
@@ -567,15 +568,20 @@ func state(u: Dictionary, id: String) -> Dictionary:
 			return {"ok": false, "why": shut}
 	if id == "sprint" and u.get("sprinted", false):
 		return {"ok": false, "why": "Already sprinted this turn."}
+	if b.chain.in_force(u, id):
+		return {"ok": false, "why": "They heard you: that one still counts."}
 	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
 		return {"ok": false, "why": {"medkit": "Nobody near him is hurt.", "rally": "No clone he can see needs another action.",
 			"revive": "Nobody next to him is down.", "dustoff": "Nobody is down.", "fallin": "No other clone within 6 tiles.",
-			"probe": "Every droid is marked."}.get(id, "Nobody in reach.")}
+			"probe": "Every droid is marked.", "order_move": "Everyone else still has both actions.", "order_up": "Everyone is up, and nobody is hurt.",
+			"order_kit": "Nobody carries anything you could give him more of."}.get(id, "Nobody in reach.")}
 	return {"ok": true, "why": ""}
 
 
 ## Who it can be used on, or (target "all") whom it will reach.
 func targets(u: Dictionary, id: String) -> Array:
+	if id.begins_with("order_"):
+		return b.chain.targets(u, id)
 	var a := ability(u, id)
 	var out := []
 	var reach := float(a.get("range", 0.0))
@@ -710,6 +716,8 @@ func spend(u: Dictionary, id: String) -> void:
 ## nothing. battle.gd use_util has already made sure of it and paid for it.
 ## Returns how long it takes to show.
 func use(u: Dictionary, id: String, what) -> float:
+	if id.begins_with("order_"):
+		return b.chain.use(u, id, what)
 	var a := ability(u, id)
 	var who: String = u.t.name
 	match id:
@@ -962,6 +970,8 @@ func ai(u: Dictionary, foes: Array, best: Dictionary) -> float:
 
 ## The target or tile he'd use it on (true for himself), or null: not now.
 func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
+	if id.begins_with("order_"):
+		return b.chain.ai_pick(u, id, foes, best)
 	var a := ability(u, id)
 	var shot: bool = best.chance >= 45
 	var full: bool = int(u.ap) >= 2

@@ -692,25 +692,36 @@ func revive(u: Dictionary, what: Dictionary) -> float:
 	if not _on():
 		return 0.0
 	var t := _v.tend(u, what)
-	_v.after(t, func():
-		var old: Dictionary = _v._units[what.t.uid]
-		var at: Vector3 = old.node.position
-		var yaw: float = atan2(_v.v_of(u).position.x - at.x, _v.v_of(u).position.z - at.z)
-		var lie := _v.lies(what)
-		old.node.queue_free()
-		_v._add_unit(what)
-		var node := _v.v_of(what)
-		node.position = at
-		node.rotation.y = yaw
-		var f := _v.fighter(what)
-		if f != null:
-			# He gets up from where he lies, and then goes back to his place.
-			f.place()
-			if f.get_up(lie) == 0.0:
-				f.perform("rescue/pulled_up", 1.25)
-		_v._float_text(node.position + Vector3(0, 2.4, 0), "Back up", GREEN)
-		_v.grunt(what, "relief", 0.0, 0.3))
+	_v.after(t, _stand.bind(u, what))
 	return t + 2.4
+
+
+## Everybody Up: he gets to his own feet.
+func back_up(u: Dictionary, what: Dictionary, delay: float) -> float:
+	if not _on():
+		return 0.0
+	_v.after(delay, _stand.bind(u, what))
+	return delay + 2.4
+
+
+func _stand(u: Dictionary, what: Dictionary) -> void:
+	var old: Dictionary = _v._units[what.t.uid]
+	var at: Vector3 = old.node.position
+	var yaw: float = atan2(_v.v_of(u).position.x - at.x, _v.v_of(u).position.z - at.z)
+	var lie := _v.lies(what)
+	old.node.queue_free()
+	_v._add_unit(what)
+	var node := _v.v_of(what)
+	node.position = at
+	node.rotation.y = yaw
+	var f := _v.fighter(what)
+	if f != null:
+		# He gets up from where he lies, and then goes back to his place.
+		f.place()
+		if f.get_up(lie) == 0.0:
+			f.perform("rescue/pulled_up", 1.25)
+	_v._float_text(node.position + Vector3(0, 2.4, 0), "Back up", GREEN)
+	_v.grunt(what, "relief", 0.0, 0.3)
 
 
 ## Somebody else is in its head for a moment.

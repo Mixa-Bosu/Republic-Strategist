@@ -37,12 +37,23 @@ static func lines(sq: Dictionary) -> Array:
 	return out
 
 
-## Those stats as lines on a screen.
-static func block(sq: Dictionary, px := 16, centred := false) -> VBoxContainer:
+## What the commander's rank does for them in a fight, and a corporal too many.
+static func command(sq: Dictionary) -> Array:
+	var t := Game.leader_of(sq)
+	if t.is_empty() or sq.get("spare", false):
+		return []
+	var out := [["Command Bonus", RankRules.gives(t), false]]
+	if RankRules.crowded(sq) > 0:
+		out.append(["Corporals", "%d, room for %d" % [RankRules.CORPORALS_IN_TEAM + RankRules.crowded(sq), RankRules.CORPORALS_IN_TEAM], true])
+	return out
+
+
+## Those stats as lines on a screen (`full` = with the commander's bonus).
+static func block(sq: Dictionary, px := 16, centred := false, full := false) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", -3)
-	for e in lines(sq):
+	for e in lines(sq) + (command(sq) if full else []):
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 6)

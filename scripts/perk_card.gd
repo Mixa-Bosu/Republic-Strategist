@@ -71,15 +71,16 @@ func _ready() -> void:
 			if not trooper.has("fell"):
 				_offer_swap(col)
 		"rank":
-			col.add_child(UITheme.label("Opens at %s" % String(Ranks.info(Perks.RANKS[int(perk.tier)]).n).to_lower(), 15, UITheme.MUTED))
+			col.add_child(UITheme.label("Opens at %s" % String(Ranks.info(Perks.rank_for(trooper, int(perk.tier))).n).to_lower(), 15, UITheme.MUTED))
 
 
 ## The way back: the other one of the pair, for credits and a rank (Casper,
 ## Dec 22). It says what he loses, and the button wants a second click.
 func _offer_swap(col: VBoxContainer) -> void:
-	var down := Ranks.below(String(trooper.rank))
+	var down := RankRules.below(trooper)
+	var stays := down == String(trooper.rank)      # (a second lieutenant: he only loses his XP)
 	var now := String(Ranks.info(String(trooper.rank)).n).to_lower()
-	var words := "Swapping makes him a %s again." % String(Ranks.info(down).n).to_lower()
+	var words := "Swapping makes him a %s again." % String(Ranks.info(down).n).to_lower() if not stays else "Swapping costs him all his XP."
 	var gone := Perks.swap_loses(trooper)
 	var mine := Perks.taken(trooper, int(perk.tier))
 	if mine in gone:
@@ -101,7 +102,7 @@ func _offer_swap(col: VBoxContainer) -> void:
 	b.pressed.connect(func():
 		if not b.has_meta("sure"):
 			b.set_meta("sure", true)
-			b.text = "Sure? He goes down to %s" % String(Ranks.info(down).n).to_lower()
+			b.text = "Sure? He goes down to %s" % String(Ranks.info(down).n).to_lower() if not stays else "Sure? He starts his XP over"
 			UITheme.call_to(b)
 			Sfx.play("ui_click")
 			return

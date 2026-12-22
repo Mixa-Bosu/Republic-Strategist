@@ -3019,6 +3019,7 @@ func _finish(b: Dictionary) -> void:
 	for pod in b.pods:
 		g.pods_landed(b, pod)
 	b.pods.clear()
+	RankRules.settle()
 	# Separatist wrecks. Frigates and capital ships of the droid navy stay
 	# adrift over the world to be boarded (part 6); anything else is stripped
 	# by salvage crews on the spot, as before.

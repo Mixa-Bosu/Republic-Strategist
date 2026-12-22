@@ -36,6 +36,8 @@ static func list(room_of: Callable) -> Array:
 			out.append(_one("orders", "war", "%s needs orders" % a.name, "", false))
 	if not Game.battles.is_empty():
 		out.append(_one("battle", "war", "A space battle is on", "", false))
+	if Officers.open_posts() > 0:
+		out.append(_one("officer", "hangar", "An officer can join you", "", false))
 	if not Game.prisoners().is_empty():
 		out.append(_one("brig", "hangar", "An admiral is in the brig", "", false))
 	_crew(room_of, out)

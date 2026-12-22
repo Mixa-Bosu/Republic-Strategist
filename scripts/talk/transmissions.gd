@@ -76,6 +76,7 @@ const SPEAKERS := {
 	"kamino_online": ["chime", "vale", "minks"],
 	"kamino_ready": ["chime", "minks"],
 	"kamino_aboard": ["minks", "hunker"],
+	"officer_post": ["minks", "rook"],   # enough soldiers for another officer (officers.gd)
 	# v0.27 regiment kits: a promotion changed his armour ("kit_self" = the story clone himself)
 	"kit": ["rook", "minks"],
 	"kit_self": ["minks"],
@@ -448,6 +449,12 @@ const LINES := {
 		"hunker": ["{n} shinies aboard the {ship}, sir! They keep asking if the food's always like this. I haven't told them."],
 		"*": ["The {ship} picked up {n} troopers at Kamino."],
 	},
+	"officer_post": {
+		"minks": ["{n} men under you now, sir. High Command says that's too many without another officer. Three names are at the Squad management terminal.",
+			"High Command has an officer for us, sir. Three to pick from, at the Squad management terminal in the hangar."],
+		"rook": ["We're {n} strong. We get another officer. Three names at the Squad management terminal, sir. Pick one who listens."],
+		"*": ["{n} soldiers: High Command has an officer for you. Pick one at the Squad management terminal."],
+	},
 	"prize_taken": {
 		"hunker": [
 			"She's ours, sir! The {ship}, over {planet}. {squad} walked her deck end to end. Prize crew's towing her home and the Admiralty's already asking the price.",
@@ -574,7 +581,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
-	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer",
+	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",
 	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6

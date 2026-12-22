@@ -249,6 +249,7 @@ static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, line
 			leader = "caught"
 		# (Who holds her is in the title already.)
 		gains.append([icon, String(l).get_slice(" is ours: ", 1) if icon == "credit" else (String(l).get_slice(" is still theirs. ", 1) if icon == "ship" else String(l))])
+	gains.append_array(r.get("lines", []))      # (who took over, who moved up)
 	if c.hurt > 0:
 		gains.append(_beds(c.hurt))
 	var fought: bool = r.has("foes")
@@ -321,6 +322,8 @@ static func _men(men: Array) -> Dictionary:
 		if String(t.rank) != String(m.rank):
 			row.note = "Now %s" % Game.rank_info(String(t.rank)).n
 			row.was = String(m.rank)     # (PromotionView: he may have a perk to pick)
+		elif row.status != "Killed" and RankRules.waits(t):
+			row.note = "Waits for a seat"
 		rows.append(row)
 	return {"rows": rows, "fit": fit, "hurt": hurt, "dead": dead}
 

@@ -48,15 +48,16 @@ func _step(i: int, pair: Array) -> Control:
 	side.custom_minimum_size.x = 74.0 if roomy else BADGE
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_theme_constant_override("separation", 1)
-	var badge := Ranks.badge(String(Perks.RANKS[i]), int(BADGE))
+	var rank := Perks.rank_for(trooper, i)
+	var badge := Ranks.badge(rank, int(BADGE))
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	badge.modulate.a = 1.0 if reached else 0.45
 	badge.mouse_filter = Control.MOUSE_FILTER_PASS
-	badge.set_meta("help", "%s and above" % String(Ranks.info(Perks.RANKS[i]).n))
+	badge.set_meta("help", "%s and above" % String(Ranks.info(rank).n))
 	side.add_child(badge)
 	_badges.append(badge)
 	if roomy:
-		var l := UITheme.label(String(Ranks.info(Perks.RANKS[i]).n), 13, UITheme.MUTED, true)
+		var l := UITheme.label(String(Ranks.info(rank).n), 13, UITheme.MUTED, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		side.add_child(l)
 	row.add_child(side)

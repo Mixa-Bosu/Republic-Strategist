@@ -23,7 +23,7 @@ const WORLD := "kamino"
 const ARRAY_CREDITS := 150
 const ARRAY_SUPPLIES := 30
 const ARRAY_HOURS := 2.0
-const CLONE_SUPPLIES := 15        # each fresh trooper
+const CLONE_SUPPLIES := 15        # each fresh trooper (see price)
 const MAX_ORDER := 6
 const READY_HOURS := 1.0
 const OFFER_WORLDS := 2           # the array is offered once you hold this many worlds...
@@ -181,18 +181,24 @@ static func order_problem(n: int) -> String:
 		return "The array isn't up yet."
 	if n < 1 or n > MAX_ORDER:
 		return "1 to %d at a time." % MAX_ORDER
-	if Game.econ.supplies() < n * CLONE_SUPPLIES:
-		return "Needs %d supplies." % (n * CLONE_SUPPLIES)
+	if Game.econ.supplies() < n * price():
+		return "Needs %d supplies." % (n * price())
 	return ""
+
+
+## Supplies for one trooper. A thrifty officer gets them for less (Officers).
+static func price() -> int:
+	return maxi(1, CLONE_SUPPLIES - Officers.cheaper())
 
 
 static func order(n: int) -> String:
 	var why := order_problem(n)
 	if why != "":
 		return why
-	Game.econ.add_supplies(-n * CLONE_SUPPLIES)
+	var cost := n * price()
+	Game.econ.add_supplies(-cost)
 	state().orders.append({"n": n, "ready_at": Game._now() + READY_HOURS * 3600.0})
-	Game._log("Ordered %d clones from Kamino (%d supplies). Ready in %s." % [n, n * CLONE_SUPPLIES, Game.duration_text(READY_HOURS * 3600.0)])
+	Game._log("Ordered %d clones from Kamino (%d supplies). Ready in %s." % [n, cost, Game.duration_text(READY_HOURS * 3600.0)])
 	Game.queue_save()
 	Game.changed.emit()
 	return "Sent, sir. Kamino says %d fresh troopers in %s. Then somebody has to go and fetch them." % [n, Game.duration_text(READY_HOURS * 3600.0)]

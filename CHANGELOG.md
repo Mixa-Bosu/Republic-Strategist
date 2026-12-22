@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.109 (Dec 23): Ranks with seats, officers to recruit, and leaders who lead
+Casper: "I want you to be able to recruit officers, these guys follow the officer ranks, you can have 1 officer every 32 soldiers. Recruiting troopers; they climb ranks but you can only have a maximum of 3 warrant officers, 5 sergeants, and 14 corporals." And: "LEGO Tracker ignores this and can do whatever they want." "Officers can fight on the ground if they wanted to."
+
+- **A rank is a seat now:** 14 corporals, 5 sergeants, 3 warrant officers. Privates and lance corporals have no limit. A clone who has earned a rank with no seat left waits in line, and gets it when somebody moves up or falls. He keeps earning XP, and whoever has the most is next.
+- **A Ranks page** at the Squad management terminal: every seat with the man in it, the empty ones, and who is next in line. A click on a man shows his detachment. The last promotions are behind a button there.
+- **Officers you recruit:** every 32 soldiers open a post. High Command offers three second lieutenants, you take one for 200 credits, and he climbs to lieutenant and captain. Lt. Looker doesn't take a post.
+- **Every officer has a style** that helps the whole ship he's aboard, even if he stays up there, and gives him an order to shout when he leads on the ground: Bold (+5 aim on the attack, Charge), Careful (a turn longer before they bleed out, Dig In), Thrifty (clones cost 3 supplies less, Resupply) and Teacher (+1 XP a fight, Watch Your Sectors). A captain's help counts double.
+- **The leader does something in the fight.** He wears a star. A corporal or higher steadies the men within 4 tiles of him (+5 aim). Once a battle a sergeant gives one man an extra action, and a warrant officer gets everyone who is down back on his feet. Orders cost him nothing.
+- **If the leader goes down, the next man takes over** on the spot, with whatever his own rank can do. If he then brings everyone home he has earned his next rank and goes to the front of the line, and the report says so.
+- **Two corporals at most in one detachment,** and the rules for bigger missions are ready: a corporal leads one detachment, a sergeant two, a warrant officer three, an officer four.
+- **A line under Squad Size** says what the commander is good for: "Command Bonus: +5 aim near him, Move It". A third corporal (he can earn it on the job) shows there in red until you move one.
+- Whoever swaps a perk and goes down a rank keeps his seat. So does a man who has been captured or is in an escape pod. Men who already hold a rank in your save keep it, over the limit too.
+- **A LEGO tracker campaign has none of these limits.** Its clones climb from cadet to captain, as many as you like.
+- The radio tells you when a post opens, the hangar's terminal turns amber, and there's a help page (Ranks and leaders).
+- Fixed on the way: in a campaign without a tracker, men picked up from escape pods by the locals of a neutral world never came home, because only docks could bring them. They're flown to the nearest world of yours now, and men lost that way in an old save turn up again.
+- Checked: 98 checks of the rules (seats, the line, officers, captured men, saving and loading, every order, the takeover), the perk test, the detachment terminal's test, and 720 fights played by the computer before and after: about as hard as before, and a detachment of warrant officers loses less than half as many men.
+
 ## v0.108.3 (Dec 23): Go, go, go! The men run aboard like men
 Casper, on the loading scene: "Soi's hand is wigging out and bending in all the wrong ways", "I want him standing there and pointing at the LAAT, bringing his arm back and stretching his hand out to give direction again, like a 'go, go, go!'", "I want the other troopers to not board with the animation like theyre about to shoot, make them board with different animations, and less clicky about getting into position, make it a smooth transition", "at least allow me to select the dtachment I bring with on the LAAT", "if i selected a different detachment then the animations can be swapped out, like my squad leader will do what soi does".
 - **The leader's arm.** He stands by the door, turned to the men, winds his arm back by his ear and throws it out at the door with his hand flat, once for all of them and again as each man gets to her. His shoulders turn into it and his eyes follow each man in. The hand is laid by its palm now, so it can't twist.

@@ -9,8 +9,8 @@ extends Control
 ## only shows them and passes clicks back.
 
 ## The action buttons, in key order: 1, 2, 3...
-const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4"]
-const SLOTS := ["util1", "util2", "util3", "util4"]       # what his class and his perks give him, and a flare at night
+const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4", "util5"]
+const SLOTS := ["util1", "util2", "util3", "util4", "util5"]       # what his class and his perks give him, a flare at night, an order if he leads
 const UTIL_KEY := 4                              # the first of them
 const EDGE := 28.0
 const GOOD := UITheme.GREEN
@@ -557,7 +557,7 @@ func refresh() -> void:
 	_fill_turn(act)
 	var men: Array = battle.units.filter(func(w): return w.side == Game.REPUBLIC)
 	squad.position = Vector2(EDGE, _goal.position.y + _goal.size.y + 20.0)
-	squad.refresh(men, u, _man_status)
+	squad.refresh(men, u, _man_status, battle.chain.boss)
 	squad.visible = not aimed
 	tags.work_out(act)
 	_acts.visible = not aimed and mine and not u.is_empty()
@@ -698,6 +698,7 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 		"Nothing in reach. Stand next to a door, a terminal, a locker or a man down." if act else "No actions left.")
 	_glow(_act.interact.btn, opts.any(func(o): return o.ok))
 	var ids: Array = battle.perks.abils(u)
+	_acts.add_theme_constant_override("separation", 12 if ids.size() < SLOTS.size() else 3)
 	for i in SLOTS.size():
 		var slot: String = SLOTS[i]
 		(_act[slot].btn as Button).visible = i < ids.size()
@@ -948,7 +949,19 @@ func _pane_util(u: Dictionary) -> void:
 			var words: String = {"fan": "shot%s, %d damage each." % ["" if list.size() == 1 else "s", dmg],
 				"probe": "droid%s to mark: +%d aim and crit until your next turn." % ["" if list.size() == 1 else "s", int(battle.MARK_AIM)],
 				"blackout": "%s overwatch and one action next turn." % ("enemy loses its" if list.size() == 1 else "enemies lose their"),
-				"fallin": "clone%s with one more move this turn." % ("" if list.size() == 1 else "s")}.get(uid, String(a.desc))
+				"fallin": "clone%s with one more move this turn." % ("" if list.size() == 1 else "s"),
+				"order_charge": "%s one more move and +%d aim until the turn ends." % ["man gets" if list.size() == 1 else "men get", BattleCommand.CHARGE_AIM],
+				"order_dig": "%s: %d aim against them until your next turn." % ["man digs in" if list.size() == 1 else "men dig in", BattleCommand.DUG_IN],
+				"order_kit": "%s one more of everything he carries." % ("man gets" if list.size() == 1 else "men each get"),
+				"order_watch": "%s on overwatch when your turn ends, fired or not." % ("man goes" if list.size() == 1 else "men go")}.get(uid, String(a.desc))
+			if uid == "order_up":
+				var fallen: Array = battle.chain.fallen()
+				big = str(fallen.size()) if not fallen.is_empty() else "+%d" % BattleCommand.PATCH
+				words = "back on %s feet with %d health. +%d for the rest." % ["his" if fallen.size() == 1 else "their", int(a.heal), BattleCommand.PATCH] if not fallen.is_empty() \
+					else "health for everyone who's hurt. Nobody is down yet: you could save it."
+				rows = fallen.slice(0, 4).map(func(m): return [String(m.t.name), "down", BAD])
+			elif uid.begins_with("order_"):
+				rows = []      # (everybody: no need to name them)
 			_show(name_of, big, words, rows, foot, go, not list.is_empty(), key)
 		_:
 			var got := not t.is_empty()
@@ -970,10 +983,11 @@ func _pane_util(u: Dictionary) -> void:
 					big = "+%d" % int(battle.MARK_AIM)
 					words = "aim and crit for the whole squad, until your next turn."
 					go = "Mark"
-				"rally":
+				"rally", "order_move":
 					big = "+1"
 					words = "action, right now."
-					go = "Rally"
+					if uid == "rally":
+						go = "Rally"
 					if got:
 						rows = [["He has", str(int(t.get("ap", 0))), UITheme.GOLD]]
 				"suppress":

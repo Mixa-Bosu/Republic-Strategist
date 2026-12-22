@@ -456,6 +456,13 @@ func _fill_record() -> void:
 		b.value = 100.0 * float(nx[1]) / maxf(1.0, float(nx[2]))
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_info.add_child(b)
+		if RankRules.waits(t):
+			l.text = "Earned: %s" % String(Ranks.info(nx[0]).n)
+			var words := RankRules.wait_words(t)
+			_info.add_child(UITheme.label("%s%s." % [words.left(1).to_upper(), words.substr(1)], 15, UITheme.MUTED, true))
+	var how := Officers.style(t)
+	if how != "" and not t.has("fell") and not t.get("hero", false):
+		_info.add_child(UITheme.label("%s officer. %s." % [Officers.info(how).name, Officers.ship_words(t)], 15, UITheme.TEXT, true))
 	var where := []
 	if String(t.get("num", "")) != "":
 		where.append(String(t.num))
