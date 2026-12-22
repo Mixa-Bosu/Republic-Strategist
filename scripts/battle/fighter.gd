@@ -1,0 +1,778 @@
+class_name Fighter
+extends Node
+## One man (or droid) on the battle map: where his body is and what it does
+## (v0.61, the ground overhaul). The rules know him as a dictionary on a
+## tile; this moves the figure the way a soldier would. He runs at the speed
+## his legs are going, rounds corners, and gets down behind a rock or puts
+## his back to a wall when he arrives. To fire he stands up over the rock or
+## steps out from the wall, and goes back when it is done.
+##
+## BattleView makes one for each unit and asks it for things; every ask
+## returns how long it will take, because battle.gd waits on those times.
+## `view.rules` (battle.gd) answers what is cover and who can see whom.
+
+enum { OPEN, LOW, HIGH }            # out in the open, behind something low, behind something tall
+
+## Metres a second. (The run pack was made for 5.0 m/s and the sprint for
+## 7.5 on a man whose hips are a metre up: see NATURAL.)
+const SPEED := {"clone": 4.9, "dash": 6.9, "hurt": 3.0, "officer": 4.6, "b1": 4.3, "b1_dash": 5.2, "b2": 3.0, "b2_dash": 3.9}
+## How fast each clip's feet go over the ground, for hips a metre up:
+## the clip is played faster or slower until they don't slide.
+const NATURAL := {"run_forward": 5.02, "sprint_forward": 7.54, "walk_forward": 2.01, "walk_backward": 2.01, "walk_left": 2.01, "walk_right": 2.01,
+	"run_backward": 4.4, "run_left": 4.6, "run_right": 4.6, "walk_crouching_forward": 2.13, "walk_crouching_backward": 2.13,
+	"walk_crouching_left": 2.13, "walk_crouching_right": 2.13, "hurt/run": 2.42, "hurt/walk": 1.22,
+	"pistol/run": 4.76, "pistol/walk": 2.0, "pistol/walk_back": 2.0, "pistol/strafe": 2.0}
+const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+const FULL := 40                    # battle.gd's COVER_FULL
+const ACCEL := 15.0
+const BRAKE := 11.0
+const BODY := 0.30                  # half his width
+const STEP_OUT := 1.02              # how far to the side he steps to clear a wall
+const LEAN := 0.62                  # and how far he shows himself when he is the one shot at
+
+var view: BattleView
+var u: Dictionary
+var node: Node3D
+var rig: Node3D
+var clone := false                  # a clone with the full set of clips
+var b2 := false
+var moves := false                  # it has a skeleton and clips at all
+var done := false                   # he is down
+var hunkered := false
+var held := false                   # in the middle of a move that nothing may cut short
+var busy_hands := false             # down on a knee with something to do
+
+## Where he has settled: {kind, dir (tile direction to the cover), side (+1 =
+## he'd step out to his left, -1 his right, 0 nowhere), pos, yaw, wall}
+var stance := {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "wall": false}
+var target := {}                    # who he aims at ({} = nobody)
+var watch_dir = null                # overwatch: which way he covers (radians on the grid), or null
+
+var _hips := 0.98                   # how high his hips are (metres), for NATURAL
+var _clip := ""
+var _plan := Vector3.ZERO           # where he will be once everything he was told is done
+var _job := {}                      # what he is doing: a run or a shift
+var _yaw := 0.0
+
+
+func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
+	view = of
+	u = unit
+	node = v.node
+	rig = v.rig
+	name = "Fighter"
+	_plan = node.position
+	_yaw = node.rotation.y
+	stance.pos = node.position
+	stance.yaw = _yaw
+	if rig is TrooperRig:
+		moves = (rig as TrooperRig).is_animated()
+		clone = moves
+	elif rig is DroidRig:
+		moves = (rig as DroidRig).is_animated()
+		b2 = (rig as DroidRig).kind == "b2"
+	if moves:
+		var sk: Skeleton3D = rig._sk
+		var i := sk.find_bone("ValveBiped.Bip01_Pelvis")
+		if i != -1:
+			_hips = clampf((rig.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_rest(i)).origin.y * rig.scale.y, 0.5, 2.0)
+
+
+# ================================================================ where to stand
+
+## The way he'd take cover on his tile, looking at the foes there are.
+func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
+	var at := view.cell_pos(cell)
+	var out := {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": at, "yaw": _yaw if facing == INF else facing, "wall": false}
+	var foes := _foes()
+	var near := Vector2.ZERO             # towards the nearest one
+	var best := INF
+	for f in foes:
+		var d := Vector2(f.cell - cell)
+		if d.length() < best and d.length() > 0.01:
+			best = d.length()
+			near = d.normalized()
+	if watch_dir != null:
+		near = Vector2.from_angle(float(watch_dir))
+	if near != Vector2.ZERO:
+		out.yaw = atan2(near.x, near.y)
+	if view.rules == null or b2 and not clone:
+		return out
+	# The side of his cover the danger comes from: every foe pulls, the near
+	# ones harder.
+	var top := 0.0
+	for d: Vector2i in DIRS4:
+		var k: int = view.rules.cover_at(cell + d)
+		if k <= 0:
+			continue
+		var score := 0.0
+		for f in foes:
+			var to := Vector2(f.cell - cell)
+			var dot := to.normalized().dot(Vector2(d))
+			if dot > 0.25:
+				score += dot * (1.4 if k >= FULL else 1.0) / (2.0 + to.length())
+		if watch_dir != null:
+			score = maxf(0.0, near.dot(Vector2(d))) * 4.0
+		if foes.is_empty() and near == Vector2.ZERO:
+			score = 0.01 if Vector2(d).dot(Vector2(sin(_yaw), cos(_yaw))) > 0.5 else 0.0
+		if score > top:
+			top = score
+			out.dir = d
+			out.wall = k >= FULL
+	if top <= 0.0:
+		return out
+	var d2 := Vector2(out.dir)
+	var tall: bool = out.wall and view.cover_top(cell + out.dir) > 1.45
+	out.kind = HIGH if tall else LOW
+	var gap: float = view.cover_gap(cell, out.dir)     # from the tile's middle to the face of the thing
+	var room := (0.34 if tall else 0.50) if moves else BODY
+	out.pos = at + Vector3(d2.x, 0.0, d2.y) * clampf(gap - room, 0.0, 0.8)
+	out.pos.y = view.ground_height(out.pos.x, out.pos.z)
+	var wall_yaw := atan2(d2.x, d2.y)
+	if out.wall:
+		out.side = _step_side(cell, out.dir, near)
+	if tall:
+		out.yaw = wall_yaw
+	else:
+		out.yaw = wall_yaw + clampf(angle_difference(wall_yaw, float(out.yaw)), -0.6, 0.6)
+	return out
+
+
+## Which side of a tall thing he would step out to: where there is room, on
+## the side of the foe. +1 is his left as he faces it, -1 his right.
+func _step_side(cell: Vector2i, d: Vector2i, near: Vector2) -> int:
+	var best := 0
+	var top := -INF
+	for s: int in [1, -1]:
+		var o := _beside(d, s)
+		if not view.rules.can_stand(cell + o, u):
+			continue
+		var score := near.dot(Vector2(o)) + 0.01 * float(s)
+		if score > top:
+			top = score
+			best = s
+	return best
+
+
+## The tile direction on his left (+1) or right (-1) when he faces `d`.
+static func _beside(d: Vector2i, side: int) -> Vector2i:
+	# (On the map x runs right and y runs towards the camera; facing -y his
+	# left is -x.)
+	return Vector2i(d.y, -d.x) * side
+
+
+func _foes() -> Array:
+	if view.rules == null:
+		return []
+	var out := []
+	for f in view.rules.units:
+		if f.side != u.side and f.hp > 0 and view.rules.in_sight(f):
+			out.append(f)
+	return out
+
+
+# ================================================================ asks
+
+## Along these tiles. going_on: he is only passing (somebody is about to
+## shoot at him there). Returns how long it takes, from `delay`.
+func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
+	held = false
+	var end: Vector2i = path[-1]
+	var from := _plan
+	watch_dir = null
+	hunkered = false
+	target = {}
+	var way := Vector2(end - (path[-2] if path.size() > 1 else end))
+	var st := plan_stance(end, atan2(way.x, way.y) if way != Vector2.ZERO else INF)
+	if going_on:
+		st = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": view.cell_pos(end), "yaw": float(st.yaw), "wall": false}
+	var pts := _straighten(from, path, st.pos)
+	var curve := _round_off(pts)
+	var length := curve.get_baked_length()
+	var hurt: bool = clone and (rig as TrooperRig).hurt
+	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else (("b2" if b2 else "b1") + ("_dash" if dash else ""))
+	var top: float = SPEED[kind] if moves else SPEED.clone
+	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
+		"clip": "hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if b2 else ("sprint_forward" if dash and clone else "run_forward"))),
+		"wall": clone and st.kind == HIGH and length > 1.6}
+	var time := 0.0
+	var ds := 0.05
+	var s := 0.0
+	while s < length:
+		time += ds / _pace(job, s + ds * 0.5)
+		s += ds
+	job.time = time
+	_plan = st.pos
+	if delay > 0.0:
+		view.after(delay, func(): _begin(job))
+	else:
+		_begin(job)
+	return time + (0.12 if going_on else 0.3)
+
+
+## How fast he goes `s` metres into a run.
+func _pace(job: Dictionary, s: float) -> float:
+	var left := maxf(0.0, float(job.len) - s)
+	var arrive := 1.6 if job.wall else 0.9
+	return maxf(0.8, minf(float(job.top), minf(sqrt(0.8 + 2.0 * ACCEL * s), sqrt(arrive * arrive + 2.0 * BRAKE * left))))
+
+
+## Get a man in his sights: up over his cover, or out past the side of it.
+## Returns how long until he can fire.
+func aim(at: Dictionary, step := Vector2i(-99, -99), reach := STEP_OUT) -> float:
+	if done:
+		return 0.0
+	var time := aim_time(at)
+	var spot := fire_spot(at, step, reach)
+	target = at
+	_plan = spot.pos
+	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
+		_job.yaw1 = spot.yaw
+	else:
+		var way := Vector2(spot.pos.x - node.position.x, spot.pos.z - node.position.z).length()
+		_shift(spot.pos, spot.yaw, 0.16 + way / 2.9, true)
+	return time
+
+
+## How long aim() would take from where he is now.
+func aim_time(at: Dictionary) -> float:
+	var spot := fire_spot(at)
+	var from := node.position if _job.is_empty() or _job.do == "shift" else _plan
+	var way := Vector2(spot.pos.x - from.x, spot.pos.z - from.z).length()
+	var time := 0.0
+	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
+		time = maxf(0.0, float(_job.time) - float(_job.t))
+	elif way >= 0.05 or absf(angle_difference(_yaw, float(spot.yaw))) >= 0.06:
+		time = 0.16 + way / 2.9
+	return time + (0.2 if _up() < 0.6 else 0.0)
+
+
+## He's done with it: back to his cover.
+func stand_down() -> float:
+	target = {}
+	if done:
+		return 0.0
+	return settle()
+
+
+## Into the best stance his tile has (after a move, or when the foes have moved).
+func settle() -> float:
+	if done or held or not target.is_empty() or not moves:
+		return 0.0
+	if not _job.is_empty() and _job.do == "run":
+		return 0.0
+	var st := plan_stance(u.cell)
+	var way := Vector2(st.pos.x - node.position.x, st.pos.z - node.position.z).length()
+	var same: bool = st.kind == stance.kind and st.dir == stance.dir and st.side == stance.side
+	if same and way < 0.06 and absf(angle_difference(float(st.yaw), _yaw)) < 0.3:
+		return 0.0
+	if same and not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(st.pos) < 0.06:
+		return 0.0
+	stance = st
+	_plan = st.pos
+	return _shift(st.pos, st.yaw, 0.2 + way / 2.6, false)
+
+
+## Where he would fire at a man from, and which way he'd face:
+## {pos, yaw, out: he has to step out from behind something}
+func fire_spot(at: Dictionary, step := Vector2i(-99, -99), reach := STEP_OUT) -> Dictionary:
+	var st := stance if stance.has("pos") and view.cell_pos(u.cell).distance_to(stance.pos) < 1.0 else plan_stance(u.cell)
+	var here := view.cell_pos(u.cell)
+	var to := view.hit_place(at) - here
+	var way := Vector2(to.x, to.z).normalized()
+	var pos := here
+	var out := false
+	var line: Dictionary = view.rules.sight_line(u.cell, at.cell) if view.rules != null else {"ok": true, "from": u.cell}
+	if step.x != -99:
+		line = {"ok": true, "from": step}
+	if line.ok and line.from != u.cell:
+		# Round the side of it.
+		var o: Vector2i = line.from - u.cell
+		pos = here + Vector3(o.x, 0.0, o.y) * reach
+		for d in DIRS4:
+			if view.rules.cover_at(u.cell + d) >= FULL and Vector2(d).dot(way) > 0.3 and d.x * o.x + d.y * o.y == 0:
+				pos += Vector3(d.x, 0.0, d.y) * minf(0.3, maxf(0.0, view.cover_gap(u.cell, d) - 0.4))
+				break
+		out = true
+	elif st.dir != Vector2i.ZERO:
+		var along := Vector2(st.dir).dot(way)
+		if st.kind == LOW and along > 0.3:
+			pos = here.lerp(st.pos, 0.75)                 # he comes up behind it
+		elif st.kind == HIGH and along > 0.3:
+			# It stands beside the line, not in it: he only has to turn round,
+			# clear of its edge.
+			var side := way - Vector2(st.dir) * along
+			pos = here + Vector3(side.x, 0.0, side.y).normalized() * 0.45 if side.length() > 0.1 else here
+		else:
+			pos = here.lerp(st.pos, 0.4)
+	pos.y = view.ground_height(pos.x, pos.z)
+	var look := view.hit_place(at) - pos
+	return {"pos": pos, "yaw": atan2(look.x, look.z), "out": out}
+
+
+## Somebody is about to fire at him from there: if a wall stands between them
+## he is caught leaning out past it (or the bolts would go through the wall).
+func lean_out(from: Dictionary, delay := 0.0) -> void:
+	if done or view.rules == null or not moves:
+		return
+	var line: Dictionary = view.rules.sight_line(from.cell, u.cell)
+	if not line.ok or line.to == u.cell:
+		return
+	if delay > 0.0:
+		view.after(delay, func(): lean_out(from))
+		return
+	if target.is_empty():
+		aim(from, line.to, LEAN)
+		view.after(1.6, func():
+			if not done and is_same(target, from):
+				stand_down())
+
+
+## Where he is standing when he is hit, for the bolt and the cameras: ahead of
+## time, his step out included.
+func hit_pos(from: Dictionary) -> Vector3:
+	if done or view.rules == null or not moves:
+		return node.position
+	var line: Dictionary = view.rules.sight_line(from.cell, u.cell)
+	if line.ok and line.to != u.cell:
+		var o: Vector2i = line.to - u.cell
+		return view.cell_pos(u.cell) + Vector3(o.x, 0.0, o.y) * (LEAN if target.is_empty() else STEP_OUT)
+	return node.position
+
+
+## How tall he is standing now: 1 upright, about 0.6 down behind something.
+func tall() -> float:
+	if not target.is_empty():
+		return 1.0
+	if stance.kind == LOW and _job.is_empty() and moves and not b2:
+		return 0.64
+	return 1.0
+
+
+## A hit: he rocks with it.
+func rock(push: Vector3, power := 1.0) -> void:
+	if moves and rig.body != null:
+		rig.body.rock(push, power)
+
+
+## When a grenade leaves his hand, seconds into "fight/throw", and how fast he does it.
+const THROW_AT := 0.92
+const THROW_SPEED := 1.35
+
+## He throws something to `to`: up from his cover, a hand to his belt, over
+## his head and away. `let_go` is called with the place it leaves his hand.
+## Returns how long that takes from now.
+func throw(to: Vector3, let_go: Callable) -> float:
+	var here := view.cell_pos(u.cell)
+	var way := to - here
+	var pos := here
+	if stance.kind != OPEN:
+		pos = here.lerp(stance.pos, 0.3)
+		if stance.kind == HIGH and int(stance.side) != 0:
+			var o := _beside(stance.dir, int(stance.side))
+			if Vector2(way.x, way.z).normalized().dot(Vector2(stance.dir)) > 0.3:
+				pos = here + Vector3(o.x, 0, o.y) * STEP_OUT * 0.9
+	pos.y = view.ground_height(pos.x, pos.z)
+	var dist := Vector2(pos.x - node.position.x, pos.z - node.position.z).length()
+	var up := _shift(pos, atan2(to.x - pos.x, to.z - pos.z), 0.18 + dist / 2.8, true)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": pos, "yaw": atan2(to.x - pos.x, to.z - pos.z), "wall": false}
+	_plan = pos
+	held = true
+	var out := up + THROW_AT / THROW_SPEED if clone else up + 0.35
+	view.after(up * 0.75, func():
+		if done or not clone:
+			return
+		(rig as TrooperRig).swap_hands(true)
+		(rig as TrooperRig).gesture("fight/throw", 0.16, THROW_SPEED, 0.0, 1.7))
+	view.after(out, func():
+		if is_instance_valid(rig) and not done:
+			let_go.call(hand("r") if clone else rig.muzzle()))
+	view.after(out + 0.55, func():
+		held = false
+		if done:
+			return
+		if clone:
+			(rig as TrooperRig).swap_hands(false)
+		settle())
+	return out
+
+
+## His hand, in world space.
+func hand(s: String) -> Vector3:
+	if clone:
+		return (rig as TrooperRig).bone_pos(s + "_hand")
+	return node.position + Vector3(0, 1.2, 0)
+
+
+## Hands on something for a while: a terminal, a man on the ground (`low`: he
+## goes down on a knee to it). Returns how long until he starts on it.
+func work(at: Vector3, seconds: float, low := false) -> float:
+	if done or not moves:
+		return 0.0
+	var way := at - node.position
+	var yaw := atan2(way.x, way.z)
+	# Within arm's reach of it: a step in, and settle() takes him back.
+	var gap := Vector2(way.x, way.z).length() - 0.66
+	var spot := node.position
+	if gap > 0.1:
+		spot += Vector3(way.x, 0, way.z).normalized() * minf(gap, 1.1)
+		spot.y = view.ground_height(spot.x, spot.z)
+	var lead := _shift(spot, yaw, 0.35 + maxf(gap, 0.0) * 0.35, false)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
+	held = true
+	busy_hands = low
+	_dress(0.35)
+	var free := "l"
+	var b: BodyLayer = rig.body
+	var tw := view._tw()
+	tw.tween_interval(lead + 0.15)
+	tw.tween_callback(func(): b.hands[free] = [at, 0.0, 1.0])
+	tw.tween_method(func(w: float):
+		if b.hands.has(free):
+			b.hands[free][1] = w
+		if clone and not (rig as TrooperRig).sidearm:
+			(rig as TrooperRig).one_hand = Vector3(-0.12, -0.72, 0.6)
+			(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.3)
+	tw.tween_interval(seconds)
+	tw.tween_method(func(w: float):
+		if b.hands.has(free):
+			b.hands[free][1] = w
+		if clone:
+			(rig as TrooperRig).one_hand_w = w, 1.0, 0.0, 0.3)
+	tw.tween_callback(func():
+		b.hands.erase(free)
+		held = false
+		busy_hands = false
+		settle())
+	return lead + 0.45
+
+
+## His free arm out at something: a droid he marks, or a man he sends on
+## (`wave`). Returns how long it takes.
+func point(at: Vector3, wave := false) -> float:
+	if done or not clone:
+		return 0.4
+	var way := at - node.position
+	var lead := 0.0
+	if absf(angle_difference(_yaw, atan2(way.x, way.z))) > 0.7 or stance.kind == HIGH:
+		lead = _shift(node.position, atan2(way.x, way.z), 0.28, false)
+		stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": atan2(way.x, way.z), "wall": false}
+	held = true
+	var b: BodyLayer = rig.body
+	var tw := view._tw()
+	tw.tween_interval(lead)
+	tw.tween_method(func(t: float):
+		# Up, held, and down again; a wave swings it forward twice.
+		var w := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.75, 1.0, t))
+		var sh := (rig as TrooperRig).bone_pos("l_upper")
+		var dir := (at - sh).normalized()
+		if wave:
+			dir = (dir + Vector3(0, 0.55 + 0.5 * sin(t * TAU * 2.0), 0)).normalized()
+		b.hands["l"] = [sh + dir * 0.62, w, 0.0]
+		(rig as TrooperRig).one_hand = Vector3(-0.1, -0.55, 0.8)
+		(rig as TrooperRig).one_hand_w = w, 0.0, 1.0, 0.95)
+	tw.tween_callback(func():
+		b.hands.erase("l")
+		(rig as TrooperRig).one_hand_w = 0.0
+		held = false
+		settle())
+	return lead + 0.8
+
+
+## In at him with a blade: a few quick steps and the swing. Returns when it
+## lands; settle() takes him back.
+func lunge(at: Vector3, clip: String) -> float:
+	if done or not clone:
+		return 0.18
+	var way := (at - node.position) * Vector3(1, 0, 1)
+	var spot := node.position + way.normalized() * maxf(0.0, way.length() - 1.05)
+	spot.y = view.ground_height(spot.x, spot.z)
+	var yaw := atan2(way.x, way.z)
+	var lead := _shift(spot, yaw, 0.2 + way.length() * 0.06, false)
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot, "yaw": yaw, "wall": false}
+	held = true
+	view.after(lead * 0.5, func(): (rig as TrooperRig).gesture(clip, 0.1, 1.25))
+	view.after(lead + 0.75, func(): held = false)
+	return lead * 0.5 + 0.38
+
+
+## Turn to face that way for a while (a terminal, a man he patches up).
+func face(yaw: float) -> void:
+	stance.yaw = yaw
+
+
+## On overwatch: down over his rifle, covering that way (radians on the grid;
+## null = he's off it).
+func watch(dir) -> void:
+	watch_dir = dir
+	settle()
+
+
+## The gunship has set him down: into cover, not all at the same moment.
+func landed() -> void:
+	_yaw = node.rotation.y
+	_plan = node.position
+	stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": node.position, "yaw": _yaw, "wall": false}
+	if not moves:
+		return
+	_dress(0.25)
+	view.after(randf_range(0.05, 0.5), settle)
+
+
+func fall() -> void:
+	done = true
+	held = false
+	target = {}
+	_job = {}
+	if moves and rig.body != null:
+		rig.body.aim_at = null
+		rig.body.look_at = null
+
+
+## Put him in his place at once (the battle begins, or the landing is over).
+func snap() -> void:
+	if done:
+		return
+	_job = {}
+	stance = plan_stance(u.cell)
+	node.position = stance.pos
+	_yaw = stance.yaw
+	node.rotation.y = _yaw
+	_plan = stance.pos
+	_dress(0.0)
+
+
+func busy() -> bool:
+	return not _job.is_empty()
+
+
+# ================================================================ moving
+
+func _begin(job: Dictionary) -> void:
+	if done or not is_instance_valid(node):
+		return
+	if clone:
+		(rig as TrooperRig).end_gesture()
+	target = {}
+	_job = job
+	_job.t = 0.0
+
+
+## A few steps to a place, turning on the way. Returns how long it takes.
+func _shift(to: Vector3, yaw: float, time: float, aiming: bool) -> float:
+	var from := node.position
+	var way := Vector2(to.x - from.x, to.z - from.z).length()
+	if way < 0.05 and absf(angle_difference(_yaw, yaw)) < 0.06:
+		_job = {}
+		_yaw = yaw
+		return 0.0
+	_job = {"do": "shift", "from": from, "to": to, "yaw0": _yaw, "yaw1": yaw, "t": 0.0, "time": time, "way": way, "aiming": aiming}
+	return time
+
+
+func _process(delta: float) -> void:
+	if done or not is_instance_valid(node) or not is_instance_valid(rig):
+		return
+	if clone and view.landing():
+		if _clip != "":             # the gunship has him until he is down
+			_clip = ""
+			rig.drive("")
+			rig.body.look_at = null
+			rig.body.aim_at = null
+		return
+	if not _job.is_empty():
+		if _job.do == "run":
+			_run(delta)
+		else:
+			_shifting(delta)
+	else:
+		_dress(0.24)
+		_face(delta)
+	_eyes()
+
+
+func _run(delta: float) -> void:
+	var j := _job
+	var pace := _pace(j, float(j.s))
+	j.s = minf(float(j.len), float(j.s) + pace * delta)
+	j.t = float(j.t) + delta
+	var curve: Curve3D = j.curve
+	var at := curve.sample_baked(float(j.s), true)
+	var left := float(j.len) - float(j.s)
+	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
+	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	var st: Dictionary = j.stance
+	if left < (0.95 if j.wall else 0.5) and not j.going_on:
+		_yaw = lerp_angle(_yaw, float(st.yaw), 1.0 - exp(-9.0 * delta))
+	elif Vector2(ahead.x, ahead.z).length() > 0.05:
+		_yaw = lerp_angle(_yaw, atan2(ahead.x, ahead.z), 1.0 - exp(-13.0 * delta))
+	node.rotation.y = _yaw
+	if j.wall and left < 0.95:
+		# Round and back against it, still carrying his run into the wall.
+		var side := "_l" if int(st.side) > 0 else ""
+		if not j.get("turned", false):
+			j.turned = true
+			_play("fight/to_wall" + side, 1.7, 0.14)
+			(rig as TrooperRig)._player.seek(0.25)
+	else:
+		_play(j.clip, clampf(pace / (float(NATURAL.get(j.clip, 5.0)) * _hips), 0.55, 1.7), 0.16)
+	if float(j.s) >= float(j.len) - 0.001 or float(j.t) > float(j.time) + 0.4:
+		node.position = st.pos
+		stance = st
+		_job = {}
+		_dress(0.3 if j.wall else 0.2)
+
+
+func _shifting(delta: float) -> void:
+	var j := _job
+	j.t = float(j.t) + delta
+	var x := clampf(float(j.t) / float(j.time), 0.0, 1.0)
+	var e := x * x * (3.0 - 2.0 * x)
+	var at: Vector3 = (j.from as Vector3).lerp(j.to, e)
+	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
+	_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, 0.0, 0.8))
+	node.rotation.y = _yaw
+	var go := (j.to as Vector3) - (j.from as Vector3)
+	if float(j.way) > 0.22 and x < 0.86:
+		_play(_step_clip(go, float(j.way) / float(j.time)), 1.0, 0.13)
+	else:
+		_dress(0.16)
+	if x >= 1.0:
+		node.position = Vector3(j.to.x, view.ground_height(j.to.x, j.to.z), j.to.z)
+		_job = {}
+		_dress(0.16)
+
+
+## The clip for stepping that way while he faces where he does.
+func _step_clip(go: Vector3, pace: float) -> String:
+	var l := node.global_transform.basis.orthonormalized().inverse() * go
+	var way := "forward" if l.z > absf(l.x) else ("backward" if -l.z > absf(l.x) else ("left" if l.x > 0.0 else "right"))
+	if clone and (rig as TrooperRig).sidearm:
+		return {"forward": "pistol/walk", "backward": "pistol/walk_back"}.get(way, "pistol/strafe")
+	var low: bool = clone and stance.kind == LOW and target.is_empty()
+	var first := ("walk_crouching_" if low else ("run_" if pace > 1.5 else "walk_")) + way
+	return first if rig.has_clip(first) else "walk_forward"
+
+
+## Standing still he turns towards where he should face, not all at once.
+func _face(delta: float) -> void:
+	var want := float(stance.yaw)
+	if not target.is_empty():
+		var to := view.hit_place(target) - node.position
+		if Vector2(to.x, to.z).length() > 0.2:
+			want = atan2(to.x, to.z)
+	var d := angle_difference(_yaw, want)
+	if absf(d) > 0.002:
+		_yaw += d * (1.0 - exp(-8.0 * delta))
+		node.rotation.y = _yaw
+
+
+## The clip for how he is standing.
+func _dress(blend: float) -> void:
+	if not moves:
+		rig.state = TrooperRig.AIM if not target.is_empty() else TrooperRig.IDLE
+		return
+	var pistol: bool = clone and (rig as TrooperRig).sidearm
+	var c := "pistol/idle" if pistol else "idle"
+	if busy_hands and clone:
+		c = "pistol/kneel"
+	elif not target.is_empty():
+		c = "pistol/idle" if pistol else "idle_aiming"
+	elif stance.kind == HIGH and clone:
+		c = ("fight/pwall" if pistol else ("fight/low" if hunkered else "fight/wall")) + ("_l" if int(stance.side) > 0 else "")
+	elif stance.kind == LOW and not b2:
+		if hunkered and clone and not pistol:
+			c = "fight/low"
+		elif pistol:
+			c = "pistol/kneel"
+		else:
+			c = "idle_crouching_aiming" if watch_dir != null and rig.has_clip("idle_crouching_aiming") else "idle_crouching"
+	elif watch_dir != null and not b2:
+		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
+	elif clone and (rig as TrooperRig).hurt and not pistol:
+		c = "hurt/idle"
+	_play(c, 1.0, blend)
+
+
+func _play(clip: String, speed: float, blend: float) -> void:
+	if not moves:
+		rig.state = TrooperRig.RUN if ("run" in clip or "sprint" in clip) else (TrooperRig.WALK if "walk" in clip and rig is TrooperRig else rig.state)
+		return
+	_clip = clip
+	rig.drive(clip, speed, blend)
+
+
+## What he looks at and aims at this frame.
+func _eyes() -> void:
+	if not moves or rig.body == null:
+		return
+	var b: BodyLayer = rig.body
+	if not target.is_empty() and target.get("hp", 0) > 0 or not target.is_empty() and b.aim_at != null:
+		b.look_at = null
+		if _job.is_empty() or float(_job.get("t", 0.0)) > float(_job.get("time", 0.0)) * 0.45:
+			b.aim_at = view.hit_place(target)
+		return
+	b.aim_at = null
+	if watch_dir != null and stance.kind != HIGH:
+		b.aim_at = node.position + Vector3(cos(float(watch_dir)) * 8.0, 1.1, sin(float(watch_dir)) * 8.0)
+		return
+	if not _job.is_empty() and _job.do == "run":
+		b.look_at = null
+		return
+	var near := {}
+	var best := INF
+	for f in _foes():
+		var d := Vector2(f.cell - u.cell).length()
+		if d < best:
+			best = d
+			near = f
+	b.look_at = view.hit_place(near) if not near.is_empty() else null
+
+
+func _up() -> float:
+	return rig.body.aim_w if moves and rig.body != null else 1.0
+
+
+# ================================================================ the way there
+
+## The tiles he walks, pulled straight where nothing stands in between.
+func _straighten(from: Vector3, path: Array, last: Vector3) -> Array:
+	var all := [from]
+	for i in path.size() - 1:
+		all.append(view.cell_pos(path[i]))
+	all.append(last)
+	var out := [from]
+	var i := 0
+	while i < all.size() - 1:
+		var j := all.size() - 1
+		while j > i + 1 and not _clear(all[i], all[j]):
+			j -= 1
+		out.append(all[j])
+		i = j
+	return out
+
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	var n := ceili(Vector2(b.x - a.x, b.z - a.z).length() / 0.2)
+	for k in range(1, n):
+		var p := a.lerp(b, float(k) / n)
+		if not view.free_at(p, BODY, u):
+			return false
+	return true
+
+
+## The same way with its corners rounded.
+func _round_off(pts: Array) -> Curve3D:
+	var c := Curve3D.new()
+	c.bake_interval = 0.08
+	for i in pts.size():
+		var p: Vector3 = pts[i]
+		if i == 0 or i == pts.size() - 1:
+			c.add_point(p)
+			continue
+		var a: Vector3 = pts[i - 1] - p
+		var b: Vector3 = pts[i + 1] - p
+		var r := minf(0.7, minf(a.length(), b.length()) * 0.42)
+		c.add_point(p + a.normalized() * r, Vector3.ZERO, -a.normalized() * r * 0.6)
+		c.add_point(p + b.normalized() * r, -b.normalized() * r * 0.6, Vector3.ZERO)
+	return c

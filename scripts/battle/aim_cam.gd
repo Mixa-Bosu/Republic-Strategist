@@ -168,9 +168,14 @@ func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
 	_target = target
 	_aimer = u
 	# The stance first: that happens whether or not the camera finds room.
-	var dir: Vector3 = tv.node.position - v.node.position
-	_turn = {"node": v.node, "from": v.node.rotation.y, "to": atan2(dir.x, dir.z), "t": 0.0}
-	v.rig.state = TrooperRig.AIM
+	# (v0.61: up over his cover or out past it, see Fighter.)
+	var f := view.fighter(u)
+	if f != null:
+		f.aim(target)
+	else:
+		var dir: Vector3 = tv.node.position - v.node.position
+		_turn = {"node": v.node, "from": v.node.rotation.y, "to": atan2(dir.x, dir.z), "t": 0.0}
+		v.rig.state = TrooperRig.AIM
 	var pose := _shoulder(u, target)
 	_no_room = pose.is_empty()
 	if _no_room:
@@ -186,7 +191,7 @@ func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
 	_round = {}
 	if same_man:
 		_dur = SWAP_TIME
-		_plan_round(v.node.position)
+		_plan_round(view.fire_place(u, target))
 	else:
 		_dur = IN_TIME
 		_plan_way()
@@ -452,8 +457,8 @@ func _tactical() -> Dictionary:
 
 ## The best clear spot over his shoulder, or {} if there is none.
 func _shoulder(u: Dictionary, target: Dictionary) -> Dictionary:
-	var a: Vector3 = view._units[u.t.uid].node.position
-	var b: Vector3 = view._units[target.t.uid].node.position
+	var a := view.fire_place(u, target)
+	var b := view.stand_place(target, u)
 	var fwd := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	if fwd.length() < 0.05:
 		return {}
@@ -496,8 +501,8 @@ func _framing(pos: Vector3, look: Vector3, head: Vector3) -> Vector2:
 
 ## The kill shot's spot by the droid (and which way it drifts), or {}.
 func _kill_view(u: Dictionary, target: Dictionary) -> Dictionary:
-	var a: Vector3 = view._units[u.t.uid].node.position
-	var b: Vector3 = view._units[target.t.uid].node.position
+	var a := view.fire_place(u, target)
+	var b := view.stand_place(target, u)
 	var back := Vector3(a.x - b.x, 0.0, a.z - b.z)
 	if back.length() < 0.05:
 		return {}

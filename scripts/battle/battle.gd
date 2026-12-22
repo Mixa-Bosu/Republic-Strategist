@@ -337,8 +337,10 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	animate = true
 	_ending = false
 	if deck.is_empty():
+		view.rules = self
 		view.build(biome, grid, units, compound, doors, props)
 	else:
+		view.rules = self
 		view.build_deck(deck, grid, units)
 	view.show()
 	_title.text = title
@@ -1025,6 +1027,21 @@ func move_cost(u: Dictionary, steps: int) -> int:
 
 
 func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
+	if not _los_on:
+		return _clear_line(a, b)
+	var key := Vector4i(a.x, a.y, b.x, b.y)
+	if not _los.has(key):
+		_los[key] = _clear_line(a, b)
+	return _los[key]
+
+
+# While a unit weighs up where to go nothing on the map changes, and it asks
+# about the same lines hundreds of times: they are remembered for that long.
+var _los := {}
+var _los_on := false
+
+
+func _clear_line(a: Vector2i, b: Vector2i) -> bool:
 	var steps: int = max(abs(b.x - a.x), abs(b.y - a.y)) * 3
 	for i in range(1, steps):
 		var p := Vector2(a).lerp(Vector2(b), float(i) / steps)
@@ -1032,6 +1049,50 @@ func line_of_sight(a: Vector2i, b: Vector2i) -> bool:
 		if c != a and c != b and (grid[c.x][c.y] == WALL or (_doors.has(c) and not door_open(_doors[c]))):
 			return false
 	return true
+
+
+## XCOM's step out (v0.61): the tiles beside him he may lean out to when
+## something tall stands between him and `toward`.
+func peeks(c: Vector2i, toward: Vector2i) -> Array:
+	var out := []
+	var way := Vector2(toward - c).normalized()
+	for d in DIRS4:
+		if cover_at(c + d) < COVER_FULL or Vector2(d).dot(way) <= 0.3:
+			continue
+		for o in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
+			if can_stand(c + o) and not out.has(c + o):
+				out.append(c + o)
+	return out
+
+
+## Could a man step onto this tile for a moment (nobody else on it)?
+func can_stand(c: Vector2i, who := {}) -> bool:
+	if not passable(c) or cover_at(c) > 0:
+		return false
+	var on := unit_at(c)
+	return on.is_empty() or (not who.is_empty() and is_same(on, who))
+
+
+## Can two men on these tiles shoot at each other, and from where: straight,
+## or with one or both stepping out from behind something tall. It is the same
+## both ways: whoever you can hit can hit you. {ok, from, to}
+func sight_line(a: Vector2i, b: Vector2i) -> Dictionary:
+	if line_of_sight(a, b):
+		return {"ok": true, "from": a, "to": b}
+	var pa := peeks(a, b)
+	var pb := peeks(b, a)
+	for tries in [[pa, [b]], [[a], pb], [pa, pb]]:
+		var best := INF
+		var out := {}
+		for x in tries[0]:
+			for y in tries[1]:
+				var d := Vector2(x).distance_to(Vector2(y))
+				if d < best and line_of_sight(x, y):
+					best = d
+					out = {"ok": true, "from": x, "to": y}
+		if not out.is_empty():
+			return out
+	return {"ok": false, "from": a, "to": b}
 
 
 ## What a tile gives as cover: 0, 20 (half: crates, rocks, consoles) or 40
@@ -1108,7 +1169,7 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if dist > reach:
 		out.why = "Out of range"
 		return out
-	if not line_of_sight(at, target.cell):
+	if not sight_line(at, target.cell).ok:
 		out.why = "No line of sight"
 		return out
 	var aim: Array = out.aim
@@ -1209,6 +1270,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 	var path := path_to(u, c)
 	if path.is_empty():
 		return 0.0
+	var dash := move_cost(u, path.size()) > 1
 	u.ap = maxi(0, int(u.ap) - move_cost(u, path.size()))
 	u.ow = {}
 	u.erase("shield")
@@ -1225,7 +1287,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 		# He gets this far...
 		u.cell = cell
 		if animate:
-			t += view.move_unit(u, path.slice(from_i, i + 1), t)
+			t += view.move_unit(u, path.slice(from_i, i + 1), t, dash, true)
 		from_i = i + 1
 		for w in shooters:
 			watchers.erase(w)
@@ -1235,7 +1297,7 @@ func move_unit(u: Dictionary, c: Vector2i) -> float:
 			return t
 	u.cell = c
 	if animate and from_i < path.size():
-		t += view.move_unit(u, path.slice(from_i), t)
+		t += view.move_unit(u, path.slice(from_i), t, dash)
 	if not deck.is_empty() and not animate:
 		# Auto-resolve: your men use what they walk onto (consoles, the helm).
 		t += _stepped_on(u)
@@ -1355,12 +1417,13 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 		_log_msg("%s misses %s. (%d%%)" % [who, target.t.name, chance])
 	if not animate:
 		return 0.0
-	if not deck.is_empty() and u.side == Game.CIS:
-		view.focus(target.cell)
+	# The droids' shots are shown to you, not fired off somewhere out of sight.
+	if u.side == Game.CIS and in_sight(u):
+		view.show_pair(u, target, delay)
 	# Fired from the aim view: the camera stays on it, and a kill gets its shot.
 	var more := 0.0
 	if not reaction and u.side == Game.REPUBLIC:
-		more = view.aim.fired(u, target, target.hp <= 0, 0.18 if u.get("melee", false) else 0.74)
+		more = view.aim.fired(u, target, target.hp <= 0, 0.18 if u.get("melee", false) else view.shot_lands(u, target, delay))
 	if target.hp <= 0:
 		_droid_panic(target, more + delay + 1.5)
 	if u.get("melee", false):
@@ -1378,7 +1441,7 @@ func heal(u: Dictionary, target: Dictionary) -> float:
 		_log_msg("%s jabs a stim into %s: +6 HP." % [u.t.name, "himself" if is_same(u, target) else target.t.name])
 	else:
 		_log_msg("%s patches up %s." % [u.t.name, "himself" if is_same(u, target) else target.t.name])
-	return view.heal(target) if animate else 0.0
+	return view.heal(target, u) if animate else 0.0
 
 
 # ================================================================ bleeding out (Casper, Dec 21)
@@ -1474,9 +1537,10 @@ func _stabilise(u: Dictionary, m: Dictionary) -> float:
 	_log_msg("[color=#7dff9a]%s stabilises %s.[/color]" % [u.t.name, m.t.name])
 	if animate and view:
 		view.update_down(m)
-		view.call_out(m, "STABLE")
-		view.grunt(m, "relief", 0.0, 0.3)
-		return 0.4
+		var t := view.tend(u, m)
+		view.call_out(m, "STABLE", t - 0.3)
+		view.grunt(m, "relief", 0.0, t - 0.2)
+		return t
 	return 0.0
 
 
@@ -1597,7 +1661,8 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 	var t := 0.4 if animate else 0.0
 	var who: String = u.t.name
 	if animate and view:
-		view.face_cell(u, opt.who.cell if opt.kind == "down" else (doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell))
+		if opt.kind != "down":
+			t = view.use_at(u, doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell, String(opt.act))
 		Sfx.play("ui_click")
 	match String(opt.act):
 		"stabilise":
@@ -1801,19 +1866,18 @@ func use_util(u: Dictionary, what = null) -> float:
 			what.marked = 1
 			_log_msg("[color=#ffd166]%s marks %s: +%d aim and crit against it until your next turn.[/color]" % [who, what.t.name, MARK_AIM])
 			if animate and view:
-				view.face_cell(u, what.cell)
-				view.call_out(what, "MARKED")
-			t = 0.4 if animate else 0.0
+				t = view.point_out(u, what)
+				view.call_out(what, "MARKED", 0.35)
 		"pistol":
 			t = shoot(u, what, false, 0.0, "pistol")
 		"rally":
 			what.ap = int(what.ap) + 1
 			_log_msg("[color=#7dff9a]%s on comms: \"%s, you're up!\" One more action.[/color]" % [who, what.t.name])
 			if animate and view:
-				view.call_out(what, "RALLIED")
+				t = view.point_out(u, what, true)
+				view.call_out(what, "RALLIED", 0.35)
 				view.grunt(u, "go")
-				view.grunt(what, "ready", 0.0, 0.35)
-			t = 0.4 if animate else 0.0
+				view.grunt(what, "ready", 0.0, 0.6)
 		"stun":
 			var sh := shot_info(u, what, Vector2i(-99, -99), false, "stun")
 			if randi() % 100 < int(sh.hit):
@@ -1845,6 +1909,7 @@ func use_util(u: Dictionary, what = null) -> float:
 			if animate and view:
 				view.call_out(u, "SHIELD UP")
 				view.grunt(u, "heave")
+				view.gesture(u, "melee/block", 1.3)
 			t = 0.3 if animate else 0.0
 		"sprint":
 			u.ap = int(u.ap) + 1
@@ -1946,6 +2011,8 @@ func ai_act(u: Dictionary) -> float:
 	var cones := watchers_of(u)
 	var best_cell: Vector2i = u.cell
 	var best_score := -INF
+	_los.clear()
+	_los_on = true
 	for c in options:
 		var old: Vector2i = u.cell
 		u.cell = c
@@ -1971,6 +2038,7 @@ func ai_act(u: Dictionary) -> float:
 		if score > best_score:
 			best_score = score
 			best_cell = c
+	_los_on = false
 	var time := 0.0
 	if best_cell != u.cell:
 		_bark(u, "go", 0.45)
@@ -2099,6 +2167,12 @@ func _enemy_turn() -> void:
 		if not deck.is_empty() and not _awake(u):
 			continue
 		var t := 0.0
+		if in_sight(u):
+			var wait := view.way_to(u)
+			view.follow(u)
+			await get_tree().create_timer(wait).timeout
+			if not visible:
+				return
 		if u.get("guard", false) and leader_state in ["run", "pod"]:
 			t = await _guard_act(u)
 		else:
@@ -2111,6 +2185,7 @@ func _enemy_turn() -> void:
 		return
 	round_no += 1
 	_turn_start(Game.REPUBLIC)
+	view.unfollow()
 	player_turn = true
 	busy = false
 	strike_used = false
@@ -2735,6 +2810,7 @@ func _guard_act(u: Dictionary) -> float:
 		if score > best_score:
 			best_score = score
 			best_cell = c
+	_los_on = false
 	var time := 0.0
 	if best_cell != u.cell:
 		time += move_unit(u, best_cell)
@@ -3466,7 +3542,11 @@ func _overlay(can_act: bool) -> Dictionary:
 	# Every cone on the field, yours blue, theirs red.
 	for w in units:
 		if w.hp > 0 and not (w.ow as Dictionary).is_empty() and (w.side == Game.REPUBLIC or in_sight(w)):
-			o.cones.append(_cone_draw(w, w.ow, w.side == Game.REPUBLIC, false))
+			var cd := _cone_draw(w, w.ow, w.side == Game.REPUBLIC, false)
+			# Your own men's cones stay in the background until you point at
+			# the man or set another: six of them at once hid the ground.
+			cd.quiet = w.side == Game.REPUBLIC and hover_cell != w.cell and mode != "overwatch"
+			o.cones.append(cd)
 	if incoming.x >= 0:
 		o.danger = strike_cells(incoming)
 	if not active:

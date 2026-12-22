@@ -74,6 +74,10 @@ const LIBS := {
 		"react_left": ["Pro_Melee_Axe_Pack/standing_react_large_from_left", false], "react_right": ["Pro_Melee_Axe_Pack/standing_react_large_from_right", false],
 		"react_gut": ["Pro_Melee_Axe_Pack/standing_react_large_gut", false], "battlecry": ["Pro_Melee_Axe_Pack/standing_taunt_battlecry", false],
 		"chest_thump": ["Pro_Melee_Axe_Pack/standing_taunt_chest_thump", false], "block": ["Pro_Melee_Axe_Pack/standing_block_react_large", false],
+		# v0.61: a hand to the belt, one over the shoulder to the pack, down on
+		# one's haunches, a leap.
+		"to_belt": ["Pro_Melee_Axe_Pack/unarmed_equip_underarm", false], "to_pack": ["Pro_Melee_Axe_Pack/unarmed_equip_over_shoulder", false],
+		"haunches": ["Pro_Melee_Axe_Pack/crouch_idle", true], "leap": ["Pro_Melee_Axe_Pack/standing_melee_run_jump_attack", false],
 	},
 }
 

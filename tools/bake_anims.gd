@@ -29,6 +29,13 @@ const LOCO := {
 	"death_front": ["loco/death_from_the_front", false], "death_back": ["loco/death_from_the_back", false],
 	"death_right": ["loco/death_from_right", false], "death_front_head": ["loco/death_from_front_headshot", false],
 	"death_back_head": ["loco/death_from_back_headshot", false], "death_crouching": ["loco/death_crouching_headshot_front", false],
+	# The ground overhaul (v0.61): every way he can step while he faces a foe.
+	"run_backward": ["loco/run_backward", true], "run_left": ["loco/run_left", true], "run_right": ["loco/run_right", true],
+	"walk_backward": ["loco/walk_backward", true], "walk_left": ["loco/walk_left", true], "walk_right": ["loco/walk_right", true],
+	"walk_crouching_backward": ["loco/walk_crouching_backward", true], "walk_crouching_left": ["loco/walk_crouching_left", true],
+	"walk_crouching_right": ["loco/walk_crouching_right", true],
+	"crouching_turn_90_left": ["loco/crouching_turn_90_left", false], "crouching_turn_90_right": ["loco/crouching_turn_90_right", false],
+	"jump_up": ["loco/jump_up", false], "jump_loop": ["loco/jump_loop", true], "jump_down": ["loco/jump_down", false],
 }
 
 const DROID := {
@@ -37,6 +44,10 @@ const DROID := {
 	"run_left": ["lite/run_left", true], "run_right": ["lite/run_right", true],
 	"turn_90_left": ["lite/turn_90_left", false], "turn_90_right": ["lite/turn_90_right", false],
 	"death_front_head": ["lite/death_from_front_headshot", false],
+	# v0.61: the clones' own pack is on the same skeleton.
+	"idle_crouching_aiming": ["loco/idle_crouching_aiming", true], "walk_forward": ["loco/walk_forward", true],
+	"walk_left": ["loco/walk_left", true], "walk_right": ["loco/walk_right", true], "walk_backward": ["loco/walk_backward", true],
+	"death_front": ["loco/death_from_the_front", false], "death_back": ["loco/death_from_the_back", false],
 }
 ## The mess hall's cook (v0.58.1): a B1 with no rifle in his hands, on the
 ## clips the clones already have ("<library>:<clip>" in assets/anims).

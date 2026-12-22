@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.61 (Dec 22): Ground combat rebuilt around how soldiers move (round one)
+Casper: "new animations to the ground combat ... we will massively overhaul these so that theyre perfect".
+- **They use their cover.** Behind something low they go down on a knee and come up to shoot. Behind something tall they stand with their back to it, step out, fire and step back in. They run up to their cover and slow down into it instead of sliding from tile to tile, turn on the spot with their feet, and dash when you spend both actions.
+- **Stepping out counts in the rules too**, as in XCOM: a man beside a wall or a tall rock can shoot round it, and whoever he can see that way can shoot back.
+- **Droids fall to pieces.** A B1 folds up or comes apart where it was hit, joint by joint, with real weight, and the wreck stays on the field and smokes. An explosion throws the parts about.
+- **Shots look like shots:** a flash that lights the ground, a bolt that lands on what it hits (sparks on a droid, dust on a rock, dirt on the ground) and burns that stay. A miss hits something.
+- **Thermal detonators are thrown:** rifle in the other hand, hand to the belt, overarm, follow-through. The blast has fire, a shock ring, smoke and a burn, and cover it destroys flies apart into lumps that stay.
+- **Abilities have moves.** The medic goes to the man with a hand on the wound, and kneels by one who is bleeding out. Slicing and Interact are done with a hand on the panel. Marking points, rallying waves the man on, and a Jedi runs in and swings.
+- **Your men lean into it:** they look and aim with the whole upper body, the rifle kicks, and they rock when they are hit. Officers do it all one-handed with a pistol.
+- **The droids' turn is shown to you.** The camera comes in on whoever acts, takes both in when it shoots, and goes back where you had it. Move it yourself and it lets go.
+- Your own overwatch cones stay faint until you point at the man. Six of them at once hid the ground.
+- No more hitch each time fighters fly over.
+- For other code: `Fighter` (one per figure: where he stands, runs, aims, throws and works; the rules only say what happens), `BodyLayer` (aiming, looking, recoil and hands on top of any clip), `BattleFx` (`view.fx`), `DroidWreck`, `tools/bake_fight.gd` (the moves no pack has). In the rules `sight_line(a, b)` says if two men can shoot at each other and from which tiles.
+- Checked by test: whole battles on open ground, at a compound and aboard a ship, the landing, the aim view and kill shot, the outpost fight, bleeding out, a battle from the hub and back.
+
 ## v0.60.1 (Dec 22): Casper's notes on the new UI
 - **On foot, no key list on the screen.** Commander Minks teaches you instead, on the comm, on your first walk of a new campaign: how to walk, E to talk and use things, right click to let go of the mouse, Esc for the menu. Each line goes when you've done it. The help library still has every key.
 - **The Armoury's record is stats:** first battle, battles fought, battles won, kills. The line for every single fight is gone, on the Memorial page too.

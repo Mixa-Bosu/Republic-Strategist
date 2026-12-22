@@ -4,6 +4,8 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.61 ground combat round one, my picks**: shooting round corners is a rule now, for both sides (XCOM does it); the camera comes in close on the droids' turn (it can stay where you put it, or be a setting); droid wrecks stay for the whole battle; burns fade out after about 60. And which part comes next: bigger maps and new missions, droids hidden until somebody spots them, or more abilities.
+- [ ] **Clips that would help** (Mixamo): a reload, being hit from the front, left and right with a rifle in hand, crawling hurt, and helping a wounded man up or dragging him.
 - [ ] **v0.60 space battles, what is left to decide or find**: models for the Subjugator, the Hutt cruiser, the cartel gunship, the orbital battery, the ground ion cannon and the shield generator (all six are shapes we built); whether the fight itself should change (does it matter which side of a ship is hit); groups on number keys, attack-move and routes with several stops.
 - [ ] **Ship screen: "Three fittings, bought on the spot"** (Casper's pick, Dec 22): one page a ship, one weapon, one defence, one special, paid for right there; no reactor power, stores or couriers. Next up.
 - [ ] **v0.59 which menu lives where, my picks** (Casper's to change): the list is in the changelog. The comlink's click-to-jump is on; say if you'd rather have to walk.
@@ -76,13 +78,15 @@ What's still open for Republic Strategist. Ticked items move to
   - [x] The Armoury, title screen, Chime's office and the trooper panel use the clips too (v0.34). Rook keeps his arms crossed and Minks his hands behind his back on top of the idle clip. The small cast portraits are still posed in code.
   - [x] Pike's rifle: he holds Casper's DC-15S in the hub, and battle clones carry it too (v0.40.1).
   - [ ] The rest of the weapons pack: DC-15A for the heavier classes, DC-17 pistols for officers and ARC troopers, the Z-6 for heavies, and blasters for the droids (E-5). (v0.45.1: all four hang on the war room's weapons rack.)
-  - [ ] The rest of the rifle pack (strafes, backpedal, crouch walks, jumps) is ready to bake for the ground combat rework (cover, crouching, flanking).
+  - [x] The rest of the rifle pack (strafes, backpedal, crouch walks, turns, jumps) is baked and used in battle (v0.61).
   - [x] Droid animations (v0.39): B1s and B2s play the Lite Rifle Pack (idle, aim, run, death). Its strafes, backpedal, crouch and turns are baked too but not used yet.
 - [ ] **Rework Ground Combat:** Ground combat is missing so many things, maps, terrain, I want a rehaul of character moves/abilities, everything needs work.
   - [x] Maps look the part (v0.34): scanned rocks and plants per world, rocks as cover, a gritty ground, Geonosis's storm sky, sci-fi kit ship interiors and Kamino/Coruscant cover.
   - [x] XCOM rules and the action bar (v0.42): fair odds with range tables, directional cover and flanks, dashes, cone overwatch for both sides, Interact (doors, terminals, vaults, prisoners), class utilities, droid compounds and turrets.
   - [x] An XCOM 2 style HUD (v0.42.1, restyled v0.42.2, hub-style icons v0.42.3): a thin bar of numbered icons with the action box popping up on top, in the game's own frames, with animations.
   - [ ] Casper to look over the v0.42.2 bar and box (size, chunkiness, animation speed) and the v0.42.3 icons in a real battle.
+  - [x] How they move (v0.61): real use of cover, stepping out to shoot, thrown detonators, moves for the abilities, droids that fall to pieces, flashes, burns and smoke, a camera for the droids' turn.
+  - [ ] Round two: bigger maps and new missions, a hunker down action, reloads and hit reactions of their own.
   - [ ] Fog of war (Casper: not this round).
   - [ ] Hunker down (a defensive stance: +cover, no shot), perk trees that use the new utilities (more medkit uses, a bigger detonator), and the turn and crouch-walk clips the rifle pack already has.
   - [x] Ground textures per world (v0.43): Casper's Poly Haven sand, gravel, grass, rock and snow, three layers per world blended by height.

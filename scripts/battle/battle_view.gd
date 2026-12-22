@@ -46,7 +46,16 @@ var drop: DropOff
 var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the kill shot
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
 var _grid: Array = []
+var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
+var rules: Node               # v0.61: battle.gd, for what is cover and who can see whom
+var _tall_things := {}        # grid cell -> the rock, tree or slab standing on it (_cover has the low ones)
+var _doomed: Array = []       # cover that goes when the next blast reaches it
+var _was := {}                # where the player had the camera before that
+var _follow := {}             # who the camera goes with on the droids' turn (or {})
+var _gaps := {}               # how close a man can get to each piece of cover (cover_gap)
 var _prop_cells := {}
+const PANEL_SHIFT := 0.09
+const FOLLOW_DIST := 17.0      # how near the camera comes on the droids' turn
 const LAAT_TURN := 0.0   # spin if the gunship flies sideways
 const V19_TURN := 0.0
 const LAAT_MODELS := ["res://assets/models/laat.glb"]
@@ -77,6 +86,8 @@ func _ready() -> void:
 	add_child(_overlay)
 	_fx = Node3D.new()
 	add_child(_fx)
+	fx = BattleFx.new()
+	add_child(fx)
 	aim = AimCam.new()
 	aim.view = self
 	add_child(aim)
@@ -100,7 +111,13 @@ func _clear() -> void:
 	_units.clear()
 	for c in _fx.get_children():
 		c.queue_free()
+	fx.clear()
 	_cover.clear()
+	_tall_things.clear()
+	_gaps.clear()
+	_doomed.clear()
+	_follow = {}
+	_was = {}
 	_deck = {}
 	_door_open = []
 	_field_doors = []
@@ -143,6 +160,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 
 	var b := Terrain.biome(planet_id)
 	_dress = Terrain.dress(planet_id)
+	fx.dust = Color(b.ground[1]) if b.has("ground") else Color("8a7a66")
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	_noise = FastNoiseLite.new()
@@ -220,6 +238,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 					w = Terrain.make_tall(b.tall, rng, rock_col, h)
 				w.position = cell_pos(c)
 				_scenery.add_child(w)
+				_tall_things[c] = w
 
 	if indoor:
 		if not _build_ship_interior(grid, rng):
@@ -240,6 +259,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_props.append(_make_prop(p))
 	for u in units:
 		_add_unit(u)
+	for u in units:
+		if fighter(u) != null:
+			fighter(u).snap()
+		if _units[u.t.uid].rig is DroidRig:
+			DroidWreck.cut(_units[u.t.uid].rig)
 
 	_cam_target = Vector3(3.0, 0, 1.0)
 	_cam_yaw = 0.0
@@ -249,6 +273,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	camera.make_current()
 	if not indoor:
 		_flyby_timer = randf_range(6.0, 12.0)
+		_keep_air(V19_MODELS)
 		if not _lz.is_empty():
 			# The landing: she hovers, they jump out and run to their places.
 			drop = DropOff.new()
@@ -270,6 +295,11 @@ func _on_landed() -> void:
 	drop = null
 	_overlay.visible = true
 	landed.emit()
+	# Off the gunship and into cover.
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if v.has("fighter"):
+			(v.fighter as Fighter).landed()
 
 
 ## Is the landing still playing?
@@ -310,6 +340,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	rows = grid[0].size()
 	_noise = null
 	_flat = Vector2(cols * CELL * 0.6, rows * CELL * 0.6)
+	_grid = grid
 	_scenery = Node3D.new()
 	add_child(_scenery)
 	camera.environment = ShipDeck.environment()
@@ -332,6 +363,11 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 		_door_open.append(false)
 	for u in units:
 		_add_unit(u)
+	for u in units:
+		if fighter(u) != null:
+			fighter(u).snap()
+		if _units[u.t.uid].rig is DroidRig:
+			DroidWreck.cut(_units[u.t.uid].rig)
 	_flyby_timer = -1.0
 	_pan = Vector2(cols * CELL / 2.0 + 2.0, rows * CELL / 2.0 + 3.0)
 	_cam_target = cell_pos(Vector2i(7, 5))
@@ -410,6 +446,83 @@ func focus(c: Vector2i, force := false) -> void:
 		return
 	var tw := _tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_method(func(p: Vector3): _cam_target = p; _update_camera(), _cam_target, to, 0.45)
+
+
+## The camera goes along with this unit until it is told something else or
+## the player moves it himself (the droids' turn: you see who does what).
+func follow(u: Dictionary) -> void:
+	_come_close()
+	_follow = {"a": u}
+
+
+## A shot is coming: the camera draws back to take both of them in.
+func show_pair(u: Dictionary, target: Dictionary, delay := 0.0) -> void:
+	after(delay, func():
+		_come_close()
+		_follow = {"a": u, "b": target})
+
+
+## Your move again: the camera goes back to where you had it.
+func unfollow() -> void:
+	_follow = {}
+	if _was.is_empty():
+		return
+	var d0 := _cam_dist
+	var d1: float = _was.dist
+	var p0 := _cam_target
+	var p1: Vector3 = _was.target
+	_was = {}
+	var tw := _tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(t: float):
+		_cam_dist = lerpf(d0, d1, t)
+		_cam_target = p0.lerp(p1, t)
+		_update_camera(), 0.0, 1.0, 0.6)
+
+
+## How long the camera needs to get to him.
+func way_to(u: Dictionary) -> float:
+	var n := _units[u.t.uid].node as Node3D
+	var far := Vector2(n.position.x - _cam_target.x, n.position.z - _cam_target.z).length()
+	return clampf(far * 0.07, 0.0, 0.7)
+
+
+func _come_close() -> void:
+	if _was.is_empty():
+		_was = {"dist": _cam_dist, "target": _cam_target}
+
+
+func _follow_step(delta: float) -> void:
+	if _follow.is_empty() or aim.active() or landing():
+		return
+	var a: Dictionary = _units.get(_follow.a.t.uid, {})
+	if a.is_empty() or not is_instance_valid(a.node):
+		_follow = {}
+		return
+	var to: Vector3 = (a.node as Node3D).position
+	var near := FOLLOW_DIST
+	if _follow.has("b") and _units.has(_follow.b.t.uid):
+		var b: Vector3 = _units[_follow.b.t.uid].node.position
+		near = maxf(near, to.distance_to(b) * 1.05 + 7.0)
+		# (A little nearer the man who is shot at: that is what you want to see.)
+		to = to.lerp(b, 0.55)
+	# The middle of the part of the screen the side panel leaves free.
+	to += camera.global_transform.basis.x * minf(near, _cam_dist) * PANEL_SHIFT
+	to.x = clampf(to.x, -_pan.x, _pan.x)
+	to.z = clampf(to.z, -_pan.y, _pan.y)
+	to.y = 0.0
+	if not _was.is_empty():
+		_cam_dist = lerpf(_cam_dist, minf(near, _was.dist), 1.0 - exp(-2.6 * delta))
+		_update_camera()
+	var off := to - _cam_target
+	if off.length() < 0.02:
+		return
+	# Things near the middle of the picture don't need the camera to move.
+	var slack := _cam_dist * 0.10
+	if off.length() < slack and not _follow.get("moving", false):
+		return
+	_follow.moving = off.length() > 0.4
+	_cam_target += off * (1.0 - exp(-3.6 * delta))
+	_update_camera()
 
 
 ## Scenery around the edges.
@@ -1140,6 +1253,11 @@ func _add_unit(u: Dictionary) -> void:
 	# Face the other side: Republic deploys on the left (-x).
 	node.rotation.y = PI / 2 if u.side == Game.REPUBLIC else -PI / 2
 	_units[u.t.uid] = {"node": node, "rig": rig, "label": label, "ring": ring, "team": team}
+	if not rig is TurretRig:
+		var f := Fighter.new()
+		node.add_child(f)
+		_units[u.t.uid].fighter = f
+		f.setup(self, u, _units[u.t.uid])
 	update_unit(u, false)
 
 
@@ -1216,79 +1334,191 @@ func update_unit(u: Dictionary, selected: bool) -> void:
 		(v.rig as TrooperRig).hurt = u.hp > 0 and u.hp * 3 <= int(u.max_hp) and int(u.max_hp) > 1
 	if u.side == Game.REPUBLIC and u.ap <= 0:
 		v.label.modulate = Color(v.label.modulate, 0.45)
+	# The foes may have moved: he turns to them, or takes his cover another way.
+	if v.has("fighter") and u.hp > 0:
+		(v.fighter as Fighter).settle()
+
+
+## Who moves this unit's figure (v0.61), or null for a turret.
+func fighter(u: Dictionary) -> Fighter:
+	return _units.get(u.t.uid, {}).get("fighter")
 
 
 ## Walk a unit along a path of cells, starting after `delay`. Returns how
-## long the walk takes (not counting the delay).
-func move_unit(u: Dictionary, path: Array, delay := 0.0) -> float:
-	if delay > 0.0:
-		var tw0 := _tw()
-		tw0.tween_interval(delay)
-		tw0.tween_callback(func(): _walk(u, path))
-		return 0.3 * path.size() + 0.1
-	return _walk(u, path)
-
-
-func _walk(u: Dictionary, path: Array) -> float:
-	var v: Dictionary = _units[u.t.uid]
-	var node: Node3D = v.node
-	v.rig.state = TrooperRig.RUN
-	# A smooth curve through the cells, so troopers round corners instead of
-	# snapping, and turn to face where they're heading.
-	var curve := Curve3D.new()
-	curve.add_point(node.position)
-	for c in path:
-		curve.add_point(cell_pos(c))
-	for i in range(1, curve.point_count - 1):
-		var d := (curve.get_point_position(i + 1) - curve.get_point_position(i - 1)) * 0.22
-		curve.set_point_in(i, -d)
-		curve.set_point_out(i, d)
-	var length := curve.get_baked_length()
-	var step := 0.3
-	var time := step * path.size()
-	var tw := _tw()
-	tw.tween_method(func(t: float):
-		var at := curve.sample_baked(t * length, true)
-		var ahead := curve.sample_baked(minf(t * length + 0.4, length), true)
-		var dir := ahead - at
-		if dir.length() > 0.01:
-			node.rotation.y = lerp_angle(node.rotation.y, atan2(dir.x, dir.z), 0.35)
-		node.position = at, 0.0, 1.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
-	return step * path.size() + 0.1
+## long the walk takes (not counting the delay). dash: he sprints.
+## going_on: he is only passing the last of them (a reaction shot comes).
+func move_unit(u: Dictionary, path: Array, delay := 0.0, dash := false, going_on := false) -> float:
+	var f := fighter(u)
+	return f.move(path, delay, dash, going_on) if f != null else 0.0
 
 
 func face(u: Dictionary, target_cell: Vector2i) -> void:
 	var v: Dictionary = _units[u.t.uid]
-	if aim.turning(v.node):
-		return          # already turning to it, eased (the aim view)
 	var dir: Vector3 = cell_pos(target_cell) - v.node.position
-	v.node.rotation.y = atan2(dir.x, dir.z)
+	var f := fighter(u)
+	if f != null:
+		f.face(atan2(dir.x, dir.z))
+	else:
+		v.node.rotation.y = atan2(dir.x, dir.z)
 
 
-## Turn, aim, fire a bolt, after `delay`. Returns how long it takes (from the
-## delay). crit: the number flies bigger, in orange. stun: a blue stun round.
+## Where a unit is hit: the middle of his chest, lower when he is crouched.
+func hit_place(u: Dictionary) -> Vector3:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if v.is_empty():
+		return cell_pos(u.cell) + Vector3(0, 1.2, 0)
+	var f := fighter(u)
+	return v.node.position + Vector3(0, (1.24 * f.tall() if f != null else 0.95) * (v.rig as Node3D).scale.y, 0)
+
+
+## Where a unit's feet are when he fires at a foe (stepped out of his cover)...
+func fire_place(u: Dictionary, target: Dictionary) -> Vector3:
+	var f := fighter(u)
+	return f.fire_spot(target).pos if f != null else _units[u.t.uid].node.position
+
+
+## ...and when that foe's bolts reach him.
+func stand_place(u: Dictionary, from: Dictionary) -> Vector3:
+	var f := fighter(u)
+	return f.hit_pos(from) if f != null else _units[u.t.uid].node.position
+
+
+## Clear ground for a body `r` wide? (The rounding off of a path.) `who` is
+## the one walking.
+func free_at(p: Vector3, r: float, who: Dictionary) -> bool:
+	var c := Vector2i(roundi(p.x / CELL + (cols - 1) / 2.0), roundi(p.z / CELL + (rows - 1) / 2.0))
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var n := c + Vector2i(dx, dy)
+			if n.x < 0 or n.y < 0 or n.x >= cols or n.y >= rows:
+				if dx == 0 and dy == 0:
+					return false
+				continue
+			var thing: bool = int(_grid[n.x][n.y]) != 0 or _prop_cells.has(n) or (rules != null and rules.cover_at(n) > 0)
+			if not thing:
+				continue
+			var at := cell_pos(n)
+			var d := Vector2(absf(p.x - at.x), absf(p.z - at.z))
+			if not _deck.is_empty() or _compound_cells.has(n):
+				var half := CELL * 0.5 if not _deck.is_empty() else 0.62
+				if Vector2(maxf(0.0, d.x - half), maxf(0.0, d.y - half)).length() < r:
+					return false
+			elif d.length() < 0.66 + r:
+				return false
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if uid == who.t.uid or v.get("fallen", false) or not is_instance_valid(v.node):
+			continue
+		if Vector2(p.x - v.node.position.x, p.z - v.node.position.z).length() < 0.35 + r:
+			return false
+	return true
+
+
+## How high the cover on a tile stands (metres).
+func cover_top(c: Vector2i) -> float:
+	if _compound_cells.has(c) and String(_compound_cells[c]) == "#":
+		return _wall_h(_compound_cells, c)
+	if not _deck.is_empty() and not _cover.has(c):
+		return ShipDeck.CUT
+	return 1.1 if _cover.has(c) else 3.0
+
+
+## How far it is from the middle of a tile to the face of the cover on the
+## tile next to it (metres): a man goes that close to it. Rocks come in all
+## widths, so it is read off the mesh, at the height of his body.
+func cover_gap(c: Vector2i, d: Vector2i) -> float:
+	var n := c + d
+	if _compound_cells.has(n) and String(_compound_cells[n]) in ["#", "D", "X"]:
+		return CELL - 0.44
+	var thing: Node3D = _cover.get(n, _tall_things.get(n))
+	if thing == null or not is_instance_valid(thing) or not thing.is_inside_tree():
+		return CELL * 0.5 if not _deck.is_empty() else 1.0
+	var key := [n, d]
+	if _gaps.has(key):
+		return _gaps[key]
+	var at := cell_pos(c)
+	var way := Vector3(d.x, 0, d.y)
+	var side := Vector3(-d.y, 0, d.x)
+	var gap := INF
+	for mi in thing.find_children("*", "MeshInstance3D", true, false) + ([thing] if thing is MeshInstance3D else []):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.visible:
+			continue
+		var x := m.global_transform
+		for sf in m.mesh.get_surface_count():
+			var vs: PackedVector3Array = m.mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX]
+			for i in range(0, vs.size(), maxi(1, vs.size() / 4000)):
+				var p := x * vs[i] - at
+				if p.y > 0.2 and p.y < 1.5 and absf(p.dot(side)) < 0.42:
+					gap = minf(gap, p.dot(way))
+	_gaps[key] = clampf(gap, 0.35, CELL - 0.2) if gap < INF else 1.0
+	return _gaps[key]
+
+
+## How long after shoot() the last bolt gets there (and the number shows).
+## `delay` as given to shoot().
+func shot_lands(u: Dictionary, target: Dictionary, delay := 0.0) -> float:
+	return delay + _shot_plan(u, target).land
+
+
+## The beats of a shot: {lead: until he has his man in his sights, n bolts,
+## gap between them, fly: their time in the air, land}
+func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
+	var v: Dictionary = _units[u.t.uid]
+	var f := fighter(u)
+	var weapon := String(u.get("weapon", "rifle"))
+	var out := {"lead": f.aim_time(target) + 0.1 if f != null else 0.35, "n": 3, "gap": 0.105}
+	if stun or weapon == "sniper":
+		out.n = 1
+		out.lead += 0.18            # he takes his time over the one
+	elif v.rig is TrooperRig and (v.rig as TrooperRig).sidearm:
+		out.n = 2
+		out.gap = 0.17
+	elif v.rig is TurretRig:
+		out.n = 4
+		out.gap = 0.09
+	elif v.rig is DroidRig and (v.rig as DroidRig).kind == "b2":
+		out.n = 4
+		out.gap = 0.12
+	elif u.side == Game.CIS:
+		out.gap = 0.14
+	var from: Vector3 = f.fire_spot(target).pos if f != null else v.node.position
+	var tf := fighter(target)
+	var to: Vector3 = tf.hit_pos(u) if tf != null else _units[target.t.uid].node.position
+	out.fly = clampf(from.distance_to(to) / BOLT_SPEED, 0.03, 0.4)
+	out.land = out.lead + out.gap * (out.n - 1) + out.fly
+	return out
+
+
+const BOLT_SPEED := 62.0
+
+## Step out, aim, fire a burst, after `delay`. Returns how long it takes (from
+## the delay). crit: the number flies bigger, in orange. stun: a blue stun round.
 func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool, crit := false, delay := 0.0, stun := false) -> float:
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
 	var bolt_col := Color("ff3b3b") if u.side == Game.CIS else Color("4fc3ff")
 	if stun:
 		bolt_col = Color("b8f0ff")
+	var f := fighter(u)
+	var tf := fighter(target)
+	var plan := _shot_plan(u, target, stun)
 	var tw := _tw()
 	if delay > 0.0:
 		tw.tween_interval(delay)
-	var from := [Vector3.ZERO]
-	var to := [Vector3.ZERO]
 	tw.tween_callback(func():
-		face(u, target.cell)
-		v.rig.state = TrooperRig.AIM
-		from[0] = v.node.position + Vector3(0, 1.35, 0) + (tv.node.position - v.node.position).normalized() * 0.6
-		to[0] = tv.node.position + Vector3(0, 1.1, 0)
-		if not hit:
-			to[0] += Vector3(randf_range(-1.2, 1.2), randf_range(-0.4, 0.9), randf_range(-1.2, 1.2)))
-	tw.tween_interval(0.35)
-	for i in (1 if stun else 2):
+		if f != null:
+			f.aim(target)
+		else:
+			face(u, target.cell)
+			v.rig.state = TrooperRig.AIM
+		if tf != null:
+			tf.lean_out(u))
+	tw.tween_interval(plan.lead)
+	for i in plan.n:
 		tw.tween_callback(func():
+			if not is_instance_valid(v.rig) or not is_instance_valid(tv.node):
+				return
 			v.rig.recoil()
 			# Casper's sounds (v0.55): a clone's rifle is the blaster bolt; a
 			# droid's E-5 and an officer's pistol are the lighter shot, the
@@ -1299,27 +1529,69 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 				Sfx.play_at("blaster_light", v.node, 0.0, 0.06, 1.25)
 			else:
 				Sfx.play_at("blaster_clone", v.node, 2.0)
-			_bolt(from[0], to[0], bolt_col))
-		tw.tween_interval(0.12)
-	tw.tween_interval(0.15)
+			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
+			# A hit is the last bolt of the burst; the others may go wide.
+			var to := hit_place(target)
+			var ends := "armour" if target.t.get("droid", false) or target.get("turret", false) else "body"
+			if hit and (i == plan.n - 1 or randf() < 0.6):
+				to += Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
+			else:
+				var miss := _miss_place(u, target, from)
+				to = miss[0]
+				ends = miss[1]
+			var way := (to - from).normalized()
+			var big := 1.35 if String(u.get("weapon", "")) == "sniper" or v.rig is TurretRig else 1.0
+			fx.muzzle(from, way, bolt_col, big)
+			fx.bolt(from, to, bolt_col, ends, big))
+		if i < plan.n - 1:
+			tw.tween_interval(plan.gap)
+	tw.tween_interval(plan.fly)
 	tw.tween_callback(func():
 		var txt := ("STUNNED" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
 		if crit and hit:
 			txt = "CRIT -%d" % dmg
-		_float_text(to[0] + Vector3(0, 0.6, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
+		_float_text(tv.node.position + Vector3(0, 1.9, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
+		var push: Vector3 = (tv.node.position - v.node.position).normalized()
 		if hit:
 			Sfx.play_at("hit", tv.node, -4.0)
+			if tf != null:
+				tf.rock(push, 1.5 if crit else 1.0)
 		if killed:
-			die(target)
+			die(target, push * (3.4 if crit else 2.4) + Vector3(0, 0.8, 0))
 			if randf() < 0.35:
 				grunt(u, "cheer", -3.0, 0.45)
 		elif hit and not stun:
 			flinch(target, v.node.position)
 		elif hit:
+			fx.crackle(hit_place(target), 7)
 			grunt(target, "zap"))
-	tw.tween_interval(0.35)
+	tw.tween_interval(0.4)
 	tw.tween_callback(func(): _rest(u))
-	return 1.3
+	return plan.land + 0.75
+
+
+## Where a bolt that misses goes: into his cover if he has any that way, or
+## past him and into the ground behind. [place, what is there (BattleFx.bolt)]
+func _miss_place(_u: Dictionary, target: Dictionary, from: Vector3) -> Array:
+	var at := hit_place(target)
+	var way := (at - from).normalized()
+	var side := way.cross(Vector3.UP).normalized()
+	var f := fighter(target)
+	if f != null and f.stance.kind != Fighter.OPEN and randf() < 0.65:
+		var d := Vector3(f.stance.dir.x, 0, f.stance.dir.y)
+		if d.dot(-way) > 0.3:
+			var c: Vector2i = target.cell + f.stance.dir
+			return [cell_pos(c) + d * (CELL - cover_gap(c + f.stance.dir, -f.stance.dir) - 0.05) + side * randf_range(-0.35, 0.35) + Vector3(0, randf_range(0.4, 0.85) * minf(1.0, cover_top(c)), 0), "cover"]
+	# Past his shoulder, or low at his feet; then on until it meets the ground.
+	var wide := at + side * (randf_range(0.42, 0.9) * (1.0 if randf() < 0.5 else -1.0)) + Vector3(0, randf_range(-0.9, 0.45), 0)
+	var dir := (wide - from).normalized()
+	var p := wide
+	for i in 60:
+		p += dir * 0.4
+		if p.y <= ground_height(p.x, p.z):
+			p.y = ground_height(p.x, p.z)
+			return [p, "ground"]
+	return [p, "air"]
 
 
 ## A clone hit and still standing flinches away from the shot (v0.53, Casper's
@@ -1336,7 +1608,12 @@ func flinch(target: Dictionary, from: Vector3) -> void:
 	var clip := "melee/react_gut"
 	if absf(local.x) > absf(local.z) * 0.8:
 		clip = "melee/react_left" if local.x > 0.0 else "melee/react_right"
-	(tv.rig as TrooperRig).gesture(clip, 0.12)
+	# (Down behind something he only rocks: the clips are for a man on his feet.)
+	var f := fighter(target)
+	if f == null or f.stance.kind == Fighter.OPEN or not f.target.is_empty():
+		(tv.rig as TrooperRig).gesture(clip, 0.12)
+	elif f != null:
+		f.rock((node.global_position - from).normalized(), 1.4)
 	grunt(target, "hurt")
 
 
@@ -1401,8 +1678,8 @@ func _rest(u: Dictionary) -> void:
 	var v: Dictionary = _units.get(u.t.uid, {})
 	if v.is_empty() or u.hp <= 0:
 		return
-	if not (u.get("ow", {}) as Dictionary).is_empty():
-		v.rig.state = TrooperRig.CROUCH_AIM if v.rig is TrooperRig else TrooperRig.AIM
+	if v.has("fighter"):
+		(v.fighter as Fighter).stand_down()
 	else:
 		v.rig.state = TrooperRig.IDLE
 
@@ -1416,53 +1693,139 @@ func slash(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		return 0.9
 	var v: Dictionary = _units[u.t.uid]
 	var tv: Dictionary = _units[target.t.uid]
-	face(u, target.cell)
 	var home: Vector3 = v.node.position
-	var lunge: Vector3 = home.lerp(tv.node.position, 0.45)
+	var f := fighter(u)
+	var reach := 0.18
+	if f != null:
+		reach = f.lunge(tv.node.position, ["melee/swing", "melee/chop", "melee/backhand"].pick_random())
+	else:
+		face(u, target.cell)
+		v.rig.state = TrooperRig.AIM
+	grunt(u, "heave")
 	var tw := _tw()
+	tw.tween_interval(reach)
 	tw.tween_callback(func():
-		# A real swing from the melee pack where he has it (v0.53).
-		if not (v.rig is TrooperRig and (v.rig as TrooperRig).gesture(["melee/swing", "melee/chop", "melee/backhand"].pick_random(), 0.12)):
-			v.rig.state = TrooperRig.AIM
-		grunt(u, "heave"))
-	tw.tween_property(v.node, "position", lunge, 0.18)
-	tw.tween_callback(func():
-		v.rig.recoil()
+		if hit:
+			fx.sparks(hit_place(target), (home - tv.node.position).normalized(), 14, Color("bfe4ff"))
 		_float_text(tv.node.position + Vector3(0, 2.0, 0), "-%d" % dmg if hit else "Blocked", Color("ff8080") if hit else Color("dde6f2"))
 		if killed:
-			die(target)
+			die(target, (tv.node.position - home).normalized() * 2.6 + Vector3(0, 0.8, 0))
 		elif hit:
 			grunt(target, "hurt"))
-	tw.tween_interval(0.25)
-	tw.tween_property(v.node, "position", home, 0.25)
-	tw.tween_callback(func(): v.rig.state = TrooperRig.IDLE)
-	return 0.9
+	tw.tween_interval(0.45)
+	tw.tween_callback(func(): _rest(u))
+	return reach + 1.0
 
 
-func heal(target: Dictionary) -> float:
+## A medkit: he goes down beside the man (or sees to himself), a hand on the
+## wound. Returns how long it takes.
+func heal(target: Dictionary, u := {}) -> float:
 	var v: Dictionary = _units[target.t.uid]
-	_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f"))
-	grunt(target, "relief", 0.0, 0.25)
-	return 0.6
+	var t := 0.0
+	var f := fighter(u) if not u.is_empty() else null
+	if f != null and is_same(u, target):
+		gesture(u, "melee/to_belt", 1.1)
+		t = 0.5
+	elif f != null:
+		t = f.work(hit_place(target) + Vector3(0, -0.1, 0), 0.7, fighter(target) != null and fighter(target).stance.kind == Fighter.LOW) + 0.3
+	after(t, func():
+		var at := hit_place(target)
+		fx.glow_up(at, Color("7dffb0"))
+		_float_text(v.node.position + Vector3(0, 2.2, 0), "+3", Color("6fd36f")))
+	grunt(target, "relief", 0.0, t + 0.2)
+	return t + 0.7
 
 
-func die(u: Dictionary) -> void:
+## Down on a knee beside a man who is bleeding. Returns how long it takes.
+func tend(u: Dictionary, down: Dictionary) -> float:
+	var f := fighter(u)
+	if f == null:
+		return 0.4
+	var at: Vector3 = _units[down.t.uid].node.position + Vector3(0, 0.3, 0)
+	var t := f.work(at, 1.1, true)
+	after(t + 0.7, func(): fx.glow_up(at, Color("7dffb0")))
+	return t + 1.1
+
+
+## At a door's lock, a terminal, a locker: he turns to it and works it.
+func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
+	var f := fighter(u)
+	if f == null:
+		face_cell(u, c)
+		return 0.4
+	var way := (cell_pos(c) - (_units[u.t.uid].node as Node3D).position) * Vector3(1, 0, 1)
+	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
+	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off"] else 0.45
+	var t := f.work(at, long)
+	if act in ["slice", "turret_turn"]:
+		after(t + 0.2, func(): fx.crackle(at, 5, 0.3))
+	return t + long
+
+
+## He points a man or a droid out: his free arm straight at it. rally: he
+## waves him on.
+func point_out(u: Dictionary, at: Dictionary, rally := false) -> float:
+	var f := fighter(u)
+	if f == null:
+		face_cell(u, at.cell)
+		return 0.4
+	return f.point(hit_place(at), rally)
+
+
+## A one-off move, if he has it.
+func gesture(u: Dictionary, clip: String, speed := 1.0) -> void:
+	var v: Dictionary = _units.get(u.t.uid, {})
+	if not v.is_empty() and v.rig is TrooperRig:
+		(v.rig as TrooperRig).gesture(clip, 0.15, speed)
+
+
+## push: the way he is thrown (metres a second); blown: by an explosion.
+func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	var v: Dictionary = _units[u.t.uid]
+	if v.get("fallen", false):
+		return
 	v.fallen = true
 	v.label.visible = false
 	v.ring.visible = false
 	v.rig.state = TrooperRig.IDLE
+	if v.has("fighter"):
+		(v.fighter as Fighter).fall()
 	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
 	grunt(u, "down")
-	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if v.rig is TurretRig:
 		# A turret goes dark and slumps where it stands.
 		(v.rig as TurretRig).set_eye(Color("1a1a1a"))
-		tw.tween_property(v.rig, "rotation:x", 0.3, 0.6)
+		_tw().tween_property(v.rig, "rotation:x", 0.3, 0.6)
+		fx.explosion(v.node.position + Vector3(0, 0.6, 0), 0.7)
+		fx.smoulder(v.node, 12.0)
 		return
+	if push == Vector3.ZERO:
+		push = -(v.node as Node3D).global_transform.basis.z * 1.6 + Vector3(0, 0.6, 0)
+	# A droid comes to pieces, and the pieces stay on the field (v0.61).
+	if v.rig is DroidRig and (v.rig as DroidRig).body != null:
+		var things := []
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n: Vector2i = u.cell + d
+			if rules != null and rules.cover_at(n) > 0:
+				var top := cover_top(n)
+				things.append([cell_pos(n) + Vector3(0, top * 0.5, 0), Vector3(1.15, top, 1.15)])
+		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height, things)
+		if wreck != null:
+			(v.rig as DroidRig).visible = false
+			v.rig.process_mode = Node.PROCESS_MODE_DISABLED
+			v.wreck = wreck
+			var at := hit_place(u)
+			fx.sparks(at, push.normalized(), 22, Color(1.0, 0.75, 0.35), 1.3)
+			fx.puff(at, 4, Color(0.12, 0.12, 0.12, 0.6), 0.6, 1.0, 1.1)
+			fx.crackle(at, 4, 0.6)
+			if wreck.body() != null:
+				fx.smoulder(wreck.body(), randf_range(5.0, 9.0))
+			after(0.55, func(): fx.puff((v.node as Node3D).position + Vector3(0, 0.1, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.9, 0.7))
+			return
 	# One of yours stays where he fell: he may be bleeding out (battle.gd's u.down).
 	var stays: bool = u.side == Game.REPUBLIC and not u.t.get("droid", false)
-	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death()) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
+	var tw := _tw().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if (v.rig is TrooperRig and (v.rig as TrooperRig).play_death(_death_way(v.node, push))) or (v.rig is DroidRig and (v.rig as DroidRig).play_death()):
 		if stays:
 			tw.tween_interval(1.4)
 			tw.tween_callback(func(): v.lying = true; update_down(u))
@@ -1476,6 +1839,16 @@ func die(u: Dictionary) -> void:
 			return
 		tw.tween_interval(2.5)
 	tw.tween_property(v.rig, "position:y", -0.6, 1.2)
+
+
+## Which way he goes down: away from what hit him.
+func _death_way(node: Node3D, push: Vector3) -> String:
+	var l := node.global_transform.basis.orthonormalized().inverse() * push
+	if absf(l.x) > absf(l.z) * 1.2 and l.x > 0.0:
+		return "death_right"                              # (shot from his right)
+	if l.z > 0.0:
+		return ["death_back", "death_back_head"].pick_random()
+	return ["death_front", "death_front", "death_front_head"].pick_random()
 
 
 ## The tag and ground ring of one of yours who is down: how many turns he
@@ -1518,18 +1891,65 @@ func update_down(u: Dictionary) -> void:
 			v.groaned = int(d.turns)
 
 
-## A crate or rock is blown away (fire support flattens cover).
+## A crate or rock is about to be blown away: it goes when the blast gets to
+## it (_shatter), or in a few seconds if none does.
 func clear_cover(c: Vector2i) -> void:
 	if not _cover.has(c):
 		return
 	var n: Node3D = _cover[c]
 	_cover.erase(c)
+	_gaps.clear()
 	if not is_instance_valid(n):
 		return
-	var tw := n.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.9)
-	tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.25)
-	tw.tween_callback(n.queue_free)
+	_doomed.append(n)
+	var at := n.position
+	after(4.0, func(): _shatter(at, 0.5))
+	# Whoever is behind it stays down until it's gone.
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if v.has("fighter") and Vector2(v.node.position.x - n.position.x, v.node.position.z - n.position.z).length() < CELL * 1.6:
+			(v.fighter as Fighter).held = true
+
+
+## The blast reaches the cover round it: it flies apart, and the lumps stay.
+func _shatter(at: Vector3, reach: float) -> void:
+	for n in _doomed.duplicate():
+		if not is_instance_valid(n):
+			_doomed.erase(n)
+			continue
+		if Vector2(n.position.x - at.x, n.position.z - at.z).length() > reach:
+			continue
+		_doomed.erase(n)
+		var away: Vector3 = ((n.position - at) * Vector3(1, 0, 1))
+		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
+		fx.puff(n.position + Vector3(0, 0.4, 0), 6, Color(fx.dust, 0.7), 1.0, 1.8, 1.2)
+		for i in 7:
+			var bit := n.duplicate() as Node3D
+			_fx.add_child(bit)
+			bit.position = n.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 0.8), randf_range(-0.3, 0.3))
+			bit.scale = n.scale * randf_range(0.12, 0.3)
+			bit.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+			var to: Vector3 = bit.position + away * randf_range(0.4, 2.2) + Vector3(randf_range(-1.4, 1.4), 0, randf_range(-1.4, 1.4))
+			to.y = ground_height(to.x, to.z)
+			var from := bit.position
+			var high := randf_range(0.6, 1.8)
+			var spin := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.3).normalized()
+			var time := randf_range(0.5, 0.8)
+			var tw := _tw()
+			tw.bind_node(bit)
+			tw.tween_method(func(t: float):
+				var p := from.lerp(to, t)
+				p.y += sin(t * PI) * high
+				bit.position = p
+				bit.rotate(spin, 0.16 * (1.0 - t * 0.6)), 0.0, 1.0, time)
+		n.queue_free()
+	for uid in _units:
+		var v: Dictionary = _units[uid]
+		if v.has("fighter") and (v.fighter as Fighter).held and not (v.fighter as Fighter).busy_hands:
+			after(0.5, func():
+				if is_instance_valid(v.fighter):
+					(v.fighter as Fighter).held = false
+					(v.fighter as Fighter).settle())
 
 
 ## A salvo from orbit: heavy bolts fall on every tile of the zone, then the
@@ -1549,17 +1969,7 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 		tw.tween_interval(0.09)
 	tw.tween_interval(0.75)
 	tw.tween_callback(func():
-		for h in hits:
-			var u: Dictionary = h.u
-			if not _units.has(u.t.uid):
-				continue
-			var v: Dictionary = _units[u.t.uid]
-			_float_text(v.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
-			if h.killed:
-				die(u)
-			else:
-				grunt(u, "hurt"))
-	var _unused := centre
+		_blown(cell_pos(centre), hits))
 	return 0.25 + order.size() * 0.09 + 0.75 + 0.5
 
 
@@ -1576,60 +1986,40 @@ func _heavy_bolt(from: Vector3, to: Vector3, col: Color) -> void:
 	m.look_at_from_position(from, to, Vector3.UP)
 	m.rotate_object_local(Vector3.RIGHT, PI / 2)
 	var tw := m.create_tween()
-	tw.tween_property(m, "position", to, 0.7)
+	tw.tween_property(m, "position", to, 0.42)
 	tw.tween_callback(func():
 		_blast(to, col)
 		m.queue_free())
 
 
-## The flash and the dirt where a heavy bolt lands.
-func _blast(at: Vector3, col: Color) -> void:
-	var ball := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.5
-	sp.height = 1.0
-	ball.mesh = sp
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.75, 0.4, 0.9).lerp(col, 0.25)
-	ball.material_override = mat
-	ball.position = at + Vector3(0, 0.3, 0)
-	_fx.add_child(ball)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.7, 0.4)
-	light.omni_range = 7.0
-	light.light_energy = 5.0
-	ball.add_child(light)
-	Sfx.play_at("explosion", ball, -3.0, 0.2)
-	var tw := ball.create_tween().set_parallel(true)
-	tw.tween_property(ball, "scale", Vector3.ONE * 3.4, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
-	tw.tween_property(light, "light_energy", 0.0, 0.45)
-	tw.chain().tween_callback(ball.queue_free)
+## The flash and the dirt where a heavy bolt or a grenade lands.
+func _blast(at: Vector3, col: Color, size := 0.62) -> void:
+	var g := Vector3(at.x, ground_height(at.x, at.z), at.z)
+	fx.explosion(g, size, Color(1.0, 0.72, 0.38).lerp(col, 0.3))
+	_shatter(g, CELL * (1.7 if size > 0.8 else 0.8))
+	var ear := Node3D.new()
+	_fx.add_child(ear)
+	ear.position = at
+	Sfx.play_at("explosion", ear, -3.0 if size > 0.8 else -6.0, 0.2)
+	ear.create_tween().tween_callback(ear.queue_free).set_delay(4.0)
 
 
-func _bolt(from: Vector3, to: Vector3, col: Color) -> void:
-	var m := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.05
-	cap.height = 0.9
-	m.mesh = cap
-	m.material_override = Models.glow(col, 1.0)
-	m.material_override.emission_energy_multiplier = 4.0
-	_fx.add_child(m)
-	m.position = from
-	m.look_at_from_position(from, to, Vector3.UP)
-	m.rotate_object_local(Vector3.RIGHT, PI / 2)
-	var light := OmniLight3D.new()
-	light.light_color = col
-	light.omni_range = 3.0
-	light.light_energy = 2.0
-	m.add_child(light)
-	var dur := from.distance_to(to) / 45.0
-	var tw := m.create_tween()
-	tw.tween_property(m, "position", to, dur)
-	tw.tween_callback(m.queue_free)
+## Everyone an explosion caught: the numbers, and who is thrown by it.
+func _blown(at: Vector3, hits: Array) -> void:
+	for h in hits:
+		var hv: Dictionary = _units.get(h.u.t.uid, {})
+		if hv.is_empty():
+			continue
+		_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
+		var push: Vector3 = hv.node.position - at
+		push.y = 0.0
+		push = (push.normalized() if push.length() > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)) * 3.4 + Vector3(0, 3.2, 0)
+		if h.killed:
+			die(h.u, push, true)
+		else:
+			if hv.has("fighter"):
+				(hv.fighter as Fighter).rock(push.normalized(), 1.8)
+			grunt(h.u, "hurt")
 
 
 func _float_text(p: Vector3, text: String, col: Color, big := 1.0) -> void:
@@ -1839,15 +2229,17 @@ func _draw_cone(im: ImmediateMesh, cone: Dictionary) -> int:
 	var ours: bool = cone.get("ours", true)
 	var preview: bool = cone.get("preview", false)
 	var col := Color(0.3, 0.85, 1.0) if ours else Color(1.0, 0.25, 0.18)
-	for c in cone.get("tiles", []):
-		_quad(im, c, 0.46, Color(col, 0.18 if preview else 0.12))
+	var quiet: bool = cone.get("quiet", false)
+	if not quiet:
+		for c in cone.get("tiles", []):
+			_quad(im, c, 0.46, Color(col, 0.18 if preview else 0.12))
 	var at := cell_pos(cone.cell)
 	var dir := float(cone.dir)
 	var half := float(cone.half)
 	var reach := float(cone.range) * CELL
 	var seg := 18
-	var fill := Color(col, 0.16 if preview else 0.1)
-	var line := Color(col, 0.95 if preview else 0.7)
+	var fill := Color(col, 0.16 if preview else (0.02 if quiet else 0.1))
+	var line := Color(col, 0.95 if preview else (0.22 if quiet else 0.7))
 	var pts := []
 	for i in seg + 1:
 		var a := dir - half + 2.0 * half * i / seg
@@ -1872,6 +2264,9 @@ func _update_camera() -> void:
 	var dir := Vector3(sin(_cam_yaw) * cos(pitch), sin(pitch), cos(_cam_yaw) * cos(pitch))
 	camera.position = _cam_target + dir * _cam_dist
 	camera.look_at(_cam_target)
+	if fx != null and fx.shake > 0.005:
+		var t := Time.get_ticks_msec() * 0.001
+		camera.position += camera.global_transform.basis * Vector3(sin(t * 61.0), sin(t * 47.0 + 1.7), 0.0) * 0.22 * fx.shake
 
 
 func camera_input(event: InputEvent) -> bool:
@@ -1881,6 +2276,8 @@ func camera_input(event: InputEvent) -> bool:
 		if event.button_index == MOUSE_BUTTON_MIDDLE:
 			_dragging = event.pressed
 			return true
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_was = {}
 		if event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_cam_dist = maxf(8.0, _cam_dist - 1.5)
 			_update_camera()
@@ -1907,6 +2304,9 @@ func _process(delta: float) -> void:
 			_flyby_timer = randf_range(14.0, 25.0)
 	if landing() or aim.active():
 		return
+	_follow_step(delta)
+	if fx.shake > 0.0:
+		_update_camera()
 	var pan := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Input.is_key_pressed(KEY_A): pan.x -= 1
 	if Input.is_key_pressed(KEY_D): pan.x += 1
@@ -1916,6 +2316,8 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_Q): turn -= 1
 	if Input.is_key_pressed(KEY_E): turn += 1
 	if pan != Vector2.ZERO or turn != 0.0:
+		_follow = {}            # his hand on it: it stays where he puts it
+		_was = {}
 		var right := Vector3(cos(_cam_yaw), 0, -sin(_cam_yaw))
 		var fwd := Vector3(sin(_cam_yaw), 0, cos(_cam_yaw))
 		_cam_target += (right * pan.x + fwd * pan.y) * delta * 14.0
@@ -1928,7 +2330,16 @@ func _process(delta: float) -> void:
 # ================================================================ air support
 
 ## A model scaled so its longest side is length metres, nose along +Z.
+static var _air_kept := {}    # aircraft stay loaded: reading one off the disk mid-fight was a hitch
+
+static func _keep_air(paths: Array) -> void:
+	for p in paths:
+		if not _air_kept.has(p) and ResourceLoader.exists(p):
+			_air_kept[p] = load(p)
+
+
 func _air_model(paths: Array, length: float, turn_deg: float) -> Node3D:
+	_keep_air(paths)
 	var m := Models.load_model(paths)
 	if m == null:
 		return null
@@ -2035,9 +2446,11 @@ func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
 		var v: Dictionary = _units.get(u.t.uid, {})
 		if v.is_empty() or u.hp <= 0:
 			return
-		if on:
+		if v.has("fighter"):
+			(v.fighter as Fighter).watch(dir if on else null)
+		elif on:
 			v.node.rotation.y = atan2(cos(dir), sin(dir))
-			v.rig.state = TrooperRig.CROUCH_AIM if v.rig is TrooperRig else TrooperRig.AIM
+			v.rig.state = TrooperRig.AIM
 		elif (u.get("ow", {}) as Dictionary).is_empty():
 			v.rig.state = TrooperRig.IDLE)
 
@@ -2519,45 +2932,64 @@ func free_captive(i: int, u: Dictionary) -> void:
 
 ## A thermal detonator: lobbed from his hand, then the blast over the 3x3.
 ## hits: [{u, dmg, killed}]. Returns how long it takes.
-func grenade(u: Dictionary, c: Vector2i, cells: Array, hits: Array) -> float:
+func grenade(u: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> float:
 	var v: Dictionary = _units[u.t.uid]
-	face(u, c)
-	v.rig.recoil()
-	grunt(u, "heave")
-	var from: Vector3 = v.node.position + Vector3(0, 1.6, 0)
-	var to := cell_pos(c) + Vector3(0, 0.2, 0)
-	var ball := MeshInstance3D.new()
+	var to := cell_pos(c) + Vector3(0, 0.12, 0)
+	var f := fighter(u)
+	var from0: Vector3 = v.node.position + Vector3(0, 1.6, 0)
+	var flight := clampf(0.45 + from0.distance_to(to) * 0.045, 0.5, 0.95)
+	var let_go := func(from: Vector3):
+		grunt(u, "heave")
+		var ball := _detonator()
+		_fx.add_child(ball)
+		ball.position = from
+		var spin := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)).normalized()
+		var tw := _tw()
+		tw.bind_node(ball)
+		tw.tween_method(func(t: float):
+			var p := from.lerp(to, t)
+			p.y += sin(t * PI) * (0.7 + from.distance_to(to) * 0.17)
+			ball.position = p
+			ball.rotate(spin, 0.35), 0.0, 1.0, flight)
+		# It drops, bounces once, and goes off.
+		tw.tween_callback(func(): Sfx.play_at("hit", ball, -14.0, 0.0, 1.8))
+		tw.tween_method(func(t: float):
+			ball.position = to + (to - from).normalized() * Vector3(1, 0, 1) * 0.35 * t + Vector3(0, sin(t * PI) * 0.22, 0), 0.0, 1.0, 0.24)
+		tw.tween_callback(func():
+			ball.queue_free()
+			_blast(to, Color("ffb347"), 1.0)
+			_blown(to, hits))
+	var lead := 0.0
+	if f != null and f.moves:
+		lead = f.throw(to, let_go)
+	else:
+		face(u, c)
+		let_go.call(from0)
+	return lead + flight + 0.24 + 1.0
+
+
+## A thermal detonator: a steel ball with a red light round its middle.
+func _detonator() -> Node3D:
+	var n := Node3D.new()
+	var m := MeshInstance3D.new()
 	var sp := SphereMesh.new()
-	sp.radius = 0.13
-	sp.height = 0.26
-	ball.mesh = sp
-	ball.material_override = Models.glow(Color("ff5a3a"), 1.0)
-	_fx.add_child(ball)
-	ball.position = from
-	var flight := 0.65
-	var tw := _tw()
-	tw.bind_node(ball)
-	tw.tween_method(func(t: float):
-		var p := from.lerp(to, t)
-		p.y += sin(t * PI) * (2.0 + from.distance_to(to) * 0.25)
-		ball.position = p, 0.0, 1.0, flight)
-	tw.tween_callback(func():
-		ball.queue_free()
-		_blast(to, Color("ffb347"))
-		for x in cells:
-			if x != c:
-				var q := cell_pos(x) + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3))
-				after(randf_range(0.02, 0.15), func(): _blast(q, Color("ff8a3a")))
-		for h in hits:
-			var hv: Dictionary = _units.get(h.u.t.uid, {})
-			if hv.is_empty():
-				continue
-			_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
-			if h.killed:
-				die(h.u)
-			else:
-				grunt(h.u, "hurt"))
-	return flight + 1.0
+	sp.radius = 0.062
+	sp.height = 0.124
+	sp.radial_segments = 16
+	sp.rings = 8
+	m.mesh = sp
+	m.material_override = Models.mat(Color("aab2bc"), 0.7, 0.35)
+	n.add_child(m)
+	var band := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.0645
+	cy.bottom_radius = 0.0645
+	cy.height = 0.02
+	cy.radial_segments = 16
+	band.mesh = cy
+	band.material_override = Models.glow(Color("ff3a2a"), 1.0)
+	n.add_child(band)
+	return n
 
 
 ## A LAAT runs along a row at rooftop height, its guns walking down the line.
@@ -2589,13 +3021,7 @@ func strafe(cells: Array, hits: Array) -> float:
 			var to := cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.1, randf_range(-0.3, 0.3))
 			_heavy_bolt(to + Vector3(-dir.x * 6.0, 9.0, -dir.z * 6.0), to, Color("6fd0ff")))
 	after(t0 + cells.size() * 0.12 + 0.8, func():
-		for h in hits:
-			var hv: Dictionary = _units.get(h.u.t.uid, {})
-			if hv.is_empty():
-				continue
-			_float_text(hv.node.position + Vector3(0, 1.9, 0), "-%d" % int(h.dmg), Color("ffb347"))
-			if h.killed:
-				die(h.u))
+		_blown((a + b) * 0.5, hits))
 	return t0 + cells.size() * 0.12 + 1.3
 
 

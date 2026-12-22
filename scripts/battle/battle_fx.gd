@@ -1,0 +1,440 @@
+class_name BattleFx
+extends Node3D
+## What a fight does to the air and the ground (v0.61): muzzle flashes,
+## bolts with a trail, sparks and dirt where they land, scorch marks that
+## stay, explosions, smoke off a wreck. The pictures are Kenney's Particle
+## Pack (CC0), in assets/fx; the scorch marks are there for anyone who wants
+## burnt ground.
+##
+## The renderer gives a mesh at most eight lamps, and the ground is one
+## mesh, so all of this shares LAMPS lights: the newest flash takes the
+## oldest one's.
+
+const DIR := "res://assets/fx/"
+const LAMPS := 3
+const MARKS := 60                 # scorch marks kept; then the oldest go
+const SPEED := 62.0               # a bolt, metres a second
+
+var dust := Color("8a7a66")       ## what the ground throws up on this world
+var shake := 0.0                  ## how hard the camera is shaken right now (BattleView reads it)
+
+static var _tex := {}
+static var _mats := {}
+var _lamps: Array[OmniLight3D] = []
+var _next := 0
+var _marks: Array[MeshInstance3D] = []
+var _quad: QuadMesh
+
+
+func _ready() -> void:
+	_quad = QuadMesh.new()
+	for i in LAMPS:
+		var l := OmniLight3D.new()
+		l.visible = false
+		l.shadow_enabled = false
+		add_child(l)
+		_lamps.append(l)
+
+
+func clear() -> void:
+	for c in get_children():
+		if not c in _lamps:
+			c.queue_free()
+	for l in _lamps:
+		l.visible = false
+	_marks.clear()
+	shake = 0.0
+
+
+func _process(delta: float) -> void:
+	shake = maxf(0.0, shake - delta * (0.4 + shake * 3.0))
+
+
+static func tex(name: String) -> Texture2D:
+	if not _tex.has(name):
+		var path := DIR + name + ".png"
+		_tex[name] = load(path) if ResourceLoader.exists(path) else null
+	return _tex[name]
+
+
+## A see-through, unlit picture: `add` = light (it brightens what is behind).
+static func paint(name: String, col: Color, add: bool, face := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
+	m.albedo_texture = tex(name)
+	m.albedo_color = col
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if face:
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+	m.disable_receive_shadows = true
+	return m
+
+
+func flash(at: Vector3, col: Color, energy: float, reach: float, time: float) -> void:
+	var l := _lamps[_next]
+	_next = (_next + 1) % LAMPS
+	l.position = at
+	l.light_color = col
+	l.omni_range = reach
+	l.light_energy = energy
+	l.visible = true
+	var tw := l.create_tween()
+	if l.has_meta("tw") and l.get_meta("tw") is Tween and (l.get_meta("tw") as Tween).is_valid():
+		(l.get_meta("tw") as Tween).kill()
+	l.set_meta("tw", tw)
+	tw.tween_property(l, "light_energy", 0.0, time)
+	tw.tween_callback(func(): l.visible = false)
+
+
+## One picture that swells and goes: a flash, a ring, a puff.
+func _pop(name: String, at: Vector3, col: Color, from: float, to: float, time: float, add := true, turn := true) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = _quad
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := paint(name, col, add)
+	m.material_override = mat
+	add_child(m)
+	m.position = at
+	m.scale = Vector3.ONE * from
+	if turn:
+		mat.uv1_offset = Vector3.ZERO
+	var tw := m.create_tween().set_parallel(true)
+	tw.tween_property(m, "scale", Vector3.ONE * to, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(m.queue_free)
+	return m
+
+
+## A weapon goes off at `at`, barrel along `way`.
+func muzzle(at: Vector3, way: Vector3, col: Color, size := 1.0) -> void:
+	var hot := col.lerp(Color.WHITE, 0.45)
+	_pop("flare", at + way * 0.05, Color(hot, 1.0), 0.75 * size, 1.15 * size, 0.09)
+	# The tongue of it, along the barrel: two crossed cards.
+	var name := "muzzle_a" if randf() < 0.5 else "muzzle_b"
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.position = at
+	if way.cross(Vector3.UP).length() > 0.01:
+		holder.look_at(at + way, Vector3.UP)
+	var mat := paint(name, Color(hot, 1.0), true, false)
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = _quad
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(m)
+		m.rotation = Vector3(-PI / 2, 0, 0)
+		m.rotate(Vector3(0, 0, 1), PI / 2 * i + 0.4)
+		var long := randf_range(0.55, 0.8) * size
+		m.scale = Vector3(0.42 * size, long, 1.0)
+		m.position = Vector3(0, 0, -long * 0.32)
+	var tw := holder.create_tween()
+	tw.tween_interval(0.035)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.05)
+	tw.tween_callback(holder.queue_free)
+	flash(at + way * 0.3, col, 2.6 * size, 4.5, 0.1)
+
+
+## A bolt flies. `what` it ends in: "body", "armour" (a droid), "cover",
+## "ground" or "air". Returns its time in the air.
+func bolt(from: Vector3, to: Vector3, col: Color, what := "air", size := 1.0) -> float:
+	var way := to - from
+	var far := way.length()
+	if far < 0.05:
+		return 0.0
+	way /= far
+	var time := far / SPEED
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.position = from
+	holder.look_at(from + way, Vector3.UP if absf(way.y) < 0.98 else Vector3.RIGHT)
+	var core := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.028 * size
+	cap.height = 0.85 * size
+	cap.radial_segments = 8
+	cap.rings = 2
+	core.mesh = cap
+	core.material_override = Models.glow(col.lerp(Color.WHITE, 0.2), 1.0)
+	core.rotation.x = PI / 2
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(core)
+	var mat := paint("streak", Color(col, 0.95), true, false)
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = _quad
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(m)
+		m.rotation = Vector3(-PI / 2, 0, 0)
+		m.rotate(Vector3(0, 0, 1), PI / 2 * i)
+		m.scale = Vector3(0.9 * size, 2.1 * size, 1.0)
+		m.position.z = 0.25 * size
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "position", to - way * 0.2, time)
+	tw.tween_callback(func():
+		holder.queue_free()
+		impact(to, way, what, col, size))
+	return time
+
+
+## Where a bolt ends.
+func impact(at: Vector3, way: Vector3, what: String, col: Color, size := 1.0) -> void:
+	match what:
+		"air":
+			return
+		"body", "armour":
+			_pop("flare", at - way * 0.15, Color(col.lerp(Color.WHITE, 0.5), 1.0), 0.5 * size, 1.1 * size, 0.13)
+			sparks(at - way * 0.1, -way, 14 if what == "armour" else 7, Color(1.0, 0.75, 0.35) if what == "armour" else col.lerp(Color.WHITE, 0.3), 1.0)
+			puff(at - way * 0.1, 2, Color(0.16, 0.15, 0.15, 0.5), 0.35 * size, 0.7)
+			flash(at - way * 0.3, col, 2.0 * size, 3.0, 0.12)
+		"cover":
+			_pop("flare", at - way * 0.12, Color(col.lerp(Color.WHITE, 0.4), 1.0), 0.45 * size, 0.95 * size, 0.12)
+			sparks(at - way * 0.08, -way, 10, Color(1.0, 0.7, 0.35), 1.1)
+			puff(at - way * 0.12, 3, Color(dust.lightened(0.15), 0.6), 0.45 * size, 0.6)
+			mark(at - way * 0.05, -way, 0.42 * size, col)
+			flash(at - way * 0.3, col, 1.8 * size, 3.0, 0.12)
+		"ground":
+			sparks(at + Vector3(0, 0.04, 0), (Vector3.UP * 1.4 + way * 0.5).normalized(), 8, Color(1.0, 0.7, 0.35), 1.1)
+			puff(at + Vector3(0, 0.08, 0), 4, Color(dust.lightened(0.1), 0.65), 0.5 * size, 1.1)
+			mark(at, Vector3.UP, 0.55 * size, col)
+			flash(at + Vector3(0, 0.3, 0), col, 1.8 * size, 3.0, 0.12)
+
+
+## Bright bits flying off, drawn out along the way they go.
+func sparks(at: Vector3, way: Vector3, n: int, col: Color, power := 1.0) -> void:
+	var p := CPUParticles3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.022, 0.17)
+	p.mesh = mesh
+	var mat := paint("dot", col.lerp(Color.WHITE, 0.35), true, false)
+	mat.vertex_color_use_as_albedo = true
+	p.material_override = mat
+	p.particle_flag_align_y = true
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = n
+	p.lifetime = 0.45
+	p.lifetime_randomness = 0.5
+	p.direction = way
+	p.spread = 48.0
+	p.gravity = Vector3(0, -9.8, 0)
+	p.initial_velocity_min = 2.0 * power
+	p.initial_velocity_max = 6.5 * power
+	p.damping_min = 1.0
+	p.damping_max = 3.0
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 0.35, 0.1, 0.0))
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.position = at
+	p.emitting = true
+	_later(p, 0.7)
+
+
+## Dust or smoke: a few soft clouds that swell and thin out.
+func puff(at: Vector3, n: int, col: Color, size: float, rise: float, time := 0.8) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * size
+	p.mesh = mesh
+	var mat := paint(["smoke_a", "smoke_b", "smoke_c"].pick_random(), Color(col.r, col.g, col.b, 1.0), false)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	p.material_override = mat
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = n
+	p.lifetime = time
+	p.lifetime_randomness = 0.3
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.gravity = Vector3(0, 0.25, 0)
+	p.initial_velocity_min = 0.25 * rise
+	p.initial_velocity_max = 1.0 * rise
+	p.damping_min = 0.8
+	p.damping_max = 1.6
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.2
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(0.3, 0.8))
+	grow.add_point(Vector2(1, 1.25))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, col.a))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	fade.add_point(0.35, Color(1, 1, 1, col.a * 0.7))
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	p.position = at
+	p.emitting = true
+	_later(p, time + 0.2)
+	return p
+
+
+## Lumps of dirt thrown up.
+func dirt(at: Vector3, n: int, power := 1.0, col := Color.TRANSPARENT) -> void:
+	var p := CPUParticles3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.07, 0.05, 0.09)
+	p.mesh = mesh
+	p.material_override = Models.mat(dust.darkened(0.35) if col.a == 0.0 else col, 0.0, 1.0)
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = n
+	p.lifetime = 1.1
+	p.direction = Vector3.UP
+	p.spread = 55.0
+	p.gravity = Vector3(0, -11.0, 0)
+	p.initial_velocity_min = 2.5 * power
+	p.initial_velocity_max = 7.0 * power
+	p.angular_velocity_min = -500.0
+	p.angular_velocity_max = 500.0
+	p.particle_flag_rotate_y = true
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.7
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(0.85, 1))
+	shrink.add_point(Vector2(1, 0))
+	p.scale_amount_curve = shrink
+	add_child(p)
+	p.position = at
+	p.emitting = true
+	_later(p, 1.4)
+
+
+## A burn on the ground or on the face of something. It glows for a moment
+## and then stays black.
+func mark(at: Vector3, out: Vector3, size: float, col := Color.TRANSPARENT) -> void:
+	var m := MeshInstance3D.new()
+	m.mesh = _quad
+	var name: String = ["scorch_a", "scorch_b", "scorch_c"].pick_random()
+	if not _mats.has(name):
+		var k := paint(name, Color(0.02, 0.015, 0.01, 0.85), false, false)
+		k.render_priority = -1
+		_mats[name] = k
+	m.material_override = _mats[name]
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	var n := out.normalized()
+	m.position = at + n * 0.03
+	m.look_at(m.position - n, Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
+	m.rotate_object_local(Vector3(0, 0, 1), randf() * TAU)
+	m.scale = Vector3.ONE * size * randf_range(0.85, 1.2)
+	_marks.append(m)
+	if _marks.size() > MARKS:
+		var old: MeshInstance3D = _marks.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	if col.a > 0.0:
+		# Still hot.
+		var g := MeshInstance3D.new()
+		g.mesh = _quad
+		var gm := paint("dot", Color(1.0, 0.5, 0.15, 0.9), true, false)
+		g.material_override = gm
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.add_child(g)
+		g.position.z = 0.01
+		g.scale = Vector3.ONE * 0.45
+		var tw := g.create_tween()
+		tw.tween_property(gm, "albedo_color:a", 0.0, 1.4)
+		tw.tween_callback(g.queue_free)
+
+
+## A thermal detonator, a grenade, a shell. size 1 fills about a tile and a half.
+func explosion(at: Vector3, size := 1.0, tint := Color(1.0, 0.72, 0.38)) -> void:
+	_pop("flare", at + Vector3(0, 0.4, 0), Color(1.0, 0.95, 0.85, 1.0), 3.0 * size, 5.0 * size, 0.16)
+	for i in 5:
+		var off := Vector3(randf_range(-0.5, 0.5), randf_range(0.2, 0.9), randf_range(-0.5, 0.5)) * size
+		_pop("fire", at + off, Color(tint.lerp(Color(1.0, 0.45, 0.12), randf()), 1.0), 0.9 * size, randf_range(2.0, 3.0) * size, randf_range(0.28, 0.45))
+	# The ring that runs out over the ground.
+	var ring := MeshInstance3D.new()
+	ring.mesh = _quad
+	var rm := paint("ring", Color(dust.lightened(0.45), 0.7), true, false)
+	ring.material_override = rm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	ring.position = at + Vector3(0, 0.12, 0)
+	ring.rotation.x = -PI / 2
+	ring.scale = Vector3.ONE * 0.6 * size
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * 6.0 * size, 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(rm, "albedo_color:a", 0.0, 0.38)
+	tw.chain().tween_callback(ring.queue_free)
+	sparks(at + Vector3(0, 0.3, 0), Vector3.UP, int(26 * size), Color(1.0, 0.7, 0.3), 1.7)
+	dirt(at + Vector3(0, 0.1, 0), int(22 * size), 1.0)
+	puff(at + Vector3(0, 0.3, 0), 9, Color(dust.darkened(0.25), 0.75), 1.5 * size, 2.4, 1.5)
+	puff(at + Vector3(0, 0.6, 0), 6, Color(0.13, 0.12, 0.12, 0.7), 1.3 * size, 3.2, 2.2)
+	mark(at, Vector3.UP, 2.6 * size)
+	flash(at + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.45), 7.0 * size, 9.0 * size, 0.35)
+	shake = maxf(shake, 0.55 * size)
+
+
+## A scrapped droid smokes for a while: little clouds off a node.
+func smoulder(on: Node3D, seconds := 7.0) -> void:
+	var p := CPUParticles3D.new()
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2.ONE * 0.55
+	p.mesh = mesh
+	var mat := paint("smoke_b", Color(0.1, 0.1, 0.1, 1.0), false)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	p.material_override = mat
+	p.amount = 9
+	p.lifetime = 1.8
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.gravity = Vector3(0.12, 0.3, 0)
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.7
+	p.angle_max = 360.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.25))
+	grow.add_point(Vector2(1, 1.4))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.0))
+	fade.set_color(1, Color(1, 1, 1, 0.0))
+	fade.add_point(0.2, Color(1, 1, 1, 0.5))
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.add_child(p)
+	var tw := p.create_tween()
+	tw.tween_interval(seconds)
+	tw.tween_callback(func(): p.emitting = false)
+	tw.tween_interval(2.0)
+	tw.tween_callback(p.queue_free)
+
+
+## A soft glow that rises: bacta doing its work.
+func glow_up(at: Vector3, col: Color) -> void:
+	for i in 5:
+		var m := _pop("dot", at + Vector3(randf_range(-0.25, 0.25), randf_range(-0.2, 0.2), randf_range(-0.25, 0.25)), Color(col, 0.9), 0.16, 0.3, 0.9)
+		m.create_tween().tween_property(m, "position:y", m.position.y + randf_range(0.5, 0.9), 0.9)
+	flash(at, col, 1.4, 2.5, 0.7)
+
+
+## Little arcs over something electric that has been hit or stunned.
+func crackle(at: Vector3, n := 4, size := 0.7, col := Color(0.6, 0.85, 1.0)) -> void:
+	for i in n:
+		var tw := create_tween()
+		tw.tween_interval(0.09 * i)
+		tw.tween_callback(func():
+			_pop("arc", at + Vector3(randf_range(-0.2, 0.2), randf_range(-0.35, 0.35), randf_range(-0.2, 0.2)), Color(col, 1.0), size * randf_range(0.6, 1.0), size * randf_range(0.8, 1.2), 0.09))
+
+
+func _later(n: Node, t: float) -> void:
+	var tw := n.create_tween()
+	tw.tween_interval(t)
+	tw.tween_callback(n.queue_free)

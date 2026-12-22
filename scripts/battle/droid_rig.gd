@@ -50,8 +50,14 @@ var _dying := false
 var _gun: Node3D
 var _hand_r := -1
 var _hand_l := -1
+var _arm_r := []               # upper arm and forearm
+var _arm_l := []
 var _model: Node3D
 var _model_z := 0.0
+var _drive := ""               # v0.61: the clip his Fighter has him play ("" = by `state`)
+var _drive_speed := 1.0
+var _drive_blend := 0.2
+var body: BodyLayer            # his back, head and gun arm, on top of the clip
 
 
 ## Paint jobs per world (Casper's droid variants): [variant, weight]; "" is
@@ -180,6 +186,8 @@ func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool
 	_model_z = model.position.z
 	_hand_r = _sk.find_bone("ValveBiped.Bip01_R_Hand")
 	_hand_l = _sk.find_bone("ValveBiped.Bip01_L_Hand")
+	_arm_r = [_sk.find_bone("ValveBiped.Bip01_R_UpperArm"), _sk.find_bone("ValveBiped.Bip01_R_Forearm")]
+	_arm_l = [_sk.find_bone("ValveBiped.Bip01_L_UpperArm"), _sk.find_bone("ValveBiped.Bip01_L_Forearm")]
 	if droid_kind == "b1":
 		_gun = _e5()
 		add_child(_gun)
@@ -187,6 +195,10 @@ func _build_rigged(droid_kind: String, commander: bool, variant: String) -> bool
 	_sk.add_child(_player)
 	_player.root_node = NodePath("..")
 	_player.add_animation_library("", lib)
+	body = BodyLayer.new()
+	_sk.add_child(body)
+	body.setup(self)
+	body.keep_pose = true
 	_play_state(0.0)
 	if _player.current_animation_length > 0.1:
 		_player.seek(randf() * _player.current_animation_length, true)
@@ -239,9 +251,73 @@ func _play_state(blend: float) -> void:
 	if _player == null or _dying:
 		return
 	_clip_state = state
-	var clip: String = CLIP_FOR.get(state, "idle")
+	var clip: String = _drive if _drive != "" else String(CLIP_FOR.get(state, "idle"))
 	if _player.has_animation(clip):
 		_player.play(clip, blend)
+
+
+## Which clip it plays until told otherwise (its Fighter's), as TrooperRig.drive.
+func drive(clip: String, speed := 1.0, blend := 0.2) -> void:
+	_drive = clip if clip == "" or (_player != null and _player.has_animation(clip)) else ""
+	_drive_speed = speed
+	_drive_blend = blend
+
+
+func has_clip(clip: String) -> bool:
+	return _player != null and _player.has_animation(clip)
+
+
+## For its BodyLayer (see TrooperRig.barrel).
+func barrel(to_rig: Transform3D) -> Array:
+	if _hand_r == -1 or _hand_l == -1:
+		return [Vector3(0, 1.4, 0), Vector3(0, 0, 1)]
+	var gp := to_rig * _sk.get_bone_global_pose(_hand_r).origin
+	var way := to_rig * _sk.get_bone_global_pose(_hand_l).origin - gp
+	return [gp, way.normalized() if way.length() > 0.05 else Vector3(0, 0, 1)]
+
+
+## For its BodyLayer, last of all: the E-5 lies along the aim with both hands
+## on it; a B2, which has its blasters in its arms, points a straight arm.
+func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
+	if _dying or _hand_r == -1 or _hand_l == -1:
+		return
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var back := to_rig.affine_inverse()
+	var k := layer.kicked()
+	if _gun == null:
+		if w > 0.001:
+			var sh := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin
+			var el := to_rig * _sk.get_bone_global_pose(_arm_r[1]).origin
+			var ha := to_rig * _sk.get_bone_global_pose(_hand_r).origin
+			var reach := sh.distance_to(el) + el.distance_to(ha)
+			var out := sh + (aim + Vector3(0, 0.1 * k, 0)).normalized() * reach * (0.97 - 0.1 * k)
+			BodyLayer.arm_to(_sk, _arm_r[0], _arm_r[1], _hand_r, back * ha.lerp(out, w), false)
+		return
+	if not _gun.visible:
+		return
+	_place_gun()
+	if w > 0.001 or k > 0.004:
+		var t := _gun.transform
+		var b := t.basis.orthonormalized()
+		var up := Vector3.UP - aim * aim.y
+		if up.length() > 0.05:
+			b = Basis(b.get_rotation_quaternion().slerp(Basis.looking_at(aim, up).get_rotation_quaternion(), w))
+		b = Basis(b.x.normalized(), deg_to_rad(5.0 * k)) * b
+		_gun.transform = Transform3D(b, t.origin + b.z * 0.05 * k)
+	var lh := to_rig * _sk.get_bone_global_pose(_hand_l).origin
+	var ahead := -_gun.transform.basis.z
+	var want := _gun.transform.origin + ahead * clampf((lh - _gun.transform.origin).dot(ahead), 0.18, 0.34) - _gun.transform.basis.y * 0.03
+	if want.distance_to(lh) < 0.5:
+		BodyLayer.arm_to(_sk, _arm_l[0], _arm_l[1], _hand_l, back * want)
+
+
+## Where its muzzle is, in world space (a B2 fires from its wrist).
+func muzzle() -> Vector3:
+	if _gun != null and _gun.is_inside_tree():
+		return _gun.global_transform * Vector3(0, 0.01, -0.56)
+	if _sk != null and _hand_r != -1:
+		return _sk.global_transform * _sk.get_bone_global_pose(_hand_r).origin
+	return global_transform * Vector3(-0.2, 1.3, 0.5)
 
 
 ## A death from the pack. Returns false for droids without clips.
@@ -249,6 +325,9 @@ func play_death() -> bool:
 	if _player == null or not _player.has_animation("death_front_head"):
 		return false
 	_dying = true
+	_player.speed_scale = 1.0
+	if body != null:
+		body.active = false
 	_player.play("death_front_head", 0.1)
 	if _gun:
 		_gun.visible = false
@@ -376,16 +455,23 @@ func _build(commander: bool) -> void:
 
 func recoil() -> void:
 	_recoil = 1.0
+	if body != null:
+		body.kick(0.9)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 6.0)
 	if _player != null:
-		if state != _clip_state and not _dying:
-			_play_state(0.22)
+		if not _dying:
+			if _drive != "":
+				_player.speed_scale = _drive_speed
+				if String(_player.current_animation) != _drive:
+					_play_state(_drive_blend)
+			elif state != _clip_state or String(_player.current_animation) != String(CLIP_FOR.get(state, "idle")):
+				_player.speed_scale = 1.0
+				_play_state(0.22)
 		_model.position.z = _model_z - _recoil * 0.05     # the shot kicks it back a touch
-		_place_gun()
 		return
 	_aim_blend = move_toward(_aim_blend, 1.0 if state == AIM else 0.0, delta * 5.0)
 	_run_blend = move_toward(_run_blend, 1.0 if state == RUN else 0.0, delta * 6.0)
