@@ -7,6 +7,8 @@
   Rooibos Bush), `branch.glb` (Dry Branches Medium 01), `driftwood.glb` (Dead
   Quiver Branch 01), `stones.glb` (Namaqualand Stones 01), `log.glb` (Dead Tree
   Trunk), and `grass.png`, four tufts off the sheet of Grass Medium 01.
+- `nature/` (v0.87): cliffs, arches, trees and tall plants round the fields, see
+  its own `README.md`.
 - `rocks/` and `plants/`: photo-scanned models from [Poly Haven](https://polyhaven.com),
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Photography and processing
   by Rob Tuytel, cleanup by Rico Cilliers.

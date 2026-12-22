@@ -9,6 +9,32 @@ Since v0.62 also Cliff Side, Marble Cliff 03 and Bark Brown 02 (colour and
 normal map only) for the cliffs, spires and great trees round the field
 (`scripts/battle/land_rock.gdshader`).
 
+Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
+
+| Set | Photo by |
+| --- | --- |
+| `dirt_floor` | dirt_floor by eye-candy.xyz, Poly Haven |
+| `muddy_tracks` | muddy_tracks by Amal Kumar, Poly Haven |
+| `tarred_gravel` | tarred_gravel by Dimitrios Savva, Poly Haven |
+| `snow013` | Snow013 by ambientCG (Lennart Demes) |
+| `rock035` | Rock035 by ambientCG (Lennart Demes) |
+| `forest_leaves_02` | forest_leaves_02 by Rob Tuytel, Poly Haven |
+| `brown_mud_03` | brown_mud_03 by Rob Tuytel, Poly Haven |
+| `ground031` | Ground031 by ambientCG (Lennart Demes) |
+| `rock058` | Rock058 by ambientCG (Lennart Demes) |
+| `ice003` | Ice003 by ambientCG (Lennart Demes) |
+| `mud_cracked_dry_03` | mud_cracked_dry_03 by Dario Barresi, Dimitrios Savva, Poly Haven |
+| `coral_mud_01` | coral_mud_01 by Rob Tuytel, Poly Haven |
+| `concrete_floor_damaged_01` | concrete_floor_damaged_01 by Rob Tuytel, Poly Haven |
+| `concrete_tiles_02` | concrete_tiles_02 by Charlotte Baglioni, Poly Haven |
+| `decal_crack` | cracked_concrete by Dimitrios Savva, Poly Haven |
+| `decal_puddle` | Ground050 by ambientCG (Lennart Demes) |
+| `decal_pitted` | Concrete044B by ambientCG (Lennart Demes) |
+| `decal_stripes` | RoadLines022B by ambientCG (Lennart Demes) |
+
+The `decal_*` pictures (a puddle, a crack, worn concrete, painted stripes) were
+cut out of those sets by us; `MapLand._marks` lays them over the ground.
+
 `scars.png` is ours: craters, burns and tread marks for `GroundScars`
 (red = burnt, green = height, blue = fresh earth, alpha = how much covers).
 
@@ -20,7 +46,7 @@ Each set is three 1024 px JPEGs:
 - `<name>_rh.jpg`: red = roughness, green (and blue) = height. The height
   decides where one layer gives way to another.
 
-`scripts/battle/ground.gdshader` mixes three sets per world (a base, patches
-and a rocky slope layer); `Terrain.GROUND` in `scripts/battle/terrain.gd`
+`scripts/battle/ground.gdshader` mixes up to four sets per world (a base, patches,
+a rocky slope layer and the worn track across the field); `Terrain.GROUND` in `scripts/battle/terrain.gd`
 says which world uses which. `scripts/battle/roots.gdshader` paints the same
 ground photo onto the soil of the scanned pine-root clumps.

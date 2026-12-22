@@ -4,6 +4,7 @@ What's still open for Republic Strategist. Ticked items move to
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Waiting on Casper
+- [ ] **v0.87 the land round the battles, my picks** (Casper's to change): how close and how high the cliffs stand, what grows where, how worn the tracks are (`WORLDS` in `scripts/battle/map_land.gd`, `GROUND` in `scripts/battle/terrain.gd`). Idea: a second time of day per world, so the same planet does not always look the same.
 - [ ] **v0.81 the ship's rooms, my picks** (Casper's to change): the doors' look and lamp colours, the rest rota's hours (0000, 0800, 1600) and how long the loading note takes on his PC. Ideas: names on the bunks, a few personal things per man (a photo, a trophy droid head), a memorial wall for the fallen.
 - [ ] **v0.86 the crew's handbooks, my picks** (Casper's to change, `BOOKS` in `scripts/handbooks.gd`): who teaches what besides Hunker (Cider medic, Finch spotter, Marker sniper, Starrs signaller, Vale Military Police, Bell ordnance, Crowe riot control, Soi recon and ARF, Looker BARC, Rook ARC, Captain Uro commando), the books' titles and every word they say about them, 2 hours of reading for most books, 3 for recon and BARC, 6 for ARC and commando.
 - [ ] **v0.86 training, my numbers** (Casper picked "All infantry, train aboard"; `scripts/training.gd`): 4 turns for most classes, 6 for recon, ARF and BARC, 12 for ARC and commando, half as long again without a teacher, as many men at once as you like. Ideas: seeing them at it in the hub, a man's teacher coming up in his talk later.
@@ -112,7 +113,7 @@ What's still open for Republic Strategist. Ticked items move to
   - [ ] Fog of war (Casper: not this round).
   - [ ] Hunker down (a defensive stance: +cover, no shot), perk trees that use the new utilities (more medkit uses, a bigger detonator), and the turn and crouch-walk clips the rifle pack already has.
   - [x] Ground textures per world (v0.43): Casper's Poly Haven sand, gravel, grass, rock and snow, three layers per world blended by height.
-  - [ ] The scanned cliffs further out (only Mygeeto has real cliffs; the other worlds' far hills are the textured ground plus rocks).
+  - [x] Scanned cliffs round the fields of eleven worlds (v0.87).
   - [x] City floors and mud (v0.43.1): Kamino's wet concrete, Coruscant's asphalt, Felucia's mud patches; pine roots without their black soil.
 - [ ] **Space overhaul (Casper, Dec 18), in six parts.** Part 1 (defence tiers, hardpoints, crippled ships, flagship / orbit / shield goals, fires, follow camera) is done in v0.22. Part 2 (fighter squadrons, named admirals, ship of the battle) is done in v0.23. Dedicated squadrons with optional tracker pilots, admirals with a grudge and the brig are done in v0.23.1; Ace callsigns, the brig as a transmission and ship repairs in v0.26. Part 3 (offence / defence / utility module slots with reactor power, fleet stores, Pte Vale's research tree and workshop, Research Stations, modules from traders, dark markets and pirates) is done in v0.29.
   - [x] **Part 4, terrain and platforms** (v0.30): asteroid fields and nebulae, three protection modules, orbital defences you build (Orbit tab), Separatist platforms and planetary ion cannons, plus the spacing and balance pass.

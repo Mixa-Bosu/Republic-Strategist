@@ -13,31 +13,64 @@ extends RefCounted
 ## shape / high: the far country. spires: [style, how many, from, to metres].
 ## clutter: [file, how many, smallest, biggest scale, where] with where =
 ## "all" (the field too) or "edge" (outside it); a tint as a sixth.
+## v0.87, scans in assets/env/nature:
+## cliffs: [files, how many walls of them, tint ("" = they wear the world's own
+## rock), biggest scale]: faces ten metres high and more round the back.
+## grow: [file, or file:piece, how many, smallest, biggest scale, where, tint]:
+## what is too big or too fine for the clutter.
+## hero: [file, or file:piece, how many, smallest, biggest scale, tint]: arches,
+## great trees, vents, always off the field.
+## marks: [what (puddle, crack, pitted, stripes), how many, smallest, biggest
+## size in metres]: what lies on the ground itself.
 const WORLDS := {
 	"geonosis": {"level": 0.36, "rock": ["cliff_side", 13.0, "ffd2b4", 0.0], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 15, 7.0, 24.0],
+		"cliffs": [["cliff_red", "cliff_boulders", "cliff_strata_a"], 3, "", 1.45], "hero": [["rock_arch", 1, 2.2, 3.2, ""], ["vent", 5, 0.8, 1.8, ""]],
+		"grow": [["tree_dead", 9, 0.7, 1.2, "edge", "c0a898"], ["low_columns", 10, 0.8, 1.5, "edge", "e8b098"]],
 		"clutter": [["stones", 900, 0.8, 3.4, "all", "e8a888"], ["driftwood", 26, 0.8, 1.6, "edge", "d8b8a0"]]},
 	"mustafar": {"level": 0.2, "rock": ["dark_rock", 11.0, "c0a89c", 0.5], "shape": "ridges", "high": 40.0, "spires": ["hoodoo", 12, 6.0, 20.0],
+		"cliffs": [["cliff_face", "cliff_strata_b", "cliff_boulders"], 3, "", 1.3], "hero": [["vent", 9, 1.0, 3.0, ""], ["rock_arch", 1, 1.8, 2.6, ""]],
 		"clutter": [["stones", 900, 0.9, 3.8, "all", "6a5c58"]]},
 	"tatooine": {"level": 0.52, "rock": ["marble_cliff_03", 15.0, "fff0d4", 0.3], "shape": "mesas", "high": 20.0, "spires": ["butte", 8, 5.0, 12.0],
+		"cliffs": [["cliff_boulders", "cliff_face"], 2, "", 1.2], "hero": [["rock_arch", 1, 1.4, 2.0, ""], ["giant_shell", 1, 0.8, 1.1, "e8dcc8"]],
+		"grow": [["tree_dead", 7, 0.6, 1.0, "edge", "d8ccb8"], ["dead_trunk", 6, 0.7, 1.2, "edge", "e0d4c0"], ["low_columns", 8, 0.8, 1.4, "edge", "f0dcb8"]],
 		"clutter": [["stones", 700, 0.8, 3.2, "all", "f0dcb8"], ["bush", 30, 0.7, 1.4, "edge", "d8cc98"], ["driftwood", 14, 0.8, 1.5, "edge"]]},
 	"ryloth": {"level": 0.5, "rock": ["marble_cliff_03", 15.0, "ffe6c0", 0.35], "shape": "mesas", "high": 26.0, "spires": ["butte", 9, 5.0, 14.0],
+		"cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.3], "hero": [["rock_arch", 2, 1.7, 3.0, ""], ["rock_tree", 3, 0.9, 1.4, "f0ecc8"]],
+		"grow": [["tree_quiver", 14, 0.9, 1.6, "edge", "f0e8d0"], ["tree_aloe", 20, 0.7, 1.4, "edge", "e8e0c8"], ["dead_trunk", 6, 0.7, 1.3, "edge"]],
 		"clutter": [["stones", 800, 0.8, 3.4, "all", "f0dcb8"], ["bush", 90, 0.8, 1.9, "edge", "d8d0a0"], ["grass", 260, 0.6, 1.3, "all", "f0dc9c"], ["driftwood", 24, 0.8, 1.6, "edge"], ["branch", 24, 0.7, 1.2, "all"]]},
 	"utapau": {"level": 0.5, "rock": ["marble_cliff_03", 17.0, "f0e6d8", 0.6], "shape": "mesas", "high": 30.0, "spires": ["hoodoo", 11, 6.0, 18.0],
+		"cliffs": [["cliff_strata_b", "cliff_strata_a", "cliff_boulders"], 3, "", 1.3], "hero": [["rock_arch", 2, 1.6, 3.2, ""], ["giant_shell", 2, 0.9, 1.5, "e8dcc8"]],
+		"grow": [["tree_aloe", 14, 0.7, 1.3, "edge", "d8d4c0"], ["tree_dead", 7, 0.7, 1.1, "edge", "d0c8b8"], ["low_columns", 10, 0.8, 1.5, "edge", "e8dcc8"]],
 		"clutter": [["stones", 900, 0.8, 3.6, "all", "e8dcc8"], ["bush", 40, 0.7, 1.5, "edge", "c8c0a0"], ["driftwood", 30, 0.8, 1.7, "edge"]]},
 	"outpost": {"level": 0.44, "rock": ["marble_cliff_03", 15.0, "e8d4c0", 0.45], "shape": "mesas", "high": 34.0, "spires": ["butte", 9, 6.0, 16.0],
+		"cliffs": [["cliff_red", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.35], "hero": [["rock_arch", 1, 1.8, 2.8, ""]],
+		"grow": [["tree_small", 7, 0.7, 1.1, "edge", "c8c090"], ["tree_dead", 8, 0.7, 1.2, "edge", "d0bca8"], ["low_columns", 8, 0.8, 1.4, "edge", "e8b898"]],
 		"clutter": [["stones", 900, 0.8, 3.4, "all", "d8c8b4"], ["bush", 110, 0.8, 1.9, "edge", "b8bc94"], ["branch", 26, 0.7, 1.2, "all"], ["grass", 420, 0.7, 1.4, "all", "f0dca0"]]},
 	"kashyyyk": {"level": 0.27, "rock": ["bark_brown_02", 5.0, "e8d8c0", 0.15], "far": ["rocky_terrain", 12.0, "d8e0c0", 0.2], "shape": "hills", "high": 26.0, "spires": ["trunk", 13, 34.0, 52.0],
-		"war": [7, 6, 2], "clutter": [["grass", 3600, 0.7, 1.7, "all", "e8f0b8"], ["fern", 230, 0.9, 1.9, "edge", "c8dca0"], ["stones", 260, 1.0, 3.4, "all", "a8a898"], ["log", 7, 1.2, 2.1, "edge"], ["branch", 60, 0.7, 1.4, "all"]]},
+		"war": [7, 6, 2], "cliffs": [["cliff_grey_a", "cliff_grey_b", "cliff_plate"], 2, "b8bca0", 1.2], "hero": [["tree_great", 4, 0.8, 1.3, "d8e0b0"], ["roots:root_arch", 5, 1.0, 2.6, "c8c0a8"], ["roots:root_wall", 5, 0.9, 1.8, "c8c0a8"], ["root_bank", 6, 0.9, 1.6, "a8987c"]],
+		"grow": [["fern_big:fern_tree", 26, 0.9, 1.9, "edge", "c0d498"], ["fern_big:fern_big", 60, 0.7, 1.3, "edge", "b8cc90"], ["fern_big:fern_mid", 60, 0.5, 0.9, "all", "b8cc90"], ["tree_jungle", 11, 0.9, 1.6, "edge", "c8d8a0"], ["tree_small", 9, 0.8, 1.5, "edge", "b8c890"]],
+		"marks": [["puddle", 9, 1.6, 4.2]],
+		"clutter": [["grass", 3600, 0.7, 1.7, "all", "e8f0b8"], ["fern", 230, 0.9, 1.9, "edge", "c8dca0"], ["stones", 260, 1.0, 3.4, "all", "a8a898"], ["log", 7, 1.2, 2.1, "edge"], ["branch", 60, 0.7, 1.4, "all"]]},
 	"felucia": {"level": 0.36, "rock": ["rocky_terrain", 11.0, "e0d8d0", 0.3], "shape": "hills", "high": 20.0, "fungus": 26,
-		"war": [7, 6, 0], "clutter": [["grass", 3200, 0.8, 1.9, "all", "d0f090"], ["broadleaf", 170, 1.0, 2.4, "edge", "c0f0a8"], ["fern", 160, 1.0, 2.2, "edge", "a8e890"], ["stones", 200, 1.0, 3.0, "all", "b8b0a8"]]},
+		"war": [7, 6, 0], "cliffs": [["cliff_grey_b", "cliff_grey_a"], 1, "b8c8a8", 1.2], "hero": [["root_bank", 5, 0.9, 1.5, "9c8c78"], ["roots:root_arch", 3, 1.0, 2.2, "a8b898"]],
+		"grow": [["fel_tree", 14, 0.9, 1.9, "edge"], ["fel_caladium", 26, 0.6, 1.5, "edge"], ["fel_orbifolia", 24, 0.7, 1.7, "edge", "d8d0e0"], ["fel_fleshy", 20, 0.4, 1.3, "edge"], ["fern_big:fern_mid", 40, 0.5, 1.0, "all", "b0dc98"], ["fern_big:fern_tree", 12, 1.0, 2.0, "edge", "b0e0a0"], ["tree_jungle", 5, 0.9, 1.4, "edge", "b8e0a0"]],
+		"marks": [["puddle", 12, 1.6, 4.2]],
+		"clutter": [["grass", 3200, 0.8, 1.9, "all", "d0f090"], ["broadleaf", 170, 1.0, 2.4, "edge", "c0f0a8"], ["fern", 160, 1.0, 2.2, "edge", "a8e890"], ["stones", 200, 1.0, 3.0, "all", "b8b0a8"]]},
 	"christophsis": {"level": 0.32, "rock": ["rocky_terrain", 12.0, "a8b8d8", 0.9], "shape": "ridges", "high": 18.0, "crystals": [30, 5.0, 17.0, 60, 18.0, 62.0],
-		"crystal": ["0c3a66", "8fe4ff", 0.75], "clutter": [["stones", 700, 0.9, 3.6, "all", "98a8c8"]]},
+		"crystal": ["0c3a66", "8fe4ff", 0.75], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 2, "", 1.25],
+		"clutter": [["stones", 700, 0.9, 3.6, "all", "98a8c8"]]},
 	"mygeeto": {"level": 0.46, "war": [12, 5, 3], "rock": ["rocky_terrain", 11.0, "a4b4cc", 0.9], "shape": "ridges", "high": 46.0, "crystals": [12, 4.0, 12.0, 26, 14.0, 44.0],
-		"crystal": ["5e8fb8", "dcf4ff", 0.3], "clutter": [["stones", 500, 0.9, 3.4, "all", "c0ccd8"]]},
+		"crystal": ["5e8fb8", "dcf4ff", 0.3], "cliffs": [["cliff_boulders", "cliff_strata_a", "cliff_strata_b"], 3, "", 1.25], "hero": [["rock_arch", 1, 1.8, 3.0, ""]],
+		"clutter": [["stones", 500, 0.9, 3.4, "all", "c0ccd8"]]},
 	"umbara": {"level": 0.18, "rock": ["dark_rock", 9.0, "6a6684", 0.7], "shape": "ridges", "high": 30.0, "dim": 0.45, "spires": ["needle", 15, 8.0, 26.0], "lanterns": 90,
+		"cliffs": [["cliff_boulders", "cliff_strata_a"], 2, "", 1.25], "hero": [["rock_arch", 1, 1.6, 2.4, ""]],
+		"grow": [["umbara_aloe", 16, 0.8, 2.0, "edge"], ["umbara_caladium", 34, 0.5, 1.5, "edge"], ["tree_dead", 10, 0.8, 1.6, "edge", "383448"]],
+		"marks": [["puddle", 10, 1.6, 4.2]],
 		"clutter": [["stones", 700, 0.9, 3.6, "all", "8880a8"], ["fern", 90, 0.9, 1.8, "edge", "706cc0"]]},
-	"coruscant": {"shape": "city", "war": [3, 12, 0], "clutter": []},
-	"kamino": {"shape": "sea", "war": [0, 9, 0], "clutter": []},
+	"coruscant": {"shape": "city", "war": [3, 12, 0], "clutter": [],
+		"marks": [["crack", 16, 2.0, 4.5], ["pitted", 12, 1.2, 2.6], ["puddle", 11, 1.8, 4.5], ["stripes", 8, 3.5, 6.5]]},
+	"kamino": {"shape": "sea", "war": [0, 9, 0], "clutter": [],
+		"marks": [["puddle", 20, 2.0, 6.0], ["crack", 6, 2.0, 3.5], ["stripes", 10, 3.5, 6.5]]},
 }
 
 const EDGE := 45.0                       # half the near ground (Terrain.SIZE)
@@ -81,6 +114,14 @@ static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2
 		_fungi(root, int(w.fungus), noise, flat, inner, rng, free, sun)
 	if w.has("lanterns"):
 		_lanterns(root, int(w.lanterns), noise, flat, inner, rng, free)
+	if w.has("cliffs"):
+		_cliffs(root, key, w.cliffs, noise, flat, rng, sun)
+	for h in w.get("hero", []):
+		_heroes(root, key, h, noise, flat, inner, rng, free, sun)
+	for c in w.get("grow", []):
+		_grow(root, c, noise, flat, inner, rng, free)
+	for c in w.get("marks", []):
+		_marks(root, c, noise, flat, inner, rng)
 	for c in w.clutter:
 		_scatter(root, c, noise, flat, inner, rng, free)
 
@@ -1025,3 +1066,312 @@ static func _scatter(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2
 		left -= 1
 	for k in meshes.size():
 		_many(root, meshes[k], _clutter_mat(file, meshes[k], String(c[5]) if c.size() > 5 else "ffffff", 1.0), sets[k], not low)
+
+
+# ---------------------------------------------------------------- cliffs, arches, trees and tall plants (v0.87)
+
+const NATURE := "res://assets/env/nature/"
+
+
+## [mesh, how big it is] of a scan in assets/env/nature, or [] when it is
+## missing. "file:piece" takes one piece out of a file that holds several.
+static func _scan(which: String) -> Array:
+	var id := "nature_" + which
+	if _meshes.has(id):
+		return _meshes[id]
+	var out := []
+	var file := which.get_slice(":", 0)
+	var piece := which.get_slice(":", 1) if ":" in which else ""
+	if ResourceLoader.exists(NATURE + file + ".glb"):
+		var root: Node = (load(NATURE + file + ".glb") as PackedScene).instantiate()
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			if piece == "" or String(mi.name).begins_with(piece):
+				out.append((mi as MeshInstance3D).mesh)
+		root.free()
+	_meshes[id] = out
+	return out
+
+
+## A scan in this world's colour: leaves move in the wind, the rest keeps its
+## photo. The scan's own mesh is left as it is.
+static func _tinted(mesh: Mesh, tint: String, wind := 0.35) -> Mesh:
+	var id := "tint_%d_%s" % [mesh.get_instance_id(), tint]
+	if _meshes.has(id):
+		return _meshes[id]
+	var out := mesh.duplicate() as Mesh
+	var high := mesh.get_aabb().size.y
+	for i in mesh.get_surface_count():
+		var src := mesh.surface_get_material(i) as BaseMaterial3D
+		if src == null:
+			continue
+		if src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not src.emission_enabled:
+			var l := ShaderMaterial.new()
+			l.shader = load("res://scripts/battle/leaf.gdshader")
+			l.set_shader_parameter("leaf", src.albedo_texture)
+			l.set_shader_parameter("tint", _v(tint))
+			l.set_shader_parameter("wind", wind)
+			l.set_shader_parameter("tall", high)
+			out.surface_set_material(i, l)
+		else:
+			var b := src.duplicate() as BaseMaterial3D
+			b.albedo_color = Color(tint) * 0.85
+			b.metallic = 0.0
+			if b.emission_enabled:
+				b.emission_energy_multiplier *= 2.0
+			out.surface_set_material(i, b)
+	_meshes[id] = out
+	return out
+
+
+## Walls of cliff round the back of the field: three or four scans shoulder to
+## shoulder, their faces to the fight, the hills climbing up behind them.
+static func _cliffs(root: Node3D, key: String, c: Array, noise: FastNoiseLite, flat: Vector2, rng: RandomNumberGenerator, sun: Vector2) -> void:
+	var files: Array = c[0]
+	var walls := int(c[1])
+	var turn := rng.randf_range(-0.2, 0.2)
+	for k in walls:
+		# (from left round the back to right; nothing behind the camera)
+		var a := PI + (k - (walls - 1) / 2.0) * 1.25 + turn + rng.randf_range(-0.12, 0.12)
+		var r := rng.randf_range(44.0, 50.0)
+		var n := rng.randi_range(2, 3)
+		for i in n:
+			var got := _scan(String(files[rng.randi() % files.size()]))
+			if got.is_empty():
+				continue
+			var mesh: Mesh = got[0]
+			var s := rng.randf_range(float(c[3]) * 0.7, float(c[3]))
+			var wide := mesh.get_aabb().size.x * s
+			var high := mesh.get_aabb().size.y * s
+			var p := Vector3(sin(a), 0, cos(a)) * (r + rng.randf_range(-3.0, 3.0))
+			# It stands on the lowest ground under it.
+			var side := Vector3(cos(a), 0, -sin(a))
+			p.y = 1e9
+			for t in [-0.45, -0.2, 0.0, 0.2, 0.45]:
+				var q: Vector3 = p + side * wide * t
+				p.y = minf(p.y, Terrain.height(noise, q.x, q.z, flat))
+			# No two tops in one line: some stand deep in the hill, and they lean.
+			p.y -= 0.8 + high * rng.randf_range(0.12, 0.5)
+			var lean := Basis(Vector3.BACK, rng.randf_range(-0.09, 0.09)) * Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.02))
+			var m := MeshInstance3D.new()
+			m.name = "Cliff"
+			if String(c[2]) == "":
+				m.mesh = mesh
+				m.material_override = rock_mat(key, "boulder")
+			else:
+				m.mesh = _tinted(mesh, String(c[2]))
+			m.transform = Transform3D(Basis(Vector3.UP, a + PI + rng.randf_range(-0.16, 0.16)) * lean * Basis.from_scale(Vector3(s, s * rng.randf_range(0.92, 1.2), s)), p)
+			if _sunward(p, sun):
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(m)
+			a += wide * rng.randf_range(0.76, 0.92) / r
+
+
+## The big single things: a rock arch, a great tree, a vent.
+static func _heroes(root: Node3D, key: String, c: Array, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, sun: Vector2) -> void:
+	var got := _scan(String(c[0]))
+	if got.is_empty():
+		return
+	for i in int(c[1]):
+		var mesh: Mesh = got[rng.randi() % got.size()]
+		var s := rng.randf_range(float(c[2]), float(c[3]))
+		var size := mesh.get_aabb().size * s
+		var tree := String(c[0]).begins_with("tree")
+		var room := 8.0 * s if tree else maxf(size.x, size.z) * (0.3 if size.x > 12.0 else 0.5)
+		var p := _spot(noise, flat, inner, rng, free, room, size.y > 3.5, 41.0)
+		for more in 4:                 # a big thing deserves a longer look round
+			if p == Vector3.INF:
+				p = _spot(noise, flat, inner, rng, free, room, size.y > 3.5, 41.0)
+		if p == Vector3.INF:
+			continue
+		var m := MeshInstance3D.new()
+		m.mesh = mesh if String(c[4]) == "" else _tinted(mesh, String(c[4]), 0.12)
+		if String(c[4]) == "":
+			if mesh.get_surface_count() > 1:      # a vent keeps its dark throat
+				m.set_surface_override_material(0, rock_mat(key, "boulder"))
+				if key == "mustafar":
+					m.set_surface_override_material(1, CineLaat.glow_mat(Color(1.0, 0.36, 0.08), 1.6))
+			else:
+				m.material_override = rock_mat(key, "boulder")
+		# An arch is seen side on, the rest any way round.
+		var yaw := rng.randf() * TAU if not String(c[0]).begins_with("rock_arch") else rng.randf_range(-0.6, 0.6)
+		var foot := p.y
+		for q in [Vector3(size.x * 0.42, 0, 0), Vector3(-size.x * 0.42, 0, 0)]:
+			var at: Vector3 = p + (q as Vector3).rotated(Vector3.UP, yaw)
+			foot = minf(foot, Terrain.height(noise, at.x, at.z, flat))
+		p.y = foot - 0.06 * size.y if not tree else p.y - 0.3
+		m.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s), p)
+		if size.y > 9.0 and _sunward(p, sun):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(m)
+		if String(c[0]) == "vent":
+			_smoke(root, p + Vector3(0, size.y * 0.8, 0), s, key == "mustafar")
+
+
+## Steam out of a vent, or on Mustafar smoke lit from below.
+static func _smoke(root: Node3D, at: Vector3, s: float, hot: bool) -> void:
+	var g := CPUParticles3D.new()
+	g.name = "Steam"
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 1.5 * s
+	g.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = load("res://assets/fx/smoke_b.png")
+	g.material_override = m
+	g.amount = 16
+	g.lifetime = 6.0
+	g.preprocess = 6.0
+	g.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	g.emission_sphere_radius = 0.2 * s
+	g.direction = Vector3.UP
+	g.spread = 8.0
+	g.gravity = Vector3(0.16, 0.06, 0.0)
+	g.initial_velocity_min = 0.6 * s
+	g.initial_velocity_max = 1.0 * s
+	g.angle_max = 360.0
+	var grow := Curve.new()
+	grow.max_value = 3.0
+	grow.add_point(Vector2(0, 0.6))
+	grow.add_point(Vector2(1, 2.8))
+	g.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1.0, 0.42, 0.14, 0.0) if hot else Color(0.9, 0.86, 0.8, 0.0))
+	fade.set_color(1, Color(0.10, 0.08, 0.08, 0.0) if hot else Color(0.85, 0.82, 0.78, 0.0))
+	fade.add_point(0.10, Color(0.85, 0.32, 0.10, 0.85) if hot else Color(0.88, 0.84, 0.78, 0.55))
+	fade.add_point(0.40, Color(0.13, 0.09, 0.08, 0.75) if hot else Color(0.86, 0.83, 0.78, 0.36))
+	g.color_ramp = fade
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.position = at
+	root.add_child(g)
+	if hot:
+		var l := OmniLight3D.new()
+		l.light_color = Color("ff6a24")
+		l.light_energy = 2.2
+		l.omni_range = 5.0 * s
+		l.position = at + Vector3(0, 0.6 * s, 0)
+		root.add_child(l)
+
+
+## One tree of the forest on its own, for a tile (cover to stand behind).
+static func tree(rng: RandomNumberGenerator) -> Node3D:
+	var got := _scan("tree_small" if rng.randf() < 0.6 else "tree_jungle")
+	if got.is_empty():
+		return null
+	var n := Node3D.new()
+	var m := MeshInstance3D.new()
+	m.mesh = _tinted(got[0], "b8c890", 0.25)
+	n.add_child(m)
+	return n
+
+
+## Puddles, cracks, worn concrete and painted lines, laid over the ground as it
+## rises and falls: one mesh a kind.
+static func _marks(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator) -> void:
+	var what := String(c[0])
+	var file := "%sdecal_%s.png" % [Terrain.GROUND_DIR, what]
+	if not ResourceLoader.exists(file):
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var had := 0
+	var n := 0
+	for tries in int(c[1]) * 6:
+		if had >= int(c[1]):
+			break
+		var p := Vector2(rng.randf_range(-inner.x - 9.0, inner.x + 9.0), rng.randf_range(-inner.y - 8.0, inner.y + 6.0))
+		var long := rng.randf_range(float(c[2]), float(c[3]))
+		var wide := long * rng.randf_range(0.6, 1.0)
+		var yaw := rng.randf() * TAU
+		if what == "stripes":          # painted along the slabs
+			wide = 0.55
+			yaw = (rng.randi() % 2) * PI / 2
+			p = p.snapped(Vector2(1.7, 1.7))
+		var low := 1e9
+		var top := -1e9
+		for q in [Vector2.ZERO, Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.4), Vector2(0, -0.4)]:
+			var at: Vector2 = p + (q as Vector2 * long).rotated(yaw)
+			var h := Terrain.height(noise, at.x, at.y, flat)
+			low = minf(low, h)
+			top = maxf(top, h)
+		if top - low > (0.10 if what == "puddle" else 0.35):
+			continue                   # water does not lie on a slope
+		had += 1
+		var parts := 6
+		for j in parts + 1:
+			for i in parts + 1:
+				var uv := Vector2(float(i) / parts, float(j) / parts)
+				var at: Vector2 = p + ((uv - Vector2(0.5, 0.5)) * Vector2(long, wide)).rotated(yaw)
+				st.set_uv(uv if what != "stripes" else Vector2(uv.x * long * 0.5, 0.1 + uv.y * 0.3))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(at.x, Terrain.height(noise, at.x, at.y, flat) + 0.035, at.y))
+		for j in parts:
+			for i in parts:
+				var a := n + j * (parts + 1) + i
+				for t in [a, a + 1, a + parts + 1, a + 1, a + parts + 2, a + parts + 1]:
+					st.add_index(t)
+		n += (parts + 1) * (parts + 1)
+	if had == 0:
+		return
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = load(file)
+	m.metallic = 0.0
+	match what:
+		"puddle":
+			m.albedo_color = Color(0.34, 0.36, 0.4)
+			m.roughness = 0.03
+			m.metallic = 0.55
+			m.metallic_specular = 1.0
+		"stripes":
+			m.albedo_color = Color(0.8, 0.76, 0.7, 0.5)
+			m.roughness = 0.9
+		_:
+			m.albedo_color = Color(0.75, 0.75, 0.78, 0.9)
+			m.roughness = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "Marks_" + what
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+## Trees and tall plants, each in groves: one draw call a kind.
+static func _grow(root: Node3D, c: Array, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable) -> void:
+	var got := _scan(String(c[0]))
+	if got.is_empty():
+		return
+	var sets := []
+	for m in got:
+		sets.append([])
+	var drift := FastNoiseLite.new()
+	drift.seed = noise.seed + String(c[0]).hash() % 700
+	drift.frequency = 0.05
+	var left := int(c[1])
+	var tries := left * 8
+	while left > 0 and tries > 0:
+		tries -= 1
+		var p := Vector3(rng.randf_range(-43, 43), 0, rng.randf_range(-42, 36))
+		var in_field := absf(p.x) < inner.x + 0.6 and absf(p.z) < inner.y + 0.6
+		if in_field and String(c[4]) == "edge":
+			continue
+		if rng.randf() > smoothstep(-0.2, 0.25, drift.get_noise_2d(p.x, p.z)):
+			continue
+		var s := rng.randf_range(float(c[2]), float(c[3]))
+		var k := rng.randi() % got.size()
+		var size: Vector3 = (got[k] as Mesh).get_aabb().size * s
+		# Low on the camera's side, and nothing in the way of the camp.
+		if size.y > 2.6 and p.z > inner.y - 4.0:
+			continue
+		if not free.call(p, minf(size.x * 0.4, 2.0)):
+			continue
+		p.y = Terrain.height(noise, p.x, p.z, flat) - 0.03 * size.y
+		sets[k].append(_stand(p, s, rng, 0.1))
+		left -= 1
+	for k in got.size():
+		_many(root, _tinted(got[k], String(c[5]) if c.size() > 5 else "ffffff"), null, sets[k], true)

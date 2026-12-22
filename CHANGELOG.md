@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.87 (Dec 22): Cliffs, trees, tracks and new ground on the battle maps
+Casper: "make EVERYTHING look better!!!!" This is the land round and under the fights.
+- **Cliffs close the fields in.** Scanned rock faces stand round the back of eleven worlds in each world's own rock: red on Geonosis and Anaxes, pale on Utapau and Ryloth, snow on their tops on Mygeeto. They stay low enough to see the mountains behind them. Rock arches up to 38 metres wide stand among them.
+- **Things grow.** Kashyyyk has great trees 27 metres high, jungle trees, tree ferns and roots you could walk under; the firs are gone. Felucia has red trees, violet and pink plants as tall as a man. Umbara has black plants that glow at the rims. Ryloth has quiver trees, the deserts dead trees and trunks.
+- **New ground on twelve worlds,** and **a worn track winds across every field** in the open country. Geonosis, Anaxes and Tatooine have cracked mud, Mygeeto frozen pools, Kashyyyk fallen leaves, Coruscant laid slabs.
+- **Puddles** that mirror the sky on Kamino, Coruscant, Kashyyyk, Felucia and Umbara; cracks, worn concrete and yellow warning stripes in the cities.
+- **Vents smoke** on Mustafar (glowing) and steam on Geonosis.
+- Two giant sea shells lie half buried on Utapau.
+- Where the ground changes, the edge frays: from above it used to look like a stain.
+- The new trees and rocks stand off the tiles, so nothing there can be taken for cover. On Kashyyyk a few tiles have a tree to stand behind, as before.
+- For other code: `MapLand.WORLDS` has four new lists per world: `cliffs`, `hero`, `grow` and `marks`; `Terrain.GROUND` has a `path` layer. `MapLand.tree(rng)` gives one tree for a tile.
+- Credits: `assets/env/nature/README.md` and `assets/ground/README.md`.
+- Checked: all thirteen worlds photographed from low and high, test fights with the droids' turn on seven of them. Most maps draw a tenth to a quarter more than before, Kashyyyk a third less; memory is up by under 2 percent.
+- Casper's eye: is any world too dark or too full, does Ryloth run smoothly?
+
 ## v0.86 (Dec 22): The crew's handbooks
 Casper: "I don't want it to be that you have every 77th armour from the start and meeting and researching different roles gives different armour and classes", "by talking to hunker for the first time and asking him about being a pilot he can give you the handbook he crafted up when he was in pilot school, you can give this to the research table in a classes tab and this is how you unlock a pilot class", "At the start let's have just the basic class of infantry unlocked, people with existing classes keep theirs".
 - **You start with infantry.** The other thirteen classes come from your crew. Clones who already have a class keep it, with its armour, whether you've unlocked it or not.

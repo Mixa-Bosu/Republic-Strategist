@@ -39,7 +39,7 @@ const DRESS := {
 	"tatooine": {"tint": "f0dcb8", "cover": "rock", "pillars": true, "plants": ["succulent"], "base": 3, "pylon": 0.3},
 	"ryloth": {"tint": "f4e2bc", "cover": "rock", "pillars": true, "plants": ["succulent", "shrub"], "base": 3, "pylon": 0.35},
 	"utapau": {"tint": "e8dcc4", "cover": "rock", "pillars": true, "plants": ["succulent"], "base": 3, "pylon": 0.4},
-	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots"], "trees": ["fir_tree"], "base": 2, "pylon": 0.25},
+	"kashyyyk": {"tint": "c8c4b4", "cover": "rock", "plants": ["shrub", "pine_roots"], "base": 2, "pylon": 0.25},
 	"felucia": {"tint": "b8c8b0", "cover": "rock", "plants": ["shrub"], "base": 2, "pylon": 0.25},
 	"christophsis": {"tint": "b8c4dc", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
 	"mygeeto": {"tint": "f0f6ff", "cover": "rock", "plants": [], "base": 3, "pylon": 0.5},
@@ -57,22 +57,23 @@ const DRESS := {
 ## base: the battlefield. patch: blended in by a slow noise ("patches" = how
 ## much of the field). slope: steep ground and the hills ("hills" = how rocky
 ## the far hills get). "wet": rain-soaked, darker and glossier (Kamino).
+## path (v0.87): the worn track that winds across the field, see path_z.
 ## Ship decks keep the painted deck plating.
 const GROUND := {
-	"geonosis": {"base": ["gravelly_sand", 7.0, "ffe8d4", 0.0], "patch": ["dense_sand", 8.0, "ffd0a8", 0.35], "slope": ["rocky_terrain", 10.0, "f0b090", 0.8], "patches": 0.45, "hills": 0.85},
-	"outpost": {"base": ["gravelly_sand", 7.0, "ffffff", 0.0], "patch": ["dense_sand", 8.0, "f2e8dc", 0.1], "slope": ["rocky_terrain", 10.0, "f0dcc8", 0.6], "patches": 0.4, "hills": 0.8},
-	"ryloth": {"base": ["dense_sand", 7.0, "fff0c8", 0.0], "patch": ["gravelly_sand", 7.0, "fff0d0", 0.3], "slope": ["rocky_terrain", 10.0, "f8dcb0", 0.65], "patches": 0.35, "hills": 0.8},
-	"utapau": {"base": ["dense_sand", 7.0, "f4ece0", 0.15], "patch": ["gravelly_sand", 7.0, "e8dcd0", 0.55], "slope": ["rocky_terrain", 10.0, "e8dccc", 0.75], "patches": 0.35, "hills": 0.85},
-	"kashyyyk": {"base": ["grass_ground", 6.0, "ffffff", 0.0], "patch": ["rocky_terrain_02", 7.0, "e8f0d8", 0.1], "slope": ["rocky_terrain", 10.0, "ffffff", 0.1], "patches": 0.5, "hills": 0.55},
-	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["farm_soil", 6.0, "b4a890", 0.1], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "patches": 0.4, "hills": 0.5},
-	"christophsis": {"base": ["rocky_terrain", 8.0, "b4c4e0", 0.9], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rocky_terrain", 11.0, "a8b8d8", 0.9], "patches": 0.35, "hills": 0.7},
-	"umbara": {"base": ["gravelly_sand", 7.0, "9c96b8", 0.8], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "patches": 0.4, "hills": 0.8},
-	"mustafar": {"base": ["dark_rock", 8.0, "fff0e8", 0.5], "patch": ["gravelly_sand", 7.0, "8a7a74", 0.85], "slope": ["dark_rock", 10.0, "a89890", 0.6], "patches": 0.35, "hills": 0.8, "lava": 1.0},
-	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["gravelly_sand", 7.0, "f4dcb0", 0.35], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "patches": 0.3, "hills": 0.6},
+	"geonosis": {"base": ["gravelly_sand", 7.0, "ffe8d4", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c49070", 0.45], "slope": ["rocky_terrain", 10.0, "f0b090", 0.8], "path": ["dirt_floor", 4.0, "a87c5c", 0.1], "patches": 0.42, "hills": 0.85},
+	"outpost": {"base": ["gravelly_sand", 7.0, "ffffff", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "dcc4a8", 0.55], "slope": ["rocky_terrain", 10.0, "f0dcc8", 0.6], "path": ["muddy_tracks", 4.0, "ffe8d0", 0.35], "patches": 0.36, "hills": 0.8},
+	"ryloth": {"base": ["dense_sand", 7.0, "fff0c8", 0.0], "patch": ["gravelly_sand", 7.0, "fff0d0", 0.3], "slope": ["rocky_terrain", 10.0, "f8dcb0", 0.65], "path": ["dirt_floor", 4.0, "b4b09c", 0.15], "patches": 0.35, "hills": 0.8},
+	"utapau": {"base": ["dense_sand", 7.0, "f4ece0", 0.15], "patch": ["coral_mud_01", 7.0, "c8c0b0", 0.4], "slope": ["rocky_terrain", 10.0, "e8dccc", 0.75], "path": ["dirt_floor", 4.0, "a8a498", 0.4], "patches": 0.33, "hills": 0.85},
+	"kashyyyk": {"base": ["forest_leaves_02", 5.0, "ccccac", 0.15], "patch": ["grass_ground", 6.0, "ffffff", 0.0], "slope": ["rocky_terrain", 10.0, "ffffff", 0.1], "path": ["muddy_tracks", 4.0, "a8a08c", 0.45], "patches": 0.5, "hills": 0.55},
+	"felucia": {"base": ["rocky_terrain_02", 7.0, "e0f8d0", 0.0], "patch": ["brown_mud_03", 5.0, "b0b088", 0.0], "slope": ["rocky_terrain", 10.0, "e8d8e8", 0.2], "path": ["muddy_tracks", 4.0, "a89c80", 0.3], "patches": 0.4, "hills": 0.5},
+	"christophsis": {"base": ["rock058", 6.0, "b0bcd8", 0.3], "patch": ["gravelly_sand", 7.0, "9aa8c0", 0.9], "slope": ["rock058", 9.0, "98a8c8", 0.4], "path": ["tarred_gravel", 4.0, "a0acc8", 0.5], "patches": 0.35, "hills": 0.7},
+	"umbara": {"base": ["ground031", 5.0, "6c6488", 0.7], "patch": ["rocky_terrain_02", 7.0, "8a84b0", 0.85], "slope": ["dark_rock", 9.0, "e0d4ff", 0.5], "path": ["tarred_gravel", 4.0, "787090", 0.4], "patches": 0.4, "hills": 0.8},
+	"mustafar": {"base": ["dark_rock", 8.0, "fff0e8", 0.5], "patch": ["rock035", 8.0, "c4b0a4", 0.0], "slope": ["dark_rock", 10.0, "a89890", 0.6], "path": ["tarred_gravel", 4.0, "c0a89c", 0.3], "patches": 0.35, "hills": 0.8, "lava": 1.0},
+	"tatooine": {"base": ["dense_sand", 8.0, "fff0d0", 0.0], "patch": ["mud_cracked_dry_03", 5.0, "c8b894", 0.1], "slope": ["rocky_terrain", 11.0, "f4dcb8", 0.6], "path": ["dirt_floor", 4.0, "b4b4a4", 0.15], "patches": 0.3, "hills": 0.6},
 	# The cities (v0.43.1): Kamino's rain-soaked platforms, Coruscant's streets.
-	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_wall_006", 6.0, "c8d0d8", 0.85], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.25, "hills": 0.9, "wet": 0.6, "paving": 2},
-	"coruscant": {"base": ["concrete_wall_006", 6.0, "b4b6be", 0.7], "patch": ["hangar_concrete_floor", 7.0, "ffffff", 0.5], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.4, "hills": 0.9, "paving": 1},
-	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["snow_field_aerial", 17.0, "eef4ff", 0.0, 0.45], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "patches": 0.3, "hills": 0.9},
+	"kamino": {"base": ["dirty_concrete", 7.0, "e8f0f8", 0.4], "patch": ["concrete_floor_damaged_01", 6.0, "a0acb8", 0.2], "slope": ["concrete_slab_wall", 9.0, "d8e0ec", 0.3], "patches": 0.3, "hills": 0.9, "wet": 0.6, "paving": 2},
+	"coruscant": {"base": ["concrete_tiles_02", 5.0, "a8a8b0", 0.2], "patch": ["concrete_floor_damaged_01", 6.0, "a4a4a8", 0.3], "slope": ["concrete_wall_006", 9.0, "e8e8e8", 0.3], "patches": 0.3, "hills": 0.9, "paving": 1},
+	"mygeeto": {"base": ["snow_02", 7.0, "f4f8ff", 0.0], "patch": ["ice003", 7.0, "d8e4f4", 0.55], "slope": ["snow_field_aerial", 24.0, "ffffff", 0.0], "path": ["snow013", 4.0, "e8eef8", 0.0], "patches": 0.24, "hills": 0.9},
 }
 const GROUND_DIR := "res://assets/ground/"
 
@@ -125,6 +126,13 @@ static func mound(noise: FastNoiseLite, x: float, z: float) -> float:
 	return up
 
 
+## The track across a battlefield (v0.87): where it runs at x (metres). It
+## winds from the clones' end to the droids' and on into the hills.
+static func path_z(noise: FastNoiseLite, x: float, flat: Vector2) -> float:
+	var s := noise.seed * 0.37
+	return flat.y * (0.34 * sin(x * 0.055 + s) + 0.13 * sin(x * 0.142 + s * 2.3)) + flat.y * 0.12 * sin(s * 5.1)
+
+
 ## key: the biome (BIOMES), which picks the ground textures (GROUND).
 static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key := "") -> MeshInstance3D:
 	var g := ground_spec(key) if not noise.has_meta("indoor") else {}
@@ -165,6 +173,11 @@ static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key
 				var col: Color = cols[0].lerp(cols[1], t)
 				col = col.lerp(cols[2], clampf(h / 8.0, 0.0, 0.6))
 				st.set_color(col)
+			if g.has("path"):
+				# How far along the track and how far off its middle.
+				var pz := path_z(noise, x, flat)
+				var lean := path_z(noise, x + 0.5, flat) - path_z(noise, x - 0.5, flat)
+				st.set_uv2(Vector2((z - pz) / sqrt(1.0 + lean * lean), x))
 			st.set_uv(Vector2(x, z) * 0.1)
 			st.add_vertex(Vector3(x, h, z))
 	for iz in RES:
@@ -205,7 +218,7 @@ static func ground_spec(key: String) -> Dictionary:
 	var g: Dictionary = GROUND.get(key, {})
 	if g.is_empty():
 		return {}
-	for layer in ["base", "patch", "slope"]:
+	for layer in ["base", "patch", "slope"] + (["path"] if g.has("path") else []):
 		for part in ["albedo", "normal", "rh"]:
 			if not ResourceLoader.exists("%s%s_%s.jpg" % [GROUND_DIR, g[layer][0], part]):
 				return {}
@@ -221,9 +234,10 @@ static func ground_material(g: Dictionary) -> ShaderMaterial:
 		return _ground_mats[key]
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/battle/ground.gdshader")
-	for layer in ["base", "patch", "slope"]:
+	mat.set_shader_parameter("path_wide", 1.5 if g.has("path") else 0.0)
+	for layer in ["base", "patch", "slope"] + (["path"] if g.has("path") else []):
 		var l: Array = g[layer]
-		for part in ["albedo", "normal", "rh"]:
+		for part in (["albedo", "normal"] if layer == "path" else ["albedo", "normal", "rh"]):
 			mat.set_shader_parameter("%s_%s" % [layer, part], load("%s%s_%s.jpg" % [GROUND_DIR, l[0], part]))
 		mat.set_shader_parameter(layer + "_size", float(l[1]))
 		var c := Color(String(l[2]))

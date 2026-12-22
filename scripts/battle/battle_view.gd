@@ -908,8 +908,8 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 			top.rotation.y = rng.randf_range(-0.6, 0.6)
 			stack.add_child(top)
 		return stack
-	if not _dress.get("trees", []).is_empty() and b.tall == "tree":
-		var t := EnvProps.piece(EnvProps.PLANTS.fir_tree, -1, rng)
+	if _world == "kashyyyk" and b.tall == "tree":
+		var t := MapLand.tree(rng)
 		if t != null:
 			EnvProps.fit_height(t, h * rng.randf_range(2.6, 3.4))
 			t.rotation.y = rng.randf() * TAU

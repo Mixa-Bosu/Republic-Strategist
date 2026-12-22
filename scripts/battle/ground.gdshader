@@ -19,6 +19,14 @@ uniform sampler2D patch_rh : hint_default_white, filter_linear_mipmap_anisotropi
 uniform sampler2D slope_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slope_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slope_rh : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+// The worn track across the field (v0.87): how wide it is to each side (0 =
+// none). UV2.x is how far off its middle a point lies, UV2.y how far along.
+uniform sampler2D path_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D path_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float path_size = 4.0;
+uniform vec3 path_tint = vec3(1.0);
+uniform float path_desat = 0.0;
+uniform float path_wide = 0.0;
 
 // Metres one tile of each texture covers on the ground.
 uniform float base_size = 3.0;
@@ -119,10 +127,26 @@ void fragment() {
 	a_s = grade(a_s, slope_tint, slope_desat);
 
 	// Base and patch.
-	float wp = height_blend(rh_b.g, rh_p.g, COLOR.g);
+	// (its edge frays: a clean line reads as a stain from above)
+	float fray = (noise2(p * 0.55) - 0.5) * 0.55 + (noise2(p * 2.3) - 0.5) * 0.35;
+	float wp = height_blend(rh_b.g, rh_p.g, clamp(COLOR.g + fray * smoothstep(0.02, 0.3, COLOR.g) * (1.0 - smoothstep(0.7, 0.98, COLOR.g)), 0.0, 1.0));
 	vec3 alb = mix(a_b, a_p, wp);
 	vec3 nrm = mix(n_b, n_p, wp);
 	vec2 rh = mix(rh_b, rh_p, wp);
+
+	// The track: trodden flat, its edge ragged, a stone of the ground here and there.
+	if (path_wide > 0.0) {
+		float ragged = (noise2(p * 0.7) - 0.5) * 1.5 + (noise2(p * 3.1) - 0.5) * 0.5;
+		float wt = 1.0 - smoothstep(path_wide - 0.7, path_wide + 0.9, abs(UV2.x) + ragged);
+		wt *= 0.62 + 0.38 * noise2(p * 0.13 + 5.0);
+		wt = height_blend(rh.g, 0.55, wt * 0.95);
+		vec2 uv_t = UV2 / path_size;
+		vec3 a_t = grade(texture(path_albedo, uv_t).rgb, path_tint, path_desat);
+		vec2 n_t = texture(path_normal, uv_t).xy;
+		alb = mix(alb, a_t, wt);
+		nrm = mix(nrm, vec3(1.0 - n_t.y, 1.0 - n_t.x, 1.0), wt);
+		rh = mix(rh, vec2(0.93, 0.35), wt);
+	}
 
 	// Rock on the slopes and the hills.
 	float steep = smoothstep(slope_start, slope_full, v_wnormal.y);
