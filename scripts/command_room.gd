@@ -18,6 +18,7 @@ signal help_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
+signal overheard(id: String, talk: Dictionary)   # you've walked in on two of them talking (v0.63)
 signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
 signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider (v0.54)
 signal hangar_requested     # the hangar deck's console: your ships (v0.54)
@@ -175,6 +176,8 @@ var _fade: ColorRect               # the ride's dip to black
 var _hunker_spots := {}            # "hub" / "cockpit" -> [where, facing]
 var _bunkers: Array = []           # [{"id", "uid", "rig", "spot", "t"}] the 77th's named clones in the bunk room
 var _bunk_key := ""
+var _roam := CrewWalk.new()        # walks them round the ship (v0.63)
+var _chat := CrewTalk.new()        # and has them talk, to each other and to you
 
 
 func _ready() -> void:
@@ -367,6 +370,10 @@ func _build_room() -> void:
 		if not annexes.any(func(a: Node3D) -> bool: return a.is_ancestor_of(l)):
 			(l as Light3D).light_cull_mask &= ~(1 << (RoomDressing.ANNEX_LAYER - 1))
 	_build_bunkers()
+	add_child(_roam)
+	_roam.setup(self)
+	add_child(_chat)
+	_chat.setup(self, _roam)
 	_walk_obstacles()
 	_walk.pos = _dressing.spawn
 	_walk.yaw = _dressing.spawn_yaw
@@ -558,9 +565,16 @@ func _process(delta: float) -> void:
 		_toast.modulate.a = clamp(_toast_time, 0.0, 1.0)
 	if _ui_busy():
 		_busy_frame = Engine.get_process_frames()
+	elif Engine.get_process_frames() - _busy_frame > 20:
+		_roam.release()   # (whoever you were talking to goes on his way)
+	_roam.tick(delta)
+	_chat.tick(delta)
 	if walking or _moving_view:
 		_walk_process(delta)
 		return
+	# At the holotable the clones still come and go through the doors.
+	_side_door(delta)
+	_show_rooms(false)
 	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _intro_playing or get_viewport().gui_get_focus_owner() is LineEdit or (_orders and _orders.visible):
@@ -880,7 +894,9 @@ func _refresh_crew() -> void:
 	_refresh_medbay()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
-		(_crew[id] as Node3D).visible = not Game.cast_dead(id) and not Envoy.away(String(id))
+		var here: bool = not Game.cast_dead(id) and not Envoy.away(String(id))
+		if not here or not _roam.has(String(id)):
+			(_crew[id] as Node3D).visible = here
 	_apply_moods()
 	_refresh_hc()
 
@@ -902,7 +918,7 @@ func _refresh_medbay() -> void:
 	var gone := Game.cast_dead("pike")
 	var sully: TrooperRig = _crew["sully"]
 	var want: Array = MARKER_QUIET if gone else MARKER_CHATTY
-	if sully.anim_cycle != want:
+	if sully.anim_cycle != want and not _roam.is_out("sully"):
 		sully.play_cycle(want, 0.8)
 	var t := _medbay_medic() if gone else {}
 	var uid := int(t.get("uid", -1))
@@ -972,6 +988,8 @@ func _apply_moods() -> void:
 	for e in rigs:
 		var id: String = e[0]
 		var rig: TrooperRig = e[1]
+		if _roam.has(id):
+			continue   # (CrewWalk stands him the way he feels)
 		if String(rig.get_meta("mood", "")) == "":
 			_base_moves[id] = [rig.anim, rig.anim_cycle.duplicate(true)]
 		var want := _mood_clip(id)
@@ -1287,14 +1305,17 @@ func _side_door(delta: float) -> void:
 		if sd.is_empty():
 			continue
 		var at: Vector3 = sd.at
-		var near := Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on
+		var near := (Vector2(_walk.pos.x - at.x, _walk.pos.z - at.z).length() < 2.3 and walking and _deck == on) or _roam.at_door(at)
 		var was := float(sd.get("k", 0.0))
 		var now := move_toward(was, 1.0 if near else 0.0, delta / 0.6)
 		sd.k = now
 		if key == "side_door":
 			_door_open = now
 		if (was == 0.0 and now > 0.0) or (was == 1.0 and now < 1.0):
-			Sfx.play("door", -14.0, 0.08)
+			# (a clone going through one across the room is quieter)
+			var far := _camera.global_position.distance_to(at) if _camera != null else 0.0
+			if far < 14.0:
+				Sfx.play("door", -14.0 - maxf(0.0, far - 2.5) * 1.6, 0.08)
 		var k := now * now * (3.0 - 2.0 * now)
 		(sd.leaf as Node3D).position.x = lerpf(float(sd.closed), float(sd.open), k)
 
@@ -1571,7 +1592,7 @@ func _build_bunkers() -> void:
 	# and portraits show it.
 	Cast.bare.clear()
 	for sp in spots:
-		if bool(sp.get("bare", false)):
+		if bool(sp.get("bare", false)) and not _roam.is_out(String(sp.who)):
 			Cast.bare[String(sp.who)] = true
 	var here := []   # [id, his trooper or {}, spot]
 	for sp in spots:
@@ -1585,7 +1606,7 @@ func _build_bunkers() -> void:
 			if t.is_empty():
 				continue   # not here yet, or fallen
 		here.append([id, t, sp])
-	var key := ",".join(here.map(func(e): return "%s:%d:%s:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0]), String(e[2].get("room", ""))]))
+	var key := ",".join(here.map(func(e): return "%s:%d:%s:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0], true), String(e[2].get("room", ""))]))
 	if key == _bunk_key:
 		return
 	_bunk_key = key
@@ -1616,7 +1637,39 @@ func _build_bunkers() -> void:
 						hm.position = h[1]
 						hm.rotation.y = float(h[2])
 						_annex_layer.call_deferred(hm)
-		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm})
+		var off_out: bool = bool(sp.get("bare", false)) and _roam.is_out(id)
+		if hm != null:
+			hm.visible = not off_out
+		_bunkers.append({"id": id, "uid": int(e[1].get("uid", -1)), "rig": rig, "spot": sp, "t": e[1], "helmet": hm, "out": off_out})
+
+
+## Does he have his helmet off at his post in the locker room?
+func bare_headed(id: String) -> bool:
+	return bool((_bunker(id).get("spot", {}) as Dictionary).get("bare", false))
+
+
+## A locker room clone puts his helmet on to go out, and off again when he's
+## back (v0.63). The one on the bench is gone while he wears it.
+func helmet_on(id: String, yes: bool) -> void:
+	var b := _bunker(id)
+	if b.is_empty() or not bare_headed(id) or bool(b.get("out", false)) == yes:
+		return
+	b.out = yes
+	if yes:
+		Cast.bare.erase(id)
+	else:
+		Cast.bare[id] = true
+	var old: TrooperRig = b.rig
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), false)
+	rig.copy_setup(old)
+	rig.transform = old.transform
+	rig.visible = old.visible
+	add_child(rig)
+	_annex_layer(rig)
+	b.rig = rig
+	old.queue_free()
+	if b.get("helmet") != null and is_instance_valid(b.helmet):
+		(b.helmet as Node3D).visible = not yes
 
 
 ## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
@@ -1648,7 +1701,7 @@ func _show_rooms(on_foot: bool) -> void:
 	var in_hall := hub and out3 > RoomDressing.RADIUS and not in_med
 	var in_mess := hub and p.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS
 	var ajar := func(info: Dictionary, key: String) -> bool:
-		return on_foot and float((info.get(key, {}) as Dictionary).get("k", 0.0)) > 0.0
+		return float((info.get(key, {}) as Dictionary).get("k", 0.0)) > 0.0
 	var side: bool = ajar.call(_dressing, "side_door")
 	var med: bool = ajar.call(_dressing, "med_door")
 	var hangar: Dictionary = _decks.get("hangar", {})
@@ -1661,7 +1714,7 @@ func _show_rooms(on_foot: bool) -> void:
 	if _cook != null:
 		_cook.visible = (_dressing.mess as Node3D).visible and not lift_locked()
 	for b in _bunkers:
-		if String(b.spot.get("room", "")) == "reactor":
+		if String(b.spot.get("room", "")) == "reactor" and not _roam.has(String(b.id)):
 			(b.rig as Node3D).visible = (hangar.reactor as Node3D).visible
 
 
@@ -1882,9 +1935,23 @@ func _interact() -> void:
 				# A real talk with the bunk room's clones too (v0.53, Casper).
 				var b := _bunker(_look_at.substr(5))
 				if not b.is_empty():
-					cast_talk_requested.emit(String(b.id))
+					_talk_to(String(b.id))
 			else:
-				cast_talk_requested.emit(_look_at)
+				_talk_to(_look_at)
+
+
+## He stops what he's doing and turns to you. In the middle of a chat, it's
+## the chat you've walked in on (v0.63).
+func _talk_to(id: String) -> void:
+	_roam.hold(id)
+	var said := _chat.cut_in(id)
+	if said.is_empty():
+		_chat.quiet()
+		cast_talk_requested.emit(id)
+	else:
+		for who in CrewTalk.speakers({"say": said.nodes.start.say}):
+			_roam.hold(who)
+		overheard.emit(id, said)
 
 
 ## The deck console in the hangar: the view stands back and the panes open.
@@ -1987,6 +2054,8 @@ func _walk_look() -> void:
 				best = tc
 				_look_at = String(id)
 	for b in _bunkers:
+		if not (b.rig as Node3D).visible:
+			continue
 		var tb := HubWalk.ray_cylinder(o, d, (b.rig as Node3D).global_position, 0.34, _bunker_height(b))
 		if tb >= 0.0 and tb < best:
 			best = tb
@@ -2014,10 +2083,6 @@ func _gunship_at() -> Vector3:
 	return (_decks.hangar.root as Node3D).position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
 
 
-func _bunker_height(b: Dictionary) -> float:
-	return 1.35 if String(b.spot.anim).begins_with("sitting") else 1.85
-
-
 ## The tags floating in the room: what you're looking at with its keys, and
 ## whatever in this room (or behind its doors) wants you, in amber.
 func _make_tags() -> Array:
@@ -2043,7 +2108,7 @@ func _make_tags() -> Array:
 		if not rig.visible or _room_at(rig.global_position) != here:
 			continue
 		var hot := _look_at == String(id)
-		if not hot and not by_who.has(id):
+		if not hot and (not by_who.has(id) or _chat.speaking(String(id))):
 			continue
 		out.append(_crew_tag(String(id), rig.global_position + Vector3(0, _crew_height(String(id)) + 0.08, 0), hot, by_who.get(id, {})))
 	if _look_at.begins_with("bunk:"):
@@ -2127,14 +2192,28 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 		var desk := _desk_of(id)
 		if desk != "":
 			tag.keys.append(["F", desk])
+	if _chat.speaking(id):
+		# (his words are over his head: the tag goes on his chest)
+		tag.at = at - Vector3(0, 1.0, 0)
+		tag.lift = 0.0
+		tag.title = ""
+		tag.sub = ""
 	return tag
 
 
 ## How tall a hub clone stands (Marker sits on his crate).
 func _crew_height(id: String) -> float:
+	var sits := _roam.sitting(id)
+	if sits >= 0:
+		return 1.35 if sits == 1 else 1.85
 	if id == "hunker" and bool((_crew[id] as Node3D).get_meta("seated", false)):
 		return 1.35
 	return 1.35 if id == "sully" else 1.85
+
+
+func _bunker_height(b: Dictionary) -> float:
+	var sits := _roam.sitting(String(b.id))
+	return 1.35 if sits == 1 or (sits < 0 and String(b.spot.anim).begins_with("sitting")) else 1.85
 
 
 func _update_walk_ui(delta: float) -> void:

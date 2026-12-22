@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.63 (Dec 22): The clones walk the ship, and you overhear them
+Casper: "I want it so the clones are NPC's and walk around by themselves to different rooms to do different things, some stay in certain areas, you can overhear conversation".
+- **They go about their day.** The crew walk from room to room by themselves: to the window, the consoles, a bunk, the locker room bench, the card table, a seat in the mess. Cider keeps to the medbay and Marker trails after him, Uro does his rounds, Vale leaves his console for a minute at most, Bell stays in the hangar and Plasma with his reactor. Chime keeps the holotable and Hunker the cockpit. They open doors, keep right, step round each other and round you, and Crowe, Finch and Looker put their helmets on to go out.
+- **Every man has his own walk** (sixteen new ones) and his own pace and ways of standing about, so no two move alike. The hurt ones limp.
+- **They move like people.** Casper: "They still walk really stiff, swing their arms a ton, and move away from the table and stuff like that really awkwardly". The arms swing half as much, the weight goes from foot to foot, and boots stay where they are put. A man looks where he's going, turns round with real steps and sets off on the free foot, and he leans forward to get up off a bench.
+- **You can overhear them.** Two clones near each other get talking, in a small dialogue box over the head of whoever speaks, with the typewriter, its pauses and their hums. They look at each other and use their hands. 21 chats so far; the ones about names you haven't learned yet wait.
+- **Walk in on a chat and it's about that:** one is caught out, the other covers for him, you answer, and when you leave they pick it up again ("Anyway...").
+- **They greet you as you pass** ("Commander." "Oh! Sir!"), each in his own way, and not every time.
+- The clone with the bored idle no longer sinks into the floor.
+- For other code: `scripts/crew/`: `CrewLife` (who goes where and how he walks), `CrewWalk` (moves them; `hold(id)` stops one, `is_out(id)`), `CrewPaths` (ways round a deck, off its solids), `CrewBody` (feet that stay on the floor, looking, leaning; goes on any `TrooperRig`), `CrewTalk` + `CrewChats` (the chats), `OverheadBox`. `tools/bake_walks.gd` makes the walks. A room's `info.stops` are places they can go, and a room's doors open for them.
+- Checked by test: an hour and a half of the hub at speed (nobody stuck, in a wall or inside somebody else), every chat with every answer, greetings, everyone can still be reached and talked to, every door and the lift, a battle from the hub and back.
+
 ## v0.62 (Dec 22): Battle maps rebuilt, from the ground to the horizon
 Casper: "make EVERYTHING look better!!!!" (the maps were next after the ship).
 - **Real skies.** Ten sky photos instead of a two-colour fade, one for each kind of weather, coloured for the world. The sun stands where the sky shows it, low on the evening worlds so shadows run long. The haze takes the sky's colour, so far things sink into it.

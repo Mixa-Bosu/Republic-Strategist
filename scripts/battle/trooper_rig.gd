@@ -61,7 +61,8 @@ const POSES := {
 ## With an anim_set the rig plays those instead of posing bones in code.
 const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/anims/loco.res",
 	"gest": "res://assets/anims/gest.res", "hurt": "res://assets/anims/hurt.res", "pistol": "res://assets/anims/pistol.res",
-	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "fight": "res://assets/anims/fight.res"}
+	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
+	"fight": "res://assets/anims/fight.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -70,7 +71,8 @@ static var _libs := {}
 ## the clone's by tools/retarget_mixamo.gd. Every clone's player carries
 ## them all under their library names ("gest/nod", "hurt/walk", "pistol/idle",
 ## "act/hard_landing", "melee/react_gut"), beside his own set's clips.
-const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "fight"]
+## ("walk" is each hub clone's own way of walking: tools/bake_walks.gd.)
+const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -295,9 +297,13 @@ func _setup_player() -> void:
 		_next_cycle(0.0)
 	elif anim != "" and _player.has_animation(anim):
 		_player.play(anim)
-	# Start somewhere in the clip, so two rigs never move in step.
+	_anywhere(true)
+
+
+## Start somewhere in the clip, so two rigs never move in step.
+func _anywhere(now := false) -> void:
 	if _player.current_animation != "" and _player.current_animation_length > 0.1:
-		_player.seek(randf() * _player.current_animation_length, true)
+		_player.seek(randf() * _player.current_animation_length, now)
 
 
 ## Hold him at the first moment of his clip (for photographs).
@@ -336,13 +342,35 @@ func copy_setup(from: TrooperRig) -> void:
 	hand_dirs = from.hand_dirs.duplicate()
 
 
-## Switch the hub clip (crossfaded).
-func play_anim(clip: String, blend := 0.5) -> void:
+func skeleton() -> Skeleton3D:
+	return _sk
+
+
+## Switch the hub clip (crossfaded), `at` so far through it (0 to 1; by
+## itself somewhere in it, so no two clones move in step).
+func play_anim(clip: String, blend := 0.5, at := -1.0) -> void:
 	anim = clip
 	anim_cycle = []
 	_gesture_left = 0.0
 	if _player != null and _player.has_animation(clip):
 		_player.play(clip, blend)
+		if at < 0.0:
+			_anywhere()
+		else:
+			_player.seek(at * _player.current_animation_length)
+
+
+## How far through his clip he is, 0 to 1.
+func clip_phase() -> float:
+	if _player == null or _player.current_animation == "":
+		return 0.0
+	return _player.current_animation_position / maxf(_player.current_animation_length, 0.01)
+
+
+## How fast his clips run (a walk goes as fast as his feet do).
+func clip_speed(k: float) -> void:
+	if _player != null:
+		_player.speed_scale = k
 
 
 ## Switch to a cycle of clips ([[clip, min secs, max secs], ...]), crossfaded.
@@ -353,6 +381,13 @@ func play_cycle(cycle: Array, blend := 0.6) -> void:
 		_next_cycle(blend)
 
 
+## Straight to the first clip of his cycle.
+func play_first(blend := 0.4) -> void:
+	if _player != null and not anim_cycle.is_empty():
+		_cycle_i = 0
+		_next_cycle(blend)
+
+
 func _next_cycle(blend: float) -> void:
 	var e: Array = anim_cycle[_cycle_i % anim_cycle.size()]
 	_cycle_i += 1
@@ -360,6 +395,7 @@ func _next_cycle(blend: float) -> void:
 	_cycle_clip = String(e[0])
 	if _gesture_left <= 0.0 and _player.has_animation(_cycle_clip):
 		_player.play(_cycle_clip, blend)
+		_anywhere()
 
 
 ## A one-off clip (v0.53), then back to whatever he was doing: a nod as he
@@ -429,7 +465,7 @@ func _loco_clip() -> String:
 ## Does the clip he is playing leave his rifle in one hand?
 func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
-	return armed and not sidearm and (c.begins_with("gest/") or c.begins_with("hurt/") or c.begins_with("melee/") or c.begins_with("act/") or c == "fight/throw")
+	return armed and not sidearm and (c.begins_with("gest/") or c.begins_with("hurt/") or c.begins_with("melee/") or c.begins_with("act/") or c.begins_with("walk/") or c == "fight/throw")
 
 
 func _run_player(delta: float) -> void:
@@ -447,6 +483,7 @@ func _run_player(delta: float) -> void:
 			var back := _cycle_clip if not anim_cycle.is_empty() else anim
 			if _player.has_animation(back):
 				_player.play(back, 0.45)
+				_anywhere()
 	if anim_set == "loco":
 		if _dying:
 			return
@@ -888,6 +925,31 @@ func _palm_local(s: String) -> Vector3:
 				break
 	_palm_at[s] = at
 	return at
+
+
+## Something held on the flat of his hand (a datapad, a cup): it goes where the
+## hand goes. The thing's own z runs along his fingers and its y out of his
+## palm; `lift` is how far it sits off the palm.
+func hand_prop(thing: Node3D, s := "l", lift := 0.014) -> Node3D:
+	if _sk == null or not _bone.has(s + "_hand"):
+		thing.free()
+		return null
+	_find_fingers()
+	var hold := BoneAttachment3D.new()
+	_sk.add_child(hold)
+	hold.bone_name = _sk.get_bone_name(_bone[s + "_hand"])
+	var low: int = _fingers.get(s + "_pinky", -1)
+	var frame := Basis.IDENTITY
+	if _fingers.has(s + "_mid1") and _fingers.has(s + "_index") and low != -1:
+		var k := (_sk.get_bone_rest(_fingers[s + "_index"]).origin - _sk.get_bone_rest(low).origin).normalized()
+		var to_mid := _sk.get_bone_rest(_fingers[s + "_mid1"]).origin
+		var f := (to_mid - k * to_mid.dot(k)).normalized()
+		var n := f.cross(k) * (-1.0 if s == "r" else 1.0)
+		frame = Basis(n.cross(f), n, f)
+	var big := _sk.global_transform.basis.get_scale().x if _sk.is_inside_tree() else 1.0
+	hold.add_child(thing)
+	thing.transform = Transform3D(frame.scaled_local(Vector3.ONE / big), _palm_local(s) + frame.y * lift / big)
+	return thing
 
 
 ## The middle of the palm's skin among the vertices skinned to a hand bone,

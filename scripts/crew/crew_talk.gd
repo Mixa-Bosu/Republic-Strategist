@@ -1,0 +1,462 @@
+class_name CrewTalk
+extends Node3D
+## What you overhear as you walk the ship (v0.63): the clones' chats, a line
+## at a time in a box over whoever's speaking (OverheadBox), a word to you as
+## you pass, and what they say when you walk in on one. CrewChats has the
+## words, CrewWalk the men.
+##
+## A chat starts when the men it needs are together and you're near enough to
+## hear it. If none can, two or three of them are sent to meet somewhere near
+## you. None comes round again until you've heard all the others.
+
+const EARSHOT := 7.5          # a chat waits for you to be this near
+const GONE := 15.0            # and gives up when you're this far off
+const TOGETHER := 6.5         # metres between men who are talking
+const BETWEEN := Vector2(9.0, 24.0)       # quiet seconds after a chat
+const MEET_WAIT := 45.0       # seconds they have to get there
+const GREET_AT := 2.6         # metres you pass him at
+const GREET_AGAIN := 210.0    # seconds till the same man greets you again
+const GREET_GAP := 5.0        # and till anybody else does
+const SAME_MOVE := 20.0       # nobody makes a gesture somebody made this lately
+
+var room: Node3D
+var crew: CrewWalk
+var chat := {}                 # the one going on, or {}
+var line_i := 0
+var silent := false            # (tests: no chats start by themselves)
+var _box: OverheadBox          # the chat's
+var _hi: OverheadBox           # a greeting's
+var _gap := 0.0
+var _wait := 6.0
+var _meet := {}                # {chat, left} while they're on their way to it
+var _greeted := {}             # id -> when
+var _greet_wait := 3.0
+var _moves := {}               # gesture -> when somebody last made it
+var _clock := 0.0
+var _heard := 0                # lines of this chat you were near enough to read
+var _cut := {}                 # the chat you walked in on
+var _tick := 0.0
+
+
+func setup(r: Node3D, c: CrewWalk) -> void:
+	room = r
+	crew = c
+	_box = OverheadBox.new()
+	_hi = OverheadBox.new()
+	add_child(_box)
+	add_child(_hi)
+
+
+func tick(delta: float) -> void:
+	_clock += delta
+	if not crew.on or not room.walking or room._lifting:
+		if not _box.over or not _hi.over or not chat.is_empty():
+			quiet()
+		return
+	if room._ui_busy():
+		_box.visible = false
+		_hi.visible = false
+		return   # (you're talking to one of them)
+	if not _cut.is_empty():
+		_pick_up()
+	var eye: Vector3 = room._camera.global_position
+	var here := CrewLife.room_at(room._walk.pos)
+	for b: OverheadBox in [_box, _hi]:
+		if not b.over and b.rig != null and is_instance_valid(b.rig):
+			b.tick(delta, eye, CrewLife.room_at(b.rig.global_position) == here)
+	_greet(delta, here)
+	if chat.is_empty():
+		_wait -= delta
+		_tick -= delta
+		if _tick <= 0.0 and not silent:
+			_tick = 0.5
+			_look_for_one(here)
+	else:
+		_go_on(delta)
+
+
+## Nobody says anything more.
+func quiet() -> void:
+	_box.hush()
+	_hi.hush()
+	_end()
+
+
+# ---------------------------------------------------------------- a chat
+
+func _look_for_one(here: String) -> void:
+	if not _meet.is_empty():
+		_meet.left -= 0.5
+		if _can_start(_meet.chat):
+			if _ear(_meet.chat):
+				start(_meet.chat)
+			elif float(_meet.left) < -40.0:
+				_call_off()
+		elif float(_meet.left) <= 0.0:
+			_call_off()
+		return
+	if _wait > 0.0:
+		return
+	var fresh := _fresh()
+	fresh.shuffle()
+	for c in fresh:
+		if _can_start(c) and _ear(c):
+			start(c)
+			return
+	# Nobody's together: some of them meet, near you if they can.
+	var best := {}
+	for c in fresh:
+		var near: bool = c.room == here or (c.room == "any" and here in ["war", "mess", "med"])
+		if not c.get("walk", false) and (best.is_empty() or near) and _can_meet(c, here):
+			best = c
+			if near:
+				break
+	if best.is_empty() or not _send(best, here):
+		_wait = 4.0
+
+
+## Chats that fit how things are, the ones you haven't heard (as often) first.
+func _fresh() -> Array:
+	var mood := "mourn" if Game.mourning() != "" else ""
+	var fit := CrewChats.CHATS.filter(func(c): return String(c.get("when", "")) == mood and _names_known(c))
+	if fit.is_empty():
+		return []
+	var heard: Dictionary = Game.story.get("overheard", {})
+	var least := 1000000
+	for c in fit:
+		if speakers(c).all(func(id): return _here(id)):
+			least = mini(least, int(heard.get(c.id, 0)))
+	return fit.filter(func(c): return int(heard.get(c.id, 0)) <= least)
+
+
+static func speakers(c: Dictionary) -> Array:
+	var out := []
+	for l in c.say:
+		var id: String = String(l).get_slice("|", 0)
+		if not id in out:
+			out.append(id)
+	return out
+
+
+func _here(id: String) -> bool:
+	return room.crew_rig(id) != null and not Game.cast_dead(id) and not Envoy.away(id) and not Game.cast_wounded(id)
+
+
+## Nobody says a name before you know it (Casper's rule since v0.53).
+static func _names_known(c: Dictionary) -> bool:
+	for who in Cast.CAST.keys() + Cast.BUNK.keys():
+		if Cast.known(who):
+			continue
+		var full := String(Cast.info(who).name)
+		var called := full.get_slice(" ", full.get_slice_count(" ") - 1)
+		for l in c.say + c.get("cut", []):
+			if String(l).contains(called):
+				return false
+	return true
+
+
+func _can_start(c: Dictionary) -> bool:
+	var at := []
+	for id in speakers(c):
+		var rig: TrooperRig = room.crew_rig(id)
+		if rig == null or not _here(id) or not rig.visible:
+			return false
+		var m: CrewWalk.Man = crew.men.get(id)
+		if m != null:
+			if m.held:
+				return false
+			if c.get("walk", false) != (m.doing == CrewWalk.WALK):
+				return false
+			if m.doing in [CrewWalk.RISE, CrewWalk.SETTLE]:
+				return false
+		elif c.get("walk", false):
+			return false
+		if c.room != "any" and CrewLife.room_at(rig.position) != c.room:
+			return false
+		at.append(rig.position)
+	for p in at:
+		if (p as Vector3).distance_to(at[0]) > (3.2 if c.get("walk", false) else TOGETHER):
+			return false
+	return true
+
+
+## Near enough to them to hear, and in the same room or just outside it.
+func _ear(c: Dictionary) -> bool:
+	var rig: TrooperRig = room.crew_rig(speakers(c)[0])
+	return rig != null and rig.position.distance_to(room._walk.pos) < EARSHOT
+
+
+func _movable(id: String) -> bool:
+	var m: CrewWalk.Man = crew.men.get(id)
+	return m != null and m.rig != null and m.deck == "hub" and m.doing == CrewWalk.STAY and not m.held and not m.busy and not crew._news.get(id, false)
+
+
+func _can_meet(c: Dictionary, here: String) -> bool:
+	var where: String = here if c.room == "any" else c.room
+	for id in speakers(c):
+		if not _here(id):
+			return false
+		var rig: TrooperRig = room.crew_rig(id)
+		if CrewLife.room_at(rig.position) != where and not _movable(id):
+			return false
+	return true
+
+
+## Off they go, to places near each other.
+func _send(c: Dictionary, here: String) -> bool:
+	var where: String = here if c.room == "any" else c.room
+	var ids := speakers(c)
+	# Round whoever can't leave (Chime at his table), or else the first there.
+	ids.sort_custom(func(a, b): return int(_movable(a)) * 2 + int(CrewLife.room_at(room.crew_rig(a).position) != where) \
+		< int(_movable(b)) * 2 + int(CrewLife.room_at(room.crew_rig(b).position) != where))
+	var lead: TrooperRig = room.crew_rig(ids[0])
+	var middle := lead.position
+	if CrewLife.room_at(middle) != where:
+		var to := crew.free_near(crew.men[ids[0]], where, room._walk.pos, 2.0)
+		if to.is_empty() or not crew.go(crew.men[ids[0]], to):
+			return false
+		middle = to.at
+	for i in range(1, ids.size()):
+		var rig: TrooperRig = room.crew_rig(ids[i])
+		if CrewLife.room_at(rig.position) == where and rig.position.distance_to(middle) < 4.0:
+			continue
+		if not _movable(ids[i]):
+			if rig.position.distance_to(middle) < TOGETHER:
+				continue
+			return false
+		var to := crew.free_near(crew.men[ids[i]], where, middle, 0.8)
+		if to.is_empty() or (to.at as Vector3).distance_to(middle) > TOGETHER - 0.5 or not crew.go(crew.men[ids[i]], to):
+			return false
+	for id in ids:
+		if crew.men.has(id):
+			(crew.men[id] as CrewWalk.Man).busy = true
+	_meet = {"chat": c, "left": MEET_WAIT}
+	return true
+
+
+func _call_off() -> void:
+	for id in speakers(_meet.chat):
+		if crew.men.has(id):
+			(crew.men[id] as CrewWalk.Man).busy = false
+	_meet = {}
+	_wait = 3.0
+
+
+func start(c: Dictionary, from := 0) -> void:
+	_meet = {}
+	chat = c
+	line_i = from
+	_heard = 0
+	for id in speakers(c):
+		if crew.men.has(id):
+			(crew.men[id] as CrewWalk.Man).busy = true
+	_gap = randf_range(0.4, 1.2)
+	_box.hush()
+
+
+func _go_on(delta: float) -> void:
+	var far := INF
+	for id in speakers(chat):
+		var rig: TrooperRig = room.crew_rig(id)
+		if rig == null or not _here(id):
+			_end()
+			return
+		far = minf(far, rig.position.distance_to(room._walk.pos))
+	if far > GONE:
+		_box.hush()
+		_end()
+		return
+	if not _box.over:
+		return
+	if not _hi.over and _hi.rig in speakers(chat).map(func(id): return room.crew_rig(id)):
+		return   # (one of them is saying hello to you)
+	_gap -= delta
+	if _gap > 0.0:
+		return
+	if line_i >= chat.say.size():
+		_end()
+		return
+	if far < OverheadBox.NEAR:
+		_heard += 1
+	var l := String(chat.say[line_i])
+	line_i += 1
+	_say(_box, l.get_slice("|", 0), l.get_slice("|", 1), speakers(chat))
+	_gap = randf_range(0.1, 0.5)
+
+
+## The chat's over: they stay a while, then go their own ways.
+func _end() -> void:
+	if not chat.is_empty():
+		if _heard * 2 >= chat.say.size():
+			mark_heard(chat.id)
+		for id in speakers(chat):
+			var m: CrewWalk.Man = crew.men.get(id)
+			if m != null:
+				m.busy = false
+				m.look = Vector3.INF
+				m.left = maxf(m.left, randf_range(6.0, 30.0))
+				crew.sit_quiet(m)
+	elif not _meet.is_empty():
+		_call_off()
+	chat = {}
+	_wait = randf_range(BETWEEN.x, BETWEEN.y)
+
+
+func mark_heard(id: String) -> void:
+	if not Game.story.has("overheard"):
+		Game.story.overheard = {}
+	Game.story.overheard[id] = int(Game.story.overheard.get(id, 0)) + 1
+
+
+## One of them speaks: the box, his hum, his hands; the others look at him.
+func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
+	var rig: TrooperRig = room.crew_rig(id)
+	var m: CrewWalk.Man = crew.men.get(id)
+	var low: bool = crew.sitting(id) == 1 or (m == null and room._crew.has(id) and room._crew_height(id) < 1.5)
+	box.say(rig, id, text, 1.42 if low else (1.74 if rig.pose == "lean" else 1.86))
+	var next := ""
+	for o in all:
+		var om: CrewWalk.Man = crew.men.get(o)
+		if o != id:
+			if next == "":
+				next = o
+			if om != null:
+				om.look = rig.position
+			if om != null and crew.sitting(o) == 1:
+				crew.sit_quiet(om)
+	if m != null:
+		if next != "":
+			m.look = room.crew_rig(next).position
+		if low:
+			crew.sit_talking(m)
+	if (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
+		var g := _move_for(text)
+		if g != "":
+			rig.gesture(g, 0.35)
+
+
+## Hands for the words, never the move somebody made a moment ago.
+func _move_for(text: String) -> String:
+	var g := GesturePick.for_line(text)
+	if g == "" or _clock - float(_moves.get(g, -100.0)) < SAME_MOVE:
+		var other := ["gest/hands_forward", "gest/happy_hand", "gest/happy_hand2", "gest/dismissing", "gest/thoughtful_shake", "gest/look_away", "gest/sarcastic_nod", "gest/cocky"]
+		other = other.filter(func(o): return _clock - float(_moves.get(o, -100.0)) >= SAME_MOVE)
+		g = other.pick_random() if not other.is_empty() and (g != "" or randf() < 0.4) else ""
+	if g != "":
+		_moves[g] = _clock
+	return g
+
+
+# ---------------------------------------------------------------- you walk past
+
+func _greet(delta: float, here: String) -> void:
+	_greet_wait -= delta
+	if _greet_wait > 0.0 or not _hi.over:
+		return
+	var you: Vector3 = room._walk.pos
+	var moving: bool = Vector2(room._walk.vel.x, room._walk.vel.z).length() > 0.5
+	var who := ""
+	var near := GREET_AT
+	for id in CrewChats.GREET:
+		var rig: TrooperRig = room.crew_rig(id)
+		if rig == null or not rig.visible or not _here_even_hurt(id) or Greetings.pending(id):
+			continue
+		var to := rig.position - you
+		var d := Vector2(to.x, to.z).length()
+		if absf(to.y) > 2.0 or d >= near or d < 0.3 or CrewLife.room_at(rig.position) != here:
+			continue
+		var m: CrewWalk.Man = crew.men.get(id)
+		if not moving and (m == null or m.doing != CrewWalk.WALK):
+			continue
+		if to.normalized().dot(room._walk.forward()) < 0.35:
+			continue   # (you wouldn't see it)
+		if _clock - float(_greeted.get(id, -1000.0)) < GREET_AGAIN:
+			continue
+		near = d
+		who = id
+	if who == "":
+		return
+	var talking: bool = not chat.is_empty() and who in speakers(chat)
+	if talking and not _box.over:
+		return   # (he lets the other one finish)
+	_greeted[who] = _clock
+	_greet_wait = GREET_GAP
+	var m: CrewWalk.Man = crew.men.get(who)
+	_say(_hi, who, CrewChats.NOD.pick_random() if talking else hello(who), [])
+	if m != null and m.doing == CrewWalk.STAY and not talking:
+		m.look = you
+		var t := get_tree().create_timer(3.5)
+		t.timeout.connect(func():
+			if m.look == you:
+				m.look = Vector3.INF)
+
+
+func _here_even_hurt(id: String) -> bool:
+	return not Game.cast_dead(id) and not Envoy.away(id)
+
+
+## His hello today: by how he is, then by how well he knows you.
+func hello(id: String) -> String:
+	if Game.cast_wounded(id):
+		return CrewChats.GREET_HURT.pick_random()
+	if Game.mourning() != "":
+		return CrewChats.GREET_SAD.pick_random()
+	var by: Array = CrewChats.GREET[id]
+	var r := Game.rel(id)
+	var lines: Array = by[0 if r < 15 else (1 if r < 50 else 2)]
+	return lines.pick_random()
+
+
+## Is there a box over his head (so his tag keeps out of its way)?
+func speaking(id: String) -> bool:
+	var rig: TrooperRig = room.crew_rig(id)
+	return rig != null and ((_box.visible and _box.rig == rig) or (_hi.visible and _hi.rig == rig))
+
+
+# ---------------------------------------------------------------- you walk in on one
+
+## The talk that opens if you press E on `id` now: {} unless he's in the
+## middle of a chat. {title, nodes} as DialoguePanel plays them.
+func cut_in(id: String) -> Dictionary:
+	if chat.is_empty() or not id in speakers(chat) or not chat.has("cut") or line_i == 0:
+		return {}
+	if Game.has_new_talk(id):
+		return {}   # (what he has to tell you comes first)
+	var c := chat
+	var seen: Dictionary = Game.story.get("cut_in", {})
+	_cut = {"chat": c, "from": line_i}
+	_box.hush()
+	_hi.hush()
+	mark_heard(c.id)
+	chat = {}
+	var asks := [["\"Something else...\"", "!talk>", 0]]
+	if seen.has(c.id):
+		return {"id": "chat", "title": "Overheard", "nodes": {"start": {"say": [c.again], "opts": [["\"Carry on.\"", "", 0]] + asks}}}
+	if not Game.story.has("cut_in"):
+		Game.story.cut_in = {}
+	Game.story.cut_in[c.id] = true
+	var nodes := {"start": {"say": c.cut, "opts": []}}
+	var i := 0
+	for y in c.you:
+		nodes.start.opts.append([y[0], "you%d" % i, y[2]])
+		nodes["you%d" % i] = {"say": y[1], "opts": [["\"Carry on.\"", "", 0]] + asks}
+		i += 1
+	nodes.start.opts.append(asks[0])
+	return {"id": "chat", "title": "Overheard", "nodes": nodes}
+
+
+## You've left them to it: "Anyway...", and the rest of what they were saying.
+func _pick_up() -> void:
+	var c: Dictionary = _cut.chat
+	var from := int(_cut.from)
+	_cut = {}
+	var here := speakers(c).all(func(id): return room.crew_rig(id) != null and _here(id))
+	if not here or from >= c.say.size():
+		chat = c
+		_heard = 0
+		_end()
+		return
+	start(c, from)
+	var next := String(c.say[from]).get_slice("|", 0)
+	_gap = 0.6
+	_say(_box, next, CrewChats.ANYWAY.pick_random(), speakers(c))

@@ -1,0 +1,1014 @@
+class_name CrewWalk
+extends Node
+## Walks the hub's clones round the ship by themselves (v0.63, Casper: "the
+## clones are NPC's and walk around by themselves to different rooms to do
+## different things, some stay in certain areas"). CrewLife says who goes
+## where and how he walks, CrewPaths finds the way; this moves them, a step a
+## frame: he gets up, turns to where he's off to, walks, steps aside for you
+## and for each other, turns to face what he came for and stands about in his
+## own way. CrewBody keeps his boots on the deck through all of it.
+##
+## The command room still makes the clones (its _crew and _bunkers) and puts
+## each at his post. That's where he lives: he waits there when he has
+## something to tell you, and until he first sets off nothing about him
+## changes. Turned off (aboard the Bastion, or in the opening) everyone
+## stays at his post.
+
+enum {STAY, RISE, TURN, WALK, SETTLE}
+
+const RISE_TIME := 1.15       # getting up off a bench
+const SETTLE_TIME := 1.1      # and down onto one
+const SPIN := 2.5             # rad/s he turns at on the spot, at most
+const VEER := 3.0             # and as he walks
+const PUSH := 1.5             # m/s2 he gets going with
+const BRAKE := 1.0            # and slows with, coming up to where he stops
+const ASIDE := 0.42           # how far he steps out of somebody's way
+const PATIENCE := 1.8         # seconds behind something before he tries another way
+const AWAY := 25000           # ms gone from the ship: they've all moved on when you're back
+const CONSOLE := "walk/console"
+const LIT := {"war": 1, "hall": 16, "bunk": 16, "lock": 16, "med": 16, "mess": 16, "hangar": 1, "reactor": 32, "cockpit": 1}
+
+
+class Man:
+	var id := ""
+	var life := {}
+	var rig: TrooperRig
+	var post := {}             # his own place, and how he was set up there
+	var place := {}            # where he is, or is on his way to
+	var deck := "hub"
+	var doing := STAY
+	var left := 0.0            # seconds till he moves on
+	var stood := 0.0           # seconds till he stands another way
+	var clip := ""             # what the walker has him playing ("" = as he was at his post)
+	var way := PackedVector2Array()
+	var total := 0.0
+	var gone := 0.0
+	var speed := 0.0
+	var side := 0.0            # metres to the right of his way
+	var drift := 0.0           # and how fast that's changing
+	var yaw := 0.0
+	var spin := 0.0            # rad/s he's turning at
+	var hatted := false        # back at his post with his helmet still on, as you were looking
+	var body: CrewBody
+	var stuck := 0.0
+	var brave := 0.0           # seconds he walks on past the others regardless
+	var steps := 0.0
+	var from := Transform3D.IDENTITY
+	var t := 0.0
+	var held := false          # you're talking to him
+	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
+	var look := Vector3.INF    # something he turns to while he stands
+	var lit := 0
+	var last := Transform3D.IDENTITY   # where he was a frame ago, whatever rig he wore
+	var beat := 0              # his place in Uro's round of the rooms
+	var pad: Node3D
+	var foot: AudioStreamPlayer3D
+
+	func at_post() -> bool:
+		return place == post and doing == STAY
+
+	func pos() -> Vector2:
+		return Vector2(rig.position.x, rig.position.z)
+
+
+var room: Node3D               # the command room
+var men := {}                  # id -> Man
+var places: Array = []
+var on := false
+var ask := true                # (a test may have them roam whatever they'd like to tell you)
+var _plans := {}               # deck -> CrewPaths
+var _last := 0
+var _look := 0.0
+var _news := {}                # id -> true: he has something to tell you
+var _ask := 0
+var _held_at := 0
+
+
+func setup(r: Node3D) -> void:
+	room = r
+	places = CrewLife.places(r._dressing, r._decks)
+	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
+	if r._decks.has("hangar"):
+		var h: Dictionary = r._decks.hangar
+		_plans["hangar"] = CrewPaths.new(h.boxes, h.walls, [])
+
+
+## Are they free to roam? Not aboard the Bastion, nor before the campaign.
+func roaming() -> bool:
+	return Game.phase == "campaign" and not room.lift_locked()
+
+
+func tick(delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	_find_men()
+	if roaming() != on:
+		on = not on
+		if on:
+			# (the room moves Bell and Plasma to their posts below decks first)
+			room._refresh_crew()
+			_find_men()
+			for m: Man in men.values():
+				if m.rig != null:
+					_learn_post(m)
+			scatter()
+		else:
+			for m: Man in men.values():
+				_put(m, m.post)
+	elif on and _last > 0 and now - _last > AWAY:
+		scatter()
+	_last = now
+	if on:
+		_ask_one()
+		_send_somebody(delta)
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		if on:
+			_step(m, delta)
+		_show(m)
+		m.last = m.rig.transform
+
+
+## Who's here, and the rig he wears now (the room swaps a clone's rig when
+## his look changes).
+func _find_men() -> void:
+	for id in CrewLife.MEN:
+		var rig: TrooperRig = room.crew_rig(id)
+		if rig != null and rig.is_queued_for_deletion():
+			rig = null
+		var m: Man = men.get(id)
+		if rig == null or not _aboard(id):
+			if m != null:
+				if rig == null:
+					men.erase(id)
+				else:
+					m.rig = null
+			continue
+		if m == null:
+			m = Man.new()
+			m.id = id
+			m.life = CrewLife.MEN[id]
+			m.left = randf_range(10.0, 120.0)
+			men[id] = m
+		if m.rig == rig:
+			continue
+		var fresh := m.rig == null or m.post.is_empty()
+		m.rig = rig
+		m.lit = 0
+		m.pad = null
+		m.foot = null
+		m.body = CrewBody.on_rig(rig, m.body)
+		if fresh:
+			_learn_post(m)
+		else:
+			_dress(m)
+
+
+## Alive, and not off the ship on an errand.
+func _aboard(id: String) -> bool:
+	return not Game.cast_dead(id) and not Envoy.away(id)
+
+
+func _learn_post(m: Man) -> void:
+	var r := m.rig
+	if r.pose == "console":
+		# Vale's hands on the keys, as a clip: he can get up from it.
+		r.pose = ""
+		r.anim_set = "hub"
+		r.anim = CONSOLE
+	var sits := _is_sitting(r)
+	var ahead := r.transform.basis.z
+	m.deck = "hub" if absf(r.position.y) < 20.0 else ("hangar" if r.position.y < 0.0 else "cockpit")
+	var anim := r.anim
+	var cycle := r.anim_cycle
+	if String(r.get_meta("mood", "")) != "" and room._base_moves.has(m.id):
+		anim = room._base_moves[m.id][0]
+		cycle = room._base_moves[m.id][1]
+	m.post = {"name": "post of " + m.id, "who": m.id, "room": CrewLife.room_at(r.position), "deck": m.deck, "at": r.position,
+		"face": r.position + ahead * 2.0, "kind": "sit" if sits else ("lean" if r.anim == "leaning" else ("console" if r.anim == CONSOLE else "stand")),
+		"anim": anim, "cycle": cycle.duplicate(true), "turn": r.talk_turn}
+	m.place = m.post
+	m.doing = STAY
+	m.clip = ""
+	m.yaw = atan2(ahead.x, ahead.z)
+
+
+static func _is_sitting(r: TrooperRig) -> bool:
+	if r.anim.begins_with("sitting"):
+		return true
+	return r.anim_cycle.any(func(e): return String(e[0]).begins_with("sitting"))
+
+
+# ---------------------------------------------------------------- what he does next
+
+## He has news for you: he goes back to his post and waits there. One man is
+## asked each frame, so nobody's asked more than a few times a second.
+func _ask_one() -> void:
+	var ids := men.keys()
+	if ids.is_empty():
+		return
+	_ask = (_ask + 1) % ids.size()
+	if not ask:
+		_news.clear()
+		return
+	var id: String = ids[_ask]
+	_news[id] = Game.has_new_talk(id) or Game.cast_wounded(id)
+
+
+func _walking() -> int:
+	var n := 0
+	for m: Man in men.values():
+		if m.doing in [RISE, TURN, WALK]:
+			n += 1
+	return n
+
+
+func _send_somebody(delta: float) -> void:
+	for m: Man in men.values():
+		if m.rig == null or m.doing != STAY or m.held or m.busy:
+			continue
+		if _news.get(m.id, false):
+			if m.place != m.post and _walking() < CrewLife.WALKERS + 1:
+				go(m, m.post)
+			continue
+		if m.life.has("follows"):
+			_follow(m)
+			continue
+		m.left -= delta
+		if m.left > 0.0 or _walking() >= CrewLife.WALKERS:
+			continue
+		if m.at_post() and room.bare_headed(m.id) and watched(m) and m.left > -40.0:
+			continue   # (he puts his helmet on when you aren't looking)
+		var to := _next_place(m)
+		if to.is_empty() or not go(m, to):
+			m.left = randf_range(6.0, 15.0)
+
+
+## Marker goes wherever Cider goes, a few steps behind.
+func _follow(m: Man) -> void:
+	var boss: Man = men.get(m.life.follows)
+	if boss == null or boss.rig == null:
+		if m.place != m.post:
+			go(m, m.post)
+		return
+	if boss.doing in [RISE, TURN] or boss.place.room == m.place.room:
+		return
+	if boss.doing == WALK and boss.gone < 0.5:
+		return
+	if boss.place == boss.post or boss.place.room == m.post.room:
+		go(m, m.post)
+		return
+	var near := _free_places(m, boss.place.room)
+	if near.is_empty():
+		return
+	near.sort_custom(func(a, b): return (a.at as Vector3).distance_to(boss.place.at) < (b.at as Vector3).distance_to(boss.place.at))
+	go(m, near[0])
+
+
+func _free_places(m: Man, where: String) -> Array:
+	return places.filter(func(p):
+		return p.room == where and p.deck == m.deck and p != m.place and not _taken(p, m))
+
+
+## Somebody is there, or on his way, or it's where he always sits.
+func _taken(p: Dictionary, by: Man) -> bool:
+	for o: Man in men.values():
+		if o == by or o.rig == null:
+			continue
+		if o.place == p or (o.place.at as Vector3).distance_to(p.at) < 0.75 or (o.post.at as Vector3).distance_to(p.at) < 0.75:
+			return true
+	for id in room._crew:
+		var r: Node3D = room._crew[id]
+		if not men.has(id) and r.visible and r.position.distance_to(p.at) < 0.8:
+			return true
+	return room.walking and Vector2(p.at.x - room._walk.pos.x, p.at.z - room._walk.pos.z).length() < 0.9 and room._deck == p.deck
+
+
+## The free place in a room nearest to a point, but `least` metres off it.
+func free_near(m: Man, where: String, to: Vector3, least: float) -> Dictionary:
+	var best := {}
+	var d := INF
+	var open := _free_places(m, where)
+	if m.post.room == where and m.place != m.post:
+		open.append(m.post)
+	for p in open:
+		var far := (p.at as Vector3).distance_to(to)
+		if far >= least and far < d:
+			d = far
+			best = p
+	return best
+
+
+func _next_place(m: Man) -> Dictionary:
+	var rooms: Dictionary = m.life.rooms
+	if m.life.get("rounds", false):
+		# Uro looks into every room in turn.
+		for k in rooms.size():
+			m.beat += 1
+			var some := _free_places(m, rooms.keys()[m.beat % rooms.size()])
+			if not some.is_empty():
+				return some.pick_random()
+		return {}
+	var weigh := []
+	var sum := 0.0
+	for r in rooms:
+		var open := _free_places(m, r)
+		if r == m.post.room and m.place != m.post:
+			open.append(m.post)
+		if open.is_empty():
+			continue
+		var w := float(rooms[r]) * (0.5 if r == m.place.room and rooms.size() > 1 else 1.0)
+		sum += w
+		weigh.append([w, open])
+	var pick := randf() * sum
+	for e in weigh:
+		pick -= e[0]
+		if pick <= 0.0:
+			# Home as often as anywhere else put together, in his own room.
+			return m.post if m.post in e[1] and randf() < 0.5 else e[1].pick_random()
+	return {}
+
+
+# ---------------------------------------------------------------- getting about
+
+## Send him to a place. False if he can't get there.
+func go(m: Man, to: Dictionary) -> bool:
+	var plan: CrewPaths = _plans.get(m.deck)
+	if plan == null or to.deck != m.deck:
+		return false
+	var seated := sits_at(m.place) and m.doing in [STAY, SETTLE]
+	var from := m.pos()
+	if seated:
+		# (he stands up over his own feet, if there's room there)
+		var up := m.body.over_feet() if m.body != null else m.rig.position
+		from = Vector2(up.x, up.z)
+	var end := Vector2(to.at.x, to.at.z)
+	if sits_at(to):
+		end = _before_seat(plan, to)
+	var way := plan.way(from, end, _crowd(m))
+	if way.is_empty():
+		return false
+	if seated and not plan.is_free(from):
+		from = plan.nearest(from)
+		way[0] = from
+	if from.distance_to(way[0]) > 0.05:
+		way.insert(0, from)
+	m.way = way
+	m.total = CrewPaths.length(way)
+	m.gone = 0.0
+	m.speed = 0.0
+	m.side = 0.0
+	m.drift = 0.0
+	m.stuck = 0.0
+	m.steps = 0.0
+	m.look = Vector3.INF
+	if m.at_post():
+		m.hatted = false
+		_wear(m, true)
+	m.place = to
+	m.from = m.rig.transform
+	m.t = 0.0
+	m.rig.talk_turn = 0.0
+	if seated:
+		m.doing = RISE
+		_play(m, _ready_clip(m), 0.75)
+	elif absf(angle_difference(m.yaw, _heading(m))) > 0.75:
+		m.doing = TURN
+		_play(m, _ready_clip(m), 0.5)
+	else:
+		_set_off(m)
+	return true
+
+
+static func sits_at(p: Dictionary) -> bool:
+	return p.get("kind", "") in ["sit", "eat"]
+
+
+## Where he stands to sit down there: in front of it, his back to it.
+func _before_seat(plan: CrewPaths, p: Dictionary) -> Vector2:
+	var ahead := Vector2(p.face.x - p.at.x, p.face.z - p.at.z).normalized()
+	return plan.nearest(Vector2(p.at.x, p.at.z) + ahead * 0.4)
+
+
+## The way his path sets off.
+func _heading(m: Man) -> float:
+	var a := CrewPaths.at(m.way, m.gone)
+	var b := CrewPaths.at(m.way, m.gone + 0.5)
+	return atan2(b.x - a.x, b.y - a.y) if a.distance_to(b) > 0.02 else m.yaw
+
+
+## Off he goes, on whichever foot is free to.
+func _set_off(m: Man) -> void:
+	m.doing = WALK
+	_play(m, _gait(m), 0.4, _first_foot(m))
+
+
+## Where in his walk he starts: his left foot just off the deck, or his right.
+func _first_foot(m: Man) -> float:
+	return 0.6 if m.body != null and m.body.left_first() else 0.1
+
+
+## How he stands for a moment before he walks and after, his arms already as
+## they'll be.
+func _ready_clip(m: Man) -> String:
+	if Game.cast_wounded(m.id):
+		return "hurt/idle"
+	if m.life.gait in ["officer", "pad"]:
+		return "walk/at_ease" if m.life.gait == "officer" else "walk/reading"
+	var near := _clips_near(m)
+	for c in ["gest/idle_neutral", "unarmed_idle", "melee/idle", "gest/idle_happy2"]:
+		if not near.has(c):
+			return c
+	return "gest/idle_neutral"
+
+
+## His helmet on, or off if he lives bareheaded: the room gives him another rig.
+func _wear(m: Man, helmet: bool) -> void:
+	room.helmet_on(m.id, helmet)
+	var r: TrooperRig = room.crew_rig(m.id)
+	if r == m.rig:
+		return
+	r.transform = m.rig.transform
+	m.rig = r
+	m.lit = 0
+	m.pad = null
+	m.foot = null
+	m.body = CrewBody.on_rig(r, m.body)
+
+
+## Everybody somewhere new, all at once: while nobody was looking.
+func scatter() -> void:
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		_news[m.id] = ask and (Game.has_new_talk(m.id) or Game.cast_wounded(m.id))
+		m.left = randf_range(8.0, 90.0)
+		var to: Dictionary = m.post
+		if not _news[m.id] and not m.life.has("follows") and randf() < 0.65:
+			var some := _next_place(m)
+			if not some.is_empty():
+				to = some
+		if to == m.place and m.doing == STAY:
+			continue
+		_put(m, to)
+	for m: Man in men.values():
+		if m.rig != null and m.life.has("follows") and not _news[m.id]:
+			var boss: Man = men.get(m.life.follows)
+			if boss != null and boss.rig != null and boss.place.room != m.place.room:
+				var near := _free_places(m, boss.place.room)
+				if not near.is_empty():
+					_put(m, near.pick_random())
+	# (and the first of them sets off soon)
+	var rest := men.values().filter(func(m: Man): return m.rig != null and not _news.get(m.id, false) and not m.life.has("follows"))
+	rest.shuffle()
+	for i in mini(2, rest.size()):
+		(rest[i] as Man).left = randf_range(2.0, 9.0) + 7.0 * i
+
+
+func _put(m: Man, to: Dictionary) -> void:
+	if m.rig == null:
+		return
+	_wear(m, to != m.post)
+	m.hatted = false
+	m.place = to
+	m.doing = STAY
+	m.speed = 0.0
+	m.spin = 0.0
+	m.look = Vector3.INF
+	m.rig.position = to.at
+	m.yaw = _yaw_to(to.at, to.face)
+	m.rig.rotation = Vector3(0, m.yaw, 0)
+	m.lit = 0
+	if m.body != null:
+		m.body.reset()
+	_settled(m, 0.0)
+
+
+## A new rig (his look changed): as the old one was.
+func _dress(m: Man) -> void:
+	if not on or (m.at_post() and m.clip == ""):
+		return
+	m.rig.transform = m.last
+	var c := m.clip
+	m.clip = ""
+	if m.doing == STAY:
+		_settled(m, 0.0)
+	else:
+		_play(m, c, 0.0)
+
+
+static func _yaw_to(from: Vector3, to: Vector3) -> float:
+	return atan2(to.x - from.x, to.z - from.z)
+
+
+## The people on a deck he'd walk round: [where, radius].
+func _crowd(m: Man) -> Array:
+	var out := []
+	for o: Man in men.values():
+		if o != m and o.rig != null and o.deck == m.deck and o.doing == STAY:
+			out.append([o.pos(), 0.55])
+	for id in room._crew:
+		var r: Node3D = room._crew[id]
+		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
+			out.append([Vector2(r.position.x, r.position.z), 0.55])
+	if room.walking and room._deck == m.deck:
+		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), 0.6])
+	return out
+
+
+func _step(m: Man, delta: float) -> void:
+	var b := m.body
+	if b != null:
+		b.walking = m.doing == WALK and m.clip == _gait(m)
+		b.in_step = not Game.cast_wounded(m.id)
+		b.still = false
+		b.bow = 0.0
+		b.gaze = _gaze(m)
+	match m.doing:
+		STAY:
+			_stay(m, delta)
+		RISE:
+			# Leaning forward, up over his own feet, and then away.
+			m.t += delta / RISE_TIME
+			var up := Vector3(m.way[0].x, _floor(m, m.way[0]), m.way[0].y)
+			m.rig.position = m.from.origin.lerp(up, _ease(m.t / 0.8))
+			if b != null:
+				b.still = m.t < 0.75
+				b.bow = 27.0 * sin(PI * clampf(m.t / 0.8, 0.0, 1.0))
+			if m.t > 0.7:
+				_turn_to(m, _heading(m), delta, SPIN)
+			if m.t >= 1.0:
+				m.doing = TURN
+		TURN:
+			# Round on the spot, his boots following: to set off, or to face
+			# what he came for.
+			if m.held and room.walking:
+				_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+				return
+			var there := m.gone >= m.total - 0.1
+			var want := _yaw_to(m.place.at, m.place.face) if there else _heading(m)
+			var off := _turn_to(m, want, delta, SPIN)
+			if there and not sits_at(m.place):
+				m.rig.position = m.rig.position.lerp(m.place.at, 1.0 - exp(-5.0 * delta))
+			if not there and off < 0.6 and not m.held:
+				_set_off(m)
+			elif there and off < (0.3 if sits_at(m.place) else 0.12):
+				_sit_or_stand(m)
+		WALK:
+			_walk(m, delta)
+		SETTLE:
+			m.t += delta / SETTLE_TIME
+			var e := _ease(m.t / 0.85)
+			m.rig.position = m.from.origin.lerp(m.place.at, e)
+			_turn_to(m, _yaw_to(m.place.at, m.place.face), delta, SPIN)
+			if b != null and sits_at(m.place):
+				b.still = m.t < 0.95
+				b.bow = 24.0 * sin(PI * clampf(m.t / 0.85, 0.0, 1.0))
+			if m.t >= 1.0:
+				m.doing = STAY
+
+
+static func _ease(t: float) -> float:
+	var x := clampf(t, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+func _floor(m: Man, p: Vector2) -> float:
+	return RoomDressing.floor_at(p) if m.deck == "hub" else float(room._decks[m.deck].y)
+
+
+## Turns him towards `want`, getting into it and out of it gently. Returns
+## how far off he still is.
+func _turn_to(m: Man, want: float, delta: float, most: float) -> float:
+	var off := angle_difference(m.yaw, want)
+	var quick := 8.0 if m.doing == WALK else 5.5
+	m.spin += clampf(quick * quick * off - 2.0 * quick * m.spin, -16.0, 16.0) * minf(delta, 0.05)
+	m.spin = clampf(m.spin, -most, most)
+	m.yaw = wrapf(m.yaw + m.spin * delta, -PI, PI)
+	m.rig.rotation = Vector3(0, m.yaw, 0)
+	return absf(off)
+
+
+## What he's looking at: whoever he's talking to, you as you come by, or the
+## way he's going, a moment before he turns there himself.
+func _gaze(m: Man) -> Vector3:
+	var eyes := Vector3(0, 1.62, 0)
+	if m.held and room.walking:
+		return room._walk.pos + eyes
+	if m.doing in [STAY, SETTLE]:
+		return m.look + eyes if m.look != Vector3.INF else Vector3.INF
+	if room.walking and room._deck == m.deck:
+		var you := Vector2(room._walk.pos.x, room._walk.pos.z) - m.pos()
+		if you.length() < 2.6 and you.normalized().dot(Vector2(sin(m.yaw), cos(m.yaw))) > 0.45:
+			return room._walk.pos + eyes
+	if m.gone >= m.total - 0.35:
+		return m.place.face * Vector3(1, 0, 1) + Vector3(0, m.rig.position.y + 1.3, 0)
+	var on := CrewPaths.at(m.way, minf(m.gone + 1.9, m.total))
+	return Vector3(on.x, m.rig.position.y + 1.45, on.y)
+
+
+func _walk(m: Man, delta: float) -> void:
+	var plan: CrewPaths = _plans[m.deck]
+	var here := CrewPaths.smooth(m.way, m.gone, m.total)
+	var next := CrewPaths.smooth(m.way, minf(m.gone + 0.22, m.total), m.total)
+	var dir := (next - here).normalized() if next.distance_to(here) > 0.01 else Vector2(sin(m.yaw), cos(m.yaw))
+	var right := Vector2(-dir.y, dir.x)
+	m.brave = maxf(0.0, m.brave - delta)
+
+	# Who's in the way: you, the others.
+	var pace := _pace(m)
+	var want := minf(pace, sqrt(2.0 * BRAKE * maxf(0.0, m.total - m.gone - 0.02)) + 0.04)
+	# He slows a little for a corner.
+	var bend := CrewPaths.smooth(m.way, minf(m.gone + 0.9, m.total), m.total) - CrewPaths.smooth(m.way, minf(m.gone + 0.6, m.total), m.total)
+	if bend.length() > 0.05:
+		want *= 1.0 - 0.35 * clampf(absf(dir.angle_to(bend)) / 1.4, 0.0, 1.0)
+	var aside := 0.0
+	for e in _others(m):
+		var to: Vector2 = e[0] - m.pos()
+		var ahead := to.dot(dir)
+		var beside := to.dot(right)
+		if ahead < -0.1 or ahead > 2.4:
+			continue
+		var moving: Vector2 = e[1]
+		var along := moving.dot(dir)
+		if along > 0.35 * pace:
+			# Going his way: keep behind, unless he's well to the side.
+			if absf(beside) < 0.45 and ahead < 1.0 and not e[2]:
+				want = minf(want, along * clampf((ahead - 0.35) / 0.5, 0.0, 1.0))
+			continue
+		var clear := 0.62 if e[2] else 0.56
+		if absf(beside - (aside if aside != 0.0 else 0.0)) < clear + 0.1:
+			# Coming the other way, both keep right; round somebody standing,
+			# whichever side has the room.
+			var s := 1.0 if along < -0.35 * pace else (-1.0 if beside > 0.0 else 1.0)
+			if plan.room_beside(here, right * s * ASIDE) < 0.5:
+				s = -s
+			aside = s * ASIDE * plan.room_beside(here, right * s * ASIDE)
+		if ahead > 0.0 and absf(beside) < clear * 0.8 and (e[2] or m.brave <= 0.0):
+			want = minf(want, pace * clampf((ahead - 0.72) / 0.6, 0.0, 1.0))
+	if aside != 0.0 or m.side != 0.0:
+		aside *= plan.room_beside(here, right * aside)
+		# (a doorway coming up: back to the middle of his way before it)
+		var on := CrewPaths.smooth(m.way, minf(m.gone + 0.55, m.total), m.total)
+		if m.side != 0.0 and plan.room_beside(on, right * m.side) < 1.0:
+			aside = 0.0
+			m.side = move_toward(m.side, 0.0, 0.45 * delta)
+	m.drift += (12.0 * (aside - m.side) - 7.0 * m.drift) * minf(delta, 0.05)
+	m.side += m.drift * delta
+	if m.held:
+		want = 0.0
+
+	m.speed = move_toward(m.speed, want, PUSH * delta * (2.0 if want < m.speed else 1.0))
+	var off := 0.0
+	if m.held and room.walking:
+		_turn_to(m, _yaw_to(m.rig.position, room._walk.pos), delta, SPIN)
+	else:
+		off = _turn_to(m, atan2(dir.x + right.x * m.drift * 0.6, dir.y + right.y * m.drift * 0.6), delta, VEER)
+	# A sharp turn is taken almost on the spot.
+	var go_on := m.speed * clampf(1.25 - off / 1.1, 0.08, 1.0)
+	m.gone = minf(m.gone + go_on * delta, m.total)
+	var p := CrewPaths.smooth(m.way, m.gone, m.total) + right * m.side
+	var y := (_floor(m, p) + _floor(m, p + dir * 0.18) + _floor(m, p - dir * 0.18)) / 3.0
+	m.rig.position = Vector3(p.x, lerpf(m.rig.position.y, y, 1.0 - exp(-14.0 * delta)), p.y)
+
+	if m.speed < 0.08 and want < 0.08 and (off < 0.4 or m.held):
+		m.stuck += delta
+		if m.clip == _gait(m):
+			_play(m, _ready_clip(m), 0.45)
+		if m.stuck > PATIENCE and not m.held:
+			m.stuck = 0.0
+			m.brave = 2.5
+			_think_again(m)
+	else:
+		m.stuck = 0.0
+		if m.clip != _gait(m):
+			_play(m, _gait(m), 0.4, _first_foot(m))
+		# Slower, he takes shorter steps as well as fewer of them.
+		var g := _gait_of(m)
+		var k := maxf(go_on, 0.12) / float(g[0])
+		var stride := clampf(sqrt(k), 0.35, 1.12)
+		if m.body != null:
+			m.body.stride = stride
+		m.rig.clip_speed(clampf(k / stride, 0.5, 1.5))
+		m.steps += go_on * delta
+		if m.steps >= float(g[0]) * float(g[1]) * 0.5 * stride:
+			m.steps = 0.0
+			_footfall(m)
+	if m.gone >= m.total - 0.03:
+		_arrive(m)
+
+
+## Stood behind somebody for too long: another way there, or another place.
+func _think_again(m: Man) -> void:
+	var plan: CrewPaths = _plans[m.deck]
+	var way := plan.way(m.pos(), Vector2(m.place.at.x, m.place.at.z), _crowd(m))
+	if way.is_empty():
+		return
+	way.insert(0, m.pos())
+	m.way = way
+	m.total = CrewPaths.length(way)
+	m.gone = 0.0
+	m.side = 0.0
+
+
+## Everyone else on his deck: [where, velocity, is it you].
+func _others(m: Man) -> Array:
+	var out := []
+	for o: Man in men.values():
+		if o == m or o.rig == null or o.deck != m.deck:
+			continue
+		var v := Vector2(sin(o.yaw), cos(o.yaw)) * o.speed if o.doing == WALK else Vector2.ZERO
+		out.append([o.pos(), v, false])
+	for id in room._crew:
+		var r: Node3D = room._crew[id]
+		if not men.has(id) and r.visible and absf(r.position.y - m.rig.position.y) < 3.0:
+			out.append([Vector2(r.position.x, r.position.z), Vector2.ZERO, false])
+	if room.walking and room._deck == m.deck and not room._lifting:
+		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), Vector2(room._walk.vel.x, room._walk.vel.z), true])
+	return out
+
+
+## There: he turns to what he came for.
+func _arrive(m: Man) -> void:
+	m.speed = 0.0
+	m.gone = m.total
+	m.doing = TURN
+	m.rig.clip_speed(1.0)
+	if m.place == m.post:
+		# (his helmet comes off once you aren't looking)
+		m.hatted = room.bare_headed(m.id) or m.hatted
+	if sits_at(m.place) or m.place.kind == "lean":
+		_play(m, _ready_clip(m), 0.5)
+	else:
+		_settled(m, 0.6)
+
+
+func _sit_or_stand(m: Man) -> void:
+	if sits_at(m.place) or m.place.kind == "lean":
+		m.doing = SETTLE
+		m.t = 0.0
+		m.from = m.rig.transform
+		_settled(m, 0.85)
+	else:
+		m.doing = STAY
+
+
+## Down to whatever he came for.
+func _settled(m: Man, blend: float) -> void:
+	m.rig.clip_speed(1.0)
+	var stay: Array = m.life.stay
+	if m.left <= 0.0 or blend > 0.0:
+		m.left = randf_range(stay[0], stay[1])
+	m.clip = ""
+	if m.place == m.post:
+		m.rig.talk_turn = m.post.turn
+		if m.post.kind in ["sit", "lean"] or not on:
+			if (m.post.cycle as Array).is_empty():
+				m.rig.play_anim(m.post.anim, blend)
+			else:
+				m.rig.play_cycle(m.post.cycle, blend)
+			_hold_pad(m, false)
+			return
+	match m.place.kind:
+		"sit", "eat":
+			m.rig.play_cycle([["sitting_idle", 14.0, 30.0], ["sitting_talking", 6.0, 11.0]], blend)
+			_hold_pad(m, false)
+		"lean":
+			_play(m, "leaning", blend)
+		_:
+			_play(m, _stand_clip(m), blend)
+
+
+# ---------------------------------------------------------------- standing about
+
+func _stay(m: Man, delta: float) -> void:
+	if m.hatted and m.place == m.post and not watched(m):
+		m.hatted = false
+		_wear(m, false)
+		if m.body != null:
+			m.body.reset()
+		_settled(m, 0.0)
+	if not m.place.kind in ["stand", "console"]:
+		return
+	var aim: Vector3 = m.place.face
+	if m.held and room.walking:
+		aim = room._walk.pos
+	elif m.look != Vector3.INF:
+		aim = m.look
+	# (he looks round first; he turns if it's more than a glance)
+	var to := _yaw_to(m.rig.position, aim)
+	if aim == m.place.face or m.spin != 0.0 or absf(angle_difference(m.yaw, to)) > 0.45:
+		if _turn_to(m, to, delta, SPIN * 0.75) < 0.02 and absf(m.spin) < 0.02:
+			m.spin = 0.0
+	m.stood -= delta
+	if m.clip == CONSOLE and aim != m.place.face:
+		m.stood = 0.0   # (he turns round to somebody: hands off the keys)
+	if m.stood <= 0.0 and not m.rig.is_gesturing() and (not m.held or m.clip == CONSOLE):
+		var c := _stand_clip(m)
+		if c != m.clip:
+			_play(m, c, 0.8)
+		m.stood = randf_range(9.0, 24.0)
+
+
+## One of his own ways of standing, never one that somebody near him is
+## doing already (Casper: "same with bell, plasma having the same animation").
+func _stand_clip(m: Man) -> String:
+	if m.place.kind == "console" and m.doing in [STAY, TURN, SETTLE] and not m.held and m.look == Vector3.INF:
+		return CONSOLE
+	var sad: String = room._mood_clip(m.id)
+	if sad != "":
+		return sad
+	var near := _clips_near(m)
+	var mine: Array = m.life.stands.filter(func(c): return c != m.clip and not near.has(c))
+	if mine.is_empty():
+		mine = m.life.stands.filter(func(c): return not near.has(c))
+	return mine.pick_random() if not mine.is_empty() else m.life.stands[0]
+
+
+func _clips_near(m: Man) -> Dictionary:
+	var near := {}
+	for o: Man in men.values():
+		if o != m and o.rig != null and o.deck == m.deck and o.pos().distance_to(m.pos()) < 7.0:
+			near[o.clip] = true
+	return near
+
+
+func _gait(m: Man) -> String:
+	return CrewLife.HURT_WALK if Game.cast_wounded(m.id) else "walk/" + String(m.life.gait)
+
+
+func _gait_of(m: Man) -> Array:
+	return CrewLife.HURT_GAIT if Game.cast_wounded(m.id) else CrewLife.GAITS[m.life.gait]
+
+
+func _pace(m: Man) -> float:
+	if Game.cast_wounded(m.id):
+		return 0.75
+	var p := float(m.life.pace)
+	if m.life.has("follows"):
+		# He keeps up with his friend.
+		var boss: Man = men.get(m.life.follows)
+		if boss != null and boss.rig != null and boss.doing == WALK:
+			p = clampf(float(boss.life.pace) * (1.2 if m.pos().distance_to(boss.pos()) > 1.5 else 1.0), 0.9, 1.6)
+	return p
+
+
+func _play(m: Man, clip: String, blend: float, at := -1.0) -> void:
+	m.clip = clip
+	m.stood = randf_range(9.0, 24.0)
+	if not CrewLife.GAITS.has(clip.trim_prefix("walk/")):
+		m.rig.clip_speed(randf_range(0.92, 1.06))
+	m.rig.play_anim(clip, blend, at)
+	_hold_pad(m, clip in ["walk/pad", "walk/reading"])
+
+
+## The datapad he reads from, in his left hand.
+func _hold_pad(m: Man, yes: bool) -> void:
+	if m.pad == null and yes:
+		m.pad = m.rig.hand_prop(_datapad())
+	if m.pad != null:
+		m.pad.visible = yes
+
+
+static var _pad_mesh: ArrayMesh
+
+
+static func _datapad() -> MeshInstance3D:
+	var body := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(0.15, 0.012, 0.21)
+	body.mesh = b
+	body.material_override = Models.mat(Color("20262f"), 0.45, 0.4)
+	var face := MeshInstance3D.new()
+	var q := BoxMesh.new()
+	q.size = Vector3(0.126, 0.004, 0.178)
+	face.mesh = q
+	face.position = Vector3(0, 0.007, 0)
+	var lit := StandardMaterial3D.new()
+	lit.albedo_color = Color(0.05, 0.14, 0.2)
+	lit.emission_enabled = true
+	lit.emission = Color(0.25, 0.62, 0.9)
+	lit.emission_energy_multiplier = 0.7
+	face.material_override = lit
+	body.add_child(face)
+	return body
+
+
+## On a bench he talks with his hands, and stops when he's said it.
+func sit_talking(m: Man) -> void:
+	m.rig.play_cycle([["sitting_talking", 4.0, 7.0], ["sitting_idle", 8.0, 14.0]], 0.5)
+	m.rig.play_first()
+
+
+func sit_quiet(m: Man) -> void:
+	if m.rig != null and sitting(m.id) == 1 and not m.rig.anim_cycle.is_empty() and String(m.rig.anim_cycle[0][0]) == "sitting_talking" and float(m.rig.anim_cycle[0][1]) == 4.0:
+		m.rig.play_cycle(m.post.cycle if m.place == m.post and not (m.post.cycle as Array).is_empty() else [["sitting_idle", 14.0, 30.0], ["sitting_talking", 6.0, 11.0]], 0.7)
+
+
+# ---------------------------------------------------------------- the room's side of it
+
+## You've stopped him to talk: he stands and faces you till you're done.
+func hold(id: String, yes := true) -> void:
+	var m: Man = men.get(id)
+	if m != null:
+		m.held = yes
+		_held_at = Engine.get_process_frames()
+
+
+func release() -> void:
+	if Engine.get_process_frames() - _held_at < 30:
+		return   # (the talk is only just opening)
+	for m: Man in men.values():
+		m.held = false
+
+
+func is_out(id: String) -> bool:
+	var m: Man = men.get(id)
+	return on and m != null and not m.at_post()
+
+
+## Is the walker running this clone's clips (so the room leaves them alone)?
+func has(id: String) -> bool:
+	return on and men.has(id)
+
+
+## Is he sitting, wherever he is now? (-1: ask the room)
+func sitting(id: String) -> int:
+	var m: Man = men.get(id)
+	if not on or m == null or m.rig == null:
+		return -1
+	return 1 if m.doing in [STAY, SETTLE] and sits_at(m.place) else 0
+
+
+## Which room he's in now, or "" if he isn't a walker.
+func room_of(id: String) -> String:
+	var m: Man = men.get(id)
+	return CrewLife.room_at(m.rig.position) if on and m != null and m.rig != null else ""
+
+
+## Somebody is about to walk through this door.
+func at_door(at: Vector3) -> bool:
+	if not on:
+		return false
+	for m: Man in men.values():
+		if m.rig != null and m.doing == WALK and absf(m.rig.position.y - at.y) < 3.0 and m.pos().distance_to(Vector2(at.x, at.z)) < 1.9:
+			return true
+	return false
+
+
+## Could you see him from where you are?
+func watched(m: Man) -> bool:
+	var cam: Camera3D = room._camera
+	return cam != null and m.rig.visible and cam.global_position.distance_to(m.rig.global_position) < 14.0 \
+		and cam.is_position_in_frustum(m.rig.global_position + Vector3.UP)
+
+
+## Drawn only where you can see him, and lit by the room he's in.
+func _show(m: Man) -> void:
+	var where := CrewLife.room_at(m.rig.position)
+	var seen := true
+	match where:
+		"hall", "bunk", "lock":
+			seen = _open("annex")
+		"med", "mess":
+			seen = _open(where)
+		"hangar", "reactor":
+			var h: Dictionary = room._decks.hangar
+			seen = (h.root as Node3D).visible and (where == "hangar" or (h.reactor as Node3D).visible)
+	if seen and not room.walking and room._deck == "hub" and room._camera.global_position.distance_to(m.rig.position + Vector3(0, 1.4, 0)) < 0.9:
+		seen = false   # (he's walked in front of the holotable's camera)
+	if m.rig.visible != seen:
+		m.rig.visible = seen
+		m.rig.process_mode = Node.PROCESS_MODE_INHERIT if seen else Node.PROCESS_MODE_DISABLED
+	if not on and m.at_post():
+		return
+	var layers: int = LIT[where]
+	if where == "war" and m.rig.position.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL)) > RoomDressing.RADIUS - 0.1:
+		layers = LIT.hall
+	if layers != m.lit and seen:
+		m.lit = layers
+		for v in m.rig.find_children("*", "VisualInstance3D", true, false):
+			(v as VisualInstance3D).layers = layers
+
+
+func _open(key: String) -> bool:
+	var n: Node3D = room._dressing.get(key)
+	return n == null or n.visible
+
+
+## A quiet boot on the deck, only near you.
+func _footfall(m: Man) -> void:
+	if not m.rig.visible or room._camera == null or room._camera.global_position.distance_to(m.rig.global_position) > 9.0:
+		return
+	if m.foot == null:
+		m.foot = AudioStreamPlayer3D.new()
+		m.foot.stream = Sfx.stream("step")
+		m.foot.volume_db = -20.0
+		m.foot.unit_size = 2.0
+		m.foot.max_distance = 10.0
+		m.foot.max_polyphony = 2
+		m.rig.add_child(m.foot)
+	if Sfx.muted or m.foot.stream == null:
+		return
+	m.foot.pitch_scale = 0.8 * randf_range(0.9, 1.12)
+	m.foot.play()

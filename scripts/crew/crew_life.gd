@@ -1,0 +1,133 @@
+class_name CrewLife
+extends RefCounted
+## Who walks where aboard the Mixoo-1 and how (v0.63). Casper, Dec 22: "the
+## clones are NPC's and walk around by themselves to different rooms to do
+## different things, some stay in certain areas", and of the first test: "I
+## dont like how the clones are in sync when they walk doesnt feel natural".
+## So each has a walk of his own, a pace of his own and his own ways of
+## standing about. CrewWalk moves them; this is only what they're like.
+
+## The walks of tools/bake_walks.gd: metres a second his feet cover at the
+## clip's own speed, and how long one round of it lasts (two steps).
+const GAITS := {
+	"easy": [1.28, 1.08], "march": [1.41, 1.04], "stroll": [1.1, 1.2], "slouch": [1.04, 1.18],
+	"jaunty": [1.31, 1.0], "heavy": [1.09, 1.22], "prowl": [1.24, 1.1], "officer": [1.12, 1.16],
+	"pad": [1.11, 1.14], "carry": [1.09, 1.1], "waddle": [1.02, 1.04], "stiff": [1.27, 1.06],
+	"bounce": [1.32, 0.96], "swagger": [1.08, 1.24], "plain": [1.21, 1.1], "tired": [0.9, 1.3],
+}
+const HURT_WALK := "hurt/walk"
+const HURT_GAIT := [0.85, 1.6]
+
+## gait, pace (m/s), the ways he stands, how much each room draws him, and
+## how long he stays (seconds). Chime (the table) and Hunker (the cockpit)
+## aren't here: they keep to their posts.
+const MEN := {
+	"minks": {"gait": "officer", "pace": 1.12, "stands": ["walk/at_ease", "walk/folded", "gest/idle_neutral", "walk/chin"],
+		"rooms": {"war": 6.0, "mess": 1.0, "bunk": 0.7}, "stay": [90.0, 200.0]},
+	"vale": {"gait": "stiff", "pace": 1.24, "stands": ["walk/at_ease", "walk/reading", "melee/idle"],
+		"rooms": {"war": 1.0}, "stay": [150.0, 300.0]},
+	"tessek": {"gait": "stroll", "pace": 1.1, "stands": ["unarmed_idle", "melee/look", "gest/weight_shift", "walk/belt"],
+		"rooms": {"war": 4.0, "mess": 2.0, "bunk": 1.0, "med": 0.4}, "stay": [60.0, 150.0]},
+	"uro": {"gait": "march", "pace": 1.4, "stands": ["walk/reading", "melee/look2", "walk/at_ease", "walk/hips"],
+		"rooms": {"bunk": 1.0, "lock": 1.0, "med": 1.0, "mess": 1.0, "war": 1.4}, "stay": [35.0, 80.0], "rounds": true},
+	"pike": {"gait": "pad", "pace": 1.12, "stands": ["rifle_idle", "walk/reading", "gest/idle_neutral", "melee/idle"],
+		"rooms": {"med": 5.0, "mess": 2.0, "war": 0.5}, "stay": [70.0, 160.0]},
+	"sully": {"gait": "jaunty", "pace": 1.3, "stands": ["gest/idle_happy", "melee/look", "gest/idle_happy2", "walk/hips"],
+		"rooms": {}, "stay": [70.0, 160.0], "follows": "pike"},
+	"rook": {"gait": "prowl", "pace": 1.24, "stands": ["walk/folded", "gest/weight_shift", "melee/look2", "walk/belt"],
+		"rooms": {"lock": 4.0, "war": 1.0, "bunk": 1.0, "mess": 0.8}, "stay": [90.0, 200.0]},
+	"crowe": {"gait": "slouch", "pace": 1.04, "stands": ["gest/idle_neutral", "walk/folded", "melee/look", "walk/belt"],
+		"rooms": {"lock": 3.0, "bunk": 1.5, "mess": 1.5}, "stay": [80.0, 180.0]},
+	"finch": {"gait": "bounce", "pace": 1.34, "stands": ["gest/idle_happy2", "unarmed_idle", "gest/idle_happy", "walk/hips"],
+		"rooms": {"lock": 2.0, "war": 1.5, "mess": 1.5, "bunk": 1.0}, "stay": [40.0, 110.0]},
+	"looker": {"gait": "swagger", "pace": 1.06, "stands": ["walk/hips", "melee/look2", "walk/belt", "walk/chin"],
+		"rooms": {"lock": 3.0, "war": 1.5, "mess": 1.0, "med": 0.4}, "stay": [70.0, 170.0]},
+	"starrs": {"gait": "easy", "pace": 1.28, "stands": ["walk/folded", "bored", "gest/weight_shift", "walk/chin"],
+		"rooms": {"mess": 2.5, "bunk": 2.0, "war": 2.0}, "stay": [70.0, 170.0]},
+	"halves": {"gait": "plain", "pace": 1.2, "stands": ["melee/look", "gest/idle_neutral", "unarmed_idle", "walk/folded"],
+		"rooms": {"bunk": 3.0, "lock": 1.0, "mess": 1.5}, "stay": [80.0, 180.0]},
+	"dumpling": {"gait": "waddle", "pace": 0.98, "stands": ["gest/idle_happy2", "gest/weight_shift", "bored", "walk/belt"],
+		"rooms": {"mess": 5.0, "bunk": 1.5}, "stay": [100.0, 220.0]},
+	"torque": {"gait": "heavy", "pace": 1.08, "stands": ["bored", "walk/reading", "gest/weight_shift", "walk/chin"],
+		"rooms": {"hangar": 1.0}, "stay": [50.0, 120.0]},
+	"plasma": {"gait": "tired", "pace": 0.92, "stands": ["gest/idle_neutral", "melee/look2", "gest/idle_happy", "bored"],
+		"rooms": {"reactor": 1.0}, "stay": [50.0, 130.0]},
+}
+
+## At most this many of the hub's clones are walking at once.
+const WALKERS := 3
+
+
+## Every place a clone can go: {name, room, deck, at, face, kind}. kind is
+## how he is there: "stand", "lean" (his back to a wall), "sit" (a bunk) or
+## "eat" (a mess bench). Most of the seats and the reactor's places come from
+## the rooms themselves (info.stops).
+static func places(hub: Dictionary, decks: Dictionary) -> Array:
+	var out := []
+	var y := RoomDressing.DAIS_H
+	for e in [
+			["window left", Vector3(-1.7, 0, -7.0), Vector3(-1.9, 0, -12)],
+			["window right", Vector3(1.4, 0, -7.05), Vector3(1.9, 0, -12)],
+			["crew bank", Vector3(-6.75, 0, 0.75), Vector3(-9, 0, 0.75)],
+			["far console", Vector3(5.0, 0, -5.25), Vector3(6.3, 0, -6.6)],
+			["targeting", Vector3(6.75, 0, 0.6), Vector3(9, 0, 0.6)],
+			["back racks", Vector3(4.75, 0, 5.3), Vector3(6.0, 0, 6.6)],
+			["table right", Vector3(1.42, y, 0.95), Vector3.ZERO],
+			["table left", Vector3(-1.6, y, 0.6), Vector3.ZERO],
+			["table far", Vector3(0.3, y, -1.72), Vector3.ZERO]]:
+		out.append({"name": e[0], "room": "war", "deck": "hub", "at": e[1], "face": e[2], "kind": "console" if e[0] in ["crew bank", "far console", "targeting"] else "stand"})
+	# The rooms off the corridor, in their own frame (x along, z out).
+	for e in [
+			["cards by the bunks", "bunk", 0.05, 12.15, -1.5, 12.6, "stand"],
+			["cards by the shelf", "bunk", -1.0, 11.55, -1.5, 12.6, "stand"],
+			["cards far side", "bunk", -2.45, 11.7, -1.5, 12.6, "stand"],
+			["the mirror", "lock", 5.55, 11.7, 7.0, 11.9, "stand"],
+			["the open lockers", "lock", 5.45, 14.08, 6.6, 14.5, "stand"],
+			["the bacta tank", "med", 3.95, 19.45, 4.75, 20.6, "stand"],
+			["the second bed", "med", 1.45, 18.3, 1.3, 19.7, "stand"],
+			["the medicine shelf", "med", 4.1, 18.0, 5.6, 18.4, "stand"],
+			["the medbay desk", "med", 3.2, 16.9, 4.6, 16.4, "stand"]]:
+		out.append({"name": e[0], "room": e[1], "deck": "hub", "at": annex(float(e[2]), float(e[3])),
+			"face": annex(float(e[4]), float(e[5])), "kind": e[6]})
+	for s in hub.get("stops", []):
+		out.append({"name": "mess %d" % out.size(), "room": "mess", "deck": "hub", "at": s.at, "face": s.face, "kind": "eat" if s.kind == "eat" else "stand"})
+	var hangar: Dictionary = decks.get("hangar", {})
+	if not hangar.is_empty():
+		var hy := float(hangar.y)
+		for s in hangar.get("stops", []):
+			out.append({"name": "reactor %d" % out.size(), "room": "reactor", "deck": "hangar", "at": s.at, "face": s.face, "kind": "console" if s.kind == "console" else "stand"})
+		for e in [
+				["gunship nose", Vector3(-1.5, hy, -11.6), Vector3(-1.5, hy, -8)],
+				["gunship door", Vector3(-4.75, hy, -4.5), Vector3(-2, hy, -4.5)],
+				["tool cart", Vector3(3.1, hy, -1.75), Vector3(3.1, hy, -3.5)],
+				["crates", Vector3(7.6, hy, 1.0), Vector3(9.2, hy, 1.0)],
+				["hangar console", Vector3(2.3, hy, 7.1), Vector3(2.3, hy, 8.3)],
+				["hangar mouth", Vector3(4.2, hy, -12.6), Vector3(3.0, hy, -18)]]:
+			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
+	return out
+
+
+## A point in the corridor's rooms: `x` along its wall, `z` out from the
+## middle of the war room.
+static func annex(x: float, z: float) -> Vector3:
+	return RoomDressing.wall_along(RoomDressing.SIDE_WALL) * x + RoomDressing.wall_out(RoomDressing.SIDE_WALL) * z
+
+
+## Which room a point is in: "war", "hall", "bunk", "lock", "med", "mess",
+## "hangar", "reactor" or "cockpit".
+static func room_at(p: Vector3) -> String:
+	if p.y > 20.0:
+		return "cockpit"
+	if p.y < -20.0:
+		return "reactor" if p.z > ShipDecks.HG_BACK else "hangar"
+	var out := p.dot(RoomDressing.wall_out(RoomDressing.SIDE_WALL))
+	if out > RoomDressing.HALL_END:
+		return "med"
+	if out > RoomDressing.RADIUS:
+		var x := p.dot(RoomDressing.wall_along(RoomDressing.SIDE_WALL))
+		if x < RoomDressing.HALL_X.x:
+			return "bunk"
+		return "lock" if x > RoomDressing.HALL_X.y else "hall"
+	if p.dot(RoomDressing.wall_out(RoomDressing.MESS_WALL)) > RoomDressing.RADIUS:
+		return "mess"
+	return "war"

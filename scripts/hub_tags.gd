@@ -100,7 +100,8 @@ class _Tag extends PanelContainer:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 1)
 		add_child(col)
-		col.add_child(UITheme.title(String(t.title), 18))
+		if String(t.title) != "":
+			col.add_child(UITheme.title(String(t.title), 18))
 		if String(t.get("sub", "")) != "":
 			col.add_child(UITheme.label(String(t.sub), 14, UITheme.GOLD if amber else UITheme.MUTED))
 		var keys: Array = t.get("keys", [])

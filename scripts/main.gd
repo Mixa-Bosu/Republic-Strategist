@@ -236,6 +236,7 @@ func _ready() -> void:
 	dialogue = DialoguePanel.new()
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)
+	room.overheard.connect(func(id: String, talk: Dictionary): dialogue.walk_in(id, talk))
 	room.hangar_requested.connect(func(): armoury.open("ships"))
 	room.medic_talk_requested.connect(func(t: Dictionary):
 		var lines: Array = Talks.MEDIC_LINES[randi() % Talks.MEDIC_LINES.size()]

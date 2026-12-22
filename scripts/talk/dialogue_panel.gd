@@ -192,6 +192,25 @@ func say_lines(char_id: String, lines: Array, title := "") -> void:
 	_go("start")
 
 
+## You've walked in on some of the crew talking (v0.63, CrewTalk): what they
+## say to that, and your answer. "!talk" goes on to talking with him as usual.
+func walk_in(char_id: String, talk: Dictionary) -> void:
+	var info := Cast.info(char_id)
+	if info.is_empty():
+		return
+	_gain.text = ""
+	_gain_t = 0.0
+	_trooper = {}
+	_id = char_id
+	_speaking = ""
+	_set_speaker(char_id)
+	_talk = talk
+	_refresh_plate()
+	visible = true
+	move_to_front()
+	_go("start")
+
+
 ## One of your own clones says a few lines in the box (v0.54: the medic who
 ## runs the medbay once Cider's gone). Not a cast member: no friendship bar.
 func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
@@ -440,6 +459,9 @@ func _choose(i: int) -> void:
 		# Command, the envoy). A "result" node shows what the action said.
 		var what := next.substr(1).get_slice(">", 0)
 		next = next.get_slice(">", 1)
+		if what == "talk":
+			open(_id)
+			return
 		if what.begins_with("pro_"):
 			Prologue.act(what)
 		elif what.begins_with("chip_"):

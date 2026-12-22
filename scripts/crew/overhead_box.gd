@@ -1,0 +1,147 @@
+class_name OverheadBox
+extends Sprite3D
+## A small dialogue box over a clone's head, in the room itself (v0.63,
+## Casper: "like the textbox as they speak to you, but just in 3d above their
+## head and smaller without their headshot there"). It turns to face you, its
+## letters come one by one with his hum (Speech), and it stays easy to read
+## from about a metre to six; further off it's only "...", so you know
+## somebody is talking.
+
+const PX := 0.00125          # metres a pixel (the box is drawn at twice its size)
+const SIZE := Vector2i(400, 200)
+const WIDE := 300.0          # a line of words is no longer than this
+const NEAR := 6.0            # readable up to here
+const FAR := 13.0            # and seen up to here
+const HOLD := 1.7            # seconds it stays once he's said it
+const CPS := 30.0
+
+var rig: TrooperRig           # whose it is
+var line: Speech
+var t := 0.0
+var over := true              # nothing to say
+var tall := 1.85
+var _text := ""
+var _dots := false
+var _root: Control
+var _name: Label
+var _words: Label
+var _view: SubViewport
+
+
+func _init() -> void:
+	_view = SubViewport.new()
+	_view.transparent_bg = true
+	_view.size = SIZE * 2
+	_view.size_2d_override = SIZE
+	_view.size_2d_override_stretch = true
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_view)
+	_root = Control.new()
+	_root.size = SIZE
+	_view.add_child(_root)
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", UITheme.speech_box(11))
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = 1.0
+	box.anchor_bottom = 1.0
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.offset_bottom = -22
+	box.offset_top = -22
+	_root.add_child(box)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	box.add_child(col)
+	_name = UITheme.title("", 15)
+	col.add_child(_name)
+	_words = UITheme.label("", 18, UITheme.TEXT, true)
+	_words.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	col.add_child(_words)
+	# The little point under it, at whoever is talking.
+	var tip := Control.new()
+	tip.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	tip.draw.connect(func():
+		tip.draw_colored_polygon(PackedVector2Array([Vector2(-9, -22), Vector2(9, -22), Vector2(0, -9)]), UITheme.LINE)
+		tip.draw_colored_polygon(PackedVector2Array([Vector2(-6.5, -23.5), Vector2(6.5, -23.5), Vector2(0, -12.5)]), Color(UITheme.PANEL, 1.0)))
+	_root.add_child(tip)
+	texture = _view.get_texture()
+	billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	shaded = false
+	texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	offset = Vector2(0, SIZE.y - 18)     # the point's end is this node
+	render_priority = 10
+	layers = 1 | 16 | 32
+	visible = false
+
+
+## He says a line. `who` is his id in Cast (and his voice).
+func say(his: TrooperRig, who: String, text: String, high := 1.85) -> void:
+	hush()
+	rig = his
+	tall = high
+	t = 0.0
+	over = false
+	var info := Cast.info(who)
+	_name.text = Cast.short_of(who)
+	_name.add_theme_color_override("font_color", Color(String(info.get("col", "eefaff"))).lerp(UITheme.TEXT, 0.25))
+	line = Speech.new(who, text, {"cps": CPS, "at": his})
+	_text = line.plain
+	_dots = false
+	_fill()
+	modulate.a = 0.0
+
+
+func hush() -> void:
+	if line != null:
+		line.stop()
+	line = null
+	over = true
+	visible = false
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+func _fill() -> void:
+	_name.visible = not _dots
+	_words.text = "..." if _dots else _text
+	var f := _words.get_theme_font("font")
+	var w := f.get_multiline_string_size(_words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 4.0
+	# (two even rows rather than a long one and a single word)
+	_words.custom_minimum_size.x = w if w <= WIDE else clampf(w * 0.56, 170.0, WIDE)
+
+
+## One frame. `eye` is where you look from, `clear` that he's in the room
+## you're in, so nothing but a door frame could cut the box.
+func tick(delta: float, eye: Vector3, clear: bool) -> void:
+	if over:
+		return
+	if rig == null or not is_instance_valid(rig):
+		hush()
+		return
+	t += delta
+	var n := line.at(t)
+	var stay := line.total + HOLD + minf(1.0, _text.length() * 0.012)
+	if t >= stay:
+		hush()
+		return
+	var head := rig.global_position + Vector3(0, tall + 0.05, 0)
+	var far := eye.distance_to(head)
+	visible = rig.is_visible_in_tree() and far < FAR
+	if not visible:
+		_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var dots := far > (NEAR + 0.4 if not _dots else NEAR)
+	if dots != _dots:
+		_dots = dots
+		_fill()
+	_words.visible_characters = 1 + int(t * 2.5) % 3 if _dots else (n if n < _text.length() else -1)
+	no_depth_test = clear
+	global_position = head
+	pixel_size = PX * 1.75 * clampf(far, 1.4, NEAR) / 2.5
+	modulate.a = clampf(minf(t / 0.15, (stay - t) / 0.25), 0.0, 1.0)
+
+
+## All the words are out (he may still be holding the box up).
+func said() -> bool:
+	return over or t >= line.total

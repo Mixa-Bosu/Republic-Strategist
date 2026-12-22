@@ -1535,7 +1535,7 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	var bench_at := Vector3(lx - 0.2, 0, lz)
 	for bz in [-0.76, 0.76]:
 		ShipKit.prop(root, "mess_table", "Bench", bench_at + Vector3(0, -0.015, bz * 0.98), PI / 2.0, Color(1.8, 1.8, 1.8), 1.0).scale *= Vector3(0.575, 1, 1.25)
-	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, bench_at)), Vector3(0.6, 0, 3.0))
+	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, bench_at)), Vector3(0.6, 0, 2.7))
 	# A rack of rifles by the door.
 	var rack := Node3D.new()
 	rack.position = Vector3(LOCK_X.x + 0.02, 0, LOCK_Z.x + 0.72)
