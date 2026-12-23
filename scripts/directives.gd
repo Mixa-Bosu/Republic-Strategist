@@ -314,17 +314,6 @@ static func time_left(d: Dictionary) -> int:
 	return maxi(0, int(float(d.get("ends_at", 0.0)) - now))
 
 
-## Their score card for the dialogue name plate.
-static func record(id: String) -> String:
-	var d := of(id)
-	var bits := ["%d done" % int(d.get("done", 0))]
-	if int(d.get("failed", 0)) > 0:
-		bits.append("%d failed" % int(d.failed))
-	if int(d.get("streak", 0)) > 0:
-		bits.append("%d in a row" % int(d.streak))
-	return ", ".join(bits)
-
-
 static func title(d: Dictionary) -> String:
 	return String(TYPES.get(String(d.get("type", "")), {}).get("title", "")).replace("{target}", String(d.get("target", "")))
 
@@ -347,7 +336,7 @@ static func reward(d: Dictionary) -> Array:
 	return [int(round(int(t.get("credits", 0)) * k)), int(round(int(t.get("supplies", 0)) * k))]
 
 
-## What the player picked in the dialogue: accept / decline / abandon.
+## What the player picked on the call: accept / decline / abandon.
 static func act(id: String, what: String) -> void:
 	var d := of(id)
 	match what:
@@ -417,39 +406,76 @@ static func _fail(id: String, d: Dictionary) -> void:
 	Game.changed.emit()
 
 
-## Their conversation in the hub, by state. Options whose target starts with
-## "!" run act() first ("!accept>ok" = accept, then node "ok").
-static func talk(id: String) -> Dictionary:
+## "5 days", "4 days 23 h": counted in hours, so a new order doesn't lose a
+## whole day the second you take it.
+static func left_text(d: Dictionary) -> String:
+	var t := time_left(d)
+	if t < 48.0 * 3600.0:
+		return Game.duration_text(t)
+	var h := ceili(t / 3600.0)
+	return "%d days" % (h / 24) if h % 24 == 0 else "%d days %d h" % [h / 24, h % 24]
+
+
+# ================================================================ the call (HighCommandView)
+
+## You've got him on the line: is his order still one that can be done?
+static func look_again(id: String) -> void:
+	_check(id, of(id))
+
+
+## What he says: "" as he comes on, else his answer to what you did ("accept",
+## "decline", "abandon"; "sure" = you want to call it off, he makes certain).
+static func says(id: String, what := "") -> String:
 	var d := of(id)
-	_check(id, d)
-	var nodes := {}
+	match what:
+		"accept":
+			return "Good. The clock is running: %s." % Game.duration_text(int(TYPES[d.type].hours) * 3600)
+		"decline":
+			return "Understood. I'll have something else for you in a few hours."
+		"sure":
+			return "Then say so now and I'll tell High Command. It counts as a failed directive."
+		"abandon":
+			return "Very well. High Command will be told."
 	match String(d.state):
 		"offer":
-			var r := reward(d)
-			nodes.start = {"say": [brief(d)], "opts": [
-				["\"Consider it done.\"", "!accept>ok", 0],
-				["\"What does High Command offer for it?\"", "reward", 0],
-				["\"Not now.\"", "!decline>later", 0]]}
-			nodes.reward = {"say": ["%d credits and %d supplies when it's done.%s" % [r[0], r[1],
-				" Do it and it's your third in a row: that's a commendation." if (int(d.get("streak", 0)) + 1) % STREAK == 0 else ""]],
-				"opts": [["\"Consider it done.\"", "!accept>ok", 0], ["\"Not now.\"", "!decline>later", 0]]}
-			nodes.ok = {"say": ["Good. The clock is running: %s." % Game.duration_text(int(TYPES[d.type].hours) * 3600)], "opts": [["\"Dismissed.\"", "", 0]]}
-			nodes.later = {"say": ["Understood. I'll have something else for you in a few hours."], "opts": [["\"Thank you.\"", "", 0]]}
+			return brief(d)
 		"active":
-			var left := time_left(d)
 			var prog := "" if int(d.need) <= 1 else " %d of %d so far." % [int(d.get("have", 0)), int(d.need)]
 			if d.type == "free_pows":
 				prog = " The closest ones we know of are on %s." % _lead(d)
-			var held := " The clock is stopped while the war is paused." if Game.is_paused() else ""
-			nodes.start = {"say": ["\"%s\": %s left.%s%s" % [title(d), Game.duration_text(left), prog, held]], "opts": [
-				["\"We're on it.\"", "", 0],
-				["\"We can't do this one.\"", "giveup", 0]]}
-			nodes.giveup = {"say": ["Then say so now and I'll tell High Command. It counts as a failed directive."],
-				"opts": [["\"Call it off.\"", "!abandon>", 0], ["\"No, we'll manage.\"", "", 0]]}
-		_:
-			var idle: Array = IDLE[id]
-			nodes.start = {"say": [idle[randi() % idle.size()]], "opts": [["\"Carry on.\"", "", 0]]}
-	return {"id": "chat", "title": "High Command", "nodes": nodes}
+			return "\"%s\": %s left.%s%s" % [title(d), left_text(d), prog, " The clock is stopped while the war is paused." if Game.is_paused() else ""]
+	var idle: Array = IDLE[id]
+	return idle[randi() % idle.size()]
+
+
+## The world an order is about ("" = any will do).
+static func world_of(d: Dictionary) -> String:
+	if not String(d.get("state", "")) in ["offer", "active"]:
+		return ""
+	var pid := _prison() if String(d.get("type", "")) == "free_pows" else String(d.get("pid", ""))
+	return pid if Game.planets.has(pid) else ""
+
+
+## The lines on his order's card: [what, how much, colour?].
+static func card(id: String) -> Array:
+	var d := of(id)
+	var out := []
+	var pid := world_of(d)
+	if pid != "":
+		out.append(["World", String(Game.planets[pid].name)])
+	if d.state == "active":
+		if int(d.need) > 1:
+			out.append(["Progress", "%d/%d" % [int(d.get("have", 0)), int(d.need)]])
+		out.append(["Time left", left_text(d)])
+	elif d.state == "offer":
+		out.append(["Time limit", Game.duration_text(int(TYPES[d.type].hours) * 3600)])
+	if d.state != "idle":
+		var r := reward(d)
+		out.append(["Pay", "%d credits, %d supplies" % [r[0], r[1]], UITheme.GREEN])
+	out.append(["Done", str(int(d.get("done", 0)))])
+	if int(d.get("failed", 0)) > 0:
+		out.append(["Failed", str(int(d.failed))])
+	return out
 
 
 ## Radio lines for directive kinds (Transmissions.line falls back here).

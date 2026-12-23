@@ -476,7 +476,7 @@ func _update_hint(b: Dictionary) -> void:
 	_hint.visible = t != ""
 	if t == "":
 		return
-	_hint.text = t
+	Speech.caption(_hint, t)
 	var held: bool = view.mode == "battle" and (Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL))
 	_hint.modulate.a = 1.0 if view._pick_move or held or not fu.is_empty() else minf(1.0, _hint_t)
 	var low := -24.0 - (ring.reach() if ring.visible else 0.0)

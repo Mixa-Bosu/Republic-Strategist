@@ -92,6 +92,39 @@ static func type_out(label: Control, who_: String, text: String, opts := {}) -> 
 	return s
 
 
+## A line of the game's own, nobody's voice: "War clock: paused" (Casper, Dec
+## 23: "the text at the bottom ... i want to have a typewriting effect too").
+## It types itself on the label, nothing to tick. What it shares with the line
+## that stands there stays, so of "War clock: paused" only the last word is
+## typed when the clock runs again. Returns the seconds it takes.
+static func caption(label: Control, text: String) -> float:
+	var was := String(label.get("text"))
+	var old: Variant = label.get_meta("typing") if label.has_meta("typing") else null
+	if was == text and not text.is_empty():
+		return 0.0
+	if old is Tween:
+		(old as Tween).kill()
+	var same := 0
+	if label.is_visible_in_tree() and label.modulate.a > 0.05:
+		while same < mini(was.length(), text.length()) and was[same] == text[same]:
+			same += 1
+		var seen := int(label.get("visible_characters"))
+		if seen >= 0:
+			same = mini(same, seen)     # (he hadn't got further than that)
+	if not label.is_inside_tree() or same >= text.length():
+		label.set("text", text)
+		label.set("visible_characters", -1)
+		return 0.0
+	var s := type_out(label, "", text, {"cps": 52.0, "max": 1.4})
+	var from := s._times[same - 1] if same > 0 else 0.0
+	label.set("visible_characters", same)
+	var tw := label.create_tween()
+	label.set_meta("typing", tw)
+	tw.tween_method(func(t: float): label.set("visible_characters", s.shown(t)), from, s.total, maxf(0.01, s.total - from))
+	tw.tween_callback(func(): label.set("visible_characters", -1))
+	return s.total - from
+
+
 ## Is somebody else in the middle of a line on screen? Whoever has to wait
 ## his turn asks this first (Casper, Dec 22: "let's make Minks wait until
 ## hunker is done"). A line on a hidden or stopped panel doesn't count.

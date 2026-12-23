@@ -35,6 +35,7 @@ var armoury: Control
 var research: Control
 var logistics: Control
 var channels: RegimentOffice # the other regiments' commanders
+var high_command: HighCommandView
 var office: HolonetOffice   # Chime's holonet office (worlds, Senate, requisitions)
 var dialogue: DialoguePanel
 var story_view: CrewRecords       ## the crew records
@@ -96,7 +97,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -218,6 +219,14 @@ func _ready() -> void:
 	channels.land_requested.connect(func(id):
 		channels.close()
 		_start_relief(id))
+	# General Cross and Commodore Tallis, and the orders they have for you.
+	high_command = HighCommandView.new()
+	high_command.hide()
+	_ui.add_child(high_command)
+	room.high_command_requested.connect(func(id): high_command.open(id))
+	high_command.focus_requested.connect(func(pid):
+		high_command.close()
+		room.fly_to(pid))
 	# Hunker's calls (part 5): a decision in a space battle, as a transmission.
 	calls = preload("res://scripts/space/call_panel.gd").new()
 	calls.hide()
@@ -380,7 +389,7 @@ func _ready() -> void:
 	pt.timeout.connect(_arrivals_poll)
 	add_child(pt)
 	# You hear a screen open and shut, and a call come in and end.
-	for c in [planet_view, ship_view, army_screen, armoury, research, logistics, office, channels, story_view, plan, muster, system_menu, credits_view]:
+	for c in [planet_view, ship_view, army_screen, armoury, research, logistics, office, channels, high_command, story_view, plan, muster, system_menu, credits_view]:
 		Sfx.screen(c)
 	for c in [brig, calls, prizes, hail]:
 		Sfx.screen(c, "call_in", "call_out")
@@ -408,6 +417,9 @@ func _ready() -> void:
 func talk_to(id: String, where := "") -> void:
 	if _help:
 		_help.hide()
+	if Directives.is_officer(id):
+		high_command.open(id)       # (they have a screen of their own)
+		return
 	dialogue.open(id, where)
 
 
@@ -633,7 +645,7 @@ func _go_aboard(slot: String) -> void:
 func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
-	for c in [army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, hail,
+	for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail,
 			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
@@ -692,7 +704,7 @@ func _fight_blocked() -> bool:
 			return true
 	if _warm != null and _warm.busy:
 		return true
-	for c in [room, army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, help_library, brig]:
+	for c in [room, army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, help_library, brig]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return false
 	return true

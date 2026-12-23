@@ -17,6 +17,7 @@ signal help_requested
 signal logistics_requested
 signal talk_requested(pid: String)
 signal cast_talk_requested(id: String)   # talk to a story clone in the hub
+signal high_command_requested(id: String)   # General Cross or Commodore Tallis, "" = whoever has something
 signal overheard(id: String, talk: Dictionary)   # you've walked in on two of them talking (v0.63)
 signal trooper_requested(uid: int)        # Halves or Dumpling in the bunk room: his record
 signal medic_talk_requested(t: Dictionary)  # the medic running the medbay after Cider (v0.54)
@@ -105,7 +106,6 @@ var _lead: Control              # the line from the planet's pane to the planet
 var _link_btn: Button
 var _log_btn: Button
 var _into: VBoxContainer        # where _force_row puts its rows (ships left, garrisons right)
-var _hc_menu: PopupMenu
 var _look_t := 0.0
 var _panel_title: Label
 var _panel_body: RichTextLabel
@@ -1029,28 +1029,9 @@ func _refresh_hc() -> void:
 	UITheme.call_to(_hc_btn, waiting > 0)
 
 
-## Open the channel: straight to the one officer with something, or a short
-## list when both have.
+## Open the channel (HighCommandView): whoever has something speaks first.
 func _open_hc() -> void:
-	var ids := []
-	for id in Directives.OFFICERS:
-		if String(Directives.of(id).state) in ["offer", "active"]:
-			ids.append(id)
-	if ids.size() == 1:
-		cast_talk_requested.emit(ids[0])
-		return
-	_hc_menu.clear()
-	var i := 0
-	for id in Directives.OFFICERS:
-		var d := Directives.of(id)
-		var what := "nothing right now"
-		if d.state == "offer":
-			what = "new: " + Directives.title(d)
-		elif d.state == "active":
-			what = "%s (%s left)" % [Directives.title(d), Game.duration_text(Directives.time_left(d))]
-		_hc_menu.add_item("%s: %s" % [String(Cast.info(id).name), what], i)
-		i += 1
-	_hc_menu.popup_centered()
+	high_command_requested.emit("")
 
 
 ## The story clones wear what you picked for them in the Armoury (Casper,
@@ -1148,8 +1129,7 @@ func _ui_busy() -> bool:
 		return true
 	if needs_cursor.is_valid() and needs_cursor.call():
 		return true
-	return mustering or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible) \
-		or (_hc_menu != null and _hc_menu.visible)
+	return mustering or (_comlink != null and _comlink.visible) or (_desk != null and _desk.visible) or (_pause_panel != null and _pause_panel.visible) or (_orders != null and _orders.visible)
 
 
 ## One frame on foot (or gliding to or from the table).
@@ -2746,9 +2726,6 @@ func _build_hud() -> void:
 	_thumbs = ShipThumbs.new()
 	add_child(_thumbs)
 	_thumbs.rendered.connect(func(_k): _refresh_hud())
-	_hc_menu = PopupMenu.new()
-	_hc_menu.id_pressed.connect(func(i: int): cast_talk_requested.emit(Directives.OFFICERS.keys()[i]))
-	add_child(_hc_menu)
 
 	# Everything that belongs to the holotable. On foot none of it shows:
 	# there each menu lives in its own room (Casper, Dec 22).
@@ -2793,7 +2770,7 @@ func _build_hud() -> void:
 	# Cross or Tallis calling with a directive: click the call to answer.
 	_transmit.speaker_clicked.connect(func(who: String):
 		if Directives.is_officer(who) and String(Directives.of(who).state) in ["offer", "active"]:
-			cast_talk_requested.emit(who)
+			high_command_requested.emit(who)
 		elif String(_transmit.current().get("chan", "")) != "":
 			regiments_requested.emit(String(_transmit.current().chan))
 		elif who in Contacts.PEOPLE.values():
@@ -3158,8 +3135,11 @@ func _update_clock() -> void:
 func toast(text: String) -> void:
 	if _toast == null:
 		return
-	_toast.text = text
-	_toast_time = 3.5
+	# (The same words again once they've faded are a new message.)
+	if _toast_time <= 0.0:
+		_toast.text = ""
+	_toast.modulate.a = 1.0
+	_toast_time = 3.5 + Speech.caption(_toast, text)
 
 
 func _refresh_hud() -> void:

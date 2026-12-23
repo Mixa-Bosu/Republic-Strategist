@@ -67,7 +67,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _say(t: String) -> void:
-	_toast.text = t
+	Speech.caption(_toast, t)
 
 
 func _panel(title: String, help: String) -> VBoxContainer:

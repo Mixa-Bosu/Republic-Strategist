@@ -156,8 +156,6 @@ func open(char_id: String, where := "") -> void:
 		_talk = SideStories.talk(char_id)  # Soi's 496th (v0.52)
 	elif Kamino.urgent(char_id):
 		_talk = Kamino.talk(char_id)       # Chime's long-range array
-	elif Directives.is_officer(char_id):
-		_talk = Directives.talk(char_id)   # High Command: directives
 	elif Envoy.urgent(char_id):
 		_talk = Envoy.talk(char_id)        # the council after a lost Venator, Chime's brief
 	elif Game.cast_wounded(char_id):
@@ -375,11 +373,7 @@ func _set_speaker(who: String) -> void:
 
 func _refresh_plate() -> void:
 	var info := Cast.info(_id)
-	_rel_bar.visible = not Directives.is_officer(_id)
-	if Directives.is_officer(_id):
-		# High Command keeps score in directives, not friendship.
-		_sub.text = "%s  ·  %s" % [info.role, Directives.record(_id)]
-		return
+	_rel_bar.visible = true
 	var r := Game.rel(_id)
 	_rel_bar.value = r
 	var what := String(_talk.get("title", ""))
@@ -542,8 +536,6 @@ func _choose(i: int) -> void:
 			_go(next)
 			channels_requested.emit()
 			return
-		elif Directives.is_officer(_id):
-			Directives.act(_id, what)
 		elif what.ends_with("office"):
 			Envoy.act(what)
 			_go(next)

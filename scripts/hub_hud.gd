@@ -151,7 +151,7 @@ func set_goals(list: Array) -> void:
 	if next == "":
 		return
 	_goal.visible = true
-	_goal_text.text = next.get_slice(" (", 0) if next.length() > 60 else next
+	Speech.caption(_goal_text, next.get_slice(" (", 0) if next.length() > 60 else next)
 	_goal_bar.get_parent().visible = list.size() > 1
 	_goal_bar.max_value = list.size()
 	_goal_bar.value = done
@@ -162,11 +162,12 @@ func set_goals(list: Array) -> void:
 func set_alerts(alerts: Array, here := "") -> void:
 	_badge.visible = not alerts.is_empty()
 	_badge_n.text = str(alerts.size())
-	_why.text = ""
-	if not alerts.is_empty():
+	if alerts.is_empty():
+		_why.text = ""
+	else:
 		var a: Dictionary = alerts[0]
 		var where := " (%s)" % String(Comlink.NAMES.get(a.room, a.room)).to_lower() if here != "" and a.room != here and HubAlerts.leads(a) else ""
-		_why.text = String(a.text) + where + ("  " + String(a.clock) if a.clock != "" else "")
+		Speech.caption(_why, String(a.text) + where + ("  " + String(a.clock) if a.clock != "" else ""))
 
 
 func tick(free_mouse: bool) -> void:

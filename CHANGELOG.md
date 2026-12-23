@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.137 (Dec 23): High Command on a screen of its own, and the bottom line types itself out
+Casper: "The call from high command UI and to pick which I go for is not like the UI or menus we currently have, lets fix it", and "The text at the bottom like "war clock paused" and stuff, i want to have a typewriting effect too".
+
+- **High Command** is one screen in the blue glass. General Cross stands on the projector on the left, Commodore Tallis on the right, each with the order he has for you on a pane beside him: the world, the time limit, the pay, how many you've done in a row (every third pays half more). **Accept** and **Decline** are on the pane, for both at once if you like. **Show world** goes to it on the holotable. The grey list and the talk box are gone.
+- An order you accepted shows the progress and the time left there, with **Call off** (asks once more, it counts as failed).
+- Click either of them, or left and right, and he says what he wants. Space: all of it at once. Esc: hang up.
+- The time left counts hours too ("4 days 23 h"), so a new order doesn't lose a day the second you take it.
+- **Lines without a voice type themselves out**: the messages at the bottom ("War clock: paused"), your goal and who wants you on the walk screen, the tips in the first fights and in space, the depot's answers. Words that stay the same stay put, only the new end is typed. It never takes more than a second and a half.
+- For other code: `Speech.caption(label, text)` types a line without a voice and says how long it takes. `HighCommandView` (`scripts/high_command_view.gd`) is the screen, `Directives.says`, `card` and `world_of` are its words. `Classes.CLASSES` has `short`, `job`, `icon` and `base` for every class; `Classes.stats(id)` is what a private of that class has in a fight, and the fights read it from there.
+
 ## v0.136 (Dec 23): Ground battles: pause, prisoners first, sharpshooter droids, wrecks that lie still
 Casper's notes from playing it on hard.
 

@@ -470,7 +470,7 @@ func place() -> String:
 ## A lesson in the tutorial ("" = none).
 func lesson(text: String) -> void:
 	_hint.visible = text != ""
-	_hint_label.text = text
+	Speech.caption(_hint_label, text)
 
 
 ## Something happened: a line top right for a few seconds, and in the log.

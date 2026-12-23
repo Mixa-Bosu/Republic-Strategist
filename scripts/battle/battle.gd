@@ -1236,19 +1236,10 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		"ow": {},
 	}
 	if not droid:
-		var cls := Classes.of(t)
-		match cls:
-			"sniper":
-				u.aim += 12
-				u.range = 13
-				u.weapon = "sniper"
-			"recon", "barc":
-				u.move += 2
-			"arc", "commando":
-				u.hp += 2
-				u.aim += 5
-			"ordnance":
-				u.dmg += 1
+		var mine := Classes.stats(Classes.of(t))
+		for k in ["hp", "aim", "move", "range", "dmg"]:
+			u[k] += mine[k] - Classes.PLAIN[k]
+		u.weapon = mine.weapon
 		u.slicer = Abilities.can_slice(t)
 	elif DroidRig.kind_for(t) == "b2":
 		# Super battle droids: tougher, and steadier on overwatch.
