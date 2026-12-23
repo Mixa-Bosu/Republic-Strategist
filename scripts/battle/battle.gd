@@ -968,7 +968,9 @@ func _make_field() -> void:
 			elif mission.kind == "rescue" and i == 0:
 				vault = "captive"
 			else:
-				vault = "loot" if mission.kind in ["rescue", "cells", "power"] or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
+				# (Where the job is to clear the field, or to hold what is yours,
+				# nobody is locked up: a prisoner makes it a rescue.)
+				vault = "loot" if mission.kind in ["rescue", "cells", "power", "clear"] or not mission.attacking or rng.randf() >= CAPTIVE_ODDS or props.any(func(p): return p.kind == "captive") else "captive"
 		_build_compound(c, vault)
 	if not m.wall.is_empty():
 		_build_compound(m.wall, "")
@@ -1192,6 +1194,8 @@ func _add_terminal(c: Vector2i, kind: String) -> void:
 func _captive_trooper() -> Dictionary:
 	if not relief.is_empty() and _relief_row().has("prisoner"):
 		return Beside.prisoner(relief.reg, _relief_row())   # one of theirs (beside.gd)
+	if not test and Game.planets.has(planet_id) and Game.planets[planet_id].has("inmate"):
+		return Game.planets[planet_id].inmate.duplicate(true)      # the one you had to leave there
 	var classes := ["infantry", "infantry", "infantry", "medic", "arf", "sniper", "signaller", "ordnance", "mp"]
 	var cls: String = classes[randi() % classes.size()]
 	return {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": ["private", "private", "lance", "corporal"][randi() % 4],
@@ -3095,9 +3099,6 @@ func auto_resolve() -> void:
 	mode = "move"
 	target = {}
 	for i in 60:
-		# (They stay for a prisoner until more droids come for them.)
-		if mission != null and mission.after and mission.relief_in() < 0 and mission.calls > 0:
-			mission.leaving = true
 		# Whoever holds the sky uses it, one salvo a round, where it pays.
 		if incoming.x >= 0:
 			var zone := incoming
@@ -3298,6 +3299,11 @@ func _finish(winner: String) -> void:
 		else:
 			Game.planets[planet_id].erase("beat_us")
 		Mission.done_at(planet_id)
+		_still_in_there(winner)
+	# (They left him in there and nobody guards him: their reinforcements do.)
+	var landed := 0
+	if mission != null and mission.leaving and fighters(Game.CIS).is_empty():
+		landed = clampi(roundi(mission.strength / 4.0), 1, 3)
 	# Service records: every clone who fought gets this battle on his record.
 	var where: String = planet_id if prize.is_empty() else "ship:the " + String(prize.get("name", "Separatist ship"))
 	for u in units:
@@ -3322,6 +3328,8 @@ func _finish(winner: String) -> void:
 			guard[u.army] = true
 	if not guard.is_empty():
 		survivors["_guard"] = guard
+	if landed > 0:
+		survivors["_landed"] = landed
 	hide()
 	view.hide()
 	if tutorial:
@@ -3349,17 +3357,35 @@ func _note_report(winner: String) -> void:
 		report.what = String(mission.info.title)
 		report.kind = String(mission.kind)
 		report.vip_lost = not mission.vip.is_empty() and int(mission.vip.hp) <= 0
+		report.left = mission.leaving
 		if mission.kind != "clear":
 			report.lines.append(["flag", mission.last_word(winner)])
 	for u in units:
 		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false) and not u.t.get("captive", false) or u.t.get("extra", false):
 			continue
 		if u.t.get("captive", false):
-			if u.hp > 0:
+			if _got_out(u):
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
+
+
+## A prisoner nobody got to is still in his cell: the next fight there is
+## about him. (Once he's out, or dead, it's anybody's again.)
+func _still_in_there(winner: String) -> void:
+	var p: Dictionary = Game.planets[planet_id]
+	p.erase("inmate")
+	if winner == Game.REPUBLIC or not mission.attacking or not mission._locked_up():
+		return
+	Mission.make(planet_id, "rescue")
+	p.inmate = props.filter(func(o): return o.kind == "captive" and not o.used)[0].t.duplicate(true)
+
+
+## On his feet, or down and still alive when it was over (Casper, Dec 22: "if
+## we finish a mission while people are bleeding out, they live").
+func _got_out(u: Dictionary) -> bool:
+	return u.hp > 0 or u.has("down") and String(u.down.out) != "dead"
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
@@ -3370,7 +3396,7 @@ func _bring_home() -> void:
 	var freed := []
 	var army_id := -1
 	for u in units:
-		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false) and not Operation.keeps(u.t):
+		if u.side == Game.REPUBLIC and u.t.get("captive", false) and _got_out(u) and not u.t.get("ally", false) and not Operation.keeps(u.t):
 			freed.append(u.t)
 			army_id = int(u.army)
 	var squad_name := ""
@@ -4072,8 +4098,8 @@ func _on_withdraw() -> void:
 	if busy or not player_turn or _ending:
 		return
 	if deck.is_empty():
-		if mission != null and mission.after:
-			# The job is done: they go without the man in the cell.
+		if mission != null and mission.can_leave():
+			# They go without the man in the cell: the mission is lost.
 			mission.leaving = true
 			_check_end()
 		return

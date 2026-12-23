@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.151.1 (Dec 24): A prisoner mission is about the prisoner
+Casper, asked whether leaving him should still win: "no it shouldnt be a win. Main objective is getting him out, sub-objective is killing all the droids." And on the 4 rounds until reinforcements: "4 rounds are enough".
+
+- **Main objective: get him out.** Without him the mission is lost, on every mission with somebody in a cell. On cannon, landing zone and general missions "Free prisoner" is on the list from the start, with a mark on his cell.
+- **Optional: destroy all droids.** 60 credits on top on a prisoner rescue, once every droid on the field has been down.
+- **Fall back** is what the Extract button is now. It asks first: "Mission lost. Sure?"
+- **He stays in his cell** if you leave or lose. The next mission on that world is getting him out, the same man, and if you had cleared the field a new droid army holds it by then. Minks has something to say about it too.
+- Freed and bleeding: you have the usual 3 turns to stabilise him. Bled out, the mission is lost. Down but alive when it ends, he comes home.
+- Area clearance has nobody locked up any more, nor has a mission on your own world: a prisoner makes it a prisoner rescue, and those come up a little more often for it.
+- For other code: `Mission.can_leave()`, `leaving`, `swept` (the optional objective), `inmate`; `planets[pid].inmate` is the man still in there.
+
 ## v0.151 (Dec 24): The last of the sounds
 Casper: "Done music and sound". All fourteen of his picks are in, so everything he was asked about has its own sound. The new blasters (Z-6, DC-15A, the two pistols, RPS-6) still borrow another gun's; some for them are coming for him to hear.
 

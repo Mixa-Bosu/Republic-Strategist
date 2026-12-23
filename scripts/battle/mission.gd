@@ -35,10 +35,10 @@ const KINDS := {
 		"brief": "Objective: destroy both cannons with charges",
 		"won": "Cannons destroyed", "lost": "Cannons still firing. Fall back.",
 		"pay": {"credits": 120}},
-	"rescue": {"title": "Prisoner rescue", "on": ["attack"], "odds": 3, "guards": true,
+	"rescue": {"title": "Prisoner rescue", "on": ["attack"], "odds": 4, "guards": true,
 		"cols": 21, "rows": 13, "sites": [{"x": [0.6, 1.0], "plans": ["holding_block", "command_post", "strongroom", "depot"]}, {"x": [0.2, 0.6]}],
 		"hills": 3, "posts": 5, "guard": "site", "zone": "left",
-		"brief": "Objective: free the prisoner, extract to the LAAT",
+		"brief": "Objective: free the prisoner, extract to the LAAT. Optional: destroy all droids",
 		"won": "Prisoner extracted", "lost": "Prisoner lost. Fall back.", "pay": {"credits": 60}},
 	"hold": {"title": "Landing zone defence", "on": ["attack"], "odds": 3,
 		"cols": 19, "rows": 14, "sites": [{"x": [0.6, 1.0]}, {"x": [0.5, 0.9]}], "hills": 2, "posts": 4, "zone": "start", "start": "zone",
@@ -117,6 +117,7 @@ const CHARGES := ["Turntable", "Ammo lift", "Power feed"]     # where they go on
 const WIRED := ["Near end", "Middle", "Far end"]              # ... and where theirs are on the bridge
 const WIRES := 2              # what one of those takes: one for an action, Ordnance does it in one
 const PRISON := ["rescue", "cells"]                # these are about getting somebody out of a cell
+const SWEEP_PAY := 60         # ... and pay this on top if every droid went down as well (Casper, Dec 24: "sub-objective")
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
 const KNOWN_BY := {"hold": "large landing", "relay_ours": "relay is their target", "clear_ours": "droid attack"}
@@ -196,7 +197,9 @@ var waiting: Array = []      # real droids that didn't fit on the field: they co
 var strength := 8            # how many droids the world has here
 var over := ""               # set when the mission is decided
 var after := false           # the job is done, but one of ours is still in a cell: they stay for him
-var leaving := false         # ... or they go without him
+var leaving := false         # they give up on him: the mission is lost (Casper, Dec 24)
+var swept := false           # every droid has been down at once (PRISON: the optional objective)
+var inmate := {}             # the man out of a cell on a mission that has a job of its own as well
 var calls := 0               # how often more droids were sent for because the field was empty
 var _was_clean := false      # how it went up to then (clean)
 var _quiet := false          # ... and the field is empty (_relief)
@@ -556,6 +559,7 @@ func freed(m: Dictionary) -> void:
 		m.max_hp = maxi(int(m.max_hp), int(m.hp))
 		return
 	if kind != "rescue":
+		inmate = m
 		return
 	vip = m
 	m.vip = true
@@ -1077,6 +1081,8 @@ func _blow(i: int) -> float:
 
 func result() -> String:
 	_wrecks()
+	if leaving or _inmate_dead():
+		return CIS
 	if not after:
 		var r := _outcome()
 		if r != REP or kind in PRISON or not _locked_up():
@@ -1091,10 +1097,21 @@ func result() -> String:
 		_tell(true)
 	if b.fighters(REP).filter(func(u): return not u.get("unarmed", false)).is_empty():
 		return CIS
-	if leaving or not _locked_up():
+	if not _locked_up():
 		return REP
 	_relief()
 	return ""
+
+
+## Freed, and then he bled out: that isn't getting him out.
+func _inmate_dead() -> bool:
+	return inmate.has("down") and String(inmate.down.out) == "dead"
+
+
+## Can they give it up? Once there is nothing but the cell left to fight for,
+## and more droids on their way for as long as they stay.
+func can_leave() -> bool:
+	return _locked_up() and (after or kind in PRISON and calls > 0)
 
 
 ## Is it about somebody who has to be got out, whoever else is still standing?
@@ -1114,6 +1131,9 @@ func _relief() -> void:
 			_say_relief()
 	if more_coming():
 		return
+	if kind in PRISON and not swept:
+		swept = true
+		b._log_msg("[color=#7dff9a]All droids destroyed. Bonus: +%d credits[/color]" % SWEEP_PAY)
 	calls += 1
 	waves.append({"at": int(b.round_no) + RELIEF, "n": mini(clampi(roundi(strength / 4.0), 1, 3) + calls, _few(RELIEF_MOST)), "side": ["right", "top", "bottom"].pick_random(), "called": true})
 	_say_relief()
@@ -1175,10 +1195,12 @@ func _outcome() -> String:
 
 
 func last_word(winner: String) -> String:
+	if leaving:
+		return "Prisoner left behind"
+	if _inmate_dead():
+		return "Prisoner lost"
 	if after and winner != REP:
 		return "Detachment lost"
-	if after and _locked_up():
-		return String(info.won).trim_suffix(".") + ". Prisoner left behind."
 	return String(info.won if winner == REP else info.lost)
 
 
@@ -1186,6 +1208,8 @@ func last_word(winner: String) -> String:
 func pay(spoils: Dictionary) -> void:
 	for k in info.pay:
 		spoils[k] = int(spoils.get(k, 0)) + int(info.pay[k])
+	if swept:
+		spoils.credits = int(spoils.get("credits", 0)) + SWEEP_PAY
 
 
 ## The prisoners who are still in their cells.
@@ -1993,9 +2017,14 @@ func goal_state() -> Dictionary:
 		# The job itself is done: what's left is the man in the cell.
 		for l in lines:
 			l.done = true
-		lines.append({"text": "Free prisoner", "done": not _locked_up(), "now": 0, "of": 0})
 		left = -1
 		warn = ""
+	if not kind in PRISON and (_locked_up() or not inmate.is_empty()):
+		lines.append({"text": "Free prisoner", "done": not _locked_up(), "now": 0, "of": 0})
+		if not inmate.is_empty() and int(inmate.hp) <= 0 and not after:
+			warn = "Prisoner down"
+	if kind in PRISON:
+		lines.append({"text": "Optional: destroy all droids", "done": swept, "now": 0, "of": 0, "extra": true})
 	if relief_in() >= 0:
 		warn = "Enemy reinforcements: %s" % _rounds(relief_in())
 	if not incoming().is_empty():
@@ -2027,7 +2056,7 @@ func _line(text: String, now: int, of: int) -> Dictionary:
 ## What is marked on the field: [{kind: "zone" | "spot" | "unit", ...}].
 func marks() -> Array:
 	var out := []
-	if after:
+	if not kind in PRISON:
 		for c in _cell_goals():
 			out.append({"kind": "spot", "cell": c, "col": "gold", "text": "Prisoner"})
 	match kind if not after else "":
