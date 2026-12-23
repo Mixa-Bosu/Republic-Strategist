@@ -202,20 +202,29 @@ static func rank_ok(t: Dictionary, cls: String) -> bool:
 
 # ================================================================ armour
 
+## The classes any one of which opens this kit: the skin's own if it is made
+## for one (REGS "class": the Sharpshooter's a sniper), else its model's.
+static func kit_classes(id: String) -> Array:
+	return Bodygroups.REGS.get(Bodygroups.reg_of(id), {}).get("class", KIT_CLASS.get(Bodygroups.base_kit(id), []))
+
+
 ## May he wear this kit? Yes once its class is open, or if it's his own class.
 ## A skin you found aboard (Finds) waits for the class itself, whoever he is.
 static func kit_ok(kit: String, t: Dictionary) -> bool:
-	var need: Array = KIT_CLASS.get(Bodygroups.base_kit(kit), [])
+	var need := kit_classes(kit)
 	return need.is_empty() or need.any(func(c): return known(c)) \
 		or (Classes.of(t) in need and not Bodygroups.REGS.get(Bodygroups.reg_of(kit), {}).has("find"))
 
 
-## The kit he gets for a pick: this one, or the trooper's of the same regiment.
+## The kit he gets for a pick: this one, or the trooper's of the same regiment
+## (the 77th's if that one waits for a class too).
 static func kit(picked: String, t: Dictionary) -> String:
 	if kit_ok(picked, t):
 		return picked
 	var reg := Bodygroups.reg_of(picked)
-	return "trooper" if reg == "" else reg + "_trooper"
+	if reg == "":
+		return "trooper"
+	return reg + "_trooper" if kit_ok(reg + "_trooper", t) else Regiments.STAND_IN + "_trooper"
 
 
 static func paint_ok(marks: String, t: Dictionary) -> bool:

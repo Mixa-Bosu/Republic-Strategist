@@ -317,6 +317,7 @@ assets/                   your art, models and music
 - Unassigned regiment (trooper, officer, ARC, ARF, BARC, engineer, heavy, paratrooper, pilot, spec ops) models and textures: Garry's Mod clone models sent by Casper, from the same AussiWozzi addon family as the 327th.
 - Republic High Command, the 38th Armoured Division, the 50th Saberjowl Regiment, the 77th Expeditionary Fleet, the 91st Headhunters, the 100th Clone Company and the 496th Special Environment Battalion: our own paint on the unassigned regiment's models.
 - The 9th GICC skin (General Infantry Combat Corps), a trooper and an ARF you can find aboard: concept art by **inksans_fan2166**, our own paint after it on the unassigned regiment's models.
+- The Sharpshooter and 341st skins, hidden aboard as well: concept art by **@SmacksArt**, our own paint after it on the same models.
 - 212th Attack Battalion textures (212th, Ghost Company, 2nd Airborne Company, medics, ARC, Boil, Waxer, Commander Cody) and the 2nd Airborne paratrooper model: Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - 5th Fleet Regiment models (trooper, ARF, BARC, commander) and textures (5th Fleet, commander, ARC, medic): Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - DC-15S blaster carbine (Pte Pike's in the hub, and every clone's in a ground battle): from the Republic weapons models and "CGI weapons" textures sent by Casper. The texture was shrunk to 1024 px.

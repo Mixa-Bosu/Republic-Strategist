@@ -1796,13 +1796,13 @@ func _place_finds() -> void:
 		return
 	for id in Finds.hidden():
 		var info: Dictionary = Finds.LIST[id]
-		var deck: Dictionary = _decks.get(String(info.deck), {})
-		if _finds.has(id) or deck.is_empty():
+		var deck: Dictionary = _dressing if info.deck == "hub" else _decks.get(String(info.deck), {})
+		if _finds.has(id) or not deck.get(String(info.room)) is Node3D:
 			continue
 		var p := FindProp.make(id)
 		p.position = info.at
 		p.rotation.y = float(info.yaw)
-		(deck.get(String(info.room), deck.root) as Node3D).add_child(p)
+		(deck[String(info.room)] as Node3D).add_child(p)
 		_finds[id] = p
 		_annex_layer.call_deferred(p, int(info.get("layer", 1)))
 

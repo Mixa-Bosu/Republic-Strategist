@@ -85,6 +85,11 @@ const KITS := {
 	# Combat Corps, our paint after inksans_fan2166's concept art. A trooper
 	# and an ARF, no more (Casper, Dec 23).
 	"9_trooper": {"label": "9th GICC", "file": "clone_unassigned_officer", "std": true, "reg": "9"},
+	# Two more of them, after @SmacksArt's drawings (Casper: "lets just add
+	# those as easter eggs too"): a sharpshooter, for the sniper class, and a
+	# trooper of the 341st.
+	"sharp_trooper": {"label": "Sharpshooter", "file": "clone_unassigned_officer", "std": true, "reg": "sharp"},
+	"341_trooper": {"label": "341st", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "77_trooper"},
@@ -120,7 +125,8 @@ const CLASS_KIT := {
 ## "only": the borrowed models it comes in (left out: all of FILL_KITS); every
 ## other class wears the 77th's. "painted": worn as it was painted, whatever
 ## his rank and class (base kit -> its parts). "find": a secret aboard the ship
-## (Finds), not a regiment you meet.
+## (Finds), not a regiment you meet. "class": the classes any one of which
+## opens its trooper (Handbooks), for a skin that is one class's.
 const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
@@ -134,6 +140,9 @@ const REGS := {
 	"50": {"short": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
 	"9": {"short": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
+	"sharp": {"short": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
+		"class": ["sniper"], "find": "sharp"},
+	"341": {"short": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -244,8 +253,11 @@ const PAINTS_100 := [["none", "100th black"], ["medic", "Medic"], ["arc", "ARC h
 const PAINTS_50 := [["none", "50th olive"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 9th's: one paint.
 const PAINTS_9 := [["none", "9th GICC"]]
+const PAINTS_SHARP := [["none", "Sharpshooter"]]
+const PAINTS_341 := [["none", "341st"]]
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
-const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9}
+const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9,
+	"sharp": PAINTS_SHARP, "341": PAINTS_341}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
@@ -322,7 +334,7 @@ const MESHES := {
 const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
 	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
 	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"],
-	["9", "9th GICC"]]
+	["9", "9th GICC"], ["341", "341st"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38", "91st": "91",
 	"100th": "100", "50th": "50"}

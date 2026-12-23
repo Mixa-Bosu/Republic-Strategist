@@ -351,7 +351,7 @@ func _write() -> void:
 	row.add_theme_constant_override("separation", 9)
 	top.add_child(row)
 	row.add_child(UITheme.line_icon("star", 22, tint))
-	row.add_child(UITheme.title("Item unlocked", 24))
+	row.add_child(UITheme.title("Item unlocked" if Finds.open(_kit) else "Item found", 24))
 	_put(top, 0.0, 22.0)
 	# Under him: what it is.
 	var col := VBoxContainer.new()
@@ -421,7 +421,8 @@ func _chip(kit: String, what: String, tint: Color) -> PanelContainer:
 	p.add_child(row)
 	row.add_child(UITheme.line_icon("check" if yours else "lock", 17, UITheme.TEXT if yours else UITheme.MUTED))
 	var needs := " or ".join(Finds.classes(kit).map(func(c): return String(Classes.info(c).name)))
-	row.add_child(UITheme.label(what if yours else "%s: learn %s" % [what, needs], 17, UITheme.TEXT if yours else UITheme.MUTED))
+	var wait := "Needs: %s class" % needs if what == needs else "%s: learn %s" % [what, needs]
+	row.add_child(UITheme.label(what if yours else wait, 17, UITheme.TEXT if yours else UITheme.MUTED))
 	return p
 
 

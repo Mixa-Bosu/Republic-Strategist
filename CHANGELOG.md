@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.116.2 (Dec 23): Two more skins to find: the Sharpshooter and the 341st
+Casper: "Yeah lets just add those as easter eggs too".
+
+- **Sharpshooter skin** (white and lilac, red macrobinoculars, an antenna on his arm) and **341st skin** (white and teal), both after @SmacksArt's drawings. Each is hidden in a place of its own aboard the Mixoo-1, and comes up on your screen like the 9th's.
+- **The Sharpshooter is a sniper's.** Find him before you have the class and you see what you've found, marked "Needs: Sniper class"; he is unlocked, with a reveal of his own, the day you learn it. The 341st is a trooper's, yours at once, and a whole company can be set to it.
+- For other code: `"class"` on a regiment in `Bodygroups.REGS` ties a skin to a class whatever its model (`Handbooks.kit_classes()`), and a find can stand on the main deck too (`"deck": "hub"`). The developer menu has them all under "Secrets aboard".
+
 ## v0.116.1 (Dec 23): Their own shuttle on the docks
 Casper picked "Grey and blue" for the Separatist shuttle (our own model, from the shuttle thread). She stands on the docks of every base raid now, in place of the ministry shuttle in droid colours.
 

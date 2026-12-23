@@ -18,15 +18,27 @@ extends RefCounted
 ##
 ## Another secret needs a line in LIST and what it opens: armour is a line in
 ## Bodygroups.REGS with "find" set to its id. State: Game.finds {id: {turn,
-## shown: [kits whose reveal you've seen]}} (saved).
+## shown: [kits whose reveal you've seen], held: true once you've seen that
+## all of it still waits for its class}} (saved).
 ##
 ## name, full: the two lines under the model. art: whose design it is after.
 ## tint: its own colour on the reveal and in its glint. kits: [kit, short name].
-## deck, room, at, yaw: where the little figure stands, in that deck's space.
+## deck, room, at, yaw: where the little figure stands, in that deck's space
+## ("hub" is the main deck, its rooms are RoomDressing's: annex, med, mess).
+## spot: the same in words, for the developer menu.
 const LIST := {
 	"9th": {"name": "9th GICC Skin", "full": "General Infantry Combat Corps", "reg": "9", "art": "inksans_fan2166", "tint": "f0607a",
 		"kits": [["9_trooper", "Trooper"], ["9_arf", "ARF"]],
-		"deck": "hangar", "room": "reactor", "layer": ReactorRoom.LAYER, "at": Vector3(-10.55, 0.152, 20.0), "yaw": 3.6, "tag": "Clone figure"},
+		"deck": "hangar", "room": "reactor", "layer": ReactorRoom.LAYER, "at": Vector3(-10.55, 0.152, 20.0), "yaw": 3.6, "tag": "Clone figure",
+		"spot": "reactor room, on the foot of the generator in the far left corner"},
+	"sharp": {"name": "Sharpshooter Skin", "full": "Clone sniper", "reg": "sharp", "art": "@SmacksArt", "tint": "d9a6d6",
+		"kits": [["sharp_trooper", "Sniper"]],
+		"deck": "hub", "room": "annex", "layer": RoomDressing.ANNEX_LAYER, "at": Vector3(6.6, 2.11, 14.38), "yaw": 3.93, "tag": "Clone figure",
+		"spot": "locker room, up on the lockers in the far corner"},
+	"341st": {"name": "341st Skin", "full": "Clone trooper", "reg": "341", "art": "@SmacksArt", "tint": "45c4b8",
+		"kits": [["341_trooper", "Trooper"]],
+		"deck": "hub", "room": "med", "layer": RoomDressing.ANNEX_LAYER, "at": Vector3(5.105, 0.91, 19.79), "yaw": -1.75, "tag": "Clone figure",
+		"spot": "medbay, at the end of the row of jars on the counter"},
 }
 
 
@@ -45,7 +57,7 @@ static func take(id: String) -> void:
 		return
 	Game.finds[id] = {"turn": Game.turn, "shown": []}
 	Regiments.meet(String(LIST[id].get("reg", "")), true)
-	Game._log("Item unlocked: %s" % LIST[id].name)
+	Game._log("Item found: %s" % LIST[id].name)
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -58,23 +70,39 @@ static func open(kit: String) -> bool:
 
 ## The classes any one of which opens it.
 static func classes(kit: String) -> Array:
-	return Handbooks.KIT_CLASS.get(Bodygroups.base_kit(kit), [])
+	return Handbooks.kit_classes(kit)
 
 
-## The skins you have but haven't been shown yet: [[find, kit], ...].
+## The skins you have but haven't been shown yet: [[find, kit], ...]. One
+## that is all for a class you don't have yet is shown once as it is, locked,
+## so that you know what you've picked up, and again when it opens.
 static func waiting() -> Array:
 	var out := []
 	for id in Game.finds:
-		for k in LIST.get(id, {}).get("kits", []):
+		var kits: Array = LIST.get(id, {}).get("kits", [])
+		for k in kits:
 			if not k[0] in Game.finds[id].shown and open(String(k[0])):
 				out.append([id, String(k[0])])
+		if not kits.is_empty() and not Game.finds[id].get("held", false) and not kits.any(func(k): return open(String(k[0]))):
+			out.append([id, String(kits[0][0])])
 	return out
 
 
 static func seen(id: String, kit: String) -> void:
-	if found(id) and not kit in Game.finds[id].shown:
+	if not found(id):
+		return
+	if not open(kit):
+		Game.finds[id].held = true
+	elif not kit in Game.finds[id].shown:
 		Game.finds[id].shown.append(kit)
-		Game.queue_save()
+	Game.queue_save()
+
+
+## Hidden again, as if you'd never picked it up (the developer menu).
+static func hide_again(id: String) -> void:
+	Game.finds.erase(id)
+	Game.armour_open.erase(String(LIST[id].get("reg", "")))
+	Game.changed.emit()
 
 
 ## The look of a skin on a clone with nothing of his own.

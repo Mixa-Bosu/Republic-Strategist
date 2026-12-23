@@ -183,10 +183,13 @@ func _ready() -> void:
 		["Meet the 100th", func(): return _meet("100"), "The 100th's armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
 		["Meet the 50th", func(): return _meet("50"), "The 50th's armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
-		["Find the 9th GICC skin", _find_9th, "As if you'd just picked it up off the deck: the reveal plays once this menu is closed."],
-		["Hide the 9th again", _hide_9th, "The skin is locked and its little figure is back where it was."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
 	])
+	var eggs := []
+	for id in Finds.LIST:
+		eggs.append(["Find: %s" % Finds.LIST[id].name, func(): return _find_it(id), "As if you'd just picked it up: the reveal plays once this menu is closed."])
+	eggs.append(["Hide them all again", _hide_finds, "Every skin you found is locked and its little figure is back where it was. The answer says where they are."])
+	_section(body, "SECRETS ABOARD (v0.116)", eggs)
 	_section(body, "CALLS FOR HELP (v0.89)", [
 		["Next call", _next_call, "The next regiment calls for help now: somebody aboard wants a word with you about it."],
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
@@ -569,17 +572,18 @@ func _trained() -> String:
 	return "%d done." % n
 
 
-func _find_9th() -> String:
-	_hide_9th()
-	Finds.take("9th")
+func _find_it(id: String) -> String:
+	Finds.hide_again(id)
+	Finds.take(id)
 	return "Found. Close this menu."
 
 
-func _hide_9th() -> String:
-	Game.finds.erase("9th")
-	Game.armour_open.erase("9")
-	Game.changed.emit()
-	return "Hidden again. Spot: reactor room, behind the generator on the left."
+func _hide_finds() -> String:
+	var where := []
+	for id in Finds.LIST:
+		Finds.hide_again(id)
+		where.append("%s: %s" % [Finds.LIST[id].name, Finds.LIST[id].spot])
+	return "Hidden again. " + ". ".join(where) + "."
 
 
 func _lock_armour() -> String:
