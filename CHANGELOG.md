@@ -32,7 +32,9 @@ Casper: "I want to be able to unlock a few blasters for the guys to use, dc-15a,
 
 - For other code: `Guns` (`scripts/battle/guns.gd`) lists every blaster, its holds, and who may carry it; `Guns.carried(t)` is what a clone has in his hands. `GunHold` puts it there over any clip. In a scene, `TrooperRig.carry` or `CineMoves.carry` says how he has it ("port", "stand", "away", ...) when the clip can't know, and `CineMoves.Rack` is a place on the wall with the right gun and grab. A class can be opened by a project now (`Handbooks.OTHERS`, `project`). Clips: `assets/anims/guns.res` from `tools/bake_guns.gd`; `tools/smooth_loops.gd` evens out a loop.
 
-## v0.149.1 (Dec 24): The alarm is dark again in the bigger hangar
+## v0.149.2 (Dec 24): The alarm is dark again in the bigger hangar
+(Pushed as v0.149.1, the same number the song fix below took: this one is v0.149.2.)
+
 The bigger hangar's roof lamps are nearly three times as strong as the old room's, and the shuttle's boarding scene was still taking the old share of them: the scramble to the arms rack played in the light of an ordinary watch, and the red beacons hardly showed.
 
 - **The roof lamps go well down** for the alarm, in every cut of the scene, so the room is as dark as it was when the scene was made. Twenty four frames were set beside the same moments of the old room's film and matched for brightness.

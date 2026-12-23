@@ -1044,7 +1044,7 @@ class Handles extends CineLaat.Straps:
 ## the pair over her nose, the pair aft), the mouth's blue, the two beacons,
 ## her bay's four lamps and the lamp over the rack. (The renderer takes eight
 ## lamps an object: no cut has more than that reaching any one thing.)
-## The roof lamps are turned well down for the alarm (v0.148.1: the bigger
+## The roof lamps are turned well down for the alarm (v0.149.2: the bigger
 ## hangar's are nearly three times as strong as the old room's four, and at
 ## the old shares the scramble was as bright as an ordinary watch; these
 ## give the dark room the red beams were made for).
