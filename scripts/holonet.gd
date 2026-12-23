@@ -23,8 +23,8 @@ extends RefCounted
 ## reputation harder on planets, in just the first i see the reputation screen
 ## i can get it +60 with what stuff i have already"). With everything Chime has
 ## and no patrol, your home world is Friendly after 9 hours (54 turns) and
-## Loyal after a day and a half, a world you've just taken is Friendly after a
-## day.
+## Loyal after a day and a half, a world you've just taken is Friendly after
+## a little more than a day, sooner with a patrol.
 
 const WHO := "chime"
 
