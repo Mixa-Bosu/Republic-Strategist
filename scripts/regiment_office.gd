@@ -16,7 +16,7 @@ signal closed
 signal focus_requested(pid: String)   ## "Show world": the holotable, at his job's world
 signal land_requested(army_id: int)   ## "Land": a ship of yours is there, down you go
 
-const LEFT := 296.0
+const LEFT := 340.0
 const RIGHT := 316.0
 const TOP := 58.0
 const DIAL := 1.15                    ## seconds Chime needs to get him on
@@ -38,6 +38,7 @@ var _face: Control
 var _who: Label
 var _line: RichTextLabel
 var _said: Speech
+var _said_by := ""
 var _next := []                       ## lines still to come: [[who, text]]
 var _hold := 0.0                      ## a breath between two lines
 var _dial := 0.0
@@ -80,7 +81,10 @@ void fragment() {
 	var _rig: TrooperRig
 	var _look := ""
 	var _next := ""                   ## the man still to come through
-	var _way := ""
+	var _way := []
+	var _flow: PoseFlow               ## how he stands and moves
+	var _cam: Camera3D
+	var talking := false              ## his line is coming in
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,6 +121,7 @@ void fragment() {
 		var cam := Camera3D.new()
 		cam.fov = FOV
 		_vp.add_child(cam)
+		_cam = cam
 		var mid := (LOW + HIGH) * 0.5
 		cam.look_at_from_position(Vector3(0, mid + 0.06, (HIGH - LOW) * 0.5 / tan(deg_to_rad(FOV * 0.5))), Vector3(0, mid, 0), Vector3.UP)
 		resized.connect(_measure)
@@ -129,10 +134,10 @@ void fragment() {
 	func wake(on: bool) -> void:
 		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		if not on:
-			show_man("", "")
+			show_man("")
 
-	## look "" = nobody there. way = how he stands (a hub clip).
-	func show_man(look: String, way: String) -> void:
+	## look "" = nobody there. way = how he stands (ContactLines.STANCE).
+	func show_man(look: String, way := []) -> void:
 		if look == _look and look != "":
 			return
 		_look = look
@@ -141,15 +146,16 @@ void fragment() {
 		if _rig != null:
 			_rig.queue_free()
 			_rig = null
+			_flow = null
 		jolt = 1.0
 
 	func busy() -> bool:
 		return _look != ""
 
-	## He nods, laughs, shakes his head: one of the crew's gestures.
+	## He nods, shakes his head, opens his hands: one of the crew's gestures.
 	func gesture(clip: String) -> void:
-		if _rig != null and clip != "":
-			_rig.gesture(clip)
+		if _flow != null:
+			_flow.gesture(clip)
 
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
@@ -157,10 +163,14 @@ void fragment() {
 		if _next != "" and calm < 0.5:
 			_rig = TrooperRig.create(1.8, Color.WHITE, _next, false)
 			_rig.anim_set = "hub"
-			_rig.anim = _way if _way != "" else "unarmed_idle"
 			_rig.rotation_degrees.y = 9
 			_vp.add_child(_rig)
+			_flow = PoseFlow.new()
+			_flow.stand(_rig, _way)
+			_flow.watch = _cam.global_position
 			_next = ""
+		if _flow != null:
+			_flow.talking = talking
 		jolt = move_toward(jolt, calm, delta * 1.9)
 		_mat.set_shader_parameter("jolt", jolt)
 		queue_redraw()
@@ -177,7 +187,7 @@ class Channel extends Button:
 	func _init(r: String, on: bool) -> void:
 		reg = r
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size.y = 74
+		custom_minimum_size.y = 76
 		UITheme.call_to(self, on)
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,15 +213,16 @@ class Channel extends Button:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(col)
-		var top := HBoxContainer.new()
-		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(top)
-		var head := UITheme.title(Contacts.short(reg), 19, UITheme.AMBER_TEXT if on else (UITheme.TEXT if open else UITheme.MUTED))
-		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(head)
+		# (The regiment's full name has the whole line: Casper, Dec 23.)
+		col.add_child(UITheme.title(Contacts.unit(reg), 17, UITheme.AMBER_TEXT if on else (UITheme.TEXT if open else UITheme.MUTED)))
+		var under := HBoxContainer.new()
+		under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(under)
+		var man := UITheme.label(Contacts.surname(reg) if open else Contacts.shut(reg), 14, UITheme.MUTED)
+		man.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		under.add_child(man)
 		if open and Contacts.has_work(reg):
-			top.add_child(UITheme.line_icon("mark", 18, UITheme.GOLD))
-		col.add_child(UITheme.label(Contacts.surname(reg) if open else Contacts.shut(reg), 14, UITheme.MUTED))
+			under.add_child(UITheme.line_icon("mark", 18, UITheme.GOLD))
 		if open:
 			var bar := Ladder.new(reg, true)
 			bar.custom_minimum_size.y = 12
@@ -440,7 +451,7 @@ func call_up(which: String) -> void:
 	_dial = 0.0
 	refresh()
 	if not Contacts.open(reg):
-		_stage.show_man("", "")
+		_stage.show_man("")
 		_stage.calm = 0.12
 		_say(Holonet.WHO, ContactLines.no_contact(reg))
 		return
@@ -448,7 +459,7 @@ func call_up(which: String) -> void:
 	_dial = DIAL
 	if Contacts.silent(reg):
 		# The line is open, and it isn't him who answers.
-		_stage.show_man("", "")
+		_stage.show_man("")
 		_say(Holonet.WHO, ContactLines.dialling(reg, true))
 		return
 	_stage.show_man(Cast.look_of(Contacts.who(reg)), ContactLines.stance(reg))
@@ -491,10 +502,11 @@ func _chat() -> void:
 func _say(who: String, text: String) -> void:
 	var him := who != Holonet.WHO
 	if not him and Contacts.silent(reg) and _stage.busy():
-		_stage.show_man("", "")      # (that was the last he had to say to you)
+		_stage.show_man("")      # (that was the last he had to say to you)
 		refresh()
 	_face.visible = not him
 	_who.text = Cast.short_of(who)
+	_said_by = who
 	_said = Speech.type_out(_line, who, text, {"radio": him, "max": 9.0})
 	if him:
 		_stage.gesture(GesturePick.for_line(text))
@@ -514,7 +526,9 @@ func _process(delta: float) -> void:
 		_dial -= delta
 		if _dial <= 0.0:
 			_answered()
-	if _said != null and _said.tick(delta):
+	var on: bool = _said != null and _said.tick(delta)
+	_stage.talking = on and _said_by == Contacts.who(reg)
+	if on:
 		return
 	if not _next.is_empty():
 		_hold -= delta

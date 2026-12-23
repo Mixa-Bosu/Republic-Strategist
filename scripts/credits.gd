@@ -58,14 +58,14 @@ const SECTIONS := [
 	], "note": "The music belongs to Luis Humanoide. Ask before using it anywhere else."},
 
 	{"id": "art", "icon": "paint", "name": "Concept art", "sub": "Their designs, painted on our clones", "people": [
-		{"who": "inksans_fan2166", "works": [["9th GICC", "Trooper and ARF"]]},
+		{"who": "inksans_fan2166", "works": [["9th General Infantry Combat Corps", "Trooper and ARF"]]},
 		{"who": "@SmacksArt", "works": [["Sharpshooter", "Clone sniper"], ["341st", "Clone trooper"]]},
 		{"who": "xVelken", "url": "https://www.deviantart.com/xvelken", "works": [["77th Expeditionary Fleet", "Clone drawing for Cpl. Soi and Medic Plasma"]]},
 		{"who": "Republic Customs", "url": "https://republiccustomsstore.com", "works": [
-			["50th", "50th Saberjowl figures", "https://republiccustomsstore.com/products/50th-saberjowl-2020-style"],
-			["91st", "91st Headhunters figures", "https://republiccustomsstore.com/products/91st-headhunters-2020-style"],
+			["50th Saberjowl Regiment", "50th Saberjowl figures", "https://republiccustomsstore.com/products/50th-saberjowl-2020-style"],
+			["91st Headhunters Company", "91st Headhunters figures", "https://republiccustomsstore.com/products/91st-headhunters-2020-style"],
 		], "note": "From the shop's 2026 Design Invitational. Designers: not known yet."},
-		{"who": "Bit Reactor", "works": [["100th", "Clones of Star Wars Zero Company", "https://www.ea.com/games/starwars/zero-company/news/introducing-star-wars-zero-company"]]},
+		{"who": "Bit Reactor", "works": [["100th Clone Company", "Clones of Star Wars Zero Company", "https://www.ea.com/games/starwars/zero-company/news/introducing-star-wars-zero-company"]]},
 		{"who": "Artist not known yet", "works": [["Cpl. Soi", "Soy fish, claw marks and helmet pattern"]]},
 	]},
 
@@ -179,7 +179,7 @@ const SECTIONS := [
 		{"who": "honky", "url": SK + "smartinius", "works": [["Buildings, walls and fences", "Star Wars Outlaws Fort Sunfire (Ext) Assets", "https://skfb.ly/pKwr7", BY4]]},
 		{"who": "chuckcg", "works": [["Tatooine's houses", "Tattoine Buildings Kitbash", SKM + "tattoine-buildings-kitbash-b5a2140fa2264bac8a4b6de3693272b6", BY4]]},
 		{"who": "ARKON MAREK", "works": [["Droid tank", "-Star Wars- AAT", SKM + "star-wars-aat-9ed126f4616a482fabee52b0e0d46e52", BY4]]},
-		{"who": "LarsH.", "works": [["38th's tank, repainted", "TX-130 Saber-class Fighter Tank", SKM + "tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110", BY4]]},
+		{"who": "LarsH.", "works": [["38th Armoured Division's tank, repainted", "TX-130 Saber-class Fighter Tank", SKM + "tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110", BY4]]},
 		{"who": "judpro", "works": [["Droid gun turret", "Star Wars - DF.9 Turret Battle of Hoth", "https://skfb.ly/puAH9", BY4]]},
 		{"who": "Yudha Mfr", "works": [["Cannons and siege gun", "Railgun Turret", SKM + "railgun-turret-1b079166156d406d87ee710bbc6a0233", BY4]]},
 		{"who": "rivetech (Harri Snellman)", "works": [["Relay and generators", "Sci-Fi Shield Generator", SKM + "sci-fi-shield-generator-e69f4eeaf4034cd2aee03b89396d1882", BY4]]},

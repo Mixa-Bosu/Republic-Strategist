@@ -326,7 +326,7 @@ const ASK := {
 			"*Chime runs a thumb down the stripe.", "Somebody has to wear it now. Reckon I've earned it."], PAINT]],
 	"tessek": [["\"Spot anything?\"", ["Droid scouts at the edge of the system, sir. Two of them. They look, we look back.", "Rook wants to go out there and say hello."], "lost"],
 		["\"Spot anything?\"", ["Stars, sir. Lots of them.", "One of them's moving. ...No. That's a shuttle.", "Big ship like this, there's nothing for a spotter to do. I've started on the crew. Vale's left boot is new."], "!lost"],
-		["\"Why did you leave the 212th?\"", ["Didn't leave, sir. My platoon was disbanded. Too few of us left to call it a platoon.", "Half the lads went to the 496th. The Outer Rim needed people, so I went to the 77th.", "Still talk to them when the comms let me. They're good lads. Cold lads, these days."]],
+		["\"Why did you leave the 212th?\"", ["Didn't leave, sir. My platoon was disbanded. Too few of us left to call it a platoon.", "Half the lads went to the 496th Special Environment Battalion. The Outer Rim needed people, so I went to the 77th.", "Still talk to them when the comms let me. They're good lads. Cold lads, these days."]],
 		["\"What's the furthest you've ever seen?\"", ["Fourteen klicks. Ryloth, on a clear morning, from the top of a water tower.",
 			"I was meant to be looking for armour. I found it. Six tanks. I called it in.",
 			"Behind the tanks there was a farm, sir. A woman hanging out her washing. Tanks going past the end of her garden and she's hanging out sheets.",

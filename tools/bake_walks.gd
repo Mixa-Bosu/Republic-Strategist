@@ -14,7 +14,7 @@ extends Node
 ## Each comes out as one step cycle in assets/anims/walk.res, his left heel
 ## landing at 0, with how fast his feet go printed for CrewWalk.GAITS.
 ##
-##   godot --headless --path . res://tools/bake_walks.tscn
+##   godot --headless --path . res://tools/bake_walks.tscn     (ONLY=akimbo for one of them)
 ##
 ## secs      how long one cycle (two steps) takes
 ## stride    his stride, of the clip's (0.81 m)
@@ -57,6 +57,10 @@ const STANDS := {
 	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
 	"reading": {"body": "gest/idle_happy2", "hands": "pad", "head": 17.0},
 	"hips": {"body": "gest/idle_happy2", "hands": "hips"},
+	# (the same on a long, slow idle: a man who stands there for a whole call.
+	# "hips" comes round every two seconds)
+	"akimbo": {"body": "hub/unarmed_idle", "hands": "hips"},
+	"one_hip": {"body": "gest/idle_neutral", "hands": "one_hip"},
 	"chin": {"body": "gest/weight_shift", "hands": "chin", "head": 6.0},
 	"belt": {"body": "gest/idle_neutral", "hands": "belt", "head": 2.0},
 	"console": {"body": "hub/unarmed_idle", "hands": "console", "head": 12.0, "tap": 7.0},
@@ -84,6 +88,7 @@ const LAID := {
 		"r": [Vector3(-0.03, 1.0, -0.075), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
 	"hips": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"],
 		"r": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
+	"one_hip": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
 	# (his hips are tipped as he stands there: the right one goes lower to be level)
 	"belt": {"l": [Vector3(0.125, 1.16, 0.195), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"],
 		"r": [Vector3(0.155, 1.105, 0.2), Vector3(-0.8, -0.6, 0.05), Vector3(-0.4, -0.1, -0.9), Vector3(1, -0.6, -0.4), 0.5, "Pelvis"]},
@@ -123,6 +128,17 @@ func _ready() -> void:
 		var foot := _xf * _sk.get_bone_global_rest(_i[S + "_Foot"])
 		_stood[S] = foot.basis.get_rotation_quaternion()
 		_toe_ahead[S] = foot.basis.get_rotation_quaternion().inverse() * Vector3(0, 0, 1)
+	# (ONLY=akimbo,belt bakes just those into the library as it is)
+	var only := OS.get_environment("ONLY").split(",", false)
+	if not only.is_empty():
+		var lib: AnimationLibrary = TrooperRig.anim_lib("walk")
+		for k in only:
+			if lib.has_animation(k):
+				lib.remove_animation(k)
+			lib.add_animation(k, _walk(WALKS[k])[0] if WALKS.has(k) else _stand(STANDS[k]))
+		print("saved assets/anims/walk.res err=%d" % ResourceSaver.save(lib, "res://assets/anims/walk.res", ResourceSaver.FLAG_COMPRESS))
+		get_tree().quit()
+		return
 	var out := AnimationLibrary.new()
 	for k in WALKS:
 		var a := _walk(WALKS[k])

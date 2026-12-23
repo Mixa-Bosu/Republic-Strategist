@@ -12,7 +12,7 @@ extends RefCounted
 ## "std" = wears the standard Phase II helmet, so helmet add-ons (comms, visor,
 ## rangefinder) fit it. "pick" = false keeps it out of the Armoury's list.
 const KITS := {
-	"trooper": {"label": "Standard", "file": "clone_unassigned_officer", "std": true},
+	"trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true},
 	"arc": {"label": "ARC", "file": "clone_unassigned_arc", "std": true},
 	"arf": {"label": "ARF", "file": "clone_unassigned_arf"},
 	"barc": {"label": "BARC", "file": "clone_unassigned_barc"},
@@ -25,41 +25,41 @@ const KITS := {
 	# regiment since Casper's recast (Dec 20). No models of its own: the
 	# unassigned files in the 77th's textures ("77_" names); the other classes
 	# come from REGS as fill-ins.
-	"77_trooper": {"label": "77th", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
+	"77_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "77"},
 	# The 496th Special Environment Battalion (our own paint, Dec 19), in the
 	# lockers once you've met them on Mygeeto. Like the 77th it is our sheets
 	# on the unassigned files; the other classes come from REGS as fill-ins.
-	"496_trooper": {"label": "496th", "file": "clone_unassigned_officer", "std": true, "reg": "496"},
+	"496_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "496"},
 	# Soi's old squad (Casper, Dec 22). "tex" = the kit's own sheets, "like" =
 	# the unassigned model it is painted on. These kits come bare: what a man
 	# carries is in his "body", not from his class or rank.
-	"496_brothers": {"label": "496th (Soi's old squad)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
+	"496_brothers": {"label": "Soi's old squad", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "496_", "like": "trooper"},
 	# The 38th Armoured Division (our own paint, Dec 19), in the lockers once
 	# you've fought beside them on Christophsis. Its tank crew are painted one
 	# by one: "marks" in a man's body is his own sheets ("38_hatch_...").
-	"38_trooper": {"label": "38th", "file": "clone_unassigned_officer", "std": true, "reg": "38"},
-	"38_crew": {"label": "38th (tank crew)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "38_", "like": "trooper"},
+	"38_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "38"},
+	"38_crew": {"label": "Tank crew", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "38_", "like": "trooper"},
 	# The other three regiments you fight beside (v0.94), all our own paint
 	# from Dec 19-20, each with men painted one by one. The 91st Headhunters
 	# (Saleucami), the 100th Clone Company (Umbara) and the 50th Saberjowl
 	# (Utapau).
-	"91_trooper": {"label": "91st", "file": "clone_unassigned_officer", "std": true, "reg": "91"},
-	"91_man": {"label": "91st (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "91_", "like": "trooper"},
-	"91_rider": {"label": "91st (Merrick)", "file": "clone_unassigned_barc", "std": true, "pick": false, "tex": "91_", "like": "barc"},
-	"91_ace": {"label": "91st (Mellow)", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "91_", "like": "arc"},
-	"100_trooper": {"label": "100th", "file": "clone_unassigned_officer", "std": true, "reg": "100"},
-	"100_man": {"label": "100th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "100_", "like": "trooper"},
-	"50_trooper": {"label": "50th", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
-	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "trooper"},
+	"91_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "91"},
+	"91_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "91_", "like": "trooper"},
+	"91_rider": {"label": "BARC, his own", "file": "clone_unassigned_barc", "std": true, "pick": false, "tex": "91_", "like": "barc"},
+	"91_ace": {"label": "ARC, his own", "file": "clone_unassigned_arc", "std": true, "pick": false, "tex": "91_", "like": "arc"},
+	"100_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "100"},
+	"100_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "100_", "like": "trooper"},
+	"50_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
+	"50_man": {"label": "His own", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "trooper"},
 	# The 9th GICC skin, a secret of the ship's (Finds): the General Infantry
 	# Combat Corps, our paint after inksans_fan2166's concept art. A trooper
 	# and an ARF, no more (Casper, Dec 23).
-	"9_trooper": {"label": "9th GICC", "file": "clone_unassigned_officer", "std": true, "reg": "9"},
+	"9_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "9"},
 	# Two more of them, after @SmacksArt's drawings (Casper: "lets just add
 	# those as easter eggs too"): a sharpshooter, for the sniper class, and a
 	# trooper of the 341st.
-	"sharp_trooper": {"label": "Sharpshooter", "file": "clone_unassigned_officer", "std": true, "reg": "sharp"},
-	"341_trooper": {"label": "341st", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
+	"sharp_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "sharp"},
+	"341_trooper": {"label": "Trooper", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "trooper"},
@@ -77,8 +77,10 @@ const CLASS_KIT := {
 	"ordnance": "engineer", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
 }
 
-## Regiments with their own kits (v0.36). "short" names the kits, "tex" is
-## the regiment's own texture prefixes after its paint.
+## Regiments with their own kits (v0.36). "name" is what every screen calls it,
+## in full (Casper, Dec 23: "make sure their full regiment names are
+## displayed"), "said" what a man calls it out loud (Regiments.title, said).
+## "tex" is the regiment's own texture prefixes after its paint.
 ## Casper's standing rule (Dec 18): every regiment gets every class. Where a
 ## regiment has no model for a class, kits() makes one from the unassigned
 ## model with the regiment's textures on it: its armour sheet always (every
@@ -97,18 +99,18 @@ const CLASS_KIT := {
 ## (Finds), not a regiment you meet. "class": the classes any one of which
 ## opens its trooper (Handbooks), for a skin that is one class's.
 const REGS := {
-	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
-	"496": {"short": "496th", "tex": ["496_", "unassigned_"]},
-	"38": {"short": "38th", "tex": ["38_", "unassigned_"], "bare": true, "officer": ["kama", "straps"]},
-	"91": {"short": "91st", "tex": ["91_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama", "visor"]},
-	"100": {"short": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "officer": ["kama", "straps"],
+	"77": {"name": "77th Expeditionary Fleet", "said": "77th", "tex": ["77_", "unassigned_"]},
+	"496": {"name": "496th Special Environment Battalion", "said": "496th", "tex": ["496_", "unassigned_"]},
+	"38": {"name": "38th Armoured Division", "said": "38th", "tex": ["38_", "unassigned_"], "bare": true, "officer": ["kama", "straps"]},
+	"91": {"name": "91st Headhunters Company", "said": "91st", "tex": ["91_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama", "visor"]},
+	"100": {"name": "100th Clone Company", "said": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "officer": ["kama", "straps"],
 		"commander": {"range": "up", "plate": true}},
-	"50": {"short": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
+	"50": {"name": "50th Saberjowl Regiment", "said": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
-	"9": {"short": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
-	"sharp": {"short": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
+	"9": {"name": "9th General Infantry Combat Corps", "said": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
+	"sharp": {"name": "Sharpshooter", "said": "Sharpshooter", "tex": ["sharp_", "unassigned_"], "only": [], "painted": {"trooper": {"binos": "down", "antenna": true}},
 		"class": ["sniper"], "find": "sharp"},
-	"341": {"short": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
+	"341": {"name": "341st", "said": "341st", "tex": ["341_", "unassigned_"], "only": [], "painted": {}, "find": "341st"},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -162,24 +164,24 @@ const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt.)"], ["lt", "Blue (Lt.)"]
 ## The 77th's (Dec 20): prefix "77_<value>_", then the 77th's own gold and
 ## blue-grey ("77_"). Each story clone also has his own paint, named after
 ## him ("77_minks_helmet.jpg" ...): Cast "paint".
-const PAINTS_77 := [["none", "77th gold and blue-grey"], ["medic", "Medic"], ["arc", "ARC helmet"]]
+const PAINTS_77 := [["none", "Gold and blue-grey"], ["medic", "Medic"], ["arc", "ARC helmet"]]
 ## The 496th's: prefix "496_<value>_", then the 496th's own light grey ("496_").
 ## Novastone Company is the 496th's climbers, charcoal: its ARF, BARC and
 ## heavy troopers are all Novastone's (Casper's list, Dec 19).
-const PAINTS_496 := [["none", "496th grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
+const PAINTS_496 := [["none", "Grey"], ["arc", "ARC helmet"], ["nova", "Novastone Company"]]
 ## The 38th's: prefix "38_<value>_", then the 38th's own tan and black ("38_").
-const PAINTS_38 := [["none", "38th tan"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+const PAINTS_38 := [["none", "Tan"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 91st's: prefix "91_<value>_", then dark red and grey. Recon and Veteran
 ## are the two extra troopers Casper asked for (Dec 19).
-const PAINTS_91 := [["none", "91st red"], ["vet", "Veteran"], ["recon", "Recon"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "BARC commander"]]
+const PAINTS_91 := [["none", "Red"], ["vet", "Veteran"], ["recon", "Recon"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "BARC commander"]]
 ## The 100th's: black on white.
-const PAINTS_100 := [["none", "100th black"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+const PAINTS_100 := [["none", "Black"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 50th's: olive and brown, a sabre-toothed skull on the shoulder.
-const PAINTS_50 := [["none", "50th olive"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+const PAINTS_50 := [["none", "Olive"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 9th's: one paint.
-const PAINTS_9 := [["none", "9th GICC"]]
-const PAINTS_SHARP := [["none", "Sharpshooter"]]
-const PAINTS_341 := [["none", "341st"]]
+const PAINTS_9 := [["none", "Regular"]]
+const PAINTS_SHARP := [["none", "Regular"]]
+const PAINTS_341 := [["none", "Regular"]]
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
 const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9,
 	"sharp": PAINTS_SHARP, "341": PAINTS_341}
@@ -238,9 +240,7 @@ const MESHES := {
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
-	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"],
-	["9", "9th GICC"], ["341", "341st"]]
+const REGIMENTS := ["", "unassigned", "77", "496", "38", "91", "100", "50", "9", "341"]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 ## The 327th, 212th and 5th Fleet have no armour in the game (Casper, Dec 23):
 ## those figures from the tracker wear the 77th's.
@@ -310,7 +310,7 @@ static func kits() -> Dictionary:
 				if _kits.has(id):
 					continue
 				var donor: Dictionary = KITS[base]
-				_kits[id] = {"label": "%s %s" % [REGS[reg].short, donor.label], "file": donor.file,
+				_kits[id] = {"label": donor.label, "file": donor.file,
 					"std": donor.get("std", false), "reg": reg, "fill": base}
 	return _kits
 
@@ -342,6 +342,13 @@ static func base_kit(kit: String) -> String:
 ## "77", "496" ... or "" (unassigned and High Command).
 static func reg_of(kit: String) -> String:
 	return String(kits().get(kit, {}).get("reg", ""))
+
+
+## Whose armour it is, for the line under its name: "38th Armoured Division".
+static func outfit(kit: String) -> String:
+	var info: Dictionary = kits().get(kit, {})
+	var reg := String(info.get("reg", String(info.get("tex", "")).trim_suffix("_")))
+	return Regiments.title(reg if reg != "" else "unassigned") if reg == "" or REGS.has(reg) else ""
 
 
 ## Regiments that show jobs in paint rather than rank colours.

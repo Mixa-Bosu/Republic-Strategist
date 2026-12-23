@@ -7,7 +7,7 @@
 [show starrs neutral left]
 Starrs: Here we go, sir. Listen to that. Not a crackle on it.
 [sfx radio_static -14]
-Mixa: Republic ship, this is Sergeant Mixa, 50th Saberjowl, from the bottom of a very large hole on Utapau. Hope you're having a nicer day than we are.
+Mixa: Republic ship, this is Sergeant Mixa, 50th Saberjowl Regiment, from the bottom of a very large hole on Utapau. Hope you're having a nicer day than we are.
 Whisk: Tell them about the brain, Sarge.
 Mixa: There's one tactical droid down here, TX-19. Every droid on Utapau does what it says. Take it down and they all stop.
 Bell50: I've been looking at it for two days, sir. Even its guards have guards.

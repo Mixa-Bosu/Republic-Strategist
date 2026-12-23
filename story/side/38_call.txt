@@ -9,7 +9,7 @@ Bell: Here, sir. This is them.
 [sfx radio_static -6]
 Hatch: ...so that's the fuel line and the left engine. Lovely. Gauge, hit it again.
 Gauge: I've hit it four times, Sarge.
-Hatch: Any Republic ship on this band. Sergeant Hatch, 38th Armoured, on Christophsis. We had a tank this morning. Now we've got a very expensive wall.
+Hatch: Any Republic ship on this band. Sergeant Hatch, 38th Armoured Division, on Christophsis. We had a tank this morning. Now we've got a very expensive wall.
 Tread: And droids, Sarge. Tell them about the droids.
 Hatch: And droids. Three of us, and we're not leaving her for them to strip. Hatch out.
 [sfx radio_static -10]

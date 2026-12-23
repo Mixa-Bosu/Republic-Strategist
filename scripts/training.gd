@@ -98,7 +98,7 @@ static func with_whom(cls: String) -> String:
 	if way.has("memory"):
 		return "with you"
 	if way.has("gift"):
-		return "with the %s's handbook" % way.gift
+		return "with the handbook of the %s" % Regiments.title(way.gift)
 	var who := teacher(cls)
 	return "with the handbook" if who == "" else "with " + (Cast.short_of(who) if Cast.known(who) else "a crew member")
 

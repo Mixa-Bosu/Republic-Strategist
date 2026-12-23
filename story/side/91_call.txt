@@ -7,7 +7,7 @@
 [show looker neutral left]
 Looker: Here, Commander. Mind the engines in the background. Actually, don't. Enjoy them.
 [sfx radio_static -6]
-Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st. We were sent to find out what keeps shooting our transports down. It's two guns. Big ones.
+Merrick: Any Republic ship over Saleucami. Sergeant Merrick, 91st Headhunters Company. We were sent to find out what keeps shooting our transports down. It's two guns. Big ones.
 Crash: I found the first one, Sarge.
 Merrick: Private Crash found the first one. With his bike.
 Mellow: Nobody lands here while they're standing. We'd see to it ourselves. We're out of charges.

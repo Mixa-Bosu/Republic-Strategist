@@ -42,56 +42,56 @@ const FIGHTS := {
 		"droids": [["B1", 5], ["B2", 2], ["OOM", 1]], "mission": "",
 		"call": "soi_call", "won": "soi_won",
 		"wants": "Cpl. Soi has been listening to an old frequency all morning. He'd like a word, sir.",
-		"goal": "Soi: help the 496th on Mygeeto (send a detachment, order: Relieve)",
-		"card": "Allies: 496th, pinned down on a ridge",
-		"title": "Relieve the 496th: Mygeeto",
-		"down": "Landed: Mygeeto, 496th. Piton: \"About time, 77th! They're all round the ridge!\"",
-		"holding": "496th on Mygeeto: still holding"},
+		"goal": "Soi: help the 496th Special Environment Battalion on Mygeeto (send a detachment, order: Relieve)",
+		"card": "Allies: 496th Special Environment Battalion, pinned down on a ridge.",
+		"title": "Relieve the 496th Special Environment Battalion: Mygeeto",
+		"down": "Landed: Mygeeto, 496th Special Environment Battalion. Piton: \"About time, 77th! They're all round the ridge!\"",
+		"holding": "496th Special Environment Battalion on Mygeeto: still holding"},
 	"38": {"world": "christophsis", "after": 14, "who": "torque", "men": ["hatch", "tread", "gauge"], "along": "beside_38",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["BX", 2]], "mission": "hold",
 		"own": {"landmark": "dead_tank", "title": "Defend the tank crew", "brief": "Hold until the recovery ship lands",
 			"goal": "Hold the tank position", "zone_name": "Tank position",
-			"won": "Recovery ship landed. 38th crew and tank: safe.", "lost": "Position overrun. Fall back."},
+			"won": "Recovery ship landed. Tank crew and tank: safe.", "lost": "Position overrun. Fall back."},
 		"call": "38_call", "won": "38_won",
 		"wants": "Pte. Bell has a tank crew on the open band, and they're in trouble. He'd like a word, sir.",
-		"goal": "Bell: help the 38th on Christophsis (send a detachment, order: Relieve)",
-		"card": "Allies: 3 men of the 38th, tank disabled. Recovery ship: inbound.",
-		"title": "Cover the 38th: Christophsis",
-		"down": "Landed: Christophsis, 38th. Hatch: \"Mind the paint, 77th. What's left of it.\"",
-		"holding": "38th on Christophsis: still holding"},
+		"goal": "Bell: help the 38th Armoured Division on Christophsis (send a detachment, order: Relieve)",
+		"card": "Allies: 3 men of the 38th Armoured Division, tank disabled. Recovery ship: inbound.",
+		"title": "Cover the 38th Armoured Division: Christophsis",
+		"down": "Landed: Christophsis, 38th Armoured Division. Hatch: \"Mind the paint, 77th. What's left of it.\"",
+		"holding": "38th Armoured Division on Christophsis: still holding"},
 	"91": {"world": "saleucami", "after": 24, "who": "looker", "men": ["merrick", "mellow", "crash"], "along": "beside_91",
 		"droids": [["B1", 6], ["B2", 3], ["OOM", 1], ["DDK", 1]], "mission": "cannon",
 		"own": {"first": 10, "title": "Blow their guns", "brief": "Plant a charge on each gun. Clear the blast.",
 			"won": "Both guns destroyed", "lost": "Guns still firing. Fall back."},
 		"call": "91_call", "won": "91_won",
 		"wants": "Lt. Looker has riders of another regiment on the net. He'd like a word, sir.",
-		"goal": "Looker: help the 91st on Saleucami (send a detachment, order: Relieve)",
-		"card": "Allies: 3 riders of the 91st. Targets: 2 heavy guns.",
-		"title": "Destroy the guns with the 91st: Saleucami",
-		"down": "Landed: Saleucami, 91st. Merrick: \"You brought charges. I like you already.\"",
-		"holding": "91st on Saleucami: still watching the guns"},
+		"goal": "Looker: help the 91st Headhunters Company on Saleucami (send a detachment, order: Relieve)",
+		"card": "Allies: 3 riders of the 91st Headhunters Company. Targets: 2 heavy guns.",
+		"title": "Destroy the guns with the 91st Headhunters Company: Saleucami",
+		"down": "Landed: Saleucami, 91st Headhunters Company. Merrick: \"You brought charges. I like you already.\"",
+		"holding": "91st Headhunters Company on Saleucami: still watching the guns"},
 	"100": {"world": "umbara", "after": 34, "who": "rook", "men": ["deuce"], "along": "beside_100", "prisoner": "ante",
 		"droids": [["B1", 7], ["B2", 2], ["OOM", 1], ["BX", 3]], "mission": "rescue",
 		"own": {"first": 12, "title": "Get Ante out", "brief": "Breach the cell. Free Ante. Extract to the LAAT.", "prisoner_name": "Ante",
 			"won": "Ante extracted", "lost": "Ante lost. Fall back."},
 		"call": "100_call", "won": "100_won",
-		"wants": "Lt. Rook has had a call from the 100th, and he isn't happy about it. He'd like a word, sir.",
-		"goal": "Rook: help the 100th on Umbara (send a detachment, order: Relieve)",
-		"card": "Prisoner: Pte. Ante, 100th. Ally: Sgt. Deuce.",
-		"title": "Rescue Ante, 100th: Umbara",
-		"down": "Landed: Umbara, 100th. Deuce: \"He's in there. Quietly, if we can.\"",
-		"holding": "100th on Umbara: still watching the cell"},
+		"wants": "Lt. Rook has had a call from the 100th Clone Company, and he isn't happy about it. He'd like a word, sir.",
+		"goal": "Rook: help the 100th Clone Company on Umbara (send a detachment, order: Relieve)",
+		"card": "Prisoner: Pte. Ante, 100th Clone Company. Ally: Sgt. Deuce.",
+		"title": "Rescue Pte. Ante, 100th Clone Company: Umbara",
+		"down": "Landed: Umbara, 100th Clone Company. Deuce: \"He's in there. Quietly, if we can.\"",
+		"holding": "100th Clone Company on Umbara: still watching the cell"},
 	"50": {"world": "utapau", "after": 44, "who": "starrs", "men": ["mixa", "whisk", "bell50"], "along": "beside_50",
 		"droids": [["B1", 5], ["B2", 3], ["BX", 1], ["DDK", 1]], "boss": "Tactical droid TX-19", "mission": "general",
 		"own": {"title": "Take down TX-19", "brief": "Destroy the tactical droid. All other droids shut down.",
 			"won": "TX-19 destroyed. Droids shutting down.", "lost": "TX-19 still active. Fall back."},
 		"call": "50_call", "won": "50_won",
-		"wants": "Cpl. Starrs has a sergeant of the 50th on the net. He'd like a word, sir.",
-		"goal": "Starrs: help the 50th on Utapau (send a detachment, order: Relieve)",
-		"card": "Allies: 3 men of the 50th. Target: tactical droid.",
-		"title": "Destroy TX-19 with the 50th: Utapau",
-		"down": "Landed: Utapau, 50th. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
-		"holding": "50th on Utapau: still watching TX-19"},
+		"wants": "Cpl. Starrs has a sergeant of the 50th Saberjowl Regiment on the net. He'd like a word, sir.",
+		"goal": "Starrs: help the 50th Saberjowl Regiment on Utapau (send a detachment, order: Relieve)",
+		"card": "Allies: 3 men of the 50th Saberjowl Regiment. Target: tactical droid.",
+		"title": "Destroy TX-19 with the 50th Saberjowl Regiment: Utapau",
+		"down": "Landed: Utapau, 50th Saberjowl Regiment. Mixa: \"Clear signal, good company. Let's go and break a droid.\"",
+		"holding": "50th Saberjowl Regiment on Utapau: still watching TX-19"},
 }
 const GAP := 4                # turns between one call for help and the next
 const OPEN := 2               # this many can be waiting for you at once
@@ -130,10 +130,6 @@ static func world_name(reg: String) -> String:
 	return String(Game.planets.get(String(FIGHTS[reg].world), {}).get("name", "their world"))
 
 
-static func short(reg: String) -> String:
-	return String(Bodygroups.REGS[reg].short)
-
-
 ## Who comes to you about it: him, or Minks if he has fallen or is hurt.
 static func asker(reg: String) -> String:
 	var who := String(FIGHTS[reg].who)
@@ -166,7 +162,7 @@ static func tick(into: int) -> void:
 				if ours:
 					# You hold their world already: they're your neighbours there.
 					s.step = "done"
-					Game._log("Visiting: %s, on %s" % [short(reg), world_name(reg)])
+					Game._log("Visiting: %s, on %s" % [Regiments.title(reg), world_name(reg)])
 					_met(reg, true)
 					continue
 				if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
@@ -268,7 +264,7 @@ static func here(a: Dictionary) -> String:
 static func problem(a: Dictionary) -> String:
 	var reg := here(a)
 	if reg != "" and party(a).is_empty():
-		return "No fit soldiers aboard. The %s need a detachment." % short(reg)
+		return "Fit soldiers aboard: 0. A detachment is needed for the %s." % Regiments.title(reg)
 	return ""
 
 
@@ -313,7 +309,7 @@ static func _man(reg: String, id: String, uid: int) -> Dictionary:
 	var body: Dictionary = (ci.get("body", {}) as Dictionary).duplicate()
 	body.armour = String(ci.kit)
 	return {"name": Cast.surname(id), "rank": String(ci.rank), "role": "", "cls": String(ci.get("cls", "infantry")),
-		"body": body, "uid": uid, "ally": true, "unit": short(reg), "id": id}
+		"body": body, "uid": uid, "ally": true, "unit": Regiments.title(reg), "id": id}
 
 
 ## The man of theirs in the droids' cell (battle.gd _captive_trooper).
@@ -351,7 +347,7 @@ static func over(reg: String, won: bool) -> void:
 		SideStories._set_step(s, "won", true)
 	else:
 		s.tries = int(s.get("tries", 0)) + 1
-		Game._log("Relief force back aboard. %s Can be tried again." % FIGHTS[reg].holding)
+		Game._log("Relief force back aboard. %s. Can be tried again." % FIGHTS[reg].holding)
 	Game.changed.emit()
 
 
@@ -393,7 +389,7 @@ static func talk(id: String) -> Dictionary:
 	var name := Cast.surname(id)
 	var t: Dictionary = ASKS.get(reg, {}) if id == String(FIGHTS[reg].who) else {}
 	if t.is_empty():
-		t = {"title": "A call from the %s" % short(reg), "say": ["Sir. We've picked up a call for help. The %s, on %s." % [short(reg), world_name(reg)], "You'll want to hear it."],
+		t = {"title": "A call from the %s" % Regiments.title(reg), "say": ["Sir. We've picked up a call for help. The %s, on %s." % [Regiments.title(reg), world_name(reg)], "You'll want to hear it."],
 			"wait": ["Yes, sir. I'll keep the channel open."]}
 	var n := {}
 	n.start = {"say": t.say, "opts": [["\"Play it, %s.\"" % name, "!side_%s>" % reg, 2], ["\"In a moment.\"" if id == "minks" else "\"In a moment, %s.\"" % _rank_word(id), "wait", 0]]}
@@ -408,7 +404,7 @@ static func _rank_word(id: String) -> String:
 ## Captain Uro, before any of them calls (but Soi's brothers).
 const INTRO := {"title": "Introductions",
 	"say": ["Commander. The 77th is new. Nobody out here knows us yet.",
-		"They know me. I've stood in the mud with most of them. The 38th. The 91st. The 100th. The 50th.",
+		"They know me. I've stood in the mud with most of them. The 38th Armoured Division. The 91st Headhunters Company. The 100th Clone Company. The 50th Saberjowl Regiment.",
 		"Let me put a word in for you. When one of them is in trouble, he'll call us."],
 	"done": ["I'll send word round today, sir.",
 		"Stand beside a regiment once and they don't forget it. Their commander picks up when you call. Do it a few times, and he'll send you their armour."],
@@ -417,22 +413,22 @@ const INTRO := {"title": "Introductions",
 ## What each of them says when he comes to you about it.
 const ASKS := {
 	"496": {"title": "Soi's brothers", "say": ["Sir. Sorry. I've had the old 212th frequency on all morning, and I've just heard my brothers on it.",
-			"The lads who went to the 496th. They're on Mygeeto, and they're in trouble. Pinned down on a ridge, sir.",
+			"The lads who went to the 496th Special Environment Battalion. They're on Mygeeto, and they're in trouble. Pinned down on a ridge, sir.",
 			"Can I play you what they sent?"],
 		"wait": ["Yes, sir. They've held this long. They'll hold a bit longer."]},
-	"38": {"title": "The 38th's tank", "say": ["Sir. I've had a tank crew on the open band for an hour. 38th Armoured. They've been arguing about an engine.",
+	"38": {"title": "38th Armoured Division: a tank in trouble", "say": ["Sir. I've had a tank crew on the open band for an hour. 38th Armoured Division. They've been arguing about an engine.",
 			"They're losing the argument. And there are droids coming.",
 			"You should hear it, sir."],
 		"wait": ["Right, sir. They're not going anywhere. That's sort of the problem."]},
 	"91": {"title": "Riders on Saleucami", "say": ["Commander. I've had riders on the net all morning. You can hear the engines behind them. Lovely.",
-			"The 91st, on Saleucami. They've found something they can't outrun.",
+			"The 91st Headhunters Company, on Saleucami. They've found something they can't outrun.",
 			"You should hear this."],
 		"wait": ["Of course, Commander. They ride fast. They can wait fast."]},
-	"100": {"title": "The 100th's man", "say": ["The 100th called in. Zero Company. They're on Umbara.",
+	"100": {"title": "100th Clone Company: a man missing", "say": ["The 100th Clone Company called in. Zero Company, they call themselves. They're on Umbara.",
 			"The droids have one of theirs.",
 			"Listen to it, sir."],
 		"wait": ["Don't take long."]},
-	"50": {"title": "A clear signal", "say": ["Sir! Got a minute? I've a sergeant of the 50th on the net, all the way from Utapau. Clear as anything.",
+	"50": {"title": "A clear signal", "say": ["Sir! Got a minute? I've a sergeant of the 50th Saberjowl Regiment on the net, all the way from Utapau. Clear as anything.",
 			"He'd like some company down there. He's being very polite about it.",
 			"Shall I play it?"],
 		"wait": ["I'll keep the line warm, sir."]},
@@ -443,7 +439,7 @@ const ASKS := {
 static func act(reg: String) -> void:
 	if reg == "intro":
 		Game.sides.intro = "done"
-		Game._log("Captain Uro contacted the 38th, 91st, 100th and 50th")
+		Game._log("Capt. Uro contacted: %s" % ", ".join(FIGHTS.keys().filter(func(r): return not r in OWN).map(Regiments.title)))
 		Game.queue_save()
 		Game.changed.emit()
 		return

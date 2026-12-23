@@ -74,7 +74,7 @@ const OPS := {
 		"won": "Siege gun destroyed", "failed": "Siege gun still standing", "aborted": "Siege gun mission aborted"},
 	"city": {"title": "City assault", "icon": "city", "main": "post", "jobs": ["bridge", "streets", "post"], "armour": true,
 		"panel": "Occupied city: 1 to 3 detachments",
-		"help": "Mission: City assault\nJobs: Bridge capture, Street fight, Command post\nBridge saved: 38th tank support, or a supply truck (38th not met yet)\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
+		"help": "Mission: City assault\nJobs: Bridge capture, Street fight, Command post\nBridge saved: 38th Armoured Division tank, or a supply truck (division not met yet)\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
 		"won": "City captured", "failed": "City assault failed", "aborted": "City assault aborted"},
 }
 
@@ -630,7 +630,7 @@ static func tank(test: bool) -> bool:
 
 ## What the plan says about a job, as [what, how much].
 static func facts(id: String, test: bool) -> Array:
-	return JOBS[id].facts.map(func(f): return [f[0], String(f[1]).format({"support": "38th tank support" if tank(test) else "Supply truck"})])
+	return JOBS[id].facts.map(func(f): return [f[0], String(f[1]).format({"support": "38th Armoured Division tank" if tank(test) else "Supply truck"})])
 
 
 ## How a job went, and everything that comes of it: one of its `then` rows.
@@ -838,7 +838,7 @@ static func _prisoners(pid: String, n: int, test: bool) -> Array:
 
 ## The numbers in a card's words.
 static func _say(words: String) -> String:
-	return words.format({"n": live.free.size(), "of": live.held.size(), "support": "Support: %s. " % ("38th tank" if live.armour else ("supply truck" if live.truck else "none"))})
+	return words.format({"n": live.free.size(), "of": live.held.size(), "support": "Support: %s. " % ("38th Armoured Division, 1 tank" if live.armour else ("supply truck" if live.truck else "none"))})
 
 
 ## You call it off between two jobs: whoever hasn't gone yet stays aboard.

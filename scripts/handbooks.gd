@@ -96,9 +96,9 @@ const BOOKS := {
 			"What goes bang, how big, and how far back to stand. Last page is the hatch on your transport.",
 			"Don't mind the missing bit, sir. That was research. The table can have the rest."],
 		"reply": "\"How far back did you stand?\""},
-	"arf": {"gift": "91st", "opens": ["arf", "barc"], "hours": 3.0, "title": "Sit Down, Hold On",
+	"arf": {"gift": "91", "opens": ["arf", "barc"], "hours": 3.0, "title": "Sit Down, Hold On",
 		"about": "Topics: walkers, speeder bikes",
-		"wait": "From the 91st Headhunters (not met yet)",
+		"wait": "From the 91st Headhunters Company (not met yet)",
 		"vale": "There is a squashed bug on page twelve, sir. I have logged it."},
 	"arc": {"who": "rook", "opens": ["arc"], "hours": 6.0, "title": "Eleven Hands",
 		"about": "Topics: ARC training. By: Rook's old squad",
@@ -176,10 +176,10 @@ static func book_of(cls: String) -> String:
 	return id if BOOKS.has(id) else ""
 
 
-## Whose book it is: "Sgt Hunker", "the 91st".
+## Whose book it is: "Sgt Hunker", "the 91st Headhunters Company".
 static func owner(id: String) -> String:
 	var b: Dictionary = BOOKS[id]
-	return "the " + String(b.gift) if b.has("gift") else Cast.short_of(b.who)
+	return "the " + Regiments.title(b.gift) if b.has("gift") else Cast.short_of(b.who)
 
 
 ## You have the book, and it hasn't been handed in.
@@ -231,28 +231,15 @@ static func paint_ok(marks: String, t: Dictionary) -> bool:
 	return not PAINT_CLASS.has(marks) or known(PAINT_CLASS[marks]) or Classes.of(t) == PAINT_CLASS[marks]
 
 
-## "the 77th's pilot armour" for the messages: what opens with a book.
+## What opens with a book: the armour's (or paint's) name. All of it is the
+## 77th's at first.
+const ARMOUR_WORDS := {"medic": "medic paint", "mp": "Military Police paint", "arc": "ARC", "recon": "ARF", "arf": "ARF and BARC", "pilot": "pilot",
+	"ordnance": "engineer", "riot": "heavy", "commando": "spec ops and paratrooper"}
+
+
+## The same for the messages: "ARC (77th Expeditionary Fleet)" ("" = none).
 static func armour_words(id: String) -> String:
-	match id:
-		"medic":
-			return "the 77th's medic paint"
-		"mp":
-			return "the 77th's Military Police paint"
-		"arc":
-			return "the 77th's ARC armour"
-		"recon":
-			return "the 77th's ARF armour"
-		"arf":
-			return "the 77th's ARF and BARC armour"
-		"pilot":
-			return "the 77th's pilot armour"
-		"ordnance":
-			return "the 77th's engineer armour"
-		"riot":
-			return "the 77th's heavy armour"
-		"commando":
-			return "the 77th's spec ops and paratrooper armour"
-	return ""
+	return "%s (%s)" % [ARMOUR_WORDS[id], Regiments.title("77")] if ARMOUR_WORDS.has(id) else ""
 
 
 # ================================================================ getting a book
@@ -311,7 +298,7 @@ static func take(id: String) -> void:
 		return
 	_s().got[id] = Game.turn
 	if BOOKS[id].has("gift"):
-		Game._log("New handbook from the %s: \"%s\". Hand in: research table." % [BOOKS[id].gift, BOOKS[id].title])
+		Game._log("New handbook from the %s: \"%s\". Hand in: research table." % [Regiments.title(BOOKS[id].gift), BOOKS[id].title])
 	else:
 		Game._log("New handbook from %s: \"%s\". Hand in: research table." % [Cast.short_of(BOOKS[id].who), BOOKS[id].title])
 	Game.queue_save()
@@ -424,7 +411,7 @@ static func open(id: String, quiet := false) -> void:
 	if quiet:
 		return
 	var wear := armour_words(id)
-	var what := "Armour in the lockers: %s." % wear.trim_prefix("the ") if wear != "" else "Training: ask the crew."
+	var what := "Armour in the lockers: %s." % wear if wear != "" else "Training: ask the crew."
 	if OTHERS.has(id):
 		# (nobody to read it: it's in your own head)
 		Game._report("Class unlocked: %s. %s" % [names(id), what], "class_back", {"cls": names(id), "what": what})

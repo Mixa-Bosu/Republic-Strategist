@@ -1101,7 +1101,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		var more := []
 		if job.is_empty():
 			Beside.over(reg, winner == Game.REPUBLIC)
-			battle.report.title = "Relieved: %s" % Beside.short(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
+			battle.report.title = "Relieved: %s" % Regiments.title(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
 		else:
 			# What their commander asked for (Contacts): what he makes of it.
 			var tank: Dictionary = battle.mission.armour if battle.mission != null else {}

@@ -609,7 +609,7 @@ func _book_state(id: String) -> Array:
 	if Handbooks.holding(id):
 		return ["Status: ready to hand in", UITheme.GOLD]
 	if b.has("gift"):
-		return ["The %s teach it" % b.gift, UITheme.MUTED]
+		return ["Teacher: %s" % Regiments.title(b.gift), UITheme.MUTED]
 	if not Cast.known(b.who):
 		return ["Teacher: aboard", UITheme.MUTED]
 	return [("Ask %s" if Handbooks.ready(id) else "%s isn't ready") % Cast.short_of(b.who), UITheme.TEXT if Handbooks.ready(id) else UITheme.MUTED]
@@ -675,7 +675,7 @@ func _book_detail(id: String) -> void:
 		gives.append(what)
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
-		gives.append("Armour: %s%s." % [wear, {"medic": "", "mp": "", "arf": ", plain", "commando": ", plain"}.get(id, ", plain")])
+		gives.append("Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)"))
 	if Handbooks.PICKED_MEN.has(id):
 		gives.append("Needs: Sergeant or higher")
 	for g in gives:

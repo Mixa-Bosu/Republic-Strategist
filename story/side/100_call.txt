@@ -7,7 +7,7 @@
 [show rook neutral left]
 Rook: This is it.
 [sfx radio_static -6]
-Deuce: This is Sergeant Deuce, 100th. Zero Company. I'm on Umbara, and I'm one man short.
+Deuce: This is Sergeant Deuce, 100th Clone Company. Zero Company, if you've heard of us. I'm on Umbara, and I'm one man short.
 Deuce: The droids have Ante. He's in a cell in the middle of their post. He's alive. I can hear him. He's trying to teach a battle droid to play cards.
 Deuce: I'm going in for him. I'd sooner not do it alone. Deuce out.
 [sfx radio_static -10]

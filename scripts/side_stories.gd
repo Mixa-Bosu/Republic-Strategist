@@ -262,7 +262,7 @@ static func _link_intel() -> void:
 	var before := Game.intel_level(best)
 	Game.scouting[best] = mini(100, before + LINK_INTEL)
 	Game._intel_reveals(best, before)
-	Game._log("Intel from the 496th: %s, %d%%" % [Game.planets[best].name, Game.intel_level(best)], "link_496", {"planet": Game.planets[best].name})
+	Game._log("Intel from the 496th Special Environment Battalion: %s, %d%%" % [Game.planets[best].name, Game.intel_level(best)], "link_496", {"planet": Game.planets[best].name})
 
 
 # ================================================================ the hub

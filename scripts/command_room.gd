@@ -3357,6 +3357,7 @@ func _refresh_mission() -> void:
 		row.add_theme_constant_override("separation", 8)
 		_mission_box.add_child(row)
 		var l := UITheme.label(String(o.text).get_slice(" (", 0) if String(o.text).length() > 52 else String(o.text), 15, UITheme.TEXT, true)
+		l.add_theme_constant_override("line_spacing", -4)      # (a regiment's full name takes two)
 		l.tooltip_text = String(o.text)
 		l.mouse_filter = Control.MOUSE_FILTER_PASS
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

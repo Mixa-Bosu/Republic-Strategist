@@ -24,6 +24,16 @@ const STAND_IN := "77"
 const STORY := {"496": "496th", "38": "38th", "91": "91st", "100": "100th", "50": "50th"}   # regiment -> the Game.flags key its story sets
 
 
+## A regiment's name as every screen shows it, in full (Casper, Dec 23).
+static func title(reg: String) -> String:
+	return String({"": "Auto", "unassigned": "Plain armour"}.get(reg, Bodygroups.REGS.get(reg, {}).get("name", reg)))
+
+
+## The same the way a man says it out loud: "the 38th". For spoken lines only.
+static func said(reg: String) -> String:
+	return String(Bodygroups.REGS[reg].said)
+
+
 static func unlocked(reg: String) -> bool:
 	return reg in START or Game.armour_open.has(reg)
 
@@ -34,8 +44,7 @@ static func meet(reg: String, quiet := false) -> void:
 		return
 	Game.armour_open[reg] = Game.turn
 	if not quiet:
-		var short := String(Bodygroups.REGS[reg].short)
-		Game._log("Armour unlocked: %s" % short, "armour_open", {"reg": short})
+		Game._log("Armour unlocked: %s" % title(reg), "armour_open", {"reg": said(reg)})
 	Game.queue_save()
 	Game.changed.emit()
 

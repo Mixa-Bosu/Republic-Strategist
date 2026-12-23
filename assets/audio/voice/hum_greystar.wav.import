@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://co8cw8ewpfiyg"
-path="res://.godot/imported/hum_slater.wav-6b096e3caae9e0d96a11ad887585a469.sample"
+path="res://.godot/imported/hum_greystar.wav-3b4964d33605a65812b8d554218064d8.sample"
 
 [deps]
 
-source_file="res://assets/audio/voice/hum_slater.wav"
-dest_files=["res://.godot/imported/hum_slater.wav-6b096e3caae9e0d96a11ad887585a469.sample"]
+source_file="res://assets/audio/voice/hum_greystar.wav"
+dest_files=["res://.godot/imported/hum_greystar.wav-3b4964d33605a65812b8d554218064d8.sample"]
 
 [params]
 

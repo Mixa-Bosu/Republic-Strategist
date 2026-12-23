@@ -582,10 +582,10 @@ func _entry(e: Dictionary, missed: bool) -> Control:
 		var kind := UITheme.label(String(e.kind), 14, UITheme.MUTED)
 		kind.custom_minimum_size.x = 66
 		row.add_child(kind)
-		var name := UITheme.label(String(e.title), 16, UITheme.TEXT if state == "done" else UITheme.MUTED)
+		# (On two lines if it has a regiment's full name in it.)
+		var name := UITheme.label(String(e.title), 16, UITheme.TEXT if state == "done" else UITheme.MUTED, true)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name.clip_text = true
-		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name.add_theme_constant_override("line_spacing", -4)
 		name.tooltip_text = String(e.title)
 		name.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(name)

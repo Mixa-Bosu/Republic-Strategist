@@ -51,7 +51,7 @@ const ANY := {
 ##   low     half her health is gone        lost   knocked out: they get out alive
 const TANK := {
 	"here": [
-		[["hatch", "Sergeant Hatch, 38th Armoured. Somebody order a tank?"], ["tread", "She creaks."]],
+		[["hatch", "Sergeant Hatch, 38th Armoured Division. Somebody order a tank?"], ["tread", "She creaks."]],
 		[["hatch", "38th Armoured, right beside you. You point, we shoot."]],
 		[["hatch", "Morning, lads. Mind the paint."], ["gauge", "It's fresh, Sarge. I did the spanners."]],
 	],

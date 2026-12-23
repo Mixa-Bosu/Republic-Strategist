@@ -22,8 +22,8 @@ const TOPICS := [
 	]],
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
-		"[b]Soi's 496th[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel. 100th: their armour. 38th: also tank support in city assaults. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
+		"[b]Soi: 496th Special Environment Battalion[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
+		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th Armoured Division, Christophsis: hold the tank position for 7 rounds\n91st Headhunters Company, Saleucami: destroy 2 guns\n100th Clone Company, Umbara: rescue Pte. Ante\n50th Saberjowl Regiment, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel\n100th Clone Company: their armour, no channel\nAlso, 38th Armoured Division: a tank in city assaults\nAlso, 91st Headhunters Company: ARF and BARC handbook\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
@@ -61,16 +61,16 @@ const TOPICS := [
 	]],
 	["Regiment channels", "Commanders, relations, jobs", [
 		"[b]Open it[/b]\nWar room: terminal behind Chime\nAlso: talk to Pte. Chime",
-		"[b]Channels[/b]\n38th, 496th, 91st, 50th: after 1 fight beside them (see Side stories)\nFifth channel: free",
+		"[b]Channels[/b]\nBulwark: 38th Armoured Division\nGreystar: 496th Special Environment Battalion\nTalon: 91st Headhunters Company\nMyre: 50th Saberjowl Regiment\nFifth channel: free\nOpen: after 1 fight beside them (see Side stories)",
 		"[b]Relations[/b]\nKnown: +25% mission pay\nTrusted: their armour, transfers\nAllied: support in your fights\nBrothers: joint operation",
 		"[b]Goes up[/b]\nMission won: +10\nMen lent: +3, and +3 when they're back\nTransfer accepted: +1",
 		"[b]Goes down[/b]\nMission or loan declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
-		"[b]Silent[/b]\nWay back: 1 favour. Chime overhears where\n38th silent: no tank in city assaults",
+		"[b]Silent[/b]\nWay back: 1 favour. Chime overhears where\n38th Armoured Division silent: no tank in city assaults",
 		"[b]Mission to command[/b]\nSend: 1 ship with a detachment\nOrder: Assist\nSpace battle: none\nAllies: 2 men",
 		"[b]Men to borrow[/b]\nAway: 5 to 9 turns\nBack with: experience. Risk: wounded\nBest class: half the risk\nAsked for: only if 4 fit men stay aboard",
 		"[b]Transfers[/b]\nTheir corporal joins you for good\nLimit: 1 at Trusted, 2 at Allied, 3 at Brothers\nPerks: 2 to pick\nTracker campaign: none",
-		"[b]Support[/b]\n38th: 1 TX-130, attacks only. Others: 2 men\nFor: next ground battle\nReady again: 15 turns",
-		"[b]Joint operation[/b]\nLimit: 1 per regiment\n38th: city assault. 496th: siege gun. 91st: base raid. 50th: prison break\nAllies: 3 men on every job\nReward: 400 credits, 60 supplies, support every 8 turns",
+		"[b]Support[/b]\n38th Armoured Division: 1 TX-130, attacks only\nOthers: 2 men\nFor: next ground battle\nReady again: 15 turns",
+		"[b]Joint operation[/b]\nLimit: 1 per regiment\n38th Armoured Division: city assault\n496th Special Environment Battalion: siege gun\n91st Headhunters Company: base raid\n50th Saberjowl Regiment: prison break\nAllies: 3 men on every job\nReward: 400 credits, 60 supplies, support every 8 turns",
 	]],
 	["Time and resources", "Turns, speed, saving", [
 		"[b]Turns[/b]\n1 turn: 10 minutes of war\nPaused: in stories, ground battles, conversations, full-screen menus, and when the game is closed",
@@ -117,16 +117,16 @@ const TOPICS := [
 	]],
 	["Clones from Kamino", "Array, orders, pickup", [
 		"[b]Long-range array[/b]\nUnlocks: second world, or after 12 hours\nStart: talk to Pte. Chime\nCost: 150 credits, 30 supplies\nTime: 2 hours",
-		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nArmour: 77th",
+		"[b]Orders[/b]\nWhere: Chime's holonet office > Kamino\nPrice: 15 supplies per clone\nOrder size: up to 6\nTime: 1 hour\nClass: infantry. Training: lockers\nArmour: 77th Expeditionary Fleet",
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
 	]],
 	["Armour and kits", "What your clones wear", [
-		"[b]Armour unlocked[/b]\nStart: plain, 77th\n38th, 496th, 91st, 50th: relations Trusted (see Regiment channels)\n100th: win their mission (see Side stories)\nClass armour: comes with the class",
-		"[b]Kits[/b]\nBy class: ARC, ARF, BARC, Pilot, Engineer, Heavy, Spec Ops, Standard\nParatrooper: comes with Commando, picked by hand",
+		"[b]Armour unlocked[/b]\nStart: plain, 77th Expeditionary Fleet\n4 regiments with a channel: relations Trusted (see Regiment channels)\n100th Clone Company: win their mission (see Side stories)\nClass armour: comes with the class",
+		"[b]Kits[/b]\nBy class: ARC, ARF, BARC, Pilot, Engineer, Heavy, Spec Ops, Trooper\nParatrooper: comes with Commando, picked by hand",
 		"[b]Rank colours (plain armour)[/b]\n[color=#43b05c]Green[/color]: sergeant\n[color=#3d82dc]Blue[/color]: lieutenant\n[color=#d64545]Red[/color]: captain, major\n[color=#e9b824]Yellow[/color]: commander",
 		"[b]Attachments[/b]\nVisor, antenna, pauldron, backpack...: 10 to 60 credits\nBought per trooper, once. On and off: free\nPromotion, new class, other armour: no parts included\nNew men: keep what they arrive in\nKilled: his attachments are lost\nComms: only with the sun visor\nAmmo pouch: only with the pauldron\nTracker campaign: free",
 		"[b]Class and rank kit[/b]\nButton on the Kit tab: tries on the usual parts\nSergeant and up: pauldron\nPlain armour: holsters from warrant officer, kama from captain, sun visor with comms from major\nBuy all of it, or take it off and pick",
-		"[b]Change a clone[/b]\nLockers: pick a clone, click a part\nKit tab: all other parts\nPart with a price: he tries it on, then Buy or Take off\nStory clones: always 77th",
+		"[b]Change a clone[/b]\nLockers: pick a clone, click a part\nKit tab: all other parts\nPart with a price: he tries it on, then Buy or Take off\nStory clones: always 77th Expeditionary Fleet",
 		"[b]Change a company[/b]\nRegiment button in the list\nAuto: from the tracker unit name, else plain",
 		"[b]Who can die[/b]\nNever: Minks, Rook, Hunker, Chime\nNot yet: clones with a handbook or story still to give\nEveryone else: yes",
 	]],
@@ -136,7 +136,7 @@ const TOPICS := [
 	]],
 	["Classes and handbooks", "Unlock and train", [
 		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 2 to 6 hours. Cost: none",
-		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st\nMilitary Police, Riot Control: from your own memory (Cider's scans). No handbook\nSpotter, Commando: no teacher yet",
+		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police, Riot Control: from your own memory (Cider's scans). No handbook\nSpotter, Commando: no teacher yet",
 		"[b]Train a clone[/b]\nWhere: lockers > Perks > Train\nTime: 4 turns. Recon, ARF, BARC: 6. ARC: 12\nARC needs: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
 	]],
 	["Classes and perks", "One of two per promotion", [
@@ -196,8 +196,8 @@ const TOPICS := [
 		"[b]1. Bridge capture[/b]\nObjective: disarm 3 charges on the bridge\nCharges: 2 actions each. Ordnance: 1\nAlarm: 4 rounds in sight\nAfter the alarm: bridge explodes in 4 rounds, 8 damage to anyone on it",
 		"[b]2. Street fight[/b]\nObjective: destroy 2 droid tanks\nHealth: 20. Armour: blasters -1\nShells: marked on the ground, land at the end of your turn\nDead zone: 1 tile around the tank\nStun: cancels its shell\nCharge on the hull: 8 damage, Ordnance 12. 1 per soldier, 2 with the supply truck",
 		"[b]3. Command post[/b]\nObjective: hold the marked zone 3 rounds\nRound counts: more clones than droids inside\nSuccess: wins the world",
-		"[b]Bridge saved: 38th tank support[/b]\nTX-130: 16 health, 13 tiles range, 4 to 5 damage. Can't move, fires once per turn\nCrew: 38th Armoured Division\nLocation: streets, command post\nDestroyed in the streets: not at the command post",
-		"[b]Bridge saved, 38th not met yet: supply truck[/b]\nItems: +1 of each, streets and command post\nCharges for tanks: 2 per soldier\nMeeting the 38th: see Side stories",
+		"[b]Bridge saved: tank support[/b]\nFrom: 38th Armoured Division\nTX-130: 16 health, 13 tiles range, 4 to 5 damage. Can't move, fires once per turn\nLocation: streets, command post\nDestroyed in the streets: not at the command post",
+		"[b]Bridge saved, 38th Armoured Division not met yet: supply truck[/b]\nItems: +1 of each, streets and command post\nCharges for tanks: 2 per soldier\nMeeting them: see Side stories",
 		"[b]Effects on the next job[/b]\nBridge secured without alarm: support, streets unaware\nBridge secured, alarm raised: support, streets alerted\nBridge destroyed: no support, streets alerted, 2 reinforcements in round 1\nTanks destroyed fast: command post unaware\nTanks destroyed late: command post alerted, 1 reinforcement in round 1\nStreets lost: 1 droid tank at the command post, 2 reinforcements in round 1",
 	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [

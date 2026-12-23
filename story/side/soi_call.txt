@@ -8,7 +8,7 @@
 [show soi neutral left]
 Soi: It came in on the old 212th band, sir. They still use it when nobody's meant to be listening.
 [sfx radio_static -6]
-Piton: ...anyone on this band. Anyone. This is Corporal Piton, 496th, on Mygeeto. We're on the ridge above the crystal works. Droids all round us.
+Piton: ...anyone on this band. Anyone. This is Corporal Piton, 496th Special Environment Battalion, on Mygeeto. We're on the ridge above the crystal works. Droids all round us.
 Piton: Our lift never came. The fleet's busy up top with the city shields and nobody's coming down for six men on a hill. Three of us still on our feet.
 Piton: If any of the old 212th hear this... we could use a hand. Piton out.
 [sfx radio_static -10]

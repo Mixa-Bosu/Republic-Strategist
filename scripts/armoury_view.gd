@@ -680,16 +680,11 @@ func _ship_line(a: Dictionary) -> String:
 ## you've met (Casper, Dec 22; Regiments). Clones whose armour you picked by
 ## hand keep it; the story cast always wears the 77th's.
 func _regiment_button(key: String) -> Button:
-	var open := Bodygroups.REGIMENTS.filter(func(r): return Regiments.unlocked(String(r[0])))
+	var open := Bodygroups.REGIMENTS.filter(Regiments.unlocked)
 	# A regiment set before the lock shows as what the company wears for now.
 	var cur := Regiments.worn(String(Game.regiments.get(key, "")))
-	var label := ""
-	for r in open:
-		if r[0] == cur:
-			label = String(r[1])
-	var b := UITheme.button("Regiment: " + label, func():
-		var ids := open.map(func(r): return r[0])
-		var next: String = ids[(ids.find(cur) + 1) % ids.size()]
+	var b := UITheme.button("Regiment: " + Regiments.title(cur), func():
+		var next: String = open[(open.find(cur) + 1) % open.size()]
 		if next == "":
 			Game.regiments.erase(key)
 		else:
@@ -698,7 +693,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th.")
+	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th Expeditionary Fleet. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th Expeditionary Fleet.")
 	return b
 
 

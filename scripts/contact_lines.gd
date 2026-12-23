@@ -7,7 +7,7 @@ extends RefCounted
 ## knows you: he is only more formal.
 ##
 ##   Bulwark (38th)   cheerful, loves the tanks more than the men
-##   Slater  (496th)  dry; nothing is ever "that cold"
+##   Greystar (496th) dry; nothing is ever "that cold"
 ##   Talon   (91st)   a name and a place, and that's a long talk for him
 ##   Myre    (50th)   a veteran: has done every rotten job on foot there is and
 ##                    won't talk about it
@@ -16,11 +16,22 @@ extends RefCounted
 ## (Trusted and up), "bad" (below nothing). chat() walks through a pool in
 ## order, so nothing comes twice until it has all been said.
 
-const STANCE := {"38": "gest/idle_happy", "496": "gest/idle_neutral", "91": "unarmed_idle", "50": "gest/weight_shift"}
+## How he stands on the projector, as [clip, seconds from, to] in turn: Bulwark
+## with his hands on his hips, Greystar with his behind his back, Talon with
+## his arms folded or a hand on his chin, Myre at his ease or with a hand on
+## his hip. The two of one man are made on the same idle, so his boots stay
+## where they are (PoseFlow). Not gest/idle_happy: it swings both arms round
+## behind him every three seconds (Casper, Dec 23: "Bulwark is doing a strange pose").
+const STANCE := {
+	"38": [["walk/akimbo", 14.0, 24.0], ["unarmed_idle", 8.0, 12.0]],
+	"496": [["walk/parade", 13.0, 22.0], ["unarmed_idle", 9.0, 14.0]],
+	"91": [["walk/folded", 15.0, 26.0], ["walk/chin", 7.0, 11.0]],
+	"50": [["gest/idle_neutral", 11.0, 19.0], ["walk/one_hip", 9.0, 15.0]],
+}
 
 const DIAL := {
 	"38": ["Patching you through to the 38th, sir. If you hear banging, that's normal.", "38th Armoured, sir. He picked up before I'd finished dialling.", "Bulwark's channel, sir. There's an engine running. There's always an engine running."],
-	"496": ["Finding the 496th, sir. There's ice on their relay again.", "496th, sir. That noise isn't static. That's their weather.", "Slater's channel, sir. My console got colder. I'm sure it did."],
+	"496": ["Finding the 496th, sir. There's ice on their relay again.", "496th, sir. That noise isn't static. That's their weather.", "Greystar's channel, sir. My console got colder. I'm sure it did."],
 	"91": ["91st, sir. They don't say hello. They just start listening.", "Headhunters' channel, sir. It's open. I think it was open already.", "Talon's on, sir. I didn't hear him answer. You never do."],
 	"50": ["50th Saberjowl, sir. Bad line. Their antenna's in a tree.", "Putting you through to Commander Myre, sir. He says take your time. He always does.", "50th, sir. That squelching isn't the line."],
 }
@@ -29,10 +40,10 @@ const DIAL_SILENT := ["Channel's open, sir. I'll see who's there.", "One moment,
 const HUNG_UP := ["He's hung up, sir. Politely. I don't think he'll be calling for a while.", "That was the channel closing, sir. He said goodbye very nicely. I didn't like it."]
 const GOING := ["I'll put it on the holotable, sir. I won't tell them.", "Right, sir. If they ask, I heard nothing. You just happened to be passing."]
 const NOT_MET := {
-	"38": "The 38th Armoured, sir. We haven't met them yet. I can't ring a stranger, it's rude.",
-	"496": "The 496th, sir. Soi has friends there. We haven't got their channel yet.",
-	"91": "The Headhunters, sir. We've never worked with them. They don't give their channel to just anybody.",
-	"50": "The 50th Saberjowl, sir. No channel yet. You'd have to meet them down in the mud first.",
+	"38": "The 38th Armoured Division, sir. We haven't met them yet. I can't ring a stranger, it's rude.",
+	"496": "The 496th Special Environment Battalion, sir. Soi has friends there. We haven't got their channel yet.",
+	"91": "The 91st Headhunters Company, sir. We've never worked with them. They don't give their channel to just anybody.",
+	"50": "The 50th Saberjowl Regiment, sir. No channel yet. You'd have to meet them down in the mud first.",
 }
 const BLANK := ["Fifth channel's free, sir. I've labelled it. It says \"free\".", "Nobody on this one yet, sir. I keep it dusted.", "Empty line, sir. If you ever find me a fifth regiment, that's where they go."]
 const SILENT := {
@@ -50,20 +61,20 @@ const OVERHEARD := {
 
 const HELLO := {
 	"38": {
-		"first": "Commander Bulwark, 38th Armoured. A pleasure, sir! Hatch told me all about you. Mostly about what you did for his tank.",
-		"next_door": "Commander Bulwark, 38th Armoured. A pleasure, sir! We're neighbours, I hear. If the ground shakes at night, that's only us, parking.",
+		"first": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! Hatch told me all about you. Mostly about what you did for his tank.",
+		"next_door": "Commander Bulwark, 38th Armoured Division. A pleasure, sir! We're neighbours, I hear. If the ground shakes at night, that's only us, parking.",
 		"new": ["General. Good to hear from you. Mind the noise, we're polishing.", "Bulwark here, sir. What can the 38th do for you?"],
 		"known": ["Sir! You've caught me under one. Give me a second. There.", "Good to see you, sir. The tanks say hello."],
 		"good": ["There you are, sir! I've just told the lads you'd call. They owe me a caf.", "Sir! I've named one after your ship. She pulls to the left."],
 		"bad": ["General. Commander Bulwark. I'm at your service, of course.", "Sir. Yes. We're managing, thank you."],
 	},
 	"496": {
-		"first": "Commander Slater, 496th. My men came down off that ridge because of you, General. They're warm now. They don't care for it.",
-		"next_door": "Commander Slater, 496th. You hold the ground next to ours, General. We'll try not to snore. It carries, in the cold.",
-		"new": ["Slater. Good day, General. It's mild here. Only the caf has frozen.", "General. The 496th, at your service."],
+		"first": "Greystar again, General. It's a better line this time. My men are down off that ridge, and they're warm. They don't care for it.",
+		"next_door": "Commander Greystar, 496th Special Environment Battalion. You hold the ground next to ours, General. We'll try not to snore. It carries, in the cold.",
+		"new": ["Greystar. Good day, General. It's mild here. Only the caf has frozen.", "General. The 496th, at your service."],
 		"known": ["Sir. You look warm.", "Good to hear you, sir. The wind's dropped. We can hear each other shiver."],
 		"good": ["Sir. I kept a chair by the heater for you. We don't have a heater. It's a good chair.", "Good day, sir. Lovely weather. I can see my hand."],
-		"bad": ["General. Slater. How may I help?", "Good day, General. I'm listening."],
+		"bad": ["General. Greystar. How may I help?", "Good day, General. I'm listening."],
 	},
 	"91": {
 		"first": "Talon. ...Merrick says you're all right.",
@@ -74,8 +85,8 @@ const HELLO := {
 		"bad": ["General. Commander Talon, 91st.", "General. I'm listening."],
 	},
 	"50": {
-		"first": "Myre, 50th. You came down that hole for my lads, sir. I won't forget that. That's all I'll say about it.",
-		"next_door": "Myre, 50th. We're dug in down the road from your lot, sir. They've been decent. Lent us a pump.",
+		"first": "Myre, 50th Saberjowl Regiment. You came down that hole for my lads, sir. I won't forget that. That's all I'll say about it.",
+		"next_door": "Myre, 50th Saberjowl Regiment. We're dug in down the road from your lot, sir. They've been decent. Lent us a pump.",
 		"new": ["Myre, sir. Go ahead.", "General. We're dug in. What do you need?"],
 		"known": ["Sir. Pull up a crate.", "Morning, sir. Or whatever it is out there. We can't see the sky."],
 		"good": ["Good to hear your voice, sir. The lads stood up. They don't stand up for much.", "Sir. Still raining. Still here."],
@@ -267,8 +278,8 @@ static func _one(pool: Array, key: String) -> String:
 	return String(pool[at])
 
 
-static func stance(reg: String) -> String:
-	return String(STANCE.get(reg, "unarmed_idle"))
+static func stance(reg: String) -> Array:
+	return STANCE.get(reg, [["unarmed_idle", 12.0, 20.0]])
 
 
 ## Chime, on a channel nobody can answer.

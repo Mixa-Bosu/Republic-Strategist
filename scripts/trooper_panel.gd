@@ -250,12 +250,15 @@ func _values(list: Array) -> Array:
 	return list.map(func(v): return [v, String(Bodygroups.VALUE_LABELS.get(v, v))])
 
 
+## [kit, its name, whose it is] (the regiment's full name has a line of its
+## own: Casper, Dec 23).
 func _kits() -> Array:
 	var all := Bodygroups.kits()
-	var out := [["", "Auto: " + String(all[Bodygroups.auto_kit(_t)].label)]]
+	var auto := Bodygroups.auto_kit(_t)
+	var out := [["", "Auto: " + String(all[auto].label), Bodygroups.outfit(auto)]]
 	for k in all:
 		if all[k].get("pick", true) and Regiments.unlocked(Bodygroups.reg_of(k)) and Handbooks.kit_ok(k, _t):
-			out.append([k, String(all[k].label)])
+			out.append([k, String(all[k].label), Bodygroups.outfit(k)])
 	return out
 
 
@@ -273,11 +276,18 @@ func _value_of(key: String):
 
 ## The name of what he has now in a [value, name] list.
 func _name_in(key: String, list: Array) -> String:
-	var cur = _value_of(key)
 	for v in list:
-		if v[0] == cur:
+		if v[0] == _value_of(key):
 			return String(v[1])
 	return "None"
+
+
+## The small line under it: whose armour it is ("" = no such line).
+func _under(key: String, list: Array) -> String:
+	for v in list:
+		if v[0] == _value_of(key) and v.size() > 2:
+			return String(v[2])
+	return ""
 
 
 func _step(key: String, list: Array, by: int) -> void:
@@ -318,6 +328,11 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(v)
+	var under := _under(key, list)
+	if under != "":
+		var u := UITheme.label(under, 13, UITheme.TEXT, true)
+		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(u)
 	row.add_child(_arrow("right", _step.bind(key, list, 1)))
 	return p
 
@@ -583,7 +598,10 @@ func _fill_class(t: Dictionary, cls: String) -> bool:
 		go.custom_minimum_size.x = 150
 		go.set_meta("help", String(Classes.info(c).about))
 		line.add_child(go)
-		line.add_child(UITheme.label(Training.terms(c), 14, UITheme.TEXT))
+		var terms := UITheme.label(Training.terms(c), 14, UITheme.TEXT, true)
+		terms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		terms.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(terms)
 	if not later.is_empty():
 		_info.add_child(_locked("%s: from Sergeant up." % " and ".join(later.map(func(c): return String(Classes.info(c).name)))))
 	return true
@@ -836,10 +854,19 @@ func _cycler(text: String, key: String, list: Array) -> void:
 	var v := UITheme.title(_name_in(key, list), 16)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.clip_text = true
 	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(v)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -2)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_child(v)
+	var under := _under(key, list)
+	if under != "":
+		var u := UITheme.label(under, 13, UITheme.TEXT, true)
+		u.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(u)
+	row.add_child(col)
 	row.add_child(UITheme.icon_button("right", "", _step.bind(key, list, 1), 14))
 
 

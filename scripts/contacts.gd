@@ -22,9 +22,7 @@ extends RefCounted
 ## turn you did the big one together), next_joint.
 
 const ORDER := ["38", "496", "91", "50", ""]     ## "" = the fifth channel, nobody's yet
-const PEOPLE := {"38": "bulwark", "496": "slater", "91": "talon", "50": "myre"}
-const UNITS := {"38": "38th Armoured Division", "496": "496th Special Environment Battalion", "91": "91st Headhunters", "50": "50th Saberjowl Regiment", "": "Fifth channel"}
-const SHORT := {"38": "38th Armoured", "496": "496th", "91": "91st Headhunters", "50": "50th Saberjowl", "": "No contact"}
+const PEOPLE := {"38": "bulwark", "496": "greystar", "91": "talon", "50": "myre"}
 
 ## The ladder. The armour is on the middle step (Casper: "armour maybe you get
 ## mid way through, not something right away").
@@ -94,12 +92,9 @@ static func who(reg: String) -> String:
 	return String(PEOPLE.get(reg, ""))
 
 
-static func short(reg: String) -> String:
-	return String(SHORT[reg])
-
-
+## His regiment's name, in full ("" = the channel nobody has yet).
 static func unit(reg: String) -> String:
-	return String(UNITS[reg])
+	return Regiments.title(reg) if reg != "" else "Fifth channel"
 
 
 static func surname(reg: String) -> String:
@@ -135,8 +130,8 @@ static func meet(reg: String, quiet := false, next_door := false) -> void:
 		s.next_door = true
 	if quiet:
 		return
-	Game._log("Channel open: %s, %s" % [short(reg), String(Cast.info(who(reg)).name)], "reg_open",
-		{"who": Holonet.WHO, "reg": short(reg), "name": String(Cast.info(who(reg)).name), "chan": reg})
+	Game._log("Channel open: %s, %s" % [unit(reg), String(Cast.info(who(reg)).name)], "reg_open",
+		{"who": Holonet.WHO, "reg": unit(reg), "name": String(Cast.info(who(reg)).name), "chan": reg})
 	Game.queue_save()
 	Game.changed.emit()
 
@@ -217,14 +212,14 @@ static func add(reg: String, n: int) -> void:
 		s.next = Game.turn + GAP[0]
 		if Game.contacts.get("aid", "") == reg:
 			Game.contacts.aid = ""
-		_chime("%s: channel silent" % short(reg), "reg_silent", reg)
+		_chime("%s: channel silent" % unit(reg), "reg_silent", reg)
 
 
 ## The first time you get there: what comes with it.
 static func _reached(reg: String, i: int) -> void:
 	# (A campaign from before the channels has his armour already: no crate.)
 	var had := i == TRUSTED and Game.armour_open.has(reg)
-	_tell(reg, "%s: relations now %s" % [short(reg), String(STEPS[i][1])], String(ContactLines.CHAT[reg].good[0] if had else ContactLines.STEP_UP[reg][i]))
+	_tell(reg, "%s: relations now %s" % [unit(reg), String(STEPS[i][1])], String(ContactLines.CHAT[reg].good[0] if had else ContactLines.STEP_UP[reg][i]))
 	if i == TRUSTED:
 		state(reg).next_move = Game.turn + GAP[0]
 		Regiments.meet(reg, hear != null)
@@ -243,7 +238,7 @@ static func _tell(reg: String, stat: String, line: String) -> void:
 
 static func _chime(stat: String, kind: String, reg: String, more := {}) -> void:
 	# (chan: a click on the call opens his channel. CommandRoom)
-	var info := {"who": Holonet.WHO, "reg": short(reg), "name": "Commander " + surname(reg), "chan": reg}
+	var info := {"who": Holonet.WHO, "reg": Regiments.said(reg), "name": "Commander " + surname(reg), "chan": reg}
 	info.merge(more, true)
 	if hear != null:
 		Game._log(stat)
@@ -294,16 +289,16 @@ static func _ring(reg: String) -> void:
 	var o := offer(reg)
 	match String(o.kind):
 		"joint":
-			_chime("%s: joint operation on %s" % [short(reg), world_name(o)], "reg_joint", reg, {"planet": world_name(o)})
+			_chime("%s: joint operation on %s" % [unit(reg), world_name(o)], "reg_joint", reg, {"planet": world_name(o)})
 		"favour":
-			_chime("Overheard: %s in trouble on %s" % [short(reg), world_name(o)], "reg_trouble", reg, {"planet": world_name(o)})
+			_chime("Overheard: %s in trouble on %s" % [unit(reg), world_name(o)], "reg_trouble", reg, {"planet": world_name(o)})
 		"command":
-			_chime("%s: mission on %s" % [short(reg), world_name(o)], "reg_command", reg, {"planet": world_name(o)})
+			_chime("%s: mission on %s" % [unit(reg), world_name(o)], "reg_command", reg, {"planet": world_name(o)})
 		"borrow":
 			var n := men(int(job(reg).men))
-			_chime("%s: %s needed" % [short(reg), n], "reg_borrow", reg, {"men": n.replace("1 ", "one ").replace("2 ", "two ").replace("3 ", "three ").replace("4 ", "four ")})
+			_chime("%s: %s needed" % [unit(reg), n], "reg_borrow", reg, {"men": n.replace("1 ", "one ").replace("2 ", "two ").replace("3 ", "three ").replace("4 ", "four ")})
 		"transfer":
-			_chime("%s: transfer request, Cpl. %s" % [short(reg), o.man.name], "reg_transfer", reg, {"man": o.man.name})
+			_chime("%s: transfer request, Cpl. %s" % [unit(reg), o.man.name], "reg_transfer", reg, {"man": o.man.name})
 	Game.changed.emit()
 
 
@@ -324,7 +319,7 @@ static func _watch(reg: String, s: Dictionary, o: Dictionary) -> void:
 						_joint_done(reg)      # (it fell without the plan: still the two of you)
 				elif was:
 					add(reg, roundi(WON * 0.5))
-					_tell(reg, "%s: %s no longer needed" % [short(reg), String(job_of(reg, o).title)], ContactLines.react(reg, "won"))
+					_tell(reg, "%s: %s no longer needed" % [unit(reg), String(job_of(reg, o).title)], ContactLines.react(reg, "won"))
 			return
 	if not o.has("ends") or Game.turn < int(o.ends):
 		return
@@ -332,9 +327,9 @@ static func _watch(reg: String, s: Dictionary, o: Dictionary) -> void:
 	_rest(reg)
 	if String(o.kind) == "transfer":
 		s.next_move = Game.turn + MOVE_GAP
-		_tell(reg, "%s: transfer request over" % short(reg), String(ContactLines.TRANSFER_NO[reg]))
+		_tell(reg, "%s: transfer request over" % unit(reg), String(ContactLines.TRANSFER_NO[reg]))
 	else:
-		_tell(reg, "%s: offer over" % short(reg), ContactLines.react(reg, "noshow" if was else "late"))
+		_tell(reg, "%s: offer over" % unit(reg), ContactLines.react(reg, "noshow" if was else "late"))
 	add(reg, NOSHOW if was else LATE)
 
 
@@ -394,7 +389,7 @@ static func calling() -> String:
 	var reg := ringing()
 	if reg == "":
 		return ""
-	return "Chime overheard the %s" % short(reg) if silent(reg) else "Commander %s is calling" % surname(reg)
+	return "Chime overheard the %s" % unit(reg) if silent(reg) else "Commander %s is calling" % surname(reg)
 
 
 static func job_of(reg: String, o: Dictionary) -> Dictionary:
@@ -586,11 +581,11 @@ static func act(reg: String, what: String) -> void:
 			_rest(reg)
 			if String(o.kind) == "transfer":
 				s.next_move = Game.turn + MOVE_GAP
-				_tell(reg, "%s: transfer declined" % short(reg), String(ContactLines.TRANSFER_NO[reg]))
+				_tell(reg, "%s: transfer declined" % unit(reg), String(ContactLines.TRANSFER_NO[reg]))
 			elif String(o.kind) == "joint":
 				_later(reg)
 			else:
-				_tell(reg, "%s: declined" % short(reg), ContactLines.react(reg, "no"))
+				_tell(reg, "%s: declined" % unit(reg), ContactLines.react(reg, "no"))
 				add(reg, NO)
 		"cancel":
 			if not taken(reg):
@@ -602,7 +597,7 @@ static func act(reg: String, what: String) -> void:
 			else:
 				s.offer = {}
 				_rest(reg)
-				_tell(reg, "%s: mission cancelled" % short(reg), ContactLines.react(reg, "no"))
+				_tell(reg, "%s: mission cancelled" % unit(reg), ContactLines.react(reg, "no"))
 				add(reg, NOSHOW)
 		"aid":
 			call_aid(reg)
@@ -695,7 +690,7 @@ static func lend(reg: String, picked: Array) -> String:
 	state(reg).offer = {}
 	_rest(reg)
 	state(reg).next = Game.turn + int(j.turns) + GAP[0]
-	_tell(reg, "On loan: %s, %s, %d turns" % [", ".join(gone.map(func(m): return String(m.t.name))), short(reg), int(j.turns)], ContactLines.react(reg, "lend"))
+	_tell(reg, "On loan: %s, %s, %d turns" % [", ".join(gone.map(func(m): return String(m.t.name))), unit(reg), int(j.turns)], ContactLines.react(reg, "lend"))
 	add(reg, SENT)
 	Game.queue_save()
 	Game.changed.emit()
@@ -725,7 +720,7 @@ static func _home() -> void:
 			continue
 		out().erase(g)
 		RankRules.settle()
-		var stat := "Back from the %s. Experience: +%d." % [short(g.reg), ContactJobs.lesson(j)]
+		var stat := "Back from the %s. Experience: +%d." % [unit(g.reg), ContactJobs.lesson(j)]
 		if not hurt.is_empty():
 			stat += " Wounded: %s." % ", ".join(hurt)
 		_tell(g.reg, stat, ContactLines.react(g.reg, "home" if hurt.is_empty() else "hurt"))
@@ -817,7 +812,7 @@ static func _take_in(reg: String, o: Dictionary) -> void:
 	s.moved = int(s.moved) + 1
 	s.next_move = Game.turn + MOVE_GAP
 	_rest(reg)
-	_tell(reg, "Transferred: Cpl. %s, %s, aboard %s" % [t.name, short(reg), a.name], String(ContactLines.TRANSFER_YES[reg]))
+	_tell(reg, "Transferred: Cpl. %s, %s, aboard %s" % [t.name, unit(reg), a.name], String(ContactLines.TRANSFER_YES[reg]))
 	add(reg, MOVED)
 
 
@@ -840,7 +835,7 @@ static func call_aid(reg: String) -> void:
 		Game.contacts.aid = ""
 	elif aid_ready(reg):
 		Game.contacts.aid = reg
-		_tell(reg, "Support ready: %s, next ground battle" % short(reg), String(ContactLines.SUPPORT[reg]))
+		_tell(reg, "Support ready: %s, next ground battle" % unit(reg), String(ContactLines.SUPPORT[reg]))
 
 
 ## They've been.
@@ -898,7 +893,7 @@ static func help_text(pid: String, kinds: Array) -> String:
 		what.append(men(h.men.size()))
 	if h.tank:
 		what.append("1 TX-130")
-	return "Support: %s, %s" % [short(h.reg), ", ".join(what)]
+	return "Support: %s, %s" % [unit(h.reg), ", ".join(what)]
 
 
 # ================================================================ the big one, together
@@ -918,7 +913,7 @@ static func _later(reg: String) -> void:
 	s.offer = {}
 	s.next_joint = Game.turn + JOINT_LATER
 	_rest(reg)
-	_tell(reg, "%s: joint operation later" % short(reg), String(ContactLines.JOINT[reg].no))
+	_tell(reg, "%s: joint operation later" % unit(reg), String(ContactLines.JOINT[reg].no))
 
 
 ## The mission is over (Operation.finish). kind = the mission it was: a general
@@ -929,10 +924,10 @@ static func joint_over(pid: String, won: bool, kind := "", wreck := false) -> Ar
 	if reg == "":
 		return []
 	if not won:
-		_tell(reg, "%s: %s still Separatist" % [short(reg), world_name(offer(reg))], String(ContactLines.JOINT[reg].lost))
+		_tell(reg, "%s: %s still Separatist" % [unit(reg), world_name(offer(reg))], String(ContactLines.JOINT[reg].lost))
 		return [["comm", "Joint operation: open, try again"]]
 	_joint_done(reg, String(JOINT[reg]) if kind == "" else kind, wreck)
-	return [["comm", "%s: +%d credits, +%d supplies" % [short(reg), JOINT_PAY.credits, JOINT_PAY.supplies]], ["comm", "Support: every %s" % turns(AID_BEST)]]
+	return [["comm", "%s: +%d credits, +%d supplies" % [unit(reg), JOINT_PAY.credits, JOINT_PAY.supplies]], ["comm", "Support: every %s" % turns(AID_BEST)]]
 
 
 static func _joint_done(reg: String, kind := "", wreck := false) -> void:
@@ -945,7 +940,7 @@ static func _joint_done(reg: String, kind := "", wreck := false) -> void:
 	_rest(reg)
 	Game.credits[Game.REPUBLIC] += int(JOINT_PAY.credits)
 	Game.econ.add_supplies(int(JOINT_PAY.supplies))
-	_tell(reg, "%s: joint operation won. Credits: +%d. Supplies: +%d. Support: every %s." % [short(reg), JOINT_PAY.credits, JOINT_PAY.supplies, turns(AID_BEST)], line)
+	_tell(reg, "%s: joint operation won. Credits: +%d. Supplies: +%d. Support: every %s." % [unit(reg), JOINT_PAY.credits, JOINT_PAY.supplies, turns(AID_BEST)], line)
 	add(reg, WON)
 
 
@@ -986,7 +981,7 @@ static func row(reg: String) -> Dictionary:
 	own.pay = pay(reg)
 	var out := {"world": String(o.pid), "title": "%s: %s" % [own.title, w.world], "mission": String(j.mission), "along": "", "men": j.men, "own": own,
 		"droids": o.droids, "known": "" if j.get("quiet", false) else "attack already under way", "edge": {}, "storm": j.get("storm", false),
-		"down": "Landed: %s, %s" % [w.world, short(reg)], "contact": true}
+		"down": "Landed: %s, %s" % [w.world, unit(reg)], "contact": true}
 	if j.get("tank", false):
 		out.edge.armour = true
 	if j.has("captive"):
@@ -1009,7 +1004,7 @@ static func order_card(a: Dictionary) -> String:
 	var reg := here(a)
 	var j := job(reg)
 	var p := Beside.party(a)
-	return "%s: %s. Enemies: %d. Landing: %s. Space battle: none." % [short(reg), String(j.title), droids(reg),
+	return "%s: %s. Enemies: %d. Landing: %s. Space battle: none." % [unit(reg), String(j.title), droids(reg),
 		String(p.squad.name) if not p.is_empty() else "a detachment"]
 
 
@@ -1027,7 +1022,7 @@ static func over(reg: String, won: bool, wreck := false) -> Array:
 			_forgive(reg)
 		else:
 			o.erase("taken")   # (still silent, and they're still stuck there)
-			_chime("%s: still in trouble on %s" % [short(reg), world_name(o)], "reg_still", reg, {"planet": world_name(o)})
+			_chime("%s: still in trouble on %s" % [unit(reg), world_name(o)], "reg_still", reg, {"planet": world_name(o)})
 	else:
 		var how := "won" if won else "lost"
 		if won and wreck:
@@ -1036,10 +1031,10 @@ static func over(reg: String, won: bool, wreck := false) -> Array:
 			how = "left"
 		state(reg).offer = {}
 		_rest(reg)
-		_tell(reg, "%s: %s" % [short(reg), String(o_title(reg, o)) + (" done" if won else " failed")], ContactLines.react(reg, how))
+		_tell(reg, "%s: %s" % [unit(reg), String(o_title(reg, o)) + (" done" if won else " failed")], ContactLines.react(reg, how))
 		add(reg, WON if won else LOST)
 	Game.changed.emit()
-	return [["comm", "%s: relations %+d, %s" % [short(reg), rel(reg) - before, word(reg)]]]
+	return [["comm", "%s: relations %+d, %s" % [unit(reg), rel(reg) - before, word(reg)]]]
 
 
 static func o_title(reg: String, o: Dictionary) -> String:
@@ -1054,7 +1049,7 @@ static func _forgive(reg: String) -> void:
 	var s := state(reg)
 	s.silent = false
 	s.rel = maxi(int(s.rel), BACK_AT - 1)
-	_tell(reg, "%s: channel open again" % short(reg), ContactLines.react(reg, "favour"))
+	_tell(reg, "%s: channel open again" % unit(reg), ContactLines.react(reg, "favour"))
 	add(reg, 1)
 
 
@@ -1099,7 +1094,7 @@ static func card(reg: String) -> Dictionary:
 		"transfer":
 			var bed := bunk()
 			return {"icon": "person", "title": "Cpl. %s" % o.man.name, "type": "Transfer request", "facts": [
-				["Class", String(Classes.info(String(o.man.cls)).name)], ["Perks", "2 to pick"], ["Armour", short(reg)],
+				["Class", String(Classes.info(String(o.man.cls)).name)], ["Perks", "2 to pick"], ["Armour", unit(reg)],
 				["Berth", String(bed.name) if not bed.is_empty() else "none free", UITheme.TEXT if not bed.is_empty() else UITheme.ACCENT],
 				["Answer in", turns(int(o.ends) - int(Game.turn))]],
 				"acts": [{"id": "accept", "icon": "check", "text": "Accept", "hot": true, "off": bed.is_empty()}, {"id": "decline", "icon": "x", "text": "Decline"}]}

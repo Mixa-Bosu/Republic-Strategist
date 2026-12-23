@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.135 (Dec 23): Commander Greystar on the channel, and every regiment by its full name
+Casper: "Lets keep greystar in instead, also make sure their full regiment names are displayed", and "Bulwark is doing a strange pose".
+
+- **Commander Greystar has the 496th's channel.** Slater is out. Greystar wears his own paint off Casper's sheet, has his own voice, and what he says after Soi's rescue is as it was. If you flew that rescue, he knows who's calling. Running campaigns get him too, with the trust they had.
+- **Full regiment names on every screen:** 38th Armoured Division, 496th Special Environment Battalion, 91st Headhunters Company, 50th Saberjowl Regiment, 100th Clone Company, 77th Expeditionary Fleet. On the channels, goals, orders, battle reports, lockers, Regiment button, research table, help and credits. In the lockers the armour says what it is ("ARC") with the regiment under it. When they introduce themselves they say it in full, and after that they talk like soldiers do ("the 38th").
+- **Bulwark stands still.** The clip he had swung both arms behind his back every three seconds. Now he has his hands on his hips, Greystar has his behind his back, Talon has his arms folded or a hand on his chin, Myre stands at his ease or with one hand on his hip.
+- **They move like people do** (Casper: "I want super high effort, animations to be smooth and natural looking and everything"). An arm that comes off a hip speeds up and slows down gently, one a touch before the other, and goes straight from the gesture back to where it was. The boots stay planted and the body keeps breathing. The head moves a little as he talks and turns to you. Measured on every joint: the worst snap was 3.9 m/s in one frame, now it's 0.1, and changing pose has none.
+- For other code: `Regiments.title(reg)` is the full name for a screen, `Regiments.said(reg)` the short one for a spoken line (`REGS` in `scripts/bodygroups.gd` has both). `Bodygroups.outfit(kit)` is the regiment a kit belongs to. How each commander stands: `STANCE` in `scripts/contact_lines.gd`. **`PoseFlow`** (`scripts/battle/pose_flow.gd`) is what moves them: give it a rig and ways to stand, then `gesture(clip)`, `talking` and `watch`. Good for anybody you see close up for a while. New ways to stand: `walk/akimbo`, `walk/one_hip` (`ONLY=akimbo` bakes one of them with `tools/bake_walks.tscn`).
+
 ## v0.134.1 (Dec 23): Minks first, a marker on the right lift button, and no more "Got that, lads?" every time
 From Casper's playthrough: "Make it so the first person you are told to talk to is Minks instead of everyone, or at least make it known that clones with "new topic" or "wants to talk with you" as we currently have it, mean that you can progress some story with them if you interact", "When you select lets begin, the commander Minks textbox doesn't get to finish what he's saying before it cuts to the cutscene", "When we start the space battle it says SGT Hunker wants you but the direction on the map point to the hangar, make them hover over the elevator button to actually lead to Hunker" and ""Got that lads?" lets get some dynamic voice lines, not all the same please."
 
@@ -25,6 +34,7 @@ All of them Casper's picks. The last big group: 45 sounds.
 - Buttons made after a screen opened click too (many were silent), and a refused press says so.
 - Not in yet, no good one found: the hologram on and off, a single spark, the military hangar alarm, a droid breaking, the clones' steps. New ones are coming for him to hear.
 - For other code: `Sfx.screen(panel)` gives a panel its opening and shutting sounds; `button.set_meta("press", "ui_tab")` picks another click; `Game.deal(what)` runs a purchase and plays paid, done or refused; `NEWS` in `scripts/talk/transmission_panel.gd` is which news opens with what; `CLICKS` in `scripts/sfx.gd` is which sound wins.
+
 ## v0.133.1 (Dec 23): The title's salute, and a fireteam with five ways to stand
 Casper on the title's last clip: "The end of Minks' salute into his at ease looks a little like the transition between animations isnt smooth, and when the squad is there they each take turns inspecting their weapons, have some standing a little differently, the commander taking helmet comms or something."
 
