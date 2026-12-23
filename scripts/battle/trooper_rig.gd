@@ -871,7 +871,7 @@ func lay_hand(s: String, point_world: Vector3, fingers_world: Vector3, palm_worl
 ## Put a boot somewhere (world space: where its ankle goes) whatever his clip
 ## has that leg doing: a boot that stays where it trod while he turns or his
 ## clips change over, a step onto something higher than the one the clip was
-## recorded on (v0.110.3; Casper on the men boarding a gunship: "The soldiers
+## recorded on (v0.113.1; Casper on the men boarding a gunship: "The soldiers
 ## jump in and turn super weirdly", their boots slid). His knee takes it up,
 ## on the side of the leg it is on already. `lies`: how the boot is turned in
 ## the world (a Basis, as bone_basis gives it for "l_foot"); left out, it

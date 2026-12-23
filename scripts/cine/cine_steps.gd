@@ -1,7 +1,7 @@
 class_name CineSteps
 extends RefCounted
 ## Men who go where a recording went, and whose boots stay where they tread
-## (v0.110.3. Casper on the men boarding the gunship, Dec 23: "The soldiers
+## (v0.113.1. Casper on the men boarding the gunship, Dec 23: "The soldiers
 ## jump in and turn super weirdly". They were walk clips slid along a line and
 ## turned on the spot: nothing held a boot to the deck.)
 ##
@@ -80,9 +80,12 @@ class Feet extends RefCounted:
 	## A boot counts as standing once it moves slower than this (m/s) ...
 	const STANDS := 0.3
 	## ... and as lifted once its clip moves it faster than this, or once the
-	## man has got further than DRIFT from where it stands (metres).
+	## man has got further than DRIFT from where it stands (metres; DRIFT_TOLD
+	## for a boot we were told is down: a clip slid along a line, whose stride
+	## is not the ground he covers).
 	const LIFTS := 0.75
 	const DRIFT := 0.34
+	const DRIFT_TOLD := 0.62
 	## Lifted, it goes to where its clip has it over this long, and that high
 	## off the deck on the way if it has far to go (a step, not a slide).
 	const LET_GO := 0.2
@@ -91,6 +94,7 @@ class Feet extends RefCounted:
 	var space: Node3D             ## what he stands on (the gunship): boots stay put in ITS space
 	var ground := Callable()      ## (x, z in that space) -> how high the deck is there; no boot goes under it
 	var sole := 0.118             ## how high over its sole a boot's ankle is, standing flat
+	var toe_sole := 0.02          ## ... and its toe joint
 	var on := true
 	var _feet := {}
 
@@ -98,8 +102,8 @@ class Feet extends RefCounted:
 		rig = the_rig
 		space = the_space
 		for s in ["l", "r"]:
-			_feet[s] = {"was": Vector3.ZERO, "seen": false, "held": false, "at": Vector3.ZERO, "lies": Basis.IDENTITY,
-				"go": 1.0, "off": Vector3.ZERO, "from": Basis.IDENTITY, "calm": 0}
+			_feet[s] = {"was": Vector3.ZERO, "seen": false, "held": false, "told": false, "at": Vector3.ZERO, "lies": Basis.IDENTITY,
+				"yaw": 0.0, "go": 1.0, "off": Vector3.ZERO, "from": Basis.IDENTITY, "calm": 0}
 
 	## Forget where they stood (he has been put somewhere else at a stroke).
 	func let_go() -> void:
@@ -113,12 +117,23 @@ class Feet extends RefCounted:
 		return bool(_feet[s].held)
 
 	## Every frame, once his clip has posed him and the rig is where it should
-	## be: hold the boots that stand.
-	func frame(dt: float) -> void:
-		if rig == null or space == null or dt <= 0.0:
+	## be: hold the boots that stand. `down`: which boots his clip has on the
+	## ground now ({"l": true, "r": false}), where the caller knows (a walk or
+	## a run slid along a line: its boots never stand still by themselves,
+	## unless its stride happens to be the ground he covers). A boot that is
+	## not named there is judged by how fast it moves.
+	func frame(dt: float, down := {}) -> void:
+		if rig == null or space == null:
 			return
 		var inv := space.global_transform.affine_inverse()
 		var out := space.global_transform
+		if dt <= 0.0:
+			# (the scene's clock stands still: they stay as they were put)
+			for s in ["l", "r"]:
+				if on and float(_feet[s].get("w", 0.0)) > 0.0:
+					rig.put_foot(s, out * (_feet[s].out as Vector3), float(_feet[s].w), out.basis.orthonormalized() * (_feet[s].out_lay as Basis))
+			return
+		var heading := (inv.basis.orthonormalized() * rig.global_transform.basis.orthonormalized()).get_euler().y
 		for s in ["l", "r"]:
 			var f: Dictionary = _feet[s]
 			var raw := inv * rig.bone_pos(s + "_foot")
@@ -129,41 +144,68 @@ class Feet extends RefCounted:
 			if not on:
 				f.held = false
 				f.go = 1.0
+				f["w"] = 0.0
 				continue
-			if f.held:
-				var away := Vector2(raw.x - (f.at as Vector3).x, raw.z - (f.at as Vector3).z).length()
-				if speed > LIFTS or away > DRIFT:
-					f.held = false
-					f.go = 0.0
-					f.off = (f.at as Vector3) - raw
-					f.from = f.lies
-			else:
-				f.calm = int(f.calm) + 1 if speed < STANDS else 0
-				if int(f.calm) >= 2 and float(f.go) >= 1.0:
-					f.held = true
-					f.at = raw
-					f.lies = lies
+			var told := down.has(s)
+			# where it is put if nothing holds it: where its clip has it, or on
+			# its way there from where it stood
 			var to := raw
 			var lay := lies
 			var w := 0.0
-			if f.held:
-				to = f.at
-				lay = f.lies
-				w = 1.0
-			elif float(f.go) < 1.0:
+			if not f.held and float(f.go) < 1.0:
 				f.go = minf(float(f.go) + dt / LET_GO, 1.0)
 				var u := TrooperRig.ease(float(f.go))
 				var far := clampf((f.off as Vector3).length() / 0.12, 0.0, 1.0)
 				to = raw + (f.off as Vector3) * (1.0 - u) + Vector3.UP * (STEP_UP * far * 4.0 * u * (1.0 - u))
 				lay = Basis((f.from as Basis).get_rotation_quaternion().slerp(lies.get_rotation_quaternion(), u))
 				w = 1.0
-			# (no boot goes under the deck it is over)
+			if f.held:
+				var away := Vector2(raw.x - (f.at as Vector3).x, raw.z - (f.at as Vector3).z).length()
+				var lifts: bool = (not bool(down[s])) if told else speed > LIFTS
+				if lifts or away > (DRIFT_TOLD if f.told else DRIFT):
+					f.held = false
+					f.go = 0.0
+					f.off = (f.at as Vector3) - raw
+					f.from = _lay(f, lies, heading)
+					to = f.at
+					lay = f.from
+					w = 1.0
+			else:
+				f.calm = int(f.calm) + 1 if speed < STANDS else 0
+				if (bool(down[s]) if told else (int(f.calm) >= 2 and float(f.go) >= 1.0)):
+					f.held = true
+					f.told = told
+					f.at = to
+					f.lies = lay
+					f.yaw = heading
+					f.go = 1.0
+					if told and ground.is_valid():
+						f.at.y = float(ground.call(to.x, to.z)) + sole
+			if f.held:
+				to = f.at
+				lay = _lay(f, lies, heading)
+				w = 1.0
+			# (no boot goes under the deck it is over: not its ankle, and not
+			# its toe, which is over her sill before the ankle is)
 			if ground.is_valid():
 				var floor_y := float(ground.call(to.x, to.z)) + sole
+				var toe := inv * rig.bone_pos(s + "_toe") + (to - raw)
+				floor_y = maxf(floor_y, to.y + float(ground.call(toe.x, toe.z)) + toe_sole - toe.y)
 				if to.y < floor_y:
 					to.y = floor_y
 					w = 1.0
 					if f.held:
 						f.at = to
+			f["w"] = w
+			f["out"] = to
+			f["out_lay"] = lay
 			if w > 0.0:
 				rig.put_foot(s, out * to, w, out.basis.orthonormalized() * lay)
+
+	## How a held boot lies: as it lay when it came down. One we were told
+	## about keeps rolling from heel to toe as its clip has it, and only does
+	## not turn with him.
+	func _lay(f: Dictionary, lies: Basis, heading: float) -> Basis:
+		if bool(f.told):
+			return Basis(Vector3.UP, float(f.yaw) - heading) * lies
+		return f.lies

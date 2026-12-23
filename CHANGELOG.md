@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.116.4 (Dec 23): The gunship loading scene on recorded moves
+Casper on the last one: "Sois lower half does not move in the slightest, his hand is bending backwards im pretty sure and his elbow bends but his arm doesnt", "The soldiers jump in and turn super weirdly", "the dude sitting down moves over slightly and looks around to see his troopers boarding instead of standing there so stiff", and "instead of doing that little jump onto the gunship, have some step up, have some jump differently".
+
+- **The leader** waves them aboard with a recorded traffic wave: his whole body is in it, he shifts his feet, points at her door, sweeps back and beckons over his head. His rifle arm stays low at his side with the rifle. When the last man is in he runs for the door himself.
+- **Four ways aboard, no two men of six alike:** a running leap, a second leap with the knees tucked, a step up onto the sill, and a second step up off the other boot. Leapers sprint with the rifle in both hands, steppers slow to it with the rifle in one.
+- **Turning into their places:** each man walks a step or two down the bay and comes round on a recorded about-turn or quarter turn, his boots held where they tread. The turn begins facing the way he comes, so nobody swerves first.
+- **Landings give:** a man coming down onto her floor sinks into his knees and comes up again. One still rising off a step slows into standing.
+- **The man sat in her door** looks round at them, shuffles over to make room and watches them in (the clips Casper called "perfect").
+- **Order:** the men for the far places go in first, so nobody squeezes behind a man who is turning. A man who steps up comes a little later behind one who leaps.
+- For other code (`scripts/cine/cine_hangar.gd`): a man's way is a list of stretches, each a recording (`clip`), a clip slid along a curve (`path`) or a stand. `WAYS_IN` holds the four entries with their boot marks, `PLANS` who does what, `TURNS` the turns. `CineSteps.Feet.frame(dt, down)` can be told which boots a slid clip has down.
+
 ## v0.116.3 (Dec 23): Developer menu: where the skins are hidden
 Casper: "Make an option in the dev menu to highlight the spots where you find these skins as well".
 
