@@ -70,7 +70,7 @@ func _init() -> void:
 	_hint.anchor_right = 1.0
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = -260
+	_hint.offset_left = -420
 	_hint.offset_right = -56
 	_hint.offset_top = -52
 	_hint.offset_bottom = -26
@@ -102,7 +102,10 @@ func _label(px: int, col: Color, weight: int) -> Label:
 ## entry, if it has none. `then` runs behind black at the end, and the black
 ## then clears onto whatever it has put on screen. The last entry can carry
 ## a `veil` (a colour): the end is lost in that instead of black (the white
-## of the cloud the gunship ride starts in).
+## of the cloud the gunship ride starts in). An entry's `tick` is called
+## every frame it is on screen, and while its `hold` answers true it stays
+## on past its seconds (v0.119: the attack shuttle's crossing, behind which
+## the fight is read; the corner says LOADING meanwhile).
 func play(seq: Array, title: String, sub: String, then: Callable) -> void:
 	_then = then
 	if seq.is_empty():
@@ -164,7 +167,8 @@ func _process(delta: float) -> void:
 				var s := CineShots.make(String(item.shot), item.get("opts", {}))
 				if s != null:
 					var secs := float(item.get("secs", s.length))
-					_shots.append([s, secs, String(item.get("title", "")), String(item.get("sub", "")), bool(item.get("dip", false))])
+					_shots.append([s, secs, String(item.get("title", "")), String(item.get("sub", "")), bool(item.get("dip", false)),
+						item.get("tick", Callable()), item.get("hold", Callable())])
 					_total += secs
 			_seq = []
 			if _shots.is_empty():
@@ -179,6 +183,16 @@ func _process(delta: float) -> void:
 		"play":
 			_shot_t += dt
 			stage.advance(dt)
+			var tick: Callable = _shots[_i][5]
+			if tick.is_valid():
+				tick.call()
+			# (Held: its end, and the sequence's, move off by as much.)
+			var hold: Callable = _shots[_i][6]
+			var held := hold.is_valid() and bool(hold.call())
+			if held and _shot_t > float(_shots[_i][1]) - FADE - 0.2:
+				_shots[_i][1] = float(_shots[_i][1]) + dt
+				_total += dt
+			_hint.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    " if held else "") + "CLICK TO SKIP"
 			if _shot_t >= float(_shots[_i][1]):
 				if _i + 1 >= _shots.size():
 					# (The curtain is closed, in the last shot's veil: it stays so.)

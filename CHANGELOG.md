@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119 (Dec 23): The attack shuttle takes the boarding party
+Casper: "once you select your detachment the alarms will start blaring with the lights in the hangar, we cut to the troopers grabbing their weapons off the wall fast paced, and then the squad leader rushing them onto the Nu Class shuttle", and for after the loading: "the ship lands in the enemy bay ... the clones rush out and assume defensive positions ... press his comms and the shuttle flies off, then we cut to combat". Asked which door: "Nose ramp".
+
+- **Boarding a prize goes by attack shuttle now.** The gunship keeps the ground missions. Pick the detachment and three scenes play, then the fight.
+- **In our hangar (about 36 seconds for six men):** the klaxon goes and red beacons sweep the deck. The first four pull their carbines off a rack on the wall; any more come from aft with theirs. Their leader waves them up the nose ramp with his helmet under his arm, follows them in and shuts the hatch with the button beside it. The pilot wakes his switches, and they light up in his lenses. Close on the leader's helmet going on, then on his hand taking the handle overhead. The pilot again, the throttle, and she lifts with the men swaying in her bay. From the deck we watch her go out through the doors.
+- **The crossing:** her side on in space, wings coming down, the prize burning ahead of her. The fight loads behind this view: it stays as long as that takes, and the corner says "Loading".
+- **In the prize's hangar (about 27 seconds):** she comes in through the blast doors and sets down. The pilot presses a button, the ramp drops, the men run out and go down on a knee in an arc. Their leader walks down the ramp looking his carbine over (close up), runs out to them and drops to a knee, puts two fingers to his comlink, and she lifts, turns over their heads and flies out. Cut to the fight.
+- **Your own detachment plays it:** whoever leads it does the leader's part, from one man to eight. A leader by himself skips the rack.
+- **New in the hangar:** a rifle rack on the port wall, forward of the cargo.
+- **New sound:** a hangar klaxon (`hangar_alarm`).
+- **The model:** "Imperial Nu Class Attack Shuttle" by bennyboi (CC BY 4.0), with a hatch, ramp, legs, troop bay and cockpit added and Republic paint. In the README and on the Credits page.
+- Not changed yet: the hub still parks the gunship for a boarding call and says "Gunship" there, and the cockpit's line still says a gunship can fly in (both in the TODO).
+- For other code: `CineShuttle` (`scripts/cine/cine_shuttle.gd`) has the three shots `shuttle_embark`, `shuttle_transit` and `shuttle_land`; `AttackShuttle`, `ShuttleCockpit` and `PilotSeat` are the model's own kit. An entry of `Cinematic.play` can carry `tick` (called every frame it is on screen) and `hold` (while it answers true the shot stays past its seconds). `main._shuttle_out` strings the three together and has `BattleLoads` read the fight behind the first two. `CineHangar.stage(..., craft)` builds the hangar without the gunship, its path stretches take `began` and `slope`, and `CineHangar.move_at` is public. `ShipDecks.arms_rack` and `rack_slot` are the rack.
+
 ## v0.118 (Dec 23): Take the city: win the bridge, clear the streets, storm the command post
 Casper: "build mine first then reuse the setup for the rest". This is the fourth and last mission with several jobs: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
 

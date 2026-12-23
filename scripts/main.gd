@@ -484,8 +484,9 @@ func _muster_go(army_id: int, squad_name: String) -> void:
 			var look := CineWeather.look_for("anaxes")
 			_embark(party, squad_name, [], CineWeather.look(look).veil, func(): start_tutorial(true))
 		"prize":
-			# The boarding party runs aboard, and she crosses to the prize with
-			# her doors shut and flies in through the blast doors.
+			# The boarding party takes its carbines off the rack and runs
+			# aboard the attack shuttle; she crosses to the prize and sets
+			# them down in its hangar.
 			var job: Dictionary = Muster.prize
 			var d: Dictionary = Game.derelict_by_id(int(job.id))
 			var men: Array = []
@@ -493,8 +494,7 @@ func _muster_go(army_id: int, squad_name: String) -> void:
 				if String(sq.name) == squad_name:
 					men = Muster.riders(sq)
 			Muster.prize = {}
-			_embark(men, squad_name, [{"shot": "breach", "opts": _prize_look(d), "dip": true, "title": Game.prize_title(d), "sub": "Boarding party inbound"}], null,
-				func(): _board_prize(int(job.id), army_id, squad_name, true), "boarding")
+			_shuttle_out(men, squad_name, d, func(): _board_prize(int(job.id), army_id, squad_name, true))
 
 
 ## The loading scene (v0.105.1; Casper: "the commander of the detachment
@@ -512,6 +512,39 @@ func _embark(party: Array, team: String, more: Array, veil, then: Callable, scen
 	if veil != null:
 		seq[-1]["veil"] = veil
 	cinematic.play(seq, team, "%d aboard" % mini(party.size(), CineLaat.SPOTS.size()), then)
+
+
+## A boarding party's loading scene (Casper, Dec 22: "the alarms will start
+## blaring ... the troopers grabbing their weapons off the wall ... the squad
+## leader rushing them onto the Nu Class shuttle ... a side profile view of
+## the ship as it flies through space, its at this point where the screen
+## will sit as long as it needs here to load" and then "the ship lands in the
+## enemy bay ... then we cut to combat"): the fight's files are read behind
+## the first two scenes (the crossing stays for as long as that takes), she
+## sets them down in the prize's hangar, and `begin` puts the fight on
+## behind the last frame of that.
+func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) -> void:
+	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
+		begin.call()
+		return
+	Sfx.battle_music(true, "boarding")
+	var look := _prize_look(d)
+	var landing := look.duplicate()
+	landing["party"] = party
+	BattleLoads.ahead("prize")
+	var reads := func() -> bool:
+		BattleLoads.tick()
+		return BattleLoads.left() > 0
+	var seq: Array = [
+		{"shot": "shuttle_embark", "opts": {"party": party, "outside": "canyon" if room.in_canyon() else "space"}, "tick": reads},
+		{"shot": "shuttle_transit", "opts": look, "hold": reads, "title": Game.prize_title(d), "sub": "Boarding party inbound"},
+		{"shot": "shuttle_land", "opts": landing, "dip": true}]
+	cinematic.play(seq, team, "%d aboard" % mini(party.size(), CineShuttle.MOST), func():
+		BattleLoads.stop()
+		BattleLoads.listen()
+		begin.call()
+		BattleLoads.drop()
+		get_tree().create_timer(LaatLoader.LISTEN).timeout.connect(BattleLoads.learn))
 
 
 func continue_game() -> void:

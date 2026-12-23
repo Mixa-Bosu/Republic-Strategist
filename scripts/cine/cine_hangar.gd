@@ -16,7 +16,7 @@ const SILL := -ShipDecks.LAAT_LOW + ShipDecks.LAAT_LIFT + CineLaat.FLOOR
 
 ## The hangar, in a shot of its own: {root, ship}. outside: "space" or
 ## "canyon" (the Mixoo-1 sat in the canyon on Anaxes).
-static func stage(s: CineShot, party: Array, outside := "space", opts := {}) -> Dictionary:
+static func stage(s: CineShot, party: Array, outside := "space", opts := {}, craft := true) -> Dictionary:
 	var info := ShipDecks.build_hangar(s)
 	var root: Node3D = info.root
 	root.position = Vector3.ZERO
@@ -40,10 +40,14 @@ static func stage(s: CineShot, party: Array, outside := "space", opts := {}) -> 
 	s.fill.visible = false
 	s.cam.near = 0.1
 	s.cam.far = 4000.0
-	var ship := CineLaat.gunship(party)
-	ship.position = PARK
-	s.add_child(ship)
-	CineKit.throttle(ship, 0.0)
+	# (craft false: the room alone. The attack shuttle's scenes stand their
+	# own craft in it: CineShuttle.)
+	var ship: Node3D = null
+	if craft:
+		ship = CineLaat.gunship(party)
+		ship.position = PARK
+		s.add_child(ship)
+		CineKit.throttle(ship, 0.0)
 	_outside(s, outside, opts)
 	return {"root": root, "ship": ship, "info": info}
 
@@ -151,6 +155,7 @@ const TREADS := {
 	"act/walk": {"len": 1.02, "l": [0.03, 0.70], "r": [0.50, 1.25]},
 	"act/run": {"len": 0.70, "l": [0.07, 0.37], "r": [0.42, 0.72]},
 	"sprint_forward": {"len": 0.5, "l": [0.10, 0.27], "r": [0.35, 0.52]},
+	"loco/sprint_forward": {"len": 0.5, "l": [0.10, 0.27], "r": [0.35, 0.52]},
 }
 ## The order they board in (places of CineLaat.SPOTS): the far side of the
 ## bay first, the man by the door last. And for each place what its man does:
@@ -414,7 +419,7 @@ static func _takes(leg: Dictionary) -> float:
 
 ## How far along a path he is `tau` seconds into it, and how fast: [m, m/s].
 static func _gone(leg: Dictionary, tau: float) -> Array:
-	var all := float(leg.t1) - float(leg.t0)
+	var all := float(leg.t1) - float(leg.get("began", leg.t0))
 	var slow := minf(float(leg.slow), all)
 	var v0 := float(leg.v0)
 	var v1 := float(leg.v1)
@@ -690,7 +695,8 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			# (he is where the recording was at the moment of it he is showing)
 			return _clip_at(leg, clampf(rig.clip_time(), float(leg.c0), float(leg.c1)) if rig.playing() == clip else want)
 		"path":
-			var gone := _gone(leg, t - float(leg.t0))
+			# (`began`: he was on this stretch before we saw him on it, a cut)
+			var gone := _gone(leg, t - float(leg.get("began", leg.t0)))
 			var per := float(leg.per)
 			var c := float(leg.c1) - (float(leg.len) - float(gone[0])) * per
 			rig.drive_to(clip, c, float(gone[1]) * per, blend, 0.03)
@@ -710,7 +716,9 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			# taken for the clip floating (the boots are held to her floor
 			# anyway), or he would duck at every other step.
 			var lift := rig.foot_lift()
-			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, float(leg.y) - (minf(lift, 0.0) if leg.get("run", false) else minf(lift, WALK_SINKS)))
+			# (`slope`: what he treads on is not level, a ramp: its height where he is)
+			var floor_y := float((leg.slope as Callable).call((where[0] as Vector2).x, (where[0] as Vector2).y)) if leg.has("slope") else float(leg.y)
+			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, floor_y - (minf(lift, 0.0) if leg.get("run", false) else minf(lift, WALK_SINKS)))
 	rig.drive_to(clip, t + float(leg.get("phase", 0.0)), 1.0, blend, 0.3)
 	var at: Transform3D = leg.at
 	return Transform3D(at.basis, at.origin - Vector3(0.0, rig.foot_lift(), 0.0))
@@ -720,7 +728,11 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 ## it has him play, his boots held to what they tread on. Returns the
 ## stretch he is on.
 static func _move(b: Boarding, m: Dictionary, dt: float) -> Dictionary:
-	var t := b.t
+	return move_at(b.t, m, dt)
+
+
+## The same by the clock alone (the attack shuttle's scenes, CineShuttle).
+static func move_at(t: float, m: Dictionary, dt: float) -> Dictionary:
 	var rig: TrooperRig = m.rig
 	var legs: Array = m.legs
 	var i := int(m.leg)

@@ -114,6 +114,7 @@ const SECTIONS := [
 		{"who": "ForkyForklift", "url": SK + "ForkyForklift", "works": [["Venator", "Venator Class Star Destroyer", "https://skfb.ly/6VUKX", BY4]]},
 		{"who": "iedalton", "url": SK + "iedalton", "works": [["Mixoo-1", "Star Wars Republic Frigate", "https://skfb.ly/6RNL6", BY4]]},
 		{"who": "smithson17", "url": SK + "smithson17", "works": [["LAAT/i", "Star Wars LAAT/i Gunship", "https://skfb.ly/oZKTN", BY4]]},
+		{"who": "bennyboi", "url": SK + "bennyboiyt", "works": [["Attack shuttle", "Imperial Nu Class Attack Shuttle", SKM + "imperial-nu-class-attack-shuttle-ada616832fe74f68a1e1a452d0af542c", BY4]]},
 		{"who": "Mark Bai", "url": SK + "bcfbox", "works": [["ARC-170", "Star wars ship", "https://skfb.ly/6yxIo", BY4]]},
 		{"who": "Silvia Nanni", "url": SK + "aiv", "works": [["Y-wing, published by AIV", "Y-Wing - by Silvia Nanni", "https://skfb.ly/QAUB", BY4]]},
 		{"who": "lolqeeeeeeeeee", "url": SK + "lolqeeeeeeeeee", "works": [["Providence carrier's paint", "CW- Providence \"Invisible Hand\" (not available)", "https://skfb.ly/oLAZH", BY4]]},

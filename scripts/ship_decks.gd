@@ -281,10 +281,12 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	# Hazard stripes: a box round the gunship's pad, a line at the mouth.
 	var pad := Vector2(9.2, 17.4)
 	var pc := LAAT_AT + Vector3(0, 0, (LAAT_Z.x + LAAT_Z.y) / 2.0)
+	# (Named, with her blocks below: the attack shuttle's scenes have another
+	# craft standing here and take the gunship's pad away, CineShuttle.)
 	for sx in [-1.0, 1.0]:
-		RoomDressing._box(root, Vector3(0.16, 0.012, pad.y), Vector3(pc.x + sx * pad.x / 2.0, 0.006, pc.z), yellow)
+		RoomDressing._box(root, Vector3(0.16, 0.012, pad.y), Vector3(pc.x + sx * pad.x / 2.0, 0.006, pc.z), yellow).name = "PadLine%d" % int(sx + 2.0)
 	for sz in [-1.0, 1.0]:
-		RoomDressing._box(root, Vector3(pad.x, 0.012, 0.16), Vector3(pc.x, 0.006, pc.z + sz * pad.y / 2.0), yellow)
+		RoomDressing._box(root, Vector3(pad.x, 0.012, 0.16), Vector3(pc.x, 0.006, pc.z + sz * pad.y / 2.0), yellow).name = "PadLine%d" % int(sz + 5.0)
 	for k in 12:
 		RoomDressing._box(root, Vector3(0.7, 0.012, 0.3), Vector3(-MOUTH_W / 2.0 + 0.8 + k * 1.5, 0.007, HG_FRONT + 0.9), yellow).rotation.y = 0.6
 	# The gunship.
@@ -296,10 +298,12 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	else:
 		RoomDressing._box(root, Vector3(LAAT_BODY.x * 2.0, 3.0, LAAT_BODY.y), pc + Vector3(0, 1.8, 0), Models.mat(Color("8e938d"), 0.3, 0.6))
 	# Her skids, and the pad's lights under her.
+	var blocks := 0
 	for e in [Vector3(-1.4, 0, -3.5), Vector3(1.4, 0, -3.5), Vector3(-1.4, 0, 5.0), Vector3(1.4, 0, 5.0)]:
 		# (v0.81: yellow blocks on steel feet, where there were black boxes)
-		RoomDressing._box(root, Vector3(0.42, LAAT_LIFT + 0.08, 1.3), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.08) / 2.0 + 0.12, 0), Models.mat(Color("a8842a"), 0.2, 0.6))
-		RoomDressing._box(root, Vector3(0.66, 0.12, 1.6), LAAT_AT + e + Vector3(0, 0.06, 0), Models.mat(Color("6d7783"), 0.35, 0.5))
+		RoomDressing._box(root, Vector3(0.42, LAAT_LIFT + 0.08, 1.3), LAAT_AT + e + Vector3(0, (LAAT_LIFT + 0.08) / 2.0 + 0.12, 0), Models.mat(Color("a8842a"), 0.2, 0.6)).name = "PadBlock%d" % blocks
+		RoomDressing._box(root, Vector3(0.66, 0.12, 1.6), LAAT_AT + e + Vector3(0, 0.06, 0), Models.mat(Color("6d7783"), 0.35, 0.5)).name = "PadBlock%d" % (blocks + 4)
+		blocks += 1
 	# (close in, so the crew can get at her: her hull, and the ball turrets
 	# either side of the doors)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(3.7, 0, LAAT_BODY.y))
@@ -363,6 +367,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CONSOLE_AT), Vector3(1.4, 0, 0.9))
 	info.console = root.position + CONSOLE_AT + Vector3(0, 1.0, 0)
 	_teams_terminal(root, info)
+	arms_rack(root)
 	# The back wall with the lift in it, off to the right.
 	var door_w := 1.5
 	var door_h := 2.3
@@ -412,6 +417,63 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
 	return info
+
+
+## The hangar's arms rack (v0.119; Casper, Dec 22: "we cut to the troopers
+## grabbing their weapons off the wall fast paced"): a lit cabinet on the
+## port wall by the mouth, with the boarding parties' carbines upright on it.
+## RACK_AT is the foot of the board's middle (the board stands proud of the
+## wall's banding); a man who takes one down stands RACK_OUT from the board,
+## facing it, one man to a slot (RACK_SLOTS: metres along the wall, to his
+## left as he faces it). Returns the rifles on it (the attack shuttle's
+## scenes put the men's own there instead).
+const RACK_AT := Vector3(-(HG_HALF_W - 0.28), 0, -12.4)
+const RACK_FACES := -PI / 2.0     ## the way a man at it faces: the port wall
+const RACK_OUT := 0.66
+const RACK_SLOTS := [1.2, 0.4, -0.4, -1.2]
+const RACK_GRIP := Vector3(-0.063, 1.386, -0.057)    ## a rifle's grip from its slot (CineMoves: "rack_grab" takes it from there)
+
+
+## What a man stood at slot `i` of the rack would call his own space: he
+## faces the wall (z), his left along it (x), on the deck `out` from the board.
+static func rack_slot(i: int, out := RACK_OUT) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, RACK_FACES), RACK_AT) * Transform3D(Basis.IDENTITY, Vector3(float(RACK_SLOTS[i]), 0, -out))
+
+
+static func arms_rack(root: Node3D) -> Array:
+	var pivot := Node3D.new()
+	pivot.name = "ArmsRack"
+	pivot.transform = Transform3D(Basis(Vector3.UP, RACK_FACES), RACK_AT)
+	root.add_child(pivot)
+	var dark := Models.mat(Color("131922"), 0.6, 0.45)
+	var board := Models.mat(Color("4a586c"), 0.35, 0.55)
+	var trim := Models.mat(RoomDressing.TRIM, 0.65, 0.4)
+	# (in its own space the board's face is at z 0 and the wall behind at 0.28)
+	RoomDressing._box(pivot, Vector3(3.56, 2.5, 0.26), Vector3(0, 1.4, 0.15), dark)
+	RoomDressing._box(pivot, Vector3(3.36, 2.0, 0.02), Vector3(0, 1.45, 0.01), board)
+	RoomDressing._box(pivot, Vector3(3.56, 0.08, 0.36), Vector3(0, 2.66, 0.1), trim)
+	RoomDressing._box(pivot, Vector3(3.56, 0.08, 0.34), Vector3(0, 0.14, 0.11), trim)
+	for sx in [-1.0, 1.0]:
+		RoomDressing._box(pivot, Vector3(0.1, 2.5, 0.34), Vector3(sx * 1.73, 1.4, 0.11), trim)
+	RoomDressing._box(pivot, Vector3(3.36, 0.04, 0.03), Vector3(0, 2.56, -0.03), RoomDressing._emit(RoomDressing.ORANGE, 1.1))
+	RoomDressing._box(pivot, Vector3(3.36, 0.03, 0.03), Vector3(0, 0.36, -0.03), RoomDressing._emit(RoomDressing.ORANGE, 0.6))
+	var rifles := []
+	for i in RACK_SLOTS.size():
+		var x := float(RACK_SLOTS[i])
+		# Two pegs a rifle: under its fore-end and under its grip.
+		for peg in [Vector3(x - 0.063, 1.30, -0.03), Vector3(x - 0.063, 1.62, -0.03)]:
+			RoomDressing._box(pivot, Vector3(0.12, 0.025, 0.09), peg, trim)
+		RoomDressing._box(pivot, Vector3(0.5, 0.02, 0.012), Vector3(x - 0.063, 1.02, -0.006), RoomDressing._emit(RoomDressing.BLUE, 0.7))
+		var g := TrooperRig.blaster_model(1.8)
+		if g == null:
+			continue
+		g.name = "RackRifle%d" % i
+		g.basis = Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0))
+		var b := Models.bounds(g, Transform3D.IDENTITY)
+		g.position = Vector3(x + RACK_GRIP.x - b.get_center().x, 1.46 - b.get_center().y, -0.01 - b.end.z)
+		pivot.add_child(g)
+		rifles.append(g)
+	return rifles
 
 
 ## The detachment terminal (v0.107, Casper: "a menu location at a different

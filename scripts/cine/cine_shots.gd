@@ -22,7 +22,7 @@ const JUMP := 0.42   ## seconds a ship takes to drop out of hyperspace
 
 
 static func names() -> Array:
-	return ["arrival", "engines", "flyby", "approach", "ambush", "wreck", "orbit", "descent", "drop", "embark", "adrift", "breach"]
+	return ["arrival", "engines", "flyby", "approach", "ambush", "wreck", "orbit", "descent", "drop", "embark", "adrift", "breach", "shuttle_embark", "shuttle_transit", "shuttle_land"]
 
 
 static func make(shot_name: String, opts := {}) -> CineShot:
@@ -51,6 +51,12 @@ static func make(shot_name: String, opts := {}) -> CineShot:
 			return CineBreach.adrift(opts)
 		"breach":
 			return CineBreach.breach(opts)
+		"shuttle_embark":
+			return CineShuttle.embark(opts)
+		"shuttle_transit":
+			return CineShuttle.transit(opts)
+		"shuttle_land":
+			return CineShuttle.land(opts)
 	push_warning("Unknown cutscene shot: " + shot_name)
 	return null
 
