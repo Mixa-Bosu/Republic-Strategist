@@ -28,6 +28,7 @@ signal ship_requested(id: int)
 signal import_requested
 signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
+signal build_requested(pid: String, tab: String)   # ... or its Surface or Orbit tab, for a goal
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
@@ -3171,7 +3172,7 @@ func _refresh_mission() -> void:
 		var act := String(o.act)
 		if act == "":
 			continue
-		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
+		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "open_orbit": "Open", "open_build": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
 			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else "Go")
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
@@ -3190,6 +3191,11 @@ func _mission_act(act: String) -> void:
 	match act:
 		"open_home":
 			planet_requested.emit(Game.HOME)
+		"open_orbit":
+			build_requested.emit(Game.HOME, "orbit")
+		"open_build":
+			var at := ChipStory.build_spot()
+			build_requested.emit(String(at[0]), String(at[1]))
 		"next_turn":
 			Game.next_turn()
 		"watch":
@@ -4203,6 +4209,12 @@ func _ship_controls(a: Dictionary, into: Container) -> void:
 		"siege":
 			if not Game.battles.has(a.planet):
 				into.add_child(UITheme.label("⚔ Besieging %s" % Game.planets[a.planet].name, 14, UITheme.GOLD))
+				var other := UITheme.button("New orders", func():
+					a.stance = ""
+					refresh()
+					open_orders(a))
+				other.set_meta("help", "Siege stops unless you pick it again")
+				into.add_child(other)
 	if Game.ship_has(a, "ghost"):
 		var cloak_ok := float(a.get("cloak_ready", 0.0)) <= GS._now()
 		var cb := UITheme.button("Ghost cloak (1 hour)" if not Game.cloaked(a) else "Cloaked: %s left" % GS.duration_text(float(a.cloak_until) - GS._now()), func():

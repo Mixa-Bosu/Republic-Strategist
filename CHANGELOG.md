@@ -3,6 +3,31 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.121.1 (Dec 23): The first building can't go wrong any more
+Casper: "I found a bit of a softlock, I build some stuff on the orbit when I needed to build on the surface of anaxes to progress, can you make it so its guided so this mistake doesnt happen to anyone else".
+
+What happened: the first mission waits for a building on Anaxes' surface, but the Orbit tab was open too and nothing said it doesn't count. No credits come in during the opening, so after satellites and mines there was never enough left for an Infirmary. (The one way out was a Hutt loan at the supplies desk, which nobody mentions.)
+
+- **Orbit is shut until the droid fleet is beaten.** They're the ones up there. The tab has a lock and says why.
+- **The goal says what and where:** "Anaxes surface: build an Infirmary" (tracker campaigns: a Republic Dock). Its button opens the right tab, with the card in amber. On any other tab an amber button takes you back. Any other surface building still counts.
+- **Never too broke:** what you're short of for that first building, scrap from the outpost pays. That goes for credits spent on research, supplies, intel or ship parts too.
+- **Saves that are stuck get going again** when you load them. What you built in orbit stays yours.
+- Minks (after the outpost) and Rook say it as well: one building, down on the surface, the orbit's still theirs.
+
+The other guided steps, checked for the same thing:
+
+- **"Hold Anaxes":** its button opened the Surface tab for satellites and mines. Now it opens Orbit, with both cards in amber. Without the credits for either it isn't asked of you. Once their fleet is there, the goal says so (it kept saying "arrives in 1 turn").
+- **"Destroy the gun platform"** came back for ever if your ships were set to guard their spot: they never flew over to it. Now they do, and a fight won on time counts.
+- **A siege could stand still for good** without a word: Separatist yards built new guard ships under your fleet. They don't any more, and warships that turn up over a world you're besieging start a battle.
+- **A ship that's besieging** has a "New orders" button. It couldn't be told to relieve a regiment there without flying off and back.
+- **"Construct 1 building" in the hunt for the logo** counts orbit slots too. Every world has one pad and Anaxes' is taken by then, so its button now opens a world with room.
+- **A loaded game stood still** at some steps (the frigate boarded, no goal, nothing happening) until you pressed Space. They move on while paused now.
+- **The outpost, lost with a small detachment** and the rest of the men in the reserves: you go back to the gunship and can pick others, instead of the same few men for ever.
+- **The full scan:** with the Mixoo-1 in flight Cider says she has to be parked first (his answer never showed). In old saves where he has fallen, the medic who stands in for him does the scan.
+- **The regiments' calls and the Emberwake's story** play again if you quit in the middle of one. They were lost for good.
+- **F9 during a hologram call** locked the command room until you restarted the game. The clock and quicksave keys wait for the scene now.
+- For other code: `Prologue.build_goal(world)` is what the planet screen points at, `Prologue.orbit_shut`, `Prologue.salvages`, `Prologue.MOVES`, `Game.build_supplies`, `ChipStory.build_spot`, `Muster.choice`, and the goal acts `open_orbit` and `open_build`. `room.build_requested(world, tab)` opens a world on a tab.
+
 ## v0.121 (Dec 23): A hologram on the title screen
 Casper: "Lets also redo the main menu when you start the game to fit in line with the UI we have now, we can update the cahracters animations to make it look cleaner now, dont have to have them just spinning", and: "I'm thinking a hologram that rotates and turns off and on, every time it turns on something new is there, the LAAT, the Mixoo-1, Commander Minks, different each time on the right side of the main menu".
 

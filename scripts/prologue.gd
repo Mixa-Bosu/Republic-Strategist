@@ -23,7 +23,8 @@ extends RefCounted
 ## hub opens on a checklist: hear Lt. Rook's intel, build on the outpost's
 ## pad, and have Pte Chime call the Republic on the outpost's tower
 ## (story/chip/comms.txt, a holocall; the droids trace it and the tower
-## burns) -> step "runner": a supply shuttle slips through the blockade, which
+## burns; how that building can't go wrong: "the outpost's first building")
+## -> step "runner": a supply shuttle slips through the blockade, which
 ## takes RUNNER_TURNS turns -> story/chip/runner.txt (fuel, supplies, Pte
 ## Halves and Pte Dumpling join; a squad of your own clones in a tracker
 ## campaign; the shuttle leaves) -> step "skies": Sgt Hunker takes the
@@ -321,9 +322,18 @@ static func _platform_rules(b: Dictionary) -> void:
 	b.floor = SPACE_FLOOR
 	b.no_calls = true
 	b.no_relief = true
+	# It can't come to you: ships told to guard their spot last time go and get it.
+	for u in b.units:
+		if u.side == Game.REPUBLIC and u.has("army_id"):
+			u.doctrine = "nearest"
 
 
-## Every second while the opening runs (Game._process): moves it on.
+## Every second while the opening runs (Game._process): moves it on. While the
+## clock is paused the hub does it for the steps that don't count turns (MOVES,
+## main._prologue_poll), so a loaded game doesn't stand still.
+const MOVES := ["foothold", "space", "board", "defend"]
+
+
 static func tick() -> void:
 	var s := state()
 	if Game.battles.has(HOME) and platform_left() and not Game.battles[HOME].has("lesson") and not Game.battles[HOME].get("tutorial", false):
@@ -352,7 +362,7 @@ static func tick() -> void:
 				Game.speak.emit("hunker", "They're regrouping, sir. Patch up: they'll come again next turn.", "on the comm")
 				Game.changed.emit()
 		"foothold":
-			if not bool(s.built) and Game.planets[HOME].get("slots", []).any(func(sl): return String(sl.get("kind", "")) != ""):
+			if not bool(s.get("built", false)) and home_built():
 				s.built = true
 				Game.changed.emit()
 		"space":
@@ -527,7 +537,55 @@ static func orbit_built() -> bool:
 	return Game.orbitals(HOME).any(func(o): return String(o.get("kind", "")) != "")
 
 
-## Turns until a time on the war's clock, for the checklist.
+# ---------------------------------------------------------------- the outpost's first building
+## Casper (Dec 23): "I build some stuff on the orbit when I needed to build on
+## the surface of anaxes to progress, can you make it so its guided so this
+## mistake doesnt happen to anyone else". No credits come in during the opening,
+## so whoever spent his on satellites could never pay for the building the story
+## waits for. Now: the droids hold the orbit until their fleet is beaten
+## (orbit_shut), the checklist names the building and the planet screen points
+## at it (build_goal), and scrap from the outpost pays what you're short of
+## (Game.build_cost and build_supplies).
+
+## A building stands on Anaxes' surface. (Looked at there and then: the clock
+## may be paused, and tick() only runs with it.)
+static func home_built() -> bool:
+	return bool(state().get("built", false)) or Game.planets[HOME].get("slots", []).any(func(sl): return String(sl.get("kind", "")) != "")
+
+
+## What the checklist asks for: a dock for the figures of a tracker campaign,
+## else beds. (Any building on the surface does.)
+static func first_building() -> String:
+	return "dock" if Game.json_led else "infirmary"
+
+
+## Nothing can be built in this world's orbit yet: the droid fleet is up there.
+static func orbit_shut(pid: String) -> bool:
+	return pid == HOME and step() in ["outpost", "foothold", "runner", "skies", "space"]
+
+
+## The outpost's scrap pays what you can't for this one.
+static func salvages(pid: String, kind: String) -> bool:
+	return pid == HOME and step() == "foothold" and kind == first_building() and not home_built()
+
+
+## Can you pay for satellites or mines? (If not, nobody asks you to.)
+static func orbit_payable() -> bool:
+	return ["sat", "mines"].any(func(k): return Game.credits[Game.REPUBLIC] >= Game.orbital_cost(HOME, k) and Game.econ.supplies() >= int(Orbitals.info(k).supplies))
+
+
+## What the planet screen points at for the checklist: {tab, kinds, text}, {}
+## when there's nothing to build here for it.
+static func build_goal(pid: String) -> Dictionary:
+	if pid != HOME:
+		return {}
+	if step() == "foothold" and not home_built():
+		return {"tab": "surface", "kinds": [first_building()], "text": "Goal: %s" % Game.BUILDINGS[first_building()].name}
+	if step() == "dig_in" and not orbit_built() and orbit_payable():
+		return {"tab": "orbit", "kinds": ["sat", "mines"], "text": "Goal: satellites or mines"}
+	return {}
+
+
 ## The opening is waiting on something turns away: the supply shuttle
 ## (runner) or the Separatist fleet (dig_in). NEXT TURN works then.
 static func waiting() -> bool:
@@ -554,6 +612,7 @@ static func _wait_at() -> float:
 	return 0.0
 
 
+## Turns until a time on the war's clock, for the checklist.
 static func turns_until(at: float) -> String:
 	var n := maxi(1, int(ceil((at - Game._now()) / Game.TICK_SECONDS)))
 	return "1 turn" if n == 1 else "%d turns" % n
@@ -572,8 +631,8 @@ static func stay_say() -> Array:
 
 
 ## The first mission's checklist in the hub: [{text, done, act}] where act
-## is "" or one of talk_rook, talk_chime, talk_hunker, open_home, watch,
-## platform, prizes.
+## is "" or one of talk_rook, talk_chime, talk_hunker, open_home, open_orbit,
+## watch, platform, prizes.
 static func objectives() -> Array:
 	var s := state()
 	var st := step()
@@ -594,26 +653,29 @@ static func objectives() -> Array:
 		# The defence lesson (v0.50).
 		var from := String(s.get("from", ""))
 		var where: String = Game.planets[from].name if Game.planets.has(from) else "their nearest world"
-		var d := [
-			{"text": "Anaxes: build an orbital defence (satellites or minefield)", "done": orbit_built(), "act": "open_home"},
-			{"text": "Anaxes: check the defence plan", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"},
-		]
+		var d := [{"text": "Anaxes: check the defence plan", "done": bool(s.get("plan_seen", false)), "act": "defence_plan"}]
+		if orbit_built() or (orbit_payable() and st == "dig_in"):
+			d.push_front({"text": "Anaxes orbit: build satellites or mines (at the holotable)", "done": orbit_built(), "act": "open_orbit"})
+		if st == "defend":
+			# First thing on the list: nothing else can wait for it.
+			d.push_front({"text": "Defend Anaxes. Enemy fleet: from %s." % where, "done": false, "act": "watch"})
+			return d
 		if _platform_goal():
 			d.append({"text": "Destroy the gun platform", "done": false, "act": "platform"})
-		if st == "dig_in" and Game.battles.has(HOME):
+		if String(s.get("due", "")) == "attack":
+			d.push_front({"text": "Enemy fleet over Anaxes (at the holotable)", "done": false, "act": ""})
+		elif Game.battles.has(HOME):
 			# (It waits until the fight for the platform is over: tick().)
 			d.append({"text": "Enemy fleet inbound from %s" % where, "done": false, "act": ""})
-		elif st == "dig_in":
+		else:
 			var left := turns_until(float(s.get("attack_at", 0.0)))
 			d.append({"text": "Enemy fleet from %s: arrives in %s" % [where, left], "done": false, "act": "next_turn", "wait": left})
-		else:
-			d.append({"text": "Defend Anaxes. Enemy fleet: from %s." % where, "done": false, "act": "watch"})
 		return d
 	var out := [
 		{"text": "Talk to Lt. Rook: outpost computer core", "done": bool(s.intel), "act": "talk_rook"},
-		{"text": "Anaxes: build something on the outpost", "done": bool(s.built), "act": "open_home"},
+		{"text": "Anaxes surface: build %s (at the holotable)" % ("a Republic Dock" if first_building() == "dock" else "an Infirmary"), "done": home_built(), "act": "open_home"},
 	]
-	var ready: bool = bool(s.intel) and bool(s.built)
+	var ready: bool = bool(s.intel) and home_built()
 	out.append({"text": "Pte. Chime: call the Republic (risk: droids trace the call)" if ready else "Next: call the Republic",
 		"done": bool(s.called), "act": "talk_chime" if ready else ""})
 	if st == "foothold":
@@ -658,7 +720,7 @@ static func urgent(id: String) -> bool:
 			if id == "rook":
 				return not bool(s.intel)
 			if id == "chime":
-				return bool(s.intel) and bool(s.built) and not bool(s.called)
+				return bool(s.intel) and home_built() and not bool(s.called)
 		"skies":
 			return id == "hunker"
 	return false
@@ -704,11 +766,11 @@ static func _rook() -> Dictionary:
 		"opts": [["\"Then we show them somebody's coming.\"", "!pro_intel>show", 2], ["\"Could we take them with what we have?\"", "!pro_intel>what", 0]]}
 	n.show = {"say": ["That's the idea, sir. But not with the Mixoo-1 alone. She's a frigate with a cough.",
 		"We need a real ship. This outpost has a long-range tower, though. Droid kit, but it reaches.",
-		"Chime's the one to make it work. Get us dug in here first, then talk to him."],
+		"Chime's the one to make it work. Get us dug in here first, though. One building, down on the surface. The orbit's still theirs. Then talk to him."],
 		"opts": [["\"Good work, Lieutenant.\"", "", 1]]}
 	n.what = {"say": ["With the Mixoo-1? She'd last a minute. Two, if Hunker's feeling lucky.",
 		"We need a real ship. This outpost has a long-range tower, though. Droid kit, but it reaches.",
-		"Chime's the one to make it work. Get us dug in here first, then talk to him."],
+		"Chime's the one to make it work. Get us dug in here first, though. One building, down on the surface. The orbit's still theirs. Then talk to him."],
 		"opts": [["\"Understood.\"", "", 0]]}
 	return {"id": "chat", "title": "Rook's intel", "nodes": n}
 

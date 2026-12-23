@@ -893,7 +893,7 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	if not s.unlocked or s.kind != "" or build_problem(planet_id, kind) != "":
 		return false
 	econ.use_part(econ.BUILDING_PARTS.get(kind, ""))
-	econ.spend(build_cost(planet_id, kind), econ.BUILD_SUPPLIES.get(kind, 0))
+	econ.spend(build_cost(planet_id, kind), build_supplies(planet_id, kind))
 	p.slots[slot] = {"unlocked": true, "kind": kind, "cond": 100.0}
 	_log("%s built on %s." % [BUILDINGS[kind].name, p.name], "built", {"building": BUILDINGS[kind].name, "planet": p.name})
 	ChipStory.note("built")
@@ -902,14 +902,28 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	return true
 
 
-## Credits a building costs on this world (cheaper where they like you).
+## Credits a building costs on this world (cheaper where they like you; the
+## outpost's first one takes no more than you have, see Prologue.salvages).
 func build_cost(planet_id: String, kind: String) -> int:
-	return econ.price(BUILDINGS[kind].cost, planets[planet_id])
+	var n: int = econ.price(BUILDINGS[kind].cost, planets[planet_id])
+	return clampi(int(credits[REPUBLIC]), 0, n) if Prologue.salvages(planet_id, kind) else n
+
+
+## ... and supplies.
+func build_supplies(planet_id: String, kind: String) -> int:
+	var n: int = econ.BUILD_SUPPLIES.get(kind, 0)
+	return clampi(econ.supplies(), 0, n) if Prologue.salvages(planet_id, kind) else n
+
+
+## What the outpost's scrap pays of it: [credits, supplies].
+func build_salvage(planet_id: String, kind: String) -> Array:
+	return [econ.price(BUILDINGS[kind].cost, planets[planet_id]) - build_cost(planet_id, kind),
+		int(econ.BUILD_SUPPLIES.get(kind, 0)) - build_supplies(planet_id, kind)]
 
 
 ## Why you can't build this right now ("" = you can).
 func build_problem(planet_id: String, kind: String) -> String:
-	var need_s: int = econ.BUILD_SUPPLIES.get(kind, 0)
+	var need_s := build_supplies(planet_id, kind)
 	if credits[REPUBLIC] < build_cost(planet_id, kind):
 		return "Not enough credits."
 	if econ.supplies() < need_s:
@@ -980,6 +994,8 @@ func orbital_minutes(kind: String) -> float:
 
 ## Why you can't build this over that world right now ("" = you can).
 func orbital_problem(pid: String, kind: String) -> String:
+	if Prologue.orbit_shut(pid):
+		return "Orbit held by droids"
 	var t: Dictionary = Orbitals.info(kind)
 	var need: String = t.get("needs", "")
 	if need != "" and not lab.has_perk(need):
@@ -1005,6 +1021,7 @@ func build_orbital(pid: String, slot: int, kind: String) -> bool:
 	var mins := orbital_minutes(kind)
 	list[slot] = {"kind": kind, "hull": 1.0, "ready_at": _now() + mins * 60.0, "building": true}
 	_log("Building %s over %s. Ready in %s." % [String(t.name).to_lower(), p.name, duration_text(mins * 60.0)])
+	ChipStory.note("built")
 	changed.emit()
 	return true
 
@@ -1900,6 +1917,11 @@ func _update_sieges() -> void:
 			continue
 		var rep := armies_at(pid, REPUBLIC)
 		var foes := enemies_at(pid).filter(func(a): return a.faction != PIRATE)
+		if hostile(p.owner) and not battles.has(pid) and rep.any(func(a): return a.get("stance", "") == "siege") and not enemy_ships_at(pid).is_empty():
+			# Warships over a world you're besieging, and nobody shooting: the
+			# siege stood still for good, without a word.
+			_begin_space(pid, "siege")
+			continue
 		var holder := ""
 		var can_take := not hostile(p.owner) or rep.any(func(a): return a.get("stance", "") == "siege")
 		if not rep.is_empty() and foes.is_empty() and p.owner != REPUBLIC and p.owner != ALLY and can_take \
@@ -3905,6 +3927,8 @@ func _repair_ships() -> void:
 		var p: Dictionary = planets[pid]
 		if p.owner != CIS or battles.has(pid) or randf() > 0.12:
 			continue
+		if armies_at(pid, REPUBLIC).any(func(a): return a.get("stance", "") == "siege"):
+			continue   # (not under the guns of the ships that beat them)
 		var want := _roll_guard(pid)
 		var have: Array = p.get("fleet", [])
 		for e in want:

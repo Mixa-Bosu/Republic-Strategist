@@ -185,6 +185,8 @@ static func take_due() -> String:
 	for reg in FIGHTS:
 		var s := state(reg)
 		var d := String(s.get("due", ""))
+		if d == "" and step(reg) in ["call", "won"]:
+			d = step(reg)   # (the game was saved in the middle of it)
 		if d != "":
 			s.due = ""
 			return String(FIGHTS[reg].get(d, ""))

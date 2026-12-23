@@ -109,6 +109,8 @@ static func take_due() -> String:
 	if not _open():
 		return ""
 	var d := String(ember().get("due", ""))
+	if d == "" and ember_step() in ["news", "won"]:
+		d = ember_step()
 	if d != "":
 		ember().due = ""
 		return {"news": "ember_news", "won": "ember_won"}.get(d, "")

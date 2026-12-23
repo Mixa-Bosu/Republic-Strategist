@@ -75,6 +75,12 @@ static func teams() -> Array:
 	return out
 
 
+## More than one way to go: another detachment, or men in the reserves you
+## could take along.
+static func choice() -> bool:
+	return teams().size() > 1 or Game.mixoo_ship().get("squads", []).any(func(sq): return sq.get("spare", false) and not (sq.troopers as Array).is_empty())
+
+
 ## Who rides in her bay for a detachment: its leader first (he is the one
 ## who waves the others aboard, whoever he is: Casper, "my squad leader will
 ## do what soi does"), then the rest, most senior first. The wounded stay

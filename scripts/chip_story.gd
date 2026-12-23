@@ -109,7 +109,9 @@ static func story_path(what: String) -> String:
 static func stand_in(what: String) -> Dictionary:
 	if what.begins_with("memory_"):
 		return Memories.stand_in()
-	return {"tessek": "chime", "soi": "chime"} if Game.cast_dead("tessek") else {}
+	var who := {"tessek": "chime", "soi": "chime"} if Game.cast_dead("tessek") else {}
+	who.merge(Memories.stand_in())   # (a campaign from before v0.96 may have lost Cider)
+	return who
 
 
 ## A story has played: the step after it.
@@ -153,7 +155,7 @@ static func drained(a: Dictionary) -> bool:
 ## Cider says why the Mixoo-1 can't fly (v0.54: in a dialogue box).
 static func drained_say() -> Array:
 	var n := maxi(1, int(state().get("scan_turn", 0)) - Game.turn)
-	return ["pike", "Every watt she has is in my scanner, sir. %s.\n*The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)]
+	return [Memories.doctor(), "Every watt she has is in my scanner, sir. %s.\n*The Mixoo-1 can't leave until the full scan is done." % ("One more turn" if n == 1 else "%d more turns" % n)]
 
 
 static func _mixoo_world() -> String:
@@ -185,6 +187,32 @@ static func note(what: String) -> void:
 		return
 	state()[what] = true
 	Game.changed.emit()
+
+
+## Something new stands on a world of yours or over it. Every world has one pad,
+## and Anaxes' has been full since the opening, so the orbit slots count too
+## (Casper, Dec 23, got stuck building in orbit). Saves from before that: what
+## was put up there since the hunt began.
+static func has_built() -> bool:
+	if bool(state().get("built", false)):
+		return true
+	var since := float(state().get("since", 0.0))
+	return Game.planets.values().any(func(p): return p.owner == Game.REPUBLIC and String(p.get("orbitals_of", "")) == Game.REPUBLIC \
+		and p.get("orbitals", []).any(func(o): return String(o.get("kind", "")) != "" and float(o.get("ready_at", 0.0)) > since))
+
+
+## Where there's room to build, as [world, tab]: a free pad, else a free
+## orbit slot. Anaxes first.
+static func build_spot() -> Array:
+	var worlds := _worlds()
+	worlds.sort_custom(func(a, b): return a == Game.HOME and b != Game.HOME)
+	for pid in worlds:
+		if Game.planets[pid].get("slots", []).any(func(sl): return sl.unlocked and String(sl.kind) == ""):
+			return [pid, "surface"]
+	for pid in worlds:
+		if Game.orbitals(pid).any(func(o): return o.is_empty()):
+			return [pid, "orbit"]
+	return [Game.HOME, "surface"]
 
 
 ## A patrol walked its beat for a turn (game_state._run_patrols).
@@ -220,7 +248,7 @@ static func steps_left() -> Array:
 			var left := "1 turn" if n <= 1 else "%d turns" % n
 			return [{"text": "Cider's scan: results in %s (Mixoo-1 can't move until then)" % left, "done": false, "act": "next_turn", "wait": left}]
 		"scan":
-			return [{"text": "Talk to Cider (full scan, Mixoo-1 med bay)", "done": false, "act": "talk_pike"}]
+			return [{"text": "Talk to %s (full scan, Mixoo-1 med bay)" % ("Cider" if Memories.doctor() == "pike" else Cast.short_of(Memories.doctor())), "done": false, "act": "talk_" + Memories.doctor()}]
 		"patrols_ask":
 			return [{"text": "Talk to Commander Minks (scan results)", "done": false, "act": "talk_minks"}]
 		"hunt":
@@ -229,7 +257,7 @@ static func steps_left() -> Array:
 			return [
 				{"text": "Send a patrol to Anaxes (Open planet > Patrol, best: Military Police)", "done": bool(s.get("patrol_home", false)) or not Game.patrol_of(Game.HOME).is_empty(), "act": "patrol_home"},
 				{"text": "Improve reputation (visit or campaign, Chime's office)", "done": bool(s.get("propaganda", false)), "act": "office"},
-				{"text": "Construct 1 building", "done": bool(s.get("built", false)), "act": "open_home"},
+				{"text": "Construct 1 building (free pad or orbit slot)", "done": has_built(), "act": "open_build"},
 				{"text": "New worlds captured: %d/%d" % [mini(worlds, NEW_WORLDS), NEW_WORLDS], "done": worlds >= NEW_WORLDS, "act": ""},
 				{"text": "Patrol turns: %d/%d (asking about the logo)" % [mini(turns, PATROL_TURNS), PATROL_TURNS], "done": turns >= PATROL_TURNS, "act": ""},
 			]
@@ -269,7 +297,7 @@ static func pick_lead_world() -> String:
 static func urgent(id: String) -> bool:
 	match step():
 		"scan":
-			return id == "pike" or id == "cider"   # Cider's hub id is still "pike"
+			return id == Memories.doctor()   # Cider (his hub id is still "pike"), or who stands in for him
 		"patrols_ask":
 			if id == "minks":
 				return true
@@ -291,7 +319,12 @@ static func talk(id: String) -> Dictionary:
 	if Memories.asking() and id == Memories.doctor() and step() != "patrols_ask":
 		return Memories.talk()
 	var n := {}
-	if id == "pike" or id == "cider":
+	if step() == "scan":
+		var ship := Game.mixoo_ship()
+		if not ship.is_empty() and Game.in_transit(ship):   # (said in the box: his refusal in act() never showed)
+			n.start = {"say": ["That full scan, sir. I need the Mixoo-1 parked at a world for it. I'm not running this mid-lane."],
+				"opts": [["\"Once we've arrived, then.\"", "", 0]]}
+			return {"id": "chat", "title": "The full scan", "nodes": n}
 		n.start = {"say": ["Sir. Now nobody's shooting at us, I want that full scan. The Mixoo-1's med bay can see every layer of that chip, not just its outline.",
 			"It drinks power, though. While it runs she's got nothing left for her engines or my other patients: %d turns parked wherever she is." % SCAN_TURNS,
 			"Say when, sir."],
@@ -313,7 +346,7 @@ static func act(what: String) -> void:
 		"chip_scan":
 			var m := Game.mixoo_ship()
 			if not m.is_empty() and Game.in_transit(m):
-				Game.speak.emit("pike", "Once she's parked at a world, sir. I'm not running this mid-lane.", "")
+				Game.speak.emit(Memories.doctor(), "Once she's parked at a world, sir. I'm not running this mid-lane.", "")
 				return
 			_set_due("full_scan")
 		"chip_patrols":

@@ -205,6 +205,17 @@ func open(pid: String, tab := "surface") -> void:
 	_stage.frame(0.0)
 
 
+## Where the story's checklist sends you in here ({} = nowhere).
+func _goal() -> Dictionary:
+	return Prologue.build_goal(planet_id)
+
+
+func _to_goal() -> void:
+	var g := _goal()
+	if not g.is_empty():
+		_pick_tab(String(g.tab))   # (its first free pad or slot is picked already)
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -267,7 +278,9 @@ func refresh() -> void:
 	_stage.set_ships(here, Game.fighters_at(planet_id))
 	_stage.set_orbit(_orbitals().map(func(o): return {} if o.is_empty() else {"kind": o.kind, "ready": Game.orbital_ready(o)}))
 	var rows := _rows()
-	var sig := str([planet_id, _tab, _slot, _orbit, _ship, rows, _facts_list(), Game.credits[Game.REPUBLIC], Game.econ.supplies(), _more_sig()])
+	var goal := _goal()
+	var shut := Prologue.orbit_shut(planet_id)
+	var sig := str([planet_id, _tab, _slot, _orbit, _ship, rows, _facts_list(), Game.credits[Game.REPUBLIC], Game.econ.supplies(), _more_sig(), goal, shut])
 	if sig == _sig:
 		return
 	_sig = sig
@@ -279,8 +292,15 @@ func refresh() -> void:
 		var on: bool = id == _tab
 		UITheme.tab_style(t.button, on)
 		(t.icon as TextureRect).modulate = UITheme.AMBER_TEXT if on else UITheme.LINE
+		if id == "orbit":
+			(t.icon as TextureRect).texture = UITheme.line_tex("lock" if shut else "shield")
+			(t.button as Button).tooltip_text = "Orbit held by droids. Opens: when their fleet is beaten" if shut else TAB_HELP.orbit
+			(t.button as Button).set_meta("help", (t.button as Button).tooltip_text)
 		(t.label as Label).add_theme_color_override("font_color", UITheme.AMBER_TEXT if on else UITheme.TEXT)
 	_clear(_list)
+	if not goal.is_empty() and goal.tab != _tab:
+		# You're on the wrong tab for it: the way there, in amber.
+		_list.add_child(UITheme.call_to(UITheme.icon_button("right", "%s (%s tab)" % [goal.text, String(goal.tab).capitalize()], _to_goal)))
 	for r in rows:
 		_list.add_child(_note(r.icon, r.name) if r.get("note", false) else _row(r))
 	var at := _more_scroll.scroll_vertical
@@ -374,8 +394,13 @@ func _rows() -> Array:
 				out.append({"icon": "lock", "name": "Locked pads: %d" % shut, "note": true})
 		"orbit":
 			var orbs := _orbitals()
+			var held := Prologue.orbit_shut(planet_id)
+			if held:
+				out.append({"icon": "lock", "name": "Orbit held by droids", "note": true})
 			for i in orbs.size():
 				var o: Dictionary = orbs[i]
+				if o.is_empty() and held:
+					continue
 				if o.is_empty():
 					out.append({"icon": "plus", "name": "Free slot", "sub": "Pick a defence", "on": i == _orbit, "i": i, "free": true})
 					continue
@@ -539,16 +564,20 @@ func _more_surface() -> void:
 		return
 	if s.kind == "":
 		_head("plus", "Build on this pad", "")
+		var want: Array = _goal_kinds("surface")
 		for kind in Game.BUILDINGS:
 			if kind == "dock" and not Game.json_led:
 				continue   # this campaign's clones come from Kamino
 			var part: String = Game.econ.BUILDING_PARTS.get(kind, "")
-			var costs := [["credit", str(Game.build_cost(planet_id, kind))], ["crate", str(Game.econ.BUILD_SUPPLIES.get(kind, 0))]]
+			var costs := [["credit", str(Game.build_cost(planet_id, kind))], ["crate", str(Game.build_supplies(planet_id, kind))]]
+			var scrap := Game.build_salvage(planet_id, kind)
+			if scrap[0] > 0 or scrap[1] > 0:
+				costs.append(["wrench", "Rest: outpost scrap"])
 			if part != "":
 				costs.append(["core", String(Game.econ.PARTS[part].name).get_slice(" ", 1).capitalize() + " core"])
 			_card(ICON[kind], Game.BUILDINGS[kind].name, SHORT[kind], costs, Game.build_problem(planet_id, kind), func():
 				Game.build(planet_id, _slot, kind)
-				refresh(), String(Game.BUILDINGS[kind].about) + " Upkeep: %d supplies per day" % Game.econ.UPKEEP.get(kind, 0))
+				refresh(), String(Game.BUILDINGS[kind].about) + " Upkeep: %d supplies per day" % Game.econ.UPKEEP.get(kind, 0), kind in want)
 		return
 	_head(ICON[s.kind], Game.BUILDINGS[s.kind].name, SHORT[s.kind])
 	var cond := float(s.get("cond", 100.0))
@@ -632,13 +661,17 @@ func _more_orbit() -> void:
 		return
 	var o: Dictionary = list[_orbit]
 	if o.is_empty():
+		if Prologue.orbit_shut(planet_id):
+			_head("lock", "Orbit held by droids", "Opens: when their fleet is beaten")
+			return
 		_head("plus", "Build in orbit", "")
+		var want: Array = _goal_kinds("orbit")
 		for kind in Orbitals.ORDER:
 			var t: Dictionary = Orbitals.info(kind)
 			_card(ICON.get(kind, "target"), t.name, SHORT[kind], [["credit", str(Game.orbital_cost(planet_id, kind))], ["crate", str(int(t.supplies))], ["ff", _turns(Game.orbital_minutes(kind) * 60.0)]],
 				Game.orbital_problem(planet_id, kind), func():
 					Game.build_orbital(planet_id, _orbit, kind)
-					refresh(), "%s Upkeep: %d supplies per day" % [t.about, int(t.upkeep)])
+					refresh(), "%s Upkeep: %d supplies per day" % [t.about, int(t.upkeep)], kind in want)
 	else:
 		var t: Dictionary = Orbitals.info(o.kind)
 		_head(ICON.get(o.kind, "target"), t.name, SHORT[o.kind])
@@ -742,6 +775,15 @@ func _men(sq: Dictionary) -> void:
 
 # ---------------------------------------------------------------- its pieces
 
+## The cards on this tab the checklist waits for, with its line over them.
+func _goal_kinds(tab: String) -> Array:
+	var g := _goal()
+	if g.is_empty() or g.tab != tab:
+		return []
+	_line("todo", g.text, UITheme.AMBER_TEXT)
+	return g.kinds
+
+
 func _head(icon: String, text: String, sub: String) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
@@ -777,8 +819,8 @@ func _chip(icon: String, text: String, col: Color, px := 16) -> HBoxContainer:
 
 
 ## One thing you can do: what it is, one line about it, what it costs, and
-## what's in the way when you can't.
-func _card(icon: String, text: String, about: String, costs: Array, why: String, on: Callable, help := "") -> Button:
+## what's in the way when you can't. want = the checklist waits for it: amber.
+func _card(icon: String, text: String, about: String, costs: Array, why: String, on: Callable, help := "", want := false) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = why != ""
@@ -790,8 +832,9 @@ func _card(icon: String, text: String, about: String, costs: Array, why: String,
 	idle.bg_color = Color(UITheme.BLUE_DEEP, 0.55)
 	idle.set_border_width_all(1)
 	var shut := UITheme.box(Color(UITheme.BLUE_DEEP, 0.22), Color(UITheme.BLUE, 0.28), 11)
-	b.add_theme_stylebox_override("normal", idle)
-	b.add_theme_stylebox_override("hover", UITheme.hover_box())
+	want = want and why == ""
+	b.add_theme_stylebox_override("normal", UITheme.hot_box() if want else idle)
+	b.add_theme_stylebox_override("hover", UITheme.hot_box(Color(0.6, 0.41, 0.07, 0.92)) if want else UITheme.hover_box())
 	b.add_theme_stylebox_override("pressed", UITheme.hot_box())
 	b.add_theme_stylebox_override("disabled", shut)
 	var pad := MarginContainer.new()
@@ -802,7 +845,7 @@ func _card(icon: String, text: String, about: String, costs: Array, why: String,
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	pad.add_child(h)
-	var pic := UITheme.line_icon(icon, 26, UITheme.LINE)
+	var pic := UITheme.line_icon(icon, 26, UITheme.AMBER_TEXT if want else UITheme.LINE)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(pic)
 	var v := VBoxContainer.new()
@@ -810,7 +853,7 @@ func _card(icon: String, text: String, about: String, costs: Array, why: String,
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	v.add_theme_constant_override("separation", 1)
 	h.add_child(v)
-	var nm := UITheme.label(text, 17, UITheme.TEXT, true)
+	var nm := UITheme.label(text, 17, UITheme.AMBER_TEXT if want else UITheme.TEXT, true)
 	nm.add_theme_font_override("font", UITheme.font(600))
 	v.add_child(nm)
 	if about != "":
@@ -874,7 +917,7 @@ func _draw_tags() -> void:
 			continue
 		var on := _tab == "orbit" and i == _orbit
 		if orbs[i].is_empty():
-			if _tab == "orbit":
+			if _tab == "orbit" and not Prologue.orbit_shut(planet_id):
 				_free_spot(at, on, i)
 		else:
 			_name(at + Vector2(0, 40), at, String(Orbitals.info(orbs[i].kind).name), "" if Game.orbital_ready(orbs[i]) else "Under construction", on, "orbit", i)

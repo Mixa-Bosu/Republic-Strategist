@@ -8,7 +8,7 @@ const TOPICS := [
 	["The first mission", "Bastion, outpost, first space battle", [
 		"[b]Opening[/b]\nLocation: Venator Bastion. Walk around, talk to the crew\nStart: talk to Commander Minks\nWar clock: stopped until the opening is over",
 		"[b]1. Outpost[/b]\nType: ground tutorial\nNext step: bottom left corner, also at the holotable",
-		"[b]2. Call for help[/b]\nLt. Rook: computer core\nAnaxes: build something on the outpost (Open planet)\nPte. Chime: call the Republic. Limit: 1 call, then the tower burns",
+		"[b]2. Call for help[/b]\nLt. Rook: computer core\nOpen planet > Surface: build an Infirmary (tracker campaign: a Republic Dock)\nCredits short: outpost scrap pays the rest\nOrbit: shut until the droid fleet is beaten\nPte. Chime: call the Republic. Limit: 1 call, then the tower burns",
 		"[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
 		"[b]4. First space battle[/b]\nStart: talk to Sgt. Hunker\nLength: about 5 minutes. Tips on screen\nShip losses: none possible",
 		"[b]5. First boarding[/b]\nTarget: crippled frigate\nOptions: board, send Hunker, strip for parts",
@@ -17,7 +17,7 @@ const TOPICS := [
 	]],
 	["The chip and the hunt", "Full scan, patrols, the lead", [
 		"[b]Full scan[/b]\nStart: talk to Cider\nTime: 2 turns\nMeanwhile: Mixoo-1 can't move, med bay closed",
-		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building, 2 more worlds, 12 patrol turns\nReward: a lead. End of the story for now",
+		"[b]The logo[/b]\nStart: talk to Commander Minks\nNeeds: patrol on Anaxes, visit or campaign (Chime), 1 building (pad or orbit slot), 2 more worlds, 12 patrol turns\nReward: a lead. End of the story for now",
 		"[b]Patrols[/b]\nSet in: Open planet > Patrol\nLimit: 1 detachment per world\nEffect: less sabotage, theft and protest. Reputation up, max Friendly\nDroid landing: the patrol fights first\nBest: Military Police\nEnd patrol: same tab",
 	]],
 	["Side stories", "Emberwake, other regiments", [

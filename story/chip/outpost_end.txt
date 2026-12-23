@@ -23,5 +23,5 @@ Minks: Good work. All of you. Good work, sir.
 Minks: This canyon, this outpost... it's a foothold. The first ground we've held since the Bastion.
 Minks: The droids think this whole world is theirs. Let's dig in under their noses and make this place ours while we work out what comes next.
 Soi: Rook's already in their computer core, sir. Says he's found something.
-Minks: Then let's hear it. And sir, the outpost has pads and power for a building or two. Pick what we need first.
+Minks: Then let's hear it. And sir, the outpost has a pad and power for one building. Down here on the surface. The orbit's still theirs.
 [end]

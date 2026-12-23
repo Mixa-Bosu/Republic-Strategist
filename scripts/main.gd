@@ -90,9 +90,8 @@ func _ready() -> void:
 	room.ship_requested.connect(_open_ship)
 	room.import_requested.connect(_open_import)
 	room.planet_requested.connect(_open_planet)
-	room.patrol_requested.connect(func(pid):
-		room.visible = false
-		planet_view.open(pid, "patrol"))
+	room.patrol_requested.connect(_open_planet.bind("patrol"))
+	room.build_requested.connect(_open_planet)
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
@@ -597,6 +596,8 @@ func _close_all() -> void:
 	if vn.visible:
 		vn.hide()
 		_after_vn = Callable()
+	if room != null:
+		room.end_holocall()   # (a game loaded in the middle of one: its screens stayed shut)
 	if cinematic != null and cinematic.visible:
 		cinematic.cancel()
 	_battle_queue.clear()
@@ -1083,9 +1084,9 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 		elif winner == Game.REPUBLIC:
 			_play_story(TUTORIAL_END, _travel)   # saves from before v0.40
 		else:
-			# Nobody stays down in the tutorial: try again. (With more than one
-			# detachment to choose from, from the pick at the gunship.)
-			if Prologue.step() == "outpost" and Muster.teams().size() > 1:
+			# Nobody stays down in the tutorial: try again. (With anybody else
+			# you could take, from the pick at the gunship.)
+			if Prologue.step() == "outpost" and Muster.choice():
 				_aboard_for_outpost()
 			else:
 				start_tutorial()
@@ -1395,7 +1396,7 @@ func _input(event: InputEvent) -> void:
 ## while the story waits on time), F5 quicksaves, F9 quickloads. Only over the map or a space
 ## battle, never while a panel that uses those keys is up or you're typing.
 func _time_keys(event: InputEventKey) -> bool:
-	if Game.phase != "campaign" or _title.visible:
+	if Game.phase != "campaign" or _title.visible or vn.visible:   # (nor in a story's scene: a holocall plays over the hub)
 		return false
 	var map_up: bool = (room.visible and not room.covered.call()) or space_view.is_open()
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit
@@ -1566,6 +1567,8 @@ func _prologue_poll() -> void:
 		_chip_poll()
 		_side_poll()
 		return
+	if Prologue.step() in Prologue.MOVES:
+		Prologue.tick()
 	match Prologue.take_due():
 		"sabotage":
 			_play_sabotage()
@@ -1605,6 +1608,8 @@ func _chip_poll() -> void:
 		return
 	if (loader and loader.visible) or (cinematic and cinematic.visible) or battle.visible:
 		return
+	if ChipStory.step() == "hunt":
+		ChipStory.tick()   # (its last goal may be done while the clock is paused)
 	var what := ChipStory.take_due()
 	var path := ChipStory.story_path(what)
 	if path == "":
@@ -1731,9 +1736,9 @@ func _show_title() -> void:
 	_title.refresh()
 
 
-func _open_planet(pid: String) -> void:
+func _open_planet(pid: String, tab := "surface") -> void:
 	room.visible = false
-	planet_view.open(pid)
+	planet_view.open(pid, tab)
 
 
 func _close_planet() -> void:

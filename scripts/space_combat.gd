@@ -3070,12 +3070,15 @@ func _finish(b: Dictionary) -> void:
 		if u.side == g.REPUBLIC and u.hull <= 0.0 and not stats(u.kind).get("fighter", false):
 			kills += 1
 	var xp_gain := 3 + 4 * kills + (3 if not won else 0)
+	# A station can't run: won on time (LIMIT), theirs is yours to switch off,
+	# or it would hold the orbit for ever against ships that guard their spot.
+	var lost_station := func(u: Dictionary) -> bool: return won and b.get("timed_out", false) and u.side != g.REPUBLIC and is_station(u.kind)
 	if b.pid != "":
 		var p: Dictionary = g.planets[b.pid]
 		var keep := []
 		var fled := []
 		for u in b.units:
-			if not u.has("planet_slot") or u.hull <= 0.0 or u.get("crippled", false):
+			if not u.has("planet_slot") or u.hull <= 0.0 or u.get("crippled", false) or lost_station.call(u):
 				continue
 			var e := {"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain}
 			if u.get("flag", false):
@@ -3095,7 +3098,7 @@ func _finish(b: Dictionary) -> void:
 			for u in b.units:
 				# (The Emberwake crippled in a fight you lost: they tow her off and patch her up.)
 				var kept_story: bool = u.has("story") and not won and u.get("crippled", false)
-				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0 and (kept_story or not u.get("crippled", false)) and not (u.get("escaped", false) and won):
+				if u.get("army_id", -1) == a.id and u.has("ship_slot") and u.hull > 0.0 and not lost_station.call(u) and (kept_story or not u.get("crippled", false)) and not (u.get("escaped", false) and won):
 					var e2 := {"kind": u.kind, "hull": u.hull, "xp": int(u.get("xp", 0)) + xp_gain}
 					if u.has("story"):
 						e2.story = u.story
