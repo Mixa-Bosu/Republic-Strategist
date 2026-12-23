@@ -38,6 +38,8 @@ var from_back := Callable()
 ## high as he gets it.
 var clear := 0.0
 
+var _tip := 0.0                  # how far its muzzle is swung up just now (1 = straight up)
+var _w_was := 0.0
 var _fist_at := {}               # "l"/"r" -> the middle of his closed hand, in the hand bone's space
 var _hand_m := {}                # "l"/"r" -> [fingers, palm, the third] of the hand, in its bone's space
 var _rest_q := {}                # "l"/"r" -> the hand's rest rotation
@@ -340,10 +342,19 @@ func _carry(g: Held, h: Dictionary, f: Transform3D, dt: float, w: float, aim: Ve
 	var target: Vector3 = want[0]
 	var tq: Quaternion = want[1]
 	var over := clear > 0.0 and made.has("reach")
-	var tip := 0.0                      # (muzzle up while it's still below the edge)
-	if over:
-		target.y += clampf(clear - _bore(f * target), 0.0, OVER)
-		tip = 0.38 * clampf((clear - _bore(f * g.at)) / 0.22, 0.0, 1.0)
+	var tip := 0.0                      # (muzzle up while it's still below the edge; coming down again, only a little)
+	if not over:
+		_tip = 0.0
+	else:
+		target.y += clampf(clear - _bore(f * target), 0.0, OVER) * TrooperRig.ease(minf(1.0, w * 1.5))
+		var under := clear - _bore(f * g.at)
+		# As steep as it takes for the barrels' end to stay above the edge.
+		var up_it := clampf(asin(clampf((under + 0.06) / (0.8 * rig.size()), 0.0, 0.92)) / (PI * 0.5), 0.0, 0.75) if under > 0.0 else 0.0
+		if w < _w_was:
+			up_it = 0.15 * clampf(under / 0.22, 0.0, 1.0)
+		_tip = lerpf(_tip, up_it, 1.0 - exp(-(24.0 if up_it > _tip else 11.0) * dt))
+		_w_was = w
+		tip = _tip
 		var lies_so := Basis(tq)
 		tq = Basis.looking_at((-lies_so.z).slerp(Vector3.UP, tip), lies_so.y).get_rotation_quaternion()
 	# A little life of his own in it.
@@ -525,6 +536,8 @@ func _arms(sk: Skeleton3D, to_rig: Transform3D, facing: Basis, w: float) -> void
 		if g.on_w < 1.0:
 			_hand_to(sk, to_rig, s, at, made.hands[g.on_was], facing, made.elbow, mine)
 		var bends: Vector3 = h.get("elbow", made.elbow)
+		if clear > 0.0 and w > 0.0 and made.has("over_elbow"):      # (heaved up, his elbow stays down)
+			bends = bends.normalized().slerp((made.over_elbow as Vector3).normalized(), TrooperRig.ease(w))
 		if from_back.is_valid():     # (behind him it goes out and back, not in under his own arm)
 			bends = BEHIND.slerp(bends.normalized(), TrooperRig.ease(draw, 0.35, 0.8))
 		_hand_to(sk, to_rig, s, at, made.hands[on], facing, bends, mine * TrooperRig.ease(g.on_w))

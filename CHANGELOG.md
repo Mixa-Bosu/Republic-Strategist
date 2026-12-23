@@ -3,6 +3,10 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.150.1 (Dec 24): The Heavy swings his Z-6 cleaner
+- **Up over the edge:** the muzzle comes up as steep as the crate or rock needs, so the barrels clear it on the way up, and then levels out onto the droid.
+- **Back down:** the gun comes down in front of him, not up beside his helmet, and his arm no longer crosses his face.
+
 ## v0.150 (Dec 24): New blasters, a Heavy class, and an ARC with two pistols
 Casper: "I want to be able to unlock a few blasters for the guys to use, dc-15a, rps-6 ina utility slot for a trooper (can be carried by ordinance only so it replaces the grenade), and the z6 for a heavy class trooper or something. I want animations for each of these on what it would look like walking running crouching firing grabbing off the wall and in cutscenes", "And also show me the arc in action using dual pistols with animations", and "super high effort, animations to be smooth and natural looking and everything".
 

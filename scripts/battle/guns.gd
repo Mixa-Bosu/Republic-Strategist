@@ -51,7 +51,7 @@ const LIST := {
 		"hands": {
 			"grip": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(0.0, 0.25, -0.97), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.6, "fire": 0.3},
 			"other": {"at": Vector3(-0.02, 0.166, -0.012), "fingers": Vector3(0.0, -0.1, -1.0), "palm": Vector3(0.0, -1.0, 0.1), "side": "l", "curl": 1.0}},
-		"elbow": Vector3(-0.5, -0.3, -0.8), "elbow_o": Vector3(0.8, -0.55, -0.1)},
+		"elbow": Vector3(-0.5, -0.3, -0.8), "elbow_o": Vector3(0.8, -0.55, -0.1), "over_elbow": Vector3(-0.55, -0.85, -0.45)},
 	# The RPS-6 on his right shoulder: a hand on the grip under it, the other
 	# under the tube ahead of that.
 	"rps6": {"file": "rps6", "main": "grip", "burst": {"n": 1, "gap": 0.1, "big": 1.6}, "sound": ["rocket_launch", 0.0], "follow": 20.0, "damp": 0.7, "rise": 5.0, "back": 0.05, "time": 0.45, "raise": 0.5,
