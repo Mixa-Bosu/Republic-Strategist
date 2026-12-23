@@ -55,6 +55,7 @@ var _prize_fresh := false    # a ship was left adrift while you watched the spac
 var _alert: PanelContainer
 var _landing_pick: OptionButton
 var system_menu: SystemMenu   # save, load, exit (v0.48)
+var credits_view: CreditsView # who made what, from the title screen (v0.117)
 var _ui: Control
 var _title: Control
 var _title_note: Label
@@ -1776,6 +1777,17 @@ func _build_title() -> void:
 	]:
 		b.custom_minimum_size = Vector2(175, 270)
 		row.add_child(b)
+	# Everybody whose work is in the game (Casper, Dec 23).
+	credits_view = CreditsView.new()
+	var thanks := UITheme.icon_button("star", "Credits", func(): credits_view.open())
+	thanks.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	thanks.anchor_top = 0.5
+	thanks.anchor_bottom = 0.5
+	thanks.offset_left = 96
+	thanks.offset_right = 96 + 175
+	thanks.offset_top = 162
+	thanks.offset_bottom = 206
+	_title.add_child(thanks)
 	_title_note = UITheme.label("", 14, UITheme.MUTED, true)
 	_title_note.anchor_top = 1.0
 	_title_note.anchor_bottom = 1.0
@@ -1790,6 +1802,8 @@ func _build_title() -> void:
 	hint.offset_left = 96
 	hint.offset_top = -70
 	_title.add_child(hint)
+	_title.add_child(credits_view)
+	_title.hidden.connect(credits_view.hide)      # not standing open when the title comes back
 	_update_title_note()
 
 

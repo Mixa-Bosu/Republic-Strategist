@@ -23,7 +23,7 @@ The cliffs show only their front (+z), so they stand with their backs in the hil
 | `fel_fleshy.glb` | [Crystalline Iceplant](https://polyhaven.com/a/crystalline_iceplant) by James Ray Cock, Jenelle van Heerden |
 | `fel_orbifolia.glb` | [Calathea Orbifolia 01](https://polyhaven.com/a/calathea_orbifolia_01) by Rob Tuytel, Rico Cilliers |
 | `fel_tree.glb` | [Pachira Aquatica 01](https://polyhaven.com/a/pachira_aquatica_01) by Rob Tuytel, Rico Cilliers |
-| `fern_big.glb` | [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) by Rob Tuytel, Rico Cilliers, [Jacaranda Tree + Palm Bark](https://polyhaven.com/a/jacaranda_tree) by Rob Tuytel, Rico Cilliers, Charlotte Baglioni |
+| `fern_big.glb` | [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) by Rob Tuytel, Rico Cilliers; trunk from [Palm Bark](https://polyhaven.com/a/palm_bark) by Charlotte Baglioni |
 | `giant_shell.glb` | [Lambis Shell](https://polyhaven.com/a/lambis_shell) by Kuutti Siitonen |
 | `low_columns.glb` | [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02) by Greg Zaal, Rico Cilliers |
 | `rock_arch.glb` | [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) by Kless Gyzen |

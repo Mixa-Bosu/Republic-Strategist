@@ -8,18 +8,19 @@ three for the dev menu (`gloomy.jpg` was Geonosis's sky until v0.62 and is spare
 
 | File | Skybox | Author | Licence |
 | --- | --- | --- | --- |
-| `galaxy.jpg` | Galaxy | hc ([hackcraft.de](https://hackcraft.de)) | CC BY / CC BY-SA |
-| `corona.jpg` | Corona | Ulukai | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
-| `redeclipse.jpg` | Red eclipse | Ulukai | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
-| `gloomy.jpg` | Gloomy | Pieter "Spiney" Verhoeven ([spiney.me](http://www.spiney.me/)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `galaxy.jpg` | [Galaxy Skybox](https://opengameart.org/content/galaxy-skybox) | hc ([hackcraft.de](https://hackcraft.de)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) / [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `corona.jpg` | Corona, from [Ulukai's space skyboxes](https://opengameart.org/content/ulukais-space-skyboxes) | Ulukai | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `redeclipse.jpg` | Red eclipse, from the same set | Ulukai | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `gloomy.jpg` | [Gloomy Skybox](https://opengameart.org/content/gloomy-skybox) | Pieter "Spiney" Verhoeven ([spiney.me](http://www.spiney.me/)) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 
 - Corona and Red eclipse were made with Spacescape 0.3 (Alex Peterson, MIT).
   The eclipse in Red eclipse is based on a photo by Luc Viatour
   ([lucnix.be](https://www.lucnix.be), CC BY-SA 3.0), modified by Dratz-C.
 - Changes: the six faces of each skybox were stitched into one panorama.
   Gloomy's empty lower half was filled with a dusty brown fading in below
-  the horizon. These panoramas of the CC BY-SA skies are shared under
-  CC BY-SA 3.0, like the originals.
+  the horizon. Our panoramas of Corona, Red eclipse and Galaxy are shared under
+  CC BY-SA 3.0 too. (OpenGameArt says CC BY 3.0 for Ulukai's set, the game Red
+  Eclipse says CC BY-SA 3.0; we keep to the stricter one.)
 
 ## Battlefield skies (v0.62)
 
@@ -39,6 +40,11 @@ Sky photos from [Poly Haven](https://polyhaven.com),
 | `map_broken.jpg` | Kloppenheim 07 (Pure Sky) |
 | `map_towering.jpg` | Table Mountain 2 (Pure Sky) |
 | `map_evening.jpg` | Evening Road 01 (Pure Sky) |
+
+By Greg Zaal and Jarod Guest (Kloofendal 48d Partly Cloudy, Kloppenheim 02 and 07, Table Mountain 2),
+Greg Zaal (Kloofendal Overcast), Sergej Majboroda and Jarod Guest (Scythian Tombs, Overcast Soil,
+Evening Road 01), Dimitrios Savva and Jarod Guest (Citrus Orchard Road), and Dimitrios Savva, Greg
+Zaal and Jarod Guest (Belfast Sunset).
 
 - Changes: the upper half of the 4k HDR only, the sun turned to the middle
   column, the brightest parts rolled off so it fits in a JPEG. Each world

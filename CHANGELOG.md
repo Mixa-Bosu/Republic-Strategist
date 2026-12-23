@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.117 (Dec 23): A credits page with everybody on it
+Casper on "a credits page on the main menu with every artist on it": "Yeah sure".
+
+- **Credits** on the title screen: twelve parts (music, concept art, clones and droids, ships, planets, skies, battlefields, aboard the Mixoo-1, sounds, animations, fonts and effects, and the game itself), each person with what they made and where it is in the game. A click opens their page or the work's own.
+- **Licences:** what CC BY, CC0 and the others mean in a few words, and the texts of Godot, the fonts and the borrowed code, which have to travel with the game.
+- **Everything checked:** each model, song, sound, texture, sky, font and animation was held against the list. Added what was missing, in the README too: the makers of the clone and droid models, the photographers behind Poly Haven's rocks, grounds and skies, two maps by Solar System Scope, Carnegie Mellon's recorded moves, the people whose designs our regiments follow, Inigo Quilez's noise in the stars and the burning wrecks, and links for the old space skies.
+- For other code: something new by somebody else is one line in `scripts/credits.gd` and one in the README; `python3 tools/check_credits.py` says when either is missing.
+
 ## v0.116.4 (Dec 23): The gunship loading scene on recorded moves
 Casper on the last one: "Sois lower half does not move in the slightest, his hand is bending backwards im pretty sure and his elbow bends but his arm doesnt", "The soldiers jump in and turn super weirdly", "the dude sitting down moves over slightly and looks around to see his troopers boarding instead of standing there so stiff", and "instead of doing that little jump onto the gunship, have some step up, have some jump differently".
 

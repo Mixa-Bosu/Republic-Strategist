@@ -9,6 +9,12 @@ Since v0.62 also Cliff Side, Marble Cliff 03 and Bark Brown 02 (colour and
 normal map only) for the cliffs, spires and great trees round the field
 (`scripts/battle/land_rock.gdshader`).
 
+By Rob Tuytel (Snow 02, Snow 04, Snow Field Aerial, Dirty Concrete, Asphalt 02, Bark Brown 02),
+Amal Kumar (Rocky Terrain, Rocky Terrain 02, Farm Soil, Dark Rock, Marble Cliff 03), Dimitrios
+Savva (Dense Sand, Concrete Slab Wall, Hangar Concrete Floor), Dario Barresi (Gravelly Sand),
+Charlotte Baglioni (Grass Ground), Dario Barresi and Charlotte Baglioni (Concrete Wall 006), and
+James Ray Cock, Jenelle van Heerden and Dario Barresi (Cliff Side).
+
 Since v0.87 also these, all CC0, evened out so they repeat without a pattern:
 
 | Set | Photo by |

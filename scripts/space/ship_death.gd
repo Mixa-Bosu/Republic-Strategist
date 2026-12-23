@@ -26,6 +26,8 @@ varying vec3 sp;
 varying vec3 mp;
 varying vec3 mn;
 
+// After 'Noise - value - 3D' (shadertoy.com/view/4sfGzS), Copyright (c) 2013
+// Inigo Quilez, MIT licence: the text is in licence_texts.gd.
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
 	vec3 i = floor(x);

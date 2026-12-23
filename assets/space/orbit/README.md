@@ -12,8 +12,8 @@ on, or they would flicker from far away.
 
 | File | Model | Author |
 | --- | --- | --- |
-| `ganymede.jpg` | [Ganymede](https://sketchfab.com/3d-models/7021e376ecb04b89b11fcbe017e48e8c) | [SebastianSosnowski](https://sketchfab.com/SebastianSosnowski) |
-| `callisto.jpg` | [Callisto](https://sketchfab.com/3d-models/459125fd885f4539ac423b6c3795a297) | [SebastianSosnowski](https://sketchfab.com/SebastianSosnowski) |
+| `ganymede.jpg` | [Ganymede (moon)](https://sketchfab.com/3d-models/7021e376ecb04b89b11fcbe017e48e8c) | [SebastianSosnowski](https://sketchfab.com/SebastianSosnowski) |
+| `callisto.jpg` | [Callisto (moon)](https://sketchfab.com/3d-models/459125fd885f4539ac423b6c3795a297) | [SebastianSosnowski](https://sketchfab.com/SebastianSosnowski) |
 | `io.jpg` | [IO Moon](https://sketchfab.com/3d-models/94b3150692b841c8aa0ca533b403070e) | Ahadun |
 | `europa.jpg` | [Europa](https://sketchfab.com/3d-models/d9df3835893143818d96625efc167beb) | [Cybertron B-127](https://sketchfab.com/robo-reboot) |
 | `pluto.jpg` | [Pluto](https://sketchfab.com/3d-models/a30ff3a5f4f3477d87fc534e0d1df7e2) | [Akshat](https://sketchfab.com/shooter24994) |
@@ -22,9 +22,13 @@ on, or they would flicker from far away.
 | `ringed_violet.jpg` | [Gas Giant](https://sketchfab.com/3d-models/aa328c29ddb94b6db32e44a1c2bf6993) | VM-Models |
 | `mars.jpg` | [Mars Realistic 12K](https://sketchfab.com/3d-models/5ff4fbee7e20495190c3c538a1922bff) | [Shady Tex](https://sketchfab.com/ShadyTex4u) |
 | `venus.jpg` | [Venus Realistic 8K](https://sketchfab.com/3d-models/2aa7e3beae7841299376808bcf3306b8) | [Shady Tex](https://sketchfab.com/ShadyTex4u) |
-| `beta_hydri.jpg` | [Planet Beta Hydri - Free Sample](https://sketchfab.com/3d-models/8430b71ced264065bcb3d2afb7086470) | Duael |
+| `beta_hydri.jpg` | [Planet Beta Hydri : Free Sample](https://sketchfab.com/3d-models/8430b71ced264065bcb3d2afb7086470) | Duael |
 | `afroditi.jpg` | [Planet Afroditi](https://sketchfab.com/3d-models/64e2d191987d44bfb4ee87b56e6e61f8) | [Digital3dWorld](https://sketchfab.com/zisisbad) |
 | `tundra.jpg` | [PBR Tundra Planet 3 - 8K Textures](https://sketchfab.com/3d-models/8e7ce124be63417aa4f62faf8538bb08) | [northlogic](https://sketchfab.com/northlogicvfx) |
+
+The maps on Shady Tex's Venus and Saturn are by
+[Solar System Scope](https://www.solarsystemscope.com/textures/), also
+CC BY 4.0.
 
 Changes: made smaller. Jupiter, Saturn and Mars were upside down and are turned
 over. Callisto is brighter. Afroditi's colours are calmer and the bare spots at

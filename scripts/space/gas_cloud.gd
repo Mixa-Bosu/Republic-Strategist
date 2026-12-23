@@ -61,6 +61,7 @@ void fragment() {
 	if (t1 <= t0) { discard; }
 	const int STEPS = 26;
 	float step_t = (t1 - t0) / float(STEPS);
+	// Interleaved gradient noise (Jorge Jimenez, SIGGRAPH 2014) hides the steps.
 	float t = t0 + step_t * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float len = step_t * length(way);
 	float through = 1.0;

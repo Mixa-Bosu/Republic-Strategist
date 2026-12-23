@@ -104,6 +104,8 @@ uniform vec3 tint : source_color = vec3(1.0);
 // Tips the painting over, so its best part (or its dullest) can sit anywhere.
 uniform mat3 tilt = mat3(1.0);
 
+// After 'Noise - value - 3D' (shadertoy.com/view/4sfGzS), Copyright (c) 2013
+// Inigo Quilez, MIT licence: the text is in licence_texts.gd.
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
 	p *= 17.0;

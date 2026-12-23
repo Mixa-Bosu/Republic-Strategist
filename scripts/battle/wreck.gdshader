@@ -13,6 +13,8 @@ uniform float black = 1.0;            // how much of it is under soot (less, and
 uniform float eaten = 1.0;            // how ragged it is away from the burst
 varying vec3 at;
 
+// After 'Noise - value - 3D' (shadertoy.com/view/4sfGzS), Copyright (c) 2013
+// Inigo Quilez, MIT licence: the text is in licence_texts.gd.
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
 	p *= 17.0;

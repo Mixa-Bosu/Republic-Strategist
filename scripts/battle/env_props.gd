@@ -1,8 +1,8 @@
 class_name EnvProps
 extends RefCounted
 ## Casper's environment packs (v0.33) for the ground battles:
-## - photo-scanned rocks and plants from Poly Haven (Rob Tuytel, cleanup by
-##   Rico Cilliers, CC0), cut down to a few thousand triangles in Blender
+## - photo-scanned rocks and plants from Poly Haven (CC0, by whom:
+##   assets/env/README.md), cut down to a few thousand triangles in Blender
 ##   (tools/README in the project files has the steps);
 ## - Quaternius's Modular Sci-Fi MegaKit (CC0) for ship interiors and crates.
 ## A model file can hold several variants side by side at its origin: piece()

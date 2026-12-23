@@ -6,12 +6,19 @@
   `fern.glb` (Fern 02), `broadleaf.glb` (Anthurium Botany 01), `bush.glb` (Wild
   Rooibos Bush), `branch.glb` (Dry Branches Medium 01), `driftwood.glb` (Dead
   Quiver Branch 01), `stones.glb` (Namaqualand Stones 01), `log.glb` (Dead Tree
-  Trunk), and `grass.png`, four tufts off the sheet of Grass Medium 01.
+  Trunk), and `grass.png`, four tufts off the sheet of Grass Medium 01. By Rob Tuytel
+  and Rico Cilliers (Fern 02, Anthurium Botany 01, Grass Medium 01), James Ray Cock and
+  Jenelle van Heerden (Wild Rooibos Bush), Rico Cilliers (Dry Branches Medium 01), Greg Zaal
+  and Jenelle van Heerden (Dead Quiver Branch 01, Namaqualand Stones 01) and Rob Tuytel
+  (Dead Tree Trunk).
 - `nature/` (v0.87): cliffs, arches, trees and tall plants round the fields, see
   its own `README.md`.
 - `rocks/` and `plants/`: photo-scanned models from [Poly Haven](https://polyhaven.com),
-  [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Photography and processing
-  by Rob Tuytel, cleanup by Rico Cilliers.
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/). By Rob Tuytel (Coast Rocks
+  05, Pine Roots), Rob Tuytel and Rico Cilliers (Coast Rocks 01 and 03, Coast Land Rocks 02, 03
+  and 04, Sand Rocks Small 01, Fir Tree 01), Jenelle van Heerden and Dario Barresi (Namaqualand
+  Boulder 05), Jenelle van Heerden and Greg Zaal (Namaqualand Boulder 06), and James Ray Cock and
+  Jenelle van Heerden (Searsia Lucida, Cheiridopsis Succulent).
 
   | File | Poly Haven asset |
   | --- | --- |
@@ -21,7 +28,7 @@
   | `rocks/outcrop_a.glb`, `outcrop_b.glb`, `outcrop_c.glb` | Coast Land Rocks 02, 03, 04 |
   | `rocks/scatter_a.glb` | Sand Rocks Small 01 |
   | `rocks/field_a.glb`, `field_b.glb` | Coast Rocks 03, 01 |
-  | `plants/pine_roots.glb` | Pine Roots |
+  | `plants/pine_roots.glb`, `pine_roots_a_cut.png`, `pine_roots_b_cut.png` | Pine Roots (the pictures are the same scan, the soil cut out by us) |
   | `plants/fir_tree.glb` | Fir Tree 01 (variants b and c) |
   | `plants/shrub.glb` | Searsia Lucida (variants d and e) |
   | `plants/succulent.glb` | Cheiridopsis Succulent (variants a to d) |
@@ -41,6 +48,7 @@
   | `props/lab.glb` | ["Sci Fi Science Lab"](https://skfb.ly/pArrF) by Desant_Art | Terminal, Door (Frame, LeafL, LeafR), Tank |
   | `props/kitchen.glb` | ["Star Wars Genesis - kitchen_assets_kit"](https://skfb.ly/pQLx7) by Léonard_Doye / Leoskateman | 13 benches, tables, stools, chair, cookers |
   | `props/sunfire.glb` | ["Star Wars Outlaws Fort Sunfire (Ext) Assets"](https://skfb.ly/pKwr7) by honky | 25 buildings, walls, barricades, fences |
+  | `props/pylon.glb` | our own comms mast (v0.79.5) | Tower, Pad |
 
   Fort Sunfire came with a black base colour only, so its pieces wear our own
   paint (grey panels, dark seams and grime worked out from the pack's own

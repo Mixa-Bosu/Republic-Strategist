@@ -110,6 +110,9 @@ const WORLDS := {
 const BY_LAND := {"coruscant": "city", "kashyyyk": "green", "felucia": "jungle", "utapau": "rock", "kamino": "ocean",
 	"geonosis": "desert", "mygeeto": "ice", "ryloth": "desert", "umbara": "dark", "christophsis": "ice"}
 
+## _pcg is pcg3d by Mark Jarzynski and Marc Olano ("Hash Functions for GPU
+## Rendering", JCGT 2020; github.com/markjarzynski/PCG3D), Copyright 2020 Mark
+## Jarzynski & Marc Olano, MIT licence: the text is in licence_texts.gd.
 const NOISE := "
 uvec3 _pcg(uvec3 v) {
 	v = v * 1664525u + 1013904223u;

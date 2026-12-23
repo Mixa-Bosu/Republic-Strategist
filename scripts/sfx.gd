@@ -1,7 +1,7 @@
 class_name Sfx
 extends RefCounted
-## Sound effects. All sounds in assets/audio/sfx/ were synthesised for this
-## game (no outside samples), so they're free to use.
+## Sound effects. Most sounds in assets/audio/sfx/ were synthesised for this
+## game; the recordings by others are in the README's credits, with their licences.
 ##   Sfx.play("ui_click")          one-shot
 ##   Sfx.play_at("blaster_clone", node)  3D, from a node's position
 ##   Sfx.loop("room_hum", owner)   looping ambience that lives with owner
