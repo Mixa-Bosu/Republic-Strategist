@@ -1154,6 +1154,7 @@ func _ui_busy() -> bool:
 
 ## One frame on foot (or gliding to or from the table).
 func _walk_process(delta: float) -> void:
+	_tremor += delta
 	var busy := _ui_busy()
 	var want := Input.MOUSE_MODE_CAPTURED
 	if busy or _free_cursor or _moving_view or not walking or not get_window().has_focus():
@@ -1186,6 +1187,27 @@ func _walk_process(delta: float) -> void:
 	_update_walk_ui(delta)
 
 
+const TREMOR := 2.4             # seconds the ship shudders (tremor)
+var _tremor := INF              # how long ago that began
+
+
+## Something far below in the hull lets go: a low rumble, and the view shivers
+## with the deck and settles.
+func tremor() -> void:
+	_tremor = 0.0
+	Sfx.play("hull_quake", -13.0)
+	_roam.startle()
+
+
+## How far the view is off its place right now: quick to come, slow to die
+## away, and no two swings the same.
+func _shudder() -> Transform3D:
+	var k := smoothstep(0.0, 0.18, _tremor) * pow(1.0 - _tremor / TREMOR, 2.0)
+	var t := _tremor * TAU
+	return Transform3D(Basis.from_euler(Vector3(sin(t * 5.3) + 0.6 * sin(t * 8.7 + 1.0), 0.5 * sin(t * 4.1 + 2.0), 0.8 * sin(t * 6.1 + 0.5)) * 0.0042 * k),
+		Vector3(0.4 * sin(t * 4.7), sin(t * 6.9 + 0.7), 0.0) * 0.006 * k)
+
+
 ## Where the camera is: your eyes, the holotable view, or a glide between.
 func _apply_view() -> void:
 	if _camera == null:
@@ -1198,7 +1220,7 @@ func _apply_view() -> void:
 		_camera.transform = Transform3D(Basis(q), _from_xf.origin.lerp(to_xf.origin, k))
 		_camera.fov = lerpf(_from_fov, to_fov, k)
 	else:
-		_camera.transform = to_xf
+		_camera.transform = to_xf if _tremor >= TREMOR else to_xf * _shudder()
 		_camera.fov = to_fov
 		if _desk_k > 0.0 and _deck == "hangar":
 			# At the deck console: the view stands back so the ship, the bay and
@@ -2345,7 +2367,10 @@ func _walk_look() -> void:
 	if _dressing.has("records_board"):
 		(_dressing.records_board as RecordsBoard).looked = _look_at == "records"
 	_hud.tags.keep_off = _chat.on_screen(_camera)
-	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
+	var tags := _make_tags()
+	_hud.tags.show_tags(tags, _camera, get_process_delta_time())
+	for pn in _lift_of(_deck).get("panels", []):
+		RoomDressing.light_arrow(pn.pips, tags.any(func(t): return t.id == "lift:" + String(pn.to) and bool(t.get("amber", false))), Time.get_ticks_msec() * 0.001)
 
 
 ## How far along your view a clone is: on his feet, sitting, or in his bed.
@@ -2425,6 +2450,8 @@ func _make_tags() -> Array:
 			if _look_at == "regiments":
 				ch["keys"] = [["E", "Use"]]
 			out.append(ch)
+	else:
+		_way_out_tags(out, here)
 	for id in _crew:
 		var rig: Node3D = _crew[id]
 		if not rig.visible or _room_at(rig.global_position) != here:
@@ -2473,12 +2500,17 @@ func _make_tags() -> Array:
 		var to := _look_at.substr(5)
 		for pn in _lift_of(_deck).get("panels", []):
 			if String(pn.to) == to:
-				var tag := {"id": "lift", "at": (pn.at as Vector3) + Vector3(0, 0.62, 0), "lift": 40.0, "title": "Lift"}
+				var tag := _lift_tag(pn, "")
+				var same := out.filter(func(o): return o.id == tag.id)
+				if same.is_empty():
+					out.append(tag)
+				else:
+					tag = same[0]      # (somebody up there wants you: the same tag, with its key)
+					tag.title = "Lift"
 				if lift_locked():
 					tag["sub"] = "Locked"
 				else:
 					tag["keys"] = [["E", _lift_label(to)]]
-				out.append(tag)
 	_mark_spots(out)
 	return out
 
@@ -2491,25 +2523,66 @@ func _first_alert(id: String) -> String:
 
 
 ## Somebody (or something) wants you behind the corridor door or up the lift:
-## the door says so.
+## the door says so, or the lift button that takes you there (Casper, Dec 23:
+## "it says SGT Hunker wants you but the direction on the map point to the
+## hangar, make them hover over the elevator button to actually lead to
+## Hunker": it always hung on the first button, the hangar's).
 func _door_tags(out: Array) -> void:
 	var hall := ""
-	var lift := ""
 	var mess := ""
+	var decks := {}
 	for a in _alerts:
 		if a.room in ["lockers", "medbay", "bunks"] and hall == "":
 			hall = a.text
-		elif a.room in LIFT_ROOMS and lift == "":
-			lift = a.text
+		elif a.room in LIFT_ROOMS and not lift_locked() and not decks.has(_deck_of(a.room)):
+			decks[_deck_of(a.room)] = a.text
 		elif a.room == "mess" and mess == "":
 			mess = a.text
 	if hall != "" and not _dressing.get("side_door", {}).is_empty():
 		out.append({"id": "door", "at": (_dressing.side_door.at as Vector3) + Vector3(0, 2.3, 0), "lift": 24.0, "title": "Corridor", "sub": hall, "amber": true})
 	if mess != "" and not _dressing.get("mess_door", {}).is_empty():
 		out.append({"id": "mess", "at": (_dressing.mess_door.at as Vector3) + Vector3(0, 2.3, 0), "lift": 24.0, "title": "Mess hall", "sub": mess, "amber": true})
-	var panels: Array = _lift_of("hub").get("panels", [])
-	if lift != "" and not panels.is_empty() and not _look_at.begins_with("lift:"):
-		out.append({"id": "lift", "at": (panels[0].at as Vector3) + Vector3(0, 0.62, 0), "lift": 40.0, "title": "Lift", "sub": lift, "amber": true})
+	for pn in _lift_of("hub").get("panels", []):
+		if decks.has(String(pn.to)):
+			out.append(_lift_tag(pn, decks[String(pn.to)]))
+
+
+## Every other room only points the way to what the story waits for: on the
+## lift's button if it's on another deck, else on the door back to the war room.
+func _way_out_tags(out: Array, here: String) -> void:
+	if lift_locked() and _deck != "hub":
+		return
+	for a in _alerts:
+		if not HubAlerts.leads(a) or a.room == here:
+			continue
+		if _deck != "hub":
+			if _deck_of(a.room) == _deck:
+				continue
+			for pn in _lift_of(_deck).get("panels", []):
+				out.append(_lift_tag(pn, "%s (%s)" % [a.text, _room_name(a.room)] if a.room != "war" else String(a.text)))
+			return
+		if here != "mess" and a.room in ["lockers", "medbay", "bunks", "hall"]:
+			continue       # (through the same corridor: his own tag, or the door you see)
+		var door: Dictionary = _dressing.get("mess_door" if here == "mess" else "side_door", {})
+		if not door.is_empty():
+			out.append({"id": "back", "at": (door.at as Vector3) + Vector3(0, 2.3, 0), "lift": 24.0, "title": "War room",
+				"sub": "%s (%s)" % [a.text, _room_name(a.room)] if a.room != "war" else String(a.text), "amber": true})
+		return
+
+
+## Over the lift button at panel `pn`: why you'd press it.
+func _lift_tag(pn: Dictionary, why: String) -> Dictionary:
+	return {"id": "lift:" + String(pn.to), "at": (pn.at as Vector3) + Vector3(0, 0.5, 0), "lift": 40.0,
+		"title": "Lift %s" % _lift_label(String(pn.to)).to_lower() if why != "" else "Lift", "sub": why, "amber": why != ""}
+
+
+## The deck a room is on, as the lift's buttons call it.
+static func _deck_of(room: String) -> String:
+	return "hangar" if room == "reactor" else (room if room in LIFT_ROOMS else "hub")
+
+
+func _room_name(room: String) -> String:
+	return String(Comlink.NAMES.get(room, room)).to_lower()
 
 
 ## A clone's tag: his name, his job (or why he wants you), and the keys while
@@ -2519,11 +2592,13 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 	var role := "Wounded" if Game.cast_wounded(id) else String(info.get("role", ""))
 	var tag := {"id": "crew:" + id, "at": at, "lift": 30.0, "title": Cast.short_of(id), "sub": role if Cast.known(id) else "", "amber": false}
 	if not why.is_empty():
-		tag.sub = {"research": "No project running", "book": "Handbook to hand in"}.get(why.id, "New topic")
+		tag.sub = {"research": "No project running", "book": "Handbook to hand in"}.get(why.id, HubAlerts.topic(id))
 		tag.amber = true
-	elif hot and Game.has_new_talk(id):
-		tag.sub = "New topic"
+	elif hot and HubAlerts.topic(id) != "":
+		tag.sub = HubAlerts.topic(id)
 		tag.amber = true
+	elif not Cast.known(id):
+		tag.sub = "Name: unknown"       # (his hello moves nothing on: no gold)
 	var bed := _roam.abed(id)
 	if hot and bed != null and bed.asleep() and not tag.amber:
 		tag.sub = "Asleep"
@@ -2534,11 +2609,13 @@ func _crew_tag(id: String, at: Vector3, hot: bool, why: Dictionary) -> Dictionar
 		if desk != "":
 			tag.keys.append(["F", desk])
 	if _chat.speaking(id):
-		# (his words are over his head: the tag goes on his chest)
+		# (his words are over his head: the tag goes on his chest, down to why
+		# you'd talk to him and the key)
 		tag.at = at - Vector3(0, 1.0 if bed == null else 0.3, 0)
 		tag.lift = 0.0
 		tag.title = ""
-		tag.sub = ""
+		if not tag.amber:
+			tag.sub = ""
 	return tag
 
 
@@ -2562,7 +2639,7 @@ func _update_walk_ui(delta: float) -> void:
 		return
 	_hud.set_room(String(Comlink.NAMES.get(_room_here(), "")))
 	_hud.tick(_free_cursor)
-	_hud.lesson.step(delta, _walk.vel.length() * delta, _free_cursor, _ui_busy())
+	_hud.lesson.step(delta, _walk.vel.length() * delta, _free_cursor, _ui_busy() or Prologue.scene_due())
 	_raise_toast(_hud.lesson.size.y + 8.0 if _hud.lesson.visible else 0.0)     # (clear of Minks's box)
 
 
@@ -3421,7 +3498,7 @@ func _refresh_alerts() -> void:
 	_alerts = HubAlerts.list(_room_with)
 	if _alerts.is_empty() and not lift_locked() and Game.phase == "campaign" and not bool(Game.flags.get("cockpit_seen", false)):
 		_alerts.append({"id": "talk:hunker", "room": "cockpit", "text": "Hunker: cockpit", "clock": "", "direct": false, "who": "hunker"})
-	_hud.set_alerts(_alerts)
+	_hud.set_alerts(_alerts, _room_here() if walking else "")
 	if _comlink.visible:
 		_comlink.refresh(_room_list(), _alerts)
 	_refresh_hc()

@@ -158,13 +158,15 @@ func set_goals(list: Array) -> void:
 	_goal_n.text = "%d of %d" % [done, list.size()]
 
 
-func set_alerts(alerts: Array) -> void:
+## here: the room you're in (what waits in another one says where).
+func set_alerts(alerts: Array, here := "") -> void:
 	_badge.visible = not alerts.is_empty()
 	_badge_n.text = str(alerts.size())
 	_why.text = ""
 	if not alerts.is_empty():
 		var a: Dictionary = alerts[0]
-		_why.text = String(a.text) + ("  " + String(a.clock) if a.clock != "" else "")
+		var where := " (%s)" % String(Comlink.NAMES.get(a.room, a.room)).to_lower() if here != "" and a.room != here and HubAlerts.leads(a) else ""
+		_why.text = String(a.text) + where + ("  " + String(a.clock) if a.clock != "" else "")
 
 
 func tick(free_mouse: bool) -> void:

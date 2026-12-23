@@ -950,11 +950,8 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 		var panel := ShipKit.control(pivot, Vector3(s * 2.65, 1.32, dist - 0.11), 0.0, Color("6d7a8a"), ORANGE, -1)
 		panel.name = "DoorPanel"
 		var up: bool = s > 0.0
-		# An arrow of lit pips on its screen: pointing up or down.
-		for k in 3:
-			var w := 0.04 + 0.035 * (k if not up else 2 - k)
-			_box(panel, Vector3(w, 0.022, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), _emit(Color("3fe07a"), 1.2))
-		panels.append({"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(s * 2.65, 1.1, dist - 0.05))).origin, "to": "cockpit" if up else "hangar"})
+		var pips := lift_arrow(panel, up)
+		panels.append({"at": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(s * 2.65, 1.1, dist - 0.05))).origin, "to": "cockpit" if up else "hangar", "pips": pips})
 	var warm := OmniLight3D.new()
 	warm.light_color = Color("ffa860")
 	warm.light_energy = 1.0
@@ -970,6 +967,36 @@ static func _door_wall(pivot: Node3D, width: float, dist: float, info: Dictionar
 		"car": _xf(pivot, Transform3D(Basis.IDENTITY, car_at)).origin,
 		"step": _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(0, 0, dist - 1.6))).origin,
 		"out_yaw": atan2(-out.x, -out.z)}
+
+
+## An arrow of lit pips on a call panel's screen, pointing up or down. Returns
+## its three materials, the way it points (light_arrow).
+static func lift_arrow(panel: Node3D, up: bool) -> Array:
+	var pips := []
+	for k in 3:
+		var bar := _box(panel, Vector3(0.04 + 0.035 * (k if not up else 2 - k), 0.022, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), _emit(ARROW, 1.2))
+		bar.material_override = _emit(ARROW, 1.2)     # (its own, or every arrow aboard would change with it)
+		pips.append(bar.material_override)
+	if not up:
+		pips.reverse()
+	return pips
+
+
+const ARROW := Color("3fe07a")
+const ARROW_CALL := Color("ffb52e")
+
+
+## The arrow on a call panel: green, or (call) gold and running the way the
+## lift would take you, because somebody that way is waiting for you.
+static func light_arrow(pips: Array, call: bool, t: float) -> void:
+	for k in pips.size():
+		var m: StandardMaterial3D = pips[k]
+		if not call:
+			m.albedo_color = ARROW * 1.2
+			continue
+		var on := fposmod(t * 1.1 - k * 0.2, 1.0)          # (one pip after the other, then a breath)
+		var glow := smoothstep(0.0, 0.12, on) * (1.0 - smoothstep(0.3, 0.75, on))
+		m.albedo_color = ARROW_CALL * lerpf(0.3, 1.25, glow)
 
 
 ## A lift car: a lit box with its open side at -z (toward the doors), centre of

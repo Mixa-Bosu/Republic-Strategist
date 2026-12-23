@@ -10,6 +10,7 @@ signal closed
 signal book_taken(id: String)   # one of the crew gave you his handbook (Handbooks)
 signal office_requested   # Chime: "Let's see the holonet office."
 signal channels_requested # Chime: "Get me one of the regiments."
+signal tremor                              ## the ship shudders ("!tremor" in a talk)
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
 const WIDTH := 880.0
@@ -412,9 +413,13 @@ func _go(node: String) -> void:
 func _show_line() -> void:
 	var line: String = _lines[_line_i] if _line_i < _lines.size() else ""
 	# "!met chime vale": from here on you know their names (v0.53).
-	while line.begins_with("!met ") and _line_i < _lines.size() - 1:
-		Cast.meet(Array(line.substr(5).split(" ", false)))
-		_speaking = ""
+	# "!tremor": the ship shudders as the next line comes.
+	while (line.begins_with("!met ") or line == "!tremor") and _line_i < _lines.size() - 1:
+		if line == "!tremor":
+			tremor.emit()
+		else:
+			Cast.meet(Array(line.substr(5).split(" ", false)))
+			_speaking = ""
 		_line_i += 1
 		line = _lines[_line_i]
 	var who := _id

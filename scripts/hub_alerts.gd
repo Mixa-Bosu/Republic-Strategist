@@ -75,8 +75,39 @@ static func _crew(room_of: Callable, out: Array) -> Array:
 		if room == "":
 			continue
 		var who := Cast.short_of(id) if Cast.known(id) else "Someone"
-		out.append(_one("talk:" + id, room, "%s wants you" % who, "", false, id))
+		out.append(_one("talk:" + id, room, "%s: %s" % [story_of(id), who], "", false, id))
 	return out
+
+
+## Which story goes on when you talk to him: "Main story" (the campaign waits
+## for it), "Side story", "Personal story" (his own), "" = nothing new.
+## (Casper, Dec 23: "make it known that clones with "new topic" or "wants to
+## talk with you" as we currently have it, mean that you can progress some
+## story with them if you interact".) The order is DialoguePanel.open's.
+static func story_of(id: String) -> String:
+	if Prologue.urgent(id) or ChipStory.urgent(id):
+		return "Main story"
+	if SideStories.urgent(id) or Kamino.urgent(id):
+		return "Side story"
+	if Greetings.pending(id):
+		return ""
+	if Envoy.has_news(id):
+		return "Main story" if id == "minks" else "Side story"
+	return "Personal story" if Game.has_new_talk(id) else ""
+
+
+## The same as the line on his tag and his card: "" = nothing to say.
+static func topic(id: String) -> String:
+	var s := story_of(id)
+	if s == "":
+		return ""
+	return s + (": continue" if s == "Main story" else ": new")
+
+
+## Is this one of the things you have to walk to for the story to go on?
+## (Every deck and room points the way to those.)
+static func leads(a: Dictionary) -> bool:
+	return String(a.id) == "muster" or String(a.id).begins_with("talk:")
 
 
 ## Nothing on Vale's desk, and something on the tree you could pay for.

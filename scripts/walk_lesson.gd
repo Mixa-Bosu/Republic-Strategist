@@ -8,7 +8,7 @@ extends HoloSpeaker
 ## what finishes it, what he says
 const STEPS := [
 	["walk", "Easy, sir. You've been on ice a long while. The mouse turns your head, W, A, S and D move your feet."],
-	["use", "There you go. The crew's been waiting to meet you. Walk up to one of them and press E to talk."],
+	["use", "There you go. Now come and find me, sir: walk up and press E to talk. Whoever is marked in gold has more of the story for you."],
 	["free", "Need your hands for the buttons? Right click lets go of the mouse, and right click again to walk on."],
 	["menu", "Last one, sir. Esc brings up the menu, to save or change anything. That's all of it. The ship's yours."],
 ]
@@ -31,7 +31,8 @@ func _ready() -> void:
 	visible = false
 
 
-## Every frame on foot. busy: a menu or a talk is open.
+## Every frame on foot. busy: a menu or a talk is open, or a scene is about to
+## cut in (he doesn't start on a line he can't finish).
 func step(delta: float, moved: float, free_mouse: bool, busy: bool) -> void:
 	var at := int(Game.flags.get("walk", STEPS.size()))
 	visible = at < STEPS.size() and not busy

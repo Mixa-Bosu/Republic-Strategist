@@ -420,6 +420,11 @@ static func take_due() -> String:
 	return d
 
 
+## A scene of the opening is about to cut in (main's poll starts it).
+static func scene_due() -> bool:
+	return active() and String(state().get("due", "")) != "" and String(state().due) != "attack"
+
+
 ## Anaxes is free: the war begins (and the clocks start now).
 static func begin_war() -> void:
 	var p: Dictionary = Game.planets[HOME]
@@ -637,12 +642,16 @@ static func objectives() -> Array:
 	var s := state()
 	var st := step()
 	if st == "setup":
-		# Short and simple (v0.53): meet the crew, then tell Minks.
+		# Minks first, and only him (Casper, Dec 23: "Make it so the first
+		# person you are told to talk to is Minks instead of everyone"). The
+		# crew is on the list once you've told him you'd like to meet them.
+		if not bool(s.get("briefed", false)):
+			return [{"text": "Talk to Commander Minks", "done": false, "act": "talk_minks"}]
 		# (Stew the cook only comes aboard with the Mixoo-1.)
 		var ids := Greetings.HELLO.keys().filter(func(id): return Cast.info(String(id)).get("joins", "") == "" and not Cast.STAFF.has(id))
 		var met := ids.filter(func(id): return Cast.known(String(id))).size()
-		return [{"text": "Meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""},
-			{"text": "Talk to Commander Minks", "done": false, "act": "talk_minks"}]
+		return [{"text": "Commander Minks: start the search", "done": false, "act": "talk_minks"},
+			{"text": "Optional: meet the crew (%d/%d)" % [met, ids.size()], "done": met >= ids.size(), "act": ""}]
 	if st == "outpost":
 		# The Mixoo-1 is down in the canyon: the gunship waits in her hangar
 		# (v0.105.1; Casper: "go to the hangar to get the squad ready").
@@ -685,7 +694,7 @@ static func objectives() -> Array:
 		out.append({"text": "Supply shuttle: %s" % left, "done": false, "act": "next_turn", "wait": left})
 		return out
 	out.append({"text": "Supply shuttle arrived. Troopers: +2.", "done": true, "act": ""})
-	out.append({"text": "Retake the orbit (board the Mixoo-1, meet the Steadfast)", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
+	out.append({"text": "Cockpit: talk to Sgt. Hunker (retake the orbit)" if st == "skies" else "Retake the orbit (Mixoo-1 and the Steadfast)", "done": st == "board", "act": "talk_hunker" if st == "skies" else ("watch" if st == "space" else "")})
 
 	if st == "board":
 		if not Game.derelicts(HOME).is_empty():
@@ -750,6 +759,8 @@ static func act(what: String) -> void:
 			_set_due("comms")
 		"pro_skies":
 			_set_due("skies")
+		"pro_wait":
+			s.briefed = true
 		"pro_begin":
 			s.step = "sabotage"
 			_set_due("sabotage")
@@ -806,12 +817,21 @@ static func _setup_talk(id: String) -> Dictionary:
 
 static func _minks_setup() -> Dictionary:
 	var n := {}
+	# He answers before the scene cuts in (Casper, Dec 23: "the commander Minks
+	# textbox doesn't get to finish what he's saying before it cuts to the
+	# cutscene"): it starts when you've read this and pressed on.
+	n.go = {"say": ["Thank you, sir. Rook has the convoy's flight logs open. You'll hear what's in them the moment I do.",
+		"!tremor",
+		"*The deck shivers under your boots. He looks down at it, then at you.* ...Did you feel that, sir?"],
+		"opts": [["\"I felt it.\"", "!pro_begin>", 0]]}
 	n.start = {"say": ["Sir. The Admiral's given us a corner of the Bastion's intelligence section, and Rook's already filling it with star charts.",
 		"About that, sir. Command's orders: you don't see the intel yet. Not till we know what that chip does. Just in case.",
 		"I don't like it either. You'll hear what we find from me, every word of it.",
 		"We start with the convoy. Where it came from, who crewed it, who signed for you. Then we pull the thread.",
 		"Whenever you're ready, sir, say the word and we begin."],
-		"opts": [["\"Let's begin, Commander.\"", "!pro_begin>", 2], ["\"Give me a few minutes with the crew first.\"", "wait", 0]]}
+		"opts": [["\"Let's begin, Commander.\"", "go", 2], ["\"Give me a few minutes with the crew first.\"", "!pro_wait>wait", 0]]}
+	if bool(state().get("briefed", false)):
+		n.start = {"say": ["There you are, sir. Say the word and we begin."], "opts": [["\"Let's begin, Commander.\"", "go", 2], ["\"A few more minutes.\"", "", 0]]}
 	n.wait = {"say": ["Take your time, sir. They'd like that. Most of them have never met a general who wasn't a hologram.",
 		"And, ah. I may have told them a few stories about you on the way in. Long flight. Sorry, sir."],
 		"opts": [["\"I won't be long.\"", "", 0]]}

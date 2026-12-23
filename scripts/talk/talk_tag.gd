@@ -39,7 +39,7 @@ func _init() -> void:
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			talk.emit(id)
 			accept_event())
-	set_meta("help", "Click: talk. \"!\": new topic.")
+	set_meta("help", "Click: talk. \"!\": story to continue.")
 
 
 func show_for(char_id: String, has_new: bool, hint := "click to talk") -> void:

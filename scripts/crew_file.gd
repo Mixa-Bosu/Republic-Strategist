@@ -59,7 +59,7 @@ static func status(id: String) -> Array:
 	if not Cast.known(id):
 		return ["Not met", "new"]
 	if Game.has_new_talk(id):
-		return ["New topic", "now"]
+		return [HubAlerts.topic(id), "now"]
 	var entries := list(id)
 	for e in entries:
 		if e.state == "now":
@@ -149,7 +149,7 @@ static func headline(id: String) -> Dictionary:
 	if not Cast.known(id):
 		return {"kind": "First talk", "title": "Say hello", "state": "open", "tip": "Not met yet", "act": "talk_" + id}
 	if Game.has_new_talk(id) and list(id).all(func(e): return e.state != "now"):
-		return {"kind": "Talk", "title": "New topic", "state": "now", "tip": "Ready to talk", "act": "talk_" + id}
+		return {"kind": "Talk", "title": HubAlerts.topic(id), "state": "now", "tip": "Ready to talk", "act": "talk_" + id}
 	return {}
 
 

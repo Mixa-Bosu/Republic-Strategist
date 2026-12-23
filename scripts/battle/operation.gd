@@ -37,8 +37,9 @@ extends RefCounted
 ## it, as stats: [what, how much]), best (who is good at it: that fact turns
 ## green), foes (how many droids, before the world's own strength), quiet (no
 ## guns from orbit), again (what the leader says when Command sends his own team
-## on to it), then: what it leaves the next job, for "clean", "messy", "lost" and
-## "skip" (nobody was left on his feet to do it):
+## on to it: one of these, GoLines puts his own words in front), then: what it
+## leaves the next job, for "clean", "messy", "lost" and "skip" (nobody was left
+## on his feet to do it):
 ##   title     the headline on the card, state: the few words under its step
 ##   word      what is waiting for the next team
 ##   known     the droids know they're coming, and why (Mission.known)
@@ -52,7 +53,8 @@ extends RefCounted
 ##   unmet     what is said and written instead as long as you haven't
 ##   head      the round their commander comes out, escort: how many with him
 ##   heard     what this team's leader says over the comm to the next one
-##   says      ... and what the next leader says to his men
+##   says      ... and what that means for the next team: one of these, after
+##             however their leader starts (GoLines)
 
 const REP := "republic"
 const CIS := "cis"
@@ -81,25 +83,31 @@ const JOBS := {
 		"facts": [["Objective", "Slice gate lock unseen"], ["Best class", "Signaller (2x speed)"]], "best": "signaller",
 		"then": {
 			"clean": {"title": "Gate open", "word": "Base: unaware",
-				"heard": "Gate's open. They've no idea we're here.", "says": "Got that, lads?"},
+				"heard": "Gate's open. They've no idea we're here.",
+				"says": ["In quietly, and stay quiet.", "They've left the door open for us.", "Let's not wake anybody.", "Walk in like we own the place."]},
 			"messy": {"title": "Gate open, alarm raised", "state": "Alarm raised", "known": "gate alarm", "word": "Base: alerted",
-				"heard": "Gate's open, but they heard us. It'll be hot in there.", "says": "Got that, lads? Weapons up."},
+				"heard": "Gate's open, but they heard us. It'll be hot in there.",
+				"says": ["Weapons up.", "Fast through that gate. Nobody stops in the doorway.", "They know we're coming. Hit them before they're set."]},
 			"lost": {"title": "Gate breach failed", "known": "gate breach failed", "rush": 2, "word": "Base: alerted. Reinforcements: 2, round 1",
-				"heard": "We couldn't get it open. They know you're coming.", "says": "Got that, lads? It's on us now."},
+				"heard": "We couldn't get it open. They know you're coming.",
+				"says": ["It's on us now.", "Then we knock.", "They know we're coming. Let them."]},
 			"skip": {"known": "gate blown", "rush": 1, "word": "Base: alerted. Reinforcements: 1, round 1"}}},
 	"base": {"kind": "secure", "name": "Base assault", "icon": "flag", "foes": 9,
 		"facts": [["Objective", "Capture 3 buildings"], ["Priority", "Required for victory"]], "best": "",
-		"again": "That was Command. The base is ours to take. Check your weapons.",
+		"again": ["The base is ours to take. Check your weapons.", "They want us in the base next.", "Next stop, the base."],
 		"then": {
 			"clean": {"title": "Base captured", "head": 4, "escort": 2, "word": "Commander arrives: round 4. Guards: 2",
-				"heard": "The base is ours. He's running for the docks.", "says": "Got that, lads? He's ours."},
+				"heard": "The base is ours. He's running for the docks.",
+				"says": ["He's ours.", "He doesn't get off this rock.", "Nobody lifts off today.", "Get between him and that shuttle."]},
 			"messy": {"title": "Base captured", "state": "Captured late", "head": 3, "escort": 3, "word": "Commander arrives: round 3. Guards: 3",
-				"heard": "We've got the base. He's halfway to his shuttle, move!", "says": "Got that, lads? Go, go!"},
+				"heard": "We've got the base. He's halfway to his shuttle, move!",
+				"says": ["Go, go!", "Move like you mean it.", "He's got a head start. Take it off him."]},
 			"lost": {"title": "Base assault failed", "head": 2, "escort": 4, "rush": 2, "known": "base assault failed", "word": "Docks: alerted. Commander arrives: round 2. Guards: 4",
-				"heard": "They threw us out. He's making for his shuttle.", "says": "Got that, lads? It's on us now."}}},
+				"heard": "They threw us out. He's making for his shuttle.",
+				"says": ["The base can wait. He can't.", "If he gets away, it was all for nothing.", "Stop that shuttle."]}}},
 	"docks": {"kind": "docks", "name": "Dock capture", "icon": "ship", "foes": 7,
 		"facts": [["Objective", "Eliminate commander"], ["Lift-off", "2 rounds, pad clear"]], "best": "",
-		"again": "That was Command. He's running for the docks, and we're closest.",
+		"again": ["He's running for the docks, and we're closest.", "Their commander's going for his shuttle. So are we.", "We've got a shuttle to catch."],
 		"then": {
 			"clean": {"title": "Commander eliminated"},
 			"messy": {"title": "Commander eliminated", "state": "Heavy losses"},
@@ -109,26 +117,32 @@ const JOBS := {
 		"facts": [["Objective", "Shut down 3 generators"], ["Best class", "Signaller (no restart)"]], "best": "signaller",
 		"then": {
 			"clean": {"title": "Power out", "open": true, "dark": true, "word": "Cells: unlocked. Droid sight: -40%. Guards: unaware",
-				"heard": "Lights are out. Every cell door just popped open.", "says": "Got that, lads? Quiet and quick."},
+				"heard": "Lights are out. Every cell door just popped open.",
+				"says": ["Quiet and quick.", "It's dark in there. Stay close.", "In, find them, out."]},
 			"messy": {"title": "Power out, alarm raised", "state": "Alarm raised", "open": true, "dark": true, "known": "power cut", "word": "Cells: unlocked. Droid sight: -40%. Guards: alerted",
-				"heard": "Lights are out, but they know why. Watch yourselves.", "says": "Got that, lads? Weapons up."},
+				"heard": "Lights are out, but they know why. Watch yourselves.",
+				"says": ["They can't see much. Use it.", "Dark, and full of angry droids. Mind the corners.", "Weapons up. Know who you're shooting at."]},
 			"lost": {"title": "Power still on", "known": "attack on the power station", "rush": 1, "word": "Cells: locked. Guards: alerted. Reinforcements: 1, round 1",
-				"heard": "The power's still on. They're all awake in there.", "says": "Got that, lads? We do it the loud way."}}},
+				"heard": "The power's still on. They're all awake in there.",
+				"says": ["We do it the loud way.", "Then we open every door by hand.", "Lights on, guns up."]}}},
 	"cells": {"kind": "cells", "name": "Cell block", "icon": "lock", "foes": 10,
 		"facts": [["Objective", "Free 3 prisoners"], ["Priority", "Required for victory"]], "best": "",
-		"again": "That was Command. We're going in for the prisoners ourselves.",
+		"again": ["We're going in for the prisoners ourselves.", "The cells are next. Somebody in there is waiting for us.", "Nobody else is close enough to get them out."],
 		"then": {
 			"clean": {"title": "Prisoners freed: {n}/{of}", "word": "Prisoners at landing zone: {n}. Pursuit: none",
-				"heard": "We've got them all. They're on their way to you.", "says": "Got that, lads? Nobody touches them."},
+				"heard": "We've got them all. They're on their way to you.",
+				"says": ["Nobody touches them.", "Keep that landing zone clear.", "Let's get those men home."]},
 			"messy": {"title": "Prisoners freed: {n}/{of}", "state": "Pursued", "rush": 2, "word": "Prisoners at landing zone: {n}. Pursuit: 2 droids, round 1",
-				"heard": "They're out, and half the prison's behind them.", "says": "Got that, lads? Nobody touches them."},
+				"heard": "They're out, and half the prison's behind them.",
+				"says": ["Let them through, then shut the door behind them.", "Look before you shoot. The first ones out are ours.", "Nobody lays a claw on them."]},
 			"lost": {"title": "Cell block lost", "known": "prison break", "rush": 3, "word": "Prisoners at landing zone: {n}. Pursuit: 3 droids, round 1",
-				"heard": "We're pinned. One of them ran for it, he's coming your way!", "says": "Got that, lads? We get that man home."}}},
+				"heard": "We're pinned. One of them ran for it, he's coming your way!",
+				"says": ["We get that man home.", "He's had a bad enough day. Go and get him.", "One man, on his own out there. Not for long."]}}},
 	"lift": {"kind": "hold", "name": "Extraction", "icon": "ship", "foes": 9,
 		"own": {"title": "Extraction", "rounds": 6, "brief": "Objective: hold landing zone", "goal": "Hold landing zone",
 			"won": "Prisoners extracted", "lost": "Landing zone lost", "pay": {"supplies": 30}},
 		"facts": [["Objective", "Hold landing zone 6 rounds"], ["Protect", "Freed prisoners"]], "best": "",
-		"again": "That was Command. The gunship needs a landing zone, and we're it.",
+		"again": ["The gunship needs a landing zone, and we're it.", "We hold the landing zone till they're all aboard.", "One landing zone, plenty of droids."],
 		"then": {
 			"clean": {"title": "Prisoners extracted: {n}/{of}"},
 			"messy": {"title": "Prisoners extracted: {n}/{of}", "state": "Prisoners lost"},
@@ -138,27 +152,33 @@ const JOBS := {
 		"facts": [["Objective", "Destroy shield projector"], ["Shield", "Stops blasters, not soldiers"], ["Best class", "Ordnance (detonators pass)"]], "best": "ordnance",
 		"then": {
 			"clean": {"title": "Shield down", "word": "Gun: exposed. Guards: unaware",
-				"heard": "Shield's down! They think it's a blown fuse.", "says": "Got that, lads? Let's go break it."},
+				"heard": "Shield's down! They think it's a blown fuse.",
+				"says": ["Let's go break it.", "That gun's wide open.", "Charges ready. This one goes bang."]},
 			"messy": {"title": "Shield down", "state": "Down late", "known": "shield down", "word": "Gun: exposed. Guards: alerted",
-				"heard": "Shield's down, but it took us a while. They're waiting for you.", "says": "Got that, lads? Weapons up."},
+				"heard": "Shield's down, but it took us a while. They're waiting for you.",
+				"says": ["Shield's down, that's what counts.", "They're ready for us. Be readier.", "Weapons up. Charges last."]},
 			"lost": {"title": "Shield still up", "known": "attack on the shield", "rush": 1, "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted. Reinforcements: 1, round 1",
-				"heard": "We couldn't crack it. That shield's still up.", "says": "Got that, lads? Then we walk right through it."},
+				"heard": "We couldn't crack it. That shield's still up.",
+				"says": ["Then we walk right through it.", "It stops bolts. It doesn't stop boots.", "Get under it first, shoot second."]},
 			"skip": {"known": "attack on the shield", "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted"}}},
 	"gun": {"kind": "gun", "name": "Gun demolition", "icon": "bomb", "foes": 9,
 		"facts": [["Objective", "Plant 3 charges"], ["Blast", "3 tiles, next turn"], ["Priority", "Required for victory"]], "best": "",
-		"again": "That was Command. The gun's ours to break. Count your charges.",
+		"again": ["The gun's ours to break. Count your charges.", "Now for the gun itself.", "One big gun, three charges."],
 		"then": {
 			"clean": {"title": "Gun destroyed", "word": "Hold gun site: 7 rounds. Extra droids: none",
-				"heard": "The gun's scrap. Droids are heading your way, dig in!", "says": "Got that, lads? Dig in."},
+				"heard": "The gun's scrap. Droids are heading your way, dig in!",
+				"says": ["Dig in.", "Pick a good rock and get behind it.", "Let them come to us."]},
 			"messy": {"title": "Gun destroyed", "state": "Destroyed late", "rush": 2, "word": "Hold gun site: 7 rounds. Extra droids: 2, round 1",
-				"heard": "The gun's scrap, and half their garrison's heading your way.", "says": "Got that, lads? Find some cover, fast."},
+				"heard": "The gun's scrap, and half their garrison's heading your way.",
+				"says": ["Find some cover, fast.", "Half a garrison. Make every bolt count.", "Everybody pick a crate."]},
 			"lost": {"title": "Gun still standing", "known": "attack on the gun", "rush": 3, "standing": true, "word": "Cover retreat: 7 rounds. Extra droids: 3, round 1",
-				"heard": "It's still standing. We're falling back, cover us!", "says": "Got that, lads? Nobody gets left behind."}}},
+				"heard": "It's still standing. We're falling back, cover us!",
+				"says": ["Nobody gets left behind.", "We hold till the last of them's out.", "They'd do it for us."]}}},
 	"counter": {"kind": "hold", "name": "Counterattack", "icon": "flag", "foes": 8,
 		"own": {"title": "Counterattack", "rows": 15, "rounds": 7, "brief": "Objective: hold gun site", "goal": "Hold gun site", "zone_name": "Gun site", "landmark": "siege_gun",
 			"won": "Counterattack beaten", "lost": "Gun site lost", "pay": {"supplies": 30}},
 		"facts": [["Objective", "Hold gun site 7 rounds"], ["If lost", "Droid army lands"]], "best": "",
-		"again": "That was Command. Droids inbound, and we're all there is.",
+		"again": ["Droids inbound, and we're all there is.", "They want that gun site. They can't have it.", "Droids on the way. We stay put."],
 		"then": {
 			"clean": {"title": "Counterattack beaten"},
 			"messy": {"title": "Counterattack beaten", "state": "Barely held"},
@@ -168,27 +188,35 @@ const JOBS := {
 		"facts": [["Objective", "Disarm 3 charges"], ["Best class", "Ordnance (2x speed)"], ["If saved", "{support}"]], "best": "ordnance",
 		"then": {
 			"clean": {"title": "Bridge secured", "tank_over": true, "word": "{support}Streets: unaware",
-				"heard": "Bridge is ours, not a scratch on it. The 38th are rolling their tank over now.", "says": "Got that, lads? We've got a tank.",
-				"unmet": {"heard": "Bridge is ours, not a scratch on it. There's a truck of charges coming over.", "says": "Got that, lads? Take all you can carry."}},
+				"heard": "Bridge is ours, not a scratch on it. The 38th are rolling their tank over now.",
+				"says": ["We've got a tank.", "Walk beside her, not in front.", "I like a day with a tank in it."],
+				"unmet": {"heard": "Bridge is ours, not a scratch on it. There's a truck of charges coming over.",
+				"says": ["Take all you can carry.", "Fill your pockets.", "Charges for everyone. Don't be shy."]}},
 			"messy": {"title": "Bridge secured, alarm raised", "state": "Alarm raised", "tank_over": true, "known": "bridge captured", "word": "{support}Streets: alerted",
-				"heard": "We've got the bridge, but the whole city heard it. The 38th's tank is on its way.", "says": "Got that, lads? Stay close to that tank.",
-				"unmet": {"heard": "We've got the bridge, but the whole city heard it. There's a supply truck on its way.", "says": "Got that, lads? Load up, and stay sharp."}},
+				"heard": "We've got the bridge, but the whole city heard it. The 38th's tank is on its way.",
+				"says": ["Stay close to that tank.", "Let her go first.", "Tank in front, us behind."],
+				"unmet": {"heard": "We've got the bridge, but the whole city heard it. There's a supply truck on its way.",
+				"says": ["Load up, and stay sharp.", "Grab what you can and keep moving.", "Charges first. Then trouble."]}},
 			"lost": {"title": "Bridge destroyed", "known": "bridge destroyed", "rush": 2, "word": "{support}Streets: alerted. Reinforcements: 2, round 1",
-				"heard": "They blew the bridge! The 38th can't get across, you're on your own in there.", "says": "Got that, lads? It's on us now.",
+				"heard": "They blew the bridge! The 38th can't get across, you're on your own in there.",
+				"says": ["It's on us now.", "On foot, then.", "Just us and the street. Fine."],
 				"unmet": {"heard": "They blew the bridge! Nothing's getting across, you're on your own in there."}}}},
 	"streets": {"kind": "streets", "name": "Street fight", "icon": "tank", "foes": 6,
 		"facts": [["Objective", "Destroy 2 tanks"], ["Tank shells", "Marked 1 turn ahead"], ["Best class", "Ordnance (+4 charge damage)"]], "best": "ordnance",
-		"again": "That was Command. Two tanks in the streets, and we're closest.",
+		"again": ["Two tanks in the streets, and we're closest.", "Tanks next. Two of them.", "Somebody has to stop two tanks. Guess who."],
 		"then": {
 			"clean": {"title": "Streets clear", "word": "{support}Command post: unaware",
-				"heard": "Both tanks are burning. Street's yours, right up to the command post.", "says": "Got that, lads? Let's finish it."},
+				"heard": "Both tanks are burning. Street's yours, right up to the command post.",
+				"says": ["Let's finish it.", "Straight up the middle.", "One building left. We take it, we keep it."]},
 			"messy": {"title": "Streets clear", "state": "Cleared late", "known": "street fight", "rush": 1, "word": "{support}Command post: alerted. Reinforcements: 1, round 1",
-				"heard": "Tanks are down. Took us a while, so they'll be dug in.", "says": "Got that, lads? Weapons up."},
+				"heard": "Tanks are down. Took us a while, so they'll be dug in.",
+				"says": ["They've had time to dig in. Dig them out.", "Watch every window.", "Weapons up, and use the walls."]},
 			"lost": {"title": "Streets lost", "known": "street fight", "rush": 2, "tank": true, "word": "{support}Command post: alerted, 1 tank. Reinforcements: 2, round 1",
-				"heard": "We couldn't stop them! There's a tank heading for the square!", "says": "Got that, lads? Eyes on that tank."}}},
+				"heard": "We couldn't stop them! There's a tank heading for the square!",
+				"says": ["Eyes on that tank.", "Nobody stands in the open.", "Keep moving. It's slow. We're not."]}}},
 	"post": {"kind": "post", "name": "Command post", "icon": "flag", "foes": 9,
 		"facts": [["Objective", "Hold command post 3 rounds"], ["Hold", "More clones than droids in the zone"], ["Priority", "Required for victory"]], "best": "",
-		"again": "That was Command. The command post is ours to take. Check your weapons.",
+		"again": ["The command post is ours to take. Check your weapons.", "Command post next. We take it and we stay in it.", "One building to go."],
 		"then": {
 			"clean": {"title": "Command post captured"},
 			"messy": {"title": "Command post captured", "state": "Heavy losses"},
@@ -681,9 +709,9 @@ static func handover() -> Dictionary:
 	out.from = "comlink"
 	out.went = {"clean": "clean", "messy": "loud"}.get(was.went, "lost")
 	if is_same(was.team, here.team):
-		out.says = String(JOBS[here.id].get("again", ""))     # (nobody to hear from: it's Command that sends them on)
+		out.says = GoLines.pick(here.boss, "again", JOBS[here.id].get("again", []))     # (nobody to hear from: it's Command that sends them on)
 		return out
-	out.says = String(row.get("says", ""))
+	out.says = GoLines.pick(here.boss, String(was.went), row.get("says", []))
 	out.heard_from = was.get("caller", {})
 	if not out.heard_from.is_empty():
 		out.heard = String(row.get("heard", ""))

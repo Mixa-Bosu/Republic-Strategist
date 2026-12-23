@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.134.1 (Dec 23): Minks first, a marker on the right lift button, and no more "Got that, lads?" every time
+From Casper's playthrough: "Make it so the first person you are told to talk to is Minks instead of everyone, or at least make it known that clones with "new topic" or "wants to talk with you" as we currently have it, mean that you can progress some story with them if you interact", "When you select lets begin, the commander Minks textbox doesn't get to finish what he's saying before it cuts to the cutscene", "When we start the space battle it says SGT Hunker wants you but the direction on the map point to the hangar, make them hover over the elevator button to actually lead to Hunker" and ""Got that lads?" lets get some dynamic voice lines, not all the same please."
+
+- **Minks first.** The first goal in the hub is "Talk to Commander Minks", and he says so himself on the comm. Meeting the rest of the crew is an optional goal, and only once you've asked him for a few minutes.
+- **What a gold tag means.** "New topic" and "wants you" are gone. A clone's tag, the comlink and the crew records now say which story goes on when you talk to him: "Main story: continue", "Side story: new" or "Personal story: new". Somebody you haven't met has no gold on him, only "Name: unknown". It's in the help library too, under Controls.
+- **"Let's begin, Commander."** Minks answers first, and the scene waits until you've read him. Then the deck shivers: a low rumble, the view shakes a little, and the crew looks down at the floor and up at the hull, each in his own time. His lessons on the comm wait too, so none of them is cut in half.
+- **The way to Hunker.** The marker always hung on the hangar's button. Now it hangs on the button that takes you there ("Lift up: cockpit, Main story: Sgt. Hunker"), and the arrow on that button turns gold and runs the way the lift goes. In the hangar, the mess hall, the medbay and the lockers it hangs on the way out. The goal says "Cockpit: talk to Sgt. Hunker".
+- **On the way to the next job** the leader says something else every time: over 300 pieces that fit how the last job went and what the next one is. Sixteen clones have their own: Rook ("Loud's fine. Loud's faster."), Looker, Crowe ("I'd JUST sat down."), Finch, Vale and the others. Nothing comes back until forty others have been said.
+- For other code: `HubAlerts.story_of(id)` and `topic(id)` say what a talk with him is, `CommandRoom.tremor()` shakes the ship (a line "!tremor" in a talk does it), `scripts/battle/go_lines.gd` (GoLines) has the leaders' lines, and `says` in `Operation.JOBS` is a list of endings now.
+- Checked: a new campaign played from the first step in the hub to the scene, both answers; from the war room to Hunker, and the marker from every room; every line for length and doubles; a long soak of the crew walking about.
+
 ## v0.134 (Dec 23): Alarms and menus have their own sounds
 All of them Casper's picks. The last big group: 45 sounds.
 

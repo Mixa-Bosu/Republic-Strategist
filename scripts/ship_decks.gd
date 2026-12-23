@@ -162,12 +162,12 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 	ShipKit.casing(root, null, "Cab", Vector3(0, 0, BACK - 0.03), 0.0, Color("66727f"), Color.WHITE, RoomDressing.ORANGE)
 	var leaves := ShipKit.leaves(root, "Cab", Vector3(0, 0, BACK), door_w, Color("66717f"), RoomDressing.ORANGE, 1)
 	var panel_at := Vector3(-(door_w / 2.0 + 0.45), 1.3, BACK - 0.13)
-	_call_panel(root, panel_at, false)
+	var pips := _call_panel(root, panel_at, false)
 	var car_at := Vector3(0, 0, BACK + 0.1 + 0.95)
 	RoomDressing.lift_car(root, car_at, door_w + 0.3, door_h + 0.2, 1.8)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(0, 0, BACK + 0.4)), Vector3(HALF_W * 2.0, 0, 0.6))
 	info.lift = {"leaves": leaves, "open": 0.0,
-		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub"}],
+		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub", "pips": pips}],
 		"car": root.position + car_at, "step": root.position + Vector3(0, 0, BACK - 1.2), "out_yaw": 0.0}
 	# Light: a cool wash from the roof, the dash's glow, a warm lamp over the seats.
 	ShipKit.ceiling_panel(root, Vector3(0, CANOPY_TOP - 0.02, 1.3), 0.7, 1.4, Color("cfe0ff"), 1.1)
@@ -417,11 +417,11 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	ShipKit.board(root, "Board12", "HANGAR 1", Vector3(lx, door_h + 0.44, HG_BACK - 0.3), 0.0, Color("ffc85a"), 1.55)
 	var leaves := ShipKit.leaves(root, "Cab", Vector3(lx, 0, HG_BACK - 0.06), door_w, Color("6f7986"), RoomDressing.ORANGE, 1)
 	var panel_at := Vector3(lx - (door_w / 2.0 + 0.5), 1.3, HG_BACK - 0.27)
-	_call_panel(root, panel_at, true)
+	var pips := _call_panel(root, panel_at, true)
 	var car_at := Vector3(lx, 0, HG_BACK + 0.15 + 0.95)
 	RoomDressing.lift_car(root, car_at, door_w + 0.3, door_h + 0.2, 1.8)
 	info.lift = {"leaves": leaves, "open": 0.0,
-		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub"}],
+		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub", "pips": pips}],
 		"car": root.position + car_at, "step": root.position + Vector3(lx, 0, HG_BACK - 1.2), "out_yaw": 0.0}
 	# Light: big cool lamps under the gantries, a warm one over the pad, the
 	# blue of the shield.
@@ -690,10 +690,8 @@ static func seat(parent: Node3D, at: Vector3, face: Vector3) -> Node3D:
 
 
 ## The lift's call panel: an arrow of lit pips on its screen, up or down.
-static func _call_panel(root: Node3D, at: Vector3, up: bool) -> void:
-	var panel := ShipKit.control(root, at, 0.0, Color("6d7a8a"), RoomDressing.ORANGE, -1)
-	for k in 3:
-		RoomDressing._box(panel, Vector3(0.04 + 0.035 * (k if not up else 2 - k), 0.022, 0.006), Vector3(0, 0.045 + k * 0.038, -0.073), RoomDressing._emit(Color("3fe07a"), 1.2))
+static func _call_panel(root: Node3D, at: Vector3, up: bool) -> Array:
+	return RoomDressing.lift_arrow(ShipKit.control(root, at, 0.0, Color("6d7a8a"), RoomDressing.ORANGE, -1), up)
 
 
 ## Slide a deck's lift doors: 0 shut, 1 open.

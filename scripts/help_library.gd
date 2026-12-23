@@ -26,7 +26,8 @@ const TOPICS := [
 		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel. 100th: their armour. 38th: also tank support in city assaults. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
-		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu\nAmber tag: needs you",
+		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
+		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
 		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
 		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",
 	]],

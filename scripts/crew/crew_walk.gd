@@ -100,6 +100,8 @@ class Man:
 
 var room: Node3D               # the command room
 var men := {}                  # id -> Man
+var _shook := INF              # seconds since the ship shuddered (startle)
+var _starts := {}              # and what each man makes of it: [when he looks down, for how long, up for how long, to which side]
 var places: Array = []
 var tools := {}                # what there is to work with (CrewTools.stock)
 var on := false
@@ -217,6 +219,9 @@ func roaming() -> bool:
 
 func tick(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	_shook += delta
+	if _shook > 5.0 and not _starts.is_empty():
+		_starts.clear()
 	_find_men()
 	if roaming() != on:
 		on = not on
@@ -1233,6 +1238,9 @@ func _face(m: Man, want: float, delta: float, takes := 1.0) -> float:
 ## way he's going, a moment before he turns there himself.
 func _gaze(m: Man) -> Vector3:
 	var eyes := Vector3(0, 1.62, 0)
+	var start := _startled(m)
+	if start != Vector3.INF:
+		return start
 	if m.held and room.walking:
 		return room._walk.pos + eyes
 	if m.meal != null and m.doing in [STAY, SERVE]:
@@ -1251,6 +1259,32 @@ func _gaze(m: Man) -> Vector3:
 		return m.goal().face * Vector3(1, 0, 1) + Vector3(0, m.rig.position.y + 1.3, 0)
 	var on := CrewPaths.at(m.way, minf(m.gone + 1.9, m.total))
 	return Vector3(on.x, m.rig.position.y + 1.45, on.y)
+
+
+## The ship shudders (CommandRoom.tremor): one after the other the men on
+## their feet look at the deck under them, then up at the hull. Whoever is
+## talking to you looks back at you instead.
+func startle() -> void:
+	_shook = 0.0
+	_starts.clear()
+	for id in men:
+		_starts[id] = [randf_range(0.12, 0.7), randf_range(0.8, 1.3), randf_range(1.0, 1.9), randf_range(-1.6, 1.6)]
+
+
+func _startled(m: Man) -> Vector3:
+	if not _starts.has(m.id) or not (m.held or m.doing in [STAY, SETTLE]):
+		return Vector3.INF
+	var s: Array = _starts[m.id]
+	var t := _shook - (float(s[0]) if not m.held else 0.15)
+	if t < 0.0:
+		return Vector3.INF
+	var ahead := Vector3(sin(m.yaw), 0, cos(m.yaw))
+	var feet := Vector3(m.pos().x, m.rig.position.y, m.pos().y)
+	if t < float(s[1]):
+		return feet + ahead * 0.9
+	if t < float(s[1]) + float(s[2]) and not m.held:
+		return feet + ahead * 2.2 + ahead.cross(Vector3.UP) * float(s[3]) + Vector3(0, 3.4, 0)
+	return Vector3.INF
 
 
 func _walk(m: Man, delta: float) -> void:
