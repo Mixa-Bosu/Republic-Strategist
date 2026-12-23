@@ -37,6 +37,7 @@ var solid: Solid = null       # what a body or a bolt can't go through
 var _rects: Array = []           # the droid buildings' tiles, the main one first (v0.44: barricades around them)
 var _plated := NAN               # how high the plated ground of a mission's field lies (FieldMap.plates)
 var _decks: Array = []           # raised platforms in metres (_plan_decks)
+var _floors := {}               # a town's: {tile: how high its street, pavement, deck or water lies} (CityView)
 var lights: FieldLights          # lamps and flares on a night fight (v0.105), or null
 var eyes: SightView              # what your men see and don't (v0.97), or null: everything shows
 var goals: MissionView           # what the mission put on the field (v0.70), or null
@@ -110,6 +111,7 @@ func _ready() -> void:
 # ================================================================ building
 
 func _clear() -> void:
+	_floors = {}
 	# Effects still running from the last battle would reach for nodes
 	# that are about to go.
 	for t in _tweens:
@@ -198,6 +200,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_noise.set_meta("indoor", true)
 	elif MapLand.paved(_world):
 		_noise.set_meta("hills", 0.0)     # a city square, a platform over the sea
+	_floors = {}
 	_rects = compound.get("rects", [compound.get("rect", Rect2i())]) if not compound.is_empty() else []
 	var mission: Mission = rules.mission if rules != null else null
 	if mission != null and not (mission.map.mounds as Array).is_empty():
@@ -205,6 +208,12 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	_decks = []
 	_plated = NAN
 	_berth = MissionView.berth(mission)
+	var town := CityView.town(mission) if not indoor else ""
+	if town != "":
+		# (v0.118) Streets all round, level from one end to the other.
+		CityView.level(mission, _noise, cols, rows)
+		_floors = CityView.floors(mission)
+		_plated = 0.0
 	if mission != null:
 		for r in mission.map.get("plates", []):
 			_level_rect(r)
@@ -224,11 +233,11 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				n += 1
 		if n > 0:
 			_lz = DropOff.zone(cols, rows, CELL, sum / n)
-	_outpost = [] if indoor else _plan_outpost(rng)
+	_outpost = [] if indoor or town != "" else _plan_outpost(rng)
 	field = FieldProps.new(_world, rng, _tint()) if not indoor and FieldProps.has(_world) else null
-	if field != null:
+	if field != null and town == "":
 		_plan_sets(rng)
-	if not indoor:
+	if not indoor and town == "":
 		_level_compound()
 		_level_lz()
 		if mission != null:
@@ -238,7 +247,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 
 	_scenery = Node3D.new()
 	add_child(_scenery)
-	var ground := Terrain.build_ground(_noise, _flat, b, _world)
+	var ground := Terrain.build_ground(_noise, _flat, b, _world, CityView.ground(_world) if town != "" else {})
 	ground.set_meta("ground", true)
 	_scenery.add_child(ground)
 	scars = null
@@ -280,6 +289,9 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 				prop_at[c] = true
 		for c in FieldMap._cells(mission.map.get("landmark", Rect2i())):
 			prop_at[c] = true
+		for t in mission.map.get("tanks", []) + [mission.map.get("armour", {})]:
+			for c in FieldMap._cells((t as Dictionary).get("rect", Rect2i())):
+				prop_at[c] = true
 	if rules != null and rules.air.night() and not indoor:
 		lights = FieldLights.new()
 		add_child(lights)
@@ -633,8 +645,8 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 	var land := MapLand.has(_world)
 	if land:
 		MapLand.build(_scenery, _world, _noise, _flat, Vector2(cols, rows) * CELL * 0.5, rng,
-			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room), _sun.rotation_degrees.y)
-		if MapLand.paved(_world):
+			func(p: Vector3, room: float) -> bool: return not _on_pad(p, room) and not DropOff.keep_clear(_lz, p, room) and (_floors.is_empty() or maxf(absf(p.x), absf(p.z)) > CityView.FAR + room), _sun.rotation_degrees.y, not _floors.is_empty())
+		if MapLand.paved(_world) or not _floors.is_empty():
 			return
 	for i in 70:
 		var ang := rng.randf() * TAU
@@ -679,7 +691,7 @@ func _build_scenery(b: Dictionary, rock_col: Color, rng: RandomNumberGenerator) 
 ## rock fields around the edges, plants for the world, pebbles and the odd
 ## succulent between the cells.
 func _dress_field(grid: Array, rng: RandomNumberGenerator) -> void:
-	if not EnvProps.has(EnvProps.ROCKS.outcrop_a) or _dress.get("cover", "") != "rock":
+	if not EnvProps.has(EnvProps.ROCKS.outcrop_a) or _dress.get("cover", "") != "rock" or not _floors.is_empty():
 		return
 	var inner := Vector2(cols * CELL * 0.55, rows * CELL * 0.55)
 	# Outcrops and big rock fields, low and flat: they read as the land itself.
@@ -817,7 +829,7 @@ func _lay_cover(rng: RandomNumberGenerator, grid: Array, built: Dictionary) -> v
 				continue
 			if t == 2 and _keep_tall(rng):
 				continue
-			var brought: bool = inside or decks.has(c) or _near_compound(c) or rng.randf() > float(field.row.wild)
+			var brought: bool = inside or not _floors.is_empty() or decks.has(c) or _near_compound(c) or rng.randf() > float(field.row.wild)
 			var with := [Vector2i.RIGHT, Vector2i.DOWN]
 			if rng.randf() < 0.5:
 				with.reverse()
@@ -882,7 +894,7 @@ func _make_cover(rng: RandomNumberGenerator, c := Vector2i(-99, -99)) -> Node3D:
 		var cafe := _cafe(rng)
 		if cafe != null:
 			return cafe
-	if _dress.get("cover", "") == "kit":
+	if _dress.get("cover", "") == "kit" or not _floors.is_empty():
 		return _kit_cover(rng)
 	var r := _rock(rng, ["boulder_a", "boulder_b", "rock_c"], rng.randf_range(0.95, 1.15))
 	if r != null:
@@ -926,7 +938,7 @@ func _tall(b: Dictionary, rng: RandomNumberGenerator, h: float, c := Vector2i(-9
 		EnvProps.fit_width(tank, rng.randf_range(1.4, 1.55))
 		tank.rotation.y = rng.randf() * TAU
 		return tank
-	if _dress.get("cover", "") == "kit":
+	if _dress.get("cover", "") == "kit" or not _floors.is_empty():
 		if rng.randf() < 0.5:
 			var col := EnvProps.kit("Column_Pipes")
 			if col != null:
@@ -1472,6 +1484,8 @@ func _add_unit(u: Dictionary) -> void:
 		rig = MissionView.RelayRig.new()
 	elif u.t.get("projector", false):
 		rig = MissionView.ProjectorRig.new()
+	elif u.t.get("tank", false):
+		rig = CityView.TankRig.create(u.side == Game.REPUBLIC, rules.mission.tank_spot(u))
 	elif u.t.get("turret", false):
 		rig = TurretRig.new()
 	else:
@@ -1506,7 +1520,22 @@ func _add_unit(u: Dictionary) -> void:
 		f.setup(self, u, _units[u.t.uid])
 	elif rig is MissionView.ProjectorRig and solid != null:
 		solid.add(rig)
+	elif rig is CityView.TankRig:
+		# (The node keeps still: the hull and the turret turn on their own.)
+		node.rotation.y = 0.0
+		ring.position += (rig as CityView.TankRig).off
+		ring.mesh = _tank_ring()
+		if solid != null:
+			solid.add(rig)
 	update_unit(u, false)
+
+
+## Round a tank it goes along the ground beside its hull.
+static func _tank_ring() -> TorusMesh:
+	var t := TorusMesh.new()
+	t.inner_radius = 3.25
+	t.outer_radius = 3.36
+	return t
 
 
 ## The ring at a unit's feet, as on the panes: hologram blue is yours, red is
@@ -1520,6 +1549,14 @@ static func _ring_of(side: String) -> Color:
 func ground_height(x: float, z: float) -> float:
 	if _noise == null:
 		return 0.0
+	if not _floors.is_empty():
+		var c := Vector2i(floori(x / CELL + cols * 0.5), floori(z / CELL + rows * 0.5))
+		if _floors.has(c):
+			return float(_floors[c])
+		# (The streets and their pavements run on beyond the field.)
+		var edge := c.clamp(Vector2i.ZERO, Vector2i(cols - 1, rows - 1))
+		if edge != c and (edge.x != c.x) != (edge.y != c.y) and float(_floors.get(edge, -1.0)) > 0.0:
+			return float(_floors[edge])
 	for d in _decks:
 		if (d.all as Rect2).has_point(Vector2(x, z)):
 			if (d.top as Rect2).has_point(Vector2(x, z)):
@@ -1572,7 +1609,7 @@ func unit_screen_pos(u: Dictionary) -> Vector2:
 	if aim.picking():
 		return camera.unproject_position(v.node.global_position + Vector3(0, UNIT_HEIGHT + 0.62, 0))
 	var f := fighter(u)
-	var tall := UNIT_HEIGHT * (f.tall() if f != null else (MissionView.ProjectorRig.TALL if v.rig is MissionView.ProjectorRig else 1.0))
+	var tall := UNIT_HEIGHT * (f.tall() if f != null else (MissionView.ProjectorRig.TALL if v.rig is MissionView.ProjectorRig else (CityView.TankRig.TALL if v.rig is CityView.TankRig else 1.0)))
 	tall = lerpf(float(v.get("tag_h", tall)), tall, 0.15)
 	v["tag_h"] = tall
 	return camera.unproject_position(v.node.global_position + Vector3(0, tall + 0.18, 0)) - Vector2(0, 11)
@@ -1766,6 +1803,8 @@ func face(u: Dictionary, target_cell: Vector2i) -> void:
 	var f := fighter(u)
 	if f != null:
 		f.face(atan2(dir.x, dir.z))
+	elif v.rig is CityView.TankRig:
+		(v.rig as CityView.TankRig).aim_at(cell_pos(target_cell))
 	else:
 		v.node.rotation.y = atan2(dir.x, dir.z)
 
@@ -1953,6 +1992,10 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 	elif v.rig is TrooperRig and (v.rig as TrooperRig).sidearm:
 		out.n = 2
 		out.gap = 0.17
+	elif v.rig is CityView.TankRig:
+		out.n = 2
+		out.gap = 0.24
+		out.lead = 0.6
 	elif v.rig is TurretRig:
 		out.n = 4
 		out.gap = 0.09
@@ -2030,6 +2073,11 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 					after(from.distance_to(to) / BattleFx.SPEED, func():
 						if is_instance_valid(bubble):
 							bubble.shield_hit(to))
+				elif tv.rig is CityView.TankRig and solid != null:
+					# (Its middle is two metres inside it: the bolt bursts on the hull.)
+					var skin := solid.between(from, to)
+					if not skin.is_empty() and (tv.rig as CityView.TankRig).box().grow(0.8).has_point(skin.position):
+						to = skin.position
 			else:
 				var miss := _miss_place(u, target, from)
 				to = miss[0]
@@ -2053,6 +2101,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 								ball.shield_hit(p))
 			var way := (to - from).normalized()
 			var big := 1.35 if String(u.get("weapon", "")) == "sniper" or v.rig is TurretRig else 1.0
+			if v.rig is CityView.TankRig:
+				big = 2.6
 			fx.muzzle(from, way, bolt_col, big)
 			fx.bolt(from, to, bolt_col, ends, big))
 		if i < plan.n - 1:
@@ -2575,6 +2625,9 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	if v.rig is MissionView.ProjectorRig:
 		goals.drop_shield(v)
 		return
+	if v.rig is CityView.TankRig:
+		goals.city.tank_dies(u)
+		return
 	if v.rig is TurretRig:
 		# A turret goes dark and slumps where it stands.
 		(v.rig as TurretRig).set_eye(Color("1a1a1a"))
@@ -2594,7 +2647,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		var things := []
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
 			var n: Vector2i = u.cell + d
-			if rules != null and rules.cover_at(n) > 0:
+			if rules != null and rules.cover_at(n) > 0 and float(_floors.get(n, 0.0)) > -1.0:
 				var top := cover_top(n)
 				things.append([cell_pos(n) + Vector3(0, top * 0.5, 0), Vector3(1.15, top, 1.15)])
 		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height, things)
@@ -3305,7 +3358,10 @@ func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
 		if v.has("fighter"):
 			(v.fighter as Fighter).watch(dir if on else null)
 		elif on:
-			v.node.rotation.y = atan2(cos(dir), sin(dir))
+			if v.rig is CityView.TankRig:
+				(v.rig as CityView.TankRig).aim_at((v.node as Node3D).global_position + Vector3(cos(dir), 0, sin(dir)) * 10.0)
+			else:
+				v.node.rotation.y = atan2(cos(dir), sin(dir))
 			v.rig.state = TrooperRig.AIM
 		elif (u.get("ow", {}) as Dictionary).is_empty():
 			v.rig.state = TrooperRig.IDLE)

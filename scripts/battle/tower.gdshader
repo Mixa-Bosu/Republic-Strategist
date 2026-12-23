@@ -8,6 +8,7 @@ uniform vec3 lit = vec3(1.0, 0.70, 0.36);
 uniform vec3 lit2 = vec3(0.55, 0.8, 1.0);
 uniform float lights = 0.34;             // the share of windows with a light on
 uniform float light_n = 2.4;
+uniform float gone = 0.0;               // 0..1: out of the way of the camera (CityView)
 
 varying vec3 v_pos;                      // metres, from the tower's foot
 varying float v_side;
@@ -28,6 +29,11 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + v_seed * 31.0
 float span(float x, float a, float b, float w) { return clamp((x - a) / w + 0.5, 0.0, 1.0) * clamp((b - x) / w + 0.5, 0.0, 1.0); }
 
 void fragment() {
+	if (gone > 0.0) {
+		ivec2 q = ivec2(FRAGCOORD.xy) % 4;
+		int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+		if ((float(m[q.y * 4 + q.x]) + 0.5) / 16.0 < gone) discard;
+	}
 	float floor_h = 0.95 + 0.4 * v_seed;
 	float bay = 0.5 + 0.55 * fract(v_seed * 7.0);
 	vec2 g = vec2(v_side / bay + 200.0, v_pos.y / floor_h);

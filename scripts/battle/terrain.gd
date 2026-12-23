@@ -133,9 +133,10 @@ static func path_z(noise: FastNoiseLite, x: float, flat: Vector2) -> float:
 	return flat.y * (0.34 * sin(x * 0.055 + s) + 0.13 * sin(x * 0.142 + s * 2.3)) + flat.y * 0.12 * sin(s * 5.1)
 
 
-## key: the biome (BIOMES), which picks the ground textures (GROUND).
-static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key := "") -> MeshInstance3D:
-	var g := ground_spec(key) if not noise.has_meta("indoor") else {}
+## key: the biome (BIOMES), which picks the ground textures (GROUND); spec: a
+## row of its own instead (the streets of a town, CityView).
+static func build_ground(noise: FastNoiseLite, flat: Vector2, b: Dictionary, key := "", spec := {}) -> MeshInstance3D:
+	var g: Dictionary = {} if noise.has_meta("indoor") else (spec if not spec.is_empty() else ground_spec(key))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := SIZE / RES

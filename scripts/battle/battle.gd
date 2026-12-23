@@ -689,28 +689,28 @@ func _reckons_with(side: String, u: Dictionary) -> bool:
 ## A salvo from orbit lands on the 3x3 around c. It doesn't care whose side
 ## anyone is on, and it flattens crates (walls stand). Returns how long the
 ## show takes.
-func _strike(c: Vector2i, by: String) -> float:
+## gun: the tank that fired it, if it isn't from orbit.
+func _strike(c: Vector2i, by: String, gun := {}) -> float:
 	var cells := strike_cells(c)
 	var hits := []
 	var down := {Game.REPUBLIC: 0, Game.CIS: 0}
 	var hurt := {Game.REPUBLIC: 0, Game.CIS: 0}
 	for t in cells:
-		if grid[t.x][t.y] == CRATE:
+		if grid[t.x][t.y] == CRATE and not _fixed.has(t) and not props.any(func(p): return p.cell == t):
 			grid[t.x][t.y] = FLOOR
 			if animate and view:
 				view.clear_cover(t)
-		var u := unit_at(t)
-		if u.is_empty():
-			continue
+	for e in in_blast(cells, c):
+		var u: Dictionary = e[0]
 		if sight != null:
 			sight.give_away(u)
-		var dmg := perks.hurt(u, STRIKE_CENTRE if t == c else STRIKE_EDGE, true)
+		var dmg := perks.hurt(u, STRIKE_CENTRE if e[1] else STRIKE_EDGE, true)
 		hurt[u.side] += 1
 		if u.hp <= 0:
 			down[u.side] += 1
 		hits.append({"u": u, "dmg": dmg, "killed": u.hp <= 0})
 	var ours: bool = by == Game.REPUBLIC
-	var text := "Fire support" if ours else "Enemy strike"
+	var text := "Fire support" if ours else ("Enemy strike" if gun.is_empty() else "Tank shell")
 	if hits.is_empty():
 		text += ": no hits."
 	else:
@@ -723,7 +723,7 @@ func _strike(c: Vector2i, by: String) -> float:
 	_log_msg(text)
 	if not animate or view == null:
 		return 0.0
-	return view.strike(c, cells, hits, ours)
+	return view.strike(c, cells, hits, ours) if gun.is_empty() else view.goals.tank_fires(gun, c, cells, hits)
 
 
 ## A relief fleet engaged yours overhead while this fight was already on:
@@ -858,8 +858,14 @@ func _make_field() -> void:
 	for g in m.guns:
 		for c in FieldMap._cells(g):
 			_fixed[c] = true
-	for g in m.gens + [m.core]:
+	var own: Array = m.gens + [m.core] + m.tanks.map(func(t): return t.rect)
+	if not m.armour.is_empty():
+		own.append(m.armour.rect)
+	for g in own:
 		for c in FieldMap._cells(g):
+			_fixed[c] = true
+	for c in FieldMap._cells(m.canal):
+		if grid[c.x][c.y] == FieldMap.GAP:
 			_fixed[c] = true
 	if m.relay.x >= 0:
 		_fixed[m.relay] = true
@@ -919,7 +925,7 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 			for k in posts.size():
 				g = (i + k) % posts.size()
 				for c in posts[g]:
-					if walkable(c) and not _in_vault(c):
+					if walkable(c) and not _in_vault(c) and not mission.map.get("tanks", []).any(func(t): return (t.rect as Rect2i).has_point(c)):
 						at = c
 						break
 				if at.x >= 0:
@@ -1017,6 +1023,7 @@ func _open_ways() -> void:
 const COMPOUND_ODDS := 0.75     # a ground battle with a droid compound on the field
 const CAPTIVE_ODDS := 0.4       # a vault holds a captured clone (else a locker of loot)
 const TURRET_ODDS := 0.5        # a compound has a droid gun turret
+const TURRET_AWAY := 7          # ... this many tiles from where you land
 const OUTPOST_CORE := Vector2i(12, 1)
 
 
@@ -1049,7 +1056,7 @@ func _build_compound(c: Dictionary, vault: String) -> void:
 		# Keep the way in clear: no crate right outside a door.
 		for k in DIRS4:
 			var o: Vector2i = d.cell + k
-			if in_bounds(o) and not c.cells.has(o) and grid[o.x][o.y] != FLOOR:
+			if in_bounds(o) and not c.cells.has(o) and grid[o.x][o.y] != FLOOR and not _fixed.has(o):
 				grid[o.x][o.y] = FLOOR
 	for i in doors.size():
 		_doors[doors[i].cell] = i
@@ -1096,11 +1103,19 @@ func _place_turrets() -> void:
 	if compound.is_empty() or randf() >= odds or tutorial or air.blackout or (mission != null and mission.info.get("quiet", false)):
 		return
 	var spots := []
-	var r: Rect2i = compound.rect
-	for x in range(maxi(r.position.x - 1, 3), mini(r.end.x + 1, cols - 2)):
+	var start: Array = mission.map.get("start", []) if mission != null else []
+	var xs := {}
+	# (In a town the first building is right where you land: any of them does.)
+	for r in (compound.rects if mission != null and mission.info.has("city") else [compound.rect]):
+		for x in range(maxi(r.position.x - 1, 3), mini(r.end.x + 1, cols - 2)):
+			xs[x] = true
+	for x in xs:
 		for y in rows:
 			var c := Vector2i(x, y)
 			if not walkable(c) or compound.cells.has(c) or _doors.has(c):
+				continue
+			# (Nor right on top of your men as they land.)
+			if start.any(func(s): return _cheb(s, c) < TURRET_AWAY):
 				continue
 			# Beside a door's way in is no good; beside cover is.
 			var near_door := false
@@ -1221,6 +1236,24 @@ func unit_at(c: Vector2i) -> Dictionary:
 		if u.cell == c and u.hp > 0:
 			return u
 	return {}
+
+
+## Who a blast over these tiles reaches: [unit, is the middle of it on him],
+## each of them once. A tank is hit wherever its hull is.
+func in_blast(cells: Array, middle: Vector2i) -> Array:
+	var out := []
+	for t in cells:
+		var u := unit_at(t)
+		if u.is_empty():
+			u = unit_at(_hull(t))
+		if u.is_empty():
+			continue
+		var k := out.find_custom(func(e): return is_same(e[0], u))
+		if k < 0:
+			out.append([u, t == middle])
+		elif t == middle:
+			out[k][1] = true
+	return out
 
 
 func alive(side: String) -> Array:
@@ -2220,7 +2253,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _stabilise(u, opt.who)
 		"drag":
 			t += _drag(u, opt.who, opt.to)
-		"plant", "breach", "cut", "blow", "off", "wreck", "charge":
+		"plant", "breach", "cut", "blow", "off", "wreck", "charge", "disarm", "sticky":
 			t += mission.use(u, opt)
 		"lamp_off", "lamp_shot":
 			t += air.use(u, opt)
@@ -2267,7 +2300,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			props[opt.i].used = true
 			counted = true
 			for d in alive(Game.CIS):
-				d.shown = round_no + 1
+				d.shown = maxi(int(d.get("shown", -1)), round_no + 1)
 			_log_msg("[color=#7dff9a]%s hacked the cameras. All droids visible until the end of your next turn.[/color]" % who)
 		"jam":
 			props[opt.i].used = true
@@ -2465,11 +2498,9 @@ func _strafe(u: Dictionary, cells: Array, dmg: int) -> float:
 			grid[x.x][x.y] = FLOOR
 			if animate and view:
 				view.clear_cover(x)
-		var v := unit_at(x)
-		if v.is_empty():
-			continue
-		hits.append(perks._hit(u, v, dmg, false))
-		heard(u, x)
+	for e in in_blast(cells.filter(func(x): return mission == null or not mission.under(x)), Vector2i(-1, -1)):
+		hits.append(perks._hit(u, e[0], dmg, false))
+		heard(u, e[0].cell)
 	_log_msg("[color=#6fd0ff]%s: LAAT strike. \"Cleared hot!\"[/color] Droids hit: %d" % [u.t.name, hits.size()])
 	if not animate or view == null:
 		return 0.0
@@ -2560,7 +2591,7 @@ func _ai_once(u: Dictionary) -> float:
 		# nearest foe, round the buildings either way.
 		if goals.is_empty():
 			for f in foes:
-				goals.append(f.cell)
+				goals.append_array(mission._round(f.rect) if f.has("rect") else [f.cell])
 		field = _walk_field(goals)
 	# Move to the reachable tile that gives the best shot, with cover, closer in.
 	var options := reachable(u, int(u.move))
@@ -2753,6 +2784,12 @@ func _enemy_turn() -> void:
 		await get_tree().create_timer(bt + 0.3).timeout
 		if not visible or _check_end():
 			return
+	if mission != null and not mission.shells.is_empty():
+		var st := mission.shells_land()
+		_refresh_ui()
+		await get_tree().create_timer(st + 0.3).timeout
+		if not visible or _check_end():
+			return
 	_turn_start(Game.CIS)
 	_droid_orders()
 	if sight != null:
@@ -2902,6 +2939,10 @@ func auto_resolve() -> void:
 		if _decided():
 			break
 		for side in [Game.REPUBLIC, Game.CIS]:
+			if side == Game.CIS and mission != null and not mission.shells.is_empty():
+				mission.shells_land()
+				if _decided():
+					break
 			_turn_start(side)
 			if side == Game.CIS and not deck.is_empty():
 				await _leader_turn()
@@ -3885,6 +3926,8 @@ func _gui_input(event: InputEvent) -> void:
 				hover_cell = c
 				_refresh_ui()
 				return
+		if mode in ["move", "shoot"]:
+			c = _hull(c, true)
 		if c != hover_cell:
 			hover_cell = c
 			_refresh_ui()
@@ -3899,10 +3942,24 @@ func _gui_input(event: InputEvent) -> void:
 			_click(view.screen_to_cell(event.position))
 
 
+## A tank fills a dozen tiles, and any of them is the tank to the mouse: the
+## tile it counts as standing on. core: the same for the shield projector.
+func _hull(c: Vector2i, core := false) -> Vector2i:
+	if mission != null:
+		if core and not mission.core.is_empty() and int(mission.core.hp) > 0 and (mission.map.core as Rect2i).has_point(c):
+			return mission.core.cell
+		for t in mission.tanks + ([mission.armour] if not mission.armour.is_empty() else []):
+			if int(t.hp) > 0 and (t.rect as Rect2i).has_point(c):
+				return t.cell
+	return c
+
+
 func _click(c: Vector2i) -> void:
 	if busy or not player_turn or not in_bounds(c):
 		return
 	var u := unit_at(c)
+	if u.is_empty():
+		u = unit_at(_hull(c, true))
 	match mode:
 		"strike":
 			_call_strike(c)
@@ -4282,7 +4339,7 @@ func _aim_sync() -> void:
 	if not animate:
 		return
 	if mode == "shoot" and player_turn and not busy and not selected.is_empty() and not target.is_empty() \
-			and int(target.hp) > 0 and int(selected.hp) > 0 and not selected.get("turret", false):
+			and int(target.hp) > 0 and int(selected.hp) > 0 and (not selected.get("turret", false) or selected.get("tank", false)):
 		view.aim.aim(selected, target, grid)
 	else:
 		view.aim.release()
@@ -4306,6 +4363,9 @@ func _overlay(can_act: bool) -> Dictionary:
 			o.cones.append(cd)
 	if incoming.x >= 0:
 		o.danger = strike_cells(incoming)
+	if mission != null:
+		for sh in mission.incoming():
+			o.danger = o.danger + strike_cells(sh.cell)
 	if not active:
 		return o
 	match mode:

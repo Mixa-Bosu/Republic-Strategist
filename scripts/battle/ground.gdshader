@@ -59,7 +59,8 @@ uniform float macro = 0.45;
 uniform sampler2D scars : filter_linear, repeat_disable, hint_default_black;
 uniform float scars_wide = 0.0;          // metres it covers; 0 = none
 uniform vec3 earth = vec3(0.42, 0.34, 0.27);   // what a shell throws up
-// Paving (v0.62): 1 = Coruscant's square, 2 = Kamino's landing platform.
+// Paving (v0.62): 1 = Coruscant's square, 2 = Kamino's landing platform,
+// 3 = a town's (v0.118): slabs without paint, and only where they show.
 uniform int paving = 0;
 // Glowing cracks in black rock (v0.62, Mustafar): how much, and where the
 // field ends (they only open outside it).
@@ -193,7 +194,7 @@ void fragment() {
 			mark *= step(q.x, 27.63) * step(q.y, 22.46);
 			float inlay = max(line(r - 12.0, 0.5, px), line(r - 7.4, 0.2, px));
 			alb *= 1.0 + 0.32 * inlay;
-		} else {
+		} else if (paving == 2) {
 			mark = max(line(r - 14.0, 0.32, px), line(r - 13.3, 0.12, px));
 			float a = atan(p.y, p.x);
 			mark = max(mark, line(r - 17.0, 1.2, px) * step(0.5, fract(a * 24.0 / 6.2831853)));

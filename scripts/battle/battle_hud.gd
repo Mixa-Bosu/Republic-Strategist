@@ -736,8 +736,10 @@ func _reach_icon(opts: Array) -> String:
 			pic = "crate"
 		elif o.act in ["console", "helm"]:
 			pic = "terminal"
-		elif o.act in ["plant", "breach"]:
+		elif o.act in ["plant", "breach", "charge"]:
 			pic = "charge"
+		elif o.act == "sticky":
+			pic = "sticky"
 		if out != "" and out != pic:
 			return "interact"
 		out = pic
@@ -762,7 +764,7 @@ func _weapon(u: Dictionary, wpn: String) -> String:
 	if wpn != "":
 		return String(Abilities.info(wpn).name)
 	if u.get("turret", false):
-		return "Gun turret"
+		return "Tank cannons" if u.get("tank", false) else "Gun turret"
 	return {"sniper": "Sniper rifle", "pistol": "Pistol"}.get(String(u.get("weapon", "rifle")), "DC-15S")
 
 
@@ -833,7 +835,7 @@ func _pane_shot(u: Dictionary, t: Dictionary, wpn: String, key: String) -> void:
 	for p in info.aim:
 		var n := int(p[1])
 		if String(p[0]) == "Aim":
-			rows.append(["Aim" if not u.get("turret", false) else "Aim", str(n), UITheme.TEXT])
+			rows.append(["Aim", str(n), UITheme.TEXT])
 		else:
 			rows.append([String(p[0]), _signed(n), GOOD if n > 0 else (BAD if n < 0 else UITheme.MUTED)])
 	if DroidKinds.shielded(t) and info.ok:

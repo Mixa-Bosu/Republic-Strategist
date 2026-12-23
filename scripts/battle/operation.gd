@@ -40,6 +40,9 @@ extends RefCounted
 ##   word      what is waiting for the next team
 ##   known     the droids know they're coming, and why (Mission.known)
 ##   rush      more droids on the way in from the first round
+##   tank      one of their tanks is there too
+##   tank_over one of our own drives over to the jobs that are left (live.armour,
+##             until it is knocked out)
 ##   head      the round their commander comes out, escort: how many with him
 ##   heard     what this team's leader says over the comm to the next one
 ##   says      ... and what the next leader says to his men
@@ -60,6 +63,10 @@ const OPS := {
 		"panel": "Siege gun: 1 to 3 detachments",
 		"help": "Mission: Siege gun\nJobs: Shield assault, Gun demolition, Counterattack\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
 		"won": "Siege gun destroyed", "failed": "Siege gun still standing", "aborted": "Siege gun mission aborted"},
+	"city": {"title": "City assault", "icon": "city", "main": "post", "jobs": ["bridge", "streets", "post"], "armour": true,
+		"panel": "Occupied city: 1 to 3 detachments",
+		"help": "Mission: City assault\nJobs: Bridge capture, Street fight, Command post\nSupport: 1 tank, if the bridge stands\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"won": "City captured", "failed": "City assault failed", "aborted": "City assault aborted"},
 }
 
 const JOBS := {
@@ -149,12 +156,40 @@ const JOBS := {
 			"clean": {"title": "Counterattack beaten"},
 			"messy": {"title": "Counterattack beaten", "state": "Barely held"},
 			"lost": {"title": "Gun site lost"}}},
+
+	"bridge": {"kind": "bridge", "name": "Bridge capture", "icon": "bridge", "foes": 7, "quiet": true,
+		"facts": [["Objective", "Disarm 3 charges"], ["Best class", "Ordnance (2x speed)"], ["If saved", "Tank support"]], "best": "ordnance",
+		"then": {
+			"clean": {"title": "Bridge secured", "tank_over": true, "word": "{support}Streets: unaware",
+				"heard": "Bridge is ours, not a scratch on it. Armour's rolling over now.", "says": "Got that, lads? We've got a tank."},
+			"messy": {"title": "Bridge secured, alarm raised", "state": "Alarm raised", "tank_over": true, "known": "bridge captured", "word": "{support}Streets: alerted",
+				"heard": "We've got the bridge, but the whole city heard it. Armour's on its way.", "says": "Got that, lads? Stay close to that tank."},
+			"lost": {"title": "Bridge destroyed", "known": "bridge destroyed", "rush": 2, "word": "{support}Streets: alerted. Reinforcements: 2, round 1",
+				"heard": "They blew the bridge! No armour, you're on your own in there.", "says": "Got that, lads? It's on us now."}}},
+	"streets": {"kind": "streets", "name": "Street fight", "icon": "tank", "foes": 6,
+		"facts": [["Objective", "Destroy 2 tanks"], ["Tank shells", "Marked 1 turn ahead"], ["Best class", "Ordnance (+4 charge damage)"]], "best": "ordnance",
+		"again": "That was Command. Two tanks in the streets, and we're closest.",
+		"then": {
+			"clean": {"title": "Streets clear", "word": "{support}Command post: unaware",
+				"heard": "Both tanks are burning. Street's yours, right up to the command post.", "says": "Got that, lads? Let's finish it."},
+			"messy": {"title": "Streets clear", "state": "Cleared late", "known": "street fight", "rush": 1, "word": "{support}Command post: alerted. Reinforcements: 1, round 1",
+				"heard": "Tanks are down. Took us a while, so they'll be dug in.", "says": "Got that, lads? Weapons up."},
+			"lost": {"title": "Streets lost", "known": "street fight", "rush": 2, "tank": true, "word": "{support}Command post: alerted, 1 tank. Reinforcements: 2, round 1",
+				"heard": "We couldn't stop them! There's a tank heading for the square!", "says": "Got that, lads? Eyes on that tank."}}},
+	"post": {"kind": "post", "name": "Command post", "icon": "flag", "foes": 9,
+		"facts": [["Objective", "Hold command post 3 rounds"], ["Hold", "More clones than droids in the zone"], ["Priority", "Required for victory"]], "best": "",
+		"again": "That was Command. The command post is ours to take. Check your weapons.",
+		"then": {
+			"clean": {"title": "Command post captured"},
+			"messy": {"title": "Command post captured", "state": "Heavy losses"},
+			"lost": {"title": "Command post lost"}}},
 }
 
 const ODDS := {"loose": 0.25, "medium": 0.5, "heavy": 1.0}     # how often a world is one of these
 const CHIEFS := ["TK-88", "TX-41", "TA-17", "TV-09", "TR-35", "TS-62", "TB-54", "TH-21"]
 const FULL := 8                # men in a detachment before the ones who are freed go to the reserves
 const BOUNTY := 150            # for a commander who isn't one of the Separatist generals
+const FEWER := 4               # droids less for a team that has lost as many men, and how many there are at least
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere
 const CALM := 40               # turns nobody counterattacks a world after a counterattack is beaten
 const TALLY := {"clean": "check", "messy": "check", "lost": "x", "skip": "x"}
@@ -299,7 +334,7 @@ static func suggest(kind: String, all: Array) -> Dictionary:
 	# A specialist first, as long as somebody else can take the main job.
 	for id in op.jobs:
 		var good: Array = left.filter(func(e): return good_at(e, id))
-		if id != op.main and not good.is_empty() and left.size() > 1 and room > 1:
+		if id != op.main and not good.is_empty() and left.size() > 1 and plan.size() < room - 1:
 			plan[id] = good[-1]
 			left.erase(good[-1])
 	if not left.is_empty():
@@ -337,7 +372,7 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	var test := bool(how.get("test", false))
 	live = {"pid": pid, "kind": kind, "test": test, "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
 		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
-		"teams": sent(plan), "out": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
+		"armour": false, "teams": sent(plan), "out": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
 	var who := crew(kind, plan)
 	for id in op.jobs:
 		live.jobs.append({"id": id, "foes": [], "went": ""})
@@ -407,6 +442,7 @@ static func _call_droids() -> void:
 	var many := _shares(on.map(func(j): return [j.id, j.men.size()]), real.size(), hard)
 	for j in on:
 		j.want = many[j.id]
+		j.crewed = j.men.size()
 	while not real.is_empty():
 		var short: Dictionary = on[0]
 		for j in on:
@@ -521,6 +557,10 @@ static func next() -> Dictionary:
 			edge.known = live.known
 	if not live.chief.is_empty():
 		edge.chief = live.chief.t
+	# (A team that has lost men on the way here isn't up against as many.)
+	var fewer := clampi(int(j.crewed) - j.men.size(), 0, FEWER)
+	j.foes = j.foes.slice(0, maxi(mini(j.foes.size(), FEWER), j.foes.size() - fewer))
+	edge.armour = live.armour
 	# (No guns from orbit where they would be heard, or can't get through.)
 	live.hush = bool(d.get("quiet", false)) or bool(edge.get("dome", false))
 	edge.held = live.held
@@ -583,6 +623,8 @@ static func job_done(b, winner: String) -> void:
 		var dead: Array = b.mission.free.filter(func(u): return int(u.hp) <= 0).map(func(u): return u.t)
 		_free_men(j.id, out, winner == REP, dead)
 		b.report.freed = []
+	if b.mission != null and not b.mission.armour.is_empty() and int(b.mission.armour.hp) <= 0:
+		live.armour = false
 	_settle(j, ("clean" if b.mission.clean(winner) else "messy") if winner == REP else "lost", up, fell, b.report)
 	if live.off:
 		call_off()              # (the gunships had to pull them all out)
@@ -593,6 +635,8 @@ static func job_done(b, winner: String) -> void:
 static func _settle(j: Dictionary, went: String, up: Array, fell: Array, report: Dictionary) -> void:
 	j.went = went
 	j.report = report
+	if JOBS[j.id].then.get(went, {}).get("tank_over", false):
+		live.armour = true
 	live.foes += int(report.get("foes", 0))
 	if not live.test:
 		# (The ones who weren't on this job haven't come to any harm.)
@@ -657,7 +701,7 @@ static func _prisoners(pid: String, n: int, test: bool) -> Array:
 
 ## The numbers in a card's words.
 static func _say(words: String) -> String:
-	return words.format({"n": live.free.size(), "of": live.held.size()})
+	return words.format({"n": live.free.size(), "of": live.held.size(), "support": "Support: %s. " % ("1 tank" if live.armour else "none")})
 
 
 ## You call it off between two jobs: whoever hasn't gone yet stays aboard.
@@ -691,6 +735,10 @@ static func dice() -> void:
 		lucky -= 30
 	if good_at(j, j.id):
 		lucky += 25
+	if edge.get("armour", false):
+		lucky += 15
+	if edge.get("tank", false):
+		lucky -= 15
 	var sure := randi() % 100 < lucky
 	var before := ours.size()
 	var fell := []
@@ -822,6 +870,8 @@ static func finish() -> Dictionary:
 	var held_on: bool = op.get("counter", false) and job("counter").went in ["clean", "messy"]
 	if op.get("counter", false) and ok:
 		kind = "siege" if held_on else "siege_hot"
+	if op.get("armour", false) and ok:
+		kind = "city"
 	if not live.test:
 		var p: Dictionary = Game.planets[pid]
 		var keep := {}

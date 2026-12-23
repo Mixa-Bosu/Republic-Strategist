@@ -60,7 +60,7 @@ class _Man extends Button:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		var px := minf(h - 4.0, 46.0)
 		if u.get("turret", false) or u.t.get("droid", false):
-			_bust = UITheme.line_icon("droid", int(px - 10), UITheme.LINE)
+			_bust = UITheme.line_icon("tank" if u.get("tank", false) else "droid", int(px - 10), UITheme.LINE)
 		else:
 			_bust = HoloHeads.bust(u.t, int(px))
 		_bust.position = Vector2(5, (h - px) * 0.5)

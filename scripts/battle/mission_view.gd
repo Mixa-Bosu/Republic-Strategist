@@ -25,12 +25,17 @@ var _pulse: Array = []        # materials that breathe: [material, alpha]
 var _t := 0.0
 var _shot_in := 4.0
 var _landmark: Node3D         # the wreck this fight is about (beside.gd), if it has one
+var city: CityView            # the town it is fought in, if it is one
 var _home := false            # won, and the gunship is on its way down
 
 
 func build(v: Node3D, m: Mission) -> void:
 	view = v
 	mission = m
+	if CityView.town(m) != "":
+		city = CityView.new()
+		add_child(city)
+		city.build(v, m)
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
 	for r in m.map.gens:
@@ -48,13 +53,13 @@ func build(v: Node3D, m: Mission) -> void:
 		_shuttle_at(m.map.landmark)
 	elif String(m.info.get("landmark", "")) == "siege_gun":
 		_siege_gun_at(m.map.landmark, m.edge.get("standing", false))
-	elif (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
+	elif city == null and (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
 		_wreck_at(m.map.landmark, String(m.info.landmark))
 
 
 ## The things of the mission nobody walks through (Solid).
 func solids() -> Array:
-	return (_guns + _gens).filter(func(g): return g.node != null).map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
+	return (_guns + _gens).filter(func(g): return g.node != null).map(func(g): return g.node) + ([_landmark] if _landmark != null else []) + (city.solids() if city != null else [])
 
 
 ## The wreck this fight is about, lying along the field and still smoking.
@@ -339,6 +344,12 @@ func _generator(r: Rect2i) -> Dictionary:
 func gen_state(i: int, off: bool, wrecked: bool) -> void:
 	var g: Dictionary = _gens[i]
 	g.on = not off
+	if city != null:
+		if off and g.charge != null and is_instance_valid(g.charge):
+			view.fx.crackle(g.at, 5, 0.4)
+			g.charge.queue_free()
+			g.charge = null
+		return
 	if mission.kind == "gun":
 		if g.charge != null and is_instance_valid(g.charge):
 			g.charge.queue_free()
@@ -357,11 +368,39 @@ func gen_state(i: int, off: bool, wrecked: bool) -> void:
 		view.fx.smoke_over(g.node, Vector3(0, 2.2, 0))
 
 
+# ================================================================ the town (CityView)
+
+func blow_bridge(hits: Array) -> float:
+	for g in _gens:
+		if g.charge != null and is_instance_valid(g.charge):
+			view.after(0.9, (g.charge as Node3D).queue_free)
+	return city.blow_bridge(hits)
+
+
+func tank_aims(t: Dictionary, c: Vector2i) -> void:
+	city.tank_aims(t, c)
+
+
+func tank_fires(gun: Dictionary, c: Vector2i, cells: Array, hits: Array) -> float:
+	return city.tank_fires(gun, c, cells, hits)
+
+
+func sticky(u: Dictionary, t: Dictionary, h: Dictionary) -> float:
+	return city.sticky(u, t, h)
+
+
+func post_state(taken: int, of: int) -> void:
+	city.post_state(taken, of)
+
+
 # ================================================================ the siege gun
 
 ## Where a charge goes on it: on its deck, or on the turntable (its corner
 ## tiles reach out over the edge).
 func _charge_point(r: Rect2i) -> Dictionary:
+	if city != null:
+		var hung := city.charge_at(r)
+		return {"node": null, "at": hung, "ring": null, "core": null, "on": true, "spin": 0.0, "charge": _charge_box(hung, 1.5)}
 	var mid := _mid(mission.guns[0].rect)
 	var at: Vector3 = mid + (view.cell_pos(r.position) - mid) * 0.72
 	var up := 0.27 if absf(at.z - mid.z) < 0.5 else 0.125
@@ -686,7 +725,8 @@ func _charge_box(at: Vector3, size := 1.0) -> Node3D:
 	tw.tween_callback(func():
 		lamp.visible = true
 		light.light_energy = 2.2
-		Sfx.play_at("ui_click", c, -3.0, 0.0, 2.2))
+		if c.is_visible_in_tree():       # (the field is only put away when the fight is over)
+			Sfx.play_at("ui_click", c, -3.0, 0.0, 2.2))
 	tw.tween_interval(0.12)
 	tw.tween_callback(func():
 		lamp.visible = false
@@ -903,7 +943,10 @@ func set_goals(list: Array) -> void:
 			"gun":
 				_pointer(_mid(m.rect) + Vector3(0, 4.6, 0), col, String(m.text))
 			"spot":
-				_pointer(view.cell_pos(m.cell) + Vector3(0, 3.6 + float(m.get("up", 0.0)), 0), col, String(m.text))
+				var foot: Vector3 = view.cell_pos(m.cell)
+				if city != null and foot.y < -1.0:
+					foot = city.charge_at(Rect2i(m.cell, Vector2i.ONE)) - Vector3(0, 1.9, 0)      # (it hangs over the water)
+				_pointer(foot + Vector3(0, 3.6 + float(m.get("up", 0.0)), 0), col, String(m.text))
 			"edge":
 				_edge(String(m.side), col, String(m.text))
 
@@ -952,6 +995,9 @@ func _zone(r: Rect2i, col: Color, text: String) -> void:
 		lamp.position = Vector3(p.x, view.ground_height(p.x, p.y) + 0.11, p.y)
 		_marks.add_child(lamp)
 	var mid := _mid(r)
+	if city != null and city.kind == "square":
+		_label(mid + Vector3(0, 4.7, 0), text, col)      # (over the emblem, which is mark enough)
+		return
 	_beam(mid, col)
 	_label(mid + Vector3(0, 3.4, 0), text, col)
 
@@ -1136,6 +1182,10 @@ func pick_up() -> float:
 		return 0.0
 	var at := _mid(mission.zone)
 	_home = true
+	if mission.kind == "post":
+		# (The square is yours: it's about the sign over the post, not about going home.)
+		view.look_at_place(at, 15.0, 27.0)
+		return 1.6
 	view.look_at_place(at, 21.0, 30.0)
 	var laat: Node3D = view._air_model(view.LAAT_MODELS, 10.5, view.LAAT_TURN)
 	if laat == null:

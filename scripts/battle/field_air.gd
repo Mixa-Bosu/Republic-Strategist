@@ -262,6 +262,18 @@ func set_up() -> void:
 	for what in ["landmark", "core"]:
 		for c in FieldMap._cells(b.mission.map.get(what, Rect2i())):
 			taken[c] = true
+	# (Nor on a tank, or on the way over a canal.)
+	for t in b.mission.map.get("tanks", []) + [b.mission.map.get("armour", {})]:
+		for c in FieldMap._cells((t as Dictionary).get("rect", Rect2i())):
+			taken[c] = true
+	for g in b.mission.map.get("gens", []):
+		for c in FieldMap._cells(g):
+			taken[c] = true
+	for what in ["bridge", "catwalk"]:
+		var w: Rect2i = b.mission.map.get(what, Rect2i())
+		if w.size.x > 0:
+			for c in FieldMap._cells(w.grow_individual(1, 0, 1, 0)):
+				taken[c] = true
 	var walls: Dictionary = b.compound.get("cells", {})
 	var crates := []
 	for x in b.cols:

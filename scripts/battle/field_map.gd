@@ -19,6 +19,10 @@ extends RefCounted
 ##   core               the shield projector (3x3, it stands on the middle tile), or empty
 ##   dome               where a shield can stand: {mid, r} in tiles, or {}
 ##   relay              the relay's tile, or (-1, -1)
+##   canal, bridge, catwalk   a canal across the whole field and the two ways over it, or empty
+##   roads              the streets of a city: [Rect2i]
+##   tanks              droid tanks: [{rect, mid (the tile the unit stands on), way (where it points)}]
+##   armour             where a tank of ours stands: the same, or {}
 ##   landmark           a wreck on the field, right by the landing zone, or the shuttle on the docks (Rect2i), or empty
 ##   wall               the base's own wall (Compound.place), or {}: see spec.wall
 ##   gate               the locked gate in it, or (-1, -1)
@@ -35,12 +39,17 @@ extends RefCounted
 ## core (a shield projector), big (the siege gun: guns[0], with gens on it),
 ## landmark (Vector2i, its size in tiles; needs a zone out on the field),
 ## wall ("gate": their base's outer wall down the far side, with one locked
-## gate in it; "north": along the top, you are inside it already)}. zone can be
+## gate in it; "north": along the top, you are inside it already),
+## city ("canal": a canal with a bridge, the charges on it are gens; "streets":
+## two streets that cross, with a building on every corner; "square": a command
+## post in the middle, zone, with a street up to it from either side), tanks (how
+## many of theirs), armour (one of ours comes with you)}. zone can be
 ## "docks" too: the pad beside their commander's shuttle.
 
 const FLOOR := 0
 const CRATE := 1
 const WALL := 2
+const GAP := 3                # nothing to stand on: the canal. No cover, and nothing to look round
 const CELL := 1.7             # BattleView.CELL
 const HILL_UP := 1.8          # metres: a man up there sees over a man down here
 const HILL_EASE := 3.4        # metres of slope all round (two tiles)
@@ -52,6 +61,10 @@ const START_W := 3            # columns kept clear on your side
 const YARD := 4               # columns the base's wall takes up, with what you see of the yard behind it
 const SHUTTLE := Vector2i(3, 5)     # tiles the commander's shuttle stands on
 const SIEGE_GUN := Vector2i(4, 5)   # ... and their siege gun
+const CANAL := 5                     # tiles across the canal
+const TANK := Vector2i(4, 3)         # a tank, with its nose along the first of the two
+const PAVED := 1                     # tiles of pavement either side of a street
+const LOT_PLANS := ["command_post", "holding_block", "depot", "guard_post"]     # low enough for a block, and the back wall is shut
 const DOME_CORE := 4.72              # how far a shield reaches from its projector's tile
 const DOME_GUN := 5.72               # ... and from the middle of the siege gun
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
@@ -85,6 +98,12 @@ var core := Rect2i()
 var dome := {}
 var _under := Rect2i()        # the tiles a shield reaches: no buildings or hills there
 var relay := Vector2i(-1, -1)
+var canal := Rect2i()
+var bridge := Rect2i()
+var catwalk := Rect2i()
+var roads: Array = []
+var tanks: Array = []
+var armour := {}
 var landmark := Rect2i()
 var wall := {}
 var gate := Vector2i(-1, -1)
@@ -125,6 +144,9 @@ func _make(spec: Dictionary) -> Dictionary:
 	var mid := rows / 2
 	# Your side: the gunship puts you down on the left, everyone together.
 	var at_y := clampi(mid + _rng.randi_range(-2, 2), 4, rows - 5)
+	var city := String(spec.get("city", ""))
+	if city in ["streets", "square"]:
+		at_y = mid               # (you land on the street)
 	var mark: Vector2i = spec.get("landmark", Vector2i.ZERO)
 	_place_zone(String(spec.get("zone", "")), maxi(at_y, mark.y + 3))
 	if mark != Vector2i.ZERO:
@@ -133,6 +155,8 @@ func _make(spec: Dictionary) -> Dictionary:
 		start = _cells(zone)
 	else:
 		start = _cells(Rect2i(0, at_y - 3, 2, 7))
+	if spec.get("armour", false):
+		_place_armour(at_y)
 	start.sort_custom(func(a, b): return absi(a.y - at_y) * 2 + a.x < absi(b.y - at_y) * 2 + b.x)
 	for x in START_W:
 		for y in rows:
@@ -155,6 +179,13 @@ func _make(spec: Dictionary) -> Dictionary:
 		_place_core()
 	if bool(spec.get("big", false)):
 		_place_big()
+	match city:
+		"canal":
+			_place_canal(at_y)
+		"streets":
+			_place_streets(mid, int(spec.get("tanks", 2)))
+		"square":
+			_place_square(mid, int(spec.get("tanks", 0)))
 	for s in spec.get("sites", []):
 		_place_site(s)
 	for i in int(spec.get("hills", 0)):
@@ -172,11 +203,14 @@ func _make(spec: Dictionary) -> Dictionary:
 		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
 	if String(spec.get("zone", "")) == "docks":
 		_ring_of_cover(zone)
+	if city == "square":
+		_ring_of_cover(zone)
 	if String(spec.get("start", "left")) == "left":
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
-		"zone": zone, "guns": guns, "gens": gens, "core": core, "dome": dome, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"zone": zone, "guns": guns, "gens": gens, "core": core, "dome": dome, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates,
+		"canal": canal, "bridge": bridge, "catwalk": catwalk, "roads": roads, "tanks": tanks, "armour": armour, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
 		"edges": _edges(), "must": must}
 
 
@@ -330,6 +364,137 @@ func _cover_with(mid: Vector2, r: float) -> void:
 	_under = Rect2i(Vector2i((mid - Vector2(r, r)).floor()), Vector2i.ONE * (ceili(r * 2.0) + 1))
 
 
+## A canal across the whole field, a bridge over it wide enough for a tank, and
+## a gangway along one edge for whoever would rather not be seen. The charges
+## hang on the bridge's sides: this end, the middle and the far end.
+func _place_canal(at_y: int) -> void:
+	var x := _rng.randi_range(8, 9)
+	canal = Rect2i(x, 0, CANAL, rows)
+	bridge = Rect2i(x, clampi(at_y - 1 + _rng.randi_range(-1, 1), 4, rows - 7), CANAL, 3)
+	catwalk = Rect2i(x, 1 if bridge.position.y > rows - 1 - bridge.end.y else rows - 2, CANAL, 1)
+	for c in _cells(canal):
+		_keep[c] = true
+		if not bridge.has_point(c) and not catwalk.has_point(c):
+			grid[c.x][c.y] = GAP
+	for r in [bridge, catwalk]:
+		for c in _cells(r.grow_individual(1, 0, 1, 0)):
+			_keep[c] = true
+		must.append(Vector2i(r.position.x - 1, r.get_center().y))
+		must.append(Vector2i(r.end.x, r.get_center().y))
+	# Barricades on it, always with a way past.
+	var up := _rng.randf() < 0.5
+	for c in [Vector2i(1, 0 if up else 2), Vector2i(2, 2 if up else 0), Vector2i(4, 1), Vector2i(3, 0 if up else 2)].slice(0, 3 + _rng.randi() % 2):
+		grid[x + c.x][bridge.position.y + c.y] = CRATE
+	var side := [bridge.position.y - 1, bridge.end.y]
+	_shuffle(side)
+	for c in [Vector2i(x, side[0]), Vector2i(x + 2, side[1]), Vector2i(x + 4, side[0])]:
+		gens.append(Rect2i(c, Vector2i.ONE))
+
+
+## Two streets that cross, a building in every corner, and their tanks: one down
+## the street you land on, one up the other.
+func _place_streets(mid: int, n: int) -> void:
+	var x := _rng.randi_range(11, 12)
+	roads.append(Rect2i(0, mid - 1, cols, 3))
+	roads.append(Rect2i(x, 0, 3, rows))
+	var high := _rng.randf() < 0.5
+	_place_tank(Rect2i(cols - TANK.x - 2, mid - 1, TANK.x, TANK.y), Vector2i.LEFT)
+	if n > 1:
+		_place_tank(Rect2i(x, 1 if high else rows - TANK.x - 1, TANK.y, TANK.x), Vector2i.DOWN if high else Vector2i.UP)
+	var names := LOT_PLANS.duplicate()
+	_shuffle(names)
+	var west := [START_W, x - PAVED - 1]
+	var east := [x + 3 + PAVED, cols - 2]
+	for k in [[west, false], [east, false], [west, true], [east, true]]:
+		_place_in(k[0][0], k[0][1], k[1], names)
+	_barricades(roads[0], [6, x - 1, x + 5])
+	_barricades(roads[1], [2 if high else 4, rows - 5 if high else rows - 3])
+
+
+## Barricades across a street, `at` so many tiles along it: two of its three
+## lanes, never the same one open twice running.
+func _barricades(r: Rect2i, at: Array) -> void:
+	var open := _rng.randi() % 3
+	for k in at:
+		var along: bool = r.size.x > r.size.y
+		for lane in 3:
+			var c := r.position + (Vector2i(k, lane) if along else Vector2i(lane, k))
+			if lane != open and _in(c) and not _keep.has(c) and grid[c.x][c.y] == FLOOR:
+				grid[c.x][c.y] = CRATE
+				_taken[c] = true
+		open = (open + 1 + _rng.randi() % 2) % 3
+
+
+## A building with its back to the edge of the field and its doors to the
+## street, between two columns.
+func _place_in(from: int, to: int, low: bool, names: Array) -> void:
+	for plan_name in names.duplicate():
+		var p: Array = Compound.plan(plan_name)
+		var w := String(p[0]).length()
+		if w > to - from + 1:
+			continue
+		var x := _rng.randi_range(from, to - w + 1)
+		var c := Compound.place(p, x, rows - p.size() if low else 0, _rng.randf() < 0.5, low, plan_name)
+		if _cells(c.rect).any(func(q): return tanks.any(func(t): return (t.rect as Rect2i).grow(1).has_point(q))):
+			continue
+		sites.append(c)
+		for q in _cells((c.rect as Rect2i).grow(1)):
+			_keep[q] = true
+		names.erase(plan_name)
+		return
+
+
+## The square: a command post out in the open, and the street that runs up to it
+## and out again on the far side.
+func _place_square(mid: int, n: int) -> void:
+	var at := Vector2i(_rng.randi_range(cols - 11, cols - 10), mid)
+	zone = Rect2i(at - Vector2i(2, 2), Vector2i(5, 5))
+	landmark = Rect2i(at, Vector2i.ONE)
+	roads.append(Rect2i(0, mid - 1, zone.position.x - 1, 3))
+	roads.append(Rect2i(zone.end.x + 1, mid - 1, cols - zone.end.x - 1, 3))
+	grid[at.x][at.y] = CRATE
+	for c in _cells(zone.grow(1)):
+		_keep[c] = true
+	must.append(at + Vector2i(-2, 0))
+	must.append(at + Vector2i(2, 0))
+	if n > 0:
+		_place_tank(Rect2i(cols - TANK.x, mid - 1, TANK.x, TANK.y), Vector2i.LEFT)
+	# Two buildings, one on either side of the street: one on the way there, one
+	# that looks out over the square.
+	var names := LOT_PLANS.duplicate()
+	_shuffle(names)
+	var low := _rng.randf() < 0.5
+	_place_in(START_W + 1, zone.position.x, low, names)
+	_place_in(zone.position.x + 1, cols - 2, not low, names)
+
+
+## A tank fills 4x3 tiles, low enough to shoot over. The unit stands on the
+## tile under its turret.
+func _place_tank(r: Rect2i, way: Vector2i) -> void:
+	var t := _tank_on(r, way)
+	tanks.append(t)
+	for c in _cells(r.grow(1)):
+		_keep[c] = true
+	must.append(Vector2i(r.get_center()) + way * 3 if way != Vector2i.LEFT else Vector2i(r.position.x - 1, r.get_center().y))
+
+
+func _tank_on(r: Rect2i, way: Vector2i) -> Dictionary:
+	var mid := Vector2i(r.position.x + (2 if way == Vector2i.LEFT else 1), r.position.y + (2 if way == Vector2i.UP else 1))
+	for c in _cells(r):
+		if c != mid and _in(c):
+			grid[c.x][c.y] = CRATE
+	return {"rect": r, "mid": mid, "way": way}
+
+
+## One of ours, on the street where you land: your men stand either side of it.
+func _place_armour(at_y: int) -> void:
+	var r := Rect2i(0, at_y - 1, TANK.x, TANK.y)
+	armour = _tank_on(r, Vector2i.RIGHT)
+	for c in _cells(r.grow(1)):
+		_keep[c] = true
+	start = _cells(Rect2i(0, at_y - 4, 3, 9)).filter(func(c): return _in(c) and not r.has_point(c))
+
+
 ## A building from one of `names`. {"plan", "x": [from, to] as parts of the
 ## field's length}. The first site is the main one (the prisoner's, the general's).
 func _place_site(s: Dictionary) -> void:
@@ -346,9 +511,9 @@ func _place_site(s: Dictionary) -> void:
 		if hi < lo or y_hi < 1:
 			continue
 		var r := Rect2i(_rng.randi_range(lo, hi), _rng.randi_range(1, y_hi), w, h)
-		if _cells(r).any(func(c): return _keep.has(c)) or _under.intersects(r):
+		if _cells(r).any(func(c): return _keep.has(c)) or _under.intersects(r) or roads.any(func(o): return (o as Rect2i).grow(PAVED).intersects(r)):
 			continue
-		if sites.any(func(o): return (o.rect as Rect2i).grow(2).intersects(r)):
+		if sites.any(func(o): return (o.rect as Rect2i).grow(2).intersects(r)) or canal.size.x > 0 and canal.grow(1).intersects(r):
 			continue
 		var c := Compound.place(p, r.position.x, r.position.y, _rng.randf() < 0.5, _rng.randf() < 0.5 and not Compound.ONLY.has(plan_name), plan_name)
 		sites.append(c)
@@ -573,6 +738,9 @@ func _shuffle(a: Array) -> void:
 func _free(c: Vector2i) -> bool:
 	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay or core.has_point(c) or wall.get("cells", {}).has(c):
 		return false
+	# (The tile under a tank's turret counts as floor: the tank stands on it.)
+	if tanks.any(func(t): return (t.rect as Rect2i).has_point(c)) or not armour.is_empty() and (armour.rect as Rect2i).has_point(c):
+		return false
 	for s in sites:
 		if s.cells.has(c) and not (s.inside as Array).has(c):
 			return false
@@ -617,6 +785,9 @@ func _posts(n: int, guard: String) -> Array:
 			out.append(_near(gate + Vector2i(-2, 0), 2))
 		"zone":
 			out.append(_near(zone.get_center(), 3))
+		"tanks":
+			for t in tanks:
+				out.append(_near(t.mid + t.way * 3, 2))
 	# Then buildings, hilltops and open ground, the far ones first.
 	var spots := []
 	for i in sites.size():

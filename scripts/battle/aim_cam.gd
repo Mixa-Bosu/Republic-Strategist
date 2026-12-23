@@ -54,6 +54,10 @@ const SPOTS := [
 	[0.4, 1.1, 2.75], [-0.4, 1.1, 2.75],
 	[0.5, 1.5, 3.4], [0.45, 0.7, 4.1], [0.5, 2.6, 4.7], [0.4, 0.5, 5.4],
 ]
+## ... and behind a tank of yours: over its turret.
+const TANK_SPOTS := [
+	[2.2, 6.2, 4.0], [-2.2, 6.2, 4.0], [0.9, 6.0, 4.6], [-0.9, 6.0, 4.6], [2.8, 4.6, 4.6], [-2.8, 4.6, 4.6], [0.4, 4.6, 5.6], [0.4, 3.0, 6.4],
+]
 ## The kill shot, round the droid: [degrees off the line of fire, metres out, height].
 const KILL_SPOTS := [
 	[32.0, 3.7, 1.45], [-32.0, 3.7, 1.45], [55.0, 3.5, 1.5], [-55.0, 3.5, 1.5],
@@ -201,6 +205,8 @@ func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
 	var f := view.fighter(u)
 	if f != null:
 		f.aim(target)
+	elif v.rig is CityView.TankRig:
+		(v.rig as CityView.TankRig).aim_at((tv.node as Node3D).global_position)      # (it turns on its own)
 	else:
 		var dir: Vector3 = tv.node.position - v.node.position
 		_turn = {"node": v.node, "from": v.node.rotation.y, "to": atan2(dir.x, dir.z), "t": 0.0}
@@ -615,11 +621,17 @@ func _shoulder(u: Dictionary, target: Dictionary) -> Dictionary:
 	var skip := {u.t.uid: true}
 	var chest := b + Vector3(0.0, 1.2, 0.0)
 	var head := a + Vector3(0.0, 1.6, 0.0)
+	var tank := _tank(u)
+	var spots: Array = SPOTS
+	if tank != null:
+		spots = TANK_SPOTS
+		a = tank.middle()
+		head = a + Vector3(0.0, 2.9, 0.0)
 	var second := {}
 	var second_i := -1
 	spot = -1
-	for i in SPOTS.size():
-		var s: Array = SPOTS[i]
+	for i in spots.size():
+		var s: Array = spots[i]
 		var pos: Vector3 = a + right * float(s[0]) - fwd * float(s[1]) + Vector3(0.0, float(s[2]), 0.0)
 		var look := chest + Vector3(0.0, 0.25, 0.0)
 		if not _spot_ok(pos, look, head, skip):
@@ -657,12 +669,17 @@ func _kill_view(u: Dictionary, target: Dictionary) -> Dictionary:
 	back = back.normalized()
 	var look := b + Vector3(0.0, 1.05, 0.0)
 	var skip := {target.t.uid: true}
+	var far := 1.0
+	if _tank(target) != null:       # (from further off: it is seven metres long)
+		b = _tank(target).middle()
+		look = b + Vector3(0.0, 1.5, 0.0)
+		far = 2.4
 	kill_spot = -1
 	for i in KILL_SPOTS.size():
 		var s: Array = KILL_SPOTS[i]
 		var ang := deg_to_rad(float(s[0]))
 		var out := back.rotated(Vector3.UP, ang)
-		var pos: Vector3 = b + out * float(s[1]) + Vector3(0.0, float(s[2]), 0.0)
+		var pos: Vector3 = b + out * float(s[1]) * far + Vector3(0.0, float(s[2]) * (far * 0.5 + 0.5), 0.0)
 		if not _spot_ok(pos, look, look, skip) or not _sees(pos, look, true):
 			continue
 		# It drifts a little further round the droid while it falls, if
@@ -701,14 +718,34 @@ func _spot_ok(pos: Vector3, look: Vector3, subject: Vector3, skip: Dictionary) -
 ## count: someone in the way is part of the picture.
 func _sees(pos: Vector3, point: Vector3, strict := false) -> bool:
 	var to := point - pos
+	var skip := {}
+	for w in [_u, _target]:
+		if not (w as Dictionary).is_empty():
+			skip[w.t.uid] = true
 	var n := maxi(2, ceili(to.length() / 0.4))
 	for i in range(1, n):
 		var p := pos + to * (float(i) / n)
 		if p.distance_to(point) < 0.9:
 			break
-		if _hits_field(p, 0.3 if strict else 0.1, strict) or (strict and _hits_scenery(p, 0.2)):
+		if _hits_field(p, 0.3 if strict else 0.1, strict) or (strict and _hits_scenery(p, 0.2)) or _hits_tank(p, 0.0, skip):
 			return false
 	return true
+
+
+func _tank(u: Dictionary) -> CityView.TankRig:
+	var v: Dictionary = view._units.get(u.t.uid, {}) if not u.is_empty() else {}
+	return v.rig as CityView.TankRig if not v.is_empty() and is_instance_valid(v.rig) and v.rig is CityView.TankRig else null
+
+
+## In one of the tanks on the field (a wreck is as big)?
+func _hits_tank(p: Vector3, r: float, skip := {}) -> bool:
+	for uid in view._units:
+		if skip.has(uid):
+			continue
+		var v: Dictionary = view._units[uid]
+		if is_instance_valid(v.rig) and v.rig is CityView.TankRig and (v.rig as CityView.TankRig).box().grow(r).has_point(p):
+			return true
+	return false
 
 
 ## Is a ball of radius r at p touching anything: the ground, a wall or crate
@@ -716,7 +753,7 @@ func _sees(pos: Vector3, point: Vector3, strict := false) -> bool:
 func blocked(p: Vector3, r: float, skip := {}) -> bool:
 	if p.y - r < view.ground_height(p.x, p.z) + 0.15:
 		return true
-	if _hits_field(p, r, true):
+	if _hits_field(p, r, true) or _hits_tank(p, r, skip):
 		return true
 	for uid in view._units:
 		if skip.has(uid):

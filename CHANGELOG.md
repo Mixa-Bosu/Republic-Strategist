@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.118 (Dec 23): Take the city: win the bridge, clear the streets, storm the command post
+Casper: "build mine first then reuse the setup for the rest". This is the fourth and last mission with several jobs: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
+
+- **Bridge capture:** the bridge over the canal is wired with three charges. Walk out on it and disarm them before the droids notice (two actions each, one for an Ordnance trooper). Once the alarm goes you have four rounds left, then they blow it: the bridge comes down piece by piece and everyone on it goes into the water with it.
+- **Street fight:** two droid tanks between the house blocks. A tank marks the ground its next shell lands on, and you have your turn to get out of there. Its armour takes 1 off every blaster bolt, it can't hit anyone right beside it, and every clone carries one charge to stick on its hull (8 damage, 12 from an Ordnance trooper). Stun it and its next shell doesn't come.
+- **Command post:** a round building on the square, with a marked zone around it. Three rounds with more clones than droids in the zone and the city is yours. The hologram over the roof turns from theirs to ours as you go.
+- **Our own tank:** save the bridge and a TX-130 comes over it. It stands with your team in the streets and on the square: you pick its target every turn. Lose it in the streets and it isn't on the square.
+- **How one job changes the next:** a bridge saved quietly means a tank and streets that don't know you're coming; a bridge that's gone means no tank and two droids on the way from round 1. Streets you lose send one of their tanks to the square.
+- **Every world has a town of its own now:** streets with pavements, crossings and street lamps, house blocks with lit windows round the whole field, a canal with a stone edge (dry on the desert worlds, lava on Mustafar), each in the world's own stone and light. A house between you and the camera fades away until you look from somewhere else.
+- **Where:** a droid world with a mission with several jobs is a base, a prison, a siege gun or a city now, never the same twice in a row.
+- How hard it is (both sides played by the computer, squads of six to eight): three teams of new clones take the city about 5 times in 6, one team of eight veterans on its own a bit more than half the time.
+- **The camera over the shoulder** knows tanks: it looks past them, never from inside one, and your TX-130 has a view of its own, over the turret.
+- Put right on the way, for every mission: a team no longer lands under the guns of a droid turret, fire support and detonators hit something big wherever they land on it, floodlights no longer grow out of machines, "Use their cameras" no longer hides again what you could see anyway, charges stop beeping when the fight is over, and the planning screen suggests a team for every job it can.
+- For all missions with several jobs: a team that comes in short (men lost on the job before) meets fewer droids, one for every man missing, at most four.
+- For other code: `CityView` (`scripts/battle/city_view.gd`) builds the town and has the tanks (`TankRig`) and the bridge; `BattleView._floors` is a tile's own height above the ground (the bridge, the canal, the kerbs); a mission kind with `city` = canal, streets or square gets its map from FieldMap, `tanks` puts droid tanks on it, and `edge.armour` ours.
+
 ## v0.117 (Dec 23): A credits page with everybody on it
 Casper on "a credits page on the main menu with every artist on it": "Yeah sure".
 

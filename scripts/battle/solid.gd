@@ -80,6 +80,8 @@ static func _shape_of(mesh: Mesh) -> Shape3D:
 
 static func _airy(mi: MeshInstance3D) -> bool:
 	var m := mi.get_active_material(0)
+	if m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.ends_with("holo_mark.gdshader"):
+		return true
 	return m is BaseMaterial3D and ((m as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA or (m as BaseMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
 
 

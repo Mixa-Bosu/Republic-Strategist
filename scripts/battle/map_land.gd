@@ -93,8 +93,9 @@ static func paved(key: String) -> bool:
 ## Everything round the field. inner: half the field's size; free: free.call(
 ## point, room) says whether something that wide may stand there; sun_yaw in
 ## degrees (what stands sunward casts no shadow, or the field would lie in
-## the dark).
-static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, sun_yaw: float) -> void:
+## the dark). town: the field lies in a town (CityView has the houses): only
+## the far country and what stands beyond the last street.
+static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2, inner: Vector2, rng: RandomNumberGenerator, free: Callable, sun_yaw: float, town := false) -> void:
 	var w: Dictionary = WORLDS.get(key, {})
 	if w.is_empty():
 		return
@@ -106,6 +107,8 @@ static func build(root: Node3D, key: String, noise: FastNoiseLite, flat: Vector2
 			_ocean(root, rng)
 		_:
 			root.add_child(_country(key, w, noise, flat))
+	if town:
+		return
 	if w.has("spires"):
 		_spires(root, key, w, noise, flat, inner, rng, free, sun)
 	if w.has("crystals"):

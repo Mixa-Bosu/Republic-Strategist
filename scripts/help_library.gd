@@ -176,6 +176,14 @@ const TOPICS := [
 		"[b]3. Counterattack[/b]\nObjective: hold gun site, 7 rounds\nWon: no droid counterattacks on that world for 40 turns\nLost, or mission ended before it: a droid army lands there\nGun still standing: covers the retreat, the droids learn nothing from the attack",
 		"[b]Effects on the next job[/b]\nShield down within 8 rounds: gun exposed, guards unaware\nShield down later: guards alerted\nShield still up: gun shielded, no fire support, guards alerted, 1 reinforcement in round 1\nGun destroyed within 9 rounds: normal counterattack\nGun destroyed later: 2 extra droids in round 1\nGun still standing: 3 extra droids in round 1",
 	]],
+	["City assault", "Three jobs, one to three detachments", [
+		"[b]Location[/b]: droid worlds marked \"Occupied city\" on the planet panel (25% intel)\n[b]Detachments[/b] and [b]unassigned jobs[/b]: same as a base raid",
+		"[b]1. Bridge capture[/b]\nObjective: disarm 3 charges on the bridge\nCharges: 2 actions each. Ordnance: 1\nAlarm: 4 rounds in sight\nAfter the alarm: bridge explodes in 4 rounds, 8 damage to anyone on it",
+		"[b]2. Street fight[/b]\nObjective: destroy 2 droid tanks\nHealth: 20. Armour: blasters -1\nShells: marked on the ground, land at the end of your turn\nDead zone: 1 tile around the tank\nStun: cancels its shell\nCharge on the hull: 8 damage, Ordnance 12. 1 per soldier",
+		"[b]3. Command post[/b]\nObjective: hold the marked zone 3 rounds\nRound counts: more clones than droids inside\nSuccess: wins the world",
+		"[b]Tank support[/b]\nTX-130: 16 health, 13 tiles range, 4 to 5 damage. Can't move, fires once per turn\nComes with you to the streets and the command post if the bridge stands\nDestroyed in the streets: not at the command post",
+		"[b]Effects on the next job[/b]\nBridge secured without alarm: tank support, streets unaware\nBridge secured, alarm raised: tank support, streets alerted\nBridge destroyed: no tank support, streets alerted, 2 reinforcements in round 1\nTanks destroyed fast: command post unaware\nTanks destroyed late: command post alerted, 1 reinforcement in round 1\nStreets lost: 1 droid tank at the command post, 2 reinforcements in round 1",
+	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [
 		"[b]Fought by you[/b]\nDown: bleeding out, 3 turns (see Ground battles)",
 		"[b]Auto-resolve[/b]\nFirst time down: wounded\nWounded before: 15% death after a win, 35% after a loss. Medic standing: half",

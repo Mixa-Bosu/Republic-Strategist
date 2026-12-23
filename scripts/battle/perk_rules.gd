@@ -332,6 +332,8 @@ func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, 
 	if int(target.get("marked", 0)) > 0 and not b._ally_perk(Game.REPUBLIC, "spot_weak").is_empty():
 		dmg += 1
 	dmg += int(Abilities.info(wpn).get("more", 0)) if wpn != "" else 0
+	if target.get("tank", false) and not u.get("tank", false):
+		dmg = maxi(1, dmg - Mission.PLATE)      # (blasters. What goes off with a bang isn't slowed down by it)
 	if first_strike(u, wpn, reaction):
 		dmg *= 2
 		b._log_msg("First strike: %s" % u.t.name)
@@ -424,17 +426,17 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast")
 func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Array:
 	var hits := []
 	var safe := has(u, "ord_safe")
-	for x in Abilities.blast_cells(c):
-		if not b.in_bounds(x) or b.mission != null and b.mission.shielded(c, x):
-			continue
+	var open: Array = Abilities.blast_cells(c).filter(func(x): return b.in_bounds(x) and not (b.mission != null and b.mission.shielded(c, x)))
+	for x in open:
 		if o.get("cover", true) and b.grid[x.x][x.y] == b.CRATE and not b._fixed.has(x) and not b.props.any(func(p): return p.cell == x):
 			b.grid[x.x][x.y] = b.FLOOR
 			if b.animate and b.view:
 				b.view.clear_cover(x)
-		var v: Dictionary = b.unit_at(x)
-		if v.is_empty() or (safe and v.side == u.side) or (o.get("alone", false) and v.side == u.side):
+	for e in b.in_blast(open, c):
+		var v: Dictionary = e[0]
+		if (safe and v.side == u.side) or (o.get("alone", false) and v.side == u.side):
 			continue
-		var dmg := centre if x == c else edge
+		var dmg := centre if e[1] else edge
 		if dmg <= 0:
 			continue
 		if has(u, "ord_shaped") and DroidKinds.armoured(v):
@@ -631,7 +633,9 @@ func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
 		"suppress", "double", "headshot":
 			return b.shot_info(u, f, Vector2i(-99, -99), false, id if id != "suppress" else "").ok and (id != "suppress" or not f.get("thing", false))
 		"baton", "bash", "sticky":
-			return b._cheb(f.cell, u.cell) <= 1 and not (id == "bash" and f.get("thing", false)) \
+			# (A charge goes anywhere on a tank's hull.)
+			var near: bool = (f.rect as Rect2i).grow(1).has_point(u.cell) if id == "sticky" and f.has("rect") else b._cheb(f.cell, u.cell) <= 1
+			return near and not (id == "bash" and f.get("thing", false)) \
 				and not (id == "sticky" and charges.any(func(c): return is_same(c.on, f)))
 		"slice":
 			return d <= reach and is_droid(f) and not leads(f) and b.line_of_sight(u.cell, f.cell) and not _nearest_to(f).is_empty()

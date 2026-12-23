@@ -75,6 +75,9 @@ static func listed(world: String) -> Array:
 		out[String(p)] = true
 	for p in _read(_file(world)).get("files", []):
 		out[String(p)] = true
+	if Operation.live.get("kind", "") == "city":
+		for p in CityView.files(world):
+			out[String(p)] = true
 	return out.keys()
 
 

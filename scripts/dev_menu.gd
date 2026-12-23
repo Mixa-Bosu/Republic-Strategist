@@ -373,13 +373,17 @@ func _build_test() -> void:
 	board.disabled = n == 0
 	row3.add_child(board)
 	# A mission with several detachments (v0.109): three of these squads.
+	var row4 := HBoxContainer.new()
+	row4.add_theme_constant_override("separation", 10)
+	_test_box.add_child(row4)
+	row4.add_child(UITheme.label("3 × %d CLONES" % n, 14, UITheme.BLUE))
 	for id in Operation.OPS:
-		var raid := UITheme.button("▶ %s (3 × %d clones)" % [Operation.OPS[id].title.to_upper(), n], _start_op_test.bind(id))
+		var raid := UITheme.button("▶ %s" % Operation.OPS[id].title.to_upper(), _start_op_test.bind(id))
 		raid.add_theme_color_override("font_color", UITheme.ORANGE)
 		raid.disabled = n == 0
 		raid.tooltip_text = "Detachments: 3, size as above"
 		raid.set_meta("help", raid.tooltip_text)
-		row3.add_child(raid)
+		row4.add_child(raid)
 	Sfx.wire_buttons(_test_box)
 
 
