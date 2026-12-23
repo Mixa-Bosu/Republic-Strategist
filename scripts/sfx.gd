@@ -13,37 +13,38 @@ extends RefCounted
 ## time, never the same twice in a row.
 
 const DIR := "res://assets/audio/sfx/"
-## (radio_open, radio_b: v0.79.4. Weighed as the ear hears them, a scene's
-## static stood 3 to 11 dB over the voices and the radio's key-up 3 dB over;
-## now the static's first rush is 3 dB under a voice at a cue's usual -6 and
-## the key-up 3 under. Casper: "The static when Hunker contacts bastion is
-## too loud", "same with the static during other scenes".)
+## (radio_open: v0.79.4. Weighed as the ear hears them, a scene's static stood
+## 3 to 11 dB over the voices; now its first rush is 3 dB under a voice at a
+## cue's usual -6. Casper: "The static when Hunker contacts bastion is too
+## loud", "same with the static during other scenes".)
 ## (ui_click, ui_confirm: v0.97.2. They stood 7 and 9 dB over a voice and more
 ## than 20 over a space battle's guns and music, and "Got it" played both at
 ## once. Casper: "The click sound in space battles, like when i click "got it"
 ## for hunker is super loud". Now every click is 4 dB under a voice, so no
 ## caller has to turn it down for itself.)
-const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "radio_open": -10.0, "radio_b": -6.0, "reveal_rise": -7.0,
+## (v0.134: the new clicks are made at that loudness, so they are not in here.)
+const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 	# (louder than their files can be without breaking up)
-	"stun_shot": 1.7, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6}
+	"stun_shot": 1.7, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1, "war_far": 0.6,
+	"turn_yours": 1.6, "turn_droids": 1.7, "contact": 0.7, "kill_slow": 1.2, "report_won": 1.7, "report_lost": 2.5}
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
 ## A moment that is neither here nor in the folder is silent.
 const STAND_INS := {
-	"droid_break": ["droid_down", 0.0, 1.0], "radio_droid": ["droid_radio_call", 0.0, 1.0],
-	"capture_step": ["ui_click", 0.0, 1.0], "capture_done": ["door", 0.0, 1.3],
+	"droid_break": ["droid_down", 0.0, 1.0],
 	"klaxon": ["hangar_alarm", -9.0, 1.0],
 }
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
 	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300,
-	"fighter_guns": 320, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200}
+	"fighter_guns": 320, "fighter_guns_droid": 320, "fighter_guns_pad": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200,
+	"ui_hover": 40, "map_zoom": 45, "contact": 400}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
 ## holocall get radio_open.wav, a channel opening (a short rush of static that
 ## dies away inside two seconds; tools/cine_sfx.py).
-const ONCE := {"radio_static": "radio_open", "ui_back": "ui_click"}
+const ONCE := {"radio_static": "radio_open"}
 
 const MUSIC_DIR := "res://assets/audio/music/"
 ## Your own music for your ears only (Casper, Dec 18): a file named after a
@@ -157,7 +158,7 @@ static func _root() -> Node:
 ## late: seconds into the file to start at. Gives back what plays it, for a sound
 ## that has to end early (fade_out), or null.
 static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0, late: float = 0.0) -> AudioStreamPlayer:
-	if _crowded(name):
+	if name == "" or _crowded(name):
 		return null
 	var from := source(name)
 	name = from[0]
@@ -171,7 +172,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	p.stream = _one_shot(name, s)
 	p.volume_db = VOLUME.get(name, 0.0) + volume_db
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
-	if name in CLICKS and not _one_click(name, p):
+	if CLICKS.has(name) and not _one_click(name, p):
 		p.free()
 		return null
 	root.add_child(p)
@@ -180,12 +181,15 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	return p
 
 
-## One press, one sound: a button clicks by itself, and what it does often
-## chimes as well. Within PRESS ms (or a few slow frames) the chime takes the
-## click's place, and anything else that would come on top is dropped.
-const CLICKS := ["ui_click", "ui_confirm"]
+## One press, one sound: a button clicks by itself, and what it does often has
+## a sound as well (a screen opens, something is paid). Within PRESS ms (or a
+## couple of slow frames) the one that says more, the higher number, takes the
+## other's place, and anything else that would come on top is dropped.
+const CLICKS := {"ui_click": 0, "ui_tab": 1, "ui_back": 1, "ui_confirm": 2, "ui_panel": 2, "ui_refused": 3, "title_press": 3,
+	"call_in": 3, "call_out": 3, "select_man": 3, "map_world": 3, "map_ship": 3, "clock_pause": 3, "game_saved": 3, "armour_swap": 3, "module_fit": 3,
+	"credits_spent": 4, "perk_pick": 4, "fleet_course": 4, "build_start": 5, "new_campaign": 5, "report_won": 5, "report_lost": 5, "promotion": 5}
 const PRESS := 80
-const PRESS_FRAMES := 4
+const PRESS_FRAMES := 2
 static var _click: AudioStreamPlayer
 static var _click_at := -1000
 static var _click_frame := -1000
@@ -196,7 +200,7 @@ static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
 	var now := Time.get_ticks_msec()
 	var frame := Engine.get_process_frames()
 	if now - _click_at < PRESS or frame - _click_frame <= PRESS_FRAMES:
-		if name == _click_name or _click_name == "ui_confirm":
+		if int(CLICKS[name]) <= int(CLICKS.get(_click_name, -1)):
 			return false
 		if _click != null and is_instance_valid(_click):
 			_click.queue_free()
@@ -330,7 +334,31 @@ static func _wire(b: BaseButton) -> void:
 	b.mouse_entered.connect(func():
 		if not b.disabled:
 			play("ui_hover"))
-	b.pressed.connect(func(): play("ui_click"))
+	b.pressed.connect(func(): play(String(b.get_meta("press", "ui_click"))))
+	# (one you can't press right now says so)
+	b.gui_input.connect(func(e: InputEvent):
+		if b.disabled and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			play("ui_refused"))
+
+
+## Every button in the game, wherever and whenever it is made: main.gd hangs
+## this on the tree. A button with another sound of its own says so with
+## set_meta("press", name); UITheme.tab_style does it for tabs.
+static func any_button(n: Node) -> void:
+	if n is BaseButton:
+		_wire(n)
+
+
+## A screen that opens and shuts with a sound, however it is done (its button,
+## Esc, or another screen that takes its place).
+static func screen(p: CanvasItem, opens := "ui_panel", shuts := "ui_back") -> void:
+	var was := [p.visible]
+	p.visibility_changed.connect(func():
+		if p.visible == was[0]:
+			return      # (it is what it stands in that came or went)
+		was[0] = p.visible
+		if p.is_inside_tree():
+			play(opens if p.visible else shuts))
 
 
 ## Your own file for this track, if you dropped one in (see LOCAL_MUSIC_DIRS).

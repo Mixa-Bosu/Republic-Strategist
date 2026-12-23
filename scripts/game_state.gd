@@ -904,6 +904,20 @@ func build(planet_id: String, slot: int, kind: String) -> bool:
 	return true
 
 
+## Does what a button asks for and lets you hear how it went: paid for,
+## something gained, or nothing doing. Gives back what `what` gives back.
+func deal(what: Callable, nothing := "ui_refused") -> Variant:
+	var purse := func() -> Array: return [int(credits[REPUBLIC]), int(econ.supplies())]
+	var had: Array = purse.call()
+	var said: Variant = what.call()
+	var now: Array = purse.call()
+	if now[0] < had[0] or (now[1] < had[1] and now[0] == had[0]):
+		Sfx.play("credits_spent")
+	else:
+		Sfx.play("ui_confirm" if now != had else nothing)
+	return said
+
+
 ## Credits a building costs on this world (cheaper where they like you; the
 ## outpost's first one takes no more than you have, see Prologue.salvages).
 func build_cost(planet_id: String, kind: String) -> int:
@@ -1298,6 +1312,7 @@ func set_paused(on: bool) -> void:
 
 
 func toggle_pause() -> void:
+	Sfx.play("clock_pause")
 	if running_next_turn():
 		_end_next_turn()
 		set_paused(true)

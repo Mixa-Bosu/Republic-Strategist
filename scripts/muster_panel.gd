@@ -97,6 +97,7 @@ func _launch() -> void:
 	if _teams.is_empty():
 		return
 	var e: Dictionary = _teams[_pick]
+	Sfx.play("ui_confirm")
 	hide()
 	launched.emit(int(e.army.id), String(e.sq.name))
 
@@ -132,7 +133,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if by != 0 and _teams.size() > 1:
 		get_viewport().set_input_as_handled()
 		_pick = posmod(_pick + by, _teams.size())
-		Sfx.play("ui_hover", -4.0)
+		Sfx.play("ui_tab")
 		_fill()
 
 

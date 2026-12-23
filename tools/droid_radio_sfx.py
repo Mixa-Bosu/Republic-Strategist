@@ -1,5 +1,5 @@
-"""A droid's long-range radio (DroidRadio): its call going out, the call cut
-off, and the answer. Short bursts of data tones through a small speaker, all
+"""A droid's long-range radio (DroidRadio): the call cut off, and the answer
+(its call going out is a recording since v0.134). Short bursts of data tones through a small speaker, all
 made here. (No wailing, up and down or two-tone: Casper wants no sirens.)
 
     python3 tools/droid_radio_sfx.py      writes assets/audio/sfx/droid_radio_*.wav
@@ -60,7 +60,8 @@ def call():
     s = 2.0
     x = bursts(s, [(0.12, 0.36), (0.58, 0.24), (0.92, 0.5), (1.55, 0.22)], NOTES)
     y = speaker(x, 0.09, s)
-    save("droid_radio_call", y + 0.5 * click(len(y), 0.02), 0.5)
+    # (not written any more; worked out so that the other two come out the same)
+    return y + 0.5 * click(len(y), 0.02)
 
 
 def cut():

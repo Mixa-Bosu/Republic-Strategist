@@ -516,8 +516,7 @@ func _fill_health(a: Dictionary) -> void:
 		_health.add_child(UITheme.label(Game.repair_line(a).trim_prefix("Damaged. "), 15, UITheme.MUTED, true))
 		return
 	var b := _price_button("wrench", "Repair", int(q.cost), func():
-		_say(Game.buy_repair(a))
-		Sfx.play("ui_confirm"))
+		_say(Game.deal(func(): return Game.buy_repair(a))))
 	b.disabled = why != ""
 	b.tooltip_text = why if why != "" else "Repair time: %s. The ship can't leave until done." % GS.duration_text(float(q.seconds))
 	if why == "":
@@ -656,7 +655,7 @@ func _fold_to(slot: String) -> void:
 	_keep = 0
 	_fold = 0.0
 	_rung = false
-	Sfx.play("door", -21.0, 0.06)
+	Sfx.play("ui_panel", -3.0)
 	_rebuild()
 
 
@@ -918,7 +917,7 @@ func _offer_button(a: Dictionary, fam: String, o: Dictionary, on: bool) -> Butto
 	b.pressed.connect(func():
 		var said: String = Game.fittings.press(a, fam)
 		_pulse[Fittings.FAMILIES[fam].slot] = 1.0
-		Sfx.play("ui_confirm")
+		Sfx.play("module_fit")
 		_say(said))
 	return b
 
@@ -1211,6 +1210,7 @@ func _fighter_sheet(a: Dictionary) -> void:
 		var b := UITheme.button("", func():
 			if plans:
 				_say(Game.set_wing_kind(a, String(k)))
+				Sfx.play("module_fit")
 			else:
 				research_requested.emit(Research.fighter_project(String(k))))
 		b.focus_mode = Control.FOCUS_NONE

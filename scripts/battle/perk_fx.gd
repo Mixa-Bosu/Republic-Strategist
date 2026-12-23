@@ -412,7 +412,7 @@ func probe(u: Dictionary, found: Array) -> float:
 	var ball := _ball(Color("23282e"), Color("6fd0ff"), 0.13)
 	_v._fx.add_child(ball)
 	ball.position = _hand(u, "l")
-	Sfx.play_at("console_beeps", _v.v_of(u), -4.0, 0.0, 1.3)
+	Sfx.play_at("power_up", _v.v_of(u), -8.0, 0.0, 1.4)
 	_v.gesture(u, "gest/hands_forward", 1.4)
 	var tw := _v._tw()
 	tw.bind_node(ball)

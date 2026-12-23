@@ -227,6 +227,7 @@ func _gap(box: Control, h: float) -> void:
 func _row(id: String, icon: String, text: String, to: Signal) -> void:
 	var b := Button.new()
 	b.name = id
+	b.set_meta("press", "title_press")
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size.y = 46
 	b.pressed.connect(func(): to.emit())

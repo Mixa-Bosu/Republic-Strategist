@@ -576,7 +576,7 @@ func _more_surface() -> void:
 			if part != "":
 				costs.append(["core", String(Game.econ.PARTS[part].name).get_slice(" ", 1).capitalize() + " core"])
 			_card(ICON[kind], Game.BUILDINGS[kind].name, SHORT[kind], costs, Game.build_problem(planet_id, kind), func():
-				Game.build(planet_id, _slot, kind)
+				Sfx.play("build_start" if Game.build(planet_id, _slot, kind) else "ui_refused")
 				refresh(), String(Game.BUILDINGS[kind].about) + " Upkeep: %d supplies per day" % Game.econ.UPKEEP.get(kind, 0), kind in want)
 		return
 	_head(ICON[s.kind], Game.BUILDINGS[s.kind].name, SHORT[s.kind])
@@ -611,7 +611,7 @@ func _more_surface() -> void:
 
 
 func _repair() -> void:
-	Game.message.emit(Game.econ.repair(planet_id, _slot))
+	Game.message.emit(Game.deal(func(): return Game.econ.repair(planet_id, _slot)))
 	refresh()
 
 
@@ -634,6 +634,7 @@ func _more_infirmary(s: Dictionary) -> void:
 		var why := "Not enough credits" if Game.credits[Game.REPUBLIC] < Game.INFIRMARY_UPGRADE else ("Needs a %s." % Game.econ.PARTS.medical_suite.name if Game.econ.parts_of("medical_suite") <= 0 else "")
 		_card("up", "Upgrade: 5 beds", "", [["credit", str(Game.INFIRMARY_UPGRADE)], ["core", "Bacta suite"]], why, func():
 			Game.upgrade_infirmary(planet_id, _slot)
+			Sfx.play("build_start")
 			refresh())
 
 
@@ -651,6 +652,7 @@ func _more_factory(s: Dictionary) -> void:
 		_card("ship", info.name, SHORT[h], [["credit", str(info.cost)], ["ff", _turns(info.hours * 3600.0)]],
 			"Slipway in use" if not job.is_empty() else ("Not enough credits" if Game.credits[Game.REPUBLIC] < info.cost else ""), func():
 				Game.message.emit(Game.order_hull(planet_id, _slot, h))
+				Sfx.play("build_start")
 				refresh(), info.about)
 
 
@@ -670,7 +672,7 @@ func _more_orbit() -> void:
 			var t: Dictionary = Orbitals.info(kind)
 			_card(ICON.get(kind, "target"), t.name, SHORT[kind], [["credit", str(Game.orbital_cost(planet_id, kind))], ["crate", str(int(t.supplies))], ["ff", _turns(Game.orbital_minutes(kind) * 60.0)]],
 				Game.orbital_problem(planet_id, kind), func():
-					Game.build_orbital(planet_id, _orbit, kind)
+					Sfx.play("build_start" if Game.build_orbital(planet_id, _orbit, kind) else "ui_refused")
 					refresh(), "%s Upkeep: %d supplies per day" % [t.about, int(t.upkeep)], kind in want)
 	else:
 		var t: Dictionary = Orbitals.info(o.kind)

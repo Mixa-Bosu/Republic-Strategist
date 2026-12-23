@@ -7,7 +7,7 @@
 [fade in 0.8]
 For a few hours, the sky over Anaxes is quiet.
 [show chime neutral right]
-[sfx console_beeps]
+[sfx call_in 3]
 Chime: Sir. Long-range scopes on the Steadfast. Something's gathering at {retaliate_from}. A Recusant, a Munificent, fighters.
 [show rook neutral left]
 Rook: They noticed.

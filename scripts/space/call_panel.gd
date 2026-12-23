@@ -143,7 +143,6 @@ func open(k: String = "") -> bool:
 	_tick()
 	show()
 	move_to_front()
-	Sfx.play("radio_b", -10.0)
 	return true
 
 
@@ -251,7 +250,7 @@ func _choose(i: int) -> void:
 		_too_late(b)
 		return
 	if String(_opts[i].get("off", "")) != "":
-		Sfx.play("ui_hover", -4.0)
+		Sfx.play("ui_refused")
 		return
 	Sfx.play("ui_click")
 	var label: String = String(_opts[i].label)

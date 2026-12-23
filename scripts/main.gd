@@ -115,6 +115,7 @@ func _ready() -> void:
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.theme = UITheme.build()
 	Sfx.wire_buttons(_ui)
+	get_tree().node_added.connect(Sfx.any_button)
 	layer.add_child(_ui)
 
 	var battle_view := BattleView.new()
@@ -174,7 +175,9 @@ func _ready() -> void:
 	room.help_requested.connect(func():
 		if help_library == null:
 			help_library = HelpLibrary.new()
+			help_library.hide()
 			_ui.add_child(help_library)
+			Sfx.screen(help_library)
 		help_library.open())
 
 	logistics = preload("res://scripts/logistics_view.gd").new()
@@ -307,7 +310,7 @@ func _ready() -> void:
 		story_view.close()
 		channels.open())
 	dialogue.book_taken.connect(func(id):
-		Sfx.play("ui_click")
+		Sfx.play("ui_confirm")
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
 	dialogue.line_said.connect(room.crew_says)
 	dialogue.where_is = room.where_is
@@ -371,6 +374,12 @@ func _ready() -> void:
 	pt.timeout.connect(_prologue_poll)
 	pt.timeout.connect(_arrivals_poll)
 	add_child(pt)
+	# You hear a screen open and shut, and a call come in and end.
+	for c in [planet_view, ship_view, army_screen, armoury, research, logistics, office, channels, story_view, plan, muster, system_menu, credits_view]:
+		Sfx.screen(c)
+	for c in [brig, calls, prizes, hail]:
+		Sfx.screen(c, "call_in", "call_out")
+	Sfx.screen(_prompt)
 	_file_dialog = FileDialog.new()
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -413,6 +422,7 @@ func _pick_difficulty() -> void:
 		difficulty_view = preload("res://scripts/talk/difficulty_view.gd").new()
 		difficulty_view.hide()
 		_ui.add_child(difficulty_view)
+		Sfx.screen(difficulty_view)
 		difficulty_view.chosen.connect(func(id):
 			Game.difficulty = id
 			_start_new_game())
@@ -498,7 +508,6 @@ func _open_muster() -> void:
 		return
 	room.muster_view(true)
 	muster.open(Muster.teams(), Muster.where())
-	Sfx.play("ui_confirm")
 
 
 ## Launch: the detachment runs aboard, the gunship leaves the hangar, and the
@@ -1186,6 +1195,7 @@ func _on_space_battle(key: String) -> void:
 	var b: Dictionary = Game.battles.get(key, {})
 	if b.is_empty():
 		return
+	_ring(key)
 	_show_alert("Space battle", "Location: %s. Captains fight on their own unless you take command." % b.label,
 		[["Take command", func(): _open_space(key)], ["Let it run", func(): pass]])
 
@@ -1217,6 +1227,17 @@ func _board_fight(e: Dictionary) -> void:
 	battle.start_boarding(a, e)
 
 
+## Battle stations, once for every battle: when you hear of it, or as you take
+## command if you hadn't yet.
+var _rang := ""
+
+
+func _ring(key: String) -> void:
+	if _rang != key:
+		_rang = key
+		Sfx.play("space_alert")
+
+
 func _open_space(key: String) -> void:
 	if not Game.battles.has(key):
 		room.toast("That battle is over")
@@ -1230,10 +1251,12 @@ func _open_space(key: String) -> void:
 	# command of a battle, a short cutscene made from the ships really in it.
 	# The company's theme fades in over it and sinks when you take command.
 	if _space_scenes(key, func():
+			_ring(key)
 			threats.open(key)
 			space_view.open(key)):
 		return
 	Sfx.battle_music(false, "space")
+	_ring(key)
 	threats.open(key)
 	space_view.open(key)
 
@@ -1470,12 +1493,14 @@ func _time_keys(event: InputEventKey) -> bool:
 			if not map_up:
 				return false
 			Game.nudge_speed(1)
+			Sfx.play("ui_tab")
 			_clock_note()
 			return true
 		KEY_MINUS, KEY_KP_SUBTRACT:
 			if not map_up:
 				return false
 			Game.nudge_speed(-1)
+			Sfx.play("ui_tab")
 			_clock_note()
 			return true
 		KEY_F5:
@@ -1483,6 +1508,7 @@ func _time_keys(event: InputEventKey) -> bool:
 				return false
 			Saves.write(Saves.QUICK, Game.save_data())
 			_note("Quicksaved.")
+			Sfx.play("game_saved")
 			return true
 		KEY_F9:
 			if not map_up or not Saves.exists(Saves.QUICK):

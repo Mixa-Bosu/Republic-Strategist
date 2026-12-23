@@ -92,7 +92,7 @@ Jorgensen: Coruscant has been asking about you every hour since we jumped. Go an
 [zoom 1 0.6]
 [fade out 0.8]
 [bg mixoo_command cut]
-[sfx console_beeps]
+[sfx cockpit_on -4]
 Back aboard the Mixoo-1, Hunker raises the Bastion's comms. The Bastion passes you to sector command. Sector command passes you to Coruscant.
 And Coruscant passes you to the war room.
 [holocall hc_army hc_navy]

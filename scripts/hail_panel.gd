@@ -75,7 +75,7 @@ func _build_buttons() -> void:
 		# Their hold: one set of ship plans, cheaper than a trader's, no questions.
 		var o: Dictionary = Game.lab.pirate_offer(_e)
 		var buy := UITheme.button("Buy  ·  %d credits" % int(o.price), func():
-			_line.text = Game.lab.buy_from_pirates(_e)
+			_line.text = Game.deal(func(): return Game.lab.buy_from_pirates(_e))
 			_reply.text = ""
 			_trading = false
 			_build_buttons())
@@ -110,7 +110,7 @@ func _trade() -> void:
 
 
 func _pay() -> void:
-	var text := Game.pay_toll(_e)
+	var text: String = Game.deal(func(): return Game.pay_toll(_e))
 	if Game.encounter_by_id(_e.id).is_empty():
 		_close_with(text)
 	else:

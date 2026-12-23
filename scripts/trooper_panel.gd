@@ -216,7 +216,7 @@ func _swap_model(blip := true) -> void:
 	_rig.rotation.y = _spin
 	_view.add_child(_rig)
 	if blip:
-		Sfx.play("text_blip")
+		Sfx.play("armour_swap", 0.0, 0.03)
 
 
 # ================================================================ callouts
@@ -672,13 +672,14 @@ func _point_perk(id: String) -> void:
 func _open_perk(id: String) -> void:
 	_tree.choose("" if _tree.chosen == id else id)
 	_point_perk(id)
-	Sfx.play("text_blip")
+	Sfx.play("ui_tab")
 
 
 func _take_perk(id: String) -> void:
 	if not Perks.take(_t, id):
+		Sfx.play("ui_refused")
 		return
-	Sfx.play("ui_confirm")
+	Sfx.play("perk_pick")
 	Game.queue_save()
 	refresh()
 	changed.emit()
@@ -920,7 +921,7 @@ func _fill_buy() -> void:
 		if not GearShop.buy(_t, _picks()):
 			return
 		_try = {}
-		Sfx.play("ui_confirm")
+		Sfx.play("credits_spent")
 		Game.changed.emit()
 		_dressed())
 	card.dropped.connect(func():

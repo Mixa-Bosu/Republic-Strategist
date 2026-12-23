@@ -198,7 +198,7 @@ func _select(i: int) -> void:
 
 
 func _confirm() -> void:
-	Sfx.play("ui_confirm")
+	Sfx.play("new_campaign")
 	Game.sync_promotions = _sync_on and Game.tracker_path != ""
 	hide()
 	chosen.emit(ORDER[_pick])

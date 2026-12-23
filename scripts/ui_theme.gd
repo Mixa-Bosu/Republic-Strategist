@@ -177,6 +177,7 @@ static func call_to(b: Button, on := true) -> Button:
 ## A flat tab button (Armoury, Army, ship sheet). Every state keeps the same
 ## padding, so the text never gets squeezed on hover (Casper, round 18).
 static func tab_style(b: Button, on: bool) -> void:
+	b.set_meta("press", "ui_tab")      # (Sfx: a page turned, not a click)
 	var hot := hot_box(AMBER_DEEP, 8)
 	var idle := btn_box(8)
 	idle.bg_color = Color(BLUE_DEEP, 0.35)

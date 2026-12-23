@@ -135,6 +135,7 @@ func _recruit() -> void:
 	var t := _one
 	var why := Officers.recruit(t, _ship)
 	if why != "":
+		Sfx.play("ui_refused")
 		refresh()
 		return
 	Sfx.play("ui_confirm")

@@ -61,6 +61,7 @@ func open(card: Dictionary, ok := "Continue", done := Callable()) -> void:
 	_hush()
 	_done = done
 	_at = Time.get_ticks_msec()
+	Sfx.play("report_won" if card.won else "report_lost")
 	var many: bool = card.rows.size() > MANY or card.has("steps")
 	var wide := WIDER if many else WIDE
 	var col := VBoxContainer.new()

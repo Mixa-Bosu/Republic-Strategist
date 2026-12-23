@@ -348,5 +348,6 @@ func _foot() -> Control:
 func _start(dice: bool) -> void:
 	if Operation.problem(kind, plan) != "":
 		return
+	Sfx.play("ui_confirm")
 	hide()
 	go.emit(plan, dice)

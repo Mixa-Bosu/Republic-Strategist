@@ -532,6 +532,7 @@ func _node_detail(col: VBoxContainer, id: String) -> void:
 	var why: String = lab.research_problem(id)
 	var go := UITheme.button("Start research", func():
 		var r: String = lab.start_research(id)
+		Sfx.play("ui_confirm" if r.begins_with("Research started") else "ui_refused")
 		say("Logged, sir. %s" % r if r.begins_with("Research started") else r))
 	go.disabled = why != ""
 	go.set_meta("help", "Pay and start. Limit: 1 project at a time.")
@@ -695,7 +696,7 @@ func _book_detail(id: String) -> void:
 	if Handbooks.holding(id):
 		var go := UITheme.button("Hand it in", func():
 			var no := Handbooks.hand_in(id)
-			Sfx.play("ui_confirm" if no == "" else "ui_click")
+			Sfx.play("ui_confirm" if no == "" else "ui_refused")
 			say(no if no != "" else String(b.vale)))
 		go.disabled = why != ""
 		foot.add_child(go)

@@ -457,7 +457,7 @@ func call_up(which: String) -> void:
 
 ## He's on. What he says first, and then what he wants.
 func _answered() -> void:
-	Sfx.play("radio_b")
+	Sfx.play("call_in", 2.0)
 	_hold = 0.3
 	if Contacts.silent(reg):
 		_stage.calm = 0.3

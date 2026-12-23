@@ -4,7 +4,7 @@
 # Mixoo-1's holotable; the droids trace it and the tower burns.
 [bg outpost_comms cut]
 [music music/music_command]
-[sfx console_beeps]
+[sfx call_in 3]
 [show chime neutral right]
 Chime: Tower's warm, sir, and I've patched it through to the Mixoo-1's holotable. One call. The second we transmit, the droids start tracing it.
 [show vale neutral left]

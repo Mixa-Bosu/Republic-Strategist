@@ -8,7 +8,7 @@
 [bg mixoo_command cut]
 [music music/music_command]
 [show chime neutral right]
-[sfx console_beeps]
+[sfx call_in 3]
 Chime: Sir? The long-range array hears a lot more than Kamino. Convoy reports, distress calls, Separatist chatter, all of it.
 Chime: This one came in an hour ago. A Republic supply convoy was hit near {ember_world}. The survivors say a Venator dropped out of hyperspace beside them.
 Chime: Republic colours. Republic codes. They flashed her a hello. Then she opened fire.

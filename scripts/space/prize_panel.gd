@@ -214,7 +214,6 @@ func open(id := -1) -> bool:
 		return false
 	if not visible:
 		_at = Time.get_ticks_msec()
-		Sfx.play("radio_b", -10.0)
 	_show(id if not Game.derelict_by_id(id).is_empty() else int(all[0].id))
 	show()
 	move_to_front()

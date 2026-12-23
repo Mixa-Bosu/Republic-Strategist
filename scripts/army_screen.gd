@@ -612,8 +612,7 @@ func _man_row(t: Dictionary, a: Dictionary) -> Button:
 
 func _add(t: Dictionary, a: Dictionary) -> void:
 	_said = Game.move_man(t, a, _sq)
-	if _said == "":
-		Sfx.play("ui_confirm")
+	Sfx.play("ui_confirm" if _said == "" else "ui_refused")
 	refresh()
 
 

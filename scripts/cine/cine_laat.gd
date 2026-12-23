@@ -1602,7 +1602,7 @@ static func drop(opts: Dictionary) -> CineShot:
 		s.says.append({"at": (c1 + lead + TAP_AT - skip) / PACE + SAYS_AFTER, "text": says, "by": party[0], "hold": SAYS_HOLD - 0.15,
 			"point": func(): return boss.bone_pos("head") + Vector3(0.0, 0.2, 0.0)})
 	s.sounds = [[0.0, "laat_pass", -2.0],
-		[c1 + lead + TAP_AT - 0.03, "comlink_off", -8.0],
+		[c1 + lead + TAP_AT - 0.03, "call_out", 2.0],
 		[c2 + 0.84, "rifle_check", -4.0], [c2 + 1.74, "rifle_check", -4.0],
 		[c3 + 0.6, "rifle_check", 0.0],
 		[c_end + E_GREEN, "lamp_green", 0.0],

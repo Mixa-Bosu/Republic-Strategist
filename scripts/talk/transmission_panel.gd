@@ -12,7 +12,14 @@ signal speaker_clicked(who: String)   # e.g. a High Command call: click to answe
 
 ## The radio key-up before someone talks (Casper picked B, then asked for
 ## it slower and longer, with static under the whole transmission).
-const CHIRP := "radio_b"
+## The big news is heard before it is read: instead of the radio's beep.
+const NEWS := {
+	"launch": "warn_attack", "counter": "warn_attack", "ambush": "warn_attack",
+	"built": "build_done", "orbital_ready": "build_done", "new_ship": "build_done", "ship_repaired": "build_done",
+	"research_done": "research_done", "class_open": "research_done",
+	"captured": "world_won", "captured_core": "world_won", "freed": "world_won",
+	"lost": "world_lost",
+}
 const STATIC := "radio_static"
 const STATIC_DB := -38.0
 
@@ -148,8 +155,9 @@ func _static_to(db: float, t: float) -> void:
 ## pid = the world it's about (click to fly there). force: play even when
 ## zoomed out (answers to your own orders). keep: never goes stale.
 ## chan: the regiment whose channel it is about (Contacts), "" = none.
-func push(who: String, text: String, pid := "", force := false, keep := false, chan := "") -> void:
-	var e := {"who": who, "text": text, "made": Time.get_ticks_msec(), "pid": pid, "force": force, "keep": keep, "chan": chan}
+## kind: what happened (Transmissions.LINES): the big ones have a sound of their own.
+func push(who: String, text: String, pid := "", force := false, keep := false, chan := "", kind := "") -> void:
+	var e := {"kind": kind, "who": who, "text": text, "made": Time.get_ticks_msec(), "pid": pid, "force": force, "keep": keep, "chan": chan}
 	if force:
 		# Your own orders get answered first.
 		var at := 0
@@ -226,7 +234,7 @@ func _process(delta: float) -> void:
 				# Zoomed out mid-sentence: put it back if it barely started.
 				if _shown < 1.2:
 					_queue.push_front(_cur)
-				_out(0.12)
+				_out(0.12, false)
 				return
 			if _state == "in":
 				if _shown > 0.15 and not _line.tick(delta):
@@ -263,7 +271,7 @@ func _show(e: Dictionary) -> void:
 	_box.tooltip_text = "Click to fly there." if _view.visible else ""
 	visible = true
 	_place(36.0)
-	Sfx.play(CHIRP, -14.0, 0.02)      # (as loud as it was: Sfx.VOLUME turns radio_b down 6 since v0.79.4)
+	Sfx.play(String(NEWS.get(String(e.get("kind", "")), "call_in")), -3.0)
 	_static_to(STATIC_DB, 0.6)
 	if _tw:
 		_tw.kill()
@@ -278,8 +286,10 @@ func _place(dx: float) -> void:
 	offset_left = offset_right - WIDTH
 
 
-func _out(t: float) -> void:
+func _out(t: float, signs_off := true) -> void:
 	_state = "out"
+	if signs_off:
+		Sfx.play("call_out", -3.0)
 	if _line != null:
 		_line.stop()
 	_static_to(-60.0, maxf(t, 0.5))

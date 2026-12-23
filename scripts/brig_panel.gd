@@ -134,7 +134,6 @@ func open() -> bool:
 	_build_opts()
 	show()
 	move_to_front()
-	Sfx.play("radio_b", -10.0)
 	return true
 
 

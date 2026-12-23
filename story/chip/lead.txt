@@ -4,7 +4,7 @@
 # walked longest.
 [bg mixoo_command cut]
 [music music/music_command]
-[sfx comlink_off]
+[sfx call_in 3]
 [show minks neutral left]
 Minks: General. The patrol on {lead_world} just called in. You'll want to hear this yourself.
 [sfx radio_static -6]

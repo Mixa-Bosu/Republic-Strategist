@@ -87,13 +87,13 @@ func open(rooms: Dictionary, alerts: Array) -> void:
 	_sig = ""
 	show()
 	refresh(rooms, alerts)
-	Sfx.play("ui_confirm")
+	Sfx.play("ui_panel")
 
 
 func close() -> void:
 	if visible:
 		hide()
-		Sfx.play("ui_click")
+		Sfx.play("ui_back")
 
 
 func refresh(rooms: Dictionary, alerts: Array) -> void:

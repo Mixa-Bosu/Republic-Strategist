@@ -830,11 +830,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			_panning = event.pressed
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_distance = max(ZOOM_MIN, _distance * 0.9)
-			_update_camera()
+			_zoom(max(ZOOM_MIN, _distance * 0.9))
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_distance = min(ZOOM_MAX, _distance / 0.9)
-			_update_camera()
+			_zoom(min(ZOOM_MAX, _distance / 0.9))
 		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _hover_crew != "":
 			cast_talk_requested.emit(_hover_crew)
 			get_viewport().set_input_as_handled()
@@ -861,6 +859,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _panning:
 		_pan(-event.relative * 0.0012 * _distance)
 		_update_camera()
+
+
+## One notch of the wheel over the table.
+func _zoom(to: float) -> void:
+	if not is_equal_approx(to, _distance):
+		Sfx.play("map_zoom")
+	_distance = to
+	_update_camera()
 
 
 ## A hub clone standing at a spot, facing a point (on the floor plane).
@@ -1461,11 +1467,11 @@ func ride_lift(to: String) -> void:
 	if _lifting or not walking:
 		return
 	if lift_locked():
-		Sfx.play("ui_click")
+		Sfx.play("ui_refused")
 		toast("Lift locked: system check")
 		return
 	if not _decks.has(to) and to != "hub":
-		Sfx.play("ui_click")
+		Sfx.play("ui_refused")
 		toast("Hangar deck: locked")
 		return
 	var from: Dictionary = _lift_of(_deck)
@@ -1473,7 +1479,7 @@ func ride_lift(to: String) -> void:
 	if from.is_empty() or dest.is_empty():
 		return
 	if not _roam.give_lift(_deck, to):
-		Sfx.play("ui_click")
+		Sfx.play("ui_refused")
 		toast("Lift in use: %s" % Cast.short_of(_roam.lift_rider()))
 		return
 	_lifting = true
@@ -1481,7 +1487,7 @@ func ride_lift(to: String) -> void:
 	for k in _decks:
 		((_decks[k] as Dictionary).root as Node3D).visible = true
 	_make_fade()
-	Sfx.play("console_beeps", -12.0)
+	Sfx.play("ui_confirm", 2.0)
 	var p0 := _walk.pos
 	var yaw0 := _walk.yaw
 	var pitch0 := _walk.pitch
@@ -1507,7 +1513,7 @@ func ride_lift(to: String) -> void:
 		_walk.pos = c2
 		_walk.yaw = float(dest.out_yaw)
 		_walk.pitch = -0.04
-		Sfx.play("console_beeps", -14.0))
+		Sfx.play("ui_confirm", -2.0))
 	tw.tween_interval(0.5)
 	tw.tween_method(func(k: float): _fade.modulate.a = 1.0 - k, 0.0, 1.0, 0.6)
 	tw.tween_callback(func():
@@ -1603,7 +1609,7 @@ func _hunker_hail() -> void:
 	if Muster.waiting() == "outpost":
 		return      # (first the outpost: the gunship is waiting in the hangar)
 	Game.flags["cockpit_hail"] = true
-	Sfx.play("radio_b", -10.0)
+	Sfx.play("call_in")
 	Game.speak.emit("hunker", "I'm up in the cockpit, sir! Come up and say hi. Lift's at the back of the war room.", "on the comm")
 
 
@@ -2172,7 +2178,6 @@ func open_desk() -> void:
 		return
 	_desk.open()
 	_desk_view(true)
-	Sfx.play("ui_confirm")
 
 
 ## The detachments have changed: the console and the little men on their
@@ -2565,6 +2570,7 @@ func _update_walk_ui(delta: float) -> void:
 func click_army(id: int) -> void:
 	selected_army = Game.army_by_id(id)
 	selected_planet = selected_army.planet if not Game.in_transit(selected_army) else ""
+	Sfx.play("map_ship")
 	refresh()
 	# Waiting at a hostile world's edge: decide first (Casper, v0.20).
 	if Game.phase == "campaign" and Game.needs_orders(selected_army):
@@ -2616,12 +2622,15 @@ func fly_to(pid: String) -> void:
 func click_planet(pid: String) -> void:
 	if _can_move() and (pid != selected_army.planet or Game.in_transit(selected_army)):
 		if Game.move_army(selected_army, pid):
+			Sfx.play("fleet_course")
 			toast("%s: course to %s. ETA: %s." % [selected_army.name, Game.planets[pid].name, Game.eta_text(selected_army)])
 			# Done with this ship: the next click on a world just selects it.
 			selected_army = {}
 			selected_planet = pid
 			refresh()
 			return
+		Sfx.play("ui_refused")
+	Sfx.play("map_world")
 	selected_planet = pid
 	selected_army = {}
 	refresh()
@@ -2742,6 +2751,7 @@ func _build_hud() -> void:
 	_desk = HangarDesk.new(_thumbs)
 	root.add_child(_desk)
 	_desk.closed.connect(func(): _desk_view(false))
+	Sfx.screen(_desk)
 	_desk.ships_requested.connect(func(): hangar_requested.emit())
 	_desk.ship_requested.connect(func(id: int): ship_requested.emit(id))
 	_desk.teams_requested.connect(func(): army_requested.emit())
@@ -4002,7 +4012,7 @@ class _Row extends PanelContainer:
 		custom_minimum_size = Vector2(0, 48)
 		mouse_entered.connect(func():
 			_over = true
-			Sfx.play("ui_hover", -12.0)
+			Sfx.play("ui_hover")
 			_style())
 		mouse_exited.connect(func():
 			_over = false
@@ -4080,7 +4090,7 @@ func _on_radio(kind: String, info: Dictionary) -> void:
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
 	# Answers to your own orders play even zoomed out (v0.20).
 	var force := kind == "wait" or kind == "intel_bought"
-	_transmit.push(who, text, String(info.get("pid", "")), force, false, String(info.get("chan", "")))
+	_transmit.push(who, text, String(info.get("pid", "")), force, false, String(info.get("chan", "")), kind)
 	if not force and not _zoomed_in():
 		toast(String(info.get("text", text)))
 
@@ -4200,7 +4210,7 @@ func _enemy_forces(pid: String, theirs: Array) -> void:
 	if known < 100 and Game.phase == "campaign":
 		var cost := Game.intel_cost(pid)
 		var buy := UITheme.button("Buy intel, %d credits (+%d%%)" % [cost, Game.INTEL_STEP], func():
-			toast(Game.buy_intel(pid))
+			toast(Game.deal(func(): return Game.buy_intel(pid)))
 			refresh())
 		buy.disabled = Game.credits[Game.REPUBLIC] < cost
 		buy.set_meta("help", "Bothan spies: +%d%% intel now. Or: scout with a small ship." % Game.INTEL_STEP)
@@ -4244,7 +4254,7 @@ func _station_panel(pid: String) -> void:
 		var need := int(it.get("standing", 0))
 		var locked := Game.standing < need
 		var b := UITheme.button(("🔒 %s  ·  %s" % [it.name, Game.STANDING_NAMES[need]]) if locked else "%s  ·  %d" % [it.name, it.cost], func():
-			toast(Game.buy(pid, it.id))
+			toast(Game.deal(func(): return Game.buy(pid, it.id)))
 			refresh())
 		b.disabled = locked or Game.credits[Game.REPUBLIC] < it.cost
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -4290,7 +4300,7 @@ func _station_repairs(pid: String, big: bool) -> void:
 			any = true
 			var q: Dictionary = Game.repair_quote(a)
 			var b := UITheme.button("Repair %s  ·  %d credits" % [a.name, int(q.cost)], func():
-				toast(Game.buy_repair(a))
+				toast(Game.deal(func(): return Game.buy_repair(a)))
 				refresh())
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.disabled = Game.credits[Game.REPUBLIC] < int(q.cost)
@@ -4301,7 +4311,7 @@ func _station_repairs(pid: String, big: bool) -> void:
 			# A rush job: every crew in the yard on her (Casper).
 			var qr: Dictionary = Game.repair_quote(a, true)
 			var rb := UITheme.button("Rush job  ·  %d credits  ·  %s" % [int(qr.cost), GS.duration_text(float(qr.seconds))], func():
-				toast(Game.buy_repair(a, true))
+				toast(Game.deal(func(): return Game.buy_repair(a, true)))
 				refresh())
 			rb.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			rb.disabled = Game.credits[Game.REPUBLIC] < int(qr.cost)

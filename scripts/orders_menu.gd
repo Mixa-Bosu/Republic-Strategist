@@ -45,7 +45,7 @@ func open(a: Dictionary) -> void:
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.15)
-	Sfx.play("ui_confirm")
+	Sfx.play("ui_panel")
 
 
 func close() -> void:
@@ -166,9 +166,10 @@ func _build() -> void:
 
 func _pick(order: String) -> void:
 	if army.is_empty() or why_not(army, order) != "":
+		Sfx.play("ui_refused")
 		return
 	var a := army
-	Sfx.play("ui_click")
+	Sfx.play("ui_confirm")
 	close()
 	chosen.emit(a, order)
 
@@ -213,7 +214,7 @@ class _Card extends PanelContainer:
 		mouse_entered.connect(func():
 			_hover = true
 			if why == "":
-				Sfx.play("ui_hover", -10.0)
+				Sfx.play("ui_hover")
 			_style())
 		mouse_exited.connect(func():
 			_hover = false

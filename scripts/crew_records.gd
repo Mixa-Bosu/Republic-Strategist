@@ -163,7 +163,6 @@ func close() -> void:
 	hide()
 	_shown = ""
 	_clear(_mid)       # (his viewport stops drawing)
-	Sfx.play("ui_click")
 
 
 func _unhandled_input(event: InputEvent) -> void:

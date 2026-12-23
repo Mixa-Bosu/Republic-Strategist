@@ -168,7 +168,7 @@ func _crew_says(said: Array) -> void:
 	_crew.who.text = Cast.name_of(said[0]) if said[0] != "" else String(Transmissions.COMMS.name)
 	_line = Speech.type_out(_crew.text, String(said[0]) if said[0] != "" else "comms", String(said[1]), {"radio": true})
 	_crew.show()
-	Sfx.play("radio_b", -10.0)
+	Sfx.play("call_in")
 
 
 func _heard() -> void:
@@ -198,7 +198,7 @@ func _threat() -> void:
 	_box.show()
 	var mine: int = Game.space.alive(b, Game.REPUBLIC).filter(func(u): return not Game.space.is_squadron(u) and not Game.space.is_station(u.kind)).size()
 	_droid_says(Threats.threat(_id, _place(), maxi(1, mine), Game.admiral_grudge.get(_id, {})))
-	Sfx.play("radio_b", -6.0)
+	Sfx.play("call_in", 3.0)
 	_torn = 1.0
 
 
@@ -392,6 +392,6 @@ func _input(event: InputEvent) -> void:
 			if event.keycode - KEY_1 < _opts.size():
 				_choose(event.keycode - KEY_1)
 		KEY_ESCAPE:
-			Sfx.play("ui_click")
+			Sfx.play("call_out")
 			close()
 	get_viewport().set_input_as_handled()

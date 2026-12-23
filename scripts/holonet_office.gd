@@ -590,9 +590,8 @@ func _act_button(text: String, why: String, chime: String, on_press: Callable) -
 	return b
 
 
-func _do(result: String) -> void:
-	say(result)
-	Sfx.play("ui_confirm")
+func _do(what: Callable) -> void:
+	say(String(Game.deal(what, "ui_confirm")))
 	_rebuild()
 
 
@@ -710,7 +709,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 			ab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			cc.add_child(ab)
 			var why := Holonet.campaign_problem(pid, id)
-			var b := _act_button("Start · %d cr" % E.price(int(info.credits), p), why, String(info.chime), func(): _do(Holonet.start_campaign(pid, id)))
+			var b := _act_button("Start · %d cr" % E.price(int(info.credits), p), why, String(info.chime), func(): _do(func(): return Holonet.start_campaign(pid, id)))
 			cc.add_child(b)
 
 	# visits
@@ -719,7 +718,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 		var t: Dictionary = Holonet.ACTIONS[id]
 		var why := Holonet.action_problem(pid, id)
 		var text := "%s  ·  %s  ·  reputation +%d" % [t.name, _price(E.price(int(t.credits), p), int(t.supplies)), int(t.rep)]
-		vs.add_child(_act_button(text, why, String(t.chime), func(): _do(Holonet.act(pid, id))))
+		vs.add_child(_act_button(text, why, String(t.chime), func(): _do(func(): return Holonet.act(pid, id))))
 
 	# local voice
 	var lv := _section(into, "Local voice", "Local voice. Resting mood: Friendly, not Calm. Limit: 1 per world.")
@@ -728,7 +727,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 	else:
 		lv.add_child(_act_button("Hire local voice: %s · %d cr" % [Holonet.voice_name(pid), int(Holonet.VOICE.credits)], Holonet.voice_problem(pid),
 			"%s runs a cantina on %s and everybody listens to her. Or him. The file's smudged. Either way, people listen." % [Holonet.voice_name(pid), p.name],
-			func(): _do(Holonet.hire_voice(pid))))
+			func(): _do(func(): return Holonet.hire_voice(pid))))
 
 	# recent
 	var log: Array = p.get("rep_log", [])
@@ -782,7 +781,7 @@ func _outreach_page() -> void:
 		var why := Holonet.outreach_problem(pid)
 		var b := _act_button("%s · %d cr" % [Holonet.OUTREACH.name, int(Holonet.OUTREACH.credits)], why, String(Holonet.OUTREACH.chime), func():
 			_out_pick = pid
-			_do(Holonet.outreach(pid)))
+			_do(func(): return Holonet.outreach(pid)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 		var fb := UITheme.button("Map", func(): focus_requested.emit(pid))
@@ -865,7 +864,7 @@ func _senate_page() -> void:
 		var ab := UITheme.label(String(b.about), 12, UITheme.MUTED, true)
 		ab.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cc.add_child(ab)
-		cc.add_child(_act_button("Broadcast · %s" % _price(int(b.credits), int(b.supplies)), Senate.broadcast_problem(id), String(b.chime), func(): _do(Senate.broadcast(id))))
+		cc.add_child(_act_button("Broadcast · %s" % _price(int(b.credits), int(b.supplies)), Senate.broadcast_problem(id), String(b.chime), func(): _do(func(): return Senate.broadcast(id))))
 
 
 # ---------------------------------------------------------------- requisitions
@@ -917,9 +916,9 @@ func _requisitions_page() -> void:
 					names.append(String(o.name))
 				cc.add_child(UITheme.label(", ".join(names), 13, UITheme.MUTED, true))
 				var m := Game.mixoo_ship()
-				var mb := _act_button("Send on Mixoo-1", "" if not m.is_empty() else "Mixoo-1 isn't free", "", func(): _do(Envoy.send(w, "ship")))
+				var mb := _act_button("Send on Mixoo-1", "" if not m.is_empty() else "Mixoo-1 isn't free", "", func(): _do(func(): return Envoy.send(w, "ship")))
 				cc.add_child(mb)
-				cc.add_child(_act_button("Send by freighter · %s" % GS.duration_text(Envoy.freighter_secs(w)), "", "", func(): _do(Envoy.send(w, "freighter"))))
+				cc.add_child(_act_button("Send by freighter · %s" % GS.duration_text(Envoy.freighter_secs(w)), "", "", func(): _do(func(): return Envoy.send(w, "freighter"))))
 		"there":
 			var dest := Envoy.dest()
 			var offs := _section(col, "The %s requisition office" % String(Game.planets[dest].name),
@@ -948,8 +947,8 @@ func _requisitions_page() -> void:
 					("  ·  ready in %s" % GS.duration_text(float(o.hours) * 3600.0)) if float(o.get("hours", 0.0)) > 0.0 else "  ·  right away"]
 				cc.add_child(UITheme.label(terms, 13, UITheme.TEXT, true))
 				var oid := String(o.id)
-				cc.add_child(_act_button("Requisition", Envoy.problem(o), "", func(): _do(Envoy.buy(oid))))
-			var hb := _act_button("Bring Chime home", "", "", func(): _do(Envoy.come_home()))
+				cc.add_child(_act_button("Requisition", Envoy.problem(o), "", func(): _do(func(): return Envoy.buy(oid))))
+			var hb := _act_button("Bring Chime home", "", "", func(): _do(func(): return Envoy.come_home()))
 			col.add_child(hb)
 		_:
 			pass
@@ -976,7 +975,10 @@ func _kamino_page() -> void:
 	match Kamino.array():
 		"offered":
 			arr.add_child(UITheme.label("Cost: %s. Build time: %s." % [_price(Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES), GS.duration_text(Kamino.ARRAY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
-			arr.add_child(_act_button("Build the array", Kamino.build_problem(), "Up a ladder with a hydrospanner. My favourite.", func(): _do(Kamino.build_array())))
+			arr.add_child(_act_button("Build the array", Kamino.build_problem(), "Up a ladder with a hydrospanner. My favourite.", func():
+				_do(func(): return Kamino.build_array())
+				if Kamino.array() == "building":
+					Sfx.play("build_start")))
 		"building":
 			var l := UITheme.label("", 14, UITheme.GOLD, true)
 			arr.add_child(l)
@@ -997,7 +999,7 @@ func _kamino_page() -> void:
 	od.add_child(row)
 	for n in [1, 2, 4, Kamino.MAX_ORDER]:
 		var k: int = n
-		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.price()], Kamino.order_problem(k), "", func(): _do(Kamino.order(k)))
+		var b := _act_button("Order %d  ·  %d supplies" % [k, k * Kamino.price()], Kamino.order_problem(k), "", func(): _do(func(): return Kamino.order(k)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
 	var wait := _section(col, "At Kamino", "Pickup: any ship with free berths")

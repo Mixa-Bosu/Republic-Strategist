@@ -3,7 +3,7 @@
 # scan runs for two turns; scan_result.txt has what it finds.
 [bg mixoo_medbay cut]
 [music music/music_command]
-[sfx console_beeps]
+[sfx cockpit_on -4]
 [show cider neutral right]
 Cider: Lie back, sir. Arms by your sides. This one takes a while.
 Cider: Hunker? We're starting.

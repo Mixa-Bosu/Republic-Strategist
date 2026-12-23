@@ -4124,7 +4124,7 @@ func _do(t: float) -> void:
 
 ## A man or a target is picked out.
 func _pick_sound() -> void:
-	Sfx.play("select_man" if Sfx.stream("select_man") != null else "ui_click")
+	Sfx.play("select_man")
 
 
 func select(u: Dictionary) -> void:

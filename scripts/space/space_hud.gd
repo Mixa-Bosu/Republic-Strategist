@@ -609,7 +609,7 @@ func say(who: String, line: String) -> void:
 	_comm.show_face(cid)
 	_comm_line = Speech.type_out(_comm.text, voice, line, {"radio": true, "max": 6.0})
 	_comm_t = _comm_line.total + 3.0 + line.length() * 0.02
-	Sfx.play("radio_b", -14.0)
+	Sfx.play("call_in", -5.0)
 
 
 # ================================================================ goals
@@ -1142,7 +1142,7 @@ func _ready_squadron(kind: String) -> void:
 	var why: String = Game.space.order_squadron(b, u, kind)
 	if why != "":
 		view._toast(why)
-		Sfx.play("ui_back")
+		Sfx.play("ui_refused")
 		return
 	Sfx.play("ui_confirm")
 	var prep: float = float(u.hangar.queue[-1].prep)

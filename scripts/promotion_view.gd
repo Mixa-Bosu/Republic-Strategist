@@ -75,6 +75,7 @@ func _show(t: Dictionary, was: String) -> void:
 		c.queue_free()
 	_cards = []
 	_at = Time.get_ticks_msec()
+	Sfx.play("promotion")
 	var tier := 0
 	while tier < Perks.RANKS.size() and Perks.taken(t, tier) != "":
 		tier += 1
@@ -163,7 +164,7 @@ func _take(id: String, t: Dictionary) -> void:
 	if _busy or not Perks.take(t, id):
 		return
 	_busy = true
-	Sfx.play("ui_confirm")
+	Sfx.play("perk_pick")
 	Game.queue_save()
 	Game.changed.emit()
 	for c in _cards:

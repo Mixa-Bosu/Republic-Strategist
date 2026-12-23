@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.134 (Dec 23): Alarms and menus have their own sounds
+All of them Casper's picks. The last big group: 45 sounds.
+
+- **Ground battle:** your turn, the droids' turn, a droid spotted, a command post taken, goals done and lost, red warning, overwatch, slow motion on a killing shot, a target marked, aiming, picking a soldier, the droid calling for help.
+- **Menus:** clicks, tabs, screens opening and shutting, a button you can't press, money spent, the holotable's map (zoom, a world, a ship, a course set), pause, game saved, the title screen.
+- **News over the radio:** the call opens with what it is about: an attack, a building or ship that is ready, research done, a world won or lost. Everything else opens as a plain call and shuts with one.
+- **Crew and ships:** promotion, perk picked, armour changed, a part fitted on a ship, battle won, battle lost.
+- **One press, one sound:** a button that does two things plays the one that says more.
+- Buttons made after a screen opened click too (many were silent), and a refused press says so.
+- Not in yet, no good one found: the hologram on and off, a single spark, the military hangar alarm, a droid breaking, the clones' steps. New ones are coming for him to hear.
+- For other code: `Sfx.screen(panel)` gives a panel its opening and shutting sounds; `button.set_meta("press", "ui_tab")` picks another click; `Game.deal(what)` runs a purchase and plays paid, done or refused; `NEWS` in `scripts/talk/transmission_panel.gd` is which news opens with what; `CLICKS` in `scripts/sfx.gd` is which sound wins.
 ## v0.133.1 (Dec 23): The title's salute, and a fireteam with five ways to stand
 Casper on the title's last clip: "The end of Minks' salute into his at ease looks a little like the transition between animations isnt smooth, and when the squad is there they each take turns inspecting their weapons, have some standing a little differently, the commander taking helmet comms or something."
 

@@ -68,7 +68,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _say(t: String) -> void:
 	_toast.text = t
-	Sfx.play("ui_confirm")
 
 
 func _panel(title: String, help: String) -> VBoxContainer:
@@ -109,7 +108,7 @@ func _rebuild() -> void:
 		sup.add_child(UITheme.label("Next upkeep in %s" % GS.duration_text(next_up), 14, UITheme.MUTED))
 	if int(Game.eco.get("arrears", 0)) > 0:
 		sup.add_child(UITheme.label("⚠ Upkeep short by %d. Buildings are losing condition." % Game.eco.arrears, 15, UITheme.ACCENT, true))
-	var rq := UITheme.button("Requisition %d supplies · %d credits" % E.REQUISITION, func(): _say(E.requisition()))
+	var rq := UITheme.button("Requisition %d supplies · %d credits" % E.REQUISITION, func(): _say(Game.deal(E.requisition)))
 	rq.set_meta("help", "Buy supplies with credits")
 	rq.disabled = Game.credits[Game.REPUBLIC] < E.REQUISITION[1]
 	sup.add_child(rq)
@@ -128,10 +127,10 @@ func _rebuild() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	dp.add_child(row)
-	var lb := UITheme.button("Borrow %d cr + %d supplies" % [E.LOAN.credits, E.LOAN.supplies], func(): _say(E.take_loan()))
+	var lb := UITheme.button("Borrow %d cr + %d supplies" % [E.LOAN.credits, E.LOAN.supplies], func(): _say(Game.deal(E.take_loan)))
 	lb.set_meta("help", "Interest: %d%%. Deadline: %d days." % [int(E.LOAN.interest * 100), int(E.LOAN.days)])
 	row.add_child(lb)
-	var pb := UITheme.button("Pay back", func(): _say(E.repay()))
+	var pb := UITheme.button("Pay back", func(): _say(Game.deal(E.repay)))
 	pb.disabled = Game.eco.loans.is_empty()
 	pb.set_meta("help", "Pays off the oldest loan first")
 	row.add_child(pb)
@@ -160,7 +159,7 @@ func _rebuild() -> void:
 		var own := UITheme.label("In stock: %d" % E.parts_of(id), 13, UITheme.GOLD if E.parts_of(id) > 0 else UITheme.MUTED)
 		own.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		br.add_child(own)
-		var bb := UITheme.button("Buy · %d" % pt.cost, func(): _say(E.buy_part(id)))
+		var bb := UITheme.button("Buy · %d" % pt.cost, func(): _say(Game.deal(E.buy_part.bind(id))))
 		bb.disabled = Game.credits[Game.REPUBLIC] < int(pt.cost)
 		br.add_child(bb)
 

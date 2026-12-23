@@ -16,7 +16,7 @@ Computer: Warning. Reactor containment failure on deck nine. Warning. Reactor co
 The deck lurches under your boots. Lights die, then come back red.
 [show minks neutral left]
 Minks: That was no accident. That was the reactor's safeties, all of them, all at once.
-[sfx radio_b -4]
+[sfx call_in 4]
 Jorgensen: All hands, this is the Admiral. Somebody aboard my ship has sabotaged the reactor.
 Jorgensen: I'm taking a squad down to deck nine. If she can be saved, we'll save her. And if there's a traitor down there, I'll find him.
 Minks: Admiral, let us come with you...
@@ -105,7 +105,7 @@ Then nothing.
 Cider: Easy, sir. Easy. You went down hard. Headache?
 You: Like someone's driving a nail through my skull.
 Cider: Mm. Let's have a look, then. Basic scan only, so stay still.
-[sfx console_beeps]
+[sfx cockpit_on -4]
 [hide cider fade]
 [bg chip_scan 0.8]
 [zoom 1.04 10 left]

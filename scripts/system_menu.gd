@@ -383,6 +383,7 @@ func _build_save() -> void:
 		var n := _name_edit.text.strip_edges()
 		Saves.save_new(n if n != "" else "Saved game")
 		_build()
+		Sfx.play("game_saved")
 		_say("Saved.")))
 	go.focus_mode = Control.FOCUS_NONE
 	go.custom_minimum_size = Vector2(110, 44)
@@ -476,6 +477,7 @@ func _slot(m: Dictionary, saving: bool) -> Control:
 			_sure = ""
 			Saves.write(slot, Game.save_data(), String(m.get("name", "")))
 			_build()
+			Sfx.play("game_saved")
 			_say("Saved over \"%s\"." % m.get("name", "")))
 	if slot.begins_with("save_") or not m.ok:
 		var sure := _sure == "delete " + slot

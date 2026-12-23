@@ -4,7 +4,6 @@
     python3 tools/cine_sfx.py            writes into assets/audio/sfx/
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
-comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
 radio_open     a comm channel opening: a short rush of static that dies away to a hiss (v0.79.4)
 hangar_alarm   one whoop of a hangar's klaxon, with the hangar ringing after it (v0.119)
 
@@ -76,21 +75,6 @@ def _burst(n, lo, hi, decay, seed):
     return shaped_noise(n, lambda f: band(f, lo, hi), seed) * np.exp(-t / decay)
 
 
-def comlink_off():
-    secs = 0.3
-    n = int(RATE * secs)
-    out = np.zeros(n)
-    # The button: a soft tick. Then the set shutting off: two short tones, the second lower.
-    out += _burst(n, 1800, 5200, 0.006, 6) * 0.5
-    for at, hz, gain in [(0.03, 1568, 1.0), (0.115, 1047, 0.85)]:
-        k = int(at * RATE)
-        m = int(0.08 * RATE)
-        tt = np.arange(m) / RATE
-        env = np.clip(tt / 0.004, 0, 1) * np.exp(-tt / 0.028)
-        out[k:k + m] += (np.sin(2 * np.pi * hz * tt) + 0.25 * np.sin(2 * np.pi * hz * 2 * tt)) * env * gain
-    save("comlink_off", out, 0.45)
-
-
 def radio_open():
     """What a story's [sfx radio_static] plays (Sfx.ONCE). The looping
     radio_static.wav is 3.6 s of flat, full-band hiss: fine as a faint bed
@@ -158,7 +142,7 @@ def hangar_alarm():
     save("hangar_alarm", out, 0.7)
 
 
-ALL = [gunship_ride, comlink_off, radio_open, hangar_alarm]
+ALL = [gunship_ride, radio_open, hangar_alarm]
 
 if __name__ == "__main__":
     import sys

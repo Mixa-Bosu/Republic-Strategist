@@ -1462,8 +1462,8 @@ func _radio(kind: String) -> String:
 
 
 func _play_radio() -> String:
-	Sfx.play(TransmissionPanel.CHIRP, -14.0)
-	return "Radio key-up (B) played. Fire a transmission above to hear the static under it."
+	Sfx.play("call_in", -3.0)
+	return "Radio call played. Fire a transmission above to hear the static under it."
 
 
 ## Your first ship jumps to the edge of the nearest Separatist world.
