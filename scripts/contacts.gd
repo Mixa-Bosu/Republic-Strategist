@@ -1148,4 +1148,4 @@ static func _fight_card(reg: String, o: Dictionary, j: Dictionary) -> Dictionary
 		var there := not ship_there(reg).is_empty()
 		acts = [{"id": "land", "icon": "ship", "text": "Land", "hot": true, "off": Game.battles.has(o.pid)} if there else {"id": "world", "icon": "planet", "text": "Show world", "hot": true},
 			{"id": "cancel", "icon": "x", "text": "Cancel"}]
-	return {"icon": j.icon, "title": j.title, "type": "Uninvited help" if String(o.kind) == "favour" else "Mission to command", "facts": facts, "acts": acts}
+	return {"icon": j.icon, "title": j.title, "type": "Favour" if String(o.kind) == "favour" else "Mission to command", "facts": facts, "acts": acts}
