@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.144.1 (Dec 23): The clone in the class menu keeps his boots
+- The big clone in Lockers > Classes stood too low from the second visit on, with the toe of his front boot cut off. He stands the same way every time now.
+
 ## v0.144 (Dec 23): Officers have a page in the class menu
 The last part of the class menu: the merged classes of v0.140 and the officers' perks in the layout Casper picked ("One class at a time").
 
