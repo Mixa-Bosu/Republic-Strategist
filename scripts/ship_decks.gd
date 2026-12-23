@@ -367,7 +367,11 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, CONSOLE_AT), Vector3(1.4, 0, 0.9))
 	info.console = root.position + CONSOLE_AT + Vector3(0, 1.0, 0)
 	_teams_terminal(root, info)
-	arms_rack(root)
+	# (the Military Police hang theirs up here too: CrewGuard)
+	info.pegs = []
+	for g: Node3D in arms_rack(root):
+		var rack := Transform3D(Basis.IDENTITY, root.position) * (g.get_parent() as Node3D).transform
+		info.pegs.append(RoomDressing.peg_at(g, rack, Vector3(Models.bounds(g, Transform3D.IDENTITY).get_center().x, 0, -0.01), "hangar", "hangar"))
 	# The back wall with the lift in it, off to the right.
 	var door_w := 1.5
 	var door_h := 2.3

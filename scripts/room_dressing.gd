@@ -647,10 +647,10 @@ static func _rack(pivot: Node3D, width: float, dist: float, info: Dictionary) ->
 	for x in [-1.15, -0.74]:
 		_mount(pivot, "dc15a", Vector3(x, 1.42, face))
 	_watch_peg(pivot, Vector3(-0.33, 1.56, face), info)
-	for x in [0.12, 0.46]:
-		_mount(pivot, "dc15s", Vector3(x, 1.78, face))
+	for x in [0.12, 0.52]:
+		_peg(pivot, pivot.transform, Vector3(x, 1.56, face), info, "war")
 	for k in 4:
-		_mount(pivot, "dc17", Vector3(0.0 + k * 0.19, 1.08, face))
+		_mount(pivot, "dc17", Vector3(0.0 + k * 0.19, 0.84, face))
 	_mount(pivot, "z6", Vector3(1.1, 1.45, face))
 	var spot := SpotLight3D.new()
 	spot.light_color = Color("e4ecff")
@@ -722,6 +722,18 @@ static func _mount(pivot: Node3D, file: String, at: Vector3) -> void:
 ## The peg for the rifle of whoever's on watch (CrewRifle), with a rifle like
 ## his on it for while he's off somewhere else.
 static func _watch_peg(pivot: Node3D, at: Vector3, info: Dictionary) -> void:
+	_peg(pivot, pivot.transform, at, info, "war")
+	if (info.get("pegs", []) as Array).is_empty():
+		return
+	info.watch_peg = info.pegs.pop_back()
+	(info.watch_peg.node as Node3D).visible = false
+	var spot := func(p: Vector3) -> Vector3: return _xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
+	info.watch_peg.merge({"post": spot.call(Vector3(at.x + 1.35, 0, at.z - 1.25)), "way": spot.call(Vector3(at.x + 1.35, 0, 0)) - spot.call(Vector3(at.x + 1.35, 0, at.z))})
+
+
+## A carbine upright on its peg like the others, but one a man can hang up and
+## take down (CrewRifle; CrewGuard's Military Police use all of info.pegs).
+static func _peg(rack: Node3D, to_world: Transform3D, at: Vector3, info: Dictionary, room: String) -> void:
 	var g := TrooperRig.blaster_model(1.8)
 	if g == null:
 		return
@@ -729,14 +741,21 @@ static func _watch_peg(pivot: Node3D, at: Vector3, info: Dictionary) -> void:
 	var b := Models.bounds(g, Transform3D.IDENTITY)
 	var c := b.get_center()
 	g.position = Vector3(at.x - c.x, at.y - c.y, at.z - b.end.z)
-	g.visible = false
-	pivot.add_child(g)
-	_box(pivot, Vector3(0.1, 0.03, 0.1), Vector3(at.x, at.y - b.size.y / 2.0 - 0.015, at.z - 0.05), Models.mat(TRIM, 0.6, 0.4))
-	var spot := func(p: Vector3) -> Vector3: return _xf(pivot, Transform3D(Basis.IDENTITY, p)).origin
+	rack.add_child(g)
+	_box(rack, Vector3(0.1, 0.03, 0.1), Vector3(at.x, at.y - b.size.y / 2.0 - 0.015, at.z - 0.05), Models.mat(TRIM, 0.6, 0.4))
+	if not info.has("pegs"):
+		info.pegs = []
+	info.pegs.append(peg_at(g, to_world, at, room, "hub"))
+
+
+## What CrewRifle has to know about a rifle on a peg: `node` the rifle, `at`
+## where it hangs (world), `stop` where a man stands to reach it. `to_world`
+## is the rack's own frame, `at` the middle of the rifle against the board in
+## it (the board behind it, further along z).
+static func peg_at(node: Node3D, to_world: Transform3D, at: Vector3, room: String, deck: String) -> Dictionary:
 	var stop := Vector3(at.x + 0.04, 0, at.z - 0.63)
-	info.watch_peg = {"node": g, "at": _xf(pivot, g.transform),
-		"stop": {"name": "the weapons rack", "room": "war", "deck": "hub", "kind": "line", "what": "rifle", "at": spot.call(stop), "face": spot.call(stop + Vector3(0, 0, 1))},
-		"post": spot.call(Vector3(at.x + 1.35, 0, at.z - 1.25)), "way": spot.call(Vector3(at.x + 1.35, 0, 0)) - spot.call(Vector3(at.x + 1.35, 0, at.z))}
+	return {"node": node, "at": to_world * node.transform, "rack": room,
+		"stop": {"name": "the weapons rack", "room": room, "deck": deck, "kind": "line", "what": "rifle", "at": to_world * stop, "face": to_world * (stop + Vector3(0, 0, 1))}}
 
 
 ## The wall behind the table: a wide window out to space, with a planet.
@@ -1389,8 +1408,9 @@ static func _locker_room(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	root.add_child(rack)
 	_box(rack, Vector3(0.88, 1.7, 0.22), Vector3(0, 1.0, -0.13), dark)
 	_box(rack, Vector3(0.78, 0.03, 0.03), Vector3(0, 1.8, -0.25), _emit(ORANGE, 0.9))
-	for k in 3:
-		_mount(rack, "dc15a" if k % 2 == 0 else "dc15s", Vector3(-0.27 + k * 0.27, 1.0, -0.24))
+	for x in [-0.27, 0.27]:
+		_mount(rack, "dc15a", Vector3(x, 1.0, -0.24))
+	_peg(rack, _xf(pivot, rack.transform), Vector3(0, 1.3, -0.24), info, "lock")
 	ShipKit.prop(root, "ammo", "Ammo", Vector3(LOCK_X.y - 1.0, 0, LOCK_Z.x + 0.42), PI / 2.0)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(LOCK_X.y - 1.0, 0, LOCK_Z.x + 0.42))), Vector3(1.1, 0, 0.6))
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(LOCK_X.x + 0.25, 0, LOCK_Z.x + 0.75))), Vector3(0.4, 0, 1.3))

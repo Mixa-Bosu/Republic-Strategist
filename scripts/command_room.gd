@@ -914,7 +914,7 @@ func _refresh_medbay() -> void:
 	var gone := Game.cast_dead("pike")
 	var sully: TrooperRig = _crew["sully"]
 	var want: Array = MARKER_QUIET if gone else MARKER_CHATTY
-	if sully.anim_cycle != want and not _roam.is_out("sully"):
+	if sully.anim_cycle != want and not _roam.is_out("sully") and _roam.sitting("sully") != 0:
 		sully.play_cycle(want, 0.8)
 	var t := _medbay_medic() if gone else {}
 	var uid := int(t.get("uid", -1))
@@ -1048,9 +1048,11 @@ func _refresh_looks() -> void:
 	for id in _crew.keys():
 		var old: TrooperRig = _crew[id]
 		var look := Cast.look_of(String(id), true)   # (helmet off to eat: that's the walker's doing)
-		if String(old.get_meta("look", "")) == look:
+		# (Soi's on watch; one of the Military Police has his rifle about him.)
+		var gun: bool = id == "tessek" or CrewGuard.carries(aboard_as(id))
+		if String(old.get_meta("look", "")) == look and old.armed == gun:
 			continue
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, old.armed)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, gun)
 		rig.copy_setup(old)
 		rig.transform = old.transform
 		rig.visible = old.visible
@@ -1622,13 +1624,11 @@ func _build_bunkers() -> void:
 		var ci := Cast.info(id)
 		if ci.is_empty() or Game.cast_dead(id):
 			continue
-		var t: Dictionary = Game.cast_trooper(id)
-		if ci.has("joins"):
-			t = _bunk_joiner(String(ci.joins))
-			if t.is_empty():
-				continue   # not here yet, or fallen
+		var t := aboard_as(id)
+		if ci.has("joins") and t.is_empty():
+			continue   # not here yet, or fallen
 		here.append([id, t, sp])
-	var key := ",".join(here.map(func(e): return "%s:%d:%s:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0], true), String(e[2].get("room", ""))]))
+	var key := ",".join(here.map(func(e): return "%s:%d:%s:%s" % [e[0], int(e[1].get("uid", -1)), Cast.look_of(e[0], true), String(e[2].get("room", "")) + ("+" if CrewGuard.carries(e[1]) else "")]))
 	if key == _bunk_key:
 		return
 	_bunk_key = key
@@ -1640,7 +1640,7 @@ func _build_bunkers() -> void:
 	for e in here:
 		var id: String = e[0]
 		var sp: Dictionary = e[2]
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id, true), false)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id, true), CrewGuard.carries(e[1]))
 		rig.position = sp.at
 		rig.anim_set = "hub"
 		rig.anim = String(sp.anim)
@@ -1688,9 +1688,12 @@ func helmet_on(id: String, yes: bool) -> void:
 		(b.helmet as Node3D).visible = not yes
 
 
-## The trooper a later joiner arrived as (Halves is Vulpes, CT-4417, in the
-## army): alive in one of your armies, else {}.
-func _bunk_joiner(num: String) -> Dictionary:
+## The trooper he is in one of your armies, with his class and his wounds, or
+## {}: by his number if he came as a joiner (Halves is Vulpes, CT-4417).
+func aboard_as(id: String) -> Dictionary:
+	var num := String(Cast.info(id).get("joins", ""))
+	if num == "":
+		return Game.cast_trooper(id)
 	for a in Game.armies:
 		if a.faction != Game.REPUBLIC:
 			continue

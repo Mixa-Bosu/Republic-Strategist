@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.123 (Dec 23): The Military Police carry their rifles aboard
+Casper: "make sure anyone with the military police role usually carries their rifle while in the hub".
+
+- **Anyone whose class is Military Police** has his rifle in both hands wherever he stands and wherever he walks, lift included. It goes by the class he has now: train a man and he fetches one from the rack, make him infantry again and it goes back. Nobody aboard starts as one, so it's Pte. Marker, Pte. Bell, Pte. Crowe or Lt. Looker (and Halves and Dumpling once they're here).
+- **On watch** he stands with his back to the wall and his eyes on the room. He nods while he talks, like Cpl. Soi. Marker stands beside the bed in the medbay instead of sitting on it.
+- **To eat, sit down, work or sleep** he hangs the rifle up on the way, on the rack that's least of a detour, and takes it down again afterwards. So does a wounded man. It never goes on his back.
+- **The racks:** the carbines in the war room, the locker room and the hangar can be taken down now. Each rack keeps a peg free for every man of the police. In the war room they hang at one height, with the pistols under them.
+- Fixed: a man whose next stop was on another deck than the place he was going to rode the lift up and down for ever.
+- For other code: `CrewGuard` (`scripts/crew/crew_guard.gd`) has who, where and which rack; `info.pegs` of a room are the rifles that come off (`RoomDressing.peg_at`); `room.aboard_as(id)` is the trooper a man of the hub is in your army.
+
+Checked: four of them for over an hour and a half of their day, with dinners, bunks, jobs, a wounded one and one changing class: a rifle is in his hands or on his peg, never both and never neither, and in their hands 85 to 90% of an ordinary day. Hands, arms and rifle measured against their bodies at the racks and in all four walks. All 39 places they stand watch at looked at. Hub, walking, dinner and all 76 chats without a fault.
 ## v0.122 (Dec 23): Attachments cost credits
 Casper: "I want it so the attachments on troopers, you have to buy them now, with credits, you have to buy them per trooper."
 

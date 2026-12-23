@@ -104,6 +104,7 @@ var places: Array = []
 var tools := {}                # what there is to work with (CrewTools.stock)
 var on := false
 var ask := true                # (a test may have them roam whatever they'd like to tell you)
+var guard: CrewGuard           # the Military Police and their rifles
 var _plans := {}               # deck -> CrewPaths
 var _rider: Man                # who has the lift, till its doors shut behind him
 var _mine := {}                # deck -> true: its doors are open for one of them
@@ -120,6 +121,7 @@ func setup(r: Node3D) -> void:
 	room = r
 	places = CrewLife.places(r._dressing, r._decks)
 	tools = CrewTools.stock(r)
+	guard = CrewGuard.new(self, r._dressing, r._decks)
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
@@ -151,6 +153,7 @@ func tick(delta: float) -> void:
 			_lay_tables()
 		else:
 			for m: Man in men.values():
+				m.post = m.post.get("home", m.post)
 				_put(m, m.post)
 			_lay_tables()
 	elif on and _last > 0 and now - _last > AWAY:
@@ -162,10 +165,12 @@ func tick(delta: float) -> void:
 		_ask_one()
 		_send_somebody(delta)
 	_doors(delta)
+	guard.tick()
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
 		if on:
+			guard.mind(m)
 			_step(m, delta)
 		_show(m)
 		m.last = m.rig.transform
@@ -185,6 +190,7 @@ func _find_men() -> void:
 				_no_job(m)
 				if m.rifle != null:
 					m.rifle.gone()
+					guard.let_go(m)
 				if rig == null:
 					men.erase(id)
 				else:
@@ -208,7 +214,7 @@ func _find_men() -> void:
 		m.pad = null
 		m.foot = null
 		m.body = CrewBody.on_rig(rig, was)
-		m.rifle = CrewRifle.on_rig(rig, m.rifle, room._dressing.get("watch_peg", {})) if rig.armed else null
+		m.rifle = guard.rifle_for(m, rig)
 		if m.post.is_empty():
 			_learn_post(m)
 		elif m.away:
@@ -342,6 +348,7 @@ func _follow(m: Man) -> void:
 	var near := _free_places(m, boss.place.room)
 	if near.is_empty():
 		return
+	near = guard.rather(m, near, boss.place.room != "mess" or randf() < CrewGuard.HOLDS)
 	near.sort_custom(func(a, b): return (a.at as Vector3).distance_to(boss.place.at) < (b.at as Vector3).distance_to(boss.place.at))
 	go(m, near[0])
 
@@ -350,7 +357,7 @@ func _free_places(m: Man, where: String) -> Array:
 	if CrewLife.deck_of(where) != "hub" and room.lift_locked():
 		return []
 	return places.filter(func(p):
-		return p.room == where and p != m.place and not p.has("bed") and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and p.name != m.place.name and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.
@@ -388,7 +395,7 @@ func abed(id: String) -> CrewRest:
 
 ## Would there be anything for him to do there, once he got there?
 func _could(m: Man, p: Dictionary, what: String) -> bool:
-	if armed(m):
+	if armed(m) and (p == m.place or _on_watch(m, p)):
 		return false
 	if what == "haul":
 		return can_haul(CrewLife.PILES.find(p.name))
@@ -453,26 +460,26 @@ func _room_for(p: Dictionary) -> float:
 
 ## The free place in a room nearest to a point, but `least` metres off it.
 func free_near(m: Man, where: String, to: Vector3, least: float) -> Dictionary:
-	var best := {}
-	var d := INF
 	var open := _free_places(m, where).filter(func(p): return not p.has("jobs"))
 	if m.post.room == where and m.place != m.post:
 		open.append(m.post)
-	for p in open:
-		var far := (p.at as Vector3).distance_to(to)
-		if far >= least and far < d:
-			d = far
-			best = p
-	return best
+	open = open.filter(func(p): return (p.at as Vector3).distance_to(to) >= least)
+	open.sort_custom(func(a, b): return (a.at as Vector3).distance_to(to) < (b.at as Vector3).distance_to(to))
+	if open.is_empty():
+		return {}
+	# (with his rifle he'd go a step further to keep it in his hands)
+	var stands: Dictionary = guard.rather(m, open)[0]
+	return stands if (stands.at as Vector3).distance_to(to) < (open[0].at as Vector3).distance_to(to) + 1.2 else open[0]
 
 
 func _next_place(m: Man) -> Dictionary:
+	var holds := randf() < CrewGuard.HOLDS   # (one of the police would rather keep his rifle)
 	var rooms: Dictionary = CrewMood.rooms(m.life.rooms, self)
 	if m.life.get("rounds", false):
 		# Uro looks into every room in turn.
 		for k in rooms.size():
 			m.beat += 1
-			var some := _free_places(m, rooms.keys()[m.beat % rooms.size()])
+			var some := guard.rather(m, _free_places(m, rooms.keys()[m.beat % rooms.size()]), holds)
 			if not some.is_empty():
 				return some.pick_random()
 		return {}
@@ -484,6 +491,7 @@ func _next_place(m: Man) -> Dictionary:
 			open.append(m.post)
 		if open.is_empty():
 			continue
+		open = guard.rather(m, open, holds)
 		var bed := _bunk_for(m) if r == "bunk" else {}
 		if not bed.is_empty() and randf() < 0.45:
 			open = [bed]
@@ -507,6 +515,7 @@ func _next_place(m: Man) -> Dictionary:
 
 ## Send him to a place. False if he can't get there.
 func go(m: Man, to: Dictionary) -> bool:
+	to = guard.at(m, to)
 	var plan: CrewPaths = _plans.get(m.deck)
 	if plan == null or not _plans.has(to.deck) or m.leg != "" or m.doing == SERVE:
 		return false
@@ -540,6 +549,7 @@ func go(m: Man, to: Dictionary) -> bool:
 	if m.rifle != null and not m.rifle.peg.is_empty() and m.rifle.has != _on_watch(m, to):
 		# His rifle stays on the rack, or it's what he goes there for.
 		if m.rifle.has:
+			guard.rack_for(m, to)
 			via.push_front(m.rifle.peg.stop)
 		else:
 			via.append(m.rifle.peg.stop)
@@ -687,11 +697,12 @@ func scatter() -> void:
 func _put(m: Man, to: Dictionary) -> void:
 	if m.rig == null:
 		return
-	if to != m.post and men.values().any(func(o: Man): return o != m and o.rig != null and o.place == to):
+	if to != m.post and men.values().any(func(o: Man): return o != m and o.rig != null and (o.place.at as Vector3).distance_to(to.at) < 0.3):
 		# (never two men on the one seat)
 		to = free_near(m, to.room, to.at, 0.0)
 		if to.is_empty():
 			to = m.post
+	to = guard.at(m, to)
 	_no_meal(m)
 	_no_job(m)
 	_no_rest(m)
@@ -715,6 +726,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.body != null:
 		m.body.reset()
 	if m.rifle != null:
+		if not _on_watch(m, to):
+			guard.rack_for(m, to)
 		m.rifle.settle(_on_watch(m, to))
 	_settled(m, 0.0)
 	# (he's been here a while: likely as not he's in the middle of something)
@@ -783,7 +796,7 @@ func _step(m: Man, delta: float) -> void:
 		b.lying = m.rest if m.rest != null and m.rest.down else null
 		b.gaze = _gaze(m)
 	if m.rifle != null:
-		m.rifle.tick(m.doing != STAY and not (m.place == m.post and m.gone >= m.total - 0.1 and m.via.is_empty()), delta)
+		m.rifle.tick(m.doing != STAY and not (_on_watch(m, m.place) and m.gone >= m.total - 0.1 and m.via.is_empty()), delta)
 	match m.doing:
 		STAY:
 			if m.place.kind == "eat" and m.place.room == "mess" and room._dressing.has("mess_line"):
@@ -1069,9 +1082,11 @@ func _stop_taken(m: Man, stop: Dictionary) -> bool:
 	for o: Man in men.values():
 		if o == m or o.rig == null or o.via.is_empty():
 			continue
-		if o.doing == SERVE and o.via[0] == stop:
+		# (two pegs on a rack are too close for two men)
+		var same: bool = o.via[0] == stop or (stop.what == "rifle" and o.via[0].what == "rifle" and (o.via[0].at as Vector3).distance_to(stop.at) < 0.9)
+		if o.doing == SERVE and same:
 			return true
-		if o.via[0] == stop and o.doing in [WALK, TURN] and o.deck == m.deck and m.via[0] == stop and o.total - o.gone < m.total - m.gone:
+		if same and o.doing in [WALK, TURN] and o.deck == m.deck and m.via[0] == stop and o.total - o.gone < m.total - m.gone:
 			return true
 	return false
 
@@ -1320,12 +1335,13 @@ func _ride(m: Man, delta: float) -> void:
 				m.t = 0.0
 		"away":
 			m.t += delta
-			if m.t < RIDE_TIME * (2.0 if "hub" not in [m.deck, m.place.deck] else 1.0) or room._lifting:
-				return
-			var there: Dictionary = room._lift_of(m.place.deck)
-			var plan: CrewPaths = _plans[m.place.deck]
-			m.deck = m.place.deck
+			# (to where his next stop is: his rifle may hang on another deck)
 			var goal := m.goal()
+			if m.t < RIDE_TIME * (2.0 if "hub" not in [m.deck, goal.deck] else 1.0) or room._lifting:
+				return
+			var there: Dictionary = room._lift_of(goal.deck)
+			var plan: CrewPaths = _plans[goal.deck]
+			m.deck = goal.deck
 			var way := plan.way(_flat(there.step), _before_seat(plan, goal) if sits_at(goal) else _flat(goal.at), _crowd(m))
 			if way.is_empty():
 				way = PackedVector2Array([_flat(there.step)])
@@ -1548,7 +1564,7 @@ func _stand_clip(m: Man) -> String:
 		return CONSOLE
 	# (first of all: with his rifle in his hands that's the only way he stands.
 	# Casper on Soi: "he only does that animation if hes not holding his rifle")
-	if m.rifle != null and m.place == m.post and (m.rifle.has or not on):
+	if armed(m) or (m.life.get("watch", false) and m.place == m.post and not on):
 		return CrewRifle.WATCH
 	var sad: String = hurt_or_sad(m.id)
 	if sad != "":
@@ -1573,7 +1589,9 @@ func armed(m: Man) -> bool:
 
 ## Does he stand watch there? A wounded man leaves his rifle on the rack.
 func _on_watch(m: Man, there: Dictionary) -> bool:
-	return there == m.post and not (on and hurt(m.id))
+	if on and hurt(m.id):
+		return false
+	return there == m.post if m.life.get("watch", false) else there.has("watch")
 
 
 ## What he says goes with a nod if his rifle's in his hands (true then).
