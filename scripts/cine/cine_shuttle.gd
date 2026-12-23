@@ -1407,14 +1407,6 @@ static func embark(opts := {}) -> CineShot:
 ## engines.
 static func _sounds(s: CineShot, sc: Scene) -> void:
 	var cut := sc.cut
-	var t := 0.0
-	while t < float(cut.pilot) - 0.4:
-		s.sounds.append([t, "klaxon", 0.0 if t < float(cut.inside) else -4.0])
-		t += 1.8
-	while t < float(cut.end) - 1.0:
-		# (through her hull, once the hatch is shut)
-		s.sounds.append([t, "klaxon", -17.0 if t < float(cut.leave) else -6.0])
-		t += 1.8
 	for m in sc.men:
 		if m.has("rack"):
 			for clip in m.takes_t0:
@@ -1445,6 +1437,11 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 	s.sounds.append([float(cut.lift) - 4.6, "shuttle_start", 0.0])
 	s.sounds.append([float(cut.leave) + 1.3, "shuttle_leave", 0.0])
 	s.beds = [[0.0, float(cut.pilot) + 0.2, "room_hangar", -3.0, 0.8, 0.4], [float(cut.leave), -1.0, "room_hangar", -3.0, 0.4], [float(cut.pilot), float(cut.leave) + 0.2, "shuttle_in", 0.0, 2.5, 0.4]]
+	# The alarm blows once every four turns of the beacons (klaxon.ogg is as long
+	# as that), one alarm the whole time: on the deck, from inside her bay,
+	# through her hull once the hatch is shut, and on the deck again as she goes.
+	s.beds.append_array([[0.0, float(cut.inside) + 0.1, "klaxon", 0.0, 0.01, 0.2, 0.0], [float(cut.inside) - 0.1, float(cut.pilot) + 0.2, "klaxon", -4.0, 0.2, 0.4, 0.0],
+		[float(cut.pilot), float(cut.leave) + 0.1, "klaxon", -17.0, 0.2, 0.2, 0.0], [float(cut.leave) - 0.1, float(cut.end), "klaxon", -6.0, 0.2, 1.2, 0.0]])
 
 
 # ================================================================ the crossing

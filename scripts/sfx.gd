@@ -29,11 +29,8 @@ const VOLUME := {"text_blip": -16.0, "radio_open": -10.0, "reveal_rise": -7.0,
 	"turn_yours": 1.6, "turn_droids": 1.7, "contact": 0.7, "kill_slow": 1.2, "report_won": 1.7, "report_lost": 2.5}
 ## Every moment in the game has a sound of its own, by its own name. Until its
 ## file is in the folder, one the game already had stands in: [file, dB, pitch].
-## A moment that is neither here nor in the folder is silent.
-const STAND_INS := {
-	"droid_break": ["droid_down", 0.0, 1.0],
-	"klaxon": ["hangar_alarm", -9.0, 1.0],
-}
+## A moment that is neither here nor in the folder is silent. (Nothing needs one since v0.151.)
+const STAND_INS := {}
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,

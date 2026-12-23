@@ -5,7 +5,6 @@
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
 radio_open     a comm channel opening: a short rush of static that dies away to a hiss (v0.79.4)
-hangar_alarm   one whoop of a hangar's klaxon, with the hangar ringing after it (v0.119)
 
     python3 tools/cine_sfx.py radio_open     writes that one only
 """
@@ -106,43 +105,7 @@ def radio_open():
     save("radio_open", out, 0.8)
 
 
-def hangar_alarm():
-    """One whoop of the klaxon over a hangar deck (the attack shuttle's
-    boarding scene plays one every 1.8 s). A horn, not a beep: a buzzy tone
-    that climbs a fourth in half a second and holds, through a horn's narrow
-    band, and the big steel room ringing for a second after it stops."""
-    secs = 2.6
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    blows = 1.05
-    # Its pitch: up from 330 Hz to 440 Hz, and a slight sag as it is let go.
-    rise = 0.5 - 0.5 * np.cos(np.pi * np.clip(t / 0.5, 0.0, 1.0))
-    hz = 330.0 + 110.0 * rise - 14.0 * np.clip((t - 0.85) / 0.2, 0.0, 1.0)
-    phase = 2 * np.pi * np.cumsum(hz) / RATE
-    horn = np.zeros(n)
-    for k in range(1, 15):
-        # A reed's buzz: every harmonic, the odd ones stronger, none above the horn's band.
-        level = (1.0 if k % 2 else 0.55) / k ** 0.9
-        horn += level * np.sin(k * phase + 0.7 * k)
-    env = np.minimum(1.0, t / 0.03) * np.where(t < blows, 1.0, np.exp(-(t - blows) / 0.035))
-    # (the motor behind it: a flutter of thirty a second)
-    horn = horn * env * (1.0 + 0.12 * np.sin(2 * np.pi * 31.0 * t))
-    spec = np.fft.rfft(horn)
-    f = np.fft.rfftfreq(n, 1.0 / RATE)
-    horn = np.fft.irfft(spec * band(f, 380, 2600, 0.5), n)
-    # The hangar: the same sound back off steel walls, dying away inside a second.
-    rng = np.random.default_rng(119)
-    m = int(RATE * 1.1)
-    tail = rng.normal(size=m) * np.exp(-np.arange(m) / (RATE * 0.26))
-    tail[: int(RATE * 0.018)] = 0.0
-    tail = np.fft.irfft(np.fft.rfft(tail) * band(np.fft.rfftfreq(m, 1.0 / RATE), 250, 3200, 0.6), m)
-    wet = np.fft.irfft(np.fft.rfft(horn, 2 * n) * np.fft.rfft(tail, 2 * n), 2 * n)[:n]
-    out = horn / np.abs(horn).max() + 0.42 * wet / np.abs(wet).max()
-    out = out * np.where(t > secs - 0.3, (secs - t) / 0.3, 1.0)
-    save("hangar_alarm", out, 0.7)
-
-
-ALL = [gunship_ride, radio_open, hangar_alarm]
+ALL = [gunship_ride, radio_open]
 
 if __name__ == "__main__":
     import sys

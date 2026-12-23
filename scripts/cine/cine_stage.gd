@@ -179,6 +179,8 @@ func _bed(i: int) -> void:
 		var p := Sfx.loop(String(b[2]), self, float(b[3]) if b.size() > 3 else 0.0)
 		if p == null:
 			return
+		if b.size() > 6:
+			p.play(fposmod(time - float(b[6]), p.stream.get_length()))
 		_beds[i] = [p, p.volume_db]
 	var up := CineKit.ramp(time, from, from + maxf(float(b[4]) if b.size() > 4 else BED_FADE, 0.01))
 	var down := CineKit.ramp(time, till - maxf(float(b[5]) if b.size() > 5 else BED_FADE, 0.01), till) if till < INF else 0.0

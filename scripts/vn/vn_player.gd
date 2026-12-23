@@ -1160,6 +1160,21 @@ func _set_fx(kind: String, colour: String = "", way: String = "") -> void:
 	var p := _particles(kind, colour, way)
 	if p:
 		layer.add_child(p)
+		if kind == "sparks":
+			_crackle(p)
+
+
+## One spark is heard every few seconds while they fall, never two on top of
+## each other (Casper, on a handful of them: "too much stuff going on").
+func _crackle(sparks: Node) -> void:
+	var next := Timer.new()
+	next.one_shot = true
+	sparks.add_child(next)
+	next.timeout.connect(func():
+		if is_visible_in_tree():
+			Sfx.play("sparks", 0.0, 0.14)
+		next.start(randf_range(2.4, 5.5)))
+	next.start(0.5)
 
 
 func _particles(kind: String, colour: String, way: String) -> CPUParticles2D:

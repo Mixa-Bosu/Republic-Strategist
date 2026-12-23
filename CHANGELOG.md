@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.151 (Dec 24): The last of the sounds
+Casper: "Done music and sound". All fourteen of his picks are in, so everything he was asked about has its own sound. The new blasters (Z-6, DC-15A, the two pistols, RPS-6) still borrow another gun's; some for them are coming for him to hear.
+
+- **The hangar's alarm** is a deep horn with a navy alarm under it. It blows once for every four turns of the red beacons, on the deck, through the shuttle's open hatch and dully through her hull.
+- **The hologram** on the holotable has a sound for coming on and one for going off.
+- **Sparks in a story** jump one at a time, every few seconds, with a crackle each.
+- **A droid breaks** like an old arcade robot, a bit different each time. His note: "H is good but if you could find better, if not dont worry".
+- **The clones' steps on the ship** are boots on something solid. The old ones sounded "heavy on a light material". Their clothes and armour are softer.
+- Picked again and already in: rifle check, the droids' turn, a target marked, research done, promotion, perk picked, battle lost.
+- For other code: a bed in a cutscene (`s.beds`) can say when its loop began, so the next cut carries on where the last one left off. `STAND_INS` in `scripts/sfx.gd` is empty and can take the next missing sound.
+- Checked: every cutscene and story played through, four ground battles, the ship's rooms, the menus, all 379 credits.
+
 ## v0.150.2 (Dec 24): The hangar's loose ends
 Casper, on v0.148: "Hangar looks good". The whole change was read again with fresh eyes, and what turned up is fixed.
 
