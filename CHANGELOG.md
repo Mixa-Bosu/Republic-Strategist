@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119.5 (Dec 23): The ship screen's slots fold out
+Casper: "in the ships menu when I go through the weapons, defence, and special slots theres no fold out animation for the menus, lets spice it up there a little".
+
+- The slot you click folds out while the open one folds shut, with a light along the edge that moves and a small spring at the end.
+- Its choices slide in one after the other and their icons pop up.
+- The ship turns a little to show the part it's about, the line reaches out to her hull again and a ring goes off where it lands.
+- About a third of a second, and you never wait for it: you can click a choice or the next slot while it's still moving.
+
 ## v0.119.4 (Dec 23): Every short rank has its full stop
 Casper: "Capt Uro is still read like that, not Capt. Uro in his above head box, make sure all the ranks are like this".
 

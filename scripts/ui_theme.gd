@@ -200,7 +200,7 @@ static func tab_style(b: Button, on: bool) -> void:
 ## each PanelContainer with a glass box picks the shader up as it appears.
 static func watch(tree: SceneTree) -> void:
 	tree.node_added.connect(func(n: Node):
-		if n is PanelContainer:
+		if n is PanelContainer and not n.is_node_ready():      # (not one that's only been moved)
 			n.ready.connect(_glaze.bind(n), CONNECT_ONE_SHOT))
 
 

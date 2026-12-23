@@ -22,6 +22,10 @@ const TURN := -38.0           # the angle she shows herself from, in degrees
 const SHUT := 66.0            # how tall a fitting is while it isn't open
 ## Where each fitting sits on a hull, as shares of her size (x to her left,
 ## z towards the bow); the leader lines end on the plating nearest to it.
+const FOLD := 0.27            # seconds a fitting takes to open or shut
+const ROW_GAP := 0.03         # its choices come in this far apart
+const ROW_IN := 0.2
+const NUDGE := {"off": 8.0, "def": -2.0, "util": -13.0}
 const PLACES := {"off": Vector3(0.12, 0.3, -0.12), "def": Vector3(0.3, 0.05, 0.12), "util": Vector3(0.34, -0.2, -0.26)}
 
 var _id := -1
@@ -39,6 +43,20 @@ var _pad: Node3D              # the projector under her
 var _drag := false
 var _clock := 0.0
 var _tick := 0.0
+# The fittings fold out and shut (Casper, Dec 23: "theres no fold out animation
+# for the menus, lets spice it up there a little"). Everything is laid out at
+# once and only drawn on its way there, so a click never has to wait: the next
+# fold starts from wherever this one has got to (_fold_to, _fold_step).
+var _fold := 99.0             # seconds since the last one started
+var _tall := {}               # slot -> how tall its pane is now
+var _from := {}               # slot -> how tall it was when the fold began
+var _full := {}               # slot -> how tall it ends up
+var _rows: Array = []         # the open one's choices, sliding in one by one
+var _ghost: Control           # what the shutting one had in it, fading
+var _ghost_in := ""           # ...and whose it was
+var _edge: Control            # the light along the edge that's moving
+var _nudge := 0.0             # she turns a little to show the part it's about
+var _rung := true             # the ring on her hull has gone off
 var _spots := {}              # slot -> the point on her hull its line ends on
 var _pulse := {}              # slot -> 1..0 after something was fitted
 var _lines: Control
@@ -242,6 +260,11 @@ func open(id: int) -> void:
 	_sheet = ""
 	_yaw = TURN
 	_sway = 0.0
+	_drop_ghost()
+	_tall.clear()
+	_from.clear()        # (all three shut: the first one folds out as you come in)
+	_fold = 0.0
+	_rung = false
 	show()
 	move_to_front()
 	_rebuild()
@@ -312,7 +335,9 @@ func _process(delta: float) -> void:
 	if not _drag:
 		_sway += delta
 	# She shows her good side and leans a little to and fro; drag for the rest.
-	_rig.rotation_degrees.y = _yaw + sin(_sway * 0.22) * 9.0
+	_nudge = lerpf(_nudge, float(NUDGE.get(_open, 0.0)), 1.0 - exp(-delta * 5.0))
+	_rig.rotation_degrees.y = _yaw + _nudge + sin(_sway * 0.22) * 9.0
+	_fold_step(delta)
 	_rig.position.y = sin(_clock * 0.5) * 0.035
 	_rig.frame(_clock, delta)
 	var p := deg_to_rad(21.0)
@@ -343,8 +368,14 @@ func _draw_lines() -> void:
 		var bend := Vector2(from.x - 92.0, from.y)
 		var col := UITheme.GOLD if slot == _open else UITheme.LINE
 		var pulse := float(_pulse.get(slot, 0.0))
-		_lines.draw_polyline(PackedVector2Array([from, bend, at]), Color(col, 0.9), 1.5, true)
-		_lines.draw_circle(at, 4.5, col, true, -1.0, true)
+		# (The one you just opened reaches out to her again.)
+		var out := smoothstep(0.0, 1.0, _fold / (FOLD * 1.2)) if slot == _open else 1.0
+		var pts := PackedVector2Array([from, from.lerp(bend, minf(1.0, out * 3.0))])
+		if out > 0.34:
+			pts.append(bend.lerp(at, (out - 0.33) / 0.67))
+		_lines.draw_polyline(pts, Color(col, 0.9), 1.5, true)
+		if out >= 1.0:
+			_lines.draw_circle(at, 4.5, col, true, -1.0, true)
 		if pulse > 0.0:
 			_lines.draw_arc(at, 6.0 + (1.0 - pulse) * 46.0, 0, TAU, 48, Color(UITheme.GOLD, pulse), 2.0, true)
 
@@ -372,10 +403,15 @@ func _rebuild() -> void:
 		_fighter_pane(a)
 	if is_instance_valid(_list):
 		_keep = _list.scroll_vertical
+	if is_instance_valid(_ghost) and _ghost.get_parent() != null:
+		_ghost.get_parent().remove_child(_ghost)
 	for c in _right.get_children():
 		_right.remove_child(c)
 		c.queue_free()
 	_panes.clear()
+	_full.clear()
+	_rows.clear()
+	_edge = null
 	_list = null
 	if Game.fittings.takes(a):
 		for slot in Fittings.SLOTS:
@@ -383,6 +419,9 @@ func _rebuild() -> void:
 				_open_pane(a, slot)
 			else:
 				_shut_pane(a, slot)
+		for b in _right.find_children("*", "BaseButton", true, false):
+			Sfx._wire(b)
+	_fold_step(0.0)
 	# (Not while you're typing her new name.)
 	if _sheet != "" and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		_fill_sheet(a)
@@ -601,6 +640,73 @@ func _craft(kind: String, px: Vector2) -> TextureRect:
 
 # ---------------------------------------------------------------- right: the three fittings
 
+## Open this one; the one that was open folds shut.
+func _fold_to(slot: String) -> void:
+	if slot == _open:
+		return
+	_drop_ghost()
+	var old: Control = _panes.get(_open)
+	if is_instance_valid(old) and old.has_meta("inside"):
+		_ghost = old.get_meta("inside")
+		_ghost.get_parent().remove_child(_ghost)
+		_ghost.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		_ghost_in = _open
+	_from = _tall.duplicate()
+	_open = slot
+	_keep = 0
+	_fold = 0.0
+	_rung = false
+	Sfx.play("door", -21.0, 0.06)
+	_rebuild()
+
+
+func _drop_ghost() -> void:
+	if is_instance_valid(_ghost):
+		_ghost.queue_free()
+	_ghost = null
+	_ghost_in = ""
+
+
+## Where the fold has got to: the panes' heights (with a little spring), the
+## choices sliding in one after the other, the old ones fading.
+func _fold_step(delta: float) -> void:
+	_fold += delta
+	var t := clampf(_fold / FOLD, 0.0, 1.0)
+	var k := 1.0 + 2.1 * pow(t - 1.0, 3.0) + 1.1 * pow(t - 1.0, 2.0)
+	for slot in _panes:
+		var pane: Control = _panes[slot]
+		if not is_instance_valid(pane):
+			continue
+		_tall[slot] = lerpf(float(_from.get(slot, SHUT)), float(_full[slot]), k)
+		if not is_equal_approx(pane.custom_minimum_size.y, _tall[slot]):
+			pane.custom_minimum_size.y = _tall[slot]
+		if slot == _ghost_in and pane.has_meta("row"):
+			(pane.get_meta("row") as Control).modulate.a = clampf((_fold - 0.06) / 0.14, 0.0, 1.0)
+	if is_instance_valid(_ghost):
+		_ghost.modulate.a = 1.0 - clampf(_fold / 0.13, 0.0, 1.0)
+		if _ghost.modulate.a <= 0.0:
+			var whose := _ghost_in
+			_drop_ghost()
+			_ghost_in = whose       # (his row is still coming up)
+	for i in _rows.size():
+		var row: Control = _rows[i]
+		if not is_instance_valid(row):
+			continue
+		var r := clampf((_fold - 0.05 - i * ROW_GAP) / ROW_IN, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - r, 3.0)
+		row.offset_transform_enabled = r < 1.0
+		row.offset_transform_position = Vector2((1.0 - e) * 46.0, 0)
+		row.modulate.a = e
+		var coin: Control = row.get_meta("coin")
+		coin.offset_transform_enabled = r < 1.0
+		coin.offset_transform_scale = Vector2.ONE * maxf(0.0, 1.0 + 2.7 * pow(r - 1.0, 3.0) + 1.7 * pow(r - 1.0, 2.0))
+	if is_instance_valid(_edge):
+		_edge.visible = t < 1.0
+		_edge.queue_redraw()
+	if not _rung and _fold > FOLD * 1.2:
+		_rung = true
+		_pulse[_open] = 1.0
+
 ## A round button face with a line icon in it.
 func _coin(icon: String, px: float, col: Color) -> Control:
 	var c := Control.new()
@@ -640,19 +746,26 @@ func _shut_pane(a: Dictionary, slot: String) -> void:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size.y = SHUT
-	b.pressed.connect(func():
-		_open = slot
-		_keep = 0
-		_rebuild())
+	b.clip_contents = true
+	b.pressed.connect(_fold_to.bind(slot))
 	_right.add_child(b)
 	_panes[slot] = b
+	_full[slot] = SHUT
+	if slot == _ghost_in and is_instance_valid(_ghost):
+		b.add_child(_ghost)
+		_ghost.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_ghost.position = Vector2(12, 12)
+		_ghost.size.x = RIGHT_W - 24.0
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 13)
 	UITheme.fill(row)
+	row.anchor_bottom = 0      # (its line stays at the top while the pane folds)
 	row.offset_left = 14
 	row.offset_right = -14
+	row.offset_bottom = SHUT
 	b.add_child(row)
+	b.set_meta("row", row)
 	row.add_child(_coin(Fittings.icon_of(mid) if fam != "" else "plus", 48, UITheme.LINE))
 	var txt := _two(Fittings.SLOT_TITLES[slot] if fam == "" else "%s: %s" % [Fittings.SLOT_TITLES[slot], Fittings.gives(fam, Fittings.level_of(mid)).to_lower()],
 		Fittings.FAMILIES[fam].name if fam != "" else "Empty", 14, 21, true)
@@ -683,9 +796,16 @@ func _open_pane(a: Dictionary, slot: String) -> void:
 	p.add_theme_stylebox_override("panel", UITheme.frame(UITheme.PANEL, UITheme.LINE, 12))
 	_right.add_child(p)
 	_panes[slot] = p
+	# A window on what's in it: the pane can be any height on its way open.
+	var win := Control.new()
+	win.clip_contents = true
+	win.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(win)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 9)
-	p.add_child(col)
+	col.anchor_right = 1
+	win.add_child(col)
+	p.set_meta("inside", col)
 	col.add_child(UITheme.title(Fittings.SLOT_TITLES[slot], 21))
 	var fams: Array = Game.fittings.choices(a, slot)
 	var small := fams.size() > 5
@@ -697,11 +817,24 @@ func _open_pane(a: Dictionary, slot: String) -> void:
 	_list.add_child(rows)
 	col.add_child(_list)
 	for f in fams:
-		rows.add_child(_choice(a, f, small))
+		var one := _choice(a, f, small)
+		rows.add_child(one)
+		_rows.append(one)
 	# As tall as it needs to be, up to what the other two leave over.
 	var tall: float = fams.size() * (44.0 if small else 60.0) + (fams.size() - 1) * (4.0 if small else 8.0)
 	var room := size.y - TOP - 14.0 - 2.0 * (SHUT + 12.0) - 24.0 - 38.0
 	_list.custom_minimum_size.y = minf(tall, room)
+	_full[slot] = col.get_combined_minimum_size().y + 24.0
+	_edge = Control.new()
+	_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(_edge)
+	var edge := _edge
+	_edge.draw.connect(func():
+		var glow := 1.0 - clampf(_fold / FOLD, 0.0, 1.0)
+		var y := edge.size.y + 11.0
+		for i in 8:
+			edge.draw_rect(Rect2(-11, y - 4.0 * (i + 1), edge.size.x + 22, 4), Color(UITheme.LINE, glow * 0.32 * (1.0 - i / 8.0)))
+		edge.draw_line(Vector2(-11, y), Vector2(edge.size.x + 11, y), Color(UITheme.TEXT, minf(1.0, glow * 1.6)), 2.5))
 	if _keep > 0:
 		var keep := _keep
 		var sc := _list
@@ -727,7 +860,10 @@ func _choice(a: Dictionary, fam: String, small: bool) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	row.add_child(h)
-	h.add_child(_coin(d.icon, 32 if small else 42, UITheme.GOLD if on else UITheme.LINE))
+	var coin := _coin(d.icon, 32 if small else 42, UITheme.GOLD if on else UITheme.LINE)
+	coin.offset_transform_pivot_ratio = Vector2(0.5, 0.5)
+	h.add_child(coin)
+	row.set_meta("coin", coin)
 	h.add_child(_two(d.name, d.does, 13 if small else 15, 16 if small else 19, false))
 	var o: Dictionary = Game.fittings.offer(a, fam)
 	var tip := "%s. %s." % [d.name, Fittings.gives(fam, maxi(1, have))]
