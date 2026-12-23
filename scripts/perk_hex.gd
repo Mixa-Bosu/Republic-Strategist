@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.5 - 2.0
-	var tint := Color(Classes.info(String(perk.get("cls", ""))).col)
+	var tint := Perks.colour(String(perk.get("cls", "")))
 	var back := Color(0.02, 0.09, 0.16, 0.92)
 	var fill := Color(tint, 0.0)
 	var ring := Color(UITheme.LINE, 0.35)

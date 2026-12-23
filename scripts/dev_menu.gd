@@ -17,7 +17,7 @@ const GS := preload("res://scripts/game_state.gd")
 const TEST_RANKS := ["private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
 
 # Test battle setup (Casper, round 17).
-var _mix := {"infantry": 2, "mp": 1, "medic": 1, "spotter": 1, "sniper": 1, "signaller": 1}
+var _mix := {"infantry": 2, "mp": 1, "medic": 1, "arf": 1, "sniper": 1, "signaller": 1}
 var _rank_i := 3
 var _droids := 2
 var _special := 0
@@ -201,7 +201,7 @@ func _ready() -> void:
 		["Down beside them", _relieve_now, "Your first ship with a detachment is there already, and lands beside whoever has called (or would call next)."],
 	])
 	_section(body, "CLASSES (v0.86)", [
-		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then Riot Control. Close this menu to see it."],
+		["Next memory", _next_memory, "The next thing you remember comes back to you now, scene and all: Military Police, then the shield line and its heavy armour. Close this menu to see it."],
 		["Get every handbook", func(): return _books("got"), "Every handbook is yours, as if you'd asked everyone and fought beside the 91st Headhunters Company. Hand them in at the research table, Classes tab."],
 		["Finish reading", func(): return _books("read"), "Vale finishes the handbook he's on."],
 		["Finish training", _trained, "Everyone who is learning a class has learned it."],

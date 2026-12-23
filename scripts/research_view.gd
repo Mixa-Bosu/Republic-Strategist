@@ -604,7 +604,7 @@ func _book_state(id: String) -> Array:
 	if b.has("none"):
 		return ["Teacher: none yet", UITheme.MUTED]
 	if b.has("memory"):
-		var due := Memories.asking() and Handbooks.hint(b.opens[0]) != Memories.hint("guard")
+		var due: bool = Memories.asking() and b.memory == "shields"
 		return ["Talk to %s" % Cast.short_of(Memories.doctor()) if due else "From your memory", UITheme.GOLD if due else UITheme.MUTED]
 	if Handbooks.studying() == id:
 		return ["Status: being read", UITheme.GOLD]
@@ -642,7 +642,7 @@ func _book_card(id: String) -> Button:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 3)
 	row.add_child(col)
-	var nm := UITheme.label(Handbooks.names(id), 17, UITheme.TEXT, true)
+	var nm := UITheme.label(Handbooks.entry(id), 17, UITheme.TEXT, true)
 	var st := _book_state(id)
 	var sub := UITheme.label(String(st[0]), 13, st[1], true)
 	for l in [nm, sub]:
@@ -665,16 +665,15 @@ func _book_detail(id: String) -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 4)
 	row.add_child(col)
-	col.add_child(UITheme.label(String(b.title) if have else Handbooks.names(id), 19, UITheme.TEXT))
+	col.add_child(UITheme.label(String(b.title) if have else Handbooks.entry(id), 19, UITheme.TEXT))
 	if have:
 		col.add_child(UITheme.label(("From %s. %s" % [Handbooks.owner(id), b.about] if Handbooks.BOOKS.has(id) else String(b.about)), 13, UITheme.MUTED, true))
 	var gives := []
 	for c in b.opens:
 		var what := "%s: %s" % [Classes.info(c).name, Classes.info(c).about]
-		var util: Dictionary = Abilities.info(String(Abilities.FOR_CLASS.get(c, "")))
-		if not util.is_empty():
-			what += " In battle: %s." % util.name
-		gives.append(what)
+		gives.append(what + " In battle: %s." % ", ".join(Abilities.class_buttons(c).map(func(a): return String(Abilities.info(a).name))))
+	if Handbooks.BOOKS.has(id) and Handbooks.ways_of(b.opens[0]).size() > 1:
+		gives.append("Training: %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH])
 	var wear := Handbooks.armour_words(id)
 	if wear != "":
 		gives.append("Armour: " + (wear if id in ["medic", "mp"] else wear.trim_suffix(")") + ", plain)"))

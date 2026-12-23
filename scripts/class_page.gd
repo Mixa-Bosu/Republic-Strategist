@@ -345,7 +345,7 @@ func _fill_stats() -> void:
 
 ## The buttons this class has in a fight before any perk.
 static func buttons_of(id: String) -> Array:
-	return [String(Abilities.FOR_CLASS.get(id, "grenade"))]
+	return Abilities.class_buttons(id)
 
 
 func _fill_kit() -> void:
@@ -473,7 +473,7 @@ func _fill_perks() -> void:
 		row.add_theme_constant_override("separation", 10)
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_side.add_child(row)
-		var rank := Perks.rank_for({}, i)
+		var rank: String = Perks.RANKS[i]
 		var side := VBoxContainer.new()
 		side.custom_minimum_size.x = 38
 		side.alignment = BoxContainer.ALIGNMENT_CENTER

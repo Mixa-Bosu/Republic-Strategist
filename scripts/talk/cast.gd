@@ -46,7 +46,7 @@ const CAST := {
 		"kit": "77_pilot", "paint": "hunker",
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
-	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "Spotter",
+	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "ARF Trooper",
 		"col": "6fd07a", "start_rel": 10,
 		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
 		# gold panels, the winged dagger on his chest, the soy fish on his
@@ -153,7 +153,7 @@ const BUNK := {
 	"starrs": {"tag": "CK", "name": "Corporal Starrs", "rank": "corporal", "role": "Signaller",
 		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true, "hair": "hair_gree", "face": "fhair2_reference"}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
-	"finch": {"tag": "CK", "name": "Corporal Finch", "rank": "corporal", "role": "Spotter",
+	"finch": {"tag": "CK", "name": "Corporal Finch", "rank": "corporal", "role": "ARF Trooper",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
 	# Lt Looker (Casper, Dec 20): Hagen's officer look with his kama, no
 	# pauldron or strap. Since Dec 22 he has the antenna, and Uro the sun
@@ -225,7 +225,7 @@ const HUB := ["minks", "rook", "hunker", "pike", "vale", "chime", "tessek", "sul
 
 ## The tutorial squad aboard Mixoo-1 (besides you).
 const TUTORIAL := [
-	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "Spotter"},
+	{"id": "tessek", "num": "CT-5512", "rank": "corporal", "role": "ARF Trooper"},
 	{"id": "vale", "num": "CT-2087", "rank": "private", "role": ""},
 	{"id": "chime", "num": "CT-3341", "rank": "private", "role": "Signaller"},   # Casper (Dec 18): "hes a signaller"
 	{"id": "pike", "num": "CT-8830", "rank": "lance", "role": "Medic"},
@@ -244,7 +244,7 @@ const ABOARD := ["vale", "sully"]
 const LOOKERS_TEAM := [
 	{"id": "looker", "num": "CT-3058", "rank": "lieutenant", "role": "", "cls": "barc"},
 	{"id": "starrs", "num": "CT-5051", "rank": "corporal", "role": "Signaller"},
-	{"id": "finch", "num": "CT-7135", "rank": "corporal", "role": "Spotter"},
+	{"id": "finch", "num": "CT-7135", "rank": "corporal", "role": "ARF Trooper"},
 	{"id": "plasma", "num": "CT-9042", "rank": "private", "role": "Medic"},
 	{"id": "crowe", "num": "CT-1183", "rank": "private", "role": ""},
 ]
@@ -266,7 +266,7 @@ const ALLIES := {
 	"ash": {"name": "Private Ash", "rank": "private", "role": "496th Special Environment Battalion", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
 	"hatch": {"name": "Sergeant Hatch", "rank": "sergeant", "role": "38th Armoured Division", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
 	"tread": {"name": "Corporal Tread", "rank": "corporal", "role": "38th Armoured Division", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
-	"gauge": {"name": "Private Gauge", "rank": "private", "role": "38th Armoured Division", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
+	"gauge": {"name": "Private Gauge", "rank": "private", "role": "38th Armoured Division", "cls": "mp", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
 	# The 91st's, 100th's and 50th's, each painted for Casper by name (Dec 19).
 	"merrick": {"name": "Sergeant Merrick", "rank": "sergeant", "role": "91st Headhunters Company", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
 	"mellow": {"name": "Sergeant Mellow", "rank": "sergeant", "role": "91st Headhunters Company", "cls": "arc", "col": "d6544f", "kit": "91_ace",
@@ -277,7 +277,7 @@ const ALLIES := {
 	"mixa": {"name": "Sergeant Mixa", "rank": "sergeant", "role": "50th Saberjowl Regiment", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
 	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th Saberjowl Regiment", "cls": "ordnance", "col": "a9b45c", "kit": "50_man", "body": {"marks": "whisk", "straps": true, "back": "rocket"}},
 	# (the 50th have a Bell of their own)
-	"bell50": {"name": "Private Bell", "rank": "private", "role": "50th Saberjowl Regiment", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
+	"bell50": {"name": "Private Bell", "rank": "private", "role": "50th Saberjowl Regiment", "cls": "arf", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 

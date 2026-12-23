@@ -540,7 +540,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		hud.lesson("")
 		if sight != null and not test and not Game.flags.get("dark_told", false):
 			Game.flags["dark_told"] = true
-			hud.lesson("Droids stay hidden until a clone spots them. Best sight: scouts, spotters, snipers. Send them first.")
+			hud.lesson("Droids stay hidden until a clone spots them. Best sight: ARF, BARC, snipers. Send them first.")
 		elif air.kind != "" and not test and not Game.flags.get("air_told_" + air.kind, false):
 			Game.flags["air_told_" + air.kind] = true
 			hud.lesson(air.lesson())
@@ -1192,7 +1192,7 @@ func _add_terminal(c: Vector2i, kind: String) -> void:
 func _captive_trooper() -> Dictionary:
 	if not relief.is_empty() and _relief_row().has("prisoner"):
 		return Beside.prisoner(relief.reg, _relief_row())   # one of theirs (beside.gd)
-	var classes := ["infantry", "infantry", "infantry", "medic", "spotter", "sniper", "signaller", "ordnance", "recon", "mp"]
+	var classes := ["infantry", "infantry", "infantry", "medic", "arf", "sniper", "signaller", "ordnance", "mp"]
 	var cls: String = classes[randi() % classes.size()]
 	return {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": ["private", "private", "lance", "corporal"][randi() % 4],
 		"role": "", "cls": cls, "uid": -2000 - randi() % 1000,   # a battle-only id; the campaign gives him a real one
@@ -3332,7 +3332,7 @@ func _note_report(winner: String) -> void:
 		if mission.kind != "clear":
 			report.lines.append(["flag", mission.last_word(winner)])
 	for u in units:
-		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false) and not u.t.get("captive", false):
+		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false) and not u.t.get("captive", false) or u.t.get("extra", false):
 			continue
 		if u.t.get("captive", false):
 			if u.hp > 0:
@@ -4465,7 +4465,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			if free:
 				begin_interact()
-		KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
+		KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			var ids := perks.abils(selected)
 			if free and mode == "util" and ids.find(selected.util) == k - KEY_4:
 				hud._go_pressed()      # the same key again does it

@@ -198,13 +198,23 @@ func from_ship(u: Dictionary, style: String) -> int:
 	return int((ships.get(int(u.get("army", -99)), {}) as Dictionary).get(style, 0))
 
 
+## Who steadies a man standing there ("" = nobody): the leader from close by,
+## an officer with Command Voice from twice as far, whoever leads.
+func _steadied(u: Dictionary, at: Vector2i) -> String:
+	if not boss.is_empty() and boss.hp > 0 and not is_same(u, boss) and steadies(boss.t) and Vector2(boss.cell).distance_to(Vector2(at)) <= NEAR:
+		return String(boss.t.name)
+	var o: Dictionary = b.perks.near("off_voice", at, BattlePerks.VOICE, u)
+	return "" if o.is_empty() else String(o.t.name)
+
+
 ## [label, n] for everything a leader does to this shot.
 func aim(u: Dictionary, target: Dictionary, at: Vector2i, out: Array) -> void:
 	if u.side == Game.REPUBLIC:
 		if u.get("turret", false) or u.get("thing", false):
 			return
-		if not boss.is_empty() and boss.hp > 0 and not is_same(u, boss) and steadies(boss.t) and Vector2(boss.cell).distance_to(Vector2(at)) <= NEAR:
-			out.append(["Steadied by %s" % boss.t.name, STEADY])
+		var by := _steadied(u, at)
+		if by != "":
+			out.append(["Steadied by %s" % by, STEADY])
 		if u.get("charge", false):
 			out.append(["Charge", CHARGE_AIM])
 		var n := from_ship(u, "bold")

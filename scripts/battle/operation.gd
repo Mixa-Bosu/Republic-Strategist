@@ -852,7 +852,7 @@ static func _prisoners(pid: String, n: int, test: bool) -> Array:
 					out.append(t)
 	while out.size() < n:
 		out.append({"name": "CT-%04d" % randi_range(1000, 9999), "rank": ["private", "private", "lance", "corporal"].pick_random(), "role": "",
-			"cls": ["infantry", "infantry", "infantry", "medic", "spotter", "signaller", "recon", "mp"].pick_random(), "uid": -6400 - out.size(), "captive": true})
+			"cls": ["infantry", "infantry", "infantry", "medic", "arf", "signaller", "sniper", "mp"].pick_random(), "uid": -6400 - out.size(), "captive": true})
 	return out
 
 

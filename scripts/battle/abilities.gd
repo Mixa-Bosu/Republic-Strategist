@@ -4,8 +4,9 @@ extends RefCounted
 ##   1 Shoot      aim at a droid (or click it), swap targets, click again or FIRE
 ##   2 Overwatch  a cone: the first enemy who moves inside it gets shot
 ##   3 Interact   doors, terminals, lockers, captives, consoles
-##   4 Utility    one per class (Casper: the grenade goes to infantry)
-##   5, 6         what his perks added (Casper, Dec 22; scripts/perks.gd "gives")
+##   4 Utility    his class's (Casper: the grenade goes to infantry). The
+##                classes that were merged have two
+##   the next     what his perks added (Casper, Dec 22; scripts/perks.gd "gives")
 ##   the last     the leader's order (scripts/battle/command.gd)
 ## Every number a player sees in the bar comes from here or battle.gd.
 
@@ -100,6 +101,11 @@ const UTIL := {
 		"desc": "Damage: 5 (edge 2), at end of turn\nRange: next tile\nCost: 1 action\nUses: 2"},
 	"antiarmour": {"name": "Anti-Armour Round", "short": "Anti-Armour", "icon": "antiarmour", "uses": 1, "cost": 2, "target": "enemy", "range": 12.0, "dmg": 7, "edge": 2, "go": "Fire",
 		"desc": "Damage: 7 (edge 2), always hits\nIgnores shields\nUses: 1"},
+	# ---- an officer's, from the lieutenant's step (Casper, Dec 23)
+	"reserves": {"name": "Send the Reserves", "short": "Reserves", "icon": "reserves", "uses": 1, "cost": 2, "target": "self", "men": 2, "go": "Call them in",
+		"desc": "Arrive: 2 clones, at the landing zone\nCost: full turn\nUses: 1"},
+	"again": {"name": "Do It Again", "short": "Again", "icon": "again", "uses": 1, "cost": 1, "target": "ally", "range": 10.0, "go": "Give order",
+		"desc": "Target: 1 clone in sight\nEffect: all abilities ready again, full uses\nCost: 1 action\nUses: 1"},
 	# ---- what the leader can shout (Casper, Dec 22: the rank system; BattleCommand)
 	"order_move": {"name": "Move It", "icon": "order_move", "uses": 1, "cost": 0, "target": "ally", "range": 99.0, "go": "Give order",
 		"desc": "Target: 1 clone, any range\nEffect: +1 action\nCost: free\nUses: 1"},
@@ -117,12 +123,12 @@ const UTIL := {
 		"desc": "Effect: +1 action, shots cost 1 action this turn\nCost: free\nUses: 1"},
 }
 
-## Each class's utility (Casper, Dec 18: infantry gets the grenade, the rest
-## as proposed).
+## Each class's own buttons (Casper, Dec 18: infantry gets the grenade, the rest
+## as proposed). A merged class has one from each half.
 const FOR_CLASS := {
-	"infantry": "grenade", "ordnance": "detonators", "medic": "medkit", "spotter": "mark", "sniper": "pistol",
-	"signaller": "rally", "mp": "stun", "riot": "shield", "recon": "sprint", "arf": "sprint", "barc": "sprint",
-	"pilot": "strafe", "arc": "grenade", "commando": "grenade",
+	"infantry": ["grenade"], "ordnance": ["detonators"], "medic": ["medkit"], "sniper": ["pistol", "sprint"],
+	"signaller": ["rally"], "mp": ["stun", "shield"], "arf": ["mark", "sprint"], "barc": ["sprint"],
+	"pilot": ["strafe"], "arc": ["grenade"], "commando": ["grenade"],
 }
 
 ## Slicing locked doors and taking over turrets: Signallers, and anyone the
@@ -134,8 +140,8 @@ static func can_slice(t: Dictionary) -> bool:
 	return "slicer" in role or "engineer" in role or "tech" in role
 
 
-static func for_trooper(t: Dictionary) -> String:
-	return String(FOR_CLASS.get(Classes.of(t), "grenade"))
+static func class_buttons(cls: String) -> Array:
+	return FOR_CLASS.get(Classes.now(cls), ["grenade"])
 
 
 static func info(id: String) -> Dictionary:
@@ -150,7 +156,7 @@ const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.
 ## move. Everyone else, droids too, watches a narrow lane.
 const CONE_WIDE := [40.0, 1.0]
 const CONE_SHARP := [15.0, 1.0]        # a sharpshooter droid's: a long lane
-const SCOUTS := ["recon", "spotter", "arf", "barc"]
+const SCOUTS := ["arf", "barc"]
 
 
 ## The cone a unit watches: [half-angle in degrees, reach as a share of his range].

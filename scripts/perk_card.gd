@@ -47,7 +47,7 @@ func _ready() -> void:
 	var nm := UITheme.title(String(perk.name), 26 if big else 20)
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(nm)
-	var kind := UITheme.label("Battle ability" if perk.has("gives") else ("%s mastery, always on" % Classes.info(String(perk.cls)).name if int(perk.tier) == 3 else "Always on"), 14, UITheme.MUTED)
+	var kind := UITheme.label("Battle ability" if perk.has("gives") else ("%s mastery, always on" % Perks.owner(String(perk.id)) if Perks.is_mastery(int(perk.tier)) else "Always on"), 14, UITheme.MUTED)
 	words.add_child(kind)
 	if big:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -66,7 +66,7 @@ func _ready() -> void:
 		"owned":
 			col.add_child(UITheme.label("Current perk", 15, UITheme.GREEN))
 		"rank":
-			col.add_child(UITheme.label("Unlocks at: %s" % String(Ranks.info(Perks.rank_for(trooper, int(perk.tier))).n).to_lower(), 15, UITheme.MUTED))
+			col.add_child(UITheme.label("Unlocks at: %s" % String(Ranks.info(Perks.RANKS[int(perk.tier)]).n).to_lower(), 15, UITheme.MUTED))
 
 
 ## What a swap to the other perk of the pair does to him (Casper, Dec 22:

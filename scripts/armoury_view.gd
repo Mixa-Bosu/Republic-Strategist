@@ -507,7 +507,7 @@ func _name_row(e: Dictionary) -> Button:
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(nm)
-	var sub := String(t.get("role", "")) if String(t.get("role", "")) != "" else String(Classes.info(Classes.of(t)).name)
+	var sub := Classes.trade(t) if String(t.get("role", "")) != "" else String(Classes.info(Classes.of(t)).name)
 	var tone := UITheme.MUTED
 	if dead:
 		sub = "Killed in action: %s" % t.fell.p
@@ -685,7 +685,7 @@ func _about(e: Dictionary) -> String:
 		return "[b]%s[/b]. One of ours from Mixoo-1. Want his story, talk to him in the command room." % t.name
 	var bits := ["[b]%s[/b], %s." % [t.name, r.n]]
 	if String(t.get("role", "")) != "":
-		bits.append("%s." % t.role)
+		bits.append("%s." % Classes.trade(t))
 	var where := String(e.army.get("name", ""))
 	if Game.planets.has(e.army.get("planet", "")):
 		where += " at %s" % Game.planets[e.army.planet].name

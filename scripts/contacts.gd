@@ -63,7 +63,7 @@ const TANK_KINDS := ["clear", "hold", "cannon", "general", "rescue", "secure", "
 const PAY_MORE := 1.25        ## from Known on
 
 const NAMES := {"38": ["Rivet", "Axle", "Dozer"], "496": ["Sleet", "Tarn", "Flint"], "91": ["Hush", "Stray", "Viper"], "50": ["Bramble", "Fen", "Moss"]}
-const TRADES := {"38": ["ordnance", "riot", "infantry"], "496": ["sniper", "medic", "recon"], "91": ["recon", "sniper", "spotter"], "50": ["infantry", "medic", "spotter"]}
+const TRADES := {"38": ["ordnance", "mp", "infantry"], "496": ["sniper", "medic", "arf"], "91": ["arf", "sniper", "barc"], "50": ["infantry", "medic", "arf"]}
 
 ## While the screen is open he says it there himself: _tell() puts it here
 ## instead of on the radio ([[cast id, line]]).

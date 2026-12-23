@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.140 (Dec 23): Eleven classes, and officers have perks of their own
+Casper: "Military police and riot can merge. Spotter and ARF can merge. Sniper and recon can merge", "I trust your judgement", and "Officers should have different perks in their officer ranks".
+
+- **Three classes took in three others:** Riot Control is Military Police now, Recon is Sniper, Spotter is ARF. At every rank one of the two perks comes from the one old class and one from the other, so a clone can follow either path or cross over. These three have **two masteries** to pick from.
+  - **Military Police.** Buttons: Stun Shot and Shield Up. Lance corporal: Close Quarters or Thick Plates. Corporal: Restraining Bolt or Quick Shield. Sergeant: Checkpoint or Shield Bash. Warrant officer: Nobody Gets Past or Immovable.
+  - **Sniper.** Buttons: Sidearm and Sprint. Steady Aim or Pathfinder. Deadeye or Outflank. Headshot or Smoke. One Shot, One Kill or First Strike.
+  - **ARF.** Buttons: Mark Target and Sprint, and the ARF's wide overwatch cone. Camouflage or Target Marked. Ambusher or Weak Points. Snare Mine or Fire Mission. Eyes of the Legion or Forward Observer.
+- **Your clones move over by themselves.** They keep their rank, their armour, what they trained for and every perk that is still there. For a perk that's gone they get a free pick. Lessons and handbooks that were underway carry on.
+- **Teachers:** Sniper is in Marker's handbook and in Cpl. Soi's. Either one opens the class, and once both are read they teach it together, 3 turns instead of 4. Soi's also opens the ARF armour. Both of your Coruscant Guard memories are Military Police now: the first opens the class, the second the heavy armour. The ARF class is in the 91st's manual, with the Spotter's perks in it, so that has a teacher at last.
+- **Officers have three steps of their own,** the same for every officer, after the four of their class. A new officer arrives with every pick open: his class's four, and his first as an officer. Lt. Rook, Lt. Looker and Capt. Uro have these steps too.
+  - **2nd lieutenant:** Command Voice (clones within 8 tiles: +5 aim) or Lead by Example (after a kill: whole squad +10 aim this turn).
+  - **Lieutenant,** an order in a fight, once per mission: Send the Reserves (two more clones run in from the landing zone) or Do It Again (one clone has all his abilities ready again).
+  - **Captain:** Battle Plan (first turn: whole squad 3 actions) or Payback (first clone down: next turn the squad has 3 actions and +10 aim).
+- **The buttons in a fight** move closer together when somebody has eight or nine, and stay clear of End turn.
+- For other code: `Classes.of(t)` gives the class a man is in today, `Classes.now(id)` what an old name is called now, `Classes.trade(t)` its name. `Abilities.class_buttons(cls)` is a list. `Perks.steps_of(t)` are all the steps a man has, `Perks.officer_tree()` the officers' three, `Perks.is_mastery(id)`, `Perks.RANKS`. Perks that found no place are in `Perks.SHELF`, still working, so one can go back in.
+
 ## v0.139 (Dec 23): The class menu: one class at a time
 Casper: "The class menu in the armoury needs an overhaul it needs to be more user friendly and simple to understand, can we draft some screens/designs and i approve or not?" Out of three drafts he picked "One class at a time".
 

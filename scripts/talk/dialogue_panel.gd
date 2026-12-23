@@ -251,7 +251,8 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 		# No photo from the tracker: him as he stands, helmet off or on.
 		_pic_holder.add_child(CastPortrait.make_look(TrooperRig.look_for(t), PIC))
 	_rel_bar.visible = false
-	_sub.text = "%s  ·  %s" % [String(t.get("role", "Trooper")).capitalize(), where] if where != "" else String(t.get("role", "Trooper")).capitalize()
+	var trade := Classes.trade(t).capitalize() if t.has("role") else "Trooper"
+	_sub.text = "%s  ·  %s" % [trade, where] if where != "" else trade
 	_talk = {"id": "chat", "title": where, "nodes": {"start": {"say": lines, "opts": [["\"Carry on.\"", "", 0]]}}}
 	visible = true
 	move_to_front()

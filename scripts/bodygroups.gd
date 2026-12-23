@@ -74,7 +74,9 @@ const KITS := {
 ## The kit each class wears unless the player picks another (Casper can change these).
 const CLASS_KIT := {
 	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "specops",
-	"ordnance": "engineer", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
+	"ordnance": "engineer",
+	# (Classes.look: men from before riot control and recon went into others)
+	"riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
 }
 
 ## Regiments with their own kits (v0.36). "name" is what every screen calls it,
@@ -320,7 +322,7 @@ static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
 		return String(Cast.info(String(t.cast)).get("kit", "77_trooper"))
 	var reg := regiment_of(t)
-	var base: String = CLASS_KIT.get(Classes.of(t), "trooper")
+	var base: String = CLASS_KIT.get(Classes.look(t), "trooper")
 	if not REGS.has(reg):
 		return base
 	var id := "%s_%s" % [reg, base]
@@ -479,7 +481,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 				b[k] = own77[k]
 		return comms_rule(_fit_kit(b, kit))
 	var std: bool = kits().get(kit, {}).get("std", false)
-	match Classes.of(t):
+	match Classes.look(t):
 		"signaller":
 			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
 		"spotter":

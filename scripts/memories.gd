@@ -5,7 +5,7 @@ extends RefCounted
 ## the story progresses you will have some experimenting done on you which will
 ## jog old memories, your time as a Coruscant Guard trooper beforehand will
 ## come back to you and this is how you unlock it", and riot control "same with
-## the military police". Asked who does the experiments, he picked "Cider,
+## the military police" (one class with Military Police since Dec 23). Asked who does the experiments, he picked "Cider,
 ## testing the chip".
 ##
 ## Each one is a scene, and a class is open the moment it has played

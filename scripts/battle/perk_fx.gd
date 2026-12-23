@@ -631,6 +631,47 @@ func supply(u: Dictionary, cell: Vector2i) -> float:
 	return RUN * 0.48 + 1.4
 
 
+## The officer calls on his comlink, a gunship goes over low, and the men it
+## set down behind the lines run in. got: [[unit, the tile he comes from]].
+func reserves(u: Dictionary, got: Array) -> float:
+	if not _on():
+		return 0.0
+	word(u, "Reserves")
+	var lead := shout(u)
+	if got.is_empty():
+		return lead
+	var at := _v.cell_pos(got[0][0].cell)
+	if b.deck.is_empty():
+		var laat: Node3D = _v._air_model(_v.LAAT_MODELS, 12.0, _v.LAAT_TURN)
+		var way := Vector3(0.35, 0, 1).normalized()
+		if laat != null:
+			_v._fx.add_child(laat)
+			laat.position = at - way * 46.0 + Vector3(0, 9.0, 0)
+			laat.look_at(at + way * 46.0 + Vector3(0, 13.0, 0), Vector3.UP, true)
+			Sfx.play("laat_pass", -4.0)
+			var tw := _v._tw()
+			tw.tween_property(laat, "position", at + way * 46.0 + Vector3(0, 14.0, 0), 2.6)
+			tw.tween_callback(laat.queue_free)
+	var last := 0.0
+	for i in got.size():
+		last = maxf(last, _v.arrive(got[i][0], got[i][1], lead + 0.25 + i * 0.4))
+	_v.look_at_place(at, 19.0, 44.0)
+	_v.after(last, func(): _v.grunt(got[0][0], "ready"))
+	return last + 0.3
+
+
+## Do It Again: he points at the man and tells him.
+func again(u: Dictionary, what: Dictionary) -> float:
+	if not _on():
+		return 0.0
+	var t := _v.point_out(u, what, true)
+	_v.grunt(u, "go")
+	word(what, "All ready", 0.35)
+	_v.grunt(what, "ready", 0.0, 0.6)
+	_v.after(0.35, func(): _ring(_v.v_of(what).position, GREEN, 0.9, 0.5))
+	return t
+
+
 ## A gunship comes down for the wounded man, and he is gone with it.
 func dustoff(u: Dictionary, what: Dictionary) -> float:
 	if not _on():

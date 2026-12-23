@@ -22,7 +22,7 @@ const CIS := "cis"
 ## How many tiles each of them sees.
 const MEN := 10.0
 const SCOUTS := 13.0
-const SCOUT_CLASSES := ["recon", "spotter", "arf", "barc", "sniper"]
+const SCOUT_CLASSES := ["arf", "barc", "sniper"]
 const DROID := 10.0
 const TACTICAL := 13.0        # (and a sharpshooter, through its scope)
 const VIP := 7.0

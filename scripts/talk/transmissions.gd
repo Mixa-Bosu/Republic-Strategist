@@ -83,6 +83,8 @@ const SPEAKERS := {
 	"kit_self": ["minks"],
 	"class_open": ["vale", "minks"],   # a class unlocked at the research table (handbooks.gd)
 	"class_back": ["minks", "rook"],   # one you remembered yourself (memories.gd)
+	"class_more": ["vale", "minks"],   # a second book, or memory, of a class you had (Dec 23)
+	"class_more_back": ["pike", "minks"],
 	"book_left": ["minks", "rook"],
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
 	"team_ready": ["looker", "minks"],   # the second team can go on missions (prologue.gd)
@@ -575,6 +577,16 @@ const KIT_LINES := {
 		"minks": ["Cider told me, sir. The Coruscant Guard. Whatever you remember, the men can learn. Class unlocked: {cls}. {what}"],
 		"*": ["Class unlocked: {cls}. {what}"],
 	},
+	"class_more": {
+		"vale": ["\"{book}\" is read as well, sir. It goes on the shelf next to the other one. {cls}: {what}"],
+		"minks": ["Vale has read \"{book}\" too, sir. {cls}: {what}"],
+		"*": ["Second handbook read. {cls}: {what}"],
+	},
+	"class_more_back": {
+		"pike": ["Whatever that current shook loose, sir, write it down. The men will want it. {cls}: {what}"],
+		"minks": ["Cider says there's more of the Guard in there, sir. {cls}: {what}"],
+		"*": ["{cls}: {what}"],
+	},
 	"trained": {
 		"hunker": ["{men} can fly, sir! Landing was included. Training done: {cls}."],
 		"pike": ["{men} {have} finished with me, sir. Steady hands. Training done: {cls}."],
@@ -630,7 +642,7 @@ const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "spac
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
 	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",
-	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
+	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]
 const CATCHUP_MAX := 6
 const MANY := {

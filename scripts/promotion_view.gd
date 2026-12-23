@@ -77,7 +77,7 @@ func _show(t: Dictionary, was: String) -> void:
 	_at = Time.get_ticks_msec()
 	Sfx.play("promotion")
 	var tier := 0
-	while tier < Perks.RANKS.size() and Perks.taken(t, tier) != "":
+	while tier < Perks.RANKS.size() - 1 and Perks.taken(t, tier) != "":
 		tier += 1
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
@@ -128,8 +128,10 @@ func _show(t: Dictionary, was: String) -> void:
 		tw.tween_property(n, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.2)
 		tw.tween_property(n, "modulate", Color.WHITE, 0.4).set_delay(0.2)
 	# ---- the choice
-	var pair: Array = Perks.tree(Classes.of(t))[tier]
-	col.add_child(UITheme.label("%s perks: choose one" % Classes.info(Classes.of(t)).name if pair.size() > 1 else "The %s mastery" % Classes.info(Classes.of(t)).name, 16, UITheme.GOLD))
+	var pair := Perks.step(t, tier)
+	var whose := Perks.owner(String(pair[0].id))
+	var what := "%s mastery" % whose if Perks.is_mastery(tier) else "%s perks" % whose
+	col.add_child(UITheme.label("%s: choose one" % what if pair.size() > 1 else what, 16, UITheme.GOLD))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)

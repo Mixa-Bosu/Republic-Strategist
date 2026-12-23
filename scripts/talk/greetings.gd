@@ -104,7 +104,7 @@ const HELLO := {
 		"reply": "\"Ask me another day, Starrs.\""},
 	"finch": {
 		"say": ["!met finch",
-			"Corporal Finch, sir. Spotter. Like the bird. The small loud one.",
+			"Corporal Finch, sir. Like the bird. The small loud one. ARF trooper: I find them, somebody else shoots them.",
 			"Minks says you saw the droids coming at Tarn before anyone. You'd have made a good spotter, sir."],
 		"reply": "\"High praise, Finch.\""},
 	"plasma": {

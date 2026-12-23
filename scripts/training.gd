@@ -12,6 +12,8 @@ extends RefCounted
 ##            they learn from the book alone, which takes half as long again.
 ##            What you remember yourself (Memories) you teach yourself, and
 ##            the 91st's book is meant to be learned from
+##            Two of them wrote about sniping (Marker and Soi): either can
+##            teach it, and with both books read they do it together (BOTH)
 ##   how long TURNS, on the war's clock. He keeps his old class until then:
 ##            he can fight, travel and be promoted in the meantime
 ##   after    he knows it for good: he can switch between infantry and all
@@ -21,7 +23,8 @@ extends RefCounted
 ## and `knows` [classes].
 
 const BASIC_TURNS := 4
-const TURNS := {"recon": 6, "arf": 6, "barc": 6, "arc": 12, "commando": 12}
+const TURNS := {"arf": 6, "barc": 6, "arc": 12, "commando": 12}
+const BOTH := 3              # two teachers
 const FROM_THE_BOOK := 1.5
 
 
@@ -39,7 +42,7 @@ static func fresh() -> int:
 
 ## The classes he can switch to right now: his own, infantry, all he has learned.
 static func ready(t: Dictionary) -> Array:
-	var knows: Array = t.get("knows", [])
+	var knows: Array = t.get("knows", []).map(func(c): return Classes.now(c))
 	return Classes.ORDER.filter(func(c): return c == Classes.of(t) or c in Handbooks.FREE or c in knows)
 
 
@@ -71,20 +74,31 @@ static func _knows(t: Dictionary, cls: String) -> void:
 
 # ================================================================ lessons
 
-## Which of the crew wrote the book on it ("" = none of them did).
-static func author(cls: String) -> String:
-	return String(Handbooks.info(Handbooks.way_of(cls)).get("who", ""))
+## The crew whose book on it is on Vale's shelf (all who wrote one, if you
+## haven't got any of them: a class you had from the start).
+static func authors(cls: String) -> Array:
+	var ways := Handbooks.ways_of(cls).filter(func(id): return Handbooks.info(id).has("who"))
+	var read := ways.filter(func(id): return Handbooks.done(id))
+	return (read if not read.is_empty() else ways).map(func(id): return String(Handbooks.info(id).who))
 
 
-## Who can teach it today ("" = nobody, they have to learn from the book).
+## Which of them can teach it today (none: they have to learn from the book).
+static func teachers(cls: String) -> Array:
+	return authors(cls).filter(func(who): return not Game.cast_dead(who) and not Game.cast_wounded(who))
+
+
+## The one who tells you about it ("" = nobody).
 static func teacher(cls: String) -> String:
-	var who := author(cls)
-	return "" if who == "" or Game.cast_dead(who) or Game.cast_wounded(who) else who
+	var all := teachers(cls)
+	return "" if all.is_empty() else String(all[0])
 
 
 static func turns(cls: String) -> int:
 	var n := int(TURNS.get(cls, BASIC_TURNS))
-	return n if author(cls) == "" or teacher(cls) != "" else ceili(n * FROM_THE_BOOK)
+	if authors(cls).is_empty():
+		return n
+	var all := teachers(cls).size()
+	return ceili(n * FROM_THE_BOOK) if all == 0 else (BOTH if all > 1 else n)
 
 
 ## "4 turns with Sgt Hunker"
@@ -92,15 +106,18 @@ static func terms(cls: String) -> String:
 	return "%d turns %s" % [turns(cls), with_whom(cls)]
 
 
-## "with Sgt Hunker", or what's left when he can't
+## "with Sgt Hunker", "with Pte. Marker and Cpl. Soi", or what's left when he can't
 static func with_whom(cls: String) -> String:
 	var way := Handbooks.info(Handbooks.way_of(cls))
 	if way.has("memory"):
 		return "with you"
 	if way.has("gift"):
 		return "with the handbook of the %s" % Regiments.title(way.gift)
-	var who := teacher(cls)
-	return "with the handbook" if who == "" else "with " + (Cast.short_of(who) if Cast.known(who) else "a crew member")
+	var who := teachers(cls)
+	if who.is_empty():
+		return "with the handbook"
+	var names := who.filter(func(w): return Cast.known(w)).map(func(w): return Cast.short_of(w))
+	return "with " + (" and ".join(names) if not names.is_empty() else "a crew member")
 
 
 ## "" = he has started.
@@ -125,7 +142,7 @@ static func stop(t: Dictionary) -> void:
 
 ## The class he's learning ("" = none).
 static func learning(t: Dictionary) -> String:
-	return String(t.get("learn", {}).get("cls", ""))
+	return Classes.now(String(t.get("learn", {}).get("cls", "")))
 
 
 static func turns_left(t: Dictionary) -> int:

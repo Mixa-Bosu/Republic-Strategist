@@ -2,22 +2,32 @@ class_name Perks
 extends RefCounted
 ## Every class's perks (Casper, Dec 22: "Flesh out the perk system for each
 ## class a little more, improve on the icons and abilities and make them
-## rewarding").
+## rewarding"), and the officers' own (Dec 23: "Officers should have different
+## perks in their officer ranks").
 ##
-## Four steps, one for each of the ranks in RANKS. The first three offer two
-## perks and he takes ONE of them, so no two medics need be alike; the last
-## is the one big thing only his class can do. A step opens with the rank,
-## whatever he left open before it.
+## A step opens with a rank, whatever he left open before it, and offers two
+## perks: he takes ONE of them, so no two medics need be alike.
 ##   lance corporal, corporal   something that always works
 ##   sergeant                   a new button on his action bar ("gives")
-##   warrant officer            the mastery
+##   warrant officer            the mastery, the big thing only his class can
+##                              do. The three classes that were merged have
+##                              two, one from each half
+##   second lieutenant          an officer's: what he does for his men
+##   lieutenant                 a button, an order nobody else can give
+##   captain                    the officers' mastery
+## The first four come from his class (TREES), the last three are the same for
+## every officer (OFFICER).
+##
+## In a merged class the first perk of every step comes from the one old class
+## and the second from the other: two paths, and he can cross over at any step.
 ##
 ## What each perk DOES is in scripts/battle/perk_rules.gd (the ones that
 ## always work) and scripts/battle/abilities.gd (the buttons). Every icon is
 ## assets/ui/glass/perks/<perk id>.svg, drawn by tools/perk_icons.py; a perk
 ## that gives a button wears the button's own icon (glass/battle).
 
-const RANKS := ["lance", "corporal", "sergeant", "warrant"]
+const RANKS := ["lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
+const CLASS_STEPS := 4       # the first ones in RANKS: his class's. The rest: an officer's
 
 ## Perks that add to his health, and by how much.
 const HEALTH := {"inf_drilled": 2, "pil_suit": 1, "riot_rock": 2}
@@ -34,13 +44,14 @@ const TREES := {
 		[{"id": "inf_hold", "name": "Hold the Line", "desc": "First time down: stays up, 1 health, 3 actions next turn"}],
 	],
 	"mp": [
-		[{"id": "mp_steadfast", "name": "Steadfast", "desc": "Defending your worlds: +50% health"},
-		{"id": "mp_cq", "name": "Close Quarters", "desc": "Within 4 tiles: +1 damage"}],
+		[{"id": "mp_cq", "name": "Close Quarters", "desc": "Within 4 tiles: +1 damage"},
+		{"id": "riot_plate", "name": "Thick Plates", "desc": "First 2 hits: 1 damage each"}],
 		[{"id": "mp_bolt", "name": "Restraining Bolt", "desc": "Stun duration: 2 turns"},
-		{"id": "mp_home", "name": "Home Territory", "desc": "On your worlds: +3 range, +1 move"}],
+		{"id": "riot_quick", "name": "Quick Shield", "desc": "Shield up: costs 1 action"}],
 		[{"id": "mp_checkpoint", "name": "Checkpoint", "gives": "checkpoint"},
-		{"id": "mp_baton", "name": "Stun Baton", "gives": "baton"}],
-		[{"id": "mp_nobody", "name": "Nobody Gets Past", "desc": "Overwatch: no aim penalty, a hit stops the droid"}],
+		{"id": "riot_bash", "name": "Shield Bash", "gives": "bash"}],
+		[{"id": "mp_nobody", "name": "Nobody Gets Past", "desc": "Overwatch: no aim penalty, a hit stops the droid"},
+		{"id": "riot_rock", "name": "Immovable", "desc": "Health: +2\nBehind the shield: -1 damage, no crits"}],
 	],
 	"medic": [
 		[{"id": "medic_stim", "name": "Field Stim", "desc": "First medkit: +3 heal, can go over full health"},
@@ -51,23 +62,15 @@ const TREES := {
 		{"id": "medic_bacta", "name": "Bacta Bomb", "gives": "bacta"}],
 		[{"id": "medic_guardian", "name": "Not on My Watch", "desc": "First clone down: no bleeding out"}],
 	],
-	"spotter": [
-		[{"id": "spot_mark", "name": "Target Marked", "desc": "Squad vs droids in this clone's sight: +5 aim"},
-		{"id": "spot_range", "name": "Range Finder", "desc": "Squad vs marked droids: +2 range"}],
-		[{"id": "spot_weak", "name": "Weak Points", "desc": "Squad vs marked droids: +1 damage"},
-		{"id": "spot_quick", "name": "Quick Eyes", "desc": "First mark each turn: free"}],
-		[{"id": "spot_flare", "name": "Flare", "gives": "flare"},
-		{"id": "spot_mission", "name": "Fire Mission", "gives": "firemission"}],
-		[{"id": "spot_barrage", "name": "Forward Observer", "desc": "Landing on enemy worlds: 2 orbital hits before the battle"}],
-	],
 	"sniper": [
 		[{"id": "snip_steady", "name": "Steady Aim", "desc": "Without moving: +15 aim"},
-		{"id": "snip_draw", "name": "Quick Draw", "desc": "Sidearm: +1 damage, first shot each turn free"}],
+		{"id": "rec_path", "name": "Pathfinder", "desc": "Whole squad: +1 move, first 3 turns"}],
 		[{"id": "snip_deadeye", "name": "Deadeye", "desc": "Hits: 25% chance of double damage"},
-		{"id": "snip_ghost", "name": "Ghost", "desc": "Droids 8+ tiles away: -20 aim against this clone"}],
+		{"id": "rec_flank", "name": "Outflank", "desc": "Droids without cover: +15 aim, +1 damage"}],
 		[{"id": "snip_head", "name": "Headshot", "gives": "headshot"},
-		{"id": "snip_zone", "name": "Kill Zone", "gives": "killzone"}],
-		[{"id": "snip_one", "name": "One Shot, One Kill", "desc": "Rifle kill: +1 action (2 per turn)"}],
+		{"id": "rec_smoke", "name": "Smoke", "gives": "smoke"}],
+		[{"id": "snip_one", "name": "One Shot, One Kill", "desc": "Rifle kill: +1 action (2 per turn)"},
+		{"id": "rec_first", "name": "First Strike", "desc": "First rifle shot: always hits, double damage"}],
 	],
 	"signaller": [
 		[{"id": "sig_loud", "name": "Loud and Clear", "desc": "Rally uses: 2"},
@@ -78,15 +81,6 @@ const TREES := {
 		{"id": "sig_fallin", "name": "On the Double", "gives": "fallin"}],
 		[{"id": "sig_blackout", "name": "Blackout", "gives": "blackout"}],
 	],
-	"recon": [
-		[{"id": "rec_light", "name": "Light Feet", "desc": "Overwatch shots against this clone: -25 aim"},
-		{"id": "rec_path", "name": "Pathfinder", "desc": "Whole squad: +1 move, first 3 turns"}],
-		[{"id": "rec_flank", "name": "Outflank", "desc": "Droids without cover: +15 aim, +1 damage"},
-		{"id": "rec_quiet", "name": "Quiet Step", "desc": "Guard droids notice this clone at 3 tiles"}],
-		[{"id": "rec_smoke", "name": "Smoke", "gives": "smoke"},
-		{"id": "rec_dart", "name": "Sensor Dart", "gives": "dart"}],
-		[{"id": "rec_first", "name": "First Strike", "desc": "First rifle shot: always hits, double damage"}],
-	],
 	"pilot": [
 		[{"id": "pil_suit", "name": "Flight Suit", "desc": "Health: +1\nExplosion damage taken: half"},
 		{"id": "pil_long", "name": "Long Pass", "desc": "Strafing run length: 7 tiles"}],
@@ -95,15 +89,6 @@ const TREES := {
 		[{"id": "pil_supply", "name": "Supply Drop", "gives": "supply"},
 		{"id": "pil_dustoff", "name": "Dust-Off", "gives": "dustoff"}],
 		[{"id": "pil_station", "name": "Gunship on Station", "desc": "Gunship: 2 damage to a droid every 2nd turn\nNeeds: no enemy air control"}],
-	],
-	"riot": [
-		[{"id": "riot_plate", "name": "Thick Plates", "desc": "First 2 hits: 1 damage each"},
-		{"id": "riot_taunt", "name": "Come and Get It", "desc": "Shield up: droids within 7 tiles target this clone"}],
-		[{"id": "riot_wall", "name": "Moving Wall", "desc": "Shield up: half cover for adjacent clones"},
-		{"id": "riot_quick", "name": "Quick Shield", "desc": "Shield up: costs 1 action"}],
-		[{"id": "riot_bash", "name": "Shield Bash", "gives": "bash"},
-		{"id": "riot_phalanx", "name": "Phalanx", "gives": "phalanx"}],
-		[{"id": "riot_rock", "name": "Immovable", "desc": "Health: +2\nBehind the shield: -1 damage, no crits"}],
 	],
 	"ordnance": [
 		[{"id": "ord_arm", "name": "Strong Arm", "desc": "Throw range: +3"},
@@ -125,12 +110,13 @@ const TREES := {
 	],
 	"arf": [
 		[{"id": "arf_camo", "name": "Camouflage", "desc": "Droids 6+ tiles away: -15 aim against this clone"},
-		{"id": "arf_track", "name": "Tracker", "desc": "Marked or damaged droids: +15 aim"}],
+		{"id": "spot_mark", "name": "Target Marked", "desc": "Squad vs droids in this clone's sight: +5 aim"}],
 		[{"id": "arf_ambush", "name": "Ambusher", "desc": "Overwatch: no aim penalty, can crit"},
-		{"id": "arf_tell", "name": "Tell-Tale", "desc": "Every hit marks the droid for 1 turn"}],
-		[{"id": "arf_probe", "name": "Recon Probe", "gives": "probe"},
-		{"id": "arf_mine", "name": "Snare Mine", "gives": "mine"}],
-		[{"id": "arf_eyes", "name": "Eyes of the Legion", "desc": "Squad vs droids in this clone's sight: +15 crit"}],
+		{"id": "spot_weak", "name": "Weak Points", "desc": "Squad vs marked droids: +1 damage"}],
+		[{"id": "arf_mine", "name": "Snare Mine", "gives": "mine"},
+		{"id": "spot_mission", "name": "Fire Mission", "gives": "firemission"}],
+		[{"id": "arf_eyes", "name": "Eyes of the Legion", "desc": "Squad vs droids in this clone's sight: +15 crit"},
+		{"id": "spot_barrage", "name": "Forward Observer", "desc": "Landing on enemy worlds: 2 orbital hits before the battle"}],
 	],
 	"barc": [
 		[{"id": "barc_momentum", "name": "Momentum", "desc": "Per tile moved: +3 aim (max +15)"},
@@ -152,78 +138,131 @@ const TREES := {
 	],
 }
 
+## An officer's steps, whatever his class: he looks after the whole squad.
+const OFFICER := [
+	[{"id": "off_voice", "name": "Command Voice", "desc": "Clones within 8 tiles: +5 aim"},
+	{"id": "off_example", "name": "Lead by Example", "desc": "After a kill: whole squad +10 aim this turn"}],
+	[{"id": "off_reserves", "name": "Send the Reserves", "gives": "reserves"},
+	{"id": "off_again", "name": "Do It Again", "gives": "again"}],
+	[{"id": "off_plan", "name": "Battle Plan", "desc": "First turn: whole squad 3 actions"},
+	{"id": "off_payback", "name": "Payback", "desc": "First clone down: next turn the squad has 3 actions, +10 aim"}],
+]
+
+## Left over from the merge (Dec 23): fourteen perks a pair, room for eight.
+## Nobody can take these, but what they do and their icons are still there, so
+## one can go back into a tree by moving its line. When Casper is done with
+## the classes, whatever is still here can go.
+const SHELF := [
+	{"id": "mp_steadfast", "name": "Steadfast", "desc": "Defending your worlds: +50% health"},
+	{"id": "mp_home", "name": "Home Territory", "desc": "On your worlds: +3 range, +1 move"},
+	{"id": "mp_baton", "name": "Stun Baton", "gives": "baton"},
+	{"id": "spot_range", "name": "Range Finder", "desc": "Squad vs marked droids: +2 range"},
+	{"id": "spot_quick", "name": "Quick Eyes", "desc": "First mark each turn: free"},
+	{"id": "spot_flare", "name": "Flare", "gives": "flare"},
+	{"id": "snip_draw", "name": "Quick Draw", "desc": "Sidearm: +1 damage, first shot each turn free"},
+	{"id": "snip_ghost", "name": "Ghost", "desc": "Droids 8+ tiles away: -20 aim against this clone"},
+	{"id": "snip_zone", "name": "Kill Zone", "gives": "killzone"},
+	{"id": "rec_light", "name": "Light Feet", "desc": "Overwatch shots against this clone: -25 aim"},
+	{"id": "rec_quiet", "name": "Quiet Step", "desc": "Guard droids notice this clone at 3 tiles"},
+	{"id": "rec_dart", "name": "Sensor Dart", "gives": "dart"},
+	{"id": "riot_taunt", "name": "Come and Get It", "desc": "Shield up: droids within 7 tiles target this clone"},
+	{"id": "riot_wall", "name": "Moving Wall", "desc": "Shield up: half cover for adjacent clones"},
+	{"id": "riot_phalanx", "name": "Phalanx", "gives": "phalanx"},
+	{"id": "arf_track", "name": "Tracker", "desc": "Marked or damaged droids: +15 aim"},
+	{"id": "arf_tell", "name": "Tell-Tale", "desc": "Every hit marks the droid for 1 turn"},
+	{"id": "arf_probe", "name": "Recon Probe", "gives": "probe"},
+]
+
 static var _by_id := {}
 
 
+## A class's four steps ("officer": the officers' three).
 static func tree(cls: String) -> Array:
-	return TREES.get(cls, TREES.infantry)
+	return OFFICER if cls == "officer" else TREES.get(Classes.now(cls), TREES.infantry)
 
 
-## A perk by its id, with its class ("cls") and step ("tier") filled in, and
-## the words and icon of the button it gives.
+## The officers' three steps, in the same shape as a class's.
+static func officer_tree() -> Array:
+	return OFFICER
+
+
+## Every step there is for him: his class's four, and an officer's three.
+static func steps_of(t: Dictionary) -> Array:
+	return tree(Classes.of(t)) + (OFFICER if steps(t) > CLASS_STEPS or RankRules.is_officer(t) else [])
+
+
+## What a step of his offers: his class's, and an officer's after that.
+static func step(t: Dictionary, tier: int) -> Array:
+	return tree(Classes.of(t))[tier] if tier < CLASS_STEPS else OFFICER[tier - CLASS_STEPS]
+
+
+## Does this step end a tree? Then its perks are masteries.
+static func is_mastery(tier: int) -> bool:
+	return tier == CLASS_STEPS - 1 or tier == RANKS.size() - 1
+
+
+## "Sniper", "Officer": whose perk it is.
+static func owner(id: String) -> String:
+	var cls := String(info(id).get("cls", ""))
+	return "Officer" if cls == "officer" else String(Classes.info(cls).name)
+
+
+## The colour of its hexagon.
+static func colour(cls: String) -> Color:
+	return UITheme.BLUE if cls == "officer" else Color(Classes.info(cls).col)
+
+
+## A perk by its id, with its class ("cls", "officer" for an officer's) and
+## step ("tier", its place in RANKS) filled in, and the words and icon of the
+## button it gives.
 static func info(id: String) -> Dictionary:
 	if _by_id.is_empty():
 		for cls in TREES:
-			for tier in TREES[cls].size():
-				for p in TREES[cls][tier]:
-					var e: Dictionary = p.duplicate()
-					e.cls = cls
-					e.tier = tier
-					e.icon = "perks/" + String(p.id)
-					if p.has("gives"):
-						var a := Abilities.info(String(p.gives))
-						e.icon = "battle/" + String(a.icon)
-						e.desc = String(a.desc)
-					_by_id[p.id] = e
+			_index(TREES[cls], cls, 0)
+		_index(OFFICER, "officer", CLASS_STEPS)
 	return _by_id.get(id, {})
+
+
+static func _index(steps_of: Array, cls: String, from: int) -> void:
+	for i in steps_of.size():
+		for p in steps_of[i]:
+			var e: Dictionary = p.duplicate()
+			e.cls = cls
+			e.tier = from + i
+			e.icon = "perks/" + String(p.id)
+			if p.has("gives"):
+				var a := Abilities.info(String(p.gives))
+				e.icon = "battle/" + String(a.icon)
+				e.desc = String(a.desc)
+			_by_id[p.id] = e
 
 
 # ---------------------------------------------------------------- a clone's own
 
-## An officer you recruited (Officers) didn't come up through the ranks: the
-## ranks that open his steps. The others have all four by the time they're one.
-const OFFICER_RANKS := ["2lt", "2lt", "lieutenant", "captain"]
-
-
-## The rank a step takes, for him.
-static func rank_for(t: Dictionary, tier: int) -> String:
-	return String(OFFICER_RANKS[tier] if t.get("officer", false) else RANKS[tier])
-
-
 ## His rank opens this many steps.
 static func steps(t: Dictionary) -> int:
-	return _steps_as(t, String(t.get("rank", "private")))
-
-
-static func _steps_as(t: Dictionary, rank: String) -> int:
-	if not t.get("officer", false):
-		return steps_at(rank)
-	return OFFICER_RANKS.filter(func(r): return Ranks.order(rank) <= Ranks.order(r)).size()
+	return steps_at(String(t.get("rank", "private")))
 
 
 static func steps_at(rank: String) -> int:
 	var order := Ranks.order(rank)
-	var n := 0
-	for r in RANKS:
-		if order <= Ranks.order(r):
-			n += 1
-	return n
+	return RANKS.filter(func(r): return order <= Ranks.order(r)).size()
 
 
 ## What he took at this step, or "".
 static func taken(t: Dictionary, tier: int) -> String:
-	var cls := Classes.of(t)
+	var from := Classes.of(t) if tier < CLASS_STEPS else "officer"
 	for id in t.get("perks", []):
 		var p := info(String(id))
-		if not p.is_empty() and p.cls == cls and int(p.tier) == tier:
+		if not p.is_empty() and p.cls == from and int(p.tier) == tier:
 			return String(id)
 	return ""
 
 
-## Every perk he has in the class he is now (switching class keeps the others
-## for if he switches back). One a step: a save from when a class had three in
-## a row can hold two at the first step, and the second goes back to him as a
-## free pick.
+## Every perk he has in the class he is now, and as an officer (switching class
+## keeps the others for if he switches back). One a step: a save from when a
+## class had three in a row can hold two at the first step, and the second goes
+## back to him as a free pick.
 static func owned(t: Dictionary) -> Array:
 	var out := []
 	for tier in RANKS.size():
@@ -237,7 +276,7 @@ static func owned(t: Dictionary) -> Array:
 ## (he took the other one) or "rank" (needs a higher rank).
 static func state(t: Dictionary, id: String) -> String:
 	var p := info(id)
-	if p.is_empty() or p.cls != Classes.of(t):
+	if p.is_empty() or not p.cls in [Classes.of(t), "officer"]:
 		return "rank"
 	var got := taken(t, int(p.tier))
 	if got == id:
@@ -267,10 +306,43 @@ static func waiting(t: Dictionary) -> int:
 	return n
 
 
-## The next rank that opens a step for him ("" when he has them all).
+## The next rank that opens a step for him ("" when he has them all, or can't
+## climb that far: RankRules.ladder).
 static func next_rank(t: Dictionary) -> String:
 	var n := steps(t)
-	return rank_for(t, n) if n < RANKS.size() else ""
+	if n >= RANKS.size() or not RANKS[n] in RankRules.ladder(t):
+		return ""
+	return RANKS[n]
+
+
+## The halves of the merged classes, by how their perks' ids begin.
+const HALVES := {"mp": "mp_", "riot": "riot_", "arf": "arf_", "spotter": "spot_", "sniper": "snip_", "recon": "rec_"}
+
+
+## A campaign was loaded: a man from before the merge can have perks of both
+## halves (he was in one, then in the other). What he took in the one he was in
+## last stays his. The other half's, and the ones that didn't make it into the
+## merged tree, come back to him as free picks.
+static func sync(t: Dictionary) -> void:
+	var had: Array = t.get("perks", [])
+	if had.is_empty():
+		return
+	var half: String = HALVES.get(Classes.named(t), "-")
+	var first := had.filter(func(x): return String(x).begins_with(half))
+	var seen := {}
+	t.perks = []
+	for x in first + had.filter(func(x): return not x in first):
+		var p := info(String(x))
+		var at := "%s %d" % [p.get("cls", ""), int(p.get("tier", 0))]
+		if not p.is_empty() and not seen.has(at):
+			seen[at] = true
+			t.perks.append(x)
+
+
+## Everyone there is, wherever they are.
+static func sync_all() -> void:
+	for t in RankRules.men() + RankRules.away() + Game.officers.get("pool", []):
+		sync(t)
 
 
 # ---- changing his mind (Casper, Dec 22: "Credits and they go down a rank")
@@ -296,7 +368,7 @@ static func swap_shut(t: Dictionary, id: String) -> String:
 
 ## What he can't do any more a rank lower: the perks of the steps it shuts.
 static func swap_loses(t: Dictionary) -> Array:
-	var left := _steps_as(t, RankRules.below(t))
+	var left := steps_at(RankRules.below(t))
 	var out := []
 	for tier in range(left, RANKS.size()):
 		var id := taken(t, tier)
@@ -324,13 +396,13 @@ static func swap(t: Dictionary, id: String) -> bool:
 static func fill(t: Dictionary, lean := 0) -> void:
 	for tier in steps(t):
 		if taken(t, tier) == "":
-			var pair: Array = tree(Classes.of(t))[tier]
+			var pair := step(t, tier)
 			take(t, String(pair[mini(lean, pair.size() - 1)].id))
 
 
 ## His buttons in a battle: the class's own, then what his perks give.
 static func abilities(t: Dictionary) -> Array:
-	var out := [Abilities.for_trooper(t)]
+	var out := Abilities.class_buttons(Classes.of(t)).duplicate()
 	for id in owned(t):
 		var p := info(id)
 		if p.has("gives"):

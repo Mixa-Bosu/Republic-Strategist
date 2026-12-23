@@ -9,7 +9,6 @@ extends Control
 const LOOK := {
 	"pilot": ["2f5d8c", "f2e6c4", "fighter", "tape"],
 	"medic": ["8f2f35", "f4ead8", "med", "scorch"],
-	"spotter": ["3f6b45", "eef0d8", "eye", "memory"],
 	"sniper": ["4a4f58", "e6e8ec", "", "plain"],
 	"signaller": ["8a6a1f", "fff0c2", "comm", "stain"],
 	"mp": ["7a2026", "f6dcd6", "eye", "memory"],

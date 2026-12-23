@@ -3007,6 +3007,7 @@ func load_data(data) -> bool:
 	ChipStory.sync()
 	Regiments.sync()
 	Handbooks.sync()
+	Perks.sync_all()
 	Finds.sync()
 	Beside.sync()
 	Contacts.sync()
@@ -4995,14 +4996,7 @@ func prize_parties(pid: String) -> Array:
 func _prize_man(t: Dictionary) -> float:
 	var r: Dictionary = rank_info(String(t.rank))
 	var v := (5.0 + float(r.hp)) / 5.0 * (65.0 + float(r.bonus)) / 68.0
-	var role := String(t.get("role", "")).to_lower()
-	if "arc" in role or "commando" in role:
-		v *= 1.4
-	elif "ordnance" in role:
-		v *= 1.25
-	elif "sniper" in role:
-		v *= 1.1
-	return v
+	return v * float({"arc": 1.4, "commando": 1.4, "ordnance": 1.25, "sniper": 1.1}.get(Classes.of(t), 1.0))
 
 
 ## Why nobody can go aboard right now ("" if someone can).
@@ -5041,7 +5035,7 @@ func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
 	for t in men:
 		power += _prize_man(t)
 		var role := String(t.get("role", "")).to_lower()
-		fast = fast or "recon" in role or "barc" in role or "arf" in role
+		fast = fast or Classes.of(t) in FieldSight.SCOUT_CLASSES
 		tech = tech or "engineer" in role or "slicer" in role or "tech" in role or "comms" in role
 	var need: float = prize_crew(d)
 	# Fitted to the real fight (AI on both sides, 14 to 24 boardings a point):

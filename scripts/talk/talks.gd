@@ -177,7 +177,7 @@ const PLOT := {
 	],
 	"tessek": [
 		{"id": "tessek_1", "title": "Eyes up", "turn": 0, "rel": 0, "nodes": {
-			"start": {"say": ["Corporal Soi, sir. Spotter. I see them first, you shoot them first. Works every time.",
+			"start": {"say": ["Corporal Soi, sir. ARF trooper. I see them first, you shoot them first. Works every time.",
 				"Want a look through the macrobinoculars? Careful, they're calibrated to my eyes."],
 				"opts": [["\"Show me.\"", "show", 5], ["\"Maybe later.\"", "", 0]]},
 			"show": {"say": ["*Through the lenses, the bolts on the far wall are close enough to count.", "Beautiful, eh? Range finder, thermal, droid recognition. Saved my squad more times than I can count."],

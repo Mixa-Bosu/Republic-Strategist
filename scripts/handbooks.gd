@@ -23,6 +23,13 @@ extends RefCounted
 ## State: Game.handbooks {got: {class: turn}, known: {class: turn},
 ## study: {id, started, ends}} (saved). A book is called by its first class.
 ##
+## Some books are called by a class that has gone into another since (Dec 23,
+## Classes.MERGED): Soi's "recon" opens Sniper now, like Marker's, and your
+## second memory, "riot", is about Military Police like the first. Whichever
+## comes first opens the class. The other still has something to give: the
+## armour that came with it, and with both snipers' teachers the lessons are
+## shorter (Training.turns).
+##
 ## Who teaches what is Casper's (Dec 22, his list). The books' titles and
 ## everybody's words are ours, for him to change. What no book opens is in
 ## OTHERS: your own memories, and the trades nobody can teach yet.
@@ -56,7 +63,7 @@ const BOOKS := {
 			"Doc Lancet's notes. The Bastion's chief medic. Everything he taught me is in here, and a few things he only wrote down.",
 			"Take it to the research table. I'd sleep better if I wasn't the only one who knows it."],
 		"reply": "\"You won't be, Cider.\""},
-	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 2.0, "title": "Wait",
+	"sniper": {"who": "sully", "opens": ["sniper"], "hours": 2.0, "title": "Wait", "part": "rifle",
 		"about": "Topics: range, wind, mistakes",
 		"vale": "It's mostly numbers, sir. I like it very much.",
 		"topic": "shooting",
@@ -76,7 +83,7 @@ const BOOKS := {
 			"Every call sign, every channel, and what each beep means. If it beeps, it's in there.",
 			"Drop it at the research table. Tell Vale that page sixty is a stew stain. It's the clanker's fault."],
 		"reply": "\"I'll tell him.\""},
-	"recon": {"who": "tessek", "opens": ["recon"], "hours": 3.0, "title": "Scouting, by What's Left of 212th",
+	"recon": {"who": "tessek", "opens": ["recon"], "hours": 3.0, "title": "Scouting, by What's Left of 212th", "part": "scouting",
 		"about": "Topics: scouting, map reading",
 		"vale": "These maps contradict each other in nine places, sir. I'll find out which nine.",
 		"topic": "scouting",
@@ -119,17 +126,15 @@ const BOOKS := {
 ## (Casper, Dec 22: "your time as a Coruscant Guard trooper beforehand will
 ## come back to you and this is how you unlock it"), and it's open the moment
 ## you remember it (memories.gd). none: nobody to learn it from yet (Casper on
-## the spotter: "we will find someone else hold on this for now", on the
-## commando: "we will have our commandos join later so leave this blank").
+## the commando: "we will have our commandos join later so leave this blank").
 const OTHERS := {
-	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat",
+	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat", "part": "patrol",
 		"about": "Memory: Coruscant Guard patrols"},
-	"riot": {"memory": "shields", "opens": ["riot"], "title": "The line",
+	"riot": {"memory": "shields", "opens": ["riot"], "title": "The line", "part": "shields",
 		"about": "Memory: the Senate shield line"},
-	"spotter": {"none": true, "opens": ["spotter"], "title": "Spotter", "about": ""},
 	"commando": {"none": true, "opens": ["commando"], "title": "Commando", "about": ""},
 }
-const ORDER := ["pilot", "medic", "sniper", "signaller", "ordnance", "recon", "arf", "arc", "mp", "riot", "spotter", "commando"]
+const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "arf", "arc", "mp", "riot", "commando"]
 
 ## Which class opens a kit and a paint, whatever the regiment. A kit that
 ## isn't here is open to everyone (the trooper's).
@@ -148,9 +153,10 @@ static func _s() -> Dictionary:
 
 # ================================================================ what you have
 
-## Is this class unlocked?
+## Is this class unlocked? (Asked for a class that was merged into another, it
+## answers for that half's own book or memory: its armour goes by it.)
 static func known(cls: String) -> bool:
-	return cls in FREE or _s().known.has(cls)
+	return cls in FREE or _s().known.has(cls) or Classes.MERGED.keys().any(func(m): return Classes.MERGED[m].into == cls and _s().known.has(m))
 
 
 ## Every unlocked class, in the usual order.
@@ -158,12 +164,15 @@ static func known_list() -> Array:
 	return Classes.ORDER.filter(func(c): return known(c))
 
 
-## What opens a class: a line of BOOKS or of OTHERS ("" = none needed).
+## What opens a class: lines of BOOKS or of OTHERS, any one of them will do.
+static func ways_of(cls: String) -> Array:
+	return ORDER.filter(func(id): return info(id).opens.any(func(c): return Classes.now(c) == Classes.now(cls)))
+
+
+## The first of them ("" = none needed).
 static func way_of(cls: String) -> String:
-	for id in ORDER:
-		if cls in info(id).opens:
-			return id
-	return ""
+	var ways := ways_of(cls)
+	return "" if ways.is_empty() else String(ways[0])
 
 
 static func info(id: String) -> Dictionary:
@@ -188,7 +197,7 @@ static func holding(id: String) -> bool:
 
 
 static func done(id: String) -> bool:
-	return info(id).opens.all(func(c): return known(c))
+	return info(id).opens.all(func(c): return _s().known.has(c))
 
 
 static func held() -> Array:
@@ -213,7 +222,7 @@ static func kit_classes(id: String) -> Array:
 static func kit_ok(kit: String, t: Dictionary) -> bool:
 	var need := kit_classes(kit)
 	return need.is_empty() or need.any(func(c): return known(c)) \
-		or (Classes.of(t) in need and not Bodygroups.REGS.get(Bodygroups.reg_of(kit), {}).has("find"))
+		or ((Classes.of(t) in need or Classes.was(t) in need) and not Bodygroups.REGS.get(Bodygroups.reg_of(kit), {}).has("find"))
 
 
 ## The kit he gets for a pick: this one, or the trooper's of the same regiment
@@ -345,7 +354,7 @@ static func problem(id: String) -> String:
 	if studying() == id:
 		return "Status: Vale is reading it"
 	if not _s().got.has(id):
-		return hint(info(id).opens.filter(func(c): return not known(c))[0])
+		return _how(id)
 	if studying() != "":
 		return "Vale is busy with \"%s\"" % BOOKS[studying()].title
 	return ""
@@ -365,13 +374,28 @@ static func hand_in(id: String) -> String:
 
 ## How to get a class you don't have, in one line.
 static func hint(cls: String) -> String:
-	var id := way_of(cls)
-	if id == "" or known(cls):
+	if known(cls):
 		return ""
+	var ways := ways_of(cls)
+	for id in ways:
+		if BOOKS.has(id) and (holding(id) or studying() == id):
+			return _how(id)
+	# (Two teachers: "Ask Pte. Marker about shooting, or Cpl. Soi about scouting.")
+	var ask := ways.filter(func(id): return _askable(id)).map(func(id): return "%s about %s" % [Cast.short_of(BOOKS[id].who), BOOKS[id].topic])
+	if not ask.is_empty():
+		return "Ask %s." % ", or ".join(ask)
+	var rest := ways.filter(func(id): return not done(id))
+	return "" if rest.is_empty() else _how(rest[0])
+
+
+static func _askable(id: String) -> bool:
+	return BOOKS.has(id) and BOOKS[id].has("who") and Cast.known(BOOKS[id].who) and ready(id)
+
+
+## Where this book or memory is to be had.
+static func _how(id: String) -> String:
 	if OTHERS.has(id):
-		if OTHERS[id].has("memory"):
-			return Memories.hint(String(OTHERS[id].memory))
-		return "Teacher: none aboard"
+		return Memories.hint(String(OTHERS[id].memory)) if OTHERS[id].has("memory") else "Teacher: none aboard"
 	var b: Dictionary = BOOKS[id]
 	if holding(id):
 		return "Handbook ready. Hand in: research table"
@@ -381,9 +405,7 @@ static func hint(cls: String) -> String:
 		return String(b.wait)
 	if not Cast.known(b.who):
 		return "Teacher aboard: ask the crew"
-	if not ready(id):
-		return String(b.wait)
-	return "Ask %s about %s." % [Cast.short_of(b.who), b.topic]
+	return "Ask %s about %s." % [Cast.short_of(b.who), b.topic] if ready(id) else String(b.wait)
 
 
 ## Finished reading, or a dead man's locker. True if anything changed.
@@ -402,8 +424,25 @@ static func names(id: String) -> String:
 	return " and ".join(info(id).opens.map(func(c): return String(Classes.info(c).name)))
 
 
+## The same on the Classes tab, where two books on one class lie side by side:
+## "Sniper: rifle", "Sniper: scouting".
+static func entry(id: String) -> String:
+	return "%s: %s" % [names(id), info(id).part] if info(id).has("part") else names(id)
+
+
+## What it opens besides a class, or instead of one you had already.
+static func extras(id: String) -> Array:
+	var out := []
+	if BOOKS.has(id) and ways_of(Classes.now(id)).size() > 1:
+		out.append("Training with both teachers: %d turns" % Training.BOTH)
+	if armour_words(id) != "":
+		out.append("Armour in the lockers: %s" % armour_words(id))
+	return out
+
+
 ## The class is yours.
 static func open(id: String, quiet := false) -> void:
+	var had: bool = info(id).opens.all(func(c): return known(Classes.now(c)))
 	for c in info(id).opens:
 		_s().known[c] = _s().known.get(c, Game.turn)
 	if BOOKS.has(id):
@@ -412,6 +451,12 @@ static func open(id: String, quiet := false) -> void:
 		return
 	var wear := armour_words(id)
 	var what := "Armour in the lockers: %s." % wear if wear != "" else "Training: ask the crew."
+	if had:
+		# (the second book, or memory, of a class you can already train)
+		what = ". ".join(extras(id)) + "."
+		Game._report("%s: %s. %s" % ["Remembered" if OTHERS.has(id) else "Handbook read", String(info(id).title), what],
+			"class_more_back" if OTHERS.has(id) else "class_more", {"cls": names(id), "book": String(info(id).title), "what": what})
+		return
 	if OTHERS.has(id):
 		# (nobody to read it: it's in your own head)
 		Game._report("Class unlocked: %s. %s" % [names(id), what], "class_back", {"cls": names(id), "what": what})
@@ -429,7 +474,7 @@ static func sync() -> void:
 		if BOOKS.has(id):
 			continue
 		_s().got.erase(id)
-		if Classes.CLASSES.has(id) and not known(id):
+		if (Classes.CLASSES.has(id) or Classes.MERGED.has(id)) and not _s().known.has(id):
 			_s().known[id] = Game.turn
 	if Game.flags.get(String(Regiments.STORY["91"]), false):
 		take("arf")   # (you met them before they had a book to send)

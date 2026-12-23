@@ -9,8 +9,8 @@ extends Control
 ## only shows them and passes clicks back.
 
 ## The action buttons, in key order: 1, 2, 3...
-const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4", "util5"]
-const SLOTS := ["util1", "util2", "util3", "util4", "util5"]       # what his class and his perks give him, a flare at night, an order if he leads
+const ACTIONS := ["shoot", "overwatch", "interact", "util1", "util2", "util3", "util4", "util5", "util6"]
+const SLOTS := ["util1", "util2", "util3", "util4", "util5", "util6"]       # what his class and his perks give him, a flare at night, an order if he leads
 const UTIL_KEY := 4                              # the first of them
 const EDGE := 28.0
 const GOOD := UITheme.GREEN
@@ -47,6 +47,7 @@ var _choices: GridContainer
 var _choice_text: Label
 var _chips: HFlowContainer
 var _acts: HBoxContainer
+var _bottom: VBoxContainer
 var _act := {}                    # id -> {btn, icon, name, cap, left}
 var _act_info := {}               # id -> {title, desc, why}: what pointing at it shows
 var _hover := ""
@@ -274,6 +275,8 @@ func _build_pane() -> void:
 
 func _build_bottom() -> void:
 	var stack := VBoxContainer.new()
+	_bottom = stack
+	stack.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.anchor_left = 0.5
 	stack.anchor_right = 0.5
@@ -728,7 +731,14 @@ func _fill_actions(u: Dictionary, act: bool) -> void:
 		"Nothing in reach. Works on: doors, terminals, lockers, downed clones." if act else "Actions left: 0")
 	_glow(_act.interact.btn, opts.any(func(o): return o.ok))
 	var ids: Array = battle.perks.abils(u)
-	_acts.add_theme_constant_override("separation", 12 if ids.size() < SLOTS.size() else 3)
+	# (An officer in a class with two buttons, at night, has nine: closer
+	# together, and to the left, clear of End turn.)
+	var n_all := ACTIONS.size() - SLOTS.size() + mini(ids.size(), SLOTS.size())
+	var gap := 12 if n_all < 8 else 5
+	_acts.add_theme_constant_override("separation", gap)
+	var aside := minf(0.0, size.x * 0.5 - EDGE - 178.0 - 12.0 - (n_all * 106.0 + (n_all - 1) * gap) * 0.5)
+	_bottom.offset_left = -360.0 + aside
+	_bottom.offset_right = 360.0 + aside
 	for i in SLOTS.size():
 		var slot: String = SLOTS[i]
 		(_act[slot].btn as Button).visible = i < ids.size()
@@ -1040,6 +1050,14 @@ func _pane_util(u: Dictionary) -> void:
 					var foe: Dictionary = perks._nearest_to(t) if got else {}
 					big = "%d%%" % int(battle.shot_info(t, foe, Vector2i(-99, -99), false, "slice").hit) if not foe.is_empty() else "-"
 					words = "to hit %s. Effect: skips %s." % [foe.t.name, turns] if not foe.is_empty() else ""
+				"again":
+					big = "All"
+					words = "abilities ready again"
+					if got:
+						rows = [["Ready again", str(perks.spent(t).size()), UITheme.GOLD]]
+				"reserves":
+					big = "+%d" % int(a.men)
+					words = "clones at the landing zone. They act next turn."
 				"revive":
 					big = "+%d" % int(a.heal)
 					words = "health, back in the fight"

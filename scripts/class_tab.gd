@@ -208,7 +208,7 @@ func _done() -> void:
 # ================================================================ 2: his perks
 
 func _perks() -> void:
-	var steps := Perks.tree(_cls())
+	var steps := Perks.steps_of(t) if _mine() else Perks.tree(_cls())      # (an officer has three of his own after these)
 	var at := _step
 	if at < 0 or at >= steps.size():
 		at = 0
@@ -218,9 +218,10 @@ func _perks() -> void:
 			for i in range(Perks.steps(t) - 1, -1, -1):
 				if i < steps.size() and Perks.taken(t, i) == "":
 					at = i
-	var rank := String(Ranks.info(Perks.rank_for(t, at)).n)
+	var tight := steps.size() > Perks.CLASS_STEPS      # (an officer's seven badges: smaller ones, and his rank in short)
+	var rank := String(Ranks.info(Perks.RANKS[at])["short" if tight else "n"])
 	var pair: Array = steps[at]
-	var note := "From: %s" % rank.to_lower()
+	var note := "From: %s" % (rank.to_lower() if not tight else rank)
 	var tone := UITheme.MUTED
 	if _mine() and not t.has("fell") and at < Perks.steps(t) and Perks.taken(t, at) == "":
 		note = "%s: pick 1 of %d" % [rank, pair.size()] if pair.size() > 1 else "%s: ready to pick" % rank
@@ -228,11 +229,11 @@ func _perks() -> void:
 	var head := _heading("2", "Perks", note, tone)
 	add_child(head)
 	var dots := HBoxContainer.new()
-	dots.add_theme_constant_override("separation", 6)
+	dots.add_theme_constant_override("separation", 6 if not tight else 1)
 	head.add_child(dots)
 	head.move_child(dots, 2)
 	for i in steps.size():
-		dots.add_child(_dot(i, i == at))
+		dots.add_child(_dot(i, i == at, tight))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -242,14 +243,14 @@ func _perks() -> void:
 
 
 ## One step: its rank, ticked once he has picked.
-func _dot(i: int, on: bool) -> Button:
-	var rank := Perks.rank_for(t, i)
+func _dot(i: int, on: bool, tight: bool) -> Button:
+	var rank: String = Perks.RANKS[i]
 	var got := _mine() and Perks.taken(t, i) != ""
 	var open := _mine() and i < Perks.steps(t) and not got and not t.has("fell")
 	var b := Button.new()
 	b.name = "Step_%d" % i
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(54, 34)
+	b.custom_minimum_size = Vector2(54 if not tight else 43, 34)
 	b.set_meta("help", "From: %s" % String(Ranks.info(rank).n).to_lower())
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, UITheme.box(Color(UITheme.AMBER_DEEP, 0.55), UITheme.GOLD, 6, 0) if on \
@@ -261,12 +262,12 @@ func _dot(i: int, on: bool) -> Button:
 		_fill())
 	var badge := Ranks.badge(rank, 26)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.position = Vector2(5 if got or open else 14, 4)
+	badge.position = Vector2((5 if not tight else 2) if got or open else (14 if not tight else 8), 4)
 	badge.modulate.a = 1.0 if got or open or on else 0.5
 	b.add_child(badge)
 	if got or open:
 		var m := UITheme.line_icon("check" if got else "star", 15, UITheme.GREEN if got else UITheme.GOLD)
-		m.position = Vector2(34, 9)
+		m.position = Vector2(34 if not tight else 27, 9)
 		b.add_child(m)
 	return b
 

@@ -90,6 +90,7 @@ ROCKET = p('M14 30V17c0-7 5-12 10-15 5 3 10 8 10 15v13z', F) + c(24, 17, 3.4, S)
 SPEEDER = p('M1 24h16l5-6h9l15 5v6H30l-4 6H13l-4-5H1z', F) + p('M27 18l-4-8h-6M31 23h15M7 24v6')
 LOCK = p('M9 21h30v23H9z', F) + p('M15 21v-6a9 9 0 0 1 18 0v6') + c(24, 32, 3.4, S)
 DOOR = p('M7 45V4h24v41', F) + p('M3 45h42M25 23v5')
+STAR = p('M24 6l5.300 11.600 12.700 1.500-9.400 8.600 2.500 12.500L24 34l-11.100 6.200 2.500-12.500L6 19.100l12.700-1.500z', S)
 CRATE = p('M5 8h38v34H5z', F) + p('M5 18h38M19 18v9h10v-9')
 
 PERKS = {
@@ -170,6 +171,11 @@ PERKS = {
     'barc_wind': turning(24, 24, 20, 200, 345, 8) + turning(24, 24, 20, 20, 165, 8) + g(12.500, 12, .5, BOLT),
     'barc_drive': g(0, -3, .68, DROID) + p('M5 39h34M30.500 30.500l9.500 8.500-9.500 8.500', 'stroke-width="3.600"') + p('M31 6l12 12M43 6L31 18'),
     'barc_throttle': g(4, 8, .92, SPEEDER) + p('M1 14h14M4 7h20M8 45h26'),
+    # officers (Dec 23)
+    'off_voice': g(-3, 7, .74, HELMET) + p(arcs(28, 25, 6, [(-48, 48)]) + arcs(28, 25, 12.5, [(-48, 48)]) + arcs(28, 25, 19, [(-48, 48)]), 'stroke-width="3.400"'),
+    'off_example': p('M9 46V3', 'stroke-width="4"') + p('M9 5h35l-7 12.500 7 12.500H9z', F) + g(12.500, 7, .43, STAR) + p('M3 46h13'),
+    'off_plan': p('M3 9l14-5 14 5 14-5v35l-14 5-14-5-14 5z', F) + p('M17 4v35M31 9v35', 'stroke-width="2"') + p('M9 32c4-10 12 2 15-8 1.500-5 5-6 9-6', 'stroke-dasharray="4 4.500"') + p('M35 13l7 7M42 13l-7 7', 'stroke-width="3.600"'),
+    'off_payback': g(1, -1, .52, HELMET, -28) + p('M31 9h2.500a11.500 11.500 0 0 1 0 25H8M17 24.500L7 34l10 9.500', 'stroke-width="4.400"') + burst(39, 41, 6, .45, 7, 0, S),
     # commando
     'cmdo_shield': SHIELD + g(11.500, 11, .52, BOLT),
     'cmdo_alone': g(9.500, 9, .6, HELMET) + p('M4 12V4h8M4 4l7 7M44 12V4h-8M44 4l-7 7M4 36v8h8M4 44l7-7M44 36v8h-8M44 44l-7-7'),
@@ -207,6 +213,8 @@ ABILITIES = {
     'cable': p('M3 4c12 0 15 5 21 11') + p('M24 15v14a10 10 0 1 1-20-1M24 15l11 11M4 28l-2.500 6M4 28l5.500 4M24 15h13a8 8 0 0 1 8 8M45 23l-5-3M45 23l3-5', 'stroke-width="3.600"') ,
     'sticky': p('M7 15h34v26H7z', F) + c(24, 28, 7.5) + p('M24 23.500V28l3.500 2M12 15v26M36 15v26M24 15V9M17 5l3 3M31 5l-3 3M24 2v2'),
     'antiarmour': p('M2 15h18l12 9-12 9H2z', F) + p('M9 15v18') + p('M35 3v13M35 32v13M42 3v14l4 3M42 45V31l4-3', 'stroke-width="3.800"'),
+    'reserves': g(8, -5, .66, LAAT) + g(1.500, 24, .48, HELMET, 0, 2.6) + g(23.500, 24, .48, HELMET, 0, 2.6),
+    'again': turning(24, 24, 20.5, 200, 345, 8) + turning(24, 24, 20.5, 20, 165, 8) + g(10.500, 10, .56, STAR),
     'loud': burst(24, 24, 23, .66, 9, -10) + p('M24 13.500V26', 'stroke-width="5"') + c(24, 33.5, 3, S),
 }
 

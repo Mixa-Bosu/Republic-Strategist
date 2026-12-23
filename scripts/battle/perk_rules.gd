@@ -9,7 +9,8 @@ extends RefCounted
 ## Notes it keeps on a unit: abils (his buttons), left {ability: uses},
 ## cool {ability: the round it is ready again}, legs (extra moves, no good for
 ## anything else), steps (tiles he moved this turn), fired, quick (free uses
-## spent this turn), plates, ward, loud, rush, untouch, pinned (on a droid).
+## spent this turn), plates, ward, loud, rush, untouch, pinned (on a droid),
+## spur (what gives him his extra aim this turn: an officer's perk).
 
 const REMOTE := 4             # tiles a Remote Slicer works from
 const SMOKE := -25
@@ -24,6 +25,8 @@ const FRESH_ROUNDS := 3       # Pathfinder
 const STATION := 2            # Gunship on Station: every so many rounds, and what it does
 const STATION_DMG := 2
 const CHAIN := 2
+const VOICE := 8.0            # Command Voice: tiles (BattleCommand.STEADY aim)
+const SPUR := 10              # Lead by Example and Payback: aim for the squad, one turn
 
 ## More of what he carries: perk -> [ability, how many].
 const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 1],
@@ -39,6 +42,8 @@ var clouds := []              # smoke: [{cells, until (the last round it hangs t
 var flares := []              # [{cells}], gone when your next turn begins
 var mines := []               # [{cell, by}]
 var charges := []             # sticky charges: [{on, by}]
+var _sent := 0                # reserves called in
+var payback := ""             # Payback: "" = nobody has gone down yet, "due" = it comes next turn, "done"
 
 
 func _init(battle) -> void:
@@ -118,6 +123,17 @@ func landed() -> void:
 				u.move = int(u.move) + 1
 				u.fresh = true
 		b._log_msg("%s: scouted ahead, squad +1 move for %d turns" % [scout.t.name, FRESH_ROUNDS])
+	var officer: Dictionary = b._ally_perk(Game.REPUBLIC, "off_plan")
+	if not officer.is_empty():
+		for u in _squad():
+			u.ap = 3
+		b._log_msg("%s: battle plan, squad 3 actions this turn" % officer.t.name)
+
+
+## Your men who are up and can act on an officer's word.
+func _squad() -> Array:
+	return b.alive(Game.REPUBLIC).filter(func(m): return int(m.move) > 0 and not m.get("turret", false) and not m.get("thing", false) \
+		and not m.get("vip", false) and not m.t.get("captive", false))
 
 
 # ================================================================ turns
@@ -137,7 +153,7 @@ func turn_began(side: String) -> float:
 			continue
 		for k in ["steps", "legs", "extra"]:
 			u[k] = 0
-		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted"]:
+		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted", "spur"]:
 			u.erase(k)
 		u.quick = []
 		if u.get("third", false) and int(u.ap) > 0:
@@ -147,7 +163,25 @@ func turn_began(side: String) -> float:
 		if u.get("fresh", false) and b.round_no > FRESH_ROUNDS:
 			u.fresh = false
 			u.move = int(u.move) - 1
+	if payback == "due":
+		_pay_back()
 	return _on_station()
+
+
+## Payback: somebody went down since your last turn, and an officer who takes
+## that badly is still on his feet.
+func _pay_back() -> void:
+	payback = "done"
+	var officer: Dictionary = b._ally_perk(Game.REPUBLIC, "off_payback")
+	if officer.is_empty():
+		return
+	for m in _squad():
+		if int(m.ap) > 0:
+			m.ap = 3
+			m.spur = "Payback"
+			fx.word(m, "Payback", 0.4)
+	b._log_msg("[color=#7dff9a]%s: \"That was one of ours!\" Squad: 3 actions, +%d aim this turn[/color]" % [officer.t.name, SPUR])
+	fx.shout(officer)
 
 
 ## Gunship on Station: every second round one of theirs gets it from above.
@@ -224,6 +258,8 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 			out.append(["Momentum", mini(15, 3 * int(u.steps))])
 		if has(u, "cmdo_alone") and _alone(u, at):
 			out.append(["Squad of One", 15])
+		if u.has("spur"):
+			out.append([String(u.spur), SPUR])
 	else:
 		if not near("sig_jam", at, JAM).is_empty():
 			out.append(["Jammed", -10])
@@ -368,7 +404,22 @@ func hurt(v: Dictionary, dmg: int, blast := false) -> int:
 		b._log_msg("[color=#7dff9a]%s: survives with 1 health[/color]" % v.t.name)
 	if v.hp <= 0:
 		v.ow = {}
+		if payback == "" and v.side == Game.REPUBLIC and _squad_man(v):
+			payback = "due"
 	return dmg
+
+
+func _squad_man(v: Dictionary) -> bool:
+	return not v.get("turret", false) and not v.get("thing", false) and not v.get("vip", false) and not v.t.get("captive", false)
+
+
+## One of yours has put an enemy down, however he did it.
+func felled(u: Dictionary) -> void:
+	if has(u, "off_example") and String(u.get("spur", "")) != "Lead by Example":
+		for m in _squad():
+			m.spur = "Lead by Example"
+		b._log_msg("%s leads by example: squad +%d aim this turn" % [u.t.name, SPUR])
+		fx.word(u, "Squad +%d aim" % SPUR, 0.9)
 
 
 ## A shot has been fired. had: the actions he had before it.
@@ -385,6 +436,8 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 		if reaction and has(u, "mp_nobody"):
 			target.halt = true
 	if target.hp <= 0:
+		if not reaction:
+			felled(u)
 		if has(u, "arc_untouch"):
 			u.untouch = true
 		if not reaction:
@@ -416,6 +469,8 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast")
 	if was and v.hp <= 0 and not u.is_empty() and v.side != u.side:
 		u.kills = int(u.get("kills", 0)) + 1
 		b.note_kill(u, v, how)
+		if u.side == Game.REPUBLIC:
+			felled(u)
 	return {"u": v, "dmg": got, "soaked": soaked + int(v.warded), "killed": v.hp <= 0}
 
 
@@ -575,7 +630,7 @@ func state(u: Dictionary, id: String) -> Dictionary:
 	if String(a.target) in ["near", "ally", "enemy", "down", "all"] and targets(u, id).is_empty():
 		return {"ok": false, "why": {"medkit": "No wounded in range", "rally": "No target in sight",
 			"revive": "No downed clone in range", "dustoff": "No clones down", "fallin": "No clones within 6 tiles",
-			"probe": "All droids are marked", "order_move": "Everyone has full actions", "order_up": "No one is down or wounded",
+			"probe": "All droids are marked", "again": "No one in sight has used an ability", "order_move": "Everyone has full actions", "order_up": "No one is down or wounded",
 			"order_kit": "No items to refill"}.get(id, "No one in range")}
 	return {"ok": true, "why": ""}
 
@@ -592,6 +647,10 @@ func targets(u: Dictionary, id: String) -> Array:
 			for m in b.alive(Game.REPUBLIC):
 				var close: bool = b._cheb(m.cell, u.cell) <= 1 or (reach > 1.5 and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell))
 				if close and not m.get("turret", false) and not m.get("thing", false) and (m.hp < m.max_hp or int(u.get("stims", 0)) > 0):
+					out.append(m)
+		"ally" when id == "again":
+			for m in _squad():
+				if not is_same(m, u) and not spent(m).is_empty() and _far(m.cell, u.cell) <= reach and b.line_of_sight(u.cell, m.cell):
 					out.append(m)
 		"ally":
 			for m in b.alive(Game.REPUBLIC):
@@ -625,6 +684,25 @@ func targets(u: Dictionary, id: String) -> Array:
 				out.sort_custom(func(x, y): return _far(x.cell, u.cell) < _far(y.cell, u.cell))
 				out = out.slice(0, int(a.get("shots", 99)))
 	return out
+
+
+## Do It Again: which of his buttons he'd get back.
+func spent(m: Dictionary) -> Array:
+	return _own(m).filter(func(k): return wait(m, k) > 0 or (left(m, k) >= 0 and left(m, k) < _full(m, k)))
+
+
+## His own buttons: not an order, and not the flare everybody carries at night.
+func _own(m: Dictionary) -> Array:
+	return abils(m).filter(func(k): return k != "torch" and k != "again" and not String(k).begins_with("order_"))
+
+
+## How many of these he landed with.
+func _full(m: Dictionary, id: String) -> int:
+	var n := int(Abilities.info(id).uses)
+	for p in m.perks:
+		if MORE.has(p) and MORE[p][0] == id:
+			n += int(MORE[p][1])
+	return n
 
 
 func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
@@ -899,6 +977,16 @@ func use(u: Dictionary, id: String, what) -> float:
 					m.shield = true
 			b._log_msg("%s: \"On me!\" Adjacent clones: full cover." % who)
 			return fx.shield_up(u)
+		"reserves":
+			return _reserves(u, int(a.men))
+		"again":
+			for k in _own(what):
+				what.cool.erase(k)
+				if left(what, k) >= 0:
+					what.left[k] = maxi(left(what, k), _full(what, k))
+			what.erase("sprinted")
+			b._log_msg("[color=#7dff9a]%s: \"%s, do that again!\" Abilities: all ready[/color]" % [who, what.t.name])
+			return fx.again(u, what)
 		"rungun":
 			u.ap = int(u.ap) + 1
 			u.rush = true
@@ -910,6 +998,52 @@ func use(u: Dictionary, id: String, what) -> float:
 			b._log_msg("%s: +1 action, shots cost 1 action" % who)
 			return fx.go(u, "Going loud")
 	return 0.0
+
+
+## Send the Reserves: men who were waiting aboard run in from where you landed.
+## They act from your next turn. Nobody you know by name: they go back to the
+## ship's reserves when it's over, and aren't in the report.
+func _reserves(u: Dictionary, n: int) -> float:
+	var t := 0.0
+	var got := []
+	for e in _way_in(u, n):
+		_sent += 1
+		var man := {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": "private", "role": "", "cls": "infantry",
+			"reg": "77", "uid": -7300 - _sent, "ally": true, "extra": true}
+		var m: Dictionary = b._make_unit(man, -3, Game.REPUBLIC, e[0])
+		m.ap = 0
+		b.units.append(m)
+		got.append([m, e[1]])
+	b._log_msg("[color=#7dff9a]%s: \"Send them in!\" Reserves: %d clones[/color]" % [u.t.name, got.size()])
+	t = fx.reserves(u, got)
+	if b.sight != null:
+		b.sight.note()
+	return t
+
+
+## Where they come in: [[tile, the tile he comes from]], by the gunship (or the
+## shuttle, aboard a ship), else as near to the man who called them as it goes.
+func _way_in(u: Dictionary, n: int) -> Array:
+	var free := func(c): return b.in_bounds(c) and b.walkable(c) and b.unit_at(c).is_empty() and not b._doors.has(c) \
+		and not mines.any(func(m): return m.cell == c)
+	var spots: Array = b.deck.deploy if not b.deck.is_empty() else (b.mission.map.get("start", []) if b.mission != null else [])
+	spots = spots.filter(free)
+	if spots.size() < n:
+		spots = []
+		for x in b.cols:
+			for y in b.rows:
+				if free.call(Vector2i(x, y)):
+					spots.append(Vector2i(x, y))
+	spots.sort_custom(func(x, y): return _far(x, u.cell) < _far(y, u.cell))
+	var out := []
+	for c in spots.slice(0, n):
+		var from: Vector2i = c
+		for d in [Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN, Vector2i.RIGHT]:
+			if (not b.in_bounds(c + d) or b.walkable(c + d)) and (not b.in_bounds(c + d * 2) or b.walkable(c + d * 2)):
+				from = c + d * 2
+				break
+		out.append([c, from])
+	return out
 
 
 ## It skips its next turn (two of them, if a man with Restraining Bolt did it).
@@ -1087,6 +1221,22 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 		"loud":
 			if shot and full:
 				return true
+		"reserves":
+			if foes.size() >= 3 and not shot:
+				return true
+		"again":
+			# (worth his word: a man who still has his turn, and explosives or his big shot to give again)
+			var top := 1
+			var who = null
+			for m in targets(u, id):
+				var worth := 0
+				for k in spent(m):
+					if left(m, k) == 0 or wait(m, k) > 0:
+						worth += 2 if Abilities.info(k).has("dmg") or k in ["headshot", "double", "medkit", "revive"] else 1
+				if worth > top and int(m.ap) == 2:
+					top = worth
+					who = m
+			return who
 		"revive", "dustoff":
 			for m in targets(u, id):
 				if id == "revive" or b.bleeding(m) and int(m.down.turns) <= 1:
