@@ -20,8 +20,10 @@ const DIR := "res://assets/audio/"
 ## How loud, in dB. Every track in assets/audio/music is made about -15.5 LUFS,
 ## and a voice hums its line at about -24.
 const PICTURE := -4.0      # a shot, or words that nobody says aloud
-const TALK := -14.0        # under somebody talking: 5 dB below his voice
-const CALL := -17.0        # under a call on the holotable, where voices are thinner
+const TALK := -11.0        # under somebody talking
+const CALL := -13.0        # under a call on the holotable, where voices are thinner
+const REST := 5.0          # ...and this much up again once nobody has said a word for
+const REST_AFTER := 3.0    # so many seconds: a screen you stay on (a choice, a long read)
 const IN := 2.5            # seconds for a song to come up
 const OUT := 1.6           # ...and to die away
 const SINK := 9.0          # dB a second, when somebody starts to talk
@@ -33,6 +35,7 @@ var _up := 0.0                      # how far the song has come up, 0 to 1
 var _in := IN
 var _bed := PICTURE                 # the level it is at
 var _want := PICTURE                # the level it is heading for
+var _still := 0.0                   # seconds since anybody spoke
 var _leaving: Array = []            # songs on their way out: [player, level now 0 to 1, seconds]
 
 
@@ -68,6 +71,11 @@ func mood(what: String) -> void:
 	_want = {"talk": TALK, "call": CALL}.get(what, PICTURE)
 
 
+## Somebody is talking (a line is still being typed), or the scene waits.
+func talking(on: bool, delta: float) -> void:
+	_still = 0.0 if on else _still + delta
+
+
 ## How loud it is right now, in dB (for the tests).
 func level() -> float:
 	return _song.volume_db if _song != null else -80.0
@@ -98,7 +106,10 @@ func _process(delta: float) -> void:
 	# (A scene that loads its ships stops for a moment: a fade doesn't jump on
 	# because of it, or there would be nothing left of it to hear.)
 	delta = minf(delta, 0.05)
-	_bed = move_toward(_bed, _want, (SINK if _want < _bed else RISE) * delta)
+	# (Under a call the song sat as low as the room's own hum, and on a screen
+	# with a choice, where nobody talks, it was as good as gone.)
+	var to := minf(_want + (REST if _still > REST_AFTER else 0.0), maxf(_want, PICTURE))
+	_bed = move_toward(_bed, to, (SINK if to < _bed else RISE) * delta)
 	for l in _leaving.duplicate():
 		l[1] = float(l[1]) - delta / float(l[2])
 		if float(l[1]) <= 0.0:

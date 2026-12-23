@@ -10,6 +10,13 @@ The bigger hangar's roof lamps are nearly three times as strong as the old room'
 - **The red beams reach the far walls.** A wall is 28.5 m from the far mast now and the beams stopped at 22 m.
 - Looked through in the new room with teams of four and eight, both scenes: the gunship loading (in space and in the canyon's daylight) and the shuttle boarding. Every move and every camera still lands, and both craft are out of the wider mouth before the cut.
 
+## v0.149.1 (Dec 24): The generals' song doesn't vanish on a choice
+Casper: "Also the music cuts out after staying on the screen where the republic high command are talking to you." It went round without a gap since v0.143, but it was turned down so far under a call that the room's own hum was louder than the song.
+
+- **When nobody has spoken for three seconds,** on a choice or a line you take your time over, the song comes up 5 dB. The next line brings it down again.
+- **Under talk and calls** it is 3 to 4 dB louder than in v0.143, and still 11 to 13 dB lower than when Casper found it too loud.
+- For other code: `REST` and `REST_AFTER` in `scripts/vn/story_music.gd`.
+
 ## v0.149 (Dec 24): An orchestra for the story
 Casper: "can you go find star wars themed free to use music that we can implement". The story scenes had stand-ins made on a computer. Now they have seven songs for a full orchestra by the composer Scott Buckley, free to use with credit (CC BY 4.0).
 
@@ -18,7 +25,7 @@ Casper: "can you go find star wars themed free to use music that we can implemen
 - **The crew talk to you aboard:** "The Distant Sun".
 - **Cider and the chip:** "The Vision".
 - **A mission won:** "Where Stars Fall". **The war won:** "Titan". **The Bastion or the war lost:** "The Fall".
-- **You hear the song come in with the Mixoo-1 now** (Casper: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening"). v0.143 made it fade, but her engines were 15 to 20 dB over it. In every story scene the engines step back 12 dB while a song plays, and the other effects 5 dB, as they do in the landing. The song comes up in four seconds and swells as she passes, and songs play 3 dB louder over a picture. Under talk they are as low as before.
+- **You hear the song come in with the Mixoo-1 now** (Casper: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening"). v0.143 made it fade, but her engines were 15 to 20 dB over it. In every story scene the engines step back 12 dB while a song plays, and the other effects 5 dB, as they do in the landing. The song comes up in four seconds and swells as she passes, and songs play 3 dB louder over a picture.
 - **Videos of the game** need the credit from the README in their description, or YouTube may claim them.
 - For other code: `Sfx.duck()` counts a story scene's song too (`Sfx.story_song`, set by `StoryMusic`). Which song plays where is the "story" table in `data/music.json`: the first track that is on disk plays.
 

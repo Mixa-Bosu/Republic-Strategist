@@ -536,6 +536,7 @@ func _process(delta: float) -> void:
 		# Nobody says the narration: it keeps its soft typing.
 		if _line.who == "" and _typing and before / 3 != _text.visible_characters / 3:
 			Sfx.play("text_blip", 0.0, 0.1)
+	_music.talking(_typing, minf(delta, 0.05))
 	_next_hint.modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 	if not visible:
 		return
