@@ -8,8 +8,13 @@ extends RefCounted
 ## starts. Done in time: credits and supplies (every third in a row with the
 ## same officer is a commendation, +50%). Out of time: no penalty but a frosty
 ## call and a longer wait for the next one.
-## Progress listens to the radio events (Game._log kinds), so nothing in the
-## battle code knows about directives. State lives in Game.directives (saved).
+## Progress listens to the radio events (Game._log kinds), so hardly anything in
+## the battle code knows about directives (only "rescued": freed on a mission,
+## which has no radio line of its own). State lives in Game.directives (saved).
+##
+## An order can always be done (v0.124.1, "can it be done?" below): it's only
+## offered when it can, an offer that went stale makes room for another one, and
+## doing it some other way than by the book counts too.
 
 const OFFICERS := {"hc_army": "army", "hc_navy": "navy"}
 
@@ -23,16 +28,16 @@ const TYPES := {
 	"take_two": {"by": "hc_army", "title": "Capture 2 worlds", "events": ["captured", "captured_core"],
 		"need": 2, "hours": 120, "credits": 900, "supplies": 60,
 		"brief": "The Senate wants to see the map move. Take any two Separatist worlds within {time}."},
-	"free_pows": {"by": "hc_army", "title": "Free prisoners", "events": ["freed"],
+	"free_pows": {"by": "hc_army", "title": "Free prisoners", "events": ["freed", "rescued"],
 		"need": 1, "hours": 96, "credits": 400, "supplies": 30,
-		"brief": "Clones are sitting in Separatist holding cells. Free a group of prisoners within {time}. We don't leave our brothers behind."},
+		"brief": "Clones are sitting in Separatist holding cells. Free a group of prisoners within {time}. The closest ones we know of are on {lead}. We don't leave our brothers behind."},
 	"win_space": {"by": "hc_navy", "title": "Win the orbit: {target}", "target": "enemy", "events": ["space_won"],
 		"need": 1, "hours": 72, "credits": 550, "supplies": 40,
 		"brief": "The Navy needs the orbit over {target}. Win the space battle there within {time}."},
 	"flagship": {"by": "hc_navy", "title": "Destroy a flagship", "events": ["flagship_down"],
 		"need": 1, "hours": 120, "credits": 800, "supplies": 50,
 		"brief": "Separatist fleets fall apart without their flagships. Bring one down within {time}. Any one will do."},
-	"hold_skies": {"by": "hc_navy", "title": "Hold an orbit", "events": ["space_held", "orbit_held"],
+	"hold_skies": {"by": "hc_navy", "title": "Hold an orbit", "events": ["space_held", "orbit_held", "space_won"],
 		"need": 1, "hours": 96, "credits": 450, "supplies": 30,
 		"brief": "Show the Admiralty our fleets can hold what they take. Win and hold an orbit, or beat off a raid on one of ours, within {time}."},
 	"intel": {"by": "hc_navy", "title": "Get intel: {target}", "target": "enemy", "events": ["intel_bought", "scouted"],
@@ -110,6 +115,7 @@ static func tick(now: float, paused: bool) -> void:
 		return
 	for id in OFFICERS:
 		var d := of(id)
+		_check(id, d)
 		if d.state == "idle" and now >= float(d.next_at):
 			_offer(id, d)
 		elif d.state == "active" and now >= float(d.ends_at):
@@ -135,9 +141,11 @@ static func _offer(id: String, d: Dictionary) -> void:
 	for k in kinds:
 		var target := ""
 		if TYPES[k].get("target", "") == "enemy":
-			target = _pick_target(k == "take_world")
+			target = _pick_target(k)
 			if target == "":
 				continue
+		elif not _fits(k):
+			continue
 		d.state = "offer"
 		d.type = k
 		d.pid = target
@@ -151,20 +159,153 @@ static func _offer(id: String, d: Dictionary) -> void:
 	d.next_at = Game._now() + 3600.0   # nothing fits right now: ask again in an hour
 
 
-## A Separatist world on your border (next to one of yours).
-static func _pick_target(skip_core: bool) -> String:
+## A Separatist world on your border (next to one of yours) where this order
+## can be done.
+static func _pick_target(k: String) -> String:
 	var out := []
-	for pid in Game.planets:
+	for pid in _worlds(true):
+		if k == "take_world" and (pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS):
+			continue
+		if _fits(k, pid):
+			out.append(pid)
+	return out[randi() % out.size()] if not out.is_empty() else ""
+
+
+# ================================================================ can it be done?
+
+## The Separatists' worlds; near = only the ones next to yours.
+static func _worlds(near := false) -> Array:
+	return Game.planets.keys().filter(func(pid):
 		var p: Dictionary = Game.planets[pid]
 		if p.get("kind", "") == "station" or p.owner != Game.CIS:
-			continue
-		if skip_core and (pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS):
-			continue
-		for l in p.get("links", []):
-			if Game.planets.has(l) and Game.planets[l].owner == Game.REPUBLIC:
-				out.append(pid)
-				break
-	return out[randi() % out.size()] if not out.is_empty() else ""
+			return false
+		return not near or p.get("links", []).any(func(l): return Game.planets.has(l) and Game.planets[l].owner == Game.REPUBLIC))
+
+
+## Can this order be done now (at this world)? Asked before it's offered, and
+## while the offer waits for you.
+static func _fits(k: String, pid := "") -> bool:
+	if TYPES[k].get("target", "") == "enemy" and (not Game.planets.has(pid) or Game.planets[pid].owner != Game.CIS):
+		return false   # (you've taken it since, say)
+	match k:
+		"take_two":
+			return _worlds().size() >= int(TYPES[k].need)
+		"free_pows":
+			# (The very first fight is the plain one: Mission.pick.)
+			return _prison() != "" and not (Game.flags.get("missions", []) as Array).is_empty()
+		"win_space":
+			return not Game.enemy_ships_at(pid).is_empty()   # (nobody up there, no battle)
+		"flagship":
+			return _worlds().any(func(w): return Game.enemy_ships_at(w).any(func(e): return Game.space.is_big(String(e.kind))))
+		"hold_skies":
+			return _worlds().any(func(w): return not Game.enemy_ships_at(w).is_empty())
+		"intel":
+			return Game.intel_level(pid) < 100
+	return true
+
+
+## Accepted, and what they asked for is so, by whichever way it came about: the
+## world is yours, you know all there is to know, nobody is left up there but
+## the ships you're besieging it with.
+static func _is_so(d: Dictionary) -> bool:
+	var pid := String(d.get("pid", ""))
+	if pid == "" or not Game.planets.has(pid):
+		return false
+	if Game.planets[pid].owner == Game.REPUBLIC:
+		return true
+	match String(d.type):
+		"win_space":
+			return Game.enemy_ships_at(pid).is_empty() and not Game.battles.has(pid) \
+				and Game.republic_ships_at(pid).any(func(a): return a.get("stance", "") == "siege")
+		"intel":
+			return Game.intel_level(pid) >= 100
+	return false
+
+
+## Every second, and when you open the channel (the war may be paused): a stale
+## offer goes back, an order that's done some other way counts, and one nobody
+## could do any more is called off without a mark on your record.
+static func _check(id: String, d: Dictionary) -> void:
+	match String(d.state):
+		"offer":
+			if not _fits(String(d.type), String(d.get("pid", ""))):
+				d.state = "idle"
+				d.next_at = Game._now()
+				_offer(id, d)
+		"active":
+			if _is_so(d):
+				_done(id, d)
+			elif d.type == "free_pows" and _prison(true) == "":
+				d.state = "idle"
+				d.last_type = d.type
+				d.next_at = Game._now() + AFTER_DONE
+				Game._log("Directive withdrawn: %s. No penalty." % title(d))
+				Game.changed.emit()
+
+
+## A world where the droids hold prisoners: men of yours, a prison, or a mission
+## to get one out. The easiest one, next to yours if there is one. If there's
+## none at all: the world that gets one once you've accepted (`make`), so there
+## is always somebody to free. "" = no droids on the ground anywhere.
+static func _prison(make := false) -> String:
+	for near in [true, false]:
+		var held := _worlds(near).filter(_holds_some)
+		if not held.is_empty():
+			var pid := _easiest(held)
+			if make and not Game.planets[pid].has("op") and Game.planets[pid].get("captives", []).is_empty():
+				_make_prison(pid)   # (a big mission made up for it now would take the prisoner's place)
+			return pid
+	for near in [true, false]:
+		var free := _worlds(near).filter(func(pid): return _droids_on(pid) and not Operation._general_at(pid) and not Game.ground_contest(pid) \
+			and String(Operation.live.get("pid", "")) != pid)
+		if not free.is_empty():
+			var pid := _easiest(free)
+			if make:
+				_make_prison(pid)
+			return pid
+	return ""
+
+
+## Are there prisoners on pid, and will they still be there when you land?
+## (Operation.offer and Mission.for_world make up something else for a general,
+## and never the same big mission twice in a row.)
+static func _holds_some(pid: String) -> bool:
+	var p: Dictionary = Game.planets[pid]
+	if not p.get("captives", []).is_empty():
+		return true
+	if not _droids_on(pid) or Operation._general_at(pid):
+		return false
+	match String(p.get("op", "")):
+		"prison":
+			return String(Game.flags.get("op_last", "")) != "prison"
+		"":
+			return String(p.get("mission", "")) == "rescue"
+	return false
+
+
+## The next fight at pid is about prisoners. A world with a big mission (every
+## fortress has one) gets a prison break, the others the ordinary rescue.
+static func _make_prison(pid: String) -> void:
+	var p: Dictionary = Game.planets[pid]
+	if String(p.get("mission", "")) != "rescue" and Operation.offer(pid) != "" and String(Game.flags.get("op_last", "")) != "prison":
+		p.op = "prison"
+		return
+	p.op = ""
+	p.op_after = true   # (one is made up for it again after this fight: Mission.done_at)
+	if String(p.get("mission", "")) != "rescue":
+		Mission.make(pid, "rescue")
+
+
+## Not a big mission's world and not a fortress, if we can help it.
+static func _easiest(pids: Array) -> String:
+	var cost := func(pid: String) -> int:
+		return (4 if String(Game.planets[pid].get("op", "")) != "" else 0) + (2 if pid in Galaxy.cis_core_ids() or pid in Galaxy.STRONGHOLDS else 0) \
+			+ (0 if Game.defence_tier(pid) == "loose" else 1)
+	return pids.reduce(func(a, b): return b if cost.call(b) < cost.call(a) else a)
+
+
+static func _droids_on(pid: String) -> bool:
+	return Game.enemies_at(pid).any(func(a): return a.faction == Game.CIS and not (a.get("squads", []) as Array).is_empty())
 
 
 ## Seconds left on an accepted directive (frozen while the war is paused).
@@ -190,7 +331,13 @@ static func title(d: Dictionary) -> String:
 
 static func brief(d: Dictionary) -> String:
 	var t: Dictionary = TYPES.get(String(d.get("type", "")), {})
-	return String(t.get("brief", "")).replace("{target}", String(d.get("target", ""))).replace("{time}", Game.duration_text(int(t.get("hours", 0)) * 3600))
+	return String(t.get("brief", "")).replace("{lead}", _lead(d)).replace("{target}", String(d.get("target", ""))).replace("{time}", Game.duration_text(int(t.get("hours", 0)) * 3600))
+
+
+## Where the prisoners are, for General Cross.
+static func _lead(d: Dictionary) -> String:
+	var pid := _prison() if String(d.get("type", "")) == "free_pows" else ""
+	return String(Game.planets[pid].name) if pid != "" else "the other side of the front"
 
 
 ## The reward for finishing it now (commendation included).
@@ -209,6 +356,8 @@ static func act(id: String, what: String) -> void:
 				return
 			d.state = "active"
 			d.ends_at = Game._now() + float(TYPES[d.type].hours) * 3600.0
+			if d.type == "free_pows":
+				_prison(true)
 			Game._log("Directive accepted: %s (%s)." % [title(d), Game.duration_text(int(TYPES[d.type].hours) * 3600)])
 		"decline":
 			if d.state != "offer":
@@ -272,6 +421,7 @@ static func _fail(id: String, d: Dictionary) -> void:
 ## "!" run act() first ("!accept>ok" = accept, then node "ok").
 static func talk(id: String) -> Dictionary:
 	var d := of(id)
+	_check(id, d)
 	var nodes := {}
 	match String(d.state):
 		"offer":
@@ -288,6 +438,8 @@ static func talk(id: String) -> Dictionary:
 		"active":
 			var left := time_left(d)
 			var prog := "" if int(d.need) <= 1 else " %d of %d so far." % [int(d.get("have", 0)), int(d.need)]
+			if d.type == "free_pows":
+				prog = " The closest ones we know of are on %s." % _lead(d)
 			var held := " The clock is stopped while the war is paused." if Game.is_paused() else ""
 			nodes.start = {"say": ["\"%s\": %s left.%s%s" % [title(d), Game.duration_text(left), prog, held]], "opts": [
 				["\"We're on it.\"", "", 0],

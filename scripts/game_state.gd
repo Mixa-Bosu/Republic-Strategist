@@ -2411,6 +2411,8 @@ func battle_spoils(pid: String, spoils: Dictionary, rescued: Array, army_id: int
 		sq.troopers.append(t)
 		_tag(sq)
 		_log("Freed: %s, prisoner on %s. Now in %s." % [t.name, where, sq.name])
+	if not rescued.is_empty():
+		Directives.on_event("rescued", {"planet": where})
 	changed.emit()
 
 
@@ -2654,6 +2656,8 @@ func auto_resolve(planet_id: String) -> String:
 					if not survivors.has(a.id):
 						survivors[a.id] = []
 					survivors[a.id].append(t)
+	if winner == REPUBLIC and hostile(planets[planet_id].owner) and String(planets[planet_id].get("mission", "")) == "rescue":
+		Directives.on_event("rescued", {"planet": planets[planet_id].name})   # (that's what the fight was about)
 	apply_battle(planet_id, survivors, winner)
 	return winner
 

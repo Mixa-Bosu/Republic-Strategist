@@ -3091,7 +3091,7 @@ func _finish(winner: String) -> void:
 				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)) + chain.lesson(u), true)
 		if mission != null and winner == Game.REPUBLIC:
 			mission.pay(spoils)
-		_bring_home()
+		_bring_home(winner)
 	if mission != null and not test and relief.is_empty() and op.is_empty():
 		if winner == Game.CIS and mission.attacking:
 			Game.planets[planet_id].beat_us = true
@@ -3149,7 +3149,7 @@ func _note_report(winner: String) -> void:
 		if mission.kind != "clear":
 			report.lines.append(["flag", mission.last_word(winner)])
 	for u in units:
-		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false):
+		if u.side != Game.REPUBLIC or u.get("turret", false) or u.get("thing", false) or u.get("vip", false) and not u.t.get("captive", false):
 			continue
 		if u.t.get("captive", false):
 			if u.hp > 0:
@@ -3157,11 +3157,25 @@ func _note_report(winner: String) -> void:
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t) and u.t.get("ally", false)})   # (a guest: he goes home on his own feet)
+	var last := _still_in_cell(winner)
+	if not last.is_empty():
+		report.freed.append(String(last.name))
+
+
+## A rescue won with the cell still shut: every droid is down, so somebody opens
+## the door and he walks out. {} = nobody in there.
+func _still_in_cell(winner: String) -> Dictionary:
+	if winner != Game.REPUBLIC or mission == null or mission.kind != "rescue" or not mission.vip.is_empty():
+		return {}
+	for p in props:
+		if p.kind == "captive" and not p.used:
+			return p.t
+	return {}
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
 ## and the prisoners they freed (if those are still standing).
-func _bring_home() -> void:
+func _bring_home(winner: String) -> void:
 	if test or tutorial or not deck.is_empty() or not Game.planets.has(planet_id):
 		return
 	var freed := []
@@ -3170,6 +3184,13 @@ func _bring_home() -> void:
 		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false) and not Operation.keeps(u.t):
 			freed.append(u.t)
 			army_id = int(u.army)
+	var last := _still_in_cell(winner)
+	if not last.is_empty() and not last.get("ally", false):
+		freed.append(last)
+		for u in units:
+			if u.side == Game.REPUBLIC and u.hp > 0 and int(u.army) >= 0:
+				army_id = int(u.army)
+				break
 	var squad_name := ""
 	var a := Game.army_by_id(army_id)
 	if not a.is_empty():

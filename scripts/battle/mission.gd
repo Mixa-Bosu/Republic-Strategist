@@ -228,6 +228,15 @@ static func for_world(pid: String) -> String:
 	return kind
 
 
+## The next fight at pid is about this (Directives: High Command wants a
+## prisoner freed, so there has to be one).
+static func make(pid: String, kind: String) -> void:
+	var p: Dictionary = Game.planets[pid]
+	p.mission = kind
+	p.erase("tipped")
+	p.radio = DroidRadio.roll(pid, kind)
+
+
 ## Do they know you're coming, and how? "" = they don't (Casper, Dec 22: "lets
 ## keep in mind some missions the enemy might already know youre there").
 ## Always: when it is their attack, or a landing nobody could miss, under their
@@ -283,6 +292,9 @@ static func done_at(pid: String) -> void:
 	last.append(String(Game.planets[pid].mission))
 	Game.flags["missions"] = last.slice(-3)
 	Game.planets[pid].erase("mission")
+	if Game.planets[pid].has("op_after"):   # (High Command's prisoner took the big mission's place: Directives)
+		Game.planets[pid].erase("op_after")
+		Game.planets[pid].erase("op")
 
 
 func _init(k: String, battle: Node, attack: bool) -> void:

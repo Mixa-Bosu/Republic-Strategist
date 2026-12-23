@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.124.1 (Dec 23): High Command only asks for what can be done
+Found while checking the opening for dead ends (v0.121.1): some of General Cross's and Commodore Tallis's orders couldn't be completed, and running out of time cost you the streak. Rewards, deadlines and waits are as they were.
+
+- **"Free prisoners":** a prisoner freed on a mission counts now, and so do a prison break, one freed beside another regiment and a rescue fought by the computer (before, only men freed by capturing their world did). There's always somebody to free, and Cross says on which world.
+- **A prisoner rescue won by shooting every droid first:** the man in the cell walks out and joins you. Before, the report said "Prisoner extracted" and nobody came. The report names who you freed.
+- **The ordinary mission on a prison's world** (one detachment, no prison break) is a rescue too.
+- **"Get intel":** never on a world you know all about. Getting to 100% any way you like counts, droid terminals and the 496th too.
+- **"Win the orbit":** only where they have warships. If those have left by the time you're there, besieging the empty orbit counts.
+- **"Hold an orbit":** winning one counts, however you won it.
+- **"Destroy a flagship":** counts too when you shoot it down as it runs.
+- **An offer for a world you've taken since** makes room for another one. An order you had accepted for it counts as done.
+- Saves with one of these open are put right when the clock runs, or when you open the High Command channel.
+- For other code: `Directives._fits(kind, world)` says if an order can be done (every new kind goes in there), `_is_so` if it's done already. `Directives.on_event("rescued", {"planet": name})` counts a freed prisoner without a call over the radio. `Mission.make(world, kind)` sets what the next fight there is about.
+
 ## v0.124 (Dec 23): Crew records, redone
 Casper: "lets also redo the crew records screen to be somewhere else to access, not tied to an NPC, and so that it shows the story progress for everyone who has a story and a tip if they need, redo the menu and screens there".
 

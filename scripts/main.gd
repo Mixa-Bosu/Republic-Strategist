@@ -254,6 +254,8 @@ func _ready() -> void:
 	_ui.add_child(plan)
 	plan.go.connect(_start_op)
 	plan.alone.connect(func():
+		if Operation.offer(plan.pid) == "prison" and Mission.for_world(plan.pid) != "rescue":
+			Mission.make(plan.pid, "rescue")   # (one detachment, one prisoner)
 		_next_battle_text(plan.pid)
 		_prompt.show())
 	Game.space_ended.connect(func(k: String):
@@ -1059,6 +1061,8 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 							t.wounded = true
 		battle.relief = {}
 		Beside.over(reg, winner == Game.REPUBLIC)
+		if winner == Game.REPUBLIC and not battle.report.get("freed", []).is_empty():
+			Directives.on_event("rescued", {"planet": Beside.world_name(reg)})
 		room.visible = true
 		room.make_camera_current()
 		_autosave_soon("After %s" % Beside.world_name(reg))

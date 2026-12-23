@@ -3111,6 +3111,12 @@ func _finish(b: Dictionary) -> void:
 				# Their transports are gone: the droids aboard go down with them.
 				g.armies.erase(a)
 		g.orbitals_after(b)
+	var their: Dictionary = b.get("goals", {})
+	if b.kind != "pirate" and not their.get("flag_down", false) and not their.get("flag_fled", false):
+		# Their flagship shot down while they were running already: _check_goals had stopped looking.
+		var lead := unit_by_id(b, int(their.get("flagship", -1)))
+		if not lead.is_empty() and (lead.hull <= 0.0 or lead.get("crippled", false)):
+			Directives.on_event("flagship_down", {"planet": b.label})
 	result.report = BattleReport.space(b, result)
 	g.space_battle_over(b, won)
 	if not g._quiet:

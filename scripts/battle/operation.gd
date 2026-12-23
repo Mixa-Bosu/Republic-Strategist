@@ -1085,6 +1085,7 @@ static func _settle_prisoners(lines: Array) -> void:
 					break
 	if not back.is_empty():
 		lines.append(["star", "Returned: %s" % ", ".join(back)])
+		Directives.on_event("rescued", {"planet": p.name})   # (the strangers count in Game.battle_spoils)
 	for sq in joined:
 		if Game.json_led:
 			lines.append(["credit", "Rescue bounty: %d credits" % (int(joined[sq]) * Game.RESCUE_BOUNTY)])

@@ -118,7 +118,7 @@ const TOPICS := [
 	]],
 	["High Command", "Directives", [
 		"[b]Contacts[/b]\n[color=#d64545]General Cross[/color]: army\n[color=#4f9ae8]Commodore Tallis[/color]: navy\nButton: High Command, amber when a directive is ready",
-		"[b]Directives[/b]\nLimit: 1 per contact\nTime: 2 to 5 days\nReward: credits, supplies\n3 successes in a row: +50%\nFailed: longer wait\nDeclined: no penalty, new offer after a few hours",
+		"[b]Directives[/b]\nLimit: 1 per contact\nTime: 2 to 5 days\nReward: credits, supplies\n3 successes in a row: +50%\nFailed: longer wait\nDeclined: no penalty, new offer after a few hours\nFree prisoners: any mission or captured world counts",
 	]],
 	["Classes and handbooks", "Unlock and train", [
 		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 2 to 6 hours. Cost: none",
