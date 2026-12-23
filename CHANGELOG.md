@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.132 (Dec 23): Attachments cost credits: rank and class parts too
+Casper, asked whether the parts that come with a rank or a class should stay free: "Those should cost too."
+
+- **A promotion or a new class brings no attachments.** A new sergeant's pauldron is 30 credits, a signaller's visor, comms and antenna are 65. The armour of a class still comes with the class, and so does the paint.
+- **Another set of armour comes bare.** He puts on what he has: a pauldron he owns goes with him into ARC armour.
+- **"Class and rank kit"** on the Kit tab (it was "Reset to rank kit") tries on what men of his class and rank usually wear, with one bill for what he hasn't got.
+- **Bought is his for good:** back down a rank or into another class, he keeps it.
+- **Everyone you have keeps what he has on today**, and so do the parts his rank or class gave him. Whoever joins you later (from Kamino, out of a cell, an officer, a transfer) keeps what he arrives in.
+- Story clones keep their own gear, a found skin its own parts, and LEGO campaigns still pay nothing.
+- For other code: `t.locker` is what's his (it was `t.owned`), `t.body` what he has on. `GearShop.issue(t)` before anything changes his rank or class.
+
 ## v0.131.1 (Dec 23): Soi directs calmly
 Casper on the gunship loading clip: "Soi just does too much pointing there, slow it down you dont need him to be so vicious with it, and his body leans into it too much, I want him to look natural and less like his hand is guiding his body, but I dont want his legs to stand up stiff as well, find a balance."
 

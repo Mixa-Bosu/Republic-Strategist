@@ -3022,6 +3022,7 @@ func promote(t: Dictionary) -> void:
 		return
 	var old: String = t.rank
 	t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need(old))
+	GearShop.issue(t)        # (a new rank brings no attachments)
 	var kit_before := Bodygroups.of(t)
 	t.rank = to
 	t.erase("due")
@@ -3045,8 +3046,9 @@ func promote(t: Dictionary) -> void:
 		message.emit("⭐ %s promoted to %s!" % [t.name, rank_info(t.rank).n])
 
 
-## New rank, new kit (Casper, v0.27): when a promotion adds armour parts, Rook
-## says so from the Armoury, or the story clone radios in about it himself.
+## New rank, new kit (Casper, v0.27): when a promotion adds something to his
+## armour (rank paint; attachments only in a LEGO campaign: GearShop), Rook says
+## so from the Armoury, or the story clone radios in about it himself.
 func _kit_issued(t: Dictionary, before: Dictionary) -> void:
 	if not TrooperRig.look_for(t).begins_with("clone_unassigned:"):
 		return
@@ -3076,6 +3078,7 @@ func demote(t: Dictionary) -> void:
 		return
 	if not t.has("best_rank"):
 		t.best_rank = String(t.rank)      # (his seat is kept for him)
+	GearShop.issue(t)
 	t.rank = down
 	_log("%s: back to %s, new perk choice" % [t.name, String(rank_info(t.rank).n).to_lower()])
 

@@ -221,6 +221,7 @@ func open(which := "") -> void:
 		mode = which
 	show()
 	move_to_front()
+	GearShop.issue_all()
 	_units = {}
 	if mode != "ships" and Training.any_open():
 		Game.kamino.erase("fresh")   # (you've seen the new men: HubAlerts)

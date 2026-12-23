@@ -2,25 +2,27 @@ class_name GearShop
 extends RefCounted
 ## Attachments cost credits (Casper, Dec 23): "I want it so the attachments on
 ## troopers, you have to buy them now, with credits, you have to buy them per
-## trooper."
+## trooper." And on the parts that come with a rank or a class: "Those should
+## cost too."
 ##
 ## An attachment is a part of his kit that goes on or comes off: sun visor,
 ## antenna, pauldron, backpack... Armour, helmet, paint, hair and beard are not
 ## (FREE_KEYS). You buy one for one man, once: from then on he puts it on and
 ## takes it off as he likes, on any armour that takes it.
 ##
-## What comes with his rank, class or armour set (Bodygroups.defaults_for) he
-## has for as long as he holds it, and pays nothing: a new sergeant's pauldron,
-## a signaller's visor, the holsters of a set of ARC armour, a story clone's
-## own look. If he's killed, what you bought him is gone with him. The LEGO
+## A promotion, a new class or another set of armour brings no attachments:
+## what his class and rank usually wear (Bodygroups.defaults_for) is a button
+## in the lockers that tries it all on (rank_kit). Only a story clone's own
+## look and a found skin's own parts are free (own). A man who joins you keeps
+## what he arrives in. If he's killed, what's his is gone with him. The LEGO
 ## tracker's clones pay for nothing: they are your real figures, and wear what
 ## those wear (the same men RankRules leaves alone).
 ##
-## On the man himself: owned = [items]. He has none until you first change
-## something on him; whatever was picked for him up to then (an older save, or
-## a man who joins with a look of his own) is his: see owned().
-## Bodygroups.of() asks strip(), so nobody is ever seen in a piece he hasn't
-## got. The buying is in the lockers (TrooperPanel, GearCard).
+## On the man himself: locker = [items] that are his. He has none until
+## something about him changes (a rank, a class, the lockers): up to then he
+## stands there as he arrived, and issue() writes it down. From then on body =
+## what he has on. Bodygroups.of() asks strip(), so nobody is ever seen in a
+## piece he hasn't got. The buying is in the lockers (TrooperPanel, GearCard).
 
 ## Item -> credits. An item is a Bodygroups key, or for his back "back_<what>".
 const PRICES := {
@@ -87,15 +89,30 @@ static func pays(t: Dictionary) -> bool:
 	return RankRules.limited(t)
 
 
-## What he got with his rank, class and the armour he has on.
-static func issued(t: Dictionary, kit: String) -> Array:
-	return items(Bodygroups.defaults_for(t, kit))
+## The look his class and rank go by, without the attachments: only what a
+## story clone is known by (Cast "body") and what a found skin is worn with
+## stay on.
+static func plain(t: Dictionary, look: Dictionary) -> Dictionary:
+	var keep: Dictionary = Cast.info(String(t.get("cast", ""))).get("body", {})
+	var kit := String(look.armour)
+	var skin: Dictionary = Bodygroups.REGS.get(Bodygroups.reg_of(kit), {}).get("painted", {}).get(Bodygroups.base_kit(kit), {})
+	for k in Bodygroups.DEFAULT:
+		if not k in FREE_KEYS and not keep.has(k) and not skin.has(k):
+			look[k] = Bodygroups.DEFAULT[k]
+	return look
 
 
-## What's his for good. Before anything was bought for him: all that had been
-## picked for him by then.
+## The pieces nobody pays for: his own, if he's a story clone, or his skin's.
+static func own(t: Dictionary, kit: String) -> Array:
+	return items(plain(t, Bodygroups.defaults_for(t, kit)), kit)
+
+
+## What's his for good: all he arrived in, and what you bought him.
 static func owned(t: Dictionary) -> Array:
-	return t.owned if t.has("owned") else items(tidy(Bodygroups.picked(t)))
+	if not t.has("locker"):
+		t = t.duplicate()
+		issue(t)
+	return t.get("locker", [])
 
 
 ## Older saves: backpack yes or no is "back" now.
@@ -109,14 +126,65 @@ static func tidy(body: Dictionary) -> Dictionary:
 	return out
 
 
-## From here on he only has what you buy him. Whoever hands you a man with a
-## look of his own can call this once he has it on; the lockers do it the first
-## time you change anything on him.
+## From here on he only has what you buy him, and what he stands in now. Has
+## to be called before his rank or his class changes; whoever hands you a man
+## with a look of his own can call it once he has it on.
 static func issue(t: Dictionary) -> void:
-	if pays(t) and not t.has("owned"):
-		t.owned = owned(t)
-		t.body = tidy(Bodygroups.picked(t))
-		t.erase("kit")
+	if t.has("locker") or not pays(t):
+		return
+	var kit := Bodygroups.kit_of(t)
+	var usual := Bodygroups.defaults_for(t, kit)
+	var look := _stands_in(t, usual)
+	var his := []
+	for id in t.get("owned", items(tidy(Bodygroups.picked(t)))) + items(usual, kit) + items(look, kit):
+		if not id in his:
+			his.append(id)
+	var body := tidy(Bodygroups.picked(t)).duplicate()
+	var bare := plain(t, usual)
+	var fits := Bodygroups.parts(kit)
+	for k in Bodygroups.DEFAULT:
+		if not k in FREE_KEYS and fits.has(k):
+			if look[k] == bare[k]:
+				body.erase(k)
+			else:
+				body[k] = look[k]
+	t.locker = his
+	t.body = body
+	t.erase("owned")
+	t.erase("kit")
+
+
+## What he had on before he had a locker: his class's and rank's parts with
+## your picks on top. (Saves of v0.122 to v0.130 have t.owned, what was bought
+## for him beside those.)
+static func _stands_in(t: Dictionary, usual: Dictionary) -> Dictionary:
+	var kit := String(usual.armour)
+	var look := Bodygroups.raw(t)
+	if t.has("owned"):
+		var his: Array = t.owned + items(usual, kit)
+		for id in items(look, kit):
+			if not id in his:
+				look[key_of(id)] = usual[key_of(id)]
+	return Bodygroups.fit_rules(t, look)
+
+
+## The same for everybody you have.
+static func issue_all() -> void:
+	for a in Game.armies:
+		if a.faction == Game.REPUBLIC:
+			for sq in a.squads:
+				for t in sq.troopers:
+					issue(t)
+
+
+## The man to look at: a save of v0.122 to v0.130 is read as issue() would
+## write it.
+static func settled(t: Dictionary) -> Dictionary:
+	if t.has("locker") or not t.has("owned"):
+		return t
+	var now := t.duplicate()
+	issue(now)
+	return now
 
 
 ## What he'd still have to pay for in this look (a whole one: look_in).
@@ -124,44 +192,32 @@ static func missing(t: Dictionary, look: Dictionary) -> Array:
 	if not pays(t):
 		return []
 	var kit := String(look.armour)
-	var his := owned(t) + issued(t, kit)
+	var his := owned(t) + own(t, kit)
 	return items(look, kit).filter(func(id): return not id in his)
 
 
-## The look without what isn't his: a part that came with a rank or a class he
-## no longer has.
+## The look without what isn't his.
 static func strip(t: Dictionary, look: Dictionary) -> Dictionary:
-	if not t.has("owned"):
+	if not t.has("locker"):
 		return look
-	var gone := missing(t, look)
-	if gone.is_empty():
-		return look
-	var plain := Bodygroups.defaults_for(t, String(look.armour))
-	for id in gone:
-		look[key_of(id)] = plain[key_of(id)]
+	for id in missing(t, look):
+		look[key_of(id)] = Bodygroups.DEFAULT[key_of(id)]
 	return look
-
-
-## The rank on his way up that brings this piece anyway ("" = none does).
-static func comes_with(t: Dictionary, id: String, kit: String) -> String:
-	var up := RankRules.ladder(t)
-	for r in up.slice(up.find(String(t.get("rank", "private"))) + 1):
-		var then := t.duplicate()
-		then.rank = r
-		if id in issued(then, kit):
-			return r
-	return ""
 
 
 # ================================================================ dressing him
 
-## What was picked for him, without what a rank or class he no longer has let
-## him wear.
+## What he has on and what else was picked for him, as long as it's his.
 static func picks(t: Dictionary) -> Dictionary:
-	var out := tidy(Bodygroups.picked(t)).duplicate()
-	if t.has("owned"):
-		for id in missing(t, Bodygroups.raw(t)):
-			out.erase(key_of(id))
+	var body := tidy(Bodygroups.picked(t))
+	if not t.has("locker"):
+		return body.duplicate()
+	var his := owned(t) + own(t, Bodygroups.kit_of(t))
+	var out := {}
+	for k in body:
+		var id := item(k, body[k])
+		if id == "" or id in his:
+			out[k] = body[k]
 	return out
 
 
@@ -217,18 +273,15 @@ static func change(t: Dictionary, body: Dictionary, key: String, value) -> Dicti
 	return out
 
 
-## Put these picks on him, if there's nothing in them to pay for. A part he
-## has from his rank, class or armour isn't kept as a pick: it goes on
-## following them.
+## Put these picks on him, if there's nothing in them to pay for.
 static func wear(t: Dictionary, body: Dictionary) -> bool:
 	var look := look_in(t, body)
 	if not missing(t, look).is_empty():
 		return false
-	var plain := Bodygroups.defaults_for(t, String(look.armour))
-	var his: Array = t.get("owned", [])
+	var bare := plain(t, Bodygroups.defaults_for(t, String(look.armour)))
 	var keep := {}
 	for k in body:
-		if not pays(t) or k in FREE_KEYS or not plain.has(k) or body[k] != plain[k] or item(k, body[k]) in his:
+		if not pays(t) or k in FREE_KEYS or not bare.has(k) or body[k] != bare[k]:
 			keep[k] = body[k]
 	t.body = keep
 	t.erase("kit")
@@ -236,27 +289,39 @@ static func wear(t: Dictionary, body: Dictionary) -> bool:
 	return true
 
 
-## Other armour is never something to pay for: what came with the last set and
-## isn't his stays behind.
+## Other armour is never something to pay for: it comes without attachments,
+## and he puts on what he has.
 static func change_armour(t: Dictionary, kit: String) -> void:
 	issue(t)
-	var body := change(t, picks(t), "armour", kit)
-	for id in missing(t, look_in(t, body)):
-		body.erase(key_of(id))
-	wear(t, body)
+	wear(t, change(t, picks(t), "armour", kit))
 
 
-## Back to what his rank, class and armour give him. The haircut stays, and so
-## does everything he owns: it's in his locker.
-static func reset(t: Dictionary) -> void:
+## What his class and rank usually wear: his armour and paint go back to that,
+## and so do the parts he has. Gives the rest back, to try on. The haircut
+## stays, and so does everything in his locker.
+static func rank_kit(t: Dictionary) -> Dictionary:
 	issue(t)
-	var keep := {}
+	var body := {}
 	for k in ["hair", "face"]:
 		if t.get("body", {}).has(k):
-			keep[k] = t.body[k]
-	t.body = keep
+			body[k] = t.body[k]
+	t.body = body
 	t.erase("kit")
 	Game.queue_save()
+	if not pays(t):
+		return {}
+	var kit := Bodygroups.kit_of(t)
+	var usual := Bodygroups.defaults_for(t, kit)
+	var bare := plain(t, usual.duplicate())
+	var lacks := {}
+	for k in usual:
+		if k in FREE_KEYS or usual[k] == bare[k]:
+			continue
+		if item(k, usual[k]) in t.locker:
+			t.body[k] = usual[k]
+		else:
+			lacks[k] = usual[k]
+	return lacks
 
 
 ## Why these pieces can't be bought ("" = they can).
@@ -271,5 +336,5 @@ static func buy(t: Dictionary, body: Dictionary) -> bool:
 	var need := missing(t, look_in(t, body))
 	if need.is_empty() or t.has("fell") or problem(need) != "" or not Game.econ.spend(total(need), 0):
 		return false
-	t.owned.append_array(need)
+	t.locker.append_array(need)
 	return wear(t, body)

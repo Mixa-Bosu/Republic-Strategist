@@ -633,10 +633,12 @@ static func helmet_locked(t: Dictionary) -> bool:
 	return Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
 
 
-## What he has on: his kit with his rank's and class's gear, and what you
-## picked for him on top.
+## What he has on: his kit, and the parts that were picked for him. Until
+## something about him changes he also has what his rank and class usually wear
+## (GearShop: from then on he has what's in his locker).
 static func of(t: Dictionary) -> Dictionary:
-	return fit_rules(t, GearShop.strip(t, raw(t)))
+	var man := GearShop.settled(t)
+	return fit_rules(man, GearShop.strip(man, raw(man)))
 
 
 ## What goes with what on a man (Casper): the sun visor or the antenna, never
@@ -669,6 +671,8 @@ static func picked(t: Dictionary) -> Dictionary:
 static func raw(t: Dictionary) -> Dictionary:
 	var kit := kit_of(t)
 	var b := defaults_for(t, kit)
+	if t.has("locker"):
+		b = GearShop.plain(t, b)
 	var have := picked(t)
 	if helmet_locked(t):
 		have = have.duplicate()
@@ -689,6 +693,8 @@ static func raw(t: Dictionary) -> Dictionary:
 				b.back = "pack" if have.pack else "none"
 		elif k in ["helmet", "marks", "hair", "face"] or (b.has(k) and fits.has(k) and not (fits[k] is Array and not have[k] in fits[k])):
 			b[k] = have[k]
+		elif k == "shoulder" and t.has("locker") and fits.has(k) and String(have[k]) != "none":
+			b[k] = fits[k][1]        # (his pauldron, in this armour's own shape)
 	return b
 
 

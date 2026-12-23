@@ -37,8 +37,6 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 0)
 	col.add_child(grid)
-	var kit := Bodygroups.kit_of(trooper)
-	var soon := {}      # rank -> what it brings for free
 	for id in pieces:
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -47,11 +45,6 @@ func _ready() -> void:
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
 		row.add_child(cost(GearShop.price(id), 16))
-		var free := GearShop.comes_with(trooper, id, kit)
-		if free != "":
-			soon[free] = soon.get(free, []) + [GearShop.label(id).to_lower()]
-	for r in soon:
-		col.add_child(UITheme.label("Free at %s: %s" % [String(Ranks.info(r).n).to_lower(), ", ".join(soon[r])], 14, UITheme.MUTED, true))
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	col.add_child(foot)

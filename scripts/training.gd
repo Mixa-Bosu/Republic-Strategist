@@ -56,6 +56,7 @@ static func too_junior(t: Dictionary) -> Array:
 
 static func set_class(t: Dictionary, cls: String) -> void:
 	var was := Classes.of(t)
+	GearShop.issue(t)    # (a new class brings the armour, not the attachments)
 	if not was in Handbooks.FREE:
 		_knows(t, was)   # (he can always go back)
 	t.cls = cls

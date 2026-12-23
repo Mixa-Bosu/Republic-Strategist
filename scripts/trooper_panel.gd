@@ -757,11 +757,11 @@ func _fill_kit() -> void:
 		_cycler("Hair", "hair", Bodygroups.HAIR if not arc else [["hair", "Regulation"], ["", "Bald"]])
 		if not arc:
 			_cycler("Facial hair", "face", Bodygroups.FACE)
-	var reset := UITheme.button("Reset to rank kit", func():
-		_try = {}
-		GearShop.reset(t)
+	var reset := UITheme.button("Class and rank kit", func():
+		_try = GearShop.rank_kit(t)
+		_settle()
 		_dressed())
-	reset.set_meta("help", "Resets parts to class and rank. Stays: haircut, bought parts")
+	reset.set_meta("help", "Usual armour, paint and parts of his class and rank. Parts he hasn't got: tried on" if GearShop.pays(t) else "Resets parts to class and rank. Haircut stays")
 	_info.add_child(reset)
 
 
@@ -821,10 +821,10 @@ func _part(text: String, key: String, value, on: bool, pick) -> Button:
 	return b
 
 
-## What he'd have to pay for this part: 0 = it's his, or free.
+## What he'd have to pay for this part (0 = it's his).
 func _cost_of(key: String, value) -> int:
 	var id := GearShop.item(key, value)
-	if id == "" or not GearShop.pays(_t) or id in GearShop.owned(_t) + GearShop.issued(_t, Bodygroups.kit_of(_t)):
+	if id == "" or not GearShop.pays(_t) or id in GearShop.owned(_t) + GearShop.own(_t, Bodygroups.kit_of(_t)):
 		return 0
 	return GearShop.price(id)
 
@@ -853,7 +853,7 @@ func _dressed(his := true) -> void:
 		changed.emit()
 
 
-## A part goes on or comes off. What's his (or free) is done at once and kept;
+## A part goes on or comes off. What's his is done at once and kept;
 ## the rest he only tries on, until you buy it.
 func _set_body(key: String, value) -> void:
 	var t := _t
