@@ -206,7 +206,7 @@ Every world you hold has a reputation for you, from Rebellious to Loyal (shown o
 
 ## The Armoury
 
-**The Armoury** opens at the lockers (go to the locker room and press E): your clones in a list on the left, sorted the way your tracker sorts them (company, platoon, detachment), the one you picked standing in the middle (drag to turn him), with his helmet, pauldron, backpack, armour and paint labelled on him: click a label to change that piece. On the right his record, perks, kit and your notes. **Classes** shows every perk tree and **Memorial** everyone killed in action. You start with plain and 77th trooper armour; class armour unlocks with the class, the other regiments' when you meet them (the 496th's after Soi's fight on Mygeeto, the 38th's after the tank crew on Christophsis). Lt. Rook gives you a tip along the bottom.
+**The Armoury** opens at the lockers (go to the locker room and press E): your clones in a list on the left, sorted the way your tracker sorts them (company, platoon, detachment), the one you picked standing in the middle (drag to turn him), with his helmet, pauldron, backpack, armour and paint labelled on him: click a label to change that piece. On the right his record, perks, kit and your notes. **Classes** shows every perk tree and **Memorial** everyone killed in action. You start with plain and 77th trooper armour; class armour unlocks with the class, the other regiments' when you meet them (the 496th's after Soi's fight on Mygeeto, the 38th's after the tank crew on Christophsis). There is more in it for whoever looks round the ship: what you find aboard turns on your screen as an unlocked item and joins the rest in here, a skin for a class once you have the class. Lt. Rook gives you a tip along the bottom.
 
 The **Ships** tab is Sgt Hunker's **Hangar**: every ship you have, with Hunker as the guide. Click a ship for its full sheet.
 
@@ -271,6 +271,7 @@ scripts/handbooks.gd      which classes are unlocked, who teaches them, the crew
 scripts/memories.gd       what the chip lets you remember: the two Coruscant Guard scenes and their classes
 scripts/training.gd       clones learning a class from the crew: who teaches, how long, what they know
 scripts/beside.gd         the fights beside other regiments: who calls, where, what it is about
+scripts/finds.gd          secrets hidden round the ship and the skins they open
 scripts/regiments.gd      whose armour is unlocked in the Armoury, and what a clone in a locked one wears
 scripts/directives.gd     High Command directives (Cross and Tallis in the hub)
 scripts/space/            space battle map, orders, icons
@@ -315,6 +316,7 @@ assets/                   your art, models and music
 - 327th clone trooper, officer, medic, pilot, ARC trooper, ARF trooper, BARC, K Company, Commander Bly, Tyto and unassigned trooper models and textures: from the 327th Star Corps Garry's Mod addon by AussiWozzi, used with their permission.
 - Unassigned regiment (trooper, officer, ARC, ARF, BARC, engineer, heavy, paratrooper, pilot, spec ops) models and textures: Garry's Mod clone models sent by Casper, from the same AussiWozzi addon family as the 327th.
 - Republic High Command, the 38th Armoured Division, the 50th Saberjowl Regiment, the 77th Expeditionary Fleet, the 91st Headhunters, the 100th Clone Company and the 496th Special Environment Battalion: our own paint on the unassigned regiment's models.
+- The 9th GICC skin (General Infantry Combat Corps), a trooper and an ARF you can find aboard: concept art by **inksans_fan2166**, our own paint after it on the unassigned regiment's models.
 - 212th Attack Battalion textures (212th, Ghost Company, 2nd Airborne Company, medics, ARC, Boil, Waxer, Commander Cody) and the 2nd Airborne paratrooper model: Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - 5th Fleet Regiment models (trooper, ARF, BARC, commander) and textures (5th Fleet, commander, ARC, medic): Garry's Mod clone models and materials sent by Casper, from the same addon family.
 - DC-15S blaster carbine (Pte Pike's in the hub, and every clone's in a ground battle): from the Republic weapons models and "CGI weapons" textures sent by Casper. The texture was shrunk to 1024 px.

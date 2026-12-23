@@ -36,6 +36,7 @@ signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 signal menu_requested      # the game menu: save, load, exit (v0.48)
 signal muster_requested    # a mission waits at the gunship: the squad pick (Muster)
+signal item_found(id: String)   # you've picked up one of the ship's secrets (Finds)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
 const TROOPER_HEIGHT := 1.8   # troopers in the room are scaled to this many metres
@@ -884,6 +885,7 @@ func _refresh_crew() -> void:
 	_place_hunker()
 	_place_bell()
 	_place_cook()
+	_place_finds()
 	_refresh_medbay()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
@@ -1115,6 +1117,9 @@ func _walk_obstacles() -> void:
 			c.append([Vector2(b.rig.position.x, b.rig.position.z), 0.3])
 	if _med_stand_in and _deck == "hub":
 		c.append([Vector2(_med_stand_in.position.x, _med_stand_in.position.z), 0.3])
+	for id in _finds:
+		if absf((_finds[id] as Node3D).global_position.y - floor_y) < 3.0:
+			c.append([Vector2(_finds[id].global_position.x, _finds[id].global_position.z), 0.12])
 	_walk.circles = c
 
 
@@ -1778,6 +1783,41 @@ func _annex_layer(n: Node, layer := RoomDressing.ANNEX_LAYER) -> void:
 		_annex_layer(c, layer)
 
 
+## The secrets you haven't found yet (Finds), each in its own room and put
+## away with it. Aboard the Mixoo-1 only.
+var _finds := {}               # id -> FindProp
+
+func _place_finds() -> void:
+	for id in _finds.keys():
+		if Finds.found(id) or lift_locked():
+			(_finds[id] as Node3D).queue_free()
+			_finds.erase(id)
+	if lift_locked():
+		return
+	for id in Finds.hidden():
+		var info: Dictionary = Finds.LIST[id]
+		var deck: Dictionary = _decks.get(String(info.deck), {})
+		if _finds.has(id) or deck.is_empty():
+			continue
+		var p := FindProp.make(id)
+		p.position = info.at
+		p.rotation.y = float(info.yaw)
+		(deck.get(String(info.room), deck.root) as Node3D).add_child(p)
+		_finds[id] = p
+		_annex_layer.call_deferred(p, int(info.get("layer", 1)))
+
+
+## The one you're standing over and looking at ("" = none). You have to be
+## right there: no tag gives it away from across the room.
+func _find_under(o: Vector3, d: Vector3) -> String:
+	for id in _finds:
+		var p: Node3D = _finds[id]
+		if p.is_visible_in_tree() and HubWalk.ray_cylinder(o, d, p.global_position - Vector3(0, 0.05, 0), 0.17, 0.36) >= 0.0 \
+				and Vector2(o.x - p.global_position.x, o.z - p.global_position.z).length() < 2.1:
+			return id
+	return ""
+
+
 ## Stew behind the mess hall's hatch (v0.58.1), aboard the Mixoo-1 only.
 var _cook: MessCook
 
@@ -2000,6 +2040,8 @@ func _interact() -> void:
 					_talk_to(String(b.id))
 			elif _look_at.begins_with("meal:"):
 				_dinner.use(_look_at)
+			elif _look_at.begins_with("find:"):
+				item_found.emit(_look_at.substr(5))
 			else:
 				_talk_to(_look_at)
 
@@ -2183,6 +2225,9 @@ func _walk_look() -> void:
 	var mine := _dinner.aim(o, d, best, _look_at)
 	if not mine.is_empty():
 		_look_at = mine[0]
+	var secret := _find_under(o, d)
+	if secret != "":
+		_look_at = "find:" + secret
 	_hud.tags.keep_off = _chat.on_screen(_camera)
 	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
 
@@ -2240,6 +2285,10 @@ func _make_tags() -> Array:
 		var tag := _dinner.tag(_look_at)
 		if not tag.is_empty():
 			out.append(tag)
+	elif _look_at.begins_with("find:"):
+		var p: Node3D = _finds[_look_at.substr(5)]
+		out.append({"id": "find", "at": p.global_position + Vector3(0, FindProp.TALL + 0.03, 0), "lift": 34.0, "title": String(Finds.LIST[_look_at.substr(5)].tag),
+			"keys": [["E", "Pick up"]]})
 	elif _look_at == "stew":
 		out.append(_crew_tag("stew", _cook.global_position + Vector3(0, 2.05, 0), true, {}))
 	elif _look_at == "medic":

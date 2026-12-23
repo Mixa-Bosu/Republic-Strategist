@@ -183,6 +183,8 @@ func _ready() -> void:
 		["Meet the 100th", func(): return _meet("100"), "The 100th's armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
 		["Meet the 50th", func(): return _meet("50"), "The 50th's armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
+		["Find the 9th GICC skin", _find_9th, "As if you'd just picked it up off the deck: the reveal plays once this menu is closed."],
+		["Hide the 9th again", _hide_9th, "The skin is locked and its little figure is back where it was."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
 	])
 	_section(body, "CALLS FOR HELP (v0.89)", [
@@ -482,7 +484,7 @@ func test_teams(n: int) -> Array:
 
 
 func _meet(reg: String) -> String:
-	for r in (Bodygroups.REGS.keys() if reg == "*" else [reg]):
+	for r in (Bodygroups.REGS.keys().filter(func(k): return not Bodygroups.REGS[k].has("find")) if reg == "*" else [reg]):
 		Regiments.meet(r, reg == "*")
 	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(func(r): return String(Bodygroups.REGS[r].short)))
 
@@ -567,9 +569,23 @@ func _trained() -> String:
 	return "%d done." % n
 
 
+func _find_9th() -> String:
+	_hide_9th()
+	Finds.take("9th")
+	return "Found. Close this menu."
+
+
+func _hide_9th() -> String:
+	Game.finds.erase("9th")
+	Game.armour_open.erase("9")
+	Game.changed.emit()
+	return "Hidden again. Spot: reactor room, behind the generator on the left."
+
+
 func _lock_armour() -> String:
 	Game.armour_open.clear()
 	Regiments.sync()
+	Finds.sync()
 	return _meet("77")
 
 

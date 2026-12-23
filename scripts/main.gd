@@ -49,6 +49,7 @@ var threats: ThreatCall      # a droid admiral's threat before a space battle (v
 var prizes: Control          # ships adrift: board, dice or strip (space overhaul part 6)
 var report: BattleReport      # the short report after a fight
 var promotion: PromotionView  # and whoever moved up a rank in it
+var reveal: UnlockReveal      # something you found, turning in the middle of the screen (Finds)
 var plan: OpPlan              # who does which job in a mission with several detachments
 var _prize_fresh := false    # a ship was left adrift while you watched the space battle
 var _alert: PanelContainer
@@ -96,7 +97,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, plan, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -246,6 +247,11 @@ func _ready() -> void:
 	_ui.add_child(report)
 	promotion = PromotionView.new()
 	_ui.add_child(promotion)
+	reveal = UnlockReveal.new()
+	_ui.add_child(reveal)
+	room.item_found.connect(func(id: String):
+		Finds.take(id)
+		_find_next())
 	plan = OpPlan.new()
 	_ui.add_child(plan)
 	plan.go.connect(_start_op)
@@ -549,7 +555,7 @@ func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
 	for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail,
-			help_library, dev_menu, brig, calls, threats, prizes, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
+			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
 	Operation.live = {}
@@ -599,7 +605,7 @@ func _fight_blocked() -> bool:
 		return false
 	if _title.visible or vn.visible or battle.visible or space_view.is_open():
 		return true
-	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, plan, dev_menu]:
+	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, plan, dev_menu]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return true
 	if _warm != null and _warm.busy:
@@ -1494,8 +1500,22 @@ func _speak_next() -> bool:
 	return true
 
 
+## Something you've found and not been shown yet: right after you pick it up,
+## or once a class you unlock opens another skin of it (Finds). True if it did.
+func _find_next() -> bool:
+	if Game.finds.is_empty() or not room.visible or room.covered.call() or vn.visible or _title.visible:
+		return false
+	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
+		return false
+	var list := Finds.waiting()
+	if list.is_empty():
+		return false
+	reveal.open(list)
+	return true
+
+
 func _prologue_poll() -> void:
-	if _report_next() or _speak_next():
+	if _report_next() or _speak_next() or _find_next():
 		return
 	if not room.visible or room.covered.call() or vn.visible or _title.visible:
 		return

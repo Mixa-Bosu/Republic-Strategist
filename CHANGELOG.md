@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.116 (Dec 23): The 9th GICC skin, and secrets to find aboard
+Casper: "add it in the game as an easter egg you can find in the hub somewhere", and "a system where if you find that easter egg it will have the model spin around on your screen in the middle and show a little like 'item unlocked' or something, kinda like those gatcha games".
+
+- **The 9th GICC skin** (General Infantry Combat Corps): a trooper and an ARF, after concept art by inksans_fan2166. It's hidden somewhere on the Mixoo-1. Nothing in the game points at it, it only glints now and then. Where it is isn't written here either.
+- **Item unlocked:** what you pick up comes up in the middle of the screen as a dark shape turning faster and faster, then a flash and there it is, with its name, whose concept art it is and which skins came with it. Drag to turn it yourself, E to go on.
+- **In the Armoury** it stands with the other armour you've unlocked. A skin for a class waits until you have that class, also for a clone who came aboard with it, and gets its own reveal the day you do.
+- **A new game** starts with plain and 77th armour and nothing else (checked for every clone aboard and for a new one).
+- For other code: a secret is one line in `Finds.LIST` (`scripts/finds.gd`) with where it stands, and `"find"` on its regiment in `Bodygroups.REGS`; `"only"` lists the class models a regiment comes in and `"painted"` keeps a skin exactly as it was painted. `UnlockReveal.open()` shows anything in that list. The developer menu can find it and hide it again.
+
 ## v0.115.1 (Dec 23): Smoother joins in the boarding moves
 Casper on the second film: "Theres a strange clip at the end of picking the weapons up into the idle", "a small clip between him walking with the rifle and then starting the animation to inspect it", "could wrap his fingers around the helmet a tad more".
 

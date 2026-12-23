@@ -203,9 +203,11 @@ static func rank_ok(t: Dictionary, cls: String) -> bool:
 # ================================================================ armour
 
 ## May he wear this kit? Yes once its class is open, or if it's his own class.
+## A skin you found aboard (Finds) waits for the class itself, whoever he is.
 static func kit_ok(kit: String, t: Dictionary) -> bool:
 	var need: Array = KIT_CLASS.get(Bodygroups.base_kit(kit), [])
-	return need.is_empty() or need.any(func(c): return known(c)) or Classes.of(t) in need
+	return need.is_empty() or need.any(func(c): return known(c)) \
+		or (Classes.of(t) in need and not Bodygroups.REGS.get(Bodygroups.reg_of(kit), {}).has("find"))
 
 
 ## The kit he gets for a pick: this one, or the trooper's of the same regiment.

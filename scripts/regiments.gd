@@ -16,7 +16,8 @@ extends RefCounted
 ##
 ## A new regiment: its line in Bodygroups.REGS and REGIMENTS, its sheets, and
 ## a Regiments.meet() where the story introduces it. STORY is for campaigns
-## saved after that point in the story, from before the lock.
+## saved after that point in the story, from before the lock. The 9th GICC is
+## a skin you find aboard instead (Finds).
 
 const START := ["", "unassigned", "77"]
 const STAND_IN := "77"
@@ -52,9 +53,9 @@ static func kit(id: String) -> String:
 	return same if Bodygroups.kits().has(same) else STAND_IN + "_trooper"
 
 
-## Is there armour you haven't unlocked yet?
+## Is there armour you haven't unlocked yet? (A secret isn't let on about.)
 static func any_locked() -> bool:
-	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r))
+	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r) and not Bodygroups.REGS[r].has("find"))
 
 
 ## A campaign was loaded: open what its story has already earned, and move

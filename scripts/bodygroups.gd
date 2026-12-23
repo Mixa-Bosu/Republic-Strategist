@@ -81,6 +81,10 @@ const KITS := {
 	"50_trooper": {"label": "50th", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
 	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "77_trooper"},
 	"50_whisk": {"label": "50th (Whisk)", "file": "clone_327_bly", "std": true, "pick": false, "tex": "50_", "like": "327_bly", "launcher": true},
+	# The 9th GICC skin, a secret of the ship's (Finds): the General Infantry
+	# Combat Corps, our paint after inksans_fan2166's concept art. A trooper
+	# and an ARF, no more (Casper, Dec 23).
+	"9_trooper": {"label": "9th GICC", "file": "clone_unassigned_officer", "std": true, "reg": "9"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
 	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "77_trooper"},
@@ -113,6 +117,10 @@ const CLASS_KIT := {
 ## "strict": nothing from his rank but what stands here and the pauldron, the
 ## way Casper approved each model; "pack": the trooper and engineer models
 ## carry one; "commander": what a commander wears on top.
+## "only": the borrowed models it comes in (left out: all of FILL_KITS); every
+## other class wears the 77th's. "painted": worn as it was painted, whatever
+## his rank and class (base kit -> its parts). "find": a secret aboard the ship
+## (Finds), not a regiment you meet.
 const REGS := {
 	"327": {"short": "327th", "tex": ["327_", ""]},
 	"212": {"short": "212th", "tex": ["212_"]},
@@ -125,6 +133,7 @@ const REGS := {
 		"commander": {"range": "up", "plate": true}},
 	"50": {"short": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
+	"9": {"short": "9th GICC", "tex": ["9_", "unassigned_"], "only": ["arf"], "painted": {"arf": {"antenna": true}}, "find": "9th"},
 }
 ## Unassigned kits every regiment gets, borrowed when it has no model of its own.
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
@@ -233,8 +242,10 @@ const PAINTS_91 := [["none", "91st red"], ["vet", "Veteran"], ["recon", "Recon"]
 const PAINTS_100 := [["none", "100th black"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
 ## The 50th's: olive and brown, a sabre-toothed skull on the shoulder.
 const PAINTS_50 := [["none", "50th olive"], ["medic", "Medic"], ["arc", "ARC helmet"], ["cmd", "Commander"]]
+## The 9th's: one paint.
+const PAINTS_9 := [["none", "9th GICC"]]
 ## Our own regiments' lists. Paint from any other list doesn't fit them.
-const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50}
+const OUR_PAINTS := {"77": PAINTS_77, "496": PAINTS_496, "38": PAINTS_38, "91": PAINTS_91, "100": PAINTS_100, "50": PAINTS_50, "9": PAINTS_9}
 ## A personal paint that only covers part of the kit borrows the rest from
 ## these (Cider wears the medic's armour under his own helmet).
 const PAINT_77_BASE := {"cider": ["77_medic_"], "mpoff": ["77_mp_"]}
@@ -310,7 +321,8 @@ const MESHES := {
 ## a line here.
 const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
 	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
-	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"]]
+	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"],
+	["9", "9th GICC"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
 const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38", "91st": "91",
 	"100th": "100", "50th": "50"}
@@ -388,7 +400,7 @@ static func kits() -> Dictionary:
 	if _kits.is_empty():
 		_kits = KITS.duplicate(true)
 		for reg in REGS:
-			for base in FILL_KITS:
+			for base in REGS[reg].get("only", FILL_KITS):
 				var id := "%s_%s" % [reg, base]
 				if _kits.has(id):
 					continue
@@ -411,6 +423,8 @@ static func auto_kit(t: Dictionary) -> String:
 	if reg == "212" and base == "trooper" and company_212(t) == "2ndac":
 		base = "para"
 	var id := "%s_%s" % [reg, base]
+	if not kits().has(id) and REGS[reg].has("only"):
+		id = "%s_%s" % [Regiments.STAND_IN, base]
 	return id if kits().has(id) else "%s_trooper" % reg
 
 
@@ -554,6 +568,13 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		var own_tex: Dictionary = Cast.info(String(t.get("cast", ""))).get("body", {})
 		for k in own_tex:
 			b[k] = own_tex[k]
+		return comms_rule(_fit_kit(b, kit))
+	# A skin that is worn as it was painted: only his own face under it.
+	if REGS.get(reg_of(kit), {}).has("painted"):
+		b.merge(REGS[reg_of(kit)].painted.get(base_kit(kit), {}), true)
+		var head: Dictionary = Cast.info(String(t.get("cast", ""))).get("body", {})
+		for k in ["hair", "face"]:
+			b[k] = head.get(k, b[k])
 		return comms_rule(_fit_kit(b, kit))
 	# The story cast in the 77th (Dec 20): each wears exactly the look Casper
 	# approved (Cast "body" over a bare kit, his own "paint"), not his class's

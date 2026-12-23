@@ -123,6 +123,8 @@ var regiments := {}
 var armour_open := {}
 ## Classes unlocked through the crew's handbooks (Handbooks): got, known, study.
 var handbooks := {}
+## Secrets you've found round the ship (Finds): id -> {turn, shown}.
+var finds := {}
 const PROMO_FILE := "clone-army-promotions.json"
 var last_drop_day := ""      # the war's day (see day_number) of the last daily supply drop
 var generals_down := {}      # general id -> true once beaten
@@ -242,6 +244,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	regiments.clear()
 	armour_open.clear()
 	handbooks = {}
+	finds = {}
 	generals_down.clear()
 	admirals.clear()
 	admiral_grudge.clear()
@@ -2801,7 +2804,7 @@ func save_data() -> Dictionary:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "admirals": admirals,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "finds": finds, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
@@ -2931,6 +2934,7 @@ func load_data(data) -> bool:
 	regiments = data.get("regiments", {})
 	armour_open = data.get("armour_open", {})
 	handbooks = data.get("handbooks", {})
+	finds = data.get("finds", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
 	directives = data.get("directives", {})
@@ -2949,6 +2953,7 @@ func load_data(data) -> bool:
 	ChipStory.sync()
 	Regiments.sync()
 	Handbooks.sync()
+	Finds.sync()
 	Beside.sync()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):

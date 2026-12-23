@@ -17,7 +17,7 @@ const DIR := "res://assets/audio/sfx/"
 ## once. Casper: "The click sound in space battles, like when i click "got it"
 ## for hunker is super loud". Now every click is 4 dB under a voice, so no
 ## caller has to turn it down for itself.)
-const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0}
+const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0, "reveal_rise": -7.0}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
 ## holocall get radio_open.wav, a channel opening (a short rush of static that
