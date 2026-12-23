@@ -1,7 +1,8 @@
 class_name Bodygroups
 extends RefCounted
-## Garry's Mod style bodygroups for the unassigned regiment (Casper, Dec 17-18).
-## Every kit is one FBX that holds all its attachments as separate meshes; we
+## Garry's Mod style bodygroups (Casper, Dec 17-18). The only clone models in
+## the game are the unassigned regiment's; every regiment is our own paint on
+## them (Casper, Dec 23). Every kit is one FBX that holds all its attachments as separate meshes; we
 ## show the ones a clone has picked and hide the rest.
 ## A clone's own choices live in trooper["body"] (only the keys he changed) and
 ## are saved with the campaign. Everything else comes from his class and rank,
@@ -20,36 +21,6 @@ const KITS := {
 	"para": {"label": "Paratrooper", "file": "clone_unassigned_para"},
 	"pilot": {"label": "Pilot", "file": "clone_unassigned_pilot"},
 	"specops": {"label": "Spec Ops", "file": "clone_unassigned_specops"},
-	# The 327th Star Corps (Casper, Dec 18): the story cast's company and any
-	# 327th clones from the tracker. Textures are the plain names (the 327th's gold).
-	"327_trooper": {"label": "327th", "file": "clone_327_trooper", "std": true, "reg": "327"},
-	"327_arc": {"label": "327th ARC", "file": "clone_327_arc", "std": true, "reg": "327"},
-	"327_arf": {"label": "327th ARF", "file": "clone_327_arf", "reg": "327"},
-	"327_barc": {"label": "327th BARC", "file": "clone_327_barc", "reg": "327"},
-	"327_pilot": {"label": "327th Pilot", "file": "clone_327_pilot", "reg": "327"},
-	"327_kco": {"label": "327th K Company", "file": "clone_327_kco", "std": true, "reg": "327"},
-	"327_bly": {"label": "327th Commander", "file": "clone_327_bly", "std": true, "reg": "327"},
-	# The 212th Attack Battalion (Casper, Dec 18, v0.35). Its trooper, ARC, ARF
-	# and pilot models are the 327th's meshes, so those kits reuse the 327th
-	# files with the 212th's textures ("212_" names). The 212th's BARC file was
-	# a copy of its ARF, so the BARC kit uses the 327th BARC body too. The 2nd
-	# Airborne Company's paratrooper model is the 212th's own.
-	"212_trooper": {"label": "212th", "file": "clone_327_trooper", "std": true, "reg": "212"},
-	"212_arc": {"label": "212th ARC", "file": "clone_327_arc", "std": true, "reg": "212"},
-	"212_arf": {"label": "212th ARF", "file": "clone_327_arf", "reg": "212"},
-	"212_barc": {"label": "212th BARC", "file": "clone_327_barc", "reg": "212"},
-	"212_pilot": {"label": "212th Pilot", "file": "clone_327_pilot", "reg": "212"},
-	"212_para": {"label": "212th 2nd Airborne", "file": "clone_212_para", "reg": "212"},
-	# The 5th Fleet Regiment (Casper, Dec 18, v0.37): Dawnbreaker Company and
-	# the story cast. Navy blue ("5_" textures). Its ARC and pilot are the
-	# 327th's meshes; its trooper (also the officer and medic), ARF, BARC and
-	# commander are its own files, with Commander Gree's back gear on them.
-	"5_trooper": {"label": "5th Fleet", "file": "clone_5_trooper", "std": true, "reg": "5"},
-	"5_arc": {"label": "5th ARC", "file": "clone_327_arc", "std": true, "reg": "5"},
-	"5_arf": {"label": "5th ARF", "file": "clone_5_arf", "reg": "5"},
-	"5_barc": {"label": "5th BARC", "file": "clone_5_barc", "reg": "5"},
-	"5_pilot": {"label": "5th Pilot", "file": "clone_327_pilot", "reg": "5"},
-	"5_commander": {"label": "5th Commander", "file": "clone_5_commander", "std": true, "reg": "5"},
 	# The 77th Expeditionary Fleet (our own paint, Dec 19-20): the story cast's
 	# regiment since Casper's recast (Dec 20). No models of its own: the
 	# unassigned files in the 77th's textures ("77_" names); the other classes
@@ -71,7 +42,7 @@ const KITS := {
 	# The other three regiments you fight beside (v0.94), all our own paint
 	# from Dec 19-20, each with men painted one by one. The 91st Headhunters
 	# (Saleucami), the 100th Clone Company (Umbara) and the 50th Saberjowl
-	# (Utapau). Whisk needs Bly's file for its bandolier.
+	# (Utapau).
 	"91_trooper": {"label": "91st", "file": "clone_unassigned_officer", "std": true, "reg": "91"},
 	"91_man": {"label": "91st (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "91_", "like": "trooper"},
 	"91_rider": {"label": "91st (Merrick)", "file": "clone_unassigned_barc", "std": true, "pick": false, "tex": "91_", "like": "barc"},
@@ -79,8 +50,7 @@ const KITS := {
 	"100_trooper": {"label": "100th", "file": "clone_unassigned_officer", "std": true, "reg": "100"},
 	"100_man": {"label": "100th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "100_", "like": "trooper"},
 	"50_trooper": {"label": "50th", "file": "clone_unassigned_officer", "std": true, "reg": "50"},
-	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "77_trooper"},
-	"50_whisk": {"label": "50th (Whisk)", "file": "clone_327_bly", "std": true, "pick": false, "tex": "50_", "like": "327_bly", "launcher": true},
+	"50_man": {"label": "50th (named)", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "50_", "like": "trooper"},
 	# The 9th GICC skin, a secret of the ship's (Finds): the General Infantry
 	# Combat Corps, our paint after inksans_fan2166's concept art. A trooper
 	# and an ARF, no more (Casper, Dec 23).
@@ -92,7 +62,7 @@ const KITS := {
 	"341_trooper": {"label": "341st", "file": "clone_unassigned_officer", "std": true, "reg": "341"},
 	# The Coruscant Guard you were one of: red, and only in your memories
 	# (Casper, Dec 22: "use a red coruscant guard that we make").
-	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "77_trooper"},
+	"cg_man": {"label": "Coruscant Guard", "file": "clone_unassigned_officer", "std": true, "pick": false, "tex": "cg_", "like": "trooper"},
 	# Republic High Command in our own paint (Casper, Dec 22), a dress
 	# uniform in three colours: the Army's crimson on the ARC model, the
 	# Navy's blue, and the black and gold you wore before you were captured.
@@ -108,17 +78,16 @@ const CLASS_KIT := {
 }
 
 ## Regiments with their own kits (v0.36). "short" names the kits, "tex" is
-## the regiment's own texture prefixes after its paint ("" = plain names).
+## the regiment's own texture prefixes after its paint.
 ## Casper's standing rule (Dec 18): every regiment gets every class. Where a
 ## regiment has no model for a class, kits() makes one from the unassigned
 ## model with the regiment's textures on it: its armour sheet always (every
 ## class shares the trooper's armour UVs), and its helmet paint baked across
 ## onto that helmet where we've made one ("<prefix><helmet material>.jpg",
-## e.g. 212_spec_helmet.jpg); otherwise the unassigned helmet. A new
+## e.g. 77_spec_helmet.jpg); otherwise the unassigned helmet. A new
 ## regiment only needs a line here and its kits/textures.
 ## "bare": no backpack unless he's a medic (Casper's call, regiment by
-## regiment). "adds": parts its officers wear that not every model has
-## (add_parts puts them on). "officer": what a 2nd Lt and up wears.
+## regiment). "officer": what a 2nd Lt and up wears.
 ## "strict": nothing from his rank but what stands here and the pauldron, the
 ## way Casper approved each model; "pack": the trooper and engineer models
 ## carry one; "commander": what a commander wears on top.
@@ -128,14 +97,11 @@ const CLASS_KIT := {
 ## (Finds), not a regiment you meet. "class": the classes any one of which
 ## opens its trooper (Handbooks), for a skin that is one class's.
 const REGS := {
-	"327": {"short": "327th", "tex": ["327_", ""]},
-	"212": {"short": "212th", "tex": ["212_"]},
-	"5": {"short": "5th", "tex": ["5_"]},
 	"77": {"short": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"short": "496th", "tex": ["496_", "unassigned_"]},
-	"38": {"short": "38th", "tex": ["38_", "unassigned_"], "bare": true, "adds": ["straps"], "officer": ["kama", "straps"]},
+	"38": {"short": "38th", "tex": ["38_", "unassigned_"], "bare": true, "officer": ["kama", "straps"]},
 	"91": {"short": "91st", "tex": ["91_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama", "visor"]},
-	"100": {"short": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "adds": ["straps"], "officer": ["kama", "straps"],
+	"100": {"short": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "officer": ["kama", "straps"],
 		"commander": {"range": "up", "plate": true}},
 	"50": {"short": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
@@ -148,69 +114,39 @@ const REGS := {
 const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", "specops"]
 static var _kits := {}
 
-## Which parts each kit's model has. Bool parts are on/off; the rest list their choices.
+## Which parts each kit has. Bool parts are on/off; the rest list their choices.
+## The bandolier ("straps"), the comm box ("gear"), the shoulder clip, the
+## comms with one aerial ("comms2") and the rocket launcher are in no model's
+## file: add_parts puts them on. Not under an ARC's chest plate.
 const KIT_PARTS := {
-	"trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1},
-	# The trooper's parts and the back gear (Casper, Dec 22: "lets give Starrs
-	# the gree antenna on his back"), which add_parts puts on the model.
-	"77_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "gear": 1},
+	"trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody", "rocket"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
+		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
 	"arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
+		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
 	"arf": {"back": ["none", "pack", "jet"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
-		"holster": 1, "kilt": 1, "pouch": 1},
+		"holster": 1, "straps": 1, "clip": 1, "gear": 1, "kilt": 1, "pouch": 1},
 	"barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1},
-	"engineer": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1},
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+	"engineer": {"back": ["none", "pack", "jet", "cody", "rocket"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
+		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
 	"heavy": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
 	"para": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
 	"pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1},
-	"specops": {"binos": 1, "back": ["none", "pack"]},
-	"327_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1},
-	"327_arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
-	"327_arf": {"back": ["none", "pack", "jet"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
-		"holster": 1, "kilt": 1, "pouch": 1},
-	"327_barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "clip": 1},
-	"327_pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "antenna": 1,
-		"holster": 1, "pouch": 1},
-	"327_kco": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "straps": 1},
-	"327_bly": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "sash": 1},
-	"212_para": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"visor": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "pouch": 1, "clip": 1},
-	# The 5th Fleet's own files (v0.37). "gear" = Commander Gree's back gear.
-	"5_trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
-	"5_arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
-	"5_arf": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
-		"holster": 1, "kilt": 1, "pouch": 1, "gear": 1},
-	"5_barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
-	"5_pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "antenna": 1,
-		"holster": 1, "pouch": 1},
-	"5_commander": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "pouch": 1, "gear": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+	"specops": {"binos": 1, "back": ["none", "pack"], "straps": 1},
 }
 
 ## Armoury labels for the parts.
 const LABELS := {
 	"binos": "Binoculars", "back": "Back", "shoulder": "Pauldron", "kama": "Kama", "range": "Rangefinder",
 	"comms": "Comms", "visor": "Sun visor", "pads": "Helmet pads", "plate": "Rank plate", "antenna": "Arm antenna",
-	"holster": "Holsters", "straps": "Chest straps", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
-	"clip": "Shoulder clip", "sash": "Bandolier", "gear": "Back gear", "comms2": "Big comms",
+	"holster": "Holsters", "straps": "Bandolier", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
+	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial",
 }
 const VALUE_LABELS := {
-	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC",
+	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "Rocket launcher",
 	"pauldron": "Pauldron", "down": "Down", "up": "Up",
 }
 
@@ -218,22 +154,11 @@ const VALUE_LABELS := {
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "chest": false, "kilt": false, "pouch": false,
-	"clip": false, "sash": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": ""}
+	"clip": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
 const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt.)"], ["lt", "Blue (Lt.)"], ["cpt", "Red (Capt.)"], ["com", "Yellow (Cmdr.)"]]
-## The 327th's paint jobs (Casper's 327th textures): prefix "327_<value>_".
-const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bacta (orange)"], ["kco", "K Company (red)"],
-	["tyto", "Tyto (orange)"], ["bly", "Bly"], ["arc", "ARC helmet"]]
-## The 212th's paint jobs (Casper's 212th textures, v0.35): prefix "212_<value>_",
-## then the 212th's own orange ("212_"). Boil, Waxer and Cody are the named
-## clones' own paint, for anyone who wants to look the part.
-const PAINTS_212 := [["none", "212th orange"], ["ghost", "Ghost Company"], ["medic", "Ghost Company medic"],
-	["2ndac", "2nd Airborne"], ["2ndacmedic", "2nd Airborne medic"], ["arc", "ARC helmet"],
-	["boil", "Boil"], ["waxer", "Waxer"], ["cody", "Cody"]]
-## The 5th Fleet's (v0.37): prefix "5_<value>_", then the 5th's own blue ("5_").
-const PAINTS_5 := [["none", "5th Fleet blue"], ["com", "Commander"], ["medic", "Medic"], ["arc", "ARC helmet"]]
 ## The 77th's (Dec 20): prefix "77_<value>_", then the 77th's own gold and
 ## blue-grey ("77_"). Each story clone also has his own paint, named after
 ## him ("77_minks_helmet.jpg" ...): Cast "paint".
@@ -272,26 +197,6 @@ const POLICE_77 := [["mp", "Military Police"], ["mpoff", "MP officer"]]
 ## stripe and Cider's visor frame wait for the supply shuttle on Anaxes
 ## (painted()); until then each wears this regular 77th paint instead.
 const MEMORIAL_77 := {"vale": "none", "chime": "none", "cider": "medic"}
-## Personal markings (v0.39.2, Casper: "slight variants ... like how Fives,
-## Jesse, Echo, Rex all had different 501st helmets"). He picked three and
-## they belong to their owners only (v0.39.3: "these are unique to these guys
-## only"): the Roman V is Pte Vale's (helmet, and his right shoulder), the dome
-## stripe Pte Chime's, the visor frame the medic's (Pte Pike, over his medic
-## paint). Set in Cast "body"; the Armoury offers one only to the clone who
-## wears it. "5_mark<name>_helmet.jpg" (and _armor.jpg), navy paint; the stripe
-## and the visor frame drop the 5th's forehead lines (Casper).
-## Casper (v0.39.3): nobody wears them until after the first mission, when
-## the crew paint their armour with the resupply to commemorate the 5th Fleet
-## (the story sets the flag, see painted()).
-const MARKINGS_5 := {"markfive": "Roman V", "markstripe": "Dome stripe", "markvisor": "Visor frame",
-	"medicvisor": "Medic, visor frame"}
-## A paint that only repaints part of the armour borrows the rest from these.
-const PAINT_212_BASE := {"medic": ["212_ghost_"], "2ndacmedic": ["212_2ndac_"]}
-const PAINT_5_BASE := {"medicvisor": ["5_markvisor_", "5_medic_"]}
-## The story cast's kits (from the model each one wore before v0.25).
-## Since v0.37 (Casper: Dawnbreaker Company is the 5th Fleet's) they wear the
-## 5th Fleet: Minks the commander, Rook the ARC, Hunker the pilot.
-const CAST_KIT := {"clone_officer": "5_commander", "clone_arc": "5_arc", "clone_pilot": "5_pilot", "clone_arf": "5_arf"}
 
 ## Haircuts: mesh name (without "_smd") -> label. Only seen with the helmet off.
 const HAIR := [
@@ -321,30 +226,33 @@ const MESHES := {
 	"kama": ["kama", true], "clone_kama_gear": ["kama", true],
 	"commander_rankplate": ["plate", true], "arm_antenna_right": ["antenna", true],
 	"holsters": ["holster", true], "single_holster": ["holster", true],
-	"chest_strap": ["straps", true], "chest_pad_strap": ["straps", true], "arc_chestplate": ["chest", true],
+	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
-	"shoulderclip": ["clip", true], "bly_strap": ["sash", true],
-	"gree_back_gear": ["gear", true], "helmet_comms2": ["comms2", true, "*"],
+	"shoulder_clip": ["clip", true], "comm_box": ["gear", true], "one_aerial": ["comms2", true, "*"], "rps6_launcher": ["back", "rocket"],
 }
+## The old chest strap in the BARC, heavy and para files never shows: our own
+## bandolier is the standard one for everybody (Casper, Dec 23: "make sure
+## that bandoiler model is standard for our bodygroups from now on").
 
 
 ## The regiments a company can be set to in the Armoury (v0.27). Another
 ## legion only needs its kits (KITS "reg"), textures and a line in REGS, plus
 ## a line here.
-const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["327", "327th Star Corps"], ["212", "212th Attack Battalion"],
-	["5", "5th Fleet Regiment"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
+const REGIMENTS := [["", "Auto"], ["unassigned", "Plain armour"], ["77", "77th Expeditionary Fleet"], ["496", "496th Special Environment Battalion"],
 	["38", "38th Armoured Division"], ["91", "91st Headhunters"], ["100", "100th Clone Company"], ["50", "50th Saberjowl Regiment"],
 	["9", "9th GICC"], ["341", "341st"]]
 ## Auto: a unit name with one of these in it puts its clones in that regiment.
-const REGIMENT_TAGS := {"327": "327", "212": "212", "5th Fleet": "5", "77th": "77", "496": "496", "38th": "38", "91st": "91",
+## The 327th, 212th and 5th Fleet have no armour in the game (Casper, Dec 23):
+## those figures from the tracker wear the 77th's.
+const REGIMENT_TAGS := {"327": "77", "212": "77", "5th Fleet": "77", "77th": "77", "496": "496", "38th": "38", "91st": "91",
 	"100th": "100", "50th": "50"}
 
 
 ## His regiment: "77" for the story cast (Casper's recast, Dec 20: they're
 ## the 77th Expeditionary Fleet's now, in our own paint). Otherwise his
 ## company's Armoury setting, else the one he came with (t.reg: Kamino's
-## clones for Dawnbreaker are the 77th's), else "327", "212", "5", "77" or
-## "496" when a unit above him has that in its name, else "unassigned". One
+## clones for Dawnbreaker are the 77th's), else what a unit above him has in
+## its name (REGIMENT_TAGS), else "unassigned". One
 ## you haven't met yet gives way to the 77th (Regiments).
 static func regiment_of(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
@@ -365,17 +273,6 @@ static func _own_regiment(t: Dictionary) -> String:
 	return "unassigned"
 
 
-## The 212th company he's in, from the unit names: "2ndac" for the 2nd
-## Airborne Company, "ghost" for Ghost Company, else "".
-static func company_212(t: Dictionary) -> String:
-	var path := (String(t.get("unit_path", "")) + " / " + String(t.get("unit_name", ""))).to_lower()
-	if path.contains("airborne"):
-		return "2ndac"
-	if path.contains("ghost"):
-		return "ghost"
-	return ""
-
-
 ## The regiment his company was set to in the Armoury ("" = Auto).
 static func company_setting(t: Dictionary) -> String:
 	var regs: Dictionary = Game.regiments
@@ -394,10 +291,6 @@ static func company_setting(t: Dictionary) -> String:
 ## a class kit you haven't unlocked the trooper's (Handbooks).
 static func kit_of(t: Dictionary) -> String:
 	var picked := String(t.get("body", {}).get("armour", ""))
-	# A story clone's old 5th Fleet / 327th pick from the Armoury gives way
-	# to his 77th kit (the recast).
-	if String(t.get("cast", "")) != "" and reg_of(picked) in ["5", "327"]:
-		picked = ""
 	if not kits().has(picked):
 		return auto_kit(t)
 	if String(t.get("cast", "")) != "" and not Regiments.unlocked(reg_of(picked)):
@@ -425,22 +318,18 @@ static func kits() -> Dictionary:
 ## The kit he wears when nobody has picked one.
 static func auto_kit(t: Dictionary) -> String:
 	if String(t.get("cast", "")) != "":
-		var ci := Cast.info(String(t.cast))
-		return String(ci.get("kit", CAST_KIT.get(String(ci.get("look", "")), "77_trooper")))
+		return String(Cast.info(String(t.cast)).get("kit", "77_trooper"))
 	var reg := regiment_of(t)
 	var base: String = CLASS_KIT.get(Classes.of(t), "trooper")
 	if not REGS.has(reg):
 		return base
-	# The 212th's 2nd Airborne Company: paratroopers unless he's a specialist.
-	if reg == "212" and base == "trooper" and company_212(t) == "2ndac":
-		base = "para"
 	var id := "%s_%s" % [reg, base]
 	if not kits().has(id) and REGS[reg].has("only"):
 		id = "%s_%s" % [Regiments.STAND_IN, base]
 	return id if kits().has(id) else "%s_trooper" % reg
 
 
-## What kind of kit it is under the paint: "arc" for 212_arc, "specops" for
+## What kind of kit it is under the paint: "arc" for 77_arc, "specops" for
 ## a regiment's borrowed spec ops model, "trooper" for unassigned "trooper".
 static func base_kit(kit: String) -> String:
 	var info: Dictionary = kits().get(kit, {})
@@ -450,11 +339,7 @@ static func base_kit(kit: String) -> String:
 	return kit.trim_prefix(reg + "_") if reg != "" else kit
 
 
-static func is_327(kit: String) -> bool:
-	return reg_of(kit) == "327"
-
-
-## "327", "212", "5", "77", "496" or "" (unassigned and High Command).
+## "77", "496" ... or "" (unassigned and High Command).
 static func reg_of(kit: String) -> String:
 	return String(kits().get(kit, {}).get("reg", ""))
 
@@ -472,8 +357,6 @@ static func painted() -> bool:
 
 
 ## The markings list for a kit (rank colours, or a regiment's paint jobs).
-## A story clone with a personal marking (MARKINGS_5) also gets his own, once
-## the crew has painted them.
 static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 	var cast := String(t.get("cast", ""))
 	if reg_of(kit) == "77":
@@ -485,16 +368,6 @@ static func marks_list(kit: String, t: Dictionary = {}) -> Array:
 		if kit == "77_trooper" and Memories.had("guard"):
 			police = POLICE_77 if Ranks.order(String(t.get("rank", "private"))) <= Ranks.order("2lt") else [POLICE_77[0]]
 		return _open_paints(PAINTS_77, t) + police + ([[paint, "%s's own" % String(Cast.info(cast).get("short", cast))]] if paint != "" else [])
-	var own := String(Cast.info(cast).get("body", {}).get("marks", "")) if cast != "" else ""
-	if reg_of(kit) == "5" and MARKINGS_5.has(own) and painted():
-		return PAINTS_5 + [[own, MARKINGS_5[own]]]
-	match reg_of(kit):
-		"327":
-			return PAINTS_327
-		"212":
-			return PAINTS_212
-		"5":
-			return PAINTS_5
 	if OUR_PAINTS.has(reg_of(kit)):
 		return _open_paints(OUR_PAINTS[reg_of(kit)], t)
 	return MARKS
@@ -513,16 +386,9 @@ static func parts(kit: String) -> Dictionary:
 		kit = String(info.like)   # our own paint on an unassigned model
 	elif info.has("fill"):
 		kit = String(info.fill)   # the unassigned model it borrows
-	elif reg_of(kit) == "212" and not KIT_PARTS.has(kit):
-		kit = "327_" + kit.trim_prefix("212_")   # the same meshes as the 327th's
-	var have: Dictionary = KIT_PARTS.get(kit, KIT_PARTS.trooper)
-	# What add_parts can put on this regiment's models (not under an ARC's
-	# chest plate).
-	for k in REGS.get(reg, {}).get("adds", []):
-		if not have.has(k) and not have.has("chest"):
-			have = have.duplicate()
-			have[k] = 1
-	return have
+	elif reg != "":
+		kit = kit.trim_prefix(reg + "_")
+	return KIT_PARTS.get(kit, KIT_PARTS.trooper)
 
 
 static func file_of(kit: String) -> String:
@@ -540,16 +406,9 @@ static func tex_prefixes(b: Dictionary) -> Array:
 		var out := []
 		if marks != "none":
 			out.append("%s_%s_" % [reg, marks])
-			if reg == "212":
-				out.append_array(PAINT_212_BASE.get(marks, []))
-			elif reg == "5":
-				out.append_array(PAINT_5_BASE.get(marks, []))
-			elif reg == "77":
+			if reg == "77":
 				out.append_array(PAINT_77_BASE.get(marks, []))
 		out.append_array(REGS[reg].tex)
-		# The paratrooper's helmet and straps only come in the 2nd Airborne's paint.
-		if String(b.get("armour", "")) == "212_para" and not "212_2ndac_" in out:
-			out.append("212_2ndac_")
 		# A borrowed model: what the regiment has no sheet for stays unassigned.
 		if info.has("fill"):
 			out.append("unassigned_")
@@ -605,7 +464,6 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 	match Classes.of(t):
 		"signaller":
 			b.back = "pack"; b.antenna = true; b.comms = true; b.visor = true   # comms only work with the visor
-			b.gear = reg_of(kit) == "5"   # the 5th Fleet's back gear has its own aerial (only on kits that have it)
 		"spotter":
 			b.binos = "down"
 		"sniper":
@@ -614,7 +472,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.back = "pack"
 		"mp":
 			b.holster = true
-	# Each kit brings its signature gear, whatever his class (327th kits too).
+	# Each kit brings its signature gear, whatever his class.
 	match base_kit(kit):
 		"arc":
 			b.shoulder = "arc"; b.back = "arc"; b.kama = true; b.chest = true; b.holster = true; b.range = "up"
@@ -624,25 +482,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.straps = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
 	var r := Ranks.order(String(t.get("rank", "private")))
-	if is_327(kit):
-		# The 327th has no rank colours: paint by job instead.
-		b.marks = {"327_kco": "kco", "327_bly": "bly"}.get(kit, "none")
-		if Classes.of(t) == "medic":
-			b.marks = "bacta" if kit == "327_barc" else "medic"
-	elif reg_of(kit) == "212":
-		# Nor has the 212th: its companies and jobs show in the paint.
-		var coy := company_212(t)
-		b.marks = coy if coy != "" else ("arc" if kit == "212_arc" else "none")
-		if kit == "212_para":
-			b.marks = "2ndac"
-		if Classes.of(t) == "medic":
-			b.marks = "2ndacmedic" if b.marks == "2ndac" else "medic"
-	elif reg_of(kit) == "5":
-		# The 5th Fleet paints its commanders, ARC helmets and medics.
-		b.marks = {"5_commander": "com", "5_arc": "arc"}.get(kit, "none")
-		if Classes.of(t) == "medic":
-			b.marks = "medic"
-	elif reg_of(kit) == "77":
+	if reg_of(kit) == "77":
 		# Our own regiments show jobs in paint too, and keep their packs off
 		# (Casper, Dec 19).
 		b.back = "none"
@@ -692,15 +532,10 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		_strict(b, our, Classes.of(t), base_kit(kit), r)
 	if b.visor:
 		b.range = "none"   # the sun visor or the antenna, never both (Casper, Dec 22)
-	b = _fit_kit(b, kit)
 	# Story clones keep the look they're known by (Cast "body"), on top of rank.
 	if String(t.get("cast", "")) != "":
-		var own: Dictionary = Cast.info(String(t.cast)).get("body", {})
-		for k in own:
-			if k == "marks" and MARKINGS_5.has(String(own[k])) and not painted():
-				continue   # not painted yet (Casper: after the first mission)
-			b[k] = own[k]
-	return comms_rule(b)
+		b.merge(Cast.info(String(t.cast)).get("body", {}), true)
+	return comms_rule(_fit_kit(b, kit))   # (Bell has a pack where the armour takes no launcher)
 
 
 ## Our own regiments as Casper approved them (REGS "strict"): of what rank
@@ -741,8 +576,13 @@ static func _fit_kit(b: Dictionary, kit: String) -> Dictionary:
 ## shows on its own.
 ## Casper (Dec 18, on Tessek): the ammo pouch hangs off the pauldron, so
 ## without one it would float: no pouch on a bare shoulder either.
+## The comms with one aerial are the other kind of the same thing: one or the
+## other, and never without the visor.
 static func comms_rule(b: Dictionary) -> Dictionary:
-	if b.get("comms", false) and not b.get("visor", false):
+	if not b.get("visor", false):
+		b.comms = false
+		b.comms2 = false
+	if b.get("comms2", false):
 		b.comms = false
 	if b.get("pouch", false) and String(b.get("shoulder", "none")) == "none":
 		b.pouch = false
@@ -811,7 +651,10 @@ static func picked(t: Dictionary) -> Dictionary:
 	return have
 
 
-## of() before anyone asks whether the attachments are his (GearShop).
+## of() before anyone asks whether the attachments are his (GearShop). What was
+## picked for another set of armour and this one can't take isn't shown; the
+## pick is kept for when he's back in the other. The armour itself is kit_of's
+## word: a set that's still locked, or not for his class, isn't shown either.
 static func raw(t: Dictionary) -> Dictionary:
 	var kit := kit_of(t)
 	var b := defaults_for(t, kit)
@@ -819,8 +662,8 @@ static func raw(t: Dictionary) -> Dictionary:
 	if helmet_locked(t):
 		have = have.duplicate()
 		have.erase("helmet")
-	# A paint picked for another regiment's kit doesn't fit the 77th's (the
-	# story cast's old 5th Fleet ones, or a regiment that's locked again).
+	# A paint picked for another regiment's kit doesn't fit the 77th's (a
+	# regiment that's locked again).
 	if have.has("marks") and OUR_PAINTS.has(reg_of(kit)):
 		var ok := false
 		for m in marks_list(kit, t):
@@ -828,11 +671,12 @@ static func raw(t: Dictionary) -> Dictionary:
 		if not ok:
 			have = have.duplicate()
 			have.erase("marks")
+	var fits := parts(kit)
 	for k in have:
 		if k == "pack":   # older saves: backpack yes/no
 			if not have.has("back"):
 				b.back = "pack" if have.pack else "none"
-		elif b.has(k):
+		elif k in ["helmet", "marks", "hair", "face"] or (b.has(k) and fits.has(k) and not (fits[k] is Array and not have[k] in fits[k])):
 			b[k] = have[k]
 	return b
 
@@ -861,21 +705,22 @@ static func decode(code: String) -> Dictionary:
 	return b
 
 
-## Parts his kit's file doesn't have but he wears: the comm box with the aerial
-## (tools/bake_back_gear.gd takes it out of the 5th Fleet's file) and the chest
-## straps (tools/bake_chest_straps.gd, out of the BARC's). All these files
-## have the same skeleton, so they sit and bend the same.
-const BACK_GEAR := "res://assets/models/back_gear.scn"
-const CHEST_STRAPS := "res://assets/models/chest_straps.scn"
-const LAUNCHER := "res://assets/models/rps6_back.scn"   # Whisk's RPS-6, up the right side of his back
+## The pieces that are in no kit's file, in assets/models/, painted per
+## regiment ("77_bandolier.jpg" ...): our own bandolier (Dec 23), and out of
+## AussiWozzi's packs only the shapes of the comm box with its aerial, the
+## shoulder clip and the comms with one aerial (Casper: "we can use the
+## bodygroups from the packs ... just have to texture it to be our own").
+## tools/bake_pieces.gd makes them. The launcher is Casper's RPS-6, up the
+## right side of the back (tools/bake_rps6.gd). All the files have the same
+## skeleton, so they sit and bend the same.
+const ADD_ONS := {"bandolier": "bandolier.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
+	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn"}
+const OVER_PAULDRON := "bandolier_pauldron.scn"   # the same bandolier, on top of an officer's collar
 
 static func add_parts(model: Node, b: Dictionary) -> void:
-	if b.get("gear", false) and model.find_children("gree_back_gear*", "MeshInstance3D", true, false).is_empty():
-		_add(model, BACK_GEAR)
-	if b.get("straps", false) and model.find_children("chest_strap*", "MeshInstance3D", true, false).is_empty():
-		_add(model, CHEST_STRAPS)
-	if kits().get(String(b.get("armour", "")), {}).get("launcher", false):
-		_add(model, LAUNCHER)
+	for mesh in ADD_ONS:
+		if b.get(MESHES[mesh][0]) == MESHES[mesh][1]:
+			_add(model, "res://assets/models/" + (OVER_PAULDRON if mesh == "bandolier" and b.shoulder != "none" else ADD_ONS[mesh]))
 
 
 static func _add(model: Node, path: String) -> void:

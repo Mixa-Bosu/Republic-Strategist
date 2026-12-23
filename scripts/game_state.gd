@@ -116,7 +116,7 @@ var promotions: Array = []   # {name, num, from, to, at}: copy these into your t
 var sync_promotions := false
 var promo_feed: Array = []
 ## Regiment per tracker company (Casper, v0.27): company name -> "unassigned"
-## or "327" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
+## or "77" ("_untracked" = clones the tracker doesn't list). Missing = Auto.
 var regiments := {}
 ## Regiments met so far, whose armour is in the lockers (scripts/regiments.gd):
 ## regiment -> the turn. Plain armour and the 77th's are never in here.
@@ -312,7 +312,7 @@ func make_rescue_team() -> Dictionary:
 	for c in Cast.TUTORIAL:
 		var ci := Cast.info(c.id)
 		crew.append({"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role,
-			"cast": c.id, "look": String(ci.get("look", ""))})
+			"cast": c.id})
 	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "modules": ["turbolaser_1", "plating_1"], "squads": [{"name": "Rescue team", "troopers": crew}]}
 
 
@@ -1183,7 +1183,7 @@ func sync_tracker(path: String) -> Dictionary:
 	tracker_path = path
 	var added := 0
 	# Refresh pictures (and names) of troopers you already have, and their
-	# unit chain (v0.25: a "327" anywhere in it puts him in the 327th's armour).
+	# unit chain (v0.25: a "50th" anywhere in it puts him in the 50th's armour).
 	var by_id := {}
 	for t in result.troopers:
 		by_id[t.tracker_id] = t
@@ -2880,6 +2880,7 @@ static func save_problem(data) -> String:
 func load_data(data) -> bool:
 	if save_problem(data) != "":
 		return false
+	Regiments.carry_over(data)
 	clock = float(data.get("clock", EPOCH))
 	clock_start = float(data.get("clock_start", EPOCH))
 	play_secs = float(data.get("play_secs", 0.0))

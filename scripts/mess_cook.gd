@@ -1,6 +1,6 @@
 class_name MessCook
 extends Node3D
-## Stew, the mess hall's cook (v0.58.1): a B1 Pte Bell rewired for the galley.
+## Stew, the mess hall's cook (v0.58.1): a B1 Pte. Bell rewired for the galley.
 ## Casper, Dec 22: "give him some unique paint and make some of the clones
 ## verbally abuse him or something". Galley white with a checked bib, sooty
 ## arms and a gold 77th stripe (assets/models/droid_cook_*.jpg), and whatever

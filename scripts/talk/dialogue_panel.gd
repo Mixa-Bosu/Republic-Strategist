@@ -240,9 +240,10 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	_name.add_theme_color_override("font_color", UITheme.TEXT)
 	for c in _pic_holder.get_children():
 		c.queue_free()
-	if String(t.get("pic", "")) != "":
+	var photo := Portraits.of(t)
+	if photo != null:
 		var pic := TextureRect.new()
-		pic.texture = Portraits.of(t)
+		pic.texture = photo
 		pic.custom_minimum_size = Vector2(PIC, PIC)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

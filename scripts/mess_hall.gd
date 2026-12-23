@@ -119,9 +119,10 @@ static func build(pivot: Node3D, dist: float, info: Dictionary) -> void:
 		info.mess_trays.append(_meal(root, Vector3(s[1].x + side * 0.42, TABLE_Y, s[0].z), -side * PI / 2.0, 0.6))
 
 	# --- where clones can stand, sit and eat (the walking clones use these)
+	# (not the seat in front of the crate: his pack would stand inside it)
 	var stops := []
 	for i in info.mess_seats.size():
-		if not i in laid:
+		if not i in laid and (info.mess_seats[i][0] as Vector3).distance_to(Vector3(X.x + 0.75, 0, Z.y - 0.95)) > 0.8:
 			stops.append([info.mess_seats[i][0], info.mess_seats[i][1], "eat", SEAT])
 	stops.append([vend + Vector3(-1.15, 0, 0), vend, "stand", 0.0])
 	stops.append([Vector3(-1.5, 0, Z.y - 0.75), Vector3(-1.5, 0, Z.y + 3.0), "stand", 0.0])

@@ -162,9 +162,8 @@ func show_trooper(e: Dictionary, tab := "") -> void:
 		_spin = deg_to_rad(15)
 		_in = 0.0
 		_swap_model(false)
-	var pic := String(_t.get("pic", ""))
-	_lego_box.visible = pic != ""
-	_lego.texture = Portraits.of(_t) if pic != "" else null
+	_lego.texture = Portraits.of(_t)
+	_lego_box.visible = _lego.texture != null
 	refresh()
 	show()
 
@@ -744,7 +743,7 @@ func _fill_kit() -> void:
 		for opt in r[2]:
 			flow.add_child(_part(String(opt[1]), r[1], opt[0], cur[r[1]] == opt[0], opt[0]))
 	var toggles := []
-	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch", "clip", "sash"]:
+	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "clip", "gear", "chest", "kilt", "pouch"]:
 		if parts.has(key):
 			toggles.append(key)
 	if not toggles.is_empty():

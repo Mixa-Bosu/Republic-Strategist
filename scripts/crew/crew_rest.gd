@@ -138,6 +138,9 @@ func _stand(n: Node3D, at: Vector3, face: Vector3) -> Node3D:
 	RoomDressing._set_layer(n, RoomDressing.ANNEX_LAYER)
 	n.global_position = at
 	n.global_rotation = Vector3(0, CrewWalk._yaw_to(place.at, face) + randf_range(-0.4, 0.4), 0)
+	if TrooperRig.too_long(n):   # (a rocket launcher: down along the bed, clear of his helmet)
+		var bed := (place.bed as Transform3D).basis.orthonormalized()
+		n.global_transform = TrooperRig.put_down(n, Transform3D(bed, at - bed.x * 0.44))
 	return n
 
 

@@ -58,22 +58,71 @@ static func any_locked() -> bool:
 	return Bodygroups.REGS.keys().any(func(r): return not unlocked(r) and not Bodygroups.REGS[r].has("find"))
 
 
-## A campaign was loaded: open what its story has already earned, and move
-## Kamino's clones out of the 5th Fleet's blue (they were ordered for
-## Dawnbreaker Company, which is the 77th's since Dec 20).
+## A campaign was loaded: open what its story has already earned.
 static func sync() -> void:
 	for reg in STORY:
 		# (Four of them have a commander now who sends it when he trusts you.)
 		if Game.flags.get(STORY[reg], false) and not Contacts.holds_armour(reg):
 			meet(reg, true)
-	for t in _kamino_clones():
-		if String(t.get("reg", "")) == "5":
-			t.reg = "77"
 
 
-static func _kamino_clones() -> Array:
-	var out := Game.fallen.filter(func(t): return t.get("kamino", false))
-	for a in Game.armies:
-		for sq in a.get("squads", []):
-			out.append_array(sq.troopers.filter(func(t): return t.get("kamino", false)))
-	return out
+# ================================================================ armour that left the game
+
+## The 327th's, the 212th's and the 5th Fleet's armour left the game (Casper,
+## Dec 23: "I don't want the other packs in the game"). Whoever wore it in an
+## older save wears the 77th's of the same class, which is what he looked like
+## anyway while they were locked. Works on the save before anything reads it.
+const GONE := ["327", "212", "5"]
+const GONE_KITS := {"kco": "trooper", "bly": "trooper", "commander": "trooper"}
+
+
+static func carry_over(data: Dictionary) -> void:
+	for company in data.get("regiments", {}):
+		if String(data.regiments[company]) in GONE:
+			data.regiments[company] = STAND_IN
+	for reg in GONE:
+		data.get("armour_open", {}).erase(reg)
+	_redress(data)
+
+
+## Every trooper in the save, wherever he is kept (armies, the dock, the
+## fallen, a battle that was left running): he is what has a rank and a body
+## or a regiment.
+static func _redress(what: Variant) -> void:
+	if what is Array:
+		for w in what:
+			if w is Array or w is Dictionary:
+				_redress(w)
+	elif what is Dictionary:
+		if what.has("rank"):
+			if String(what.get("reg", "")) in GONE:
+				what.reg = STAND_IN
+			if what.get("look", "") is String and String(what.get("look", "")).begins_with("clone_"):
+				what.look = ""      # (the 327th's own specialist models, before v0.25)
+			if what.get("body") is Dictionary:
+				_new_body(what.body, String(what.get("cast", "")) != "")
+			if what.get("owned") is Array and "sash" in what.owned:
+				what.owned.erase("sash")          # (what he had bought, GearShop)
+				if not "straps" in what.owned:
+					what.owned.append("straps")
+		for k in what:
+			if what[k] is Array or what[k] is Dictionary:
+				_redress(what[k])
+
+
+static func _new_body(body: Dictionary, story: bool) -> void:
+	if body.has("sash"):                  # the 327th's bandolier is the standard one now, our own
+		if body.sash:
+			body.straps = true
+		body.erase("sash")
+	var kit := String(body.get("armour", ""))
+	if not kit.get_slice("_", 0) in GONE or not "_" in kit:
+		return
+	var base := kit.get_slice("_", 1)
+	if story:                             # a story clone goes back to his own, paint and all
+		body.erase("armour")
+		body.erase("marks")
+		return
+	body.armour = "%s_%s" % [STAND_IN, GONE_KITS.get(base, base)]
+	if not String(body.get("marks", "none")) in ["none", "medic", "arc"]:
+		body.erase("marks")               # a paint of theirs the 77th doesn't have

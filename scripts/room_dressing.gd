@@ -1274,8 +1274,8 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, Vector3(MED_X.x + 0.62, 0, 17.98))), Vector3(0.4, 0, 0.4))
 	ShipKit.prop(root, "surgery", "Table", beds[1], PI / 2.0)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, beds[1])), Vector3(2.0, 0, 0.86))
-	# (its head end is towards the window)
-	_bed(info, _xf(pivot, Transform3D(Basis(Vector3.UP, PI), beds[1])), "med", Vector3(0.1, 1.0, 0.0), Vector3(-0.35, 0, 0.8), Vector3(0.78, 0, 0.12), Vector3(0.8, 0, -0.3))
+	# (its head end is towards the window; what he had on his back is clear of the table's foot, a rocket launcher too)
+	_bed(info, _xf(pivot, Transform3D(Basis(Vector3.UP, PI), beds[1])), "med", Vector3(0.1, 1.0, 0.0), Vector3(-0.35, 0, 0.8), Vector3(0.78, 0, 0.12), Vector3(0.8, 0, -0.65))
 	var rig := EnvProps.scene_part("props/ship/surgery.glb", "Rig")
 	if rig:
 		root.add_child(rig)

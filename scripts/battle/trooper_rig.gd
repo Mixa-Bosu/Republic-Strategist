@@ -221,36 +221,28 @@ var _gun: Node3D
 var _muzzle_z := 0.0  # how far ahead of the gun's own middle its muzzle is (-Z), measured once
 
 
-## look: "" for a clone (your model), "clone_officer" / "clone_medic" /
-## "clone_arc" / "clone_pilot" / "clone_arf" for the 327th specialists, "officer" for you.
+## look: "clone_unassigned:" and a set of parts for a clone (Bodygroups), ""
+## for a plain one, "scientist", "officer" for you.
 
-## The 327th model that fits a trooper's role from the tracker.
+## What he looks like, from his class, rank, regiment and Armoury choices.
 static func look_for(t: Dictionary) -> String:
 	var look: String = t.get("look", "")
 	if t.get("scientist", false):
 		return "scientist"
 	# Regiment kits (v0.24-v0.25): every clone outside the heroes wears a kit
-	# from his regiment (unassigned, or the 327th for the story cast and 327th
-	# units), with his rank's gear and his Armoury choices. One model per kit,
-	# parts shown and hidden (see Bodygroups). The "clone_unassigned:" prefix
-	# is kept for any kit.
+	# from his regiment, with his rank's gear and his Armoury choices. One
+	# model per kit, parts shown and hidden (see Bodygroups). The
+	# "clone_unassigned:" prefix is kept for any kit.
 	if String(t.get("cast", "")) != "" or (look == "" and not t.get("hero", false)):
 		return "clone_unassigned:" + Bodygroups.encode(Bodygroups.of(t))
-	if look != "":
-		return look
-	var role := String(t.get("role", "")).to_lower()
-	if "medic" in role:
-		return "clone_medic"
-	if "arf" in role:
-		return "clone_arf"
-	return ""
+	return look
 static func create(height: float, team: Color, look: String = "", with_gun: bool = true) -> TrooperRig:
 	var rig := TrooperRig.new()
 	rig.armed = with_gun
 	rig._height = height
 	rig.outfit = look
-	if look in ["", "clone_officer", "clone_medic", "clone_arc", "clone_pilot", "clone_arf", "scientist"] or look.begins_with("clone_unassigned"):
-		rig._model = Models.make_trooper(height, look == "clone_officer", look == "clone_medic", look.trim_prefix("clone_") if look in ["clone_arc", "clone_pilot", "clone_arf", "scientist"] or look.begins_with("clone_unassigned") else "")
+	if look in ["", "scientist"] or look.begins_with("clone_unassigned"):
+		rig._model = Models.make_trooper(height, look.trim_prefix("clone_"))
 	if rig._model == null:
 		rig._model = Figure.build(look, height, team)
 	rig.add_child(rig._model)
@@ -413,7 +405,7 @@ func wear(helmet: bool, back := true) -> void:
 	Bodygroups.apply(_model, b)
 
 
-## Has he anything on his back that comes off (a pack, Starrs's comm box)?
+## Has he anything on his back that comes off (a pack, Starrs's comm box, Bell's launcher)?
 func has_pack() -> bool:
 	if not outfit.begins_with("clone_unassigned:"):
 		return false
@@ -462,6 +454,20 @@ func take_off(part: String) -> Node3D:
 	out.set_meta("off", off)
 	out.set_meta("size", box.size)
 	return out
+
+
+## How a thing from take_off() rests at a spot on the deck: it stands there as
+## it hung on him, but a rocket launcher is laid down flat (across `at`, its
+## middle on it), because nobody stands one on its end.
+static func put_down(thing: Node3D, at: Transform3D) -> Transform3D:
+	var size: Vector3 = thing.get_meta("size")
+	if not too_long(thing):
+		return at
+	return at * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(size.y * 0.5, size.x * 0.5, 0.0))
+
+
+static func too_long(thing: Node3D) -> bool:
+	return (thing.get_meta("size") as Vector3).y > 0.9
 
 
 ## Where a thing from take_off() is while he has it on (world), as his bones are

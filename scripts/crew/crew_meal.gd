@@ -27,6 +27,7 @@ const HAT_AT := Vector3(0.36, 0, 0.1)        # his helmet on the table, from his
 # the pack does: it slides down his back and stands on the deck.
 const PACK_WAY := [Vector3(-0.15, 0.92, 0.2), Vector3(-0.34, 0.95, 0.24), Vector3(-0.44, 0.72, 0.1), Vector3(-0.4, 0.46, -0.06)]
 const PACK_AT := Vector3(-0.34, 0, -0.46)    # and where it stands on the deck
+const LONG_AT := Vector3(0, 0, -0.34)         # a rocket launcher lies along the bench, behind him
 const PACKED := 2.1                          # seconds until it's on his back again
 const MOUTH := Vector3(0, 1.54, 0.155)      # as his model stands at rest
 const BITES := 14.0
@@ -453,8 +454,10 @@ func _hat_at(me: Transform3D) -> Transform3D:
 
 func _pack_at(me: Transform3D) -> Transform3D:
 	var b := me.basis.orthonormalized()
-	var down := Transform3D(b * Basis(Vector3.UP, 0.3), me * PACK_AT)
+	var long := TrooperRig.too_long(_pack)
+	var down := Transform3D(b if long else b * Basis(Vector3.UP, 0.3), me * (LONG_AT if long else PACK_AT))
 	down.origin.y = 0.012
+	down = TrooperRig.put_down(_pack, down)
 	if not phase in [PACK_OFF, PACK_ON]:
 		return down
 	var p := _off()

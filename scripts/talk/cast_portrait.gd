@@ -27,9 +27,7 @@ static func make_sized(char_id: String, px: Vector2i, live: bool, framing := "he
 	if info.has("droid"):
 		stage_droid(vp, String(info.droid))   # Stew the cook (v0.58.1)
 		return c
-	# The bunk room's named clones have no "look" entry: their own paint too
-	# (v0.54; they showed a plain trooper before), helmet off in the lockers.
-	c.rig = stage(vp, Cast.look_of(char_id) if info.has("look") or Cast.BUNK.has(char_id) else String(info.get("look", "")), framing)
+	c.rig = stage(vp, Cast.look_of(char_id) if not info.is_empty() else "", framing)
 	if c.rig != null and Cast.CAST.has(char_id):
 		c.rig.stage(char_id)   # Casper's idle clip, not a code pose (v0.36)
 	if not live:

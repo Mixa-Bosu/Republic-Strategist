@@ -191,7 +191,7 @@ static func build_cockpit(parent: Node3D) -> Dictionary:
 ## The hangar bay under the war room (v0.54, Casper: "Lets do a Hangar bay,
 ## definitely love that idea"): the Mixoo-1's gunship parked nose to the open
 ## mouth, crates and a fuel cart round her, the deck officer's console by the
-## lift (your ships), and Pte Bell keeping her ready. The mouth looks out on
+## lift (your ships), and Pte. Bell keeping her ready. The mouth looks out on
 ## whatever is outside the war room's window (space, or the canyon on Anaxes).
 const HANGAR_Y := -40.0
 const HG_HALF_W := 11.0         ## side walls (x)

@@ -1,12 +1,12 @@
 class_name Cast
 extends RefCounted
-## The story clones (Casper, Dec 17): all of them Dawnbreaker Company, 5th Fleet Regiment (Casper, Dec 18: rebranded from the 327th Star Corps). Who they are, how they look,
-## and where you find them. Their conversations live in talks.gd.
+## The story clones (Casper, Dec 17): all of them Dawnbreaker Company. Who they
+## are, how they look, and where you find them. Their conversations live in talks.gd.
 ##
 ## Dec 20, Casper's recast: they're the 77th Expeditionary Fleet's now, in our
 ## own paint ("kit" = their 77th kit, "paint" = their own textures,
 ## "77_<paint>_*.jpg", "body" = the parts on it, as Casper approved them).
-## Tessek is Cpl Soi, Pike L/Cpl Cider, Sully Pte Marker and Torque Pte Bell
+## Tessek is Cpl Soi, Pike L/Cpl Cider, Sully Pte Marker and Torque Pte. Bell
 ## (the ids stay, so saves and their talks carry over; Casper is rewriting
 ## their stories, so their lines still say the old names).
 ##
@@ -25,21 +25,21 @@ extends RefCounted
 
 const CAST := {
 	"minks": {"tag": "C", "name": "Commander Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
-		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
+		"col": "e9b824", "start_rel": 20,
 		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
 		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
 		"kit": "77_trooper", "paint": "minks",
 		"body": {"kama": true, "visor": true, "comms": true, "hair": "hair5_reference", "face": "fhair_beard"},
 		"bio": "The 77th Expeditionary Fleet's clone commander: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
 	"rook": {"tag": "C", "name": "Lieutenant Rook", "rank": "lieutenant", "role": "ARC trooper",
-		"look": "clone_arc", "col": "d64545", "start_rel": 0,
+		"col": "d64545", "start_rel": 0,
 		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
 		# Lt bars on his pauldron, kama, chest plate and holsters, no pack.
 		"kit": "77_arc", "paint": "rook",
 		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true, "hair": "", "face": "fhair3_reference"},
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
 	"hunker": {"tag": "C", "name": "Sergeant Hunker", "rank": "sergeant", "role": "Pilot",
-		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
+		"col": "4f9ae8", "start_rel": 10,
 		"helmet_locked": true,   # never takes it off (the burn)
 		# Casper (Dec 18): no pauldron on Hunker, whatever his rank. His 77th
 		# pilot helmet has the gold handlebar moustache (approved Dec 20).
@@ -47,7 +47,7 @@ const CAST := {
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
 	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "Spotter",
-		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
+		"col": "6fd07a", "start_rel": 10,
 		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
 		# gold panels, the winged dagger on his chest, the soy fish on his
 		# left shoulder.
@@ -55,31 +55,33 @@ const CAST := {
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
 	"vale": {"tag": "CK", "name": "Private Vale", "rank": "private", "role": "Command hub",
-		"look": "", "col": "9fb4d0", "start_rel": 10,
+		"col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
 	"chime": {"tag": "C", "name": "Private Chime", "rank": "private", "role": "Holonet desk",
-		"look": "", "col": "f08a24", "start_rel": 10,
+		"col": "f08a24", "start_rel": 10,
 		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
 		# Casper's calls): his old centre stripe in gold round the fin, the
 		# bolt on his right shoulder, no sun visor (so no comms either).
 		"kit": "77_trooper", "paint": "chime", "body": {"hair": "hair6_reference"},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
 	"pike": {"tag": "CK", "name": "Lance Corporal Cider", "rank": "lance", "role": "Medic",
-		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
+		"col": "ff7070", "start_rel": 15,
 		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
 		# 77th medic's armour.
 		"kit": "77_trooper", "paint": "cider", "body": {"hair": "hair4_reference", "face": "fhair1_reference"},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
 	"sully": {"tag": "CK", "name": "Private Marker", "rank": "private", "role": "Rifleman",
-		"look": "", "col": "b8d36a", "start_rel": 10,
+		"col": "b8d36a", "start_rel": 10,
 		"kit": "77_trooper", "paint": "marker", "body": {"hair": "hair_spike"},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
 	"torque": {"tag": "CK", "name": "Private Bell", "rank": "private", "role": "Rifleman",
-		"look": "", "col": "c8643c", "start_rel": 10,
+		"col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
-		# Casper (Dec 22): a backpack; he takes it off to sit down.
-		"kit": "77_trooper", "paint": "bell", "body": {"back": "pack", "hair": "hair_tail", "face": "fhair_beard"},
+		# Casper (Dec 23): "give the rocket to the ordnance guy in the 77th":
+		# the RPS-6 where his backpack was. He takes it off to eat and to
+		# sleep, as he did the pack (Dec 22), and sits nowhere else.
+		"kit": "77_trooper", "paint": "bell", "body": {"back": "rocket", "hair": "hair_tail", "face": "fhair_beard"},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
@@ -93,11 +95,11 @@ const CAST := {
 ## no antenna (Casper: "either the visor or the antenna, not both").
 const GUESTS := {
 	"hc_army": {"name": "General Cross", "rank": "marshal", "role": "High Command · Army",
-		"look": "", "kit": "hc_army", "col": "d64545", "start_rel": 0,
+		"kit": "hc_army", "col": "d64545", "start_rel": 0,
 		"body": {"shoulder": "arc", "kama": true, "holster": true},
 		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
 	"hc_navy": {"name": "Commodore Tallis", "rank": "commander", "role": "High Command · Navy",
-		"look": "", "kit": "hc_navy", "col": "4f9ae8", "start_rel": 0,
+		"kit": "hc_navy", "col": "4f9ae8", "start_rel": 0,
 		"body": {"kama": true, "visor": true},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
 	# The Admiral of the Bastion, whose regiment the 77th is. Casper, Dec 22:
@@ -105,7 +107,7 @@ const GUESTS := {
 	# sheets (77_jorgensen_*) are only grey hair and an older face with grey
 	# brows, ours. He only stands in the story scenes.
 	"jorgensen": {"name": "Admiral Jorgensen", "rank": "marshal", "role": "The Bastion · 77th Expeditionary Fleet",
-		"look": "", "kit": "77_trooper", "paint": "jorgensen", "col": "d9b25a", "start_rel": 0,
+		"kit": "77_trooper", "paint": "jorgensen", "col": "d9b25a", "start_rel": 0,
 		"body": {"helmet": false, "face": "fhair_beard"},
 		"bio": "He raised the 77th and commanded the Bastion. Walked her decks at night and knew every trooper's name."},
 	# You, before the capture (Casper, Dec 22: "this is what you wouldve looked
@@ -113,7 +115,7 @@ const GUESTS := {
 	# paint ("your rank is intentionally vague"). Painted and ready; no scene
 	# shows him yet.
 	"hc_you": {"name": "You", "short": "You", "rank": "", "role": "High Command, before the capture",
-		"look": "", "kit": "hc_you", "col": "e9b824", "start_rel": 0,
+		"kit": "hc_you", "col": "e9b824", "start_rel": 0,
 		"body": {"shoulder": "pauldron", "kama": true, "holster": true, "plate": true},
 		"bio": "You, as you were, in your own armour."},
 }
@@ -178,7 +180,7 @@ const BUNK := {
 
 
 ## Who else you can talk to aboard. Stew (v0.58.1) is the mess hall's cook, a
-## B1 Pte Bell rewired (Casper, Dec 22: "that sounds pretty funny, give him
+## B1 Pte. Bell rewired (Casper, Dec 22: "that sounds pretty funny, give him
 ## some unique paint and make some of the clones verbally abuse him or
 ## something"). "droid" = his paint (assets/models/droid_<droid>_*.jpg).
 const STAFF := {
@@ -188,8 +190,7 @@ const STAFF := {
 }
 
 
-## How a story clone looks right now (v0.25): his 5th Fleet kit (v0.37), his rank's gear and
-## anything you changed in the Armoury. Before he's in your army (or after he
+## How a story clone looks right now (v0.25): his 77th kit and anything you changed in the Armoury. Before he's in your army (or after he
 ## falls) it's the look from his cast sheet. Helmet off if he's in `bare`,
 ## unless helmet_on (his helmet lying about).
 static func look_of(id: String, helmet_on := false) -> String:
@@ -269,7 +270,7 @@ const ALLIES := {
 	"deuce": {"name": "Sergeant Deuce", "rank": "sergeant", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
 	"ante": {"name": "Private Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
 	"mixa": {"name": "Sergeant Mixa", "rank": "sergeant", "role": "50th", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
-	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_whisk", "body": {"marks": "whisk", "sash": true}},
+	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_man", "body": {"marks": "whisk", "straps": true, "back": "rocket"}},
 	# (the 50th have a Bell of their own)
 	"bell50": {"name": "Private Bell", "short": "Pte. Bell (50th)", "rank": "private", "role": "50th", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},

@@ -1,9 +1,8 @@
 class_name Portraits
 extends RefCounted
 ## Headshots for the Armoury: the picture from your clone army tracker when
-## the export has one, otherwise a stock 327th helmet.
+## the export has one, else null (his 3D portrait is there for that).
 
-const DEFAULT := "res://assets/vn/characters/clone_headshot.png"
 static var _cache := {}
 
 
@@ -24,6 +23,4 @@ static func of(t: Dictionary) -> Texture2D:
 				var tex := ImageTexture.create_from_image(img)
 				_cache[key] = tex
 				return tex
-	if not _cache.has("_default"):
-		_cache["_default"] = load(DEFAULT) if ResourceLoader.exists(DEFAULT) else null
-	return _cache["_default"]
+	return null

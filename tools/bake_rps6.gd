@@ -3,7 +3,9 @@ extends SceneTree
 ## approved it on Whisk of the 50th (Dec 19: "straight and along the side of
 ## the trooper ... touching the back, and not floating"): upright on the right
 ## half, tied to the chest bone. Saves assets/models/rps6_back.scn, which
-## Bodygroups.add_parts hangs on the skeleton. Its paint is "50_rps6.jpg".
+## Bodygroups.add_parts hangs on the skeleton. Its paint is "50_rps6.jpg" (and
+## the 77th's "77_rps6.jpg": Pte. Bell, Dec 23); any other regiment's is
+## "unassigned_rps6.jpg", or its own "<reg>_rps6.jpg" if it has one.
 ##   godot --headless --path . -s tools/bake_rps6.gd
 
 const BONE := "ValveBiped.Bip01_Spine2"
@@ -13,7 +15,7 @@ const AT := Transform3D(Vector3(0, 0.009902681, -0.0013917299), Vector3(0.01, 0,
 
 
 func _init() -> void:
-	var clone: Node = load("res://assets/models/clone_327_bly.fbx").instantiate()
+	var clone: Node = load("res://assets/models/clone_unassigned_officer.fbx").instantiate()
 	var sk: Skeleton3D = clone.find_children("*", "Skeleton3D", true, false)[0]
 	var from: Node = load("res://assets/models/rps6.glb").instantiate()
 	var root := Node3D.new()

@@ -66,21 +66,14 @@ const SECTIONS := [
 			["91st", "91st Headhunters figures", "https://republiccustomsstore.com/products/91st-headhunters-2020-style"],
 		], "note": "From the shop's 2026 Design Invitational. Designers: not known yet."},
 		{"who": "Bit Reactor", "works": [["100th", "Clones of Star Wars Zero Company", "https://www.ea.com/games/starwars/zero-company/news/introducing-star-wars-zero-company"]]},
-		{"who": "Artist not known yet", "works": [
-			["77th Expeditionary Fleet", "505th Force Recon Company and Commander Uro"],
-			["38th", "38th Armored Division and 151st Airborne"],
-			["496th", "496th Special Environment Battalion"],
-			["Bell's helmet", "Commander Flocke"],
-			["Cpl. Soi", "Soy fish, claw marks and helmet pattern"],
-		]},
+		{"who": "Artist not known yet", "works": [["Cpl. Soi", "Soy fish, claw marks and helmet pattern"]]},
 	]},
 
 	{"id": "clones", "icon": "helmet", "name": "Clones and droids", "sub": "Adapted for the game, many repainted", "people": [
 		{"who": "AussiWozzi", "works": [
 			["Clones", "Unassigned, with Gateway Gaming"],
-			["Clones", "327th Star Corps, with Budds and Linguine"],
-			["Clones", "212th Attack Battalion, with Budds and Gateway Gaming"],
-			["Clones", "5th Fleet Security"],
+			["Shoulder clip", "327th Star Corps, with Budds and Linguine"],
+			["Comm box and one-aerial comms", "5th Fleet Security"],
 			["Droids", "CIS B1 & B2 Battle Droids"],
 		]},
 		{"who": "Linguine and AussiWozzi", "works": [["Republic blasters and launcher", "CGI Weapons"]]},
@@ -92,7 +85,7 @@ const SECTIONS := [
 		{"who": "Marcus Olsen", "works": [["Droideka", "Droideka", SKM + "droideka-9a1f91e4c4934386820542a7260776d4", BY4]]},
 		{"who": "honky", "url": SK + "smartinius", "works": [["Scientist", "Scientist character", SKM + "scientist-character-c08ffddf36ea435e898f6493583aad59", BY4]]},
 		{"who": "ztrztr", "url": SK + "ztrztr3", "works": [["Older B1", "Star Wars B-1 droid", "https://skfb.ly/pGxED", BY4]]},
-	]},
+	], "note": "Plain armour is in AussiWozzi's and Gateway Gaming's own paint. The other regiments' paint and the bandolier: our own."},
 
 	{"id": "ships", "icon": "ship", "name": "Ships", "sub": "Simplified for the game", "people": [
 		{"who": "Daniel", "url": SK + "DanielAndersson", "works": [

@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.127 (Dec 23): Our own bandolier for everybody, and the three packs are out
+Casper: "I don't want the other packs in the game, I only want the weapons, unassigned, and droid packs in the game from him", "we can use the bodygroups from the packs ... just have to texture it to be our own", "Keep all of the pieces but use our own new bandoiler model that looks way better. Give the rocket to the ordanance guy in the 77th that we have", and "make sure that bandoiler model is standard for our bodygroups from now on".
+
+- **Our own bandolier** (a sling over the right shoulder with three pouches and a buckle) is on everybody who wore the old chest strap: BARC troopers, heavies, paratroopers, the 38th's and 100th's officers (spec ops too), Sgt. Merrick and Cpl. Whisk. It lies on top of an officer's pauldron. Every regiment has its own leather, pouches and buckle.
+- **Pte. Bell carries the rocket launcher**, in the 77th's gold and blue-grey, where his backpack was. He lays it down beside him to eat and to sleep.
+- **The 327th's, 212th's and 5th Fleet's clone models and paint are gone from the game,** and the 16 old portraits with them. Its files are about 175 MB lighter. Whoever wore them in a save, or comes from a tracker unit with one of those names, wears the 77th's of the same class.
+- **Three pieces of theirs stay, painted from scratch for every regiment:** the comm box with its aerial, the ammo clip on the shoulder and helmet comms with one aerial. All three can be bought in the Armoury whatever his regiment, and so can the launcher (under Backpack, for Standard and Engineer armour).
+- **A man is only seen in what his armour can take.** A piece picked for one set (the launcher, the bandolier, one-aerial comms) stays in his locker while he wears a set it doesn't go with, and it's back when he changes again. Armour that's still locked, or not for his class, doesn't show either.
+- Fixed: a man who left the ship while he was asleep left his helmet and pack behind by the bunk. Nobody eats at the seat in front of the mess's crate any more, his pack stood inside it.
+- **Credits page and README:** only what's in the game is on them. The design sheets of the 505th, Uro, the 38th, 151st, 496th and Commander Flocke need no credit (Casper).
+- For other code: `straps` is the bandolier and nothing else (`sash` is gone), `gear` the comm box, `clip` the shoulder clip, `comms2` the one-aerial comms (with a visor only, `Bodygroups.comms_rule`), `back: "rocket"` the launcher. The pieces are in no kit's file: `Bodygroups.add_parts` hangs them on, `tools/bake_pieces.gd` makes them. A new regiment needs `<reg>_bandolier.jpg`, `_comm_box`, `_shoulder_clip` and `_one_aerial`. `Regiments.carry_over` changes an old save before anything reads it. `TrooperRig.put_down` lays what a man took off his back on the deck.
+
 ## v0.126 (Dec 23): Ground battles sound like battles
 Casper: "could you do an extensive sound effects overhaul, find some good effects yourself and run them by me for things were missing or have placeholders currently and ill let you know if theyre good or not". He listened to 199 sounds with a few options each and picked them one by one. This version has the ones for ground battles; the ship, space, cutscenes and menus follow.
 

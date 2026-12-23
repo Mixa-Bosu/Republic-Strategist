@@ -1550,7 +1550,7 @@ func _place_hunker() -> void:
 var _talking_trooper: TrooperRig = null   # who say_trooper's lines belong to (the medbay medic)
 
 
-## Pte Bell (hub id torque): at his console in the war room aboard the
+## Pte. Bell (hub id torque): at his console in the war room aboard the
 ## Bastion, then down in the hangar keeping the gunship ready (v0.54, the
 ## crew spread over the ship so you meet them one at a time).
 var _bell_hub := Transform3D.IDENTITY

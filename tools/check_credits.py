@@ -23,15 +23,14 @@ SITES = ("opengameart.org", "freesound.org")     # the front page only: the work
 # In the README without an address that is on the page too. Somebody new
 # without a link has to be added here by hand, or nobody checks for them.
 NO_ADDRESS = (
-    "Mixa", "Claude", "Jorge Jimenez", "inksans_fan2166", "@SmacksArt", "505th Force Recon", "38th Armored Division",
-    "496th Special Environment", "Commander Flocke", "Soy fish", "AussiWozzi", "Linguine", "Budds", "Gateway Gaming",
+    "Mixa", "Claude", "Jorge Jimenez", "inksans_fan2166", "@SmacksArt", "Soy fish", "AussiWozzi", "Linguine", "Budds", "Gateway Gaming",
     "Helios", "Garith", "Stooge", "Stock Media", "Sound Max", "Krotos", "Bruce Hahne", "Branford Meentzen",
     "pengzhen zhang", "Orest Tsypiashchuk", "Luc Viatour", "Dratz-C", "Alex Peterson",
 )
 # On the page only: where a licence or a studio can be read about.
 NOT_IN_README = ("creativecommons.org", "openfontlicense.org", "opensource.org", "mesh2motion.org")
 # Names on the page that say what somebody isn't, or that the README spells otherwise.
-NAMES = {"Artist not known yet": "We don't know who drew these yet", "Mixamo (Adobe)": "Mixamo", "ztrztr": "𝖟𝖙𝖗𝖟𝖙𝖗",
+NAMES = {"Artist not known yet": "We don't know who made these yet", "Mixamo (Adobe)": "Mixamo", "ztrztr": "𝖟𝖙𝖗𝖟𝖙𝖗",
          "ambientCG (Lennart Demes)": "Lennart Demes", "Linguine and AussiWozzi": "Linguine", "Stooge / TFA": "Stooge/TFA",
          "Claude (Anthropic's AI)": "Claude (Anthropic's AI)", "The Saira Project Authors (Omnibus-Type)": "Saira Project Authors",
          "Carrois Type Design, Ralph du Carrois": "Carrois Type Design",

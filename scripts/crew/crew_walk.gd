@@ -188,6 +188,7 @@ func _find_men() -> void:
 			if m != null:
 				_no_meal(m)
 				_no_job(m)
+				_no_rest(m)
 				if m.rifle != null:
 					m.rifle.gone()
 					guard.let_go(m)
@@ -356,8 +357,10 @@ func _follow(m: Man) -> void:
 func _free_places(m: Man, where: String) -> Array:
 	if CrewLife.deck_of(where) != "hub" and room.lift_locked():
 		return []
+	# (with a rocket launcher on his back he doesn't sit on a bunk's edge)
+	var long := m.rig != null and m.rig.outfit.contains("back=rocket")
 	return places.filter(func(p):
-		return p.room == where and p.name != m.place.name and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and p.name != m.place.name and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and long) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.

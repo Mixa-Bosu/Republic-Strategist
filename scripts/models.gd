@@ -3,28 +3,12 @@ extends RefCounted
 ## Loads your 3D models (assets/models/) and gets them ready to use:
 ## scaled, textured, arms down. Used by the holotable room and battles.
 
-const TROOPER_MODELS := ["res://assets/models/clone_trooper.glb", "res://assets/models/clone_trooper.fbx"]
-const OFFICER_MODELS := ["res://assets/models/clone_officer.glb", "res://assets/models/clone_officer.fbx"]
-const MEDIC_MODELS := ["res://assets/models/clone_medic.glb", "res://assets/models/clone_medic.fbx"]
-const ARC_MODELS := ["res://assets/models/clone_arc.glb", "res://assets/models/clone_arc.fbx"]
-const PILOT_MODELS := ["res://assets/models/clone_pilot.glb", "res://assets/models/clone_pilot.fbx"]
 const UNASSIGNED_MODELS := ["res://assets/models/clone_unassigned.glb", "res://assets/models/clone_unassigned.fbx"]   # plain trooper, no legion (Casper)
 ## Casper's one-file trooper with every attachment as its own mesh: bodygroups
 ## are shown and hidden in code (see Bodygroups).
 const UNASSIGNED_ALL := ["res://assets/models/clone_unassigned_all.glb", "res://assets/models/clone_unassigned_all.fbx"]
-const ARF_MODELS := ["res://assets/models/clone_arf.glb", "res://assets/models/clone_arf.fbx"]   # 327th ARF trooper (AussiWozzi)
 const SCIENTIST_MODELS := ["res://assets/models/scientist.glb"]   # the man we escort (honky / smartinius), on the clones' skeleton
 const TROOPER_TURN := 0.0     # degrees to spin your trooper model if it faces the wrong way
-
-static var _trooper_cache: PackedScene
-static var _trooper_checked := false
-
-
-static func trooper_scene() -> PackedScene:
-	if not _trooper_checked:
-		_trooper_checked = true
-		_trooper_cache = find_scene(TROOPER_MODELS)
-	return _trooper_cache
 
 
 static func find_scene(paths: Array) -> PackedScene:
@@ -43,25 +27,16 @@ static func load_model(paths: Array) -> Node3D:
 
 ## Your trooper model scaled to a height, feet on y = 0, facing +Z.
 ## Returns null when there's no model file.
-## officer = the 327th officer model (kama, pauldron) used for Commander Rook.
-static func make_trooper(height: float, officer := false, medic := false, variant := "") -> Node3D:
-	var scene := find_scene(OFFICER_MODELS) if officer else find_scene(MEDIC_MODELS) if medic else trooper_scene()
-	if variant == "arc":
-		scene = find_scene(ARC_MODELS)
-	elif variant == "pilot":
-		scene = find_scene(PILOT_MODELS)
-	elif variant == "arf":
-		scene = find_scene(ARF_MODELS)
-	elif variant == "scientist":
-		scene = find_scene(SCIENTIST_MODELS)
-	elif variant.begins_with("unassigned"):
-		scene = find_scene(UNASSIGNED_MODELS)
-		if variant.contains(":"):
-			# The unassigned regiment (Casper, Dec 18): one file per kit.
-			var kit := String(Bodygroups.decode(variant.get_slice(":", 1)).armour)
-			var all := find_scene([Bodygroups.file_of(kit)] + UNASSIGNED_ALL)
-			if all:
-				scene = all
+## variant: "" = a plain trooper, "scientist", or "unassigned:" and a look
+## (Bodygroups.encode).
+static func make_trooper(height: float, variant := "") -> Node3D:
+	var scene := find_scene(SCIENTIST_MODELS if variant == "scientist" else UNASSIGNED_MODELS)
+	if variant.begins_with("unassigned:"):
+		# The unassigned regiment (Casper, Dec 18): one file per kit.
+		var kit := String(Bodygroups.decode(variant.get_slice(":", 1)).armour)
+		var all := find_scene([Bodygroups.file_of(kit)] + UNASSIGNED_ALL)
+		if all:
+			scene = all
 	if scene == null:
 		return null
 	var model: Node3D = scene.instantiate()
@@ -79,9 +54,7 @@ static func make_trooper(height: float, officer := false, medic := false, varian
 		fix_materials(model, Bodygroups.tex_prefixes(b))
 		Bodygroups.apply(model, b)
 	else:
-		fix_materials(model, "unassigned_" if variant.begins_with("unassigned") else "")
-	if medic:
-		_medic_markings(model)
+		fix_materials(model, "" if variant == "scientist" else "unassigned_")
 	# Bone poses only stick once the skeleton is in the scene.
 	model.ready.connect(relax_arms.bind(model), CONNECT_ONE_SHOT)
 	return holder
@@ -150,10 +123,6 @@ static func bounds(n: Node, xf: Transform3D) -> AABB:
 ## right eye uses the clone face, the ammo pouch the regular attachments sheet
 ## (v0.28; it gives the dark ARF chest pouch).
 const MAT_ALIAS := {"right_eye": "face_clone", "ammopouch": "clone_attachments"}
-## Per mesh, ahead of MAT_ALIAS: Bly's bandolier shares the pouch material, but
-## the attachments sheet turns it into black and white patches, so it keeps the
-## plain kilt cloth until the real ammopouch sheet turns up.
-const MESH_MAT_ALIAS := {"bly_strap": {"ammopouch": "arfkilt"}}
 
 
 ## prefix: a texture prefix ("unassigned_") or a list of them, most specific first.
@@ -167,9 +136,6 @@ static func fix_materials(n: Node, prefix: Variant = "") -> void:
 				# A texture named after the material (e.g. body.jpg) wins.
 				var tex: Texture2D = null
 				var alias: String = MAT_ALIAS.get(mname, "")
-				for mesh_key in MESH_MAT_ALIAS:
-					if String(n.name).to_lower().begins_with(mesh_key) and MESH_MAT_ALIAS[mesh_key].has(mname):
-						alias = MESH_MAT_ALIAS[mesh_key][mname]
 				for want in [mname, alias]:
 					if want == "":
 						continue
@@ -200,25 +166,6 @@ static func fix_materials(n: Node, prefix: Variant = "") -> void:
 				n.set_surface_override_material(i, mat(col, 0.0, rough))
 	for c in n.get_children():
 		fix_materials(c, prefixes)
-
-
-## The medic shares the 327th textures, except his attachments sheet has the red crosses.
-static func _medic_markings(n: Node) -> void:
-	var tex := model_texture("clone_medic_attachments")
-	if tex == null:
-		return
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var m: Material = mi.get_surface_override_material(i)
-			if m == null:
-				m = mi.mesh.surface_get_material(i)
-			var mname := m.resource_name.to_lower() if m else ""
-			var cur: Texture2D = m.albedo_texture if m is BaseMaterial3D else null
-			var cur_path := cur.resource_path.get_file() if cur else ""
-			if "attachments" in mname or "clone_attachments" in cur_path:
-				var tm := mat(Color.WHITE, 0.0, 0.6)
-				tm.albedo_texture = tex
-				mi.set_surface_override_material(i, tm)
 
 
 static func model_texture(mat_name: String) -> Texture2D:
