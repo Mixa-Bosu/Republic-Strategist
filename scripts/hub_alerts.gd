@@ -26,7 +26,7 @@ static func list(room_of: Callable) -> Array:
 	var adrift: Array = Game.derelicts()
 	if not adrift.is_empty():
 		out.append(_one("prize", "cockpit", "Ships adrift: 1" if adrift.size() == 1 else "Ships adrift: %d" % adrift.size(),
-			Prologue.turns_until(float(adrift[0].until)), true))
+			"" if Game.must_board(adrift[0]) else Prologue.turns_until(float(adrift[0].until)), true))
 	for id in Directives.OFFICERS:
 		if String(Directives.of(id).state) == "offer":
 			out.append(_one("hc", "war", "Call from High Command", "", true, String(id)))

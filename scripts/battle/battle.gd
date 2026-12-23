@@ -2261,6 +2261,13 @@ func interactions(u: Dictionary) -> Array:
 				if id == "console" and not aboard.shielded().is_empty():
 					out.append({"kind": "poi", "i": i, "act": "drain", "label": "Disable droideka shield", "cost": 1, "ok": true,
 						"desc": "Shield: off for good\nConsole: single use"})
+				if id == "data":
+					if not prize.get("records", false):      # (not copied on an earlier try)
+						out.append({"kind": "poi", "i": i, "act": "records", "label": "Copy records", "cost": 1, "ok": true,
+							"desc": "Credits: +%d. Intel: +%d%%\nKept, also if you fall back\nComputer: single use" % [Game.PRIZE_RECORDS.credits, Game.PRIZE_RECORDS.intel]})
+					out.append({"kind": "poi", "i": i, "act": "track", "label": "Track droids", "cost": 1, "ok": true,
+						"desc": "Shows every droid aboard: %d rounds\nComputer: single use" % TRACK_ROUNDS})
+					continue
 				var lbl: String = {"console": "Lock escape pods", "helm": "Take helm"}.get(id, "Open strongbox")
 				var dsc: String = {"console": "Delays the escape of their leader\nConsole: single use",
 					"helm": "Shuts down every droid aboard"}.get(id, "Loot: kept after the mission")
@@ -3070,6 +3077,8 @@ func _decided() -> bool:
 
 ## Let the troopers fight it out on their own, instantly.
 func auto_resolve() -> void:
+	if by_hand():
+		return
 	busy = true
 	animate = false
 	mode = "move"
@@ -3381,7 +3390,8 @@ const WAKE_SEE := 10.0        # ... or see them this far
 const FIELD_SEE := 8.0        # ... and on open ground, droids standing guard see them this far
 const SHOT_HEARD := 5.0       # ... and hear a shot fired or landing this near
 const SIGHT := 14.0           # how far your men make out droids aboard
-const GREEN_AIM := 10         # your first boardings: whatever crippled her shook her droids up too
+const TRACK_ROUNDS := 3       # the ship's computer shows every droid this long, this round included
+const GREEN_AIM := {"acolyte": 10, "warrior": 10, "master": 5, "lord": 5}      # your first boardings: whatever crippled her shook her droids up too
 const LEADER_HP := {"frigate": 8, "capital": 10, "super": 12}
 const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "B2-%02d"]   # line droid, post officer, bridge guard (a B2 super battle droid)
 
@@ -3395,6 +3405,7 @@ var leader_wait := 0          # rounds of wiping left
 var leader_round := 0         # the round he was caught or got away
 var pods_locked := 0
 var console_used := false
+var data_used := ""           # the ship's computer: "records" copied, or "track": where every droid is
 var loot_found := 0
 var helm_taken := false
 var withdrew := false
@@ -3410,6 +3421,7 @@ func _deck_reset() -> void:
 	leader_round = 0
 	pods_locked = 0
 	console_used = false
+	data_used = ""
 	loot_found = 0
 	helm_taken = false
 	withdrew = false
@@ -3433,25 +3445,38 @@ func start_prize(d: Dictionary, a: Dictionary, squad: Dictionary) -> void:
 	rep.append_array(_guests(String(d.get("story", ""))))
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var plan := ShipDeck.plan(String(d.get("deck", "frigate")), rng)
+	var plan := deck_plan(d)
 	_begin("prize", "ship", "Boarding the %s" % d.name, rep, garrison(plan, d, rng), plan, d)
 	prize_party = {"army": int(a.id), "squad": String(squad.name)}
 	_prize_brief()
 
 
-## Dev menu: a boarding action with made-up clones. Nothing is kept.
-func start_prize_test(size: String, rep: Array, organic: bool, strength := 1.0, green := false) -> void:
+## The inside of this ship: her class's own map, the way her commander runs
+## her, and the same again on every visit (DeckPlans).
+func deck_plan(d: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = DeckPlans.seed_of(d)
+	var plan := ShipDeck.plan(String(d.get("kind", d.get("deck", "frigate"))), rng, DeckPlans.habit(d))
+	plan.seed = DeckPlans.seed_of(d)      # (her crates look the same next time too)
+	return plan
+
+
+## Dev menu: a boarding action with made-up clones. Nothing is kept. ship: a
+## class of DeckPlans.SHIPS, or a deck size. habit: "" = whatever comes. first:
+## as if it were the first of the campaign (Game.must_board).
+func start_prize_test(ship: String, rep: Array, organic: bool, strength := 1.0, green := false, habit := "", first := false) -> void:
 	tutorial = false
 	relief = {}
 	test = true
 	boarding = {}
 	reserves.clear()
-	var d := {"name": "Test Prize", "deck": size, "garrison": strength, "test": true, "green": green,
-		"leader": {"name": "Captain Vel Sarrow" if organic else "Tactical droid TX-88", "droid": not organic}}
+	var kind := DeckPlans.kind_of(ship)
+	var d := {"name": "Test Prize", "kind": kind, "deck": String(DeckPlans.SHIPS[kind].deck), "garrison": strength, "test": true, "green": green,
+		"seed": randi() & 0x3fffffff, "habit": "book" if first else habit, "first": first, "men": rep.size(), "leader": {"name": "Captain Vel Sarrow" if organic else "Tactical droid TX-88", "droid": not organic}}
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var plan := ShipDeck.plan(size, rng)
-	_begin("prize", "ship", "Test boarding: %s deck" % size, rep, garrison(plan, d, rng), plan, d)
+	var plan := deck_plan(d)
+	_begin("prize", "ship", "Test boarding: %s" % kind.capitalize(), rep, garrison(plan, d, rng), plan, d)
 	_log_msg("Test boarding: no XP, no losses")
 	_prize_brief()
 
@@ -3472,46 +3497,70 @@ func _prize_brief() -> void:
 	_refresh_ui()
 
 
-## The droids still aboard, post by post, and their leader on the bridge.
-## Each entry is a pool entry with the tile it starts on.
+## The droids still aboard, post by post, and their leader on the bridge: as
+## many as her card says (Game.prize_crew). Each entry is a pool entry with
+## the tile it starts on.
 func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var out := []
-	var strength: float = clampf(Game.prize_strength(d), 0.15, 1.5) * float(plan.get("crew", 1.0))
 	var green: bool = Game.prize_green(d)      # (one of your first: one B2 and no officers)
-	var guards: float = Game.prize_guards(d)
 	plan.green = green
+	# (Nobody in command any more: he got away on an earlier try.)
+	var led: bool = d.has("leader") and not d.get("leader_gone", false)
+	var most := maxi(1, roundi(Game.prize_crew(d)) - 2 - (1 if led else 0))
+	var heavies := func(post: Dictionary) -> int:      # (posts are made for two; "Guards the bridge" has one more)
+		return mini(clampi(int(Game.prize_guards(d)) + int(post.n) - 2, 1, 1 if green else most), post.cells.size())
+	var guards := 0
+	var worth := 0.0
+	for post in plan.posts:
+		if post.get("guard", false):
+			guards += heavies.call(post)
+		else:
+			worth += float(post.n)
+	var left := maxi(2, roundi(Game.prize_crew(d)) - guards - (1 if led else 0))
+	var each := float(left) / maxf(1.0, worth)
 	var due := rng.randf()
+	# (Any order but the ship's own, or the same end of her is always short.)
+	var order := range(plan.posts.size())
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var o: int = order[i]
+		order[i] = order[j]
+		order[j] = o
 	var n := 0
-	for i in plan.posts.size():
-		var post: Dictionary = plan.posts[i]
-		var cells: Array = post.cells.duplicate()
-		for k in range(cells.size() - 1, 0, -1):
-			var j := rng.randi_range(0, k)
-			var tmp: Vector2i = cells[k]
-			cells[k] = cells[j]
-			cells[j] = tmp
-		var guard: bool = post.get("guard", false)
-		var want := guards if guard else float(post.n) * strength
-		var count := int(want)
-		if not guard:
-			# (What is left over goes to the next post, so the number aboard is
-			# the one Hunker gives, give or take one.)
-			due += want
-			count = mini(int(due), cells.size())
-			due -= count
-		for k in mini(count, cells.size()):
-			n += 1
-			var officer: bool = guard or (k == 0 and String(post.room) == "barracks")
-			var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
-			var dt := {"name": nm, "rank": "sergeant" if officer and not green else "private", "role": "", "droid": true, "uid": -1 - n}
+	for turn in 2:
+		for i in order:
+			var post: Dictionary = plan.posts[i]
+			var guard: bool = post.get("guard", false)
+			var taken := out.filter(func(e): return int(e.post) == i).map(func(e): return e.cell)
+			var cells: Array = post.cells.filter(func(c): return not taken.has(c))
+			for k in range(cells.size() - 1, 0, -1):
+				var j := rng.randi_range(0, k)
+				var tmp: Vector2i = cells[k]
+				cells[k] = cells[j]
+				cells[j] = tmp
+			var count := 0
 			if guard:
-				dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
-			elif not officer and n % int({"capital": 7, "super": 5}.get(String(plan.size), 1000)) == 0:
-				DroidKinds.become(dt, "commando")      # (the big ships carry a few, v0.85)
-			out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
+				count = 0 if turn > 0 else int(heavies.call(post))
+			elif turn > 0:
+				count = mini(left, mini(1, cells.size()))      # (whoever is still without a post)
+			else:
+				due += float(post.n) * each
+				count = mini(mini(int(due), left), cells.size())
+				due -= int(due)
+			if not guard:
+				left -= count
+			for k in count:
+				n += 1
+				var officer: bool = guard or (k == 0 and turn == 0 and String(post.room) == "barracks")
+				var nm: String = GARRISON_NAMES[2 if guard else (1 if officer else 0)] % (rng.randi_range(10, 99) if guard else rng.randi_range(100, 999))
+				var dt := {"name": nm, "rank": "sergeant" if officer and not green else "private", "role": "", "droid": true, "uid": -1 - n}
+				if guard:
+					dt.model = "b2"   # Casper's B2 (v0.39) guards the bridge
+				elif not officer and String(plan.habit) != "full" and n % int({"capital": 7, "super": 5}.get(String(plan.size), 1000)) == 0:
+					DroidKinds.become(dt, "commando")      # (the big ships carry a few, v0.85)
+				out.append({"t": dt, "army": -1, "cell": cells[k], "post": i, "guard": guard})
 	DeckDroids.post(plan, d, rng, out)
-	# Nobody in command any more: he got away on an earlier try.
-	if not d.has("leader") or d.get("leader_gone", false):
+	if not led:
 		return out
 	var who: Dictionary = d.get("leader", {})
 	var is_droid: bool = who.get("droid", true)
@@ -3527,6 +3576,11 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 	cols = int(deck.cols)
 	rows = int(deck.rows)
 	grid = deck.grid
+	# (Tiles of something bigger, the operations table or the helm's desk: no
+	# blast clears those.)
+	for c in deck.cover:
+		if String(deck.cover[c]) == "none":
+			_fixed[c] = true
 	_doors = ShipDeck.door_map(deck)
 	doors = []
 	for dd in deck.doors:
@@ -3535,20 +3589,20 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 	# (standing on them or next to them) since Casper's action bar.
 	for id in deck.poi:
 		var at = deck.poi[id]
-		if at is Vector2i and (id in ["console", "helm"] or String(id).begins_with("loot")):
+		if at is Vector2i:
 			props.append({"kind": "poi", "poi": id, "cell": at, "used": false,
-				"name": {"console": "Security console", "helm": "The helm"}.get(id, "Strongbox")})
+				"name": {"console": "Security console", "helm": "The helm", "data": "Ship's computer"}.get(id, "Strongbox")})
 	leader_wait = int(deck.get("wait", 2)) + (1 if deck.get("green", false) or cis.any(func(e): return e.has("holds")) else 0)      # (he counts on that door)
 	for p in rep:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
 	var cells: Array = deck.deploy.duplicate()
 	cells.shuffle()
-	# Nearest the hangar door first: nobody wants to start behind the gunship.
-	var gate := Vector2(deck.rooms[0].door)
+	# Nearest a door of the hangar first: nobody wants to start behind the shuttle.
+	var gate := (Vector2(deck.exits[0]) + Vector2(deck.exits[-1])) / 2.0
 	cells.sort_custom(func(x, y): return Vector2(x).distance_to(gate) < Vector2(y).distance_to(gate))
 	var room := Game.prize_room(String(deck.get("size", "frigate")))
-	var who := muster(rep, maxi(MAX_DEPLOY, int(deck.get("party", MAX_DEPLOY))), room)
+	var who := muster(rep, maxi(MAX_DEPLOY, int(Game.PRIZE_PARTY.get(String(deck.get("size", "frigate")), MAX_DEPLOY))), room)
 	for i in who[0].size():
 		if i >= cells.size():
 			_hold_back(who[0][i])
@@ -3564,7 +3618,7 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 			DeckDroids.settle_in(u, e.holds)
 		if e.get("guard", false):
 			u.guard = true
-			if not deck.get("green", false):
+			if not deck.get("green", false) and not Game.prize_small(prize):
 				u.hp += 2
 				u.max_hp = u.hp
 				u.aim += 5
@@ -3580,7 +3634,7 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 			leader = u
 			leader_state = "wipe"
 		if deck.get("green", false):
-			u.aim -= GREEN_AIM
+			u.aim -= int(GREEN_AIM.get(Game.difficulty, 5))
 		units.append(u)
 
 
@@ -3733,7 +3787,7 @@ func in_sight(u: Dictionary) -> bool:
 		return true
 	if sight != null:
 		return sight.in_sight(u)
-	if deck.is_empty():
+	if deck.is_empty() or int(u.get("shown", -1)) >= round_no:
 		return true
 	for m in alive(Game.REPUBLIC):
 		if Vector2(m.cell).distance_to(Vector2(u.cell)) <= SIGHT and line_of_sight(m.cell, u.cell):
@@ -3872,6 +3926,8 @@ func _leader_escapes() -> float:
 
 
 func _leader_caught(text: String) -> void:
+	if leader_state == "caught":
+		return
 	leader_state = "caught"
 	leader_round = round_no
 	var droid: bool = leader.t.get("droid", false)
@@ -3937,6 +3993,10 @@ func _use_poi(u: Dictionary, id: String) -> float:
 	var drains: bool = id == "drain" or id == "console" and not animate and not aboard.shielded().is_empty()
 	if id == "drain":
 		id = "console"
+	# (Whoever walks onto the computer's mark on his own copies the records.)
+	var asks := "track" if id == "track" or prize.get("records", false) else "records"
+	if id in ["records", "track"]:
+		id = "data"
 	if _poi_done.has(id):
 		return 0.0
 	_poi_done[id] = true
@@ -3958,6 +4018,14 @@ func _use_poi(u: Dictionary, id: String) -> float:
 		_log_msg("[color=#7dff9a]%s locked the escape pods. Override: %d rounds.[/color]%s" % [u.t.name, pods_locked, " A specialist's touch." if tech else ""])
 		if animate:
 			Sfx.play("hack_done")
+	elif id == "data":
+		data_used = asks
+		if asks == "track":
+			for o in alive(Game.CIS):
+				o.shown = maxi(int(o.get("shown", -1)), round_no + TRACK_ROUNDS - 1)
+			_log_msg("[color=#7dff9a]%s opened the ship's computer. All droids visible: %d rounds.[/color]" % [u.t.name, TRACK_ROUNDS])
+		else:
+			_log_msg("[color=#7dff9a]%s copied the ship's records. Credits: +%d. Intel: +%d%%.[/color]" % [u.t.name, Game.PRIZE_RECORDS.credits, Game.PRIZE_RECORDS.intel])
 	elif id == "helm":
 		return _take_helm(u)
 	elif String(id).begins_with("loot"):
@@ -4041,9 +4109,18 @@ func _prize_lines() -> Array:
 		out.append("[color=#6fd0ff]Escape pods: locked, %d rounds[/color]" % pods_locked)
 	elif not console_used and leader_state in ["wipe", "run", "pod", "cornered"]:
 		out.append("[color=#8796ab]Optional: lock pods (security console)[/color]")
+	if data_used == "" and deck.poi.has("data"):
+		out.append("[color=#8796ab]Optional: search the ship's computer[/color]")
 	if not helm_taken:
 		out.append("[color=#8796ab]Optional: shut down droids (helm)[/color]")
 	return out
+
+
+## Your first boarding is yours to fight: the computer doesn't take it over
+## (Casper, Dec 23: "Make the auto resolve feature disabled on first boarding
+## mission").
+func by_hand() -> bool:
+	return not deck.is_empty() and Game.must_board(prize)
 
 
 ## How the boarding ended, for the campaign: was the ship taken, what became
@@ -4061,6 +4138,7 @@ func prize_result() -> Dictionary:
 		if not is_same(u, leader):
 			droids += 1
 	return {"taken": taken, "leader": who, "loot": loot_found if standing else 0, "helm": helm_taken, "console": console_used,
+		"records": data_used == "records" and standing,
 		"withdrew": withdrew, "rounds": round_no, "hurt": int(_bled.hurt), "dead": int(_bled.dead), "left": float(droids) / float(maxi(1, _droids_start))}
 
 

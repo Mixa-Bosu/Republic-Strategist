@@ -468,6 +468,8 @@ func _hit(u: Dictionary, v: Dictionary, dmg: int, blast := true, how := "blast")
 	var got := hurt(v, dmg - soaked, blast)
 	if was and v.hp <= 0 and not u.is_empty() and v.side != u.side:
 		u.kills = int(u.get("kills", 0)) + 1
+		if is_same(v, b.leader):
+			b._leader_caught("%s downed %s" % [u.t.name, v.t.name])      # (a detonator gets him as well as a shot)
 		b.note_kill(u, v, how)
 		if u.side == Game.REPUBLIC:
 			felled(u)

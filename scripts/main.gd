@@ -1423,10 +1423,10 @@ func _start_test_battle(pid: String, rep: Array, cis: Array, sky: String = "") -
 	_drop_in(battle.party_of(rep), String(Game.planets[pid].name), func(): battle.start_test(pid, rep, cis, sky), pid)
 
 
-func _start_prize_test(size: String, rep: Array, organic: bool) -> void:
+func _start_prize_test(ship: String, rep: Array, organic: bool, habit := "", first := false) -> void:
 	room.visible = false
 	Sfx.battle_music(false, "boarding")
-	battle.start_prize_test(size, rep, organic)
+	battle.start_prize_test(ship, rep, organic, 1.0, first, habit, first)
 
 
 func _on_test_finished(winner: String) -> void:

@@ -6,14 +6,12 @@ extends RefCounted
 ##
 ## The kit is made of 8 m modules. At scale 0.85 one module is exactly four
 ## battle tiles: three tiles of floor, then one tile that is wall or a door
-## before the next module. A deck is three modules wide (a row of rooms, the
-## main corridor, another row of rooms) and as long as the ship is big:
-##
-##   HANGAR (3x3 modules) - corridor modules - BRIDGE (3x3 modules)
+## before the next module. Which module is what comes from the ship's own map
+## (DeckPlans, v0.137; until then every ship was one straight corridor).
 ##
 ## plan() only works out the layout (tiles, doors, rooms, where things are);
 ## build() makes the 3D deck from it, with the roof and the top of every wall
-## cut away so the battle camera sees inside.
+## cut away so the battle camera sees inside; DeckLook dresses it.
 
 const KITS := ["res://assets/models/hallway_kit.glb", "res://assets/models/hallway_kit_extras.glb"]
 const S := 0.85          # kit scale: 8 m module -> 6.8 m = 4 tiles
@@ -21,173 +19,200 @@ const TILE := 1.7        # BattleView.CELL
 const SHUTTLE_LONG := 8.3    ## the attack shuttle parked in the hangar, ramp tip to engines (the deck's craft are well under real size)
 const SHUTTLE_Z := Vector2(-12.46, 9.0)   ## and the same in her own space, real size
 const MOD := 4           # tiles per module
-const ROWS := 11
 const CUT := 1.35        # walls are sliced off at this height (metres)
 const FLOOR := 0
 const CRATE := 1
 const WALL := 2
 
-## The main corridor, module by module, from the hangar to the bridge.
-##   hall                plain corridor
-##   door                corridor that ends in a bulkhead door
-##   t:<room>            junction with one side room
-##   x:<room>:<room>     junction with a room on each side
-## Rooms: security (the console that locks the pods), pods (escape pods),
-## barracks (a long room of droids), stores (crates and a strongbox).
-## wait = rounds the leader spends wiping the computers before he runs.
-## party = how many of the detachment fit in the first wave.
-## crew = how full the posts are (a big ship's droids are spread thinner).
-const SIZES := {
-	"frigate": {"spine": ["hall", "x:security:barracks", "door", "t:pods"], "wait": 3, "party": 8, "crew": 1.0},
-	"capital": {"spine": ["hall", "x:security:barracks", "door", "t:stores", "t:pods", "hall"], "wait": 4, "party": 10, "crew": 1.0},
-	"super": {"spine": ["hall", "t:stores", "door", "x:security:barracks", "hall", "door", "x:pods:barracks", "t:stores"], "wait": 6, "party": 12, "crew": 0.9},
-}
+const NORTH := DeckPlans.N
+const SOUTH := DeckPlans.S
+const EAST := DeckPlans.E
+const WEST := DeckPlans.W
+const WAYS := [NORTH, EAST, SOUTH, WEST]
 
 const ROOM_NAMES := {
 	"hangar": "Hangar", "bridge": "Bridge", "security": "Security station", "pods": "Escape pods",
-	"barracks": "Droid racks", "stores": "Stores",
+	"barracks": "Droid racks", "stores": "Stores", "signals": "Signals room", "quarters": "Crew quarters",
+	"ops": "Operations room", "hold": "Cargo hold",
 }
 
 
 # ================================================================ layout
 
-## Works out a deck. Everything is in tiles: grid[x][y], x along the ship
-## (hangar at 0, bridge at the far end), y across it.
-static func plan(size: String, rng: RandomNumberGenerator) -> Dictionary:
-	var spec: Dictionary = SIZES.get(size, SIZES.frigate)
-	var spine: Array = spec.spine
-	var k := spine.size()
-	var cols := MOD * (k + 6) - 1
+## Works out a deck. ship: her class (or a deck size: its first class). habit:
+## DeckPlans.HABITS. The same rng seed gives the same ship. Everything is in
+## tiles: grid[x][y], x along the ship (hangar first, bridge last), y across.
+static func plan(ship: String, rng: RandomNumberGenerator, habit := "book") -> Dictionary:
+	ship = DeckPlans.kind_of(ship)
+	var spec: Dictionary = DeckPlans.SHIPS[ship]
+	var over := rng.randf() < 0.5
+	var map := DeckPlans.rows(ship, over)
+	var cols := MOD * String(map[0]).length() - 1
+	var tall := MOD * map.size() - 1
 	var grid := []
 	for x in cols:
 		var col := []
-		col.resize(ROWS)
+		col.resize(tall)
 		col.fill(WALL)
 		grid.append(col)
 	var d := {
-		"size": size, "cols": cols, "rows": ROWS, "grid": grid, "wait": int(spec.wait), "party": int(spec.party), "crew": float(spec.crew),
-		"pieces": [],      # {name, mi, mj, rot}: kit pieces by module
-		"doors": [],       # {cell, out: Vector2i, open}
+		"ship": ship, "size": String(spec.deck), "habit": habit, "cols": cols, "rows": tall, "grid": grid, "wait": int(spec.wait),
+		"pieces": [],      # {name, mi, mj, rot, holes?, ways?, gate?}: kit pieces by module
+		"doors": [],       # {cell, out: Vector2i, open, bulkhead?, bridge?}
 		"rooms": [],       # {kind, cells, door, name}
-		"posts": [],       # {cells, n, room}: where the garrison stands
+		"posts": [],       # {cells, n, room, guard?}: where the garrison stands
 		"props": [],       # {kind, cell, ...}: things the view puts down
-		"poi": {},         # "console" / "helm" / "loot<n>" -> tile, "pods" -> tiles
+		"poi": {},         # "console" / "helm" / "loot<n>" / "data" -> tile, "pods" -> tiles
 		"deploy": [],      # where the boarding party starts
-		"cover": {},       # tile -> "console" / "rack" (what a CRATE tile looks like; cargo if not listed)
+		"exits": [],       # the hangar's doors
+		"cover": {},       # tile -> what a CRATE tile looks like (cargo if not listed)
+		"lamps": [],       # {at, kind}
 	}
-	# ---- the hangar: the attack shuttle has set you down in it (CineShuttle.land)
-	_carve(grid, 0, 0, 10, 10)
-	d.pieces.append({"name": "Room_Big_Square", "mi": 2, "mj": 1, "rot": 90})
-	d.doors.append({"cell": Vector2i(11, 5), "out": Vector2i(1, 0), "open": false})
-	grid[11][5] = FLOOR
-	var hangar := _cells(0, 0, 10, 10)
-	d.rooms.append({"kind": "hangar", "cells": hangar, "door": Vector2i(11, 5), "name": ROOM_NAMES.hangar})
-	# The attack shuttle stands at the stern, where she set you down, and
-	# nobody can stand under her. (Until v0.130 it was the gunship that was
-	# parked on these squares, which is why the prop is still called "laat":
-	# a fight saved before then knows it by that name.)
-	for x in range(0, 5):
-		for y in range(3, 8):
-			grid[x][y] = WALL
-	d.props.append({"kind": "laat", "cell": Vector2i(2, 5)})
-	for x in range(1, 7):
-		for y in range(0, ROWS):
-			if grid[x][y] == FLOOR and (x >= 5 or y <= 2 or y >= 8):
-				d.deploy.append(Vector2i(x, y))
-	for c in [Vector2i(7, 2), Vector2i(7, 8), Vector2i(8, 4), Vector2i(8, 6), Vector2i(9, 1), Vector2i(9, 9), Vector2i(10, 3), Vector2i(10, 7)]:
-		if rng.randf() < 0.8:
-			grid[c.x][c.y] = CRATE
-	# ---- the main corridor
-	var loot := 0
-	var flip: bool = rng.randf() < 0.5
-	for s in k:
-		var mi := 3 + s
-		var x0 := MOD * mi
-		var parts: PackedStringArray = String(spine[s]).split(":")
-		_carve(grid, x0, 4, x0 + 3, 6)
-		var hall := _cells(x0, 4, x0 + 2, 6)
-		var last: bool = s == k - 1
-		match parts[0]:
-			"hall":
-				d.pieces.append({"name": "Hall_Light" if s % 2 == 0 else "Hall_NoLight", "mi": mi, "mj": 1, "rot": 90})
-			"door":
-				d.pieces.append({"name": "Hall_Door_End", "mi": mi, "mj": 1, "rot": -90})
-				grid[x0 + 3][4] = WALL
-				grid[x0 + 3][6] = WALL
-				d.doors.append({"cell": Vector2i(x0 + 3, 5), "out": Vector2i(1, 0), "open": false, "bulkhead": true})
-			"t", "x":
-				var sides := [-1 if flip else 1]
-				if parts[0] == "x":
-					sides.append(-sides[0])
-					d.pieces.append({"name": "Hall_Junction_X", "mi": mi, "mj": 1, "rot": 0})
-				else:
-					d.pieces.append({"name": "Hall_Junction_T", "mi": mi, "mj": 1, "rot": 180 if sides[0] < 0 else 0})
-				flip = not flip
-				for r in sides.size():
-					var kind := String(parts[1 + r])
-					# A long room reaches over the next module: only if nothing else is there.
-					var next_plain: bool = s + 1 < k and not String(spine[s + 1]).contains(":")
-					var prev_plain: bool = s > 0 and not String(spine[s - 1]).contains(":")
-					var grow := 0
-					if kind == "barracks":
-						grow = 1 if next_plain else (-1 if prev_plain else 0)
-					var room := _room(d, mi, sides[r], kind, grow)
-					if kind == "stores":
-						d.poi["loot%d" % loot] = room.back
-						loot += 1
-		if last:
-			# The bridge's own door closes the end of the corridor.
-			grid[x0 + 3][4] = WALL
-			grid[x0 + 3][6] = WALL
-		# Cover along the corridor walls, never two side by side.
-		if parts[0] in ["hall", "door"]:
-			var cx: int = x0 + rng.randi() % 3
-			grid[cx][4 if rng.randf() < 0.5 else 6] = CRATE
-			if rng.randf() < 0.6:
-				var cx2: int = x0 + (cx - x0 + 1 + rng.randi() % 2) % 3
-				if absi(cx2 - cx) > 0:
-					grid[cx2][6 if grid[cx][4] == CRATE else 4] = CRATE
-		# Who stands in it. The first corridor is the picket line.
-		var n := 2 if s == 0 or parts[0] == "door" else 1
-		d.posts.append({"cells": hall.filter(func(c): return grid[c.x][c.y] == FLOOR), "n": n, "room": "corridor"})
-	# ---- the bridge
-	var bi := 3 + k
-	var bx := MOD * bi
-	var centre := Vector2i(bx + 5, 5)
-	var bridge := []
-	for x in range(bx, bx + 11):
-		for y in ROWS:
-			if Vector2(x - centre.x, y - centre.y).length() <= 5.3:
-				grid[x][y] = FLOOR
-				bridge.append(Vector2i(x, y))
-	d.pieces.append({"name": "Room_Big_Round", "mi": bi, "mj": 1, "rot": -90})
-	d.doors.append({"cell": Vector2i(bx - 1, 5), "out": Vector2i(-1, 0), "open": false, "bridge": true})
-	d.rooms.append({"kind": "bridge", "cells": bridge, "door": Vector2i(bx - 1, 5), "name": ROOM_NAMES.bridge})
-	d.poi["helm"] = Vector2i(bx + 9, 5)
-	d.leader = Vector2i(bx + 8, 5)
-	# Consoles: a ring of stations around the holo-table in the middle.
-	for c in [Vector2i(0, 0), Vector2i(-2, -3), Vector2i(-2, 3), Vector2i(2, -3), Vector2i(2, 3), Vector2i(4, -2), Vector2i(4, 2), Vector2i(-3, -1), Vector2i(-3, 1)]:
-		var t: Vector2i = centre + c
-		grid[t.x][t.y] = CRATE
-		d.cover[t] = "holotable" if c == Vector2i(0, 0) else "console"
-	d.props.append({"kind": "helm", "cell": d.poi.helm, "side": 0})
-	d.posts.append({"cells": bridge.filter(func(c): return grid[c.x][c.y] == FLOOR and c.x >= bx + 5 and c != d.poi.helm and c != d.leader), "n": 2, "room": "bridge", "guard": true})
-	d.posts.append({"cells": bridge.filter(func(c): return grid[c.x][c.y] == FLOOR and c.x < bx + 5), "n": 1, "room": "bridge"})
-	# Nobody is posted right at a door (it would stand open from the start),
-	# and the picket keeps out of sight of the hangar.
+	var at := func(m: Vector2i) -> String:
+		return String(map[m.y])[m.x] if m.y >= 0 and m.y < map.size() and m.x >= 0 and m.x < String(map[0]).length() else "."
+	var first := func(c: String) -> Vector2i:
+		for x in String(map[0]).length():
+			for y in map.size():
+				if at.call(Vector2i(x, y)) == c:
+					return Vector2i(x, y)
+		return Vector2i(-1, -1)
+	var hall := func(m: Vector2i) -> bool: return String(at.call(m)) in "#<>^v"
+	# ---- what every room is on this one
+	var rooms := {}
+	for k in spec.rooms:
+		var r: Array = spec.rooms[k]
+		rooms[k] = {"kind": String(r[0]), "door": DeckPlans.way(r[1], over), "long": DeckPlans.way(r[2], over) if r.size() > 2 else Vector2i.ZERO, "at": first.call(k)}
+	for pair in spec.get("swap", []):
+		if rng.randf() < 0.5:
+			_trade(rooms, pair[0], pair[1])
+	if habit == "runner":
+		_pods_near(rooms, first.call("B") + Vector2i(-1, 1), hall)
+		d.wait = maxi(2, int(d.wait) - 2)
+	# ---- the three big rooms and what opens into them
+	var open := {}             # hall module -> [ways it opens into a big room]
+	for big in ["H", "O", "C", "B"]:
+		var c: Vector2i = first.call(big)
+		if c.x < 0:
+			continue
+		var ways := [EAST] if big == "H" else ([WEST] if big in ["B", "C"] else [WEST, EAST])
+		if big == "H" and spec.get("sealed", false):
+			ways = []
+		for w in ways:
+			var m: Vector2i = c + Vector2i(1, 1) + w * 2
+			open[m] = open.get(m, []) + [-w]
+		for e in (spec.get("open", {}) as Dictionary).get(big, []):
+			var m2 := Vector2i(int(e[0]), map.size() - 1 - int(e[1]) if over else int(e[1]))
+			open[m2] = open.get(m2, []) + [WEST]
+	_hangar(d, first.call("H"), open, spec.get("sealed", false), rng, habit)
+	if first.call("O").x >= 0:
+		_operations(d, first.call("O"))
+	if first.call("C").x >= 0:
+		_hold(d, first.call("C"), open, rng)
+	var x: Vector2i = first.call("X")
+	if x.x >= 0:
+		var far := x
+		while at.call(far + EAST) == "X":
+			far += EAST
+		d.props.append({"kind": "cannon", "from": x, "to": far})
+	# ---- the corridors
+	for mi in String(map[0]).length():
+		for mj in map.size():
+			var m := Vector2i(mi, mj)
+			if not hall.call(m):
+				continue
+			_carve(grid, mi * MOD, mj * MOD, mi * MOD + 2, mj * MOD + 2)
+			var gate := _gate_of(at.call(m), over)
+			var ways: Array = open.get(m, []).duplicate()
+			var into := ways.duplicate()
+			for w in WAYS:
+				if hall.call(m + w):
+					ways.append(w)
+					if w in [EAST, SOUTH] and w != gate and _gate_of(at.call(m + w), over) != -w:
+						for i in 3:
+							var c := m * MOD + (Vector2i(3, i) if w == EAST else Vector2i(i, 3))
+							grid[c.x][c.y] = FLOOR
+			for k in rooms:
+				if rooms[k].at + rooms[k].door == m:
+					ways.append(-(rooms[k].door as Vector2i))
+			# (Into the hold or the hangar by a hole in its wall: the corridor
+			# brings the door along.)
+			if gate == Vector2i.ZERO and into.size() == 1 and ways.size() == 2 and ways[0] == -(ways[1] as Vector2i) and _needs_door(spec, map, m, over):
+				gate = into[0]
+				_door(d, m, gate)
+			elif gate != Vector2i.ZERO:
+				_door(d, m, gate, {"bulkhead": true})
+			_hall(d, m, ways, gate, rng)
+	# ---- the side rooms
+	for k in rooms:
+		_room(d, rooms[k], rng)
+	_bridge(d, first.call("B"))
+	_posts(d, map, hall, open, rooms, habit)
+	_litter(d, rng, habit)
+	if not d.poi.has("loot0"):
+		_boxes(d, rng, 1, 0)      # (no stores on this one: it's in one of the other rooms)
+	if habit == "hoard":
+		_boxes(d, rng, 2, 1)
+	# Nobody is posted right at a door (it would stand open from the start).
 	for post in d.posts:
 		post.cells = post.cells.filter(func(c):
+			if grid[c.x][c.y] != FLOOR:
+				return false
 			for door in d.doors:
 				if maxi(absi(c.x - door.cell.x), absi(c.y - door.cell.y)) <= 1:
 					return false
 			return true)
+	d.posts = d.posts.filter(func(p): return not p.cells.is_empty())
 	return d
+
+
+static func _gate_of(c: String, over: bool) -> Vector2i:
+	return {"<": WEST, ">": EAST, "^": SOUTH if over else NORTH, "v": NORTH if over else SOUTH}.get(c, Vector2i.ZERO)
+
+
+## Does this corridor go into a big room where that room has no door of its own?
+static func _needs_door(spec: Dictionary, map: Array, m: Vector2i, over: bool) -> bool:
+	for big in spec.get("open", {}):
+		for e in spec.open[big]:
+			if m == Vector2i(int(e[0]), map.size() - 1 - int(e[1]) if over else int(e[1])):
+				return true
+	return false
+
+
+static func _trade(rooms: Dictionary, a: String, b: String) -> void:
+	var t: String = rooms[a].kind
+	rooms[a].kind = rooms[b].kind
+	rooms[b].kind = t
+
+
+## The pods change places with whichever small room is fewest corridors from
+## the bridge.
+static func _pods_near(rooms: Dictionary, from: Vector2i, hall: Callable) -> void:
+	var far := {from: 0}
+	var queue := [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		for w in WAYS:
+			if hall.call(c + w) and not far.has(c + w):
+				far[c + w] = int(far[c]) + 1
+				queue.append(c + w)
+	var pods := ""
+	var best := ""
+	for k in rooms:
+		var r: Dictionary = rooms[k]
+		if r.long != Vector2i.ZERO:
+			continue
+		if r.kind == "pods":
+			pods = k
+		if best == "" or int(far.get(r.at + r.door, 99)) < int(far.get(rooms[best].at + rooms[best].door, 99)):
+			best = k
+	if pods != "" and int(far.get(rooms[pods].at + rooms[pods].door, 99)) > int(far.get(rooms[best].at + rooms[best].door, 99)):
+		_trade(rooms, pods, best)
 
 
 static func _carve(grid: Array, x0: int, y0: int, x1: int, y1: int) -> void:
 	for x in range(x0, x1 + 1):
 		for y in range(y0, y1 + 1):
-			if x >= 0 and x < grid.size():
+			if x >= 0 and x < grid.size() and y >= 0 and y < grid[0].size():
 				grid[x][y] = FLOOR
 
 
@@ -199,65 +224,429 @@ static func _cells(x0: int, y0: int, x1: int, y1: int) -> Array:
 	return out
 
 
-## A side room off the junction at module mi. side: -1 = the row above the
-## corridor (y 0-2), +1 = below (y 8-10). grow: a long room reaches one
-## module towards the bridge (+1) or the hangar (-1).
-static func _room(d: Dictionary, mi: int, side: int, kind: String, grow: int) -> Dictionary:
+## The tile between module m and the next one that way: a door goes there.
+static func _between(m: Vector2i, w: Vector2i) -> Vector2i:
+	return m * MOD + Vector2i(1, 1) + w * 2
+
+
+static func _door(d: Dictionary, m: Vector2i, w: Vector2i, more := {}) -> Vector2i:
+	var c := _between(m, w)
+	d.grid[c.x][c.y] = FLOOR
+	var door := {"cell": c, "out": w, "open": false}
+	door.merge(more)
+	d.doors.append(door)
+	return c
+
+
+## How far a kit piece is turned so that what it has towards +z looks this way.
+static func _turn(w: Vector2i) -> int:
+	return {SOUTH: 0, EAST: 90, NORTH: 180, WEST: -90}[w]
+
+
+## The hangar: the attack shuttle has set you down in it (CineShuttle.land).
+static func _hangar(d: Dictionary, at: Vector2i, open: Dictionary, sealed: bool, rng: RandomNumberGenerator, habit: String) -> void:
+	var o := at * MOD
+	_carve(d.grid, o.x, o.y, o.x + 10, o.y + 10)
+	var exits := []
+	for m in open:
+		if m.x == at.x + 3 and (open[m] as Array).has(WEST):
+			exits.append(_between(m, WEST))
+	exits.sort()
+	if sealed:
+		# Her own door is on the stern side, behind the shuttle, and stays shut.
+		d.pieces.append({"name": "Room_Big_Square", "mi": at.x, "mj": at.y + 1, "rot": -90, "holes": exits.map(func(c): return [c, EAST])})
+		d.props.append({"kind": "sealed", "cell": Vector2i(o.x - 1, o.y + 5), "out": WEST})
+	else:
+		d.pieces.append({"name": "Room_Big_Square", "mi": at.x + 2, "mj": at.y + 1, "rot": 90})
+		_door(d, at + Vector2i(2, 1), EAST)
+	d.exits = exits
+	d.rooms.append({"kind": "hangar", "cells": _cells(o.x, o.y, o.x + 10, o.y + 10), "door": exits[0], "name": ROOM_NAMES.hangar})
+	# The attack shuttle stands at the stern, where she set you down, and
+	# nobody can stand under her. (Until v0.130 it was the gunship that was
+	# parked on these squares, which is why the prop is still called "laat".)
+	for x in range(0, 5):
+		for y in range(3, 8):
+			d.grid[o.x + x][o.y + y] = WALL
+	d.props.append({"kind": "laat", "cell": o + Vector2i(2, 5)})
+	# Two of her own fighters in the corners behind.
+	for y in [0, 8]:
+		for x in 3:
+			for k in 3:
+				d.grid[o.x + x][o.y + y + k] = WALL
+		d.props.append({"kind": "craft", "cell": o + Vector2i(1, y + 1), "face": EAST})
+	for x in range(3, 7):
+		for y in 11:
+			if x >= 5 or y <= 2 or y >= 8:
+				d.deploy.append(o + Vector2i(x, y))
+	for c in [Vector2i(7, 2), Vector2i(7, 8), Vector2i(8, 4), Vector2i(8, 6), Vector2i(9, 1), Vector2i(9, 9), Vector2i(10, 3), Vector2i(10, 7)]:
+		var t: Vector2i = o + c
+		if rng.randf() < 0.8 and not exits.any(func(e): return e.y == t.y and t.x >= e.x - 2):
+			d.grid[t.x][t.y] = CRATE
+	for l in [Vector2(1, 2), Vector2(1, 8), Vector2(8, 5)]:
+		d.lamps.append({"at": Vector2(o) + l, "kind": "big"})
+	if habit == "greeters":
+		d.posts.append({"cells": _cells(o.x + 8, o.y, o.x + 10, o.y + 10), "n": 2, "room": "hangar"})
+
+
+## The operations room: a table in the middle with the whole war on it, and
+## stations round the wall.
+static func _operations(d: Dictionary, at: Vector2i) -> void:
+	var o := at * MOD
+	var mid := o + Vector2i(5, 5)
+	var cells := _round(d, mid)
+	d.pieces.append({"name": "Room_Big_Round_TwoDoor", "mi": at.x + 2, "mj": at.y + 1, "rot": 90})
+	_door(d, at + Vector2i(2, 1), EAST)
+	_door(d, at + Vector2i(0, 1), WEST)
+	d.rooms.append({"kind": "ops", "cells": cells, "door": Vector2i(o.x - 1, mid.y), "name": ROOM_NAMES.ops})
+	for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var t: Vector2i = mid + c
+		d.grid[t.x][t.y] = CRATE
+		d.cover[t] = "none"
+	d.props.append({"kind": "optable", "cell": mid})
+	for c in [Vector2i(-3, -2), Vector2i(-3, 2), Vector2i(3, -2), Vector2i(3, 2), Vector2i(-1, -4), Vector2i(1, -4), Vector2i(-1, 4), Vector2i(1, 4)]:
+		var t2: Vector2i = mid + c
+		d.grid[t2.x][t2.y] = CRATE
+		d.cover[t2] = "console"
+	var free := cells.filter(func(c): return d.grid[c.x][c.y] == FLOOR)
+	d.posts.append({"cells": free.filter(func(c): return c.x > mid.x), "n": 2, "room": "ops"})
+	d.posts.append({"cells": free.filter(func(c): return c.x <= mid.x and absi(c.y - mid.y) >= 3), "n": 1, "room": "ops"})
+	for l in [Vector2(-4, 0), Vector2(4, 0)]:
+		d.lamps.append({"at": Vector2(mid) + l, "kind": "big"})
+
+
+## The floor of a round room, three modules across.
+static func _round(d: Dictionary, mid: Vector2i) -> Array:
+	var cells := []
+	for x in range(mid.x - 5, mid.x + 6):
+		for y in range(mid.y - 5, mid.y + 6):
+			if Vector2(x - mid.x, y - mid.y).length() <= 5.3:
+				d.grid[x][y] = FLOOR
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+## The cargo hold: containers in rows, taller than a man, with ways between
+## them. Every ship is loaded a little differently.
+static func _hold(d: Dictionary, at: Vector2i, open: Dictionary, rng: RandomNumberGenerator) -> void:
+	var o := at * MOD
+	_carve(d.grid, o.x, o.y, o.x + 10, o.y + 10)
+	var holes := []
+	for m in open:
+		if m.x == at.x + 3 and (open[m] as Array).has(WEST):
+			holes.append([_between(m, WEST), EAST])
+	d.pieces.append({"name": "Room_Big_Square", "mi": at.x, "mj": at.y + 1, "rot": -90, "holes": holes})
+	_door(d, at + Vector2i(0, 1), WEST)
+	var cells := _cells(o.x, o.y, o.x + 10, o.y + 10)
+	d.rooms.append({"kind": "hold", "cells": cells, "door": Vector2i(o.x - 1, o.y + 5), "name": ROOM_NAMES.hold})
+	# Four stacks of rows; each row is a long container, or two short ones with
+	# a gap to slip through.
+	for row in [1, 4, 6, 9]:
+		var x := 1 + rng.randi() % 2
+		while x <= 8:
+			var long := 3 if rng.randf() < 0.45 and x <= 7 else 2
+			if rng.randf() < 0.82:
+				var box := []
+				for i in long:
+					var t := o + Vector2i(x + i, row)
+					d.grid[t.x][t.y] = WALL
+					box.append(t)
+				d.props.append({"kind": "container", "cells": box})
+			x += long + 1 + (1 if rng.randf() < 0.35 else 0)
+	for c in [Vector2i(3, 2), Vector2i(7, 3), Vector2i(4, 7), Vector2i(8, 8), Vector2i(10, 5), Vector2i(2, 5)]:
+		var t3: Vector2i = o + c + Vector2i(0, rng.randi() % 2)
+		if rng.randf() < 0.75 and d.grid[t3.x][t3.y] == FLOOR:
+			d.grid[t3.x][t3.y] = CRATE
+	var free := cells.filter(func(c): return d.grid[c.x][c.y] == FLOOR)
+	d.posts.append({"cells": free.filter(func(c): return c.x >= o.x + 5 and c.y < o.y + 5), "n": 2, "room": "hold"})
+	d.posts.append({"cells": free.filter(func(c): return c.x >= o.x + 5 and c.y > o.y + 5), "n": 2, "room": "hold"})
+	for l in [Vector2(2, 3), Vector2(8, 3), Vector2(2, 8), Vector2(8, 8)]:
+		d.lamps.append({"at": Vector2(o) + l, "kind": "big"})
+
+
+## The bridge: a ring of stations round the holo-table, the helm at the far end.
+static func _bridge(d: Dictionary, at: Vector2i) -> void:
+	var o := at * MOD
+	var mid := o + Vector2i(5, 5)
+	var cells := _round(d, mid)
+	d.pieces.append({"name": "Room_Big_Round", "mi": at.x, "mj": at.y + 1, "rot": -90})
+	var door := _door(d, at + Vector2i(0, 1), WEST, {"bridge": true})
+	d.rooms.append({"kind": "bridge", "cells": cells, "door": door, "name": ROOM_NAMES.bridge})
+	d.poi["helm"] = o + Vector2i(9, 5)
+	d.leader = o + Vector2i(8, 5)
+	for c in [Vector2i(0, 0), Vector2i(-2, -3), Vector2i(-2, 3), Vector2i(2, -3), Vector2i(2, 3), Vector2i(4, -2), Vector2i(4, 2), Vector2i(-3, -1), Vector2i(-3, 1)]:
+		var t: Vector2i = mid + c
+		d.grid[t.x][t.y] = CRATE
+		d.cover[t] = "holotable" if c == Vector2i(0, 0) else "console"
+	# (The helm's own desk stands behind the man at it.)
+	d.grid[mid.x + 5][mid.y] = CRATE
+	d.cover[mid + Vector2i(5, 0)] = "none"
+	d.props.append({"kind": "helm", "cell": d.poi.helm, "face": WEST})
+	for l in [Vector2(-3, -3), Vector2(-3, 3)]:
+		d.lamps.append({"at": Vector2(mid) + l, "kind": "big"})
+	d.lamps.append({"at": Vector2(mid) + Vector2(4, 0), "kind": "bridge"})
+
+
+## One module of corridor: the piece that opens the ways it has to.
+static func _hall(d: Dictionary, m: Vector2i, ways: Array, gate: Vector2i, rng: RandomNumberGenerator) -> void:
+	var name := ""
+	var rot := 0
+	var lit: bool = (m.x + m.y) % 2 == 0
+	if gate != Vector2i.ZERO:
+		name = "Hall_Door_End"                         # (its door is on -z)
+		rot = _turn(-gate)
+	else:
+		match ways.size():
+			4:
+				name = "Hall_Junction_X"
+			3:
+				name = "Hall_Junction_T"               # shut on -z
+				for w in WAYS:
+					if not ways.has(w):
+						rot = _turn(-w)
+			2:
+				if ways[0] == -(ways[1] as Vector2i):
+					name = "Hall_Light" if lit else "Hall_NoLight"
+					rot = 90 if (ways[0] as Vector2i).y == 0 else 0
+				else:
+					name = "Hall_Light_90Turn" if lit else "Hall_NoLight__90Turn"      # opens -x and +z
+					for w in WAYS:
+						if ways.has(w) and ways.has(_right(w)):
+							rot = _turn(w)
+			_:
+				name = "Hall_End"                      # opens +z
+				rot = _turn(ways[0]) if not ways.is_empty() else 0
+	d.pieces.append({"name": name, "mi": m.x, "mj": m.y, "rot": rot, "ways": ways, "gate": gate})
+	if lit or ways.size() != 2:
+		d.lamps.append({"at": Vector2(m * MOD) + Vector2(1, 1), "kind": "hall", "n": m.x + m.y})
+
+
+## The way on a man's right as he looks along w.
+static func _right(w: Vector2i) -> Vector2i:
+	return Vector2i(-w.y, w.x)
+
+
+## A side room: its door towards the corridor, one module of it, or two with a
+## long one.
+static func _room(d: Dictionary, r: Dictionary, rng: RandomNumberGenerator) -> void:
 	var grid: Array = d.grid
-	var x0 := MOD * mi
-	var y0 := 0 if side < 0 else 8
-	var xa := x0
-	var xb := x0 + 2
-	var piece := "Room_Small"
-	if grow != 0:
-		# Room_Long_R reaches along the piece's own +x, _L along -x.
-		var right: bool = (grow > 0) == (side < 0)
-		piece = "Room_Long_R" if right else "Room_Long_L"
-		if grow > 0:
-			xb = x0 + 6
+	var m: Vector2i = r.at
+	var out: Vector2i = r.door
+	var long: Vector2i = r.long
+	var o := m * MOD
+	var a := o
+	var b := o + Vector2i(2, 2)
+	var name := "Room_Small"
+	if long != Vector2i.ZERO:
+		if long.x + long.y > 0:
+			b += long * MOD
 		else:
-			xa = x0 - 4
-	_carve(grid, xa, y0, xb, y0 + 2)
-	var door := Vector2i(x0 + 1, 3 if side < 0 else 7)
-	grid[door.x][door.y] = FLOOR
-	d.pieces.append({"name": piece, "mi": mi, "mj": 0 if side < 0 else 2, "rot": 0 if side < 0 else 180})
-	d.doors.append({"cell": door, "out": Vector2i(0, 1 if side < 0 else -1), "open": false})
-	var back_y := y0 if side < 0 else y0 + 2
-	var room := {"kind": kind, "cells": _cells(xa, y0, xb, y0 + 2), "door": door, "name": ROOM_NAMES.get(kind, kind),
-		"back": Vector2i(x0 + 1, back_y), "side": side}
-	d.rooms.append(room)
-	var free: Array = room.cells.duplicate()
+			a += long * MOD
+		# (Room_Long_R goes on to the right of its door as you look at it from
+		# inside the piece: +x with the door on +z.)
+		name = "Room_Long_R" if long == -_right(out) else "Room_Long_L"
+	_carve(grid, a.x, a.y, b.x, b.y)
+	d.pieces.append({"name": name, "mi": m.x, "mj": m.y, "rot": _turn(out)})
+	var door := _door(d, m, out)
+	var mid := o + Vector2i(1, 1)
+	var back := mid - out                              # the middle of the wall across from the door
+	var cells := _cells(a.x, a.y, b.x, b.y)
+	var kind := String(r.kind)
+	d.rooms.append({"kind": kind, "cells": cells, "door": door, "name": ROOM_NAMES.get(kind, kind)})
+	var free: Array = cells.duplicate()
+	var along := _right(out)
 	match kind:
 		"security":
-			d.poi["console"] = room.back
-			d.props.append({"kind": "console", "cell": room.back, "side": side})
-			free.erase(room.back)
+			d.poi["console"] = back
+			d.props.append({"kind": "console", "cell": back, "face": out})
+			free.erase(back)
+			d.posts.append({"cells": free, "n": 1, "room": kind})
+		"signals":
+			# Her transmitters: a terminal between two banks of machines.
+			d.poi["data"] = back
+			d.props.append({"kind": "data", "cell": back, "face": out})
+			free.erase(back)
+			for k in [-1, 1]:
+				_stand(d, back + along * k, "server", free, out)
 			d.posts.append({"cells": free, "n": 1, "room": kind})
 		"pods":
 			var pods := []
-			for x in range(x0, x0 + 3):
-				pods.append(Vector2i(x, back_y))
-				free.erase(Vector2i(x, back_y))
+			for k in [-1, 0, 1]:
+				pods.append(back + along * k)
+				free.erase(back + along * k)
 			d.poi["pods"] = pods
 			d.pod_door = door
-			d.props.append({"kind": "pods", "cells": pods, "side": side})
-			d.posts.append({"cells": free, "n": 1, "room": kind})
-		"barracks":
-			# Racks down the back wall are cover; the droids stand in front.
-			for x in range(xa + 1, xb, 2):
-				if x != x0 + 1:
-					grid[x][back_y] = CRATE
-					d.cover[Vector2i(x, back_y)] = "rack"
-					free.erase(Vector2i(x, back_y))
-			d.posts.append({"cells": free, "n": 3 if grow != 0 else 2, "room": kind})
+			d.props.append({"kind": "pods", "cells": pods, "face": out})
+			d.posts.append({"cells": free, "n": 2 if d.habit == "runner" else 1, "room": kind})
+		"barracks", "quarters":
+			# Racks (or bunks) down the wall across from the door; whoever is in
+			# there stands in front of them.
+			for c in cells:
+				if (c - back) * out == Vector2i.ZERO and absi((c - back).x + (c - back).y) % 2 == 1:
+					_stand(d, c, "rack" if kind == "barracks" else "bunk", free, out)
+			d.posts.append({"cells": free, "n": 3 if long != Vector2i.ZERO else 2, "room": "barracks"})
 		"stores":
-			for c in [Vector2i(x0, back_y), Vector2i(x0 + 2, back_y)]:
-				grid[c.x][c.y] = CRATE
-				free.erase(c)
-			free.erase(room.back)
-			d.props.append({"kind": "loot", "cell": room.back, "side": side})
+			for k in [-1, 1]:
+				_stand(d, back + along * k, "", free, out)
+			_box(d, back, out)
+			free.erase(back)
 			d.posts.append({"cells": free, "n": 1, "room": kind})
-	return room
+	d.lamps.append({"at": Vector2(o) + Vector2(1, 1) + Vector2(long) * 2.0, "kind": "room", "room": kind})
+
+
+static func _stand(d: Dictionary, c: Vector2i, what: String, free: Array, face := Vector2i.ZERO) -> void:
+	d.grid[c.x][c.y] = CRATE
+	if what != "":
+		d.cover[c] = what
+		d.get_or_add("faces", {})[c] = face
+	free.erase(c)
+
+
+## A strongbox against the wall on this tile.
+static func _box(d: Dictionary, c: Vector2i, face: Vector2i) -> void:
+	var n := 0
+	while d.poi.has("loot%d" % n):
+		n += 1
+	d.poi["loot%d" % n] = c
+	d.props.append({"kind": "loot", "poi": "loot%d" % n, "cell": c, "face": face})
+
+
+## Who stands in the corridors and on the bridge. The first corridor is the
+## picket line, a bulkhead has its own guard, and so has every crossing.
+static func _posts(d: Dictionary, map: Array, hall: Callable, open: Dictionary, rooms: Dictionary, habit: String) -> void:
+	for p in d.pieces.duplicate():
+		if not p.has("ways"):
+			continue
+		var m := Vector2i(p.mi, p.mj)
+		var into: Array = open.get(m, [])
+		var first: bool = m.x == 3 and into.has(WEST)
+		var n := 0
+		if first:
+			n = 0 if habit == "greeters" else (2 if d.exits.size() == 1 else 1)
+		elif p.gate != Vector2i.ZERO:
+			n = 2
+		elif (p.ways as Array).size() >= 3:
+			n = 1
+		if n > 0:
+			var o := m * MOD
+			d.posts.append({"cells": _cells(o.x, o.y, o.x + 2, o.y + 2), "n": n, "room": "corridor", "first": first})
+	var b := {}
+	for r in d.rooms:
+		if r.kind == "bridge":
+			b = r
+	var bx: int = b.door.x + 1
+	d.posts.append({"cells": b.cells.filter(func(c): return c.x >= bx + 5 and c != d.poi.helm and c != d.leader), "n": 3 if habit == "bridge" else 2, "room": "bridge", "guard": true})
+	d.posts.append({"cells": b.cells.filter(func(c): return c.x < bx + 5), "n": 1, "room": "bridge"})
+
+
+## Cargo along the corridors: something to get behind every few steps, and
+## never a wall across. "walls": they have been piled up on purpose.
+static func _litter(d: Dictionary, rng: RandomNumberGenerator, habit: String) -> void:
+	var grid: Array = d.grid
+	var piled := habit == "walls"
+	for p in d.pieces:
+		if not p.has("ways"):
+			continue
+		var o := Vector2i(p.mi, p.mj) * MOD
+		var ways: Array = p.ways
+		var spots := []
+		if ways.size() == 2 and ways[0] == -(ways[1] as Vector2i):
+			var along: Vector2i = EAST if (ways[0] as Vector2i).y == 0 else SOUTH
+			var side := _right(along)
+			var i := rng.randi() % 3
+			var k := 1 if rng.randf() < 0.5 else -1
+			var mid := o + Vector2i(1, 1)
+			spots.append(mid + along * (i - 1) + side * k)
+			if rng.randf() < 0.6:
+				spots.append(mid + along * ((i + 1 + rng.randi() % 2) % 3 - 1) - side * k)
+			if piled:
+				# Two out of three tiles across, and a gap to go through.
+				spots = [mid + along * (i - 1) + side * k, mid + along * (i - 1), mid + along * ((i + 1 + rng.randi() % 2) % 3 - 1) - side * k]
+		elif rng.randf() < (0.9 if piled else 0.4):
+			spots.append(o + Vector2i(0 if rng.randf() < 0.5 else 2, 0 if rng.randf() < 0.5 else 2))
+		for c in spots:
+			if _crate(d, c) and piled and ways.size() == 2:
+				d.cover[c] = "barrier"
+				d.get_or_add("faces", {})[c] = ways[0]
+
+
+## A crate there, if nobody's way is shut by it: not in front of a door, and
+## every tile that could be walked to still can be.
+static func _crate(d: Dictionary, c: Vector2i) -> bool:
+	if d.grid[c.x][c.y] != FLOOR:
+		return false
+	for door in d.doors:
+		if absi(c.x - door.cell.x) + absi(c.y - door.cell.y) <= 1:
+			return false
+	for id in d.poi:
+		if d.poi[id] is Vector2i and d.poi[id] == c or d.poi[id] is Array and (d.poi[id] as Array).has(c):
+			return false
+	var was: int = (depths(d) as Dictionary).size()
+	d.grid[c.x][c.y] = CRATE
+	if depths(d).size() < was - 1:
+		d.grid[c.x][c.y] = FLOOR
+		return false
+	return true
+
+
+## Strongboxes in rooms that have a wall free, each with so many more droids to
+## watch it ("hoard": two of them, one each).
+static func _boxes(d: Dictionary, rng: RandomNumberGenerator, many: int, men: int) -> void:
+	var at := []
+	for r in d.rooms:
+		if not r.kind in ["security", "signals", "barracks", "quarters", "pods"]:
+			continue
+		# Any free tile along a wall, away from the door.
+		for c in r.cells:
+			if d.grid[c.x][c.y] != FLOOR or absi(c.x - r.door.x) + absi(c.y - r.door.y) <= 2:
+				continue
+			if d.poi.values().any(func(v): return v is Vector2i and v == c or v is Array and (v as Array).has(c)):
+				continue
+			for w in WAYS:
+				var n: Vector2i = c + w
+				if n.x < 0 or n.y < 0 or n.x >= d.cols or n.y >= d.rows or d.grid[n.x][n.y] == WALL:
+					at.append([r, c, -w])
+					break
+	var done := []
+	while done.size() < many and not at.is_empty():
+		var pick: Array = at.pop_at(rng.randi() % at.size())
+		if done.has(pick[0].door):
+			continue
+		done.append(pick[0].door)
+		_box(d, pick[1], pick[2])
+		for p in d.posts:
+			if p.cells.has(pick[1]):
+				p.cells.erase(pick[1])
+				p.n += men
+
+
+## How far every tile is from the hangar's doors, by the corridors.
+static func depths(d: Dictionary) -> Dictionary:
+	var far := {}
+	var queue := []
+	for e in d.exits:
+		far[e] = 0
+		queue.append(e)
+	var head := 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		for w in WAYS:
+			var n: Vector2i = c + w
+			if n.x < 0 or n.y < 0 or n.x >= int(d.cols) or n.y >= int(d.rows) or far.has(n) or d.grid[n.x][n.y] != FLOOR:
+				continue
+			far[n] = int(far[c]) + 1
+			queue.append(n)
+	return far
+
+
+## The last bulkhead before the bridge: everybody has to come through it.
+static func last_gate(d: Dictionary) -> Dictionary:
+	var far := depths(d)
+	var best := {}
+	for x in d.doors:
+		if x.get("bulkhead", false) and (best.is_empty() or int(far.get(x.cell, 0)) > int(far.get(best.cell, 0))):
+			best = x
+	return best
 
 
 ## Tile -> index into d.doors.
@@ -288,8 +677,14 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float glow = 0.0;
 uniform float cut = 1.35;
 uniform vec3 cap : source_color = vec3(0.025, 0.03, 0.04);
+uniform float curb = 0.24;
 varying float wy;
 void vertex() {
+	// (The gratings along the walls stand a hand high in the kit: whoever is on
+	// one sank into it to his ankles. They lie flush with the deck here.)
+	if ((MODEL_MATRIX * vec4(VERTEX, 1.0)).y < curb) {
+		VERTEX.y *= 0.05;
+	}
 	wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
@@ -362,12 +757,18 @@ static func _cut_mat(m: Material, tint: Color) -> ShaderMaterial:
 
 
 ## One kit piece, scaled to the battle grid, with the cut-away material.
-static func piece(pname: String, tint: Color) -> MeshInstance3D:
+## holes: boxes (in the piece's own space) that are cut out of it.
+static func piece(pname: String, tint: Color, holes: Array = []) -> MeshInstance3D:
 	_load_kit()
 	var n := MeshInstance3D.new()
 	var mesh: Mesh = _meshes.get(pname)
 	if mesh == null:
 		return n
+	if not holes.is_empty():
+		var key := pname + str(holes)
+		if not _meshes.has(key):
+			_meshes[key] = _pierced(mesh, holes)
+		mesh = _meshes[key]
 	n.mesh = mesh
 	for i in mesh.get_surface_count():
 		n.set_surface_override_material(i, _cut_mat(mesh.surface_get_material(i), tint))
@@ -375,340 +776,123 @@ static func piece(pname: String, tint: Color) -> MeshInstance3D:
 	return n
 
 
+## The same mesh with boxes cut out of it (a doorway where the kit has none).
+## Every triangle is cut along the sides of the box and what lies inside goes.
+static func _pierced(mesh: Mesh, holes: Array) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in range(0, idx.size(), 3):
+			var polys := [[]]
+			for k in 3:
+				var v := idx[i + k]
+				polys[0].append([vs[v], ns[v], uv[v] if v < uv.size() else Vector2.ZERO])
+			for box in holes:
+				var kept := []
+				for poly in polys:
+					kept.append_array(_outside(poly, box))
+				polys = kept
+			for poly in polys:
+				for k in range(1, poly.size() - 1):
+					for c in [poly[0], poly[k], poly[k + 1]]:
+						st.set_normal(c[1])
+						st.set_uv(c[2])
+						st.add_vertex(c[0])
+		st.index()
+		out = st.commit(out)
+		out.surface_set_material(s, mesh.surface_get_material(s))
+	return out
+
+
+## The parts of a flat shape that are not in the box.
+static func _outside(poly: Array, box: AABB) -> Array:
+	var room := AABB(poly[0][0], Vector3.ZERO)
+	for c in poly:
+		room = room.expand(c[0])
+	if not room.grow(0.0001).intersects(box):
+		return [poly]
+	var out := []
+	var rest := poly
+	for axis in 3:
+		for side in 2:
+			var edge: float = box.position[axis] if side == 0 else box.end[axis]
+			var parts := _split(rest, axis, edge, side == 0)
+			if parts[0].size() >= 3:
+				out.append(parts[0])
+			rest = parts[1]
+			if rest.size() < 3:
+				return out
+	return out
+
+
+## A flat shape cut in two at one coordinate: [beyond the edge, on the box's side].
+static func _split(poly: Array, axis: int, edge: float, low: bool) -> Array:
+	var far := []
+	var near := []
+	for i in poly.size():
+		var a: Array = poly[i]
+		var b: Array = poly[(i + 1) % poly.size()]
+		var da: float = (edge - a[0][axis]) if low else (a[0][axis] - edge)
+		var db: float = (edge - b[0][axis]) if low else (b[0][axis] - edge)
+		(far if da > 0.0 else near).append(a)
+		if (da > 0.0) != (db > 0.0):
+			var t := da / (da - db)
+			var c := [a[0].lerp(b[0], t), a[1].lerp(b[1], t), a[2].lerp(b[2], t)]
+			far.append(c)
+			near.append(c)
+	return [far, near]
+
+
 ## Where a tile is in the deck's own space (the same as BattleView.cell_pos).
 static func tile_pos(d: Dictionary, c: Vector2) -> Vector3:
 	return Vector3((c.x - (int(d.cols) - 1) / 2.0) * TILE, 0.0, (c.y - (int(d.rows) - 1) / 2.0) * TILE)
 
 
+## A doorway through a piece's outer wall at this tile, as a box in the piece's
+## own space.
+static func _hole(p: Dictionary, cell: Vector2i, w: Vector2i) -> AABB:
+	var from := Vector2(cell) - Vector2(MOD * int(p.mi) + 1, MOD * int(p.mj) + 1)
+	var side := Vector2(absi(w.y), absi(w.x)) * 0.88
+	var deep := Vector2(absi(w.x), absi(w.y)) * 0.62
+	var a := (from - side - deep) * TILE / S
+	var b := (from + side + deep) * TILE / S
+	var turn := Basis(Vector3.UP, -deg_to_rad(float(p.rot)))
+	var u := turn * Vector3(a.x, 0.06, a.y)
+	var v := turn * Vector3(b.x, 9.0, b.y)
+	return AABB(u, Vector3.ZERO).expand(v)
+
+
 ## Builds the deck under 'parent'. Returns what the view needs to animate:
-## {"doors": [ {top, bottom} per door ], "marks": {poi id -> Node3D}}.
-static func build(d: Dictionary, parent: Node3D, tint := Color(0.62, 0.68, 0.8)) -> Dictionary:
-	var out := {"doors": [], "marks": {}}
+## {"doors": [ {top, bottom} per door ]} (the marks are DeckLook.dress's).
+static func build(d: Dictionary, parent: Node3D) -> Dictionary:
+	var out := {"doors": []}
+	var tint := DeckLook.tint(d)
 	for p in d.pieces:
-		var n := piece(String(p.name), tint)
+		var n := piece(String(p.name), tint, (p.get("holes", []) as Array).map(func(h): return _hole(p, h[0], h[1])))
 		n.position = tile_pos(d, Vector2(MOD * int(p.mi) + 1, MOD * int(p.mj) + 1))
 		n.rotation_degrees.y = float(p.rot)
 		parent.add_child(n)
 	# Doors: two leaves that part, the kit's own.
 	for door in d.doors:
-		var holder := Node3D.new()
-		var out_dir := Vector2(door.out)
-		holder.position = tile_pos(d, Vector2(door.cell) + out_dir * 0.25)
-		holder.rotation.y = atan2(out_dir.x, out_dir.y)
-		parent.add_child(holder)
-		var top := piece("Door_Small_Top", tint)
-		var bottom := piece("Door_Small_Bottom", tint)
-		holder.add_child(top)
-		holder.add_child(bottom)
-		out.doors.append({"top": top, "bottom": bottom, "open": false})
+		var leaves := _leaves(d, parent, door.cell, door.out, tint)
+		out.doors.append({"top": leaves[0], "bottom": leaves[1], "open": false})
 	return out
 
 
-# ================================================================ dressing
-
-## Dark, cold and lit by its own lamps: a Separatist ship with the power low.
-static func environment() -> Environment:
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("020305")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("7f8fb4")
-	e.ambient_light_energy = 0.42
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.glow_enabled = true
-	e.glow_intensity = 0.9
-	return e
-
-
-static func _box(size: Vector3, col: Color, metal := 0.4, rough := 0.6) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.metallic = metal
-	mat.roughness = rough
-	m.material_override = mat
-	return m
-
-
-static func _lit(size: Vector3, col: Color, energy := 2.0) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = size
-	m.mesh = b
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = energy
-	m.material_override = mat
-	return m
-
-
-## What stands on a cover tile: cargo by default, a bridge console, a rack
-## of folded droids, or the holo-table.
-static func make_cover(kind: String, rng: RandomNumberGenerator) -> Node3D:
-	var root := Node3D.new()
-	# Cargo is the sci-fi kit's crates and barrels from v0.34 (Quaternius).
-	if kind == "":
-		var pick: String = ["Prop_Crate3", "Prop_Crate4", "Prop_Barrel_Large", "Prop_Crate3"][rng.randi() % 4]
-		var n := EnvProps.kit(pick)
-		if n != null and pick == "Prop_Barrel_Large":
-			for j in 3:
-				var bar := EnvProps.kit(pick) if j > 0 else n
-				EnvProps.fit_height(bar, 1.05)
-				bar.position = Vector3(cos(j * TAU / 3.0), 0, sin(j * TAU / 3.0)) * 0.32
-				root.add_child(bar)
-			root.rotation.y = rng.randf() * TAU
-			return root
-		if n != null:
-			EnvProps.fit_height(n, rng.randf_range(0.95, 1.1))
-			n.rotation.y = (rng.randi() % 4) * PI / 2 + rng.randf_range(-0.15, 0.15)
-			return n
-	match kind:
-		"console":
-			var base := _box(Vector3(1.25, 0.85, 0.8), Color("2b303b"), 0.6, 0.45)
-			base.position.y = 0.425
-			root.add_child(base)
-			var screen := _lit(Vector3(1.05, 0.04, 0.55), Color("3fa9ff") if rng.randf() < 0.7 else Color("ff8a3a"), 0.9)
-			screen.position = Vector3(0, 0.87, 0)
-			screen.rotation_degrees.x = 8
-			root.add_child(screen)
-			root.rotation.y = rng.randi_range(0, 3) * PI / 2
-		"rack":
-			var frame := _box(Vector3(1.3, 1.25, 0.5), Color("3a3f4a"), 0.7, 0.4)
-			frame.position.y = 0.625
-			root.add_child(frame)
-			for i in 3:
-				var slot := _box(Vector3(0.28, 0.95, 0.12), Color("b9a57a"), 0.2, 0.7)
-				slot.position = Vector3(-0.4 + i * 0.4, 0.62, 0.28)
-				root.add_child(slot)
-			var strip := _lit(Vector3(1.3, 0.05, 0.05), Color("ff4a3a"), 2.2)
-			strip.position = Vector3(0, 1.26, 0.25)
-			root.add_child(strip)
-		"holotable":
-			var foot := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.75
-			cyl.bottom_radius = 0.6
-			cyl.height = 0.8
-			foot.mesh = cyl
-			var fm := StandardMaterial3D.new()
-			fm.albedo_color = Color("262b35")
-			fm.metallic = 0.7
-			fm.roughness = 0.4
-			foot.material_override = fm
-			foot.position.y = 0.4
-			root.add_child(foot)
-			var disc := MeshInstance3D.new()
-			var dm := CylinderMesh.new()
-			dm.top_radius = 0.66
-			dm.bottom_radius = 0.66
-			dm.height = 0.03
-			disc.mesh = dm
-			var gm := StandardMaterial3D.new()
-			gm.albedo_color = Color("3fa9ff")
-			gm.emission_enabled = true
-			gm.emission = Color("3fa9ff")
-			gm.emission_energy_multiplier = 2.5
-			disc.material_override = gm
-			disc.position.y = 0.82
-			root.add_child(disc)
-			var holo := MeshInstance3D.new()
-			var pm := PrismMesh.new()
-			pm.size = Vector3(0.5, 0.9, 0.16)
-			holo.mesh = pm
-			var hm := StandardMaterial3D.new()
-			hm.albedo_color = Color(0.3, 0.75, 1.0, 0.35)
-			hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			hm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			holo.material_override = hm
-			holo.rotation_degrees = Vector3(90, 0, 90)
-			holo.position.y = 1.25
-			root.add_child(holo)
-			var lamp := OmniLight3D.new()
-			lamp.light_color = Color("5fb8ff")
-			lamp.omni_range = 6.0
-			lamp.light_energy = 1.2
-			lamp.position.y = 1.6
-			root.add_child(lamp)
-		_:
-			var cols := [Color("4a4f3c"), Color("3d4654"), Color("5a4634"), Color("44484f")]
-			var w := rng.randf_range(1.05, 1.3)
-			var h := rng.randf_range(0.8, 1.05)
-			var crate := _box(Vector3(w, h, w), cols[rng.randi() % cols.size()], 0.3, 0.7)
-			crate.position.y = h / 2.0
-			root.add_child(crate)
-			var band := _lit(Vector3(w + 0.02, 0.06, w + 0.02), Color("ffb347"), 0.9)
-			band.position.y = h * 0.72
-			root.add_child(band)
-			if rng.randf() < 0.35:
-				var top := _box(Vector3(w * 0.6, h * 0.55, w * 0.6), cols[rng.randi() % cols.size()], 0.3, 0.7)
-				top.position.y = h + h * 0.275
-				top.rotation.y = rng.randf() * 0.6
-				root.add_child(top)
-			root.rotation.y = rng.randf_range(-0.2, 0.2)
-	return root
-
-
-## A ring on the floor with a name floating over it: stand here.
-static func _mark(text: String, col: Color) -> Node3D:
-	var root := Node3D.new()
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.56
-	tor.outer_radius = 0.7
-	ring.mesh = tor
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 2.2
-	ring.material_override = mat
-	ring.position.y = 0.06
-	ring.name = "Ring"
-	root.add_child(ring)
-	var l := Label3D.new()
-	l.text = text
-	l.font = UITheme.font(400)
-	l.font_size = 40
-	l.pixel_size = 0.011
-	l.outline_size = 12
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.modulate = col
-	l.position.y = 2.7
-	l.name = "Label"
-	root.add_child(l)
-	return root
-
-
-## Our attack shuttle where she set them down, at the size the deck's craft
-## are, her ramp down towards the room (Casper, Dec 23: "lets make it so it
-## stays here so the guys arent stranded. And replace the LAAT model in the
-## mission with the shuttle"). Until v0.130 the gunship was parked here.
-static func parked_shuttle() -> Node3D:
+static func _leaves(d: Dictionary, parent: Node3D, cell: Vector2i, way: Vector2i, tint: Color) -> Array:
 	var holder := Node3D.new()
-	holder.name = "ParkedShuttle"
-	var ship := AttackShuttle.create()
-	AttackShuttle.wings(ship, 1.0)
-	AttackShuttle.hatch(ship, 1.0)
-	AttackShuttle.legs(ship, 1.0)
-	var k := SHUTTLE_LONG / (SHUTTLE_Z.y - SHUTTLE_Z.x)
-	ship.scale = Vector3.ONE * k
-	# (her nose is -z: turned to the room, and her middle over the middle of
-	# her squares)
-	ship.rotation.y = -PI / 2.0
-	ship.position = Vector3(-(SHUTTLE_Z.x + SHUTTLE_Z.y) / 2.0 * k, 0.0, 0.0)
-	holder.add_child(ship)
-	return holder
-
-
-## Lamps, what is parked in the hangar, consoles, the escape pods and the
-## marks you can stand on. `laat`: what stands on the "laat" prop's squares,
-## on the deck and turned as it should be (parked_shuttle()). Returns
-## {"marks": {poi id -> Node3D}, "pods": [hatch lamps]}.
-static func dress(d: Dictionary, parent: Node3D, laat: Node3D) -> Dictionary:
-	var out := {"marks": {}, "pods": []}
-	# Lamps: one per corridor module, a few in the big rooms, one per side room.
-	var lamps := []
-	for p in d.pieces:
-		var at := Vector2(MOD * int(p.mi) + 1, MOD * int(p.mj) + 1)
-		var pname := String(p.name)
-		if pname.begins_with("Room_Big"):
-			var deep := Vector2(-4, 0) if int(p.rot) > 0 else Vector2(4, 0)
-			lamps.append([at + deep + Vector2(0, -3), Color("b8c8ff"), 12.0, 1.3])
-			lamps.append([at + deep + Vector2(0, 3), Color("b8c8ff"), 12.0, 1.3])
-			lamps.append([at + deep * 1.9, Color("ff7a5a") if int(p.rot) < 0 else Color("b8c8ff"), 11.0, 1.2])
-		elif pname.begins_with("Room"):
-			lamps.append([at, Color("ffc48a"), 8.0, 1.1])
-		else:
-			lamps.append([at, Color("ff5a44") if int(p.mi) % 2 == 0 else Color("c8d4ff"), 9.0, 1.15])
-	for e in lamps:
-		var lamp := OmniLight3D.new()
-		lamp.light_color = e[1]
-		lamp.omni_range = float(e[2])
-		lamp.light_energy = float(e[3])
-		lamp.position = tile_pos(d, e[0]) + Vector3(0, 3.4, 0)
-		parent.add_child(lamp)
-	for pr in d.props:
-		match String(pr.kind):
-			"laat":
-				if laat != null:
-					laat.position = tile_pos(d, Vector2(pr.cell))
-					parent.add_child(laat)
-			"console":
-				var m := _mark("SECURITY CONSOLE", Color("5fd0ff"))
-				m.position = tile_pos(d, Vector2(pr.cell))
-				parent.add_child(m)
-				out.marks["console"] = m
-				_wall_panel(d, parent, pr.cell, int(pr.side), Color("5fd0ff"))
-			"helm":
-				var m2 := _mark("HELM", Color("ffd166"))
-				m2.position = tile_pos(d, Vector2(pr.cell))
-				parent.add_child(m2)
-				out.marks["helm"] = m2
-				var desk := make_cover("console", RandomNumberGenerator.new())
-				desk.rotation.y = PI / 2
-				desk.position = tile_pos(d, Vector2(pr.cell) + Vector2(0.85, 0))
-				desk.scale = Vector3(1.4, 1.0, 0.7)
-				parent.add_child(desk)
-			"loot":
-				var id := ""
-				for k in d.poi:
-					if String(k).begins_with("loot") and d.poi[k] == pr.cell:
-						id = k
-				var m3 := _mark("STRONGBOX", Color("7dff9a"))
-				m3.position = tile_pos(d, Vector2(pr.cell))
-				parent.add_child(m3)
-				out.marks[id] = m3
-				var back := Vector2(0, -0.62 if int(pr.side) < 0 else 0.62)
-				var chest: Node3D = EnvProps.kit("Prop_Chest")
-				if chest != null:
-					EnvProps.fit_width(chest, 0.9)
-					chest.rotation.y = 0.0 if int(pr.side) < 0 else PI
-					chest.position = tile_pos(d, Vector2(pr.cell) + back * 0.9)
-				else:
-					chest = _box(Vector3(0.9, 0.5, 0.3), Color("59512f"), 0.6, 0.4)
-					chest.position = tile_pos(d, Vector2(pr.cell) + back) + Vector3(0, 0.25, 0)
-				parent.add_child(chest)
-			"pods":
-				var cells: Array = pr.cells
-				for c in cells:
-					var back2 := Vector2(0, -0.58 if int(pr.side) < 0 else 0.58)
-					var hatch := MeshInstance3D.new()
-					var cyl := CylinderMesh.new()
-					cyl.top_radius = 0.55
-					cyl.bottom_radius = 0.55
-					cyl.height = 0.12
-					hatch.mesh = cyl
-					var hm := StandardMaterial3D.new()
-					hm.albedo_color = Color("ff9a3a")
-					hm.emission_enabled = true
-					hm.emission = Color("ff9a3a")
-					hm.emission_energy_multiplier = 2.0
-					hatch.material_override = hm
-					hatch.rotation_degrees.x = 90
-					hatch.position = tile_pos(d, Vector2(c) + back2) + Vector3(0, 0.75, 0)
-					parent.add_child(hatch)
-					out.pods.append(hatch)
-				var mid: Vector2i = cells[cells.size() / 2]
-				var m4 := _mark("ESCAPE PODS", Color("ff9a3a"))
-				m4.get_node("Ring").visible = false
-				m4.position = tile_pos(d, Vector2(mid))
-				parent.add_child(m4)
-				out.marks["pods"] = m4
-	return out
-
-
-static func _wall_panel(d: Dictionary, parent: Node3D, cell: Vector2i, side: int, col: Color) -> void:
-	var back := Vector2(0, -0.62 if side < 0 else 0.62)
-	var base := _box(Vector3(1.2, 1.1, 0.3), Color("2b303b"), 0.6, 0.45)
-	base.position = tile_pos(d, Vector2(cell) + back) + Vector3(0, 0.55, 0)
-	parent.add_child(base)
-	var screen := _lit(Vector3(1.0, 0.5, 0.04), col, 2.0)
-	screen.position = base.position + Vector3(0, 0.25, 0.17 if side < 0 else -0.17)
-	parent.add_child(screen)
+	var out_dir := Vector2(way)
+	holder.position = tile_pos(d, Vector2(cell) + out_dir * 0.25)
+	holder.rotation.y = atan2(out_dir.x, out_dir.y)
+	parent.add_child(holder)
+	var top := piece("Door_Small_Top", tint)
+	var bottom := piece("Door_Small_Bottom", tint)
+	holder.add_child(top)
+	holder.add_child(bottom)
+	return [top, bottom]

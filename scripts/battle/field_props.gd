@@ -274,19 +274,29 @@ static func _cut(n: Node3D, key: String) -> void:
 			var a := mi.mesh.surface_get_arrays(s)
 			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			var keep := PackedInt32Array()
 			var mid := mi.mesh.get_aabb().get_center().x
-			for i in range(0, idx.size(), 3):
-				if (vs[idx[i]].x + vs[idx[i + 1]].x + vs[idx[i + 2]].x) / 3.0 < mid:
-					keep.append_array([idx[i], idx[i + 1], idx[i + 2]])
-			# (Only the corners that are left, or its size would still be the whole's.)
+			# Corners of what is left: [from, to, how far between them]. A triangle
+			# across the middle is cut there, so every rail ends flat.
+			var order := []
+			var keep := PackedInt32Array()
 			var at := {}
-			var order := PackedInt32Array()
-			for i in keep.size():
-				if not at.has(keep[i]):
-					at[keep[i]] = order.size()
-					order.append(keep[i])
-				keep[i] = at[keep[i]]
+			for i in range(0, idx.size(), 3):
+				var poly := []
+				for q in 3:
+					var v0 := idx[i + q]
+					var v1 := idx[i + (q + 1) % 3]
+					var x0 := vs[v0].x
+					var x1 := vs[v1].x
+					if x0 <= mid:
+						poly.append([v0, v0, 0.0])
+					if (x0 <= mid) != (x1 <= mid):
+						poly.append([v0, v1, (mid - x0) / (x1 - x0)])
+				for q in range(1, poly.size() - 1):
+					for corner in [poly[0], poly[q], poly[q + 1]]:
+						if not at.has(corner):
+							at[corner] = order.size()
+							order.append(corner)
+						keep.append(at[corner])
 			var b := []
 			b.resize(Mesh.ARRAY_MAX)
 			b[Mesh.ARRAY_INDEX] = keep
@@ -298,7 +308,7 @@ static func _cut(n: Node3D, key: String) -> void:
 				to.resize(order.size() * w)
 				for i in order.size():
 					for q in w:
-						to[i * w + q] = a[t][order[i] * w + q]
+						to[i * w + q] = lerp(a[t][order[i][0] * w + q], a[t][order[i][1] * w + q], order[i][2])
 				b[t] = to
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
 			out.surface_set_material(s, mi.mesh.surface_get_material(s))

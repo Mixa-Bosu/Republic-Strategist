@@ -7,7 +7,7 @@ extends PanelContainer
 ## on a spare save if you care about the one you're on.
 
 signal test_requested(pid: String, rep: Array, cis: Array, sky: String)
-signal prize_test_requested(size: String, rep: Array, organic: bool)   # v0.34: a boarding action on a ship's deck
+signal prize_test_requested(ship: String, rep: Array, organic: bool, habit: String, first: bool)   # v0.34: a boarding action on a ship's deck
 signal op_test_requested(pid: String, op: String, who: Array, sky: String)   # v0.109: a mission with several detachments
 signal catch_up_requested
 signal relief_requested(army_id: int)   # v0.89: down beside the regiment that called from the world this ship is at
@@ -32,8 +32,8 @@ var _compound := 0
 var _mission_i := 0          # which mission the test fight has (0 = any)
 const TEST_SPECIAL := ["Special droids: none", "Special droids: a few", "Special droids: more", "Special droids: stronghold"]   # (DroidKinds.MIX)
 const TEST_COMPOUND := [["", "Compound: 3 in 4"], ["always", "Compound + turret: always"], ["none", "Compound: none"]]
-const DECKS := [["frigate", "Deck: frigate (short)"], ["capital", "Deck: capital ship"], ["super", "Deck: battleship (long)"]]
-var _deck_i := 0
+var _deck_i := 0             # which class of DeckPlans.SHIPS, or (last) your first boarding
+var _habit_i := 0            # 0 = any, then DeckPlans.HABITS
 var _organic := false
 
 var _status: Label
@@ -361,12 +361,21 @@ func _build_test() -> void:
 	row3.add_theme_constant_override("separation", 10)
 	_test_box.add_child(row3)
 	row3.add_child(UITheme.label("BOARDING TEST", 14, UITheme.BLUE))
-	var dk := UITheme.button(String(DECKS[_deck_i][1]), func():
-		_deck_i = (_deck_i + 1) % DECKS.size()
+	var classes: Array = DeckPlans.SHIPS.keys()
+	var dk := UITheme.button("Ship: %s" % (String(classes[_deck_i]).capitalize() if _deck_i < classes.size() else "first boarding"), func():
+		_deck_i = (_deck_i + 1) % (classes.size() + 1)
 		_build_test())
-	dk.tooltip_text = "How big the ship is: a frigate's deck is 39 tiles long, a capital ship's 47, a battleship's 55."
+	dk.tooltip_text = "Whose deck it is: every class has a map of its own. First boarding: the frigate over Anaxes, with Vale on the comms and no auto-resolve."
 	dk.set_meta("help", dk.tooltip_text)
 	row3.add_child(dk)
+	var ways: Array = DeckPlans.HABITS.keys()
+	var hb := UITheme.button("Tactics: %s" % ("any" if _habit_i == 0 else String(DeckPlans.HABITS[ways[_habit_i - 1]].shown)), func():
+		_habit_i = (_habit_i + 1) % (ways.size() + 1)
+		_build_test())
+	hb.tooltip_text = "How the commander runs the ship (DeckPlans.HABITS)."
+	hb.set_meta("help", hb.tooltip_text)
+	hb.disabled = _deck_i >= classes.size()
+	row3.add_child(hb)
 	var ld := UITheme.button("Leader: officer" if _organic else "Leader: tactical droid", func():
 		_organic = not _organic
 		_build_test())
@@ -465,7 +474,10 @@ func _start_prize_test() -> void:
 		_status.text = "Needs a running campaign."
 		return
 	hide()
-	prize_test_requested.emit(String(DECKS[_deck_i][0]), _test_clones(), _organic)
+	var classes: Array = DeckPlans.SHIPS.keys()
+	var first := _deck_i >= classes.size()
+	prize_test_requested.emit("munificent" if first else String(classes[_deck_i]), _test_clones(), _organic and not first,
+		"" if _habit_i == 0 or first else String(DeckPlans.HABITS.keys()[_habit_i - 1]), first)
 
 
 ## Three made-up detachments and a droid world for the test of a mission with
@@ -919,6 +931,7 @@ func _dev_free() -> String:
 		Game.armies.erase(ret)
 	Game.battles.erase(Prologue.HOME)
 	for d in Game.derelicts(Prologue.HOME).duplicate():
+		d.first = false      # (she'd have to be boarded: Game.must_board)
 		Game.strip_prize(d)
 	Prologue._set_due("free")
 	Game.changed.emit()

@@ -19,6 +19,7 @@ const BAD := UITheme.ACCENT
 var battle: Node                  # battle.gd (untyped: the two scripts know each other)
 var _only_tags := false
 var tags: UnitTags                # what floats over the units
+var comms: DeckComms             # Vale on the comm, on your first boarding
 var talk: KillTalk                # what they say when they put a droid down
 var squad: SquadPane
 
@@ -101,7 +102,7 @@ func _ready() -> void:
 	_build_pane()
 	_build_bottom()
 	_build_turn()
-	talk.around = [_goal, squad, _hint]
+	talk.around = [_goal, squad, _hint, comms]
 
 
 ## The kill shot is the picture's: nothing over it.
@@ -195,6 +196,9 @@ func _build_top() -> void:
 	_warn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_warn_label = UITheme.label("", 16)
 	_warn.add_child(_warn_label)
+	comms = DeckComms.new()
+	comms.battle = battle
+	mid.add_child(comms)
 	_hint.hide()
 	_warn.hide()
 
@@ -711,7 +715,8 @@ func _fill_turn(_act_now: bool) -> void:
 	_leave.text = "Extract" if stay else "Fall back"
 	_leave.tooltip_text = "Extract now. Mission: won. Prisoner: left behind." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
 	_leave.disabled = not free
-	_auto.disabled = battle.busy
+	_auto.disabled = battle.busy or battle.by_hand()
+	_auto.tooltip_text = "Not on your first boarding" if battle.by_hand() else "Finish the battle automatically"
 	_end.disabled = not free
 
 
@@ -766,7 +771,7 @@ func _reach_icon(opts: Array) -> String:
 		var pic: String = {"door": "door", "term": "terminal", "down": "patch", "poi": "crate"}.get(o.kind, "interact")
 		if o.act == "loot":
 			pic = "crate"
-		elif o.act in ["console", "helm"]:
+		elif o.act in ["console", "drain", "records", "track", "helm"]:
 			pic = "terminal"
 		elif o.act in ["plant", "breach", "charge"]:
 			pic = "charge"

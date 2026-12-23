@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.145 (Dec 23): Every ship class has a map of its own, and the first boarding is yours
+Casper, after playing it on hard: "can we get a variety of ship maps depending on the ship we knock down, and how some layouts might be slightly different even if they are the same ship due to the way the commanders run them?", "make it forced that you have to do the first boarding mission and can't just auto skip it", "Make the auto resolve feature disabled on first boarding mission", "This first boarding mission I think does need to be a little bit harder" and "Would also be good to have Vale on comms during the first boarding mission to tell you that the consoles are a good source for getting things".
+
+- **Six ship maps.** Munificent: one straight corridor. Recusant: the corridor turns twice. Providence: through the round operations room, or the long way round it. Subjugator: a corridor on each side of the ion cannon. Lucrehulk: everything goes through the cargo hold. A captured Venator: two long corridors joined in the middle, with the old crew's quarters.
+- **Two ships of one class are never quite the same.** The map can be mirrored, rooms change places, and the crates, the lights and the posts are different. A ship keeps her layout, so a second try is on the same map.
+- **Her commander's tactics** are on the card ("Tactics: Barricades"): By the book, Barricades, Guards the hangar, Guards the bridge, Early escape (he runs for the pods two rounds sooner), Extra strongboxes, Extra droids. A named admiral runs his ship the way he fights.
+- **The first boarding is forced.** Send Hunker, Strip for parts and Auto-resolve say "Not on your first boarding", standing orders leave her alone, and she has no time limit. If it fails, the medics patch the squad up and you go again.
+- **The first boarding is harder:** 9 droids for your 4 clones on hard (6, 7 and 10 on the other difficulties), about 5 before. The computer playing both sides takes her 39 times out of 40, with one clone down. In a LEGO Tracker campaign (parties of 8): 10 on hard.
+- **Vale is on the comm** for it. He says the consoles are a good source for getting things, names each one when a clone gets near it, and logs what you do with it. He holds his tongue for kill shots, for the clones and while the droids move. That ship has a strongbox now too.
+- **A new console, the ship's computer,** on every ship: Copy records (100 credits, 15% intel, once per ship, yours even if you fall back) or Track droids (every droid aboard on your display for 3 rounds). One of the two.
+- **Later ships** are counted for squads of 4, 6 and 8, on every class. New clones on hard take a ship between 75 and 93 times out of 100 with 4, by class, and a frigate 88 times with 6. The number on the card is always the number aboard.
+- **Fixed:** a droid commander killed by a detonator wasn't counted as beaten, and the squad could wait for him at the pods for ever. Droids no longer stand sunk into the grating along the walls. A droid rack is a whole rack, not a sawn-off one. The security console stands in the room, not half inside the wall, a console that has been used goes dark, and no blast turns the helm's desk into open floor.
+- For other code: `DeckPlans` (`scripts/battle/deck_plans.gd`) holds the maps as rows of letters and the tactics, `ShipDeck.plan(ship, rng, habit)` turns them into tiles, `DeckLook` dresses the rooms, `DeckComms` is Vale. `Game.must_board(d)` is the first one. A new ship class needs one entry in `DeckPlans.SHIPS`.
+
 ## v0.144.1 (Dec 23): The clone in the class menu keeps his boots
 - The big clone in Lockers > Classes stood too low from the second visit on, with the toe of his front boot cut off. He stands the same way every time now.
 

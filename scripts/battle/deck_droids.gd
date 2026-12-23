@@ -30,15 +30,15 @@ func _init(battle) -> void:
 
 ## Your first fights are against plain B1s, aboard ships too, and so are the
 ## first two ships you take: 0. A few of them on the next two, and always on
-## the easiest difficulty: 1. After that: 2.
+## the easiest difficulty, or against a detachment of four: 1. After that: 2.
 static func level(d: Dictionary) -> int:
 	if force >= 0:
 		return force
 	if d.get("test", false):
-		return 0 if d.get("green", false) else 2
+		return 0 if d.get("green", false) else (1 if Game.prize_small(d) else 2)
 	if String(d.get("story", "")) != "" or Game.prize_green(d) or maxi(int(Game.flags.get("fights", 0)), (Game.flags.get("missions", []) as Array).size()) < DroidKinds.QUIET:
 		return 0
-	return 1 if Game.difficulty == "acolyte" or int(Game.flags.get("boardings", 0)) < 4 else 2
+	return 1 if Game.difficulty == "acolyte" or Game.prize_small(d) or int(Game.flags.get("boardings", 0)) < 4 else 2
 
 
 ## How many of them a ship carries: [droidekas, swords].
@@ -50,7 +50,7 @@ static func crew(size: String, hard: int, rng: RandomNumberGenerator) -> Array:
 			return [1, 1 if hard < 2 or rng.randf() < 0.5 else 2]
 		"super":
 			return [1, 1 if hard < 2 else 2]
-	if hard < 2:
+	if hard < 2 and rng.randf() < 0.5:
 		return [0, 0]
 	return [1, 0] if rng.randf() < 0.5 else [0, 1]
 
@@ -61,19 +61,20 @@ static func post(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator, ou
 	var line := func(e: Dictionary) -> bool:
 		return not e.get("guard", false) and String(e.t.get("model", "")) == "" and String(e.t.rank) == "private"
 	if int(want[0]) > 0:
-		# The last bulkhead before the bridge: whoever stood in front of it
-		# goes, all but one.
-		var gates: Array = plan.doors.filter(func(x): return x.get("bulkhead", false))
-		if not gates.is_empty():
-			var at: Vector2i = gates[-1].cell
-			var near := out.filter(func(e): return line.call(e) and e.cell.x >= at.x - 3 and e.cell.x < at.x and e.cell.y >= 4 and e.cell.y <= 6)
-			var with: Dictionary = near[0] if not near.is_empty() else {}
-			if not with.is_empty():
+		# The last bulkhead before the bridge: it takes the place of somebody
+		# who stood in front of it (or of whoever stood nearest).
+		var gate: Dictionary = ShipDeck.last_gate(plan)
+		if not gate.is_empty():
+			var at: Vector2i = gate.cell
+			var near := out.filter(line)
+			near.sort_custom(func(x, y): return _steps(x.cell, at) < _steps(y.cell, at))
+			if not near.is_empty():
+				var with: Dictionary = near[0]
 				out.erase(with)
-			var t := DroidKinds.become({"rank": "corporal", "role": "", "droid": true, "uid": -1 - out.size() - 200}, "droideka")
-			out.append({"t": t, "army": -1, "cell": at, "post": int(with.get("post", -1)), "holds": at})
+				var t := DroidKinds.become({"rank": "corporal", "role": "", "droid": true, "uid": -1 - out.size() - 200}, "droideka")
+				out.append({"t": t, "army": -1, "cell": at, "post": int(with.post), "holds": at})
 	# The swords wait off the main corridor, or further along it.
-	var spots := out.filter(func(e): return line.call(e) and int(e.post) > 0)
+	var spots := out.filter(func(e): return line.call(e) and not plan.posts[int(e.post)].get("first", false) and String(plan.posts[int(e.post)].room) != "hangar")
 	for i in range(spots.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var tmp = spots[i]
@@ -83,6 +84,10 @@ static func post(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator, ou
 	spots = roomy + spots.filter(func(e): return not roomy.has(e))
 	for i in mini(int(want[1]), spots.size()):
 		DroidKinds.become(spots[i].t, "blade")
+
+
+static func _steps(a: Vector2i, c: Vector2i) -> int:
+	return absi(a.x - c.x) + absi(a.y - c.y)
 
 
 ## His place in a door, once he is a unit.
@@ -144,9 +149,12 @@ func _hold(u: Dictionary) -> float:
 ## The door nearest the bridge that it can still get to, or (-1, -1).
 func _door_behind(u: Dictionary) -> Vector2i:
 	var free: Dictionary = b.reachable(u, int(u.move) * 3)      # (it rolls, and nobody is stopping it)
+	var far := ShipDeck.depths(b.deck)
 	var best := Vector2i(-1, -1)
+	var top: int = far.get(u.cell, 0)
 	for d in b.deck.doors:
-		if (d.get("bulkhead", false) or d.get("bridge", false)) and d.cell.x > u.cell.x and free.has(d.cell) and d.cell.x > best.x:
+		if (d.get("bulkhead", false) or d.get("bridge", false)) and free.has(d.cell) and int(far.get(d.cell, 0)) > top:
+			top = int(far[d.cell])
 			best = d.cell
 	return best
 
@@ -154,14 +162,14 @@ func _door_behind(u: Dictionary) -> Vector2i:
 ## Where a droideka in a door looks: at whoever is nearest by the corridors,
 ## which is along the hall and never at a wall.
 func _down_the_hall(u: Dictionary, foes: Array) -> float:
-	var near := INF
-	var way := -1.0
-	for f in foes:
-		var far := Vector2(f.cell).distance_to(Vector2(u.cell))
-		if far < near:
-			near = far
-			way = signf(float(f.cell.x - u.cell.x))
-	return PI if way <= 0.0 else 0.0
+	var field: Dictionary = b._walk_field(foes.map(func(f): return f.cell))
+	var best := Vector2i.ZERO
+	var low := INF
+	for w in ShipDeck.WAYS:
+		if float(field.get(u.cell + w, INF)) < low:
+			low = float(field[u.cell + w])
+			best = w
+	return Vector2(best).angle() if best != Vector2i.ZERO else PI
 
 
 ## The one with the sword.

@@ -456,22 +456,22 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 	_grid = grid
 	_scenery = Node3D.new()
 	add_child(_scenery)
-	camera.environment = ShipDeck.environment()
+	camera.environment = DeckLook.environment(d)
 	_sun.light_color = Color("aab8e0")
 	_sun.light_energy = 0.5
 	_deck = ShipDeck.build(d, _scenery)
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = int(d.get("seed", 0))
 	for x in cols:
 		for y in rows:
 			if grid[x][y] == 1:
 				var c := Vector2i(x, y)
-				var n := ShipDeck.make_cover(String(d.get("cover", {}).get(c, "")), rng)
+				var n := DeckLook.make_cover(d, c, rng)
 				n.position = cell_pos(c)
 				_scenery.add_child(n)
 				_cover[c] = n
 	# (v0.130: the attack shuttle that set them down, where the gunship was.)
-	_deck.merge(ShipDeck.dress(d, _scenery, ShipDeck.parked_shuttle()))
+	_deck.merge(DeckLook.dress(d, _scenery, DeckLook.parked_shuttle()))
 	for i in d.doors.size():
 		_door_open.append(false)
 	_lay_solid()
@@ -484,7 +484,7 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 			DroidWreck.cut(_units[u.t.uid].rig)
 	_flyby_timer = -1.0
 	_pan = Vector2(cols * CELL / 2.0 + 2.0, rows * CELL / 2.0 + 3.0)
-	_cam_target = cell_pos(Vector2i(7, 5))
+	_cam_target = cell_pos((d.exits[0] + d.exits[-1]) / 2 - Vector2i(4, 0))
 	_cam_yaw = 0.0
 	_cam_pitch = 58.0
 	_cam_dist = 27.0
@@ -2606,6 +2606,7 @@ func look_from(dist: float, pitch: float) -> void:
 ## What it sounds like when somebody works at a thing: [while he is at it, as it gives].
 const WORK := {"slice": ["hack_work", "hack_done"], "core": ["hack_work", "hack_done"], "intel": ["hack_work", "hack_done"],
 	"turret_turn": ["hack_work", "hack_done"], "turret_off": ["hack_work", "hack_done"], "cut": ["hack_work", "hack_done"],
+	"records": ["hack_work", "hack_done"], "track": ["hack_work", "hack_done"], "console": ["hack_work", ""], "drain": ["hack_work", ""],
 	"jam": ["hack_work", "hack_done"], "cameras": ["hack_work", "hack_done"], "doors_open": ["hack_work", "hack_done"],
 	"doors_lock": ["hack_work", "hack_done"], "disarm": ["hack_work", "hack_done"], "off": ["hack_work", ""], "lights": ["hack_work", ""],
 	"lamp_off": ["hack_work", ""], "free": ["hack_work", ""], "loot": ["locker_open", ""],
@@ -2626,7 +2627,7 @@ func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 				fx.puff(cell_pos(c) + Vector3(0, 0.4, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.7, 0.4))
 			return boot
 	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
-	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant"] else 0.45
+	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant", "records", "track"] else 0.45
 	var t := f.work(at, long)
 	var hear: Array = WORK.get(act, ["", ""])
 	for i in 2:

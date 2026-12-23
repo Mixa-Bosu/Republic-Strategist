@@ -68,6 +68,7 @@ const SPEAKERS := {
 	"shield_cut": ["hunker", "minks"],
 	# part 6: boarding crippled ships
 	"prize_adrift": ["hunker", "minks"],
+	"prize_first": ["hunker", "minks"],
 	"prize_taken": ["hunker", "rook", "minks"],
 	"prize_failed": ["rook", "hunker", "minks"],
 	"prize_lost": ["hunker", "minks"],
@@ -433,6 +434,11 @@ const LINES := {
 		"minks": ["Sir, the fleet has cut through the planetary shield over {planet}. We have fire support for the landing."],
 		"*": ["The planetary shield over {planet} is down. Fire support is available."],
 	},
+	"prize_first": {
+		"hunker": ["The {ship} is dead in space over {planet}, sir, droids still aboard. First prize of the war, so we do this one properly: pick a team and I'll fly them in."],
+		"minks": ["Sir, the {ship} is adrift over {planet} with her droids still aboard. A boarding party is ready when you are."],
+		"*": ["The {ship} is adrift over {planet}. She has to be boarded."],
+	},
 	"prize_adrift": {
 		"hunker": [
 			"The {ship} is dead in space over {planet}, sir, droids still aboard. Four hours before they get her moving. The Prizes button's lit: board her, or I strip her.",
@@ -640,7 +646,7 @@ const KIT_LINES := {
 const CATCHUP_ORDER := ["lost", "captured_core", "captured", "space_lost", "space_won", "space_held", "admiral_taken", "admiral_down", "admiral_fled", "ship_award", "general",
 	"freed", "launch", "massing", "counter", "ambush", "hostile", "battle", "runaway", "spotted", "scouted", "new_ship",
 	"hunker_auto", "relief", "relief_lost", "shield_cut",
-	"prize_taken", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
+	"prize_taken", "prize_first", "prize_adrift", "prize_failed", "prize_lost", "prize_stripped",
 	"kamino_aboard", "kamino_ready", "kamino_online", "kamino_offer", "officer_post",
 	"fighters", "broke", "orbital_lost", "arrived", "delivered", "healed", "built", "orbital_ready", "ship_rep", "joined", "class_open", "class_back", "class_more", "class_more_back", "trained", "book_left", "kit_self", "kit", "directive_failed", "directive_commend", "directive_done", "directive_offer",
 	"council", "council_hurt", "envoy_ready", "envoy_there", "envoy_home", "envoy_off", "broadcast", "campaign_done"]

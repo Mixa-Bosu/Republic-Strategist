@@ -3034,9 +3034,8 @@ func _finish(b: Dictionary) -> void:
 			if _prize_ok(b, u):
 				var aboard: String = String(b.get("admiral", "")) if u.get("admiral_aboard", false) else ""
 				var d: Dictionary = g.add_derelict(b, u, aboard, _won_how(b))
-				if b.get("tutorial", false):
-					# The first boarding is a lesson: a thin crew aboard (Prologue).
-					d.garrison = minf(float(d.get("garrison", 1.0)), Prologue.PRIZE_GARRISON)
+				if b.get("tutorial", false) and String(b.get("lesson", "")) != "defence":
+					Prologue.first_prize(d)      # the first boarding: yours to fight
 				adrift.append(d)
 				continue
 			var big: float = stats(u.kind).size
@@ -3057,11 +3056,11 @@ func _finish(b: Dictionary) -> void:
 			var names := []
 			for d in adrift:
 				names.append(g.prize_title(d))
-			result.lines.append("Adrift, can be boarded for %s: %s" % [g.duration_text(g.PRIZE_SECS), ", ".join(names)])
+			var first: bool = adrift.any(func(d): return g.must_board(d))
+			result.lines.append(("Adrift, ready to board: %s" % ", ".join(names)) if first else "Adrift, can be boarded for %s: %s" % [g.duration_text(g.PRIZE_SECS), ", ".join(names)])
 			result.adrift = adrift.size()
-			g._report("%s %s adrift over %s, %s droids aboard. Options: board or strip." % [
-				", ".join(names), "is" if names.size() == 1 else "are", b.label, "her" if names.size() == 1 else "their"],
-				"prize_adrift", {"ship": names[0], "n": names.size(), "planet": b.label})
+			g._report(("Adrift over %s: %s. Next: board it." if first else "Adrift over %s: %s. Options: board or strip.") % [b.label, ", ".join(names)],
+				"prize_first" if first else "prize_adrift", {"ship": names[0], "n": names.size(), "planet": b.label})
 			g.prize_adrift.emit(b.pid)
 	# The enemy: write back the guard ships and fleets that survived.
 	# Surviving enemy crews learn: more if they killed your capital ships.

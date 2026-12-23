@@ -4860,10 +4860,12 @@ const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # the board
 const PRIZE_CREW := {"frigate": 15.0, "capital": 18.0, "super": 23.0}   # droids aboard at full strength
 const PRIZE_SENATE := {"frigate": 4, "capital": 7, "super": 10}      # Senate support for the hull
 const PRIZE_INTEL := {"frigate": 25, "capital": 35, "super": 50}     # intel on the nearest Separatist world
+const PRIZE_SPREAD := {"frigate": 1.0, "capital": 0.8, "super": 0.7}      # the dice: how much of her crew you meet at a time
 const PRIZE_CATCH := {"frigate": 0.5, "capital": 0.4, "super": 0.2}   # the dice: catching the leader once she's taken
 const PRIZE_CREDITS := 240                # per point of ship size (stripping her gives 80)
 const PRIZE_SUPPLIES := 36                # (stripping gives 12)
 const PRIZE_LOOT := 150                   # credits per strongbox found aboard
+const PRIZE_RECORDS := {"credits": 100, "intel": 15}   # the ship's computer, records copied: yours whoever wins, if anybody gets out
 const PRIZE_BOUNTY := 200                 # for a captain or tactical droid who isn't a named admiral
 const PRIZE_AUTO_ODDS := 0.6              # Hunker only boards on his own with odds this good
 ## Made-up names (not canon): the Separatists name ships like ledgers.
@@ -4875,6 +4877,10 @@ const PRIZE_NAMES := ["Iron Tithe", "Ledger of Ruin", "Quiet Dividend", "Ninth C
 ## ships you have taken so far, and by difficulty.
 const PRIZE_EASE := [0.55, 0.7, 0.85]
 const PRIZE_DIFF := {"acolyte": 0.8, "warrior": 0.9, "master": 1.0, "lord": 1.1}
+## The first ship you ever board, by difficulty: this many droids for a
+## detachment of four, her commander included (Casper, Dec 23: "This first
+## boarding mission I think does need to be a little bit harder").
+const PRIZE_FIRST := {"acolyte": 6.0, "warrior": 7.0, "master": 9.0, "lord": 10.0}
 const PRIZE_GREEN := 2                    # ... and for this many she has one B2, and nothing nastier
 
 
@@ -4900,7 +4906,7 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 	var d := {"id": int(flags.prize_n), "pid": b.pid, "kind": u.kind, "class": String(space.stats(u.kind).name),
 		"name": String(names[randi() % names.size()]), "deck": deck, "size": float(space.stats(u.kind).size),
 		"flag": u.get("flag", false), "admiral": admiral, "how": how, "garrison": randf_range(0.75, 1.0),
-		"until": _now() + PRIZE_SECS, "tried": 0}
+		"until": _now() + PRIZE_SECS, "tried": 0, "seed": randi() & 0x3fffffff}      # (seed: her map, see DeckPlans)
 	var adm: Dictionary = Admirals.by_id(admiral)
 	if not adm.is_empty():
 		d.leader = {"name": String(adm.name), "droid": bool(adm.droid)}
@@ -4908,6 +4914,9 @@ func add_derelict(b: Dictionary, u: Dictionary, admiral := "", how := "") -> Dic
 		d.leader = _tactical_droid()
 	if String(u.get("story", "")) != "":
 		SideStories.dress_prize(d)   # Hunker's Emberwake (v0.52)
+	d.habit = DeckPlans.habit(d)
+	if d.habit == "bridge" and prize_green(d):
+		d.habit = "book"         # (one heavy at the bridge is enough on your first two)
 	if not p.has("derelicts"):
 		p.derelicts = []
 	p.derelicts.append(d)
@@ -4933,17 +4942,14 @@ func prize_room(deck: String) -> int:
 	return int(PRIZE_PARTY.get(deck, 8)) if json_led else TeamSize.limit()
 
 
-## PRIZE_CREW is the crew for a boarding party of PRIZE_PARTY men. A smaller
-## detachment meets a part of it. (Much less than half for four: the guard at the
-## bridge is there for them as well.) With new clones, by the computer: 4 take
-## a frigate about 4 times out of 5, 6 and 8 nearly always.
-const PRIZE_SHARE := {4: 0.4, 6: 0.7, 8: 1.0}
-const PRIZE_FEWEST := 0.22               # no ship has fewer than the first one you board, and that was made for four
+## PRIZE_CREW is the crew for a boarding party of eight or more. A smaller
+## detachment meets this part of it. Fitted to fights by the computer with new
+## clones (v0.139, 25 to 40 a number): four men take her about 8 times in 10
+## and lose 1 or 2 on the way, six the same, eight nearly always.
+const PRIZE_SHARE := {4: {"frigate": 0.62, "capital": 0.64, "super": 0.55}, 6: {"frigate": 0.75, "capital": 0.79, "super": 0.68}}
 
 func prize_share(deck: String) -> float:
-	var room := prize_room(deck)
-	var made_for := int(PRIZE_PARTY.get(deck, 8))
-	return 1.0 if room >= made_for else float(PRIZE_SHARE.get(room, 1.0)) * 8.0 / made_for
+	return float(PRIZE_SHARE.get(prize_room(deck), {}).get(deck, 1.0))
 
 
 ## How many droids are left aboard, as a share of a full crew.
@@ -4953,23 +4959,66 @@ func prize_strength(d: Dictionary) -> float:
 		return g
 	var n := int(flags.get("boardings", 0))
 	var gentle: float = 1.0 if d.has("story") or n >= PRIZE_EASE.size() else float(PRIZE_EASE[n])
-	var part := g * minf(prize_share(String(d.get("deck", "frigate"))), gentle)
-	return maxf(part, minf(g * gentle, PRIZE_FEWEST)) * (1.0 if d.has("story") else float(PRIZE_DIFF.get(difficulty, 1.0)))
+	return g * minf(prize_share(String(d.get("deck", "frigate"))), gentle) * (1.0 if d.has("story") else float(PRIZE_DIFF.get(difficulty, 1.0)))
 
 
 ## ... and as a number: the bridge guard is always at its post.
 func prize_crew(d: Dictionary) -> float:
-	return prize_guards(d) + (float(PRIZE_CREW[String(d.get("deck", "frigate"))]) - 2.0) * prize_strength(d)
+	if must_board(d):
+		# (A LEGO campaign goes in with eight, but the ships after this one start
+		# gentle: only a little more.)
+		return maxf(4.0, float(PRIZE_FIRST.get(difficulty, 9.0)) * (1.0 if prize_room("frigate") <= TeamSize.START else 1.1) * float(d.get("garrison", 1.0)))
+	# (Never fewer than the guard, two more and whoever commands her: Battle.garrison.)
+	var least := prize_guards(d) + (3.0 if d.has("leader") and not d.get("leader_gone", false) else 2.0)
+	return maxf(least, prize_guards(d) + (float(PRIZE_CREW[String(d.get("deck", "frigate"))]) - 2.0) * prize_strength(d) * (DeckPlans.FULL if DeckPlans.habit(d) == "full" else 1.0))
 
 
 ## B2s at the bridge: two, one for a detachment of four and on your first boardings.
 func prize_guards(d: Dictionary) -> float:
-	return 1.0 if prize_green(d) else float(TeamSize.few(2, mini(TeamSize.MOST, prize_room(String(d.get("deck", "frigate"))))))
+	return 1.0 if prize_green(d) else float(TeamSize.few(2, mini(TeamSize.MOST, prize_heads(d))))
+
+
+## How many clones come aboard her (d.men: a test with made-up ones).
+func prize_heads(d: Dictionary) -> int:
+	return int(d.men) if d.has("men") else prize_room(String(d.get("deck", "frigate")))
+
+
+## Only four of them: the B2 at the bridge is an ordinary one, and there are
+## fewer of the hard ones (DeckDroids).
+func prize_small(d: Dictionary) -> bool:
+	return prize_heads(d) <= TeamSize.START
 
 
 ## Is this one of your first boardings?
 func prize_green(d: Dictionary) -> bool:
 	return d.get("green", false) or (not d.get("test", false) and not d.has("story") and int(flags.get("boardings", 0)) < PRIZE_GREEN)
+
+
+## The first ship of the campaign, over Anaxes (Prologue.first_prize): she has
+## to be boarded, and by you. Nobody strips her, the dice don't take her and
+## she doesn't drift off (Casper, Dec 23: "make it forced that you have to do
+## the first boarding mission and can't just auto skip it").
+func must_board(d: Dictionary) -> bool:
+	return d.get("first", false)
+
+
+## Nobody left over there who can go aboard her: Hunker's medics see to them
+## (a fight you have to win can't be shut because everyone is in a bunk).
+## Returns how many are back on their feet.
+func patch_boarders(pid: String) -> int:
+	var n := 0
+	for a in armies_at(pid, REPUBLIC):
+		for sq in a.get("squads", []):
+			for t in sq.troopers:
+				if t.get("wounded", false):
+					t.erase("wounded")
+					t.erase("in_infirmary")
+					n += 1
+		a.erase("medbay")
+	for s in planets[pid].get("slots", []):
+		if String(s.kind) == "infirmary":
+			infirmary_patients(s).clear()
+	return n
 
 
 ## Ships adrift: over one world, or everywhere (soonest gone first).
@@ -5074,7 +5123,8 @@ func prize_odds(d: Dictionary, sq: Dictionary) -> Dictionary:
 	var need: float = prize_crew(d)
 	# Fitted to the real fight (AI on both sides, 14 to 24 boardings a point):
 	# about 1 man to 2 droids is nearly safe, 2 to 5 is a coin toss, 1 to 3 is 1 in 4.
-	var ratio: float = power / maxf(1.0, need)
+	# (On a big ship they stand further apart: you meet fewer of them at a time.)
+	var ratio: float = power / maxf(1.0, need * float(PRIZE_SPREAD.get(deck, 1.0)))
 	var take := clampf(0.05 + (ratio - 0.25) * 3.2, 0.05, 0.95)
 	var catch := 0.0
 	if d.has("leader") and not d.get("leader_gone", false):
@@ -5110,8 +5160,8 @@ func strip_value(d: Dictionary) -> Dictionary:
 ## Salvage crews strip her from outside. Quick and safe, and whoever was
 ## aboard is long gone by the time they cut their way in.
 func strip_prize(d: Dictionary, by_hunker := false) -> String:
-	if derelict_by_id(int(d.id)).is_empty() or d.has("story"):
-		return ""   # (nobody strips the Emberwake: Hunker wants her whole)
+	if derelict_by_id(int(d.id)).is_empty() or d.has("story") or must_board(d):
+		return ""   # (nobody strips the Emberwake: Hunker wants her whole. Nor the first of all.)
 	var v := strip_value(d)
 	credits[REPUBLIC] += int(v.credits)
 	econ.add_supplies(int(v.supplies))
@@ -5164,6 +5214,8 @@ func _run_prizes() -> void:
 		var pid := String(d.pid)
 		if battles.has(pid):
 			continue   # fleets fighting around her: nobody goes near
+		if must_board(d):
+			continue   # (she waits for you)
 		var p: Dictionary = planets[pid]
 		var watched: bool = not republic_ships_at(pid).is_empty()
 		if not watched and p.owner != REPUBLIC:
@@ -5191,6 +5243,8 @@ func _prizes_retaken(pid: String) -> void:
 ## The dice version of a boarding (AUTO-BOARD, or Hunker on your standing
 ## order). Returns what happened, as lines.
 func board_prize_dice(d: Dictionary, a: Dictionary, sq: Dictionary, by_hunker := false) -> Array:
+	if must_board(d):
+		return []
 	var odds := prize_odds(d, sq)
 	var men := prize_men(d, sq)
 	var taken: bool = randf() < float(odds.take)
@@ -5278,6 +5332,18 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 	elif has_leader and who == "escaped":
 		lines.append("%s escaped by pod" % String(d.leader.name))
 		_leader_slips(d, "by escape pod")
+	# ---- what they copied off her computer
+	if res.get("records", false) and not d.get("records", false):
+		d.records = true      # (once: another try finds the computer empty)
+		credits[REPUBLIC] += int(PRIZE_RECORDS.credits)
+		var file := _prize_intel_world(pid)
+		var knew := ""
+		if file != "":
+			var had := intel_level(file)
+			scouting[file] = mini(100, had + int(PRIZE_RECORDS.intel))
+			_intel_reveals(file, had)
+			knew = " Intel: %s, now %d%%." % [planets[file].name, intel_level(file)]
+		lines.append("Ship's records: +%d credits.%s" % [int(PRIZE_RECORDS.credits), knew])
 	# ---- the ship
 	if taken:
 		if not res.get("dice", false):
@@ -5320,7 +5386,12 @@ func finish_prize(d: Dictionary, a: Dictionary, sq: Dictionary, standing: Dictio
 		d.tried = int(d.get("tried", 0)) + 1
 		# What the party shot up stays shot up for the next try.
 		d.garrison = maxf(0.25, float(d.get("garrison", 1.0)) * (0.5 + 0.5 * clampf(float(res.get("left", 1.0)), 0.0, 1.0)))
-		lines.append("%s not captured. Drifts off in %s." % [title, Prologue.turns_until(float(d.until))])
+		if must_board(d):
+			# (She isn't going anywhere, and neither are they.)
+			patch_boarders(pid)
+			lines.append("%s not captured. Squad patched up. Time limit: none." % title)
+		else:
+			lines.append("%s not captured. Drifts off in %s." % [title, Prologue.turns_until(float(d.until))])
 		var told2 := "Boarding failed: %s, over %s.%s" % [title, pname, " Squad back aboard." if res.get("withdrew", false) else ""]
 		if res.get("by_hunker", false):
 			_report(told2, "prize_failed", {"ship": title, "planet": pname, "squad": String(sq.name)})

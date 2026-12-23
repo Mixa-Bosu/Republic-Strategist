@@ -296,7 +296,7 @@ static func prize(r: Dictionary, d: Dictionary, taken: bool, squad: String, line
 		# (Who holds her is in the title already.)
 		gains.append([icon, String(l).get_slice(" captured: ", 1) if icon == "credit" else (String(l).get_slice(" not captured. ", 1) if icon == "ship" else String(l))])
 	gains.append_array(r.get("lines", []))      # (who took over, who moved up)
-	if c.hurt > 0:
+	if c.hurt > 0 and (taken or not Game.must_board(d)):      # (the first one: they're patched up for another go)
 		gains.append(_beds(c.hurt))
 	var fought: bool = r.has("foes")
 	var stats := [[int(r.foes), "Droids destroyed", UITheme.TEXT]] if fought else []
@@ -323,7 +323,7 @@ static func stripped(d: Dictionary, got: Dictionary, plans: String) -> Dictionar
 
 ## The icon for each thing Game.finish_prize can tell ("" = leave it out).
 const PRIZE_ICONS := [["Wounded: ", ""], ["In the brig", "lock"], ["captured alive", "lock"], ["memory core", "droid"], ["escaped by pod", "x"], [" captured: ", "credit"],
-	["Plans found", "flask"], ["Navigation data", "map"], ["Senate", "star"], [" not captured. ", "ship"]]
+	["Plans found", "flask"], ["Ship's records", "map"], ["Navigation data", "map"], ["Senate", "star"], [" not captured. ", "ship"]]
 
 
 static func _rounds(n: int) -> String:

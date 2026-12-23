@@ -71,9 +71,6 @@ const SPACE_SPEED := 10.0
 const SPACE_HURRY := 240.0
 const SPACE_TOP_SPEED := 60.0
 const SPACE_TARGET := 300.0   # what the battle map's clock counts down from
-## The crippled frigate's droids, as a share of a full garrison: an easy
-## first boarding.
-const PRIZE_GARRISON := 0.4
 ## Your ships can't drop below this share of their hull in the space
 ## tutorial (above the 15% where a captain pulls out of the line).
 const SPACE_FLOOR := 0.35
@@ -386,7 +383,7 @@ static func tick() -> void:
 				return
 			if _blockade_ships() == 0:
 				for d in Game.derelicts(HOME):
-					d.garrison = minf(float(d.get("garrison", 1.0)), PRIZE_GARRISON)
+					first_prize(d)
 				s.step = "board"
 				Game.changed.emit()
 			else:
@@ -396,8 +393,26 @@ static func tick() -> void:
 				Game.speak.emit("hunker", "We got knocked about, sir. Patch up and we go again.", "on the comm")
 				Game.changed.emit()
 		"board":
+			for d in Game.derelicts(HOME):
+				if not d.has("first") and int(Game.flags.get("boardings", 0)) == 0:
+					first_prize(d)      # (a save from before she had to be boarded)
+				# (Everybody hurt: they are seen to, or she would hang there for ever.)
+				if Game.must_board(d) and Game.prize_parties(HOME).is_empty():
+					if Game.patch_boarders(HOME) > 0:
+						Game.speak.emit("hunker", "The medics have patched the lads up, sir. That frigate's still waiting.", "on the comm")
+					else:
+						d.first = false      # (nobody left to send at all: then she can be stripped)
+					Game.changed.emit()
 			if Game.derelicts(HOME).is_empty() and _blockade().is_empty() and not Game.battles.has(HOME):
 				_set_due("noticed")
+
+
+## The frigate the space tutorial leaves adrift: the first ship you board, and
+## you do it yourself (Game.must_board). Her commander runs her by the book.
+static func first_prize(d: Dictionary) -> void:
+	d.first = true
+	d.habit = "book"
+	d.garrison = 1.0         # (how many that is: Game.PRIZE_FIRST)
 
 
 static func _set_due(what: String) -> void:
@@ -714,7 +729,7 @@ static func objectives() -> Array:
 
 	if st == "board":
 		if not Game.derelicts(HOME).is_empty():
-			out.append({"text": "Board or strip the crippled frigate", "done": false, "act": "prizes"})
+			out.append({"text": "Board the crippled frigate", "done": false, "act": "prizes"})
 		if _platform_goal():
 			out.append({"text": "Destroy the gun platform", "done": false, "act": "platform"})
 	return out

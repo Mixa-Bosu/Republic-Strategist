@@ -7,6 +7,7 @@ extends Control
 ##   Board her           you fight your way along her deck
 ##   Send Hunker's team  the same boarding by the dice, with the odds on it
 ##   Strip her           quick, safe, and whoever is aboard gets away
+## On the first ship of a campaign only that one can be picked (Game.must_board).
 ## Hunker only comments from the corner. What came of it is a BattleReport.
 ## Keys: Left/Right pick a card, Enter does it, 1 to 3 do it straight away,
 ## Up/Down go through the detachments, Tab goes to the next ship, Esc closes.
@@ -263,6 +264,7 @@ func _fill() -> void:
 	_facts.add_child(_chip("droid", "Droids aboard: %d" % roundi(Game.prize_crew(d))))
 	if _leader(d) != "":
 		_facts.add_child(_chip("star", _leader(d), UITheme.GOLD))
+	_facts.add_child(_chip("map", "Tactics: %s" % String(DeckPlans.HABITS[DeckPlans.habit(d)].shown)))
 	var w: Dictionary = Game.prize_worth(d)
 	_clear(_worth)
 	_worth.add_child(UITheme.label("Rewards for capture", 16, UITheme.MUTED))
@@ -304,13 +306,17 @@ func _speak(d: Dictionary) -> void:
 	var line := "She's dead in space and full of droids, sir. Say the word and I'll put a shuttle in her hangar."
 	if d.has("story"):
 		line = "There she is, sir. The Emberwake. We take her whole."
+	elif Game.must_board(d) and int(d.get("tried", 0)) > 0:
+		line = "She's not going anywhere, sir, and the medics have patched the lads up. Have another go."
+	elif Game.must_board(d) and Game.prize_problem(d) == "":
+		line = "Pick your team, sir. You call the moves, they clear her deck by deck."
 	elif int(d.get("tried", 0)) > 0:
 		line = "Second go at her, sir. They know we're coming this time."
 	elif Game.prize_problem(d) != "":
 		line = "She's ours for the taking, sir, but I've got nobody to take over there."
 	elif _leader(d) != "":
 		line = "%s is on her bridge, sir, and will run for a pod the moment we're aboard. So we'll be quick." % _leader(d)
-	if who == "minks":
+	if who == "minks" and not Game.must_board(d):
 		line = "She's dead in space, sir. Your call what we do with her."
 	_speaker.visible = who != ""
 	if who == "" or line == _spoke:
@@ -328,6 +334,7 @@ func _show_standing() -> void:
 	_standing.text = "Auto-boarding: on" if on else "Auto-boarding: off"
 	_standing.icon = UITheme.line_tex("check" if on else "pause")
 	UITheme.tab_style(_standing, on)
+	_standing.visible = not Game.must_board(Game.derelict_by_id(_id))
 
 
 # ================================================================ the three cards
@@ -354,8 +361,10 @@ func _fill_cards(d: Dictionary) -> void:
 		if along != "":
 			c.add_child(_chip("plus", along.trim_suffix("."), UITheme.MUTED, 15))
 
-	c = _card("dice", "fighter", "Send Hunker", "Automatic. Result: report.", problem)
-	if not odds.is_empty():
+	# (The first one is yours to fight: Casper, Dec 23.)
+	var yours := "Not on your first boarding" if Game.must_board(d) else ""
+	c = _card("dice", "fighter", "Send Hunker", "Automatic. Result: report.", yours if yours != "" else problem)
+	if not odds.is_empty() and yours == "":
 		var take := roundi(float(odds.take) * 100.0)
 		var good := UITheme.GREEN if take >= 65 else (UITheme.TEXT if take >= 40 else UITheme.ACCENT)
 		var h := HBoxContainer.new()
@@ -376,19 +385,20 @@ func _fill_cards(d: Dictionary) -> void:
 		c.add_child(_chip("med", "Expected casualties: %d of %d" % [roundi(float(odds.down) * int(odds.men)), int(odds.men)], UITheme.MUTED, 15))
 
 	var v2: Dictionary = Game.strip_value(d)
-	c = _card("strip", "wrench", "Strip for parts", "Salvaged from outside", "Not available: story ship" if d.has("story") else "")
-	var gets := HBoxContainer.new()
-	gets.add_theme_constant_override("separation", 18)
-	c.add_child(gets)
-	for g in [["credit", int(v2.credits)], ["crate", int(v2.supplies)]]:
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		h.add_child(UITheme.line_icon(g[0], 24, UITheme.LINE))
-		h.add_child(UITheme.title("+%d" % int(g[1]), 28))
-		gets.add_child(h)
-	c.add_child(_chip("check", "Risk: none", UITheme.MUTED, 15))
-	if name != "":
-		c.add_child(_chip("x", "%s escapes" % name, UITheme.MUTED, 15))
+	c = _card("strip", "wrench", "Strip for parts", "Salvaged from outside", "Not available: story ship" if d.has("story") else yours)
+	if yours == "":
+		var gets := HBoxContainer.new()
+		gets.add_theme_constant_override("separation", 18)
+		c.add_child(gets)
+		for g in [["credit", int(v2.credits)], ["crate", int(v2.supplies)]]:
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 8)
+			h.add_child(UITheme.line_icon(g[0], 24, UITheme.LINE))
+			h.add_child(UITheme.title("+%d" % int(g[1]), 28))
+			gets.add_child(h)
+		c.add_child(_chip("check", "Risk: none", UITheme.MUTED, 15))
+		if name != "":
+			c.add_child(_chip("x", "%s escapes" % name, UITheme.MUTED, 15))
 	for k in _cards:
 		_quiet(k.button.get_child(0))
 	Sfx.wire_buttons(_row)
@@ -541,8 +551,9 @@ func _tick() -> void:
 			close()
 		return
 	var left: float = Game.prize_left(d)
-	_clock.text = "No time limit" if d.has("story") else "Time left: %s" % Prologue.turns_until(float(d.until))
-	_clock.add_theme_color_override("font_color", UITheme.ACCENT if left < 900.0 and not d.has("story") else UITheme.TEXT)
+	var stays: bool = d.has("story") or Game.must_board(d)
+	_clock.text = "No time limit" if stays else "Time left: %s" % Prologue.turns_until(float(d.until))
+	_clock.add_theme_color_override("font_color", UITheme.ACCENT if left < 900.0 and not stays else UITheme.TEXT)
 
 
 func _process(delta: float) -> void:
