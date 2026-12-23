@@ -27,6 +27,7 @@ const LICENCES := {
 }
 
 const SK := "https://sketchfab.com/"
+const SB := "https://www.scottbuckley.com.au/library/"
 const SKM := "https://sketchfab.com/3d-models/"
 
 const SECTIONS := [
@@ -39,7 +40,16 @@ const SECTIONS := [
 		{"who": "Jorge Jimenez", "works": [["Gas clouds and see-through trees", "Interleaved gradient noise"]]},
 	], "note": "Free, unofficial fan game. Not approved or sponsored by Lucasfilm or Disney, who own Star Wars."},
 
-	{"id": "music", "icon": "play", "name": "Music", "sub": "Used with credit, as the composer asks", "people": [
+	{"id": "music", "icon": "play", "name": "Music", "sub": "Used with credit, as the composers ask", "people": [
+		{"who": "Scott Buckley", "url": "https://www.scottbuckley.com.au", "works": [
+			["The Mixoo-1 and the fleet", "Call To Adventure", SB + "call-to-adventure/", BY4],
+			["High Command's call", "Katabasis I", SB + "katabasis-i/", BY4],
+			["Talks aboard", "The Distant Sun", SB + "the-distant-sun/", BY4],
+			["The chip", "The Vision", SB + "the-vision/", BY4],
+			["Missions won", "Where Stars Fall", SB + "where-stars-fall/", BY4],
+			["War won", "Titan", SB + "titan/", BY4],
+			["The Bastion lost", "The Fall", SB + "the-fall/", BY4],
+		]},
 		{"who": "Luis Humanoide", "url": "https://www.youtube.com/channel/UCp7r4PJY4f81hQPAu_ghbjQ", "works": [
 			["Dawnbreaker Company", "Star Wars: Special Operations Theme"],
 			["Title screen", "Secrets of the Jedi"],
@@ -54,8 +64,8 @@ const SECTIONS := [
 			["Boarding", "Dark Ruins Exploration"],
 			["Boarding", "The Ancient Sith Temple"],
 			["Battle won", "Space Adventures"],
-		]},
-	], "note": "The music belongs to Luis Humanoide. Ask before using it anywhere else."},
+		], "note": "This music belongs to Luis Humanoide. Ask before using it anywhere else."},
+	]},
 
 	{"id": "art", "icon": "paint", "name": "Concept art", "sub": "Their designs, painted on our clones", "people": [
 		{"who": "inksans_fan2166", "works": [["9th General Infantry Combat Corps", "Trooper and ARF"]]},

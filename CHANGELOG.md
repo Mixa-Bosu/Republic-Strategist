@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.149 (Dec 24): An orchestra for the story
+Casper: "can you go find star wars themed free to use music that we can implement". The story scenes had stand-ins made on a computer. Now they have seven songs for a full orchestra by the composer Scott Buckley, free to use with credit (CC BY 4.0).
+
+- **The Mixoo-1 and the fleet fly in:** "Call To Adventure", a hero's theme in the old Hollywood style.
+- **High Command's call:** "Katabasis I", slow and dark, low under the generals.
+- **The crew talk to you aboard:** "The Distant Sun".
+- **Cider and the chip:** "The Vision".
+- **A mission won:** "Where Stars Fall". **The war won:** "Titan". **The Bastion or the war lost:** "The Fall".
+- **You hear the song come in with the Mixoo-1 now** (Casper: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening"). v0.143 made it fade, but her engines were 15 to 20 dB over it. In every story scene the engines step back 12 dB while a song plays, and the other effects 5 dB, as they do in the landing. The song comes up in four seconds and swells as she passes, and songs play 3 dB louder over a picture. Under talk they are as low as before.
+- **Videos of the game** need the credit from the README in their description, or YouTube may claim them.
+- For other code: `Sfx.duck()` counts a story scene's song too (`Sfx.story_song`, set by `StoryMusic`). Which song plays where is the "story" table in `data/music.json`: the first track that is on disk plays.
+
 ## v0.148 (Dec 24): One bigger hangar, a terminal that swaps the craft, and every landing starts there
 Casper, after playing: "The Nu is way too big for the hangar, we either need to make the hangar bigger, or make a second hangar", "If we end up going for just the larger hangar, I want a terminal where I can swap the LAAT and the Nu class shuttle, and the holograms will fade the ships in", and "When I invade the ground of christopshis i still want to go to the hangar first instead of selecting from the holotable".
 

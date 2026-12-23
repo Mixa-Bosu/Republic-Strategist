@@ -19,7 +19,7 @@ extends Node
 const DIR := "res://assets/audio/"
 ## How loud, in dB. Every track in assets/audio/music is made about -15.5 LUFS,
 ## and a voice hums its line at about -24.
-const PICTURE := -7.0      # a shot, or words that nobody says aloud
+const PICTURE := -4.0      # a shot, or words that nobody says aloud
 const TALK := -14.0        # under somebody talking: 5 dB below his voice
 const CALL := -17.0        # under a call on the holotable, where voices are thinner
 const IN := 2.5            # seconds for a song to come up
@@ -55,6 +55,7 @@ func play(name: String, seconds := IN) -> bool:
 	_song.finished.connect(_song.play)      # (a file without a loop starts again)
 	_level()
 	_song.play()
+	Sfx.story_song = _song
 	return true
 
 
@@ -87,6 +88,8 @@ func _find(name: String) -> AudioStream:
 func _let_go(seconds: float) -> void:
 	if _song != null:
 		_leaving.append([_song, _up, maxf(seconds, 0.05), _bed])
+	if Sfx.story_song == _song:
+		Sfx.story_song = null
 	_song = null
 	cue = ""
 

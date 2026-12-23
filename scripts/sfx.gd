@@ -621,13 +621,13 @@ const MUSIC_DEFAULT := {
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0},
 	},
 	"story": {
-		"mixoo": ["music_command"],
-		"high_command": ["music_command"],
-		"crew": ["music_command"],
-		"scan": ["music_command"],
-		"won": ["music_command"],
-		"won_war": ["space_adventures", "music_command"],
-		"lost": ["music_command"],
+		"mixoo": ["call_to_adventure", "music_command"],
+		"high_command": ["katabasis_i", "music_command"],
+		"crew": ["the_distant_sun", "music_command"],
+		"scan": ["the_vision", "music_command"],
+		"won": ["where_stars_fall", "music_command"],
+		"won_war": ["titan", "space_adventures"],
+		"lost": ["the_fall", "music_command"],
 		"fight": ["escape_from_the_empire", "music_battle"]
 	},
 }
@@ -636,6 +636,7 @@ static var _table := {}
 static var _scene := ""          # the kind of battle whose music is running ("" = a plain looped track)
 static var _queue: Array = []    # the tracks that follow the one playing, in turn
 static var _queue_at := 0
+static var story_song: AudioStreamPlayer = null     # the song of the story scene that is on (StoryMusic)
 static var _quiet := THEME_QUIET
 
 
@@ -755,7 +756,15 @@ const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hype
 ## for, whichever is louder: a fly-by as the theme fades in is already held
 ## back, and so is one that starts just as it begins to sink (v0.55: thunder
 ## and a V-19 pass came in at full as the landing ended, over the theme).
+##
+## A story scene's song counts too, all the way from its first note: in the
+## opening the Mixoo-1's engines were 15 to 20 dB over the song that comes up
+## with her (Casper, Dec 23: "The music doesn't really fade in when the Mixoo-1
+## comes into the cutscene during the opening").
 static func duck(settled: bool = false, fx: bool = false) -> float:
+	if story_song != null and is_instance_valid(story_song):
+		var up := 1.0 if settled else clampf(inverse_lerp(-30.0, StoryMusic.PICTURE, story_song.volume_db), 0.0, 1.0)
+		return (THEME_DUCK_FX if fx else THEME_DUCK) * up
 	if _scene == "" or _music == null or not is_instance_valid(_music) or _quiet > THEME_LOUD - 0.5:
 		return 0.0
 	var at := _music.volume_db

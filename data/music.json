@@ -8,13 +8,13 @@
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0}
 	},
 	"story": {
-		"mixoo": ["music_command"],
-		"high_command": ["music_command"],
-		"crew": ["music_command"],
-		"scan": ["music_command"],
-		"won": ["music_command"],
-		"won_war": ["space_adventures", "music_command"],
-		"lost": ["music_command"],
+		"mixoo": ["call_to_adventure", "music_command"],
+		"high_command": ["katabasis_i", "music_command"],
+		"crew": ["the_distant_sun", "music_command"],
+		"scan": ["the_vision", "music_command"],
+		"won": ["where_stars_fall", "music_command"],
+		"won_war": ["titan", "space_adventures"],
+		"lost": ["the_fall", "music_command"],
 		"fight": ["escape_from_the_empire", "music_battle"]
 	}
 }

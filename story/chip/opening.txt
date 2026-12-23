@@ -43,7 +43,7 @@ One morning they put you in stasis. You were being moved off world, somewhere de
 But the Republic heard. And the news came so suddenly that they grabbed the closest force big enough to do something about it.
 [fade out 0.8]
 [cine flyby ship=mixoo behind=venator]
-[music mixoo 6]
+[music mixoo 4]
 [fade in 0.8]
 The 77th Expeditionary Fleet. A brand new regiment: one Venator, the Bastion, and one small frigate, the Mixoo-1.
 The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in alone.
