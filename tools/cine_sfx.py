@@ -4,7 +4,6 @@
     python3 tools/cine_sfx.py            writes into assets/audio/sfx/
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
-hyper_exit     a ship dropping out of hyperspace: the crack, then the boom
 gear_click     kit snapping home: a rifle turned over in the hands, a hand on a strap (v0.47)
 comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
 boots_land     a clone in armour landing off a jump (v0.47.1)
@@ -72,26 +71,6 @@ def gunship_ride():
     whine = np.sin(2 * np.pi * (round(1180 * secs) / secs) * t + 3.0 * w(2)) * 0.012
     hiss = shaped_noise(n, lambda f: band(f, 2500, 9000), 4) * 0.05
     save("gunship_ride", wind * 0.5 + gust + rumble * 0.5 + drone + whine + hiss, 0.7)
-
-
-def hyper_exit():
-    secs = 2.6
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    hit = 0.42                                    # the moment she arrives
-    # The run-in: a rising rush that is cut off dead.
-    rise = shaped_noise(n, lambda f: band(f, 300, 6000), 11)
-    sweep = np.sin(2 * np.pi * (90 * t + 900 * t ** 3))
-    pre = (rise * 0.5 + sweep * 0.5) * np.clip(t / hit, 0, 1) ** 3 * (t < hit)
-    # The arrival: a crack, and a deep boom that rolls away.
-    after = np.clip(t - hit, 0, None)
-    crack = shaped_noise(n, lambda f: band(f, 1500, 12000), 12) * np.exp(-after * 38.0) * (t >= hit)
-    boom = np.sin(2 * np.pi * (46 * after + 26 * np.exp(-after * 7.0) / 7.0 * -1.0)) * np.exp(-after * 2.4) * (t >= hit)
-    roll = shaped_noise(n, lambda f: band(f, 30, 220), 13) * np.exp(-after * 1.8) * (t >= hit)
-    air = shaped_noise(n, lambda f: band(f, 200, 2400), 14) * np.exp(-after * 3.2) * (t >= hit) * 0.35
-    out = pre * 0.45 + crack * 0.8 + boom * 1.0 + roll * 0.8 + air
-    out *= np.clip((secs - t) / 0.4, 0, 1)
-    save("hyper_exit", out, 0.85)
 
 
 def _burst(n, lo, hi, decay, seed):
@@ -227,7 +206,7 @@ def hangar_alarm():
     save("hangar_alarm", out, 0.7)
 
 
-ALL = [thunder, gunship_ride, hyper_exit, gear_click, comlink_off, boots_land, radio_open, hangar_alarm]
+ALL = [thunder, gunship_ride, gear_click, comlink_off, boots_land, radio_open, hangar_alarm]
 
 if __name__ == "__main__":
     import sys

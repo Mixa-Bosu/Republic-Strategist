@@ -125,8 +125,9 @@ var _rate := 1.0             # how fast the show runs (0 while the war is paused
 var _shown := 0.0            # seconds since the map was opened
 var _units := {}       # unit id -> {node, model, kind, side}
 var _pods := []        # pod nodes
-var _gun_ms := 0       # when a ship's gun was last heard, and a fighter's (real time)
-var _shot_ms := 0
+var _gun_ms := 0       # when a ship's gun was last heard (real time)
+var _due := []         # sounds on their way: [SpaceFx time, name, where, dB]
+var _deep: AudioStreamPlayer   # a big ship's engines, heard from close by
 var _sel := {}         # unit id -> true
 var _markers := []     # {pos: Vector3, t, col, kind}
 var _drag_from := Vector2.ZERO
@@ -176,6 +177,8 @@ func _ready() -> void:
 	_wings = DogFight.new()
 	_wings.fx = _fx
 	_wings.on_hit = func(uid: int, from: Vector3, at: Vector3, lands: float, torp: bool):
+		if torp:
+			_hear("torpedo", from, 0.0, 0.08)
 		if _units.has(uid) and _units[uid].has("rig"):
 			_hits.append({"at": lands, "uid": uid, "from": from, "aim": _units[uid].rig.to_local(at), "big": false, "torp": torp})
 	add_child(_wings)
@@ -185,6 +188,8 @@ func _ready() -> void:
 	add_child(_cam)
 	_build_ui()
 	_cam.snap()
+	Sfx.loop("space_bed", self)
+	_deep = Sfx.loop("engine_deep", self, -60.0)
 
 
 static func to_world(p: Vector2) -> Vector3:
@@ -214,6 +219,7 @@ func _clear() -> void:
 			d.queue_free()
 	_deaths.clear()
 	_hits.clear()
+	_due.clear()
 	_wings.clear()
 	_fx.clear()
 	_last_b = {}
@@ -434,6 +440,8 @@ func _make_wing(u: Dictionary) -> Dictionary:
 		var rig: ShipRig = _units[int(u.carrier)].rig
 		from = rig.to_world(rig.on_hull(SC.HP.hangar.at[0]))
 		launching = true
+		if _shown > 0.6:
+			_hear("fighter_launch", from)
 	var head := Vector3.BACK if node.position.z < 0.0 else Vector3.FORWARD
 	if mode == "defence":
 		head = Vector3.FORWARD
@@ -446,6 +454,7 @@ func _make_wing(u: Dictionary) -> Dictionary:
 ## Out of the battle: destroyed, jumped away, or landed.
 func _lose(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	v.out = true
+	Sfx.fade_out(v.get("crackle"))
 	_sel.erase(u.id)
 	if _follow == u.id:
 		_follow = -1
@@ -458,19 +467,22 @@ func _lose(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 			for c in v.craft:
 				_wings.kill(c)
 			v.craft.clear()
-			_bang(v.node.position, -14.0)
+			_hear("boom_fighter", v.node.position, 0.0, 0.12)
 		return
 	if v.has("pieces"):
 		for c in v.pieces:
 			_fx.pop(c.node.global_position, float(v.csize) * 0.8)
 			c.node.visible = false
 		v.pieces.clear()
-		_bang(v.node.position, -12.0)
+		_hear("boom_fighter", v.node.position, 2.0, 0.12)
 		return
 	var rig: ShipRig = v.rig
 	if gone:
 		v.leaving = 0.0   # to hyperspace: see _jump_out
+		_hear("hyper_out", rig.position, 0.0, 0.03, 1.0, JUMP_THUMP - 1.05)
 		return
+	if v.side == Game.REPUBLIC and mode == "battle":
+		_due.append([_fx.now + 2.2, "ship_lost", null, 0.0])
 	if rig.size > 2.4 or SC.is_big(u.kind):
 		var d := ShipDeath.begin(rig, _fx, _cam, v.vel)
 		_deaths.append(d)
@@ -479,11 +491,37 @@ func _lose(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 		_fx.blast(rig.position, rig.size * 0.55, v.vel * 0.5, 0.0, rig.size > 1.6)
 		_cam.shake(0.35, rig.position)
 		rig.visible = false
-		_bang(rig.position, -5.0)
+		_hear("boom_ship", rig.position, -5.0, 0.08, 1.3)
 
 
-func _bang(at: Vector3, loud: float) -> void:
-	Sfx.play("explosion", loud - clampf(_cam.global_position.distance_to(at) * 0.16, 0.0, 9.0))
+## Seconds into hyper_out.wav until she is gone with a thump, and into
+## hyper_in.wav until she slams to a stop.
+const JUMP_THUMP := 3.3
+const JUMP_STOP := 0.6
+
+
+## What happens out there, quieter the further off.
+func _hear(sound: String, at: Vector3, db := 0.0, jitter := 0.06, pitch := 1.0, late := 0.0) -> void:
+	Sfx.play(sound, db - clampf(_cam.global_position.distance_to(at) * 0.16, 0.0, 9.0), jitter, pitch, late)
+
+
+## Sounds whose moment has come, and the engines of whoever is right beside you.
+func _hear_due(delta: float) -> void:
+	for d in _due.duplicate():
+		if float(d[0]) <= _fx.now:
+			_due.erase(d)
+			if d[2] == null:
+				Sfx.play(String(d[1]), float(d[3]))
+			else:
+				_hear(String(d[1]), d[2], float(d[3]))
+	if _deep == null:
+		return
+	var near := 1.0
+	for id in _units:
+		var v: Dictionary = _units[id]
+		if v.has("rig") and not v.out and v.rig.visible and float(v.size) > 2.4 and v.rig.running():
+			near = minf(near, (_cam.global_position.distance_to(v.rig.position) - float(v.size) * 0.4) / (float(v.size) * 1.6))
+	_deep.volume_db = lerpf(_deep.volume_db, lerpf(0.0, -40.0, clampf(near, 0.0, 1.0)) if near < 1.0 else -60.0, 1.0 - exp(-delta * 3.0))
 
 
 # ================================================================ every frame
@@ -516,6 +554,7 @@ func _process(delta: float) -> void:
 			_rate = clampf(pow(Game.space.pace_of(b) / 40.0, 0.35), 0.7, 2.0)
 	var dt := minf(delta, 0.1) * _rate
 	_fx.frame(dt)
+	_hear_due(delta)
 	_stage.frame(_cam, dt)
 	var over := b.is_empty()
 	if over:
@@ -532,10 +571,13 @@ func _process(delta: float) -> void:
 		_move_units(b, dt)
 		_land_hits(b)
 	_wings.frame(dt)
-	for d in _deaths.duplicate():
-		if d.done():
-			_deaths.erase(d)
-		d.frame(dt)
+	for i in range(_deaths.size() - 1, -1, -1):
+		# (Her wreck frees itself once it has burnt out. Asking one that is
+		# gone brought the whole game down, ten seconds after a big ship blew up.)
+		if not is_instance_valid(_deaths[i]) or _deaths[i].done():
+			_deaths.remove_at(i)
+		else:
+			_deaths[i].frame(dt)
 	for t in _terrain:
 		t.node.rotation.y += dt * (0.006 if t.kind == "asteroids" else 0.012)
 	if not over:
@@ -622,6 +664,10 @@ func _move_ship(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt
 	_sync_damage(u, v, dt)
 	var vel: Vector3 = v.vel
 	if u.get("crippled", false):
+		if not v.get("dead", false):
+			v.dead = true
+			if _shown > 1.0:
+				_hear("ship_dead", rig.position, 2.0, 0.03)
 		# Adrift: listing over and turning slowly, fires burning, no lights.
 		v.high = float(v.high) - dt * 0.012
 		rig.engines(false, 0.0)
@@ -652,7 +698,14 @@ func _move_ship(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt
 	rig.tilt.rotation.z = float(v.bank) + sin(_fx.now * 0.5 + float(u.id)) * 0.012
 	rig.tilt.rotation.x = sin(_fx.now * 0.37 + float(u.id) * 2.0) * 0.008
 	rig.engines(speed > 0.0 and not (Game.space.hp_total(u, "engines") > 0 and Game.space.hp_down(u, "engines")), clampf(vel.length() / 1.6, 0.0, 1.0))
-	if float(u.get("ion_until", 0.0)) > float(b.get("last", 0.0)):
+	var stunned := float(u.get("ion_until", 0.0)) > float(b.get("last", 0.0))
+	if stunned != v.has("crackle"):
+		if stunned:
+			v.crackle = Sfx.loop_at("ion_crackle", rig, 0.0, 14.0, 110.0)
+		else:
+			Sfx.fade_out(v.crackle)
+			v.erase("crackle")
+	if stunned:
 		# Hit by an ion cannon: dead in space, crackling.
 		rig.engines(false, 0.0)
 		if randf() < dt * 9.0:
@@ -668,7 +721,7 @@ func _move_wing(_b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, d
 	var left: int = SC.craft_left(u)
 	while craft.size() > left and not craft.is_empty():
 		_wings.kill(craft.pop_at(randi() % craft.size()))
-		_bang(v.node.position, -17.0)
+		_hear("boom_fighter", v.node.position, -3.0, 0.12)
 	var high: float = v.high
 	var foe := {}
 	if not tgt.is_empty():
@@ -699,14 +752,21 @@ func _move_wing(_b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, d
 		v.head = (v.head as Vector3).slerp(way.normalized(), 1.0 - exp(-dt * 2.5)).normalized()
 	_wings.fly(craft, v.anchor, v.head, foe, SC.stats(u.kind).get("bomber", false), BOLT_COL.get(u.side, Color.WHITE), dt)
 	v.node.position = DogFight.middle(craft, v.anchor)
-	if not foe.is_empty() and dt > 0.0:
-		_gun_sound(true)
+	if not foe.is_empty() and dt > 0.0 and randf() < 0.3:
+		Sfx.play("fighter_guns", 0.0, 0.12)
+	if dt > 0.0 and not craft.is_empty():
+		var c = craft[0]
+		if c.state != DogFight.HANGAR and c.speed > 4.0 and c.pos.distance_to(_cam.global_position) < 4.5:
+			Sfx.play("fighter_pass", 0.0, 0.05)
 
 
 ## Out of hyperspace: a streak that slams to a stop where she belongs.
 func _jump_in(v: Dictionary, goal: Vector3, dt: float) -> void:
 	var rig: ShipRig = v.rig
-	v.jump = float(v.jump) + dt
+	var was := float(v.jump)
+	v.jump = was + dt
+	if was < 0.75 - JUMP_STOP and float(v.jump) >= 0.75 - JUMP_STOP:
+		_hear("hyper_in", goal, 0.0, 0.04)
 	var u := clampf((float(v.jump) - 0.25) / 0.5, 0.0, 1.0)
 	var fwd := Vector3(sin(v.yaw), 0, cos(v.yaw))
 	rig.visible = u > 0.0
@@ -719,7 +779,6 @@ func _jump_in(v: Dictionary, goal: Vector3, dt: float) -> void:
 		v.vel = fwd * 0.8
 		rig.scale = Vector3.ONE
 		_fx.flash(goal - fwd * rig.size * 0.3, rig.size * 1.8, Color(0.7, 0.85, 1.0), 0.6)
-		_bang(goal, -16.0)
 
 
 func _jump_out(v: Dictionary, dt: float) -> void:
@@ -797,6 +856,8 @@ func _sync_pods(b: Dictionary) -> void:
 		mi.material_override = Models.glow(Color(1.0, 0.95, 0.7), 0.95)
 		add_child(mi)
 		_pods.append(mi)
+		if _shown > 0.6:
+			_hear("pod_launch", to_world(b.pods[_pods.size() - 1].pos), 0.0, 0.1)
 	while _pods.size() > b.pods.size():
 		_pods.pop_back().queue_free()
 	for i in b.pods.size():
@@ -842,6 +903,7 @@ func _fire(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt: flo
 			var lands := _fx.bolt(muzzle, spot, col, wide * 0.6, 0.6, 28.0, wait)
 			_fx.flash(spot, 0.45, Color(1.0, 0.75, 0.45), 0.18, 0.7, 0.5, lands - _fx.now)
 			_fx.fire(spot, 0.4, 0.6, Vector3.ZERO, lands - _fx.now, 0.0, 0.7)
+			_due.append([lands, "flak", spot, 0.0])
 		else:
 			there = _aim_at(tgt, tv, muzzle)
 			var lands := _fx.bolt(muzzle, there, col, wide, wide * 13.0, 23.0, wait)
@@ -850,7 +912,7 @@ func _fire(b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, dt: flo
 			else:
 				_fx.flash(there, 0.35, Color(1.0, 0.75, 0.45), 0.2, 0.8, 0.4, lands - _fx.now)
 		_fx.flash(muzzle, wide * 4.5, col.lightened(0.3), 0.14, 0.8, 0.2, wait, v.vel)
-	_gun_sound(false, muzzle_dist(rig.position))
+	_gun_sound(muzzle_dist(rig.position))
 
 
 func muzzle_dist(at: Vector3) -> float:
@@ -888,9 +950,11 @@ func _land_hits(b: Dictionary) -> void:
 		var k := 1.0 if h.big else 0.45
 		if float(u.get("shield", 0.0)) > 0.0 and not h.torp:
 			rig.shield_hit(at)
+			_hear("ship_shield_hit", at, 0.0 if h.big else -5.0, 0.1)
 			_fx.flash(at, 0.55 * k + 0.1, rig.shield_col(), 0.22, 0.55)
 			continue
 		_fx.flash(at, 0.6 * k + 0.12, Color(1.0, 0.7, 0.4), 0.2, 0.8)
+		_hear("torpedo_hit" if h.torp else "hull_hit", at, 0.0 if h.big or h.torp else -5.0, 0.1)
 		if h.torp:
 			_fx.pop(at, 0.4, v.vel)
 			rig.burn(rig.near(at))
@@ -903,15 +967,11 @@ func _land_hits(b: Dictionary) -> void:
 
 
 ## The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
-## tape pull, a fighter's the blaster bolt. Not every one of them: a fleet
-## fires ten a second. The further off, the quieter (v0.60).
-func _gun_sound(small: bool, far := 20.0) -> void:
+## tape pull. Not every one of them: a fleet fires ten a second. The further
+## off, the quieter (v0.60). Fighters and gun platforms: "fighter_guns".
+func _gun_sound(far := 20.0) -> void:
 	var now := Time.get_ticks_msec()
-	if small:
-		if now - _shot_ms > 320 and randf() < 0.3:
-			_shot_ms = now
-			Sfx.play("blaster_clone", -21.0, 0.12, 1.15)
-	elif now - _gun_ms > 560:
+	if now - _gun_ms > 560:
 		_gun_ms = now
 		Sfx.play("turbolaser", -12.0 - clampf(far * 0.14, 0.0, 8.0), 0.1)
 
@@ -1373,7 +1433,7 @@ func _fire_ability(id: String) -> void:
 		if not u.is_empty() and Game.space.use_ability(b, u, id):
 			fired = true
 	if fired:
-		Sfx.play("ui_confirm")
+		Sfx.play({"shields": "shields_up", "repair": "ship_repair", "repairs": "ship_repair"}.get(id, "ui_confirm"))
 	_hud.again()
 
 
@@ -1666,6 +1726,7 @@ func _update_bubble(b: Dictionary) -> void:
 	if b.units.any(func(u): return u.kind == "shieldgen" and u.hull > 0.0 and not u.gone):
 		return
 	_bubble_on = false
+	Sfx.play("world_shield")
 	var mat: ShaderMaterial = _bubble.material_override
 	var bub := _bubble
 	var tw := create_tween()
@@ -1772,6 +1833,7 @@ func _sync_damage(u: Dictionary, v: Dictionary, dt: float) -> void:
 	var sh := float(u.get("shield", 0.0))
 	if float(v.shield) > 0.0 and sh <= 0.0 and not v.fresh:
 		rig.shield_down()
+		_hear("ship_shield_break", rig.position, 0.0, 0.05)
 	v.shield = sh
 	var marks: int = int(hf < 0.75) + int(hf < 0.5) + int(hf < 0.25)
 	while v.breaches < marks:
@@ -1810,6 +1872,7 @@ func _breach(v: Dictionary, at: Vector3, burst: bool) -> void:
 	rig.burn(rig.near(gp), burst)
 	if burst:
 		var out: Vector3 = (gp - rig.global_position).normalized()
+		_hear("hull_hit", gp, 3.0, 0.08, 0.9)
 		_fx.pop(gp, rig.size * 0.1, v.vel + out * 0.4)
 		_fx.shards(gp, 8, rig.size * 0.022, 2.2, 2.4, v.vel, out)
 
@@ -2050,7 +2113,7 @@ func _update_static(u: Dictionary, v: Dictionary, dt: float, tgt: Dictionary) ->
 	while pieces.size() > left and not pieces.is_empty():
 		var gone: Dictionary = pieces.pop_at(randi() % pieces.size())
 		_fx.pop(gone.node.global_position, float(v.csize) * 0.8)
-		_bang(gone.node.global_position, -14.0)
+		_hear("boom_fighter", gone.node.global_position, 0.0, 0.12)
 		gone.node.queue_free()
 	for c in pieces:
 		var n: ShipRig = c.node
@@ -2076,7 +2139,7 @@ func _update_static(u: Dictionary, v: Dictionary, dt: float, tgt: Dictionary) ->
 		_fx.flash(from, 0.25, col, 0.14, 0.8)
 		if tv.has("rig"):
 			_hits.append({"at": lands, "uid": tgt.id, "from": from, "aim": tv.rig.to_local(at), "big": false, "torp": false})
-		_gun_sound(true)
+		Sfx.play("fighter_guns", 0.0, 0.12)
 
 
 ## A planetary ion cannon just fired: one fat bolt up to its target, and
@@ -2097,6 +2160,7 @@ func _ion_fx(b: Dictionary, u: Dictionary, v: Dictionary) -> void:
 	var to: Vector3 = tv.node.position
 	var size: float = tv.size
 	var lands := _fx.bolt(from, to, Color(0.45, 0.72, 1.0), 0.5, 5.0, 38.0) - _fx.now
+	_hear("ion_shot", from, 2.0, 0.03)
 	_fx.flash(from, 3.0, Color(0.55, 0.8, 1.0), 0.5, 1.0)
 	_fx.flash(to, size * 1.5, Color(0.55, 0.8, 1.0), 0.6, 1.0, 0.6, lands)
 	_fx.ring(to, size * 1.3, 1.1, Color(0.5, 0.75, 1.0, 0.8), Vector3.UP, lands)

@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.128 (Dec 23): Space battles you can hear
+The sounds Casper picked for space, plus one crash gone.
+
+- **Hits:** shields crackle where a shot lands, bare plating booms, torpedoes leave with a thump and hit with a clang. A ship's shields go down with the heavy slam he asked for.
+- **Flak** bursts where it goes off, not where it was fired.
+- **A big ship going up** is an enormous, deep blast that rolls on for seven seconds, in battles and in the story's scenes.
+- **Hyperspace:** ships slam in with a deep hum after, and leave with a thump, sucked away (his words, both of them).
+- **Up close** you hear a big ship's engines, and fighters that shoot past the camera. A ship hit by an ion cannon crackles until she has power again.
+- Escape pods, a planet's shield coming down, "power to shields" and repair crews have a sound of their own. Under it all: the quiet of space.
+- Nearly everything is quieter the further off it is.
+- **Crash fixed:** about ten seconds after a big ship had blown up, once her wreck had burnt out, the whole game closed if you were still watching the battle. It was there since v0.60.
+- Still the old sounds, or none, until he has picked: fighters' guns, a fighter blowing up, fighters leaving the hangar, a big ship losing power, one of your ships lost. (The big guns stay as they are: his pick.)
+
 ## v0.127 (Dec 23): Our own bandolier for everybody, and the three packs are out
 Casper: "I don't want the other packs in the game, I only want the weapons, unassigned, and droid packs in the game from him", "we can use the bodygroups from the packs ... just have to texture it to be our own", "Keep all of the pieces but use our own new bandoiler model that looks way better. Give the rocket to the ordanance guy in the 77th that we have", and "make sure that bandoiler model is standard for our bodygroups from now on".
 

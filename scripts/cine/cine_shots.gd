@@ -19,6 +19,7 @@ extends RefCounted
 ## a kind like "ocean", or "none"), foes (kinds of the other side's ships).
 
 const JUMP := 0.42   ## seconds a ship takes to drop out of hyperspace
+const JUMP_BOOM := 0.6   ## seconds into hyper_in until she slams to a stop
 
 
 static func names() -> Array:
@@ -150,7 +151,7 @@ static func arrival(opts := {}) -> CineShot:
 	var prev := L
 	var bigs := 0
 	var smalls := 0
-	s.sounds = [[at - 0.42, "hyper_exit", 0.0], [at + 0.9, "cruiser_pass", -4.0]]
+	s.sounds = [[at - JUMP_BOOM, "hyper_in", 0.0], [at + 0.9, "cruiser_pass", -4.0]]
 	for n in rest.size():
 		var e := CineKit.ship(String(rest[n]))
 		var el := float(e.get_meta("length"))
@@ -168,7 +169,7 @@ static func arrival(opts := {}) -> CineShot:
 			smalls += 1
 		_jump(s, e, mark, 0.0, at + gap * float(n + 1), L * 0.07)
 		if n < 4:
-			s.sounds.append([at + gap * float(n + 1) - 0.42, "hyper_exit", -7.0 - 1.5 * n])
+			s.sounds.append([at + gap * float(n + 1) - JUMP_BOOM, "hyper_in", -7.0 - 1.5 * n])
 	_planet(s, opts, Vector3(-L * 3.0, -L * 10.6, L * 7.0), L * 10.0)
 	# Off her port bow and a little above the deck, looking back at her:
 	# higher and further out the more big ships there are behind her.
@@ -358,7 +359,7 @@ static func ambush(opts := {}) -> CineShot:
 			bolts.add(from, to + Vector3(0, 0, -L * 0.4), at + 0.25 + rng.randf() * 1.6, L * 14.0, red, L * 0.075, rng.randf_range(1.1, 2.2), L * 0.5 if hit else 0.0)
 	for b in [[1.9, Vector3(0.1, 0.05, 0.2), 0.7], [3.1, Vector3(-0.12, 0.02, -0.15), 0.9], [4.4, Vector3(0.05, 0.08, 0.3), 1.2]]:
 		blasts.add((b[1] as Vector3) * L, float(b[0]), L * float(b[2]))
-	s.sounds = [[at - 0.42, "hyper_exit", -1.0], [1.9, "explosion", -6.0], [3.1, "explosion", -5.0], [4.4, "explosion", -3.0]]
+	s.sounds = [[at - JUMP_BOOM, "hyper_in", -1.0], [1.9, "explosion", -6.0], [3.1, "explosion", -5.0], [4.4, "explosion", -3.0]]
 	s.step(func(t: float, _dt: float):
 		bolts.position = ship.position if t >= at else Vector3.ZERO
 		blasts.position = bolts.position
@@ -412,7 +413,7 @@ static func wreck(opts := {}) -> CineShot:
 	var end_at := 2.6
 	blasts.add(Vector3(0, 0.02, 0.12) * W, end_at, W * 0.9, Color(1.0, 0.8, 0.55))
 	blasts.add(Vector3(0, 0.02, -0.15) * W, end_at + 0.35, W * 0.7, Color(1.0, 0.7, 0.4))
-	booms.append([end_at, "explosion", 0.0])
+	booms.append([end_at, "boom_ship", 0.0])
 	s.sounds = booms
 	# What is left of her: plates and spars thrown out from the break.
 	var chunks := MultiMeshInstance3D.new()

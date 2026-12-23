@@ -148,6 +148,7 @@ func frame(dt: float) -> void:
 			var at := rig.to_world(rig.on_hull(p[0]))
 			var out := (rig.tilt.global_basis * (p[1] as Vector3)).normalized()
 			fx.pop(at, size * randf_range(0.05, 0.11), out * size * 0.12 + drift)
+			Sfx.play("hull_hit", -2.0, 0.12)
 			rig.burn(p)
 		if _t >= _break_at:
 			_break()
@@ -186,7 +187,7 @@ func _break() -> void:
 		fx.pop(rig.to_world(Vector3(0, 0, _cut + randf_range(-0.28, 0.28)) * size), size * randf_range(0.08, 0.16), drift, 0.12 + i * 0.13)
 	if cam:
 		cam.shake(0.75 + size * 0.05, core)
-	Sfx.play("explosion", -2.0 if cam and cam.global_position.distance_to(core) < 30.0 else -7.0)
+	Sfx.play("boom_ship", 0.0 if cam and cam.global_position.distance_to(core) < 30.0 else -5.0, 0.04)
 	var lie := rig.tilt.global_transform
 	for keep in [1.0, -1.0]:
 		var made := _half(keep)

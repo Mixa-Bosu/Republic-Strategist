@@ -49,11 +49,14 @@ const STAND_INS := {
 	# weather
 	"rain_jungle": ["rain_loop", 0.0, 1.0], "wind_light": ["wind_loop", -3.0, 1.0], "wind_snow": ["wind_loop", 0.0, 1.0], "wind_sand": ["wind_loop", 0.0, 1.0], "wind_ash": ["wind_loop", 0.0, 1.0],
 	"thunder_near": ["thunder", 0.0, 1.0], "thunder_far": ["thunder", 0.0, 1.0],
+	# space
+	"fighter_guns": ["blaster_clone", -21.0, 1.15], "boom_fighter": ["explosion", -14.0, 1.0],
 }
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
 const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
-	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300}
+	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300,
+	"fighter_guns": 320, "flak": 260, "ship_shield_hit": 420, "hull_hit": 460, "torpedo": 700, "torpedo_hit": 500, "boom_fighter": 220, "pod_launch": 350, "fighter_launch": 900, "fighter_pass": 5200}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
 ## holocall get radio_open.wav, a channel opening (a short rush of static that
@@ -169,7 +172,10 @@ static func _root() -> Node:
 
 
 ## Plays a sound once. pitch_jitter makes repeats sound less samey.
-static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
+## late: seconds into the file to start at.
+static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0, late: float = 0.0) -> void:
+	if _crowded(name):
+		return
 	var from := _source(name)
 	name = from[0]
 	volume_db += float(from[1])
@@ -187,7 +193,7 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 		return
 	root.add_child(p)
 	p.finished.connect(p.queue_free)
-	p.play()
+	p.play(late)
 
 
 ## One press, one sound: a button clicks by itself, and what it does often
@@ -661,7 +667,7 @@ static func _next_track() -> void:
 
 
 ## Engine sounds: a cutscene plays these lower while the music is up.
-const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hyper_exit"]
+const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hyper_in", "hyper_out"]
 
 
 ## How far a cutscene's engines step back for the music, in dB (0 or less):

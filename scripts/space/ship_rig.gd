@@ -310,6 +310,10 @@ func engines(on: bool, thrust: float) -> void:
 	want_power = (0.35 + 0.95 * thrust) if on else 0.0
 
 
+func running() -> bool:
+	return _engine_on
+
+
 ## (CineKit.throttle only finds a ship's first engine: Godot renames the rest.)
 func _throttle(p: float) -> void:
 	if _jets.is_empty():
