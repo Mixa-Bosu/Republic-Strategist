@@ -47,6 +47,8 @@ var _to := {}                  # and the one it's for
 var _down := false             # and it's touched the deck
 var _hands := CrewHands.new()
 var _sound: AudioStreamPlayer3D
+var _stream: AudioStream         # what it plays, and its name
+var _heard := ""
 var _last := 0.0               # where his clip was a frame ago
 var _seen := false
 var _slid := 0.0
@@ -228,6 +230,8 @@ func _pile_here() -> int:
 
 func _play(b: Dictionary, blend: float) -> void:
 	m.clip = b.clip
+	if b.clip == "life/stretch":
+		walk.rustle(m)
 	if b.do == "set":
 		m.rig.play_part(b.clip, b.from, b.to, blend, -1.0)
 	elif float(b.to) > 0.0:
@@ -312,19 +316,17 @@ func _play_sound(file: String, db: float, unit: float, loops := false) -> void:
 		_sound.attenuation_filter_cutoff_hz = 9000.0
 		m.rig.add_child(_sound)
 		_sound.position = Vector3(0, 1.0, 0.4)
-	var s := Sfx.stream(file)
+	if _heard != file:
+		_heard = file
+		_stream = Sfx.looped(file) if loops else Sfx.stream(file)
+	var s := _stream
 	if s == null or Sfx.muted:
 		return
-	if loops and s is AudioStreamWAV and (s as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED:
-		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
-		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		w.loop_end = int(w.get_length() * w.mix_rate)
-		s = w
 	_sound.stream = s
 	_sound.volume_db = db
 	_sound.unit_size = unit
-	_sound.pitch_scale = 1.0 if loops else randf_range(0.92, 1.08)
-	_sound.play()
+	_sound.pitch_scale = 1.0 if loops else randf_range(0.95, 1.05)
+	_sound.play(randf() * s.get_length() if file == "weld_torch" else 0.0)
 
 
 ## The song, from wherever he is in it: faint through a shut door.
@@ -350,7 +352,7 @@ func _torch(yes: bool) -> void:
 	(_fire.light as OmniLight3D).visible = yes
 	(_fire.sparks as CPUParticles3D).emitting = yes
 	if yes:
-		_play_sound("job_torch", -13.0, 2.2, true)
+		_play_sound("weld_torch", 0.0, 2.2, true)
 	elif _sound != null and is_instance_valid(_sound):
 		_sound.stop()
 
@@ -379,7 +381,7 @@ func _work(b: Dictionary, delta: float) -> void:
 				var hit := 0.52 if kind == "hammer" else 0.25
 				if at >= hit and _last < hit and t > 0.4:
 					if kind == "hammer":
-						_play_sound("job_hammer", -11.0, 3.5)
+						_play_sound("hammer_metal", 0.0, 3.5)
 					else:
 						_play_sound("job_cloth", -20.0, 1.6)
 				_last = at
@@ -402,7 +404,7 @@ func _work(b: Dictionary, delta: float) -> void:
 				# (here and not in `pose`: nobody poses him behind a shut door)
 				if t > 1.35 and not _down:
 					_down = true
-					_play_sound("job_crate", -13.0, 2.5)
+					_play_sound("crate_stack", 0.0, 2.5)
 				if t > 1.5:
 					_set_down()
 			to = 16.0 * sin(PI * clampf(t / 1.2, 0.0, 1.0)) if b.do == "lift" else (16.0 * sin(PI * clampf((t - 0.5) / 1.3, 0.0, 1.0)) if b.do == "set" else 0.0)
@@ -447,7 +449,7 @@ func _sweep(delta: float) -> void:
 	# A stroke of the broom, and the sound of it.
 	var u := fmod(t, 1.9) / 1.9
 	if u >= 0.1 and _last < 0.1:
-		_play_sound("job_broom", -19.0, 2.0)
+		_play_sound("broom_sweep", 0.0, 2.0)
 	_last = u
 
 

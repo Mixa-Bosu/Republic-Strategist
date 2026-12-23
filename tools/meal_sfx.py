@@ -1,6 +1,6 @@
-"""The small sounds of a dinner in the mess hall (PlayerMeal): a tray put
-down, a ladle of stew, a spoon in a bowl, a sip. All made here from noise and
-sines.
+"""Two sounds of a dinner in the mess hall (PlayerMeal): a tray put down and a
+ladle of stew. Made here from noise and sines. (The spoon and the sip are
+recordings now, v0.129.)
 
     python3 tools/meal_sfx.py        writes assets/audio/sfx/*.wav
 """
@@ -57,13 +57,6 @@ def tray():
     save("tray", late(late(knock, 0.36, 0.055, 0.6), 0.45, 0.12, 0.22) * np.minimum(1, times(0.45) * 700), 0.55)
 
 
-def spoon():
-    t = times(0.28)
-    x = ring(t, [(2480, 1.0, 26), (3950, 0.6, 34), (5630, 0.35, 44), (7320, 0.2, 60)]) + 0.5 * band(rng.standard_normal(len(t)), 2000, 8000) * np.exp(-160 * t)
-    scrape = band(rng.standard_normal(len(t)), 2600, 6500) * np.exp(-((t - 0.13) / 0.05) ** 2) * 0.09
-    save("spoon", (late(x, 0.28, 0.09, 0.3) + scrape) * np.minimum(1, t * 1500), 0.4)
-
-
 def ladle():
     t = times(0.62)
     x = np.zeros(len(t))
@@ -78,17 +71,6 @@ def ladle():
     save("ladle", x, 0.6)
 
 
-def sip():
-    t = times(0.42)
-    shape = np.sin(np.pi * np.minimum(1, t / 0.3)) ** 1.5 * (t < 0.3)
-    x = band(rng.standard_normal(len(t)), 900, 4200) * shape * (0.7 + 0.3 * np.sin(2 * np.pi * 27 * t))
-    u = np.maximum(0.0, t - 0.31)
-    x = 0.5 * x / np.abs(x).max() + 0.5 * np.sin(2 * np.pi * (170 + 260 * u) * u) * np.exp(-40 * u) * np.minimum(1, u * 200)
-    save("sip", x, 0.4)
-
-
 if __name__ == "__main__":
     tray()
-    spoon()
     ladle()
-    sip()

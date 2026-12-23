@@ -753,7 +753,7 @@ func _move_wing(_b: Dictionary, u: Dictionary, v: Dictionary, tgt: Dictionary, d
 	_wings.fly(craft, v.anchor, v.head, foe, SC.stats(u.kind).get("bomber", false), BOLT_COL.get(u.side, Color.WHITE), dt)
 	v.node.position = DogFight.middle(craft, v.anchor)
 	if not foe.is_empty() and dt > 0.0 and randf() < 0.3:
-		Sfx.play("fighter_guns", 0.0, 0.12)
+		Sfx.play("fighter_guns_droid" if u.side == Game.CIS else "fighter_guns", 0.0, 0.08)
 	if dt > 0.0 and not craft.is_empty():
 		var c = craft[0]
 		if c.state != DogFight.HANGAR and c.speed > 4.0 and c.pos.distance_to(_cam.global_position) < 4.5:
@@ -968,7 +968,8 @@ func _land_hits(b: Dictionary) -> void:
 
 ## The guns are heard (v0.55, Casper's sounds): a ship's bolt is the slow
 ## tape pull. Not every one of them: a fleet fires ten a second. The further
-## off, the quieter (v0.60). Fighters and gun platforms: "fighter_guns".
+## off, the quieter (v0.60). Fighters and gun platforms have their own:
+## fighter_guns, fighter_guns_droid, fighter_guns_pad.
 func _gun_sound(far := 20.0) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _gun_ms > 560:
@@ -2139,7 +2140,7 @@ func _update_static(u: Dictionary, v: Dictionary, dt: float, tgt: Dictionary) ->
 		_fx.flash(from, 0.25, col, 0.14, 0.8)
 		if tv.has("rig"):
 			_hits.append({"at": lands, "uid": tgt.id, "from": from, "aim": tv.rig.to_local(at), "big": false, "torp": false})
-		Sfx.play("fighter_guns", 0.0, 0.12)
+		Sfx.play("fighter_guns_pad", 0.0, 0.08)
 
 
 ## A planetary ion cannon just fired: one fat bolt up to its target, and

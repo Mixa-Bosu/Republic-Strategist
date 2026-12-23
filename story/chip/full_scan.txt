@@ -11,7 +11,7 @@ Cider: Hunker? We're starting.
 Hunker: Rerouting now, Doc. Engines to standby. Guns to standby. Caf machine to... sorry, Halves. Caf machine to standby.
 Hunker: She's all yours. Nobody's flying anywhere till you say so.
 [hide hunker]
-[sfx room_hum -4]
+[sfx room_hall -8]
 [tint blue 0.14]
 The lights dim all over the ship. Somewhere aft the reactor drops to a low hum, and every bit of power it has goes into the ring of the scanner, closing round your head.
 Cider: There. Every layer of that chip, one slice at a time. Two turns, and I'll know more about it than the droid who built it.

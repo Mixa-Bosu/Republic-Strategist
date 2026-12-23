@@ -1469,7 +1469,7 @@ func _doors(delta: float) -> void:
 func _door_sound(at: Vector3) -> void:
 	var far: float = room._camera.global_position.distance_to(at) if room._camera != null else 0.0
 	if far < 14.0:
-		Sfx.play("door", -14.0 - maxf(0.0, far - 2.5) * 1.6, 0.08)
+		Sfx.play("lift_doors", -2.0 - maxf(0.0, far - 2.5) * 1.6, 0.03)
 
 
 ## You want the lift. False if one of them is stepping in or out of it just
@@ -1552,6 +1552,8 @@ func _sit_or_stand(m: Man) -> void:
 		m.doing = SETTLE
 		m.t = 0.0
 		m.from = m.rig.transform
+		if sits_at(m.place):
+			rustle(m)
 		if m.meal == null:
 			_settled(m, 0.85)
 	else:
@@ -1887,14 +1889,27 @@ func _open(key: String) -> bool:
 	return n == null or n.visible
 
 
+## Cloth under his plates as he sits down, gets up or stretches, only near you.
+func rustle(m: Man) -> void:
+	var far := _how_far(m)
+	if far < 9.0:
+		Sfx.play("armour_move", -maxf(0.0, far - 1.5) * 2.0, 0.06)
+
+
+## Metres from your eyes to him; far too many if he can't be seen anyway.
+func _how_far(m: Man) -> float:
+	if m.rig == null or not m.rig.visible or room._camera == null:
+		return 999.0
+	return room._camera.global_position.distance_to(m.rig.global_position + Vector3(0, 1.2, 0))
+
+
 ## A quiet boot on the deck, only near you.
 func _footfall(m: Man) -> void:
-	if not m.rig.visible or room._camera == null or room._camera.global_position.distance_to(m.rig.global_position) > 9.0:
+	if _how_far(m) > 9.0:
 		return
 	if m.foot == null:
 		m.foot = AudioStreamPlayer3D.new()
-		m.foot.stream = Sfx.stream("step")
-		m.foot.volume_db = -20.0
+		m.foot.stream = Sfx.stream("step_crew")
 		m.foot.unit_size = 2.0
 		m.foot.max_distance = 10.0
 		m.foot.max_polyphony = 2
@@ -1902,5 +1917,5 @@ func _footfall(m: Man) -> void:
 		m.rig.set_meta("foot", m.foot)
 	if Sfx.muted or m.foot.stream == null:
 		return
-	m.foot.pitch_scale = 0.8 * randf_range(0.9, 1.12)
+	m.foot.pitch_scale = randf_range(0.95, 1.05)
 	m.foot.play()

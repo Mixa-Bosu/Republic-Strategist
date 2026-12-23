@@ -1,6 +1,6 @@
-"""The small sounds of the clones at work aboard the Mixoo-1 (CrewJob): a
-torch on metal, a hammer on a hull, a broom, a cloth, a crate set down, and a
-slow tune on six strings. All made here from noise and sines.
+"""Two sounds of the clones at work aboard the Mixoo-1 (CrewJob): a cloth, and
+a slow tune on six strings. Made here from noise and sines. (The torch, the
+hammer, the broom and the crates are recordings now, v0.129.)
 
     python3 tools/job_sfx.py        writes assets/audio/sfx/job_*.wav
 """
@@ -39,42 +39,10 @@ def looped(x, fade):
     return y
 
 
-def torch():
-    n = int(2.6 * RATE)
-    t = np.arange(n) / RATE
-    hiss = band(rng.standard_normal(n), 1800, 8000)
-    buzz = sum(np.sin(2 * np.pi * 100 * k * t + k) / k for k in (1, 2, 3, 5, 7))
-    crackle = np.zeros(n)
-    for at in rng.integers(0, n - 400, 260):
-        crackle[at:at + 300] += rng.uniform(0.3, 1.0) * rng.standard_normal(300) * np.exp(-np.arange(300) / 45)
-    x = 0.5 * hiss + 0.12 * buzz + 0.9 * band(crackle, 900, 9000)
-    save("job_torch", looped(x, 0.4), 0.5)
-
-
-def hammer():
-    n = int(0.9 * RATE)
-    t = np.arange(n) / RATE
-    x = np.zeros(n)
-    # (a hull plate rings at pitches that don't belong together)
-    for f, a, d in ((410, 0.8, 9), (733, 1.0, 11), (1187, 0.7, 15), (1930, 0.5, 22), (2870, 0.35, 30), (4210, 0.2, 45)):
-        x += a * np.sin(2 * np.pi * f * t + rng.uniform(0, 6)) * np.exp(-d * t)
-    x += 1.6 * band(rng.standard_normal(n), 300, 5000) * np.exp(-90 * t)
-    save("job_hammer", x * np.minimum(1, t * 900), 0.7)
-
-
 def swish(name, secs, lo, hi, shape):
     n = int(secs * RATE)
     u = np.linspace(0, 1, n)
     save(name, band(rng.standard_normal(n), lo, hi) * shape(u), 0.5)
-
-
-def crate():
-    n = int(0.45 * RATE)
-    t = np.arange(n) / RATE
-    x = 1.2 * np.sin(2 * np.pi * (95 - 60 * t) * t) * np.exp(-16 * t) + band(rng.standard_normal(n), 200, 2600) * np.exp(-45 * t)
-    late = int(0.05 * RATE)
-    x[late:] += 0.5 * x[:-late]   # (one side of it, then the other)
-    save("job_crate", x * np.minimum(1, t * 500), 0.7)
 
 
 def pluck(freq, secs, bright=0.5):
@@ -122,9 +90,5 @@ def tune():
 
 
 if __name__ == "__main__":
-    torch()
-    hammer()
-    swish("job_broom", 0.85, 1500, 7000, lambda u: np.sin(np.pi * u ** 0.8) ** 1.5)
     swish("job_cloth", 0.5, 700, 4200, lambda u: np.sin(np.pi * u) ** 1.3)
-    crate()
     tune()

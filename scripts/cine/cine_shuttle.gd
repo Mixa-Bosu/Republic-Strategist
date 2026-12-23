@@ -998,10 +998,10 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 		if float(m.grab_t0) > 0.0:
 			s.sounds.append([float(m.grab_t0) + 0.3, "gear_click", -9.0])
 		for k in 5:
-			s.sounds.append([float(m.t_foot) - 0.5 + 0.21 * float(k), "step", -13.0 - 0.8 * float(k)])
+			s.sounds.append([float(m.t_foot) - 0.5 + 0.21 * float(k), "step_deck", 2.0 - 0.8 * float(k)])
 	if not sc.boss.is_empty():
 		for k in 4:
-			s.sounds.append([float(sc.boss.t_top) - 0.9 + 0.3 * float(k), "step", -13.0])
+			s.sounds.append([float(sc.boss.t_top) - 0.9 + 0.3 * float(k), "step_deck", 2.0])
 		s.sounds.append([float(sc.boss.t_press), "gear_click", -8.0])
 		s.sounds.append([float(sc.boss.t_press) + 0.2, "door", -8.0])
 		s.sounds.append([float(sc.boss.t_shut) - 0.05, "boots_land", -9.0])
@@ -1398,7 +1398,7 @@ static func land(opts := {}) -> CineShot:
 		[float(cut.away) + 0.8, "laat_pass", -3.0]]
 	for m in sc.men:
 		for k in 6:
-			s.sounds.append([float(m.from) + 1.0 + 0.2 * float(k), "step", -12.0 - float(k)])
+			s.sounds.append([float(m.from) + 1.0 + 0.2 * float(k), "step_deck", 3.0 - float(k)])
 		s.sounds.append([float(m.t_knee) + 1.2, "gear_click", -13.0])
 	if not sc.boss.is_empty():
 		s.sounds.append([float(sc.boss.t_check) + float(CineMoves.note("check_walk", "tug")), "gear_click", -7.0])

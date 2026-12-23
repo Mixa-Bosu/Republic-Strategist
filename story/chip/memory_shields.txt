@@ -4,7 +4,7 @@
 # Casper to write over.
 [bg mixoo_medbay cut]
 [music stop]
-[sfx room_hum -6]
+[sfx room_hall -8]
 [show cider neutral right]
 Cider: Lie back, sir. It's the smallest current this thing can make. I tried it on Stew first.
 You: And?

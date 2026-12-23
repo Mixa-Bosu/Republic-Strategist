@@ -72,7 +72,7 @@ var _intro_playing := false
 var _dragging := false
 var _panning := false
 var _time := 0.0
-var _hum: AudioStreamPlayer
+var _sound: RoomSound
 var _dressing := {}
 
 # HUD
@@ -193,6 +193,7 @@ func _ready() -> void:
 	holo = HoloMap.new()
 	holo.position = Vector3(0, HOLO_Y, 0)
 	add_child(holo)
+	_room_noises()
 	_build_hud()
 	Game.changed.connect(refresh)
 	Game.clock_changed.connect(_refresh_mission)
@@ -250,7 +251,8 @@ func _build_room() -> void:
 	_dressing = RoomDressing.build(self)
 	_decks["cockpit"] = ShipDecks.build_cockpit(self)
 	_decks["hangar"] = ShipDecks.build_hangar(self)
-	_hum = Sfx.loop("room_hum", self)
+	_sound = RoomSound.new()
+	add_child(_sound)
 
 	var table := Models.load_model(HOLOTABLE_MODELS)
 	if table == null:
@@ -531,8 +533,7 @@ func _can_move() -> bool:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _hum:
-		_hum.stream_paused = not visible
+	_sound.hear(_ears(), delta)
 	if not visible:
 		return
 	# Picked a new look in the Armoury? The hub catches up within a second.
@@ -779,6 +780,7 @@ func show_holocall(ids: Array) -> void:
 	_table_xf = Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
 	_apply_view()
 	Sfx.play("radio_static", -10.0)
+	Sfx.play("holo_on", -3.0)
 
 
 ## The call is over: the holograms go and the hub is the hub again.
@@ -787,6 +789,7 @@ func end_holocall() -> void:
 		return
 	_holocall.queue_free()
 	_holocall = null
+	Sfx.play("holo_off")
 	holo.visible = true
 	_intro_playing = false
 	_layer.visible = visible
@@ -1160,7 +1163,7 @@ func _walk_process(delta: float) -> void:
 	elif walking and not _lifting:
 		_walk_obstacles()
 		if _walk.step(input, delta):
-			Sfx.play("step", -17.0, 0.12, 0.85)
+			Sfx.play("step_deck", 0.0, 0.05)
 	_glide(delta)
 	_side_door(delta)
 	_show_rooms(walking or _moving_view)
@@ -1279,7 +1282,7 @@ func enter_table() -> void:
 	_pitch = clampf(_pitch, 40.0, 70.0)
 	_start_glide()
 	_update_camera()
-	Sfx.play("ui_confirm")
+	Sfx.play("holo_on")
 
 
 ## Step back from the table and walk again, on the side you were looking from.
@@ -1338,7 +1341,7 @@ func _side_door(delta: float) -> void:
 			# (a clone going through one across the room is quieter)
 			var far := _camera.global_position.distance_to(at) if _camera != null else 0.0
 			if far < 14.0:
-				Sfx.play("door", -14.0 - maxf(0.0, far - 2.5) * 1.6, 0.08)
+				Sfx.play("door_open" if now > was else "door_close", -maxf(0.0, far - 2.5) * 1.6, 0.04)
 		var k := now * now * (3.0 - 2.0 * now)
 		for l in sd.leaves:
 			(l[0] as Node3D).position.x = lerpf(float(l[1]), float(l[2]), k)
@@ -1485,16 +1488,17 @@ func ride_lift(to: String) -> void:
 	var car: Vector3 = from.car
 	car.y = p0.y
 	var tw := create_tween()
-	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_callback(func(): Sfx.play("lift_doors", 0.0, 0.03))
 	tw.tween_method(func(k: float): ShipDecks.set_doors(from, k), 0.0, 1.0, 0.7)
 	tw.tween_method(func(k: float):
 		var e := k * k * (3.0 - 2.0 * k)
 		_walk.pos = p0.lerp(car, e)
 		_walk.yaw = lerp_angle(yaw0, float(from.out_yaw), e)
 		_walk.pitch = lerpf(pitch0, -0.04, e), 0.0, 1.0, 1.5)
-	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_callback(func(): Sfx.play("lift_doors", 0.0, 0.03))
 	tw.tween_method(func(k: float): ShipDecks.set_doors(from, 1.0 - k), 0.0, 1.0, 0.7)
-	tw.tween_callback(func(): Sfx.play("gear_click", -8.0))
+	var ride := []
+	tw.tween_callback(func(): ride.append(Sfx.play("lift_ride")))
 	tw.tween_method(func(k: float): _fade.modulate.a = k, 0.0, 1.0, 0.6)
 	tw.tween_callback(func():
 		_set_deck(to)
@@ -1506,7 +1510,9 @@ func ride_lift(to: String) -> void:
 		Sfx.play("console_beeps", -14.0))
 	tw.tween_interval(0.5)
 	tw.tween_method(func(k: float): _fade.modulate.a = 1.0 - k, 0.0, 1.0, 0.6)
-	tw.tween_callback(func(): Sfx.play("door", -12.0, 0.05))
+	tw.tween_callback(func():
+		Sfx.fade_out(ride[0], 0.5)
+		Sfx.play("lift_doors", 0.0, 0.03))
 	tw.tween_method(func(k: float): ShipDecks.set_doors(dest, k), 0.0, 1.0, 0.7)
 	var c3: Vector3 = dest.car
 	var out: Vector3 = dest.step
@@ -1520,7 +1526,7 @@ func ride_lift(to: String) -> void:
 		_set_deck(to)
 		if to == "cockpit":
 			Game.flags["cockpit_seen"] = true
-		Sfx.play("door", -12.0, 0.05))
+		Sfx.play("lift_doors", 0.0, 0.03))
 	tw.tween_method(func(k: float): ShipDecks.set_doors(dest, 1.0 - k), 0.0, 1.0, 0.7)
 
 
@@ -3462,6 +3468,28 @@ func _room_here() -> String:
 	return _room_at(_walk.pos)
 
 
+
+## What hums, bubbles and ticks where it stands (RoomSound). In a room that is
+## put away it is quiet by itself.
+func _room_noises() -> void:
+	RoomSound.spot("holo_hum", holo, Vector3.ZERO, 1.5, 9.0)
+	for wall in [1.0, 7.0]:
+		RoomSound.spot("console_work", _sound, RoomDressing.wall_out(wall) * (RoomDressing.RADIUS - 0.6) + Vector3(0, 1.1, 0), 1.2, 6.5)
+	if _dressing.has("tank"):
+		RoomSound.spot("bacta_tank", _dressing.med, (_dressing.med as Node3D).to_local(_dressing.tank), 1.2, 9.0)
+		RoomSound.spot("med_monitor", _dressing.med, (_dressing.med as Node3D).to_local(_dressing.tank), 1.5, 10.0)
+	if _dressing.has("cook"):
+		RoomSound.spot("pot_boil", _dressing.mess, (_dressing.mess as Node3D).to_local(_dressing.cook.pot), 1.2, 8.0)
+	var hangar: Dictionary = _decks.get("hangar", {})
+	if hangar.has("engine_desk"):
+		RoomSound.spot("console_work", hangar.reactor, (hangar.reactor as Node3D).to_local(hangar.engine_desk), 1.2, 6.5)
+
+
+## The room whose background you hear.
+func _ears() -> String:
+	return _room_here() if walking or _moving_view else "war"
+
+
 ## Which room a spot is in: the cockpit and the hangar by their height, the
 ## rest by the floor plan (RoomDressing's annex, in its own frame).
 func _room_at(p: Vector3) -> String:
@@ -3532,7 +3560,7 @@ func go_to_room(id: String, who := "") -> void:
 	_lifting = true
 	_hud.tags.clear()
 	_make_fade()
-	Sfx.play("door", -12.0, 0.05)
+	Sfx.play("door_open", 0.0, 0.04)
 	var tw := create_tween()
 	tw.tween_method(func(k: float): _fade.modulate.a = k, 0.0, 1.0, 0.22)
 	tw.tween_callback(func():

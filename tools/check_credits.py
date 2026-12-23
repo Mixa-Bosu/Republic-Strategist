@@ -24,7 +24,7 @@ SITES = ("opengameart.org", "freesound.org")     # the front page only: the work
 # without a link has to be added here by hand, or nobody checks for them.
 NO_ADDRESS = (
     "Mixa", "Claude", "Jorge Jimenez", "inksans_fan2166", "@SmacksArt", "Soy fish", "AussiWozzi", "Linguine", "Budds", "Gateway Gaming",
-    "Helios", "Garith", "Stooge", "Stock Media", "Sound Max", "Krotos", "Bruce Hahne", "Branford Meentzen",
+    "Helios", "Garith", "Stooge", "Bruce Hahne", "Branford Meentzen",
     "pengzhen zhang", "Orest Tsypiashchuk", "Luc Viatour", "Dratz-C", "Alex Peterson",
 )
 # On the page only: where a licence or a studio can be read about.

@@ -911,17 +911,17 @@ static func embark(opts := {}) -> CineShot:
 		for k in 7:
 			var at := t_a - 0.1 - stride * float(k)
 			if at > float(m.t_in) + 0.3:
-				s.sounds.append([at, "step", -15.0 - 0.8 * float(k)])
+				s.sounds.append([at, "step_deck", 0.0 - 0.8 * float(k)])
 		if String(m.held) == "port":
 			s.sounds.append([float(m.t_land), "boots_land", -11.0])
 		else:
-			s.sounds.append([float(m.t_up) - 0.12, "step", -12.0])
-			s.sounds.append([float(m.t_land), "step", -11.0])
+			s.sounds.append([float(m.t_up) - 0.12, "step_deck", 3.0])
+			s.sounds.append([float(m.t_land), "step_deck", 4.0])
 		for k in 2:
-			s.sounds.append([float(m.t_land) + 0.42 + 0.4 * float(k), "step", -16.0 - 2.0 * float(k)])
+			s.sounds.append([float(m.t_land) + 0.42 + 0.4 * float(k), "step_deck", -1.0 - 2.0 * float(k)])
 	if not b.boss.is_empty():
 		for k in 3:
-			s.sounds.append([cut - 0.12 - 0.3 * float(k), "step", -15.0])
+			s.sounds.append([cut - 0.12 - 0.3 * float(k), "step_deck", 0.0])
 	s.sounds.append([cut + 0.15, "gunship_ride", -8.0])
 	s.sounds.append([cut + GO - 0.3, "laat_pass", -4.0])
 	s.step(func(t: float, _dt: float):

@@ -6,7 +6,7 @@
 # words are placeholders for Casper to write over.
 [bg mixoo_corridor cut]
 [music stop]
-[sfx room_hum -6]
+[sfx room_hall -8]
 [wait 0.6]
 You get as far as the corridor.
 [flash white 0.4]

@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.131 (Dec 23): Your ship sounds like a ship, and the YouTube rain and wind are out
+Casper went through the second round of sounds; everything here is his pick.
+
+- **Every room has its own background:** war room, corridor and bunks, medbay, mess hall, hangar, reactor room, cockpit. They fade into each other as you walk through.
+- **Things make their noise where they stand:** the holotable hums, the consoles tick, the bacta tank bubbles, the medbay has its quiet machines, the pot bubbles in the galley.
+- **Doors** open and shut with a sound each. The lift has doors of its own and a ride you hear.
+- **Boots:** softer ones for you, quiet ones for the clones walking past. Cloth moves when somebody sits down or stretches.
+- The clones' jobs (torch, hammer, broom, crates), the spoon and the mug are recordings now.
+- **Rain, heavy rain and sandstorm are free recordings.** The ones from YouTube are gone.
+- **On the ground:** bolts on droids, armour and dirt, shields breaking, the stun zap, B1 steps, softer clone steps, dragging a wounded man, a new medkit, the war far away under a clear sky.
+- **In space:** fighters' guns (droid fighters and gun platforms have their own), a fighter blowing up, fighters leaving the hangar, a big ship losing power, one of yours lost, and darker hyperspace jumps.
+- Still to come: cutscenes, alarms and menus.
 ## v0.130.1 (Dec 23): The 77th's bandolier is black
 Casper picked "All black" out of brown, a black strap and all black: strap and pouches are black now, the buckles stay gold. Everybody in the 77th wears it, Pte. Bell too.
 

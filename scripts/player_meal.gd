@@ -269,6 +269,7 @@ func _sit_down(to: Dictionary) -> void:
 	_turned = 0.0
 	w.vel = Vector3.ZERO
 	_go(SIT)
+	Sfx.play("armour_move", 0.0, 0.06)
 
 
 func _get_up() -> void:
@@ -399,7 +400,7 @@ func _eating(delta: float) -> void:
 			if food < 0.02:
 				food = 0.0
 			MessHall.fill(_bowl, food)
-			Sfx.play("spoon", -16.0, 0.12)
+			Sfx.play("spoon_bowl", 0.0, 0.05)
 		if _bite >= BITE:
 			_bite = -1.0
 			if food <= 0.0:
@@ -408,7 +409,7 @@ func _eating(delta: float) -> void:
 		var was := _sip
 		_sip += delta
 		if was < 0.85 and _sip >= 0.85:
-			Sfx.play("sip", -17.0, 0.08)
+			Sfx.play("drink_sip", 0.0, 0.04)
 			caf = maxf(0.0, caf - 0.17)
 		if _sip >= SIP:
 			_sip = -1.0
@@ -541,5 +542,5 @@ func _taken(key: String, thing: Node3D, home: Transform3D, a: float, b: float) -
 			_spoon.visible = true
 		src.visible = false          # (Stew puts another one there in a while)
 		src.set_meta("back", Time.get_ticks_msec() + 9000)
-		Sfx.play("spoon", -15.0, 0.1)
+		Sfx.play("spoon_bowl", 0.0, 0.05)
 	return CrewMeal._mix(_took[key], home, CrewMeal._ease(t, a, b), 0.07)

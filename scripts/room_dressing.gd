@@ -1309,6 +1309,7 @@ static func _medbay(root: Node3D, info: Dictionary, pivot: Node3D) -> void:
 		cyl.material_override = _emit(Color("5fd8a8"), 0.7)
 		root.add_child(cyl)
 	_solid(info, _xf(pivot, Transform3D(Basis.IDENTITY, tank_at)), Vector3(1.2, 0, 1.2))
+	info.tank = _xf(pivot, Transform3D(Basis.IDENTITY, tank_at + Vector3(0, 1.3, 0))).origin
 	_annex_light(root, tank_at + Vector3(-0.6, 1.3, -0.6), Color("7ff0c0"), 0.7, 3.0)
 	var term := EnvProps.prop("lab", "Terminal")
 	var term_at := Vector3(MED_X.y - 2.1, 0, MED_Z.y - 0.45)
