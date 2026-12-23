@@ -75,12 +75,14 @@ static func relief_row(a: Dictionary) -> Dictionary:
 	return Contacts.row(reg) if reg != "" else {}
 
 
-## Does a fight on this world start in the hangar? Wherever your men come
-## down from the ship. (A garrison of yours that is attacked is there already.)
+## Does a fight on this world start in the hangar? Wherever the men who go
+## come down from the ship. (A garrison of yours that is attacked is there
+## already: it fights where it stands.)
 static func lands(pid: String) -> bool:
 	if String(Game.planets.get(pid, {}).get("owner", "")) != Game.REPUBLIC:
 		return true
-	return not Game.armies_at(pid, Game.REPUBLIC).any(func(a): return not a.has("ship") and Game.fit_count(a) > 0)
+	var f := Game.field_squad(pid)
+	return f.is_empty() or f.army.has("ship")
 
 
 ## A landing that can be fought as a mission with several jobs (Operation),
@@ -201,7 +203,10 @@ static func teams() -> Array:
 			# (The one that would go by itself first: your pick, or the best of them.)
 			var pid := String(Game.ground_call.pid)
 			var field := Game.field_squad(pid)
+			var ours: bool = Game.planets[pid].owner == Game.REPUBLIC
 			for e in Operation.teams(pid):
+				if ours and not Game.army_by_id(int(e.army)).has("ship"):
+					continue            # (the garrison: it doesn't go aboard up here)
 				if not field.is_empty() and is_same(e.sq, field.squad):
 					out.push_front({"sq": e.sq, "army": field.army})
 				else:
@@ -256,7 +261,21 @@ static func choice() -> bool:
 ## How many of a detachment there's room for on what's waiting: TeamSize, or a
 ## boarding party (Game.prize_room).
 static func room() -> int:
-	return Game.prize_room(String(Game.derelict_by_id(int(prize.id)).get("deck", "frigate"))) if waiting() == "prize" else TeamSize.limit()
+	match waiting():
+		"prize":
+			return Game.prize_room(String(Game.derelict_by_id(int(prize.id)).get("deck", "frigate")))
+		"ground":
+			return seats(String(Game.ground_call.pid), [Mission.for_world(String(Game.ground_call.pid))])
+		"relief":
+			var f := relief_row(Game.army_by_id(int(relief.army)))
+			return mini(TeamSize.limit(), TeamSize.MOST - (f.men as Array).size() - Cast.along(String(f.along)).size())
+	return TeamSize.limit()
+
+
+## How many of yours go down on a landing there: men of another regiment who
+## come along (Contacts.help) take places. kinds: the missions it is made of.
+static func seats(pid: String, kinds: Array) -> int:
+	return mini(TeamSize.limit(), TeamSize.MOST - (Contacts.help(pid, kinds).get("men", []) as Array).size())
 
 
 ## Who rides in her bay for a detachment: its leader first (he is the one

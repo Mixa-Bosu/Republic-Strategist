@@ -93,6 +93,7 @@ var _alerts: Array = []         # what wants you, and where (HubAlerts)
 var _comlink: Comlink
 var _desk: HangarDesk           # the hangar's deck console
 var _desk_k := 0.0              # how far the camera is on its way to the desk's view (0..1)
+var _desk_shuttle := false      # which of the two views it is: the craft that was in when it opened (they may be swapped meanwhile)
 var mustering := false          # the squad pick is open at the gunship (main's MusterPanel): the same view
 var gunship_door := Vector2.INF # her door on the screen, once that view is there
 var _shuttle_in := false        # the attack shuttle stands on the hangar's pad in the gunship's place (Game.pad_craft)
@@ -1210,16 +1211,16 @@ func _apply_view() -> void:
 			# her nose and the ramp in front, since from the console there is
 			# only her stern to see.)
 			var base: Vector3 = (_decks.hangar.root as Node3D).position
-			var eye := base + (SHUTTLE_EYE if _shuttle_in else HangarDesk.EYE)
-			var look := base + (SHUTTLE_LOOK if _shuttle_in else HangarDesk.LOOK)
+			var eye := base + (SHUTTLE_EYE if _desk_shuttle else HangarDesk.EYE)
+			var look := base + (SHUTTLE_LOOK if _desk_shuttle else HangarDesk.LOOK)
 			if mustering:
 				# (the squad pick is a list down the left: she stands to the right of it)
-				look = base + (SHUTTLE_PICK if _shuttle_in else GUNSHIP_PICK)
+				look = base + (SHUTTLE_PICK if _desk_shuttle else GUNSHIP_PICK)
 			var k := _desk_k * _desk_k * (3.0 - 2.0 * _desk_k)
 			var there := Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
 			_camera.transform = to_xf.interpolate_with(there, k)
 			_camera.fov = lerpf(to_fov, HangarDesk.FOV, k)
-			var door := ShipDecks.SHUTTLE_AT + SHUTTLE_DOOR if _shuttle_in else ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)
+			var door := ShipDecks.SHUTTLE_AT + SHUTTLE_DOOR if _desk_shuttle else ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)
 			gunship_door = _camera.unproject_position(base + door) if k > 0.98 else Vector2.INF
 			_desk.set_door(gunship_door)
 	# The beams and the projector housing only while you're on your feet:
@@ -1429,6 +1430,7 @@ func _set_deck(deck: String) -> void:
 		((_decks[k] as Dictionary).root as Node3D).visible = k == deck or _lifting
 	if deck == "hangar":
 		dress_team_pad()
+		ShipDecks.shuttle_of(_decks.hangar)     # (made now, and not when you press the terminal's key)
 	_walk_obstacles()
 
 
@@ -2227,6 +2229,8 @@ func muster_view(on: bool) -> void:
 
 
 func _desk_view(on: bool) -> void:
+	if on:
+		_desk_shuttle = _shuttle_in
 	create_tween().tween_property(self, "_desk_k", 1.0 if on else 0.0, 0.5)
 	if not on:
 		_set_mode_ui()
@@ -2321,7 +2325,7 @@ func _walk_look() -> void:
 	if _crew_talkable():
 		for id in _crew:
 			var rig: Node3D = _crew[id]
-			if not rig.visible:
+			if not rig.visible or (_swap != null and _roam.hurries(String(id))):
 				continue
 			var tc := _ray_on(String(id), rig, _crew_height(String(id)), o, d)
 			if tc >= 0.0 and tc < best:
@@ -2461,8 +2465,10 @@ func swap_craft() -> void:
 	(h.boxes as Array).append(_ring_box)
 	h["ring_boxes"] = [_ring_box]
 	_roam.make_way(want)
-	_swap = CraftSwap.begin(h, want, _roam.pile(1) if want else [])
+	_swap = CraftSwap.begin(h, want, _roam.pile.bind(1))
 	_swap.clear = _roam.pad_clear.bind(want)
+	_swap.road = _roam.road_taken
+	_swap.kept = _roam.kept.bind(want)
 	_swap.clears_in = _roam.pad_clears_in.bind(want)
 	_swap.gone.connect(func():
 		_shuttle_in = want
@@ -3586,7 +3592,7 @@ func _refresh_alerts() -> void:
 		_comlink.refresh(_room_list(), _alerts)
 	_refresh_hc()
 	(_link_btn.get_child(0).get_child(1) as Label).text = "Comlink" if _alerts.is_empty() else "Comlink  %d" % _alerts.size()
-	UITheme.call_to(_link_btn, _alerts.any(func(a): return (not a.direct or a.id == "muster") and a.id not in ["orders", "battle"]))
+	UITheme.call_to(_link_btn, _alerts.any(func(a): return (not a.direct or a.id in ["muster", "ground"]) and a.id not in ["orders", "battle"]))
 	var sig := ""
 	for a in _alerts:
 		if a.direct:
@@ -3613,7 +3619,7 @@ func answer_alert(id: String) -> void:
 			call_requested.emit()
 		"prize":
 			prize_requested.emit()
-		"muster":
+		"muster", "ground":
 			brief_requested.emit()
 		"hc":
 			_open_hc()
@@ -3724,7 +3730,8 @@ func go_to_room(id: String, who := "") -> void:
 	_comlink.close()
 	if _lifting or (lift_locked() and id in LIFT_ROOMS):
 		return
-	if who == "":
+	# (What waits at the gunship goes before anybody there who wants a word.)
+	if who == "" and not (id == "hangar" and Muster.waiting() != ""):
 		for a in _alerts:
 			if a.room == id and a.who != "" and crew_rig(a.who) != null:
 				who = a.who
@@ -3757,7 +3764,7 @@ func go_to_room(id: String, who := "") -> void:
 ## To the gunship, where something waits for you (Muster): down to the hangar
 ## from wherever you are, or a word about it when you're there already.
 func to_gunship() -> void:
-	if walking and _deck == "hangar":
+	if walking and _room_here() == "hangar":
 		toast(Muster.where())
 		return
 	go_to_room("hangar")

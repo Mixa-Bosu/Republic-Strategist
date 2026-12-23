@@ -166,7 +166,8 @@ func set_alerts(alerts: Array, here := "") -> void:
 		_why.text = ""
 	else:
 		var a: Dictionary = alerts[0]
-		var where := " (%s)" % String(Comlink.NAMES.get(a.room, a.room)).to_lower() if here != "" and a.room != here and HubAlerts.leads(a) else ""
+		var room := String(Comlink.NAMES.get(a.room, a.room)).to_lower()
+		var where := " (%s)" % room if here != "" and a.room != here and HubAlerts.leads(a) and not String(a.text).to_lower().ends_with(room) else ""
 		Speech.caption(_why, String(a.text) + where + ("  " + String(a.clock) if a.clock != "" else ""))
 
 

@@ -287,9 +287,7 @@ static func party(a: Dictionary) -> Dictionary:
 ## What the RELIEVE card says for this ship.
 static func card(a: Dictionary) -> String:
 	var f: Dictionary = FIGHTS[here(a)]
-	var p := party(a)
-	var who := String(p.squad.name) if not p.is_empty() else "A detachment"
-	return ("%s Landing: %s. Space battle: none. %s" % [f.card, who, Cast.along_line(String(f.along))]).strip_edges()
+	return ("%s Detachment: your pick, at the gunship. Space battle: none. %s" % [f.card, Cast.along_line(String(f.along))]).strip_edges()
 
 
 ## Their men, as battle units. f = another fight's row (Contacts.row), else

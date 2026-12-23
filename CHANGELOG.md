@@ -3,6 +3,33 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.150.2 (Dec 24): The hangar's loose ends
+Casper, on v0.148: "Hangar looks good". The whole change was read again with fresh eyes, and what turned up is fixed.
+
+**While the craft swap**
+- **Nobody stops dead or walks through a ship.** A man on his way over the pad bends off to somewhere else without a halt. One who is in the lift, turning, or getting up at that moment gets a new way too. Before, he could end up inside the shuttle.
+- **The fuel cart waits** for anybody who is about to cross its way, and brakes for whoever steps in front of it. For you it waits as long as it takes. It is solid while it drives. Before, it went straight through the crew.
+- **Talk to a man on the pad** and she waits till you're done.
+- Two men on their way to dinner can't block the lift for each other any more.
+- **The crates by the gunship fade and come back with her.** They used to jump. A clone who is carrying one puts it down on the pile by the wall first.
+- **The gunship's glass turrets stay glass** while the line goes down her. They went dark the moment it began.
+- The deck console and the squad pick keep their view when you open them during a swap. The camera used to jump right across the bay.
+
+**Who lands, and the calls**
+- **The detachment you pick lands that once.** The game remembered it for that world for good, so a later fight there could send the wrong men, or nobody when their ship had left.
+- **Nothing opens under the squad pick.** The war and the space battles stand still while it is up. A new landing's call could open behind it and still be there in the next battle.
+- **A landing's call that you read again can be closed:** "Not yet", or Esc.
+- **Your own world, attacked, with a garrison and a ship there:** the garrison fights where it stands, without a gunship ride. Pick a detachment off the ship in the call and it goes by way of the hangar like any other.
+- **Your ship leaves while its landing waits:** the call comes up again for the garrison. It left an empty pick and a war on hold.
+- **Men of another regiment who come along are counted:** the pick, the plan and the call show how many of yours go, and Auto-resolve sends the same men a battle would. Theirs fight in it too, and a tank.
+- A landing keeps its own line on the comlink when a boarding party or a relief is called as well. The clock's keys say why time stands still while a landing waits. **To the hangar** works from the reactor room, and you always face the ship.
+- More than four detachments: the list stays at the one you pick with the keys. Long names end in dots and stay inside their row.
+
+**The room**
+- The rifle rack is solid. The edges of the mouth and of the reactor room's door don't flicker any more. The screen over the deck console hangs in front of the wall (it was behind it, since v0.57).
+
+- For other code: `CrewWalk._divert` sends a man somewhere else in the middle of anything, `road_taken` says who is in the cart's way, `kept` if you're holding somebody up on the pad. `CraftSwap.begin` takes the crates that go along. `Muster.seats(pid, kinds)` is how many of yours land there. `Game.landing_choice` is cleared when a world becomes yours, after a defence and over a load.
+
 ## v0.150.1 (Dec 24): The Heavy swings his Z-6 cleaner
 - **Up over the edge:** the muzzle comes up as steep as the crate or rock needs, so the barrels clear it on the way up, and then levels out onto the droid.
 - **Back down:** the gun comes down in front of him, not up beside his helmet, and his arm no longer crosses his face.
@@ -80,7 +107,7 @@ Casper, after playing: "The Nu is way too big for the hangar, we either need to 
 - When your troops can go down to a world, the call at the holotable says what waits there and has two buttons: **To the hangar** and **Auto-resolve**. To the hangar takes you to the gunship. There you pick who goes, they run aboard, she flies out of the mouth, and the ride goes on from there.
 - **Missions with several jobs** (raids, prisons, siege guns, cities) are planned at the gunship too, and the first team runs aboard there. The teams after it fly straight on from job to job, as before.
 - **Another regiment's fight** starts in the hangar as well, and you pick which detachment goes. It used to be the best one, unasked.
-- The war is on hold until they have gone. You can walk around, look at your men, change the detachments and save in the meantime. The call can be read again from the comlink or the holotable.
+- On your own landings the war is on hold until they have gone. You can walk around, look at your men, change the detachments and save in the meantime. The call can be read again from the comlink or the holotable.
 - A garrison that is attacked on your own world fights where it stands, straight from the call.
 - **The squad pick** is down the left side now, so the ship stays in view beside it.
 

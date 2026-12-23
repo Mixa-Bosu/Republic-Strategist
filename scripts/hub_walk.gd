@@ -69,7 +69,8 @@ func _step(input: Vector2, delta: float) -> bool:
 		h = float(floor_at.call(p))
 	pos.y = lerpf(pos.y, h, 1.0 - exp(-14.0 * delta))
 	var moved := p.distance_to(before)
-	vel = Vector3(p.x - before.x, 0.0, p.y - before.y) / maxf(delta, 0.0001) if moved > 0.0 else Vector3.ZERO
+	# (never faster than you walk: what pushes you aside doesn't send you sliding)
+	vel = (Vector3(p.x - before.x, 0.0, p.y - before.y) / maxf(delta, 0.0001)).limit_length(SPEED) if moved > 0.0 else Vector3.ZERO
 	# A gentle bob while you walk, settling when you stop.
 	var speed := moved / maxf(delta, 0.0001)
 	var was := floori(_bob / PI)

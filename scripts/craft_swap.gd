@@ -63,6 +63,26 @@ void fragment() {
 }
 """
 
+## The same for the ship's own painted boxes (ShipKit.metal): their paint lies
+## on them from three sides, times the colour in their corners.
+const PAINTED := """
+#define THREE(s) (texture(s, at3.xy) * side3.z + texture(s, at3.xz) * side3.y + texture(s, at3.zy * vec2(-1.0, 1.0)) * side3.x)
+"""
+
+static func _painted_code() -> String:
+	var code := SOLID.replace("uniform float cut =", "uniform vec3 across = vec3(1.0);\nvarying vec3 at3;\nvarying vec3 side3;\nuniform float cut =")
+	code = code.replace("void vertex() {", PAINTED + """void vertex() {
+	vec3 a3 = abs(NORMAL);
+	TANGENT = normalize(vec3(0.0, 0.0, -1.0) * a3.x + vec3(1.0, 0.0, 0.0) * a3.y + vec3(1.0, 0.0, 0.0) * a3.z);
+	BINORMAL = normalize(vec3(0.0, 1.0, 0.0) * a3.x + vec3(0.0, 0.0, -1.0) * a3.y + vec3(0.0, 1.0, 0.0) * a3.z);
+	side3 = a3 / dot(a3, vec3(1.0));
+	at3 = VERTEX * across * vec3(1.0, -1.0, 1.0);
+	""")
+	for t in ["tex_albedo", "tex_metal", "tex_rough", "tex_normal", "tex_glow"]:
+		code = code.replace("texture(%s, UV)" % t, "THREE(%s)" % t)
+	return code.replace("ALBEDO = albedo.rgb * a.rgb;", "ALBEDO = albedo.rgb * a.rgb * COLOR.rgb;")
+
+
 ## The hologram: RoomScreens.HOLO_SHADER for something the size of a ship,
 ## between the line and `top`, and coming apart by rows as `gone` goes to 1.
 const HOLO := """
@@ -135,6 +155,8 @@ const FILL := 2.6              ## and the line goes up her
 const REST := 2.1              ## the shuttle lets her ramp down; the gunship gets her hose back
 const PATIENCE := 14.0         ## nobody is waited for longer than this
 const CART_T := 4.0            ## the cart, from its place to the side
+const CART_ROOM := 1.1         ## nobody nearer than this to the middle of its way
+const CART_WAITS := 7.0        ## and how long it stands for one of the crew at the most (for you, as long as it takes)
 const HOSE_T := 1.1
 ## A little over the crafts' tops, and under the deck: where the line begins
 ## and ends.
@@ -149,7 +171,9 @@ var t := 0.0
 var waited := 0.0
 var rate := 1.0                    ## (a test may hurry it)
 var over := false
-var extras: Array = []             ## crates in the way: the projector takes them along and sets them down on `gone`
+var along := Callable()            ## () -> Array: crates in the way, that the projector takes along and sets down on `gone`
+var road := Callable()             ## (points, how near, seconds ahead) -> int: who is in the cart's way there (CrewWalk.road_taken)
+var kept := Callable()             ## -> bool: you're talking to somebody who stands on the pad
 
 var _old: Dictionary               ## {node, tall, mats: [solid...], holo, was: [[mesh, surface, material, overlay]...]}
 var _new: Dictionary
@@ -159,6 +183,12 @@ var _hose: MeshInstance3D
 var _cart: Node3D
 var _cart_k := 0.0                 ## how far along its way it is, 0..1
 var _cart_was := -1.0
+var _cart_v := 0.0                 ## how fast it's going, against its own pace: 0..1
+var _cart_held := 0.0              ## seconds it has stood for one of the crew
+var _cart_yours := false           ## it's you it stands for
+var _cart_box: Array = []          ## the cart as something you can't walk into, wherever it is
+var _held := 0.0                   ## seconds the clock has stood on the empty pad
+var _crates := {}                  ## what `along` gave, wrapped like the crafts
 var _curtain: ShaderMaterial
 var _sheet: MeshInstance3D
 var _sheet_mat: ShaderMaterial
@@ -177,12 +207,12 @@ var _beat := 0                     ## how many times the ring has pulsed
 
 
 ## Begin one on a hangar whose room is in the tree. shuttle: the craft wanted.
-static func begin(hangar: Dictionary, shuttle: bool, along := []) -> CraftSwap:
+static func begin(hangar: Dictionary, shuttle: bool, crates := Callable()) -> CraftSwap:
 	var s := CraftSwap.new()
 	s.name = "CraftSwap"
 	s.info = hangar
 	s.to_shuttle = shuttle
-	s.extras = along
+	s.along = crates
 	(hangar.root as Node3D).add_child(s)
 	s._set_up()
 	return s
@@ -215,12 +245,18 @@ func _set_up() -> void:
 			_lines.append(n)
 	_hose = root.find_child("FuelHose", false, false) as MeshInstance3D
 	_cart = root.find_child("FuelCart", false, false) as Node3D
+	if _cart != null and not _cart.has_meta("home"):
+		_cart.set_meta("home", _cart.transform)
 	var ring := root.find_child("SwapRing", false, false)
 	_glow = ring.get_meta("glow")
 	_glow_was = _glow.albedo_color
 	_lamp = info.get("pad_lamp")
 	if _lamp != null:
 		_lamp_was = [_lamp.position, _lamp.light_color, _lamp.light_energy, _lamp.omni_range]
+	if _cart != null:
+		_cart_box = ((info.gunship_boxes if to_shuttle else info.shuttle_boxes) as Array)[-1].duplicate()
+		_cart_solid(not to_shuttle)
+		_cart_k = 0.0 if to_shuttle else 1.0
 	_make_light()
 	_hum = Sfx.loop_at("holo_hum", self, -80.0, 9.0, 45.0)
 	if _hum != null:
@@ -228,22 +264,35 @@ func _set_up() -> void:
 	_frame(0.0)
 
 
+## While it drives, the cart's own box is where it is, and neither of the two
+## it stands in otherwise is there.
+func _cart_solid(shuttle: bool) -> void:
+	var boxes: Array = info.boxes
+	boxes.erase((info.shuttle_boxes if shuttle else info.gunship_boxes)[-1])
+	boxes.erase(_cart_box)
+	boxes.append(_cart_box)
+	info["ring_boxes"] = (info.get("ring_boxes", []) as Array).filter(func(b): return b != _cart_box) + [_cart_box]
+
+
 ## A craft's meshes with the two shaders ready to put on.
-func _wrap(node: Node3D) -> Dictionary:
+func _wrap(node: Node3D, more := []) -> Dictionary:
 	var w := {"node": node, "was": [], "mats": [], "tall": 8.0, "on": false}
-	if node == null:
+	if node == null and more.is_empty():
 		return w
-	var hidden := not node.visible
-	node.visible = true
+	var hidden := node != null and not node.visible
+	if hidden:
+		node.visible = true
 	var holo := ShaderMaterial.new()
 	holo.shader = RoomScreens._shader("swap_holo", HOLO)
 	w["holo"] = holo
 	var made := {}
 	var high := 0.0
 	var up := (info.root as Node3D).global_transform.affine_inverse()
-	var all := node.find_children("*", "MeshInstance3D", true, false)
-	for x: Node3D in extras:
-		all.append_array(x.find_children("*", "MeshInstance3D", true, false) + ([x] if x is MeshInstance3D else []))
+	var all := []
+	for x: Node3D in ([node] if node != null else []) + more:
+		all.append_array(x.find_children("*", "MeshInstance3D", true, false))
+		if x is MeshInstance3D:
+			all.append(x)
 	for m: MeshInstance3D in all:
 		if m.mesh == null or not m.is_visible_in_tree():
 			continue
@@ -253,7 +302,7 @@ func _wrap(node: Node3D) -> Dictionary:
 			if not made.has(src):
 				made[src] = _solid_of(src)
 				w.mats.append(made[src])
-			w.was.append([m, i, m.get_surface_override_material(i), m.material_overlay, made[src]])
+			w.was.append([m, i, m.get_surface_override_material(i), m.material_overlay, made[src], m.material_override])
 	w["tall"] = high
 	if hidden:
 		node.visible = false
@@ -264,9 +313,13 @@ func _wrap(node: Node3D) -> Dictionary:
 static func _solid_of(src: Material) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	var b := src as BaseMaterial3D
-	var glass := b != null and b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+	# (Her turrets and her canopy come out of the file as the second kind.)
+	var glass := b != null and b.transparency in [BaseMaterial3D.TRANSPARENCY_ALPHA, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]
 	if glass:
 		out.shader = RoomScreens._shader("swap_glass", SOLID.replace("render_mode cull_disabled;", "render_mode cull_disabled, blend_mix, depth_draw_opaque;").replace("\tMETALLIC =", "\tALPHA = albedo.a * a.a;\n\tMETALLIC ="))
+	elif b != null and b.uv1_triplanar:
+		out.shader = RoomScreens._shader("swap_painted", _painted_code())
+		out.set_shader_parameter("across", b.uv1_scale)
 	else:
 		out.shader = RoomScreens._shader("swap_solid", SOLID)
 	if b == null:
@@ -305,6 +358,7 @@ static func _wear(w: Dictionary, on: bool) -> void:
 		if is_instance_valid(m):
 			m.set_surface_override_material(e[1], e[4] if on else e[2])
 			m.material_overlay = w.holo if on else e[3]
+			m.material_override = null if on else e[5]      # (it would go before either of them)
 
 
 func _line(w: Dictionary, cut: float, top: float, apart: float) -> void:
@@ -393,22 +447,39 @@ func advance(delta: float) -> void:
 	var warn := WARN if to_shuttle else SHUT
 	var was := t
 	t += delta
-	if was <= warn and t > warn and waited < PATIENCE and clears_in.is_valid() and clears_in.call() > DOWN + BREAK - 0.2:
+	if was <= warn and t > warn and (waited < PATIENCE or _is_kept()) and clears_in.is_valid() and clears_in.call() > DOWN + BREAK - 0.2:
 		waited += delta
 		t = warn
 	if t >= empty:
 		if not _emptied:
-			_emptied = true
-			gone.emit()
-		if was <= empty + 0.001 and waited < PATIENCE and ((clear.is_valid() and not clear.call()) or (to_shuttle and _cart_k < 1.0)):
+			_empty()
+		if was <= empty + 0.001 and (_held < PATIENCE or _cart_yours or _is_kept()) and ((clear.is_valid() and not clear.call()) or (to_shuttle and _cart_k < 1.0)):
 			waited += delta
+			_held += delta
 			t = empty
 		elif not _began:
 			_began = true
 			drawn.emit()
+	# (and the hose waits for the cart to be back)
+	var hose := length(false) - HOSE_T - 0.25
+	if not to_shuttle and t > hose and was <= hose + 0.001 and _cart_k > 0.0 and (_held < PATIENCE or _cart_yours):
+		waited += delta
+		_held += delta
+		t = hose
 	_frame(delta)
 	if t >= length(to_shuttle):
 		finish()
+
+
+func _is_kept() -> bool:
+	return kept.is_valid() and kept.call()
+
+
+func _empty() -> void:
+	_emptied = true
+	gone.emit()
+	if _cart != null:
+		_cart_solid(to_shuttle)
 
 
 ## Straight to its end: you've left the deck, or something else is over it.
@@ -417,13 +488,14 @@ func finish() -> void:
 		return
 	over = true
 	if not _emptied:
-		_emptied = true
-		gone.emit()
+		_empty()
 	if not _began:
 		_began = true
 		drawn.emit()
 	_wear(_old, false)
 	_wear(_new, false)
+	if not _crates.is_empty():
+		_wear(_crates, false)
 	for k in _shows:
 		(_shows[k] as Node3D).scale = Vector3.ONE
 	for e in _blocks:
@@ -438,6 +510,8 @@ func finish() -> void:
 		_lamp.light_color = _lamp_was[1]
 		_lamp.light_energy = _lamp_was[2]
 		_lamp.omni_range = _lamp_was[3]
+	(info.boxes as Array).erase(_cart_box)
+	info["ring_boxes"] = (info.get("ring_boxes", []) as Array).filter(func(b): return b != _cart_box)
 	ShipDecks.craft_in(info, to_shuttle)
 	done.emit()
 	queue_free()
@@ -494,6 +568,9 @@ func _frame(delta: float) -> void:
 		line = lerpf(high, UNDER, u)
 		sheet = _e(t, warn - 0.2, warn + 0.3) * (1.0 - _e(t, warn + DOWN - 0.4, warn + DOWN + 0.1))
 		_line(_old, line, 1000.0, apart * apart)
+		_take_along(warn)
+		if not _crates.is_empty():
+			_line(_crates, line, 1000.0, apart * apart)
 		if t >= warn:
 			_once("down", "shield_down", -2.0, 0.8)
 		if apart > 0.0:
@@ -501,6 +578,8 @@ func _frame(delta: float) -> void:
 	elif _old.node != null:
 		(_old.node as Node3D).visible = false
 		_wear(_old, false)
+	if t >= empty and not _crates.is_empty():
+		_line(_crates, UNDER, UNDER, 0.0)      # (they're by the wall by now, and drawn with her)
 	# ---- the one that comes
 	if _new.node != null:
 		var ship: Node3D = _new.node
@@ -512,6 +591,9 @@ func _frame(delta: float) -> void:
 			var cut := lerpf(UNDER, tall, _e(u, DRAW, DRAW + FILL))
 			_wear(_new, u < DRAW + FILL + 0.05)
 			_line(_new, cut, top if u < DRAW + 0.3 else 1000.0, 0.0)
+			if not _crates.is_empty():
+				_wear(_crates, u < DRAW + FILL + 0.05)
+				_line(_crates, cut, top if u < DRAW + 0.3 else 1000.0, 0.0)
 			line = cut if u > DRAW else top
 			sheet = _e(u, 0.0, 0.3) * (1.0 - _e(u, DRAW + FILL - 0.5, DRAW + FILL))
 			_once("draw", "shield_raise", -3.0, 0.8)
@@ -549,22 +631,86 @@ func _frame(delta: float) -> void:
 		_wind(1.0 - _e(t, 0.25, 0.25 + HOSE_T))
 		if t > 0.25:
 			_once("hose", "tow_cable", -10.0, 1.3)
-		if t > 0.3 + HOSE_T and _way_free():
-			_cart_k = minf(_cart_k + delta / CART_T, 1.0)
+		if t > 0.3 + HOSE_T:
+			_roll(delta, 1.0)
 	else:
-		_cart_k = 1.0 - clampf((t - empty - 0.1) / CART_T, 0.0, 1.0)
+		if t > empty + 0.1:
+			_roll(delta, 0.0)
 		_wind(_e(t, end - HOSE_T - 0.2, end - 0.2))
 		if t > end - HOSE_T - 0.2:
 			_once("hose", "tow_cable", -10.0, 1.3)
 	_drive()
 
 
-## Is there nobody by the cart, or on the first of its way? (Somebody is
-## always beating its hatch flat.)
-func _way_free() -> bool:
-	if _cart_k > 0.0:
-		return true
-	return not clear.is_valid() or waited > 0.0 or t > 5.0 or clear.call()
+## The crates on the pile by her door go with her. (Looked at again when the
+## line sets off: somebody may just have put one down.)
+func _take_along(warn: float) -> void:
+	if not to_shuttle or not along.is_valid() or t < warn - 0.35 or _said.has("crates"):
+		return
+	# (one more may be put down just now: the line is up at her roof still)
+	if t >= warn + 1.0:
+		_said["crates"] = true
+	var now: Array = along.call()
+	if now.size() == int(_crates.get("count", 0)):
+		return
+	if not _crates.is_empty():
+		_wear(_crates, false)
+	_crates = _wrap(null, now)
+	_crates["count"] = now.size()
+	_wear(_crates, true)
+
+
+## The cart on towards one end of its way (0: by the gunship, 1: the side). It
+## lets everybody by who will cross while it drives, and it brakes for whoever
+## steps in front of it. It has only so much patience with the crew, once
+## before it sets off and once on the way. With you it has no end.
+func _roll(delta: float, end: float) -> void:
+	_cart_yours = false
+	if is_equal_approx(_cart_k, end):
+		return
+	var go := true
+	if road.is_valid():
+		var still := is_equal_approx(_cart_k, 1.0 - end)
+		var who: int = road.call(_road_on(end, still), CART_ROOM, CART_T + 1.0 if still else 0.0)
+		_cart_yours = who == 2
+		go = who == 0 or (who == 1 and _cart_held >= CART_WAITS)
+		if who == 1 and not go:
+			_cart_held += delta
+		elif go and still:
+			_cart_held = 0.0
+	_cart_v = move_toward(_cart_v, 1.0 if go else 0.0, delta / 0.4)
+	_cart_k = move_toward(_cart_k, end, delta / CART_T * _cart_v)
+
+
+## Where it goes next, a point every 0.3 m or so (from its front end to two
+## metres on, or all of its way).
+func _road_on(end: float, whole: bool) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if _cart == null or not _cart.has_meta("home"):
+		return out
+	var home: Transform3D = _cart.get_meta("home")
+	var step := 0.3 / ShipDecks.CART_WAY_LONG * (1.0 if end > 0.5 else -1.0)
+	var k := _along(_cart_k)
+	for i in 40 if whole else 11:
+		k += step
+		if k > 1.0 or k < 0.0:
+			break
+		var at := cart_way(home, k).origin
+		if whole or i >= 2:
+			out.append(Vector2(at.x, at.z))
+	return out
+
+
+## Where it stands and the rest of its way, for those who are about to walk
+## somewhere: [where, how wide], as CrewWalk's own people are.
+func road_left() -> Array:
+	var end := 1.0 if to_shuttle else 0.0
+	if _cart == null or is_equal_approx(_cart_k, end):
+		return []
+	var out := [[Vector2(_cart.position.x, _cart.position.z), 1.35]]
+	for p in _road_on(end, true):
+		out.append([p, 0.95])
+	return out
 
 
 ## The hose, wound in to the cart (0) or run out to her (1).
@@ -583,12 +729,10 @@ func _wind(k: float) -> void:
 func _drive() -> void:
 	if _cart == null or is_equal_approx(_cart_k, _cart_was):
 		return
-	if not _cart.has_meta("home"):
-		_cart.set_meta("home", _cart.transform)
 	var home: Transform3D = _cart.get_meta("home")
-	# (off gently, and to a stop the same way)
-	var k := _cart_k * _cart_k * _cart_k * (_cart_k * (_cart_k * 6.0 - 15.0) + 10.0)
+	var k := _along(_cart_k)
 	_cart.transform = cart_way(home, k)
+	_cart_box[0] = HubWalk.box_from(_cart.transform, Vector3.ONE)[0]
 	var roll := k * ShipDecks.CART_WAY_LONG / 0.15
 	for w in _cart.get_children():
 		if String(w.name).begins_with("Wheel"):
@@ -596,6 +740,11 @@ func _drive() -> void:
 	if _cart_was >= 0.0:
 		_once("cart", "servo_turn", -6.0, 0.7)
 	_cart_was = _cart_k
+
+
+## (off gently, and to a stop the same way)
+static func _along(k: float) -> float:
+	return k * k * (3.0 - 2.0 * k)
 
 
 ## Where the cart is, `k` of the way from its place by the gunship to the

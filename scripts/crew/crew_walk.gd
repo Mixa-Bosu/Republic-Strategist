@@ -70,6 +70,7 @@ class Man:
 	var t := 0.0
 	var held := false          # you're talking to him
 	var brisk := false         # he's clearing the pad (make_way)
+	var again := false         # his way goes where the craft on the pad stands now: another one as soon as he can
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
 	var look := Vector3.INF    # something he turns to while he stands
 	var looks := Vector3.INF   # what that will be in a moment
@@ -236,13 +237,60 @@ func make_way(yes: bool) -> void:
 			moved = true
 		if not m.next.is_empty() and _shut(m.next):
 			m.next = m.post
-		if not (_shut(m.place) or (moved and m.place == m.post) or (m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position))):
+		var under: bool = m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position)
+		if m.job != null and m.job.kind == "haul":
+			_haul_off(m, under)
 			continue
-		# (to the nearest place that stays open; his own post if there's none)
-		var to := free_near(m, "hangar", m.rig.position, 0.0) if m.deck == "hangar" else {}
-		if to.is_empty() or (moved and m.place == m.post):
-			to = m.post
-		m.brisk = go(m, to)
+		if not (_shut(m.place) or (moved and m.place == m.post) or under):
+			continue
+		var gone := _divert(m, m.post if moved and m.place == m.post else _open_place(m))
+		m.brisk = gone and under
+
+
+## Somewhere in the hangar that stays open: the nearest place to him, or to
+## the lift if he's still on his way down. His own post if there's none.
+func _open_place(m: Man) -> Dictionary:
+	var from: Vector3 = m.rig.position if m.deck == "hangar" and m.leg == "" else room._lift_of("hangar").step
+	var to := free_near(m, "hangar", from, 0.0)
+	return m.post if to.is_empty() else to
+
+
+## He was carrying the crates over: the one in his arms goes on the pile by
+## the wall, and that's that for now.
+func _haul_off(m: Man, under: bool) -> void:
+	m.job.wind_up()
+	if m.job.on_the_way:
+		if _shut(m.place):
+			_divert(m, place_named(CrewLife.PILES[0]) if m.job.loaded() else _open_place(m))
+	elif _shut(m.place) and m.job.doing() != "lift":
+		m.next = _open_place(m)
+	m.brisk = under
+
+
+## Another place for him than the one he's off to, whatever he's in the middle
+## of: on the move he bends off without a halt, and in the lift he's told
+## while he's in it. False if there's no way there.
+func _divert(m: Man, to: Dictionary) -> bool:
+	to = guard.at(m, to)
+	if m.leg != "" or m.doing == SERVE:
+		m.place = to
+		m.again = m.leg in ["open", "out"]
+		return true
+	var arms: bool = m.rifle != null and not m.rifle.peg.is_empty() and m.rifle.has != _on_watch(m, to)
+	if m.doing in [WALK, TURN, RISE] and m.gone < m.total - 0.1 and m.via.is_empty() and m.meal == null and m.rest == null \
+			and not arms and (m.job == null or m.job.on_the_way):
+		var was := m.place
+		m.place = to
+		if _think_again(m):
+			return true
+		m.place = was
+	return go(m, to)
+
+
+## Is he on his way off the pad? (Then he has no time to talk.)
+func hurries(id: String) -> bool:
+	var m: Man = men.get(id)
+	return m != null and m.brisk and m.doing != STAY
 
 
 ## Is nobody left where the craft that's coming will stand?
@@ -274,6 +322,40 @@ func pad_clears_in(yes: bool) -> float:
 	return most
 
 
+## Who is in the fuel cart's way there (CraftSwap)? 0: nobody. 1: one of them
+## stands there, or will be there within `secs` of his walk (0: within his
+## next step). 2: you, or somebody you're talking to.
+func road_taken(points: PackedVector2Array, near: float, secs: float) -> int:
+	var on_it := func(p: Vector2) -> bool:
+		for q in points:
+			if p.distance_squared_to(q) < near * near:
+				return true
+		return false
+	if room.walking and room._deck == "hangar" and on_it.call(Vector2(room._walk.pos.x, room._walk.pos.z)):
+		return 2
+	var out := 0
+	for m: Man in men.values():
+		if not on or m.rig == null or not m.rig.visible or m.deck != "hangar":
+			continue
+		var there: bool = on_it.call(m.pos())
+		if not there and m.doing in [WALK, TURN, RISE] and not m.held:
+			var at := m.gone
+			var till := minf(m.gone + maxf(0.9, _pace(m) * secs), m.total)
+			while at < till and not there:
+				at = minf(at + 0.35, till)
+				there = on_it.call(CrewPaths.smooth(m.way, at, m.total))
+		if there:
+			out = maxi(out, 2 if m.held else 1)
+	return out
+
+
+## Are you keeping one of them on the pad with your talk? (Then she waits for
+## as long as it takes.)
+func kept(yes: bool) -> bool:
+	var h: Dictionary = room._decks.hangar
+	return on and men.values().any(func(m: Man): return m.held and m.rig != null and m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position, 0.25, yes))
+
+
 ## She's being drawn: anybody still standing there (he was waited for long
 ## enough) is at his place at once.
 func sweep(yes: bool) -> void:
@@ -283,27 +365,52 @@ func sweep(yes: bool) -> void:
 			_put(m, m.post if _shut(m.place) else m.place)
 
 
-## The pad has changed under those who are walking: another way round for any
-## whose own goes through her, and back to their posts with those she had
-## moved.
+## The pad has changed under them: another way round for anybody whose own
+## goes through the craft that's there now, and back to their posts with those
+## she had moved. (Whoever is still on the pad walks off it first, and one in
+## the lift's doorway steps out of it: _anew.)
 func _round_her(yes: bool) -> void:
 	var h: Dictionary = room._decks.hangar
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
 		var home := not yes and _post_aside(m, false) and m.place == m.post
-		if m.deck != "hangar" or m.leg != "":
+		if yes and _shut(m.place) and (m.job == null or m.job.kind != "haul"):
+			_divert(m, _open_place(m))
+		if m.deck != "hangar":
 			continue
-		if home and m.doing == STAY:
-			go(m, m.post)
-		elif m.doing == WALK and not ShipDecks.in_her_way(h, m.rig.position, 0.25, yes):
-			var at := m.gone
-			while at < m.total:
-				var p := CrewPaths.smooth(m.way, at, m.total)
-				if ShipDecks.in_her_way(h, Vector3(p.x, 0, p.y), 0.2, yes):
-					_think_again(m)
-					break
-				at += 0.3
+		if m.leg != "":
+			m.again = m.leg in ["open", "out"]
+		elif m.doing in [STAY, SETTLE] or (m.doing == TURN and m.gone >= m.total - 0.1):
+			if home:
+				go(m, m.post)
+		elif m.doing != SERVE and (home or _through_her(h, m, yes)):
+			m.again = true
+
+
+## Does the rest of his way go where she stands?
+func _through_her(h: Dictionary, m: Man, yes: bool) -> bool:
+	var at := m.gone
+	while at < m.total:
+		var p := CrewPaths.smooth(m.way, at, m.total)
+		if ShipDecks.in_her_way(h, Vector3(p.x, 0, p.y), 0.2, yes):
+			return true
+		at += 0.3
+	return false
+
+
+## His way is out of date: a new one from where he is, now that he's clear of
+## her, or to somewhere else if there is none.
+func _anew(m: Man) -> void:
+	if ShipDecks.in_her_way(room._decks.hangar, m.rig.position, 0.25, _clear):
+		return
+	if not _shut(m.place) and _think_again(m):
+		return
+	m.again = false
+	if m.job != null and m.job.kind == "haul":
+		return
+	if not _divert(m, _open_place(m)):
+		_divert(m, m.post)
 
 
 ## A man whose own post is under her stands by the hangar's mouth for as
@@ -319,6 +426,13 @@ func _post_aside(m: Man, yes: bool) -> bool:
 		home.face = Vector3(CLEAR_POST[1].x, y, CLEAR_POST[1].z)
 		return true
 	if not yes and home.has("was"):
+		# (one of the police who took up his watch right there: it's his own
+		# post again, and he finds another to watch from)
+		if m.post.has("home") and (m.post.at as Vector3).distance_to(home.at) < 0.1:
+			var there := m.place == m.post
+			m.post = home
+			if there:
+				m.place = home
 		home.at = home.was[0]
 		home.face = home.was[1]
 		home.erase("was")
@@ -627,9 +741,10 @@ func pile(k: int) -> Array:
 
 
 ## Anything there to carry over? The crates stay put for a few minutes when
-## they've been moved, or they'd be going back and forth all day.
+## they've been moved, or they'd be going back and forth all day. (And there's
+## nowhere to take them while the attack shuttle stands on the other pile.)
 func can_haul(k: int) -> bool:
-	return _stacked <= 0.0 and not pile(k).is_empty() and not men.values().any(func(o: Man): return o.job != null and o.job.kind == "haul")
+	return _stacked <= 0.0 and not CrewLife.PILES.any(func(n): return _shut(place_named(n))) and not pile(k).is_empty() and not men.values().any(func(o: Man): return o.job != null and o.job.kind == "haul")
 
 
 func hauled() -> void:
@@ -813,6 +928,7 @@ func _take_way(m: Man, way: PackedVector2Array) -> void:
 	m.way = way
 	m.total = CrewPaths.length(way)
 	m.gone = 0.0
+	m.again = false
 
 
 static func _flat(p: Vector3) -> Vector2:
@@ -923,6 +1039,8 @@ func _put(m: Man, to: Dictionary) -> void:
 	m.place = to
 	m.deck = to.deck
 	m.leg = ""
+	m.brisk = false
+	m.again = false
 	m.doing = STAY
 	m.speed = 0.0
 	m.spin = 0.0
@@ -986,6 +1104,8 @@ func _crowd(m: Man) -> Array:
 			out.append([Vector2(r.position.x, r.position.z), 0.55])
 	if room.walking and room._deck == m.deck:
 		out.append([Vector2(room._walk.pos.x, room._walk.pos.z), 0.6])
+	if room._swap != null and m.deck == "hangar":
+		out.append_array(room._swap.road_left())     # (the fuel cart's coming through there)
 	return out
 
 
@@ -1052,8 +1172,17 @@ func _step(m: Man, delta: float) -> void:
 			if m.held and room.walking:
 				_face(m, _yaw_to(m.rig.position, room._walk.pos), delta)
 				return
+			if m.again:
+				_anew(m)
+				if m.doing != TURN:
+					return
 			var there := m.gone >= m.total - 0.1
 			var goal := m.goal()
+			if there and not sits_at(goal) and goal.deck == m.deck and m.way[-1].distance_to(_flat(goal.at)) > 0.6 \
+					and m.way[-1].distance_to((_plans[m.deck] as CrewPaths).nearest(_flat(goal.at))) > 0.6:
+				# (it isn't where it was when he set off)
+				_go_on(m)
+				return
 			var want := _yaw_to(goal.at, goal.face) if there else _heading(m)
 			var off := _face(m, want, delta, 1.0 if there or m.held else 0.8)
 			if there and not sits_at(goal):
@@ -1201,6 +1330,7 @@ func _work(m: Man, delta: float) -> bool:
 		var to := m.next
 		m.next = {}
 		if not go(m, to):
+			m.brisk = false
 			m.left = randf_range(6.0, 15.0)
 		return m.doing != STAY
 	if not m.place.has("jobs") or m.held or m.busy or m.look != Vector3.INF or not m.turn.is_empty():
@@ -1408,6 +1538,12 @@ func _startled(m: Man) -> Vector3:
 
 
 func _walk(m: Man, delta: float) -> void:
+	if m.again and m.leg == "":
+		_anew(m)
+		if m.doing != WALK:
+			return
+	if m.brisk and (m.deck != "hangar" or not ShipDecks.in_her_way(room._decks.hangar, m.rig.position)):
+		m.brisk = false      # (off the pad: he has all the time in the world again)
 	var plan: CrewPaths = _plans[m.deck]
 	var here := CrewPaths.smooth(m.way, m.gone, m.total)
 	var next := CrewPaths.smooth(m.way, minf(m.gone + 0.22, m.total), m.total)
@@ -1459,7 +1595,8 @@ func _walk(m: Man, delta: float) -> void:
 	if m.held:
 		want = 0.0
 	var waits := _at_lift(m)
-	if not m.via.is_empty() and m.total - m.gone < 1.15 and _stop_taken(m, m.via[0]):
+	# (The stops are on one deck: the way to the lift is no line for them.)
+	if m.leg == "" and not m.via.is_empty() and m.via[0].deck == m.deck and m.total - m.gone < 1.15 and _stop_taken(m, m.via[0]):
 		waits = true   # (he's next in the line)
 	if waits:
 		want = 0.0
@@ -1511,18 +1648,35 @@ func _walk(m: Man, delta: float) -> void:
 		_arrive(m)
 
 
-## Stood behind somebody for too long: another way there, or another place.
-func _think_again(m: Man) -> void:
+## Another way there: he has stood behind somebody for too long, or what's on
+## the pad has changed. On the move he goes on for a step and bends off from
+## there. False if there is none.
+func _think_again(m: Man) -> bool:
 	if m.leg != "":
-		return
+		return false
 	var plan: CrewPaths = _plans[m.deck]
 	var goal := m.goal()
-	var way := plan.way(m.pos(), _flat(goal.at if goal.deck == m.deck else room._lift_of(m.deck).step), _crowd(m))
+	var end := _flat(goal.at)
+	if goal.deck != m.deck:
+		end = _flat(room._lift_of(m.deck).step)
+	elif sits_at(goal):
+		end = _before_seat(plan, goal)
+	var from := m.way[0] if m.doing == RISE else m.pos()
+	var ahead := from
+	if m.doing == WALK and m.speed > 0.3 and m.gone < m.total - 0.1:
+		var on := CrewPaths.smooth(m.way, minf(m.gone + 0.2, m.total), m.total) - CrewPaths.smooth(m.way, m.gone, m.total)
+		for k in [0.55, 0.3]:
+			if ahead == from and on.length() > 0.02 and plan.is_free(from + on.normalized() * m.speed * k):
+				ahead = from + on.normalized() * m.speed * k
+	var way := plan.way(ahead, end, _crowd(m))
 	if way.is_empty():
-		return
-	way.insert(0, m.pos())
+		return false
+	if ahead.distance_to(way[0]) > 0.05:
+		way.insert(0, ahead)
+	way.insert(0, from)
 	_take_way(m, way)
 	m.side = 0.0
+	return true
 
 
 # ---------------------------------------------------------------- the lift

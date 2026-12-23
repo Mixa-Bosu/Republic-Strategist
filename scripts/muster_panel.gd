@@ -208,12 +208,14 @@ func _fill() -> void:
 		col.add_child(rows)
 	for i in _teams.size():
 		rows.add_child(_row(i))
+	if rows.get_parent() is ScrollContainer:
+		(rows.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(rows.get_child(_pick))
 	Sfx.wire_buttons(_pane)
 	queue_redraw()
 
 
 const LEFT := 34.0
-const WIDE := 640.0
+const WIDE := 680.0
 const ROW_H := 86
 ## How many of his men's faces a row shows before it says "+2".
 const SEATS := 5
@@ -258,9 +260,10 @@ func _row(i: int) -> Button:
 	var who := VBoxContainer.new()
 	who.add_theme_constant_override("separation", -3)
 	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(who)
-	who.add_child(UITheme.title(String(sq.name), 19, UITheme.AMBER_TEXT if on else UITheme.TEXT))
+	who.add_child(_cut(UITheme.title(String(sq.name), 19, UITheme.AMBER_TEXT if on else UITheme.TEXT)))
 	# What it is, as stats, in the words every screen uses (TeamStats). When
 	# its commander is hurt and stays aboard, the row also names who takes it
 	# down instead: the man whose face is on it.
@@ -275,18 +278,22 @@ func _row(i: int) -> Button:
 		fact.add_theme_constant_override("separation", 6)
 		fact.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fact.add_child(UITheme.label("%s:" % e[0], 13, UITheme.MUTED))
-		fact.add_child(UITheme.label(String(e[1]), 13, UITheme.ACCENT if e[2] else UITheme.TEXT))
+		fact.add_child(_cut(UITheme.label(String(e[1]), 13, UITheme.ACCENT if e[2] else UITheme.TEXT)))
 		who.add_child(fact)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
 	var rest: Array = men.filter(func(t): return not is_same(t, boss))
 	for t in rest.slice(0, SEATS):
 		row.add_child(_seat(t, 40))
 	if rest.size() > SEATS:
 		row.add_child(UITheme.label("+%d" % (rest.size() - SEATS), 15, UITheme.MUTED))
 	return b
+
+
+## A line that takes what room there is, and ends in dots when that's too little.
+func _cut(l: Label) -> Label:
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	return l
 
 
 func _seat(t: Dictionary, px: int) -> Control:

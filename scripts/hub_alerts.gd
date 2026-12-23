@@ -15,6 +15,9 @@ static func list(room_of: Callable) -> Array:
 	if Muster.waiting() != "":
 		# (A landing's call can be read again from anywhere.)
 		out.append(_one("muster", "hangar", Muster.alert(), "", Muster.waiting() == "ground"))
+		# (and a landing that has to wait behind a boarding party or a relief)
+		if Muster.waiting() != "ground" and not Game.ground_call.is_empty():
+			out.append(_one("ground", "hangar", "Ground mission: hangar", "", true))
 	if Game.phase != "campaign":
 		return _crew(room_of, out)
 	var key: String = CallPanel.waiting_key()

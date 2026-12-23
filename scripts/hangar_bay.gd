@@ -259,8 +259,10 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 		root.add_child(beam)
 		RoomDressing._box(beam, Vector3(0.55, c * 1.42 + 0.4, 0.95), Vector3(sx * 0.27, 0, 0.1), hazard())
 		RoomDressing._box(beam, Vector3(0.07, c * 1.42 - 0.1, 0.09), Vector3(sx * -0.04, 0, 0.3), line)
-		# Its upright, striped at a man's height and up to the cut.
-		RoomDressing._box(root, Vector3(0.6, h - c, 0.95), Vector3(sx * (w + 0.3), (h - c) / 2.0, F + 0.1), hazard())
+		# Its upright, striped at a man's height and up to the cut. (5 mm proud
+		# of the wall's own edge, like the beam and the lintel: in one plane
+		# with it the stripes would flicker.)
+		RoomDressing._box(root, Vector3(0.6, h - c, 0.95), Vector3(sx * (w + 0.295), (h - c) / 2.0, F + 0.1), hazard())
 		RoomDressing._box(root, Vector3(0.07, h - c - 0.3, 0.09), Vector3(sx * (w - 0.04), (h - c) / 2.0, F + 0.3), line)
 		RoomDressing._box(root, Vector3(1.3, 1.4, 1.5), Vector3(sx * (w + 0.75), 0.7, F + 0.3), dark)
 		if kit:
@@ -269,7 +271,7 @@ static func _mouth(root: Node3D, slab: Material, trim: Material, dark: Material)
 			ShipKit.wall(root, "WallBand_Straight", a, b, Vector3.BACK, "hangar", 4.3, 4.1)
 			ShipKit.tops(root, "TopCables_Straight", a, b, Vector3.BACK, "hangar", 4.5, 8.4, 4.1)
 			ShipKit.wall(root, "WallAstra_Straight_Flat", a + Vector3(0, 8.4, 0), b + Vector3(0, 8.4, 0), Vector3.BACK, "hangar", 4.6, 4.1)
-	RoomDressing._box(root, Vector3((w - c) * 2.0, 0.6, 0.95), Vector3(0, h + 0.3, F + 0.1), hazard())
+	RoomDressing._box(root, Vector3((w - c) * 2.0, 0.6, 0.95), Vector3(0, h + 0.295, F + 0.1), hazard())
 	RoomDressing._box(root, Vector3((w - c) * 2.0 - 0.2, 0.07, 0.09), Vector3(0, h - 0.04, F + 0.3), line)
 	if kit:
 		ShipKit.wall(root, "WallAstra_Straight_Flat", Vector3(-w, h + 0.6, F + 0.3), Vector3(w, h + 0.6, F + 0.3), Vector3.BACK, "hangar", H - h - 0.6, 5.6)
@@ -367,6 +369,8 @@ static func locker(root: Node3D, info: Dictionary) -> void:
 	var size := Vector3(LOCKER_X.y - LOCKER_X.x, LOCKER_H, LOCKER_Z.y - LOCKER_Z.x)
 	RoomDressing._box(root, size, mid + Vector3(0, LOCKER_H / 2.0, 0), body)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, mid), Vector3(size.x + 0.1, 0, size.z + 0.1))
+	# (The rifles on its front stick out of it.)
+	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3(ShipDecks.RACK_AT.x - 0.06, 0, ShipDecks.RACK_AT.z)), Vector3(0.4, 0, 3.6))
 	RoomDressing._box(root, Vector3(size.x + 0.16, 0.2, size.z + 0.16), mid + Vector3(0, LOCKER_H + 0.05, 0), trim)
 	RoomDressing._box(root, Vector3(size.x + 0.1, 0.16, size.z + 0.1), mid + Vector3(0, 0.08, 0), dark)
 	# Plates on the three sides without the rack, striped posts at the ends of
@@ -380,7 +384,8 @@ static func locker(root: Node3D, info: Dictionary) -> void:
 		RoomDressing._box(root, Vector3(0.12, LOCKER_H - 0.2, 0.28), Vector3(LOCKER_X.y + 0.02, LOCKER_H / 2.0, z), hazard())
 	# On top: the air plant, and a rail of lamps over the rack.
 	if ShipKit.ready():
-		ShipKit.put(root, "Prop_Vent_Big", Vector3(mid.x - 0.2, LOCKER_H + 0.15, mid.z - 1.3), PI / 2.0, Vector3.ONE, "hangar")
+		# (Made for a ceiling: turned over, it stands on the roof.)
+		ShipKit.put(root, "Prop_Vent_Big", Vector3(mid.x - 0.2, LOCKER_H + 0.15, mid.z - 1.3), PI / 2.0, Vector3.ONE, "hangar").rotate_object_local(Vector3.RIGHT, PI)
 	RoomDressing._box(root, Vector3(1.3, 0.55, 1.7), Vector3(mid.x - 0.25, LOCKER_H + 0.42, mid.z + 0.8), Models.mat(Color("6d7783"), 0.35, 0.5))
 	for i in MASTS.size():
 		_mast(root, info, MASTS[i], BEACONS[i])

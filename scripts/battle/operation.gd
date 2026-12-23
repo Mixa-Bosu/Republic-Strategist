@@ -882,10 +882,14 @@ static func dice() -> void:
 		return
 	var j: Dictionary = live.jobs[live.at]
 	var edge: Dictionary = set_up.edge
+	# (The same men as in a battle: another regiment's take places of yours, and
+	# whoever has to stay aboard for them comes to no harm.)
 	var ours := []
-	for t in j.men:
-		var full: int = 3 + int(Game.rank_info(String(t.rank)).hp) + int(t.get("armour", 0))
-		ours.append({"t": t, "hp": maxi(1, full - lack(t)), "of": full})
+	for e in set_up.men:
+		var full: int = 3 + int(Game.rank_info(String(e.t.rank)).hp) + int(e.t.get("armour", 0))
+		ours.append({"t": e.t, "hp": maxi(1, full - lack(e.t)), "of": full})
+	var going: Array = set_up.men.filter(func(e): return int(e.army) != -3).map(func(e): return e.t)
+	var theirs_too: Array = set_up.men.filter(func(e): return int(e.army) == -3).map(func(e): return e.t)
 	var theirs: Array = j.foes.map(func(e): return {"t": e.t, "army": e.army, "hp": 3 + int(Game.rank_info(String(e.t.rank)).hp) + DroidKinds.lead(e.t)})
 	for k in int(edge.get("rush", 0)):
 		theirs.append({"t": {"rank": "private"}, "army": -1, "hp": 3})
@@ -939,20 +943,20 @@ static func dice() -> void:
 	for u in ours:
 		_note(u.t, int(u.hp), int(u.of))
 	j.kits = 2 * ours.filter(func(u): return Classes.of(u.t) == "medic").size()
-	live.out.append_array(j.men.filter(func(t): return not up.has(t)))
+	live.out.append_array((going + theirs_too).filter(func(t): return not up.has(t)))
 	var went := "lost" if not ok else ("clean" if sure and ours.size() * 3 >= before * 2 else "messy")
 	if j.id == "lift" and ok:
 		went = "messy" if lost_one else "clean"      # (it's about the prisoners: Mission.clean)
-	var men: Array = j.men.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
+	var men: Array = going.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
 	var pay: Dictionary = set_up.own.get("pay", Mission.KINDS[set_up.kind].pay)
 	if not live.test:
-		for t in j.men:
+		for t in going:
 			if up.has(t):
 				Game.award_xp(t, (2 if ok else 1) + int(kills.get(t.uid, 0)), true)
 			Game.log_fight(t, live.pid, ok, int(kills.get(t.uid, 0)), not up.has(t))
 		if ok:
 			Game.battle_spoils(live.pid, pay.merged({"intel": []}), [], int(j.army), String(j.sq.get("name", "")))
-	_settle(j, went, up, fell.filter(func(u): return int(u.army) >= 0).map(func(u): return u.t),
+	_settle(j, went, j.men.filter(func(t): return up.has(t) or not going.has(t)), fell.filter(func(u): return int(u.army) >= 0).map(func(u): return u.t),
 		{"won": ok, "place": Game.planets[live.pid].name, "foes": many - theirs.size(), "foes_left": theirs.size(), "droids": true, "men": men, "kind": set_up.kind,
 			"credits": int(pay.get("credits", 0)) if ok else 0, "supplies": int(pay.get("supplies", 0)) if ok else 0})
 

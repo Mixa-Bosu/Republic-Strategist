@@ -155,6 +155,18 @@ func loaded() -> bool:
 	return _crate != null
 
 
+## The pile he's carrying to is about to go (CrewWalk.make_way): what he has in
+## his arms he still puts down, and nothing after that.
+func wind_up() -> void:
+	var end := i + 1
+	if loaded():
+		end = maxi(i, 0)
+		while end < beats.size() and beats[end].do != "set":
+			end += 1
+		end += 1
+	beats = beats.slice(0, end)
+
+
 ## Time to go, or somebody wants him: he finishes what he can't leave.
 func pack() -> void:
 	leaving = true
@@ -191,7 +203,15 @@ func _start(k: int, midway := false) -> bool:
 		return true
 	var b := beat()
 	if b.do == "go" or (b.do == "home" and m.pos().distance_to(Vector2(m.place.at.x, m.place.at.z)) > 0.2):
-		on_the_way = walk.go(m, walk.place_named(CrewLife.PILES[int(b.secs)]) if b.do == "go" else m.place)
+		var to: Dictionary = walk.place_named(CrewLife.PILES[int(b.secs)]) if b.do == "go" else m.place
+		on_the_way = not (b.do == "go" and walk._shut(to)) and walk.go(m, to)
+		if not on_the_way and b.do == "go" and _crate != null:
+			# (there's no getting there just now: back on the pile it came off)
+			var set := _b("set", "life/lift_box", 0.0, 1.9, 0.35)
+			set["out"] = true
+			set["whole"] = true
+			beats = beats.slice(0, k) + [set]
+			return _start(k)
 		return not on_the_way
 	afloor = kind in ["push_ups", "jacks"] and b.do in ["down", "work", "up"]
 	m.rig.lies_down(1.4 if afloor and kind == "push_ups" else 0.0)
@@ -420,7 +440,8 @@ func _work(b: Dictionary, delta: float) -> void:
 ## The crate's on its pile.
 func _set_down() -> void:
 	if _crate != null:
-		walk.stack(_crate, _to.pile if not _to.is_empty() else _src)
+		# (not on the pile by the gunship while the shuttle stands on it)
+		walk.stack(_crate, 0 if walk.room._shuttle_in else (_to.pile if not _to.is_empty() else _src))
 	_crate = null
 	_to = {}
 	_down = false

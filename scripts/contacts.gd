@@ -1009,9 +1009,7 @@ static func pay(reg: String) -> Dictionary:
 static func order_card(a: Dictionary) -> String:
 	var reg := here(a)
 	var j := job(reg)
-	var p := Beside.party(a)
-	return "%s: %s. Enemies: %d. Landing: %s. Space battle: none." % [unit(reg), String(j.title), droids(reg),
-		String(p.squad.name) if not p.is_empty() else "a detachment"]
+	return "%s: %s. Enemies: %d. Detachment: your pick, at the gunship. Space battle: none." % [unit(reg), String(j.title), droids(reg)]
 
 
 ## The fight is over (main.gd). wreck = the tank they sent was lost. [[icon,

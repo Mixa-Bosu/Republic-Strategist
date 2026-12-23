@@ -351,7 +351,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(1.6, 0.9)
 	scr.mesh = sq
-	scr.position = CONSOLE_AT + Vector3(0, 2.1, 0.55)
+	scr.position = CONSOLE_AT + Vector3(0, 2.1, 0.4)      # (in front of the wall's plates)
 	scr.rotation.y = PI
 	scr.material_override = RoomScreens.screen_material(1, RoomDressing.BLUE, 21.0, 1.6)
 	root.add_child(scr)
@@ -372,7 +372,9 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	# v0.57: split round the reactor room's door as well.
 	var rx0 := ReactorRoom.DOOR_X - ReactorRoom.DOOR_W / 2.0
 	var rx1 := ReactorRoom.DOOR_X + ReactorRoom.DOOR_W / 2.0
-	for e in [[-HG_HALF_W, rx0, 0.0], [rx0, rx1, ReactorRoom.DOOR_H], [rx1, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h], [lx + door_w / 2.0, HG_HALF_W, 0.0]]:
+	# (That door's casing covers the ends of the wall round it: they stop 1 cm
+	# short of it, or the two would flicker in one plane.)
+	for e in [[-HG_HALF_W, rx0 - 0.01, 0.0], [rx0 - 0.01, rx1 + 0.01, ReactorRoom.DOOR_H + 0.01], [rx1 + 0.01, lx - door_w / 2.0, 0.0], [lx - door_w / 2.0, lx + door_w / 2.0, door_h], [lx + door_w / 2.0, HG_HALF_W, 0.0]]:
 		RoomDressing._box(root, Vector3(float(e[1]) - float(e[0]), HG_H - float(e[2]), 0.3), Vector3((float(e[0]) + float(e[1])) / 2.0, (HG_H + float(e[2])) / 2.0, HG_BACK), wall)
 	for e in [[-HG_HALF_W - 1.0, rx0], [rx1, HG_HALF_W + 0.6]]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, Vector3((float(e[0]) + float(e[1])) / 2.0, 0, HG_BACK - 0.05)), Vector3(float(e[1]) - float(e[0]), 0, 0.5))
@@ -390,8 +392,9 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		"panels": [{"at": root.position + panel_at + Vector3(0, -0.2, 0), "to": "hub", "pips": pips}],
 		"car": root.position + car_at, "step": root.position + Vector3(lx, 0, HG_BACK - 1.2), "out_yaw": 0.0}
 	# Light: six big cool lamps under the roof, a warm one over the pad, the
-	# blue of the shield, and small ones for the back wall and the sides. (No
-	# more than eight may reach any one mesh.)
+	# blue of the shield, and small ones for the back wall and the sides. (A mesh
+	# is lit by eight at the most. The biggest ones round the pad have a few
+	# more within reach: what they lose is the faint end of one's range.)
 	for e in [[Vector3(-7.5, LAMP_Y, -25.0), Color("dce8ff"), 13.0, 25.0], [Vector3(7.5, LAMP_Y, -25.0), Color("dce8ff"), 13.0, 25.0],
 			[Vector3(-7.5, LAMP_Y, -8.5), Color("dce8ff"), 13.0, 25.0], [Vector3(7.5, LAMP_Y, -8.5), Color("dce8ff"), 13.0, 25.0],
 			[Vector3(-7.5, LAMP_Y, 7.0), Color("dce8ff"), 13.0, 25.0], [Vector3(7.5, LAMP_Y, 7.0), Color("dce8ff"), 13.0, 25.0],

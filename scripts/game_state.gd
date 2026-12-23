@@ -200,6 +200,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	game_over = ""
 	flags.clear()
 	arrivals.clear()
+	landing_choice.clear()
 	tracker_seen.clear()
 	credits = {REPUBLIC: 400, CIS: 200}
 	eco = preload("res://scripts/economy.gd").fresh()
@@ -1815,7 +1816,7 @@ func field_squad(pid: String) -> Dictionary:
 	var pick: Dictionary = landing_choice.get(pid, {})
 	if not pick.is_empty():
 		var a := army_by_id(pick.army)
-		if not a.is_empty() and a.planet == pid:
+		if not a.is_empty() and a.planet == pid and not in_transit(a):
 			for sq in a.squads:
 				if sq.name == pick.squad and sq.troopers.any(func(t): return not t.get("wounded", false)):
 					return {"army": a, "squad": sq}
@@ -2005,6 +2006,7 @@ func _update_sieges() -> void:
 		p.erase("siege")
 		var was: String = p.owner
 		p.owner = holder
+		landing_choice.erase(pid)      # (whoever you picked to take it: its patrol answers from now on)
 		if holder == REPUBLIC:
 			p.taken_at = _now()   # Chime's liberation reels look for these
 			if not p.has("slots"):
@@ -2328,6 +2330,8 @@ func _ai_weakest_world() -> String:
 ## Your troopers who fell are wounded, not lost: patch them up in an Infirmary.
 ## Droids that fall are scrap.
 func apply_battle(planet_id: String, survivors: Dictionary, winner: String) -> void:
+	if String(planets.get(planet_id, {}).get("owner", "")) == REPUBLIC:
+		landing_choice.erase(planet_id)      # (picked for this fight, not for every one on a world of yours)
 	for a in armies_at(planet_id):
 		var alive: Array = survivors.get(a.id, [])
 		var keep := {}
@@ -2647,9 +2651,18 @@ func auto_resolve(planet_id: String) -> String:
 	var fought := []
 	var aside := []         # droids this fight isn't about (TeamSize.pick), as [{t, army}]
 	if not field.is_empty():
-		for t in landing_team(field):
+		# (With another regiment along, as many of yours as in a battle, and theirs.)
+		var kinds := [Mission.for_world(planet_id)]
+		var help := Contacts.help(planet_id, kinds)
+		for t in landing_team(field).slice(0, Muster.seats(planet_id, kinds)):
 			fought.append(t)
 			sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0))})
+		for t in help.get("men", []):
+			sides[REPUBLIC].append({"t": t, "army": -3, "hp": 3 + rank_info(t.rank).hp})
+		if help.get("tank", false):
+			sides[REPUBLIC].append({"t": {"rank": "sergeant"}, "army": -3, "hp": 10})
+		if not help.is_empty():
+			Contacts.aid_used()
 	var foes_here := []
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
@@ -2696,7 +2709,7 @@ func auto_resolve(planet_id: String) -> String:
 		winner = foes[0].faction if not foes.is_empty() else CIS
 	# Everyone who stood on the field and made it learned something.
 	if not field.is_empty():
-		for u in sides[REPUBLIC]:
+		for u in sides[REPUBLIC].filter(func(o): return int(o.army) != -3):
 			award_xp(u.t, (2 if sides[CIS].is_empty() else 1) + Officers.bonus(field.army, "teacher"), true)
 		var still_up: Array = sides[REPUBLIC].map(func(u): return u.t)
 		for t in fought:
@@ -2704,6 +2717,8 @@ func auto_resolve(planet_id: String) -> String:
 	var survivors := {}
 	for f in sides:
 		for u in sides[f]:
+			if int(u.army) == -3:
+				continue           # (another regiment's: they go home to it)
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
@@ -2957,6 +2972,7 @@ func load_data(data) -> bool:
 	_autosave_turn = int(data.get("autosave_turn", data.get("turn", 0)))
 	phase = data.phase
 	turn = data.turn
+	landing_choice.clear()
 	credits = data.credits
 	planets = data.planets
 	armies = data.armies

@@ -65,6 +65,7 @@ var _prompt: PanelContainer
 var _prompt_text: Label
 var _prompt_plan: Button     # back to the plan, where there is one
 var _prompt_go: Button       # to the hangar, or straight to the fight (Muster.lands)
+var _prompt_later: Button    # "Not yet", on a landing's call you read again
 var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
@@ -98,7 +99,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_call_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, muster, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -693,7 +694,7 @@ func _go_aboard(slot: String) -> void:
 			_travel()
 		_:
 			_enter_room(true)
-			room.toast("Loaded: %s. War paused. Space: play." % Saves.read_meta(slot).get("name", "save"))
+			room.toast(("Loaded: %s. War paused. Space: play." if Game.ground_call.is_empty() else "Loaded: %s. Ground mission: hangar.") % Saves.read_meta(slot).get("name", "save"))
 
 
 ## Everything that can be open over the map closes (before a load or an exit).
@@ -757,7 +758,7 @@ func _fight_blocked() -> bool:
 		return false
 	if _title.visible or vn.visible or battle.visible or space_view.is_open():
 		return true
-	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, plan, dev_menu]:
+	for c in [loader, cinematic, system_menu, _alert, _prompt, calls, prizes, hail, report, promotion, reveal, plan, muster, dev_menu]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return true
 	if _warm != null and _warm.busy:
@@ -925,7 +926,12 @@ func _ground_brief() -> void:
 ## The landing that waited isn't there any more (the ships were sent away, the
 ## siege was called off): on to whatever is next.
 func _landing_poll() -> void:
-	if Game.ground_call.is_empty() or Game.phase != "campaign" or battle.visible or Game.ground_contest(String(Game.ground_call.pid)):
+	if Game.ground_call.is_empty() or Game.phase != "campaign" or battle.visible:
+		return
+	var pid := String(Game.ground_call.pid)
+	var still: bool = Game.ground_contest(pid)
+	# (Nobody left up here who could go, but a garrison down there: its call.)
+	if still and (Muster.waiting() != "ground" or Muster.lands(pid) or not Muster.teams().is_empty()):
 		return
 	_landing_goes()
 	_prompt.hide()
@@ -933,17 +939,20 @@ func _landing_poll() -> void:
 		plan.close()
 	if muster.visible:
 		muster.close()
+	if still:
+		_battle_queue.push_front(pid)
 	_next_battle()
 
 
 func _next_battle_text(pid: String) -> void:
 	var down := _by_gunship(pid)
 	_prompt_go.text = "To the hangar" if down else "Fight ⚔"
+	_prompt_later.visible = not Game.ground_call.is_empty()
 	if down and _op_here(pid) and not bool(Game.ground_call.get("alone", false)):
 		_op_text(pid)
 		return
 	var field := Game.field_squad(pid)
-	var rep: int = Game.landing_team(field).size()
+	var rep: int = mini(Game.landing_team(field).size(), Muster.seats(pid, [Mission.for_world(pid)]))
 	var foes := 0
 	var hutts := false
 	DroidKinds.call_up(pid)
@@ -995,7 +1004,10 @@ func _next_battle_text(pid: String) -> void:
 	var tip := DroidKinds.tip_for(them)
 	if tip != "":
 		_prompt_text.text += "\n" + tip
-	_landing_pick.visible = _landing_pick.visible and not down
+	# (Who goes is picked at the gunship, unless the garrison down there could
+	# take it instead.)
+	_landing_pick.visible = _landing_pick.visible and (not down or Game.planets[pid].owner == Game.REPUBLIC \
+		and Game.armies_at(pid, Game.REPUBLIC).any(func(a): return not a.has("ship") and Game.fit_count(a) > 0))
 	# The world's patrol answers first (v0.51).
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
@@ -1042,7 +1054,7 @@ func _fill_landing(pid: String) -> void:
 					fit += 1
 			if fit == 0:
 				continue
-			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq, TeamSize.limit()), a.name])
+			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq, Muster.seats(pid, [Mission.for_world(pid)])), a.name])
 			_landing_pick.set_item_metadata(_landing_pick.item_count - 1, {"army": a.id, "squad": sq.name})
 			if not field.is_empty() and field.squad == sq:
 				_landing_pick.select(_landing_pick.item_count - 1)
@@ -1076,8 +1088,15 @@ func _fight(auto: bool) -> void:
 	if not Game.ground_call.is_empty() and String(Game.ground_call.pid) == pid:
 		_landing_goes()
 	DroidKinds.told(_droids_at(pid))
+	var field := Game.field_squad(pid)
 	if auto:
 		_auto_fight(pid)
+	elif not field.is_empty() and not field.army.has("ship"):
+		# (The garrison: nobody has to be flown down to it.)
+		room.visible = false
+		Sfx.battle_music()
+		battle.start(pid)
+		battle.view.skip_landing()
 	else:
 		_drop_in(battle.drop_party(pid), String(Game.planets[pid].name), func(): battle.start(pid), pid)
 
@@ -1359,7 +1378,7 @@ func _auto_fight(pid: String) -> void:
 	var foes := func() -> int: return Game.enemies_at(pid).reduce(func(n, a): return n + Game.army_size(a), 0)
 	var men := []
 	var field := Game.field_squad(pid)
-	for t in Game.landing_team(field):
+	for t in Game.landing_team(field).slice(0, Muster.seats(pid, [Mission.for_world(pid)])):
 		men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": String(t.rank)})
 	# (The droids the fight was about, as on the landing screen.)
 	var all: int = foes.call()
@@ -1618,6 +1637,10 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and _time_keys(event):
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and _prompt.visible and _prompt_later.visible:
+		_prompt.hide()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if _help and _help.visible and event.button_index != MOUSE_BUTTON_RIGHT:
 			_help.hide()
@@ -1701,6 +1724,8 @@ func _time_keys(event: InputEventKey) -> bool:
 
 
 func _clock_note() -> void:
+	if Game.is_paused() and not Game.ground_call.is_empty():
+		return               # (a landing waits: Game has just said why time stands still)
 	_note("War clock: %s" % Game.speed_name().to_lower())
 
 
@@ -2145,3 +2170,8 @@ func _build_prompt() -> void:
 			_fight(false))
 	row.add_child(_prompt_go)
 	row.add_child(UITheme.button("Auto-resolve", func(): _prompt_dice()))
+	# (Only when you read it again while the landing waits: the first time it
+	# wants an answer.)
+	_prompt_later = UITheme.button("Not yet", func(): _prompt.hide())
+	_prompt_later.hide()
+	row.add_child(_prompt_later)
