@@ -24,7 +24,7 @@ const TIPS := [
 	"A liked world pays more, sells cheaper and sends more supplies. A hated one protests, sabotages, and in the end hires droids against us.",
 	"Campaigns run for a day on one world. I can handle two at once. Three, if somebody ever promotes me.",
 	"A local voice is someone from the world who speaks up for us. Costs a bit once, and the world settles at Friendly instead of Calm.",
-	"Unclaimed worlds are the cheap way to grow, sir. Beam the word first: a sympathetic world opens its gates in half the time and stays friendly.",
+	"Unclaimed worlds are the cheap way to grow, sir. Beam the word first: a sympathetic world opens its gates in half the time and remembers what we told them.",
 	"Every world we claim, every building and every happy world reaches the Senate. And the Senate decides what Coruscant gives us.",
 ]
 const TIPS_PROMOTED := [
@@ -649,8 +649,11 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 	var nm := UITheme.label(String(p.name), 26, UITheme.ORANGE)
 	head.add_child(nm)
 	var md := UITheme.label("%s (%+d)" % [E.rep_name(p), r], 20, LogisticsView._rep_col(r))
-	md.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(md)
+	var nx: Array = E.rep_next(p)
+	var nl := UITheme.label("" if nx.is_empty() else "Next: %s at %d" % [nx[1], nx[0]], 14, UITheme.MUTED)
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(nl)
 	var fb := UITheme.button("Show on map", func(): focus_requested.emit(pid))
 	fb.set_meta("help", "Show this world on the holotable")
 	head.add_child(fb)
@@ -713,11 +716,12 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 			cc.add_child(b)
 
 	# visits
-	var vs := _section(into, "Visits", "One-time actions. Each has its own cooldown.")
+	var vs := _section(into, "Visits", "Next visit to the same world: %d hours later. Each visit also has its own cooldown." % int(Holonet.VISIT_GAP))
 	for id in Holonet.ACTIONS:
 		var t: Dictionary = Holonet.ACTIONS[id]
 		var why := Holonet.action_problem(pid, id)
-		var text := "%s  ·  %s  ·  reputation +%d" % [t.name, _price(E.price(int(t.credits), p), int(t.supplies)), int(t.rep)]
+		var text := "%s  ·  %s  ·  reputation %s" % [t.name, _price(E.price(int(t.credits), p), int(t.supplies)),
+			"+%d" % int(t.rep) if not t.get("risky", false) else "%d to +%d" % [Holonet.HECKLED, Holonet.CHEERED]]
 		vs.add_child(_act_button(text, why, String(t.chime), func(): _do(func(): return Holonet.act(pid, id))))
 
 	# local voice
@@ -725,7 +729,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 	if p.get("voice", false):
 		lv.add_child(UITheme.label("Local voice: %s. Resting mood: Friendly." % Holonet.voice_name(pid), 15, Color("6fd07a"), true))
 	else:
-		lv.add_child(_act_button("Hire local voice: %s · %d cr" % [Holonet.voice_name(pid), int(Holonet.VOICE.credits)], Holonet.voice_problem(pid),
+		lv.add_child(_act_button("Hire local voice: %s · %d cr · reputation +%d" % [Holonet.voice_name(pid), int(Holonet.VOICE.credits), int(Holonet.VOICE.rep)], Holonet.voice_problem(pid),
 			"%s runs a cantina on %s and everybody listens to her. Or him. The file's smudged. Either way, people listen." % [Holonet.voice_name(pid), p.name],
 			func(): _do(func(): return Holonet.hire_voice(pid))))
 
@@ -743,7 +747,7 @@ func _world_detail(into: VBoxContainer, pid: String) -> void:
 func _outreach_page() -> void:
 	var col := _scroller("outreach", _body)
 	var intro := _section(col, "Expansion", "Neutral worlds")
-	intro.add_child(UITheme.label("Enemy fleets: none. How to claim: park a ship, set it to siege. Senate support: +%d per world, more per building. Opinion %d or more: half the claim time, starts Friendly." % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
+	intro.add_child(UITheme.label("Enemy fleets: none. How to claim: park a ship, set it to siege. Senate support: +%d per world, more per building. Opinion %d or more: half the claim time. Opinion is kept after the claim." % [Senate.CLAIM, Holonet.SYMPATHETIC], 14, UITheme.TEXT, true))
 	if Senate.sympathy():
 		var left := float(Senate.state().get("sympathy_until", 0.0)) - GS._now()
 		intro.add_child(UITheme.label("Call to the Outer Rim: active. All neutral worlds sympathetic. Time left: %s." % GS.duration_text(left), 14, UITheme.GOLD, true))
@@ -779,7 +783,7 @@ func _outreach_page() -> void:
 		bar.custom_minimum_size = Vector2(150, 30)
 		row.add_child(bar)
 		var why := Holonet.outreach_problem(pid)
-		var b := _act_button("%s · %d cr" % [Holonet.OUTREACH.name, int(Holonet.OUTREACH.credits)], why, String(Holonet.OUTREACH.chime), func():
+		var b := _act_button("%s · %d cr · opinion +%d" % [Holonet.OUTREACH.name, int(Holonet.OUTREACH.credits), Holonet.outreach_gain(p)], why, String(Holonet.OUTREACH.chime), func():
 			_out_pick = pid
 			_do(func(): return Holonet.outreach(pid)))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

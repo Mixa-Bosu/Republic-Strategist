@@ -85,12 +85,12 @@ const TOPICS := [
 	]],
 	["Worlds", "Buildings and reputation", [
 		"[b]Open planet[/b]\nTabs: Surface, Orbit, Patrol, Ships\nClick: a pad, an orbit slot or a ship",
-		"[b]Reputation[/b]\nHigh: more income, gifts\nLow: protests, sabotage, droid mercenaries\nImprove it: Chime's holonet office",
+		"[b]Reputation[/b]\nCalm: 10+. Friendly: 40+. Loyal: 70+\nHigh: more income, gifts\nLow: protests, sabotage, droid mercenaries\nImprove it: Chime's holonet office",
 	]],
 	["Chime's holonet office", "Reputation and campaigns", [
 		"[b]Open it[/b]\nWar room: F at Chime\nAlso: planet panel, supply desk, Senate number over the map",
-		"[b]Visits[/b]\nMarket walk: free, random result, needs a ship in orbit\nOfficials: supplies\nRelief convoy: no trouble for 1 day\nEach visit: own cooldown",
-		"[b]Campaigns[/b]\nLength: 1 day, 1 world\nAt once: 2 (3 when Chime is Lance Corporal)\nHearts and minds: reputation +16\nVolunteer drive: +1 supplies every 3 turns\nStay vigilant: no sabotage, protests or rebels",
+		"[b]Visits[/b]\nMarket walk: free, random result, needs a ship in orbit\nOfficials: supplies\nRelief convoy: no trouble for 1 day\nNext visit, same world: 3 hours later\nEach visit: own cooldown",
+		"[b]Campaigns[/b]\nLength: 1 day, 1 world\nAt once: 2 (3 when Chime is Lance Corporal)\nHearts and minds: reputation +12\nVolunteer drive: +1 supplies every 3 turns\nStay vigilant: no sabotage, protests or rebels",
 		"[b]Local voice[/b]\nLimit: 1 per world\nEffect: mood settles at Friendly, not Calm",
 		"[b]Neutral worlds[/b]\nBroadcast first. Opinion 30+: half the claim time, better start",
 	]],
@@ -109,6 +109,7 @@ const TOPICS := [
 	]],
 	["Ranks and leaders", "Seats, officers, commanders", [
 		"[b]Rank limits[/b]\nWarrant officers: 3\nSergeants: 5\nCorporals: 14\nLance corporals, privates: no limit\nTracker campaign: no limits",
+		"[b]XP for the next rank[/b]\nLance corporal: 8\nCorporal: 13\nSergeant: 19\nWarrant officer: 25\n2nd lieutenant (tracker campaign): 27\nLieutenant: 28\nCaptain: 34\nA rank given up for a perk: half",
 		"[b]No free seat[/b]\nWaiting line: most XP first\nA seat opens: promotion or death\nList: Squad management > Ranks",
 		"[b]Officers[/b]\nPosts: 1 per 32 soldiers\nPick: 1 of 3 candidates. Cost: 200 credits\nRanks: 2nd lieutenant, lieutenant, captain",
 		"[b]Officer styles (whole ship)[/b]\nBold: +5 aim when attacking\nCareful: +1 turn before bleeding out\nThrifty: Kamino clones -3 supplies\nTeacher: +1 XP per battle\nCaptain: double bonus\nSame style twice: counts once",
@@ -166,7 +167,7 @@ const TOPICS := [
 		"[b]Droid buildings[/b]\nVault: loot or a captured clone\nFreed clone: joins the squad, or the reserves if it's full. Tracker campaign: goes home, +120 credits\nTurret: can't move, not counted as a hostile to destroy",
 		"[b]Class abilities[/b]\nInfantry: thermal detonator, 3x3\nOrdnance: 2 large charges\nMedic: medkit, 3 uses\nARF: mark (+15 aim and crit), sprint\nSniper: sidearm, sprint\nSignaller: +1 action for a clone\nMilitary Police: stun shot, shield\nBARC: sprint\nPilot: LAAT strafing run",
 		"[b]Bleeding out[/b]\nTime: 3 turns\nStabilise: interact, next to him. Result: wounded\nDrag: up to 2 tiles, into cover\nTime over: dead (first time with a medic standing: wounded)\nBattle over: everyone still bleeding survives",
-		"[b]XP[/b]\nBattle: 1. Victory: 1. Kill: 1",
+		"[b]XP[/b]\nBattle: 1. Victory: 1. Kill: 1\nXP for each rank: see Ranks and leaders",
 	]],
 	["Base raids", "Three jobs, one to three detachments", [
 		"[b]Location[/b]: droid worlds marked \"Walled base\" on the planet panel (25% intel)\n[b]Detachments[/b]: 1 to 3, aboard any ships over that world\n[b]Mission Commander[/b]: any leader for 1 detachment, Sergeant for 2, Warrant Officer or higher for 3\n[b]Unlocks[/b]: after 3 ground battles",
@@ -252,7 +253,7 @@ const TOPICS := [
 		"[b]Repairs[/b]\nYour docks: free, automatic\nOutposts, your worlds: credits",
 		"[b]Crew[/b]\nMove men: other ship or garrison, same world",
 		"[b]Fleet[/b]\nForm fleet: ships at the same world",
-		"[b]Reputation[/b]\nWins: up\nHigh: fewer pirates, but stronger ones",
+		"[b]Reputation[/b]\nVictory: +3. Pirates, boarding, best ship: +2 each\nKnown: 9. Respected: 27. Feared: 54. Legendary: 90\nEach level: +15% firepower\nHigh: fewer pirates, but stronger ones",
 	]],
 	["Ship fittings", "Weapon, defence, special", [
 		"[b]Slots[/b]\nWeapon: 1. Defence: 1. Special: 1\nCost: credits. Bought levels stay",

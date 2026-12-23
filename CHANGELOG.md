@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.141 (Dec 23): Ranks, worlds and ships take longer to win
+Casper, after playing it on hard: "Also make it harder to rank up for each soldier." "Same with making reputation harder on planets, in just the first i see the reputation screen i can get it +60 with what stuff i have already." "Id like a bit more to take the venator to get the respected rank."
+
+- **Ranks take about twice the XP.** Lance corporal: 8 (was 5), corporal: 13 more (7), sergeant: 19 (9), warrant officer: 25 (11). Officers: lieutenant 28 (15), captain 34 (17). What a fight gives is the same: 1 for standing at the end, 1 for the win, 1 a droid. LEGO Tracker clones too.
+- **In fights** (the same four new clones through 30 missions, 18 times over, played by the computer): lance corporal after 3 (was 2), corporal after 8 (4), sergeant after 14 (8), warrant officer after 22 (11).
+- **A rank he had before is half price.** A man who gives one up for another perk earns it back in about as many fights as before.
+- **Worlds are won over in small steps, one visit at a time.** Market walk: -2 to +5, mostly +2 (was 5, 12 if they cheer). Officials: +4 (12). Relief convoy: +4 (10). The next visit to the same world is 3 hours later, whichever it is. Hearts and minds: +12 (16). Volunteer drive and Stay vigilant: +4 (6). Local voice: +2 (3). Heroes of the Republic: +2 (3). Liberation reels: +4 (10). Patrols: +1 every 8 turns, 2 sooner per Military Police, 4 at best (was 6 and 2).
+- **Your home world starts at 20** (was 30).
+- **Neutral worlds:** a broadcast is +10 every 8 hours, up to 45 (was +15 every 12, up to 60). A world claimed during the Call to the Outer Rim starts at 25 (was 45).
+- **Somebody who does all of it, with the credits for it:** the first look at Chime's office takes home from 20 to 28 (it was 30 to 64). Friendly on turn 54 (it was at once), Loyal on turn 216 (36). A world just taken: Friendly on turn 144, or 88 with a patrol (36 and 24), Loyal on turn 306, or 252 (144).
+- **Ships: Respected takes 27, nine victories** (was 15, five). Known: 9, Feared: 54, Legendary: 90. A victory is still +3; ship of the battle, pirates beaten, boarders thrown out and a ship captured are +2 each. Droid ships' own levels are as they were.
+- **What comes next is on the screens:** Chime's office has the next level behind the mood ("Next: Friendly at 40") and what every button gives, a ship's record says "Next level: Respected, 15/27. Victory: +3."
+- **Campaigns already running** keep what they have: every man is as far along as he was, whoever waits for a free rank still waits, a Respected ship stays Respected, worlds keep their reputation.
+- For other code: `RankRules.need_of(man)` is what this man needs (`NEED` is the table, `need(rank)` one row of it). `Holonet.VISIT_GAP`, `Game.patrol_rep_every(squad)`, `econ.rep_next(planet)`, `Game.SHIP_REP_WIN`. A save has a `pace` number now; `_carry_pace` brings an older one over once.
+
 ## v0.140 (Dec 23): Eleven classes, and officers have perks of their own
 Casper: "Military police and riot can merge. Spotter and ARF can merge. Sniper and recon can merge", "I trust your judgement", and "Officers should have different perks in their officer ranks".
 

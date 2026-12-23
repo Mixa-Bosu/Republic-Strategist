@@ -240,7 +240,7 @@ const AB := {
 	"spot": {"name": "Spot for the fleet", "icon": "spot", "cd": 5400.0, "dur": 1800.0, "about": "All ships: +15% damage. Time: 30 min."},
 	"tractor": {"name": "Tractor sweep", "icon": "tractor", "cd": 3600.0, "about": "Collects all escape pods in long range"},
 }
-## Enemy veterancy names, by level (same xp steps as your ship reputation).
+## Enemy veterancy names, by level.
 const ENEMY_RANKS := ["Green", "Blooded", "Veteran", "Elite", "Ace"]
 const ENEMY_XP_LEVELS := [0, 6, 15, 30, 50]
 

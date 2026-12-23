@@ -39,6 +39,14 @@ const TROOPERS := ["cadet", "private", "lance", "corporal", "sergeant", "warrant
 const OFFICERS := ["2lt", "lieutenant", "captain"]
 const TRACKER := ["cadet", "private", "lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant", "captain"]
 
+## The XP it takes to leave each rank. A ground fight brings a man 2 to 3 (one
+## for standing at the end, one for the win, one a droid), so he's a lance
+## corporal after about 3 fights, a corporal after 8, a sergeant after 14 and a
+## warrant officer after 22. (Casper, Dec 23: "Also make it harder to rank up
+## for each soldier". It was half of that: OLD_NEED.)
+const NEED := {"cadet": 5, "private": 8, "lance": 13, "corporal": 19, "sergeant": 25, "warrant": 27, "2lt": 28, "lieutenant": 34}
+const OLD_NEED := {"cadet": 3, "private": 5, "lance": 7, "corporal": 9, "sergeant": 11, "warrant": 13, "2lt": 15, "lieutenant": 17}
+
 
 # ================================================================ who the rules are for
 
@@ -109,12 +117,28 @@ static func below(t: Dictionary) -> String:
 
 ## The XP it takes to leave a rank.
 static func need(rank: String) -> int:
-	return 3 + 2 * maxi(0, TRACKER.find(rank))
+	return int(NEED.get(rank, NEED.private))
+
+
+## The XP this man needs for his next rank. Half of it if that's a rank he had
+## already and gave up for another perk.
+static func need_of(t: Dictionary) -> int:
+	var n := need(String(t.rank))
+	var to := next(t)
+	return ceili(n / 2.0) if to != "" and _kept(t, to) else n
 
 
 ## He has the XP for his next rank.
 static func earned(t: Dictionary) -> bool:
-	return next(t) != "" and int(t.get("xp", 0)) >= need(String(t.rank))
+	return next(t) != "" and int(t.get("xp", 0)) >= need_of(t)
+
+
+## Everybody in a save from before v0.141 is as far along to his next rank as
+## he was, and whoever had earned it still has.
+static func carry_over() -> void:
+	for t in men() + away():
+		if int(t.get("xp", 0)) > 0:
+			t.xp = int(t.xp) * need_of(t) / int(OLD_NEED.get(String(t.rank), OLD_NEED.private))
 
 
 # ================================================================ seats
@@ -211,7 +235,7 @@ static func commend(t: Dictionary) -> void:
 	if next(t) == "":
 		return
 	t.star = true
-	t.xp = maxi(int(t.get("xp", 0)), need(String(t.rank)))
+	t.xp = maxi(int(t.get("xp", 0)), need_of(t))
 
 
 ## A fight is over and the campaign has settled who lived (main.gd, just

@@ -41,6 +41,11 @@ const BUILDING_PARTS := {"factory": "reactor_core"}
 const LOAN := {"supplies": 80, "credits": 300, "interest": 0.25, "days": 3.0}
 const LENDER := "the Hutt Cartels"
 
+## How your home world feels about you on day one (every other world: 0).
+const HOME_REP := 20
+const OLD_HOME_REP := 30             # before v0.141 (such a save has it as `rep0`)
+## Chance, every 3 turns, that a world's mood goes 1 back to where it settles.
+const DRIFT := 0.05
 const REP_NAMES := [[-100, "Rebellious"], [-50, "Hostile"], [-20, "Uneasy"], [10, "Calm"], [40, "Friendly"], [70, "Loyal"]]
 
 ## (Winning worlds over moved to L/Cpl Chime's holonet office: holonet.gd.)
@@ -307,7 +312,7 @@ func _collectors(offline: bool) -> void:
 
 func rep(p: Dictionary) -> int:
 	if not p.has("rep"):
-		return 30 if p.get("id", "") == g.HOME else 0
+		return int(p.get("rep0", HOME_REP)) if p.get("id", "") == g.HOME else 0
 	return int(p.rep)
 
 
@@ -334,6 +339,14 @@ func rep_name(p: Dictionary) -> String:
 		if r >= int(e[0]):
 			out = e[1]
 	return out
+
+
+## The next level up: [reputation, name], or [] for a Loyal world.
+func rep_next(p: Dictionary) -> Array:
+	for e in REP_NAMES:
+		if int(e[0]) > rep(p):
+			return e
+	return []
 
 
 ## Prices on a world: liked = cheaper, hated = dearer.
@@ -364,10 +377,10 @@ func income_mult(p: Dictionary) -> float:
 	return 1.0
 
 
-## Slowly back toward calm (twice a day's worth per 48 steps).
+## Slowly back toward calm: 2 or 3 points a day (48 steps).
 func _rep_drift() -> void:
 	for p in g.planets.values():
-		if p.owner != g.REPUBLIC or not p.has("rep") or randf() > 0.08:
+		if p.owner != g.REPUBLIC or not p.has("rep") or randf() > DRIFT:
 			continue
 		var r := int(p.rep)
 		# A local voice (Chime's office) keeps a world at Friendly, not Calm.

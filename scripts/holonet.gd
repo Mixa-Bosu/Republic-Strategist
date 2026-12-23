@@ -6,7 +6,8 @@ extends RefCounted
 ## planet panel; now Chime runs it from his console, with a proper office
 ## screen (holonet_office.gd):
 ##   - one-off visits on a world you hold (walk the markets, meet the
-##     officials, a relief convoy),
+##     officials, a relief convoy), one at a time: the next one on the same
+##     world has to wait a few hours,
 ##   - holonet campaigns that run for a day on one world (Chime can run 2 at
 ##     once, 3 once he's a Lance Corporal),
 ##   - a local voice: someone from the world who speaks for you, so its mood
@@ -17,43 +18,54 @@ extends RefCounted
 ##     envoy.gd) live in the same office.
 ## World state sits on the planet dictionary (saved with it): campaign,
 ## voice, calm_until, talk_cd, rep_log.
+##
+## Winning a world over takes time (Casper, Dec 23: "Same with making
+## reputation harder on planets, in just the first i see the reputation screen
+## i can get it +60 with what stuff i have already"). With everything Chime has
+## and no patrol, your home world is Friendly after 9 hours (54 turns) and
+## Loyal after a day and a half, a world you've just taken is Friendly after a
+## day.
 
 const WHO := "chime"
 
-## One-off things to do on a world you hold. cd in hours.
+## One-off things to do on a world you hold. cd in hours. Whichever it is, the
+## next visit to the same world is VISIT_GAP hours later.
+const VISIT_GAP := 3.0
+const CHEERED := 5           # a market walk that goes really well ...
+const HECKLED := -2          # ... or doesn't
 const ACTIONS := {
-	"markets": {"name": "Market walk", "credits": 0, "supplies": 0, "rep": 5, "cd": 6.0, "risky": true, "ship": true,
+	"markets": {"name": "Market walk", "credits": 0, "supplies": 0, "rep": 2, "cd": 6.0, "risky": true, "ship": true,
 		"chime": "People like seeing who's in charge, sir. I'll set up the visit and Tessek goes with you. You might get heckled.",
 		"done": "Market walk on %s."},
-	"officials": {"name": "Meet the officials", "credits": 0, "supplies": 15, "rep": 12, "cd": 24.0,
+	"officials": {"name": "Meet the officials", "credits": 0, "supplies": 15, "rep": 4, "cd": 24.0,
 		"chime": "The governor's office wants a meeting. Bring a crate of supplies for their hospitals and they'll remember it.",
 		"done": "Meeting with the governor of %s."},
-	"relief": {"name": "Relief convoy", "credits": 40, "supplies": 25, "rep": 10, "cd": 24.0, "calm": 24.0,
+	"relief": {"name": "Relief convoy", "credits": 40, "supplies": 25, "rep": 4, "cd": 24.0, "calm": 24.0,
 		"chime": "Food, medpacs, water filters. Nobody sabotages the people who fixed their water. Quiet for a day, at least.",
 		"done": "Relief convoy arrived on %s. Unrest: none for 24 hours."},
 }
 
 ## Holonet campaigns: a day of work on one world. rep lands a bit at a time.
 const CAMPAIGNS := {
-	"hearts": {"name": "Hearts and minds", "credits": 90, "rep": 16, "hours": 24.0,
-		"about": "Reputation: +16. Time: 24 hours.",
+	"hearts": {"name": "Hearts and minds", "credits": 90, "rep": 12, "hours": 24.0,
+		"about": "Reputation: +12. Time: 24 hours.",
 		"chime": "Posters, broadcasts, the lads helping out in town. Slow, but it sticks."},
-	"volunteers": {"name": "Volunteer drive", "credits": 60, "rep": 6, "hours": 24.0, "supplies": 1,
-		"about": "Reputation: +6. Supplies: +1 every 3 turns. Time: 24 hours.",
+	"volunteers": {"name": "Volunteer drive", "credits": 60, "rep": 4, "hours": 24.0, "supplies": 1,
+		"about": "Reputation: +4. Supplies: +1 every 3 turns. Time: 24 hours.",
 		"chime": "We ask people to pitch in. They bring crates to the depot and feel part of it. Hunker says we should ask for caf."},
-	"vigilance": {"name": "Stay vigilant", "credits": 70, "rep": 6, "hours": 24.0, "calm": true,
-		"about": "Reputation: +6. Unrest: none. Time: 24 hours.",
+	"vigilance": {"name": "Stay vigilant", "credits": 70, "rep": 4, "hours": 24.0, "calm": true,
+		"about": "Reputation: +4. Unrest: none. Time: 24 hours.",
 		"chime": "Wanted posters for saboteurs, a tip line, patrols where people can see them. Keeps the troublemakers quiet."},
 }
 const CAMPAIGN_STEP := 3.0 * 3600.0     # the reputation lands in 8 steps
 const SLOTS := 2                         # campaigns at once (+1 once he's promoted)
 
 ## A local voice: once per world. Its mood drifts up to Friendly, not Calm.
-const VOICE := {"credits": 150, "floor": 40}
+const VOICE := {"credits": 150, "floor": 40, "rep": 2}
 const VOICES := ["Mira Toll", "Dovan Reik", "Essa Quill", "Baro Venn", "Lisle Durran", "Jory Halde", "Nell Arvo", "Pash Orrin"]
 
 ## Outreach to an unclaimed world.
-const OUTREACH := {"name": "Broadcast", "credits": 50, "rep": 15, "cd": 12.0, "cap": 60,
+const OUTREACH := {"name": "Broadcast", "credits": 50, "rep": 10, "cd": 8.0, "cap": 45,
 	"chime": "We point the holonet at them: what life looks like under the Republic. If they like what they see, they'll open the gates."}
 const SYMPATHETIC := 30     # an unclaimed world this keen joins in half the time
 
@@ -94,8 +106,10 @@ static func action_problem(pid: String, id: String) -> String:
 	var t: Dictionary = ACTIONS[id]
 	if p.owner != Game.REPUBLIC:
 		return "Your own worlds only"
-	if wait(p, id) > 0.0:
+	if wait(p, id) >= wait(p, "visit") and wait(p, id) > 0.0:
 		return "Again in %s" % Game.duration_text(wait(p, id))
+	if wait(p, "visit") > 0.0:
+		return "Next visit in %s" % Game.duration_text(wait(p, "visit"))
 	if t.get("ship", false) and Game.republic_ships_at(pid).is_empty():
 		return "Needs: a ship in orbit"
 	if int(Game.credits[Game.REPUBLIC]) < Game.econ.price(int(t.credits), p) or Game.econ.supplies() < int(t.supplies):
@@ -113,15 +127,16 @@ static func act(pid: String, id: String) -> String:
 	if not Game.econ.spend(Game.econ.price(int(t.credits), p), int(t.supplies)):
 		return "Not enough credits or supplies"
 	_cool(p, id, float(t.cd))
+	_cool(p, "visit", VISIT_GAP)
 	var gain := int(t.rep)
 	var line: String = t.done % p.name
 	if t.get("risky", false):
 		var roll := randf()
 		if roll < 0.2:
-			gain = -2
+			gain = HECKLED
 			line += " Reaction: hostile."
 		elif roll > 0.8:
-			gain = 12
+			gain = CHEERED
 			line += " Reaction: cheering crowd."
 	if t.has("calm"):
 		p.calm_until = maxf(float(p.get("calm_until", 0.0)), Game._now() + float(t.calm) * 3600.0)
@@ -263,7 +278,7 @@ static func hire_voice(pid: String) -> String:
 		return "Not enough credits."
 	var p: Dictionary = Game.planets[pid]
 	p.voice = true
-	Game.econ.add_rep(p, 3, "%s speaks for you" % voice_name(pid))
+	Game.econ.add_rep(p, int(VOICE.rep), "%s speaks for you" % voice_name(pid))
 	ChipStory.note("propaganda")
 	Game.queue_save()
 	Game.changed.emit()
@@ -275,6 +290,11 @@ static func hire_voice(pid: String) -> String:
 ## An unclaimed world that wants to join: half the time to claim.
 static func sympathetic(p: Dictionary) -> bool:
 	return p.owner == Game.NEUTRAL and Game.econ.rep(p) >= SYMPATHETIC
+
+
+## What the next broadcast to this world gives: less close to the most it can do.
+static func outreach_gain(p: Dictionary) -> int:
+	return clampi(int(OUTREACH.cap) - Game.econ.rep(p), 0, int(OUTREACH.rep))
 
 
 static func outreach_problem(pid: String) -> String:
@@ -299,7 +319,7 @@ static func outreach(pid: String) -> String:
 	var p: Dictionary = Game.planets[pid]
 	_cool(p, "outreach", float(OUTREACH.cd))
 	var was := sympathetic(p)
-	var gain := mini(int(OUTREACH.rep), int(OUTREACH.cap) - Game.econ.rep(p))
+	var gain := outreach_gain(p)
 	Game.econ.add_rep(p, gain, OUTREACH.name)
 	ChipStory.note("propaganda")
 	Game.queue_save()

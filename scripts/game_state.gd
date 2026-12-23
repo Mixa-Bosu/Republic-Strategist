@@ -2856,7 +2856,7 @@ func save_data() -> Dictionary:
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
-		"met": met, "officers": officers, "contacts": contacts,
+		"met": met, "officers": officers, "contacts": contacts, "pace": PACE,
 	}
 
 
@@ -2875,6 +2875,9 @@ func save_block() -> String:
 
 ## v4 (v0.48): the war's own clock. Older saves ran on real time.
 const SAVE_VERSION := 4
+## 2 (v0.141): ranks, ships and worlds take longer. An older save is carried
+## over to the new numbers once (_carry_pace).
+const PACE := 2
 
 
 func has_save() -> bool:
@@ -3000,6 +3003,8 @@ func load_data(data) -> bool:
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_rename_old_modules()
+	if int(data.get("pace", 1)) < PACE:
+		_carry_pace()
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	_sync_prizes()
@@ -3036,6 +3041,16 @@ func load_data(data) -> bool:
 	return true
 
 
+## A campaign from before v0.141: nobody loses what he has earned.
+func _carry_pace() -> void:
+	RankRules.carry_over()
+	for a in armies:
+		if a.has("rep"):
+			a.rep = carry_ship_rep(int(a.rep))
+	if planets.has(HOME) and not planets[HOME].has("rep"):
+		planets[HOME].rep0 = econ.OLD_HOME_REP
+
+
 static func _turns(n: int) -> String:
 	return duration_text(n * TICK_SECONDS)
 
@@ -3064,7 +3079,7 @@ func promote(t: Dictionary) -> void:
 	if to == "":
 		return
 	var old: String = t.rank
-	t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need(old))
+	t.xp = maxi(0, int(t.get("xp", 0)) - RankRules.need_of(t))
 	GearShop.issue(t)        # (a new rank brings no attachments)
 	var kit_before := Bodygroups.of(t)
 	t.rank = to
@@ -3072,7 +3087,7 @@ func promote(t: Dictionary) -> void:
 	t.erase("star")
 	if RankRules.limited(t) and RankRules.next(t) != "":
 		# (Whatever he learned while he waited counts, but not for two ranks.)
-		t.xp = mini(int(t.xp), RankRules.need(to) - 1)
+		t.xp = mini(int(t.xp), RankRules.need_of(t) - 1)
 	_kit_issued(t, kit_before)
 	promotions.push_front({"name": t.name, "num": t.get("num", ""), "from": old, "to": t.rank,
 		"tracker_id": t.get("tracker_id", ""), "at": _now()})
@@ -3129,7 +3144,7 @@ func demote(t: Dictionary) -> void:
 ## The rank a clone is working towards: [rank id, xp, xp needed], or [] at the top.
 func next_rank(t: Dictionary) -> Array:
 	var to := RankRules.next(t)
-	return [] if to == "" else [to, mini(int(t.get("xp", 0)), RankRules.need(t.rank)), RankRules.need(t.rank)]
+	return [] if to == "" else [to, mini(int(t.get("xp", 0)), RankRules.need_of(t)), RankRules.need_of(t)]
 
 
 func xp_progress(t: Dictionary) -> String:
@@ -3283,7 +3298,13 @@ func _pay_bounties(planet_id: String) -> void:
 # ================================================================ space: ships, stances, fleets
 
 const DETECT := {"mixoo": 0.6, "frigate": 1.0, "venator": 2.0, "shuttle": 0.4, "dropship": 0.9, "command": 2.4}
-const REP_LEVELS := [0, 6, 15, 30, 50]
+## What a ship's name takes. A battle won is +3 (SHIP_REP_WIN), so Respected is
+## nine of them, a few less for a ship that boards and does most of the work.
+## (Casper, Dec 23: "Id like a bit more to take the venator to get the
+## respected rank". It was five: OLD_REP_LEVELS.)
+const REP_LEVELS := [0, 9, 27, 54, 90]
+const OLD_REP_LEVELS := [0, 6, 15, 30, 50]
+const SHIP_REP_WIN := 3
 const REP_NAMES := ["Unknown", "Known", "Respected", "Feared", "Legendary"]
 const PIRATE_CAPTAINS := ["Captain Vrask Toll", "Mirra 'Knife' Dace", "Old Gorran", "Zev Kallow", "Tessa Brine", "Hask the Weequay"]
 var landing_choice := {}     # planet id -> {"army": id, "squad": name}: who lands next
@@ -4119,6 +4140,19 @@ func ship_rep_level(a: Dictionary) -> int:
 
 func ship_rep_name(a: Dictionary) -> String:
 	return REP_NAMES[ship_rep_level(a)]
+
+
+## A ship in a save from before v0.141 keeps the level she had, and is as far
+## along to the next one as she was.
+static func carry_ship_rep(rep: int) -> int:
+	var top := OLD_REP_LEVELS.size() - 1
+	for i in range(top, -1, -1):
+		var over := rep - int(OLD_REP_LEVELS[i])
+		if i == top and over >= 0:
+			return int(REP_LEVELS[i]) + over
+		if over >= 0:
+			return int(REP_LEVELS[i]) + over * (int(REP_LEVELS[i + 1]) - int(REP_LEVELS[i])) / (int(OLD_REP_LEVELS[i + 1]) - int(OLD_REP_LEVELS[i]))
+	return rep
 
 
 func ship_rep_gain(a: Dictionary, n: int) -> void:
@@ -5388,7 +5422,8 @@ func rename_ship(a: Dictionary, new_name: String) -> void:
 const PATROL_CATCH := 0.45       # chance a patrol stops a bit of trouble ...
 const PATROL_CATCH_MP := 0.15    # ... and this more per fit Military Police
 const PATROL_CATCH_MAX := 0.9
-const PATROL_REP_EVERY := 6      # turns between +1 reputation; 2 fewer per MP (2 at least)
+const PATROL_REP_EVERY := 8      # turns between +1 reputation; 2 fewer per MP (4 at least)
+const PATROL_REP_LEAST := 4
 const PATROL_REP_CAP := 40       # patrols alone lift a world to Friendly, not past it
 
 
@@ -5406,6 +5441,11 @@ func patrol_of(pid: String) -> Dictionary:
 			if String(sq.name) == name:
 				return {"army": a, "squad": sq}
 	return {}
+
+
+## Turns between +1 reputation with this patrol on the streets.
+func patrol_rep_every(sq: Dictionary) -> int:
+	return maxi(PATROL_REP_LEAST, PATROL_REP_EVERY - 2 * patrol_mps(sq))
 
 
 ## Fit Military Police in a detachment.
@@ -5495,8 +5535,7 @@ func _run_patrols() -> void:
 		if not pat.squad.troopers.any(func(t): return not t.get("wounded", false)):
 			continue   # everyone's in the infirmary: nobody walks
 		p.patrol_turns = int(p.get("patrol_turns", 0)) + 1
-		var every := maxi(2, PATROL_REP_EVERY - 2 * patrol_mps(pat.squad))
-		if int(p.patrol_turns) % every == 0 and econ.rep(p) < PATROL_REP_CAP:
+		if int(p.patrol_turns) % patrol_rep_every(pat.squad) == 0 and econ.rep(p) < PATROL_REP_CAP:
 			econ.add_rep(p, 1, "Patrol in the streets")
 		ChipStory.patrol_turn(pid)
 

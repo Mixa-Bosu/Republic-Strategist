@@ -420,7 +420,7 @@ func _rows() -> Array:
 			else:
 				out.append({"icon": "patrol", "name": String(pat.squad.name), "sub": "%s, on patrol: %d turns" % [TeamStats.soldiers(pat.squad), int(p.get("patrol_turns", 0))], "on": true, "i": 0})
 				out.append({"icon": "eye", "name": "Trouble stopped: %d%%" % roundi(Game.patrol_catch(pat.squad) * 100.0), "note": true})
-				out.append({"icon": "person", "name": "Reputation: +1 every %d turns" % maxi(2, Game.PATROL_REP_EVERY - 2 * Game.patrol_mps(pat.squad)), "note": true})
+				out.append({"icon": "person", "name": "Reputation: +1 every %d turns" % Game.patrol_rep_every(pat.squad), "note": true})
 		"ships":
 			for a in Game.armies_at(planet_id, Game.REPUBLIC):
 				var cap := Game.ship_capacity(a)

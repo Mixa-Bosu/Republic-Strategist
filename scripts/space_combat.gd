@@ -2994,7 +2994,7 @@ func _finish(b: Dictionary) -> void:
 			g.recall_now(a)   # was regrouping when the fight ended: off it goes
 			continue
 		if won and u.hull > 0.0 and not u.get("crippled", false):
-			g.ship_rep_gain(a, 3 if b.kind != "pirate" else 2)
+			g.ship_rep_gain(a, g.SHIP_REP_WIN if b.kind != "pirate" else 2)
 		if u.get("disabled", false) or u.get("crippled", false) or (u.gone and not won):
 			g.ship_retreat(a)
 	# Squadrons: what's still flying lands (half its supplies back, by craft

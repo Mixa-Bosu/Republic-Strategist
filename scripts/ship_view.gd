@@ -1066,7 +1066,7 @@ func _her_sheet(a: Dictionary) -> void:
 		_page.add_child(bar)
 	var line := "Reputation bonus: +%d%% firepower." % (15 * lvl) if lvl > 0 else "Reputation bonus: none. Win space battles for +15% firepower per level."
 	if lvl < Game.REP_LEVELS.size() - 1:
-		line += " Next level: %d to %s." % [int(Game.REP_LEVELS[lvl + 1]) - rep, Game.REP_NAMES[lvl + 1]]
+		line += " Next level: %s, %d/%d. Victory: +%d." % [Game.REP_NAMES[lvl + 1], rep, int(Game.REP_LEVELS[lvl + 1]), Game.SHIP_REP_WIN]
 	if int(a.get("awards", 0)) > 0:
 		line += " Ship of the battle: %s." % ("once" if int(a.awards) == 1 else "%d times" % int(a.awards))
 	_page.add_child(UITheme.label(line, 15, UITheme.TEXT, true))

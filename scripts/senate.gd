@@ -37,17 +37,18 @@ const COOL_ABOVE := 60.0
 
 ## Holonet broadcasts, run by L/Cpl Chime once he's back from his first trip.
 const BROADCASTS := {
-	"heroes": {"name": "Heroes of the Republic", "credits": 120, "supplies": 0, "support": 6, "rep_all": 3, "cd": 12.0,
-		"about": "Senate support: +6. Reputation: +3 on all your worlds.",
+	"heroes": {"name": "Heroes of the Republic", "credits": 120, "supplies": 0, "support": 6, "rep_all": 2, "cd": 12.0,
+		"about": "Senate support: +6. Reputation: +2 on all your worlds.",
 		"chime": "A whole special on the lads. Rook said no cameras. I'll point them at Hunker instead, he'll love it."},
-	"liberation": {"name": "Liberation reels", "credits": 80, "supplies": 10, "support": 3, "rep_new": 10, "cd": 12.0,
-		"about": "Senate support: +3. Reputation: +10 on worlds captured in the last 3 days.",
+	"liberation": {"name": "Liberation reels", "credits": 80, "supplies": 10, "support": 3, "rep_new": 4, "cd": 12.0,
+		"about": "Senate support: +3. Reputation: +4 on worlds captured in the last 3 days.",
 		"chime": "Real footage from the worlds we freed. Families, open markets, no droids. Doesn't need much editing."},
 	"outer_rim": {"name": "Call to the Outer Rim", "credits": 100, "supplies": 0, "support": 2, "cd": 24.0,
-		"about": "Neutral worlds: sympathetic for 24 hours. Claim time: half. Starts Friendly.",
+		"about": "Neutral worlds: sympathetic for 24 hours. Claim time: half. Starting reputation: 25 or more.",
 		"chime": "We tell the unclaimed worlds we're coming, and that we're the good guys. Then we'd better turn up."},
 }
 const SYMPATHY_SECS := 24.0 * 3600.0
+const CLAIM_REP := 25        # how a world claimed during that call starts
 
 ## Where you stand with the Senate: [from, name, requisition discount, what it means].
 const STANDING := [
@@ -134,14 +135,14 @@ static func on_event(kind: String, info: Dictionary) -> void:
 	add(n, why)
 
 
-## A claim during "Call to the Outer Rim": the world starts Friendly.
+## A claim during "Call to the Outer Rim": the world starts well.
 static func _sympathetic_claim(pname: String) -> void:
 	if not sympathy():
 		return
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
 		if String(p.name) == pname and p.owner == Game.REPUBLIC:
-			p.rep = maxi(Game.econ.rep(p), 45)
+			p.rep = maxi(Game.econ.rep(p), CLAIM_REP)
 
 
 ## Every second: the worlds' mood every 6 hours, and the cool-off.
@@ -226,7 +227,7 @@ static func broadcast(id: String) -> String:
 		"liberation":
 			return "Broadcast: %s. %s Senate support: +%d." % [b.name, ("Worlds reached: %d." % touched) if touched > 0 else "No worlds captured in the last 3 days.", int(b.support)]
 		_:
-			return "Broadcast: Call to the Outer Rim. Next 24 hours: neutral worlds claimed in half the time, start Friendly."
+			return "Broadcast: Call to the Outer Rim. Next 24 hours: neutral worlds claimed in half the time, starting reputation %d or more." % CLAIM_REP
 
 
 ## The hover list for the top bar.
