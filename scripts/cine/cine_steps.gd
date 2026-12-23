@@ -96,6 +96,11 @@ class Feet extends RefCounted:
 	var sole := 0.118             ## how high over its sole a boot's ankle is, standing flat
 	var toe_sole := 0.02          ## ... and its toe joint
 	var on := true
+	## A boot we are told is down while it is still this far over the deck
+	## (metres; one clip going over to the next, the new one a step ahead of
+	## the old) is not snatched down to it in a frame: it is taken hold of
+	## once it has come down. 0 = at once, as ever.
+	var soft := 0.0
 	var _feet := {}
 
 	func _init(the_rig: TrooperRig, the_space: Node3D) -> void:
@@ -172,7 +177,10 @@ class Feet extends RefCounted:
 					w = 1.0
 			else:
 				f.calm = int(f.calm) + 1 if speed < STANDS else 0
-				if (bool(down[s]) if told else (int(f.calm) >= 2 and float(f.go) >= 1.0)):
+				var takes: bool = bool(down[s]) if told else (int(f.calm) >= 2 and float(f.go) >= 1.0)
+				if takes and told and soft > 0.0 and ground.is_valid() and to.y > float(ground.call(to.x, to.z)) + sole + soft:
+					takes = false
+				if takes:
 					f.held = true
 					f.told = told
 					f.at = to

@@ -582,7 +582,9 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 		begin.call()
 		room.craft_check(true)
 		return
-	Sfx.battle_music(true, "boarding")
+	# (The gunship ride's music: "I want the same music from the LAAT to kick
+	# in too". The deck fight puts its own on when it begins.)
+	Sfx.battle_music(true, "ground")
 	var look := _prize_look(d)
 	var landing := look.duplicate()
 	landing["party"] = party

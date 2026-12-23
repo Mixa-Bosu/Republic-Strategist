@@ -85,7 +85,8 @@ static var _libs := {}
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
-	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder"]
+	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
+	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -637,7 +638,7 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 		_loco_state = state
 		_player.speed_scale = speed
 		_player.play(clip, blend)
-		_player.seek(at)
+		_player.seek(at, true)
 		_stay_in(a)
 		return
 	var gap := at - _player.current_animation_position

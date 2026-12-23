@@ -3,6 +3,31 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.147 (Dec 24): The shuttle scenes, note by note, and she stays to take them home
+Casper went through the boarding and landing clips, and asked for "super high effort, animations to be smooth and natural looking and everything". His notes in his order, and what each one became.
+
+**Boarding**
+- **"They keep in the run position for a sec before grabbing":** each man comes off his run in short steps onto the boot the grab starts from, his hand already going up. **"When they turn around some of them clip through the wall":** the turn away from the rack is a recorded one that stays inside the wall's line.
+- **"While the dude is holding his helmet it is clipping through his arm":** the leader wears his helmet from the first frame.
+- **"All doing the exact same animation staring right at the camera, and they are clipping through the sides of the ship":** they come down her bay in single file (the aisle between her seats is 1.4 m wide). Each comes off his jog with a walk of his own and his own number of steps, looks somewhere of his own on the way (up at his handle, down at his seat, back at the hatch) and comes round into his place with a recorded turn.
+- **"When the commander runs then walks up the ramp, the transition there is too sudden":** he walks the whole ramp at one brisk stride.
+- **"Just dont raise and then extend and press, do it at the same time":** the press is one move of all of him, made as he comes round to the button.
+- **"Ditch the helmet being put on here, just cut to someone looking like theyre securing their helmet":** we cut to him with both hands seating it, and leave as the second hand comes off for his handle.
+- **"His hand is clipping through it, and his fingers dont wrap around properly":** the handle lies across the middle of his palm, fingers over the bar and his thumb round under it.
+- **"Metal rods in their backs, and are all staring staight forward":** every man stands his own way under his handle (his weight on one leg or the other, a shoulder down, his head where he likes) and rides her sway loosely, like the men in the gunship.
+- **"I want the same music from the LAAT to kick in too":** the gunship ride's music plays through the boarding, the crossing and the landing.
+
+**Landing**
+- **"Initially it clips through the roof":** with her wings spread she is 14.5 m tall and 32 m across, and the prize's doorway is 12 m by 34. She folds them outside and comes in low, a metre under the lintel.
+- **"The troopers running out all run out the exact same way":** three different runs at paces of their own, each man in his own lane, each his own gap behind the one before. They run to the foot of her ramp and fan out from there in one even bend each. Some wait with the carbine across them and some with it up to the eye, and each watches his own arc. The camera gives ground before them as they come, so each man's run is there to see.
+- **"Theres some glitching when the commander begins to run":** a move that had just started showed its first moment for one frame before it went to the right one. That is fixed in the rig, so it is gone from every cutscene.
+- **"Once he takes a kneel, give a hand signal to the others, looking to his left":** on his knee he looks round to his left and sends them on with a flat hand, twice. His carbine stays in his right.
+- **"The comms message should be after ... the other troopers in the background should start to move again, and he gets up and begins walking while he uses his comms":** they look round at his hand and get up one after another, some straight into a walk and some into a low one, carbines up in both hands. He is up after them and walking, two fingers on the comlink at the side of his helmet.
+- **"Lets make it so it stays here so the guys arent stranded":** she does not leave. The last shot is from down the bay: they come on at us, and she stands in the torn doors behind them with her hatch open and her lamps on.
+- Found by measuring: bound for the flanks, the men used to leave the ramp over its sides near the top, and their bodies dropped half a metre in one frame. And a carbine carried from one pose to another now goes over on the line between his two fists (taken from the turn of his right hand, his left went under it and the muzzle went at the deck).
+- The v0.133 cutscene sounds are all kept, at the new moments. Her take-off sounds are out of the landing.
+- For other code: a run can be two curves end to end (7 points in `CineHangar._curve`); `TrooperRig.drive_to` seeks with an update, and `BOTH_HANDS` has the four new moves; `CineLaat.ride(..., knocks)`; `CineShuttle.OUTS`, `UPS`, `COVER` and `_comes_round`, `STANDS`, `BAY_WAYS`, `BAY_LOOKS`; in `tools/bake_moves.gd` `knee_signal`, `_rises`, `rise_go`, `rise_low`, `rise_comms`, `_fists`, `_to_comlink` (the `board` library has 20 clips).
+
 ## v0.146 (Dec 23): A strap across the chest, worn with the bandolier
 Casper: "the strap going across them should also be present as well as the single strap that we made ourselves, any chance you can try your shot at changing the strap going across to see if we can make it look better".
 

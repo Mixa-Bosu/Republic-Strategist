@@ -770,7 +770,7 @@ static func _heave(t: float) -> float:
 ## Fly the gunship for one frame: she sits at `at`, rolls and pitches in
 ## the rough air (plus `bank` and `dive` degrees of a turn) and is jolted now
 ## and then, and the men ride it with their hands on the straps.
-static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive := 0.0) -> void:
+static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive := 0.0, knocks = null) -> void:
 	var turn := Vector3(deg_to_rad(dive), 0.0, deg_to_rad(bank))
 	var deck := _deck(t) + turn
 	ship.position = at + Vector3(0.05 * sin(t * 0.8), _heave(t), 0)
@@ -780,7 +780,9 @@ static func ride(ship: Node3D, t: float, at := Vector3.ZERO, bank := 0.0, dive :
 	var against := -deck * 0.6
 	var straps: Straps = ship.get_meta("straps")
 	straps.lean = against
-	var jolts := _jolts(t)
+	# (`knocks`: what the men feel in place of her own jolts, in a ship
+	# that is not thrown about as she is: the attack shuttle's lift.)
+	var jolts: Array = _jolts(t) if knocks == null else knocks
 	for h in straps.holds:
 		var rig: TrooperRig = h.rig
 		var yaw := rig.rotation.y

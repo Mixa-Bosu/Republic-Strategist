@@ -33,16 +33,41 @@ const CLONE := CineLaat.CLONE
 ## ---- the cuts (seconds; the ones after "ramp" move with the party)
 const T_RACK := 2.3            ## from the alarm to the rack
 const RACK_CLOSE := 1.3        ## ... to the close-up of a carbine leaving its pegs
-const RACK_T := 2.55           ## ... and on to the ramp
+const RACK_T := 2.05           ## ... and on to the ramp
 ## The rack: when each of its men starts on his carbine (seconds from the
 ## cut; the first is at it as we cut), and the turn he comes away with.
 const GRABS := [-0.32, 0.0, 0.55, 1.2]
 const LEAVES := 1.2            ## how far into "rack_grab" he turns away (it is his from 0.30, in both hands from 0.74)
-const RACK_TURN := "board/about_left"
-const RACK_TURN_RATE := 1.75   ## (a man in a hurry)
+## He comes to the board at a run, and takes two steps to stop at it: a man
+## slid along at a run's end stood in a run's pose until his hand went up
+## (Casper: "they keep in the run position for a sec before grabbing").
+const RACK_WALK := "stride/stern"
+const RACK_WAYS := [{"steps": 1, "v": 2.0}, {"steps": 2, "v": 2.15}, {"steps": 2, "v": 2.05}, {"steps": 1, "v": 1.9}]
+const RACK_BRAKE := 1.8        ## the two short strides he brakes over (metres)
+const RACK_STEP := 0.72        ## a step of his out of the run
+## The grab stands on its left boot 0.2 m ahead of where it has him, and the
+## stride puts that boot down 0.45 m ahead of him: so the stride ends this
+## far short, and he comes in over that boot in the grab's first moments
+## (it has the carbine at 0.30 s).
+const RACK_SHORT := 0.25
+const RACK_COMES := 0.36
+const RACK_IN := [3.0, 0.9]    ## his pace as he begins to brake, and as the grab takes him over (m/s)
+## ... and comes away from it with a quarter turn to his right, towards her
+## nose, stepping back off the wall (a recording of a man turning where he
+## stands; the about-turn he had walks half a metre on as it turns, and the
+## wall was there: "when they turn around some of them clip through the
+## wall"). The moments of the recording it is played from and to, how fast,
+## where it leaves him from where he stood (to his right, back from the
+## board; metres) and how far round (degrees), and the pace he is off at.
+const RACK_TURN := "board/turn_right"
+const RACK_TURN_CUT := [0.12, 1.26]
+const RACK_TURN_RATE := 1.6    ## (a man in a hurry)
+const RACK_AWAY := Vector2(0.14, 0.2)
+const RACK_ROUND := 104.0
+const RACK_OFF := 1.5
 ## Up the ramp: the first man's boots are on it this long after the cut, the
 ## next every so often (no two gaps alike).
-const FOOT_FIRST := 2.2
+const FOOT_FIRST := 1.2
 const EVERY := 0.5
 const GAPS := [0.0, 0.07, -0.05, 0.09, -0.06, 0.04, 0.0]
 ## How they run (CineHangar.RUNS, for a clone whose clips are the hub's):
@@ -57,39 +82,99 @@ const CARRY := ["port", "trail", "port", "port", "trail", "port", "trail"]
 const BEND := Vector2(-2.7, -12.45)
 const RAMP_ON := Vector2(-0.05, -11.2)
 const RAMP_TOP := -9.15
-## In her bay: at a jog to two steps short of his place, two steps, and
-## round to face inboard (the turns are recordings: CineHangar.TURNS).
+## In her bay: down the middle of it in single file, at a jog, to a few
+## steps short of his place, those steps out to it, and round to face
+## inboard (the turns are recordings: CineHangar.TURNS). The aisle between
+## her seats is 1.4 m wide: two abreast, their shoulders were in the seat
+## backs (Casper: "they are all doing the exact same animation staring right
+## at the camera, and they are clipping through the sides of the ship").
+## BAY_FILE: how far off her middle line each man runs (to his own side), and
+## BAY_WAYS how he comes off his jog at the end of it. BAY_TURN_AT: how far
+## off her middle he turns (his place is further out: the turn backs him
+## into it). BAY_LOOKS: where his head goes on the way, by man: "handle" up
+## at the handle he is making for, "place" down at the deck by his seat,
+## "back" over his shoulder at the hatch and the men behind, "deck" at his
+## feet over the sill; degrees [down, to his own side] and how long before
+## he is at his place it begins and ends.
 const JOG := "act/run"
 const JOG_PER := 1.0 / 3.3
-const JOG_V := 1.7             ## the pace he comes off his jog at
+const BAY_FILE := [0.1, 0.14, 0.06, 0.12, 0.08, 0.13, 0.05]
+## How each comes off his jog: the walk, how many steps of it, how long
+## they are (of the walk's own: he is braking), and the pace he comes off
+## the jog at (of the walk's own: a walk played much faster than it was
+## walked is a scurry).
+const BAY_WAYS := [
+	{"walk": "act/walk", "steps": 2, "step": 0.85, "v": 1.15},
+	{"walk": "walk/plain", "steps": 3, "step": 1.0, "v": 1.25},
+	{"walk": "stride/stern", "steps": 2, "step": 0.8, "v": 1.05},
+	{"walk": "walk/plain", "steps": 2, "step": 0.95, "v": 1.2},
+	{"walk": "act/walk", "steps": 3, "step": 0.8, "v": 1.1},
+	{"walk": "stride/stern", "steps": 1, "step": 0.85, "v": 1.0},
+	{"walk": "walk/plain", "steps": 3, "step": 1.0, "v": 1.3},
+]
+const BAY_FRONT := 0.8         ## how far ahead of him the last boot of those comes down, of the walk's own
+## Seconds of the clip a metre as he comes off the ramp and as he comes off
+## the jog (the plain run: strides of 1.05 m and 0.65 m; the soldier's jog,
+## whose feet go faster: 0.8 m and 0.5 m).
+const BAY_JOG := [1.0 / 3.0, 1.0 / 1.85]
+const BAY_JOG_PORT := [1.0 / 3.2, 1.0 / 2.0]
+const BAY_COMES_V := 0.8       ## the pace his last step ends at: he is still coming in as he begins to turn
+const BAY_COMES := 0.4         ## ... and he is there this long into the turn
+const BAY_TURN_AT := 0.4
+const BAY_TURN_RATE := 1.55    ## how fast the turn into his place is played
+const BAY_TURN_CUT := 0.3      ## ... and how much of its end (he has done turning, he settles) his hand is already going up in
+const INSIDE_AFTER := 0.2      ## we go inside this long after the second man is in over the sill
+const BAY_LOOKS := [
+	{"nod": -15.0, "side": -8.0, "from": 1.7, "to": 0.15},
+	{"nod": 13.0, "side": 22.0, "from": 2.2, "to": 0.6},
+	{"nod": 2.0, "side": -58.0, "from": 2.6, "to": 1.5},
+	{"nod": 16.0, "side": 4.0, "from": 3.0, "to": 1.6},
+	{"nod": -12.0, "side": -12.0, "from": 1.4, "to": 0.1},
+	{"nod": 9.0, "side": 30.0, "from": 1.9, "to": 0.4},
+	{"nod": 4.0, "side": -40.0, "from": 2.4, "to": 1.3},
+]
 const BAY_FROM := 3            ## the first place they fill (1 and 2 are left for the camera)
 const BOSS_PLACE := 12
 ## Their leader, by the foot of the ramp on its starboard side, facing the
 ## men as they come (CineHangar's "go, go, go!": the same move).
 const BOSS_AT := Vector2(1.55, -12.75)
 const BOSS_YAW := -84.0
-const BOSS_GO := 0.3           ## he goes himself this long after the last man's boots are on the ramp
-## His helmet rides under his right arm till he is aboard: its rim's middle
-## from his hips, how it is turned there (degrees: nose down, to his right,
-## top outboard), and his hand under its chin from that.
-const HAT_HIP := Vector3(-0.3, 0.05, 0.05)
-const HAT_TURN := Vector3(10.0, -14.0, -8.0)
-const HAT_HAND := Vector3(-0.01, 0.05, 0.17)
-## The hatch: his hand is on its button this long after he stands at it, it
-## takes this long to shut, and we stay this long after.
-const PRESS_T := 0.55
+const BOSS_GO := 0.9           ## he goes himself this long after the last man's boots are on the ramp
+## He walks up her ramp (Casper, of a run that became a walk at its top:
+## "the transition there is too sudden"): the pace he gets up to.
+const BOSS_WALK := "stride/stern"
+const BOSS_WALKS := 1.55
+const BOSS_STEP := 0.72        ## about how long a step he takes (the stride's own are 0.85: he is going up a ramp)
+const BOSS_TURN_RATE := 1.3    ## how fast his turn to the box is played
+## The hatch: he presses its button as he comes round to it ("board/
+## press_hatch", one move of all of him; it begins this far into the turn
+## that brings him to it), it takes this long to shut, and we stay this
+## long after.
+const PRESS := "board/press_hatch"
+const PRESS_FROM := 0.86
+const PRESS_SKIPS := 0.04      ## of the move's beginning, where he only settles: he is still coming round
 const HATCH_T := 2.3
 const HATCH_SEEN := 1.8         ## we watch it come up this long, and go to the pilot as it shuts
-const HATCH_BEFORE := 0.25     ## we are at the hatch this long before their leader tops the ramp
+const HATCH_BEFORE := 0.8      ## we are at the hatch this long before their leader tops the ramp
 ## The pilot, the helmet, the handle, the pilot again, the bay as she lifts,
 ## and the hangar as she goes: how long each is on.
 const PILOT_1 := 3.7
-const HELMET := 2.35
-const HANDLE := 1.4
-const PILOT_2 := 5.0
+## (He wears his helmet from the first: "Ditch the helmet being put on here,
+## just cut to someone looking like theyre securing their helmet". We cut to
+## him with his hands already coming up to it: "board/helmet_seat" from
+## HELMET_FROM seconds into it; we leave as his second hand comes off it,
+## on its way to his handle.)
+const HELMET := 1.7
+const SEAT := "board/helmet_seat"
+const HELMET_FROM := 0.2
+const HANDLE := 1.6
+const TAKE := "board/handle_take"
+const HOLD := "board/handle_hold"
+const HOLD_LOOP := 8.0
+const PILOT_2 := 4.55
 const PILOT_2_WIDE := 2.15     ## ... of which his finger close up
-const LIFT_AT := 4.15          ## she comes off the deck this far into his second shot
-const SWAY := 1.9
+const LIFT_AT := 4.9           ## she comes off the deck this far into his second shot: we are in her bay by then, and see them take it
+const SWAY := 3.1
 const LEAVE := 5.85
 const LEAVE_FRONT := 3.35      ## of it from before her nose, till she is over us; the rest from behind her, as she goes
 const HOVERS := 1.6            ## she hangs this long in that view before she moves
@@ -113,6 +198,23 @@ static func ground(x: float, z: float) -> float:
 	return AttackShuttle.floor_at(z) * clampf((0.82 - absf(x)) / 0.22, 0.0, 1.0)
 
 
+## The same for a man's body, not his boots: the ramp's line rounded into
+## the deck at its foot and into her floor at its top (her sill is a step of
+## 6 cm: taken as it is, he went over it with a jolt at a run).
+static func rise(x: float, z: float) -> float:
+	if z > -8.6 or z < -13.2:
+		return ground(x, z)
+	var line := (z + 12.47) * 0.94 / 3.18
+	var k := 0.12
+	var low := maxf(k - absf(line), 0.0) / k
+	line = maxf(line, 0.0) + low * low * k * 0.25
+	var high := maxf(k - absf(line - AttackShuttle.FLOOR), 0.0) / k
+	line = minf(line, AttackShuttle.FLOOR) - high * high * k * 0.25
+	if z >= -9.3:
+		return line if absf(x) < 1.12 else 0.0
+	return line * clampf((0.82 - absf(x)) / 0.22, 0.0, 1.0)
+
+
 static func _at(x: float, z: float, yaw: float, y := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y, z))
 
@@ -134,12 +236,10 @@ class Scene extends Node3D:
 	var boss := {}            ## their leader
 	var rifles := {}          ## the rack's carbines: slot -> Node3D
 	var wall_rifle: Node3D    ## the leader's, in its clip by the hatch
-	var hat: Node3D           ## his helmet, loose
 	var sway := 0.0           ## how much the men aboard are thrown about (0 parked, 1 flying)
 	var flown := 0.0          ## the clock of that
 	var landing := false      ## the scene in the prize's bay: `pad` is where she stands there, the men are its children
 	var pad: Node3D
-	var comms := false        ## we are close on their leader's comlink
 	var _was := -1.0
 	var _set := false
 
@@ -159,7 +259,7 @@ class Scene extends Node3D:
 
 
 ## What can only be done once the men are in the tree: the carbines on the
-## rack (each where its man's hand will find it), the leader's helmet off.
+## rack (each where its man's hand will find it).
 static func _late(sc: Scene) -> void:
 	for m in sc.men:
 		if int(m.slot) < 0:
@@ -170,12 +270,6 @@ static func _late(sc: Scene) -> void:
 		sc.ship.add_child(g)
 		g.transform = (m.slot_at as Transform3D) * CineMoves.at_grip(m.rig, CineMoves.note("rack_grab", "rack"))
 		sc.rifles[int(m.slot)] = g
-	if not sc.boss.is_empty():
-		var rig: TrooperRig = sc.boss.rig
-		sc.hat = rig.take_off("helmet")
-		if sc.hat != null:
-			sc.ship.add_child(sc.hat)
-			rig.wear(false)
 
 
 ## A clone for the deck: he plays clips (the hub's set, as the shuttle's own
@@ -189,7 +283,8 @@ static func _actor(t: Dictionary, ship: Node3D, armed := true) -> Dictionary:
 	ship.add_child(rig)
 	var feet := CineSteps.Feet.new(rig, ship)
 	feet.ground = Callable(CineShuttle, "ground")
-	return {"rig": rig, "feet": feet, "legs": [], "leg": 0, "feet_from": -1.0, "slot": -1}
+	feet.soft = 0.05
+	return {"rig": rig, "feet": feet, "legs": [], "leg": 0, "feet_from": -1.0, "slot": -1, "calm": 0.3}
 
 
 ## The same man as he rides: posed, a hand on his handle (CineLaat's riders).
@@ -210,7 +305,7 @@ static func _rider(t: Dictionary, ship: Node3D, n: int, armed := true) -> Troope
 ## moment of the clip that one ended on).
 static func _run_leg(clip: String, per: float, pts: Array, v0: float, v1: float, c_was: float, slow := -1.0) -> Dictionary:
 	var leg := {"kind": "path", "clip": clip, "pts": pts, "v0": v0, "v1": v1, "per": per, "y": 0.0, "blend": 0.2, "run": true,
-		"slope": Callable(CineShuttle, "ground")}
+		"slope": Callable(CineShuttle, "rise")}
 	if slow >= 0.0:
 		leg["slow"] = slow
 	CineHangar._measure(leg)
@@ -271,6 +366,159 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 	return cut
 
 
+## The walks a man is slid along a line with here: CineHangar's own
+## ("act/walk": a soldier's long stride, his rifle hanging in one hand), an
+## easy upright one, an officer's, and a brisk stride with the arms
+## swinging, which is how a man comes out of a run. `half`: how long one
+## step of the clip takes; `on`: the moment each boot comes down (measured a
+## thirtieth of a second at a time); `step`: how long a step of it is at its
+## own pace; `front`: how far ahead of him the boot comes down (metres).
+const WALKS := {
+	"act/walk": {"half": 0.51, "on": {"l": 0.22, "r": 0.73}, "step": 0.82, "front": 0.42, "pace": 1.61,
+		"treads": {"len": 1.02, "l": [0.25, 0.77], "r": [0.76, 1.28]}},
+	"walk/plain": {"half": 0.55, "on": {"l": 1.04, "r": 0.50}, "step": 0.62, "front": 0.34, "pace": 1.12,
+		"treads": {"len": 1.10, "l": [1.06, 1.66], "r": [0.52, 1.10]}},
+	"walk/officer": {"half": 0.58, "on": {"l": 1.10, "r": 0.52}, "step": 0.61, "front": 0.34, "pace": 1.05,
+		"treads": {"len": 1.16, "l": [1.12, 1.75], "r": [0.54, 1.16]}},
+	"stride/stern": {"half": 0.465, "on": {"l": 0.27, "r": 0.72}, "step": 0.85, "front": 0.43, "pace": 1.84,
+		"treads": {"len": 0.93, "l": [0.29, 0.78], "r": [0.74, 1.24]}},
+}
+## The runs: how long a stride of the clip takes, the moment each boot
+## comes down, and when each is on the deck.
+const JOGS := {
+	"act/run": {"half": 0.35, "on": {"l": 0.19, "r": 0.52}, "treads": {"len": 0.70, "l": [0.21, 0.40], "r": [0.54, 0.76]}},
+	"loco/run_forward": {"half": 0.25, "on": {"l": 0.16, "r": 0.41}, "treads": {"len": 0.50, "l": [0.18, 0.36], "r": [0.43, 0.61]}},
+	"loco/sprint_forward": {"half": 0.25, "on": {"l": 0.16, "r": 0.41}, "treads": {"len": 0.50, "l": [0.17, 0.30], "r": [0.42, 0.55]}},
+}
+## One clip goes over to the next in about this long, however fast the new
+## one is played (the player counts a blend in the clip's own seconds: a
+## walk played at twice its pace was over from the run in a tenth of a
+## second, a jolt).
+const BLEND_T := 0.26
+## ... and this long after a boot has come down, one walk hands over to another
+const LANDED := 0.03
+
+
+## A stretch at a walk along a curve, whole steps of `clip` (CineHangar.
+## _walk_leg's, for any of WALKS and any curve): from the boot he is on (`on`)
+## to end on `want` ("" = either), about `step` metres to a step. With a
+## `peak`, he gets up to that pace and comes down from it.
+static func _stride(clip: String, t0: float, pts: Array, on: String, want: String, v0: float, v1: float, y: float, step := -1.0, peak := -1.0) -> Dictionary:
+	var w: Dictionary = WALKS[clip]
+	var leg := {"kind": "path", "clip": clip, "t0": t0, "v0": v0, "v1": v1, "y": y, "pts": pts}
+	CineHangar._measure(leg)
+	var long := float(w.step) if step < 0.0 else step
+	var n := maxi(roundi(float(leg.len) / long), 1)
+	if want != "" and (n % 2 == 0) != (on == want):
+		n += 1 if float(leg.len) / long > float(n) else -1
+	n = maxi(n, 1 if (want == "" or on != want) else 2)
+	leg["steps"] = n
+	leg["per"] = float(n) * float(w.half) / float(leg.len)
+	leg["c1"] = float(w.on[on]) + float(n) * float(w.half) + CineHangar.WALK_LATE
+	leg["blend"] = BLEND_T * maxf(v0 * float(leg.per), 1.0)
+	leg["treads"] = w.treads
+	if peak > 0.0:
+		leg["peak"] = peak
+		leg["rise"] = 0.7
+		leg["slow"] = 0.6
+	leg["t1"] = t0 + CineHangar._takes(leg)
+	return leg
+
+
+## `n` whole steps of a walk along a curve, beginning as his `first` boot
+## comes down (out of a run that has just put that boot down) and ending as
+## a boot comes down too (`on`). Not timed yet: `takes`.
+static func _steps(clip: String, pts: Array, first: String, n: int, v0: float, v1: float, y: float) -> Dictionary:
+	var w: Dictionary = WALKS[clip]
+	var leg := {"kind": "path", "clip": clip, "t0": 0.0, "v0": v0, "v1": v1, "y": y, "pts": pts, "steps": n}
+	CineHangar._measure(leg)
+	leg["per"] = float(n) * float(w.half) / float(leg.len)
+	leg["c1"] = float(w.on[first]) + LANDED + float(n) * float(w.half)
+	leg["blend"] = BLEND_T * maxf(v0 * float(leg.per), 1.0)
+	leg["treads"] = w.treads
+	leg["takes"] = CineHangar._takes(leg)
+	leg["on"] = first if n % 2 == 0 else ("r" if first == "l" else "l")
+	return leg
+
+
+## A run along a curve that ends as a boot comes down (`on`): its strides
+## are made a little longer or shorter for that. `c0`: the moment of the
+## clip it goes on from. `per1`: his strides at its end (seconds of the clip
+## a metre; `per` at its beginning): slowing, he keeps his feet going and
+## covers less ground a stride.
+static func _jog_leg(clip: String, per: float, per1: float, pts: Array, v0: float, v1: float, c0: float, slow := -1.0) -> Dictionary:
+	var leg := _run_leg(clip, per, pts, v0, v1, c0, slow)
+	var j: Dictionary = JOGS[clip]
+	var whole := 2.0 * float(j.half)
+	var c1 := c0 + float(leg.len) * 0.5 * (per + per1)
+	var ends := c1
+	var off := 1e9
+	leg["on"] = _boot(clip, c1)
+	for s in ["l", "r"]:
+		var land := float(j.on[s]) + LANDED
+		var c := land + roundf((c1 - land) / whole) * whole
+		if absf(c - c1) < off and c > c0 + 0.5 * float(j.half):
+			off = absf(c - c1)
+			leg["on"] = s
+			ends = c
+	var by := (ends - c0) / (c1 - c0)
+	leg["per"] = per * by
+	leg["per1"] = per1 * by
+	leg["c1"] = ends
+	leg["treads"] = j.treads
+	return leg
+
+
+## The four points of a walk's curve from a place to a place, each the way
+## its man faces there.
+static func _between(from: Transform3D, to: Transform3D) -> Array:
+	var a := CineHangar._flat(from)
+	var d := CineHangar._flat(to)
+	var reach := a.distance_to(d)
+	return [a, a + CineHangar._ahead(from) * reach * 0.35, d - CineHangar._ahead(to) * reach * 0.35, d]
+
+
+## A curve cut in two at `u` (0..1): [the first part, the rest], each a
+## curve of its own that goes the same way.
+static func _split(pts: Array, u: float) -> Array:
+	var a: Vector2 = pts[0]
+	var b: Vector2 = pts[1]
+	var c: Vector2 = pts[2]
+	var d: Vector2 = pts[3]
+	var ab := a.lerp(b, u)
+	var bc := b.lerp(c, u)
+	var cd := c.lerp(d, u)
+	var abc := ab.lerp(bc, u)
+	var bcd := bc.lerp(cd, u)
+	var at := abc.lerp(bcd, u)
+	return [[a, ab, abc, at], [at, bcd, cd, d]]
+
+
+## What a turn's `ends` has to be for it to leave him at `target` (the
+## stretch's own space) when it is cut short at `c1` seconds of the recording.
+static func _ends_at(clip: String, c1: float, target: Transform3D) -> Transform3D:
+	var there := CineSteps.root_at(clip, c1)
+	var end := CineSteps.root_end(clip)
+	var yaw := target.basis.get_euler().y - there.basis.get_euler().y + end.basis.get_euler().y
+	return Transform3D(Basis(Vector3.UP, yaw), target.origin - there.origin + end.origin)
+
+
+## Which boot a man comes off a run on (`c`: the moment of the clip it ends on).
+static func _boot(clip: String, c: float) -> String:
+	var tr: Dictionary = CineHangar.TREADS[clip]
+	var ph := fposmod(c, float(tr.len))
+	return "l" if absf(ph - float(tr.l[0])) < absf(ph - float(tr.r[0])) else "r"
+
+
+## The moment of one run's clip that goes on from another's (the same boot
+## coming down).
+static func _stride_on(from_clip: String, c: float, to_clip: String) -> float:
+	var a: Dictionary = CineHangar.TREADS[from_clip]
+	var b: Dictionary = CineHangar.TREADS[to_clip]
+	var since := fposmod(c - float(a.l[0]), float(a.len)) / float(a.len)
+	return float(b.l[0]) + since * float(b.len)
+
+
 ## One trooper's way: across the deck to the rack as the alarm goes, his
 ## carbine off the wall, round the nose and up the ramp at a run, down her
 ## bay and round to face inboard, a hand up to his handle.
@@ -281,119 +529,209 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 	var k := int(m.k)
 	var to := place(ship, int(m.place))
 	var port := to.origin.x < 0.0
+	var clip := String(run.clip)
+	var pace := float(run.pace)
+	var turn := float(run.turn)
+	var per := 1.0 / float(run.v)
+	var bend := BEND + Vector2(0.0, 0.3 * (float((k * 2) % 3) - 1.0))
 	# ---- the alarm: across the deck from aft, down her port side, his hands
 	# empty, to his slot at the rack (the first of them to the far one)
 	var racks := int(m.slot) >= 0
 	var start := Vector2(-7.4 - 0.5 * float(k % 2), 1.0 + 0.9 * float(k))
 	m["grab_t0"] = -99.0
 	m["t_rack_done"] = -99.0
+	var along := {}
+	var off := {}
 	if racks:
 		var S: Transform3D = m.slot_at
 		var slot := Vector2(S.origin.x, S.origin.z)
 		var grab_t0 := float(cut.rack) + float(GRABS[int(m.grabs)])
-		# (down the lane between her and the cargo by the wall, then in)
+		# (down the lane between her and the cargo by the wall, and in at a
+		# run. He brakes over two short strides of it, comes out of the run
+		# into a brisk step or two, his arms still swinging, and his last
+		# step in is the grab's own: his left boot comes down where the
+		# grab stands on it, and he is still coming in over it as his hand
+		# goes up. No man runs on the spot at the board, and none stops
+		# dead at it and then reaches.)
+		var way: Dictionary = RACK_WAYS[k % RACK_WAYS.size()]
+		var w: Dictionary = WALKS[RACK_WALK]
+		var n := int(way.steps)
+		var first := "l" if n % 2 == 0 else "r"
+		var ahead := -CineHangar._ahead(S)
+		var ends_at := slot + ahead * RACK_SHORT
+		var short := ends_at + ahead * (float(n) * RACK_STEP)
+		var brakes := short + ahead * RACK_BRAKE
 		var far := Vector2(-7.3, slot.y + 3.9 * (grab_t0 + 0.7) - 2.0)
-		var come := _run_leg("act/run", 1.0 / 4.0, [far, Vector2(-7.3, slot.y + 2.6), slot + Vector2(1.9, 0.0), slot], 3.9, 0.7, 0.3 * float(k), 0.4)
+		var per_b := 0.70 / RACK_BRAKE
+		var brake := _run_leg("act/run", per_b, [brakes, brakes.lerp(short, 0.33), brakes.lerp(short, 0.67), short], float(RACK_IN[0]), float(way.v), 0.0)
+		brake.erase("slope")
+		brake["c1"] = 7.0 + float(JOGS["act/run"].on[first]) + LANDED
+		var come := _run_leg("act/run", 1.0 / 4.0, [far, Vector2(-7.3, slot.y + 2.6), brakes + Vector2(1.7, 0.0), brakes], 3.9, float(RACK_IN[0]), 0.0, 0.5)
+		come["c1"] = float(brake.c1) - float(brake.len) * per_b
+		var steps := _steps(RACK_WALK, [short, short.lerp(ends_at, 0.33), short.lerp(ends_at, 0.67), ends_at], first, n, float(way.v), float(RACK_IN[1]), 0.0)
+		steps["t0"] = grab_t0 - float(steps.takes)
+		steps["t1"] = grab_t0
+		brake["t0"] = float(steps.t0) - float(brake.takes)
+		brake["t1"] = float(steps.t0)
 		come["t0"] = -1.0
-		come["t1"] = grab_t0 - 0.05
+		come["t1"] = float(brake.t0)
 		come["began"] = float(come.t1) - float(come.takes)
 		legs.append(come)
+		legs.append(brake)
+		legs.append(steps)
 		# ---- his carbine off the wall
-		var grab := CineHangar._clip_leg("shuttle/rack_grab", grab_t0, 1.0, 0.0, LEAVES, S, 0.22)
+		var grab := CineHangar._clip_leg("shuttle/rack_grab", grab_t0, 1.0, 0.0, LEAVES, S, BLEND_T)
+		grab["comes"] = [RACK_SHORT, float(RACK_IN[1]), RACK_COMES]
+		grab["down"] = {"l": 0.45}
 		legs.append(grab)
 		m["grab_t0"] = grab_t0
-		# ... and round, away from the wall, to the way he will run
-		var aim := BEND - slot
-		var round := CineHangar._clip_leg(RACK_TURN, float(grab.t1), RACK_TURN_RATE, 0.0, CineSteps.length(RACK_TURN), S, 0.3)
-		round["ends"] = Transform3D(Basis(Vector3.UP, atan2(aim.x, aim.y) - S.basis.get_euler().y), CineSteps.root_end(RACK_TURN).origin)
-		round["warp"] = [0.25, CineSteps.length(RACK_TURN) - 0.35]
+		# ... and a quarter turn to his right, off the wall, towards her nose
+		var round := CineHangar._clip_leg(RACK_TURN, float(grab.t1), RACK_TURN_RATE, float(RACK_TURN_CUT[0]), float(RACK_TURN_CUT[1]), S, 0.3)
+		round["ends"] = _ends_at(RACK_TURN, float(RACK_TURN_CUT[1]), Transform3D(Basis(Vector3.UP, -deg_to_rad(RACK_ROUND)), Vector3(-RACK_AWAY.x, 0.0, -RACK_AWAY.y)))
+		round["warp"] = [0.25, float(RACK_TURN_CUT[1]) - 0.08]
 		legs.append(round)
 		m["t_rack_done"] = float(round.t1)
-		var ends := CineHangar._clip_at(round, CineSteps.length(RACK_TURN))
+		var ends := CineHangar._clip_at(round, float(RACK_TURN_CUT[1]))
 		start = Vector2(ends.origin.x, ends.origin.z)
-	# ---- round the nose and up the ramp. Three stretches: along the deck
-	# to the bend, round and up onto the ramp, up it into her bay. He is on
-	# the ramp at t_foot, so each begins that much before.
+		# ---- off at a run, the way he faces, and round to the bend. His first
+		# strides are short ones (the plain run's, whatever he carries his
+		# carbine like after), getting longer. He goes as soon as he has his
+		# carbine: a man who would tread on the one before him runs a little
+		# slower, he does not stand at the board waiting.
+		var heads := ends.basis.get_euler().y
+		var reach := start.distance_to(bend)
+		var whole := {"pts": [start, start + Vector2(sin(heads), cos(heads)) * minf(1.3, reach * 0.3), bend - Vector2(reach * 0.32, 0.0), bend]}
+		CineHangar._measure(whole)
+		var table: PackedFloat32Array = whole.table
+		var short_run := 2.2
+		var i := 0
+		while i < 31 and table[i + 1] < short_run:
+			i += 1
+		var parts := _split(whole.pts, (float(i) + (short_run - table[i]) / maxf(table[i + 1] - table[i], 0.0001)) / 32.0)
+		var lane0 := 0.16 * (float(k % 3) - 1.0)
+		var on0 := RAMP_ON + Vector2(lane0, 0.0)
+		var eases := 1.0
+		for go in 5:
+			off = _run_leg("act/run", 1.0 / 2.7, parts[0], RACK_OFF, pace * eases * 0.8, 0.1 + 0.13 * float(k))
+			off["head"] = heads
+			along = _run_leg(clip, per, parts[1], pace * eases * 0.8, turn * eases, _stride_on("act/run", float(off.c1), clip), 0.5)
+			along["peak"] = pace * eases
+			along["rise"] = 0.35
+			along["takes"] = CineHangar._takes(along)
+			var round_on := _run_leg(clip, per, [bend, bend + Vector2(1.5, 0.0), on0 + Vector2(-0.25, -1.3), on0], turn * eases, turn * eases, float(along.c1))
+			var takes := float(off.takes) + float(along.takes) + float(round_on.takes)
+			var has := t_foot - float(m.t_rack_done)
+			if takes >= has - 0.02 or eases < 0.72:
+				break
+			eases = maxf(eases * takes / has, 0.7)
+		pace *= eases
+		turn *= eases
+	else:
+		var reach := start.distance_to(bend)
+		along = _run_leg(clip, per, [start, start.lerp(bend, 0.35), bend - Vector2(reach * 0.3, 0.0), bend], pace, turn, 0.13 * float(k), 0.5)
+	# ---- round and up onto the ramp, up it into her bay. He is on the ramp
+	# at t_foot, so each stretch begins that much before.
 	var lane := 0.16 * (float(k % 3) - 1.0)
-	var bend := BEND + Vector2(0.0, 0.3 * (float((k * 2) % 3) - 1.0))
 	var on := RAMP_ON + Vector2(lane, 0.0)
-	var top := Vector2((-0.3 if port else 0.3), RAMP_TOP)
-	var pace := float(run.pace)
-	var turn := float(run.turn)
-	var per := 1.0 / float(run.v)
-	var reach := start.distance_to(bend)
-	var along := _run_leg(String(run.clip), per, [start, start.lerp(bend, 0.35), bend - Vector2(reach * 0.3, 0.0), bend], pace, turn, 0.13 * float(k), 0.5)
-	var up_on := _run_leg(String(run.clip), per, [bend, bend + Vector2(1.5, 0.0), on + Vector2(-0.25, -1.3), on], turn, turn, float(along.c1))
-	var up := _run_leg(String(run.clip), per, [on, on + Vector2(0.03, 0.7), top - Vector2(0.0, 0.7), top], turn, turn * 0.82, float(up_on.c1), 0.3)
+	var side := -1.0 if port else 1.0
+	var top := Vector2(side * float(BAY_FILE[k % BAY_FILE.size()]), RAMP_TOP)
+	var up_on := _run_leg(clip, per, [bend, bend + Vector2(1.5, 0.0), on + Vector2(-0.25, -1.3), on], turn, turn, float(along.c1))
+	var up := _run_leg(clip, per, [on, on + Vector2(0.03, 0.7), top - Vector2(0.0, 0.7), top], turn, turn * 0.82, float(up_on.c1), 0.3)
 	if racks:
-		# (no sooner than he can run there from the rack)
-		t_foot = maxf(t_foot, float(m.t_rack_done) + float(along.takes) + float(up_on.takes))
+		# (as soon as he has his carbine: nobody waits at the board for his
+		# turn at the ramp unless he would tread on the man before him)
+		t_foot = maxf(t_foot, float(m.t_rack_done) + float(off.takes) + float(along.takes) + float(up_on.takes))
 	up_on["t1"] = t_foot
 	up_on["t0"] = t_foot - float(up_on.takes)
 	along["t1"] = float(up_on.t0)
 	along["began"] = float(along.t1) - float(along.takes)
-	along["t0"] = maxf(float(along.began), maxf(float(cut.ramp), float(m.t_rack_done)))
-	m["from"] = -1.0 if racks else float(along.t0)     # (a man from aft is not seen before the ramp)
-	m["times"] = [float(m.grab_t0), float(m.t_rack_done), float(along.began), float(along.t0), float(up_on.t0), t_foot]
-	if float(along.began) < float(along.t0):
-		along["cut"] = true
-	else:
-		along["head"] = atan2((BEND - start).x, (BEND - start).y)
-	if float(up_on.t0) < float(along.t0):
-		# (he is past the bend as we cut to the ramp)
-		up_on["began"] = float(up_on.t0)
-		up_on["t0"] = float(along.t0)
-		up_on["cut"] = true
-		legs.append(up_on)
-	else:
+	if racks:
+		along["t0"] = float(along.began)
+		off["t1"] = float(along.t0)
+		off["t0"] = float(off.t1) - float(off.takes)
+		m["from"] = -1.0
+		m["times"] = [float(m.grab_t0), float(m.t_rack_done), float(off.t0), float(along.t0), float(up_on.t0), t_foot]
+		legs.append(off)
 		legs.append(along)
 		legs.append(up_on)
+	else:
+		along["t0"] = maxf(float(along.began), float(cut.ramp))
+		m["from"] = float(along.t0)     # (a man from aft is not seen before the ramp)
+		m["times"] = [float(m.grab_t0), float(m.t_rack_done), float(along.began), float(along.t0), float(up_on.t0), t_foot]
+		if float(along.began) < float(along.t0):
+			along["cut"] = true
+		else:
+			along["head"] = atan2((bend - start).x, (bend - start).y)
+		if float(up_on.t0) < float(along.t0):
+			# (he is past the bend as we cut to the ramp)
+			up_on["began"] = float(up_on.t0)
+			up_on["t0"] = float(along.t0)
+			up_on["cut"] = true
+			legs.append(up_on)
+		else:
+			legs.append(along)
+			legs.append(up_on)
 	up["t0"] = t_foot
 	up["t1"] = t_foot + float(up.takes)
 	legs.append(up)
 	m["t_foot"] = t_foot
 	m["t_top"] = float(up.t1)
-	# ---- her bay: a jog down his side of it, two steps, the turn
+	# ---- her bay. Nobody sprints in it: he comes off the ramp into a jog
+	# down the middle (the men with their carbines across them a soldier's
+	# jog, both hands still on it; the others the plain run, shorter in the
+	# stride), out of that into a few steps of a walk out to his side, each
+	# man's his own, and the last of those steps is the first of his turn:
+	# its boot comes down where the turn stands, and he comes in over it
+	# as he begins to come round.
 	var turn_clip := "board/turn_left" if port else "board/turn_right"
-	var how: Dictionary = CineHangar.TURNS[turn_clip]
 	var end := CineSteps.root_end(turn_clip)
 	var begin := to * end.affine_inverse()
-	begin = Transform3D(Basis.IDENTITY, Vector3(to.origin.x, AttackShuttle.FLOOR, begin.origin.z))
-	var steps_from := Vector2(to.origin.x, begin.origin.z - 2.0 * CineHangar.STEP)
+	begin = Transform3D(Basis.IDENTITY, Vector3(side * BAY_TURN_AT, AttackShuttle.FLOOR, begin.origin.z))
+	var way_in: Dictionary = BAY_WAYS[k % BAY_WAYS.size()]
+	var w_in: Dictionary = WALKS[way_in.walk]
+	var n_in := int(way_in.steps)
+	var ends_at := Vector2(begin.origin.x, begin.origin.z - float(w_in.front) * BAY_FRONT)
+	var steps_from := Vector2(top.x, ends_at.y - float(n_in) * float(w_in.step) * float(way_in.step))
+	var jog_clip := "loco/run_forward" if String(m.carry) == "port" else "act/run"
+	var jog_per: Array = BAY_JOG_PORT if String(m.carry) == "port" else BAY_JOG
+	var v_walk := float(w_in.pace) * float(way_in.v)
 	var t := float(up.t1)
-	var here := _at(top.x, top.y, 0.0, AttackShuttle.FLOOR)
-	var v := turn * 0.82
-	var c_run := float(up.c1)
-	if steps_from.y - top.y > 0.5:
-		var jog := _run_leg(String(run.clip), per * (1.25 if String(m.carry) == "port" else 1.1), [top, top + Vector2(0.0, 0.5), steps_from - Vector2(0.0, 0.5), steps_from], v, JOG_V, c_run, 0.6)
-		jog["t0"] = t
-		jog["t1"] = t + float(jog.takes)
-		legs.append(jog)
-		t = float(jog.t1)
-		here = _at(steps_from.x, steps_from.y, 0.0, AttackShuttle.FLOOR)
-		v = JOG_V
-		c_run = float(jog.c1)
-	# (the boot he comes off his run on)
-	var tr: Dictionary = CineHangar.TREADS[String(run.clip)]
-	var ph := fposmod(c_run, float(tr.len))
-	var boot := "l" if absf(ph - float(tr.l[0])) < absf(ph - float(tr.r[0])) else "r"
-	var walk := CineHangar._walk_leg(t, here, begin, boot, String(how.on), v, float(how.v) * CineHangar.TURN_RATE)
-	walk["y"] = AttackShuttle.FLOOR
+	var jog := _jog_leg(jog_clip, float(jog_per[0]), float(jog_per[1]), [top, top + Vector2(0.0, 0.5), steps_from - Vector2(0.0, 0.5), steps_from], turn * 0.82, v_walk, float(up.c1))
+	jog["blend"] = BLEND_T
+	jog["t0"] = t
+	jog["t1"] = t + float(jog.takes)
+	legs.append(jog)
+	t = float(jog.t1)
+	var walk := _steps(String(way_in.walk), [steps_from, steps_from + Vector2(0.0, 0.35), ends_at - Vector2(0.0, 0.3), ends_at], String(jog.on), n_in, v_walk, BAY_COMES_V, AttackShuttle.FLOOR)
+	walk["t0"] = t
+	walk["t1"] = t + float(walk.takes)
 	legs.append(walk)
+	m["t_walks"] = t
 	t = float(walk.t1)
-	var round2 := CineHangar._clip_leg(turn_clip, t, CineHangar.TURN_RATE, 0.0, CineSteps.length(turn_clip), begin, 0.3)
-	round2["ends"] = begin.affine_inverse() * to
-	round2["warp"] = [0.25, CineSteps.length(turn_clip) - 0.35]
+	var round2 := CineHangar._clip_leg(turn_clip, t, BAY_TURN_RATE, 0.0, CineSteps.length(turn_clip) - BAY_TURN_CUT, begin, BLEND_T)
+	round2["ends"] = _ends_at(turn_clip, CineSteps.length(turn_clip) - BAY_TURN_CUT, begin.affine_inverse() * to)
+	round2["warp"] = [0.25, CineSteps.length(turn_clip) - BAY_TURN_CUT - 0.05]
+	round2["comes"] = [float(w_in.front) * BAY_FRONT, BAY_COMES_V, BAY_COMES]
+	round2["down"] = {String(walk.on): 0.3}
 	legs.append(round2)
 	t = float(round2.t1)
-	legs.append(CineHangar._clip_leg("shuttle/handle_up", t, 1.0, 0.0, CineSteps.length("shuttle/handle_up"), to, 0.3))
+	# ---- a hand up to his handle as he comes round (he does not finish
+	# his turn and then think of it), and he stands under it: each man in
+	# his own time from here on
+	var take := CineHangar._clip_leg(TAKE, t, 1.0, 0.0, CineSteps.length(TAKE), to, 0.42)
+	legs.append(take)
+	var pace_of := 0.86 + 0.07 * float((k * 3) % 5)
+	legs.append({"kind": "stand", "clip": HOLD, "t0": float(take.t1), "at": to, "rate": pace_of, "phase": -float(take.t1) * pace_of, "blend": 0.3})
 	m["t_set"] = t
+	(m.times as Array).append_array([float(m.t_top), t])
 	m["t_in"] = -1.0
+	m["port"] = port
 	return t_foot
 
 
-## Their leader's: he waves them round and up until the last is on the ramp,
-## then goes himself, up it and to the box by the hatch, and shuts it.
+## Their leader's: he sends them round and up until the last is on the ramp,
+## then goes himself: round onto it and up it at a walk, to the box by the
+## hatch, and shuts it.
 static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, waves: bool) -> void:
 	var legs: Array = m.legs
 	var here := _at(BOSS_AT.x, BOSS_AT.y, deg_to_rad(BOSS_YAW))
@@ -405,64 +743,74 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 		legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t_go = float(cut.ramp) + 1.0
 	here.origin.y = 0.0
-	# ---- round onto the ramp and up it, at a plain run
-	var p := Vector2(here.origin.x, here.origin.z)
-	var at_box := AttackShuttle.hatch_place(sc.ship)
-	var stop := Vector2(at_box.origin.x, at_box.origin.z)
-	var on := Vector2(0.3, -11.6)
-	var go := _run_leg("act/run", 1.0 / 3.4, [p, p + Vector2(-0.5, 0.25), on + Vector2(0.25, -0.9), on], 0.5, 3.0, 0.4, -1.0)
-	go.erase("slow")
-	go["takes"] = CineHangar._takes(go)
-	go["t0"] = t_go
-	go["t1"] = t_go + float(go.takes)
-	go["head"] = here.basis.get_euler().y
-	legs.append(go)
-	t = float(go.t1)
-	var short := stop - Vector2(0.0, 2.0 * CineHangar.STEP + 0.09)
-	var up := _run_leg("act/run", 1.0 / 3.4, [on, on + Vector2(0.0, 0.6), short - Vector2(0.0, 0.6), short], 3.0, JOG_V, float(go.c1), 0.5)
-	up["t0"] = t
-	up["t1"] = t + float(up.takes)
-	legs.append(up)
-	t = float(up.t1)
-	m["t_go"] = t_go
-	m["t_top"] = t
-	# two steps, and round to face the box (it is to his left)
-	var tr: Dictionary = CineHangar.TREADS["act/run"]
-	var ph := fposmod(float(up.c1), float(tr.len))
-	var boot := "l" if absf(ph - float(tr.l[0])) < absf(ph - float(tr.r[0])) else "r"
+	# Where he stands to press it: the button is where the move has it.
+	var button: Vector3 = CineMoves.note(PRESS, "button")
+	var b := AttackShuttle.spot(sc.ship, "Press_Hatch")
+	var faces := atan2(-b.basis.y.x, -b.basis.y.z)
+	var at_box := _at(0.0, 0.0, faces, AttackShuttle.FLOOR)
+	at_box.origin = Vector3(b.origin.x, AttackShuttle.FLOOR, b.origin.z) - at_box.basis * Vector3(button.x, 0.0, button.z)
+	# ---- one walk: off his spot, round onto the ramp, up it and in over the
+	# sill to the box (it is to his left). Whole steps of a brisk stride, and
+	# the last of them is the first of his turn: its boot comes down where the
+	# turn stands, and he comes in over it as he comes round (as his men do
+	# at their places).
 	var turn_clip := "board/turn_left"
 	var end := CineSteps.root_end(turn_clip)
-	var begin := Transform3D(Basis.IDENTITY, Vector3(stop.x, AttackShuttle.FLOOR, (at_box * end.affine_inverse()).origin.z))
-	var walk := CineHangar._walk_leg(t, _at(short.x, short.y, 0.0, AttackShuttle.FLOOR), begin, boot, "", JOG_V, 0.42)
-	walk["y"] = AttackShuttle.FLOOR
+	var begin := Transform3D(Basis.IDENTITY, Vector3(at_box.origin.x, AttackShuttle.FLOOR, (at_box * end.affine_inverse()).origin.z))
+	var w: Dictionary = WALKS[BOSS_WALK]
+	var front := float(w.front) * BAY_FRONT
+	var ends_at := Vector2(begin.origin.x, begin.origin.z - front)
+	var p := Vector2(here.origin.x, here.origin.z)
+	var walk := _stride(BOSS_WALK, t_go, [p, Vector2(0.45, -12.65), Vector2(ends_at.x - 0.12, -10.4), ends_at], "l", "", 0.4, BAY_COMES_V, 0.0, BOSS_STEP, BOSS_WALKS)
+	walk["slope"] = Callable(CineShuttle, "rise")
+	walk["head"] = here.basis.get_euler().y
+	walk["on"] = "l" if int(walk.steps) % 2 == 0 else "r"
 	legs.append(walk)
 	t = float(walk.t1)
-	var round := CineHangar._clip_leg(turn_clip, t, CineHangar.TURN_RATE, 0.0, CineSteps.length(turn_clip), begin, 0.3)
-	round["ends"] = begin.affine_inverse() * at_box
-	round["warp"] = [0.25, CineSteps.length(turn_clip) - 0.35]
+	m["t_go"] = t_go
+	# (when he is in over her sill: the top of the ramp)
+	var t_top := t_go
+	while t_top < t and (CineHangar._along(walk, float(CineHangar._gone(walk, t_top - t_go)[0]))[0] as Vector2).y < RAMP_TOP:
+		t_top += 0.05
+	m["t_top"] = t_top
+	# round to face the box, and his hand is on its way to the button before
+	# he has done turning
+	var round := CineHangar._clip_leg(turn_clip, t, BOSS_TURN_RATE, 0.0, PRESS_FROM, begin, BLEND_T)
+	round["ends"] = _ends_at(turn_clip, PRESS_FROM, begin.affine_inverse() * at_box)
+	round["warp"] = [0.25, PRESS_FROM]
+	round["comes"] = [front, BAY_COMES_V, BAY_COMES]
+	round["down"] = {String(walk.on): 0.3}
 	legs.append(round)
 	t = float(round.t1)
-	legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": t, "at": at_box, "phase": 0.4, "blend": 0.4})
+	var press := CineHangar._clip_leg(PRESS, t, 1.0, PRESS_SKIPS, CineSteps.length(PRESS), at_box, 0.24)
+	legs.append(press)
+	legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": float(press.t1), "at": at_box, "phase": 0.4, "blend": 0.5})
 	m["t_box"] = t
-	m["t_press"] = t - 0.25 + PRESS_T
+	m["t_press"] = t + float(CineMoves.note(PRESS, "press")) - PRESS_SKIPS
 	m["t_shut"] = float(m.t_press) + 0.2 + HATCH_T
-	# We go inside as the last trooper nears the top of the ramp.
-	cut["inside"] = maxf(t_go + 0.15, float(cut.ramp) + 2.0)
+	m["at_box"] = at_box
+	# We go inside as the second of them comes in over the sill: the first
+	# is nearly at his place, the rest are still to come.
+	cut["inside"] = float(cut.ramp) + 2.0
+	if not sc.men.is_empty():
+		cut["inside"] = maxf(float(sc.men[mini(1, sc.men.size() - 1)].t_top) + INSIDE_AFTER, float(cut.ramp) + 2.0)
 	# ... and to the hatch as their leader comes in over its sill.
 	cut["hatch"] = float(m.t_top) - HATCH_BEFORE
 	cut["pilot"] = float(m.t_press) + HATCH_SEEN
 	cut["boss"] = [t_go, float(m.t_top), float(m.t_box), float(m.t_press), float(m.t_shut)]
 
 
-## ... and once the hatch is shut: at his place, his helmet on, a hand up.
+## ... and once the hatch is shut: at his place, his hands on his helmet to
+## seat it, and one of them up to his handle.
 static func _boss_aboard(sc: Scene, m: Dictionary, cut: Dictionary) -> void:
 	var to := place(sc.ship, BOSS_PLACE)
 	var legs: Array = m.legs
-	var hat := CineHangar._clip_leg("shuttle/helmet_on", float(cut.helmet), 1.0, 0.12, CineSteps.length("shuttle/helmet_on"), to, 0.0)
+	var hat := CineHangar._clip_leg(SEAT, float(cut.helmet), 1.0, HELMET_FROM, CineSteps.length(SEAT), to, 0.0)
 	hat["cut"] = true
 	legs.append(hat)
-	var up := CineHangar._clip_leg("shuttle/handle_up", float(cut.handle) - 0.12, 1.0, 0.0, CineSteps.length("shuttle/handle_up"), to, 0.25)
+	var up := CineHangar._clip_leg(TAKE, float(cut.handle) - 0.12, 1.0, 0.0, CineSteps.length(TAKE), to, 0.25)
 	legs.append(up)
+	legs.append({"kind": "stand", "clip": HOLD, "t0": float(up.t1), "at": to, "rate": 1.0, "phase": -float(up.t1), "blend": 0.3})
 
 
 # ================================================================ a frame of the men
@@ -507,8 +855,18 @@ static func _frame(sc: Scene, dt: float) -> void:
 			rig.gun_away = false
 		if racks and sc.rifles.has(int(m.slot)):
 			(sc.rifles[int(m.slot)] as Node3D).visible = not his
+		# In her bay his eyes are where he is bound, each man's his own way.
+		var looks: Dictionary = BAY_LOOKS[int(m.k) % BAY_LOOKS.size()]
+		var until := float(m.t_set) - t
+		var seen := E(t, float(m.t_top) - 0.1, float(m.t_top) + 0.3) * E(-until, -float(looks.from), -float(looks.from) + 0.4) * (1.0 - E(-until, -float(looks.to), -float(looks.to) + 0.45))
+		if seen > 0.001:
+			rig.nudge("head", float(looks.nod) * seen, float(looks.side) * seen * (-1.0 if m.port else 1.0))
 		# In one hand at his side on a plain run, and in her bay.
 		var hang := E(t, float(m.t_top) - 0.1, float(m.t_top) + 0.45)
+		if String(m.carry) == "port":
+			# (a man with his carbine across him keeps both hands on it
+			# down her bay at his jog, and lets it down as he falls into a walk)
+			hang = E(t, float(m.t_walks) - 0.15, float(m.t_walks) + 0.4)
 		if String(m.carry) == "trail" and t >= float(cut.ramp):
 			var reach := rig.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
 			rig.one_hand = (DropOff.TRAIL + Vector3(0.0, 0.0, DropOff.TRAIL_SWING * reach.z)).lerp(DropOff.LOW_WAY, hang)
@@ -535,49 +893,33 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 	if sc.wall_rifle != null:
 		sc.wall_rifle.visible = t < float(cut.pilot2)
 	if not acting:
-		if sc.hat != null:
-			sc.hat.visible = false
 		return
-	var leg := _step(sc, m, dt)
-	var clip := String(leg.clip)
+	_step(sc, m, dt)
 	var B := rig.global_transform.basis.orthonormalized()
 	var X := sc.ship.global_transform
 	if t < float(cut.pilot):
-		# ---- his helmet under his right arm, against his hip (the
-		# move is his left arm's: this one has something to hold)
-		var k := rig.size()
-		var hip: Vector3 = rig.bone_pos("pelvis")
-		var rim := hip + B * HAT_HIP * k
-		var tilt := B * Basis(Vector3.UP, deg_to_rad(HAT_TURN.y)) * Basis(Vector3.RIGHT, deg_to_rad(HAT_TURN.x)) * Basis(Vector3.BACK, deg_to_rad(HAT_TURN.z))
-		rig.reach_hand("r", rim + B * HAT_HAND * k, B * Vector3(0.75, 0.15, 0.65), B * Vector3(-1.0, -0.15, -0.6), 0.45, 1.0)
-		if sc.hat != null:
-			sc.hat.visible = true
-			sc.hat.global_transform = Transform3D(tilt, rim)
 		if waves_at(m, t):
 			# His eyes on the man coming.
 			var seen := _watched(sc, t) - Vector2(rig.position.x, rig.position.z)
 			var on := E(t, 0.0, 0.5) * (1.0 - E(t, float(m.t_go) - 0.5, float(m.t_go)))
 			var look := rad_to_deg(angle_difference(rig.rotation.y, atan2(seen.x, seen.y)))
 			rig.nudge("head", 0.0, clampf(look, -60.0, 60.0) * CineHangar.BOSS_LOOKS * on)
-		# ---- the box by the hatch: the flat of his left hand on its button
-		var press := E(t, float(m.t_box) - 0.25, float(m.t_press)) * (1.0 - E(t, float(m.t_press) + 0.35, float(m.t_press) + 0.95))
-		if press > 0.0:
+		# ---- the box by the hatch. The move is all his own; here its button
+		# goes in under his hand, and his palm is kept on it to the millimetre
+		# while it is there (the move was made for a button where it should be,
+		# and he may be standing a finger's width off).
+		var t_press := float(m.t_press)
+		var into := E(t, t_press - 0.06, t_press + 0.04) * (1.0 - E(t, t_press + 0.12, t_press + 0.24))
+		AttackShuttle.hatch_button(sc.ship, into, E(t, t_press, t_press + 0.1))
+		var pin := E(t, t_press - 0.2, t_press - 0.04) * (1.0 - E(t, t_press + 0.16, t_press + 0.3))
+		if pin > 0.0:
 			var b := AttackShuttle.spot(sc.ship, "Press_Hatch")
-			var into := E(t, float(m.t_press) - 0.08, float(m.t_press) + 0.05) * (1.0 - E(t, float(m.t_press) + 0.25, float(m.t_press) + 0.4))
-			var at := X * (b.origin + b.basis.y.normalized() * (0.035 - 0.045 * into))
-			rig.lay_hand("l", at, X.basis * Vector3(0.0, 1.0, 0.0), X.basis * -b.basis.y.normalized(), B * Vector3(0.4, -0.8, -0.3), 0.12, -1.0, press)
-			AttackShuttle.hatch_button(sc.ship, into, E(t, float(m.t_press), float(m.t_press) + 0.1))
-			rig.nudge("head", 6.0 * press, 14.0 * press)
+			var at := X * (b.origin - b.basis.y.normalized() * 0.010 * into)
+			rig.lay_hand("l", at, B * Vector3(-0.2, 0.93, 0.32).normalized(), X.basis * -b.basis.y.normalized(), B * Vector3(0.7, -0.68, -0.2), 0.12, -1.0, pin * 0.85)
+		if t > float(m.t_box) + CineSteps.length(PRESS) - PRESS_SKIPS:
+			# (he goes on watching her hatch come up, as the move left him)
+			rig.nudge("head", 2.0, 44.0)
 		return
-	# ---- at his place: his helmet on, and a hand up to his handle
-	if clip == "shuttle/helmet_on" and sc.hat != null:
-		var done := CineMoves.helmet(rig, sc.hat, t - float(leg.t0) + float(leg.c0))
-		sc.hat.visible = not done
-		rig.wear(done)
-	elif sc.hat != null:
-		sc.hat.visible = false
-		rig.wear(true)
-		rig.head_size(1.0)
 
 
 static func waves_at(m: Dictionary, t: float) -> bool:
@@ -596,14 +938,44 @@ static func _watched(sc: Scene, t: float) -> Vector2:
 	return to
 
 
-## The men aboard, each with a hand on his handle: thrown about as the
-## gunship's are (CineLaat.ride works out how each man takes it), as much
-## as she is moving.
+## How each of them stands under his handle (Casper: "they all look like
+## they have got metal rods in their backs, and are all staring staight
+## forward"): his shoulders turned against his hips (degrees, + to his
+## left), his back folded forward and over to his right, his legs' lean to
+## his right (his weight over that boot), a knee given (left, right), his
+## head turned to his left, down, and over to his left shoulder. A port
+## man's left is the hatch, a starboard man's the head of the bay: the
+## turns are mirrored for a starboard man, so that "left" here is always
+## towards the hatch.
+const STANDS := [
+	{"twist": -9.0, "fold": 7.0, "over": -1.0, "legs": -1.2, "knees": [7.0, 3.0], "head": [-14.0, 20.0, -3.0]},  # his head down over his carbine, a little round to the man beside him
+	{"twist": 10.0, "fold": 3.0, "over": 2.5, "legs": 2.0, "knees": [1.0, 9.0], "head": [36.0, 3.0, 2.0]},      # hangs on it, his weight on one leg, watching the hatch
+	{"twist": 13.0, "fold": 2.0, "over": 3.0, "legs": 2.6, "knees": [0.5, 11.0], "head": [18.0, -10.0, 1.0]},    # looks up along the handles
+	{"twist": -12.0, "fold": 1.5, "over": -2.0, "legs": -2.2, "knees": [8.0, 1.0], "head": [-33.0, -2.0, -2.0]}, # half round to the men behind him
+	{"twist": 5.0, "fold": 5.0, "over": 1.5, "legs": 1.2, "knees": [3.0, 7.0], "head": [12.0, 9.0, 4.0]},        # at ease, eyes on the deck ahead of him
+	{"twist": -7.0, "fold": 6.0, "over": -2.5, "legs": -1.8, "knees": [9.0, 2.0], "head": [-16.0, 13.0, -4.0]},  # slouched, looking at the boots opposite
+	{"twist": 3.0, "fold": 3.5, "over": 0.5, "legs": 0.6, "knees": [4.0, 4.0], "head": [5.0, 5.0, 0.0]},
+]
+const BOSS_STAND := {"twist": 8.0, "fold": 2.0, "over": 1.0, "legs": 1.0, "knees": [2.0, 6.0], "head": [-24.0, 2.0, 0.0]}   # their leader looks down the line of them
+const LIFT_KNOCK := 1.35       ## how hard her coming off the deck is felt (one of the gunship's jolts is 1)
+const FEELS := 2.2             ## how much of her own roll and pitch they lean against
+
+
+## The men aboard, each with a hand on his handle and standing his own way.
+## What she does is what they feel (CineLaat.ride works out how each man
+## takes it, in his own time): her coming off the deck is a knock up
+## through their boots, and they lean against her roll and her nose
+## coming up.
 static func _riders(sc: Scene, _dt: float) -> void:
 	var ship := sc.ship
 	var straps: CineLaat.Straps = ship.get_meta("straps")
 	var keep := ship.transform
-	CineLaat.ride(ship, sc.flown)
+	var since := sc.t - float(sc.cut.lift)
+	var knocks := []
+	if since > 0.0 and since <= 4.5:
+		knocks.append([since, LIFT_KNOCK, 0.35, -1.0, 77.0])
+	var turned := keep.basis.get_euler()
+	CineLaat.ride(ship, sc.flown, Vector3.ZERO, rad_to_deg(turned.z) * FEELS, rad_to_deg(turned.x) * FEELS, knocks)
 	ship.transform = keep
 	var X := ship.global_transform
 	var k := sc.sway
@@ -613,6 +985,16 @@ static func _riders(sc: Scene, _dt: float) -> void:
 		rig.bend = rig.bend * lerpf(0.35, 1.0, k)
 		rig.twist *= lerpf(0.4, 1.0, k)
 		rig.arm_sway *= k
+		# ---- his own way of standing
+		var st: Dictionary = h.stand
+		var me := float(h.side)
+		rig.twist += float(st.twist) * me
+		rig.bend += Vector2(float(st.over) * me, float(st.fold))
+		rig.ride += Vector2(float(st.legs) * me, 0.0)
+		rig.knees += Vector2(float(st.knees[0]), float(st.knees[1])) if me > 0.0 else Vector2(float(st.knees[1]), float(st.knees[0]))
+		rig.head_nod = float(st.head[1]) + float(h.get("nod", 0.0))
+		rig.head_tilt = float(st.head[2]) * me
+		rig.head_free = 0.0
 		# His fist stays round his handle: what it is off by is put right
 		# on the hand he is asked for, a little a frame.
 		var loop: Vector3 = X * AttackShuttle.spot(ship, "Loop%d" % int(h.n)).origin
@@ -797,7 +1179,10 @@ static func embark(opts := {}) -> CineShot:
 	var straps: CineLaat.Straps = ship.get_meta("straps")
 	for m in sc.men + ([sc.boss] if not sc.boss.is_empty() else []):
 		var n := int(m.get("place", BOSS_PLACE))
-		straps.holds.append({"rig": m.ride, "n": n, "hand": AttackShuttle.spot(ship, "Loop%d" % n).origin, "head": 0.0})
+		var stand: Dictionary = STANDS[int(m.k) % STANDS.size()] if m.has("k") else BOSS_STAND
+		# (an odd place is to port: he faces starboard, and his left is the hatch)
+		var side := 1.0 if n % 2 == 1 else -1.0
+		straps.holds.append({"rig": m.ride, "n": n, "hand": AttackShuttle.spot(ship, "Loop%d" % n).origin, "head": float(stand.head[0]) * side, "stand": stand, "side": side})
 	# The leader's carbine waits in its clip on the wall by the hatch.
 	var gun := TrooperRig.blaster_model(CLONE)
 	if gun != null and not sc.boss.is_empty():
@@ -898,7 +1283,8 @@ static func embark(opts := {}) -> CineShot:
 			_mix(lights, "rack")
 			var u := (t - float(cut.rack2)) / (RACK_T - RACK_CLOSE)
 			s.cam.fov = 50.0
-			s.look(Vector3(-10.5, 1.5, -10.75).lerp(Vector3(-10.49, 1.49, -10.8), u), Vector3(-10.68, 1.4, -11.26))
+			# (we go with it a little as it comes off the board to him)
+			s.look(Vector3(-10.5, 1.5, -10.75).lerp(Vector3(-10.49, 1.49, -10.8), u), Vector3(-10.68, 1.4, -11.26).lerp(Vector3(-10.5, 1.36, -11.26), E(u, 0.35, 0.95)))
 		elif t < float(cut.inside):
 			# By the foot of the ramp: their leader waving them round and up.
 			_mix(lights, "ramp")
@@ -906,12 +1292,13 @@ static func embark(opts := {}) -> CineShot:
 			s.cam.fov = 46.0
 			s.look(X * Vector3(-3.9, 1.3, -13.75).lerp(Vector3(-3.5, 1.4, -13.9), u), X * Vector3(0.35, 1.3, -11.3))
 		elif t < float(cut.hatch):
-			# From the back of her bay, looking out of the hatch: the last
-			# men in, turning to their places, hands up to their handles.
+			# From up in a corner at the head of her bay, down the length of
+			# it to the hatch: they come in at a jog one behind another, each
+			# to his own place, round, and a hand up to his handle.
 			_mix(lights, "inside")
 			var u := (t - float(cut.inside)) / (float(cut.hatch) - float(cut.inside))
-			s.cam.fov = 62.0
-			s.look(X * (Vector3(0.0, 2.42, -3.05).lerp(Vector3(0.0, 2.4, -3.3), u) + bob), X * Vector3(0.05, 2.0, -9.0))
+			s.cam.fov = 60.0
+			s.look(X * (Vector3(-0.6, 2.8, -2.8).lerp(Vector3(-0.56, 2.77, -2.95), u) + bob), X * Vector3(0.15, 1.9, -6.5).lerp(Vector3(0.12, 1.92, -6.2), u))
 		elif t < p1:
 			# By the hatch: their leader in over the sill, the flat of his
 			# hand on the button, and the hatch comes up behind him.
@@ -927,7 +1314,7 @@ static func embark(opts := {}) -> CineShot:
 			s.shake = 0.05
 			s.look(X * (Vector3(0.40, 4.675, -8.20).lerp(Vector3(0.355, 4.68, -8.145), u) + bob), X * Vector3(-0.035, 4.80, -7.67).lerp(Vector3(-0.03, 4.797, -7.67), u), -3.0 + 0.4 * sin(t * 0.7))
 		elif t < float(cut.handle):
-			# Their leader's helmet goes on.
+			# Their leader seats his helmet.
 			_mix(lights, "bay")
 			var u := (t - float(cut.helmet)) / HELMET
 			s.cam.fov = 36.0
@@ -958,9 +1345,11 @@ static func embark(opts := {}) -> CineShot:
 			# Her bay as she comes off the deck: the men on their handles.
 			_mix(lights, "bay")
 			var u := (t - float(cut.sway)) / SWAY
-			s.cam.fov = 56.0
-			s.shake = 0.12
-			s.look(X * (Vector3(0.04, 2.34, -3.2).lerp(Vector3(0.04, 2.32, -3.35), u) + bob), X * Vector3(0.0, 2.1, -8.5), rad_to_deg(ship.rotation.z) * 0.6)
+			s.cam.fov = 60.0
+			s.shake = 0.03 + 0.11 * E(t, lift - 0.1, lift + 0.25)
+			# (from the head of the bay, over their shoulders: both rows of
+			# them down to their leader by the hatch)
+			s.look(X * (Vector3(0.0, 2.66, -2.82).lerp(Vector3(0.0, 2.63, -2.95), u) + bob), X * Vector3(0.0, 2.28, -8.5), rad_to_deg(ship.rotation.z) * 0.6)
 		elif t < leave + LEAVE_FRONT:
 			# The hangar, low before her nose: she hangs over the deck, her
 			# legs going up.
@@ -999,9 +1388,15 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 			s.sounds.append([float(m.grab_t0) + 0.3, "rack_grab", 0.0])
 		for k in 5:
 			s.sounds.append([float(m.t_foot) - 0.5 + 0.21 * float(k), "step_deck", 2.0 - 0.8 * float(k)])
-	if not sc.boss.is_empty():
+		# (his jog and his last steps down her bay)
 		for k in 4:
-			s.sounds.append([float(sc.boss.t_top) - 0.9 + 0.3 * float(k), "step_deck", 2.0])
+			s.sounds.append([float(m.t_top) + 0.2 + 0.31 * float(k), "step_deck", -2.0 - 1.6 * float(k)])
+	if not sc.boss.is_empty():
+		# (their leader's stride up her ramp)
+		var at := float(sc.boss.t_go) + 0.55
+		while at < float(sc.boss.t_top) + 0.4:
+			s.sounds.append([at, "step_deck", 0.0])
+			at += 0.47
 		s.sounds.append([float(sc.boss.t_press), "switches", 4.0])
 		s.sounds.append([float(sc.boss.t_press) + 0.2, "ramp_move", 0.0])
 		s.sounds.append([float(sc.boss.t_shut) - 0.05, "ramp_thud", 0.0])
@@ -1010,7 +1405,8 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 		s.sounds.append([float(cut.pilot) + 1.05 + 0.6 * float(k), "switches", 0.0])
 	for k in 2:
 		s.sounds.append([float(cut.pilot2) + 0.7 + 0.6 * float(k), "switches", 0.0])
-	s.sounds.append([float(cut.helmet) + 1.3, "helmet_on", 0.0])
+	# (his helmet is on already: he seats it, which is less to hear than putting it on)
+	s.sounds.append([float(cut.helmet) + float(CineMoves.note(SEAT, "on")) - HELMET_FROM + 0.14, "helmet_on", -4.0])
 	s.sounds.append([float(cut.handle) + 0.5, "armour_move", 14.0])
 	# (Its loudest is where she comes off the deck, and the other one's where she is over us.)
 	s.sounds.append([float(cut.lift) - 4.6, "shuttle_start", 0.0])
@@ -1145,21 +1541,85 @@ static func transit(opts := {}) -> CineShot:
 const LAND_AT := Vector3(1.0, 0.0, -4.0)
 const L_IN := 5.0              ## she comes in and sets down: her legs are on the deck at L_DOWN
 const L_DOWN := 4.2
+## With her wings spread she is 14.5 m from wing tip to fin and 32 m across,
+## and the prize's doorway is 12 m by 34: she came in through its lintel, and
+## folded her wings up through the roof (Casper: "Initially it clips through
+## the roof"). So her wings are up before she is at the doorway (9.7 m then,
+## as she stands on a deck), and she comes in this high over the deck: a
+## metre under the lintel, with as much under her belly.
+const L_LOW := 1.3
 const L_PILOT := 1.75          ## the pilot's button
 const L_HATCH := 1.6           ## her hatch comes down in this
 const L_FIRST := 0.1           ## the first man is at its sill this long after it is down
-const L_EVERY := 0.42
-const L_RUNS := 4.14           ## how fast they come out (the pace "run_to_knee" is entered at)
+const L_RUNS := 4.14           ## the pace "run_to_knee" is entered at
 const L_BOSS := 0.9            ## their leader is on his way this long after the last man is at the sill
 const L_WALKS := 2.4           ## ... at a walk this long before he looks his carbine over
-const L_PRESS := 0.35          ## into the close-up of his comlink, his hand comes up
-const L_LIFT := 1.25           ## ... and she comes off the deck (his fingers are on it by then)
-const L_COMMS := 2.75
-const L_AWAY := 3.7            ## watching her go
+## Casper: "I want the commander to, once he takes a kneel, give a hand signal
+## to the others, looking to his left. The comms message should be after he
+## gives the hand signal, the other troopers in the background should start to
+## move again, and he gets up and begins walking while he uses his comms."
+const SIGNAL := "board/knee_signal"
+const RISE := "board/rise_comms"
+const L_KNEELS := 0.45         ## on his knee this long before he looks round at them
+const L_SIGNAL := 2.92         ## the signal, until his hand is back on his carbine and he gets up
+const L_UP := 0.55             ## into his getting up, we cut to him close
+const L_WORD := 2.7            ## ... for this long: his fingers on his comlink as he walks
+const L_ON := 2.3              ## and from beside her, after them all: she stays where she is
 ## Where they go down on a knee: an arc before her ramp (degrees off her
 ## nose, metres from the ramp's foot). Its middle is their leader's.
-const COVER := [[-34.0, 9.6], [19.0, 9.4], [-60.0, 9.0], [50.0, 9.4], [-18.0, 6.6], [72.0, 8.6], [-82.0, 8.2]]
+## Where each goes down: degrees off her nose from the foot of her ramp, and
+## metres out from it. A fan before her, wide enough to hold the deck, that a
+## man can run out to off the FOOT of her ramp: on a ring right round her
+## they left the ramp over its sides near the top of it, and dropped half a
+## metre in one frame as they did. The way he faces there is the way his run
+## brings him (_comes_round): one even bend from the foot of the ramp.
+const COVER := [[-22.0, 9.8], [13.0, 9.2], [-38.0, 9.6], [33.0, 10.0], [-11.0, 6.4], [40.0, 9.4], [-44.0, 9.0]]
+## How far past the foot of her ramp each runs straight before he turns for
+## his place (her space, z).
+const OFF_RAMP := -12.95
 const KNEE := "shuttle/run_to_knee"
+## No two of them come out of her alike (Casper: "the troopers running out
+## all run out the exact same way"): the run each comes out at and how fast
+## (m/s, and the metres a second of its clip covers), where across her ramp,
+## how long after the man before him, how he waits on his knee (carbine
+## across him, or up to his eye) and where his eyes go meanwhile (degrees
+## from side to side, how slowly, and round to which side he mostly looks),
+## how long after his leader's hand goes out he is on his way again, and how
+## he gets up (UPS).
+const OUTS := [
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.6, "lane": -0.3, "gap": 0.0, "low": "loco/idle_crouching", "eyes": [16.0, 0.21, -14.0], "after": 0.45, "up": "go"},
+	{"run": "loco/run_forward", "pace": 4.5, "v": 4.25, "lane": 0.3, "gap": 0.36, "low": "loco/idle_crouching_aiming", "eyes": [7.0, 0.16, 5.0], "after": 1.25, "up": "low"},
+	{"run": "act/run", "pace": 4.0, "v": 3.9, "lane": -0.14, "gap": 0.54, "low": "loco/idle_crouching", "eyes": [20.0, 0.17, -20.0], "after": 0.8, "up": "go"},
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.75, "lane": 0.34, "gap": 0.33, "low": "loco/idle_crouching", "eyes": [18.0, 0.24, 16.0], "after": 1.7, "up": "go"},
+	{"run": "loco/run_forward", "pace": 4.5, "v": 4.3, "lane": -0.26, "gap": 0.5, "low": "loco/idle_crouching_aiming", "eyes": [6.0, 0.19, -4.0], "after": 0.2, "up": "low"},
+	{"run": "act/run", "pace": 4.0, "v": 4.0, "lane": 0.16, "gap": 0.41, "low": "loco/idle_crouching", "eyes": [22.0, 0.15, 24.0], "after": 2.05, "up": "go"},
+	{"run": "loco/sprint_forward", "pace": 4.1, "v": 4.45, "lane": -0.05, "gap": 0.46, "low": "loco/idle_crouching_aiming", "eyes": [8.0, 0.2, -8.0], "after": 1.45, "up": "low"},
+]
+## Up off his knee and on down the bay: the move, the walk it goes over into
+## (from the move's note "leave"), the pace that walk is made for and the
+## pace he goes at (m/s), and when the walk's boots are down.
+const UPS := {
+	"go": {"clip": "board/rise_go", "walk": "loco/walk_forward", "pace": 1.65, "v": 1.5, "treads": {"len": 1.0, "l": [0.29, 0.8], "r": [0.79, 1.36]}},
+	"low": {"clip": "board/rise_low", "walk": "loco/walk_crouching_forward", "pace": 1.9, "v": 1.55, "treads": {"len": 1.0, "l": [0.28, 0.82], "r": [0.79, 1.4]}},
+}
+const ON_AHEAD := 11.0         ## how far down the bay each is bound: further than he gets before we leave them (metres)
+
+
+## The way a man is heading (radians off her nose) as he comes to the last
+## `straight` metres before `spot`, having set off down her nose line from
+## `off` and come round in one even bend: the bend of a circle turns twice as
+## far as the line across it lies off the way he set out.
+static func _comes_round(off: Vector2, spot: Vector2, straight: float) -> float:
+	var lo := -1.4
+	var hi := 1.4
+	for i in 24:
+		var h := (lo + hi) * 0.5
+		var q := spot - Vector2(sin(h), -cos(h)) * straight
+		if atan2(q.x - off.x, off.y - q.y) > h * 0.5:
+			lo = h
+		else:
+			hi = h
+	return (lo + hi) * 0.5
 
 
 static func _land_plan(sc: Scene, party: Array) -> Dictionary:
@@ -1174,42 +1634,58 @@ static func _land_plan(sc: Scene, party: Array) -> Dictionary:
 	var enter := float(CineMoves.note("run_to_knee", "enter"))
 	var knee_len := CineSteps.length(KNEE)
 	var knee_to := CineSteps.root_end(KNEE)
-	var per := 1.0 / 4.1
 	var t_top := t_open + L_HATCH + L_FIRST
 	var last := t_top
 	var troopers: Array = party.slice(1, MOST)
 	for j in troopers.size():
 		var m := _actor(troopers[j], pad)
-		var a := deg_to_rad(float(COVER[j % COVER.size()][0]))
-		var dir := Vector2(sin(a), -cos(a))
-		var spot := foot + dir * float(COVER[j % COVER.size()][1])
-		var q := spot - dir * knee_to.origin.z
-		var lane := 0.3 if j % 2 == 0 else -0.3
+		var o: Dictionary = OUTS[j % OUTS.size()]
+		var clip := String(o.run)
+		var cover: Array = COVER[j % COVER.size()]
+		var a := deg_to_rad(float(cover[0]))
+		var spot := foot + Vector2(sin(a), -cos(a)) * float(cover[1])
+		var lane := float(o.lane)
 		var from := Vector2(lane, -4.6)
-		# Down her bay and her ramp at a run, and round to where he goes down.
-		var run := _run_leg(sprint, per, [from, Vector2(lane, -11.8), q - dir * 2.4, q], L_RUNS, L_RUNS, 0.0)
-		# (his stride comes out where the stop begins)
-		run["c1"] = enter + ceilf((float(run.len) * per - enter) / stride) * stride
+		var off := Vector2(lane, OFF_RAMP)
+		# Down her bay and her ramp at a run, straight to the foot of it,
+		# and round in one even bend to where the stop takes him over (at
+		# the stop's own pace) and sets him down on his place.
+		var h := _comes_round(off, spot, knee_to.origin.z)
+		var dir := Vector2(sin(h), -cos(h))
+		var q := spot - dir * knee_to.origin.z
+		var arm := off.distance_to(q) * 0.34
+		var run := _run_leg(clip, 1.0 / float(o.pace), [from, from.lerp(off, 0.33), from.lerp(off, 0.67), off, off + Vector2(0.0, -arm), q - dir * arm, q], float(o.v), L_RUNS, 0.0)
+		# (his stride comes out where the stop begins: on the same boot)
+		var whole := float(CineHangar.TREADS[clip].len)
+		var ends := _stride_on(sprint, enter, clip)
+		run["c1"] = ends + ceilf((float(run.len) * float(run.per) - ends) / whole) * whole
 		run["blend"] = 0.0
-		var at_sill := t_top + L_EVERY * float(j)
-		run["t0"] = at_sill - (RAMP_TOP - from.y) / -L_RUNS
+		run["treads"] = JOGS[clip].treads
+		last += float(o.gap)
+		run["t0"] = last - (RAMP_TOP - from.y) / -float(o.v)
 		run["t1"] = float(run.t0) + float(run.takes)
 		m.legs.append(run)
 		var base := _at(q.x, q.y, atan2(dir.x, dir.y))
-		var knee := CineHangar._clip_leg(KNEE, float(run.t1), 1.0, 0.0, knee_len, base, 0.05)
+		var knee := CineHangar._clip_leg(KNEE, float(run.t1), 1.0, 0.0, knee_len, base, 0.05 if clip == sprint else 0.14)
 		m.legs.append(knee)
 		var down := base * knee_to
-		m.legs.append({"kind": "stand", "clip": "loco/idle_crouching", "t0": float(knee.t1), "at": _at(down.origin.x, down.origin.z, atan2(dir.x, dir.y)), "phase": 0.37 * float(j), "blend": 0.2})
+		var there := _at(down.origin.x, down.origin.z, atan2(dir.x, dir.y))
+		m.legs.append({"kind": "stand", "clip": String(o.low), "t0": float(knee.t1), "at": there, "phase": 0.37 * float(j), "blend": 0.3})
 		m["from"] = float(run.t0)
 		m["t_knee"] = float(knee.t0)
+		m["t_low"] = float(knee.t1)
+		m["there"] = there
+		m["out"] = o
+		m["dir"] = dir
 		sc.men.append(m)
-		last = at_sill
 	# ---- their leader: down the ramp at a walk, his carbine looked over,
 	# then at a run out to them, and down on a knee among them
+	var t_go := last + 6.0
 	if party.is_empty():
 		cut["check"] = last + 2.0
 		cut["run"] = float(cut.check) + 0.1
-		cut["comms"] = float(cut.run) + 2.0
+		cut["signal"] = float(cut.run) + 2.0
+		cut["word"] = float(cut.signal) + 1.0
 	else:
 		var m := _actor(party[0], pad)
 		var easy := float(CineMoves.note("walk_rifle", "speed"))
@@ -1245,6 +1721,7 @@ static func _land_plan(sc: Scene, party: Array) -> Dictionary:
 		var p3 := (base * CineSteps.root_end(w2r)).origin
 		var leave := float(CineMoves.note("walk_to_run", "leave"))
 		var strides := fposmod(enter - leave, stride)
+		var per := 1.0 / 4.1
 		var p4 := Vector2(p3.x, p3.z - strides / per)
 		var run := _run_leg(sprint, per, [Vector2(p3.x, p3.z), Vector2(p3.x, p3.z).lerp(p4, 0.33), Vector2(p3.x, p3.z).lerp(p4, 0.67), p4], 4.1, 4.1, leave)
 		run["blend"] = 0.0
@@ -1259,29 +1736,87 @@ static func _land_plan(sc: Scene, party: Array) -> Dictionary:
 		var down := kb * knee_to
 		var there := _at(down.origin.x, down.origin.z, PI)
 		m.legs.append({"kind": "stand", "clip": "loco/idle_crouching", "t0": t, "at": there, "phase": 0.0, "blend": 0.2})
-		cut["comms"] = t + 0.25
-		# (The close-up is of him on his feet, let down to where his head was:
-		# the press is a standing man's, and nothing below his chest is seen.)
-		var press := CineHangar._clip_leg("shuttle/comm_press", float(cut.comms) + L_PRESS, 1.0, 0.0, CineSteps.length("shuttle/comm_press"), there, 0.0)
-		m.legs.append(press)
-		m.legs.append({"kind": "stand", "clip": "loco/idle_crouching", "t0": float(press.t1), "at": there, "phase": 0.0, "blend": 0.0})
+		cut["signal"] = t + 0.1
+		# On his knee among them: he looks round to his left at them, and
+		# his hand sends them on.
+		t += L_KNEELS
+		var sig := CineHangar._clip_leg(SIGNAL, t, 1.0, 0.0, L_SIGNAL, there, 0.25)
+		m.legs.append(sig)
+		m["t_signal"] = t
+		t_go = t + float((CineMoves.note(SIGNAL, "go") as Array)[0])
+		# ... and he is up after them, his fingers to his comlink as he walks.
+		t += L_SIGNAL
+		var up := CineHangar._clip_leg(RISE, t, 1.0, 0.0, CineSteps.length(RISE), there, 0.22)
+		m.legs.append(up)
+		m["t_up"] = t
+		cut["word"] = t + L_UP
+		var p5 := (there * CineSteps.root_end(RISE)).origin
+		var on := _run_leg("shuttle/walk_rifle", 1.0 / easy, [Vector2(p5.x, p5.z), Vector2(p5.x, p5.z - 1.5), Vector2(p5.x, p5.z - 3.0), Vector2(p5.x, p5.z - 4.5)], easy, easy, float(CineMoves.note(RISE, "leave")))
+		on["run"] = false
+		on["blend"] = 0.0
+		on["t0"] = float(up.t1)
+		on["t1"] = float(up.t1) + float(on.takes)
+		m.legs.append(on)
 		m["at"] = there
 		sc.boss = m
-	cut["lift"] = float(cut.comms) + L_LIFT
-	cut["away"] = float(cut.comms) + L_PRESS + CineSteps.length("shuttle/comm_press") if not sc.boss.is_empty() else float(cut.comms) + L_COMMS
-	cut["end"] = float(cut.away) + L_AWAY
+	cut["go"] = t_go
+	cut["on"] = float(cut.word) + L_WORD
+	cut["end"] = float(cut.on) + L_ON
+	# ---- and his men, each in his own time: up off his knee and on down
+	# the bay, carbine up
+	for m in sc.men:
+		var o: Dictionary = m.out
+		var u: Dictionary = UPS[String(o.up)]
+		var there: Transform3D = m.there
+		var dir: Vector2 = m.dir
+		var t := t_go + float(o.after)
+		var rise := CineHangar._clip_leg(String(u.clip), t, 1.0, 0.0, CineSteps.length(String(u.clip)), there, 0.22)
+		m.legs.append(rise)
+		m["t_up"] = t
+		var a3 := (there * CineSteps.root_end(String(u.clip))).origin
+		var a := Vector2(a3.x, a3.z)
+		var b := Vector2(a.x * 0.85 + dir.x * 1.2, a.y - ON_AHEAD)
+		var on := _run_leg(String(u.walk), 1.0 / float(u.pace), [a, a + dir * 1.7, b + Vector2(0.0, 2.4), b], float(CineMoves.note(String(u.clip), "speed")), float(u.v), float(CineMoves.note(String(u.clip), "leave")))
+		on["run"] = false
+		on["blend"] = 0.0
+		on["treads"] = u.treads
+		on["t0"] = float(rise.t1)
+		on["t1"] = float(rise.t1) + float(on.takes)
+		m.legs.append(on)
 	return cut
 
 
 ## The men of the landing at the scene's moment.
 static func _land_frame(sc: Scene, dt: float) -> void:
 	var t := sc.t
+	var boss := sc.boss
+	var inv := sc.pad.global_transform.affine_inverse()
+	var t_go := float(sc.cut.get("go", 1e9))
 	for m in sc.men:
 		var rig: TrooperRig = m.rig
 		rig.visible = t >= float(m.from)
-		if rig.visible:
-			_step(sc, m, dt)
-	var m := sc.boss
+		if not rig.visible:
+			continue
+		var leg := _step(sc, m, dt)
+		if String(leg.kind) != "stand" and t < float(m.t_up):
+			continue
+		# On his knee he watches his own arc of the bay, in his own time;
+		# and when his leader's hand goes out he looks round at it, and has
+		# his eyes ahead again as he gets up.
+		var o: Dictionary = m.out
+		var eyes: Array = o.eyes
+		var low := TrooperRig.ease(t, float(m.t_low) + 0.2, float(m.t_low) + 1.1) * (1.0 - TrooperRig.ease(t, float(m.t_up) - 0.1, float(m.t_up) + 0.5))
+		var turn := float(eyes[2]) + float(eyes[0]) * CineLaat._drift(t * float(eyes[1]), 3.1 * float(m.t_low))
+		var nod := 2.0 * CineLaat._drift(t * 0.13, 1.7 * float(m.t_low))
+		if not boss.is_empty():
+			var to: Vector3 = inv * (boss.rig as TrooperRig).global_transform.origin - (m.there as Transform3D).origin
+			var round := rad_to_deg(angle_difference(atan2((m.dir as Vector2).x, (m.dir as Vector2).y), atan2(to.x, to.z)))
+			var heard := TrooperRig.ease(t, t_go - 0.55 + 0.4 * float(o.after), t_go + 0.1 + 0.4 * float(o.after)) * (1.0 - TrooperRig.ease(t, float(m.t_up) - 0.3, float(m.t_up) + 0.25))
+			turn = lerpf(turn, clampf(round, -62.0, 62.0), heard)
+			nod = lerpf(nod, 3.0, heard)
+		rig.nudge("neck", nod * 0.35 * low, turn * 0.35 * low)
+		rig.nudge("head", nod * 0.65 * low, turn * 0.65 * low)
+	var m := boss
 	if m.is_empty():
 		return
 	var rig: TrooperRig = m.rig
@@ -1290,24 +1825,23 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		return
 	var leg := _step(sc, m, dt)
 	var clip := String(leg.clip)
+	var a := t - float(leg.t0)
+	rig.one_hand_w = 0.0
 	if clip == "shuttle/check_walk":
-		CineMoves.rifle(rig, "check_walk", t - float(leg.t0))
-	var inv := sc.pad.global_transform.affine_inverse()
-	var pressing := clip == "shuttle/comm_press"
-	# (A clip asked for now is on him the frame after: the close-up comes
-	# and goes with it, a frame behind the stretch.)
-	sc.comms = bool(m.get("pressed", false))
-	m["pressed"] = pressing
-	if sc.comms:
-		if not m.has("drop"):
-			m["drop"] = float(m.get("head_y", 1.2)) - (inv * rig.bone_pos("head")).y
-		rig.position.y += float(m.drop)
-		rig.one_hand = DropOff.LOW_WAY
-		rig.one_hand_w = 1.0
-	else:
-		rig.one_hand_w = 0.0
-		if not pressing:
-			m["head_y"] = (inv * rig.bone_pos("head")).y
+		CineMoves.rifle(rig, "check_walk", a)
+	elif clip == SIGNAL or (clip == RISE and a < 0.3):
+		# His carbine is in his right hand alone while his left is up: it
+		# stays as it lay in both, its muzzle a little lower.
+		var since := t - float(m.t_signal)
+		var off: Array = CineMoves.note(SIGNAL, "off")
+		if not m.has("lay") or since < float(off[0]) - 0.28:
+			m["lay"] = -rig.gun_held().basis.z.normalized()
+		var alone := TrooperRig.ease(since, float(off[0]) - 0.26, float(off[0]) - 0.02) * (1.0 - TrooperRig.ease(since, float(off[1]) - 0.05, float(off[1]) + 0.22))
+		var sags := TrooperRig.ease(since, float(off[0]), float(off[0]) + 0.5) * (1.0 - TrooperRig.ease(since, float(off[1]) - 0.5, float(off[1])))
+		rig.one_hand = ((m.lay as Vector3) + Vector3(0.0, -0.07 * sags, 0.0)).normalized()
+		rig.one_hand_w = alone
+	elif clip == RISE and a >= float(CineMoves.note(RISE, "arms")):
+		CineMoves.rifle(rig, RISE, a)
 
 
 ## The landing in the prize's hangar. opts: party (their leader first), kind,
@@ -1384,6 +1918,16 @@ static func land(opts := {}) -> CineShot:
 	spill.light_color = Color(1.0, 0.92, 0.8)
 	spill.light_energy = 0.0
 	ship.add_child(spill)
+	# A little light on their leader's front for his two close shots: all the
+	# light in the bay is her lamps, behind him, and his hand and his helmet
+	# were dark against them.
+	var face := OmniLight3D.new()
+	face.light_color = Color(0.78, 0.87, 1.0)
+	face.light_energy = 0.0
+	face.omni_range = 4.2
+	face.omni_attenuation = 1.3
+	face.shadow_enabled = false
+	ship.add_child(face)
 	var sc := Scene.new()
 	sc.ship = ship
 	sc.landing = true
@@ -1397,18 +1941,22 @@ static func land(opts := {}) -> CineShot:
 	var flier := TrooperRig.create(CLONE, Color.WHITE, TrooperRig.look_for({"role": "Pilot", "rank": "private", "reg": "77", "name": "CT-7712", "uid": 912}), false)
 	var crew := {"seat": null}
 	var down := Transform3D(Basis(Vector3.UP, PI), LAND_AT)
-	var lift := float(cut.lift)
 	# ---- what is heard
+	# (She stays: no hatch coming up, no engines winding up again.)
 	s.sounds = [[0.0, "shuttle_land", 0.0], [L_DOWN - 0.05, "ramp_thud", 3.0], [float(cut.pilot) + 0.85, "switches", 2.0],
-		[float(cut.open) - 0.25, "ramp_move", 0.0], [float(cut.open) + L_HATCH - 0.05, "ramp_thud", 0.0], [lift - 2.5, "ramp_move", -9.0], [lift - 0.75, "radio_open", -9.0],
-		[lift - 3.0, "shuttle_start", -5.0], [lift + 1.0, "shuttle_leave", 0.0]]
+		[float(cut.open) - 0.25, "ramp_move", 0.0], [float(cut.open) + L_HATCH - 0.05, "ramp_thud", 0.0]]
 	s.beds = [[0.0, -1.0, "room_hangar", -5.0, 0.8], [0.0, -1.0, "fire_loop", -10.0, 0.8]]
 	for m in sc.men:
 		for k in 6:
 			s.sounds.append([float(m.from) + 1.0 + 0.2 * float(k), "step_deck", 3.0 - float(k)])
 		s.sounds.append([float(m.t_knee) + 1.2, "armour_move", 13.0])
+		for k in 4:
+			s.sounds.append([float(m.t_up) + 0.95 + 0.5 * float(k), "step_deck", -9.0 - float(k)])
 	if not sc.boss.is_empty():
 		s.sounds.append([float(sc.boss.t_check) + float(CineMoves.note("check_walk", "tug")), "rifle_check", 0.0])
+		s.sounds.append([float(sc.boss.t_up) + float(CineMoves.note(RISE, "press")) - 0.05, "radio_open", -9.0])
+		for k in 5:
+			s.sounds.append([float(sc.boss.t_up) + 1.05 + 0.6 * float(k), "step_deck", -6.0])
 	s.cam.near = 0.05
 	s.step(func(t: float, _dt: float):
 		sc.t = t
@@ -1429,31 +1977,22 @@ static func land(opts := {}) -> CineShot:
 			var size := 1.0 - age / float(f[2])
 			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), (f[0] as Vector3) + (f[3] as Vector3) * age + Vector3(0, -1.7 * age * age, 0)))
 		CineKit.throttle(ours, 0.4)
-		# ---- her: in through the doors, down; and off again when he calls
-		var at := down
-		var power := 0.0
-		if t < lift:
-			var far := 95.0 * pow(1.0 - clampf(t / 3.5, 0.0, 1.0), 2.2)
-			var high := 6.0 - 3.0 * E(t, 1.7, 3.0) - 3.0 * E(t, 2.9, L_DOWN)
-			var jolt := CineLaat._ring(t - L_DOWN, 0.7, 0.28) if t > L_DOWN else 0.0
-			var hang := E(t, 2.2, 3.2) * (1.0 - E(t, L_DOWN - 0.4, L_DOWN))
-			at = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-4.0 * (1.0 - E(t, 0.6, 3.4)) + 1.6 * hang - 0.7 * jolt)) * Basis(Vector3.BACK, deg_to_rad(1.6 * hang * sin(t * 1.7))),
-				LAND_AT + Vector3(0.12 * hang * sin(t * 1.3), high - 0.035 * jolt, -far))
-			AttackShuttle.wings(ship, E(t, 1.8, 3.7))
-			AttackShuttle.legs(ship, E(t, 2.0, 3.5))
-			power = 1.15 - 0.55 * E(t, 1.0, 3.2) - 0.45 * E(t, L_DOWN, L_DOWN + 1.2) + 0.3 * E(t, lift - 0.9, lift)
-		else:
-			var u := t - lift
-			var go := maxf(u - 2.3, 0.0)
-			var jolt := CineLaat._ring(u, 0.7, 0.28)
-			at = Transform3D(Basis(Vector3.UP, PI + PI * E(u, 0.8, 3.3)) * Basis(Vector3.RIGHT, deg_to_rad(-1.5 * E(u, 0.0, 1.0) - 3.0 * E(go, 0.0, 1.0) + 0.6 * jolt)) * Basis(Vector3.BACK, deg_to_rad(-7.0 * sin(PI * E(u, 0.8, 3.3)))),
-				LAND_AT + Vector3(0.0, 3.2 * E(u, 0.0, 1.7) + 2.6 * E(u, 1.5, 3.1), -6.5 * go * go * E(go, 0.0, 0.8)))
-			AttackShuttle.wings(ship, 1.0 - E(u, 1.1, 3.1))
-			AttackShuttle.legs(ship, 1.0 - E(u, 0.7, 2.2))
-			power = 0.55 + 0.45 * E(u, -0.1, 0.5) + 0.3 * E(go, 0.0, 1.0)
+		# ---- her: her wings up as she comes to the doorway, in under its
+		# lintel low over the deck, and down. She stays: they are not
+		# stranded here (Casper: "lets make it so it stays here so the guys
+		# arent stranded").
+		var far := 95.0 * pow(1.0 - clampf(t / 3.5, 0.0, 1.0), 2.2)
+		var high := L_LOW + 2.4 * (1.0 - E(t, 0.0, 1.25)) - L_LOW * E(t, 2.5, L_DOWN)
+		var jolt := CineLaat._ring(t - L_DOWN, 0.7, 0.28) if t > L_DOWN else 0.0
+		var hang := E(t, 2.2, 3.2) * (1.0 - E(t, L_DOWN - 0.4, L_DOWN))
+		var at := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-2.5 * (1.0 - E(t, 0.6, 3.0)) + 1.6 * hang - 0.7 * jolt)) * Basis(Vector3.BACK, deg_to_rad(1.2 * hang * sin(t * 1.7))),
+			LAND_AT + Vector3(0.1 * hang * sin(t * 1.3), high - 0.035 * jolt, -far))
+		AttackShuttle.wings(ship, 0.35 + 0.65 * E(t, 0.0, 1.15))
+		AttackShuttle.legs(ship, E(t, 1.6, 3.3))
+		var power := 1.15 - 0.55 * E(t, 1.0, 3.2) - 0.48 * E(t, L_DOWN, L_DOWN + 1.6)
 		ship.transform = at
 		_engines(engines, power)
-		var open := E(t, float(cut.open), float(cut.open) + L_HATCH) * (1.0 - E(t, lift - 2.4, lift - 0.9))
+		var open := E(t, float(cut.open), float(cut.open) + L_HATCH)
 		AttackShuttle.hatch(ship, open)
 		spill.light_energy = 5.0 * open
 		for b in beams:
@@ -1462,7 +2001,7 @@ static func land(opts := {}) -> CineShot:
 		cab.power(1.0)
 		var a2 := t - float(cut.pilot)
 		cab.tap("r", ["Dash3"], a2 - 0.3, 0.6)
-		var flies := (1.0 - E(t, L_DOWN + 0.2, L_DOWN + 0.7)) + E(t, lift - 0.5, lift)
+		var flies := 1.0 - E(t, L_DOWN + 0.2, L_DOWN + 0.7)
 		cab.to_throttle(clampf(flies, 0.0, 1.0))
 		cab.throttle(clampf(power - 0.3, 0.0, 1.0))
 		cab.stick(0.1 * CineLaat._drift(t * 0.9, 3.0) * flies, 0.3 * flies)
@@ -1478,6 +2017,7 @@ static func land(opts := {}) -> CineShot:
 			(l as Light3D).visible = t >= float(cut.ramp)
 		s.shake = 0.0
 		s.cam.near = 0.05
+		face.light_energy = 0.0
 		if t < float(cut.pilot):
 			# Low on the prize's deck: the torn doors, and her coming in
 			# through them and down.
@@ -1493,11 +2033,15 @@ static func land(opts := {}) -> CineShot:
 			s.shake = 0.03
 			s.look(X * Vector3(-0.305, 4.365, -8.0).lerp(Vector3(-0.29, 4.365, -8.0), u), X * Vector3(-0.035, 4.355, -8.05), -2.0)
 		elif t < float(cut.check):
-			# From out on the deck, where they are bound: her hatch comes
-			# down, and they come out of it at a run and go down round us.
+			# Out on the deck before her nose: her hatch comes down with the
+			# light behind it, and as they come out of it at a run we give
+			# ground before them, so that each man's own way of running is
+			# there to see, until they go down on their knees round us.
 			var u := (t - float(cut.ramp)) / (float(cut.check) - float(cut.ramp))
-			s.cam.fov = 50.0
-			s.look(D * Vector3(7.6, 1.45, -25.8).lerp(Vector3(6.9, 1.35, -26.6), u), D * Vector3(0.3, 1.7, -14.5).lerp(Vector3(0.5, 1.5, -15.5), u))
+			var back := E(t, float(cut.open) + L_HATCH + 0.25, float(cut.open) + L_HATCH + 3.3)
+			s.cam.fov = lerpf(44.0, 43.0, back)
+			s.shake = 0.05 * sin(PI * back)
+			s.look(D * Vector3(3.3, 1.3, -17.4).lerp(Vector3(8.5, 0.95, -24.3), back) + D.basis * Vector3(0.3 * u, 0.0, -0.3 * u), D * Vector3(0.1, 1.55, -11.0).lerp(Vector3(1.4, 1.2, -16.2), back))
 		elif t < float(cut.run):
 			# Close: their leader down the ramp at a walk, his carbine
 			# looked over as he comes.
@@ -1505,27 +2049,43 @@ static func land(opts := {}) -> CineShot:
 			var u := (t - float(cut.check)) / (float(cut.run) - float(cut.check))
 			s.cam.fov = 36.0
 			s.look(B * Vector3(lerpf(0.62, 0.5, u), 1.38, lerpf(1.95, 1.75, u)), B * Vector3(0.02, 1.27, 0.25), -1.5)
-		elif not sc.comms and t < float(cut.away):
+		elif t < float(cut.signal):
 			# From out beyond his men, down at their height: he comes out to
 			# them at a run, straight at us, and goes down among them.
-			var u := (t - float(cut.run)) / (float(cut.comms) - float(cut.run))
+			var u := (t - float(cut.run)) / (float(cut.signal) - float(cut.run))
 			var he: Vector3 = sc.boss.rig.global_transform.origin if not sc.boss.is_empty() else D * Vector3(0.0, 0.0, -18.0)
 			s.cam.fov = lerpf(46.0, 42.0, u)
 			s.look(D * Vector3(-1.5, 0.8, -25.2).lerp(Vector3(-1.42, 0.83, -25.05), u), he + Vector3(0.0, lerpf(1.15, 0.9, E(u, 0.55, 0.95)), 0.0))
-		elif sc.comms:
-			# Close on him: two fingers to the side of his helmet, and behind
-			# him she comes off the deck.
-			var H: Vector3 = sc.boss.rig.bone_pos("head")
-			var u := clampf((t - float(cut.comms)) / L_COMMS, 0.0, 1.0)
+		elif t < float(cut.word):
+			# Low before him, off his right shoulder: he looks round to his
+			# left at his men, and his hand sends them on; beyond him they
+			# get up one after another, and she stands behind them all with
+			# her hatch down.
 			var B: Transform3D = sc.boss.rig.global_transform
+			var u := (t - float(cut.signal)) / (float(cut.word) - float(cut.signal))
+			face.global_position = B * Vector3(-0.5, 1.55, 1.7)
+			face.light_energy = 0.55
+			s.cam.fov = 40.0
+			s.look(B * Vector3(lerpf(-1.3, -1.12, u), lerpf(0.62, 0.7, u), lerpf(2.0, 1.86, u)), B * Vector3(0.3, 0.84, 0.0), -1.0)
+		elif t < float(cut.on):
+			# Close on him as he comes up onto his feet and walks: two
+			# fingers to the side of his helmet.
+			var B: Transform3D = sc.boss.rig.global_transform
+			var H: Vector3 = sc.boss.rig.bone_pos("head")
+			var u := (t - float(cut.word)) / L_WORD
+			var mid := Vector3(B.origin.x, H.y, B.origin.z)
+			face.global_position = mid + B.basis * Vector3(0.95, 0.35, 1.5)
+			face.light_energy = 0.5
 			s.cam.fov = 34.0
-			s.shake = 0.1 * E(t, lift - 0.2, lift + 0.6)
-			s.look(H + B.basis * Vector3(lerpf(0.5, 0.42, u), 0.02, lerpf(1.28, 1.2, u)), H + B.basis * Vector3(-0.02, 0.06, 0.0), 1.5)
+			s.shake = 0.02
+			s.look(mid + B.basis * Vector3(lerpf(0.56, 0.46, u), -0.02, lerpf(1.42, 1.3, u)), mid + B.basis * Vector3(-0.02, 0.07, 0.04), 1.5)
 		else:
-			# From among them: she turns in the air over the deck and goes
-			# out the way she came.
-			var u := (t - float(cut.away)) / L_AWAY
-			s.cam.fov = 50.0
-			s.shake = 0.12 * (1.0 - u)
-			s.look(D * Vector3(5.6, 0.95, -27.4).lerp(Vector3(5.2, 1.0, -27.0), u), (X * Vector3(0.0, 2.0, 0.0)).lerp(R * Vector3(0.0, 6.5, zf - 10.0), E(u, 0.45, 1.0))))
+			# From down the bay, the way they are bound: they come on at us
+			# in a loose line and go by on either hand, their leader in the
+			# middle of them, and behind them all she stands in the torn
+			# doors where she set them down, her hatch open and her lamps
+			# on. She is there to take them home.
+			var u := (t - float(cut.on)) / L_ON
+			s.cam.fov = lerpf(44.0, 42.0, u)
+			s.look(D * Vector3(0.5, 1.35, -33.3).lerp(Vector3(0.5, 1.45, -33.7), u), D * Vector3(0.2, 1.55, -16.0)))
 	return s

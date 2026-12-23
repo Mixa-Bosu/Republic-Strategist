@@ -156,6 +156,8 @@ const LIBS := {
 		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true}],
 		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true}],
 		"direct_on": ["own/direct_on", {"loop": true}],
+		"handle_take": ["own/handle_take"], "handle_hold": ["own/handle_hold", {"loop": true}], "press_hatch": ["own/press_hatch"], "helmet_seat": ["own/helmet_seat"],
+		"knee_signal": ["own/knee_signal"], "rise_go": ["own/rise_go"], "rise_low": ["own/rise_low"], "rise_comms": ["own/rise_comms"],
 	},
 	# Boarding the attack shuttle, the ride in her and out of her again.
 	"shuttle": {

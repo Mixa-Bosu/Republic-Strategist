@@ -153,9 +153,15 @@ const WALK_SINKS := 0.015
 ## (seconds into the clip: from, to): CineSteps.Feet is told, and holds them.
 const TREADS := {
 	"act/walk": {"len": 1.02, "l": [0.03, 0.70], "r": [0.50, 1.25]},
+	# (these three measured a thirtieth of a second at a time: a boot from just
+	# after its heel is down to just before its toe leaves)
+	"walk/plain": {"len": 1.10, "l": [1.06, 1.66], "r": [0.52, 1.10]},
+	"walk/officer": {"len": 1.16, "l": [1.12, 1.75], "r": [0.54, 1.16]},
+	"stride/stern": {"len": 0.93, "l": [0.29, 0.78], "r": [0.74, 1.24]},
 	"act/run": {"len": 0.70, "l": [0.07, 0.37], "r": [0.42, 0.72]},
 	"sprint_forward": {"len": 0.5, "l": [0.10, 0.27], "r": [0.35, 0.52]},
 	"loco/sprint_forward": {"len": 0.5, "l": [0.10, 0.27], "r": [0.35, 0.52]},
+	"loco/run_forward": {"len": 0.5, "l": [0.17, 0.36], "r": [0.42, 0.61]},
 }
 ## The order they board in (places of CineLaat.SPOTS): the far side of the
 ## bay first, the man by the door last. And for each place what its man does:
@@ -379,6 +385,9 @@ static func _ahead(x: Transform3D) -> Vector2:
 
 ## A point of a path's curve (u from 0 to 1).
 static func _curve(p: Array, u: float) -> Vector2:
+	if p.size() == 7:
+		# (two such curves end to end: straight on, then round)
+		return _curve(p.slice(0, 4), u * 2.0) if u < 0.5 else _curve(p.slice(3, 7), u * 2.0 - 1.0)
 	var v := 1.0 - u
 	return (p[0] as Vector2) * (v * v * v) + (p[1] as Vector2) * (3.0 * v * v * u) + (p[2] as Vector2) * (3.0 * v * u * u) + (p[3] as Vector2) * (u * u * u)
 
@@ -467,6 +476,15 @@ static func _clip_at(leg: Dictionary, c: float) -> Transform3D:
 		if c > float(leg.reach[0]):
 			o.x = from.x + (o.x - from.x) * float(leg.reach[1])
 			o.z = from.z + (o.z - from.z) * float(leg.reach[1])
+	if leg.has("comes"):
+		# (`comes`: he is still coming in as the recording begins: so far
+		# short of it (metres, behind where it has him), at such a pace
+		# (m/s), and there after so long. A man does not stop and then
+		# reach: his last step in and the reach are one move.)
+		var short := float(leg.comes[0])
+		var u := clampf((c - float(leg.c0)) / float(leg.rate) / float(leg.comes[2]), 0.0, 1.0)
+		var a := clampf(2.0 - float(leg.comes[1]) * float(leg.comes[2]) / short, -0.9, 2.0)
+		o.z -= short * (1.0 - u) * (1.0 - u) * (1.0 + a * u)
 	o.y *= float(leg.get("arc", 1.0))
 	if leg.has("lift"):
 		o.y += float(leg.lift[2]) * TrooperRig.ease(c, float(leg.lift[0]), float(leg.lift[1]))
@@ -671,7 +689,7 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool) -> float:
 ## Where a stretch has its man at the scene's moment t (her space, his
 ## height on what he stands on), playing its clip. Feet are told which boots
 ## a treading clip has down (`down`).
-static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) -> Transform3D:
+static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary, m := {}) -> Transform3D:
 	rig.state = TrooperRig.IDLE
 	var clip := String(leg.clip)
 	var blend := float(leg.get("blend", 0.25))
@@ -680,6 +698,12 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			var rate := float(leg.rate)
 			var want := clampf(float(leg.c0) + (t - float(leg.t0)) * rate, float(leg.c0), float(leg.c1))
 			rig.drive_to(clip, want, rate, blend, 0.07)
+			# (`down`: a boot that stays where the stretch before put it for
+			# so long into this one, whatever the clips going over do)
+			if leg.has("down"):
+				for s in leg.down:
+					if t - float(leg.t0) < float(leg.down[s]):
+						down[s] = true
 			# (he is where the recording was at the moment of it he is showing)
 			return _clip_at(leg, clampf(rig.clip_time(), float(leg.c0), float(leg.c1)) if rig.playing() == clip else want)
 		"path":
@@ -687,9 +711,19 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			var gone := _gone(leg, t - float(leg.get("began", leg.t0)))
 			var per := float(leg.per)
 			var c := float(leg.c1) - (float(leg.len) - float(gone[0])) * per
+			if leg.has("per1"):
+				# (`per1`: his strides get shorter, or longer, along it: so
+				# much of the clip a metre at its end, `per` at its beginning.
+				# A man slowing out of a run keeps his feet going as fast and
+				# covers less ground with each stride.)
+				var along := float(gone[0]) / float(leg.len)
+				var by := float(leg.per1) - float(leg.per)
+				c = float(leg.c1) - float(leg.len) * (float(leg.per) * (1.0 - along) + by * 0.5 * (1.0 - along * along))
+				per = float(leg.per) + by * along
 			rig.drive_to(clip, c, float(gone[1]) * per, blend, 0.03)
-			if TREADS.has(clip):
-				var tr: Dictionary = TREADS[clip]
+			# (`treads`: this stretch's own word on when the clip's boots are down)
+			if leg.has("treads") or TREADS.has(clip):
+				var tr: Dictionary = leg.treads if leg.has("treads") else TREADS[clip]
 				var ph := fposmod(c, float(tr.len))
 				for s in ["l", "r"]:
 					down[s] = (ph >= float(tr[s][0]) and ph <= float(tr[s][1])) or (ph + float(tr.len) >= float(tr[s][0]) and ph + float(tr.len) <= float(tr[s][1]))
@@ -706,7 +740,18 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			var lift := rig.foot_lift()
 			# (`slope`: what he treads on is not level, a ramp: its height where he is)
 			var floor_y := float((leg.slope as Callable).call((where[0] as Vector2).x, (where[0] as Vector2).y)) if leg.has("slope") else float(leg.y)
-			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, floor_y - (minf(lift, 0.0) if leg.get("run", false) else minf(lift, WALK_SINKS)))
+			var sink := minf(lift, 0.0) if leg.get("run", false) else minf(lift, WALK_SINKS)
+			# (`calm`: what his clip is off the deck by does not jump, it
+			# changes no faster than this (m/s). One clip going over to
+			# another can have a boot under the deck for a frame, and he was
+			# heaved up by as much for that frame.)
+			if m.has("calm"):
+				var since := t - float(m.get("sink_t", -9.0))
+				if since >= 0.0 and since < 0.2:
+					sink = move_toward(float(m.sink), sink, float(m.calm) * since)
+				m["sink"] = sink
+				m["sink_t"] = t
+			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, floor_y - sink)
 	rig.drive_to(clip, t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0)), float(leg.get("rate", 1.0)), blend, 0.3)
 	var at: Transform3D = leg.at
 	return Transform3D(at.basis, at.origin - Vector3(0.0, rig.foot_lift(), 0.0))
@@ -734,7 +779,7 @@ static func move_at(t: float, m: Dictionary, dt: float) -> Dictionary:
 	m["leg"] = i
 	var leg: Dictionary = legs[i]
 	var down := {}
-	var pose := _pose(rig, leg, t, down)
+	var pose := _pose(rig, leg, t, down, m)
 	var y := pose.origin.y
 	if m.has("y_t0"):
 		# A man still coming down, or still going up, as one stretch hands
