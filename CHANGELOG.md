@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.115.1 (Dec 23): Smoother joins in the boarding moves
+Casper on the second film: "Theres a strange clip at the end of picking the weapons up into the idle", "a small clip between him walking with the rifle and then starting the animation to inspect it", "could wrap his fingers around the helmet a tad more".
+
+- **Rifle off the wall into standing with it:** his left forearm flipped half a turn over at the end and the rifle jumped 12 cm. Both gone.
+- **Walk into checking the rifle:** the rifle jumped 13 cm in one frame. It moves across over 0.3 seconds now, and back the same way.
+- **Checking the rifle:** his left forearm turns with his hand when he pulls the slide.
+- **Helmet:** his fingers curl round its sides.
+- For other code: `CineMoves.rifle()` hands the rifle over smoothly by itself (`TrooperRig.gun_lead`). `drive_to()` in the "hub" set stops a clip in its last frame, so the next one gets the blend it asks for, and places the rifle after the clip, not a frame behind.
+
 ## v0.115 (Dec 23): Siege guns: knock out the shield, plant the charges, hold off the counterattack
 Casper: "build mine first then reuse the setup for the rest". This is the third mission with several jobs: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
 

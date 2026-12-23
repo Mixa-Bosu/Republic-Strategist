@@ -71,10 +71,12 @@ const FIST := Vector3(0.007, -0.011, -0.019)
 ## His rifle in a clip that says where it lies ("rack_grab", "check_rifle",
 ## "check_walk"). In rack_grab it isn't his before its "grab": the one on the
 ## rack is shown till then (true: it's in his hand). From there on it goes
-## where his right hand is.
+## where his right hand is. From one of these clips to another, or to any other
+## of his, it goes over smoothly by itself (TrooperRig.gun_lead).
 static func rifle(rig: TrooperRig, clip: String, t := 0.0) -> bool:
 	t = _now(rig, clip, t)
 	var his := t >= float(note(clip, "grab", 0.0))
+	var came := rig.gun_away and his
 	rig.gun_away = not his
 	var line = note(clip, "gun")
 	if line == null or not his:
@@ -84,7 +86,7 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0) -> bool:
 	var at := _along(line, t)
 	var held := at_grip(rig, at)
 	held.origin += rig.fist("r") - (at.origin + at.basis * FIST) * rig.size()
-	rig.gun_put(held.interpolate_with(own, TrooperRig.ease(t, free, free + 0.3)))
+	rig.gun_lead(held.interpolate_with(own, TrooperRig.ease(t, free, free + 0.3)), came)
 	return his
 
 

@@ -438,7 +438,7 @@ func helmet_on() -> Array:
 			to = to.lerp(by, off).lerp(by.lerp(low, off), off)
 			along = along.lerp(Vector3(-me * 0.1, -0.2, 1.0), off)
 			palm = palm.lerp(Vector3(-me * 0.9, -0.3, 0.0), off)
-			hand(p, side, to, along, palm, Vector3(me * 0.8, -0.75, 0.12).lerp(elbow_of(pose_of(STAND, t), side), off), curls([0.1, 0.14, 0.14, 0.16, 0.2], EASY, off), w)
+			hand(p, side, to, along, palm, Vector3(me * 0.8, -0.75, 0.12).lerp(elbow_of(pose_of(STAND, t), side), off), curls(ROUND_IT, EASY, off), w)
 		out.append(p)
 		moves.append([at, q])
 	var xf := []
@@ -524,6 +524,7 @@ const GRIP_FINGERS := Vector3(0.0, -0.3, -0.954)          # (TrooperRig's own)
 const ON_GRIP := [0.9, 0.78, 0.92, 1.0, 1.0]
 const UNDER := Vector3(-0.012, 0.026, -0.25)              # his other palm from its grip: up to the barrel from under it
 const ON_FORE := [0.55, 0.8, 0.85, 0.9, 0.95]
+const ROUND_IT := [0.4, 0.38, 0.41, 0.46, 0.52]      # (a helmet between his hands)
 const REACHING := [0.1, 0.1, 0.12, 0.16, 0.2]
 
 
@@ -645,11 +646,33 @@ func rack_grab() -> Array:
 		var la := Vector3(0.0, -1.0, 0.25).normalized().slerp(Vector3(-0.3, 0.1, 0.95).normalized(), minf(1.6 * c, 1.0)).slerp((g.x - g.z * 0.35).normalized(), smoothstep(0.45, 1.0, c))
 		var lp := Vector3(-1.0, 0.0, 0.1).lerp(g.y, c)
 		hand(p, "L_", lt, la, lp, elbow_of(side, "L_").lerp(Vector3(0.8, -0.8, -0.1), smoothstep(0.1, 0.8, c)), curls(REACHING, ON_FORE, on([[0.68, 0.0], [0.78, 1.0]], t)), smoothstep(0.3, 0.42, t))
+		rolled(p, "L_", lerp_angle(roll_of(side, "L_"), roll_of(as_is, "L_"), c))
 		_arms_home(p, as_is, on([[0.95, 0.0], [1.3, 1.0]], t))
 		guns.append(x)
 		out.append(p)
 	notes["gun"] = guns
 	return out
+
+
+## How far his hand is turned against his forearm, round the forearm (radians).
+func roll_of(p: Dictionary, side: String) -> float:
+	var k := bone(side + "Hand")
+	var n: Vector3 = (b._sk.get_bone_rest(k) as Transform3D).origin.normalized()
+	var l: Quaternion = p[k]
+	return wrapf(2.0 * atan2(Vector3(l.x, l.y, l.z).dot(n), l.w), -PI, PI)
+
+
+## His forearm rolled until that is `to`; his hand stays as it is. Worked out
+## from the hand alone (hand()) it can jump half a turn from one frame to the
+## next, with his left under a rifle (Casper: "a strange clip at the end of
+## picking the weapons up").
+func rolled(p: Dictionary, side: String, to: float) -> void:
+	var i := bone(side + "Forearm")
+	var k := bone(side + "Hand")
+	var n: Vector3 = (b._sk.get_bone_rest(k) as Transform3D).origin.normalized()
+	var r := Quaternion(n, roll_of(p, side) - to)
+	p[i] = ((p[i] as Quaternion) * r).normalized()
+	p[k] = (r.inverse() * (p[k] as Quaternion)).normalized()
 
 
 ## His arms over to how a clip has them, `w` of the way, turned with his chest.
@@ -689,10 +712,7 @@ func walk_rifle() -> Array:
 	for j in int(round(b._clip(STROLL).length * FPS)) + 1:
 		var p := pose_of(STROLL, from + j / FPS)
 		steady(p, 0.5)
-		var x := carried(p, lies(ON_THE_MOVE))
-		grip(p, x, 1.0, ON_GRIP, CARRY_ELBOW)
-		fore_end(p, x, 1.0)
-		out.append(p)
+		out.append(_walks_with(p))
 	return out
 
 
@@ -732,6 +752,7 @@ func _check(clip: String, from: float) -> Array:
 		var along := (g.x - g.z * 0.35).normalized().slerp((g.x * 0.5 - g.z * 0.6 + g.y * 0.45).normalized(), there)
 		var palm := g.y.slerp((g.x * 0.75 - g.y * 0.6).normalized(), there)
 		hand(p, "L_", to, along, palm, Vector3(0.8, -0.8, -0.1), curls(ON_FORE, [0.6, 0.7, 0.75, 0.85, 0.9], there), 1.0)
+		rolled(p, "L_", roll_of(pose_of(ARMED, 0.0), "L_") + deg_to_rad(95.0) * there)      # (palm up to palm down, his forearm half of it)
 		if clip == ARMED:
 			_arms_home(p, pose_of(clip, t), 1.0 - on([[0.0, 0.0], [0.25, 1.0], [2.9, 1.0], [3.2, 0.0]], t))
 		guns.append(x)
@@ -1070,6 +1091,10 @@ func walk_to_run() -> Array:
 	var enter := in_step(STROLL, ps[0], ps[1])
 	var leave := in_step(SPRINT, ps[n - 1], ps[n]) + 1.0 / FPS
 	notes["leave"] = fposmod(leave, b._clip(SPRINT).length)
+	var sways := [pose_of(STROLL, enter)[-1], pose_of(SPRINT, leave)[-1]]
+	for i in 2:
+		sways[i] -= b._at(VB + "Pelvis")
+		sways[i].y = 0.0
 	var out := []
 	var root := []
 	for j in n + 1:
@@ -1097,14 +1122,18 @@ func walk_to_run() -> Array:
 		x.origin.y += 0.05 * on([[0.3, 0.0], [0.6, 1.0], [0.9, 1.0], [1.2, 0.0]], t)      # (clear of his knees as they come up)
 		grip(p, x, 1.0, ON_GRIP, CARRY_ELBOW)
 		fore_end(p, x, 1.0)
+		rolled(p, "L_", lerp_angle(roll_of(pose_of(ARMED, 0.0), "L_"), roll_of(run, "L_"), on([[0.35, 0.0], [1.0, 1.0]], t)))
 		_arms_home(p, run, on([[1.0, 0.0], [n / FPS, 1.0]], t))
-		mixed(p, _moved(_walks_with(walk), p), 0.6 * (1.0 - smoothstep(0.0, 0.25, t)))
+		mixed(p, _moved(_walks_with(walk), p), 1.0 - smoothstep(0.0, 0.3, t))
 		mixed(p, _moved(run, p), smoothstep(1.2, n / FPS, t))
 		var gone: Vector3 = p[-1] - (b._at(VB + "Pelvis") as Vector3)
 		gone.y = 0.0
-		p[-1] -= gone
+		# (His hips sway a little about his place in the walk and in the run:
+		# they start where the one has them and end where the other does.)
+		var sway: Vector3 = (sways[0] as Vector3).lerp(sways[1], smoothstep(0.0, n / FPS, t))
+		p[-1] -= gone - sway
 		out.append(p)
-		root.append(_own(gone) / m)
+		root.append(_own(gone - sway) / m)
 	notes["root"] = _root(root)
 	notes["speed"] = snappedf((root[n].z - root[n - 5].z) / (5.0 / FPS), 0.01)
 	return out
@@ -1115,6 +1144,7 @@ func _walks_with(p: Dictionary) -> Dictionary:
 	var x := carried(p, lies(ON_THE_MOVE))
 	grip(p, x, 1.0, ON_GRIP, CARRY_ELBOW)
 	fore_end(p, x, 1.0)
+	rolled(p, "L_", roll_of(pose_of(ARMED, 0.0), "L_"))
 	return p
 
 

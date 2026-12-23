@@ -617,6 +617,8 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 	var a := _player.get_animation(clip)
 	var loops := a.loop_mode != Animation.LOOP_NONE
 	at = fposmod(at, a.length) if loops else clampf(at, 0.0, a.length - 0.001)
+	if anim_set != "loco" and not _player.mixer_applied.is_connected(_gun_after):
+		_player.mixer_applied.connect(_gun_after)
 	if String(_player.current_animation) != clip:
 		_gesture_left = 0.0
 		_gesture = ""
@@ -624,6 +626,7 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 		_player.speed_scale = speed
 		_player.play(clip, blend)
 		_player.seek(at)
+		_stay_in(a)
 		return
 	var gap := at - _player.current_animation_position
 	if loops:
@@ -640,6 +643,23 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 		# jumped on each time he was `slack` behind.)
 		if anim_set != "loco":
 			_player.speed_scale = _drive_speed
+	_stay_in(a)
+
+
+## His rifle goes in his hands once a driven clip has moved them, not a frame
+## behind. (A battle clone's BodyLayer does that for him.)
+func _gun_after() -> void:
+	if _drive != "" and armed:
+		_place_gun()
+
+
+## A clip that doesn't go round is left in its last frame, not run out: then
+## it is nobody's any more, and what comes after goes over from it too fast.
+func _stay_in(a: Animation) -> void:
+	if anim_set == "loco" or a.loop_mode != Animation.LOOP_NONE:
+		return
+	var left := maxf(0.0, a.length - 0.001 - _player.current_animation_position)
+	_player.speed_scale = minf(_player.speed_scale, left / maxf(get_process_delta_time(), 0.0001))
 
 
 ## How tall he was made (metres): what a clip's measurements scale by.
@@ -999,6 +1019,8 @@ func _process(delta: float) -> void:
 		_setup_player()
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 5.0)
+	_lead_left = maxf(0.0, _lead_left - delta / HAND_OVER)
+	_back_left = maxf(0.0, _back_left - delta / HAND_OVER)
 	var run := _blend("run", 1.0 if state == RUN else 0.0, 8.0, delta)
 	var walk := _blend("walk", 1.0 if state == WALK else 0.0, 8.0, delta)
 	var aim := _blend("aim", 1.0 if state == AIM else 0.0, 9.0, delta)
@@ -1923,7 +1945,19 @@ func _trigger_finger() -> void:
 		_sk.set_bone_pose_rotation(i, (pb.inverse() * (Basis(q) * g.basis.orthonormalized())).get_rotation_quaternion())
 
 
+## His rifle, as his hands have it; or on its way there, when a scene has just
+## let go of it (gun_lead).
 func _place_gun() -> void:
+	_hold_gun()
+	if _gun == null or _led_at < 0:
+		return
+	if Engine.get_process_frames() == _led_at:
+		_gun.transform = _gun_led
+	elif _back_left > 0.0:
+		_gun.transform = _apart_by(_gun.transform, _back_off, _back_left)
+
+
+func _hold_gun() -> void:
 	if _gun == null:
 		return
 	var g := _gun_side
@@ -2047,7 +2081,7 @@ func _strap(by: Array) -> void:
 ## Where his rifle would be in his hands, as he's posed now (his own space),
 ## and where its grip is in the rifle's.
 func gun_held() -> Transform3D:
-	_place_gun()
+	_hold_gun()
 	return _gun.transform if _gun != null else Transform3D.IDENTITY
 
 
@@ -2064,6 +2098,49 @@ func size() -> float:
 func gun_put(at: Transform3D) -> void:
 	if _gun != null:
 		_gun.transform = at
+
+
+## A scene has his rifle for a while: `at` (his own space), every frame after
+## he is posed. It goes over to that from how he had it, and back into his own
+## hold once the scene stops calling, over HAND_OVER seconds, so that neither
+## end shows as a jump. (Casper: "Theres a strange clip at the end of picking
+## the weapons up into the idle holding weapons animations".) `at_once`: it
+## came from somewhere else (off a rack), there is nothing to go over from.
+func gun_lead(at: Transform3D, at_once := false) -> void:
+	if _gun == null:
+		return
+	var n := Engine.get_process_frames()
+	if at_once:
+		_lead_left = 0.0
+	elif _led_at < n - 1:
+		_lead_off = _apart(_gun.transform, at)
+		_lead_left = 1.0
+	_led_at = n
+	_gun_led = _apart_by(at, _lead_off, _lead_left) if _lead_left > 0.0 else at
+	_hold_gun()
+	_back_off = _apart(_gun_led, _gun.transform)
+	_back_left = 1.0
+	_gun.transform = _gun_led
+
+
+const HAND_OVER := 0.3
+var _led_at := -1                                  # the frame a scene last had his rifle in
+var _gun_led := Transform3D.IDENTITY               # where it had it
+var _lead_off := Transform3D.IDENTITY              # how far off his own hold was as the scene took it ...
+var _lead_left := 0.0                              # ... and how much of that is left, 1 to 0
+var _back_off := Transform3D.IDENTITY              # the same on the way back
+var _back_left := 0.0
+
+
+## How `a` differs from `b`: how it is turned, and where its grip is.
+func _apart(a: Transform3D, b: Transform3D) -> Transform3D:
+	return Transform3D(a.basis.orthonormalized() * b.basis.orthonormalized().inverse(), a * _grip_at - b * _grip_at)
+
+
+func _apart_by(b: Transform3D, off: Transform3D, left_over: float) -> Transform3D:
+	var w := TrooperRig.ease(left_over)
+	var turned := Basis(Quaternion.IDENTITY.slerp(off.basis.get_rotation_quaternion(), w)) * b.basis
+	return Transform3D(turned, b * _grip_at + off.origin * w - turned * _grip_at)
 
 
 ## The middle of a closed hand, in his own space.
