@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.131.1 (Dec 23): Soi directs calmly
+Casper on the gunship loading clip: "Soi just does too much pointing there, slow it down you dont need him to be so vicious with it, and his body leans into it too much, I want him to look natural and less like his hand is guiding his body, but I dont want his legs to stand up stiff as well, find a balance."
+
+- **Two gestures where there were five,** and unhurried: he points at the door and holds it, brings his hand back before his chest, puts it out again open, and lets it down for a breath. The loop is 5.4 seconds (it was 3.8).
+- **His arm stays easy:** elbow by his side, the arm never thrown out straight, a soft pointing hand and a relaxed open one.
+- **His body does one slow thing of its own:** his weight settles onto the leg nearer the door a little before his hand goes up and goes back as it comes down (4 cm, the hip over that leg a little higher, his knees giving with it). His chest is 6 degrees round to the door for as long (it was 17, with every jab), and he hardly leans. No heel coming off the deck.
+- **In the scenes:** the close shot opens a moment before he points, and he never leaves off with his hand just started for somewhere. The move is played a little slower to fit the party (never faster than 1.08).
+- **The same move at the attack shuttle's ramp.**
+- For other code: `direct_on` in `tools/bake_moves.gd` (`GO_LOOP`, `GO_REST`, `GO_BACK`); `CineHangar.directs(here, t_go, t_seen)` fits it (`DIRECT_FIRST`, `DIRECT_NOT`, `DIRECT_RATES`); a "stand" stretch takes a `rate` now.
+
 ## v0.131 (Dec 23): Your ship sounds like a ship, and the YouTube rain and wind are out
 Casper went through the second round of sounds; everything here is his pick.
 

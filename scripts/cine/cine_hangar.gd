@@ -234,18 +234,28 @@ const BOSS_AT := Vector2(2.45, 2.85)
 const BOSS_YAW := 128.0
 ## "Go, go, go!" (Casper, Dec 23: "standing there and pointing at the LAAT,
 ## bringing his arm back and stretching his hand out to give direction
-## again"). The third go at it. An arm posed by hand on a man standing still:
+## again"). The fourth go at it. An arm posed by hand on a man standing still:
 ## "Sois lower half does not move in the slightest ... his elbow bends but
 ## his arm doesnt". A recording of a man waving traffic through: "keeps his
 ## fingers and hand in the same position while his body moves the entire time
 ## ... swinging his whole arm around rather than just directing, he does a
-## little kick with his legs as well". So now it is a move made for him
-## (tools/bake_moves.gd, direct_on): his boots stay put, his elbow stays up
-## at her door, and his forearm and hand send them in, the fingers with it.
-## It goes round for as long as they come; he leaves off this far into it,
-## his finger still out at her door.
+## little kick with his legs as well". A move made for him, five jabs in
+## under four seconds: "does too much pointing there, slow it down you dont
+## need him to be so vicious with it, and his body leans into it too much, I
+## want him to look natural and less like his hand is guiding his body, but I
+## dont want his legs to stand up stiff as well, find a balance". So the move
+## (tools/bake_moves.gd, direct_on) is two unhurried ones now: he points at
+## her door and holds it, brings his hand back, puts it out again open, and
+## lets it down for a breath, his weight on the leg nearer the door for as
+## long. It goes round for as long as they come.
 const DIRECT := "board/direct_on"
-const DIRECT_LEAVES := 2.7
+## We first see him a moment before his hand goes up, and he does not leave
+## off with his hand just started for somewhere (these stretches of the move):
+## the move is played a little slower or faster to fit.
+const DIRECT_LOOP := 5.4
+const DIRECT_FIRST := 0.05
+const DIRECT_NOT := [[0.12, 1.0], [2.2, 3.15]]
+const DIRECT_RATES := [0.84, 1.08]
 ## How far round his head goes to the man he is waving in (of the way to him).
 const BOSS_LOOKS := 0.55
 ## How much his rifle arm is the low carry, and not the move's own arm (0-1).
@@ -697,7 +707,7 @@ static func _pose(rig: TrooperRig, leg: Dictionary, t: float, down: Dictionary) 
 			# (`slope`: what he treads on is not level, a ramp: its height where he is)
 			var floor_y := float((leg.slope as Callable).call((where[0] as Vector2).x, (where[0] as Vector2).y)) if leg.has("slope") else float(leg.y)
 			return _at((where[0] as Vector2).x, (where[0] as Vector2).y, head, floor_y - (minf(lift, 0.0) if leg.get("run", false) else minf(lift, WALK_SINKS)))
-	rig.drive_to(clip, t + float(leg.get("phase", 0.0)), 1.0, blend, 0.3)
+	rig.drive_to(clip, t * float(leg.get("rate", 1.0)) + float(leg.get("phase", 0.0)), float(leg.get("rate", 1.0)), blend, 0.3)
 	var at: Transform3D = leg.at
 	return Transform3D(at.basis, at.origin - Vector3(0.0, rig.foot_lift(), 0.0))
 
@@ -812,8 +822,21 @@ static func _watched(b: Boarding, t: float) -> Vector2:
 
 
 ## A leader's stretch by a door: he sends them in until `t_go`.
-static func directs(here: Transform3D, t_go: float) -> Dictionary:
-	return {"kind": "stand", "clip": DIRECT, "t0": -1.0, "at": here, "phase": DIRECT_LEAVES - t_go, "blend": 0.3}
+## `t_seen`: when the camera first has him.
+static func directs(here: Transform3D, t_go: float, t_seen := 0.0) -> Dictionary:
+	var rate := 1.0
+	# (slower before faster)
+	var tries := []
+	for k in int((1.0 - float(DIRECT_RATES[0])) / 0.005) + 1:
+		tries.append(1.0 - 0.005 * k)
+	for k in int((float(DIRECT_RATES[1]) - 1.0) / 0.005):
+		tries.append(1.005 + 0.005 * k)
+	for r in tries:
+		var left := fposmod(DIRECT_FIRST + (t_go - t_seen) * float(r), DIRECT_LOOP)
+		if not DIRECT_NOT.any(func(no): return left > float(no[0]) and left < float(no[1])):
+			rate = float(r)
+			break
+	return {"kind": "stand", "clip": DIRECT, "t0": -1.0, "at": here, "rate": rate, "phase": DIRECT_FIRST - t_seen * rate, "blend": 0.3}
 
 
 ## Their leader on the deck by her door, whoever he is.

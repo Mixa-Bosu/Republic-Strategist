@@ -400,7 +400,7 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	var t := 0.0
 	var t_go := last_foot + BOSS_GO
 	if waves:
-		legs.append(CineHangar.directs(here, t_go))
+		legs.append(CineHangar.directs(here, t_go, float(cut.ramp)))
 	else:
 		legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t_go = float(cut.ramp) + 1.0
