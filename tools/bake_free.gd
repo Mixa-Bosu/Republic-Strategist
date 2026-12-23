@@ -155,6 +155,7 @@ const LIBS := {
 		"about_right": ["cmu/36_02", {"from": 14.6, "to": 17.25, "root": true}],
 		"turn_left": ["cmu/69_17", {"from": 2.4, "to": 3.85, "root": true}],
 		"turn_right": ["cmu/69_18", {"from": 3.95, "to": 5.45, "root": true}],
+		"direct_on": ["own/direct_on", {"loop": true}],
 	},
 	# Boarding the attack shuttle, the ride in her and out of her again.
 	"shuttle": {

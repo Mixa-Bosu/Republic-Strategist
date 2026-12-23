@@ -65,7 +65,7 @@ const JOG_V := 1.7             ## the pace he comes off his jog at
 const BAY_FROM := 3            ## the first place they fill (1 and 2 are left for the camera)
 const BOSS_PLACE := 12
 ## Their leader, by the foot of the ramp on its starboard side, facing the
-## men as they come (CineHangar's "go, go, go!": the same two recordings).
+## men as they come (CineHangar's "go, go, go!": the same move).
 const BOSS_AT := Vector2(1.55, -12.75)
 const BOSS_YAW := -84.0
 const BOSS_GO := 0.3           ## he goes himself this long after the last man's boots are on the ramp
@@ -400,25 +400,7 @@ static func _boss(sc: Scene, m: Dictionary, cut: Dictionary, last_foot: float, w
 	var t := 0.0
 	var t_go := last_foot + BOSS_GO
 	if waves:
-		var has := t_go - CineHangar.WAVE_T0
-		var more := CineSteps.length(CineHangar.WAVE_MORE)
-		var parts := [[CineHangar.WAVE, 0.0, CineHangar.WAVE_A], [CineHangar.WAVE_MORE, 0.0, more]]
-		var all := CineHangar.WAVE_A + more
-		while all / has < float(CineHangar.WAVE_RATES[0]):
-			var again: Array = [CineHangar.WAVE, CineHangar.WAVE_AGAIN, CineHangar.WAVE_A] if parts.size() % 2 == 0 else [CineHangar.WAVE_MORE, 0.0, more]
-			parts.append(again)
-			all += float(again[2]) - float(again[1])
-		var rate := clampf(all / has, float(CineHangar.WAVE_RATES[0]), float(CineHangar.WAVE_RATES[1]))
-		t = CineHangar.WAVE_T0
-		for p in parts:
-			var clip := String(p[0])
-			var leg := CineHangar._clip_leg(clip, t, rate, float(p[1]), float(p[2]), here, 0.45)
-			leg["reach"] = [float(p[1]), CineHangar.WAVE_GROUND]
-			leg["base"] = here * CineHangar._clip_at({"clip": clip, "base": Transform3D.IDENTITY, "reach": leg.reach}, float(p[1])).affine_inverse()
-			legs.append(leg)
-			here = CineHangar._clip_at(leg, float(p[2]))
-			t = float(leg.t1)
-		t_go = t
+		legs.append(CineHangar.directs(here, t_go))
 	else:
 		legs.append({"kind": "stand", "clip": "unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t_go = float(cut.ramp) + 1.0
@@ -562,7 +544,7 @@ static func _boss_frame(sc: Scene, dt: float) -> void:
 	var X := sc.ship.global_transform
 	if t < float(cut.pilot):
 		# ---- his helmet under his right arm, against his hip (the
-		# recording waves with both arms: this one has something to hold)
+		# move is his left arm's: this one has something to hold)
 		var k := rig.size()
 		var hip: Vector3 = rig.bone_pos("pelvis")
 		var rim := hip + B * HAT_HIP * k

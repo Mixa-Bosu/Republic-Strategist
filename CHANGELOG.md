@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119.2 (Dec 23): Soi directs with his hand, and the step up is quicker
+Casper on the gunship loading clip: "The clones boarding look fine", "Soi keeps his fingers and hand in the same position while his body moves the entire time, not quite sure why hes swinging his whole arm around rather than just directing, he does a little kick with his legs as well", and "The step up that the troopers do is a bit slow and it causes a little bit of traffic there".
+
+- **The leader's "go, go, go!"** is a move made for him now, not a recording of a man waving traffic. His boots stay where they are. His elbow stays up towards the door, and his forearm and hand send them in: back by his shoulder and out at the door three times, no two alike (a flat hand, a short one, a pointed finger that he holds and jabs twice), then an open hand out to the next man and in again.
+- **His fingers move with it:** easy by his shoulder, straight as the hand goes out, one finger for the point, open to the man coming, curling as the hand comes home.
+- **His body goes with it without leaving the spot:** his weight goes over his left boot and into his knees as the hand goes out, hips and chest turn towards the door, the other heel comes a little off the deck, and it all comes back as he reaches for the next man.
+- **The same move in the attack shuttle's boarding scene,** where he has his helmet under the other arm.
+- **The step up onto the gunship** is played faster (0.7 seconds instead of 0.9), and the man behind a leaper follows sooner. The two who step up are 0.84 m apart at the door, not 0.67 m. Six men are aboard 0.8 seconds sooner.
+- For other code: `direct_on` in `tools/bake_moves.gd` (a loop of 3.8 s in the `board` library; its notes `out` and `hold` say when his hand is out); `CineHangar.directs(here, t_go)` is a leader's stretch by a door, `DIRECT_LEAVES` the moment of the move he leaves off at. The two traffic recordings (`board/wave_on`, `wave_more`) are still in the library, unused.
 ## v0.119.1 (Dec 23): Dialogues stay on the screen
 Casper: "with other dialogues, it goes off the screen, can we fix that, maybe look at making the textboxes a tad smaller".
 

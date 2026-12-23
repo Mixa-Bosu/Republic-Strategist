@@ -121,9 +121,9 @@ const WAYS_IN := {
 		"lift": [0.40, 0.87], "arc": 0.8, "reach": [0.42, 0.74], "over": 0.95, "on": "l", "v_in": 3.0, "v_out": 1.5, "slow": 0.35},
 	"leap_2": {"clip": "board/leap_2", "run": "port", "rate": 1.15, "from": 0.0, "boot": "l", "down": 0.27, "off": 1.145, "out": 0.55,
 		"lift": [0.45, 0.95], "arc": 0.8, "reach": [0.47, 0.74], "over": 1.02, "on": "r", "v_in": 3.0, "v_out": 1.4, "slow": 0.35},
-	"step_up": {"clip": "board/step_up", "run": "trail", "rate": 1.5, "from": 0.45, "boot": "r", "down": 0.60, "off": 0.77, "out": 0.47,
+	"step_up": {"clip": "board/step_up", "run": "trail", "rate": 1.9, "from": 0.45, "boot": "r", "down": 0.60, "off": 0.77, "out": 0.47,
 		"lift": [1.45, 1.95], "arc": 1.0, "over": 1.78, "on": "l", "v_in": 0.8, "v_out": 0.6, "slow": 0.55},
-	"step_up_2": {"clip": "board/step_up_2", "run": "trail", "rate": 1.5, "from": 0.45, "boot": "l", "down": 0.60, "off": 0.735, "out": 0.455,
+	"step_up_2": {"clip": "board/step_up_2", "run": "trail", "rate": 1.9, "from": 0.45, "boot": "l", "down": 0.60, "off": 0.735, "out": 0.455,
 		"lift": [1.5, 2.05], "arc": 1.0, "over": 1.88, "on": "r", "v_in": 0.8, "v_out": 0.6, "slow": 0.55},
 }
 ## Once he is in he turns to face the way he rides (Casper: "The soldiers
@@ -180,7 +180,7 @@ const PLANS := {
 ## Seconds between one man's going up into her and the next's (no two gaps
 ## alike: each is this much more or less), and the first man's.
 const EVERY := 0.74
-const AFTER_OTHER := 0.4
+const AFTER_OTHER := 0.2
 const GAPS := [0.0, -0.06, 0.09, -0.08, 0.05, 0.0, -0.05, 0.07]
 const FIRST := 2.7
 ## How far off across the deck they start (metres from her door).
@@ -234,29 +234,21 @@ const BOSS_AT := Vector2(2.45, 2.85)
 const BOSS_YAW := 128.0
 ## "Go, go, go!" (Casper, Dec 23: "standing there and pointing at the LAAT,
 ## bringing his arm back and stretching his hand out to give direction
-## again"; and of the arm posed by hand that did it first: "Sois lower half
-## does not move in the slightest ... his elbow bends but his arm doesnt").
-## So it is a recording of a man waving traffic through, changed over to his
-## left arm: the arm goes out at her door from the shoulder, comes back over
-## his head and goes out again, his body turns into each one, and he steps
-## out and back as he does it. Two stretches of it, one after the other (and
-## the first again, for a long party): how much of the first is played, where
-## it is taken up again, when he begins (he is at it as the scene opens), and
-## how much slower or faster than the recording he may be made, to be done
-## as the last man is in.
-const WAVE := "board/wave_on"
-const WAVE_MORE := "board/wave_more"
-const WAVE_A := 3.25
-const WAVE_AGAIN := 0.35
-const WAVE_T0 := -0.25
-const WAVE_RATES := [0.9, 1.2]
-## The man in the recording had a whole road to back away down. Ours has her
-## hull a pace behind him: he covers this much of the ground (his steps are
-## that much shorter).
-const WAVE_GROUND := 0.45
+## again"). The third go at it. An arm posed by hand on a man standing still:
+## "Sois lower half does not move in the slightest ... his elbow bends but
+## his arm doesnt". A recording of a man waving traffic through: "keeps his
+## fingers and hand in the same position while his body moves the entire time
+## ... swinging his whole arm around rather than just directing, he does a
+## little kick with his legs as well". So now it is a move made for him
+## (tools/bake_moves.gd, direct_on): his boots stay put, his elbow stays up
+## at her door, and his forearm and hand send them in, the fingers with it.
+## It goes round for as long as they come; he leaves off this far into it,
+## his finger still out at her door.
+const DIRECT := "board/direct_on"
+const DIRECT_LEAVES := 2.7
 ## How far round his head goes to the man he is waving in (of the way to him).
 const BOSS_LOOKS := 0.55
-## How much his rifle arm is the low carry, and not the recording's arm (0-1).
+## How much his rifle arm is the low carry, and not the move's own arm (0-1).
 const BOSS_CARRY := 0.86
 ## He goes himself as the last of them turns into his place: round to the
 ## front of her door (he passes in front of the man sat in it), from a stand
@@ -645,22 +637,8 @@ static func _boss_plan(m: Dictionary, last: float, waves: bool) -> float:
 	m["feet_from"] = -1.0
 	if waves:
 		# How long he has: his run to her door takes about a second and a half.
-		var has := last + CUT_AFTER - 1.5 - WAVE_T0
-		var parts := [[WAVE, 0.0, WAVE_A], [WAVE_MORE, 0.0, CineSteps.length(WAVE_MORE)]]
-		var all := WAVE_A + CineSteps.length(WAVE_MORE)
-		if all / has < float(WAVE_RATES[0]):
-			parts.append([WAVE, WAVE_AGAIN, WAVE_A])
-			all += WAVE_A - WAVE_AGAIN
-		var rate := clampf(all / has, float(WAVE_RATES[0]), float(WAVE_RATES[1]))
-		t = WAVE_T0
-		for p in parts:
-			var clip := String(p[0])
-			var leg := _clip_leg(clip, t, rate, float(p[1]), float(p[2]), here, 0.45)
-			leg["reach"] = [float(p[1]), WAVE_GROUND]
-			leg["base"] = here * _clip_at({"clip": clip, "base": Transform3D.IDENTITY, "reach": leg.reach}, float(p[1])).affine_inverse()
-			legs.append(leg)
-			here = _clip_at(leg, float(p[2]))
-			t = float(leg.t1)
+		t = maxf(last + CUT_AFTER - 1.5, 1.0)
+		legs.append(directs(here, t))
 	else:
 		legs.append({"kind": "stand", "clip": "hub/unarmed_idle", "t0": 0.0, "at": here, "phase": 1.3, "blend": 0.3})
 		t = 1.0
@@ -833,6 +811,11 @@ static func _watched(b: Boarding, t: float) -> Vector2:
 	return to / maxf(w, 0.001)
 
 
+## A leader's stretch by a door: he sends them in until `t_go`.
+static func directs(here: Transform3D, t_go: float) -> Dictionary:
+	return {"kind": "stand", "clip": DIRECT, "t0": -1.0, "at": here, "phase": DIRECT_LEAVES - t_go, "blend": 0.3}
+
+
 ## Their leader on the deck by her door, whoever he is.
 static func _boss(b: Boarding, dt: float) -> void:
 	var t := b.t
@@ -842,9 +825,8 @@ static func _boss(b: Boarding, dt: float) -> void:
 	# His rifle hangs in his right hand, as it does when he stands.
 	rig.one_hand = DropOff.LOW_WAY
 	rig.one_hand_w = 1.0
-	# (The man recorded waved with both arms. Ours has a rifle in his right:
-	# that arm stays down at his side with it, going with his shoulder as
-	# his body turns, and keeps only a little of the recording's swing.)
+	# (That arm stays down at his side with it, going with his shoulder as
+	# his body turns.)
 	var carry := BOSS_CARRY
 	if String(leg.kind) == "path":
 		var reach := rig.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
@@ -856,8 +838,8 @@ static func _boss(b: Boarding, dt: float) -> void:
 		rig.reach_hand("r", rig.bone_pos("r_upper") + B * DropOff.LOW_HAND * (rig.height() / 1.8), B * Vector3(0.04, -0.8, 0.6), B * Vector3(-0.3, -0.4, -0.85), 1.0, carry)
 		rig.regrip()
 	if String(leg.kind) != "path" and not b.runners.is_empty():
-		# His eyes: on the man coming (to his left is +). The recording's own
-		# head is a man watching traffic go by; this is on top of it.
+		# His eyes: on the man coming (to his left is +), on top of the
+		# move's own glances at her door.
 		var seen := _watched(b, t) - (m.at as Vector2)
 		var on := TrooperRig.ease(t, 0.0, 0.5) * (1.0 - TrooperRig.ease(t, float(m.t_go) - 0.5, float(m.t_go)))
 		var look := rad_to_deg(angle_difference(rig.rotation.y, atan2(seen.x, seen.y)))
