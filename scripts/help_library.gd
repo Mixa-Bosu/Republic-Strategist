@@ -27,8 +27,8 @@ const TOPICS := [
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu\nAmber tag: needs you",
-		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime)\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: crew records (Uro)\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
-		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nUrgent calls: can be answered here",
+		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime)\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
+		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",
 	]],
 	["The holotable", "Camera and ships", [
 		"[b]Camera[/b]\nWASD or middle-drag: move\nRight-drag or Q/E: turn\nWheel: zoom\nGalaxy: zoom out. Focus: home world",

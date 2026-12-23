@@ -7,6 +7,7 @@ extends Control
 
 signal go(room: String, who: String)
 signal answer(id: String)
+signal records
 
 const SIZE := Vector2(886, 560)
 ## Where each room sits on the plan (inside the pane).
@@ -26,6 +27,7 @@ const LIFT := Rect2(766, 78, 44, 452)
 
 var _pane: PanelContainer
 var _plan: Control
+var _records: Button
 var _sig := ""
 
 
@@ -67,6 +69,16 @@ func _ready() -> void:
 	foot.add_child(row)
 	row.add_child(UITheme.key_cap("Tab", Color("d8f3ff"), 14))
 	row.add_child(UITheme.label("Put it away", 16))
+	# Under the other corner: the crew records, from wherever you are.
+	_records = UITheme.icon_button("person", "Crew records", func(): records.emit(), 20)
+	_records.name = "Records"
+	_records.set_anchors_preset(Control.PRESET_CENTER)
+	_records.offset_left = -SIZE.x * 0.5
+	_records.offset_right = _records.offset_left
+	_records.offset_top = SIZE.y * 0.5 + 4.0
+	_records.offset_bottom = _records.offset_top + 42.0
+	_records.set_meta("help", "Everyone's story, and a tip for what's next")
+	add_child(_records)
 
 
 ## rooms: id -> {sub, open: bool, here: bool, count: how many alerts}.

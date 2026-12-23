@@ -1,0 +1,356 @@
+class_name CrewFile
+extends RefCounted
+## What the crew records show (Casper, Dec 23: "it shows the story progress
+## for everyone who has a story and a tip if they need"). Everything somebody
+## has to tell, teach or ask of you, from wherever it lives (Talks.PLOT,
+## Handbooks, Beside, SideStories, ChipStory, Memories, Kamino), as one list
+## of entries, and the main story the same way:
+##   kind    "Chapter 2", "Mission", "Handbook"...
+##   title   what it's called ("???" while it's locked)
+##   state   done
+##           now     waiting for you: a new chapter, a call for help (amber)
+##           open    there whenever you like: his handbook, a man you haven't met
+##           wait    next, but something has to happen first
+##           locked  after that
+##   tip     what gets it going (now, open and wait)
+##   act     what the button does ("" = no button): CrewRecords.act_requested
+## A new kind of story: a block in list(), and he shows up by himself.
+
+const ORDER := ["minks", "uro", "rook", "hunker", "tessek", "pike", "vale", "chime", "sully", "torque", "looker", "starrs"]
+
+## The main story, chapter by chapter: its picture and the steps it covers
+## (Prologue's, then ChipStory's).
+const MAIN := [
+	{"title": "Aboard the Bastion", "pic": "bastion_corridor.jpg", "steps": ["rescue", "setup", "sabotage"]},
+	{"title": "First mission: Anaxes", "pic": "anaxes_outpost.jpg", "steps": ["outpost", "foothold", "runner"]},
+	{"title": "Retake the orbit", "pic": "anaxes_orbit.jpg", "steps": ["skies", "space", "board", "noticed"]},
+	{"title": "Hold Anaxes", "pic": "anaxes_canyon.jpg", "steps": ["dig_in", "defend", "free"]},
+	{"title": "The full scan", "pic": "mixoo_medbay.jpg", "steps": ["scan", "scanning", "scan_result", "patrols_ask", "patrols"]},
+	{"title": "The logo", "pic": "mixoo_command.jpg", "steps": ["hunt", "lead_scene"]},
+	{"title": "A lead", "pic": "separatist_lab.jpg", "steps": ["lead"]},
+]
+
+## What a chapter's "after" waits for (SoFar), in words.
+const AFTER := {"lost": "the Bastion", "outpost": "the outpost on Anaxes", "shuttle": "the supply shuttle", "space": "the first space battle",
+	"free": "the defence of Anaxes", "venator": "the first Venator", "array": "the long-range array"}
+
+
+# ================================================================ who
+
+## Everybody with a story.
+static func people() -> Array:
+	return ORDER.filter(func(id): return not list(id).is_empty())
+
+
+## {done, all} over everything he has.
+static func count(id: String) -> Dictionary:
+	return _count(list(id))
+
+
+static func _count(entries: Array) -> Dictionary:
+	return {"done": entries.filter(func(e): return e.state == "done").size(), "all": entries.size()}
+
+
+## Where he stands, in a word or two for his card: [words, state], state being
+## "now", "new" (you haven't met), "wait", "done" or "dead".
+static func status(id: String) -> Array:
+	if Game.cast_dead(id):
+		return ["Killed in action", "dead"]
+	if not Cast.known(id):
+		return ["Not met", "new"]
+	if Game.has_new_talk(id):
+		return ["New topic", "now"]
+	var entries := list(id)
+	for e in entries:
+		if e.state == "now":
+			return [{"Handbook": "Handbook to hand in", "Mission": "Mission open"}.get(e.kind, "Ready"), "now"]
+	if entries.all(func(e): return e.state == "done"):
+		return ["Complete", "done"]
+	for e in entries:
+		if e.state == "open":
+			return ["Has a handbook", "wait"]
+		if e.state == "wait":
+			return [String(e.get("short", "Waiting")), "wait"]
+	return ["Waiting", "wait"]
+
+
+## The whole crew and the main story together, 0 to 1.
+static func total() -> float:
+	var done: int = main_step()
+	var all := MAIN.size()
+	for id in people():
+		var c := count(id)
+		done += int(c.done)
+		all += int(c.all)
+	return float(done) / maxf(1.0, all)
+
+
+# ================================================================ the main story
+
+## Which chapter of MAIN you're in.
+static func main_step() -> int:
+	var at := Prologue.step() if Prologue.active() else ChipStory.step()
+	for i in MAIN.size():
+		if at in MAIN[i].steps:
+			return i
+	return 4 if Game.phase == "campaign" else 0
+
+
+## The main story's chapters as entries; the one you're in has the hub's own
+## checklist under it ("goals": Prologue.objectives' rows).
+static func main_list() -> Array:
+	var out := []
+	var at := main_step()
+	for i in MAIN.size():
+		var e := {"kind": "Chapter %d" % (i + 1), "title": MAIN[i].title, "state": "done" if i < at else ("now" if i == at else "locked"), "tip": "", "act": ""}
+		if i > at:
+			e.title = "???"
+		elif i == at:
+			e.goals = Prologue.objectives() if Prologue.active() else ChipStory.objectives()
+			if e.goals.is_empty():
+				e.tip = "Next scene: starts by itself"
+		out.append(e)
+	return out
+
+
+# ================================================================ one man's
+
+static func list(id: String) -> Array:
+	var out := _all(id)
+	if not Cast.known(id):       # (a stranger: how much there is, not what)
+		for e in out:
+			if e.state != "done":
+				e.merge({"title": "???", "state": "locked", "tip": "", "act": ""}, true)
+	return out
+
+
+static func _all(id: String) -> Array:
+	var out := _chapters(id)
+	match id:
+		"pike":
+			out += _cider()
+		"hunker":
+			out.append(_ember())
+		"chime":
+			if Kamino.used():
+				out.append(_array())
+		"uro":
+			out += _uro()
+	out += _missions(id)
+	out += _book(id)
+	return out
+
+
+## The one thing to say about him that isn't in his list: you haven't met,
+## or he has something new to talk about. {} = nothing.
+static func headline(id: String) -> Dictionary:
+	if Game.cast_dead(id):
+		return {}
+	if not Cast.known(id):
+		return {"kind": "First talk", "title": "Say hello", "state": "open", "tip": "Not met yet", "act": "talk_" + id}
+	if Game.has_new_talk(id) and list(id).all(func(e): return e.state != "now"):
+		return {"kind": "Talk", "title": "New topic", "state": "now", "tip": "Ready to talk", "act": "talk_" + id}
+	return {}
+
+
+static func _entry(kind: String, title: String, state: String, tip := "", act := "", short := "") -> Dictionary:
+	var opened := state in ["now", "open"]
+	var e := {"kind": kind, "title": title if opened or state == "done" else "???", "state": state, "tip": tip if state != "done" else "", "act": act if opened else ""}
+	if short != "":
+		e.short = short
+	return e
+
+
+## His own story (Talks.PLOT), chapter by chapter.
+static func _chapters(id: String) -> Array:
+	var out := []
+	var ready: Dictionary = Game.next_plot(id)
+	var next := true
+	var n := 0
+	for c in Talks.PLOT.get(id, []):
+		n += 1
+		var kind := "Chapter %d" % n
+		if Game.story.get("done", {}).has(c.id):
+			out.append(_entry(kind, c.title, "done"))
+		elif String(ready.get("id", "")) == String(c.id):
+			out.append(_entry(kind, c.title, "now", "Ready to talk", "talk_" + id))
+			next = false
+		elif next:
+			var why := _chapter_waits(id, c)
+			out.append(_entry(kind, c.title, "wait", why[0], "", why[1]))
+			next = false
+		else:
+			out.append(_entry(kind, c.title, "locked"))
+	return out
+
+
+## Why a chapter isn't open yet: [the tip, the short of it].
+static func _chapter_waits(id: String, c: Dictionary) -> Array:
+	var after := String(c.get("after", ""))
+	if not SoFar.has(after):
+		return ["Opens after: %s" % AFTER.get(after, "the main story"), "After %s" % AFTER.get(after, "the main story")]
+	var need := int(c.rel)
+	if Game.rel(id) < need:
+		var left := questions(id)
+		return ["Friendship needed: %d. Now: %d\n%s" % [need, Game.rel(id),
+			"New questions to ask: %d (+1 each)" % left if left > 0 else "Kind answers: friendship goes up"], "Needs friendship"]
+	var turns := maxi(1, int(c.turn) - Game.turn)
+	return ["Opens in %s" % _turns(turns), "In %s" % _turns(turns)]
+
+
+## How many of his questions you haven't asked yet (each is +1 the first time).
+static func questions(id: String) -> int:
+	var asked: Dictionary = Game.story.get("asked", {})
+	var asks: Array = Talks.ASK.get(id, [])
+	var n := 0
+	for i in asks.size():
+		if Talks.ask_open(asks[i]) and not asked.has("%s_%d" % [id, i]):
+			n += 1
+	return n
+
+
+static func _turns(n: int) -> String:
+	return "1 turn" if n == 1 else "%d turns" % n
+
+
+## The handbook he wrote (Handbooks).
+static func _book(id: String) -> Array:
+	for b in Handbooks.BOOKS:
+		if String(Handbooks.BOOKS[b].get("who", "")) != id:
+			continue
+		var kind := "Handbook"
+		var title := "%s class" % Handbooks.names(b)
+		if Handbooks.done(b):
+			return [_entry(kind, title, "done")]
+		if Handbooks.holding(b):
+			return [_entry(kind, title, "now", "Hand in: research table", "research")]
+		if Handbooks.studying() == b:
+			return [_shown(_entry(kind, title, "wait", "At the research table: %d%% read" % int(Handbooks.study_frac() * 100.0), "", "Being read"), title)]
+		if Game.phase != "campaign" or Prologue.step() in ["rescue", "setup", "sabotage"]:
+			return [_shown(_entry(kind, title, "wait", "Opens after: the outpost on Anaxes", "", "After the outpost"), title)]
+		if not Handbooks.ready(b):
+			return [_shown(_entry(kind, title, "wait", "Needs: chapter 2", "", "Needs a chapter"), title)]
+		return [_entry(kind, title, "open", "Ask about: %s" % Handbooks.BOOKS[b].topic, "talk_" + id)]
+	return []
+
+
+## The same entry with its name showing though it isn't open.
+static func _shown(e: Dictionary, title: String) -> Dictionary:
+	e.title = title
+	return e
+
+
+## The calls for help he brings you (Beside.FIGHTS).
+static func _missions(id: String) -> Array:
+	var out := []
+	for reg in Beside.FIGHTS:
+		var f: Dictionary = Beside.FIGHTS[reg]
+		if String(f.who) != id:
+			continue
+		match Beside.step(reg):
+			"done", "won":
+				out.append(_entry("Mission", f.title, "done"))
+			"ask":
+				var who := Beside.asker(reg)
+				out.append(_entry("Mission", f.title, "now", "Ready to talk" if who == id else "Talk to %s" % Cast.short_of(who), "talk_" + who))
+			"call":
+				out.append(_shown(_entry("Mission", f.title, "wait", "Call incoming", "", "Call incoming"), f.title))
+			"relief":
+				out.append(_entry("Mission", f.title, "now", "Fly a detachment to %s. Order: Relieve" % Beside.world_name(reg), "world_" + String(f.world)))
+			_:
+				var why := _hunt_waits(int(f.after))
+				if why == "" and not (reg in Beside.OWN or Beside.introduced()):
+					why = "Needs: introductions from %s" % Cast.short_of("uro")
+				out.append(_entry("Mission", f.title, "wait", why if why != "" else "Opens soon. One call at a time", "", "Mission later"))
+	return out
+
+
+## What the side stories wait for: the hunt for the logo, then this many turns
+## of it. "" = nothing any more.
+static func _hunt_waits(after: int) -> String:
+	if not ChipStory.step() in ["hunt", "lead_scene", "lead"]:
+		return "Opens in the main story, chapter 6"
+	var left := after - (Game.turn - int(Game.sides.get("hunt_turn", Game.turn)))
+	return "Opens in %s" % _turns(left) if left > 0 else ""
+
+
+## Captain Uro: he introduces you to the other regiments, then you meet them.
+static func _uro() -> Array:
+	var intro := String(Game.sides.get("intro", ""))
+	var out := []
+	if intro == "done":
+		out.append(_entry("Chapter 1", "The other regiments", "done"))
+	elif intro == "ask":
+		out.append(_entry("Chapter 1", "The other regiments", "now", "Ready to talk", "talk_uro"))
+	else:
+		var why := _hunt_waits(Beside.INTRO_AFTER)
+		out.append(_entry("Chapter 1", "", "wait", why if why != "" else "Opens next turn", "", "Later"))
+	var met := Beside.FIGHTS.keys().filter(func(reg): return Beside.step(reg) in ["won", "done"]).size()
+	var all := Beside.FIGHTS.size()
+	if met >= all:
+		out.append(_entry("Chapter 2", "Meet all %d regiments" % all, "done"))
+	elif intro == "done":
+		out.append(_shown(_entry("Chapter 2", "", "wait", "Regiments met: %d/%d. Answer their calls for help" % [met, all], "", "Met: %d/%d" % [met, all]), "Meet all %d regiments" % all))
+	else:
+		out.append(_entry("Chapter 2", "", "locked"))
+	return out
+
+
+## Sergeant Hunker's stolen ship (SideStories).
+static func _ember() -> Dictionary:
+	var title := "Recover the Emberwake"
+	match SideStories.ember_step():
+		"done", "won":
+			return _entry("Mission", title, "done")
+		"news":
+			return _shown(_entry("Mission", title, "wait", "Call incoming", "", "Call incoming"), title)
+		"hunt":
+			var where := String(Game.flags.get("ember_world", "their world"))
+			if SideStories.ember().get("adrift", false):
+				return _entry("Mission", title, "now", "Board the ship over %s. Capture the captain" % where, "prizes")
+			return _entry("Mission", title, "now", "Disable the ship over %s, then board" % where, "ember_world")
+	var why := _hunt_waits(0 if Kamino.used() else SideStories.EMBER_TRACKER_TURNS)
+	if why == "":
+		why = "Needs: long-range array (%s)" % Cast.short_of("chime") if Kamino.used() and not Kamino.online() else "Opens next turn"
+	return _entry("Mission", title, "wait", why, "", "Mission later")
+
+
+## Chime's long-range array (Kamino).
+static func _array() -> Dictionary:
+	var title := "Long-range array"
+	match Kamino.array():
+		"online":
+			return _entry("Project", title, "done")
+		"building":
+			return _shown(_entry("Project", title, "wait", "Being built: %s left" % Game.duration_text(maxf(60.0, float(Kamino.state().ready_at) - Game._now())), "", "Being built"), title)
+		"offered":
+			return _entry("Project", title, "now", "Ready to talk. Cost: %d credits, %d supplies" % [Kamino.ARRAY_CREDITS, Kamino.ARRAY_SUPPLIES], "talk_chime")
+	return _shown(_entry("Project", title, "wait", "Hold %d worlds. Now: %d" % [Kamino.OFFER_WORLDS, Kamino._worlds_held()] if Game.phase == "campaign" and not Prologue.active() else "Opens after: the defence of Anaxes",
+		"", "Hold %d worlds" % Kamino.OFFER_WORLDS), title)
+
+
+## Cider and the chip: the scan, and what he shakes loose (Memories).
+static func _cider() -> Array:
+	var out := []
+	var at := ChipStory.step()
+	if at == "scan":
+		out.append(_entry("The chip", "The full scan", "now", "Ready to talk. Scan time: %s, the Mixoo-1 stays put" % _turns(ChipStory.SCAN_TURNS), "talk_pike"))
+	elif at in ["scanning", "scan_result"]:
+		out.append(_shown(_entry("The chip", "The full scan", "wait", "Results in %s" % _turns(maxi(1, int(ChipStory.state().get("scan_turn", 0)) - Game.turn)), "", "Scanning"), "The full scan"))
+	elif Memories.scanned() or at == "lead":
+		out.append(_entry("The chip", "The full scan", "done"))
+	else:
+		out.append(_entry("The chip", "The full scan", "wait", "Opens after: the defence of Anaxes", "", "After Anaxes"))
+	if Memories.had("guard"):
+		out.append(_entry("Memory", "Coruscant Guard", "done"))
+	else:
+		out.append(_entry("Memory", "", "locked"))
+	if Memories.had("shields"):
+		out.append(_entry("Memory", "The shield line", "done"))
+	elif Memories.asking():
+		out.append(_entry("Memory", "Chip test", "now", "Ready to talk" if Memories.doctor() == "pike" else "Talk to %s" % Cast.short_of(Memories.doctor()), "talk_" + Memories.doctor()))
+	elif Memories.had("guard") and Game.chip.get("memories", {}).has("test_at"):
+		out.append(_entry("Memory", "", "wait", "Opens in %s" % _turns(maxi(1, int(Game.chip.memories.test_at) - Game.turn)), "", "Memory later"))
+	else:
+		out.append(_entry("Memory", "", "locked"))
+	return out

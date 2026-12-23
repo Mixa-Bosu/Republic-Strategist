@@ -54,6 +54,7 @@ const MESS_H := 2.4
 ## Behind it (in that wall's frame: x along the wall, z out from the middle):
 ## a corridor running straight out, and the bunk room off its right side.
 const HALL_X := Vector2(1.1, 2.8)       # corridor's inside walls
+const RECORDS_Z := 9.86                 # the crew records' board, on the left wall by the bunk room
 const HALL_END := 15.3                  # the sealed door at its end
 const BUNK_X := Vector2(-8.2, 0.9)      # bunk room's inside walls (v0.81: 3.6 m longer)
 const BUNK_Z := Vector2(10.0, 15.5)
@@ -1031,7 +1032,11 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	for e in [[HALL_X.x + f + 0.01, z0, BUNK_DOOR.x - 0.15], [HALL_X.x + f + 0.01, BUNK_DOOR.y + 0.15, HALL_END], [HALL_X.y - f - 0.01, z0, LOCK_DOOR.x - 0.15], [HALL_X.y - f - 0.01, LOCK_DOOR.y + 0.15, HALL_END]]:
 		_box(root, Vector3(0.02, 0.02, float(e[2]) - float(e[1])), Vector3(e[0], 0.1, (float(e[1]) + float(e[2])) / 2.0), _emit(BLUE, 0.7))
 	# Light panels between the ribs (Casper's panel pictures), in dark frames.
-	for e in [[HALL_X.y, 9.85, -1.0], [HALL_X.y, 14.55, -1.0], [HALL_X.x, 9.85, 1.0], [HALL_X.x, 14.55, 1.0]]:
+	# (The left wall before the bunk room has the crew records' board.)
+	var rec_at := Vector3(HALL_X.x + f, 1.52, RECORDS_Z)
+	RecordsBoard.place(root, rec_at, PI / 2.0)
+	info.records_at = _xf(pivot, Transform3D(Basis.IDENTITY, rec_at)).origin
+	for e in [[HALL_X.y, 9.85, -1.0], [HALL_X.y, 14.55, -1.0], [HALL_X.x, 14.55, 1.0]]:
 		var side: float = e[2]
 		RoomScreens.light_panel(root, 0.54, 0.72, Vector3(e[0] + side * f, 1.5, e[1]), side * PI / 2.0, e[1])
 	for k in 2:

@@ -36,7 +36,7 @@ var research: Control
 var logistics: Control
 var office: HolonetOffice   # Chime's holonet office (worlds, Senate, requisitions)
 var dialogue: DialoguePanel
-var story_view: Control
+var story_view: CrewRecords       ## the crew records
 var difficulty_view: Control
 var dev_menu: DevMenu
 var help_library: HelpLibrary
@@ -261,10 +261,21 @@ func _ready() -> void:
 			_reports.append(Game.space_results[k].report)
 			Game.reports_waiting = _reports.size())
 
-	story_view = preload("res://scripts/talk/story_view.gd").new()
+	story_view = CrewRecords.new()
 	story_view.hide()
 	_ui.add_child(story_view)
+	story_view.where_is = room.room_with
+	story_view.blocked = func() -> bool: return dialogue.visible or (_help != null and _help.visible)
 	room.story_requested.connect(func(): story_view.open())
+	story_view.go_requested.connect(func(where: String, id: String):
+		story_view.close()
+		room.go_to_room(where, id))
+	story_view.act_requested.connect(func(act: String):
+		story_view.close()
+		if act == "research":
+			research.open()
+		else:
+			room.do_act(act))
 	dialogue = DialoguePanel.new()
 	_ui.add_child(dialogue)
 	room.cast_talk_requested.connect(talk_to)

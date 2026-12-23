@@ -94,14 +94,14 @@ static func stand_in() -> Dictionary:
 ## In the Armoury and on the Classes tab, while you haven't got it.
 static func hint(id: String) -> String:
 	if id == "shields" and asking():
-		return "%s wants to try something on the chip. Talk to him." % Cast.short_of(doctor())
-	return "You knew this once. It hasn't come back to you yet."
+		return "Talk to %s: chip test" % Cast.short_of(doctor())
+	return "Lost memory. Comes back with the story"
 
 
 # ================================================================ the talk
 
 static func objective() -> Dictionary:
-	return {"text": "%s wants to try something on the chip" % Cast.short_of(doctor()), "done": false, "act": "talk_" + doctor()}
+	return {"text": "Talk to %s: chip test" % Cast.short_of(doctor()), "done": false, "act": "talk_" + doctor()}
 
 
 static func talk() -> Dictionary:

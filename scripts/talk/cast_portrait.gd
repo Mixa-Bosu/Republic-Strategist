@@ -3,7 +3,8 @@ extends SubViewportContainer
 ## A view of a story character's 3D model, rendered into a little viewport.
 ## live = keeps animating (dialogue, Story menu: breathing, glancing around);
 ## otherwise it renders once and freezes.
-## framing "head" = head and shoulders, "body" = waist up (taller cards).
+## framing "head" = head and shoulders, "body" = waist up (taller cards),
+## "full" = all of him, his boots at the bottom edge (the crew records).
 
 var id := ""
 var rig: TrooperRig
@@ -66,6 +67,9 @@ static func stage(vp: SubViewport, look: String, framing := "head") -> TrooperRi
 	if framing == "body":
 		cam.fov = 30
 		cam.look_at_from_position(Vector3(0.2, 1.3, 3.1), Vector3(0, 1.1, 0), Vector3.UP)
+	elif framing == "full":
+		cam.fov = 30
+		cam.look_at_from_position(Vector3(0.2, 1.36, 3.72), Vector3(0, 0.93, 0), Vector3.UP)
 	else:
 		cam.fov = 26
 		cam.look_at_from_position(Vector3(0.12, 1.58, 1.25), Vector3(0, 1.5, 0), Vector3.UP)

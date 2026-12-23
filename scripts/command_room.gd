@@ -2077,6 +2077,8 @@ func _interact() -> void:
 			hangar_requested.emit()
 		"teams":
 			army_requested.emit()
+		"records":
+			story_requested.emit()
 		"gunship":
 			# A mission that waits on you here: who goes (Muster). Else your teams.
 			if Muster.waiting() != "":
@@ -2171,8 +2173,6 @@ func _desk_of(id: String) -> String:
 			return "Holonet office" if not Prologue.active() else ""
 		"torque":
 			return "Supplies"
-		"uro":
-			return "Crew records"
 		"rook":
 			return "Armoury"
 		"hunker":
@@ -2197,8 +2197,6 @@ func _use_desk() -> void:
 			holonet_requested.emit("")
 		"torque":
 			logistics_requested.emit()
-		"uro":
-			story_requested.emit()
 		"rook":
 			armoury_requested.emit()
 		"stew":
@@ -2274,6 +2272,11 @@ func _walk_look() -> void:
 		if tl >= 0.0 and tl < best and _look_at == "":
 			best = tl
 			_look_at = "lockers"
+	if _deck == "hub" and _dressing.has("records_at"):
+		var tr := HubWalk.ray_cylinder(o, d, (_dressing.records_at as Vector3) - Vector3(0, 0.75, 0), 0.5, 1.5)
+		if tr >= 0.0 and tr < best and _look_at == "":
+			best = tr
+			_look_at = "records"
 	if _med_stand_in and _deck == "hub" and _crew_talkable():
 		var tm := HubWalk.ray_cylinder(o, d, _med_stand_in.global_position, 0.34, 1.85)
 		if tm >= 0.0 and tm < best:
@@ -2364,6 +2367,9 @@ func _make_tags() -> Array:
 	elif _look_at == "engine_desk":
 		out.append({"id": "engine", "at": (_decks.hangar.engine_desk as Vector3) + Vector3(0, 0.45, 0), "lift": 50.0, "title": "Reactor desk",
 			"sub": "Ships and fittings", "keys": [["E", "Use"]]})
+	elif _look_at == "records":
+		out.append({"id": "records", "at": (_dressing.records_at as Vector3) + Vector3(0, 0.5, 0), "lift": 16.0, "title": "Crew records",
+			"sub": "Story: %d%%" % int(CrewFile.total() * 100.0), "keys": [["E", "Open"]]})
 	elif _look_at == "gunship":
 		var due := Muster.waiting() != ""
 		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": Muster.where() if due else "Detachments", "amber": due,
@@ -2652,6 +2658,9 @@ func _build_hud() -> void:
 	_comlink = Comlink.new()
 	root.add_child(_comlink)
 	_comlink.go.connect(go_to_room)
+	_comlink.records.connect(func():
+		_comlink.close()
+		story_requested.emit())
 	_comlink.answer.connect(func(id: String):
 		_comlink.close()
 		answer_alert(id))
@@ -3184,6 +3193,11 @@ func _refresh_mission() -> void:
 	Sfx.wire_buttons(_mission_box)
 
 
+## What a button on a checklist does: here, and on the crew records.
+func do_act(act: String) -> void:
+	_mission_act(act)
+
+
 func _mission_act(act: String) -> void:
 	if act.begins_with("talk_"):
 		_go_talk(act.trim_prefix("talk_"))
@@ -3336,6 +3350,11 @@ func answer_alert(id: String) -> void:
 			_open_hc()
 
 
+## (The same for the crew records: the comlink's names.)
+func room_with(id: String) -> String:
+	return _room_with(id)
+
+
 ## Which room a crew member is in, "" if he isn't aboard.
 func _room_with(id: String) -> String:
 	var rig := crew_rig(id)
@@ -3385,7 +3404,7 @@ func _room_list() -> Dictionary:
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
 		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
-		"lockers": "Armoury", "bunks": "Crew records", "mess": "Meals", "reactor": "Ships and fittings",
+		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings",
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
 	for id in Comlink.PLAN:

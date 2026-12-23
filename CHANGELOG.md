@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.124 (Dec 23): Crew records, redone
+Casper: "lets also redo the crew records screen to be somewhere else to access, not tied to an NPC, and so that it shows the story progress for everyone who has a story and a tip if they need, redo the menu and screens there".
+
+- **Where:** a board on the corridor wall by the bunk room (E), or the Crew records button under the comlink (Tab) from any room. Uro only talks now, his desk is gone.
+- **Left:** the main story and all twelve men with a story. "!" in amber: something new to talk about. "?": not met yet. A bar for how far his story is, a tick when it's finished.
+- **Middle:** the man himself, head to boots, with his job, where he is right now and your friendship. Talk calls him on the spot, "Go to" takes you to his room.
+- **Right:** every step of his story: chapters, missions, handbook, memories, with a tick, an open box or a lock, and the tip under it: "Friendship needed: 25. Now: 10", "Opens in 3 turns", "Opens after: the outpost on Anaxes". What you haven't reached stays "???".
+- Under it, once he has been in a fight: fights, won, kills, first fight.
+- **Main story:** seven chapters with a picture each. The goals of the one you're in have the same buttons as in the war room.
+- Men who fell keep their page, and what you missed with them is marked.
+- The board on the wall shows the same faces and bars, live.
+- For other code: `scripts/crew_file.gd` (CrewFile) works out every step and tip, `crew_records.gd` is the screen, `records_board.gd` the board. A new man with a story goes into `CrewFile.ORDER`.
+
 ## v0.123 (Dec 23): The Military Police carry their rifles aboard
 Casper: "make sure anyone with the military police role usually carries their rifle while in the hub".
 
@@ -14,6 +27,7 @@ Casper: "make sure anyone with the military police role usually carries their ri
 - For other code: `CrewGuard` (`scripts/crew/crew_guard.gd`) has who, where and which rack; `info.pegs` of a room are the rifles that come off (`RoomDressing.peg_at`); `room.aboard_as(id)` is the trooper a man of the hub is in your army.
 
 Checked: four of them for over an hour and a half of their day, with dinners, bunks, jobs, a wounded one and one changing class: a rifle is in his hands or on his peg, never both and never neither, and in their hands 85 to 90% of an ordinary day. Hands, arms and rifle measured against their bodies at the racks and in all four walks. All 39 places they stand watch at looked at. Hub, walking, dinner and all 76 chats without a fault.
+
 ## v0.122 (Dec 23): Attachments cost credits
 Casper: "I want it so the attachments on troopers, you have to buy them now, with credits, you have to buy them per trooper."
 

@@ -2767,28 +2767,6 @@ func finish_talk(talk_id: String) -> void:
 	queue_save()
 
 
-func plot_pct(id: String) -> float:
-	var list: Array = Talks.PLOT.get(id, [])
-	if list.is_empty():
-		return 1.0
-	var n := 0
-	for c in list:
-		if story.get("done", {}).has(c.id):
-			n += 1
-	return float(n) / list.size()
-
-
-func story_pct() -> float:
-	var total := 0
-	var n := 0
-	for id in Talks.PLOT:
-		for c in Talks.PLOT[id]:
-			total += 1
-			if story.get("done", {}).has(c.id):
-				n += 1
-	return float(n) / maxf(1.0, total)
-
-
 ## How the war is going: half the share of the galaxy you hold, half the
 ## Separatist core worlds taken.
 func war_pct() -> float:
