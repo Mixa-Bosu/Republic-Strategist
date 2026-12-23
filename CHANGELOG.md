@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.149.1 (Dec 24): The alarm is dark again in the bigger hangar
+The bigger hangar's roof lamps are nearly three times as strong as the old room's, and the shuttle's boarding scene was still taking the old share of them: the scramble to the arms rack played in the light of an ordinary watch, and the red beacons hardly showed.
+
+- **The roof lamps go well down** for the alarm, in every cut of the scene, so the room is as dark as it was when the scene was made. Twenty four frames were set beside the same moments of the old room's film and matched for brightness.
+- **The red beams reach the far walls.** A wall is 28.5 m from the far mast now and the beams stopped at 22 m.
+- Looked through in the new room with teams of four and eight, both scenes: the gunship loading (in space and in the canyon's daylight) and the shuttle boarding. Every move and every camera still lands, and both craft are out of the wider mouth before the cut.
+
 ## v0.149 (Dec 24): An orchestra for the story
 Casper: "can you go find star wars themed free to use music that we can implement". The story scenes had stand-ins made on a computer. Now they have seven songs for a full orchestra by the composer Scott Buckley, free to use with credit (CC BY 4.0).
 

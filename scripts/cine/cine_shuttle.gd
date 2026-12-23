@@ -1020,14 +1020,18 @@ class Handles extends CineLaat.Straps:
 ## the pair over her nose, the pair aft), the mouth's blue, the two beacons,
 ## her bay's four lamps and the lamp over the rack. (The renderer takes eight
 ## lamps an object: no cut has more than that reaching any one thing.)
+## The roof lamps are turned well down for the alarm (v0.148.1: the bigger
+## hangar's are nearly three times as strong as the old room's four, and at
+## the old shares the scramble was as bright as an ordinary watch; these
+## give the dark room the red beams were made for).
 const MIX := {
-	"alarm": {"far": 0.6, "fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
-	"rack": {"far": 0.6, "fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
-	"ramp": {"far": 0.6, "fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 1.0, 1.0], "rack": 0.0},
-	"inside": {"far": 0.5, "fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
-	"pilot": {"far": 0.5, "fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 0.55, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
+	"alarm": {"far": 0.27, "fore": 0.27, "aft": 0.27, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
+	"rack": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
+	"ramp": {"far": 0.27, "fore": 0.27, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 1.0, 1.0], "rack": 0.0},
+	"inside": {"far": 0.22, "fore": 0.22, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
+	"pilot": {"far": 0.22, "fore": 0.22, "aft": 0.0, "mouth": 1.0, "red": 0.55, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
 	"bay": {"far": 0.0, "fore": 0.0, "aft": 0.0, "mouth": 0.0, "red": 0.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
-	"leave": {"far": 0.7, "fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
+	"leave": {"far": 0.3, "fore": 0.27, "aft": 0.27, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
 }
 
 
@@ -1093,13 +1097,13 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 		root.add_child(hub)
 		var beam := SpotLight3D.new()
 		beam.light_color = RED
-		beam.light_energy = 9.0
-		beam.spot_range = 22.0
+		beam.light_energy = 11.0
+		beam.spot_range = 30.0      # (the far wall is 28.5 m from a mast now: at 22 m the red never got there)
 		beam.spot_angle = 36.0
 		beam.spot_angle_attenuation = 0.8
 		beam.spot_attenuation = 0.6
 		beam.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
-		beam.set_meta("full", 9.0)
+		beam.set_meta("full", 11.0)
 		hub.add_child(beam)
 		var lens := CineKit.glow(0.9, RED, 1.0, 1.0)
 		lens.position = Vector3(0.0, 0.0, -0.25)
