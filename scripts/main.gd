@@ -64,6 +64,7 @@ var _title_note: Label
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _prompt_plan: Button     # back to the plan, where there is one
+var _prompt_go: Button       # to the hangar, or straight to the fight (Muster.lands)
 var _file_dialog: FileDialog
 var _battle_queue: Array = []
 var _after_vn := Callable()
@@ -94,7 +95,7 @@ func _ready() -> void:
 	room.planet_requested.connect(_open_planet)
 	room.patrol_requested.connect(_open_planet.bind("patrol"))
 	room.build_requested.connect(_open_planet)
-	room.relief_requested.connect(_start_relief)
+	room.relief_requested.connect(_call_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
 		for c in [army_screen, armoury, research, logistics, office, channels, high_command, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
@@ -218,7 +219,7 @@ func _ready() -> void:
 		room.fly_to(pid))
 	channels.land_requested.connect(func(id):
 		channels.close()
-		_start_relief(id))
+		_call_relief(id))
 	# General Cross and Commodore Tallis, and the orders they have for you.
 	high_command = HighCommandView.new()
 	high_command.hide()
@@ -278,9 +279,14 @@ func _ready() -> void:
 	plan = OpPlan.new()
 	_ui.add_child(plan)
 	plan.go.connect(_start_op)
+	plan.closed.connect(func(): room.muster_view(false))
 	plan.alone.connect(func():
 		if Operation.offer(plan.pid) == "prison" and Mission.for_world(plan.pid) != "rescue":
 			Mission.make(plan.pid, "rescue")   # (one detachment, one prisoner)
+		if Muster.waiting() == "ground":
+			Game.ground_call.alone = true      # (at the gunship: who goes)
+			_open_muster()
+			return
 		_next_battle_text(plan.pid)
 		_prompt.show())
 	Game.space_ended.connect(func(k: String):
@@ -370,9 +376,14 @@ func _ready() -> void:
 	muster.door_from = func() -> Vector2: return room.gunship_door
 	muster.closed.connect(func(): room.muster_view(false))
 	muster.launched.connect(_muster_go)
+	muster.dice.connect(_muster_dice)
+	muster.jobs_requested.connect(func():
+		Game.ground_call.alone = false
+		_open_muster())
 	if muster.has_signal("teams_requested"):
 		muster.connect("teams_requested", _open_army)
 	room.muster_requested.connect(_open_muster)
+	room.brief_requested.connect(_ground_brief)
 	# The gunship ride before a ground battle, over everything else.
 	loader = LaatLoader.new()
 	loader.hide()
@@ -387,6 +398,7 @@ func _ready() -> void:
 	pt.autostart = true
 	pt.timeout.connect(_prologue_poll)
 	pt.timeout.connect(_arrivals_poll)
+	pt.timeout.connect(_landing_poll)
 	add_child(pt)
 	# You hear a screen open and shut, and a call come in and end.
 	for c in [planet_view, ship_view, army_screen, armoury, research, logistics, office, channels, high_command, story_view, plan, muster, system_menu, credits_view]:
@@ -521,9 +533,13 @@ func _aboard_for_outpost() -> void:
 
 ## The squad pick at the gunship (the hub asks, when a mission waits there).
 func _open_muster() -> void:
-	if Muster.waiting() == "" or muster.visible:
+	if Muster.waiting() == "" or muster.visible or plan.visible:
 		return
 	room.muster_view(true)
+	if Muster.jobs() != "":
+		# A landing with several jobs: which detachment does which (OpPlan).
+		plan.open(String(Game.ground_call.pid), Muster.jobs(), [], false, true)
+		return
 	muster.open(Muster.teams(), Muster.where())
 
 
@@ -549,6 +565,44 @@ func _muster_go(army_id: int, squad_name: String) -> void:
 					men = Muster.riders(sq)
 			Muster.prize = {}
 			_shuttle_out(men, squad_name, d, func(): _board_prize(int(job.id), army_id, squad_name, true))
+		"ground":
+			var pid := _landing_goes(army_id, squad_name)
+			DroidKinds.told(_droids_at(pid))
+			_fly_down(battle.drop_party(pid), squad_name, pid, func(): battle.start(pid))
+		"relief":
+			var ship := int(Muster.relief.army)
+			Muster.relief = {}
+			_start_relief(ship, army_id, squad_name)
+
+
+## The pick's "Auto-resolve": the dice, with that detachment.
+func _muster_dice(army_id: int, squad_name: String) -> void:
+	room.muster_view(false)
+	if Muster.waiting() == "ground":
+		var pid := _landing_goes(army_id, squad_name)
+		DroidKinds.told(_droids_at(pid))
+		_auto_fight(pid)
+
+
+## The landing that waited goes down, with that detachment ("" = whoever was
+## picked for its jobs). Returns the world.
+func _landing_goes(army_id := -1, squad_name := "") -> String:
+	var pid := String(Game.ground_call.pid)
+	if squad_name != "":
+		Game.landing_choice[pid] = {"army": army_id, "squad": squad_name}
+	var ran := bool(Game.ground_call.get("ran", false))
+	Game.ground_call = {}
+	if ran:
+		Game.set_paused(false)      # (the war went on by itself when it was called: it does again, once this is over)
+	return pid
+
+
+## A detachment goes down to `pid` out of the ship's own hangar: it runs aboard
+## the gunship, she leaves (_embark), the ride (LaatLoader), and `begin` builds
+## the fight behind the white at its end.
+func _fly_down(party: Array, team: String, pid: String, begin: Callable) -> void:
+	_embark(party, team, [], CineWeather.look(CineWeather.look_for(pid)).veil, func():
+		_drop_in(party, String(Game.planets[pid].name), begin, pid, CineLaat.style() == "full"))
 
 
 ## The loading scene (v0.105.1; Casper: "the commander of the detachment
@@ -602,7 +656,6 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 		begin.call()
 		BattleLoads.drop()
 		get_tree().create_timer(LaatLoader.LISTEN).timeout.connect(BattleLoads.learn))
-	# (Behind that: she has gone, and the gunship is back on her pad.)
 	room.craft_check(true)
 
 
@@ -656,6 +709,8 @@ func _close_all() -> void:
 	if muster != null and muster.visible:
 		muster.close()
 	Muster.prize = {}
+	Muster.relief = {}
+	Muster.last = ""
 	if vn.visible:
 		vn.hide()
 		_after_vn = Callable()
@@ -671,6 +726,7 @@ func exit_to_title() -> void:
 	_close_all()
 	Game.phase = "new"
 	Game.hold = false
+	Game.ground_call = {}
 	_show_title()
 
 
@@ -787,7 +843,7 @@ func _on_vn_finished() -> void:
 
 func _autosave_soon(why: String) -> void:
 	await get_tree().process_frame
-	if Game.phase == "campaign" and not Game.hold:
+	if Game.phase == "campaign" and Game.can_save():
 		Saves.autosave(why)
 
 
@@ -816,7 +872,7 @@ func _next_battle() -> void:
 	var pid: String = _battle_queue.pop_front()
 	_prompt.set_meta("planet", pid)
 	# A mission with several jobs (v0.110; one detachment can do them all, v0.111).
-	if _op_here(pid):
+	if _op_here(pid) and not _by_gunship(pid):
 		plan.open(pid, Operation.offer(pid))
 		return
 	_next_battle_text(pid)
@@ -825,10 +881,67 @@ func _next_battle() -> void:
 
 ## Can they fight pid as a mission with several jobs?
 func _op_here(pid: String) -> bool:
-	return Operation.offer(pid) != "" and not Operation.teams(pid).is_empty()
+	return Muster.jobs_at(pid) != ""
+
+
+## Does this fight start in the hangar? Every landing does (v0.148; Casper,
+## Dec 23: "When I invade the ground of christopshis i still want to go to the
+## hangar first instead of selecting from the holotable"): the call at the
+## holotable says what is waiting down there, and who goes is picked at the
+## gunship.
+func _by_gunship(pid: String) -> bool:
+	return Muster.lands(pid) and not room.lift_locked()
+
+
+## "To the hangar": the landing waits at the gunship from now on, and the war
+## with it.
+func _to_hangar(pid: String) -> void:
+	_prompt.hide()
+	if Game.ground_call.is_empty():
+		Game.ground_call = {"pid": pid, "ran": not Game.is_paused()}
+		Game.set_paused(true)
+	Muster.last = "ground"
+	_to_gunship()
+
+
+## Down to the gunship, wherever you are: something waits there (Muster).
+func _to_gunship() -> void:
+	if space_view.is_open():
+		space_view.close()
+	room.refresh()
+	room.to_gunship()
+
+
+## The landing's call again, from the holotable or the comlink.
+func _ground_brief() -> void:
+	if Game.ground_call.is_empty() or _prompt.visible or battle.visible:
+		return
+	var pid := String(Game.ground_call.pid)
+	_prompt.set_meta("planet", pid)
+	_next_battle_text(pid)
+	_prompt.show()
+
+
+## The landing that waited isn't there any more (the ships were sent away, the
+## siege was called off): on to whatever is next.
+func _landing_poll() -> void:
+	if Game.ground_call.is_empty() or Game.phase != "campaign" or battle.visible or Game.ground_contest(String(Game.ground_call.pid)):
+		return
+	_landing_goes()
+	_prompt.hide()
+	if plan.visible and not plan.test:
+		plan.close()
+	if muster.visible:
+		muster.close()
+	_next_battle()
 
 
 func _next_battle_text(pid: String) -> void:
+	var down := _by_gunship(pid)
+	_prompt_go.text = "To the hangar" if down else "Fight ⚔"
+	if down and _op_here(pid) and not bool(Game.ground_call.get("alone", false)):
+		_op_text(pid)
+		return
 	var field := Game.field_squad(pid)
 	var rep: int = Game.landing_team(field).size()
 	var foes := 0
@@ -852,7 +965,7 @@ func _next_battle_text(pid: String) -> void:
 	var title := String(job.title)
 	_prompt_text.text = "Mission: %s\nLocation: %s\n%s\nSquad size: %d\nHostiles: %s%s%s" % [title, Game.planets[pid].name, job.brief, rep,
 		str(foes) if Game.knows_ground(pid) else "Unknown", " (Hutt enforcers)" if hutts else "", "\nPlanet guns: %d" % guns if guns > 0 else ""]
-	_prompt_plan.visible = _op_here(pid)
+	_prompt_plan.visible = _op_here(pid) and not down
 	# Do they know? (v0.99)
 	var known := Mission.expected(pid)
 	if known != "":
@@ -882,10 +995,30 @@ func _next_battle_text(pid: String) -> void:
 	var tip := DroidKinds.tip_for(them)
 	if tip != "":
 		_prompt_text.text += "\n" + tip
+	_landing_pick.visible = _landing_pick.visible and not down
 	# The world's patrol answers first (v0.51).
 	var pat := Game.patrol_of(pid)
 	if not pat.is_empty() and not field.is_empty() and field.squad == pat.squad:
 		_prompt_text.text += "\nFirst in: %s (patrol)" % pat.squad.name
+
+
+## The call for a landing with several jobs: what it is about, and how much is
+## known. Who does which job is the plan's (OpPlan, at the gunship).
+func _op_text(pid: String) -> void:
+	var kind := Operation.offer(pid)
+	var op: Dictionary = Operation.OPS[kind]
+	DroidKinds.call_up(pid)
+	var known := Operation.expected(pid)
+	var lines := ["Mission: %s" % op.title, "Location: %s" % Game.planets[pid].name,
+		"Jobs: %s" % ", ".join(op.jobs.map(func(id): return String(Operation.JOBS[id].name))),
+		"Detachments: %d" % Operation.teams(pid).size(),
+		"Droids: alerted (%s)" % known if known != "" else "Droids: not alerted"]
+	for more in [Contacts.help_text(pid, op.jobs.map(func(id): return Operation.JOBS[id].kind)), FieldAir.told(pid), String(Game.orbit_state(pid).line)]:
+		if more != "":
+			lines.append(more)
+	_prompt_text.text = "\n".join(lines)
+	_prompt_plan.visible = false
+	_landing_pick.visible = false
 
 
 ## Everyone they have on the ground there.
@@ -916,9 +1049,32 @@ func _fill_landing(pid: String) -> void:
 	_landing_pick.visible = _landing_pick.item_count > 1
 
 
+## The call's "Auto-resolve". A landing with several jobs goes by the plan that
+## makes sense (the plan at the gunship opens on the same one).
+func _prompt_dice() -> void:
+	var pid: String = _prompt.get_meta("planet")
+	if not _by_gunship(pid) or not _op_here(pid) or bool(Game.ground_call.get("alone", false)):
+		_fight(true)
+		return
+	var kind := Operation.offer(pid)
+	var who := Operation.suggest(kind, Operation.teams(pid))
+	if Operation.problem(kind, who) != "":
+		room.toast(Operation.problem(kind, who))
+		return
+	_prompt.hide()
+	if not Game.ground_call.is_empty():
+		_landing_goes()
+	plan.pid = pid
+	plan.kind = kind
+	plan.test = false
+	_start_op(who, true)
+
+
 func _fight(auto: bool) -> void:
 	_prompt.hide()
 	var pid: String = _prompt.get_meta("planet")
+	if not Game.ground_call.is_empty() and String(Game.ground_call.pid) == pid:
+		_landing_goes()
 	DroidKinds.told(_droids_at(pid))
 	if auto:
 		_auto_fight(pid)
@@ -961,6 +1117,7 @@ func _prize_look(d: Dictionary) -> Dictionary:
 func _call_boarders(d: Dictionary, army_id: int, squad_name: String) -> void:
 	var again := not Muster.prize.is_empty() and int(Muster.prize.id) == int(d.id)
 	Muster.prize = {"id": int(d.id), "army": army_id, "squad": squad_name}
+	Muster.last = "prize"
 	prizes.close()
 	room.refresh()
 	if again:
@@ -979,7 +1136,6 @@ func _call_boarders(d: Dictionary, army_id: int, squad_name: String) -> void:
 	cinematic.play([{"shot": "adrift", "opts": _prize_look(d)}], Game.prize_title(d), "Adrift over %s" % String(Game.planets[String(d.pid)].name), func():
 		Sfx.music("music_hub")
 		told.call())
-	# (Behind that: the attack shuttle is brought into the hangar.)
 	room.craft_check(true)
 
 
@@ -1019,6 +1175,11 @@ func _prize_finished(survivors: Dictionary) -> void:
 # ---------------------------------------------------------------- several detachments (Operation)
 
 func _start_op(who: Dictionary, dice: bool) -> void:
+	# (Planned at the gunship: the first of them goes from there.)
+	var aboard := not plan.test and Muster.waiting() == "ground" and String(Game.ground_call.pid) == plan.pid
+	if aboard:
+		_landing_goes()
+	room.muster_view(false)
 	var how := {"test": true, "sky": _op_sky} if plan.test else {}
 	Operation.begin(plan.pid, plan.kind, who, how)
 	if not plan.test:
@@ -1029,19 +1190,24 @@ func _start_op(who: Dictionary, dice: bool) -> void:
 			_men_home()
 		_op_over()
 		return
-	_next_job()
+	_next_job(aboard)
 
 
 ## The next detachment goes down. After the first one the ride starts as its
 ## leader shuts his commlink: he has heard how the last job went.
-func _next_job() -> void:
+## aboard: they run aboard in the hangar first (the first of a landing).
+func _next_job(aboard := false) -> void:
 	var job := Operation.next()
 	if job.is_empty():
 		_op_over()
 		return
 	if loader != null and "handover" in loader:
 		loader.set("handover", Operation.handover())
-	_drop_in(battle.party_of(job.men.filter(func(p): return int(p.army) != -3)), String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
+	var party: Array = battle.party_of(job.men.filter(func(p): return int(p.army) != -3))
+	if aboard:
+		_fly_down(party, String(Operation.live.jobs[Operation.live.at].sq.name), String(job.pid), func(): battle.start_job(job))
+		return
+	_drop_in(party, String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
 
 
 ## One job is over: who's hurt, and what is waiting for the next team.
@@ -1387,9 +1553,7 @@ func _teams_done(army_id: int, squad_name: String) -> void:
 	if not _pick_waits:
 		return
 	_pick_waits = false
-	if Muster.waiting() == "prize" and Muster.teams().any(func(e): return int(e.army.id) == army_id and String(e.sq.name) == squad_name):
-		Muster.prize.army = army_id
-		Muster.prize.squad = squad_name
+	Muster.picked(army_id, squad_name)
 	if Muster.waiting() == "":
 		room.muster_view(false)
 	else:
@@ -1740,10 +1904,27 @@ func _side_poll() -> void:
 		_enter_room(false), Beside.stand_in(what))
 
 
+## The order to land beside another regiment, or their commander's word to go:
+## it waits at the gunship like every landing (v0.148), and there you pick who
+## goes.
+func _call_relief(army_id: int) -> void:
+	var a := Game.army_by_id(army_id)
+	if a.is_empty() or Muster.relief_row(a).is_empty():
+		return
+	var no: String = Beside.problem(a) if Beside.here(a) != "" else Contacts.problem(a)
+	if no != "":
+		room.toast(no)
+		return
+	Muster.relief = {"army": army_id}
+	Muster.last = "relief"
+	_to_gunship()
+
+
 ## RELIEVE (v0.52, beside.gd since v0.89): a detachment lands beside a
 ## regiment that called for help. No space battle; the world stays theirs
 ## either way.
-func _start_relief(army_id: int) -> void:
+## from, squad_name: the detachment picked there, else the best one aboard.
+func _start_relief(army_id: int, from := -1, squad_name := "") -> void:
 	var a := Game.army_by_id(army_id)
 	var reg := Beside.here(a) if not a.is_empty() else ""
 	var job := {}                      # a fight their commander asked you to lead (Contacts)
@@ -1753,6 +1934,9 @@ func _start_relief(army_id: int) -> void:
 	if reg == "":
 		return
 	var party := Beside.party(a)
+	for e in Muster.relief_teams(a):
+		if int(e.army.id) == from and String(e.sq.name) == squad_name:
+			party = {"army": e.army, "squad": e.sq}
 	if party.is_empty():
 		room.toast(Beside.problem(a))
 		return
@@ -1764,9 +1948,13 @@ func _start_relief(army_id: int) -> void:
 	var sky := FieldAir.force
 	if f.get("storm", false):
 		FieldAir.force = "storm"         # (the ride down sees it too: until the fight has read it)
-	_drop_in(battle.party_of(mine), String(Game.planets[f.world].name), func():
+	var begin := func():
 		battle.start_relief(reg, party.army, party.squad, job)
-		FieldAir.force = sky, String(f.world))
+		FieldAir.force = sky
+	if squad_name != "":
+		_fly_down(battle.party_of(mine), squad_name, String(f.world), begin)
+	else:
+		_drop_in(battle.party_of(mine), String(Game.planets[f.world].name), begin, String(f.world))
 
 
 ## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you
@@ -1949,5 +2137,11 @@ func _build_prompt() -> void:
 		_prompt.hide()
 		plan.open(_prompt.get_meta("planet"), Operation.offer(_prompt.get_meta("planet"))))
 	row.add_child(_prompt_plan)
-	row.add_child(UITheme.button("Fight ⚔", func(): _fight(false)))
-	row.add_child(UITheme.button("Auto-resolve", func(): _fight(true)))
+	_prompt_go = UITheme.button("Fight ⚔", func():
+		var pid: String = _prompt.get_meta("planet")
+		if _by_gunship(pid):
+			_to_hangar(pid)
+		else:
+			_fight(false))
+	row.add_child(_prompt_go)
+	row.add_child(UITheme.button("Auto-resolve", func(): _prompt_dice()))

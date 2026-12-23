@@ -93,9 +93,11 @@ float ridge(float a, float base, float amp, float freq, float seed) {
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 d = normalize(wpos - CAMERA_POSITION_WORLD);
-	float a = atan(d.x, d.z) * 3.0;
 	vec2 h = normalize(d.xz + vec2(0.0001));
-	float down_canyon = smoothstep(0.8, 0.99, dot(h, normalize(ahead.xz)));
+	vec2 out_there = normalize(ahead.xz);
+	// (Round from the way out: where the ridges' ends meet is behind you.)
+	float a = atan(h.x * out_there.y - h.y * out_there.x, dot(h, out_there)) * 3.0;
+	float down_canyon = smoothstep(0.8, 0.99, dot(h, out_there));
 	// Sky: pale dust at the horizon, a washed blue up high, a soft sun.
 	vec3 col = mix(vec3(0.86, 0.66, 0.48), vec3(0.36, 0.5, 0.66), smoothstep(-0.02, 0.6, d.y));
 	vec3 sun_dir = normalize(vec3(0.5, 0.35, 0.8));
@@ -114,6 +116,7 @@ void fragment() {
 		vec3 rock = mix(vec3(0.42, 0.26, 0.18), vec3(0.56, 0.36, 0.24), strata);
 		rock *= 0.75 + 0.35 * noise(a * 14.0 + d.y * 20.0);
 		col = mix(rock, rock * 0.8, smoothstep(near - 0.01, near, d.y));
+		col = mix(col, vec3(0.55, 0.39, 0.29), 0.6 * smoothstep(0.05, -0.01, d.y));   // dust along its foot
 	}
 	// The canyon floor: dust and scattered rock, paler with distance.
 	if (d.y < -0.01) {
@@ -121,7 +124,7 @@ void fragment() {
 		vec2 g = d.xz / max(-d.y, 0.02) * 1.5;
 		float n = 0.55 * noise2(g) + 0.3 * noise2(g * 3.1 + 7.0) + 0.15 * noise2(g * 9.0 + 3.0);
 		vec3 ground = mix(vec3(0.4, 0.28, 0.2), vec3(0.6, 0.46, 0.35), n);
-		ground = mix(ground, vec3(0.7, 0.56, 0.45), far_k * 0.8);
+		ground = mix(ground, vec3(0.55, 0.39, 0.29), far_k * 0.85);
 		col = ground;
 	}
 	ALBEDO = col;
@@ -899,9 +902,11 @@ static func set_outside(info: Dictionary, canyon: bool) -> void:
 			var cm := ShaderMaterial.new()
 			cm.shader = Shader.new()
 			cm.shader.code = CANYON_SHADER
-			var out := (info.window_space as Node3D).global_position - (info.window_dome as Node3D).global_position
+			# (from the middle of the war room: the dome itself follows you about down in the hangar)
+			var out := (info.window_space as Node3D).global_position
 			out.y = 0.0
-			cm.set_shader_parameter("ahead", out.normalized() if out.length() > 0.01 else Vector3.BACK)
+			cm.set_meta("ahead", out.normalized() if out.length() > 0.01 else Vector3.BACK)
+			cm.set_shader_parameter("ahead", cm.get_meta("ahead"))
 			m.material_override = cm
 		else:
 			m.material_override = m.get_meta("space_mat")

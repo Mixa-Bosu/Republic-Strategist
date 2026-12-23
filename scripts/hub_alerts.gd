@@ -13,7 +13,8 @@ static func list(room_of: Callable) -> Array:
 	var out := []
 	# A mission that waits at the gunship (Muster): the first of all, or a boarding.
 	if Muster.waiting() != "":
-		out.append(_one("muster", "hangar", Muster.alert(), "", false))
+		# (A landing's call can be read again from anywhere.)
+		out.append(_one("muster", "hangar", Muster.alert(), "", Muster.waiting() == "ground"))
 	if Game.phase != "campaign":
 		return _crew(room_of, out)
 	var key: String = CallPanel.waiting_key()

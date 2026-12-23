@@ -3,6 +3,33 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.148 (Dec 24): One bigger hangar, a terminal that swaps the craft, and every landing starts there
+Casper, after playing: "The Nu is way too big for the hangar, we either need to make the hangar bigger, or make a second hangar", "If we end up going for just the larger hangar, I want a terminal where I can swap the LAAT and the Nu class shuttle, and the holograms will fade the ships in", and "When I invade the ground of christopshis i still want to go to the hangar first instead of selecting from the holotable".
+
+**The hangar**
+- **One hangar, with more than three times the floor:** 36 m wide (it was 22), 49 m deep (it was 25) and 17 m high (it was 12), with a mouth 28 m across. The attack shuttle stands clear of every wall and you can walk right round her. Before, her wings were in the lamps and her tail was in the back wall.
+- **A real bay round the pad:** a vaulted roof on ribs with rows of lamps, flood masts, beacons, a flight control booth along the port wall, a gantry with pipes, stores and fuel tanks forward, a workshop corner under flight control, and runway markings that lead out to the mouth.
+- **The crew use all of it.** Their jobs, their ways round and the places they stand are laid out for the new room, and they keep out from under whichever craft is in.
+- **Down in the canyon on Anaxes** the view out of the mouth has no seam in it any more, and the canyon floor runs up to its walls.
+
+**The craft terminal**
+- It stands beside the pad with a small hologram of the craft you'd get. **E** swaps them.
+- The crew walk clear of the ring first. Then a ring of light goes up round the pad, the craft on it turns into a hologram, line by line, and fades, and the other one is drawn the same way from the deck up and goes solid. The fuel cart backs away or comes in by itself, the blocks sink into the deck or rise, the hose winds in, and the ramp comes down last. About 11 seconds.
+- **Landings go by gunship and boarding parties by shuttle.** When a mission waits for the other craft, the terminal turns amber: "Needed: Attack shuttle". The shuttle doesn't appear by herself any more when you call a boarding party.
+- The game remembers which one is on the pad.
+
+**Landings**
+- When your troops can go down to a world, the call at the holotable says what waits there and has two buttons: **To the hangar** and **Auto-resolve**. To the hangar takes you to the gunship. There you pick who goes, they run aboard, she flies out of the mouth, and the ride goes on from there.
+- **Missions with several jobs** (raids, prisons, siege guns, cities) are planned at the gunship too, and the first team runs aboard there. The teams after it fly straight on from job to job, as before.
+- **Another regiment's fight** starts in the hangar as well, and you pick which detachment goes. It used to be the best one, unasked.
+- The war is on hold until they have gone. You can walk around, look at your men, change the detachments and save in the meantime. The call can be read again from the comlink or the holotable.
+- A garrison that is attacked on your own world fights where it stands, straight from the call.
+- **The squad pick** is down the left side now, so the ship stays in view beside it.
+
+**The cutscenes** play in the new hangar. Both ships are right out of the mouth before the cut, and the shuttle's boarding scene has its cart and lamps where the new room has them.
+
+- For other code: `HangarBay` builds the shell (`batch` merges what never moves, bay by bay), `ShipDecks` says what stands on the pad, `CraftSwap` is the swap (`begin`, `advance`, `finish`), `Game.pad_craft` which craft is in. `Muster.waiting()` has two new kinds, `ground` (`Game.ground_call`, saved) and `relief`; `Muster.lands(pid)` says if a fight starts in the hangar. In `main.gd`: `_to_hangar`, `_fly_down`, `_call_relief`. `CrewWalk.clear_hangar`, `make_way` and `pad_clear` move the crew.
+
 ## v0.147.2 (Dec 24): A dead guide light is glass, not a hole
 In the prize's hangar a dead or failing guide light in the deck was drawn flat black whatever fell on it. In the pool of the shuttle's landing lights that was a black rectangle on the floor, right in the last shot. The guide lights are glass now: a dead one takes the bay's light like the deck round it, and a live one glows as before. The gunship's breach scene uses the same bay and gets the same fix.
 

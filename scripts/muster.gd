@@ -2,14 +2,26 @@ class_name Muster
 extends RefCounted
 ## A ground mission that waits for you at the gunship (Casper, Dec 22: "go to
 ## the hangar to get the squad ready. This is where you can select the
-## squad/detachment to go on the next ground mission"). Two things wait
-## there: the first mission, straight after the Bastion is lost, and a
-## boarding party you have called for from the prize screen.
+## squad/detachment to go on the next ground mission"). What waits there: the
+## first mission, straight after the Bastion is lost; a boarding party you
+## have called for from the prize screen; and since v0.148 every landing on a
+## world (Casper, Dec 23: "When I invade the ground of christopshis i still
+## want to go to the hangar first instead of selecting from the holotable"),
+## another regiment's fight that you join included.
 
 ## A boarding party called to the hangar: {id (the ship adrift), army,
 ## squad (the detachment the card had picked)}. Not saved: it is a button you
 ## pressed a minute ago.
 static var prize := {}
+
+## A detachment going down beside another regiment (Beside, Contacts):
+## {army: the ship over that world}. Not saved either: the regiment's call
+## still stands after a load. (A landing of your own is Game.ground_call,
+## which the war waits for, and which is saved.)
+static var relief := {}
+
+## With more than one of them waiting: the one you asked for last goes first.
+static var last := ""
 
 ## What the cockpit says when you send a boarding party (a draft: Casper
 ## writes the crew's words. His ask: "make mention that we blasted or hacked
@@ -18,17 +30,90 @@ static var prize := {}
 const BOARD_CALL := "We've shot her hangar's blast doors open, sir: a shuttle can fly straight in. Your boarding party's wanted in the hangar."
 
 
-## What waits: "outpost", "prize" or "".
+## What waits: "outpost", "prize", "ground", "relief" or "".
 static func waiting() -> String:
 	if Game.phase == "tutorial" and Prologue.step() == "outpost":
 		return "outpost"
-	if not prize.is_empty():
-		var d: Dictionary = Game.derelict_by_id(int(prize.id))
-		if d.is_empty() or Game.prize_problem(d) != "":
-			prize = {}
-		else:
-			return "prize"
+	if last != "" and _live(last):
+		return last
+	for k in ["prize", "ground", "relief"]:
+		if _live(k):
+			return k
 	return ""
+
+
+static func _live(what: String) -> bool:
+	match what:
+		"prize":
+			if prize.is_empty():
+				return false
+			var d: Dictionary = Game.derelict_by_id(int(prize.id))
+			if d.is_empty() or Game.prize_problem(d) != "":
+				prize = {}
+				return false
+			return true
+		"ground":
+			return not Game.ground_call.is_empty() and Game.ground_contest(String(Game.ground_call.pid))
+		"relief":
+			if relief.is_empty():
+				return false
+			var a: Dictionary = Game.army_by_id(int(relief.army))
+			if a.is_empty() or relief_row(a).is_empty() or Beside.party(a).is_empty() or Game.battles.has(a.planet):
+				relief = {}
+				return false
+			return true
+	return false
+
+
+## The fight that waits for this ship's men beside another regiment: its row
+## in Beside.FIGHTS, or the job their commander gave you (Contacts). {} = none.
+static func relief_row(a: Dictionary) -> Dictionary:
+	var reg := Beside.here(a)
+	if reg != "":
+		return Beside.FIGHTS[reg]
+	reg = Contacts.here(a)
+	return Contacts.row(reg) if reg != "" else {}
+
+
+## Does a fight on this world start in the hangar? Wherever your men come
+## down from the ship. (A garrison of yours that is attacked is there already.)
+static func lands(pid: String) -> bool:
+	if String(Game.planets.get(pid, {}).get("owner", "")) != Game.REPUBLIC:
+		return true
+	return not Game.armies_at(pid, Game.REPUBLIC).any(func(a): return not a.has("ship") and Game.fit_count(a) > 0)
+
+
+## A landing that can be fought as a mission with several jobs (Operation),
+## and that you haven't asked for as an ordinary one: its kind, else "".
+static func jobs() -> String:
+	if waiting() != "ground" or bool(Game.ground_call.get("alone", false)):
+		return ""
+	return jobs_at(String(Game.ground_call.pid))
+
+
+static func jobs_at(pid: String) -> String:
+	return Operation.offer(pid) if not Operation.teams(pid).is_empty() else ""
+
+
+## The craft that takes them: "shuttle" for a boarding party, "gunship" for
+## the ground, "" when nothing waits. It has to be the one on the pad
+## (Game.pad_craft): you bring it in at the hangar's craft terminal.
+static func craft() -> String:
+	match waiting():
+		"":
+			return ""
+		"prize":
+			return "shuttle"
+	return "gunship"
+
+
+## Is the craft it takes standing on the pad?
+static func craft_ready() -> bool:
+	return craft() == "" or craft() == Game.pad_craft
+
+
+static func craft_name(which: String) -> String:
+	return "Attack shuttle" if which == "shuttle" else "Gunship"
 
 
 ## Where they are going: the pick's heading.
@@ -38,7 +123,42 @@ static func where() -> String:
 			return "Anaxes: the outpost"
 		"prize":
 			return "Boarding the %s" % String(Game.derelict_by_id(int(prize.id)).get("name", "ship"))
+		"ground":
+			var pid := String(Game.ground_call.pid)
+			var op := jobs()
+			return "%s: %s" % [Game.planets[pid].name, String(Operation.OPS[op].title if op != "" else Mission.KINDS[Mission.for_world(pid)].title)]
+		"relief":
+			return String(relief_row(Game.army_by_id(int(relief.army))).title)
 	return ""
+
+
+## What is known before they go, as stats, under that heading.
+static func facts() -> Array:
+	var out := []
+	match waiting():
+		"ground":
+			var pid := String(Game.ground_call.pid)
+			out.append("Hostiles: %s" % (str(hostiles(pid)) if Game.knows_ground(pid) else "Unknown"))
+			var known := Mission.expected(pid)
+			if known != "":
+				out.append("Droids: alerted (%s)" % known)
+			elif Game.hostile(Game.planets[pid].owner):
+				out.append("Droids: not alerted")
+			var air := FieldAir.told(pid)
+			if air != "":
+				out.append(air.trim_suffix("."))
+		"relief":
+			var f := relief_row(Game.army_by_id(int(relief.army)))
+			out.append(String(f.card if f.has("card") else f.own.brief))
+	return out
+
+
+## As many as one detachment is up against there.
+static func hostiles(pid: String) -> int:
+	var n := 0
+	for a in Game.enemies_at(pid):
+		n += Game.army_size(a)
+	return TeamSize.droids(n)
 
 
 ## The comlink's line, and the amber tag by the lift.
@@ -48,6 +168,10 @@ static func alert() -> String:
 			return "Gunship ready: hangar"
 		"prize":
 			return "Boarding party: hangar"
+		"ground":
+			return "Ground mission: hangar"
+		"relief":
+			return "Relief mission: hangar"
 	return ""
 
 
@@ -73,6 +197,51 @@ static func teams() -> Array:
 					out.push_front(e)
 				else:
 					out.append(e)
+		"ground":
+			# (The one that would go by itself first: your pick, or the best of them.)
+			var pid := String(Game.ground_call.pid)
+			var field := Game.field_squad(pid)
+			for e in Operation.teams(pid):
+				if not field.is_empty() and is_same(e.sq, field.squad):
+					out.push_front({"sq": e.sq, "army": field.army})
+				else:
+					out.append({"sq": e.sq, "army": Game.army_by_id(int(e.army))})
+		"relief":
+			for e in relief_teams(Game.army_by_id(int(relief.army))):
+				if int(e.army.id) == int(relief.get("from", -1)) and String(e.sq.name) == String(relief.get("squad", "")):
+					out.push_front(e)
+				else:
+					out.append(e)
+	return out
+
+
+## This detachment is the one the pick opens on (you were just seeing to it on
+## the detachment screen). Nothing changes when it isn't one that can go.
+static func picked(army_id: int, squad_name: String) -> void:
+	if not teams().any(func(e): return int(e.army.id) == army_id and String(e.sq.name) == squad_name):
+		return
+	match waiting():
+		"prize":
+			prize.army = army_id
+			prize.squad = squad_name
+		"ground":
+			Game.landing_choice[String(Game.ground_call.pid)] = {"army": army_id, "squad": squad_name}
+		"relief":
+			relief["from"] = army_id
+			relief["squad"] = squad_name
+
+
+## Everyone fit aboard that ship, or aboard her fleet at that world, who can
+## go down beside another regiment: the best of them first (Beside.party).
+static func relief_teams(a: Dictionary) -> Array:
+	var out := []
+	for m in Game.fleet_members(a):
+		if String(m.get("planet", "")) != String(a.get("planet", "")) or Game.in_transit(m):
+			continue
+		for sq in m.get("squads", []):
+			if Game.team_worth(sq) > 0:
+				out.append({"sq": sq, "army": m})
+	out.sort_custom(func(x, y): return Game.team_worth(x.sq) > Game.team_worth(y.sq))
 	return out
 
 

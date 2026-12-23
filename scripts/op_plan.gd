@@ -11,6 +11,7 @@ extends Control
 
 signal go(plan: Dictionary, dice: bool)
 signal alone                 # the ordinary mission after all
+signal closed                # "Not yet": it waits at the gunship (at_ship)
 
 const WIDE := 1140.0
 const CARD := Vector2(352, 280)
@@ -21,6 +22,7 @@ var kind := ""
 var plan := {}               # job id -> one of `teams`
 var teams: Array = []        # Operation.teams()
 var test := false
+var at_ship := false         # planned at the gunship (Muster): you can walk away from it again
 var _crew := {}              # who does what, the teams that are flown on included (Operation.crew)
 var _on := ""                # the job you're giving a detachment to
 var _foes := {}              # how many droids a job has, as far as you know
@@ -46,10 +48,11 @@ func _init() -> void:
 
 
 ## who: the detachments to pick from (left out: whoever is at pid).
-func open(at: String, op: String, who: Array = [], for_test := false) -> void:
+func open(at: String, op: String, who: Array = [], for_test := false, by_gunship := false) -> void:
 	pid = at
 	kind = op
 	test = for_test
+	at_ship = by_gunship
 	teams = who if not who.is_empty() else Operation.teams(at)
 	plan = Operation.suggest(op, teams)
 	_on = Operation.OPS[op].main
@@ -320,6 +323,10 @@ static func _ranked(t: Dictionary) -> String:
 func _foot() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
+	if at_ship:
+		var back := UITheme.icon_button("left", "Not yet", close)
+		back.custom_minimum_size.y = 46
+		h.add_child(back)
 	if not test and Contacts.joint_at(pid) == "":
 		var one := UITheme.icon_button("person", "Standard mission", func():
 			hide()
@@ -343,6 +350,18 @@ func _foot() -> Control:
 		b.disabled = no != ""
 	UITheme.call_to(ok, no == "")
 	return h
+
+
+func close() -> void:
+	if visible:
+		hide()
+		closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and at_ship and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
 
 
 func _start(dice: bool) -> void:

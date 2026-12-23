@@ -8,14 +8,14 @@ extends RefCounted
 ## light layer so the hangar's lamps stay out of it.
 
 const X := Vector2(-11.5, 0.5)      # inside walls
-const Z := Vector2(9.4, 21.2)
+const Z := Vector2(ShipDecks.HG_BACK + 0.4, ShipDecks.HG_BACK + 12.2)
 const H := 8.0
 const DOOR_X := -6.0
 const DOOR_W := 1.8
 const DOOR_H := 2.6
-const CORE := Vector3(-5.5, 0, 15.6)
+const CORE := Vector3(-5.5, 0, Z.x + 6.2)
 const RAIL_R := 3.25
-const DESK := Vector3(-2.7, 0, 11.2)
+const DESK := Vector3(-2.7, 0, Z.x + 1.8)
 const LAYER := 6
 const GLOW := Color("6fdcff")
 
@@ -91,7 +91,7 @@ static func build(deck: Node3D, back: float, info: Dictionary) -> void:
 		"face": RoomDressing._xf(deck, Transform3D(Basis.IDENTITY, CORE)).origin, "anim": "gest/idle_neutral", "layer": LAYER, "room": "reactor"}
 	RoomDressing.add_stops(info, deck, [
 		[DESK + Vector3(0, 0, -1.05), DESK, "console", 0.0],
-		[Vector3(X.x + 1.9, 0, 13.0), Vector3(X.x, 0, 13.0), "console", 0.0],
+		[Vector3(X.x + 1.9, 0, Z.x + 3.6), Vector3(X.x, 0, Z.x + 3.6), "console", 0.0],
 		[CORE + Vector3(-RAIL_R - 0.55, 0, 0), CORE, "stand", 0.0],
 		[CORE + Vector3(-RAIL_R * 0.72 - 0.42, 0, -RAIL_R * 0.72 - 0.42), CORE, "work", 0.0],
 		[CORE + Vector3(0.6, 0, RAIL_R + 0.55), CORE, "lean", 0.0],
@@ -177,15 +177,15 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 		ShipKit.prop(root, "generator", "Generator", at, 0.4, Color(1.5, 1.5, 1.5))
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(2.0, 0, 2.0))
 		ShipKit.lamp(root, at + Vector3(0, 1.8, -1.3), GLOW, 0.7, 2.6, false)
-	for e in [["ServerA", 12.0], ["ServerB", 14.1]]:
+	for e in [["ServerA", Z.x + 2.6], ["ServerB", Z.x + 4.7]]:
 		var at := Vector3(X.x + 0.62, 0, float(e[1]))
 		ShipKit.prop(root, "servers", String(e[0]), at, PI / 2.0, Color(1.6, 1.6, 1.65))
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, at), Vector3(0.75, 0, 2.0))
 	# Coolant: big runs along the walls, from the core's crown to the walls,
 	# and the red feed lines.
-	var pipes := [["RunB", Vector3(X.y - 0.35, 1.1, 15.4), 0.0, 1.0], ["RunA", Vector3(X.x + 0.35, 2.6, 17.2), PI, 0.9],
+	var pipes := [["RunB", Vector3(X.y - 0.35, 1.1, Z.x + 6.0), 0.0, 1.0], ["RunA", Vector3(X.x + 0.35, 2.6, Z.x + 7.8), PI, 0.9],
 		["RunA", Vector3(-8.4, 2.3, Z.y - 0.35), PI / 2.0, 0.9], ["RunC", Vector3(-3.6, 0.4, Z.y - 0.4), PI / 2.0, 1.1],
-		["RedRun", Vector3(X.y - 0.32, 0.5, 12.6), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, 17.6), 0.0, 1.2],
+		["RedRun", Vector3(X.y - 0.32, 0.5, Z.x + 3.2), 0.0, 1.0], ["RedStraight", Vector3(X.y - 0.3, 2.95, Z.x + 8.2), 0.0, 1.2],
 		["RedRun", Vector3(-9.6, 0.6, Z.x + 0.35), PI / 2.0, 1.0]]
 	for e in pipes:
 		ShipKit.prop(root, "pipes", String(e[0]), e[1], float(e[2]), Color(1.5, 1.5, 1.5), float(e[3]))
@@ -224,7 +224,7 @@ static func _plant(root: Node3D, info: Dictionary, dark: Material) -> void:
 	crown.position = CORE + Vector3(0, 7.1, 0)
 	root.add_child(crown)
 	# Tool chest and spares by the door.
-	for e in [["ammo", "Ammo", Vector3(X.x + 2.2, 0, Z.x + 0.75), PI / 2.0, 1.0], ["crate", "Crate", Vector3(X.y - 1.75, 0, 14.2), 0.1, 0.9]]:
+	for e in [["ammo", "Ammo", Vector3(X.x + 2.2, 0, Z.x + 0.75), PI / 2.0, 1.0], ["crate", "Crate", Vector3(X.y - 1.75, 0, Z.x + 4.8), 0.1, 0.9]]:
 		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.1, 1.1, 1.1), e[4])
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.05, 0, 1.0))
 

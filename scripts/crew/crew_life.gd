@@ -129,6 +129,7 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 	var hangar: Dictionary = decks.get("hangar", {})
 	if not hangar.is_empty():
 		var hy := float(hangar.y)
+		var back := ShipDecks.HG_BACK
 		for s in hangar.get("stops", []):
 			out.append({"name": "reactor %d" % out.size(), "room": "reactor", "deck": "hangar", "at": s.at, "face": s.face, "kind": "console" if s.kind == "console" else "stand"})
 			if s.kind == "work":
@@ -138,23 +139,27 @@ static func places(hub: Dictionary, decks: Dictionary) -> Array:
 				["the gunship's side", Vector3(-4.0, hy, -1.4), Vector3(-1.5, hy, -1.4), ["fix"]],
 				["the end of the fuel cart", Vector3(3.1, hy, -2.33), Vector3(3.1, hy, -3.5), ["hammer"]],
 				["the gunship's cheek", Vector3(0.75, hy, -7.9), Vector3(-1.5, hy, -7.9), ["wipe"]],
-				[PILES[0], Vector3(6.85, hy, 0.1), Vector3(8.0, hy, 0.1), ["haul"]],
+				["the workbench", Vector3(-14.95, hy, 3.4), Vector3(-16.0, hy, 3.4), ["fix"]],
+				[PILES[0], Vector3(11.85, hy, 0.1), Vector3(13.0, hy, 0.1), ["haul"]],
 				[PILES[1], Vector3(1.29, hy, -3.95), Vector3(0.0, hy, -3.95), ["haul"]]]:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "stand", "jobs": e[3], "work": e[2]})
 		for e in [
 				["gunship nose", Vector3(-1.5, hy, -11.6), Vector3(-1.5, hy, -8)],
 				["gunship door", Vector3(-4.75, hy, -4.5), Vector3(-2, hy, -4.5)],
 				["tool cart", Vector3(3.1, hy, -1.75), Vector3(3.1, hy, -3.5)],
-				["crates", Vector3(7.6, hy, 1.0), Vector3(9.2, hy, 1.0)],
-				["hangar console", Vector3(2.3, hy, 7.1), Vector3(2.3, hy, 8.3)],
-				["hangar mouth", Vector3(4.2, hy, -12.6), Vector3(3.0, hy, -18)],
+				["crates", Vector3(14.6, hy, 1.0), Vector3(16.2, hy, 1.0)],
+				["hangar console", Vector3(2.3, hy, back - 1.9), Vector3(2.3, hy, back - 0.7)],
+				["hangar mouth", Vector3(4.2, hy, ShipDecks.HG_FRONT + 3.6), Vector3(3.0, hy, ShipDecks.HG_FRONT - 3.0)],
+				["the fuel tank", Vector3(12.9, hy, -18.2), Vector3(15.2, hy, -18.6)],
+				["the containers", Vector3(-12.6, hy, -25.6), Vector3(-15.0, hy, -26.2)],
 				# (and beside each, for whoever comes to talk)
 				["by the nose", Vector3(0.1, hy, -11.9), Vector3(-1.2, hy, -8)],
 				["by the door", Vector3(-5.0, hy, -2.9), Vector3(-2, hy, -3.4)],
 				["by the tool cart", Vector3(1.7, hy, -1.3), Vector3(3.0, hy, -3.2)],
-				["by the crates", Vector3(7.3, hy, 2.4), Vector3(9.2, hy, 1.4)],
-				["by the console", Vector3(3.8, hy, 6.7), Vector3(2.6, hy, 8.3)],
-				["by the mouth", Vector3(5.7, hy, -12.2), Vector3(4.4, hy, -18)]]:
+				["by the crates", Vector3(14.3, hy, 2.4), Vector3(16.2, hy, 1.4)],
+				["by the console", Vector3(3.8, hy, back - 2.3), Vector3(2.6, hy, back - 0.7)],
+				["by the mouth", Vector3(5.7, hy, ShipDecks.HG_FRONT + 4.0), Vector3(4.4, hy, ShipDecks.HG_FRONT - 3.0)],
+				["by the fuel tank", Vector3(12.6, hy, -16.7), Vector3(15.2, hy, -18.0)]]:
 			out.append({"name": e[0], "room": "hangar", "deck": "hangar", "at": e[1], "face": e[2], "kind": "console" if e[0] == "hangar console" else "stand"})
 	var cockpit: Dictionary = decks.get("cockpit", {})
 	if not cockpit.is_empty():

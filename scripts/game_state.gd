@@ -108,6 +108,10 @@ var _next_space_id := 1
 var _next_fleet := 1
 var _space_tick := 0.0
 var hold := false            # main.gd holds the clock while a battle is being fought
+## A landing that waits for you at the gunship (v0.148): {pid, alone: as an
+## ordinary mission, where it could be one with several jobs}. The war is on
+## hold until it has gone down (or the dice have settled it).
+var ground_call := {}
 var _quiet := false          # no sounds (dice-rolled fights, see auto_resolve)
 var promotions: Array = []   # {name, num, from, to, at}: copy these into your tracker
 ## Pre-game option (difficulty screen): write every promotion of a tracker
@@ -123,6 +127,9 @@ var regiments := {}
 var armour_open := {}
 ## Classes unlocked through the crew's handbooks (Handbooks): got, known, study.
 var handbooks := {}
+## The craft on the hangar's pad (v0.148): "gunship" or "shuttle". You change
+## one for the other at the terminal down there (CommandRoom.swap_craft).
+var pad_craft := "gunship"
 ## Secrets you've found round the ship (Finds): id -> {turn, shown}.
 var finds := {}
 const PROMO_FILE := "clone-army-promotions.json"
@@ -245,6 +252,8 @@ func new_campaign(from_tracker: bool = false) -> void:
 	regiments.clear()
 	armour_open.clear()
 	handbooks = {}
+	pad_craft = "gunship"
+	ground_call = {}
 	finds = {}
 	generals_down.clear()
 	admirals.clear()
@@ -1316,7 +1325,17 @@ func set_paused(on: bool) -> void:
 	changed.emit()
 
 
+## A landing waits at the gunship: time doesn't go on before that.
+func _landing_first() -> bool:
+	if ground_call.is_empty():
+		return false
+	message.emit("First: ground mission. Gunship: hangar.")
+	return true
+
+
 func toggle_pause() -> void:
+	if paused and _landing_first():
+		return
 	Sfx.play("clock_pause")
 	if running_next_turn():
 		_end_next_turn()
@@ -1328,6 +1347,8 @@ func toggle_pause() -> void:
 ## Pick a speed (1-4). Picking one also unpauses.
 func set_speed(k: int) -> void:
 	k = clampi(k, 1, SPEEDS.size() - 1)
+	if paused and _landing_first():
+		return
 	if running_next_turn():
 		_end_next_turn()
 	speed = k
@@ -1363,7 +1384,7 @@ func running_next_turn() -> bool:
 ## The opening only has turns to skip while you wait on something (the
 ## supply shuttle, the Separatist fleet).
 func can_next_turn() -> bool:
-	return game_over == "" and (not Prologue.active() or Prologue.waiting())
+	return game_over == "" and ground_call.is_empty() and (not Prologue.active() or Prologue.waiting())
 
 
 func _end_next_turn() -> void:
@@ -2852,7 +2873,7 @@ func save_data() -> Dictionary:
 		"battles": _saved_battles(), "encounters": encounters, "fleets": fleets, "scouting": scouting,
 		"next_space_id": _next_space_id, "next_fleet": _next_fleet, "eco": eco,
 		"story": story, "difficulty": difficulty, "fallen": fallen,
-		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "finds": finds, "admirals": admirals,
+		"sync_promotions": sync_promotions, "promo_feed": promo_feed, "regiments": regiments, "armour_open": armour_open, "handbooks": handbooks, "pad_craft": pad_craft, "ground_call": ground_call, "finds": finds, "admirals": admirals,
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
@@ -2868,7 +2889,7 @@ func can_save() -> bool:
 func save_block() -> String:
 	if phase == "new":
 		return "Start a campaign first."
-	if hold:
+	if hold and ground_call.is_empty():
 		return "Finish the battle first"
 	return ""
 
@@ -2986,6 +3007,7 @@ func load_data(data) -> bool:
 	regiments = data.get("regiments", {})
 	armour_open = data.get("armour_open", {})
 	handbooks = data.get("handbooks", {})
+	pad_craft = "shuttle" if String(data.get("pad_craft", "")) == "shuttle" else "gunship"
 	finds = data.get("finds", {})
 	admirals = data.get("admirals", {})
 	admiral_grudge = data.get("admiral_grudge", {})
@@ -3035,7 +3057,11 @@ func load_data(data) -> bool:
 		if _soften_frontier() > 0:
 			_log("Intel: the nearest Separatist worlds are lightly defended")
 	_bring_in_stranded()
-	hold = false
+	# (Saved while a landing was waiting at the gunship: it still is.)
+	ground_call = data.get("ground_call", {})
+	if not ground_call.is_empty() and not ground_contest(String(ground_call.get("pid", ""))):
+		ground_call = {}
+	hold = not ground_call.is_empty()
 	_run_buildings()
 	changed.emit()
 	return true

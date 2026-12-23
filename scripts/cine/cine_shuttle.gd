@@ -1016,18 +1016,18 @@ class Handles extends CineLaat.Straps:
 		pass
 
 
-## What a cut wants lit: the hangar's four roof lamps (forward pair, aft
-## pair), the mouth's blue, the two beacons, her bay's four lamps and the
-## lamp over the rack. (The renderer takes eight lamps an object: no cut has
-## more than that reaching any one thing.)
+## What a cut wants lit: the hangar's six roof lamps (the pair by the mouth,
+## the pair over her nose, the pair aft), the mouth's blue, the two beacons,
+## her bay's four lamps and the lamp over the rack. (The renderer takes eight
+## lamps an object: no cut has more than that reaching any one thing.)
 const MIX := {
-	"alarm": {"fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
-	"rack": {"fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
-	"ramp": {"fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 1.0, 1.0], "rack": 0.0},
-	"inside": {"fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
-	"pilot": {"fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 0.55, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
-	"bay": {"fore": 0.0, "aft": 0.0, "mouth": 0.0, "red": 0.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
-	"leave": {"fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
+	"alarm": {"far": 0.6, "fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 1.0], "rack": 1.0},
+	"rack": {"far": 0.6, "fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 1.0},
+	"ramp": {"far": 0.6, "fore": 0.6, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 1.0, 1.0], "rack": 0.0},
+	"inside": {"far": 0.5, "fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 1.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
+	"pilot": {"far": 0.5, "fore": 0.5, "aft": 0.0, "mouth": 1.0, "red": 0.55, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
+	"bay": {"far": 0.0, "fore": 0.0, "aft": 0.0, "mouth": 0.0, "red": 0.0, "bay": [1.0, 1.0, 1.0, 1.0], "rack": 0.0},
+	"leave": {"far": 0.7, "fore": 0.6, "aft": 0.6, "mouth": 1.0, "red": 1.0, "bay": [0.0, 0.0, 0.0, 0.0], "rack": 0.0},
 }
 
 
@@ -1035,6 +1035,8 @@ const MIX := {
 static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 	var st := CineHangar.stage(s, [], outside, opts, false)
 	var root: Node3D = st.root
+	# (the little ship over the craft terminal is the one she stands in for)
+	ShipDecks.craft_shown(st.info, true)
 	# The gunship's pad goes, and the rack's own carbines (the men's are put
 	# there, each where its man's hand will find it).
 	for n in root.get_children():
@@ -1047,18 +1049,18 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 				n.queue_free()
 	var cart: Node3D = root.find_child("FuelCart", false, false)
 	if cart != null:
-		cart.position = Vector3(9.3, 0.0, -6.4)
-		cart.rotation.y = 0.12
+		cart.position = ShipDecks.CART_ASIDE
+		cart.rotation.y = ShipDecks.CART_TURN
 	s.env.ambient_light_energy = 0.62
 	# ---- the room's lamps, by what they are
-	var lights := {"fore": [], "aft": [], "mouth": [], "red": [], "bay": [], "rack": [], "glow": []}
+	var lights := {"far": [], "fore": [], "aft": [], "mouth": [], "red": [], "bay": [], "rack": [], "glow": []}
 	for n in root.get_children():
 		if not (n is OmniLight3D):
 			continue
 		var l := n as OmniLight3D
 		l.set_meta("full", l.light_energy)
-		if l.position.y > ShipDecks.HG_H - 2.0:
-			(lights.fore if l.position.z < -5.0 else lights.aft).append(l)
+		if l.position.y > ShipDecks.LAMP_Y - 1.0:
+			(lights.far if l.position.z < -16.0 else (lights.fore if l.position.z < -5.0 else lights.aft)).append(l)
 		elif l.position.z < ShipDecks.HG_FRONT + 3.0:
 			lights.mouth.append(l)
 		else:
@@ -1083,9 +1085,9 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 		o.set_meta("full", 0.55)
 		ship.add_child(o)
 		lights.bay.append(o)
-	# ---- the alarm: a beacon on each wall, forward, a red beam going round
+	# ---- the alarm: a beacon on the mast either side of her, a red beam going round
 	var beacons := []
-	for e in [[Vector3(-10.5, 6.3, -9.5), 0.0], [Vector3(10.5, 6.3, -4.0), 2.4]]:
+	for e in [[HangarBay.BEACONS[0], 0.0], [HangarBay.BEACONS[1], 2.4]]:
 		var hub := Node3D.new()
 		hub.position = e[0]
 		root.add_child(hub)
@@ -1134,7 +1136,7 @@ static func stage(s: CineShot, outside := "space", opts := {}) -> Dictionary:
 
 static func _mix(lights: Dictionary, called: String, alarm := 1.0) -> void:
 	var mix: Dictionary = MIX[called]
-	for key in ["fore", "aft", "mouth", "red", "rack"]:
+	for key in ["far", "fore", "aft", "mouth", "red", "rack"]:
 		for l in lights[key]:
 			var k := float(mix[key]) * (alarm if key == "red" else 1.0)
 			(l as Light3D).visible = k > 0.001
@@ -1220,7 +1222,7 @@ static func embark(opts := {}) -> CineShot:
 		var up := 0.42 * E(t, lift, lift + 1.7) + 0.58 * E(t, leave - 0.3, leave + 1.5)
 		var jolt := CineLaat._ring(t - lift + 0.05, 0.8, 0.3) if t > lift - 0.05 else 0.0
 		var go := maxf(t - leave - HOVERS, 0.0)
-		var out := 2.0 * go * go * E(go, 0.0, 0.9)
+		var out := (2.0 + 0.2 * go) * go * go * E(go, 0.0, 0.9)      # (50 m: right out of the mouth before the cut)
 		var hover := up * (1.0 - E(go, 0.3, 1.6))
 		ship.position = P + Vector3(0.03 * sin(t * 1.9) * hover, 0.55 * up + run_up * 0.0016 * sin(t * 41.0) - 0.02 * jolt + 0.03 * sin(t * 2.6 + 1.0) * hover, -out)
 		ship.rotation = Vector3(deg_to_rad(0.05 * run_up * sin(t * 33.0) + 0.9 * jolt - 1.3 * up * (1.0 - E(go, 0.0, 1.0)) - 2.4 * E(go, 0.0, 1.2)),

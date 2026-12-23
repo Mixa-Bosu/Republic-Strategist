@@ -39,6 +39,7 @@ signal regiments_requested(reg: String)   # the regiment channels ("" = whoever 
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 signal menu_requested      # the game menu: save, load, exit (v0.48)
 signal muster_requested    # a mission waits at the gunship: the squad pick (Muster)
+signal brief_requested     # ... and its call again: what is waiting down there
 signal item_found(id: String)   # you've picked up one of the ship's secrets (Finds)
 
 const HOLOTABLE_MODELS := ["res://assets/models/holotable.glb", "res://assets/models/holotable.gltf"]
@@ -94,7 +95,7 @@ var _desk: HangarDesk           # the hangar's deck console
 var _desk_k := 0.0              # how far the camera is on its way to the desk's view (0..1)
 var mustering := false          # the squad pick is open at the gunship (main's MusterPanel): the same view
 var gunship_door := Vector2.INF # her door on the screen, once that view is there
-var _shuttle_in := false        # the attack shuttle stands in the hangar in the gunship's place (craft_check)
+var _shuttle_in := false        # the attack shuttle stands on the hangar's pad in the gunship's place (Game.pad_craft)
 var _hud: HubHud                # everything on screen while you're on foot
 var _left: VBoxContainer        # the left side of the map: the checklist, your ships
 var _ships_pane: GlassPane
@@ -1205,12 +1206,15 @@ func _apply_view() -> void:
 		if _desk_k > 0.0 and _deck == "hangar":
 			# At the deck console: the view stands back so the ship, the bay and
 			# the panes round them all fit.
-			# (With the attack shuttle in: from by the mouth, her nose and the
-			# ramp in the picture, since from the console there is only her
-			# stern to see.)
+			# (With the attack shuttle in: from the mouth's side, all of her with
+			# her nose and the ramp in front, since from the console there is
+			# only her stern to see.)
 			var base: Vector3 = (_decks.hangar.root as Node3D).position
 			var eye := base + (SHUTTLE_EYE if _shuttle_in else HangarDesk.EYE)
 			var look := base + (SHUTTLE_LOOK if _shuttle_in else HangarDesk.LOOK)
+			if mustering:
+				# (the squad pick is a list down the left: she stands to the right of it)
+				look = base + (SHUTTLE_PICK if _shuttle_in else GUNSHIP_PICK)
 			var k := _desk_k * _desk_k * (3.0 - 2.0 * _desk_k)
 			var there := Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
 			_camera.transform = to_xf.interpolate_with(there, k)
@@ -1226,6 +1230,17 @@ func _apply_view() -> void:
 	_camera.set_cull_mask_value(RoomDressing.OVERHEAD_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.ANNEX_LAYER, on_foot)
 	_camera.set_cull_mask_value(RoomDressing.TABLE_LAYER, not on_foot)
+	# Down in the hangar the sky goes where you go (its dome hangs round the
+	# war room, 40 m up, and the bay's mouth would be too near its side).
+	var dome: Node3D = _dressing.get("window_dome")
+	if dome != null:
+		var low := _deck == "hangar" and on_foot
+		dome.global_position = _camera.global_position if low else Vector3(0, 2.6, 0)
+		dome.scale = Vector3.ONE * (1.6 if low else 1.0)
+		var sky := (dome as MeshInstance3D).material_override as ShaderMaterial
+		if sky != null and in_canyon():
+			# (the way out of the canyon is the way out of the room you're in)
+			sky.set_shader_parameter("ahead", Vector3(0, 0, -1) if low else sky.get_meta("ahead", Vector3(0, 0, 1)))
 	_show_rooms(on_foot)
 
 
@@ -1793,8 +1808,8 @@ func warm_spots() -> Array:
 	for e in [["Mess hall", 2.1, 9.3, -1.6, 15.6], ["Mess hall", -1.6, 16.6, 2.6, 11.0]]:
 		out.append([e[0], mess.call(e[1], 1.6, e[2]), mess.call(e[3], 1.2, e[4])])
 	for e in [["Cockpit", "cockpit", Vector3(0, 1.6, 2.6), Vector3(0, 1.1, -2.6)], ["Cockpit", "cockpit", Vector3(0, 1.6, -0.9), Vector3(0, 1.3, 3.2)],
-			["Hangar", "hangar", Vector3(6.4, 1.8, 7.0), Vector3(-3.0, 1.8, -4.0)], ["Hangar", "hangar", Vector3(-7.5, 1.8, -12.5), Vector3(-1.0, 2.2, 4.0)],
-			["Reactor room", "hangar", Vector3(-6.0, 1.7, 10.0), Vector3(-5.5, 2.4, 15.6)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, 19.6), Vector3(-6.4, 2.0, 13.0)]]:
+			["Hangar", "hangar", Vector3(6.4, 1.8, 13.0), Vector3(-3.0, 2.4, -6.0)], ["Hangar", "hangar", Vector3(-7.5, 1.8, -28.0), Vector3(-1.0, 3.2, 4.0)],
+			["Reactor room", "hangar", Vector3(-6.0, 1.7, ReactorRoom.Z.x + 0.6), Vector3(-5.5, 2.4, ReactorRoom.CORE.z)], ["Reactor room", "hangar", Vector3(-0.6, 1.7, ReactorRoom.Z.x + 10.2), Vector3(-6.4, 2.0, ReactorRoom.Z.x + 3.6)]]:
 		if _decks.has(e[1]):
 			var base := Vector3(0, float((_decks[e[1]] as Dictionary).y), 0)
 			out.append([e[0], base + e[2], base + e[3]])
@@ -2105,9 +2120,13 @@ func _interact() -> void:
 			army_requested.emit()
 		"records":
 			story_requested.emit()
+		"craft":
+			swap_craft()
 		"gunship":
 			# A mission that waits on you here: who goes (Muster). Else your teams.
-			if Muster.waiting() != "":
+			if not Muster.craft_ready():
+				Sfx.play("ui_refused")
+			elif Muster.waiting() != "":
 				muster_requested.emit()
 			else:
 				army_requested.emit()
@@ -2287,12 +2306,16 @@ func _walk_look() -> void:
 		if tt >= 0.0 and tt < best:
 			best = tt
 			_look_at = "teams"
+		var ts := HubWalk.ray_cylinder(o, d, hg.craft_desk - Vector3(0, 1.0, 0), 0.8, 2.2)
+		if ts >= 0.0 and ts < best:
+			best = ts
+			_look_at = "craft"
 		var te := HubWalk.ray_cylinder(o, d, (hg.engine_desk as Vector3) - Vector3(0, 1.0, 0), 1.3, 2.0) if hg.has("engine_desk") else -1.0
 		if te >= 0.0 and te < best:
 			best = te
 			_look_at = "engine_desk"
 		var tg := HubWalk.ray_cylinder(o, d, _gunship_at(), 3.0 if _shuttle_in else 2.4, 4.5)
-		if tg >= 0.0 and tg < best + 0.6 and _look_at == "":
+		if tg >= 0.0 and tg < best + 0.6 and _look_at == "" and _swap == null:
 			best = tg
 			_look_at = "gunship"
 	if _crew_talkable():
@@ -2375,21 +2398,31 @@ func _gunship_at() -> Vector3:
 	return (_decks.hangar.root as Node3D).position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
 
 
-## Which craft stands in the hangar: the gunship, or the attack shuttle for
-## as long as a boarding party is wanted there (v0.130: she is what takes
-## them, and her scenes begin in this room with her where the gunship was).
-## One is changed for the other only where you can't see it happen: on
-## another deck, or `unseen` (a cutscene is over the room, or you have this
-## moment come down in the lift).
-const SHUTTLE_EYE := Vector3(8.4, 1.7, -14.3)
-const SHUTTLE_LOOK := Vector3(-1.2, 2.4, -8.6)
+## Which craft stands in the hangar is yours to pick (v0.148, Casper: "a
+## terminal where I can swap the LAAT and the Nu class shuttle"): Game keeps
+## it, and the terminal aft of the pad changes it (swap_craft). A boarding
+## party goes by attack shuttle and a landing by gunship, so the terminal says
+## which one is needed while a mission waits (Muster.craft).
+const SHUTTLE_EYE := Vector3(11.0, 1.8, -18.5)
+const SHUTTLE_LOOK := Vector3(-0.6, 4.4, -7.0)
+const SHUTTLE_PICK := Vector3(3.6, 3.6, -5.0)    ## ... and where it looks for the squad pick
+const GUNSHIP_PICK := Vector3(-7.7, 3.0, -0.7)
 const SHUTTLE_DOOR := Vector3(0.5, 1.2, -11.2)   ## the top of her ramp, in her own space
 
+var _swap: CraftSwap            # one craft fading into the other, right now
+var _ring_box: Array = []       # the ring as something you can't walk into meanwhile
+
+
+## The craft on the pad as Game has it, at once: where you can't see it
+## happen (on another deck, or `unseen`: a cutscene is over the room, or you
+## have this moment come down in the lift).
 func craft_check(unseen := false) -> void:
-	if not _decks.has("hangar"):
+	if not _decks.has("hangar") or not (unseen or _deck != "hangar" or not visible):
 		return
-	var want := Muster.waiting() == "prize"
-	if want == _shuttle_in or not (unseen or _deck != "hangar" or not visible):
+	if _swap != null:
+		_swap.finish()
+	var want := Game.pad_craft == "shuttle"
+	if want == _shuttle_in:
 		return
 	_shuttle_in = want
 	var h: Dictionary = _decks.hangar
@@ -2400,6 +2433,46 @@ func craft_check(unseen := false) -> void:
 		_walk.pos = h.spawn
 		_walk.yaw = h.spawn_yaw
 		_walk.vel = Vector3.ZERO
+	_walk_obstacles()
+
+
+## Why the terminal won't swap them right now, or "".
+func swap_block() -> String:
+	if lift_locked() or (in_canyon() and Muster.craft_ready()):
+		return "Locked"             # (the opening has one flight in it, and it's the gunship's)
+	if _swap != null:
+		return "Swap in progress"
+	if _deck == "hangar" and ShipDecks.in_ring(_walk.pos):
+		return "Stand clear of the pad"
+	return ""
+
+
+## The terminal's one job: the other craft, in front of you.
+func swap_craft() -> void:
+	if swap_block() != "":
+		Sfx.play("ui_refused")
+		return
+	var h: Dictionary = _decks.hangar
+	var want := not _shuttle_in
+	Game.pad_craft = "shuttle" if want else "gunship"
+	Game.queue_save()
+	Sfx.play("ui_confirm")
+	_ring_box = ShipDecks.ring_box()
+	(h.boxes as Array).append(_ring_box)
+	h["ring_boxes"] = [_ring_box]
+	_roam.make_way(want)
+	_swap = CraftSwap.begin(h, want, _roam.pile(1) if want else [])
+	_swap.clear = _roam.pad_clear.bind(want)
+	_swap.clears_in = _roam.pad_clears_in.bind(want)
+	_swap.gone.connect(func():
+		_shuttle_in = want
+		ShipDecks.craft_boxes(h, want)
+		_roam.clear_hangar(want, true))
+	_swap.drawn.connect(_roam.sweep.bind(want))
+	_swap.done.connect(func():
+		(h.boxes as Array).erase(_ring_box)
+		_swap = null
+		_walk_obstacles())
 	_walk_obstacles()
 
 
@@ -2472,10 +2545,15 @@ func _make_tags() -> Array:
 	elif _look_at == "records":
 		out.append({"id": "records", "at": (_dressing.records_at as Vector3) + Vector3(0, 0.5, 0), "lift": 16.0, "title": "Crew records",
 			"sub": "Story: %d%%" % int(CrewFile.total() * 100.0), "keys": [["E", "Open"]]})
-	elif _look_at == "gunship":
+	elif _look_at == "gunship" or (_look_at == "" and here == "hangar" and _deck == "hangar" and Muster.waiting() != "" and _swap == null):
+		# (Amber from anywhere in the bay for as long as somebody has to go.)
 		var due := Muster.waiting() != ""
-		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Attack shuttle" if _shuttle_in else "Gunship", "sub": Muster.where() if due else "Detachments", "amber": due,
-			"keys": [["E", "Pick a detachment" if due else "Load a detachment"]]})
+		var tag := {"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": Muster.craft_name(Game.pad_craft),
+			"sub": Muster.where() if due else "Detachments", "amber": due, "keys": [["E", "Pick a detachment" if due else "Load a detachment"]] if _look_at == "gunship" else []}
+		if not Muster.craft_ready():
+			# (the other craft takes them: the terminal has the amber tag)
+			tag.merge({"sub": "Needed: %s" % Muster.craft_name(Muster.craft()), "amber": false, "keys": []}, true)
+		out.append(tag)
 	elif _look_at.begins_with("lift:"):
 		var to := _look_at.substr(5)
 		for pn in _lift_of(_deck).get("panels", []):
@@ -2491,8 +2569,32 @@ func _make_tags() -> Array:
 					tag["sub"] = "Locked"
 				else:
 					tag["keys"] = [["E", _lift_label(to)]]
+	if _deck == "hangar" and here == "hangar":
+		_craft_tag(out)
 	_mark_spots(out)
 	return out
+
+
+## The craft terminal's: while you look at it, or in amber for as long as a
+## mission waits for the craft that isn't on the pad.
+func _craft_tag(out: Array) -> void:
+	var hot := _look_at == "craft"
+	var needed := not Muster.craft_ready()
+	if not (hot or needed or _swap != null):
+		return
+	var other := "gunship" if _shuttle_in else "shuttle"
+	var why := swap_block()
+	var tag := {"id": "craft", "at": (_decks.hangar.craft_desk as Vector3) + Vector3(0, 1.15, 0), "lift": 34.0, "title": "Craft terminal", "amber": needed,
+		"sub": "Needed: %s" % Muster.craft_name(Muster.craft()) if needed else "On the pad: %s" % Muster.craft_name(Game.pad_craft)}
+	if _swap != null:
+		tag["sub"] = "Incoming: %s" % Muster.craft_name(Game.pad_craft)
+		tag["amber"] = false
+	elif why != "":
+		if hot:
+			tag["sub"] = why
+	elif hot:
+		tag["keys"] = [["E", "Swap to %s" % Muster.craft_name(other).to_lower()]]
+	out.append(tag)
 
 
 func _first_alert(id: String) -> String:
@@ -3484,7 +3586,7 @@ func _refresh_alerts() -> void:
 		_comlink.refresh(_room_list(), _alerts)
 	_refresh_hc()
 	(_link_btn.get_child(0).get_child(1) as Label).text = "Comlink" if _alerts.is_empty() else "Comlink  %d" % _alerts.size()
-	UITheme.call_to(_link_btn, _alerts.any(func(a): return not a.direct and a.id not in ["orders", "battle"]))
+	UITheme.call_to(_link_btn, _alerts.any(func(a): return (not a.direct or a.id == "muster") and a.id not in ["orders", "battle"]))
 	var sig := ""
 	for a in _alerts:
 		if a.direct:
@@ -3511,6 +3613,8 @@ func answer_alert(id: String) -> void:
 			call_requested.emit()
 		"prize":
 			prize_requested.emit()
+		"muster":
+			brief_requested.emit()
 		"hc":
 			_open_hc()
 
@@ -3648,6 +3752,15 @@ func go_to_room(id: String, who := "") -> void:
 		_lifting = false
 		_fade.hide()
 		_set_deck(_deck))
+
+
+## To the gunship, where something waits for you (Muster): down to the hangar
+## from wherever you are, or a word about it when you're there already.
+func to_gunship() -> void:
+	if walking and _deck == "hangar":
+		toast(Muster.where())
+		return
+	go_to_room("hangar")
 
 
 ## Rooms you need the lift for.
@@ -4187,7 +4300,7 @@ func _on_screen() -> bool:
 ## Close enough to the map for the team to talk (Casper: only when zoomed in).
 ## On foot in the room you hear them too.
 func _zoomed_in() -> bool:
-	return _on_screen() and (walking or _moving_view or _distance <= ZOOM_TALK)
+	return _on_screen() and not mustering and (walking or _moving_view or _distance <= ZOOM_TALK)
 
 
 ## An enemy world's forces: only what you've found out (Casper, v0.20).

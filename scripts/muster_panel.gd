@@ -13,6 +13,10 @@ signal closed
 ## "Change teams": somebody who can build detachments should open (the
 ## button only shows while something listens).
 signal teams_requested
+## A landing of your own (Muster "ground"): the dice settle it with the picked
+## detachment, or it is planned as a mission with several jobs after all.
+signal dice(army_id: int, squad_name: String)
+signal jobs_requested
 
 
 ## The gunship's door on the screen (the hub sets it): the pane's line ends there.
@@ -27,6 +31,8 @@ var door_from := Callable()
 
 var _pane: PanelContainer
 var _foot: HBoxContainer
+var _dice: Button
+var _jobs: Button
 var _teams: Array = []
 var _pick := 0
 var _where := ""
@@ -40,17 +46,17 @@ func _init() -> void:
 
 func _ready() -> void:
 	_pane = PanelContainer.new()
-	_pane.anchor_left = 0.5
-	_pane.anchor_right = 0.5
-	_pane.offset_left = -340
-	_pane.offset_right = 340
+	# (Down the left since v0.148: with four detachments it stood right in
+	# front of the ship it is about.)
+	_pane.offset_left = LEFT
+	_pane.offset_right = LEFT + WIDE
 	_pane.offset_top = 26
-	_pane.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_pane)
 	_foot = HBoxContainer.new()
 	_foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_foot.add_theme_constant_override("separation", 12)
-	_foot.anchor_right = 1
+	_foot.offset_left = LEFT
+	_foot.offset_right = LEFT + WIDE
 	_foot.anchor_top = 1
 	_foot.anchor_bottom = 1
 	_foot.offset_top = -70
@@ -60,6 +66,13 @@ func _ready() -> void:
 	var back := UITheme.icon_button("left", "Not yet", close)
 	back.custom_minimum_size = Vector2(0, 44)
 	_foot.add_child(back)
+	_jobs = UITheme.icon_button("menu", "Plan jobs", func():
+		hide()
+		jobs_requested.emit())
+	_dice = UITheme.icon_button("ff", "Auto-resolve", func(): _send(dice))
+	for b in [_jobs, _dice]:
+		b.custom_minimum_size = Vector2(0, 44)
+		_foot.add_child(b)
 	var go := UITheme.call_to(UITheme.icon_button("up", "Launch", _launch))
 	go.custom_minimum_size = Vector2(150, 44)
 	_foot.add_child(go)
@@ -94,12 +107,16 @@ func close() -> void:
 
 
 func _launch() -> void:
+	_send(launched)
+
+
+func _send(how: Signal) -> void:
 	if _teams.is_empty():
 		return
 	var e: Dictionary = _teams[_pick]
 	Sfx.play("ui_confirm")
 	hide()
-	launched.emit(int(e.army.id), String(e.sq.name))
+	how.emit(int(e.army.id), String(e.sq.name))
 
 
 func _process(_delta: float) -> void:
@@ -140,7 +157,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if door == Vector2.INF or _pane == null:
 		return
-	var from := Vector2(_pane.position.x + _pane.size.x * 0.62, _pane.position.y + _pane.size.y)
+	var from := Vector2(_pane.position.x + _pane.size.x, clampf(door.y, _pane.position.y + 20.0, _pane.position.y + _pane.size.y - 20.0))
 	draw_line(from, door, Color(UITheme.GOLD, 0.9), 1.6, true)
 	draw_circle(door, 3.4, UITheme.GOLD)
 
@@ -160,8 +177,13 @@ func _fill() -> void:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
 	# (a boarding party goes by attack shuttle, and she is what stands there then)
-	names.add_child(UITheme.title("Attack shuttle" if Muster.waiting() == "prize" else "Gunship", 22))
+	names.add_child(UITheme.title(Muster.craft_name(Muster.craft()), 22))
 	names.add_child(UITheme.label(_where, 15, UITheme.GOLD))
+	for line in Muster.facts():
+		names.add_child(UITheme.label(String(line), 14, UITheme.MUTED, true))
+	var landing := Muster.waiting() == "ground"
+	_dice.visible = landing and not _teams.is_empty()
+	_jobs.visible = landing and Muster.jobs_at(String(Game.ground_call.pid)) != ""
 	if not teams_requested.get_connections().is_empty():
 		var change := UITheme.icon_button("helmet", "Change teams", func(): teams_requested.emit(), 18)
 		change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -190,6 +212,8 @@ func _fill() -> void:
 	queue_redraw()
 
 
+const LEFT := 34.0
+const WIDE := 640.0
 const ROW_H := 86
 ## How many of his men's faces a row shows before it says "+2".
 const SEATS := 5

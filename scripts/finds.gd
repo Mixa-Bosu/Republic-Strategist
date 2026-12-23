@@ -30,7 +30,7 @@ extends RefCounted
 const LIST := {
 	"9th": {"name": "9th GICC Skin", "full": "General Infantry Combat Corps", "reg": "9", "art": "inksans_fan2166", "tint": "f0607a",
 		"kits": [["9_trooper", "Trooper"], ["9_arf", "ARF"]],
-		"deck": "hangar", "room": "reactor", "layer": ReactorRoom.LAYER, "at": Vector3(-10.55, 0.152, 20.0), "yaw": 3.6, "tag": "Clone figure",
+		"deck": "hangar", "room": "reactor", "layer": ReactorRoom.LAYER, "at": Vector3(-10.55, 0.152, ReactorRoom.Z.x + 10.6), "yaw": 3.6, "tag": "Clone figure",
 		"spot": "reactor room, on the foot of the generator in the far left corner"},
 	"sharp": {"name": "Sharpshooter Skin", "full": "Clone sniper", "reg": "sharp", "art": "@SmacksArt", "tint": "d9a6d6",
 		"kits": [["sharp_trooper", "Sniper"]],

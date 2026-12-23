@@ -69,6 +69,7 @@ class Man:
 	var from := Transform3D.IDENTITY
 	var t := 0.0
 	var held := false          # you're talking to him
+	var brisk := false         # he's clearing the pad (make_way)
 	var busy := false          # he's in a chat, or on his way to one: he stays till it's over
 	var look := Vector3.INF    # something he turns to while he stands
 	var looks := Vector3.INF   # what that will be in a moment
@@ -117,7 +118,9 @@ var _hurt := {}                # and id -> true: he's wounded
 var _ask := 0
 var _held_at := 0
 var _stacked := 0.0            # seconds till somebody moves the crates again
-var _clear := false            # the attack shuttle fills the hangar: nobody under her (clear_hangar)
+var _clear := false            # the attack shuttle fills the pad: nobody under her (clear_hangar)
+var _floors := {}              # the hangar's floor plan, by whether she is there: true, false (_floor_of)
+var _making := {}              # ... and one that is being made on another thread: [its task, [the plan]]
 
 
 func setup(r: Node3D) -> void:
@@ -128,7 +131,7 @@ func setup(r: Node3D) -> void:
 	_plans["hub"] = CrewPaths.new(r._dressing.boxes, r._dressing.walls, [[Vector2.ZERO, 1.12]])
 	if r._decks.has("hangar"):
 		var h: Dictionary = r._decks.hangar
-		_plans["hangar"] = CrewPaths.new(h.boxes, h.walls, [])
+		_plans["hangar"] = _floor_of(h, bool(h.get("shuttle_in", false)))
 	if r._decks.has("cockpit"):
 		var c: Dictionary = r._decks.cockpit
 		_plans["cockpit"] = CrewPaths.new(c.boxes, c.walls, [])
@@ -143,12 +146,12 @@ func setup(r: Node3D) -> void:
 ## already (ShipDecks.craft_in), while nobody is looking.
 const CLEAR_POST := [Vector3(6.9, 0.0, -9.6), Vector3(1.0, 0.0, -11.0)]   ## where a man posted under her stands, and what he looks at
 
-func clear_hangar(yes: bool) -> void:
-	if yes == _clear or not room._decks.has("hangar"):
+func clear_hangar(yes: bool, live := false) -> void:
+	if not live and yes == _clear or not room._decks.has("hangar"):
 		return
 	_clear = yes
 	var h: Dictionary = room._decks.hangar
-	_plans["hangar"] = CrewPaths.new(h.boxes, h.walls, [])
+	_plans["hangar"] = _floor_of(h, yes)
 	if yes and tools.has("crates"):
 		for c: Node3D in pile(1):
 			stack(c, 0)
@@ -156,6 +159,9 @@ func clear_hangar(yes: bool) -> void:
 		# (what a watch looks out on from down there is worked out again too)
 		if absf((at as Vector3).y - float(h.y)) < 1.0:
 			guard._faces.erase(at)
+	if live and on:
+		_round_her(yes)
+		return
 	for m: Man in men.values():
 		if m.rig == null:
 			continue
@@ -184,6 +190,120 @@ func clear_hangar(yes: bool) -> void:
 			if not some.is_empty():
 				to = some
 		_put(m, to)
+
+
+## The hangar's floor plan with either craft on the pad. (Kept: working one
+## out takes a moment, and nothing else down there moves. The other one is
+## made on another thread while the first fades out: make_way.)
+func _floor_of(h: Dictionary, shuttle: bool) -> CrewPaths:
+	if _making.has(shuttle):
+		WorkerThreadPool.wait_for_task_completion(_making[shuttle][0])
+		_floors[shuttle] = _making[shuttle][1][0]
+		_making.erase(shuttle)
+	if not _floors.has(shuttle):
+		_floors[shuttle] = CrewPaths.new(_boxes_with(h, shuttle), h.walls, [])
+	return _floors[shuttle]
+
+
+static func _boxes_with(h: Dictionary, shuttle: bool) -> Array:
+	var fixed: Array = (h.boxes as Array).filter(func(b): return not b in h.gunship_boxes and not b in h.shuttle_boxes and not b in h.get("ring_boxes", []))
+	return fixed + (h.shuttle_boxes if shuttle else h.gunship_boxes)
+
+
+## The same with you looking on (CraftSwap): the moment it begins, whoever
+## is where the next craft will stand puts down what he's doing and walks out
+## of there, by the ways there are while the old one is still in the room.
+## clear_hangar follows when the pad is empty, and sweep when she appears.
+func make_way(yes: bool) -> void:
+	var h: Dictionary = room._decks.hangar
+	if not _floors.has(yes) and not _making.has(yes):
+		var boxes := _boxes_with(h, yes)
+		var walls: Array = h.walls.duplicate()
+		var made := [null]
+		_making[yes] = [WorkerThreadPool.add_task(func(): made[0] = CrewPaths.new(boxes, walls, [])), made]
+	if not yes or not on:
+		return
+	_clear = true
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		var moved := _post_aside(m, true)
+		if m.post.has("home") and _shut(m.post):
+			var there := m.place == m.post
+			m.post = m.post.home
+			if there:
+				m.place = m.post
+			moved = true
+		if not m.next.is_empty() and _shut(m.next):
+			m.next = m.post
+		if not (_shut(m.place) or (moved and m.place == m.post) or (m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position))):
+			continue
+		# (to the nearest place that stays open; his own post if there's none)
+		var to := free_near(m, "hangar", m.rig.position, 0.0) if m.deck == "hangar" else {}
+		if to.is_empty() or (moved and m.place == m.post):
+			to = m.post
+		m.brisk = go(m, to)
+
+
+## Is nobody left where the craft that's coming will stand?
+func pad_clear(yes: bool) -> bool:
+	if not on:
+		return true
+	var h: Dictionary = room._decks.hangar
+	return not men.values().any(func(m: Man): return m.rig != null and m.rig.visible and m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position, 0.25, yes))
+
+
+## About how long till that is so, in seconds: the last man's way out of
+## there, at his pace, with a moment for whoever isn't on it yet.
+func pad_clears_in(yes: bool) -> float:
+	var h: Dictionary = room._decks.hangar
+	var most := 0.0
+	for m: Man in men.values():
+		if not on or m.rig == null or not m.rig.visible or m.deck != "hangar" or not ShipDecks.in_her_way(h, m.rig.position, 0.25, yes):
+			continue
+		if m.doing != WALK:
+			most = maxf(most, 7.0)
+			continue
+		var at := m.gone
+		while at < m.total:
+			var p := CrewPaths.smooth(m.way, at, m.total)
+			if not ShipDecks.in_her_way(h, Vector3(p.x, 0, p.y), 0.25, yes):
+				break
+			at += 0.25
+		most = maxf(most, (at - m.gone) / maxf(_pace(m), 0.5) + 0.3)
+	return most
+
+
+## She's being drawn: anybody still standing there (he was waited for long
+## enough) is at his place at once.
+func sweep(yes: bool) -> void:
+	var h: Dictionary = room._decks.hangar
+	for m: Man in men.values():
+		if on and m.rig != null and m.deck == "hangar" and ShipDecks.in_her_way(h, m.rig.position, 0.1, yes):
+			_put(m, m.post if _shut(m.place) else m.place)
+
+
+## The pad has changed under those who are walking: another way round for any
+## whose own goes through her, and back to their posts with those she had
+## moved.
+func _round_her(yes: bool) -> void:
+	var h: Dictionary = room._decks.hangar
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		var home := not yes and _post_aside(m, false) and m.place == m.post
+		if m.deck != "hangar" or m.leg != "":
+			continue
+		if home and m.doing == STAY:
+			go(m, m.post)
+		elif m.doing == WALK and not ShipDecks.in_her_way(h, m.rig.position, 0.25, yes):
+			var at := m.gone
+			while at < m.total:
+				var p := CrewPaths.smooth(m.way, at, m.total)
+				if ShipDecks.in_her_way(h, Vector3(p.x, 0, p.y), 0.2, yes):
+					_think_again(m)
+					break
+				at += 0.3
 
 
 ## A man whose own post is under her stands by the hangar's mouth for as
@@ -1549,6 +1669,7 @@ func _others(m: Man) -> Array:
 
 ## There: he turns to what he came for.
 func _arrive(m: Man) -> void:
+	m.brisk = false
 	m.speed = 0.0
 	m.gone = m.total
 	if m.leg == "in":
@@ -1760,6 +1881,8 @@ func _pace(m: Man) -> float:
 		var boss: Man = men.get(m.life.follows)
 		if boss != null and boss.rig != null and boss.doing == WALK:
 			p = clampf(float(boss.life.pace) * (1.2 if m.pos().distance_to(boss.pos()) > 1.5 else 1.0), 0.9, 1.6)
+	if m.brisk:
+		p = clampf(p * 1.3, 1.45, 1.75)      # (off the pad: something's coming in on it)
 	return p
 
 

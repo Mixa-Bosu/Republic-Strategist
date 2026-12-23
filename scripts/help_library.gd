@@ -28,7 +28,7 @@ const TOPICS := [
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu",
 		"[b]Gold tags[/b]\nMain story: talk to him, the campaign continues\nSide story: optional mission\nPersonal story: optional, new chapter with him\nLift button in gold: he is on that deck",
-		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
+		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: gunship, craft terminal, ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
 		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",
 	]],
 	["The holotable", "Camera and ships", [
@@ -146,6 +146,7 @@ const TOPICS := [
 		"[b]All perks[/b]\nLockers > Classes. Left, right: next class",
 	]],
 	["Ground battles", "Turns, cover, missions", [
+		"[b]Landing[/b]\nCall at the holotable: To the hangar, or Auto-resolve\nGunship: pick a detachment or plan the jobs, launch\nWar: on hold until then\nAttack shuttle on the pad: swap at the craft terminal first\nYour own world, garrison under attack: no gunship needed",
 		"[b]Missions, attack[/b]\nCannon demolition: destroy 2 cannons\nPrisoner rescue: breach cell, free prisoner, extract. See Prisoners\nLanding zone defence: hold the zone for 7 rounds\nEliminate general: droids shut down\nArea clearance: destroy all droids",
 		"[b]Missions, defence[/b]\nRelay defence, Scientist escort, Area clearance",
 		"[b]Mission box[/b]\nTop left: steps, rounds left, remaining hostiles\nRemaining hostiles: Unknown without intel\nGet the number: 25% intel on the world, or a terminal in the field",
@@ -213,7 +214,7 @@ const TOPICS := [
 		"[b]Arrival[/b]\nShip stops at the edge, flashes gold and blue\nClick it: orders. Keys 1 to 4. Esc: wait",
 		"[b]Pass through[/b]\nContinue the route. Slow. Risk: customs search",
 		"[b]Scout[/b]\nNeeds: 1 small ship\nIntel grows each turn, so does the risk of detection",
-		"[b]Siege[/b]\nStage 1: space battle\nStage 2: land detachments, one at a time\nStage 3: hold against the counter-attack",
+		"[b]Siege[/b]\nStage 1: space battle\nStage 2: land detachments from the hangar, one at a time\nStage 3: hold against the counter-attack",
 		"[b]Wait[/b]\nNo more alerts. Can still be detected",
 	]],
 	["Scouting and intel", "What each level shows", [
@@ -299,6 +300,7 @@ const TOPICS := [
 	]],
 	["Boarding", "Crippled ships", [
 		"[b]Ships adrift[/b]\nWhich: crippled frigates and capital ships after a victory\nTime: 24 turns\nPrizes switch in battle: gunners disable instead of destroy",
+		"[b]Craft terminal[/b]\nLocation: hangar, beside the pad\nSwaps: gunship, attack shuttle. Time: 11 seconds\nBoarding: attack shuttle. Landing: gunship",
 		"[b]Options[/b]\nBoard: you command the squad\nSend Hunker: dice, odds on the card\nStrip for parts: safe, small reward, leader escapes\nNo decision: Hunker strips the ship",
 		"[b]Squad size[/b]\nOne detachment: 4 soldiers. Research: 6, then 8\nTracker campaign: frigate 8, capital ship 10, battleship 12",
 		"[b]Goal[/b]\nDestroy all droids, or take the helm",

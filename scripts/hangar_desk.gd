@@ -18,8 +18,8 @@ const GS := preload("res://scripts/game_state.gd")
 const ArmyScreen := preload("res://scripts/army_screen.gd")
 
 ## Where the camera stands and looks, from the hangar's own origin.
-const EYE := Vector3(5.6, 1.6, 6.8)
-const LOOK := Vector3(-1.5, 1.6, -5.0)
+const EYE := Vector3(8.6, 1.7, 7.6)
+const LOOK := Vector3(-1.4, 3.5, -5.0)
 const FOV := 60.0
 
 var _thumbs: ShipThumbs
@@ -161,7 +161,7 @@ func _fill_team() -> void:
 	names.add_theme_constant_override("separation", -2)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
-	names.add_child(UITheme.title("Gunship", 22))
+	names.add_child(UITheme.title(Muster.craft_name(Game.pad_craft), 22))
 	if all.is_empty():
 		names.add_child(UITheme.label("No teams yet", 15, UITheme.MUTED))
 		return

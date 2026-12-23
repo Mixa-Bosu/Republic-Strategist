@@ -224,7 +224,7 @@ static func stock(room: Node3D) -> Dictionary:
 	if not h.is_empty():
 		var y := float(h.y)
 		var piles := []
-		for at in [Vector3(7.42, y, 0.1), Vector3(0.72, y, -3.95)]:
+		for at in [Vector3(12.42, y, 0.1), Vector3(0.72, y, -3.95)]:
 			piles.append([Transform3D(Basis(Vector3.UP, PI / 2.0 + 0.05), at + Vector3(0, 0, -0.24)), Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.07), at + Vector3(0, 0, 0.24)),
 				Transform3D(Basis(Vector3.UP, PI / 2.0 + 0.12), at + Vector3(0, CRATE.y, 0.02))])
 			RoomDressing._solid(h, Transform3D(Basis.IDENTITY, at - Vector3(0, y, 0)), Vector3(0.36, 0, 0.94))
