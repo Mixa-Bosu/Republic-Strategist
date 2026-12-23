@@ -9,23 +9,27 @@ extends Control
 ## learn it, where the perks were.
 ##
 ## No class is named in here: whatever Classes.ORDER, Perks.tree and Handbooks
-## say is what it shows.
+## say is what it shows. The last tile is no class: OFFICER, what a man gets on
+## top of his class once he's an officer (his ranks, his order, three perks).
 
 signal closed
 signal clone_requested(e: Dictionary)      ## one of the clones in this class was clicked
 
+const OFFICER := "officer"
 const LEFT := 370.0
 const RIGHT := 424.0
 const STATS := [["Health", "hp", "%d"], ["Aim", "aim", ""], ["Move", "move", "%d tiles"], ["Range", "range", "%d tiles"], ["Damage", "dmg", "%d"]]
 
 var clones := Callable()              ## the Armoury's list: [{t, squad, army}, ...]
-var cls := "infantry"
+var cls := "infantry"                 ## or OFFICER
 var _picking := false                 ## the right side lists who could train as this
 var _sig := ""
 var _job: Label
+var _stats: GridContainer             ## his numbers in a fight
 var _bars := {}                       ## stat -> [bar, number]
+var _ranks: VBoxContainer             ## on the officers' page: a line for each of their ranks
 var _kit_head: Label
-var _kit: HBoxContainer               ## his buttons in a fight
+var _kit: GridContainer               ## his buttons in a fight
 var _mine_head: Label
 var _mine: HFlowContainer             ## the clones who are one
 var _side_head: Label
@@ -131,29 +135,33 @@ func _build_left() -> void:
 	var col := _pane(true)
 	_job = UITheme.title("", 22)
 	col.add_child(_job)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 3)
-	col.add_child(grid)
+	_stats = GridContainer.new()
+	_stats.columns = 3
+	_stats.add_theme_constant_override("h_separation", 14)
+	_stats.add_theme_constant_override("v_separation", 3)
+	col.add_child(_stats)
 	for s in STATS:
 		var l := UITheme.label(s[0], 16, UITheme.MUTED)
 		l.custom_minimum_size.x = 66
-		grid.add_child(l)
+		_stats.add_child(l)
 		var b := UITheme.bar("blue", 8)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.step = 0.0
 		b.max_value = 1.0
-		grid.add_child(b)
+		_stats.add_child(b)
 		var n := UITheme.label("", 16)
 		n.custom_minimum_size.x = 64
-		grid.add_child(n)
+		_stats.add_child(n)
 		_bars[s[1]] = [b, n]
+	_ranks = VBoxContainer.new()
+	_ranks.add_theme_constant_override("separation", 1)
+	col.add_child(_ranks)
 	_kit_head = UITheme.label("", 16, UITheme.MUTED)
 	col.add_child(_kit_head)
-	_kit = HBoxContainer.new()
-	_kit.add_theme_constant_override("separation", 6)
+	_kit = GridContainer.new()
+	_kit.add_theme_constant_override("h_separation", 6)
+	_kit.add_theme_constant_override("v_separation", 6)
 	col.add_child(_kit)
 	_mine_head = UITheme.label("", 16, UITheme.MUTED)
 	col.add_child(_mine_head)
@@ -207,9 +215,14 @@ func _build_strip() -> void:
 
 # ================================================================ flipping
 
+## Every page there is, in the order of the tiles.
+static func pages() -> Array:
+	return Classes.ORDER + [OFFICER]
+
+
 func show_class(id := "") -> void:
-	if not Classes.ORDER.has(id):
-		id = cls if Classes.ORDER.has(cls) else String(Classes.ORDER[0])
+	if not pages().has(id):
+		id = cls if pages().has(cls) else String(pages()[0])
 	if id != cls:
 		_picking = false
 	cls = id
@@ -218,8 +231,8 @@ func show_class(id := "") -> void:
 
 
 func flip(by: int) -> void:
-	var i := Classes.ORDER.find(cls)
-	show_class(String(Classes.ORDER[posmod(i + by, Classes.ORDER.size())]))
+	var all := pages()
+	show_class(String(all[posmod(all.find(cls) + by, all.size())]))
 	Sfx.play("ui_tab")
 	_stage.modulate.a = 0.0
 	var home := -170.0 + (LEFT - RIGHT) * 0.5
@@ -286,20 +299,27 @@ func _pupils() -> Array:
 
 
 func refresh() -> void:
-	var sig := str([cls, _picking, Classes.ORDER.map(func(c): return Handbooks.known(c)), Handbooks.hint(cls),
+	var brass := cls == OFFICER
+	var sig := str([cls, _picking, Classes.ORDER.map(func(c): return Handbooks.known(c)), Handbooks.hint(cls) if not brass else _post_words(),
 		_men().map(func(e): return [e.t.get("uid"), e.t.name, e.t.rank, Classes.of(e.t), e.t.get("knows"), Training.learning(e.t), Training.turns_left(e.t), Perks.waiting(e.t)])])
 	if sig == _sig:
 		return
 	_sig = sig
-	var info := Classes.info(cls)
-	var open := Handbooks.known(cls)
-	_name.text = String(info.name)
-	_job.text = String(info.job)
+	var open := brass or Handbooks.known(cls)
+	_name.text = "Officer" if brass else String(Classes.info(cls).name)
+	_job.text = "Leads the detachment" if brass else String(Classes.info(cls).job)
+	_stats.visible = not brass
+	_ranks.visible = brass
 	_fill_stage(open)
-	_fill_stats()
-	_fill_kit()
+	if brass:
+		_fill_ranks()
+		_fill_orders()
+		_fill_posts()
+	else:
+		_fill_stats()
+		_fill_kit()
+		_fill_foot(open)
 	_fill_mine()
-	_fill_foot(open)
 	_fill_tiles()
 	if _picking:
 		_fill_pupils()
@@ -308,7 +328,8 @@ func refresh() -> void:
 
 
 func _fill_stage(open: bool) -> void:
-	var look := TrooperRig.look_for({"rank": "private", "role": String(Classes.info(cls).role), "cls": cls, "reg": "77"})
+	var look := TrooperRig.look_for({"rank": "private", "role": String(Classes.info(cls).role), "cls": cls, "reg": "77"} if cls != OFFICER \
+		else {"rank": String(RankRules.OFFICERS[-1]), "role": "", "cls": String(Classes.ORDER[0]), "reg": "77"})
 	if look != _shown:
 		_shown = look
 		if _rig != null:
@@ -320,7 +341,7 @@ func _fill_stage(open: bool) -> void:
 				c.queue_free()
 			_rig = CastPortrait.stage(_view, look, "full")
 			var cam := _view.find_children("*", "Camera3D", false, false)[0] as Camera3D
-			cam.look_at_from_position(Vector3(0.2, 1.36, 4.05), Vector3(0, 0.86, 0), Vector3.UP)     # (his front boot too)
+			cam.look_at_from_position(Vector3(0.2, 1.3, 4.05), Vector3(0, 0.8, 0), Vector3.UP)     # (his front boot too)
 		_rig.anim_set = "loco"
 		_rig.rotation.y = _spin
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -351,6 +372,7 @@ static func buttons_of(id: String) -> Array:
 func _fill_kit() -> void:
 	_clear(_kit)
 	var ids := buttons_of(cls)
+	_kit.columns = ids.size()
 	_kit_head.text = "Button in a fight" if ids.size() == 1 else "Buttons in a fight"
 	for id in ids:
 		var a := Abilities.info(String(id))
@@ -360,8 +382,9 @@ func _fill_kit() -> void:
 
 func _fill_mine() -> void:
 	_clear(_mine)
-	var men := _men().filter(func(e): return Classes.of(e.t) == cls and Training.learning(e.t) == "" or Training.learning(e.t) == cls)
-	_mine_head.text = "Your clones: %s" % (str(men.size()) if not men.is_empty() else "none yet")
+	var brass := cls == OFFICER
+	var men := _men().filter(func(e): return RankRules.is_officer(e.t) if brass else (Classes.of(e.t) == cls and Training.learning(e.t) == "" or Training.learning(e.t) == cls))
+	_mine_head.text = "Your %s: %s" % ["officers" if brass else "clones", str(men.size()) if not men.is_empty() else "none yet"]
 	for e in men:
 		var t: Dictionary = e.t
 		var b := Button.new()
@@ -381,7 +404,7 @@ func _fill_mine() -> void:
 		col.add_child(face)
 		var nm := UITheme.title(String(t.name), 15)
 		var sub := UITheme.label("", 13, UITheme.MUTED)
-		if Training.learning(t) == cls:
+		if not brass and Training.learning(t) == cls:
 			sub.text = Training.left_words(t)
 		elif Perks.waiting(t) > 0:
 			sub.text = "Perk ready"
@@ -423,6 +446,62 @@ func _fill_foot(open: bool) -> void:
 	_foot.add_child(b)
 
 
+# ---------------------------------------------------------------- the officers' page
+
+## What each of their ranks brings, on top of the class he has.
+func _fill_ranks() -> void:
+	_clear(_ranks)
+	for rank in RankRules.OFFICERS:
+		var info := Ranks.info(String(rank))
+		var man := {"rank": rank}
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 11)
+		_ranks.add_child(row)
+		var badge := Ranks.badge(String(rank), 30)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(badge)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", -5)
+		row.add_child(col)
+		col.add_child(UITheme.title(String(info.n), 16))
+		var bits := ["Aim: +%d" % int(info.bonus), "Health: +%d" % int(info.hp), "Orders: %d" % BattleCommand.uses(man)]
+		if Officers.weight(man) > 1:
+			bits.append("Ship bonus: x%d" % Officers.weight(man))
+		col.add_child(UITheme.label("    ".join(bits), 14, UITheme.MUTED))
+
+
+## The order he can shout goes by his style.
+func _fill_orders() -> void:
+	_clear(_kit)
+	_kit.columns = 2
+	_kit_head.text = "Order in a fight: by style"
+	for id in Officers.STYLES:
+		var s: Dictionary = Officers.STYLES[id]
+		var shout := String(s.shout).trim_prefix("Order: ")
+		var card := _perk({"icon": String(s.icon), "name": String(s.name), "desc": shout.left(1).to_upper() + shout.substr(1)})
+		card.set_meta("help", "Also: " + String(s.ship) % int(Officers.AMOUNT[id]))
+		_kit.add_child(card)
+
+
+## How you get one.
+static func _post_words() -> String:
+	if not Officers.used():
+		return "Officers: set by the tracker"
+	if Officers.open_posts() > 0:
+		return "Post open: recruit at Squad management, hangar"
+	return "Next officer: %d more soldiers" % Officers.short_of_next()
+
+
+func _fill_posts() -> void:
+	_clear(_foot)
+	var l := UITheme.label(_post_words(), 15, UITheme.GOLD if Officers.open_posts() > 0 else UITheme.MUTED)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if Officers.used():
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		l.set_meta("help", "1 officer per %d soldiers" % RankRules.MEN_PER_OFFICER)
+	_foot.add_child(l)
+
+
 func _pick_mode(on: bool) -> void:
 	_picking = on
 	_side_scroll.scroll_vertical = 0
@@ -432,10 +511,13 @@ func _pick_mode(on: bool) -> void:
 
 func _fill_tiles() -> void:
 	_clear(_tiles)
-	for c in Classes.ORDER:
-		var info := Classes.info(c)
-		var open := Handbooks.known(c)
+	for c in pages():
+		var brass: bool = c == OFFICER
+		var info: Dictionary = Classes.info(c) if not brass else {"name": "Officer: on top of a class", "short": "Officer", "icon": "star"}
+		var open := brass or Handbooks.known(c)
 		var on: bool = c == cls
+		if brass:
+			_tiles.add_child(line(40))      # (no class: a line between it and them)
 		var b := Button.new()
 		b.name = "Tile_" + String(c)
 		b.focus_mode = Control.FOCUS_NONE
@@ -466,14 +548,15 @@ func _fill_tiles() -> void:
 
 func _fill_perks() -> void:
 	_clear(_side)
-	_side_head.text = "Perks: pick 1 of 2 per rank"
-	var steps := Perks.tree(cls)
+	var brass := cls == OFFICER
+	_side_head.text = "Perks: pick 1 of 2 per rank" if not brass else "Officer perks: on top of the class perks"
+	var steps := Perks.tree(cls) if not brass else Perks.officer_tree()
 	for i in steps.size():
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_side.add_child(row)
-		var rank: String = Perks.RANKS[i]
+		var rank: String = Perks.RANKS[i + (Perks.CLASS_STEPS if brass else 0)]
 		var side := VBoxContainer.new()
 		side.custom_minimum_size.x = 38
 		side.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -610,6 +693,21 @@ func _card(icon: String, title: String, words: String) -> Control:
 	col.add_child(UITheme.title(title, 17))
 	col.add_child(_words(words, 14))
 	return box
+
+
+## A thin upright line between two kinds of thing in a row.
+static func line(high: float) -> Control:
+	var l := ColorRect.new()
+	l.color = Color(UITheme.LINE, 0.4)
+	l.custom_minimum_size = Vector2(1, high)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 4)
+	pad.add_theme_constant_override("margin_right", 4)
+	pad.add_child(l)
+	return pad
 
 
 ## A tile: amber when it's the one, faint when it's locked.

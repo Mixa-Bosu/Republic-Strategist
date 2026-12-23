@@ -4,7 +4,8 @@ extends VBoxContainer
 ## lockers; Casper, Dec 23, the third of the class menu drafts). 1: every class
 ## as an icon, with a tick on what he can switch to and the turns it takes to
 ## learn the others. Click one: what it is, and the button that does it. 2: the
-## perks, a step at a time, the two he can pick from side by side.
+## perks, a step at a time, the two he can pick from side by side. An officer
+## has three more steps after his class's four, behind a line.
 
 signal changed                     ## his class or perks: redraw the rest of him
 
@@ -218,13 +219,14 @@ func _perks() -> void:
 			for i in range(Perks.steps(t) - 1, -1, -1):
 				if i < steps.size() and Perks.taken(t, i) == "":
 					at = i
-	var tight := steps.size() > Perks.CLASS_STEPS      # (an officer's seven badges: smaller ones, and his rank in short)
-	var rank := String(Ranks.info(Perks.RANKS[at])["short" if tight else "n"])
+	var tight := steps.size() > Perks.CLASS_STEPS      # (an officer's seven badges: smaller ones, and fewer words beside them)
+	var rank := String(Ranks.info(Perks.RANKS[at]).n)
+	var short := String(Ranks.info(Perks.RANKS[at]).short)
 	var pair: Array = steps[at]
-	var note := "From: %s" % (rank.to_lower() if not tight else rank)
+	var note := "From: %s" % (rank.to_lower() if not tight else short)
 	var tone := UITheme.MUTED
 	if _mine() and not t.has("fell") and at < Perks.steps(t) and Perks.taken(t, at) == "":
-		note = "%s: pick 1 of %d" % [rank, pair.size()] if pair.size() > 1 else "%s: ready to pick" % rank
+		note = "%s: pick 1 of %d" % [rank if not tight else ("Officer" if at >= Perks.CLASS_STEPS else short), pair.size()] if pair.size() > 1 else "%s: ready to pick" % rank
 		tone = UITheme.GOLD
 	var head := _heading("2", "Perks", note, tone)
 	add_child(head)
@@ -233,6 +235,8 @@ func _perks() -> void:
 	head.add_child(dots)
 	head.move_child(dots, 2)
 	for i in steps.size():
+		if i == Perks.CLASS_STEPS:
+			dots.add_child(ClassPage.line(26))
 		dots.add_child(_dot(i, i == at, tight))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)

@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.144 (Dec 23): Officers have a page in the class menu
+The last part of the class menu: the merged classes of v0.140 and the officers' perks in the layout Casper picked ("One class at a time").
+
+- **Lockers > Classes has an Officer tile** at the end of the row, behind a line, because it is no class: an officer keeps his own class and gets this on top. The page shows what each officer rank brings (aim, health, how many orders in a fight, a captain's double ship bonus), the order that goes with each style (point at one for what it does for the whole ship), his six perks, and your officers. Under the name: how many more soldiers until the next officer, or where to recruit when a post is open.
+- **On an officer's Class tab** a line divides the four ranks of his class from the three of an officer.
+- For other code: `ClassPage.pages()` is every tile, `ClassPage.OFFICER` the last. The words come from `Ranks`, `Officers.STYLES`, `BattleCommand.uses` and `Perks.officer_tree()`, so a changed number shows by itself.
+
 ## v0.143 (Dec 23): Story music that comes up slowly, goes round, and makes room, and tactical droids that count out their words
 Casper, after playing it through: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening", "When the generals are talking, the music is a bit loud", "the music cuts out after staying on the screen where the republic high command are talking to you", and "Let's make the tactical droids mumble sound a lot more logical and deeper."
 
