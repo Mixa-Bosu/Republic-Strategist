@@ -29,21 +29,34 @@ const STAY := 10.5                    ## ... it stands there, building included
 const SINK := 0.62                    ## ... to sink back into the lens
 const DARK := 0.85                    ## ... with nothing on the table
 
-## What can stand there. `who` = a clone of the crew, with the things he may
-## do ([seconds in, clip]); `ship` = CineKit's, `file` = any other model;
+## What can stand there. `who` = a clone of the crew, with the ways he may be
+## there (how he stands, then [seconds in, clip]). It has to make sense with
+## nobody else about: Casper on Minks explaining something to an empty room,
+## "what the fuck is minks doing lmaoo". (Bell stands with his feet together:
+## apart, the launcher on his back shows between his legs.)
+## `ship` = CineKit's, `file` = any other model;
 ## `long` = how long it is on the table, `tip` = how far its deck is tipped
 ## towards you, `high` = its middle over the lens. `red` = the enemy.
 const CLONES := [
-	{"id": "minks", "who": "minks", "does": [[[0.9, "life/briefing"]], [[1.3, "life/salute"]], [[1.0, "gest/hands_forward"], [4.4, "gest/hard_nod"]]]},
-	{"id": "rook", "who": "rook", "gun": true, "does": [[[1.0, "shuttle/check_rifle"]], [[0.8, "aim"], [5.2, ""]]]},
-	{"id": "hunker", "who": "hunker", "does": [[[1.0, "life/laughing"]], [[1.4, "life/thumbs_up"]], [[1.0, "gest/cocky"]]]},
-	{"id": "soi", "who": "tessek", "gun": true, "does": [[[0.8, "kneel"], [6.0, ""]], [[1.0, "shuttle/check_rifle"]]]},
-	{"id": "vale", "who": "vale", "does": [[[1.3, "life/salute"]], [[1.0, "gest/hands_forward"], [4.4, "gest/acknowledging"]]]},
-	{"id": "chime", "who": "chime", "does": [[[1.2, "life/comlink"]], [[1.0, "life/wave"]]]},
-	{"id": "cider", "who": "pike", "does": [[[1.0, "life/talking"]], [[1.2, "life/stretch"]]]},
-	{"id": "marker", "who": "sully", "gun": true, "does": [[[1.0, "rescue/reload"], [4.2, "aim"], [7.2, ""]], [[0.8, "aim"], [5.2, ""]]]},
-	{"id": "bell", "who": "torque", "gun": true, "does": [[[1.0, "rescue/reload"]], [[0.8, "aim"], [5.2, ""]]]},
+	{"id": "minks", "who": "minks", "does": [["walk/parade", [2.0, "life/salute"]], ["walk/folded"]]},
+	{"id": "rook", "who": "rook", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
+	{"id": "hunker", "who": "hunker", "does": [["walk/hips", [1.6, "life/salute"]], ["walk/folded"]]},
+	{"id": "soi", "who": "tessek", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
+	{"id": "vale", "who": "vale", "does": [["walk/parade", [2.0, "life/salute"]], ["walk/folded"]]},
+	{"id": "chime", "who": "chime", "does": [["", [1.4, "shuttle/comm_press"]], ["", [1.6, "life/salute"]]]},
+	{"id": "cider", "who": "pike", "does": [["walk/hips"], ["walk/folded"]]},
+	{"id": "marker", "who": "sully", "gun": true, "does": [["idle", [0.8, "aim"], [5.6, ""]], [RIFLE, [1.0, CHECK]]]},
+	{"id": "bell", "who": "torque", "gun": true, "does": [[RIFLE, [1.0, CHECK]]]},
 ]
+const RIFLE := "hub/rifle_idle"                 ## how they stand with one: check_rifle begins and ends in it
+const CHECK := "shuttle/check_rifle"
+const EASE := 0.9                               ## seconds from a move back into the way he stands
+## Where in a move he is on his way back already (seconds into it), if it isn't
+## just before its end: the rifle comes down from the look he took at it
+## straight to where he rests it.
+const LEAVES := {CHECK: 2.4}
+## How fast they go: these are quick in a scene, here there's time for them.
+const PACE := {CHECK: 0.75, "life/salute": 0.8, "shuttle/comm_press": 0.8}
 const CRAFT := [
 	{"id": "laat", "file": "res://assets/models/laat.glb", "name": "LAAT/i", "line": "Republic gunship", "long": 2.1, "tip": 13.0, "high": 1.08, "sway": 1.0},
 	{"id": "mixoo", "ship": "mixoo", "name": "Mixoo-1", "line": "Republic frigate", "long": 2.6, "tip": 15.0, "high": 1.05, "gain": 0.62},
@@ -53,7 +66,8 @@ const CRAFT := [
 	{"id": "v19", "ship": "v19", "name": "V-19 Torrent", "line": "Republic fighter", "long": 1.1, "tip": 14.0, "high": 1.0, "sway": 1.0},
 	{"id": "ywing", "ship": "ywing", "name": "Y-wing", "line": "Republic bomber", "long": 2.1, "tip": 18.0, "high": 1.05, "sway": 0.8},
 	{"id": "tx130", "file": "res://assets/env/field/tx130.glb", "name": "TX-130", "line": "38th Armoured Division", "long": 1.9, "tip": 10.0, "high": 0.78, "sway": 0.35},
-	{"id": "squad", "squad": ["rook", "sully", "torque", "pike"], "name": Cast.COMPANY, "line": "77th Expeditionary Fleet"},
+	{"id": "squad", "squad": [["rook", RIFLE, [1.2, CHECK]], ["sully", "idle", [1.4, "aim"], [6.2, ""]],
+		["torque", RIFLE, [4.6, CHECK]], ["pike", "idle", [2.6, "aim"], [8.0, ""]]], "name": Cast.COMPANY, "line": "77th Expeditionary Fleet"},
 ]
 const ENEMY := [
 	{"id": "tactical", "droid": "tactical", "name": "Tactical droid", "line": "Separatist command", "red": true},
@@ -162,7 +176,7 @@ var _cam: Camera3D
 var _stand: Node3D                    ## the turntable
 var _thing: Node3D
 var _men: Array = []
-var _does: Array = []                 ## [[seconds in, clip], ...] still to do
+var _does: Array = []                 ## [[seconds in, clip, which man], ...] still to do
 var _t := 0.0
 var _state := "dark"                  ## dark, on, sinking
 var _turn := 0.0                      ## degrees
@@ -218,6 +232,7 @@ func _ready() -> void:
 	_look()
 	_stand = Node3D.new()
 	_vp.add_child(_stand)
+	add_child(After.new(_rifles))
 	resized.connect(_measure)
 	visibility_changed.connect(func():
 		_clear())                      # (gone with the title; back with it, the next one's files are read)
@@ -384,6 +399,9 @@ func _raise(show: Dictionary) -> void:
 		_state = "dark"
 		return
 	_stand.add_child(_thing)
+	for m in _men:
+		if m.has_meta("stands"):
+			m.drive(m.get_meta("stands"), PACE[CHECK], 0.0)
 	_play(0.0)
 	_mat.set_shader_parameter("gain", float(show.get("gain", 1.0)))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -418,20 +436,23 @@ static func caption(show: Dictionary) -> Array:
 
 func _make(show: Dictionary) -> Node3D:
 	if show.has("who"):
-		var man := _man(show.who, show.get("gun", false))
 		var ways: Array = show.does
-		_does = (ways[randi() % ways.size()] as Array).duplicate(true)
+		var way: Array = ways[randi() % ways.size()]
+		var man := _man(show.who, show.get("gun", false), way[0])
+		_does = way.slice(1).map(func(d): return [d[0], d[1], 0])
 		_turn = -44.0
 		return man
 	if show.has("squad"):
 		var all := Node3D.new()
 		var spots := TeamStage.formation((show.squad as Array).size(), true, 0.8)
 		for i in (show.squad as Array).size():
-			var man := _man(show.squad[i], true)
+			var way: Array = show.squad[i]
+			var man := _man(way[0], true, way[1])
+			_does.append_array(way.slice(2).map(func(d): return [d[0], d[1], i]))
 			man.position = spots[i] + Vector3(0, 0, 0.45)
 			all.add_child(man)
 		all.scale = Vector3.ONE * 0.7
-		_does = [[0.9, "aim"], [4.6, ""], [6.2, "kneel"], [9.6, ""]]
+		_does.sort_custom(func(a, b): return a[0] < b[0])
 		_turn = -30.0
 		return all
 	if show.has("droid"):
@@ -476,13 +497,15 @@ func _make(show: Dictionary) -> Node3D:
 	return hold
 
 
-func _man(id: String, gun: bool) -> TrooperRig:
+func _man(id: String, gun: bool, stands := "") -> TrooperRig:
 	var rig := TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), gun)
+	rig.settle = EASE
 	if gun:
 		rig.anim_set = "loco"
+		rig.set_meta("stands", stands)
 	else:
 		rig.stage(id)
-		rig.anim = "unarmed_idle"
+		rig.anim = stands if stands != "" else "unarmed_idle"
 		rig.anim_cycle = []
 	_men.append(rig)
 	return rig
@@ -515,10 +538,11 @@ func _play(dt: float) -> void:
 		_stand.transform = Transform3D.IDENTITY
 		_thing.rotation.y = deg_to_rad(_turn)
 	while not _does.is_empty() and _t >= float(_does[0][0]):
-		_act(String(_does.pop_front()[1]))
+		var next: Array = _does.pop_front()
+		_act(String(next[1]), int(next[2]) if next.size() > 2 else 0)
 
 
-func _act(what: String) -> void:
+func _act(what: String, who := 0) -> void:
 	if _thing is VnDroid:
 		(_thing as VnDroid).gesture("forward")
 		return
@@ -532,14 +556,40 @@ func _act(what: String) -> void:
 			"aim":
 				d.state = DroidRig.AIM
 		return
+	if who >= _men.size():
+		return
+	var rig: TrooperRig = _men[who]
+	match what:
+		"":
+			rig.drive(rig.get_meta("stands", "idle"), PACE[CHECK], EASE)
+		"aim":
+			rig.drive("idle_aiming", 1.0, 0.7)
+		"kneel":
+			rig.drive("idle_crouching_aiming", 1.0, 0.8)
+		_:
+			rig.gesture(what, 0.55, float(PACE.get(what, 1.0)), 0.0, float(LEAVES.get(what, 0.0)))
+			if what == CHECK:
+				rig.set_meta("checks", _t)
+
+
+## The rifle he looks over goes where the clip says it lies, not only where his
+## hands are, and back into his own hold as he goes back to standing. Called
+## once he is posed (After).
+func _rifles() -> void:
 	for m in _men:
-		var rig: TrooperRig = m
-		match what:
-			"":
-				rig.state = TrooperRig.IDLE
-			"aim":
-				rig.state = TrooperRig.AIM
-			"kneel":
-				rig.state = TrooperRig.CROUCH_AIM
-			_:
-				rig.gesture(what, 0.35)
+		var pace: float = PACE[CHECK]
+		var t := (_t - float(m.get_meta("checks", 99.0))) * pace
+		if _state == "on" and t >= 0.0 and t < float(LEAVES[CHECK]) + EASE * pace:
+			CineMoves.rifle(m, CHECK.get_file(), t, LEAVES[CHECK], EASE * pace)
+
+
+## Runs after everybody else has moved.
+class After extends Node:
+	var does: Callable
+
+	func _init(what: Callable) -> void:
+		does = what
+		process_priority = 100
+
+	func _process(_delta: float) -> void:
+		does.call()

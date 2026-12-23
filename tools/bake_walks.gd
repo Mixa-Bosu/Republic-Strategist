@@ -51,6 +51,9 @@ const WALKS := {
 ## Standing about with something to do with his hands, off his idle clips.
 const STANDS := {
 	"at_ease": {"body": "gest/idle_neutral", "hands": "at_ease"},
+	# (the same without shifting his weight about: on the title's hologram a hip
+	# out to the side looks odd)
+	"parade": {"body": "hub/unarmed_idle", "hands": "at_ease"},
 	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
 	"reading": {"body": "gest/idle_happy2", "hands": "pad", "head": 17.0},
 	"hips": {"body": "gest/idle_happy2", "hands": "hips"},

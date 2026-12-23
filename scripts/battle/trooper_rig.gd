@@ -176,6 +176,10 @@ var hurt := false
 var sidearm := false
 var _gesture_left := 0.0
 var _gesture := ""
+## How long he takes from the end of a gesture back into the way he stands
+## (seconds). 0 = as quick as a fight or a talk wants it. (The title's hologram,
+## Casper on Rook there: "the transition is very sudden".)
+var settle := 0.0
 ## v0.61: in a battle his Fighter says which clip he plays between one-off
 ## moves, and how fast ("" = by `state`, as before). `body` is what his back,
 ## head and hands do on top of it.
@@ -594,7 +598,7 @@ func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -
 	if from > 0.0:
 		_player.seek(from)
 	_gesture = clip
-	var end := to if to > 0.0 else _player.current_animation_length - 0.35
+	var end := to if to > 0.0 else _player.current_animation_length - maxf(0.35, settle * 0.6)
 	_gesture_left = maxf(0.25, (end - from) / speed)
 	return true
 
@@ -721,6 +725,7 @@ func _one_handed() -> bool:
 
 func _run_player(delta: float) -> void:
 	_hang_w = move_toward(_hang_w, 1.0 if _one_handed() else 0.0, delta * 3.0)
+	var done := false
 	if _gesture_left > 0.0:
 		_gesture_left -= delta
 		if _gesture_left > 0.0:
@@ -730,10 +735,11 @@ func _run_player(delta: float) -> void:
 		# The gesture is over: back to what he was doing.
 		_gesture = ""
 		_loco_state = -1
+		done = settle > 0.0
 		if anim_set != "loco":
 			var back := _cycle_clip if not anim_cycle.is_empty() else anim
 			if _player.has_animation(back):
-				_player.play(back, 0.45)
+				_player.play(back, settle if done else 0.45)
 				_anywhere()
 	if anim_set == "loco":
 		if _dying:
@@ -742,7 +748,7 @@ func _run_player(delta: float) -> void:
 		_player.speed_scale = _drive_speed if _drive != "" else 1.0
 		if (_drive == "" and state != _loco_state) or String(_player.current_animation) != want:
 			_loco_state = state
-			_player.play(want, 0.0 if delta == 0.0 else (_drive_blend if _drive != "" else 0.22))
+			_player.play(want, 0.0 if delta == 0.0 else settle if done else (_drive_blend if _drive != "" else 0.22))
 		_model.position.z = -_recoil * 0.05     # the shot kicks him back a touch
 		return
 	if not anim_cycle.is_empty():

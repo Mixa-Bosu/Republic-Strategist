@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.129.1 (Dec 23): The title's clones stand and move properly
+Casper on the new title screen: "Main menu looks good but what the fuck is minks doing lmaoo", and: "The animation where rook inspects his rifle and then goes back to his idle pose with the gun up needs to be smoothed out, the transition is very sudden".
+
+- **Minks** was pointing at a table that isn't there. Now it's at ease with a salute, or arms folded.
+- **Rook** looks his rifle over a bit slower and brings it down in one move, about a second, into the same way he stood before. The rifle stays in his hands on the way. Soi and Bell do the same.
+- **Every other move too:** about a second to get back out of it (it was a fifth to half a second), and a salute and the hand on the helmet's comm are a little slower.
+- **Out, because they look odd without somebody there or up close:** Hunker's laugh and thumbs up, Chime's call and wave, Cider's talk and stretch, Vale's empty hand, kneeling, and the reload (the rifle jumped in it).
+- **In:** arms folded, hands on the hips, at ease with a salute, Chime with a hand on the helmet's comm. Everybody with a rifle looks it over or takes aim.
+- **The fireteam** no longer does everything in step: Rook checks his rifle, then Bell does, while Marker and Cider take aim.
+- For other code: `walk/parade` is `walk/at_ease` with his weight on both feet (`tools/bake_walks.gd`). `TrooperRig.settle` is how long a man takes from the end of a gesture back into the way he stands (0, as everywhere else: as before). `CineMoves.rifle` can hand the rifle back earlier and slower (`leaves`, `over`).
+
 ## v0.129 (Dec 23): Pte. Bell wears the bandolier
 Casper: "Yeah give bell the bandoiler".
 

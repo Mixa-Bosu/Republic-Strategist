@@ -73,7 +73,10 @@ const FIST := Vector3(0.007, -0.011, -0.019)
 ## rack is shown till then (true: it's in his hand). From there on it goes
 ## where his right hand is. From one of these clips to another, or to any other
 ## of his, it goes over smoothly by itself (TrooperRig.gun_lead).
-static func rifle(rig: TrooperRig, clip: String, t := 0.0) -> bool:
+## leaves, over: from when, and over how long, it goes back to how he holds it
+## himself, if that isn't as the clip has it (the title's hologram, where he
+## goes back to standing before the clip is out).
+static func rifle(rig: TrooperRig, clip: String, t := 0.0, leaves := -1.0, over := 0.3) -> bool:
 	t = _now(rig, clip, t)
 	var his := t >= float(note(clip, "grab", 0.0))
 	var came := rig.gun_away and his
@@ -82,11 +85,11 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0) -> bool:
 	if line == null or not his:
 		return his
 	var own := rig.gun_held()
-	var free := float(note(clip, "free", 0.0))
+	var free := leaves if leaves >= 0.0 else float(note(clip, "free", 0.0))
 	var at := _along(line, t)
 	var held := at_grip(rig, at)
 	held.origin += rig.fist("r") - (at.origin + at.basis * FIST) * rig.size()
-	rig.gun_lead(held.interpolate_with(own, TrooperRig.ease(t, free, free + 0.3)), came)
+	rig.gun_lead(held.interpolate_with(own, TrooperRig.ease(t, free, free + over)), came)
 	return his
 
 
