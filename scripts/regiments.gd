@@ -85,23 +85,30 @@ const GONE := ["327", "212", "5"]
 const GONE_KITS := {"kco": "trooper", "bly": "trooper", "commander": "trooper"}
 
 
+## Which pieces a save knows. 2 (v0.146): the strap across the chest is one of
+## its own. Before that the bandolier was all there was: who has it gets the
+## strap with it (Casper: "the strap going across them should also be present
+## as well as the single strap").
+const PIECES := 2
+
+
 static func carry_over(data: Dictionary) -> void:
 	for company in data.get("regiments", {}):
 		if String(data.regiments[company]) in GONE:
 			data.regiments[company] = STAND_IN
 	for reg in GONE:
 		data.get("armour_open", {}).erase(reg)
-	_redress(data)
+	_redress(data, int(data.get("pieces", 1)) < 2)
 
 
 ## Every trooper in the save, wherever he is kept (armies, the dock, the
 ## fallen, a battle that was left running): he is what has a rank and a body
 ## or a regiment.
-static func _redress(what: Variant) -> void:
+static func _redress(what: Variant, strap := false) -> void:
 	if what is Array:
 		for w in what:
 			if w is Array or w is Dictionary:
-				_redress(w)
+				_redress(w, strap)
 	elif what is Dictionary:
 		if what.has("rank"):
 			if String(what.get("reg", "")) in GONE:
@@ -114,9 +121,15 @@ static func _redress(what: Variant) -> void:
 				what.owned.erase("sash")          # (what he had bought, GearShop)
 				if not "straps" in what.owned:
 					what.owned.append("straps")
+			if strap:
+				for his in [what.get("owned"), what.get("locker")]:
+					if his is Array and "straps" in his and not "cross" in his:
+						his.append("cross")
+				if what.get("body") is Dictionary and what.body.has("straps"):
+					what.body.cross = what.body.straps      # (off too, if he took the bandolier off)
 		for k in what:
 			if what[k] is Array or what[k] is Dictionary:
-				_redress(what[k])
+				_redress(what[k], strap)
 
 
 static func _new_body(body: Dictionary, story: bool) -> void:

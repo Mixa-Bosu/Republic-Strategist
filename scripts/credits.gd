@@ -85,7 +85,7 @@ const SECTIONS := [
 		{"who": "Marcus Olsen", "works": [["Droideka", "Droideka", SKM + "droideka-9a1f91e4c4934386820542a7260776d4", BY4]]},
 		{"who": "honky", "url": SK + "smartinius", "works": [["Scientist", "Scientist character", SKM + "scientist-character-c08ffddf36ea435e898f6493583aad59", BY4]]},
 		{"who": "ztrztr", "url": SK + "ztrztr3", "works": [["Older B1", "Star Wars B-1 droid", "https://skfb.ly/pGxED", BY4]]},
-	], "note": "Plain armour is in AussiWozzi's and Gateway Gaming's own paint. The other regiments' paint and the bandolier: our own."},
+	], "note": "Plain armour is in AussiWozzi's and Gateway Gaming's own paint. The other regiments' paint, the bandolier and the strap across the chest: our own."},
 
 	{"id": "ships", "icon": "ship", "name": "Ships", "sub": "Simplified for the game", "people": [
 		{"who": "Daniel", "url": SK + "DanielAndersson", "works": [

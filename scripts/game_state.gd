@@ -2843,7 +2843,7 @@ func save_data() -> Dictionary:
 		"phase": phase, "turn": turn, "credits": credits, "planets": planets, "armies": armies,
 		"game_over": game_over, "flags": flags, "arrivals": arrivals, "tracker_seen": tracker_seen,
 		"tracker_path": tracker_path, "next_id": _next_id, "next_uid": _next_uid,
-		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": SAVE_VERSION,
+		"ai_op": ai_op, "ai_next_op": ai_next_op, "intel": intel, "version": SAVE_VERSION, "pieces": Regiments.PIECES,
 		"json_led": json_led, "next_tick_at": next_tick_at, "next_income_at": next_income_at,
 		"clock": clock, "clock_start": clock_start, "play_secs": play_secs, "speed": speed,
 		"autosave_turn": _autosave_turn,

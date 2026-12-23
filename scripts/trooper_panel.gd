@@ -644,7 +644,7 @@ func _fill_kit() -> void:
 		for opt in r[2]:
 			flow.add_child(_part(String(opt[1]), r[1], opt[0], cur[r[1]] == opt[0], opt[0]))
 	var toggles := []
-	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "clip", "gear", "chest", "kilt", "pouch"]:
+	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "cross", "clip", "gear", "chest", "kilt", "pouch"]:
 		if parts.has(key):
 			toggles.append(key)
 	if not toggles.is_empty():

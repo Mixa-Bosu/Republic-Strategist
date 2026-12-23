@@ -27,7 +27,7 @@ extends RefCounted
 ## Item -> credits. An item is a Bodygroups key, or for his back "back_<what>".
 const PRICES := {
 	"pads": 10, "kilt": 10, "pouch": 10,
-	"plate": 15, "holster": 15, "clip": 15,
+	"plate": 15, "holster": 15, "clip": 15, "cross": 15,
 	"visor": 20, "binos": 20, "range": 20, "antenna": 20, "straps": 20,
 	"comms": 25, "comms2": 25, "back_pack": 25,
 	"kama": 30, "shoulder": 30, "chest": 30, "back_arc": 30,

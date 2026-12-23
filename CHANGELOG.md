@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.146 (Dec 23): A strap across the chest, worn with the bandolier
+Casper: "the strap going across them should also be present as well as the single strap that we made ourselves, any chance you can try your shot at changing the strap going across to see if we can make it look better".
+
+- **Our own strap across the chest:** from the right shoulder down to the belt on the left, and up the back again. Two layers sewn together, a big buckle low on the chest, a ribbed pad on the shoulder and a clasp on the belt at each end. Every regiment has its own leather and stitching. The 77th's buckles are gold, the 100th's nearly white.
+- **Everybody with the bandolier wears it too:** BARC troopers, heavies, paratroopers, the 38th's and 100th's officers, Pte. Bell, Sgt. Merrick, Cpl. Whisk and Commanders Bulwark and Talon. The bandolier lies on top where the two cross, both lie over an officer's pauldron, and the strap goes over the canister of the comm box.
+- **Its own button in the armoury:** Chest strap, 15 credits, for the same armour as the bandolier. Wear both, either one or neither.
+- **Your save:** a clone who had the bandolier has the strap as well, for free.
+- **Buckles and pouches keep their shape** when a clone sits, crouches or runs. They used to bend with him.
+- **The 91st's small "91" on the chest** is gone while a man wears a strap, and so is the red mark of the Recon paint. Both were half hidden under it.
+- For other code: `cross` is the strap, `straps` still the bandolier. `Bodygroups.FITS` says which file lies over what. A new regiment needs `<reg>_cross_strap.jpg` too. A save has `pieces` (`Regiments.PIECES`): the next piece that has to be handed to clones in old saves raises it.
+
 ## v0.145 (Dec 23): Every ship class has a map of its own, and the first boarding is yours
 Casper, after playing it on hard: "can we get a variety of ship maps depending on the ship we knock down, and how some layouts might be slightly different even if they are the same ship due to the way the commanders run them?", "make it forced that you have to do the first boarding mission and can't just auto skip it", "Make the auto resolve feature disabled on first boarding mission", "This first boarding mission I think does need to be a little bit harder" and "Would also be good to have Vale on comms during the first boarding mission to tell you that the consoles are a good source for getting things".
 

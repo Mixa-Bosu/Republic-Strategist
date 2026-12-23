@@ -82,7 +82,7 @@ const CAST := {
 		# the RPS-6 where his backpack was. He takes it off to eat and to
 		# sleep, as he did the pack (Dec 22), and sits nowhere else. And
 		# our bandolier ("Yeah give bell the bandoiler").
-		"kit": "77_trooper", "paint": "bell", "body": {"back": "rocket", "straps": true, "hair": "hair_tail", "face": "fhair_beard"},
+		"kit": "77_trooper", "paint": "bell", "body": {"back": "rocket", "straps": true, "cross": true, "hair": "hair_tail", "face": "fhair_beard"},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 
@@ -268,14 +268,14 @@ const ALLIES := {
 	"tread": {"name": "Corporal Tread", "rank": "corporal", "role": "38th Armoured Division", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
 	"gauge": {"name": "Private Gauge", "rank": "private", "role": "38th Armoured Division", "cls": "mp", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
 	# The 91st's, 100th's and 50th's, each painted for Casper by name (Dec 19).
-	"merrick": {"name": "Sergeant Merrick", "rank": "sergeant", "role": "91st Headhunters Company", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
+	"merrick": {"name": "Sergeant Merrick", "rank": "sergeant", "role": "91st Headhunters Company", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true, "cross": true}},
 	"mellow": {"name": "Sergeant Mellow", "rank": "sergeant", "role": "91st Headhunters Company", "cls": "arc", "col": "d6544f", "kit": "91_ace",
 		"body": {"marks": "mellow", "shoulder": "arc", "back": "arc", "kama": true, "chest": true, "holster": true}},
 	"crash": {"name": "Private Crash", "rank": "private", "role": "91st Headhunters Company", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
 	"deuce": {"name": "Sergeant Deuce", "rank": "sergeant", "role": "100th Clone Company", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
 	"ante": {"name": "Private Ante", "rank": "private", "role": "100th Clone Company", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
 	"mixa": {"name": "Sergeant Mixa", "rank": "sergeant", "role": "50th Saberjowl Regiment", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
-	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th Saberjowl Regiment", "cls": "ordnance", "col": "a9b45c", "kit": "50_man", "body": {"marks": "whisk", "straps": true, "back": "rocket"}},
+	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th Saberjowl Regiment", "cls": "ordnance", "col": "a9b45c", "kit": "50_man", "body": {"marks": "whisk", "straps": true, "cross": true, "back": "rocket"}},
 	# (the 50th have a Bell of their own)
 	"bell50": {"name": "Private Bell", "rank": "private", "role": "50th Saberjowl Regiment", "cls": "arf", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
@@ -290,12 +290,12 @@ const ALLIES := {
 ## (off Casper's sheet, Dec 19; "496_greystar_*.jpg").
 const COMMANDERS := {
 	"bulwark": {"name": "Commander Bulwark", "rank": "commander", "role": "38th Armoured Division", "look": "", "col": "c79a78", "kit": "38_trooper",
-		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true, "range": "up",
+		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true, "cross": true, "range": "up",
 			"visor": false, "comms": false, "antenna": false, "holster": false}},
 	"greystar": {"name": "Commander Greystar", "rank": "commander", "role": "496th Special Environment Battalion", "look": "", "col": "c9d2dc", "kit": "496_brothers",
 		"body": {"marks": "greystar", "back": "cody", "shoulder": "pauldron", "kama": true, "plate": true, "holster": true}},
 	"talon": {"name": "Commander Talon", "rank": "commander", "role": "91st Headhunters Company", "look": "", "col": "d6544f", "kit": "91_rider",
-		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true}},
+		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true, "cross": true}},
 	"myre": {"name": "Commander Myre", "rank": "commander", "role": "50th Saberjowl Regiment", "look": "", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "cmd", "back": "pack", "shoulder": "pauldron", "kama": true, "visor": true, "comms": true, "pads": true, "plate": true}},
 }

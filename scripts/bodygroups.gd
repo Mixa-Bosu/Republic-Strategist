@@ -103,9 +103,9 @@ const CLASS_KIT := {
 const REGS := {
 	"77": {"name": "77th Expeditionary Fleet", "said": "77th", "tex": ["77_", "unassigned_"]},
 	"496": {"name": "496th Special Environment Battalion", "said": "496th", "tex": ["496_", "unassigned_"]},
-	"38": {"name": "38th Armoured Division", "said": "38th", "tex": ["38_", "unassigned_"], "bare": true, "officer": ["kama", "straps"]},
+	"38": {"name": "38th Armoured Division", "said": "38th", "tex": ["38_", "unassigned_"], "bare": true, "officer": ["kama", "straps", "cross"]},
 	"91": {"name": "91st Headhunters Company", "said": "91st", "tex": ["91_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama", "visor"]},
-	"100": {"name": "100th Clone Company", "said": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "officer": ["kama", "straps"],
+	"100": {"name": "100th Clone Company", "said": "100th", "tex": ["100_", "unassigned_"], "bare": true, "strict": true, "officer": ["kama", "straps", "cross"],
 		"commander": {"range": "up", "plate": true}},
 	"50": {"name": "50th Saberjowl Regiment", "said": "50th", "tex": ["50_", "unassigned_"], "bare": true, "strict": true, "pack": true, "officer": ["kama"],
 		"commander": {"visor": true, "comms": true, "pads": true}},
@@ -119,34 +119,35 @@ const FILL_KITS := ["arc", "arf", "barc", "pilot", "engineer", "heavy", "para", 
 static var _kits := {}
 
 ## Which parts each kit has. Bool parts are on/off; the rest list their choices.
-## The bandolier ("straps"), the comm box ("gear"), the shoulder clip, the
-## comms with one aerial ("comms2") and the rocket launcher are in no model's
-## file: add_parts puts them on. Not under an ARC's chest plate.
+## The bandolier ("straps"), the strap across the chest ("cross"), the comm
+## box ("gear"), the shoulder clip, the comms with one aerial ("comms2") and
+## the rocket launcher are in no model's file: add_parts puts them on. Not
+## under an ARC's chest plate.
 const KIT_PARTS := {
 	"trooper": {"binos": 1, "back": ["none", "pack", "jet", "cody", "rocket"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"arc": {"binos": 1, "back": ["none", "pack", "jet", "cody", "arc"], "shoulder": ["none", "arc"], "kama": 1, "range": 1,
 		"comms": 1, "comms2": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "chest": 1},
 	"arf": {"back": ["none", "pack", "jet"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1, "antenna": 1,
-		"holster": 1, "straps": 1, "clip": 1, "gear": 1, "kilt": 1, "pouch": 1},
+		"holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1, "kilt": 1, "pouch": 1},
 	"barc": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "range": 1,
-		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+		"comms": 1, "visor": 1, "pads": 1, "plate": 1, "antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"engineer": {"back": ["none", "pack", "jet", "cody", "rocket"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"heavy": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"para": {"binos": 1, "back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
 	"pilot": {"back": ["none", "pack", "jet", "cody"], "shoulder": ["none", "pauldron"], "kama": 1, "plate": 1,
-		"antenna": 1, "holster": 1, "straps": 1, "clip": 1, "gear": 1},
-	"specops": {"binos": 1, "back": ["none", "pack"], "straps": 1},
+		"antenna": 1, "holster": 1, "straps": 1, "cross": 1, "clip": 1, "gear": 1},
+	"specops": {"binos": 1, "back": ["none", "pack"], "straps": 1, "cross": 1},
 }
 
 ## Armoury labels for the parts.
 const LABELS := {
 	"binos": "Binoculars", "back": "Back", "shoulder": "Pauldron", "kama": "Kama", "range": "Rangefinder",
 	"comms": "Comms", "visor": "Sun visor", "pads": "Helmet pads", "plate": "Rank plate", "antenna": "Arm antenna",
-	"holster": "Holsters", "straps": "Bandolier", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
+	"holster": "Holsters", "straps": "Bandolier", "cross": "Chest strap", "chest": "Chest plate", "kilt": "Neck cloth", "pouch": "Ammo pouch",
 	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial",
 }
 const VALUE_LABELS := {
@@ -157,7 +158,7 @@ const VALUE_LABELS := {
 ## Every key a look can have, with the plain trooper's value.
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
-	"antenna": false, "holster": false, "straps": false, "chest": false, "kilt": false, "pouch": false,
+	"antenna": false, "holster": false, "straps": false, "cross": false, "chest": false, "kilt": false, "pouch": false,
 	"clip": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
@@ -230,13 +231,15 @@ const MESHES := {
 	"kama": ["kama", true], "clone_kama_gear": ["kama", true],
 	"commander_rankplate": ["plate", true], "arm_antenna_right": ["antenna", true],
 	"holsters": ["holster", true], "single_holster": ["holster", true],
-	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "arc_chestplate": ["chest", true],
+	"chest_strap": ["old_strap", true], "chest_pad_strap": ["old_strap", true], "bandolier": ["straps", true], "cross_strap": ["cross", true], "arc_chestplate": ["chest", true],
 	"arf_kilt": ["kilt", true, "*"], "ammo_pouch": ["pouch", true],
 	"shoulder_clip": ["clip", true], "comm_box": ["gear", true], "one_aerial": ["comms2", true, "*"], "rps6_launcher": ["back", "rocket"],
 }
 ## The old chest strap in the BARC, heavy and para files never shows: our own
 ## bandolier is the standard one for everybody (Casper, Dec 23: "make sure
-## that bandoiler model is standard for our bodygroups from now on").
+## that bandoiler model is standard for our bodygroups from now on"), and so
+## is our own strap across the chest under it ("the strap going across them
+## should also be present as well as the single strap that we made ourselves").
 
 
 ## The regiments a company can be set to in the Armoury (v0.27). Another
@@ -405,12 +408,13 @@ static func file_of(kit: String) -> String:
 
 
 ## Texture prefixes to try for a look, most specific first. Under the bandolier
-## a sheet with "strap_" in its name comes first ("77_strap_armor.jpg": the
-## chest's chevrons lower down the stripe, where it doesn't hide them).
+## and the chest strap a sheet with "strap_" in its name comes first
+## ("77_strap_armor.jpg": the chest's chevrons lower down the stripe, where
+## they don't hide them; "91_strap_armor.jpg": without the small 91).
 static func tex_prefixes(b: Dictionary) -> Array:
 	var out := []
 	for p in _prefixes(b):
-		if b.get("straps", false):
+		if b.get("straps", false) or b.get("cross", false):
 			out.append(p + "strap_")
 		out.append(p)
 	return out
@@ -499,7 +503,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 		"arf":
 			b.kilt = true; b.holster = true; b.pouch = true
 		"barc", "heavy", "para":
-			b.straps = true
+			b.straps = true; b.cross = true
 	# Officer gear by rank (Sergeant and up), heaviest at the top.
 	var r := Ranks.order(String(t.get("rank", "private")))
 	if reg_of(kit) == "77":
@@ -732,21 +736,27 @@ static func decode(code: String) -> Dictionary:
 
 
 ## The pieces that are in no kit's file, in assets/models/, painted per
-## regiment ("77_bandolier.jpg" ...): our own bandolier (Dec 23), and out of
-## AussiWozzi's packs only the shapes of the comm box with its aerial, the
-## shoulder clip and the comms with one aerial (Casper: "we can use the
-## bodygroups from the packs ... just have to texture it to be our own").
+## regiment ("77_bandolier.jpg" ...): our own bandolier and chest strap (Dec
+## 23), and out of AussiWozzi's packs only the shapes of the comm box with its
+## aerial, the shoulder clip and the comms with one aerial (Casper: "we can
+## use the bodygroups from the packs ... just have to texture it to be our
+## own").
 ## tools/bake_pieces.gd makes them. The launcher is Casper's RPS-6, up the
 ## right side of the back (tools/bake_rps6.gd). All the files have the same
 ## skeleton, so they sit and bend the same.
-const ADD_ONS := {"bandolier": "bandolier.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
+const ADD_ONS := {"bandolier": "bandolier.scn", "cross_strap": "cross_strap.scn", "comm_box": "comm_box.scn", "shoulder_clip": "shoulder_clip.scn",
 	"one_aerial": "one_aerial.scn", "rps6_launcher": "rps6_back.scn"}
-const OVER_PAULDRON := "bandolier_pauldron.scn"   # the same bandolier, on top of an officer's collar
+## The same bandolier and chest strap, lying over what is under them: "p" an
+## officer's pauldron, "c" the chest strap (for the bandolier), "g" the
+## canister on the comm box (for the chest strap).
+const FITS := {"bandolier": {"p": "bandolier_pauldron.scn", "c": "bandolier_cross.scn", "cp": "bandolier_both.scn"},
+	"cross_strap": {"p": "cross_strap_pauldron.scn", "g": "cross_strap_comm.scn", "gp": "cross_strap_comm_pauldron.scn"}}
 
 static func add_parts(model: Node, b: Dictionary) -> void:
 	for mesh in ADD_ONS:
 		if b.get(MESHES[mesh][0]) == MESHES[mesh][1]:
-			_add(model, "res://assets/models/" + (OVER_PAULDRON if mesh == "bandolier" and b.shoulder != "none" else ADD_ONS[mesh]))
+			var under := ("c" if mesh == "bandolier" and b.cross else "g" if mesh == "cross_strap" and b.gear else "") + ("p" if b.shoulder != "none" else "")
+			_add(model, "res://assets/models/" + String(FITS.get(mesh, {}).get(under, ADD_ONS[mesh])))
 
 
 static func _add(model: Node, path: String) -> void:

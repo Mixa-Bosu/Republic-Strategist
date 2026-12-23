@@ -2,13 +2,18 @@ extends SceneTree
 ## Makes the pieces any clone can put on (Bodygroups.add_parts) out of their
 ## sources: assets/models/bandolier.scn (our own model, the standard one for
 ## every regiment: Casper, Dec 23), bandolier_pauldron.scn (the same one lying
-## over an officer's pauldron, on the same sheet), comm_box.scn, shoulder_clip.scn and
-## one_aerial.scn. The sources (NAME.json: points, normals, UVs, weights by
-## bone name) are in the project's shared folder, strategist/bodygroups/json/.
+## over an officer's pauldron, on the same sheet), bandolier_cross.scn and
+## bandolier_both.scn (over the chest strap, and over that and a pauldron),
+## cross_strap.scn (the strap across the chest, our own too) and the same over
+## a pauldron, over the comm box's canister, and over both, comm_box.scn, shoulder_clip.scn and one_aerial.scn. The sources
+## (NAME.json: points, normals, UVs, weights by bone name) are in the project's
+## shared folder, strategist/bodygroups/json/.
 ## The paint is each regiment's "<reg>_<piece>.jpg".
 ##   godot --headless --path . -s tools/bake_pieces.gd -- FOLDER [NAME ...]
 
-const PIECES := ["bandolier", "bandolier_pauldron", "comm_box", "shoulder_clip", "one_aerial"]
+const PIECES := ["bandolier", "bandolier_pauldron", "bandolier_cross", "bandolier_both", "cross_strap", "cross_strap_pauldron",
+	"cross_strap_comm", "cross_strap_comm_pauldron",
+	"comm_box", "shoulder_clip", "one_aerial"]
 
 
 func _init() -> void:
