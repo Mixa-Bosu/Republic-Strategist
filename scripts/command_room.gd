@@ -1807,13 +1807,61 @@ func _place_finds() -> void:
 		_annex_layer.call_deferred(p, int(info.get("layer", 1)))
 
 
+## Every hiding spot shown (the developer menu, Finds.marked): a beam on it
+## that no wall covers and a tag with its name, its room and how far. One on
+## another deck has its tag at the lift that goes there.
+var _spot_beams := {}          # id -> its beam
+
+func _mark_spots(out: Array) -> void:
+	var on := Finds.marked and not lift_locked()
+	for id in Finds.LIST:
+		var info: Dictionary = Finds.LIST[id]
+		var deck: Dictionary = _dressing if info.deck == "hub" else _decks.get(String(info.deck), {})
+		var root := deck.get(String(info.room)) as Node3D
+		var here := on and root != null and String(info.deck) == _deck
+		if here and not _spot_beams.has(id):
+			var b := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.05
+			cm.bottom_radius = 0.05
+			cm.height = 1.6
+			cm.radial_segments = 12
+			b.mesh = cm
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.no_depth_test = true
+			m.render_priority = 100
+			m.albedo_color = Color(Color(String(info.tint)), 0.75)
+			b.material_override = m
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(b)
+			_spot_beams[id] = b
+		if _spot_beams.has(id):
+			(_spot_beams[id] as Node3D).visible = here
+		if not on or root == null or _look_at == "find:" + id:
+			continue
+		var at: Vector3 = root.global_transform * (info.at as Vector3)
+		var got := ". Found" if Finds.found(id) else ""
+		if here:
+			(_spot_beams[id] as Node3D).global_position = at + Vector3(0, 0.8, 0)
+			out.append({"id": "spot_" + id, "at": at + Vector3(0, 0.1, 0), "lift": 90.0, "title": String(info.name), "amber": true,
+				"sub": "%s, %d m%s" % [Finds.room_of(id), roundi(at.distance_to(_camera.global_position)), got]})
+			continue
+		for pn in _lift_of(_deck).get("panels", []):
+			if String(pn.to) == String(info.deck):
+				out.append({"id": "spot_" + id, "at": pn.at, "lift": 110.0, "title": String(info.name), "amber": true,
+					"sub": "%s, %s%s" % [_lift_label(String(info.deck)), Finds.room_of(id).to_lower(), got]})
+
+
 ## The one you're standing over and looking at ("" = none). You have to be
 ## right there: no tag gives it away from across the room.
 func _find_under(o: Vector3, d: Vector3) -> String:
 	for id in _finds:
 		var p: Node3D = _finds[id]
 		if p.is_visible_in_tree() and HubWalk.ray_cylinder(o, d, p.global_position - Vector3(0, 0.05, 0), 0.17, 0.36) >= 0.0 \
-				and Vector2(o.x - p.global_position.x, o.z - p.global_position.z).length() < 2.1:
+				and Vector2(o.x - p.global_position.x, o.z - p.global_position.z).length() < float(Finds.LIST[id].get("reach", Finds.REACH)) \
+				and _room_at(o) == _room_at(p.global_position):
 			return id
 	return ""
 
@@ -1889,6 +1937,8 @@ func _set_mode_ui() -> void:
 	_tag.hide()
 	if not walking:
 		_hud.tags.clear()
+		for id in _spot_beams:
+			(_spot_beams[id] as Node3D).visible = false
 		_fit_soon()
 
 
@@ -2323,6 +2373,7 @@ func _make_tags() -> Array:
 				else:
 					tag["keys"] = [["E", _lift_label(to)]]
 				out.append(tag)
+	_mark_spots(out)
 	return out
 
 

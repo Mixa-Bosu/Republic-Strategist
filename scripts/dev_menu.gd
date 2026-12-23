@@ -188,6 +188,7 @@ func _ready() -> void:
 	var eggs := []
 	for id in Finds.LIST:
 		eggs.append(["Find: %s" % Finds.LIST[id].name, func(): return _find_it(id), "As if you'd just picked it up: the reveal plays once this menu is closed."])
+	eggs.append(["Highlight the hiding spots", _mark_finds, "On or off: a beam of light and a name on every spot, through the walls, also where you've already been. One on another deck shows at the lift."])
 	eggs.append(["Hide them all again", _hide_finds, "Every skin you found is locked and its little figure is back where it was. The answer says where they are."])
 	_section(body, "SECRETS ABOARD (v0.116)", eggs)
 	_section(body, "CALLS FOR HELP (v0.89)", [
@@ -576,6 +577,11 @@ func _find_it(id: String) -> String:
 	Finds.hide_again(id)
 	Finds.take(id)
 	return "Found. Close this menu."
+
+
+func _mark_finds() -> String:
+	Finds.marked = not Finds.marked
+	return "Highlight: on. Close this menu and walk." if Finds.marked else "Highlight: off."
 
 
 func _hide_finds() -> String:

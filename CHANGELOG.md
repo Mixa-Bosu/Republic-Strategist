@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.116.3 (Dec 23): Developer menu: where the skins are hidden
+Casper: "Make an option in the dev menu to highlight the spots where you find these skins as well".
+
+- **Highlight the hiding spots** (developer menu, "Secrets aboard"): a beam of light and a name with the room and the distance on every spot, through the walls. One on another deck shows at the lift that takes you there, one behind you at the edge of the screen. A skin you already have says "Found". Click it again to turn it off.
+- **Fixed:** the Sharpshooter could be out of reach when clones stood in front of him. He can be taken from further off now, whoever stands there, and no figure can be taken through a wall from the next room.
+
 ## v0.116.2 (Dec 23): Two more skins to find: the Sharpshooter and the 341st
 Casper: "Yeah lets just add those as easter eggs too".
 
