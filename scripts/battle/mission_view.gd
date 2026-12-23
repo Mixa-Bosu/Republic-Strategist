@@ -145,73 +145,139 @@ func _pad(r: Rect2i) -> void:
 			add_child(lamp)
 
 
-const SHUTTLE_LONG := 8.6     # metres, nose to tail
-const SHUTTLE_PAINT := Color(0.74, 0.6, 0.46)      # (a hull of theirs: the colour of their droids)
-var _shuttle: Node3D
-var _engine: OmniLight3D
+var _shuttle: Node3D          # what flies: her place over the pad and her heading
+var _ship: Node3D             # SeparatistShuttle, inside it
 
-## Their commander's shuttle on its pad, nose up the field. It stands still
+## The ground she stands on, in metres (x and z of the field): her ramp comes
+## down where the pad ends, and her nose is out over the edge of the field.
+static func berth(m: Mission) -> Rect2:
+	if m == null or m.kind != "docks":
+		return Rect2()
+	var r: Rect2i = m.map.landmark
+	var c := BattleView.CELL
+	var foot := Vector2((r.position.x - m.b.cols * 0.5) * c, (r.position.y + (r.size.y - m.b.rows) * 0.5) * c)
+	return Rect2(foot.x, foot.y - 4.1, RAMP_FOOT + SeparatistShuttle.LONG * 0.5 + 0.4, 8.2)
+
+
+const RAMP_FOOT := 5.91       # metres from her middle back to the foot of her ramp
+const HULL_UP := 5.0          # how high her tail end stands over the pad
+var _ghostly := false
+var _ghost_mat: StandardMaterial3D
+
+## Their commander's shuttle, tail to the pad and ramp down. She stands still
 ## until he is aboard.
 func _shuttle_at(r: Rect2i) -> void:
 	_landmark = Node3D.new()
-	_landmark.position = _mid(r)
+	_landmark.position = Vector3(berth(mission).position.x + RAMP_FOOT, _mid(r).y + 0.03, _mid(r).z)
 	add_child(_landmark)
 	_shuttle = Node3D.new()
+	_shuttle.rotation.y = -PI / 2
 	_landmark.add_child(_shuttle)
-	var m := Models.load_model(["res://assets/models/ministry_shuttle.glb"])
-	if m != null:
-		var box := Models.bounds(m, Transform3D.IDENTITY)
-		var k := SHUTTLE_LONG / maxf(box.size.x, box.size.z)
-		m.scale = Vector3.ONE * k
-		m.position = Vector3(-box.get_center().x, -box.position.y, -box.get_center().z) * k
-		EnvProps.tint(m, SHUTTLE_PAINT)
-		var turn := Node3D.new()
-		turn.rotation.y = 0.0 if box.size.z >= box.size.x else PI / 2
-		turn.add_child(m)
-		_shuttle.add_child(turn)
-	_engine = OmniLight3D.new()
-	_engine.light_color = Color(0.55, 0.8, 1.0)
-	_engine.omni_range = 9.0
-	_engine.light_energy = 0.0
-	_engine.position = Vector3(0, 1.4, SHUTTLE_LONG * 0.5)
-	_shuttle.add_child(_engine)
+	_ship = SeparatistShuttle.create()
+	_shuttle.add_child(_ship)
+
+
+## With the camera on her nose side she would hide the pad behind her: then
+## she's only an outline of light, as on a holotable.
+func _ghost(on: bool) -> void:
+	if on == _ghostly:
+		return
+	_ghostly = on
+	if on and _ghost_mat == null:
+		_ghost_mat = StandardMaterial3D.new()
+		_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ghost_mat.albedo_color = Color(0.5, 0.78, 1.0, 0.07)
+		_ghost_mat.disable_fog = true
+	for m: MeshInstance3D in _ship.find_children("*", "MeshInstance3D", true, false):
+		if String(m.name) == "Glow":
+			m.visible = not on
+			continue
+		m.material_override = _ghost_mat if on else null
+
+
+## Would she stand between the camera and the pad?
+func _in_the_way() -> bool:
+	if _home or view.aim.active() or view.landing():
+		return false
+	var d: Vector3 = view.camera.global_transform.basis.z
+	return HULL_UP * d.x / maxf(0.2, d.y) > (1.2 if _ghostly else 1.7)
 
 
 ## He is aboard: the engines come up and blow the dust off the pad.
 func shuttle_warm() -> float:
 	if _shuttle == null:
 		return 0.0
-	view.look_at_place(_landmark.position, 21.0, 34.0)
-	_engine.create_tween().tween_property(_engine, "light_energy", 3.0, 1.2)
+	view.look_at_place(_landmark.position - Vector3(3.0, 0, 0), 24.0, 30.0)
+	_power(0.0, 0.7, 1.2)
 	Sfx.play_at("laat_pass", _landmark, -6.0, 0.05, 0.8)
 	_dust_ring(8, 0.2)
 	return 2.2
 
 
-## Gone: up, round and away over the edge of the field, with him aboard.
+func _power(from: float, to: float, seconds: float) -> void:
+	_ship.create_tween().tween_method(func(p: float): SeparatistShuttle.engines(_ship, p), from, to, seconds)
+
+
+## He runs up the ramp. Returns when he is inside.
+func _aboard(u: Dictionary) -> float:
+	if not view._units.has(u.t.get("uid", 0)):
+		return 0.0
+	var node: Node3D = view._units[u.t.uid].node
+	var rig: Node3D = view._units[u.t.uid].rig
+	var way := [node.position]
+	for p in SeparatistShuttle.way_in(_ship):
+		way.append(to_local(_ship.to_global(p)))
+	var f: Fighter = view.fighter(u)
+	var pace := 4.0
+	if f != null:
+		f.held = true
+		f.set_process(false)
+		if rig.has_method("drive"):
+			rig.drive("run_forward", pace / (float(Fighter.NATURAL.run_forward) * f._hips), 0.15)
+	var tw := node.create_tween()
+	var t := 0.0
+	for i in range(1, way.size()):
+		var step: Vector3 = way[i] - way[i - 1]
+		var s := maxf(0.05, step.length() / pace)
+		t += s
+		tw.tween_property(node, "position", way[i], s)
+		tw.parallel().tween_property(node, "rotation:y", node.rotation.y + angle_difference(node.rotation.y, atan2(step.x, step.z)), minf(s, 0.25))
+	tw.tween_callback(node.hide)
+	return t
+
+
+## Gone: he is in, the ramp comes up, and she lifts off over the edge of the field.
 func shuttle_off(u: Dictionary) -> float:
 	if _shuttle == null:
 		return 0.0
 	_home = true
-	view.look_at_place(_landmark.position, 23.0, 26.0)
-	if view._units.has(u.t.get("uid", 0)):
-		(view._units[u.t.uid].node as Node3D).visible = false
-	_engine.light_energy = 4.0
-	Sfx.play("laat_pass", -3.0)
-	_dust_ring(12, 0.16)
-	var tw := _shuttle.create_tween()
-	tw.tween_property(_shuttle, "position", Vector3(0, 4.5, 0), 1.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(_shuttle, "rotation", Vector3(deg_to_rad(-6.0), -0.5, deg_to_rad(8.0)), 1.7).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(_shuttle, "position", Vector3(34.0, 30.0, -46.0), 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(_shuttle.hide)
-	return 3.9
+	view.watch(func(k: float) -> Vector3: return _landmark.position + Vector3(-1.5, 3.2, 0) + _shuttle.position * 0.72 * k, 31.0, 29.0, Vector2(-1.1, -0.45), 0.9)
+	_ghost(false)
+	var t := _aboard(u)
+	view.after(t, func():
+		SeparatistShuttle.ramp(_ship, false, 0.9)
+		Sfx.play_at("door", _landmark, -2.0, 0.0, 0.6)
+		_power(0.7, 1.0, 0.8))
+	view.after(t + 0.7, func():
+		Sfx.play("laat_pass", -3.0)
+		_dust_ring(12, 0.16)
+		var tw := _shuttle.create_tween()
+		tw.tween_property(_shuttle, "position", Vector3(0, 5.0, 0), 1.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		# (Nose down a little as she starts to move, then up and away.)
+		tw.parallel().tween_property(_ship, "rotation", Vector3(deg_to_rad(-5.0), 0, deg_to_rad(4.0)), 1.8).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(_shuttle, "position", Vector3(52.0, 27.0, -22.0), 2.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(_ship, "rotation", Vector3(deg_to_rad(14.0), deg_to_rad(20.0), deg_to_rad(16.0)), 1.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_callback(_shuttle.hide)
+		view.after(1.0, SeparatistShuttle.legs.bind(_ship, false, 1.2)))
+	return t + 4.7
 
 
 func _dust_ring(n: int, every: float) -> void:
 	for k in n:
 		view.after(0.2 + k * every, func():
 			var a := randf() * TAU
-			view.fx.puff(_landmark.position + Vector3(cos(a) * 2.8, 0.15, sin(a) * 4.4), 3, Color(view.fx.dust.lightened(0.15), 0.45), 1.6, 0.6, 1.3))
+			view.fx.puff(_landmark.position + Vector3(cos(a) * 6.4, 0.15, sin(a) * 4.6), 3, Color(view.fx.dust.lightened(0.15), 0.45), 1.6, 0.6, 1.3))
 
 
 ## The middle of a rect of tiles, on the ground.
@@ -1042,6 +1108,8 @@ func _process(delta: float) -> void:
 		if g.ring != null:
 			(g.ring as Node3D).rotation.y += delta * 0.8 * float(g.spin)
 			(g.core as Node3D).rotation.y -= delta * 2.2 * float(g.spin)
+	if _ship != null:
+		_ghost(_in_the_way())
 	for s in _spin:
 		if is_instance_valid(s[0]):
 			s[0].rotation.y = _t * 1.6

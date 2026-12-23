@@ -51,6 +51,7 @@ var _roots_mats := {}         # pine-root material name -> its cut-out version, 
 signal landed
 var drop: DropOff
 var aim: AimCam               # v0.53.1: the over-the-shoulder aim view and the kill shot
+var _berth := Rect2()         # where their shuttle stands, out over the edge of the field (MissionView.berth)
 var _lz := {}                 # where she comes down (DropOff.zone), or {} for the old fly-over
 var _grid: Array = []
 var fx: BattleFx              # v0.61: flashes, sparks, burns and smoke
@@ -203,10 +204,12 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_noise.set_meta("mounds", mission.map.mounds)
 	_decks = []
 	_plated = NAN
+	_berth = MissionView.berth(mission)
 	if mission != null:
 		for r in mission.map.get("plates", []):
 			_level_rect(r)
 			_plated = float(_noise.get_meta("pads")[-1].level)      # (all that is built near it stands level with it)
+		_level_berth()
 		_plan_decks(mission.map.decks)
 	_compound_cells = compound.get("cells", {}) if not compound.is_empty() else {}
 	# Where the gunship lands the detachment (v0.47): beside the field, level
@@ -229,6 +232,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_level_compound()
 		_level_lz()
 		if mission != null:
+			_level_berth()
 			for r in mission.map.get("plates", []):
 				_level_rect(r)      # (last again: whatever else was levelled near it mustn't tilt it)
 
@@ -1053,6 +1057,8 @@ func _plan_outpost(rng: RandomNumberGenerator) -> Array:
 	var hz := rows * CELL * 0.5
 	# Keep clear of the field, so levelling a pad doesn't tilt the edge tiles.
 	var taken: Array[Rect2] = [Rect2(-hx - 4.0, -hz - 4.0, hx * 2.0 + 8.0, hz * 2.0 + 8.0)]
+	if _berth.has_area():
+		taken.append(_berth.grow(3.0))
 	if not _lz.is_empty():
 		# And clear of where the gunship comes down.
 		taken.append(Rect2(float(_lz.x) - 12.5, float(_lz.z) - 13.0, float(_lz.edge) - float(_lz.x) + 13.0, 27.0))
@@ -1145,6 +1151,8 @@ func _plan_sets(rng: RandomNumberGenerator) -> void:
 	var hx := cols * CELL * 0.5
 	var hz := rows * CELL * 0.5
 	var taken: Array[Rect2] = [Rect2(-hx - 3.6, -hz - 3.6, hx * 2.0 + 7.2, hz * 2.0 + 7.2)]
+	if _berth.has_area():
+		taken.append(_berth.grow(2.0))
 	if not _lz.is_empty():
 		taken.append(Rect2(float(_lz.x) - 12.5, float(_lz.z) - 13.0, float(_lz.edge) - float(_lz.x) + 13.0, 27.0))
 	for o in _outpost:
@@ -1192,6 +1200,8 @@ func _plan_sets(rng: RandomNumberGenerator) -> void:
 
 ## Is p on (or within margin of) one of the levelled building pads?
 func _on_pad(p: Vector3, margin: float) -> bool:
+	if _berth.has_area() and _berth.grow(margin).has_point(Vector2(p.x, p.z)):
+		return true
 	for o in _outpost:
 		var hf: Vector2 = o.half
 		if absf(p.x - o.at.x) < hf.x + margin and absf(p.z - o.at.y) < hf.y + margin:
@@ -1303,6 +1313,15 @@ func _level_rect(r: Rect2i) -> void:
 	# tilt the floor of the next.)
 	pads.append({"c": mid, "half": (hi - lo) / 2.0 + Vector2(CELL * 0.5 + 0.4, CELL * 0.5 + 0.4), "level": sum / 5.0 if is_nan(_plated) else _plated,
 		"ease": 5.0 if _rects.size() < 2 else 2.4})
+	_noise.set_meta("pads", pads)
+
+
+## The ground under their shuttle, level with the pad behind her.
+func _level_berth() -> void:
+	if not _berth.has_area():
+		return
+	var pads: Array = _noise.get_meta("pads", [])
+	pads.append({"c": _berth.get_center(), "half": _berth.size * 0.5, "level": _plated, "ease": 5.0})
 	_noise.set_meta("pads", pads)
 
 
@@ -2462,6 +2481,29 @@ func look_at_place(p: Vector3, near := 0.0, steep := 0.0) -> void:
 		_cam_dist = lerpf(d0, d1, k)
 		_cam_pitch = lerpf(p0, p1, k)
 		_update_camera(), 0.0, 1.0, 0.7)
+
+
+## The camera stays on something that moves: `at` gives the place to look at
+## (its argument goes 0..1 while the camera gets there), turned to somewhere
+## between the two yaws. For the end of a fight: nothing gives the camera back.
+func watch(at: Callable, dist: float, pitch: float, yaws: Vector2, seconds: float) -> void:
+	if landing() or aim.active():
+		return
+	_follow = {}
+	var from := _cam_target
+	var d0 := _cam_dist
+	var p0 := _cam_pitch
+	var y0 := wrapf(_cam_yaw, -PI, PI)
+	_tw().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_method(func(k: float):
+		_cam_target = from.lerp(at.call(k), k)
+		_cam_yaw = lerpf(y0, clampf(y0, yaws.x, yaws.y), k)
+		_cam_dist = lerpf(d0, dist, k)
+		_cam_pitch = lerpf(p0, pitch, k)
+		_update_camera(), 0.0, 1.0, seconds)
+	after(seconds, func():
+		_tw().tween_method(func(_k: float):
+			_cam_target = at.call(1.0)
+			_update_camera(), 0.0, 1.0, 12.0))
 
 
 ## Back to how far off and how steep the player had it.

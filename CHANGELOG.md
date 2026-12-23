@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.116.1 (Dec 23): Their own shuttle on the docks
+Casper picked "Grey and blue" for the Separatist shuttle (our own model, from the shuttle thread). She stands on the docks of every base raid now, in place of the ministry shuttle in droid colours.
+
+- **At her real size:** 14.4 metres, tail to the landing pad with her ramp down, her nose out over the edge of the field. The land keeps its rocks and trees off the ground she stands on.
+- **Never in your way:** with the camera on her far side she turns into a see-through outline of light, so you always see who is on the pad.
+- **The escape:** the commander runs up the ramp, it shuts behind him, she lifts off, folds her legs and flies away over the edge of the field, with the camera on her.
+- For other code: `SeparatistShuttle` has the ramp, legs and engines; `MissionView.berth(mission)` is the ground she needs; `BattleView.watch(at, ...)` keeps the camera on something that moves, for the end of a fight.
+
 ## v0.116 (Dec 23): The 9th GICC skin, and secrets to find aboard
 Casper: "add it in the game as an easter egg you can find in the hub somewhere", and "a system where if you find that easter egg it will have the model spin around on your screen in the middle and show a little like 'item unlocked' or something, kinda like those gatcha games".
 
