@@ -93,6 +93,7 @@ var _desk: HangarDesk           # the hangar's deck console
 var _desk_k := 0.0              # how far the camera is on its way to the desk's view (0..1)
 var mustering := false          # the squad pick is open at the gunship (main's MusterPanel): the same view
 var gunship_door := Vector2.INF # her door on the screen, once that view is there
+var _shuttle_in := false        # the attack shuttle stands in the hangar in the gunship's place (craft_check)
 var _hud: HubHud                # everything on screen while you're on foot
 var _left: VBoxContainer        # the left side of the map: the checklist, your ships
 var _ships_pane: GlassPane
@@ -475,6 +476,7 @@ func refresh() -> void:
 	holo.refresh()
 	_refresh_hud()
 	_wrap_buttons(_army_list)
+	craft_check()
 
 
 ## What the pilot says when you right-click these buttons (by label start).
@@ -1192,14 +1194,18 @@ func _apply_view() -> void:
 		if _desk_k > 0.0 and _deck == "hangar":
 			# At the deck console: the view stands back so the ship, the bay and
 			# the panes round them all fit.
+			# (With the attack shuttle in: from by the mouth, her nose and the
+			# ramp in the picture, since from the console there is only her
+			# stern to see.)
 			var base: Vector3 = (_decks.hangar.root as Node3D).position
-			var eye := base + HangarDesk.EYE
-			var look := base + HangarDesk.LOOK
+			var eye := base + (SHUTTLE_EYE if _shuttle_in else HangarDesk.EYE)
+			var look := base + (SHUTTLE_LOOK if _shuttle_in else HangarDesk.LOOK)
 			var k := _desk_k * _desk_k * (3.0 - 2.0 * _desk_k)
 			var there := Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
 			_camera.transform = to_xf.interpolate_with(there, k)
 			_camera.fov = lerpf(to_fov, HangarDesk.FOV, k)
-			gunship_door = _camera.unproject_position(base + ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)) if k > 0.98 else Vector2.INF
+			var door := ShipDecks.SHUTTLE_AT + SHUTTLE_DOOR if _shuttle_in else ShipDecks.LAAT_AT + Vector3(1.6, 1.5, 0.4)
+			gunship_door = _camera.unproject_position(base + door) if k > 0.98 else Vector2.INF
 			_desk.set_door(gunship_door)
 	# The beams and the projector housing only while you're on your feet:
 	# from the table they'd hang between you and the map. The same goes for
@@ -1380,7 +1386,9 @@ func _input(event: InputEvent) -> void:
 
 ## Put the walker on a deck: its floor plan and floor height.
 func _set_deck(deck: String) -> void:
+	var came := _deck != deck
 	_deck = deck
+	craft_check(came)
 	if deck == "hub":
 		_walk.walls = _dressing.walls
 		_walk.boxes = _dressing.boxes.duplicate()
@@ -2270,7 +2278,7 @@ func _walk_look() -> void:
 		if te >= 0.0 and te < best:
 			best = te
 			_look_at = "engine_desk"
-		var tg := HubWalk.ray_cylinder(o, d, _gunship_at(), 2.4, 4.5)
+		var tg := HubWalk.ray_cylinder(o, d, _gunship_at(), 3.0 if _shuttle_in else 2.4, 4.5)
 		if tg >= 0.0 and tg < best + 0.6 and _look_at == "":
 			best = tg
 			_look_at = "gunship"
@@ -2343,8 +2351,40 @@ func _tag_at(id: String, rig: Node3D, high: float) -> Vector3:
 	return bed.head() + Vector3(0, 0.22, 0) if bed != null else rig.global_position + Vector3(0, high + 0.08, 0)
 
 
+## The craft in the hangar that you walk up to: the gunship's door, or the
+## attack shuttle's nose over her ramp.
 func _gunship_at() -> Vector3:
+	if _shuttle_in:
+		return (_decks.hangar.root as Node3D).position + ShipDecks.SHUTTLE_AT + Vector3(0, 0, -10.2)
 	return (_decks.hangar.root as Node3D).position + ShipDecks.LAAT_AT + Vector3(0, 0, 1.5)
+
+
+## Which craft stands in the hangar: the gunship, or the attack shuttle for
+## as long as a boarding party is wanted there (v0.130: she is what takes
+## them, and her scenes begin in this room with her where the gunship was).
+## One is changed for the other only where you can't see it happen: on
+## another deck, or `unseen` (a cutscene is over the room, or you have this
+## moment come down in the lift).
+const SHUTTLE_EYE := Vector3(8.4, 1.7, -14.3)
+const SHUTTLE_LOOK := Vector3(-1.2, 2.4, -8.6)
+const SHUTTLE_DOOR := Vector3(0.5, 1.2, -11.2)   ## the top of her ramp, in her own space
+
+func craft_check(unseen := false) -> void:
+	if not _decks.has("hangar"):
+		return
+	var want := Muster.waiting() == "prize"
+	if want == _shuttle_in or not (unseen or _deck != "hangar" or not visible):
+		return
+	_shuttle_in = want
+	var h: Dictionary = _decks.hangar
+	ShipDecks.craft_in(h, want)
+	_roam.clear_hangar(want)
+	if _deck == "hangar" and want and ShipDecks.in_her_way(h, _walk.pos, HubWalk.BODY):
+		# (you were stood where she is now: back by the lift)
+		_walk.pos = h.spawn
+		_walk.yaw = h.spawn_yaw
+		_walk.vel = Vector3.ZERO
+	_walk_obstacles()
 
 
 ## The tags floating in the room: what you're looking at with its keys, and
@@ -2416,7 +2456,7 @@ func _make_tags() -> Array:
 			"sub": "Story: %d%%" % int(CrewFile.total() * 100.0), "keys": [["E", "Open"]]})
 	elif _look_at == "gunship":
 		var due := Muster.waiting() != ""
-		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Gunship", "sub": Muster.where() if due else "Detachments", "amber": due,
+		out.append({"id": "gunship", "at": _gunship_at() + Vector3(0, 2.2, 0), "lift": 40.0, "title": "Attack shuttle" if _shuttle_in else "Gunship", "sub": Muster.where() if due else "Detachments", "amber": due,
 			"keys": [["E", "Pick a detachment" if due else "Load a detachment"]]})
 	elif _look_at.begins_with("lift:"):
 		var to := _look_at.substr(5)

@@ -95,7 +95,7 @@ const RAID_LOST := ["Beaten by pirates. If anyone asks, sir, there were fifty of
 const PRIZE_WON := ["She's ours, sir! Dibs on the pilot's chair.",
 	"One warship, hardly used, sir. Well, used. And a bit on fire.",
 	"I've parked her, sir. Don't look too hard at the paint on her left side."]
-const PRIZE_CAUGHT := ["She's ours, sir, and I've got {name} in the back of the gunship. Not a fan of my flying."]
+const PRIZE_CAUGHT := ["She's ours, sir, and I've got {name} in the back of the shuttle. Not a fan of my flying."]
 const PRIZE_FLED := ["She's ours, sir. {name} got to a pod before we did. I'd have given chase, but somebody had to hold the door."]
 const PRIZE_DEAD := ["She's ours, sir, but {name} didn't make it off her. I'm bringing him home myself."]
 const PRIZE_DEAD_MANY := ["She's ours, sir. {n} of ours didn't make it off her. I'll fly slow."]

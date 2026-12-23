@@ -554,6 +554,7 @@ func _embark(party: Array, team: String, more: Array, veil, then: Callable, scen
 func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) -> void:
 	if party.is_empty() or cinematic == null or CineLaat.style() != "full":
 		begin.call()
+		room.craft_check(true)
 		return
 	Sfx.battle_music(true, "boarding")
 	var look := _prize_look(d)
@@ -573,6 +574,8 @@ func _shuttle_out(party: Array, team: String, d: Dictionary, begin: Callable) ->
 		begin.call()
 		BattleLoads.drop()
 		get_tree().create_timer(LaatLoader.LISTEN).timeout.connect(BattleLoads.learn))
+	# (Behind that: she has gone, and the gunship is back on her pad.)
+	room.craft_check(true)
 
 
 func continue_game() -> void:
@@ -927,8 +930,8 @@ func _prize_look(d: Dictionary) -> Dictionary:
 
 
 ## Board, on a prize's card: we see her adrift and burning, the cockpit says
-## how a gunship gets in, and the boarding party is wanted in the hangar
-## (Muster: the pick at the gunship goes on from there).
+## how a shuttle gets in, and the boarding party is wanted in the hangar
+## (Muster: the pick at the craft in the hangar goes on from there).
 func _call_boarders(d: Dictionary, army_id: int, squad_name: String) -> void:
 	var again := not Muster.prize.is_empty() and int(Muster.prize.id) == int(d.id)
 	Muster.prize = {"id": int(d.id), "army": army_id, "squad": squad_name}
@@ -950,6 +953,8 @@ func _call_boarders(d: Dictionary, army_id: int, squad_name: String) -> void:
 	cinematic.play([{"shot": "adrift", "opts": _prize_look(d)}], Game.prize_title(d), "Adrift over %s" % String(Game.planets[String(d.pid)].name), func():
 		Sfx.music("music_hub")
 		told.call())
+	# (Behind that: the attack shuttle is brought into the hangar.)
+	room.craft_check(true)
 
 
 ## Any more of them adrift? Straight on to the next.

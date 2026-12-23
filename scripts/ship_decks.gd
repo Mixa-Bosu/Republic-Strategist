@@ -210,6 +210,20 @@ const MOUTH_H := 10.5
 const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte. Bell by the gunship's tail
 const CONSOLE_AT := Vector3(HG_LIFT_X - 3.2, 0, HG_BACK - 0.7)
 const TEAMS_AT := Vector3(-1.5, 0, HG_BACK - 0.95)   ## the detachment terminal, on the same wall as the console
+## Where the attack shuttle stands while a boarding party is wanted (v0.130):
+## 0.7 m further forward than in her scenes (CineShuttle.PARK), so that you
+## can walk between her engines and the consoles on the back wall.
+const SHUTTLE_AT := Vector3(0.0, 0.0, -2.3)
+const CART_ASIDE := Vector3(9.3, 0.0, -6.4)     ## the fuel cart then, by the wall (as in her scenes)
+const CART_TURN := 0.12
+## Cargo that stands out from the walls, and where it is then: [from, to].
+const CARGO_ASIDE := [[Vector3(7.9, 0, 5.6), Vector3(9.45, 0, 7.25)], [Vector3(-7.6, 0, 1.4), Vector3(-9.4, 0, 1.15)], [Vector3(-7.55, 0.41, 1.4), Vector3(-9.35, 0.41, 1.15)]]
+## What of her you can walk into, in her own space: [middle, size].
+const SHUTTLE_SOLID := [
+	[Vector3(0.0, 0.0, 1.375), Vector3(11.6, 0.0, 14.75)],     # her hull, from the cockpit's shoulders to her engines
+	[Vector3(0.0, 0.0, 3.45), Vector3(14.0, 0.0, 7.1)],        # her wing roots and legs
+	[Vector3(0.0, 0.0, -8.2), Vector3(5.0, 0.0, 4.4)],         # her nose
+	[Vector3(0.0, 0.0, -11.45), Vector3(1.9, 0.0, 2.1)]]       # the ramp
 
 
 static func build_hangar(parent: Node3D) -> Dictionary:
@@ -306,6 +320,7 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 		blocks += 1
 	# (close in, so the crew can get at her: her hull, and the ball turrets
 	# either side of the doors)
+	var craft_box: int = info.boxes.size()
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, pc), Vector3(3.7, 0, LAAT_BODY.y))
 	for sx in [-1.0, 1.0]:
 		RoomDressing._solid(info, Transform3D(Basis.IDENTITY, LAAT_AT + Vector3(sx * 3.2, 0, -1.3)), Vector3(2.2, 0, 1.8))
@@ -323,6 +338,15 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	for w in [Vector3(-0.5, 0.15, -0.6), Vector3(0.5, 0.15, -0.6), Vector3(-0.5, 0.15, 0.6), Vector3(0.5, 0.15, 0.6)]:
 		RoomDressing._box(cart, Vector3(0.1, 0.3, 0.3), w, dark)
 	RoomDressing._solid(info, Transform3D(Basis.IDENTITY, cart_at + Vector3(0, 0.48, 0)), Vector3(1.1, 0, 1.9))
+	# (What makes way when the attack shuttle stands here, and what there is
+	# to walk into then: craft_in.)
+	info.gunship_boxes = info.boxes.slice(craft_box)
+	var hers := {"boxes": []}
+	for e in SHUTTLE_SOLID:
+		RoomDressing._solid(hers, Transform3D(Basis.IDENTITY, SHUTTLE_AT + (e[0] as Vector3)), e[1])
+	RoomDressing._solid(hers, Transform3D(Basis(Vector3.UP, CART_TURN), CART_ASIDE), Vector3(1.1, 0, 1.9))
+	info.shuttle_boxes = hers.boxes
+	info.aside = []      # [node, where it stands, and with her in]: cargo out of her way (_hangar_shell)
 	var hose_from := cart_at + Vector3(-0.5, 0.05, 0)
 	var hose_to := LAAT_AT + Vector3(LAAT_BODY.x - 0.2, 0.05, 1.5)
 	var hose := MeshInstance3D.new()
@@ -421,6 +445,58 @@ static func build_hangar(parent: Node3D) -> Dictionary:
 	info.spawn = info.lift.step
 	info.spawn_yaw = 0.0
 	return info
+
+
+## The attack shuttle stands in for the gunship while a boarding party is
+## wanted in the hangar (v0.130: it is the shuttle that takes them, and her
+## scenes begin in this room), or the gunship is back. The gunship's pad and
+## hose go, the fuel cart is rolled to the wall, and what you can walk into
+## changes with them: the one list, changed in place, because the walker and
+## the crew's paths hold it. For when nobody can see the hangar.
+static func craft_in(info: Dictionary, shuttle: bool) -> void:
+	if bool(info.get("shuttle_in", false)) == shuttle:
+		return
+	info["shuttle_in"] = shuttle
+	var root: Node3D = info.root
+	for n in root.get_children():
+		var called := String(n.name)
+		if called == "ParkedGunship" or called == "FuelHose" or called.begins_with("PadLine") or called.begins_with("PadBlock"):
+			(n as Node3D).visible = not shuttle
+	var cart := root.find_child("FuelCart", false, false) as Node3D
+	if cart != null:
+		if not cart.has_meta("home"):
+			cart.set_meta("home", cart.transform)
+		cart.transform = Transform3D(Basis(Vector3.UP, CART_TURN), CART_ASIDE) if shuttle else (cart.get_meta("home") as Transform3D)
+	var ship: Node3D = info.get("shuttle")
+	if shuttle and ship == null:
+		# (parked as she is when her scenes begin: wings folded up, the ramp down)
+		ship = AttackShuttle.create()
+		ship.name = "ParkedShuttle"
+		ship.position = SHUTTLE_AT
+		root.add_child(ship)
+		AttackShuttle.wings(ship, 1.0)
+		AttackShuttle.hatch(ship, 1.0)
+		AttackShuttle.legs(ship, 1.0)
+		info["shuttle"] = ship
+	if ship != null:
+		ship.visible = shuttle
+	for e in info.aside:
+		(e[0] as Node3D).transform = e[2] if shuttle else e[1]
+	var boxes: Array = info.boxes
+	for b in (info.gunship_boxes if shuttle else info.shuttle_boxes):
+		boxes.erase(b)
+	boxes.append_array(info.shuttle_boxes if shuttle else info.gunship_boxes)
+
+
+## Is a place on the hangar's deck under the attack shuttle, or within
+## `margin` of her? (The crew keep out from under her: CrewWalk.)
+static func in_her_way(info: Dictionary, at: Vector3, margin := 0.6) -> bool:
+	var p := Vector2(at.x, at.z)
+	for b in info.get("shuttle_boxes", []):
+		var l: Vector2 = ((b[0] as Transform2D).affine_inverse() * p).abs() - (b[1] as Vector2)
+		if l.x < margin and l.y < margin:
+			return true
+	return false
 
 
 ## The hangar's arms rack (v0.119; Casper, Dec 22: "we cut to the troopers
@@ -561,9 +637,17 @@ static func _hangar_shell(root: Node3D, info: Dictionary) -> void:
 	for e in [["crate", "Crate", Vector3(9.35, 0, 5.4), 0.1, 1.15], ["crate", "Crate", Vector3(9.25, 1.15, 5.45), 0.5, 0.9], ["crate", "Crate", Vector3(9.4, 0, 3.9), -0.15, 1.15],
 			["case", "Case", Vector3(7.9, 0, 5.6), 1.4, 1.0], ["ammo", "Ammo", Vector3(-7.6, 0, 1.4), 0.3, 1.0], ["ammo", "Ammo", Vector3(-7.55, 0.41, 1.4), 0.12, 1.0],
 			["case", "Case", Vector3(-9.3, 0, -1.2), PI / 2.0, 1.0], ["case", "Case", Vector3(-9.3, 0.8, -1.2), PI / 2.0 + 0.2, 0.9]]:
-		ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.15, 1.15, 1.15), e[4])
+		var cargo := ShipKit.prop(root, e[0], e[1], e[2], e[3], Color(1.15, 1.15, 1.15), e[4])
 		if (e[2] as Vector3).y == 0.0:
 			RoomDressing._solid(info, Transform3D(Basis.IDENTITY, e[2]), Vector3(1.25, 0, 1.25))
+		# (The ones that stand out from the wall go back against it when the
+		# attack shuttle is in, or there is no way past her wings: craft_in.)
+		for to in CARGO_ASIDE:
+			if cargo != null and (to[0] as Vector3).is_equal_approx(e[2]):
+				info.aside.append([cargo, cargo.transform, Transform3D(cargo.transform.basis, to[1])])
+				if (e[2] as Vector3).y == 0.0:
+					info.gunship_boxes.append(info.boxes[-1])
+					RoomDressing._solid({"boxes": info.shuttle_boxes}, Transform3D(Basis.IDENTITY, to[1]), Vector3(1.25, 0, 1.25))
 	for e in [["RunB", Vector3(-HG_HALF_W + 0.55, 2.4, 6.6), 0.0, 1.0], ["RunA", Vector3(HG_HALF_W - 0.55, 2.5, -8.0), 0.0, 1.0]]:
 		ShipKit.prop(root, "pipes", e[0], e[1], e[2], Color(1.5, 1.5, 1.5), e[3])
 	var over := LAAT_AT + Vector3(0.6, HG_H - 0.9, 1.5)

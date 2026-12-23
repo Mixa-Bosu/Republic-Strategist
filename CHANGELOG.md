@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.130 (Dec 23): The shuttle everywhere a boarding goes
+Casper on the landing clip: "lets make it so it stays here so the guys arent stranded. And replace the LAAT model in the mission with the shuttle". (That she stands in our own hangar for the call was the coordinator's call, his to change.)
+
+- **Boarding fight:** the attack shuttle is parked on the deck where the small gunship was, wings up, ramp down, nose to the room. Withdraw says "Withdrawing to the shuttle".
+- **Our hangar, boarding call:** the shuttle stands in the gunship's place until the party has gone. The pick opens at her ramp, titled "Attack shuttle". The gunship is back afterwards.
+- **Room for her:** the fuel cart, a case and the ammo boxes go against the walls while she is in. The crew keep out from under her, and the deck hand stands by her ramp. You can walk round her on both sides.
+- **She only changes when you are not looking:** when you come into the hangar, or behind a cutscene.
+- **One word in five lines** (drafts, Casper's to change): the pilot's call ("a shuttle can fly straight in"), the prize card ("I'll put a shuttle in her hangar"), Hunker's prize call ("there's a shuttle in her hangar"), Rook's bad news ("back on the shuttle") and the caught admiral ("in the back of the shuttle").
+- **Still to come:** the landing scene still shows her flying off. That goes with his other notes on the scene.
+- For other code: `ShipDecks.craft_in(info, shuttle)` swaps the craft, the props and the solid boxes (`SHUTTLE_AT`, `SHUTTLE_SOLID`, `CARGO_ASIDE`); `CommandRoom.craft_check(unseen)` decides when; `CrewWalk.clear_hangar(yes)` and `_shut(place)` keep the crew clear; `ShipDeck.parked_shuttle()` is the deck's prop (the plan's prop kind is still called "laat").
 ## v0.129.1 (Dec 23): The title's clones stand and move properly
 Casper on the new title screen: "Main menu looks good but what the fuck is minks doing lmaoo", and: "The animation where rook inspects his rifle and then goes back to his idle pose with the gun up needs to be smoothed out, the transition is very sudden".
 

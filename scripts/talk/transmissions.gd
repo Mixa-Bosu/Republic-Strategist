@@ -435,7 +435,7 @@ const LINES := {
 		"hunker": [
 			"The {ship} is dead in space over {planet}, sir, droids still aboard. Four hours before they get her moving. The Prizes button's lit: board her, or I strip her.",
 			"Left one in one piece for you over {planet}: the {ship}. Somebody's still on her bridge. Send the lads across before they find a pod.",
-			"Prize for the taking over {planet}, sir: the {ship}. Say the word and there's a gunship in her hangar.",
+			"Prize for the taking over {planet}, sir: the {ship}. Say the word and there's a shuttle in her hangar.",
 		],
 		"minks": ["Sir, the {ship} is adrift over {planet} with her crew still aboard. She can be boarded for the next four hours."],
 		"*": ["The {ship} is adrift over {planet}. She can be boarded for the next four hours."],
@@ -481,7 +481,7 @@ const LINES := {
 	},
 	"prize_failed": {
 		"rook": [
-			"The boarding of the {ship} over {planet} went wrong, sir. {squad} are back on the gunship. She's still theirs.",
+			"The boarding of the {ship} over {planet} went wrong, sir. {squad} are back on the shuttle. She's still theirs.",
 			"We didn't take the {ship}. {squad} got chewed up in her corridors. We can go again while she drifts, with more men.",
 		],
 		"hunker": ["No joy on the {ship} over {planet}, sir. {squad} are off her. She's still drifting if you want another go."],

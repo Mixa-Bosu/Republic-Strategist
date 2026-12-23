@@ -18,6 +18,8 @@ extends RefCounted
 const KITS := ["res://assets/models/hallway_kit.glb", "res://assets/models/hallway_kit_extras.glb"]
 const S := 0.85          # kit scale: 8 m module -> 6.8 m = 4 tiles
 const TILE := 1.7        # BattleView.CELL
+const SHUTTLE_LONG := 8.3    ## the attack shuttle parked in the hangar, ramp tip to engines (the deck's craft are well under real size)
+const SHUTTLE_Z := Vector2(-12.46, 9.0)   ## and the same in her own space, real size
 const MOD := 4           # tiles per module
 const ROWS := 11
 const CUT := 1.35        # walls are sliced off at this height (metres)
@@ -73,14 +75,17 @@ static func plan(size: String, rng: RandomNumberGenerator) -> Dictionary:
 		"deploy": [],      # where the boarding party starts
 		"cover": {},       # tile -> "console" / "rack" (what a CRATE tile looks like; cargo if not listed)
 	}
-	# ---- the hangar: your gunship is already down in it
+	# ---- the hangar: the attack shuttle has set you down in it (CineShuttle.land)
 	_carve(grid, 0, 0, 10, 10)
 	d.pieces.append({"name": "Room_Big_Square", "mi": 2, "mj": 1, "rot": 90})
 	d.doors.append({"cell": Vector2i(11, 5), "out": Vector2i(1, 0), "open": false})
 	grid[11][5] = FLOOR
 	var hangar := _cells(0, 0, 10, 10)
 	d.rooms.append({"kind": "hangar", "cells": hangar, "door": Vector2i(11, 5), "name": ROOM_NAMES.hangar})
-	# The LAAT sits at the stern; nobody can stand under it.
+	# The attack shuttle stands at the stern, where she set you down, and
+	# nobody can stand under her. (Until v0.130 it was the gunship that was
+	# parked on these squares, which is why the prop is still called "laat":
+	# a fight saved before then knows it by that name.)
 	for x in range(0, 5):
 		for y in range(3, 8):
 			grid[x][y] = WALL
@@ -581,8 +586,31 @@ static func _mark(text: String, col: Color) -> Node3D:
 	return root
 
 
-## Lamps, the gunship, consoles, the escape pods and the marks you can stand
-## on. Returns {"marks": {poi id -> Node3D}, "pods": [hatch lamps]}.
+## Our attack shuttle where she set them down, at the size the deck's craft
+## are, her ramp down towards the room (Casper, Dec 23: "lets make it so it
+## stays here so the guys arent stranded. And replace the LAAT model in the
+## mission with the shuttle"). Until v0.130 the gunship was parked here.
+static func parked_shuttle() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "ParkedShuttle"
+	var ship := AttackShuttle.create()
+	AttackShuttle.wings(ship, 1.0)
+	AttackShuttle.hatch(ship, 1.0)
+	AttackShuttle.legs(ship, 1.0)
+	var k := SHUTTLE_LONG / (SHUTTLE_Z.y - SHUTTLE_Z.x)
+	ship.scale = Vector3.ONE * k
+	# (her nose is -z: turned to the room, and her middle over the middle of
+	# her squares)
+	ship.rotation.y = -PI / 2.0
+	ship.position = Vector3(-(SHUTTLE_Z.x + SHUTTLE_Z.y) / 2.0 * k, 0.0, 0.0)
+	holder.add_child(ship)
+	return holder
+
+
+## Lamps, what is parked in the hangar, consoles, the escape pods and the
+## marks you can stand on. `laat`: what stands on the "laat" prop's squares,
+## on the deck and turned as it should be (parked_shuttle()). Returns
+## {"marks": {poi id -> Node3D}, "pods": [hatch lamps]}.
 static func dress(d: Dictionary, parent: Node3D, laat: Node3D) -> Dictionary:
 	var out := {"marks": {}, "pods": []}
 	# Lamps: one per corridor module, a few in the big rooms, one per side room.
@@ -610,8 +638,7 @@ static func dress(d: Dictionary, parent: Node3D, laat: Node3D) -> Dictionary:
 		match String(pr.kind):
 			"laat":
 				if laat != null:
-					laat.position = tile_pos(d, Vector2(pr.cell)) + Vector3(0, 1.05, 0)
-					laat.rotation.y = PI / 2
+					laat.position = tile_pos(d, Vector2(pr.cell))
 					parent.add_child(laat)
 			"console":
 				var m := _mark("SECURITY CONSOLE", Color("5fd0ff"))

@@ -3868,7 +3868,7 @@ func _take_helm(u: Dictionary) -> float:
 	return time
 
 
-## Give it up and get back to the gunship. Whoever is standing gets out; a
+## Give it up and get back to the shuttle (v0.130: she stays on the deck). Whoever is standing gets out; a
 ## leader already in binders comes along.
 func _on_withdraw() -> void:
 	if busy or not player_turn or deck.is_empty() or _ending:
@@ -3876,7 +3876,7 @@ func _on_withdraw() -> void:
 	withdrew = true
 	_ending = true
 	busy = true
-	_log_msg("[color=#ffd166]Withdrawing to the gunship[/color]")
+	_log_msg("[color=#ffd166]Withdrawing to the shuttle[/color]")
 	_finish(Game.CIS)
 
 

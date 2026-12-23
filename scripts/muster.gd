@@ -13,8 +13,9 @@ static var prize := {}
 
 ## What the cockpit says when you send a boarding party (a draft: Casper
 ## writes the crew's words. His ask: "make mention that we blasted or hacked
-## its blaster doors open so the LAAT can enter").
-const BOARD_CALL := "We've shot her hangar's blast doors open, sir: a gunship can fly straight in. Your boarding party's wanted in the hangar."
+## its blaster doors open so the LAAT can enter"; v0.130: it is the attack
+## shuttle that takes a boarding party, so he says "shuttle").
+const BOARD_CALL := "We've shot her hangar's blast doors open, sir: a shuttle can fly straight in. Your boarding party's wanted in the hangar."
 
 
 ## What waits: "outpost", "prize" or "".

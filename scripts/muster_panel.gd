@@ -158,7 +158,8 @@ func _fill() -> void:
 	names.add_theme_constant_override("separation", -2)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
-	names.add_child(UITheme.title("Gunship", 22))
+	# (a boarding party goes by attack shuttle, and she is what stands there then)
+	names.add_child(UITheme.title("Attack shuttle" if Muster.waiting() == "prize" else "Gunship", 22))
 	names.add_child(UITheme.label(_where, 15, UITheme.GOLD))
 	if not teams_requested.get_connections().is_empty():
 		var change := UITheme.icon_button("helmet", "Change teams", func(): teams_requested.emit(), 18)

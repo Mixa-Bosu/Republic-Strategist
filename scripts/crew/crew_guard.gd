@@ -121,7 +121,7 @@ func _post(m: CrewWalk.Man) -> Dictionary:
 	var home := m.post
 	var to := home
 	if _outlook(home) == Vector3.INF:
-		var some := walk.places.filter(func(p): return p.room == home.room and _outlook(p) != Vector3.INF and not walk.somebodys(p, m))
+		var some := walk.places.filter(func(p): return p.room == home.room and _outlook(p) != Vector3.INF and not walk.somebodys(p, m) and not walk._shut(p))
 		some.sort_custom(func(a, b): return (a.at as Vector3).distance_to(home.at) < (b.at as Vector3).distance_to(home.at))
 		if some.is_empty():
 			return home.merged({"home": home})

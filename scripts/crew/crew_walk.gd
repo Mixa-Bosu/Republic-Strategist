@@ -115,6 +115,7 @@ var _hurt := {}                # and id -> true: he's wounded
 var _ask := 0
 var _held_at := 0
 var _stacked := 0.0            # seconds till somebody moves the crates again
+var _clear := false            # the attack shuttle fills the hangar: nobody under her (clear_hangar)
 
 
 func setup(r: Node3D) -> void:
@@ -129,6 +130,83 @@ func setup(r: Node3D) -> void:
 	if r._decks.has("cockpit"):
 		var c: Dictionary = r._decks.cockpit
 		_plans["cockpit"] = CrewPaths.new(c.boxes, c.walls, [])
+
+
+## A boarding call (v0.130): the attack shuttle stands in the hangar in the
+## gunship's place, and she fills it. Nobody works or waits where she is (the
+## welding under the gunship, the fuel cart, the crates by its door), whoever
+## is posted there stands by the mouth, the crates are all on the pile by the
+## wall, and the ways round the deck are worked out again. `yes` false: the
+## gunship is back, and so are they. Called with the deck's boxes changed
+## already (ShipDecks.craft_in), while nobody is looking.
+const CLEAR_POST := [Vector3(6.9, 0.0, -9.6), Vector3(1.0, 0.0, -11.0)]   ## where a man posted under her stands, and what he looks at
+
+func clear_hangar(yes: bool) -> void:
+	if yes == _clear or not room._decks.has("hangar"):
+		return
+	_clear = yes
+	var h: Dictionary = room._decks.hangar
+	_plans["hangar"] = CrewPaths.new(h.boxes, h.walls, [])
+	if yes and tools.has("crates"):
+		for c: Node3D in pile(1):
+			stack(c, 0)
+	for at in guard._faces.keys():
+		# (what a watch looks out on from down there is worked out again too)
+		if absf((at as Vector3).y - float(h.y)) < 1.0:
+			guard._faces.erase(at)
+	for m: Man in men.values():
+		if m.rig == null:
+			continue
+		var moved := _post_aside(m, yes)
+		if yes and m.post.has("home") and _shut(m.post):
+			# (one of the police on watch under her: his own post again, and
+			# he finds another to watch from)
+			var there := m.place == m.post
+			m.post = m.post.home
+			if there:
+				m.place = m.post
+			moved = true
+		if moved and m.place == m.post:
+			_put(m, m.post)
+			continue
+		var bound := [m.place, m.goal(), m.next].any(func(p: Dictionary): return String(p.get("deck", "")) == "hangar")
+		if not (m.deck == "hangar" or bound) or (m.doing == STAY and m.leg == "" and not _shut(m.place)):
+			continue
+		# (down there or on his way: where he was going if that is still
+		# open, or somewhere else, at once)
+		var to: Dictionary = m.post
+		if m.place != m.post and not _shut(m.place):
+			to = m.place
+		elif m.place != m.post and on:
+			var some := _next_place(m)
+			if not some.is_empty():
+				to = some
+		_put(m, to)
+
+
+## A man whose own post is under her stands by the hangar's mouth for as
+## long as she is there. True if his post moved.
+func _post_aside(m: Man, yes: bool) -> bool:
+	var home: Dictionary = m.post.get("home", m.post)
+	if home.is_empty() or String(home.get("deck", "")) != "hangar":
+		return false
+	if yes and not home.has("was") and ShipDecks.in_her_way(room._decks.hangar, home.at):
+		var y := float((home.at as Vector3).y)
+		home["was"] = [home.at, home.face]
+		home.at = Vector3(CLEAR_POST[0].x, y, CLEAR_POST[0].z)
+		home.face = Vector3(CLEAR_POST[1].x, y, CLEAR_POST[1].z)
+		return true
+	if not yes and home.has("was"):
+		home.at = home.was[0]
+		home.face = home.was[1]
+		home.erase("was")
+		return true
+	return false
+
+
+## Is a place under her, or too near her to stand at, while she is there?
+func _shut(p: Dictionary) -> bool:
+	return _clear and not p.is_empty() and String(p.get("deck", "")) == "hangar" and ShipDecks.in_her_way(room._decks.hangar, p.at)
 
 
 ## Are they free to roam? Not before the campaign. (Aboard the Bastion, where
@@ -149,6 +227,8 @@ func tick(delta: float) -> void:
 			for m: Man in men.values():
 				if m.rig != null:
 					_learn_post(m)
+					if _clear:
+						_post_aside(m, true)
 			scatter()
 			_lay_tables()
 		else:
@@ -218,6 +298,8 @@ func _find_men() -> void:
 		m.rifle = guard.rifle_for(m, rig)
 		if m.post.is_empty():
 			_learn_post(m)
+			if _clear and _post_aside(m, true):
+				_put(m, m.post)
 		elif m.away:
 			_put(m, m.post)
 		else:
@@ -360,7 +442,7 @@ func _free_places(m: Man, where: String) -> Array:
 	# (with a rocket launcher on his back he doesn't sit on a bunk's edge)
 	var long := m.rig != null and m.rig.outfit.contains("back=rocket")
 	return places.filter(func(p):
-		return p.room == where and p.name != m.place.name and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and long) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
+		return p.room == where and p.name != m.place.name and not _shut(p) and (p.at as Vector3).distance_to(m.place.at) > 0.3 and not p.has("bed") and not (p.kind == "sit" and long) and (not p.has("jobs") or CrewLife.jobs_at(m.life, p).any(func(j): return _could(m, p, j))) and not _taken(p, m))
 
 
 ## A bunk for a man whose shift is over, if not too many are asleep already.

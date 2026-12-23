@@ -302,7 +302,7 @@ func _show_ship(d: Dictionary) -> void:
 
 func _speak(d: Dictionary) -> void:
 	var who := Debrief.flier()
-	var line := "She's dead in space and full of droids, sir. Say the word and I'll put a gunship in her hangar."
+	var line := "She's dead in space and full of droids, sir. Say the word and I'll put a shuttle in her hangar."
 	if d.has("story"):
 		line = "There she is, sir. The Emberwake. We take her whole."
 	elif int(d.get("tried", 0)) > 0:

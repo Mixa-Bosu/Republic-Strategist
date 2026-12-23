@@ -461,8 +461,8 @@ func build_deck(d: Dictionary, grid: Array, units: Array) -> void:
 				n.position = cell_pos(c)
 				_scenery.add_child(n)
 				_cover[c] = n
-	var laat := _air_model(LAAT_MODELS, 8.6, LAAT_TURN)
-	_deck.merge(ShipDeck.dress(d, _scenery, laat))
+	# (v0.130: the attack shuttle that set them down, where the gunship was.)
+	_deck.merge(ShipDeck.dress(d, _scenery, ShipDeck.parked_shuttle()))
 	for i in d.doors.size():
 		_door_open.append(false)
 	_lay_solid()
