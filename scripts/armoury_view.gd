@@ -38,6 +38,8 @@ const ARC_TIPS := [
 	"Wounded go to an Infirmary, or a med bay on a ship. Slow. They come back. Most of them.",
 	"Some don't come back. They're at the bottom of the list. Fallen. Don't scroll past them too fast.",
 ]
+## (Not in a LEGO campaign: attachments are free there.)
+const GEAR_TIP := "Armour's issued. Visors, packs, the rest of it: your credits. Buy it once and it's his. For good."
 
 var mode := "troops"          # "troops", "classes", "memorial" or "ships"
 var _speaker := "arc"
@@ -63,6 +65,8 @@ var _who: Label
 var _line: RichTextLabel
 var _talk_btn: Button
 var _esc: Label
+var _purse: HBoxContainer      # your credits: attachments cost some (GearShop)
+var _credits: Label
 
 
 func _ready() -> void:
@@ -128,7 +132,15 @@ func _ready() -> void:
 		head.add_child(tb)
 		_tabs[k[0]] = tb
 	_count = UITheme.label("", 15, UITheme.MUTED)
+	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_count)
+	_purse = HBoxContainer.new()
+	_purse.add_theme_constant_override("separation", 6)
+	_purse.set_meta("help", "Credits")
+	_credits = UITheme.title("", 22)
+	_purse.add_child(_credits)
+	_purse.add_child(UITheme.line_icon("credit", 22, UITheme.LINE))
+	head.add_child(_purse)
 
 	_build_strip()
 	# The 3D headshots render off-screen, once per model.
@@ -268,6 +280,8 @@ func say(text: String, who := "") -> void:
 
 func _set_speaker(who: String) -> void:
 	var tips: Array = PILOT_TIPS if who == "pilot" else ARC_TIPS
+	if who == "arc" and not Game.json_led:
+		tips = tips.slice(0, 1) + [GEAR_TIP] + tips.slice(1)
 	say(tips[int(_tip[who]) % tips.size()], who)
 
 
@@ -334,6 +348,7 @@ func _place(e: Dictionary) -> Array:
 
 
 func _rebuild() -> void:
+	_credits.text = str(int(Game.credits[Game.REPUBLIC]))
 	if mode == "troops":
 		_rebuild_roster()
 		return

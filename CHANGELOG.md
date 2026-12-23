@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.122 (Dec 23): Attachments cost credits
+Casper: "I want it so the attachments on troopers, you have to buy them now, with credits, you have to buy them per trooper."
+
+- **Every attachment has a price**, in the lockers next to its name: 10 for pads, a kilt or an ammo pouch, 15 for a rank plate, holsters or a shoulder clip, 20 for a sun visor, binoculars, a rangefinder, an arm antenna or straps, 25 for comms or a backpack, 30 for a pauldron, a kama, chest gear or an ARC backpack, 40 for the comm box, 60 for a jetpack or a jump pack. A mission pays 60 to 120.
+- **Try it on first.** Click a part that isn't his and he puts it on in the middle of the screen. A card under his kit lists what he's trying on, with "Buy" and "Take off". Nothing is spent until you press Buy. Parts that need each other go on the bill together (comms with the sun visor, the ammo pouch with a pauldron).
+- **Bought once, for him alone.** After that he puts it on and takes it off for free, on any armour that takes it. If he's killed, it's lost with him.
+- **Free:** armour, helmet, paint, hair and beard, and every part that comes with his rank, class or armour set, for as long as he has that. A sergeant still gets his pauldron, a signaller his visor and comms. The card says when a rank on his way up brings the part anyway.
+- **Old saves:** what a man had on is his. Story clones keep their own gear.
+- **LEGO campaigns:** nothing costs anything there.
+- Your credits stand at the top of the Armoury.
+- The kit list stays where you scrolled it when you change a part (it jumped back to the top each time).
+- For other code: `GearShop` (`scripts/gear_shop.gd`), `t.owned` on the man; `GearShop.issue(t)` when someone hands you a man with a look of his own.
+
 ## v0.121.1 (Dec 23): The first building can't go wrong any more
 Casper: "I found a bit of a softlock, I build some stuff on the orbit when I needed to build on the surface of anaxes to progress, can you make it so its guided so this mistake doesnt happen to anyone else".
 

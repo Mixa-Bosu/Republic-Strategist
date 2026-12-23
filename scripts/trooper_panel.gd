@@ -35,6 +35,8 @@ var _lego_box: PanelContainer
 var _tree: PerkTree
 var _card: PerkCard             # the words of the perk under the mouse, or clicked
 var _in := 0.0                 # the lines draw themselves in after a new clone
+var _try := {}                 ## what he's trying on that isn't his (GearShop): part -> value
+var _buy: VBoxContainer        # the card that sells it, under the pane's list
 
 
 func _ready() -> void:
@@ -108,6 +110,8 @@ func _ready() -> void:
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_info)
+	_buy = VBoxContainer.new()
+	col.add_child(_buy)
 
 
 func _build_stage() -> void:
@@ -153,13 +157,14 @@ func show_trooper(e: Dictionary, tab := "") -> void:
 		_tab = tab
 	if not same:
 		_teach = false
+		_try = {}
+		_scroll.scroll_vertical = 0
 		_spin = deg_to_rad(15)
 		_in = 0.0
 		_swap_model(false)
 	var pic := String(_t.get("pic", ""))
 	_lego_box.visible = pic != ""
 	_lego.texture = Portraits.of(_t) if pic != "" else null
-	_scroll.scroll_vertical = 0
 	refresh()
 	show()
 
@@ -168,15 +173,20 @@ func show_trooper(e: Dictionary, tab := "") -> void:
 func clear() -> void:
 	hide()
 	_t = {}
+	_try = {}
 	if _rig:
 		_rig.queue_free()
 		_rig = null
 
 
 func refresh() -> void:
+	_settle()
+	if _rig and _rig.outfit != _code():
+		_swap_model(false)      # (his class or rank changed his kit)
 	_fill_head()
 	_fill_tab()
 	_fill_calls()
+	_fill_buy()
 
 
 func _process(delta: float) -> void:
@@ -193,11 +203,16 @@ func _model_input(event: InputEvent) -> void:
 		_rig.rotation.y = _spin
 
 
+## The model he shows as (TrooperRig), with what he's trying on.
+func _code() -> String:
+	return TrooperRig.look_for(_t) if _try.is_empty() else "clone_unassigned:" + Bodygroups.encode(_look())
+
+
 ## Rebuild the 3D model after a kit change, keeping how he's turned.
 func _swap_model(blip := true) -> void:
 	if _rig:
 		_rig.queue_free()
-	_rig = TrooperRig.create(1.8, Color.WHITE, TrooperRig.look_for(_t), true)
+	_rig = TrooperRig.create(1.8, Color.WHITE, _code(), true)
 	_rig.anim_set = "loco"   # rifle at ease from Casper's pack (v0.34)
 	_rig.rotation.y = _spin
 	_view.add_child(_rig)
@@ -247,7 +262,7 @@ func _kits() -> Array:
 
 func _value_of(key: String):
 	if key != "armour":
-		return Bodygroups.of(_t)[key]
+		return _look()[key]
 	var picked := String(_t.get("body", {}).get("armour", ""))
 	# Picked before the lock, from a regiment you haven't met: he wears the
 	# 77th's version until you do (Regiments), so that's what it says. The same
@@ -296,6 +311,9 @@ func _call(icon: String, title: String, key: String, list: Array, spot: String) 
 	col.add_child(top)
 	top.add_child(UITheme.line_icon(icon, 16, UITheme.BLUE))
 	top.add_child(UITheme.label(title, 13, UITheme.MUTED))
+	var cost := _cost_of(key, _value_of(key))
+	if cost > 0:
+		top.add_child(GearCard.cost(cost, 14))
 	var v := UITheme.title(_name_in(key, list), 17)
 	v.clip_text = true
 	v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -705,7 +723,7 @@ func _fill_kit() -> void:
 	var t := _t
 	var kit := Bodygroups.kit_of(t)
 	var parts := Bodygroups.parts(kit)
-	var cur := Bodygroups.of(t)
+	var cur := _look()
 	_cycler("Armour", "armour", _kits())
 	if Regiments.any_locked():
 		_lock_note("Unlock more: learn classes, meet regiments")
@@ -724,7 +742,7 @@ func _fill_kit() -> void:
 	for r in rows:
 		var flow := _flow(String(r[0]))
 		for opt in r[2]:
-			flow.add_child(_choice(String(opt[1]), cur[r[1]] == opt[0], _set_body.bind(r[1], opt[0])))
+			flow.add_child(_part(String(opt[1]), r[1], opt[0], cur[r[1]] == opt[0], opt[0]))
 	var toggles := []
 	for key in ["kama", "comms", "visor", "pads", "plate", "antenna", "holster", "straps", "chest", "kilt", "pouch", "clip", "sash"]:
 		if parts.has(key):
@@ -732,7 +750,7 @@ func _fill_kit() -> void:
 	if not toggles.is_empty():
 		var flow := _flow("Gear")
 		for key in toggles:
-			flow.add_child(_choice(String(Bodygroups.LABELS[key]), bool(cur[key]), _set_body.bind(key, not bool(cur[key]))))
+			flow.add_child(_part(String(Bodygroups.LABELS[key]), key, true, bool(cur[key]), not bool(cur[key])))
 	# Haircut and facial hair (helmet off to see them). The ARC kit only has
 	# the regulation cut and no facial hair.
 	if not locked:
@@ -741,15 +759,10 @@ func _fill_kit() -> void:
 		if not arc:
 			_cycler("Facial hair", "face", Bodygroups.FACE)
 	var reset := UITheme.button("Reset to rank kit", func():
-		var keep := {}
-		for k in ["hair", "face"]:
-			if t.get("body", {}).has(k):
-				keep[k] = t.body[k]
-		t.body = keep
-		t.erase("kit")
-		Game.queue_save()
+		_try = {}
+		GearShop.reset(t)
 		_dressed())
-	reset.set_meta("help", "Resets parts to class and rank. Haircut stays.")
+	reset.set_meta("help", "Resets parts to class and rank. Stays: haircut, bought parts")
 	_info.add_child(reset)
 
 
@@ -791,6 +804,32 @@ func _choice(text: String, on: bool, on_press: Callable) -> Button:
 	return b
 
 
+## One attachment on the kit list: lit when it's on, with its price for as long
+## as it isn't his. pick = what a click sets it to.
+func _part(text: String, key: String, value, on: bool, pick) -> Button:
+	var b := _choice(text, on, _set_body.bind(key, pick))
+	var cost := _cost_of(key, value)
+	if cost > 0:
+		b.text = "%s  %d" % [text, cost]
+		b.icon = UITheme.line_tex("credit")
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_theme_constant_override("icon_max_width", 14)
+		b.add_theme_constant_override("h_separation", 4)
+		for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+			b.add_theme_color_override(c, UITheme.GOLD)
+		if not on:
+			b.add_theme_color_override("font_color", UITheme.MUTED)
+	return b
+
+
+## What he'd have to pay for this part: 0 = it's his, or free.
+func _cost_of(key: String, value) -> int:
+	var id := GearShop.item(key, value)
+	if id == "" or not GearShop.pays(_t) or id in GearShop.owned(_t) + GearShop.issued(_t, Bodygroups.kit_of(_t)):
+		return 0
+	return GearShop.price(id)
+
+
 func _cycler(text: String, key: String, list: Array) -> void:
 	var row := _row(text)
 	row.add_child(UITheme.icon_button("left", "", _step.bind(key, list, -1), 14))
@@ -804,38 +843,87 @@ func _cycler(text: String, key: String, list: Array) -> void:
 	row.add_child(UITheme.icon_button("right", "", _step.bind(key, list, 1), 14))
 
 
-func _dressed() -> void:
+## his = something he really has on changed, so the roster shows it too.
+func _dressed(his := true) -> void:
 	_swap_model()
 	_fill_calls()
 	if _tab == "kit":
 		_fill_tab()
-	changed.emit()
+	_fill_buy()
+	if his:
+		changed.emit()
 
 
+## A part goes on or comes off. What's his (or free) is done at once and kept;
+## the rest he only tries on, until you buy it.
 func _set_body(key: String, value) -> void:
 	var t := _t
-	# Only the parts he changed are saved; the rest follow his class and rank.
-	var body: Dictionary = t.get("body", {}).duplicate()
-	body.erase("pack")   # older saves: backpack yes/no (now "back")
-	if t.get("body", {}).has("pack") and not body.has("back"):
-		body.back = "pack" if t.body.pack else "none"
-	if key == "armour" and String(value) == "":
-		body.erase("armour")
+	var his := true
+	GearShop.issue(t)
+	if key == "armour":
+		GearShop.change_armour(t, String(value))
 	else:
-		body[key] = value
-	if key in ["binos", "range", "comms", "visor", "pads"] and not value in ["none", false]:
-		body.helmet = true      # these sit on the helmet
-	if key == "comms" and value == true:
-		body.visor = true       # the comms piece hangs off the sun visor (Casper)
-	if key == "visor" and value == false and Bodygroups.of(t).comms:
-		body.comms = false      # no visor, no comms
-	if key == "pouch" and value == true and String(body.get("shoulder", Bodygroups.of(t).shoulder)) == "none":
-		var opts: Array = Bodygroups.parts(Bodygroups.kit_of(t)).get("shoulder", [])
-		if opts.size() > 1:
-			body.shoulder = opts[1]   # the ammo pouch hangs off the pauldron (Casper)
-	if key in ["hair", "face"] and not Cast.info(String(t.get("cast", ""))).get("helmet_locked", false):
-		body.helmet = false     # take it off so you can see the haircut
-	t.body = body
-	t.erase("kit")
-	Game.queue_save()
-	_dressed()
+		_try.erase(key)
+		var was := GearShop.picks(t)
+		var body := GearShop.change(t, was, key, value)
+		if GearShop.wear(t, body):
+			# What he's trying on that doesn't go with it comes off again.
+			var sets := GearShop.change(t, {}, key, value)
+			for k in _try.keys():
+				var now := _look()
+				if body.keys().any(func(b): return (sets.has(b) or body[b] != was.get(b)) and now[b] != body[b]):
+					_try.erase(k)
+		else:
+			_try[key] = value
+			his = false
+	_settle()
+	_dressed(his)
+
+
+## What he's trying on that is his after all, or doesn't show any more (a part
+## this armour hasn't got, or something else took its place), isn't tried on.
+func _settle() -> void:
+	var need := _need()
+	for k in _try.keys():
+		if not GearShop.item(k, _try[k]) in need:
+			_try.erase(k)
+
+
+## What was picked for him, with what he's trying on over it.
+func _picks() -> Dictionary:
+	var body := GearShop.picks(_t)
+	for k in _try:
+		body = GearShop.change(_t, body, k, _try[k])
+	return body
+
+
+## How he stands there.
+func _look() -> Dictionary:
+	return Bodygroups.of(_t) if _try.is_empty() else GearShop.look_in(_t, _picks())
+
+
+## The pieces he has on that aren't his.
+func _need() -> Array:
+	return [] if _try.is_empty() else GearShop.missing(_t, _look())
+
+
+## The card under the pane: what he's trying on, and what it costs.
+func _fill_buy() -> void:
+	for c in _buy.get_children():
+		_buy.remove_child(c)
+		c.queue_free()
+	var need := _need()
+	if need.is_empty():
+		return
+	var card := GearCard.make(_t, need)
+	_buy.add_child(card)
+	card.bought.connect(func():
+		if not GearShop.buy(_t, _picks()):
+			return
+		_try = {}
+		Sfx.play("ui_confirm")
+		Game.changed.emit()
+		_dressed())
+	card.dropped.connect(func():
+		_try = {}
+		_dressed(false))

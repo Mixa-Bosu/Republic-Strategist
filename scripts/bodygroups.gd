@@ -782,13 +782,40 @@ static func helmet_locked(t: Dictionary) -> bool:
 	return Cast.info(String(t.get("cast", ""))).get("helmet_locked", false)
 
 
+## What he has on: his kit with his rank's and class's gear, and what you
+## picked for him on top.
 static func of(t: Dictionary) -> Dictionary:
-	var kit := kit_of(t)
-	var b := defaults_for(t, kit)
+	return fit_rules(t, GearShop.strip(t, raw(t)))
+
+
+## What goes with what on a man (Casper): the sun visor or the antenna, never
+## both (what was picked for him wins from what his class or rank brought), and
+## the rest of comms_rule().
+static func fit_rules(t: Dictionary, b: Dictionary) -> Dictionary:
+	if b.visor and b.range != "none":
+		var have := parts(String(b.armour))
+		if have.has("visor") and have.has("range"):
+			if picked(t).get("visor", false):
+				b.range = "none"
+			else:
+				b.visor = false
+	return comms_rule(b)
+
+
+## What was picked for him in the lockers, part by part.
+static func picked(t: Dictionary) -> Dictionary:
 	var have: Dictionary = t.get("body", {})
 	var old := String(t.get("kit", ""))   # v0.12 saves: one model per combo
 	if have.is_empty() and old != "":
 		have = {"helmet": old != "helmetless", "binos": "down" if old.contains("binos_down") else ("up" if old.contains("binos_up") else "none"), "pack": old.contains("pack")}
+	return have
+
+
+## of() before anyone asks whether the attachments are his (GearShop).
+static func raw(t: Dictionary) -> Dictionary:
+	var kit := kit_of(t)
+	var b := defaults_for(t, kit)
+	var have := picked(t)
 	if helmet_locked(t):
 		have = have.duplicate()
 		have.erase("helmet")
@@ -807,7 +834,7 @@ static func of(t: Dictionary) -> Dictionary:
 				b.back = "pack" if have.pack else "none"
 		elif b.has(k):
 			b[k] = have[k]
-	return comms_rule(b)
+	return b
 
 
 ## A short text key for a set of choices (also keys the Armoury's headshot cache).
