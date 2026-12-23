@@ -3,6 +3,12 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.147.1 (Dec 24): The landing's cameras fit a team of four
+Detachments start at four men now, and filmed with four the landing had two faults that six men hid.
+
+- **The leader's run out:** the men on their knees either side of his way were cut by the edges of the frame. The camera is further back and looks down her nose line, so they are whole in it, with four men as with eight.
+- **The last shot** is from the far corner of the bay, low. Head on from the far wall, a spread line of four walked out of both sides of the frame. Now the whole line comes on down the bay, and she stands behind them with her hatch open and her lamps on.
+
 ## v0.147 (Dec 24): The shuttle scenes, note by note, and she stays to take them home
 Casper went through the boarding and landing clips, and asked for "super high effort, animations to be smooth and natural looking and everything". His notes in his order, and what each one became.
 
@@ -23,7 +29,7 @@ Casper went through the boarding and landing clips, and asked for "super high ef
 - **"Theres some glitching when the commander begins to run":** a move that had just started showed its first moment for one frame before it went to the right one. That is fixed in the rig, so it is gone from every cutscene.
 - **"Once he takes a kneel, give a hand signal to the others, looking to his left":** on his knee he looks round to his left and sends them on with a flat hand, twice. His carbine stays in his right.
 - **"The comms message should be after ... the other troopers in the background should start to move again, and he gets up and begins walking while he uses his comms":** they look round at his hand and get up one after another, some straight into a walk and some into a low one, carbines up in both hands. He is up after them and walking, two fingers on the comlink at the side of his helmet.
-- **"Lets make it so it stays here so the guys arent stranded":** she does not leave. The last shot is from down the bay: they come on at us, and she stands in the torn doors behind them with her hatch open and her lamps on.
+- **"Lets make it so it stays here so the guys arent stranded":** she does not leave. The last shot has them coming on down the bay, and she stands behind them with her hatch open and her lamps on.
 - Found by measuring: bound for the flanks, the men used to leave the ramp over its sides near the top, and their bodies dropped half a metre in one frame. And a carbine carried from one pose to another now goes over on the line between his two fists (taken from the turn of his right hand, his left went under it and the muzzle went at the deck).
 - The v0.133 cutscene sounds are all kept, at the new moments. Her take-off sounds are out of the landing.
 - For other code: a run can be two curves end to end (7 points in `CineHangar._curve`); `TrooperRig.drive_to` seeks with an update, and `BOTH_HANDS` has the four new moves; `CineLaat.ride(..., knocks)`; `CineShuttle.OUTS`, `UPS`, `COVER` and `_comes_round`, `STANDS`, `BAY_WAYS`, `BAY_LOOKS`; in `tools/bake_moves.gd` `knee_signal`, `_rises`, `rise_go`, `rise_low`, `rise_comms`, `_fists`, `_to_comlink` (the `board` library has 20 clips).

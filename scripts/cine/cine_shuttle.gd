@@ -2054,8 +2054,12 @@ static func land(opts := {}) -> CineShot:
 			# them at a run, straight at us, and goes down among them.
 			var u := (t - float(cut.run)) / (float(cut.signal) - float(cut.run))
 			var he: Vector3 = sc.boss.rig.global_transform.origin if not sc.boss.is_empty() else D * Vector3(0.0, 0.0, -18.0)
-			s.cam.fov = lerpf(46.0, 42.0, u)
-			s.look(D * Vector3(-1.5, 0.8, -25.2).lerp(Vector3(-1.42, 0.83, -25.05), u), he + Vector3(0.0, lerpf(1.15, 0.9, E(u, 0.55, 0.95)), 0.0))
+			s.cam.fov = lerpf(45.0, 44.0, u)
+			# (Far enough back, and looking down her nose line and not round
+			# after him, that the men on their knees either side of his way
+			# are whole in the frame: with a team of four as with eight.)
+			var his := D.affine_inverse() * he
+			s.look(D * Vector3(-1.7, 0.8, -27.9).lerp(Vector3(-1.6, 0.83, -27.7), u), D * Vector3(-1.3, lerpf(1.15, 0.9, E(u, 0.55, 0.95)), his.z))
 		elif t < float(cut.word):
 			# Low before him, off his right shoulder: he looks round to his
 			# left at his men, and his hand sends them on; beyond him they
@@ -2080,12 +2084,12 @@ static func land(opts := {}) -> CineShot:
 			s.shake = 0.02
 			s.look(mid + B.basis * Vector3(lerpf(0.56, 0.46, u), -0.02, lerpf(1.42, 1.3, u)), mid + B.basis * Vector3(-0.02, 0.07, 0.04), 1.5)
 		else:
-			# From down the bay, the way they are bound: they come on at us
-			# in a loose line and go by on either hand, their leader in the
-			# middle of them, and behind them all she stands in the torn
-			# doors where she set them down, her hatch open and her lamps
-			# on. She is there to take them home.
+			# From the far corner of the bay, low: they come on down it in a
+			# loose line, their leader after them, and behind them all she
+			# stands where she set them down, her hatch open and her lamps
+			# on. She is there to take them home. (Head on from the far wall,
+			# a spread line of four went out of both sides of the frame.)
 			var u := (t - float(cut.on)) / L_ON
-			s.cam.fov = lerpf(44.0, 42.0, u)
-			s.look(D * Vector3(0.5, 1.35, -33.3).lerp(Vector3(0.5, 1.45, -33.7), u), D * Vector3(0.2, 1.55, -16.0)))
+			s.cam.fov = lerpf(36.0, 35.0, u)
+			s.look(D * Vector3(-10.3, 0.95, -33.3).lerp(Vector3(-10.0, 1.05, -33.4), u), D * Vector3(1.6, 1.5, -21.0)))
 	return s
