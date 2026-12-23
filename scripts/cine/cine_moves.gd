@@ -15,7 +15,8 @@ static func note(clip: String, what: String, otherwise: Variant = null) -> Varia
 	var lib := TrooperRig.anim_lib("shuttle")
 	if lib == null or not lib.has_animation(clip):
 		return otherwise
-	return lib.get_animation(clip).get_meta(what, otherwise)
+	var it := lib.get_animation(clip)
+	return it.get_meta(what) if it.has_meta(what) else otherwise
 
 
 ## A line of places a clip carries, one every 1/30 s, at `t` (his own space,
@@ -26,29 +27,53 @@ static func _along(line: Array, t: float) -> Transform3D:
 	return (line[i] as Transform3D).interpolate_with(line[mini(i + 1, line.size() - 1)], x - float(i))
 
 
-## His loose helmet (rig.take_off("helmet")), `t` seconds into
-## "shuttle/helmet_on": in his hands, then on his head. The helmet he wears is
-## off meanwhile (rig.wear(false)); it can go back on once this has returned
-## true, and the loose one can go.
-static func helmet(rig: TrooperRig, hat: Node3D, t: float) -> bool:
+## How far into `clip` he really is: his own player says it, whatever clock the
+## scene runs on, so that what he holds can't get ahead of his hands or lag
+## behind them. (Casper on the first film: "The syncing on putting the helmets
+## on and grabbing the rifles is a bit out".) `t` only counts once he has gone
+## on to another clip.
+static func _now(rig: TrooperRig, clip: String, t: float) -> float:
+	return rig.clip_time() if rig.playing() == "shuttle/" + clip else t
+
+
+## The middle of a clone's helmet from his head bone, as he stands at rest
+## (HAT in tools/bake_moves.gd: where the clip sets it down).
+const HAT := Vector3(0.0, 0.09, 0.006)
+
+## His loose helmet (rig.take_off("helmet")) in "shuttle/helmet_on": in his
+## hands, then on his head. The helmet he wears is off meanwhile
+## (rig.wear(false)); it can go back on once this has returned true, and the
+## loose one can go.
+static func helmet(rig: TrooperRig, hat: Node3D, t := 0.0) -> bool:
 	var line = note("helmet_on", "helmet")
 	if line == null or hat == null:
 		return true
-	var on := float(note("helmet_on", "on"))
-	var worn := rig.worn_at(hat, "helmet")
-	# (from the middle of it, which is what the clip moves)
-	var mid := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5 * (hat.get_meta("size") as Vector3).y, 0.0))
+	t = _now(rig, "helmet_on", t)
 	var held := _along(line, t)
-	held.origin *= rig.height() / 1.8
-	hat.global_transform = (rig.global_transform * held * mid.affine_inverse()).interpolate_with(worn, TrooperRig.ease(t, on - 0.3, on))
-	# (his hair is a little big for it: the worn one takes over just before)
-	return t >= on - 0.05
+	held.origin *= rig.size()
+	# (It sits a little differently on its middle than the plain one the clip
+	# was made with: a visor, an antenna.)
+	var head := rig.bone_moved("head").affine_inverse() * rig.bone_pos("head")
+	var off: Vector3 = (hat.get_meta("off") as Vector3) - head - HAT * rig.size()
+	hat.global_transform = rig.global_transform * held * Transform3D(Basis.IDENTITY, off)
+	# His face is too big to go into it: it draws in as the helmet comes down
+	# over it. The worn one takes over just before it's home.
+	var on := t >= float(note("helmet_on", "on")) - 0.05
+	var above := (rig.global_transform.affine_inverse() * hat.global_transform.origin - rig.global_transform.affine_inverse() * rig.worn_at(hat, "helmet").origin).length() / rig.size()
+	rig.head_size(1.0 if on else lerpf(0.78, 1.0, smoothstep(0.05, 0.17, above)))
+	return on
 
 
-## His rifle, `t` seconds into a clip that says where it lies ("rack_grab",
-## "check_rifle", "check_walk"). In rack_grab it isn't his before its "grab":
-## the one on the rack is shown till then (true: it's in his hand).
-static func rifle(rig: TrooperRig, clip: String, t: float) -> bool:
+## The middle of his closed right hand from the grip in it (the rifle's right,
+## top, back).
+const FIST := Vector3(0.007, -0.011, -0.019)
+
+## His rifle in a clip that says where it lies ("rack_grab", "check_rifle",
+## "check_walk"). In rack_grab it isn't his before its "grab": the one on the
+## rack is shown till then (true: it's in his hand). From there on it goes
+## where his right hand is.
+static func rifle(rig: TrooperRig, clip: String, t := 0.0) -> bool:
+	t = _now(rig, clip, t)
 	var his := t >= float(note(clip, "grab", 0.0))
 	rig.gun_away = not his
 	var line = note(clip, "gun")
@@ -57,8 +82,9 @@ static func rifle(rig: TrooperRig, clip: String, t: float) -> bool:
 	var own := rig.gun_held()
 	var free := float(note(clip, "free", 0.0))
 	var at := _along(line, t)
-	at = at_grip(rig, at)
-	rig.gun_put(at.interpolate_with(own, TrooperRig.ease(t, free, free + 0.3)))
+	var held := at_grip(rig, at)
+	held.origin += rig.fist("r") - (at.origin + at.basis * FIST) * rig.size()
+	rig.gun_put(held.interpolate_with(own, TrooperRig.ease(t, free, free + 0.3)))
 	return his
 
 

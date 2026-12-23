@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.114.1 (Dec 23): Casper's notes on the boarding moves
+Casper liked the man shifting over in the gunship's door, the pilot and the stop onto one knee: those are untouched. The rest of his notes:
+
+- **Rifle and helmet out of step with the hands:** both go by the clone's own clip now, so they can't run ahead or lag. A clone who was held still before a clip also started it up to 0.07 seconds late, in jumps. The rifle comes off the wall quicker, and his face no longer shows through the helmet as it goes on.
+- **Walking with the rifle:** it's across his chest, not down at his belt, with both elbows at his sides.
+- **Walk into a run:** he leans as far as his run does and no further, his head stays over his shoulders, and the rifle is clear of his knees.
+- **Comlink:** his two fingertips are on the grey square on the side of his helmet.
+
 ## v0.114 (Dec 23): Moves for the boarding scenes
 Casper: "You can find more animations/recording if you need them added to assist with animations". Fifteen new clips for the gunship's and the shuttle's scenes, in `assets/anims/shuttle.res`. The scenes themselves come next and use them.
 

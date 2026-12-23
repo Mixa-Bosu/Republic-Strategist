@@ -487,6 +487,13 @@ func bone_moved(key: String) -> Transform3D:
 	return _sk.global_transform * _bone_global(i) * _sk.get_bone_global_rest(i).affine_inverse() * _to_model.affine_inverse()
 
 
+## His bare head, smaller than it is (1.0 as it is): it has to go into a helmet
+## that he puts on before the camera.
+func head_size(k: float) -> void:
+	if _sk != null and _bone.has("head"):
+		_sk.set_bone_pose_scale(_bone.head, Vector3.ONE * k)
+
+
 ## The clip he's playing now.
 func playing() -> String:
 	return String(_player.current_animation) if _player != null else ""
@@ -623,10 +630,16 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 		gap = fposmod(gap + a.length * 0.5, a.length) - a.length * 0.5
 	if absf(gap) > slack:
 		_player.seek(at)
+		_player.speed_scale = speed
 	else:
 		# (A little off: he makes it up over the next few frames. Left to
 		# add up it would come back all at once, as a twitch.)
 		_drive_speed = maxf(speed + gap / CATCH_UP, 0.0)
+		# (A battle clone's clips take this up in _run_player. In the hub's set
+		# nothing did: one who was held still first stayed still, and only
+		# jumped on each time he was `slack` behind.)
+		if anim_set != "loco":
+			_player.speed_scale = _drive_speed
 
 
 ## How tall he was made (metres): what a clip's measurements scale by.
