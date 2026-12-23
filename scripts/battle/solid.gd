@@ -5,8 +5,10 @@ extends Node3D
 ## fighters ask it where to stand and where to fire from, and a bolt that
 ## misses ends in the first thing it meets.
 
-const LAYER := 1 << 11            # (the droid wrecks have 1 << 10)
+const LAYER := 1 << 11
+const FLOOR := 1 << 10            # the ground and all that lies flat: only what falls asks for it
 const LOW := 0.45                 # nothing lower than this stops anybody
+const FLAT := 0.3                 # square metres: smaller than this is no floor
 
 var field := AABB(Vector3.ONE * -500.0, Vector3.ONE * 1000.0)     # nothing outside it counts
 var _of := {}                     # the thing drawn -> its StaticBody3D
@@ -48,6 +50,32 @@ func add(thing: Node3D) -> void:
 		cs.shape = _shapes[mi.mesh]
 		body.add_child(cs)
 		cs.global_transform = mi.global_transform
+
+
+## The ground, floors, steps and whatever else is too low to stop a man, as
+## they are drawn: a droid's pieces come to rest on them (DroidWreck).
+func lay_floor(roots: Array) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = FLOOR
+	body.collision_mask = 0
+	add_child(body)
+	for r in roots:
+		for m in (r as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			if mi.mesh == null or mi.mesh is ImmediateMesh or not mi.is_visible_in_tree() or _airy(mi):
+				continue
+			if not mi.has_meta("ground"):
+				var room := mi.global_transform * mi.get_aabb()
+				if room.size.y >= LOW or room.size.x * room.size.z < FLAT or not field.intersects(room):
+					continue
+			if not _shapes.has(mi.mesh):
+				_shapes[mi.mesh] = _shape_of(mi.mesh)
+			if _shapes[mi.mesh] == null:
+				continue
+			var cs := CollisionShape3D.new()
+			cs.shape = _shapes[mi.mesh]
+			body.add_child(cs)
+			cs.global_transform = mi.global_transform
 
 
 ## Hidden, or part of something with a body of its own (a door's leaf)?

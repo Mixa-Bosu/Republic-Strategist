@@ -149,6 +149,7 @@ const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.
 ## watch (80 degrees, their whole range); so does a gun turret, which can't
 ## move. Everyone else, droids too, watches a narrow lane.
 const CONE_WIDE := [40.0, 1.0]
+const CONE_SHARP := [15.0, 1.0]        # a sharpshooter droid's: a long lane
 const SCOUTS := ["recon", "spotter", "arf", "barc"]
 
 
@@ -157,6 +158,8 @@ static func cone(u: Dictionary) -> Array:
 	var t: Dictionary = u.get("t", {})
 	if u.get("turret", false) or (not t.get("droid", false) and Classes.of(t) in SCOUTS):
 		return CONE_WIDE
+	if u.get("kind", "") == "sharp":
+		return CONE_SHARP
 	return CONE.get(String(u.get("weapon", "rifle")), CONE.rifle)
 
 

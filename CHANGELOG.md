@@ -3,6 +3,22 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.136 (Dec 23): Ground battles: pause, prisoners first, sharpshooter droids, wrecks that lie still
+Casper's notes from playing it on hard.
+
+- **Yellow means his turn is over.** "Make it go yellow so they know it will be the end of their turn." Blue tiles leave the soldier an action, yellow ones don't, also for a man with one action left or with steps saved.
+- **Pause** in a mission: the Pause button top right, or Esc. Everything stands still: soldiers, blaster bolts, the droids' turn, the sound. In the menu: the goals, who is up and down, help (it opens at the ground battle page), load, leave.
+- **The prisoner still has to be got out.** With the last droid down the mission goes on for as long as one of ours is locked up, on every mission with a cell. Top of the screen: "Enemy reinforcements: 4 rounds". When they run out more droids walk in, a bigger group each time (6 at most), and it starts again. **Extract** leaves without him: the mission is won, he stays behind.
+- **A cell on any mission can be breached** by hand, not only on a prisoner rescue. And nobody frees a man through the corner of a wall any more: that left him free with his door still locked.
+- **New droid: the sharpshooter.** A B1 with a long rifle and a red light. It looks for a place with a long clear lane, kneels, and goes on overwatch: a red cone, 30 degrees, 13 tiles. It sweeps the lane while it waits, and takes the shot itself when that is good enough. 3 health, 3 to 4 damage, weak within 4 tiles. Nobody gets shot by one he couldn't have seen: its light shows as far as it can shoot. You meet it after your first three fights, on any world that isn't loosely held; aboard ships there are none.
+- **Overwatch cones** fold open when the droid is in its place (they were there while it was still walking), stay until the shot, and fade.
+- **Droid commanders have 1 more health:** sergeants and officers, tactical droids, the general and the generals of the base raids.
+- **Killed droids lie on the ground.** Each piece falls on what is really under it: a slope, a ramp, a crate, the deck of a ship. On Christophsis 94 of 100 pieces hung in the air, aboard ships some sank through the deck; now it's none, but for an arm leaning on something.
+- Clones say something new when they get a sharpshooter.
+- "Remaining hostiles: 0" once the area is clear, and the gunship says "last hostile" only if it is the last.
+- Fixed: a fight left in the droids' turn went on by itself into the next one.
+- For other code: `Battle.drop()` ends a fight with nothing coming of it, `pause_requested`, `Mission.after` (the job is done, somebody is still in a cell), `relief_in()`, `Battle.in_reach(a, c)`, `DroidKinds.lead(t)`, `DroidSharp` (how it thinks), `SharpRig` (how it looks), `OverwatchFans` (the cones), `HelpLibrary.open("Ground battles")`.
+
 ## v0.135 (Dec 23): Commander Greystar on the channel, and every regiment by its full name
 Casper: "Lets keep greystar in instead, also make sure their full regiment names are displayed", and "Bulwark is doing a strange pose".
 

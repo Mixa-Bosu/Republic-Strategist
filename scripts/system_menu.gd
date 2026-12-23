@@ -8,6 +8,10 @@ extends Control
 ## with the UI"): the ship blurs behind two panes. On the left what you can
 ## do, on the right how the war stands, or your saves when you pick those.
 ## The war stays paused while it's open.
+##
+## In the middle of a ground battle (Casper, Dec 23: "the ability to pause would
+## be good while in a mission") everything on the field stands still behind it,
+## and the right pane shows how the fight stands. There is no saving there.
 
 signal load_requested(slot: String)
 signal exit_requested           ## back to the title screen
@@ -46,11 +50,16 @@ var _note: Label
 var _rows: Array = []          ## [{button, icon, label, page}]
 var _pick := 0                 ## the row the keys are on
 var _sure := ""                ## the slot whose delete or write-over was clicked once
+var _fight: Node = null        ## battle.gd, when it was opened over a fight
+var _frozen := false
+var _speed := 1.0              ## how fast time went when it was frozen
 
 
 func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visibility_changed.connect(_freeze)
 	var dim := ColorRect.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = Shader.new()
@@ -77,8 +86,10 @@ func _ready() -> void:
 	hide()
 
 
-## in_game false = from the title screen: only the load page.
-func open(page := "main", in_game := true) -> void:
+## in_game false = from the title screen: only the load page. fight: the ground
+## battle under it, which stops until this is shut.
+func open(page := "main", in_game := true, fight: Node = null) -> void:
+	_fight = fight
 	_in_game = in_game
 	_page = page
 	_pick = 0
@@ -93,7 +104,21 @@ func open(page := "main", in_game := true) -> void:
 	show()
 	move_to_front()
 	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.12)
+	create_tween().set_ignore_time_scale().tween_property(self, "modulate:a", 1.0, 0.12)
+
+
+## A fight stands still from the moment this covers it until it's gone, however
+## it goes. (The tree's own pause stops what moves, the clock's speed the timers:
+## those run on through a pause.)
+func _freeze() -> void:
+	var on := visible and _fight != null
+	if on == _frozen or not is_inside_tree():
+		return
+	_frozen = on
+	if on:
+		_speed = Engine.time_scale
+	get_tree().paused = on
+	Engine.time_scale = 0.0 if on else _speed
 
 
 func close() -> void:
@@ -152,29 +177,52 @@ func _build_menu() -> void:
 	head.add_child(UITheme.key_cap("Esc", Color("d8f3ff"), 13))
 	_gap(4)
 	_row("play", "Resume", close, "main")
-	var sv := _row("flag", "Save game", func(): _go("save"), "save")
-	sv.disabled = Game.phase == "new" or not Game.can_save()
-	if sv.disabled:
-		sv.tooltip_text = Game.save_block()
-		sv.modulate.a = 0.5
+	if _fight == null:
+		var sv := _row("flag", "Save game", func(): _go("save"), "save")
+		sv.disabled = Game.phase == "new" or not Game.can_save()
+		if sv.disabled:
+			sv.tooltip_text = Game.save_block()
+			sv.modulate.a = 0.5
 	_row("up", "Load game", func(): _go("load"), "load")
-	_row("book", "Help", func(): _leave(help_requested))
-	# Only tracker campaigns sync: the others get their clones from Kamino.
-	if Game.json_led:
-		_row("person", "Sync tracker", func(): _leave(sync_requested))
-	_row("wrench", "Developer", func(): _leave(dev_requested))
+	if _fight != null:
+		_row("book", "Help", func(): help_requested.emit())      # (over this, so the fight goes on waiting)
+	else:
+		_row("book", "Help", func(): _leave(help_requested))
+		# Only tracker campaigns sync: the others get their clones from Kamino.
+		if Game.json_led:
+			_row("person", "Sync tracker", func(): _leave(sync_requested))
+		_row("wrench", "Developer", func(): _leave(dev_requested))
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	push.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(push)
-	_row("left", "Title screen", func():
-		Game.save_game()
-		hide()
-		exit_requested.emit()).tooltip_text = "Saves first"
-	_row("x", "Quit game", func():
-		Game.save_game()
-		get_tree().quit()).tooltip_text = "Saves first"
+	if _fight != null:
+		_walk_out("left", "Title screen", func():
+			hide()
+			exit_requested.emit())
+		_walk_out("x", "Quit game", func(): get_tree().quit())
+	else:
+		_row("left", "Title screen", func():
+			Game.save_game()
+			hide()
+			exit_requested.emit()).tooltip_text = "Saves first"
+		_row("x", "Quit game", func():
+			Game.save_game()
+			get_tree().quit()).tooltip_text = "Saves first"
 	_mark()
+
+
+## A way out in the middle of a fight, which isn't saved: asked twice.
+func _walk_out(icon: String, text: String, go: Callable) -> void:
+	var at := _rows.size()
+	var b := _row(icon, text, func():
+		var l: Label = _rows[at].label
+		if l.text == text:
+			l.text = "Battle is lost. Sure?"
+		else:
+			go.call())
+	b.tooltip_text = "This battle is not saved"
+	b.mouse_exited.connect(func(): (_rows[at].label as Label).text = text)
 
 
 func _leave(to: Signal) -> void:
@@ -245,6 +293,8 @@ func _build() -> void:
 			_build_save()
 		"load":
 			_build_load()
+		_ when _fight != null:
+			_build_fight()
 		_:
 			_build_war()
 
@@ -256,6 +306,30 @@ func _head(text: String, sub: String) -> void:
 	col.add_child(UITheme.title(text, 26))
 	_note = UITheme.label(sub, 16, UITheme.MUTED)
 	col.add_child(_note)
+
+
+## How the fight stands: the mission box and the count of heads.
+func _build_fight() -> void:
+	var f: Dictionary = _fight.standing()
+	_head(String(f.title), "%s, round %d" % [f.place, int(f.round)])
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_box.add_child(grid)
+	for s in [["helmet", int(f.up), "Clones up", UITheme.TEXT], ["med", int(f.down), "Clones down", UITheme.ACCENT if int(f.down) > 0 else UITheme.MUTED],
+			["droid", int(f.wrecked), "Droids down", UITheme.TEXT]]:
+		grid.add_child(_tile(s[0], s[1], s[2], s[3]))
+	var steps := RichTextLabel.new()
+	steps.bbcode_enabled = true
+	steps.fit_content = true
+	steps.scroll_active = false
+	steps.add_theme_font_size_override("normal_font_size", 17)
+	steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(steps)
+	BattleHud.write_goals(steps, f, 16)
+	_line("flag", "Battles are not saved. Last save: %s" % (Saves.when_text(float(Saves.newest().saved_at)) if not Saves.newest().is_empty() else "none"))
+	_foot([["Tab", "Next clone"], ["1-8", "Actions"], ["Esc", "Resume"]])
 
 
 ## How the war stands, in numbers.
@@ -290,6 +364,11 @@ func _build_war() -> void:
 		_line("target", next)
 	var last := Saves.newest()
 	_line("check" if not last.is_empty() else "flag", "Last saved %s" % Saves.when_text(float(last.saved_at)) if not last.is_empty() else "No save yet")
+	_foot([["F5", "Quicksave"], ["F9", "Quickload"], ["Space", "Pause the war"]])
+
+
+## The bottom of the pane: the voices, and the keys worth knowing.
+func _foot(list: Array) -> void:
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_box.add_child(push)
@@ -297,7 +376,7 @@ func _build_war() -> void:
 	var keys := HBoxContainer.new()
 	keys.add_theme_constant_override("separation", 8)
 	_box.add_child(keys)
-	for k in [["F5", "Quicksave"], ["F9", "Quickload"], ["Space", "Pause the war"]]:
+	for k in list:
 		keys.add_child(UITheme.key_cap(k[0], Color(UITheme.LINE, 0.8), 12))
 		var l := UITheme.label(k[1], 14, UITheme.MUTED)
 		l.custom_minimum_size.x = 92

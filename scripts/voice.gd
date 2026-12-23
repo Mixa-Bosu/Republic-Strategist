@@ -93,6 +93,8 @@ static func of(t: Dictionary) -> String:
 				return "droid"
 			"droideka":
 				return "turret"
+			"sharp":
+				return "b1"
 		return "oom" if String(t.get("rank", "private")) != "private" else "b1"
 	var c := String(t.get("cast", ""))
 	if c != "":

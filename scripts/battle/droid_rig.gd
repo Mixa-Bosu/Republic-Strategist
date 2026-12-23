@@ -32,6 +32,7 @@ const RIGGED := {
 	"commando": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true, "gun": true},
 	"blade": {"model": "res://assets/models/droid_commando.glb", "anims": "res://assets/anims/droid_commando.res", "height": 1.91, "own_paint": true},
 	"radio": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91, "gun": true},
+	"sharp": {"model": "res://assets/models/droid_b1.fbx", "anims": "res://assets/anims/droid_b1.res", "height": 1.91, "gun": true},
 	"droideka": {"model": "res://assets/models/droid_droideka.glb", "anims": "res://assets/anims/droid_droideka.res", "height": 1.71, "own_paint": true},
 }
 const CLIP_FOR := {IDLE: "idle", RUN: "run_forward", AIM: "idle_aiming"}
@@ -135,6 +136,8 @@ static func create(commander: bool, hutt: bool = false, pirate: bool = false, dr
 			d = BladeRig.new()
 		"radio":
 			d = RadioRig.new()
+		"sharp":
+			d = SharpRig.new()
 		_:
 			d = DroidRig.new()
 	if not d._build_rigged(droid_kind, commander, variant):
@@ -258,6 +261,9 @@ const E5_GRIP := Vector3(0, -0.1, 0.01)        # the middle of the pistol grip
 const E5_FORE := Vector3(0, -0.072, -0.25)     # under the barrel shroud, where the other hand goes
 const E5_BUTT := Vector3(0, 0.0, 0.222)
 const E5_MUZZLE := Vector3(0, 0.002, -0.42)
+var gun_butt := E5_BUTT             # (the long rifle has its own: SharpRig)
+var gun_tip := E5_MUZZLE
+var gun_pad := SHOULDER
 static var _e5_mesh: Mesh
 func _e5() -> Node3D:
 	if _e5_mesh == null:
@@ -324,8 +330,8 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 		var up := Vector3.UP - aim * aim.y
 		if up.length() > 0.05:
 			var b := Basis.looking_at(aim, up)
-			var butt := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin + SHOULDER
-			var there := Transform3D(b, butt - b * E5_BUTT)
+			var pad := to_rig * _sk.get_bone_global_pose(_arm_r[0]).origin + gun_pad
+			var there := Transform3D(b, pad - b * gun_butt)
 			g = Transform3D(Basis(g.basis.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), w)), g.origin.lerp(there.origin, w))
 		g.basis = Basis(g.basis.x.normalized(), deg_to_rad(5.0 * k)) * g.basis
 		g.origin += g.basis.z * 0.05 * k
@@ -389,7 +395,7 @@ func _fingers(side: String) -> Array:
 ## Where its muzzle is, in world space (a B2 fires from its wrist).
 func muzzle() -> Vector3:
 	if _gun != null and _gun.is_inside_tree():
-		return _gun.global_transform * E5_MUZZLE
+		return _gun.global_transform * gun_tip
 	if _sk != null and _hand_r != -1:
 		return _sk.global_transform * _sk.get_bone_global_pose(_hand_r).origin
 	return global_transform * Vector3(-0.2, 1.3, 0.5)

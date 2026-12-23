@@ -145,10 +145,10 @@ const TOPICS := [
 		"[b]All perk trees[/b]\nArmoury > Classes",
 	]],
 	["Ground battles", "Turns, cover, missions", [
-		"[b]Missions, attack[/b]\nCannon demolition: destroy 2 cannons\nPrisoner rescue: breach cell, free prisoner, extract\nLanding zone defence: hold the zone for 7 rounds\nEliminate general: droids shut down\nArea clearance: destroy all droids",
+		"[b]Missions, attack[/b]\nCannon demolition: destroy 2 cannons\nPrisoner rescue: breach cell, free prisoner, extract. See Prisoners\nLanding zone defence: hold the zone for 7 rounds\nEliminate general: droids shut down\nArea clearance: destroy all droids",
 		"[b]Missions, defence[/b]\nRelay defence, Scientist escort, Area clearance",
 		"[b]Mission box[/b]\nTop left: steps, rounds left, remaining hostiles\nRemaining hostiles: Unknown without intel\nGet the number: 25% intel on the world, or a terminal in the field",
-		"[b]Actions[/b]\nPer turn: 2\nBlue tile: move, 1 action\nYellow tile: dash, 2 actions\nShoot: ends the turn (not the sidearm)",
+		"[b]Actions[/b]\nPer turn: 2\nMove: 1 action\nDash: 2 actions\nBlue tile: 1 action left after\nYellow tile: ends the turn\nShoot: ends the turn (not the sidearm)",
 		"[b]Keys[/b]\n1: shoot. 2: overwatch. 3: interact\n4: class ability. 5, 6: perks\nTab: next target. Right-click or Esc: cancel\nCorner of a button: uses left, or turns until ready",
 		"[b]Hit chance[/b]\nBase aim: clones 70, B1 45, B2 50\nDistance, rifle: +30 next to the target, +12 at 5 tiles, 0 at 9\nHalf cover: -20. Full cover: -40. Point blank: half of that\nHigh ground: +15\nTarget unaware: +15",
 		"[b]Critical hits[/b]\nDamage: +2\nFlanked (no cover on your side): +40 crit",
@@ -158,7 +158,9 @@ const TOPICS := [
 		"[b]Night[/b]\nFrom: battle 4\nSight: about a third less\nLamps and flares: visible as by day, +10 to be hit\nTarget not visible to the shooter: -15\nLamps off: interact, shoot (9 tiles), terminal, explosions\nFlares: 1 per clone, 5x5 tiles, 2 turns",
 		"[b]Storms[/b]\nSight, hearing: reduced. High ground: no sight bonus\nSand, snow, ash: -15 aim past 5 tiles\nThunder: every 3rd round everything is visible",
 		"[b]Distress call[/b]\n1 droid with a radio, shown on the landing screen\nCall time: 2 turns\nStop it: any hit, stun, Blackout, terminal\nIf it gets through: 2 to 3 more droids, red arrows",
+		"[b]Prisoners[/b]\nArea clear, prisoner still locked up: mission goes on\nEnemy reinforcements: 4 to 6 rounds, shown top left\nExtract button: leave now, mission won, prisoner left behind\nPrisoner freed: mission over, or on to the extraction zone",
 		"[b]Overwatch[/b]\nTarget: first droid that moves in the cone\nAim: -15, no crits\nNormal cone: 40 degrees, 3/4 range\nSniper: 24 degrees, full range\nRecon, Spotter, ARF, BARC, turrets: 80 degrees, full range\nRed cones: enemy overwatch",
+		"[b]Sharpshooter droids[/b]\nHealth: 3. Damage: 3 to 4. Range, sight: 13 tiles\nIts red light: visible from 13 tiles\nGoes on overwatch: 30 degree red cone, 13 tiles\nWeak up close: 4 tiles or less\nStop its overwatch: destroy it, stun it, or walk around the cone",
 		"[b]Interact[/b]\nDoors, locked doors (Signaller), charges, terminals, lockers, prisoners, downed clones",
 		"[b]Terminals, pick one[/b]\nIntel: +25% on the nearest Separatist world\nDoors: open all or lock all\nCameras: all droids visible until the end of your next turn\nRadio: distress calls blocked\nLights: off\nTurret: off, or yours (Signaller)",
 		"[b]Droid buildings[/b]\nVault: loot or a captured clone\nFreed clone: joins the squad. Tracker campaign: goes home, +120 credits\nTurret: can't move, not counted as a hostile to destroy",
@@ -399,7 +401,11 @@ func _ready() -> void:
 	_show(0)
 
 
-func open() -> void:
+## topic: the page to open it at (its name), or where it was left.
+func open(topic := "") -> void:
+	for i in TOPICS.size():
+		if String(TOPICS[i][0]) == topic:
+			_show(i)
 	show()
 	move_to_front()
 

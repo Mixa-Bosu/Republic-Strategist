@@ -1,9 +1,9 @@
 extends Control
 ## XCOM-style grid battle, shown as a tactical holo-display.
 ##
-## Each soldier has 2 actions. A move inside the blue range costs 1; the
-## yellow range beyond it is a dash and costs both. Shooting, overwatch and
-## most utilities end the turn. Crates and rocks give half cover, walls full
+## Each soldier has 2 actions. A move costs 1, a dash (twice as far) both. On
+## the ground blue is where he can go and still act, yellow is the end of his
+## turn. Shooting, overwatch and most utilities end it too. Crates and rocks give half cover, walls full
 ## cover; cover only counts on the side the shot comes from (flanked = none,
 ## and a big crit chance). The action bar along the bottom (BattleHud) has
 ## Shoot, Overwatch, Interact and the class utility (Abilities).
@@ -16,6 +16,7 @@ signal test_finished(winner: String)   # dev menu test battles: nothing is appli
 ## "watch" (overwatch), "blast", "melee" (a kick or a shield) or "turret" (a gun
 ## turret fell, or a droid tank). Never in auto-resolve; a kill by a turret of
 ## yours has nobody to speak of.
+signal pause_requested                  # Esc, or the button at the top right
 signal droid_down(by: Dictionary, droid: Dictionary, delay: float, how: String)
 
 const FIELD_COLS := 14
@@ -58,7 +59,7 @@ var strike_used := false             # one call a round
 var incoming := Vector2i(-1, -1)     # where theirs lands when your turn ends
 
 # The action bar (Casper, Dec 18). What a click does right now:
-#   move      click a tile to go there (blue = 1 action, yellow = dash)
+#   move      click a tile to go there (yellow = that ends his turn)
 #   shoot     a droid is lined up: click it again (or FIRE) to shoot, click another to swap
 #   overwatch the cone follows the mouse: click to set it
 #   util      one of his own buttons (selected.util) is being aimed: a zone, a
@@ -86,6 +87,7 @@ var props: Array = []                # {kind, cell, used, name, ...}: terminals,
 var compound := {}                   # Compound.place() for this field, or {} (with "rects": every building on it)
 var mission: Mission = null          # what this fight is about (v0.70), or null: decks, the tutorial, boarders
 var next_mission := ""               # the kind the next _begin makes
+var _fight := 0                      # counts them, for whatever still waits in one that was left (_left)
 var op := {}                         # the job of a mission with several detachments this fight is (Operation.next), or {}
 var next_op := {}                    # ... for the next _begin
 var lift := {}                       # tile -> 0..1, how far up a hill it lies (FieldMap)
@@ -411,6 +413,7 @@ func _defence_volley(pid: String) -> void:
 
 
 func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, on_deck := {}, for_prize := {}) -> void:
+	_fight += 1
 	planet_id = pid
 	deck = on_deck
 	prize = for_prize
@@ -516,10 +519,12 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 			hud.lesson("Energy shield. Stops: blasters, rockets. Lets through: soldiers, detonators. Walk in to fire.")
 	show()
 	_landing_begin()
-	# XCOM-style: your first clone is already in command.
+	# XCOM-style: your first clone is already in command. (One with somewhere
+	# to go: the men in the middle of the group are boxed in at first.)
 	var ready := fighters(Game.REPUBLIC).filter(func(m): return int(m.ap) > 0)
+	var loose := ready.filter(func(m): return not reachable(m).is_empty())
 	if player_turn and not ready.is_empty():
-		selected = ready[0]
+		selected = (ready if loose.is_empty() else loose)[0]
 		if not deck.is_empty() or mission != null:
 			view.focus(selected.cell)
 	_refresh_ui()
@@ -533,11 +538,16 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 
 var _landing_cover: Control       # over everything while the gunship sets the detachment down
 var _landing_hid: Array = []      # [panel, its alpha] for everything hidden meanwhile
+var _landing_tw: Tween            # ... and coming back
 
 ## While the landing plays the screen is the picture's: black bars top and
 ## bottom, no panels, no orders. A click or a key skips it.
 func _landing_begin() -> void:
-	# A landing that was cut off (a new battle began in mid-air) leaves nothing behind.
+	# A landing that was cut off (a new battle began in mid-air) leaves nothing
+	# behind, nor one whose panels were still coming back.
+	if _landing_tw != null:
+		_landing_tw.kill()
+		_landing_tw = null
 	for e in _landing_hid:
 		if is_instance_valid(e[0]):
 			(e[0] as Control).modulate.a = float(e[1])
@@ -591,10 +601,11 @@ func _landing_over() -> void:
 	busy = false
 	Sfx.mission_music()         # they're down: the theme sinks under the fight (Casper, Dec 22)
 	var tw := create_tween().set_parallel(true)
+	_landing_tw = tw
 	for e in _landing_hid:
 		if is_instance_valid(e[0]):
 			tw.tween_property(e[0], "modulate:a", float(e[1]), 0.45)
-	_landing_hid = []
+	tw.finished.connect(func(): _landing_hid = [])
 	if _landing_cover != null:
 		tw.tween_property(_landing_cover, "modulate:a", 0.0, 0.45)
 		tw.chain().tween_callback(_landing_cover.hide)
@@ -1212,7 +1223,7 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 	var droid: bool = t.get("droid", false)
 	var u := {
 		"t": t, "army": army_id, "side": faction, "cell": cell,
-		"hp": (3 if droid else 5) + r.hp,
+		"hp": (3 if droid else 5) + r.hp + DroidKinds.lead(t),
 		# Casper, Dec 18: clones are good shots, B1s famously aren't.
 		"aim": (BASE_AIM_DROID if droid else BASE_AIM_CLONE) + r.bonus,
 		"move": 4 if droid else 5,
@@ -1386,6 +1397,19 @@ func move_cost(u: Dictionary, steps: int) -> int:
 	if more <= 0:
 		return 0
 	return 1 if more <= int(u.move) or _perk(u, "barc_throttle") else 2
+
+
+## How far he can go of all he can reach (moves) and still have an action or
+## some steps left: blue on the ground. Any further is the end of his turn,
+## and yellow (Casper, Dec 23: also when he has only half a turn left).
+func steps_to_spare(u: Dictionary, moves: Dictionary) -> int:
+	var most := 0
+	for n in range(1, int(moves.values().max() if not moves.is_empty() else 0) + 1):
+		var cost := move_cost(u, n)
+		if int(u.ap) + int(u.get("legs", 0)) <= cost and (cost > 0 or int(u.get("strides", 0)) <= n):
+			break
+		most = n
+	return most
 
 
 ## Pays for a move: steps he has left first, then a move he was given (legs),
@@ -1764,9 +1788,9 @@ func _contact(u: Dictionary, who: Array, t: float) -> float:
 	for f in who:
 		what[String(f.get("kind", "turret" if f.get("turret", false) else ""))] = f
 	var word := "Contact!"
-	for k in ["droideka", "commando", "tactical", "turret"]:
+	for k in ["droideka", "sharp", "commando", "tactical", "turret"]:
 		if what.has(k):
-			word = {"droideka": "Droideka!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
+			word = {"droideka": "Droideka!", "sharp": "Sniper!", "commando": "Commando droid!", "tactical": "Tactical droid!", "turret": "Gun turret!"}[k]
 			break
 	var left := int(u.get("strides", 0))
 	var line := "[color=#ff8a6a]Contact![/color] %s spotted %s.%s" % [u.t.name, who[0].t.name if who.size() == 1 else "%d of them" % who.size(),
@@ -1809,15 +1833,29 @@ func can_overwatch(u: Dictionary) -> bool:
 	return u.hp > 0 and int(u.ap) > 0 and not u.get("unarmed", false)
 
 
-## Sets his cone and ends his turn.
-func overwatch(u: Dictionary, dir: float) -> float:
+## Sets his cone and ends his turn. delay: once he has got to where he is going.
+func overwatch(u: Dictionary, dir: float, delay := 0.0) -> float:
 	u.ow = cone_for(u, dir)
 	u.ap = 0
 	u.strides = 0
 	if u.side == Game.REPUBLIC:
 		_log_msg("%s: overwatch." % u.t.name)
+	var shows: bool = u.side == Game.CIS and in_sight(u) and not u.get("turret", false)
+	var word := "[color=#ff8a6a]%s: overwatch.[/color]" % u.t.name
 	if animate and view:
-		view.set_overwatch(u, true, dir)
+		view.set_overwatch(u, true, dir, delay)
+		if shows:
+			view.call_out(u, "Overwatch", delay + 0.2)
+		if delay > 0.0:
+			# (The word and the cone when it has got there, not as it sets off.)
+			view.after(delay + 0.05, func():
+				if shows:
+					_log_msg(word)
+				_refresh_ui())
+		elif shows:
+			_log_msg(word)
+	elif shows:
+		_log_msg(word)
 	return 0.35 if animate else 0.0
 
 
@@ -1842,6 +1880,7 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 		w.ow.shots = int(w.ow.shots) - 1
 	else:
 		w.ow = {}
+	w.erase("watched")
 	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s moved)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
 	if animate and view:
 		view.after(delay, func(): Sfx.play("overwatch_go"))
@@ -2121,6 +2160,15 @@ func _cheb(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
+## Next to each other with nothing in between: not across the corner of a room.
+func in_reach(a: Vector2i, c: Vector2i) -> bool:
+	if _cheb(a, c) > 1:
+		return false
+	if a.x == c.x or a.y == c.y:
+		return true
+	return [Vector2i(a.x, c.y), Vector2i(c.x, a.y)].any(func(k): return grid[k.x][k.y] != WALL and not (_doors.has(k) and not door_open(_doors[k])))
+
+
 ## Everything he could use from where he stands, for the Interact button:
 ## [{kind, i, act, label, desc, cost, ok, why}]. Doors next to him, and
 ## terminals, lockers, captives and consoles next to him or under him.
@@ -2153,6 +2201,8 @@ func interactions(u: Dictionary) -> Array:
 		var p: Dictionary = props[i]
 		if p.used or _cheb(u.cell, p.cell) > (far if String(p.kind) == "terminal" else 1):
 			continue
+		if String(p.kind) in ["captive", "locker"] and not in_reach(u.cell, p.cell):
+			continue             # (nobody is freed through the wall of a cell that is still shut)
 		match String(p.kind):
 			"terminal":
 				out.append_array(_terminal_options(u, i))
@@ -2568,7 +2618,7 @@ func ai_act(u: Dictionary) -> float:
 	var t: float = await _ai_once(u)
 	# One of yours whose shot didn't take his whole turn goes again.
 	for i in 3:
-		if u.side != Game.REPUBLIC or u.get("turret", false) or _ending or u.hp <= 0 or int(u.ap) <= 0 or alive(Game.CIS).is_empty():
+		if u.side != Game.REPUBLIC or u.get("turret", false) or _ending or u.hp <= 0 or int(u.ap) <= 0 or alive(Game.CIS).is_empty() and (mission == null or mission.relief_in() < 0):
 			break
 		await pause(t)
 		t = await _ai_once(u)
@@ -2581,6 +2631,8 @@ func _ai_once(u: Dictionary) -> float:
 	var call: float = await radio.act(u)
 	if call >= 0.0:
 		return call
+	if u.get("kind", "") == "sharp":
+		return await DroidSharp.act(self, u)
 	var goals := []
 	if mission != null:
 		var mt: float = await mission.act(u)
@@ -2713,6 +2765,8 @@ func _ai_once(u: Dictionary) -> float:
 			await get_tree().create_timer(time).timeout
 		_bark(u, "spot", 0.4)
 		time = shoot(u, after.target)
+	elif u.side == Game.REPUBLIC and best_cell != u.cell and mission != null and mission.relief_in() >= 0:
+		return time      # (nobody to watch for: he goes on to the cell)
 	elif smart and can_overwatch(u):
 		_bark(u, "ready", 0.8, time)
 		time += overwatch(u, ow_default(u))
@@ -2812,6 +2866,7 @@ func _turn_start(side: String) -> float:
 
 
 func _enemy_turn() -> void:
+	var fight := _fight
 	_hint_event("end")
 	_bleed_tick()
 	player_turn = false
@@ -2827,7 +2882,7 @@ func _enemy_turn() -> void:
 	if over > 0.0:
 		await get_tree().create_timer(over + 0.2).timeout
 		_refresh_ui()
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	if incoming.x >= 0:
 		var zone := incoming
@@ -2835,13 +2890,13 @@ func _enemy_turn() -> void:
 		var bt := _strike(zone, Game.CIS)
 		_refresh_ui()
 		await get_tree().create_timer(bt + 0.3).timeout
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	if mission != null and not mission.shells.is_empty():
 		var st := mission.shells_land()
 		_refresh_ui()
 		await get_tree().create_timer(st + 0.3).timeout
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	_turn_start(Game.CIS)
 	_droid_orders()
@@ -2857,10 +2912,10 @@ func _enemy_turn() -> void:
 		_refresh_ui()
 		if lt > 0.0:
 			await get_tree().create_timer(lt + 0.2).timeout
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	for u in alive(Game.CIS):
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 		if u.hp <= 0 or u.ap <= 0:
 			continue
@@ -2872,7 +2927,7 @@ func _enemy_turn() -> void:
 			_refresh_ui()
 			if t > 0.0:
 				await get_tree().create_timer(t + 0.2).timeout
-			if not visible:
+			if _left(fight):
 				return
 			continue
 		var dark := sight != null and not in_sight(u)
@@ -2880,7 +2935,7 @@ func _enemy_turn() -> void:
 			var wait := view.way_to(u)
 			view.follow(u)
 			await get_tree().create_timer(wait).timeout
-			if not visible:
+			if _left(fight):
 				return
 		if u.get("guard", false) and leader_state in ["run", "pod"]:
 			t = await _guard_act(u)
@@ -2891,7 +2946,7 @@ func _enemy_turn() -> void:
 		_refresh_ui()
 		if not dark or t > 0.0:
 			await get_tree().create_timer(t + 0.2).timeout
-		if not visible:
+		if _left(fight):
 			return
 	if _check_end():
 		return
@@ -2900,26 +2955,26 @@ func _enemy_turn() -> void:
 		# (A turn nobody saw anything of still takes a moment.)
 		if Time.get_ticks_msec() - began < 1100:
 			await get_tree().create_timer(1.1).timeout
-			if not visible:
+			if _left(fight):
 				return
 	if mission != null:
 		await pause(mission.droids_done())
 		_refresh_ui()
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	round_no += 1
 	_look_round()
 	if mission != null:
 		await pause(mission.new_round())
 		_refresh_ui()
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	var early := _turn_start(Game.REPUBLIC)
 	view.unfollow()
 	if early > 0.0:
 		_refresh_ui()
 		await pause(early + 0.2)
-		if not visible or _check_end():
+		if _left(fight) or _check_end():
 			return
 	player_turn = true
 	busy = false
@@ -2976,6 +3031,9 @@ func auto_resolve() -> void:
 	mode = "move"
 	target = {}
 	for i in 60:
+		# (They stay for a prisoner until more droids come for them.)
+		if mission != null and mission.after and mission.relief_in() < 0 and mission.calls > 0:
+			mission.leaving = true
 		# Whoever holds the sky uses it, one salvo a round, where it pays.
 		if incoming.x >= 0:
 			var zone := incoming
@@ -3040,6 +3098,33 @@ func auto_resolve() -> void:
 	_check_end(true)
 
 
+## Is that fight over, or was it left in the middle (a save loaded)?
+func _left(fight: int) -> bool:
+	return not visible or fight != _fight
+
+
+## A save was loaded, or the title screen asked for, in the middle of this: it
+## never ends, and nothing comes of it.
+func drop() -> void:
+	if not visible:
+		return
+	_ending = true
+	busy = true
+	aiming = false
+	hide()
+	view.hide()
+	view.aim.reset()
+
+
+## How the fight stands, for the pause menu: BattleHud.goals() and the heads.
+func standing() -> Dictionary:
+	var out: Dictionary = hud.goals()
+	var men := units.filter(func(u): return u.side == Game.REPUBLIC and not u.get("turret", false) and not u.get("thing", false))
+	out.merge({"place": hud.place(), "round": round_no, "up": men.filter(func(u): return u.hp > 0).size(), "down": men.filter(func(u): return u.hp <= 0).size(),
+		"wrecked": units.filter(func(u): return u.side != Game.REPUBLIC and u.hp <= 0 and not u.get("thing", false)).size()})
+	return out
+
+
 ## The fleet lost the orbit overhead while this fight was on (part 5): the
 ## landing force breaks contact and is lifted out. It counts as a lost
 ## fight; anyone already down is wounded.
@@ -3073,16 +3158,7 @@ func _check_end(force: bool = false) -> bool:
 		both = winner == ""
 	elif both and not force:
 		return false
-	# Turrets with nobody left to command them power down (and with their
-	# general gone, so do the droids).
-	var off: bool = mission != null and mission.kind == "general" and winner == Game.REPUBLIC
-	for u in units:
-		if u.hp > 0 and not u.get("thing", false) and u.side == Game.CIS and (off or (cis.is_empty() and u.get("turret", false))) \
-				or (u.hp > 0 and mission == null and u.get("turret", false)):
-			u.hp = 0
-			u.ow = {}
-			if animate and view and not _ending:
-				view.die(u)
+	power_down(mission != null and mission.kind == "general" and winner == Game.REPUBLIC)
 	# (With every droid gone somebody just switches the projector off.)
 	if mission != null and winner == Game.REPUBLIC and not mission.core.is_empty() and int(mission.core.hp) > 0:
 		mission.core.hp = 0
@@ -3097,6 +3173,19 @@ func _check_end(force: bool = false) -> bool:
 	busy = true
 	_finish(winner)
 	return true
+
+
+## Turrets with nobody left to command them power down (and with their general
+## gone, so do the droids: all).
+func power_down(all := false) -> void:
+	var none := fighters(Game.CIS).is_empty()
+	for u in units:
+		if u.hp > 0 and not u.get("thing", false) and u.side == Game.CIS and (all or (none and u.get("turret", false))) \
+				or (u.hp > 0 and mission == null and u.get("turret", false)):
+			u.hp = 0
+			u.ow = {}
+			if animate and view and not _ending:
+				view.die(u)
 
 
 func _finish(winner: String) -> void:
@@ -3120,6 +3209,8 @@ func _finish(winner: String) -> void:
 	_refresh_ui()
 	if animate:
 		await get_tree().create_timer(2.2 + longer).timeout
+		if not visible:
+			return      # (dropped)
 	_note_report(winner)
 	if test:
 		test = false
@@ -3135,7 +3226,7 @@ func _finish(winner: String) -> void:
 				Game.award_xp(u.t, (1 if u.hp > 0 else 0) + (1 if winner == Game.REPUBLIC and u.hp > 0 else 0) + int(u.get("kills", 0)) + chain.lesson(u), true)
 		if mission != null and winner == Game.REPUBLIC:
 			mission.pay(spoils)
-		_bring_home(winner)
+		_bring_home()
 	if mission != null and not test and relief.is_empty() and op.is_empty():
 		if winner == Game.CIS and mission.attacking:
 			Game.planets[planet_id].beat_us = true
@@ -3201,25 +3292,11 @@ func _note_report(winner: String) -> void:
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
 			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
-	var last := _still_in_cell(winner)
-	if not last.is_empty():
-		report.freed.append(String(last.name))
-
-
-## A rescue won with the cell still shut: every droid is down, so somebody opens
-## the door and he walks out. {} = nobody in there.
-func _still_in_cell(winner: String) -> Dictionary:
-	if winner != Game.REPUBLIC or mission == null or mission.kind != "rescue" or not mission.vip.is_empty():
-		return {}
-	for p in props:
-		if p.kind == "captive" and not p.used:
-			return p.t
-	return {}
 
 
 ## The campaign side of what the squad did on the field: lockers, terminals
 ## and the prisoners they freed (if those are still standing).
-func _bring_home(winner: String) -> void:
+func _bring_home() -> void:
 	if test or tutorial or not deck.is_empty() or not Game.planets.has(planet_id):
 		return
 	var freed := []
@@ -3228,13 +3305,6 @@ func _bring_home(winner: String) -> void:
 		if u.hp > 0 and u.side == Game.REPUBLIC and u.t.get("captive", false) and not u.t.get("ally", false) and not Operation.keeps(u.t):
 			freed.append(u.t)
 			army_id = int(u.army)
-	var last := _still_in_cell(winner)
-	if not last.is_empty() and not last.get("ally", false):
-		freed.append(last)
-		for u in units:
-			if u.side == Game.REPUBLIC and u.hp > 0 and int(u.army) >= 0:
-				army_id = int(u.army)
-				break
 	var squad_name := ""
 	var a := Game.army_by_id(army_id)
 	if not a.is_empty():
@@ -3264,7 +3334,7 @@ const FIELD_SEE := 8.0        # ... and on open ground, droids standing guard se
 const SHOT_HEARD := 5.0       # ... and hear a shot fired or landing this near
 const SIGHT := 14.0           # how far your men make out droids aboard
 const GREEN_AIM := 10         # your first boardings: whatever crippled her shook her droids up too
-const LEADER_HP := {"frigate": 7, "capital": 9, "super": 11}
+const LEADER_HP := {"frigate": 8, "capital": 10, "super": 12}
 const GARRISON_NAMES := ["B1-%03d", "OOM-%03d", "B2-%02d"]   # line droid, post officer, bridge guard (a B2 super battle droid)
 
 var deck := {}                # ShipDeck.plan(), or {} on an ordinary field
@@ -3604,6 +3674,8 @@ func goal_state() -> Dictionary:
 func foes_known() -> bool:
 	if not deck.is_empty() or not boarding.is_empty() or planet_id == "ship" or counted:
 		return true
+	if mission != null and mission.area_clear():
+		return true          # (it has just been said that none are left)
 	return Game.planets.has(planet_id) and Game.knows_ground(planet_id)
 
 
@@ -3871,7 +3943,13 @@ func _take_helm(u: Dictionary) -> float:
 ## Give it up and get back to the shuttle (v0.130: she stays on the deck). Whoever is standing gets out; a
 ## leader already in binders comes along.
 func _on_withdraw() -> void:
-	if busy or not player_turn or deck.is_empty() or _ending:
+	if busy or not player_turn or _ending:
+		return
+	if deck.is_empty():
+		if mission != null and mission.after:
+			# The job is done: they go without the man in the cell.
+			mission.leaving = true
+			_check_end()
 		return
 	withdrew = true
 	_ending = true
@@ -3944,7 +4022,7 @@ func prize_result() -> Dictionary:
 ## [event that moves it on, text, soft]. A soft hint also moves on when the
 ## turn ends (so nobody is stuck on it). Casper's bar is taught here.
 const HINTS := [
-	["move", "Amber: selected clone\nClick a tile: move\nBlue tiles: 1 action. Yellow tiles: dash, 2 actions.\nShield icons: cover", false],
+	["move", "Amber: selected clone\nClick a tile: move\nBlue tiles: 1 action left after.\nYellow tiles: end of the clone's turn.\nShield icons: cover", false],
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
@@ -4354,10 +4432,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif free and mode == "overwatch":
 				begin_overwatch()
 		KEY_ESCAPE:
-			if mode != "move":
+			if mode != "move" and free:
 				cancel_mode()
 			else:
-				return
+				pause_requested.emit()
 		KEY_F:
 			if not deck.is_empty() and not leader.is_empty() and leader.hp > 0:
 				# F: find their leader (the gunship's scanner keeps track of him).
@@ -4455,7 +4533,7 @@ func _overlay(can_act: bool) -> Dictionary:
 		"move":
 			if not me.get("turret", false):
 				o.moves = reachable(me)
-				o.move = int(me.get("strides", 0)) + (int(me.move) * (2 if int(me.ap) > 0 and _perk(me, "barc_throttle") else 1) if int(me.ap) + int(me.get("legs", 0)) > 0 else 0)
+				o.move = steps_to_spare(me, o.moves)
 				if o.moves.has(hover_cell):
 					o.path = path_to(me, hover_cell)
 					o.shields = _shields(hover_cell)
@@ -4521,7 +4599,7 @@ func _cone_draw(w: Dictionary, ow: Dictionary, ours: bool, preview: bool) -> Dic
 			var c := Vector2i(x, y)
 			if in_bounds(c) and in_cone(fake, c):
 				tiles.append(c)
-	return {"cell": w.cell, "dir": ow.dir, "half": ow.half, "range": ow.range, "ours": ours, "preview": preview, "tiles": tiles}
+	return {"uid": w.t.uid, "cell": w.cell, "dir": ow.dir, "half": ow.half, "range": ow.range, "ours": ours, "preview": preview, "tiles": tiles}
 
 
 ## The cover a tile would give, side by side: {direction: 20/40}.
@@ -4539,7 +4617,7 @@ func _status_text(u: Dictionary) -> String:
 	var bits := []
 	if int(u.get("strides", 0)) > 0 and not busy:
 		bits.append("%d step%s left" % [int(u.strides), "" if int(u.strides) == 1 else "s"])
-	if not (u.get("ow", {}) as Dictionary).is_empty():
+	if not (u.get("ow", {}) as Dictionary).is_empty() and (view == null or not view.fans.waits(u.t.uid)):
 		bits.append("on overwatch")
 	if int(u.get("marked", 0)) > 0:
 		bits.append("marked")

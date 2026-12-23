@@ -116,6 +116,7 @@ const KINDS := {
 const CHARGES := ["Turntable", "Ammo lift", "Power feed"]     # where they go on the siege gun
 const WIRED := ["Near end", "Middle", "Far end"]              # ... and where theirs are on the bridge
 const WIRES := 2              # what one of those takes: one for an action, Ordnance does it in one
+const PRISON := ["rescue", "cells"]                # these are about getting somebody out of a cell
 const TIPPED := ["clear", "cannon", "general"]     # word can get out about these
 const TIP_ODDS := 0.34
 const KNOWN_BY := {"hold": "large landing", "relay_ours": "relay is their target", "clear_ours": "droid attack"}
@@ -146,9 +147,11 @@ const SHUT := 5               # rounds after the alarm until the gate is locked 
 const QUICK := 8              # a base taken in this many rounds is taken before anyone gets away
 const HEAD := 4               # the round their commander comes out of the base, unless the last job changes it
 const ENGINES := 2            # rounds he needs on the pad, with none of ours there, to lift off
-const CHIEF_HP := 14
+const CHIEF_HP := 15
 const CREW := 2               # droids that go to switch a generator back on
 const CELL_HP := 6           # a freed prisoner has at least this much health
+const RELIEF := 4             # rounds until more droids come, once the field is empty and one of ours is still in there
+const RELIEF_MOST := 6        # ... and never more of them than this at once
 const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Soren Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ivo Doran"]
 
 static var force := ""       # the dev menu and tests: always this kind (test battles only)
@@ -192,6 +195,11 @@ var waves: Array = []        # [{at (round), n, side}]
 var waiting: Array = []      # real droids that didn't fit on the field: they come first
 var strength := 8            # how many droids the world has here
 var over := ""               # set when the mission is decided
+var after := false           # the job is done, but one of ours is still in a cell: they stay for him
+var leaving := false         # ... or they go without him
+var calls := 0               # how often more droids were sent for because the field was empty
+var _was_clean := false      # how it went up to then (clean)
+var _quiet := false          # ... and the field is empty (_relief)
 var _made := 0
 var _start_foes := 0
 var _came := 0               # droids that have walked in since
@@ -552,6 +560,8 @@ func alarm(why := "") -> void:
 	if loud:
 		return
 	loud = true
+	if _stays() and b.fighters(CIS).is_empty():
+		return      # (nobody left to hear it, and more are on the way as it is: _relief)
 	if b.animate:
 		Sfx.play("alert_red")
 	var w := clampi(roundi(strength / 4.0), 1, 3)
@@ -618,6 +628,7 @@ func _arrive(w: Dictionary) -> float:
 			b.sight.moved_unseen(u)
 	w.n = 0
 	_came += got
+	_quiet = false
 	if got > 0:
 		b._log_msg("[color=#ff8a6a]Enemy reinforcements: %d (%s)[/color]" % [got, FROM[side]])
 	return t
@@ -675,7 +686,7 @@ func new_round() -> float:
 			t = maxf(t, _blow(i))
 	if fuse >= 0 and over == "":
 		t = _blow(0)
-	if kind == "hold":
+	if kind == "hold" and not after:
 		held += 1
 		if held >= hold_for():
 			over = REP
@@ -687,7 +698,7 @@ func new_round() -> float:
 ## The droids have all moved: who holds the zone, and who walks in now.
 func droids_done() -> float:
 	var shown := 0.0
-	match kind:
+	match kind if not after else "":
 		"slice", "power":
 			_watch_gate()
 		"bridge":
@@ -703,7 +714,7 @@ func droids_done() -> float:
 			_watch_rooms()
 		"docks":
 			shown = _watch_pad()
-	if kind == "hold":
+	if kind == "hold" and not after:
 		var theirs: int = b.fighters(CIS).filter(func(u): return zone.has_point(u.cell)).size()
 		var ours: int = b.fighters(REP).filter(func(u): return zone.has_point(u.cell)).size()
 		if theirs > ours:
@@ -715,15 +726,16 @@ func droids_done() -> float:
 			slip = 0
 	var t := 0.0
 	var w := _next_wave()
-	# With nobody left on the field the next lot comes at once.
-	if w.is_empty() and b.fighters(CIS).is_empty():
+	# With nobody left on the field the next lot comes at once. (With a prisoner
+	# to get out you have the time until they were due.)
+	if w.is_empty() and b.fighters(CIS).is_empty() and not _stays():
 		for x in waves:
 			if int(x.n) > 0:
 				w = x
 				break
-	if not w.is_empty() and over == "":
+	if not w.is_empty() and (over == "" or after):
 		t = _arrive(w)
-	if over == "":
+	if over == "" or after:
 		_take_aim()
 	return maxf(t, shown)
 
@@ -1003,6 +1015,8 @@ const OUT := {"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "top": Vector2i.UP
 func clean(winner: String) -> bool:
 	if winner != REP:
 		return false
+	if after:
+		return _was_clean      # (the time they took over the prisoner doesn't count)
 	match kind:
 		"slice", "power", "bridge":
 			return not loud
@@ -1050,6 +1064,73 @@ func _blow(i: int) -> float:
 
 func result() -> String:
 	_wrecks()
+	if not after:
+		var r := _outcome()
+		if r != REP or kind in PRISON or not _locked_up():
+			if r == "":
+				_relief()
+			return r
+		# The job is done, and one of ours is still in a cell.
+		_was_clean = clean(REP)
+		after = true
+		b.power_down(kind == "general")
+		b._log_msg("[color=#7dff9a]%s[/color] [color=#ffd166]Prisoner: still locked up[/color]" % (String(info.won).trim_suffix(".") + "."))
+		_tell(true)
+	if b.fighters(REP).filter(func(u): return not u.get("unarmed", false)).is_empty():
+		return CIS
+	if leaving or not _locked_up():
+		return REP
+	_relief()
+	return ""
+
+
+## Is it about somebody who has to be got out, whoever else is still standing?
+func _stays() -> bool:
+	return after or kind in PRISON
+
+
+## Casper, Dec 23: with the last droid down the prisoner still has to be got
+## out, and there is a timer until more of them arrive.
+func _relief() -> void:
+	if not _stays() or not b.fighters(CIS).is_empty() or tanks.any(func(t): return int(t.hp) > 0):
+		return
+	if not _quiet:
+		_quiet = true
+		b.power_down(false)
+		if more_coming():
+			_say_relief()
+	if more_coming():
+		return
+	calls += 1
+	waves.append({"at": int(b.round_no) + RELIEF, "n": mini(clampi(roundi(strength / 4.0), 1, 3) + calls, RELIEF_MOST), "side": ["right", "top", "bottom"].pick_random(), "called": true})
+	_say_relief()
+
+
+## None left for the moment, and he still has to be got out.
+func area_clear() -> bool:
+	return _quiet and b.fighters(CIS).is_empty()
+
+
+func _say_relief() -> void:
+	b._log_msg(("" if after else "[color=#7dff9a]Area clear.[/color] ") + "[color=#ffd166]Enemy reinforcements: %s[/color]" % _rounds(relief_in()))
+	if b.animate:
+		Sfx.play("alert_red")
+
+
+## Rounds until the next of them walk in (0 = when this turn ends), or -1:
+## there are droids here to worry about, or nobody comes.
+func relief_in() -> int:
+	if not _stays() or not b.fighters(CIS).is_empty() or not more_coming():
+		return -1
+	var at: Array = waves.filter(func(w): return int(w.n) > 0).map(func(w): return int(w.at))
+	return maxi(0, int(at.min()) - int(b.round_no))
+
+
+static func _rounds(n: int) -> String:
+	return "end of this turn" if n <= 0 else "%d round%s" % [n, "" if n == 1 else "s"]
+
+
+func _outcome() -> String:
 	if over != "":
 		return over
 	if b.fighters(REP).filter(func(u): return not u.get("unarmed", false)).is_empty():
@@ -1074,13 +1155,17 @@ func result() -> String:
 	var rolling := tanks.any(func(t): return int(t.hp) > 0)
 	if kind == "streets" and not rolling:
 		return REP
-	if b.fighters(CIS).is_empty() and not more_coming() and not rolling and (kind != "docks" or not boss.is_empty()):
+	if b.fighters(CIS).is_empty() and not more_coming() and not rolling and not kind in PRISON and (kind != "docks" or not boss.is_empty()):
 		# (With nobody left to stop them, somebody just walks up to the gate.)
 		return REP
 	return ""
 
 
 func last_word(winner: String) -> String:
+	if after and winner != REP:
+		return "Detachment lost"
+	if after and _locked_up():
+		return String(info.won).trim_suffix(".") + ". Prisoner left behind."
 	return String(info.won if winner == REP else info.lost)
 
 
@@ -1159,12 +1244,12 @@ func options(u: Dictionary) -> Array:
 		if int(t.hp) > 0 and int(u.get("stuck", 0)) < stickies() and (t.rect as Rect2i).grow(1).has_point(u.cell):
 			out.append({"kind": "mission", "i": i, "act": "sticky", "label": "Stick charge on %s" % String(t.t.name).to_lower(), "cost": 1, "ok": true, "cell": _nearest_cell(u.cell, t.rect),
 				"desc": "Damage: %d\nCharges: %d" % [_sticky(u), stickies() - int(u.get("stuck", 0))]})
-	if kind in ["rescue", "cells"]:
+	for g in _cell_goals():
 		for i in b.doors.size():
 			var d: Dictionary = b.doors[i]
-			if d.vault and String(d.state) == "locked" and b._cheb(u.cell, d.cell) <= 1:
+			if d.cell == g and b._cheb(u.cell, d.cell) <= 1:
 				out.append({"kind": "mission", "i": i, "act": "breach", "label": "Breach cell door", "cost": 1, "ok": true, "cell": d.cell,
-					"desc": "Cost: 1 action\nNoise: alerts all droids\nQuiet option: Signaller slices the lock"})
+					"desc": "Cost: 1 action" + ("" if b.fighters(CIS).is_empty() else "\nNoise: alerts all droids\nQuiet option: Signaller slices the lock")})
 	if not gate.is_empty() and over == "" and b._cheb(u.cell, gate.cell) <= (BattlePerks.REMOTE if b._perk(u, "sig_remote") else 1):
 		var by := 2 if u.get("slicer", false) else 1
 		out.append({"kind": "mission", "i": gate.i, "act": "cut", "label": "Slice gate lock (%d/%d)" % [gate.cut, LOCK], "cost": 1, "ok": true, "cell": gate.cell,
@@ -1264,9 +1349,11 @@ func act(u: Dictionary) -> float:
 	if u.get("thing", false):
 		return 0.0
 	if u.side == CIS:
-		return await _droid_act(u)
+		return await _droid_act(u) if not after else -1.0
 	if is_vip(u):
 		return await _vip_act(u)
+	if after:
+		return await _cell_act(u)
 	if not tanks.is_empty() and not u.get("turret", false):
 		var tt: float = await _tank_act(u)
 		if tt >= 0.0:
@@ -1528,8 +1615,6 @@ func _step_clear(u: Dictionary, r: Rect2i, far := BLAST) -> Vector2i:
 
 ## The prisoner: the door, then the binders.
 func _cell_act(u: Dictionary) -> float:
-	if not vip.is_empty():
-		return -1.0
 	var goals := _cell_goals()
 	if goals.is_empty():
 		return -1.0
@@ -1537,7 +1622,7 @@ func _cell_act(u: Dictionary) -> float:
 	steps[u.cell] = 0
 	var best := Vector2i(-1, -1)
 	for c in steps:
-		if (best.x < 0 or int(steps[c]) < int(steps[best])) and goals.any(func(g): return b._cheb(c, g) <= 1):
+		if (best.x < 0 or int(steps[c]) < int(steps[best])) and goals.any(func(g): return b.in_reach(c, g)):
 			best = c
 	if best.x < 0 or int(u.ap) < (1 if best == u.cell else 2):
 		return -1.0
@@ -1554,29 +1639,20 @@ func _cell_act(u: Dictionary) -> float:
 	return -1.0
 
 
-## What has to be reached next to get him out: {cell}.
-func _cell_goal() -> Dictionary:
-	for d in b.doors:
-		if d.vault and String(d.state) == "locked":
-			return {"cell": d.cell}
-	for p in b.props:
-		if p.kind == "captive" and not p.used:
-			return {"cell": p.cell}
-	return {}
-
-
-## The same for a whole row of cells: every one that still has somebody in it,
-## its door while that is locked.
+## What has to be reached next to get them out: for everyone who is still in
+## there his door while that is locked, else himself.
 func _cell_goals() -> Array:
-	if kind != "cells":
-		var one := _cell_goal()
-		return [] if one.is_empty() else [one.cell]
 	var out := []
+	var vaults: Array = b.doors.filter(func(d): return d.vault)
 	for p in b.props:
 		if p.kind != "captive" or p.used:
 			continue
-		var shut: Array = b.doors.filter(func(d): return d.vault and String(d.state) == "locked" and b._cheb(d.cell, p.cell) <= 1 and (d.cell.x == p.cell.x or d.cell.y == p.cell.y))
-		out.append(shut[0].cell if not shut.is_empty() else p.cell)
+		# (His is the nearest one, whether it's a room or one cell of a row.)
+		var his := {}
+		for d in vaults:
+			if his.is_empty() or Vector2(d.cell).distance_to(Vector2(p.cell)) < Vector2(his.cell).distance_to(Vector2(p.cell)):
+				his = d
+		out.append(his.cell if not his.is_empty() and String(his.state) == "locked" else p.cell)
 	return out
 
 
@@ -1621,6 +1697,11 @@ func pull(u: Dictionary) -> Array:
 	var ours: bool = u.side == REP
 	if ours and b.radio.on_air() and kind == "clear" and Vector2(u.cell).distance_to(Vector2(b.radio.who.cell)) <= 13.0:
 		return [b.radio.who.cell]
+	if after:
+		var out := []
+		for g in _cell_goals() if ours else []:
+			out.append_array(_beside(g))
+		return out
 	match kind:
 		"cannon":
 			if ours:
@@ -1632,9 +1713,10 @@ func pull(u: Dictionary) -> Array:
 		"rescue":
 			if ours:
 				if not vip.is_empty():
-					return [vip.cell]
-				var goal := _cell_goal()
-				return _round(Rect2i(goal.cell, Vector2i.ONE)) if not goal.is_empty() else []
+					# (With nobody left to cover him from they go ahead, out of his way.)
+					return [vip.cell] if relief_in() < 0 else FieldMap._cells(zone)
+				var goals := _cell_goals()
+				return _beside(goals[0]) if not goals.is_empty() else []
 			if not vip.is_empty():
 				return _word_of(vip)
 		"cells":
@@ -1642,10 +1724,10 @@ func pull(u: Dictionary) -> Array:
 				var goals := _cell_goals()
 				var out := []
 				for g in goals:
-					out.append_array(_round(Rect2i(g, Vector2i.ONE)))
+					out.append_array(_beside(g))
 				if not out.is_empty():
 					return out
-				return free.filter(func(m): return int(m.hp) > 0).map(func(m): return m.cell)
+				return free.filter(func(m): return int(m.hp) > 0).map(func(m): return m.cell) if relief_in() < 0 else FieldMap._cells(zone)
 			for m in free:
 				if int(m.hp) > 0 and not _word_of(m).is_empty():
 					return _word_of(m)
@@ -1713,6 +1795,11 @@ func boss_place() -> Vector2i:
 	return boss.cell if b.in_sight(boss) else Vector2i(boss.get("last_cell", boss.get("home", boss.cell)))
 
 
+## The tiles a cell, or its door, can be opened from.
+func _beside(c: Vector2i) -> Array:
+	return _round(Rect2i(c, Vector2i.ONE)).filter(func(o): return b.in_reach(o, c))
+
+
 func _round(r: Rect2i) -> Array:
 	return FieldMap._cells(r.grow(1)).filter(func(c): return not r.has_point(c) and b.passable(c))
 
@@ -1721,6 +1808,8 @@ func _round(r: Rect2i) -> Array:
 func taste(u: Dictionary, c: Vector2i) -> float:
 	if u.side == REP and in_shell(c):
 		return -80.0
+	if after:
+		return 0.0
 	match kind:
 		"post":
 			return 12.0 if zone.has_point(c) else 0.0
@@ -1797,7 +1886,8 @@ func goal_state() -> Dictionary:
 			if guns.any(func(g): return int(g.set) >= 0):
 				warn = "Charge detonates next turn. Get clear."
 		"rescue":
-			var locked: bool = b.doors.any(func(d): return d.vault and String(d.state) == "locked")
+			var goals := _cell_goals()
+			var locked: bool = b.doors.any(func(d): return d.cell in goals)
 			lines.append({"text": "Breach cell", "done": not locked or not vip.is_empty(), "now": 0, "of": 0})
 			lines.append({"text": "Free %s" % info.get("prisoner_name", "prisoner"), "done": not vip.is_empty(), "now": 0, "of": 0})
 			lines.append({"text": "Extract to LAAT", "done": over == REP, "now": 0, "of": 0})
@@ -1886,6 +1976,15 @@ func goal_state() -> Dictionary:
 				lines.append({"text": "Eliminate %s" % _short(boss.t.name), "done": int(boss.hp) <= 0, "now": 0, "of": 0})
 				if zone.has_point(boss.cell) and int(boss.hp) > 0:
 					warn = "Lift-off: end of this turn" if engines == ENGINES - 1 else "Commander on landing pad"
+	if after:
+		# The job itself is done: what's left is the man in the cell.
+		for l in lines:
+			l.done = true
+		lines.append({"text": "Free prisoner", "done": not _locked_up(), "now": 0, "of": 0})
+		left = -1
+		warn = ""
+	if relief_in() >= 0:
+		warn = "Enemy reinforcements: %s" % _rounds(relief_in())
 	if not incoming().is_empty():
 		warn = "Tank shell: end of your turn"
 	if warn == "" and known != "" and int(b.round_no) == 1:
@@ -1915,14 +2014,16 @@ func _line(text: String, now: int, of: int) -> Dictionary:
 ## What is marked on the field: [{kind: "zone" | "spot" | "unit", ...}].
 func marks() -> Array:
 	var out := []
-	match kind:
+	if after:
+		for c in _cell_goals():
+			out.append({"kind": "spot", "cell": c, "col": "gold", "text": "Prisoner"})
+	match kind if not after else "":
 		"hold":
 			out.append({"kind": "zone", "rect": zone, "col": "red" if slip > 0 else "blue", "text": String(info.get("zone_name", "Landing zone"))})
 		"rescue":
 			if vip.is_empty():
-				var goal := _cell_goal()
-				if not goal.is_empty():
-					out.append({"kind": "spot", "cell": goal.cell, "col": "gold", "text": ""})
+				for c in _cell_goals():
+					out.append({"kind": "spot", "cell": c, "col": "gold", "text": ""})
 			else:
 				out.append({"kind": "zone", "rect": zone, "col": "blue", "text": "Gunship"})
 		"escort":

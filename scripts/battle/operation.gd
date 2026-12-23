@@ -740,11 +740,6 @@ static func job_done(b, winner: String) -> void:
 		live.caught = int(b.mission.boss.hp) <= 0
 	if not live.held.is_empty():
 		var out: Array = b.mission.free.filter(func(u): return int(u.hp) > 0).map(func(u): return u.t)
-		if j.id == "cells" and winner == REP:
-			# (With no droid left the ones still in a cell just walk out.)
-			for p in b.props:
-				if p.kind == "captive" and not p.used and keeps(p.t):
-					out.append(p.t)
 		var dead: Array = b.mission.free.filter(func(u): return int(u.hp) <= 0).map(func(u): return u.t)
 		_free_men(j.id, out, winner == REP, dead)
 		b.report.freed = []
@@ -866,7 +861,7 @@ static func dice() -> void:
 	for t in j.men:
 		var full: int = 3 + int(Game.rank_info(String(t.rank)).hp) + int(t.get("armour", 0))
 		ours.append({"t": t, "hp": maxi(1, full - lack(t)), "of": full})
-	var theirs: Array = j.foes.map(func(e): return {"t": e.t, "army": e.army, "hp": 3 + int(Game.rank_info(String(e.t.rank)).hp)})
+	var theirs: Array = j.foes.map(func(e): return {"t": e.t, "army": e.army, "hp": 3 + int(Game.rank_info(String(e.t.rank)).hp) + DroidKinds.lead(e.t)})
 	for k in int(edge.get("rush", 0)):
 		theirs.append({"t": {"rank": "private"}, "army": -1, "hp": 3})
 	var many := theirs.size()

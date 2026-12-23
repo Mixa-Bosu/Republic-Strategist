@@ -207,6 +207,8 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	var end: Vector2i = path[-1]
 	var from := _plan
 	watch_dir = null
+	if rig is SharpRig:
+		(rig as SharpRig).watch(0.0)
 	hunkered = false
 	target = {}
 	var way := Vector2(end - (path[-2] if path.size() > 1 else end))
@@ -966,6 +968,8 @@ func face(yaw: float) -> void:
 ## null = he's off it).
 func watch(dir) -> void:
 	watch_dir = dir
+	if rig is SharpRig:
+		(rig as SharpRig).watch(deg_to_rad(float(Abilities.CONE_SHARP[0])) if dir != null else 0.0)
 	settle()
 
 
@@ -1254,7 +1258,10 @@ func _eyes() -> void:
 		b.look_at = eyes_on
 		return
 	if watch_dir != null and stance.kind != HIGH:
-		b.aim_at = node.position + Vector3(cos(float(watch_dir)) * 8.0, 1.1, sin(float(watch_dir)) * 8.0)
+		var way := float(watch_dir)
+		if rig is SharpRig:
+			way += (rig as SharpRig).sweep(get_process_delta_time())
+		b.aim_at = node.position + Vector3(cos(way) * 8.0, 1.1, sin(way) * 8.0)
 		return
 	if not _job.is_empty() and _job.do == "run":
 		b.look_at = null

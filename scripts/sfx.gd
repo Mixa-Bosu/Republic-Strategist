@@ -175,6 +175,8 @@ static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0
 	if CLICKS.has(name) and not _one_click(name, p):
 		p.free()
 		return null
+	if name.begins_with("ui_"):
+		p.process_mode = Node.PROCESS_MODE_ALWAYS      # (the menu over a paused fight)
 	root.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play(late)
@@ -467,6 +469,7 @@ static func _start(name: String, volume_db: float, fade: float, loop: bool) -> v
 			if _music == p:
 				_next_track())
 	p.volume_db = -60.0
+	p.process_mode = Node.PROCESS_MODE_ALWAYS          # (it plays on while a fight is paused)
 	root.add_child.call_deferred(p)
 	p.ready.connect(func():
 		p.play()

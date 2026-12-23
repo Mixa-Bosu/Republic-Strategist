@@ -10,7 +10,7 @@ extends RefCounted
 ## he can say depends on what he did, so each row has its lists by name:
 ##   any        always true, whoever fell
 ##   droid      only if it was a machine (the Hutts' and pirates' men aren't)
-##   b2, droideka, tactical, commando     one of those
+##   b2, droideka, tactical, commando, sharp     one of those
 ##   turret     a gun turret
 ##   crit       a critical hit          watch   a shot on overwatch
 ##   blast      a grenade or a charge   melee   from the next tile, by hand
@@ -33,6 +33,7 @@ const ANY := {
 	"droideka": ["Roller's down!", "Roll away from that!", "No shield now!", "Droideka down! Droideka down!", "That's one roller fewer!"],
 	"tactical": ["There goes their brains!", "Plan for that!", "Their officer's down!", "Who's giving the orders now?", "Calculate that!"],
 	"commando": ["Got the commando!", "Not so quick now!", "He was fast. Not fast enough!", "Commando droid's down!", "Thought they were meant to be good!"],
+	"sharp": ["Sniper's down!", "You can lift your heads now!", "Not so sharp, was he?", "Got the one with the long rifle!", "He had us pinned. HAD!"],
 	"turret": ["Turret's down!", "That gun's finished!", "Turret's off! Move up!", "Silenced it!", "Big gun, big bang!"],
 	"crit": ["Right in the head!", "Did you SEE that shot?", "Clean through!", "Best shot of my life!", "Right between the eyes!", "Dead centre!", "Bullseye!"],
 	"watch": ["Walked right into it!", "Knew he'd try that!", "Where did you think you were going?", "Don't run past me!", "I had that covered!", "Been waiting for you!", "Overwatch pays off!"],
@@ -89,6 +90,7 @@ const LINES := {
 		"droideka": ["Hide behind that.", "Shields. Cowards."],
 		"tactical": ["You didn't plan for me."],
 		"commando": ["They sent their best. I sent mine."],
+		"sharp": ["Hiding at the back. Didn't help."],
 		"turret": ["Quiet now."],
 		"crit": ["Exactly where I put it."],
 		"watch": ["I saw you ten steps ago.", "Wrong corner."],
@@ -110,6 +112,7 @@ const LINES := {
 		"b2": ["Hard to miss one that wide."],
 		"droideka": ["Watch it when it unfolds. That's when."],
 		"commando": ["Nearly didn't see that one. Nearly."],
+		"sharp": ["His lens caught the light. Mine doesn't."],
 		"crit": ["Found the gap in the plate.", "I'd been saving that spot."],
 		"watch": ["Right where I said he'd be.", "Same path as the last one. They never learn."],
 		"blast": ["Range was good."],
@@ -172,6 +175,7 @@ const LINES := {
 		"droideka": ["Fact: it can't roll and shoot. Can't do either now."],
 		"tactical": ["He'd worked out the odds. So had I."],
 		"commando": ["Fact: they can jump four metres. Not that one."],
+		"sharp": ["He waited. I waited better."],
 		"crit": ["Oh. That was a good one.", "I'll remember that shot."],
 		"watch": ["I just waited. That's all it is."],
 		"blast": ["Loud. Sorry."],

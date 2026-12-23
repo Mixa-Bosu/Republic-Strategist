@@ -206,10 +206,16 @@ func _build_top() -> void:
 	right.add_theme_constant_override("separation", 8)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(right)
+	var corner := HBoxContainer.new()
+	corner.size_flags_horizontal = Control.SIZE_SHRINK_END
+	corner.add_theme_constant_override("separation", 8)
+	right.add_child(corner)
 	_log_btn = UITheme.icon_button("book", "Log", func(): _show_log(not _log_pane.visible))
-	_log_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_log_btn.tooltip_text = "Battle log"
-	right.add_child(_log_btn)
+	corner.add_child(_log_btn)
+	var stop := UITheme.icon_button("pause", "Pause", func(): battle.pause_requested.emit())
+	stop.tooltip_text = "Pause (Esc)"
+	corner.add_child(stop)
 	_log_pane = _box(right)
 	_log_pane.mouse_filter = Control.MOUSE_FILTER_STOP
 	_log = RichTextLabel.new()
@@ -428,7 +434,6 @@ func _build_turn() -> void:
 	_strike.tooltip_text = "Orbital strike\nDamage: %d (edge %d)\nArea: 3x3, hits allies\nDestroys cover\nUses: 1 per round" % [battle.STRIKE_CENTRE, battle.STRIKE_EDGE]
 	col.add_child(_strike)
 	_leave = UITheme.icon_button("left", "Fall back", func(): battle._on_withdraw())
-	_leave.tooltip_text = "Leave the ship. Squad and captives get out. Ship: lost."
 	col.add_child(_leave)
 	_auto = UITheme.button("Auto-resolve", func():
 		if not battle.busy:
@@ -456,6 +461,10 @@ func begin(place: String) -> void:
 	talk.clear()
 	for c in _feed.get_children():
 		c.queue_free()
+
+
+func place() -> String:
+	return _goal_place.text
 
 
 ## A lesson in the tutorial ("" = none).
@@ -598,7 +607,7 @@ func _key_help(mode: String, mine: bool, u: Dictionary) -> String:
 		return "Click the target area"
 	if u.is_empty():
 		return "Click a clone to select"
-	var out := "Click a tile: move    Tab: next clone"
+	var out := "Click a tile: move    Yellow: ends turn    Tab: next clone"
 	if not battle.deck.is_empty() and not battle.leader.is_empty() and int(battle.leader.hp) > 0:
 		out += "    F: find their leader"
 	return out
@@ -624,6 +633,25 @@ func _man_status(u: Dictionary) -> String:
 ## its steps with a tick box each, then "Label: value" lines. "Remaining
 ## hostiles" is always there: a number with intel, else "Unknown".
 func _fill_goal() -> void:
+	var g := goals()
+	_goal_text.text = String(g.title)
+	_goal_more.clear()
+	write_goals(_goal_more, g, 13)
+	_goal.reset_size()
+	# A warning over everything else.
+	var bad := ""
+	if battle.aiming:
+		bad = "Orbital strike: pick a target. Area: 3x3, hits allies."
+	elif battle.incoming.x >= 0 and battle.player_turn:
+		bad = "Enemy strike: red zone, end of this turn"
+	elif String(g.warn) != "":
+		bad = String(g.warn)
+	_warn.visible = bad != ""
+	_warn_label.text = bad
+
+
+## What the box says: {title, steps: [{text, done, now, of}], stats, warn}.
+func goals() -> Dictionary:
 	var title := "Boarding action" if not battle.deck.is_empty() else ("Repel boarders" if not battle.boarding.is_empty() else "Capture outpost")
 	var steps: Array = []
 	var stats: Array = []
@@ -643,25 +671,16 @@ func _fill_goal() -> void:
 	stats.push_front("Remaining hostiles: %s" % (str(battle.fighters(Game.CIS).size()) if battle.foes_known() else "Unknown"))
 	if battle.air.line() != "":
 		stats.append(battle.air.line())
-	_goal_text.text = title
-	_goal_more.clear()
-	for l in steps:
+	return {"title": title, "steps": steps, "stats": stats, "warn": String(job.get("warn", ""))}
+
+
+static func write_goals(into: RichTextLabel, g: Dictionary, box: int) -> void:
+	for l in g.steps:
 		var tint: Color = UITheme.GREEN if l.done else UITheme.TEXT
 		var count := ": %d/%d" % [int(l.now), int(l.of)] if int(l.get("of", 0)) > 1 and not l.done else ""
-		_goal_more.add_image(UITheme.line_tex("done" if l.done else "todo"), 13, 13, tint, INLINE_ALIGNMENT_CENTER)
-		_goal_more.append_text(" [color=#%s]%s%s[/color]\n" % [tint.to_html(false), l.text, count])
-	_goal_more.append_text("\n".join(stats))
-	_goal.reset_size()
-	# A warning over everything else.
-	var bad := ""
-	if battle.aiming:
-		bad = "Orbital strike: pick a target. Area: 3x3, hits allies."
-	elif battle.incoming.x >= 0 and battle.player_turn:
-		bad = "Enemy strike: red zone, end of this turn"
-	elif String(job.get("warn", "")) != "":
-		bad = String(job.warn)
-	_warn.visible = bad != ""
-	_warn_label.text = bad
+		into.add_image(UITheme.line_tex("done" if l.done else "todo"), box, box, tint, INLINE_ALIGNMENT_CENTER)
+		into.append_text(" [color=#%s]%s%s[/color]\n" % [tint.to_html(false), l.text, count])
+	into.append_text("\n".join(g.stats))
 
 
 func _fill_turn(_act_now: bool) -> void:
@@ -684,7 +703,10 @@ func _fill_turn(_act_now: bool) -> void:
 	_strike.visible = battle.strikes > 0
 	_strike.disabled = not free or battle.strike_used and not battle.aiming
 	_strike.text = "Cancel strike" if battle.aiming else ("Fire support  %d" % battle.strikes if not battle.strike_used else "Next round  %d" % battle.strikes)
-	_leave.visible = not battle.deck.is_empty()
+	var stay: bool = battle.mission != null and battle.mission.after      # (only the prisoner is left to get out)
+	_leave.visible = stay or not battle.deck.is_empty()
+	_leave.text = "Extract" if stay else "Fall back"
+	_leave.tooltip_text = "Extract now. Mission: won. Prisoner: left behind." if stay else "Leave the ship. Squad and captives get out. Ship: lost."
 	_leave.disabled = not free
 	_auto.disabled = battle.busy
 	_end.disabled = not free

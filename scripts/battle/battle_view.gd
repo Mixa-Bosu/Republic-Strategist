@@ -13,6 +13,7 @@ var _noise: FastNoiseLite
 var _flat := Vector2(16, 11)
 var _units := {}              # unit dict (by uid key) -> {"node", "rig", "label", "ring"}
 var _overlay: MeshInstance3D
+var fans: OverwatchFans         # the overwatch cones
 var _cover := {}              # grid cell -> the crate/rock standing on it
 var _scenery: Node3D
 var _fx: Node3D
@@ -96,6 +97,10 @@ func _ready() -> void:
 	m.no_depth_test = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_overlay.material_override = m
+	fans = OverwatchFans.new(self)
+	fans.material_override = m.duplicate()
+	(fans.material_override as Material).render_priority = -1      # (under the grid)
+	add_child(fans)
 	add_child(_overlay)
 	_fx = Node3D.new()
 	add_child(_fx)
@@ -168,6 +173,8 @@ func _clear() -> void:
 	drop = null
 	_lz = {}
 	_overlay.visible = true
+	fans.visible = true
+	fans.clear()
 
 
 ## A tween bound to the view that _clear() can stop.
@@ -383,6 +390,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 			add_child(drop)
 			if drop.begin(self, units, _lz, _run_free):
 				_overlay.visible = false
+				fans.visible = false
 				drop.finished.connect(_on_landed)
 				return
 			drop.queue_free()
@@ -397,6 +405,7 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 func _on_landed() -> void:
 	drop = null
 	_overlay.visible = true
+	fans.visible = true
 	landed.emit()
 	# Off the gunship and into cover.
 	for uid in _units:
@@ -1874,6 +1883,7 @@ func _lay_solid() -> void:
 	for n in _scenery.get_children() + _props + (goals.solids() if goals != null else []):
 		if is_instance_valid(n) and n is Node3D and not n.has_meta("ground"):
 			solid.add(n)
+	solid.lay_floor([_scenery] + ([goals] if goals != null else []))
 
 
 ## How high the cover on a tile stands (metres).
@@ -2650,6 +2660,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	if v.get("fallen", false):
 		return
 	v.fallen = true
+	fans.drop(u.t.uid)
 	if eyes != null:
 		eyes.reveal(u)
 	v.label.visible = false
@@ -2686,13 +2697,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		(v.rig as BladeRig).drop(_fx, push, ground_height((v.node as Node3D).position.x, (v.node as Node3D).position.z))
 	# A droid comes to pieces, and the pieces stay on the field (v0.61).
 	if v.rig is DroidRig and (v.rig as DroidRig).body != null:
-		var things := []
-		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-			var n: Vector2i = u.cell + d
-			if rules != null and rules.cover_at(n) > 0 and float(_floors.get(n, 0.0)) > -1.0:
-				var top := cover_top(n)
-				things.append([cell_pos(n) + Vector3(0, top * 0.5, 0), Vector3(1.15, top, 1.15)])
-		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height, things)
+		var wreck := DroidWreck.from_rig(v.rig, _fx, push, blown, ground_height)
 		if wreck != null:
 			(v.rig as DroidRig).visible = false
 			v.rig.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2956,10 +2961,10 @@ func _float_text(p: Vector3, text: String, col: Color, big := 1.0) -> void:
 # ================================================================ overlay
 
 ## Everything on the ground: battle.gd's _overlay() says what.
-##   moves {tile: steps} + move: blue inside his move, yellow for the dash,
-##     each outlined XCOM-style; path: the route to the hovered tile, with
-##     red marks on tiles inside an enemy cone (trip); shields {dir: 20/40}
-##     on the hovered tile; cones [{cell, dir, half, range, ours, preview,
+##   moves {tile: steps} + move: blue up to that many steps, yellow where
+##     going there ends his turn, each outlined XCOM-style; path: the route to
+##     the hovered tile, with red marks on tiles inside an enemy cone (trip);
+##     shields {dir: 20/40} on the hovered tile; cones [{cell, dir, half, range, ours, preview,
 ##     tiles}]; aim [from, to]; zone (+ zone_col, ring [cell, reach]);
 ##     danger (their bombardment); marks (who a utility can be used on);
 ##     picks (the target lined up); hover.
@@ -2968,24 +2973,22 @@ func draw_overlay(o: Dictionary) -> void:
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := 0
-	# Overwatch cones under everything else.
-	for cone in o.get("cones", []):
-		n += _draw_cone(im, cone)
+	fans.set_all(o.get("cones", []))
 	var moves: Dictionary = o.get("moves", {})
 	var mv := int(o.get("move", 0))
 	var blue := Color(0.35, 0.75, 1.0)
 	var yellow := Color(1.0, 0.78, 0.2)
 	for c in moves:
-		var dash: bool = int(moves[c]) > mv
-		_quad(im, c, 0.47, Color(yellow if dash else blue, 0.13))
+		var last: bool = int(moves[c]) > mv
+		_quad(im, c, 0.47, Color(yellow if last else blue, 0.13))
 		n += 1
 		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var nb: Vector2i = c + d
 			var nb_in := moves.has(nb)
-			var nb_dash: bool = nb_in and int(moves[nb]) > mv
-			if dash and not nb_in:
+			var nb_last: bool = nb_in and int(moves[nb]) > mv
+			if last and not nb_in:
 				_edge(im, c, d, Color(yellow, 0.95))
-			elif not dash and (not nb_in or nb_dash):
+			elif not last and (not nb_in or nb_last):
 				_edge(im, c, d, Color(blue, 0.95))
 	for c in o.get("danger", []):
 		_quad(im, c, 0.48, Color(0.85, 0.0, 0.08, 0.6))
@@ -3157,37 +3160,6 @@ func _line_facing(im: ImmediateMesh, a: Vector3, b: Vector3, w: float, fwd: Vect
 	side = side.normalized() * w * 0.5
 	_tri(im, a - side, a + side, b + side, col)
 	_tri(im, a - side, b + side, b - side, col)
-
-
-## An overwatch cone: a fan on the ground, its tiles tinted, its edges drawn.
-func _draw_cone(im: ImmediateMesh, cone: Dictionary) -> int:
-	var ours: bool = cone.get("ours", true)
-	var preview: bool = cone.get("preview", false)
-	var col := Color(0.3, 0.85, 1.0) if ours else Color(1.0, 0.25, 0.18)
-	var quiet: bool = cone.get("quiet", false)
-	if not quiet:
-		for c in cone.get("tiles", []):
-			_quad(im, c, 0.46, Color(col, 0.18 if preview else 0.12))
-	var at := cell_pos(cone.cell)
-	var dir := float(cone.dir)
-	var half := float(cone.half)
-	var reach := float(cone.range) * CELL
-	var seg := 18
-	var fill := Color(col, 0.16 if preview else (0.02 if quiet else 0.1))
-	var line := Color(col, 0.95 if preview else (0.22 if quiet else 0.7))
-	var pts := []
-	for i in seg + 1:
-		var a := dir - half + 2.0 * half * i / seg
-		var p := at + Vector3(cos(a) * reach, 0, sin(a) * reach)
-		p.y = ground_height(p.x, p.z) + 0.12
-		pts.append(p)
-	var o := at + Vector3(0, 0.12, 0)
-	for i in seg:
-		_tri(im, o, pts[i], pts[i + 1], fill)
-		_strip(im, pts[i], pts[i + 1], 0.08, line)
-	_strip(im, o, pts[0], 0.08, line)
-	_strip(im, o, pts[-1], 0.08, line)
-	return 1
 
 
 # ================================================================ camera
@@ -3392,6 +3364,10 @@ func face_cell(u: Dictionary, c: Vector2i) -> void:
 
 ## On overwatch he crouches over his rifle, facing his cone.
 func set_overwatch(u: Dictionary, on: bool, dir := 0.0, delay := 0.0) -> void:
+	if on:
+		fans.after(u.t.uid, delay)
+	else:
+		fans.until(u.t.uid, delay)
 	after(delay, func():
 		var v: Dictionary = _units.get(u.t.uid, {})
 		if v.is_empty() or u.hp <= 0:

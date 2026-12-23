@@ -2620,7 +2620,7 @@ func auto_resolve(planet_id: String) -> String:
 				var tough := 2 if t.get("hutt", false) else 0
 				if t.get("boss", false):
 					tough = 10
-				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp})
+				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp + DroidKinds.lead(t)})
 	# Ground guns first, then whoever holds the sky (part 5): each fire
 	# support call is worth three hits, on either side.
 	var sky := orbit_state(planet_id)

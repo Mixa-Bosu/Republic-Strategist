@@ -175,10 +175,11 @@ func _ready() -> void:
 	room.help_requested.connect(func():
 		if help_library == null:
 			help_library = HelpLibrary.new()
+			help_library.process_mode = Node.PROCESS_MODE_ALWAYS      # (it opens over a paused fight too)
 			help_library.hide()
 			_ui.add_child(help_library)
 			Sfx.screen(help_library)
-		help_library.open())
+		help_library.open("Ground battles" if battle.visible else ""))
 
 	logistics = preload("res://scripts/logistics_view.gd").new()
 	logistics.hide()
@@ -337,6 +338,9 @@ func _ready() -> void:
 	system_menu.load_requested.connect(load_slot)
 	system_menu.exit_requested.connect(exit_to_title)
 	room.menu_requested.connect(func(): system_menu.open())
+	battle.pause_requested.connect(func():
+		if not system_menu.visible and not (_alert != null and _alert.visible):
+			system_menu.open("main", true, battle))
 	system_menu.help_requested.connect(func(): room.help_requested.emit())
 	system_menu.sync_requested.connect(func(): room.import_requested.emit())
 	system_menu.dev_requested.connect(func(): room.dev_requested.emit())
@@ -633,6 +637,7 @@ func _close_all() -> void:
 			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
+	battle.drop()
 	Operation.live = {}
 	if muster != null and muster.visible:
 		muster.close()

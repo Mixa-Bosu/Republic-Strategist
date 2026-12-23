@@ -233,7 +233,7 @@ static func about(u: Dictionary, droid: Dictionary, how: String, n := 1) -> Arra
 	var kind := "" if how == "turret" else DroidRig.kind_for(droid.t)
 	if kind == "blade":
 		kind = "commando"
-	if kind in ["b2", "droideka", "tactical", "commando"]:
+	if kind in ["b2", "droideka", "tactical", "commando", "sharp"]:
 		out.append(kind)
 	if int(u.hp) * 3 <= int(u.max_hp):
 		out.append("hurt")

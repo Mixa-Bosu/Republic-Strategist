@@ -24,7 +24,7 @@ const MEN := 10.0
 const SCOUTS := 13.0
 const SCOUT_CLASSES := ["recon", "spotter", "arf", "barc", "sniper"]
 const DROID := 10.0
-const TACTICAL := 13.0
+const TACTICAL := 13.0        # (and a sharpshooter, through its scope)
 const VIP := 7.0
 const HIGH := 2.0             # from the top of a hill or a platform
 const HIGH_FROM := 0.55
@@ -146,7 +146,7 @@ func reach_at(u: Dictionary, c: Vector2i) -> float:
 func day_at(u: Dictionary, c: Vector2i, hills := true) -> float:
 	var r := MEN
 	if u.side == CIS:
-		r = TACTICAL if u.get("kind", "") == "tactical" else DROID
+		r = TACTICAL if u.get("kind", "") in ["tactical", "sharp"] else DROID
 	elif u.get("vip", false):
 		r = VIP
 	elif Classes.of(u.t) in SCOUT_CLASSES and not u.t.get("droid", false):
@@ -222,16 +222,25 @@ func gives_itself_away(u: Dictionary) -> bool:
 	return int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(u.cell)
 
 
+## The red light on a sharpshooter's scope: whoever it could shoot at sees it,
+## from however far (nobody is shot by a droid he had no way of seeing).
+func _light(u: Dictionary, c: Vector2i) -> bool:
+	if u.get("kind", "") != "sharp":
+		return false
+	snap()
+	return b.units.any(func(m): return m.side == REP and m.hp > 0 and not m.get("thing", false) and near_enough(u, c, m.cell) and sees(m.cell, c))
+
+
 ## Do your men have it in sight?
 func in_sight(u: Dictionary) -> bool:
-	return gives_itself_away(u) or _any_sees(u.cell)
+	return gives_itself_away(u) or _any_sees(u.cell) or _light(u, u.cell)
 
 
 ## Would a droid show on this tile?
 func tile_seen(u: Dictionary, c: Vector2i) -> bool:
 	if int(u.get("marked", 0)) > 0 or int(u.get("shown", -1)) >= int(b.round_no) or b.perks.lit(c):
 		return true
-	return _any_sees(c)
+	return _any_sees(c) or _light(u, c)
 
 
 ## It has been hit, or has done something nobody could miss: it shows until
@@ -254,7 +263,8 @@ func first_contact(u: Dictionary, path: Array) -> Dictionary:
 		return {}
 	snap()
 	for i in path.size():
-		var who := dark.filter(func(f): return near_enough(u, path[i], f.cell) and sees(path[i], f.cell))
+		var who := dark.filter(func(f): return (near_enough(u, path[i], f.cell) or f.get("kind", "") == "sharp" and near_enough(f, f.cell, path[i])) \
+			and sees(path[i], f.cell))
 		if not who.is_empty():
 			return {"i": i, "who": who}
 	return {}
@@ -378,7 +388,7 @@ func new_round() -> String:
 	note()
 	var left: Array = b.fighters(CIS)
 	var seen := left.any(func(f): return in_sight(f))
-	quiet = 0 if seen else quiet + 1
+	quiet = 0 if seen or left.is_empty() else quiet + 1
 	if b.mission.more_coming() or left.is_empty():
 		return ""
 	if left.size() <= LAST and not closing and int(b.round_no) > 2:
@@ -404,7 +414,7 @@ func new_round() -> String:
 		give_away(near)
 		if closing or left.any(func(f): return f.get("awake", true)):
 			tell_all()
-		return "Gunship: last hostile located"
+		return "Gunship: %shostile located" % ("last " if left.size() == 1 else "")
 	return ""
 
 

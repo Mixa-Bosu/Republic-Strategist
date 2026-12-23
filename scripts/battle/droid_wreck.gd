@@ -21,12 +21,16 @@ const PIECES := {
 	"l_leg": ["L_Thigh", "body", 4.0], "l_shin": ["L_Calf", "l_leg", 3.0],
 	"t_leg": ["T_Thigh", "body", 3.0], "t_shin": ["T_Calf", "t_leg", 2.0],      # (a droideka's third)
 }
-const LAYER := 1 << 10            # nothing else in the game collides
 const SETTLE := 5.0               # after this it is just lying there
+const FLOORS_FROM := 12           # the first collision layer the pieces' floors use, one each
 
 static var _cuts := {}            # droid kind -> {piece: {mesh, box}}
+static var _falling: Array = []   # the ones still coming down
 
 var _bodies := {}
+var _mids := {}                   # piece -> its middle, seen from its bone
+var _floors := {}                 # piece -> what it lies on
+var _ground: Callable             # (x, z) -> how high the field lies there
 var _t := 0.0
 var _still := false
 
@@ -119,14 +123,15 @@ static func cut(rig: DroidRig) -> Dictionary:
 ## Take a droid apart where it stands. push: the way it is thrown (world
 ## space, metres a second); blown: an explosion did it (it goes to bits).
 ## Returns null if this droid can't be cut (then the old fall is used).
-static func from_rig(rig: DroidRig, into: Node3D, push: Vector3, blown: bool, ground: Callable, things: Array) -> DroidWreck:
+## ground: how high the field lies at (x, z), where nothing is drawn.
+static func from_rig(rig: DroidRig, into: Node3D, push: Vector3, blown: bool, ground: Callable) -> DroidWreck:
 	var parts := cut(rig)
 	if parts.is_empty():
 		return null
 	var w := DroidWreck.new()
 	into.add_child(w)
+	w._ground = ground
 	w._break(rig, parts, push, blown)
-	w._ground(rig.global_position, ground, things)
 	return w
 
 
@@ -142,7 +147,6 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		var k := g.basis.get_scale().x
 		var b := RigidBody3D.new()
 		b.collision_layer = 0
-		b.collision_mask = LAYER
 		b.mass = float(PIECES[p][2]) * (2.0 if heavy else 1.0)
 		b.linear_damp = 0.15
 		b.angular_damp = 1.2
@@ -169,6 +173,9 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		cs.position = box.get_center() * k
 		b.add_child(cs)
 		_bodies[p] = b
+		_mids[p] = cs.position
+		_floor_for(p, b)
+	_falling.append(self)
 	# Which joints hold.
 	var gives := {"head": 0.55, "r_arm": 0.3, "l_arm": 0.4, "r_fore": 0.25, "l_fore": 0.25, "r_leg": 0.15, "l_leg": 0.15, "r_shin": 0.2, "l_shin": 0.2, "t_shin": 0.2,
 		"t_leg": 9.0}
@@ -206,29 +213,45 @@ func _break(rig: DroidRig, parts: Dictionary, push: Vector3, blown: bool) -> voi
 		(_bodies["body"] as RigidBody3D).angular_velocity += side * push.length() * 0.9
 
 
-## The ground under it (a flat piece, laid the way the ground lies here) and
-## whatever stands about: `things` = [[middle, size], ...] in world space.
-func _ground(at: Vector3, height: Callable, things: Array) -> void:
+## Every piece lies on a floor of its own: endless and solid all the way down,
+## moved along under it, at the height and the slope of whatever is drawn
+## there. (One floor for a whole droid lay wrong a few metres off, and the
+## pieces of the next droid landed on it, up in the air.)
+func _floor_for(p: String, b: RigidBody3D) -> void:
+	var bit := 1 << (FLOORS_FROM + PIECES.keys().find(p))
 	var body := StaticBody3D.new()
-	body.collision_layer = LAYER
+	body.collision_layer = bit
 	body.collision_mask = 0
-	add_child(body)
-	var h: float = height.call(at.x, at.z)
-	var r := 1.6
-	var slope := Vector3(float(height.call(at.x - r, at.z)) - float(height.call(at.x + r, at.z)), r * 2.0,
-		float(height.call(at.x, at.z - r)) - float(height.call(at.x, at.z + r))).normalized()
 	var cs := CollisionShape3D.new()
-	var plane := WorldBoundaryShape3D.new()
-	plane.plane = Plane(slope, slope.dot(Vector3(at.x, h, at.z)))
-	cs.shape = plane
+	cs.shape = WorldBoundaryShape3D.new()
 	body.add_child(cs)
-	for t in things:
-		var c := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = t[1]
-		c.shape = box
-		body.add_child(c)
-		c.global_position = t[0]
+	add_child(body)
+	b.collision_mask = Solid.LAYER | bit
+	for w in _falling:
+		if w._bodies.has(p):
+			w._bodies[p].add_collision_exception_with(body)
+			b.add_collision_exception_with(w._floors[p])
+	_floors[p] = body
+
+
+func _physics_process(_delta: float) -> void:
+	for p in _bodies:
+		_lay(p)
+
+
+## Its floor goes to where the piece is now.
+func _lay(p: String) -> void:
+	var b: RigidBody3D = _bodies[p]
+	var at := b.global_transform * (_mids[p] as Vector3)
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.3, 0), at + Vector3(0, -4, 0), Solid.LAYER | Solid.FLOOR)
+	q.hit_back_faces = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var under := Vector3(at.x, float(_ground.call(at.x, at.z)), at.z)
+	var up := Vector3.UP
+	if not hit.is_empty() and hit.position.y > under.y - 0.3:
+		under = hit.position
+		up = hit.normal
+	(_floors[p] as Node3D).global_transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), under)
 
 
 func _process(delta: float) -> void:
@@ -250,7 +273,12 @@ func settle() -> void:
 		return
 	_still = true
 	set_process(false)
+	set_physics_process(false)
 	Engine.physics_ticks_per_second = 60
+	_falling.erase(self)
+	for p in _floors:
+		_floors[p].queue_free()
+	_floors.clear()
 	for p in _bodies:
 		var b: RigidBody3D = _bodies[p]
 		b.freeze = true
@@ -266,5 +294,6 @@ func head() -> Node3D:
 
 
 func _exit_tree() -> void:
+	_falling.erase(self)
 	if not _still:
 		Engine.physics_ticks_per_second = 60
