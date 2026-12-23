@@ -3,6 +3,20 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.138 (Dec 23): Detachments of 4, then 6, then 8
+Casper, after playing it on hard: "Only let detachments of up to 4 form to begin with, base difficulty around this, and make it so you can research or unlock some way to upgrade so you can bring another soldier with you, and eventually upgrade to the max of 8, maybe do the upgrades in two so the first upgrade allows you to then bring 6 and then the second upgrade to 8 per detachment."
+
+- **A detachment holds 4 soldiers.** Two of Pte. Vale's projects raise that, on a new Research tab, Ground: Detachments of 6 (level 2, 5 hours, 400 credits, 40 supplies), then Detachments of 8 (level 3, 10 hours, 800 credits, 80 supplies).
+- **Squad management:** a full detachment says "Squad full: 4/4". Click one of its soldiers, then somebody on the right, and the two swap places. Under the list: "Limit: 4 soldiers" and "Next: 6, research (Vale)". The list scrolls when there are many.
+- **Fights are made for the number you can bring.** Fewer droids on the field, fewer reinforcements, one alarm wave instead of three at the cannons, a weaker shield projector and weaker tanks for smaller detachments. A world still holds as many droids as before: with the ones you fought gone, it's yours.
+- **Won by the computer playing both sides, with brand new clones:** normal missions 93% with 4 soldiers, 98% with 6, 97% with 8 (the hardest is the cannons, 89% with 4). The big missions, three detachments of 4: base raid 90%, prison break 77%, siege gun 82%, city 85%. One detachment of 4 veterans flown from job to job: 92, 82, 90 and 65%.
+- **The first mission** is Soi, Chime, Cider and Bell against three B1s and their commander. Vale and Marker stay with the ship, and Marker steps in when Chime goes back to his desk. Halves and Dumpling start a detachment of their own, Lt. Looker's team is four, and Crowe goes where there's room. Clones from Kamino come in fours, and a freed prisoner waits in the reserves when the detachment is full.
+- **Older saves:** a bigger detachment stays together. The commander and the most senior soldiers go down, the others wait aboard, untouched ("Waiting Aboard: 4", a ship on their name plate). You can take men out of it, not put more in.
+- **A boarding party** has the same limit. For 4 there are fewer droids aboard and one super battle droid at the bridge instead of two: a frigate is taken about 9 times out of 10. The first boarding is as it was. **Defending your own ship** has none: up to 8 of the crew fight.
+- The landing screen's hostiles are the ones in this fight, and so are the bombardments ("Orbit: enemy. Bombardments: 1.") and the auto-resolve report. The reserves can't go on patrol: make a detachment of them first.
+- **LEGO Tracker campaigns** keep detachments of 8 and boarding parties of up to 12.
+- For other code: `TeamSize` (`scripts/team_size.gd`): `limit()` is the number, `landing(men)` who goes, in order, `room(squad)` the places left, `droids(n)` and `few(n)` a number made for eight clones brought down to size. `Game.join_up(army, men)` puts men into detachments with room, else the reserves. `Game.landing_team(field)`, `Game.swap_men()`, `Game.prize_room(deck)`. `Battle.heads` is what a fight is made for, `Operation.SHARE` the same for the big missions.
+
 ## v0.137 (Dec 23): High Command on a screen of its own, and the bottom line types itself out
 Casper: "The call from high command UI and to pick which I go for is not like the UI or menus we currently have, lets fix it", and "The text at the bottom like "war clock paused" and stuff, i want to have a typewriting effect too".
 

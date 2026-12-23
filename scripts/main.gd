@@ -828,17 +828,14 @@ func _op_here(pid: String) -> bool:
 
 func _next_battle_text(pid: String) -> void:
 	var field := Game.field_squad(pid)
-	var rep := 0
-	if not field.is_empty():
-		for t in field.squad.troopers:
-			if not t.get("wounded", false):
-				rep += 1
+	var rep: int = Game.landing_team(field).size()
 	var foes := 0
 	var hutts := false
 	DroidKinds.call_up(pid)
 	for a in Game.enemies_at(pid):
 		foes += Game.army_size(a)
 		hutts = hutts or a.faction == Game.HUTT
+	foes = TeamSize.droids(foes)      # (as many as one detachment is up against)
 	var boss := ""
 	for a in Game.enemies_at(pid):
 		for sq in a.squads:
@@ -875,7 +872,7 @@ func _next_battle_text(pid: String) -> void:
 		_prompt_text.text += "\n★ Enemy commander: %s" % boss
 	# What else is down there, and what to know about a kind you haven't met.
 	var them := _droids_at(pid)
-	var sighted := DroidKinds.sighted(them, Game.knows_ground(pid))
+	var sighted := DroidKinds.sighted(them, Game.knows_ground(pid) and foes == them.size())      # (how many of each only when all of them are in the fight)
 	if sighted != "":
 		_prompt_text.text += "\nSighted: %s" % sighted
 	if DroidRadio.at(pid):
@@ -910,7 +907,7 @@ func _fill_landing(pid: String) -> void:
 					fit += 1
 			if fit == 0:
 				continue
-			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq), a.name])
+			_landing_pick.add_item("Send %s (%s) from %s" % [sq.name, TeamStats.soldiers(sq, TeamSize.limit()), a.name])
 			_landing_pick.set_item_metadata(_landing_pick.item_count - 1, {"army": a.id, "squad": sq.name})
 			if not field.is_empty() and field.squad == sq:
 				_landing_pick.select(_landing_pick.item_count - 1)
@@ -1145,6 +1142,7 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 					if not keep.has(t.uid):
 						t.wounded = true
 		Game.finish_boarding(e, winner == Game.REPUBLIC)
+		battle.boarding = {}
 		room.visible = true
 		room.make_camera_current()
 		RankRules.home(battle.report)
@@ -1193,15 +1191,15 @@ func _auto_fight(pid: String) -> void:
 	var foes := func() -> int: return Game.enemies_at(pid).reduce(func(n, a): return n + Game.army_size(a), 0)
 	var men := []
 	var field := Game.field_squad(pid)
-	if not field.is_empty():
-		for t in field.squad.troopers:
-			if not t.get("wounded", false):
-				men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": String(t.rank)})
-	var before: int = foes.call()
+	for t in Game.landing_team(field):
+		men.append({"t": t, "army": int(field.army.id), "kills": 0, "rank": String(t.rank)})
+	# (The droids the fight was about, as on the landing screen.)
+	var all: int = foes.call()
+	var before := TeamSize.droids(all)
 	var droids: bool = Game.enemies_at(pid).all(func(a): return a.faction != Game.HUTT)
 	var won: bool = Game.auto_resolve(pid) == Game.REPUBLIC
 	Mission.done_at(pid)
-	var left: int = 0 if won else foes.call()
+	var left: int = 0 if won else maxi(0, foes.call() - (all - before))
 	var r := {"won": won, "place": Game.planets[pid].name, "foes": before - left, "foes_left": left, "droids": droids, "men": men}
 	RankRules.home(r)
 	_show_report(BattleReport.ground(r), _next_battle)

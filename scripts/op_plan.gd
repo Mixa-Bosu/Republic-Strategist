@@ -253,7 +253,7 @@ func _seat(id: String) -> Control:
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.add_child(_cut(UITheme.title(String(e.sq.name), 19)))
 	col.add_child(_cut(UITheme.label("Commander: %s" % _ranked(e.boss), 15, UITheme.MUTED)))
-	col.add_child(_cut(UITheme.label("Squad Size: %s" % TeamStats.soldiers(e.sq), 15, UITheme.MUTED)))
+	col.add_child(_cut(UITheme.label("Squad Size: %s" % TeamStats.soldiers(e.sq, TeamSize.limit()), 15, UITheme.MUTED)))
 	row.add_child(col)
 	if not _crew[id].own:
 		p.modulate.a = 0.72      # (nobody gave them this one: they're flown on to it)
@@ -286,7 +286,7 @@ func _team(e: Dictionary) -> Button:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.add_child(_cut(UITheme.title(String(e.sq.name), 17)))
-	var about := TeamStats.soldiers(e.sq)
+	var about := TeamStats.soldiers(e.sq, TeamSize.limit())
 	if e.men.any(func(t): return Abilities.can_slice(t)):
 		about += ", Signaller"
 	col.add_child(_cut(UITheme.label(about, 14, UITheme.MUTED)))

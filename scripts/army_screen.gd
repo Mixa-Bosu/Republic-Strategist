@@ -9,6 +9,10 @@ extends Control
 ## set_leader, disband); whoever goes down in the gunship is picked there
 ## (Muster).
 ##
+## A full detachment (TeamSize: four at first, more with research) takes nobody
+## else: then the right list is for swapping. Pick a man on the projector, then
+## the one who takes his place.
+##
 ## A second page shows every rank and who holds it (RanksPage), with the
 ## officers up for an open post behind it (OfficerPick). The clones of a LEGO
 ## tracker have no such limits: there the second page is the list of
@@ -33,6 +37,10 @@ var _stage: TeamStage
 var _left: GlassPane
 var _right: GlassPane
 var _list: VBoxContainer
+var _teams: VBoxContainer             ## her detachments, in a scroll box: small ones add up
+var _teams_scroll: ScrollContainer
+var _free_head: Label
+var _full: VBoxContainer              ## "Full: 4/4", over the list on the right
 var _free: VBoxContainer
 var _free_scroll: ScrollContainer
 var _bar: HBoxContainer
@@ -71,6 +79,9 @@ func _ready() -> void:
 		_said = ""
 		if not t.is_empty():
 			Sfx.play("ui_click")
+		if _is_full():
+			_fill_free(_here())      # (now they can take his place)
+			_fit()
 		_fill_bar())
 
 	# ---- over the men: the detachment's name (type over it) and what it is
@@ -154,7 +165,12 @@ func _ready() -> void:
 	var rcol := VBoxContainer.new()
 	rcol.add_theme_constant_override("separation", 6)
 	_right.add_child(rcol)
-	rcol.add_child(UITheme.title("Add soldiers", 22))
+	_free_head = UITheme.title("Add soldiers", 22)
+	rcol.add_child(_free_head)
+	_full = VBoxContainer.new()
+	_full.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full.add_theme_constant_override("separation", -3)
+	rcol.add_child(_full)
 	_free_scroll = ScrollContainer.new()
 	_free_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rcol.add_child(_free_scroll)
@@ -278,6 +294,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_turn(_up())
 			elif not _man.is_empty():
 				_man = {}
+				if _is_full():
+					_fill_free(_here())
+					_fit()
 				_fill_bar()
 			else:
 				close()
@@ -406,13 +425,14 @@ func refresh() -> void:
 	_fill_list(a)
 	_fill_free(a)
 	var men: Array = _sq.get("troopers", []).duplicate()
-	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	men.sort_custom(TeamSize.before)
 	var boss := Game.leader_of(_sq)
 	if not boss.is_empty():
 		men.erase(boss)
 		men.push_front(boss)
 	var spare: bool = _sq.get("spare", false)
-	_stage.show_men(men, not spare)
+	var go := TeamSize.landing(men.filter(func(t): return not t.get("wounded", false)))
+	_stage.show_men(men, not spare, [] if spare or TeamStats.waiting(_sq) == 0 else men.filter(func(t): return not t.get("wounded", false) and not go.any(func(o): return is_same(o, t))))
 	_empty.visible = men.is_empty()
 	_empty.text = "No one aboard" if _sq.is_empty() else "Empty\nAdd soldiers from the list on the right"
 	_head.visible = not _sq.is_empty()
@@ -463,9 +483,18 @@ func _fill_list(a: Dictionary) -> void:
 			b.tooltip_text = "Your other ships"
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			head.add_child(b)
+	var was := _teams_scroll.scroll_vertical if is_instance_valid(_teams_scroll) else 0
+	_teams_scroll = ScrollContainer.new()
+	_teams_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.add_child(_teams_scroll)
+	_teams = VBoxContainer.new()
+	_teams.add_theme_constant_override("separation", 7)
+	_teams.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_teams_scroll.add_child(_teams)
 	for sq in a.squads:
 		if not sq.get("spare", false) or not sq.troopers.is_empty():
-			_list.add_child(_team_row(sq))
+			_teams.add_child(_team_row(sq))
+	_teams_scroll.set_deferred("scroll_vertical", was)
 	var add := UITheme.icon_button("plus", "New detachment", func():
 		_said = ""
 		_show_team(Game.new_team(a)))
@@ -473,6 +502,12 @@ func _fill_list(a: Dictionary) -> void:
 	add.custom_minimum_size.y = 42
 	add.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_list.add_child(add)
+	var how := VBoxContainer.new()
+	how.name = "Limits"
+	how.add_theme_constant_override("separation", -3)
+	for l in TeamStats.limits():
+		how.add_child(UITheme.label(l, 14, UITheme.MUTED))
+	_list.add_child(how)
 
 
 func _show_team(sq: Dictionary) -> void:
@@ -523,9 +558,8 @@ func _team_row(sq: Dictionary) -> Button:
 		e.clip_text = true
 		e.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(e)
-	var hurt: int = sq.troopers.filter(func(t): return t.get("wounded", false)).size()
 	if not boss.is_empty():
-		row.add_child(UITheme.label(TeamStats.strength(sq), 17, UITheme.ACCENT if hurt > 0 else UITheme.TEXT))
+		row.add_child(UITheme.label(TeamStats.strength(sq), 17, UITheme.ACCENT if TeamStats.short(sq) else UITheme.TEXT))
 	return b
 
 
@@ -536,6 +570,15 @@ func _fill_free(a: Dictionary) -> void:
 	for c in _free.get_children():
 		_free.remove_child(c)
 		c.queue_free()
+	for c in _full.get_children():
+		_full.remove_child(c)
+		c.queue_free()
+	var full := _is_full()
+	_free_head.text = "Add soldiers" if not full else ("Swap soldiers" if _man.is_empty() else "Swap for %s" % _man.name)
+	_full.visible = full
+	if full:
+		_full.add_child(UITheme.label("Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()], 15, UITheme.MUTED))
+		_full.add_child(UITheme.label("Swap: click one of yours" if _man.is_empty() else "Click: replacement", 15, UITheme.MUTED if _man.is_empty() else UITheme.AMBER_TEXT))
 	if a.is_empty():
 		return
 	_gap(6)
@@ -550,7 +593,7 @@ func _fill_free(a: Dictionary) -> void:
 			h.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_free.add_child(h)
 			var men: Array = sq.troopers.duplicate()
-			men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+			men.sort_custom(TeamSize.before)
 			for t in men:
 				_free.add_child(_man_row(t, a))
 				n += 1
@@ -581,7 +624,9 @@ func _man_row(t: Dictionary, a: Dictionary) -> Button:
 	b.custom_minimum_size.y = 46
 	b.disabled = _sq.is_empty()
 	b.set_meta("uid", int(t.get("uid", 0)))
-	b.tooltip_text = "Add %s to %s" % [t.name, _sq.get("name", "")]
+	var full := _is_full()
+	var swap := full and not _man.is_empty()
+	b.tooltip_text = "Swap: %s for %s" % [_man.name, t.name] if swap else ("Squad full: %d/%d" % [_sq.troopers.size(), TeamSize.limit()] if full else "Add %s to %s" % [t.name, _sq.get("name", "")])
 	b.pressed.connect(func(): _add(t, a))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -606,12 +651,22 @@ func _man_row(t: Dictionary, a: Dictionary) -> Button:
 		col.add_child(e)
 	if Ranks.icon(String(t.get("rank", "private"))) != null:
 		row.add_child(Ranks.badge(String(t.rank), 22))
-	row.add_child(UITheme.line_icon("plus", 18, UITheme.BLUE))
+	row.add_child(UITheme.line_icon("swap" if swap else ("lock" if full else "plus"), 18, UITheme.GOLD if swap else (UITheme.MUTED if full else UITheme.BLUE)))
 	return b
 
 
+## No room for anybody else in the one on the projector.
+func _is_full() -> bool:
+	return not _sq.is_empty() and TeamSize.room(_sq) <= 0
+
+
 func _add(t: Dictionary, a: Dictionary) -> void:
-	_said = Game.move_man(t, a, _sq)
+	if _is_full() and not _man.is_empty():
+		_said = Game.swap_men(_man, t, a, _sq)
+		if _said == "":
+			_man = {}
+	else:
+		_said = Game.move_man(t, a, _sq)
 	Sfx.play("ui_confirm" if _said == "" else "ui_refused")
 	refresh()
 
@@ -632,7 +687,7 @@ func _fill_bar() -> void:
 	if _man.is_empty():
 		if not _sq.is_empty() and not spare:
 			if not _sq.troopers.is_empty():
-				_bar.add_child(UITheme.label("Click a soldier: command or reserves", 16, UITheme.MUTED))
+				_bar.add_child(UITheme.label("Click a soldier: command, reserves%s" % (", swap" if _is_full() else ""), 16, UITheme.MUTED))
 			_btn("Disband", "x", "Disband" if not _sq.troopers.is_empty() else "Cancel", func():
 				Game.disband(_here(), _sq)
 				_sq = {}
@@ -689,7 +744,9 @@ func _rename() -> void:
 ## The panes are as tall as what's in them, up to the footer.
 func _fit() -> void:
 	var most := size.y - _right.offset_top - 150.0
-	_free_scroll.custom_minimum_size.y = clampf(_free.get_combined_minimum_size().y, 40.0, most)
+	_free_scroll.custom_minimum_size.y = clampf(_free.get_combined_minimum_size().y, 40.0, most - (_full.get_combined_minimum_size().y if _full.visible else 0.0))
+	if is_instance_valid(_teams_scroll):
+		_teams_scroll.custom_minimum_size.y = clampf(_teams.get_combined_minimum_size().y, 0.0, most - 118.0)
 	_left.size.y = 0
 	_right.size.y = 0
 

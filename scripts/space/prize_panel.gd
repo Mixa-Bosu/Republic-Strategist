@@ -464,7 +464,7 @@ func _fill_team(parties: Array) -> void:
 		return
 	var p: Dictionary = parties[_party]
 	_team.add_child(UITheme.icon_button("left", "", func(): _swap(-1), 18))
-	var l := UITheme.label("%s: %s" % [String(p.squad.name), TeamStats.soldiers(p.squad)], 16)
+	var l := UITheme.label("%s: %s" % [String(p.squad.name), TeamStats.soldiers(p.squad, Game.prize_room(String(Game.derelict_by_id(_id).get("deck", "frigate"))))], 16)
 	l.custom_minimum_size.x = 170
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.tooltip_text = "Ship: %s" % String(p.army.name)

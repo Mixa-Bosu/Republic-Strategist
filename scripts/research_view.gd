@@ -25,7 +25,7 @@ const TIPS := [
 ]
 ## A picture for the projects that give a fleet-wide bonus instead of a module.
 const PERK_ICON := {"fly_v19": "fighter", "fly_vwing": "fighter", "fly_arc170": "fighter", "deck_crews": "launch", "sar": "pods", "aces": "rally", "power_routing": "ion", "reactor_1": "core", "reactor_2": "core",
-	"fab_1": "repairs", "fab_2": "repairs", "salvage": "tractor"}
+	"fab_1": "repairs", "fab_2": "repairs", "salvage": "tractor", "team_6": "troop_bay", "team_8": "troop_bay"}
 const NODE := Vector2(262, 56)
 const COL_GAP := 30.0
 const ROW_GAP := 8.0
@@ -441,6 +441,8 @@ func _branch_tabs() -> void:
 	tabs.add_theme_constant_override("separation", 18)
 	_body.add_child(tabs)
 	for bid in Research.BRANCH_ORDER:
+		if bid == "ground" and Game.json_led:
+			continue      # (their detachments are as big as they get: TeamSize)
 		var ids: Array = Research.branch_nodes(bid)
 		var done: int = ids.filter(func(x): return lab.is_done(x)).size()
 		var tb := UITheme.button("%s  %d/%d" % [Research.BRANCHES[bid].name, done, ids.size()], func():

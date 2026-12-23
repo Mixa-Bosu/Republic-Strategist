@@ -482,7 +482,7 @@ const LINES := {
 	"prize_failed": {
 		"rook": [
 			"The boarding of the {ship} over {planet} went wrong, sir. {squad} are back on the shuttle. She's still theirs.",
-			"We didn't take the {ship}. {squad} got chewed up in her corridors. We can go again while she drifts, with more men.",
+			"We didn't take the {ship}. {squad} got chewed up in her corridors. She's still drifting. We can go again.",
 		],
 		"hunker": ["No joy on the {ship} over {planet}, sir. {squad} are off her. She's still drifting if you want another go."],
 		"minks": ["Sir, the boarding of the {ship} over {planet} failed. {squad} have been recovered."],
@@ -591,7 +591,7 @@ const KIT_LINES := {
 		"*": ["{name} left a handbook in his locker: \"{book}\"."],
 	},
 	"team_ready": {
-		"looker": ["Commander. My team is ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],
+		"looker": ["Commander. My lot are ready for missions. Starrs, Finch, Plasma, Crowe and me. Do try to bring us back pretty."],
 		"minks": ["Lieutenant Looker's team is ready for missions, sir. Bring them home."],
 		"*": ["Lt. Looker's team is ready for missions, sir."],
 	},

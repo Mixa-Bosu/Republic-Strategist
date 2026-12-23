@@ -201,7 +201,9 @@ func _fill_team() -> void:
 	rule.color = Color(UITheme.LINE, 0.4)
 	rule.custom_minimum_size = Vector2(1, 0)
 	row.add_child(rule)
-	var men: Array = sq.troopers.filter(func(t): return not is_same(t, boss))
+	# (Of a detachment that's too big: the ones who go down.)
+	var men: Array = sq.troopers if TeamStats.waiting(sq) == 0 else TeamSize.landing(sq.troopers.filter(func(t): return not t.get("wounded", false)))
+	men = men.filter(func(t): return not is_same(t, boss))
 	for t in men.slice(0, 7):
 		row.add_child(_seat(t, 48))
 	if men.size() > 7:

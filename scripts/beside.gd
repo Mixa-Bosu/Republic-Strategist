@@ -268,8 +268,8 @@ static func problem(a: Dictionary) -> String:
 	return ""
 
 
-## The detachment that goes down: the fittest one aboard this ship (or its
-## fleet at that world). {army, squad}, or {}.
+## The detachment that goes down: the best one aboard this ship (or its fleet
+## at that world, Game.team_worth). {army, squad}, or {}.
 static func party(a: Dictionary) -> Dictionary:
 	var best := {}
 	var best_n := 0
@@ -277,10 +277,7 @@ static func party(a: Dictionary) -> Dictionary:
 		if String(m.get("planet", "")) != String(a.get("planet", "")) or Game.in_transit(m):
 			continue
 		for sq in m.get("squads", []):
-			var n := 0
-			for t in sq.troopers:
-				if not t.get("wounded", false):
-					n += 1
+			var n: int = Game.team_worth(sq)
 			if n > best_n:
 				best_n = n
 				best = {"army": m, "squad": sq}

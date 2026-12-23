@@ -88,21 +88,21 @@ const JOBS := {
 			"messy": {"title": "Gate open, alarm raised", "state": "Alarm raised", "known": "gate alarm", "word": "Base: alerted",
 				"heard": "Gate's open, but they heard us. It'll be hot in there.",
 				"says": ["Weapons up.", "Fast through that gate. Nobody stops in the doorway.", "They know we're coming. Hit them before they're set."]},
-			"lost": {"title": "Gate breach failed", "known": "gate breach failed", "rush": 2, "word": "Base: alerted. Reinforcements: 2, round 1",
+			"lost": {"title": "Gate breach failed", "known": "gate breach failed", "rush": 2, "word": "Base: alerted. Reinforcements: {rush}, round 1",
 				"heard": "We couldn't get it open. They know you're coming.",
 				"says": ["It's on us now.", "Then we knock.", "They know we're coming. Let them."]},
-			"skip": {"known": "gate blown", "rush": 1, "word": "Base: alerted. Reinforcements: 1, round 1"}}},
+			"skip": {"known": "gate blown", "rush": 1, "word": "Base: alerted. Reinforcements: {rush}, round 1"}}},
 	"base": {"kind": "secure", "name": "Base assault", "icon": "flag", "foes": 9,
 		"facts": [["Objective", "Capture 3 buildings"], ["Priority", "Required for victory"]], "best": "",
 		"again": ["The base is ours to take. Check your weapons.", "They want us in the base next.", "Next stop, the base."],
 		"then": {
-			"clean": {"title": "Base captured", "head": 4, "escort": 2, "word": "Commander arrives: round 4. Guards: 2",
+			"clean": {"title": "Base captured", "head": 4, "escort": 2, "word": "Commander arrives: round 4. Guards: {escort}",
 				"heard": "The base is ours. He's running for the docks.",
 				"says": ["He's ours.", "He doesn't get off this rock.", "Nobody lifts off today.", "Get between him and that shuttle."]},
-			"messy": {"title": "Base captured", "state": "Captured late", "head": 3, "escort": 3, "word": "Commander arrives: round 3. Guards: 3",
+			"messy": {"title": "Base captured", "state": "Captured late", "head": 3, "escort": 3, "word": "Commander arrives: round 3. Guards: {escort}",
 				"heard": "We've got the base. He's halfway to his shuttle, move!",
 				"says": ["Go, go!", "Move like you mean it.", "He's got a head start. Take it off him."]},
-			"lost": {"title": "Base assault failed", "head": 2, "escort": 4, "rush": 2, "known": "base assault failed", "word": "Docks: alerted. Commander arrives: round 2. Guards: 4",
+			"lost": {"title": "Base assault failed", "head": 2, "escort": 4, "rush": 2, "known": "base assault failed", "word": "Docks: alerted. Commander arrives: round 2. Guards: {escort}",
 				"heard": "They threw us out. He's making for his shuttle.",
 				"says": ["The base can wait. He can't.", "If he gets away, it was all for nothing.", "Stop that shuttle."]}}},
 	"docks": {"kind": "docks", "name": "Dock capture", "icon": "ship", "foes": 7,
@@ -122,20 +122,20 @@ const JOBS := {
 			"messy": {"title": "Power out, alarm raised", "state": "Alarm raised", "open": true, "dark": true, "known": "power cut", "word": "Cells: unlocked. Droid sight: -40%. Guards: alerted",
 				"heard": "Lights are out, but they know why. Watch yourselves.",
 				"says": ["They can't see much. Use it.", "Dark, and full of angry droids. Mind the corners.", "Weapons up. Know who you're shooting at."]},
-			"lost": {"title": "Power still on", "known": "attack on the power station", "rush": 1, "word": "Cells: locked. Guards: alerted. Reinforcements: 1, round 1",
+			"lost": {"title": "Power still on", "known": "attack on the power station", "rush": 1, "word": "Cells: locked. Guards: alerted. Reinforcements: {rush}, round 1",
 				"heard": "The power's still on. They're all awake in there.",
 				"says": ["We do it the loud way.", "Then we open every door by hand.", "Lights on, guns up."]}}},
 	"cells": {"kind": "cells", "name": "Cell block", "icon": "lock", "foes": 10,
 		"facts": [["Objective", "Free 3 prisoners"], ["Priority", "Required for victory"]], "best": "",
 		"again": ["We're going in for the prisoners ourselves.", "The cells are next. Somebody in there is waiting for us.", "Nobody else is close enough to get them out."],
 		"then": {
-			"clean": {"title": "Prisoners freed: {n}/{of}", "word": "Prisoners at landing zone: {n}. Pursuit: none",
+			"clean": {"title": "Prisoners freed: {n}/{of}", "word": "Prisoners at landing zone: {n}. Pursuers: none",
 				"heard": "We've got them all. They're on their way to you.",
 				"says": ["Nobody touches them.", "Keep that landing zone clear.", "Let's get those men home."]},
-			"messy": {"title": "Prisoners freed: {n}/{of}", "state": "Pursued", "rush": 2, "word": "Prisoners at landing zone: {n}. Pursuit: 2 droids, round 1",
+			"messy": {"title": "Prisoners freed: {n}/{of}", "state": "Pursued", "rush": 2, "word": "Prisoners at landing zone: {n}. Pursuers: {rush}, round 1",
 				"heard": "They're out, and half the prison's behind them.",
 				"says": ["Let them through, then shut the door behind them.", "Look before you shoot. The first ones out are ours.", "Nobody lays a claw on them."]},
-			"lost": {"title": "Cell block lost", "known": "prison break", "rush": 3, "word": "Prisoners at landing zone: {n}. Pursuit: 3 droids, round 1",
+			"lost": {"title": "Cell block lost", "known": "prison break", "rush": 3, "word": "Prisoners at landing zone: {n}. Pursuers: {rush}, round 1",
 				"heard": "We're pinned. One of them ran for it, he's coming your way!",
 				"says": ["We get that man home.", "He's had a bad enough day. Go and get him.", "One man, on his own out there. Not for long."]}}},
 	"lift": {"kind": "hold", "name": "Extraction", "icon": "ship", "foes": 9,
@@ -157,7 +157,7 @@ const JOBS := {
 			"messy": {"title": "Shield down", "state": "Down late", "known": "shield down", "word": "Gun: exposed. Guards: alerted",
 				"heard": "Shield's down, but it took us a while. They're waiting for you.",
 				"says": ["Shield's down, that's what counts.", "They're ready for us. Be readier.", "Weapons up. Charges last."]},
-			"lost": {"title": "Shield still up", "known": "attack on the shield", "rush": 1, "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted. Reinforcements: 1, round 1",
+			"lost": {"title": "Shield still up", "known": "attack on the shield", "rush": 1, "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted. Reinforcements: {rush}, round 1",
 				"heard": "We couldn't crack it. That shield's still up.",
 				"says": ["Then we walk right through it.", "It stops bolts. It doesn't stop boots.", "Get under it first, shoot second."]},
 			"skip": {"known": "attack on the shield", "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted"}}},
@@ -168,10 +168,10 @@ const JOBS := {
 			"clean": {"title": "Gun destroyed", "word": "Hold gun site: 7 rounds. Extra droids: none",
 				"heard": "The gun's scrap. Droids are heading your way, dig in!",
 				"says": ["Dig in.", "Pick a good rock and get behind it.", "Let them come to us."]},
-			"messy": {"title": "Gun destroyed", "state": "Destroyed late", "rush": 2, "word": "Hold gun site: 7 rounds. Extra droids: 2, round 1",
+			"messy": {"title": "Gun destroyed", "state": "Destroyed late", "rush": 2, "word": "Hold gun site: 7 rounds. Extra droids: {rush}, round 1",
 				"heard": "The gun's scrap, and half their garrison's heading your way.",
 				"says": ["Find some cover, fast.", "Half a garrison. Make every bolt count.", "Everybody pick a crate."]},
-			"lost": {"title": "Gun still standing", "known": "attack on the gun", "rush": 3, "standing": true, "word": "Cover retreat: 7 rounds. Extra droids: 3, round 1",
+			"lost": {"title": "Gun still standing", "known": "attack on the gun", "rush": 3, "standing": true, "word": "Cover retreat: 7 rounds. Extra droids: {rush}, round 1",
 				"heard": "It's still standing. We're falling back, cover us!",
 				"says": ["Nobody gets left behind.", "We hold till the last of them's out.", "They'd do it for us."]}}},
 	"counter": {"kind": "hold", "name": "Counterattack", "icon": "flag", "foes": 8,
@@ -197,7 +197,7 @@ const JOBS := {
 				"says": ["Stay close to that tank.", "Let her go first.", "Tank in front, us behind."],
 				"unmet": {"heard": "We've got the bridge, but the whole city heard it. There's a supply truck on its way.",
 				"says": ["Load up, and stay sharp.", "Grab what you can and keep moving.", "Charges first. Then trouble."]}},
-			"lost": {"title": "Bridge destroyed", "known": "bridge destroyed", "rush": 2, "word": "{support}Streets: alerted. Reinforcements: 2, round 1",
+			"lost": {"title": "Bridge destroyed", "known": "bridge destroyed", "rush": 2, "word": "{support}Streets: alerted. Reinforcements: {rush}, round 1",
 				"heard": "They blew the bridge! The 38th can't get across, you're on your own in there.",
 				"says": ["It's on us now.", "On foot, then.", "Just us and the street. Fine."],
 				"unmet": {"heard": "They blew the bridge! Nothing's getting across, you're on your own in there."}}}},
@@ -208,10 +208,10 @@ const JOBS := {
 			"clean": {"title": "Streets clear", "word": "{support}Command post: unaware",
 				"heard": "Both tanks are burning. Street's yours, right up to the command post.",
 				"says": ["Let's finish it.", "Straight up the middle.", "One building left. We take it, we keep it."]},
-			"messy": {"title": "Streets clear", "state": "Cleared late", "known": "street fight", "rush": 1, "word": "{support}Command post: alerted. Reinforcements: 1, round 1",
+			"messy": {"title": "Streets clear", "state": "Cleared late", "known": "street fight", "rush": 1, "word": "{support}Command post: alerted. Reinforcements: {rush}, round 1",
 				"heard": "Tanks are down. Took us a while, so they'll be dug in.",
 				"says": ["They've had time to dig in. Dig them out.", "Watch every window.", "Weapons up, and use the walls."]},
-			"lost": {"title": "Streets lost", "known": "street fight", "rush": 2, "tank": true, "word": "{support}Command post: alerted, 1 tank. Reinforcements: 2, round 1",
+			"lost": {"title": "Streets lost", "known": "street fight", "rush": 2, "tank": true, "word": "{support}Command post: alerted, 1 tank. Reinforcements: {rush}, round 1",
 				"heard": "We couldn't stop them! There's a tank heading for the square!",
 				"says": ["Eyes on that tank.", "Nobody stands in the open.", "Keep moving. It's slow. We're not."]}}},
 	"post": {"kind": "post", "name": "Command post", "icon": "flag", "foes": 9,
@@ -225,10 +225,13 @@ const JOBS := {
 
 const ODDS := {"loose": 0.25, "medium": 0.5, "heavy": 1.0}     # how often a world is one of these
 const CHIEFS := ["TK-88", "TX-41", "TA-17", "TV-09", "TR-35", "TS-62", "TB-54", "TH-21"]
-const FULL := 8                # men in a detachment before the ones who are freed go to the reserves
 const BOUNTY := 150            # for a commander who isn't one of the Separatist generals
 const KIT := 3                  # health a medkit gives back on the flight to the next job
-const FEWER := 4               # droids less for a team that has lost as many men, and how many there are at least
+## How many of a job's droids there are for teams of 4 and 6. (Less than in a
+## fight on its own, TeamSize.SHARE: a job has more droids for every clone, and
+## there are three of them in a row. Measured: CHANGELOG, "Detachments of 4".)
+const SHARE := {4: 0.42, 6: 0.72, 8: 1.0}
+const FEWER := 4               # droids less for a team that has lost as many men, and how many there are at least (for eight: _few)
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere
 const CALM := 40               # turns nobody counterattacks a world after a counterattack is beaten
 const TALLY := {"clean": "check", "messy": "check", "lost": "x", "skip": "x"}
@@ -292,13 +295,14 @@ static func teams(pid: String) -> Array:
 		if a.get("interdicted", false):
 			continue
 		for sq in a.squads:
-			var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
+			# (Of a detachment bigger than there's room for, the rest wait aboard.)
+			var men := TeamSize.landing(sq.troopers.filter(func(t): return not t.get("wounded", false)))
 			if not men.is_empty():
 				out.append({"army": a.id, "sq": sq, "fit": men.size(), "men": men, "boss": Game.leader_of({"troopers": men})})
 	out.sort_custom(func(x, y):
 		if x.sq.get("spare", false) != y.sq.get("spare", false):
 			return y.sq.get("spare", false)
-		return int(x.fit) > int(y.fit))
+		return Game.team_worth(x.sq) > Game.team_worth(y.sq))
 	return out
 
 
@@ -412,7 +416,7 @@ static func expected(pid: String) -> String:
 static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> void:
 	var op: Dictionary = OPS[kind]
 	var test := bool(how.get("test", false))
-	live = {"pid": pid, "kind": kind, "test": test, "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
+	live = {"pid": pid, "kind": kind, "test": test, "heads": _heads(sent(plan), test), "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
 		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
 		"armour": false, "truck": false, "teams": sent(plan), "out": [], "hurt": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
 	var who := crew(kind, plan)
@@ -477,14 +481,11 @@ static func _patch_up(j: Dictionary, kits: int) -> int:
 	return used
 
 
-## How well a team is, in percent (100 = fresh off the ship): the ones who will
-## stand on the field (battle.gd party_of).
+## How well a team is, in percent (100 = fresh off the ship).
 static func health(men: Array) -> int:
 	var left := 0.0
 	var most := 0.0
-	var down := men.duplicate()
-	down.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
-	for t in down.slice(0, FULL):
+	for t in men:
 		var of := 6
 		for h in live.get("hurt", []):
 			if is_same(h.t, t):
@@ -540,7 +541,7 @@ static func _call_droids() -> void:
 	real.shuffle()
 	var hard := _hard(pid, live.test)
 	var on: Array = live.jobs.filter(func(j): return j.went == "")
-	var many := _shares(on.map(func(j): return [j.id, j.men.size()]), real.size(), hard)
+	var many := _shares(on.map(func(j): return [j.id, j.men.size()]), real.size(), hard, int(live.heads))
 	for j in on:
 		j.want = many[j.id]
 		j.crewed = j.men.size()
@@ -573,15 +574,30 @@ static func _hard(pid: String, test: bool) -> int:
 	return level if level >= 0 else (1 if test else DroidKinds.level_for(pid))
 
 
+## How many men a detachment on this mission has room for (made-up ones: as big
+## as you made them).
+static func _heads(teams_: Array, test: bool) -> int:
+	return clampi(teams_.reduce(func(n, e): return maxi(n, e.men.size()), 0), TeamSize.START, TeamSize.MOST) if test else TeamSize.limit()
+
+
+## The numbers in here are for eight clones: this many it is for this mission.
+static func _few(n: int, least := 1) -> int:
+	return TeamSize.few(n, int(live.get("heads", TeamSize.MOST)), least)
+
+
 ## How many droids each job gets: {job id: n}. jobs: [[id, how many of ours]].
-static func _shares(jobs: Array, real: int, hard: int) -> Dictionary:
+## JOBS.foes are for six, a full eight meet two more; a team that isn't full
+## meets up to two less (heads: _heads).
+static func _shares(jobs: Array, real: int, hard: int, heads: int) -> Dictionary:
 	var out := {}
 	for j in jobs:
-		out[j[0]] = int(JOBS[j[0]].foes) + hard + clampi(int(j[1]) - 6, -2, 2)
+		# (Eight, as it always was: up to four less for a team that is short of men.)
+		out[j[0]] = int(JOBS[j[0]].foes) + 2 + hard + (clampi(int(j[1]) - heads, -4, 0) if heads == TeamSize.MOST else 0)
 	var sum: int = out.values().reduce(func(n, x): return n + x, 0)
+	# (A world that is full of droids has more of them everywhere.)
 	var more := clampf(float(real) / maxf(1.0, sum), 1.0, 1.5)
-	for id in out:
-		out[id] = roundi(int(out[id]) * more)
+	for j in jobs:
+		out[j[0]] = maxi(TeamSize.LEAST, roundi(int(out[j[0]]) * more * float(SHARE[heads] if SHARE.has(heads) else (SHARE[heads - 1] + SHARE[heads + 1]) / 2.0)) + (0 if heads == TeamSize.MOST else clampi(int(j[1]) - heads, -2, 0)))
 	return out
 
 
@@ -594,7 +610,7 @@ static func hostiles(pid: String, plan: Dictionary, test := false) -> Dictionary
 		for a in Game.enemies_at(pid):
 			for sq in a.squads:
 				real += sq.troopers.filter(func(t): return not t.get("boss", false)).size()
-	return _shares(plan.keys().map(func(id): return [id, plan[id].men.size()]), real, _hard(pid, test))
+	return _shares(plan.keys().map(func(id): return [id, plan[id].men.size()]), real, _hard(pid, test), _heads(plan.values(), test))
 
 
 static func _new_chief() -> Dictionary:
@@ -635,8 +651,16 @@ static func facts(id: String, test: bool) -> Array:
 
 ## How a job went, and everything that comes of it: one of its `then` rows.
 static func _then(id: String, went: String) -> Dictionary:
-	var row: Dictionary = JOBS[id].then.get(went, {})
-	return row.merged(row.unmet, true) if row.has("unmet") and not tank(live.test) else row
+	var row: Dictionary = JOBS[id].then.get(went, {}).duplicate()
+	if row.has("unmet") and not tank(live.test):
+		row.merge(row.unmet, true)
+	# (More droids, and his guards: as many as this mission is made for.)
+	for k in ["rush", "escort"]:
+		if row.has(k):
+			row[k] = _few(int(row[k]))
+	if row.has("word"):
+		row.word = String(row.word).format({"rush": row.get("rush", 0), "escort": row.get("escort", 0)})
+	return row
 
 
 ## What the job before leaves this one: one of its `then` rows, or {}.
@@ -676,15 +700,16 @@ static func next() -> Dictionary:
 	if not live.chief.is_empty():
 		edge.chief = live.chief.t
 	# (A team that has lost men on the way here isn't up against as many.)
-	var fewer := clampi(int(j.crewed) - j.men.size(), 0, FEWER)
-	j.foes = j.foes.slice(0, maxi(mini(j.foes.size(), FEWER), j.foes.size() - fewer))
+	var most := _few(FEWER)
+	var fewer := clampi(int(j.crewed) - j.men.size(), 0, most)
+	j.foes = j.foes.slice(0, maxi(mini(j.foes.size(), maxi(most, TeamSize.LEAST)), j.foes.size() - fewer))
 	edge.armour = live.armour or live.help.get("tank", false) and d.kind in Contacts.TANK_KINDS
 	edge.truck = live.truck
 	# (No guns from orbit where they would be heard, or can't get through.)
 	live.hush = bool(d.get("quiet", false)) or bool(edge.get("dome", false))
 	edge.held = live.held
 	edge.freed = live.free
-	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": live.hush, "last": coming() < 0, "strikes": live.strikes,
+	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": live.hush, "last": coming() < 0, "strikes": live.strikes, "heads": live.heads,
 		"title": "%s %d/%d: %s" % [OPS[live.kind].title, on.find(j) + 1, on.size(), d.name],
 		"men": Contacts.beside(j.men.map(func(t): return {"t": t, "army": j.army}), _helpers()), "foes": j.foes, "edge": edge}
 
@@ -1100,7 +1125,7 @@ static func _settle_prisoners(lines: Array) -> void:
 		return
 	var home := {}
 	for e in live.teams:
-		if home.is_empty() or int(e.men.size()) < int(home.men.size()):
+		if home.is_empty() or e.sq.troopers.size() < home.sq.troopers.size():
 			home = e
 	var a := Game.army_by_id(int(home.army))
 	var p: Dictionary = Game.planets[live.pid]
@@ -1112,7 +1137,7 @@ static func _settle_prisoners(lines: Array) -> void:
 		if not live.free.any(func(f): return is_same(f, t)):
 			continue
 		if not ours:
-			var where := _room_for(a, home.sq)
+			var where := _room_for(a, home.sq, t)
 			Game.battle_spoils(live.pid, {}, [t], int(home.army), where)
 			joined[where] = int(joined.get(where, 0)) + 1
 			continue
@@ -1121,7 +1146,8 @@ static func _settle_prisoners(lines: Array) -> void:
 			sq.troopers = sq.troopers.filter(func(o): return not is_same(o, t))
 		p.captives = p.captives.filter(func(sq): return not sq.troopers.is_empty())
 		if not a.is_empty():
-			var to := _room_for(a, home.sq)
+			t.erase("lead")
+			var to := _room_for(a, home.sq, t)
 			for sq in a.squads:
 				if String(sq.name) == to:
 					sq.troopers.append(t)
@@ -1138,10 +1164,10 @@ static func _settle_prisoners(lines: Array) -> void:
 
 
 ## The name of the detachment a freed man goes to: this one if it has room.
-static func _room_for(a: Dictionary, sq: Dictionary) -> String:
+static func _room_for(a: Dictionary, sq: Dictionary, t: Dictionary) -> String:
 	if a.is_empty():
 		return ""
-	if a.squads.any(func(s): return is_same(s, sq)) and sq.troopers.size() < FULL:
+	if a.squads.any(func(s): return is_same(s, sq)) and RankRules.team_problem(t, sq) == "":
 		return String(sq.name)
 	return String(Game.reserves_of(a).name)
 

@@ -130,10 +130,10 @@ const BLAST := 2              # tiles round a cannon the charge reaches
 const BLAST_DMG := 4
 const BIG_BLAST := 3          # ... and round the siege gun with all three on it
 const BIG_BLAST_DMG := 6
-const CORE_HP := 24           # the shield projector
+const CORE_HP := 24           # the shield projector (less for a smaller detachment: _part)
 const RELAY_HP := 28
 const BRIDGE_DMG := 8         # for whoever is on the bridge when it goes
-const TANK_HP := 20           # one of theirs
+const TANK_HP := 20           # one of theirs (less for a smaller detachment: _part)
 const PLATE := 1              # what its armour takes off every blaster bolt
 const TANK_FAR := 14.0        # how far its gun reaches (not at whoever stands against its hull)
 const STICKY := 8             # a charge stuck on its hull, one for every man (two if the supply truck got through)
@@ -151,7 +151,7 @@ const CHIEF_HP := 15
 const CREW := 2               # droids that go to switch a generator back on
 const CELL_HP := 6           # a freed prisoner has at least this much health
 const RELIEF := 4             # rounds until more droids come, once the field is empty and one of ours is still in there
-const RELIEF_MOST := 6        # ... and never more of them than this at once
+const RELIEF_MOST := 6        # ... and never more of them than this at once (for eight clones: _few)
 const SCIENTISTS := ["Dr. Orrin Vell", "Dr. Soren Marsk", "Dr. Halo Prenn", "Dr. Tavi Korr", "Dr. Ivo Doran"]
 
 static var force := ""       # the dev menu and tests: always this kind (test battles only)
@@ -333,13 +333,25 @@ func first(n: int) -> int:
 	strength = n
 	var top: int = b.MAX_DEPLOY
 	if info.has("first"):
-		return mini(n, int(info.first))   # (a fight beside another regiment says so itself)
+		return mini(n, _few(int(info.first)))   # (a fight beside another regiment says so itself)
 	match kind:
 		"hold":
-			return clampi(ceili(n * 0.5), mini(n, 2), top - 2)
+			return clampi(ceili(n * 0.5), mini(n, 2), _few(top - 2))
 		"clear", "general", "secure":
-			return mini(n, top + 2)
-	return mini(n, top)
+			return mini(n, _few(top + 2))
+	return mini(n, _few(top))
+
+
+## The numbers in here are for eight clones. This many it is for a smaller
+## detachment (TeamSize).
+func _few(n: int, least := 1) -> int:
+	return TeamSize.few(n, int(b.heads), least)
+
+
+## ... and for something they all have to shoot at, or carry charges to, it is
+## just as much as there are fewer of them.
+func _part(n: int) -> int:
+	return roundi(n * int(b.heads) / float(TeamSize.MOST))
 
 
 ## Everything is placed: add what the mission brings, and plan who comes later.
@@ -352,7 +364,8 @@ func set_up() -> void:
 	match kind:
 		"hold":
 			# Nearly as many again as the world holds, a few every round.
-			var left := clampi(roundi(strength * 0.75), 4, 12)
+			# (Four can't be everywhere at once: a few less again.)
+			var left := clampi(roundi(strength * (0.38 + 0.37 * _part(TeamSize.MOST) / TeamSize.MOST)), _few(4), _few(12))
 			for r in range(1, hold_for() - 1):
 				var n := ceili(left / float(hold_for() - 1 - r))
 				left -= n
@@ -395,7 +408,7 @@ func set_up() -> void:
 		"shield":
 			dome = map.dome
 			core = b._make_unit({"name": "Shield projector", "rank": "private", "role": "", "droid": true, "turret": true, "projector": true, "uid": -6004}, -1, CIS, (map.core as Rect2i).get_center())
-			core.merge({"thing": true, "hp": CORE_HP, "max_hp": CORE_HP, "ap": 0, "label": "Projector", "range": 0, "shown": 9999, "awake": false, "idle": false}, true)
+			core.merge({"thing": true, "hp": _part(CORE_HP), "max_hp": _part(CORE_HP), "ap": 0, "label": "Projector", "range": 0, "shown": 9999, "awake": false, "idle": false}, true)
 			b.units.append(core)
 			if known != "":
 				_send_for_more(2)
@@ -465,7 +478,7 @@ func tank_spot(u: Dictionary) -> Dictionary:
 func _add_tanks() -> void:
 	for t in map.get("tanks", []):
 		var u: Dictionary = b._make_unit({"name": "Tank %d" % (tanks.size() + 1), "rank": "private", "role": "", "droid": true, "turret": true, "tank": true, "uid": -6010 - tanks.size()}, -1, CIS, t.mid)
-		u.merge({"thing": true, "tank": true, "hp": TANK_HP, "max_hp": TANK_HP, "ap": 0, "label": "TANK", "range": 0, "shown": 9999, "awake": known != "", "idle": known == "",
+		u.merge({"thing": true, "tank": true, "hp": _part(TANK_HP), "max_hp": _part(TANK_HP), "ap": 0, "label": "TANK", "range": 0, "shown": 9999, "awake": known != "", "idle": known == "",
 			"rect": t.rect, "way": t.way}, true)
 		b.units.append(u)
 		tanks.append(u)
@@ -568,7 +581,7 @@ func alarm(why := "") -> void:
 	var now: int = b.round_no
 	match kind:
 		"cannon":
-			for k in [1, 3, 5]:
+			for k in [1, 3, 5].slice(0, int(b.heads) / 2 - 1):      # (one, two or three for detachments of 4, 6 and 8)
 				waves.append({"at": now + k, "n": w, "side": ["right", "top", "bottom"][randi() % 3]})
 		"rescue", "cells":
 			# Between him and the way home, not behind him.
@@ -993,7 +1006,7 @@ func _chief_comes() -> float:
 		u.awake = true
 		u.idle = false
 		if i == 0:
-			u.hp = CHIEF_HP + 2 * int(t.get("fled", 0))      # (each time he gets away he comes back tougher)
+			u.hp = CHIEF_HP - (TeamSize.MOST - int(b.heads)) + 2 * int(t.get("fled", 0))      # (each time he gets away he comes back tougher)
 			u.max_hp = u.hp
 			u.label = "★"
 			u.shown = 9999        # (the gunship has him on its scanner)
@@ -1102,7 +1115,7 @@ func _relief() -> void:
 	if more_coming():
 		return
 	calls += 1
-	waves.append({"at": int(b.round_no) + RELIEF, "n": mini(clampi(roundi(strength / 4.0), 1, 3) + calls, RELIEF_MOST), "side": ["right", "top", "bottom"].pick_random(), "called": true})
+	waves.append({"at": int(b.round_no) + RELIEF, "n": mini(clampi(roundi(strength / 4.0), 1, 3) + calls, _few(RELIEF_MOST)), "side": ["right", "top", "bottom"].pick_random(), "called": true})
 	_say_relief()
 
 
@@ -1901,7 +1914,7 @@ func goal_state() -> Dictionary:
 				warn = "Alarm: %d/%d" % [alert, alert_at()]
 		"shield":
 			lines.append({"text": "Destroy shield projector", "done": int(core.hp) <= 0, "now": 0, "of": 0})
-			stats.append("Projector health: %d/%d" % [maxi(0, int(core.hp)), CORE_HP])
+			stats.append("Projector health: %d/%d" % [maxi(0, int(core.hp)), int(core.max_hp)])
 			stats.append("Shield: stops blaster fire")
 		"gun":
 			for g in gens:
@@ -1922,7 +1935,7 @@ func goal_state() -> Dictionary:
 			for t in tanks:
 				lines.append({"text": "Destroy %s" % String(t.t.name).to_lower(), "done": int(t.hp) <= 0, "now": 0, "of": 0})
 				if int(t.hp) > 0:
-					stats.append("%s health: %d/%d" % [t.t.name, int(t.hp), TANK_HP])
+					stats.append("%s health: %d/%d" % [t.t.name, int(t.hp), int(t.max_hp)])
 			stats.append("Tank armour: blasters -%d" % PLATE)
 		"post":
 			lines.append(_line("Hold command post", taken, CAPTURE))
@@ -2078,5 +2091,5 @@ func marks() -> Array:
 		if w.get("called", false) and int(w.n) > 0:
 			var side := way_in(String(w.side), int(w.n))      # moves if your men stand in the way
 			if side != "":
-				out.append({"kind": "edge", "side": side, "col": "red", "text": "%d droids" % int(w.n)})
+				out.append({"kind": "edge", "side": side, "col": "red", "text": "Droids: %d" % int(w.n)})
 	return out

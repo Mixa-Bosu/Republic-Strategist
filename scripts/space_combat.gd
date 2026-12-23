@@ -2165,7 +2165,7 @@ func _abandon(b: Dictionary, u: Dictionary, a: Dictionary) -> void:
 		if sq.troopers.is_empty():
 			continue
 		b.pods.append({"pos": u.pos + Vector2(randf_range(-40, 40), randf_range(-40, 40)), "squad": sq.name,
-			"troopers": sq.troopers.duplicate(), "phase": sq.get("phase", "")})
+			"troopers": sq.troopers.duplicate(), "phase": sq.get("phase", ""), "spare": sq.get("spare", false)})
 	if not a.squads.is_empty():
 		_log(b, "Escape pods launched: %s" % u.name)
 	a.squads = []
@@ -2220,7 +2220,7 @@ func _move_pods(b: Dictionary, dt: float) -> void:
 			if u.get("rescue", false) and u.pos.distance_to(pod.pos) < RESCUE_RANGE:
 				var a: Dictionary = g.army_by_id(u.get("army_id", -1))
 				if not a.is_empty():
-					a.squads.append({"name": pod.squad, "phase": pod.phase, "troopers": pod.troopers})
+					g.take_squad(a, g.pod_squad(pod))
 					b.pods.erase(pod)
 					_log(b, "%s: escape pod recovered (%s)" % [u.name, pod.squad])
 					break
@@ -3318,7 +3318,7 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 			var a: Dictionary = g.army_by_id(u.get("army_id", -1))
 			for pod in b.pods.duplicate():
 				if pod.pos.distance_to(u.pos) < 900.0 and not a.is_empty():
-					a.squads.append({"name": pod.squad, "phase": pod.phase, "troopers": pod.troopers})
+					g.take_squad(a, g.pod_squad(pod))
 					b.pods.erase(pod)
 					got += 1
 			_log(b, "%s: tractor beam, %d pod%s recovered" % [u.name, got, "" if got == 1 else "s"])

@@ -209,15 +209,16 @@ func jam() -> void:
 ## Somebody has heard it.
 func _through() -> float:
 	state = "through"
-	var n := clampi(roundi(float(b.mission.strength) / 4.0), LEAST, MOST)
+	var least := TeamSize.few(LEAST, int(b.heads))
+	var n := clampi(roundi(float(b.mission.strength) / 4.0), least, MOST)
 	if Game.difficulty == "acolyte":
-		n = LEAST
+		n = least
 	var side: String = ["right", "top", "bottom"].pick_random()
 	var open: String = b.mission.way_in(side, n)
 	if open != "":
 		side = open
 	b.mission.waves.append({"at": int(b.round_no) + 1, "n": n, "side": side, "called": true})
-	b._log_msg("[color=%s]Reinforcements incoming:[/color] %d droids, from the %s, end of next turn." % [RED, n, Mission.FROM[side]])
+	b._log_msg("[color=%s]Enemy reinforcements incoming:[/color] %d, from the %s, end of next turn." % [RED, n, Mission.FROM[side]])
 	return _tell("through", THROUGH)
 
 

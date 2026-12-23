@@ -233,6 +233,10 @@ const TUTORIAL := [
 	{"id": "torque", "num": "CT-7719", "rank": "private", "role": ""},
 ]
 const HUB_ONLY := ["vale", "chime"]   # leave the army after the tutorial
+## A detachment takes four (TeamSize): these two wait aboard while the others
+## take the outpost. (Chime has to go: the storeroom's lock is his lesson. Vale
+## and he leave after it, and Marker steps in: Prologue.outpost_won.)
+const ABOARD := ["vale", "sully"]
 
 ## The second team, the [CK]s of the bunk room: ready for missions once Anaxes
 ## is free (Prologue.second_team). Looker leads it. Their numbers are ours, and

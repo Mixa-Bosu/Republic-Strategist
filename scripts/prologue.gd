@@ -124,6 +124,12 @@ static func outpost_won() -> void:
 	for sq in mixoo.squads:
 		sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.HUB_ONLY)
 	Game.tidy_teams()      # (you may have put the two of them in a detachment of their own)
+	# Marker takes Chime's place (or whoever waited aboard, where there's room).
+	var wait: Dictionary = Game.reserves_of(mixoo)
+	var men: Array = wait.troopers
+	wait.troopers = []
+	Game.join_up(mixoo, men)
+	Game.tidy_teams()
 	Game.phase = "campaign"
 	state().step = "foothold"
 	Game._log("Outpost captured: Anaxes canyons (Dawnbreaker Company)")
@@ -151,13 +157,13 @@ static func arrivals() -> void:
 		if not det.is_empty():
 			ven.squads = [det]
 	elif not mixoo.is_empty():
-		var squad := {"name": "Supply shuttle", "troopers": []}
-		for n in NEWCOMERS:
-			squad.troopers.append(n.duplicate())
-		Game._tag(squad)
-		if mixoo.squads.is_empty():
-			mixoo.squads.append({"name": "Rescue team", "troopers": []})
-		mixoo.squads[0].troopers.append_array(squad.troopers)
+		var men := NEWCOMERS.map(func(n): return n.duplicate())
+		var teams: Array = mixoo.squads.filter(func(s): return not s.get("spare", false))
+		if teams.is_empty():
+			mixoo.squads.push_front({"name": "Rescue team", "troopers": []})
+		elif teams.all(func(s): return TeamSize.room(s) < men.size()):
+			Game.new_team(mixoo)      # (the first four are full up: the two of them are the start of the next)
+		Game.join_up(mixoo, men)
 	Game.add_army(ven, Game.REPUBLIC, HOME)
 	Game.econ.add_supplies(RESUPPLY_SUPPLIES)
 	Game.credits[Game.REPUBLIC] += RESUPPLY_CREDITS
@@ -203,6 +209,13 @@ static func sync_roster() -> void:
 				# (his rank has two words: he was saved as "Corporal" up to v0.79)
 				if String(t.get("cast", "")) == "pike" and String(t.get("name", "")) == "Corporal":
 					t.name = Cast.surname("pike")
+		# (A save from before the outpost, with six in the Rescue team: the two
+		# who wait aboard now go to the reserves.)
+		for sq in a.squads.duplicate() if Game.phase == "tutorial" else []:
+			if TeamSize.over(sq) > 0:
+				var stay: Array = sq.troopers.filter(func(t): return String(t.get("cast", "")) in Cast.ABOARD)
+				sq.troopers = sq.troopers.filter(func(t): return not String(t.get("cast", "")) in Cast.ABOARD)
+				Game.reserves_of(a).troopers.append_array(stay)
 		a.squads = a.squads.filter(func(sq): return not sq.troopers.is_empty())
 
 
@@ -223,7 +236,7 @@ static func second_team() -> void:
 	if ship.is_empty():
 		return
 	Game.flags["lookers_team"] = true
-	Game._log("New detachment aboard %s: Looker, Starrs, Finch, Plasma, Crowe" % ship.name, "team_ready", {"ship": ship.name})
+	Game._log("New clones aboard %s: Looker, Starrs, Finch, Plasma, Crowe" % ship.name, "team_ready", {"ship": ship.name})
 
 
 ## A new squad of these men, aboard the Mixoo-1 or the first ship with room for
@@ -235,9 +248,12 @@ static func berth(men: Array, squad_name: String) -> Dictionary:
 		return {}
 	var roomy := ships.filter(func(a): return Game.army_size(a) + men.size() <= Game.ship_capacity(a))
 	var ship: Dictionary = ships[0] if roomy.is_empty() else roomy[0]
-	var squad := {"name": squad_name, "troopers": men}
+	# (More than a detachment has room for: the last of them go where there is.)
+	var most := TeamSize.limit()
+	var squad := {"name": squad_name, "troopers": men.slice(0, most)}
 	Game._tag(squad)
 	ship.squads.append(squad)
+	Game.join_up(ship, men.slice(most))
 	return ship
 
 

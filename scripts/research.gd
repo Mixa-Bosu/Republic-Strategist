@@ -18,8 +18,9 @@ const BRANCHES := {
 	"flight": {"name": "Flight ops", "icon": "launch", "about": "Fighters, flight decks, deck crews"},
 	"systems": {"name": "Systems", "icon": "scan", "about": "Fleet bonuses, salvage"},
 	"orbital": {"name": "Orbital", "icon": "orbit", "about": "Orbital platforms, ion shielding"},
+	"ground": {"name": "Ground", "icon": "troop_bay", "about": "Bigger detachments"},
 }
-const BRANCH_ORDER := ["weapons", "defence", "flight", "systems", "orbital"]
+const BRANCH_ORDER := ["weapons", "defence", "flight", "systems", "orbital", "ground"]
 
 ## Working Research Stations needed before a tier can be researched.
 const STATIONS_FOR_TIER := [0, 0, 1, 2]
@@ -105,6 +106,12 @@ const NODES := {
 		"needs": ["o_relay"], "gives": [], "perk": "orb_cannon", "about": "Unlocks: Planetary Ion Cannon. Disables capital ships."},
 	"o_harden": {"name": "Ion shielding", "branch": "orbital", "tier": 2, "row": 2, "hours": 4.0, "credits": 300, "supplies": 28,
 		"needs": [], "gives": ["hardening"], "about": "Ship special: ion damage taken -50%"},
+	# ---- ground (Casper, Dec 23: detachments start at 4, "maybe do the
+	# upgrades in two"). TeamSize reads the perks.
+	"g_team6": {"name": "Detachments of 6", "branch": "ground", "tier": 2, "row": 0, "hours": 5.0, "credits": 400, "supplies": 40,
+		"needs": [], "gives": [], "perk": "team_6", "about": "Soldiers per detachment: 6 (from 4). Droids per fight: a few more."},
+	"g_team8": {"name": "Detachments of 8", "branch": "ground", "tier": 3, "row": 0, "hours": 10.0, "credits": 800, "supplies": 80,
+		"needs": ["g_team6"], "gives": [], "perk": "team_8", "about": "Soldiers per detachment: 8 (from 6). Droids per fight: a few more."},
 }
 
 const PERKS := {
@@ -127,6 +134,8 @@ const PERKS := {
 	"orb_crews": "Orbital defences: half build time, x2 repair speed",
 	"orb_relay": "Targeting satellites: unlocked",
 	"orb_cannon": "Planetary Ion Cannons: unlocked",
+	"team_6": "Detachments: up to 6 soldiers",
+	"team_8": "Detachments: up to 8 soldiers",
 }
 
 ## Plans from a trader or a dark market: this many times the project's credits.
@@ -141,12 +150,17 @@ static func perk_project(perk: String) -> String:
 	return perk
 
 
-## The project that lets your carriers fly this kind of squadron.
-static func fighter_project(kind: String) -> String:
+## ... and its id.
+static func perk_node(perk: String) -> String:
 	for id in NODES:
-		if NODES[id].get("perk", "") == "fly_" + kind:
+		if NODES[id].get("perk", "") == perk:
 			return id
 	return ""
+
+
+## The project that lets your carriers fly this kind of squadron.
+static func fighter_project(kind: String) -> String:
+	return perk_node("fly_" + kind)
 
 
 static func node(id: String) -> Dictionary:

@@ -1226,7 +1226,7 @@ func _pods(captured: bool) -> String:
 		a.squads.push_front(sq)
 		return "No world to land on."
 	var pid: String = worlds[randi() % worlds.size()]
-	Game.pods_landed({"pid": pid}, {"squad": sq.name, "troopers": sq.troopers, "phase": sq.get("phase", "")})
+	Game.pods_landed({"pid": pid}, {"squad": sq.name, "troopers": sq.troopers, "phase": sq.get("phase", ""), "spare": sq.get("spare", false)})
 	return "%s's escape pods came down on %s." % [sq.name, Game.planets[pid].name]
 
 

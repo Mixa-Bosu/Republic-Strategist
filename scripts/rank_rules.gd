@@ -278,6 +278,12 @@ static func _aboard_learn(r: Dictionary) -> void:
 
 ## Why he can't be put in this detachment ("" = he can).
 static func team_problem(t: Dictionary, sq: Dictionary) -> String:
+	if TeamSize.room(sq) <= 0 and not sq.get("troopers", []).any(func(m): return is_same(m, t)):
+		return "%s: full, %d/%d" % [sq.name, sq.troopers.size(), TeamSize.limit()]
+	return corporal_problem(t, sq)
+
+
+static func corporal_problem(t: Dictionary, sq: Dictionary) -> String:
 	if sq.get("spare", false) or not limited(t) or String(t.rank) != "corporal":
 		return ""
 	var n: int = sq.get("troopers", []).filter(func(m): return String(m.rank) == "corporal" and not is_same(m, t)).size()

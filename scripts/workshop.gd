@@ -122,6 +122,8 @@ func research_problem(node_id: String) -> String:
 		return "Unknown project."
 	if is_done(node_id):
 		return "Already researched."
+	if n.branch == "ground" and g.json_led:
+		return "Tracker campaign: %d already" % TeamSize.limit()
 	var a := active()
 	if not a.is_empty():
 		return "Vale is busy: %s" % Research.NODES[a.id].name if a.id != node_id else "In progress."
@@ -130,7 +132,7 @@ func research_problem(node_id: String) -> String:
 			return "Needs %s first." % Research.NODES[need].name
 	var want: int = Research.STATIONS_FOR_TIER[int(n.tier)]
 	if stations() < want:
-		return "Level %s: needs %d Research Station%s (you have %d)" % [
+		return "%s: needs %d Research Station%s (you have %d)" % [
 			Research.tier_name(int(n.tier)), want, "" if want == 1 else "s", stations()]
 	if g.credits[g.REPUBLIC] < int(n.credits):
 		return "Needs %d credits." % int(n.credits)

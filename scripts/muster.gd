@@ -79,7 +79,15 @@ static func teams() -> Array:
 ## More than one way to go: another detachment, or men in the reserves you
 ## could take along.
 static func choice() -> bool:
-	return teams().size() > 1 or Game.mixoo_ship().get("squads", []).any(func(sq): return sq.get("spare", false) and not (sq.troopers as Array).is_empty())
+	var all := teams()
+	return all.size() > 1 or all.any(func(e): return TeamSize.room(e.sq) > 0) \
+		and Game.mixoo_ship().get("squads", []).any(func(sq): return sq.get("spare", false) and not (sq.troopers as Array).is_empty())
+
+
+## How many of a detachment there's room for on what's waiting: TeamSize, or a
+## boarding party (Game.prize_room).
+static func room() -> int:
+	return Game.prize_room(String(Game.derelict_by_id(int(prize.id)).get("deck", "frigate"))) if waiting() == "prize" else TeamSize.limit()
 
 
 ## Who rides in her bay for a detachment: its leader first (he is the one
@@ -88,7 +96,9 @@ static func choice() -> bool:
 ## aboard: if its leader is one of them, the next man leads.
 static func riders(sq: Dictionary) -> Array:
 	var men: Array = (sq.troopers as Array).filter(func(t): return not t.get("wounded", false))
-	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	men.sort_custom(TeamSize.before)
+	# (As many as there's room for: the rest of a bigger one wait aboard.)
+	men = men.slice(0, room())
 	var boss: Dictionary = Game.leader_of(sq)
 	for i in men.size():
 		if is_same(men[i], boss):

@@ -34,6 +34,7 @@ var led := true                       ## the first man leads (not in the reserve
 var apart := APART                    ## metres between two men of a row, if they need more room
 var chosen := {}                      ## the man you picked
 var more := 0                         ## men who didn't fit on the projector
+var stay_aboard := []                 ## men of it there's no room for in a fight
 
 var _vp: SubViewport
 var _view: TextureRect
@@ -108,8 +109,10 @@ func wake(on: bool) -> void:
 
 
 ## Who stands there, in their order (the leader first if they have one).
-func show_men(list: Array, has_leader := true) -> void:
+## stay: who of them waits aboard in a fight (TeamSize).
+func show_men(list: Array, has_leader := true, stay := []) -> void:
 	led = has_leader
+	stay_aboard = stay
 	more = maxi(0, list.size() - MOST)
 	var was := _men.map(func(m): return m.t)
 	var next := []
@@ -151,6 +154,8 @@ static func formation(n: int, lead: bool, gap := APART) -> Array:
 		var from: Array = [-0.5, 0.5, -1.5, 1.5] if most == 4 else [-1.0, 1.0, -2.0, 2.0, 0.0]      # (nobody hides behind the leader if he can help it)
 		if not lead and n <= most:
 			from = range(here).map(func(i): return i - (here - 1) * 0.5)
+		elif lead and n == 4:
+			from = [-1.05, 0.5, 1.45]      # (three behind him, as wide on the one side as on the other)
 		for i in here:
 			out.append(Vector3(float(from[i]) * gap, 0, -DEEP * (row + (0.55 if lead else 0.0))))
 		row += 1
@@ -275,6 +280,10 @@ func _plate(m: Dictionary) -> void:
 	var hurt: bool = t.get("wounded", false)
 	if hurt:
 		pics.append([_icon("med"), 16.0, UITheme.ACCENT])
+	# (He's in it, but there's no room for him in a fight.)
+	var stays: bool = stay_aboard.any(func(o): return is_same(o, t))
+	if stays:
+		pics.append([_icon("ship"), 16.0, UITheme.MUTED])
 	var all := wide
 	for p in pics:
 		all += float(p[1]) + 5.0
@@ -287,4 +296,4 @@ func _plate(m: Dictionary) -> void:
 	for p in pics:
 		_tags.draw_texture_rect(p[0], Rect2(x, box.get_center().y - float(p[1]) * 0.5, p[1], p[1]), false, p[2])
 		x += float(p[1]) + 5.0
-	_tags.draw_string(font, Vector2(x, box.get_center().y + px * 0.34), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UITheme.AMBER_TEXT if hot else (UITheme.ACCENT if hurt else UITheme.TEXT))
+	_tags.draw_string(font, Vector2(x, box.get_center().y + px * 0.34), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UITheme.AMBER_TEXT if hot else (UITheme.ACCENT if hurt else (UITheme.MUTED if stays else UITheme.TEXT)))

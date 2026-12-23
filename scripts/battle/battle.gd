@@ -167,7 +167,7 @@ func start_job(job: Dictionary) -> void:
 		_log_msg("[color=#7dff9a]Support:[/color] 38th Armoured Division, 1 tank")
 	elif mission.edge.get("truck", false):
 		_log_msg("[color=#7dff9a]Supply truck:[/color] items +1 of each" + (", charges for tanks: 2 each" if not mission.tanks.is_empty() else ""))
-	var well := Operation.health(job.men.map(func(e): return e.t))
+	var well := Operation.health(job.men.filter(func(e): return int(e.army) != -3).map(func(e): return e.t))
 	if well < 100:
 		_log_msg("Wounds from the last job: squad health %d%%" % well)
 	if job.quiet:
@@ -209,6 +209,8 @@ var first_team := ""
 func _first_squads() -> Array:
 	var all: Array = Game.mixoo_ship().squads
 	var picked := all.filter(func(s): return String(s.name) == first_team and not s.troopers.is_empty())
+	if picked.is_empty():
+		picked = all.filter(func(s): return not s.get("spare", false) and not s.troopers.is_empty()).slice(0, 1)
 	return picked if not picked.is_empty() else all
 
 
@@ -227,10 +229,10 @@ func start_tutorial() -> void:
 		for t in s.troopers:
 			rep.append({"t": t, "army": mixoo.id})
 	var cis := []
-	# Six clones (the commander stays at the holotable since v0.40.1), so the
-	# outpost's guard is five B1s and their commander. The old ship tutorial
-	# keeps its six.
-	for i in (5 if Prologue.step() == "outpost" else 6):
+	# Four clones in the first detachment, so the outpost's guard is three B1s
+	# and their commander (five for the six of a tracker campaign). The old ship
+	# tutorial keeps its six.
+	for i in ((3 if mini(rep.size(), TeamSize.limit()) <= 4 else 5) if Prologue.step() == "outpost" else 6):
 		cis.append({"t": {"name": "B1-%03d" % (100 + i * 37), "rank": "private", "role": "", "droid": true, "uid": -1 - i}, "army": -1})
 	cis.append({"t": {"name": "OOM Commander", "rank": "sergeant", "role": "", "droid": true, "uid": -9}, "army": -1})
 	_tutorial_step = 0
@@ -318,10 +320,10 @@ func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array
 	for t in sq.troopers:
 		if not t.get("wounded", false):
 			mine.append({"t": t, "army": a.id})
-	mine.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
+	mine.sort_custom(func(x, y): return TeamSize.before(x.t, y.t))
 	var theirs := Beside.men(reg, f)
 	var guests := _guests(String(f.along))
-	var room := MAX_DEPLOY - theirs.size() - guests.size()
+	var room := mini(TeamSize.limit(), MAX_DEPLOY - theirs.size() - guests.size())
 	var rep := guests
 	for i in mine.size():
 		if i < room:
@@ -339,15 +341,44 @@ func _guests(fight: String) -> Array:
 	return Cast.along(fight).map(func(t): return {"t": t, "army": -3})
 
 
-## Who rides the gunship down (v0.46): the troopers of a pool that _deploy
-## will put on the field, officers first.
-func party_of(pool: Array) -> Array:
+## How many clones this fight is made for (TeamSize.share): a detachment, and
+## the men of a regiment you come to help. (Whoever comes to help YOU is on top.)
+var heads := MAX_DEPLOY
+var aside := []              # droids of this world the fight is not about (TeamSize.pick): they go down with the others
+
+func _heads(rep: Array) -> int:
+	if not op.is_empty():
+		return int(op.get("heads", TeamSize.limit()))
+	if test:
+		return clampi(rep.size(), TeamSize.START, MAX_DEPLOY)      # (made-up clones: as many as you picked)
+	if not relief.is_empty():
+		return mini(MAX_DEPLOY, TeamSize.limit() + rep.filter(func(e): return int(e.army) == -3).size())
+	return TeamSize.limit()
+
+
+## Who of these goes down, and who waits aboard: [[go], [stay]]. As many of a
+## ship's men as a detachment has room for (TeamSize), and whoever else comes
+## along (army -3: other regiments, a [C]); made-up clones (army -1) and a crew
+## that is boarded all fight, as far as there's room.
+func muster(pool: Array, room := MAX_DEPLOY, most := TeamSize.limit()) -> Array:
 	var p := pool.duplicate()
-	p.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
-	var out := []
-	for i in mini(p.size(), MAX_DEPLOY):
-		out.append(p[i].t)
+	p.sort_custom(func(x, y): return TeamSize.before(x.t, y.t))
+	var out := [[], []]
+	var mine := 0
+	for e in p:
+		var counts: bool = not int(e.army) in [-3, -1] and boarding.is_empty()
+		if out[0].size() >= room or counts and mine >= most:
+			out[1].append(e)
+			continue
+		mine += 1 if counts else 0
+		out[0].append(e)
 	return out
+
+
+## Who rides the gunship down (v0.46): the troopers of a pool that will stand
+## on the field, officers first.
+func party_of(pool: Array) -> Array:
+	return muster(pool)[0].map(func(e): return e.t)
 
 
 ## The detachment start(pid) will land.
@@ -360,7 +391,7 @@ func tutorial_party() -> Array:
 	var pool := []
 	for s in _first_squads():
 		for t in s.troopers:
-			pool.append({"t": t, "army": -1})
+			pool.append({"t": t, "army": int(Game.mixoo_ship().id)})
 	return party_of(pool)
 
 
@@ -466,6 +497,8 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 			mission.edge = next_edge
 	next_mission = ""
 	next_edge = {}
+	heads = _heads(rep)
+	aside = []
 	if mission != null and not relief.is_empty():
 		mission.info.merge(_relief_row().get("own", {}), true)
 	elif mission != null and not op.is_empty():
@@ -483,7 +516,7 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	elif deck.is_empty():
 		_make_map()
 		_deploy(Game.REPUBLIC, rep)
-		_deploy(Game.CIS, cis)
+		_deploy(Game.CIS, _enough(cis) if not relief.is_empty() else cis)
 		_place_turrets()
 	else:
 		_deck_setup(rep, cis)
@@ -657,7 +690,7 @@ func _orbit_of(pid: String, sky: String) -> Dictionary:
 		"ours":
 			return {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "Orbit: ours. Fire support: 2 strikes."}
 		"theirs":
-			return {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "Orbit: enemy. Expect 2 bombardments."}
+			return {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "Orbit: enemy. Bombardments: 2."}
 		"contested":
 			return {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "Orbit: contested. No fire support for either side."}
 		"none":
@@ -668,8 +701,10 @@ func _orbit_of(pid: String, sky: String) -> Dictionary:
 func _orbit_setup(pid: String, sky: String) -> void:
 	orbit = _orbit_of(pid, sky)
 	strikes = int(orbit.get("strikes", 0))
-	foe_strikes = int(orbit.get("foe_strikes", 0))
-	if String(orbit.get("line", "")) != "":
+	foe_strikes = TeamSize.few(int(orbit.get("foe_strikes", 0)), heads)
+	if foe_strikes > 0:
+		_log_msg("Orbit: enemy. Bombardments: %d." % foe_strikes)
+	elif String(orbit.get("line", "")) != "":
 		_log_msg(orbit.line)
 	if not test:
 		# What Hunker's calls in the space battle earned the landing.
@@ -946,13 +981,16 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 	for p in rep + cis:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
-	rep.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells: Array = mission.map.start.filter(func(c): return walkable(c))
-	for i in rep.size():
-		if i < MAX_DEPLOY and i < cells.size():
-			units.append(_make_unit(rep[i].t, rep[i].army, Game.REPUBLIC, cells[i]))
+	var who := muster(rep)
+	for i in who[0].size():
+		if i < cells.size():
+			units.append(_make_unit(who[0][i].t, who[0][i].army, Game.REPUBLIC, cells[i]))
 		else:
-			_hold_back(rep[i])
+			_hold_back(who[0][i])
+	for e in who[1]:
+		_hold_back(e)
+	cis = _enough(cis)
 	# Theirs: the general (if any) and the officers first.
 	cis.sort_custom(func(x, y):
 		if x.t.get("boss", false) != y.t.get("boss", false):
@@ -992,6 +1030,18 @@ func _deploy_field(rep: Array, cis: Array) -> void:
 		u.awake = not mission.guards or mission.known != "" and (g > 0 or not mission.info.has("guard"))
 		u.idle = mission.guards and mission.known == ""
 		units.append(u)
+
+
+## The droids this fight is against. (An operation has shared them out over its
+## jobs already.)
+func _enough(cis: Array) -> Array:
+	if not op.is_empty():
+		return cis
+	var who := TeamSize.pick(cis, heads)
+	for e in who[1]:
+		_hold_back(e)
+		aside.append(e.t)
+	return who[0]
 
 
 ## He stays aboard (and comes through the battle untouched).
@@ -1189,7 +1239,13 @@ func _deploy(faction: String, pool: Array) -> void:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
 	# Officers first, the rest stay in reserve (and survive the battle).
-	pool.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
+	if faction == Game.REPUBLIC:
+		var who := muster(pool)
+		for e in who[1]:
+			_hold_back(e)
+		pool = who[0]
+	else:
+		pool.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells := []
 	var xs := [0, 1] if faction == Game.REPUBLIC else [cols - 1, cols - 2]
 	for x in xs:
@@ -1206,10 +1262,7 @@ func _deploy(faction: String, pool: Array) -> void:
 			cells.push_front(inside[k])
 	for i in pool.size():
 		if i >= MAX_DEPLOY or i >= cells.size():
-			# (Test battles' made-up units have army -1: give them a reserve too.)
-			if not reserves.has(pool[i].army):
-				reserves[pool[i].army] = []
-			reserves[pool[i].army].append(pool[i].t)
+			_hold_back(pool[i])
 			continue
 		units.append(_make_unit(pool[i].t, pool[i].army, faction, cells[i]))
 
@@ -3097,6 +3150,7 @@ func _left(fight: int) -> bool:
 ## A save was loaded, or the title screen asked for, in the middle of this: it
 ## never ends, and nothing comes of it.
 func drop() -> void:
+	boarding = {}
 	if not visible:
 		return
 	_ending = true
@@ -3229,9 +3283,12 @@ func _finish(winner: String) -> void:
 	for u in units:
 		if u.side == Game.REPUBLIC and not u.get("turret", false) and not u.t.get("captive", false) and not u.t.get("ally", false):
 			Game.log_fight(u.t, where, winner == Game.REPUBLIC, int(u.get("kills", 0)), u.hp <= 0 and not tutorial and not _lifted(u))
+	# (Each of the droids you fought stood for more than one: with them gone,
+	# so are the ones who weren't on the field at all.)
+	var gone: Array = aside if winner == Game.REPUBLIC else []
 	var survivors := {}
 	for k in reserves:
-		survivors[k] = reserves[k].duplicate()
+		survivors[k] = reserves[k].filter(func(t): return not gone.any(func(o): return is_same(o, t)))
 	for u in units:
 		if (u.hp > 0 or _lifted(u)) and not u.get("turret", false) and not u.t.get("captive", false):
 			if not survivors.has(u.army):
@@ -3421,6 +3478,7 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 	var out := []
 	var strength: float = clampf(Game.prize_strength(d), 0.15, 1.5) * float(plan.get("crew", 1.0))
 	var green: bool = Game.prize_green(d)      # (one of your first: one B2 and no officers)
+	var guards: float = Game.prize_guards(d)
 	plan.green = green
 	var due := rng.randf()
 	var n := 0
@@ -3433,9 +3491,7 @@ func garrison(plan: Dictionary, d: Dictionary, rng: RandomNumberGenerator) -> Ar
 			cells[k] = cells[j]
 			cells[j] = tmp
 		var guard: bool = post.get("guard", false)
-		var want := float(post.n) * (1.0 if guard else strength)
-		if guard and green:
-			want = 1.0
+		var want := guards if guard else float(post.n) * strength
 		var count := int(want)
 		if not guard:
 			# (What is left over goes to the next post, so the number aboard is
@@ -3486,20 +3542,20 @@ func _deck_setup(rep: Array, cis: Array) -> void:
 	for p in rep:
 		if p.army != -1 and not reserves.has(p.army):
 			reserves[p.army] = []
-	rep.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
 	var cells: Array = deck.deploy.duplicate()
 	cells.shuffle()
 	# Nearest the hangar door first: nobody wants to start behind the gunship.
 	var gate := Vector2(deck.rooms[0].door)
 	cells.sort_custom(func(x, y): return Vector2(x).distance_to(gate) < Vector2(y).distance_to(gate))
-	var party: int = maxi(MAX_DEPLOY, int(deck.get("party", MAX_DEPLOY)))
-	for i in rep.size():
-		if i >= party or i >= cells.size():
-			if not reserves.has(rep[i].army):
-				reserves[rep[i].army] = []
-			reserves[rep[i].army].append(rep[i].t)
+	var room := Game.prize_room(String(deck.get("size", "frigate")))
+	var who := muster(rep, maxi(MAX_DEPLOY, int(deck.get("party", MAX_DEPLOY))), room)
+	for i in who[0].size():
+		if i >= cells.size():
+			_hold_back(who[0][i])
 			continue
-		units.append(_make_unit(rep[i].t, rep[i].army, Game.REPUBLIC, cells[i]))
+		units.append(_make_unit(who[0][i].t, who[0][i].army, Game.REPUBLIC, cells[i]))
+	for e in who[1]:
+		_hold_back(e)
 	for e in cis:
 		var u := _make_unit(e.t, -1, Game.CIS, e.cell)
 		u.post = int(e.get("post", -1))
@@ -4017,7 +4073,7 @@ const HINTS := [
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
-	["util", "4: class ability\nPike: medkit. Tessek: mark. Riflemen: thermal detonator.", true],
+	["util", "4: class ability\nCider: medkit. Soi: mark. Riflemen: thermal detonator.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
 	["", "{goal}\nCamera: WASD, Q and E", false],
 ]
@@ -4027,6 +4083,8 @@ func _hint_next() -> void:
 	if not tutorial or _tutorial_step >= HINTS.size():
 		hud.lesson("")
 		return
+	if String(HINTS[_tutorial_step][0]) == "interact" and not alive(Game.REPUBLIC).any(func(u): return u.get("slicer", false)):
+		_tutorial_step += 1      # (Chime stayed aboard: nobody here can open that lock)
 	hud.lesson(String(HINTS[_tutorial_step][1]).replace("{goal}", _goal_word))
 
 

@@ -308,12 +308,17 @@ static func hostile(faction: String) -> bool:
 ## any more (Prologue.sync_roster takes him out of older saves).
 func make_rescue_team() -> Dictionary:
 	var crew := []
-	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial for you.
+	var stay := []
+	# Casper's story clones (Cast.TUTORIAL): they fight the tutorial for you,
+	# as many of them as a detachment has room for.
 	for c in Cast.TUTORIAL:
-		var ci := Cast.info(c.id)
-		crew.append({"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role,
-			"cast": c.id})
-	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "modules": ["turbolaser_1", "plating_1"], "squads": [{"name": "Rescue team", "troopers": crew}]}
+		var t := {"name": Cast.surname(String(c.id)), "num": c.num, "rank": c.rank, "role": c.role, "cast": c.id}
+		if c.id in Cast.ABOARD:
+			stay.append(t)
+		else:
+			crew.append(t)
+	return {"name": "Mixoo-1", "ship": "mixoo", "space_pos": MIXOO_START, "modules": ["turbolaser_1", "plating_1"],
+		"squads": [{"name": "Rescue team", "troopers": crew}, {"name": RESERVES, "spare": true, "troopers": stay}]}
 
 
 func make_venator() -> Dictionary:
@@ -1774,7 +1779,16 @@ func defence_of(pid: String) -> int:
 	return n
 
 
-## Only one detachment fights at a time: the one with the most fit troopers.
+## What a detachment is worth in a fight, to compare them: the men who would
+## land, and what rank they are. (The reserves only go if there's nobody else.)
+func team_worth(sq: Dictionary) -> int:
+	var men := TeamSize.landing(sq.get("troopers", []).filter(func(t): return not t.get("wounded", false)))
+	if sq.get("spare", false):
+		return mini(men.size(), 1)
+	return men.reduce(func(n, t): return n + 1000 - 10 * rank_order(String(t.get("rank", "private"))), 0)
+
+
+## Only one detachment fights at a time: the one that can land the most men.
 func field_squad(pid: String) -> Dictionary:
 	# The detachment you picked to land goes first.
 	var pick: Dictionary = landing_choice.get(pid, {})
@@ -1793,13 +1807,7 @@ func field_squad(pid: String) -> Dictionary:
 	var best_n := 0
 	for a in armies_at(pid, REPUBLIC):
 		for sq in a.squads:
-			var n := 0
-			for t in sq.troopers:
-				if not t.get("wounded", false):
-					n += 1
-			# (the reserves only go if there's nobody else)
-			if sq.get("spare", false):
-				n = mini(n, 1)
+			var n := team_worth(sq)
 			if n > best_n:
 				best_n = n
 				best = {"army": a, "squad": sq}
@@ -2426,6 +2434,8 @@ func battle_spoils(pid: String, spoils: Dictionary, rescued: Array, army_id: int
 			if String(s2.name) == squad_name:
 				sq = s2
 		t.wounded = true   # he was a prisoner: the infirmary first
+		if RankRules.team_problem(t, sq) != "":
+			sq = reserves_of(a)      # (the men who got him out are a full detachment)
 		sq.troopers.append(t)
 		_tag(sq)
 		_log("Freed: %s, prisoner on %s. Now in %s." % [t.name, where, sq.name])
@@ -2602,6 +2612,11 @@ func _retreat(a: Dictionary) -> void:
 	message.emit("%s: destroyed" % a.name)
 
 
+## The men of a detachment who go down when it lands ({army, squad}: field_squad).
+func landing_team(field: Dictionary) -> Array:
+	return [] if field.is_empty() else TeamSize.landing(field.squad.troopers.filter(func(t): return not t.get("wounded", false)))
+
+
 ## Quick dice-roll battle (also used for every fight while you're away).
 ## Your side fields one detachment; the world's defences and Venators in
 ## orbit fire on the attackers first.
@@ -2609,24 +2624,31 @@ func auto_resolve(planet_id: String) -> String:
 	var sides := {REPUBLIC: [], CIS: []}
 	var field := field_squad(planet_id)
 	var fought := []
+	var aside := []         # droids this fight isn't about (TeamSize.pick), as [{t, army}]
 	if not field.is_empty():
-		for t in field.squad.troopers:
-			if not t.get("wounded", false):
-				fought.append(t)
-				sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0))})
+		for t in landing_team(field):
+			fought.append(t)
+			sides[REPUBLIC].append({"t": t, "army": field.army.id, "hp": 3 + rank_info(t.rank).hp + int(t.get("armour", 0))})
+	var foes_here := []
 	for a in enemies_at(planet_id):
 		for sq in a.squads:
 			for t in sq.troopers:
-				var tough := 2 if t.get("hutt", false) else 0
-				if t.get("boss", false):
-					tough = 10
-				sides[CIS].append({"t": t, "army": a.id, "hp": 3 + tough + rank_info(t.rank).hp + DroidKinds.lead(t)})
+				foes_here.append({"t": t, "army": a.id})
+	if not fought.is_empty():
+		var who := TeamSize.pick(foes_here)
+		foes_here = who[0]
+		aside = who[1]
+	for e in foes_here:
+		var tough := 2 if e.t.get("hutt", false) else 0
+		if e.t.get("boss", false):
+			tough = 10
+		sides[CIS].append({"t": e.t, "army": e.army, "hp": 3 + tough + rank_info(e.t.rank).hp + DroidKinds.lead(e.t)})
 	# Ground guns first, then whoever holds the sky (part 5): each fire
 	# support call is worth three hits, on either side.
 	var sky := orbit_state(planet_id)
 	var bonus := take_ground_bonus(planet_id)
 	var rain := {CIS: ground_guns(planet_id) * 2 + (int(sky.strikes) + int(bonus.strikes)) * STRIKE_HITS + (2 if bonus.strafe else 0),
-		REPUBLIC: int(sky.foe_strikes) * STRIKE_HITS}
+		REPUBLIC: TeamSize.few(int(sky.foe_strikes) * STRIKE_HITS)}
 	for f in rain:
 		for k in int(rain[f]):
 			if sides[f].is_empty():
@@ -2664,13 +2686,17 @@ func auto_resolve(planet_id: String) -> String:
 			if not survivors.has(u.army):
 				survivors[u.army] = []
 			survivors[u.army].append(u.t)
-	# Squads that stayed off the field come through untouched.
+	# (The droids who weren't in it: gone with the others, or still there.)
+	if not sides[CIS].is_empty():
+		for e in aside:
+			if not survivors.has(e.army):
+				survivors[e.army] = []
+			survivors[e.army].append(e.t)
+	# Whoever stayed off the field comes through untouched.
 	for a in armies_at(planet_id, REPUBLIC):
 		for sq in a.squads:
-			if not field.is_empty() and sq == field.squad:
-				continue
 			for t in sq.troopers:
-				if not t.get("wounded", false):
+				if not t.get("wounded", false) and not fought.any(func(o): return is_same(o, t)):
 					if not survivors.has(a.id):
 						survivors[a.id] = []
 					survivors[a.id].append(t)
@@ -2970,6 +2996,10 @@ func load_data(data) -> bool:
 	kamino = data.get("kamino", {})
 	officers = data.get("officers", {})
 	contacts = data.get("contacts", {})
+	# (Before anybody is put in a detachment: how many fit in one is research.)
+	lab_state = data.get("lab", {})
+	if not data.has("lab"):
+		_rename_old_modules()
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	_sync_prizes()
@@ -2980,9 +3010,6 @@ func load_data(data) -> bool:
 	Finds.sync()
 	Beside.sync()
 	Contacts.sync()
-	lab_state = data.get("lab", {})
-	if not data.has("lab"):
-		_rename_old_modules()
 	fittings.migrate()
 	lab.sync_fighters()
 	_thin_skies()
@@ -3833,10 +3860,9 @@ func space_battle_over(b: Dictionary, won: bool) -> void:
 func pods_landed(b: Dictionary, pod: Dictionary) -> void:
 	var pid: String = b.pid if b.pid != "" else b.get("pod_dest", HOME)
 	var p: Dictionary = planets[pid]
-	var sq := {"name": pod.squad, "phase": pod.get("phase", ""), "troopers": pod.troopers}
+	var sq := pod_squad(pod)
 	if p.owner == REPUBLIC or p.owner == ALLY:
-		var g := _garrison(pid)
-		g.squads.append(sq)
+		take_squad(_garrison(pid), sq)
 		_report("Escape pods from %s: landed safely on %s" % [pod.squad, p.name])
 	elif hostile(p.owner):
 		if not p.has("captives"):
@@ -3846,7 +3872,7 @@ func pods_landed(b: Dictionary, pod: Dictionary) -> void:
 	elif not json_led and _closest_owned(pid) != "":
 		# (Only tracker campaigns have docks to come home through.)
 		var to := _closest_owned(pid)
-		_garrison(to).squads.append(sq)
+		take_squad(_garrison(to), sq)
 		_report("Escape pods on %s: %s crew rescued, flown to %s" % [p.name, pod.squad, planets[to].name])
 	else:
 		for t in pod.troopers:
@@ -3864,7 +3890,7 @@ func _bring_in_stranded() -> void:
 	if men.is_empty() or to == "":
 		return
 	arrivals = arrivals.filter(func(t): return String(t.get("tracker_id", "")) != "")
-	_garrison(to).squads.append({"name": "Found again", "troopers": men})
+	reserves_of(_garrison(to)).troopers.append_array(men)
 	_log("Rescued from escape pods: %d men, now on %s" % [men.size(), planets[to].name])
 
 
@@ -3882,7 +3908,7 @@ func _liberated(pid: String) -> void:
 	var g := _garrison(pid)
 	var n := 0
 	for sq in p.captives:
-		g.squads.append(sq)
+		take_squad(g, sq)
 		n += sq.troopers.size()
 	p.captives = []
 	_report("Prisoners freed: %d, on %s" % [n, p.name], "freed", {"planet": p.name, "n": n})
@@ -4413,7 +4439,7 @@ func orbit_state(pid: String) -> Dictionary:
 		out.state = "theirs"
 		out.short = "Orbit: enemy"
 		out.foe_strikes = mini(STRIKE_MAX, ceili(theirs))
-		out.line = "Orbit: enemy. Expect %d bombardment%s." % [out.foe_strikes, "" if out.foe_strikes == 1 else "s"]
+		out.line = "Orbit: enemy. Bombardments: %d." % TeamSize.few(int(out.foe_strikes))      # (as many as come down on one detachment)
 	return out
 
 
@@ -4644,7 +4670,7 @@ func _relief_over(b: Dictionary, won: bool) -> void:
 ## one you picked to land, otherwise the biggest fit one that was there.
 func _landing_squad(b: Dictionary) -> Array:
 	var pick: Dictionary = landing_choice.get(b.pid, {})
-	var best := []
+	var best := {}
 	var most := 0
 	for u in b.units:
 		if u.side != REPUBLIC or not u.has("army_id"):
@@ -4654,15 +4680,12 @@ func _landing_squad(b: Dictionary) -> Array:
 			continue
 		for sq in a.squads:
 			if not pick.is_empty() and int(pick.army) == int(a.id) and String(pick.squad) == String(sq.name):
-				return sq.troopers
-			var fit := 0
-			for t in sq.troopers:
-				if not t.get("wounded", false):
-					fit += 1
-			if fit > most:
-				most = fit
-				best = sq.troopers
-	return best
+				return landing_team({"squad": sq})
+			var worth := team_worth(sq)
+			if worth > most:
+				most = worth
+				best = {"squad": sq}
+	return landing_team(best)
 
 
 # ---------------------------------------------------------------- pirates
@@ -4798,7 +4821,7 @@ signal prize_adrift(pid: String)          # a ship was left adrift (the hub show
 const PRIZE_SECS := 4.0 * 3600.0          # how long she drifts before her droids get her under way
 const PRIZE_DECK := {"munificent": "frigate", "recusant": "frigate", "providence": "capital", "subjugator": "super", "lucrehulk": "super",
 	"venator": "capital"}   # (only the Emberwake: no other Venator flies for them, v0.52)
-const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # how many of a detachment go in
+const PRIZE_PARTY := {"frigate": 8, "capital": 10, "super": 12}      # the boarding party PRIZE_CREW is made for (prize_room: how many go in)
 const PRIZE_CREW := {"frigate": 15.0, "capital": 18.0, "super": 23.0}   # droids aboard at full strength
 const PRIZE_SENATE := {"frigate": 4, "capital": 7, "super": 10}      # Senate support for the hull
 const PRIZE_INTEL := {"frigate": 25, "capital": 35, "super": 50}     # intel on the nearest Separatist world
@@ -4869,18 +4892,44 @@ func _sync_prizes() -> void:
 			d.leader = _tactical_droid()
 
 
+## How many of a detachment go aboard a ship this size: all it has room for
+## (TeamSize). The big detachments of a tracker campaign: PRIZE_PARTY.
+func prize_room(deck: String) -> int:
+	return int(PRIZE_PARTY.get(deck, 8)) if json_led else TeamSize.limit()
+
+
+## PRIZE_CREW is the crew for a boarding party of PRIZE_PARTY men. A smaller
+## detachment meets a part of it. (Much less than half for four: the guard at the
+## bridge is there for them as well.) With new clones, by the computer: 4 take
+## a frigate about 4 times out of 5, 6 and 8 nearly always.
+const PRIZE_SHARE := {4: 0.4, 6: 0.7, 8: 1.0}
+const PRIZE_FEWEST := 0.22               # no ship has fewer than the first one you board, and that was made for four
+
+func prize_share(deck: String) -> float:
+	var room := prize_room(deck)
+	var made_for := int(PRIZE_PARTY.get(deck, 8))
+	return 1.0 if room >= made_for else float(PRIZE_SHARE.get(room, 1.0)) * 8.0 / made_for
+
+
 ## How many droids are left aboard, as a share of a full crew.
 func prize_strength(d: Dictionary) -> float:
 	var g := float(d.get("garrison", 1.0))
-	if d.get("test", false) or d.has("story"):
+	if d.get("test", false):
 		return g
 	var n := int(flags.get("boardings", 0))
-	return g * float(PRIZE_DIFF.get(difficulty, 1.0)) * (float(PRIZE_EASE[n]) if n < PRIZE_EASE.size() else 1.0)
+	var gentle: float = 1.0 if d.has("story") or n >= PRIZE_EASE.size() else float(PRIZE_EASE[n])
+	var part := g * minf(prize_share(String(d.get("deck", "frigate"))), gentle)
+	return maxf(part, minf(g * gentle, PRIZE_FEWEST)) * (1.0 if d.has("story") else float(PRIZE_DIFF.get(difficulty, 1.0)))
 
 
 ## ... and as a number: the bridge guard is always at its post.
 func prize_crew(d: Dictionary) -> float:
-	return (1.0 if prize_green(d) else 2.0) + (float(PRIZE_CREW[String(d.get("deck", "frigate"))]) - 2.0) * prize_strength(d)
+	return prize_guards(d) + (float(PRIZE_CREW[String(d.get("deck", "frigate"))]) - 2.0) * prize_strength(d)
+
+
+## B2s at the bridge: two, one for a detachment of four and on your first boardings.
+func prize_guards(d: Dictionary) -> float:
+	return 1.0 if prize_green(d) else float(TeamSize.few(2, mini(TeamSize.MOST, prize_room(String(d.get("deck", "frigate"))))))
 
 
 ## Is this one of your first boardings?
@@ -4929,15 +4978,11 @@ func prize_parties(pid: String) -> Array:
 	var out := []
 	for a in armies_at(pid, REPUBLIC):
 		for sq in a.get("squads", []):
-			var fit := 0
-			var power := 0.0
-			for t in sq.troopers:
-				if t.get("wounded", false):
-					continue
-				fit += 1
-				power += _prize_man(t)
-			if fit > 0:
-				out.append({"army": a, "squad": sq, "fit": fit, "power": power})
+			var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
+			if not json_led:
+				men = TeamSize.landing(men)
+			if not men.is_empty():
+				out.append({"army": a, "squad": sq, "fit": men.size(), "power": men.reduce(func(n, t): return n + _prize_man(t), 0.0)})
 	# (the reserves last: they go if you say so)
 	out.sort_custom(func(x, y):
 		if x.squad.get("spare", false) != y.squad.get("spare", false):
@@ -4970,16 +5015,12 @@ func prize_problem(d: Dictionary) -> String:
 	return ""
 
 
-## The men of a detachment who'd go aboard: the fit ones, best first, as many
-## as the gunship takes for a ship this size.
+## The men of a detachment who'd go aboard: the fit ones, in the order they
+## land anywhere, as many as there's room for.
 func prize_men(d: Dictionary, sq: Dictionary) -> Array:
 	var men: Array = sq.troopers.filter(func(t): return not t.get("wounded", false))
-	# (whoever you made their leader goes, whatever the odds say)
-	men.sort_custom(func(x, y):
-		if x.get("lead", false) != y.get("lead", false):
-			return x.get("lead", false)
-		return _prize_man(x) > _prize_man(y))
-	return men.slice(0, int(PRIZE_PARTY[String(d.get("deck", "frigate"))]))
+	men.sort_custom(TeamSize.before)
+	return men.slice(0, prize_room(String(d.get("deck", "frigate"))))
 
 
 ## What she's worth if you take her: {credits, supplies, senate}.
@@ -5394,6 +5435,8 @@ func patrol_problem(pid: String, a: Dictionary, sq: Dictionary, swap := false) -
 		return "Your own worlds only"
 	if a.is_empty() or a.planet != pid or in_transit(a):
 		return "%s: not at %s" % [a.get("name", "They"), planets[pid].name]
+	if sq.get("spare", false):
+		return "Reserves: not a detachment"
 	if not sq.get("troopers", []).any(func(t): return not t.get("wounded", false)):
 		return "%s: no fit troopers" % sq.get("name", "that detachment")
 	var cur := patrol_of(pid)
@@ -5471,8 +5514,8 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 	if army_size(to) + sq.troopers.size() > ship_capacity(to):
 		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
 	from.squads.erase(sq)
-	to.squads.append(sq)
-	Contacts.team_moved(int(from.id), String(sq.name), int(to.id), String(sq.name))
+	take_squad(to, sq)
+	Contacts.team_moved(int(from.id), String(sq.name), int(to.id), String(reserves_of(to).name if sq.get("spare", false) else sq.name))
 	changed.emit()
 	return "%s moved to %s." % [sq.name, to.name]
 
@@ -5496,7 +5539,7 @@ func leader_of(sq: Dictionary) -> Dictionary:
 	for t in sq.get("troopers", []):
 		if t.get("hero", false) and t.get("look", "") == "officer":
 			return t   # wherever you are, you're in charge
-		if best.is_empty() or seniority(t) < seniority(best):
+		if best.is_empty() or TeamSize.before(t, best):
 			best = t
 	return best
 
@@ -5548,6 +5591,39 @@ func reserves_of(a: Dictionary) -> Dictionary:
 	var sq := {"name": RESERVES if not _team_called(a, RESERVES) else "Spare men", "spare": true, "troopers": []}
 	a.squads.append(sq)
 	return sq
+
+
+## A whole detachment comes aboard (or into a garrison). There's one lot of
+## reserves on every ship: more of them join it.
+func take_squad(a: Dictionary, sq: Dictionary) -> void:
+	if sq.get("spare", false):
+		reserves_of(a).troopers.append_array(sq.troopers)
+	else:
+		a.squads.append(sq)
+	_reserves_last(a)
+
+
+## The men out of an escape pod, as the detachment they were.
+func pod_squad(pod: Dictionary) -> Dictionary:
+	var sq := {"name": pod.squad, "phase": pod.get("phase", ""), "troopers": pod.troopers}
+	if pod.get("spare", false):
+		sq.spare = true
+	return sq
+
+
+## Men who join you: the first detachment of this ship with room for each, or
+## else the reserves.
+func join_up(a: Dictionary, men: Array) -> void:
+	for t in men:
+		var to := {}
+		for s in a.squads:
+			if to.is_empty() and not s.get("spare", false) and RankRules.team_problem(t, s) == "":
+				to = s
+		if to.is_empty():
+			to = reserves_of(a)
+		to.troopers.append(t)
+		_tag(to)
+	_reserves_last(a)
 
 
 func _reserves_last(a: Dictionary) -> void:
@@ -5605,6 +5681,43 @@ func move_man(t: Dictionary, to: Dictionary, sq: Dictionary) -> String:
 			s.troopers.remove_at(at)
 			t.erase("lead")
 			sq.troopers.append(t)
+			queue_save()
+			changed.emit()
+			return ""
+	return "No longer in your army"
+
+
+## Two men change places: one out of this detachment (`to` is its ship), one
+## out of any other or the reserves. The way into a full one. "" = done, else
+## why not.
+func swap_men(mine: Dictionary, theirs: Dictionary, to: Dictionary, sq: Dictionary) -> String:
+	var here: int = sq.troopers.find_custom(func(m): return is_same(m, mine))
+	for a in armies:
+		if a.faction != REPUBLIC or here < 0:
+			continue
+		for s in a.squads:
+			var at: int = s.troopers.find_custom(func(m): return is_same(m, theirs))
+			if at < 0:
+				continue
+			if is_same(s, sq):
+				return ""
+			for e in [[theirs, sq, mine], [mine, s, theirs]]:
+				var left: Dictionary = (e[1] as Dictionary).duplicate()
+				left.troopers = e[1].troopers.filter(func(m): return not is_same(m, e[2]))
+				var no := RankRules.corporal_problem(e[0], left)
+				if no != "":
+					return no
+			if not is_same(a, to):
+				var why := ferry_problem(a, to)
+				if why != "":
+					return why
+				for t in [mine, theirs]:
+					if t.get("in_infirmary", false):
+						return "%s is in the infirmary" % t.name
+			mine.erase("lead")
+			theirs.erase("lead")
+			sq.troopers[here] = theirs
+			s.troopers[at] = mine
 			queue_save()
 			changed.emit()
 			return ""

@@ -240,7 +240,7 @@ func _row(i: int) -> Button:
 	# What it is, as stats, in the words every screen uses (TeamStats). When
 	# its commander is hurt and stays aboard, the row also names who takes it
 	# down instead: the man whose face is on it.
-	var facts: Array = TeamStats.lines(sq)
+	var facts: Array = TeamStats.lines(sq, Muster.room())
 	if not sq.get("spare", false) and not men.is_empty() and not is_same(boss, Game.leader_of(sq)):
 		facts = facts.slice(0, 2)
 		facts.append(["Acting Commander", "%s %s" % [Ranks.info(String(boss.rank)).n, boss.name], false])

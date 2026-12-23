@@ -1429,7 +1429,7 @@ func dress_team_pad(team := {}) -> void:
 			if team.is_empty() and not sq.troopers.is_empty():
 				team = sq
 	var men: Array = team.get("troopers", []).duplicate()
-	men.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	men.sort_custom(TeamSize.before)
 	men = men.slice(0, 5)
 	var key := str(men.map(TrooperRig.look_for))
 	if String(pad.get_meta("key", "")) == key:

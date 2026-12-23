@@ -219,11 +219,11 @@ const PLOT := {
 		# an outpost, and from a man in the medbay cleaning his rifle)
 		{"id": "sully_2", "title": "Good call", "turn": 0, "rel": 0, "after": "outpost", "nodes": {
 			"start": {"say": ["Sir. Been meaning to say something.", "Good call at the outpost. For someone a month out of a cell.",
-				"I'm always at the back, see. That's my spot. You notice things from there.",
-				"Most days the lads look over their shoulders when it gets loud. For whoever's going to tell them what to do.",
-				"They didn't, sir. They were looking at you."],
-				"opts": [["\"You had the back covered.\"", "back", 4], ["\"I was making it up as I went.\"", "up", 3]]},
-			"back": {"say": ["Somebody has to, sir.", "It's mostly looking at Cider's boots. He walks on the outsides of them. I've told him."], "opts": [["\"Thank you, Marker.\"", "", 2]]},
+				"I had the ramp and the comm, see. That's my spot. You notice things from there.",
+				"Most days the lads go quiet when it gets loud. Waiting for whoever's going to tell them what to do.",
+				"They didn't, sir. They were already listening for you."],
+				"opts": [["\"You had the ship covered.\"", "back", 4], ["\"I was making it up as I went.\"", "up", 3]]},
+			"back": {"say": ["Somebody has to, sir.", "It was mostly looking at a ramp. Nobody touched it."], "opts": [["\"Thank you, Marker.\"", "", 2]]},
 			"up": {"say": ["...Don't tell Finch that. He sleeps better thinking there's a plan.", "I do too. I'll forget you said it."], "opts": [["\"Said what?\"", "", 3]]},
 		}},
 	],

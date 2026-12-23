@@ -156,13 +156,13 @@ Minks: You're the ranking officer, General. Your orders.
 
 [label push]
 [set outpost push]
-Soi: That's what I like to hear, sir! Vale, Chime, Marker, Bell: on me. Cider, keep up.
+Soi: That's what I like to hear, sir! Chime, Bell: on me. Cider, keep up. Vale, Marker: nobody touches this ship.
 [jump go]
 
 [label quiet]
 [set outpost quiet]
 Minks: Rook will like that. He likes anything that ends with droids not knowing what hit them.
-Soi: Vale, Chime, Marker, Bell: on me. Cider, keep up.
+Soi: Chime, Bell: on me. Cider, keep up. Vale, Marker: nobody touches this ship.
 [jump go]
 
 [label go]

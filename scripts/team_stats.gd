@@ -10,30 +10,65 @@ static func commander(sq: Dictionary) -> String:
 	return "" if t.is_empty() or sq.get("spare", false) else "%s %s" % [Ranks.info(String(t.rank)).n, t.name]
 
 
-## "5/6": how many of them can fight, out of how many there are.
-static func strength(sq: Dictionary) -> String:
-	var men: Array = sq.get("troopers", [])
-	return "%d/%d" % [men.filter(func(t): return not t.get("wounded", false)).size(), men.size()]
+## "3/4": how many of them go down, out of how many a detachment has room for
+## (TeamSize). In the reserves: how many can fight, out of how many there are.
+## room: they're about to go, and this many of them can (a boarding party can
+## be bigger than a detachment, Game.prize_room, and the reserves go as one).
+static func strength(sq: Dictionary, room := 0) -> String:
+	if sq.get("spare", false) and room <= 0:
+		return "%d/%d" % [fit(sq), (sq.get("troopers", []) as Array).size()]
+	return "%d/%d" % [mini(fit(sq), _room(room)), _room(room)]
 
 
-static func soldiers(sq: Dictionary) -> String:
-	return "%s %s" % [strength(sq), "soldier" if sq.get("troopers", []).size() == 1 else "soldiers"]
+static func soldiers(sq: Dictionary, room := 0) -> String:
+	return "%s %s" % [strength(sq, room), "soldier" if sq.get("spare", false) and room <= 0 and sq.get("troopers", []).size() == 1 else "soldiers"]
+
+
+## How many of them aren't wounded.
+static func fit(sq: Dictionary) -> int:
+	return (sq.get("troopers", []) as Array).filter(func(t): return not t.get("wounded", false)).size()
+
+
+static func _room(room: int) -> int:
+	return room if room > 0 else TeamSize.limit()
+
+
+## How many of them can fight but have to wait aboard: a detachment from
+## before there was a limit, a unit out of the tracker, or more reserves than
+## can go.
+static func waiting(sq: Dictionary, room := 0) -> int:
+	return 0 if sq.get("spare", false) and room <= 0 else maxi(0, fit(sq) - _room(room))
+
+
+## Does it go down short of men because some are wounded?
+static func short(sq: Dictionary, room := 0) -> bool:
+	return fit(sq) < (sq.get("troopers", []) as Array).size() and (sq.get("spare", false) and room <= 0 or fit(sq) < _room(room))
 
 
 ## What a detachment is, as stats (Casper, Dec 22: "less like a sentence and
 ## more like stats: Detachment Commander: Corporal Soi / Squad Size: 6/6
 ## soldiers"). Pairs of [name, value, is it bad news].
-static func lines(sq: Dictionary) -> Array:
+static func lines(sq: Dictionary, room := 0) -> Array:
 	var out := []
 	if commander(sq) != "":
 		out.append(["Detachment Commander", commander(sq), Game.leader_of(sq).get("wounded", false)])
-	var n: int = sq.get("troopers", []).size()
-	var hurt: int = sq.get("troopers", []).filter(func(t): return t.get("wounded", false)).size()
-	out.append(["Fit For Duty" if sq.get("spare", false) else "Squad Size", soldiers(sq), hurt > 0])
+	var hurt: int = (sq.get("troopers", []) as Array).size() - fit(sq)
+	out.append(["Fit For Duty" if sq.get("spare", false) and room <= 0 else "Squad Size", soldiers(sq, room), short(sq, room)])
+	if waiting(sq, room) > 0:
+		out.append(["Waiting Aboard", str(waiting(sq, room)), false])
 	if hurt > 0:
 		out.append(["Wounded", str(hurt), true])
-	elif n > 8 and not sq.get("spare", false):
-		out.append(["Ground Fights", "8 at a time", false])
+	return out
+
+
+## How big a detachment can be, and the way to more, for the screen where you
+## build them.
+static func limits() -> Array:
+	var out := ["Limit: %d soldiers" % TeamSize.limit()]
+	var next := TeamSize.next()
+	if not next.is_empty():
+		var a: Dictionary = Game.lab.active()
+		out.append("Next: %d, %s" % [next.men, "researching" if String(a.get("id", "")) == next.project else "research (Vale)"])
 	return out
 
 

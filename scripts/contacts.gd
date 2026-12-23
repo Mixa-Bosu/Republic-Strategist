@@ -547,7 +547,8 @@ static func droids(reg: String) -> int:
 	var n := 1 if offer(reg).has("boss") else 0
 	for k in offer(reg).get("droids", []):
 		n += int(k[1])
-	return n
+	# (As many as Battle puts in front of a detachment of yours and them.)
+	return TeamSize.droids(n, mini(TeamSize.MOST, TeamSize.limit() + (job(reg).get("men", []) as Array).size()))
 
 
 # ================================================================ your answer
@@ -682,9 +683,11 @@ static func lend(reg: String, picked: Array) -> String:
 			return "%s: not available" % e.t.name
 	var gone := []
 	for e in picked:
+		e.of = e.squad.troopers.size()
+	for e in picked:
 		e.squad.troopers.erase(e.t)
 		e.t.erase("lead")
-		gone.append({"t": e.t, "army": int(e.army.id), "squad": String(e.squad.name)})
+		gone.append({"t": e.t, "army": int(e.army.id), "squad": String(e.squad.name), "of": int(e.of)})
 	out().append({"reg": reg, "job": String(j.id), "back": Game.turn + int(j.turns), "men": gone})
 	Game.tidy_teams()
 	state(reg).offer = {}
@@ -742,7 +745,9 @@ static func _put_back(m: Dictionary) -> void:
 			Prologue.berth([m.t], "Back from loan")
 			return
 	for sq in a.squads if int(a.id) == int(m.army) else []:
-		if String(sq.name) == String(m.squad) and RankRules.team_problem(m.t, sq) == "":
+		# (A detachment from before there was a limit is as big again as it was.)
+		var full: bool = TeamSize.room(sq) <= 0 and sq.troopers.size() >= int(m.get("of", 0))
+		if String(sq.name) == String(m.squad) and not full and RankRules.corporal_problem(m.t, sq) == "":
 			sq.troopers.append(m.t)
 			return
 	Game.reserves_of(a).troopers.append(m.t)
@@ -871,14 +876,15 @@ static func help(pid: String, kinds: Array) -> Dictionary:
 
 
 ## A detachment and the men of theirs who are with it, as the battle wants
-## them: eight fit on the field, so yours make room, the lowest ranks first.
-## spare: whoever of yours has to stay behind lands in here.
+## them: as many of yours as land together (TeamSize), and eight in all, so
+## yours make room, the lowest ranks first. spare: whoever of yours has to stay
+## behind lands in here.
 static func beside(mine: Array, men: Array, spare := []) -> Array:
 	if men.is_empty():
 		return mine
 	var out := mine.duplicate()
-	out.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
-	var room: int = 8 - men.size()       # (Battle.MAX_DEPLOY)
+	out.sort_custom(func(x, y): return TeamSize.before(x.t, y.t))
+	var room := mini(TeamSize.limit(), TeamSize.MOST - men.size())
 	spare.append_array(out.slice(room))
 	return out.slice(0, room) + men.map(func(t): return {"t": t, "army": -3})
 

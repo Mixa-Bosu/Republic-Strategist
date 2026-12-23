@@ -118,12 +118,15 @@ static func _pick_up() -> void:
 		var n := mini(room, waiting())
 		if n <= 0:
 			continue
-		s.drafts = int(s.get("drafts", 0)) + 1
-		var squad := {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
-		a.squads.append(squad)   # (first, so no two of them get the same name)
+		var squad := {}
 		for i in n:
+			if squad.is_empty() or TeamSize.room(squad) <= 0:
+				s.drafts = int(s.get("drafts", 0)) + 1
+				squad = {"name": "Kamino Draft %d" % int(s.drafts), "troopers": []}
+				a.squads.append(squad)   # (first, so no two of them get the same name)
 			squad.troopers.append(fresh_clone())
-		Game._tag(squad)
+			Game._tag(squad)
+		Game._reserves_last(a)
 		s.waiting = waiting() - n
 		s.fresh = int(s.get("fresh", 0)) + n   # (to train: the comlink says so until you've been to the lockers)
 		Game._report("%s: picked up %d clone%s at Kamino.%s" % [a.name, n, "" if n == 1 else "s", " Training: in the lockers." if Training.any_open() else ""],
