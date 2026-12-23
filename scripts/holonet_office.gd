@@ -891,12 +891,12 @@ func _requisitions_page() -> void:
 	var col := _scroller("requisitions", _body)
 	var s := Envoy.state()
 	var st := _section(col, "Where's Chime", "Locked: needs Chime as Lance Corporal")
-	var wl := UITheme.label("L/Cpl Chime is %s." % _where_text(), 18, UITheme.GOLD if Envoy.there() else UITheme.TEXT, true)
+	var wl := UITheme.label("L/Cpl. Chime is %s." % _where_text(), 18, UITheme.GOLD if Envoy.there() else UITheme.TEXT, true)
 	st.add_child(wl)
 	if String(s.state) in ["out", "back"]:
 		_live.append(func():
 			if is_instance_valid(wl):
-				wl.text = "L/Cpl Chime is %s." % _where_text())
+				wl.text = "L/Cpl. Chime is %s." % _where_text())
 	match String(s.state):
 		"home":
 			st.add_child(UITheme.label("Coruscant: warships. Kamino: transports, bacta. Mixoo-1: fast, leaves the front. Freighter: slow.", 14, UITheme.MUTED, true))

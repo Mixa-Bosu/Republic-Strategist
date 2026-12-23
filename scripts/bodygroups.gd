@@ -222,7 +222,7 @@ const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": 
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
-const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt)"], ["lt", "Blue (Lt)"], ["cpt", "Red (Capt)"], ["com", "Yellow (Cmdr)"]]
+const MARKS := [["none", "Plain"], ["sgt", "Green (Sgt.)"], ["lt", "Blue (Lt.)"], ["cpt", "Red (Capt.)"], ["com", "Yellow (Cmdr.)"]]
 ## The 327th's paint jobs (Casper's 327th textures): prefix "327_<value>_".
 const PAINTS_327 := [["none", "327th gold"], ["medic", "Medic"], ["bacta", "Bacta (orange)"], ["kco", "K Company (red)"],
 	["tyto", "Tyto (orange)"], ["bly", "Bly"], ["arc", "ARC helmet"]]

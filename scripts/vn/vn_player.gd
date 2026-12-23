@@ -542,9 +542,9 @@ func _say(who: String, text: String) -> void:
 		for k in Game.flags:
 			text = text.replace("{%s}" % k, str(Game.flags[k]))
 	var info: Dictionary = _characters.get(who.to_lower(), {})
-	var display: String = info.get("name", who)
 	# A clone whose name you haven't learned yet is just "Trooper" (v0.53).
 	var cid: String = VnBust.ALIAS.get(who.to_lower(), who.to_lower())
+	var display: String = info.get("name", Cast.info(cid).get("short", who))
 	if display != "" and not Cast.info(cid).is_empty() and not Cast.known(cid):
 		display = "Trooper"
 	_name_plate.visible = display != ""
@@ -747,7 +747,7 @@ func _show_sprite(id: String, expression: String, slot: String, how: String = ""
 	else:
 		node = PlaceholderSprite.new()
 		node.tint = Color(info.get("color", "#93a3b5"))
-		node.caption = "%s (%s)" % [info.get("name", id), expression]
+		node.caption = "%s (%s)" % [info.get("name", Cast.info(id).get("short", id)), expression]
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Sprites stand on the bottom edge of the screen.
 	var a := Actor.new()

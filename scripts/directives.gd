@@ -79,7 +79,7 @@ const IDLE := {
 		"The General Staff argues about maps all day. I'd rather be out there with your lads.",
 		"Your Lt. Rook has opinions about High Command. He's not wrong about all of them."],
 	"hc_navy": ["The Admiralty is quiet today. Enjoy it, General.",
-		"Your Sgt Hunker asked me if he could borrow a Venator. I said no. He asked again.",
+		"Your Sgt. Hunker asked me if he could borrow a Venator. I said no. He asked again.",
 		"Every ship you keep flying is one the Navy doesn't have to build. Remember that."],
 }
 

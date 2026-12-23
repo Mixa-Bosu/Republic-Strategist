@@ -3,21 +3,44 @@ extends RefCounted
 ## Rank table shared by the whole game.
 
 ## Same ranks as the clone army tracker (without its Jedi), top to bottom.
-## short = label drawn on the battle map, bonus = aim bonus in battle.
+## bonus = aim bonus in battle. short = how the rank is written before a name,
+## always with its full stop (Casper, Dec 23: "Capt. Uro", "make sure all the
+## ranks are like this"). This is the only place that spells them: everybody
+## else asks shorten() or called(), and Cast's short names come from here too.
 const LIST := [
-	{"k": "marshal", "n": "Marshal Commander", "short": "MC", "c": "e9b824", "bonus": 15, "hp": 2},
-	{"k": "commander", "n": "Commander", "short": "CDR", "c": "e9b824", "bonus": 12, "hp": 2},
-	{"k": "major", "n": "Major", "short": "MAJ", "c": "e0772e", "bonus": 10, "hp": 1},
-	{"k": "captain", "n": "Captain", "short": "CPT", "c": "d64545", "bonus": 10, "hp": 1},
-	{"k": "lieutenant", "n": "Lieutenant", "short": "LT", "c": "3d82dc", "bonus": 8, "hp": 1},
-	{"k": "2lt", "n": "Second Lieutenant", "short": "2LT", "c": "3d82dc", "bonus": 6, "hp": 1},
-	{"k": "warrant", "n": "Warrant Officer", "short": "WO", "c": "a58bdc", "bonus": 6, "hp": 1},
-	{"k": "sergeant", "n": "Sergeant", "short": "SGT", "c": "43b05c", "bonus": 5, "hp": 1},
-	{"k": "corporal", "n": "Corporal", "short": "CPL", "c": "43b05c", "bonus": 3, "hp": 0},
-	{"k": "lance", "n": "Lance Corporal", "short": "LCPL", "c": "43b05c", "bonus": 2, "hp": 0},
-	{"k": "private", "n": "Private", "short": "", "c": "93a3b5", "bonus": 0, "hp": 0},
-	{"k": "cadet", "n": "Cadet", "short": "CDT", "c": "93a3b5", "bonus": -5, "hp": 0},
+	{"k": "marshal", "n": "Marshal Commander", "short": "M/Cmdr.", "c": "e9b824", "bonus": 15, "hp": 2},
+	{"k": "commander", "n": "Commander", "short": "Cmdr.", "c": "e9b824", "bonus": 12, "hp": 2},
+	{"k": "major", "n": "Major", "short": "Maj.", "c": "e0772e", "bonus": 10, "hp": 1},
+	{"k": "captain", "n": "Captain", "short": "Capt.", "c": "d64545", "bonus": 10, "hp": 1},
+	{"k": "lieutenant", "n": "Lieutenant", "short": "Lt.", "c": "3d82dc", "bonus": 8, "hp": 1},
+	{"k": "2lt", "n": "Second Lieutenant", "short": "2nd Lt.", "c": "3d82dc", "bonus": 6, "hp": 1},
+	{"k": "warrant", "n": "Warrant Officer", "short": "WO.", "c": "a58bdc", "bonus": 6, "hp": 1},
+	{"k": "sergeant", "n": "Sergeant", "short": "Sgt.", "c": "43b05c", "bonus": 5, "hp": 1},
+	{"k": "corporal", "n": "Corporal", "short": "Cpl.", "c": "43b05c", "bonus": 3, "hp": 0},
+	{"k": "lance", "n": "Lance Corporal", "short": "L/Cpl.", "c": "43b05c", "bonus": 2, "hp": 0},
+	{"k": "private", "n": "Private", "short": "Pte.", "c": "93a3b5", "bonus": 0, "hp": 0},
+	{"k": "cadet", "n": "Cadet", "short": "Cdt.", "c": "93a3b5", "bonus": -5, "hp": 0},
 ]
+
+
+## Ranks of High Command, who have no place in the list.
+const OTHERS := {"General": "Gen.", "Admiral": "Adm.", "Commodore": "Cmdre."}
+
+
+## "Captain Uro" is "Capt. Uro".
+static func shorten(full: String) -> String:
+	for r in LIST:
+		if full.begins_with(r.n + " "):
+			return String(r.short) + full.substr(String(r.n).length())
+	for word in OTHERS:
+		if full.begins_with(word + " "):
+			return String(OTHERS[word]) + full.substr(word.length())
+	return full
+
+
+## A trooper's rank and name as they're written over his head: "Cpl. Soi".
+static func called(t: Dictionary) -> String:
+	return "%s %s" % [info(String(t.get("rank", "private"))).short, t.get("name", "")]
 
 
 static func order(key: String) -> int:

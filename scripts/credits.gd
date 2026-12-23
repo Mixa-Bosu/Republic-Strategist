@@ -60,7 +60,7 @@ const SECTIONS := [
 	{"id": "art", "icon": "paint", "name": "Concept art", "sub": "Their designs, painted on our clones", "people": [
 		{"who": "inksans_fan2166", "works": [["9th GICC", "Trooper and ARF"]]},
 		{"who": "@SmacksArt", "works": [["Sharpshooter", "Clone sniper"], ["341st", "Clone trooper"]]},
-		{"who": "xVelken", "url": "https://www.deviantart.com/xvelken", "works": [["77th Expeditionary Fleet", "Clone drawing for Cpl Soi and Medic Plasma"]]},
+		{"who": "xVelken", "url": "https://www.deviantart.com/xvelken", "works": [["77th Expeditionary Fleet", "Clone drawing for Cpl. Soi and Medic Plasma"]]},
 		{"who": "Republic Customs", "url": "https://republiccustomsstore.com", "works": [
 			["50th", "50th Saberjowl figures", "https://republiccustomsstore.com/products/50th-saberjowl-2020-style"],
 			["91st", "91st Headhunters figures", "https://republiccustomsstore.com/products/91st-headhunters-2020-style"],
@@ -71,7 +71,7 @@ const SECTIONS := [
 			["38th", "38th Armored Division and 151st Airborne"],
 			["496th", "496th Special Environment Battalion"],
 			["Bell's helmet", "Commander Flocke"],
-			["Cpl Soi", "Soy fish, claw marks and helmet pattern"],
+			["Cpl. Soi", "Soy fish, claw marks and helmet pattern"],
 		]},
 	]},
 

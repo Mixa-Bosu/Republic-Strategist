@@ -1390,7 +1390,7 @@ func advance_all(until: float) -> void:
 				if not b.get("speed_set", false):
 					b.speed = Prologue.space_speed(float(b.tut_real))
 					if was <= Prologue.SPACE_HURRY and float(b.tut_real) > Prologue.SPACE_HURRY:
-						_log(b, "Sgt Hunker: \"Bit more time manipulation, sir. Let's wrap this one up.\"")
+						_log(b, "Sgt. Hunker: \"Bit more time manipulation, sir. Let's wrap this one up.\"")
 			goal = float(b.last) + real * pace_of(b)
 			b.seen = maxf(seen, now_real)
 		if float(b.get("real", 0.0)) >= LIMIT and not b.has("routed") and b.over == "" and not b.get("test", false):

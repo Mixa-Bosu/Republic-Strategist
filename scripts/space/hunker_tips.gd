@@ -14,7 +14,7 @@ extends HoloSpeaker
 ## id, text, when (the moment it shows), auto (what finishes it on its own).
 ## when: "" = straight away, "crippled", "over". auto: "", "sel", "deck", "prize".
 const TIPS := [
-	["hello", "Sgt Hunker on the comm, sir! Up here a fight runs on the war's clock, and a real one can take you ten minutes or more. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
+	["hello", "Sgt. Hunker on the comm, sir! Up here a fight runs on the war's clock, and a real one can take you ten minutes or more. But for the sake of this explanation, I've got time manipulation powers, so let's move it to {speed}x normal speed. Five minutes and we're done.", "", ""],
 	["view", "Hold the right mouse button to look all the way round, wheel to zoom, WASD to slide along. Have a look about, sir.", "", ""],
 	["select", "Click one of our ships, or her picture on the left, to pick her. Her orders sit under the list, and her special abilities along the bottom, on the number keys.", "", "sel"],
 	["orders", "With a ship selected, right-click an enemy to put her guns on it. On a big ship, right-click one of the glowing hardpoints to aim at that part: shields, guns, engines or the bridge.", "", ""],
@@ -69,7 +69,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	show_face("hunker")
-	who.text = "Sgt Hunker"
+	who.text = "Sgt. Hunker"
 	var ok := UITheme.call_to(UITheme.button("Got it", func():
 		if current != "":
 			done[current] = true

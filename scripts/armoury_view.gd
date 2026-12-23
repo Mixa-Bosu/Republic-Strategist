@@ -16,7 +16,7 @@ signal ship_requested(id: int)
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 const CARD := Vector2(128, 188)
-const PILOT_NAME := "Sgt Hunker"
+const PILOT_NAME := "Sgt. Hunker"
 const ARC_NAME := "Lt. Rook"
 const ROSTER_W := 286.0
 
@@ -469,7 +469,7 @@ func _name_row(e: Dictionary) -> Button:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", -3)
 	row.add_child(col)
-	var nm := UITheme.title(String(t.name) if t.rank == "private" else "%s %s" % [r.short, t.name], 17)
+	var nm := UITheme.title(Ranks.called(t), 17)
 	nm.clip_text = true
 	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(nm)
@@ -619,7 +619,7 @@ func _rebuild_memorial() -> void:
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
-		var nm := UITheme.label("%s  %s" % [String(Ranks.info(t.rank).short), String(t.name)], 20, UITheme.TEXT)
+		var nm := UITheme.label(Ranks.called(t), 20, UITheme.TEXT)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(nm)
 		var fell: Dictionary = t.get("fell", {})
@@ -770,7 +770,7 @@ func _card(e: Dictionary) -> Control:
 	nm_lbl.custom_minimum_size.x = CARD.x - 12
 	nm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(nm_lbl)
-	var sub := UITheme.label(r.n if String(t.get("role", "")) == "" else (String(t.role) if String(r.short) == "" else "%s · %s" % [r.short, t.role]), 11, Color(r.c) if t.rank != "private" else UITheme.MUTED)
+	var sub := UITheme.label(r.n if String(t.get("role", "")) == "" else (String(t.role) if t.rank == "private" else "%s · %s" % [r.short, t.role]), 11, Color(r.c) if t.rank != "private" else UITheme.MUTED)
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	sub.custom_minimum_size.x = CARD.x - 12
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE

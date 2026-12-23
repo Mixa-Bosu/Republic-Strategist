@@ -30,7 +30,7 @@ const DOTS := 0.4          # and after the last one
 const LINE := 0.45         # a new line
 const STALE := 500         # ms: a line nobody has moved on for this long isn't being said
 ## A full stop after these is part of the word.
-const SHORT := ["lt", "sgt", "cpl", "pte", "capt", "cmdr", "cmdre", "mshl", "dr", "mr", "vs"]
+const SHORT := ["lt", "sgt", "cpl", "pte", "capt", "cmdr", "cmdre", "maj", "wo", "cdt", "gen", "adm", "dr", "mr", "vs"]
 const CLOSERS := "\"')”’"
 
 ## What he hums for a word, by its first letter: [mouth shut, mouth open].

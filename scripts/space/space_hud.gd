@@ -61,7 +61,7 @@ var _comm: HoloSpeaker                # who's talking (v0.54: no log, but the li
 var _comm_line: Speech                # types it, stops for breath, hums (v0.56)
 var _comm_t := 0.0
 var _comm_last := ""
-var _speech := RegEx.create_from_string("([A-Z][A-Za-z.' -]{1,40}?): \"([^\"]+)\"")
+var _speech := RegEx.create_from_string("([A-Z][A-Za-z.'/ -]{1,40}?): \"([^\"]+)\"")
 var _sig := ""
 var _click_ms := 0
 var _time := 0.0

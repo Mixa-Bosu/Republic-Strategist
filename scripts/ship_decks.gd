@@ -207,7 +207,7 @@ const LAAT_BODY := Vector2(2.1, 15.0)   ## fuselage half-width, length
 const LAAT_Z := Vector2(-5.93, 9.04)
 const MOUTH_W := 18.0
 const MOUTH_H := 10.5
-const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte Bell by the gunship's tail
+const BELL_AT := Vector3(2.0, 0, 3.6)    ## Pte. Bell by the gunship's tail
 const CONSOLE_AT := Vector3(HG_LIFT_X - 3.2, 0, HG_BACK - 0.7)
 const TEAMS_AT := Vector3(-1.5, 0, HG_BACK - 0.95)   ## the detachment terminal, on the same wall as the console
 

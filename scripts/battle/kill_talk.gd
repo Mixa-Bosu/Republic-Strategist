@@ -20,10 +20,6 @@ const WIDE := 230.0
 const CARRIES := 16.0         # (Speech's unit: heard from the battle camera)
 const EDGE := 12.0            # from the edge of the screen
 
-## The way ranks are written before a name (Cast's "short").
-const RANKS := {"private": "Pte.", "lance": "L/Cpl", "corporal": "Cpl", "sergeant": "Sgt", "warrant": "WO", "2lt": "Lt.", "lieutenant": "Lt.",
-	"captain": "Capt", "major": "Maj", "commander": "Cmdr.", "marshal": "Mshl"}
-
 ## What he did comes before who fell, and both before the lines that always
 ## fit: this often, if he has a line for it.
 const APT := 0.6
@@ -116,7 +112,7 @@ func _say() -> void:
 		by = {}
 		return
 	var info := Cast.info(id)
-	_name.text = String(info.get("short", "%s %s" % [RANKS.get(String(by.t.get("rank", "")), ""), by.t.name])).strip_edges()
+	_name.text = String(info.get("short", Ranks.called(by.t)))
 	_name.add_theme_color_override("font_color", Color(String(info.get("col", "bfe6ff"))).lerp(UITheme.TEXT, 0.25))
 	_line = Speech.new(id if id != "" else Voice.of(by.t), text, {"cps": CPS, "at": battle.view._units[by.t.uid].node, "unit": CARRIES})
 	_words.text = _line.plain

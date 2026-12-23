@@ -24,21 +24,21 @@ extends RefCounted
 ## story if they die then").
 
 const CAST := {
-	"minks": {"tag": "C", "name": "Commander Minks", "short": "Cmdr. Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
+	"minks": {"tag": "C", "name": "Commander Minks", "rank": "commander", "role": "77th Expeditionary Fleet CO",
 		"look": "clone_officer", "col": "e9b824", "start_rel": 20,
 		# His 77th look (Casper approved v2, Dec 20): blue-grey dome cap, gold
 		# fin, kama, sun visor and comms; no chest strap, pauldron or plate.
 		"kit": "77_trooper", "paint": "minks",
 		"body": {"kama": true, "visor": true, "comms": true, "hair": "hair5_reference", "face": "fhair_beard"},
 		"bio": "The 77th Expeditionary Fleet's clone commander: what's left of it. Cares about every one of his men and keeps an eye on you too. A good bloke."},
-	"rook": {"tag": "C", "name": "Lieutenant Rook", "short": "Lt. Rook", "rank": "lieutenant", "role": "ARC trooper",
+	"rook": {"tag": "C", "name": "Lieutenant Rook", "rank": "lieutenant", "role": "ARC trooper",
 		"look": "clone_arc", "col": "d64545", "start_rel": 0,
 		# His 77th ARC look (approved Dec 20): kill tallies on the helmet, the
 		# Lt bars on his pauldron, kama, chest plate and holsters, no pack.
 		"kit": "77_arc", "paint": "rook",
 		"body": {"shoulder": "arc", "kama": true, "chest": true, "holster": true, "hair": "", "face": "fhair3_reference"},
 		"bio": "ARC. Blunt, brutal, hates the Separatists. Has lost a lot of brothers and has nothing but the war."},
-	"hunker": {"tag": "C", "name": "Sergeant Hunker", "short": "Sgt Hunker", "rank": "sergeant", "role": "Pilot",
+	"hunker": {"tag": "C", "name": "Sergeant Hunker", "rank": "sergeant", "role": "Pilot",
 		"look": "clone_pilot", "col": "4f9ae8", "start_rel": 10,
 		"helmet_locked": true,   # never takes it off (the burn)
 		# Casper (Dec 18): no pauldron on Hunker, whatever his rank. His 77th
@@ -46,7 +46,7 @@ const CAST := {
 		"kit": "77_pilot", "paint": "hunker",
 		"body": {"shoulder": "none"},
 		"bio": "Pilot. Jokes, chaos, and never takes his helmet off. Knows ships better than anyone aboard."},
-	"tessek": {"tag": "CK", "name": "Corporal Soi", "short": "Cpl Soi", "rank": "corporal", "role": "Spotter",
+	"tessek": {"tag": "CK", "name": "Corporal Soi", "rank": "corporal", "role": "Spotter",
 		"look": "clone_arf", "col": "6fd07a", "start_rel": 10,
 		# Casper's sheet for Soi (Dec 20): grey and white helmet with blue and
 		# gold panels, the winged dagger on his chest, the soy fish on his
@@ -54,28 +54,28 @@ const CAST := {
 		"kit": "77_trooper", "paint": "soi",
 		"body": {"hair": "hair3_reference", "face": "fhair_goatee"},
 		"bio": "A transfer from the 212th Attack Battalion: his platoon was disbanded and the Outer Rim needed men. Still the squad's eyes, never far from his macrobinoculars."},
-	"vale": {"tag": "CK", "name": "Private Vale", "short": "Pte. Vale", "rank": "private", "role": "Command hub",
+	"vale": {"tag": "CK", "name": "Private Vale", "rank": "private", "role": "Command hub",
 		"look": "", "col": "9fb4d0", "start_rel": 10,
 		"kit": "77_trooper", "paint": "vale", "body": {},   # his V's (77th, Dec 20)
 		"bio": "By the book, every page of it. Runs the hub consoles and keeps Chime on task."},
-	"chime": {"tag": "C", "name": "Private Chime", "short": "Pte. Chime", "rank": "private", "role": "Holonet desk",
+	"chime": {"tag": "C", "name": "Private Chime", "rank": "private", "role": "Holonet desk",
 		"look": "", "col": "f08a24", "start_rel": 10,
 		# He is the squad's Signaller in battle (v0.42). His 77th look (Dec 20,
 		# Casper's calls): his old centre stripe in gold round the fin, the
 		# bolt on his right shoulder, no sun visor (so no comms either).
 		"kit": "77_trooper", "paint": "chime", "body": {"hair": "hair6_reference"},
 		"bio": "Wants to be out in the field. Knows he's better at a console. Hates admitting it. Runs the company's holonet desk: how your worlds feel about you is his job. Best mates with Vale since they came out of Kamino together."},
-	"pike": {"tag": "CK", "name": "Lance Corporal Cider", "short": "L/Cpl Cider", "rank": "lance", "role": "Medic",
+	"pike": {"tag": "CK", "name": "Lance Corporal Cider", "rank": "lance", "role": "Medic",
 		"look": "clone_medic", "col": "ff7070", "start_rel": 15,
 		# Pike's mark kept (Casper, Dec 20): the gold visor frame, on the
 		# 77th medic's armour.
 		"kit": "77_trooper", "paint": "cider", "body": {"hair": "hair4_reference", "face": "fhair1_reference"},
 		"bio": "Medic. Pulled you out of the stasis pod. Still checks your augments when he thinks you're not looking."},
-	"sully": {"tag": "CK", "name": "Private Marker", "short": "Pte. Marker", "rank": "private", "role": "Rifleman",
+	"sully": {"tag": "CK", "name": "Private Marker", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "b8d36a", "start_rel": 10,
 		"kit": "77_trooper", "paint": "marker", "body": {"hair": "hair_spike"},
 		"bio": "Quiet, steady, and a better shot than he lets on."},
-	"torque": {"tag": "CK", "name": "Private Bell", "short": "Pte. Bell", "rank": "private", "role": "Rifleman",
+	"torque": {"tag": "CK", "name": "Private Bell", "rank": "private", "role": "Rifleman",
 		"look": "", "col": "c8643c", "start_rel": 10,
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
 		# Casper (Dec 22): a backpack; he takes it off to sit down.
@@ -92,11 +92,11 @@ const CAST := {
 ## cuffs, a stripe down the thighs, riding boots. Tallis has the sun visor and
 ## no antenna (Casper: "either the visor or the antenna, not both").
 const GUESTS := {
-	"hc_army": {"name": "General Cross", "short": "Gen Cross", "rank": "marshal", "role": "High Command · Army",
+	"hc_army": {"name": "General Cross", "rank": "marshal", "role": "High Command · Army",
 		"look": "", "kit": "hc_army", "col": "d64545", "start_rel": 0,
 		"body": {"shoulder": "arc", "kama": true, "holster": true},
 		"bio": "High Command's Army liaison. Sets ground directives. Blunt, measures everything in worlds taken."},
-	"hc_navy": {"name": "Commodore Tallis", "short": "Cmdre Tallis", "rank": "commander", "role": "High Command · Navy",
+	"hc_navy": {"name": "Commodore Tallis", "rank": "commander", "role": "High Command · Navy",
 		"look": "", "kit": "hc_navy", "col": "4f9ae8", "start_rel": 0,
 		"body": {"kama": true, "visor": true},
 		"bio": "The Admiralty's liaison. Sets space directives. Dry, precise, counts every ship."},
@@ -104,7 +104,7 @@ const GUESTS := {
 	# "clone armour and no helmet", then "just wear plain 77th armour". His own
 	# sheets (77_jorgensen_*) are only grey hair and an older face with grey
 	# brows, ours. He only stands in the story scenes.
-	"jorgensen": {"name": "Admiral Jorgensen", "short": "Adm Jorgensen", "rank": "marshal", "role": "The Bastion · 77th Expeditionary Fleet",
+	"jorgensen": {"name": "Admiral Jorgensen", "rank": "marshal", "role": "The Bastion · 77th Expeditionary Fleet",
 		"look": "", "kit": "77_trooper", "paint": "jorgensen", "col": "d9b25a", "start_rel": 0,
 		"body": {"helmet": false, "face": "fhair_beard"},
 		"bio": "He raised the 77th and commanded the Bastion. Walked her decks at night and knew every trooper's name."},
@@ -137,26 +137,26 @@ const GUESTS := {
 const BUNK := {
 	# Pte Crowe (approved Dec 20): crow-black folded wings on both bells,
 	# crow-black lower legs and mouth plate.
-	"crowe": {"tag": "CK", "name": "Private Crowe", "short": "Pte. Crowe", "rank": "private", "role": "Rifleman",
+	"crowe": {"tag": "CK", "name": "Private Crowe", "rank": "private", "role": "Rifleman",
 		"col": "8a94a6", "kit": "77_trooper", "paint": "crowe", "body": {"hair": "clone_hair_irok", "face": "fhair1_reference"}},
 	# Medic Plasma (xVelken's sheet, v1 Dec 20): blue-grey and gold split
 	# helmet with drips, 77TH and the medic roundel on his bells. Rank not
 	# given yet.
-	"plasma": {"tag": "CK", "name": "Private Plasma", "short": "Pte. Plasma", "rank": "private", "role": "Medic",
+	"plasma": {"tag": "CK", "name": "Private Plasma", "rank": "private", "role": "Medic",
 		"col": "ff7070", "kit": "77_trooper", "paint": "plasma", "body": {"hair": "hair_long2"}},
 	# Cpl Starrs (the 505th's Mel): white glyphs on his stripe, the red brow
 	# triangle, and the comm box with Gree's aerial on his back (Casper, Dec
 	# 22; the arm antenna he had went to Uro).
-	"starrs": {"tag": "CK", "name": "Corporal Starrs", "short": "Cpl Starrs", "rank": "corporal", "role": "Signaller",
+	"starrs": {"tag": "CK", "name": "Corporal Starrs", "rank": "corporal", "role": "Signaller",
 		"col": "6fd07a", "kit": "77_trooper", "paint": "starrs", "body": {"gear": true, "hair": "hair_gree", "face": "fhair2_reference"}},
 	# Cpl Finch: the finch on his temple and bell, painted binoculars up.
-	"finch": {"tag": "CK", "name": "Corporal Finch", "short": "Cpl Finch", "rank": "corporal", "role": "Spotter",
+	"finch": {"tag": "CK", "name": "Corporal Finch", "rank": "corporal", "role": "Spotter",
 		"col": "e9b824", "kit": "77_trooper", "paint": "finch", "body": {"binos": "up", "hair": "clone_hair_elvis"}},
 	# Lt Looker (Casper, Dec 20): Hagen's officer look with his kama, no
 	# pauldron or strap. Since Dec 22 he has the antenna, and Uro the sun
 	# visor and helmet comms ("lets make Uro have the visor and helmet comms
 	# and looker have the antenna").
-	"looker": {"tag": "CK", "name": "Lieutenant Looker", "short": "Lt. Looker", "rank": "lieutenant", "role": "Officer",
+	"looker": {"tag": "CK", "name": "Lieutenant Looker", "rank": "lieutenant", "role": "Officer",
 		"col": "4f9ae8", "kit": "77_trooper", "paint": "looker", "body": {"kama": true, "range": "up", "hair": "hair_slick", "face": "fhair_goatee"}},
 	# Captain Uro: his sheet in gold and blue-grey, kama, rank plate, sun
 	# visor and helmet comms, so no antenna on the helmet (Casper, Dec 22:
@@ -166,13 +166,13 @@ const BUNK := {
 	# regiments. Until you've met them all he is a [C] and only comes on the
 	# missions in ALONG; from then on he's a [CK] on your roster (Casper, Dec
 	# 22; Beside.uro_joins).
-	"uro": {"tag": "CK", "name": "Captain Uro", "short": "Capt Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
+	"uro": {"tag": "CK", "name": "Captain Uro", "rank": "captain", "role": "Dawnbreaker Company CO, 2IC",
 		"col": "d64545", "kit": "77_trooper", "paint": "uro",
 		"body": {"kama": true, "visor": true, "comms": true, "plate": true, "antenna": true, "hair": "hair2_reference", "face": "fhair_stache"}},
 	# Later joiners (Casper's recast): Vulpes is Pte Halves, Husk Pte Dumpling.
-	"halves": {"tag": "CK", "name": "Private Halves", "short": "Pte. Halves", "rank": "private", "role": "Rifleman",
+	"halves": {"tag": "CK", "name": "Private Halves", "rank": "private", "role": "Rifleman",
 		"col": "c8643c", "kit": "77_trooper", "paint": "halves", "body": {"hair": "hair7_reference"}, "joins": "CT-4417"},
-	"dumpling": {"tag": "CK", "name": "Private Dumpling", "short": "Pte. Dumpling", "rank": "private", "role": "Rifleman",
+	"dumpling": {"tag": "CK", "name": "Private Dumpling", "rank": "private", "role": "Rifleman",
 		"col": "b8d36a", "kit": "77_trooper", "paint": "dumpling", "body": {"hair": "clone_hair_party"}, "joins": "CT-6250"},
 }
 
@@ -254,22 +254,22 @@ const COMPANY := "Dawnbreaker Company"
 ## the tank crew Casper had painted for the 38th (Dec 19); "marks" = the
 ## sheets of his own ("38_hatch_*.jpg").
 const ALLIES := {
-	"piton": {"name": "Corporal Piton", "short": "Cpl Piton", "rank": "corporal", "role": "496th", "col": "c9d2dc", "kit": "496_brothers",
+	"piton": {"name": "Corporal Piton", "rank": "corporal", "role": "496th", "col": "c9d2dc", "kit": "496_brothers",
 		"body": {"binos": "up", "back": "pack"}},
-	"drift": {"name": "Private Drift", "short": "Pte. Drift", "rank": "private", "role": "496th", "cls": "sniper", "col": "c9d2dc", "kit": "496_brothers"},
-	"ash": {"name": "Private Ash", "short": "Pte. Ash", "rank": "private", "role": "496th", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
-	"hatch": {"name": "Sergeant Hatch", "short": "Sgt Hatch", "rank": "sergeant", "role": "38th", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
-	"tread": {"name": "Corporal Tread", "short": "Cpl Tread", "rank": "corporal", "role": "38th", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
-	"gauge": {"name": "Private Gauge", "short": "Pte. Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
+	"drift": {"name": "Private Drift", "rank": "private", "role": "496th", "cls": "sniper", "col": "c9d2dc", "kit": "496_brothers"},
+	"ash": {"name": "Private Ash", "rank": "private", "role": "496th", "cls": "medic", "col": "c9d2dc", "kit": "496_brothers"},
+	"hatch": {"name": "Sergeant Hatch", "rank": "sergeant", "role": "38th", "cls": "infantry", "col": "c79a78", "kit": "38_crew", "body": {"marks": "hatch"}},
+	"tread": {"name": "Corporal Tread", "rank": "corporal", "role": "38th", "cls": "ordnance", "col": "c79a78", "kit": "38_crew", "body": {"marks": "tread"}},
+	"gauge": {"name": "Private Gauge", "rank": "private", "role": "38th", "cls": "riot", "col": "c79a78", "kit": "38_crew", "body": {"marks": "gauge"}},
 	# The 91st's, 100th's and 50th's, each painted for Casper by name (Dec 19).
-	"merrick": {"name": "Sergeant Merrick", "short": "Sgt Merrick", "rank": "sergeant", "role": "91st", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
-	"mellow": {"name": "Sergeant Mellow", "short": "Sgt Mellow", "rank": "sergeant", "role": "91st", "cls": "arc", "col": "d6544f", "kit": "91_ace",
+	"merrick": {"name": "Sergeant Merrick", "rank": "sergeant", "role": "91st", "cls": "barc", "col": "d6544f", "kit": "91_rider", "body": {"marks": "merrick", "straps": true}},
+	"mellow": {"name": "Sergeant Mellow", "rank": "sergeant", "role": "91st", "cls": "arc", "col": "d6544f", "kit": "91_ace",
 		"body": {"marks": "mellow", "shoulder": "arc", "back": "arc", "kama": true, "chest": true, "holster": true}},
-	"crash": {"name": "Private Crash", "short": "Pte. Crash", "rank": "private", "role": "91st", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
-	"deuce": {"name": "Sergeant Deuce", "short": "Sgt Deuce", "rank": "sergeant", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
-	"ante": {"name": "Private Ante", "short": "Pte. Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
-	"mixa": {"name": "Sergeant Mixa", "short": "Sgt Mixa", "rank": "sergeant", "role": "50th", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
-	"whisk": {"name": "Corporal Whisk", "short": "Cpl Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_whisk", "body": {"marks": "whisk", "sash": true}},
+	"crash": {"name": "Private Crash", "rank": "private", "role": "91st", "cls": "ordnance", "col": "d6544f", "kit": "91_man", "body": {"marks": "crash", "back": "pack"}},
+	"deuce": {"name": "Sergeant Deuce", "rank": "sergeant", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "deuce", "antenna": true}},
+	"ante": {"name": "Private Ante", "rank": "private", "role": "100th", "cls": "infantry", "col": "c9ced6", "kit": "100_man", "body": {"marks": "ante"}},
+	"mixa": {"name": "Sergeant Mixa", "rank": "sergeant", "role": "50th", "cls": "signaller", "col": "a9b45c", "kit": "50_man", "body": {"marks": "mixa", "gear": true}},
+	"whisk": {"name": "Corporal Whisk", "rank": "corporal", "role": "50th", "cls": "ordnance", "col": "a9b45c", "kit": "50_whisk", "body": {"marks": "whisk", "sash": true}},
 	# (the 50th have a Bell of their own)
 	"bell50": {"name": "Private Bell", "short": "Pte. Bell (50th)", "rank": "private", "role": "50th", "cls": "spotter", "col": "a9b45c", "kit": "50_man",
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
@@ -344,10 +344,26 @@ static func safe(t: Dictionary) -> bool:
 	return tag(String(t.get("cast", ""))) == "C"
 
 
+## His card. "short" (how he's named over his head and in the lists: "Capt.
+## Uro") is written here from his full name, so every rank is spelled the same
+## way (Ranks.shorten); only a man with an odd one has it on his card.
 static func info(id: String) -> Dictionary:
 	if Envoy.promoted(id):
 		return _promoted(id)
-	return CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, REMEMBERED.get(id, {}))))))
+	if _cards.has(id):
+		return _cards[id]
+	var card: Dictionary = CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, REMEMBERED.get(id, {}))))))
+	if card.is_empty():
+		return card
+	if not card.has("short"):
+		card = card.duplicate()
+		card.short = Ranks.shorten(String(card.name))
+		card.make_read_only()
+	_cards[id] = card
+	return card
+
+
+static var _cards := {}
 
 
 ## Do you know his name? (v0.53, Casper: "make them all called Trooper until
@@ -379,7 +395,7 @@ static func _promoted(id: String) -> Dictionary:
 	var d: Dictionary = CAST[id].duplicate()
 	d.rank = "lance"
 	d.name = "Lance Corporal " + _last(String(d.name))
-	d.short = "L/Cpl " + _last(String(d.name))
+	d.short = Ranks.shorten(String(d.name))
 	d.role = "Holonet & requisitions"
 	d.bio = String(d.bio) + " Field-promoted by Commander Minks to go and ask Coruscant for ships. Came back running the company's holonet broadcasts."
 	return d

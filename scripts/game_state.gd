@@ -137,7 +137,7 @@ var admirals := {}           # admiral id -> "dead" / "captured" (see space/admi
 var admiral_grudge := {}     # admiral id -> {how, at}: how you beat one who lived (they bring a counter)
 var directives := {}         # High Command directives, "army" / "navy" -> state (scripts/directives.gd)
 var senate := {}             # Senate support (scripts/senate.gd)
-var envoy := {}              # L/Cpl Chime's requisition trips (scripts/envoy.gd)
+var envoy := {}              # L/Cpl. Chime's requisition trips (scripts/envoy.gd)
 var prologue := {}           # the 5th Fleet opening on Anaxes (scripts/prologue.gd); {} = over
 var chip := {}               # the chip story after Anaxes (scripts/chip_story.gd, v0.51)
 var sides := {}              # Hunker's and Soi's side stories (scripts/side_stories.gd, v0.52)
@@ -150,11 +150,11 @@ var space_results := {}      # battle key -> how the last space battle there end
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
 var econ                     # the Economy helper (scripts/economy.gd)
 var lab_state := {}          # research done and plans held (see workshop.gd)
-var lab                      # Pte Vale's research desk (scripts/workshop.gd)
+var lab                      # Pte. Vale's research desk (scripts/workshop.gd)
 var fittings: Fittings       # what each ship is fitted with (scripts/fittings.gd)
 
 signal prisoner_taken(id: String)   # an admiral was captured: decide what to do with them
-signal hunker_call(key: String)     # Sgt Hunker needs a decision in this space battle (live)
+signal hunker_call(key: String)     # Sgt. Hunker needs a decision in this space battle (live)
 signal relief_lost(pid: String)     # the orbit over a landing is lost: the troops are pulled out
 signal contact(planet_ids: Array)   # live: your troops met the enemy somewhere
 signal prologue_event(what: String) # the opening moves on: "comms", "skies", "free" (main.gd plays the scene)

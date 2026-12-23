@@ -273,7 +273,7 @@ static func start_space() -> String:
 	b.speed = SPACE_SPEED
 	b.seen = Game.play_secs
 	Game.space.lend_fighters(b)
-	Game.space._log(b, "Sgt Hunker: \"Steadfast, Mixoo-1, weapons free. Let's take back our sky!\"")
+	Game.space._log(b, "Sgt. Hunker: \"Steadfast, Mixoo-1, weapons free. Let's take back our sky!\"")
 	state().step = "space"
 	Game.changed.emit()
 	return HOME
@@ -309,7 +309,7 @@ static func start_platform() -> String:
 			r.path = []
 	var b: Dictionary = Game.space.start_at(HOME, "siege")
 	_platform_rules(b)
-	Game.space._log(b, "Sgt Hunker: \"That platform can't run, sir. Let's go and switch it off.\"")
+	Game.space._log(b, "Sgt. Hunker: \"That platform can't run, sir. Let's go and switch it off.\"")
 	Game.changed.emit()
 	return HOME
 
@@ -508,7 +508,7 @@ static func start_defence() -> String:
 	b.no_relief = true
 	b.speed = SPACE_SPEED
 	b.seen = Game.play_secs
-	Game.space._log(b, "Sgt Hunker: \"Here they come, sir. Hold the line!\"")
+	Game.space._log(b, "Sgt. Hunker: \"Here they come, sir. Hold the line!\"")
 	state().step = "defend"
 	Game.changed.emit()
 	return HOME

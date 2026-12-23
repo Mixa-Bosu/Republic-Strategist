@@ -10,7 +10,7 @@ const TOPICS := [
 		"[b]1. Outpost[/b]\nType: ground tutorial\nNext step: bottom left corner, also at the holotable",
 		"[b]2. Call for help[/b]\nLt. Rook: computer core\nAnaxes: build something on the outpost (Open planet)\nPte. Chime: call the Republic. Limit: 1 call, then the tower burns",
 		"[b]3. Supply shuttle[/b]\nArrival: 3 turns after the call. N: next turn\nBrings: fuel, supplies, 2 troopers (tracker campaign: a detachment)",
-		"[b]4. First space battle[/b]\nStart: talk to Sgt Hunker\nLength: about 5 minutes. Tips on screen\nShip losses: none possible",
+		"[b]4. First space battle[/b]\nStart: talk to Sgt. Hunker\nLength: about 5 minutes. Tips on screen\nShip losses: none possible",
 		"[b]5. First boarding[/b]\nTarget: crippled frigate\nOptions: board, send Hunker, strip for parts",
 		"[b]6. Defend Anaxes[/b]\nEnemy fleet: arrives after 4 turns\nPrepare: orbital defences, defence plan",
 		"[b]Reward[/b]\nNew detachment: Looker, Starrs, Finch, Plasma, Crowe (Mixoo-1)",
@@ -23,7 +23,7 @@ const TOPICS := [
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
 		"[b]Soi's 496th[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: 496th armour, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: talk to Capt Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their armour. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
+		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their armour. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu\nAmber tag: needs you",

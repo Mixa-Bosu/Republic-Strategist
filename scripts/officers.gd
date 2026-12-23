@@ -154,7 +154,7 @@ static func recruit(t: Dictionary, a: Dictionary) -> String:
 	sq.troopers.append(t)
 	Game._tag(sq)
 	Game._reserves_last(a)
-	Game._log("New officer: 2nd Lt %s, aboard %s" % [t.name, a.name])
+	Game._log("New officer: 2nd Lt. %s, aboard %s" % [t.name, a.name])
 	Game.queue_save()
 	Game.changed.emit()
 	return ""

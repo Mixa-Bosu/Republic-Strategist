@@ -131,7 +131,7 @@ func _ready() -> void:
 		["Raid my home", _orbital_raid, "A Separatist raid (two frigates and fighters) drops out over your home world. With defences in orbit you get a space battle even if no ship of yours is there."],
 	])
 	_section(body, "HUNKER'S CALLS & ORBIT (v0.33)", [
-		["Hunker call now", _dev_call, "In a running space battle, Sgt Hunker radios in with the next situation that fits. You get the usual ten minutes."],
+		["Hunker call now", _dev_call, "In a running space battle, Sgt. Hunker radios in with the next situation that fits. You get the usual ten minutes."],
 		["Relief fleet now", _dev_relief, "Where your ships hold the orbit of a Separatist world, a relief fleet drops out of hyperspace right away: a space battle overhead while the ground fight carries on."],
 		["Cut their shield", _dev_shield, "Where your ships hold the orbit of a shielded Separatist world, the fleet finishes cutting through now and fire support opens up."],
 	])
@@ -206,8 +206,8 @@ func _ready() -> void:
 	_section(body, "COMMS (v0.19)", [
 		["Arrival chatter", func(): return _radio("arrived"), "Commander Minks radios in that your first ship has arrived. Zoom in on the map to see it (close this menu)."],
 		["Droids massing", func(): return _radio("massing"), "Lt. Rook warns that droids are massing (just the transmission, nothing moves)."],
-		["Space battle chatter", func(): return _radio("battle"), "Sgt Hunker calls in a space battle (just the transmission)."],
-		["Scout report", func(): return _radio("scouted"), "Cpl Soi reports a finished scouting run (just the transmission)."],
+		["Space battle chatter", func(): return _radio("battle"), "Sgt. Hunker calls in a space battle (just the transmission)."],
+		["Scout report", func(): return _radio("scouted"), "Cpl. Soi reports a finished scouting run (just the transmission)."],
 	])
 	_section(body, "ORDERS & RADIO (v0.20)", [
 		["Ship awaiting orders", _to_edge, "Puts your first ship at the edge of the nearest Separatist world, waiting for orders. Close this menu and click it."],
@@ -305,7 +305,7 @@ func _build_test() -> void:
 	lean.tooltip_text = "Every rank offers two perks. The test clones all take the first one or all take the second one."
 	lean.set_meta("help", lean.tooltip_text)
 	rowx.add_child(lean)
-	var uro := UITheme.button("Capt Uro: %s" % ("yes" if _uro else "no"), func():
+	var uro := UITheme.button("Capt. Uro: %s" % ("yes" if _uro else "no"), func():
 		_uro = not _uro
 		_build_test())
 	uro.tooltip_text = "Brings Captain Uro along, as he comes on story missions: he can be knocked out but never killed."
@@ -837,7 +837,7 @@ func _dev_resupply() -> String:
 	s.due = ""
 	Prologue.arrivals()
 	Game.queue_save()
-	return "The supply shuttle has been and gone: Halves, Dumpling and the resupply are here, and the Steadfast waits. Talk to Sgt Hunker (or press the button on the mission list) to take back the sky."
+	return "The supply shuttle has been and gone: Halves, Dumpling and the resupply are here, and the Steadfast waits. Talk to Sgt. Hunker (or press the button on the mission list) to take back the sky."
 
 
 func _dev_sky() -> String:

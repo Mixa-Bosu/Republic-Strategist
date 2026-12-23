@@ -64,12 +64,12 @@ func clear() -> void:
 	_box.hide()
 
 
-## Who it says is talking: "Cpl Soi", as a fight's boxes write it.
+## Who it says is talking: "Cpl. Soi", as a fight's boxes write it.
 static func named(t: Dictionary) -> String:
 	if t.is_empty():
 		return ""
 	var info := Cast.info(String(t.get("cast", t.get("id", ""))))
-	return String(info.get("short", "%s %s" % [KillTalk.RANKS.get(String(t.get("rank", "")), ""), t.get("name", "")])).strip_edges()
+	return String(info.get("short", Ranks.called(t)))
 
 
 ## A frame of `shot`, `time` seconds in. `picture` is the size its camera

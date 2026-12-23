@@ -236,7 +236,7 @@ func _ready() -> void:
 		if battle != null and battle.visible and battle.planet_id == pid:
 			battle.pull_out())
 	Game.hunker_call.connect(func(k: String):
-		Game.auto_pause("decision needed (Sgt Hunker)")
+		Game.auto_pause("decision needed (Sgt. Hunker)")
 		# Pops up if you're watching that battle; otherwise the Hunker
 		# button in the top bar (and his radio call) waits for you.
 		if space_view.is_open() and space_view.key == k:
@@ -1462,7 +1462,7 @@ func _show_help(text: String, at: Vector2) -> void:
 		var col := VBoxContainer.new()
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_help.add_child(col)
-		var who := UITheme.label("Sgt Hunker · pilot", 13, UITheme.ORANGE)
+		var who := UITheme.label("Sgt. Hunker · pilot", 13, UITheme.ORANGE)
 		col.add_child(who)
 		_help_text = RichTextLabel.new()
 		_help_text.bbcode_enabled = true

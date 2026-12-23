@@ -30,7 +30,7 @@ signal planet_requested(pid: String)
 signal patrol_requested(pid: String)        # a world's Patrol tab (v0.51)
 signal relief_requested(army_id: int)       # RELIEVE: a detachment lands beside another regiment (beside.gd)
 signal brig_requested
-signal call_requested    # Sgt Hunker is waiting for a decision in a space battle (part 5)
+signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
 signal research_requested
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
@@ -2346,10 +2346,8 @@ func _make_tags() -> Array:
 		out.append(_crew_tag("stew", _cook.global_position + Vector3(0, 2.05, 0), true, {}))
 	elif _look_at == "medic":
 		var mt: Dictionary = _med_stand_in.get_meta("trooper", {})
-		var rank := String(mt.get("rank", "private"))
-		var nm := String(mt.get("name", "Medic"))
 		out.append({"id": "medic", "at": _med_stand_in.global_position + Vector3(0, 1.93, 0), "lift": 26.0,
-			"title": nm if rank == "private" else "%s %s" % [Ranks.info(rank).short, nm], "sub": "Medic", "keys": [["E", "Talk"]]})
+			"title": Ranks.called(mt) if mt.has("name") else "Medic", "sub": "Medic", "keys": [["E", "Talk"]]})
 	elif _look_at == "lockers":
 		out.append({"id": "lockers", "at": (_dressing.lock_spots.lockers as Vector3) + Vector3(0, 1.95, 0), "lift": 30.0, "title": "Lockers",
 			"sub": _first_alert("perks"), "amber": _first_alert("perks") != "", "keys": [["E", "Open the Armoury"]]})
@@ -4241,7 +4239,7 @@ func _army_text(a: Dictionary) -> String:
 		lines.append(head)
 		for t in s.troopers:
 			var r := Game.rank_info(t.rank)
-			var tag := "[color=#%s]%s[/color] " % [r.c, r.short] if r.short != "" else ""
+			var tag := "[color=#%s]%s[/color] " % [r.c, r.short]
 			var role := " [color=#8796ab](%s)[/color]" % t.role if t.get("role", "") != "" else ""
 			var hurt := ""
 			if t.get("in_infirmary", false):

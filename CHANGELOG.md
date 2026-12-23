@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119.4 (Dec 23): Every short rank has its full stop
+Casper: "Capt Uro is still read like that, not Capt. Uro in his above head box, make sure all the ranks are like this".
+
+- Capt., Lt., 2nd Lt., Sgt., Cpl., L/Cpl., Pte., Cmdr., Maj., WO., Gen., Adm. and Cmdre. everywhere: the boxes over their heads, the story scenes, fights, the radio, lists, reports, the Armoury and the help library.
+- The Armoury and the crew lists write "Cpl. Soi" too, where it was "CPL Soi" in capitals.
+- For other code: `scripts/ranks.gd` is the only place that spells them now. `Ranks.called(trooper)` gives "Cpl. Soi", `Ranks.shorten("Captain Uro")` gives "Capt. Uro", and Cast's `short` is made from the full name.
+
 ## v0.119.3 (Dec 23): Hands behind his back, and Soi's rifle while he talks
 Casper on Vale: "his hands need to be a tad closer to his body", and on Soi: "when he does this animation where he holds his other arm his rifle gets all weird, can we make it so he only does that animation if hes not holding his rifle?"
 
