@@ -15,6 +15,8 @@ const DYING := 3
 const HANGAR := 4    ## waiting its turn to launch
 const HOME := 5      ## coming in to land
 
+const LAY := 0.07    ## seconds of flight in one stretch of a trail
+
 ## Where each craft sits in its squadron (across, up, back), in craft lengths.
 const SLOTS := [Vector3(0, 0, 0), Vector3(-1.5, -0.2, -1.2), Vector3(1.5, 0.2, -1.2), Vector3(0, 0.5, -2.6),
 	Vector3(-3, -0.4, -2.4), Vector3(3, 0.4, -2.4), Vector3(-1.5, 0.3, -3.8), Vector3(1.5, 0.7, -3.8)]
@@ -54,9 +56,10 @@ class Craft:
 	var size := 0.3
 	var gun := 0.0
 	var burst := 0
-	var last := Vector3.ZERO    ## where the trail got to
-	var last_way := Vector3.ZERO
-	var last_t := 0.0
+	var from: Array[Vector3] = []       ## each engine: where the newest stretch of its trail starts
+	var piece: Array[int] = []          ## ... and which one that is (SpaceFx.trail)
+	var last_way := Vector3.BACK        ## where she pointed then
+	var last_t := -9.0                  ## ... and when
 	var spin := 0.0
 	var seed := 0.0
 	var gone := false
@@ -74,13 +77,14 @@ var _glow := MultiMesh.new()
 var _glow_node := MultiMeshInstance3D.new()
 var _strays: Array[Craft] = []      ## shot down, still falling
 static var _meshes := {}
+static var _engines := {}           ## kind -> where its trails start
 
 
 func _init() -> void:
 	_glow.transform_format = MultiMesh.TRANSFORM_3D
 	_glow.use_colors = true
 	_glow.mesh = CineKit.quad()
-	_glow.instance_count = 160
+	_glow.instance_count = 320
 	_glow.visible_instance_count = 0
 	_glow_node.multimesh = _glow
 	_glow_node.material_override = CineKit.shader_mat(GLOW_CODE)
@@ -170,8 +174,6 @@ func add(kind: String, side: String, many: int, size: float, at: Vector3, fwd: V
 		c.pos = from if launching else at + _turned(fwd) * c.slot
 		c.state = HANGAR if launching else FORM
 		c.t = 0.35 * i if launching else 0.0
-		c.last = c.pos
-		c.last_t = fx.now
 		c.gun = randf()
 		list.append(c)
 		out.append(c)
@@ -244,8 +246,7 @@ func fly(craft: Array, anchor: Vector3, head: Vector3, foe: Dictionary, bomber: 
 			if c.t > 0.0:
 				continue
 			c.state = FORM
-			c.last = c.pos
-			c.last_t = fx.now
+			c.last_t = -9.0
 			c.speed = 7.0
 			fx.flash(c.pos, c.size * 2.0, Color(0.6, 0.8, 1.0), 0.25)
 		var leash := c.pos.distance_to(anchor)
@@ -369,25 +370,48 @@ func _shoot(c: Craft, foe: Dictionary, bomber: bool, col: Color, dt: float) -> v
 	c.gun = 0.13 if c.burst % 5 != 0 else randf_range(0.5, 0.9)
 
 
+## A trail from every engine. The stretch she is flying now grows with her,
+## frame by frame; after LAY seconds the next one starts where it ended.
 func _trail(c: Craft, col: Color) -> void:
 	var since := fx.now - c.last_t
-	if since < 0.06:
+	var bas := c.basis()
+	var jets := _jets(c.kind)
+	if c.speed <= 1.2 or since > 0.5:
+		_cut(c, bas, jets)       # (standing still, or the battle stood still)
 		return
-	if c.speed > 1.2 and since < 0.5:
-		# In a turn the stretch is bent into a few short ones, so it stays a
-		# curve when the camera is right behind her.
-		var gap := c.last.distance_to(c.pos)
-		var bends := 1 if c.last_way.dot(c.fwd) > 0.9995 else 4
-		var a := c.last
-		for i in range(1, bends + 1):
-			var f := float(i) / bends
-			var b := c.pos if i == bends else c.last.cubic_interpolate(c.pos, c.pos - c.last_way * gap * 2.0, c.last + c.fwd * gap * 2.0, f)
-			fx.trail(a, b, lerpf(c.last_t, fx.now, f - 1.0 / bends), lerpf(c.last_t, fx.now, f), c.size * 0.2, 0.75 if c.state != DYING else 1.6,
-				Color(col, clampf(c.speed / 9.0, 0.12, 0.62)) if c.state != DYING else Color(1.0, 0.45, 0.15, 0.8))
-			a = b
-	c.last = c.pos
+	if since <= 0.0:
+		return
+	var burning := c.state == DYING
+	var ink := Color(1.0, 0.42, 0.12, 0.95) if burning else Color(col, clampf(0.25 + c.speed / 11.0, 0.3, 0.85))
+	for i in jets.size():
+		var at: Vector3 = c.pos + bas * (jets[i] as Vector3) * c.size
+		c.piece[i] = fx.trail(c.from[i], c.last_way, c.last_t, at, c.fwd, fx.now, c.size * (0.3 if jets.size() == 1 else 0.21), ink, c.seed, burning, c.piece[i])
+	if since >= LAY:
+		_cut(c, bas, jets)
+
+
+## The next stretch starts here.
+func _cut(c: Craft, bas: Basis, jets: Array) -> void:
+	c.from.resize(jets.size())
+	c.piece.resize(jets.size())
+	for i in jets.size():
+		c.from[i] = c.pos + bas * (jets[i] as Vector3) * c.size
+		c.piece[i] = -1
 	c.last_way = c.fwd
 	c.last_t = fx.now
+
+
+## Where her engines are from her middle (bow +Z), for a craft of size 1. A
+## pair at most: a trail from each of three would be a smear.
+static func _jets(kind: String) -> Array:
+	if not _engines.has(kind):
+		var out: Array = []
+		for e in CineKit.info(kind).engines:
+			out.append(Vector3(-float(e[0]), float(e[1]), -float(e[2])) * float(mesh_of(kind)[1]))
+		if out.size() > 2:
+			out = [out[0], out[-1]]
+		_engines[kind] = out if not out.is_empty() else [Vector3(0, 0, -0.4) * float(mesh_of(kind)[1])]
+	return _engines[kind]
 
 
 ## After every squadron has flown: the falling ones, and all the models.
@@ -413,19 +437,21 @@ func frame(dt: float) -> void:
 			mm.instance_count = list.size() + 32
 		var n := 0
 		var glow: Color = CineKit.info(k).glow
-		var aft: Array = CineKit.info(k).engines
-		var back := 0.4
-		if not aft.is_empty():
-			back = float(aft[0][2])
+		var jets := _jets(k)
+		var bright := 0.5 if jets.size() == 1 else 0.36
 		for c: Craft in list:
 			if c.state == HANGAR:
 				continue
 			var sc: float = c.size * float(kd.scale)
-			mm.set_instance_transform(n, Transform3D(c.basis().scaled(Vector3.ONE * sc), c.pos))
+			var bas := c.basis()
+			mm.set_instance_transform(n, Transform3D(bas.scaled(Vector3.ONE * sc), c.pos))
 			n += 1
-			if g < _glow.instance_count and c.state != DYING:
-				_glow.set_instance_transform(g, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * c.size * 0.55), c.pos - c.fwd * back * sc * 1.1))
-				_glow.set_instance_color(g, Color(glow, 0.55 + 0.25 * clampf(c.speed / 6.0, 0.0, 1.0)))
-				g += 1
+			if c.state == DYING:
+				continue
+			for j: Vector3 in jets:
+				if g < _glow.instance_count:
+					_glow.set_instance_transform(g, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * c.size * bright), c.pos + bas * j * c.size))
+					_glow.set_instance_color(g, Color(glow, 0.5 + 0.3 * clampf(c.speed / 6.0, 0.0, 1.0)))
+					g += 1
 		mm.visible_instance_count = n
 	_glow.visible_instance_count = g

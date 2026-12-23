@@ -15,6 +15,10 @@ varying vec4 tint;
 varying float u;
 varying float seed;
 vec3 to_view(mat4 v, vec3 w) { return (v * vec4(w, 1.0)).xyz; }
+// Seconds since a piece was made. The renderer keeps custom data in half
+// floats: five minutes into a battle those only know the time to a quarter of
+// a second. So the time comes in two parts (Pool.put).
+float since(vec4 c) { return now - c.x - c.w; }
 "
 
 const BOLT := "
@@ -29,7 +33,7 @@ void vertex() {
 	float long_ = MODEL_MATRIX[0].y;
 	float dist = max(length(way), 0.001);
 	vec3 dir = way / dist;
-	u = (now - INSTANCE_CUSTOM.x) / INSTANCE_CUSTOM.y;
+	u = since(INSTANCE_CUSTOM) / INSTANCE_CUSTOM.y;
 	tint = COLOR;
 	float head = clamp(u, 0.0, 1.0) * dist;
 	float tail = max(0.0, u * dist - long_);
@@ -54,7 +58,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 " + COMMON + "
 void vertex() {
 	// x = (size, how much it grows, how far it stands off), y = drift.
-	float age = now - INSTANCE_CUSTOM.x;
+	float age = since(INSTANCE_CUSTOM);
 	u = age / INSTANCE_CUSTOM.y;
 	tint = COLOR;
 	seed = INSTANCE_CUSTOM.z;
@@ -95,7 +99,7 @@ float fbm(vec2 p) {
 	return noise(p) * 0.5 + noise(p * 2.1 + 3.7) * 0.28 + noise(p * 4.3 + 9.1) * 0.14 + noise(p * 8.9 + 1.3) * 0.08;
 }
 void vertex() {
-	float age = now - INSTANCE_CUSTOM.x;
+	float age = since(INSTANCE_CUSTOM);
 	u = age / INSTANCE_CUSTOM.y;
 	seed = INSTANCE_CUSTOM.z;
 	tint = COLOR;
@@ -137,7 +141,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 " + COMMON + "
 void vertex() {
-	u = (now - INSTANCE_CUSTOM.x) / INSTANCE_CUSTOM.y;
+	u = since(INSTANCE_CUSTOM) / INSTANCE_CUSTOM.y;
 	tint = COLOR;
 	seed = INSTANCE_CUSTOM.z;
 	float k = 1.0 - pow(1.0 - clamp(u, 0.0, 1.0), 2.4);
@@ -169,7 +173,7 @@ mat3 turned(vec3 ax, float ang) {
 }
 void vertex() {
 	// x = speed, y = spin (axis * turns a second), z = (size, life, stretch).
-	float age = now - INSTANCE_CUSTOM.x;
+	float age = since(INSTANCE_CUSTOM);
 	float life = MODEL_MATRIX[2].y;
 	u = age / life;
 	seed = INSTANCE_CUSTOM.z;
@@ -195,26 +199,54 @@ const TRAIL := "
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 " + COMMON + "
-varying float age;
+varying float age;      // 0 at the engine, 1 where it has gone out
+varying float t;        // when this bit of it was made
+varying float thin;     // a far one is drawn wider than it is, and fainter for it
 void vertex() {
-	// One stretch of a trail: z = the way it went, x = (width); the custom
-	// data holds when it started, when it ended, and how long it lasts.
+	// One stretch of a trail, bent from the way she pointed at its start (y)
+	// to the way at its end (custom xyz), so the stretches run into each
+	// other. z = the way it went. x = (when it started, how long it took,
+	// width). Custom w: her own number, below zero = she is burning.
 	vec3 a = MODEL_MATRIX[3].xyz;
 	vec3 way = MODEL_MATRIX[2].xyz;
-	age = (now - mix(INSTANCE_CUSTOM.x, INSTANCE_CUSTOM.y, UV.y)) / INSTANCE_CUSTOM.z;
+	vec3 d0 = MODEL_MATRIX[1].xyz;
+	vec3 d1 = INSTANCE_CUSTOM.xyz;
+	float h = UV.y;
+	float long_ = INSTANCE_CUSTOM.w < 0.0 ? 1.7 : 1.05;
+	t = MODEL_MATRIX[0].x + MODEL_MATRIX[0].y * h;
+	age = (now - t) / long_;
+	seed = abs(INSTANCE_CUSTOM.w);
 	tint = COLOR;
-	vec3 p = a + way * UV.y;
+	vec3 p = a + way * (3.0 - 2.0 * h) * h * h + d0 * h * (h - 1.0) * (h - 1.0) + d1 * h * h * (h - 1.0);
+	vec3 run = way * 6.0 * h * (1.0 - h) + d0 * (3.0 * h * h - 4.0 * h + 1.0) + d1 * (3.0 * h * h - 2.0 * h);
 	vec3 eye = CAMERA_POSITION_WORLD - p;
-	float wide = max(MODEL_MATRIX[0].x * (1.0 - 0.5 * clamp(age, 0.0, 1.0)), length(eye) * 0.0012);
-	vec3 side = normalize(cross(way, eye) + vec3(0.00001));
-	p += side * (UV.x - 0.5) * wide;
-	if (now > INSTANCE_CUSTOM.y + INSTANCE_CUSTOM.z || now < INSTANCE_CUSTOM.x) { p = vec3(0.0, -99999.0, 0.0); }
+	// It leaves the nozzle narrow, opens up, and thins out to a thread.
+	float k = clamp(age, 0.0, 1.0);
+	float real_ = MODEL_MATRIX[0].z * (0.5 + 0.5 * smoothstep(0.0, 0.07, k)) * mix(1.0, 0.22, pow(k, 0.7));
+	float far_ = length(eye);
+	float wide = clamp(real_, far_ * 0.0042, far_ * 0.022);
+	thin = pow(min(1.0, real_ / wide), 0.55);
+	// ... and right past the camera it goes soft, not a beam across the screen.
+	thin *= smoothstep(0.2, 1.8, far_);
+	// Seen from straight behind it would pile up into one bright blot.
+	thin *= 0.3 + 0.7 * sqrt(max(0.0, 1.0 - pow(dot(normalize(run + vec3(0.00001)), normalize(eye)), 2.0)));
+	p += normalize(cross(run, eye) + vec3(0.00001)) * (UV.x - 0.5) * wide;
+	if (now - MODEL_MATRIX[0].x - MODEL_MATRIX[0].y > long_ || now < MODEL_MATRIX[0].x) { p = vec3(0.0, -99999.0, 0.0); }
 	VERTEX = to_view(VIEW_MATRIX, p);
 }
+float puff(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	return mix(fract(sin(i * 12.9898) * 43758.5453), fract(sin((i + 1.0) * 12.9898) * 43758.5453), f * f * (3.0 - 2.0 * f));
+}
 void fragment() {
-	float side = 1.0 - abs(UV.x * 2.0 - 1.0);
-	float f = clamp(1.0 - age, 0.0, 1.0);
-	ALBEDO = mix(tint.rgb, vec3(1.0), pow(side, 3.0) * f * 0.5) * pow(side, 1.5) * f * f * tint.a;
+	float s = 1.0 - abs(UV.x * 2.0 - 1.0);
+	float left = clamp(1.0 - age, 0.0, 1.0);
+	// A white-hot core near the engine, her colour round it, wisps at the end.
+	float core = smoothstep(0.62, 1.0, s) * pow(left, 5.0);
+	float glow = pow(s, 2.0) * pow(left, 1.7);
+	float wisp = mix(1.0, 0.35 + 0.95 * puff(t * 17.0 + seed * 61.0), smoothstep(0.08, 0.6, age));
+	ALBEDO = (tint.rgb * glow * wisp + mix(tint.rgb, vec3(1.0), 0.75) * core * 0.9) * tint.a * thin;
 }
 "
 
@@ -241,18 +273,33 @@ class Pool:
 		for i in many:
 			mm.set_instance_custom_data(i, Color(-1000.0, 0.01, 0.01, 0.0))
 
-	func put(xf: Transform3D, col: Color, custom: Color) -> void:
-		var i := n % mm.instance_count
-		n += 1
+	## custom = (when it starts, how long it lasts, seed, unused). Returns its
+	## place in the ring.
+	func put(xf: Transform3D, col: Color, custom: Color) -> int:
+		# (Two parts that half floats can hold: see COMMON's since().)
+		custom.a = fposmod(custom.r, 4.0)
+		custom.r -= custom.a
+		return put_raw(xf, col, custom)
+
+	func put_raw(xf: Transform3D, col: Color, custom: Color, at := -1) -> int:
+		var i := at
+		if at < 0:
+			i = n % mm.instance_count
+			n += 1
 		mm.set_instance_transform(i, xf)
 		mm.set_instance_color(i, col)
 		mm.set_instance_custom_data(i, custom)
+		return i
 
 	func clear() -> void:
 		for i in mini(n, mm.instance_count):
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 			mm.set_instance_custom_data(i, Color(-1000.0, 0.01, 0.01, 0.0))
 		n = 0
 
+
+const TRAILS := 4800     ## stretches of trail at once
+const BENDS := 4         ## how many flat pieces a stretch is made of
 
 var now := 0.0
 var _bolts: Pool
@@ -268,7 +315,7 @@ func _init() -> void:
 	_fires = Pool.new(FIRE, CineKit.quad(), 320, 1)
 	_shards = Pool.new(SHARD.replace("INSTANCE_HEAT", "tint.a"), _chunk(), 420)
 	_rings = Pool.new(RING, CineKit.quad(), 24, 2)
-	_trails = Pool.new(TRAIL, CineKit.quad(), 4800, 2)
+	_trails = Pool.new(TRAIL, _strip(), TRAILS, 2)
 	_bolts = Pool.new(BOLT, CineKit.quad(), 420, 3)
 	_flashes = Pool.new(FLASH, CineKit.quad(), 320, 4)
 	_pools = [_fires, _shards, _rings, _trails, _bolts, _flashes]
@@ -327,8 +374,13 @@ func shards(at: Vector3, many: int, size: float, speed: float, long: float, drif
 			Color(col.darkened(randf() * 0.4), randf_range(0.4, 1.0)), Color(now + wait, 0, randf(), 0))
 
 
-func trail(a: Vector3, b: Vector3, ta: float, tb: float, width: float, long: float, col: Color) -> void:
-	_trails.put(Transform3D(Basis(Vector3(width, 0, 0), Vector3.ZERO, b - a), a), col, Color(ta, tb, long, 0))
+## One stretch of a fighter's trail, from a (made at ta, she pointed along da)
+## to b (tb, db). piece = one of hers from before that is still growing (-1 =
+## a new one). Returns which piece it is.
+func trail(a: Vector3, da: Vector3, ta: float, b: Vector3, db: Vector3, tb: float, width: float, col: Color, own: float, burning := false, piece := -1) -> int:
+	var gap := a.distance_to(b)
+	return _trails.put_raw(Transform3D(Basis(Vector3(ta, tb - ta, width), da * gap, b - a), a), col,
+		Color(db.x * gap, db.y * gap, db.z * gap, -0.01 - own if burning else 0.01 + own), piece)
 
 
 # ---------------------------------------------------------------- put together
@@ -354,6 +406,17 @@ func blast(at: Vector3, size: float, drift := Vector3.ZERO, wait := 0.0, shock :
 
 static func _rnd(r: float) -> Vector3:
 	return Vector3(randfn(0, 0.55), randfn(0, 0.55), randfn(0, 0.55)) * r
+
+
+## A quad cut across, to bend: (UV.y runs along it).
+static func _strip() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in BENDS:
+		for c in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			st.set_uv(Vector2(c[0], float(i + c[1]) / BENDS))
+			st.add_vertex(Vector3(c[0] - 0.5, float(i + c[1]) / BENDS - 0.5, 0))
+	return st.commit()
 
 
 ## A torn piece of plating: a squashed, uneven wedge.

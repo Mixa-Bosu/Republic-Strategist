@@ -4153,6 +4153,19 @@ func _on_radio(kind: String, info: Dictionary) -> void:
 		toast(String(info.get("text", text)))
 
 
+## One of yours wants you at the holotable: over the comm, after whoever is
+## talking and before anybody who is waiting (Casper, Dec 23: "he initially
+## tries to raise you via comms and then his textbox cuts him off").
+func call_you(who: String, text: String) -> void:
+	_transmit.push(who if not Game.cast_dead(who) else "minks" if not Game.cast_dead("minks") else "", text, "", true, true)
+
+
+## Is one of the team on the comm right now? (mid_line: only while the words
+## are still coming, not while they stand there to be read.)
+func on_the_comm(mid_line := false) -> bool:
+	return not _transmit.current().is_empty() and (not mid_line or _transmit.talking())
+
+
 ## Back from being away: the team catches you up over the radio (v0.20).
 ## These wait until the map is on screen, however long that takes.
 func play_catch_up() -> int:

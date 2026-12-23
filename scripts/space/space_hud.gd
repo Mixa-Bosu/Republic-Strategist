@@ -16,6 +16,7 @@ const TOP := 20.0
 const RADAR := 168.0                  # across
 const RADAR_MID := Vector2(1500, 1150)   # the map point in the middle of it
 const RADAR_REACH := 1500.0           # map units from there to its rim
+const NOTE_SECS := 4.0                 # how long a message stays
 const TEST_SPEEDS := [1.0, 10.0, 60.0, 300.0]
 const FLANK_TIP := "Circles behind the target. Side hits: +25% damage. Stern hits: +50%. Shortcut: Alt + right-click an enemy."
 const SWEEP_TIP := "Moves to a point and fights on the way. Shortcut: Ctrl + right-click."
@@ -55,6 +56,8 @@ var _radar: Control
 var _clock_ctl: TimeControls
 var _hint: Label
 var _hint_t := 0.0                    # how long the controls stay up
+var _note := ""                       # a message in the same place, first
+var _note_t := 0.0
 var _popup: PanelContainer
 var _result: BattleReport
 var _comm: HoloSpeaker                # who's talking (v0.54: no log, but the lines stay)
@@ -336,6 +339,10 @@ func _build_words() -> void:
 	tips = HunkerTips.new()
 	tips.go.connect(func(): view.leave_requested.emit())
 	add_child(tips)
+	# (The hub's own line is off the screen while a battle is on.)
+	Game.message.connect(func(t: String):
+		if view.visible:
+			tell(t))
 
 
 # ================================================================ opening
@@ -413,6 +420,7 @@ func again() -> void:
 func frame(b: Dictionary, delta: float) -> void:
 	_time += delta
 	_hint_t = maxf(0.0, _hint_t - delta)
+	_note_t = maxf(0.0, _note_t - delta)
 	_update_call(b)
 	_update_tips(b)
 	_update_comm(b, delta)
@@ -463,7 +471,9 @@ func _update_head(b: Dictionary) -> void:
 func _update_hint(b: Dictionary) -> void:
 	var t := ""
 	var fu: Dictionary = Game.space.unit_by_id(b, view._follow) if view._follow != -1 else {}
-	if view._pick_move:
+	if _note_t > 0.0:
+		t = _note
+	elif view._pick_move:
 		t = "%s Shift: add stop. Esc: cancel." % ("Click a destination. Ships fight on the way." if view._pick_sweep else "Click a destination")
 	elif not fu.is_empty():
 		t = "Orbiting %s. F: stop" % fu.name
@@ -478,7 +488,7 @@ func _update_hint(b: Dictionary) -> void:
 		return
 	Speech.caption(_hint, t)
 	var held: bool = view.mode == "battle" and (Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL))
-	_hint.modulate.a = 1.0 if view._pick_move or held or not fu.is_empty() else minf(1.0, _hint_t)
+	_hint.modulate.a = 1.0 if view._pick_move or held or not fu.is_empty() else minf(1.0, maxf(_hint_t, _note_t))
 	var low := -24.0 - (ring.reach() if ring.visible else 0.0)
 	_hint.offset_top = low
 	_hint.offset_bottom = low
@@ -852,7 +862,9 @@ func _fleet_clicked(id: int) -> void:
 
 ## Her orders, under her name.
 func _build_orders(_b: Dictionary, u: Dictionary) -> void:
+	# (Out at once: old and new buttons in one grid made the panel jump.)
 	for c in fleet.orders.get_children():
+		fleet.orders.remove_child(c)
 		c.queue_free()
 	if u.is_empty():
 		return
@@ -994,13 +1006,17 @@ func _abilities(b: Dictionary) -> Array:
 		picked += 1
 		for ab in Galaxy.abilities_of(u.kind):
 			if not groups.has(ab.id):
-				groups[ab.id] = {"ab": ab, "ready": 0, "wait": INF, "unlocked": false, "active": false}
+				groups[ab.id] = {"ab": ab, "ready": 0, "wait": INF, "unlocked": false, "active": false, "why": ""}
 			var gp: Dictionary = groups[ab.id]
 			if ab.lvl <= int(u.get("rep_level", 0)):
 				gp.unlocked = true
 				var wait: float = Game.space.ability_wait(b, u, ab)
 				if wait <= 0.0:
-					gp.ready += 1
+					var why: String = Game.space.ability_problem(b, u, ab.id)
+					if why == "":
+						gp.ready += 1
+					else:
+						gp.why = why
 				gp.wait = minf(gp.wait, wait)
 				if float(u.get("fx", {}).get(ab.id, 0.0)) > float(b.get("last", 0.0)):
 					gp.active = true
@@ -1012,15 +1028,36 @@ func _abilities(b: Dictionary) -> Array:
 		var cool: float = 0.0 if gp.ready > 0 or not gp.unlocked else clampf(gp.wait / float(ab.cd), 0.0, 1.0)
 		out.append({"id": ab.id, "icon": ab.icon, "locked": not gp.unlocked, "count": gp.ready, "active": gp.active,
 			"disabled": not gp.unlocked or gp.ready == 0, "cooldown": cool, "cooldown_text": view._short_time(gp.wait) if cool > 0.0 else "",
-			"tip": "%s\n%s\n%s" % [ab.name, ab.about, ("Cooldown: %s" % Game.space.real_text(b, float(ab.cd))) if gp.unlocked else "Unlocks at: %s" % String(Game.REP_NAMES[ab.lvl]).to_lower()]})
+			"why": "" if gp.ready > 0 else ability_why(b, gp),
+			"tip": "%s\n%s\n%s" % [ab.name, ab.about, String(gp.why) if gp.ready == 0 and gp.why != "" else ("Cooldown: %s" % Game.space.real_text(b, float(ab.cd))) if gp.unlocked else ability_why(b, gp)]})
 	return out
+
+
+## Why a button does nothing now: "Ready in 40 s", "No fighters aboard".
+func ability_why(b: Dictionary, gp: Dictionary) -> String:
+	if not gp.unlocked:
+		return "Unlocks at: %s" % String(Game.REP_NAMES[gp.ab.lvl]).to_lower()
+	return String(gp.why) if gp.why != "" else "Ready in %s" % Game.space.real_text(b, float(gp.wait))
 
 
 ## Number key i (0 = the 1 key).
 func fire_key(i: int) -> void:
 	var id := ring.ability_at(i)
-	if id != "":
-		view._fire_ability(id)
+	if id == "":
+		return
+	for a in _abilities(view._data()):
+		if a.id == id and a.disabled:
+			# The key has to answer too when the button is grey.
+			Sfx.play("ui_refused")
+			tell("%s: %s" % [String(Galaxy.AB[id].name).trim_suffix("!"), String(a.why)])
+			return
+	view._fire_ability(id)
+
+
+## A short message at the bottom of the screen.
+func tell(text: String) -> void:
+	_note = text
+	_note_t = NOTE_SECS
 
 
 # ================================================================ small menus

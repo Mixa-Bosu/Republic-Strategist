@@ -3251,7 +3251,26 @@ func ability_wait(b: Dictionary, u: Dictionary, ab: Dictionary) -> float:
 	return maxf(0.0, float(u.get("cd", {}).get(ab.id, 0.0)) - b.last)
 
 
-## Fire an ability. Returns false if it's locked or still cooling down.
+## Why an ability would do nothing right now, cooled down or not ("" = go on).
+func ability_problem(b: Dictionary, u: Dictionary, id: String) -> String:
+	match id:
+		"scramble":
+			if not u.has("hangar") or not can_launch(u):
+				return "Hangar destroyed"
+			var q: Array = u.hangar.queue
+			if q.is_empty():
+				return "No fighters aboard" if squadrons_out(b, u).is_empty() else "No squadron waiting in the hangar"
+			if float(q[0].left) <= 0.0:
+				return "Squadron already launching"
+		"ion", "scan":
+			var at := unit_by_id(b, int(u.get("target", -1)))
+			if (at.is_empty() or at.hull <= 0.0) and pick_target(u, _foes_of(b, u)).is_empty():
+				return "No target"
+	return ""
+
+
+## Fire an ability. Returns false if it's locked, still cooling down or of no
+## use right now.
 func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 	var ab := {}
 	for x in abilities(u):
@@ -3259,16 +3278,11 @@ func use_ability(b: Dictionary, u: Dictionary, id: String) -> bool:
 			ab = x
 	if ab.is_empty() or not ability_ready(b, u, ab) or u.hull <= 0.0 or u.gone or u.get("crippled", false):
 		return false
-	if id == "scramble":
-		var q: Array = u.get("hangar", {}).get("queue", [])
-		if q.is_empty() or float(q[0].left) <= 0.0 or not can_launch(u):
-			return false
+	if ability_problem(b, u, id) != "":
+		return false
 	var target := unit_by_id(b, u.get("target", -1))
 	if id in ["ion", "scan"] and (target.is_empty() or target.hull <= 0.0):
-		var foes := _foes_of(b, u)
-		target = pick_target(u, foes)
-		if target.is_empty():
-			return false
+		target = pick_target(u, _foes_of(b, u))
 	if not u.has("cd"):
 		u.cd = {}
 	if not u.has("fx"):

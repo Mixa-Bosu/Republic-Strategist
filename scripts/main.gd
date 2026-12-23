@@ -1592,6 +1592,8 @@ func _report_next() -> bool:
 		_call_to_table("report", "That's that, sir! Sky's ours. Come back to the holotable and I'll show you how it went." if card.won
 			else "It's over, sir, and not how I'd have liked. Come back to the holotable and I'll show you.")
 		return false
+	if room.on_the_comm(true):
+		return false   # (he finishes his sentence first)
 	_called = ""
 	Game.auto_pause()
 	report.open(_reports.pop_front())
@@ -1609,7 +1611,7 @@ func _call_to_table(why: String, line: String) -> void:
 	if _called == why:
 		return
 	_called = why
-	Game.speak.emit("hunker", line, "on the comm")
+	room.call_you("hunker", line)
 	room.refresh()
 
 
@@ -1621,6 +1623,8 @@ func _speak_next() -> bool:
 		return false
 	if (_alert and _alert.visible) or _prompt.visible or space_view.is_open():
 		return false
+	if room.on_the_comm():
+		return false   # somebody is still talking to you over the comm
 	var e: Array = _speak_q.pop_front()
 	dialogue.say_lines(String(e[0]), Array(String(e[1]).split("\n")), String(e[2]))
 	return true

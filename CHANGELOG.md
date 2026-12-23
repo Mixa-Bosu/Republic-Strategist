@@ -3,6 +3,16 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.142 (Dec 23): Fighter trails, and three things that went wrong in space battles
+Casper, after playing it: "When im on the defence i cant use the venators 1 ability it glitches a menu.", "When it finishes the battle in space and hunker calls you back, he initially tries to raise you via comms and then his textbox cuts him off and he appears", and "lets also make the trails on the small fighers in space look better".
+
+- **The fighters' trails are new.** One from every engine instead of one thin line from the middle: white-hot at the nozzle, then blue or red, thinning out to a thread. They bend with the craft, stay clear from far off, and go soft when they pass right by the camera. Every engine has a glow of its own. A craft that's shot down trails fire.
+- **Long battles stay smooth.** After a few minutes the trails broke into bands, and bolts, flashes and explosions stuttered.
+- **The Venator's 1 is Scramble:** it launches a squadron that waits in her hangar. With none aboard it did nothing, looked ready all the same, and the fleet panel jumped. Now it's grey with the reason ("No fighters aboard"), and pressing it says so at the bottom. Nothing jumps any more, whichever ability you use.
+- **Short messages show in a battle,** at the bottom: "Aiming at her engines", what an order did, why a button is grey. They went to the war room's screen, where you couldn't see them.
+- **Hunker calls you to the holotable over the comm only,** after a battle and when their fleet comes. His box used to open over his own call. The report waits until he has finished his sentence, and so does anybody else who wants a word.
+- For other code: `CommandRoom.call_you(who, text)` is a call that stays until you come, `on_the_comm()` tells whether somebody is talking. `SpaceCombat.ability_problem(b, u, id)` is why an ability can't be used ("" when it can). In `SpaceFx`, times in custom data go through `Pool.put`, because the renderer keeps those in half floats.
+
 ## v0.141 (Dec 23): Ranks, worlds and ships take longer to win
 Casper, after playing it on hard: "Also make it harder to rank up for each soldier." "Same with making reputation harder on planets, in just the first i see the reputation screen i can get it +60 with what stuff i have already." "Id like a bit more to take the venator to get the respected rank."
 

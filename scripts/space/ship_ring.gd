@@ -105,6 +105,7 @@ func set_abilities(list: Array) -> void:
 	if sig != _sig:
 		_sig = sig
 		for c in _row.get_children():
+			_row.remove_child(c)
 			c.queue_free()
 		_btns.clear()
 		var n := list.size()

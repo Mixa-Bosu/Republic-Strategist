@@ -181,6 +181,11 @@ func current() -> Dictionary:
 	return _cur if _state in ["in", "hold"] else {}
 
 
+## In the middle of a line?
+func talking() -> bool:
+	return _state == "in"
+
+
 func queued() -> int:
 	return _queue.size()
 

@@ -1435,7 +1435,6 @@ func _fire_ability(id: String) -> void:
 			fired = true
 	if fired:
 		Sfx.play({"shields": "shields_up", "repair": "ship_repair", "repairs": "ship_repair"}.get(id, "ui_confirm"))
-	_hud.again()
 
 
 # ================================================================ HUD
