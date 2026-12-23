@@ -14,10 +14,11 @@ const NAMES := {"pass": "Pass through", "scout": "Scout", "siege": "Siege", "wai
 
 
 ## The orders on offer for this ship: a regiment that called for help adds
-## RELIEVE on its world (Soi's 496th on Mygeeto, v0.52; the rest in beside.gd).
+## RELIEVE on its world (Soi's 496th on Mygeeto, v0.52; the rest in beside.gd),
+## and a commander whose mission you took ASSIST (contacts.gd).
 static func orders_for(a: Dictionary) -> Array:
 	var out: Array = ORDERS.duplicate()
-	if Beside.here(a) != "":
+	if Beside.here(a) != "" or Contacts.here(a) != "":
 		out.insert(3, "relief")
 	return out
 
@@ -61,7 +62,7 @@ static func why_not(a: Dictionary, order: String) -> String:
 			if a.get("pending_path", []).is_empty():
 				return "End of the route. Wait, then click a world to continue."
 		"relief":
-			return Beside.problem(a)
+			return Beside.problem(a) if Beside.here(a) != "" else Contacts.problem(a)
 		"scout":
 			if not GS.is_small_ship(a):
 				return "Needs a small ship: Mixoo, frigate, shuttle or dropship"
@@ -90,7 +91,7 @@ static func blurb(a: Dictionary, order: String) -> String:
 				fleet = "Warships: unknown. Scout or buy intel."
 			return "Attack. 1: space battle. 2: landing. 3: hold against counter-attack. %s" % fleet
 		"relief":
-			return Beside.card(a)
+			return Beside.card(a) if Beside.here(a) != "" else Contacts.order_card(a)
 		"wait":
 			return "Hold position. No more order alerts. Can still be detected."
 	return ""
@@ -146,7 +147,7 @@ func _build() -> void:
 		var card := _Card.new()
 		card.order = o
 		card.key = i + 1
-		card.title = NAMES[o]
+		card.title = "Assist" if o == "relief" and Beside.here(army) == "" else NAMES[o]
 		card.text = blurb(army, o)
 		card.why = why_not(army, o)
 		if o == "siege":

@@ -133,6 +133,9 @@ func _facts() -> Array:
 		out.append(["eye", "Enemy status: alerted (%s)" % known, UITheme.ACCENT])
 	else:
 		out.append(["eye", "Enemy status: unaware", UITheme.GREEN])
+	var help := Contacts.help_text(pid, Operation.OPS[kind].jobs.map(func(id): return Operation.JOBS[id].kind))
+	if help != "":
+		out.append(["comm", help, UITheme.GREEN])
 	var air := FieldAir.told(pid)
 	if air != "":
 		out.append(["cloud", air.trim_suffix("."), UITheme.MUTED])
@@ -317,7 +320,7 @@ static func _ranked(t: Dictionary) -> String:
 func _foot() -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	if not test:
+	if not test and Contacts.joint_at(pid) == "":
 		var one := UITheme.icon_button("person", "Standard mission", func():
 			hide()
 			alone.emit())

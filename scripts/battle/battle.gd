@@ -122,13 +122,29 @@ func start(pid: String) -> void:
 	reserves.clear()
 	next_mission = Mission.for_world(pid)
 	DroidKinds.call_up(pid)
-	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, _field_pool(pid), _enemy_pool(pid))
+	var pool := _helped_pool(pid)
+	next_edge = {"armour": true} if help.get("tank", false) else {}
+	_begin(pid, pid, "Battle of %s" % Game.planets[pid].name, pool, _enemy_pool(pid))
 	_log_msg("Landed on %s. %s" % [Game.planets[pid].name, String(mission.info.brief)])
+	if not help.is_empty():
+		_log_msg("%s." % Contacts.help_text(pid, [mission.kind]))
+		Contacts.aid_used()
 	if mission.known != "":
 		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	_orbit_setup(pid, "")
 	_defence_volley(pid)
 	_opening_barrage(pid)
+
+
+## Your detachment, and the men of another regiment who are with it this time
+## (Contacts.help).
+func _helped_pool(pid: String) -> Array:
+	help = Contacts.help(pid, [Mission.for_world(pid)])
+	var spare := []
+	var pool := Contacts.beside(_field_pool(pid), help.get("men", []), spare)
+	for p in spare:
+		reserves[p.army].append(p.t)
+	return pool
 
 
 ## One job of a mission with several detachments (Operation): its own team,
@@ -235,6 +251,10 @@ var boarding := {}
 ## A fight beside another regiment (beside.gd): {reg, army, squad} of the
 ## detachment that went down to relieve them, or {}.
 var relief := {}
+## Another regiment along on a fight of yours (Contacts.help), and what that
+## makes different (Mission.edge).
+var help := {}
+var next_edge := {}
 
 func start_boarding(a: Dictionary, e: Dictionary) -> void:
 	tutorial = false
@@ -262,32 +282,43 @@ func start_boarding(a: Dictionary, e: Dictionary) -> void:
 ## battle first: the gunship slips past their fleet. Nothing about the world
 ## changes, win or lose; their men fight under your orders but aren't yours
 ## (no XP, no records).
-func start_relief(reg: String, a: Dictionary, sq: Dictionary) -> void:
-	var f: Dictionary = Beside.FIGHTS[reg]
+## job: a fight their commander asked you to lead (Contacts.row), in place of
+## the one you met them in.
+func start_relief(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> void:
+	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
 	tutorial = false
 	test = false
 	boarding = {}
 	reserves.clear()
 	relief = {"reg": reg, "army": int(a.id), "squad": String(sq.name)}
+	if not job.is_empty():
+		relief.job = job
 	next_mission = String(f.mission)
 	var foes := []
-	for t in Beside.droids(reg):
+	for t in Beside.droids(reg, f):
 		foes.append({"t": t, "army": -1})
-	_begin(f.world, f.world, String(f.title), relief_pool(reg, a, sq), foes)
+	_begin(f.world, f.world, String(f.title), relief_pool(reg, a, sq, job), foes)
 	_log_msg(String(f.down))
+
+
+## What the fight beside another regiment is about: its row in Beside.FIGHTS,
+## or the job their commander gave you.
+func _relief_row() -> Dictionary:
+	return relief.get("job", Beside.FIGHTS[relief.reg])
 
 
 ## Who fights the relief: the detachment's fittest (room left for the three
 ## who called), then those three. Everyone else of yours stays aboard.
-func relief_pool(reg: String, a: Dictionary, sq: Dictionary) -> Array:
+func relief_pool(reg: String, a: Dictionary, sq: Dictionary, job := {}) -> Array:
+	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
 	var mine := []
 	reserves[a.id] = []
 	for t in sq.troopers:
 		if not t.get("wounded", false):
 			mine.append({"t": t, "army": a.id})
 	mine.sort_custom(func(x, y): return Game.seniority(x.t) < Game.seniority(y.t))
-	var theirs := Beside.men(reg)
-	var guests := _guests(String(Beside.FIGHTS[reg].along))
+	var theirs := Beside.men(reg, f)
+	var guests := _guests(String(f.along))
 	var room := MAX_DEPLOY - theirs.size() - guests.size()
 	var rep := guests
 	for i in mine.size():
@@ -319,7 +350,7 @@ func party_of(pool: Array) -> Array:
 
 ## The detachment start(pid) will land.
 func drop_party(pid: String) -> Array:
-	return party_of(_field_pool(pid))
+	return party_of(_helped_pool(pid).filter(func(p): return int(p.army) != -3))
 
 
 ## The clones the opening's outpost fight lands.
@@ -420,7 +451,8 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 	if next_mission != "" and deck.is_empty() and Game.planets.has(pid) and not Terrain.biome(biome).get("indoor", false):
 		mission = Mission.new(next_mission, self, Game.planets[pid].owner != Game.REPUBLIC or not op.is_empty())
 		if not relief.is_empty():
-			mission.known = "attack already under way"
+			mission.known = String(_relief_row().get("known", "attack already under way"))
+			mission.edge = _relief_row().get("edge", {})
 		elif not op.is_empty():
 			mission.edge = op.edge
 			mission.known = String(op.edge.get("known", ""))
@@ -428,9 +460,11 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 			mission.known = Mission.KNOWN_BY.get(next_mission + ("" if mission.attacking else "_ours"), "")
 		else:
 			mission.known = Mission.expected(pid)
+			mission.edge = next_edge
 	next_mission = ""
+	next_edge = {}
 	if mission != null and not relief.is_empty():
-		mission.info.merge(Beside.FIGHTS[relief.reg].get("own", {}), true)
+		mission.info.merge(_relief_row().get("own", {}), true)
 	elif mission != null and not op.is_empty():
 		mission.info.merge(op.get("own", {}), true)
 	if mission != null:
@@ -1095,8 +1129,8 @@ func _add_terminal(c: Vector2i, kind: String) -> void:
 ## The clone the droids are holding: a made-up trooper of a random class.
 ## (In a tracker campaign he can't join: he's flown home, see _finish.)
 func _captive_trooper() -> Dictionary:
-	if not relief.is_empty() and Beside.FIGHTS[relief.reg].has("prisoner"):
-		return Beside.prisoner(relief.reg)   # one of theirs (beside.gd)
+	if not relief.is_empty() and _relief_row().has("prisoner"):
+		return Beside.prisoner(relief.reg, _relief_row())   # one of theirs (beside.gd)
 	var classes := ["infantry", "infantry", "infantry", "medic", "spotter", "sniper", "signaller", "ordnance", "recon", "mp"]
 	var cls: String = classes[randi() % classes.size()]
 	return {"name": "CT-%04d" % (1000 + randi() % 9000), "rank": ["private", "private", "lance", "corporal"][randi() % 4],
@@ -2379,7 +2413,9 @@ func _open_locker(u: Dictionary, p: Dictionary) -> float:
 func _free_captive(u: Dictionary, p: Dictionary) -> float:
 	p.used = true
 	var t: Dictionary = p.t
-	var m := _make_unit(t, int(u.army), Game.REPUBLIC, p.cell)
+	# (He joins you, also when a man of another regiment opened the cell.)
+	var ours: Array = units.filter(func(o): return o.side == Game.REPUBLIC and int(o.army) >= 0)
+	var m := _make_unit(t, int(ours[0].army) if int(u.army) < 0 and not ours.is_empty() else int(u.army), Game.REPUBLIC, p.cell)
 	m.hp = maxi(2, int(m.max_hp) / 2)
 	m.ap = 0
 	units.append(m)
@@ -3156,7 +3192,7 @@ func _note_report(winner: String) -> void:
 				report.freed.append(String(u.t.name))
 			continue
 		report.men.append({"t": u.t, "army": int(u.army), "kills": int(u.get("kills", 0)), "rank": String(u.t.rank), "down": u.hp <= 0 and not _lifted(u),
-			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": Cast.safe(u.t) and u.t.get("ally", false)})   # (a guest: he goes home on his own feet)
+			"dead": test and u.has("down") and String(u.down.out) == "dead", "ko": u.t.get("ally", false)})   # (a guest: his own regiment sees to him)
 	var last := _still_in_cell(winner)
 	if not last.is_empty():
 		report.freed.append(String(last.name))

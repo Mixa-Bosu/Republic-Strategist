@@ -43,6 +43,8 @@ static func list(room_of: Callable) -> Array:
 	_crew(room_of, out)
 	if Envoy.there():
 		out.append(_one("envoy", "war", "Chime: requisition office open", "", false, Holonet.WHO))
+	if Contacts.calling() != "":
+		out.append(_one("regiment", "war", Contacts.calling(), "", false))
 	if not Prologue.active():
 		var books := Handbooks.held()
 		if not books.is_empty() and Handbooks.studying() == "":

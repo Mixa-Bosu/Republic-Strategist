@@ -726,7 +726,7 @@ func _fill_kit() -> void:
 	var cur := _look()
 	_cycler("Armour", "armour", _kits())
 	if Regiments.any_locked():
-		_lock_note("Unlock more: learn classes, meet regiments")
+		_lock_note("Unlock more: learn classes, help regiments")
 	if not kit.begins_with("hc_"):
 		_cycler("Paint", "marks", Bodygroups.marks_list(kit, t))
 	# Hunker never takes his helmet off (the burn), so no helmet row for him.

@@ -87,7 +87,15 @@ const SPEAKERS := {
 	"trained": ["minks", "rook"],   # a man has learned his class, told by whoever taught him (training.gd)
 	"team_ready": ["looker", "minks"],   # the second team can go on missions (prologue.gd)
 	"uro_ready": ["uro", "minks"],   # and so can the captain (beside.gd)
-	"armour_open": ["rook", "minks"],   # a regiment you've met: its armour is in the lockers (regiments.gd)
+	"reg_open": ["chime", "minks"],     # the regiments' commanders (contacts.gd): Chime puts them on
+	"reg_command": ["chime", "minks"],
+	"reg_borrow": ["chime", "minks"],
+	"reg_transfer": ["chime", "minks"],
+	"reg_trouble": ["chime", "minks"],
+	"reg_joint": ["chime", "minks"],
+	"reg_silent": ["chime", "minks"],
+	"reg_still": ["chime", "minks"],
+	"armour_open": ["rook", "minks"],   # a regiment's armour is in the lockers (regiments.gd)
 }
 
 ## Lines by kind, then by speaker ("*" = anyone).
@@ -509,6 +517,39 @@ const LINES := {
 		"tessek": ["Got the Bothans' report on {planet}. {pct}%. I'd still rather see it myself."],
 		"*": ["Intel on {planet} is now {pct}%."],
 	},
+	"reg_open": {
+		"chime": ["{name} of the {reg} left us his channel, sir. The terminal behind me, whenever you like.", "New channel, sir! {reg}. {name} takes the calls himself."],
+		"*": ["{name}'s channel is open, sir. Terminal behind Chime's post."],
+	},
+	"reg_command": {
+		"chime": ["{name} on the regiment channel, sir. He'd like you to lead something on {planet}.", "The {reg}, sir. A mission on {planet}. He asked for you by name. Well, by rank."],
+		"*": ["{name} asks if you'd command a mission on {planet}, sir."],
+	},
+	"reg_borrow": {
+		"chime": ["{name} would like to borrow {men}, sir. He says it's only a loan.", "The {reg} are {men} short, sir. {name}'s on the line."],
+		"*": ["{name} asks for the loan of {men}, sir."],
+	},
+	"reg_transfer": {
+		"chime": ["{name} has a corporal who wants to come to us, sir. That doesn't happen every day.", "Transfer request from the {reg}, sir. A corporal. He's called {man}."],
+		"*": ["A corporal of the {reg} asks for a transfer to us, sir."],
+	},
+	"reg_trouble": {
+		"chime": ["Sir. I overheard the {reg} on {planet}. They're in trouble, and they haven't asked. I thought you'd want to know.", "I wasn't listening in on the {reg}, sir. But if I had been, they need help on {planet}."],
+		"*": ["The {reg} are in trouble on {planet}, sir. They haven't asked us."],
+	},
+	"reg_joint": {
+		"chime": ["{name} again, sir. The big one, on {planet}. He asked for you by name. Well, by rank.", "It's the {reg}, sir. {planet}. He said \"bring everybody\". I've written it down."],
+		"*": ["The {reg} want to take {planet} together with you, sir."],
+	},
+	"reg_silent": {
+		"chime": ["The {reg} have gone quiet, sir. They still answer. They're just very busy, every time.", "{name} is out of the office, sir. I didn't know they had one."],
+		"*": ["The {reg} don't call any more, sir."],
+	},
+	"reg_still": {
+		"chime": ["The {reg} are still stuck on {planet}, sir. They haven't asked us back. I think they'd like to.", "Nothing's changed on {planet}, sir. The {reg} are holding on. They still say they're busy."],
+		"*": ["The {reg} are still in trouble on {planet}, sir."],
+	},
+	"reg_call": {"*": ["{say}"]},
 	"welcome": {
 		"minks": ["Welcome back, Commander. Here's what happened while you were away.", "Good to have you back, sir. A few things came in while you were gone."],
 		"*": ["Welcome back, Commander. Here's what you missed."],

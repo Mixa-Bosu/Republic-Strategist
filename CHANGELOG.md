@@ -3,6 +3,23 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.125 (Dec 23): The regiment channels
+Casper: "can we start work on a menu you can find somewhere in the hub, itll be where you can get chime to contact the commanders of regiments to see if they have any work for you", "I want to be able to view relations", and "there to literally be two types of missions". The names are his too: Bulwark, Slater, Talon and Myre.
+
+- **The terminal:** the desk behind Chime in the war room has five small projectors now, one for each regiment. Whoever takes your calls stands on it as a hologram. Press E, or ask Chime for "one of the regiments". Chime calls, the commander comes on, and you see how he feels about you and what he has for you. The fifth channel is empty.
+- **Four commanders,** each with his own voice, armour and way of talking: Bulwark (38th) is cheerful and loves his tanks more than his men, Slater (496th) finds nothing "that cold", Talon (91st) says a name and a place, Myre (50th) has seen it all and won't talk about it. None of them forgets that you outrank him.
+- **Missions to command:** 13 of them, three or four each. The 38th's have a TX-130 beside you or a crew to get back, the 496th's are fought in a storm, the 91st's start with the droids unaware, the 50th's are in jungles and swamps and on foot. Two of their men come along. No space battle: fly there, order Assist.
+- **Men to borrow:** 12 jobs. Pick one to four men for five to nine turns. They come back with experience, sometimes wounded; the right classes run half the risk. Who is away is listed in Squad management.
+- **Relations:** New, Known (+25% pay), Trusted (their armour, and now and then a corporal who wants to join you, perks not picked), Allied (support in a fight of yours), Brothers (one joint operation each: city, siege gun, base or prison, with three of their men on every job). Too many times "no" or not turning up, and a regiment goes silent. One favour nobody asked you for wins it back.
+- **Armour comes midway now:** the first fight beside the 38th, 496th, 91st or 50th opens their channel, and their armour comes at Trusted. The 100th still send theirs right away. Campaigns from before keep what they have.
+- The 38th's tank in a city assault needs the 38th to be talking to you.
+- Both sides played by the computer, eight times each, a mixed detachment of eight: 7 or 8 wins of 8 on nearly every job, 6 in the swamp and in the 38th's city. Somebody who says yes to nearly everything is Trusted after about 55 turns and Brothers after about 170.
+- A tank of the 38th can be lost on any map now, not only in a city: she blows up and burns, and Bulwark has something to say about it.
+- A clone you free joins you too when a man of another regiment opened his cell.
+- New men from Kamino never get the name of one of the other regiments' men (two Hatches in one fight), or of a man you've lent out.
+- Dev menu, Armour: open the channels, let one call, relations up and down, lent men home.
+- For other code: `Contacts` (`meet`, `rel`, `step`, `silent`, `add`, `help`), jobs in `contact_jobs.gd`, words in `contact_lines.gd`.
+
 ## v0.124.1 (Dec 23): High Command only asks for what can be done
 Found while checking the opening for dead ends (v0.121.1): some of General Cross's and Commodore Tallis's orders couldn't be completed, and running out of time cost you the streak. Rewards, deadlines and waits are as they were.
 

@@ -22,12 +22,12 @@ const TOPICS := [
 	]],
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
-		"[b]Soi's 496th[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: 496th armour, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their armour. 38th: also tank support in city assaults. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
+		"[b]Soi's 496th[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: their commander's channel, regular intel\nDefeat: men wounded, can be tried again",
+		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their commander's channel. 100th: their armour. 38th: also tank support in city assaults. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu\nAmber tag: needs you",
-		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime)\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
+		"[b]Rooms[/b]\nWar room: holotable, research (Vale), holonet office (Chime), regiment channels\nLockers: Armoury\nHangar: ships, dock, squad management, supplies, brig\nReactor room: ships\nBunks: beds\nCorridor, by the bunk room: crew records\nCockpit: Hunker, space battles\nMedbay: Cider, wounded",
 		"[b]Comlink (Tab)[/b]\nNumber on a room: something waits there\nClick a room: go there\nCrew records: opens from anywhere\nUrgent calls: can be answered here",
 	]],
 	["The holotable", "Camera and ships", [
@@ -57,6 +57,19 @@ const TOPICS := [
 	["Help everywhere", "Right-click", [
 		"[b]Right-click[/b]\nAny button, label or picture: help text",
 		"[b]Hover[/b]\nMost panels: short description",
+	]],
+	["Regiment channels", "Commanders, relations, jobs", [
+		"[b]Open it[/b]\nWar room: terminal behind Chime\nAlso: talk to Pte. Chime",
+		"[b]Channels[/b]\n38th, 496th, 91st, 50th: after 1 fight beside them (see Side stories)\nFifth channel: free",
+		"[b]Relations[/b]\nKnown: +25% mission pay\nTrusted: their armour, transfers\nAllied: support in your fights\nBrothers: joint operation",
+		"[b]Goes up[/b]\nMission won: +10\nMen lent: +3, and +3 when they're back\nTransfer accepted: +1",
+		"[b]Goes down[/b]\nMission or loan declined: -2\nAny offer unanswered: -2\nMission lost: -3\nMission cancelled or missed: -6\nAt -15: silent, no work",
+		"[b]Silent[/b]\nWay back: 1 favour. Chime overhears where\n38th silent: no tank in city assaults",
+		"[b]Mission to command[/b]\nSend: 1 ship with a detachment\nOrder: Assist\nSpace battle: none\nAllies: 2 men",
+		"[b]Men to borrow[/b]\nAway: 5 to 9 turns\nBack with: experience. Risk: wounded\nBest class: half the risk\nAsked for: only if 4 fit men stay aboard",
+		"[b]Transfers[/b]\nTheir corporal joins you for good\nLimit: 1 at Trusted, 2 at Allied, 3 at Brothers\nPerks: 2 to pick\nTracker campaign: none",
+		"[b]Support[/b]\n38th: 1 TX-130, attacks only. Others: 2 men\nFor: next ground battle\nReady again: 15 turns",
+		"[b]Joint operation[/b]\nLimit: 1 per regiment\n38th: city assault. 496th: siege gun. 91st: base raid. 50th: prison break\nAllies: 3 men on every job\nReward: 400 credits, 60 supplies, support every 8 turns",
 	]],
 	["Time and resources", "Turns, speed, saving", [
 		"[b]Turns[/b]\n1 turn: 10 minutes of war\nPaused: in stories, ground battles, conversations, full-screen menus, and when the game is closed",
@@ -107,7 +120,7 @@ const TOPICS := [
 		"[b]Pickup[/b]\nSend any ship to Kamino\nLimit: free berths",
 	]],
 	["Armour and kits", "What your clones wear", [
-		"[b]Armour unlocked[/b]\nStart: plain, 77th\nOther regiments: win their mission (see Side stories)\nClass armour: comes with the class",
+		"[b]Armour unlocked[/b]\nStart: plain, 77th\n38th, 496th, 91st, 50th: relations Trusted (see Regiment channels)\n100th: win their mission (see Side stories)\nClass armour: comes with the class",
 		"[b]Kits[/b]\nBy class: ARC, ARF, BARC, Pilot, Engineer, Heavy, Spec Ops, Standard\nParatrooper: comes with Commando, picked by hand",
 		"[b]Rank colours (plain armour)[/b]\n[color=#43b05c]Green[/color]: sergeant\n[color=#3d82dc]Blue[/color]: lieutenant\n[color=#d64545]Red[/color]: captain, major\n[color=#e9b824]Yellow[/color]: commander",
 		"[b]Officer parts[/b]\nAll officers: pauldron, then holsters and rangefinder\nCaptain: kama\nMajor: sun visor with comms\nComms: only with the sun visor\nAmmo pouch: only with the pauldron",

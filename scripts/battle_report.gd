@@ -240,7 +240,7 @@ func _stats(list: Array) -> Control:
 
 ## r is what battle.gd noted down (Battle.report), read after the campaign has
 ## settled who lived: {place, won, rounds, foes, foes_left, droids, men: [{t,
-## kills, rank, down, ko (a [C] who came along: he was only knocked out)}], credits, supplies, intel, freed, what, kind, vip_lost, title,
+## kills, rank, down, ko (a [C] or a man of another regiment who came along: he was only knocked out)}], credits, supplies, intel, freed, what, kind, vip_lost, title,
 ## lines, test} (what = the mission's name, kind = which one it was, lines =
 ## more to say: [[icon, text]])
 static func ground(r: Dictionary) -> Dictionary:

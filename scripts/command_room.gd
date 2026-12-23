@@ -34,6 +34,7 @@ signal brig_requested
 signal call_requested    # Sgt. Hunker is waiting for a decision in a space battle (part 5)
 signal prize_requested   # crippled Separatist ships are adrift, waiting to be boarded or stripped (part 6)
 signal research_requested
+signal regiments_requested(reg: String)   # the regiment channels ("" = whoever has something for you)
 signal holonet_requested(page: String)   # Chime's holonet office ("" = where it was)
 signal menu_requested      # the game menu: save, load, exit (v0.48)
 signal muster_requested    # a mission waits at the gunship: the squad pick (Muster)
@@ -888,6 +889,7 @@ func _refresh_crew() -> void:
 	_place_cook()
 	_place_finds()
 	_refresh_medbay()
+	dress_channels()
 	for id in _crew:
 		# (Chime isn't in the hub while he's off on a requisition trip.)
 		var here: bool = not Game.cast_dead(id) and not Envoy.away(String(id))
@@ -2071,6 +2073,8 @@ func _interact() -> void:
 			enter_table()
 		"lockers":
 			armoury_requested.emit()
+		"regiments":
+			regiments_requested.emit("")
 		"hangar_console":
 			open_desk()
 		"engine_desk":
@@ -2103,6 +2107,31 @@ func _interact() -> void:
 				item_found.emit(_look_at.substr(5))
 			else:
 				_talk_to(_look_at)
+
+
+## The regiment channels work once the war has begun.
+func _channels_on() -> bool:
+	return Game.phase == "campaign" and not Prologue.active() and not (_dressing.get("channels", []) as Array).is_empty()
+
+
+## The commanders whose channel is open, knee high on the projectors of the
+## crew bank. The fifth has nobody yet.
+func dress_channels() -> void:
+	var pads: Array = _dressing.get("channel_pads", [])
+	for i in pads.size():
+		var reg: String = Contacts.ORDER[i]
+		var pad: Node3D = pads[i]
+		var there := _channels_on() and Contacts.open(reg) and not Contacts.silent(reg)
+		if pad.has_meta("man") == there:
+			continue
+		if not there:
+			(pad.get_meta("man") as Node3D).queue_free()
+			pad.remove_meta("man")
+			continue
+		var man := RoomScreens.holo_man(Cast.look_of(Contacts.who(reg)), 0.17)
+		man.position.y = 0.035
+		pad.add_child(man)
+		pad.set_meta("man", man)
 
 
 ## He stops what he's doing and turns to you. In the middle of a chat, it's
@@ -2272,6 +2301,12 @@ func _walk_look() -> void:
 		if tl >= 0.0 and tl < best and _look_at == "":
 			best = tl
 			_look_at = "lockers"
+	if _deck == "hub" and _channels_on():
+		for at in _dressing.get("channels", []):
+			var tr := HubWalk.ray_cylinder(o, d, at, 0.72, 2.1)
+			if tr >= 0.0 and tr < best:
+				best = tr
+				_look_at = "regiments"
 	if _deck == "hub" and _dressing.has("records_at"):
 		var tr := HubWalk.ray_cylinder(o, d, (_dressing.records_at as Vector3) - Vector3(0, 0.75, 0), 0.5, 1.5)
 		if tr >= 0.0 and tr < best and _look_at == "":
@@ -2320,7 +2355,7 @@ func _make_tags() -> Array:
 	for a in _alerts:
 		if a.room == here and a.who != "" and not by_who.has(a.who):
 			by_who[a.who] = a
-		elif a.room == "war" and a.who == "" and table_why == "":
+		elif a.room == "war" and a.who == "" and a.id != "regiment" and table_why == "":
 			table_why = a.text
 	if here == "war" and _deck == "hub":
 		var hot := _look_at == "table"
@@ -2330,6 +2365,13 @@ func _make_tags() -> Array:
 			tag["keys"] = [["E", "Use"]]
 		out.append(tag)
 		_door_tags(out)
+		var ring := _first_alert("regiment")
+		if _channels_on() and (ring != "" or _look_at == "regiments"):
+			var ch := {"id": "regiments", "at": (_dressing.channels[1] as Vector3) + Vector3(0, 1.45, 0), "lift": 30.0, "title": "Regiment channels",
+				"sub": ring if ring != "" else "Commanders, work, relations", "amber": ring != ""}
+			if _look_at == "regiments":
+				ch["keys"] = [["E", "Use"]]
+			out.append(ch)
 	for id in _crew:
 		var rig: Node3D = _crew[id]
 		if not rig.visible or _room_at(rig.global_position) != here:
@@ -2618,6 +2660,10 @@ func _build_hud() -> void:
 	_transmit.speaker_clicked.connect(func(who: String):
 		if Directives.is_officer(who) and String(Directives.of(who).state) in ["offer", "active"]:
 			cast_talk_requested.emit(who)
+		elif String(_transmit.current().get("chan", "")) != "":
+			regiments_requested.emit(String(_transmit.current().chan))
+		elif who in Contacts.PEOPLE.values():
+			regiments_requested.emit(String(Contacts.PEOPLE.find_key(who)))
 		elif who == Holonet.WHO:
 			holonet_requested.emit("requisitions" if Envoy.there() else "")
 		# Hunker on the radio while a call of his waits: click to answer it.
@@ -3185,7 +3231,7 @@ func _refresh_mission() -> void:
 		if act == "":
 			continue
 		var what: String = "Talk" if act.begins_with("talk_") else {"open_home": "Open", "open_orbit": "Open", "open_build": "Open", "watch": "Watch", "platform": "Watch" if Game.battles.has(Game.HOME) else "Attack", "prizes": "Prizes", "defence_plan": "Plan",
-			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else "Go")
+			"patrol_home": "Patrol", "office": "Office", "ember_world": "Show", "next_turn": "Next turn"}.get(act, "Show" if act.begins_with("world_") else ("Land" if act.begins_with("regiment_") else "Go"))
 		var b := UITheme.call_to(UITheme.button(what, func(): _mission_act(act)))
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3204,6 +3250,9 @@ func _mission_act(act: String) -> void:
 		return
 	if act.begins_with("world_"):
 		fly_to(act.trim_prefix("world_"))
+		return
+	if act.begins_with("regiment_"):
+		regiments_requested.emit(act.trim_prefix("regiment_"))
 		return
 	match act:
 		"open_home":
@@ -3403,7 +3452,7 @@ func _room_list() -> Dictionary:
 		if Game.cast_wounded(id) and Cast.known(id):
 			hurt.append(Cast.short_of(id).get_slice(" ", Cast.short_of(id).get_slice_count(" ") - 1))
 	var about := {
-		"war": "Holotable, research, holonet", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
+		"war": "Holotable, research, holonet, regiments", "cockpit": "Flight deck", "hangar": "Ships, dock, gunship",
 		"lockers": "Armoury", "bunks": "Beds", "mess": "Meals", "reactor": "Ships and fittings",
 		"medbay": "Wounded: none" if hurt.is_empty() else ("Wounded: %s" % hurt[0] if hurt.size() == 1 else "Wounded: %d" % hurt.size()),
 	}
@@ -3961,7 +4010,7 @@ func _on_radio(kind: String, info: Dictionary) -> void:
 	var text := Transmissions.line(kind, who, info) if who != "" else String(info.get("text", ""))
 	# Answers to your own orders play even zoomed out (v0.20).
 	var force := kind == "wait" or kind == "intel_bought"
-	_transmit.push(who, text, String(info.get("pid", "")), force)
+	_transmit.push(who, text, String(info.get("pid", "")), force, false, String(info.get("chan", "")))
 	if not force and not _zoomed_in():
 		toast(String(info.get("text", text)))
 

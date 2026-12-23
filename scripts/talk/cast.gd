@@ -275,6 +275,25 @@ const ALLIES := {
 		"body": {"marks": "bell", "binos": "up", "back": "pack"}},
 }
 
+## The regiments' commanders, on the channel Chime opens for you
+## (contacts.gd, regiment_office.gd). Names and characters are Casper's (Dec
+## 23): Bulwark is cheerful and loves the tanks more than the men, nothing is
+## ever cold enough for Slater, Talon only ever gives a name and a place, and
+## Myre has done it all and won't talk about it. The paints are ours: the
+## 38th's and 50th's commander, the 91st's BARC commander, and an officer of
+## the 496th.
+const COMMANDERS := {
+	"bulwark": {"name": "Commander Bulwark", "rank": "commander", "role": "38th Armoured Division", "look": "", "col": "c79a78", "kit": "38_trooper",
+		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true, "range": "up",
+			"visor": false, "comms": false, "antenna": false, "holster": false}},
+	"slater": {"name": "Commander Slater", "rank": "commander", "role": "496th Special Environment Battalion", "look": "", "col": "c9d2dc", "kit": "496_brothers",
+		"body": {"back": "cody", "shoulder": "pauldron", "kama": true, "plate": true, "holster": true}},
+	"talon": {"name": "Commander Talon", "rank": "commander", "role": "91st Headhunters", "look": "", "col": "d6544f", "kit": "91_rider",
+		"body": {"marks": "cmd", "shoulder": "pauldron", "kama": true, "plate": true, "straps": true}},
+	"myre": {"name": "Commander Myre", "rank": "commander", "role": "50th Saberjowl Regiment", "look": "", "col": "a9b45c", "kit": "50_man",
+		"body": {"marks": "cmd", "back": "pack", "shoulder": "pauldron", "kama": true, "visor": true, "comms": true, "pads": true, "plate": true}},
+}
+
 ## Men who are only in your memories (story/chip/memory_*.txt): never on the
 ## roster, no name of their own.
 const REMEMBERED := {
@@ -352,7 +371,7 @@ static func info(id: String) -> Dictionary:
 		return _promoted(id)
 	if _cards.has(id):
 		return _cards[id]
-	var card: Dictionary = CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, REMEMBERED.get(id, {}))))))
+	var card: Dictionary = CAST.get(id, GUESTS.get(id, BUNK.get(id, STAFF.get(id, ALLIES.get(id, COMMANDERS.get(id, REMEMBERED.get(id, {})))))))
 	if card.is_empty():
 		return card
 	if not card.has("short"):
@@ -370,7 +389,7 @@ static var _cards := {}
 ## you talk to them and find out their name".) Minks gave his in the opening;
 ## High Command call in by name.
 static func known(id: String) -> bool:
-	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
+	return id == "minks" or GUESTS.has(id) or ALLIES.has(id) or COMMANDERS.has(id) or REMEMBERED.has(id) or Game.met.has("_all") or Game.met.has(id)
 
 
 ## His name as you know it: "Trooper" until he (or a mate) has told you.

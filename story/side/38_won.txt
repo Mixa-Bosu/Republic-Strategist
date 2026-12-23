@@ -1,5 +1,6 @@
 # The 38th are off Christophsis (v0.89). They stand on the holotable in their
-# own paint, and their armour is in your lockers from here on.
+# own paint, and their commander's channel is open from here on (Contacts; the
+# armour comes when he trusts you).
 [bg mixoo_command cut]
 [music music/music_command]
 [sfx radio_static -6]
@@ -11,8 +12,8 @@ Hatch: General. Sergeant Hatch, 38th Armoured. That's Tread, that's Gauge. The o
 Gauge: She doesn't talk, Sarge.
 Tread: She creaks.
 Hatch: All four of us are on our way home, and that's down to your lot. We don't forget a thing like that.
-Hatch: There's a crate on its way to you. Our armour, every pattern we've got. If you ever need the 38th, wear it. We'll know who to look for.
-Gauge: Tan goes with everything.
+Hatch: Commander Bulwark's giving your signaller his channel, sir. He'd like to thank you himself. He'll ask about the tank first.
+Gauge: He'll ask about us after. Probably.
 [holocall off]
 [show bell neutral left]
 [show minks neutral right]

@@ -63,7 +63,8 @@ static func any_locked() -> bool:
 ## Dawnbreaker Company, which is the 77th's since Dec 20).
 static func sync() -> void:
 	for reg in STORY:
-		if Game.flags.get(STORY[reg], false):
+		# (Four of them have a commander now who sends it when he trusts you.)
+		if Game.flags.get(STORY[reg], false) and not Contacts.holds_armour(reg):
 			meet(reg, true)
 	for t in _kamino_clones():
 		if String(t.get("reg", "")) == "5":

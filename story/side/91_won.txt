@@ -1,6 +1,6 @@
 # Both guns on Saleucami are gone (v0.94). The 91st stand on the holotable in
-# their own paint, and their armour is in your lockers from here on. Their
-# manual opens ARF and BARC (Casper, Dec 22: "learned from the headhunters").
+# their own paint, and their commander's channel is open from here on
+# (Contacts; the armour comes when he trusts you). Their manual opens ARF and BARC (Casper, Dec 22: "learned from the headhunters").
 [bg mixoo_command cut]
 [music music/music_command]
 [sfx radio_static -6]
@@ -12,9 +12,9 @@ Merrick: General. Sergeant Merrick, 91st. That was a very good bang. Both of the
 Crash: I felt it in my teeth.
 Mellow: Nice and quiet now.
 Merrick: First transport's landing as we speak. That's down to your lot. We don't forget it.
-Merrick: There's a crate on its way to you. Our armour, every pattern we've got. If you see somebody with red boots going much too fast, that's us.
-Merrick: Our riding manual's in it too. Speeders and walkers. Read it before you sit on anything.
-Crash: Red's good. It hides things.
+Merrick: There's a crate on its way to you. Our riding manual. Speeders and walkers. Read it before you sit on anything.
+Merrick: And Commander Talon's giving you his channel. If he says three words to you, he likes you.
+Crash: He's said four to me. One was "duck".
 [holocall off]
 [show looker neutral left]
 [show minks neutral right]

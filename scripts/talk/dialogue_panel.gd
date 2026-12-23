@@ -9,6 +9,7 @@ extends Control
 signal closed
 signal book_taken(id: String)   # one of the crew gave you his handbook (Handbooks)
 signal office_requested   # Chime: "Let's see the holonet office."
+signal channels_requested # Chime: "Get me one of the regiments."
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
 const WIDTH := 880.0
@@ -306,6 +307,8 @@ func _small_talk() -> Dictionary:
 	if _id == Holonet.WHO:
 		# Chime runs the holonet office: worlds, Senate support, requisitions.
 		opts.push_front(["\"Let's see the holonet office.\"", "!office>", 0])
+		if Contacts.any_open():
+			opts.insert(1, ["\"Get me one of the regiments.\"", "!channels>", 0])
 	opts.append(["\"That's all.\"", "", 0])
 	var pick: Variant = chat[randi() % chat.size()]
 	var said: Array = pick if pick is Array else [pick]   # one line, or an exchange
@@ -529,6 +532,10 @@ func _choose(i: int) -> void:
 			var said := Kamino.act(what)
 			if next == "result" and said != "":
 				_talk.nodes["result"] = {"say": [said], "opts": [["\"Good work.\"", "", 0]]}
+		elif what == "channels":
+			_go(next)
+			channels_requested.emit()
+			return
 		elif Directives.is_officer(_id):
 			Directives.act(_id, what)
 		elif what.ends_with("office"):

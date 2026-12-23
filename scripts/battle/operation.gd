@@ -225,7 +225,10 @@ static func offer(pid: String) -> String:
 	if fights < DroidKinds.QUIET:
 		return ""
 	var op := String(p.get("op", ""))
-	if force != "":
+	var theirs := Contacts.joint_at(pid)
+	if theirs != "" and (Contacts.JOINT[theirs] == "raid" or not _general_at(pid)):
+		p.op = Contacts.JOINT[theirs]     # (the one you do with another regiment)
+	elif force != "":
 		p.op = force
 	elif not p.get("captives", []).is_empty() or op != "" and (op == String(Game.flags.get("op_last", "")) or op != "raid" and _general_at(pid)):
 		p.op = _pick(pid)       # (what has happened since it was made up decides)
@@ -388,7 +391,16 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	for id in op.jobs:
 		live.jobs.append({"id": id, "foes": [], "went": ""})
 		_give(live.jobs[-1], who[id].team)
+	live.help = {} if test else Contacts.help(pid, op.jobs.map(func(id): return JOBS[id].kind))
+	if not live.help.is_empty() and not live.help.joint:
+		Contacts.aid_used()
 	_call_droids()
+
+
+## Men of another regiment who are along, as many as are still on their feet
+## (Contacts.help).
+static func _helpers() -> Array:
+	return live.help.get("men", []).filter(func(t): return not live.out.any(func(o): return is_same(o, t)))
 
 
 ## This team does that job, with everyone of theirs who is still on his feet.
@@ -423,7 +435,7 @@ static func _note(t: Dictionary, hp: int, most: int) -> void:
 ## The way to the next job: the medkits that are left go to whoever is worst
 ## off. Returns how many were used.
 static func _patch_up(j: Dictionary, kits: int) -> int:
-	var men := _fit(j.team)
+	var men := _fit(j.team) + _helpers()
 	var used := 0
 	while used < kits:
 		var worst := {}
@@ -582,9 +594,10 @@ static func job(id: String) -> Dictionary:
 
 # ================================================================ from one job to the next
 
-## Does the 38th send one of their tanks? (A test battle always has her.)
+## Does the 38th send one of their tanks? Not before you know them, nor when
+## Commander Bulwark isn't talking to you. (A test battle always has her.)
 static func tank(test: bool) -> bool:
-	return test or Regiments.unlocked("38")
+	return test or (Contacts.open("38") or Regiments.unlocked("38")) and not Contacts.silent("38")
 
 
 ## What the plan says about a job, as [what, how much].
@@ -637,7 +650,7 @@ static func next() -> Dictionary:
 	# (A team that has lost men on the way here isn't up against as many.)
 	var fewer := clampi(int(j.crewed) - j.men.size(), 0, FEWER)
 	j.foes = j.foes.slice(0, maxi(mini(j.foes.size(), FEWER), j.foes.size() - fewer))
-	edge.armour = live.armour
+	edge.armour = live.armour or live.help.get("tank", false) and d.kind in Contacts.TANK_KINDS
 	edge.truck = live.truck
 	# (No guns from orbit where they would be heard, or can't get through.)
 	live.hush = bool(d.get("quiet", false)) or bool(edge.get("dome", false))
@@ -645,7 +658,7 @@ static func next() -> Dictionary:
 	edge.freed = live.free
 	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": live.hush, "last": coming() < 0, "strikes": live.strikes,
 		"title": "%s %d/%d: %s" % [OPS[live.kind].title, on.find(j) + 1, on.size(), d.name],
-		"men": j.men.map(func(t): return {"t": t, "army": j.army}), "foes": j.foes, "edge": edge}
+		"men": Contacts.beside(j.men.map(func(t): return {"t": t, "army": j.army}), _helpers()), "foes": j.foes, "edge": edge}
 
 
 ## For the gunship ride (LaatLoader.handover, agreed with its thread). Call it
@@ -687,7 +700,7 @@ static func job_done(b, winner: String) -> void:
 	var up: Array = j.men.filter(func(t): return not down.any(func(d): return is_same(d, t)))
 	var kits := 0
 	for u in b.units:
-		if u.side == REP and int(u.hp) > 0 and j.men.any(func(t): return is_same(t, u.t)):
+		if u.side == REP and int(u.hp) > 0 and (j.men + _helpers()).any(func(t): return is_same(t, u.t)):
 			_note(u.t, int(u.hp), int(u.max_hp))
 			kits += maxi(0, int(u.get("left", {}).get("medkit", 0)))
 	j.kits = kits
@@ -709,6 +722,11 @@ static func job_done(b, winner: String) -> void:
 		b.report.freed = []
 	if b.mission != null and not b.mission.armour.is_empty() and int(b.mission.armour.hp) <= 0:
 		live.armour = false
+		live.wreck = true
+	# (Gone, or no way across for her: whoever of the 38th called her.)
+	if live.get("wreck", false) or j.id == "bridge" and winner != REP:
+		if live.help.has("tank"):
+			live.help.tank = false
 	_settle(j, ("clean" if b.mission.clean(winner) else "messy") if winner == REP else "lost", up, fell, b.report)
 	if live.off:
 		call_off()              # (the gunships had to pull them all out)
@@ -835,6 +853,8 @@ static func dice() -> void:
 		lucky += 8
 	if edge.get("tank", false):
 		lucky -= 15
+	if not live.help.is_empty():
+		lucky += 12
 	var sure := randi() % 100 < lucky
 	var before := ours.size()
 	var fell := []
@@ -975,6 +995,7 @@ static func finish() -> Dictionary:
 	if op.get("armour", false) and ok:
 		kind = "city"
 	if not live.test:
+		lines.append_array(Contacts.joint_over(pid, ok, live.kind, live.get("wreck", false)))
 		var p: Dictionary = Game.planets[pid]
 		var keep := {}
 		for a in Game.armies_at(pid):
@@ -1140,7 +1161,7 @@ static func _new_post(from: String) -> String:
 	var far := INF
 	for pid in Game.planets:
 		var p: Dictionary = Game.planets[pid]
-		if pid == from or p.get("owner", "") != CIS or p.get("kind", "") == "station" or Game.battles.has(pid) or not Game.armies_at(pid, REP).is_empty():
+		if pid == from or Contacts.joint_at(pid) != "" or p.get("owner", "") != CIS or p.get("kind", "") == "station" or Game.battles.has(pid) or not Game.armies_at(pid, REP).is_empty():
 			continue
 		var here := Game.armies_at(pid, CIS)
 		if here.is_empty() or here.any(func(a): return a.squads.any(func(s): return s.troopers.any(func(t): return t.get("boss", false)))):

@@ -142,6 +142,10 @@ static func fresh_clone() -> Dictionary:
 		for sq in a.squads:
 			for t in sq.troopers:
 				used_names[String(t.get("name", ""))] = true
+	for t in RankRules.away() + Contacts.waiting():
+		used_names[String(t.get("name", ""))] = true
+	for id in Cast.ALLIES:
+		used_names[Cast.surname(id)] = true       # (the other regiments' own Hatch and Gauge)
 	var pool := NICKNAMES.filter(func(n): return not used_names.has(n))
 	var num := "CT-%04d" % (1000 + randi() % 9000)
 	var nick: String = pool[randi() % pool.size()] if not pool.is_empty() else num

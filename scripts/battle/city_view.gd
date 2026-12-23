@@ -1319,10 +1319,11 @@ func mission_view() -> MissionView:
 
 
 ## One is knocked out: its magazine goes, the turret comes down crooked, and
-## it burns until the fight is over.
-func tank_dies(u: Dictionary) -> void:
+## it burns until the fight is over. On any field, not only in a town: the 38th
+## bring theirs to other fights too (Contacts.help).
+static func tank_dies(view: Node3D, goals: MissionView, u: Dictionary) -> void:
 	var v: Dictionary = view._units[u.t.uid]
-	var rig := rig_of(u)
+	var rig := v.rig as TankRig
 	var at := rig.middle()
 	var eye: Vector3 = (view.camera.global_position - at).normalized()
 	rig.wreck()
@@ -1333,12 +1334,12 @@ func tank_dies(u: Dictionary) -> void:
 		view.after(0.2 + k * 0.3, func(): view.fx.puff(at + Vector3(0, 1.4 + k * 0.6, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.2, 3.2, 2.8))
 	Sfx.play_at("explosion", v.node, 2.0, 0.1, 0.8)
 	view.scar(at, 5.0, "scorch")
-	mission_view()._gut(rig.hull(), eye)
-	mission_view()._plates(at, eye)
+	goals._gut(rig.hull(), eye)
+	goals._plates(at, eye)
 	var fire := Node3D.new()
-	add_child(fire)
+	goals.add_child(fire)
 	fire.position = at
-	mission_view()._burn(fire)
+	goals._burn(fire)
 	view.after(0.55, func():
 		view.fx.explosion(at + eye * 1.4 + Vector3(0.5, 1.6, -0.4), 1.2, Color(1.0, 0.72, 0.38), false))
 

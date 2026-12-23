@@ -147,8 +147,9 @@ func _static_to(db: float, t: float) -> void:
 ## Queue a line. who = a story clone id, or "" for plain fleet comms.
 ## pid = the world it's about (click to fly there). force: play even when
 ## zoomed out (answers to your own orders). keep: never goes stale.
-func push(who: String, text: String, pid := "", force := false, keep := false) -> void:
-	var e := {"who": who, "text": text, "made": Time.get_ticks_msec(), "pid": pid, "force": force, "keep": keep}
+## chan: the regiment whose channel it is about (Contacts), "" = none.
+func push(who: String, text: String, pid := "", force := false, keep := false, chan := "") -> void:
+	var e := {"who": who, "text": text, "made": Time.get_ticks_msec(), "pid": pid, "force": force, "keep": keep, "chan": chan}
 	if force:
 		# Your own orders get answered first.
 		var at := 0

@@ -278,6 +278,7 @@ static func objectives() -> Array:
 			else:
 				out.append({"text": "Hunker: find the Emberwake over %s (disable her, then board)" % pname, "done": false, "act": "ember_world"})
 	out.append_array(Beside.objectives())
+	out.append_array(Contacts.objectives())     # what you promised another regiment
 	return out
 
 

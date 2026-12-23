@@ -556,6 +556,14 @@ func _fill_free(a: Dictionary) -> void:
 				n += 1
 	if n == 0:
 		_free.add_child(UITheme.label("No one left to add" if not _sq.is_empty() else "No one aboard", 16, UITheme.MUTED, true))
+	# Lent to another regiment (Contacts): off this ship, and back in some turns.
+	for g in Contacts.out():
+		var gone: Array = g.men.filter(func(m): return int(m.army) == int(a.id))
+		if gone.is_empty():
+			continue
+		_free.add_child(UITheme.label("On loan: %s, %s" % [Contacts.short(String(g.reg)), Contacts.turns(maxi(1, int(g.back) - int(Game.turn)))], 15, UITheme.MUTED))
+		for m in gone:
+			_free.add_child(UITheme.label(Ranks.called(m.t), 17, Color(UITheme.TEXT, 0.6)))
 	_gap(6)
 	_free_scroll.set_deferred("scroll_vertical", at)
 

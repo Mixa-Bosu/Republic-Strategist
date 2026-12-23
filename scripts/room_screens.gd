@@ -625,6 +625,32 @@ static func holo_ship(pivot: Node3D, file: String, foot: Vector3, height: float,
 	return spin
 
 
+## A clone as a small hologram on a projector, standing at ease and facing the
+## room (the wall behind him is at +z). size = how big, 1 = a man. He takes one
+## pose and costs nothing after that.
+static func holo_man(look: String, size: float) -> Node3D:
+	var rig := TrooperRig.create(1.8, Color.WHITE, look, true)
+	rig.anim_set = "hub"
+	rig.anim = "unarmed_idle"
+	rig.scale = Vector3.ONE * size
+	rig.rotation.y = PI
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader("holo", HOLO_SHADER)
+	mat.set_shader_parameter("strength", 1.1)
+	rig.ready.connect(func():
+		for mi in rig.find_children("*", "MeshInstance3D", true, false):
+			var g := mi as MeshInstance3D
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.visibility_range_end = 11.0
+			if g.mesh != null:
+				for k in g.mesh.get_surface_count():
+					g.set_surface_override_material(k, mat)
+		rig.get_tree().create_timer(0.6).timeout.connect(func():
+			if is_instance_valid(rig):
+				rig.process_mode = Node.PROCESS_MODE_DISABLED))
+	return rig
+
+
 ## A small tube monitor on a desk (Casper's screen and targeting pictures),
 ## facing the room. at = the middle of its foot.
 static func crt(pivot: Node3D, at: Vector3, mode: int, tint: Color, seed: float) -> void:

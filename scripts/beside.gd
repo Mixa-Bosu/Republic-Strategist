@@ -2,8 +2,8 @@ class_name Beside
 extends RefCounted
 ## Fights beside another regiment (v0.89). Casper (Dec 22) picked "Fight
 ## beside them once" for how you meet each one: a call for help, a detachment
-## of yours landed beside three of theirs, and if you win their armour is in
-## the lockers for good (Regiments.meet). Soi's 496th on Mygeeto (v0.52) was
+## of yours landed beside three of theirs. If you win, their commander takes
+## your calls from then on (Contacts), and his armour comes when he trusts you. Soi's 496th on Mygeeto (v0.52) was
 ## the first, and runs on the same rails. Worlds, words and who asks are ours
 ## to pick; the regiments and their named men are Casper's own.
 ##
@@ -15,7 +15,8 @@ extends RefCounted
 ##            orders (battle.start_relief). No space battle, and the world
 ##            stays theirs either way
 ##   won      story/side/<won>.txt
-##   done     their armour is in the lockers
+##   done     you've met: Chime has their commander's channel (the 100th have
+##            none, so their armour is in the lockers right away)
 ##
 ## Captain Uro comes first (v0.96). Casper: "Uro needs to introduce you to the
 ## regiment so you can unlock the other regiment skins". INTRO_AFTER turns into
@@ -166,7 +167,7 @@ static func tick(into: int) -> void:
 					# You hold their world already: they're your neighbours there.
 					s.step = "done"
 					Game._log("Visiting: %s, on %s" % [short(reg), world_name(reg)])
-					_met(reg)
+					_met(reg, true)
 					continue
 				if waiting >= OPEN or Game.turn < int(Game.sides.get("next_call", 0)):
 					continue
@@ -218,11 +219,16 @@ static func after_story(what: String) -> void:
 			_met(reg)
 
 
-static func _met(reg: String) -> void:
+static func _met(reg: String, next_door := false) -> void:
 	Game.flags[String(Regiments.STORY[reg])] = true
 	if reg == "496":
 		state(reg).next_intel = Game.turn + 2   # (SideStories._link_intel)
-	Regiments.meet(reg)
+	# Four of them have a commander on Chime's channels now, and he sends the
+	# armour when he trusts you (Contacts). The 100th hand it over right away.
+	if Contacts.PEOPLE.has(reg):
+		Contacts.meet(reg, false, next_door)
+	else:
+		Regiments.meet(reg)
 	if reg == "91":
 		Handbooks.take("arf")   # (Casper: ARF and BARC "will be learned from the headhunters")
 	uro_joins()
@@ -293,10 +299,11 @@ static func card(a: Dictionary) -> String:
 	return ("%s Landing: %s. Space battle: none. %s" % [f.card, who, Cast.along_line(String(f.along))]).strip_edges()
 
 
-## Their men, as battle units.
-static func men(reg: String) -> Array:
+## Their men, as battle units. f = another fight's row (Contacts.row), else
+## the one you met them in.
+static func men(reg: String, f := {}) -> Array:
 	var out := []
-	for id in FIGHTS[reg].men:
+	for id in (FIGHTS[reg] if f.is_empty() else f).men:
 		out.append(_man(reg, id, -3000 - out.size()))
 	return out
 
@@ -310,16 +317,18 @@ static func _man(reg: String, id: String, uid: int) -> Dictionary:
 
 
 ## The man of theirs in the droids' cell (battle.gd _captive_trooper).
-static func prisoner(reg: String) -> Dictionary:
-	var t := _man(reg, String(FIGHTS[reg].prisoner), -3050)
+static func prisoner(reg: String, f := {}) -> Dictionary:
+	var t := _man(reg, String((FIGHTS[reg] if f.is_empty() else f).prisoner), -3050)
 	t.captive = true
 	return t
 
 
 ## The droids round them.
-static func droids(reg: String) -> Array:
+static func droids(reg: String, f := {}) -> Array:
+	if f.is_empty():
+		f = FIGHTS[reg]
 	var out := []
-	for s in FIGHTS[reg].droids:
+	for s in f.droids:
 		var kind := String(s[0])
 		for k in int(s[1]):
 			var n := out.size()
@@ -328,8 +337,8 @@ static func droids(reg: String) -> Array:
 			if MODELS.has(kind):
 				t.model = MODELS[kind]
 			out.append(t)
-	if FIGHTS[reg].has("boss"):
-		out.append({"name": String(FIGHTS[reg].boss), "rank": "lieutenant", "role": "", "droid": true, "model": "tactical", "boss": true, "uid": -3199})
+	if f.has("boss"):
+		out.append({"name": String(f.boss), "rank": "lieutenant", "role": "", "droid": true, "model": "tactical", "boss": true, "uid": -3199})
 	return out
 
 
@@ -402,7 +411,7 @@ const INTRO := {"title": "Introductions",
 		"They know me. I've stood in the mud with most of them. The 38th. The 91st. The 100th. The 50th.",
 		"Let me put a word in for you. When one of them is in trouble, he'll call us."],
 	"done": ["I'll send word round today, sir.",
-		"Stand beside a regiment once and they don't forget it. You'll have their armour in your lockers before they've washed it."],
+		"Stand beside a regiment once and they don't forget it. Their commander picks up when you call. Do it a few times, and he'll send you their armour."],
 	"wait": ["Yes, sir. They'll keep. They're stubborn."]}
 
 ## What each of them says when he comes to you about it.

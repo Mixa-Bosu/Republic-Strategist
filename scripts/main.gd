@@ -34,6 +34,7 @@ var ship_view: Control
 var armoury: Control
 var research: Control
 var logistics: Control
+var channels: RegimentOffice # the other regiments' commanders
 var office: HolonetOffice   # Chime's holonet office (worlds, Senate, requisitions)
 var dialogue: DialoguePanel
 var story_view: CrewRecords       ## the crew records
@@ -95,7 +96,7 @@ func _ready() -> void:
 	room.relief_requested.connect(_start_relief)
 	# Transmissions wait while a full-screen panel covers the map (v0.19).
 	room.covered = func() -> bool:
-		for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
+		for c in [army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, hail, help_library, battle, dev_menu, system_menu, brig, calls, prizes, report, promotion, reveal, plan, _warm]:
 			if c != null and is_instance_valid(c) and c.visible:
 				return true
 		return false
@@ -202,6 +203,17 @@ func _ready() -> void:
 	office.focus_requested.connect(func(pid):
 		office.close()
 		room.fly_to(pid))
+	# The regiments' commanders, on the terminal behind Chime (Dec 23).
+	channels = RegimentOffice.new()
+	channels.hide()
+	_ui.add_child(channels)
+	room.regiments_requested.connect(func(reg): channels.open(reg))
+	channels.focus_requested.connect(func(pid):
+		channels.close()
+		room.fly_to(pid))
+	channels.land_requested.connect(func(id):
+		channels.close()
+		_start_relief(id))
 	# Hunker's calls (part 5): a decision in a space battle, as a transmission.
 	calls = preload("res://scripts/space/call_panel.gd").new()
 	calls.hide()
@@ -288,6 +300,12 @@ func _ready() -> void:
 		dialogue.say_trooper(t, lines, "medbay"))
 	office.talk_requested.connect(func(id): talk_to(id))
 	dialogue.office_requested.connect(func(): office.open())
+	dialogue.channels_requested.connect(func():
+		# (Asked from his office or the crew's records: a fight or the map can
+		# come out of this, so nothing may stay open on top of it.)
+		office.close()
+		story_view.close()
+		channels.open())
 	dialogue.book_taken.connect(func(id):
 		Sfx.play("ui_click")
 		room.toast("Handbook received: %s. Next: research table." % Cast.short_of(Handbooks.BOOKS[id].who)))
@@ -598,7 +616,7 @@ func _go_aboard(slot: String) -> void:
 func _close_all() -> void:
 	if space_view.is_open():
 		space_view.close()
-	for c in [army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, hail,
+	for c in [army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, hail,
 			help_library, dev_menu, brig, calls, threats, prizes, reveal, plan, _alert, _prompt, system_menu, difficulty_view, _no_tracker]:
 		if c != null and is_instance_valid(c) and c.visible:
 			c.hide()
@@ -656,7 +674,7 @@ func _fight_blocked() -> bool:
 			return true
 	if _warm != null and _warm.busy:
 		return true
-	for c in [room, army_screen, armoury, research, logistics, office, story_view, dialogue, ship_view, planet_view, help_library, brig]:
+	for c in [room, army_screen, armoury, research, logistics, office, channels, story_view, dialogue, ship_view, planet_view, help_library, brig]:
 		if c != null and is_instance_valid(c) and c.visible:
 			return false
 	return true
@@ -812,6 +830,10 @@ func _next_battle_text(pid: String) -> void:
 		_prompt_text.text += "\nDroids: alerted (%s)" % known
 	elif GS.hostile(Game.planets[pid].owner):
 		_prompt_text.text += "\nDroids: not alerted"
+	# Another regiment standing by (Contacts)
+	var help := Contacts.help_text(pid, [Mission.for_world(pid)])
+	if help != "":
+		_prompt_text.text += "\n" + help
 	# Night or a storm down there (v0.105)
 	var air := FieldAir.told(pid)
 	if air != "":
@@ -988,7 +1010,7 @@ func _next_job() -> void:
 		return
 	if loader != null and "handover" in loader:
 		loader.set("handover", Operation.handover())
-	_drop_in(battle.party_of(job.men), String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
+	_drop_in(battle.party_of(job.men.filter(func(p): return int(p.army) != -3)), String(Game.planets[job.pid].name), func(): battle.start_job(job), String(job.pid))
 
 
 ## One job is over: who's hurt, and what is waiting for the next team.
@@ -1059,15 +1081,24 @@ func _on_battle_finished(pid: String, survivors: Dictionary, winner: String) -> 
 					for t in sq.troopers:
 						if not up.has(t.uid):
 							t.wounded = true
+		var job: Dictionary = battle.relief.get("job", {})
 		battle.relief = {}
-		Beside.over(reg, winner == Game.REPUBLIC)
+		var more := []
+		if job.is_empty():
+			Beside.over(reg, winner == Game.REPUBLIC)
+			battle.report.title = "Relieved: %s" % Beside.short(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
+		else:
+			# What their commander asked for (Contacts): what he makes of it.
+			var tank: Dictionary = battle.mission.armour if battle.mission != null else {}
+			more = Contacts.over(reg, winner == Game.REPUBLIC, not tank.is_empty() and int(tank.hp) <= 0)
+			battle.report.title = String(job.own.won if winner == Game.REPUBLIC else job.own.lost)
 		if winner == Game.REPUBLIC and not battle.report.get("freed", []).is_empty():
-			Directives.on_event("rescued", {"planet": Beside.world_name(reg)})
+			Directives.on_event("rescued", {"planet": String(Game.planets[job.world].name) if not job.is_empty() else Beside.world_name(reg)})
 		room.visible = true
 		room.make_camera_current()
-		_autosave_soon("After %s" % Beside.world_name(reg))
+		_autosave_soon("After %s" % String(battle.report.place))
 		RankRules.home(battle.report)
-		battle.report.title = "Relieved: %s" % Beside.short(reg) if winner == Game.REPUBLIC else "Relief force back aboard"
+		battle.report.lines.append_array(more)
 		_show_report(BattleReport.ground(battle.report))
 		return
 	if pid == "boarding":
@@ -1662,14 +1693,27 @@ func _side_poll() -> void:
 func _start_relief(army_id: int) -> void:
 	var a := Game.army_by_id(army_id)
 	var reg := Beside.here(a) if not a.is_empty() else ""
+	var job := {}                      # a fight their commander asked you to lead (Contacts)
+	if reg == "" and not a.is_empty():
+		reg = Contacts.here(a)
+		job = Contacts.row(reg) if reg != "" else {}
 	if reg == "":
 		return
 	var party := Beside.party(a)
 	if party.is_empty():
 		room.toast(Beside.problem(a))
 		return
-	var mine: Array = battle.relief_pool(reg, party.army, party.squad).filter(func(p): return int(p.army) != -3 or Cast.safe(p.t))   # (theirs are down there already)
-	_drop_in(battle.party_of(mine), Beside.world_name(reg), func(): battle.start_relief(reg, party.army, party.squad), String(Beside.FIGHTS[reg].world))
+	if not job.is_empty() and Contacts.problem(a) != "":
+		room.toast(Contacts.problem(a))
+		return
+	var f: Dictionary = Beside.FIGHTS[reg] if job.is_empty() else job
+	var mine: Array = battle.relief_pool(reg, party.army, party.squad, job).filter(func(p): return int(p.army) != -3 or Cast.safe(p.t))   # (theirs are down there already)
+	var sky := FieldAir.force
+	if f.get("storm", false):
+		FieldAir.force = "storm"         # (the ride down sees it too: until the fight has read it)
+	_drop_in(battle.party_of(mine), String(Game.planets[f.world].name), func():
+		battle.start_relief(reg, party.army, party.squad, job)
+		FieldAir.force = sky, String(f.world))
 
 
 ## Title screen: New campaign with no tracker linked (Casper, Dec 18: "you

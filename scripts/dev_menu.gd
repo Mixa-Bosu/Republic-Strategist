@@ -183,6 +183,11 @@ func _ready() -> void:
 		["Meet the 100th", func(): return _meet("100"), "The 100th's armour is in the lockers, as if you'd got Ante off Umbara. (The story itself doesn't move.)"],
 		["Meet the 50th", func(): return _meet("50"), "The 50th's armour is in the lockers, as if you'd taken down TX-19 on Utapau. (The story itself doesn't move.)"],
 		["Unlock every regiment", func(): return _meet("*"), "Every regiment's armour opens in the Armoury, to look at."],
+		["Open the regiment channels", _channels.bind("open"), "All four commanders take your calls (the terminal behind Chime)."],
+		["Next commander calls", _channels.bind("call"), "The first one with nothing on calls right away."],
+		["Relations +15, all", _channels.bind("up"), "With everyone whose channel is open. Known 10, Trusted 30, Allied 55, Brothers 80."],
+		["Relations -15, all", _channels.bind("down"), "At -15 a regiment goes silent, and a favour wins it back."],
+		["Lent men home now", _channels.bind("home"), "Whoever is with another regiment is back, with his experience (and perhaps a wound)."],
 		["Lock them again", _lock_armour, "Back to plain armour and the 77th's, plus whatever the story has already earned you."],
 	])
 	var eggs := []
@@ -497,6 +502,38 @@ func _meet(reg: String) -> String:
 	return "In the lockers: plain, %s." % ", ".join(Bodygroups.REGS.keys().filter(Regiments.unlocked).map(func(r): return String(Bodygroups.REGS[r].short)))
 
 
+## The regiment channels (Contacts, Dec 23).
+func _channels(what: String) -> String:
+	if Game.phase != "campaign" or Prologue.active():
+		return "Not before the opening is over."
+	if what == "open":
+		for reg in Contacts.PEOPLE:
+			Contacts.meet(reg, true)
+	elif not Contacts.any_open():
+		return "No channel is open yet."
+	match what:
+		"call":
+			var free := Contacts.PEOPLE.keys().filter(func(r): return Contacts.open(r) and Contacts.offer(r).is_empty() and Contacts.lent_to(r).is_empty())
+			if free.is_empty():
+				return "All of them have asked you something already."
+			var s := Contacts.state(free[0])
+			Game.contacts.next_call = 0
+			s.next = 0
+			Contacts._turn(free[0])
+			if Contacts.offer(free[0]).is_empty():
+				return "Nothing for you: %s." % Contacts.short(free[0])
+		"up", "down":
+			for reg in Contacts.PEOPLE:
+				Contacts.add(reg, 15 if what == "up" else -15)
+		"home":
+			for g in Contacts.out():
+				g.back = Game.turn
+			Contacts._home()
+	Game.queue_save()
+	Game.changed.emit()
+	return ", ".join(Contacts.PEOPLE.keys().filter(Contacts.open).map(func(r): return "%s: %s (%d)" % [Contacts.short(r), Contacts.word(r), Contacts.rel(r)]))
+
+
 ## The first regiment you haven't fought beside yet ("" = you've met them all).
 func _caller() -> String:
 	var left := Beside.FIGHTS.keys().filter(func(r): return not Beside.step(r) in ["won", "done"])
@@ -599,6 +636,9 @@ func _hide_finds() -> String:
 func _lock_armour() -> String:
 	Game.armour_open.clear()
 	Regiments.sync()
+	for reg in Contacts.PEOPLE:       # (theirs come from their commander)
+		if Contacts.open(reg) and int(Contacts.state(reg).best) >= Contacts.TRUSTED:
+			Regiments.meet(reg, true)
 	Finds.sync()
 	return _meet("77")
 

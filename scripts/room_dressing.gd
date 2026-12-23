@@ -510,6 +510,7 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 			# corner pillars (round 2: Casper saw them sunk into the wall).
 			for s in [-1.0, 1.0]:
 				_terminal(pivot, s * TERMINAL_AT, dist, info)
+			_channels(pivot, dist, info)
 		"lean":
 			# A shorter bank, leaving room by the corner for Rook to lean.
 			_console(pivot, width * 0.38, dist, index, info, false, -0.5)
@@ -520,6 +521,43 @@ static func _wall(pivot: Node3D, width: float, dist: float, index: int, kind: St
 			_supply(pivot, width, dist, info)
 		"rack":
 			_rack(pivot, width, dist, info)
+
+
+## The regiment channels on the crew bank, behind Chime (Casper, Dec 23): five
+## small projectors in a row, one for each commander (command_room.gd's
+## dress_channels stands them there), under a sign.
+const CHANNEL_GAP := 0.56
+static func _channels(pivot: Node3D, dist: float, info: Dictionary) -> void:
+	var row := Node3D.new()
+	row.name = "Channels"
+	row.position = Vector3(0, 0.99, dist - 0.4)
+	pivot.add_child(row)
+	var cups := []
+	for i in 5:
+		var at := Node3D.new()
+		at.position.x = (2 - i) * CHANNEL_GAP          # (the first on your left: +x is your left here)
+		row.add_child(at)
+		for e in [[0.1, 0.12, 0.05, 0.0, Models.mat(DARK, 0.6, 0.45)], [0.085, 0.085, 0.012, 0.03, _emit(BLUE, 0.9)]]:
+			var m := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = e[0]
+			cm.bottom_radius = e[1]
+			cm.height = e[2]
+			cm.radial_segments = 28
+			m.mesh = cm
+			m.position.y = e[3]
+			m.material_override = e[4]
+			at.add_child(m)
+		cups.append(at)
+	info.channel_pads = cups
+	var board := ShipKit.board(pivot, "Board12", "REGIMENT CHANNELS", Vector3(0, 2.5, dist - 0.16), 0.0, Color("ffc85a"), 1.3)
+	board.scale.x *= 1.4
+	for l in board.get_children():
+		if l is Label3D:
+			l.scale.x /= 1.4
+	info.channels = []
+	for x in [-1.1, 0.0, 1.1]:
+		info.channels.append(_xf(pivot, Transform3D(Basis.IDENTITY, Vector3(x, 0, dist - 0.35))).origin)
 
 
 ## A standing terminal from the kit, its back to the wall. The corner

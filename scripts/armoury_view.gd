@@ -697,7 +697,7 @@ func _regiment_button(key: String) -> Button:
 		Sfx.play("text_blip")
 		_rebuild())
 	b.add_theme_font_size_override("font_size", 13)
-	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th. Others: meet the regiment. Armour set by hand stays. Story clones: always 77th.")
+	b.set_meta("help", "Company armour. Auto: from tracker unit names, else plain. Unlocked at start: plain, 77th. Others: relations Trusted, or their story. Armour set by hand stays. Story clones: always 77th.")
 	return b
 
 

@@ -145,6 +145,7 @@ var sides := {}              # Hunker's and Soi's side stories (scripts/side_sto
 ## talked to him). id -> true; "_all" = every name (saves from before).
 var met := {}
 var kamino := {}             # clones ordered from Kamino through Chime's array (scripts/kamino.gd)
+var contacts := {"v": 1}     # the other regiments' commanders, what they think of you and the men you lent them (scripts/contacts.gd)
 var officers := {}           # the officers High Command has put up for a post (scripts/officers.gd)
 var space_results := {}      # battle key -> how the last space battle there ended (not saved)
 var eco := {}                # supplies, parts, loans, upkeep clock (see economy.gd)
@@ -257,6 +258,7 @@ func new_campaign(from_tracker: bool = false) -> void:
 	met = {}
 	kamino = {}
 	officers = {}
+	contacts = {"v": 1}
 	space_results.clear()
 	bounties.clear()
 	standing = 0
@@ -1599,6 +1601,7 @@ func _war_step() -> Array:
 	Operation.tick()
 	ChipStory.tick()
 	SideStories.tick()
+	Contacts.tick()
 	_check_victory()
 	return contested_planets()
 
@@ -2812,7 +2815,7 @@ func save_data() -> Dictionary:
 		"admiral_grudge": admiral_grudge, "directives": directives, "lab": lab_state,
 		"senate": senate, "envoy": envoy, "prologue": prologue, "kamino": kamino, "chip": chip,
 		"sides": sides,
-		"met": met, "officers": officers,
+		"met": met, "officers": officers, "contacts": contacts,
 	}
 
 
@@ -2950,6 +2953,7 @@ func load_data(data) -> bool:
 	met = data.get("met", {"_all": true})
 	kamino = data.get("kamino", {})
 	officers = data.get("officers", {})
+	contacts = data.get("contacts", {})
 	Prologue.sync_paint()
 	Prologue.sync_roster()
 	_sync_prizes()
@@ -2959,6 +2963,7 @@ func load_data(data) -> bool:
 	Handbooks.sync()
 	Finds.sync()
 	Beside.sync()
+	Contacts.sync()
 	lab_state = data.get("lab", {})
 	if not data.has("lab"):
 		_rename_old_modules()
@@ -5448,6 +5453,7 @@ func move_squad(from: Dictionary, sq: Dictionary, to: Dictionary) -> String:
 		return "%s doesn't have room (%d/%d)." % [to.name, army_size(to), ship_capacity(to)]
 	from.squads.erase(sq)
 	to.squads.append(sq)
+	Contacts.team_moved(int(from.id), String(sq.name), int(to.id), String(sq.name))
 	changed.emit()
 	return "%s moved to %s." % [sq.name, to.name]
 
@@ -5547,6 +5553,7 @@ func rename_team(a: Dictionary, sq: Dictionary, to: String) -> String:
 			landing_choice[pid].squad = name
 	if not Muster.prize.is_empty() and int(Muster.prize.army) == int(a.id) and String(Muster.prize.squad) == was:
 		Muster.prize.squad = name
+	Contacts.team_moved(int(a.id), was, int(a.id), name)
 	sq.name = name
 	queue_save()
 	changed.emit()

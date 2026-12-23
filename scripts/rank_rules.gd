@@ -55,6 +55,7 @@ static func is_officer(t: Dictionary) -> bool:
 ## on their way home through a dock. They keep their seats and posts.
 static func away() -> Array:
 	var out := Game.arrivals.duplicate()
+	out.append_array(Contacts.away())
 	for pid in Game.planets:
 		for s in Game.planets[pid].get("slots", []):
 			if s.has("current"):

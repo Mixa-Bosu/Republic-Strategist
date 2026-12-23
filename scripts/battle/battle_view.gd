@@ -2626,7 +2626,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		goals.drop_shield(v)
 		return
 	if v.rig is CityView.TankRig:
-		goals.city.tank_dies(u)
+		CityView.tank_dies(self, goals, u)
 		return
 	if v.rig is TurretRig:
 		# A turret goes dark and slumps where it stands.
