@@ -32,10 +32,11 @@ const PRICES := {
 	"comms": 25, "comms2": 25, "back_pack": 25,
 	"kama": 30, "shoulder": 30, "chest": 30, "back_arc": 30,
 	"gear": 40, "back_rocket": 50, "back_jet": 60, "back_cody": 60,
+	"gun_dc15a": 80,
 }
 const OTHER := 20            # a part that isn't in the list yet
 const NAMES := {"back_pack": "Backpack", "back_arc": "ARC backpack", "back_jet": "Jetpack", "back_cody": "Jump pack",
-	"back_rocket": "Rocket launcher"}
+	"back_rocket": "RPS-6 launcher", "gun_dc15a": "DC-15A rifle"}
 const FREE_KEYS := ["armour", "helmet", "marks", "hair", "face"]
 
 
@@ -61,12 +62,14 @@ static func label(item: String) -> String:
 static func item(key: String, value) -> String:
 	if key in FREE_KEYS or not Bodygroups.DEFAULT.has(key) or str(value) == str(Bodygroups.DEFAULT[key]):
 		return ""
+	if key == "gun":
+		return "gun_%s" % value if PRICES.has("gun_%s" % value) else ""   # (the others come with his class)
 	return "back_%s" % value if key == "back" else key
 
 
 ## The key an item belongs to.
 static func key_of(id: String) -> String:
-	return "back" if id.begins_with("back_") else id
+	return "back" if id.begins_with("back_") else ("gun" if id.begins_with("gun_") else id)
 
 
 ## The attachments in a look, or in what was picked for a man. With a kit: only
@@ -76,7 +79,7 @@ static func items(b: Dictionary, kit := "") -> Array:
 	var out := []
 	for k in b:
 		var id := item(k, b[k])
-		if id == "" or (kit != "" and (not have.has(k) or (have[k] is Array and not b[k] in have[k]))):
+		if id == "" or (kit != "" and k != "gun" and (not have.has(k) or (have[k] is Array and not b[k] in have[k]))):
 			continue
 		out.append(id)
 	return out
@@ -201,7 +204,7 @@ static func strip(t: Dictionary, look: Dictionary) -> Dictionary:
 	if not t.has("locker"):
 		return look
 	for id in missing(t, look):
-		look[key_of(id)] = Bodygroups.DEFAULT[key_of(id)]
+		look[key_of(id)] = Bodygroups.DEFAULT[key_of(id)] if key_of(id) != "gun" else Guns.standard(t)
 	return look
 
 
@@ -302,7 +305,7 @@ static func change_armour(t: Dictionary, kit: String) -> void:
 static func rank_kit(t: Dictionary) -> Dictionary:
 	issue(t)
 	var body := {}
-	for k in ["hair", "face"]:
+	for k in ["hair", "face", "gun"]:
 		if t.get("body", {}).has(k):
 			body[k] = t.body[k]
 	t.body = body

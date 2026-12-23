@@ -32,6 +32,8 @@ const CLASSES := {
 		"short": "Pilot", "job": "Calls air strikes", "icon": "battle/strafe", "base": {}},
 	"ordnance": {"name": "Ordnance Specialist", "role": "Ordnance Specialist", "col": "e0772e", "about": "Role: explosives\nDamage: +1\nBonus: anti-armour",
 		"short": "Ordnance", "job": "Blows things up", "icon": "battle/rocket", "base": {"dmg": 1}},
+	"heavy": {"name": "Heavy", "role": "Heavy Trooper", "col": "8f9a6a", "about": "Role: rapid fire\nHealth: +2\nDamage: +1\nMove: -1\nBonus: pins droids down",
+		"short": "Heavy", "job": "Carries the Z-6", "icon": "battle/z6", "base": {"hp": 2, "dmg": 1, "move": -1}},
 	"arc": {"name": "ARC", "role": "ARC Trooper", "col": "d64545", "about": "Role: dual pistols\nHealth: +2\nAim: +5",
 		"short": "ARC", "job": "Fights with two pistols", "icon": "battle/pistol", "base": {"hp": 2, "aim": 5}},
 	"arf": {"name": "ARF", "role": "ARF Trooper", "col": "b8d36a", "about": "Role: eyes of the squad\nBonus: spots and marks droids",
@@ -42,7 +44,7 @@ const CLASSES := {
 		"short": "Commando", "job": "Special forces", "icon": "battle/charge", "base": {"hp": 2, "aim": 5}},
 }
 
-const ORDER := ["infantry", "mp", "medic", "sniper", "signaller", "pilot", "ordnance", "arc", "arf", "barc", "commando"]
+const ORDER := ["infantry", "mp", "medic", "sniper", "signaller", "pilot", "ordnance", "heavy", "arc", "arf", "barc", "commando"]
 
 ## The class that took it in, and what the LEGO tracker calls it.
 const MERGED := {

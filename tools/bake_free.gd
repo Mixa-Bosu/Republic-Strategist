@@ -58,7 +58,8 @@ const VB := "ValveBiped.Bip01_"
 ##              (CineSteps.root_at), so his boots stay where they tread, and
 ##              he ends where the recording ends: a step up, a turn about
 ## "own/salute" has no recording: nobody's in there was a soldier's. It is
-## worked out in `_salute`. The other "own/<name>" are tools/bake_moves.gd's.
+## worked out in `_salute`. The other "own/<name>" are tools/bake_moves.gd's,
+## "gun/<name>" tools/bake_guns.gd's.
 const LIBS := {
 	# Battles: the wounded and who comes for them, and what the rifle packs lack.
 	"rescue": {
@@ -166,6 +167,10 @@ const LIBS := {
 		"rack_grab": ["own/rack_grab"], "check_rifle": ["own/check_rifle"], "check_walk": ["own/check_walk"], "walk_rifle": ["own/walk_rifle", {"loop": true}],
 		"pilot_idle": ["own/pilot_idle", {"loop": true}], "pilot_switches": ["own/pilot_switches"], "pilot_press": ["own/pilot_press"], "pilot_go": ["own/pilot_go"],
 		"walk_to_run": ["own/walk_to_run"], "run_to_knee": ["own/run_to_knee"],
+	},
+	# Every other gun than the carbine off the hangar's rack (tools/bake_guns.gd).
+	"guns": {
+		"grab_dc15a": ["gun/grab_dc15a"], "grab_z6": ["gun/grab_z6"], "grab_twin": ["gun/grab_twin"], "grab_rps6": ["gun/grab_rps6"],
 	},
 	# The people on the title's hologram, each on his own with nothing round
 	# him (scripts/title_holo.gd).
@@ -482,9 +487,9 @@ func _bake(e: Array) -> Animation:
 	var opt: Dictionary = e[1] if e.size() > 1 else {}
 	if e[0] == "own/salute":
 		return _write(_salute(), false, 0.0)
-	if String(e[0]).begins_with("own/"):
-		var moves = load("res://tools/bake_moves.gd").new(self)
-		var made := _write(moves.call(String(e[0]).trim_prefix("own/")), opt.get("loop", false), 0.0)
+	if String(e[0]).begins_with("own/") or String(e[0]).begins_with("gun/"):
+		var moves = load("res://tools/bake_moves.gd" if e[0].begins_with("own/") else "res://tools/bake_guns.gd").new(self)
+		var made := _write(moves.call(String(e[0]).get_slice("/", 1)), opt.get("loop", false), 0.0)
 		for note in moves.notes:
 			made.set_meta(note, moves.notes[note])
 		return made

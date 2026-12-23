@@ -1504,7 +1504,8 @@ func _add_unit(u: Dictionary) -> void:
 	if rig is TrooperRig:
 		(rig as TrooperRig).anim_set = "loco"   # Casper's rifle locomotion pack (v0.32)
 		# Officers carry a DC-17 and move with the pistol pack (v0.53).
-		(rig as TrooperRig).sidearm = not droid and String(u.t.get("rank", "")) in OFFICER_RANKS
+		# (What else a man has in his hands comes with his look: Guns.carried.)
+		(rig as TrooperRig).sidearm = not droid and String(u.t.get("rank", "")) in OFFICER_RANKS and (rig as TrooperRig).gun == ""
 	node.add_child(rig)
 	if u.t.get("boss", false):
 		rig.scale *= 1.15   # generals stand out on the field
@@ -1965,6 +1966,7 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 		return {"from": a[0], "to": target.at, "up": 0.0, "clear": true}
 	var b: Array = tf.hit_spots(u) if tf != null else [_units[target.t.uid].node.position]
 	var high: float = 1.24 * (tf.tall() if tf != null else 0.95 / 1.24)
+	var held: float = f.gun_up() if f != null else GUN_UP
 	var out := {"from": a[0], "to": b[0], "up": high, "clear": false}
 	if solid == null:
 		return out
@@ -1978,7 +1980,7 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 				continue
 			# Out from behind it he stands up; down behind it, his head shows.
 			for up in ([1.24] if still.distance_to(b[j]) > 0.12 else ([high] if high > 1.0 else [high, 1.02])):
-				if solid.between(a[i] + Vector3(0, GUN_UP, 0), b[j] + Vector3(0, up, 0)).is_empty():
+				if solid.between(a[i] + Vector3(0, held, 0), b[j] + Vector3(0, up, 0)).is_empty():
 					return {"from": a[i], "to": b[j], "up": up, "clear": true}
 	return out
 
@@ -2002,9 +2004,12 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 	if stun or weapon == "sniper":
 		out.n = 1
 		out.lead += 0.18            # he takes his time over the one
-	elif v.rig is TrooperRig and (v.rig as TrooperRig).sidearm:
-		out.n = 2
-		out.gap = 0.17
+	elif v.rig is TrooperRig and Guns.LIST.has((v.rig as TrooperRig).gun):
+		var burst: Dictionary = (Guns.LIST[(v.rig as TrooperRig).gun].burst as Dictionary).merged(v.get("burst", {}), true)
+		out.n = int(burst.n)
+		out.gap = float(burst.gap)
+		out.lead = float(burst.get("lead", out.lead)) + float(burst.get("wait", 0.0))      # (a Z-6 has to wind up)
+		out.winds = float(burst.get("wait", 0.0)) > 0.0
 	elif v.rig is CityView.TankRig:
 		out.n = 2
 		out.gap = 0.24
@@ -2042,10 +2047,10 @@ func gun_sound(u: Dictionary, stun := false) -> Array:
 		return ["blaster_droideka", 0.0]
 	if rig is DroidRig and (rig as DroidRig).kind == "b2":
 		return ["blaster_b2", 0.0]
-	if rig is TrooperRig and (rig as TrooperRig).sidearm:
-		return ["blaster_pistol", 0.0]
 	if String(u.get("weapon", "")) == "sniper":
 		return ["blaster_sniper", 0.0]
+	if rig is TrooperRig and Guns.LIST.has((rig as TrooperRig).gun):
+		return Guns.LIST[(rig as TrooperRig).gun].sound
 	# (Casper's own two, v0.55: a clone's rifle, a droid's E-5.)
 	return ["blaster_light", 0.0] if u.side == Game.CIS else ["blaster_clone", 2.0]
 
@@ -2067,6 +2072,10 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 	var left := float(target.get("bubble", 0)) / maxf(1.0, float(target.get("bubble_max", 1)))
 	if tv.rig is DroidekaRig:
 		tv.shots = int(tv.get("shots", 0)) + 1
+	# His shots still to come: he keeps his gun up until the last of them.
+	v.volley = int(v.get("volley", 0)) + 1
+	# One of two droids at the same time, with a pistol each (at_once).
+	var pair: Dictionary = v.get("pair", {}) if (v.get("pair", {}) as Dictionary).has(target.t.uid) and plan.boot == 0.0 and not stun else {}
 	var tw := _tw()
 	if delay > 0.0:
 		tw.tween_interval(delay)
@@ -2074,26 +2083,39 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		tw.tween_callback(func(): close.boot(u, target))
 		tw.tween_interval(plan.boot)
 	tw.tween_callback(func():
+		if is_instance_valid(v.rig) and v.rig is TrooperRig and (v.rig as TrooperRig).hold != null:
+			(v.rig as TrooperRig).hold.split(pair.get("left"), pair.get("right"))
 		if f != null:
-			f.aim(target)
+			f.aim(pair.mid if not pair.is_empty() else target)
 		else:
 			face(u, target.cell)
 			v.rig.state = TrooperRig.AIM
 		if tf != null:
 			tf.lean_out(u))
-	tw.tween_interval(plan.lead - plan.boot)
+	var z6: bool = not stun and v.rig is TrooperRig and (v.rig as TrooperRig).gun == "z6" and plan.boot == 0.0
+	if z6 and plan.get("winds", false):
+		tw.tween_interval(maxf(0.0, plan.lead - 0.55))
+		tw.tween_callback(func():
+			if is_instance_valid(v.rig):
+				(v.rig as TrooperRig).wind_up(0.7)
+				Sfx.play_at("z6_spin", v.node, 0.0, 0.03))
+		tw.tween_interval(minf(0.55, plan.lead))
+	else:
+		tw.tween_interval(plan.lead - plan.boot)
 	for i in plan.n:
 		tw.tween_callback(func():
 			if not is_instance_valid(v.rig) or not is_instance_valid(tv.node):
 				return
+			if not pair.is_empty():
+				(v.rig as TrooperRig)._shots = int(pair[target.t.uid])
 			v.rig.recoil()
 			var gun := gun_sound(u, stun)
-			Sfx.play_at(gun[0], v.node, gun[1])
+			Sfx.play_at(gun[0], v.node, gun[1], 0.08, float(gun[2]) if gun.size() > 2 else 1.0)
 			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
 			# A hit is the last bolt of the burst; the others may go wide.
 			var to: Vector3 = tv.node.position + Vector3(0, plan.up * (tv.rig as Node3D).scale.y, 0)
 			var ends := "armour" if target.t.get("droid", false) or target.get("turret", false) else "body"
-			if hit and (i == plan.n - 1 or randf() < 0.6):
+			if hit and (i == plan.n - 1 or randf() < (0.6 if plan.n < 6 else 0.4)):
 				to += Vector3(randf_range(-0.14, 0.14), randf_range(-0.2, 0.2), randf_range(-0.14, 0.14))
 				if bubble != null:
 					to = bubble.skin(from, to)
@@ -2132,12 +2154,23 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 								ball.shield_hit(p))
 			var way := (to - from).normalized()
 			var big := 1.35 if String(u.get("weapon", "")) == "sniper" or v.rig is TurretRig else 1.0
+			if v.rig is TrooperRig and Guns.LIST.has((v.rig as TrooperRig).gun):
+				big = float(Guns.LIST[(v.rig as TrooperRig).gun].burst.get("big", 1.0))
 			if v.rig is CityView.TankRig:
 				big = 2.6
 			fx.muzzle(from, way, bolt_col, big)
 			fx.bolt(from, to, bolt_col, ends, big))
 		if i < plan.n - 1:
 			tw.tween_interval(plan.gap)
+	if z6:
+		tw.tween_callback(func():
+			if is_instance_valid(v.rig) and int(v.volley) <= 1:
+				Sfx.play_at("z6_stop", v.node, 0.0, 0.03)
+				# (Its barrels steam.)
+				for k in 4:
+					after(0.1 + k * 0.17, func():
+						if is_instance_valid(v.rig):
+							fx.puff(v.rig.muzzle(), 1, Color(0.8, 0.82, 0.85, 0.35), 0.28, 0.25, 0.9)))
 	tw.tween_interval(plan.fly)
 	tw.tween_callback(func():
 		var txt := ("Stunned" if hit else "Miss") if stun else ("-%d" % dmg if hit else "Miss")
@@ -2171,10 +2204,45 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			grunt(target, "zap"))
 	tw.tween_interval(0.4)
 	tw.tween_callback(func():
+		v.volley = int(v.volley) - 1
+		if int(v.volley) > 0:
+			return
 		_rest(u)
 		if f != null:
 			f.fired())
 	return plan.land + 0.75
+
+
+## A man with two pistols takes two droids at the same time, if they stand
+## some way apart but not on either side of him: the next shot at each of them
+## comes out of its own gun. False if that won't do.
+func at_once(u: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	var v: Dictionary = _units[u.t.uid]
+	v.erase("pair")
+	if not (v.rig is TrooperRig) or (v.rig as TrooperRig).gun != "twin" or v.rig.hold == null or close.boots(u, a) or close.boots(u, b):
+		return false
+	var me: Vector3 = fire_place(u, a)
+	var pa := hit_place(a)
+	var pb := hit_place(b)
+	var da := Vector3(pa.x - me.x, 0, pa.z - me.z).normalized()
+	var db := Vector3(pb.x - me.x, 0, pb.z - me.z).normalized()
+	var turn := da.signed_angle_to(db, Vector3.UP)
+	if absf(turn) < deg_to_rad(9.0) or absf(turn) > deg_to_rad(115.0):
+		return false
+	# (Up is +Y and he faces the middle: what's further round is on his left.)
+	var left := b if turn > 0.0 else a
+	var right := a if turn > 0.0 else b
+	var mid := me + (da + db).normalized() * 6.0
+	mid.y = (pa.y + pb.y) * 0.5
+	var near: Dictionary = a if me.distance_to(pa) < me.distance_to(pb) else b
+	v.pair = {"left": hit_place(left), "right": hit_place(right), "mid": {"t": {"uid": -8000, "name": "Between"}, "cell": near.cell, "hp": 1, "side": a.side, "thing": true, "at": mid},
+		left.t.uid: 1, right.t.uid: 0}
+	return true
+
+
+## A burst of his own for the next shots ({} = as his gun fires).
+func burst(u: Dictionary, how: Dictionary) -> void:
+	_units[u.t.uid].burst = how
 
 
 ## Where a bolt that misses goes: into his cover if he has any that way, or

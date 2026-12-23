@@ -1293,6 +1293,12 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		for k in ["hp", "aim", "move", "range", "dmg"]:
 			u[k] += mine[k] - Classes.PLAIN[k]
 		u.weapon = mine.weapon
+		# What he carries instead of the carbine (v0.150).
+		var arms: Dictionary = Guns.FIGHTS.get(Guns.carried(t), {})
+		if not arms.is_empty():
+			u.weapon = arms.weapon
+			u.dmg += int(arms.dmg)
+			u.range += int(arms.range)
 		u.slicer = Abilities.can_slice(t)
 	elif DroidRig.kind_for(t) == "b2":
 		# Super battle droids: tougher, and steadier on overwatch.
@@ -1597,8 +1603,13 @@ const RANGE_MOD := {
 	"rifle": [30, 30, 25, 20, 16, 12, 9, 6, 3, 0, -3, -6, -9, -12],
 	"sniper": [-10, -10, -5, 0, 3, 6, 9, 12, 12, 12, 12, 10, 8, 6, 4],
 	"pistol": [30, 30, 22, 15, 8, 0, -8, -16, -24],
+	# (v0.150) The long rifle wants a few tiles, two pistols none, and the Z-6
+	# is a wall of fire that thins out.
+	"dc15a": [0, 0, 6, 12, 14, 14, 13, 12, 10, 8, 6, 3, 0, -3],
+	"twin": [38, 38, 34, 27, 20, 12, 5, -3, -11, -20],
+	"z6": [22, 22, 24, 22, 18, 13, 8, 2, -4, -10],
 }
-const CRIT_BASE := {"rifle": 0, "sniper": 10, "pistol": 0}
+const CRIT_BASE := {"rifle": 0, "sniper": 10, "pistol": 0, "twin": 15}
 const COVER_HALF := 20
 const COVER_FULL := 40
 const FLANK_CRIT := 40
@@ -4151,7 +4162,7 @@ const HINTS := [
 	["shoot", "Click a droid or press 1: aim\n1 again: fire. Tab: next droid.\nThe pane shows your hit chance.", false],
 	["overwatch", "2: Overwatch. Target: first droid that moves in the cone.\nMouse: turn the cone. Click: confirm.", true],
 	["interact", "Storeroom: locked. Move Chime next to the door, press 3 to open it.\nThe computer core works the same way.", true],
-	["util", "4: class ability\nCider: medkit. Soi: mark. Riflemen: thermal detonator.", true],
+	["util", "4: class ability\nCider: medkit. Soi: mark. Bell: RPS-6. Riflemen: thermal detonator.", true],
 	["end", "End turn: button, bottom right\nRed cones: droids on overwatch. Go around them.", false],
 	["", "{goal}\nCamera: WASD, Q and E", false],
 ]
@@ -4294,7 +4305,8 @@ func _click_util(c: Vector2i, u: Dictionary) -> void:
 				_do(use_util(selected, c))
 			return
 		"cone":
-			_do(use_util(selected, ow_angle))
+			if perks.cone_ok(selected, String(selected.util), ow_angle):
+				_do(use_util(selected, ow_angle))
 			return
 		"all":
 			if util_targets(selected).any(func(f): return f.cell == c):
@@ -4694,7 +4706,9 @@ func _overlay(can_act: bool) -> Dictionary:
 			var kind := String(Abilities.info(String(me.util)).get("target", ""))
 			var info := perks.ability(me, String(me.util))
 			if kind == "cone":
-				o.cones.append(_cone_draw(me, perks.wide_cone(me, ow_angle), true, true))
+				o.cones.append(_cone_draw(me, perks.cone_of(me, String(me.util), ow_angle), true, true))
+				if String(me.util) == "sweep":
+					o.picks = perks.swept(me, ow_angle).map(func(f): return f.cell)
 			elif kind in ["zone", "line", "tile"]:
 				if util_cell_ok(me, hover_cell):
 					o.zone = util_cells(me, hover_cell)

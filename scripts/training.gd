@@ -111,6 +111,8 @@ static func with_whom(cls: String) -> String:
 	var way := Handbooks.info(Handbooks.way_of(cls))
 	if way.has("memory"):
 		return "with you"
+	if way.has("project"):
+		return "with the manual"
 	if way.has("gift"):
 		return "with the handbook of the %s" % Regiments.title(way.gift)
 	var who := teachers(cls)

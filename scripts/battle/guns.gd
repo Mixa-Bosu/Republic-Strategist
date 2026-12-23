@@ -1,0 +1,254 @@
+class_name Guns
+extends RefCounted
+## Every blaster a clone can carry (v0.150): its model, where a hand goes on
+## it, and how he holds it for each way of moving. The holds are worked out by
+## GunHold; the DC-15S is not in here, its clips are the rifle pack's own.
+##
+## Places on a gun are in its own space (barrel along -Z, top up +Y, his right
+## +X), in metres for a man of 1.8 m. A hand on it: `at` where the middle of
+## the fist is, `fingers` the way from his wrist to his knuckles, `palm` the
+## way his palm faces, `curl` how far it is shut, `rest` / `fire` how straight
+## his first finger is before and while he aims, `side` the hand it's written
+## for (the other one gets it in the mirror).
+##
+## A hold: `at` where the grip is from the middle between his shoulders (+X
+## his left, +Y up, +Z ahead of his chest), `way` the way the barrel points,
+## `up` its top, `elbow` the way the gun hand's elbow goes and `elbow_o` the
+## other one's, `both` whether the other hand is on it, `lean` his back's
+## share (degrees: forward, round to his left, over to his left).
+
+const K := 1.8 / 1.42            # the files' own size to a clone's
+
+const LIST := {
+	# The DC-17 in both hands: his right high up on the grip, his left closed
+	# round it from the other side. (Until v0.150 his fist sat 2 cm lower, on
+	# the bottom of the grip; Casper: "too low and doesn't sit right".)
+	"dc17": {"file": "dc17", "small": true, "main": "grip", "burst": {"n": 2, "gap": 0.17}, "sound": ["blaster_pistol", 0.0], "follow": 30.0, "rise": 11.0, "back": 0.035, "raise": 0.34,
+		"grip": Vector3(0.0, -0.038, 0.058), "muzzle": Vector3(0.0, 0.022, -0.166),
+		"hands": {
+			"grip": {"at": Vector3(0.0, -0.038, 0.058), "fingers": Vector3(0.0, -0.36, -0.93), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4},
+			"other": {"at": Vector3(-0.024, -0.056, 0.034), "fingers": Vector3(0.42, -0.2, -0.88), "palm": Vector3(0.9, 0.15, 0.42), "side": "l", "curl": 0.72}},
+		"elbow": Vector3(-0.55, -0.85, -0.1), "elbow_o": Vector3(0.6, -0.85, -0.05)},
+	# The DC-15A, twice as long as the carbine. (`above`, `fore`: for the old
+	# ways of holding a rifle, a rider's in the gunship.)
+	"dc15a": {"file": "dc15a", "rifle": true, "across": true, "main": "grip", "burst": {"n": 2, "gap": 0.27, "big": 1.25}, "sound": ["blaster_clone", 3.0, 0.8], "follow": 23.0, "rise": 5.0, "back": 0.045, "time": 0.36, "raise": 0.46, "cheek": Vector3(5.0, 0.0, 15.0),
+		"grip": Vector3(0.0, -0.033, 0.1065), "above": 0.071, "fore": [0.25, 0.36], "muzzle": Vector3(0.0, 0.038, -0.88),
+		"hands": {
+			"grip": {"at": Vector3(0.0, -0.033, 0.1065), "fingers": Vector3(0.0, -0.3, -0.954), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.75, "fire": 0.35},
+			"other": {"at": Vector3(0.0, 0.006, -0.15), "fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "side": "l", "curl": 0.75},
+			"up": {"at": Vector3(0.0, 0.0, -0.45), "fingers": Vector3(0.0, -1.0, 0.12), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 0.8, "rest": 0.8, "fire": 0.8}},
+		"elbow": Vector3(-0.6, -0.8, -0.2), "elbow_o": Vector3(0.45, -0.9, 0.0)},
+	# One in each hand.
+	"twin": {"file": "dc17", "small": true, "two": true, "main": "grip", "burst": {"n": 4, "gap": 0.115}, "sound": ["blaster_pistol", -1.0], "follow": 30.0, "rise": 14.0, "back": 0.045, "raise": 0.32, "pace": 1.05,
+		"grip": Vector3(0.0, -0.038, 0.058), "muzzle": Vector3(0.0, 0.022, -0.166),
+		"hands": {
+			"grip": {"at": Vector3(0.0, -0.038, 0.058), "fingers": Vector3(0.0, -0.36, -0.93), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4}},
+		"elbow": Vector3(-0.6, -0.8, -0.3)},
+	# The Z-6: his right hand on the grip behind it, his left on the handle
+	# across its top, and all of its weight at his hip.
+	"z6": {"file": "z6", "main": "grip", "burst": {"n": 14, "gap": 0.06, "wait": 0.3, "big": 0.9}, "sound": ["blaster_clone", -2.0, 1.22], "follow": 17.0, "damp": 0.7, "rise": 1.6, "back": 0.03, "time": 0.5, "raise": 0.6, "pace": 0.78,
+		"grip": Vector3(0.0, 0.034, 0.463), "muzzle": Vector3(0.0, 0.0, -0.80), "spins": "cgi_z6_barrel_smd", "strapped": true, "across": true, "reach": 1.3,
+		"hands": {
+			"grip": {"at": Vector3(0.0, 0.034, 0.463), "fingers": Vector3(0.0, 0.25, -0.97), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.6, "fire": 0.3},
+			"other": {"at": Vector3(-0.02, 0.166, -0.012), "fingers": Vector3(0.0, -0.1, -1.0), "palm": Vector3(0.0, -1.0, 0.1), "side": "l", "curl": 1.0}},
+		"elbow": Vector3(-0.5, -0.3, -0.8), "elbow_o": Vector3(0.8, -0.55, -0.1)},
+	# The RPS-6 on his right shoulder: a hand on the grip under it, the other
+	# under the tube ahead of that.
+	"rps6": {"file": "rps6", "main": "grip", "burst": {"n": 1, "gap": 0.1, "big": 1.6}, "sound": ["rocket_launch", 0.0], "follow": 20.0, "damp": 0.7, "rise": 5.0, "back": 0.05, "time": 0.45, "raise": 0.5,
+		"grip": Vector3(0.0, -0.048, -0.162), "muzzle": Vector3(0.0, 0.035, -0.58),
+		"hands": {
+			"grip": {"at": Vector3(0.0, -0.048, -0.162), "fingers": Vector3(0.0, -0.5, -0.86), "palm": Vector3(-1.0, 0.0, 0.0), "curl": 1.0, "rest": 0.8, "fire": 0.4},
+			"other": {"at": Vector3(0.0, 0.008, -0.40), "fingers": Vector3(0.8, 0.0, -0.6), "palm": Vector3(0.0, 1.0, 0.0), "side": "l", "curl": 0.5}},
+		"elbow": Vector3(-0.35, -0.95, 0.15), "elbow_o": Vector3(0.45, -0.9, 0.1)},
+}
+
+const HOLDS := {
+	"dc17": {
+		# Low ready: before his belly, the muzzle at the ground some steps ahead.
+		"rest": {"at": Vector3(-0.035, -0.285, 0.34), "way": Vector3(0.08, -0.62, 0.78)},
+		"walk": {"at": Vector3(-0.035, -0.275, 0.335), "way": Vector3(0.10, -0.62, 0.78)},
+		# On the run: in close before his chest, both elbows bent, muzzle down
+		# and out to his left, clear of his knees.
+		"run": {"at": Vector3(-0.05, -0.23, 0.265), "way": Vector3(0.46, -0.60, 0.65)},
+		"low": {"at": Vector3(-0.045, -0.23, 0.31), "way": Vector3(0.10, -0.36, 0.93)},
+		"wall": {"at": Vector3(-0.07, -0.18, 0.24), "way": Vector3(-0.10, 0.72, 0.69)},
+		"reload": {"at": Vector3(-0.06, -0.16, 0.26), "way": Vector3(0.62, 0.55, 0.55), "up": Vector3(-0.6, 1.0, 0.0)},
+		"aim": {"at": Vector3(-0.035, 0.055, 0.475), "way": Vector3(0.0, 0.0, 1.0)},
+	},
+	"dc15a": {
+		"rest": {"at": Vector3(-0.13, -0.27, 0.21), "way": Vector3(0.50, -0.46, 0.73)},
+		"walk": {"at": Vector3(-0.13, -0.26, 0.21), "way": Vector3(0.52, -0.42, 0.74)},
+		"run": {"at": Vector3(-0.155, -0.29, 0.20), "way": Vector3(0.68, 0.36, 0.64), "up": Vector3(-0.35, 1.0, 0.0)},
+		"low": {"at": Vector3(-0.13, -0.19, 0.22), "way": Vector3(0.38, -0.16, 0.91)},
+		# (with what he's behind on his left: the barrel past it, not into it)
+		"low_r": {"at": Vector3(-0.15, -0.20, 0.17), "way": Vector3(-0.12, -0.30, 0.94)},
+		"wall": {"at": Vector3(-0.12, -0.31, 0.20), "way": Vector3(0.24, 0.92, 0.30), "up": Vector3(0.0, 0.0, -1.0)},
+		"one": {"at": Vector3(-0.25, -0.40, 0.08), "way": Vector3(-0.05, -0.60, 0.80), "both": 0.0},
+		# Upright before his chest, clear of everybody (just off the wall).
+		"port": {"at": Vector3(-0.12, -0.31, 0.20), "way": Vector3(0.24, 0.95, 0.14), "up": Vector3(0.0, 0.0, -1.0)},
+		# Across his chest, its top turned to his eyes: he looks it over.
+		"check": {"at": Vector3(-0.17, -0.31, 0.23), "way": Vector3(0.80, 0.34, 0.40), "up": Vector3(-0.30, 0.75, -0.60)},
+		# Its butt on the deck by his right boot, his hand round it under the
+		# muzzle.
+		"stand": {"at": Vector3(-0.29, -1.10, 0.09), "way": Vector3(0.02, 1.0, -0.03), "up": Vector3(0.0, 0.0, -1.0), "deck": Vector3(-0.29, 0.005, 0.10), "foot": Vector3(0.0, 0.045, 0.391), "main": "up", "both": 0.0,
+			"elbow": Vector3(-0.45, -0.1, -0.9)},
+		"aim": {"at": Vector3(0.055, -0.045, 0.30), "way": Vector3(0.74, 0.0, 0.67), "sway": 0.3},
+	},
+	"twin": {
+		"rest": {"at": Vector3(-0.255, -0.415, 0.16), "way": Vector3(0.05, -0.66, 0.75)},
+		"walk": {"at": Vector3(-0.255, -0.40, 0.15), "way": Vector3(0.05, -0.60, 0.80), "swing": Vector3(0.02, 0.0, 0.07), "tip": 10.0},
+		"run": {"at": Vector3(-0.235, -0.285, 0.20), "way": Vector3(0.10, -0.12, 1.0), "swing": Vector3(0.05, 0.05, 0.13), "tip": 22.0},
+		"low": {"at": Vector3(-0.21, -0.27, 0.27), "way": Vector3(0.06, -0.22, 1.0)},
+		"wall": {"at": Vector3(-0.20, -0.14, 0.20), "way": Vector3(0.0, 0.85, 0.5)},
+		"reload": {"at": Vector3(-0.15, -0.16, 0.25), "way": Vector3(0.30, 0.80, 0.45)},
+		"aim": {"at": Vector3(-0.155, -0.02, 0.47), "way": Vector3(0.0, 0.0, 1.0), "sight": Vector3(0.0, 0.0, 1.0)},
+	},
+	"z6": {
+		"rest": {"at": Vector3(-0.235, -0.37, 0.05), "way": Vector3(0.74, -0.22, 0.64)},
+		"walk": {"at": Vector3(-0.245, -0.315, 0.07), "way": Vector3(0.76, -0.12, 0.64), "lean": Vector3(-3.0, 0.0, 0.0)},
+		"run": {"at": Vector3(-0.25, -0.30, 0.075), "way": Vector3(0.80, 0.0, 0.60), "lean": Vector3(-4.0, 0.0, 0.0)},
+		"low": {"at": Vector3(-0.25, -0.25, 0.07), "way": Vector3(0.68, 0.0, 0.73)},
+		"low_r": {"at": Vector3(-0.25, -0.25, 0.04), "way": Vector3(-0.04, -0.20, 0.98)},
+		"wall": {"at": Vector3(-0.22, -0.32, 0.05), "way": Vector3(0.72, 0.42, 0.55)},
+		"port": {"at": Vector3(-0.21, -0.42, 0.145), "way": Vector3(0.36, 0.88, 0.31), "up": Vector3(-0.25, 0.3, -1.0)},
+		# Low at his side by the handle on top, its muzzle just off the deck; and
+		# stood on that by his right boot.
+		"trail": {"at": Vector3(-0.35, -0.05, -0.08), "way": Vector3(0.0, -0.95, 0.32), "up": Vector3(0.0, 0.32, 0.95), "main": "other", "both": 0.0, "elbow": Vector3(-0.35, -0.2, -0.9)},
+		"stand": {"at": Vector3(-0.36, -0.10, 0.06), "way": Vector3(0.0, -1.0, 0.04), "up": Vector3(0.0, 0.0, 1.0), "deck": Vector3(-0.36, 0.005, 0.07), "main": "other", "both": 0.0,
+			"elbow": Vector3(-0.35, -0.2, -0.9)},
+		"reload": {"at": Vector3(-0.24, -0.30, 0.07), "way": Vector3(0.80, 0.34, 0.50), "up": Vector3(-0.35, 1.0, -0.2)},
+		"aim": {"at": Vector3(-0.24, -0.37, 0.0), "way": Vector3(0.62, 0.0, 0.78), "lean": Vector3(-5.0, 0.0, 0.0), "sway": 0.4},
+	},
+	"rps6": {
+		"rest": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
+		"walk": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
+		"run": {"at": Vector3(-0.17, -0.27, 0.21), "way": Vector3(0.72, 0.40, 0.50), "up": Vector3(-0.3, 1.0, 0.0), "both": 1.0},
+		"low": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.10, 0.12, 1.0)},
+		"port": {"at": Vector3(-0.17, -0.27, 0.20), "way": Vector3(0.72, 0.25, 0.42), "up": Vector3(-0.3, 1.0, 0.0)},
+		"aim": {"at": Vector3(-0.155, 0.075, 0.20), "way": Vector3(0.0, 0.0, 1.0)},
+	},
+}
+
+
+# ================================================================ who carries what
+
+## The blasters by name (Casper, Dec 23: "I want to be able to unlock a few
+## blasters for the guys to use"). weapon: how a fight counts it (Battle
+## RANGE_MOD, CRIT_BASE; Abilities.CONE). dmg, range: on top of his own.
+## perk: the project of Pte Vale's that opens it. The DC-15A is bought man by
+## man (GearShop "gun_dc15a"); two pistols come with the ARC class and the Z-6
+## with the Heavy class. In the lockers "dc15s" is the carbine, picked; in a
+## look it is "".
+const NAMES := {"": "DC-15S carbine", "dc15s": "DC-15S carbine", "dc15a": "DC-15A rifle", "twin": "Two DC-17 pistols", "z6": "Z-6 rotary cannon", "dc17": "DC-17 pistol"}
+const SHORT := {"": "DC-15S", "dc15s": "DC-15S", "dc15a": "DC-15A", "twin": "Two DC-17s", "z6": "Z-6", "rps6": "RPS-6", "dc17": "DC-17"}
+const FIGHTS := {
+	"dc15a": {"weapon": "dc15a", "dmg": 1, "range": 2},
+	"twin": {"weapon": "twin", "dmg": 0, "range": 0},
+	"z6": {"weapon": "z6", "dmg": 0, "range": 0},
+}
+const PERKS := {"dc15a": "gun_dc15a", "z6": "gun_z6", "rps6": "gun_rps6"}
+## Whose hands are full, or whose own weapon is the class.
+const OWN_ONLY := ["sniper", "pilot", "barc"]
+
+
+## Has Pte Vale worked it out yet?
+static func open(key: String) -> bool:
+	return not PERKS.has(key) or (Game.lab != null and Game.lab.has_perk(PERKS[key]))
+
+
+## What his class puts in his hands ("" the carbine; an officer's pistol is up
+## to whoever shows him).
+static func standard(t: Dictionary) -> String:
+	return {"arc": "twin", "heavy": "z6"}.get(Classes.of(t), "")
+
+
+## All he could pick in the lockers, the ones still shut among them.
+static func choices(t: Dictionary) -> Array:
+	var cls := Classes.of(t)
+	if cls == "arc":
+		return ["twin", "dc15s", "dc15a"]
+	if cls == "heavy":
+		return ["z6"]
+	if cls in OWN_ONLY or String(t.get("rank", "")) in OFFICERS:
+		return []
+	return ["dc15s", "dc15a"]
+
+
+## What he carries, as a look says it ("" the carbine).
+static func carried(t: Dictionary) -> String:
+	if t.get("droid", false):
+		return ""
+	var pick := String(t.get("body", {}).get("gun", ""))
+	if pick == "" or not pick in choices(t) or not open(pick):
+		pick = standard(t)
+	return "" if pick == "dc15s" else pick
+
+
+## An officer goes by his pistol.
+const OFFICERS := ["2lt", "lieutenant", "captain", "major", "commander", "marshal"]
+
+
+## The RPS-6 on his back is for an ordnance man (Casper: "can be carried by
+## ordinance only so it replaces the grenade").
+static func tube_ok(t: Dictionary) -> bool:
+	return Classes.of(t) == "ordnance" or String(Cast.info(String(t.get("cast", ""))).get("body", {}).get("back", "")) == "rocket"
+
+
+## What a look says he carries (Bodygroups "gun"): "" his DC-15S.
+static func in_look(look: String) -> String:
+	var i := look.find("|gun=")
+	if i == -1:
+		return ""
+	var g := look.substr(i + 5).get_slice("|", 0)
+	return g if LIST.has(g) else ""
+
+
+## The same look with a DC-15S in his hands: on watch aboard and on the title
+## screen, where what they do with a rifle is made for that one.
+static func plain(look: String) -> String:
+	var g := in_look(look)
+	return look if g == "" else look.replace("|gun=" + g, "|gun=")
+
+
+## Which of its holds goes with a clip.
+static func stance_of(clip: String) -> String:
+	if "crouch" in clip or "kneel" in clip or "low" in clip or "haunches" in clip or "knee" in clip or "sneak" in clip:
+		return "low"
+	if "wall" in clip or "cover" in clip:
+		return "wall"
+	if "run" in clip or "sprint" in clip:
+		return "run"
+	if "walk" in clip or "strafe" in clip or clip.begins_with("stride/"):
+		return "walk"
+	return "rest"
+
+
+## One of them at a man of 1.8 m's size, barrel along -Z. Null if its file
+## is missing.
+static func model(key: String, paint := "") -> Node3D:
+	var file := String(LIST[key].file)
+	if file == "rps6":
+		return launcher(paint)
+	var it := RoomDressing.weapon(file)
+	if it != null:
+		it.get_child(0).rotation.y = PI
+	return it
+
+
+## An RPS-6 off his back, in his regiment's paint.
+static func launcher(paint := "unassigned_rps6") -> Node3D:
+	var m: Node3D = (load("res://assets/models/rps6.glb") as PackedScene).instantiate()
+	var tex := "res://assets/models/%s.jpg" % paint
+	if not ResourceLoader.exists(tex):
+		tex = "res://assets/models/unassigned_rps6.jpg"
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load(tex)
+	mat.roughness = 0.55
+	mat.metallic = 0.15
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+	m.scale = Vector3.ONE * K
+	m.rotation.y = PI
+	var holder := Node3D.new()
+	holder.add_child(m)
+	return holder

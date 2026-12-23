@@ -137,7 +137,7 @@ const TOPICS := [
 	]],
 	["Classes and handbooks", "Unlock and train", [
 		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 2 to 6 hours. Cost: none",
-		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police: from your own memory (Cider's scans). No handbook\nSniper: Marker's handbook or Soi's. Both read: 3 turns\nCommando: no teacher yet",
+		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police: from your own memory (Cider's scans). No handbook\nSniper: Marker's handbook or Soi's. Both read: 3 turns\nHeavy: research, Z-6 rotary cannon. No handbook\nCommando: no teacher yet",
 		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. ARF, BARC: 6. ARC: 12\nARC needs: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
 	]],
 	["Classes and perks", "One of two per promotion", [
@@ -166,7 +166,7 @@ const TOPICS := [
 		"[b]Interact[/b]\nDoors, locked doors (Signaller), charges, terminals, lockers, prisoners, downed clones",
 		"[b]Terminals, pick one[/b]\nIntel: +25% on the nearest Separatist world\nDoors: open all or lock all\nCameras: all droids visible until the end of your next turn\nRadio: distress calls blocked\nLights: off\nTurret: off, or yours (Signaller)",
 		"[b]Droid buildings[/b]\nVault: loot or a captured clone\nFreed clone: joins the squad, or the reserves if it's full. Tracker campaign: goes home, +120 credits\nTurret: can't move, not counted as a hostile to destroy",
-		"[b]Class abilities[/b]\nInfantry: thermal detonator, 3x3\nOrdnance: 2 large charges\nMedic: medkit, 3 uses\nARF: mark (+15 aim and crit), sprint\nSniper: sidearm, sprint\nSignaller: +1 action for a clone\nMilitary Police: stun shot, shield\nBARC: sprint\nPilot: LAAT strafing run",
+		"[b]Class abilities[/b]\nInfantry: thermal detonator, 3x3\nOrdnance: 2 detonators, or 2 RPS-6 rockets with the launcher on his back\nHeavy: Suppressing Fire\nMedic: medkit, 3 uses\nARF: mark (+15 aim and crit), sprint\nSniper: sidearm, sprint\nSignaller: +1 action for a clone\nMilitary Police: stun shot, shield\nBARC: sprint\nPilot: LAAT strafing run",
 		"[b]Bleeding out[/b]\nTime: 3 turns\nStabilise: interact, next to him. Result: wounded\nDrag: up to 2 tiles, into cover\nTime over: dead (first time with a medic standing: wounded)\nBattle over: everyone still bleeding survives",
 		"[b]XP[/b]\nBattle: 1. Victory: 1. Kill: 1\nXP for each rank: see Ranks and leaders",
 	]],

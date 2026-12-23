@@ -54,6 +54,11 @@ const STANDS := {
 	# (the same without shifting his weight about: on the title's hologram a hip
 	# out to the side looks odd)
 	"parade": {"body": "hub/unarmed_idle", "hands": "at_ease"},
+	# (v0.150, for whoever has a launcher on his back; Casper: "when he does at
+	# ease, his hands clip through the launcher": one hand over the other before
+	# his belt. TrooperRig.LOADED puts them in the place of the two above.)
+	"at_ease_front": {"body": "gest/idle_neutral", "hands": "front"},
+	"parade_front": {"body": "hub/unarmed_idle", "hands": "front"},
 	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
 	"reading": {"body": "gest/idle_happy2", "hands": "pad", "head": 17.0},
 	"hips": {"body": "gest/idle_happy2", "hands": "hips"},
@@ -86,6 +91,8 @@ const LAID := {
 	# it. Casper on Vale: "his hands need to be a tad closer to his body")
 	"at_ease": {"l": [Vector3(-0.01, 1.01, -0.035), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, 0.05), 0.35, "Spine1"],
 		"r": [Vector3(-0.03, 1.0, -0.075), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
+	"front": {"r": [Vector3(0.0, 0.935, 0.185), Vector3(-0.72, -0.69, 0.05), Vector3(0, 0, -1), Vector3(1, -0.3, -0.12), 0.75, "Pelvis"],
+		"l": [Vector3(-0.012, 0.965, 0.222), Vector3(-0.76, -0.65, 0.0), Vector3(0.05, 0, -1), Vector3(1, -0.3, -0.12), 0.45, "Pelvis"]},
 	"hips": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"],
 		"r": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
 	"one_hip": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},

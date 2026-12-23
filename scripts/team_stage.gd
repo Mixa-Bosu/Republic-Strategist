@@ -29,6 +29,7 @@ const FOV := 27.0
 const DOWN := 0.27                    ## how far the camera looks down on them (radians)
 ## The ways they stand with a rifle, so they don't all stand alike: [set, clip].
 const WAYS := [["loco", ""], ["hub", "rifle_idle"], ["hub", "gest/idle_rifle"]]
+const WAYS_OTHER := [["loco", ""], ["hub", "rifle_idle"], ["hub", "unarmed_idle"]]      ## (with anything but a DC-15S)
 
 var led := true                       ## the first man leads (not in the reserves)
 var apart := APART                    ## metres between two men of a row, if they need more room
@@ -168,7 +169,7 @@ func _process(delta: float) -> void:
 	if not _coming.is_empty():
 		var m: Dictionary = _coming.pop_front()
 		var rig := TrooperRig.create(1.8, Color.WHITE, String(m.look), true)
-		var way: Array = WAYS[int(m.t.get("uid", 0)) % WAYS.size()]
+		var way: Array = (WAYS if rig.gun == "" else WAYS_OTHER)[int(m.t.get("uid", 0)) % WAYS.size()]
 		rig.anim_set = way[0]
 		if way[1] != "":
 			rig.anim = way[1]

@@ -99,6 +99,176 @@ static func rifle(rig: TrooperRig, clip: String, t := 0.0, leaves := -1.0, over 
 	return his
 
 
+## --- Off the wall, whatever he carries (v0.150) ---------------------------------
+
+## The clip that takes his gun off a rack. (A carbine's is "shuttle/rack_grab".)
+const GRABS := {"dc15a": "guns/grab_dc15a", "z6": "guns/grab_z6", "twin": "guns/grab_twin"}
+const LEAVES := 1.2            ## how far into "rack_grab" a man can turn away (the others say it themselves)
+
+
+## A man's own guns as they hang on a rack for him until he has them, and his
+## moves there: a launcher first, then what goes in his hands.
+class Rack extends RefCounted:
+	var rig: TrooperRig
+	var slot := Transform3D.IDENTITY   ## where he stands to it (his parent's space)
+	var own: Array[Node3D] = []        ## his gun (two of them, if they are pistols)
+	var tube: Node3D                   ## the launcher that goes on his back
+	var grabs := []                    ## [[clip, how far into it he goes on], ...]
+
+	func _init(of: TrooperRig, at: Transform3D) -> void:
+		rig = of
+		slot = at
+		if rig.outfit.contains("back=rocket"):
+			grabs.append([LAUNCHER, float(CineMoves.note(LAUNCHER, "leaves"))])
+		var clip := String(GRABS.get(rig.gun, "shuttle/rack_grab"))
+		grabs.append([clip, float(CineMoves.note(clip, "leaves", LEAVES))])
+
+	## Seconds until he can turn away from it.
+	func takes() -> float:
+		var t := 0.0
+		for g in grabs:
+			t += float(g[1])
+		return t
+
+	## The guns themselves (once he is in the tree).
+	func hang(parent: Node3D) -> void:
+		var clip := String(grabs[-1][0])
+		for which in ["rack", "rack_l"]:
+			var there = CineMoves.note(clip, which)
+			if there == null:
+				continue
+			var g := TrooperRig.blaster_model(rig.size() * 1.8) if rig.gun == "" else Guns.model(rig.gun)
+			if g == null:
+				continue
+			parent.add_child(g)
+			g.transform = slot * (CineMoves.at_grip(rig, there) if rig.gun == "" else CineMoves._lying(rig, rig.gun, there))
+			own.append(g)
+			if rig.gun == "twin":      # (a pistol lies on one short peg, under its trigger guard)
+				_peg(parent, (there as Transform3D).origin + Vector3(0.0, 0.055, 0.0), 0.05)
+		if grabs.size() > 1:
+			tube = Guns.model("rps6", rig.tube_paint())
+			if tube != null:
+				var there: Transform3D = CineMoves.note(LAUNCHER, "rack")
+				parent.add_child(tube)
+				tube.transform = slot * CineMoves._lying(rig, "rps6", there)
+				for up in [-0.22, 0.30]:
+					_peg(parent, there.origin + Vector3(0.0, up, 0.0), 0.13)
+		rig.tube_on_wall()
+
+	func _peg(parent: Node3D, at: Vector3, wide: float) -> void:
+		var it := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(wide, 0.02, ShipDecks.RACK_OUT + 0.02 - at.z)
+		it.mesh = box
+		it.material_override = Models.mat(RoomDressing.TRIM, 0.65, 0.4)
+		parent.add_child(it)
+		it.transform = slot * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, at.z + box.size.z * 0.5))
+
+	## One frame of him there: `clip` is what he plays, `t` how far into it he is.
+	func step(clip: String, t: float) -> void:
+		if clip == LAUNCHER:
+			var has := CineMoves.take(rig, clip, t, [tube])
+			if tube != null:
+				tube.visible = not has
+			return
+		var his := false
+		if clip == String(grabs[-1][0]):
+			his = CineMoves.take(rig, clip, t, own)
+		else:
+			rig.gun_away = true
+		for g in own:
+			g.visible = not his
+
+	## He has been: everything is his.
+	func done() -> void:
+		rig.gun_away = false
+		for g in own:
+			g.visible = false
+		if tube != null:
+			tube.visible = false
+
+
+const LAUNCHER := "guns/grab_rps6"
+
+
+## Where a gun is whose grip is at `x` (his own space, for a man of 1.8 m).
+static func _lying(rig: TrooperRig, gun: String, x: Transform3D) -> Transform3D:
+	return Transform3D(x.basis, (x.origin - x.basis * (Guns.LIST[gun].grip as Vector3)) * rig.size())
+
+
+## How each gun is carried where a clip only knows a carbine (TrooperRig.carry).
+## "run" over open ground, "close" where there are people and walls round him,
+## "down" as he comes to his place, and "stand" at it, his other hand on a
+## handle; "direct" as he waves the others in.
+const CARRIES := {
+	"z6": {"run": "run", "close": "port", "down": "trail", "stand": "stand", "direct": "stand"},
+	"dc15a": {"run": "run", "close": "port", "down": "port", "stand": "stand", "direct": "stand"},
+}
+
+static func carry(rig: TrooperRig, how: String) -> void:
+	if rig.gun in ["twin", "dc17"]:
+		rig.carry = "away"
+	else:
+		rig.carry = String((CARRIES.get(rig.gun, {}) as Dictionary).get(how, ""))
+
+
+## A line of [[seconds, value], ...] (the clips' note "hands").
+static func _line(line: Array, t: float) -> float:
+	if t <= float(line[0][0]):
+		return float(line[0][1])
+	for i in line.size() - 1:
+		if t < float(line[i + 1][0]):
+			return lerpf(float(line[i][1]), float(line[i + 1][1]), TrooperRig.ease(t, float(line[i][0]), float(line[i + 1][0])))
+	return float(line[-1][1])
+
+
+## One frame of any of the grabs, `t` seconds into it. `hung`: what hangs
+## there for it (he takes it from where that is, not from where the clip
+## thinks). True once it is in his hands: whatever showed it on the rack can go.
+static func take(rig: TrooperRig, clip: String, t: float, hung: Array) -> bool:
+	if clip == "shuttle/rack_grab":
+		rig.carry = ""
+		return rifle(rig, "rack_grab", t)
+	t = _now(rig, clip, t)
+	var launcher := clip == LAUNCHER
+	var hold := rig.tube if launcher else rig.hold
+	var his := t >= float(note(clip, "grab"))
+	if launcher:
+		rig.tube_away = not his
+		rig.gun_away = true
+	else:
+		rig.gun_away = not his
+	if hold == null:
+		return his
+	if t < float(note(clip, "free")):
+		var hands := {}
+		var says: Dictionary = note(clip, "hands")
+		for s in says:
+			hands[s] = _line(says[s], t)
+		for n in hold.guns.size():
+			var which := "_l" if n == 1 else ""
+			var from := float(note(clip, "grab" + which, note(clip, "grab")))
+			var at := _lying(rig, hold.what, _along(note(clip, "gun" + which), t))
+			if n < hung.size() and hung[n] != null:
+				var there := rig.global_transform.affine_inverse() * (hung[n] as Node3D).global_transform.orthonormalized()
+				at = at.interpolate_with(there, 1.0 - TrooperRig.ease(t, from, from + 0.22))
+			hold.lead(n, at, hands)
+	# What goes on in his hands meanwhile.
+	if note(clip, "spin") != null and t >= float(note(clip, "spin")) and not rig.has_meta("spun"):
+		rig.set_meta("spun", true)
+		hold.twirl(1)
+	if launcher:
+		if t >= float(note(clip, "sling")):
+			rig.tube_quick = 1.45
+			rig.shoulder_tube(false)
+		rig.carry = "port"
+	elif note(clip, "away") != null:
+		rig.carry = "away" if t >= float(note(clip, "away")) else ""
+	else:
+		rig.carry = "port"
+	return his
+
+
 ## A rifle whose grip is at `x` (his own space, for a man of 1.8 m).
 static func at_grip(rig: TrooperRig, x: Transform3D) -> Transform3D:
 	return Transform3D(x.basis, x.origin * rig.size() - x.basis * rig.gun_grip())

@@ -53,6 +53,7 @@ var busy_hands := false             # down on a knee with something to do
 var eyes_on = null                  # what he is busy with and looks at (world space), whoever is out there
 var free := false                   # he has the free clips (TrooperRig "rescue"); not with a pistol in both hands
 var flat := false                   # on his back, or getting up from it
+var pace := 1.0                     # how fast he gets about with what he carries (Guns)
 var _shots := 0                     # since he last changed his power pack
 
 ## Where he has settled: {kind, dir (tile direction to the cover), side (+1 =
@@ -86,6 +87,7 @@ func setup(of: BattleView, unit: Dictionary, v: Dictionary) -> void:
 		moves = (rig as TrooperRig).is_animated()
 		clone = moves
 		if clone and not (rig as TrooperRig).sidearm:
+			pace = float(Guns.LIST.get((rig as TrooperRig).gun, {}).get("pace", 1.0))
 			free = (rig as TrooperRig).has_clip("rescue/hit_chest")
 	elif rig is DroidRig:
 		moves = (rig as DroidRig).is_animated()
@@ -158,6 +160,11 @@ func plan_stance(cell: Vector2i, facing := INF) -> Dictionary:
 		# rifle's barrel would be in the crate.
 		var off := angle_difference(wall_yaw, float(out.yaw))
 		var turned := signf(off) if absf(off) > 0.12 else (1.0 if int(u.t.uid) % 2 == 0 else -1.0)
+		# (A long gun lies across him, muzzle to his left: he turns that way,
+		# along the crate, unless the foe is well round on the other side.)
+		if absf(off) < 0.6 and clone and _made().get("across", false):
+			turned = 1.0
+		out.turned = turned
 		out.yaw = wall_yaw + turned * LOW_TURN
 	return out
 
@@ -223,12 +230,12 @@ func move(path: Array, delay := 0.0, dash := false, going_on := false) -> float:
 	# short by overwatch is one roll, not one for each stretch.
 	var ball: bool = moves and rig is DroidekaRig and (length > 2.6 or u.get("rolling", false) or going_on or _wheeling)
 	var kind := ("hurt" if hurt else ("officer" if (rig as TrooperRig).sidearm else ("dash" if dash else "clone"))) if clone else ((("droideka" if ball else "droideka_walk") if rig is DroidekaRig else ("b2" if b2 else "b1")) + ("_dash" if dash and (ball or not rig is DroidekaRig) else ""))
-	var top: float = SPEED[kind] if moves else SPEED.clone
+	var top: float = (SPEED[kind] if moves else SPEED.clone) * pace
 	var strolls: bool = u.get("strolls", false) and not clone and not rig is DroidekaRig      # (on its beat, with nothing on its mind)
 	if strolls:
 		top = STROLL
 	var job := {"do": "run", "curve": curve, "len": length, "top": top, "s": 0.0, "stance": st, "going_on": going_on,
-		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone else "run_forward")))),
+		"clip": _bare("hurt/run" if hurt else ("pistol/run" if clone and (rig as TrooperRig).sidearm else ("walk_forward" if strolls or b2 and not ball else ("sprint_forward" if dash and clone and pace > 0.95 else "run_forward")))),
 		"wall": clone and st.kind == HIGH and length > 1.6, "ball": ball, "curl": 0.0}
 	if ball:
 		# It curls up first, unless it is rolling already or nobody sees it yet,
@@ -279,6 +286,7 @@ func aim(at: Dictionary, out_at = null) -> float:
 	_wheeling = false
 	_curled = false
 	_plan = spot.pos
+	_reach_over(spot.pos, spot.yaw)
 	if not _job.is_empty() and _job.do == "shift" and (_job.to as Vector3).distance_to(spot.pos) < 0.05:
 		_job.yaw1 = spot.yaw
 	else:
@@ -297,7 +305,39 @@ func aim_time(at: Dictionary) -> float:
 		time = maxf(0.0, float(_job.time) - float(_job.t))
 	elif way >= 0.05 or absf(angle_difference(_yaw, float(spot.yaw))) >= 0.06:
 		time = 0.16 + way / _stride(2.9)
-	return time + (0.2 if _up() < 0.6 else 0.0)
+	return time + (raise_time() if _up() < 0.6 else 0.0)
+
+
+## How long he takes to get his gun up (a Z-6 isn't a pistol).
+func raise_time() -> float:
+	if clone and (rig as TrooperRig).hold != null:
+		return 1.0 / (rig as TrooperRig).body.aim_rate + 0.02
+	return 0.2
+
+
+## How high he can get the gun he fires with (metres over his boots).
+func gun_up() -> float:
+	return float(_made().get("reach", view.GUN_UP)) if clone else view.GUN_UP
+
+
+func _made() -> Dictionary:
+	return Guns.LIST.get((rig as TrooperRig).gun, {}) if (rig as TrooperRig).hold != null else {}
+
+
+## A Z-6 is fired from the hip, and there is the crate he is behind: he heaves
+## it up over the edge. From `pos`, firing the way `yaw`.
+func _reach_over(pos: Vector3, yaw: float) -> void:
+	if not clone or not _made().has("reach"):
+		return
+	var top := 0.0
+	var h := float(_made().reach)
+	while h > 0.6 and top == 0.0 and view.solid != null:
+		for turn in [-0.35, 0.0, 0.35]:
+			var way := Vector3(sin(yaw + turn), 0.0, cos(yaw + turn))
+			if not view.solid.between(pos + Vector3(0, h, 0), pos + Vector3(0, h, 0) + way * 1.25).is_empty():
+				top = h
+		h -= 0.04
+	(rig as TrooperRig).hold.clear = top + 0.14 if top > 0.0 else 0.0
 
 
 ## He's done with it: back to his cover.
@@ -320,6 +360,13 @@ func settle() -> float:
 	if not _job.is_empty() and _job.do == "run":
 		return 0.0
 	var st := plan_stance(u.cell)
+	if clone and _made().has("reach"):
+		if watch_dir != null and st.kind == LOW:
+			_reach_over(st.pos, PI * 0.5 - float(watch_dir))
+		else:                          # (once it's back over the edge)
+			view.after(0.6, func():
+				if not done and target.is_empty() and watch_dir == null and (rig as TrooperRig).hold != null:
+					(rig as TrooperRig).hold.clear = 0.0)
 	var way := Vector2(st.pos.x - node.position.x, st.pos.z - node.position.z).length()
 	var same: bool = st.kind == stance.kind and st.dir == stance.dir and st.side == stance.side
 	if same and way < 0.06 and absf(angle_difference(float(st.yaw), _yaw)) < 0.3:
@@ -440,7 +487,7 @@ func hit_spots(from: Dictionary) -> Array:
 func tall() -> float:
 	if not target.is_empty():
 		return 1.0
-	if stance.kind == LOW and _job.is_empty() and moves and not b2:
+	if stance.kind == LOW and _job.is_empty() and moves and not b2 and _clip != "idle_aiming":
 		return 0.64
 	return 1.0
 
@@ -494,6 +541,57 @@ func throw(to: Vector3, let_go: Callable) -> float:
 	return out
 
 
+## Up out of his cover with the launcher on his shoulder, to fire it at `to`.
+## Returns how long until he can. tube_down() when it has left.
+func tube(to: Vector3, at := {}) -> float:
+	var me := rig as TrooperRig
+	if done or not clone or not me.has_tube():
+		return 0.0
+	var spot := {"pos": node.position, "yaw": atan2(to.x - node.position.x, to.z - node.position.z)}
+	if not at.is_empty():
+		spot = fire_spot(at)
+	else:
+		# (He fires at the ground there: out from behind whatever he is behind.)
+		var here := view.cell_pos(u.cell)
+		var pos := here if stance.kind == OPEN else here.lerp(stance.pos, 0.25)
+		if stance.kind == HIGH and int(stance.side) != 0:
+			var o := _beside(stance.dir, int(stance.side))
+			if Vector2(to.x - here.x, to.z - here.z).normalized().dot(Vector2(stance.dir)) > 0.3:
+				pos = here + Vector3(o.x, 0, o.y) * STEP_OUT * 0.9
+		pos = view.fit(here, pos)
+		pos.y = view.ground_height(pos.x, pos.z)
+		spot = {"pos": pos, "yaw": atan2(to.x - pos.x, to.z - pos.z)}
+	held = true
+	target = {}
+	watch_dir = null
+	var out := me.shoulder_tube(true)
+	# He takes it off his back where he is safe, and steps out with it.
+	var way := Vector2(spot.pos.x - node.position.x, spot.pos.z - node.position.z).length()
+	var step := 0.2 + way / 2.4
+	_plan = spot.pos
+	view.after(maxf(0.0, out * 0.72), func():
+		if done:
+			return
+		stance = {"kind": OPEN, "dir": Vector2i.ZERO, "side": 0, "pos": spot.pos, "yaw": spot.yaw, "wall": false}
+		_shift(spot.pos, spot.yaw, step, true)
+		tube_at = to)
+	return maxf(out, out * 0.72 + step) + raise_time()
+
+
+var tube_at = null                  # what he aims the launcher at (world space), or null
+
+
+func tube_down() -> void:
+	tube_at = null
+	if done:
+		held = false
+		return
+	var t := (rig as TrooperRig).shoulder_tube(false)
+	view.after(t * 0.6, func():
+		held = false
+		settle())
+
+
 ## His hand, in world space.
 func hand(s: String) -> Vector3:
 	if clone:
@@ -525,7 +623,7 @@ func work(at: Vector3, seconds: float, low := false, from = null, on_man := fals
 	_dress(0.35)
 	var b: BodyLayer = rig.body
 	# On a wounded man he needs both hands: his rifle goes on its sling.
-	var both: bool = (low or on_man) and clone and not (rig as TrooperRig).sidearm
+	var both: bool = (low or on_man) and clone
 	var across := Vector3(cos(yaw), 0.0, -sin(yaw)) * 0.07       # (his left)
 	# He looks at what his hands are doing, whoever is out there.
 	b.look_down = 62.0 if low else 48.0
@@ -869,13 +967,20 @@ const RELOAD_EVERY := 3
 ## He has fired. Every third time he changes his power pack, once he is back
 ## behind his cover and nobody wants anything else of him.
 func fired() -> void:
-	if not free or done:
+	if done or not clone or not free and not (rig as TrooperRig).sidearm:
 		return
 	_shots += 1
 	if _shots < RELOAD_EVERY:
 		return
 	view.after(0.75, func():
 		if done or held or not target.is_empty() or not _job.is_empty() or watch_dir != null or (rig as TrooperRig).is_gesturing():
+			return
+		var me := rig as TrooperRig
+		if me.hold != null and not Guns.LIST[me.gun].get("rifle", false):
+			# (Pistols are tipped up and shaken out, a Z-6 is run up and looked over.)
+			_shots = 0
+			me.hold.show("reload", 1.0)
+			view.after(0.4, func(): Sfx.play_at("gun_reload", node, 0.0, 0.03, 1.25 if Guns.LIST[me.gun].get("small", false) else 0.8))
 			return
 		var c := "rescue/reload_low" if stance.kind == LOW else "rescue/reload"
 		if (rig as TrooperRig).gesture(c, 0.25, 1.15):
@@ -1004,6 +1109,7 @@ func fall() -> void:
 	done = true
 	held = false
 	target = {}
+	tube_at = null
 	_job = {}
 	if moves and rig.body != null:
 		rig.body.aim_at = null
@@ -1036,6 +1142,8 @@ func _begin(job: Dictionary) -> void:
 		(rig as TrooperRig).end_gesture()
 	target = {}
 	flat = false
+	if clone and (rig as TrooperRig).hold != null:
+		(rig as TrooperRig).hold.clear = 0.0
 	_job = job
 	_job.t = 0.0
 	_curled = false
@@ -1208,12 +1316,14 @@ func _dress(blend: float) -> void:
 		_play("run_forward", 1.0, 0.0)         # still a wheel: it goes on in a moment
 		return
 	var pistol: bool = clone and (rig as TrooperRig).sidearm
+	if clone:
+		(rig as TrooperRig).turned = float(stance.get("turned", 1.0))
 	var c := "pistol/idle" if pistol else "idle"
 	if busy_hands and clone:
 		c = "pistol/kneel" if pistol else "idle_crouching"
 	elif rig is RadioRig and (rig as RadioRig).calling:
 		c = "idle_crouching"
-	elif not target.is_empty():
+	elif not target.is_empty() or tube_at != null:
 		c = "pistol/idle" if pistol else "idle_aiming"
 	elif stance.kind == HIGH and clone:
 		c = ("fight/pwall" if pistol else ("fight/low" if hunkered else "fight/wall")) + ("_l" if int(stance.side) > 0 else "")
@@ -1224,6 +1334,8 @@ func _dress(blend: float) -> void:
 			c = "pistol/kneel"
 		else:
 			c = "idle_crouching_aiming" if watch_dir != null and rig.has_clip("idle_crouching_aiming") else "idle_crouching"
+			if watch_dir != null and clone and _made().get("across", false):
+				c = "idle_aiming"          # (a long gun would be in the crate from down there)
 	elif watch_dir != null and not b2:
 		c = "pistol/kneel" if pistol else "idle_crouching_aiming"
 	elif clone and (rig as TrooperRig).hurt and not pistol:
@@ -1248,10 +1360,14 @@ func _eyes() -> void:
 		b.aim_at = null
 		b.look_at = null
 		return
-	if not target.is_empty() and target.get("hp", 0) > 0 or not target.is_empty() and b.aim_at != null:
+	if not target.is_empty():       # (one the shot will kill has no health left by now: he aims at it all the same)
 		b.look_at = null
 		if _job.is_empty() or float(_job.get("t", 0.0)) > float(_job.get("time", 0.0)) * 0.45:
 			b.aim_at = view.hit_place(target)
+		return
+	if tube_at != null:
+		b.look_at = null
+		b.aim_at = tube_at
 		return
 	b.aim_at = null
 	if eyes_on != null:

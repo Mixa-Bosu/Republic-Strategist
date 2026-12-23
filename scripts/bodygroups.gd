@@ -76,7 +76,7 @@ const CLASS_KIT := {
 	"arc": "arc", "arf": "arf", "barc": "barc", "pilot": "pilot", "commando": "specops",
 	"ordnance": "engineer",
 	# (Classes.look: men from before riot control and recon went into others)
-	"riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
+	"heavy": "heavy", "riot": "heavy", "recon": "arf",   # Casper: recon wears the ARF
 }
 
 ## Regiments with their own kits (v0.36). "name" is what every screen calls it,
@@ -151,7 +151,7 @@ const LABELS := {
 	"clip": "Shoulder clip", "gear": "Comm box", "comms2": "Comms, one aerial",
 }
 const VALUE_LABELS := {
-	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "Rocket launcher",
+	"none": "None", "pack": "Pack", "jet": "Jetpack", "cody": "Jump pack", "arc": "ARC", "rocket": "RPS-6",
 	"pauldron": "Pauldron", "down": "Down", "up": "Up",
 }
 
@@ -159,7 +159,7 @@ const VALUE_LABELS := {
 const DEFAULT := {"armour": "trooper", "helmet": true, "binos": "none", "back": "none", "shoulder": "none",
 	"kama": false, "range": "none", "comms": false, "visor": false, "pads": false, "plate": false,
 	"antenna": false, "holster": false, "straps": false, "cross": false, "chest": false, "kilt": false, "pouch": false,
-	"clip": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": ""}
+	"clip": false, "gear": false, "comms2": false, "marks": "none", "hair": "hair", "face": "", "gun": ""}
 
 ## Rank markings (Casper's regiment textures, Dec 18): the same colours as the
 ## tracker's ranks. Texture prefix "unassigned_<value>_" (armor, helmet, pilot).
@@ -492,7 +492,7 @@ static func defaults_for(t: Dictionary, kit: String) -> Dictionary:
 			b.binos = "down"
 		"sniper":
 			b.range = "down"
-		"medic", "riot", "ordnance", "commando":
+		"medic", "riot", "heavy", "ordnance", "commando":
 			b.back = "pack"
 		"mp":
 			b.holster = true
@@ -708,6 +708,9 @@ static func raw(t: Dictionary) -> Dictionary:
 			b[k] = have[k]
 		elif k == "shoulder" and t.has("locker") and fits.has(k) and String(have[k]) != "none":
 			b[k] = fits[k][1]        # (his pauldron, in this armour's own shape)
+	b.gun = Guns.carried(t)
+	if b.back == "rocket" and not Guns.tube_ok(t):
+		b.back = "none"              # (only an ordnance man carries one)
 	return b
 
 

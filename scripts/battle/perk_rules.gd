@@ -25,6 +25,8 @@ const FRESH_ROUNDS := 3       # Pathfinder
 const STATION := 2            # Gunship on Station: every so many rounds, and what it does
 const STATION_DMG := 2
 const CHAIN := 2
+const RATTLED := -15          # Heads Down: aim, for whoever a Heavy has shot at
+const HOT := 3                # Barrels Hot: the most it gets to
 const VOICE := 8.0            # Command Voice: tiles (BattleCommand.STEADY aim)
 const SPUR := 10              # Lead by Example and Payback: aim for the squad, one turn
 
@@ -32,7 +34,7 @@ const SPUR := 10              # Lead by Example and Payback: aim for the squad, 
 const MORE := {"inf_bandolier": ["grenade", 1], "ord_satchel": ["detonators", 1], "medic_pouch": ["medkit", 1],
 	"sig_loud": ["rally", 1], "barc_wind": ["sprint", 1], "pil_second": ["strafe", 1]}
 ## Things you can put in a crate (a supply drop brings one more of each).
-const CARRIED := ["grenade", "detonators", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
+const CARRIED := ["grenade", "detonators", "rps6", "medkit", "stun", "bacta", "flare", "smoke", "popper", "rocket", "mine", "sticky",
 	"antiarmour", "probe"]
 const THROWN := ["grenade", "detonators", "popper", "smoke", "bacta"]
 
@@ -106,6 +108,10 @@ func arm(u: Dictionary, home: bool) -> void:
 	for id in u.perks:
 		if MORE.has(id) and u.left.has(MORE[id][0]):
 			u.left[MORE[id][0]] = int(u.left[MORE[id][0]]) + int(MORE[id][1])
+	if u.left.has("rps6") and (has(u, "ord_satchel") or has(u, "inf_bandolier")):
+		u.left.rps6 = int(u.left.rps6) + 1
+	if has(u, "hvy_back"):
+		u.move += 1
 
 
 ## Everyone is on the field: the perks that help the whole squad.
@@ -147,13 +153,16 @@ func turn_began(side: String) -> float:
 	fx.clear_field(clouds, mines)
 	for u in b.units:
 		u.erase("pinned")
+		u.erase("rattled")
+		if has(u, "hvy_hot"):          # (fired from where he stood last turn: one hotter)
+			u.hot = mini(HOT, int(u.get("hot", 0)) + 1) if u.get("fired", false) and int(u.get("steps", 0)) == 0 else 0
 		u.erase("halt")
 		u.erase("cut_off")
 		if u.side != side or u.hp <= 0:
 			continue
 		for k in ["steps", "legs", "extra"]:
 			u[k] = 0
-		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted", "spur"]:
+		for k in ["fired", "slipped", "drove", "loud", "rush", "sprinted", "spur", "wall"]:
 			u.erase(k)
 		u.quick = []
 		if u.get("third", false) and int(u.ap) > 0:
@@ -246,6 +255,8 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 			out.append(["Lead from the Front", 5])
 		if has(u, "snip_steady") and int(u.get("steps", 0)) == 0 and at == u.cell and not reaction:
 			out.append(["Steady Aim", 15])
+		if has(u, "hvy_brace") and _braced(u, at):
+			out.append(["Braced", 10])
 		if has(u, "inf_shoulder") and b.alive(Game.REPUBLIC).any(func(a): return not is_same(a, u) and _far(a.cell, at) <= 1.5):
 			out.append(["Shoulder to Shoulder", 10])
 		if has(u, "rec_flank") and cov == 0:
@@ -266,6 +277,8 @@ func aim(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vector2
 	b.chain.aim(u, target, at, out)
 	if u.get("pinned", false):
 		out.append(["Pinned down", PIN])
+	elif u.get("rattled", false):
+		out.append(["Heads down", RATTLED])
 	var n := int(Abilities.info(wpn).get("aim", 0)) if wpn != "" else 0
 	if n != 0:
 		out.append([String(Abilities.info(wpn).name), n])
@@ -295,12 +308,24 @@ func crits(u: Dictionary, target: Dictionary, dist: float, out: Array, at: Vecto
 		out.append(["Close Assault", 20])
 	if has(u, "cmdo_alone") and _alone(u, at):
 		out.append(["Squad of One", 10])
+	if has(u, "hvy_brace") and _braced(u, at):
+		out.append(["Braced", 15])
 	if u.get("rush", false):
 		out.append(["Run and Gun", int(Abilities.info("rungun").crit)])
 	for a in b.alive(Game.REPUBLIC):
 		if has(a, "arf_eyes") and _far(a.cell, target.cell) <= 14.0 and b.line_of_sight(a.cell, target.cell):
 			out.append(["Eyes of the Legion", 15])
 			break
+
+
+## He hasn't moved this turn, and fires from where he stands.
+func _braced(u: Dictionary, at: Vector2i) -> bool:
+	return int(u.get("steps", 0)) == 0 and at == u.cell
+
+
+## Barrels Hot: what it is worth to him now.
+func heat(u: Dictionary) -> int:
+	return int(u.get("hot", 0)) if has(u, "hvy_hot") and int(u.get("steps", 0)) == 0 else 0
 
 
 ## He can't be critted, whatever the odds say.
@@ -333,8 +358,8 @@ func in_smoke(c: Vector2i) -> bool:
 
 
 ## What an overwatch shot loses.
-func reaction_aim(w: Dictionary) -> int:
-	return 0 if has(w, "mp_nobody") or has(w, "arf_ambush") else int(b.REACTION_AIM)
+func reaction_aim(w: Dictionary, id := "") -> int:
+	return 0 if has(w, "mp_nobody") or has(w, "arf_ambush") or w.get("wall", false) or id == "wall" else int(b.REACTION_AIM)
 
 
 ## His first rifle shot of the fight (First Strike).
@@ -362,6 +387,9 @@ func damage(u: Dictionary, target: Dictionary, dmg: int, wpn: String, cov: int, 
 	if has(u, "mp_cq") and _far(u.cell, target.cell) <= 4.0:
 		dmg += 1
 	if has(u, "cmdo_cells"):
+		dmg += 1
+	dmg += heat(u)
+	if has(u, "hvy_chew") and cov > 0:
 		dmg += 1
 	if has(u, "rec_flank") and cov == 0:
 		dmg += 1
@@ -430,6 +458,10 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 			u.struck = true
 	if u.side != Game.REPUBLIC:
 		return
+	if has(u, "hvy_heads") and target.hp > 0 and not target.get("thing", false):
+		target.rattled = true
+	if has(u, "hvy_chew"):
+		_chew(u, target)
 	if hit and target.hp > 0:
 		if has(u, "arf_tell"):
 			target.marked = 1
@@ -451,6 +483,18 @@ func shot_fired(u: Dictionary, target: Dictionary, hit: bool, reaction: bool, wp
 				b._log_msg("One shot, one kill: %s, +1 action" % u.t.name)
 	if not reaction and wpn != "pistol" and had >= 2 and has(u, "inf_fire_move"):
 		u.legs = int(u.get("legs", 0)) + 1
+
+
+## Chew Through: the crate or barrel between them doesn't survive it.
+func _chew(u: Dictionary, target: Dictionary) -> void:
+	var way := Vector2(u.cell - target.cell).normalized()
+	for d in b.DIRS4:
+		var c: Vector2i = target.cell + d
+		if Vector2(d).dot(way) > 0.3 and b.in_bounds(c) and b.grid[c.x][c.y] == b.CRATE and not b._fixed.has(c) and not b.props.any(func(p): return p.cell == c):
+			b.grid[c.x][c.y] = b.FLOOR
+			b._log_msg("%s: cover destroyed" % u.t.name)
+			if b.animate and b.view:
+				b.view.after(b.view.shot_lands(u, target), func(): b.view.clear_cover(c))
 
 
 ## What a shot with his own weapon costs: 0 = everything he has left.
@@ -619,6 +663,8 @@ func state(u: Dictionary, id: String) -> Dictionary:
 		return {"ok": false, "why": "Cooldown: 1 turn" if w == 1 else "Cooldown: %d turns" % w}
 	if int(u.ap) < maxi(1, int(a.cost)):
 		return {"ok": false, "why": "Actions left: 0" if int(u.ap) <= 0 else "Needs: %d actions" % int(a.cost)}
+	if a.get("still", false) and int(u.get("steps", 0)) > 0:
+		return {"ok": false, "why": "Moved this turn"}
 	if a.get("open", false) and not b.deck.is_empty():
 		return {"ok": false, "why": "Outdoors only"}
 	if id == "strafe" or a.get("sky", false):
@@ -754,9 +800,9 @@ func cell_ok(u: Dictionary, id: String, c: Vector2i) -> bool:
 	var a := ability(u, id)
 	match String(a.get("target", "")):
 		"zone":
-			if b.mission != null and (id == "rocket" and b.mission.shielded(u.cell, c) or id == "firemission" and b.mission.under(c)):
+			if b.mission != null and (id in ["rocket", "rps6"] and b.mission.shielded(u.cell, c) or id == "firemission" and b.mission.under(c)):
 				return false
-			return _far(c, u.cell) <= float(a.range) and (id != "rocket" or c != u.cell and b.sight_line(u.cell, c).ok)
+			return _far(c, u.cell) <= float(a.range) and (not id in ["rocket", "rps6"] or c != u.cell and b.sight_line(u.cell, c).ok)
 		"line":
 			return not cells(u, id, c).is_empty()
 		"tile":
@@ -780,12 +826,51 @@ func cells(u: Dictionary, id: String, c: Vector2i) -> Array:
 	return raw.filter(func(x): return b.in_bounds(x))
 
 
-## A wide watch for Kill Zone, pointing at `dir`.
-func wide_cone(u: Dictionary, dir: float) -> Dictionary:
+## The cone of a button that has one, pointing at `dir`: a wide watch (Kill
+## Zone, Wall of Fire), or what a Sweep reaches.
+func cone_of(u: Dictionary, id: String, dir: float) -> Dictionary:
 	var o: Dictionary = b.cone_for(u, dir)
-	o.half = float(o.half) * 2.0
-	o.shots = int(Abilities.info("killzone").shots)
+	var a := Abilities.info(id)
+	if a.has("half"):
+		o.half = deg_to_rad(float(a.half))
+		o.range = float(u.range)
+	else:
+		o.half = float(o.half) * 2.0
+	o.shots = int(a.get("shots", 0))
 	return o
+
+
+## The droids a Sweep that way would shoot at, from one side to the other.
+func swept(u: Dictionary, dir: float) -> Array:
+	var o := cone_of(u, "sweep", dir)
+	var out: Array = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and absf(angle_difference(dir, Vector2(f.cell - u.cell).angle())) <= float(o.half) + 0.001 \
+		and b.shot_info(u, f, Vector2i(-99, -99), false, "sweep").ok)
+	out.sort_custom(func(x, y): return angle_difference(dir, Vector2(x.cell - u.cell).angle()) < angle_difference(dir, Vector2(y.cell - u.cell).angle()))
+	return out
+
+
+## Is there any use in it, that way? (A Sweep at nobody is a turn gone.)
+func cone_ok(u: Dictionary, id: String, dir: float) -> bool:
+	return id != "sweep" or not swept(u, dir).is_empty()
+
+
+func _sweep(u: Dictionary, dir: float) -> float:
+	var t := 0.0
+	var end := 0.0
+	var list := swept(u, dir)
+	b._log_msg("%s: sweep, %d droid%s" % [u.t.name, list.size(), "" if list.size() == 1 else "s"])
+	for i in list.size():
+		var plan := {}
+		if b.animate and b.view:       # (one long burst, from the one to the next)
+			b.view.burst(u, {"n": 8} if i == 0 else {"n": 8, "wait": 0.0, "lead": 0.24})
+			plan = b.view._shot_plan(u, list[i])
+			end = b.view.shot_lands(u, list[i], t)
+		b.shoot(u, list[i], false, t, "sweep")
+		if not plan.is_empty():
+			t += float(plan.lead) + float(plan.gap) * int(plan.n)
+	if b.animate and b.view:
+		b.view.burst(u, {})
+	return end + 0.75
 
 
 ## Pays for it: one use, its cooldown and its actions.
@@ -832,10 +917,13 @@ func use(u: Dictionary, id: String, what) -> float:
 			u.ow = {"dir": 0.0, "half": PI, "range": float(a.reach), "shots": int(a.shots)}
 			b._log_msg("%s: checkpoint, 2 overwatch shots" % who)
 			return fx.call_self(u, "Checkpoint", b.ow_default(u))
-		"killzone":
-			u.ow = wide_cone(u, float(what))
+		"killzone", "wall":
+			u.ow = cone_of(u, id, float(what))
+			u.wall = id == "wall"
 			b._log_msg("%s: wide overwatch, 3 shots" % who)
-			return fx.call_self(u, "Kill zone", float(what))
+			return fx.call_self(u, String(a.name), float(what))
+		"sweep":
+			return _sweep(u, float(what))
 		"baton":
 			var h := _hit(u, what, int(a.dmg), true, "melee")
 			b.heard(u, what.cell)
@@ -906,7 +994,7 @@ func use(u: Dictionary, id: String, what) -> float:
 			b.heard(u, what)
 			b._log_msg("[color=#8fd0ff]%s: droid popper, %d droid%s stunned[/color]" % [who, zapped.size(), "" if zapped.size() == 1 else "s"])
 			return fx.popper(u, what, zapped)
-		"rocket":
+		"rocket", "rps6":
 			var hits := explode(u, what, int(a.dmg), int(a.edge))
 			b._log_msg("%s: rocket. %s" % [who, tally(hits)])
 			return fx.rocket(u, what, hits)
@@ -969,9 +1057,17 @@ func use(u: Dictionary, id: String, what) -> float:
 			return fx.stick(u, charges[-1])
 		"fan":
 			var t := 0.0
-			for f in targets(u, id):
-				if f.hp > 0:
-					t += b.shoot(u, f, false, t, "fan") * 0.7
+			var list := targets(u, id)
+			# With a pistol in each hand, the first two at the same time.
+			var both: bool = b.animate and b.view != null and list.size() > 1 and b.view.at_once(u, list[0], list[1])
+			for i in list.size():
+				if list[i].hp > 0:
+					var took: float = b.shoot(u, list[i], false, t + (0.06 if both and i == 1 else 0.0), "fan")
+					if both and i == 0:
+						continue
+					t += took * 0.7
+			if both:
+				b.view._units[u.t.uid].erase("pair")
 			return t + 0.3
 		"phalanx":
 			for m in b.alive(Game.REPUBLIC):
@@ -1125,7 +1221,7 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 	var shot: bool = best.chance >= 45
 	var full: bool = int(u.ap) >= 2
 	match id:
-		"grenade", "detonators", "rocket", "firemission":
+		"grenade", "detonators", "rocket", "rps6", "firemission":
 			return _ai_zone(u, id, int(a.dmg), int(a.edge), 3.5 if int(a.cost) >= 2 else 2.5)
 		"popper":
 			return _ai_zone(u, id, 0, 0, 2.0)
@@ -1213,7 +1309,11 @@ func _ai_pick(u: Dictionary, id: String, foes: Array, best: Dictionary):
 		"shield", "phalanx":
 			if not shot and _seen_by(u, foes) >= 2:
 				return true
-		"checkpoint", "killzone":
+		"sweep":
+			var way := Vector2(best.target.cell - u.cell).angle() if best.chance > 0 else 0.0
+			if best.chance > 0 and swept(u, way).size() >= 2:
+				return way
+		"checkpoint", "killzone", "wall":
 			var far := float(a.reach) + 2.0 if id == "checkpoint" else 9.0
 			if not shot and foes.any(func(f): return _far(f.cell, u.cell) <= far):
 				return true if id == "checkpoint" else b.ow_default(u)

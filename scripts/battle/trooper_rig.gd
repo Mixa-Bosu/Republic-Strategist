@@ -64,7 +64,7 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
 	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
-	"shuttle": "res://assets/anims/shuttle.res", "title": "res://assets/anims/title.res"}
+	"shuttle": "res://assets/anims/shuttle.res", "guns": "res://assets/anims/guns.res", "title": "res://assets/anims/title.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -80,13 +80,17 @@ static var _libs := {}
 ## ("board" is getting aboard a gunship, for the cutscenes: the same tool.
 ## Its clips carry where the man goes beside them: CineSteps. "shuttle" is
 ## the moves hardly anybody recorded, worked out by hand for the cutscenes:
-## tools/bake_moves.gd, and CineMoves for what goes with them. "title" is the
+## tools/bake_moves.gd, and CineMoves for what goes with them. "guns" is every
+## other gun than the carbine off the wall: tools/bake_guns.gd. "title" is the
 ## same for the people on the title's hologram, and only they have it: `libs`.)
-const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle"]
+const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle", "guns"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
 	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder",
 	"board/knee_signal", "board/rise_go", "board/rise_low", "board/rise_comms"]
+## ... and through these a man with a Z-6 doesn't let go of it either.
+const KEEPS_HOLD := ["act/run", "act/walk", "gest/nod", "gest/hard_nod", "gest/weight_shift", "gest/idle_neutral", "rescue/knocked_back", "rescue/kick_door",
+	"rescue/dodge_left", "rescue/dodge_right", "rescue/dodge_back"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -176,6 +180,15 @@ var _sling: Array[MeshInstance3D] = []             # the strap it hangs by, in t
 ## Ground battles (v0.53): badly hurt, he limps; an officer carries a pistol.
 var hurt := false
 var sidearm := false
+var gun := ""                 ## what he carries: "" his DC-15S, or a key of Guns.LIST (set before he's in the tree)
+## How a scene has him carry it where his clip can't say (v0.150; "" = as he
+## moves). "port": upright before his chest in both hands. "run", "walk",
+## "rest", "low": that hold whatever his clip does with his arms. "one": in his
+## right hand alone. "stand": a DC-15A on its butt or a Z-6 on
+## its muzzle on the deck, a hand on it; "trail": that one low at his side, on
+## the way there. "away": pistols in their holsters. Not for a DC-15S.
+var carry := ""
+var hold: GunHold             ## and how he holds that (null: a rifle, held by the rifle's own clips)
 var _gesture_left := 0.0
 var _gesture := ""
 ## How long he takes from the end of a gesture back into the way he stands
@@ -225,6 +238,8 @@ var _look_dir := 1.0
 var _phase := 0.0     # walk cycle
 var _ready_done := false
 var _gun: Node3D
+var turned := 1.0              ## behind something low: 1 = he sits turned to his left from it, -1 to his right (Fighter)
+var _shots := 0               # (which of two pistols is next)
 var _muzzle_z := 0.0  # how far ahead of the gun's own middle its muzzle is (-Z), measured once
 
 
@@ -248,6 +263,7 @@ static func create(height: float, team: Color, look: String = "", with_gun: bool
 	rig.armed = with_gun
 	rig._height = height
 	rig.outfit = look
+	rig.gun = Guns.in_look(look)
 	if look in ["", "scientist"] or look.begins_with("clone_unassigned"):
 		rig._model = Models.make_trooper(height, look.trim_prefix("clone_"))
 	if rig._model == null:
@@ -308,8 +324,12 @@ func _ready() -> void:
 	if armed:
 		_add_blaster()
 	_make_fists()
+	if hold != null:
+		hold.setup()
 	if anim_set != "":
 		_setup_player()
+	if hold != null:
+		_add_layer()
 	KamaCloth.dress(self)
 	lies_down(0.0)
 	_ready_done = true
@@ -320,6 +340,22 @@ static func anim_lib(set_name: String) -> AnimationLibrary:
 		var path: String = ANIM_LIBS.get(set_name, "")
 		_libs[set_name] = load(path) if path != "" and ResourceLoader.exists(path) else null
 	return _libs[set_name]
+
+
+## With a launcher up his back he has no hands behind it (Casper, Dec 23: "The
+## clone with the RPS-6 launcher, when he does at ease, his hands clip through
+## the launcher"): under the same names his player has the same stands with
+## one hand over the other before his belt.
+const LOADED := {"at_ease": "at_ease_front", "parade": "parade_front"}
+
+static func _lib_loaded() -> AnimationLibrary:
+	if not _libs.has("walk+"):
+		var from := anim_lib("walk")
+		var lib := AnimationLibrary.new()
+		for clip in from.get_animation_list():
+			lib.add_animation(clip, from.get_animation(LOADED.get(String(clip), clip)))
+		_libs["walk+"] = lib
+	return _libs["walk+"]
 
 
 ## An AnimationPlayer on the skeleton itself: the baked tracks are ".:Bone".
@@ -334,6 +370,8 @@ func _setup_player() -> void:
 	_player.add_animation_library("", lib)
 	for extra in EXTRA_LIBS + libs:
 		var more := anim_lib(extra)
+		if extra == "walk" and more != null and outfit.contains("back=rocket"):
+			more = _lib_loaded()
 		if extra != anim_set and more != null:
 			_player.add_animation_library(extra, more)
 	if anim_set == "loco":
@@ -342,6 +380,8 @@ func _setup_player() -> void:
 		body = BodyLayer.new()
 		_sk.add_child(body)
 		body.setup(self)
+		if hold != null:
+			body.aim_rate = 1.0 / float(Guns.LIST[gun].get("raise", 0.17))
 	elif not anim_cycle.is_empty():
 		_cycle_i = randi() % anim_cycle.size()
 		_next_cycle(0.0)
@@ -597,7 +637,7 @@ func gesture(clip: String, blend := 0.3, speed := 1.0, from := 0.0, to := 0.0) -
 	if _player == null or _dying or not _player.has_animation(clip):
 		return false
 	_player.speed_scale = speed
-	_player.play(clip, blend)
+	_go(clip, blend)
 	if from > 0.0:
 		_player.seek(from)
 	_gesture = clip
@@ -637,7 +677,7 @@ func drive_to(clip: String, at: float, speed := 1.0, blend := 0.2, slack := 0.07
 		_gesture = ""
 		_loco_state = state
 		_player.speed_scale = speed
-		_player.play(clip, blend)
+		_go(clip, blend)
 		_player.seek(at, true)
 		_stay_in(a)
 		return
@@ -692,7 +732,7 @@ func end_gesture() -> void:
 ## back. It is passed across, not dropped and found again.
 func swap_hands(other: bool) -> void:
 	var to := "l" if other else "r"
-	if sidearm or not armed or _gun_side == to:
+	if not armed or _gun_side == to:
 		return
 	_gun_side = to
 	if _gun != null:
@@ -706,6 +746,28 @@ func has_clip(clip: String) -> bool:
 
 func is_gesturing() -> bool:
 	return _gesture_left > 0.0
+
+
+## From one clip into another. An AnimationPlayer fades them at one flat speed,
+## so that every change starts and ends with a jerk: a man in a battle goes
+## over on his own momentum instead (BodyLayer.ease_over, v0.150).
+func _go(clip: String, blend: float, pace := 1.0) -> void:
+	if body != null and blend > 0.0:
+		body.ease_over(blend)
+		blend = 0.0
+	_player.play(clip, blend, pace)
+
+
+## Out of his hands for good (he's down).
+func _drop_guns() -> void:
+	if _gun:
+		_gun.visible = false
+	for h: GunHold in [hold, tube]:
+		if h != null:
+			for g in h.guns:
+				g.node.visible = false
+	if _tube_back != null:
+		_tube_back.visible = true
 
 
 ## What a battle clone plays for his state (v0.53: limping when badly hurt,
@@ -732,8 +794,6 @@ func _run_player(delta: float) -> void:
 	if _gesture_left > 0.0:
 		_gesture_left -= delta
 		if _gesture_left > 0.0:
-			if anim_set == "loco":
-				_model.position.z = -_recoil * 0.05
 			return
 		# The gesture is over: back to what he was doing.
 		_gesture = ""
@@ -751,8 +811,7 @@ func _run_player(delta: float) -> void:
 		_player.speed_scale = _drive_speed if _drive != "" else 1.0
 		if (_drive == "" and state != _loco_state) or String(_player.current_animation) != want:
 			_loco_state = state
-			_player.play(want, 0.0 if delta == 0.0 else settle if done else (_drive_blend if _drive != "" else 0.22))
-		_model.position.z = -_recoil * 0.05     # the shot kicks him back a touch
+			_go(want, 0.0 if delta == 0.0 else settle if done else (_drive_blend if _drive != "" else 0.22))
 		return
 	if not anim_cycle.is_empty():
 		_cycle_left -= delta
@@ -776,16 +835,14 @@ func play_death(way := "", from := 0.0, pace := 1.0) -> bool:
 		body.aim_at = null
 		body.look_at = null
 	if way != "" and _player.has_animation(way):
-		_player.play(way, 0.1, pace)
+		_go(way, 0.12, pace)
 		if from > 0.0:
 			_player.seek(from)
-		if _gun:
-			_gun.visible = false
+		_drop_guns()
 		return true
 	var clip: String = "death_crouching" if state in [CROUCH, CROUCH_AIM] and _player.has_animation("death_crouching") else DEATHS[randi() % DEATHS.size()]
-	_player.play(clip, 0.1)
-	if _gun:
-		_gun.visible = false
+	_go(clip, 0.12)
+	_drop_guns()
 	return true
 
 
@@ -795,7 +852,7 @@ func lie(clip: String, blend := 0.35) -> bool:
 	if _player == null or not _player.has_animation(clip):
 		return false
 	_player.speed_scale = 1.0
-	_player.play(clip, blend, 0.0001)
+	_go(clip, blend, 0.0001)
 	return true
 
 
@@ -1021,6 +1078,9 @@ func recoil() -> void:
 	_recoil = 1.0
 	if body != null:
 		body.kick(0.6 if sidearm else 1.0)
+	if in_hands() != null:
+		in_hands().shot(_shots, 10.0 if gun == "z6" else 16.0)
+		_shots += 1
 
 
 func _blend(key: String, target: float, speed: float, delta: float) -> float:
@@ -1529,6 +1589,7 @@ const PISTOL_GRIP := Vector3(0, -0.045, 0.042)
 
 var _grip_at := Vector3.ZERO      # the gun's grip in the gun's own space
 var _grip_rise := 0.0             # barrel height above the grip
+var _fore_at := [0.24, 0.4]       # how far ahead of the grip his other hand may be on it (metres)
 var _fingers := {}                # "r_mid1"... -> bone, for the fists
 var _fist_open := {}              # "l"/"r" -> {bone: rotation} as the model holds its fingers
 var _fist_shut := {}              # "l"/"r" -> {bone: rotation} closed round a grip
@@ -1571,18 +1632,12 @@ static func blaster_model(height: float) -> Node3D:
 ## model is missing.
 func _add_blaster() -> void:
 	_find_fingers()
-	if sidearm:
-		# An officer's DC-17 (v0.53), from Casper's weapons pack: in the
-		# file its barrel runs along +Z, turned here to run along -Z.
-		var pistol := RoomDressing.weapon("dc17")
-		if pistol != null:
-			pistol.get_child(0).rotation.y = PI
-			pistol.scale = Vector3.ONE * (_height / 1.8)
-			_gun = pistol
-			_grip_at = PISTOL_GRIP * (_height / CLONE_NATIVE)
-			add_child(_gun)
-			return
-		sidearm = false
+	if sidearm and gun == "":
+		gun = "dc17"
+	if Guns.LIST.has(gun) and _take_up(gun):
+		return
+	gun = ""
+	sidearm = false
 	var real := blaster_model(_height)
 	if real != null:
 		var k := _height / CLONE_NATIVE
@@ -1610,6 +1665,31 @@ func _add_blaster() -> void:
 		m.position = p[1]
 		m.material_override = Models.mat(Color(p[2]), 0.6, 0.4)
 		_gun.add_child(m)
+
+
+## Any other gun than the DC-15S (Guns): its model, and the layer that puts
+## it in his hands. False if its file isn't there.
+func _take_up(key: String) -> bool:
+	var made: Dictionary = Guns.LIST[key]
+	var sides: Array = ["r", "l"] if made.get("two", false) else ["r"]
+	hold = GunHold.new(self, key)
+	for s in sides:
+		var model := Guns.model(key)
+		if model == null:
+			hold = null
+			return false
+		model.scale = Vector3.ONE * (_height / 1.8)
+		add_child(model)
+		var g := GunHold.Held.new()
+		g.node = model
+		g.side = s
+		g.grip = made.grip
+		hold.guns.append(g)
+	_gun = hold.guns[0].node
+	_grip_at = (made.grip as Vector3) * (_height / 1.8)
+	_grip_rise = float(made.get("above", 0.0)) * (_height / 1.8)
+	_fore_at = made.get("fore", _fore_at)
+	return true
 
 
 ## The finger bones the fists are measured from (Source or Mixamo names).
@@ -1946,7 +2026,7 @@ func _trigger_finger() -> void:
 		var i: int = index[j]
 		if open.has(i):
 			_sk.set_bone_pose_rotation(i, open[i])
-		var at: Vector3 = TRIGGER_AT[j]
+		var at: Vector3 = TRIGGER_AT[j] + _grip_at / k - BLASTER_GRIP
 		var to := to_sk * (Vector3(at.x * side, at.y, at.z) * k)
 		var g := _bone_global(i)
 		var tip := _bone_global(index[j + 1]).origin if j < 2 else g * _tip_local(_gun_side)
@@ -1973,7 +2053,7 @@ func _place_gun() -> void:
 
 
 func _hold_gun() -> void:
-	if _gun == null:
+	if _gun == null or _held_by_layer():
 		return
 	var g := _gun_side
 	var o := "l" if _gun_side == "r" else "r"
@@ -2005,6 +2085,8 @@ func _hold_gun() -> void:
 		# deck. (A cutscene's "act" says where the barrel points itself.)
 		var way: Vector3 = Vector3(0.0, -0.8, 0.6) + Vector3(arm_sway.x, 0.0, arm_sway.y) * 1.2 * loose if pose == "strap" else (act.gun as Vector3)
 		var low := (_model.transform.basis * way).normalized()
+		if gun != "":
+			low = off_deck(low, grip)
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		if pose == "act" and act.has("gun_roll"):
 			held = Basis(low, deg_to_rad(float(act.gun_roll))) * held
@@ -2054,24 +2136,50 @@ func _hold_gun() -> void:
 		var held := Basis.looking_at(low, _roll_up(low, Vector3.ZERO, 0.0))
 		basis = Basis(basis.get_rotation_quaternion().slerp(held.get_rotation_quaternion(), clampf(one_hand_w, 0.0, 1.0)))
 	_gun.transform = Transform3D(basis, grip - basis * _grip_at)
-	if _sling.size() > 0:
-		for bit in _sling:
-			bit.visible = slung > 0.6 and _gun.visible
+	for bit in _sling:
+		bit.visible = slung > 0.6 and _gun.visible
 	if slung > 0.001 and _bone.has("chest") and _bone.has("r_upper"):
-		var i: int = _bone.chest
-		var chest := (to_rig.basis * _sk.get_bone_global_pose(i).basis).orthonormalized() * (to_rig.basis * _sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
-		# (Only which way he is turned: on its strap it hangs straight down,
-		# it is not glued to his back.)
-		var fore := chest * Vector3.BACK
-		var turned := Basis(Vector3.UP, atan2(fore.x, fore.z))
-		var k := _height / 1.8
-		var sh := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin
-		var hung := Basis.looking_at(turned * SLUNG_WAY.normalized(), turned * Vector3.LEFT)
-		var there := Transform3D(hung, sh + turned * SLUNG_AT * k - hung * _grip_at)
+		var there := slung_at(to_rig)
 		_gun.transform = _gun.transform.interpolate_with(there, TrooperRig.ease(slung))
 		if slung > 0.6 and _gun.visible:
-			var top := sh + chest * Vector3(0.065, 0.095, -0.02) * k
-			_strap([_gun.transform * (_grip_at + Vector3(0, 0.05, 0.16) * k), top, sh + chest * Vector3(0.06, -0.03, 0.115) * k, _gun.transform * (_grip_at + Vector3(0, 0.03, -0.3) * k)])
+			_sling_up(to_rig)
+
+
+## Where his rifle hangs when it's on its sling. (Only which way his chest is
+## turned counts: on its strap it hangs straight down, it isn't glued to his back.)
+func slung_at(to_rig: Transform3D) -> Transform3D:
+	var fore := _chest_turn(to_rig) * Vector3.BACK
+	var turned := Basis(Vector3.UP, atan2(fore.x, fore.z))
+	var grip := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin + turned * SLUNG_AT * (_height / 1.8)
+	# (Down on a knee a long one trails behind him, clear of the ground.)
+	var long := absf(float((Guns.LIST[gun].muzzle as Vector3).z if gun != "" else -0.45)) * _height / 1.8 + absf(_grip_at.z)
+	var way := SLUNG_WAY.normalized()
+	var room := clampf((grip.y - 0.06) / long, 0.2, 1.0)
+	if room < -way.y:
+		way = Vector3(way.x, -room, -sqrt(1.0 - room * room)).normalized()
+	var hung := Basis.looking_at(turned * way, turned * Vector3.LEFT)
+	return Transform3D(hung, grip - hung * _grip_at)
+
+
+func _chest_turn(to_rig: Transform3D) -> Basis:
+	var i: int = _bone.chest
+	return (to_rig.basis * _sk.get_bone_global_pose(i).basis).orthonormalized() * (to_rig.basis * _sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
+
+
+func sling_seen(to_rig: Transform3D) -> void:
+	for bit in _sling:
+		bit.visible = slung > 0.6 and _gun.visible
+	if slung > 0.6 and _gun.visible:
+		_sling_up(to_rig)
+
+
+## ... and the strap it hangs by.
+func _sling_up(to_rig: Transform3D) -> void:
+	var k := _height / 1.8
+	var chest := _chest_turn(to_rig)
+	var sh := to_rig * _sk.get_bone_global_pose(_bone.r_upper).origin
+	var top := sh + chest * Vector3(0.065, 0.095, -0.02) * k
+	_strap([_gun.transform * (_grip_at + Vector3(0, 0.05, 0.16) * k), top, sh + chest * Vector3(0.06, -0.03, 0.115) * k, _gun.transform * (_grip_at + Vector3(0, 0.03, -0.3) * k)])
 
 
 ## The strap over his shoulder, through these points (his own space).
@@ -2173,9 +2281,207 @@ func chest() -> Transform3D:
 	return Transform3D(turned, to_rig * now.origin)
 
 
+## Is it GunHold that has his gun and his arms (he plays clips), or the old
+## ways here (a rifle; a rider posed bone by bone)?
+## (And a rider with something no rider's pose knows how to hold.)
+func _held_by_layer() -> bool:
+	if hold == null or gun_rest != null:
+		return false
+	if _player != null and pose == "":
+		return true
+	if not pose in ["strap", "act"]:
+		return false
+	# (a scene that has put it somewhere itself, or out of sight)
+	return hold.guns.size() > 1 or gun == "dc17" or pose == "strap" or not (act.get("gun_hide", false) or gun == "dc15a" and act.has("g_fist"))
+
+
+var _layer: GunHold.Layer
+
+func _add_layer() -> void:
+	if body == null and _layer == null:
+		_layer = GunHold.Layer.new()
+		_layer.rig = self
+		_sk.add_child(_layer)
+
+
+## GunHold.Layer calls this once his clip, or his pose, has run.
+func weapon_layer(sk: Skeleton3D, dt: float) -> void:
+	if _gun == null or _dying:
+		return
+	if in_hands() != null:
+		in_hands().back(sk, dt)
+	_weapons(dt, 0.0, Vector3.BACK)
+
+
+## The way a long gun hangs from a fist at `fist` (his own space) without its
+## muzzle in the deck.
+func off_deck(way: Vector3, fist: Vector3) -> Vector3:
+	var long := absf((Guns.LIST[gun].muzzle as Vector3).z - (Guns.LIST[gun].grip as Vector3).z) * size() if gun != "" else 0.47 * size()
+	var room := clampf((fist.y - 0.05) / long, 0.1, 1.0)
+	if way.y >= -room:
+		return way
+	var flat := Vector3(way.x, 0.0, way.z)
+	flat = flat.normalized() if flat.length() > 0.01 else Vector3.BACK
+	return flat * sqrt(1.0 - room * room) + Vector3.DOWN * room
+
+
+## The barrels of his Z-6 start to turn, and keep it up for so long.
+func wind_up(seconds: float) -> void:
+	if hold != null:
+		for g in hold.guns:
+			g.hot = seconds
+
+
+## What is in his hands and held by a GunHold just now: the launcher off his
+## back before his own gun. Null: a rifle, held by the rifle's clips.
+func in_hands() -> GunHold:
+	if _tube_out():
+		return tube
+	return hold if _held_by_layer() else null
+
+
+## For GunHold: which of its holds he is in, by what he is doing.
+func gun_stance(what: String, w: float) -> String:
+	if carry != "" and w < 0.02 and (Guns.HOLDS[what] as Dictionary).has(carry):
+		return carry
+	if _player == null:
+		return "stand" if (Guns.HOLDS[what] as Dictionary).has("stand") else "rest"
+	var s := Guns.stance_of(String(_player.current_animation) if _player.current_animation != "" else _drive)
+	if w > 0.02:
+		return "aim_low" if s == "low" and (Guns.HOLDS[what] as Dictionary).has("aim_low") else "aim"
+	return "low_r" if s == "low" and turned < 0.0 and (Guns.HOLDS[what] as Dictionary).has("low_r") else s
+
+
+## ... which hand he has it in (the other one while he throws something)...
+func gun_side() -> String:
+	return _gun_side
+
+
+## ... whether somebody has put that hand to work...
+func hand_busy(s: String) -> bool:
+	return body != null and body.hands.has(s) and float(body.hands[s][1]) > 0.01
+
+
+## ... and which of his arms are free for it (a gesture wants them itself).
+func gun_hands(what: String) -> Dictionary:
+	if _dying or carry == "away":
+		return {"l": 0.0, "r": 0.0}
+	if carry == "one":
+		return {"l": 0.0, "r": 1.0 if (Guns.HOLDS[what] as Dictionary).has("one") else 0.0}
+	if carry != "":
+		return {"l": 0.0 if carry in ["stand", "trail"] or one_hand_w > 0.3 or hand_busy("l") else 1.0, "r": 1.0}
+	if _player == null:
+		return {"l": 0.0, "r": 0.0 if gun in ["twin", "dc17"] else 1.0}
+	var c := String(_player.current_animation)
+	var busy: bool = c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c)
+	if busy and slung <= 0.4 and Guns.LIST[what].get("strapped", false):
+		# (A Z-6 can't hang from one fist: he keeps hold of it through whatever
+		# his arms aren't needed for, and through a wave with his right hand.)
+		if c.get_slice("/", 0) in ["hurt", "melee", "walk"] or c in KEEPS_HOLD:
+			return {"l": 0.0 if hand_busy("l") else 1.0, "r": 1.0}
+		if c.get_slice("/", 0) in ["gest", "act", "life"]:
+			return {"l": 0.0, "r": 0.0 if hand_busy("r") else 1.0}
+	if busy or c == "fight/throw" or slung > 0.4 or _dying:
+		return {"l": 0.0, "r": 0.0}
+	# (Changing his power pack, his left hand does what the clip says.)
+	return {"l": 0.0 if one_hand_w > 0.3 or hand_busy("l") or c.begins_with("rescue/reload") else 1.0, "r": 0.0 if hand_busy("r") else 1.0}
+
+
+# ---------------------------------------------------------------- the launcher on his back (v0.150)
+
+const TUBE_OUT := 1.35            # seconds from his back onto his shoulder
+const TUBE_IN := 1.2             # ... and back again
+var tube: GunHold                 ## the RPS-6 off his back, once he has had it in his hands
+var tube_up := false
+var tube_away := false            ## it isn't on him at all yet (it hangs on a wall)
+var tube_quick := 1.0             ## how much faster than that he does it
+var _tube_back: Node3D            # the one that hangs there
+
+## Has he an RPS-6 on his back?
+func has_tube() -> bool:
+	return outfit.contains("back=rocket") and _player != null and _bone.has("chest")
+
+
+## Off his back and onto his shoulder, his own gun on its sling meanwhile; or
+## back again. Returns how long that takes.
+func shoulder_tube(on: bool) -> float:
+	if not has_tube() or _dying:
+		return 0.0
+	if tube == null:
+		_make_tube()
+		if tube == null:
+			return 0.0
+	tube_up = on
+	if body != null:
+		body.aim_rate = 1.0 / float(Guns.LIST[tube.what if on else gun].get("raise", 0.17)) if on or gun != "" else 6.0
+	return TUBE_OUT * (1.0 - tube.draw) if on else TUBE_IN * tube.draw
+
+
+## A scene where he hasn't got it yet: it is on a wall, and he'll take it from
+## there (CineMoves.take).
+func tube_on_wall() -> void:
+	if not has_tube():
+		return
+	if tube == null:
+		_make_tube()
+	if tube != null:
+		tube.draw = 1.0
+		tube_up = true
+		tube_away = true
+
+
+func _tube_out() -> bool:
+	return tube != null and (tube_up or tube.draw > 0.0)
+
+
+## Whose paint is on it.
+func tube_paint() -> String:
+	var back := _model.find_child("rps6_launcher", true, false)
+	if back is MeshInstance3D:
+		var mat := (back as MeshInstance3D).get_active_material(0)
+		if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null:
+			return (mat as BaseMaterial3D).albedo_texture.resource_path.get_file().get_basename()
+	return ""
+
+
+func _make_tube() -> void:
+	_tube_back = _model.find_child("rps6_launcher", true, false)
+	var model := Guns.model("rps6", tube_paint())
+	if model == null:
+		return
+	model.scale = Vector3.ONE * (_height / 1.8)
+	model.visible = false
+	add_child(model)
+	tube = GunHold.new(self, "rps6")
+	var g := GunHold.Held.new()
+	g.node = model
+	g.grip = Guns.LIST.rps6.grip
+	tube.guns.append(g)
+	tube.draw = 0.0
+	tube.from_back = _tube_hangs
+	tube.setup()
+	_add_layer()
+
+
+## Where the launcher in his hands would be if it hung on his back (his own
+## space, turned as Guns has it: barrel along -Z).
+func _tube_hangs() -> Transform3D:
+	var i: int = _bone.chest
+	var to_rig := global_transform.affine_inverse() * _sk.global_transform
+	var x := to_rig * _sk.get_bone_global_pose(i) * _sk.get_bone_global_rest(i).affine_inverse() * TUBE_AT
+	return Transform3D((x.basis * Basis(Vector3.UP, PI)).orthonormalized(), x.origin)
+
+
+## (tools/bake_rps6.gd: from the launcher's own space to the skeleton's.)
+const TUBE_AT := Transform3D(Vector3(0, 0.009902681, -0.0013917299), Vector3(0.01, 0, 0),
+	Vector3(0, -0.0013917299, -0.009902681), Vector3(-0.001188045, 0.0012530145, 0.009357314))
+
+
 ## For his BodyLayer: where his weapon's grip is and which way this clip
 ## points it, in his own space.
 func barrel(to_rig: Transform3D) -> Array:
+	if in_hands() != null:
+		return in_hands().sights()
 	var g := _gun_side
 	var o := "l" if g == "r" else "r"
 	if not _bone.has(g + "_hand") or not _bone.has(o + "_hand"):
@@ -2192,6 +2498,34 @@ func barrel(to_rig: Transform3D) -> Array:
 func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	if _gun == null or _dying:
 		return
+	_weapons(layer.dt, w, aim)
+
+
+func _weapons(dt: float, w: float, aim: Vector3) -> void:
+	if _tube_out():
+		# His own gun goes on its sling first, and comes off it last.
+		tube.draw = move_toward(tube.draw, 1.0 if tube_up else 0.0, dt * tube_quick / (TUBE_OUT if tube_up else TUBE_IN))
+		slung = clampf(tube.draw / 0.3, 0.0, 1.0)
+		if _tube_back != null:
+			_tube_back.visible = tube.draw <= 0.22
+		if hold != null and _held_by_layer():
+			hold.step(_sk, dt, 0.0, aim)
+		elif body != null:
+			_hold_rifle(0.0, aim)
+		else:
+			_place_gun()
+		tube.step(_sk, dt, w, aim)
+		return
+	if _held_by_layer():
+		hold.step(_sk, dt, w, aim)
+		return
+	if body == null:
+		_place_gun()
+		return
+	_hold_rifle(w, aim)
+
+
+func _hold_rifle(w: float, aim: Vector3) -> void:
 	_place_gun()
 	if gun_rest != null or not _gun.visible or slung > 0.4:
 		return
@@ -2200,7 +2534,7 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 		_gun.transform = _gun.transform.interpolate_with(_passed, TrooperRig.ease(_passing))
 	if _gun_side != "r":
 		return
-	var k := layer.kicked()
+	var k := body.kicked()
 	if w > 0.001 or k > 0.004:
 		var t := _gun.transform
 		var grip := t * _grip_at
@@ -2218,9 +2552,9 @@ func hold_weapon(layer: BodyLayer, w: float, aim: Vector3) -> void:
 	var g := _gun.transform
 	var grip2 := g * _grip_at
 	var ahead := -g.basis.z.normalized()
-	var along := clampf((fist - grip2).dot(ahead), 0.24, 0.4)
+	var along := clampf((fist - grip2).dot(ahead), float(_fore_at[0]), float(_fore_at[1]))
 	var want := grip2 + ahead * along + g.basis.y.normalized() * (_grip_rise - 0.03)
-	var shift := (want - fist) * (1.0 - _hang_w) * (1.0 - one_hand_w)
+	var shift := (want - fist) * (1.0 - _hang_w) * (1.0 - one_hand_w) * (1.0 - TrooperRig.ease(slung, 0.0, 0.4))
 	if shift.length() < 0.004 or shift.length() > 0.45:
 		return
 	var hand := to_rig * _sk.get_bone_global_pose(_bone[o + "_hand"]).origin
@@ -2239,7 +2573,11 @@ func muzzle() -> Vector3:
 				x = (p as Node3D).transform * x
 				p = p.get_parent()
 			_muzzle_z = minf(_muzzle_z, (x * (mi as MeshInstance3D).get_aabb()).position.z)
-	return _gun.global_transform * Vector3(0.0, _grip_at.y + _grip_rise if not sidearm else 0.01, _muzzle_z)
+	var made := in_hands()
+	if made != null and not made.guns.is_empty():
+		var g: GunHold.Held = made.guns[maxi(0, _shots - 1) % made.guns.size()]
+		return g.node.global_transform * (Guns.LIST[made.what].muzzle as Vector3)
+	return _gun.global_transform * Vector3(0.0, _grip_at.y + _grip_rise, _muzzle_z)
 
 
 ## The gun's up, square to its barrel: the gun hand's knuckles mixed with

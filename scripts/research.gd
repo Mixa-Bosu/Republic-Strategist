@@ -18,7 +18,7 @@ const BRANCHES := {
 	"flight": {"name": "Flight ops", "icon": "launch", "about": "Fighters, flight decks, deck crews"},
 	"systems": {"name": "Systems", "icon": "scan", "about": "Fleet bonuses, salvage"},
 	"orbital": {"name": "Orbital", "icon": "orbit", "about": "Orbital platforms, ion shielding"},
-	"ground": {"name": "Ground", "icon": "troop_bay", "about": "Bigger detachments"},
+	"ground": {"name": "Ground", "icon": "troop_bay", "about": "Bigger detachments, new blasters"},
 }
 const BRANCH_ORDER := ["weapons", "defence", "flight", "systems", "orbital", "ground"]
 
@@ -112,6 +112,15 @@ const NODES := {
 		"needs": [], "gives": [], "perk": "team_6", "about": "Soldiers per detachment: 6 (from 4). Droids per fight: a few more."},
 	"g_team8": {"name": "Detachments of 8", "branch": "ground", "tier": 3, "row": 0, "hours": 10.0, "credits": 800, "supplies": 80,
 		"needs": ["g_team6"], "gives": [], "perk": "team_8", "about": "Soldiers per detachment: 8 (from 6). Droids per fight: a few more."},
+	# (Casper, Dec 23: "I want to be able to unlock a few blasters for the guys
+	# to use, dc-15a, rps-6 ina utility slot for a trooper ... and the z6 for a
+	# heavy class trooper or something". Guns.open reads the perks.)
+	"g_dc15a": {"name": "DC-15A rifles", "branch": "ground", "tier": 1, "row": 1, "hours": 2.5, "credits": 220, "supplies": 20,
+		"needs": [], "gives": [], "perk": "gun_dc15a", "about": "Unlocks: DC-15A rifle, in the lockers. +1 damage, +2 range."},
+	"g_z6": {"name": "Z-6 rotary cannon", "branch": "ground", "tier": 2, "row": 1, "hours": 5.0, "credits": 420, "supplies": 40,
+		"needs": ["g_dc15a"], "gives": [], "perk": "gun_z6", "about": "Unlocks: the Heavy class. Training: aboard ship."},
+	"g_rps6": {"name": "RPS-6 launchers", "branch": "ground", "tier": 1, "row": 2, "hours": 3.0, "credits": 260, "supplies": 25,
+		"needs": [], "gives": [], "perk": "gun_rps6", "about": "Unlocks: RPS-6 launcher, in the lockers. Ordnance only, replaces the detonators."},
 }
 
 const PERKS := {
@@ -136,6 +145,9 @@ const PERKS := {
 	"orb_cannon": "Planetary Ion Cannons: unlocked",
 	"team_6": "Detachments: up to 6 soldiers",
 	"team_8": "Detachments: up to 8 soldiers",
+	"gun_dc15a": "DC-15A rifles: unlocked",
+	"gun_z6": "Heavy class: unlocked",
+	"gun_rps6": "RPS-6 launchers: unlocked",
 }
 
 ## Plans from a trader or a dark market: this many times the project's credits.

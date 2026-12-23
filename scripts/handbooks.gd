@@ -127,19 +127,22 @@ const BOOKS := {
 ## come back to you and this is how you unlock it"), and it's open the moment
 ## you remember it (memories.gd). none: nobody to learn it from yet (Casper on
 ## the commando: "we will have our commandos join later so leave this blank").
+## project: a project at Vale's desk opens it (the Heavy comes with the Z-6).
 const OTHERS := {
 	"mp": {"memory": "guard", "opens": ["mp"], "title": "The beat", "part": "patrol",
 		"about": "Memory: Coruscant Guard patrols"},
 	"riot": {"memory": "shields", "opens": ["riot"], "title": "The line", "part": "shields",
 		"about": "Memory: the Senate shield line"},
+	"heavy": {"project": "g_z6", "opens": ["heavy"], "title": "The Z-6",
+		"about": "Research project: Z-6 rotary cannon"},
 	"commando": {"none": true, "opens": ["commando"], "title": "Commando", "about": ""},
 }
-const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "arf", "arc", "mp", "riot", "commando"]
+const ORDER := ["pilot", "medic", "sniper", "recon", "signaller", "ordnance", "arf", "arc", "mp", "riot", "heavy", "commando"]
 
 ## Which class opens a kit and a paint, whatever the regiment. A kit that
 ## isn't here is open to everyone (the trooper's).
 const KIT_CLASS := {"arc": ["arc"], "arf": ["arf", "recon"], "barc": ["barc"], "pilot": ["pilot"], "engineer": ["ordnance"],
-	"heavy": ["riot"], "specops": ["commando"], "para": ["commando"]}
+	"heavy": ["riot", "heavy"], "specops": ["commando"], "para": ["commando"]}
 const PAINT_CLASS := {"medic": "medic", "arc": "arc"}
 
 
@@ -243,7 +246,7 @@ static func paint_ok(marks: String, t: Dictionary) -> bool:
 ## What opens with a book: the armour's (or paint's) name. All of it is the
 ## 77th's at first.
 const ARMOUR_WORDS := {"medic": "medic paint", "mp": "Military Police paint", "arc": "ARC", "recon": "ARF", "arf": "ARF and BARC", "pilot": "pilot",
-	"ordnance": "engineer", "riot": "heavy", "commando": "spec ops and paratrooper"}
+	"ordnance": "engineer", "riot": "heavy", "heavy": "heavy", "commando": "spec ops and paratrooper"}
 
 
 ## The same for the messages: "ARC (77th Expeditionary Fleet)" ("" = none).
@@ -395,6 +398,8 @@ static func _askable(id: String) -> bool:
 ## Where this book or memory is to be had.
 static func _how(id: String) -> String:
 	if OTHERS.has(id):
+		if OTHERS[id].has("project"):
+			return "Research: %s" % Research.NODES[OTHERS[id].project].name
 		return Memories.hint(String(OTHERS[id].memory)) if OTHERS[id].has("memory") else "Teacher: none aboard"
 	var b: Dictionary = BOOKS[id]
 	if holding(id):
@@ -440,6 +445,13 @@ static func extras(id: String) -> Array:
 	return out
 
 
+## A project of Vale's is done: does a class come with it? (His report says so.)
+static func project_done(node: String) -> void:
+	for id in OTHERS:
+		if String(OTHERS[id].get("project", "")) == node and not done(id):
+			open(id, true)
+
+
 ## The class is yours.
 static func open(id: String, quiet := false) -> void:
 	var had: bool = info(id).opens.all(func(c): return known(Classes.now(c)))
@@ -476,5 +488,8 @@ static func sync() -> void:
 		_s().got.erase(id)
 		if (Classes.CLASSES.has(id) or Classes.MERGED.has(id)) and not _s().known.has(id):
 			_s().known[id] = Game.turn
+	for id in OTHERS:
+		if OTHERS[id].has("project") and Game.lab.is_done(OTHERS[id].project):
+			project_done(OTHERS[id].project)
 	if Game.flags.get(String(Regiments.STORY["91"]), false):
 		take("arf")   # (you met them before they had a book to send)

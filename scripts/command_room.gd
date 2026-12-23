@@ -873,7 +873,7 @@ func _zoom(to: float) -> void:
 ## A hub clone standing at a spot, facing a point (on the floor plane).
 ## Set anim_set / anim on it before the first frame.
 func _hub_rig(id: String, at: Vector3, face: Vector3, with_gun := false) -> TrooperRig:
-	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id), with_gun)
+	var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Guns.plain(Cast.look_of(id)), with_gun)
 	rig.position = at
 	add_child(rig)
 	rig.look_at(Vector3(face.x, at.y, face.z), Vector3.UP, true)
@@ -1047,7 +1047,7 @@ func _refresh_looks() -> void:
 		var gun: bool = id == "tessek" or CrewGuard.carries(aboard_as(id))
 		if String(old.get_meta("look", "")) == look and old.armed == gun:
 			continue
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, look, gun)
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Guns.plain(look), gun)
 		rig.copy_setup(old)
 		rig.transform = old.transform
 		rig.visible = old.visible
@@ -1679,7 +1679,7 @@ func _build_bunkers() -> void:
 	for e in here:
 		var id: String = e[0]
 		var sp: Dictionary = e[2]
-		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Cast.look_of(id, true), CrewGuard.carries(e[1]))
+		var rig := TrooperRig.create(TROOPER_HEIGHT, Color.WHITE, Guns.plain(Cast.look_of(id, true)), CrewGuard.carries(e[1]))
 		rig.position = sp.at
 		rig.anim_set = "hub"
 		rig.anim = String(sp.anim)

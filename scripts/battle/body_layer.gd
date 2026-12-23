@@ -61,6 +61,7 @@ var _look_dir := Vector3.BACK
 var _kick := 0.0                 # the shot: back and up, a spring
 var _kick_v := 0.0
 var _time := 0.0
+var dt := 0.0                    ## this frame, in seconds (0.05 at most)
 var _rock := Vector2.ZERO        # a hit: x = tipped back, y = tipped to his left (radians), a spring
 var _rock_v := Vector2.ZERO
 var _back: Array = []            # [[bone, share], ...]
@@ -194,11 +195,101 @@ func chest_yaw() -> float:
 	return atan2(f.x, f.z)
 
 
+## From one clip into the next (v0.150): he keeps the speed he had, slows
+## down into the new one and never stops dead or sets off with a jerk. How far
+## every bone was off the new clip's pose when it began dies away along
+## (1 + wt + (wt)^2 / 2) e^-wt, which has no kink at either end.
+var _easing := false
+var _ease_want := 0.0
+var _ease_t := 0.0
+var _ease_w := 18.0
+var _eased := PackedInt32Array()       # the bones it does: all of them but his fingers
+var _off := PackedVector3Array()       # how far off each was, as an axis times its angle...
+var _off_v := PackedVector3Array()     # ... and how fast that was going
+var _was1: Array[Quaternion] = []      # where the last frame had them, and the one before
+var _was2: Array[Quaternion] = []
+var _hips := -1
+var _hips_off := Vector3.ZERO
+var _hips_v := Vector3.ZERO
+var _hips1 := Vector3.ZERO
+var _hips2 := Vector3.ZERO
+var _seen := 0                         # frames it has looked at so far
+
+
+## The clip has just been changed: over into it in about `blend` seconds, the
+## way a fade of that length would.
+func ease_over(blend: float) -> void:
+	_ease_want = maxf(blend, 0.02)
+
+
+static func _turn_of(q: Quaternion) -> Vector3:
+	if q.w < 0.0:
+		q = -q
+	var v := Vector3(q.x, q.y, q.z)
+	var l := v.length()
+	return v * 2.0 if l < 0.00001 else v / l * (2.0 * atan2(l, q.w))
+
+
+func _ease_step(sk: Skeleton3D) -> void:
+	if _eased.is_empty():
+		for i in sk.get_bone_count():
+			var nm := sk.get_bone_name(i)
+			if nm.begins_with(VB) and not "Finger" in nm:
+				_eased.append(i)
+				_was1.append(Quaternion.IDENTITY)
+				_was2.append(Quaternion.IDENTITY)
+				_off.append(Vector3.ZERO)
+				_off_v.append(Vector3.ZERO)
+			if nm == VB + "Pelvis":
+				_hips = i
+	if dt <= 0.0:
+		return
+	var n := _eased.size()
+	if _ease_want > 0.0 and _seen >= 2:
+		_ease_w = 2.67 / (0.62 * _ease_want + 0.02)
+		_ease_t = 0.0
+		_easing = true
+		for k in n:
+			var now := sk.get_bone_pose_rotation(_eased[k]).inverse()
+			_off[k] = _turn_of(_was1[k] * now)
+			_off_v[k] = ((_off[k] - _turn_of(_was2[k] * now)) / dt).limit_length(12.0)
+		if _hips != -1:
+			var p := sk.get_bone_pose_position(_hips)
+			_hips_off = _hips1 - p
+			_hips_v = (_hips1 - _hips2) / dt
+	_ease_want = 0.0
+	if _easing:
+		_ease_t += dt
+		var w := _ease_w
+		var t := _ease_t
+		var e := exp(-w * t)
+		var a := (1.0 + w * t + 0.5 * w * w * t * t) * e
+		var b := (t + w * t * t) * e
+		for k in n:
+			var o := _off[k] * a + _off_v[k] * b
+			var l := o.length()
+			if l > 0.0001:
+				var i := _eased[k]
+				sk.set_bone_pose_rotation(i, (Quaternion(o / l, l) * sk.get_bone_pose_rotation(i)).normalized())
+		if _hips != -1:
+			sk.set_bone_pose_position(_hips, sk.get_bone_pose_position(_hips) + _hips_off * a + _hips_v * b)
+		_easing = w * t < 11.0
+	for k in n:
+		_was2[k] = _was1[k]
+		_was1[k] = sk.get_bone_pose_rotation(_eased[k])
+	if _hips != -1:
+		_hips2 = _hips1
+		_hips1 = sk.get_bone_pose_position(_hips)
+	_seen += 1
+
+
 func _process_modification_with_delta(delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or not is_instance_valid(rig):
 		return
-	var dt := minf(delta, 0.05)
+	dt = minf(delta, 0.05)
+	if rig is TrooperRig:
+		_ease_step(sk)
 	# The springs: stiff enough to be over in about a third of a second.
 	_kick_v += (-260.0 * _kick - 22.0 * _kick_v) * dt
 	_kick += _kick_v * dt
@@ -217,6 +308,9 @@ func _process_modification_with_delta(delta: float) -> void:
 	var to_rig := (rig.global_transform.affine_inverse() * sk.global_transform)
 	var to_sk := to_rig.basis.orthonormalized().inverse()
 	var w := TrooperRig.ease(aim_w)
+	if rig is TrooperRig and (rig as TrooperRig).in_hands() != null:
+		w = aim_w * aim_w * aim_w * (aim_w * (aim_w * 6.0 - 15.0) + 10.0)      # (softer still at both ends: a heavy gun starts slowly)
+		(rig as TrooperRig).in_hands().back(sk, dt)
 
 	if w > 0.001 and rig.has_method("barrel"):
 		var hold: Array = rig.barrel(to_rig)          # [where the grip is, which way the clip points it]

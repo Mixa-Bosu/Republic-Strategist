@@ -128,7 +128,7 @@ func pin(u: Dictionary, what: Dictionary) -> float:
 				return
 			rig.recoil()
 			var gun := _v.gun_sound(u)
-			Sfx.play_at(gun[0], _v.v_of(u), float(gun[1]) - (4.0 if i % 3 else 1.0), 0.12)
+			Sfx.play_at(gun[0], _v.v_of(u), float(gun[1]) - (4.0 if i % 3 else 1.0), 0.12, float(gun[2]) if gun.size() > 2 else 1.0)
 			var from: Vector3 = rig.muzzle()
 			var side := (on.position - from).cross(Vector3.UP).normalized()
 			var to: Vector3 = on.position + side * randf_range(-0.95, 0.95) + Vector3(0, randf_range(0.05, 1.7), 0)
@@ -164,7 +164,11 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 	var mark: Dictionary = hits[0].u if straight and not hits.is_empty() else {}
 	var to: Vector3 = _v.hit_place(mark) if not mark.is_empty() else _v.cell_pos(cell) + Vector3(0, 0.15, 0)
 	var lead := 0.35
-	if f != null and not mark.is_empty():
+	# The launcher off his back and onto his shoulder, if he has one there (v0.150).
+	var tube: bool = f != null and f.clone and (f.rig as TrooperRig).has_tube()
+	if tube:
+		lead = f.tube(to, mark)
+	elif f != null and not mark.is_empty():
 		lead = f.aim_time(mark)
 		f.aim(mark)
 	else:
@@ -179,7 +183,11 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 		Sfx.play_at("rocket_launch", _v.v_of(u), 0.0, 0.05)
 		_v.fx.muzzle(from, way, AMBER, 1.6)
 		# What comes out of the back of it.
-		_v.fx.puff(from - way * 0.7, 7, Color(0.75, 0.73, 0.7, 0.6), 0.7, 1.4, 1.0)
+		var rear := from - way * (1.25 if tube else 0.7)
+		_v.fx.puff(rear, 7, Color(0.75, 0.73, 0.7, 0.6), 0.7, 1.4, 1.0)
+		if tube:
+			_v.fx.muzzle(rear, -way, AMBER, 1.1)
+			_v.fx.puff(rear - way * 0.7, 6, Color(0.7, 0.68, 0.64, 0.5), 1.0, 0.6, 1.3)
 		var r := _shell()
 		_v._fx.add_child(r)
 		r.look_at_from_position(from, to, Vector3.UP)
@@ -195,7 +203,9 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 			r.queue_free()
 			_v._blast(to, AMBER, 1.0)
 			_v._blown(to, hits)))
-	_v.after(lead + fly + 0.7, func():
+	_v.after(lead + maxf(fly + 0.7, 0.9), func():
+		if tube:
+			f.tube_down()
 		_v._rest(u))
 	return lead + fly + 1.35
 

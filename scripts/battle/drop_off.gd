@@ -496,7 +496,7 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 	m["spot"] = Vector3(float(spot[0]), CineLaat.FLOOR, float(spot[1]))
 	# (An officer has a pistol: he waits as he did.)
 	m["aboard"] = String(ABOARD[slot]) if not (e.rig as TrooperRig).sidearm else ("post" if style == "post" else "ready")
-	m["solo"] = bool(SOLO[slot]) and not (e.rig as TrooperRig).sidearm
+	m["solo"] = bool(SOLO[slot]) and not (e.rig as TrooperRig).sidearm and (e.rig as TrooperRig).gun == ""
 	m["face"] = deg_to_rad(float(FACE[slot]))
 	m["strap_at"] = (m.spot as Vector3) + Basis(Vector3.UP, PI / 2 + float(m.face)) * (STRAP_HAND * kh)
 	# (The forward end of the door is kept for the man with a hand on its post.)
@@ -518,6 +518,9 @@ func _plan(m: Dictionary, slot: int, first: float, wait: float, edge: float, fre
 	# carries on the ground: he has a stride or two of deck.)
 	var deck_clip := _clip(e.rig, "run_forward")
 	var held: String = CARRY[slot]
+	if held == "trail":
+		# (Nobody trails anything longer or heavier than a carbine.)
+		held = {"dc15a": "port", "z6": "up", "twin": "up"}.get((e.rig as TrooperRig).gun, held)
 	var run_clip := deck_clip
 	var pace := RUN_SPEED
 	if not plain and style != "leap" and run_clip == "run_forward" and (e.rig as TrooperRig).has_clip(String(CARRIES[held].clip)):
@@ -1454,6 +1457,7 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 	var arm := 0.0               # his gun arm where the hold has it, not the clip
 	var free := 0.0              # his left arm his own (the rifle is in the other hand)
 	var out := 0.0               # ... and thrown out for balance (in the air)
+	var held_on := single        # (his other hand on her, not on a strap)
 	if ab == "low" or ab == "high":
 		# He rides her down on a strap. His hand leaves it as he sets off,
 		# and the rifle comes into both, unless he keeps it in the one.
@@ -1490,6 +1494,10 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 			single = TrooperRig.ease(t, t_out - 0.3, t_out)
 		var reach := node.global_transform.basis.inverse() * (rig.bone_pos("r_hand") - rig.bone_pos("r_upper"))
 		way = way.lerp(TRAIL + Vector3(0.0, 0.0, TRAIL_SWING * reach.z), TrooperRig.ease(t, t_out + 0.08, t_land + 0.2))
+	if rig.gun != "" and not rig.sidearm:
+		_bears(m, rig, ab, grab, t)
+		single = held_on
+		arm = 0.0
 	rig.one_hand = way
 	rig.one_hand_w = single
 	if grab > 0.0:
@@ -1518,6 +1526,19 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 		rig.body.look_at = (m.land as Vector3) + Vector3(0.6, 0.2, 0.0) if t > t_out - 1.1 and t < t_land - 0.05 else null
 
 
+## Anything but a carbine rides her down as the man on a strap can have it
+## (v0.150): a Z-6 or a DC-15A stood on her deck by his boot, two pistols in
+## their holsters. As he sets off it comes into both hands; an ARC draws as
+## his boots are on the ground.
+func _bears(m: Dictionary, rig: TrooperRig, ab: String, grab: float, t: float) -> void:
+	if rig.gun == "twin":
+		rig.carry = "away" if t < float(m.t_land) + 0.05 and (ab in ["low", "high", "post"] or m.style in ["post", "vault"]) else ""
+	elif ab in ["low", "high"] and grab > 0.75:
+		rig.carry = "stand"
+	else:
+		rig.carry = ""
+
+
 ## Where the battle is played from (the view's own camera place).
 func _home() -> Vector3:
 	var pitch := deg_to_rad(float(view._cam_pitch))
@@ -1539,6 +1560,7 @@ func _finish() -> void:
 		(e.rig as TrooperRig).state = TrooperRig.IDLE
 		(e.rig as TrooperRig).drive("")
 		(e.rig as TrooperRig).one_hand_w = 0.0
+		(e.rig as TrooperRig).carry = ""
 		if (e.rig as TrooperRig).body != null:
 			(e.rig as TrooperRig).body.look_at = null
 		e.label.visible = true

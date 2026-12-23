@@ -3,6 +3,31 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.150 (Dec 24): New blasters, a Heavy class, and an ARC with two pistols
+Casper: "I want to be able to unlock a few blasters for the guys to use, dc-15a, rps-6 ina utility slot for a trooper (can be carried by ordinance only so it replaces the grenade), and the z6 for a heavy class trooper or something. I want animations for each of these on what it would look like walking running crouching firing grabbing off the wall and in cutscenes", "And also show me the arc in action using dual pistols with animations", and "super high effort, animations to be smooth and natural looking and everything".
+
+**The blasters**, three projects at Vale's table (Ground):
+- **DC-15A rifle:** 80 credits a man in the lockers, at the new **Blaster** label on his hands. Damage +1, range +2, best at 4 to 7 tiles.
+- **RPS-6 launcher:** 50 credits, on the back of an Ordnance man and nobody else. It takes the place of his detonators: 2 rockets, damage 5, a 3x3 blast that destroys cover, range 13, not after he has moved. Pte. Bell has had one on his back all along, and now he fires it.
+- **Z-6 rotary cannon:** it opens the **Heavy**, the twelfth class. Trained aboard, no handbook. Health +2, damage +1, move -1. He has Suppressing Fire from the start, and seven perks of his own. A sergeant takes Sweep (a shot at every droid in the cone) or Wall of Fire (overwatch over a double cone, up to 3 shots).
+- **ARC troopers have two DC-17s** from now on: strong up close, weak past 6 tiles. He can go back to a DC-15S or take a DC-15A in the lockers.
+
+**How they hold them**
+- **Every gun has a hold of its own** for standing, walking, running, crouching, behind a wall, aiming and reloading. The gun has weight: it comes after him when he turns, settles, and kicks when it fires. His wrists, elbows and fingers follow the gun, so his hands are on it whatever he is doing.
+- **The Z-6** hangs at his hip with both hands on it, its barrels wind up before a burst and run out after it, and it slows him down. **The RPS-6** comes off his back onto his shoulder as he steps out of cover, and goes back after the shot. **Two pistols** swing with his arms as he runs, fire one after the other, and can take two droids at once.
+- **Behind a crate or a rock** the long guns lie along it and not in it. To fire, the Heavy heaves the Z-6 up over the edge, muzzle first, and swings it back down when he is done.
+- **"The way the officer holds the pistol is too low and doesn't sit right":** his fist sat 2 cm low on the grip. It is up under the slide now with the other hand closed round it, and he brings it up to his eyes to aim.
+- **"The way the officer runs with the pistol out looks silly, make him in the high ready or low ready":** he runs with it in close to him in both hands, muzzle down and to the side, and walks in a low ready.
+- **"The clone with the RPS-6 launcher, when he does at ease, his hands clip through the launcher":** with a launcher on his back he folds his hands in front.
+- **Smoother walks and runs for everybody:** the clips had ticks in them three times a step, and the pistol runs stopped for a moment where they start again. All 22 are evened out.
+
+**Off the wall and in the cutscenes**
+- **Each gun has its own way off the rack:** the DC-15A comes off upright, the Z-6 is heaved off with both hands, two pistols are spun into their holsters, and the RPS-6 is swung onto his back before he takes his carbine. The rack shows whatever the men who are going carry.
+- **In the shuttle, the gunship and the landings** each man carries his own gun: upright past the others, stood on the deck by his boot for the ride with a hand on it, or in its holster with his hands free. A leader kneels, signals and gets up with whatever he has.
+- **On the title screen** Lt. Rook spins his pistols and aims them.
+
+- For other code: `Guns` (`scripts/battle/guns.gd`) lists every blaster, its holds, and who may carry it; `Guns.carried(t)` is what a clone has in his hands. `GunHold` puts it there over any clip. In a scene, `TrooperRig.carry` or `CineMoves.carry` says how he has it ("port", "stand", "away", ...) when the clip can't know, and `CineMoves.Rack` is a place on the wall with the right gun and grab. A class can be opened by a project now (`Handbooks.OTHERS`, `project`). Clips: `assets/anims/guns.res` from `tools/bake_guns.gd`; `tools/smooth_loops.gd` evens out a loop.
+
 ## v0.149.1 (Dec 24): The alarm is dark again in the bigger hangar
 The bigger hangar's roof lamps are nearly three times as strong as the old room's, and the shuttle's boarding scene was still taking the old share of them: the scramble to the arms rack played in the light of an ordinary watch, and the red beacons hardly showed.
 
@@ -28,6 +53,7 @@ Casper: "can you go find star wars themed free to use music that we can implemen
 - **You hear the song come in with the Mixoo-1 now** (Casper: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening"). v0.143 made it fade, but her engines were 15 to 20 dB over it. In every story scene the engines step back 12 dB while a song plays, and the other effects 5 dB, as they do in the landing. The song comes up in four seconds and swells as she passes, and songs play 3 dB louder over a picture.
 - **Videos of the game** need the credit from the README in their description, or YouTube may claim them.
 - For other code: `Sfx.duck()` counts a story scene's song too (`Sfx.story_song`, set by `StoryMusic`). Which song plays where is the "story" table in `data/music.json`: the first track that is on disk plays.
+
 
 ## v0.148 (Dec 24): One bigger hangar, a terminal that swaps the craft, and every landing starts there
 Casper, after playing: "The Nu is way too big for the hangar, we either need to make the hangar bigger, or make a second hangar", "If we end up going for just the larger hangar, I want a terminal where I can swap the LAAT and the Nu class shuttle, and the holograms will fade the ships in", and "When I invade the ground of christopshis i still want to go to the hangar first instead of selecting from the holotable".

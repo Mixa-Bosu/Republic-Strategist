@@ -92,6 +92,9 @@ LOCK = p('M9 21h30v23H9z', F) + p('M15 21v-6a9 9 0 0 1 18 0v6') + c(24, 32, 3.4,
 DOOR = p('M7 45V4h24v41', F) + p('M3 45h42M25 23v5')
 STAR = p('M24 6l5.300 11.600 12.700 1.500-9.400 8.600 2.500 12.500L24 34l-11.100 6.200 2.500-12.500L6 19.100l12.700-1.500z', S)
 CRATE = p('M5 8h38v34H5z', F) + p('M5 18h38M19 18v9h10v-9')
+Z6 = p('M2 15h20v13H2z', F) + p('M2 19.300h20M2 23.700h20', 'stroke-width="2"') + p('M8 12.500v18M22 11h12l5 4h7v12h-8l-3 5h-13z', F) + p('M28 32l-3 9h5l4-9M11 30.500V38', 'stroke-width="3.600"') + p('M24 11c1-6 10-6 11 0')
+RPS6 = p('M7 13h28v9H7z', F) + p('M7 13L2 9v17l5-4M35 11h8l3 3v7l-3 3h-8z', F) + p('M17 13V7h8v6M14 22l-2 9h5l2-9M28 22l-2 7h5l2-7')
+DC15A = p('M1 19h21v-3h11l4 3h9l1 12h-7l-4-5h-6l-2 9h-5l1-9H15v-2H1z', F) + p('M21 12h13M27 12v4')
 
 PERKS = {
     # infantry
@@ -153,6 +156,12 @@ PERKS = {
     'ord_shaped': g(-2, 9, .6, GRENADE_B) + p('M28 14l16-7M29 25h17M28 36l16 7M38 5.500l6.500 1.500-3 6M41 20l5.500 5-5.500 5M41 37.500l3 6-6.500 1.500'),
     'ord_safe': burst(9, 14, 13, .5, 8, 10) + p('M40 2C24 6 14 20 13 42', 'stroke-width="3.600"') + g(19, 16, .62, HELMET),
     'ord_chain': burst(11, 34, 11.5, .5, 8, 0) + burst(27, 15, 11.5, .5, 8, 20) + burst(40, 36, 8, .5, 8, 0) + p('M17 26l3-4M33 23l3 6'),
+    # heavy
+    'hvy_brace': g(7, -4, .72, Z6) + p('M4 45h40', 'stroke-width="4"') + p('M12 45l6-14M36 45l-6-14M24 45V31', 'stroke-width="3.600"'),
+    'hvy_back': g(10, 0, .58, HELMET) + p('M6 46V36l8-7h20l8 7v10z', F) + p('M15 30l4 16M33 30l-4 16'),
+    'hvy_heads': g(12, 21, .56, DROID) + p('M2 5h12M19 5h20M8 12h18M31 12h15M2 19h13M20 19h12', 'stroke-width="3.400"'),
+    'hvy_chew': p('M20 14h25v29H20l5-7-6-5 6-5-6-6z', F) + p('M31 23h14M31 33h14') + p('M1 20h11M1 29h13M1 38h9', 'stroke-width="3.600"') + p('M15 11l-3-5M9 14l-5-3'),
+    'hvy_hot': g(2, 13.5, .86, Z6) + p('M6 19c-4-5 4-7 0-13M14 19c-4-5 4-7 0-13M22 15c-3-4 3-6 0-11', 'stroke-width="3.200"'),
     # arc
     'arc_close': p('M2 24h24M18 14.500l9.500 9.500-9.500 9.500', 'stroke-width="4"') + p(arcs(30, 24, 16, [(-115, 115)])) + p(arcs(30, 24, 8, [(-70, 70)])),
     'arc_lead': g(12.500, -1, .48, HELMET) + g(0, 24, .46, HELMET) + g(26, 24, .46, HELMET) + p('M6 17l5-6M42 17l-5-6'),
@@ -206,6 +215,11 @@ ABILITIES = {
     'phalanx': g(-5, 9, .62, RIOT) + g(23, 9, .62, RIOT) + g(7, 3, .72, RIOT.replace('0.24', '0.5')),
     'popper': GRENADE + g(13, 17, .46, BOLT) + p('M2 20l4 3M2 36l4-3M46 24l-4 1M45 38l-4-3'),
     'rocket': g(5, 1, .92, ROCKET, 45),
+    'rps6': g(0, 2, 1, RPS6),
+    'z6': g(0, 0, 1, Z6),
+    'dc15a': g(0, 0, 1, DC15A),
+    'sweep': p('M24 45L3 17a30 30 0 0 1 42 0z', F.replace('0.24', '0.3') + ' stroke="none"') + p('M24 45L3 17M24 45L13 25M24 45V22M24 45l11-20M24 45l21-28', 'stroke-width="3"') + c(3.500, 11, 3, S) + c(14, 5.500, 3, S) + c(24, 4, 3, S) + c(34, 5.500, 3, S) + c(44.500, 11, 3, S),
+    'wall': p('M3 4h42v14H3z', F.replace('0.24', '0.34') + ' stroke="none"') + p('M7 18V4M15.500 18V4M24 18V4M32.500 18V4M41 18V4', 'stroke-width="4"') + g(7, 16, .72, Z6),
     'rungun': g(-5, 4, .9, RUNNER) + g(27, 0, .44, SCOPE, 0, 2.4),
     'fan': g(24.500, 15, .54, PISTOL) + f'<g transform="translate(23.500 15) scale(-.54 .54)" stroke-width="5.200">{PISTOL}</g>' + p('M24 12V3M13 13L8 5M35 13l5-8'),
     'probe': c(24, 17, 13.5, F) + c(24, 17, 5.5, S) + p('M14 27L7 44M20.500 30l-2.500 15M27.500 30l2.500 15M34 27l7 17M10.500 17H4M37.500 17H44M31 5l4-4'),

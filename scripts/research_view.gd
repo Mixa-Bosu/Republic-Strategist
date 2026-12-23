@@ -25,7 +25,8 @@ const TIPS := [
 ]
 ## A picture for the projects that give a fleet-wide bonus instead of a module.
 const PERK_ICON := {"fly_v19": "fighter", "fly_vwing": "fighter", "fly_arc170": "fighter", "deck_crews": "launch", "sar": "pods", "aces": "rally", "power_routing": "ion", "reactor_1": "core", "reactor_2": "core",
-	"fab_1": "repairs", "fab_2": "repairs", "salvage": "tractor", "team_6": "troop_bay", "team_8": "troop_bay"}
+	"fab_1": "repairs", "fab_2": "repairs", "salvage": "tractor", "team_6": "troop_bay", "team_8": "troop_bay",
+	"gun_dc15a": "battle/dc15a", "gun_z6": "battle/z6", "gun_rps6": "battle/rps6"}
 const NODE := Vector2(262, 56)
 const COL_GAP := 30.0
 const ROW_GAP := 8.0
@@ -54,6 +55,7 @@ class TreeNode extends Button:
 	var picked := false
 	var frac := 0.0
 	var icon_id := ""
+	var _icon: Texture2D      # (a drawing of its own, kept: one nobody holds is gone before it's drawn)
 
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
@@ -82,7 +84,13 @@ class TreeNode extends Button:
 			draw_rect(Rect2(Vector2(c, size.y - 4), Vector2((size.x - 2 * c) * frac, 3)), col)
 		var fade := 0.5 if state == "locked" else 1.0
 		draw_polyline(pts + PackedVector2Array([pts[0]]), UITheme.GOLD if picked else Color(col, (0.9 if hot else 0.6) * fade), 2.0 if picked else 1.2, true)
-		SpaceIcons.draw(self, icon_id, Rect2(Vector2(10, 12), Vector2(32, 32)), Color(col if state != "open" and state != "short" else UITheme.TEXT, fade), 1.8)
+		var ink := Color(col if state != "open" and state != "short" else UITheme.TEXT, fade)
+		if "/" in icon_id:           # (a drawing of its own: the blasters)
+			if _icon == null:
+				_icon = UITheme.line_tex(icon_id)
+			draw_texture_rect(_icon, Rect2(Vector2(9, 11), Vector2(34, 34)), false, ink)
+		else:
+			SpaceIcons.draw(self, icon_id, Rect2(Vector2(10, 12), Vector2(32, 32)), ink, 1.8)
 		var f := UITheme.font()
 		draw_string(f, Vector2(52, 23), String(n.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 60, 13, Color(UITheme.TEXT, fade))
 		draw_string(f, Vector2(52, 42), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - 60, 11, Color(UITheme.ACCENT if state == "short" else col, 0.95 * fade))
@@ -603,6 +611,8 @@ func _book_state(id: String) -> Array:
 		return ["Remembered" if b.has("memory") else "Unlocked", UITheme.GREEN]
 	if b.has("none"):
 		return ["Teacher: none yet", UITheme.MUTED]
+	if b.has("project"):
+		return ["Ground project", UITheme.TEXT if Game.lab.active().get("id", "") != b.project else UITheme.GOLD]
 	if b.has("memory"):
 		var due: bool = Memories.asking() and b.memory == "shields"
 		return ["Talk to %s" % Cast.short_of(Memories.doctor()) if due else "From your memory", UITheme.GOLD if due else UITheme.MUTED]
@@ -670,8 +680,8 @@ func _book_detail(id: String) -> void:
 		col.add_child(UITheme.label(("From %s. %s" % [Handbooks.owner(id), b.about] if Handbooks.BOOKS.has(id) else String(b.about)), 13, UITheme.MUTED, true))
 	var gives := []
 	for c in b.opens:
-		var what := "%s: %s" % [Classes.info(c).name, Classes.info(c).about]
-		gives.append(what + " In battle: %s." % ", ".join(Abilities.class_buttons(c).map(func(a): return String(Abilities.info(a).name))))
+		gives.append("%s  ·  %s" % [Classes.info(c).name, String(Classes.info(c).about).replace("\n", "  ·  ")])
+		gives.append("In battle: %s" % ", ".join(Abilities.class_buttons(c).map(func(a): return String(Abilities.info(a).name))))
 	if Handbooks.BOOKS.has(id) and Handbooks.ways_of(b.opens[0]).size() > 1:
 		gives.append("Training: %d turns, %d with both teachers" % [Training.BASIC_TURNS, Training.BOTH])
 	var wear := Handbooks.armour_words(id)

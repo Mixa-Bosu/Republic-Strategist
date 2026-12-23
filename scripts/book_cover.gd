@@ -17,6 +17,7 @@ const LOOK := {
 	"ordnance": ["a34f1d", "ffe6cf", "bomb", "torn"],
 	"arf": ["8c2a22", "ffe9d6", "map", "bugs"],
 	"arc": ["6b2126", "f0dcd2", "rifle", "straps"],
+	"heavy": ["3c4634", "dfe8cf", "battle/z6", "plain"],
 	"commando": ["15181d", "8d97a6", "star", "memory"],
 }
 
@@ -82,7 +83,7 @@ func _draw() -> void:
 	# title and picture
 	var left := 11 * u
 	var wide := body.size.x - left - 4 * u
-	_title(String(Handbooks.BOOKS[id].title), left, 13 * u, wide, u, ink)
+	_title(String(Handbooks.info(id).title), left, 13 * u, wide, u, ink)
 	if _icon != null:
 		var px := 21 * u
 		draw_texture_rect(_icon, Rect2(Vector2(left + (wide - px) * 0.5, body.size.y - px - 12 * u), Vector2(px, px)), false, Color(ink, 0.9))

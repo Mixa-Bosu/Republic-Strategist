@@ -37,7 +37,12 @@ const RACK_T := 2.05           ## ... and on to the ramp
 ## The rack: when each of its men starts on his carbine (seconds from the
 ## cut; the first is at it as we cut), and the turn he comes away with.
 const GRABS := [-0.32, 0.0, 0.55, 1.2]
-const LEAVES := 1.2            ## how far into "rack_grab" he turns away (it is his from 0.30, in both hands from 0.74)
+## Who of them has which slot, by how many there are: whoever is last has the
+## near one, which the close-up is on, and the last of those times (a team of
+## four left it an empty board; v0.150).
+const RACK_FILE := [[], [3], [1, 3], [0, 2, 3], [0, 1, 2, 3]]
+const LOWERS := [1.2, 0.35]    ## a long gun comes down this long before he is at his place (a Z-6 while he still faces along the bay: it is as long as she is wide), and is stood on the deck
+const HEAVY := 0.86            ## the pace of a man with a Z-6 in his arms
 ## He comes to the board at a run, and takes two steps to stop at it: a man
 ## slid along at a run's end stood in a run's pose until his hand went up
 ## (Casper: "they keep in the run position for a sec before grabbing").
@@ -234,7 +239,6 @@ class Scene extends Node3D:
 	var cut := {}             ## the cuts by name -> second
 	var men: Array = []       ## the troopers, in the order they board
 	var boss := {}            ## their leader
-	var rifles := {}          ## the rack's carbines: slot -> Node3D
 	var wall_rifle: Node3D    ## the leader's, in its clip by the hatch
 	var sway := 0.0           ## how much the men aboard are thrown about (0 parked, 1 flying)
 	var flown := 0.0          ## the clock of that
@@ -258,18 +262,12 @@ class Scene extends Node3D:
 		CineShuttle._frame(self, dt)
 
 
-## What can only be done once the men are in the tree: the carbines on the
+## What can only be done once the men are in the tree: what they carry, on the
 ## rack (each where its man's hand will find it).
 static func _late(sc: Scene) -> void:
 	for m in sc.men:
-		if int(m.slot) < 0:
-			continue
-		var g := TrooperRig.blaster_model(CLONE)
-		if g == null:
-			continue
-		sc.ship.add_child(g)
-		g.transform = (m.slot_at as Transform3D) * CineMoves.at_grip(m.rig, CineMoves.note("rack_grab", "rack"))
-		sc.rifles[int(m.slot)] = g
+		if m.has("rack"):
+			(m.rack as CineMoves.Rack).hang(sc.ship)
 
 
 ## A clone for the deck: he plays clips (the hub's set, as the shuttle's own
@@ -322,30 +320,42 @@ static func _plan(sc: Scene, party: Array) -> Dictionary:
 	var racks := 0.0 if troopers.is_empty() else 1.0
 	var cut := {"alarm": 0.0, "rack": T_RACK, "rack2": T_RACK + RACK_CLOSE * racks, "ramp": T_RACK + RACK_T * racks}
 	var n := troopers.size()
-	# The first four have a carbine to take down; any more of them come
-	# from further aft with theirs, behind those four.
-	var order: Array = range(n)
+	# The first four have a gun to take down; any more of them come from
+	# further aft with theirs, behind those four. Whoever has the most to take
+	# down (a launcher and then his carbine) goes last of the four, so that
+	# nobody waits behind him.
+	var order := []
+	var file: Array = RACK_FILE[mini(n, 4)]
+	for i in n:
+		var m := _actor(troopers[i], ship)
+		if i < file.size():
+			m["rack"] = CineMoves.Rack.new(m.rig, Transform3D.IDENTITY)
+		m["last"] = Vector2((m.rack as CineMoves.Rack).takes() if m.has("rack") else 99.0, float(i))
+		m["ride"] = _rider(troopers[i], ship, BAY_FROM)
+		order.append(m)
+	order.sort_custom(func(a, b): return a.last < b.last)
 	var t_foot := float(cut.ramp) + FOOT_FIRST
 	var last_foot := t_foot
 	var in_slot := Transform3D(Basis.IDENTITY, -PARK)
 	for j in order.size():
-		var i: int = order[j]
-		var m := _actor(troopers[i], ship)
+		var m: Dictionary = order[j]
 		m["k"] = j
 		m["place"] = BAY_FROM + j
-		m["carry"] = CARRY[j % CARRY.size()]
-		m["ride"] = _rider(troopers[i], ship, int(m.place))
-		if i < 4:
-			m["grabs"] = i
-			m["slot"] = 3 - i
-			m["slot_at"] = in_slot * ShipDecks.rack_slot(3 - i)
+		m["carry"] = {"z6": "port", "dc15a": "port", "twin": "trail"}.get((m.rig as TrooperRig).gun, CARRY[j % CARRY.size()])
+		(m.ride as Node3D).transform = place(ship, int(m.place))
+		if m.has("rack"):
+			m["grabs"] = int(file[j])
+			m["slot"] = 3 - int(file[j])
+			m["slot_at"] = in_slot * ShipDecks.rack_slot(int(m.slot))
+			(m.rack as CineMoves.Rack).slot = m.slot_at
 		t_foot = _trooper(sc, m, cut, t_foot)
 		sc.men.append(m)
 		last_foot = t_foot
 		t_foot += EVERY + float(GAPS[j % GAPS.size()])
 	# ---- their leader
 	if not party.is_empty():
-		var b := _actor(party[0], ship, false)
+		var b := _actor(party[0], ship, Guns.carried(party[0]) == "twin")     # (an ARC wears his)
+		CineMoves.carry(b.rig, "stand")
 		b["ride"] = _rider(party[0], ship, BOSS_PLACE)
 		sc.boss = b
 		_boss(sc, b, cut, last_foot, not sc.men.is_empty())
@@ -533,6 +543,9 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 	var pace := float(run.pace)
 	var turn := float(run.turn)
 	var per := 1.0 / float(run.v)
+	if (m.rig as TrooperRig).gun == "z6":
+		pace *= HEAVY
+		turn *= HEAVY
 	var bend := BEND + Vector2(0.0, 0.3 * (float((k * 2) % 3) - 1.0))
 	# ---- the alarm: across the deck from aft, down her port side, his hands
 	# empty, to his slot at the rack (the first of them to the far one)
@@ -579,11 +592,18 @@ static func _trooper(sc: Scene, m: Dictionary, cut: Dictionary, t_foot: float) -
 		legs.append(come)
 		legs.append(brake)
 		legs.append(steps)
-		# ---- his carbine off the wall
-		var grab := CineHangar._clip_leg("shuttle/rack_grab", grab_t0, 1.0, 0.0, LEAVES, S, BLEND_T)
-		grab["comes"] = [RACK_SHORT, float(RACK_IN[1]), RACK_COMES]
-		grab["down"] = {"l": 0.45}
-		legs.append(grab)
+		# ---- what he carries off the wall, a launcher before his carbine
+		var grab := {}
+		m["takes_t0"] = {}
+		for g in (m.rack as CineMoves.Rack).grabs:
+			var at := float(grab.get("t1", grab_t0))
+			var first_of := grab.is_empty()
+			grab = CineHangar._clip_leg(g[0], at, 1.0, 0.0, float(g[1]), S, BLEND_T)
+			if first_of:
+				grab["comes"] = [RACK_SHORT, float(RACK_IN[1]), RACK_COMES]
+				grab["down"] = {"l": 0.45}
+			legs.append(grab)
+			m.takes_t0[g[0]] = at
 		m["grab_t0"] = grab_t0
 		# ... and a quarter turn to his right, off the wall, towards her nose
 		var round := CineHangar._clip_leg(RACK_TURN, float(grab.t1), RACK_TURN_RATE, float(RACK_TURN_CUT[0]), float(RACK_TURN_CUT[1]), S, 0.3)
@@ -842,26 +862,30 @@ static func _frame(sc: Scene, dt: float) -> void:
 			continue
 		var leg := _step(sc, m, dt)
 		var clip := String(leg.clip)
-		# ---- his carbine
-		var racks := int(m.slot) >= 0
-		var his := true
-		if racks and t < float(m.t_rack_done):
-			if clip == "shuttle/rack_grab":
-				his = CineMoves.rifle(rig, "rack_grab", t - float(m.grab_t0))
-			else:
-				his = t >= float(m.grab_t0)
-				rig.gun_away = not his
+		# ---- what he carries
+		var rack: CineMoves.Rack = m.get("rack")
+		if rack != null and (t < float(m.grab_t0) or m.takes_t0.has(clip)):
+			rack.step(clip, t - float(m.takes_t0.get(clip, 0.0)))
 		else:
-			rig.gun_away = false
-		if racks and sc.rifles.has(int(m.slot)):
-			(sc.rifles[int(m.slot)] as Node3D).visible = not his
+			if rack != null:
+				rack.done()
+			var how := "run"
+			if t >= float(m.t_set) - float(LOWERS[1]):
+				how = "stand"
+			elif t >= float(m.t_set) - float(LOWERS[0]):
+				how = "down"
+			elif t >= float(m.t_top) - 0.4 or rack != null and t < float(m.t_rack_done):
+				how = "close"
+			CineMoves.carry(rig, how)
 		# In her bay his eyes are where he is bound, each man's his own way.
 		var looks: Dictionary = BAY_LOOKS[int(m.k) % BAY_LOOKS.size()]
 		var until := float(m.t_set) - t
 		var seen := E(t, float(m.t_top) - 0.1, float(m.t_top) + 0.3) * E(-until, -float(looks.from), -float(looks.from) + 0.4) * (1.0 - E(-until, -float(looks.to), -float(looks.to) + 0.45))
 		if seen > 0.001:
 			rig.nudge("head", float(looks.nod) * seen, float(looks.side) * seen * (-1.0 if m.port else 1.0))
-		# In one hand at his side on a plain run, and in her bay.
+		if rig.gun != "":
+			continue
+		# A carbine: in one hand at his side on a plain run, and in her bay.
 		var hang := E(t, float(m.t_top) - 0.1, float(m.t_top) + 0.45)
 		if String(m.carry) == "port":
 			# (a man with his carbine across him keeps both hands on it
@@ -1189,8 +1213,10 @@ static func embark(opts := {}) -> CineShot:
 		# (an odd place is to port: he faces starboard, and his left is the hatch)
 		var side := 1.0 if n % 2 == 1 else -1.0
 		straps.holds.append({"rig": m.ride, "n": n, "hand": AttackShuttle.spot(ship, "Loop%d" % n).origin, "head": float(stand.head[0]) * side, "stand": stand, "side": side})
-	# The leader's carbine waits in its clip on the wall by the hatch.
-	var gun := TrooperRig.blaster_model(CLONE)
+	# The leader's own gun waits in its clip on the wall by the hatch (his
+	# pistols, if he is an ARC, are in their holsters).
+	var his := "" if sc.boss.is_empty() else String((sc.boss.rig as TrooperRig).gun)
+	var gun: Node3D = TrooperRig.blaster_model(CLONE) if his == "" else (null if his in ["twin", "dc17"] else Guns.model(his))
 	if gun != null and not sc.boss.is_empty():
 		gun.transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, -1, 0)), Vector3(0.99, 2.25, -7.75))
 		ship.add_child(gun)
@@ -1390,8 +1416,9 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 		s.sounds.append([t, "klaxon", -17.0 if t < float(cut.leave) else -6.0])
 		t += 1.8
 	for m in sc.men:
-		if float(m.grab_t0) > 0.0:
-			s.sounds.append([float(m.grab_t0) + 0.3, "rack_grab", 0.0])
+		if m.has("rack"):
+			for clip in m.takes_t0:
+				s.sounds.append([float(m.takes_t0[clip]) + float(CineMoves.note(clip, "grab", 0.3)), "rack_grab", 0.0])
 		for k in 5:
 			s.sounds.append([float(m.t_foot) - 0.5 + 0.21 * float(k), "step_deck", 2.0 - 0.8 * float(k)])
 		# (his jog and his last steps down her bay)
@@ -1804,6 +1831,8 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		if not rig.visible:
 			continue
 		var leg := _step(sc, m, dt)
+		# (a long gun comes down her bay and her ramp as it went up them)
+		CineMoves.carry(rig, "close" if t < float(m.from) + 0.55 else "")
 		if String(leg.kind) != "stand" and t < float(m.t_up):
 			continue
 		# On his knee he watches his own arc of the bay, in his own time;
@@ -1833,6 +1862,9 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 	var clip := String(leg.clip)
 	var a := t - float(leg.t0)
 	rig.one_hand_w = 0.0
+	if rig.gun != "":
+		_leads_with(rig, m, clip, a)
+		return
 	if clip == "shuttle/check_walk":
 		CineMoves.rifle(rig, "check_walk", a)
 	elif clip == SIGNAL or (clip == RISE and a < 0.3):
@@ -1848,6 +1880,31 @@ static func _land_frame(sc: Scene, dt: float) -> void:
 		rig.one_hand_w = alone
 	elif clip == RISE and a >= float(CineMoves.note(RISE, "arms")):
 		CineMoves.rifle(rig, RISE, a)
+
+
+## Their leader's part of it with anything but a carbine: his clips know no
+## other gun, so it is in the hold that goes with what he does (GunHold). He
+## looks it over upright before him (an ARC spins his pistols), has it low in
+## his right hand while his left sends them on, and at his side as he calls it in.
+static func _leads_with(rig: TrooperRig, m: Dictionary, clip: String, a: float) -> void:
+	rig.carry = ""
+	if clip == "shuttle/check_walk":
+		if rig.gun == "twin":
+			if a > 0.35 and not m.has("spun"):
+				m["spun"] = true
+				rig.hold.twirl(2)
+		elif a > 0.1 and a < CineSteps.length(clip) - 0.45:
+			rig.carry = "check" if rig.gun == "dc15a" else "reload"
+	elif clip == SIGNAL:
+		var off: Array = CineMoves.note(SIGNAL, "off")
+		rig.carry = "low"
+		rig.one_hand_w = 1.0 if a > float(off[0]) - 0.22 and a < float(off[1]) - 0.05 else 0.0
+	elif clip == RISE:
+		if a < float(CineMoves.note(RISE, "arms")):
+			rig.carry = "low"
+		else:
+			rig.carry = "one" if rig.gun == "dc15a" else "walk"
+			rig.one_hand_w = 1.0
 
 
 ## The landing in the prize's hangar. opts: party (their leader first), kind,

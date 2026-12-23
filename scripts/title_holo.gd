@@ -39,7 +39,7 @@ const DARK := 0.85                    ## ... with nothing on the table
 ## towards you, `high` = its middle over the lens. `red` = the enemy.
 const CLONES := [
 	{"id": "minks", "who": "minks", "does": [["walk/parade", [1.2, SALUTE]], ["walk/folded"]]},
-	{"id": "rook", "who": "rook", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
+	{"id": "rook", "who": "rook", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]], "twin": TWIRLS},
 	{"id": "hunker", "who": "hunker", "does": [["walk/hips", [1.2, "title/salute_hips"]], ["walk/folded"]]},
 	{"id": "soi", "who": "tessek", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
 	{"id": "vale", "who": "vale", "does": [["walk/parade", [1.2, SALUTE]], ["walk/folded"]]},
@@ -48,6 +48,8 @@ const CLONES := [
 	{"id": "marker", "who": "sully", "gun": true, "does": [["idle", [0.8, "aim"], [5.6, ""]], [RIFLE, [1.0, CHECK]]]},
 	{"id": "bell", "who": "torque", "gun": true, "does": [[RIFLE, [1.0, CHECK]], [GUARD]]},
 ]
+## What an ARC does there with his two pistols: round his fingers and up.
+const TWIRLS := [["idle", [1.0, "twirl"], [4.4, "aim"], [7.4, ""]], ["idle", [0.8, "aim"], [4.2, ""], [5.6, "twirl"]]]
 const RIFLE := "hub/rifle_idle"                 ## how they stand with one: check_rifle begins and ends in it
 const CHECK := "shuttle/check_rifle"
 const GUARD := "title/guard"                    ## his rifle up across his chest, his eyes going round
@@ -75,7 +77,7 @@ const CRAFT := [
 	# where: to his left, ahead of the middle; `faces` = degrees to his left)
 	{"id": "squad", "squad": [
 		{"who": "minks", "at": Vector2(0.0, 0.62), "way": ["walk/parade", [1.0, COMMS]]},
-		{"who": "rook", "gun": true, "at": Vector2(-0.9, 0.1), "faces": -14.0, "way": [RIFLE, [3.0, CHECK]]},
+		{"who": "rook", "gun": true, "at": Vector2(-0.9, 0.1), "faces": -14.0, "way": [RIFLE, [3.0, CHECK]], "twin": [TWIRLS[0]]},
 		{"who": "sully", "gun": true, "at": Vector2(0.86, 0.02), "faces": 24.0, "way": ["idle", [1.8, "aim"], [7.4, ""]]},
 		{"who": "torque", "gun": true, "at": Vector2(-0.45, -0.72), "faces": -8.0, "way": [GUARD]},
 		{"who": "pike", "gun": true, "at": Vector2(0.6, -0.74), "faces": 8.0, "way": [EASY]}],
@@ -448,7 +450,7 @@ static func caption(show: Dictionary) -> Array:
 
 func _make(show: Dictionary) -> Node3D:
 	if show.has("who"):
-		var ways: Array = show.does
+		var ways: Array = show.twin if show.has("twin") and _two(show.who) else show.does
 		var way: Array = ways[randi() % ways.size()]
 		var man := _man(show.who, show.get("gun", false), way[0])
 		_does = way.slice(1).map(func(d): return [d[0], d[1], 0])
@@ -458,8 +460,9 @@ func _make(show: Dictionary) -> Node3D:
 		var all := Node3D.new()
 		for i in (show.squad as Array).size():
 			var one: Dictionary = show.squad[i]
-			var man := _man(one.who, one.get("gun", false), one.way[0])
-			_does.append_array((one.way as Array).slice(1).map(func(d): return [d[0], d[1], i]))
+			var way: Array = one.twin[0] if one.has("twin") and _two(one.who) else one.way
+			var man := _man(one.who, one.get("gun", false), way[0])
+			_does.append_array(way.slice(1).map(func(d): return [d[0], d[1], i]))
 			man.position = Vector3(one.at.x, 0, one.at.y)
 			man.rotation.y = deg_to_rad(float(one.get("faces", 0.0)))
 			all.add_child(man)
@@ -509,8 +512,13 @@ func _make(show: Dictionary) -> Node3D:
 	return hold
 
 
+## Does he carry two pistols?
+func _two(id: String) -> bool:
+	return Guns.in_look(Cast.look_of(id)) == "twin"
+
+
 func _man(id: String, gun: bool, stands := "") -> TrooperRig:
-	var rig := TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), gun)
+	var rig := TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id) if _two(id) else Guns.plain(Cast.look_of(id)), gun)
 	rig.settle = EASE
 	rig.libs = ["title"]
 	if gun:
@@ -550,6 +558,10 @@ func _play(dt: float) -> void:
 	else:
 		_stand.transform = Transform3D.IDENTITY
 		_thing.rotation.y = deg_to_rad(_turn)
+	for m: TrooperRig in _men:
+		# (Two pistols go up at whoever stands before him, however he's turned.)
+		if m.hold != null and m.body != null:
+			m.body.aim_at = m.to_global(Vector3(0.0, 1.4, 9.0)) if m.get_meta("aims", false) else null
 	while not _does.is_empty() and _t >= float(_does[0][0]):
 		var next: Array = _does.pop_front()
 		_act(String(next[1]), int(next[2]) if next.size() > 2 else 0)
@@ -576,10 +588,15 @@ func _act(what: String, who := 0) -> void:
 		"":
 			var stands := String(rig.get_meta("stands", "idle"))
 			rig.drive(stands, float(PACE.get(stands, 1.0)), EASE)
+			rig.set_meta("aims", false)
 		"aim":
 			rig.drive("idle_aiming", 1.0, 0.7)
+			rig.set_meta("aims", rig.hold != null)
 		"kneel":
 			rig.drive("idle_crouching_aiming", 1.0, 0.8)
+		"twirl":
+			if rig.hold != null:
+				rig.hold.twirl(2)
 		_:
 			rig.gesture(what, 0.55, float(PACE.get(what, 1.0)), 0.0, float(LEAVES.get(what, 0.0)))
 			if what == CHECK:

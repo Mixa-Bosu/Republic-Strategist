@@ -30,7 +30,7 @@ const RANKS := ["lance", "corporal", "sergeant", "warrant", "2lt", "lieutenant",
 const CLASS_STEPS := 4       # the first ones in RANKS: his class's. The rest: an officer's
 
 ## Perks that add to his health, and by how much.
-const HEALTH := {"inf_drilled": 2, "pil_suit": 1, "riot_rock": 2}
+const HEALTH := {"inf_drilled": 2, "pil_suit": 1, "riot_rock": 2, "hvy_back": 1}
 
 ## "gives": the ability (Abilities.UTIL) the perk puts on his action bar.
 const TREES := {
@@ -38,7 +38,7 @@ const TREES := {
 		[{"id": "inf_drilled", "name": "Drilled", "desc": "Health: +2"},
 		{"id": "inf_shoulder", "name": "Shoulder to Shoulder", "desc": "Next to another clone: +10 aim"}],
 		[{"id": "inf_fire_move", "name": "Fire and Move", "desc": "After shooting first: 1 move left"},
-		{"id": "inf_bandolier", "name": "Bandolier", "desc": "Thermal detonators: +1"}],
+		{"id": "inf_bandolier", "name": "Bandolier", "desc": "Thermal detonators or RPS-6 rockets: +1"}],
 		[{"id": "inf_suppress", "name": "Suppressing Fire", "gives": "suppress"},
 		{"id": "inf_double", "name": "Double Tap", "gives": "double"}],
 		[{"id": "inf_hold", "name": "Hold the Line", "desc": "First time down: stays up, 1 health, 3 actions next turn"}],
@@ -92,12 +92,21 @@ const TREES := {
 	],
 	"ordnance": [
 		[{"id": "ord_arm", "name": "Strong Arm", "desc": "Throw range: +3"},
-		{"id": "ord_satchel", "name": "Full Satchel", "desc": "Thermal detonators: +1"}],
+		{"id": "ord_satchel", "name": "Full Satchel", "desc": "Thermal detonators or RPS-6 rockets: +1"}],
 		[{"id": "ord_shaped", "name": "Shaped Charges", "desc": "Explosives vs super battle droids, droidekas, turrets: +2 damage"},
 		{"id": "ord_safe", "name": "Danger Close", "desc": "Explosives: no friendly fire"}],
 		[{"id": "ord_popper", "name": "Droid Popper", "gives": "popper"},
 		{"id": "ord_rocket", "name": "Rocket", "gives": "rocket"}],
 		[{"id": "ord_chain", "name": "Chain Reaction", "desc": "Destroyed droids explode: 2 damage to adjacent droids"}],
+	],
+	"heavy": [
+		[{"id": "hvy_brace", "name": "Braced", "desc": "Without moving: +10 aim, +15 crit"},
+		{"id": "hvy_back", "name": "Strong Back", "desc": "Move: +1\nHealth: +1"}],
+		[{"id": "hvy_heads", "name": "Heads Down", "desc": "Every droid shot at: -15 aim, 1 turn"},
+		{"id": "hvy_chew", "name": "Chew Through", "desc": "Droids in cover: +1 damage\nShots destroy the target's half cover"}],
+		[{"id": "hvy_sweep", "name": "Sweep", "gives": "sweep"},
+		{"id": "hvy_wall", "name": "Wall of Fire", "gives": "wall"}],
+		[{"id": "hvy_hot", "name": "Barrels Hot", "desc": "Each turn firing without moving: +1 damage (max +3)"}],
 	],
 	"arc": [
 		[{"id": "arc_close", "name": "Close Assault", "desc": "Within 4 tiles: +10 aim, +20 crit"},
@@ -403,6 +412,10 @@ static func fill(t: Dictionary, lean := 0) -> void:
 ## His buttons in a battle: the class's own, then what his perks give.
 static func abilities(t: Dictionary) -> Array:
 	var out := Abilities.class_buttons(Classes.of(t)).duplicate()
+	# (A launcher on his back takes the place of his detonators; Bell's of his one.)
+	for k in ["detonators", "grenade"]:
+		if k in out and String(Bodygroups.of(t).back) == "rocket":
+			out[out.find(k)] = "rps6"
 	for id in owned(t):
 		var p := info(id)
 		if p.has("gives"):

@@ -122,7 +122,7 @@ func research_problem(node_id: String) -> String:
 		return "Unknown project."
 	if is_done(node_id):
 		return "Already researched."
-	if n.branch == "ground" and g.json_led:
+	if String(n.get("perk", "")).begins_with("team_") and g.json_led:
 		return "Tracker campaign: %d already" % TeamSize.limit()
 	var a := active()
 	if not a.is_empty():
@@ -179,6 +179,7 @@ func _finish_research() -> void:
 		got = "Available for every ship."
 	else:
 		got = "%s." % Research.PERKS.get(n.get("perk", ""), n.about)
+	Handbooks.project_done(id)
 	g._report("Research complete: %s. %s" % [n.name, got], "research_done", {"project": n.name, "what": got})
 
 

@@ -213,6 +213,7 @@ const TURN_WARP := 0.75
 ##     goes up to his strap over GRAB_T, getting there GRAB_AFTER after.
 ##     It goes up in front of him (GRAB_HUNG, by GRAB_VIA, to the bar).
 const HANG_T := 0.5
+const DOWN_AFTER := 0.55       ## (a Z-6 goes from upright to low at his side this long after it)
 const SETTLE := 0.45
 const GRAB_T := 0.85
 const GRAB_AFTER := 0.25
@@ -817,6 +818,18 @@ static func _runner(b: Boarding, m: Dictionary, dt: float) -> void:
 	_move(b, m, dt)
 	var t_land := float(m.t_land)
 	var t_set := float(m.t_set)
+	# ---- anything longer or heavier than a carbine is in both hands all the
+	# way across, up before him as he goes in, and stood on her floor by his
+	# boots; an ARC's pistols stay in their holsters
+	if rig.gun != "":
+		var how := "run"
+		if t >= t_set - 0.3:
+			how = "stand"
+		elif t >= t_land + DOWN_AFTER:
+			how = "down"
+		elif t >= float(m.t_up) - 0.35:
+			how = "close"
+		CineMoves.carry(rig, how)
 	# ---- his rifle. Trailed, it is in the one hand all the way: its muzzle
 	# down beside him, swinging with his arm as he runs, and hanging once he
 	# is in her. The others have it in both hands until they are in her.
@@ -828,6 +841,8 @@ static func _runner(b: Boarding, m: Dictionary, dt: float) -> void:
 	else:
 		rig.one_hand = DropOff.LOW_WAY
 		rig.one_hand_w = hang
+	if rig.gun != "":
+		rig.one_hand_w = 0.0
 	# ---- a hand up to his strap as he comes round
 	var t_grab := t_set + GRAB_AFTER
 	var grab := TrooperRig.ease(t, t_grab - GRAB_T, t_grab)
@@ -901,7 +916,11 @@ static func _boss(b: Boarding, dt: float) -> void:
 		var runs := TrooperRig.ease(t, float(leg.t0), float(leg.t0) + 0.4)
 		rig.one_hand = DropOff.LOW_WAY.lerp(DropOff.TRAIL + Vector3(0.0, 0.0, DropOff.TRAIL_SWING * reach.z), runs)
 		carry *= 1.0 - runs
-	if carry > 0.0:
+	if rig.gun != "":
+		# (Not a carbine: in its own hold, his left hand still free for them.)
+		CineMoves.carry(rig, "run" if String(leg.kind) == "path" else "direct")
+		rig.one_hand_w = 0.0 if String(leg.kind) == "path" else 1.0
+	elif carry > 0.0:
 		var B := rig.global_transform.basis.orthonormalized()
 		rig.reach_hand("r", rig.bone_pos("r_upper") + B * DropOff.LOW_HAND * (rig.height() / 1.8), B * Vector3(0.04, -0.8, 0.6), B * Vector3(-0.3, -0.4, -0.85), 1.0, carry)
 		rig.regrip()

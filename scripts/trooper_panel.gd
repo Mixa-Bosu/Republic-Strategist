@@ -204,6 +204,7 @@ func _fit() -> void:
 	_calls.visible = not _wide()
 	_lines.visible = not _wide()
 	_lego_box.visible = _lego.texture != null and not _wide()
+	_top.queue_sort.call_deferred()      # (the first time it's shown, the tabs stayed on top of his name)
 
 
 ## Nobody picked (no clones at all).
@@ -274,7 +275,9 @@ func _fill_calls() -> void:
 	if parts.has("shoulder"):
 		_calls.add_child(_call("shield", "Pauldron", "shoulder", _values(parts.shoulder), "shoulder"))
 	if parts.has("back"):
-		_calls.add_child(_call("crate", "Backpack", "back", _values(parts.back), "back"))
+		_calls.add_child(_call("crate", "Backpack", "back", _values(_backs(parts.back)), "back"))
+	if _guns().size() > 1:
+		_calls.add_child(_call("battle/shoot", "Blaster", "gun", _guns(), "hand"))
 	_calls.add_child(_call("person", "Armour", "armour", _kits(), "hip"))
 	if not kit.begins_with("hc_"):
 		_calls.add_child(_call("paint", "Paint", "marks", Bodygroups.marks_list(kit, _t), "thigh"))
@@ -286,6 +289,17 @@ func _can_dress() -> bool:
 
 func _values(list: Array) -> Array:
 	return list.map(func(v): return [v, String(Bodygroups.VALUE_LABELS.get(v, v))])
+
+
+## What he can have on his back: a launcher is for ordnance men, once Vale has
+## worked it out (or for whoever has one).
+func _backs(list: Array) -> Array:
+	return list.filter(func(v): return v != "rocket" or _look().back == "rocket" or Guns.tube_ok(_t) and Guns.open("rps6"))
+
+
+## [blaster, its name]: what his class can carry and Vale has worked out.
+func _guns() -> Array:
+	return Guns.choices(_t).filter(func(g): return Guns.open(g)).map(func(g): return [g, String(Guns.SHORT[g])])
 
 
 ## [kit, its name, whose it is] (the regiment's full name has a line of its
@@ -301,6 +315,8 @@ func _kits() -> Array:
 
 
 func _value_of(key: String):
+	if key == "gun":
+		return "dc15s" if String(_look().gun) == "" else String(_look().gun)
 	if key != "armour":
 		return _look()[key]
 	var picked := String(_t.get("body", {}).get("armour", ""))
@@ -389,6 +405,7 @@ const SPOTS := {
 	"head": ["head", Vector3(0, 0.12, 0.1), Vector3(0, 1.62, 0)],
 	"shoulder": ["r_upper", Vector3(-0.05, 0.02, 0.04), Vector3(-0.24, 1.42, 0)],
 	"back": ["chest", Vector3(-0.14, -0.08, -0.16), Vector3(0, 1.3, 0)],
+	"hand": ["r_hand", Vector3(-0.02, 0.0, 0.06), Vector3(-0.2, 1.05, 0.2)],
 	"hip": ["pelvis", Vector3(-0.1, 0.02, 0.1), Vector3(0, 1.0, 0)],
 	"thigh": ["r_calf", Vector3(-0.03, 0.12, 0.08), Vector3(-0.12, 0.55, 0)],
 }
@@ -638,11 +655,19 @@ func _fill_kit() -> void:
 		rows.append(["Rangefinder", "range", [["none", "None"], ["up", "Up"], ["down", "Down"]]])
 	for key in ["shoulder", "back"]:
 		if parts.has(key):
-			rows.append(["Pauldron" if key == "shoulder" else "Backpack", key, _values(parts[key])])
+			rows.append(["Pauldron" if key == "shoulder" else "Backpack", key, _values(_backs(parts[key]) if key == "back" else parts[key])])
+	if _guns().size() > 1:
+		rows.append(["Blaster", "gun", _guns()])
 	for r in rows:
 		var flow := _flow(String(r[0]))
 		for opt in r[2]:
-			flow.add_child(_part(String(opt[1]), r[1], opt[0], cur[r[1]] == opt[0], opt[0]))
+			flow.add_child(_part(String(opt[1]), r[1], opt[0], _value_of(r[1]) == opt[0], opt[0]))
+	# What Vale could still work out for him.
+	var shut := Guns.choices(t).filter(func(g): return not Guns.open(g))
+	if Guns.tube_ok(t) and not Guns.open("rps6") and _look().back != "rocket" and parts.has("back") and "rocket" in parts.back:
+		shut.append("rps6")
+	if not shut.is_empty():
+		_lock_note("Research: %s" % ", ".join(shut.map(func(g): return String(Guns.SHORT[g]))))
 	var toggles := []
 	for key in ["kama", "visor", "comms", "comms2", "pads", "plate", "antenna", "holster", "straps", "cross", "clip", "gear", "chest", "kilt", "pouch"]:
 		if parts.has(key):
@@ -777,8 +802,9 @@ func _set_body(key: String, value) -> void:
 		var body := GearShop.change(t, was, key, value)
 		if GearShop.wear(t, body):
 			# What he's trying on that doesn't go with it comes off again.
+			# (A blaster goes with everything.)
 			var sets := GearShop.change(t, {}, key, value)
-			for k in _try.keys():
+			for k in (_try.keys() if key != "gun" else []):
 				var now := _look()
 				if body.keys().any(func(b): return (sets.has(b) or body[b] != was.get(b)) and now[b] != body[b]):
 					_try.erase(k)

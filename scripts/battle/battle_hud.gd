@@ -540,7 +540,8 @@ func _go_pressed() -> void:
 					if battle.util_cell_ok(battle.selected, battle.hover_cell):
 						battle._do(battle.use_util(battle.selected, battle.hover_cell))
 				"cone":
-					battle._do(battle.use_util(battle.selected, battle.ow_angle))
+					if battle.perks.cone_ok(battle.selected, String(battle.selected.util), battle.ow_angle):
+						battle._do(battle.use_util(battle.selected, battle.ow_angle))
 				"all":
 					battle._do(battle.use_util(battle.selected))
 				_:
@@ -802,7 +803,7 @@ func _weapon(u: Dictionary, wpn: String) -> String:
 		return String(Abilities.info(wpn).name)
 	if u.get("turret", false):
 		return "Tank cannons" if u.get("tank", false) else "Gun turret"
-	return {"sniper": "Sniper rifle", "pistol": "Pistol"}.get(String(u.get("weapon", "rifle")), "DC-15S")
+	return {"sniper": "Sniper rifle", "pistol": "Pistol", "dc15a": "DC-15A", "twin": "Two DC-17s", "z6": "Z-6"}.get(String(u.get("weapon", "rifle")), "DC-15S")
 
 
 static func _signed(n: int) -> String:
@@ -974,10 +975,17 @@ func _pane_util(u: Dictionary) -> void:
 			if a.has("range") and float(a.range) < 30.0:
 				rows.append(["Range", "%d tiles" % int(a.range), UITheme.TEXT])
 			_show(name_of, big, words, rows, foot, go, ok, key)
+		"cone" when uid == "sweep":
+			var list: Array = perks.swept(u, battle.ow_angle)
+			var rows := []
+			for f in list.slice(0, 5):
+				var h := int(battle.shot_info(u, f, Vector2i(-99, -99), false, "sweep").hit)
+				rows.append([String(f.t.name), "%d%%" % h, GOOD if h >= 60 else UITheme.TEXT])
+			_show(name_of, str(list.size()), "Droids in the cone" if list.size() != 1 else "Droid in the cone", rows, foot, go, not list.is_empty(), key)
 		"cone":
-			var c: Dictionary = perks.wide_cone(u, battle.ow_angle)
+			var c: Dictionary = perks.cone_of(u, uid, battle.ow_angle)
 			_show(name_of, "%d°" % roundi(rad_to_deg(float(c.half)) * 2.0), "Shots: up to %d, at droids moving in the cone" % int(c.shots), [],
-				[["%d" % roundi(float(c.range)), "tiles"], [_signed(perks.reaction_aim(u)), "aim"]], go, true, key)
+				[["%d" % roundi(float(c.range)), "tiles"], [_signed(perks.reaction_aim(u, uid)), "aim"]], go, true, key)
 		"all":
 			var list: Array = battle.util_targets(u)
 			var rows := []

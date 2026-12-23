@@ -5105,7 +5105,7 @@ func prize_parties(pid: String) -> Array:
 func _prize_man(t: Dictionary) -> float:
 	var r: Dictionary = rank_info(String(t.rank))
 	var v := (5.0 + float(r.hp)) / 5.0 * (65.0 + float(r.bonus)) / 68.0
-	return v * float({"arc": 1.4, "commando": 1.4, "ordnance": 1.25, "sniper": 1.1}.get(Classes.of(t), 1.0))
+	return v * float({"arc": 1.4, "commando": 1.4, "ordnance": 1.25, "heavy": 1.2, "sniper": 1.1}.get(Classes.of(t), 1.0))
 
 
 ## Why nobody can go aboard right now ("" if someone can).

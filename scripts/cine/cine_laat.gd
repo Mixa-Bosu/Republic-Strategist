@@ -400,8 +400,15 @@ class DoorSeat extends Node3D:
 	const HOLD_GRIP := 0.2         ## his fingers lie almost flat on the door
 	const HOLD_THUMB := 1.0        ## his thumb hooks round its edge
 	const LAP_ALONG := 0.42        ## how far down his thighs the rifle lies (0 hip, 1 knee)
-	const LAP_UP := 0.115          ## the rifle's middle above the thigh bones: on top of his armour, not in it
-	const LAP_HAND := Vector3(0.03, 0.0, -0.16)    ## where his palm is on it, in the rifle's own space
+	## How each gun lies there: its middle above the thigh bones (on top of
+	## his armour, not in it), which point along it is between his legs, and
+	## where his palm is on it (the gun's own space). "twin": on his thigh.
+	const LAPS := {
+		"": [0.115, -0.02, Vector3(0.03, 0.0, -0.16)],
+		"dc15a": [0.120, -0.10, Vector3(0.036, 0.03, -0.24)],
+		"z6": [0.185, 0.05, Vector3(0.09, 0.02, -0.16)],
+		"twin": [0.0, 0.0, Vector3(0.095, 0.0, -0.10)],
+	}
 	const LAP_GRIP := 0.6
 	var ship: Node3D
 	var rig: TrooperRig
@@ -437,6 +444,9 @@ class DoorSeat extends Node3D:
 		var thumb_side := fingers.cross(palm).normalized()
 		var at := corner - thumb_side * HOLD_IN - palm * HOLD_OFF
 		rig.lay_hand("r", S * at, B * fingers, B * palm, HOLD_ELBOW, HOLD_GRIP, HOLD_THUMB)
+		# What he carries lies there: an ARC's pistols are in their holsters.
+		var small := rig.gun in ["twin", "dc17"]
+		rig.carry = "away" if small else ""
 		# His rifle across his thighs, muzzle to his left, flat on its side
 		# with its top to his belly, so the grip lies along the top of his
 		# right thigh. (It was rolled 70 degrees and 3.5 cm lower. Casper:
@@ -454,12 +464,14 @@ class DoorSeat extends Node3D:
 		if top.dot(B.y) < 0.0:
 			top = -top
 		var gb := Basis.looking_at(barrel, -fwd)
-		var gt := Transform3D(gb, (lm + rm) * 0.5 + top * LAP_UP - gb * Vector3(0.0, 0.0, -0.02))
-		rig.gun_rest = rig.global_transform.affine_inverse() * gt
-		rig.gun_node().transform = rig.gun_rest
+		var lap: Array = LAPS.get(rig.gun, LAPS[""])
+		var gt := Transform3D(gb, (lm + rm) * 0.5 + top * float(lap[0]) - gb * Vector3(0.0, 0.0, float(lap[1])))
+		if not small:
+			rig.gun_rest = rig.global_transform.affine_inverse() * gt
+			rig.gun_node().transform = rig.gun_rest
 		# His left hand over it, the fingers round its far side.
 		var lf := (fwd * 0.8 - barrel * 0.45 - top * 0.25).normalized()
-		rig.lay_hand("l", gt * LAP_HAND, lf, -top, Vector3(0.7, -0.5, -0.3), LAP_GRIP)
+		rig.lay_hand("l", gt * (lap[2] as Vector3), lf, -top, Vector3(0.7, -0.5, -0.3), LAP_GRIP)
 
 
 ## One strap: a grab bar on a triangle of webbing. Returns {handle, web}.
@@ -589,7 +601,8 @@ static func gunship(party: Array, lively := false) -> Node3D:
 			for want in part[1]:
 				var found := false
 				for h in straps.holds:
-					if int(h.get("spot", -1)) == int(want) and not h.has("role"):
+					# (a carbine is what one hand can hold up like that)
+					if int(h.get("spot", -1)) == int(want) and not h.has("role") and (part[0] != "ready" or (h.rig as TrooperRig).gun == ""):
 						h["role"] = part[0]
 						found = true
 				if found:
@@ -1040,6 +1053,7 @@ static func _at_ease(ship: Node3D, kit: Kit) -> void:
 		var rig: TrooperRig = h.rig
 		rig.pose = "strap"
 		rig.act = {}
+		rig.carry = ""
 		rig.strap_grip = 1.0
 		rig.head_nod = 0.0
 		rig.head_tilt = 0.0
@@ -1201,6 +1215,28 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var way: Vector3 = _keys(tb, at, ways)
 			var roll := float(_keys(tb, at, rolls))
 			rig.pose = "act"
+			rig.over_w = 0.0
+			h["free"] = true
+			var th := tb - 0.1
+			rig.head_nod = float(_keys(th, at, nods))
+			rig.head_turn = float(_keys(th, at, turns))
+			rig.head_tilt = float(_keys(th, at, tilts))
+			rig.chest_lean = float(_keys(th, at, leans))
+			var eye := L * Vector3(lerpf(-0.6, -0.52, u), 1.46, lerpf(0.88, 0.82, u))
+			s.cam.fov = 33.0
+			s.look(eye + Vector3(0, bob, 0), L * Vector3(0.07, 1.43, 0.26), -3.0)
+			if rig.gun in ["twin", "z6"]:
+				# Not a rifle: an ARC draws both his pistols and spins them,
+				# a heavy heaves his cannon up and runs its barrels.
+				rig.act = {}
+				rig.carry = "reload"
+				if rig.hold != null and tb > 0.55 and int(h.get("shown", -1)) != int(t - tb):
+					h["shown"] = int(t - tb)
+					if rig.gun == "twin":
+						rig.hold.twirl(2)
+					else:
+						rig.wind_up(1.1)
+				return
 			rig.act = {"gun": way.normalized(), "gun_roll": roll, "g_fist": L * fist, "g_elbow": Vector3(-0.8, -0.55, -0.2)}
 			# His gun hand lies on the grip (the rig sees to that). His front
 			# hand is under the fore-end, palm up to it, fingers across and
@@ -1215,16 +1251,6 @@ static func _lock_and_load(s: CineShot, ship: Node3D, kit: Kit, tl: float, t: fl
 			var lay := G * _fore_at(G.basis.inverse() * palm) + wrist * Vector3(FORE_SIDE * across, 0.0, 0.0)
 			rig.act.merge({"o_lay": lay, "o_fingers": wrist * Vector3(FORE_FINGERS.x * across, FORE_FINGERS.y, FORE_FINGERS.z),
 				"o_palm": palm, "o_elbow": Vector3(0.7, -0.6, 0.1), "grip_o": FORE_GRIP})
-			rig.over_w = 0.0
-			h["free"] = true
-			var th := tb - 0.1
-			rig.head_nod = float(_keys(th, at, nods))
-			rig.head_turn = float(_keys(th, at, turns))
-			rig.head_tilt = float(_keys(th, at, tilts))
-			rig.chest_lean = float(_keys(th, at, leans))
-			var eye := L * Vector3(lerpf(-0.6, -0.52, u), 1.46, lerpf(0.88, 0.82, u))
-			s.cam.fov = 33.0
-			s.look(eye + Vector3(0, bob, 0), L * Vector3(0.07, 1.43, 0.26), -3.0)
 		_:
 			# A hand closes on a strap: it comes up behind the bar where the
 			# bar hangs, goes onto it palm first with the fingers open, and

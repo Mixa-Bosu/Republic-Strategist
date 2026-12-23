@@ -25,6 +25,10 @@ const UTIL := {
 	"detonators": {"name": "Thermal Detonators", "short": "Detonators", "icon": "grenade", "uses": 2, "cost": 2, "target": "zone", "range": 8.0,
 		"dmg": 4, "edge": 3,
 		"desc": "Damage: 4 (edge 3)\nArea: 3x3, hits allies\nRange: 8 tiles\nUses: 2\nDestroys cover"},
+	# (Casper, Dec 23: an RPS-6 "ina utility slot for a trooper (can be carried
+	# by ordinance only so it replaces the grenade)": whoever has it on his back)
+	"rps6": {"name": "RPS-6 Launcher", "short": "RPS-6", "icon": "rps6", "uses": 2, "cost": 2, "target": "zone", "range": 13.0, "dmg": 5, "edge": 3, "go": "Fire", "still": true,
+		"desc": "Damage: 5 (edge 3)\nArea: 3x3, hits allies\nRange: 13 tiles\nUses: 2\nNot after moving\nDestroys cover"},
 	"medkit": {"name": "Medkit", "icon": "medkit", "uses": 3, "cost": 1, "target": "near", "range": 1.5, "heal": 3,
 		"desc": "Heal: 3\nRange: self or next tile\nUses: 3\nCost: 1 action"},
 	"mark": {"name": "Mark Target", "short": "Mark", "icon": "mark", "uses": -1, "cost": 1, "target": "enemy", "range": 14.0,
@@ -101,6 +105,11 @@ const UTIL := {
 		"desc": "Damage: 5 (edge 2), at end of turn\nRange: next tile\nCost: 1 action\nUses: 2"},
 	"antiarmour": {"name": "Anti-Armour Round", "short": "Anti-Armour", "icon": "antiarmour", "uses": 1, "cost": 2, "target": "enemy", "range": 12.0, "dmg": 7, "edge": 2, "go": "Fire",
 		"desc": "Damage: 7 (edge 2), always hits\nIgnores shields\nUses: 1"},
+	# ---- a Heavy's, with the Z-6 (v0.150)
+	"sweep": {"name": "Sweep", "icon": "sweep", "uses": -1, "cool": 3, "cost": 2, "target": "cone", "aim": -10, "half": 32.0, "go": "Fire",
+		"desc": "Shots: 1 at every droid in the cone\nCone: 64 degrees, full range\nAim: -10\nCooldown: 3 turns"},
+	"wall": {"name": "Wall of Fire", "short": "Wall", "icon": "wall", "uses": -1, "cool": 4, "cost": 2, "target": "cone", "shots": 3, "go": "Confirm",
+		"desc": "Overwatch: double-width cone\nShots: up to 3\nAim: no overwatch penalty\nCooldown: 4 turns"},
 	# ---- an officer's, from the lieutenant's step (Casper, Dec 23)
 	"reserves": {"name": "Send the Reserves", "short": "Reserves", "icon": "reserves", "uses": 1, "cost": 2, "target": "self", "men": 2, "go": "Call them in",
 		"desc": "Arrive: 2 clones, at the landing zone\nCost: full turn\nUses: 1"},
@@ -128,7 +137,7 @@ const UTIL := {
 const FOR_CLASS := {
 	"infantry": ["grenade"], "ordnance": ["detonators"], "medic": ["medkit"], "sniper": ["pistol", "sprint"],
 	"signaller": ["rally"], "mp": ["stun", "shield"], "arf": ["mark", "sprint"], "barc": ["sprint"],
-	"pilot": ["strafe"], "arc": ["grenade"], "commando": ["grenade"],
+	"pilot": ["strafe"], "arc": ["grenade"], "commando": ["grenade"], "heavy": ["suppress"],
 }
 
 ## Slicing locked doors and taking over turrets: Signallers, and anyone the
@@ -149,7 +158,7 @@ static func info(id: String) -> Dictionary:
 
 
 ## Overwatch cone by weapon: half-angle in degrees and reach (x his range).
-const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.75]}
+const CONE := {"rifle": [20.0, 0.75], "sniper": [12.0, 1.0], "pistol": [22.0, 0.75], "dc15a": [16.0, 0.85], "twin": [26.0, 0.6], "z6": [28.0, 0.75]}
 ## Casper, Dec 21: "make the overwatch cones considerably smaller for those
 ## not recon or spotter or anything like that". The scouts keep the wide
 ## watch (80 degrees, their whole range); so does a gun turret, which can't
