@@ -75,6 +75,7 @@ func shield_up(u: Dictionary) -> float:
 	word(u, "Phalanx")
 	_v.grunt(u, "heave")
 	_v.gesture(u, "melee/block", 1.3)
+	Sfx.play_at("shield_raise", _v.v_of(u))
 	return 0.5
 
 
@@ -97,7 +98,7 @@ func remote(u: Dictionary, at: Vector2i) -> float:
 	var to := _v.cell_pos(at) + Vector3(0, 1.0, 0)
 	var t := f.point(to) if f != null else 0.4
 	_v.after(t * 0.4, func():
-		Sfx.play_at("console_beeps", _v.v_of(u), -6.0)
+		Sfx.play_at("hack_work", _v.v_of(u))
 		_v.fx.crackle(to, 5, 0.5))
 	return t + 0.3
 
@@ -126,7 +127,8 @@ func pin(u: Dictionary, what: Dictionary) -> float:
 			if not is_instance_valid(rig) or not is_instance_valid(on) or not rig.has_method("muzzle"):
 				return
 			rig.recoil()
-			Sfx.play_at("blaster_clone", on.get_parent() if i % 3 else _v.v_of(u), -2.0 if i % 3 else 1.0, 0.12)
+			var gun := _v.gun_sound(u)
+			Sfx.play_at(gun[0], _v.v_of(u), float(gun[1]) - (4.0 if i % 3 else 1.0), 0.12)
 			var from: Vector3 = rig.muzzle()
 			var side := (on.position - from).cross(Vector3.UP).normalized()
 			var to: Vector3 = on.position + side * randf_range(-0.95, 0.95) + Vector3(0, randf_range(0.05, 1.7), 0)
@@ -174,7 +176,7 @@ func rocket(u: Dictionary, cell: Vector2i, hits: Array, straight := false) -> fl
 		var from: Vector3 = rig.muzzle() if rig.has_method("muzzle") else from0
 		var way := (to - from).normalized()
 		rig.recoil()
-		Sfx.play_at("turbolaser", _v.v_of(u), -7.0, 0.05, 1.5)
+		Sfx.play_at("rocket_launch", _v.v_of(u), 0.0, 0.05)
 		_v.fx.muzzle(from, way, AMBER, 1.6)
 		# What comes out of the back of it.
 		_v.fx.puff(from - way * 0.7, 7, Color(0.75, 0.73, 0.7, 0.6), 0.7, 1.4, 1.0)
@@ -221,7 +223,7 @@ func baton(u: Dictionary, what: Dictionary, h: Dictionary) -> float:
 	_v.grunt(u, "heave", 0.0, lead)
 	_v.after(lead + SWING_AT, func():
 		Sfx.play_at("hit", at, 0.0, 0.05, 0.8)
-		Sfx.play_at("droid_down", at, -9.0, 0.05, 1.6)
+		Sfx.play_at("zap_stun", at, -2.0, 0.05)
 		_v.fx.sparks(_v.hit_place(what), Vector3.UP, 14, ZAP, 1.1)
 		_v.fx.crackle(_v.hit_place(what), 9, 0.8)
 		_struck(u, what, h, 1.6))
@@ -267,7 +269,7 @@ func cable(u: Dictionary, what: Dictionary, path: Array) -> float:
 	var out := clampf(from.distance_to(_v.hit_place(what)) / 30.0, 0.12, 0.4)
 	var pull := 0.3 + 0.16 * path.size()
 	_v.after(lead, func():
-		Sfx.play_at("gear_click", _v.v_of(u), 0.0)
+		Sfx.play_at("tow_cable", _v.v_of(u), 0.0, 0.03)
 		var line := _line(0.014)
 		var tw := _v._tw()
 		tw.bind_node(line)
@@ -293,7 +295,7 @@ func popper(u: Dictionary, cell: Vector2i, zapped: Array) -> float:
 		return 0.0
 	var at := _v.cell_pos(cell) + Vector3(0, 0.12, 0)
 	return _lob(u, at, _ball(Color("9fb4c8"), Color("7fd0ff"), 0.07), func():
-		_ear("droid_down", at, -2.0, 1.7)
+		_ear("zap_stun", at, 2.0)
 		_v.fx.flash(at + Vector3(0, 0.8, 0), Color("9fdcff"), 6.0, 8.0, 0.45)
 		_ring(at, Color("8fd8ff"), CELL * 3.4, 0.45)
 		for i in 5:
@@ -309,7 +311,7 @@ func bacta(u: Dictionary, cell: Vector2i, helped: Array) -> float:
 		return 0.0
 	var at := _v.cell_pos(cell) + Vector3(0, 0.12, 0)
 	return _lob(u, at, _ball(Color("e8f2ee"), GREEN, 0.075), func():
-		_ear("job_torch", at, -4.0, 1.5)
+		_ear("gas_burst", at, 0.0, 1.15)
 		_ring(at, GREEN, CELL * 3.2, 0.6)
 		for i in 7:
 			var a := TAU * i / 7.0
@@ -323,7 +325,7 @@ func smoke(u: Dictionary, cell: Vector2i, cloud: Dictionary) -> float:
 		return 0.0
 	var at := _v.cell_pos(cell) + Vector3(0, 0.12, 0)
 	return _lob(u, at, _ball(Color("70767c"), Color("dfe8f0"), 0.07), func():
-		_ear("job_torch", at, -2.0, 0.7)
+		_ear("gas_burst", at, 0.0, 0.9)
 		_v.fx.puff(at + Vector3(0, 0.4, 0), 10, Color(0.82, 0.84, 0.87, 0.8), 1.7, 3.0, 1.4)
 		cloud.node = _cloud(cloud.cells)
 		_smoke.append(cloud)) + 0.7
@@ -339,7 +341,7 @@ func flare(u: Dictionary, cell: Vector2i) -> float:
 	var lead := f.point(over) * 0.45 if f != null else 0.2
 	_v.after(lead, func():
 		var from := _hand(u, "l")
-		Sfx.play_at("turbolaser", _v.v_of(u), -12.0, 0.05, 2.2)
+		Sfx.play_at("rocket_launch", _v.v_of(u), -5.0, 0.05, 1.4)
 		_v.fx.muzzle(from, (over - from).normalized(), AMBER, 0.8)
 		var star := Node3D.new()
 		_v._fx.add_child(star)
@@ -356,6 +358,7 @@ func flare(u: Dictionary, cell: Vector2i) -> float:
 		tw.tween_property(star, "position", over, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_callback(func():
 			_lights.append(star)
+			Sfx.play_at("flare_burn", star, 0.0, 0.03)
 			glow.scale = Vector3.ONE * 2.2
 			var l := OmniLight3D.new()
 			l.light_color = Color(1.0, 0.8, 0.52)
@@ -394,7 +397,7 @@ func dart(u: Dictionary, cell: Vector2i, found: Array) -> float:
 	_v.after(lead, func():
 		Sfx.play_at("blaster_light", _v.v_of(u), -6.0, 0.05, 1.7)
 		_fly(_ball(Color("30363c"), BLUE, 0.04), _hand(u, "l"), at, 0.32, 0.9, func():
-			_ear("console_beeps", at, -4.0, 1.2)
+			_ear("target_ping", at, 0.0)
 			_ring(at, BLUE, CELL * 5.0, 0.8)
 			_v.after(0.3, func(): _ring(at, BLUE, CELL * 5.0, 0.8))
 			for i in found.size():
@@ -421,7 +424,7 @@ func probe(u: Dictionary, found: Array) -> float:
 		var fly := clampf(at.distance_to(over) / 26.0, 0.18, 0.6)
 		tw.tween_property(ball, "position", over, fly).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_callback(func():
-			_ear("console_beeps", over, -8.0, 1.6)
+			_ear("target_ping", over, -2.0)
 			_ring(over - Vector3(0, 2.9, 0), BLUE, CELL * 1.6, 0.5)
 			word(f, "Marked"))
 		tw.tween_interval(0.12)
@@ -440,7 +443,7 @@ func lay_mine(u: Dictionary, mine: Dictionary) -> float:
 	var at := _v.cell_pos(mine.cell)
 	var disc := _disc()
 	return _lob(u, at + Vector3(0, 0.05, 0), disc, func():
-		Sfx.play_at("gear_click", _v._fx, -4.0)
+		Sfx.play_from("charge_set", _v._fx, at)
 		_put_mine(mine)) + 0.3
 
 
@@ -470,7 +473,7 @@ func stick(u: Dictionary, charge: Dictionary) -> float:
 	var lead := _step_up(u, on, 0.9, 1.0)
 	_v.after(maxf(0.0, lead - 0.15), func(): _v.gesture(u, "gest/hands_forward", 1.8))
 	_v.after(lead + 0.2, func():
-		Sfx.play_at("gear_click", _v.v_of(on), 0.0, 0.0, 0.8)
+		Sfx.play_at("charge_set", _v.v_of(on), 0.0, 0.03)
 		var box := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.16, 0.12, 0.07)
@@ -538,6 +541,7 @@ func shells(u: Dictionary, cell: Vector2i, cells: Array, hits: Array) -> float:
 	order = order.slice(0, SHELLS - 1)
 	order.append(cell)
 	var t := 1.0
+	_v.after(t - 0.55, func(): Sfx.play_from("shell_in", _v._fx, _v.cell_pos(cell)))
 	for c in order:
 		var last: bool = c == cell
 		var to: Vector3 = _v.cell_pos(c) + Vector3(randf_range(-0.3, 0.3), 0.05, randf_range(-0.3, 0.3))
@@ -617,7 +621,7 @@ func supply(u: Dictionary, cell: Vector2i) -> float:
 		tw.bind_node(crate)
 		tw.tween_property(crate, "position", rest, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(func():
-			Sfx.play_at("job_crate", crate, 4.0, 0.0, 0.7)
+			Sfx.play_at("crate_land", crate, 0.0, 0.03)
 			_v.fx.puff(at + Vector3(0, 0.15, 0), 9, Color(_v.fx.dust.lightened(0.1), 0.7), 1.3, 1.6, 1.2)
 			_v.fx.shake = maxf(_v.fx.shake, 0.25)
 			_v.solid.add(crate)
@@ -679,7 +683,7 @@ func _winch(what: Dictionary, laat: Node3D) -> void:
 	var door := func() -> Vector3: return laat.position + Vector3(0, -0.5, 0)
 	var hold := func() -> Vector3: return _v.hit_place(what)
 	var line := _line(0.03)
-	Sfx.play_at("gear_click", man, 0.0)
+	Sfx.play_at("tow_cable", man, 0.0, 0.03)
 	var from := man.position
 	var tw := _v._tw()
 	tw.bind_node(line)
@@ -735,7 +739,8 @@ func sliced(u: Dictionary, what: Dictionary) -> float:
 		return 0.0
 	var t := _v.point_out(u, what)
 	_v.after(t * 0.45, func():
-		Sfx.play_at("console_beeps", _v.v_of(u), -4.0, 0.0, 1.2)
+		Sfx.play_at("hack_work", _v.v_of(u))
+		Sfx.play_at("zap_stun", _v.v_of(what), -3.0)
 		_v.fx.crackle(_v.hit_place(what), 9, 0.8, BLUE)
 		_v.grunt(what, "zap"))
 	word(what, "Sliced", t * 0.45 + 0.1)

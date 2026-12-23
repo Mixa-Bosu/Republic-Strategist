@@ -276,6 +276,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 		_air = CineWeather.Field.new(sky_look, _sun, camera.environment)
 		_air.told_when = rules != null and rules.air.kind == "thunder"
 		add_child(_air)
+	if not indoor and CineWeather.beds(sky_look).is_empty():
+		Sfx.loop(CineWeather.calm(sky_look), self, CineWeather.FIELD_BED_DB + 3.0)
 
 	# Cover from the grid. The compound (walls, doors, terminals) builds its own.
 	var rock_col := Color(b.rock)
@@ -503,8 +505,8 @@ func set_doors(open: Array, states: Array = []) -> void:
 		var tw := _tw().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(top, "position:y", 1.3 if open[i] else 0.0, 0.3)
 		tw.tween_property(bottom, "position:y", -0.9 if open[i] else 0.0, 0.3)
-		if visible and open[i]:
-			Sfx.play_at("ui_click", top, 1.0)
+		if visible and (open[i] or i < _door_open.size()):
+			Sfx.play_at("field_door", top, 0.0 if open[i] else -5.0, 0.03, 1.0 if open[i] else 0.9)
 
 
 ## Droids your men can't see aren't drawn.
@@ -1646,7 +1648,7 @@ func shield_cut(u: Dictionary) -> void:
 		return
 	_set_bubble(u, 0.0)
 	fx.crackle(hit_place(u), 12)
-	Sfx.play_at("droid_down", v.node, -4.0, 0.0, 1.4)
+	Sfx.play_at("shield_down", v.node, 0.0, 0.03)
 	call_out(u, "Shield off")
 
 
@@ -1674,7 +1676,7 @@ func radio(u: Dictionary, what: String) -> float:
 				rig.call_up(true)
 				if f != null:
 					f.settle()
-				Sfx.play_at("droid_radio_call", v.node, 0.0, 0.03)
+				Sfx.play_at("radio_droid", v.node, 0.0, 0.03)
 				grunt(u, "panic" if what == "start" else "chat", 0.0, 0.35))
 			return 3.4 if what == "start" else 2.3
 		"through":
@@ -1762,6 +1764,7 @@ func walk_in_dark(u: Dictionary, path: Array, seen: Array, delay := 0.0, dash :=
 func contact(u: Dictionary, who: Array, word: String, delay := 0.0) -> float:
 	call_out(u, word, delay)
 	grunt(u, "spot", 2.0, delay)
+	after(delay, func(): Sfx.play("contact"))
 	after(delay, func():
 		var near: Dictionary = who[0]
 		for w in who:
@@ -2015,6 +2018,28 @@ func _shot_plan(u: Dictionary, target: Dictionary, stun := false) -> Dictionary:
 
 const BOLT_SPEED := 62.0
 
+
+## What his gun sounds like: [sound, dB].
+func gun_sound(u: Dictionary, stun := false) -> Array:
+	var rig: Variant = _units.get(u.t.uid, {}).get("rig")
+	if stun:
+		return ["stun_shot", 0.0]
+	if rig is CityView.TankRig:
+		return ["tank_cannon", 0.0]
+	if rig is TurretRig:
+		return ["turret_shot", 0.0]
+	if rig is DroidekaRig:
+		return ["blaster_droideka", 0.0]
+	if rig is DroidRig and (rig as DroidRig).kind == "b2":
+		return ["blaster_b2", 0.0]
+	if rig is TrooperRig and (rig as TrooperRig).sidearm:
+		return ["blaster_pistol", 0.0]
+	if String(u.get("weapon", "")) == "sniper":
+		return ["blaster_sniper", 0.0]
+	# (Casper's own two, v0.55: a clone's rifle, a droid's E-5.)
+	return ["blaster_light", 0.0] if u.side == Game.CIS else ["blaster_clone", 2.0]
+
+
 ## Step out, aim, fire a burst, after `delay`. Returns how long it takes (from
 ## the delay). crit: the number flies bigger, in orange. stun: a blue stun round.
 ## soaked: what a droideka's shield took off it.
@@ -2052,15 +2077,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 			if not is_instance_valid(v.rig) or not is_instance_valid(tv.node):
 				return
 			v.rig.recoil()
-			# Casper's sounds (v0.55): a clone's rifle is the blaster bolt; a
-			# droid's E-5 and an officer's pistol are the lighter shot, the
-			# pistol's a little higher.
-			if u.side == Game.CIS:
-				Sfx.play_at("blaster_light", v.node)
-			elif v.rig is TrooperRig and (v.rig as TrooperRig).sidearm:
-				Sfx.play_at("blaster_light", v.node, 0.0, 0.06, 1.25)
-			else:
-				Sfx.play_at("blaster_clone", v.node, 2.0)
+			var gun := gun_sound(u, stun)
+			Sfx.play_at(gun[0], v.node, gun[1])
 			var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.0, 0)
 			# A hit is the last bolt of the burst; the others may go wide.
 			var to: Vector3 = tv.node.position + Vector3(0, plan.up * (tv.rig as Node3D).scale.y, 0)
@@ -2082,6 +2100,9 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 				var miss := _miss_place(u, target, from)
 				to = miss[0]
 				ends = miss[1]
+				after(from.distance_to(tv.node.position) / BattleFx.SPEED, func():
+					if is_instance_valid(tv.node):
+						Sfx.play_at("bolt_past", tv.node))
 				# (Or a shield they are both under.)
 				if goals != null and goals.stops(from, to):
 					to = goals.skin(from, to)
@@ -2115,7 +2136,7 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		if bubble != null:
 			_float_text(tv.node.position + Vector3(0, 2.5 if dmg > 0 else 1.9, 0), "Shield -%d" % soaked if left > 0.0 else "Shield down", Color("8fd8ff"))
 			if left <= 0.0:
-				Sfx.play_at("droid_down", tv.node, -6.0, 0.0, 1.5)
+				Sfx.play_at("shield_down", tv.node, 0.0, 0.03)
 				fx.crackle(hit_place(target), 8)
 		if tv.rig is DroidekaRig:
 			tv.shots = int(tv.shots) - 1
@@ -2125,7 +2146,8 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 		_float_text(tv.node.position + Vector3(0, 1.9, 0), txt, Color("ffb347") if crit and hit else (Color("ff8080") if hit else Color("dde6f2")), 1.35 if crit else 1.0)
 		var push: Vector3 = (tv.node.position - v.node.position).normalized()
 		if hit:
-			Sfx.play_at("hit", tv.node, -4.0)
+			if stun:
+				Sfx.play_at("zap_stun", tv.node)
 			if tf != null:
 				tf.rock(push, 1.5 if crit else 1.0)
 		if killed:
@@ -2391,6 +2413,8 @@ func drag(u: Dictionary, m: Dictionary, path: Array) -> float:
 	lead = maxf(lead, 0.45)
 	grunt(u, "heave", 0.0, lead + 0.2)
 	grunt(m, "groan", 0.0, lead + 0.9)
+	for k in int(pull * DRAG_HEAVE * 0.5) + 1:            # (every other pull)
+		after(lead + grip + k * 2.0 / DRAG_HEAVE, func(): Sfx.play_at("drag_body", mn))
 	return lead + grip + pull + 0.8
 
 
@@ -2408,6 +2432,7 @@ func heal(target: Dictionary, u := {}, n := 3) -> float:
 		var tf := fighter(target)
 		if tf != null and tf.target.is_empty():
 			tf.mind(v_of(u).position + Vector3(0, 1.55, 0), t + 0.8, 40.0)
+	after(maxf(0.0, t - 0.5), func(): Sfx.play_at("medkit", v.node))
 	after(t, func():
 		var at := hit_place(target)
 		fx.glow_up(at, Color("7dffb0"))
@@ -2568,6 +2593,14 @@ func look_from(dist: float, pitch: float) -> void:
 		_update_camera(), 0.0, 1.0, 0.7)
 
 
+## What it sounds like when somebody works at a thing: [while he is at it, as it gives].
+const WORK := {"slice": ["hack_work", "hack_done"], "core": ["hack_work", "hack_done"], "intel": ["hack_work", "hack_done"],
+	"turret_turn": ["hack_work", "hack_done"], "turret_off": ["hack_work", "hack_done"], "cut": ["hack_work", "hack_done"],
+	"jam": ["hack_work", "hack_done"], "cameras": ["hack_work", "hack_done"], "doors_open": ["hack_work", "hack_done"],
+	"doors_lock": ["hack_work", "hack_done"], "disarm": ["hack_work", "hack_done"], "off": ["hack_work", ""], "lights": ["hack_work", ""],
+	"lamp_off": ["hack_work", ""], "free": ["hack_work", ""], "loot": ["locker_open", ""],
+	"plant": ["charge_set", ""], "charge": ["charge_set", ""], "sticky": ["charge_set", ""], "breach": ["charge_set", ""], "blow": ["charge_set", ""]}
+
 ## At a door's lock, a terminal, a locker: he turns to it and works it.
 func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 	var f := fighter(u)
@@ -2579,12 +2612,16 @@ func use_at(u: Dictionary, c: Vector2i, act := "") -> float:
 		var boot := f.kick(cell_pos(c))
 		if boot >= 0.0:
 			after(boot, func():
-				Sfx.play_at("hit", _units[u.t.uid].node, 0.0, 0.1, 0.6)
+				Sfx.play_at("door_ram", _units[u.t.uid].node, 0.0, 0.06)
 				fx.puff(cell_pos(c) + Vector3(0, 0.4, 0), 5, Color(fx.dust.lightened(0.1), 0.5), 0.7, 0.4))
 			return boot
 	var at: Vector3 = (_units[u.t.uid].node as Node3D).position + way.normalized() * minf(0.62, way.length()) + Vector3(0, 1.12, 0)
 	var long := 0.9 if act in ["slice", "core", "intel", "turret_turn", "turret_off", "plant"] else 0.45
 	var t := f.work(at, long)
+	var hear: Array = WORK.get(act, ["", ""])
+	for i in 2:
+		if hear[i] != "":
+			after(t if i == 0 else t + long, func(): Sfx.play_from(hear[i], _fx, at, 0.0, 0.03))
 	if act in ["slice", "turret_turn"]:
 		after(t + 0.2, func(): fx.crackle(at, 5, 0.3))
 	return t + long
@@ -2620,7 +2657,11 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 	v.rig.state = TrooperRig.IDLE
 	if v.has("fighter"):
 		(v.fighter as Fighter).fall()
-	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
+	if not v.rig is TurretRig:
+		if u.t.get("droid", false):
+			Sfx.play_at("droid_break", v.node)
+		else:
+			after(0.45, func(): Sfx.play_at("body_fall", v.node))      # (as he gets to the ground)
 	grunt(u, "down")
 	if v.rig is MissionView.ProjectorRig:
 		goals.drop_shield(v)
@@ -2632,6 +2673,7 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		# A turret goes dark and slumps where it stands.
 		(v.rig as TurretRig).set_eye(Color("1a1a1a"))
 		_tw().tween_property(v.rig, "rotation:x", 0.3, 0.6)
+		Sfx.play_at("boom_big", v.node, -5.0, 0.08, 1.15)
 		fx.explosion(v.node.position + Vector3(0, 0.6, 0), 0.7)
 		fx.smoulder(v.node, 12.0)
 		return
@@ -2788,6 +2830,7 @@ func _shatter(at: Vector3, reach: float) -> void:
 			solid.add(n.get_meta("rest"))
 		var away: Vector3 = ((n.position - at) * Vector3(1, 0, 1))
 		away = away.normalized() if away.length() > 0.1 else Vector3.ZERO
+		Sfx.play_from("cover_smash", _fx, n.position)
 		fx.puff(n.position + Vector3(0, 0.4, 0), 6, Color(fx.dust, 0.7), 1.0, 1.8, 1.2)
 		for i in 7:
 			var bit := n.duplicate() as Node3D
@@ -2826,6 +2869,8 @@ func strike(centre: Vector2i, cells: Array, hits: Array, ours: bool) -> float:
 	order.shuffle()
 	var lean := Vector3(-9.0 if ours else 9.0, 38.0, -6.0)
 	var tw := _tw()
+	Sfx.play_from("shell_in", _fx, cell_pos(centre))
+	after(0.6, func(): Sfx.play_from("boom_orbital", _fx, cell_pos(centre), 0.0, 0.03))
 	tw.tween_interval(0.25)
 	for i in order.size():
 		var c: Vector2i = order[i]
@@ -2864,11 +2909,7 @@ func _blast(at: Vector3, col: Color, size := 0.62) -> void:
 	var g := Vector3(at.x, ground_height(at.x, at.z), at.z)
 	fx.explosion(g, size, Color(1.0, 0.72, 0.38).lerp(col, 0.3))
 	_shatter(g, CELL * (1.7 if size > 0.8 else 0.8))
-	var ear := Node3D.new()
-	_fx.add_child(ear)
-	ear.position = at
-	Sfx.play_at("explosion", ear, -3.0 if size > 0.8 else -6.0, 0.2)
-	ear.create_tween().tween_callback(ear.queue_free).set_delay(4.0)
+	Sfx.play_from("boom_grenade", _fx, at, 0.0 if size > 0.8 else -3.0, 0.12)
 
 
 ## Everyone an explosion caught: the numbers, and who is thrown by it.
@@ -3541,8 +3582,8 @@ func _set_field_doors(open: Array, states: Array) -> void:
 		else:
 			tw.tween_property(d.left, "position:x", -CELL * (0.68 if open[i] else 0.25), 0.3)
 			tw.tween_property(d.right, "position:x", CELL * (0.68 if open[i] else 0.25), 0.3)
-		if visible and open[i]:
-			Sfx.play_at("ui_click", d.left, 1.0)
+		if visible and (open[i] or i < _door_open.size()):
+			Sfx.play_at("field_door", d.left, 0.0 if open[i] else -5.0, 0.03, 1.0 if open[i] else 0.9)
 
 
 # ---------------------------------------------------------------- props
@@ -3708,6 +3749,7 @@ func grenade(u: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> float:
 	var f := fighter(u)
 	var from0: Vector3 = v.node.position + Vector3(0, 1.6, 0)
 	var flight := clampf(0.45 + from0.distance_to(to) * 0.045, 0.5, 0.95)
+	Sfx.play_at("grenade_arm", v.node)
 	var let_go := func(from: Vector3):
 		grunt(u, "heave")
 		var ball := _detonator()
@@ -3722,7 +3764,7 @@ func grenade(u: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> float:
 			ball.position = p
 			ball.rotate(spin, 0.35), 0.0, 1.0, flight)
 		# It drops, bounces once, and goes off.
-		tw.tween_callback(func(): Sfx.play_at("hit", ball, -14.0, 0.0, 1.8))
+		tw.tween_callback(func(): Sfx.play_at("grenade_bounce", ball))
 		tw.tween_method(func(t: float):
 			ball.position = to + (to - from).normalized() * Vector3(1, 0, 1) * 0.35 * t + Vector3(0, sin(t * PI) * 0.22, 0), 0.0, 1.0, 0.24)
 		tw.tween_callback(func():
@@ -3785,6 +3827,10 @@ func strafe(cells: Array, hits: Array) -> float:
 		tw.tween_callback(laat.queue_free)
 	# The guns: a heavy bolt on every tile, in order, as it passes.
 	var t0 := run * 0.42
+	if laat != null:
+		after(t0 - 0.1, func():
+			if is_instance_valid(laat):
+				Sfx.play_at("gunship_guns", laat))
 	for i in cells.size():
 		var c: Vector2i = cells[i]
 		after(t0 + i * 0.12, func():

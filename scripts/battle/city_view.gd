@@ -544,6 +544,7 @@ func blow_bridge(hits: Array) -> float:
 	for i in _spans.size():
 		var s: Node3D = _spans[i]
 		view.after(0.9 + absf(i - 2.0) * 0.16, func(): _drop_span(s, i))
+	view.after(0.95, func(): Sfx.play("bridge_fall"))
 	view.after(1.0, func():
 		for c in FieldMap._cells(mission.map.bridge):
 			if view._cover.has(c) and is_instance_valid(view._cover[c]):
@@ -557,11 +558,7 @@ func _drop_span(s: Node3D, i: int) -> void:
 		view.fx.explosion(at + Vector3(randf_range(-0.4, 0.4), 0.3, z), 1.25, Color(1.0, 0.72, 0.38), false)
 	view.fx.sparks(at + Vector3(0, 0.4, 0), Vector3.UP, 26, Color(1.0, 0.7, 0.3), 2.2)
 	view.fx.puff(at + Vector3(0, 0.8, 0), 9, Color(0.14, 0.13, 0.12, 0.85), 2.4, 3.0, 2.8)
-	var ear := Node3D.new()
-	add_child(ear)
-	ear.position = at
-	Sfx.play_at("explosion", ear, 1.0, 0.12, 0.85)
-	view.after(5.0, ear.queue_free)
+	Sfx.play_from("boom_grenade", self, at, 1.0, 0.1, 0.9)
 	var rest := WATER + randf_range(-0.7, 0.1)
 	var tw := s.create_tween()
 	tw.tween_property(s, "position:y", 0.5, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -574,6 +571,7 @@ func _drop_span(s: Node3D, i: int) -> void:
 ## dry bed).
 func splash(at: Vector3, big := 1.0) -> void:
 	var dry := String(style.get("water", "")) != ""
+	Sfx.play_from("cover_smash" if dry else "water_splash", self, at, 0.0 if big > 0.8 else -4.0)
 	var col := Color(view.fx.dust, 0.7) if dry else Color(0.8, 0.88, 0.92, 0.7)
 	view.fx.puff(at + Vector3(0, 0.3, 0), 14, col, 1.7 * big, 3.4 * big, 1.3)
 	view.fx.puff(at + Vector3(0, 0.1, 0), 10, Color(col, 0.45), 2.6 * big, 0.8, 1.6)
@@ -1202,7 +1200,7 @@ func post_state(taken: int, of: int) -> void:
 	var ours := taken >= of
 	if ours == _post.ours:
 		if taken > 0:
-			Sfx.play_at("ui_click", _post.foot, 0.0, 0.0, 0.7 + 0.2 * taken)
+			Sfx.play_at("capture_step", _post.foot, 0.0, 0.0, 0.8 + 0.1 * taken)
 		return
 	_post.ours = ours
 	var col := OURS if ours else THEIRS
@@ -1218,7 +1216,7 @@ func post_state(taken: int, of: int) -> void:
 		(_post.lens as StandardMaterial3D).emission = col
 		(_post.lamp as OmniLight3D).light_color = col
 		view.fx.flash((_post.at as Vector3) + Vector3(0, 2.6, 0), col, 9.0, 14.0, 0.6)
-		Sfx.play_at("door", _post.foot, 0.0, 0.0, 1.3))
+		Sfx.play_at("capture_done", _post.foot, 0.0, 0.0))
 	tw.tween_property(mark, "scale", Vector3.ONE * 1.25, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mark, "scale", Vector3.ONE, 0.4)
 
@@ -1231,7 +1229,7 @@ func tank_aims(t: Dictionary, c: Vector2i) -> void:
 	if rig == null:
 		return
 	rig.aim_at(view.cell_pos(c))
-	Sfx.play_at("door", view._units[t.t.uid].node, -8.0, 0.0, 0.5)
+	Sfx.play_at("servo_turn", view._units[t.t.uid].node, 0.0, 0.03)
 
 
 func rig_of(u: Dictionary) -> TankRig:
@@ -1249,7 +1247,7 @@ func tank_fires(gun: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> flo
 		var from: Vector3 = rig.muzzle() if rig != null else view.cell_pos(gun.cell) + Vector3(0, 2.4, 0)
 		if rig != null:
 			rig.recoil()
-			Sfx.play_at("turbolaser", view._units[gun.t.uid].node, 0.0, 0.08, 0.8)
+			Sfx.play_at("tank_cannon", view._units[gun.t.uid].node, 0.0, 0.05)
 		view.fx.muzzle(from, (to - from).normalized(), Color("ff5a3a"), 3.4)
 		view.fx.puff(from, 5, Color(0.5, 0.48, 0.45, 0.5), 1.1, 0.8, 1.0)
 		_shell(from, to))
@@ -1257,11 +1255,7 @@ func tank_fires(gun: Dictionary, c: Vector2i, _cells: Array, hits: Array) -> flo
 		view.fx.explosion(to + Vector3(0, 0.1, 0), 1.35, Color(1.0, 0.72, 0.38))
 		view._shatter(to, BattleView.CELL * 1.7)
 		view.scar(to, 4.6, "crater")
-		var ear := Node3D.new()
-		add_child(ear)
-		ear.position = to
-		Sfx.play_at("explosion", ear, 1.0, 0.12, 0.9)
-		view.after(4.0, ear.queue_free)
+		Sfx.play_from("boom_grenade", self, to, 2.0, 0.08, 0.9)
 		view._blown(to, hits))
 	return 0.55 + SHELL + 1.1
 
@@ -1306,7 +1300,7 @@ func sticky(u: Dictionary, t: Dictionary, h: Dictionary) -> float:
 			box.n.queue_free()
 		view.fx.explosion(at, 0.95, Color(1.0, 0.72, 0.38), false)
 		view.fx.sparks(at, (at - edge).normalized() + Vector3.UP, 34, Color(1.0, 0.7, 0.3), 2.0)
-		Sfx.play_at("explosion", view._units[t.t.uid].node, -1.0, 0.1, 1.05)
+		Sfx.play_at("boom_grenade", view._units[t.t.uid].node, 0.0, 0.08)
 		var rig := rig_of(t)
 		if rig != null:
 			rig.rock((edge - man) * Vector3(1, 0, 1))
@@ -1332,7 +1326,7 @@ static func tank_dies(view: Node3D, goals: MissionView, u: Dictionary) -> void:
 	view.fx.sparks(at + eye * 1.2 + Vector3(0, 1.4, 0), Vector3.UP, 46, Color(1.0, 0.7, 0.3), 2.4)
 	for k in 3:
 		view.after(0.2 + k * 0.3, func(): view.fx.puff(at + Vector3(0, 1.4 + k * 0.6, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.2, 3.2, 2.8))
-	Sfx.play_at("explosion", v.node, 2.0, 0.1, 0.8)
+	Sfx.play_at("boom_big", v.node, 0.0, 0.05)
 	view.scar(at, 5.0, "scorch")
 	goals._gut(rig.hull(), eye)
 	goals._plates(at, eye)
@@ -1364,6 +1358,7 @@ class TankRig extends BattleView.TurretRig:
 	var _t := randf() * 10.0
 	var _lean := Vector3.ZERO
 	var _size := Vector3.ZERO
+	var _hum: AudioStreamPlayer3D
 
 	static func create(mine: bool, spot: Dictionary) -> TankRig:
 		var r := TankRig.new()
@@ -1381,6 +1376,7 @@ class TankRig extends BattleView.TurretRig:
 		_hull.position = off + Vector3(0, FLOAT, 0)
 		_hull.rotation.y = way
 		add_child(_hull)
+		_hum = Sfx.loop_at("tank_hover", _hull, 0.0, 6.0, 34.0)
 		var m := EnvProps.scene_part("field/%s.glb" % what, what)
 		if m != null:
 			_hull.add_child(m)
@@ -1437,6 +1433,7 @@ class TankRig extends BattleView.TurretRig:
 
 	func wreck() -> void:
 		_dead = true
+		Sfx.fade_out(_hum, 0.8)
 		set_eye(Color("1a1a1a"))
 		var tw := _hull.create_tween().set_parallel()
 		tw.tween_property(_hull, "position:y", -0.06, 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)

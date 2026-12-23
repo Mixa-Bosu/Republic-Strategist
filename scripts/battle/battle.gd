@@ -1844,6 +1844,7 @@ func _reaction(w: Dictionary, u: Dictionary, delay: float) -> float:
 		w.ow = {}
 	_log_msg("[color=#ffd166]Overwatch:[/color] %s fires at %s (%s moved)" % [w.t.name, u.t.name, "it" if u.t.get("droid", false) else "he"])
 	if animate and view:
+		view.after(delay, func(): Sfx.play("overwatch_go"))
 		view.call_out(w, "Overwatch", delay)
 		if (w.ow as Dictionary).is_empty():
 			view.set_overwatch(w, false, 0.0, delay + 1.4)
@@ -2292,7 +2293,8 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		if opt.kind != "down" and opt.act != "lamp_shot":
 			var at: Vector2i = opt.cell if opt.has("cell") else (doors[opt.i].cell if opt.kind == "door" else props[opt.i].cell)
 			t = view.use_at(u, at, String(opt.act)) if _cheb(u.cell, at) <= 1 or opt.has("cell") else perks.fx.remote(u, at)
-		Sfx.play("ui_click")
+		if not BattleView.WORK.has(opt.act) and opt.act != "force":      # (those have a sound of their own: use_at)
+			Sfx.play("ui_click")
 	match String(opt.act):
 		"stabilise":
 			t += _stabilise(u, opt.who)
@@ -2472,6 +2474,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 			_log_msg("[color=#ffd166]%s marked %s: +%d aim and crit until your next turn[/color]" % [who, what.t.name, MARK_AIM])
 			if animate and view:
 				t = view.point_out(u, what)
+				view.after(0.35, func(): Sfx.play_at("target_ping", view.v_of(what), 0.0, 0.0))
 				view.call_out(what, "Marked", 0.35)
 		"pistol":
 			t = shoot(u, what, false, 0.0, "pistol")
@@ -2502,6 +2505,7 @@ func use_util(u: Dictionary, what = null, id := "") -> float:
 			_log_msg("%s: riot shield up. Full cover until next turn." % who)
 			if animate and view:
 				view.call_out(u, "Shield up")
+				Sfx.play_at("shield_raise", view.v_of(u))
 				view.grunt(u, "heave")
 				view.gesture(u, "melee/block", 1.3)
 			t = 0.3 if animate else 0.0
@@ -2816,6 +2820,8 @@ func _enemy_turn() -> void:
 	mode = "move"
 	target = {}
 	chain.turn_over()
+	if animate:
+		Sfx.play("turn_droids")
 	var over := perks.turn_over()
 	_refresh_ui()
 	if over > 0.0:
@@ -2919,6 +2925,8 @@ func _enemy_turn() -> void:
 	busy = false
 	strike_used = false
 	_log_msg("Round %d: your turn" % round_no)
+	if animate:
+		Sfx.play("turn_yours")
 	_sky_check()
 	_mark_incoming()
 	if selected.is_empty():
@@ -3750,7 +3758,7 @@ func _leader_caught(text: String) -> void:
 	var droid: bool = leader.t.get("droid", false)
 	_log_msg("[color=#7dff9a]%s %s[/color]" % [text, "destroyed. Memory core recovered." if droid else "captured alive"])
 	if animate:
-		Sfx.play("ui_click")
+		Sfx.play("goal_done")
 
 
 ## A guard keeps close to the leader on the way to the pods, and shoots
@@ -3822,7 +3830,7 @@ func _use_poi(u: Dictionary, id: String) -> float:
 		console_used = true
 		aboard.drain(u.t.name)
 		if animate:
-			Sfx.play("ui_click")
+			Sfx.play("hack_done")
 	elif id == "console":
 		var role := String(u.t.get("role", "")).to_lower()
 		var tech: bool = "comms" in role or bool(u.get("slicer", false))
@@ -3830,7 +3838,7 @@ func _use_poi(u: Dictionary, id: String) -> float:
 		console_used = true
 		_log_msg("[color=#7dff9a]%s locked the escape pods. Override: %d rounds.[/color]%s" % [u.t.name, pods_locked, " A specialist's touch." if tech else ""])
 		if animate:
-			Sfx.play("ui_click")
+			Sfx.play("hack_done")
 	elif id == "helm":
 		return _take_helm(u)
 	elif String(id).begins_with("loot"):
@@ -4046,7 +4054,7 @@ func _click(c: Vector2i) -> void:
 					fire()
 				elif shot_info(selected, u).ok:
 					target = u
-					Sfx.play("ui_click")
+					_pick_sound()
 					_refresh_ui()
 			elif not u.is_empty() and u.side == Game.REPUBLIC:
 				select(u)
@@ -4098,7 +4106,7 @@ func _click_util(c: Vector2i, u: Dictionary) -> void:
 			fire()
 		else:
 			target = u
-			Sfx.play("ui_click")
+			_pick_sound()
 			_refresh_ui()
 	elif u.side == Game.REPUBLIC and kind == "enemy":
 		select(u)
@@ -4114,9 +4122,16 @@ func _do(t: float) -> void:
 	_play_then_continue(t)
 
 
+## A man or a target is picked out.
+func _pick_sound() -> void:
+	Sfx.play("select_man" if Sfx.stream("select_man") != null else "ui_click")
+
+
 func select(u: Dictionary) -> void:
 	if view and player_turn and not is_same(u, selected):
 		view.grunt(u, "ready")      # "Sir?" without the words
+		if Sfx.stream("select_man") != null:
+			_pick_sound()
 	selected = u
 	mode = "move"
 	target = {}
@@ -4191,7 +4206,7 @@ func next_target(step := 1) -> void:
 	target = list[(i + step + list.size()) % list.size()]
 	if not deck.is_empty():
 		view.focus(target.cell)
-	Sfx.play("ui_click")
+	_pick_sound()
 	_refresh_ui()
 
 

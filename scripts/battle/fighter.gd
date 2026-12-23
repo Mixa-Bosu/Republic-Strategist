@@ -877,7 +877,8 @@ func fired() -> void:
 			return
 		var c := "rescue/reload_low" if stance.kind == LOW else "rescue/reload"
 		if (rig as TrooperRig).gesture(c, 0.25, 1.15):
-			_shots = 0)
+			_shots = 0
+			view.after(0.55, func(): Sfx.play_at("gun_reload", node, 0.0, 0.03)))
 
 
 const KICK_AT := 0.8                 # when his boot lands, in seconds of the clip
@@ -934,6 +935,7 @@ func knock(push: Vector3) -> float:
 	held = true
 	flat = true
 	target = {}
+	view.after(0.4, func(): Sfx.play_at("body_fall", node, -3.0))
 	_job = {}
 	var yaw0 := _yaw
 	var yaw1 := atan2(-way.x, -way.z)     # (he goes over backwards, away from it)
@@ -1089,6 +1091,7 @@ func _run(delta: float) -> void:
 		(rig as DroidekaRig).spin = lerpf(j.from_turn, j.to_turn, float(j.s) / maxf(0.01, float(j.len)))
 	var curve: Curve3D = j.curve
 	var at := curve.sample_baked(float(j.s), true)
+	_steps(at)
 	var left := float(j.len) - float(j.s)
 	var ahead := curve.sample_baked(minf(float(j.len), float(j.s) + 0.45), true) - at
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
@@ -1116,12 +1119,35 @@ func _run(delta: float) -> void:
 		_dress(0.3 if j.wall else 0.2)
 
 
+## His feet as he goes: a step every so many metres, longer ones the faster he is.
+const STRIDE := {"clone": 1.45, "b1": 1.2, "b2": 1.0}
+var _tread := 0.0
+
+func _steps(to: Vector3) -> void:
+	var gone := Vector2(to.x - node.position.x, to.z - node.position.z).length()
+	if gone > 1.0 or rig is DroidekaRig and (rig as DroidekaRig).rolled():
+		return                      # (put somewhere else; a wheel has a sound of its own)
+	_tread += gone
+	var kind := "clone" if clone else ("b2" if b2 or rig is DroidekaRig else "b1")
+	var fast := gone / maxf(get_process_delta_time(), 0.001)
+	if _tread < float(STRIDE[kind]) * (1.0 if fast > 3.2 else 0.62):
+		return
+	_tread = 0.0
+	if not node.is_visible_in_tree():
+		return
+	var name: String = {"clone": "step_ground", "b1": "step_b1", "b2": "step_b2"}[kind]
+	if clone and not view._deck.is_empty() and Sfx.stream("step_crew") != null:
+		name = "step_crew"
+	Sfx.play_at(name, node, 0.0 if fast > 3.2 else -5.0, 0.06)
+
+
 func _shifting(delta: float) -> void:
 	var j := _job
 	j.t = float(j.t) + delta
 	var x := clampf(float(j.t) / float(j.time), 0.0, 1.0)
 	var e := x * x * (3.0 - 2.0 * x)
 	var at: Vector3 = (j.from as Vector3).lerp(j.to, e)
+	_steps(at)
 	node.position = Vector3(at.x, view.ground_height(at.x, at.z), at.z)
 	_yaw = lerp_angle(float(j.yaw0), float(j.yaw1), TrooperRig.ease(x, 0.0, 0.8))
 	node.rotation.y = _yaw

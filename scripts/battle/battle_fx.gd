@@ -181,8 +181,14 @@ func bolt(from: Vector3, to: Vector3, col: Color, what := "air", size := 1.0) ->
 	return time
 
 
+## What a bolt sounds like where it ends: [sound, dB].
+const HEARD := {"body": ["hit_armour", 0.0], "armour": ["hit_metal", 0.0], "shield": ["shield_hit", 0.0],
+	"cover": ["hit_ground", 0.0], "ground": ["hit_ground", 0.0]}
+
 ## Where a bolt ends.
 func impact(at: Vector3, way: Vector3, what: String, col: Color, size := 1.0) -> void:
+	if HEARD.has(what):
+		Sfx.play_from(HEARD[what][0], self, at, float(HEARD[what][1]) + (4.0 if size > 2.0 else 0.0), 0.08)
 	match what:
 		"air":
 			return

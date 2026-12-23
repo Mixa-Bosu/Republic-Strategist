@@ -215,7 +215,7 @@ func shuttle_warm() -> float:
 		return 0.0
 	view.look_at_place(_landmark.position - Vector3(3.0, 0, 0), 24.0, 30.0)
 	_power(0.0, 0.7, 1.2)
-	Sfx.play_at("laat_pass", _landmark, -6.0, 0.05, 0.8)
+	Sfx.play_at("shuttle_start", _landmark, 0.0, 0.03)
 	_dust_ring(8, 0.2)
 	return 2.2
 
@@ -262,10 +262,10 @@ func shuttle_off(u: Dictionary) -> float:
 	var t := _aboard(u)
 	view.after(t, func():
 		SeparatistShuttle.ramp(_ship, false, 0.9)
-		Sfx.play_at("door", _landmark, -2.0, 0.0, 0.6)
+		Sfx.play_at("ramp_move", _landmark, 0.0, 0.0)
 		_power(0.7, 1.0, 0.8))
 	view.after(t + 0.7, func():
-		Sfx.play("laat_pass", -3.0)
+		Sfx.play("shuttle_leave", 0.0)
 		_dust_ring(12, 0.16)
 		var tw := _shuttle.create_tween()
 		tw.tween_property(_shuttle, "position", Vector3(0, 5.0, 0), 1.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
@@ -306,7 +306,7 @@ func _generator(r: Rect2i) -> Dictionary:
 	node.position = at
 	node.rotation.y = randf() * TAU
 	add_child(node)
-	var out := {"node": node, "at": at, "ring": null, "core": null, "on": true, "spin": 1.0}
+	var out := {"node": node, "at": at, "ring": null, "core": null, "on": true, "spin": 1.0, "hum": Sfx.loop_at("gen_hum", node, 0.0, 5.0, 26.0)}
 	var g := EnvProps.scene_part("field/generator.glb", "generator")
 	if g != null:
 		g.scale = Vector3.ONE * BIG_GEN
@@ -359,12 +359,17 @@ func gen_state(i: int, off: bool, wrecked: bool) -> void:
 	(g.glow as StandardMaterial3D).albedo_color = col
 	(g.glow as StandardMaterial3D).emission = col
 	(g.lamp as OmniLight3D).create_tween().tween_property(g.lamp, "light_energy", 0.0 if off else 1.5, 0.7)
-	Sfx.play_at("door" if off else "ui_click", g.node, -4.0, 0.0, 0.6 if off else 0.8)
+	Sfx.play_at("power_down" if off else "power_up", g.node, 0.0, 0.02)
+	if off:
+		Sfx.fade_out(g.get("hum"), 1.2)
+		g.hum = null
+	elif g.get("hum") == null:
+		g.hum = Sfx.loop_at("gen_hum", g.node, 0.0, 5.0, 26.0)
 	if wrecked:
 		var eye: Vector3 = (view.camera.global_position - g.at).normalized()
 		view.fx.sparks(g.at + eye * 1.4 + Vector3(0, 1.5, 0), Vector3.UP, 40, Color(1.0, 0.75, 0.35), 2.0)
 		view.fx.explosion(g.at + eye * 1.5 + Vector3(0, 1.3, 0), 0.8, Color(1.0, 0.72, 0.38), false)
-		Sfx.play_at("explosion", g.node, -8.0, 0.1, 1.3)
+		Sfx.play_at("boom_grenade", g.node, -3.0, 0.08, 1.15)
 		view.fx.smoke_over(g.node, Vector3(0, 2.2, 0))
 
 
@@ -543,7 +548,7 @@ func drop_dome() -> void:
 	var mat := _dome_mat
 	var foot := _dome_foot
 	_dome = null
-	Sfx.play("door", -4.0, 0.0, 0.45)
+	Sfx.play("shield_down", 1.0, 0.0, 0.7)
 	var tw := dome.create_tween()
 	var was := 1.0
 	for p in [[2.4, 0.1], [0.25, 0.12], [1.7, 0.07], [0.15, 0.16], [0.9, 0.05], [0.0, 0.5]]:
@@ -564,7 +569,7 @@ func drop_shield(v: Dictionary) -> void:
 	view.fx.crackle(at + eye * 1.8 + Vector3(0, 1.6, 0), 9, 2.6)
 	view.after(0.35, func():
 		view.fx.explosion(at + eye * 1.6 + Vector3(0.9, 2.0, 0.3), 1.1, Color(1.0, 0.72, 0.38), false))
-	Sfx.play_at("explosion", v.node, 0.0, 0.1, 0.85)
+	Sfx.play_at("boom_big", v.node, -2.0, 0.08)
 	view.fx.smoke_over(v.node, Vector3(0, 2.4, 0))
 	view.after(0.25, drop_dome)
 
@@ -643,7 +648,7 @@ func _fire(g: Dictionary) -> void:
 			var tw := b.create_tween()
 			tw.tween_property(b, "position", to, 0.8)
 			tw.tween_callback(b.queue_free))
-	Sfx.play_at("turbolaser", g.node, -12.0, 0.1, 0.8)
+	Sfx.play_at("tank_cannon", g.node, -12.0, 0.08)
 
 
 ## It swings round and up, and lets off three.
@@ -681,7 +686,7 @@ func _fire_big(g: Dictionary) -> void:
 			# The barrel jumps back and slides home.
 			barrel.position = home + barrel.basis * tip.normalized() * -0.28
 			barrel.create_tween().tween_property(barrel, "position", home, 0.22).set_ease(Tween.EASE_OUT)
-			Sfx.play_at("turbolaser", g.node, -12.0, 0.1, 0.8))
+			Sfx.play_at("tank_cannon", g.node, -12.0, 0.08))
 
 
 ## A charge sits on a cannon and blinks (or has been pulled off).
@@ -726,7 +731,7 @@ func _charge_box(at: Vector3, size := 1.0) -> Node3D:
 		lamp.visible = true
 		light.light_energy = 2.2
 		if c.is_visible_in_tree():       # (the field is only put away when the fight is over)
-			Sfx.play_at("ui_click", c, -3.0, 0.0, 2.2))
+			Sfx.play_at("charge_beep", c, 0.0, 0.0))
 	tw.tween_interval(0.12)
 	tw.tween_callback(func():
 		lamp.visible = false
@@ -760,7 +765,7 @@ func blow(i: int, hits: Array) -> float:
 		for k in 4:
 			view.after(0.15 + k * 0.3, func():
 				view.fx.puff(at + Vector3(0, 1.4 + k * 0.7 * big, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.4 * big, 3.4, 2.8))
-		Sfx.play_at("explosion", g.node, 2.0, 0.1, 0.8)
+		Sfx.play_at("boom_big", g.node, 0.0 if big < 1.5 else 2.0, 0.06)
 		view._blown(at, hits)
 		view._shatter(at, 4.0 * big)
 		view.scar(at, 5.5 * big, "crater")
@@ -847,6 +852,7 @@ func _plates(at: Vector3, eye: Vector3, big := 1.0) -> void:
 ## A wreck this size burns until the fight is over: flames that lick up and a
 ## column of black smoke you can see from the other end of the field.
 func _burn(on: Node3D, big := 1.0) -> void:
+	Sfx.loop_at("fire_loop", on, linear_to_db(clampf(big, 0.6, 1.6)), 5.0, 30.0)
 	for k in 2:
 		var p := CPUParticles3D.new()
 		var q := QuadMesh.new()
@@ -914,11 +920,7 @@ func breach(d: Dictionary, from: Vector3) -> void:
 			tw.tween_property(leaf, "global_position", to, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 			tw.tween_property(leaf, "quaternion", ((leaf.get_parent() as Node3D).global_transform.basis.orthonormalized().inverse() * lie).get_rotation_quaternion(), 0.42)
 		view.fx.crackle(at, 5, 0.5)
-		var ear := Node3D.new()
-		add_child(ear)
-		ear.position = at
-		Sfx.play_at("explosion", ear, -4.0, 0.15, 1.3)
-		view.after(3.0, ear.queue_free))
+		Sfx.play_from("boom_grenade", self, at, -1.0, 0.1, 1.1))
 
 
 # ================================================================ marks
@@ -1285,8 +1287,10 @@ class RelayRig extends BattleView.TurretRig:
 	var _ring: Node3D
 	var _core: Node3D
 	var _spin := 1.0
+	var _hum: AudioStreamPlayer3D
 
 	func _ready() -> void:
+		_hum = Sfx.loop_at("gen_hum", self, 0.0, 5.0, 26.0)
 		var top := RELAY_H + 0.1
 		var g := EnvProps.scene_part("field/generator.glb", "generator")
 		if g != null:
@@ -1328,3 +1332,6 @@ class RelayRig extends BattleView.TurretRig:
 		super(c)
 		_lamp.light_color = c
 		_lamp.light_energy = 0.2 if c.v < 0.3 else 1.2
+		if c.v < 0.3 and _hum != null:
+			Sfx.fade_out(_hum, 1.2)
+			_hum = null

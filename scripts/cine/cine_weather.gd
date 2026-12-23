@@ -603,7 +603,7 @@ class Field extends Node3D:
 					_struck = clock
 				_now = false
 				_next = clock + randf_range(CineWeather.FIELD_STRIKE_EVERY[0], CineWeather.FIELD_STRIKE_EVERY[1])
-				Sfx.play("thunder", CineWeather.FIELD_THUNDER_DB + (4.0 if near and told_when else (-9.0 if told_when else 0.0)) + Sfx.duck(true, true))
+				Sfx.play("thunder_near" if near and told_when else "thunder_far", CineWeather.FIELD_THUNDER_DB + (4.0 if near and told_when else 0.0) + Sfx.duck(true, true))
 			flash = CineWeather.flash_shape(clock - _struck)
 			sun.light_energy = _sun_e + flash * 1.1
 			env.ambient_light_energy = _amb_e + flash * 0.5
@@ -618,18 +618,31 @@ const FIELD_STRIKE_EVERY := [14.0, 30.0]
 const FIELD_THUNDER_DB := -12.0
 
 ## The sound of a look's weather: [[loop, dB against the others], ...].
-## The rain and the wind are recordings Casper sent (Dec 22; credits in the
-## README): rain_loop a steady rain, rain_heavy a downpour with weight in
-## it, wind_loop a howling wind that comes and goes.
+## Free recordings, all of them (the Credits page has who made them).
 static func beds(L: Dictionary) -> Array:
+	var hard := 0.0 if float(L.amount) >= 0.8 else -7.0
 	match String(L.weather):
 		"rain":
+			if String(L.name) == "jungle":
+				return [["rain_jungle", -2.0]]
 			return [["rain_loop", 0.0], ["rain_heavy", -3.0]] if bool(L.lightning) else [["rain_loop", -4.0]]
-		"snow", "sand":
-			return [["wind_loop", 0.0 if float(L.amount) >= 0.8 else -7.0]]
+		"snow":
+			return [["wind_snow", hard]]
+		"sand":
+			return [["wind_light", -4.0]] if String(L.name) == "dust" else [["wind_sand", hard]]
 		"ash":
-			return [["wind_loop", -7.0]]
+			return [["wind_ash", hard - 2.0]]
 	return []
+
+## What you hear over a field when nothing falls from the sky: the war a long
+## way off, the night, the city under you.
+static func calm(L: Dictionary) -> String:
+	var n := String(L.name)
+	if n in ["umbara", "mist", "night_mist", "dark"]:
+		return "fog_dark"
+	if n.begins_with("city"):
+		return "city_far"
+	return "night_field" if float(L.night) > 0.5 else "war_far"
 
 ## How loud those are: on the ride (at its height, before the music's
 ## share is taken off) and over a battle.

@@ -19,7 +19,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 NOT_ON_PAGE = (
     "creativecommons.org/", "steamcommunity.com/", "artstation.com/", "assets/", "scripts/", "lucnix.be",
 )
-SITES = ("opengameart.org",)     # the front page only: the works on it do belong on the page
+SITES = ("opengameart.org", "freesound.org")     # the front page only: the works on it do belong on the page
 # In the README without an address that is on the page too. Somebody new
 # without a link has to be added here by hand, or nobody checks for them.
 NO_ADDRESS = (

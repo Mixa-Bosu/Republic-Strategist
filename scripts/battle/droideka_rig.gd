@@ -60,6 +60,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_recoil = move_toward(_recoil, 0.0, delta * 6.0)
 	_shield_frame(delta)
+	_hear_wheel()
 	if _player == null or _dying:
 		return
 	var want: String = _drive if _drive != "" else String(CLIP_FOR.get(state, "idle"))
@@ -76,6 +77,7 @@ func _process(delta: float) -> void:
 		_rolled = roll
 		if not roll:
 			spin = -1.0
+			Sfx.play_at("droideka_open", self, 0.0, 0.03)
 		_player.speed_scale = 1.0
 		_player.play("roll_in" if roll else "roll_out", 0.06)
 	else:
@@ -85,6 +87,21 @@ func _process(delta: float) -> void:
 	if body != null:
 		body.active = not _rolled
 	_model.position.z = _model_z - _recoil * 0.05
+
+
+var _wheel: AudioStreamPlayer3D
+var _turned := 0.0
+
+
+## The rumble of the wheel, for as long as it goes round.
+func _hear_wheel() -> void:
+	var goes := _rolled and not _dying and spin >= 0.0 and spin != _turned
+	_turned = spin
+	if goes and _wheel == null:
+		_wheel = Sfx.loop_at("droideka_roll", self, 0.0, 9.0, 45.0)
+	elif not goes and _wheel != null:
+		Sfx.fade_out(_wheel, 0.25)
+		_wheel = null
 
 
 ## Is it a wheel just now? (It can't fire, and it has no shield.)

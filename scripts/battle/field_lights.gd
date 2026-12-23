@@ -125,7 +125,7 @@ func out(rec: Dictionary, u: Dictionary) -> float:
 		view.after(0.35, func():
 			_dead(l)
 			if is_instance_valid(l.light):
-				Sfx.play_at("door", l.node, -16.0, 0.0, 2.6))
+				Sfx.play_at("power_down", l.node, -9.0, 0.0, 1.5))
 		return 0.6
 	# He puts one shot into the heads.
 	var at: Vector3 = (l.light as Node3D).global_position + Vector3(0, 0.15, 0)
@@ -141,7 +141,8 @@ func out(rec: Dictionary, u: Dictionary) -> float:
 			return
 		if v.rig.has_method("recoil"):
 			v.rig.recoil()
-		Sfx.play_at("blaster_clone", v.node, 2.0)
+		var gun := view.gun_sound(u)
+		Sfx.play_at(gun[0], v.node, gun[1])
 		var from: Vector3 = v.rig.muzzle() if v.rig.has_method("muzzle") else v.node.position + Vector3(0, 1.2, 0)
 		var way := (at - from).normalized()
 		view.fx.muzzle(from, way, Color("4fc3ff"), 1.0)
@@ -150,7 +151,7 @@ func out(rec: Dictionary, u: Dictionary) -> float:
 			if is_instance_valid(l.node):
 				view.fx.sparks(at, (Vector3.UP - way).normalized(), 22, LAMP, 1.2)
 				view.fx.crackle(at, 5, 0.5, Color(1.0, 0.85, 0.6))
-				Sfx.play_at("hit", l.node, -3.0, 0.05, 1.7)
+				Sfx.play_at("lamp_break", l.node, 0.0, 0.05)
 			_dead(l)))
 	view.after(lead + 0.7, func():
 		if f != null:
@@ -189,7 +190,7 @@ func flare(u: Dictionary, rec: Dictionary) -> float:
 	var f := view.fighter(u)
 	var let_go := func(from: Vector3):
 		view.grunt(u, "heave")
-		Sfx.play_at("job_torch", view.v_of(u), -6.0, 0.05, 1.3)
+		Sfx.play_at("flare_burn", view.v_of(u), 0.0, 0.05)
 		add_child(stick)
 		stick.position = from
 		var axis := Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)).normalized()
@@ -202,7 +203,7 @@ func flare(u: Dictionary, rec: Dictionary) -> float:
 			stick.rotate(axis, 0.22), 0.0, 1.0, fly)
 		tw.tween_callback(func():
 			stick.rotation = Vector3(PI * 0.5, randf() * TAU, 0.0)
-			Sfx.play_at("hit", stick, -14.0, 0.1, 2.2)
+			Sfx.play_at("grenade_bounce", stick, -3.0, 0.08, 1.25)
 			_burn(stick, rec))
 	var lead := 0.0
 	if f != null and f.moves:

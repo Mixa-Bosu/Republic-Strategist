@@ -230,6 +230,7 @@ func aim(u: Dictionary, target: Dictionary, grid: Array) -> bool:
 	else:
 		_dur = IN_TIME
 		_plan_way()
+		Sfx.play("aim_in")
 	_state = IN
 	return true
 
@@ -427,6 +428,8 @@ func _duel_step(real: float) -> void:
 	if at < -0.16 or at > KILL_FULL:
 		Engine.time_scale = 1.0
 	elif at < 0.06:
+		if _mortal and Engine.time_scale == 1.0:
+			Sfx.play("kill_slow")
 		Engine.time_scale = slow
 	else:
 		Engine.time_scale = lerpf(slow, 1.0, TrooperRig.ease(at, 0.06, KILL_FULL))
@@ -516,6 +519,8 @@ func _kill_step(real: float) -> void:
 	if at < KILL_CUT:
 		Engine.time_scale = 1.0
 	elif at < KILL_SLOW_END:
+		if Engine.time_scale == 1.0:
+			Sfx.play("kill_slow")
 		Engine.time_scale = KILL_SLOW
 	else:
 		Engine.time_scale = lerpf(KILL_SLOW, 1.0, TrooperRig.ease(at, KILL_SLOW_END, KILL_FULL))

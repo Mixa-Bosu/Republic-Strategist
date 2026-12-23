@@ -1,10 +1,16 @@
 class_name Sfx
 extends RefCounted
-## Sound effects. Most sounds in assets/audio/sfx/ were synthesised for this
-## game; the recordings by others are in the README's credits, with their licences.
+## Sound effects. Casper picked them one by one (Dec 23, v0.126), most of them
+## free recordings; who made them is on the Credits page and in the README. Each
+## file is at the loudness it has in the game, so 0 dB is right for most calls.
 ##   Sfx.play("ui_click")          one-shot
 ##   Sfx.play_at("blaster_clone", node)  3D, from a node's position
 ##   Sfx.loop("room_hum", owner)   looping ambience that lives with owner
+##   Sfx.loop_at("tank_hover", node)   the same from a spot in the 3D world
+##   Sfx.play_from("hit_ground", node, at)   once, from a bare place in node's space
+## A sound that comes often can have several recordings: hit_metal_1.wav,
+## hit_metal_2.wav... Any place that plays "hit_metal" gets another one each
+## time, never the same twice in a row.
 
 const DIR := "res://assets/audio/sfx/"
 ## (radio_open, radio_b: v0.79.4. Weighed as the ear hears them, a scene's
@@ -17,7 +23,37 @@ const DIR := "res://assets/audio/sfx/"
 ## once. Casper: "The click sound in space battles, like when i click "got it"
 ## for hunker is super loud". Now every click is 4 dB under a voice, so no
 ## caller has to turn it down for itself.)
-const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0, "reveal_rise": -7.0}
+const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "text_blip": -16.0, "step": -10.0, "room_hum": -12.0, "radio_open": -10.0, "radio_b": -6.0, "reveal_rise": -7.0,
+	# (louder than their files can be without breaking up)
+	"stun_shot": 1.7, "boom_big": 0.3, "boom_orbital": 1.7, "bridge_fall": 1.2, "wind_snow": 7.2, "wind_ash": 1.1}
+## Every moment in the game has a sound of its own, by its own name. Until its
+## file is in the folder, one the game already had stands in: [file, dB, pitch].
+## A moment that is neither here nor in the folder is silent.
+const STAND_INS := {
+	# weapons
+	"blaster_pistol": ["blaster_light", 0.0, 1.25], "blaster_sniper": ["blaster_clone", 2.0, 1.0], "blaster_b2": ["blaster_light", 0.0, 1.0],
+	"blaster_droideka": ["blaster_light", 0.0, 1.0], "turret_shot": ["blaster_light", 0.0, 1.0], "tank_cannon": ["turbolaser", 0.0, 0.8],
+	"stun_shot": ["blaster_clone", 2.0, 1.0], "rocket_launch": ["turbolaser", -7.0, 1.5], "grenade_bounce": ["hit", -14.0, 1.8],
+	"charge_set": ["gear_click", 0.0, 0.8], "charge_beep": ["ui_click", -3.0, 2.2], "gas_burst": ["job_torch", -3.0, 1.0],
+	"flare_burn": ["job_torch", -6.0, 1.3], "zap_stun": ["droid_down", -5.0, 1.65],
+	# what they do
+	"hit_metal": ["hit", -4.0, 1.0], "hit_armour": ["hit", -4.0, 1.0], "shield_down": ["droid_down", -5.0, 1.45],
+	"droid_break": ["droid_down", 0.0, 1.0], "body_fall": ["hit", 0.0, 1.0], "boom_grenade": ["explosion", -3.0, 1.0],
+	"boom_big": ["explosion", 2.0, 0.8], "boom_far": ["explosion", -8.0, 1.0], "lamp_break": ["hit", -3.0, 1.7],
+	# out on the field
+	"field_door": ["ui_click", 1.0, 1.0], "door_ram": ["hit", 0.0, 0.6], "hack_work": ["ui_click", 0.0, 1.0], "hack_done": ["console_beeps", -5.0, 1.15],
+	"locker_open": ["ui_click", 0.0, 1.0], "power_down": ["door", -4.0, 0.5], "power_up": ["ui_click", -4.0, 0.8], "servo_turn": ["door", -8.0, 0.5],
+	"tow_cable": ["gear_click", 0.0, 1.0], "crate_land": ["job_crate", 4.0, 0.7], "radio_droid": ["droid_radio_call", 0.0, 1.0],
+	"capture_step": ["ui_click", 0.0, 1.0], "capture_done": ["door", 0.0, 1.3],
+	"shuttle_start": ["laat_pass", -6.0, 0.8], "shuttle_leave": ["laat_pass", -3.0, 1.0], "ramp_move": ["door", -2.0, 0.6],
+	# weather
+	"rain_jungle": ["rain_loop", 0.0, 1.0], "wind_light": ["wind_loop", -3.0, 1.0], "wind_snow": ["wind_loop", 0.0, 1.0], "wind_sand": ["wind_loop", 0.0, 1.0], "wind_ash": ["wind_loop", 0.0, 1.0],
+	"thunder_near": ["thunder", 0.0, 1.0], "thunder_far": ["thunder", 0.0, 1.0],
+}
+## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
+## once in this many milliseconds, whoever makes it.
+const SPACING := {"step_ground": 60, "step_b1": 70, "step_b2": 90, "hit_ground": 70, "hit_metal": 70, "hit_armour": 70, "bolt_past": 110,
+	"shield_hit": 60, "boom_grenade": 60, "cover_smash": 120, "body_fall": 60, "droid_break": 60, "water_splash": 90, "charge_beep": 300}
 ## Played once, these are another file: radio_static.wav is the flat hiss that
 ## loops, faintly, under a transmission; a scene's [sfx radio_static] and the
 ## holocall get radio_open.wav, a channel opening (a short rush of static that
@@ -38,15 +74,66 @@ static var _music_name := ""
 static var muted := false
 
 
+const TAKES := 8                 # name_1 to name_8
+
+
 static func stream(name: String) -> AudioStream:
 	if not _cache.has(name):
-		_cache[name] = null
-		# (.ogg: the long recorded loops, the rain and the wind of v0.55)
-		for ext in [".wav", ".ogg"]:
-			if ResourceLoader.exists(DIR + name + ext):
-				_cache[name] = load(DIR + name + ext)
-				break
+		_cache[name] = _file(name)
+		if _cache[name] == null:
+			var r := AudioStreamRandomizer.new()
+			r.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+			for i in range(1, TAKES + 1):
+				var s := _file("%s_%d" % [name, i])
+				if s == null:
+					break
+				r.add_stream(-1, s)
+			if r.streams_count > 0:
+				_cache[name] = r
 	return _cache[name]
+
+
+## (.ogg: the long recorded loops)
+static func _file(name: String) -> AudioStream:
+	for ext in [".wav", ".ogg"]:
+		if ResourceLoader.exists(DIR + name + ext):
+			return load(DIR + name + ext)
+	return null
+
+
+## What plays for a moment: its own file, or its stand-in ([file, dB, pitch]).
+static func _source(name: String) -> Array:
+	name = ONCE.get(name, name)
+	return STAND_INS[name] if STAND_INS.has(name) and stream(name) == null else [name, 0.0, 1.0]
+
+
+## Has a moment a sound at all, its own or another's?
+static func has(name: String) -> bool:
+	return stream(String(_source(name)[0])) != null
+
+
+static var _last := {}
+
+
+static func _crowded(name: String) -> bool:
+	if not SPACING.has(name):
+		return false
+	var now := Time.get_ticks_msec()
+	if now - int(_last.get(name, -1000)) < int(SPACING[name]):
+		return true
+	_last[name] = now
+	return false
+
+
+## A sound from a place where nobody stands (in the space of `on`).
+static func play_from(name: String, on: Node3D, at: Vector3, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
+	if on == null or not on.is_inside_tree() or muted:
+		return
+	var ear := Node3D.new()
+	on.add_child(ear)
+	ear.position = at
+	play_at(name, ear, volume_db, pitch_jitter, pitch)
+	ear.queue_free()
 
 
 static var _once := {}
@@ -66,14 +153,27 @@ static func _one_shot(name: String, s: AudioStream) -> AudioStream:
 	return s
 
 
+static var _held_back := false
+
+
 static func _root() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
+	if not _held_back:
+		# Ten things blowing up at once is loud, not broken up: the last stop
+		# before the speakers takes off what is over the top.
+		_held_back = true
+		var stop := AudioEffectHardLimiter.new()
+		stop.ceiling_db = -0.5
+		AudioServer.add_bus_effect(0, stop)
 	return tree.root if tree else null
 
 
 ## Plays a sound once. pitch_jitter makes repeats sound less samey.
 static func play(name: String, volume_db: float = 0.0, pitch_jitter: float = 0.0, pitch: float = 1.0) -> void:
-	name = ONCE.get(name, name)
+	var from := _source(name)
+	name = from[0]
+	volume_db += float(from[1])
+	pitch *= float(from[2])
 	var s := stream(name)
 	var root := _root()
 	if s == null or root == null or muted:
@@ -119,7 +219,12 @@ static func _one_click(name: String, p: AudioStreamPlayer) -> bool:
 
 ## Plays a sound from a spot in the 3D world.
 static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
-	name = ONCE.get(name, name)
+	if _crowded(name):
+		return
+	var from := _source(name)
+	name = from[0]
+	volume_db += float(from[1])
+	pitch *= float(from[2])
 	var s := stream(name)
 	if s == null or at == null or not at.is_inside_tree() or muted:
 		return
@@ -136,25 +241,78 @@ static func play_at(name: String, at: Node3D, volume_db: float = 0.0, pitch_jitt
 
 ## A looping background sound owned by a node (stops when it's freed or hidden).
 static func loop(name: String, owner: Node, volume_db: float = 0.0) -> AudioStreamPlayer:
-	var s := stream(name)
+	var from := _source(name)
+	var s := looped(from[0])
 	if s == null:
 		return null
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.volume_db = VOLUME.get(from[0], 0.0) + float(from[1]) + volume_db
+	p.pitch_scale = from[2]
+	p.autoplay = true
+	owner.add_child(p)
+	_only_shown(p)
+	return p
+
+
+## A copy of a sound that goes round for good.
+static func looped(name: String) -> AudioStream:
+	var s := stream(name)
 	if s is AudioStreamWAV:
 		var w := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = w.data.size() / 2
-		s = w
-	elif s is AudioStreamOggVorbis:
+		# (in samples. It was data.size() / 2, which only fits raw 16 bit mono:
+		# the files are packed when imported, so a loop turned back early.)
+		w.loop_end = int(w.get_length() * w.mix_rate)
+		return w
+	if s is AudioStreamOggVorbis:
 		var o := (s as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
 		o.loop = true
-		s = o
-	var p := AudioStreamPlayer.new()
+		return o
+	return s
+
+
+## A loop from a spot in the 3D world: it goes with the node, and out with it.
+## reach: metres until it is gone.
+static func loop_at(name: String, at: Node3D, volume_db: float = 0.0, unit: float = 6.0, reach: float = 60.0) -> AudioStreamPlayer3D:
+	var from := _source(name)
+	var s := looped(from[0])
+	if s == null or at == null:
+		return null
+	var p := AudioStreamPlayer3D.new()
 	p.stream = s
-	p.volume_db = VOLUME.get(name, 0.0) + volume_db
+	p.volume_db = VOLUME.get(from[0], 0.0) + float(from[1]) + volume_db
+	p.pitch_scale = from[2]
+	p.unit_size = unit
+	p.max_distance = reach
 	p.autoplay = true
-	owner.add_child(p)
+	at.add_child(p)
+	_only_shown(p)
 	return p
+
+
+## A hidden scene is a quiet one: its loops wait until it is seen again. (A
+## battle is only put away when it is over: its rain went on over the ship.)
+static func _only_shown(p: Node) -> void:
+	var n := p.get_parent()
+	while n != null and not (n is Node3D or n is CanvasItem):
+		n = n.get_parent()
+	if n == null:
+		return
+	var look := func(): p.set("stream_paused", not n.is_visible_in_tree())
+	n.connect("visibility_changed", look)
+	if n.is_inside_tree():
+		look.call()
+
+
+## A loop dies away and is gone.
+static func fade_out(p: Node, seconds := 0.6) -> void:
+	if p == null or not is_instance_valid(p) or not p.is_inside_tree():
+		return
+	var tw := p.create_tween()
+	tw.tween_property(p, "volume_db", -60.0, seconds)
+	tw.tween_callback(p.queue_free)
 
 
 ## Adds hover and click sounds to every button under a node, now and later.

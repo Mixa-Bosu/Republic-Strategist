@@ -3,6 +3,21 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.126 (Dec 23): Ground battles sound like battles
+Casper: "could you do an extensive sound effects overhaul, find some good effects yourself and run them by me for things were missing or have placeholders currently and ill let you know if theyre good or not". He listened to 199 sounds with a few options each and picked them one by one. This version has the ones for ground battles; the ship, space, cutscenes and menus follow.
+
+- **Every gun has its own shot:** pistols, the sniper's rifle, B2 wrist guns, droidekas, turrets, the tank's cannon, the stun round, the rocket launcher, the gunship raking the field. The clones' rifle and the droids' E-5 stay the ones he chose before.
+- **What a shot does:** bolts that miss go past you, shields ring, cover breaks, men fall, lamps shatter. A detonator is armed, bounces and goes off; shells scream in before they land.
+- **Out on the field:** boots and B2 steps in time with how fast they go, droidekas rolling and unfolding, compound doors, slicing, lockers, generators that hum until somebody shuts them down, hover tanks, burning wrecks, the riot shield, the tow cable.
+- **Every world has its own weather:** blizzard, jungle rain, ash, light desert wind, thunder close by and far off. With a clear sky you hear the night, the fog of Umbara or the city under you.
+- **Not the same sound twice in a row:** most have two to six recordings that take turns.
+- Loops went back to their start after a fifth of their length (the gunship ride, the ship's hum). They play to the end now.
+- A battle's rain went on aboard the ship after the fight. It stops with the battle now.
+- Many blasts at once are loud, but they don't break up any more.
+- Not in yet, because no option was right: bolts hitting droids, armour and dirt, a droid falling apart, shields breaking, the stun zap, B1 steps, dragging a wounded man. The old sounds stand in for those that had one.
+- Everybody who made the sounds is on the Credits page.
+- For other code: `Sfx.play_from(name, node, at)` plays from a bare place, `Sfx.loop_at` hums from one, `Sfx.fade_out` ends a loop. A new moment gets a name of its own; until its file is in the folder, `Sfx.STAND_INS` says what plays.
+
 ## v0.125 (Dec 23): The regiment channels
 Casper: "can we start work on a menu you can find somewhere in the hub, itll be where you can get chime to contact the commanders of regiments to see if they have any work for you", "I want to be able to view relations", and "there to literally be two types of missions". The names are his too: Bulwark, Slater, Talon and Myre.
 

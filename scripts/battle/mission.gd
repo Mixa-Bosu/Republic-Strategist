@@ -552,6 +552,8 @@ func alarm(why := "") -> void:
 	if loud:
 		return
 	loud = true
+	if b.animate:
+		Sfx.play("alert_red")
 	var w := clampi(roundi(strength / 4.0), 1, 3)
 	var now: int = b.round_no
 	match kind:
@@ -779,6 +781,8 @@ func _take_aim() -> void:
 			if b.animate and b.view:
 				b.view.goals.tank_aims(t, best)
 	if not shells.is_empty():
+		if b.animate:
+			Sfx.play("alert_red")
 		b._log_msg("[color=#ff6060]Tank shell%s incoming.[/color] Impact: end of your turn, red zone" % (" x%d" % shells.size() if shells.size() > 1 else ""))
 
 
@@ -801,12 +805,19 @@ func in_shell(c: Vector2i) -> bool:
 	return incoming().any(func(s): return b._cheb(s.cell, c) <= 1)
 
 
+## A step of the job is done, or lost: you hear which.
+func _tell(done: bool, wait := 0.0) -> void:
+	if b.animate and b.view:
+		b.view.after(wait, func(): Sfx.play("goal_done" if done else "goal_lost"))
+
+
 ## A tank that has just been knocked out: still something to kneel behind.
 func _wrecks() -> void:
 	for t in tanks + ([armour] if not armour.is_empty() else []):
 		if int(t.hp) <= 0 and not t.get("wrecked", false):
 			t.wrecked = true
 			b.grid[t.cell.x][t.cell.y] = b.CRATE
+			_tell(t.side == CIS, 1.2)
 			if t.side == CIS:
 				b._log_msg("[color=#7dff9a]Droid tank destroyed: %d/%d[/color]" % [tanks.filter(func(o): return int(o.hp) <= 0).size(), tanks.size()])
 			else:
@@ -828,6 +839,7 @@ func _watch_post() -> void:
 	elif n[1] > n[0] and taken > 0:
 		taken -= 1
 		b._log_msg("[color=#ff6060]Command post slipping: %d/%d[/color]" % [taken, CAPTURE])
+		_tell(false)
 	elif n[0] > 0:
 		b._log_msg("[color=#ffd166]Command post contested[/color]")
 	if b.animate and b.view:
@@ -908,6 +920,7 @@ func _watch_rooms() -> void:
 		if there.call(REP) and not there.call(CIS):
 			r.ours = true
 			b._log_msg("[color=#7dff9a]%s captured[/color]" % r.name)
+			_tell(true)
 	if rooms.all(func(r): return r.ours):
 		over = REP
 
@@ -1027,6 +1040,7 @@ func _blow(i: int) -> float:
 		var got: int = b.perks.hurt(u, dmg, true)
 		hits.append({"u": u, "dmg": got, "killed": u.hp <= 0})
 	b._log_msg("[color=#7dff9a]Destroyed: %s[/color]%s" % [g.name, ". Units hit: %d" % hits.size() if not hits.is_empty() else ""])
+	_tell(true, 2.6)
 	if guns.all(func(x): return x.blown):
 		over = REP
 	return b.view.blow_gun(i, hits) if b.animate and b.view else 0.0
