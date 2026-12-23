@@ -4,14 +4,23 @@ extends Node3D
 ## Dec 23: "somewhere else to access, not tied to an NPC"): everybody with a
 ## story, how far along he is, and an amber mark on whoever has something for
 ## you. E in front of it opens CrewRecords.
+## From afar the picture is soft and lined, an old hologram screen; it comes
+## into focus when you stand in front of it and look (Casper, same day: "a bit
+## too high definition on the wall ... until you interact or get closer").
 ## It is drawn once, off screen, and again only when something on it changed
 ## (looked at twice a second, and only while the corridor can be seen).
 
 const SIZE := Vector2(1.16, 0.78)
 const PX := Vector2i(1024, 688)
 const COLS := 4
+const CLEAR := Vector2(1.2, 2.0)        # metres: in focus up to here, all soft from there
+const PASSING := 0.35                   # as clear as it gets while you only walk by
 
-var _face: StandardMaterial3D
+## The one looking about sets this: his eyes are on it.
+var looked := false
+
+var _face: ShaderMaterial
+var _focus := 0.0
 var _sig := ""
 var _wait := 0.0
 var _busy := false
@@ -35,16 +44,15 @@ static func place(parent: Node3D, at: Vector3, yaw: float) -> RecordsBoard:
 	m.position.z = -0.014
 	m.rotation.y = PI
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b._face = StandardMaterial3D.new()
-	b._face.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	b._face.albedo_color = Color("06263c")
-	b._face.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	b._face = ShaderMaterial.new()
+	b._face.shader = preload("res://scripts/records_board.gdshader")
 	m.material_override = b._face
 	b.add_child(m)
 	return b
 
 
 func _process(delta: float) -> void:
+	_tune(delta)
 	_wait -= delta
 	if _wait > 0.0 or _busy or not is_visible_in_tree():
 		return
@@ -53,6 +61,19 @@ func _process(delta: float) -> void:
 	if sig != _sig:
 		_sig = sig
 		_draw_board()
+
+
+## Into focus as you come up to it, out of it again as you leave.
+func _tune(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not is_visible_in_tree():
+		return
+	var off := Vector2(cam.global_position.x, cam.global_position.z).distance_to(Vector2(global_position.x, global_position.z))
+	var want := (1.0 - smoothstep(CLEAR.x, CLEAR.y, off)) * (1.0 if looked else PASSING)
+	if is_equal_approx(want, _focus):
+		return
+	_focus = move_toward(_focus, want, delta * 2.6)
+	_face.set_shader_parameter("focus", _focus)
 
 
 ## The picture: laid out in a viewport of its own, photographed, put away.
@@ -80,8 +101,7 @@ func _draw_board() -> void:
 	if img == null or img.is_empty():
 		return
 	img.generate_mipmaps()
-	_face.albedo_texture = ImageTexture.create_from_image(img)
-	_face.albedo_color = Color.WHITE
+	_face.set_shader_parameter("picture", ImageTexture.create_from_image(img))
 
 
 func _layout() -> Control:

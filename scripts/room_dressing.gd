@@ -1072,7 +1072,7 @@ static func _annex(pivot: Node3D, dist: float, info: Dictionary) -> void:
 	# Light panels between the ribs (Casper's panel pictures), in dark frames.
 	# (The left wall before the bunk room has the crew records' board.)
 	var rec_at := Vector3(HALL_X.x + f, 1.52, RECORDS_Z)
-	RecordsBoard.place(root, rec_at, PI / 2.0)
+	info.records_board = RecordsBoard.place(root, rec_at, PI / 2.0)
 	info.records_at = _xf(pivot, Transform3D(Basis.IDENTITY, rec_at)).origin
 	for e in [[HALL_X.y, 9.85, -1.0], [HALL_X.y, 14.55, -1.0], [HALL_X.x, 14.55, 1.0]]:
 		var side: float = e[2]

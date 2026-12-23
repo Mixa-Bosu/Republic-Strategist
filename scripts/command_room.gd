@@ -2323,6 +2323,8 @@ func _walk_look() -> void:
 	var secret := _find_under(o, d)
 	if secret != "":
 		_look_at = "find:" + secret
+	if _dressing.has("records_board"):
+		(_dressing.records_board as RecordsBoard).looked = _look_at == "records"
 	_hud.tags.keep_off = _chat.on_screen(_camera)
 	_hud.tags.show_tags(_make_tags(), _camera, get_process_delta_time())
 

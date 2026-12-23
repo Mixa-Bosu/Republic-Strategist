@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.128.1 (Dec 23): The crew records' board comes into focus
+Casper: "Crew records looks a bit too high definition on the wall, can we make it look a little fuzzed or less like you can see them in 4k hd until you interact or get closer".
+
+- From down the corridor it's an old hologram screen: soft, lined, one colour of light, with a band that rolls down it now and then.
+- Stand in front of it and look, and it comes into focus in about half a second. Walk past and it stays soft.
+- The screen you open with E or from the comlink is as sharp as before.
+- For other code: `scripts/records_board.gdshader`, uniform `focus` 0 to 1. `RecordsBoard.looked` is set by whoever does the looking.
+
 ## v0.128 (Dec 23): Space battles you can hear
 The sounds Casper picked for space, plus one crash gone.
 
