@@ -11,6 +11,9 @@ extends Control
 ## Nobody and nothing waits for it. It keeps out of the kill shot's and the
 ## sword fight's cameras and says it when they come back up. One man talks at a time; whoever
 ## drops a droid while someone else is talking has his turn if it's soon.
+##
+## The 38th's tank crew talk the same way, from inside their tank (tell()):
+## when they land with you, when they hit something, when she is hit.
 
 const LATE := 0.35            # seconds from the droid going down to the first word
 const WAIT := 5.0             # after this long nobody remembers what it was about
@@ -29,6 +32,8 @@ var tags: UnitTags
 var around: Array[Control] = []     # panels his box moves out from under
 var by := {}                  # who's talking ({}: nobody)
 var _next := {}               # who's next: {by, droid, how, n, at}
+var _told: Array = []         # what the tank crew still have to say: {by, id, words, at, answer (to the line before it)}
+var _crew := {}               # their tank, and what they've told you about it: {u, low, lost}
 var _clock := 0.0
 var _t := 0.0
 var _line: Speech
@@ -61,15 +66,49 @@ func _init() -> void:
 
 ## Battle.droid_down.
 func fell(who: Dictionary, droid: Dictionary, delay: float, how: String) -> void:
+	if who.get("tank", false):
+		tell(who, "tank" if droid.get("tank", false) else "kill", delay + LATE)
+		return
 	if not _next.is_empty() and is_same(_next.by, who) and _next.told == Engine.get_process_frames():
 		_next.n += 1          # one blast, more than one droid
 		return
 	_next = {"by": who, "droid": droid, "how": how, "n": 1, "at": _clock + delay + LATE, "told": Engine.get_process_frames()}
 
 
+## The crew of a tank of ours say something (a list of KillLines.TANK).
+func tell(tank: Dictionary, what: String, delay: float) -> void:
+	if what == "kill" and not _told.is_empty():
+		return                # (they're still on about something else)
+	var at := _clock + delay
+	var answer := false
+	for l in _pick_one(KillLines.TANK[what], _said.get_or_add("tank_" + what, [])):
+		_told.append({"by": tank, "id": l[0], "words": l[1], "at": at, "answer": answer})
+		answer = true
+
+
+## How she is doing, for the crew to talk about.
+func _watch_tank() -> void:
+	var a: Dictionary = battle.mission.armour if battle.mission != null else {}
+	if a.is_empty() or battle.view.landing():
+		return
+	if not is_same(_crew.get("u"), a):
+		_crew = {"u": a, "low": false, "lost": false}
+		if int(battle.round_no) <= 1:
+			tell(a, "here", 1.2)
+	elif int(a.hp) <= 0 and not _crew.lost:
+		_crew.lost = true
+		_told.clear()
+		tell(a, "lost", 1.6)
+	elif int(a.hp) > 0 and int(a.hp) * 2 <= int(a.max_hp) and not _crew.low:
+		_crew.low = true
+		tell(a, "low", 1.4)
+
+
 ## Nobody says anything any more (a new battle).
 func clear() -> void:
 	_next = {}
+	_told = []
+	_crew = {}
 	_stop()
 
 
@@ -79,11 +118,17 @@ func _process(delta: float) -> void:
 		if battle == null or not battle.visible:
 			clear()
 		return
-	if not _next.is_empty() and _clock >= float(_next.at):
+	_watch_tank()
+	var answer: bool = by.is_empty() and not _told.is_empty() and _told[0].answer
+	if not _next.is_empty() and _clock >= float(_next.at) and not answer:
 		if _clock > float(_next.at) + WAIT or not _up(_next.by):
 			_next = {}
 		elif by.is_empty() and not battle.view.aim.playing():
 			_say()
+	elif not _told.is_empty() and by.is_empty() and _clock >= float(_told[0].at) and not battle.view.aim.playing():
+		var l: Dictionary = _told.pop_front()
+		if _up(l.by):
+			_speak(l.by, l.id, l.words)
 	if by.is_empty():
 		return
 	_t += delta
@@ -100,17 +145,20 @@ func _process(delta: float) -> void:
 ## Is he still on his feet, where you can see him?
 func _up(u: Dictionary) -> bool:
 	var v: Dictionary = battle.view._units.get(u.t.uid, {})
-	return int(u.hp) > 0 and not v.is_empty() and is_instance_valid(v.node) and (v.node as Node3D).visible
+	return (int(u.hp) > 0 or u.get("tank", false)) and not v.is_empty() and is_instance_valid(v.node) and (v.node as Node3D).visible
 
 
 func _say() -> void:
-	by = _next.by
-	var id := id_of(by.t)
-	var text := pick(id, about(by, _next.droid, _next.how, _next.n))
+	var u: Dictionary = _next.by
+	var id := id_of(u.t)
+	var text := pick(id, about(u, _next.droid, _next.how, _next.n))
 	_next = {}
-	if text == "":
-		by = {}
-		return
+	if text != "":
+		_speak(u, id, text)
+
+
+func _speak(u: Dictionary, id: String, text: String) -> void:
+	by = u
 	var info := Cast.info(id)
 	_name.text = String(info.get("short", Ranks.called(by.t)))
 	_name.add_theme_color_override("font_color", Color(String(info.get("col", "bfe6ff"))).lerp(UITheme.TEXT, 0.25))
@@ -212,6 +260,16 @@ static func pick(id: String, fits: Array) -> String:
 		had.clear()
 		fresh = all
 	return _pick(fresh, had)
+
+
+## One of them he hasn't said yet, or any once he's said them all.
+static func _pick_one(from: Array, had: Array) -> Array:
+	var left := from.filter(func(l): return not l in had)
+	if left.is_empty():
+		had.clear()
+		left = from
+	had.append(left.pick_random())
+	return had[-1]
 
 
 static func _pick(from: Array, had: Array) -> String:

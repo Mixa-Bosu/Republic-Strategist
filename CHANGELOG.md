@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.120 (Dec 23): Wounds come along to the next job, and the 38th's tank
+Casper on teams that are flown on: "Yeah keep their wounds." And on the city's tank: "I'd like all armoured type things to be linked to jobs with the 38th Armoured Division we have."
+
+- **Flown on means wounded:** in all four missions with several jobs a team that goes on to the next one lands with the health it had left. Whoever was bleeding out still goes to the medbay, and grenades, medkits and the rest are filled up aboard as before. Fresh detachments are worth bringing now.
+- **A medic pays off:** the medkits he still had after a job go to whoever is worst off on the way (3 health each). The card between two jobs says how many, and how well the next team is: "Next up: Bravo (6/8 men, health 71%, LAAT from: Gate breach)". The battle log says it again when they land.
+- **One team can still do it alone.** Both sides played by the computer, 160 missions of each kind, eight veterans flown from job to job: they take the city 43 times in 100 (46 with their health back every time), the siege gun 72 (74), the prison 74 (79) and the base 80 (83). Three fresh detachments of new clones win about 4 in 5.
+- **Auto-resolving a whole mission** was a good deal harder than playing it. The droids hit a bit less there now, so the two are about as hard.
+- **The TX-130 is the 38th Armoured Division's:** white hull, a tan hood with the two white stripes of their helmets, black plates with a tan edge like their kama, and their spanner badge on both sides and on the open hatch. Every TX-130 in the game wears it, also the ones parked on battlefields and the knocked out one on Christophsis.
+- **Her crew is on the radio:** Hatch, Tread and Gauge, the three from Christophsis. They say hello when you land with them, have something to say about what they hit, and get out in one piece when she's knocked out. She stands in your squad as "38th TX-130".
+- **She comes once you've met the 38th** (their mission on Christophsis, or their world captured). Until then a saved bridge brings a supply truck: one more of every grenade, medkit and other item on both jobs, and two charges a man for the droid tanks. The plan says which one it will be, and the leaders on the comlink too.
+- For other code: `Operation.lack(t)` is how much health a man brings less, `Operation.tank(test)` whether the 38th comes, `KillTalk.tell(tank, what, delay)` lets the crew speak (`KillLines.TANK`). `tools/paint_tank.py` paints the tank.
+
 ## v0.119.5 (Dec 23): The ship screen's slots fold out
 Casper: "in the ships menu when I go through the weapons, defence, and special slots theres no fold out animation for the menus, lets spice it up there a little".
 

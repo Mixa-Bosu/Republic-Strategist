@@ -28,6 +28,9 @@ const LOST_THEM := {"rescue": ["We didn't get him out, sir. That's on all of us,
 const WON_FIT := ["Not a scratch on them, sir. I could get used to that.",
 	"Everyone home, nobody hurt. Best kind of report there is.",
 	"Clean as you like. Rook will say it was too easy. Ignore him."]
+# (Nobody down, but it shows: `r.grazed`, in a mission with several jobs.)
+const WON_GRAZED := ["Everyone's still on their feet, sir. A few dents in the armour, nothing worse.",
+	"Some of them are limping, sir, and swearing they're not."]
 const WON_ONE := ["We've got it, sir. I'll look in on {name} before lights out.",
 	"Good work. {name} needs the med bay, and he'll tell you he doesn't.",
 	"{name} took a hit, but he was telling jokes on the stretcher. He'll be fine."]
@@ -129,13 +132,13 @@ static func ground(r: Dictionary, rows: Array) -> String:
 	if not r.won:
 		if r.get("vip_lost", false) and LOST_THEM.has(kind):
 			return _say(LOST_THEM[kind])
-		return _say(LOST_HURT if hurt.size() > 0 else LOST_FIT)
+		return _say(LOST_HURT if hurt.size() > 0 else [LOST_FIT[0]] if r.get("grazed", false) else LOST_FIT)
 	if hurt.size() > 2 and hurt.size() * 2 >= rows.size():
 		return _say(WON_HARD, "", hurt.size())
 	# Nothing to be sad about: one of the things worth a word.
 	var pick := []
 	if hurt.is_empty():
-		pick.append(func(): return _say(WON_FIT))
+		pick.append(func(): return _say(WON_GRAZED if r.get("grazed", false) else WON_FIT))
 	elif hurt.size() == 1:
 		pick.append(func(): return _say(WON_ONE, hurt[0]))
 	else:

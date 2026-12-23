@@ -135,8 +135,8 @@ const BRIDGE_DMG := 8         # for whoever is on the bridge when it goes
 const TANK_HP := 20           # one of theirs
 const PLATE := 1              # what its armour takes off every blaster bolt
 const TANK_FAR := 14.0        # how far its gun reaches (not at whoever stands against its hull)
-const STICKY := 8             # a charge stuck on its hull, one for every man
-const ARMOUR := {"name": "TX-130", "hp": 16, "aim": 70, "range": 13, "dmg": 4}     # the one that comes with you
+const STICKY := 8             # a charge stuck on its hull, one for every man (two if the supply truck got through)
+const ARMOUR := {"name": "38th TX-130", "hp": 16, "aim": 70, "range": 13, "dmg": 4}     # the 38th Armoured's, who come with you (Casper, Dec 23)
 const CAPTURE := 3            # rounds with more of yours than theirs at the command post
 const VIP_HP := 9
 const LOUD_BY := 5            # the round their alarm goes off by itself
@@ -171,7 +171,7 @@ var loud := false
 var edge := {}               # what the job before this one did to it (Operation.edge): {known, rush, alert, head, escort, chief,
                              # open (cells unlocked), dark (their power is out), held and freed (prisoners in the cells, and beside you),
                              # dome (the gun still has its shield), standing (their gun is in one piece),
-                             # armour (a tank of ours is here), tank (one of theirs at the command post)}
+                             # armour (the 38th's tank is here), truck (or their supplies: _unload, stickies), tank (one of theirs at the command post)}
 var gate := {}               # the base's gate: {cell, i (its door), cut}
 var alert := 0               # rounds they have had you in sight (slice, power)
 var shut_at := 0             # the round the gate is locked down for good (0 = it isn't)
@@ -411,6 +411,7 @@ func set_up() -> void:
 			if known != "":
 				_send_for_more(2)
 	_add_tanks()
+	_unload()
 	# What the job before this one left them (see Operation): more of them on
 	# the way in from the first round.
 	if int(edge.get("rush", 0)) > 0:
@@ -453,6 +454,23 @@ func _add_tanks() -> void:
 		armour.merge({"tank": true, "hp": ARMOUR.hp, "max_hp": ARMOUR.hp, "aim": ARMOUR.aim, "range": ARMOUR.range, "dmg": ARMOUR.dmg, "label": "TANK",
 			"color": Color("6fd0ff"), "rect": map.armour.rect, "way": map.armour.way}, true)
 		b.units.append(armour)
+
+
+## The supply truck that came over the bridge instead of a tank: one more of
+## everything they carry, like a supply crate.
+func _unload() -> void:
+	if not edge.get("truck", false):
+		return
+	for u in b.alive(REP):
+		var left: Dictionary = u.get("left", {})
+		for k in left:
+			if k in BattlePerks.CARRIED:
+				left[k] = int(left[k]) + 1
+
+
+## The charges for a tank's hull every man has on him.
+func stickies() -> int:
+	return 2 if edge.get("truck", false) else 1
 
 
 ## How many rounds the zone has to be held.
@@ -780,7 +798,7 @@ func _wrecks() -> void:
 			if t.side == CIS:
 				b._log_msg("[color=#7dff9a]Droid tank destroyed: %d/%d[/color]" % [tanks.filter(func(o): return int(o.hp) <= 0).size(), tanks.size()])
 			else:
-				b._log_msg("[color=#ff8a6a]%s lost[/color]" % t.t.name)
+				b._log_msg("[color=#ff8a6a]%s lost.[/color] Crew: safe" % t.t.name)
 
 
 ## The command post goes to whoever has more men beside it when the droids'
@@ -1112,9 +1130,9 @@ func options(u: Dictionary) -> Array:
 				"desc": "Noise: %s\nRestart: impossible" % ("alarm already raised" if loud else "raises the alarm")})
 	for i in tanks.size():
 		var t: Dictionary = tanks[i]
-		if int(t.hp) > 0 and not u.get("stuck", false) and (t.rect as Rect2i).grow(1).has_point(u.cell):
+		if int(t.hp) > 0 and int(u.get("stuck", 0)) < stickies() and (t.rect as Rect2i).grow(1).has_point(u.cell):
 			out.append({"kind": "mission", "i": i, "act": "sticky", "label": "Stick charge on %s" % String(t.t.name).to_lower(), "cost": 1, "ok": true, "cell": _nearest_cell(u.cell, t.rect),
-				"desc": "Damage: %d\nCharges: 1 per soldier" % _sticky(u)})
+				"desc": "Damage: %d\nCharges: %d" % [_sticky(u), stickies() - int(u.get("stuck", 0))]})
 	if kind in ["rescue", "cells"]:
 		for i in b.doors.size():
 			var d: Dictionary = b.doors[i]
@@ -1189,7 +1207,7 @@ func use(u: Dictionary, opt: Dictionary) -> float:
 				_switch(opt.i, true, true)
 		"sticky":
 			var t: Dictionary = tanks[opt.i]
-			u.stuck = true
+			u.stuck = int(u.get("stuck", 0)) + 1
 			var h: Dictionary = b.perks._hit(u, t, _sticky(u), true)
 			b._log_msg("[color=#7dff9a]%s stuck a charge on %s: %d damage[/color]" % [u.t.name, String(t.t.name).to_lower(), int(h.dmg)])
 			if b.animate and b.view:
@@ -1247,7 +1265,7 @@ func _tank_act(u: Dictionary) -> float:
 			await b.pause(b.move_unit(u, out))
 			if u.hp <= 0 or int(u.ap) <= 0:
 				return 0.0
-	if u.get("stuck", false):
+	if int(u.get("stuck", 0)) >= stickies():
 		return -1.0
 	var steps: Dictionary = b.reachable(u, int(u.move))
 	steps[u.cell] = 0

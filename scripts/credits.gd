@@ -178,7 +178,7 @@ const SECTIONS := [
 		{"who": "Poly Haven", "url": "https://polyhaven.com", "works": [["Battlefield skies", "Ten sky photos", "https://polyhaven.com", CC0]]},
 	], "note": "Corona, Red eclipse, Galaxy and Gloomy: joined into panoramas by us, the first three shared under CC BY-SA 3.0."},
 
-	{"id": "land", "icon": "flag", "name": "Battlefields", "sub": "Cut down and tinted for the game", "people": [
+	{"id": "land", "icon": "flag", "name": "Battlefields", "sub": "Cut down for the game, some repainted", "people": [
 		{"who": "Mehdi Shahsavan", "works": [
 			["Landing pad", "Heliport Helipad air base helicopter", SKM + "heliport-helipad-air-base-helicopter-5bc89e02a58b4ebca7404e5e35da2481", BY4],
 			["Watchtower", "Watchtower - 11MB", SKM + "watchtower-11mb-3b32a0bd560743c38f27882fa94575c3", BY4],
@@ -186,7 +186,7 @@ const SECTIONS := [
 		{"who": "honky", "url": SK + "smartinius", "works": [["Buildings, walls and fences", "Star Wars Outlaws Fort Sunfire (Ext) Assets", "https://skfb.ly/pKwr7", BY4]]},
 		{"who": "chuckcg", "works": [["Tatooine's houses", "Tattoine Buildings Kitbash", SKM + "tattoine-buildings-kitbash-b5a2140fa2264bac8a4b6de3693272b6", BY4]]},
 		{"who": "ARKON MAREK", "works": [["Droid tank", "-Star Wars- AAT", SKM + "star-wars-aat-9ed126f4616a482fabee52b0e0d46e52", BY4]]},
-		{"who": "LarsH.", "works": [["Republic tank", "TX-130 Saber-class Fighter Tank", SKM + "tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110", BY4]]},
+		{"who": "LarsH.", "works": [["38th's tank, repainted", "TX-130 Saber-class Fighter Tank", SKM + "tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110", BY4]]},
 		{"who": "judpro", "works": [["Droid gun turret", "Star Wars - DF.9 Turret Battle of Hoth", "https://skfb.ly/puAH9", BY4]]},
 		{"who": "Yudha Mfr", "works": [["Cannons and siege gun", "Railgun Turret", SKM + "railgun-turret-1b079166156d406d87ee710bbc6a0233", BY4]]},
 		{"who": "rivetech (Harri Snellman)", "works": [["Relay and generators", "Sci-Fi Shield Generator", SKM + "sci-fi-shield-generator-e69f4eeaf4034cd2aee03b89396d1882", BY4]]},

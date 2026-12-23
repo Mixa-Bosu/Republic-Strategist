@@ -11,6 +11,9 @@ extends RefCounted
 ## will be brought from their previous mission via LAAT to the next, and ones who
 ## were bleeding out are sent back to the medbay and dont come along to the next
 ## stage"): so every job is always done by somebody (crew).
+## v0.120 (Casper: "Yeah keep their wounds."): whoever is flown on lands with the
+## health he had left (live.hurt, lack). His gear is topped up aboard, and the
+## medkits a medic still had go to whoever needs them most on the way (_patch_up).
 ##
 ##   OPS        the missions there are, as a table. A new one is a new row (and
 ##              a battle kind in Mission.KINDS for a job that isn't there yet)
@@ -41,8 +44,12 @@ extends RefCounted
 ##   known     the droids know they're coming, and why (Mission.known)
 ##   rush      more droids on the way in from the first round
 ##   tank      one of their tanks is there too
-##   tank_over one of our own drives over to the jobs that are left (live.armour,
-##             until it is knocked out)
+##   tank_over one of the 38th's drives over to the jobs that are left
+##             (live.armour, until it is knocked out). Armour is theirs, always
+##             (Casper, Dec 23), so she only comes once you've met them (tank());
+##             before that a truck of supplies does (live.truck: one more of
+##             everything they carry, Mission._unload)
+##   unmet     what is said and written instead as long as you haven't
 ##   head      the round their commander comes out, escort: how many with him
 ##   heard     what this team's leader says over the comm to the next one
 ##   says      ... and what the next leader says to his men
@@ -53,19 +60,19 @@ const CIS := "cis"
 const OPS := {
 	"raid": {"title": "Base raid", "icon": "door", "main": "base", "jobs": ["door", "base", "docks"],
 		"panel": "Walled base: 1 to 3 detachments",
-		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"help": "Mission: Base raid\nJobs: Gate breach, Base assault, Dock capture\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
 		"won": "Base captured", "failed": "Raid failed", "aborted": "Raid aborted", "chief": true},
 	"prison": {"title": "Prison break", "icon": "lock", "main": "cells", "jobs": ["power", "cells", "lift"], "held": 3,
 		"panel": "Prison: 1 to 3 detachments",
-		"help": "Mission: Prison break\nJobs: Power cut, Cell block, Extraction\nPrisoners: 3\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"help": "Mission: Prison break\nJobs: Power cut, Cell block, Extraction\nPrisoners: 3\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
 		"won": "Prison captured", "failed": "Prison break failed", "aborted": "Prison break aborted"},
 	"gun": {"title": "Siege gun", "icon": "target", "main": "gun", "jobs": ["shield", "gun", "counter"], "counter": true,
 		"panel": "Siege gun: 1 to 3 detachments",
-		"help": "Mission: Siege gun\nJobs: Shield assault, Gun demolition, Counterattack\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"help": "Mission: Siege gun\nJobs: Shield assault, Gun demolition, Counterattack\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
 		"won": "Siege gun destroyed", "failed": "Siege gun still standing", "aborted": "Siege gun mission aborted"},
 	"city": {"title": "City assault", "icon": "city", "main": "post", "jobs": ["bridge", "streets", "post"], "armour": true,
 		"panel": "Occupied city: 1 to 3 detachments",
-		"help": "Mission: City assault\nJobs: Bridge capture, Street fight, Command post\nSupport: 1 tank, if the bridge stands\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"help": "Mission: City assault\nJobs: Bridge capture, Street fight, Command post\nBridge saved: 38th tank support, or a supply truck (38th not met yet)\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher\nFlown on: wounds stay, utilities refilled",
 		"won": "City captured", "failed": "City assault failed", "aborted": "City assault aborted"},
 }
 
@@ -158,14 +165,17 @@ const JOBS := {
 			"lost": {"title": "Gun site lost"}}},
 
 	"bridge": {"kind": "bridge", "name": "Bridge capture", "icon": "bridge", "foes": 7, "quiet": true,
-		"facts": [["Objective", "Disarm 3 charges"], ["Best class", "Ordnance (2x speed)"], ["If saved", "Tank support"]], "best": "ordnance",
+		"facts": [["Objective", "Disarm 3 charges"], ["Best class", "Ordnance (2x speed)"], ["If saved", "{support}"]], "best": "ordnance",
 		"then": {
 			"clean": {"title": "Bridge secured", "tank_over": true, "word": "{support}Streets: unaware",
-				"heard": "Bridge is ours, not a scratch on it. Armour's rolling over now.", "says": "Got that, lads? We've got a tank."},
+				"heard": "Bridge is ours, not a scratch on it. The 38th are rolling their tank over now.", "says": "Got that, lads? We've got a tank.",
+				"unmet": {"heard": "Bridge is ours, not a scratch on it. There's a truck of charges coming over.", "says": "Got that, lads? Take all you can carry."}},
 			"messy": {"title": "Bridge secured, alarm raised", "state": "Alarm raised", "tank_over": true, "known": "bridge captured", "word": "{support}Streets: alerted",
-				"heard": "We've got the bridge, but the whole city heard it. Armour's on its way.", "says": "Got that, lads? Stay close to that tank."},
+				"heard": "We've got the bridge, but the whole city heard it. The 38th's tank is on its way.", "says": "Got that, lads? Stay close to that tank.",
+				"unmet": {"heard": "We've got the bridge, but the whole city heard it. There's a supply truck on its way.", "says": "Got that, lads? Load up, and stay sharp."}},
 			"lost": {"title": "Bridge destroyed", "known": "bridge destroyed", "rush": 2, "word": "{support}Streets: alerted. Reinforcements: 2, round 1",
-				"heard": "They blew the bridge! No armour, you're on your own in there.", "says": "Got that, lads? It's on us now."}}},
+				"heard": "They blew the bridge! The 38th can't get across, you're on your own in there.", "says": "Got that, lads? It's on us now.",
+				"unmet": {"heard": "They blew the bridge! Nothing's getting across, you're on your own in there."}}}},
 	"streets": {"kind": "streets", "name": "Street fight", "icon": "tank", "foes": 6,
 		"facts": [["Objective", "Destroy 2 tanks"], ["Tank shells", "Marked 1 turn ahead"], ["Best class", "Ordnance (+4 charge damage)"]], "best": "ordnance",
 		"again": "That was Command. Two tanks in the streets, and we're closest.",
@@ -189,6 +199,7 @@ const ODDS := {"loose": 0.25, "medium": 0.5, "heavy": 1.0}     # how often a wor
 const CHIEFS := ["TK-88", "TX-41", "TA-17", "TV-09", "TR-35", "TS-62", "TB-54", "TH-21"]
 const FULL := 8                # men in a detachment before the ones who are freed go to the reserves
 const BOUNTY := 150            # for a commander who isn't one of the Separatist generals
+const KIT := 3                  # health a medkit gives back on the flight to the next job
 const FEWER := 4               # droids less for a team that has lost as many men, and how many there are at least
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere
 const CALM := 40               # turns nobody counterattacks a world after a counterattack is beaten
@@ -372,7 +383,7 @@ static func begin(pid: String, kind: String, plan: Dictionary, how := {}) -> voi
 	var test := bool(how.get("test", false))
 	live = {"pid": pid, "kind": kind, "test": test, "sky": String(how.get("sky", "")), "known": "" if test else expected(pid),
 		"jobs": [], "at": -1, "strikes": -1, "men": [], "foes": 0, "off": false, "chief": {}, "bounty": 0,
-		"armour": false, "teams": sent(plan), "out": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
+		"armour": false, "truck": false, "teams": sent(plan), "out": [], "hurt": [], "held": _prisoners(pid, int(op.get("held", 0)), test), "free": []}
 	var who := crew(kind, plan)
 	for id in op.jobs:
 		live.jobs.append({"id": id, "foes": [], "went": ""})
@@ -392,6 +403,56 @@ static func _give(j: Dictionary, e: Dictionary) -> void:
 ## Who of a team can still go: whoever went down is on his way to the medbay.
 static func _fit(e: Dictionary) -> Array:
 	return (e.men as Array).filter(func(t): return not t.get("wounded", false) and not (live.out as Array).any(func(o): return is_same(o, t)))
+
+
+## The health a man lost on the jobs before this one: he takes it with him to
+## the next (battle.gd _make_unit).
+static func lack(t: Dictionary) -> int:
+	for h in live.get("hurt", []):
+		if is_same(h.t, t):
+			return int(h.lack)
+	return 0
+
+
+## This is what a man has left after a job, out of how much.
+static func _note(t: Dictionary, hp: int, most: int) -> void:
+	live.hurt = live.hurt.filter(func(h): return not is_same(h.t, t))
+	live.hurt.append({"t": t, "lack": clampi(most - hp, 0, most - 1), "of": most})
+
+
+## The way to the next job: the medkits that are left go to whoever is worst
+## off. Returns how many were used.
+static func _patch_up(j: Dictionary, kits: int) -> int:
+	var men := _fit(j.team)
+	var used := 0
+	while used < kits:
+		var worst := {}
+		for h in live.hurt:
+			if int(h.lack) > int(worst.get("lack", 0)) and men.any(func(t): return is_same(t, h.t)):
+				worst = h
+		if worst.is_empty():
+			break
+		worst.lack = maxi(0, int(worst.lack) - KIT)
+		used += 1
+	return used
+
+
+## How well a team is, in percent (100 = fresh off the ship): the ones who will
+## stand on the field (battle.gd party_of).
+static func health(men: Array) -> int:
+	var left := 0.0
+	var most := 0.0
+	var down := men.duplicate()
+	down.sort_custom(func(x, y): return Game.seniority(x) < Game.seniority(y))
+	for t in down.slice(0, FULL):
+		var of := 6
+		for h in live.get("hurt", []):
+			if is_same(h.t, t):
+				of = int(h.of)
+				left -= int(h.lack)
+		left += of
+		most += of
+	return 100 if most <= 0.0 else roundi(100.0 * left / most)
 
 
 ## After every job: who is left for the ones to come. A team with nobody on his
@@ -521,12 +582,28 @@ static func job(id: String) -> Dictionary:
 
 # ================================================================ from one job to the next
 
+## Does the 38th send one of their tanks? (A test battle always has her.)
+static func tank(test: bool) -> bool:
+	return test or Regiments.unlocked("38")
+
+
+## What the plan says about a job, as [what, how much].
+static func facts(id: String, test: bool) -> Array:
+	return JOBS[id].facts.map(func(f): return [f[0], String(f[1]).format({"support": "38th tank support" if tank(test) else "Supply truck"})])
+
+
+## How a job went, and everything that comes of it: one of its `then` rows.
+static func _then(id: String, went: String) -> Dictionary:
+	var row: Dictionary = JOBS[id].then.get(went, {})
+	return row.merged(row.unmet, true) if row.has("unmet") and not tank(live.test) else row
+
+
 ## What the job before leaves this one: one of its `then` rows, or {}.
 static func _left_by(i: int) -> Dictionary:
 	if i <= 0:
 		return {}
 	var was: Dictionary = live.jobs[i - 1]
-	return JOBS[was.id].then.get(String(was.went), {})
+	return _then(was.id, String(was.went))
 
 
 ## The next job somebody does ({} = that was the last one).
@@ -561,6 +638,7 @@ static func next() -> Dictionary:
 	var fewer := clampi(int(j.crewed) - j.men.size(), 0, FEWER)
 	j.foes = j.foes.slice(0, maxi(mini(j.foes.size(), FEWER), j.foes.size() - fewer))
 	edge.armour = live.armour
+	edge.truck = live.truck
 	# (No guns from orbit where they would be heard, or can't get through.)
 	live.hush = bool(d.get("quiet", false)) or bool(edge.get("dome", false))
 	edge.held = live.held
@@ -586,7 +664,7 @@ static func handover() -> Dictionary:
 	if before.is_empty():
 		return out
 	var was: Dictionary = before[-1]
-	var row: Dictionary = JOBS[was.id].then[was.went]
+	var row := _then(was.id, was.went)
 	out.from = "comlink"
 	out.went = {"clean": "clean", "messy": "loud"}.get(was.went, "lost")
 	if is_same(was.team, here.team):
@@ -607,6 +685,12 @@ static func job_done(b, winner: String) -> void:
 	live.out.append_array(fallen.map(func(u): return u.t))      # (the ones who were lifted out alive are in the medbay too)
 	var down: Array = fallen.filter(func(u): return not b._lifted(u)).map(func(u): return u.t)
 	var up: Array = j.men.filter(func(t): return not down.any(func(d): return is_same(d, t)))
+	var kits := 0
+	for u in b.units:
+		if u.side == REP and int(u.hp) > 0 and j.men.any(func(t): return is_same(t, u.t)):
+			_note(u.t, int(u.hp), int(u.max_hp))
+			kits += maxi(0, int(u.get("left", {}).get("medkit", 0)))
+	j.kits = kits
 	j.guard = b.units.any(func(u): return u.side == REP and b._perk(u, "medic_guardian")) and not b._guard_used
 	var fell: Array = b.units.filter(func(u): return u.side == CIS and u.hp <= 0 and int(u.army) >= 0).map(func(u): return u.t)
 	if not live.hush:
@@ -635,8 +719,9 @@ static func job_done(b, winner: String) -> void:
 static func _settle(j: Dictionary, went: String, up: Array, fell: Array, report: Dictionary) -> void:
 	j.went = went
 	j.report = report
-	if JOBS[j.id].then.get(went, {}).get("tank_over", false):
-		live.armour = true
+	if _then(j.id, went).get("tank_over", false):
+		live.armour = tank(live.test)
+		live.truck = not live.armour
 	live.foes += int(report.get("foes", 0))
 	if not live.test:
 		# (The ones who weren't on this job haven't come to any harm.)
@@ -648,6 +733,12 @@ static func _settle(j: Dictionary, went: String, up: Array, fell: Array, report:
 	var fit: Array = up.filter(func(t): return not t.get("wounded", false) and j.men.has(t))
 	j.caller = Game.leader_of({"troopers": fit})
 	_muster()
+	# (Whoever is flown on: also a team that has to step in for the one that is
+	# down now. The others are seen to in the medbay.)
+	for o in live.jobs:
+		if int(o.get("kits", 0)) > 0 and live.jobs.any(func(n): return n.went == "" and is_same(n.team, o.team)):
+			j.used = int(j.get("used", 0)) + _patch_up(o, int(o.kits))
+			o.kits = 0
 
 
 ## One line for every man on the last card, however many jobs he did.
@@ -701,7 +792,7 @@ static func _prisoners(pid: String, n: int, test: bool) -> Array:
 
 ## The numbers in a card's words.
 static func _say(words: String) -> String:
-	return words.format({"n": live.free.size(), "of": live.held.size(), "support": "Support: %s. " % ("1 tank" if live.armour else "none")})
+	return words.format({"n": live.free.size(), "of": live.held.size(), "support": "Support: %s. " % ("38th tank" if live.armour else ("supply truck" if live.truck else "none"))})
 
 
 ## You call it off between two jobs: whoever hasn't gone yet stays aboard.
@@ -725,7 +816,10 @@ static func dice() -> void:
 		return
 	var j: Dictionary = live.jobs[live.at]
 	var edge: Dictionary = set_up.edge
-	var ours: Array = j.men.map(func(t): return {"t": t, "hp": 3 + int(Game.rank_info(String(t.rank)).hp) + int(t.get("armour", 0))})
+	var ours := []
+	for t in j.men:
+		var full: int = 3 + int(Game.rank_info(String(t.rank)).hp) + int(t.get("armour", 0))
+		ours.append({"t": t, "hp": maxi(1, full - lack(t)), "of": full})
 	var theirs: Array = j.foes.map(func(e): return {"t": e.t, "army": e.army, "hp": 3 + int(Game.rank_info(String(e.t.rank)).hp)})
 	for k in int(edge.get("rush", 0)):
 		theirs.append({"t": {"rank": "private"}, "army": -1, "hp": 3})
@@ -737,6 +831,8 @@ static func dice() -> void:
 		lucky += 25
 	if edge.get("armour", false):
 		lucky += 15
+	if edge.get("truck", false):
+		lucky += 8
 	if edge.get("tank", false):
 		lucky -= 15
 	var sure := randi() % 100 < lucky
@@ -751,7 +847,7 @@ static func dice() -> void:
 			for u in (ours if side == REP else theirs):
 				if foes.is_empty():
 					break
-				var aim: int = (60 if side == REP else 25) + int(Game.rank_info(String(u.t.rank)).bonus)
+				var aim: int = (60 if side == REP else 20) + int(Game.rank_info(String(u.t.rank)).bonus)
 				if randi() % 100 < aim:
 					var hit: Dictionary = foes.pick_random()
 					hit.hp -= 2
@@ -772,6 +868,9 @@ static func dice() -> void:
 		lost_one = live.free.size() > 1 and not sure and randi() % 2 == 0
 		_free_men("lift", live.free.slice(0, live.free.size() - (1 if lost_one else 0)), ok)
 	var up: Array = ours.map(func(u): return u.t)
+	for u in ours:
+		_note(u.t, int(u.hp), int(u.of))
+	j.kits = 2 * ours.filter(func(u): return Classes.of(u.t) == "medic").size()
 	live.out.append_array(j.men.filter(func(t): return not up.has(t)))
 	var went := "lost" if not ok else ("clean" if sure and ours.size() * 3 >= before * 2 else "messy")
 	if j.id == "lift" and ok:
@@ -803,28 +902,31 @@ static func steps() -> Array:
 		if s == "":
 			s = "next" if i == now else "later"
 		out.append({"icon": JOBS[j.id].icon, "name": JOBS[j.id].name, "state": s,
-			"word": _say(String(JOBS[j.id].then.get(s, {}).get("state", STATE.get(s, j.sq.get("name", "")))))})
+			"word": _say(String(_then(j.id, s).get("state", STATE.get(s, j.sq.get("name", "")))))})
 	return out
 
 
 ## The card between two jobs: who's hurt, and what is waiting for the next team.
 static func between() -> Dictionary:
 	var j: Dictionary = live.jobs[live.at]
+	j.report.grazed = health(j.men) < 100 or int(j.get("used", 0)) > 0
 	var card := BattleReport.ground(j.report)
-	var row: Dictionary = JOBS[j.id].then[j.went]
+	var row := _then(j.id, j.went)
 	card.title = _say(String(row.title))
 	card.sub = "%s: %s, %s" % [OPS[live.kind].title, Game.planets[live.pid].name, String(j.sq.get("name", ""))]
 	card.steps = steps()
 	j.told = true
 	card.gains = card.gains.filter(func(g): return not g[0] in ["flag", "med"])
 	var hurt: int = j.men.filter(func(t): return live.out.any(func(o): return is_same(o, t))).size()
+	if int(j.get("used", 0)) > 0:
+		card.gains.push_front(["med", "Medkits used aboard: %d" % int(j.used)])
 	if hurt > 0:
 		card.gains.push_front(["med", "Medbay: %d" % hurt])
 	var i := coming()
 	if i >= 0:
 		var n: Dictionary = live.jobs[i]
 		var from := _last_of(i)
-		card.next = "Next up: %s%s. %s" % [n.sq.get("name", ""), " (%d/%d men, LAAT from: %s)" % [n.men.size(), n.team.men.size(), JOBS[from.id].name] if not from.is_empty() else "",
+		card.next = "Next up: %s%s. %s" % [n.sq.get("name", ""), " (%d/%d men, health %d%%, LAAT from: %s)" % [n.men.size(), n.team.men.size(), health(n.men), JOBS[from.id].name] if not from.is_empty() else "",
 			_say(String(_left_by(i).get("word", "")))]
 	return card
 
@@ -903,7 +1005,7 @@ static func finish() -> Dictionary:
 			lines.append_array(j.get("report", {}).get("lines", []))
 		for k in spoils:
 			spoils[k] += int(j.get("report", {}).get(k, 0))
-	var card := BattleReport.ground({"won": ok, "place": place, "foes": live.foes, "foes_left": 0, "droids": true, "men": live.men, "test": live.test, "lines": lines,
+	var card := BattleReport.ground({"won": ok, "place": place, "foes": live.foes, "foes_left": 0, "droids": true, "men": live.men, "test": live.test, "lines": lines, "grazed": not live.hurt.is_empty(),
 		"credits": spoils.credits, "supplies": spoils.supplies, "kind": kind, "name": name,
 		"title": "%s: %s" % [op.won if ok else (op.aborted if out else op.failed), place]})
 	card.steps = steps()

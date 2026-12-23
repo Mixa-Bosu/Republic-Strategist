@@ -198,7 +198,7 @@ func _job(id: String, n: int) -> Control:
 	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	facts.add_theme_constant_override("separation", -3)
 	var who: Dictionary = _crew.get(id, {})
-	for f in d.facts:
+	for f in Operation.facts(id, test):
 		var good: bool = String(f[0]) == "Best class" and not who.is_empty() and Operation.good_at(who.team, id)
 		facts.add_child(_fact(String(f[0]), String(f[1]), UITheme.GREEN if good else UITheme.TEXT))
 	facts.add_child(_fact("Hostiles", str(_foes[id]) if _foes.has(id) else "Unknown", UITheme.TEXT))

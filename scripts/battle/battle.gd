@@ -11,10 +11,11 @@ extends Control
 
 signal finished(planet_id: String, survivors: Dictionary, winner: String)
 signal test_finished(winner: String)   # dev menu test battles: nothing is applied to the campaign
-## One of your clones has put a droid down (v0.99). delay: seconds from now
-## until you see it fall. how: "shot", "crit", "watch" (overwatch), "blast",
-## "melee" (a kick or a shield) or "turret" (a gun turret fell). Never in
-## auto-resolve; a kill by a turret of yours has nobody to speak of.
+## One of your clones, or the 38th's tank (by.tank), has put a droid down
+## (v0.99). delay: seconds from now until you see it fall. how: "shot", "crit",
+## "watch" (overwatch), "blast", "melee" (a kick or a shield) or "turret" (a gun
+## turret fell, or a droid tank). Never in auto-resolve; a kill by a turret of
+## yours has nobody to speak of.
 signal droid_down(by: Dictionary, droid: Dictionary, delay: float, how: String)
 
 const FIELD_COLS := 14
@@ -144,6 +145,13 @@ func start_job(job: Dictionary) -> void:
 	_log_msg("%s. %s" % [String(mission.info.title), String(mission.info.brief)])
 	if mission.known != "":
 		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
+	if not mission.armour.is_empty():
+		_log_msg("[color=#7dff9a]Support:[/color] 38th Armoured Division, 1 tank")
+	elif mission.edge.get("truck", false):
+		_log_msg("[color=#7dff9a]Supply truck:[/color] items +1 of each" + (", charges for tanks: 2 each" if not mission.tanks.is_empty() else ""))
+	var well := Operation.health(job.men.map(func(e): return e.t))
+	if well < 100:
+		_log_msg("Wounds from the last job: squad health %d%%" % well)
 	if job.quiet:
 		# (A gun from orbit isn't quiet. The gunships still need a clear sky.)
 		orbit = _orbit_of(String(job.pid), String(job.sky)).merged({"strikes": 0, "foe_strikes": 0}, true)
@@ -1226,6 +1234,9 @@ func _make_unit(t: Dictionary, army_id: int, faction: String, cell: Vector2i) ->
 		u.dmg += 1
 		u.label = "★"
 	u.max_hp = u.hp
+	# (Flown on from another job of the same mission: his wounds came along.)
+	if faction == Game.REPUBLIC and not op.is_empty():
+		u.hp = maxi(1, int(u.hp) - Operation.lack(t))
 	return u
 
 
@@ -1870,9 +1881,9 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 	return more + view.shoot(u, target, hit, dmg, target.hp <= 0, crit, delay, false, soaked)
 
 
-## Is this a kill one of your clones could say something about?
+## Is this a kill one of your clones, or the tank's crew, could say something about?
 func _speaks(by: Dictionary, fell: Dictionary) -> bool:
-	return animate and view != null and _bleeds(by) and fell.side != Game.REPUBLIC and not fell.get("thing", false)
+	return animate and view != null and (_bleeds(by) or by.side == Game.REPUBLIC and by.get("tank", false)) and fell.side != Game.REPUBLIC and (not fell.get("thing", false) or by.get("tank", false) and fell.get("tank", false))
 
 
 ## Killed by something that isn't a shot (PerkRules._hit): it is told once

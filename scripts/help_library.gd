@@ -23,7 +23,7 @@ const TOPICS := [
 	["Side stories", "Emberwake, other regiments", [
 		"[b]Hunker's Emberwake[/b]\nUnlocks: long-range array online\n1: disable her in orbit. 2: board her. 3: capture the captain\nLocation: behind enemy lines\nCan't be stripped\nReward: the Emberwake joins your fleet, badly damaged",
 		"[b]Soi's 496th[/b]\nLocation: Mygeeto\nOrder: Relieve (ship with a detachment)\nSpace battle: none\nReward: 496th armour, regular intel\nDefeat: men wounded, can be tried again",
-		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their armour. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
+		"[b]Other regiments[/b]\nStart: talk to Capt. Uro\n38th, Christophsis: hold the tank position for 7 rounds\n91st, Saleucami: destroy 2 guns\n100th, Umbara: rescue Pte. Ante\n50th, Utapau: destroy TX-19\nOrder: Relieve\nReward: their armour. 38th: also tank support in city assaults. 91st: also the ARF and BARC handbook\nShortcut: capture the whole world",
 	]],
 	["Around the ship", "Rooms, controls, comlink", [
 		"[b]Controls[/b]\nWASD: walk. Mouse: look\nE: use, talk\nF: job menu of the clone in front of you\nTab: deck plan\nRight-click: free the mouse\nEsc: menu\nAmber tag: needs you",
@@ -157,7 +157,7 @@ const TOPICS := [
 		"[b]2. Base assault[/b]\nObjective: capture 3 buildings\nCapture: 1 soldier inside, 0 droids inside, end of round\nSuccess: wins the world",
 		"[b]3. Dock capture[/b]\nObjective: eliminate commander\nLift-off: 2 rounds on the pad\nBlock lift-off: 1 soldier on the pad\nReward: 150 credits, 400 for a Separatist general",
 		"[b]Effects on the next job[/b]\nGate breached unseen: base unaware\nAlarm raised: base alerted\nGate breach failed: base alerted, 2 reinforcements in round 1\nBase captured within 8 rounds: commander arrives round 4 with 2 guards\nBase captured later: round 3 with 3 guards\nBase assault failed: round 2 with 4 guards, 2 reinforcements",
-		"[b]Unassigned jobs[/b]\nDone by: a detachment from an earlier job, flown in by LAAT\nWho goes: the detachment with the longest rest\nBleeding out in the last job: sent to the medbay, misses the next one\nEveryone else: full health, utilities refilled",
+		"[b]Unassigned jobs[/b]\nDone by: a detachment from an earlier job, flown in by LAAT\nWho goes: the detachment with the longest rest\nBleeding out in the last job: sent to the medbay, misses the next one\nEveryone else: wounds stay, utilities refilled\nMedkits left over: used on the flight, worst wounds first, 3 health each",
 		"[b]Escaped commander[/b]\nReturns: 30 to 60 turns later, on another droid base\nHealth: +2 per escape",
 	]],
 	["Prison breaks", "Three jobs, one to three detachments", [
@@ -179,10 +179,11 @@ const TOPICS := [
 	["City assault", "Three jobs, one to three detachments", [
 		"[b]Location[/b]: droid worlds marked \"Occupied city\" on the planet panel (25% intel)\n[b]Detachments[/b] and [b]unassigned jobs[/b]: same as a base raid",
 		"[b]1. Bridge capture[/b]\nObjective: disarm 3 charges on the bridge\nCharges: 2 actions each. Ordnance: 1\nAlarm: 4 rounds in sight\nAfter the alarm: bridge explodes in 4 rounds, 8 damage to anyone on it",
-		"[b]2. Street fight[/b]\nObjective: destroy 2 droid tanks\nHealth: 20. Armour: blasters -1\nShells: marked on the ground, land at the end of your turn\nDead zone: 1 tile around the tank\nStun: cancels its shell\nCharge on the hull: 8 damage, Ordnance 12. 1 per soldier",
+		"[b]2. Street fight[/b]\nObjective: destroy 2 droid tanks\nHealth: 20. Armour: blasters -1\nShells: marked on the ground, land at the end of your turn\nDead zone: 1 tile around the tank\nStun: cancels its shell\nCharge on the hull: 8 damage, Ordnance 12. 1 per soldier, 2 with the supply truck",
 		"[b]3. Command post[/b]\nObjective: hold the marked zone 3 rounds\nRound counts: more clones than droids inside\nSuccess: wins the world",
-		"[b]Tank support[/b]\nTX-130: 16 health, 13 tiles range, 4 to 5 damage. Can't move, fires once per turn\nComes with you to the streets and the command post if the bridge stands\nDestroyed in the streets: not at the command post",
-		"[b]Effects on the next job[/b]\nBridge secured without alarm: tank support, streets unaware\nBridge secured, alarm raised: tank support, streets alerted\nBridge destroyed: no tank support, streets alerted, 2 reinforcements in round 1\nTanks destroyed fast: command post unaware\nTanks destroyed late: command post alerted, 1 reinforcement in round 1\nStreets lost: 1 droid tank at the command post, 2 reinforcements in round 1",
+		"[b]Bridge saved: 38th tank support[/b]\nTX-130: 16 health, 13 tiles range, 4 to 5 damage. Can't move, fires once per turn\nCrew: 38th Armoured Division\nLocation: streets, command post\nDestroyed in the streets: not at the command post",
+		"[b]Bridge saved, 38th not met yet: supply truck[/b]\nItems: +1 of each, streets and command post\nCharges for tanks: 2 per soldier\nMeeting the 38th: see Side stories",
+		"[b]Effects on the next job[/b]\nBridge secured without alarm: support, streets unaware\nBridge secured, alarm raised: support, streets alerted\nBridge destroyed: no support, streets alerted, 2 reinforcements in round 1\nTanks destroyed fast: command post unaware\nTanks destroyed late: command post alerted, 1 reinforcement in round 1\nStreets lost: 1 droid tank at the command post, 2 reinforcements in round 1",
 	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [
 		"[b]Fought by you[/b]\nDown: bleeding out, 3 turns (see Ground battles)",

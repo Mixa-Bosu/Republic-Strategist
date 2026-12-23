@@ -44,6 +44,36 @@ const ANY := {
 	"hurt": ["Still standing!", "Hurts... but I got him!", "Not finished with me yet!", "That's for the hole in my armour!", "I'm fine! He isn't!"],
 }
 
+## The 38th's tank crew on the radio, from inside their TX-130 (Casper, Dec
+## 23: "all armoured type things to be linked to jobs with the 38th"). Each
+## entry is what is said in one go: [[who, words], ...], who = his id in Cast.
+##   here    she has just landed with you   kill   a droid      tank   one of theirs
+##   low     half her health is gone        lost   knocked out: they get out alive
+const TANK := {
+	"here": [
+		[["hatch", "Sergeant Hatch, 38th Armoured. Somebody order a tank?"], ["tread", "She creaks."]],
+		[["hatch", "38th Armoured, right beside you. You point, we shoot."]],
+		[["hatch", "Morning, lads. Mind the paint."], ["gauge", "It's fresh, Sarge. I did the spanners."]],
+	],
+	"kill": [
+		[["hatch", "Target hit! Next!"]], [["hatch", "Load! Fire! Ha!"]], [["hatch", "That's one less for the infantry."]], [["hatch", "Anybody need that wall? Good."]],
+		[["tread", "Flattened."]], [["tread", "He looked up. Big mistake."]], [["tread", "Nobody's sweeping that up."]],
+		[["gauge", "Barrel's warm. Lovely."]], [["gauge", "All levels normal. Ours, I mean."]],
+	],
+	"tank": [
+		[["hatch", "Their tank's burning! Put that one on her side, Gauge."]],
+		[["tread", "Ours still goes. Theirs doesn't."]],
+	],
+	"low": [
+		[["gauge", "Sarge, the needle's in the red!"], ["hatch", "Then stop looking at it!"]],
+		[["hatch", "She can take it! ...I think she can take it!"]],
+	],
+	"lost": [
+		[["hatch", "That's her done! Everybody out!"], ["gauge", "I'd only just fixed her!"]],
+		[["hatch", "Out, out, out! We're walking home, lads!"]],
+	],
+}
+
 const LINES := {
 	# ---------------------------------------------------------------- the crew
 	"minks": {

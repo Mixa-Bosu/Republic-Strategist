@@ -21,11 +21,11 @@ Models and textures were cut down to fewer triangles and smaller pictures, and t
 | `tat_stall.glb` | ["Tattoine Buildings Kitbash"](https://sketchfab.com/3d-models/tattoine-buildings-kitbash-b5a2140fa2264bac8a4b6de3693272b6) by chuckcg |
 | `tat_tower_a.glb` | ["Tattoine Buildings Kitbash"](https://sketchfab.com/3d-models/tattoine-buildings-kitbash-b5a2140fa2264bac8a4b6de3693272b6) by chuckcg |
 | `tat_vaporator.glb` | ["Tattoine Buildings Kitbash"](https://sketchfab.com/3d-models/tattoine-buildings-kitbash-b5a2140fa2264bac8a4b6de3693272b6) by chuckcg; paint from [PaintedMetal012](https://ambientcg.com/view?id=PaintedMetal012) by ambientCG (Lennart Demes), CC0 |
-| `tx130.glb` | ["TX-130 Saber-class Fighter Tank"](https://sketchfab.com/3d-models/tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110) by LarsH. |
+| `tx130.glb` | ["TX-130 Saber-class Fighter Tank"](https://sketchfab.com/3d-models/tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110) by LarsH.; repainted for the 38th Armoured Division (`tools/paint_tank.py`) |
 | `watchtower.glb` | ["Watchtower - 11MB"](https://sketchfab.com/3d-models/watchtower-11mb-3b32a0bd560743c38f27882fa94575c3) by Mehdi Shahsavan |
 | `wreck_aat.glb` | ["-Star Wars- AAT"](https://sketchfab.com/3d-models/star-wars-aat-9ed126f4616a482fabee52b0e0d46e52) by ARKON MAREK, a wreck made from it |
 | `wreck_laat.glb` | ["Star Wars LAAT/i Gunship"](https://skfb.ly/oZKTN) by smithson17, a wreck made from it |
-| `wreck_tx130.glb` | ["TX-130 Saber-class Fighter Tank"](https://sketchfab.com/3d-models/tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110) by LarsH., a wreck made from it |
+| `wreck_tx130.glb` | ["TX-130 Saber-class Fighter Tank"](https://sketchfab.com/3d-models/tx-130-saber-class-fighter-tank-a4a9c952131b486797a0545740b89110) by LarsH., a wreck made from it, in the same paint |
 | `wreck_v19.glb` | ["V-19 Torrent Starfighter"](https://skfb.ly/oDJsy) by A308 Digital, a wreck made from it |
 | `wreck_vulture.glb` | ["Vulture Droid"](https://skfb.ly/oEWHB) by [A308 Digital](https://sketchfab.com/A308), a wreck made from it |
 
