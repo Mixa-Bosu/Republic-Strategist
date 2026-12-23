@@ -359,7 +359,7 @@ static func ambush(opts := {}) -> CineShot:
 			bolts.add(from, to + Vector3(0, 0, -L * 0.4), at + 0.25 + rng.randf() * 1.6, L * 14.0, red, L * 0.075, rng.randf_range(1.1, 2.2), L * 0.5 if hit else 0.0)
 	for b in [[1.9, Vector3(0.1, 0.05, 0.2), 0.7], [3.1, Vector3(-0.12, 0.02, -0.15), 0.9], [4.4, Vector3(0.05, 0.08, 0.3), 1.2]]:
 		blasts.add((b[1] as Vector3) * L, float(b[0]), L * float(b[2]))
-	s.sounds = [[at - JUMP_BOOM, "hyper_in", -1.0], [1.9, "explosion", -6.0], [3.1, "explosion", -5.0], [4.4, "explosion", -3.0]]
+	s.sounds = [[at - JUMP_BOOM, "hyper_in", -1.0], [1.9, "boom_big", -14.0], [3.1, "boom_big", -13.0], [4.4, "boom_big", -11.0]]
 	s.step(func(t: float, _dt: float):
 		bolts.position = ship.position if t >= at else Vector3.ZERO
 		blasts.position = bolts.position
@@ -409,7 +409,7 @@ static func wreck(opts := {}) -> CineShot:
 		var along := rng.randf_range(-0.38, 0.4)
 		blasts.add(Vector3(rng.randf_range(-0.1, 0.1) * (0.5 - along), rng.randf_range(0.0, 0.06), along) * W, when, W * rng.randf_range(0.08, 0.2))
 		if i % 3 == 0:
-			booms.append([when, "explosion", -9.0 + i * 0.3])
+			booms.append([when, "boom_far", -8.0 + i * 0.3])
 	var end_at := 2.6
 	blasts.add(Vector3(0, 0.02, 0.12) * W, end_at, W * 0.9, Color(1.0, 0.8, 0.55))
 	blasts.add(Vector3(0, 0.02, -0.15) * W, end_at + 0.35, W * 0.7, Color(1.0, 0.7, 0.4))

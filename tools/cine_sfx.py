@@ -4,10 +4,7 @@
     python3 tools/cine_sfx.py            writes into assets/audio/sfx/
 
 gunship_ride   a loop: wind past an open troop bay over a gunship's engines
-gear_click     kit snapping home: a rifle turned over in the hands, a hand on a strap (v0.47)
 comlink_off    a wrist comlink's button, and the set shutting off (v0.47.1)
-boots_land     a clone in armour landing off a jump (v0.47.1)
-thunder        a crack close by and the roll of it going away over the cloud (v0.55)
 radio_open     a comm channel opening: a short rush of static that dies away to a hiss (v0.79.4)
 hangar_alarm   one whoop of a hangar's klaxon, with the hangar ringing after it (v0.119)
 
@@ -79,22 +76,6 @@ def _burst(n, lo, hi, decay, seed):
     return shaped_noise(n, lambda f: band(f, lo, hi), seed) * np.exp(-t / decay)
 
 
-def gear_click():
-    secs = 0.28
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    out = np.zeros(n)
-    # Two hard little knocks close together (catch, then lock) over a soft thump.
-    for at, gain, seed in [(0.012, 1.0, 3), (0.062, 0.7, 4)]:
-        k = int(at * RATE)
-        m = n - k
-        out[k:] += _burst(m, 1400, 5200, 0.011, seed) * gain
-        tt = np.arange(m) / RATE
-        out[k:] += np.sin(2 * np.pi * 2350 * tt) * np.exp(-tt / 0.02) * 0.22 * gain
-    out += np.sin(2 * np.pi * (150 * t - 260 * t ** 2)) * np.exp(-t / 0.045) * 0.5
-    save("gear_click", out, 0.7)
-
-
 def comlink_off():
     secs = 0.3
     n = int(RATE * secs)
@@ -108,35 +89,6 @@ def comlink_off():
         env = np.clip(tt / 0.004, 0, 1) * np.exp(-tt / 0.028)
         out[k:k + m] += (np.sin(2 * np.pi * hz * tt) + 0.25 * np.sin(2 * np.pi * hz * 2 * tt)) * env * gain
     save("comlink_off", out, 0.45)
-
-
-def boots_land():
-    secs = 0.42
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    # A man in armour landing off a jump: a low thud, grit, and his kit rattling after it.
-    out = np.sin(2 * np.pi * (95 * t - 90 * t ** 2)) * np.exp(-t / 0.07) * 1.0
-    out += _burst(n, 300, 1800, 0.03, 11) * 0.7
-    k = int(0.035 * RATE)
-    out[k:] += _burst(n - k, 1500, 5000, 0.02, 12) * 0.28
-    k = int(0.09 * RATE)
-    out[k:] += _burst(n - k, 2200, 6000, 0.012, 13) * 0.16
-    save("boots_land", out, 0.8)
-
-
-def thunder():
-    secs = 3.6
-    n = int(RATE * secs)
-    t = np.arange(n) / RATE
-    # The crack, a second tear just behind it, then the roll going away.
-    out = _burst(n, 400, 6000, 0.05, 21) * 0.9
-    k = int(0.07 * RATE)
-    out[k:] += _burst(n - k, 200, 3000, 0.09, 22) * 0.6
-    roll = shaped_noise(n, lambda f: band(f, 24, 160), 23)
-    swell = (1 - np.exp(-t / 0.05)) * np.exp(-t / 1.1) * (0.75 + 0.25 * np.sin(2 * np.pi * 2.3 * t + 0.5) * np.exp(-t / 1.5))
-    body = shaped_noise(n, lambda f: band(f, 120, 600), 24) * np.exp(-t / 0.5) * (1 - np.exp(-t / 0.03)) * 0.4
-    out = out + roll * swell * 1.1 + body
-    save("thunder", out * np.minimum(1.0, (secs - t) / 0.5), 0.85)
 
 
 def radio_open():
@@ -206,7 +158,7 @@ def hangar_alarm():
     save("hangar_alarm", out, 0.7)
 
 
-ALL = [thunder, gunship_ride, gear_click, comlink_off, boots_land, radio_open, hangar_alarm]
+ALL = [gunship_ride, comlink_off, radio_open, hangar_alarm]
 
 if __name__ == "__main__":
     import sys

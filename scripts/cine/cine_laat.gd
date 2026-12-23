@@ -1603,18 +1603,33 @@ static func drop(opts: Dictionary) -> CineShot:
 			"point": func(): return boss.bone_pos("head") + Vector3(0.0, 0.2, 0.0)})
 	s.sounds = [[0.0, "laat_pass", -2.0],
 		[c1 + lead + TAP_AT - 0.03, "comlink_off", -8.0],
-		[c2 + 0.84, "gear_click", -9.0], [c2 + 1.74, "gear_click", -9.0],
-		[c3 + 0.6, "gear_click", -5.0],
+		[c2 + 0.84, "rifle_check", -4.0], [c2 + 1.74, "rifle_check", -4.0],
+		[c3 + 0.6, "rifle_check", 0.0],
+		[c_end + E_GREEN, "lamp_green", 0.0],
 		[c_end + E_DIVE, "laat_pass", -5.0]]
+	# Rough air: what is loose in her bay rattles, as hard as the jolt is.
+	for lap in 3:
+		for j in JOLTS:
+			var at := float(j[0]) + JOLT_LOOP * float(lap)
+			if at > a_end and at < c_end + float(E_PULL[0]):
+				s.sounds.append([at, "bay_rattle", lerpf(-12.0, 0.0, float(j[1]))])
+	# Her engines from outside in the first shot and the last, and the wind
+	# through her open doors while we are in there with the men.
+	s.beds = [[0.0, a_end + 0.15, "laat_out", 0.0, 1.2, 0.3], [a_end - 0.15, c_end + float(E_PULL[1]), "gunship_ride", -7.0, 0.3, float(E_PULL[1]) - float(E_PULL[0])],
+		[c_end + float(E_PULL[0]), end, "laat_out", 0.0, float(E_PULL[1]) - float(E_PULL[0]), 1.4]]
 	if bool(look.lightning):
 		# (near ones and far ones in turn, or seven claps run into one long roar
 		# over the music)
 		for i in CineWeather.STRIKES.size():
-			s.sounds.append([float(CineWeather.STRIKES[i][0]) + CineWeather.THUNDER_AFTER, "thunder",
-				float(CineWeather.THUNDER_DB[i % CineWeather.THUNDER_DB.size()])])
+			var loud := float(CineWeather.THUNDER_DB[i % CineWeather.THUNDER_DB.size()])
+			s.sounds.append([float(CineWeather.STRIKES[i][0]) + CineWeather.THUNDER_AFTER, "thunder_near" if loud > -11.0 else "thunder_far", loud + (-2.0 if loud > -11.0 else 3.0)])
 	s.sounds = s.sounds.filter(func(cue): return float(cue[0]) >= skip)
 	for cue in s.sounds:
 		cue[0] = (float(cue[0]) - skip) / PACE
+	s.beds = s.beds.filter(func(bed): return float(bed[1]) > skip)
+	for bed in s.beds:
+		for k in [0, 1]:
+			bed[k] = maxf(float(bed[k]) - skip, 0.0) / PACE
 	s.step(func(real: float, _dt: float):
 		var t := real * PACE + skip
 		clouds.frame(t * SPEED)
@@ -1713,7 +1728,8 @@ static func _drop_classic(opts: Dictionary) -> CineShot:
 	s.add_child(ship)
 	s.cam.near = 0.12
 	s.cam.far = 6000.0
-	s.sounds = [[0.0, "laat_pass", -2.0], [c_end + 0.3, "laat_pass", -5.0]]
+	s.sounds = [[0.0, "laat_pass", -2.0], [c_end - 1.1, "lamp_green", 0.0], [c_end + 0.3, "laat_pass", -5.0]]
+	s.beds = [[0.0, a_end + 0.15, "laat_out", 0.0, 1.2, 0.3], [a_end - 0.15, c_end + 0.15, "gunship_ride", -7.0, 0.3, 0.3], [c_end - 0.15, end, "laat_out", 0.0, 0.3, 1.2]]
 	s.step(func(t: float, _dt: float):
 		clouds.frame(t * SPEED)
 		set_lamp(ship, CineKit.ramp(t, c_end - 1.1, c_end - 0.9))

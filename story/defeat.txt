@@ -1,7 +1,8 @@
 [bg venator_bridge_damaged cut]
 [alarm on]
 [fx sparks]
-[sfx explosion -4]
+[sfx boom_big -10]
+[sfx hull_quake]
 [shake 14 0.8]
 [show minks neutral right]
 Minks: We've lost the sector, sir... we have to fall back.

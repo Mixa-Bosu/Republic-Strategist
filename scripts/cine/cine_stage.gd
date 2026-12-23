@@ -20,6 +20,8 @@ var _dark: ColorRect
 var _say: CineSay
 var _over := false
 var _played := {}
+var _ringing: Array = []       # the one-shots still sounding
+var _beds: Array = []          # the shot's loops, as they come up: [player, its level] or null
 
 
 func _init() -> void:
@@ -86,12 +88,17 @@ func show_shot(s: CineShot) -> CineShot:
 	time = 0.0
 	_over = false
 	_played = {}
+	_beds.resize(shot.beds.size())
 	shot.frame(0.0, 0.0)
 	_curtains()
 	return shot
 
 
 func clear() -> void:
+	for b in _beds:
+		if b != null:
+			Sfx.fade_out(b[0], BED_OUT)
+	_beds = []
 	if shot != null and is_instance_valid(shot):
 		_vp.remove_child(shot)
 		shot.queue_free()
@@ -101,6 +108,20 @@ func clear() -> void:
 	_white.color.a = 0.0
 	_dark.color.a = 0.0
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## The scene is cut short (skipped): what still sounds goes with the picture.
+func hush(seconds := 0.25) -> void:
+	for p in _ringing:
+		if is_instance_valid(p):
+			Sfx.fade_out(p, seconds)
+	_ringing = []
+	for b in _beds:
+		if b != null:
+			Sfx.fade_out(b[0], seconds)
+	_beds.fill(null)
+	if shot != null:
+		shot.beds = []
 
 
 func is_playing() -> bool:
@@ -131,10 +152,37 @@ func advance(delta: float) -> void:
 			# Engines step back while a battle's music is up, and the other
 			# sounds a little (Casper: "the music louder and the sound effect quieter").
 			db += Sfx.duck(true, not Sfx.ENGINES.has(String(s[1])))
-			Sfx.play(String(s[1]), db)
+			var p := Sfx.play(String(s[1]), db)
+			if p != null:
+				_ringing = _ringing.filter(func(q): return is_instance_valid(q))
+				_ringing.append(p)
+	for i in shot.beds.size():
+		_bed(i)
 	if not _over and time >= shot.length:
 		_over = true
 		ended.emit()
+
+
+const BED_FADE := 0.5
+const BED_OUT := 0.5           # ...when the shot is cut away from under it
+
+
+## One of the shot's loops: up at its start, down at its end, and back for the
+## music like everything else.
+func _bed(i: int) -> void:
+	var b: Array = shot.beds[i]
+	var from := float(b[0])
+	var till := float(b[1]) if float(b[1]) >= 0.0 else INF
+	if _beds[i] == null:
+		if time < from or time >= till:
+			return
+		var p := Sfx.loop(String(b[2]), self, float(b[3]) if b.size() > 3 else 0.0)
+		if p == null:
+			return
+		_beds[i] = [p, p.volume_db]
+	var up := CineKit.ramp(time, from, from + maxf(float(b[4]) if b.size() > 4 else BED_FADE, 0.01))
+	var down := CineKit.ramp(time, till - maxf(float(b[5]) if b.size() > 5 else BED_FADE, 0.01), till) if till < INF else 0.0
+	(_beds[i][0] as AudioStreamPlayer).volume_db = float(_beds[i][1]) + linear_to_db(maxf(sin(up * (1.0 - down) * PI / 2.0), 0.0001)) + Sfx.duck(false, not Sfx.ENGINES.has(String(b[2])))
 
 
 func _curtains() -> void:

@@ -18,6 +18,7 @@ var veil := Color(0.93, 0.95, 0.98)   ## ...and the colour of that cloud (dark a
 var dark := 0.0                   ## 0-1: fade to black
 var shake := 0.0                  ## camera shake, in degrees
 var sounds: Array = []            ## [[seconds, sfx name, dB], ...]: played once each by the stage
+var beds: Array = []              ## [[from, till, sfx name, dB, fade in, fade out], ...]: a loop under a stretch of it (till -1: as long as the shot is on)
 var says: Array = []              ## lines said in it, in a box over the speaker: see CineSay
 var _shake_at := Vector3.ZERO
 var _seed := randf() * 100.0

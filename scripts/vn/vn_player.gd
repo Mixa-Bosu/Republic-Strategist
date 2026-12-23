@@ -117,6 +117,18 @@ var _wash_want := 0.0       # how strong the colour wash should be
 var _wash_a := 0.0
 var _wash_pulse := false    # true for an alarm
 
+## What you hear of a place, under the words and the music: [background, sound,
+## dB] (the first one its name begins with). The rooms of a ship are the ones
+## you walk through (RoomSound). Casper picked the sounds.
+const PLACES := [["mixoo_command", "room_war", -12.0], ["mixoo_medbay", "room_hall", -14.0], ["chip_scan", "room_hall", -14.0], ["mixoo", "room_hall", -12.0],
+	["bastion_hangar", "room_hangar", -9.0], ["bastion", "room_hall", -10.0], ["convoy_hold", "room_hangar", -9.0], ["separatist_lab", "room_reactor", -7.0],
+	["stasis_pod", "bacta_tank", 0.0], ["venator_bridge_damaged", "fire_loop", -12.0], ["venator_bridge", "room_war", -11.0], ["outpost_comms", "console_work", 0.0],
+	["anaxes_orbit", "room_war", -13.0], ["anaxes", "wind_light", -15.0], ["memory_street", "street_rain", -11.0], ["memory_steps", "crowd_riot", 0.0]]
+const PLACE_FADE := 1.2
+var _place_loop: AudioStreamPlayer
+var _place_is := ""
+var _alarm_loop: AudioStreamPlayer
+
 var _stage: Control
 var _bg_rect: TextureRect
 var _place_name := ""        # the picture behind the scene, "" when there is none
@@ -393,11 +405,13 @@ func _advance() -> void:
 				_new_scene()
 				_cine.clear()
 				_set_bg(_arg(step, 0), 0.0 if how == "cut" else (float(how) if how.is_valid_float() else BG_FADE))
+				_place_sound(_arg(step, 0))
 			"cine":
 				# A 3D shot as the scene's background. Like [bg] it is a new
 				# scene; with the word `wait` the story holds until the shot
 				# has made its move (a click moves on).
 				_new_scene()
+				_place_sound("")
 				if _set_cine(step.args) and is_visible_in_tree():
 					_hold_for(_cine.shot.length)
 					return
@@ -431,6 +445,7 @@ func _advance() -> void:
 				_set_wash(_arg(step, 0, "off"), _num(step, 1, 0.14), false)
 			"alarm":
 				_set_wash("red" if _arg(step, 0, "on") != "off" else "off", 0.16, true)
+				_alarm_sound(_arg(step, 0, "on") != "off")
 			"fx":
 				_set_fx(_arg(step, 0, "off"), _arg(step, 1), _arg(step, 2))
 			"sfx":
@@ -1006,10 +1021,49 @@ func _box_on(on: bool) -> void:
 	_box_tween.tween_property(_box, "modulate:a", to, 0.18)
 
 
+## The sound of the place a scene is in ("" = none: a 3D shot has its own).
+func _place_sound(bg: String) -> void:
+	var here: Array = []
+	for p in PLACES:
+		if bg.begins_with(String(p[0])):
+			here = p
+			break
+	var is_now := String(here[1]) if not here.is_empty() else ""
+	if is_now == _place_is:
+		return
+	_place_is = is_now
+	Sfx.fade_out(_place_loop, PLACE_FADE)
+	_place_loop = _loop_in(is_now, float(here[2]), PLACE_FADE) if is_now != "" else null
+
+
+## [alarm on]: an alarm somewhere else in the ship, for as long as the red light pulses.
+func _alarm_sound(on: bool) -> void:
+	if on == (_alarm_loop != null and is_instance_valid(_alarm_loop)):
+		return
+	if on:
+		_alarm_loop = _loop_in("alarm_low", 0.0, 0.4)
+	else:
+		Sfx.fade_out(_alarm_loop, 0.8)
+		_alarm_loop = null
+
+
+func _loop_in(sound: String, volume_db: float, seconds: float) -> AudioStreamPlayer:
+	var p := Sfx.loop(sound, self, volume_db)
+	if p == null:
+		return null
+	var to := p.volume_db
+	p.volume_db = to - 40.0
+	p.create_tween().tween_property(p, "volume_db", to, seconds)
+	if p.is_inside_tree() and p.stream != null:
+		p.seek(randf() * p.stream.get_length())
+	return p
+
+
 ## What [bg] resets: camera, colour wash, alarm and particles.
 func _new_scene() -> void:
 	_zoom_to(1.0, BG_FADE, "center")
 	_wash_want = 0.0
+	_alarm_sound(false)
 	_set_fx("off")
 
 
@@ -1040,7 +1094,10 @@ func _clear_stage() -> void:
 	_curtain.color.a = 0.0
 	_bg_old.texture = null
 	_bg_rect.modulate.a = 1.0
+	_place_sound("")
+	_alarm_sound(false)
 	if _cine != null:
+		_cine.hush()
 		_cine.clear()
 	if _holocall:
 		_see_through(false)

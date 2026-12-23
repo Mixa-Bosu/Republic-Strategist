@@ -33,7 +33,6 @@ var _state := ""           # "", "in", "build", "ride", "leave", "warm", "out"
 var _t := 0.0
 var _party: Array = []
 var _begin := Callable()
-var _wind: AudioStreamPlayer
 var _beds: Array = []          # [player, dB]: the weather outside (rain, wind) on this ride
 var _look := "day"         # CineWeather's look for this ride (the world's weather)
 var _world := ""           # the planet she is bound for (BattleLoads' list)
@@ -181,7 +180,6 @@ func _process(delta: float) -> void:
 		"build":
 			if _t > 0.0:
 				stage.play("drop", {"party": _party, "look": _look, "handover": handover})
-				_wind = Sfx.loop("gunship_ride", self, -7.0)
 				for bed in CineWeather.beds(CineWeather.look(_look)):
 					_beds.append([Sfx.loop(String(bed[0]), self, -40.0), float(bed[1])])
 				_white.color.a = 0.0      # the shot starts in the white itself
@@ -194,8 +192,6 @@ func _process(delta: float) -> void:
 			# The battle's files, read behind the ride.
 			BattleLoads.tick()
 			_load.text = ("LOADING" + ".".repeat(1 + int(_t * 2.0) % 3) + "    " if BattleLoads.left() > 0 else "") + "CLICK TO SKIP"
-			if _wind != null:
-				_wind.volume_db = lerpf(-30.0, -7.0, CineKit.ramp(_t, 0.0, 1.5) * CineKit.ramp(left, 0.0, 1.2)) + Sfx.duck()
 			# The weather outside: her rain or her wind (CineWeather.beds).
 			for bed in _beds:
 				if bed[0] != null:
@@ -234,9 +230,6 @@ func _on_ride_over() -> void:
 func _land() -> void:
 	_white.color.a = 1.0
 	_text.modulate.a = 0.0
-	if _wind != null:
-		_wind.queue_free()
-		_wind = null
 	for bed in _beds:
 		if bed[0] != null:
 			(bed[0] as AudioStreamPlayer).queue_free()
@@ -280,6 +273,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _state == "ride" and _t >= SKIP_AFTER:
 			_state = "leave"
+			stage.hush()
 			_t = 0.0
 	elif event is InputEventKey or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()

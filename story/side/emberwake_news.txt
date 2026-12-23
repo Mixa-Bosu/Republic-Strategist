@@ -21,6 +21,7 @@ Hunker: I know her.
 [cine flyby ship=venator planet=none]
 Hunker: Two years back, she went missing out of the yards. Nobody said a word about it. A paperwork error, they told us.
 Hunker: Then one day she drops in on my squadron. Republic paint, Republic codes, right where a friendly should be. We waved.
+[sfx turbolaser -8]
 [shake 10 0.4]
 [flash orange 0.4]
 Hunker: She opened up on us. And I couldn't fire back, sir. Every rule I had said she was one of ours, right up until my canopy cooked.

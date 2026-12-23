@@ -3,7 +3,7 @@
 [bg anaxes_outpost cut]
 [music music/music_command]
 [fx dust]
-[sfx droid_down]
+[sfx droid_break]
 [flash white 0.4]
 [shake 5 0.25]
 The last droid sparks and goes still. The outpost is quiet except for the wind and the hum of its generators.

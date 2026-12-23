@@ -2,7 +2,7 @@
 # Cider wants you in the Mixoo-1's med bay next (v0.51).
 [cine orbit ships=fleet planet=green]
 [music music/music_command]
-[sfx explosion -2]
+[sfx boom_ship -2]
 [flash orange 0.9]
 [shake 12 0.7]
 The last of the fleet from {retaliate_from} turns tail and runs for hyperspace. The sky over Anaxes belongs to the Republic, and this time it's staying that way.

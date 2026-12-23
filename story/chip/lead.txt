@@ -17,6 +17,7 @@ Soi: He won't say more to them, sir. He wants to talk to whoever is carrying the
 [zoom 1 0.8]
 Minks: He knows about the chip?
 Soi: Nobody told him, Commander.
+[sfx chip_pain -5]
 [flash red 0.25]
 [shake 4 0.3]
 For a moment the headache comes back, sharp behind the eyes, and the room doubles. Then it settles.

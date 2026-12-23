@@ -5,9 +5,11 @@
 [bg bastion_corridor cut]
 [music stop]
 [alarm on]
+[sfx hull_quake -8]
 [shake 8 0.5]
 Computer: Warning. Reactor containment failure on deck nine. Warning. Reactor contain...
-[sfx explosion -4]
+[sfx boom_big -10]
+[sfx hull_quake]
 [flash orange 0.5]
 [shake 22 1.0]
 [fx sparks]
@@ -20,6 +22,7 @@ Jorgensen: I'm taking a squad down to deck nine. If she can be saved, we'll save
 Minks: Admiral, let us come with you...
 Jorgensen: Negative, Commander. Your job is the General. Get him to the Mixoo-1, and every trooper you can find on the way. That's an order.
 [bump minks]
+[sfx hull_quake -5]
 [shake 10 0.4]
 Jorgensen: GO!
 [hide minks]
@@ -28,6 +31,7 @@ Jorgensen: GO!
 [bg bastion_hangar cut]
 [fade in 0.3]
 [fx embers]
+[sfx hull_quake -4]
 [shake 12 0.6]
 You run. Corridors full of smoke, troopers pouring out of every hatch, the hangar a long way off and getting further.
 [show soi neutral right]
@@ -36,7 +40,8 @@ Soi: Mixoo-1's still on the pad! Hunker's got her engines lit! Move, move, move!
 Rook: Bulkhead's coming down on the port side. Through here, sir. Now.
 [hide rook]
 [hide soi]
-[sfx explosion -2]
+[sfx boom_big -8]
+[sfx hull_quake]
 [flash orange 0.6]
 [shake 20 0.8]
 Not everyone reaches the pad. The ones who do pile in shoulder to shoulder, and Hunker doesn't wait for the ramp to close.
@@ -80,7 +85,7 @@ Minks: ...Yes, sir. Thank you, sir.
 [hide minks]
 [zoom 1 0.4]
 [wait 0.6]
-[sfx radio_static -2]
+[sfx chip_pain]
 [flash white 0.4]
 [tint red 0.18]
 [shake 6 0.4]
@@ -132,6 +137,7 @@ Hunker: Low, on fumes, behind enemy lines. My favourite kind of landing. Hold on
 [fade out 0.7]
 [cine descent ship=mixoo]
 [fade in 0.5]
+[sfx bay_rattle 6]
 [shake 10 0.9]
 Hunker drops the Mixoo-1 into a canyon behind the Separatist lines with nothing left in the tanks.
 [fade out 0.6]

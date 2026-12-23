@@ -28,6 +28,7 @@ So they built it for you. A chip, no bigger than a fingernail.
 It does two things at once. It reads you: every memory, every code, uploaded for them to look through at their leisure.
 [zoom 1.16 6]
 And it makes you willing. One day, someone will tell you to talk, or to open a door, or to give an order. And you will.
+[sfx chip_pain]
 [flash white 0.9]
 [shake 5 0.35]
 They tested it on other prisoners first. You heard them through the wall. Then it was your turn.
@@ -52,7 +53,8 @@ She slips in among the convoy's ships, quiet as a shadow, and docks against the 
 [bg convoy_hold]
 [music music/music_battle]
 [fade in 0.25]
-[sfx explosion -2]
+[sfx boom_grenade -9]
+[sfx hull_quake -2]
 [flash orange 0.6]
 [shake 18 0.8]
 [fx bolts blue]
@@ -63,6 +65,7 @@ Minks: Pod's here! Commander Minks, 77th Expeditionary Fleet. Sir, if you can he
 [shake 5 0.2]
 Minks: Rook, hold that hatch. Cider, he's yours. Thirty seconds, Dawnbreaker, then we're gone!
 [show cider neutral right]
+[sfx pod_open]
 Cider: Stasis is releasing... slowly. Pulse is coming up. He's with us, Commander. He's with us.
 [hide cider]
 [hide minks]

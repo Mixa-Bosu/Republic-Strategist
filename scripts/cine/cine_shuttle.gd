@@ -988,29 +988,34 @@ static func _sounds(s: CineShot, sc: Scene) -> void:
 	var cut := sc.cut
 	var t := 0.0
 	while t < float(cut.pilot) - 0.4:
-		s.sounds.append([t, "hangar_alarm", -9.0 if t < float(cut.inside) else -13.0])
+		s.sounds.append([t, "klaxon", 0.0 if t < float(cut.inside) else -4.0])
 		t += 1.8
 	while t < float(cut.end) - 1.0:
 		# (through her hull, once the hatch is shut)
-		s.sounds.append([t, "hangar_alarm", -26.0 if t < float(cut.leave) else -15.0])
+		s.sounds.append([t, "klaxon", -17.0 if t < float(cut.leave) else -6.0])
 		t += 1.8
 	for m in sc.men:
 		if float(m.grab_t0) > 0.0:
-			s.sounds.append([float(m.grab_t0) + 0.3, "gear_click", -9.0])
+			s.sounds.append([float(m.grab_t0) + 0.3, "rack_grab", 0.0])
 		for k in 5:
 			s.sounds.append([float(m.t_foot) - 0.5 + 0.21 * float(k), "step_deck", 2.0 - 0.8 * float(k)])
 	if not sc.boss.is_empty():
 		for k in 4:
 			s.sounds.append([float(sc.boss.t_top) - 0.9 + 0.3 * float(k), "step_deck", 2.0])
-		s.sounds.append([float(sc.boss.t_press), "gear_click", -8.0])
-		s.sounds.append([float(sc.boss.t_press) + 0.2, "door", -8.0])
-		s.sounds.append([float(sc.boss.t_shut) - 0.05, "boots_land", -9.0])
-	s.sounds.append([float(cut.pilot) + 0.6, "console_beeps", -12.0])
-	s.sounds.append([float(cut.helmet) + 1.3, "gear_click", -10.0])
-	s.sounds.append([float(cut.handle) + 0.5, "gear_click", -14.0])
-	s.sounds.append([float(cut.pilot2) + 0.4, "console_beeps", -12.0])
-	s.sounds.append([float(cut.pilot2) + 2.6, "gunship_ride", -9.0])
-	s.sounds.append([float(cut.leave) + 0.6, "laat_pass", -4.0])
+		s.sounds.append([float(sc.boss.t_press), "switches", 4.0])
+		s.sounds.append([float(sc.boss.t_press) + 0.2, "ramp_move", 0.0])
+		s.sounds.append([float(sc.boss.t_shut) - 0.05, "ramp_thud", 0.0])
+	s.sounds.append([float(cut.pilot) + 0.45, "cockpit_on", 0.0])
+	for k in 3:      # (the caps he taps: see ShuttleCockpit.tap)
+		s.sounds.append([float(cut.pilot) + 1.05 + 0.6 * float(k), "switches", 0.0])
+	for k in 2:
+		s.sounds.append([float(cut.pilot2) + 0.7 + 0.6 * float(k), "switches", 0.0])
+	s.sounds.append([float(cut.helmet) + 1.3, "helmet_on", 0.0])
+	s.sounds.append([float(cut.handle) + 0.5, "armour_move", 14.0])
+	# (Its loudest is where she comes off the deck, and the other one's where she is over us.)
+	s.sounds.append([float(cut.lift) - 4.6, "shuttle_start", 0.0])
+	s.sounds.append([float(cut.leave) + 1.3, "shuttle_leave", 0.0])
+	s.beds = [[0.0, float(cut.pilot) + 0.2, "room_hangar", -3.0, 0.8, 0.4], [float(cut.leave), -1.0, "room_hangar", -3.0, 0.4], [float(cut.pilot), float(cut.leave) + 0.2, "shuttle_in", 0.0, 2.5, 0.4]]
 
 
 # ================================================================ the crossing
@@ -1082,7 +1087,8 @@ static func transit(opts := {}) -> CineShot:
 	var motes := []
 	for i in DUST:
 		motes.append([Vector3(rng.randf_range(-0.5, 0.5) * DUST_BOX.x + 8.0, rng.randf_range(-0.5, 0.5) * DUST_BOX.y, rng.randf() * DUST_BOX.z), rng.randf_range(0.7, 1.5), rng.randf_range(1.6, 4.5)])
-	s.sounds = [[0.0, "gunship_ride", -8.0], [0.5, "gear_click", -16.0], [2.6, "explosion", -24.0]]
+	s.sounds = [[0.5, "servo_turn", -14.0], [2.6, "boom_far", -20.0]]
+	s.beds = [[0.0, -1.0, "shuttle_in", 0.0, 0.8]]
 	s.step(func(t: float, _dt: float):
 		if crew.seat == null:
 			crew.seat = cab.seat(flier)
@@ -1393,15 +1399,16 @@ static func land(opts := {}) -> CineShot:
 	var down := Transform3D(Basis(Vector3.UP, PI), LAND_AT)
 	var lift := float(cut.lift)
 	# ---- what is heard
-	s.sounds = [[0.0, "laat_pass", -5.0], [1.2, "gunship_ride", -8.0], [L_DOWN - 0.05, "boots_land", -3.0], [float(cut.pilot) + 0.45, "console_beeps", -12.0],
-		[float(cut.open), "door", -7.0], [float(cut.open) + L_HATCH - 0.05, "boots_land", -8.0], [lift - 0.75, "radio_open", -9.0], [lift, "gunship_ride", -7.0],
-		[float(cut.away) + 0.8, "laat_pass", -3.0]]
+	s.sounds = [[0.0, "shuttle_land", 0.0], [L_DOWN - 0.05, "ramp_thud", 3.0], [float(cut.pilot) + 0.85, "switches", 2.0],
+		[float(cut.open) - 0.25, "ramp_move", 0.0], [float(cut.open) + L_HATCH - 0.05, "ramp_thud", 0.0], [lift - 2.5, "ramp_move", -9.0], [lift - 0.75, "radio_open", -9.0],
+		[lift - 3.0, "shuttle_start", -5.0], [lift + 1.0, "shuttle_leave", 0.0]]
+	s.beds = [[0.0, -1.0, "room_hangar", -5.0, 0.8], [0.0, -1.0, "fire_loop", -10.0, 0.8]]
 	for m in sc.men:
 		for k in 6:
 			s.sounds.append([float(m.from) + 1.0 + 0.2 * float(k), "step_deck", 3.0 - float(k)])
-		s.sounds.append([float(m.t_knee) + 1.2, "gear_click", -13.0])
+		s.sounds.append([float(m.t_knee) + 1.2, "armour_move", 13.0])
 	if not sc.boss.is_empty():
-		s.sounds.append([float(sc.boss.t_check) + float(CineMoves.note("check_walk", "tug")), "gear_click", -7.0])
+		s.sounds.append([float(sc.boss.t_check) + float(CineMoves.note("check_walk", "tug")), "rifle_check", 0.0])
 	s.cam.near = 0.05
 	s.step(func(t: float, _dt: float):
 		sc.t = t

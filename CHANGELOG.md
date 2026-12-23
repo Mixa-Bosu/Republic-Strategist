@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.133 (Dec 23): The cutscenes have their own sounds
+All of them Casper's picks.
+
+- **Gunship ride:** her engines from outside, the wind through the doors inside, and the one fades into the other with the camera. The bay rattles on every jolt, the men's rifle checks are muffled like he asked, the green light has its sound, near and far thunder.
+- **Hangar, gunship and shuttle:** engines starting, carbines off the rack, helmet on, switches, ramp down and shut, boots landing off a jump. The attack shuttle has her own start, take-off, landing and cabin.
+- **Story scenes:** the chip hurts, memories flash in, the stasis pod opens, the ship shakes when she is hit. Every place has its background: rain in the street on Coruscant, the angry crowd at the steps, wind in the canyon, the ship's rooms.
+- **Red alarm:** you hear it far off in the ship for as long as the light pulses.
+- Skipping a cutscene takes its sounds along.
+- Fixed: a sound that had ended could still be told to pause later (an error in the log, nothing you'd see).
+- The hangar alarm is still the old one. A new one is coming for him to hear.
+- For other code: `CineShot.beds` = `[[from, till, sound, dB, fade in, fade out]]` are a shot's loops; `CineStage.hush()` when it is cut short; `PLACES` in `scripts/vn/vn_player.gd` is what each story background sounds like.
 ## v0.132 (Dec 23): Attachments cost credits: rank and class parts too
 Casper, asked whether the parts that come with a rank or a class should stay free: "Those should cost too."
 
@@ -36,6 +47,7 @@ Casper went through the second round of sounds; everything here is his pick.
 - **On the ground:** bolts on droids, armour and dirt, shields breaking, the stun zap, B1 steps, softer clone steps, dragging a wounded man, a new medkit, the war far away under a clear sky.
 - **In space:** fighters' guns (droid fighters and gun platforms have their own), a fighter blowing up, fighters leaving the hangar, a big ship losing power, one of yours lost, and darker hyperspace jumps.
 - Still to come: cutscenes, alarms and menus.
+
 ## v0.130.1 (Dec 23): The 77th's bandolier is black
 Casper picked "All black" out of brown, a black strap and all black: strap and pouches are black now, the buckles stay gold. Everybody in the 77th wears it, Pte. Bell too.
 

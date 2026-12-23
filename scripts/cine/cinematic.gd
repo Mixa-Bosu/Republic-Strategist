@@ -291,4 +291,5 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	if pressed and _state == "play" and _t > 0.5:
 		_state = "leave"
+		stage.hush()
 		_t = 0.0

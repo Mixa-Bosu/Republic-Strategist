@@ -215,7 +215,7 @@ func shuttle_warm() -> float:
 		return 0.0
 	view.look_at_place(_landmark.position - Vector3(3.0, 0, 0), 24.0, 30.0)
 	_power(0.0, 0.7, 1.2)
-	Sfx.play_at("shuttle_start", _landmark, 0.0, 0.03)
+	Sfx.play_at("shuttle_start", _landmark, 7.0, 0.03)
 	_dust_ring(8, 0.2)
 	return 2.2
 
@@ -262,10 +262,10 @@ func shuttle_off(u: Dictionary) -> float:
 	var t := _aboard(u)
 	view.after(t, func():
 		SeparatistShuttle.ramp(_ship, false, 0.9)
-		Sfx.play_at("ramp_move", _landmark, 0.0, 0.0)
+		Sfx.play_at("ramp_move", _landmark, 6.0, 0.0)
 		_power(0.7, 1.0, 0.8))
 	view.after(t + 0.7, func():
-		Sfx.play("shuttle_leave", 0.0)
+		Sfx.play("shuttle_leave", 3.0)
 		_dust_ring(12, 0.16)
 		var tw := _shuttle.create_tween()
 		tw.tween_property(_shuttle, "position", Vector3(0, 5.0, 0), 1.8).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)

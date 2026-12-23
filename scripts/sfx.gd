@@ -32,7 +32,7 @@ const VOLUME := {"ui_click": -11.0, "ui_confirm": -13.0, "ui_hover": -14.0, "tex
 const STAND_INS := {
 	"droid_break": ["droid_down", 0.0, 1.0], "radio_droid": ["droid_radio_call", 0.0, 1.0],
 	"capture_step": ["ui_click", 0.0, 1.0], "capture_done": ["door", 0.0, 1.3],
-	"shuttle_start": ["laat_pass", -6.0, 0.8], "shuttle_leave": ["laat_pass", -3.0, 1.0], "ramp_move": ["door", -2.0, 0.6],
+	"klaxon": ["hangar_alarm", -9.0, 1.0],
 }
 ## What comes in crowds (a squad's boots, the bolts of a burst) starts at most
 ## once in this many milliseconds, whoever makes it.
@@ -290,8 +290,15 @@ static func _only_shown(p: Node) -> void:
 		n = n.get_parent()
 	if n == null:
 		return
-	var look := func(): p.set("stream_paused", not n.is_visible_in_tree())
+	# (The loop may be gone long before the scene is.)
+	var it: WeakRef = weakref(p)
+	var look := func():
+		if it.get_ref() != null:
+			it.get_ref().set("stream_paused", not n.is_visible_in_tree())
 	n.connect("visibility_changed", look)
+	p.tree_exiting.connect(func():
+		if it.get_ref() != null and (it.get_ref() as Node).is_queued_for_deletion() and n.is_connected("visibility_changed", look):
+			n.disconnect("visibility_changed", look))
 	if n.is_inside_tree():
 		look.call()
 
@@ -651,7 +658,8 @@ static func _next_track() -> void:
 
 
 ## Engine sounds: a cutscene plays these lower while the music is up.
-const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hyper_in", "hyper_out"]
+const ENGINES := ["gunship_ride", "laat_pass", "v19_pass", "cruiser_pass", "hyper_in", "hyper_out",
+	"laat_out", "laat_start", "shuttle_in", "shuttle_start", "shuttle_leave", "shuttle_land"]
 
 
 ## How far a cutscene's engines step back for the music, in dB (0 or less):

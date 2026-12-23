@@ -936,7 +936,7 @@ static func embark(opts := {}) -> CineShot:
 			if at > float(m.t_in) + 0.3:
 				s.sounds.append([at, "step_deck", 0.0 - 0.8 * float(k)])
 		if String(m.held) == "port":
-			s.sounds.append([float(m.t_land), "boots_land", -11.0])
+			s.sounds.append([float(m.t_land), "boots_land", -3.0])
 		else:
 			s.sounds.append([float(m.t_up) - 0.12, "step_deck", 3.0])
 			s.sounds.append([float(m.t_land), "step_deck", 4.0])
@@ -945,7 +945,8 @@ static func embark(opts := {}) -> CineShot:
 	if not b.boss.is_empty():
 		for k in 3:
 			s.sounds.append([cut - 0.12 - 0.3 * float(k), "step_deck", 0.0])
-	s.sounds.append([cut + 0.15, "gunship_ride", -8.0])
+	s.sounds.append([cut + 0.15, "laat_start", 0.0])
+	s.beds = [[0.0, -1.0, "room_hangar", -3.0, 0.8]]
 	s.sounds.append([cut + GO - 0.3, "laat_pass", -4.0])
 	s.step(func(t: float, _dt: float):
 		b.t = t

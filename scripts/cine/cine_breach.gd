@@ -322,7 +322,7 @@ static func adrift(opts := {}) -> CineShot:
 	for i in 5:
 		var when := 0.7 + 1.55 * i + rng.randf() * 0.5
 		_pop(burn, rng, when, rng.randf_range(0.07, 0.13))
-		booms.append([when, "explosion", -15.0 - 2.0 * rng.randf()])
+		booms.append([when, "boom_far", -14.0 - 2.0 * rng.randf()])
 	s.sounds = booms
 	CineShots._planet(s, o, Vector3(-W * 3.6, -W * 5.2, -W * 7.0), W * 4.2)
 	# Ours, standing off beyond her with her lights on.
@@ -674,8 +674,8 @@ static func breach(opts := {}) -> CineShot:
 	ours_far.position = SET_AT + Vector3(-190.0, 95.0, zf - 1500.0)
 	ours_far.rotation_degrees = Vector3(0, 62, 0)
 	s.add_child(ours_far)
-	s.sounds = [[0.0, "gunship_ride", -9.0], [1.8, "explosion", -19.0], [CROSS + 0.1, "laat_pass", -9.0], [CROSS + 1.6, "explosion", -17.0],
-		[CROSS + WIDE + 0.1, "gunship_ride", -6.0], [CROSS + WIDE + 2.5, "laat_pass", -2.0]]
+	s.sounds = [[1.8, "boom_far", -17.0], [CROSS + 0.1, "laat_pass", -9.0], [CROSS + 1.6, "boom_far", -15.0], [CROSS + WIDE + 2.5, "laat_pass", -2.0]]
+	s.beds = [[0.0, CROSS, "laat_out", -1.0, 0.8, 0.3], [CROSS + WIDE, -1.0, "laat_out", 0.0, 2.5]]
 	var sun_e := s.sun.light_energy
 	var fill_e := s.fill.light_energy
 	var amb_e := s.env.ambient_light_energy

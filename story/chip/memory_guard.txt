@@ -6,13 +6,14 @@
 # words are placeholders for Casper to write over.
 [bg mixoo_corridor cut]
 [music stop]
-[sfx room_hall -8]
 [wait 0.6]
 You get as far as the corridor.
+[sfx chip_pain]
 [flash white 0.4]
 [tint red 0.16]
 [shake 5 0.3]
 The pain comes first. Then the corridor doubles, slides apart, and there is rain in it.
+[sfx memory_flash]
 [flash white 0.9]
 [bg memory_street 1.2]
 [zoom 1.12 16 center]
@@ -25,6 +26,7 @@ The man beside you wears the same red, and the same badge on his shoulder. You c
 You know where to stand so that nobody gets behind you. You know which of them is going to run, before he does.
 He runs.
 [hide guardsman fade]
+[sfx memory_flash -3]
 [flash white 0.8]
 [bg mixoo_medbay 0.8]
 [wait 0.4]

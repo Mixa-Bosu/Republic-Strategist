@@ -878,7 +878,7 @@ func _process(delta: float) -> void:
 	if not _sounding:
 		_sounding = true
 		Sfx.play("laat_pass", -3.0 + Sfx.duck(true))
-		_wind = Sfx.loop("gunship_ride", self, -30.0)
+		_wind = Sfx.loop("laat_out", self, -30.0)
 	time += minf(delta, 0.05)
 	if time >= length:
 		_finish()
@@ -1148,7 +1148,7 @@ func _apply(t: float) -> void:
 	var low := clampf(1.0 - (ship.position.y - _hover.y) / 9.0, 0.0, 1.0)
 	low = low * low * _ease(t, 0.5, 1.6)
 	if _wind != null:
-		_wind.volume_db = lerpf(-34.0, -10.0, clampf(1.0 - (ship.position.y - _hover.y) / 16.0, 0.0, 1.0)) + Sfx.duck()
+		_wind.volume_db = lerpf(-28.0, -4.0, clampf(1.0 - (ship.position.y - _hover.y) / 16.0, 0.0, 1.0)) + Sfx.duck()
 	var under := Vector3(ship.position.x, _door.y, ship.position.z + 1.0)
 	for d in _dust:
 		var mesh: MeshInstance3D = d[0]
@@ -1411,7 +1411,7 @@ func _man(m: Dictionary, t: float, X: Transform3D) -> void:
 				# (A rehearsal: a speck of the dust, so that has been drawn too.)
 				view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 1, _kick, 0.03, 0.1, 0.15)
 			else:
-				Sfx.play_at("boots_land", node, -12.0 + Sfx.duck(true, true), 0.08)
+				Sfx.play_at("boots_land", node, -5.0 + Sfx.duck(true, true), 0.08)
 				view.fx.puff(p + Vector3(0.0, 0.08, 0.0), 9, _kick, 0.55, 1.3, 0.9)
 				if style == "leap" or int(m.i) % 3 == 1:
 					view.grunt(m.u, "heave", -5.0)

@@ -39,11 +39,11 @@ extends RefCounted
 ##   [zoom 1.12 8 left]                slow push of the camera to 1.12x over 8 s, towards left, right,
 ##                                     center, top or bottom. [zoom 1 0.5] pulls back.
 ##   [tint blue 0.14]                  wash the scene in a colour ([tint off])
-##   [alarm on]                        a slow red pulse over the scene ([alarm off])
+##   [alarm on]                        a slow red pulse over the scene and an alarm far off in the ship ([alarm off])
 ##   [fx stars]                        drifting particles: stars, debris, dust (behind the sprites),
 ##                                     embers, sparks (in front), bolts (blaster fire: [fx bolts blue],
 ##                                     [fx bolts red left] to fly right to left). [fx off] clears them.
-##   [sfx explosion -4]                play assets/audio/sfx/explosion.wav, 4 dB quieter
+##   [sfx boom_big -4]                 play the sound of that name (assets/audio/sfx), 4 dB quieter
 ## The MOTION button in a story turns shake, zoom, slides and particles off.
 ##   Captain: Hello there.             a line spoken by a character (id from data/characters.json or any name);
 ##                                     {flag} in a line shows that story flag's value (Game.flags)
