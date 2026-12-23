@@ -140,7 +140,7 @@ Built to go with my [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army
 Buy figures → add them to the tracker → they join your army in the game.
 
 1. In the [Clone Army Tracker](https://github.com/Mixa-Bosu/clone-army-tracker) press **Export for game** and save the `.json` file somewhere.
-2. In the game press **Link my tracker export** (title screen) or **Sync tracker** (holotable), or just drag the file onto the game window.
+2. In the game press **Link tracker** (title screen) or **Sync tracker** (holotable), or just drag the file onto the game window.
 3. New troopers queue up and ship in through your Republic Docks. Export again any time you add figures; the game re-reads the linked file every launch and only queues troopers it hasn't seen.
 
 Ranks, roles (Medic, Sniper, Recon...), units, Phase I/II and trooper pictures (tracker Update 2.3 and later) carry over.

@@ -57,10 +57,8 @@ var _landing_pick: OptionButton
 var system_menu: SystemMenu   # save, load, exit (v0.48)
 var credits_view: CreditsView # who made what, from the title screen (v0.117)
 var _ui: Control
-var _title: Control
+var _title: TitleScreen
 var _title_note: Label
-var _continue_btn: Button
-var _load_btn: Button
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _prompt_plan: Button     # back to the plan, where there is one
@@ -1659,56 +1657,64 @@ func _start_relief(army_id: int) -> void:
 ## this and the differences will be announced here").
 func _ask_no_tracker() -> void:
 	if _no_tracker == null:
-		# A dimmer over the title tiles, with the panel in the middle.
+		# The room blurs behind it, as behind the pause menu.
 		_no_tracker = ColorRect.new()
-		(_no_tracker as ColorRect).color = Color(0, 0, 0, 0.72)
+		_no_tracker.material = CineKit.shader_mat(SystemMenu.BLUR)
 		UITheme.fill(_no_tracker)
 		_no_tracker.mouse_filter = Control.MOUSE_FILTER_STOP
 		_title.add_child(_no_tracker)
-		var box := PanelContainer.new()
+		var box := GlassPane.new(0.03, true, 26)
 		box.anchor_left = 0.5
 		box.anchor_right = 0.5
 		box.anchor_top = 0.5
 		box.anchor_bottom = 0.5
-		box.offset_left = -400
-		box.offset_right = 400
-		box.offset_top = -250
-		box.offset_bottom = 250
+		box.offset_left = -360
+		box.offset_right = 360
+		box.offset_top = -10
+		box.offset_bottom = -10
 		box.grow_vertical = Control.GROW_DIRECTION_BOTH
-		box.add_theme_stylebox_override("panel", UITheme.box(Color(UITheme.PANEL, 0.9), UITheme.ORANGE, 8, 28))
 		_no_tracker.add_child(box)
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 12)
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 14)
 		box.add_child(col)
-		col.add_child(UITheme.label("Play without a tracker?", 24, UITheme.ORANGE))
-		col.add_child(UITheme.label("No tracker file linked. The campaign works without it, but your clones won't match your LEGO figures.", 16, UITheme.TEXT, true))
+		col.add_child(UITheme.title("Play without a tracker?", 30))
 		for line in [
-			"New clones: from [b]Kamino[/b]. Needs: Pte. Chime's long-range array. Cost: supplies. Pickup: any ship. Class: random.",
-			"Not available: Docks, tracker sync. Can't be linked later in the same campaign.",
-			"Story and war: the same.",
-			"With a tracker: your clones are your real figures. New figures arrive through the Docks.",
+			["person", "No tracker file linked. Your clones won't match your LEGO figures."],
+			["helmet", "New clones: from [b]Kamino[/b]. Needs: Pte. Chime's long-range array. Cost: supplies. Pickup: any ship. Class: random."],
+			["lock", "Not available: Docks, tracker sync. Can't be linked later in the same campaign."],
+			["book", "Story and war: the same."],
+			["star", "With a tracker: your clones are your real figures. New figures arrive through the Docks."],
 		]:
+			var item := HBoxContainer.new()
+			item.add_theme_constant_override("separation", 14)
+			col.add_child(item)
+			var pic := UITheme.line_icon(line[0], 22, UITheme.LINE)
+			pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			item.add_child(pic)
 			var l := RichTextLabel.new()
 			l.bbcode_enabled = true
 			l.fit_content = true
 			l.scroll_active = false
-			l.add_theme_font_size_override("normal_font_size", 15)
-			l.add_theme_font_size_override("bold_font_size", 15)
-			l.text = "[color=#f08a24]◆[/color]  " + line
-			col.add_child(l)
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.add_theme_font_size_override("normal_font_size", 17)
+			l.add_theme_font_size_override("bold_font_size", 17)
+			l.text = line[1]
+			item.add_child(l)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.alignment = BoxContainer.ALIGNMENT_END
 		col.add_child(row)
-		row.add_child(UITheme.button("Back", func(): _no_tracker.hide()))
-		row.add_child(UITheme.button("Link tracker", func():
-			_no_tracker.hide()
-			_open_import()))
-		var go := UITheme.button("Play without it ▸", _pick_difficulty)
-		go.add_theme_color_override("font_color", UITheme.ORANGE)
-		row.add_child(go)
-		Sfx.wire_buttons(_no_tracker)
+		for b in [["left", "Back", func(): _no_tracker.hide()],
+				["person", "Link tracker", func():
+					_no_tracker.hide()
+					_open_import()],
+				["play", "Play without it", _pick_difficulty]]:
+			var button := UITheme.icon_button(b[0], b[1], b[2])
+			button.custom_minimum_size.y = 42
+			row.add_child(button)
+		UITheme.call_to(row.get_child(-1))
+		Sfx.wire_buttons(row)
 	_no_tracker.show()
 
 
@@ -1722,7 +1728,7 @@ func _show_title() -> void:
 	Sfx.scene_music("title", "music_menu")
 	room.visible = false
 	_title.show()
-	_update_title_note()
+	_title.refresh()
 
 
 func _open_planet(pid: String) -> void:
@@ -1756,6 +1762,7 @@ func _link_tracker(path: String) -> void:
 	if planet_view.visible:
 		planet_view.refresh()
 	if _title_note:
+		_title.refresh()
 		_title_note.text = text
 
 
@@ -1770,84 +1777,24 @@ func _resync_tracker() -> void:
 # ================================================================ screens
 
 func _build_title() -> void:
-	_title = StarField.new()
-	UITheme.fill(_title)
+	_title = TitleScreen.new()
 	_ui.add_child(_title)
-	# Battlefront-style front page: title top-left, a row of big tiles,
-	# a key hint along the bottom.
-	var t := UITheme.label("Republic Strategist", 54, UITheme.ORANGE)
-	t.add_theme_font_override("font", UITheme.font(500))
-	t.position = Vector2(96, 56)
-	_title.add_child(t)
-	var sub := UITheme.label("They put something in your head. Find out what, before it wakes.", 16, UITheme.MUTED)
-	sub.add_theme_font_override("font", UITheme.font(300))
-	sub.position = Vector2(100, 132)
-	_title.add_child(sub)
-	# XCOM-style: a story clone on the right, half in shadow, rotating.
-	var cast := TitleCast.new()
-	cast.anchor_left = 1.0
-	cast.anchor_right = 1.0
-	cast.anchor_bottom = 1.0
-	cast.offset_left = -620
-	_title.add_child(cast)
-	var row := HBoxContainer.new()
-	row.anchor_top = 0.5
-	row.anchor_bottom = 0.5
-	row.offset_left = 96
-	row.offset_top = -120
-	row.offset_right = 96 + 5 * 175
-	row.offset_bottom = 150
-	row.add_theme_constant_override("separation", 0)
-	_title.add_child(row)
-	_continue_btn = MenuTile.make("Continue", "continue", continue_game)
-	_load_btn = MenuTile.make("Load", "load", func(): system_menu.open("load", false))
-	for b in [
-		_continue_btn,
-		MenuTile.make("New campaign", "new", new_game),
-		_load_btn,
-		MenuTile.make("Link tracker", "link", _open_import),
-		MenuTile.make("Quit", "quit", func(): get_tree().quit()),
-	]:
-		b.custom_minimum_size = Vector2(175, 270)
-		row.add_child(b)
+	_title_note = _title.note
+	_title.continue_picked.connect(continue_game)
+	_title.new_picked.connect(new_game)
+	_title.load_picked.connect(func(): system_menu.open("load", false))
+	_title.link_picked.connect(_open_import)
+	_title.quit_picked.connect(func(): get_tree().quit())
+	_title.back_picked.connect(func():
+		if _no_tracker != null:
+			_no_tracker.hide())
 	# Everybody whose work is in the game (Casper, Dec 23).
 	credits_view = CreditsView.new()
-	var thanks := UITheme.icon_button("star", "Credits", func(): credits_view.open())
-	thanks.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	thanks.anchor_top = 0.5
-	thanks.anchor_bottom = 0.5
-	thanks.offset_left = 96
-	thanks.offset_right = 96 + 175
-	thanks.offset_top = 162
-	thanks.offset_bottom = 206
-	_title.add_child(thanks)
-	_title_note = UITheme.label("", 14, UITheme.MUTED, true)
-	_title_note.anchor_top = 1.0
-	_title_note.anchor_bottom = 1.0
-	_title_note.offset_left = 96
-	_title_note.offset_top = -120
-	_title_note.offset_right = 1000
-	_title_note.offset_bottom = -90
-	_title.add_child(_title_note)
-	var hint := UITheme.label("|   ◉  Select   |", 15, UITheme.TEXT)
-	hint.anchor_top = 1.0
-	hint.anchor_bottom = 1.0
-	hint.offset_left = 96
-	hint.offset_top = -70
-	_title.add_child(hint)
 	_title.add_child(credits_view)
+	_title.credits_picked.connect(func(): credits_view.open())
 	_title.hidden.connect(credits_view.hide)      # not standing open when the title comes back
-	_update_title_note()
-
-
-func _update_title_note() -> void:
-	if _continue_btn:
-		_continue_btn.visible = Game.has_save()
-	if _load_btn:
-		_load_btn.visible = not Saves.list().is_empty()
-	if _title_note:
-		_title_note.text = "Tracker linked: %s" % Game.tracker_path.get_file() if Game.tracker_path != "" \
-			else "Tip: drop your clone army tracker export on this window"
+	_title.busy = func() -> bool:
+		return [credits_view, system_menu, dev_menu, _no_tracker].any(func(c): return c != null and is_instance_valid(c) and c.is_visible_in_tree())
 
 
 func _build_prompt() -> void:

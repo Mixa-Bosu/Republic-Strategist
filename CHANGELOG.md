@@ -3,6 +3,19 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.121 (Dec 23): A hologram on the title screen
+Casper: "Lets also redo the main menu when you start the game to fit in line with the UI we have now, we can update the cahracters animations to make it look cleaner now, dont have to have them just spinning", and: "I'm thinking a hologram that rotates and turns off and on, every time it turns on something new is there, the LAAT, the Mixoo-1, Commander Minks, different each time on the right side of the main menu".
+
+- **The title is the ship's war room now**, dark and empty, with a planet in the window and the holotable on the right. The room gives a little as you move the mouse.
+- **A hologram stands on the table.** It builds itself up from the lens, turns for about ten seconds, sinks back and goes out, and the next one is always something else. The whole room lights up and goes dark with it.
+- **21 of them:** the LAAT, Mixoo-1 and Minks come first after you start the game, in any order. Then the rest of the crew, four of Dawnbreaker Company together, the Venator, the attack shuttle, ARC-170, V-19, Y-wing and TX-130. A tactical droid, a droideka and a vulture droid show up in red.
+- **They do things:** Minks briefs or salutes, Rook checks his rifle or takes aim, Hunker laughs or gives a thumbs up, Soi kneels, Chime is on his comlink, the shuttle folds its wings down, the droideka unrolls and raises its shield. Most have two or three, picked each time. They turn slowly while they face you and quicker past their backs.
+- **Click:** the next one. **Drag:** turn it by hand.
+- **The menu** is a pane of the blue glass with the pause menu's rows: Continue (says the turn and when you saved), New campaign, Load game, Link tracker (says if one is linked), Credits, Quit. Amber is the row you're on; the arrow keys, W, S and Enter work too.
+- "Play without a tracker?" is in the glass too, and Esc closes it. The difficulty page stands in the same room.
+- The version is in the corner.
+- For other code: `TitleScreen` (`scripts/title_screen.gd`) is the room and the menu, `TitleHolo` (`scripts/title_holo.gd`) the hologram: a new one is a line in `CLONES`, `CRAFT` or `ENEMY`. `MenuTile`, `TitleCast` and `StarField` are gone.
+
 ## v0.120 (Dec 23): Wounds come along to the next job, and the 38th's tank
 Casper on teams that are flown on: "Yeah keep their wounds." And on the city's tank: "I'd like all armoured type things to be linked to jobs with the 38th Armoured Division we have."
 

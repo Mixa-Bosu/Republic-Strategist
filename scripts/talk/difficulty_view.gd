@@ -21,11 +21,9 @@ var _sync_on := false
 func _ready() -> void:
 	UITheme.fill(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := StarField.new()
-	UITheme.fill(bg)
-	add_child(bg)
+	add_child(TitleScreen.still())
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0.01, 0.03, 0.55)
+	shade.color = Color(0, 0.01, 0.03, 0.66)
 	UITheme.fill(shade)
 	add_child(shade)
 
