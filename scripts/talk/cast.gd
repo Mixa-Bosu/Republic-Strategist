@@ -80,8 +80,9 @@ const CAST := {
 		# Both shoulder bells gold, ringed in blue-grey (Dec 20).
 		# Casper (Dec 23): "give the rocket to the ordnance guy in the 77th":
 		# the RPS-6 where his backpack was. He takes it off to eat and to
-		# sleep, as he did the pack (Dec 22), and sits nowhere else.
-		"kit": "77_trooper", "paint": "bell", "body": {"back": "rocket", "hair": "hair_tail", "face": "fhair_beard"},
+		# sleep, as he did the pack (Dec 22), and sits nowhere else. And
+		# our bandolier ("Yeah give bell the bandoiler").
+		"kit": "77_trooper", "paint": "bell", "body": {"back": "rocket", "straps": true, "hair": "hair_tail", "face": "fhair_beard"},
 		"bio": "Fixes anything with a hydrospanner and a bad attitude."},
 }
 

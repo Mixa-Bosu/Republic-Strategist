@@ -395,8 +395,19 @@ static func file_of(kit: String) -> String:
 	return "res://assets/models/%s.fbx" % String(kits().get(kit, KITS.trooper).file)
 
 
-## Texture prefixes to try for a look, most specific first.
+## Texture prefixes to try for a look, most specific first. Under the bandolier
+## a sheet with "strap_" in its name comes first ("77_strap_armor.jpg": the
+## chest's chevrons lower down the stripe, where it doesn't hide them).
 static func tex_prefixes(b: Dictionary) -> Array:
+	var out := []
+	for p in _prefixes(b):
+		if b.get("straps", false):
+			out.append(p + "strap_")
+		out.append(p)
+	return out
+
+
+static func _prefixes(b: Dictionary) -> Array:
 	var info: Dictionary = kits().get(String(b.get("armour", "trooper")), KITS.trooper)
 	var marks := String(b.get("marks", "none"))
 	if info.has("tex"):

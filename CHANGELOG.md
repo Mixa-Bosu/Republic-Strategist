@@ -3,6 +3,13 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.129 (Dec 23): Pte. Bell wears the bandolier
+Casper: "Yeah give bell the bandoiler".
+
+- **Pte. Bell** has our bandolier on, in the 77th's colours, with the rocket launcher on his back.
+- **The 77th's two white chevrons on the chest** sit a hand lower on the gold stripe while a man wears the bandolier. The strap used to cover them, with one tip sticking out.
+- For other code: while `straps` is on, `Bodygroups.tex_prefixes` tries "<prefix>strap_" first (`77_strap_armor.jpg`, `77_bell_strap_armor.jpg`), so a regiment can have a second sheet for under the bandolier.
+
 ## v0.128.1 (Dec 23): The crew records' board comes into focus
 Casper: "Crew records looks a bit too high definition on the wall, can we make it look a little fuzzed or less like you can see them in 4k hd until you interact or get closer".
 
