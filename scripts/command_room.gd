@@ -1985,14 +1985,17 @@ func crew_says(who: String, text: String) -> void:
 		_cook.gesture(["nod", "shake", "dismissing"].pick_random())
 		return
 	var rig := crew_rig(who)
-	if rig != null and can_gesture(rig):
+	if rig != null and not _roam.nods(who) and can_gesture(rig):
 		rig.gesture(GesturePick.for_line(text), 0.35)
 
 
 ## Only a clone on his own two feet gestures: not one sitting (a seat, a crate,
 ## a bunk), leaning on a wall or with his hands on the table (the gestures are
-## all standing ones and would pull him off his prop).
+## all standing ones and would pull him off his prop), and not one with his
+## rifle in both hands (CrewRifle).
 static func can_gesture(rig: TrooperRig) -> bool:
+	if rig.armed and rig.both_hands and not rig.gun_away:
+		return false
 	if not rig.hand_targets.is_empty() or rig.pose != "" or rig.has_meta("job"):
 		return false
 	var clips: Array = [rig.anim]

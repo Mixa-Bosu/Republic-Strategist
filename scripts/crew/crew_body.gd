@@ -32,6 +32,7 @@ const DOWN := 0.026           # a sole this near the deck is on it
 const REACH := 0.997          # his leg never quite locks
 const WOUND := 0.8            # radians a boot stays behind him before it swivels on its ball
 const TALL := [-4.0, 3.0, 2.0]   # degrees his back may lean on his feet: back, forward, to a side
+const NOD := [0.75, 0.16]     # a nod: seconds, and radians his head dips
 const STOOD := 0.62           # how much his hips keep over his boots when he only stands there
 
 var rig: TrooperRig
@@ -55,6 +56,7 @@ var back := Transform3D.IDENTITY   # and his chest, with what's on his back
 var _feet: Array = []
 var _hip := Vector3.ZERO      # how far his hips have given, for his legs to reach
 var _look := Vector2.ZERO     # yaw and pitch of his head, radians
+var _nod := 0.0               # what's left of a nod, 1 to 0
 var _was := Transform3D.IDENTITY
 var _vel := Vector3.ZERO
 var _spin := 0.0
@@ -302,6 +304,12 @@ static func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
 
 
+## With his head only, while his hands are full.
+func nod() -> void:
+	if _nod <= 0.0:
+		_nod = 1.0
+
+
 ## Turn a bone and all it carries about an axis of the world.
 func _twist(sk: Skeleton3D, world: Quaternion, bone: int, by: Quaternion) -> void:
 	var up := sk.get_bone_parent(bone)
@@ -330,7 +338,8 @@ func _bend(sk: Skeleton3D, me: Transform3D, delta: float) -> void:
 		if _flat(to).length() > 0.25 and absf(yaw) < 2.3:
 			want = Vector2(clampf(yaw - _lead - swing, -1.25, 1.25), clampf(atan2(-to.y, _flat(to).length()), -0.4, 0.45))
 	_look = _look.lerp(want, 1.0 - exp(-4.5 * delta))
-	var nod := _look.y - deg_to_rad(bow) * 0.55
+	_nod = maxf(0.0, _nod - delta / float(NOD[0]))
+	var nod := _look.y - deg_to_rad(bow) * 0.55 + float(NOD[1]) * sin(PI * _nod) * smoothstep(0.0, 0.5, _nod)
 	if absf(_look.x) + absf(nod) < 0.01:
 		return
 	for e in _neck:

@@ -479,7 +479,7 @@ func _say(box: OverheadBox, id: String, text: String, all: Array) -> void:
 	if rig is MessCook:
 		if randf() < 0.6:
 			(rig as MessCook).gesture(["nod", "shake", "dismissing"].pick_random())
-	elif (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
+	elif not crew.nods(id) and (m == null or m.doing == CrewWalk.STAY) and room.can_gesture(rig):
 		var g := _move_for(text)
 		if g != "":
 			rig.gesture(g, 0.35)

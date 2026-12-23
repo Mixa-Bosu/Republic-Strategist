@@ -27,7 +27,7 @@ extends Node
 ## list      degrees his hips drop on the free side
 ## lean      degrees his back tips forward; head: how far he looks down
 ## wide      metres his feet are further apart; toes: degrees turned out
-## hands     "behind" his back, on a "pad" (left hand), "carry" (both)
+## hands     "behind" his back ("at_ease" where he stands), on a "pad" (left hand), "carry" (both)
 const PLAIN := {"secs": 1.08, "stride": 0.8, "swing": 22.0, "mid": -5.0, "elbow": 16.0, "bend": 13.0, "out": 11.0,
 	"twist": 4.0, "sway": 0.022, "bob": 0.016, "list": 2.4, "lean": 1.5, "head": 1.0, "wide": 0.0, "toes": 0.0}
 const WALKS := {
@@ -50,7 +50,7 @@ const WALKS := {
 }
 ## Standing about with something to do with his hands, off his idle clips.
 const STANDS := {
-	"at_ease": {"body": "gest/idle_neutral", "hands": "behind"},
+	"at_ease": {"body": "gest/idle_neutral", "hands": "at_ease"},
 	"folded": {"body": "gest/weight_shift", "arms": "life/folded"},
 	"reading": {"body": "gest/idle_happy2", "hands": "pad", "head": 17.0},
 	"hips": {"body": "gest/idle_happy2", "hands": "hips"},
@@ -73,8 +73,12 @@ const HANDS := {
 ## faces, where the elbow points, how far it's shut, and the bone it goes
 ## with. x is out to the side. "elbow" is under the other arm's elbow.
 const LAID := {
-	"behind": {"l": [Vector3(-0.01, 0.99, -0.13), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, -0.35), 0.35, "Spine1"],
-		"r": [Vector3(-0.03, 0.98, -0.175), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, -0.35), 0.6, "Spine1"]},
+	"behind": {"l": [Vector3(-0.01, 1.01, -0.078), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, 0.05), 0.35, "Spine1"],
+		"r": [Vector3(-0.03, 1.0, -0.118), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
+	# (standing, his chest is further ahead of his hips, and his hands go in with
+	# it. Casper on Vale: "his hands need to be a tad closer to his body")
+	"at_ease": {"l": [Vector3(-0.01, 1.01, -0.035), Vector3(-1, -0.3, 0), Vector3(0, 0, -1), Vector3(1, -0.2, 0.05), 0.35, "Spine1"],
+		"r": [Vector3(-0.03, 1.0, -0.075), Vector3(-1, -0.3, 0.1), Vector3(0, 0, 1), Vector3(1, -0.2, 0.05), 0.6, "Spine1"]},
 	"hips": {"l": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"],
 		"r": [Vector3(0.18, 1.07, 0.12), Vector3(-0.15, -0.35, 0.9), Vector3(-1, 0, 0), Vector3(1, 0, -0.4), 0.15, "Pelvis"]},
 	# (his hips are tipped as he stands there: the right one goes lower to be level)

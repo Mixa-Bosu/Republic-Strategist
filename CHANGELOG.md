@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119.3 (Dec 23): Hands behind his back, and Soi's rifle while he talks
+Casper on Vale: "his hands need to be a tad closer to his body", and on Soi: "when he does this animation where he holds his other arm his rifle gets all weird, can we make it so he only does that animation if hes not holding his rifle?"
+
+- **At ease** (Vale, Minks, Uro): the left hand rests on his back now (it hung 8 cm behind it) and the right one lies round it (it was 15 cm away). Minks walks with his hands behind him too, and they come in closer there as well.
+- **Soi with his rifle in his hands** only ever stands watch. No gestures while he talks, no sad or sore way of standing, no job: they all turn his chest and take the rifle with it. He nods along instead. Once it hangs on the rack he moves his hands like everybody else.
+- Wounded, he leaves the rifle on the rack.
+- Nobody else aboard carries one, but the rule holds for any man who does.
+- For other code: `CrewWalk.armed(man)`, `CrewWalk.nods(id)` before a gesture, `CrewBody.nod()`. `LAID["at_ease"]` in `tools/bake_walks.gd` is for standing, `"behind"` for walking.
+
+Checked: a line from him every second and a half for 17 minutes (well, wounded, in mourning), four of them with the rifle in his hands: never anything but the watch then, 210 nods. Hands measured against his back; hub, walking and all 76 chats without a fault.
+
 ## v0.119.2 (Dec 23): Soi directs with his hand, and the step up is quicker
 Casper on the gunship loading clip: "The clones boarding look fine", "Soi keeps his fingers and hand in the same position while his body moves the entire time, not quite sure why hes swinging his whole arm around rather than just directing, he does a little kick with his legs as well", and "The step up that the troopers do is a bit slow and it causes a little bit of traffic there".
 

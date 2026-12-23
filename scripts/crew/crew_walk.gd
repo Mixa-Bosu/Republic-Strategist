@@ -388,6 +388,8 @@ func abed(id: String) -> CrewRest:
 
 ## Would there be anything for him to do there, once he got there?
 func _could(m: Man, p: Dictionary, what: String) -> bool:
+	if armed(m):
+		return false
 	if what == "haul":
 		return can_haul(CrewLife.PILES.find(p.name))
 	return CrewJob.can(self, m, what)
@@ -535,7 +537,7 @@ func go(m: Man, to: Dictionary) -> bool:
 			via = [room._dressing.mess_line.stops[2]]
 	elif dines:
 		via = [room._dressing.mess_line.stops[0], room._dressing.mess_line.stops[1]]
-	if m.rifle != null and not m.rifle.peg.is_empty() and m.rifle.has != (to == m.post):
+	if m.rifle != null and not m.rifle.peg.is_empty() and m.rifle.has != _on_watch(m, to):
 		# His rifle stays on the rack, or it's what he goes there for.
 		if m.rifle.has:
 			via.push_front(m.rifle.peg.stop)
@@ -713,7 +715,7 @@ func _put(m: Man, to: Dictionary) -> void:
 	if m.body != null:
 		m.body.reset()
 	if m.rifle != null:
-		m.rifle.settle(to == m.post)
+		m.rifle.settle(_on_watch(m, to))
 	_settled(m, 0.0)
 	# (he's been here a while: likely as not he's in the middle of something)
 	m.idle = randf_range(1.2, 8.0)
@@ -1544,11 +1546,13 @@ func _stay(m: Man, delta: float) -> void:
 func _stand_clip(m: Man) -> String:
 	if m.place.kind == "console" and m.doing in [STAY, TURN, SETTLE] and not m.held and m.look == Vector3.INF:
 		return CONSOLE
+	# (first of all: with his rifle in his hands that's the only way he stands.
+	# Casper on Soi: "he only does that animation if hes not holding his rifle")
+	if m.rifle != null and m.place == m.post and (m.rifle.has or not on):
+		return CrewRifle.WATCH
 	var sad: String = hurt_or_sad(m.id)
 	if sad != "":
 		return sad
-	if m.rifle != null and m.place == m.post and (m.rifle.has or not on):
-		return CrewRifle.WATCH
 	var near := _clips_near(m)
 	var ways: Array = m.life.stands
 	if m.look != Vector3.INF:
@@ -1559,6 +1563,27 @@ func _stand_clip(m: Man) -> String:
 	if mine.is_empty():
 		mine = ways.filter(func(c): return not near.has(c))
 	return mine.pick_random() if not mine.is_empty() else ways[0]
+
+
+## Is his rifle in his hands? They're not free for anything else then: no
+## gestures, no job, no other way of standing.
+func armed(m: Man) -> bool:
+	return m != null and m.rifle != null and m.rifle.has
+
+
+## Does he stand watch there? A wounded man leaves his rifle on the rack.
+func _on_watch(m: Man, there: Dictionary) -> bool:
+	return there == m.post and not (on and hurt(m.id))
+
+
+## What he says goes with a nod if his rifle's in his hands (true then).
+func nods(id: String) -> bool:
+	var m: Man = men.get(id)
+	if not armed(m):
+		return false
+	if m.body != null and randf() < 0.6:
+		m.body.nod()
+	return true
 
 
 ## The way he stands because he's wounded or somebody died, "" if neither.
