@@ -2,7 +2,7 @@
 # their own paint, and their commander's channel is open from here on
 # (Contacts; the armour comes when he trusts you). Their manual opens ARF and BARC (Casper, Dec 22: "learned from the headhunters").
 [bg mixoo_command cut]
-[music music/music_command]
+[music won]
 [sfx radio_static -6]
 [fade out 0.4]
 [holocall mellow merrick crash]

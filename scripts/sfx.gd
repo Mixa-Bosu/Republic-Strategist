@@ -469,6 +469,7 @@ static func _start(name: String, volume_db: float, fade: float, loop: bool) -> v
 			if _music == p:
 				_next_track())
 	p.volume_db = -60.0
+	p.bus = _music_bus()
 	p.process_mode = Node.PROCESS_MODE_ALWAYS          # (it plays on while a fight is paused)
 	root.add_child.call_deferred(p)
 	p.ready.connect(func():
@@ -510,6 +511,50 @@ static func music_level(volume_db: float, secs: float = 2.0) -> void:
 	_music_fade = secs
 	if _music != null and is_instance_valid(_music) and _music.is_inside_tree():
 		_fade_music(_music, volume_db, secs)
+
+
+## Somebody on screen is saying a line: the ship's music makes room for him,
+## and comes back once he is done (Casper, Dec 23: "When the generals are
+## talking, the music is a bit loud"). Speech calls this every frame of a line
+## that is typed out in a panel. Under a fight the music is low already, and a
+## story scene has its own (StoryMusic).
+const TALK_DIP := -6.0
+const TALK_HOLD := 900           # ms after his last letter before it rises: no pumping between two lines
+static var _talk_at := -TALK_HOLD
+static var _talk_ms := 0
+static var _dipping := false
+
+
+static func talk_over() -> void:
+	if _music_db < THEME_QUIET + 4.0:
+		return
+	_talk_at = Time.get_ticks_msec()
+	if not _dipping:
+		_dipping = true
+		_talk_ms = _talk_at
+		(Engine.get_main_loop() as SceneTree).process_frame.connect(_talk_tick)
+
+
+static func _talk_tick() -> void:
+	var now := Time.get_ticks_msec()
+	var delta := minf(0.1, (now - _talk_ms) / 1000.0)
+	_talk_ms = now
+	var bus := AudioServer.get_bus_index(_music_bus())
+	var down := now - _talk_at < TALK_HOLD and _music_db >= THEME_QUIET + 4.0
+	var db := move_toward(AudioServer.get_bus_volume_db(bus), TALK_DIP if down else 0.0, (14.0 if down else 3.0) * delta)
+	AudioServer.set_bus_volume_db(bus, db)
+	if not down and db >= 0.0:
+		_dipping = false
+		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_talk_tick)
+
+
+## The bus the ship's, the title's and the battles' music plays on.
+static func _music_bus() -> StringName:
+	if AudioServer.get_bus_index("Music") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Music")
+		AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	return &"Music"
 
 
 static var _held := false
@@ -564,8 +609,8 @@ const THEME_DUCK_FX := -5.0     # ...and its other sounds (clicks, the comlink, 
 ## for when that file is missing or broken). lead: plays first, loud over a
 ## loading cutscene and then quiet. tracks: follow in turn at the quiet
 ## level, then the lead again, so a long mission never loops one piece.
-## level: the quiet level, if not THEME_QUIET. story: a story scene's
-## [music ...] cue that plays one of these tracks instead.
+## level: the quiet level, if not THEME_QUIET. story: what a story scene's
+## [music ...] asks for by name, and its track (the first one on disk).
 const MUSIC_TABLE := "res://data/music.json"
 const MUSIC_DEFAULT := {
 	"scenes": {
@@ -575,7 +620,16 @@ const MUSIC_DEFAULT := {
 		"title": {"lead": "", "tracks": ["secrets_of_the_jedi", "trust_only_in_the_force"], "level": -10.0},
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0},
 	},
-	"story": {"music/music_battle": "escape_from_the_empire"},
+	"story": {
+		"mixoo": ["music_command"],
+		"high_command": ["music_command"],
+		"crew": ["music_command"],
+		"scan": ["music_command"],
+		"won": ["music_command"],
+		"won_war": ["space_adventures", "music_command"],
+		"lost": ["music_command"],
+		"fight": ["escape_from_the_empire", "music_battle"]
+	},
 }
 
 static var _table := {}
@@ -711,13 +765,26 @@ static func duck(settled: bool = false, fx: bool = false) -> float:
 
 
 ## A story scene's [music ...] cue that the table gives to one of our
-## tracks (looped), or null to play the cue's own file.
+## tracks (looped), or null to play the cue's own file. The table names one
+## track or a list, and the first that is on disk plays.
 static func story_stream(cue: String) -> AudioStream:
-	var name := String((music_table().get("story", {}) as Dictionary).get(cue, ""))
-	var s := track_stream(name)
+	return goes_round(track_stream(story_track(cue)))
+
+
+static func story_track(cue: String) -> String:
+	var t: Variant = (music_table().get("story", {}) as Dictionary).get(cue, "")
+	for name in (t if t is Array else [t]):
+		if has_track(String(name)):
+			return String(name)
+	return ""
+
+
+## A copy of a song that starts again when it ends. (Its own loop switch: a
+## battle may be playing the same track through.)
+static func goes_round(s: AudioStream) -> AudioStream:
 	if s == null:
 		return null
-	s = s.duplicate()        # (its own loop switch: a battle may be playing the same track through)
+	s = s.duplicate()
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = true
 	elif s is AudioStreamMP3:

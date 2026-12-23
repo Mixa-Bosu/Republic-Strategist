@@ -1,5 +1,5 @@
 [bg mixoo_medbay]
-[music calm]
+[music crew]
 The last droid sparks and falls still. The corridor goes quiet except for the hum of the engines.
 [show tessek neutral right]
 Tessek: Corridor's clear, sir. Not bad for someone who doesn't remember the job.

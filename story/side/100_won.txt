@@ -1,7 +1,7 @@
 # Ante is out (v0.94). The 100th stand on the holotable in their own paint,
 # and their armour is in your lockers from here on.
 [bg mixoo_command cut]
-[music music/music_command]
+[music won]
 [sfx radio_static -6]
 [fade out 0.4]
 [holocall deuce ante]

@@ -3,7 +3,7 @@
 # supplies. You are given two troopers which join your team and some fuel and
 # supplies, the ship leaves").
 [cine descent ship=shuttle]
-[music music/music_command]
+[music crew]
 [fade in 0.6]
 Three turns after the call, a little Ministry-class shuttle comes in low over the southern plains, under every droid sensor on Anaxes.
 [fade out 0.6]

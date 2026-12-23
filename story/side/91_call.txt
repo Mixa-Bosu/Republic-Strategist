@@ -3,7 +3,7 @@
 # Mellow and Crash were painted for him on Dec 19; the words are ours until he
 # writes his own.
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [show looker neutral left]
 Looker: Here, Commander. Mind the engines in the background. Actually, don't. Enjoy them.
 [sfx radio_static -6]

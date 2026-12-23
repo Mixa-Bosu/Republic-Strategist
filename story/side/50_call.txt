@@ -3,7 +3,7 @@
 # and the 50th's own Bell were painted for him on Dec 19; the words are ours
 # until he writes his own.
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [show starrs neutral left]
 Starrs: Here we go, sir. Listen to that. Not a crackle on it.
 [sfx radio_static -14]

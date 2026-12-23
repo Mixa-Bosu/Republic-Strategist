@@ -1,7 +1,7 @@
 # The full scan's results (v0.51; Casper: "origin unknown, strange logo").
 # High Command's archive search on the logo comes back empty too.
 [bg mixoo_medbay cut]
-[music music/music_command]
+[music scan]
 [sfx cockpit_on -4]
 The scanner's ring slides back. The lights come up, one deck at a time, and the Mixoo-1 hums like a ship again.
 [show cider neutral right]

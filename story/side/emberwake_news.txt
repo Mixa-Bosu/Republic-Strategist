@@ -6,7 +6,7 @@
 # She's a Venator (Casper); the name, the Emberwake, is ours.
 # {ember_world}: the Separatist world she's over (SideStories.behind_the_lines).
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [show chime neutral right]
 [sfx call_in 3]
 Chime: Sir? The long-range array hears a lot more than Kamino. Convoy reports, distress calls, Separatist chatter, all of it.

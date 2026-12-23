@@ -3,7 +3,7 @@
 # and tell them what happened and ask for reinforcements"). The call is on the
 # Mixoo-1's holotable; the droids trace it and the tower burns.
 [bg outpost_comms cut]
-[music music/music_command]
+[music crew]
 [sfx call_in 3]
 [show chime neutral right]
 Chime: Tower's warm, sir, and I've patched it through to the Mixoo-1's holotable. One call. The second we transmit, the droids start tracing it.
@@ -17,6 +17,7 @@ Chime: ...Fine. Fine! Unit, position, need. Here goes.
 [sfx radio_static -4]
 [fade out 0.5]
 [holocall hc_navy hc_army]
+[music high_command 3]
 [fade in 0.8]
 [wait 0.6]
 Tallis: General. The Bastion went silent two days ago. Tell me.
@@ -58,6 +59,7 @@ Chime: Sir! They're tracing us! The signal's bouncing all over...
 [flash white 0.5]
 [shake 9 0.4]
 [holocall off]
+[music crew 3]
 [bg outpost_comms cut]
 [fx sparks]
 [show chime neutral right]

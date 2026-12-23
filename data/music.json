@@ -1,5 +1,5 @@
 {
-	"_about": "Which music a kind of battle plays. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow in turn at the quiet level, then the lead again. level: the quiet level in dB (-17 if left out). title: the title screen's tracks in turn. victory: its first track plays once when a battle is won, then the hub's music comes back. story: a story scene's [music ...] cue that plays one of these tracks instead of its own file. Names are files in assets/audio/music/ (or your own in local_music/). A name with no file is skipped.",
+	"_about": "Which music a kind of battle plays. lead: plays first, loud over the gunship ride or the fleet's arrival, then quiet. tracks: follow in turn at the quiet level, then the lead again. level: the quiet level in dB (-17 if left out). title: the title screen's tracks in turn. victory: its first track plays once when a battle is won, then the hub's music comes back. story: the names a story scene asks for ([music mixoo]), each with its track; with more than one, the first that is on disk plays. mixoo: the ship and the fleet. high_command: the war room. crew: a talk aboard. scan: the chip. won: a fight won. won_war, lost: how it ends. fight: a fight. Names are files in assets/audio/music/ (or your own in local_music/). A name with no file is skipped.",
 	"scenes": {
 		"ground": {"lead": "music_dawnbreaker", "tracks": ["battlefront", "troopers_march", "pursuit_and_escape"]},
 		"space": {"lead": "music_dawnbreaker", "tracks": ["the_chase", "chase_scherzo", "escape_from_the_empire", "millenium_falcon_chase"]},
@@ -7,5 +7,14 @@
 		"title": {"lead": "", "tracks": ["secrets_of_the_jedi", "trust_only_in_the_force"], "level": -10.0},
 		"victory": {"lead": "", "tracks": ["space_adventures"], "level": -10.0}
 	},
-	"story": {"music/music_battle": "escape_from_the_empire"}
+	"story": {
+		"mixoo": ["music_command"],
+		"high_command": ["music_command"],
+		"crew": ["music_command"],
+		"scan": ["music_command"],
+		"won": ["music_command"],
+		"won_war": ["space_adventures", "music_command"],
+		"lost": ["music_command"],
+		"fight": ["escape_from_the_empire", "music_battle"]
+	}
 }

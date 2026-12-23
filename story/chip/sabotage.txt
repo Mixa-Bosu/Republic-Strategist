@@ -26,7 +26,7 @@ Jorgensen: Negative, Commander. Your job is the General. Get him to the Mixoo-1,
 [shake 10 0.4]
 Jorgensen: GO!
 [hide minks]
-[music music/music_battle]
+[music fight 1]
 [fade out 0.4]
 [bg bastion_hangar cut]
 [fade in 0.3]
@@ -61,6 +61,7 @@ Hunker: Bastion, Mixoo-1. Admiral, come in. Admiral Jorgensen, do you read?
 Hunker: ...Bastion, Mixoo-1. Anybody. Please.
 [zoom 1.1 10]
 Nothing comes back but static. There is no more Bastion to answer.
+[music lost 5]
 [hide hunker]
 [show minks neutral left]
 Minks: We got out the ones we could reach, sir. Dawnbreaker's rescue team, a few of the Bastion's lads. And you.
@@ -83,6 +84,7 @@ Minks: ...Yes, sir. Thank you, sir.
 
 [label visions]
 [hide minks]
+[music stop 2.5]
 [zoom 1 0.4]
 [wait 0.6]
 [sfx chip_pain]
@@ -99,6 +101,7 @@ Then nothing.
 [fx off]
 [fade out 1.0]
 [bg mixoo_medbay cut]
+[music scan 5]
 [wait 0.6]
 [fade in 1.4]
 [show cider neutral right fade]
@@ -119,6 +122,7 @@ Cider: Somebody signed their work. I don't like that, sir. And I don't like that
 Cider: The Mixoo-1's got a full scanner that would tell me a lot more. But it drinks power, and right now every drop we've got is going to the engines.
 [fade out 0.7]
 [bg mixoo_command cut]
+[music crew 3]
 [fade in 0.6]
 [show hunker neutral right]
 Hunker: And on the subject of drops, sir. Bad news and worse news.

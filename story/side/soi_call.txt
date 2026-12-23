@@ -4,7 +4,7 @@
 # with the 496th." The world was ours to pick: Mygeeto (the 496th are a
 # special environment battalion: ice and cold).
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [show soi neutral left]
 Soi: It came in on the old 212th band, sir. They still use it when nobody's meant to be listening.
 [sfx radio_static -6]

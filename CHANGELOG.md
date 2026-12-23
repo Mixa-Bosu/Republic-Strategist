@@ -3,6 +3,17 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.143 (Dec 23): Story music that comes up slowly, goes round, and makes room, and tactical droids that count out their words
+Casper, after playing it through: "The music doesn't really fade in when the Mixoo-1 comes into the cutscene during the opening", "When the generals are talking, the music is a bit loud", "the music cuts out after staying on the screen where the republic high command are talking to you", and "Let's make the tactical droids mumble sound a lot more logical and deeper."
+
+- **The Mixoo-1 comes in on a slow rise.** The song takes six seconds to come up over that shot. Story songs used to start in one hit, at full level.
+- **The generals are over the music now.** A story song sits lower while somebody talks, and lower still under a call on the holotable: 17 dB under where it was in that call. When only the picture tells the story it comes back up.
+- **It doesn't cut out any more.** The song in that call is 64 seconds long and was played once. Every story song goes round now, however long you stay, and one song melts into the next.
+- **Aboard ship too:** the music sinks a little while anybody talks to you on a screen (High Command, the commanders, the crew) and comes back when he's done.
+- **Scenes that were silent have music:** the end of the war, won or lost, and the minutes after the Bastion is gone.
+- **Tactical droids speak in syllables now,** not in hums: every one is the real one of the word, on an even beat like a machine reading a list. Half an octave deeper, slower, with more metal in it. A sentence steps down at its end, a question steps up, and the same line always sounds the same. Their noises in a battle are deeper too.
+- For other code: `[music name 6]` comes up over 6 seconds, `[music stop 2]` dies away over 2. The names a story asks for (`mixoo`, `high_command`, `crew`, `scan`, `won`, `won_war`, `lost`, `fight`) and their tracks are in `data/music.json` under "story": one line there changes a song everywhere. `StoryMusic` (`scripts/vn/story_music.gd`) plays them. `"logic"` on a voice in `data/voices.json` makes it count its syllables (`Speech._reckon`). `Sfx.talk_over()` is what makes the ship's music step back.
+
 ## v0.142 (Dec 23): Fighter trails, and three things that went wrong in space battles
 Casper, after playing it: "When im on the defence i cant use the venators 1 ability it glitches a menu.", "When it finishes the battle in space and hunker calls you back, he initially tries to raise you via comms and then his textbox cuts him off and he appears", and "lets also make the trails on the small fighers in space look better".
 
@@ -144,6 +155,7 @@ All of them Casper's picks.
 - Fixed: a sound that had ended could still be told to pause later (an error in the log, nothing you'd see).
 - The hangar alarm is still the old one. A new one is coming for him to hear.
 - For other code: `CineShot.beds` = `[[from, till, sound, dB, fade in, fade out]]` are a shot's loops; `CineStage.hush()` when it is cut short; `PLACES` in `scripts/vn/vn_player.gd` is what each story background sounds like.
+
 ## v0.132 (Dec 23): Attachments cost credits: rank and class parts too
 Casper, asked whether the parts that come with a rank or a class should stay free: "Those should cost too."
 
@@ -191,6 +203,7 @@ Casper on the landing clip: "lets make it so it stays here so the guys arent str
 - **One word in five lines** (drafts, Casper's to change): the pilot's call ("a shuttle can fly straight in"), the prize card ("I'll put a shuttle in her hangar"), Hunker's prize call ("there's a shuttle in her hangar"), Rook's bad news ("back on the shuttle") and the caught admiral ("in the back of the shuttle").
 - **Still to come:** the landing scene still shows her flying off. That goes with his other notes on the scene.
 - For other code: `ShipDecks.craft_in(info, shuttle)` swaps the craft, the props and the solid boxes (`SHUTTLE_AT`, `SHUTTLE_SOLID`, `CARGO_ASIDE`); `CommandRoom.craft_check(unseen)` decides when; `CrewWalk.clear_hangar(yes)` and `_shut(place)` keep the crew clear; `ShipDeck.parked_shuttle()` is the deck's prop (the plan's prop kind is still called "laat").
+
 ## v0.129.1 (Dec 23): The title's clones stand and move properly
 Casper on the new title screen: "Main menu looks good but what the fuck is minks doing lmaoo", and: "The animation where rook inspects his rifle and then goes back to his idle pose with the gun up needs to be smoothed out, the transition is very sudden".
 
@@ -411,6 +424,7 @@ Casper on the gunship loading clip: "The clones boarding look fine", "Soi keeps 
 - **The same move in the attack shuttle's boarding scene,** where he has his helmet under the other arm.
 - **The step up onto the gunship** is played faster (0.7 seconds instead of 0.9), and the man behind a leaper follows sooner. The two who step up are 0.84 m apart at the door, not 0.67 m. Six men are aboard 0.8 seconds sooner.
 - For other code: `direct_on` in `tools/bake_moves.gd` (a loop of 3.8 s in the `board` library; its notes `out` and `hold` say when his hand is out); `CineHangar.directs(here, t_go)` is a leader's stretch by a door, `DIRECT_LEAVES` the moment of the move he leaves off at. The two traffic recordings (`board/wave_on`, `wave_more`) are still in the library, unused.
+
 ## v0.119.1 (Dec 23): Dialogues stay on the screen
 Casper: "with other dialogues, it goes off the screen, can we fix that, maybe look at making the textboxes a tad smaller".
 

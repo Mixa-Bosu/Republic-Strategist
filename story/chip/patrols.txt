@@ -5,7 +5,7 @@
 # planet, only ONE detachment can patrol a planet at a time, they act as the
 # first responders/first unit in defensive ground ops (MP role recommended)").
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [show minks neutral left]
 Minks: Here's the plan, General. Anaxes has three big cities and a dozen little ones. Every one of them has spacers, dock crews, smugglers and old soldiers.
 Minks: Somebody out there has seen that eye. On a crate, a hull, a jacket. We go and ask.

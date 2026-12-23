@@ -1,5 +1,6 @@
 [bg venator_bridge_damaged cut]
 [alarm on]
+[music lost 3]
 [fx sparks]
 [sfx boom_big -10]
 [sfx hull_quake]

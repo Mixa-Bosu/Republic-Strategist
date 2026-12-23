@@ -17,7 +17,7 @@ extends RefCounted
 ##
 ## who: see voice.gd; "" says nothing aloud, for narration. Words in [i] or
 ## [color] tags are narration too: they are typed, not hummed.
-## opts: cps letters a second · at a Node3D he speaks from · unit how far that
+## opts: cps letters a second (else his own in data/voices.json, or CPS) · at a Node3D he speaks from · unit how far that
 ## carries (metres at full voice, 4) · db · radio through a comlink · max the
 ## most seconds it may take (a long line is then said faster).
 
@@ -74,7 +74,10 @@ func _init(who_: String, text: String, opts := {}) -> void:
 	_read(text)
 	_time()
 	if who != "":
-		_compose()
+		if _info.has("logic"):
+			_reckon()
+		else:
+			_compose()
 		_act(text)
 
 
@@ -161,6 +164,8 @@ func tick(delta: float) -> bool:
 		return false
 	_clock += delta
 	_went = Time.get_ticks_msec()
+	if who != "":
+		Sfx.talk_over()         # (the ship's music makes room for him)
 	var n := at(_clock)
 	_label.set("visible_characters", n if n < plain.length() else -1)
 	return typing()
@@ -211,7 +216,7 @@ func _add(s: String, aloud: bool) -> void:
 
 ## When each letter shows.
 func _time() -> void:
-	var cps := maxf(1.0, float(_opts.get("cps", CPS)))
+	var cps := maxf(1.0, float(_opts.get("cps", _info.get("cps", CPS))))
 	var k := clampf(CPS / cps, 0.6, 1.5)
 	var t := 0.0
 	for i in plain.length():
@@ -355,6 +360,73 @@ func _compose() -> void:
 			beat.noise = NOISES[word.to_lower()]
 		_beats.append(beat)
 		n += 1
+
+
+## A tactical droid's tune (v0.135; Casper, Dec 23: "Let's make the tactical
+## droids mumble sound a lot more logical and deeper"). He used to jump
+## between a few notes at random. Now nothing is left to chance: he says the
+## syllables that are written there, evenly, like a clock; he opens each part
+## of a sentence a step up, holds one note, stays up at a comma (this...) and
+## drops a fourth at the full stop (...therefore that).
+func _reckon() -> void:
+	var words := _word.search_all(plain)
+	var part: Array = []          # [time, sound, does a word start here] of every syllable up to the next comma
+	var parts: Array = []         # ...of the sentence so far
+	for w in words.size():
+		var m: RegExMatch = words[w]
+		if _aloud[m.get_start()] == 0:
+			continue
+		var word := m.get_string().to_lower()
+		for a in _syllables(word):
+			part.append([_times[m.get_start() + int(a)], _spell(word, a), int(a) == 0])
+		var next: int = words[w + 1].get_start() if w + 1 < words.size() else plain.length()
+		var end := _ending(plain.substr(m.get_end(), next - m.get_end()), m.get_end(), next == plain.length())
+		if end == "":
+			continue
+		parts.append(part)
+		part = []
+		if end != ",":
+			for p in parts.size():
+				_state(parts[p], end if p == parts.size() - 1 else ",")
+			parts = []
+
+
+## One part of a droid's sentence, on the beat.
+func _state(syllables: Array, end: String) -> void:
+	var from := float(syllables[0][0])
+	var took := float(syllables[-1][0]) - from
+	var pace := clampf(float(_info.get("pace", 5.0)), 2.0, 14.0)
+	var n := clampi(roundi(took * pace) + 1, 1, syllables.size())
+	for k in n:
+		var last := k == n - 1
+		var said: Array = syllables[roundi(float(k) * (syllables.size() - 1) / maxf(1.0, n - 1.0))]
+		var note := OPENS if k == 0 and n > 2 else 0.0
+		var sound := String(said[1])
+		if last and end != ",":
+			note = {"?": ASKS, "!": 0.0, "~": 0.0}.get(end, ENDS)
+			sound = sound.right(1) + "_"
+		elif last and n > 1:
+			note = OPENS
+		_beats.append({"t": from + took * k / maxf(1.0, n - 1.0), "sound": sound, "semis": note,
+				"db": (1.5 if end == "!" else 0.0) - (0.0 if said[2] or last else 2.5), "noise": ""})
+
+
+const OPENS := 2.0
+const ENDS := -5.0
+const ASKS := 3.0
+
+
+## The sound a tactical droid makes for the syllable of a word that starts at
+## letter i: how it starts and its vowel (tools/voices.py, reckoner).
+static func _spell(word: String, i: int) -> String:
+	var on := "g"
+	for k in ["bpmfv", "dtnslzxj", "rw"]:
+		if word[i] in k:
+			on = k[0]
+	for j in range(i, word.length()):
+		if word[j] in "aeiouy":
+			return on + {"i": "e", "y": "e"}.get(word[j], word[j])
+	return on + "u"
 
 
 ## How the words before this gap end: "." "!" "?" "~" (trails off) "," or "".

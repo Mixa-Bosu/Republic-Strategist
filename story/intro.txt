@@ -1,7 +1,7 @@
 # Opening: you wake up aboard Mixoo-1. See scripts/vn/story.gd for the format.
 # Art: backgrounds go in assets/vn/backgrounds/, sprites in assets/vn/characters/<id>_<mood>.png
 [bg stasis_pod]
-[music stasis]
+[music scan]
 Darkness. Then cold. Then a hiss of air as the stasis pod cracks open.
 Computer: Stasis cycle complete. Occupant vitals... stable.
 You try to remember your name. Nothing comes.
@@ -17,7 +17,7 @@ Minks: Good. You're awake. How are you feeling, sir? Honestly.
 Minks: Commander Minks, Dawnbreaker Company, 5th Fleet Regiment. My lads and I got you out. Command wants you home, and frankly, so do I.
 Minks: Your file says you were one of the best field commanders the Republic had. Whatever they did to you, that's still in there somewhere.
 [bg mixoo_corridor]
-[music alarm]
+[music fight 1]
 The deck lurches. Red lights flood the corridor.
 Computer: Warning. Hull breach, aft section. Boarding craft attached.
 Minks: Droids! They tracked us! Tessek, get the men to the aft hatch! Rook, with me!

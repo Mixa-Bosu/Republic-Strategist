@@ -2,7 +2,7 @@
 # medics full scan with the Mixoo-1 med facilities (drains power)"). The
 # scan runs for two turns; scan_result.txt has what it finds.
 [bg mixoo_medbay cut]
-[music music/music_command]
+[music scan]
 [sfx cockpit_on -4]
 [show cider neutral right]
 Cider: Lie back, sir. Arms by your sides. This one takes a while.

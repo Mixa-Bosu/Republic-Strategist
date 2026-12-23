@@ -1,7 +1,7 @@
 # Hunker's side story, part 2 (v0.52): the Emberwake is taken.
 # {ember_captain}: "caught" (her captain is in your brig) or "gone".
 [bg venator_bridge_damaged cut]
-[music music/music_command]
+[music won]
 [fx embers]
 The Emberwake's bridge smells of smoke and old coolant. Somebody scratched the Republic crest off the main console. Somebody else painted it back on, badly.
 [show hunker neutral left]

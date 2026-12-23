@@ -1,7 +1,7 @@
 # After the outpost battle on Anaxes (the opening). Then the hub opens
 # with the first mission: build, Rook's intel, Chime's call, the skies.
 [bg anaxes_outpost cut]
-[music music/music_command]
+[music crew]
 [fx dust]
 [sfx droid_break]
 [flash white 0.4]

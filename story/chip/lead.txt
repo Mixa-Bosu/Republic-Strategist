@@ -3,7 +3,7 @@
 # (story ends there for now)"). {lead_world} is where the patrols have
 # walked longest.
 [bg mixoo_command cut]
-[music music/music_command]
+[music crew]
 [sfx call_in 3]
 [show minks neutral left]
 Minks: General. The patrol on {lead_world} just called in. You'll want to hear this yourself.

@@ -2,7 +2,7 @@
 # own paint, and their commander's channel is open from here on (Contacts; the
 # armour comes when he trusts you).
 [bg mixoo_command cut]
-[music music/music_command]
+[music won]
 [sfx radio_static -6]
 [fade out 0.4]
 [holocall tread hatch gauge]

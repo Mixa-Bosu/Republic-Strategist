@@ -3,7 +3,7 @@
 # you are then introduced to the defensive mechanics when it comes to space
 # battles"). {retaliate_from} is the nearest Separatist world.
 [cine orbit ships=fleet planet=green]
-[music music/music_command]
+[music crew]
 [fade in 0.8]
 For a few hours, the sky over Anaxes is quiet.
 [show chime neutral right]

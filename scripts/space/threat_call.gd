@@ -203,7 +203,7 @@ func _threat() -> void:
 
 
 func _droid_says(line: String) -> void:
-	_line = Speech.type_out(_text, "droid", line, {"radio": true, "cps": 34.0})
+	_line = Speech.type_out(_text, "droid", line, {"radio": true})
 	if _bust != null and _bust.droid != null:
 		_bust.droid.say(line)
 

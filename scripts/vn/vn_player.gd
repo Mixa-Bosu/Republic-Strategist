@@ -19,7 +19,6 @@ signal holocall(ids: Array)
 
 const BG_DIR := "res://assets/vn/backgrounds/"
 const CHAR_DIR := "res://assets/vn/characters/"
-const AUDIO_DIR := "res://assets/audio/"
 const CHARACTERS_FILE := "res://data/characters.json"
 const SLOTS := {"left": 0.22, "center": 0.5, "right": 0.78}
 ## Voices that come in over the comm even when nobody is on the holotable
@@ -153,7 +152,7 @@ var _text: RichTextLabel
 var _next_hint: Label
 var _choices: VBoxContainer
 var _motion_btn: Button
-var _music: AudioStreamPlayer
+var _music: StoryMusic
 var _back: ColorRect
 var _holocall := false       # the room shows through (a [holocall])
 
@@ -271,7 +270,7 @@ func _build() -> void:
 	add_child(_motion_btn)
 	_motion_label()
 
-	_music = AudioStreamPlayer.new()
+	_music = StoryMusic.new()
 	add_child(_music)
 	# However the scene ends (played out, or left for the title screen or a
 	# save), its song ends with it and the game's own comes back.
@@ -451,7 +450,7 @@ func _advance() -> void:
 			"sfx":
 				Sfx.play(_arg(step, 0), _num(step, 1, 0.0))
 			"music":
-				_play_music(_arg(step, 0))
+				_play_music(_arg(step, 0), _num(step, 1, -1.0))
 			"jump":
 				_goto(_arg(step, 0))
 			"jump_if":
@@ -471,6 +470,7 @@ func _advance() -> void:
 			"holocall":
 				var ids: Array = Array(step.args).filter(func(w): return w != "off")
 				_holo = ids.map(func(w): return Voice.id_of(String(w)))
+				_music.mood("picture" if ids.is_empty() else "call")
 				_see_through(not ids.is_empty())
 				holocall.emit(ids)
 			"end":
@@ -572,6 +572,9 @@ func _say(who: String, text: String) -> void:
 		_line = Speech.type_out(_text, "", "[i]%s[/i]" % text)
 	else:
 		_line = Speech.type_out(_text, who, text, {"radio": Voice.id_of(who) in _holo or who.to_lower() in ON_THE_RADIO or Cast.ALLIES.has(who.to_lower())})
+		# (From here to the next scene the music stays down, or it would swell
+		# up in every line of narration in between.)
+		_music.mood("talk" if _holo.is_empty() else "call")
 	_typing = true
 	_waiting = true
 	_box_on(true)
@@ -1061,6 +1064,7 @@ func _loop_in(sound: String, volume_db: float, seconds: float) -> AudioStreamPla
 
 ## What [bg] resets: camera, colour wash, alarm and particles.
 func _new_scene() -> void:
+	_music.mood("picture")
 	_zoom_to(1.0, BG_FADE, "center")
 	_wash_want = 0.0
 	_alarm_sound(false)
@@ -1299,29 +1303,15 @@ static func _streak() -> Texture2D:
 
 
 ## A scene's [music ...]: one song at a time, so the title's or the hub's
-## steps out until the scene is over. [music stop] is silence.
-func _play_music(name: String) -> void:
+## steps out until the scene is over. [music stop] is silence. A number after
+## it: the seconds it takes (StoryMusic).
+func _play_music(name: String, seconds: float) -> void:
 	if name == "stop":
-		_music.stop()
-		Sfx.victory_over()
-		Sfx.hold_music(true)
+		_music.stop(StoryMusic.OUT if seconds < 0.0 else seconds)
+	elif not _music.play(name, StoryMusic.IN if seconds < 0.0 else seconds):
 		return
-	# A cue the music table gives to one of Luis Humanoide's tracks (data/music.json).
-	var given := Sfx.story_stream(name)
-	if given != null:
-		_own_song(given)
-		return
-	for ext in [".ogg", ".mp3", ".wav"]:
-		if ResourceLoader.exists(AUDIO_DIR + name + ext):
-			_own_song(load(AUDIO_DIR + name + ext))
-			return
-
-
-func _own_song(s: AudioStream) -> void:
 	Sfx.victory_over()      # (a battle just won: its fanfare doesn't come back after the scene)
 	Sfx.hold_music(true)
-	_music.stream = s
-	_music.play()
 
 
 static func _find_texture(base: String) -> Texture2D:

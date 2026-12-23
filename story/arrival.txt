@@ -1,5 +1,5 @@
 [bg anaxes_orbit]
-[music briefing]
+[music crew]
 Mixoo-1 drops out of hyperspace above Anaxes. A Venator-class Star Destroyer hangs in orbit, waiting.
 [show minks neutral right]
 Minks: Welcome to Anaxes, Commander. The Steadfast and her garrison are yours.

@@ -18,6 +18,9 @@ the same man with small changes (data/voices.json, "who"):
     robot   0 to 1: a machine's voice, for the droids and the ship's computer
     buzz    how fast a droid's voice chops, in Hz (47 a B1's rattle, 31 a B2's growl)
     box     the metal box it rings in, in thousandths of a second (more is bigger)
+    logic   1: a tactical droid. He doesn't hum, he says the syllables that are
+            written there, each as long and as flat as the last (reckoner() below)
+    under   for him: how much of a second voice there is, an octave below
     open    how far he opens his mouth: 0 hums it all, 1 mumbles with it open
 
 pace, swing, soft and db in the same table are read by the game, not here
@@ -143,6 +146,65 @@ def hums(m):
     d["huh"] = sing(m, .20, s + 12, [(0, 2.4), (.2, -1.0)], [(0, 0), (.03, 0), (.045, 1), (.11, .8), (.19, 0)], tense=.12, rough=.08,
                     breath=[(0, 0), (.01, .8), (.03, .5), (.06, .03), (.2, 0)], lips=.45 + w, nose=.03, mouth=AH)
     return d
+
+
+# A tactical droid's syllables (v0.135; Casper, Dec 23: "make the tactical droids
+# mumble sound a lot more logical and deeper"): what his tongue and lips do to
+# start one, and which vowel is open after it. The game picks them by the
+# letters of the word, so the same word always sounds the same.
+ONSETS = "bdrg"          # lips shut (b p m f v), tongue up (d t n s l), lips round (r w), throat (g k h, or a vowel)
+VOWELS = {"a": (AH, 1.3), "e": (EH, 1.0), "o": (OH, .55), "u": (UH, .9)}
+BEAT, LAST = .165, .34   # seconds: one syllable, and the one that ends a sentence
+
+
+def reckoner(m):
+    """name -> samples: "ba" to "gu", and "a_" to "u_", the long last ones."""
+    d = {}
+    for i, v in enumerate(VOWELS):
+        shape, open_ = VOWELS[v]
+        for j, on in enumerate(ONSETS):
+            keys = dict(lips=open_, nose=.04, mouth=shape)
+            amp = [(0, 0), (.010, 1), (BEAT - .026, .94), (BEAT - .004, 0)]
+            if on == "b":
+                keys["lips"] = [(0, 0), (.030, 0), (.052, open_), (BEAT, open_ * .85)]
+            elif on == "d":
+                keys["tip"] = [(0, 0), (.030, 0), (.054, WIDE)]
+            elif on == "r":
+                keys["lips"] = [(0, .2), (.035, .22), (.080, open_), (BEAT, open_ * .85)]
+                keys["mouth"] = [(0, OO), (.030, OO), (.085, shape)]
+            else:
+                amp = [(0, 0), (.018, 0), (.026, 1), (BEAT - .026, .94), (BEAT - .004, 0)]
+            d[on + v] = sing(m, BEAT, m["seed"] + 10 * i + j, 0, amp, **keys)
+        d[v + "_"] = sing(m, LAST, m["seed"] + 60 + i, 0, [(0, 0), (.010, 1), (LAST - .10, .9), (LAST - .004, 0)],
+                          tip=[(0, 0), (.030, 0), (.054, WIDE)], lips=open_, nose=.04, mouth=shape)
+    return {k: resonate(x, m) for k, x in d.items()}
+
+
+def resonate(x, m):
+    """His vocoder: a second voice an octave below, and a metal chest that
+    rings on his own note, so he sounds big and clean where a B1 rattles."""
+    how, under = m["robot"], m.get("under", .5)
+    x = np.concatenate([x / (np.abs(x).max() + 1e-9), np.zeros(int(.045 * RATE))])
+    t = np.arange(len(x)) / RATE
+    f = m["hz"]
+    # every other pulse of his voice weaker: that is what an octave below is
+    y = x * (1 - under * (.5 - .5 * np.tanh(3 * np.sin(np.pi * f * t))))
+    buzz = m.get("buzz", 0)
+    if buzz:
+        y = y * (1 - .28 * how * (.5 - .5 * np.tanh(4 * np.sin(2 * np.pi * buzz * t))))
+    held = np.repeat(y[::3], 3)[:len(y)]
+    y = y * (1 - .35 * how) + held * .35 * how
+    for part, back in [(3.0, .42), (5.0, .34)]:                 # three and five times his note: what a small speaker can play
+        n = int(round(RATE / (f * part)))
+        a = np.zeros(n + 1)
+        a[0], a[n] = 1, -back * how
+        y = signal.lfilter([1], a, y)
+    n = int(m.get("box", 7) / 1000 * RATE)                      # the chest itself
+    y[n:] += .35 * how * y[:-n].copy()
+    y = y / (np.abs(y).max() + 1e-9)
+    end = int(.02 * RATE)
+    y[-end:] *= np.linspace(1, 0, end)
+    return np.tanh(y * 1.5)
 
 
 # ---------------------------------------------------------------- the grunts
@@ -293,22 +355,23 @@ DROIDS = {
         "panic1": [("mm", -3, .30)],
         "cheer1": [("oh", 1, .14), .04, ("oh", 1, .14), .04, ("oh", -2, .20)],
     },
-    # Tactical droids and generals of metal: level, in no hurry.
+    # Tactical droids and generals of metal: every step as long as the last, and
+    # an order ends lower than it began: this, therefore that.
     "tac": {
-        "go1": [("nah", 0, .14), ("eh", 0, .12), ("oh", -2, .22)],
-        "go2": [("mm", 0, .22)],
-        "order1": [("ah", 2, .15), ("duh", 0, .12), ("nah", 0, .13), ("oh", -3, .24)],
-        "order2": [("eh", 0, .13), ("wah", 3, .16), ("uh", 0, .12), .04, ("nah", -2, .22)],
-        "spot1": [("ah", 3, .16), ("eh", 0, .20)],
-        "spot2": [("duh", 0, .12), ("ah", 4, .24)],
-        "ready1": [("mm", -2, .18), ("oh", -2, .20)],
-        "hurt1": [("eh", 5, .20), "skip"],
-        "hurt2": [("uh", 3, .16), ("oh", 0, .18)],
-        "zap1": [("ah", 0, .16), ("eh", 6, .16), ("oh", -5, .24), "skip", "stop"],
-        "down1": [("nah", 3, .20), ("eh", 2, .20), ("oh", 0, .60), "stop"],
-        "panic1": [("mm", 2, .13), ("mm", -1, .20)],
-        "cheer1": [("uh", 0, .13), .05, ("uh", 0, .13), .05, ("uh", -2, .16)],
-        "chat1": [("eh", 0, .12), ("nah", 2, .13), ("uh", 0, .12), ("oh", -2, .20)],
+        "go1": [("nah", 0, .16), ("eh", 0, .16), ("oh", -5, .28)],
+        "go2": [("duh", 0, .16), ("oh", -5, .28)],
+        "order1": [("ah", 2, .16), ("duh", 0, .16), ("nah", 0, .16), ("oh", -5, .30)],
+        "order2": [("eh", 2, .16), ("duh", 0, .16), .06, ("buh", 0, .16), ("nah", -5, .30)],
+        "spot1": [("duh", 2, .16), ("ah", 2, .16), ("eh", 0, .24)],
+        "spot2": [("duh", 0, .16), ("ah", 3, .26)],
+        "ready1": [("duh", -2, .16), ("oh", -5, .26)],
+        "hurt1": [("eh", 3, .20), "skip"],
+        "hurt2": [("uh", 2, .16), ("oh", -2, .20)],
+        "zap1": [("ah", 0, .16), ("eh", 5, .16), ("oh", -5, .24), "skip", "stop"],
+        "down1": [("nah", 2, .20), ("eh", 0, .20), ("oh", -2, .60), "stop"],
+        "panic1": [("nah", 0, .16), .06, ("nah", -2, .22)],                                              # "error. error."
+        "cheer1": [("ah", 0, .16), ("duh", 0, .16), ("uh", -5, .26)],                                    # "as calculated"
+        "chat1": [("eh", 0, .16), ("nah", 0, .16), ("duh", 2, .16), ("oh", -5, .26)],
     },
 }
 DROIDS["oom"] = DROIDS["b1"]        # the yellow officer: a B1 who has been promoted
@@ -333,7 +396,7 @@ def droid(kind, m):
             n = int(.045 * RATE)
             bit = x[int(.02 * RATE):int(.02 * RATE) + n] * np.minimum(1, np.minimum(np.arange(n), n - np.arange(n)) / 60)
             x = np.concatenate([bit, bit, bit, x])
-        x = machine(x, m)
+        x = resonate(x, m) if m.get("logic") else machine(x, m)
         d[name] = run_down(x, m["seed"] + i) if "stop" in line else x
     return d
 
@@ -416,7 +479,8 @@ def _shelf(hz, db):
 # A shut mouth keeps nearly all of its sound under 300 Hz, which a laptop's
 # speakers can't play. So the hums are tilted up: less boom, more nose.
 _HP = signal.butter(2, 130, "highpass", fs=RATE, output="sos")
-_TILT = {"hum": _shelf(480, 13), "grunt": _shelf(600, 7), "droid": _shelf(800, 9)}
+_HP_DEEP = signal.butter(2, 185, "highpass", fs=RATE, output="sos")     # (his own note is 72 Hz: nobody's laptop plays that, the ear puts it back)
+_TILT = {"hum": _shelf(480, 13), "grunt": _shelf(600, 7), "droid": _shelf(800, 9), "deep": _shelf(850, 13)}
 _EAR = signal.butter(2, [260, 4200], "bandpass", fs=RATE, output="sos")
 
 
@@ -431,7 +495,7 @@ def heard(x):
 
 def finish(x, level, tilt):
     """Rumble off, a touch of warmth, one loudness, no clicks at the ends."""
-    x = signal.sosfilt(tilt, signal.sosfilt(_HP, x))
+    x = signal.sosfilt(_TILT[tilt], signal.sosfilt(_HP_DEEP if tilt == "deep" else _HP, x))
     x = x * (level / heard(x))
     x = np.tanh(x * 1.15) / 1.15
     n = int(.004 * RATE)
@@ -454,7 +518,7 @@ def write(name, sounds, level, soft, tilt=""):
     cuts, parts, at = {}, [], 0
     gap = np.zeros(int(GAP * RATE))
     for k, x in sounds.items():
-        x = finish(np.asarray(x), level * soft.get(k, 1.0), _TILT[tilt or name.split("_")[0]])
+        x = finish(np.asarray(x), level * soft.get(k, 1.0), tilt or name.split("_")[0])
         cuts[k] = [at, len(x)]
         parts += [x, gap]
         at += len(x) + len(gap)
@@ -487,10 +551,10 @@ def main():
         m["seed"] = 1000 + 50 * i
         if (want and who not in want) or who == "turret":        # (it only chirps)
             continue
-        said = hums(m)
-        if "robot" in m:
+        said = reckoner(m) if m.get("logic") else hums(m)
+        if "robot" in m and not m.get("logic"):
             said = {k: machine(x, m) if "buzz" in m else robot(x, m["robot"]) for k, x in said.items()}
-        cuts["hum_" + who] = write("hum_" + who, said, .20, HUM_SOFT)
+        cuts["hum_" + who] = write("hum_" + who, said, .20, HUM_SOFT, "deep" if m.get("logic") else "")
     for i, (who, m) in enumerate(table["grunts"].items()):
         m = {"size": 1.0, "tense": .6, "breath": .3, "gravel": .05, "open": .7, **m}
         m["seed"] = 9000 + 200 * i
@@ -499,7 +563,7 @@ def main():
         if who == "turret":
             cuts["grunt_turret"] = write("grunt_turret", turret(), .09, {})
         elif "robot" in m:
-            cuts["grunt_" + who] = write("grunt_" + who, droid(who, m), .15, DROID_SOFT, "droid")
+            cuts["grunt_" + who] = write("grunt_" + who, droid(who, m), .15, DROID_SOFT, "deep" if m.get("logic") else "droid")
         else:
             cuts["grunt_" + who] = write("grunt_" + who, grunts(m), .24, GRUNT_SOFT)
     with open(path, "w") as f:

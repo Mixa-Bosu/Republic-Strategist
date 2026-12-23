@@ -1,5 +1,5 @@
 {
-	"about": "The clones' hums and grunts (scripts/voice.gd plays them, tools/voices.py sings them). hz, size, tense, breath, gravel and open shape the sound: run tools/voices.py again after changing one. pace (syllables a second), swing (how far his voice goes up and down, in semitones) and db (louder or quieter) work straight away. grunts: which of the grunt voices below he fights with. The droids (droid is the tactical droid, b1, oom, b2) are machines: robot, buzz and box shape the metal, and notes are the steps their voice jumps between.",
+	"about": "The clones' hums and grunts (scripts/voice.gd plays them, tools/voices.py sings them). hz, size, tense, breath, gravel and open shape the sound: run tools/voices.py again after changing one. pace (syllables a second), swing (how far his voice goes up and down, in semitones) and db (louder or quieter) work straight away. grunts: which of the grunt voices below he fights with. The droids (droid is the tactical droid, b1, oom, b2) are machines: robot, buzz and box shape the metal, and notes are the steps their voice jumps between. logic: a tactical droid, who says each syllable evenly on one note; under is the second voice an octave below him, and cps how many letters a second he gets through (everybody else: 42).",
 	"who": {
 		"minks":    {"hz": 106, "size": 1.02, "tense": 0.58, "breath": 0.35, "gravel": 0.08, "open": 0.45, "pace": 6.4, "swing": 1.0, "grunts": "warm"},
 		"rook":     {"hz": 88,  "size": 1.04, "tense": 0.70, "breath": 0.20, "gravel": 0.42, "open": 0.35, "pace": 6.0, "swing": 0.5, "grunts": "rough"},
@@ -26,7 +26,7 @@
 		"talon":    {"hz": 97,  "size": 1.01, "tense": 0.58, "breath": 0.70, "gravel": 0.10, "open": 0.25, "pace": 5.4, "swing": 0.3, "grunts": "rough"},
 		"myre":     {"hz": 90,  "size": 1.04, "tense": 0.62, "breath": 0.35, "gravel": 0.45, "open": 0.40, "pace": 5.6, "swing": 0.6, "grunts": "deep"},
 		"you":      {"hz": 124, "size": 1.00, "tense": 0.50, "breath": 0.55, "gravel": 0.12, "open": 0.40, "pace": 6.6, "swing": 0.9, "grunts": "clean"},
-		"droid":    {"hz": 104, "size": 0.97, "tense": 0.82, "breath": 0.00, "gravel": 0.00, "open": 0.70, "pace": 6.4, "swing": 0.0, "robot": 0.75, "buzz": 38, "box": 3.4, "notes": [0, 0, 2, -2], "grunts": "tac"},
+		"droid":    {"hz": 72, "size": 1.08, "tense": 0.86, "breath": 0.00, "gravel": 0.00, "pace": 5.6, "cps": 27, "db": -1, "logic": 1, "robot": 0.75, "under": 0.45, "box": 7.0, "grunts": "tac"},
 		"computer": {"hz": 176, "size": 0.84, "tense": 0.55, "breath": 0.00, "gravel": 0.00, "open": 0.60, "pace": 7.0, "swing": 0.0, "robot": 0.2, "db": -3, "grunts": "light"},
 		"clone1":   {"hz": 108, "size": 1.01, "tense": 0.62, "breath": 0.30, "gravel": 0.12, "open": 0.50, "pace": 7.0, "swing": 0.9, "grunts": "warm"},
 		"clone2":   {"hz": 119, "size": 0.99, "tense": 0.60, "breath": 0.25, "gravel": 0.05, "open": 0.65, "pace": 7.6, "swing": 1.2, "grunts": "clean"},
@@ -47,7 +47,7 @@
 		"b1":    {"hz": 172, "size": 0.84, "tense": 0.80, "robot": 0.75, "buzz": 47, "box": 2.3},
 		"oom":   {"hz": 146, "size": 0.88, "tense": 0.82, "robot": 0.75, "buzz": 43, "box": 2.6},
 		"b2":    {"hz": 64,  "size": 1.18, "tense": 0.86, "robot": 0.90, "buzz": 27, "box": 6.1},
-		"tac":   {"hz": 104, "size": 0.97, "tense": 0.82, "robot": 0.75, "buzz": 38, "box": 3.4},
+		"tac":   {"hz": 72,  "size": 1.08, "tense": 0.86, "logic": 1, "robot": 0.75, "under": 0.45, "box": 7.0},
 		"turret": {"hz": 100}
 	}
 }

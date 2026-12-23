@@ -18,7 +18,9 @@ extends RefCounted
 ##   [hide captain]                    the sprite slides off ([hide captain fade], [hide captain now])
 ##   [move captain right]              the sprite walks to another mark
 ##   [bump captain]                    a short hop, for a shout or a jolt
-##   [music briefing]                  play assets/audio/briefing.ogg  ([music stop] stops it)
+##   [music high_command]              the song comes up (a cue of data/music.json's "story" list, or a file in
+##                                     assets/audio) and goes round; [music high_command 6] takes 6 seconds to
+##                                     come up, 0 none. [music stop] lets it die away. See vn/story_music.gd.
 ##   [label name]                      a place to jump to
 ##   [jump name]                       go to a label
 ##   [jump_if flag value name]         go to a label only if Game.flags[flag] == value

@@ -2,7 +2,7 @@
 # and their commander's channel is open from here on (Contacts; the armour
 # comes when he trusts you).
 [bg mixoo_command cut]
-[music music/music_command]
+[music won]
 [sfx radio_static -14]
 [fade out 0.4]
 [holocall whisk mixa bell50]

@@ -3,7 +3,7 @@
 # Separatist world every few turns (SideStories.LINK_TURNS). Greystar is the
 # 496th's commander off Casper's own sheet.
 [bg mixoo_command cut]
-[music music/music_command]
+[music won]
 [show soi neutral left]
 Soi: They're all up, sir. Piton, Drift, Ash, the lot. Ash is patching up whoever's left to patch.
 [sfx radio_static -6]

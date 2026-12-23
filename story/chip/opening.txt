@@ -7,7 +7,7 @@
 Republic High Command. Two stars on your collar: a major general's rank, and a head full of everything the Republic would rather the enemy never knew.
 Fleet codes. Supply routes. Which worlds are strong, and which only look it.
 [cine ambush ship=corvette]
-[music music/music_battle]
+[music fight 1.5]
 [alarm on]
 Then one routine flight along the Outer Rim. Your corvette dropped out of hyperspace and straight into their guns.
 [show droid neutral right]
@@ -43,7 +43,7 @@ One morning they put you in stasis. You were being moved off world, somewhere de
 But the Republic heard. And the news came so suddenly that they grabbed the closest force big enough to do something about it.
 [fade out 0.8]
 [cine flyby ship=mixoo behind=venator]
-[music music/music_command]
+[music mixoo 6]
 [fade in 0.8]
 The 77th Expeditionary Fleet. A brand new regiment: one Venator, the Bastion, and one small frigate, the Mixoo-1.
 The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in alone.
@@ -51,7 +51,7 @@ The Bastion waits out of sight, beyond the convoy's sensors. The Mixoo-1 goes in
 She slips in among the convoy's ships, quiet as a shadow, and docks against the transport that's carrying you.
 [fade out 0.6]
 [bg convoy_hold]
-[music music/music_battle]
+[music fight 0.6]
 [fade in 0.25]
 [sfx boom_grenade -9]
 [sfx hull_quake -2]
@@ -72,7 +72,7 @@ Cider: Stasis is releasing... slowly. Pulse is coming up. He's with us, Commande
 [fx off]
 [fade out 0.7]
 [cine engines ships=mixoo]
-[music music/music_command]
+[music mixoo 3]
 [fade in 0.7]
 The Mixoo-1 is three jumps away before the convoy even knows its prisoner is gone.
 [cine orbit ships=venator,mixoo planet=none]
@@ -92,6 +92,7 @@ Jorgensen: Coruscant has been asking about you every hour since we jumped. Go an
 [zoom 1 0.6]
 [fade out 0.8]
 [bg mixoo_command cut]
+[music high_command 4]
 [sfx cockpit_on -4]
 Back aboard the Mixoo-1, Hunker raises the Bastion's comms. The Bastion passes you to sector command. Sector command passes you to Coruscant.
 And Coruscant passes you to the war room.
