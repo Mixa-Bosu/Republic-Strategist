@@ -417,6 +417,19 @@ static func _lit(col: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 
+## A guide light let into the deck: glass that takes the bay's own light
+## when it is dead, and glows when it is not. (Unshaded, a dead one was a
+## black hole in the pool of a ship's landing lights.)
+static func _guide(energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.2, 0.23, 0.28)
+	m.roughness = 0.45
+	m.emission_enabled = true
+	m.emission = Color(0.55, 0.75, 1.0)
+	m.emission_energy_multiplier = energy
+	return m
+
+
 ## What is left of a blast door leaf in its frame: plates torn off at
 ## different lengths and bent, each with its broken edge still glowing.
 ## `at` is the foot of the jamb, `into` which way the leaf ran from there
@@ -478,7 +491,7 @@ static func _hangar(s: CineShot, rng: RandomNumberGenerator) -> Dictionary:
 	for i in 9:
 		for side: float in [-1.0, 1.0]:
 			var on := rng.randf() < 0.5
-			var strip := _slab(root, Vector3(0.35, 0.04, 2.6), Vector3(8.5 * side, 0.03, zf + 6.0 + i * 5.8), Vector3.ZERO, _lit(Color(0.55, 0.75, 1.0), 1.5 if on else 0.05))
+			var strip := _slab(root, Vector3(0.35, 0.04, 2.6), Vector3(8.5 * side, 0.03, zf + 6.0 + i * 5.8), Vector3.ZERO, _guide(1.5 if on else 0.05))
 			if on and rng.randf() < 0.5:
 				lamps.append([strip, rng.randf() * 9.0])
 	# Emergency lamps on the walls, and what little other light is left.
@@ -742,7 +755,7 @@ static func breach(opts := {}) -> CineShot:
 				CineKit.set_power(f[0], p)
 				(f[1] as OmniLight3D).light_energy = 1.1 * p
 			for l in bay.lamps:
-				((l[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.55, 0.75, 1.0) * (1.5 if fposmod(sin(u * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1)
+				((l[0] as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 1.5 if fposmod(sin(u * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1
 			var mm: MultiMesh = bay.mm
 			for i in (bay.falls as Array).size():
 				var f: Array = bay.falls[i]

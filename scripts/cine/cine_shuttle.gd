@@ -1969,7 +1969,7 @@ static func land(opts := {}) -> CineShot:
 			CineKit.set_power(f[0], p)
 			(f[1] as OmniLight3D).light_energy = 1.1 * p
 		for l in bay.lamps:
-			((l[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(0.55, 0.75, 1.0) * (1.5 if fposmod(sin(t * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1)
+			((l[0] as MeshInstance3D).material_override as StandardMaterial3D).emission_energy_multiplier = 1.5 if fposmod(sin(t * 31.0 + float(l[1])) * 43758.5, 1.0) > 0.3 else 0.1
 		var mm: MultiMesh = bay.mm
 		for i in (bay.falls as Array).size():
 			var f: Array = bay.falls[i]

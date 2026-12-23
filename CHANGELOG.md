@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.147.2 (Dec 24): A dead guide light is glass, not a hole
+In the prize's hangar a dead or failing guide light in the deck was drawn flat black whatever fell on it. In the pool of the shuttle's landing lights that was a black rectangle on the floor, right in the last shot. The guide lights are glass now: a dead one takes the bay's light like the deck round it, and a live one glows as before. The gunship's breach scene uses the same bay and gets the same fix.
+
 ## v0.147.1 (Dec 24): The landing's cameras fit a team of four
 Detachments start at four men now, and filmed with four the landing had two faults that six men hid.
 
