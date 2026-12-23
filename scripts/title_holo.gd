@@ -38,25 +38,29 @@ const DARK := 0.85                    ## ... with nothing on the table
 ## `long` = how long it is on the table, `tip` = how far its deck is tipped
 ## towards you, `high` = its middle over the lens. `red` = the enemy.
 const CLONES := [
-	{"id": "minks", "who": "minks", "does": [["walk/parade", [2.0, "life/salute"]], ["walk/folded"]]},
+	{"id": "minks", "who": "minks", "does": [["walk/parade", [1.2, SALUTE]], ["walk/folded"]]},
 	{"id": "rook", "who": "rook", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
-	{"id": "hunker", "who": "hunker", "does": [["walk/hips", [1.6, "life/salute"]], ["walk/folded"]]},
+	{"id": "hunker", "who": "hunker", "does": [["walk/hips", [1.2, "title/salute_hips"]], ["walk/folded"]]},
 	{"id": "soi", "who": "tessek", "gun": true, "does": [[RIFLE, [1.0, CHECK]], ["idle", [0.8, "aim"], [5.6, ""]]]},
-	{"id": "vale", "who": "vale", "does": [["walk/parade", [2.0, "life/salute"]], ["walk/folded"]]},
-	{"id": "chime", "who": "chime", "does": [["", [1.4, "shuttle/comm_press"]], ["", [1.6, "life/salute"]]]},
+	{"id": "vale", "who": "vale", "does": [["walk/parade", [1.2, SALUTE]], ["walk/folded"]]},
+	{"id": "chime", "who": "chime", "does": [["", [1.4, "shuttle/comm_press"]], ["", [1.2, "title/salute_idle"]]]},
 	{"id": "cider", "who": "pike", "does": [["walk/hips"], ["walk/folded"]]},
 	{"id": "marker", "who": "sully", "gun": true, "does": [["idle", [0.8, "aim"], [5.6, ""]], [RIFLE, [1.0, CHECK]]]},
-	{"id": "bell", "who": "torque", "gun": true, "does": [[RIFLE, [1.0, CHECK]]]},
+	{"id": "bell", "who": "torque", "gun": true, "does": [[RIFLE, [1.0, CHECK]], [GUARD]]},
 ]
 const RIFLE := "hub/rifle_idle"                 ## how they stand with one: check_rifle begins and ends in it
 const CHECK := "shuttle/check_rifle"
+const GUARD := "title/guard"                    ## his rifle up across his chest, his eyes going round
+const EASY := "title/shoulder"                  ## his rifle on his shoulder, a hand on his hip
+const SALUTE := "title/salute"                  ## from at ease and back into it, all of it his own move
+const COMMS := "title/comms"                    ## two fingers to his helmet's comm, his other hand behind him
 const EASE := 0.9                               ## seconds from a move back into the way he stands
 ## Where in a move he is on his way back already (seconds into it), if it isn't
 ## just before its end: the rifle comes down from the look he took at it
 ## straight to where he rests it.
 const LEAVES := {CHECK: 2.4}
 ## How fast they go: these are quick in a scene, here there's time for them.
-const PACE := {CHECK: 0.75, "life/salute": 0.8, "shuttle/comm_press": 0.8}
+const PACE := {CHECK: 0.75, RIFLE: 0.75, "idle": 0.75, "shuttle/comm_press": 0.8}
 const CRAFT := [
 	{"id": "laat", "file": "res://assets/models/laat.glb", "name": "LAAT/i", "line": "Republic gunship", "long": 2.1, "tip": 13.0, "high": 1.08, "sway": 1.0},
 	{"id": "mixoo", "ship": "mixoo", "name": "Mixoo-1", "line": "Republic frigate", "long": 2.6, "tip": 15.0, "high": 1.05, "gain": 0.62},
@@ -66,8 +70,16 @@ const CRAFT := [
 	{"id": "v19", "ship": "v19", "name": "V-19 Torrent", "line": "Republic fighter", "long": 1.1, "tip": 14.0, "high": 1.0, "sway": 1.0},
 	{"id": "ywing", "ship": "ywing", "name": "Y-wing", "line": "Republic bomber", "long": 2.1, "tip": 18.0, "high": 1.05, "sway": 0.8},
 	{"id": "tx130", "file": "res://assets/env/field/tx130.glb", "name": "TX-130", "line": "38th Armoured Division", "long": 1.9, "tip": 10.0, "high": 0.78, "sway": 0.35},
-	{"id": "squad", "squad": [["rook", RIFLE, [1.2, CHECK]], ["sully", "idle", [1.4, "aim"], [6.2, ""]],
-		["torque", RIFLE, [4.6, CHECK]], ["pike", "idle", [2.6, "aim"], [8.0, ""]]], "name": Cast.COMPANY, "line": "77th Expeditionary Fleet"},
+	# (nobody in the fireteam stands like the next one. Casper: "have some
+	# standing a little differently, the commander taking helmet comms". `at` =
+	# where: to his left, ahead of the middle; `faces` = degrees to his left)
+	{"id": "squad", "squad": [
+		{"who": "minks", "at": Vector2(0.0, 0.62), "way": ["walk/parade", [1.0, COMMS]]},
+		{"who": "rook", "gun": true, "at": Vector2(-0.9, 0.1), "faces": -14.0, "way": [RIFLE, [3.0, CHECK]]},
+		{"who": "sully", "gun": true, "at": Vector2(0.86, 0.02), "faces": 24.0, "way": ["idle", [1.8, "aim"], [7.4, ""]]},
+		{"who": "torque", "gun": true, "at": Vector2(-0.45, -0.72), "faces": -8.0, "way": [GUARD]},
+		{"who": "pike", "gun": true, "at": Vector2(0.6, -0.74), "faces": 8.0, "way": [EASY]}],
+		"name": Cast.COMPANY, "line": "77th Expeditionary Fleet"},
 ]
 const ENEMY := [
 	{"id": "tactical", "droid": "tactical", "name": "Tactical droid", "line": "Separatist command", "red": true},
@@ -401,7 +413,7 @@ func _raise(show: Dictionary) -> void:
 	_stand.add_child(_thing)
 	for m in _men:
 		if m.has_meta("stands"):
-			m.drive(m.get_meta("stands"), PACE[CHECK], 0.0)
+			m.drive(m.get_meta("stands"), float(PACE.get(m.get_meta("stands"), 1.0)), 0.0)
 	_play(0.0)
 	_mat.set_shader_parameter("gain", float(show.get("gain", 1.0)))
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -444,12 +456,12 @@ func _make(show: Dictionary) -> Node3D:
 		return man
 	if show.has("squad"):
 		var all := Node3D.new()
-		var spots := TeamStage.formation((show.squad as Array).size(), true, 0.8)
 		for i in (show.squad as Array).size():
-			var way: Array = show.squad[i]
-			var man := _man(way[0], true, way[1])
-			_does.append_array(way.slice(2).map(func(d): return [d[0], d[1], i]))
-			man.position = spots[i] + Vector3(0, 0, 0.45)
+			var one: Dictionary = show.squad[i]
+			var man := _man(one.who, one.get("gun", false), one.way[0])
+			_does.append_array((one.way as Array).slice(1).map(func(d): return [d[0], d[1], i]))
+			man.position = Vector3(one.at.x, 0, one.at.y)
+			man.rotation.y = deg_to_rad(float(one.get("faces", 0.0)))
 			all.add_child(man)
 		all.scale = Vector3.ONE * 0.7
 		_does.sort_custom(func(a, b): return a[0] < b[0])
@@ -500,6 +512,7 @@ func _make(show: Dictionary) -> Node3D:
 func _man(id: String, gun: bool, stands := "") -> TrooperRig:
 	var rig := TrooperRig.create(1.8, Color.WHITE, Cast.look_of(id), gun)
 	rig.settle = EASE
+	rig.libs = ["title"]
 	if gun:
 		rig.anim_set = "loco"
 		rig.set_meta("stands", stands)
@@ -561,7 +574,8 @@ func _act(what: String, who := 0) -> void:
 	var rig: TrooperRig = _men[who]
 	match what:
 		"":
-			rig.drive(rig.get_meta("stands", "idle"), PACE[CHECK], EASE)
+			var stands := String(rig.get_meta("stands", "idle"))
+			rig.drive(stands, float(PACE.get(stands, 1.0)), EASE)
 		"aim":
 			rig.drive("idle_aiming", 1.0, 0.7)
 		"kneel":
@@ -577,6 +591,9 @@ func _act(what: String, who := 0) -> void:
 ## once he is posed (After).
 func _rifles() -> void:
 	for m in _men:
+		if m.has_meta("stands") and CineMoves.note(m.get_meta("stands"), "gun") != null:
+			CineMoves.rifle(m, m.get_meta("stands"))
+			continue
 		var pace: float = PACE[CHECK]
 		var t := (_t - float(m.get_meta("checks", 99.0))) * pace
 		if _state == "on" and t >= 0.0 and t < float(LEAVES[CHECK]) + EASE * pace:

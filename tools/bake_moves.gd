@@ -1248,3 +1248,288 @@ static func _root(went: Array) -> PackedFloat32Array:
 	for v in went:
 		out.append_array([v.x - went[0].x, v.z - went[0].z, 0.0, 0.0])
 	return out
+
+
+## --- On the title's table ------------------------------------------------------
+## The holograms on the title screen: one man at a time, big, with nothing else
+## to look at. Each of these starts and ends in the way he stands there.
+
+## Where the middle of his palm is as a pose has it, which way his fingers go
+## and which way it faces: what hand() takes, read back.
+func palm_of(p: Dictionary, side: String) -> Array:
+	var wrist := spot_of(p, side + "Hand")
+	var along := (spot_of(p, side + "Finger2") - wrist).normalized()
+	var thumb := spot_of(p, side + "Finger1") - spot_of(p, side + "Finger4")
+	var palm := (along.cross(thumb) if side == "L_" else thumb.cross(along)).normalized()
+	return [wrist + along * 0.075 + palm * b.PALM, along, palm]
+
+
+## Between two ways a hand lies ([.., fingers, palm]).
+static func between(a: Array, c: Array, u: float) -> Array:
+	var f := func(v: Array) -> Quaternion:
+		var x: Vector3 = (v[1] as Vector3).normalized()
+		var y: Vector3 = ((v[2] as Vector3) - x * (v[2] as Vector3).dot(x)).normalized()
+		return Basis(x, y, x.cross(y)).get_rotation_quaternion()
+	var q: Quaternion = (f.call(a) as Quaternion).slerp(f.call(c), u)
+	return [q * Vector3.RIGHT, q * Vector3.UP]
+
+
+static func bow(a: Vector3, by: Vector3, c: Vector3, u: float) -> Vector3:
+	return evenly(func(x: float) -> Vector3: return a.lerp(by, x).lerp(by.lerp(c, x), x), u)
+
+
+## `u` of the way along a line, by how long it is: a hand that goes round
+## something is quickest halfway and nowhere else.
+static func evenly(line: Callable, u: float) -> Vector3:
+	var n := 40
+	var far := PackedFloat32Array([0.0])
+	var was: Vector3 = line.call(0.0)
+	for i in n:
+		var now: Vector3 = line.call((i + 1.0) / n)
+		far.append(far[i] + was.distance_to(now))
+		was = now
+	var want := clampf(u, 0.0, 1.0) * far[n]
+	for i in n:
+		if want <= far[i + 1]:
+			return line.call((i + (want - far[i]) / maxf(far[i + 1] - far[i], 1.0e-6)) / n)
+	return was
+
+
+## A hand on its way out of how a clip has it: `first` is that ([place,
+## fingers, palm], read back with palm_of), `now` is where it is by now. What
+## the reach makes a little different from the clip goes out of it over the
+## first part of the way (`left`, 1 to 0), so that nothing snaps as it begins.
+func hand_from(p: Dictionary, side: String, first: Array, now: Array, elbow: Vector3, curl: Array, left_: float) -> void:
+	var q := p.duplicate()
+	hand(q, side, first[0], first[1], first[2], elbow_of(p, side), curl)
+	var was := p.duplicate()
+	hand(p, side, now[0], now[1], now[2], elbow, curl)
+	var there: Array = b._stand(p)
+	for i in b._sk.get_bone_count():
+		var nm: String = b._sk.get_bone_name(i).trim_prefix(VB + side)
+		if nm in ["UpperArm", "Forearm", "Hand"] or nm.begins_with("Finger"):
+			var off: Quaternion = ((q[i] as Quaternion).inverse() * (was[i] as Quaternion)).normalized()
+			p[i] = ((p[i] as Quaternion) * Quaternion.IDENTITY.slerp(off, left_)).normalized()
+	# (that is how his arm is rolled; where his elbow and his hand are, and how
+	# the hand is turned, stays what was asked for)
+	aim(p, side + "UpperArm", side + "Forearm", there[0][bone(side + "Forearm")])
+	aim(p, side + "Forearm", side + "Hand", there[0][bone(side + "Hand")])
+	spin(p, side + "Hand", (there[1][bone(side + "Hand")] as Quaternion) * (b._stand(p)[1][bone(side + "Hand")] as Quaternion).inverse())
+
+
+## A hand from where the clip has it (at his back, on his hip) down to his
+## side: `u` of the way there, out round him by way of `by`. At 0 it is the
+## clip's own.
+func to_side(p: Dictionary, side: String, u: float, by: Vector3) -> void:
+	if u <= 0.0:
+		return
+	var me := 1.0 if side == "L_" else -1.0
+	var from := palm_of(p, side)
+	var low := at_seam(p, side)
+	var lies := between(from, low, smoothstep(0.0, 0.9, u))
+	# (his elbow goes back, not up and out, till the hand is round him)
+	var elbow := elbow_of(p, side).slerp(Vector3(me * 0.35, 0.0, -1.0).normalized(), smoothstep(0.0, 0.6, u))
+	hand_from(p, side, from, [bow(from[0], Vector3(me * by.x, by.y, by.z), low[0], u), lies[0], lies[1]], elbow, AT_SEAM, 1.0 - smoothstep(0.0, 0.85, u))
+
+
+const AT_SEAM := [0.12, 0.16, 0.18, 0.2, 0.24]
+
+## His thumb on the seam: where that hand is, its fingers, its palm.
+func at_seam(p: Dictionary, side: String) -> Array:
+	var me := 1.0 if side == "L_" else -1.0
+	return [spot_of(p, "Pelvis") + Vector3(me * 0.235, -0.115, 0.012), Vector3(me * 0.03, -1.0, 0.1).normalized(), Vector3(-me, 0.0, 0.0)]
+
+
+## The salute, out of whatever he is doing with his hands and back into it.
+## Casper on the first one, which was cut off at his side and faded into the
+## next clip: "The end of Minks' salute into his at ease looks a little like
+## the transition between animations isnt smooth". So he does it all himself:
+## his hands come out from behind him to his sides, up goes the right one,
+## held; it comes down past his chest as his elbow drops, rests on the seam
+## for a breath, and then both go round behind him, the left one first.
+func salute_at_ease() -> Array:
+	return _saluting("walk/parade", Vector3(0.32, 0.92, -0.24))
+
+
+func salute_hips() -> Array:
+	return _saluting("walk/hips", Vector3(0.35, 0.95, 0.06))
+
+
+func salute_idle() -> Array:
+	return _saluting(STAND, Vector3(0.27, 0.85, 0.04))
+
+
+func _saluting(stand: String, by: Vector3) -> Array:
+	notes["visor"] = 1.42
+	notes["away"] = 2.7
+	var out := []
+	for j in int(5.6 * FPS) + 1:
+		var t := j / FPS
+		var p := pose_of(stand, t)
+		# How far each hand is out of the way he stands and at his side.
+		var l := on([[0.18, 0.0], [0.86, 1.0], [3.66, 1.0], [4.62, 0.0]], t)
+		var r := on([[0.12, 0.0], [0.78, 1.0], [3.8, 1.0], [4.82, 0.0]], t)
+		var up_ := on([[0.8, 0.0], [1.42, 1.0], [2.7, 1.0], [3.46, 0.0]], t)
+		# He comes to attention: his back straight, his chest out and a breath
+		# in it; lets that go again as his hands go back.
+		var stiff := on([[0.1, 0.0], [0.8, 1.0], [3.6, 1.0], [4.7, 0.0]], t)
+		var tall := {-1: p[-1]}
+		for i in b._sk.get_bone_count():
+			tall[i] = b._sk.get_bone_rest(i).basis.get_rotation_quaternion()
+		stood(p, tall, 0.75 * stiff)
+		bend(p, on([[0.1, 0.0], [0.75, -2.2], [1.42, -1.4], [2.7, -1.6], [3.3, -0.4], [3.6, -0.8], [4.3, 1.6], [5.1, 0.0]], t), on([[0.7, 0.0], [1.35, 1.8], [2.8, 1.8], [3.5, 0.0]], t), on([[0.7, 0.0], [1.35, 1.0], [2.75, 1.0], [3.4, 0.0]], t))
+		look(p, on([[0.0, 0.0], [0.6, -2.0], [1.4, 0.0], [2.75, 0.5], [3.1, 3.5], [3.7, -1.0], [4.3, 2.0], [5.1, 0.0]], t), on([[0.7, 0.0], [1.35, -1.8], [2.8, -1.8], [3.5, 0.0], [4.0, 0.0], [4.5, 3.0], [5.3, 0.0]], t))
+		# (his shoulders go up a little with his hands and down after them)
+		for s in ["L_", "R_"]:
+			var me := 1.0 if s == "L_" else -1.0
+			turn(p, s + "Clavicle", 0.0, 0.0, me * -on([[3.6, 0.0], [4.05, 2.6], [4.9, 0.0]], t))
+		to_side(p, "L_", l, by)
+		if up_ <= 0.0:
+			to_side(p, "R_", r, by)
+		else:
+			_to_visor(p, up_, t > 2.0)
+		out.append(p)
+	return out
+
+
+## His right hand from his side to the edge of his visor, `u` of the way; on
+## the way down his elbow drops first and his hand after it.
+func _to_visor(p: Dictionary, u: float, down: bool) -> void:
+	var low := at_seam(p, "R_")
+	var st: Array = b._stand(p)
+	var h: Quaternion = (st[1][bone("Head1")] as Quaternion) * b._rest_w[bone("Head1")].inverse()
+	var tip: Vector3 = spot_of(p, "Head1") + _own(h * way(Vector3(-0.101, 0.132, 0.064)))
+	var out_there := Vector3(-0.9, -0.42, 0.10).normalized()
+	# At the visor the hand goes on as the forearm comes, nearly.
+	var at_visor := Vector3(0.72, 0.69, 0.0).normalized()
+	for k in 8:
+		var arm: Array = b._bend(p, "R_", spot(tip - at_visor * 0.178), way(out_there))
+		at_visor = (_own(((arm[2] as Vector3) - (arm[1] as Vector3)).normalized()) * 0.72 + Vector3(0.80, 0.60, 0.0).normalized() * 0.28).normalized()
+	var palm := Vector3(0.52, -0.80, -0.28).normalized()
+	var there: Vector3 = tip - at_visor * (0.178 - 0.075) + palm * b.PALM
+	var hip := spot_of(p, "Pelvis")
+	var by := hip + (Vector3(-0.33, 0.30, 0.32) if down else Vector3(-0.27, 0.30, 0.25))
+	var lies := between(low, [there, at_visor, palm], smoothstep(0.05, 0.95, u))
+	var mid := Vector3(-0.5, -0.8, -0.35).normalized()
+	var elbow := Vector3(-0.35, 0.0, -1.0).normalized().slerp(mid, smoothstep(0.0, 0.5, u)).slerp(out_there, smoothstep(0.4, 1.0, u))
+	hand(p, "R_", bow(low[0], by, there, u), lies[0], lies[1], elbow, curls(AT_SEAM, [0.0, 0.0, 0.0, 0.0, 0.0], smoothstep(0.0, 0.4, u)))
+
+
+## Their commander on his helmet's comm, his other hand still behind him:
+## two fingers to the ear piece, he listens, says something, looks round at
+## them, and the hand goes back behind him. 6.4 s.
+func comms_at_ease() -> Array:
+	notes["press"] = 1.05
+	notes["off"] = 3.9
+	var out := []
+	for j in int(6.4 * FPS) + 1:
+		var t := j / FPS
+		var p := pose_of("walk/parade", t)
+		var u := on([[0.15, 0.0], [1.1, 1.0], [3.9, 1.0], [5.5, 0.0]], t)
+		bend(p, 2.5 * u + on([[4.6, 0.0], [5.1, 1.5], [5.9, 0.0]], t), on([[0.3, 0.0], [1.1, 5.0], [2.4, 3.0], [3.1, -6.0], [4.2, -4.0], [5.3, 0.0]], t), 1.2 * u)
+		look(p, on([[0.2, 0.0], [0.95, 9.0], [1.7, 7.0], [1.95, 11.0], [2.2, 6.0], [2.42, 10.0], [2.7, 4.0], [3.0, 5.0], [3.2, 9.0], [3.42, 3.0], [3.66, 7.0], [3.9, 1.0], [4.25, 5.0], [4.7, 0.0], [5.5, 0.0]], t),
+			on([[0.2, 0.0], [0.95, 11.0], [2.3, 7.0], [3.0, -20.0], [3.9, -16.0], [4.6, -4.0], [5.5, 0.0]], t), 4.0 * u)
+		var from := palm_of(p, "L_")
+		var elbow0 := elbow_of(p, "L_")
+		var st: Array = b._stand(p)
+		var h: Quaternion = (st[1][bone("Head1")] as Quaternion) * b._rest_w[bone("Head1")].inverse()
+		var ear: Vector3 = spot_of(p, "Head1") + _own(h * way(HAT + SQUARE))
+		var along := _own(h * way(Vector3(-0.50, 0.55, -0.46))).normalized()
+		var press := 0.006 * (on([[1.1, 0.0], [1.18, 1.0], [1.32, 0.0]], t) + on([[2.75, 0.0], [2.83, 1.0], [3.7, 1.0], [3.85, 0.0]], t))
+		var out_from := _own(h * way(Vector3.RIGHT))
+		var palm := Vector3(-0.45, -0.1, -0.85)
+		var elbow := Vector3(0.75, -0.55, 0.45)
+		# (laid there once, measured, and put right: comm_press)
+		var there := ear - along * TIP
+		for k in 3:
+			var q := p.duplicate()
+			hand(q, "L_", there, along, palm, elbow, TWO)
+			there += ear + along * 0.014 + _own(h * way(Vector3.BACK)) * -0.009 + out_from * (0.004 - press) - tips(q, "L_")
+		# From behind him out past his hip, up before his chest, in to his ear.
+		# And down again close to him, his hand easy as soon as it is off it, or
+		# it looks as if he held it out to somebody.
+		var side := [Vector3(0.31, 0.93, -0.03), Vector3(0.0, -1.0, 0.2).normalized(), Vector3(-1.0, 0.0, 0.1)]
+		var front := [Vector3(0.34, 1.22, 0.22), Vector3(-0.12, 0.55, 0.82).normalized(), Vector3(-0.9, 0.1, -0.35)]
+		var down := t > 2.5
+		if down:
+			front = [Vector3(0.29, 1.16, 0.17), Vector3(-0.1, -0.45, 0.89).normalized(), Vector3(-0.95, -0.25, -0.1)]
+		var line := [from[0], side[0], front[0], there]
+		var c := evenly(func(x: float) -> Vector3: return _through(line, x), u)
+		var lies := between(from, side, smoothstep(0.0, 0.36, u))
+		lies = between([0, lies[0], lies[1]], front, smoothstep(0.25, 0.68, u))
+		lies = between([0, lies[0], lies[1]], [0, along, palm], smoothstep(0.6, 1.0, u))
+		hand_from(p, "L_", from, [c, lies[0], lies[1]], elbow0.slerp(Vector3(0.42, -0.45, -0.8).normalized(), smoothstep(0.0, 0.35, u)).slerp(elbow.normalized(), smoothstep(0.35, 0.95, u)), curls(EASY, TWO, smoothstep(0.82, 1.0, u) if down else smoothstep(0.55, 0.95, u)), 1.0 - smoothstep(0.0, 0.5, u))
+		out.append(p)
+	return out
+
+
+## A smooth line through these places, `u` of the way along it.
+static func _through(at_: Array, u: float) -> Vector3:
+	var n := at_.size() - 1
+	var x := clampf(u, 0.0, 1.0) * n
+	var i := mini(int(x), n - 1)
+	var a: Vector3 = at_[i]
+	var c: Vector3 = at_[i + 1]
+	var before: Vector3 = at_[i - 1] if i > 0 else a * 2.0 - c
+	var after: Vector3 = at_[i + 2] if i + 2 <= n else c * 2.0 - a
+	return a.cubic_interpolate(c, before, after, x - i)
+
+
+## On guard: his rifle up across his chest in both hands, muzzle over his left
+## shoulder, and his eyes going round. A loop, 9 s.
+const ACROSS := [Vector3(-0.13, 1.08, 0.27), Vector3(0.62, 0.77, 0.13), Vector3(0.45, -0.22, -0.86)]
+
+func guard() -> Array:
+	notes["free"] = 1.0e6            # (never back to his own hold)
+	var guns := []
+	var out := []
+	var long := 9.0
+	for j in int(long * FPS) + 1:
+		var t := j / FPS
+		var p := pose_of(ARMED, _there_and_back(ARMED, t, long))
+		var face := on([[0.0, 0.0], [0.9, 0.0], [1.6, 38.0], [2.9, 42.0], [3.9, 6.0], [4.7, 4.0], [5.5, -36.0], [6.9, -40.0], [8.0, 0.0], [long, 0.0]], t)
+		var chest_ := on([[0.0, 0.0], [1.1, 0.0], [2.1, 11.0], [3.1, 12.0], [4.3, 1.0], [4.9, 0.0], [6.0, -9.0], [7.1, -10.0], [8.4, 0.0], [long, 0.0]], t)
+		var own := 1.2 * drift(t, 1.7, long)
+		p[-1] += left * 0.012 * drift(t, 0.6, long) * m
+		_plant(p, ARMED, _there_and_back(ARMED, t, long))
+		bend(p, own, chest_)
+		look(p, -own + on([[0.0, 1.0], [2.2, -3.0], [4.4, 3.0], [6.2, -3.0], [8.2, 1.0], [long, 1.0]], t), face - chest_)
+		var x := carried(p, lies(ACROSS))
+		grip(p, x, 1.0, ON_GRIP, Vector3(-0.8, -0.7, -0.25))
+		fore_end(p, x, 1.0)
+		guns.append(x)
+		out.append(p)
+	notes["gun"] = guns
+	return out
+
+
+## The moment of a clip that a loop of `long` seconds plays at `t`: there and
+## back through a piece of it, so that it has no seam.
+func _there_and_back(clip: String, t: float, long: float) -> float:
+	return (0.5 - 0.5 * cos(TAU * t / long)) * minf(4.0, b._clip(clip).length - 0.1)
+
+
+## Easy: his rifle on his right shoulder, his left hand on his hip, a look
+## round now and then. A loop, 9 s.
+const SHOULDERED := [Vector3(-0.20, 1.245, 0.285), Vector3(-0.02, 0.63, -0.777), Vector3(0.0, 0.777, 0.63)]
+
+func shoulder() -> Array:
+	notes["free"] = 1.0e6
+	var guns := []
+	var out := []
+	var long := 9.0
+	for j in int(long * FPS) + 1:
+		var t := j / FPS
+		# (both hands on his hips as he stands so: only his right arm is other)
+		var p := pose_of("walk/hips", _there_and_back("walk/hips", t, long))
+		var face := on([[0.0, 0.0], [1.4, 0.0], [2.1, 24.0], [3.8, 27.0], [4.6, 0.0], [5.6, -3.0], [6.2, -16.0], [7.3, -14.0], [8.1, 0.0], [long, 0.0]], t)
+		var own := 1.4 * drift(t, 3.1, long)
+		bend(p, own - 1.0, 0.18 * face)
+		look(p, -own + on([[0.0, 0.0], [1.4, 0.0], [2.2, -4.0], [3.8, -2.0], [4.8, 5.0], [5.7, 3.0], [8.2, 0.0], [long, 0.0]], t), 0.82 * face, 0.05 * face)
+		var x := carried(p, lies(SHOULDERED), "walk/hips")
+		x.origin.y += 0.006 * drift(t, 0.4, long)
+		grip(p, x, 1.0, ON_GRIP, Vector3(-0.55, -0.95, -0.15))
+		guns.append(x)
+		out.append(p)
+	notes["gun"] = guns
+	return out

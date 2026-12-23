@@ -11,12 +11,18 @@ extends RefCounted
 
 
 ## What a clip says about itself: note("helmet_on", "on") = 1.42 seconds.
+## (Out of another library: "title/guard".)
 static func note(clip: String, what: String, otherwise: Variant = null) -> Variant:
-	var lib := TrooperRig.anim_lib("shuttle")
+	var lib := TrooperRig.anim_lib(_path(clip).get_slice("/", 0))
+	clip = clip.get_slice("/", clip.get_slice_count("/") - 1)
 	if lib == null or not lib.has_animation(clip):
 		return otherwise
 	var it := lib.get_animation(clip)
 	return it.get_meta(what) if it.has_meta(what) else otherwise
+
+
+static func _path(clip: String) -> String:
+	return clip if clip.contains("/") else "shuttle/" + clip
 
 
 ## A line of places a clip carries, one every 1/30 s, at `t` (his own space,
@@ -33,7 +39,7 @@ static func _along(line: Array, t: float) -> Transform3D:
 ## on and grabbing the rifles is a bit out".) `t` only counts once he has gone
 ## on to another clip.
 static func _now(rig: TrooperRig, clip: String, t: float) -> float:
-	return rig.clip_time() if rig.playing() == "shuttle/" + clip else t
+	return rig.clip_time() if rig.playing() == _path(clip) else t
 
 
 ## The middle of a clone's helmet from his head bone, as he stands at rest

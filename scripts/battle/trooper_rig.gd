@@ -64,7 +64,7 @@ const ANIM_LIBS := {"hub": "res://assets/anims/hub.res", "loco": "res://assets/a
 	"act": "res://assets/anims/act.res", "melee": "res://assets/anims/melee.res", "walk": "res://assets/anims/walk.res",
 	"fight": "res://assets/anims/fight.res", "rescue": "res://assets/anims/rescue.res", "life": "res://assets/anims/life.res",
 	"stride": "res://assets/anims/stride.res", "board": "res://assets/anims/board.res",
-	"shuttle": "res://assets/anims/shuttle.res"}
+	"shuttle": "res://assets/anims/shuttle.res", "title": "res://assets/anims/title.res"}
 const LOCO_FOR := {IDLE: "idle", RUN: "run_forward", WALK: "walk_forward", AIM: "idle_aiming",
 	CROUCH: "idle_crouching", CROUCH_AIM: "idle_crouching_aiming"}
 const DEATHS := ["death_front", "death_back", "death_right", "death_front_head", "death_back_head"]
@@ -80,11 +80,12 @@ static var _libs := {}
 ## ("board" is getting aboard a gunship, for the cutscenes: the same tool.
 ## Its clips carry where the man goes beside them: CineSteps. "shuttle" is
 ## the moves hardly anybody recorded, worked out by hand for the cutscenes:
-## tools/bake_moves.gd, and CineMoves for what goes with them.)
+## tools/bake_moves.gd, and CineMoves for what goes with them. "title" is the
+## same for the people on the title's hologram, and only they have it: `libs`.)
 const EXTRA_LIBS := ["hub", "loco", "gest", "hurt", "pistol", "act", "melee", "walk", "fight", "rescue", "life", "stride", "board", "shuttle"]
 ## The free clips that keep a rifle in both hands. In the others it hangs.
 const BOTH_HANDS := ["rescue/reload", "rescue/reload_low", "rescue/hit_chest", "rescue/hit_chest_aim", "rescue/hit_head", "rescue/hit_low", "rescue/sneak", "rescue/limp_rifle", "board/leap", "board/leap_2",
-	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee"]
+	"shuttle/rack_grab", "shuttle/check_rifle", "shuttle/check_walk", "shuttle/walk_rifle", "shuttle/walk_to_run", "shuttle/run_to_knee", "title/guard", "title/shoulder"]
 ## Badly hurt in a battle: he limps (hurt pack), his rifle in one hand.
 const HURT_FOR := {IDLE: "hurt/idle", WALK: "hurt/walk", RUN: "hurt/run"}
 ## An officer with his DC-17 (pistol pack): it is always up in both hands.
@@ -180,6 +181,7 @@ var _gesture := ""
 ## (seconds). 0 = as quick as a fight or a talk wants it. (The title's hologram,
 ## Casper on Rook there: "the transition is very sudden".)
 var settle := 0.0
+var libs: Array = []          ## clip libraries of ANIM_LIBS he has besides EXTRA_LIBS (set before he's in the tree)
 ## v0.61: in a battle his Fighter says which clip he plays between one-off
 ## moves, and how fast ("" = by `state`, as before). `body` is what his back,
 ## head and hands do on top of it.
@@ -329,7 +331,7 @@ func _setup_player() -> void:
 	_sk.add_child(_player)
 	_player.root_node = NodePath("..")
 	_player.add_animation_library("", lib)
-	for extra in EXTRA_LIBS:
+	for extra in EXTRA_LIBS + libs:
 		var more := anim_lib(extra)
 		if extra != anim_set and more != null:
 			_player.add_animation_library(extra, more)
@@ -720,7 +722,7 @@ func _one_handed() -> bool:
 	var c := String(_player.current_animation) if _player != null else ""
 	if not armed or sidearm or both_hands:
 		return false
-	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle"] and not BOTH_HANDS.has(c))
+	return c == "fight/throw" or (c.get_slice("/", 0) in ["gest", "hurt", "melee", "act", "walk", "rescue", "life", "stride", "board", "shuttle", "title"] and not BOTH_HANDS.has(c))
 
 
 func _run_player(delta: float) -> void:

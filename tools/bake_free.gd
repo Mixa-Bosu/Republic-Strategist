@@ -165,6 +165,12 @@ const LIBS := {
 		"pilot_idle": ["own/pilot_idle", {"loop": true}], "pilot_switches": ["own/pilot_switches"], "pilot_press": ["own/pilot_press"], "pilot_go": ["own/pilot_go"],
 		"walk_to_run": ["own/walk_to_run"], "run_to_knee": ["own/run_to_knee"],
 	},
+	# The people on the title's hologram, each on his own with nothing round
+	# him (scripts/title_holo.gd).
+	"title": {
+		"salute": ["own/salute_at_ease"], "salute_hips": ["own/salute_hips"], "salute_idle": ["own/salute_idle"],
+		"comms": ["own/comms_at_ease"], "guard": ["own/guard", {"loop": true}], "shoulder": ["own/shoulder", {"loop": true}],
+	},
 	# Ways of walking, off real people.
 	"stride": {
 		"easy": ["cmu/104_19", {"from": 2.97, "to": 4.17, "loop": true, "go": true}],

@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.133.1 (Dec 23): The title's salute, and a fireteam with five ways to stand
+Casper on the title's last clip: "The end of Minks' salute into his at ease looks a little like the transition between animations isnt smooth, and when the squad is there they each take turns inspecting their weapons, have some standing a little differently, the commander taking helmet comms or something."
+
+- **The salute** was cut off at his side and faded into the next clip, so the hand slid through his leg to his back at one flat speed. Now it's one move from start to end: the hands come out from behind him, the right one goes up, is held, comes down past the chest, rests at his side for a breath, and both go round behind him, the left one first. Every hand speeds up and slows down by itself. Vale has the same one, Hunker's goes from and to his hips, Chime's from and to his sides.
+- **The fireteam** is five now, and no two stand alike: Minks out front, two fingers on the helmet's comm and the other hand behind him, Rook looks his rifle over, Marker takes aim, Bell stands guard with the rifle across his chest and looks round, Cider has his on his shoulder and a hand on his hip. Each faces his own way a little.
+- **Bell** by himself also stands guard some of the time.
+- For other code: a new clip library `title` (`salute`, `salute_hips`, `salute_idle`, `comms`, `guard`, `shoulder`; `tools/bake_moves.gd`, `godot --headless --path . -s res://tools/bake_free.gd -- title`). A rig only has it if `TrooperRig.libs` says so. `CineMoves.note` and `rifle` take a clip of any library ("title/guard"). In `bake_moves.gd`, `palm_of` reads back where a hand is in a clip, `hand_from` takes it from there without a snap, `evenly` keeps it from rushing the bends.
+
 ## v0.133 (Dec 23): The cutscenes have their own sounds
 All of them Casper's picks.
 
