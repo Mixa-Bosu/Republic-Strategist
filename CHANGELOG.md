@@ -3,6 +3,9 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.130.1 (Dec 23): The 77th's bandolier is black
+Casper picked "All black" out of brown, a black strap and all black: strap and pouches are black now, the buckles stay gold. Everybody in the 77th wears it, Pte. Bell too.
+
 ## v0.130 (Dec 23): The shuttle everywhere a boarding goes
 Casper on the landing clip: "lets make it so it stays here so the guys arent stranded. And replace the LAAT model in the mission with the shuttle". (That she stands in our own hangar for the call was the coordinator's call, his to change.)
 
