@@ -3,6 +3,15 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.139 (Dec 23): The class menu: one class at a time
+Casper: "The class menu in the armoury needs an overhaul it needs to be more user friendly and simple to understand, can we draft some screens/designs and i approve or not?" Out of three drafts he picked "One class at a time".
+
+- **Lockers > Classes** shows one class: a big clone in its armour (drag to turn him), what it's for in a few words, its health, aim, move, range and damage as bars (green: better than a plain trooper), its button in a fight, and your clones who are one. On the right every perk with its words, rank by rank. All the classes are icons along the bottom, with a lock on the ones you don't have yet and how to get them under the name. Arrows, or left and right, go to the next.
+- **Train a clone** is a button there: it lists who can learn it and how many turns it takes, and who can switch right now. Click one and he starts. Click one of the clones in the class to go to his page.
+- **A clone's Perks tab is now his Class tab**, on one wide page. 1: every class as an icon, with a tick on what he can switch to and the turns the others take. Click one to see what it is, then Switch or Train. 2: his perks, one rank at a time, the two he can pick from side by side with a Pick button. Ticks on the ranks that are done, a star on what's waiting.
+- **Swapping a perk** is on the card he passed on: the first click says what he loses, the second does it.
+- For other code: `ClassPage` (`scripts/class_page.gd`) and `ClassTab` (`scripts/class_tab.gd`) name no class and count nothing: they show what's in `Classes.ORDER`, `Perks.tree`, `Training` and `Handbooks`. `PerkHex` has a file of its own, `PerkTree` is gone. `TrooperPanel.turn_to(tab)` opens the next clone on a tab ("record", "perks", "kit", "notes").
+
 ## v0.138 (Dec 23): Detachments of 4, then 6, then 8
 Casper, after playing it on hard: "Only let detachments of up to 4 form to begin with, base difficulty around this, and make it so you can research or unlock some way to upgrade so you can bring another soldier with you, and eventually upgrade to the max of 8, maybe do the upgrades in two so the first upgrade allows you to then bring 6 and then the second upgrade to 8 per detachment."
 

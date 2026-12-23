@@ -5,7 +5,8 @@ extends Control
 ##            tracker (Company > Platoon > Detachment); the one you pick
 ##            stands in the middle with his kit, perks and record round him
 ##            (TrooperPanel).
-##  CLASSES and MEMORIAL: every perk tree, and the wall.
+##  CLASSES:  one class at a time with its numbers and perks (ClassPage).
+##  MEMORIAL: the wall.
 ##  SHIPS:    your ships.
 ## Lt. Rook (Sgt Hunker for the ships) talks you through it from the strip
 ## along the bottom: click him to talk. Right-click anything and he explains.
@@ -15,7 +16,6 @@ signal ship_requested(id: int)
 
 const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
-const CARD := Vector2(128, 188)
 const PILOT_NAME := "Sgt. Hunker"
 const ARC_NAME := "Lt. Rook"
 const ROSTER_W := 286.0
@@ -54,6 +54,8 @@ var _rows := {}                # trooper uid -> his button in the roster
 var _scroll: ScrollContainer   # the other pages
 var _list: VBoxContainer
 var _panel: TrooperPanel
+var _classes: ClassPage        # the Classes tab
+var _foot: Control             # the strip along the bottom
 var _heads := {}               # model look -> SubViewport (one 3D headshot per model)
 var _heads_root: Node
 var _count: Label
@@ -115,6 +117,14 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_list)
 
+	_classes = ClassPage.new()
+	UITheme.fill(_classes)
+	_classes.clones = _troopers
+	_classes.hide()
+	add_child(_classes)
+	_classes.closed.connect(close)
+	_classes.clone_requested.connect(_show_clone.bind("perks"))
+
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	head.anchor_right = 1.0
@@ -125,7 +135,7 @@ func _ready() -> void:
 	_title = UITheme.title("Armoury", 32)
 	_title.custom_minimum_size.x = 150
 	head.add_child(_title)
-	for k in [["troops", "Troopers", "Clones, kit, perks (Lt. Rook)"], ["classes", "Classes", "Every class and perk tree"], ["memorial", "Memorial", "Killed in action"]]:
+	for k in [["troops", "Troopers", "Clones, kit, perks (Lt. Rook)"], ["classes", "Classes", "Every class and its perks"], ["memorial", "Memorial", "Killed in action"]]:
 		var tb := UITheme.button(k[1], func(): open(k[0]))
 		tb.set_meta("help", k[2])
 		tb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -163,6 +173,7 @@ func _build_strip() -> void:
 	foot.offset_bottom = -16
 	foot.add_theme_constant_override("separation", 14)
 	add_child(foot)
+	_foot = foot
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UITheme.speech_box(8))
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -239,7 +250,11 @@ func open(which := "") -> void:
 		(_tabs[k] as Button).visible = not ships
 		UITheme.tab_style(_tabs[k], k == mode)
 	_roster.visible = lockers
-	_scroll.visible = not lockers
+	_classes.visible = mode == "classes"
+	if mode != "classes":
+		_classes.rest()
+	_foot.visible = mode != "classes"      # (all the classes are down there)
+	_scroll.visible = not lockers and mode != "classes"
 	if not lockers:
 		_panel.clear()
 	_set_guide("pilot" if ships else "arc")
@@ -259,6 +274,7 @@ func open_trooper(uid: int) -> void:
 func close() -> void:
 	hide()
 	_panel.clear()
+	_classes.rest()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -353,6 +369,10 @@ func _rebuild() -> void:
 	if mode == "troops":
 		_rebuild_roster()
 		return
+	if mode == "classes":
+		_count.text = "Unlocked: %d/%d" % [Handbooks.known_list().size(), Classes.ORDER.size()]
+		_classes.refresh()
+		return
 	for c in _list.get_children():
 		c.queue_free()
 	match mode:
@@ -360,8 +380,6 @@ func _rebuild() -> void:
 			_rebuild_ships()
 		"memorial":
 			_rebuild_memorial()
-		"classes":
-			_rebuild_classes()
 
 
 ## The roster's entry for a trooper: {t, squad, army}.
@@ -511,94 +529,15 @@ func _name_row(e: Dictionary) -> Button:
 	return b
 
 
-## Classes (Casper, round 15): what each class does, its perk tree, and
-## the clones in it.
-var _cls_pick := "infantry"
-
-func _rebuild_classes() -> void:
-	_count.text = "%d classes" % Classes.ORDER.size()
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 8)
-	_list.add_child(chips)
-	for id in Classes.ORDER:
-		var ci := Classes.info(id)
-		var open := Handbooks.known(id)
-		var b := UITheme.button(String(ci.name), func():
-			_cls_pick = id
-			say(_class_line(id), "arc")
-			_rebuild())
-		b.custom_minimum_size = Vector2(0, 40)
-		if id == _cls_pick:
-			b.add_theme_stylebox_override("normal", UITheme.hot_box(UITheme.AMBER_DEEP, 8))
-			b.add_theme_color_override("font_color", UITheme.GOLD)
-		elif not open:
-			b.add_theme_color_override("font_color", UITheme.MUTED)
-		if not open:
-			b.icon = UITheme.line_tex("lock")   # (no handbook yet: Handbooks)
-			b.expand_icon = false
-			b.add_theme_constant_override("icon_max_width", 13)
-			b.add_theme_constant_override("h_separation", 6)
-		b.set_meta("help", String(ci.about))
-		chips.add_child(b)
-	var ci := Classes.info(_cls_pick)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), Color(ci.col), 16))
-	_list.add_child(card)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	card.add_child(col)
-	var nm := UITheme.label(String(ci.name), 30, Color(ci.col))
-	nm.add_theme_font_override("font", UITheme.kfont())
-	col.add_child(nm)
-	col.add_child(UITheme.label(String(ci.about), 15, UITheme.TEXT, true))
-	if not Handbooks.known(_cls_pick):
-		var lock := HBoxContainer.new()
-		lock.add_theme_constant_override("separation", 6)
-		lock.add_child(UITheme.line_icon("lock", 15, UITheme.MUTED))
-		var how := UITheme.label("Locked. " + Handbooks.hint(_cls_pick), 14, UITheme.MUTED, true)
-		how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lock.add_child(how)
-		col.add_child(lock)
-	col.add_child(UITheme.label("Per promotion: pick 1 of 2. Last tier: mastery. Pick on the clone's Perks tab.", 14, UITheme.MUTED, true))
-	col.add_child(PerkTree.make(_cls_pick, {}, true))
-	# Who's learning it.
-	var pupils := _troopers().filter(func(e): return Training.learning(e.t) == _cls_pick)
-	if not pupils.is_empty():
-		col.add_child(UITheme.label("In training: %s." % ", ".join(pupils.map(func(e): return "%s (%s)" % [e.t.name, Training.left_words(e.t)])), 14, UITheme.TEXT, true))
-	# Who's in it.
-	var mine := _troopers().filter(func(e): return Classes.of(e.t) == _cls_pick)
-	_list.add_child(_header("Clones in this class", "%d" % mine.size(), 0,
-		"Clones in this class. Star: perk ready."))
-	if mine.is_empty():
-		var how_to := "None yet"
-		if Handbooks.known(_cls_pick):
-			how_to += " Training: trooper > Perks tab."
-		if Game.json_led:
-			how_to += " Tracker roles show here too."
-		_list.add_child(UITheme.label(how_to, 14, UITheme.MUTED, true))
-		return
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 10)
-	flow.add_theme_constant_override("v_separation", 10)
-	for e in mine:
-		flow.add_child(_card(e))
-	_list.add_child(flow)
-
-
 ## From the wall or a class page to his locker.
-func _show_clone(e: Dictionary) -> void:
+func _show_clone(e: Dictionary, tab := "") -> void:
 	_selected = e.t
+	if tab != "":
+		_panel.turn_to(tab)
 	open("troops")
 	say(_about(e), "arc")
 
 
-func _class_line(id: String) -> String:
-	var last: Dictionary = Perks.tree(id)[-1][0]
-	return "%s. Per promotion: pick 1 of 2. At warrant officer: [b]%s[/b]." % [Classes.info(id).name, last.name]
-
-
-## The Memorial (Casper): every clone killed in action, newest first.
 func _rebuild_memorial() -> void:
 	_count.text = "%d fallen" % Game.fallen.size()
 	if Game.fallen.is_empty():
@@ -719,74 +658,6 @@ func _header(title: String, right: String, depth: int, help: String, extra: Cont
 	m.add_theme_constant_override("margin_left", depth * 18)
 	m.add_child(p)
 	return m
-
-
-func _card(e: Dictionary) -> Control:
-	var t: Dictionary = e.t
-	var r := Ranks.info(t.rank)
-	var b := Button.new()
-	b.custom_minimum_size = CARD
-	b.focus_mode = Control.FOCUS_NONE
-	b.set_meta("help", _about(e))
-	b.pressed.connect(func():
-		_show_clone(e))
-	var col := VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 2)
-	UITheme.fill(col)
-	col.offset_left = 6
-	col.offset_top = 6
-	col.offset_right = -6
-	b.add_child(col)
-	# A 3D headshot of the model he wears (Casper: no photos on the cards).
-	var frame := PanelContainer.new()
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fb := UITheme.box(Color(0.05, 0.1, 0.18).lerp(Color(r.c), 0.12), Color(Color(r.c) if t.rank != "private" else UITheme.LINE, 0.6), 3, 0)
-	if t.has("fell"):
-		# Killed in action: red highlight (Casper).
-		fb = UITheme.box(Color(0.25, 0.03, 0.04, 0.9), UITheme.ACCENT, 3, 0)
-		fb.set_border_width_all(2)
-		b.add_theme_stylebox_override("normal", UITheme.box(Color(0.14, 0.02, 0.03, 0.9), UITheme.ACCENT, 4, 6))
-	frame.add_theme_stylebox_override("panel", fb)
-	col.add_child(frame)
-	var pic := TextureRect.new()
-	pic.texture = _head_tex(TrooperRig.look_for(t))
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.custom_minimum_size = Vector2(CARD.x - 12, CARD.x - 12)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if t.has("fell"):
-		pic.modulate = Color(0.45, 0.45, 0.5)
-	elif t.get("wounded", false):
-		pic.modulate = Color(1, 0.72, 0.72)
-	frame.add_child(pic)
-	if String(t.get("cast", "")) != "" or t.has("fell"):
-		var tag := UITheme.label("KIA" if t.has("fell") else "Story", 11, UITheme.ACCENT if t.has("fell") else UITheme.ORANGE)
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.position = Vector2(6, 4)
-		pic.add_child(tag)
-	# The tracker's rank insignia on the picture's corner, like the tracker.
-	if Ranks.icon(String(t.rank)) != null:
-		var ins := Ranks.badge(String(t.rank), 24)
-		ins.position = Vector2(CARD.x - 12 - 28, CARD.x - 12 - 28)
-		ins.size = Vector2(24, 24)
-		pic.add_child(ins)
-	if Perks.waiting(t) > 0:
-		var perk := UITheme.label("★ Perk", 11, UITheme.GOLD)
-		perk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		perk.position = Vector2(CARD.x - 12 - 56, 4)
-		pic.add_child(perk)
-	var nm_lbl := UITheme.label(String(t.name), 14, UITheme.TEXT)
-	nm_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nm_lbl.custom_minimum_size.x = CARD.x - 12
-	nm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(nm_lbl)
-	var sub := UITheme.label(r.n if String(t.get("role", "")) == "" else (String(t.role) if t.rank == "private" else "%s · %s" % [r.short, t.role]), 11, Color(r.c) if t.rank != "private" else UITheme.MUTED)
-	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sub.custom_minimum_size.x = CARD.x - 12
-	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(sub)
-	return b
 
 
 ## A 3D headshot for a model, rendered once off-screen and shared by every

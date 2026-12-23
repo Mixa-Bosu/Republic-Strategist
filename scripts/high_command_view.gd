@@ -151,7 +151,7 @@ func open(which := "") -> void:
 	if which == "":
 		which = "hc_army"
 		for state in ["active", "offer"]:
-			for id: String in IDS:
+			for id: String in ["hc_navy", "hc_army"]:      # (the last one it fits, so the Army when both have one)
 				if String(Directives.of(id).state) == state:
 					which = id
 	on = which

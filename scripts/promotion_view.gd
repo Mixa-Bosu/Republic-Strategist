@@ -3,7 +3,7 @@ extends Control
 ## The moment after a fight when a clone moves up a rank: who he is, the old
 ## badge and the new one, what it gives him, and the two perks he can choose
 ## from (Perks). One man at a time, after the battle report. "Later" leaves the
-## choice on his Perks tab in the Armoury.
+## choice on his Class tab in the Armoury.
 
 signal closed
 
@@ -152,7 +152,7 @@ func _show(t: Dictionary, was: String) -> void:
 	foot.add_child(left)
 	var later := UITheme.button("Later", _later)
 	later.focus_mode = Control.FOCUS_NONE
-	later.set_meta("help", "Or later: Armoury, Perks tab")
+	later.set_meta("help", "Or later: lockers, his Class tab")
 	foot.add_child(later)
 	show()
 	move_to_front()

@@ -1,17 +1,16 @@
 class_name PerkCard
 extends PanelContainer
 ## The words of one perk: its icon, name, what it does, and the amber button
-## that takes it. Used beside a clone's perk tree and after a promotion.
+## that takes it. Used after a promotion; the Class tab has its own (ClassTab).
 
 signal taken(id: String)
-signal swapped(id: String)
 
 var perk := {}
 var trooper := {}
 var big := false                # after a promotion: a tall card, icon on top
 
 var _go: Button
-var _hex: PerkTree.PerkHex
+var _hex: PerkHex
 
 
 static func make(id: String, t: Dictionary, tall := false) -> PerkCard:
@@ -28,7 +27,7 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	add_child(col)
-	var hex := PerkTree.PerkHex.new()
+	var hex := PerkHex.new()
 	hex.perk = perk
 	hex.state = "plain" if st == "open" else st
 	hex.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,48 +65,25 @@ func _ready() -> void:
 			col.add_child(_go)
 		"owned":
 			col.add_child(UITheme.label("Current perk", 15, UITheme.GREEN))
-		"passed":
-			col.add_child(UITheme.label("Already picked: %s" % String(Perks.info(Perks.taken(trooper, int(perk.tier))).name), 15, UITheme.MUTED, true))
-			if not trooper.has("fell"):
-				_offer_swap(col)
 		"rank":
 			col.add_child(UITheme.label("Unlocks at: %s" % String(Ranks.info(Perks.rank_for(trooper, int(perk.tier))).n).to_lower(), 15, UITheme.MUTED))
 
 
-## The way back: the other one of the pair, for credits and a rank (Casper,
-## Dec 22). It says what he loses, and the button wants a second click.
-func _offer_swap(col: VBoxContainer) -> void:
-	var down := RankRules.below(trooper)
-	var stays := down == String(trooper.rank)      # (a second lieutenant: he only loses his XP)
-	var now := String(Ranks.info(String(trooper.rank)).n).to_lower()
-	var words := "Rank after swap: %s" % String(Ranks.info(down).n).to_lower() if not stays else "XP after swap: 0"
-	var gone := Perks.swap_loses(trooper)
-	var mine := Perks.taken(trooper, int(perk.tier))
-	if mine in gone:
-		words += "\nPick again at: %s" % now
-	else:
-		var names := gone.map(func(id): return String(Perks.info(String(id)).name))
-		if not names.is_empty():
-			words += "\nLost: %s\nPick again at: %s" % [", ".join(names), now]
-	col.add_child(UITheme.label(words, 14, UITheme.TEXT, true))
-	var why := Perks.swap_shut(trooper, String(perk.id))
-	if why != "":
-		col.add_child(UITheme.label(why, 14, UITheme.ACCENT, true))
-		return
-	var ask := "%s, %d credits" % ["Give up %s" % String(Perks.info(mine).name) if mine in gone else "Swap", Perks.swap_cost(trooper)]
-	var b := Button.new()
-	b.text = ask
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.y = 42
-	b.pressed.connect(func():
-		if not b.has_meta("sure"):
-			b.set_meta("sure", true)
-			b.text = "Confirm? Rank drops to %s" % String(Ranks.info(down).n).to_lower() if not stays else "Confirm? XP drops to 0"
-			UITheme.call_to(b)
-			Sfx.play("ui_click")
-			return
-		swapped.emit(String(perk.id)))
-	col.add_child(b)
+## What a swap to the other perk of the pair does to him (Casper, Dec 22:
+## credits, and he goes down a rank).
+static func swap_words(t: Dictionary, id: String) -> String:
+	var down := RankRules.below(t)
+	var stays := down == String(t.rank)      # (a second lieutenant: he only loses his XP)
+	var now := String(Ranks.info(String(t.rank)).n).to_lower()
+	var words := "Rank after: %s" % String(Ranks.info(down).n).to_lower() if not stays else "XP after: 0"
+	var names := Perks.swap_loses(t).map(func(x): return String(Perks.info(String(x)).name))
+	var mine := String(Perks.info(Perks.taken(t, int(Perks.info(id).tier))).name)
+	if not mine in names:
+		names.push_front(mine)
+	words += "\nLoses: %s" % ", ".join(names)
+	if names.size() > 1 or not Perks.swap_loses(t).is_empty():
+		words += "\nPicks again at: %s" % now
+	return words
 
 
 ## It's his now: the button goes and the hexagon fills, with a small pop.

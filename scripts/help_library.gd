@@ -137,12 +137,12 @@ const TOPICS := [
 	["Classes and handbooks", "Unlock and train", [
 		"[b]Unlock a class[/b]\nStart: infantry\n1: ask the crew about their job, get a handbook\n2: hand it in to Pte. Vale (Classes tab)\n3: reading time 2 to 6 hours. Cost: none",
 		"[b]Special cases[/b]\nARF, BARC: handbook from the 91st Headhunters Company\nMilitary Police, Riot Control: from your own memory (Cider's scans). No handbook\nSpotter, Commando: no teacher yet",
-		"[b]Train a clone[/b]\nWhere: lockers > Perks > Train\nTime: 4 turns. Recon, ARF, BARC: 6. ARC: 12\nARC needs: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
+		"[b]Train a clone[/b]\nWhere: lockers > Classes > Train a clone, or his Class tab\nTime: 4 turns. Recon, ARF, BARC: 6. ARC: 12\nARC needs: sergeant or higher\nTeacher dead or wounded: +50% time\nDuring training: can still fight\nLearned classes: kept for good\nTracker roles: fixed class",
 	]],
 	["Classes and perks", "One of two per promotion", [
-		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery\nOfficers: first 2 at the start, the rest at lieutenant and captain\nWhere: after the battle, or lockers > Perks",
+		"[b]Perks[/b]\nEach promotion: pick 1 of 2\nLance corporal, corporal: passive bonus\nSergeant: new battle button\nWarrant officer: class mastery\nOfficers: first 2 at the start, the rest at lieutenant and captain\nWhere: after the battle, or his Class tab in the lockers",
 		"[b]Swap a perk[/b]\nCost: 50 to 200 credits, 1 rank\nHis seat: kept",
-		"[b]All perk trees[/b]\nArmoury > Classes",
+		"[b]All perks[/b]\nLockers > Classes. Left, right: next class",
 	]],
 	["Ground battles", "Turns, cover, missions", [
 		"[b]Missions, attack[/b]\nCannon demolition: destroy 2 cannons\nPrisoner rescue: breach cell, free prisoner, extract. See Prisoners\nLanding zone defence: hold the zone for 7 rounds\nEliminate general: droids shut down\nArea clearance: destroy all droids",

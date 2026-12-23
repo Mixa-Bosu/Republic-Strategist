@@ -11,12 +11,12 @@ const GS := preload("res://scripts/game_state.gd")   # for its static helpers
 
 const PANE_W := 372.0
 const CALL_W := 208.0
-const TABS := [["record", "Record"], ["perks", "Perks"], ["kit", "Kit"], ["notes", "Notes"]]
+const WIDE_W := 556.0           ## ... on the Class tab
+const TABS := [["record", "Record"], ["perks", "Class"], ["kit", "Kit"], ["notes", "Notes"]]
 
 var _e := {}
 var _t := {}
 var _tab := "record"
-var _teach := false   ## the list of classes he could learn is open (Perks tab)
 var _view: SubViewport
 var _cam: Camera3D
 var _rig: TrooperRig
@@ -32,8 +32,8 @@ var _scroll: ScrollContainer
 var _info: VBoxContainer
 var _lego: TextureRect
 var _lego_box: PanelContainer
-var _tree: PerkTree
-var _card: PerkCard             # the words of the perk under the mouse, or clicked
+var _class_tab: ClassTab        # the Class tab's page (it remembers what you were looking at)
+var _top: BoxContainer          # his name over the tabs, or beside them on the wide page
 var _in := 0.0                 # the lines draw themselves in after a new clone
 var _try := {}                 ## what he's trying on that isn't his (GearShop): part -> value
 var _buy: VBoxContainer        # the card that sells it, under the pane's list
@@ -96,12 +96,21 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	_pane.add_child(col)
+	_top = BoxContainer.new()
+	_top.vertical = true
+	_top.add_theme_constant_override("separation", 10)
+	col.add_child(_top)
 	_head = VBoxContainer.new()
 	_head.add_theme_constant_override("separation", 4)
-	col.add_child(_head)
+	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_top.add_child(_head)
 	_tab_row = HBoxContainer.new()
 	_tab_row.add_theme_constant_override("separation", 6)
-	col.add_child(_tab_row)
+	_top.add_child(_tab_row)
+	_class_tab = ClassTab.new()
+	_class_tab.changed.connect(func():
+		refresh()
+		changed.emit())
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -156,16 +165,45 @@ func show_trooper(e: Dictionary, tab := "") -> void:
 	if tab != "":
 		_tab = tab
 	if not same:
-		_teach = false
 		_try = {}
 		_scroll.scroll_vertical = 0
 		_spin = deg_to_rad(15)
 		_in = 0.0
 		_swap_model(false)
 	_lego.texture = Portraits.of(_t)
-	_lego_box.visible = _lego.texture != null
 	refresh()
 	show()
+
+
+## Open on this tab next time somebody is shown.
+func turn_to(tab: String) -> void:
+	_tab = tab
+	_scroll.scroll_vertical = 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _class_tab != null and _class_tab.get_parent() == null:
+		_class_tab.free()
+
+
+func _wide() -> bool:
+	return _tab == "perks" and not (_t.get("hero", false) or _t.get("droid", false))
+
+
+## The Class tab takes more room: no callouts, and he moves over.
+func _fit() -> void:
+	var w := WIDE_W if _wide() else PANE_W
+	_pane.offset_left = -w
+	_pane.offset_bottom = -6 if _wide() else -34      # (it needs the room his disc has)
+	_pane.disc = not _wide()
+	_pane.queue_redraw()
+	_model_box.offset_left = 0.0 if _wide() else CALL_W - 30.0
+	_model_box.offset_right = -w + 10.0
+	_top.vertical = not _wide()
+	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL if _wide() else Control.SIZE_FILL
+	_calls.visible = not _wide()
+	_lines.visible = not _wide()
+	_lego_box.visible = _lego.texture != null and not _wide()
 
 
 ## Nobody picked (no clones at all).
@@ -382,6 +420,7 @@ func _fill_head() -> void:
 	for c in _head.get_children():
 		_head.remove_child(c)
 		c.queue_free()
+	_fit()
 	var t := _t
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
@@ -393,6 +432,12 @@ func _fill_head() -> void:
 	top.add_child(nm)
 	if Ranks.icon(String(t.rank)) != null:
 		top.add_child(Ranks.badge(String(t.rank), 32))
+	if _wide():
+		nm.text = Ranks.called(t)
+		nm.add_theme_font_size_override("font_size", 24)
+		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_fill_tab_row()
+		return
 	var r := Ranks.info(t.rank)
 	_head.add_child(UITheme.label("%s, %s" % [String(r.n), _plain(Classes.of(t))], 16, UITheme.MUTED))
 	if t.has("fell"):
@@ -414,6 +459,20 @@ func _fill_head() -> void:
 			_head.add_child(UITheme.label("Status: in the infirmary", 14, UITheme.GREEN))
 		elif hurt:
 			_head.add_child(UITheme.label("Status: wounded. Needs an infirmary or med bay", 14, UITheme.ACCENT))
+	var ready := _fill_tab_row()
+	if ready > 0 and _tab == "record":
+		var go := UITheme.call_to(UITheme.icon_button("star", "Pick a perk", func():
+			_tab = "perks"
+			_fill_head()
+			_fill_tab()))
+		go.custom_minimum_size.y = 44
+		go.set_meta("help", "Perk ready to pick")
+		_head.add_child(go)
+
+
+## The tabs. Returns how many perks he has to pick.
+func _fill_tab_row() -> int:
+	var t := _t
 	for c in _tab_row.get_children():
 		_tab_row.remove_child(c)
 		c.queue_free()
@@ -432,34 +491,25 @@ func _fill_head() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UITheme.tab_style(b, _tab == tb[0])
 		if tb[0] == "perks" and ready > 0 and _tab != "perks":
-			b.text = "Perks: %d" % ready
 			b.add_theme_color_override("font_color", UITheme.GOLD)
+			b.set_meta("help", "Perks to pick: %d" % ready)
 		_tab_row.add_child(b)
-	if ready > 0 and _tab == "record":
-		var go := UITheme.call_to(UITheme.icon_button("star", "Pick a perk", func():
-			_tab = "perks"
-			_fill_head()
-			_fill_tab()))
-		go.custom_minimum_size.y = 44
-		go.set_meta("help", "Perk ready to pick")
-		_head.add_child(go)
+	return ready
 
 
 ## How much he can take in a ground battle (as Battle._make_unit counts it).
 static func health_of(t: Dictionary) -> int:
-	var hp := 5 + int(Game.rank_info(t.rank).hp) + int(t.get("armour", 0))
-	if Classes.of(t) in ["arc", "commando"]:
-		hp += 2
+	var hp := int(Classes.stats(Classes.of(t)).hp) + int(Game.rank_info(t.rank).hp) + int(t.get("armour", 0))
 	for id in Perks.owned(t):
 		hp += int(Perks.HEALTH.get(id, 0))
 	return hp
 
 
 func _fill_tab() -> void:
-	_drop_card()
 	for c in _info.get_children():
 		_info.remove_child(c)
-		c.queue_free()
+		if c != _class_tab:
+			c.queue_free()
 	if (_tab == "kit" and not _can_dress()) or (_tab == "perks" and (_t.get("hero", false) or _t.get("droid", false))):
 		_tab = "record"
 	match _tab:
@@ -539,184 +589,16 @@ func _fill_stats(rec: Dictionary) -> void:
 		row.add_child(tile)
 
 
-## His class, and the way to another one (Training): the lesson he's on, or a
-## button that opens the list of what he knows and what the crew can teach him.
-## True while that list is open (it takes the perk tree's place).
-func _fill_class(t: Dictionary, cls: String) -> bool:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	_info.add_child(row)
-	var nm := UITheme.title(String(Classes.info(cls).name), 20)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(nm)
-	if not Classes.can_pick(t):
-		return false   # (his role in the tracker)
-	var redo := func():
-		Game.queue_save()
-		refresh()
-		changed.emit()
-	if Training.learning(t) != "":
-		_teach = false
-		_lesson(t, redo)
-		return false
-	var knows := Training.ready(t).filter(func(c): return c != cls)
-	var open := Training.open_to(t)
-	var later := Training.too_junior(t)
-	if knows.is_empty() and open.is_empty() and later.is_empty():
-		_teach = false
-		_info.add_child(_locked("More perks: crew handbooks"))
-		return false
-	var b := UITheme.button("Back" if _teach else ("Train" if knows.is_empty() else "Change class"), func():
-		_teach = not _teach
-		_fill_tab())
-	b.set_meta("help", "Perks are saved per class")
-	row.add_child(b)
-	if not _teach:
-		return false
-	if not knows.is_empty():
-		_info.add_child(UITheme.label("Known classes: switch any time", 14, UITheme.MUTED, true))
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 6)
-		flow.add_theme_constant_override("v_separation", 6)
-		_info.add_child(flow)
-		for c in knows:
-			flow.add_child(_choice(String(Classes.info(c).name), false, func():
-				Training.set_class(t, c)
-				_teach = false
-				redo.call()))
-	if not open.is_empty():
-		_info.add_child(UITheme.label("New classes: taught by the crew. Fights as %s until trained." % _plain(cls), 14, UITheme.MUTED, true))
-	for c in open:
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		_info.add_child(line)
-		var go := _choice(String(Classes.info(c).name), false, func():
-			Training.start(t, c)
-			_teach = false
-			Sfx.play("ui_confirm")
-			redo.call())
-		go.custom_minimum_size.x = 150
-		go.set_meta("help", String(Classes.info(c).about))
-		line.add_child(go)
-		var terms := UITheme.label(Training.terms(c), 14, UITheme.TEXT, true)
-		terms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		terms.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(terms)
-	if not later.is_empty():
-		_info.add_child(_locked("%s: from Sergeant up." % " and ".join(later.map(func(c): return String(Classes.info(c).name)))))
-	return true
-
-
-## What he's learning, from whom, and how far he is.
-func _lesson(t: Dictionary, redo: Callable) -> void:
-	var c := Training.learning(t)
-	_info.add_child(UITheme.label("Training as %s %s" % [_plain(c), Training.with_whom(c)], 15, UITheme.TEXT, true))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_info.add_child(row)
-	var bar := UITheme.bar("blue", 8)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.value = Training.frac(t) * 100.0
-	row.add_child(bar)
-	row.add_child(UITheme.label(Training.left_words(t), 14, UITheme.TEXT))
-	var stop := _choice("Stop", false, func():
-		Training.stop(t)
-		redo.call())
-	stop.set_meta("help", "Training is lost. Class stays the same.")
-	row.add_child(stop)
-
-
-func _locked(text: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	row.add_child(UITheme.line_icon("lock", 14, UITheme.MUTED))
-	var l := UITheme.label(text, 14, UITheme.MUTED, true)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(l)
-	return row
-
-
 ## A class in the middle of a sentence: "medic", but "ARC".
 static func _plain(cls: String) -> String:
 	var n := String(Classes.info(cls).name)
 	return n if n == n.to_upper() else n.to_lower()
 
 
+## His class and his perks, on a page as wide as it needs (ClassTab).
 func _fill_perks() -> void:
-	var t := _t
-	var cls := Classes.of(t)
-	if _fill_class(t, cls):
-		return
-	var n := Perks.waiting(t)
-	var next := Perks.next_rank(t)
-	var note := ""
-	if n > 0:
-		note = "Perks to pick: %d" % n
-	elif next != "" and not t.has("fell"):
-		note = "Next perk at %s" % String(Ranks.info(next).n).to_lower()
-	if note != "":
-		_info.add_child(UITheme.label(note, 15, UITheme.GOLD if n > 0 else UITheme.MUTED))
-	_tree = PerkTree.make(cls, t)
-	_tree.pointed.connect(_point_perk)
-	_tree.picked.connect(_open_perk)
-	_info.add_child(_tree)
-	if not t.has("fell") and range(3).any(func(i): return Perks.taken(t, i) != ""):
-		_info.add_child(UITheme.label("Swap: click the other perk. Cost: credits and 1 rank", 14, UITheme.MUTED, true))
-
-
-## The mouse is on a perk: its words, until it leaves. A clicked one stays.
-func _point_perk(id: String) -> void:
-	var show := id if id != "" else _tree.chosen
-	if _card != null and String(_card.perk.id) == show:
-		return
-	_drop_card()
-	if show == "":
-		return
-	_card = PerkCard.make(show, _t)
-	_card.custom_minimum_size.x = 300
-	_card.anchor_left = 1.0
-	_card.anchor_right = 1.0
-	_card.anchor_top = 0.5
-	_card.anchor_bottom = 0.5
-	_card.offset_right = -PANE_W - 12.0
-	_card.offset_left = _card.offset_right - 300.0
-	_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_card.taken.connect(_take_perk)
-	_card.swapped.connect(_swap_perk)
-	add_child(_card)
-
-
-func _open_perk(id: String) -> void:
-	_tree.choose("" if _tree.chosen == id else id)
-	_point_perk(id)
-	Sfx.play("ui_tab")
-
-
-func _take_perk(id: String) -> void:
-	if not Perks.take(_t, id):
-		Sfx.play("ui_refused")
-		return
-	Sfx.play("perk_pick")
-	Game.queue_save()
-	refresh()
-	changed.emit()
-
-
-func _swap_perk(id: String) -> void:
-	if not Perks.swap(_t, id):
-		return
-	Sfx.play("ui_confirm")
-	Game.queue_save()
-	Game.changed.emit()
-	refresh()
-	changed.emit()
-
-
-func _drop_card() -> void:
-	if _card != null:
-		_card.queue_free()
-		_card = null
+	_info.add_child(_class_tab)
+	_class_tab.show_man(_t)
 
 
 func _fill_notes() -> void:

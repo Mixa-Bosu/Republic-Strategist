@@ -993,7 +993,7 @@ func _kamino_page() -> void:
 		return
 	var od := _section(col, "Order clones", "Price per clone in supplies. Class: infantry. Time: 1 hour.")
 	od.add_child(UITheme.label("Price: %d supplies per clone. Time: %s. Class: infantry. Armour: 77th Expeditionary Fleet." % [Kamino.price(), GS.duration_text(Kamino.READY_HOURS * 3600.0)], 14, UITheme.TEXT, true))
-	od.add_child(UITheme.label("Training: lockers, Perks tab" if Training.any_open() else "Training: no classes unlocked. Handbooks: ask the crew.", 14, UITheme.MUTED, true))
+	od.add_child(UITheme.label("Training: lockers, Classes" if Training.any_open() else "Training: no classes unlocked. Handbooks: ask the crew.", 14, UITheme.MUTED, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	od.add_child(row)
