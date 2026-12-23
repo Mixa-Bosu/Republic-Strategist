@@ -155,7 +155,7 @@ func _on_station() -> float:
 	var pilot: Dictionary = b._ally_perk(Game.REPUBLIC, "pil_station")
 	if pilot.is_empty() or b.round_no % STATION != 0 or sky_shut() != "":
 		return 0.0
-	var foes: Array = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and not f.get("idle", false))
+	var foes: Array = b.alive(Game.CIS).filter(func(f): return b.in_sight(f) and not f.get("idle", false) and not f.get("thing", false) and not _under(f.cell))
 	if foes.is_empty():
 		return 0.0
 	foes.sort_custom(func(x, y): return _far(x.cell, pilot.cell) < _far(y.cell, pilot.cell))
@@ -425,9 +425,9 @@ func explode(u: Dictionary, c: Vector2i, centre: int, edge: int, o := {}) -> Arr
 	var hits := []
 	var safe := has(u, "ord_safe")
 	for x in Abilities.blast_cells(c):
-		if not b.in_bounds(x):
+		if not b.in_bounds(x) or b.mission != null and b.mission.shielded(c, x):
 			continue
-		if o.get("cover", true) and b.grid[x.x][x.y] == b.CRATE and not b.props.any(func(p): return p.cell == x):
+		if o.get("cover", true) and b.grid[x.x][x.y] == b.CRATE and not b._fixed.has(x) and not b.props.any(func(p): return p.cell == x):
 			b.grid[x.x][x.y] = b.FLOOR
 			if b.animate and b.view:
 				b.view.clear_cover(x)
@@ -642,14 +642,21 @@ func _can_hit(u: Dictionary, f: Dictionary, id: String, reach: float) -> bool:
 			return d <= reach and b.sight_line(u.cell, f.cell).ok
 		"mark":
 			return d <= reach and int(f.get("marked", 0)) <= 0 and b.line_of_sight(u.cell, f.cell)
-	return d <= reach and b.line_of_sight(u.cell, f.cell)
+	# (A stun round and a sidearm: shots like any other.)
+	return d <= reach and b.line_of_sight(u.cell, f.cell) and not (b.mission != null and b.mission.shielded(u.cell, f.cell)) \
+		and not (id == "stun" and f.get("thing", false))
+
+
+## Under their energy shield, where nothing from above gets to (Mission.dome).
+func _under(c: Vector2i) -> bool:
+	return b.mission != null and b.mission.under(c)
 
 
 ## The droid a sliced one would turn on: the nearest it can see, or {}.
 func _nearest_to(f: Dictionary) -> Dictionary:
 	var best := {}
 	for o in b.alive(Game.CIS):
-		if is_same(o, f) or not b.sight_line(f.cell, o.cell).ok or _far(o.cell, f.cell) > float(f.range):
+		if is_same(o, f) or not b.sight_line(f.cell, o.cell).ok or _far(o.cell, f.cell) > float(f.range) or b.mission != null and b.mission.shielded(f.cell, o.cell):
 			continue
 		if best.is_empty() or _far(o.cell, f.cell) < _far(best.cell, f.cell):
 			best = o
@@ -663,9 +670,11 @@ func cell_ok(u: Dictionary, id: String, c: Vector2i) -> bool:
 	var a := ability(u, id)
 	match String(a.get("target", "")):
 		"zone":
+			if b.mission != null and (id == "rocket" and b.mission.shielded(u.cell, c) or id == "firemission" and b.mission.under(c)):
+				return false
 			return _far(c, u.cell) <= float(a.range) and (id != "rocket" or c != u.cell and b.sight_line(u.cell, c).ok)
 		"line":
-			return true
+			return not cells(u, id, c).is_empty()
 		"tile":
 			return _far(c, u.cell) <= float(a.range) and b.walkable(c) and not mines.any(func(m): return m.cell == c) \
 				and not b._doors.has(c) and not b.ramps.has(c) and (b.deck.is_empty() or b.line_of_sight(u.cell, c))
@@ -680,7 +689,7 @@ func cells(u: Dictionary, id: String, c: Vector2i) -> Array:
 		"zone":
 			raw = Abilities.blast_cells(c, int(a.get("size", 1)))
 		"line":
-			raw = Abilities.strafe_cells(c, 3 if has(u, "pil_long") else 2)
+			raw = Abilities.strafe_cells(c, 3 if has(u, "pil_long") else 2).filter(func(x): return not _under(x))
 		"tile":
 			if id == "mine":
 				raw = Abilities.blast_cells(c)

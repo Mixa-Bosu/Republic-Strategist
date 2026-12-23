@@ -726,9 +726,10 @@ func blocked(p: Vector3, r: float, skip := {}) -> bool:
 			continue
 		var at: Vector3 = (v.node as Node3D).position
 		var k: float = (v.rig as Node3D).scale.y if is_instance_valid(v.rig) else 1.0
-		if p.y - r > at.y + 2.3 * k:
+		var wide: bool = is_instance_valid(v.rig) and v.rig is MissionView.ProjectorRig
+		if p.y - r > at.y + (4.4 if wide else 2.3 * k):
 			continue
-		if Vector2(p.x - at.x, p.z - at.z).length() < 0.5 * k + r:
+		if Vector2(p.x - at.x, p.z - at.z).length() < (2.3 if wide else 0.5 * k) + r:
 			return true
 	return _hits_scenery(p, r)
 

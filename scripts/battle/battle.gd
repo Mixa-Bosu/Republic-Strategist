@@ -145,7 +145,10 @@ func start_job(job: Dictionary) -> void:
 	if mission.known != "":
 		_log_msg("[color=#ff8a6a]Droids alerted:[/color] %s." % mission.known)
 	if job.quiet:
-		return               # (a gun from orbit isn't quiet)
+		# (A gun from orbit isn't quiet. The gunships still need a clear sky.)
+		orbit = _orbit_of(String(job.pid), String(job.sky)).merged({"strikes": 0, "foe_strikes": 0}, true)
+		_refresh_ui()
+		return
 	_orbit_setup(String(job.pid), String(job.sky))
 	if int(job.strikes) >= 0:
 		strikes = mini(strikes, int(job.strikes))      # (what the team before left of the fire support)
@@ -466,6 +469,9 @@ func _begin(pid: String, biome: String, title: String, rep: Array, cis: Array, o
 		elif mission != null and mission.known != "" and mission.attacking and not test and not Game.flags.get("known_told", false):
 			Game.flags["known_told"] = true
 			hud.lesson("Droids alerted: %s. No surprise bonus. Find cover first." % mission.known)
+		elif mission != null and not mission.dome.is_empty() and not Game.flags.get("dome_told", false):
+			Game.flags["dome_told"] = true
+			hud.lesson("Energy shield. Stops: blasters, rockets. Lets through: soldiers, detonators. Walk in to fire.")
 	show()
 	_landing_begin()
 	# XCOM-style: your first clone is already in command.
@@ -593,17 +599,21 @@ func _opening_barrage(pid: String) -> void:
 # ================================================================ fire support from orbit
 
 ## Who holds the sky, and what it gives each side for this fight.
-func _orbit_setup(pid: String, sky: String) -> void:
-	orbit = Game.orbit_state(pid)
+func _orbit_of(pid: String, sky: String) -> Dictionary:
 	match sky:
 		"ours":
-			orbit = {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "Orbit: ours. Fire support: 2 strikes."}
+			return {"state": "ours", "strikes": 2, "foe_strikes": 0, "shield": false, "short": "SKY: OURS", "line": "Orbit: ours. Fire support: 2 strikes."}
 		"theirs":
-			orbit = {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "Orbit: enemy. Expect 2 bombardments."}
+			return {"state": "theirs", "strikes": 0, "foe_strikes": 2, "shield": false, "short": "SKY: THEIRS", "line": "Orbit: enemy. Expect 2 bombardments."}
 		"contested":
-			orbit = {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "Orbit: contested. No fire support for either side."}
+			return {"state": "contested", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "SKY CONTESTED", "line": "Orbit: contested. No fire support for either side."}
 		"none":
-			orbit = {"state": "none", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "", "line": ""}
+			return {"state": "none", "strikes": 0, "foe_strikes": 0, "shield": false, "short": "", "line": ""}
+	return Game.orbit_state(pid)
+
+
+func _orbit_setup(pid: String, sky: String) -> void:
+	orbit = _orbit_of(pid, sky)
 	strikes = int(orbit.get("strikes", 0))
 	foe_strikes = int(orbit.get("foe_strikes", 0))
 	if String(orbit.get("line", "")) != "":
@@ -848,7 +858,7 @@ func _make_field() -> void:
 	for g in m.guns:
 		for c in FieldMap._cells(g):
 			_fixed[c] = true
-	for g in m.gens:
+	for g in m.gens + [m.core]:
 		for c in FieldMap._cells(g):
 			_fixed[c] = true
 	if m.relay.x >= 0:
@@ -1492,6 +1502,9 @@ func shot_info(u: Dictionary, target: Dictionary, from := Vector2i(-99, -99), re
 	if not sight_line(at, target.cell).ok:
 		out.why = "No line of sight"
 		return out
+	if mission != null and mission.shielded(at, target.cell):
+		out.why = "Shield in the way"
+		return out
 	if air.hides(u, at, target):
 		out.why = "Hidden by darkness or weather"
 		return out
@@ -1702,6 +1715,8 @@ func in_cone(w: Dictionary, cell: Vector2i) -> bool:
 		return false
 	if absf(angle_difference(float(ow.dir), v.angle())) > float(ow.half) + 0.02:
 		return false
+	if mission != null and mission.shielded(w.cell, cell):
+		return false
 	return line_of_sight(w.cell, cell)
 
 
@@ -1733,7 +1748,7 @@ func ow_default(u: Dictionary) -> float:
 	var best := INF
 	var dir := 0.0 if u.side == Game.REPUBLIC else PI
 	for f in alive(Game.CIS if u.side == Game.REPUBLIC else Game.REPUBLIC):
-		if not in_sight(f):
+		if not in_sight(f) or u.side == Game.REPUBLIC and f.get("thing", false):
 			continue
 		var d := Vector2(u.cell).distance_to(Vector2(f.cell))
 		if d < best:
@@ -1824,7 +1839,7 @@ func shoot(u: Dictionary, target: Dictionary, reaction := false, delay := 0.0, w
 
 ## Is this a kill one of your clones could say something about?
 func _speaks(by: Dictionary, fell: Dictionary) -> bool:
-	return animate and view != null and _bleeds(by) and fell.side != Game.REPUBLIC
+	return animate and view != null and _bleeds(by) and fell.side != Game.REPUBLIC and not fell.get("thing", false)
 
 
 ## Killed by something that isn't a shot (PerkRules._hit): it is told once
@@ -2097,7 +2112,7 @@ const DRAG := 2              # tiles a man can be pulled in one go
 ## Where u would pull a bleeding man to: the best covered tile a step or two
 ## away, if it is clearly safer than where he is now. (-1, -1) if there's none.
 func drag_spot(u: Dictionary, m: Dictionary) -> Vector2i:
-	var foes := alive(Game.CIS).filter(func(f): return in_sight(f))
+	var foes := alive(Game.CIS).filter(func(f): return in_sight(f) and not f.get("thing", false))
 	if foes.is_empty() or u.get("unarmed", false):
 		return Vector2i(-1, -1)
 	var risk := func(c: Vector2i) -> float:
@@ -2172,7 +2187,7 @@ func _terminal_options(u: Dictionary, i: int) -> Array:
 	if radio.state in ["ready", "calling"]:
 		out.append({"kind": "term", "i": i, "act": "jam", "label": "Jam radio", "cost": 1, "ok": true,
 			"desc": "Droid distress calls: blocked for the whole mission"})
-	var turrets := units.filter(func(t): return t.hp > 0 and t.get("turret", false) and t.side == Game.CIS)
+	var turrets := units.filter(_their_gun)
 	if not turrets.is_empty():
 		out.append({"kind": "term", "i": i, "act": "turret_off", "label": "Shut down turret", "cost": 1, "ok": true,
 			"desc": "Turret: off for the whole mission"})
@@ -2205,7 +2220,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 			t += _stabilise(u, opt.who)
 		"drag":
 			t += _drag(u, opt.who, opt.to)
-		"plant", "breach", "cut", "blow", "off", "wreck":
+		"plant", "breach", "cut", "blow", "off", "wreck", "charge":
 			t += mission.use(u, opt)
 		"lamp_off", "lamp_shot":
 			t += air.use(u, opt)
@@ -2261,7 +2276,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		"turret_off":
 			props[opt.i].used = true
 			for tu in units:
-				if tu.hp > 0 and tu.get("turret", false) and tu.side == Game.CIS:
+				if _their_gun(tu):
 					tu.hp = 0
 					tu.ow = {}
 					if animate and view:
@@ -2270,7 +2285,7 @@ func interact(u: Dictionary, opt: Dictionary) -> float:
 		"turret_turn":
 			props[opt.i].used = true
 			for tu in units:
-				if tu.hp > 0 and tu.get("turret", false) and tu.side == Game.CIS:
+				if _their_gun(tu):
 					tu.side = Game.REPUBLIC
 					tu.ow = {}
 					tu.ap = 0
@@ -2435,11 +2450,18 @@ func _blast(u: Dictionary, c: Vector2i, centre: int, edge: int) -> float:
 	return view.grenade(u, c, [], hits)
 
 
+## A droid gun turret that still works (their projector isn't one).
+func _their_gun(t: Dictionary) -> bool:
+	return t.hp > 0 and t.get("turret", false) and not t.get("thing", false) and t.side == Game.CIS
+
+
 ## A LAAT strafes a row: everyone on those tiles takes the damage.
 func _strafe(u: Dictionary, cells: Array, dmg: int) -> float:
 	var hits := []
 	for x in cells:
-		if _perk(u, "pil_rockets") and grid[x.x][x.y] == CRATE and not props.any(func(p): return p.cell == x):
+		if mission != null and mission.under(x):
+			continue           # (the shield is over it)
+		if _perk(u, "pil_rockets") and grid[x.x][x.y] == CRATE and not _fixed.has(x) and not props.any(func(p): return p.cell == x):
 			grid[x.x][x.y] = FLOOR
 			if animate and view:
 				view.clear_cover(x)
@@ -2965,6 +2987,11 @@ func _check_end(force: bool = false) -> bool:
 			u.ow = {}
 			if animate and view and not _ending:
 				view.die(u)
+	# (With every droid gone somebody just switches the projector off.)
+	if mission != null and winner == Game.REPUBLIC and not mission.core.is_empty() and int(mission.core.hp) > 0:
+		mission.core.hp = 0
+		if animate and view and not _ending:
+			view.die(mission.core)
 	# A stalemate counts as the defender holding.
 	if both:
 		winner = Game.REPUBLIC if Game.planets.has(planet_id) and Game.planets[planet_id].owner == Game.REPUBLIC else Game.CIS

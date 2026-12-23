@@ -15,7 +15,9 @@ extends RefCounted
 ##   start              where your men go, nearest the middle first
 ##   zone               the landing zone (hold, rescue, escort), or an empty Rect2i
 ##   guns               the two gun positions of "cannon": [Rect2i]
-##   gens               the generators of a power station: [Rect2i]
+##   gens               the generators of a power station, or where the charges go on the siege gun: [Rect2i]
+##   core               the shield projector (3x3, it stands on the middle tile), or empty
+##   dome               where a shield can stand: {mid, r} in tiles, or {}
 ##   relay              the relay's tile, or (-1, -1)
 ##   landmark           a wreck on the field, right by the landing zone, or the shuttle on the docks (Rect2i), or empty
 ##   wall               the base's own wall (Compound.place), or {}: see spec.wall
@@ -30,6 +32,7 @@ extends RefCounted
 ##
 ## spec: {cols, rows, sites: [[plan names], ...], hills, paved, start ("left" or
 ## "zone"), zone ("start", "right", "" for none), guns, gens, relay, posts,
+## core (a shield projector), big (the siege gun: guns[0], with gens on it),
 ## landmark (Vector2i, its size in tiles; needs a zone out on the field),
 ## wall ("gate": their base's outer wall down the far side, with one locked
 ## gate in it; "north": along the top, you are inside it already)}. zone can be
@@ -48,6 +51,9 @@ const CLOSE := 9.0            # tiles between where you start and the nearest gu
 const START_W := 3            # columns kept clear on your side
 const YARD := 4               # columns the base's wall takes up, with what you see of the yard behind it
 const SHUTTLE := Vector2i(3, 5)     # tiles the commander's shuttle stands on
+const SIEGE_GUN := Vector2i(4, 5)   # ... and their siege gun
+const DOME_CORE := 4.72              # how far a shield reaches from its projector's tile
+const DOME_GUN := 5.72               # ... and from the middle of the siege gun
 const DIRS4 := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
 ## Groups of cover, as [x, y, what]. Turned and mirrored at random; the
@@ -75,6 +81,9 @@ var ramps := {}
 var zone := Rect2i()
 var guns: Array = []
 var gens: Array = []
+var core := Rect2i()
+var dome := {}
+var _under := Rect2i()        # the tiles a shield reaches: no buildings or hills there
 var relay := Vector2i(-1, -1)
 var landmark := Rect2i()
 var wall := {}
@@ -142,6 +151,10 @@ func _make(spec: Dictionary) -> Dictionary:
 		_place_guns()
 	if int(spec.get("gens", 0)) > 0:
 		_place_gens()
+	if bool(spec.get("core", false)):
+		_place_core()
+	if bool(spec.get("big", false)):
+		_place_big()
 	for s in spec.get("sites", []):
 		_place_site(s)
 	for i in int(spec.get("hills", 0)):
@@ -151,6 +164,10 @@ func _make(spec: Dictionary) -> Dictionary:
 			_place_hill()
 	if zone.size != Vector2i.ZERO and String(spec.get("start", "left")) == "zone":
 		_ring_of_cover(zone)
+	if core.size != Vector2i.ZERO:
+		_ring_of_cover(core.grow(1))
+	if bool(spec.get("big", false)):
+		_ring_of_cover(guns[0].grow(1))
 	if relay.x >= 0:
 		_ring_of_cover(Rect2i(relay - Vector2i.ONE, Vector2i(3, 3)))
 	if String(spec.get("zone", "")) == "docks":
@@ -159,7 +176,7 @@ func _make(spec: Dictionary) -> Dictionary:
 		_first_cover(at_y)
 	_scatter()
 	return {"cols": cols, "rows": rows, "grid": grid, "sites": sites, "mounds": mounds, "lift": lift, "decks": decks, "ramps": ramps, "start": start,
-		"zone": zone, "guns": guns, "gens": gens, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
+		"zone": zone, "guns": guns, "gens": gens, "core": core, "dome": dome, "relay": relay, "landmark": landmark, "wall": wall, "gate": gate, "plates": plates, "posts": _posts(int(spec.get("posts", 4)), String(spec.get("guard", ""))),
 		"edges": _edges(), "must": must}
 
 
@@ -278,6 +295,41 @@ func _place_gens() -> void:
 		_stand_on(g)
 
 
+## A shield projector: its foot is three tiles wide and low enough to shoot
+## over, the machine itself stands on the middle one.
+func _place_core() -> void:
+	core = Rect2i(_rng.randi_range(cols - 9, cols - 8), rows / 2 - 1 + _rng.randi_range(-1, 1), 3, 3)
+	var mid := core.get_center()
+	for c in _cells(core):
+		if c != mid:
+			grid[c.x][c.y] = CRATE
+	for c in _cells(core.grow(1)):
+		_keep[c] = true
+	must.append(core.position + Vector2i(-1, 1))
+	_cover_with(Vector2(mid), DOME_CORE)
+
+
+## Their siege gun, and the three places on it where a charge does the job:
+## one on your side, the others round the back.
+func _place_big() -> void:
+	var g := Rect2i(Vector2i(_rng.randi_range(cols - 10, cols - 9), (rows - SIEGE_GUN.y) / 2 + _rng.randi_range(-1, 1)), SIEGE_GUN)
+	guns.append(g)
+	for c in _cells(g):
+		grid[c.x][c.y] = WALL
+	for c in _cells(g.grow(1)):
+		_keep[c] = true
+	for p in [Vector2i(0, 2), Vector2i(3, 0), Vector2i(3, 4)]:
+		gens.append(Rect2i(g.position + p, Vector2i.ONE))
+	for d in [Vector2i(-1, 2), Vector2i(3, -1), Vector2i(3, 5)]:
+		must.append(g.position + d)
+	_cover_with(Vector2(g.position) + Vector2(g.size - Vector2i.ONE) / 2.0, DOME_GUN)
+
+
+func _cover_with(mid: Vector2, r: float) -> void:
+	dome = {"mid": mid, "r": r}
+	_under = Rect2i(Vector2i((mid - Vector2(r, r)).floor()), Vector2i.ONE * (ceili(r * 2.0) + 1))
+
+
 ## A building from one of `names`. {"plan", "x": [from, to] as parts of the
 ## field's length}. The first site is the main one (the prisoner's, the general's).
 func _place_site(s: Dictionary) -> void:
@@ -294,7 +346,7 @@ func _place_site(s: Dictionary) -> void:
 		if hi < lo or y_hi < 1:
 			continue
 		var r := Rect2i(_rng.randi_range(lo, hi), _rng.randi_range(1, y_hi), w, h)
-		if _cells(r).any(func(c): return _keep.has(c)):
+		if _cells(r).any(func(c): return _keep.has(c)) or _under.intersects(r):
 			continue
 		if sites.any(func(o): return (o.rect as Rect2i).grow(2).intersects(r)):
 			continue
@@ -321,7 +373,7 @@ func _place_hill() -> void:
 			continue
 		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(foot)) or plates.any(func(o): return (o as Rect2i).grow(2).intersects(foot)):
 			continue
-		if _cells(foot).any(func(c): return float(lift.get(c, 0.0)) > 0.2):
+		if _cells(foot).any(func(c): return float(lift.get(c, 0.0)) > 0.2) or _under.intersects(foot):
 			continue
 		var c := (Vector2(top.position) + Vector2(top.size - Vector2i.ONE) / 2.0 - Vector2(cols - 1, rows - 1) / 2.0) * CELL
 		var hill := {"c": c, "half": Vector2(top.size - Vector2i.ONE) / 2.0 * CELL + Vector2(0.75, 0.75), "up": HILL_UP, "ease": HILL_EASE}
@@ -377,7 +429,7 @@ func _place_deck() -> void:
 			continue
 		if need.any(func(c): return _in(c) and ((_keep.has(c) and c.x >= START_W and c.x < cols - 2) or lift.has(c))):
 			continue
-		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(top.grow(1))):
+		if sites.any(func(o): return (o.rect as Rect2i).grow(1).intersects(top.grow(1))) or _under.intersects(top):
 			continue
 		decks.append({"top": top, "ramps": got})
 		for c in _cells(top):
@@ -519,7 +571,7 @@ func _shuffle(a: Array) -> void:
 # ================================================================ who stands where
 
 func _free(c: Vector2i) -> bool:
-	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay or wall.get("cells", {}).has(c):
+	if not _in(c) or grid[c.x][c.y] != FLOOR or c == relay or core.has_point(c) or wall.get("cells", {}).has(c):
 		return false
 	for s in sites:
 		if s.cells.has(c) and not (s.inside as Array).has(c):
@@ -534,7 +586,7 @@ func _near(c: Vector2i, reach: int) -> Array:
 
 
 ## n groups of tiles for the droids. guard: what the first ones look after
-## ("guns", "gens", "site", "sites" for every building, "gate", "zone", "" = nothing).
+## ("guns", "gens", "core", "site", "sites" for every building, "gate", "zone", "" = nothing).
 ## None close to where you start.
 func _posts(n: int, guard: String) -> Array:
 	var out := []
@@ -549,6 +601,9 @@ func _posts(n: int, guard: String) -> Array:
 		"gens":
 			for g in gens:
 				out.append(_near(g.position, 2))
+		"core":
+			for i in 2:
+				out.append(_near(core.get_center(), 3))
 		"site":
 			if not sites.is_empty():
 				out.append(sites[0].inside.filter(func(c): return _free(c)))

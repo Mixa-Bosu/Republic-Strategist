@@ -136,8 +136,13 @@ func pin(u: Dictionary, what: Dictionary) -> float:
 				to.y = _v.ground_height(to.x, to.z)
 			else:
 				to += way * 5.0
+			var ends := "ground" if low else "air"
+			if _v.goals != null and _v.goals.stops(from, to):
+				to = _v.goals.skin(from, to)
+				ends = "shield"
+				_v.after(from.distance_to(to) / BattleFx.SPEED, _v.goals.shield_hit.bind(to))
 			_v.fx.muzzle(from, way, Color("4fc3ff"), 0.9)
-			_v.fx.bolt(from, to, Color("4fc3ff"), "ground" if low else "air", 0.9))
+			_v.fx.bolt(from, to, Color("4fc3ff"), ends, 0.9))
 	var end := lead + 0.1 + SHOTS * GAP
 	if tf != null:
 		_v.after(lead + 0.25, func(): tf.rock((_v.v_of(what).position - _v.v_of(u).position).normalized(), 1.0))

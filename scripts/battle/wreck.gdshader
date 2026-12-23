@@ -9,6 +9,8 @@ uniform vec3 burst = vec3(0.0);       // where it blew out, in the mesh's own sp
 uniform float reach = 7.0;            // how far the holes go from there
 uniform float size = 1.0;             // metres to a unit of the mesh
 uniform float heat = 1.0;             // 1 just now .. 0 cold
+uniform float black = 1.0;            // how much of it is under soot (less, and you see what it was)
+uniform float eaten = 1.0;            // how ragged it is away from the burst
 varying vec3 at;
 
 float hash(vec3 p) {
@@ -37,7 +39,7 @@ void fragment() {
 	float rag = big * 0.62 + mid * 0.28 + fine * 0.10;
 	// Holes: thick round the burst, a few further off.
 	float near = 1.0 - clamp(distance(at, burst) / reach, 0.0, 1.0);
-	float e = rag - mix(0.27, 0.70, near);
+	float e = rag - mix(0.27 * eaten, 0.70, near);
 	if (e < 0.0) {
 		discard;
 	}
@@ -46,7 +48,7 @@ void fragment() {
 		vec3 col = texture(plating, UV).rgb * paint.rgb;
 		float soot = clamp(0.35 + near * 0.8 + (mid - 0.5) * 0.9 + (big - 0.5) * 0.7, 0.0, 1.0);
 		float streak = noise(vec3(m.x * 7.0, m.y * 0.9, m.z * 7.0));
-		soot = clamp(soot + (streak - 0.55) * 0.5, 0.0, 1.0);
+		soot = clamp(soot + (streak - 0.55) * 0.5, 0.0, 1.0) * black;
 		col = mix(col * 0.62, vec3(0.035, 0.031, 0.029) + fine * 0.03, smoothstep(0.15, 0.85, soot));
 		// Paint burnt off along the holes: bare, blued metal.
 		col = mix(col, vec3(0.20, 0.17, 0.16), smoothstep(0.55, 0.2, abs(e - 0.09) * 12.0) * 0.45 * fine);

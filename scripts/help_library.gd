@@ -168,6 +168,14 @@ const TOPICS := [
 		"[b]Effects on the next job[/b]\nPower out: cells unlocked, droid sight -40%, no turrets\nPower out with an alarm: same, guards alerted\nPower still on: cells locked, guards alerted, 1 reinforcement in round 1\nAll prisoners out quietly or within 9 rounds: no pursuit\nPrisoners out late, or one lost: 2 droids in pursuit\nCell block lost: 1 prisoner reaches the landing zone, 3 droids in pursuit",
 		"[b]Prisoners[/b]\nYour own captured men first, then clones from other regiments\nAfter: they join your smallest detachment on the mission (up to 8 soldiers), then the reserves\nTracker campaign: strangers fly home, 120 credits each\nMission ended before the extraction: half get out",
 	]],
+	["Siege guns", "Three jobs, one to three detachments", [
+		"[b]Location[/b]: droid worlds marked \"Siege gun\" on the planet panel (25% intel)\n[b]Detachments[/b] and [b]unassigned jobs[/b]: same as a base raid",
+		"[b]Energy shield[/b]\nStops, from both sides: blasters, rockets, blasts, orbital strikes\nLets through: soldiers, droids, thrown detonators, anti-armour rounds\nEdge: bright line on the ground",
+		"[b]1. Shield assault[/b]\nObjective: destroy shield projector\nHealth: 24\nBest class: Ordnance\nOrbital strikes: none",
+		"[b]2. Gun demolition[/b]\nObjective: plant 3 charges\nCharges: 1 action each. Droids can remove one unless a soldier stands beside it\nPlanted by Ordnance: can't be removed\nDetonation: start of your next turn once all 3 are set\nBlast: 3 tiles, 6 damage, hits everyone\nSuccess: wins the world",
+		"[b]3. Counterattack[/b]\nObjective: hold gun site, 7 rounds\nWon: no droid counterattacks on that world for 40 turns\nLost, or mission ended before it: a droid army lands there\nGun still standing: covers the retreat, the droids learn nothing from the attack",
+		"[b]Effects on the next job[/b]\nShield down within 8 rounds: gun exposed, guards unaware\nShield down later: guards alerted\nShield still up: gun shielded, no fire support, guards alerted, 1 reinforcement in round 1\nGun destroyed within 9 rounds: normal counterattack\nGun destroyed later: 2 extra droids in round 1\nGun still standing: 3 extra droids in round 1",
+	]],
 	["Wounds and the fallen", "Infirmary, med bay, KIA", [
 		"[b]Fought by you[/b]\nDown: bleeding out, 3 turns (see Ground battles)",
 		"[b]Auto-resolve[/b]\nFirst time down: wounded\nWounded before: 15% death after a win, 35% after a loss. Medic standing: half",

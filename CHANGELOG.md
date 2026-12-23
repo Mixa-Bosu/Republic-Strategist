@@ -3,6 +3,18 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.115 (Dec 23): Siege guns: knock out the shield, plant the charges, hold off the counterattack
+Casper: "build mine first then reuse the setup for the rest". This is the third mission with several jobs: one to three detachments, you pick who does what, and teams are flown on to the jobs you leave empty.
+
+- **Shield assault:** the gun has an energy shield, and its projector stands under a dome of its own. Blaster bolts, rockets and blasts stop at the dome from both sides; men and droids walk through, and a thrown detonator rolls in. So you either fight your way inside, where the droids outside can't hit you either, or bring men with detonators. An Ordnance trooper is the best one for it. The dome's edge is a bright line on the ground, a bolt that goes wide splashes on it, and it flickers out when the projector goes.
+- **Gun demolition:** one gun, four tiles by five, with three places for a charge: turntable, ammo lift, power feed. Droids pull a charge off again unless one of yours stands beside it (they can't if an Ordnance trooper set it). Once all three are on you have the rest of that turn to get everyone more than three tiles away, and then the whole thing goes up. If the shield job failed, the dome is still over it and there is no fire support from orbit.
+- **Counterattack:** hold the ground beside the burning gun for seven rounds. Hold it, and no droids come back for that world for 40 turns. Lose it, or end the mission before it, and a droid army lands there and has to be beaten again. If the gun is still standing you are covering a retreat instead: hold, and the droids learn nothing from the attack.
+- **Where:** a droid world with a mission with several jobs is a base, a prison or a siege gun now, never the same twice in a row.
+- How hard it is (both sides played by the computer, squads of six to eight): three teams of veterans destroy the gun nearly always, new clones about 4 times in 5, one team of eight veterans on its own a bit more than half the time.
+- The plan now also marks a detachment with an Ordnance trooper as good at a job.
+- Fixed on the way: a rock or a wall could stand inside the generators of the power station. "Extra droids, round 1" at a landing zone came in round 6. Flight Suit, Hold the Line, Thick Plates and the commandos' shield did nothing against a cannon blowing up. A droid stopped by a mine or a watching MP still pulled a charge off (or switched a generator on) from where he stood. The gunship perks worked with enemy ships overhead on a quiet job. Jobs you auto-resolved didn't show what they paid. A world with captured men of yours is always a prison now, also when it was something else before.
+- For other code: `Mission.shielded(a, b)` says whether a shield is between two tiles and `Mission.under(c)` whether a tile is under one, a kind with `core` or `big` gets the projector or the gun from FieldMap, `"counter": true` in `Operation.OPS` is a mission whose last job decides if droids land, and `planets[pid].calm` is the turn until which nobody counterattacks.
+
 ## v0.114.1 (Dec 23): Casper's notes on the boarding moves
 Casper liked the man shifting over in the gunship's door, the pilot and the stop onto one knee: those are untouched. The rest of his notes:
 

@@ -56,6 +56,10 @@ const OPS := {
 		"panel": "Prison: 1 to 3 detachments",
 		"help": "Mission: Prison break\nJobs: Power cut, Cell block, Extraction\nPrisoners: 3\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
 		"won": "Prison captured", "failed": "Prison break failed", "aborted": "Prison break aborted"},
+	"gun": {"title": "Siege gun", "icon": "target", "main": "gun", "jobs": ["shield", "gun", "counter"], "counter": true,
+		"panel": "Siege gun: 1 to 3 detachments",
+		"help": "Mission: Siege gun\nJobs: Shield assault, Gun demolition, Counterattack\n1 detachment: any leader, flown from job to job\n2 detachments: Sergeant or higher\n3 detachments: Warrant Officer or higher",
+		"won": "Siege gun destroyed", "failed": "Siege gun still standing", "aborted": "Siege gun mission aborted"},
 }
 
 const JOBS := {
@@ -115,6 +119,36 @@ const JOBS := {
 			"clean": {"title": "Prisoners extracted: {n}/{of}"},
 			"messy": {"title": "Prisoners extracted: {n}/{of}", "state": "Prisoners lost"},
 			"lost": {"title": "Landing zone lost", "state": "Prisoners recaptured"}}},
+
+	"shield": {"kind": "shield", "name": "Shield assault", "icon": "shield", "foes": 7, "quiet": true,
+		"facts": [["Objective", "Destroy shield projector"], ["Shield", "Stops blasters, not soldiers"], ["Best class", "Ordnance (detonators pass)"]], "best": "ordnance",
+		"then": {
+			"clean": {"title": "Shield down", "word": "Gun: exposed. Guards: unaware",
+				"heard": "Shield's down! They think it's a blown fuse.", "says": "Got that, lads? Let's go break it."},
+			"messy": {"title": "Shield down", "state": "Down late", "known": "shield down", "word": "Gun: exposed. Guards: alerted",
+				"heard": "Shield's down, but it took us a while. They're waiting for you.", "says": "Got that, lads? Weapons up."},
+			"lost": {"title": "Shield still up", "known": "attack on the shield", "rush": 1, "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted. Reinforcements: 1, round 1",
+				"heard": "We couldn't crack it. That shield's still up.", "says": "Got that, lads? Then we walk right through it."},
+			"skip": {"known": "attack on the shield", "dome": true, "word": "Gun: shielded, no fire support. Guards: alerted"}}},
+	"gun": {"kind": "gun", "name": "Gun demolition", "icon": "bomb", "foes": 9,
+		"facts": [["Objective", "Plant 3 charges"], ["Blast", "3 tiles, next turn"], ["Priority", "Required for victory"]], "best": "",
+		"again": "That was Command. The gun's ours to break. Count your charges.",
+		"then": {
+			"clean": {"title": "Gun destroyed", "word": "Hold gun site: 7 rounds. Extra droids: none",
+				"heard": "The gun's scrap. Droids are heading your way, dig in!", "says": "Got that, lads? Dig in."},
+			"messy": {"title": "Gun destroyed", "state": "Destroyed late", "rush": 2, "word": "Hold gun site: 7 rounds. Extra droids: 2, round 1",
+				"heard": "The gun's scrap, and half their garrison's heading your way.", "says": "Got that, lads? Find some cover, fast."},
+			"lost": {"title": "Gun still standing", "known": "attack on the gun", "rush": 3, "standing": true, "word": "Cover retreat: 7 rounds. Extra droids: 3, round 1",
+				"heard": "It's still standing. We're falling back, cover us!", "says": "Got that, lads? Nobody gets left behind."}}},
+	"counter": {"kind": "hold", "name": "Counterattack", "icon": "flag", "foes": 8,
+		"own": {"title": "Counterattack", "rows": 15, "rounds": 7, "brief": "Objective: hold gun site", "goal": "Hold gun site", "zone_name": "Gun site", "landmark": "siege_gun",
+			"won": "Counterattack beaten", "lost": "Gun site lost", "pay": {"supplies": 30}},
+		"facts": [["Objective", "Hold gun site 7 rounds"], ["If lost", "Droid army lands"]], "best": "",
+		"again": "That was Command. Droids inbound, and we're all there is.",
+		"then": {
+			"clean": {"title": "Counterattack beaten"},
+			"messy": {"title": "Counterattack beaten", "state": "Barely held"},
+			"lost": {"title": "Gun site lost"}}},
 }
 
 const ODDS := {"loose": 0.25, "medium": 0.5, "heavy": 1.0}     # how often a world is one of these
@@ -122,6 +156,7 @@ const CHIEFS := ["TK-88", "TX-41", "TA-17", "TV-09", "TR-35", "TS-62", "TB-54", 
 const FULL := 8                # men in a detachment before the ones who are freed go to the reserves
 const BOUNTY := 150            # for a commander who isn't one of the Separatist generals
 const HOME_AGAIN := [30, 60]   # turns until one who got away turns up somewhere
+const CALM := 40               # turns nobody counterattacks a world after a counterattack is beaten
 const TALLY := {"clean": "check", "messy": "check", "lost": "x", "skip": "x"}
 const STATE := {"clean": "Complete", "messy": "Complete", "lost": "Failed", "skip": "Skipped"}
 
@@ -143,14 +178,17 @@ static func offer(pid: String) -> String:
 	var fights := maxi(int(Game.flags.get("fights", 0)), (Game.flags.get("missions", []) as Array).size())
 	if fights < DroidKinds.QUIET:
 		return ""
+	var op := String(p.get("op", ""))
 	if force != "":
 		p.op = force
-	if not p.has("op") or p.op == "prison" and _general_at(pid):
+	elif not p.get("captives", []).is_empty() or op != "" and (op == String(Game.flags.get("op_last", "")) or op != "raid" and _general_at(pid)):
+		p.op = _pick(pid)       # (what has happened since it was made up decides)
+	elif not p.has("op"):
 		var odds := float(ODDS.get(Game.defence_tier(pid), 0.5))
 		var none: bool = int(Game.flags.get("ops", 0)) == 0 and not Game.planets.values().any(func(o): return String(o.get("op", "")) != "")
 		if pid in Galaxy.STRONGHOLDS or pid in Galaxy.cis_core_ids() or none:
 			odds = 1.0          # (and the first world that could have one has one)
-		p.op = _pick(pid) if randf() < odds or not p.get("captives", []).is_empty() else ""
+		p.op = _pick(pid) if randf() < odds else ""
 	return String(p.op) if OPS.has(p.op) else ""
 
 
@@ -273,7 +311,12 @@ static func suggest(kind: String, all: Array) -> Dictionary:
 
 
 static func good_at(e: Dictionary, id: String) -> bool:
-	return String(JOBS[id].best) == "signaller" and e.men.any(func(t): return Abilities.can_slice(t))
+	match String(JOBS[id].best):
+		"signaller":
+			return e.men.any(func(t): return Abilities.can_slice(t))
+		"ordnance":
+			return e.men.any(func(t): return Classes.of(t) == "ordnance")
+	return false
 
 
 ## Do they expect you? "" = no.
@@ -472,15 +515,17 @@ static func next() -> Dictionary:
 	var on: Array = live.jobs.filter(func(o): return o.went != "skip")
 	var edge := _left_by(i).duplicate()
 	if live.known != "" and not edge.has("known"):
-		if d.get("quiet", false):
+		if Mission.KINDS[d.kind].get("quiet", false):
 			edge.alert = 1       # (they expect somebody: a round less before the alarm)
 		elif i == 0:
 			edge.known = live.known
 	if not live.chief.is_empty():
 		edge.chief = live.chief.t
+	# (No guns from orbit where they would be heard, or can't get through.)
+	live.hush = bool(d.get("quiet", false)) or bool(edge.get("dome", false))
 	edge.held = live.held
 	edge.freed = live.free
-	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": d.get("quiet", false), "last": coming() < 0, "strikes": live.strikes,
+	return {"pid": live.pid, "id": j.id, "kind": d.kind, "test": live.test, "sky": live.sky, "own": d.get("own", {}), "quiet": live.hush, "last": coming() < 0, "strikes": live.strikes,
 		"title": "%s %d/%d: %s" % [OPS[live.kind].title, on.find(j) + 1, on.size(), d.name],
 		"men": j.men.map(func(t): return {"t": t, "army": j.army}), "foes": j.foes, "edge": edge}
 
@@ -524,7 +569,7 @@ static func job_done(b, winner: String) -> void:
 	var up: Array = j.men.filter(func(t): return not down.any(func(d): return is_same(d, t)))
 	j.guard = b.units.any(func(u): return u.side == REP and b._perk(u, "medic_guardian")) and not b._guard_used
 	var fell: Array = b.units.filter(func(u): return u.side == CIS and u.hp <= 0 and int(u.army) >= 0).map(func(u): return u.t)
-	if not JOBS[j.id].get("quiet", false):
+	if not live.hush:
 		live.strikes = int(b.strikes)
 	if b.mission != null and not b.mission.boss.is_empty():
 		live.caught = int(b.mission.boss.hp) <= 0
@@ -667,7 +712,7 @@ static func dice() -> void:
 						if side == REP:
 							kills[u.t.uid] = int(kills.get(u.t.uid, 0)) + 1
 							fell.append(hit)
-		if ours.is_empty() or theirs.is_empty() or sure and set_up.quiet and r >= 1:
+		if ours.is_empty() or theirs.is_empty() or sure and JOBS[j.id].get("quiet", false) and r >= 1:
 			break
 	var ok := not ours.is_empty() and (theirs.is_empty() or sure)
 	if j.id == "docks":
@@ -684,15 +729,17 @@ static func dice() -> void:
 	if j.id == "lift" and ok:
 		went = "messy" if lost_one else "clean"      # (it's about the prisoners: Mission.clean)
 	var men: Array = j.men.map(func(t): return {"t": t, "kills": int(kills.get(t.uid, 0)), "rank": String(t.rank), "down": not up.has(t), "army": j.army})
+	var pay: Dictionary = set_up.own.get("pay", Mission.KINDS[set_up.kind].pay)
 	if not live.test:
 		for t in j.men:
 			if up.has(t):
 				Game.award_xp(t, (2 if ok else 1) + int(kills.get(t.uid, 0)), true)
 			Game.log_fight(t, live.pid, ok, int(kills.get(t.uid, 0)), not up.has(t))
 		if ok:
-			Game.battle_spoils(live.pid, (Mission.KINDS[set_up.kind].pay as Dictionary).merged({"intel": []}), [], int(j.army), String(j.sq.get("name", "")))
+			Game.battle_spoils(live.pid, pay.merged({"intel": []}), [], int(j.army), String(j.sq.get("name", "")))
 	_settle(j, went, up, fell.filter(func(u): return int(u.army) >= 0).map(func(u): return u.t),
-		{"won": ok, "place": Game.planets[live.pid].name, "foes": many - theirs.size(), "foes_left": theirs.size(), "droids": true, "men": men, "kind": set_up.kind})
+		{"won": ok, "place": Game.planets[live.pid].name, "foes": many - theirs.size(), "foes_left": theirs.size(), "droids": true, "men": men, "kind": set_up.kind,
+			"credits": int(pay.get("credits", 0)) if ok else 0, "supplies": int(pay.get("supplies", 0)) if ok else 0})
 
 
 # ================================================================ the cards
@@ -742,6 +789,8 @@ static func go_word() -> String:
 static func stop_word() -> String:
 	if won() and not live.free.is_empty():
 		return "End mission (extract %d of %d)" % [_unheld(), live.free.size()]
+	if won() and OPS[live.kind].get("counter", false):
+		return "End mission (droids land)"
 	return "End mission" if won() else "Abort mission"
 
 
@@ -770,6 +819,9 @@ static func finish() -> Dictionary:
 		_settle_prisoners(lines)
 		if ok:
 			kind = "prison" if not live.free.is_empty() else "prison_lost"
+	var held_on: bool = op.get("counter", false) and job("counter").went in ["clean", "messy"]
+	if op.get("counter", false) and ok:
+		kind = "siege" if held_on else "siege_hot"
 	if not live.test:
 		var p: Dictionary = Game.planets[pid]
 		var keep := {}
@@ -786,8 +838,15 @@ static func finish() -> Dictionary:
 		Game.apply_battle(pid, keep, REP if ok else CIS)
 		if ok:
 			p.erase("beat_us")
-		else:
+		elif not held_on:
 			p.beat_us = true
+		if op.get("counter", false) and ok:
+			_settle_ground(pid, held_on)
+	if op.get("counter", false) and not out:
+		if ok:
+			lines.append(["check", "Droid counterattacks: none for %d turns" % CALM] if held_on else ["droid", "Droid army landed: %s" % place])
+		elif held_on:
+			lines.append(["check", "Retreat covered"])
 	var spoils := {"credits": 0, "supplies": 0}
 	for j in live.jobs:
 		if not j.get("told", false):       # (who took over, who moved up: RankRules.home)
@@ -801,6 +860,18 @@ static func finish() -> Dictionary:
 	card.sub = op.title
 	live = {}
 	return card
+
+
+## The ground they fought for afterwards: nobody comes back for it for a while,
+## or a droid army is on it already and has to be beaten again.
+static func _settle_ground(pid: String, held_on: bool) -> void:
+	if held_on:
+		Game.planets[pid].calm = int(Game.turn) + CALM
+		return
+	var a := Game.add_army(Game.make_droid_army(1), CIS, pid)
+	a.name = "Counter-attack"
+	Game.planets[pid].op = ""      # (an ordinary fight this time, against the ones who landed)
+	Game._report("Droid army landed: %s" % Game.planets[pid].name, "counter", {"planet": Game.planets[pid].name})
 
 
 ## Their commander: caught, away, or still in charge. True if he was caught.

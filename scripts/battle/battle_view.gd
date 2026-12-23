@@ -271,8 +271,8 @@ func build(planet_id: String, grid: Array, units: Array, compound := {}, doors :
 	for p in props:
 		prop_at[p.cell] = true
 	if mission != null:
-		for g in mission.guns:
-			for c in FieldMap._cells(g.rect):
+		for r in mission.map.get("guns", []) + mission.map.get("gens", []) + [mission.map.get("core", Rect2i())]:
+			for c in FieldMap._cells(r):
 				prop_at[c] = true
 		for c in FieldMap._cells(mission.map.get("landmark", Rect2i())):
 			prop_at[c] = true
@@ -1451,6 +1451,8 @@ func _add_unit(u: Dictionary) -> void:
 	var rig: Node3D
 	if u.t.get("relay", false):
 		rig = MissionView.RelayRig.new()
+	elif u.t.get("projector", false):
+		rig = MissionView.ProjectorRig.new()
 	elif u.t.get("turret", false):
 		rig = TurretRig.new()
 	else:
@@ -1483,6 +1485,8 @@ func _add_unit(u: Dictionary) -> void:
 		node.add_child(f)
 		_units[u.t.uid].fighter = f
 		f.setup(self, u, _units[u.t.uid])
+	elif rig is MissionView.ProjectorRig and solid != null:
+		solid.add(rig)
 	update_unit(u, false)
 
 
@@ -1549,7 +1553,7 @@ func unit_screen_pos(u: Dictionary) -> Vector2:
 	if aim.picking():
 		return camera.unproject_position(v.node.global_position + Vector3(0, UNIT_HEIGHT + 0.62, 0))
 	var f := fighter(u)
-	var tall := UNIT_HEIGHT * (f.tall() if f != null else 1.0)
+	var tall := UNIT_HEIGHT * (f.tall() if f != null else (MissionView.ProjectorRig.TALL if v.rig is MissionView.ProjectorRig else 1.0))
 	tall = lerpf(float(v.get("tag_h", tall)), tall, 0.15)
 	v["tag_h"] = tall
 	return camera.unproject_position(v.node.global_position + Vector3(0, tall + 0.18, 0)) - Vector2(0, 11)
@@ -1893,6 +1897,8 @@ func shot_line(u: Dictionary, target: Dictionary) -> Dictionary:
 	var out := {"from": a[0], "to": b[0], "up": high, "clear": false}
 	if solid == null:
 		return out
+	if _units[target.t.uid].rig is MissionView.ProjectorRig:
+		return out.merged({"clear": true}, true)      # (it is a solid thing itself)
 	var still: Vector3 = _units[target.t.uid].node.position
 	for sum in a.size() + b.size() - 1:
 		for j in mini(sum + 1, b.size()):
@@ -2009,6 +2015,11 @@ func shoot(u: Dictionary, target: Dictionary, hit: bool, dmg: int, killed: bool,
 				var miss := _miss_place(u, target, from)
 				to = miss[0]
 				ends = miss[1]
+				# (Or a shield they are both under.)
+				if goals != null and goals.stops(from, to):
+					to = goals.skin(from, to)
+					ends = "shield"
+					after(from.distance_to(to) / BattleFx.SPEED, goals.shield_hit.bind(to))
 				# On its way past, it may meet the bubble of another droideka.
 				for o in _units.values():
 					var ball := o.rig as DroidekaRig if is_instance_valid(o.rig) else null
@@ -2519,6 +2530,9 @@ func die(u: Dictionary, push := Vector3.ZERO, blown := false) -> void:
 		(v.fighter as Fighter).fall()
 	Sfx.play_at("droid_down" if u.side == Game.CIS else "hit", v.node)
 	grunt(u, "down")
+	if v.rig is MissionView.ProjectorRig:
+		goals.drop_shield(v)
+		return
 	if v.rig is TurretRig:
 		# A turret goes dark and slumps where it stands.
 		(v.rig as TurretRig).set_eye(Color("1a1a1a"))

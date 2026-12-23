@@ -259,8 +259,9 @@ func set_up() -> void:
 	for g in b.mission.guns:
 		for c in FieldMap._cells(g.rect):
 			taken[c] = true
-	for c in FieldMap._cells(b.mission.map.get("landmark", Rect2i())):
-		taken[c] = true
+	for what in ["landmark", "core"]:
+		for c in FieldMap._cells(b.mission.map.get(what, Rect2i())):
+			taken[c] = true
 	var walls: Dictionary = b.compound.get("cells", {})
 	var crates := []
 	for x in b.cols:
@@ -363,7 +364,7 @@ func options(u: Dictionary) -> Array:
 			return [{"kind": "air", "i": i, "act": "lamp_off", "label": "Switch off lamp", "cost": 1, "ok": true, "cell": c,
 				"desc": "Silent. The area goes dark."}]
 		var d := Vector2(u.cell).distance_to(Vector2(c))
-		if d < far and b.sight_line(u.cell, c).ok:
+		if d < far and b.sight_line(u.cell, c).ok and not b.mission.shielded(u.cell, c):
 			far = d
 			best = i
 	if best < 0:

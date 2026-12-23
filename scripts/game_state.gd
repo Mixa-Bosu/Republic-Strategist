@@ -1863,8 +1863,8 @@ func _siege_trouble() -> void:
 		if p.get("kind", "") == "station" or p.owner == REPUBLIC or p.owner == ALLY:
 			continue
 		var sg: Dictionary = p.get("siege", {})
-		if sg.get("by", "") != REPUBLIC or not enemies_at(pid).is_empty():
-			continue
+		if sg.get("by", "") != REPUBLIC or not enemies_at(pid).is_empty() or int(p.get("calm", 0)) > int(turn):
+			continue           # (calm: their counterattack has just been beaten, Operation)
 		if p.owner == HUTT:
 			if randf() < 0.18:
 				add_army(make_hutt_army(1), HUTT, pid)
@@ -1948,7 +1948,8 @@ func _update_sieges() -> void:
 			_liberated(pid)
 			for a in rep:
 				a.stance = ""
-			_plan_counter_attack(pid)
+			if int(p.get("calm", 0)) <= int(turn):      # (one they have just lost there: Operation._settle_ground)
+				_plan_counter_attack(pid)
 		else:
 			if holder == CIS:
 				# Freshly taken: they haven't dug in yet (Casper's loose defences).
@@ -2170,7 +2171,7 @@ func _plan_offensive() -> void:
 	var options := []
 	for pid in planets:
 		var p: Dictionary = planets[pid]
-		if p.owner == CIS or p.owner == ALLY or p.owner == HUTT or p.get("kind", "") == "station":
+		if p.owner == CIS or p.owner == ALLY or p.owner == HUTT or p.get("kind", "") == "station" or int(p.get("calm", 0)) > int(turn):
 			continue
 		for l in p.links:
 			if planets[l].owner != CIS:

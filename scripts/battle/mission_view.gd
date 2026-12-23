@@ -11,6 +11,7 @@ const GUN_W := 3.5            # metres across, on 2x2 tiles
 const GUN_SUNK := 3.2         # how much of the model's lower half stays in sight (its own units)
 const RELAY_H := 3.1
 const BIG_GUN := 1.12         # how much bigger than its model (2.5 x 3.4 m) it stands
+const SIEGE := 2.5            # ... and their siege gun, on 4x5 tiles
 const GENERATOR := 0.8        # the relay's generator is 2.9 m from foot to foot
 
 var view: Node3D              # the BattleView
@@ -33,7 +34,9 @@ func build(v: Node3D, m: Mission) -> void:
 	for g in m.guns:
 		_guns.append(_gun(g.rect))
 	for r in m.map.gens:
-		_gens.append(_generator(r))
+		_gens.append(_generator(r) if m.kind == "power" else _charge_point(r))
+	if not m.dome.is_empty():
+		_raise_shield(m.dome)
 	if not m.map.wall.is_empty():
 		_wall_goes_on(m.map.wall.cells)
 	for r in m.map.plates:
@@ -43,13 +46,15 @@ func build(v: Node3D, m: Mission) -> void:
 			_slab(r, 0.015)
 	if m.kind == "docks":
 		_shuttle_at(m.map.landmark)
+	elif String(m.info.get("landmark", "")) == "siege_gun":
+		_siege_gun_at(m.map.landmark, m.edge.get("standing", false))
 	elif (m.map.get("landmark", Rect2i()) as Rect2i).size != Vector2i.ZERO:
 		_wreck_at(m.map.landmark, String(m.info.landmark))
 
 
 ## The things of the mission nobody walks through (Solid).
 func solids() -> Array:
-	return (_guns + _gens).map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
+	return (_guns + _gens).filter(func(g): return g.node != null).map(func(g): return g.node) + ([_landmark] if _landmark != null else [])
 
 
 ## The wreck this fight is about, lying along the field and still smoking.
@@ -268,6 +273,11 @@ func _generator(r: Rect2i) -> Dictionary:
 func gen_state(i: int, off: bool, wrecked: bool) -> void:
 	var g: Dictionary = _gens[i]
 	g.on = not off
+	if mission.kind == "gun":
+		if g.charge != null and is_instance_valid(g.charge):
+			g.charge.queue_free()
+		g.charge = _charge_box(g.at, 1.7) if off else null
+		return
 	var col := RUNS if not off else STANDS
 	(g.glow as StandardMaterial3D).albedo_color = col
 	(g.glow as StandardMaterial3D).emission = col
@@ -281,6 +291,179 @@ func gen_state(i: int, off: bool, wrecked: bool) -> void:
 		view.fx.smoke_over(g.node, Vector3(0, 2.2, 0))
 
 
+# ================================================================ the siege gun
+
+## Where a charge goes on it: on its deck, or on the turntable (its corner
+## tiles reach out over the edge).
+func _charge_point(r: Rect2i) -> Dictionary:
+	var mid := _mid(mission.guns[0].rect)
+	var at: Vector3 = mid + (view.cell_pos(r.position) - mid) * 0.72
+	var up := 0.27 if absf(at.z - mid.z) < 0.5 else 0.125
+	return {"node": null, "at": Vector3(at.x, mid.y + up * SIEGE + 0.26, at.z), "ring": null, "core": null, "on": true, "spin": 0.0, "charge": null}
+
+
+## The gun beside the ground that has to be held: a burning wreck, or still
+## firing if the job before this one went wrong.
+func _siege_gun_at(r: Rect2i, standing: bool) -> void:
+	var g := _gun(r)
+	_guns.append(g)
+	if standing or not g.has("body"):
+		return
+	g.wreck = true
+	var big := float(g.big)
+	# (Its barrel lies across the picture, so that you see what it was.)
+	(g.turn as Node3D).rotation = Vector3(-0.1, -1.9, 0.12)
+	(g.turn as Node3D).position.y = -0.1
+	(g.barrel as Node3D).rotation.x = _droop(g)
+	# (Blown open on the side you look at it from.)
+	_gut(g.body, Vector3(0.25, 0.4, 0.88).normalized(), big)
+	_burn(g.node, big)
+	view.scar(g.at, 5.5 * big, "crater")
+
+
+# ================================================================ the shield
+
+## Their energy shield over a piece of the field. Blaster bolts stop at it from
+## both sides, men walk through (Mission.shielded has the rules).
+const DOME_SHADER := "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 col : source_color = vec3(0.35, 0.7, 1.0);
+uniform float power = 1.0;
+uniform vec4 hit = vec4(0.0, 1.0, 0.0, 9.0);   // where (a direction), and how long ago
+varying vec3 at;
+void vertex() { at = normalize(VERTEX); }
+void fragment() {
+	float face = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float edge = pow(1.0 - face, 2.2);
+	// Six-sided cells, thin lines only.
+	vec2 p = vec2(atan(at.x, at.z) * 7.0, asin(clamp(at.y, -1.0, 1.0)) * 7.0);
+	vec2 s = vec2(1.0, 1.7320508);
+	vec2 a = mod(p, s) - s * 0.5;
+	vec2 b = mod(p - s * 0.5, s) - s * 0.5;
+	vec2 g = abs(dot(a, a) < dot(b, b) ? a : b);
+	float net = smoothstep(0.455, 0.5, max(dot(g, normalize(s)), g.x)) * smoothstep(0.96, 0.7, at.y);
+	float wave = 0.6 + 0.4 * sin(TIME * 1.7 - at.y * 9.0);
+	float d = acos(clamp(dot(at, normalize(hit.xyz)), -1.0, 1.0));
+	float ring = exp(-pow((d - hit.w * 0.9) * 14.0, 2.0)) * exp(-hit.w * 3.0) + exp(-d * d * 90.0) * exp(-hit.w * 6.0);
+	float foot = exp(-max(at.y, 0.0) * 9.0);
+	float glow = edge * 0.42 + net * (0.1 + 0.16 * wave) + foot * 0.22 + 0.03 + ring * 1.5;
+	ALBEDO = col * glow * power * (FRONT_FACING ? 1.0 : 0.4);
+}
+"
+const DOME_COL := Color(0.35, 0.7, 1.0)
+
+var _dome: MeshInstance3D
+var _dome_mat: ShaderMaterial
+var _dome_foot: StandardMaterial3D
+var _hit_at := Vector3.UP
+var _hit_t := 9.0
+
+
+func _raise_shield(d: Dictionary) -> void:
+	var a: Vector3 = view.cell_pos(Vector2i.ZERO)
+	var at := a + Vector3(d.mid.x, 0, d.mid.y) * BattleView.CELL
+	at.y = view.ground_height(at.x, at.z)
+	var r := float(d.r) * BattleView.CELL      # (the line runs where Mission.under has it)
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 72
+	ball.rings = 36
+	_dome_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = DOME_SHADER
+	_dome_mat.shader = sh
+	_dome_mat.set_shader_parameter("col", DOME_COL)
+	_dome = MeshInstance3D.new()
+	_dome.mesh = ball
+	_dome.scale = Vector3(r, r * 0.86, r)
+	_dome.position = at
+	_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dome.material_override = _dome_mat
+	add_child(_dome)
+	# Where it meets the ground, so that nobody has to guess which tiles are inside.
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 72
+	for i in n:
+		var p := Vector2(at.x, at.z) + Vector2.from_angle(TAU * i / n) * r
+		var q := Vector2(at.x, at.z) + Vector2.from_angle(TAU * (i + 1) / n) * r
+		_band(im, p, q, 0.12, Color(DOME_COL.lightened(0.3), 0.95))
+	im.surface_end()
+	var foot := MeshInstance3D.new()
+	foot.mesh = im
+	_dome_foot = _flat_mat()
+	foot.material_override = _dome_foot
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(foot)
+
+
+func shield_up() -> bool:
+	return _dome != null and not mission.dome.is_empty()
+
+
+## Does a bolt from here to there meet it?
+func stops(from: Vector3, to: Vector3) -> bool:
+	return shield_up() and skin(from, to).distance_to(to) > 0.01
+
+
+## Where that is.
+func skin(from: Vector3, to: Vector3) -> Vector3:
+	var back := _dome.global_transform.affine_inverse()
+	var a := back * from
+	var d := back * to - a
+	var b := a.dot(d)
+	var disc := b * b - d.length_squared() * (a.length_squared() - 1.0)
+	if disc < 0.0:
+		return to
+	for s: float in [-1.0, 1.0]:
+		var t := (-b + s * sqrt(disc)) / d.length_squared()
+		if t > 0.0 and t < 1.0:
+			return from.lerp(to, t)
+	return to
+
+
+func shield_hit(at: Vector3) -> void:
+	if _dome != null:
+		_hit_at = (_dome.global_transform.affine_inverse() * at).normalized()
+		_hit_t = 0.0
+
+
+## It flickers and goes out.
+func drop_dome() -> void:
+	if _dome == null:
+		return
+	var dome := _dome
+	var mat := _dome_mat
+	var foot := _dome_foot
+	_dome = null
+	Sfx.play("door", -4.0, 0.0, 0.45)
+	var tw := dome.create_tween()
+	var was := 1.0
+	for p in [[2.4, 0.1], [0.25, 0.12], [1.7, 0.07], [0.15, 0.16], [0.9, 0.05], [0.0, 0.5]]:
+		tw.tween_method(func(x: float):
+			mat.set_shader_parameter("power", x)
+			foot.albedo_color.a = clampf(x, 0.0, 1.0), was, float(p[0]), float(p[1]))
+		was = p[0]
+	tw.tween_callback(dome.queue_free)
+
+
+## The projector has been shot to pieces, and the shield goes with it.
+func drop_shield(v: Dictionary) -> void:
+	var at: Vector3 = (v.node as Node3D).position
+	var eye: Vector3 = (view.camera.global_position - at).normalized()
+	(v.rig as ProjectorRig).set_eye(Color("1a1a1a"))
+	view.fx.explosion(at + eye * 2.0 + Vector3(0, 1.4, 0), 1.6, Color(0.7, 0.85, 1.0), false)
+	view.fx.sparks(at + eye * 1.6 + Vector3(0, 1.8, 0), Vector3.UP, 50, Color(0.6, 0.85, 1.0), 2.4)
+	view.fx.crackle(at + eye * 1.8 + Vector3(0, 1.6, 0), 9, 2.6)
+	view.after(0.35, func():
+		view.fx.explosion(at + eye * 1.6 + Vector3(0.9, 2.0, 0.3), 1.1, Color(1.0, 0.72, 0.38), false))
+	Sfx.play_at("explosion", v.node, 0.0, 0.1, 0.85)
+	view.fx.smoke_over(v.node, Vector3(0, 2.4, 0))
+	view.after(0.25, drop_dome)
+
+
 # ================================================================ the cannons
 
 ## Their flak cannon: the upper half of an orbital gun platform, dug in.
@@ -292,7 +475,8 @@ func _gun(r: Rect2i) -> Dictionary:
 	# v0.80: a real one, on its own mount. It turns and lifts to fire.
 	var big := EnvProps.scene_part("field/big_gun.glb", "big_gun")
 	if big != null:
-		big.scale = Vector3.ONE * BIG_GUN
+		var k := BIG_GUN if r.size.x < FieldMap.SIEGE_GUN.x else SIEGE
+		big.scale = Vector3.ONE * k
 		node.add_child(big)
 		var turn: Node3D = big.find_child("Turn", true, false)
 		var barrel := big.find_child("Barrel", true, false) as MeshInstance3D
@@ -301,7 +485,7 @@ func _gun(r: Rect2i) -> Dictionary:
 			if (p as Vector3).dot(Vector3(0, 0.6, 0.8)) > tip.dot(Vector3(0, 0.6, 0.8)):
 				tip = p
 		turn.rotation.y = randf_range(-2.6, -1.0)
-		return {"node": node, "at": at, "charge": null, "wreck": false, "foot": null, "body": big, "turn": turn, "barrel": barrel, "tip": tip}
+		return {"node": node, "at": at, "charge": null, "wreck": false, "foot": null, "body": big, "turn": turn, "barrel": barrel, "tip": tip, "big": k / BIG_GUN}
 	var m := Models.load_model(["res://assets/models/platform.glb"])
 	if m != null:
 		var k := GUN_W / 16.0
@@ -403,6 +587,11 @@ func set_charge(i: int, on: bool) -> void:
 	g.charge = null
 	if not on:
 		return
+	var side := -1.0 if g.at.x > 0.0 else 1.0
+	g.charge = _charge_box(g.at + Vector3(side * 1.75, 0.9, 0.3))
+
+
+func _charge_box(at: Vector3, size := 1.0) -> Node3D:
 	var c := Node3D.new()
 	var box := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -423,11 +612,10 @@ func set_charge(i: int, on: bool) -> void:
 	light.omni_range = 4.0
 	light.position = Vector3(0, 0.5, 0.4)
 	c.add_child(light)
-	var side := -1.0 if g.at.x > 0.0 else 1.0
-	c.position = g.at + Vector3(side * 1.75, 0.9, 0.3)
+	c.position = at
 	c.rotation.y = PI / 2
+	c.scale = Vector3.ONE * size
 	add_child(c)
-	g.charge = c
 	var tw := c.create_tween().set_loops()
 	tw.tween_callback(func():
 		lamp.visible = true
@@ -438,48 +626,56 @@ func set_charge(i: int, on: bool) -> void:
 		lamp.visible = false
 		light.light_energy = 0.0)
 	tw.tween_interval(0.68)
+	return c
 
 
 ## The charge goes off. Returns how long it is worth watching.
 func blow(i: int, hits: Array) -> float:
 	var g: Dictionary = _guns[i]
 	var at: Vector3 = g.at
-	view.look_at_place(at, 21.0, 42.0)
+	var big := float(g.get("big", 1.0))      # (the siege gun goes up with everything on it)
+	view.look_at_place(at, 21.0 if big < 1.5 else 31.0, 42.0)
 	view.after(0.9, func():
 		set_charge(i, false)
+		for p in _gens:
+			if p.get("charge") != null and is_instance_valid(p.charge):
+				p.charge.queue_free()
+		drop_dome()
 		g.wreck = true
 		# Round the gun rather than inside it, where nobody would see it.
 		var eye: Vector3 = (view.camera.global_position - at).normalized()
-		view.fx.explosion(at + eye * 2.6 + Vector3(0, 0.4, 0), 1.9, Color(1.0, 0.72, 0.38), false)
-		view.fx.flash(at + Vector3(0, 2.0, 0), Color(1.0, 0.8, 0.5), 14.0, 22.0, 0.5)
+		view.fx.explosion(at + eye * 2.6 * big + Vector3(0, 0.4, 0), 1.9 * big, Color(1.0, 0.72, 0.38), false)
+		view.fx.flash(at + Vector3(0, 2.0 * big, 0), Color(1.0, 0.8, 0.5), 14.0, 22.0 * big, 0.5)
 		for k in 7:
 			var a := TAU * k / 7.0
-			var off := Vector3(cos(a) * 1.7, randf_range(0.6, 3.0), sin(a) * 1.7)
+			var off := Vector3(cos(a) * 1.7, randf_range(0.6, 3.0), sin(a) * 1.7) * big
 			view.after(randf() * 0.25, func():
-				view.fx._pop("fire", at + off + eye * 1.4, Color(1.0, randf_range(0.45, 0.75), 0.25, 1.0), 1.6, randf_range(4.0, 6.0), randf_range(0.4, 0.7)))
+				view.fx._pop("fire", at + off + eye * 1.4, Color(1.0, randf_range(0.45, 0.75), 0.25, 1.0), 1.6 * big, randf_range(4.0, 6.0) * big, randf_range(0.4, 0.7)))
 		for k in 4:
 			view.after(0.15 + k * 0.3, func():
-				view.fx.puff(at + Vector3(0, 1.4 + k * 0.7, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.4, 3.4, 2.8))
+				view.fx.puff(at + Vector3(0, 1.4 + k * 0.7 * big, 0), 8, Color(0.12, 0.11, 0.1, 0.8), 2.4 * big, 3.4, 2.8))
 		Sfx.play_at("explosion", g.node, 2.0, 0.1, 0.8)
 		view._blown(at, hits)
-		view._shatter(at, 4.0)
-		view.scar(at, 5.5, "crater")
+		view._shatter(at, 4.0 * big)
+		view.scar(at, 5.5 * big, "crater")
 		var turn: Node3D = g.turn if g.has("turn") else g.node.get_node_or_null("Turn")
 		if turn != null:
 			# The gun jumps off its mount and comes down crooked, burnt black.
-			_gut(g.get("body", turn), eye)
-			_plates(at, eye)
+			_gut(g.get("body", turn), eye, big)
+			_plates(at, eye, big)
 			if g.foot != null:
 				(g.foot as MeshInstance3D).material_override = Models.mat(Color("1b1715"), 0.1, 0.95)
 			var tw: Tween = turn.create_tween()
 			tw.tween_property(turn, "position:y", 1.5, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(turn, "rotation:x", randf_range(-0.5, -0.3), 0.5)
-			tw.parallel().tween_property(turn, "rotation:z", randf_range(-0.4, 0.4), 0.5)
+			tw.parallel().tween_property(turn, "rotation:x", randf_range(-0.5, -0.3) if big < 1.5 else -0.1, 0.5)
+			tw.parallel().tween_property(turn, "rotation:z", randf_range(-0.4, 0.4) if big < 1.5 else 0.12, 0.5)
+			if big > 1.5:
+				tw.parallel().tween_property(g.barrel, "rotation:x", _droop(g), 0.7).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 			tw.tween_property(turn, "position:y", -0.75 if g.foot != null else -0.12, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		_burn(g.node))
+		_burn(g.node, big))
 	view.after(1.3, func():
 		var eye: Vector3 = (view.camera.global_position - at).normalized()
-		view.fx.explosion(at + eye * 2.0 + Vector3(0.6, 1.8, -0.4), 1.3, Color(1.0, 0.72, 0.38), false)
+		view.fx.explosion(at + eye * 2.0 * big + Vector3(0.6, 1.8, -0.4) * big, 1.3 * big, Color(1.0, 0.72, 0.38), false)
 		view.fx.sparks(at + eye * 1.5 + Vector3(0, 1.6, 0), Vector3.UP, 40, Color(1.0, 0.7, 0.3), 2.2))
 	return 3.0
 
@@ -487,12 +683,12 @@ func blow(i: int, hits: Array) -> float:
 const WRECK := preload("res://scripts/battle/wreck.gdshader")
 
 ## Its shell is blown open towards `eye` (so that you see it) and burnt black.
-func _gut(turn: Node3D, eye: Vector3) -> void:
+func _gut(turn: Node3D, eye: Vector3, big := 1.0) -> void:
 	var worn := Color(0.78, 0.68, 0.55) if turn.name == "Turn" else Color(0.8, 0.8, 0.8)
 	for n in turn.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var size := mi.global_transform.basis.get_scale().x
-		var out := (eye * Vector3(1, 0, 1)).normalized() * 1.5 + Vector3(0.45, 1.75, 0.0)
+		var out := ((eye * Vector3(1, 0, 1)).normalized() * 1.5 + Vector3(0.45, 1.75, 0.0)) * big
 		var burst := mi.global_transform.affine_inverse() * (turn.global_position + out)
 		for s in mi.mesh.get_surface_count():
 			var was := mi.mesh.surface_get_material(s) as BaseMaterial3D
@@ -502,15 +698,24 @@ func _gut(turn: Node3D, eye: Vector3) -> void:
 				m.set_shader_parameter("plating", was.albedo_texture)
 				m.set_shader_parameter("paint", was.albedo_color * worn)
 			m.set_shader_parameter("burst", burst)
-			m.set_shader_parameter("reach", 2.1 / size)
+			# (Of the siege gun more stays standing: it is twice the size.)
+			m.set_shader_parameter("reach", (2.1 if big < 1.5 else 1.15 * big) / size)
+			if big > 1.5:
+				m.set_shader_parameter("black", 0.5)
+				m.set_shader_parameter("eaten", 0.62)
 			m.set_shader_parameter("size", size)
 			m.set_shader_parameter("heat", 2.2)
 			mi.set_surface_override_material(s, m)
 			mi.create_tween().tween_property(m, "shader_parameter/heat", 0.55, 7.0).set_trans(Tween.TRANS_SINE)
 
 
+## How far the big one's barrel comes down: just above level.
+func _droop(g: Dictionary) -> float:
+	return atan2(g.tip.y, g.tip.z) - deg_to_rad(14.0)
+
+
 ## Torn armour that comes down round it.
-func _plates(at: Vector3, eye: Vector3) -> void:
+func _plates(at: Vector3, eye: Vector3, big := 1.0) -> void:
 	var mat := Models.mat(Color("241f1c"), 0.25, 0.85)
 	for k in 9:
 		var p := MeshInstance3D.new()
@@ -520,7 +725,7 @@ func _plates(at: Vector3, eye: Vector3) -> void:
 		p.material_override = mat
 		add_child(p)
 		var a := atan2(eye.x, eye.z) + randf_range(-2.0, 2.0)
-		var far := randf_range(2.1, 4.2)
+		var far := randf_range(2.1, 4.2) * big
 		var to := at + Vector3(sin(a) * far, 0, cos(a) * far)
 		to.y = view.ground_height(to.x, to.z) + 0.04
 		var from := at + Vector3(sin(a) * 1.2, 1.6, cos(a) * 1.2)
@@ -535,11 +740,11 @@ func _plates(at: Vector3, eye: Vector3) -> void:
 
 ## A wreck this size burns until the fight is over: flames that lick up and a
 ## column of black smoke you can see from the other end of the field.
-func _burn(on: Node3D) -> void:
+func _burn(on: Node3D, big := 1.0) -> void:
 	for k in 2:
 		var p := CPUParticles3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2.ONE * (0.9 if k == 0 else 1.7)
+		q.size = Vector2.ONE * (0.9 if k == 0 else 1.7) * big
 		p.mesh = q
 		var mat: StandardMaterial3D = view.fx.paint("fire" if k == 0 else "smoke_b", Color(1.0, 0.62, 0.28, 1.0) if k == 0 else Color(0.07, 0.07, 0.07, 1.0), k == 0)
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -549,7 +754,7 @@ func _burn(on: Node3D) -> void:
 		p.lifetime = 0.8 if k == 0 else 4.2
 		p.local_coords = false
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		p.emission_box_extents = Vector3(1.0, 0.15, 1.0)
+		p.emission_box_extents = Vector3(1.0, 0.15, 1.0) * big
 		p.direction = Vector3.UP
 		p.spread = 8.0
 		p.gravity = Vector3.ZERO if k == 0 else Vector3(0.35, 0.25, 0.0)
@@ -564,20 +769,20 @@ func _burn(on: Node3D) -> void:
 		var fade := Gradient.new()
 		fade.set_color(0, Color(1, 1, 1, 0.0))
 		fade.set_color(1, Color(1, 1, 1, 0.0))
-		fade.add_point(0.18, Color(1, 1, 1, 0.85 if k == 0 else 0.55))
+		fade.add_point(0.18, Color(1, 1, 1, 0.85 if k == 0 else (0.55 if big < 1.5 else 0.36)))
 		p.color_ramp = fade
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.position = Vector3(0, 1.7 if k == 0 else 2.2, 0)
+		p.position = Vector3(0, 1.7 if k == 0 else (2.2 if big < 1.5 else 3.0), 0) * big
 		on.add_child(p)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.55, 0.25)
-	glow.omni_range = 7.0
+	glow.omni_range = 7.0 * big
 	glow.light_energy = 1.6
-	glow.position = Vector3(0, 3.0, 0)
+	glow.position = Vector3(0, 3.0, 0) * lerpf(1.0, big, 0.6)
 	on.add_child(glow)
 	var tw := glow.create_tween().set_loops()
-	for e in [2.1, 1.2, 1.8, 1.4]:
-		tw.tween_property(glow, "light_energy", e, 0.13)
+	for e: float in [2.1, 1.2, 1.8, 1.4]:
+		tw.tween_property(glow, "light_energy", e * big, 0.13)
 
 
 ## The cell door is blown in: both leaves come off and land inside.
@@ -829,6 +1034,9 @@ func _process(delta: float) -> void:
 	var breath := 0.75 + 0.25 * sin(_t * 2.6)
 	for p in _pulse:
 		(p[0] as StandardMaterial3D).albedo_color.a = float(p[1]) * breath
+	if _dome != null:
+		_hit_t += delta
+		_dome_mat.set_shader_parameter("hit", Vector4(_hit_at.x, _hit_at.y, _hit_at.z, _hit_t))
 	for g in _gens:
 		g.spin = move_toward(float(g.spin), 1.0 if g.on else 0.0, delta * 0.5)
 		if g.ring != null:
@@ -900,6 +1108,54 @@ func pick_up() -> float:
 			up.parallel().tween_property(laat, "rotation:x", deg_to_rad(7.0), 1.0)
 			up.tween_property(laat, "position", hover + Vector3(-side * 34.0, 24.0, -26.0), 2.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)))
 	return 4.8
+
+
+# ================================================================ the projector
+
+## What keeps their shield up: a unit to the rules (Mission.set_up), and a
+## machine three tiles wide to look at.
+class ProjectorRig extends BattleView.TurretRig:
+	const TALL := 2.15           # men high
+	const SIZE := 0.044          # (the model is 100 units across)
+	var _lamp: OmniLight3D
+
+	func _ready() -> void:
+		var foot := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 2.25
+		cy.bottom_radius = 2.45
+		cy.height = 0.7
+		cy.radial_segments = 8
+		foot.mesh = cy
+		foot.material_override = Models.mat(Color("4a4f58"), 0.45, 0.6)
+		foot.rotation.y = PI / 8
+		foot.position.y = 0.25
+		add_child(foot)
+		var m := Models.load_model(["res://assets/models/shield_generator.glb"])
+		if m != null:
+			m.scale = Vector3.ONE * SIZE
+			m.position.y = 0.55 + 33.05 * SIZE
+			_head = m
+			_head_rest = m.position
+			add_child(m)
+		_eye = MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.2
+		sp.height = 0.4
+		_eye.mesh = sp
+		_eye.position = Vector3(0, 3.2, 0)
+		_eye.material_override = Models.glow(DOME_COL, 1.0)
+		add_child(_eye)
+		_lamp = OmniLight3D.new()
+		_lamp.light_color = DOME_COL
+		_lamp.omni_range = 9.0
+		_lamp.light_energy = 1.8
+		_lamp.position = Vector3(0, 3.4, 0)
+		add_child(_lamp)
+
+	func set_eye(c: Color) -> void:
+		super(c)
+		_lamp.light_energy = 0.0 if c.v < 0.3 else 1.8
 
 
 # ================================================================ the relay
