@@ -45,8 +45,9 @@ func _ready() -> void:
 	box.anchor_bottom = 1.0
 	box.offset_left = 24
 	box.offset_right = 24 + WIDTH
-	box.offset_top = -424
+	box.offset_top = -34
 	box.offset_bottom = -34
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN   # (its foot stays put, v0.120)
 	box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
 	add_child(box)
 	var row := HBoxContainer.new()

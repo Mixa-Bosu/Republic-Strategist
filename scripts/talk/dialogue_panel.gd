@@ -3,7 +3,7 @@ extends Control
 ## Talking to a story character: a chunky box along the bottom of the screen
 ## (kept clear of the command room's side panel), their live portrait on the
 ## left, their name plate, the line, and your replies under it.
-## Keys: Up/Down (or W/S) pick a reply, Enter/Space confirms, 1-4 pick
+## Keys: arrows (or WASD) pick a reply, Enter/Space confirms, 1-9 pick
 ## directly, Esc leaves. Clicking works too.
 
 signal closed
@@ -11,7 +11,9 @@ signal book_taken(id: String)   # one of the crew gave you his handbook (Handboo
 signal office_requested   # Chime: "Let's see the holonet office."
 signal line_said(who: String, text: String)   # v0.53: the clone in the hub talks with his hands
 
-const WIDTH := 900.0
+const WIDTH := 880.0
+const PIC := 192            # the portrait, in and out of its frame
+const TWO_COLUMNS := 5      # this many short answers stand in two columns
 
 var where_is := Callable()    # the room somebody is in: where_is.call(id) -> String
 var _id := ""
@@ -29,7 +31,7 @@ var _name: Label
 var _sub: Label
 var _rel_bar: TextureProgressBar
 var _text: RichTextLabel
-var _list: VBoxContainer
+var _list: GridContainer
 var _gain: Label
 var _gain_t := 0.0
 
@@ -49,9 +51,12 @@ func _ready() -> void:
 	_box.anchor_bottom = 1.0
 	_box.offset_left = 24
 	_box.offset_right = 24 + WIDTH
-	_box.offset_top = -330
+	# Its foot stays put and it grows upward, however many answers there are
+	# (v0.120: a long list ran off the bottom of the screen).
+	_box.offset_top = -34
 	_box.offset_bottom = -34
-	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 16))
+	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_box.add_theme_stylebox_override("panel", UITheme.frame(Color(UITheme.PANEL, 0.9), UITheme.BLUE, 14))
 	add_child(_box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -60,21 +65,21 @@ func _ready() -> void:
 	# Left: the portrait in a notched Kenney frame.
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UITheme.kpanel(Color(0.16, 0.3, 0.5), 8))
-	frame.custom_minimum_size = Vector2(236, 236)
+	frame.custom_minimum_size = Vector2(PIC + 16, PIC + 16)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(frame)
 	_pic_holder = Control.new()
-	_pic_holder.custom_minimum_size = Vector2(220, 220)
+	_pic_holder.custom_minimum_size = Vector2(PIC, PIC)
 	frame.add_child(_pic_holder)
 
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 5)
 	row.add_child(col)
 	var plate := HBoxContainer.new()
 	plate.add_theme_constant_override("separation", 12)
 	col.add_child(plate)
-	_name = UITheme.label("", 24, UITheme.ORANGE)
+	_name = UITheme.label("", 21, UITheme.ORANGE)
 	_name.add_theme_font_override("font", UITheme.kfont())
 	plate.add_child(_name)
 	_gain = UITheme.label("", 14, Color("6fd07a"))
@@ -97,18 +102,19 @@ func _ready() -> void:
 	_text.bbcode_enabled = true
 	_text.fit_content = true
 	_text.scroll_active = false
-	_text.custom_minimum_size.y = 74
-	_text.add_theme_font_size_override("normal_font_size", 17)
-	_text.add_theme_font_size_override("italics_font_size", 16)
+	_text.custom_minimum_size.y = 54
+	_text.add_theme_font_size_override("normal_font_size", 16)
+	_text.add_theme_font_size_override("italics_font_size", 15)
 	_text.mouse_filter = Control.MOUSE_FILTER_PASS
 	_text.gui_input.connect(func(ev):
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			_advance())
 	col.add_child(_text)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 4)
+	_list = GridContainer.new()
+	_list.add_theme_constant_override("h_separation", 6)
+	_list.add_theme_constant_override("v_separation", 4)
 	col.add_child(_list)
-	var keys := UITheme.label("↑ ↓: choose   ·   Enter: answer   ·   Esc: leave", 11, Color(UITheme.MUTED, 0.8))
+	var keys := UITheme.label("Arrows: choose   ·   Enter: answer   ·   Esc: leave", 11, Color(UITheme.MUTED, 0.8))
 	col.add_child(keys)
 
 
@@ -236,13 +242,13 @@ func say_trooper(t: Dictionary, lines: Array, where := "") -> void:
 	if String(t.get("pic", "")) != "":
 		var pic := TextureRect.new()
 		pic.texture = Portraits.of(t)
-		pic.custom_minimum_size = Vector2(220, 220)
+		pic.custom_minimum_size = Vector2(PIC, PIC)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_pic_holder.add_child(pic)
 	else:
 		# No photo from the tracker: him as he stands, helmet off or on.
-		_pic_holder.add_child(CastPortrait.make_look(TrooperRig.look_for(t), 220))
+		_pic_holder.add_child(CastPortrait.make_look(TrooperRig.look_for(t), PIC))
 	_rel_bar.visible = false
 	_sub.text = "%s  ·  %s" % [String(t.get("role", "Trooper")).capitalize(), where] if where != "" else String(t.get("role", "Trooper")).capitalize()
 	_talk = {"id": "chat", "title": where, "nodes": {"start": {"say": lines, "opts": [["\"Carry on.\"", "", 0]]}}}
@@ -355,7 +361,7 @@ func _set_speaker(who: String) -> void:
 	_name.add_theme_color_override("font_color", Color(info.col))
 	for c in _pic_holder.get_children():
 		c.queue_free()
-	_pic_holder.add_child(CastPortrait.make(who, 220, true))
+	_pic_holder.add_child(CastPortrait.make(who, PIC, true))
 	if who == _id:
 		_refresh_plate()
 	else:
@@ -443,7 +449,9 @@ func _show_line() -> void:
 
 func _build_opts() -> void:
 	for c in _list.get_children():
+		_list.remove_child(c)
 		c.queue_free()
+	_list.columns = 1
 	for i in _opts.size():
 		var o: Array = _opts[i]
 		var b := Button.new()
@@ -451,21 +459,38 @@ func _build_opts() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var txt := String(o[0])
 		b.text = ("%d   %s" % [i + 1, txt.substr(1) if txt.begins_with("*") else txt])
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", 14)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st in ["normal", "hover", "pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, _row_box(false))
 		b.mouse_entered.connect(func():
 			_pick = i
 			_mark())
 		b.pressed.connect(func(): _choose(i))
 		_list.add_child(b)
+	if _opts.size() >= TWO_COLUMNS:
+		var half := (WIDTH - PIC - 16.0 - 18.0 - 28.0 - 6.0) * 0.5
+		if _list.get_children().all(func(b): return b.get_combined_minimum_size().x <= half):
+			_list.columns = 2
 	_mark()
+
+
+## One answer's box: flat, so a long list stays low on the screen.
+static func _row_box(on: bool) -> StyleBoxFlat:
+	var s := UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8)
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	return s
 
 
 func _mark() -> void:
 	for i in _list.get_child_count():
 		var b: Button = _list.get_child(i)
 		var on := i == _pick
-		b.add_theme_stylebox_override("normal", UITheme.hot_box(Color(UITheme.ORANGE, 0.14), 8) if on else UITheme.btn_box(8))
-		b.add_theme_color_override("font_color", UITheme.GOLD if on else UITheme.TEXT)
+		for st in ["normal", "hover", "pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, _row_box(on))
+		for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(st, UITheme.GOLD if on else UITheme.TEXT)
 
 
 func _choose(i: int) -> void:
@@ -522,6 +547,23 @@ func _choose(i: int) -> void:
 	_go(next)
 
 
+## The next answer that way. Off the end of a column: on to the other one.
+func _step(by: int) -> void:
+	var n := _opts.size()
+	var to := _pick + by
+	if absi(by) == 1:
+		to = posmod(to, n)
+	elif to >= n:
+		to = (_pick % by + 1) % by       # the top of the next column
+	elif to < 0:
+		var col := posmod(_pick - 1, -by)   # the foot of the one before
+		to = col
+		while to - by < n:
+			to -= by
+	_pick = clampi(to, 0, n - 1)
+	_mark()
+
+
 func _advance() -> void:
 	_choose(_pick)
 
@@ -550,16 +592,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_UP, KEY_W:
-			_pick = (_pick - 1 + _opts.size()) % _opts.size()
-			_mark()
+			_step(-_list.columns)
 		KEY_DOWN, KEY_S:
-			_pick = (_pick + 1) % _opts.size()
-			_mark()
+			_step(_list.columns)
+		KEY_LEFT, KEY_A:
+			_step(-1)
+		KEY_RIGHT, KEY_D:
+			_step(1)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			_advance()
 		KEY_ESCAPE:
 			close()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			var i: int = event.keycode - KEY_1
 			if i < _opts.size():
 				_pick = i

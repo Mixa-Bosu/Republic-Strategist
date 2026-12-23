@@ -3,6 +3,14 @@
 Everything added to Republic Strategist so far, newest first. Each version is
 one round of changes. The open items are in [TODO.md](TODO.md).
 
+## v0.119.1 (Dec 23): Dialogues stay on the screen
+Casper: "with other dialogues, it goes off the screen, can we fix that, maybe look at making the textboxes a tad smaller".
+
+- **The dialogue box** keeps its foot where it is and grows upward, so the last answers are always there. Before this, 33 of 68 conversations ran off the bottom.
+- **It's smaller:** a smaller portrait, flatter answers, and five or more short answers stand in two columns. The longest list there is (Commander Minks, eight answers) takes less than half the screen.
+- Arrow keys go left and right between the columns, number keys go up to 9.
+- Hunker's calls in a space battle grow upward too.
+
 ## v0.119 (Dec 23): The attack shuttle takes the boarding party
 Casper: "once you select your detachment the alarms will start blaring with the lights in the hangar, we cut to the troopers grabbing their weapons off the wall fast paced, and then the squad leader rushing them onto the Nu Class shuttle", and for after the loading: "the ship lands in the enemy bay ... the clones rush out and assume defensive positions ... press his comms and the shuttle flies off, then we cut to combat". Asked which door: "Nose ramp".
 
